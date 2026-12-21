@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh;
+  }
+  .fig {
+    width: 720px; height: 360px;
+    position: relative; overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .grid-main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 150px 16px 1fr 16px 150px;
+    grid-template-rows: 1fr 1fr;
+    gap: 6px 0;
+  }
+  .col-left { grid-column: 1; grid-row: 1 / span 2; display: flex; flex-direction: column; gap: 8px; }
+  .col-arrow-l { grid-column: 2; grid-row: 1 / span 2; display: flex; align-items: center; justify-content: center; }
+  .col-center { grid-column: 3; grid-row: 1 / span 2; display: flex; flex-direction: column; gap: 8px; }
+  .col-arrow-r { grid-column: 4; grid-row: 1 / span 2; display: flex; align-items: center; justify-content: center; }
+  .col-right { grid-column: 5; grid-row: 1 / span 2; display: flex; flex-direction: column; gap: 8px; }
+
+  .panel {
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 4px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 6px 8px;
+    display: flex; flex-direction: column; gap: 4px;
+    min-height: 0;
+  }
+  .panel-tint { background: var(--c1-soft, #f0f5fa); border-color: var(--c1, #1e4e79); }
+  .panel-dash { border-style: dashed; border-color: var(--c2, #8a5a2b); background: var(--c2-soft, #fbf4ec); }
+  .panel-result { background: var(--c3-tint, #d9f0e4); border-color: var(--c3, #1f7a4c); }
+  .panel-dark {
+    background: var(--c1, #1e4e79); color: var(--canvas-bg, #ffffff);
+    border-color: var(--c1-ink, #122d47);
+  }
+  .panel-dark .muted { color: var(--c1-tint, #dbe8f4); }
+  .panel-dark .title { color: var(--canvas-bg, #ffffff); }
+
+  .title {
+    font-size: 11.5px; font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.2px;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .title .subtag {
+    font-size: 9.5px; font-weight: 500;
+    color: var(--ink-muted, #64748b);
+    background: var(--grid-line, #e2e8f0);
+    padding: 1px 5px; border-radius: 3px;
+  }
+  .muted { font-size: 10px; color: var(--ink-muted, #64748b); line-height: 1.35; }
+  .row-item {
+    display: flex; align-items: baseline; justify-content: space-between;
+    font-size: 10.5px; color: var(--ink-primary, #1e293b);
+    padding: 1px 0;
+  }
+  .row-item .lbl { color: var(--ink-primary, #1e293b); }
+  .row-item .val { color: var(--ink-muted, #64748b); font-size: 10px; }
+
+  .math {
+    font-family: 'Times New Roman', 'STIX Two Math', Georgia, serif;
+    font-style: italic;
+  }
+  .up { font-style: normal; font-size: 8px; }
+
+  .arrow-col {
+    display: flex; align-items: center; justify-content: center;
+    width: 16px;
+  }
+  .arrow-col svg { width: 16px; height: 16px; display: block; }
+
+  .bottom-row {
+    height: 24px;
+    display: flex; align-items: center; justify-content: center;
+    gap: 6px;
+    font-size: 10px; color: var(--ink-muted, #64748b);
+  }
+  .bottom-row svg { width: 100%; height: 20px; display: block; }
+
+  /* Inline mini-schematics */
+  .mini-svg { display: block; }
+  .chip {
+    display: inline-block;
+    font-size: 9.5px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    font-weight: 600;
+  }
+  .chip-c2 { background: var(--c2-tint, #f5e3cf); color: var(--c2-ink, #5a3812); }
+  .chip-c3 { background: var(--c3-tint, #d9f0e4); color: var(--c3-ink, #0e3d22); }
+
+  .formula-box {
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px dashed var(--c1, #1e4e79);
+    border-radius: 4px;
+    padding: 4px 6px;
+    text-align: center;
+    font-size: 11.5px;
+    color: var(--c1-ink, #122d47);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <div class="grid-main">
+
+    <!-- ==================== LEFT COLUMN ==================== -->
+    <div class="col-left">
+      <!-- 准则层 U -->
+      <div class="panel panel-tint" data-edit="card">
+        <div class="title">
+          <span>准则层 <i class="math">U</i></span>
+          <span class="subtag">4 维</span>
+        </div>
+        <div class="row-item"><span class="lbl"><i class="math">u</i><sub class="up">1</sub> 通行冲突</span><span class="val">0.32</span></div>
+        <div class="row-item"><span class="lbl"><i class="math">u</i><sub class="up">2</sub> 负载均衡</span><span class="val">0.28</span></div>
+        <div class="row-item"><span class="lbl"><i class="math">u</i><sub class="up">3</sub> 充电时窗</span><span class="val">0.24</span></div>
+        <div class="row-item"><span class="lbl"><i class="math">u</i><sub class="up">4</sub> 路径冗余</span><span class="val">0.16</span></div>
+      </div>
+
+      <!-- 评语集 V -->
+      <div class="panel" data-edit="card">
+        <div class="title">
+          <span>评语集 <i class="math">V</i></span>
+          <span class="subtag">5 级</span>
+        </div>
+        <div class="muted" style="font-size:10.5px; color:var(--ink-primary, #1e293b);">
+          极优 · 优 · 良 · 中 · 差
+        </div>
+        <!-- 隶属度 mini bar -->
+        <svg class="mini-svg" width="120" height="26" viewBox="0 0 120 26" data-edit="illustration">
+          <rect x="2" y="14" width="18" height="8" rx="1" fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="26" y="8" width="18" height="14" rx="1" fill="var(--c1, #1e4e79)"/>
+          <rect x="50" y="12" width="18" height="10" rx="1" fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="74" y="16" width="18" height="6" rx="1" fill="var(--grid-line, #e2e8f0)"/>
+          <rect x="98" y="18" width="18" height="4" rx="1" fill="var(--grid-line, #e2e8f0)"/>
+          <text x="35" y="6" text-anchor="middle" font-size="8" fill="var(--c1-ink, #122d47)" font-family="Lexend, sans-serif">0.38</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- ==================== LEFT ARROW ==================== -->
+    <div class="col-arrow-l">
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="16" height="16">
+          <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" stroke-linecap="round"/>
+          <polygon points="20,12 14,8.5 14,15.5" fill="var(--wire-stroke, #475569)"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- ==================== CENTER COLUMN ==================== -->
+    <div class="col-center">
+      <!-- 隶属度矩阵 R -->
+      <div class="panel" style="flex: 1; border-width: 1.2px;" data-edit="card">
+        <div class="title">
+          <span>隶属度矩阵 <i class="math">R</i></span>
+          <span class="subtag">4 × 5</span>
+        </div>
+        <div class="muted">每行对应一个准则层因素，列对应评语等级</div>
+        <svg class="mini-svg" width="100%" height="82" viewBox="0 0 240 82" data-edit="illustration">
+          <!-- Column labels -->
+          <text x="42" y="8" text-anchor="middle" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif">极优</text>
+          <text x="84" y="8" text-anchor="middle" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif">优</text>
+          <text x="126" y="8" text-anchor="middle" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif">良</text>
+          <text x="168" y="8" text-anchor="middle" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif">中</text>
+          <text x="210" y="8" text-anchor="middle" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif">差</text>
+
+          <!-- Row labels -->
+          <text x="14" y="24" text-anchor="middle" font-size="7.5" fill="var(--ink-primary, #1e293b)" font-family="Alexandria, sans-serif"><tspan class="math" font-style="italic">u</tspan><tspan dy="2" font-size="5.5">1</tspan></text>
+          <text x="14" y="38" text-anchor="middle" font-size="7.5" fill="var(--ink-primary, #1e293b)" font-family="Alexandria, sans-serif"><tspan class="math" font-style="italic">u</tspan><tspan dy="2" font-size="5.5">2</tspan></text>
+          <text x="14" y="52" text-anchor="middle" font-size="7.5" fill="var(--ink-primary, #1e293b)" font-family="Alexandria, sans-serif"><tspan class="math" font-style="italic">u</tspan><tspan dy="2" font-size="5.5">3</tspan></text>
+          <text x="14" y="66" text-anchor="middle" font-size="7.5" fill="var(--ink-primary, #1e293b)" font-family="Alexandria, sans-serif"><tspan class="math" font-style="italic">u</tspan><tspan dy="2" font-size="5.5">4</tspan></text>
+
+          <!-- Matrix hairline grid -->
+          <line x1="24" y1="12" x2="232" y2="12" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <line x1="24" y1="74" x2="232" y2="74" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+
+          <!-- Row 1 bars -->
+          <rect x="28" y="18" width="28" height="3.2" rx="1" fill="var(--c1, #1e4e79)"/>
+          <rect x="70" y="18" width="38" height="3.2" rx="1" fill="var(--c1, #1e4e79)"/>
+          <rect x="112" y="18" width="18" height="3.2" rx="1" fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="154" y="18" width="8" height="3.2" rx="1" fill="var(--grid-line, #e2e8f0)"/>
+          <rect x="196" y="18" width="4" height="3.2" rx="1" fill="var(--grid-line, #e2e8f0)"/>
+
+          <!-- Row 2 bars -->
+          <rect x="28" y="32" width="36" height="3.2" rx="1" fill="var(--c1, #1e4e79)"/>
+          <rect x="70" y="32" width="44" height="3.2" rx="1" fill="var(--c1, #1e4e79)"/>
+          <rect x="112" y="32" width="14" height="3.2" rx="1" fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="154" y="32" width="6" height="3.2" rx="1" fill="var(--grid-line, #e2e8f0)"/>
+          <rect x="196" y="32" width="3" height="3.2" rx="1" fill="var(--grid-line, #e2e8f0)"/>
+
+          <!-- Row 3 bars -->
+          <rect x="24" y="46" width="20" height="3.2" rx="1" fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="66" y="46" width="48" height="3.2" rx="1" fill="var(--c1, #1e4e79)"/>
+          <rect x="112" y="46" width="30" height="3.2" rx="1" fill="var(--c1, #1e4e79)"/>
+          <rect x="154" y="46" width="10" height="3.2" rx="1" fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="196" y="46" width="4" height="3.2" rx="1" fill="var(--grid-line, #e2e8f0)"/>
+
+          <!-- Row 4 bars -->
+          <rect x="28" y="60" width="32" height="3.2" rx="1" fill="var(--c1, #1e4e79)"/>
+          <rect x="70" y="60" width="26" height="3.2" rx="1" fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="112" y="60" width="34" height="3.2" rx="1" fill="var(--c1, #1e4e79)"/>
+          <rect x="154" y="60" width="12" height="3.2" rx="1" fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="196" y="60" width="5" height="3.2" rx="1" fill="var(--grid-line, #e2e8f0)"/>
+        </svg>
+      </div>
+
+      <!-- 合成结果 B -->
+      <div class="panel panel-result" data-edit="card">
+        <div class="title">
+          <span>综合隶属向量 <i class="math">B</i></span>
+          <span class="subtag">加权平均算子</span>
+        </div>
+        <div class="formula-box" data-edit="formula">
+          <i class="math">B</i> = <i class="math">A</i> ∘ <i class="math">R</i> &nbsp;&rarr;&nbsp; <span class="chip chip-c3">max 0.41</span>
+        </div>
+        <div class="row-item">
+          <span class="lbl">评价等级</span>
+          <span class="val" style="color:var(--c3-ink, #0e3d22); font-weight:700;">优</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== RIGHT ARROW ==================== -->
+    <div class="col-arrow-r">
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="16" height="16">
+          <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" stroke-linecap="round"/>
+          <polygon points="20,12 14,8.5 14,15.5" fill="var(--wire-stroke, #475569)"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- ==================== RIGHT COLUMN ==================== -->
+    <div class="col-right">
+      <!-- 权重向量 A -->
+      <div class="panel panel-dash" data-edit="card">
+        <div class="title">
+          <span>权重向量 <i class="math">A</i></span>
+          <span class="subtag" style="background:var(--c2-tint, #f5e3cf); color:var(--c2-ink, #5a3812);">熵权法</span>
+        </div>
+        <div class="row-item"><span class="lbl"><i class="math">a</i><sub class="up">1</sub></span><span class="val">0.32</span></div>
+        <div class="row-item"><span class="lbl"><i class="math">a</i><sub class="up">2</sub></span><span class="val">0.28</span></div>
+        <div class="row-item"><span class="lbl"><i class="math">a</i><sub class="up">3</sub></span><span class="val">0.24</span></div>
+        <div class="row-item"><span class="lbl"><i class="math">a</i><sub class="up">4</sub></span><span class="val">0.16</span></div>
+      </div>
+
+      <!-- 判定结果 -->
+      <div class="panel panel-dark" data-edit="card">
+        <div class="title">
+          <span class="title">派单等级判定</span>
+        </div>
+        <div class="muted" style="font-size:10px; color:var(--c1-tint, #dbe8f4);">
+          最大隶属度原则
+        </div>
+        <div style="display:flex; align-items:baseline; gap:6px; margin-top:2px;">
+          <span style="font-size:18px; font-weight:800; color:var(--canvas-bg, #ffffff);">优</span>
+          <span style="font-size:10px; color:var(--c1-tint, #dbe8f4);">得分 0.86</span>
+        </div>
+        <div class="muted" style="font-size:9.5px; color:var(--c1-tint, #dbe8f4); margin-top:1px;">
+          实时派单优先级：高
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom feedback loop -->
+  <div class="bottom-row">
+    <svg viewBox="0 0 660 20" data-edit="illustration">
+      <path d="M 620 2 L 620 12 Q 620 16 616 16 L 44 16 Q 40 16 40 12 L 40 4"
+            fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1"
+            stroke-dasharray="3,2.5"/>
+      <polygon points="40,2 36.5,8 43.5,8" fill="var(--wire-stroke, #475569)"/>
+      <text x="330" y="11.5" text-anchor="middle" font-size="8.5"
+            fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif">
+        实时重评估反馈 &middot; 动态权值更新
+      </text>
+    </svg>
+  </div>
+</div>
+</body>
+</html>

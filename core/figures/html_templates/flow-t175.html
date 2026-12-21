@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>卫星遥感地表温度反演与城市热岛评估 — 模型机理</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+  body { display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+
+  .fig {
+    width: 720px;
+    height: 381px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    user-select: none;
+  }
+
+  /* ---------- Header row ---------- */
+  .hdr {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    height: 20px;
+    flex: 0 0 auto;
+  }
+  .hdr .tag {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 3px;
+    padding: 1px 6px;
+  }
+  .hdr .title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: .2px;
+  }
+  .hdr .sub {
+    margin-left: auto;
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    font-style: italic;
+  }
+
+  /* ---------- Main body: two columns with arrow cell ---------- */
+  .body {
+    display: grid;
+    grid-template-columns: 1fr 22px 1fr;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .panel {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 5px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .panel.a { border-top: 2px solid var(--c1, #1e4e79); }
+  .panel.b { border-top: 2px solid var(--c3, #b45309); }
+
+  .p-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    flex: 0 0 auto;
+  }
+  .p-head .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--c1, #1e4e79);
+    flex: 0 0 auto;
+  }
+  .panel.b .p-head .dot { background: var(--c3, #b45309); }
+  .p-head .mini {
+    margin-left: auto;
+    font-size: 9.5px;
+    font-weight: 400;
+    color: var(--ink-muted, #64748b);
+  }
+
+  /* ---------- Arrow column ---------- */
+  .arrow-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .arrow-col svg { display: block; }
+  .arrow-col .lbl {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    writing-mode: vertical-rl;
+    letter-spacing: 1px;
+  }
+
+  /* ---------- Cards inside panels ---------- */
+  .card {
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 4px;
+    padding: 5px 7px;
+    font-size: 10.5px;
+    line-height: 1.4;
+    color: var(--ink-primary, #1e293b);
+    flex: 0 0 auto;
+  }
+  .card .k {
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    font-size: 10.5px;
+    display: block;
+    margin-bottom: 1px;
+  }
+  .card .v { color: var(--ink-muted, #64748b); font-size: 10px; }
+
+  .panel.b .card {
+    background: var(--c3-soft, #fdf4e7);
+    border-color: var(--c3-tint, #f6dfc0);
+  }
+  .panel.b .card .k { color: var(--c3-ink, #5c2a06); }
+
+  /* ---------- Formula chip ---------- */
+  .formula {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px dashed var(--wire-stroke, #475569);
+    border-radius: 4px;
+    padding: 4px 7px;
+    font-family: "Times New Roman", "STIXGeneral", serif;
+    font-size: 11.5px;
+    color: var(--ink-primary, #1e293b);
+    text-align: center;
+    letter-spacing: .2px;
+    flex: 0 0 auto;
+  }
+  .formula i { font-style: italic; }
+  .formula sub, .formula sup { font-size: 8.5px; }
+
+  /* ---------- Micro chart / illustration slot ---------- */
+  .illus {
+    display: block;
+    margin: 0 auto;
+    flex: 0 0 auto;
+  }
+
+  /* ---------- Badge row ---------- */
+  .badges {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    flex: 0 0 auto;
+  }
+  .badge {
+    font-size: 9.5px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: var(--c2-tint, #e6f0ea);
+    color: var(--c2-ink, #14382a);
+    border: 0.9px solid var(--c2, #2f7a5b);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .badge.alt {
+    background: var(--c4-tint, #fbe8ec);
+    color: var(--c4-ink, #5a1421);
+    border-color: var(--c4, #b02a4a);
+  }
+  .badge.gray {
+    background: var(--c1-soft, #f0f5fa);
+    color: var(--c1-ink, #122d47);
+    border-color: var(--c1-tint, #dbe8f4);
+  }
+
+  /* ---------- Bottom feedback row ---------- */
+  .feedback {
+    height: 24px;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 4px;
+  }
+  .feedback .fb-label {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .feedback svg { display: block; flex: 0 0 auto; }
+  .feedback .fb-text {
+    font-size: 10px;
+    color: var(--ink-primary, #1e293b);
+    font-family: "Times New Roman", "STIXGeneral", serif;
+    font-style: italic;
+  }
+  .feedback .spacer { flex: 1 1 auto; }
+  .feedback .note {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ HEADER ============ -->
+  <div class="hdr">
+    <span class="tag">模型机理</span>
+    <span class="title">卫星遥感地表温度反演与城市热岛评估</span>
+    <span class="sub">LST retrieval · UHI assessment</span>
+  </div>
+
+  <!-- ============ BODY ============ -->
+  <div class="body">
+
+    <!-- ---------- LEFT PANEL A: 反演机理 ---------- -->
+    <div class="panel a">
+      <div class="p-head">
+        <span class="dot"></span>
+        <span>热辐射传输与反演链</span>
+        <span class="mini">a · retrieval</span>
+      </div>
+
+      <!-- Micro schematic: atmosphere layer & surface -->
+      <svg data-edit="illustration" class="illus" viewBox="0 0 300 78" width="300" height="78" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <linearGradient id="atmGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="var(--c1-tint, #dbe8f4)" stop-opacity="0.9"/>
+            <stop offset="1" stop-color="var(--c1-soft, #f0f5fa)" stop-opacity="0.6"/>
+          </linearGradient>
+        </defs>
+        <!-- atmosphere band -->
+        <rect x="6" y="8" width="288" height="34" fill="url(#atmGrad)" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.9" rx="3"/>
+        <!-- surface band -->
+        <rect x="6" y="42" width="288" height="22" fill="var(--c2-soft, #eef5f0)" stroke="var(--c2-tint, #cfe3d7)" stroke-width="0.9"/>
+        <!-- surface texture dashes -->
+        <line x1="6" y1="54" x2="294" y2="54" stroke="var(--c2, #2f7a5b)" stroke-width="0.9" stroke-dasharray="3 2" opacity="0.55"/>
+        <!-- satellite icon -->
+        <g transform="translate(18,14)">
+          <rect x="0" y="0" width="10" height="6" fill="var(--c1, #1e4e79)" rx="1"/>
+          <rect x="-4" y="0.5" width="3" height="5" fill="var(--c1, #1e4e79)" opacity="0.7" rx="0.6"/>
+          <rect x="11" y="0.5" width="3" height="5" fill="var(--c1, #1e4e79)" opacity="0.7" rx="0.6"/>
+          <line x1="5" y1="6" x2="5" y2="10" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        </g>
+        <!-- emitted radiation arrow (surface → satellite) -->
+        <line x1="140" y1="40" x2="140" y2="14" stroke="var(--c3, #b45309)" stroke-width="1.1"/>
+        <polygon points="140,10 136.5,17 143.5,17" fill="var(--c3, #b45309)"/>
+        <!-- wavy upward radiation -->
+        <path d="M 120,40 C 123,33 118,31 121,24 C 124,17 119,15 122,10"
+              fill="none" stroke="var(--c3, #b45309)" stroke-width="0.9" stroke-linecap="round" opacity="0.7"/>
+        <!-- downward atmospheric path -->
+        <path d="M 175,14 C 178,20 173,22 176,29 C 179,35 174,37 177,42"
+              fill="none" stroke="var(--c4, #b02a4a)" stroke-width="0.9" stroke-dasharray="3 2" stroke-linecap="round" opacity="0.8"/>
+        <!-- labels -->
+        <text x="28" y="19" font-size="7.5" fill="var(--c1-ink, #122d47)" font-family="'Lexend','Microsoft YaHei',sans-serif">卫星传感器</text>
+        <text x="146" y="36" font-size="7.5" fill="var(--c3-ink, #5c2a06)" font-family="'Lexend','Microsoft YaHei',sans-serif">上行辐射 L↑</text>
+        <text x="182" y="38" font-size="7.5" fill="var(--c4-ink, #5a1421)" font-family="'Lexend','Microsoft YaHei',sans-serif">大气下行</text>
+        <text x="12" y="60" font-size="7.5" fill="var(--c2-ink, #14382a)" font-family="'Lexend','Microsoft YaHei',sans-serif">城市地表 · 复合像元</text>
+        <!-- path arrow right -->
+        <line x1="240" y1="52" x2="286" y2="52" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+        <polygon points="290,52 285,49.5 285,54.5" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+
+      <!-- formula chip -->
+      <div class="formula" data-edit="formula">
+        <i>L</i><sub>s</sub> = ε·<i>B</i>(<i>T</i><sub>s</sub>) + (1−ε)·<i>L</i><sub>↓</sub> + <i>L</i><sub>a↑</sub>
+      </div>
+
+      <!-- cards -->
+      <div class="card" data-edit="card">
+        <span class="k">大气校正与发射率</span>
+        <span class="v">ε 由 NDVI 阈值法 / 植被覆盖度估算</span>
+      </div>
+      <div class="card" data-edit="card">
+        <span class="k">普朗克反演</span>
+        <span class="v"><i>T</i><sub>s</sub> = <i>c</i><sub>2</sub> / (λ·ln(<i>c</i><sub>1</sub>/(λ<sup>5</sup><i>L</i><sub>s</sub>)+1))</span>
+      </div>
+
+      <div class="badges">
+        <span class="badge" data-edit="badge">Landsat-8/9</span>
+        <span class="badge alt" data-edit="badge">MOD11A1</span>
+        <span class="badge gray" data-edit="badge">1 km / 100 m</span>
+      </div>
+    </div>
+
+    <!-- ---------- ARROW COLUMN ---------- -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+        <line x1="3" y1="12" x2="17" y2="12" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round"/>
+        <polygon points="21,12 15,8.5 15,15.5" fill="var(--c1, #1e4e79)"/>
+      </svg>
+      <span class="lbl">驱动</span>
+    </div>
+
+    <!-- ---------- RIGHT PANEL B: 热岛评估 ---------- -->
+    <div class="panel b">
+      <div class="p-head">
+        <span class="dot"></span>
+        <span>能量平衡与热岛指标</span>
+        <span class="mini">b · UHI</span>
+      </div>
+
+      <!-- Micro chart: LST spatial profile -->
+      <svg data-edit="illustration" class="illus" viewBox="0 0 300 78" width="300" height="78" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+        <!-- grid -->
+        <line x1="30" y1="10" x2="30" y2="62" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+        <line x1="30" y1="62" x2="292" y2="62" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+        <line x1="30" y1="20" x2="292" y2="20" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7" stroke-dasharray="2 3"/>
+        <line x1="30" y1="40" x2="292" y2="40" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7" stroke-dasharray="2 3"/>
+        <!-- LST curve: rural low → urban high → rural low -->
+        <path d="M 34,50 C 70,50 95,48 120,38 C 145,28 170,16 200,16 C 230,16 255,40 288,48"
+              fill="none" stroke="var(--c3, #b45309)" stroke-width="1.8" stroke-linecap="round"/>
+        <!-- fill under curve -->
+        <path d="M 34,50 C 70,50 95,48 120,38 C 145,28 170,16 200,16 C 230,16 255,40 288,48 L 288,62 L 34,62 Z"
+              fill="var(--c3-tint, #f6dfc0)" opacity="0.35"/>
+        <!-- rural baseline -->
+        <line x1="34" y1="50" x2="288" y2="50" stroke="var(--c2, #2f7a5b)" stroke-width="0.9" stroke-dasharray="4 2"/>
+        <!-- peak marker -->
+        <circle cx="200" cy="16" r="2.6" fill="var(--c3, #b45309)"/>
+        <text x="205" y="13" font-size="7.5" fill="var(--c3-ink, #5c2a06)" font-family="'Lexend','Microsoft YaHei',sans-serif">城区峰值</text>
+        <!-- axis labels -->
+        <text x="36" y="73" font-size="7" fill="var(--ink-muted, #64748b)" font-family="'Lexend','Microsoft YaHei',sans-serif">郊区</text>
+        <text x="180" y="73" font-size="7" fill="var(--ink-muted, #64748b)" font-family="'Lexend','Microsoft YaHei',sans-serif">中心城区</text>
+        <text x="266" y="73" font-size="7" fill="var(--ink-muted, #64748b)" font-family="'Lexend','Microsoft YaHei',sans-serif">郊区</text>
+        <text x="4" y="18" font-size="7" fill="var(--ink-muted, #64748b)" font-family="'Lexend','Microsoft YaHei',sans-serif">T</text>
+        <text x="8" y="24" font-size="7" fill="var(--ink-muted, #64748b)" font-family="'Lexend','Microsoft YaHei',sans-serif">s</text>
+      </svg>
+
+      <!-- formula chip -->
+      <div class="formula" data-edit="formula">
+        <i>R</i><sub>n</sub> = <i>H</i> + <i>LE</i> + <i>G</i> + <i>Q</i><sub>a</sub> &nbsp;·&nbsp; UHIΔ<i>T</i> = <i>T</i><sub>u</sub> − <i>T</i><sub>r</sub>
+      </div>
+
+      <!-- cards -->
+      <div class="card" data-edit="card">
+        <span class="k">地表能量平衡</span>
+        <span class="v">净辐射 → 感热 · 潜热 · 土壤热通量</span>
+      </div>
+      <div class="card" data-edit="card">
+        <span class="k">热岛强度分级</span>
+        <span class="v">Δ<i>T</i> &gt; 2 K 显著 · &gt; 5 K 强热岛</span>
+      </div>
+
+      <div class="badges">
+        <span class="badge alt" data-edit="badge">ΔT 空间分布</span>
+        <span class="badge" data-edit="badge">SUHI</span>
+        <span class="badge gray" data-edit="badge">昼夜对比</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ============ BOTTOM FEEDBACK ROW ============ -->
+  <div class="feedback">
+    <span class="fb-label">反馈校正</span>
+    <svg viewBox="0 0 60 16" width="60" height="16" xmlns="http://www.w3.org/2000/svg">
+      <path d="M 2,8 H 40" stroke="var(--c4, #b02a4a)" stroke-width="1.1" stroke-dasharray="3 2"/>
+      <path d="M 40,8 C 46,8 46,3 52,3 L 56,3" fill="none" stroke="var(--c4, #b02a4a)" stroke-width="1.1"/>
+      <polygon points="58,3 53,1 53,5" fill="var(--c4, #b02a4a)"/>
+    </svg>
+    <span class="fb-text">ε(<i>x</i>,<i>y</i>) 迭代修正 → 重算 <i>T</i><sub>s</sub></span>
+    <span class="spacer"></span>
+    <span class="note">复合壁能量平衡示意 · 模型机理模板</span>
+  </div>
+
+</div>
+</body>
+</html>

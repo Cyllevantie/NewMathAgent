@@ -141,6 +141,11 @@ def _render_python(
                NMA_FIG_OUT_PDF=str(handle.sandbox_pdf), NMA_FIG_OUT_PNG=str(handle.sandbox_png),
                NMA_FIG_PALETTE=palette, NMA_FIG_INSTRUCTION=instruction,
                PYTHONPATH=os.pathsep.join([str(Path(__file__).resolve().parents[2]), os.environ.get("PYTHONPATH", "")]))
+    custom_colors = payload_custom_colors = None
+    if isinstance(palette, str) and palette.startswith("["):
+        env["NMA_FIG_CUSTOM_COLORS"] = palette
+        env["NMA_FIG_PALETTE"] = "custom"
+    _ = (custom_colors, payload_custom_colors)
     for key in ("ZCODE_API_KEY", "VISION_API_KEY"):
         env.pop(key, None)
     returncode, stdout_text, stderr_text = run_cancellable_subprocess(
@@ -248,12 +253,18 @@ def redraw_figure(
             },
         )
         adopted = adopt_sandbox_figure(ws, handle, register=register)
+        sandbox_scene = sandbox / f"{fid}.scene.json"
+        if sandbox_scene.is_file():
+            shutil.copy2(sandbox_scene, ws.figures_dir / f"{fid}.scene.json")
         return {"accepted": True, "adopted": adopted, "patch_id": patch_id}
 
     template = str(payload.get("template_id") or "").strip()
     palette = str(payload.get("palette") or rec.get("palette") or "blue").strip()
+    custom_colors_raw = payload.get("custom_colors")
+    custom_colors = [str(c) for c in custom_colors_raw] if isinstance(custom_colors_raw, list) and custom_colors_raw else None
+    alpha_pct = float(payload.get("alpha_pct") or 0.0)
     instruction = str(payload.get("instruction") or "").strip()
-    if palette not in {"ink", "blue", "mist", "print"}:
+    if not palette or not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", palette):
         raise ValueError("请选择有效配色。")
     if template:
         desc = next((item for item in load_templates() if item["id"] == template), None)
@@ -266,6 +277,9 @@ def redraw_figure(
     if template:
         src = sandbox / f"{fid}.html"
         shutil.copy2(Path(__file__).parent / "html_templates" / f"{template}.html", src)
+        tpl_scene_src = Path(__file__).parent / "scenes" / f"{template}.scene.json"
+        if tpl_scene_src.is_file():
+            shutil.copy2(tpl_scene_src, sandbox / f"{fid}.scene.json")
         handle = replace(handle, sandbox_src=src)
     else:
         src = handle.sandbox_src
@@ -286,7 +300,16 @@ def redraw_figure(
     mode = ("html_template" if template else "html_source") if html else "python_script"
     pdf, png = handle.sandbox_pdf, handle.sandbox_png
     if html:
-        result = export_html_to_pdf(src, pdf, width_mm=width, height_mm=72.0, palette=palette, out_png=png)
+        result = export_html_to_pdf(
+            src,
+            pdf,
+            width_mm=width,
+            height_mm=72.0,
+            palette=palette,
+            custom_colors=custom_colors,
+            alpha_pct=alpha_pct,
+            out_png=png,
+        )
         if not result.ok:
             raise ValueError(result.error or "HTML 渲染失败。")
     else:

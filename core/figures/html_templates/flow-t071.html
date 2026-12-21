@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>风光氢储一体化系统 · 生命周期评价边界模板</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+  .fig {
+    width: 720px;
+    height: 431px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  /* ---------- Header ---------- */
+  .hdr {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    height: 20px;
+    flex: 0 0 auto;
+  }
+  .hdr-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .hdr-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  /* ---------- Top inputs row ---------- */
+  .inputs-row {
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+    height: 46px;
+    flex: 0 0 auto;
+  }
+  .input-card {
+    flex: 1;
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 4px;
+    background: var(--c1-soft, #f0f5fa);
+    padding: 4px 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+  }
+  .input-card .lbl {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+  }
+  .input-card .desc {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+  }
+  /* ---------- Middle band: boundary + right panel ---------- */
+  .mid-band {
+    display: flex;
+    gap: 10px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .boundary {
+    flex: 1 1 auto;
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 6px;
+    background: var(--c1-soft, #f0f5fa);
+    padding: 6px 8px 8px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .boundary-cap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+  }
+  .boundary-cap .badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 9px;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    border: 0.9px dashed var(--c1, #1e4e79);
+  }
+  .stages {
+    display: grid;
+    grid-template-columns: 1fr 14px 1fr 14px 1fr 14px 1fr;
+    gap: 4px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .stage {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 5px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 3px;
+    min-width: 0;
+  }
+  .stage.hi {
+    border: 1.5px solid var(--c2, #b45309);
+    background: var(--c2-soft, #fdf6ec);
+  }
+  .st-name {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    text-align: center;
+    line-height: 1.15;
+  }
+  .st-desc {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    text-align: center;
+    line-height: 1.2;
+  }
+  .st-num {
+    font-size: 10px;
+    color: var(--c1, #1e4e79);
+    font-weight: 600;
+    margin-top: auto;
+  }
+  .stage.hi .st-num { color: var(--c2, #b45309); }
+  .mid-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .loop-note {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .loop-note .dash {
+    flex: 1;
+    height: 0;
+    border-top: 0.9px dashed var(--ink-muted, #64748b);
+  }
+  /* ---------- Right panel ---------- */
+  .side {
+    flex: 0 0 176px;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 6px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .side-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--c3, #0f766e);
+    letter-spacing: 0.2px;
+  }
+  .side-sub {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    margin-top: -2px;
+  }
+  .side-svg-wrap {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+  }
+  .side-foot {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.35;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 4px;
+  }
+  /* ---------- Bottom outputs row ---------- */
+  .outputs-row {
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+    height: 46px;
+    flex: 0 0 auto;
+  }
+  .out-card {
+    flex: 1;
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 4px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 4px 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+  }
+  .out-card .lbl {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+  }
+  .out-card .desc {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  /* ---------- Footer ---------- */
+  .foot {
+    height: 20px;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 3px;
+  }
+  .chip {
+    font-size: 9.5px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 8px;
+    background: var(--c2-tint, #fbe9d0);
+    color: var(--c2-ink, #7c3a05);
+    border: 0.9px solid var(--c2, #b45309);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ===== Header ===== -->
+  <div class="hdr">
+    <div class="hdr-title">风光氢储一体化系统 · 生命周期评价系统边界（LCA）</div>
+    <div class="hdr-sub">功能单位：1 MWh 并网绿电</div>
+  </div>
+
+  <!-- ===== Inputs ===== -->
+  <div class="inputs-row">
+    <div class="input-card" data-edit="card">
+      <div class="lbl">能量与物料输入</div>
+      <div class="desc">硅料 · 塔筒钢 · 电解槽膜 · 锂盐</div>
+    </div>
+    <div class="input-card" data-edit="card">
+      <div class="lbl">工艺与水资源</div>
+      <div class="desc">超纯水 · 冷却水 · 保护气</div>
+    </div>
+    <div class="input-card" data-edit="card">
+      <div class="lbl">电网与辅助能</div>
+      <div class="desc">厂用电 · 运输柴油 · 备品备件</div>
+    </div>
+  </div>
+
+  <!-- ===== Middle band ===== -->
+  <div class="mid-band">
+
+    <!-- System boundary -->
+    <div class="boundary" data-edit="card">
+      <div class="boundary-cap">
+        <span>系统边界</span>
+        <span class="badge" data-edit="badge">Cradle-to-Grid</span>
+        <span style="font-weight:400;font-size:10px;color:var(--ink-muted,#64748b);">核算覆盖四阶段</span>
+      </div>
+
+      <div class="stages">
+        <!-- Stage 1 -->
+        <div class="stage" data-edit="card">
+          <div class="st-name">原料<br>获取</div>
+          <div class="st-desc">矿采 · 精炼</div>
+          <div class="st-num">S1</div>
+        </div>
+        <div class="mid-arrow">
+          <svg viewBox="0 0 14 14" width="14" height="14" data-edit="illustration">
+            <path d="M2 7 H10" stroke="var(--wire-stroke,#475569)" stroke-width="1" fill="none"/>
+            <path d="M8.5 4.5 L12 7 L8.5 9.5" stroke="var(--wire-stroke,#475569)" stroke-width="1" fill="none" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <!-- Stage 2 -->
+        <div class="stage" data-edit="card">
+          <div class="st-name">装备<br>制造</div>
+          <div class="st-desc">风机 · 组件 · 电堆</div>
+          <div class="st-num">S2</div>
+        </div>
+        <div class="mid-arrow">
+          <svg viewBox="0 0 14 14" width="14" height="14" data-edit="illustration">
+            <path d="M2 7 H10" stroke="var(--wire-stroke,#475569)" stroke-width="1" fill="none"/>
+            <path d="M8.5 4.5 L12 7 L8.5 9.5" stroke="var(--wire-stroke,#475569)" stroke-width="1" fill="none" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <!-- Stage 3 -->
+        <div class="stage" data-edit="card">
+          <div class="st-name">建设<br>运输</div>
+          <div class="st-desc">公路 · 吊装</div>
+          <div class="st-num">S3</div>
+        </div>
+        <div class="mid-arrow">
+          <svg viewBox="0 0 14 14" width="14" height="14" data-edit="illustration">
+            <path d="M2 7 H10" stroke="var(--wire-stroke,#475569)" stroke-width="1" fill="none"/>
+            <path d="M8.5 4.5 L12 7 L8.5 9.5" stroke="var(--wire-stroke,#475569)" stroke-width="1" fill="none" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <!-- Stage 4 (highlighted) -->
+        <div class="stage hi" data-edit="card">
+          <div class="st-name">运行<br>调度</div>
+          <div class="st-desc">制氢 · 充放</div>
+          <div class="st-num">S4</div>
+        </div>
+      </div>
+
+      <div class="loop-note">
+        <span class="dash"></span>
+        <span>退役回收路径（拆解 · 再生）</span>
+        <span class="dash"></span>
+      </div>
+    </div>
+
+    <!-- Right panel: contribution mini-chart -->
+    <div class="side" data-edit="card">
+      <div class="side-title">生命周期贡献率</div>
+      <div class="side-sub">GWP 100a · 示意</div>
+      <div class="side-svg-wrap">
+        <svg viewBox="0 0 160 112" width="160" height="112" data-edit="illustration">
+          <!-- gridlines -->
+          <g stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9">
+            <line x1="30" y1="8" x2="30" y2="96"/>
+            <line x1="30" y1="96" x2="152" y2="96"/>
+            <line x1="30" y1="74" x2="152" y2="74" stroke-dasharray="2,3"/>
+            <line x1="30" y1="52" x2="152" y2="52" stroke-dasharray="2,3"/>
+            <line x1="30" y1="30" x2="152" y2="30" stroke-dasharray="2,3"/>
+          </g>
+          <!-- y labels -->
+          <g font-size="7.5" fill="var(--ink-muted,#64748b)" text-anchor="end">
+            <text x="27" y="99">0</text>
+            <text x="27" y="77">25</text>
+            <text x="27" y="55">50</text>
+            <text x="27" y="33">75</text>
+          </g>
+          <!-- bars: S1,S2,S3,S4 -->
+          <g>
+            <rect x="38" y="70" width="18" height="26" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="0.9"/>
+            <rect x="64" y="52" width="18" height="44" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="0.9"/>
+            <rect x="90" y="84" width="18" height="12" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="0.9"/>
+            <rect x="116" y="14" width="18" height="82" fill="var(--c2-tint,#fbe9d0)" stroke="var(--c2,#b45309)" stroke-width="1.1"/>
+          </g>
+          <!-- x labels -->
+          <g font-size="7.5" fill="var(--ink-muted,#64748b)" text-anchor="middle">
+            <text x="47" y="106">S1</text>
+            <text x="73" y="106">S2</text>
+            <text x="99" y="106">S3</text>
+            <text x="125" y="106">S4</text>
+          </g>
+          <!-- value on highlighted bar -->
+          <text x="125" y="11" font-size="7.5" fill="var(--c2-ink,#7c3a05)" font-weight="700" text-anchor="middle">61%</text>
+        </svg>
+      </div>
+      <div class="side-foot" data-edit="formula">
+        单位排放 <i>e</i><sub>i</sub> = <i>E</i><sub>i</sub> / <i>Q</i><sub>grid</sub>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ===== Outputs ===== -->
+  <div class="outputs-row">
+    <div class="out-card" data-edit="card">
+      <div class="lbl">温室气体</div>
+      <div class="desc">CO<sub>2</sub> · CH<sub>4</sub> · N<sub>2</sub>O</div>
+    </div>
+    <div class="out-card" data-edit="card">
+      <div class="lbl">资源消耗</div>
+      <div class="desc">水足迹 · 土地占用</div>
+    </div>
+    <div class="out-card" data-edit="card">
+      <div class="lbl">废弃物</div>
+      <div class="desc">废膜 · 电解液 · 炉渣</div>
+    </div>
+  </div>
+
+  <!-- ===== Footer ===== -->
+  <div class="foot">
+    <div>边界内为本研究核算的四个阶段；箭头进出边界表示资源投入与环境排放。</div>
+    <div class="chip" data-edit="badge">贡献率为示意</div>
+  </div>
+
+</div>
+</body>
+</html>

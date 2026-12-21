@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>NIPT 模型决策变量与约束升级</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1023px;
+    height: 375px;
+    display: grid;
+    grid-template-columns: 16px 2.5px 6.5px 11.5px 11.5px 173px 9.5px 25.5px 10.5px 1.5px 202px 2.5px 30.5px 4px 12px 167px 10px 8px 25px 8px 2px 233px 8px 8px 18px 2.5px 14.5px;
+    grid-template-rows: 16px 3px 60px 11px 6px 2px 3px 16px 19px 7px 7px 15px 15px 1px 8px 3px 3px 4px 2px 30px 3px 5px 1px 2px 3px 11px 3px 21px 8px 7px 21px 8px 14px 5px 16.5px 15.5px;
+    background: var(--canvas-bg, #ffffff);
+    position: relative;
+    font-family: "STZhongsong", "华文中宋", "SimSun", "NSimSun", serif;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+  }
+  .wires {
+    position: absolute; left: 0; top: 0; width: 1023px; height: 375px;
+    pointer-events: none; z-index: 0;
+  }
+  .node {
+    position: relative; z-index: 1;
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    padding: 0 5px;
+    border-style: solid;
+    border-width: 2.2px;
+  }
+  .node .slot, .node .ln { display: block; white-space: nowrap; }
+  .node .slot { line-height: inherit; }
+  .mixbox { display: block; white-space: nowrap; }
+  .mixbox .ln { display: block; white-space: nowrap; }
+  .mixbox .slot { display: inline; }
+  .htxt {
+    position: relative; z-index: 1;
+    display: flex; align-items: center; justify-content: center;
+    text-align: center; white-space: nowrap;
+  }
+  .htxt .slot, .htxt .ln { display: block; white-space: nowrap; }
+  .math { font-family: "Times New Roman", "STZhongsong", serif; white-space: nowrap; }
+  .math .katex { font-size: 1em; font-weight: 700; color: inherit; }
+
+  .c1 { background: var(--c1-tint, #E2A097); border-color: var(--c1, #B88176); color: var(--c1-ink, #5A3534); }
+  .c2 { background: var(--c2-tint, #ABD5DC); border-color: var(--c2, #829FA4); color: var(--c2-ink, #46656D); }
+  .c3 { background: var(--c3-tint, #BEB5D9); border-color: var(--c3, #958EB0); color: var(--c3-ink, #554F6B); }
+  .c4 { background: var(--c4-tint, #EAE19B); border-color: var(--c4, #CBBD78); color: var(--c4-ink, #6A6332); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00047" data-source-fig="fig_00047"
+     data-width="1023" data-height="375" data-category="flowchart">
+  <!-- 全画布 SVG 线层（坐标 = 原图像素） -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1023 375" xmlns="http://www.w3.org/2000/svg">
+    <!-- 外框及四栏虚线面板 -->
+    <g fill="none">
+      <rect x="18.5" y="16" width="990" height="343.5" rx="2" stroke="var(--c1, #1c1c1c)" stroke-width="3" stroke-dasharray="23.5 11.5"/>
+      <rect x="36.5" y="90" width="194" height="251" rx="2" stroke="var(--c1, #9d9694)" stroke-width="2.2" stroke-dasharray="18 6"/>
+      <rect x="266.5" y="90" width="206" height="251" rx="2" stroke="var(--c2, #98a2a2)" stroke-width="2.2" stroke-dasharray="18 6"/>
+      <rect x="507" y="91" width="189" height="251" rx="2" stroke="var(--c3, #938f9e)" stroke-width="2.2" stroke-dasharray="18 6"/>
+      <rect x="729" y="89" width="259" height="253" rx="2" stroke="var(--c4, #C3C190)" stroke-width="2.2" stroke-dasharray="18 6"/>
+    </g>
+    <!-- 顶部四个箭头横幅 -->
+    <g stroke-width="2.4" stroke-linejoin="round">
+      <path d="M 25 23 L 227 23 L 257 52.5 L 228 79 L 25 79 L 52 52.5 Z" fill="var(--c1-tint, #E2A097)" stroke="var(--c1, #B88176)"/>
+      <path d="M 256 21 L 474 21 L 509 50.5 L 473 78 L 256 78 L 284 50.5 Z" fill="var(--c2-tint, #ABD5DC)" stroke="var(--c2, #829FA4)"/>
+      <path d="M 503 21 L 676 21 L 714 50 L 676 78 L 503 78 L 532 50 Z" fill="var(--c3-tint, #BEB5D9)" stroke="var(--c3, #958EB0)"/>
+      <path d="M 704 19 L 974 19 L 1006 48.5 L 976 78 L 704 78 L 732 48.5 Z" fill="var(--c4-tint, #EAE19B)" stroke="var(--c4, #C5B873)"/>
+    </g>
+    <!-- 栏间粗折线箭头 -->
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 236 166 L 256 195 L 236 226" stroke="var(--c1, #BF8479)" stroke-width="15"/>
+      <path d="M 236 166 L 256 195 L 236 226" stroke="var(--c1-tint, #EAB0A5)" stroke-width="10.5"/>
+      <path d="M 486 167 L 503 195 L 486 222" stroke="var(--c2, #8AA3AE)" stroke-width="14.5"/>
+      <path d="M 486 167 L 503 195 L 486 222" stroke="var(--c2-tint, #C3D6DE)" stroke-width="10.5"/>
+      <path d="M 708 170 L 727 195 L 706 221" stroke="var(--c3, #9A92B2)" stroke-width="15"/>
+      <path d="M 708 170 L 727 195 L 706 221" stroke="var(--c3-tint, #D0C9E4)" stroke-width="10.5"/>
+    </g>
+  </svg>
+
+  <!-- 第一列：决策变量扩展 -->
+  <div class="node c1" data-slot="s01" style="grid-area: 9 / 6 / 13 / 7; border-radius: 24px; font-size: 17.2px; line-height: 25px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(2.5px, 1px);"><span class="ln">BMI 分组断点</span></span>
+  </div>
+  <div class="node c1" data-slot="s02" style="grid-area: 14 / 6 / 21 / 7; border-radius: 25.5px; font-size: 19.5px; line-height: 25px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(-1.5px, 2.5px);"><span class="ln">段内推荐孕周</span></span>
+  </div>
+  <div class="node c1" data-slot="s03" style="grid-area: 28 / 6 / 32 / 7; border-radius: 28.5px; font-size: 19.6px; line-height: 25px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(4px, 0.5px);"><span class="ln">协变量线性偏移</span></span>
+  </div>
+
+  <!-- 第二列：目标函数升级 -->
+  <div class="node c2" data-slot="s04" style="grid-area: 7 / 11 / 11 / 12; border-radius: 22.5px; font-size: 19.5px; line-height: 25px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(4px, 2.5px);"><span class="ln">考虑个体协变量影响</span></span>
+  </div>
+  <div class="node c2" data-slot="s05" style="grid-area: 12 / 11 / 18 / 12; border-radius: 22.5px; font-size: 19.5px; line-height: 25px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(0px, 0px);"><span class="ln">时间风险函数</span></span>
+  </div>
+  <div class="node c2" data-slot="s06" style="grid-area: 20 / 11 / 25 / 12; border-radius: 20.5px; font-size: 19.6px; line-height: 25px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(4.5px, -2.5px);"><span class="ln">分组复杂度惩罚</span></span>
+  </div>
+  <div class="node c2" data-slot="s07" style="grid-area: 27 / 11 / 33 / 12; border-radius: 32px; font-size: 19.5px; line-height: 17.5px;" data-edit="card">
+    <div class="mixbox" style="transform: translate(2.5px, 2px);">
+      <span class="ln"><span class="slot" spellcheck="false">稀疏正则项：</span><span class="math" style="font-size: 16.6px;">\(\Omega(\gamma)=\)</span></span>
+      <span class="ln" style="transform: translateX(0px);"><span class="math" style="font-size: 15.2px;">\(\rho\|\gamma\|_1\)</span></span>
+    </div>
+  </div>
+
+  <!-- 第三列：约束条件强化 -->
+  <div class="node c3" data-slot="s08" style="grid-area: 6 / 16 / 10 / 17; border-radius: 20px; font-size: 18.5px; line-height: 24px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(8.5px, 2.5px);"><span class="ln">保障率约束（增强）</span></span>
+  </div>
+  <div class="node c3" data-slot="s09" style="grid-area: 11 / 16 / 15 / 17; border-radius: 19px; font-size: 19px; line-height: 24px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(0px, 1.5px);"><span class="ln">可执行域约束</span></span>
+  </div>
+  <div class="node c3" data-slot="s10" style="grid-area: 16 / 16 / 22 / 17; border-radius: 22.5px; font-size: 15.4px; line-height: 21px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(4px, 1px);"><span class="ln">分段覆盖性与非重叠</span><span class="ln">性</span></span>
+  </div>
+  <div class="node c3" data-slot="s11" style="grid-area: 24 / 16 / 29 / 17; border-radius: 20px; font-size: 17.8px; line-height: 24px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(1px, 1px);"><span class="ln">单调性约束</span></span>
+  </div>
+  <div class="node c3" data-slot="s12" style="grid-area: 30 / 16 / 35 / 17; border-radius: 27px; font-size: 16px; line-height: 23.5px;" data-edit="card">
+    <div class="mixbox" style="transform: translate(4.5px, -3.5px);">
+      <span class="ln" style="font-size: 21.5px; margin-left: -10.5px;">一致性约束：</span>
+      <span class="ln" style="margin-left: 5px;"><span class="math" style="font-size: 18.6px;">\(\gamma_{\mathrm{AGE}}\le 0,\ \gamma_{\mathrm{P}}\ge 0\)</span></span>
+    </div>
+  </div>
+
+  <!-- 第四列：性能验证与求解 -->
+  <div class="node c4" data-slot="s13" style="grid-area: 8 / 22 / 17 / 23; border-radius: 33px; font-size: 19.2px; line-height: 25px; justify-content: flex-start; text-align: left; padding-left: 22.5px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(0px, 1.5px);"><span class="ln">固定连续推荐曲线</span><span class="ln">考虑个体化调整的代价</span><span class="ln" style="margin-left: -4px;">函数</span></span>
+  </div>
+  <div class="node c4" data-slot="s14" style="grid-area: 19 / 21 / 23 / 24; border-radius: 20.5px; font-size: 19.4px; line-height: 25px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(-1px, 1px);"><span class="ln">动态规划分段求解</span></span>
+  </div>
+  <div class="node c4" data-slot="s15" style="grid-area: 26 / 21 / 30 / 24; border-radius: 22px; font-size: 19px; line-height: 25px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(1px, -3.5px);"><span class="ln">多维度敏感性分析</span></span>
+  </div>
+  <div class="node c4" data-slot="s16" style="grid-area: 31 / 21 / 34 / 24; border-radius: 21.5px; font-size: 19.6px; line-height: 25px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(1.5px, -1.5px);"><span class="ln">协变量影响程度量化</span></span>
+  </div>
+
+  <!-- 顶部横幅文字 -->
+  <div class="htxt" data-slot="s17" style="grid-area: 3 / 4 / 4 / 9; font-size: 19.2px; color: var(--c1, #6B403A);">
+    <span class="slot" spellcheck="false" style="transform: translate(-3.5px, 2.5px);"><span class="ln">决策变量扩展</span></span>
+  </div>
+  <div class="htxt" data-slot="s18" style="grid-area: 3 / 9 / 4 / 14; font-size: 19.2px; color: var(--c2, #3F6068);">
+    <span class="slot" spellcheck="false" style="transform: translate(1px, -1.5px);"><span class="ln">目标函数升级</span></span>
+  </div>
+  <div class="htxt" data-slot="s19" style="grid-area: 3 / 14 / 4 / 19; font-size: 19px; color: var(--c3, #554F69);">
+    <span class="slot" spellcheck="false" style="transform: translate(9.5px, -2px);"><span class="ln">约束条件强化</span></span>
+  </div>
+  <div class="htxt" data-slot="s20" style="grid-area: 3 / 19 / 4 / 26; font-size: 19.2px; color: var(--c4, #6A6332);">
+    <span class="slot" spellcheck="false" style="transform: translate(-2px, 2px);"><span class="ln">性能验证与求解</span></span>
+  </div>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

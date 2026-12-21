@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>绿电直连型电氢氨园区系统架构</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1263px;
+    height: 620px;
+    display: grid;
+    /* x boundaries: 0,10,262,293,346,421,474,523,792,846,965,966,1199,1253,1263 */
+    grid-template-columns: 10px 252px 31px 53px 75px 53px 49px 269px 54px 119px 1px 233px 54px 10px;
+    /* y boundaries: 0,10,103,134,152,169,205,245,262,275,306,329,356,368,417,421,433,501,528,532,610,620 */
+    grid-template-rows: 10px 93px 31px 18px 17px 36px 40px 17px 13px 31px 23px 27px 12px 49px 4px 12px 68px 27px 4px 78px 10px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: Arial, "Noto Sans SC", "Microsoft YaHei", "SimHei", sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border: 3px solid var(--c1, #6B8EBE);
+    border-radius: 16px;
+    background: var(--c1-tint, #D9E7FB);
+    color: var(--c1-ink, #1e3a5f);
+    font-weight: 900;
+    font-size: 19.7px;
+    line-height: 25px;
+    white-space: nowrap;
+    padding: 0;
+  }
+  .box .ln { display: block; white-space: nowrap; }
+  .box .lat { font-family: Arial, sans-serif; font-weight: 700; font-size: 19.5px; }
+  .box .latL { font-family: Arial, sans-serif; font-weight: 700; font-size: 21px; }
+  .box .slot { display: block; }
+
+  /* --- node placement (CSS Grid areas) --- */
+  .b-top    { grid-area: 2 / 4 / 3 / 7;   background: var(--c1-tint, #D9E7FB); border-color: var(--c1, #6B8EBE); border-radius: 15px; line-height: 23px; color: var(--c1-ink, #1e3a5f); }
+  .b-top .slot { transform: translateY(1px); }
+  .b-blue1  { grid-area: 6 / 2 / 9 / 3;   line-height: 23px; background: var(--c1-tint, #D9E7FB); border-color: var(--c1, #6B8EBE); color: var(--c1-ink, #1e3a5f); }
+  .b-blue1 .slot { transform: translateY(1px); }
+  .b-blue2  { grid-area: 12 / 2 / 16 / 3; line-height: 23px; background: var(--c1-tint, #D9E7FB); border-color: var(--c1, #6B8EBE); color: var(--c1-ink, #1e3a5f); }
+  .b-blue2 .slot { transform: translateY(0px); }
+  .b-bus    { grid-area: 4 / 5 / 19 / 6;  background: var(--c1-tint, #F0F4FA); border-color: var(--c1, #6B8EBE); border-radius: 0; font-size: 21px; line-height: 27px; color: var(--c1-ink, #1e3a5f); }
+  .b-bus .slot { transform: translateY(0px); }
+  .b-green1 { grid-area: 5 / 8 / 8 / 10;  background: var(--c2-tint, #D5E7D4); border-color: var(--c2, #81B366); border-radius: 16px; line-height: 23.5px; color: var(--c2-ink, #1f4d2b); }
+  .b-green1 .slot { transform: translateY(0.75px); }
+  .b-green2 { grid-area: 10 / 8 / 14 / 10; background: var(--c2-tint, #D5E7D4); border-color: var(--c2, #81B366); border-radius: 16px; line-height: 23.5px; color: var(--c2-ink, #1f4d2b); }
+  .b-green2 .slot { transform: translateY(0.75px); }
+  .b-purple { grid-area: 15 / 8 / 18 / 9; background: var(--c5-tint, #E1D5E7); border-color: var(--c5, #9573A6); border-radius: 14px; line-height: 23px; color: var(--c5-ink, #3d2a4a); }
+  .b-purple .slot { transform: translateY(1px); }
+  .b-redb   { grid-area: 20 / 8 / 21 / 9; background: var(--c4-tint, #F7CDCC); border-color: var(--c4, #B8534F); border-radius: 14px; line-height: 23px; color: var(--c4-ink, #5a1f1c); }
+  .b-redb .slot { transform: translateY(0.5px); }
+  .b-yellow { grid-area: 7 / 11 / 11 / 14; background: var(--c3-tint, #FFF1CC); border-color: var(--c3, #D5B556); border-radius: 17px; line-height: 24px; color: var(--c3-ink, #5a4300); }
+  .b-yellow .slot { transform: translateY(2px); }
+  .b-redr   { grid-area: 13 / 12 / 17 / 13; background: var(--c4-tint, #F7CDCC); border-color: var(--c4, #B8534F); border-radius: 15px; line-height: 23.5px; color: var(--c4-ink, #5a1f1c); }
+  .b-redr .slot { transform: translateY(1px); }
+
+  .wires { position: absolute; left: 0; top: 0; width: 1263px; height: 620px; pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00262" data-source-fig="fig_00262" data-width="1263" data-height="620" data-category="flowchart">
+  <div class="box b-top" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">外部电网</span><span class="ln">购电<span class="lat">/</span>售电</span></span></div>
+  <div class="box b-blue1" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">风力发电</span><span class="ln">装机<span class="lat">40MW</span></span></span></div>
+  <div class="box b-blue2" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">光伏发电</span><span class="ln">装机<span class="lat">64MW</span></span></span></div>
+  <div class="box b-bus" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">电力母</span><span class="ln">线</span></span></div>
+  <div class="box b-green1" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">碱性电解槽<span class="latL">ALKEL</span></span><span class="ln"><span class="lat">10MW, 140kg-H2/h</span></span></span></div>
+  <div class="box b-green2" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">质子交换膜<span class="latL">PEMEL</span></span><span class="ln"><span class="lat">10MW, 160kg-H2/h</span></span></span></div>
+  <div class="box b-purple" data-slot="s07" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">储电设备</span><span class="ln">充放电调节</span></span></div>
+  <div class="box b-redb" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">常规电负荷</span><span class="ln">峰值<span class="lat">6MW</span></span></span></div>
+  <div class="box b-yellow" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">合成氨装置</span><span class="ln"><span class="lat">0.75MW, 1.5t-NH3/h</span></span></span></div>
+  <div class="box b-redr" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">氨负荷</span><span class="ln"><span class="lat">36-72 t/d</span></span></span></div>
+
+  <!-- 全画布 SVG 连线层：坐标 = 原图像素 -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1263 620" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="ah-blue" markerUnits="userSpaceOnUse" markerWidth="20" markerHeight="20" refX="20" refY="10" orient="auto">
+        <path d="M0,0 L20,10 L0,20 Z" fill="var(--c1, #6B8EBE)"/>
+      </marker>
+      <marker id="ah-green" markerUnits="userSpaceOnUse" markerWidth="20" markerHeight="20" refX="20" refY="10" orient="auto">
+        <path d="M0,0 L20,10 L0,20 Z" fill="var(--c2, #81B366)"/>
+      </marker>
+      <marker id="ah-yellow" markerUnits="userSpaceOnUse" markerWidth="20" markerHeight="20" refX="20" refY="10" orient="auto">
+        <path d="M0,0 L20,10 L0,20 Z" fill="var(--c3, #D5B556)"/>
+      </marker>
+    </defs>
+    <g fill="none" stroke="var(--c1, #6B8EBE)" stroke-width="4" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- 外部电网 -> 电力母线 -->
+      <path d="M383 102 V134" marker-end="url(#ah-blue)"/>
+      <!-- 风力发电 -> 电力母线 -->
+      <path d="M261 216 L345 258" marker-end="url(#ah-blue)"/>
+      <!-- 光伏发电 -> 电力母线 -->
+      <path d="M261 375 L345 400" marker-end="url(#ah-blue)"/>
+      <!-- 电力母线 -> 碱性电解槽 / 质子交换膜 / 储电设备 / 常规电负荷 -->
+      <path d="M421 224 L523 198" marker-end="url(#ah-blue)"/>
+      <path d="M421 321.5 L523 321.5" marker-end="url(#ah-blue)"/>
+      <path d="M421 437 L523 457" marker-end="url(#ah-blue)"/>
+      <path d="M421 509 L523 570" marker-end="url(#ah-blue)"/>
+    </g>
+    <g fill="none" stroke="var(--c2, #81B366)" stroke-width="4" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- 碱性电解槽 -> 合成氨装置 -->
+      <path d="M846 198.5 L965 238" marker-end="url(#ah-green)"/>
+      <!-- 质子交换膜 -> 合成氨装置 -->
+      <path d="M846 320 L965 276.5" marker-end="url(#ah-green)"/>
+    </g>
+    <g fill="none" stroke="var(--c3, #D5B556)" stroke-width="4" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- 合成氨装置 -> 氨负荷 -->
+      <path d="M1108 305 L1083 356" marker-end="url(#ah-yellow)"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

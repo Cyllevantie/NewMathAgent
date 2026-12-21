@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>多目标需求评价、混合多目标非线性规划与结果校验</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    position: relative;
+    width: 1260px;
+    height: 443px;
+    display: grid;
+    grid-template-columns: 12px 512px 36px 501px 35px 151px 13px;
+    grid-template-rows: 12px 376.5px 54.5px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "DengXian", "Microsoft YaHei", "SimHei", sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-text-stroke: 0.3px currentColor;
+  }
+  .fig .slot { display: inline-block; }
+
+  .panel { position: relative; z-index: 2; }
+  .pL { grid-area: 2 / 2 / 3 / 3; }   /* origin (12,12)   512 x 376.5 */
+  .pM { grid-area: 2 / 4 / 3 / 5; }   /* origin (560,12)  501 x 376.5 */
+  .pR { grid-area: 2 / 6 / 3 / 7; }   /* origin (1096,12) 151 x 376.5 */
+
+  /* ---------- left panel grid ---------- */
+  .gL {
+    display: grid;
+    width: 512px; height: 376.5px;
+    grid-template-columns: 15px 43px 159px 43px 25px 5px 16px 178px 16px 5px 7px;
+    grid-template-rows: 17px 59px 29px 35px 30px 12px 17px 46px 12px 23px 11px 61px 11.5px 13px;
+  }
+  .node {
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    border: 2.85px solid var(--c1, #1b242c);
+    border-radius: 1.5px;
+    background: var(--c1-tint, #efedec);
+    color: var(--c1-ink, #1b242c);
+    font-size: 21px;
+    line-height: 26px;
+    white-space: nowrap;
+  }
+  .node.peach { background: var(--c1-tint, #FBEBDB); border-color: var(--c1, #1b242c); color: var(--c1-ink, #1b242c); }
+  .node .ln { display: block; }
+  .node .slot { transform: translateY(1px); }
+
+  .boxA { grid-area: 2 / 2 / 3 / 5; }
+  .boxB { grid-area: 5 / 2 / 8 / 5; }
+  .vikor {
+    grid-area: 11 / 3 / 14 / 4;
+    border-radius: 28px;
+    background: var(--c1-tint, #FBEBDB);
+    border-color: var(--c1, #1b242c);
+    color: var(--c1-ink, #1b242c);
+    line-height: 26px;
+  }
+  .vikor .slot { transform: translateY(0px); }
+  .vikor .ln:first-child { font-size: 22px; letter-spacing: 0.4px; }
+  .boxA .ln:first-child { transform: translateX(-3.5px); }
+  .boxA .ln:last-child, .boxB .ln:last-child { letter-spacing: 0.3px; }
+  .boxB .ln:first-child { transform: translateX(-2.5px); }
+  .outbox {
+    grid-area: 2 / 7 / 10 / 10;
+    align-items: flex-start;
+    justify-content: center;
+    background: var(--c1-soft, #FBEBDB);
+    border-color: var(--c1, #1b242c);
+    color: var(--c1-ink, #1b242c);
+    padding: 17.5px 0 0 0;
+    line-height: 25px;
+    text-align: center;
+  }
+  .cost { grid-area: 4 / 8 / 6 / 9; }
+  .sale { grid-area: 7 / 8 / 9 / 9; }
+  .xuqiu { grid-area: 12 / 6 / 13 / 11; }
+  .cost .slot, .sale .slot { transform: translate(1.5px, 1px); }
+  .xuqiu .slot { transform: translate(1.5px, 2px); }
+
+  .t-xiaoliang {
+    grid-area: 8 / 3 / 9 / 4;
+    align-self: center; justify-self: center;
+    font-size: 21px; line-height: 1; white-space: nowrap;
+    transform: translate(-34px, 17px);
+  }
+  .t-cishu {
+    grid-area: 8 / 3 / 9 / 4;
+    align-self: center; justify-self: center;
+    font-size: 21px; line-height: 1; white-space: nowrap;
+    transform: translate(52.5px, 15px);
+  }
+
+  /* ---------- middle panel grid ---------- */
+  .gM {
+    display: grid;
+    width: 501px; height: 376.5px;
+    grid-template-columns: 15.5px 0.5px 164px 88.5px 11px 12.5px 190px 19px;
+    grid-template-rows: 28px 64px 8px 5px 34px 30px 14px 43px 21px 10px 8px 64px 47.5px;
+  }
+  .f1 { grid-area: 2 / 3 / 4 / 4; }
+  .f2 { grid-area: 11 / 3 / 13 / 4; }
+  .f1 .slot, .f2 .slot { transform: translate(2px, 2px); }
+  .nsga {
+    grid-area: 6 / 2 / 9 / 5;
+    border-radius: 43.5px;
+    background: var(--c2-tint, #FBEBDB);
+    border-color: var(--c2, #1b242c);
+    color: var(--c2-ink, #1b242c);
+    font-family: "DengXian", "Arial", sans-serif;
+    font-size: 22px;
+    letter-spacing: 0.5px;
+  }
+  .nsga .slot { transform: translate(1.5px, 2px); }
+  .rcol { border-radius: 7px; }
+  .rcol .slot { transform: translate(1px, 2px); }
+  .xianyan .slot { transform: translate(1px, 2.5px); }
+  .cv .slot { transform: translate(1px, 3px); }
+  .bgri    { grid-area: 2 / 7 / 3 / 8; background: var(--c2-tint, #FBEBDB); border-color: var(--c2, #1b242c); color: var(--c2-ink, #1b242c); }
+  .cundang { grid-area: 5 / 7 / 7 / 8; }
+  .xianyan { grid-area: 8 / 7 / 10 / 8; background: var(--c2-tint, #FBEBDB); border-color: var(--c2, #1b242c); color: var(--c2-ink, #1b242c); }
+  .cv      { grid-area: 12 / 7 / 13 / 8; }
+  .t-duomu {
+    grid-area: 5 / 4 / 6 / 5;
+    align-self: center; justify-self: center;
+    font-size: 21px; line-height: 1; white-space: nowrap;
+    transform: translate(-10.75px, 5px);
+  }
+
+  /* ---------- right panel grid ---------- */
+  .gR {
+    display: grid;
+    width: 151px; height: 376.5px;
+    grid-template-columns: 20px 121px 10px;
+    grid-template-rows: 118px 85px 13.5px 86px 74px;
+  }
+  .rbox {
+    border-radius: 8px;
+    line-height: 26px;
+  }
+  .guoqu .slot { transform: translate(1.5px, 2.5px); }
+  .jingji .slot { transform: translate(1px, 0.5px); }
+  .guoqu   { grid-area: 2 / 2 / 3 / 3; }
+  .jingji  { grid-area: 4 / 2 / 5 / 3; }
+  .t-jiaoyan {
+    grid-area: 1 / 1 / 2 / 4;
+    align-self: center; justify-self: center;
+    font-size: 21px; line-height: 1; white-space: nowrap;
+    transform: translate(5px, 16.5px);
+  }
+
+  /* ---------- bottom section labels ---------- */
+  .lbl {
+    align-self: center; justify-self: center;
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--ink-primary, #1e293b);
+  }
+  .lbl1 { grid-area: 3 / 2 / 4 / 3; transform: translate(11.5px, 5.5px); }
+  .lbl2 { grid-area: 3 / 4 / 5 / 5; transform: translate(0.5px, 7px); }
+  .lbl3 { grid-area: 3 / 6 / 4 / 7; transform: translate(6.5px, 7px); }
+
+  .wires { position: absolute; left: 0; top: 0; width: 1260px; height: 443px; pointer-events: none; z-index: 5; }
+
+  /* semantic palette bindings */
+  .pL .node { border-color: var(--c1, #1b242c); background: var(--c1-tint, #FBEBDB); color: var(--c1-ink, #1b242c); }
+.pL .node.outbox { background: var(--c1-soft, #FBEBDB); }
+.pL .t-xiaoliang, .pL .t-cishu { color: var(--c1-ink, #1b242c); }
+.pM .node { border-color: var(--c2, #1b242c); background: var(--c2-tint, #FBEBDB); color: var(--c2-ink, #1b242c); }
+.pM .node.nsga { border-color: var(--c2, #1b242c); background: var(--c2-tint, #FBEBDB); color: var(--c2-ink, #1b242c); }
+.pM .t-duomu { color: var(--c2-ink, #1b242c); }
+.pR .node { border-color: var(--c3, #1b242c); background: var(--c3-tint, #FBEBDB); color: var(--c3-ink, #1b242c); }
+.pR .t-jiaoyan { color: var(--c3-ink, #1b242c); }
+.lbl1 { color: var(--c1-ink, #1b242c); }
+.lbl2 { color: var(--c2-ink, #1b242c); }
+.lbl3 { color: var(--c3-ink, #1b242c); }
+.wires rect { stroke: var(--c1, #1b242c); }
+.wires rect:nth-of-type(2) { stroke: var(--c2, #1b242c); }
+.wires rect:nth-of-type(3) { stroke: var(--c3, #1b242c); }
+.wires path { stroke: var(--c1, #1b242c); }
+.wires polygon { fill: var(--c1, #1b242c); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00018" data-source-fig="fig_00018" data-width="1260" data-height="443" data-category="flowchart">
+
+  <!-- ===== 多目标需求评价 ===== -->
+  <div class="panel pL"><div class="gL">
+    <div class="node boxA" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">整合指定日期的单品</span><span class="ln">得到48个</span></span></div>
+    <div class="node boxB" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">清洗去除滞销品</span><span class="ln">得到45个</span></span></div>
+    <div class="t-xiaoliang" data-slot="s03"><span class="slot" spellcheck="false">销量</span></div>
+    <div class="t-cishu" data-slot="s04"><span class="slot" spellcheck="false">销售次数</span></div>
+    <div class="node vikor" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">VIKOR</span><span class="ln">多目标评价</span></span></div>
+
+    <div class="node outbox" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">根据近期信息</span><span class="ln">加权求平均</span></span></div>
+    <div class="node cost" data-slot="s07" data-edit="card"><span class="slot" spellcheck="false">预测单品成本</span></div>
+    <div class="node sale" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false">预测单品销量</span></div>
+    <div class="node xuqiu" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false">需求量前40个单品</span></div>
+  </div></div>
+
+  <!-- ===== 混合多目标非线性规划 ===== -->
+  <div class="panel pM"><div class="gM">
+    <div class="node f1" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false">f1最大化利润</span></div>
+    <div class="t-duomu" data-slot="s11"><span class="slot" spellcheck="false">多目标优化</span></div>
+    <div class="node nsga" data-slot="s12" data-edit="card"><span class="slot" spellcheck="false">NSGA-II</span></div>
+    <div class="node f2" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false">f2最大化需求</span></div>
+
+    <div class="node rcol bgri" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false">BG - RI 混合编码</span></div>
+    <div class="node rcol cundang" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false">全局存档策略</span></div>
+    <div class="node rcol xianyan" data-slot="s16" data-edit="card"><span class="slot" spellcheck="false">先验知识初始化</span></div>
+    <div class="node rcol cv" data-slot="s17" data-edit="card"><span class="slot" spellcheck="false">多重CV约束</span></div>
+  </div></div>
+
+  <!-- ===== 结果校验 ===== -->
+  <div class="panel pR"><div class="gR">
+    <div class="t-jiaoyan" data-slot="s18"><span class="slot" spellcheck="false">校验</span></div>
+    <div class="node rbox guoqu" data-slot="s19" data-edit="card"><span class="slot" spellcheck="false">过去经验</span></div>
+    <div class="node rbox jingji" data-slot="s20" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">经济学</span><span class="ln">分析</span></span></div>
+  </div></div>
+
+  <div class="lbl lbl1" data-slot="s21"><span class="slot" spellcheck="false">多目标需求评价</span></div>
+  <div class="lbl lbl2" data-slot="s22"><span class="slot" spellcheck="false">混合多目标非线性规划</span></div>
+  <div class="lbl lbl3" data-slot="s23"><span class="slot" spellcheck="false">结果校验</span></div>
+
+  <!-- SVG wire / frame layer: all coordinates in original canvas pixels -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1260 443" xmlns="http://www.w3.org/2000/svg">
+    <!-- dashed frames -->
+    <g fill="none" stroke="var(--c1, #1b242c)" stroke-width="3" stroke-dasharray="16 9.5">
+      <rect x="12" y="12" width="512" height="376.5"/>
+      <rect x="560" y="25.5" width="501" height="338"/>
+      <rect x="1096" y="25.5" width="151" height="338"/>
+    </g>
+    <!-- connector shafts -->
+    <g fill="none" stroke="var(--c1, #1b242c)" stroke-width="2.6" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M149.5 88 V133"/>
+      <path d="M149.5 211 V275"/>
+      <path d="M229 333.5 H278"/>
+      <path d="M512 149.5 H532.5 V333.5 H517"/>
+      <path d="M532.5 194 H541"/>
+      <path d="M625 112 V132 H702 V133"/>
+      <path d="M626.5 269 V253 H702"/>
+      <path d="M852 72 H839.5 V309"/>
+      <path d="M852 149 H839.5"/>
+      <path d="M852 228 H839.5"/>
+      <path d="M852 309 H839.5"/>
+      <path d="M828.5 194 H839.5"/>
+    </g>
+    <!-- arrowheads -->
+    <g fill="var(--c1, #1b242c)" stroke="none">
+      <polygon points="149.5,154 142.5,133 156.5,133"/>
+      <polygon points="149.5,294 142.5,275 156.5,275"/>
+      <polygon points="299,333.5 278,326.5 278,340.5"/>
+      <polygon points="565,194 541,186.5 541,201.5"/>
+      <polygon points="702,153 694.5,133 709.5,133"/>
+      <polygon points="702,234.5 694.5,253 709.5,253"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

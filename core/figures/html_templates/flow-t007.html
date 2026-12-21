@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>风光氢储一体化系统容量配置与能量管理 · 神经网络结构图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+    --c2: #0f766e;
+    --c2-tint: #d5efec;
+    --c2-soft: #f0faf8;
+    --c2-ink: #06413b;
+    --c3: #b45309;
+    --c3-tint: #f8e7cd;
+    --c3-soft: #fdf6ec;
+    --c3-ink: #6b3206;
+    --c4: #7c3aed;
+    --c4-tint: #e9defc;
+    --c4-soft: #f7f2fe;
+    --c4-ink: #3f1d80;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+  .fig {
+    width: 720px;
+    height: 300px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  /* header row */
+  .hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 22px;
+    flex: 0 0 22px;
+  }
+  .hdr-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+  }
+  .hdr-title em {
+    font-style: normal;
+    color: var(--c1, #1e4e79);
+  }
+  .hdr-chips {
+    display: flex;
+    gap: 6px;
+  }
+  .chip {
+    font-size: 10.5px;
+    line-height: 1;
+    padding: 4px 7px;
+    border-radius: 3px;
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    background: var(--c1-soft, #f0f5fa);
+    color: var(--c1-ink, #122d47);
+    white-space: nowrap;
+  }
+  .chip.c2 {
+    border-color: var(--c2-tint, #d5efec);
+    background: var(--c2-soft, #f0faf8);
+    color: var(--c2-ink, #06413b);
+  }
+  .chip.c3 {
+    border-color: var(--c3-tint, #f8e7cd);
+    background: var(--c3-soft, #fdf6ec);
+    color: var(--c3-ink, #6b3206);
+  }
+
+  /* main row */
+  .main-row {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+    min-height: 0;
+  }
+  .col {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+  }
+  .arrow-col {
+    flex: 0 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .arrow-col svg { display: block; }
+
+  /* cards */
+  .card {
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 5px;
+    background: var(--c1-soft, #f0f5fa);
+    padding: 6px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    position: relative;
+    box-sizing: border-box;
+  }
+  .card .role {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    letter-spacing: 0.2px;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .card .sub {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .card.c2 {
+    border-color: var(--c2-tint, #d5efec);
+    background: var(--c2-soft, #f0faf8);
+  }
+  .card.c2 .role { color: var(--c2-ink, #06413b); }
+  .card.c3 {
+    border-color: var(--c3-tint, #f8e7cd);
+    background: var(--c3-soft, #fdf6ec);
+  }
+  .card.c3 .role { color: var(--c3-ink, #6b3206); }
+  .card.c4 {
+    border-color: var(--c4-tint, #e9defc);
+    background: var(--c4-soft, #f7f2fe);
+  }
+  .card.c4 .role { color: var(--c4-ink, #3f1d80); }
+
+  .card.wide { min-width: 0; }
+  .card .mini {
+    display: block;
+    width: 100%;
+    height: 40px;
+  }
+  .card .mini.tall { height: 52px; }
+
+  /* formula strip */
+  .formula {
+    font-size: 10.5px;
+    color: var(--c1-ink, #122d47);
+    letter-spacing: 0.1px;
+    white-space: nowrap;
+    line-height: 1.1;
+  }
+  .formula i {
+    font-family: 'Times New Roman', 'Georgia', serif;
+    font-style: italic;
+    font-size: 10.5px;
+  }
+  .formula sub, .formula sup { font-size: 8px; }
+
+  /* bottom row */
+  .bottom-row {
+    flex: 0 0 26px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 5px;
+    box-sizing: border-box;
+  }
+  .fb-label {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .fb-loop {
+    flex: 1 1 auto;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .fb-legend {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .swatch {
+    width: 10px; height: 4px; border-radius: 1px; display: inline-block;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Header -->
+  <div class="hdr">
+    <div class="hdr-title">风光氢储一体化系统 · <em>神经网络容量配置与能量管理架构</em></div>
+    <div class="hdr-chips">
+      <span class="chip" data-edit="badge">LSTM 时序编码</span>
+      <span class="chip c2" data-edit="badge">Attention 权重</span>
+      <span class="chip c3" data-edit="badge">多目标容量</span>
+    </div>
+  </div>
+
+  <!-- Main neural architecture row -->
+  <div class="main-row">
+
+    <!-- Col 1: input series -->
+    <div class="col" style="flex: 0 0 104px;">
+      <div class="card wide" data-edit="card">
+        <div class="role">原始多源时序</div>
+        <div class="sub">风 · 光 · 负荷 · 电价</div>
+        <svg class="mini" viewBox="0 0 96 40" preserveAspectRatio="none" data-edit="illustration">
+          <line x1="0" y1="35" x2="96" y2="35" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+          <path d="M2,30 C10,10 20,34 30,18 C40,4 50,32 60,20 C70,10 82,28 94,14"
+                fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2"/>
+          <path d="M2,34 C14,26 24,30 34,22 C46,14 58,24 68,26 C80,28 88,20 94,22"
+                fill="none" stroke="var(--c2, #0f766e)" stroke-width="1" stroke-dasharray="2,2"/>
+        </svg>
+        <div class="formula" data-edit="formula"><i>x</i><sub>t</sub> ∈ ℝ<sup>d</sup>, <i>t</i> = 1…<i>T</i></div>
+      </div>
+    </div>
+
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20">
+        <line x1="4" y1="12" x2="15" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.4"/>
+        <polygon points="20,12 14,8.5 14,15.5" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+    <!-- Col 2: LSTM encoder -->
+    <div class="col" style="flex: 0 0 128px;">
+      <div class="card c2 wide" data-edit="card">
+        <div class="role">LSTM 时序编码层</div>
+        <div class="sub">双向隐藏状态 <i>h</i><sub>t</sub></div>
+        <svg class="mini" viewBox="0 0 120 46" preserveAspectRatio="none" data-edit="illustration">
+          <!-- unfolding chain -->
+          <g stroke="var(--c2, #0f766e)" stroke-width="1.1" fill="none">
+            <rect x="4"  y="14" width="16" height="16" rx="2"/>
+            <rect x="30" y="14" width="16" height="16" rx="2"/>
+            <rect x="56" y="14" width="16" height="16" rx="2"/>
+            <rect x="82" y="14" width="16" height="16" rx="2"/>
+            <line x1="20" y1="22" x2="30" y2="22"/>
+            <line x1="46" y1="22" x2="56" y2="22"/>
+            <line x1="72" y1="22" x2="82" y2="22"/>
+          </g>
+          <!-- state arrows -->
+          <g stroke="var(--wire-stroke, #475569)" stroke-width="1" fill="none">
+            <polygon points="22,22 18,20 18,24" fill="var(--wire-stroke, #475569)"/>
+            <polygon points="48,22 44,20 44,24" fill="var(--wire-stroke, #475569)"/>
+            <polygon points="74,22 70,20 70,24" fill="var(--wire-stroke, #475569)"/>
+          </g>
+          <!-- feedback arrows top -->
+          <path d="M12,14 L12,4 L98,4 L98,14" fill="none" stroke="var(--c3, #b45309)" stroke-width="0.9" stroke-dasharray="3,2"/>
+          <polygon points="98,14 95.5,9 100.5,9" fill="var(--c3, #b45309)"/>
+          <!-- hidden output arrows -->
+          <g stroke="var(--c2-tint, #d5efec)" stroke-width="0.9">
+            <line x1="12" y1="30" x2="12" y2="38"/>
+            <line x1="38" y1="30" x2="38" y2="38"/>
+            <line x1="64" y1="30" x2="64" y2="38"/>
+            <line x1="90" y1="30" x2="90" y2="38"/>
+          </g>
+        </svg>
+        <div class="formula" data-edit="formula"><i>h</i><sub>t</sub> = <i>f</i>(<i>x</i><sub>t</sub>, <i>h</i><sub>t−1</sub>)</div>
+      </div>
+    </div>
+
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20">
+        <line x1="4" y1="12" x2="15" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.4"/>
+        <polygon points="20,12 14,8.5 14,15.5" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+    <!-- Col 3: Attention & energy mgmt head -->
+    <div class="col" style="flex: 0 0 150px;">
+      <div class="card c4 wide" data-edit="card">
+        <div class="role">注意力权重 · 能量管理</div>
+        <div class="sub">源–荷协同分配系数</div>
+        <svg class="mini tall" viewBox="0 0 150 58" preserveAspectRatio="none" data-edit="illustration">
+          <!-- softmax weight bars -->
+          <g>
+            <rect x="4"   y="30" width="12" height="24" fill="var(--c4-tint, #e9defc)"/>
+            <rect x="22"  y="12" width="12" height="42" fill="var(--c4, #7c3aed)" opacity="0.85"/>
+            <rect x="40"  y="22" width="12" height="32" fill="var(--c4, #7c3aed)" opacity="0.55"/>
+            <rect x="58"  y="36" width="12" height="18" fill="var(--c4-tint, #e9defc)"/>
+            <rect x="76"  y="8"  width="12" height="46" fill="var(--c4, #7c3aed)" opacity="0.9"/>
+            <rect x="94"  y="28" width="12" height="26" fill="var(--c4, #7c3aed)" opacity="0.4"/>
+            <rect x="112" y="40" width="12" height="14" fill="var(--c4-tint, #e9defc)"/>
+            <rect x="130" y="18" width="12" height="36" fill="var(--c4, #7c3aed)" opacity="0.7"/>
+          </g>
+          <line x1="0" y1="54" x2="150" y2="54" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+          <!-- attention curve overlay -->
+          <path d="M4,44 C22,8 46,26 76,6 C100,18 120,34 142,16"
+                fill="none" stroke="var(--c3, #b45309)" stroke-width="1.1"/>
+        </svg>
+        <div class="formula" data-edit="formula">α<sub>k</sub> = softmax(<i>q</i><sup>⊤</sup><i>k</i><sub>k</sub> / √<i>d</i>)</div>
+      </div>
+    </div>
+
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20">
+        <line x1="4" y1="12" x2="15" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.4"/>
+        <polygon points="20,12 14,8.5 14,15.5" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+    <!-- Col 4: Capacity configuration MLP -->
+    <div class="col" style="flex: 0 0 118px;">
+      <div class="card c3 wide" data-edit="card">
+        <div class="role">容量配置输出层</div>
+        <div class="sub">风 / 光 / 氢储 配置</div>
+        <svg class="mini" viewBox="0 0 112 44" preserveAspectRatio="none" data-edit="illustration">
+          <!-- 3-layer MLP -->
+          <g stroke="var(--c3, #b45309)" stroke-width="0.9" fill="var(--c3-tint, #f8e7cd)">
+            <circle cx="12" cy="10" r="3"/><circle cx="12" cy="22" r="3"/><circle cx="12" cy="34" r="3"/>
+            <circle cx="44" cy="8"  r="3"/><circle cx="44" cy="18" r="3"/><circle cx="44" cy="28" r="3"/><circle cx="44" cy="38" r="3"/>
+            <circle cx="82" cy="14" r="3.5"/><circle cx="82" cy="30" r="3.5"/>
+            <circle cx="104" cy="22" r="3.5"/>
+          </g>
+          <g stroke="var(--c3, #b45309)" stroke-width="0.5" opacity="0.7" fill="none">
+            <line x1="14" y1="10" x2="41" y2="8"/><line x1="14" y1="10" x2="41" y2="18"/>
+            <line x1="14" y1="22" x2="41" y2="18"/><line x1="14" y1="22" x2="41" y2="28"/>
+            <line x1="14" y1="34" x2="41" y2="28"/><line x1="14" y1="34" x2="41" y2="38"/>
+            <line x1="46" y1="8" x2="79" y2="14"/><line x1="46" y1="18" x2="79" y2="14"/>
+            <line x1="46" y1="18" x2="79" y2="30"/><line x1="46" y1="28" x2="79" y2="30"/>
+            <line x1="46" y1="38" x2="79" y2="30"/><line x1="46" y1="28" x2="79" y2="14"/>
+            <line x1="85" y1="14" x2="101" y2="22"/><line x1="85" y1="30" x2="101" y2="22"/>
+          </g>
+        </svg>
+        <div class="formula" data-edit="formula"><i>P</i><sub>s</sub>, <i>P</i><sub>h</sub> = <i>g</i><sub>θ</sub>(α, <i>h</i><sub>T</sub>)</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bottom feedback loop -->
+  <div class="bottom-row">
+    <div class="fb-label">闭环反馈</div>
+    <div class="fb-loop">
+      <svg viewBox="0 0 560 20" preserveAspectRatio="none" width="100%" height="20" data-edit="illustration">
+        <path d="M520,4 L520,16 L40,16 L40,6"
+              fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-dasharray="4,3"/>
+        <polygon points="40,2 36,8 44,8" fill="var(--wire-stroke, #475569)"/>
+        <circle cx="280" cy="16" r="2.6" fill="var(--c1, #1e4e79)"/>
+        <rect x="252" y="1" width="56" height="6" rx="1" fill="var(--canvas-bg, #ffffff)" stroke="none"/>
+        <text x="280" y="8" text-anchor="middle" font-size="7.5" fill="var(--ink-muted, #64748b)"
+              font-family="'Lexend','Microsoft YaHei',sans-serif">SOC / 电解槽状态</text>
+      </svg>
+    </div>
+    <div class="fb-legend">
+      <span class="swatch" style="background: var(--c1, #1e4e79);"></span>时序输入
+      <span class="swatch" style="background: var(--c4, #7c3aed);"></span>权重
+      <span class="swatch" style="background: var(--c3, #b45309);"></span>配置输出
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

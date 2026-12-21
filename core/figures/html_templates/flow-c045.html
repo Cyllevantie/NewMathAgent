@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>问题三有限状态机的AP模型</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1448px;
+    height: 986px;
+    display: grid;
+    grid-template-columns:
+      12px 219px 45px 19px 152px 19px 216px 100px 53px 1px 228px 53px 28px 63px 31px 198px 11px;
+    grid-template-rows:
+      10px 126px 159px 136px 110px 15px 158px 16px 148px 97px 11px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "SimSun", "NSimSun", "Times New Roman", serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---------- 状态节点（CSS Grid 边界轨道 + grid-area 落位） ---------- */
+  .node {
+    position: relative;
+    display: grid;
+    grid-template-rows: 46px 1fr;
+    border: 4px solid var(--c1, #5592CF);
+    border-radius: 16px;
+    margin-right: -1px;
+    margin-bottom: -1px;
+    overflow: hidden;
+    background: var(--c1-tint, #EAF2FB);
+  }
+  .re, .send { margin-bottom: -2px; }
+  .big  { grid-area: 2 / 4 / 5 / 16; border-radius: 20px; }
+  .difs { grid-area: 3 / 7 / 4 / 8; }
+  .rand { grid-area: 3 / 11 / 4 / 14; }
+  .re   { grid-area: 7 / 2 / 8 / 5; }
+  .ack  { grid-area: 6 / 9 / 9 / 13; }
+  .send { grid-area: 7 / 15 / 8 / 17; }
+  .fail { grid-area: 10 / 3 / 11 / 6; }
+  .succ { grid-area: 10 / 10 / 11 / 12; }
+
+  .hd {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--c1, #5592CF);
+    border-bottom: 4px solid var(--c1-ink, #24424F);
+    color: #ffffff;
+    font-size: 23.7px;
+    font-weight: 400;
+    line-height: 1;
+    white-space: nowrap;
+    letter-spacing: 0;
+  }
+  .hd .en { font-family: "Times New Roman", "SimSun", serif; font-weight: 700; }
+
+  .bd {
+    padding: 5.5px 0 0 6px;
+    overflow: hidden;
+  }
+  .bd .slot { display: block; }
+  .ln {
+    display: block;
+    height: 31.5px;
+    line-height: 31.5px;
+    font-size: 23.3px;
+    white-space: nowrap;
+  }
+  .kw { color: var(--c1-ink, #24424F); font-weight: 700; word-spacing: -5px; }
+  .slash { font-family: "Times New Roman", serif; font-size: 23px; font-weight: 400; }
+  .gr { color: var(--c1-ink, #24424F); word-spacing: -5px; letter-spacing: 0; }
+  .sp { display: inline-block; width: 6.5px; }
+  .sp3 { display: inline-block; width: 0; }
+  .sp5 { display: inline-block; width: 5px; }
+  .en { font-family: "Times New Roman", "SimSun", serif; font-weight: 700; letter-spacing: 0; }
+  .mu { font-family: "SimSun", "NSimSun", serif; font-weight: 700; font-size: 23px; margin-left: -6px; margin-right: -1px; }
+  .cont { margin-left: 0; }
+
+  /* ---------- 连线旁文字标注 ---------- */
+  .lbl {
+    position: absolute;
+    white-space: nowrap;
+    font-size: 23px;
+    font-weight: 700;
+    line-height: 31px;
+    color: var(--c3-ink, #7A4A12);
+    pointer-events: auto;
+    word-spacing: -5px;
+  }
+  .lbl .slot { display: block; }
+  .lbl .ln2 { display: block; height: 31px; line-height: 31px; }
+  .lbl .en { color: var(--c3-ink, #7A4A12); font-weight: 700; font-size: 23.3px; }
+  .lbl .mu { font-weight: 700; font-size: 23px; margin-left: -7px; margin-right: -1px; }
+  .lbl .sp3 { display: inline-block; width: 0; }
+  .lbl .sp5 { display: inline-block; width: 5px; }
+  .l-data  { left: 116px; top: 177px; }
+  .l-43    { left: 695px; top: 172.5px; }
+  .l-lt    { left: 326px; top: 564px; width: 192px; text-align: center; }
+  .l-ackto { left: 622px; top: 564px; width: 138px; text-align: center; }
+  .l-ackto .ln2 + .ln2 { margin-top: -4px; }
+  .l-gt    { left: 374px; top: 717px; width: 142px; text-align: center; }
+  .l-recv  { left: 959.5px; top: 777px; width: 76px; text-align: center; }
+  .l-recv .ln2 + .ln2 { margin-top: -2px; }
+  .vlabel {
+    position: absolute;
+    left: 1340px;
+    top: 248px;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    white-space: nowrap;
+    font-size: 23px;
+    font-weight: 700;
+    line-height: 23px;
+    letter-spacing: 5.6px;
+    color: var(--c3-ink, #7A4A12);
+  }
+
+  
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1448px;
+    height: 986px;
+    pointer-events: none;
+  }
+
+  /* semantic palette bindings */
+  .node.big { border-color: var(--c1, #5592CF); background: var(--c1-tint, #EAF2FB); }
+.node.big .hd { background: var(--c1, #5592CF); border-bottom-color: var(--c1-ink, #24424F); }
+.node.big .kw, .node.big .gr { color: var(--c1-ink, #24424F); }
+
+.node.difs, .node.rand { border-color: var(--c2, #73AE42); background: var(--c2-tint, #EEF6E7); }
+.node.difs .hd, .node.rand .hd { background: var(--c2, #73AE42); border-bottom-color: var(--c2-ink, #424E1A); }
+.node.difs .kw, .node.difs .gr, .node.rand .kw, .node.rand .gr { color: var(--c2-ink, #424E1A); }
+
+.node.re, .node.ack, .node.send { border-color: var(--c3, #D98A2B); background: var(--c3-tint, #FBF0E2); }
+.node.re .hd, .node.ack .hd, .node.send .hd { background: var(--c3, #D98A2B); border-bottom-color: var(--c3-ink, #7A4A12); }
+.node.re .kw, .node.re .gr, .node.ack .kw, .node.ack .gr, .node.send .kw, .node.send .gr { color: var(--c3-ink, #7A4A12); }
+
+.node.fail, .node.succ { border-color: var(--c4, #8E6BBF); background: var(--c4-tint, #F1ECF8); }
+.node.fail .hd, .node.succ .hd { background: var(--c4, #8E6BBF); border-bottom-color: var(--c4-ink, #4B2E73); }
+.node.fail .kw, .node.fail .gr, .node.succ .kw, .node.succ .gr { color: var(--c4-ink, #4B2E73); }
+
+.lbl.l-data, .lbl.l-43, .lbl.l-lt, .lbl.l-ackto, .lbl.l-gt, .lbl.l-recv, .vlabel { color: var(--c3-ink, #7A4A12); }
+.lbl .en, .vlabel .en { color: var(--c3-ink, #7A4A12); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00172" data-source-fig="fig_00172"
+     data-width="1448" data-height="986" data-category="flowchart">
+
+  <!-- 大状态框：AP等待发送 -->
+  <div class="node big" data-slot="s01" data-edit="card">
+    <div class="hd"><span class="slot" spellcheck="false"><span class="en">AP</span>等待发送</span></div>
+    <div class="bd"></div>
+  </div>
+
+  <!-- 等待DIFS -->
+  <div class="node difs" data-slot="s02" data-edit="card">
+    <div class="hd"><span class="slot" spellcheck="false">等待<span class="en">DIFS</span></span></div>
+    <div class="bd" data-slot="s03"><span class="slot" spellcheck="false">
+      <span class="ln"><span class="kw">输入 <span class="slash">/</span></span><span class="sp"></span><span class="gr">有待发数据</span></span>
+      <span class="ln"><span class="kw">执行 <span class="slash">/</span></span><span class="sp"></span><span class="gr">开始计时</span></span>
+      <span class="ln"><span class="kw">退出 <span class="slash">/</span></span><span class="sp"></span><span class="gr">计时达<span class="en">43</span> <span class="mu">μ</span><span class="sp3"></span>s</span></span>
+    </span></div>
+  </div>
+
+  <!-- 等待随机回退时间 -->
+  <div class="node rand" data-slot="s04" data-edit="card">
+    <div class="hd"><span class="slot" spellcheck="false">等待随机回退时间</span></div>
+    <div class="bd" data-slot="s05"><span class="slot" spellcheck="false">
+      <span class="ln"><span class="kw">输入 <span class="slash">/</span></span><span class="sp"></span><span class="gr">计时达<span class="en">43</span> <span class="mu">μ</span><span class="sp3"></span>s</span></span>
+      <span class="ln"><span class="kw">执行 <span class="slash">/</span></span><span class="sp"></span><span class="gr">开始计时</span></span>
+      <span class="ln"><span class="kw">退出 <span class="slash">/</span></span><span class="sp"></span><span class="gr">计时达随机回退时间</span></span>
+    </span></div>
+  </div>
+
+  <!-- AP数据重发 -->
+  <div class="node re" data-slot="s06" data-edit="card">
+    <div class="hd"><span class="slot" spellcheck="false"><span class="en">AP</span>数据重发</span></div>
+    <div class="bd" data-slot="s07"><span class="slot" spellcheck="false">
+      <span class="ln"><span class="kw">输入 <span class="slash">/</span></span><span class="sp"></span><span class="gr">数据碰撞或丢包</span></span>
+      <span class="ln"><span class="kw">执行 <span class="slash">/</span></span><span class="sp"></span><span class="gr"><span class="en">CW</span>翻倍，重传次</span></span>
+      <span class="ln cont"><span class="gr">数加一</span></span>
+    </span></div>
+  </div>
+
+  <!-- AP等待ACK -->
+  <div class="node ack" data-slot="s08" data-edit="card">
+    <div class="hd"><span class="slot" spellcheck="false"><span class="en">AP</span>等待<span class="en">ACK</span></span></div>
+    <div class="bd" data-slot="s09"><span class="slot" spellcheck="false">
+      <span class="ln"><span class="kw">输入 <span class="slash">/</span></span><span class="sp"></span><span class="gr">发送完毕</span></span>
+      <span class="ln"><span class="kw">执行 <span class="slash">/</span></span><span class="sp"></span><span class="gr">开始计时</span></span>
+      <span class="ln"><span class="kw">退出 <span class="slash">/</span></span><span class="sp"></span><span class="gr">计时达到<span class="en">ACKTimeOut</span></span></span>
+      <span class="ln"><span class="gr">或者收到<span class="en">ACK</span></span></span>
+    </span></div>
+  </div>
+
+  <!-- AP发送数据 -->
+  <div class="node send" data-slot="s10" data-edit="card">
+    <div class="hd"><span class="slot" spellcheck="false"><span class="en">AP</span>发送数据</span></div>
+    <div class="bd" data-slot="s11"><span class="slot" spellcheck="false">
+      <span class="ln"><span class="kw">输入 <span class="slash">/</span></span><span class="sp"></span><span class="gr">计时结束</span></span>
+      <span class="ln"><span class="kw">执行 <span class="slash">/</span></span><span class="sp"></span><span class="gr">发送数据包</span></span>
+      <span class="ln"><span class="kw">退出 <span class="slash">/</span></span><span class="sp"></span><span class="gr">发送完毕</span></span>
+    </span></div>
+  </div>
+
+  <!-- 数据发送失败 -->
+  <div class="node fail" data-slot="s12" data-edit="card">
+    <div class="hd"><span class="slot" spellcheck="false">数据发送失败</span></div>
+    <div class="bd" data-slot="s13"><span class="slot" spellcheck="false">
+      <span class="ln"><span class="kw">执行 <span class="slash">/</span></span><span class="sp"></span><span class="gr">重置<span class="en">CW</span></span></span>
+    </span></div>
+  </div>
+
+  <!-- 数据发送成功 -->
+  <div class="node succ" data-slot="s14" data-edit="card">
+    <div class="hd"><span class="slot" spellcheck="false">数据发送成功</span></div>
+    <div class="bd" data-slot="s15"><span class="slot" spellcheck="false">
+      <span class="ln"><span class="kw">执行 <span class="slash">/</span></span><span class="sp"></span><span class="gr">重置<span class="en">CW</span></span></span>
+    </span></div>
+  </div>
+
+  <!-- 连线旁标注 -->
+  <div class="lbl l-data" data-slot="s16"><span class="slot" spellcheck="false">有数据待发</span></div>
+  <div class="lbl l-43" data-slot="s17"><span class="slot" spellcheck="false">计时达<span class="en">43</span> <span class="mu">μ</span><span class="sp3"></span>s</span></div>
+  <div class="lbl l-lt" data-slot="s18"><span class="slot" spellcheck="false"><span class="ln2">重传次数小于等于</span><span class="ln2">最大重传次数</span></span></div>
+  <div class="lbl l-ackto" data-slot="s19"><span class="slot" spellcheck="false"><span class="ln2">计时达</span><span class="ln2"><span class="en">ACKTimeOut</span></span></span></div>
+  <div class="lbl l-gt" data-slot="s20"><span class="slot" spellcheck="false"><span class="ln2">重传次数大于</span><span class="ln2">最大重传次数</span></span></div>
+  <div class="lbl l-recv" data-slot="s21"><span class="slot" spellcheck="false"><span class="ln2">收到</span><span class="ln2"><span class="en">ACK</span></span></span></div>
+  <div class="vlabel" data-slot="s22"><span class="slot" spellcheck="false">计时达随机回退时间</span></div>
+
+  <!-- 全画布 SVG：圆节点、菱形、箭头、双圆起止符（原图像素坐标） -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1448 986" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- 实心三角形箭头 -->
+      <marker id="tri" viewBox="0 0 18 17" refX="18" refY="8.5" markerWidth="18" markerHeight="17"
+              markerUnits="userSpaceOnUse" orient="auto" overflow="visible">
+        <path d="M0 0 L18 8.5 L0 17 Z" fill="var(--c1, #5592CF)" stroke="var(--c1, #5592CF)" stroke-width="0.8" stroke-linejoin="miter"/>
+      </marker>
+    </defs>
+
+    <!-- 连接线与箭头 -->
+    <g fill="none" stroke="var(--c1, #5592CF)" stroke-width="4.4" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- 左圆 -> AP等待发送 -->
+      <path d="M96 220.5 H275.5" marker-end="url(#tri)"/>
+      <!-- AP数据重发 -> 上折汇入主横线（开放 V 形箭头） -->
+      <path d="M153.5 556 V220.5"/>
+      <path d="M141 234 L153.5 221 L166 234" stroke-width="4.8"/>
+      <!-- 小圆 -> 等待DIFS -->
+      <path d="M393 215.5 H466.5" marker-end="url(#tri)"/>
+      <!-- 等待DIFS -> 等待随机回退时间 -->
+      <path d="M682 215.5 H835.5" marker-end="url(#tri)"/>
+      <!-- 等待随机回退时间 -> 右绕下行 -> AP发送数据 -->
+      <path d="M1145 215.5 H1322 V555.5" marker-end="url(#tri)"/>
+      <!-- AP发送数据 -> AP等待ACK -->
+      <path d="M1208 635.5 H1117.5" marker-end="url(#tri)"/>
+      <!-- AP等待ACK -> 判断菱形 -->
+      <path d="M782 635.5 H587.5" marker-end="url(#tri)"/>
+      <!-- 判断菱形 -> AP数据重发 -->
+      <path d="M521 635.5 H295.5" marker-end="url(#tri)"/>
+      <!-- 判断菱形 -> 下折左 -> 数据发送失败 -->
+      <path d="M554 667 V790 H339 V877.5" marker-end="url(#tri)"/>
+      <!-- 数据发送失败 -> 中心双圆 -->
+      <path d="M447 926.5 H583"/>
+      <path d="M582 915.5 L600 926.5 L582 937.5 Z" fill="var(--c1, #5592CF)" stroke="none"/>
+      <!-- 数据发送成功 -> 中心双圆 -->
+      <path d="M835 926.5 H687.5"/>
+      <path d="M688.5 915.5 L669.5 926.5 L688.5 937.5 Z" fill="var(--c1, #5592CF)" stroke="none"/>
+      <!-- AP等待ACK -> 数据发送成功 -->
+      <path d="M950 730 V877.5" marker-end="url(#tri)"/>
+    </g>
+
+    <!-- 蓝色圆节点（描边覆盖连线起点） -->
+    <circle cx="64.2" cy="221" r="33.2" fill="var(--c1, #5A9AD7)" stroke="var(--c1-ink, #24424F)" stroke-width="4.2"/>
+    <circle cx="361" cy="215.2" r="33.4" fill="var(--c1, #5A9AD7)" stroke="var(--c1-ink, #24424F)" stroke-width="4.2"/>
+
+    <!-- 判断菱形 -->
+    <polygon points="554,603.26 585.74,634.5 554,665.74 522.26,634.5" fill="var(--c1, #5A9AD7)" stroke="var(--c1-ink, #1F465E)" stroke-width="3.9" stroke-linejoin="miter"/>
+
+    <!-- 底部中心双圆起止符 -->
+    <circle cx="634.5" cy="926.6" r="33" fill="none" stroke="var(--c1, #4A7EC6)" stroke-width="5"/>
+    <circle cx="634.5" cy="926.6" r="28.6" fill="var(--c1, #4371C6)" stroke="none"/>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

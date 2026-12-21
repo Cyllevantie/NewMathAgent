@@ -254,11 +254,85 @@ def check_modeling_probes(root: Path) -> int:
     else:
         advisories.append("未提供 reports/MODEL_PROBES.json，仅完成符号表与文档扫描")
 
+    _check_u2_artifact_count_consistency(root, probes_doc if isinstance(probes_doc, dict) else None, issues)
+
     if issues:
         return _emit("modeling_probes", "FAIL", issues, advisories)
     if advisories:
         return _emit("modeling_probes", "ADVISORY", [], advisories)
     return _emit("modeling_probes", "PASS", [])
+
+
+def _extract_declared_int(doc: dict, keys: tuple[str, ...]) -> int | None:
+    containers = [doc]
+    for sub in ("summary", "derivation_summary", "verification_summary", "counts"):
+        val = doc.get(sub)
+        if isinstance(val, dict):
+            containers.append(val)
+    for box in containers:
+        for key in keys:
+            raw = box.get(key)
+            if isinstance(raw, int) and not isinstance(raw, bool):
+                return raw
+    return None
+
+
+def _check_u2_artifact_count_consistency(
+    root: Path,
+    probes_doc: dict | None,
+    issues: list[str],
+) -> None:
+    """Catch count contradictions across DERIVATION_INDEX.json, MODEL_PROBES.json, and U2_DIGEST.json."""
+    index_doc = _read_json(root / "reports" / "DERIVATION_INDEX.json")
+    equations = index_doc.get("equations") if isinstance(index_doc, dict) else None
+    if not isinstance(equations, dict) or not equations:
+        return
+
+    actual_eq = len(equations)
+    actual_dim = 0
+    actual_prop = 0
+    for entry in equations.values():
+        if not isinstance(entry, dict):
+            continue
+        checks = entry.get("checks") if isinstance(entry.get("checks"), dict) else {}
+        dim_chk = checks.get("check_dimensions") if isinstance(checks.get("check_dimensions"), dict) else {}
+        prop_chk = checks.get("check_property") if isinstance(checks.get("check_property"), dict) else {}
+        if entry.get("dimensions_verified") is True or dim_chk.get("verified") is True:
+            actual_dim += 1
+        if entry.get("properties_verified") is True or prop_chk.get("verified") is True:
+            actual_prop += 1
+
+    dim_keys = ("dimensions_verified_count", "dimensions_checked_count", "dim_verified_count", "dimensions_verified")
+    prop_keys = ("properties_verified_count", "property_verified_count", "prop_verified_count", "properties_verified")
+    eq_keys = ("equations_count", "total_equations", "equation_count")
+
+    digest_doc = _read_json(root / "reports" / "U2_DIGEST.json")
+    for label, doc in (("MODEL_PROBES.json", probes_doc), ("U2_DIGEST.json", digest_doc if isinstance(digest_doc, dict) else None)):
+        if not isinstance(doc, dict):
+            continue
+        dec_eq = _extract_declared_int(doc, eq_keys)
+        if dec_eq is not None and dec_eq != actual_eq:
+            issues.append(f"{label} 声明公式总数={dec_eq}，但 DERIVATION_INDEX.json 实际为 {actual_eq}，请同步修正")
+        dec_dim = _extract_declared_int(doc, dim_keys)
+        if dec_dim is not None and dec_dim != actual_dim:
+            issues.append(f"{label} 声明量纲核验数={dec_dim}，但 DERIVATION_INDEX.json 实际为 {actual_dim}，请同步修正")
+        dec_prop = _extract_declared_int(doc, prop_keys)
+        if dec_prop is not None and dec_prop != actual_prop:
+            issues.append(f"{label} 声明性质核验数={dec_prop}，但 DERIVATION_INDEX.json 实际为 {actual_prop}，请同步修正")
+
+    if isinstance(digest_doc, dict):
+        notes_blob = str(digest_doc.get("notes") or "")
+        if notes_blob:
+            m_dim = re.search(r"(\d+)\s*条通过量纲(?:检查|核验)", notes_blob)
+            if m_dim and int(m_dim.group(1)) != actual_dim:
+                issues.append(
+                    f"U2_DIGEST.json notes 声明 {m_dim.group(1)} 条通过量纲检查，但 DERIVATION_INDEX.json 实际为 {actual_dim} 条"
+                )
+            m_prop = re.search(r"(\d+)\s*条通过性质(?:检查|核验)", notes_blob)
+            if m_prop and int(m_prop.group(1)) != actual_prop:
+                issues.append(
+                    f"U2_DIGEST.json notes 声明 {m_prop.group(1)} 条通过性质检查，但 DERIVATION_INDEX.json 实际为 {actual_prop} 条"
+                )
 
 
 def check_derivation_ledger_schema(root: Path) -> int:

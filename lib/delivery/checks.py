@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import zipfile
 from hashlib import file_digest
 from pathlib import Path
@@ -44,6 +45,33 @@ def allowed_top_dirs(include_ai_dir: bool) -> set[str]:
     return dirs
 
 
+_SECRET_PLACEHOLDER_RE = re.compile(r"\{\{\s*SECRET_[A-Za-z0-9_]+\s*\}\}", re.I)
+
+
+def _secret_placeholder_issues(work: Path) -> list[str]:
+    """Block delivery if {{SECRET_*}} placeholder tokens leaked into paper TeX or frozen registries."""
+    issues: list[str] = []
+    targets: list[Path] = []
+    paper_dir = work / "paper"
+    if paper_dir.is_dir():
+        targets.extend(sorted(p for p in paper_dir.rglob("*.tex") if p.is_file()))
+    for rel in ("results/registry.json", "reports/LITERATURE_LEDGER.json"):
+        cand = work / rel
+        if cand.is_file():
+            targets.append(cand)
+    for path in targets:
+        try:
+            text = path.read_text(encoding="utf-8-sig", errors="replace")
+        except OSError:
+            continue
+        tokens = sorted(set(_SECRET_PLACEHOLDER_RE.findall(text)))
+        if tokens:
+            rel = path.relative_to(work).as_posix()
+            preview = ", ".join(tokens[:4])
+            issues.append(f"交付前发现密钥脱敏占位符污染：{rel}（{preview}），请替换为普通标识符后重新编译/登记")
+    return issues
+
+
 def precheck_groups(work_root: Path | str) -> dict[str, list[str]]:
     """Run lightweight precheck groups before final packaging."""
     work = Path(work_root).resolve()
@@ -57,6 +85,7 @@ def precheck_groups(work_root: Path | str) -> dict[str, list[str]]:
         groups["manifest"].append(str(exc))
     if not (work / "paper/main.pdf").is_file():
         groups["paper"].append("缺少编译后的论文 PDF：paper/main.pdf")
+    groups["paper"].extend(_secret_placeholder_issues(work))
     return groups
 
 
@@ -170,6 +199,7 @@ def check(
             ) and manifest_loaded:
                 issues.append("提交清单缺少独立 AI 使用说明条目")
 
+    issues.extend(_secret_placeholder_issues(work))
     return issues
 
 

@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>特征筛选 + NTU预测流程图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 792px;
+    height: 791px;
+    display: grid;
+    /* 边界轨道：x = 0,12,27,110,123,125,135,155,213,251,256,276,277,281,291,300,304,409,421,430,450,458,468,511,540,585,597,598,622,624,626,634,757,760,761,776,792 */
+    grid-template-columns: 12px 15px 83px 13px 2px 10px 20px 58px 38px 5px 20px 1px 4px 10px 9px 4px 105px 12px 9px 20px 8px 10px 43px 29px 45px 12px 1px 24px 2px 2px 8px 123px 3px 1px 15px 16px;
+    /* 边界轨道：y = 0,12,19,67,89,92,195,203,244,251,288,318,352,367,377,432,453,454,572,617,620,715,720,776,791 */
+    grid-template-rows: 12px 7px 48px 22px 3px 103px 8px 41px 7px 37px 30px 34px 15px 10px 55px 21px 1px 118px 45px 3px 95px 5px 56px 15px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "SimHei", "DengXian", sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig > div { position: relative; z-index: 1; }
+
+  /* 标题横幅 */
+  .title {
+    grid-area: 3 / 8 / 4 / 32;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c1, #002074);
+    border-radius: 10px;
+    color: #ffffff;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 0;
+    white-space: nowrap;
+    padding-bottom: 1px;
+    padding-left: 5px;
+  }
+
+  /* 左侧阶段标签 */
+  .lbl {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+    border-radius: 9px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .lbl .ln { display: block; }
+  .l1 { grid-area: 5 / 3 / 8 / 4;  background: var(--c1-soft, #ECF4E7); border: 1.6px solid var(--c1, #BDC5AE); color: var(--c1-ink, #2B5A0E); font-size: 18px; line-height: 31px; padding-left: 3px; }
+  .l2 { grid-area: 9 / 3 / 15 / 4; background: var(--c2-soft, #EBE8F0); border: 1.6px solid var(--c2, #b1aebc); color: var(--c2-ink, #24327C); font-size: 15.5px; line-height: 30px; padding-top: 3px; padding-left: 2px; }
+  .l3 { grid-area: 17 / 3 / 19 / 4; background: var(--c3-soft, #EBF3FE); border: 1.6px solid var(--c3, #C3CCD8); color: var(--c3-ink, #16347E); font-size: 16px; line-height: 30px; padding-top: 4px; padding-left: 1px; }
+  .l4 { grid-area: 20 / 3 / 23 / 4; background: var(--c4-soft, #EBE7F6); border: 1.6px solid var(--c4, #C7C3D1); color: var(--c4-ink, #4E3673); font-size: 14.5px; line-height: 29px; }
+
+  /* 四个阶段的节点盒 */
+  .box {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+    border-radius: 9px;
+    white-space: nowrap;
+  }
+  .green {
+    background: var(--c1-soft, #ECF3E7); border: 1.6px solid var(--c1, #BCC4AD); color: var(--c1-ink, #2B5A0E);
+    font-size: 14.5px; line-height: 27.5px; font-weight: 700;
+    padding-top: 6px;
+  }
+  .lav {
+    background: var(--c2-soft, #EEECF9); border: 1.6px solid var(--c2, #B6B3C8); color: var(--c2-ink, #24327C);
+    font-size: 14.5px; line-height: 1.2; font-weight: 700;
+  }
+  .r2b {
+    background: var(--c2-soft, #EEECF9); border: 1.6px solid var(--c2, #B6B3C8); color: var(--c2-ink, #24327C);
+    flex-direction: row;
+    font-size: 15.3px; font-weight: 700;
+    gap: 0;
+    padding-left: 13px;
+  }
+  .r2b svg { display: block; width: 14px; height: 10px; margin: 0 20px 0 22px; position: relative; top: 0.5px; }
+
+  .shap {
+    background: var(--c2-soft, #EEECF9); border: 1.6px solid var(--c2, #B6B3C8); color: var(--c2-ink, #24327C);
+    font-weight: 700;
+    line-height: 24.5px;
+  }
+  .shap .s1 { font-size: 14.8px; }
+  .shap .s2 { font-size: 15.2px; }
+  .shap { padding-right: 19px; }
+
+  .blue {
+    background: var(--c3-soft, #EDF3FE); border: 1.6px solid var(--c3, #B6BDD2); color: var(--c3-ink, #16347E);
+    font-size: 15px; line-height: 26.5px; font-weight: 700;
+    padding-top: 3px;
+  }
+  .blue .hd { color: var(--c3-ink, #1C3686); }
+
+  .pur {
+    background: var(--c4-soft, #F0EEFC); border: 1.6px solid var(--c4, #BEBBD2); color: var(--c4-ink, #4E3673);
+    font-size: 15px; line-height: 28px; font-weight: 700;
+    padding-top: 1px;
+  }
+  .r4b1 { padding-top: 0; }
+  .r4b1 .tl { letter-spacing: -0.35px; }
+
+  /* 节点落位（grid-area） */
+  .r1b1 { grid-area: 6 / 5 / 7 / 14; }
+  .r1b2, .r1b3, .r1b4 { font-size: 14px; }
+  .r1b3 .lat { display: inline-block; letter-spacing: -0.35px; }
+  .r1b2 { grid-area: 6 / 16 / 7 / 21; }
+  .r1b3 { grid-area: 6 / 23 / 7 / 28; }
+  .r1b4 { grid-area: 6 / 30 / 7 / 34; }
+  .r2b1 { grid-area: 10 / 6 / 11 / 11; }
+  .r2b2 { grid-area: 10 / 15 / 11 / 19; padding-left: 5px; }
+  .r2b3 { grid-area: 10 / 22 / 11 / 26; }
+  .r2b4 { grid-area: 10 / 31 / 11 / 33; }
+  .r2b  { grid-area: 12 / 10 / 13 / 27; }
+  .shap { grid-area: 14 / 9 / 16 / 32; }
+  .r3b1 { grid-area: 18 / 5 / 19 / 11; }
+  .r3b2 { grid-area: 18 / 12 / 19 / 18; }
+  .r3b3 { grid-area: 18 / 20 / 19 / 28; }
+  .r3b4 { grid-area: 18 / 29 / 19 / 35; padding-top: 6px; }
+  .r4b1 { grid-area: 21 / 7 / 22 / 13; }
+  .r4b2 { grid-area: 21 / 17 / 22 / 24; }
+  .r4b3 { grid-area: 21 / 25 / 22 / 34; }
+
+  .ln { display: block; }
+
+  .wires { position: absolute; left: 0; top: 0; width: 792px; height: 791px; pointer-events: none; z-index: 3; }
+
+  /* semantic palette bindings */
+  .r2b svg path { stroke: var(--c2, #24327C); }
+.r2b svg polygon { fill: var(--c2, #24327C); }
+.wires > rect { stroke: var(--c1, #8B91A7); }
+.wires > g:first-of-type { stroke: var(--c1, #2D49AD); }
+.wires > g:last-of-type { fill: var(--c1, #1D3A9E); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00238" data-source-fig="fig_00238" data-width="792" data-height="791" data-category="flowchart">
+  <div class="title" data-slot="s23" data-edit="card"><span class="slot" spellcheck="false">问题一：特征筛选 + NTU预测流程图</span></div>
+
+  <div class="lbl l1" data-slot="s01"><span class="slot" spellcheck="false"><span class="ln">数据</span><span class="ln">预处理</span></span></div>
+  <div class="lbl l2" data-slot="s06"><span class="slot" spellcheck="false"><span class="ln">特征筛选</span><span class="ln">(四层递进)</span></span></div>
+  <div class="lbl l3" data-slot="s14"><span class="slot" spellcheck="false">预测模型</span></div>
+  <div class="lbl l4" data-slot="s19"><span class="slot" spellcheck="false"><span class="ln">模型验证</span><span class="ln">与结果输出</span></span></div>
+
+  <!-- 阶段一：数据预处理 -->
+  <div class="box green r1b1" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">异常值区分</span><span class="ln">设备故障(插值)</span><span class="ln">vs 真实水质异常(保留)</span></span></div>
+  <div class="box green r1b2" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">因果对齐</span><span class="ln">输入滞后时间窗</span><span class="ln">≤ 预测时段 - HRT(4h)</span></span></div>
+  <div class="box green r1b3" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">滞后特征构造</span><span class="ln lat">lag-1/2/2-4h</span><span class="ln">加入特征集</span></span></div>
+  <div class="box green r1b4" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">VIF检验</span><span class="ln">剔除VIF&gt;10变量后</span><span class="ln">再进行线性回归</span></span></div>
+
+  <!-- 阶段二：特征筛选 -->
+  <div class="box lav r2b1" data-slot="s07" data-edit="card"><span class="slot" spellcheck="false">Spearman相关</span></div>
+  <div class="box lav r2b2" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false">五值熵MI</span></div>
+  <div class="box lav r2b3" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false">RF–MDI</span></div>
+  <div class="box lav r2b4" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false">SHAP值</span></div>
+  <div class="box r2b" data-edit="card">
+    <span class="slotwrap" data-slot="s11"><span class="slot" spellcheck="false">取三种方法交集</span></span>
+    <svg data-edit="illustration" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5 H11" fill="none" stroke="var(--c2, #1c1c1e)" stroke-width="1.4"/><polygon points="14,5 8.6,1.2 8.6,8.8" fill="var(--c2, #1c1c1e)"/></svg>
+    <span class="slotwrap" data-slot="s12"><span class="slot" spellcheck="false">确定“主要因素”</span></span>
+  </div>
+  <div class="box shap" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false"><span class="ln s1">SHAP Dependence Plot</span><span class="ln s2">一张图同时检方向 + 程度 + 非线性 + 交互</span></span></div>
+
+  <!-- 阶段三：预测模型 -->
+  <div class="box blue r3b1" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false"><span class="hd"><span class="ln">XGBoost</span><span class="ln">(主力)</span></span><span class="ln">带lag特征 +</span><span class="ln">时间序列分割</span></span></div>
+  <div class="box blue r3b2" data-slot="s16" data-edit="card"><span class="slot" spellcheck="false"><span class="hd"><span class="ln">随机森林</span><span class="ln">(验证)</span></span><span class="ln">带lag特征 +</span><span class="ln">时间序列分割</span></span></div>
+  <div class="box blue r3b3" data-slot="s17" data-edit="card"><span class="slot" spellcheck="false"><span class="hd"><span class="ln">线性回归</span><span class="ln">(baseline)</span></span><span class="ln">显式函数，VIF筛选后</span><span class="ln">建模</span></span></div>
+  <div class="box blue r3b4" data-slot="s18" data-edit="card"><span class="slot" spellcheck="false"><span class="hd"><span class="ln">交叉验证</span></span><span class="ln">线性回归残差符号</span><span class="ln">→ SHAP方向</span><span class="ln">一致性检验</span></span></div>
+
+  <!-- 阶段四：模型验证与结果输出 -->
+  <div class="box pur r4b1" data-slot="s20" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">波动窗口（3组）</span><span class="ln"><span class="tl">→ 平均RMSE / R²</span></span></span></div>
+  <div class="box pur r4b2" data-slot="s21" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">SHAP蜂群图（全局）</span><span class="ln">+ 依赖图（局部）</span><span class="ln">= 完整分析链</span></span></div>
+  <div class="box pur r4b3" data-slot="s22" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Excel输出</span><span class="ln">RF预测值 | XGBoost预测值</span><span class="ln">两模型均值</span></span></div>
+
+  <!-- SVG 线层：外框虚线 + 连线箭头（原图像素坐标） -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 792 791" xmlns="http://www.w3.org/2000/svg">
+    <!-- outer dashed rounded frame -->
+    <rect x="12.5" y="12.5" width="763" height="763" rx="14" fill="none" stroke="var(--c1, #8B91A7)" stroke-width="1.8" stroke-dasharray="7.5 4.2"/>
+    <!-- connectors -->
+    <g fill="none" stroke="var(--c1, #2D49AD)" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- row1 -> row2 trunk -->
+      <path d="M192 195 V218.5 H692.5 V195 M423.5 218.5 V242"/>
+      <!-- row2 -> 取三种方法交集 -->
+      <path d="M202 288 V302.5 H690.5 V288 M423.5 302.5 V310"/>
+      <!-- 取三种方法交集 -> SHAP -->
+      <path d="M423.5 352 V359"/>
+      <!-- row3 -> row4 trunk -->
+      <path d="M191 572 V595.5 H692.5 V572 M414.5 595.5 V612"/>
+      <!-- horizontal arrows row1 -->
+      <path d="M281 145 H292 M450 145 H460 M598 145 H616"/>
+      <!-- horizontal arrows row2 -->
+      <path d="M256 269.5 H283 M421 269.5 H450 M585 269.5 H618"/>
+      <!-- horizontal arrows row3 -->
+      <path d="M256 514 H268 M409 514 H422 M598 514 H614"/>
+      <!-- horizontal arrows row4 -->
+      <path d="M277 668 H296 M511 668 H532"/>
+    </g>
+    <g fill="var(--c1, #1D3A9E)" stroke="none">
+      <!-- row1 arrow heads -->
+      <polygon points="300,145 291.5,141 291.5,149"/>
+      <polygon points="468,145 459.5,141 459.5,149"/>
+      <polygon points="624,145 615.5,141 615.5,149"/>
+      <!-- row2 arrow heads -->
+      <polygon points="291,269.5 282.5,265.5 282.5,273.5"/>
+      <polygon points="458,269.5 449.5,265.5 449.5,273.5"/>
+      <polygon points="626,269.5 617.5,265.5 617.5,273.5"/>
+      <!-- row3 arrow heads -->
+      <polygon points="276,514 267.5,510 267.5,518"/>
+      <polygon points="430,514 421.5,510 421.5,518"/>
+      <polygon points="622,514 613.5,510 613.5,518"/>
+      <!-- row4 arrow heads -->
+      <polygon points="304,668 295.5,664 295.5,672"/>
+      <polygon points="540,668 531.5,664 531.5,672"/>
+      <!-- down arrow heads -->
+      <polygon points="423.5,251 420.2,241 426.8,241"/>
+      <polygon points="423.5,318 420.2,308.5 426.8,308.5"/>
+      <polygon points="423.5,367 420.2,357.5 426.8,357.5"/>
+      <polygon points="414.5,620 411.2,610.5 417.8,610.5"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

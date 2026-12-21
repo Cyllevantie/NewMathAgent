@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>风光氢储一体化系统 · 容量配置与能量管理 Logistic 建模验证</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  * { box-sizing: border-box; }
+
+  .fig {
+    width: 720px;
+    height: 596px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ── Header strip ── */
+  .head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    height: 22px;
+    flex: 0 0 22px;
+  }
+  .head-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    color: var(--c1-ink, #122d47);
+  }
+  .head-tag {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.4px;
+  }
+
+  /* ── Generic zone ── */
+  .zone {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 7px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .zone-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: var(--c1, #1e4e79);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .zone-label::before {
+    content: "";
+    width: 3px;
+    height: 11px;
+    border-radius: 2px;
+    background: var(--c1, #1e4e79);
+    display: inline-block;
+  }
+
+  /* ── Stage row (cards separated by arrow cells) ── */
+  .stage-row {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .card {
+    flex: 1 1 0;
+    min-width: 0;
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 6px;
+    background: var(--c1-soft, #f0f5fa);
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .card.accent {
+    border-width: 1.6px;
+    border-color: var(--c1, #1e4e79);
+    background: var(--c1-tint, #dbe8f4);
+  }
+  .card.warm {
+    border-color: var(--c2, #b45309);
+    background: var(--c2-tint, #fdf0dc);
+  }
+  .card-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.15;
+  }
+  .card-sub {
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: var(--ink-muted, #64748b);
+  }
+  .chip {
+    align-self: flex-start;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1.5px 6px;
+    border-radius: 9px;
+    background: var(--c1, #1e4e79);
+    color: #ffffff;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+  }
+  .chip.warm { background: var(--c2, #b45309); }
+  .chip.alt  { background: var(--c3, #0f766e); }
+
+  .arrow-col {
+    flex: 0 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .arrow-col svg { display: block; }
+
+  /* ── Formula chips ── */
+  .formula {
+    font-size: 10.5px;
+    color: var(--c1-ink, #122d47);
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px dashed var(--c1, #1e4e79);
+    border-radius: 4px;
+    padding: 3px 6px;
+    line-height: 1.3;
+    font-style: normal;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .formula i { font-style: italic; font-family: Georgia, 'Times New Roman', serif; }
+
+  /* ── Middle grid: charts + evaluation ── */
+  .mid {
+    display: flex;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 150px;
+  }
+  .mid-left {
+    flex: 1 1 0;
+    min-width: 0;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 7px;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .mid-right {
+    flex: 1.12 1 0;
+    min-width: 0;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 7px;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .sub-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+  }
+  .chart-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 118px;
+  }
+  .chart-wrap svg { flex: 0 0 auto; display: block; }
+  .chart-notes {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 9.5px;
+    line-height: 1.25;
+    color: var(--ink-muted, #64748b);
+    min-width: 0;
+  }
+  .chart-notes b {
+    color: var(--c1-ink, #122d47);
+    font-weight: 700;
+  }
+
+  /* ── Decision footer ── */
+  .decision {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 0.9px solid var(--c2, #b45309);
+    border-radius: 6px;
+    background: var(--c2-soft, #fef7ec);
+    padding: 6px 10px;
+  }
+  .decision-badge {
+    flex: 0 0 auto;
+    font-size: 11px;
+    font-weight: 700;
+    color: #ffffff;
+    background: var(--c2, #b45309);
+    border-radius: 5px;
+    padding: 3px 9px;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+  }
+  .decision-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 10.5px;
+    line-height: 1.3;
+    color: var(--ink-primary, #1e293b);
+    min-width: 0;
+  }
+  .decision-lines i { font-style: italic; font-family: Georgia, 'Times New Roman', serif; }
+
+  /* ── Feedback loop row ── */
+  .loop-row {
+    flex: 0 0 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .loop-text {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+  }
+  .loop-text b { color: var(--c3, #0f766e); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ═════════ HEADER ═════════ -->
+  <div class="head">
+    <div class="head-title">风光氢储一体化系统 · 容量配置与能量管理评价流程</div>
+    <div class="head-tag">单因素 → 多因素 → ROC → 校准</div>
+  </div>
+
+  <!-- ═════════ ZONE A : 特征构建 ═════════ -->
+  <div class="zone" data-edit="card">
+    <div class="zone-label">A · 特征构建与样本划分</div>
+    <div class="stage-row">
+
+      <div class="card">
+        <div class="card-title">多源运行样本集</div>
+        <div class="card-sub">风光出力 · 负荷 · 氢储状态<br>逐时时序窗口</div>
+        <div class="chip">N = 8760 h</div>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="18" height="18" data-edit="illustration">
+          <path d="M3 12h13" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M13 7.5l5 4.5-5 4.5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="card accent">
+        <div class="card-title">候选配置特征</div>
+        <div class="card-sub">容量比 · 储氢时长 · 功率裕度· 消纳率</div>
+        <div class="chip">23 维特征</div>
+        <div class="formula" data-edit="formula"><i>x</i><sub>i</sub> = [<i>P</i><sub>w</sub>, <i>P</i><sub>pv</sub>, <i>E</i><sub>h</sub>, <i>η</i>, <i>L</i>]</div>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="18" height="18" data-edit="illustration">
+          <path d="M3 12h13" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M13 7.5l5 4.5-5 4.5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="card warm">
+        <div class="card-title">训练 / 验证划分</div>
+        <div class="card-sub">按季节分层随机抽样<br>防止工况漂移</div>
+        <div class="chip warm">7 : 3 分层</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ═════════ ZONE B : 模型筛选 ═════════ -->
+  <div class="zone" data-edit="card">
+    <div class="zone-label">B · Logistic 回归双阶段筛选</div>
+    <div class="stage-row">
+
+      <div class="card">
+        <div class="card-title">单因素 Logistic</div>
+        <div class="card-sub">逐特征估计优势比<br>似然比初筛</div>
+        <div class="formula" data-edit="formula"><i>OR</i><sub>j</sub> = exp(<i>β</i><sub>j</sub>), <i>P</i> &lt; 0.10</div>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="18" height="18" data-edit="illustration">
+          <path d="M3 12h13" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M13 7.5l5 4.5-5 4.5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="card accent">
+        <div class="card-title">多因素 Logistic</div>
+        <div class="card-sub">共线性诊断 + 向后剔除法<br>保留独立主导特征</div>
+        <div class="chip">保留 6 项</div>
+        <div class="formula" data-edit="formula">logit <i>p</i> = <i>β</i><sub>0</sub> + Σ <i>β</i><sub>k</sub><i>x</i><sub>k</sub></div>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="18" height="18" data-edit="illustration">
+          <path d="M3 12h13" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M13 7.5l5 4.5-5 4.5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="card">
+        <div class="card-title">配置得分映射</div>
+        <div class="card-sub">线性预测值转配置得分<br>并输出收益概率</div>
+        <div class="chip alt">Score → 0~1</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ═════════ ZONE C : 判别力与校准 ═════════ -->
+  <div class="mid">
+
+    <!-- 左：ROC -->
+    <div class="mid-left" data-edit="card">
+      <div class="sub-label">C1 · 判别能力 ROC</div>
+      <div class="chart-wrap">
+        <svg viewBox="0 0 150 118" width="138" height="108" data-edit="illustration">
+          <!-- 网格 -->
+          <rect x="18" y="8" width="112" height="94" fill="var(--c1-soft, #f0f5fa)" stroke="none"/>
+          <line x1="18" y1="102" x2="130" y2="102" stroke="var(--grid-line, #e2e8f0)" stroke-width="1"/>
+          <line x1="18" y1="8" x2="18" y2="102" stroke="var(--grid-line, #e2e8f0)" stroke-width="1"/>
+          <line x1="18" y1="79" x2="130" y2="79" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7" stroke-dasharray="2 3"/>
+          <line x1="18" y1="55" x2="130" y2="55" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7" stroke-dasharray="2 3"/>
+          <line x1="18" y1="31" x2="130" y2="31" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7" stroke-dasharray="2 3"/>
+          <line x1="46" y1="8" x2="46" y2="102" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7" stroke-dasharray="2 3"/>
+          <line x1="74" y1="8" x2="74" y2="102" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7" stroke-dasharray="2 3"/>
+          <line x1="102" y1="8" x2="102" y2="102" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7" stroke-dasharray="2 3"/>
+
+          <!-- 对角参考线 -->
+          <line x1="18" y1="102" x2="130" y2="8" stroke="var(--ink-muted, #64748b)" stroke-width="0.9" stroke-dasharray="3 3"/>
+
+          <!-- ROC 曲线 -->
+          <path d="M18 102 C 34 55, 52 30, 78 20 C 96 13, 114 10, 130 8"
+                fill="none" stroke="var(--c1, #1e4e79)" stroke-width="2.1" stroke-linecap="round"/>
+          <!-- AUC 阴影 -->
+          <path d="M18 102 C 34 55, 52 30, 78 20 C 96 13, 114 10, 130 8 L130 102 Z"
+                fill="var(--c1, #1e4e79)" opacity="0.12"/>
+
+          <!-- 坐标轴 -->
+          <line x1="18" y1="102" x2="130" y2="102" stroke="var(--wire-stroke, #475569)" stroke-width="1.1"/>
+          <line x1="18" y1="8" x2="18" y2="102" stroke="var(--wire-stroke, #475569)" stroke-width="1.1"/>
+
+          <!-- 刻度文字 -->
+          <text x="75" y="116" font-size="7.5" text-anchor="middle" fill="var(--ink-muted, #64748b)">1 − 特异度</text>
+          <text x="6" y="55" font-size="7.5" text-anchor="middle" fill="var(--ink-muted, #64748b)" transform="rotate(-90 6 55)">灵敏度</text>
+          <text x="122" y="24" font-size="8" font-weight="700" text-anchor="end" fill="var(--c1-ink, #122d47)">AUC 0.91</text>
+        </svg>
+        <div class="chart-notes">
+          <div><b>ROC-AUC = 0.91</b></div>
+          <div>验证集下 0.88</div>
+          <div>敏感 0.87 / 特异 0.84</div>
+          <div>阈值取约登指数最优</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右：校准 + 列线图 -->
+    <div class="mid-right" data-edit="card">
+      <div class="sub-label">C2 · 校准与容量决策输出</div>
+      <div class="chart-wrap">
+        <svg viewBox="0 0 128 112" width="118" height="104" data-edit="illustration">
+          <rect x="20" y="8" width="96" height="84" fill="var(--c3-soft, #eefaf7)" stroke="none"/>
+          <!-- 网格 -->
+          <line x1="20" y1="92" x2="116" y2="92" stroke="var(--grid-line, #e2e8f0)" stroke-width="1"/>
+          <line x1="20" y1="8" x2="20" y2="92" stroke="var(--grid-line, #e2e8f0)" stroke-width="1"/>
+          <line x1="20" y1="71" x2="116" y2="71" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7" stroke-dasharray="2 3"/>
+          <line x1="20" y1="50" x2="116" y2="50" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7" stroke-dasharray="2 3"/>
+          <line x1="20" y1="29" x2="116" y2="29" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7" stroke-dasharray="2 3"/>
+
+          <!-- 理想线 -->
+          <line x1="20" y1="92" x2="116" y2="8" stroke="var(--ink-muted, #64748b)" stroke-width="0.9" stroke-dasharray="3 3"/>
+
+          <!-- 校准曲线 -->
+          <polyline points="20,90 34,76 48,64 62,52 76,40 90,29 104,20 116,12"
+                    fill="none" stroke="var(--c3, #0f766e)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+          <!-- 散点 -->
+          <circle cx="20" cy="90" r="2.1" fill="var(--c3, #0f766e)"/>
+          <circle cx="48" cy="65" r="2.1" fill="var(--c3, #0f766e)"/>
+          <circle cx="76" cy="41" r="2.1" fill="var(--c3, #0f766e)"/>
+          <circle cx="104" cy="21" r="2.1" fill="var(--c3, #0f766e)"/>
+
+          <!-- 轴 -->
+          <line x1="20" y1="92" x2="116" y2="92" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+          <line x1="20" y1="8" x2="20" y2="92" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+
+          <text x="68" y="106" font-size="7.5" text-anchor="middle" fill="var(--ink-muted, #64748b)">预测概率</text>
+          <text x="8" y="50" font-size="7.5" text-anchor="middle" fill="var(--ink-muted, #64748b)" transform="rotate(-90 8 50)">实际频率</text>
+        </svg>
+        <div class="chart-notes">
+          <div><b>Brier = 0.062</b></div>
+          <div>校准斜率 1.03</div>
+          <div>H–L 检验 <i>P</i> = 0.37</div>
+          <div>偏差随储能扩容单调收敛</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ═════════ ZONE D : 决策输出 ═════════ -->
+  <div class="decision" data-edit="card">
+    <div class="decision-badge" data-edit="badge">容量配置决策</div>
+    <div class="decision-lines">
+      <div>置信区间 <i>CI</i><sub>95%</sub> → 风电 <i>P</i><sub>w</sub> 40 MW · 光伏 <i>P</i><sub>pv</sub> 25 MW · 储氢 <i>E</i><sub>h</sub> 12 h</div>
+      <div>能量管理策略：低概率区放宽弃电阈值，高概率区启动氢电耦合调峰</div>
+    </div>
+  </div>
+
+  <!-- ═════════ 反馈回路 ═════════ -->
+  <div class="loop-row">
+    <svg viewBox="0 0 420 22" width="420" height="22" data-edit="illustration">
+      <path d="M400 4 q 8 7 -2 13" fill="none" stroke="var(--c3, #0f766e)" stroke-width="1" opacity="0"/>
+      <path d="M6 18 L6 8 L392 8 L392 15"
+            fill="none" stroke="var(--c3, #0f766e)" stroke-width="1.1"
+            stroke-dasharray="5 4" stroke-linecap="round"/>
+      <path d="M388 15 l4 5 l4 -5" fill="none" stroke="var(--c3, #0f766e)" stroke-width="1.1"
+            stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M392 18 L392 8 L410 8" fill="none" stroke="var(--c3, #0f766e)" stroke-width="1.1" opacity="0"/>
+    </svg>
+    <div class="loop-text">反馈：<b>年度滚动重估</b> · 模型漂移监测与容量再优化</div>
+  </div>
+
+</div>
+</body>
+</html>

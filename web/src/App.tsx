@@ -13,9 +13,11 @@ import { FloatingWindowsLayer } from "./components/windows/FloatingWindowsLayer"
 import { useDragController } from "./hooks/useDragController";
 import { useSplitterResize } from "./hooks/useSplitterResize";
 import { useTextSelection } from "./hooks/useTextSelection";
+import { FigureStudioProvider } from "./state/FigureStudioContext";
 import { StudioProvider, useStudio } from "./state/StudioContext";
 import { AboutView } from "./views/AboutView";
 import { AtlasView } from "./views/AtlasView";
+import { FigureWorkbenchView } from "./views/FigureWorkbenchView";
 import { NewSessionView } from "./views/NewSessionView";
 import { PortfolioView } from "./views/PortfolioView";
 import { WorkbenchView } from "./views/WorkbenchView";
@@ -25,6 +27,11 @@ function StudioShell() {
   const dragGhost = useDragController();
   const { selectionPill, clearSelectionPill } = useTextSelection();
   const [collapsed, setCollapsed] = useState(false);
+  const [atlasEverOpened, setAtlasEverOpened] = useState(() => view === "atlas");
+
+  if (view === "atlas" && !atlasEverOpened) {
+    setAtlasEverOpened(true);
+  }
 
   const sidebarSplitter = useSplitterResize({
     currentWidth: sidebarWidth,
@@ -34,10 +41,11 @@ function StudioShell() {
     onChange: setSidebarWidth,
   });
 
-  let activeView: React.ReactNode;
+  let activeView: React.ReactNode = null;
   if (view === "new-chat") activeView = <NewSessionView />;
   else if (view === "portfolio") activeView = <PortfolioView />;
-  else if (view === "atlas") activeView = <AtlasView />;
+  else if (view === "atlas") activeView = null;
+  else if (view === "figure-workbench") activeView = <FigureWorkbenchView />;
   else if (view === "about") activeView = <AboutView />;
   else activeView = <WorkbenchView />;
 
@@ -53,7 +61,14 @@ function StudioShell() {
           onDoubleClick={sidebarSplitter.onDoubleClick}
         />}
         <main className="main-area">
-          <ErrorBoundary label="主视图">{activeView}</ErrorBoundary>
+          {atlasEverOpened && (
+            <div style={{ display: view === "atlas" ? "flex" : "none", flex: 1, minWidth: 0, minHeight: 0, width: "100%", height: "100%" }}>
+              <ErrorBoundary label="图集">
+                <AtlasView />
+              </ErrorBoundary>
+            </div>
+          )}
+          {activeView && <ErrorBoundary label="主视图">{activeView}</ErrorBoundary>}
         </main>
       </div>
 
@@ -103,7 +118,9 @@ export default function App() {
   return (
     <ErrorBoundary label="工作台">
       <StudioProvider>
-        <StudioShell />
+        <FigureStudioProvider>
+          <StudioShell />
+        </FigureStudioProvider>
       </StudioProvider>
     </ErrorBoundary>
   );

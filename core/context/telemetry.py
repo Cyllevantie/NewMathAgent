@@ -36,13 +36,20 @@ _PRICING_TABLE: tuple[tuple[tuple[str, ...], ModelPricing], ...] = (
 _DEFAULT_PRICING = ModelPricing(3.0, 0.30, 3.75, 15.0)
 
 
-def resolve_model_pricing(model_id: str) -> ModelPricing:
-    """Resolve approximate USD-per-million pricing rates for cost and cache-savings estimation."""
+def resolve_model_pricing(model_id: str) -> ModelPricing | None:
+    """Resolve approximate USD-per-million pricing rates for known models; return None for unknown models."""
     low = str(model_id or "").strip().lower()
+    if not low:
+        return None
     for prefixes, pricing in _PRICING_TABLE:
         if any(p in low for p in prefixes):
             return pricing
-    return _DEFAULT_PRICING
+    return None
+
+
+def is_known_model_pricing(model_id: str) -> bool:
+    """Return True when model_id matches a configured reference rate table entry."""
+    return resolve_model_pricing(model_id) is not None
 
 
 def compute_step_cost(
@@ -53,8 +60,10 @@ def compute_step_cost(
     cache_write_tokens: int,
     model_id: str = "",
 ) -> tuple[float, float]:
-    """Compute (cost_usd, cache_saved_usd) using non-overlapping uncached input tokens."""
+    """Compute (cost_usd, cache_saved_usd) using non-overlapping uncached input tokens (0,0 if model unpriced)."""
     pricing = resolve_model_pricing(model_id)
+    if pricing is None:
+        return 0.0, 0.0
     uncached = max(0, input_tokens - cache_read_tokens - cache_write_tokens)
     cost = (
         uncached * pricing.input_per_m
@@ -82,7 +91,7 @@ def evaluate_cache_alerts(steps: Iterable[TelemetryStep]) -> list[CacheAlert]:
     one_token_streak: dict[str, tuple[int, int]] = {}
     warned_sessions: set[str] = set()
     last_reported_step_by_session: dict[str, TelemetryStep] = {}
-    pending_live_cut_baseline: dict[str, tuple[float, int]] = {}
+    pending_live_cut_baseline: dict[str, tuple[float, int, int]] = {}
 
     for step in ordered:
         sid = step.session_id or "__default__"
@@ -90,7 +99,11 @@ def evaluate_cache_alerts(steps: Iterable[TelemetryStep]) -> list[CacheAlert]:
         if step.event_kind == "compact_live_cut":
             prev_step = last_reported_step_by_session.get(sid)
             if prev_step is not None and prev_step.cache_hit_rate is not None:
-                pending_live_cut_baseline[sid] = (prev_step.cache_hit_rate, step.step_index)
+                pending_live_cut_baseline[sid] = (
+                    prev_step.cache_hit_rate,
+                    step.step_index,
+                    max(0, int(step.tokens_saved or 0)),
+                )
             continue
 
         if step.event_kind in ("compact_hard", "compact_hard_failed", "resume"):
@@ -176,14 +189,22 @@ def evaluate_cache_alerts(steps: Iterable[TelemetryStep]) -> list[CacheAlert]:
 
         # Alert 3 (red): live_cut followed immediately by >25% hit-rate drop in same session.
         if sid in pending_live_cut_baseline and step.cache_status == "reported" and step.cache_hit_rate is not None:
-            pre_cut_rate, cut_step_idx = pending_live_cut_baseline.pop(sid)
+            pre_cut_rate, cut_step_idx, cut_tokens_saved = pending_live_cut_baseline.pop(sid)
             drop = pre_cut_rate - step.cache_hit_rate
             if drop > 0.25:
+                cold_recompute_tokens = max(0, int(step.input_tokens or 0) - int(step.cache_read_tokens or 0))
+                net_tokens = cut_tokens_saved - cold_recompute_tokens
+                negative_roi = net_tokens < 0
+                roi_note = (
+                    f"（本次省 {cut_tokens_saved:,} vs 冷重算 {cold_recompute_tokens:,}，净亏 {-net_tokens:,} tokens）"
+                    if negative_roi
+                    else f"（本次省 {cut_tokens_saved:,} vs 冷重算 {cold_recompute_tokens:,}）"
+                )
                 alerts.append(
                     CacheAlert(
                         code="live_cut_prefix_regression",
                         severity="red",
-                        message="动态小切后紧邻下一步缓存命中率骤降超过 25%，疑似切点越过前缀地板。",
+                        message=f"动态小切后紧邻下一步缓存命中率骤降超过 25%{roi_note}，疑似切点越过前缀地板。",
                         step_index=step.step_index,
                         session_id=step.session_id,
                         unit=step.unit,
@@ -192,6 +213,10 @@ def evaluate_cache_alerts(steps: Iterable[TelemetryStep]) -> list[CacheAlert]:
                             "live_cut_step_index": cut_step_idx,
                             "pre_cut_hit_rate": round(pre_cut_rate, 4),
                             "post_cut_hit_rate": round(step.cache_hit_rate, 4),
+                            "tokens_saved": cut_tokens_saved,
+                            "cold_recompute_tokens": cold_recompute_tokens,
+                            "net_tokens": net_tokens,
+                            "negative_roi": negative_roi,
                         },
                     )
                 )
@@ -223,6 +248,8 @@ def _aggregate_bucket(steps: list[TelemetryStep]) -> dict[str, Any]:
     total_output = 0
     total_cost = 0.0
     total_saved = 0.0
+    known_pricing_steps = 0
+    unknown_pricing_steps = 0
     live_cut_count = 0
     live_cut_saved = 0
     hard_compact_count = 0
@@ -264,8 +291,18 @@ def _aggregate_bucket(steps: list[TelemetryStep]) -> dict[str, Any]:
         total_cache_read += step.cache_read_tokens
         total_cache_write += step.cache_write_tokens
         total_output += step.output_tokens
-        total_cost += step.cost_usd
-        total_saved += step.cache_saved_usd
+        step_priced: bool | None = step.pricing_known
+        if step_priced is None:
+            if step.model_id:
+                step_priced = is_known_model_pricing(step.model_id)
+            elif step.cost_usd > 0.0 or step.cache_saved_usd > 0.0:
+                step_priced = True
+        if step_priced is False:
+            unknown_pricing_steps += 1
+        elif step_priced is True:
+            known_pricing_steps += 1
+            total_cost += step.cost_usd
+            total_saved += step.cache_saved_usd
         if step.elapsed_s > 0:
             total_gen_seconds += step.elapsed_s
             latest_output_tps = round(step.output_tokens / step.elapsed_s, 2)
@@ -284,19 +321,24 @@ def _aggregate_bucket(steps: list[TelemetryStep]) -> dict[str, Any]:
         if cache_status == "reported" and reported_input > 0
         else None
     )
+    pricing_known = unknown_pricing_steps == 0 and known_pricing_steps > 0
     return {
         "cache_status": cache_status,
         "weighted_hit_rate": weighted_rate,
         "health_lamp": _health_lamp(cache_status, weighted_rate),
         "cache_reporting_suspect": False,
+        "red_alert_count": 0,
+        "yellow_alert_count": 0,
+        "pricing_known": pricing_known,
+        "pricing_estimated": pricing_known,
         "step_count": model_steps,
         "input_tokens": total_input,
         "uncached_input_tokens": total_uncached,
         "cache_read_tokens": total_cache_read,
         "cache_write_tokens": total_cache_write,
         "output_tokens": total_output,
-        "cost_usd": round(total_cost, 4),
-        "cache_saved_usd": round(total_saved, 4),
+        "cost_usd": round(total_cost, 4) if pricing_known else 0.0,
+        "cache_saved_usd": round(total_saved, 4) if pricing_known else 0.0,
         "context_used": latest_context_used,
         "context_reported": latest_context_used > 0,
         "hard_threshold": latest_hard_threshold,
@@ -328,12 +370,24 @@ def build_cache_panel_payload(
         tier2[u] = _aggregate_bucket([s for s in all_steps if s.unit == u])
 
     alerts = evaluate_cache_alerts(filtered)
-    for alert in alerts:
+    all_alerts = alerts if not unit_filter else evaluate_cache_alerts(all_steps)
+
+    def _apply_alert(bucket: dict[str, Any], alert: CacheAlert) -> None:
+        if alert.severity == "red":
+            bucket["red_alert_count"] = int(bucket.get("red_alert_count", 0)) + 1
+            bucket["health_lamp"] = "red"
+        else:
+            bucket["yellow_alert_count"] = int(bucket.get("yellow_alert_count", 0)) + 1
+            if bucket.get("health_lamp") == "green":
+                bucket["health_lamp"] = "yellow"
         if alert.code == "cache_counter_pattern":
-            for bucket in (tier1, tier2[alert.unit]):
-                bucket["cache_reporting_suspect"] = True
-                if bucket["health_lamp"] == "green":
-                    bucket["health_lamp"] = "yellow"
+            bucket["cache_reporting_suspect"] = True
+
+    for alert in alerts:
+        _apply_alert(tier1, alert)
+    for alert in all_alerts:
+        if alert.unit in tier2:
+            _apply_alert(tier2[alert.unit], alert)
     return {
         "project_id": project_id,
         "unit_filter": unit_filter or "",
@@ -445,8 +499,11 @@ class TelemetryStore:
             "weighted_hit_rate": t1["weighted_hit_rate"],
             "health_lamp": t1["health_lamp"],
             "cache_saved_usd": t1["cache_saved_usd"],
+            "pricing_known": t1.get("pricing_known", False),
             "live_cut_count": t1["live_cut_count"],
             "alert_count": len(panel["alerts"]),
+            "red_alert_count": t1.get("red_alert_count", 0),
+            "yellow_alert_count": t1.get("yellow_alert_count", 0),
             "cache_reporting_suspect": t1.get("cache_reporting_suspect", False),
         }
         try:
@@ -465,9 +522,12 @@ class TelemetryStore:
                 "weighted_hit_rate": None,
                 "health_lamp": "gray",
                 "cache_reporting_suspect": False,
+                "pricing_known": False,
                 "cache_saved_usd": 0.0,
                 "live_cut_count": 0,
                 "alert_count": 0,
+                "red_alert_count": 0,
+                "yellow_alert_count": 0,
             }
         try:
             st = self.steps_file.stat()
@@ -479,6 +539,8 @@ class TelemetryStore:
                     and cached.get("steps_mtime_ns") == st.st_mtime_ns
                     and isinstance(cached.get("badge"), dict)
                     and "cache_reporting_suspect" in cached["badge"]
+                    and "red_alert_count" in cached["badge"]
+                    and "pricing_known" in cached["badge"]
                 ):
                     return cached["badge"]
         except (OSError, ValueError):
@@ -600,6 +662,7 @@ class TelemetryStore:
         cr = int(u.get("cache_read_tokens") or 0)
         cw = int(u.get("cache_write_tokens") or 0)
         status: CacheStatus = "reported" if event.cache_reported else "unknown"
+        pricing_known = is_known_model_pricing(model_id)
         cost, saved = compute_step_cost(
             input_tokens=inp,
             output_tokens=out,
@@ -628,6 +691,8 @@ class TelemetryStore:
                 physical_window=physical_window,
                 cost_usd=cost,
                 cache_saved_usd=saved,
+                model_id=model_id,
+                pricing_known=pricing_known,
                 elapsed_s=max(0.0, float(getattr(event, "elapsed_s", 0.0) or 0.0)),
             )
         )

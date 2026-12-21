@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+    --c2: #0f766e;
+    --c2-tint: #d5f0eb;
+    --c2-soft: #f0faf8;
+    --c2-ink: #083c37;
+    --c3: #b45309;
+    --c3-tint: #fcecd3;
+    --c3-soft: #fef8ee;
+    --c3-ink: #6b3206;
+    --cmap-grad: linear-gradient(90deg, #dbe8f4, #1e4e79);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  .fig {
+    width: 744px;
+    height: 364px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  /* ---------- Top Title Row ---------- */
+  .title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 22px;
+    flex: 0 0 22px;
+  }
+  .fig-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    color: var(--c1-ink, #122d47);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .fig-title .bar-accent {
+    display: inline-block;
+    width: 4px;
+    height: 14px;
+    border-radius: 2px;
+    background: var(--c1, #1e4e79);
+  }
+  .fig-subtitle {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.2px;
+  }
+
+  /* ---------- Main Body Grid ---------- */
+  .body-grid {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 356px 1fr;
+    gap: 10px;
+    min-height: 0;
+  }
+
+  /* ---------- Left Table Panel ---------- */
+  .table-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+  .table-header {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr 1fr 1fr;
+    gap: 6px;
+    padding: 0 2px 3px 2px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+  }
+  .th {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    letter-spacing: 0.3px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .th .dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--c1, #1e4e79);
+    display: inline-block;
+  }
+
+  .rows {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr 1fr 1fr;
+    gap: 6px;
+    align-items: center;
+    padding: 4px 2px;
+    border-radius: 5px;
+    border-bottom: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+  .row:last-child { border-bottom: none; }
+  .row.emphasis {
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    padding: 4px 5px;
+  }
+
+  .cell-hyp {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    line-height: 1.25;
+  }
+  .cell-hyp .tag {
+    flex: 0 0 auto;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-tint, #dbe8f4);
+    border-radius: 3px;
+    padding: 0.5px 3.5px;
+    line-height: 1.4;
+    margin-top: 1px;
+  }
+  .cell-text {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.28;
+  }
+  .cell-impact {
+    font-size: 10.5px;
+    color: var(--c3-ink, #6b3206);
+    font-weight: 600;
+    line-height: 1.28;
+  }
+  .cell-relax {
+    font-size: 10.5px;
+    color: var(--c2-ink, #083c37);
+    font-weight: 600;
+    line-height: 1.28;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .cell-relax::before {
+    content: "→";
+    color: var(--c2, #0f766e);
+    font-weight: 700;
+    font-size: 11px;
+  }
+
+  /* ---------- Right Panel: Boundary Chart ---------- */
+  .chart-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 7px;
+    padding: 6px 7px 5px 7px;
+    min-height: 0;
+  }
+  .chart-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 0 1px;
+  }
+  .chart-title {
+    font-size: 10.8px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    letter-spacing: 0.2px;
+  }
+  .chart-note {
+    font-size: 9.6px;
+    color: var(--ink-muted, #64748b);
+  }
+  .chart-svg-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: visible;
+  }
+  .chart-svg-wrap svg {
+    flex-shrink: 0;
+    display: block;
+  }
+  .legend-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding-top: 3px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.1;
+  }
+  .lg-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    display: inline-block;
+  }
+  .lg-dot.filled { background: var(--c1, #1e4e79); }
+  .lg-dot.hollow { background: var(--canvas-bg, #ffffff); border: 1.1px solid var(--c3, #b45309); }
+  .lg-box {
+    width: 10px; height: 7px; border-radius: 2px;
+    background: var(--c1-tint, #dbe8f4);
+    display: inline-block;
+  }
+
+  /* ---------- Bottom Footer Row ---------- */
+  .footer-row {
+    height: 24px;
+    flex: 0 0 24px;
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 10px;
+    align-items: center;
+    border-top: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-top: 4px;
+  }
+  .foot-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 9.8px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.15;
+  }
+  .foot-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 9.4px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-tint, #dbe8f4);
+    border-radius: 3px;
+    padding: 1px 4px;
+  }
+  .foot-right {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .feedback-label {
+    font-size: 9.5px;
+    color: var(--c2-ink, #083c37);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .feedback-arrow {
+    flex: 0 0 auto;
+    display: block;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Title Row -->
+  <div class="title-row">
+    <div class="fig-title">
+      <span class="bar-accent"></span>
+      城市轨道交通客流演化与行车间隔优化 · 模型假设边界
+    </div>
+    <div class="fig-subtitle">假设 — 依据 — 影响 — 放宽方向</div>
+  </div>
+
+  <!-- Main Body -->
+  <div class="body-grid">
+
+    <!-- Left Table -->
+    <div class="table-panel">
+      <div class="table-header">
+        <div class="th"><span class="dot"></span>核心假设</div>
+        <div class="th">现实依据</div>
+        <div class="th">失效影响</div>
+        <div class="th">放宽方向</div>
+      </div>
+
+      <div class="rows">
+        <!-- Row 1 -->
+        <div class="row" data-edit="card">
+          <div class="cell-hyp"><span class="tag">A1</span>客流需求时不变</div>
+          <div class="cell-text">运营时段内<br>OD 矩阵稳定</div>
+          <div class="cell-impact">高峰预测偏平<br>低估拥堵</div>
+          <div class="cell-relax">引入时变需求 <i>λ</i>(<i>t</i>)</div>
+        </div>
+
+        <!-- Row 2 -->
+        <div class="row" data-edit="card">
+          <div class="cell-hyp"><span class="tag">A2</span>站台容量无约束</div>
+          <div class="cell-text">换乘通道<br>滞留时间可忽略</div>
+          <div class="cell-impact">低估列车<br>满载率</div>
+          <div class="cell-relax">加入站台排队 <i>Q</i><sub>s</sub></div>
+        </div>
+
+        <!-- Row 3 (Emphasis) -->
+        <div class="row emphasis" data-edit="card">
+          <div class="cell-hyp"><span class="tag">A3</span>列车运行图固定</div>
+          <div class="cell-text">行车间隔 <i>h</i> 在<br>优化时段恒定</div>
+          <div class="cell-impact">无法刻画<br>客流-间隔反馈</div>
+          <div class="cell-relax">分段 <i>h</i>(<i>t</i>) 滚动优化</div>
+        </div>
+
+        <!-- Row 4 -->
+        <div class="row" data-edit="card">
+          <div class="cell-hyp"><span class="tag">A4</span>乘客路径不变</div>
+          <div class="cell-text">先到先走<br>无跨线改乘</div>
+          <div class="cell-impact">高估干线<br>分担率</div>
+          <div class="cell-relax">随机均衡配流</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Chart Panel -->
+    <div class="chart-panel" data-edit="card">
+      <div class="chart-head">
+        <div class="chart-title">假设适用域（示意）</div>
+        <div class="chart-note">横轴：时段 / 纵轴：客流强度</div>
+      </div>
+
+      <div class="chart-svg-wrap">
+        <svg data-edit="illustration" width="300" height="178" viewBox="0 0 316 188" xmlns="http://www.w3.org/2000/svg">
+          <!-- Applicable Region Shaded -->
+          <rect x="44" y="26" width="168" height="132" rx="4"
+                fill="var(--c1-tint, #dbe8f4)" opacity="0.65"/>
+
+          <!-- Boundary Dashed Line -->
+          <line x1="212" y1="26" x2="212" y2="158"
+                stroke="var(--c1, #1e4e79)" stroke-width="1.8" stroke-dasharray="6 4" stroke-linecap="round"/>
+          <line x1="44" y1="26" x2="212" y2="26"
+                stroke="var(--c1, #1e4e79)" stroke-width="1.8" stroke-dasharray="6 4" stroke-linecap="round"/>
+
+          <!-- Axes -->
+          <line x1="44" y1="158" x2="44" y2="18"
+                stroke="var(--wire-stroke, #475569)" stroke-width="1.1"/>
+          <line x1="44" y1="158" x2="300" y2="158"
+                stroke="var(--wire-stroke, #475569)" stroke-width="1.1"/>
+
+          <!-- Axis Arrowheads -->
+          <polygon points="41.5,22 44,14 46.5,22" fill="var(--wire-stroke, #475569)"/>
+          <polygon points="296,155.5 304,158 296,160.5" fill="var(--wire-stroke, #475569)"/>
+
+          <!-- Grid lines -->
+          <g stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7" stroke-dasharray="2 3">
+            <line x1="44" y1="62" x2="296" y2="62"/>
+            <line x1="44" y1="98" x2="296" y2="98"/>
+            <line x1="44" y1="134" x2="296" y2="134"/>
+            <line x1="104" y1="18" x2="104" y2="158"/>
+            <line x1="164" y1="18" x2="164" y2="158"/>
+            <line x1="236" y1="18" x2="236" y2="158"/>
+          </g>
+
+          <!-- Mini curve inside region -->
+          <path d="M 56 146 C 86 128, 112 92, 148 78 S 190 68, 206 64"
+                fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.4" opacity="0.85"/>
+
+          <!-- Data Points: Filled (within domain) -->
+          <g fill="var(--c1, #1e4e79)">
+            <circle cx="72" cy="122" r="3.2"/>
+            <circle cx="118" cy="88" r="3.2"/>
+            <circle cx="152" cy="104" r="3.2"/>
+            <circle cx="182" cy="72" r="3.2"/>
+          </g>
+
+          <!-- Data Points: Hollow (need relaxation) -->
+          <g fill="var(--canvas-bg, #ffffff)" stroke="var(--c3, #b45309)" stroke-width="1.2">
+            <circle cx="238" cy="54" r="3.0"/>
+            <circle cx="268" cy="94" r="3.0"/>
+            <circle cx="252" cy="128" r="3.0"/>
+          </g>
+
+          <!-- Region label -->
+          <text x="74" y="42" font-size="9.5" font-weight="700"
+                fill="var(--c1-ink, #122d47)" font-family="'Lexend','Microsoft YaHei',sans-serif">适用域</text>
+
+          <!-- Axis tick labels -->
+          <text x="40" y="146" font-size="8.2" fill="var(--ink-muted, #64748b)" text-anchor="end">低</text>
+          <text x="40" y="54" font-size="8.2" fill="var(--ink-muted, #64748b)" text-anchor="end">高</text>
+          <text x="44" y="172" font-size="8.2" fill="var(--ink-muted, #64748b)" text-anchor="middle">0</text>
+          <text x="152" y="172" font-size="8.2" fill="var(--ink-muted, #64748b)" text-anchor="middle">时段 <i>t</i></text>
+          <text x="288" y="172" font-size="8.2" fill="var(--ink-muted, #64748b)" text-anchor="end">T</text>
+
+          <!-- Vertical axis label -->
+          <text x="14" y="94" font-size="8.2" fill="var(--ink-muted, #64748b)"
+                transform="rotate(-90 14 94)" text-anchor="middle">客流强度 Λ</text>
+        </svg>
+      </div>
+
+      <div class="legend-row">
+        <div class="legend-item">
+          <span class="lg-dot filled"></span>本模型适用
+        </div>
+        <div class="legend-item">
+          <span class="lg-dot hollow"></span>需放宽假设
+        </div>
+        <div class="legend-item">
+          <span class="lg-box"></span>适用域
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Footer Row -->
+  <div class="footer-row">
+    <div class="foot-left">
+      <span class="foot-chip">注</span>
+      粗框标注 A3 为行车间隔优化的核心反馈假设，其放宽决定模型耦合强度
+    </div>
+    <div class="foot-right">
+      <span class="feedback-label">放宽假设 → 滚动重优化</span>
+      <svg class="feedback-arrow" width="26" height="12" viewBox="0 0 26 12" xmlns="http://www.w3.org/2000/svg">
+        <path d="M2 8 C 8 2, 18 2, 22 7" fill="none"
+              stroke="var(--c2, #0f766e)" stroke-width="1.2" stroke-linecap="round"/>
+        <polygon points="19,5.2 24,8 20,10.6" fill="var(--c2, #0f766e)"/>
+      </svg>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

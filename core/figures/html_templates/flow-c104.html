@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>问题三求解流程图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 667px;
+    height: 831px;
+    display: grid;
+    grid-template-columns: 10px 52px 337px 51px 12px 195px 10px;
+    grid-template-rows: 10px 56px 28px 56px 32px 64px 31px 56px 55px 56px 26px 31px 56px 32px 56px 31px 57px 31px 56px 11px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: Arial, "Microsoft YaHei", "SimHei", "DengXian", sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  .wires {
+    position: absolute;
+    left: 0; top: 0;
+    width: 667px; height: 831px;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .box {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.0px;
+    font-weight: 700;
+    line-height: 17px;
+    white-space: nowrap;
+    background: var(--c1-tint, #E3EAF3);
+    border: 2.1px solid var(--c3, #79AA79);
+    border-radius: 7.5px;
+    padding: 0;
+  }
+  .box .ln { display: block; }
+  .box .slot, .dtext .slot, .lbl .slot { position: relative; top: 0.65px; }
+
+  /* node placements on the boundary grid */
+  .a { grid-area: 2 / 3 / 3 / 4;  background: var(--c1-tint, #E3EAF3); border-color: var(--c1, #7B9EBF); border-width: 2.2px; color: var(--c1-ink, #2F4A66); }
+  .b { grid-area: 4 / 2 / 5 / 5;  background: var(--c2-tint, #F2E4E4); border-color: var(--c2, #B08080); color: var(--c2-ink, #6B3F3F); }
+  .c { grid-area: 6 / 2 / 7 / 5;  background: var(--c1-tint, #E3EAF3); border-color: var(--c1, #7B9EBF); border-width: 2.2px; color: var(--c1-ink, #2F4A66); }
+  .d { grid-area: 8 / 2 / 9 / 5;  background: var(--c2-tint, #F2E4E4); border-color: var(--c2, #B08080); color: var(--c2-ink, #6B3F3F); }
+  .r { grid-area: 10 / 6 / 11 / 7; background: var(--c2-tint, #F2E4E4); border-color: var(--c2, #B08080); color: var(--c2-ink, #6B3F3F); }
+  .e { grid-area: 13 / 2 / 14 / 5; background: var(--c3-tint, #DCEBDC); border-color: var(--c3, #598A59); color: var(--c3-ink, #2F5A2F); }
+  .f { grid-area: 15 / 2 / 16 / 5; background: var(--c1-tint, #E3EAF3); border-color: var(--c1, #7B9EBF); border-width: 2.2px; color: var(--c1-ink, #2F4A66); }
+  .g { grid-area: 17 / 2 / 18 / 5; background: var(--c4-tint, #EFE8DA); border-color: var(--c4, #B0A080); color: var(--c4-ink, #6B5A2F); }
+  .h { grid-area: 19 / 3 / 20 / 4; background: var(--c3-tint, #DCEBDC); border-color: var(--c3, #598A59); border-width: 2.8px; color: var(--c3-ink, #2F5A2F); }
+
+  /* diamond label centred on the decision band (rows 9..13 = y 333..501) */
+  .dtext {
+    position: relative;
+    z-index: 1;
+    grid-area: 9 / 2 / 13 / 5;
+    align-self: center;
+    justify-self: center;
+    font-size: 14.0px;
+    font-weight: 700;
+    line-height: 17px;
+    white-space: nowrap;
+    color: var(--c4-ink, #6B5A2F);
+  }
+  .lbl {
+    position: relative;
+    z-index: 1;
+    grid-area: 9 / 2 / 13 / 5;
+    align-self: center;
+    justify-self: center;
+    font-size: 14.0px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--c2-ink, #6B3F3F);
+  }
+  .lbl-fou { transform: translate(126px, -9px); }
+  .lbl-shi { transform: translate(23px, 64px); }
+
+  /* semantic palette bindings */
+  .box .ln { color: inherit; }
+  .lbl-fou { color: var(--c2-ink, #6B3F3F); }
+  .lbl-shi { color: var(--c3-ink, #2F5A2F); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00266" data-source-fig="fig_00266" data-width="667" data-height="831" data-category="flowchart">
+
+  <svg data-edit="illustration" class="wires" viewBox="0 0 667 831" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="ah66" viewBox="0 0 12 12" refX="12" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto">
+        <path d="M0,0 L12,6 L0,12 Z" fill="var(--c1, #7B9EBF)"/>
+      </marker>
+    </defs>
+    <g fill="none" stroke="var(--c1, #7B9EBF)" stroke-width="2" marker-end="url(#ah66)">
+      <path d="M230.5 65.5 L230.5 95.5"/>
+      <path d="M230.5 149.5 L230.5 183.5"/>
+      <path d="M230.5 245.5 L230.5 278.5"/>
+      <path d="M230.5 332.5 L230.5 365.5"/>
+      <path d="M230.5 468.5 L230.5 502.5"/>
+      <path d="M230.5 556.5 L230.5 590.5"/>
+      <path d="M230.5 644.5 L230.5 677.5"/>
+      <path d="M230.5 732.5 L230.5 765.5"/>
+      <path d="M319 416.5 L463 416.5"/>
+    </g>
+    <!-- decision diamond -->
+    <polygon points="230.5,366.2 319,416.5 230.5,466.8 142,416.5" fill="var(--c4-soft, #F5F0E7)" stroke="var(--c4, #B0A080)" stroke-width="2.6" stroke-linejoin="miter"/>
+    <!-- dashed feedback arrow: red branch -> LP power optimisation -->
+    <path d="M558 388 L471.2 287.9" fill="none" stroke="var(--c2, #B08080)" stroke-width="2.5" stroke-dasharray="5.5 6" stroke-dashoffset="1"/>
+    <polygon points="463,278 476,283.6 466.2,291.8" fill="var(--c2, #B08080)"/>
+  </svg>
+
+  <div class="box a" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">设定连续调节参数</span><span class="ln">功率下限10%, 产能72t/d</span></span></div>
+
+  <div class="box b" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">构建线性规划模型</span><span class="ln">目标: 最小化吨氨成本</span></span></div>
+
+  <div class="box c" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">设定约束条件</span><span class="ln">功率平衡/设备上下限/绿电指标</span></span></div>
+
+  <div class="box d" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">逐时段功率优化</span><span class="ln">LP求解24时段制氢氨功率</span></span></div>
+
+  <div class="dtext" data-slot="s05"><span class="slot" spellcheck="false">绿电指标是否满足?</span></div>
+  <div class="lbl lbl-fou" data-slot="s06"><span class="slot" spellcheck="false">否</span></div>
+  <div class="lbl lbl-shi" data-slot="s07"><span class="slot" spellcheck="false">是</span></div>
+
+  <div class="box r" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">调整产量水平</span><span class="ln">降低日产量重新优化</span></span></div>
+
+  <div class="box e" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">记录最优调度方案</span><span class="ln">各时段制氢氨功率分配</span></span></div>
+
+  <div class="box f" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">24场景遍历</span><span class="ln">计算全年成本分布</span></span></div>
+
+  <div class="box g" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">与问题二结果对比分析</span><span class="ln">吨氨成本/绿电指标变化</span></span></div>
+
+  <div class="box h" data-slot="s12" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">输出结果</span><span class="ln">最优调度/成本对比/改善分析</span></span></div>
+
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

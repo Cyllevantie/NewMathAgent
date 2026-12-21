@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>黄河水沙监测模型研究路径</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1423px;
+    height: 1307px;
+    display: grid;
+    /* columns: margin | root | gap | problems | gap | level-2 | gap | leaves | margin */
+    grid-template-columns: 10px 367px 55px 248px 28px 300px 28px 377px 10px;
+    /* rows: every box top/bottom boundary as explicit px tracks */
+    grid-template-rows:
+      11px 22px 19px 11px 19px 21px 10px 19px 2px 20px 10px 20px 21px 9px 22px 19px 11px 20px 2px 19px
+      9px 22px 19px 11px 19px 22px 41px 22px 20px 6px 4px 20px 22px 7px 4px 42px 4px 4px 3px 4px
+      41px 1px 4px 40px 41px 11px 41px 10px 1px 22px 19px 11px 9px 10px 22px 11px 41px 11px 41px 8px
+      4px 7px 34px 4px 41px 14px 21px 19px 12px 19px 21px 9px 4px 41px 4px 35px 11px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "Segoe UI", "SimHei", sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .box {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .root {
+    grid-column: 2 / 3;
+    grid-row: 39 / 49;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--c1-tint, #E3E8F8);
+    color: var(--c1-ink, #000229);
+    border-radius: 9px;
+    font-size: 41px;
+    font-weight: 700;
+    line-height: 53.5px;
+    letter-spacing: 0;
+    text-align: center;
+    padding-top: 2px;
+  }
+  .root .ln { display: block; }
+
+  .prob {
+    grid-column: 4 / 5;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    background: var(--c2-soft, #F8E3E3);
+    border-radius: 8px;
+    padding: 11px 0 0 20px;
+    font-size: 34px;
+    font-weight: 700;
+    line-height: 44.5px;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0;
+  }
+  .prob .ln { display: block; }
+
+  .l2 {
+    grid-column: 6 / 7;
+    padding-left: 7px;
+    border-radius: 8px;
+    font-size: 27.1px;
+    font-weight: 700;
+    color: var(--c1-ink, #000466);
+    letter-spacing: 0;
+  }
+  .leaf {
+    grid-column: 8 / 9;
+    padding-left: 7px;
+    border-radius: 7px;
+    font-size: 22.8px;
+    font-weight: 700;
+    color: var(--c1-ink, #000466);
+    letter-spacing: 0;
+    padding-top: 2px;
+  }
+
+  .l2 .dash { letter-spacing: -11px; margin-right: 11px; }
+  .n1 { letter-spacing: -3.5px; }
+  .t-mk { letter-spacing: -0.6px; }
+  .t-ma { letter-spacing: -1.9px; }
+  .t-acf { letter-spacing: -0.4px; }
+  .t-sr { letter-spacing: -0.75px; }
+  .pink   { background: var(--c2-soft, #F8E3E3); }
+  .yellow { background: var(--c3-tint, #F2E4C0); }
+  .blue   { background: var(--c4-soft, #E0EDF5); }
+  .purple { background: var(--c5-soft, #F1EAF6); }
+
+  .root { background: var(--c1-tint, #E3E8F8); }
+  .p1 { grid-row: 9 / 20;  background: var(--c2-soft, #F8E3E3); }
+  .p2 { grid-row: 31 / 43; background: var(--c3-tint, #F2E4C0); }
+  .p3 { grid-row: 54 / 63; background: var(--c4-soft, #E0EDF5); }
+  .p4 { grid-row: 66 / 77; background: var(--c5-soft, #F1EAF6); }
+
+  .l2_1  { grid-row: 3 / 6; }
+  .l2_2  { grid-row: 10 / 13; }
+  .l2_3  { grid-row: 16 / 19; }
+  .l2_4  { grid-row: 23 / 26; }
+  .l2_5  { grid-row: 29 / 33; }
+  .l2_6  { grid-row: 35 / 38; }
+  .l2_7  { grid-row: 40 / 44; }
+  .l2_8  { grid-row: 51 / 55; }
+  .l2_9  { grid-row: 61 / 65; }
+  .l2_10 { grid-row: 68 / 71; }
+  .l2_11 { grid-row: 73 / 76; }
+
+  .k1  { grid-row: 2 / 4; }
+  .k2  { grid-row: 5 / 7; }
+  .k3  { grid-row: 8 / 11; }
+  .k4  { grid-row: 12 / 14; }
+  .k5  { grid-row: 15 / 17; }
+  .k6  { grid-row: 18 / 21; }
+  .k7  { grid-row: 22 / 24; }
+  .k8  { grid-row: 25 / 27; }
+  .k9  { grid-row: 28 / 30; }
+  .k10 { grid-row: 32 / 34; }
+  .k11 { grid-row: 36 / 37; }
+  .k12 { grid-row: 41 / 42; }
+  .k13 { grid-row: 45 / 46; }
+  .k14 { grid-row: 47 / 48; }
+  .k15 { grid-row: 50 / 52; }
+  .k16 { grid-row: 53 / 56; }
+  .k17 { grid-row: 57 / 58; }
+  .k18 { grid-row: 59 / 60; }
+  .k19 { grid-row: 62 / 64; }
+  .k20 { grid-row: 67 / 69; }
+  .k21 { grid-row: 70 / 72; }
+  .k22 { grid-row: 74 / 75; }
+
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1423px;
+    height: 1307px;
+    pointer-events: none;
+  }
+
+  /* semantic palette bindings */
+  .root { border: 3px solid var(--c1, #2F4B7C); color: var(--c1-ink, #000229); }
+  .prob { border: 3px solid var(--c2, #B23A48); color: var(--ink-primary, #1e293b); }
+  .prob.p1 { background: var(--c2-soft, #F8E3E3); border-color: var(--c2, #B23A48); }
+  .prob.p2 { background: var(--c3-soft, #F7F0DC); border-color: var(--c3, #B8860B); }
+  .prob.p3 { background: var(--c4-soft, #E0EDF5); border-color: var(--c4, #2F6F9F); }
+  .prob.p4 { background: var(--c5-soft, #F1EAF6); border-color: var(--c5, #7A4E9E); }
+  .l2 { border: 2.5px solid var(--c2, #B23A48); color: var(--c2-ink, #5A1F2A); }
+  .l2.pink { background: var(--c2-tint, #F3D6D8); border-color: var(--c2, #B23A48); color: var(--c2-ink, #5A1F2A); }
+  .l2.yellow { background: var(--c3-tint, #F2E4C0); border-color: var(--c3, #B8860B); color: var(--c3-ink, #5C4300); }
+  .l2.blue { background: var(--c4-tint, #D6E8F3); border-color: var(--c4, #2F6F9F); color: var(--c4-ink, #123B57); }
+  .l2.purple { background: var(--c5-tint, #E8DDF2); border-color: var(--c5, #7A4E9E); color: var(--c5-ink, #3F2458); }
+  .leaf { border: 2px solid var(--c2, #B23A48); color: var(--c2-ink, #5A1F2A); }
+  .leaf.pink { background: var(--c2-tint, #F3D6D8); border-color: var(--c2, #B23A48); color: var(--c2-ink, #5A1F2A); }
+  .leaf.yellow { background: var(--c3-tint, #F2E4C0); border-color: var(--c3, #B8860B); color: var(--c3-ink, #5C4300); }
+  .leaf.blue { background: var(--c4-tint, #D6E8F3); border-color: var(--c4, #2F6F9F); color: var(--c4-ink, #123B57); }
+  .leaf.purple { background: var(--c5-tint, #E8DDF2); border-color: var(--c5, #7A4E9E); color: var(--c5-ink, #3F2458); }
+  .wires g { stroke: var(--c1, #2F4B7C); }
+  .wires g path:nth-of-type(n+5):nth-of-type(-n+8) { stroke: var(--c2, #B23A48); }
+  .wires g path:nth-of-type(n+9):nth-of-type(-n+14) { stroke: var(--c3, #B8860B); }
+  .wires g path:nth-of-type(n+15):nth-of-type(-n+20) { stroke: var(--c4, #2F6F9F); }
+  .wires g path:nth-of-type(n+21) { stroke: var(--c5, #7A4E9E); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00023" data-source-fig="fig_00023" data-width="1423" data-height="1307" data-category="flowchart">
+  <div class="box root" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">基于时间序列分</span><span class="ln">析预测的黄河水</span><span class="ln">沙监测模型</span></span></div>
+
+  <div class="box prob p1" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">问题<span class="n1">1：</span>关系</span><span class="ln">分析；数值估</span><span class="ln">计</span></span></div>
+  <div class="box prob p2" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">问题2：水沙</span><span class="ln">通量变化规律</span><span class="ln">分析</span></span></div>
+  <div class="box prob p3" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">问题3：水沙</span><span class="ln">通量预测；监</span><span class="ln">测方案制定</span></span></div>
+  <div class="box prob p4" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">问题4：调水</span><span class="ln">调沙效果分</span><span class="ln">析；河底高程</span><span class="ln">预计</span></span></div>
+
+  <div class="box l2 pink l2_1" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false">含沙量<span class="dash">——</span>时间关系</span></div>
+  <div class="box l2 pink l2_2" data-slot="s07" data-edit="card"><span class="slot" spellcheck="false">含沙量<span class="dash">——</span>水位关系</span></div>
+  <div class="box l2 pink l2_3" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false">含沙量<span class="dash">——</span>水流量关系</span></div>
+  <div class="box l2 pink l2_4" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false">年总水流量\年总排沙量</span></div>
+  <div class="box l2 yellow l2_5" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false">水沙通量<span class="dash">——</span>突变性</span></div>
+  <div class="box l2 yellow l2_6" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false">水沙通量<span class="dash">——</span>季节性</span></div>
+  <div class="box l2 yellow l2_7" data-slot="s12" data-edit="card"><span class="slot" spellcheck="false">水沙通量<span class="dash">——</span>周期性</span></div>
+  <div class="box l2 blue l2_8" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false">水沙通量预测</span></div>
+  <div class="box l2 blue l2_9" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false">采样监测方案</span></div>
+  <div class="box l2 purple l2_10" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false">调水调沙效果</span></div>
+  <div class="box l2 purple l2_11" data-slot="s16" data-edit="card"><span class="slot" spellcheck="false">河底高程预测</span></div>
+
+  <div class="box leaf pink k1" data-slot="s17" data-edit="card"><span class="slot" spellcheck="false">数据矩阵</span></div>
+  <div class="box leaf pink k2" data-slot="s18" data-edit="card"><span class="slot" spellcheck="false">均值替补法</span></div>
+  <div class="box leaf pink k3" data-slot="s19" data-edit="card"><span class="slot" spellcheck="false">最小二乘法回归分析</span></div>
+  <div class="box leaf pink k4" data-slot="s20" data-edit="card"><span class="slot" spellcheck="false">多项式拟合/拟合度检验</span></div>
+  <div class="box leaf pink k5" data-slot="s21" data-edit="card"><span class="slot" spellcheck="false">最小二乘法回归分析</span></div>
+  <div class="box leaf pink k6" data-slot="s22" data-edit="card"><span class="slot" spellcheck="false">多项式拟合/拟合度检验</span></div>
+  <div class="box leaf pink k7" data-slot="s23" data-edit="card"><span class="slot" spellcheck="false">数值累加法</span></div>
+  <div class="box leaf pink k8" data-slot="s24" data-edit="card"><span class="slot" spellcheck="false">曲线数值积分法</span></div>
+  <div class="box leaf yellow k9" data-slot="s25" data-edit="card"><span class="slot" spellcheck="false">累积距平法</span></div>
+  <div class="box leaf yellow k10" data-slot="s26" data-edit="card"><span class="slot" spellcheck="false"><span class="t-mk">M-K</span>检验法</span></div>
+  <div class="box leaf yellow k11" data-slot="s27" data-edit="card"><span class="slot" spellcheck="false">季节分解</span></div>
+  <div class="box leaf yellow k12" data-slot="s28" data-edit="card"><span class="slot" spellcheck="false">小波分析</span></div>
+  <div class="box leaf blue k13" data-slot="s29" data-edit="card"><span class="slot" spellcheck="false">平稳性检验/ADF检验</span></div>
+  <div class="box leaf blue k14" data-slot="s30" data-edit="card"><span class="slot" spellcheck="false">数据差分/季节性差分/多阶差分</span></div>
+  <div class="box leaf blue k15" data-slot="s31" data-edit="card"><span class="slot" spellcheck="false">AR自回归，<span class="t-ma">MA</span>移动平均值</span></div>
+  <div class="box leaf blue k16" data-slot="s32" data-edit="card"><span class="slot" spellcheck="false"><span class="t-acf">ACF\PACF</span>系数，AIC\BIC信息准则</span></div>
+  <div class="box leaf blue k17" data-slot="s33" data-edit="card"><span class="slot" spellcheck="false">模型拟合\残差检验</span></div>
+  <div class="box leaf blue k18" data-slot="s34" data-edit="card"><span class="slot" spellcheck="false"><span class="t-sr">SRAIMA</span>模型预测</span></div>
+  <div class="box leaf blue k19" data-slot="s35" data-edit="card"><span class="slot" spellcheck="false">季节性\稳定性\周期性</span></div>
+  <div class="box leaf purple k20" data-slot="s36" data-edit="card"><span class="slot" spellcheck="false">流速面积法</span></div>
+  <div class="box leaf purple k21" data-slot="s37" data-edit="card"><span class="slot" spellcheck="false">断面测量法</span></div>
+  <div class="box leaf purple k22" data-slot="s38" data-edit="card"><span class="slot" spellcheck="false">数值对比法</span></div>
+
+  <!-- SVG connector layer: coordinates in original 1423x1307 canvas pixels -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1423 1307" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none" stroke="var(--c1, #2F4B7C)" stroke-width="3.4" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- root stub + main trunk bracket -->
+      <path d="M 377 703 H 390"/>
+      <path d="M 432 209.5 H 395 Q 390 209.5 390 214.5 V 1191.5 Q 390 1196.5 395 1196.5 H 432"/>
+      <path d="M 390 575.5 H 432"/>
+      <path d="M 390 939.5 H 432"/>
+
+      <!-- problem boxes -> L1 bracket -->
+      <path d="M 680 209.5 H 692"/>
+      <path d="M 680 576 H 708"/>
+      <path d="M 680 939.5 H 692"/>
+      <path d="M 680 1196.5 H 692"/>
+
+      <!-- L1 brackets (x=692) -->
+      <path d="M 708 57.5 H 697 Q 692 57.5 692 62.5 V 357 Q 692 362 697 362 H 708"/>
+      <path d="M 692 159 H 708"/>
+      <path d="M 692 261 H 708"/>
+      <path d="M 708 497 H 697 Q 692 497 692 502 V 628 Q 692 633 697 633 H 708"/>
+      <path d="M 708 848.5 H 697 Q 692 848.5 692 853.5 V 1026.5 Q 692 1031.5 697 1031.5 H 708"/>
+      <path d="M 708 1157 H 697 Q 692 1157 692 1162 V 1231.5 Q 692 1236.5 697 1236.5 H 708"/>
+
+      <!-- L2 -> L3 connectors (x=1020) -->
+      <path d="M 1008 57.5 H 1020"/>
+      <path d="M 1036 31 H 1025 Q 1020 31 1020 36 V 77 Q 1020 82 1025 82 H 1036"/>
+      <path d="M 1008 159 H 1020"/>
+      <path d="M 1036 133 H 1025 Q 1020 133 1020 138 V 179 Q 1020 184 1025 184 H 1036"/>
+      <path d="M 1008 261 H 1020"/>
+      <path d="M 1036 234.5 H 1025 Q 1020 234.5 1020 239.5 V 281 Q 1020 286 1025 286 H 1036"/>
+      <path d="M 1008 362.5 H 1020"/>
+      <path d="M 1036 336 H 1025 Q 1020 336 1020 341 V 383 Q 1020 388 1025 388 H 1036"/>
+      <path d="M 1008 497 H 1020"/>
+      <path d="M 1036 471 H 1025 Q 1020 471 1020 476 V 517 Q 1020 522 1025 522 H 1036"/>
+      <path d="M 1008 576 H 1036"/>
+      <path d="M 1008 633 H 1036"/>
+      <path d="M 1008 848.5 H 1020"/>
+      <path d="M 1036 718 H 1026 Q 1020 718 1020 724 V 972 Q 1020 978 1026 978 H 1036"/>
+      <path d="M 1020 770 H 1036"/>
+      <path d="M 1020 822 H 1036"/>
+      <path d="M 1020 874 H 1036"/>
+      <path d="M 1020 926 H 1036"/>
+      <path d="M 1008 1031.5 H 1036"/>
+      <path d="M 1008 1157 H 1020"/>
+      <path d="M 1036 1131 H 1026 Q 1020 1131 1020 1137 V 1176 Q 1020 1182 1026 1182 H 1036"/>
+      <path d="M 1008 1236.5 H 1036"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

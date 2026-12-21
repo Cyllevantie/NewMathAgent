@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>高速铁路网动态列车开行与车底周转 · 数据划分与K折交叉验证</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+
+  body {
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    width: 720px;
+    height: 329px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* ---------- Top pipeline ---------- */
+  .pipeline {
+    display: grid;
+    grid-template-columns: 1fr 22px 1fr 22px 1fr;
+    align-items: stretch;
+    height: 54px;
+    flex: 0 0 auto;
+  }
+
+  .node {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding: 0 9px;
+    border-radius: 4px;
+  }
+
+  .node-1 {
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1, #1e4e79);
+  }
+  .node-2 {
+    background: var(--c2-soft, #fdf5ec);
+    border: 1.6px solid var(--c2, #b4621a);
+  }
+  .node-3 {
+    background: var(--c3-soft, #eef7f3);
+    border: 0.9px solid var(--c3, #17603f);
+  }
+
+  .node-title {
+    font-size: 12.2px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: .01em;
+  }
+  .node-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.15;
+  }
+
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .arrow-col svg { display: block; }
+
+  /* ---------- Main panels ---------- */
+  .panels {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .panel {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .panel-head {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    padding-bottom: 3px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+  }
+
+  .panel-tag {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    letter-spacing: .04em;
+  }
+  .panel-name {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .panel-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-height: 0;
+  }
+
+  .note {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.2;
+    margin-top: auto;
+  }
+
+  /* ---------- Panel A internals ---------- */
+  .tag-full {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px;
+    border-radius: 3px;
+    background: var(--c1-tint, #dbe8f4);
+    border: 0.9px solid var(--c1, #1e4e79);
+    font-size: 11px;
+    color: var(--c1-ink, #122d47);
+    font-weight: 600;
+  }
+  .tag-full .form {
+    font-style: italic;
+    font-weight: 500;
+    font-size: 10.5px;
+    color: var(--c1, #1e4e79);
+  }
+
+  .split-arrows { display: flex; justify-content: space-around; }
+  .split-arrows svg { display: block; }
+
+  .split-bars {
+    display: flex;
+    gap: 3px;
+    align-items: stretch;
+    height: 30px;
+  }
+  .seg {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 2px;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+  }
+  .seg-train {
+    flex: 70;
+    background: var(--c1, #1e4e79);
+    color: #ffffff;
+  }
+  .seg-val {
+    flex: 15;
+    background: var(--c1-tint, #dbe8f4);
+    border: 0.9px solid var(--c1, #1e4e79);
+  }
+  .seg-test {
+    flex: 15;
+    background: var(--canvas-bg, #ffffff);
+    border: 1.6px solid var(--c1, #1e4e79);
+  }
+
+  .split-labels {
+    display: flex;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    gap: 3px;
+  }
+  .split-labels span {
+    text-align: center;
+    white-space: nowrap;
+  }
+  .sl-train { flex: 70; }
+  .sl-val { flex: 15; }
+  .sl-test { flex: 15; }
+
+  /* ---------- Panel B: fold grid ---------- */
+  .fold-row {
+    display: grid;
+    grid-template-columns: 34px 1fr 34px;
+    align-items: center;
+    gap: 4px;
+  }
+  .fold-label {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    text-align: right;
+  }
+  .fold-cells {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 2px;
+  }
+  .cell {
+    height: 15px;
+    border-radius: 1.5px;
+    background: var(--c1-tint, #dbe8f4);
+  }
+  .cell.hold {
+    background: var(--c2, #b4621a);
+  }
+  .fold-score {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--c2, #b4621a);
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .fold-divider {
+    height: 0.9px;
+    background: var(--grid-line, #e2e8f0);
+    margin: 2px 0;
+  }
+
+  .fold-mean {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fold-mean .formula {
+    font-style: italic;
+    font-weight: 500;
+    font-size: 10.5px;
+    color: var(--c2, #b4621a);
+  }
+
+  /* ---------- Panel C: rolling windows ---------- */
+  .win-row {
+    display: grid;
+    grid-template-columns: 14px 1fr 38px;
+    align-items: center;
+    gap: 4px;
+  }
+  .win-idx {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .win-track {
+    display: flex;
+    gap: 0;
+    height: 15px;
+    align-items: stretch;
+  }
+  .wb-train {
+    background: var(--c3-tint, #d4e9df);
+    border-radius: 1.5px 0 0 1.5px;
+  }
+  .wb-val {
+    background: var(--c3, #17603f);
+    border-radius: 0;
+  }
+  .wb-future {
+    border: 0.9px dashed var(--grid-line, #e2e8f0);
+    border-left: none;
+    border-radius: 0 1.5px 1.5px 0;
+  }
+  .win-score {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--c3, #17603f);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .axis-wrap {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 1px;
+  }
+  .axis-wrap svg { display: block; }
+
+  /* ---------- Bottom feedback row ---------- */
+  .feedback {
+    height: 22px;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    border-top: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-top: 2px;
+  }
+  .feedback svg { display: block; flex: 0 0 auto; }
+  .feedback b {
+    color: var(--ink-primary, #1e293b);
+    font-weight: 600;
+  }
+
+  i { font-family: 'Georgia', 'Times New Roman', serif; font-style: italic; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ TOP PIPELINE ============ -->
+  <div class="pipeline">
+    <div class="node node-1" data-edit="card">
+      <div class="node-title">数据划分与封存</div>
+      <div class="node-sub">测试集独立锁定 ・ 不参与前向调参</div>
+    </div>
+
+    <div class="arrow-col">
+      <svg width="20" height="16" viewBox="0 0 20 16" data-edit="illustration">
+        <line x1="1" y1="8" x2="14" y2="8" stroke="var(--wire-stroke, #475569)" stroke-width="1.1"/>
+        <path d="M13.2,4.6 L19,8 L13.2,11.4" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="node node-2" data-edit="card">
+      <div class="node-title">K 折交叉验证调参</div>
+      <div class="node-sub">开行方案超参数网格搜索</div>
+    </div>
+
+    <div class="arrow-col">
+      <svg width="20" height="16" viewBox="0 0 20 16" data-edit="illustration">
+        <line x1="1" y1="8" x2="14" y2="8" stroke="var(--wire-stroke, #475569)" stroke-width="1.1"/>
+        <path d="M13.2,4.6 L19,8 L13.2,11.4" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="node node-3" data-edit="card">
+      <div class="node-title">全量重训与一次评估</div>
+      <div class="node-sub">车底周转指标仅回测一次</div>
+    </div>
+  </div>
+
+  <!-- ============ THREE PANELS ============ -->
+  <div class="panels">
+
+    <!-- ---------- PANEL A ---------- -->
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-tag">a</span>
+        <span class="panel-name">分层留出划分</span>
+      </div>
+
+      <div class="panel-body">
+        <div class="tag-full" data-edit="card">
+          <span>全样本</span>
+          <span class="form"><i>N</i> = 18 420 条车次</span>
+        </div>
+
+        <div class="split-arrows">
+          <svg width="12" height="14" viewBox="0 0 12 14" data-edit="illustration">
+            <line x1="6" y1="1" x2="6" y2="10" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+            <path d="M3,9 L6,13.5 L9,9" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1" stroke-linejoin="round"/>
+          </svg>
+          <svg width="12" height="14" viewBox="0 0 12 14" data-edit="illustration">
+            <line x1="6" y1="1" x2="6" y2="10" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+            <path d="M3,9 L6,13.5 L9,9" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1" stroke-linejoin="round"/>
+          </svg>
+          <svg width="12" height="14" viewBox="0 0 12 14" data-edit="illustration">
+            <line x1="6" y1="1" x2="6" y2="10" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+            <path d="M3,9 L6,13.5 L9,9" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <div class="split-bars" data-edit="illustration">
+          <div class="seg seg-train">训练 70%</div>
+          <div class="seg seg-val">15%</div>
+          <div class="seg seg-test">15%</div>
+        </div>
+
+        <div class="split-labels">
+          <span class="sl-train">拟合开行曲线</span>
+          <span class="sl-val">调参</span>
+          <span class="sl-test">封存</span>
+        </div>
+
+        <div class="note">测试集全程封存，仅在最终回测报告一次</div>
+      </div>
+    </div>
+
+    <!-- ---------- PANEL B ---------- -->
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-tag">b</span>
+        <span class="panel-name">5 折交叉验证</span>
+      </div>
+
+      <div class="panel-body">
+        <div class="fold-row">
+          <span class="fold-label">第 1 折</span>
+          <div class="fold-cells"><div class="cell hold"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div></div>
+          <span class="fold-score">0.842</span>
+        </div>
+        <div class="fold-row">
+          <span class="fold-label">第 2 折</span>
+          <div class="fold-cells"><div class="cell"></div><div class="cell hold"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div></div>
+          <span class="fold-score">0.861</span>
+        </div>
+        <div class="fold-row">
+          <span class="fold-label">第 3 折</span>
+          <div class="fold-cells"><div class="cell"></div><div class="cell"></div><div class="cell hold"></div><div class="cell"></div><div class="cell"></div></div>
+          <span class="fold-score">0.828</span>
+        </div>
+        <div class="fold-row">
+          <span class="fold-label">第 4 折</span>
+          <div class="fold-cells"><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell hold"></div><div class="cell"></div></div>
+          <span class="fold-score">0.853</span>
+        </div>
+        <div class="fold-row">
+          <span class="fold-label">第 5 折</span>
+          <div class="fold-cells"><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell hold"></div></div>
+          <span class="fold-score">0.874</span>
+        </div>
+
+        <div class="fold-divider"></div>
+
+        <div class="fold-mean" data-edit="formula">
+          <span>验证均值</span>
+          <span class="formula"><i>M</i> = 0.852 ± 0.017</span>
+        </div>
+
+        <div class="note">橙块为当前验证折，右侧为环线工期得分</div>
+      </div>
+    </div>
+
+    <!-- ---------- PANEL C ---------- -->
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-tag">c</span>
+        <span class="panel-name">时序滚动窗口</span>
+      </div>
+
+      <div class="panel-body">
+        <div class="win-row">
+          <span class="win-idx">1</span>
+          <div class="win-track">
+            <div class="wb-train" style="flex:26"></div>
+            <div class="wb-val" style="flex:12"></div>
+            <div class="wb-future" style="flex:62"></div>
+          </div>
+          <span class="win-score">0.81</span>
+        </div>
+        <div class="win-row">
+          <span class="win-idx">2</span>
+          <div class="win-track">
+            <div class="wb-train" style="flex:42"></div>
+            <div class="wb-val" style="flex:12"></div>
+            <div class="wb-future" style="flex:46"></div>
+          </div>
+          <span class="win-score">0.84</span>
+        </div>
+        <div class="win-row">
+          <span class="win-idx">3</span>
+          <div class="win-track">
+            <div class="wb-train" style="flex:58"></div>
+            <div class="wb-val" style="flex:12"></div>
+            <div class="wb-future" style="flex:30"></div>
+          </div>
+          <span class="win-score">0.86</span>
+        </div>
+        <div class="win-row">
+          <span class="win-idx">4</span>
+          <div class="win-track">
+            <div class="wb-train" style="flex:74"></div>
+            <div class="wb-val" style="flex:12"></div>
+            <div class="wb-future" style="flex:14"></div>
+          </div>
+          <span class="win-score">0.88</span>
+        </div>
+
+        <div class="axis-wrap" data-edit="illustration">
+          <svg width="100%" height="12" viewBox="0 0 150 12" preserveAspectRatio="none">
+            <line x1="0" y1="6" x2="140" y2="6" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+            <path d="M139,3 L146,6 L139,9" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1" stroke-linejoin="round"/>
+            <text x="150" y="9" text-anchor="end" font-size="8" fill="var(--ink-muted, #64748b)">运行图日</text>
+          </svg>
+        </div>
+
+        <div class="note">绿块为前向验证期，虚线为待预测日，不打乱时序</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ============ BOTTOM FEEDBACK ROW ============ -->
+  <div class="feedback">
+    <svg width="20" height="10" viewBox="0 0 20 10" data-edit="illustration">
+      <path d="M18,8 L4,8 L4,3" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+      <path d="M1.5,5.5 L4,2 L6.5,5.5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1" stroke-linejoin="round"/>
+    </svg>
+    <span>依据 <b>交叉验证得分</b> 回选开行方案与车底接续超参数</span>
+    <svg width="20" height="10" viewBox="0 0 20 10" data-edit="illustration">
+      <path d="M2,2 L16,2 L16,7" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+      <path d="M13.5,4.5 L16,8 L18.5,4.5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1" stroke-linejoin="round"/>
+    </svg>
+  </div>
+
+</div>
+</body>
+</html>

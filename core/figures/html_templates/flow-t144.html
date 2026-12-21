@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>柔性制造车间多AGV无冲突实时派单 · Bootstrap 重抽样与置信区间</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+    --c2: #0f766e;
+    --c2-tint: #d5efec;
+    --c2-soft: #eef9f7;
+    --c2-ink: #0a4f4a;
+    --c3: #b45309;
+    --c3-tint: #fde8d3;
+    --c3-soft: #fef6ee;
+    --c3-ink: #7c3a06;
+    --c4: #6d28d9;
+    --c4-tint: #e8defb;
+    --c4-soft: #f5f0fd;
+    --c4-ink: #4a1c96;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+  }
+  .fig {
+    width: 720px;
+    height: 360px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+    font-size: 11px;
+  }
+
+  /* ---------- Header ---------- */
+  .header-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    height: 20px;
+    flex: 0 0 auto;
+  }
+  .fig-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    color: var(--c1-ink, #122d47);
+  }
+  .fig-subtitle {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    font-style: italic;
+  }
+
+  /* ---------- Main flow ---------- */
+  .flow-row {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 172px 22px 200px 22px 244px;
+    gap: 0;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .panel {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 5px;
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .panel.p1 { border-color: var(--c1-tint, #dbe8f4); background: var(--c1-soft, #f0f5fa); }
+  .panel.p2 { border-color: var(--c2-tint, #d5efec); background: var(--c2-soft, #eef9f7); }
+  .panel.p3 { border-color: var(--c3-tint, #fde8d3); background: var(--c3-soft, #fef6ee); }
+
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    flex: 0 0 auto;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 1.5px 6px;
+    border-radius: 9px;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+  .badge.b1 { background: var(--c1, #1e4e79); color: #fff; }
+  .badge.b2 { background: var(--c2, #0f766e); color: #fff; }
+  .badge.b3 { background: var(--c3, #b45309); color: #fff; }
+  .panel-tag {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    font-family: 'Lexend', monospace;
+  }
+
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .arrow-col svg {
+    display: block;
+  }
+
+  /* ---------- Panel 1 internals ---------- */
+  .stat-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    flex: 0 0 auto;
+  }
+  .obs-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+    flex: 0 0 auto;
+  }
+  .obs-cell {
+    height: 21px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-family: 'Times New Roman', serif;
+    font-style: italic;
+    color: var(--c1-ink, #122d47);
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 3px;
+    line-height: 1;
+  }
+  .formula-chip {
+    font-family: 'Times New Roman', serif;
+    font-size: 11px;
+    color: var(--c1-ink, #122d47);
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px dashed var(--c1, #1e4e79);
+    border-radius: 4px;
+    padding: 3px 5px;
+    text-align: center;
+    line-height: 1.35;
+    flex: 0 0 auto;
+  }
+  .formula-chip i { font-style: italic; }
+
+  /* ---------- Panel 2 internals ---------- */
+  .resample-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .resample-row {
+    display: grid;
+    grid-template-columns: 18px 1fr;
+    align-items: center;
+    gap: 5px;
+  }
+  .resample-id {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    font-family: 'Times New Roman', serif;
+    font-style: italic;
+    text-align: right;
+  }
+  .tokens {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 1.5px;
+  }
+  .tok {
+    height: 15px;
+    font-size: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Times New Roman', serif;
+    font-style: italic;
+    border-radius: 2px;
+    border: 0.8px solid var(--c2, #0f766e);
+    background: var(--canvas-bg, #ffffff);
+    color: var(--c2-ink, #0a4f4a);
+  }
+  .tok.dup {
+    background: var(--c2, #0f766e);
+    color: #fff;
+  }
+  .resample-note {
+    font-size: 10px;
+    color: var(--c2-ink, #0a4f4a);
+    text-align: center;
+    font-family: 'Times New Roman', serif;
+    flex: 0 0 auto;
+    margin-top: auto;
+    padding-top: 2px;
+    border-top: 0.9px dashed var(--c2-tint, #d5efec);
+  }
+
+  /* ---------- Panel 3 internals ---------- */
+  .chart-wrap {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .chart-wrap svg { display: block; width: 100%; height: 100%; }
+  .ci-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.5px;
+    flex: 0 0 auto;
+    padding-top: 3px;
+    border-top: 0.9px dashed var(--c3-tint, #fde8d3);
+  }
+  .ci-label {
+    font-family: 'Times New Roman', serif;
+    font-style: italic;
+    color: var(--c3-ink, #7c3a06);
+    font-size: 11px;
+  }
+  .ci-value {
+    font-family: 'Times New Roman', serif;
+    color: var(--c3-ink, #7c3a06);
+    font-size: 11px;
+  }
+
+  /* ---------- Bottom row ---------- */
+  .bottom-row {
+    height: 24px;
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: 172px 22px 200px 22px 244px;
+    align-items: center;
+  }
+  .foot-note {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .foot-note.r {
+    justify-content: flex-end;
+  }
+  .loop-line {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    font-size: 10px;
+    color: var(--c4-ink, #4a1c96);
+    font-family: 'Times New Roman', serif;
+    font-style: italic;
+  }
+  .loop-line svg { display: block; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= Header ================= -->
+  <div class="header-row">
+    <div class="fig-title">柔性制造车间多AGV无冲突实时派单 · Bootstrap 置信区间验证</div>
+    <div class="fig-subtitle">Bootstrap Resampling &amp; CI Verification</div>
+  </div>
+
+  <!-- ================= Main flow ================= -->
+  <div class="flow-row">
+
+    <!-- -------- Panel 1: 原始派单时延样本 -------- -->
+    <div class="panel p1" data-edit="card">
+      <div class="panel-head">
+        <span class="badge b1" data-edit="badge">① 原始样本</span>
+        <span class="panel-tag">n = 8</span>
+      </div>
+
+      <div class="stat-row">
+        <span>派单响应时延 <i>τ</i><sub>i</sub> (s)</span>
+        <span style="font-family:'Times New Roman',serif;">t̄ = 2.41</span>
+      </div>
+
+      <div class="obs-grid" data-edit="illustration">
+        <div class="obs-cell">1.8</div>
+        <div class="obs-cell">2.1</div>
+        <div class="obs-cell">1.6</div>
+        <div class="obs-cell">2.9</div>
+        <div class="obs-cell">2.4</div>
+        <div class="obs-cell">3.2</div>
+        <div class="obs-cell">1.9</div>
+        <div class="obs-cell">2.7</div>
+      </div>
+
+      <div class="formula-chip" data-edit="formula">
+        <i>θ̂</i> = (1/<i>n</i>) Σ <i>τ</i><sub>i</sub> , &nbsp; <i>n</i> = 8
+      </div>
+
+      <div class="stat-row" style="font-size:10px;">
+        <span>冲突规避率</span>
+        <span style="font-family:'Times New Roman',serif;">ρ̂ = 0.94</span>
+      </div>
+    </div>
+
+    <!-- Arrow 1 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+        <defs>
+          <marker id="ah1" viewBox="0 0 8 6" refX="7" refY="3" markerWidth="5" markerHeight="4.5" orient="auto">
+            <path d="M0 0.5 L7.5 3 L0 5.5 Z" fill="var(--c2, #0f766e)"/>
+          </marker>
+        </defs>
+        <line x1="2" y1="12" x2="17" y2="12" stroke="var(--c2, #0f766e)" stroke-width="1.2" marker-end="url(#ah1)"/>
+      </svg>
+    </div>
+
+    <!-- -------- Panel 2: 有放回重抽样 B 次 -------- -->
+    <div class="panel p2" data-edit="card">
+      <div class="panel-head">
+        <span class="badge b2" data-edit="badge">② 有放回重抽样</span>
+        <span class="panel-tag">B = 1000</span>
+      </div>
+
+      <div class="resample-list" data-edit="illustration">
+        <div class="resample-row">
+          <span class="resample-id">b₁</span>
+          <div class="tokens">
+            <span class="tok dup">2.1</span><span class="tok">1.8</span><span class="tok dup">2.1</span><span class="tok">2.9</span>
+            <span class="tok">2.4</span><span class="tok">1.9</span><span class="tok dup">2.9</span><span class="tok">2.7</span>
+          </div>
+        </div>
+        <div class="resample-row">
+          <span class="resample-id">b₂</span>
+          <div class="tokens">
+            <span class="tok">3.2</span><span class="tok dup">1.9</span><span class="tok">2.4</span><span class="tok">1.6</span>
+            <span class="tok dup">1.9</span><span class="tok">2.1</span><span class="tok dup">1.6</span><span class="tok">2.7</span>
+          </div>
+        </div>
+        <div class="resample-row">
+          <span class="resample-id">b₃</span>
+          <div class="tokens">
+            <span class="tok dup">2.7</span><span class="tok">2.4</span><span class="tok">1.8</span><span class="tok dup">2.7</span>
+            <span class="tok">3.2</span><span class="tok">1.9</span><span class="tok dup">1.8</span><span class="tok">2.1</span>
+          </div>
+        </div>
+        <div class="resample-row">
+          <span class="resample-id">⋮</span>
+          <div class="tokens">
+            <span class="tok">…</span><span class="tok">…</span><span class="tok">…</span><span class="tok">…</span>
+            <span class="tok">…</span><span class="tok">…</span><span class="tok">…</span><span class="tok">…</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="resample-note" data-edit="formula">
+        重抽 <i>n</i> 个观测，允许重复 ⇒ 每行等长
+      </div>
+    </div>
+
+    <!-- Arrow 2 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+        <defs>
+          <marker id="ah2" viewBox="0 0 8 6" refX="7" refY="3" markerWidth="5" markerHeight="4.5" orient="auto">
+            <path d="M0 0.5 L7.5 3 L0 5.5 Z" fill="var(--c3, #b45309)"/>
+          </marker>
+        </defs>
+        <line x1="2" y1="12" x2="17" y2="12" stroke="var(--c3, #b45309)" stroke-width="1.2" marker-end="url(#ah2)"/>
+      </svg>
+    </div>
+
+    <!-- -------- Panel 3: Bootstrap 分布与 CI -------- -->
+    <div class="panel p3" data-edit="card">
+      <div class="panel-head">
+        <span class="badge b3" data-edit="badge">③ 自助分布 &amp; CI</span>
+        <span class="panel-tag">95% 分位</span>
+      </div>
+
+      <div class="chart-wrap" data-edit="illustration">
+        <svg viewBox="0 0 228 118" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="bar-grad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="var(--c3, #b45309)" stop-opacity="0.85"/>
+              <stop offset="100%" stop-color="var(--c3-soft, #fde8d3)" stop-opacity="0.7"/>
+            </linearGradient>
+          </defs>
+          <!-- baseline -->
+          <line x1="14" y1="104" x2="224" y2="104" stroke="#e2e8f0" stroke-width="0.9"/>
+          <!-- bars: 18 bins, bell shape -->
+          <rect x="20"  y="96" width="9" height="8"  fill="url(#bar-grad)" stroke="var(--c3, #b45309)" stroke-width="0.5"/>
+          <rect x="31"  y="89" width="9" height="15" fill="url(#bar-grad)" stroke="var(--c3, #b45309)" stroke-width="0.5"/>
+          <rect x="42"  y="79" width="9" height="25" fill="url(#bar-grad)" stroke="var(--c3, #b45309)" stroke-width="0.5"/>
+          <rect x="53"  y="64" width="9" height="40" fill="url(#bar-grad)" stroke="var(--c3, #b45309)" stroke-width="0.5"/>
+          <rect x="64"  y="48" width="9" height="56" fill="url(#bar-grad)" stroke="var(--c3, #b45309)" stroke-width="0.5"/>
+          <rect x="75"  y="34" width="9" height="70" fill="url(#bar-grad)" stroke="var(--c3, #b45309)" stroke-width="0.5"/>
+          <rect x="86"  y="22" width="9" height="82" fill="url(#bar-grad)" stroke="var(--c3, #b45309)" stroke-width="0.5"/>
+          <rect x="97"  y="15" width="9" height="89" fill="url(#bar-grad)" stroke="var(--c3, #b45309)" stroke-width="0.5"/>
+          <rect x="108" y="19" width="9" height="85" fill="url(#bar-grad)" stroke="var(--c3, #b45309)" stroke-width="0.5"/>
+          <rect x="119" y="28" width="9" height="76" fill="url(#bar-grad)" stroke="var(--c3, #b45309)" stroke-width="0.5"/>
+          <rect x="130" y="41" width="9" height="63" fill="url(#bar-grad)" stroke="var(--c3, #b45309)" stroke-width="0.5"/>
+          <rect x="141" y="55" width="9" height="49" fill="url(#bar-grad)" stroke="var(--c3, #b45309)" stroke-width="0.5"/>
+          <rect x="152" y="68" width="9" height="36" fill="url(#bar-grad)" stroke="var(--c3, #b45309)" stroke-width="0.5"/>
+          <rect x="163" y="80" width="9" height="24" fill="url(#bar-grad)" stroke="var(--c3, #b45309)" stroke-width="0.5"/>
+          <rect x="174" y="90" width="9" height="14" fill="url(#bar-grad)" stroke="var(--c3, #b45309)" stroke-width="0.5"/>
+          <rect x="185" y="97" width="9" height="7"  fill="url(#bar-grad)" stroke="var(--c3, #b45309)" stroke-width="0.5"/>
+          <rect x="196" y="100" width="9" height="4" fill="url(#bar-grad)" stroke="var(--c3, #b45309)" stroke-width="0.5"/>
+          <rect x="207" y="102" width="9" height="2" fill="url(#bar-grad)" stroke="var(--c3, #b45309)" stroke-width="0.5"/>
+
+          <!-- CI whisker above -->
+          <line x1="50" y1="112" x2="178" y2="112" stroke="var(--c3, #b45309)" stroke-width="1.6"/>
+          <line x1="50" y1="108" x2="50" y2="116" stroke="var(--c3, #b45309)" stroke-width="1.6"/>
+          <line x1="178" y1="108" x2="178" y2="116" stroke="var(--c3, #b45309)" stroke-width="1.6"/>
+          <!-- point estimate marker -->
+          <line x1="110" y1="105" x2="110" y2="116" stroke="var(--c3, #7c3a06)" stroke-width="1"/>
+          <circle cx="110" cy="112" r="2.2" fill="var(--c3, #7c3a06)"/>
+          <!-- tiny tick labels -->
+          <text x="50" y="125" font-size="7.5" fill="var(--c3, #7c3a06)" text-anchor="middle" font-family="Times New Roman, serif">2.05</text>
+          <text x="178" y="125" font-size="7.5" fill="var(--c3, #7c3a06)" text-anchor="middle" font-family="Times New Roman, serif">2.86</text>
+        </svg>
+      </div>
+
+      <div class="ci-row">
+        <span class="ci-label">CI<sub>95%</sub> = [ <i>θ̂</i><sub>(.025)</sub> , <i>θ̂</i><sub>(.975)</sub> ]</span>
+        <span class="ci-value">[2.05, 2.86]</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ================= Bottom row ================= -->
+  <div class="bottom-row">
+    <div class="foot-note">
+      <svg viewBox="0 0 14 10" width="14" height="10">
+        <path d="M1,5 L5,5" stroke="#475569" stroke-width="0.9"/>
+        <circle cx="8" cy="5" r="2" fill="none" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+      </svg>
+      重复 B 次 ⇐ 每次独立重抽
+    </div>
+
+    <div class="loop-line">
+      <svg viewBox="0 0 22 12" width="22" height="12">
+        <path d="M1,6 C7,6 15,6 21,6" stroke="var(--c4, #6d28d9)" stroke-width="1" fill="none" stroke-dasharray="2,2"/>
+      </svg>
+    </div>
+
+    <div class="foot-note r">
+      <span>AGV 冲突检测 · 派单时延 ≤ 2.5 s 判稳</span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

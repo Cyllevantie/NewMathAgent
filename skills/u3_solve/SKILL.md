@@ -31,6 +31,7 @@
    - 在 `CONSTRAINT_AUDIT.json` 的 `constraints` 逐项写 `id`、有限 `residual` 和非负 `tolerance`。在 `KNIFE_EDGE_SCREEN.json` 的 `cases` 逐项写 `id` 与小扰动目标降幅百分数 `cliff_drop_pct`。
 5. 先执行 1 分钟 ±5% 扰动刀刃解快筛并落盘 `KNIFE_EDGE_SCREEN.json`，排除边界退化或目标骤降 >50% 的纸面极端解。
 6. 等待独立只读 AI 裁判核验代码与 `eq_id` 保真及跨问数值传递无误后，再运行完整稳健性/敏感性批实验并一次性签署 `DATA_FREEZE.json`。
+   - **为高质量可视化预留二维/诊断数组**：若赛题涉及双参数耦合、本构关系、连续相变、物理场或模型闭合校验，主动将高分辨率二维扫参网格、连续场剖面矩阵、相区边界、预测-实测残差或迭代收敛轨迹一并落盘至 `work/results/`（纯离散题不强求），让 U4 具备绘制 3D 响应曲面、高密度二维等值线相图与多联诊断图的数据底座。
    - 在求解阶段只运行 `--phase solve`。裁判通过后写 `work/reports/ROBUSTNESS_REPORT.md` 和 `work/reports/CLAIMS.json`，后者的 `claims` 数组逐项给出唯一 `claim_id` 和相应的 `metric_ids`。
    - 运行 `python -m lib.validators.check_robustness_handoff --root . --write` 签署 `work/reports/DATA_FREEZE.json`。冻结阶段用 `--phase freeze` 校验依赖哈希和实验结果。
 

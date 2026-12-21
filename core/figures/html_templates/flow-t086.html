@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  * {
+    box-sizing: border-box;
+  }
+  .fig {
+    width: 720px;
+    height: 334px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.2;
+  }
+
+  /* ── HEADER ROW ── */
+  .hdr {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+  .hdr-letter {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    letter-spacing: 0.5px;
+    background: var(--c1-tint, #dbe8f4);
+    padding: 1px 6px;
+    border-radius: 2px;
+  }
+  .hdr-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.2px;
+  }
+  .hdr-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    margin-left: auto;
+    font-weight: 400;
+  }
+
+  /* ── 3-COLUMN STAGE ── */
+  .stage {
+    flex: 1;
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    min-height: 0;
+  }
+
+  .col {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+  }
+  .col-left  { flex: 0 0 140px; }
+  .col-mid   { flex: 0 0 172px; }
+  .col-right { flex: 1 1 0; min-width: 0; }
+
+  .arrow-col {
+    flex: 0 0 32px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+  }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--canvas-bg, #ffffff);
+    border: 1px solid var(--wire-stroke, #475569);
+    border-radius: 4px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    transition: background 0.2s;
+  }
+  .card-xs {
+    background: var(--c1-soft, #f0f5fa);
+    border-color: var(--c1, #1e4e79);
+  }
+  .card-m {
+    background: var(--c2-tint, #fae8d5);
+    border-color: var(--c2, #b45309);
+  }
+  .card-y {
+    background: var(--c3-tint, #e4f0e8);
+    border-color: var(--c3, #2d6a4f);
+  }
+  .card-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .card-role {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    font-weight: 400;
+  }
+  .card-chip {
+    display: inline-block;
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-tint, #dbe8f4);
+    padding: 1px 5px;
+    border-radius: 2px;
+    align-self: flex-start;
+    margin-top: 2px;
+  }
+  .chip-c2 {
+    color: var(--c2, #b45309);
+    background: var(--c2-tint, #fae8d5);
+  }
+  .chip-c3 {
+    color: var(--c3, #2d6a4f);
+    background: var(--c3-tint, #e4f0e8);
+  }
+  .chip-c4 {
+    color: var(--c4, #7c3aed);
+    background: var(--c4-tint, #ede9fe);
+  }
+
+  /* ── ARROW SVG ── */
+  .arrow-svg {
+    display: block;
+    flex-shrink: 0;
+  }
+
+  /* ── PATH LABELS ── */
+  .path-label {
+    font-family: 'Times New Roman', Georgia, serif;
+    font-style: italic;
+    font-size: 12px;
+    color: var(--c1, #1e4e79);
+    text-align: center;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .path-label-m { color: var(--c2, #b45309); }
+
+  /* ── BOTTOM ROW (moderation / feedback strip) ── */
+  .bottom-row {
+    height: 48px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 6px;
+  }
+
+  .formula-chip {
+    font-family: 'Times New Roman', Georgia, serif;
+    font-style: italic;
+    font-size: 11px;
+    color: var(--ink-primary, #1e293b);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 3px;
+    padding: 3px 8px;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .formula-chip sub {
+    font-style: normal;
+    font-size: 8.5px;
+  }
+  .formula-chip sup {
+    font-style: normal;
+    font-size: 8px;
+  }
+
+  .mod-badge {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--c4-soft, #f5f3ff);
+    border: 1px solid var(--c4, #7c3aed);
+    border-radius: 4px;
+    padding: 4px 8px;
+    min-width: 88px;
+  }
+  .mod-badge-title {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--c4, #7c3aed);
+    white-space: nowrap;
+  }
+  .mod-badge-sub {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+
+  .feedback-svg {
+    flex-shrink: 0;
+  }
+
+  .spacer {
+    flex: 1;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- HEADER -->
+  <div class="hdr">
+    <span class="hdr-letter" data-edit="badge">A</span>
+    <span class="hdr-title" data-edit="badge">传染病多尺度空间传播监测与干预评估 · 中介与调节效应模型</span>
+    <span class="hdr-sub" data-edit="badge">purpose: 评价验证</span>
+  </div>
+
+  <!-- MAIN 3-COLUMN STAGE -->
+  <div class="stage">
+
+    <!-- LEFT COLUMN: X (干预强度) -->
+    <div class="col col-left">
+      <div class="card card-xs" data-edit="card">
+        <span class="card-title">干预强度 <i>X</i></span>
+        <span class="card-role">自变量 · 空间尺度 <i>s</i></span>
+        <span class="card-chip">&#9670; 多尺度暴露</span>
+      </div>
+      <div class="card card-xs" style="background:var(--c1-soft,#f0f5fa);" data-edit="card">
+        <span class="card-title" style="font-size:10.5px;">协变量集 <i>Z</i></span>
+        <span class="card-role">人口密度 · 流动指数</span>
+      </div>
+    </div>
+
+    <!-- ARROW X → M -->
+    <div class="arrow-col">
+      <div class="path-label" data-edit="formula"><i>a</i> 路径</div>
+      <svg class="arrow-svg" width="28" height="18" viewBox="0 0 28 18" data-edit="illustration">
+        <defs>
+          <marker id="arr1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+            <path d="M 1 1.5 L 8.5 5 L 1 8.5 Z" fill="var(--c1, #1e4e79)"/>
+          </marker>
+        </defs>
+        <line x1="1" y1="9" x2="23" y2="9" stroke="var(--c1, #1e4e79)" stroke-width="1.1" marker-end="url(#arr1)"/>
+      </svg>
+    </div>
+
+    <!-- MIDDLE COLUMN: M (空间传播风险) -->
+    <div class="col col-mid">
+      <div class="card card-m" data-edit="card">
+        <span class="card-title">空间传播风险 <i>M</i></span>
+        <span class="card-role">中介变量 · 多尺度合成</span>
+        <span class="card-chip chip-c2">&#9670; 贝叶斯反演</span>
+        <!-- Mini sparkline / synoptic chart -->
+        <svg width="150" height="22" viewBox="0 0 150 22" data-edit="illustration" style="margin-top:3px;display:block;">
+          <rect x="0" y="0" width="150" height="22" fill="var(--c2-tint,#fae8d5)" rx="2"/>
+          <polyline points="2,18 18,14 34,16 50,9 66,12 82,6 98,10 114,4 130,8 148,3"
+                    fill="none" stroke="var(--c2, #b45309)" stroke-width="1.2"/>
+          <circle cx="148" cy="3" r="1.8" fill="var(--c2, #b45309)"/>
+          <line x1="0" y1="21" x2="150" y2="21" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.7"/>
+        </svg>
+        <span class="card-role" style="font-size:8.5px;text-align:right;color:var(--ink-muted,#64748b);">时空风险曲线 <i>M</i>(<i>t</i>,<i>s</i>)</span>
+      </div>
+      <div class="card card-m" style="background:var(--c2-soft,#fef7ed);" data-edit="card">
+        <span class="card-title" style="font-size:10.5px;">尺度分解 <i>M</i><sub>1</sub> … <i>M</i><sub><i>K</i></sub></span>
+        <!-- Mini matrix grid -->
+        <svg width="140" height="20" viewBox="0 0 140 20" data-edit="illustration" style="margin-top:2px;display:block;">
+          <g fill="var(--c2, #b45309)">
+            <rect x="0" y="2" width="12" height="6" rx="1" opacity="0.35"/>
+            <rect x="14" y="2" width="12" height="6" rx="1" opacity="0.55"/>
+            <rect x="28" y="2" width="12" height="6" rx="1" opacity="0.75"/>
+            <rect x="42" y="2" width="12" height="6" rx="1" opacity="0.45"/>
+            <rect x="56" y="2" width="12" height="6" rx="1" opacity="0.65"/>
+            <rect x="70" y="2" width="12" height="6" rx="1" opacity="0.85"/>
+            <rect x="84" y="2" width="12" height="6" rx="1" opacity="0.5"/>
+            <rect x="98" y="2" width="12" height="6" rx="1" opacity="0.7"/>
+            <rect x="112" y="2" width="12" height="6" rx="1" opacity="0.4"/>
+            <rect x="126" y="2" width="12" height="6" rx="1" opacity="0.6"/>
+          </g>
+          <g fill="var(--ink-muted, #64748b)" font-size="5.5" font-family="sans-serif">
+            <text x="0" y="15">s₁</text><text x="14" y="15">s₂</text><text x="28" y="15">s₃</text>
+            <text x="42" y="15">s₄</text><text x="56" y="15">s₅</text><text x="70" y="15">s₆</text>
+            <text x="84" y="15">s₇</text><text x="98" y="15">s₈</text><text x="112" y="15">s₉</text>
+            <text x="126" y="15">s₁₀</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <!-- ARROW M → Y -->
+    <div class="arrow-col">
+      <div class="path-label path-label-m" data-edit="formula"><i>b</i> 路径</div>
+      <svg class="arrow-svg" width="28" height="18" viewBox="0 0 28 18" data-edit="illustration">
+        <defs>
+          <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+            <path d="M 1 1.5 L 8.5 5 L 1 8.5 Z" fill="var(--c2, #b45309)"/>
+          </marker>
+        </defs>
+        <line x1="1" y1="9" x2="23" y2="9" stroke="var(--c2, #b45309)" stroke-width="1.1" marker-end="url(#arr2)"/>
+      </svg>
+    </div>
+
+    <!-- RIGHT COLUMN: Y (疫情暴露） -->
+    <div class="col col-right">
+      <div class="card card-y" data-edit="card">
+        <span class="card-title">疫情暴露 <i>Y</i></span>
+        <span class="card-role">因变量 · 时空热点</span>
+        <span class="card-chip chip-c3">&#9670; 监测验证</span>
+        <svg width="155" height="24" viewBox="0 0 155 24" data-edit="illustration" style="margin-top:3px;display:block;">
+          <rect x="0" y="0" width="155" height="24" fill="var(--c3-tint,#e4f0e8)" rx="2"/>
+          <g fill="var(--c3, #2d6a4f)" opacity="0.65">
+            <rect x="6" y="12" width="10" height="10" rx="1"/>
+            <rect x="20" y="6" width="10" height="16" rx="1"/>
+            <rect x="34" y="10" width="10" height="12" rx="1"/>
+            <rect x="48" y="3" width="10" height="19" rx="1"/>
+            <rect x="62" y="8" width="10" height="14" rx="1"/>
+            <rect x="76" y="14" width="10" height="8" rx="1"/>
+            <rect x="90" y="5" width="10" height="17" rx="1"/>
+            <rect x="104" y="11" width="10" height="11" rx="1"/>
+            <rect x="118" y="7" width="10" height="15" rx="1"/>
+            <rect x="132" y="2" width="10" height="20" rx="1"/>
+          </g>
+          <line x1="2" y1="22.5" x2="153" y2="22.5" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.6"/>
+        </svg>
+      </div>
+      <div class="formula-chip" data-edit="formula">
+        <i>c</i>&prime; = <i>c</i> &minus; <i>a</i>&thinsp;&middot;&thinsp;<i>b</i> &nbsp;|&nbsp; <i>I</i> = <i>a</i>&thinsp;&middot;&thinsp;<i>b</i>
+      </div>
+    </div>
+
+  </div><!-- /stage -->
+
+  <!-- BOTTOM ROW: MODERATION & FEEDBACK -->
+  <div class="bottom-row">
+
+    <!-- Direct effect chip -->
+    <div class="formula-chip" data-edit="formula" style="border-color:var(--c1,#1e4e79);">
+      <i>c</i> &rarr; 直接效应
+    </div>
+
+    <!-- Moderation badge (W) -->
+    <div class="mod-badge" data-edit="card">
+      <span class="mod-badge-title">调节变量 <i>W</i></span>
+      <span class="mod-badge-sub">空间邻接矩阵 · 防控策略</span>
+    </div>
+
+    <!-- Moderation SVG arrow -->
+    <svg class="feedback-svg" width="44" height="18" viewBox="0 0 44 18" data-edit="illustration">
+      <defs>
+        <marker id="arr3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M 1 1.5 L 8.5 5 L 1 8.5 Z" fill="var(--c4, #7c3aed)"/>
+        </marker>
+      </defs>
+      <line x1="1" y1="9" x2="38" y2="9" stroke="var(--c4, #7c3aed)" stroke-width="1" marker-end="url(#arr3)" stroke-dasharray="3,1.5"/>
+    </svg>
+
+    <!-- Moderation interaction form -->
+    <div class="formula-chip" data-edit="formula" style="border-color:var(--c4,#7c3aed);background:var(--c4-soft,#f5f3ff);">
+      <i>W</i> &times; <i>M</i> 交互项
+    </div>
+
+    <div class="spacer"></div>
+
+    <!-- Feedback loop arrow -->
+    <svg class="feedback-svg" width="56" height="18" viewBox="0 0 56 18" data-edit="illustration">
+      <defs>
+        <marker id="arr4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M 1 1.5 L 8.5 5 L 1 8.5 Z" fill="var(--ink-muted, #64748b)"/>
+        </marker>
+      </defs>
+      <path d="M 50 10 Q 42 16 32 12 Q 22 8 12 10" fill="none" stroke="var(--ink-muted, #64748b)" stroke-width="0.9" marker-end="url(#arr4)" stroke-dasharray="4,2"/>
+      <text x="28" y="16" text-anchor="middle" font-size="7.5" font-family="sans-serif" fill="var(--ink-muted,#64748b)">反馈</text>
+    </svg>
+
+  </div><!-- /bottom-row -->
+
+</div>
+</body>
+</html>

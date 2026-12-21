@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Bianchi 模型状态转移</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1039px;
+    height: 810px;
+    display: grid;
+    grid-template-columns: 131px 140px 43px 141px 43px 140px 43px 140px 57px 149px 12px;
+    grid-template-rows: 125px 70px 74px 70px 68px 70px 90px 70px 91px 70px 12px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Times New Roman", "SimSun", serif;
+    color: var(--ink-primary, #1e293b);
+    position: relative;
+  }
+  .fig > * { position: relative; z-index: 1; }
+  .wires { position: absolute; left: 0; top: 0; width: 1039px; height: 810px; z-index: 0; pointer-events: none; }
+
+  /* ---------- ellipse nodes (5 columns x 5 rows) ---------- */
+  .ell {
+    display: flex; align-items: center; justify-content: center;
+    border: 2.4px solid var(--c1, #1e4e79);
+    border-radius: 50%;
+    background: var(--c1-tint, #dbe7f3);
+    box-sizing: border-box;
+    white-space: nowrap;
+    line-height: 1;
+  }
+  .ell .math { font-size: 19.8px; display: inline-block; transform: translateY(-0.8px); }
+  .ell .katex .msupsub { transform: translateY(1.8px); font-size: 1.16em; display: inline-block; }
+  .ell .katex { line-height: 1; }
+
+  .e01 { grid-area: 2 / 2 / 3 / 3; }
+  .e02 { grid-area: 2 / 4 / 3 / 5; }
+  .e03 { grid-area: 2 / 6 / 3 / 7; }
+  .e04 { grid-area: 2 / 8 / 3 / 9; }
+  .e05 { grid-area: 2 / 10 / 3 / 11; }
+  .e11 { grid-area: 4 / 2 / 5 / 3; }
+  .e12 { grid-area: 4 / 4 / 5 / 5; }
+  .e13 { grid-area: 4 / 6 / 5 / 7; }
+  .e14 { grid-area: 4 / 8 / 5 / 9; }
+  .e15 { grid-area: 4 / 10 / 5 / 11; }
+  .e21 { grid-area: 6 / 2 / 7 / 3; }
+  .e22 { grid-area: 6 / 4 / 7 / 5; }
+  .e23 { grid-area: 6 / 6 / 7 / 7; }
+  .e24 { grid-area: 6 / 8 / 7 / 9; }
+  .e25 { grid-area: 6 / 10 / 7 / 11; }
+  .e31 { grid-area: 8 / 2 / 9 / 3; }
+  .e32 { grid-area: 8 / 4 / 9 / 5; }
+  .e33 { grid-area: 8 / 6 / 9 / 7; }
+  .e34 { grid-area: 8 / 8 / 9 / 9; }
+  .e35 { grid-area: 8 / 10 / 9 / 11; }
+  .e41 { grid-area: 10 / 2 / 11 / 3; }
+  .e42 { grid-area: 10 / 4 / 11 / 5; }
+  .e43 { grid-area: 10 / 6 / 11 / 7; }
+  .e44 { grid-area: 10 / 8 / 11 / 9; }
+  .e45 { grid-area: 10 / 10 / 11 / 11; }
+
+  /* ---------- gap "1" labels (above left-pointing arrows) ---------- */
+  .gap1 {
+    justify-self: center; align-self: start;
+    white-space: nowrap; line-height: 1;
+  }
+  .gap1 .math { font-size: 22px; display: inline-block; transform: scaleX(0.82); transform-origin: center; }
+  .g0a { grid-area: 2 / 3 / 3 / 4; margin-top: -8px; }
+  .g0b { grid-area: 2 / 5 / 3 / 6; margin-top: -8px; }
+  .g0c { grid-area: 2 / 9 / 3 / 10; margin-top: -3px; transform: translateX(5px); }
+  .g1a { grid-area: 4 / 3 / 5 / 4; margin-top: -1px; }
+  .g1b { grid-area: 4 / 5 / 5 / 6; margin-top: -1px; }
+  .g1c { grid-area: 4 / 9 / 5 / 10; margin-top: 4px; transform: translateX(5px); }
+  .g2a { grid-area: 6 / 3 / 7 / 4; margin-top: -4px; transform: translateX(-2px); }
+  .g2b { grid-area: 6 / 5 / 7 / 6; margin-top: -3px; transform: translateX(-2px); }
+  .g2c { grid-area: 6 / 9 / 7 / 10; margin-top: 1px; transform: translateX(3px); }
+  .g3a { grid-area: 8 / 3 / 9 / 4; margin-top: -3px; transform: translateX(2px); }
+  .g3b { grid-area: 8 / 5 / 9 / 6; margin-top: -3px; transform: translateX(2px); }
+  .g3c { grid-area: 8 / 9 / 9 / 10; margin-top: 1px; transform: translateX(6px); }
+  .g4a { grid-area: 10 / 3 / 11 / 4; margin-top: -1px; }
+  .g4b { grid-area: 10 / 5 / 11 / 6; margin-top: -1px; }
+  .g4c { grid-area: 10 / 9 / 11 / 10; margin-top: 3px; transform: translateX(4px); }
+
+  /* ---------- left "1-p" / "1" labels ---------- */
+  .lft {
+    grid-column: 1 / 2;
+    justify-self: start; align-self: start;
+    white-space: nowrap; line-height: 1;
+  }
+  .lft .math { font-size: 23.5px; display: inline-block; transform: scaleX(0.84); transform-origin: left center; }
+  .l0 { grid-row: 3 / 4; margin-left: 74px; margin-top: -16px; }
+  .l1 { grid-row: 5 / 6; margin-left: 74px; margin-top: -15px; }
+  .l2 { grid-row: 7 / 8; margin-left: 74px; margin-top: -18px; }
+  .l3 { grid-row: 9 / 10; margin-left: 73px; margin-top: -18px; }
+  .l4 { grid-row: 10 / 11; margin-left: 83px; margin-top: -3px; }
+
+  /* ---------- probability labels on the fan-out arrows / top ---------- */
+  .flab {
+    grid-column: 1 / 12;
+    justify-self: start; align-self: start;
+    white-space: nowrap; line-height: 1;
+  }
+  .flab .math { font-size: 24px; display: inline-block; transform: scaleX(0.80); transform-origin: left center; }
+  .ftop { grid-row: 1 / 2; margin-left: 805px; margin-top: 69px; }
+  .f0   { grid-row: 3 / 4; margin-left: 847px; margin-top: 5px; }
+  .f1   { grid-row: 5 / 6; margin-left: 849px; margin-top: 21px; }
+  .f2   { grid-row: 7 / 8; margin-left: 849px; margin-top: 8px; }
+  .f3   { grid-row: 9 / 10; margin-left: 867px; margin-top: 6px; }
+
+  /* Live palette slot bindings */
+  .fig svg ellipse[stroke], .fig svg circle[stroke] { stroke: var(--c1, #1e4e79); fill: var(--c1-soft, #f0f5fa); }
+  .fig svg rect[stroke] { stroke: var(--c2, #0f766e); fill: var(--c2-soft, #effaf8); }
+  .fig svg path[stroke], .fig svg line[stroke] { stroke: var(--c2, #0f766e); }
+  .fig svg polygon[fill="#000000"], .fig svg polygon[fill="#000"] { fill: var(--c2, #0f766e); }
+  .fig [class*="r0"], .fig [class*="e0"] { color: var(--c1-ink, #122d47); }
+  .fig [class*="r1"], .fig [class*="e1"] { color: var(--c2-ink, #0a4f4a); }
+  .fig [class*="r2"], .fig [class*="e2"] { color: var(--c3-ink, #7c3a06); }
+
+  /* semantic palette bindings */
+  .fig .ell { border-color: var(--c1, #1e4e79); background: var(--c1-tint, #dbe7f3); color: var(--c1-ink, #122d47); }
+.fig .e01, .fig .e02, .fig .e03, .fig .e04, .fig .e05 { border-color: var(--c1, #1e4e79); background: var(--c1-tint, #dbe7f3); color: var(--c1-ink, #122d47); }
+.fig .e11, .fig .e12, .fig .e13, .fig .e14, .fig .e15 { border-color: var(--c2, #0f766e); background: var(--c2-tint, #d5ece9); color: var(--c2-ink, #0a4f4a); }
+.fig .e21, .fig .e22, .fig .e23, .fig .e24, .fig .e25 { border-color: var(--c3, #b45309); background: var(--c3-tint, #f5e2cf); color: var(--c3-ink, #7c3a06); }
+.fig .e31, .fig .e32, .fig .e33, .fig .e34, .fig .e35 { border-color: var(--c4, #6d28d9); background: var(--c4-tint, #e8dff8); color: var(--c4-ink, #4c1d95); }
+.fig .e41, .fig .e42, .fig .e43, .fig .e44, .fig .e45 { border-color: var(--c1, #1e4e79); background: var(--c1-tint, #dbe7f3); color: var(--c1-ink, #122d47); }
+.fig .gap1, .fig .lft { color: var(--c2-ink, #0a4f4a); }
+.fig .flab { color: var(--c3-ink, #7c3a06); }
+.fig svg ellipse[stroke], .fig svg circle[stroke] { stroke: var(--c1, #1e4e79); fill: var(--c1-soft, #f0f5fa); }
+.fig svg rect[stroke] { stroke: var(--c2, #0f766e); fill: var(--c2-soft, #effaf8); }
+.fig svg path[stroke], .fig svg line[stroke] { stroke: var(--c2, #0f766e); }
+.fig svg polygon[fill="#000000"], .fig svg polygon[fill="#000"] { fill: var(--c2, #0f766e); }
+.fig svg marker path { fill: var(--c2, #0f766e); }
+.fig svg g[fill="#000"] circle { fill: var(--c2, #0f766e); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00163" data-source-fig="fig_00163" data-width="1039" data-height="810" data-category="flowchart">
+
+  <!-- Row 0 -->
+  <div class="ell e01" data-slot="s01"><span class="math">\(0,0\)</span></div>
+  <div class="ell e02" data-slot="s02"><span class="math">\(0,1\)</span></div>
+  <div class="ell e03" data-slot="s03"><span class="math">\(0,2\)</span></div>
+  <div class="ell e04" data-slot="s04"><span class="math">\(0,W_0\text{-}2\)</span></div>
+  <div class="ell e05" data-slot="s05"><span class="math">\(0,W_0\text{-}1\)</span></div>
+  <!-- Row 1 -->
+  <div class="ell e11" data-slot="s06"><span class="math">\(i,0\)</span></div>
+  <div class="ell e12" data-slot="s07"><span class="math">\(i,1\)</span></div>
+  <div class="ell e13" data-slot="s08"><span class="math">\(i,2\)</span></div>
+  <div class="ell e14" data-slot="s09"><span class="math">\(i,W_i\text{-}2\)</span></div>
+  <div class="ell e15" data-slot="s10"><span class="math">\(i,W_i\text{-}1\)</span></div>
+  <!-- Row 2 -->
+  <div class="ell e21" data-slot="s11"><span class="math">\(i{+}1,0\)</span></div>
+  <div class="ell e22" data-slot="s12"><span class="math">\(i{+}1,1\)</span></div>
+  <div class="ell e23" data-slot="s13"><span class="math">\(i{+}1,2\)</span></div>
+  <div class="ell e24" data-slot="s14"><span class="math">\(i{+}1,W_{i{+}1}\text{-}2\)</span></div>
+  <div class="ell e25" data-slot="s15"><span class="math">\(i{+}1,W_{i{+}1}\text{-}1\)</span></div>
+  <!-- Row 3 -->
+  <div class="ell e31" data-slot="s16"><span class="math">\(m,0\)</span></div>
+  <div class="ell e32" data-slot="s17"><span class="math">\(m,1\)</span></div>
+  <div class="ell e33" data-slot="s18"><span class="math">\(m,2\)</span></div>
+  <div class="ell e34" data-slot="s19"><span class="math">\(m,W_m\text{-}2\)</span></div>
+  <div class="ell e35" data-slot="s20"><span class="math">\(m,W_m\text{-}1\)</span></div>
+  <!-- Row 4 -->
+  <div class="ell e41" data-slot="s21"><span class="math">\(r,0\)</span></div>
+  <div class="ell e42" data-slot="s22"><span class="math">\(r,1\)</span></div>
+  <div class="ell e43" data-slot="s23"><span class="math">\(r,2\)</span></div>
+  <div class="ell e44" data-slot="s24"><span class="math">\(r,W_r\text{-}2\)</span></div>
+  <div class="ell e45" data-slot="s25"><span class="math">\(r,W_r\text{-}1\)</span></div>
+
+  <!-- Gap labels "1" -->
+  <div class="gap1 g0a" data-slot="s26"><span class="math">\(1\)</span></div>
+  <div class="gap1 g0b" data-slot="s27"><span class="math">\(1\)</span></div>
+  <div class="gap1 g0c" data-slot="s28"><span class="math">\(1\)</span></div>
+  <div class="gap1 g1a" data-slot="s29"><span class="math">\(1\)</span></div>
+  <div class="gap1 g1b" data-slot="s30"><span class="math">\(1\)</span></div>
+  <div class="gap1 g1c" data-slot="s31"><span class="math">\(1\)</span></div>
+  <div class="gap1 g2a" data-slot="s32"><span class="math">\(1\)</span></div>
+  <div class="gap1 g2b" data-slot="s33"><span class="math">\(1\)</span></div>
+  <div class="gap1 g2c" data-slot="s34"><span class="math">\(1\)</span></div>
+  <div class="gap1 g3a" data-slot="s35"><span class="math">\(1\)</span></div>
+  <div class="gap1 g3b" data-slot="s36"><span class="math">\(1\)</span></div>
+  <div class="gap1 g3c" data-slot="s37"><span class="math">\(1\)</span></div>
+  <div class="gap1 g4a" data-slot="s38"><span class="math">\(1\)</span></div>
+  <div class="gap1 g4b" data-slot="s39"><span class="math">\(1\)</span></div>
+  <div class="gap1 g4c" data-slot="s40"><span class="math">\(1\)</span></div>
+
+  <!-- Left labels -->
+  <div class="lft l0" data-slot="s41"><span class="math">\(1\text{-}p\)</span></div>
+  <div class="lft l1" data-slot="s42"><span class="math">\(1\text{-}p\)</span></div>
+  <div class="lft l2" data-slot="s43"><span class="math">\(1\text{-}p\)</span></div>
+  <div class="lft l3" data-slot="s44"><span class="math">\(1\text{-}p\)</span></div>
+  <div class="lft l4" data-slot="s45"><span class="math">\(1\)</span></div>
+
+  <!-- Probability labels -->
+  <div class="flab ftop" data-slot="s46"><span class="math">\(1/W_0\)</span></div>
+  <div class="flab f0" data-slot="s47"><span class="math">\(p/W_1\)</span></div>
+  <div class="flab f1" data-slot="s48"><span class="math">\(p/W_{i{+}1}\)</span></div>
+  <div class="flab f2" data-slot="s49"><span class="math">\(p/W_{i{+}2}\)</span></div>
+  <div class="flab f3" data-slot="s50"><span class="math">\(p/W_m\)</span></div>
+
+  <!-- SVG wire layer -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1039 810" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="ah" viewBox="0 0 18 14" refX="17" refY="7" markerWidth="18" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto">
+        <path d="M17,7 L0,0.6 L2.6,7 L0,13.4 Z" fill="var(--c2, #0f766e)"/>
+      </marker>
+    </defs>
+    <g fill="none" stroke="var(--c2, #0f766e)" stroke-width="2.3" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- left return spine and top entry arrow -->
+      <path d="M18 763 V18"/>
+      <path d="M18 18 H200" marker-end="url(#ah)"/>
+      <!-- upward arrowheads on left spine -->
+      <path d="M18 107 V89" marker-end="url(#ah)"/>
+      <path d="M18 267 V249" marker-end="url(#ah)"/>
+      <path d="M18 405 V387" marker-end="url(#ah)"/>
+      <path d="M18 542 V524" marker-end="url(#ah)"/>
+
+      <!-- horizontal return lines into first column -->
+      <path d="M18 160 H135"/>
+      <path d="M18 305 H135"/>
+      <path d="M18 442 H135"/>
+      <path d="M18 603 H135"/>
+      <path d="M18 763 H135"/>
+
+      <!-- top fan: junction (200,17) to row-0 ellipses -->
+      <path d="M201.5 18 V125" marker-end="url(#ah)"/>
+      <path d="M200 18 L384.5 125" marker-end="url(#ah)"/>
+      <path d="M200 18 L568 125" marker-end="url(#ah)"/>
+      <path d="M200 18 L751 125" marker-end="url(#ah)"/>
+      <path d="M200 18 L952.5 125" marker-end="url(#ah)"/>
+
+      <!-- downward arrows between first-column ellipses -->
+      <path d="M201 196 V247" marker-end="url(#ah)"/>
+      <path d="M201 340 V408" marker-end="url(#ah)"/>
+      <path d="M201 478 V529" marker-end="url(#ah)"/>
+      <path d="M201 638 V689" marker-end="url(#ah)"/>
+
+      <!-- left-pointing arrows between columns -->
+      <path d="M314 160 H271" marker-end="url(#ah)"/>
+      <path d="M498 160 H455" marker-end="url(#ah)"/>
+      <path d="M878 160 H821" marker-end="url(#ah)"/>
+      <path d="M314 305 H271" marker-end="url(#ah)"/>
+      <path d="M498 305 H455" marker-end="url(#ah)"/>
+      <path d="M878 305 H821" marker-end="url(#ah)"/>
+      <path d="M314 442 H271" marker-end="url(#ah)"/>
+      <path d="M498 442 H455" marker-end="url(#ah)"/>
+      <path d="M878 442 H821" marker-end="url(#ah)"/>
+      <path d="M314 603 H271" marker-end="url(#ah)"/>
+      <path d="M498 603 H455" marker-end="url(#ah)"/>
+      <path d="M878 603 H821" marker-end="url(#ah)"/>
+      <path d="M314 763 H271" marker-end="url(#ah)"/>
+      <path d="M498 763 H455" marker-end="url(#ah)"/>
+      <path d="M878 763 H821" marker-end="url(#ah)"/>
+
+      <!-- fan-out arrows to next rows (rows 0..3) -->
+      <path d="M205 195.5 L368 249" marker-end="url(#ah)"/>
+      <path d="M205 195.5 L562 247" marker-end="url(#ah)"/>
+      <path d="M205 195.5 L755 246.5" marker-end="url(#ah)"/>
+      <path d="M205 195.5 L945 248" marker-end="url(#ah)"/>
+      <path d="M205 339.5 L376 405" marker-end="url(#ah)"/>
+      <path d="M205 339.5 L562 406" marker-end="url(#ah)"/>
+      <path d="M205 339.5 L760 408.5" marker-end="url(#ah)"/>
+      <path d="M205 339.2 L947 407" marker-end="url(#ah)"/>
+      <path d="M205 477 L368 530" marker-end="url(#ah)"/>
+      <path d="M205 476.5 L560 529.5" marker-end="url(#ah)"/>
+      <path d="M205 476.5 L757 529" marker-end="url(#ah)"/>
+      <path d="M205 476.5 L945 530" marker-end="url(#ah)"/>
+      <path d="M205 637 L368 691" marker-end="url(#ah)"/>
+      <path d="M205 637.5 L560 690.5" marker-end="url(#ah)"/>
+      <path d="M205 637 L757 689" marker-end="url(#ah)"/>
+      <path d="M205 637 L945 690.5" marker-end="url(#ah)"/>
+    </g>
+    <!-- dotted ellipsis lines between col 3 and col 4 -->
+    <g fill="var(--c2, #0f766e)" stroke="none">
+      <circle cx="637" cy="161.5" r="1.5"/><circle cx="643" cy="161.5" r="1.5"/><circle cx="650" cy="161.5" r="1.5"/><circle cx="656" cy="161.5" r="1.5"/><circle cx="663" cy="161.5" r="1.5"/><circle cx="670" cy="161.5" r="1.5"/><circle cx="677" cy="161.5" r="1.5"/><circle cx="683" cy="161.5" r="1.5"/>
+      <circle cx="637" cy="305.5" r="1.5"/><circle cx="643" cy="305.5" r="1.5"/><circle cx="650" cy="305.5" r="1.5"/><circle cx="656" cy="305.5" r="1.5"/><circle cx="663" cy="305.5" r="1.5"/><circle cx="670" cy="305.5" r="1.5"/><circle cx="677" cy="305.5" r="1.5"/><circle cx="683" cy="305.5" r="1.5"/>
+      <circle cx="637" cy="443.5" r="1.5"/><circle cx="643" cy="443.5" r="1.5"/><circle cx="650" cy="443.5" r="1.5"/><circle cx="656" cy="443.5" r="1.5"/><circle cx="663" cy="443.5" r="1.5"/><circle cx="670" cy="443.5" r="1.5"/><circle cx="677" cy="443.5" r="1.5"/><circle cx="683" cy="443.5" r="1.5"/>
+      <circle cx="637" cy="604.5" r="1.5"/><circle cx="643" cy="604.5" r="1.5"/><circle cx="650" cy="604.5" r="1.5"/><circle cx="656" cy="604.5" r="1.5"/><circle cx="663" cy="604.5" r="1.5"/><circle cx="670" cy="604.5" r="1.5"/><circle cx="677" cy="604.5" r="1.5"/><circle cx="683" cy="604.5" r="1.5"/>
+      <circle cx="637" cy="764.5" r="1.5"/><circle cx="643" cy="764.5" r="1.5"/><circle cx="650" cy="764.5" r="1.5"/><circle cx="656" cy="764.5" r="1.5"/><circle cx="663" cy="764.5" r="1.5"/><circle cx="670" cy="764.5" r="1.5"/><circle cx="677" cy="764.5" r="1.5"/><circle cx="683" cy="764.5" r="1.5"/>
+      <!-- continuation dots under rows 0, 2, 3 -->
+      <circle cx="642.5" cy="260.5" r="1.5"/><circle cx="649.5" cy="260.5" r="1.5"/><circle cx="656" cy="260.5" r="1.5"/><circle cx="663" cy="260.5" r="1.5"/><circle cx="670" cy="260.5" r="1.5"/><circle cx="677" cy="260.5" r="1.5"/>
+      <circle cx="642.5" cy="551.5" r="1.5"/><circle cx="649.5" cy="551.5" r="1.5"/><circle cx="656" cy="551.5" r="1.5"/><circle cx="663" cy="551.5" r="1.5"/><circle cx="670" cy="551.5" r="1.5"/><circle cx="677" cy="551.5" r="1.5"/>
+      <circle cx="642.5" cy="718.5" r="1.5"/><circle cx="649.5" cy="718.5" r="1.5"/><circle cx="656" cy="718.5" r="1.5"/><circle cx="663" cy="718.5" r="1.5"/><circle cx="670" cy="718.5" r="1.5"/><circle cx="677" cy="718.5" r="1.5"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+  .fig {
+    width: 720px;
+    height: 433px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .row { display: flex; align-items: stretch; }
+  .arrow-col {
+    width: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 26px;
+  }
+  .arrow-col svg { display: block; }
+
+  .panel {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 6px 8px;
+  }
+  .panel-soft {
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+  }
+  .panel-accent {
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1, #1e4e79);
+  }
+  .panel-warn {
+    background: var(--c2-soft, #fef6ec);
+    border: 0.9px solid var(--c2-tint, #f7e0c2);
+  }
+  .panel-good {
+    background: var(--c3-soft, #eef7f2);
+    border: 0.9px solid var(--c3-tint, #cbe7d6);
+  }
+
+  .hd {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .2px;
+    color: var(--ink-primary, #1e293b);
+    margin-bottom: 3px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .hd .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--c1, #1e4e79);
+    flex: 0 0 6px;
+  }
+  .hd.c2 .dot { background: var(--c2, #c2762a); }
+  .hd.c3 .dot { background: var(--c3, #2f7a54); }
+  .hd.c4 .dot { background: var(--c4, #7a3f8c); }
+
+  .k {
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: var(--ink-muted, #64748b);
+  }
+  .v {
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: var(--ink-primary, #1e293b);
+  }
+  .formula {
+    font-family: 'STIXGeneral', 'Times New Roman', Georgia, serif;
+    font-size: 12px;
+    color: var(--c1-ink, #122d47);
+    white-space: nowrap;
+  }
+  .formula i { font-style: italic; }
+  .formula sub, .formula sup { font-size: 8.5px; font-style: italic; }
+
+  .badge {
+    display: inline-block;
+    font-size: 9.5px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 8px;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    border: 0.9px solid var(--c1, #1e4e79);
+    line-height: 1.4;
+  }
+  .badge.c2 { background: var(--c2-tint, #f7e0c2); color: var(--c2-ink, #5a3410); border-color: var(--c2, #c2762a); }
+  .badge.c3 { background: var(--c3-tint, #cbe7d6); color: var(--c3-ink, #17402a); border-color: var(--c3, #2f7a54); }
+
+  .sect-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: .3px;
+  }
+  .divider {
+    height: 0;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    margin: 2px 0;
+  }
+
+  .foot {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.4;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ═══ TOP ROW: Section headers + data panel ═══ -->
+  <div class="row" style="height: 20px; align-items: center; gap: 8px;">
+    <div class="sect-title" style="flex: 0 0 172px;">① 面板数据结构</div>
+    <div class="sect-title" style="flex: 1 1 auto;">② 三种估计的嵌套检验序列</div>
+    <div class="sect-title" style="flex: 0 0 158px;">③ 最终设定</div>
+  </div>
+
+  <!-- ═══ MAIN BODY: 3 columns + 2 arrow columns ═══ -->
+  <div class="row" style="flex: 1 1 auto; gap: 0;">
+
+    <!-- ── COLUMN 1: data panel ── -->
+    <div style="flex: 0 0 172px; display: flex; flex-direction: column; gap: 7px;">
+
+      <div class="panel panel-soft" data-edit="card" style="padding: 6px 7px;">
+        <div class="hd"><span class="dot"></span>时空面板</div>
+        <div class="k"><i>t</i> = 时段 1…<i>T</i> ｜ <i>i</i> = 网格 1…<i>N</i></div>
+        <div class="k" style="margin-top:2px;">观测 <i>y<sub>it</sub></i>：需求强度</div>
+      </div>
+
+      <!-- mini matrix -->
+      <div class="panel" data-edit="illustration" style="padding: 5px 7px; flex: 1 1 auto;">
+        <div class="k" style="margin-bottom: 3px;">需求矩阵 <i>Y</i>（<i>N</i>×<i>T</i>）</div>
+        <svg viewBox="0 0 140 92" width="140" height="92" style="display:block;">
+          <defs>
+            <linearGradient id="cellg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="var(--c1-tint, #dbe8f4)"/>
+              <stop offset="100%" stop-color="var(--c1, #1e4e79)"/>
+            </linearGradient>
+          </defs>
+          <!-- 5x5 heat cells -->
+          <g>
+            <!-- row 1 -->
+            <rect x="2" y="2" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.92"/>
+            <rect x="29" y="2" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.55"/>
+            <rect x="56" y="2" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.72"/>
+            <rect x="83" y="2" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.40"/>
+            <rect x="110" y="2" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.85"/>
+            <!-- row 2 -->
+            <rect x="2" y="20" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.60"/>
+            <rect x="29" y="20" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.80"/>
+            <rect x="56" y="20" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.35"/>
+            <rect x="83" y="20" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.68"/>
+            <rect x="110" y="20" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.50"/>
+            <!-- row 3 -->
+            <rect x="2" y="38" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.48"/>
+            <rect x="29" y="38" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.66"/>
+            <rect x="56" y="38" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.90"/>
+            <rect x="83" y="38" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.44"/>
+            <rect x="110" y="38" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.74"/>
+            <!-- row 4 -->
+            <rect x="2" y="56" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.82"/>
+            <rect x="29" y="56" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.52"/>
+            <rect x="56" y="56" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.76"/>
+            <rect x="83" y="56" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.60"/>
+            <rect x="110" y="56" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.88"/>
+            <!-- row 5 -->
+            <rect x="2" y="74" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.42"/>
+            <rect x="29" y="74" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.70"/>
+            <rect x="56" y="74" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.50"/>
+            <rect x="83" y="74" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.78"/>
+            <rect x="110" y="74" width="24" height="15" rx="1.5" fill="url(#cellg)" opacity="0.46"/>
+          </g>
+        </svg>
+        <div class="k" style="margin-top: 2px; font-size: 9.5px;">行=网格 <i>i</i> ｜ 列=时段 <i>t</i></div>
+      </div>
+
+    </div>
+
+    <!-- ── ARROW 1 ── -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+        <path d="M4 12 H18" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M14 7.5 L19 12 L14 16.5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ── COLUMN 2: test sequence ── -->
+    <div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 6px; min-width: 0;">
+
+      <!-- Panel A: Pooled OLS -->
+      <div class="panel panel-soft" data-edit="card" style="padding: 5px 9px;">
+        <div class="hd"><span class="dot"></span>混合 OLS（无个体差异）</div>
+        <div class="formula" data-edit="formula"><i>y</i><sub>it</sub> = α + <i>x</i><sub>it</sub><i>β</i> + ε<sub>it</sub></div>
+        <div class="k" style="margin-top:2px;">约束：<i>α<sub>i</sub></i> ≡ 常数</div>
+      </div>
+
+      <!-- F-test sub-panel -->
+      <div class="panel panel-warn" data-edit="card" style="padding: 5px 9px;">
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span class="badge c2" data-edit="badge">F 检验</span>
+          <span class="k">个体效应是否存在</span>
+        </div>
+        <div class="formula" data-edit="formula" style="font-size:11px; margin-top:2px;">
+          <i>H</i><sub>0</sub>: α<sub><i>i</i></sub> = α ∀<i>i</i> ｜ <i>F</i> = <span style="display:inline-block; text-align:center; vertical-align:middle; font-size:9.5px; line-height:1.1;">(RSS<sub>r</sub>−RSS<sub>u</sub>)/(N−1)<br>RSS<sub>u</sub>/(NT−N−K)</span>
+        </div>
+      </div>
+
+      <!-- ARROW 2 (vertical between F-test to FE) -->
+      <div style="display:flex; align-items:center; justify-content:center; height: 14px;">
+        <svg viewBox="0 0 24 14" width="18" height="10">
+          <path d="M12 1 V11" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round"/>
+          <path d="M7 7 L12 12 L17 7" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- Panel B: FE -->
+      <div class="panel panel-accent" data-edit="card" style="padding: 5px 9px; border-width: 1.2px;">
+        <div class="hd"><span class="dot"></span>固定效应 FE ｜ <span class="badge" data-edit="badge" style="padding:0 4px; font-size:9px;">α<sub>i</sub> 可相关</span></div>
+        <div class="formula" data-edit="formula" style="margin-top:1px;"><i>y</i><sub>it</sub> = α<sub><i>i</i></sub> + <i>x</i><sub>it</sub><i>β</i> + ε<sub>it</sub></div>
+      </div>
+
+      <!-- Hausman bridge (horizontal) -->
+      <div style="display:flex; align-items:center; gap:6px; padding: 0 2px; height: 20px;">
+        <div style="flex:0 0 auto; font-size:9.5px; color:var(--ink-muted, #64748b);">Hausman</div>
+        <svg viewBox="0 0 140 14" width="140" height="14" style="flex:1 1 auto;" data-edit="illustration">
+          <path d="M2 7 H64" stroke="var(--c4, #7a3f8c)" stroke-width="1.2" stroke-dasharray="3,2"/>
+          <path d="M62 3 L68 7 L62 11" fill="none" stroke="var(--c4, #7a3f8c)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M72 7 H134" stroke="var(--c4, #7a3f8c)" stroke-width="1.2" stroke-dasharray="3,2"/>
+          <path d="M132 3 L138 7 L132 11" fill="none" stroke="var(--c4, #7a3f8c)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div style="flex:0 0 auto; font-size:9.5px; color:var(--ink-muted, #64748b);">RE</div>
+      </div>
+
+      <!-- Panel C: RE -->
+      <div class="panel" data-edit="card" style="padding: 5px 9px;">
+        <div class="hd c3"><span class="dot"></span>随机效应 RE</div>
+        <div class="formula" data-edit="formula" style="margin-top:1px;"><i>y</i><sub>it</sub> = α + <i>x</i><sub>it</sub><i>β</i> + <i>u</i><sub><i>i</i></sub> + ε<sub>it</sub></div>
+        <div class="k" style="margin-top:2px; font-size:9.5px;">假定 <i>u<sub>i</sub></i> ⟂ <i>x<sub>it</sub></i></div>
+      </div>
+
+      <!-- Hausman test box -->
+      <div class="panel panel-warn" data-edit="card" style="padding: 5px 9px;">
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span class="badge c2" data-edit="badge">Hausman 检验</span>
+          <span class="k">FE 与 RE 系统差异</span>
+        </div>
+        <div class="formula" data-edit="formula" style="font-size:11px; margin-top:2px;">
+          <i>H</i> = (<i>β̂</i><sub>FE</sub>−<i>β̂</i><sub>RE</sub>)′[<i>V</i><sub>FE</sub>−<i>V</i><sub>RE</sub>]<sup>−1</sup>(<i>β̂</i><sub>FE</sub>−<i>β̂</i><sub>RE</sub>) ~ χ<sup>2</sup>(<i>K</i>)
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ── ARROW 3 ── -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+        <path d="M4 12 H18" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M14 7.5 L19 12 L14 16.5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ── COLUMN 3: decision outcome ── -->
+    <div style="flex: 0 0 158px; display: flex; flex-direction: column; gap: 7px;">
+
+      <div class="panel panel-accent" data-edit="card" style="padding: 7px; flex: 1 1 auto; border-width: 1.3px; display:flex; flex-direction:column; gap:4px;">
+        <div class="hd" style="margin-bottom:0;"><span class="dot"></span>最终模型设定</div>
+
+        <div style="border-left: 2.5px solid var(--c2, #c2762a); padding-left: 6px;">
+          <div class="k" style="font-size:9.5px; color: var(--c2-ink, #5a3410); font-weight:600;">F 拒绝 H₀</div>
+          <div class="v" style="font-size:10.5px; font-weight:600;">→ 固定效应 FE</div>
+          <div class="k" style="font-size:9.5px;">双向 + 聚类稳健 SE</div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div style="border-left: 2.5px solid var(--c3, #2f7a54); padding-left: 6px;">
+          <div class="k" style="font-size:9.5px; color: var(--c3-ink, #17402a); font-weight:600;">Hausman 拒绝 H₀</div>
+          <div class="v" style="font-size:10.5px; font-weight:600;">→ 仍选 FE</div>
+          <div class="k" style="font-size:9.5px;">否则 ↔ RE</div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div style="border-left: 2.5px solid var(--c1, #1e4e79); padding-left: 6px;">
+          <div class="k" style="font-size:9.5px; color: var(--c1-ink, #122d47); font-weight:600;">F 不拒绝且 HA 不拒绝</div>
+          <div class="v" style="font-size:10.5px; font-weight:600;">→ 混合 OLS</div>
+          <div class="k" style="font-size:9.5px;">或 RE 更有效率</div>
+        </div>
+
+      </div>
+
+      <!-- mini diagnostic curve -->
+      <div class="panel" data-edit="illustration" style="padding: 5px 7px;">
+        <div class="k" style="font-size:9.5px; margin-bottom:2px;">Hausman χ² 判定示意</div>
+        <svg viewBox="0 0 130 40" width="130" height="40" style="display:block;">
+          <!-- axis -->
+          <line x1="4" y1="34" x2="126" y2="34" stroke="var(--grid-line, #e2e8f0)" stroke-width="1"/>
+          <!-- curve -->
+          <path d="M6 33 Q40 33 60 30 T95 10 Q110 4 122 3" fill="none" stroke="var(--c4, #7a3f8c)" stroke-width="1.3"/>
+          <!-- critical line -->
+          <line x1="96" y1="6" x2="96" y2="34" stroke="var(--c2, #c2762a)" stroke-width="1" stroke-dasharray="2,2"/>
+          <text x="96" y="4" font-size="7.5" text-anchor="middle" fill="var(--c2, #c2762a)">χ²₀.₀₅</text>
+          <!-- reject region -->
+          <rect x="96" y="10" width="28" height="24" fill="var(--c2, #c2762a)" opacity="0.12"/>
+          <text x="110" y="32" font-size="7" text-anchor="middle" fill="var(--c2-ink, #5a3410)">拒绝</text>
+        </svg>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- ═══ FOOTER ═══ -->
+  <div class="row" style="flex: 0 0 auto;">
+    <div style="flex:1 1 auto; border-top: 0.9px dashed var(--grid-line, #e2e8f0); padding-top: 5px; display:flex; gap: 12px; flex-wrap: wrap;">
+      <span class="foot"><b style="color:var(--c2-ink, #5a3410);">F</b>：个体效应联合为 0</span>
+      <span class="foot"><b style="color:var(--c4, #7a3f8c);">Hausman</b>：FE 与 RE 无系统差异</span>
+      <span class="foot"><b style="color:var(--c3-ink, #17402a);">BP-LM</b>：随机效应方差为 0</span>
+      <span class="foot">依据检验链依次判别 → 自适应切换估计量</span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

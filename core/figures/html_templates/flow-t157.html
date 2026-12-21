@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root{
+    --canvas-bg:#ffffff;
+    --ink-primary:#1e293b;
+    --ink-muted:#64748b;
+    --wire-stroke:#475569;
+    --grid-line:#e2e8f0;
+    --c1:#1e4e79; --c1-tint:#dbe8f4; --c1-soft:#f0f5fa; --c1-ink:#122d47;
+    --c2:#0f766e; --c2-tint:#d4efec; --c2-soft:#f0faf8; --c2-ink:#083f3a;
+    --c3:#8a4b1e; --c3-tint:#f6e3d2; --c3-soft:#fdf6f0; --c3-ink:#4a2710;
+    --c4:#5b3a8a; --c4-tint:#e7dcf5; --c4-soft:#f6f2fc; --c4-ink:#2f1d4a;
+    --cmap-grad: linear-gradient(90deg,#f0f5fa,#dbe8f4,#1e4e79);
+  }
+  html,body{margin:0;padding:0;background:var(--canvas-bg,#ffffff);}
+  *{box-sizing:border-box;}
+  .fig{
+    width:720px;height:457px;position:relative;overflow:hidden;
+    box-sizing:border-box;background:var(--canvas-bg,#ffffff);
+    padding:12px;display:flex;flex-direction:column;gap:8px;
+    font-family:'Lexend','Microsoft YaHei','PingFang SC',sans-serif;
+    color:var(--ink-primary,#1e293b);
+  }
+
+  /* ---------- header ---------- */
+  .hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex:0 0 auto;}
+  .hd h1{font-size:13px;font-weight:700;letter-spacing:.2px;margin:0;}
+  .hd .sub{font-size:10.5px;color:var(--ink-muted,#64748b);}
+  .hd .tag{
+    font-size:10.5px;padding:2px 7px;border-radius:3px;
+    background:var(--c1-soft,#f0f5fa);color:var(--c1-ink,#122d47);
+    border:1px solid var(--c1-tint,#dbe8f4);white-space:nowrap;
+  }
+
+  /* ---------- main grid ---------- */
+  .stage{
+    flex:1 1 auto;display:grid;
+    grid-template-columns: 118px 20px 126px 20px 1fr;
+    grid-template-rows: 1fr 1fr 1fr;
+    gap:8px 0;
+    min-height:0;
+  }
+
+  /* input column */
+  .in-col{grid-column:1;display:flex;flex-direction:column;gap:8px;}
+  .in-box{
+    border:1px solid var(--wire-stroke,#475569);border-radius:3px;
+    background:var(--c2-soft,#f0faf8);padding:6px 6px;
+    display:flex;flex-direction:column;gap:3px;align-items:center;
+    justify-content:center;flex:1 1 0;min-height:0;
+  }
+  .in-box .cap{font-size:10.5px;font-weight:700;color:var(--c2-ink,#083f3a);}
+  .in-box .note{font-size:10px;color:var(--ink-muted,#64748b);text-align:center;line-height:1.25;}
+
+  /* arrow column */
+  .arrow-col{
+    grid-column:2;display:flex;align-items:center;justify-content:center;
+  }
+  .arrow-col svg{width:20px;height:20px;}
+
+  /* generator card */
+  .gen-col{grid-column:3;display:flex;flex-direction:column;gap:8px;min-width:0;}
+  .card{
+    border:1.6px solid var(--c1,#1e4e79);border-radius:4px;
+    background:var(--canvas-bg,#ffffff);padding:6px 7px;
+    display:flex;flex-direction:column;gap:4px;min-width:0;
+  }
+  .card.tinted{background:var(--c1-soft,#f0f5fa);}
+  .card .title{
+    font-size:11.5px;font-weight:700;color:var(--c1-ink,#122d47);line-height:1.15;
+  }
+  .card .title i{font-family:'Times New Roman',serif;font-style:italic;font-size:12px;}
+  .card .meta{font-size:10px;color:var(--ink-muted,#64748b);line-height:1.25;}
+  .card .chip{
+    display:inline-block;font-size:9.5px;padding:1px 5px;border-radius:2px;
+    background:var(--c1-tint,#dbe8f4);color:var(--c1-ink,#122d47);
+    border:1px solid var(--c1,#1e4e79);white-space:nowrap;
+  }
+
+  /* right area */
+  .right{grid-column:5;display:flex;flex-direction:column;gap:6px;min-width:0;min-height:0;overflow:visible;}
+
+  /* sample strip */
+  .panel{
+    border:1px dashed var(--grid-line,#e2e8f0);border-radius:3px;
+    background:var(--canvas-bg,#ffffff);padding:4px 6px;
+    display:flex;flex-direction:column;gap:3px;min-width:0;min-height:0;
+    flex:1 1 auto;
+  }
+  .panel .lab{font-size:10px;font-weight:700;color:var(--ink-muted,#64748b);}
+
+  /* discriminator banner */
+  .disc{
+    border:1.6px solid var(--c3,#8a4b1e);border-radius:4px;
+    background:var(--c3-soft,#fdf6f0);padding:6px 8px;
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+  }
+  .disc .t{font-size:11.5px;font-weight:700;color:var(--c3-ink,#4a2710);}
+  .disc .t i{font-family:'Times New Roman',serif;font-style:italic;}
+  .disc .out{
+    font-family:'Times New Roman',serif;font-size:12px;font-style:italic;
+    color:var(--c3-ink,#4a2710);background:var(--c3-tint,#f6e3d2);
+    border-radius:2px;padding:1px 7px;white-space:nowrap;
+  }
+
+  /* formula strip */
+  .formulas{
+    display:flex;gap:8px;align-items:stretch;min-width:0;
+  }
+  .fch{
+    flex:1 1 0;min-width:0;border-left:2.5px solid var(--c4,#5b3a8a);
+    background:var(--c4-soft,#f6f2fc);border-radius:0 3px 3px 0;
+    padding:3px 6px;display:flex;flex-direction:column;gap:1px;
+  }
+  .fch .fk{font-size:9.5px;color:var(--ink-muted,#64748b);white-space:nowrap;}
+  .fch .fv{
+    font-family:'Times New Roman',serif;font-style:italic;font-size:11.5px;
+    color:var(--c4-ink,#2f1d4a);white-space:nowrap;
+  }
+
+  /* footer feedback */
+  .foot{
+    flex:0 0 22px;display:flex;align-items:center;gap:6px;
+    border-top:1px dashed var(--grid-line,#e2e8f0);padding-top:4px;
+  }
+  .foot .loop{
+    font-size:10px;color:var(--ink-muted,#64748b);white-space:nowrap;
+  }
+  .foot .badge{
+    font-size:10px;padding:1px 7px;border-radius:9px;
+    background:var(--c2-tint,#d4efec);color:var(--c2-ink,#083f3a);
+    border:1px solid var(--c2,#0f766e);white-space:nowrap;
+  }
+  .foot .grow{flex:1 1 auto;}
+  .mini{display:block;}
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= HEADER ================= -->
+  <div class="hd">
+    <h1>城市轨道交通客流演化与行车间隔优化 · 生成对抗网络</h1>
+    <span class="sub">GAN 结构</span>
+    <span class="tag" data-edit="badge">条件生成 · 间隔约束</span>
+  </div>
+
+  <!-- ================= MAIN STAGE ================= -->
+  <div class="stage">
+
+    <!-- ---------- INPUT COLUMN ---------- -->
+    <div class="in-col">
+      <div class="in-box" data-edit="card">
+        <svg class="mini" width="92" height="34" viewBox="0 0 92 34" data-edit="illustration">
+          <rect x="3" y="4" width="86" height="26" fill="none" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+          <polyline points="6,25 14,20 22,22 30,14 38,17 46,9 54,13 62,6 70,10 78,7 85,11"
+                    fill="none" stroke="var(--c2,#0f766e)" stroke-width="1.4" stroke-linejoin="round"/>
+          <circle cx="46" cy="9" r="1.8" fill="var(--c2,#0f766e)"/>
+        </svg>
+        <div class="cap">客流时序 <i style="font-family:'Times New Roman',serif;">x</i><sub>t</sub></div>
+        <div class="note">真实断面客流样本</div>
+      </div>
+
+      <div class="in-box" data-edit="card">
+        <svg class="mini" width="92" height="34" viewBox="0 0 92 34" data-edit="illustration">
+          <rect x="3" y="4" width="86" height="26" fill="none" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+          <!-- latent noise trace -->
+          <polyline points="6,24 12,12 18,26 24,10 30,22 36,8 42,27 48,11 54,23 60,9 66,25 72,13 78,21 85,15"
+                    fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.2" stroke-linejoin="round"/>
+          <circle cx="36" cy="8" r="1.8" fill="var(--c1,#1e4e79)"/>
+        </svg>
+        <div class="cap">隐变量 <i style="font-family:'Times New Roman',serif;">z</i></div>
+        <div class="note">噪声 · 条件 <i style="font-family:'Times New Roman',serif;">c</i></div>
+      </div>
+
+      <div class="in-box" data-edit="card" style="background:var(--c1-soft,#f0f5fa);border-color:var(--c1,#1e4e79);">
+        <svg class="mini" width="92" height="34" viewBox="0 0 92 34" data-edit="illustration">
+          <rect x="3" y="4" width="86" height="26" fill="none" stroke="var(--c1-tint,#dbe8f4)" stroke-width="0.9"/>
+          <rect x="8" y="20" width="9" height="9" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="0.7"/>
+          <rect x="20" y="15" width="9" height="14" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="0.7"/>
+          <rect x="32" y="10" width="9" height="19" fill="var(--c1,#1e4e79)" stroke="var(--c1,#1e4e79)" stroke-width="0.7"/>
+          <rect x="44" y="17" width="9" height="12" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="0.7"/>
+          <rect x="56" y="22" width="9" height="7" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="0.7"/>
+          <rect x="68" y="13" width="9" height="16" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="0.7"/>
+        </svg>
+        <div class="cap">行车间隔 <i style="font-family:'Times New Roman',serif;">h</i></div>
+        <div class="note">优化决策变量</div>
+      </div>
+    </div>
+
+    <!-- ---------- ARROW COLUMN ---------- -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" data-edit="illustration">
+        <path d="M3 12 H15" stroke="var(--wire-stroke,#475569)" stroke-width="1.4" fill="none"/>
+        <path d="M15 8 L21 12 L15 16 Z" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+    </div>
+
+    <!-- ---------- GENERATOR COLUMN ---------- -->
+    <div class="gen-col">
+      <div class="card tinted" data-edit="card" style="flex:1 1 0;">
+        <div class="title">生成器 <i>G</i><sub>θ</sub></div>
+        <div class="meta">客流—间隔联合分布建模</div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          <span class="chip">时序卷积</span>
+          <span class="chip">注意力</span>
+          <span class="chip">条件嵌入</span>
+        </div>
+      </div>
+      <div class="card" data-edit="card" style="flex:0 0 auto;">
+        <div class="meta" style="color:var(--c1-ink,#122d47);font-weight:700;">输出 &#x7801;</div>
+        <div class="meta">合成客流序列 <i style="font-family:'Times New Roman',serif;">x&#x0302;</i> 与推荐间隔 <i style="font-family:'Times New Roman',serif;">h&#x0302;</i></div>
+      </div>
+    </div>
+
+    <!-- ---------- ARROW COLUMN 2 ---------- -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" data-edit="illustration">
+        <path d="M3 12 H15" stroke="var(--c1,#1e4e79)" stroke-width="1.6" fill="none"/>
+        <path d="M15 7.5 L21 12 L15 16.5 Z" fill="var(--c1,#1e4e79)"/>
+      </svg>
+    </div>
+
+    <!-- ---------- RIGHT AREA ---------- -->
+    <div class="right">
+
+      <!-- sample panel -->
+      <div class="panel" data-edit="card">
+        <div class="lab">判别输入 · 时空断面样本</div>
+        <svg width="100%" height="44" viewBox="0 0 380 58" preserveAspectRatio="none" style="flex:0 0 auto;" data-edit="illustration">
+          <!-- grid -->
+          <line x1="0" y1="46" x2="380" y2="46" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8"/>
+          <line x1="0" y1="30" x2="380" y2="30" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8" stroke-dasharray="2 3"/>
+          <line x1="0" y1="14" x2="380" y2="14" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8" stroke-dasharray="2 3"/>
+          <!-- real profile -->
+          <polyline points="4,42 34,36 64,38 94,26 124,30 154,18 184,24 214,12 244,20 274,15 304,25 334,19 360,28"
+                    fill="none" stroke="var(--c2,#0f766e)" stroke-width="1.6" stroke-linejoin="round"/>
+          <!-- generated profile -->
+          <polyline points="4,44 34,40 64,33 94,35 124,22 154,27 184,16 214,22 244,10 274,21 304,17 334,27 360,22"
+                    fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.4" stroke-dasharray="4 2.5" stroke-linejoin="round"/>
+          <!-- markers -->
+          <circle cx="214" cy="12" r="2.2" fill="var(--c2,#0f766e)"/>
+          <circle cx="214" cy="22" r="2.2" fill="var(--c1,#1e4e79)"/>
+        </svg>
+        <div style="display:flex;gap:10px;font-size:9.5px;line-height:1.1;color:var(--ink-muted,#64748b);flex:0 0 auto;">
+          <span><span style="display:inline-block;width:9px;height:2px;background:var(--c2,#0f766e);vertical-align:middle;margin-right:3px;"></span>真实客流</span>
+          <span><span style="display:inline-block;width:9px;height:2px;background:var(--c1,#1e4e79);vertical-align:middle;margin-right:3px;"></span>生成客流</span>
+        </div>
+      </div>
+
+      <!-- discriminator banner -->
+      <div class="disc" data-edit="card">
+        <div class="t">判别器 <i>D</i><sub>φ</sub> · 真 / 假</div>
+        <div class="out"><i>D</i>(<i>x</i>, <i>h</i>)</div>
+        <svg width="40" height="20" viewBox="0 0 40 20" data-edit="illustration">
+          <rect x="1" y="3" width="38" height="14" rx="2" fill="var(--c3-tint,#f6e3d2)" stroke="var(--c3,#8a4b1e)" stroke-width="0.9"/>
+          <line x1="6" y1="10" x2="16" y2="10" stroke="var(--c3,#8a4b1e)" stroke-width="1.4"/>
+          <line x1="10" y1="6" x2="10" y2="14" stroke="var(--c3,#8a4b1e)" stroke-width="1.4"/>
+          <line x1="22" y1="10" x2="34" y2="10" stroke="var(--c3,#8a4b1e)" stroke-width="1.4"/>
+          <text x="28" y="13" font-size="7" text-anchor="middle" fill="var(--c3-ink,#4a2710)">1</text>
+        </svg>
+      </div>
+
+      <!-- formula strip -->
+      <div class="formulas">
+        <div class="fch" data-edit="formula">
+          <span class="fk">目标函数</span>
+          <span class="fv">min<sub>G</sub> max<sub>D</sub> V(G,D)</span>
+        </div>
+        <div class="fch" data-edit="formula">
+          <span class="fk">间隔约束</span>
+          <span class="fv">h<sub>min</sub> ≤ h ≤ h<sub>max</sub></span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ================= FOOTER ================= -->
+  <div class="foot">
+    <span class="badge" data-edit="badge">交替训练</span>
+    <span class="loop">更新 <i style="font-family:'Times New Roman',serif;">D</i><sub>φ</sub> → 固定 <i style="font-family:'Times New Roman',serif;">G</i><sub>θ</sub> → 更新 <i style="font-family:'Times New Roman',serif;">G</i><sub>θ</sub></span>
+    <span class="grow"></span>
+    <svg width="120" height="14" viewBox="0 0 120 14" data-edit="illustration">
+      <line x1="0" y1="7" x2="100" y2="7" stroke="var(--wire-stroke,#475569)" stroke-width="1" stroke-dasharray="3 2.5"/>
+      <path d="M100 3 L112 7 L100 11 Z" fill="var(--wire-stroke,#475569)"/>
+    </svg>
+  </div>
+
+</div>
+</body>
+</html>

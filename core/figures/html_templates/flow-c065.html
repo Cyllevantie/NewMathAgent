@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>SA-DRPP-Dnet 结构</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  /* fig_00201 · 1404 x 882 · SA-DRPP-Dnet（LSTM 门控 + CBAM + DOM 3D 模块） */
+  .fig {
+    width: 1404px;
+    height: 882px;
+    display: grid;
+    grid-template-columns: 104px 102px 2px 35px 28px 1px 7px 13px 142px 2px 63px 1px 1px 145px 3px 18px 44px 5px 5px 43px 67px 54px 55px 1px 127px 11px 23px 127px 11px 26px 63px 75px;
+    grid-template-rows: 68px 6px 140px 47px 3px 56px 2px 36px 1px 28px 1px 44px 14px 40px 13px 253px 18px 43px 15px 36px 16px 2px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Times New Roman", "SimSun", serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .wires { position: absolute; left: 0; top: 0; width: 1404px; height: 882px; pointer-events: none; z-index: 0; }
+  .fig > .title, .fig > .sig, .fig > .tanh, .fig > .cnode, .fig > .box3d,
+  .fig > .lbl { position: relative; z-index: 2; }
+
+  .title {
+    align-self: start; justify-self: start;
+    margin-left: 32px; padding-top: 5px;
+    font-weight: 700; font-size: 40px; letter-spacing: 0.25px; line-height: 1; white-space: nowrap;
+    color: var(--c2-ink, #1e293b);
+  }
+  .sig {
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c1-soft, #FFFFCC); border-radius: 9px;
+    font-family: "Times New Roman", serif; font-style: italic; font-weight: 700;
+    font-size: 35px; line-height: 1; color: var(--c1-ink, #1e293b);
+  }
+  .sig .slot { display: inline-block; transform: translate(-2px, -2.5px) scale(0.9, 1.06); }
+  .tanh {
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c4-tint, #B7DDE8); border-radius: 9px;
+    font-family: "Times New Roman", serif; font-weight: 700;
+    font-size: 24px; line-height: 1; color: var(--c4-ink, #1e293b);
+  }
+  .tanh .slot { display: inline-block; transform: translate(0.5px, 0.5px); }
+  .cnode {
+    display: flex; align-items: center; justify-content: center;
+    width: 66px; height: 66px; justify-self: center; align-self: center;
+    background: var(--c2-tint, #CEBFDB); border: 1.5px solid var(--c2, #404040); border-radius: 50%;
+    font-family: "Times New Roman", serif; font-weight: 700;
+    font-size: 35px; line-height: 1; color: var(--c2-ink, #1e293b);
+  }
+  .cnode .slot { display: inline-block; transform: translate(0.8px, -1.5px); }
+  .c1 { transform: translate(0.57px, 0.74px); }
+  .c2 { transform: translate(0.48px, 0.70px); }
+  .c3 { transform: translate(0.96px, 0.88px); }
+  .co { transform: translate(0.43px, 0.95px); }
+  .box3d {
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Times New Roman", serif; font-weight: 700;
+    font-size: 30px; letter-spacing: 0.4px; line-height: 1; color: var(--c3-ink, #164326);
+  }
+  .box3d .slot { transform: translateY(-1px); }
+  .cbam-t { padding-left: 1px; }
+  .dom-t { letter-spacing: 0px; padding-left: 2px; }
+  /* formula labels (KaTeX) */
+  .lbl { white-space: nowrap; line-height: 1; }
+  .math { display: inline-block; line-height: 1; transform-origin: left top; }
+  .l-chat { align-self: start; justify-self: start; padding-left: 13.8px; padding-top: 17.2px; }
+  .l-chat .math { font-size: 31.5px; transform: scaleX(0.752); }
+  .l-hhat { align-self: start; justify-self: start; padding-left: 10.8px; padding-top: 23.2px; }
+  .l-hhat .math { font-size: 31.5px; transform: scaleX(0.780); }
+  .l-xt { align-self: start; justify-self: start; padding-left: 15.3px; padding-top: 153.9px; }
+  .l-xt .math { font-size: 33.0px; transform: scaleX(0.873); }
+  .l-wf { align-self: start; justify-self: start; padding-left: 40.0px; padding-top: 8.9px; }
+  .l-wf .math { font-size: 33.2px; transform: scaleX(0.810); }
+  .l-wi { align-self: start; justify-self: start; padding-left: 43.1px; padding-top: 12.2px; }
+  .l-wi .math { font-size: 32.0px; transform: scaleX(0.802); }
+  .l-wg { align-self: start; justify-self: start; padding-left: 42.9px; padding-top: 8.1px; }
+  .l-wg .math { font-size: 32.3px; transform: scaleX(0.880); }
+  .l-wo { align-self: start; justify-self: start; padding-left: 68.9px; padding-top: 26.8px; }
+  .l-wo .math { font-size: 33.5px; transform: scaleX(0.830); }
+  .l-ct { align-self: start; justify-self: start; padding-left: 83.5px; padding-top: 137.7px; }
+  .l-ct .math { font-size: 31.2px; transform: scaleX(0.983); }
+  .l-ht { align-self: start; justify-self: start; padding-left: 80.5px; padding-top: 9.7px; }
+  .l-ht .math { font-size: 32.0px; transform: scaleX(0.918); }
+  .l-chatt { align-self: start; justify-self: start; padding-left: 11.5px; padding-top: 2.2px; }
+  .l-chatt .math { font-size: 30.8px; transform: scaleX(0.998); }
+  .l-hhatt { align-self: start; justify-self: start; padding-left: 13.5px; padding-top: 29.3px; }
+  .l-hhatt .math { font-size: 29.2px; transform: scaleX(1.033); }
+  /* legend */
+  .leg-dup { align-self: center; justify-self: start; padding-left: 19px; transform: translateY(0px); }
+  .leg-cc  { align-self: center; justify-self: start; padding-left: 9px; transform: translateY(4.5px); }
+  .leg-ea  { align-self: center; justify-self: start; margin-left: -3px; transform: translateY(-1px); }
+  .leg-ep  { align-self: center; justify-self: start; padding-left: 8px; transform: translateY(-1px); }
+  .legtext {
+    font-family: "Times New Roman", serif; font-weight: 700;
+    font-size: 30.2px; line-height: 1; white-space: nowrap; color: var(--ink-primary, #1e293b);
+  }
+  .c-leg { width: 44px; height: 44px; justify-self: center; align-self: center; transform: translate(0.2px, 0.25px); border-width: 1.5px; }
+  .c-leg .slot { font-size: 31px; transform: translate(0.4px, -0.8px); }
+
+  /* semantic palette bindings */
+  .sig.sig1, .sig.sig2 { background: var(--c1-soft, #FFFFCC); color: var(--c1-ink, #1e293b); }
+.sig.sigo { background: var(--c4-soft, #E8F4F8); color: var(--c4-ink, #1e293b); }
+.cnode.c1 { background: var(--c1-tint, #DADFC8); border-color: var(--c1, #53735A); color: var(--c1-ink, #1e293b); }
+.cnode.c2 { background: var(--c2-tint, #CEBFDB); border-color: var(--c2, #404040); color: var(--c2-ink, #1e293b); }
+.cnode.c3 { background: var(--c3-tint, #D8E8D8); border-color: var(--c3, #53735A); color: var(--c3-ink, #164326); }
+.cnode.co { background: var(--c4-tint, #B7DDE8); border-color: var(--c4, #2F6F8F); color: var(--c4-ink, #1e293b); }
+.cnode.c-leg { background: var(--c2-tint, #CEBFDB); border-color: var(--c2, #404040); color: var(--c2-ink, #1e293b); }
+.box3d.cbam-t { color: var(--c1-ink, #1e293b); }
+.box3d.dom-t { color: var(--c1-ink, #1e293b); }
+.lbl .math { color: var(--ink-primary, #1e293b); }
+.legtext { color: var(--ink-primary, #1e293b); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00201" data-source-fig="fig_00201" data-width="1404" data-height="882" data-category="flowchart">
+    <div class="title" data-slot="s01" style="grid-area: 1 / 25 / 2 / 31" data-edit="card"><span class="slot" spellcheck="false">SA-DRPP-Dnet</span></div>
+    <div class="lbl l-chat" data-slot="s02" style="grid-area: 3 / 1 / 4 / 2"><span class="math">\(\hat{C}_{t-1}\)</span></div>
+    <div class="lbl l-hhat" data-slot="s03" style="grid-area: 12 / 1 / 16 / 2"><span class="math">\(\hat{H}_{t-1}\)</span></div>
+    <div class="lbl l-xt" data-slot="s04" style="grid-area: 16 / 1 / 17 / 2"><span class="math">\(X_t\)</span></div>
+    <div class="sig sig1" data-slot="s05" style="grid-area: 4 / 4 / 5 / 6"><span class="slot" spellcheck="false">σ</span></div>
+    <div class="sig sig2" data-slot="s06" style="grid-area: 4 / 11 / 5 / 12"><span class="slot" spellcheck="false">σ</span></div>
+    <div class="tanh" data-slot="s07" style="grid-area: 4 / 15 / 5 / 20"><span class="slot" spellcheck="false">tanh</span></div>
+    <div class="sig sigo" data-slot="s08" style="grid-area: 14 / 23 / 15 / 24"><span class="slot" spellcheck="false">σ</span></div>
+    <div class="lbl l-wf" data-slot="s09" style="grid-area: 5 / 3 / 7 / 10"><span class="math">\(W_f\)</span></div>
+    <div class="lbl l-wi" data-slot="s10" style="grid-area: 5 / 10 / 7 / 15"><span class="math">\(W_i\)</span></div>
+    <div class="lbl l-wg" data-slot="s11" style="grid-area: 5 / 16 / 7 / 21"><span class="math">\(W_g\)</span></div>
+    <div class="lbl l-wo" data-slot="s12" style="grid-area: 11 / 21 / 14 / 23"><span class="math">\(W_o\)</span></div>
+    <div class="cnode c1" data-slot="s13" style="grid-area: 8 / 3 / 12 / 7"><span class="slot" spellcheck="false">C</span></div>
+    <div class="cnode c2" data-slot="s14" style="grid-area: 8 / 10 / 12 / 14"><span class="slot" spellcheck="false">C</span></div>
+    <div class="cnode c3" data-slot="s15" style="grid-area: 7 / 16 / 11 / 19"><span class="slot" spellcheck="false">C</span></div>
+    <div class="cnode co" data-slot="s16" style="grid-area: 13 / 21 / 16 / 22"><span class="slot" spellcheck="false">C</span></div>
+    <div class="box3d cbam-t" data-slot="s17" style="grid-area: 6 / 25 / 10 / 26"><span class="slot" spellcheck="false">CBAM</span></div>
+    <div class="box3d dom-t" data-slot="s18" style="grid-area: 6 / 28 / 10 / 29"><span class="slot" spellcheck="false">DOM</span></div>
+    <div class="lbl l-ct" data-slot="s19" style="grid-area: 2 / 25 / 4 / 31"><span class="math">\(C_t\)</span></div>
+    <div class="lbl l-ht" data-slot="s20" style="grid-area: 10 / 25 / 13 / 31"><span class="math">\(H_t\)</span></div>
+    <div class="lbl l-chatt" data-slot="s21" style="grid-area: 2 / 32 / 4 / 33"><span class="math">\(\hat{C}_t\)</span></div>
+    <div class="lbl l-hhatt" data-slot="s22" style="grid-area: 13 / 32 / 17 / 33"><span class="math">\(\hat{H}_t\)</span></div>
+    <div class="legtext leg-dup" data-slot="s23" style="grid-area: 18 / 9 / 20 / 15"><span class="slot" spellcheck="false">: Duplication</span></div>
+    <div class="cnode c-leg" data-slot="s24" style="grid-area: 18 / 17 / 19 / 18"><span class="slot" spellcheck="false">C</span></div>
+    <div class="legtext leg-cc" data-slot="s25" style="grid-area: 18 / 18 / 19 / 32"><span class="slot" spellcheck="false">: Channel Concat</span></div>
+    <div class="legtext leg-ea" data-slot="s26" style="grid-area: 20 / 9 / 22 / 17"><span class="slot" spellcheck="false">: Element-Wise Addition</span></div>
+    <div class="legtext leg-ep" data-slot="s27" style="grid-area: 20 / 18 / 22 / 32"><span class="slot" spellcheck="false">: Element-Wise Product</span></div>
+  <!-- SVG wire / shape layer: all coordinates in original canvas pixels -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1404 882" xmlns="http://www.w3.org/2000/svg">
+    <!-- panel fill + dashed rounded frame (4 dash-phased sides) -->
+    <rect x="104.53" y="74.28" width="1224.1" height="677.15" rx="48" fill="var(--c2-soft, #EEEAF2)" stroke="none"/>
+    <g fill="none" stroke="var(--c2, #000000)" stroke-width="2.6" stroke-linecap="butt" stroke-dasharray="18.9 11.25">
+      <path d="M1276.63 751.43 H162.53 A58 58 0 0 1 104.53 693.43" stroke-dashoffset="24.52"/>
+      <path d="M104.53 693.43 V119.28 A45 45 0 0 1 149.53 74.28" stroke-dashoffset="17.42"/>
+      <path d="M149.53 74.28 H1283.63 A45 45 0 0 1 1328.63 119.28" stroke-dashoffset="29.68"/>
+      <path d="M1328.63 119.28 V699.43 A52 52 0 0 1 1276.63 751.43" stroke-dashoffset="27.43"/>
+    </g>
+    <!-- connector lines -->
+    <g fill="none" stroke="var(--c3, #3f3f3f)" stroke-width="1.15" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M34 142.67 H205"/>
+      <path d="M257 142.67 H535.5"/>
+      <path d="M587.8 142.67 H974.9 A29.5 29.5 0 0 1 1004.4 172.17 V231.5"/>
+      <path d="M239.7 214 V177"/>
+      <path d="M570.2 220.2 V177"/>
+      <path d="M499 237.93 H535.5"/>
+      <path d="M646 237.93 H604.9"/>
+      <path d="M239.7 278 V322.5"/>
+      <path d="M468 278 V322.5"/>
+      <path d="M683.7 278 V321.2"/>
+      <path d="M239.7 666.18 V406"/>
+      <path d="M468 666.18 V406"/>
+      <path d="M683.7 666.18 V404.6"/>
+      <path d="M202.7 466.39 A37 37 0 0 0 239.7 429.39"/>
+      <path d="M431 466.39 A37 37 0 0 0 468 429.39"/>
+      <path d="M646.7 466.39 A37 37 0 0 0 683.7 429.39"/>
+      <path d="M201.7 704.18 A38 38 0 0 0 239.7 666.18"/>
+      <path d="M430 704.18 A38 38 0 0 0 468 666.18"/>
+      <path d="M645.7 704.18 A38 38 0 0 0 683.7 666.18"/>
+      <path d="M762 704.18 A38 38 0 0 0 800 666.18"/>
+      <path d="M34 466.39 H747"/>
+      <path d="M832.1 466.39 H869"/>
+      <path d="M940 466.39 H969.4"/>
+      <path d="M800 666.18 V516.7"/>
+      <path d="M1004.4 448.7 V376.5"/>
+      <path d="M32 704.18 H762"/>
+      <path d="M1375 119.1 H1267.2 V506 H1375"/>
+    </g>
+    <!-- filled arrowheads -->
+    <g fill="var(--c3, #000000)" stroke="none">
+      <polygon points="205.5,136.87 205.5,148.47 222.5,142.67"/>
+      <polygon points="535.5,136.87 535.5,148.47 552.5,142.67"/>
+      <polygon points="998.2,231.5 1010.6,231.5 1004.4,248"/>
+      <polygon points="233.5,177 246.2,177 239.7,160.6"/>
+      <polygon points="564.3,177 576.3,177 570.2,160.5"/>
+      <polygon points="535.5,232.13 535.5,243.73 552.5,237.93"/>
+      <polygon points="604.9,232.13 604.9,243.73 587.9,237.93"/>
+      <polygon points="233.5,406 246.2,406 239.7,389"/>
+      <polygon points="461.5,406 474.5,406 468,389"/>
+      <polygon points="677.2,404.6 690.2,404.6 683.7,387.6"/>
+      <polygon points="793.5,516.7 806.5,516.7 800,499.7"/>
+      <polygon points="747,460.59 747,472.19 764,466.39"/>
+      <polygon points="969.4,460.59 969.4,472.19 986.4,466.39"/>
+      <polygon points="998.2,376.5 1010.6,376.5 1004.4,360.5"/>
+      <polygon points="1375,113.3 1375,124.9 1392,119.1"/>
+      <polygon points="1375,500.2 1375,511.8 1392,506"/>
+    </g>
+    <!-- hollow triangles -->
+    <g fill="none" stroke="var(--c3, #333333)" stroke-width="1.5" stroke-linejoin="miter">
+      <polygon points="239.7,261.5 233.2,278 246.2,278"/>
+      <polygon points="468,261.5 461.5,278 474.5,278"/>
+      <polygon points="683.7,261.5 677.2,278 690.2,278"/>
+      <polygon points="869,459.8 869,472.2 885.8,466"/>
+    </g>
+    <!-- operator circles -->
+    <g stroke="var(--c4, #404040)" stroke-width="1.5">
+      <circle cx="239.7" cy="142.96" r="16.7" fill="var(--c4-tint, #ffffff)"/>
+      <circle cx="570.2" cy="142.87" r="16.7" fill="var(--c4-tint, #ffffff)"/>
+      <circle cx="570.2" cy="237.93" r="16.7" fill="var(--c4-tint, #ffffff)"/>
+      <circle cx="1004.1" cy="466.4" r="16.7" fill="var(--c4-tint, #ffffff)"/>
+    </g>
+    <g fill="none" stroke="var(--c4, #000000)" stroke-width="1.45">
+      <path d="M555.5 142.87 H584.8 M570.2 128.2 V157.5"/>
+    </g>
+    <g fill="var(--c4, #000000)">
+      <circle cx="239.7" cy="142.96" r="4.9"/>
+      <circle cx="570.2" cy="237.93" r="4.9"/>
+      <circle cx="1004.1" cy="466.4" r="4.9"/>
+    </g>
+    <!-- CBAM 3D box -->
+    <g>
+      <polygon points="941.4,264.5 953.1,253.1 1079.3,253.1 1067.6,264.5" fill="var(--c1-tint, #DADFC8)"/>
+      <polygon points="1067.6,264.5 1079.3,253.1 1079.3,347.7 1067.6,359.1" fill="var(--c1-tint, #DADFC8)"/>
+      <rect x="941.4" y="264.5" width="126.2" height="94.6" fill="var(--c1-tint, #DDE2CD)"/>
+      <g fill="none" stroke="var(--c3, #53735A)" stroke-width="1.25" stroke-linejoin="round">
+        <path d="M941.4 359.1 V264.5 L953.1 253.1 H1079.3 V347.7 L1067.6 359.1 Z"/>
+        <path d="M941.4 264.5 H1067.6 V359.1"/>
+      </g>
+    </g>
+    <!-- CBAM -> DOM connector (over CBAM side face, under DOM body) -->
+    <path d="M1073.5 312.5 H1267.2" fill="none" stroke="var(--c3, #3f3f3f)" stroke-width="1.15"/>
+    <!-- DOM 3D box -->
+    <g>
+      <polygon points="1102.8,265.0 1114.4,253.8 1240.9,253.8 1229.2,265.0" fill="var(--c1, #92D050)"/>
+      <polygon points="1229.2,265.0 1240.9,253.8 1240.9,348.8 1229.2,360.0" fill="var(--c1, #92D050)"/>
+      <rect x="1102.8" y="265.0" width="126.4" height="95.0" fill="var(--c1, #92D050)"/>
+      <g fill="none" stroke="var(--c1, #3A6B33)" stroke-width="1.35" stroke-linejoin="round">
+        <path d="M1102.8 360 V265 L1114.4 253.8 H1240.9 V348.8 L1229.2 360 Z"/>
+        <path d="M1102.8 265 H1229.2 V360"/>
+      </g>
+    </g>
+    <!-- legend symbols -->
+    <g fill="none" stroke="var(--c4, #6e6e6e)" stroke-width="1.5" stroke-linecap="round">
+      <path d="M227 800 H277"/>
+      <path d="M277 800 Q283 800 283 793 V778.5"/>
+      <path d="M277 800 Q283 800 283 807 V820.5"/>
+    </g>
+    <g fill="var(--c4, #111111)">
+      <polygon points="279.4,778.5 286.6,778.5 283,771"/>
+      <polygon points="279.4,820.5 286.6,820.5 283,828"/>
+    </g>
+    <ellipse cx="261.15" cy="847" rx="16.55" ry="16.55" fill="var(--c4-tint, #ffffff)" stroke="var(--c4, #404040)" stroke-width="1.5"/>
+    <path d="M244.6 847 H277.7 M262.9 830.4 V863.6" fill="none" stroke="var(--c4, #404040)" stroke-width="1.5"/>
+    <circle cx="689.3" cy="849.5" r="21.4" fill="var(--c4-tint, #ffffff)" stroke="var(--c4, #404040)" stroke-width="1.5"/>
+    <circle cx="689.3" cy="849.5" r="5.3" fill="var(--c4, #000000)"/>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

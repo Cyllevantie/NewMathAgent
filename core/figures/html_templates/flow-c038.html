@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Workflow</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    position: relative;
+    width: 1352px;
+    height: 942px;
+    display: grid;
+    /* boundaries: 0 |10| 338 |410| 426 |545| 777 |902| 918 |986| 1341 |1352 */
+    grid-template-columns: 10px 328px 72px 16px 119px 232px 125px 16px 68px 355px 11px;
+    /* boundaries: 0 |10| 190 |241| 431 |514| 700 |717| 882 |942 */
+    grid-template-rows: 10px 180px 51px 190px 83px 186px 17px 165px 60px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Times New Roman", "Liberation Serif", serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .node {
+    position: relative;
+    box-sizing: border-box;
+    display: grid;
+    border: 2.5px dashed var(--c2, #AB9467);
+    border-radius: 12px;
+    background: linear-gradient(180deg, var(--c2-soft, #FCF6D5) 0%, var(--c2-soft, #FEF8E6) 100%);
+    z-index: 2;
+  }
+  .node.dc { grid-area: 2 / 4 / 3 / 9; }
+  .node.m1 { grid-area: 4 / 3 / 5 / 10; border-color: var(--c2, #A6A98F); background: linear-gradient(180deg, var(--c2-soft, #F5F7E2) 0%, var(--c2-soft, #F9FAE8) 100%); }
+  .node.m2 { grid-area: 6 / 2 / 7 / 6; border-color: var(--c1, #9296B0); background: linear-gradient(180deg, var(--c1-soft, #EAEEFB) 0%, var(--c1-soft, #F1F4FD) 100%); }
+  .node.m3 { grid-area: 6 / 7 / 7 / 11; border-color: var(--c1, #9599B3); background: linear-gradient(180deg, var(--c1-soft, #EAEEFB) 0%, var(--c1-soft, #F1F4FD) 100%); }
+  .node.m4 { grid-area: 8 / 5 / 9 / 8; border-color: var(--c5, #9c95aa); background: linear-gradient(180deg, var(--c5-soft, #F1EBF6) 0%, var(--c5-soft, #EBE5F1) 100%); }
+
+  /* ---------- shared text ---------- */
+  .head {
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+    line-height: 1;
+  }
+  .bullets {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+  }
+  .bullets li {
+    position: relative;
+    white-space: nowrap;
+    color: var(--ink-primary, #1e293b);
+  }
+  .bullets li::before {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+    background: var(--c1, #1b1b1b);
+  }
+  .icn { display: block; }
+
+  /* ---------- Data Cleaning ---------- */
+  .dc { grid-template-columns: 1fr 1fr; grid-template-rows: 64px 38px 37px 37px 1fr; }
+  .dc .icn { grid-area: 1 / 1 / 5 / 2; width: 88px; height: 74px; margin-left: 14.5px; margin-top: 11.2px; }
+  .dc .head { grid-area: 1 / 1 / 2 / 3; align-self: start; margin-top: 14px; padding-left: 113px; font-size: 31px; }
+  .dc .bullets { grid-area: 2 / 1 / 5 / 3; margin-top: -8.5px; grid-auto-rows: 38px 37px 37px; }
+  .dc .bullets li { font-size: 26px; line-height: 38px; padding-left: 138px; }
+  .dc .bullets li:nth-child(2) { line-height: 37px; }
+  .dc .bullets li:nth-child(3) { line-height: 37px; }
+  .dc .bullets li::before { left: 118.75px; top: 18px; width: 6.5px; height: 6.5px; }
+
+  /* ---------- Model I ---------- */
+  .m1 { grid-template-columns: 1fr 1fr; grid-template-rows: 64px 38px 38px 37px 1fr; }
+  .m1 .icn { grid-area: 1 / 1 / 5 / 2; width: 70px; height: 66px; margin-left: 21.5px; margin-top: 12px; }
+  .m1 .head { grid-area: 1 / 1 / 2 / 3; align-self: start; margin-top: 18px; padding-left: 108px; font-size: 29.6px; }
+  .m1 .bullets { grid-area: 2 / 1 / 5 / 3; margin-top: -6px; grid-auto-rows: 38px 38px 37px; }
+  .m1 .bullets li { font-size: 27.4px; line-height: 38px; padding-left: 134px; }
+  .m1 .bullets li:nth-child(3) { line-height: 37px; }
+  .m1 .bullets li::before { left: 113.25px; top: 17px; width: 6.5px; height: 6.5px; }
+
+  /* ---------- Model II ---------- */
+  .m2 { grid-template-columns: 1fr; grid-template-rows: 64px 38px 37px 37px 1fr; }
+  .m2 .icn { grid-column: 1; grid-row: 1 / 6; width: 74px; height: 61.3px; margin-left: 20.5px; margin-top: 15.5px; align-self: start; justify-self: start; }
+  .m2 .head { grid-column: 1; grid-row: 1; align-self: start; margin-top: 17.5px; padding-left: 106px; font-size: 27.65px; }
+  .m2 .bullets { grid-column: 1; grid-row: 2 / 5; margin-top: -4px; grid-auto-rows: 38px 37px 37px; }
+  .m2 .bullets li { font-size: 26px; line-height: 38px; padding-left: 121px; }
+  .m2 .bullets li:nth-child(2) { line-height: 37px; }
+  .m2 .bullets li:nth-child(3) { line-height: 37px; }
+  .m2 .bullets li::before { left: 103px; top: 17.5px; width: 6px; height: 6px; }
+
+  /* ---------- Model III ---------- */
+  .m3 { grid-template-columns: 1fr; grid-template-rows: 64px 38px 37px 37px 1fr; }
+  .m3 .icn { grid-column: 1; grid-row: 1 / 6; width: 74px; height: 61.3px; margin-left: 16.5px; margin-top: 15.5px; align-self: start; justify-self: start; }
+  .m3 .head { grid-column: 1; grid-row: 1; align-self: start; margin-top: 17.5px; padding-left: 99px; font-size: 27.2px; }
+  .m3 .bullets { grid-column: 1; grid-row: 2 / 5; margin-top: -4px; grid-auto-rows: 38px 37px 37px; }
+  .m3 .bullets li { font-size: 26px; line-height: 38px; padding-left: 120px; }
+  .m3 .bullets li:nth-child(2) { line-height: 37px; }
+  .m3 .bullets li:nth-child(3) { line-height: 37px; }
+  .m3 .bullets li::before { left: 102.5px; top: 17.5px; width: 6px; height: 6px; }
+
+  /* ---------- Model IV ---------- */
+  .m4 { grid-template-columns: 1fr; grid-template-rows: 54px 33px 33px 33px 1fr; }
+  .m4 .icn { grid-column: 1; grid-row: 1 / 6; width: 70px; height: 72px; margin-left: 14px; margin-top: 12px; align-self: start; justify-self: start; }
+  .m4 .head { grid-column: 1; grid-row: 1; align-self: start; margin-top: 16.5px; padding-left: 86px; font-size: 27.7px; }
+  .m4 .bullets { grid-column: 1; grid-row: 2 / 5; margin-top: -0.2px; grid-auto-rows: 33px 33px 33px; }
+  .m4 .bullets li { font-size: 24.3px; line-height: 33px; padding-left: 107px; }
+  .m4 .bullets li::before { left: 89.75px; top: 9px; width: 5.5px; height: 5.5px; }
+
+  /* ---------- caption ---------- */
+  .caption {
+    grid-area: 9 / 1 / 10 / 12;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 36.7px;
+    color: var(--ink-primary, #1e293b);
+    padding-right: 21px;
+    padding-top: 13px;
+    z-index: 2;
+  }
+
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1352px;
+    height: 942px;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  /* semantic palette bindings */
+  .dc .head { color: var(--c2-ink, #4B4F3C); }
+.dc .bullets li { color: var(--c2-ink, #4B4F3C); }
+.dc .bullets li::before { background: var(--c2, #AB9467); }
+.m1 .head { color: var(--c2-ink, #4B4F3C); }
+.m1 .bullets li { color: var(--c2-ink, #4B4F3C); }
+.m1 .bullets li::before { background: var(--c2, #A6A98F); }
+.m2 .head { color: var(--c1-ink, #3A4652); }
+.m2 .bullets li { color: var(--c1-ink, #3A4652); }
+.m2 .bullets li::before { background: var(--c1, #9296B0); }
+.m3 .head { color: var(--c1-ink, #3A4652); }
+.m3 .bullets li { color: var(--c1-ink, #3A4652); }
+.m3 .bullets li::before { background: var(--c1, #9599B3); }
+.m4 .head { color: var(--c5-ink, #4B3F5C); }
+.m4 .bullets li { color: var(--c5-ink, #4B3F5C); }
+.m4 .bullets li::before { background: var(--c5, #9c95aa); }
+.caption { color: var(--c1-ink, #3A4652); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00156" data-source-fig="fig_00156"
+     data-width="1352" data-height="942" data-category="flowchart">
+
+  <!-- Data Cleaning -->
+  <div class="node dc" data-edit="card">
+    <svg data-edit="illustration" class="icn" viewBox="0 0 88 78" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="f156gold" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="var(--c2, #F7D36A)"/>
+          <stop offset="0.5" stop-color="var(--c2, #F0C54F)"/>
+          <stop offset="1" stop-color="var(--c2, #EEC152)"/>
+        </linearGradient>
+      </defs>
+      <!-- left server -->
+      <rect x="6" y="21" width="17" height="25" rx="2" fill="var(--c1, #7CC6EA)" stroke="var(--c1, #4A7F9F)" stroke-width="2"/>
+      <rect x="6.8" y="36.5" width="15.4" height="3.5" fill="var(--c1-soft, #E9F4FB)"/>
+      <rect x="6.8" y="40" width="15.4" height="5.2" fill="var(--c2, #8FD06A)"/>
+      <rect x="6" y="21" width="17" height="25" rx="2" fill="none" stroke="var(--c1, #4A7F9F)" stroke-width="2"/>
+      <!-- cylinder body -->
+      <path d="M22 10 V64 A26.5 8.5 0 0 0 75 64 V10 Z" fill="url(#f156gold)" stroke="var(--c2, #7A642C)" stroke-width="2.4"/>
+      <!-- right server behind cylinder edge -->
+      <rect x="59" y="30" width="26" height="23" rx="2" fill="var(--c1-tint, #85CDF0)" stroke="var(--c1, #4A7F9F)" stroke-width="2"/>
+      <line x1="59.5" y1="41.5" x2="84.5" y2="41.5" stroke="var(--c1, #4A7F9F)" stroke-width="2"/>
+      <rect x="59" y="30" width="26" height="23" rx="2" fill="none" stroke="var(--c1, #4A7F9F)" stroke-width="2"/>
+      <!-- cylinder bands -->
+      <path d="M22 26 A26.5 8.5 0 0 0 75 26" fill="none" stroke="var(--c2, #7A642C)" stroke-width="2"/>
+      <path d="M22 30 A26.5 8.5 0 0 0 75 30" fill="none" stroke="var(--c2, #7A642C)" stroke-width="2"/>
+      <path d="M22 45 A26.5 8.5 0 0 0 75 45" fill="none" stroke="var(--c2, #7A642C)" stroke-width="2"/>
+      <path d="M22 49 A26.5 8.5 0 0 0 75 49" fill="none" stroke="var(--c2, #7A642C)" stroke-width="2"/>
+      <!-- top ellipse -->
+      <ellipse cx="48.5" cy="10" rx="26.5" ry="8.5" fill="var(--c2, #F9D876)" stroke="var(--c2, #7A642C)" stroke-width="2.4"/>
+    </svg>
+    <div class="head" data-slot="s01"><span class="slot" spellcheck="false">Data Cleaning</span></div>
+    <ul class="bullets">
+      <li data-slot="s02"><span class="slot" spellcheck="false">Format data</span></li>
+      <li data-slot="s03"><span class="slot" spellcheck="false">Handle missing values</span></li>
+      <li data-slot="s04"><span class="slot" spellcheck="false">Normalize scores</span></li>
+    </ul>
+  </div>
+
+  <!-- Model I -->
+  <div class="node m1" data-edit="card">
+    <svg data-edit="illustration" class="icn" viewBox="0 0 70 58" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1.5" y="1.5" width="67" height="50" rx="3" fill="var(--c2-soft, #F7F8EE)" stroke="var(--c2-ink, #4B4F3C)" stroke-width="2.6"/>
+      <rect x="3" y="42" width="64" height="8" fill="var(--c2, #979D7C)"/>
+      <rect x="1.5" y="1.5" width="67" height="50" rx="3" fill="none" stroke="var(--c2-ink, #4B4F3C)" stroke-width="2.6"/>
+      <!-- text lines -->
+      <g stroke="var(--c2, #555846)" stroke-width="1.7" stroke-linecap="round">
+        <line x1="7" y1="8.5" x2="25" y2="8.5"/>
+        <line x1="8" y1="15" x2="20" y2="15"/>
+        <line x1="8" y1="18.5" x2="20" y2="18.5"/>
+        <line x1="8" y1="22" x2="20" y2="22"/>
+        <line x1="8" y1="25.5" x2="19" y2="25.5"/>
+        <line x1="8" y1="29" x2="20" y2="29"/>
+      </g>
+      <circle cx="13" cy="11.5" r="1.1" fill="var(--c2, #555846)"/>
+      <!-- circle plus -->
+      <circle cx="34" cy="21.5" r="12.5" fill="var(--c2-soft, #fdfdf7)" stroke="var(--c2, #555846)" stroke-width="2"/>
+      <line x1="34" y1="14.5" x2="34" y2="28.5" stroke="var(--c2-ink, #4B4F3C)" stroke-width="2.4"/>
+      <line x1="27" y1="21.5" x2="41" y2="21.5" stroke="var(--c2-ink, #4B4F3C)" stroke-width="2.4"/>
+      <!-- mini chart -->
+      <path d="M46 24 H61 Q63.5 24 63.5 26.5 V41" fill="none" stroke="var(--c2, #555846)" stroke-width="1.9"/>
+      <rect x="47.5" y="36" width="5.5" height="4.5" fill="var(--c3, #E2644F)" stroke="var(--c3, #8A3D2E)" stroke-width="1"/>
+      <rect x="53" y="26.5" width="6" height="12.5" fill="var(--c1-tint, #8CCBEA)" stroke="var(--c1, #3F6F8E)" stroke-width="1.4"/>
+      <rect x="47" y="37.5" width="16.5" height="4" fill="var(--c1, #6FB7E3)" stroke="var(--c1, #3F6F8E)" stroke-width="1.2"/>
+      <polygon points="38.5,35.5 43,38.5 38.5,41.5" fill="var(--c2-ink, #4B4F3C)"/>
+      <!-- stand -->
+      <path d="M28.5 53.5 H41.5 L42.5 61 H27.5 Z" fill="var(--c2, #9AA083)" stroke="var(--c2-ink, #4B4F3C)" stroke-width="2"/>
+      <rect x="20.5" y="60.5" width="29" height="4.2" rx="2.1" fill="var(--c2-ink, #4B4F3C)"/>
+    </svg>
+    <div class="head" data-slot="s05"><span class="slot" spellcheck="false">Model I: Fan Vote Inference</span></div>
+    <ul class="bullets">
+      <li data-slot="s06"><span class="slot" spellcheck="false">Develop feasible-set &amp; likelihood models</span></li>
+      <li data-slot="s07"><span class="slot" spellcheck="false">Estimate hidden fan votes</span></li>
+      <li data-slot="s08"><span class="slot" spellcheck="false">Quantify uncertainty</span></li>
+    </ul>
+  </div>
+
+  <!-- Model II -->
+  <div class="node m2" data-edit="card">
+    <svg data-edit="illustration" class="icn" viewBox="0 0 70 58" xmlns="http://www.w3.org/2000/svg">
+      <!-- background monitor -->
+      <rect x="6" y="2" width="59" height="47" rx="2" fill="var(--c1-soft, #fdfefe)" stroke="var(--c1-ink, #3A4652)" stroke-width="2.6"/>
+      <rect x="7.3" y="40" width="56.4" height="7.7" fill="var(--c1-tint, #C3D3DE)"/>
+      <line x1="32" y1="4" x2="32" y2="40" stroke="var(--c1-ink, #3A4652)" stroke-width="1.8"/>
+      <g stroke="var(--c1, #4B5863)" stroke-width="1.7" stroke-linecap="round">
+        <line x1="10" y1="7" x2="27" y2="7"/>
+        <line x1="10" y1="11.5" x2="27" y2="11.5"/>
+        <line x1="10" y1="15" x2="25" y2="15"/>
+        <line x1="10" y1="18.5" x2="25" y2="18.5"/>
+        <line x1="10" y1="22" x2="26" y2="22"/>
+        <line x1="10" y1="25.5" x2="22" y2="25.5"/>
+        <line x1="10" y1="30" x2="22" y2="30"/>
+      </g>
+      <g fill="var(--c1-tint, #A6D7F4)" stroke="var(--c1, #3F70B0)" stroke-width="2">
+        <rect x="37" y="5.5" width="10.5" height="8.5"/>
+        <rect x="50.5" y="5.5" width="10.5" height="8.5"/>
+        <rect x="37" y="16.5" width="10.5" height="8.5"/>
+        <rect x="50.5" y="16.5" width="10.5" height="8.5"/>
+        <rect x="37" y="27.5" width="10.5" height="8.5"/>
+        <rect x="50.5" y="27.5" width="10.5" height="8.5"/>
+      </g>
+      <line x1="40" y1="38.6" x2="55" y2="38.6" stroke="var(--c1, #4B5863)" stroke-width="1.7"/>
+      <rect x="6" y="2" width="59" height="47" rx="2" fill="none" stroke="var(--c1-ink, #3A4652)" stroke-width="2.6"/>
+      <!-- foreground laptop -->
+      <rect x="3" y="25" width="30" height="24" rx="1.6" fill="var(--c1-soft, #fdfefe)" stroke="var(--c1-ink, #34414E)" stroke-width="2.6"/>
+      <rect x="8" y="32" width="5" height="13" fill="var(--c3, #F26A3B)"/>
+      <rect x="16" y="30.5" width="5" height="14.5" fill="var(--c2, #CDD93E)"/>
+      <rect x="24" y="32" width="5" height="13" fill="var(--c4, #2FB3A8)"/>
+      <path d="M1 49.5 H35 L42 56 H1 Z" fill="var(--c1-tint, #C9D5DD)" stroke="var(--c1-ink, #34414E)" stroke-width="2.4"/>
+      <line x1="5" y1="52.5" x2="38" y2="52.5" stroke="var(--c1-ink, #3A4652)" stroke-width="2"/>
+    </svg>
+    <div class="head" data-slot="s09"><span class="slot" spellcheck="false">Model II: Comparative Analysis</span></div>
+    <ul class="bullets">
+      <li data-slot="s10"><span class="slot" spellcheck="false">Simulate different voting rules</span></li>
+      <li data-slot="s11"><span class="slot" spellcheck="false">Compare fairness of outcomes</span></li>
+      <li data-slot="s12"><span class="slot" spellcheck="false">Quantify voting bias</span></li>
+    </ul>
+  </div>
+
+  <!-- Model III -->
+  <div class="node m3" data-edit="card">
+    <svg data-edit="illustration" class="icn" viewBox="0 0 70 58" xmlns="http://www.w3.org/2000/svg">
+      <rect x="6" y="2" width="59" height="47" rx="2" fill="var(--c1-soft, #fdfefe)" stroke="var(--c1-ink, #3A4652)" stroke-width="2.6"/>
+      <rect x="7.3" y="40" width="56.4" height="7.7" fill="var(--c1-tint, #C3D3DE)"/>
+      <line x1="32" y1="4" x2="32" y2="40" stroke="var(--c1-ink, #3A4652)" stroke-width="1.8"/>
+      <g stroke="var(--c1, #4B5863)" stroke-width="1.7" stroke-linecap="round">
+        <line x1="10" y1="7" x2="27" y2="7"/>
+        <line x1="10" y1="11.5" x2="27" y2="11.5"/>
+        <line x1="10" y1="15" x2="25" y2="15"/>
+        <line x1="10" y1="18.5" x2="25" y2="18.5"/>
+        <line x1="10" y1="22" x2="26" y2="22"/>
+        <line x1="10" y1="25.5" x2="22" y2="25.5"/>
+        <line x1="10" y1="30" x2="22" y2="30"/>
+      </g>
+      <g fill="var(--c1-tint, #A6D7F4)" stroke="var(--c1, #3F70B0)" stroke-width="2">
+        <rect x="37" y="5.5" width="10.5" height="8.5"/>
+        <rect x="50.5" y="5.5" width="10.5" height="8.5"/>
+        <rect x="37" y="16.5" width="10.5" height="8.5"/>
+        <rect x="50.5" y="16.5" width="10.5" height="8.5"/>
+        <rect x="37" y="27.5" width="10.5" height="8.5"/>
+        <rect x="50.5" y="27.5" width="10.5" height="8.5"/>
+      </g>
+      <line x1="40" y1="38.6" x2="55" y2="38.6" stroke="var(--c1, #4B5863)" stroke-width="1.7"/>
+      <rect x="6" y="2" width="59" height="47" rx="2" fill="none" stroke="var(--c1-ink, #3A4652)" stroke-width="2.6"/>
+      <rect x="3" y="25" width="30" height="24" rx="1.6" fill="var(--c1-soft, #fdfefe)" stroke="var(--c1-ink, #34414E)" stroke-width="2.6"/>
+      <rect x="8" y="32" width="5" height="13" fill="var(--c3, #F26A3B)"/>
+      <rect x="16" y="30.5" width="5" height="14.5" fill="var(--c2, #CDD93E)"/>
+      <rect x="24" y="32" width="5" height="13" fill="var(--c4, #2FB3A8)"/>
+      <path d="M1 49.5 H35 L42 56 H1 Z" fill="var(--c1-tint, #C9D5DD)" stroke="var(--c1-ink, #34414E)" stroke-width="2.4"/>
+      <line x1="5" y1="52.5" x2="38" y2="52.5" stroke="var(--c1-ink, #3A4652)" stroke-width="2"/>
+    </svg>
+    <div class="head" data-slot="s13"><span class="slot" spellcheck="false">Model III: Impact of Characteristics</span></div>
+    <ul class="bullets">
+      <li data-slot="s14"><span class="slot" spellcheck="false">Build mixed-effects model</span></li>
+      <li data-slot="s15"><span class="slot" spellcheck="false">Evaluate pros &amp; celebrities factors</span></li>
+      <li data-slot="s16"><span class="slot" spellcheck="false">Test model robustness</span></li>
+    </ul>
+  </div>
+
+  <!-- Model IV -->
+  <div class="node m4" data-edit="card">
+    <svg data-edit="illustration" class="icn" viewBox="0 0 68 72" xmlns="http://www.w3.org/2000/svg">
+      <!-- clipboard -->
+      <rect x="3" y="8" width="52" height="59" rx="4" fill="var(--c1-tint, #B7DDF3)" stroke="var(--c1, #2D6B96)" stroke-width="3"/>
+      <rect x="9" y="15" width="40" height="46" fill="var(--c1-soft, #fbfdfe)" stroke="var(--c1, #2D6B96)" stroke-width="1.8"/>
+      <!-- clip -->
+      <rect x="17" y="2" width="24" height="12" rx="2" fill="var(--c1-tint, #8EC8EA)" stroke="var(--c1, #2D6B96)" stroke-width="2.2"/>
+      <path d="M13 11 H20 V16 H13 Z M45 11 H38 V16 H45 Z" fill="var(--c1-tint, #B7DDF3)" stroke="var(--c1, #2D6B96)" stroke-width="1.8"/>
+      <!-- lines -->
+      <g stroke="var(--c1, #7399B4)" stroke-width="2.2" stroke-linecap="round">
+        <line x1="15" y1="25" x2="43" y2="25"/>
+        <line x1="15" y1="33" x2="43" y2="33"/>
+        <line x1="15" y1="41" x2="38" y2="41"/>
+        <line x1="15" y1="49" x2="30" y2="49"/>
+      </g>
+      <!-- ribbon under gear -->
+      <path d="M32 68 Q36 61 43 62 L52 64 Q46 68 40 68 Z" fill="var(--c1-tint, #9ED2EF)" stroke="var(--c1, #2D6B96)" stroke-width="1.8"/>
+      <!-- gear -->
+      <g fill="var(--c1, #7FC0E8)" stroke="var(--c1, #2D6B96)" stroke-width="2" stroke-linejoin="round">
+        <path d="M48 39 L51 41 L53 39 L56 42 L54 45 L57 47 L56 51 L53 51 L52 55 L49 56 L47 53 L43 53 L41 50 L43 47 L41 44 L44 41 L46 43 Z"/>
+        <circle cx="48.5" cy="47.5" r="11.5" fill="var(--c1, #7FC0E8)"/>
+        <circle cx="48.5" cy="47.5" r="4.8" fill="var(--c1-soft, #EEF7FC)"/>
+      </g>
+    </svg>
+    <div class="head" data-slot="s17"><span class="slot" spellcheck="false">Model IV: Revised Voting Rule</span></div>
+    <ul class="bullets">
+      <li data-slot="s18"><span class="slot" spellcheck="false">Design adjusted voting algorithm</span></li>
+      <li data-slot="s19"><span class="slot" spellcheck="false">Simulate policy changes</span></li>
+      <li data-slot="s20"><span class="slot" spellcheck="false">Validate new rule performance.</span></li>
+    </ul>
+  </div>
+
+  <div class="caption" data-slot="s21"><span class="slot" spellcheck="false">The Workflow</span></div>
+
+  <!-- SVG wire / arrow layer: all coordinates in original canvas pixels -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1352 942" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none" stroke="var(--c1-ink, #5c5b66)" stroke-width="4.2" stroke-linecap="butt" stroke-linejoin="round">
+      <!-- Data Cleaning -> Model I -->
+      <line x1="662.5" y1="190" x2="662.5" y2="230"/>
+      <!-- Model I fork to Model II (left) -->
+      <path d="M264.5 499 V488 Q264.5 468.5 286 468.5 H642 Q663.5 468.5 663.5 448 V431"/>
+      <!-- Model I fork to Model III (right) -->
+      <path d="M663.5 448 Q663.5 468.5 685 468.5 H1044 Q1066 468.5 1066 488 V499"/>
+      <!-- Model II branch -> Model III (right) and Model IV (down) -->
+      <path d="M545 613 H643 Q662.5 613 662.5 633 V697"/>
+      <path d="M662.5 633 Q662.5 613 682 613 H754"/>
+      <!-- Model II -> Model IV elbow -->
+      <path d="M390.5 700 V727 Q390.5 746.5 410 746.5 H411"/>
+      <!-- Model III -> Model IV elbow -->
+      <path d="M937 700 V727 Q937 746.5 917 746.5 H919"/>
+    </g>
+    <g fill="#5c5b66" stroke="none">
+      <polygon points="651,225 674,225 662.5,242"/>
+      <polygon points="254,498 275,498 264.5,516"/>
+      <polygon points="1055.5,498 1076.5,498 1066,516"/>
+      <polygon points="652,699 673,699 662.5,718"/>
+      <polygon points="755,600 755,626 780,613"/>
+      <polygon points="410,738 410,755 427,746.5"/>
+      <polygon points="919,738 919,755 902,746.5"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

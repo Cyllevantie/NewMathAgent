@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-family: 'Lexend', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif;
+  }
+  .fig {
+    width: 720px;
+    height: 403px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .zone {
+    border-radius: 8px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    position: relative;
+  }
+  .zone-top {
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1, #1e4e79);
+    flex: 1 1 52%;
+  }
+  .zone-bottom {
+    background: var(--c2-soft, #f5f8f4);
+    border: 0.9px solid var(--c2, #2f6b3c);
+    flex: 1 1 38%;
+  }
+  .zone-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 2px;
+  }
+  .zone-badge {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding: 1.5px 7px;
+    border-radius: 99px;
+    color: #ffffff;
+  }
+  .zone-top .zone-badge {
+    background: var(--c1, #1e4e79);
+  }
+  .zone-bottom .zone-badge {
+    background: var(--c2, #2f6b3c);
+  }
+  .zone-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+  }
+  .zone-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    margin-left: auto;
+  }
+
+  /* Row flow with explicit arrow cells */
+  .flow-row {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    flex: 1;
+  }
+  .node {
+    border-radius: 5px;
+    border: 0.9px solid var(--wire-stroke, #475569);
+    background: var(--canvas-bg, #ffffff);
+    padding: 5px 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 2px;
+  }
+  .node.emph {
+    border-width: 1.8px;
+    border-color: var(--c1, #1e4e79);
+    background: var(--c1-tint, #dbe8f4);
+  }
+  .node-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.25;
+  }
+  .node-desc {
+    font-size: 9.8px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.3;
+  }
+  .arrow-col {
+    flex: 0 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .arrow-col svg {
+    width: 18px;
+    height: 18px;
+    display: block;
+  }
+
+  /* Formula chip */
+  .formula-chip {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 10px;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-tint, #dbe8f4);
+    border-radius: 3px;
+    padding: 1px 5px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  /* Connector row between zones */
+  .zone-connector {
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: -2px 0;
+  }
+  .zone-connector svg {
+    width: 20px;
+    height: 20px;
+  }
+  .connector-text {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    font-weight: 500;
+  }
+
+  /* Bottom mini-schematic row inside bottom zone */
+  .mini-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 2px;
+  }
+  .mini-panel {
+    border: 0.9px dashed var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 3px 5px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .mini-label {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+  }
+
+  /* Feedback loop row at bottom */
+  .feedback-row {
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    flex: 0 0 24px;
+  }
+  .feedback-row svg {
+    width: 100%;
+    height: 24px;
+    display: block;
+  }
+
+  /* Ensure inline SVG micro illustrations */
+  .micro-svg {
+    display: block;
+    width: 44px;
+    height: 28px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ==================== TOP ZONE: 网络数据采集 ==================== -->
+  <div class="zone zone-top" data-edit="card">
+    <div class="zone-header">
+      <span class="zone-badge" data-edit="badge">阶段 I</span>
+      <span class="zone-title">热失控多源信号采集与接入</span>
+      <span class="zone-sub">采样频率 10 Hz · 多协议适配</span>
+    </div>
+
+    <div class="flow-row">
+      <!-- Node 1: 种子节点 -->
+      <div class="node" data-edit="card">
+        <div class="node-title">种子节点</div>
+        <div class="node-desc">BMS 终端 ID</div>
+        <div class="node-desc">电芯模组编码</div>
+      </div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" data-edit="illustration">
+          <path d="M4 12h14M14 7l5 5-5 5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <!-- Node 2: 协议采集 -->
+      <div class="node" data-edit="card">
+        <div class="node-title">协议采集</div>
+        <div class="node-desc">CAN / Modbus</div>
+        <div class="node-desc">MQTT 消息队列</div>
+      </div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" data-edit="illustration">
+          <path d="M4 12h14M14 7l5 5-5 5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <!-- Node 3: 边缘预处理 (emphasized) -->
+      <div class="node emph" data-edit="card">
+        <div class="node-title">边缘预处理</div>
+        <div class="node-desc">时间对齐 · 降噪</div>
+        <div class="formula-chip" data-edit="formula"><i>x</i><sub>t</sub> = <i>f</i>(<i>v</i>, <i>T</i>, <i>p</i>)</div>
+      </div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" data-edit="illustration">
+          <path d="M4 12h14M14 7l5 5-5 5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <!-- Node 4: 时序缓冲 -->
+      <div class="node" data-edit="card">
+        <div class="node-title">时序缓冲</div>
+        <div class="node-desc">InfluxDB 写入</div>
+        <div class="node-desc">滑动窗口 30 s</div>
+      </div>
+    </div>
+
+    <!-- Mini waveform schematic inside top zone -->
+    <div class="mini-row">
+      <div class="mini-panel" data-edit="illustration">
+        <svg class="micro-svg" viewBox="0 0 44 28">
+          <rect x="0" y="0" width="44" height="28" rx="2" fill="var(--c1-soft, #f0f5fa)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <polyline points="3,20 8,14 13,18 18,8 23,15 28,6 33,12 38,9 41,11" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.1" stroke-linecap="round"/>
+          <line x1="3" y1="23" x2="41" y2="23" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.6"/>
+        </svg>
+        <span class="mini-label">电压/温度波形</span>
+      </div>
+      <div class="mini-panel" data-edit="illustration">
+        <svg class="micro-svg" viewBox="0 0 44 28">
+          <rect x="0" y="0" width="44" height="28" rx="2" fill="var(--c1-soft, #f0f5fa)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <rect x="5" y="6" width="4" height="16" fill="var(--c1, #1e4e79)" opacity="0.55"/>
+          <rect x="12" y="10" width="4" height="12" fill="var(--c1, #1e4e79)" opacity="0.55"/>
+          <rect x="19" y="4" width="4" height="18" fill="var(--c1, #1e4e79)" opacity="0.55"/>
+          <rect x="26" y="8" width="4" height="14" fill="var(--c1, #1e4e79)" opacity="0.55"/>
+          <rect x="33" y="12" width="4" height="10" fill="var(--c1, #1e4e79)" opacity="0.55"/>
+          <line x1="3" y1="23" x2="41" y2="23" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.6"/>
+        </svg>
+        <span class="mini-label">特征直方图</span>
+      </div>
+      <div class="mini-panel" data-edit="illustration">
+        <svg class="micro-svg" viewBox="0 0 44 28">
+          <rect x="0" y="0" width="44" height="28" rx="2" fill="var(--c1-soft, #f0f5fa)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <rect x="4" y="4" width="10" height="7" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.6"/>
+          <rect x="17" y="4" width="10" height="7" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.6"/>
+          <rect x="30" y="4" width="10" height="7" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.6"/>
+          <rect x="4" y="14" width="10" height="7" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.6"/>
+          <rect x="17" y="14" width="10" height="7" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.6"/>
+          <rect x="30" y="14" width="10" height="7" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.6"/>
+        </svg>
+        <span class="mini-label">通道矩阵</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ZONE CONNECTOR ==================== -->
+  <div class="zone-connector">
+    <svg viewBox="0 0 24 24" data-edit="illustration">
+      <path d="M12 3v14M7 12l5 5 5-5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <span class="connector-text">多物理场数据流传递</span>
+    <svg viewBox="0 0 24 24" data-edit="illustration">
+      <path d="M12 3v14M7 12l5 5 5-5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+
+  <!-- ==================== BOTTOM ZONE: 数据清洗与融合 ==================== -->
+  <div class="zone zone-bottom" data-edit="card">
+    <div class="zone-header">
+      <span class="zone-badge" data-edit="badge">阶段 II</span>
+      <span class="zone-title">多物理场数据清洗与特征融合</span>
+      <span class="zone-sub">缺失率 &lt; 2% · 异常剔除</span>
+    </div>
+
+    <div class="flow-row">
+      <!-- Node 5: 去噪滤波 -->
+      <div class="node" data-edit="card">
+        <div class="node-title">小波去噪</div>
+        <div class="node-desc">db4 分解·3 层</div>
+      </div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" data-edit="illustration">
+          <path d="M4 12h14M14 7l5 5-5 5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <!-- Node 6: 缺失插补 -->
+      <div class="node" data-edit="card">
+        <div class="node-title">缺失插补</div>
+        <div class="node-desc">线性 + KNN 混合</div>
+      </div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" data-edit="illustration">
+          <path d="M4 12h14M14 7l5 5-5 5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <!-- Node 7: 异常检测 (emphasized) -->
+      <div class="node emph" data-edit="card">
+        <div class="node-title">异常检测</div>
+        <div class="node-desc">3σ + 孤立森林</div>
+        <div class="formula-chip" data-edit="formula">|<i>z</i>| &gt; 3 → 剔除</div>
+      </div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" data-edit="illustration">
+          <path d="M4 12h14M14 7l5 5-5 5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <!-- Node 8: 标准化 -->
+      <div class="node" data-edit="card">
+        <div class="node-title">归一化</div>
+        <div class="node-desc">Z-score 标准化</div>
+      </div>
+    </div>
+
+    <!-- Bottom mini schematic: cleaned signal output -->
+    <div class="mini-row">
+      <div class="mini-panel" data-edit="illustration">
+        <svg class="micro-svg" viewBox="0 0 44 28">
+          <rect x="0" y="0" width="44" height="28" rx="2" fill="var(--c2-soft, #f5f8f4)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <polyline points="3,20 8,14 13,17 18,9 23,14 28,7 33,12 38,10 41,11" fill="none" stroke="var(--c2, #2f6b3c)" stroke-width="1.1" stroke-linecap="round" stroke-dasharray="1.8 1.8"/>
+          <circle cx="18" cy="9" r="1.6" fill="var(--c4, #b84a2c)"/>
+          <circle cx="28" cy="7" r="1.6" fill="var(--c4, #b84a2c)"/>
+          <line x1="3" y1="23" x2="41" y2="23" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.6"/>
+        </svg>
+        <span class="mini-label">异常点标记</span>
+      </div>
+      <span class="mini-label" style="color: var(--c2, #2f6b3c); font-weight: 600;">→ 清洗后时序流</span>
+    </div>
+  </div>
+
+  <!-- ==================== BOTTOM FEEDBACK LOOP ==================== -->
+  <div class="feedback-row">
+    <svg viewBox="0 0 680 24" preserveAspectRatio="none" data-edit="illustration">
+      <defs>
+        <marker id="fbArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M0 1.5 L9 5 L0 8.5 Z" fill="var(--c3, #7c3aed)"/>
+        </marker>
+      </defs>
+      <path d="M640 2 L640 14 L60 14 L60 22" fill="none" stroke="var(--c3, #7c3aed)" stroke-width="1.4" stroke-dasharray="4 3" stroke-linecap="round" marker-end="url(#fbArrow)"/>
+      <text x="350" y="10" text-anchor="middle" font-size="9.5" fill="var(--c3, #7c3aed)" font-family="'Lexend','PingFang SC','Microsoft YaHei',sans-serif" font-weight="600">反馈校准：清洗质量指标回写采集策略</text>
+    </svg>
+  </div>
+
+</div>
+</body>
+</html>

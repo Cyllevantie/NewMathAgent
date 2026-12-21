@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>城市轨道交通客流演化与行车间隔优化 · 系统动力学因果回路图</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh;
+  }
+  .fig {
+    width: 720px; height: 315px; position: relative; overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---------- HEADER ---------- */
+  .hdr {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 20px; flex: 0 0 20px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-bottom: 4px;
+  }
+  .hdr-title {
+    font-size: 12px; font-weight: 600; letter-spacing: .2px;
+    color: var(--ink-primary, #1e293b);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .hdr-title .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--c1, #1e4e79);
+  }
+  .hdr-sub {
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+    font-style: italic;
+  }
+
+  /* ---------- MAIN GRID ---------- */
+  .main {
+    flex: 1 1 auto;
+    display: flex; flex-direction: column; gap: 7px;
+    min-height: 0;
+  }
+
+  /* Row of panels: upper, middle, lower */
+  .row {
+    display: flex; align-items: stretch; gap: 8px;
+    min-height: 0;
+  }
+  .row.upper { flex: 0 0 68px; }
+  .row.middle { flex: 0 0 76px; }
+  .row.lower { flex: 0 0 68px; }
+
+  /* ---------- NODE CARD ---------- */
+  .node {
+    flex: 1 1 0;
+    position: relative;
+    border: 1px solid var(--grid-line, #e2e8f0);
+    border-radius: 6px;
+    background: var(--canvas-bg, #ffffff);
+    display: flex; flex-direction: column;
+    justify-content: center; align-items: center;
+    padding: 4px 4px 3px;
+    text-align: center;
+    min-width: 0;
+  }
+  .node.c1 {
+    border-color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+  }
+  .node.c2 {
+    border-color: var(--c2, #0f766e);
+    background: var(--c2-soft, #f0faf8);
+  }
+  .node.c3 {
+    border-color: var(--c3, #9a3412);
+    background: var(--c3-soft, #fdf5ef);
+  }
+  .node.c4 {
+    border-color: var(--c4, #5b21b6);
+    background: var(--c4-soft, #f5f3ff);
+  }
+  .node-label {
+    font-size: 11px; font-weight: 600; line-height: 1.2;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+  }
+  .node.c1 .node-label { color: var(--c1-ink, #122d47); }
+  .node.c2 .node-label { color: var(--c2-ink, #053f3a); }
+  .node.c3 .node-label { color: var(--c3-ink, #5c1e08); }
+  .node.c4 .node-label { color: var(--c4-ink, #2e1065); }
+
+  .node-sub {
+    font-size: 9.5px; line-height: 1.1;
+    color: var(--ink-muted, #64748b);
+    margin-top: 2px;
+    white-space: nowrap;
+  }
+
+  /* ---------- ARROW COL ---------- */
+  .arrow-col {
+    flex: 0 0 20px; display: flex; align-items: center; justify-content: center;
+  }
+  .arrow-col svg { display: block; width: 20px; height: 20px; }
+
+  /* Polarity badge */
+  .pol {
+    flex: 0 0 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1;
+  }
+  .pol.neg { color: var(--c3, #9a3412); }
+  .pol.pos { color: var(--c2, #0f766e); }
+
+  /* ---------- LOOP CENTER ---------- */
+  .loop-center {
+    flex: 0 0 42px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 2px;
+  }
+  .loop-badge {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700;
+    color: #fff;
+  }
+  .loop-badge.r { background: var(--c1, #1e4e79); }
+  .loop-badge.b { background: var(--c3, #9a3412); }
+  .loop-tag {
+    font-size: 8.5px; font-weight: 500;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .3px;
+  }
+
+  /* ---------- SPACER ---------- */
+  .spacer { flex: 0 0 18px; }
+
+  /* ---------- BOTTOM BAR ---------- */
+  .bottom-bar {
+    flex: 0 0 auto;
+    display: flex; align-items: center; gap: 10px;
+    height: 22px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 3px;
+    font-size: 10px; color: var(--ink-muted, #64748b);
+  }
+  .bottom-bar .formula-chip {
+    background: var(--c1-tint, #dbe8f4);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 10px;
+    color: var(--c1-ink, #122d47);
+    white-space: nowrap;
+  }
+  .bottom-bar .note {
+    font-style: italic;
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* ---------- MINI CHART ---------- */
+  .mini-chart-wrap {
+    flex: 0 0 120px;
+    display: flex; align-items: center; justify-content: center;
+    padding: 2px;
+  }
+  .mini-chart-wrap svg { display: block; }
+
+  /* ---------- SUB SCRIPT TEXT ---------- */
+  .sub-note {
+    font-size: 9px; color: var(--ink-muted, #64748b);
+    text-align: center; line-height: 1.1;
+    margin-top: 1px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ========== HEADER ========== -->
+  <div class="hdr">
+    <div class="hdr-title">
+      <span class="dot"></span>
+      城市轨道交通客流演化与行车间隔优化 · 因果回路
+    </div>
+    <div class="hdr-sub">System Dynamics Causal Loop Diagram</div>
+  </div>
+
+  <!-- ========== MAIN GRID ========== -->
+  <div class="main">
+
+    <!-- ROW 1 : TOP NODES -->
+    <div class="row upper">
+
+      <!-- Node: 客流需求 -->
+      <div class="node c1" data-edit="card">
+        <div class="node-label">客流需求</div>
+        <div class="node-sub">进站量 · 换乘量</div>
+        <div class="sub-note">D(t)</div>
+      </div>
+
+      <!-- Arrow + -->
+      <div class="pol pos" data-edit="badge">+</div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" data-edit="illustration">
+          <defs>
+            <marker id="arr1" viewBox="0 0 10 10" refX="8" refY="5"
+                    markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M1 1.5 L9 5 L1 8.5 L2.4 5 Z" fill="var(--wire-stroke, #475569)"/>
+            </marker>
+          </defs>
+          <path d="M4 12 H18" fill="none" stroke="var(--wire-stroke, #475569)"
+                stroke-width="1.3" stroke-linecap="round" marker-end="url(#arr1)"/>
+        </svg>
+      </div>
+
+      <!-- Node: 站台拥挤度 -->
+      <div class="node c2" data-edit="card">
+        <div class="node-label">站台拥挤度</div>
+        <div class="node-sub">密度 · 滞留</div>
+        <div class="sub-note">ρ(t)</div>
+      </div>
+
+      <!-- Arrow + -->
+      <div class="pol pos" data-edit="badge">+</div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" data-edit="illustration">
+          <defs>
+            <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5"
+                    markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M1 1.5 L9 5 L1 8.5 L2.4 5 Z" fill="var(--wire-stroke, #475569)"/>
+            </marker>
+          </defs>
+          <path d="M4 12 H18" fill="none" stroke="var(--wire-stroke, #475569)"
+                stroke-width="1.3" stroke-linecap="round" marker-end="url(#arr2)"/>
+        </svg>
+      </div>
+
+      <!-- Node: 候车时间 -->
+      <div class="node c3" data-edit="card">
+        <div class="node-label">候车时间</div>
+        <div class="node-sub">等待 · 延误</div>
+        <div class="sub-note">W(t)</div>
+      </div>
+
+      <!-- Arrow − -->
+      <div class="pol neg" data-edit="badge">−</div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" data-edit="illustration">
+          <defs>
+            <marker id="arr3" viewBox="0 0 10 10" refX="8" refY="5"
+                    markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M1 1.5 L9 5 L1 8.5 L2.4 5 Z" fill="var(--wire-stroke, #475569)"/>
+            </marker>
+          </defs>
+          <path d="M4 12 H18" fill="none" stroke="var(--wire-stroke, #475569)"
+                stroke-width="1.3" stroke-linecap="round" marker-end="url(#arr3)"/>
+        </svg>
+      </div>
+
+      <!-- Mini chart: S-curve of demand -->
+      <div class="mini-chart-wrap" data-edit="illustration">
+        <svg viewBox="0 0 100 52" width="100" height="52">
+          <!-- axis -->
+          <line x1="6" y1="46" x2="96" y2="46"
+                stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <line x1="6" y1="46" x2="6" y2="6"
+                stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <!-- S-curve -->
+          <path d="M8 44 C22 44, 28 40, 40 28 C52 16, 62 10, 92 8"
+                fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.8"
+                stroke-linecap="round"/>
+          <!-- peak dot -->
+          <circle cx="92" cy="8" r="2.2" fill="var(--c1, #1e4e79)"/>
+          <text x="50" y="51" font-size="7.5" text-anchor="middle"
+                fill="var(--ink-muted, #64748b)">客流演化 S 曲线</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- ROW 2 : MIDDLE (LOOP CENTER + SECONDARY NODES) -->
+    <div class="row middle">
+
+      <!-- Reinforcing Loop Icon -->
+      <div class="loop-center">
+        <div class="loop-badge r" data-edit="badge">R</div>
+        <div class="loop-tag">增强</div>
+      </div>
+
+      <!-- Node: 运营供给能力 -->
+      <div class="node c4" data-edit="card">
+        <div class="node-label">运营供给能力</div>
+        <div class="node-sub">运力 · 载客率</div>
+        <div class="sub-note">C(t)</div>
+      </div>
+
+      <div class="pol pos" data-edit="badge">+</div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" data-edit="illustration">
+          <defs>
+            <marker id="arr4" viewBox="0 0 10 10" refX="8" refY="5"
+                    markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M1 1.5 L9 5 L1 8.5 L2.4 5 Z" fill="var(--wire-stroke, #475569)"/>
+            </marker>
+          </defs>
+          <path d="M4 12 H18" fill="none" stroke="var(--wire-stroke, #475569)"
+                stroke-width="1.3" stroke-linecap="round" marker-end="url(#arr4)"/>
+        </svg>
+      </div>
+
+      <!-- Node: 行车间隔 -->
+      <div class="node c1" data-edit="card">
+        <div class="node-label">行车间隔</div>
+        <div class="node-sub">发车频率</div>
+        <div class="sub-note">H(t)</div>
+      </div>
+
+      <div class="pol neg" data-edit="badge">−</div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" data-edit="illustration">
+          <defs>
+            <marker id="arr5" viewBox="0 0 10 10" refX="8" refY="5"
+                    markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M1 1.5 L9 5 L1 8.5 L2.4 5 Z" fill="var(--wire-stroke, #475569)"/>
+            </marker>
+          </defs>
+          <path d="M4 12 H18" fill="none" stroke="var(--wire-stroke, #475569)"
+                stroke-width="1.3" stroke-linecap="round" marker-end="url(#arr5)"/>
+        </svg>
+      </div>
+
+      <!-- Node: 乘客满意度 -->
+      <div class="node c2" data-edit="card">
+        <div class="node-label">乘客满意度</div>
+        <div class="node-sub">体验 · 忠诚</div>
+        <div class="sub-note">S(t)</div>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" data-edit="illustration">
+          <defs>
+            <marker id="arr6" viewBox="0 0 10 10" refX="8" refY="5"
+                    markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M1 1.5 L9 5 L1 8.5 L2.4 5 Z" fill="var(--wire-stroke, #475569)"/>
+            </marker>
+          </defs>
+          <path d="M4 12 H18" fill="none" stroke="var(--wire-stroke, #475569)"
+                stroke-width="1.3" stroke-linecap="round" marker-end="url(#arr6)"/>
+        </svg>
+      </div>
+
+      <!-- Balancing Loop Icon -->
+      <div class="loop-center">
+        <div class="loop-badge b" data-edit="badge">B</div>
+        <div class="loop-tag">调节</div>
+      </div>
+    </div>
+
+    <!-- ROW 3 : BOTTOM NODES -->
+    <div class="row lower">
+
+      <!-- Node: 调度策略 -->
+      <div class="node c3" data-edit="card">
+        <div class="node-label">调度策略</div>
+        <div class="node-sub">动态调整 · 弹性</div>
+        <div class="sub-note">π(t)</div>
+      </div>
+
+      <!-- Arrow − -->
+      <div class="pol neg" data-edit="badge">−</div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" data-edit="illustration">
+          <defs>
+            <marker id="arr7" viewBox="0 0 10 10" refX="8" refY="5"
+                    markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M1 1.5 L9 5 L1 8.5 L2.4 5 Z" fill="var(--wire-stroke, #475569)"/>
+            </marker>
+          </defs>
+          <path d="M4 12 H18" fill="none" stroke="var(--wire-stroke, #475569)"
+                stroke-width="1.3" stroke-linecap="round" marker-end="url(#arr7)"/>
+        </svg>
+      </div>
+
+      <!-- Node: 运营成本 -->
+      <div class="node c4" data-edit="card">
+        <div class="node-label">运营成本</div>
+        <div class="node-sub">能耗 · 人力</div>
+        <div class="sub-note">E(t)</div>
+      </div>
+
+      <div class="pol pos" data-edit="badge">+</div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" data-edit="illustration">
+          <defs>
+            <marker id="arr8" viewBox="0 0 10 10" refX="8" refY="5"
+                    markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M1 1.5 L9 5 L1 8.5 L2.4 5 Z" fill="var(--wire-stroke, #475569)"/>
+            </marker>
+          </defs>
+          <path d="M4 12 H18" fill="none" stroke="var(--wire-stroke, #475569)"
+                stroke-width="1.3" stroke-linecap="round" marker-end="url(#arr8)"/>
+        </svg>
+      </div>
+
+      <!-- Node: 服务水平 -->
+      <div class="node c1" data-edit="card">
+        <div class="node-label">服务水平</div>
+        <div class="node-sub">可靠 · 准点</div>
+        <div class="sub-note">L(t)</div>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" data-edit="illustration">
+          <defs>
+            <marker id="arr9" viewBox="0 0 10 10" refX="8" refY="5"
+                    markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M1 1.5 L9 5 L1 8.5 L2.4 5 Z" fill="var(--wire-stroke, #475569)"/>
+            </marker>
+          </defs>
+          <path d="M4 12 H18" fill="none" stroke="var(--wire-stroke, #475569)"
+                stroke-width="1.3" stroke-linecap="round" marker-end="url(#arr9)"/>
+        </svg>
+      </div>
+
+      <!-- Node: 客流吸引 -->
+      <div class="node c2" data-edit="card">
+        <div class="node-label">客流吸引</div>
+        <div class="node-sub">增量 · 转移</div>
+        <div class="sub-note">A(t)</div>
+      </div>
+
+      <!-- Mini bar chart -->
+      <div class="mini-chart-wrap" data-edit="illustration">
+        <svg viewBox="0 0 100 52" width="100" height="52">
+          <!-- bars -->
+          <rect x="10" y="30" width="8" height="16" rx="1.5" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.8"/>
+          <rect x="24" y="22" width="8" height="24" rx="1.5" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.8"/>
+          <rect x="38" y="14" width="8" height="32" rx="1.5" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.8"/>
+          <rect x="52" y="18" width="8" height="28" rx="1.5" fill="var(--c2-tint, #cceee8)" stroke="var(--c2, #0f766e)" stroke-width="0.8"/>
+          <rect x="66" y="26" width="8" height="20" rx="1.5" fill="var(--c2-tint, #cceee8)" stroke="var(--c2, #0f766e)" stroke-width="0.8"/>
+          <rect x="80" y="34" width="8" height="12" rx="1.5" fill="var(--c2-tint, #cceee8)" stroke="var(--c2, #0f766e)" stroke-width="0.8"/>
+          <!-- baseline -->
+          <line x1="6" y1="46" x2="96" y2="46" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <text x="50" y="51" font-size="7.5" text-anchor="middle"
+                fill="var(--ink-muted, #64748b)">间隔 / 客流响应</text>
+        </svg>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ========== BOTTOM BAR ========== -->
+  <div class="bottom-bar">
+    <span class="formula-chip" data-edit="formula">
+      <i>H</i><sub>opt</sub> = argmin <i>W</i>(<i>H</i>) + λ·<i>E</i>(<i>H</i>)
+    </span>
+    <span class="note">+ 同向 · − 反向 ｜ R 增强回路 · B 调节回路 ｜ 示意</span>
+  </div>
+
+</div>
+</body>
+</html>

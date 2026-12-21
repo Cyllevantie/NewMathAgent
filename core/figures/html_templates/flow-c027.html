@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>词属性评分关系与难度分类模型</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 2293px;
+    height: 1457px;
+    display: grid;
+    grid-template-columns: 15px 1162px 65px 1036px 15px;
+    grid-template-rows: 60px 540px 226px 615px 16px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Times New Roman", "SimSun", serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---------- Titles ---------- */
+  .title {
+    font-family: "Times New Roman", serif;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+    line-height: 1;
+    align-self: start;
+  }
+  .t1 { grid-area: 1 / 2 / 2 / 3; padding-left: 4px; font-size: 43.2px; transform: translateY(4px); }
+  .t2 { grid-area: 1 / 4 / 2 / 5; padding-left: 10px; font-size: 40px; transform: translateY(9px); }
+  .t3 { grid-area: 3 / 2 / 4 / 3; align-self: end; padding-left: 3px; padding-bottom: 12px; font-size: 49px; }
+  .t3 .w1 { margin-right: 72px; }
+  .t3 .w2 { margin-right: 52px; }
+  .t4 { grid-area: 3 / 4 / 4 / 5; align-self: end; padding-left: 0px; padding-bottom: 25px; font-size: 41.1px; }
+
+  /* ---------- Panels ---------- */
+  .panel { position: relative; }
+  .p-tl { grid-area: 2 / 2 / 3 / 3; background: var(--c2-soft, #FDEDED); }
+  .p-tr { grid-area: 2 / 4 / 3 / 5; background: var(--c4-soft, #F4EEFA); }
+  .p-bl { grid-area: 4 / 2 / 5 / 3; background: var(--c3-soft, #EEF5FB); }
+  .p-br { grid-area: 4 / 4 / 5 / 5; background: var(--c1-soft, #F0F8ED); }
+
+  .g-tl, .g-tr, .g-bl, .g-br { display: grid; width: 100%; height: 100%; }
+  .g-tl {
+    grid-template-columns: 97px 121px 135px 122px 213px 27px 94px 8px 18px 133px 18px 11px 91px 29px 45px;
+    grid-template-rows: 118px 32px 18px 32px 8px 86px 86px 87px 73px;
+  }
+  .g-tr {
+    grid-template-columns: 66px 3px 230px 81px 190px 86px 33px 48px 230px 69px;
+    grid-template-rows: 64px 32px 57px 25px 48px 41px 65px 2px 113px 93px;
+  }
+  .g-bl {
+    grid-template-columns: 36px 1px 2px 225px 159px 16px 404px 32px 218px 12px 57px;
+    grid-template-rows: 30px 91px 35px 15px 44px 57px 3px 53px 49px 9px 33px 19px 114px 36px 27px;
+  }
+  .g-br {
+    grid-template-columns: 91px 5px 222px 5px 145px 26px 228px 12px 35px 232px 35px;
+    grid-template-rows: 120px 17px 61px 35px 23px 56px 126px 114px 63px;
+  }
+
+  /* ---------- TL text styles ---------- */
+  .tl-text { color: var(--c2-ink, #1c0d0d); }
+  .h-reg { grid-row: 2 / 3; grid-column: 1 / -1; padding-left: 139px; font-size: 36.8px; line-height: 1; transform: translateY(-2px); }
+  .h-box { grid-row: 2 / 3; grid-column: 1 / -1; padding-left: 760px; font-size: 37px; line-height: 1; transform: translateY(-5px); }
+  .sh { grid-row: 4 / 5; grid-column: 1 / -1; font-size: 27.5px; line-height: 1; transform: translateY(0px); }
+  .sh-wf { padding-left: 61px; font-size: 29.2px; }
+  .sh-lf { padding-left: 321px; font-size: 28.2px; }
+  .sh-rl { padding-left: 669px; font-size: 27.3px; }
+  .sh-ps { padding-left: 951px; }
+  .eq1 { grid-row: 1 / 2; grid-column: 1 / -1; padding-left: 409px; padding-top: 10px; font-size: 26px; line-height: 1; color: var(--c2-ink, #111111); white-space: nowrap; }
+  .eq1 .katex { font-size: 26.3px; }
+  .eq2 { grid-row: 1 / 2; grid-column: 1 / -1; padding-left: 58px; padding-top: 37px; font-size: 27px; line-height: 1; color: var(--c1-ink, #26351C); white-space: nowrap; }
+  .eq2 .katex { font-size: 27px; }
+
+  /* ---------- Nodes (shared) ---------- */
+  .fig .slot, .fig .math { position: relative; }
+  .node {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .pinkbox { background: var(--c2-tint, #F6B6B6); color: var(--c2-ink, #1c0d0d); }
+  .fbox .math { position: relative; }
+  .f-word .math { display: inline-block; font-size: 42.7px; top: -5px; left: -1px; transform: scaleY(1.175); transform-origin: center center; }
+  .f-letter .math { display: inline-block; font-size: 34.8px; top: 0px; left: -2px; transform: scaleY(1.285); transform-origin: center center; }
+  .f-word { grid-row: 6 / 7; grid-column: 2 / 3; }
+  .f-letter { grid-row: 6 / 7; grid-column: 4 / 5; }
+  .box-rep { grid-row: 6 / 7; grid-column: 7 / 10; font-family: "Times New Roman", serif; font-style: italic; font-size: 53px; }
+  .box-rep .slot { top: -2px; }
+  .box-pos .slot { top: -2px; left: 4px; }
+  .box-pos { grid-row: 6 / 7; grid-column: 11 / 14; font-family: "Times New Roman", serif; font-style: italic; font-size: 50px; }
+  .reg-analysis { grid-row: 8 / 9; grid-column: 2 / 5; font-size: 34px; }
+  .reg-analysis .slot { top: 4px; }
+  .tbox { font-family: "Times New Roman", serif; font-style: italic; font-size: 25.5px; line-height: 28.5px; white-space: normal; }
+  .tbox .slot { top: -1px; }
+  .tbox .ln { display: block; white-space: nowrap; }
+  .box-len { grid-row: 8 / 9; grid-column: 6 / 8; }
+  .num-diff { grid-row: 8 / 9; grid-column: 9 / 12; font-size: 21.2px; line-height: 20px; }
+  .num-diff .slot { top: -2px; left: 4px; }
+  .med-diff { grid-row: 8 / 9; grid-column: 13 / 15; }
+  .similar {
+    grid-area: 3 / 2 / 4 / 3;
+    justify-self: start; align-self: start;
+    padding-left: 1080px; padding-top: 3px;
+    font-size: 28px; line-height: 1; color: var(--c2-ink, #000000);
+  }
+
+  /* ---------- TR styles ---------- */
+  .tr-text { color: var(--c4-ink, #1d0e27); }
+  .lavbox { background: var(--c4-soft, #DFC9EF); color: var(--c4-ink, #1d0e27); font-family: "Times New Roman", serif; }
+  .dpbox { background: var(--c4, #712C9F); color: #ffffff; font-family: "Microsoft YaHei", "Arial", sans-serif; font-weight: 700; }
+  .box-wordattr { grid-row: 3 / 6; grid-column: 3 / 4; font-size: 33px; }
+  .box-wordattr .slot { left: 2px; }
+  .box-hardmode { grid-row: 3 / 6; grid-column: 9 / 10; flex-direction: column; font-size: 37px; line-height: 47px; }
+  .box-hardmode .slot { top: 1px; left: 2px; }
+  .box-hardmode .ln { display: block; }
+  .box-notlin { grid-row: 2 / 4; grid-column: 5 / 7; font-size: 27.5px; }
+  .box-notlin .slot { top: 2px; }
+  .box-noobv { grid-row: 5 / 7; grid-column: 5 / 7; font-size: 28.3px; }
+  .box-noobv .slot { top: 0px; left: 1px; }
+  .box-hellish { grid-row: 8 / 10; grid-column: 2 / 6; font-size: 31px; }
+  .box-hellish .slot { left: 2px; }
+  .box-hellish .hl1 { margin-right: 31px; }
+  .box-hellish .hl2 { margin-right: 25px; }
+  .box-hardguess { grid-row: 9 / 10; grid-column: 8 / 10; font-size: 26.6px; }
+  .box-hardguess .slot { top: -1px; left: -2px; }
+
+  /* ---------- BL styles ---------- */
+  .bluebox { background: var(--c3-tint, #C5DCEE); color: var(--c3-ink, #06131d); }
+  .bl-soft { background: var(--c3-tint, #C6DCEE); }
+  .bl-output { background: var(--c3-soft, #C7E2F7); }
+  .box-input { grid-row: 2 / 3; grid-column: 4 / 11; font-size: 51.5px; }
+  .box-input .slot { top: 2px; left: -1px; }
+  .box-grid { grid-row: 4 / 11; grid-column: 2 / 5; flex-direction: column; justify-content: flex-start; padding-top: 41px; }
+  .box-grid .gs { font-size: 42px; line-height: 1; display: block; position: relative; left: 1px; }
+  .box-grid .bg { font-size: 32px; line-height: 1; display: block; margin-top: 58px; position: relative; left: 1px; }
+  .orangebox { background: var(--c2, #E58B5B); color: #ffffff; font-family: "Times New Roman", serif; }
+  .greenbox { background: var(--c1, #ADD39A); color: var(--c1-ink, #000000); font-family: "Times New Roman", serif; }
+  .box-march { grid-row: 5 / 7; grid-column: 6 / 8; font-size: 58px; }
+  .box-march .slot { top: 5px; left: 3px; }
+  .box-eerie { grid-row: 8 / 10; grid-column: 6 / 8; font-weight: 400; font-size: 58.5px; }
+  .box-eerie .slot { top: 6px; left: 6px; }
+  .box-predict { grid-row: 6 / 9; grid-column: 9 / 10; font-size: 51.4px; }
+  .box-predict .slot { top: 1px; }
+  .box-rand { grid-row: 12 / 15; grid-column: 3 / 7; background: var(--c3, #2C76B7); color: #ffffff; font-weight: 400; font-size: 61.3px; }
+  .box-rand .slot { left: 3px; top: -1px; }
+  .box-output { grid-row: 13 / 14; grid-column: 9 / 10; font-size: 54.5px; }
+  .box-output .slot { top: 5px; left: 1px; }
+
+  /* ---------- BR styles ---------- */
+  .br-text { color: var(--c1-ink, #243C15); }
+  .brnode { background: var(--c1, #ADD29C); color: var(--c1-ink, #243C15); font-family: "Times New Roman", serif; }
+  .box-diffrate { grid-row: 2 / 5; grid-column: 3 / 5; font-size: 26.6px; }
+  .box-diffrate .slot { top: -1px; left: -1px; }
+  .box-eerie2 { grid-row: 4 / 6; grid-column: 10 / 11; font-weight: 400; font-size: 49.5px; color: var(--c1-ink, #1c2c12); }
+  .box-eerie2 .slot { top: -1px; left: 2px; }
+  .box-kmeans { grid-row: 8 / 9; grid-column: 2 / 4; flex-direction: column; font-size: 27.2px; line-height: 33px; }
+  .box-kmeans .slot { left: -1px; }
+  .box-kmeans .ln { display: block; }
+  .box-diffclass { grid-row: 8 / 9; grid-column: 7 / 8; flex-direction: column; font-size: 26.4px; line-height: 33px; }
+  .box-diffclass .ln { display: block; }
+
+  /* Layers illustration item (BR panel local 468..734, rows 137..312) */
+  .layers { grid-row: 3 / 7; grid-column: 6 / 9; position: relative; }
+  .layers svg { position: absolute; left: 0; top: 0; width: 266px; height: 175px; }
+  .laynum {
+    position: absolute; left: 12px; width: 18px; text-align: right;
+    font-family: "Times New Roman", serif; font-style: italic;
+    font-size: 23px; line-height: 1; color: var(--c1-ink, #5b6158);
+  }
+  .ln5 { top: 42px; } .ln4 { top: 69px; } .ln3 { top: 96px; } .ln2 { top: 122px; } .ln1 { top: 149px; }
+
+  /* ---------- full-canvas wire layer ---------- */
+  .wires { position: absolute; left: 0; top: 0; width: 2293px; height: 1457px; pointer-events: none; }
+
+  /* semantic palette bindings */
+  .t1 { color: var(--c2-ink, #1c0d0d); }
+.t2 { color: var(--c4-ink, #1d0e27); }
+.t3 { color: var(--c3-ink, #06131d); }
+.t4 { color: var(--c1-ink, #243C15); }
+.p-tl .h-reg, .p-tl .h-box, .p-tl .sh { color: var(--c2-ink, #1c0d0d); }
+.p-tr .lavbox, .p-tr .box-wordattr, .p-tr .box-hardmode, .p-tr .box-hellish { color: var(--c4-ink, #1d0e27); }
+.p-bl .bluebox, .p-bl .box-input, .p-bl .box-grid, .p-bl .box-predict, .p-bl .box-output { color: var(--c3-ink, #06131d); }
+.p-br .brnode, .p-br .box-diffrate, .p-br .box-eerie2, .p-br .box-kmeans, .p-br .box-diffclass { color: var(--c1-ink, #243C15); }
+.p-tl .pinkbox { border-color: var(--c2, #E58B5B); }
+.p-tr .lavbox { border-color: var(--c4, #712C9F); }
+.p-bl .bluebox { border-color: var(--c3, #2C76B7); }
+.p-br .brnode { border-color: var(--c1, #ADD29C); }
+.wires marker#ah path, .wires marker#ahbig path { fill: var(--c2, #000000); }
+.wires .tl-arrow { stroke: var(--c2, #000000); }
+.wires .tr-arrow { stroke: var(--c4, #000000); }
+.wires .bl-arrow { stroke: var(--c3, #000000); }
+.wires .br-arrow { stroke: var(--c1, #000000); }
+.wires .tl-frame { stroke: var(--c2, #116010); }
+.wires .tr-frame { stroke: var(--c4, #116010); }
+.wires .bl-frame { stroke: var(--c3, #116010); }
+.wires .br-frame { stroke: var(--c1, #116010); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00109" data-source-fig="fig_00109" data-width="2293" data-height="1457" data-category="flowchart">
+
+  <!-- Titles -->
+  <div class="title t1" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false">Relationship of Word Attributes and Scores from Percentage</span></div>
+  <div class="title t2" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false">Interesting Features of Data</span></div>
+  <div class="title t3" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false"><span class="w1">GRU</span><span class="w2">Pridiction</span><span>Model</span></span></div>
+  <div class="title t4" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false">Difficulty Rate Classification Model by K-Means++</span></div>
+
+  <!-- Top-left panel -->
+  <div class="panel p-tl"><div class="g-tl">
+    <div class="tl-text h-reg" data-slot="s05"><span class="slot" spellcheck="false">Regression Analysis</span></div>
+    <div class="tl-text h-box" data-slot="s06"><span class="slot" spellcheck="false">Box Plot Analysis</span></div>
+    <div class="tl-text sh sh-wf" data-slot="s07"><span class="slot" spellcheck="false">Word Frequency</span></div>
+    <div class="tl-text sh sh-lf" data-slot="s08"><span class="slot" spellcheck="false">Letter Frequency</span></div>
+    <div class="tl-text sh sh-rl" data-slot="s09"><span class="slot" spellcheck="false">Repetition of Letter</span></div>
+    <div class="tl-text sh sh-ps" data-slot="s10"><span class="slot" spellcheck="false">Part of Speech</span></div>
+    <div class="eq1" data-slot="s11"><span class="math">\(\displaystyle score = \omega_1 \ast \sum_{i=1}^{6} i \ast p_i + \omega_2 \ast p_x\)</span></div>
+    <div class="node pinkbox fbox f-word" data-slot="s12" data-edit="card"><span class="math">\(f_{\mathit{word}}\)</span></div>
+    <div class="node pinkbox fbox f-letter" data-slot="s13" data-edit="card"><span class="math">\(f_{\mathit{Letter}}\)</span></div>
+    <div class="node pinkbox box-rep" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false">rep</span></div>
+    <div class="node pinkbox box-pos" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false">pos</span></div>
+    <div class="node pinkbox reg-analysis" data-slot="s16" data-edit="card"><span class="slot" spellcheck="false">Regression analysis</span></div>
+    <div class="node pinkbox tbox box-len" data-slot="s17" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Box length</span><span class="ln">difference</span></span></div>
+    <div class="node pinkbox tbox num-diff" data-slot="s18" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Number difference</span><span class="ln">of outliers</span></span></div>
+    <div class="node pinkbox tbox med-diff" data-slot="s19" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Median</span><span class="ln">difference</span></span></div>
+  </div></div>
+
+  <div class="tl-text similar" data-slot="s20"><span class="slot" spellcheck="false">similar</span></div>
+
+  <!-- Top-right panel -->
+  <div class="panel p-tr"><div class="g-tr">
+    <div class="node lavbox box-wordattr" data-slot="s21" data-edit="card"><span class="slot" spellcheck="false">Word Attributes</span></div>
+    <div class="node dpbox box-notlin" data-slot="s22" data-edit="card"><span class="slot" spellcheck="false">not linearly related</span></div>
+    <div class="node dpbox box-noobv" data-slot="s23" data-edit="card"><span class="slot" spellcheck="false">no obvious diff</span></div>
+    <div class="node lavbox box-hardmode" data-slot="s24" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Hard Mode</span><span class="ln">Percentage</span></span></div>
+    <div class="node lavbox box-hellish" data-slot="s25" data-edit="card"><span class="slot" spellcheck="false"><span class="hl1">The most</span><span class="hl2">“hellish”</span><span class="hl3">level:PARER</span></span></div>
+    <div class="node dpbox box-hardguess" data-slot="s26" data-edit="card"><span class="slot" spellcheck="false">hard to guess</span></div>
+  </div></div>
+
+  <!-- Bottom-left panel -->
+  <div class="panel p-bl"><div class="g-bl">
+    <div class="node bluebox box-input" data-slot="s27" data-edit="card"><span class="slot" spellcheck="false">input</span></div>
+    <div class="node bluebox bl-soft box-grid" data-slot="s28" data-edit="card"><span class="slot" spellcheck="false"><span class="gs">Grid Search</span><span class="bg">best gparams</span></span></div>
+    <div class="node orangebox box-march" data-slot="s29" data-edit="card"><span class="slot" spellcheck="false">March 1, 2023</span></div>
+    <div class="node greenbox box-eerie" data-slot="s30" data-edit="card"><span class="slot" spellcheck="false">EERIE</span></div>
+    <div class="node bluebox box-predict" data-slot="s31" data-edit="card"><span class="slot" spellcheck="false">prediction</span></div>
+    <div class="node box-rand box-rand" data-slot="s32" data-edit="card"><span class="slot" spellcheck="false">Random Forest</span></div>
+    <div class="node bluebox bl-output box-output" data-slot="s33" data-edit="card"><span class="slot" spellcheck="false">output</span></div>
+  </div></div>
+
+  <!-- Bottom-right panel -->
+  <div class="panel p-br"><div class="g-br">
+    <div class="eq2" data-slot="s34"><span class="math">\(\delta = \sigma\omega_1 \ast \sum\limits_{i=1}^{6} i \ast p_i + \sigma\omega_2 \ast p_x\)</span></div>
+    <div class="node brnode box-diffrate" data-slot="s35" data-edit="card"><span class="slot" spellcheck="false">Difficulty Rate : δ</span></div>
+    <div class="layers">
+      <span class="laynum ln5" data-slot="s36" spellcheck="false">5</span>
+      <span class="laynum ln4" data-slot="s37" spellcheck="false">4</span>
+      <span class="laynum ln3" data-slot="s38" spellcheck="false">3</span>
+      <span class="laynum ln2" data-slot="s39" spellcheck="false">2</span>
+      <span class="laynum ln1" data-slot="s40" spellcheck="false">1</span>
+      <svg data-edit="illustration" viewBox="0 0 266 175" xmlns="http://www.w3.org/2000/svg">
+        <g stroke-linejoin="round">
+          <polygon points="96,112 266,112 208,166 38,166" fill="var(--c1, #85B574)" stroke="var(--c1, #4A713C)" stroke-width="3"/>
+          <polygon points="96,85 266,85 208,139 38,139" fill="var(--c1, #86B877)" stroke="var(--c1, #4A713C)" stroke-width="3"/>
+          <polygon points="96,61 266,61 208,115 38,115" fill="var(--c5, #C8B96A)" stroke="var(--c5-ink, #616528)" stroke-width="3"/>
+          <polygon points="96,31 266,31 208,85 38,85" fill="var(--c1, #86B675)" stroke="var(--c1, #4A713C)" stroke-width="3"/>
+          <polygon points="96,0 266,0 208,54 38,54" fill="var(--c1, #99C588)" stroke="var(--c1, #4A713C)" stroke-width="3"/>
+        </g>
+      </svg>
+    </div>
+    <div class="node brnode box-eerie2" data-slot="s41" data-edit="card"><span class="slot" spellcheck="false">EERIE</span></div>
+    <div class="node brnode box-kmeans" data-slot="s42" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">K-Means++</span><span class="ln">Clustering Analysis</span></span></div>
+    <div class="node brnode box-diffclass" data-slot="s43" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Difficulty</span><span class="ln">classification</span></span></div>
+  </div></div>
+
+  <!-- SVG wire / frame layer: all coordinates in original canvas pixels -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 2293 1457" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="ah" viewBox="0 0 38 32" refX="38" refY="16" markerWidth="38" markerHeight="32" markerUnits="userSpaceOnUse" orient="auto">
+        <path d="M38 16 L0 0 L5 16 L0 32 Z" fill="var(--c2, #000000)"/>
+      </marker>
+      <marker id="ahbig" viewBox="0 0 44 36" refX="44" refY="18" markerWidth="44" markerHeight="36" markerUnits="userSpaceOnUse" orient="auto">
+        <path d="M44 18 L0 0 L6 18 L0 36 Z" fill="var(--c2, #000000)"/>
+      </marker>
+    </defs>
+
+    <!-- green dashed panel frames -->
+    <g fill="none" stroke="var(--c1-ink, #116010)" stroke-width="5" stroke-dasharray="26 29.4">
+      <line x1="15" y1="60" x2="1177" y2="60" stroke-dashoffset="15.0"/>
+      <line x1="1177" y1="60" x2="1177" y2="600" stroke-dashoffset="12.0"/>
+      <line x1="1177" y1="600" x2="15" y2="600" stroke-dashoffset="14.0"/>
+      <line x1="15" y1="600" x2="15" y2="60" stroke-dashoffset="14.0"/>
+      <line x1="1242" y1="60" x2="2278" y2="60" stroke-dashoffset="27.4"/>
+      <line x1="2278" y1="60" x2="2278" y2="600" stroke-dashoffset="16.0"/>
+      <line x1="2278" y1="600" x2="1242" y2="600" stroke-dashoffset="0.0"/>
+      <line x1="1242" y1="600" x2="1242" y2="60" stroke-dashoffset="42.4"/>
+      <line x1="15" y1="826" x2="1177" y2="826" stroke-dashoffset="15.0"/>
+      <line x1="1177" y1="826" x2="1177" y2="1441" stroke-dashoffset="14.0"/>
+      <line x1="1177" y1="1441" x2="15" y2="1441" stroke-dashoffset="14.0"/>
+      <line x1="15" y1="1441" x2="15" y2="826" stroke-dashoffset="12.0"/>
+      <line x1="1242" y1="826" x2="2278" y2="826" stroke-dashoffset="49.4"/>
+      <line x1="2278" y1="826" x2="2278" y2="1441" stroke-dashoffset="36.4"/>
+      <line x1="2278" y1="1441" x2="1242" y2="1441" stroke-dashoffset="0.0"/>
+      <line x1="1242" y1="1441" x2="1242" y2="826" stroke-dashoffset="43.4"/>
+    </g>
+
+    <!-- pink dashed dividers in TL panel -->
+    <line x1="47" y1="158.5" x2="1177" y2="158.5" stroke="var(--c2-tint, #F2B5B8)" stroke-width="5" stroke-dasharray="29 26"/>
+    <line x1="596" y1="158.5" x2="596" y2="600" stroke="var(--c2-tint, #E6BFBE)" stroke-width="5" stroke-dasharray="29 26.5"/>
+
+    <!-- faint pink dashed connectors in Box Plot Analysis -->
+    <g fill="none" stroke="var(--c2-tint, #E9BCBC)" stroke-width="3" stroke-dasharray="9 8" stroke-linecap="butt">
+      <path d="M788 358 L752 440"/>
+      <path d="M794 358 L919 440"/>
+      <path d="M805 358 L1069 440"/>
+      <path d="M1073 358 V440"/>
+    </g>
+
+    <!-- black connectors / arrows -->
+    <g fill="none" stroke="var(--c2, #000000)" stroke-width="5" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- TL arrows from f boxes -->
+      <path d="M171.5 355 V439" marker-end="url(#ah)"/>
+      <path d="M430 356 V439" marker-end="url(#ah)"/>
+      <!-- TL plain lines under rep / pos -->
+      <path d="M791.5 355 V440" stroke-width="4"/>
+      <path d="M1044 355 V433" stroke-width="4"/>
+      <!-- TL arrows from Regression analysis -->
+      <path d="M171.5 527 V662" marker-end="url(#ah)"/>
+      <path d="M430 527 V662" marker-end="url(#ah)"/>
+      <path d="M791.5 527 V662" marker-end="url(#ah)"/>
+      <path d="M1044 527 V662" marker-end="url(#ah)"/>
+      <!-- TL arrows from checkmarks down into GRU model -->
+      <path d="M171 734 V855" marker-end="url(#ah)"/>
+      <path d="M430 734 V855" marker-end="url(#ah)"/>
+      <path d="M791.5 734 V855" marker-end="url(#ah)"/>
+      <!-- "similar" loop back to TR panel -->
+      <path d="M1242 226.5 H1201 V701 H1092.5 V601" marker-end="url(#ah)"/>
+      <!-- TR arrows -->
+      <path d="M1539 226.5 H1618" marker-end="url(#ah)"/>
+      <path d="M1979 226 H1904" marker-end="url(#ah)"/>
+      <path d="M1812 453.5 H1928" marker-end="url(#ah)"/>
+      <!-- BL arrows -->
+      <path d="M359 949 V1240" stroke-width="7" marker-end="url(#ahbig)"/>
+      <path d="M280 1095 H303 C333 1095 359 1108 359 1138" stroke-width="7"/>
+      <path d="M1109 1107.5 H1238" marker-end="url(#ah)"/>
+      <path d="M455 1329.5 H886" marker-end="url(#ah)"/>
+      <path d="M1000.5 1262 V1159" marker-end="url(#ah)"/>
+      <!-- BR arrows -->
+      <path d="M1445 1061 V1260" marker-end="url(#ah)"/>
+      <path d="M1561 1321 H1732" marker-end="url(#ah)"/>
+      <path d="M1839 1262 V1133" marker-end="url(#ah)"/>
+      <path d="M1945 1051 H2001" stroke-width="4"/>
+    </g>
+    <!-- small arrowhead layers -> EERIE -->
+    <polygon points="2010,1051 1988,1042 1994,1051 1988,1060" fill="var(--c1, #000000)"/>
+
+    <!-- checkmarks and cross -->
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M152 698 L165 711 L186 681" stroke="var(--c1, #77A46D)" stroke-width="7"/>
+      <path d="M413 698 L426 711 L448 680" stroke="var(--c1, #77A46D)" stroke-width="7"/>
+      <path d="M775 698 L788 711 L808 681" stroke="var(--c1, #77A46D)" stroke-width="7"/>
+      <path d="M1031 685 L1055 709 M1055 685 L1031 709" stroke="var(--c2, #E31410)" stroke-width="6.5"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

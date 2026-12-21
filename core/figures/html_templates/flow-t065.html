@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>城市综合能源微电网多目标低碳调度 · 问卷调查与抽样设计流程</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig {
+    width: 720px;
+    height: 560px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* ---------- header ---------- */
+  .fig-head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    height: 26px;
+    flex: 0 0 26px;
+  }
+  .fig-head .bar {
+    width: 4px;
+    height: 13px;
+    border-radius: 1px;
+    background: var(--c1, #1e4e79);
+  }
+  .fig-head h1 {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .3px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig-head .sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    margin-left: auto;
+  }
+
+  /* ---------- body grid ---------- */
+  .fig-body {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 176px 22px 1fr;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  /* ---------- left flow column ---------- */
+  .flow-col {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 6px;
+    background: var(--c1-soft, #f0f5fa);
+    padding: 8px 8px 6px 8px;
+    min-height: 0;
+  }
+  .flow-col .col-cap {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .6px;
+    color: var(--c1, #1e4e79);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .flow-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    flex: 1 1 auto;
+    justify-content: space-between;
+  }
+  .node {
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 4px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 4px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .node .t {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.25;
+  }
+  .node .s {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.25;
+  }
+  .node.key {
+    border: 1.4px solid var(--c1, #1e4e79);
+    background: var(--c1-tint, #dbe8f4);
+  }
+  .node.key .t { color: var(--c1-ink, #122d47); }
+  .node.term {
+    background: var(--c1, #1e4e79);
+    border-color: var(--c1, #1e4e79);
+  }
+  .node.term .t { color: #ffffff; }
+  .node.term .s { color: var(--c1-tint, #d8e6f3); }
+
+  .v-arrow {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 12px;
+    flex: 0 0 12px;
+  }
+  .v-arrow svg { display: block; }
+
+  /* ---------- middle arrow column ---------- */
+  .arrow-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+  }
+  .arrow-col svg { display: block; }
+  .arrow-col .tag {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    writing-mode: vertical-rl;
+    letter-spacing: 1px;
+  }
+
+  /* ---------- right sampling column ---------- */
+  .right-col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+  }
+  .panel {
+    border: 0.9px dashed var(--grid-line, #e2e8f0);
+    border-radius: 6px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .panel .p-cap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--c2, #0f766e);
+    letter-spacing: .4px;
+  }
+  .panel .p-cap .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--c2, #0f766e);
+  }
+
+  /* sampling tree */
+  .tree-wrap {
+    display: grid;
+    grid-template-columns: 66px 30px 1fr 30px 1fr;
+    align-items: center;
+    gap: 0;
+  }
+  .t-node {
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 4px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 3px 5px;
+    text-align: center;
+  }
+  .t-node .tn-t {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.2;
+  }
+  .t-node .tn-s {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.2;
+  }
+  .t-node.pop {
+    background: var(--c2-tint, #d6efe9);
+    border-color: var(--c2, #0f766e);
+  }
+  .t-node.pop .tn-t { color: var(--c2-ink, #083c38); }
+  .t-node.strat {
+    background: var(--c1-tint, #dbe8f4);
+    border-color: var(--c1, #1e4e79);
+  }
+  .t-node.strat .tn-t { color: var(--c1-ink, #122d47); }
+
+  .branch-cell {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100%;
+  }
+  .branch-cell svg { display: block; }
+  .leaf-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .leaf {
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 4px;
+    background: var(--c2-soft, #f0faf7);
+    padding: 2px 5px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .leaf .lt {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+  }
+  .leaf .ls {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    font-style: italic;
+  }
+
+  /* mini charts */
+  .mini-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .mini-box {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 4px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    background: var(--c1-soft, #f0f5fa);
+  }
+  .mini-box .m-cap {
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--ink-muted, #64748b);
+  }
+  .mini-box svg { display: block; }
+
+  /* formula strip */
+  .formula-strip {
+    border-left: 2px solid var(--c3, #b45309);
+    background: var(--c3-soft, #fdf6ec);
+    border-radius: 0 4px 4px 0;
+    padding: 4px 8px;
+    font-size: 10px;
+    font-style: italic;
+    color: var(--c3-ink, #7c3d06);
+    line-height: 1.4;
+  }
+  .formula-strip b { font-style: normal; font-weight: 700; }
+
+  /* ---------- bottom feedback row ---------- */
+  .fb-row {
+    height: 22px;
+    flex: 0 0 22px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .fb-row .fb-line {
+    flex: 1 1 auto;
+    height: 22px;
+  }
+  .fb-row .fb-label {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .fb-row .fb-pill {
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--c4, #7c3aed);
+    border: 0.9px solid var(--c4, #7c3aed);
+    border-radius: 999px;
+    padding: 1px 8px;
+    background: var(--c4-soft, #f5f0ff);
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ===== header ===== -->
+  <div class="fig-head">
+    <div class="bar"></div>
+    <h1>城市综合能源微电网 · 低碳调度调研流程与抽样设计</h1>
+    <div class="sub">模型机理 · 数据采集层</div>
+  </div>
+
+  <!-- ===== body ===== -->
+  <div class="fig-body">
+
+    <!-- LEFT: flow -->
+    <div class="flow-col">
+      <div class="col-cap">A · 调研流程</div>
+      <div class="flow-stack">
+
+        <div class="node" data-edit="card">
+          <div class="t">调度场景界定</div>
+          <div class="s">源-网-荷-储要素清单</div>
+        </div>
+        <div class="v-arrow">
+          <svg viewBox="0 0 24 12" width="18" height="10"><path d="M12 1 L12 8.5 M8.5 6 L12 10 L15.5 6" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+
+        <div class="node" data-edit="card">
+          <div class="t">量表构造</div>
+          <div class="s">碳排强度 / 调度偏好</div>
+        </div>
+        <div class="v-arrow">
+          <svg viewBox="0 0 24 12" width="18" height="10"><path d="M12 1 L12 8.5 M8.5 6 L12 10 L15.5 6" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+
+        <div class="node" data-edit="card">
+          <div class="t">小样本预试</div>
+          <div class="s"><i>n</i> = 72 · 两轮迭代</div>
+        </div>
+        <div class="v-arrow">
+          <svg viewBox="0 0 24 12" width="18" height="10"><path d="M12 1 L12 8.5 M8.5 6 L12 10 L15.5 6" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+
+        <div class="node key" data-edit="card">
+          <div class="t">信效度筛查</div>
+          <div class="s">α ≥ 0.80 · KMO ≥ 0.85</div>
+        </div>
+        <div class="v-arrow">
+          <svg viewBox="0 0 24 12" width="18" height="10"><path d="M12 1 L12 8.5 M8.5 6 L12 10 L15.5 6" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+
+        <div class="node" data-edit="card">
+          <div class="t">分层发放与回收</div>
+          <div class="s">多阶段 · 配额控制</div>
+        </div>
+        <div class="v-arrow">
+          <svg viewBox="0 0 24 12" width="18" height="10"><path d="M12 1 L12 8.5 M8.5 6 L12 10 L15.5 6" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+
+        <div class="node term" data-edit="card">
+          <div class="t">清洗与建模输入</div>
+          <div class="s">有效率 94.6% · <i>N</i> = 1 260</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- MIDDLE: arrow -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 22 60" width="20" height="56" data-edit="illustration">
+        <path d="M4 30 L16 30 M12 25 L17 30 L12 35" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div class="tag">抽样</div>
+    </div>
+
+    <!-- RIGHT -->
+    <div class="right-col">
+
+      <!-- panel 1 : sampling tree -->
+      <div class="panel" style="flex:1 1 auto;">
+        <div class="p-cap"><span class="dot"></span>B · 多阶段分层抽样结构</div>
+
+        <!-- header row -->
+        <div class="tree-wrap" style="margin-bottom:2px;">
+          <div style="font-size:9px;color:var(--ink-muted,#64748b);text-align:center;">总体</div>
+          <div></div>
+          <div style="font-size:9px;color:var(--ink-muted,#64748b);text-align:center;">分层（终端类型）</div>
+          <div></div>
+          <div style="font-size:9px;color:var(--ink-muted,#64748b);text-align:center;">阶段抽区 · 户样本</div>
+        </div>
+
+        <!-- row 1 -->
+        <div class="tree-wrap" style="margin-bottom:4px;">
+          <div class="t-node pop" data-edit="badge">
+            <div class="tn-t">城市群</div>
+            <div class="tn-s">全部微网</div>
+          </div>
+          <div class="branch-cell">
+            <svg viewBox="0 0 30 46" width="28" height="42"><path d="M15 23 L28 23 M15 23 L15 4 M15 23 L15 42 M15 4 L28 4 M15 42 L28 42" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/></svg>
+          </div>
+          <div class="t-node strat" data-edit="card">
+            <div class="tn-t">工业型</div>
+            <div class="tn-s">高负荷密度</div>
+          </div>
+          <div class="branch-cell">
+            <svg viewBox="0 0 30 40" width="26" height="36"><path d="M15 20 L28 20 M15 20 L15 5 M15 20 L15 35 M15 5 L28 5 M15 35 L28 35" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/></svg>
+          </div>
+          <div class="leaf-cell">
+            <div class="leaf" data-edit="card"><span class="lt">片区 A</span><span class="ls"><i>n</i>=210</span></div>
+            <div class="leaf" data-edit="card"><span class="lt">片区 B</span><span class="ls"><i>n</i>=210</span></div>
+          </div>
+        </div>
+
+        <!-- row 2 -->
+        <div class="tree-wrap" style="margin-bottom:4px;">
+          <div style="border:0.9px dashed var(--grid-line,#e2e8f0);border-radius:4px;height:100%;display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--ink-muted,#64748b);">↓</div>
+          <div class="branch-cell"></div>
+          <div class="t-node strat" data-edit="card">
+            <div class="tn-t">商业文旅型</div>
+            <div class="tn-s">峰谷波动大</div>
+          </div>
+          <div class="branch-cell">
+            <svg viewBox="0 0 30 40" width="26" height="36"><path d="M15 20 L28 20 M15 20 L15 5 M15 20 L15 35 M15 5 L28 5 M15 35 L28 35" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/></svg>
+          </div>
+          <div class="leaf-cell">
+            <div class="leaf" data-edit="card"><span class="lt">片区 C</span><span class="ls"><i>n</i>=180</span></div>
+            <div class="leaf" data-edit="card"><span class="lt">片区 D</span><span class="ls"><i>n</i>=180</span></div>
+          </div>
+        </div>
+
+        <!-- row 3 -->
+        <div class="tree-wrap">
+          <div style="border:0.9px dashed var(--grid-line,#e2e8f0);border-radius:4px;height:100%;display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--ink-muted,#64748b);">↓</div>
+          <div class="branch-cell"></div>
+          <div class="t-node strat" data-edit="card">
+            <div class="tn-t">居住社区型</div>
+            <div class="tn-s">分布式光伏密集</div>
+          </div>
+          <div class="branch-cell">
+            <svg viewBox="0 0 30 40" width="26" height="36"><path d="M15 20 L28 20 M15 20 L15 5 M15 20 L15 35 M15 5 L28 5 M15 35 L28 35" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/></svg>
+          </div>
+          <div class="leaf-cell">
+            <div class="leaf" data-edit="card"><span class="lt">片区 E</span><span class="ls"><i>n</i>=240</span></div>
+            <div class="leaf" data-edit="card"><span class="lt">片区 F</span><span class="ls"><i>n</i>=240</span></div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- panel 2 : mini charts -->
+      <div class="panel" style="flex:0 0 auto;">
+        <div class="p-cap"><span class="dot"></span>C · 抽样结构诊断</div>
+        <div class="mini-row">
+
+          <div class="mini-box" data-edit="illustration">
+            <div class="m-cap">分层占比 <i>w<sub>h</sub></i></div>
+            <svg viewBox="0 0 150 42" width="150" height="42">
+              <rect x="4" y="8" width="52" height="9" rx="2" fill="var(--c1, #1e4e79)"/>
+              <rect x="4" y="20" width="44" height="9" rx="2" fill="var(--c2, #0f766e)"/>
+              <rect x="4" y="32" width="58" height="7" rx="2" fill="var(--c3, #b45309)"/>
+              <text x="60" y="15" font-size="7" fill="var(--ink-muted,#64748b)">0.33</text>
+              <text x="52" y="27" font-size="7" fill="var(--ink-muted,#64748b)">0.29</text>
+              <text x="66" y="38" font-size="7" fill="var(--ink-muted,#64748b)">0.38</text>
+            </svg>
+          </div>
+
+          <div class="mini-box" data-edit="illustration">
+            <div class="m-cap">有效回收曲线</div>
+            <svg viewBox="0 0 150 42" width="150" height="42">
+              <path d="M4 34 L30 28 L58 24 L86 18 L114 14 L142 11" fill="none" stroke="var(--c4, #7c3aed)" stroke-width="1.4" stroke-linecap="round"/>
+              <circle cx="30" cy="28" r="2" fill="var(--c4, #7c3aed)"/>
+              <circle cx="58" cy="24" r="2" fill="var(--c4, #7c3aed)"/>
+              <circle cx="86" cy="18" r="2" fill="var(--c4, #7c3aed)"/>
+              <circle cx="114" cy="14" r="2" fill="var(--c4, #7c3aed)"/>
+              <line x1="4" y1="38" x2="146" y2="38" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+            </svg>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- panel 3 : formula -->
+      <div class="formula-strip" data-edit="formula">
+        <b>样本量：</b> <i>n</i><sub>h</sub> = <i>N</i><sub>h</sub> · <i>z</i><sup>2</sup><i>p</i>(1−<i>p</i>) / [<i>e</i><sup>2</sup>(<i>N</i><sub>h</sub>−1) + <i>z</i><sup>2</sup><i>p</i>(1−<i>p</i>)]，置信度 95%
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ===== bottom feedback ===== -->
+  <div class="fb-row">
+    <div class="fb-label">反馈回路</div>
+    <svg class="fb-line" viewBox="0 0 520 22" preserveAspectRatio="none" data-edit="illustration">
+      <path d="M4 11 H516" fill="none" stroke="var(--c4, #7c3aed)" stroke-width="1" stroke-dasharray="4 3"/>
+      <path d="M4 11 L12 7 M4 11 L12 15" fill="none" stroke="var(--c4, #7c3aed)" stroke-width="1" stroke-linecap="round"/>
+      <path d="M516 11 L508 7 M516 11 L508 15" fill="none" stroke="var(--c4, #7c3aed)" stroke-width="1" stroke-linecap="round"/>
+    </svg>
+    <div class="fb-pill">α &lt; 0.80 → 量表迭代修订</div>
+  </div>
+
+</div>
+</body>
+</html>

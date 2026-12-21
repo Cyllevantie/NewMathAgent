@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>数据整合、分析与异常处理</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1299px;
+    height: 452px;
+    display: grid;
+    grid-template-columns: 11px 2px 449px 2px 396px 2px 424px 2px 11px;
+    grid-template-rows: 11px 2px 426px 2px 11px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "SimHei", "DengXian", sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .panel { position: relative; overflow: hidden; }
+  .p-left  { grid-area: 3 / 3 / 4 / 4; background: var(--c2-tint, #E8ECEE); }
+  .p-mid   { grid-area: 3 / 5 / 4 / 6; background: var(--c3-tint, #E6F6DB); }
+  .p-right { grid-area: 3 / 7 / 4 / 8;
+    background: linear-gradient(var(--c1-tint, #FADDDC) 0 207px, var(--c1, #242d35) 207px 209px, var(--c2-tint, #DCF5F5) 209px 100%);
+  }
+
+  /* Left panel: 3 row pairs, boxes x 24..160, pills x 226..416 (panel-local px) */
+  .g-left {
+    display: grid;
+    width: 449px; height: 426px;
+    grid-template-columns: 24px 136px 27px 39px 190px 33px;
+    grid-template-rows: 20px 26px 23px 9px 22px 27px 20px 21px 28px 11px 15px 36px 12px 20px 31px 8px 15px 34px 48px;
+  }
+  .g-left .box   { grid-column: 2 / 3; }
+  .g-left .pill  { grid-column: 5 / 6; }
+  .g-left .box:nth-of-type(1) { grid-row: 3 / 6; }
+  .g-left .pill:nth-of-type(2) { grid-row: 2 / 4; }
+  .g-left .pill:nth-of-type(3) { grid-row: 5 / 7; }
+  .g-left .box:nth-of-type(4) { grid-row: 9 / 12; }
+  .g-left .pill:nth-of-type(5) { grid-row: 8 / 10; }
+  .g-left .pill:nth-of-type(6) { grid-row: 11 / 13; }
+  .g-left .box:nth-of-type(7) { grid-row: 15 / 18; }
+  .g-left .pill:nth-of-type(8) { grid-row: 14 / 16; }
+  .g-left .pill:nth-of-type(9) { grid-row: 17 / 19; }
+  .g-left .heading { grid-row: 19 / 20; grid-column: 1 / 7; align-self: center; justify-self: center; transform: translateX(-29px) translateY(3px); }
+
+  /* Middle panel: single boundary grid, 396 x 426 */
+  .g-mid {
+    display: grid;
+    width: 396px; height: 426px;
+    grid-template-columns: 15px 8px 41px 20px 21px 28px 41px 14px 33px 4px 18px 14px 18px 27px 5px 13px 13px 28px 21px 14px;
+    grid-template-rows: 8px 53px 24px 14px 40px 9px 39px 8px 39px 2px 19px 3px 48px 12px 2px 49px 2px 24px 21px 10px;
+  }
+  .m-top    { grid-area: 2 / 6 / 3 / 15; }
+  .m-v1     { grid-area: 4 / 2 / 11 / 4; }
+  .m-v2     { grid-area: 4 / 5 / 11 / 7; }
+  .m-v3     { grid-area: 4 / 18 / 11 / 20; }
+  .m-dash   { grid-area: 4 / 8 / 11 / 17; }
+  .m-spring { grid-area: 5 / 9 / 6 / 12; }
+  .m-summer { grid-area: 5 / 13 / 6 / 16; }
+  .m-autumn { grid-area: 7 / 9 / 8 / 12; }
+  .m-winter { grid-area: 7 / 13 / 8 / 16; }
+  .m-more   { grid-area: 9 / 11 / 10 / 14; }
+  .m-b1     { grid-area: 12 / 3 / 14 / 10; }
+  .m-b2     { grid-area: 15 / 3 / 18 / 10; }
+  .m-p1     { grid-area: 13 / 13 / 14 / 19; }
+  .m-p2     { grid-area: 16 / 13 / 17 / 19; }
+  .g-mid .heading { grid-area: 19 / 1 / 20 / 21; align-self: center; justify-self: center; transform: translateY(3px); }
+
+  /* Right panel: two stacked boundary grids */
+  .g-rt {
+    position: absolute; left: 0; top: 0; width: 424px; height: 207px;
+    display: grid;
+    grid-template-columns: 27px 172px 54px 139px 32px;
+    grid-template-rows: 24px 27px 9px 12px 37px 16px 40px 9px 33px;
+  }
+  .g-rt .heading { grid-row: 2 / 3; grid-column: 1 / 6; align-self: center; justify-self: center; }
+  .rt-box { grid-area: 5 / 2 / 8 / 3; }
+  .rt-p1  { grid-area: 4 / 4 / 6 / 5; }
+  .rt-p2  { grid-area: 7 / 4 / 9 / 5; }
+
+  .g-rb {
+    position: absolute; left: 0; top: 209px; width: 424px; height: 217px;
+    display: grid;
+    grid-template-columns: 45px 136px 63px 142px 38px;
+    grid-template-rows: 25px 14px 35px 22px 36px 12px 31px 21px 21px;
+  }
+  .rb-box { grid-area: 3 / 2 / 6 / 3; }
+  .rb-p1  { grid-area: 2 / 4 / 4 / 5; }
+  .rb-p2  { grid-area: 5 / 4 / 7 / 5; }
+  .g-rb .heading { grid-area: 8 / 1 / 9 / 6; align-self: center; justify-self: center; }
+
+  /* Shared node styles */
+  .box {
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    background: var(--c1-tint, #FBEBDB);
+    border: 2px solid var(--c1, #1e4e79);
+    border-radius: 2px;
+    padding: 0 4px;
+  }
+  .pill {
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c2-tint, #efedec);
+    border: 2.4px solid var(--c2, #0f766e);
+    border-radius: 999px;
+    padding: 0 8px;
+    white-space: nowrap;
+  }
+  .vbox {
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c2-tint, #efedec);
+    border: 2px solid var(--c2, #0f766e);
+    border-radius: 5px;
+    padding: 0;
+  }
+  .vbox .slot {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    white-space: nowrap;
+    word-break: keep-all;
+    letter-spacing: 7px;
+    line-height: 1;
+  }
+  .dash-frame {
+    border: 2px dashed var(--c3, #b45309);
+    border-radius: 2px;
+    background: transparent;
+  }
+  .dash-cell {
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c3-soft, #fdf6ee);
+    border: 2px dashed var(--c3, #b45309);
+    border-radius: 1px;
+  }
+  .m-top {
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c3-tint, #E6F6DB);
+    border: 2px solid var(--c3, #b45309);
+    border-radius: 3px;
+    font-size: 22px;
+    letter-spacing: 0;
+  }
+  .heading {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 0;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+  }
+
+  /* Text sizes measured from the original raster */
+  .p-left .box, .p-left .pill,
+  .g-mid .m-b1, .g-mid .m-b2, .g-mid .m-p1, .g-mid .m-p2 {
+    font-size: 22px;
+  }
+  .g-mid .m-v1, .g-mid .m-v2, .g-mid .m-v3 {
+    font-size: 22px;
+    line-height: 1.15;
+  }
+  .g-mid .dash-cell { font-size: 22px; }
+  .g-mid .m-more { font-size: 24px; letter-spacing: 2px; padding-bottom: 6px; }
+  .rt-box, .rb-box { font-size: 21.5px; line-height: 1.3; }
+  .rt-box .ln, .rb-box .ln { display: block; white-space: nowrap; }
+  .rt-p1, .rt-p2, .rb-p1, .rb-p2 { font-size: 22px; }
+  .m-p2 .slot { font-family: inherit; }
+  .sigma { font-family: "Times New Roman", serif; font-size: 25px; }
+  .fisher { font-family: inherit; font-size: 22px; }
+
+  .wires { position: absolute; left: 0; top: 0; width: 1299px; height: 452px; pointer-events: none; }
+
+  /* Live palette slot bindings */
+  .p-left .heading { color: var(--c2-ink, #0a4f4a); }
+  .p-mid .heading { color: var(--c3-ink, #7c3a06); }
+  .p-right .heading { color: var(--c1-ink, #122d47); }
+  .p-left .box { background: var(--c2-soft, #effaf8); border-color: var(--c2, #0f766e); color: var(--c2-ink, #0a4f4a); }
+  .p-left .pill { background: var(--c2-tint, #DCF5F5); border-color: var(--c2, #0f766e); color: var(--c2-ink, #0a4f4a); }
+  .p-mid .box, .p-mid .vbox { background: var(--c3-soft, #fdf6ee); border-color: var(--c3, #b45309); color: var(--c3-ink, #7c3a06); }
+  .p-mid .pill { background: var(--c3-tint, #E6F6DB); border-color: var(--c3, #b45309); color: var(--c3-ink, #7c3a06); }
+  .p-right .box { background: var(--c1-soft, #f0f5fa); border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+  .p-right .pill { background: var(--c1-tint, #FADDDC); border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+
+  /* semantic palette bindings */
+  .p-mid .m-top { background: var(--c3-tint, #E6F6DB); border-color: var(--c3, #b45309); color: var(--c3-ink, #7c3a06); }
+.p-mid .dash-cell { background: var(--c3-soft, #fdf6ee); border-color: var(--c3, #b45309); color: var(--c3-ink, #7c3a06); }
+.p-mid .m-dash { border-color: var(--c3, #b45309); }
+.p-mid .m-more { color: var(--c3-ink, #7c3a06); }
+.p-right .g-rb .heading { color: var(--c2-ink, #0a4f4a); }
+.p-right .g-rb .box { background: var(--c2-soft, #effaf8); border-color: var(--c2, #0f766e); color: var(--c2-ink, #0a4f4a); }
+.p-right .g-rb .pill { background: var(--c2-tint, #DCF5F5); border-color: var(--c2, #0f766e); color: var(--c2-ink, #0a4f4a); }
+.p-right .g-rt .heading { color: var(--c1-ink, #122d47); }
+.p-right .g-rt .box { background: var(--c1-soft, #f0f5fa); border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+.p-right .g-rt .pill { background: var(--c1-tint, #FADDDC); border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+.p-left .box, .p-left .pill { color: var(--c2-ink, #0a4f4a); }
+.p-mid .box, .p-mid .vbox, .p-mid .pill { color: var(--c3-ink, #7c3a06); }
+.p-right .box, .p-right .pill { color: var(--c1-ink, #122d47); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00015" data-source-fig="fig_00015" data-width="1299" data-height="452" data-category="flowchart">
+  <!-- panel fills -->
+  <div class="panel p-left"><div class="g-left">
+    <div class="box" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false">整理关联</span></div>
+    <div class="pill" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false">附件1 4自然连接</span></div>
+    <div class="pill" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false">附件2 3自然连接</span></div>
+    <div class="box" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false">变量处理</span></div>
+    <div class="pill" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false">时间序列处理</span></div>
+    <div class="pill" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false">分类变量编码</span></div>
+    <div class="box" data-slot="s07" data-edit="card"><span class="slot" spellcheck="false">数据聚合</span></div>
+    <div class="pill" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false">按日/周/月聚合</span></div>
+    <div class="pill" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false">加权/均值处理</span></div>
+    <div class="heading" data-slot="s10"><span class="slot" spellcheck="false">第一步：数据整合</span></div>
+  </div></div>
+
+  <div class="panel p-mid"><div class="g-mid">
+    <div class="m-top" data-slot="s11"><span class="slot" spellcheck="false">供应时间分类</span></div>
+    <div class="vbox m-v1" data-slot="s12"><span class="slot" spellcheck="false">常年性蔬菜</span></div>
+    <div class="vbox m-v2" data-slot="s13"><span class="slot" spellcheck="false">季节性蔬菜</span></div>
+    <div class="vbox m-v3" data-slot="s14"><span class="slot" spellcheck="false">时令性蔬菜</span></div>
+    <div class="m-dash dash-frame" aria-hidden="true"></div>
+    <div class="dash-cell m-spring" data-slot="s15"><span class="slot" spellcheck="false">春</span></div>
+    <div class="dash-cell m-summer" data-slot="s16"><span class="slot" spellcheck="false">夏</span></div>
+    <div class="dash-cell m-autumn" data-slot="s17"><span class="slot" spellcheck="false">秋</span></div>
+    <div class="dash-cell m-winter" data-slot="s18"><span class="slot" spellcheck="false">冬</span></div>
+    <div class="dash-cell m-more" data-slot="s19"><span class="slot" spellcheck="false">…</span></div>
+    <div class="box m-b1" data-slot="s20" data-edit="card"><span class="slot" spellcheck="false">同货异源分析</span></div>
+    <div class="box m-b2" data-slot="s21" data-edit="card"><span class="slot" spellcheck="false">打折 退货分析</span></div>
+    <div class="pill m-p1" data-slot="s22" data-edit="card"><span class="slot" spellcheck="false">分类讨论</span></div>
+    <div class="pill m-p2" data-slot="s23" data-edit="card"><span class="slot fisher" spellcheck="false">Fisher</span></div>
+    <div class="heading" data-slot="s24"><span class="slot" spellcheck="false">第二步：数据分析</span></div>
+  </div></div>
+
+  <div class="panel p-right">
+    <div class="g-rt">
+      <div class="heading" data-slot="s25"><span class="slot" spellcheck="false">第三步：异常值处理</span></div>
+      <div class="box rt-box" data-slot="s26" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">自然连接</span><span class="ln">探究加成率</span><span class="ln">的异常</span></span></div>
+      <div class="pill rt-p1" data-slot="s27" data-edit="card"><span class="slot" spellcheck="false"><span class="sigma">3σ</span> 法则</span></div>
+      <div class="pill rt-p2" data-slot="s28" data-edit="card"><span class="slot" spellcheck="false">修正处理</span></div>
+    </div>
+    <div class="g-rb">
+      <div class="box rb-box" data-slot="s29" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">滞销品</span><span class="ln">剔除</span></span></div>
+      <div class="pill rb-p1" data-slot="s30" data-edit="card"><span class="slot" spellcheck="false">剔除规则一</span></div>
+      <div class="pill rb-p2" data-slot="s31" data-edit="card"><span class="slot" spellcheck="false">剔除规则二</span></div>
+      <div class="heading" data-slot="s32"><span class="slot" spellcheck="false">第三步：无关值处理</span></div>
+    </div>
+  </div>
+
+  <!-- SVG wire / frame layer: all coordinates in original canvas pixels -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1299 452" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none" stroke="var(--c1, #1e4e79)" stroke-width="2.2" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- outer frame and panel dividers -->
+      <rect x="12" y="12" width="1276" height="428" stroke-width="2.4"/>
+      <rect x="462" y="12" width="2" height="428" fill="var(--c2, #0f766e)" stroke="none"/>
+      <rect x="860" y="12" width="2" height="428" fill="var(--c3, #b45309)" stroke="none"/>
+      <rect x="861" y="220" width="426" height="2" fill="var(--c2, #0f766e)" stroke="none"/>
+      <!-- left panel brackets -->
+      <path d="M173 86 H201 M201 57.5 V115.5 M201 57.5 H239 M201 115.5 H239" stroke="var(--c2, #0f766e)"/>
+      <path d="M173 208 H199 M199 185 V245 M199 185 H239 M199 245 H239" stroke="var(--c2, #0f766e)"/>
+      <path d="M173 330 H199 M199 308 V367 M199 308 H239 M199 367 H239" stroke="var(--c2, #0f766e)"/>
+      <!-- middle panel top tree -->
+      <path d="M667.5 74 V86 M504 86 H822 M504 86 V98 M573 86 V98 M822 86 V98" stroke="var(--c3, #b45309)"/>
+      <!-- middle panel seasonal dashed link -->
+      <path d="M597 170 H638" stroke-dasharray="9 8" stroke="var(--c3, #b45309)"/>
+      <!-- middle panel bottom links -->
+      <path d="M685 294.5 H721 M685 357.5 H721" stroke="var(--c3, #b45309)"/>
+      <!-- right panel brackets -->
+      <path d="M1061 131.5 H1083 M1083 97.5 V163 M1083 97.5 H1115 M1083 163 H1115" stroke="var(--c1, #1e4e79)"/>
+      <path d="M1043 307.5 H1070 M1070 271.5 V342 M1070 271.5 H1106 M1070 342 H1106" stroke="var(--c2, #0f766e)"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

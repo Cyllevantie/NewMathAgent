@@ -586,9 +586,15 @@ class ZCodeRunner:
         done_event = threading.Event()
         last_activity = 0.0
         last_kind = "startup"
+        tool_call_names: dict[str, str] = {}
+        active_tool_calls: dict[str, str] = {}
 
         def _publish_activity(activity: Any) -> None:
             """Expose real reasoning/tool/timing captured from this turn's rollout files."""
+            if getattr(activity, "call_id", "") and getattr(activity, "tool", ""):
+                from core.contracts.tool_names import normalize_tool_names
+
+                tool_call_names[str(activity.call_id)] = normalize_tool_names(str(activity.tool))
             if on_event is None:
                 return
             try:
@@ -599,6 +605,7 @@ class ZCodeRunner:
                         session_id=observed_session_id,
                         text=activity.text,
                         tool_name=activity.tool,
+                        tool_call_id=str(getattr(activity, "call_id", "") or ""),
                         usage={"output_tokens": activity.output_tokens} if activity.output_tokens else {},
                         elapsed_s=(activity.duration_ms / 1000.0) if activity.duration_ms else 0.0,
                         raw={
@@ -674,9 +681,29 @@ class ZCodeRunner:
                     obj = json.loads(stripped)
                 except ValueError:
                     continue
-                parsed = parse_stream_event(obj)
+                parsed = parse_stream_event(obj, tool_call_names=tool_call_names)
                 if parsed is None:
                     continue
+                if parsed.kind == "tool":
+                    payload_kind = str((parsed.raw.get("payload") or {}).get("kind") or "")
+                    cid = parsed.tool_call_id
+                    if parsed.tool_name:
+                        if cid:
+                            tool_call_names[cid] = parsed.tool_name
+                            if payload_kind in ("scheduled", "started", "running", ""):
+                                active_tool_calls[cid] = parsed.tool_name
+                        if parsed.error_message or payload_kind in ("completed", "finished", "failed", "error"):
+                            if cid:
+                                active_tool_calls.pop(cid, None)
+                    elif parsed.error_message:
+                        if cid and cid in tool_call_names:
+                            parsed.tool_name = tool_call_names[cid]
+                            active_tool_calls.pop(cid, None)
+                        elif len(active_tool_calls) == 1:
+                            only_cid, only_name = next(iter(active_tool_calls.items()))
+                            parsed.tool_name = only_name
+                            parsed.tool_call_id = parsed.tool_call_id or only_cid
+                            active_tool_calls.pop(only_cid, None)
                 last_activity = clock.elapsed()
                 last_kind = parsed.kind
                 if parsed.kind == "model_step" and parsed.usage:

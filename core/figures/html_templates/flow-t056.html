@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>动力电池热失控多物理场耦合预警机制 · 控制系统框图</title>
+<style>
+  :root{
+    --canvas-bg:#ffffff;
+    --ink-primary:#1e293b;
+    --ink-muted:#64748b;
+    --wire-stroke:#475569;
+    --grid-line:#e2e8f0;
+    --c1:#1e4e79;
+    --c1-tint:#dbe8f4;
+    --c1-soft:#f0f5fa;
+    --c1-ink:#122d47;
+    --c2:#b45309;
+    --c2-tint:#fbe8cf;
+    --c2-soft:#fdf6ec;
+    --c2-ink:#6b3208;
+    --c3:#0f766e;
+    --c3-tint:#d3ece8;
+    --c3-soft:#eef8f6;
+    --c3-ink:#08403b;
+    --c4:#9f1239;
+    --c4-tint:#fadde3;
+    --c4-soft:#fdf1f3;
+    --c4-ink:#5c0a20;
+  }
+  html,body{margin:0;padding:0;background:var(--canvas-bg,#ffffff);}
+  .fig{
+    width:720px;height:385px;position:relative;overflow:hidden;box-sizing:border-box;
+    background:var(--canvas-bg,#ffffff);padding:12px;display:flex;flex-direction:column;gap:8px;
+    font-family:'Lexend','Microsoft YaHei','PingFang SC',sans-serif;
+    color:var(--ink-primary,#1e293b);
+  }
+  .fig *{box-sizing:border-box;}
+
+  /* ---------- Header ---------- */
+  .hdr{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex:0 0 auto;}
+  .hdr h1{margin:0;font-size:12.5px;font-weight:600;letter-spacing:.2px;color:var(--ink-primary,#1e293b);}
+  .hdr .sub{font-size:10.5px;color:var(--ink-muted,#64748b);font-weight:400;}
+  .tag{
+    font-size:9.5px;line-height:1;padding:3px 7px;border-radius:3px;
+    background:var(--c1-tint,#dbe8f4);color:var(--c1-ink,#122d47);
+    border:0.6px solid var(--c1,#1e4e79);white-space:nowrap;font-weight:600;
+  }
+
+  /* ---------- Flow row ---------- */
+  .flow{display:flex;align-items:stretch;gap:0;flex:0 0 auto;}
+  .block{
+    border:0.9px solid var(--wire-stroke,#475569);border-radius:4px;
+    background:var(--canvas-bg,#ffffff);
+    display:flex;flex-direction:column;justify-content:center;align-items:center;
+    padding:6px 5px;gap:3px;position:relative;
+  }
+  .block .bt{font-size:11px;font-weight:600;line-height:1.15;text-align:center;}
+  .block .bs{font-size:9.5px;color:var(--ink-muted,#64748b);line-height:1.15;text-align:center;}
+
+  .b-ref{width:66px;border-color:var(--c1,#1e4e79);background:var(--c1-soft,#f0f5fa);}
+  .b-pid{width:104px;border-width:1.4px;border-color:var(--c2,#b45309);background:var(--c2-soft,#fdf6ec);}
+  .b-act{width:70px;border-color:var(--c3,#0f766e);background:var(--c3-soft,#eef8f6);}
+  .b-plant{width:118px;border-color:var(--c4,#9f1239);background:var(--c4-soft,#fdf1f3);}
+  .b-out{width:56px;border-color:var(--wire-stroke,#475569);}
+
+  .arrow-col{
+    width:22px;flex:0 0 22px;display:flex;align-items:center;justify-content:center;
+  }
+  .arrow-col svg{display:block;}
+
+  .sum{
+    width:20px;height:20px;border-radius:50%;border:0.9px solid var(--wire-stroke,#475569);
+    background:var(--canvas-bg,#ffffff);position:relative;flex:0 0 20px;
+    align-self:center;display:flex;align-items:center;justify-content:center;
+    font-size:10px;color:var(--ink-primary,#1e293b);
+  }
+
+  /* signal labels under/above arrows */
+  .sig{
+    font-size:10px;color:var(--ink-muted,#64748b);font-style:italic;
+    font-family:'Times New Roman',Times,serif;
+  }
+
+  /* ---------- Divider ---------- */
+  .divider{
+    height:1px;background:var(--grid-line,#e2e8f0);flex:0 0 1px;
+    position:relative;margin:0 2px;
+  }
+
+  /* ---------- Lower band ---------- */
+  .lower{display:flex;gap:9px;flex:1 1 auto;min-height:0;}
+  .panel{
+    border:0.9px solid var(--grid-line,#e2e8f0);border-radius:4px;
+    padding:7px 8px;display:flex;flex-direction:column;gap:5px;min-height:0;
+    background:var(--canvas-bg,#ffffff);
+  }
+  .panel .pt{
+    font-size:10.5px;font-weight:600;color:var(--c1-ink,#122d47);
+    display:flex;align-items:center;gap:5px;
+  }
+  .panel .pt::before{
+    content:"";width:3px;height:9px;border-radius:1px;background:var(--c1,#1e4e79);
+  }
+  .p-left{flex:0 0 236px;}
+  .p-mid{flex:1 1 auto;}
+  .p-right{flex:0 0 150px;}
+
+  .eq{
+    font-family:'Times New Roman',Times,serif;font-size:11px;color:var(--ink-primary,#1e293b);
+    background:var(--c1-soft,#f0f5fa);border-left:2px solid var(--c1,#1e4e79);
+    padding:4px 6px;border-radius:2px;line-height:1.4;letter-spacing:.1px;
+  }
+  .eq i{font-style:italic;}
+  .eq b{font-weight:600;color:var(--c1-ink,#122d47);}
+  .eq .op{color:var(--ink-muted,#64748b);padding:0 1px;}
+
+  .note{font-size:9.5px;color:var(--ink-muted,#64748b);line-height:1.35;}
+
+  .chips{display:flex;flex-wrap:wrap;gap:4px;}
+  .chip{
+    font-size:9px;line-height:1;padding:3px 5px;border-radius:2.5px;
+    border:0.6px solid var(--wire-stroke,#475569);color:var(--ink-primary,#1e293b);
+    background:var(--canvas-bg,#ffffff);font-family:'Times New Roman',Times,serif;
+  }
+  .chip.c1{border-color:var(--c1,#1e4e79);background:var(--c1-tint,#dbe8f4);color:var(--c1-ink,#122d47);}
+  .chip.c2{border-color:var(--c2,#b45309);background:var(--c2-tint,#fbe8cf);color:var(--c2-ink,#6b3208);}
+  .chip.c3{border-color:var(--c3,#0f766e);background:var(--c3-tint,#d3ece8);color:var(--c3-ink,#08403b);}
+  .chip.c4{border-color:var(--c4,#9f1239);background:var(--c4-tint,#fadde3);color:var(--c4-ink,#5c0a20);}
+
+  /* ---------- Feedback row ---------- */
+  .fb{
+    height:24px;flex:0 0 24px;display:flex;align-items:center;gap:8px;
+    padding:0 2px;
+  }
+  .fb .fbtxt{
+    font-size:9.5px;color:var(--ink-muted,#64748b);white-space:nowrap;
+    font-weight:500;
+  }
+  .fb svg{display:block;flex:0 0 auto;}
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ===================== HEADER ===================== -->
+  <div class="hdr">
+    <div>
+      <h1 data-edit="card">动力电池热失控 · 多物理场耦合预警机制</h1>
+      <div class="sub">闭环反馈控制框图（阈值自适应 PID 调节）</div>
+    </div>
+    <div class="tag" data-edit="badge">Model–Mechanism · 闭环 PID</div>
+  </div>
+
+  <!-- ===================== FORWARD PATH ===================== -->
+  <div class="flow">
+
+    <!-- Reference -->
+    <div class="block b-ref" data-edit="card">
+      <div class="bt" style="color:var(--c1-ink,#122d47);">安全阈值</div>
+      <div class="bs"><i>θ</i><sub>ref</sub> = 55 °C</div>
+      <div class="bs"><i>T</i><sub>trig</sub> 判据</div>
+    </div>
+
+    <div class="arrow-col">
+      <svg viewBox="0 0 22 22" width="22" height="22" data-edit="illustration">
+        <defs>
+          <marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M0.6 0.9 L7.2 4 L0.6 7.1 Z" fill="var(--wire-stroke,#475569)"/>
+          </marker>
+        </defs>
+        <line x1="1" y1="11" x2="16" y2="11" stroke="var(--wire-stroke,#475569)" stroke-width="1"/>
+        <line x1="15" y1="11" x2="20" y2="11" stroke="var(--wire-stroke,#475569)" stroke-width="1" marker-end="url(#ah)"/>
+      </svg>
+    </div>
+
+    <!-- Summing junction -->
+    <div class="sum" data-edit="badge">Σ</div>
+
+    <div class="arrow-col">
+      <svg viewBox="0 0 22 22" width="22" height="22" data-edit="illustration">
+        <line x1="1" y1="11" x2="16" y2="11" stroke="var(--wire-stroke,#475569)" stroke-width="1"/>
+        <line x1="15" y1="11" x2="20" y2="11" stroke="var(--wire-stroke,#475569)" stroke-width="1" marker-end="url(#ah)"/>
+      </svg>
+    </div>
+
+    <!-- PID -->
+    <div class="block b-pid" data-edit="card">
+      <div class="bt" style="color:var(--c2-ink,#6b3208);">自适应 PID</div>
+      <div class="bs" style="font-family:'Times New Roman',Times,serif;font-size:11px;">
+        <i>u</i>(<i>t</i>) = <i>K</i><sub>p</sub><i>e</i> + <i>K</i><sub>i</sub>∫<i>e</i> + <i>K</i><sub>d</sub><i>ė</i>
+      </div>
+      <div class="bs">增益随 SOC / <i>S</i> 在线整定</div>
+    </div>
+
+    <div class="arrow-col">
+      <svg viewBox="0 0 22 22" width="22" height="22" data-edit="illustration">
+        <line x1="1" y1="11" x2="16" y2="11" stroke="var(--wire-stroke,#475569)" stroke-width="1"/>
+        <line x1="15" y1="11" x2="20" y2="11" stroke="var(--wire-stroke,#475569)" stroke-width="1" marker-end="url(#ah)"/>
+      </svg>
+    </div>
+
+    <!-- Actuator -->
+    <div class="block b-act" data-edit="card">
+      <div class="bt" style="color:var(--c3-ink,#08403b);">执行机构</div>
+      <div class="bs">液冷泵 / 泄压阀</div>
+      <div class="bs">电流 <i>I</i><sub>c</sub> 限幅</div>
+    </div>
+
+    <div class="arrow-col">
+      <svg viewBox="0 0 22 22" width="22" height="22" data-edit="illustration">
+        <line x1="1" y1="11" x2="16" y2="11" stroke="var(--wire-stroke,#475569)" stroke-width="1"/>
+        <line x1="15" y1="11" x2="20" y2="11" stroke="var(--wire-stroke,#475569)" stroke-width="1" marker-end="url(#ah)"/>
+        <line x1="11" y1="2" x2="11" y2="7" stroke="var(--c4,#9f1239)" stroke-width="0.9" stroke-dasharray="2 1.6"/>
+        <circle cx="11" cy="8.6" r="1.5" fill="var(--c4,#9f1239)"/>
+      </svg>
+    </div>
+
+    <!-- Plant: multi-physics -->
+    <div class="block b-plant" data-edit="card">
+      <div class="bt" style="color:var(--c4-ink,#5c0a20);">多物理场耦合体</div>
+      <div class="bs" style="font-family:'Times New Roman',Times,serif;font-size:11px;">
+        电–热–力 <i>G</i>(<i>s</i>)
+      </div>
+      <div class="bs">电芯内阻 · 产热 · 膨胀</div>
+    </div>
+
+    <div class="arrow-col">
+      <svg viewBox="0 0 22 22" width="22" height="22" data-edit="illustration">
+        <line x1="1" y1="11" x2="16" y2="11" stroke="var(--wire-stroke,#475569)" stroke-width="1"/>
+        <line x1="15" y1="11" x2="20" y2="11" stroke="var(--wire-stroke,#475569)" stroke-width="1" marker-end="url(#ah)"/>
+      </svg>
+    </div>
+
+    <!-- Output -->
+    <div class="block b-out" data-edit="card">
+      <div class="bt"><i>T</i>(<i>t</i>)</div>
+      <div class="bs">预警量</div>
+      <div class="bs"><i>V</i><sub>cell</sub> · <i>p</i></div>
+    </div>
+
+  </div>
+
+  <!-- ===================== DIVIDER ===================== -->
+  <div class="divider"></div>
+
+  <!-- ===================== LOWER BAND ===================== -->
+  <div class="lower">
+
+    <!-- LEFT: coupling model equations -->
+    <div class="panel p-left" data-edit="card">
+      <div class="pt">多物理场耦合模型</div>
+      <div class="eq" data-edit="formula">
+        <b>热源：</b> <i>Q</i><sub>gen</sub> = <i>I</i><sup>2</sup><i>R</i><sub>in</sub>(<i>T</i>, SOC) + <i>Q</i><sub>rxn</sub>
+      </div>
+      <div class="eq" data-edit="formula">
+        <b>热平衡：</b> <i>ρc</i><sub>p</sub> ∂<i>T</i>/∂<i>t</i> = ∇·(<i>k</i>∇<i>T</i>) + <i>Q</i><sub>gen</sub> − <i>hA</i>(<i>T</i>−<i>T</i><sub>a</sub>)
+      </div>
+      <div class="eq" data-edit="formula">
+        <b>力–热耦合：</b> <i>σ</i> = <i>E</i>(<i>ε</i> − <i>α</i><sub>T</sub>Δ<i>T</i>) − <i>κ</i>Δ<i>p</i>
+      </div>
+      <div class="note">温度梯度 ∇<i>T</i> 与内阻 <i>R</i><sub>in</sub> 双向反馈，形成正热反馈失稳通道。</div>
+    </div>
+
+    <!-- MIDDLE: PID tuning & mini chart -->
+    <div class="panel p-mid" data-edit="card">
+      <div class="pt">增益整定与温度响应</div>
+
+      <div style="display:flex;gap:8px;align-items:flex-start;">
+        <!-- mini micro-chart -->
+        <svg viewBox="0 0 150 66" width="150" height="66" data-edit="illustration" style="flex:0 0 150px;">
+          <defs>
+            <linearGradient id="bandGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="var(--c4,#9f1239)" stop-opacity="0.14"/>
+              <stop offset="100%" stop-color="var(--c4,#9f1239)" stop-opacity="0.01"/>
+            </linearGradient>
+          </defs>
+          <!-- grid -->
+          <g stroke="var(--grid-line,#e2e8f0)" stroke-width="0.6">
+            <line x1="18" y1="14" x2="146" y2="14"/>
+            <line x1="18" y1="30" x2="146" y2="30"/>
+            <line x1="18" y1="46" x2="146" y2="46"/>
+            <line x1="18" y1="60" x2="146" y2="60"/>
+          </g>
+          <!-- axes -->
+          <line x1="18" y1="8" x2="18" y2="61" stroke="var(--wire-stroke,#475569)" stroke-width="0.8"/>
+          <line x1="18" y1="60" x2="146" y2="60" stroke="var(--wire-stroke,#475569)" stroke-width="0.8"/>
+          <!-- threshold band -->
+          <rect x="18" y="12" width="128" height="7" fill="url(#bandGrad)"/>
+          <line x1="18" y1="15.5" x2="146" y2="15.5" stroke="var(--c4,#9f1239)" stroke-width="0.8" stroke-dasharray="3 2"/>
+          <text x="140" y="11" font-size="6.4" fill="var(--c4-ink,#5c0a20)" text-anchor="end">T_trig</text>
+          <!-- temperature curve rising -->
+          <path d="M18,52 C34,50 44,47 56,43 C68,39 76,36 88,31 C100,26 110,21 124,17 L146,13"
+                fill="none" stroke="var(--c2,#b45309)" stroke-width="1.5" stroke-linecap="round"/>
+          <!-- controlled curve with PID suppression -->
+          <path d="M18,52 C34,51 46,48 58,45 C70,42 78,41 90,40 C102,39 112,39.5 124,39 L146,38"
+                fill="none" stroke="var(--c3,#0f766e)" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="4 2"/>
+          <!-- markers -->
+          <circle cx="124" cy="17" r="1.6" fill="var(--c2,#b45309)"/>
+          <circle cx="124" cy="39" r="1.6" fill="var(--c3,#0f766e)"/>
+          <!-- labels -->
+          <text x="20" y="9" font-size="6.4" fill="var(--ink-muted,#64748b)">T / °C</text>
+          <text x="146" y="65" font-size="6.4" fill="var(--ink-muted,#64748b)" text-anchor="end">t / s</text>
+        </svg>
+
+        <div style="display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 auto;">
+          <div class="chips">
+            <span class="chip c2" data-edit="badge">K<sub>p</sub> ↑ 快响应</span>
+            <span class="chip c3" data-edit="badge">K<sub>i</sub> 消静差</span>
+            <span class="chip c1" data-edit="badge">K<sub>d</sub> 抑超调</span>
+            <span class="chip c4" data-edit="badge">S 值触发降额</span>
+          </div>
+          <div class="note" style="line-height:1.3;">
+            当升温速率 d<i>T</i>/d<i>t</i> &gt; 1 °C·s<sup>−1</sup> 时，自适应律升高 <i>K</i><sub>p</sub> 并施加电流限幅，抑制热失控蔓延。
+          </div>
+          <div class="eq" style="font-size:10px;padding:3px 5px;" data-edit="formula">
+            自适应律： <i>K</i><sub>p</sub>(<i>k</i>) = <i>K</i><sub>p0</sub>·[ 1 + <i>β</i>·<i>ė</i>(<i>k</i>) ]
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: warning index -->
+    <div class="panel p-right" data-edit="card">
+      <div class="pt">预警判据</div>
+      <div class="chips" style="flex-direction:column;">
+        <span class="chip c1" data-edit="badge">Ⅰ 级：ΔT &gt; 8 K</span>
+        <span class="chip c2" data-edit="badge" data-edit="badge">Ⅱ 级：dT/dt &gt; 0.8</span>
+        <span class="chip c4" data-edit="badge">Ⅲ 级：V 骤降 + 气胀</span>
+      </div>
+      <div class="note" style="margin-top:2px;">
+        多源信号融合 → 输出预警置信度 <i>η</i> ∈ [0,1]。
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ===================== FEEDBACK ROW ===================== -->
+  <div class="fb">
+    <svg viewBox="0 0 34 18" width="34" height="18" data-edit="illustration">
+      <defs>
+        <marker id="fbh" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M0.6 0.9 L7.2 4 L0.6 7.1 Z" fill="var(--wire-stroke,#475569)"/>
+        </marker>
+      </defs>
+      <polyline points="30,4 6,4 6,14 26,14" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+      <line x1="26" y1="14" x2="31" y2="14" stroke="var(--wire-stroke,#475569)" stroke-width="0.9" marker-end="url(#fbh)"/>
+    </svg>
+    <div class="fbtxt">负反馈回路：传感器 <i>H</i>(<i>s</i>) 采集 <i>T</i>、<i>V</i><sub>cell</sub>、<i>p</i> → 加权测量值 <i>y</i><sub>m</sub> 返回比较环节 Σ，实时修正偏差 <i>e</i>(<i>t</i>)</div>
+  </div>
+
+</div>
+</body>
+</html>

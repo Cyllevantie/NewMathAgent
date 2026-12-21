@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "description": "Extensible Layer-3 paper-level visual language (House Style) presets. One paper locks 1 consistent House Style + 1 Palette while varying topology per figure.",
+  "default_style_id": "editorial_dashed_serif",
+  "styles": [
+    {
+      "id": "editorial_dashed_serif",
+      "name": "白纸虚线编辑部风",
+      "short_tag": "白纸虚线 · 衬线",
+      "summary": "纯白纸面 + 1px 细虚线分区 + 斜体下划线衬线区标 + 淡彩细框堆叠模块 + 内嵌精排公式与微缩矩阵/曲线。",
+      "recommended_min_drawings": 22,
+      "max_blank_bottom_ratio": 0.22,
+      "visual_spec": [
+        "PAPER GROUND: Pure crisp white (#FFFFFF) canvas with generous open breathing room; NEVER fill the whole canvas with dark headers, heavy Bento cards, or dark footer ribbons.",
+        "ZONE DIVIDERS: Separate major conceptual zones ONLY with thin 1px dashed neutral borders (`1px dashed #94A3B8`, subtle 6px radius, transparent/white fill) — NEVER solid tinted wrapper cards.",
+        "ZONE HEADERS: Typeset zone titles in bold italic serif with a thin colored underline (`font-family: 'Roboto Serif', Georgia, serif; font-style: italic; font-weight: 700; border-bottom: 1.5px solid var(--c1)`), zero pill badges or numbered solid tabs.",
+        "MODULES & STACKS: Render internal blocks as compact light-tinted rectangles (`background: var(--cN-soft)` or `#FFFFFF`, crisp `0.9px solid var(--cN)`, subtle `4px` radius); use offset stacked layers (`3-5` shifted thin rects) for multi-head/multi-stage/parallel modules.",
+        "MICRO-VISUALS: Embed authentic inline `<svg>` mini-diagrams (small matrix grids, decay/convergence curves, tiny node-arc graphs, compact 2-column parameter tables, stacked fractions) directly on the white paper.",
+        "CONNECTORS: Crisp thin `#334155` or `var(--cN-ink)` orthogonal/curved arrows (`1.1-1.3px`) with small clean arrowheads and mathematical variable labels placed directly next to paths."
+      ]
+    },
+    {
+      "id": "minimal_ink_hairline",
+      "name": "顶刊极简墨线建筑风",
+      "short_tag": "极简墨线 · 建筑",
+      "summary": "极致克制黑白灰骨架 + 0.8px 直角/微圆角细线 + 单点主色高亮核心枢纽 + 极简微缩定量条。",
+      "recommended_min_drawings": 18,
+      "max_blank_bottom_ratio": 0.22,
+      "visual_spec": [
+        "RESTRAINT FIRST: Pure white paper (#FFFFFF), predominantly deep slate ink (`#1E293B`) and crisp hairlines (`0.8-1px solid #CBD5E1` / `#475569`) with sharp `2-3px` corners.",
+        "FOCAL ACCENT ONLY: Keep >=75% of containers pure white with hairline outlines; reserve filled `var(--c1-tint)` / bold `1.6px solid var(--c1)` STRICTLY for the 1-2 decisive bottlenecks, objective cores, or primary outputs.",
+        "ZERO CHROME: Strictly NO numbered square badges, NO dark navy header banners, NO decorative icons inside rounded squares, NO drop shadows, NO gradients.",
+        "MICRO-EVIDENCE: Optionally anchor a compact hairline sparkline, step profile, or 3-row metric strip along the right/bottom edge with crisp tabular numerals."
+      ]
+    },
+    {
+      "id": "borderless_ribbon_flow",
+      "name": "无框浅色带叙事流",
+      "short_tag": "开放画布 · 浅色带",
+      "summary": "开放式无框画布 + 极淡横向/纵向阶段色带 + 清晰物理量主轴箭头 + 开放式图文节点。",
+      "recommended_min_drawings": 20,
+      "max_blank_bottom_ratio": 0.22,
+      "visual_spec": [
+        "BORDERLESS ZONES: Eliminate outer box borders around stages; define 3-4 reading lanes purely via whisper-soft background bands (`var(--cN-soft)` at 45-65% lightness) separated by clean white gutters or 0.75px hairline rules.",
+        "OPEN FLOW SPINE: Drive the eye along one unmistakable horizontal or vertical spine with weighted vector flow arrows carrying explicit physical/mathematical transition labels.",
+        "DE-BOXED ELEMENTS: Place inline `<svg>` domain schematics, equations, and concise 2-line annotations directly inside the open bands with minimal sub-boxing (never >1 level of box nesting)."
+      ]
+    },
+    {
+      "id": "technical_cutaway_line",
+      "name": "工程机理剖切线稿风",
+      "short_tag": "机理线稿 · 剖切",
+      "summary": "精密矢量几何/装置剖面主体 + 细引线标注 + 精准数学公式推演，极低色块占比。",
+      "recommended_min_drawings": 28,
+      "max_blank_bottom_ratio": 0.22,
+      "visual_spec": [
+        "SCHEMATIC HERO: Allocate >=50% of canvas area to crisp bespoke inline `<svg>` geometric/physical/spatial diagrams (coordinate frames, vector forces, routing zones, cross-sections, or zoomed insets) with double-line engineering precision.",
+        "LEADER CALLOUTS: Annotate key features via thin angled leader lines (`0.85px`) terminating in tiny hollow/solid dots rather than enclosing every label in a colored box.",
+        "COMPACT EQUATION RAIL: Group governing equations and boundary conditions cleanly along a quiet white side or bottom rail with italic serif math and thin horizontal divider rules."
+      ]
+    },
+    {
+      "id": "structured_microchart_grid",
+      "name": "结构化微图定量画报风",
+      "short_tag": "微图画报 · 定量",
+      "summary": "轻质对齐分栏 + 严禁重页眉页脚与多层套娃 + 以内嵌定量小图/热力块替代大段文字。",
+      "recommended_min_drawings": 26,
+      "max_blank_bottom_ratio": 0.20,
+      "visual_spec": [
+        "LIGHT ALIGNED GRID: Use clean asymmetric grid tracks with thin `1px solid #CBD5E1` panel borders (max 1 nesting level — NEVER boxes inside boxes inside boxes).",
+        "NO HEAVY BANNERS: Strictly forbid dark full-width header/footer bars and bulky corner icon tiles; use understated top accent rules (`2px solid var(--cN)`) and crisp typographic hierarchy.",
+        "QUANTITATIVE MICRO-VISUALS: Replace prose bullets with compact inline `<svg>` evidence (mini grouped bars, sensitivity tornado strips, small heat cells, convergence curves) grounded strictly in verified paper numbers."
+      ]
+    },
+    {
+      "id": "monochrome_print_classic",
+      "name": "经典黑白印刷出版风",
+      "short_tag": "黑白印刷 · 经典",
+      "summary": "高对比灰度与细线纹理编码（实线/虚线/斜纹），兼容黑白期刊与打印审稿零信息损失。",
+      "recommended_min_drawings": 20,
+      "max_blank_bottom_ratio": 0.22,
+      "visual_spec": [
+        "PRINT-SAFE MONOCHROME: Construct hierarchy purely from pure white (#FFFFFF), pale paper gray (#F8FAFC / #F1F5F9), slate rules (#475569), deep ink (#0F172A), and SVG hatching/dash patterns (with optional restrained `var(--c1)` accent).",
+        "LINE & PATTERN ENCODING: Distinguish entity classes via stroke weight (`0.8px` vs `1.6px`), dash patterns (`solid`, `4,2`, `2,2`), and subtle diagonal hatch patterns rather than bright multi-color fills.",
+        "CLASSICAL TYPOGRAPHY: Pair crisp serif math/headings with clean sans micro-labels, zero drop shadows, zero rounded pill chrome."
+      ]
+    }
+  ]
+}

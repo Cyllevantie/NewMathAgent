@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>水质风险评价流程图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 932px;
+    height: 564px;
+    display: grid;
+    grid-template-columns: 234px 380px 318px;
+    grid-template-rows: 11px 42px 19px 104px 44px 116px 49px 136px 43px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Noto Sans SC", "Microsoft YaHei", "SimHei", sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .banner {
+    font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    grid-column: 2 / 3;
+    grid-row: 2 / 3;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c2, #042463);
+    border-radius: 3px;
+    color: #ffffff;
+    font-size: 25.4px;
+    font-weight: 700;
+    letter-spacing: 0;
+    white-space: nowrap;
+    padding-bottom: 4px;
+  }
+  .band { display: grid; grid-column: 1 / 4; }
+
+  /* ---------- row 1 : y 72..176 ---------- */
+  .r1 {
+    grid-row: 4 / 5;
+    grid-template-columns: 22px 114px 18px 202px 30px 170px 25px 141px 31px 137px 42px;
+    grid-template-rows: 3px 2px 4px 85px 1px 2px 2px 5px;
+  }
+  .r1 .lbl { grid-area: 1 / 2 / 9 / 3; }
+  .r1 .b2  { grid-area: 2 / 4 / 6 / 5; }
+  .r1 .b3  { grid-area: 3 / 6 / 5 / 7; }
+  .r1 .b4  { grid-area: 3 / 8 / 6 / 9; }
+  .r1 .b5  { grid-area: 4 / 10 / 7 / 11; }
+
+  /* ---------- row 2 : y 220..336 ---------- */
+  .r2 {
+    grid-row: 6 / 7;
+    grid-template-columns: 22px 96px 29px 137px 30px 181px 29px 136px 30px 184px 58px;
+    grid-template-rows: 1px 1px 3px 1px 2px 91px 3px 3px 9px 2px;
+  }
+  .r2 .lbl { grid-area: 2 / 2 / 9 / 3; }
+  .r2 .b1  { grid-area: 6 / 4 / 7 / 5; }
+  .r2 .b2  { grid-area: 4 / 6 / 8 / 7; }
+  .r2 .b3  { grid-area: 5 / 8 / 8 / 9; }
+  .r2 .b4  { grid-area: 3 / 10 / 10 / 11; }
+
+  /* ---------- row 3 : y 385..521 ---------- */
+  .r3 {
+    grid-row: 8 / 9;
+    grid-template-columns: 23px 80px 22px 126px 17px 129px 17px 140px 35px 133px 30px 137px 43px;
+    grid-template-rows: 2px 7px 2px 102px 9px 12px 2px;
+  }
+  .r3 .lbl { grid-area: 2 / 2 / 5 / 3; }
+  .r3 .b1  { grid-area: 4 / 4 / 6 / 5; }
+  .r3 .b2  { grid-area: 4 / 6 / 6 / 7; }
+  .r3 .b3  { grid-area: 4 / 8 / 6 / 9; }
+  .r3 .b4  { grid-area: 4 / 10 / 6 / 11; }
+  .r3 .b5  { grid-area: 3 / 12 / 7 / 13; }
+
+  /* ---------- shared node styles ---------- */
+  .box {
+    display: flex; flex-direction: column;
+    font-weight: 600;
+    align-items: center; justify-content: center;
+    text-align: center;
+    background: var(--c1-tint, #E3EFD7);
+    border: 1.6px solid var(--c1, #9DB48A);
+    border-radius: 6px;
+    padding: 0 2px;
+    white-space: nowrap;
+  }
+  .box .ln { display: block; white-space: nowrap; }
+  .lbl {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+    background: var(--c1-tint, #E3EFD7);
+    border: 1.6px solid var(--c1, #9DB48A);
+    border-radius: 6px;
+    font-weight: 700;
+  }
+  .lbl .ln { display: block; white-space: nowrap; }
+
+  .r1 .lbl {
+    justify-content: flex-start;
+    padding-top: 3px;
+    padding-left: 5px;
+    line-height: 33px;
+    font-size: 17px;
+    color: var(--c1-ink, #3F5B27);
+  }
+  .r1 .b2, .r1 .b3 { font-size: 15.2px; line-height: 28px; }
+  .r1 .b2 { padding-top: 0; padding-left: 3px; transform: translateY(-2px); }
+  .r1 .b2 .math { font-size: 15.6px; }
+  .r1 .b3 { transform: translateY(-3.5px); }
+  .r1 .b4 { font-size: 15px; line-height: 26px; }
+
+  .r1 .b5, .r2 .b1, .r2 .b2, .r2 .b3, .r2 .b4, .r3 .b1, .r3 .b2, .r3 .b3, .r3 .b4, .r3 .b5 {
+    background: var(--c1-tint, #E3EFD7); border-color: var(--c1, #9DB48A);
+  }
+  .r1 .b5 {
+    background: var(--c2-tint, #DFEAF6); border-color: var(--c2, #7F93AE);
+    color: var(--c2-ink, #10244E);
+    font-size: 16.5px; line-height: 28px;
+  }
+  .r1 .b5 .slot { transform: translateY(3.5px); }
+
+  .r2 .lbl {
+    background: var(--c3-tint, #FEF0C9); border-color: var(--c3, #C9B273);
+    font-size: 18.5px; line-height: 26px;
+    color: var(--c3-ink, #A56E1A);
+    padding-left: 3px;
+  }
+  .r2 .b1, .r2 .b2, .r2 .b3, .r2 .b4 {
+    background: var(--c3-tint, #FEF0C9); border-color: var(--c3, #C9B273);
+    font-size: 16.8px;
+  }
+  .r2 .b1 { line-height: 28px; font-size: 16.7px; }
+  .r2 .b1 .slot { transform: translateY(-4px); }
+  .r2 .b2 { line-height: 28.5px; font-size: 16.4px; padding-right: 3px; }
+  .r2 .b2 .math { font-size: 15.9px; }
+  .r2 .b2 .l3 { font-size: 15.7px; }
+  .r2 .b3 { line-height: 28px; padding-left: 7px; }
+  .r2 .b3 .slot { transform: translateY(-4px); }
+  .r2 .b4 { line-height: 25px; padding-right: 5px; }
+  .r2 .b4 .slot { transform: translateY(1px); }
+  .r2 .b4 .math { font-size: 16.4px; }
+  .r2 .b4 .arr { margin-right: 9px; }
+  .r2 .b4 .m2 { margin-left: 2px; font-size: 16.6px; }
+
+  .r3 .lbl {
+    background: var(--c4-tint, #E9E3F1); border-color: var(--c4, #A697B5);
+    font-size: 20px; line-height: 31px;
+    color: var(--c4-ink, #401F5D);
+  }
+  .r3 .lbl .slot { transform: translateY(-3px); }
+  .r3 .b1, .r3 .b2, .r3 .b3, .r3 .b4, .r3 .b5 {
+    background: var(--c4-tint, #E9E3F1); border-color: var(--c4, #A697B5);
+    font-size: 16.5px;
+  }
+  .r3 .b1 { line-height: 29px; padding-right: 4px; font-size: 16.8px; }
+  .r3 .b1 .ls { letter-spacing: 0.6px; }
+  .r3 .b4 .l2 { position: relative; left: -2.5px; }
+  .r3 .b5 .l2 { position: relative; left: -1.5px; }
+  .r3 .b2 { line-height: 29.5px; transform: translateY(1px); padding-right: 2px; }
+  .r3 .b2 .arr { margin-right: 4px; }
+  .r3 .b2 .excel { font-family: "Times New Roman", serif; font-size: 19px; }
+  .r3 .b3 { line-height: 28px; padding-right: 5px; font-size: 16.8px; }
+  .r3 .b4 { line-height: 28.2px; transform: translateY(0.5px); font-size: 16.8px; }
+  .r3 .b5 { line-height: 27.5px; padding-right: 3px; font-size: 16.8px; }
+  .r3 .b5 .slot { transform: translateY(1px); }
+
+  .fig .katex { font-size: 1em; }
+  .wires { position: absolute; left: 0; top: 0; width: 932px; height: 564px; pointer-events: none; }
+
+  /* semantic palette bindings */
+  .r1 .box { color: var(--c1-ink, #3F5B27); }
+  .r1 .b5 { color: var(--c2-ink, #10244E); }
+  .r2 .box { color: var(--c3-ink, #A56E1A); }
+  .r3 .box { color: var(--c4-ink, #401F5D); }
+  .r1 .lbl { background: var(--c1-tint, #E3EFD7); border-color: var(--c1, #9DB48A); color: var(--c1-ink, #3F5B27); }
+  .r2 .lbl { background: var(--c3-tint, #FEF0C9); border-color: var(--c3, #C9B273); color: var(--c3-ink, #A56E1A); }
+  .r3 .lbl { background: var(--c4-tint, #E9E3F1); border-color: var(--c4, #A697B5); color: var(--c4-ink, #401F5D); }
+  .r1 .b5 { background: var(--c2-tint, #DFEAF6); border-color: var(--c2, #7F93AE); color: var(--c2-ink, #10244E); }
+  .r2 .b4 { background: var(--c3-tint, #FEF0C9); border-color: var(--c3, #C9B273); color: var(--c3-ink, #A56E1A); }
+  .r3 .b5 { background: var(--c4-tint, #E9E3F1); border-color: var(--c4, #A697B5); color: var(--c4-ink, #401F5D); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00245" data-source-fig="fig_00245" data-width="932" data-height="564" data-category="flowchart">
+  <div class="banner" data-slot="s01"><span class="slot" spellcheck="false">问题四：水质风险评价流程图</span></div>
+
+  <!-- Row 1 -->
+  <div class="band r1">
+    <div class="lbl" data-slot="s02"><span class="slot" spellcheck="false"><span class="ln">小时级→日级</span><span class="ln">聚合</span></span></div>
+    <div class="box b2" data-slot="s03" data-edit="card">
+      <span class="slot" spellcheck="false"><span class="ln">每小时：计算超标幅度</span></span>
+      <span class="ln math">\( \eta = (NTU - 1)/1 \times 100\% \)</span>
+    </div>
+    <div class="box b3" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">每天：统计超标小时数</span><span class="ln">（持续时长）</span></span></div>
+    <div class="box b4" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">每天: 平均超标幅度</span></span></div>
+    <div class="box b5" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">双维输入</span><span class="ln">模糊综合评价</span></span></div>
+  </div>
+
+  <!-- Row 2 -->
+  <div class="band r2">
+    <div class="lbl" data-slot="s07"><span class="slot" spellcheck="false">模糊评价</span></div>
+    <div class="box b1" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">梯形隶属度函数</span><span class="ln">（4级）</span></span></div>
+    <div class="box b2" data-slot="s09" data-edit="card">
+      <span class="ln" spellcheck="false">组合赋权</span>
+      <span class="ln"><span class="math">\( \lambda \cdot \mathrm{AHP} + (1 - \lambda) \cdot \)</span><span class="slot" spellcheck="false">熵权</span></span>
+      <span class="ln l3">（<span class="math">\( \lambda \)</span> <span class="slot" spellcheck="false">取 0.5 或博弈论求解</span>）</span>
+    </div>
+    <div class="box b3" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">min算子合成</span><span class="ln">（保守原则）</span></span></div>
+    <div class="box b4" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">一票否决规则</span><span class="ln"><span class="math">\( \mathrm{NTU} > 1.5 \)</span> 或</span><span class="ln">连续超标<span class="math m2">\( \ge 8\mathrm{h} \)</span></span><span class="ln"><span class="arr">→</span>直接高风险</span></span></div>
+  </div>
+
+  <!-- Row 3 -->
+  <div class="band r3">
+    <div class="lbl" data-slot="s12"><span class="slot" spellcheck="false"><span class="ln">输出</span><span class="ln">与分析</span></span></div>
+    <div class="box b1" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false"><span class="ln ls">1−3月各等级</span><span class="ln">天数占比</span></span></div>
+    <div class="box b2" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">3月份每日分类</span><span class="ln"><span class="arr">→</span><span class="excel">Excel</span></span></span></div>
+    <div class="box b3" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">马尔可夫转移</span><span class="ln">概率矩阵</span><span class="ln">→ 风险演化规律</span></span></div>
+    <div class="box b4" data-slot="s16" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">风险归因分析</span><span class="ln l2">与原水水质</span><span class="ln">波动关联</span></span></div>
+    <div class="box b5" data-slot="s17" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">常识性校验</span><span class="ln l2">原水越差/暴雨</span><span class="ln">标注日期应</span><span class="ln">中高风险</span></span></div>
+  </div>
+
+  <!-- SVG wire / frame layer -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 932 564" xmlns="http://www.w3.org/2000/svg">
+    <!-- outer dashed frame -->
+    <rect x="11" y="12" width="909" height="540" rx="16" fill="none" stroke="var(--c2, #2B3A55)" stroke-width="1.8" stroke-dasharray="7.5 4"/>
+    <g fill="none" stroke="var(--c2, #2B3A55)" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- row 1 arrows -->
+      <path d="M356 121.5 H375"/>
+      <path d="M556 121.5 H569.5"/>
+      <path d="M722 122.5 H742"/>
+      <!-- row1 -> row2 route -->
+      <path d="M820.5 169 V197 H221 V217"/>
+      <!-- row 2 arrows -->
+      <path d="M285 273 H303"/>
+      <path d="M495 273 H514"/>
+      <path d="M660 273 H680"/>
+      <!-- row2 -> row3 route -->
+      <path d="M782.5 334 V363 H199.5 V385"/>
+      <path d="M332 363 V385"/>
+      <path d="M484 363 V385"/>
+      <path d="M656 363 V385"/>
+    </g>
+    <g fill="var(--c2, #2B3A55)" stroke="none">
+      <!-- row 1 arrowheads -->
+      <polygon points="374.5,116 385.5,121.5 374.5,127"/>
+      <polygon points="569,116 580,121.5 569,127"/>
+      <polygon points="741,117 752,122.5 741,128"/>
+      <!-- down into 梯形隶属度函数 -->
+      <polygon points="215.5,216.5 226.5,216.5 221,227.5"/>
+      <!-- row 2 arrowheads -->
+      <polygon points="302,268 313,273 302,278"/>
+      <polygon points="513,268 524,273 513,278"/>
+      <polygon points="679,268 690,273 679,278"/>
+      <!-- down into row 3 -->
+      <polygon points="194,385 205,385 199.5,396"/>
+      <polygon points="326.5,385 337.5,385 332,396"/>
+      <polygon points="478.5,385 489.5,385 484,396"/>
+      <polygon points="650.5,385 661.5,385 656,396"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

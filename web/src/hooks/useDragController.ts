@@ -1,6 +1,7 @@
 /* Unified pointer drag controller for figure/atlas cards, reorderable/tearable tabs, nav items, and minimized chips. */
 
 import { useEffect, useRef, useState } from "react";
+import { useFigureStudio } from "../state/FigureStudioContext";
 import { useStudio } from "../state/StudioContext";
 import type { AsideTabId, DetachablePanelId, DragItem, NavItemId, PaletteId } from "../types/studio";
 
@@ -42,8 +43,11 @@ function clampGhostPos(cx: number, cy: number, padY: number): { x: number; y: nu
 
 export function useDragController(): DragGhostState {
   const studio = useStudio();
+  const figStudio = useFigureStudio();
   const studioRef = useRef(studio);
   studioRef.current = studio;
+  const figStudioRef = useRef(figStudio);
+  figStudioRef.current = figStudio;
   const [ghost, setGhost] = useState<DragGhostState>({ visible: false, tag: "", x: 0, y: 0, item: null });
 
   useEffect(() => {
@@ -214,11 +218,14 @@ export function useDragController(): DragGhostState {
         const item: DragItem = {
           kind: (cardEl.getAttribute("data-drag-kind") as "atlas" | "figure") || "figure",
           id: cardEl.getAttribute("data-drag-id") || "",
-          tplId: cardEl.getAttribute("data-drag-tpl") || "roadmap-pipeline",
+          tplId: cardEl.getAttribute("data-drag-tpl") || "flow-t001",
           palette: (cardEl.getAttribute("data-drag-pal") as PaletteId) || studioRef.current.atlasPalette,
           title: cardEl.getAttribute("data-drag-title") || "未命名图片",
           file: cardEl.getAttribute("data-drag-file") || "",
           previewUrl: cardEl.getAttribute("data-drag-preview") || undefined,
+          atlasKind: (cardEl.getAttribute("data-atlas-kind") as "flowchart" | "chart" | null) || undefined,
+          artistId: cardEl.getAttribute("data-drag-artist") || undefined,
+          artistLabel: cardEl.getAttribute("data-drag-artist-label") || undefined,
         };
         const sx = e.clientX;
         const sy = e.clientY;
@@ -376,6 +383,12 @@ export function useDragController(): DragGhostState {
         springTargetKey = "";
       }
 
+      const wbNavTarget = under.closest("[data-drop-figure-workbench]");
+      if (wbNavTarget) {
+        wbNavTarget.classList.add("spring-hover-target");
+        return;
+      }
+
       const figTarget = under.closest("[data-drop-figure-id]");
       if (figTarget && imgDrag.item.kind === "atlas") {
         figTarget.classList.add("drop-redraw-over");
@@ -449,6 +462,24 @@ export function useDragController(): DragGhostState {
 
       const under = document.elementFromPoint(e.clientX, e.clientY);
       if (!under) return;
+
+      const wbNavDrop = under.closest("[data-drop-figure-workbench]");
+      if (wbNavDrop) {
+        if (item.kind === "figure") {
+          const aw = studioRef.current.activeWork;
+          const fig = aw.figures.find((f) => f.id === item.id);
+          if (fig) void figStudioRef.current.openWorkFigureInWorkbench(aw.id, fig);
+        } else if (item.kind === "atlas") {
+          if (item.atlasKind === "chart") {
+            const ch = figStudioRef.current.charts.find((c) => c.id === item.id);
+            if (ch) figStudioRef.current.openDataChartInWorkbench(ch);
+          } else {
+            const tpl = figStudioRef.current.flowcharts.find((t) => t.id === item.id);
+            if (tpl) figStudioRef.current.openFlowchartInWorkbench(tpl);
+          }
+        }
+        return;
+      }
 
       const figTarget = under.closest("[data-drop-figure-id]") as HTMLElement | null;
       if (figTarget && item.kind === "atlas") {

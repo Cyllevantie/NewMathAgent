@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>城市轨道交通客流演化与行车间隔优化 · 系统结构图</title>
+<style>
+  :root{
+    --canvas-bg:#ffffff;
+    --ink-primary:#1e293b;
+    --ink-muted:#64748b;
+    --wire-stroke:#475569;
+    --grid-line:#e2e8f0;
+
+    --c1:#1e4e79;       --c1-tint:#dbe8f4;   --c1-soft:#f0f5fa;  --c1-ink:#122d47;
+    --c2:#0f766e;       --c2-tint:#d7edea;   --c2-soft:#eef8f6;  --c2-ink:#0a4a45;
+    --c3:#b45309;       --c3-tint:#fbe6cf;   --c3-soft:#fdf5ec;  --c3-ink:#7a3706;
+    --c4:#6d28d9;       --c4-tint:#e6dcf8;   --c4-soft:#f4effd;  --c4-ink:#42178c;
+  }
+  html,body{margin:0;padding:0;background:var(--canvas-bg,#ffffff);}
+  body{
+    display:flex;justify-content:center;align-items:flex-start;
+    font-family:'Lexend','Microsoft YaHei','PingFang SC',sans-serif;
+    color:var(--ink-primary,#1e293b);
+  }
+  .fig{
+    width:720px;height:499px;position:relative;overflow:hidden;box-sizing:border-box;
+    background:var(--canvas-bg,#ffffff);padding:12px;
+    display:flex;flex-direction:column;gap:8px;
+  }
+  .fig *{box-sizing:border-box;}
+
+  /* ---------- header ---------- */
+  .hdr{display:flex;align-items:baseline;justify-content:space-between;gap:10px;height:34px;flex:0 0 34px;}
+  .hdr h1{font-size:13px;font-weight:700;letter-spacing:.2px;margin:0;color:var(--c1-ink,#122d47);}
+  .hdr .sub{font-size:10.5px;color:var(--ink-muted,#64748b);white-space:nowrap;}
+  .hdr .sub b{color:var(--c1,#1e4e79);font-weight:600;}
+
+  /* ---------- stage ---------- */
+  .stage{display:flex;flex-direction:column;gap:8px;flex:1 1 auto;min-height:0;}
+
+  .row{display:flex;gap:8px;align-items:stretch;min-height:0;}
+
+  .arrow-col{
+    flex:0 0 22px;display:flex;align-items:center;justify-content:center;
+  }
+  .arrow-row{
+    height:20px;flex:0 0 20px;display:flex;align-items:center;justify-content:center;
+  }
+
+  /* ---------- generic card ---------- */
+  .card{
+    border:0.9px solid var(--grid-line,#e2e8f0);
+    border-radius:7px;
+    background:var(--canvas-bg,#ffffff);
+    display:flex;flex-direction:column;
+    padding:7px 9px;gap:5px;min-width:0;
+  }
+  .card.zone{
+    border-style:dashed;
+    background:var(--c1-soft,#f0f5fa);
+    border-color:var(--c1-tint,#dbe8f4);
+  }
+  .card.zone.c2{background:var(--c2-soft,#eef8f6);border-color:var(--c2-tint,#d7edea);}
+  .card.zone.c3{background:var(--c3-soft,#fdf5ec);border-color:var(--c3-tint,#fbe6cf);}
+  .card.zone.c4{background:var(--c4-soft,#f4effd);border-color:var(--c4-tint,#e6dcf8);}
+
+  .zone-label{
+    font-size:10px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;
+    color:var(--ink-muted,#64748b);display:flex;align-items:center;gap:5px;
+  }
+  .zone-label .dot{width:6px;height:6px;border-radius:2px;display:inline-block;}
+
+  .card h3{
+    margin:0;font-size:11.5px;font-weight:700;line-height:1.25;
+    color:var(--ink-primary,#1e293b);
+  }
+  .card .desc{font-size:10.5px;line-height:1.35;color:var(--ink-muted,#64748b);}
+
+  .badge{
+    display:inline-block;font-size:10px;font-weight:600;padding:1px 6px;border-radius:20px;
+    border:0.9px solid transparent;white-space:nowrap;line-height:1.4;
+  }
+  .b1{background:var(--c1-tint,#dbe8f4);color:var(--c1-ink,#122d47);border-color:var(--c1-tint,#dbe8f4);}
+  .b2{background:var(--c2-tint,#d7edea);color:var(--c2-ink,#0a4a45);border-color:var(--c2-tint,#d7edea);}
+  .b3{background:var(--c3-tint,#fbe6cf);color:var(--c3-ink,#7a3706);border-color:var(--c3-tint,#fbe6cf);}
+  .b4{background:var(--c4-tint,#e6dcf8);color:var(--c4-ink,#42178c);border-color:var(--c4-tint,#e6dcf8);}
+
+  .chips{display:flex;flex-wrap:wrap;gap:4px;}
+
+  .formula{
+    font-family:'Cambria Math','Times New Roman',serif;
+    font-size:11px;color:var(--c1-ink,#122d47);
+    background:var(--canvas-bg,#ffffff);
+    border:0.9px solid var(--grid-line,#e2e8f0);
+    border-left:2.5px solid var(--c1,#1e4e79);
+    border-radius:4px;padding:4px 7px;line-height:1.5;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .formula.c2{border-left-color:var(--c2,#0f766e);color:var(--c2-ink,#0a4a45);}
+  .formula.c3{border-left-color:var(--c3,#b45309);color:var(--c3-ink,#7a3706);}
+  .formula.c4{border-left-color:var(--c4,#6d28d9);color:var(--c4-ink,#42178c);}
+
+  .mono{font-family:'SFMono-Regular',Consolas,'Courier New',monospace;font-size:10px;}
+
+  /* ---------- top row ---------- */
+  .row-top{flex:0 0 118px;}
+  #p-data{flex:1 1 33%;}
+  .card-inner{
+    flex:1;border:0.9px solid var(--grid-line,#e2e8f0);border-radius:5px;
+    background:var(--canvas-bg,#ffffff);padding:5px 6px;display:flex;
+    flex-direction:column;justify-content:center;gap:3px;min-height:0;
+  }
+  .inner-label{font-size:10px;font-weight:600;color:var(--c1,#1e4e79);}
+  .inner-sub{font-size:10px;color:var(--ink-muted,#64748b);line-height:1.3;}
+
+  /* ---------- middle row ---------- */
+  .row-mid{flex:1 1 auto;min-height:0;}
+  .col-backbone{flex:1.15 1 0;min-width:0;}
+  .col-neck{flex:1.15 1 0;min-width:0;}
+  .col-head{flex:1.05 1 0;min-width:0;}
+
+  .stack{flex:1;display:flex;flex-direction:column;gap:6px;min-height:0;}
+  .blk{
+    flex:1;min-height:0;
+    border:0.9px solid var(--grid-line,#e2e8f0);
+    border-radius:6px;background:var(--canvas-bg,#ffffff);
+    padding:5px 7px;display:flex;flex-direction:column;gap:3px;
+  }
+  .blk.tinted1{background:var(--c1-soft,#f0f5fa);border-color:var(--c1-tint,#dbe8f4);}
+  .blk.tinted2{background:var(--c2-soft,#eef8f6);border-color:var(--c2-tint,#d7edea);}
+  .blk.tinted3{background:var(--c3-soft,#fdf5ec);border-color:var(--c3-tint,#fbe6cf);}
+  .blk.tinted4{background:var(--c4-soft,#f4effd);border-color:var(--c4-tint,#e6dcf8);}
+
+  .blk-top{display:flex;align-items:center;justify-content:space-between;gap:4px;}
+  .blk-top .nm{font-size:11px;font-weight:700;line-height:1.2;}
+  .nm.c1{color:var(--c1-ink,#122d47);}
+  .nm.c2{color:var(--c2-ink,#0a4a45);}
+  .nm.c3{color:var(--c3-ink,#7a3706);}
+  .nm.c4{color:var(--c4-ink,#42178c);}
+
+  /* ---------- bottom row ---------- */
+  .row-bot{flex:0 0 90px;}
+  .card-opt{flex:1 1 auto;}
+
+  /* ---------- feedback ---------- */
+  .feedback{
+    flex:0 0 24px;height:24px;display:flex;align-items:center;gap:8px;
+    border-top:0.9px dashed var(--grid-line,#e2e8f0);
+    padding-top:2px;
+  }
+  .feedback .loop-txt{
+    font-size:10px;font-weight:600;color:var(--ink-muted,#64748b);letter-spacing:.3px;white-space:nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= HEADER ================= -->
+  <div class="hdr">
+    <h1 data-edit="card">城市轨道交通客流演化与行车间隔优化 · 系统结构</h1>
+    <div class="sub" data-edit="badge">结构范式：<b>主干—颈部—检测头</b> · 时空感知驱动</div>
+  </div>
+
+  <!-- ================= STAGE ================= -->
+  <div class="stage">
+
+    <!-- ---------- ROW 1 : DATA & INPUT ---------- -->
+    <div class="row row-top">
+      <div class="card" id="p-data" data-edit="card">
+        <div class="zone-label">
+          <span class="dot" style="background:var(--c1,#1e4e79)"></span>客流数据源
+        </div>
+        <div style="display:flex;gap:6px;flex:1;min-height:0;">
+          <div class="card-inner" style="flex:1;">
+            <div class="inner-label">AFC 刷闸记录</div>
+            <div class="inner-sub">站点—时段客流矩阵</div>
+            <svg data-edit="illustration" width="86" height="26" viewBox="0 0 86 26" aria-label="客流时序">
+              <polyline points="1,21 11,17 21,19 31,11 41,14 51,7 61,10 71,4 85,6"
+                        fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.2"
+                        stroke-linecap="round" stroke-linejoin="round"/>
+              <polygon points="1,21 11,17 21,19 31,11 41,14 51,7 61,10 71,4 85,6 85,25 1,25"
+                       fill="var(--c1-tint,#dbe8f4)" opacity="0.7"/>
+              <line x1="1" y1="25" x2="85" y2="25" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+            </svg>
+          </div>
+          <div class="card-inner" style="flex:1;">
+            <div class="inner-label">时刻表与运行图</div>
+            <div class="inner-sub">发车间隔 <i>h</i><sub>t</sub> 与停站时分</div>
+            <svg data-edit="illustration" width="86" height="26" viewBox="0 0 86 26" aria-label="间隔色块">
+              <rect x="1"  y="4" width="14" height="8" rx="2" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="0.9"/>
+              <rect x="19" y="4" width="10" height="8" rx="2" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="0.9"/>
+              <rect x="33" y="4" width="17" height="8" rx="2" fill="var(--c2-tint,#d7edea)" stroke="var(--c2,#0f766e)" stroke-width="0.9"/>
+              <rect x="54" y="4" width="12" height="8" rx="2" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="0.9"/>
+              <rect x="70" y="4" width="15" height="8" rx="2" fill="var(--c3-tint,#fbe6cf)" stroke="var(--c3,#b45309)" stroke-width="0.9"/>
+              <line x1="1" y1="18" x2="85" y2="18" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+              <text x="1" y="25" font-size="7.5" fill="var(--ink-muted,#64748b)" font-family="sans-serif">t₀</text>
+              <text x="76" y="25" font-size="7.5" fill="var(--ink-muted,#64748b)" font-family="sans-serif">tₙ</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow-col">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 12 H17" stroke="var(--wire-stroke,#475569)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+          <path d="M13 7.5 L19.5 12 L13 16.5" stroke="var(--wire-stroke,#475569)" stroke-width="1.1"
+                fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="card zone c2" style="flex:1 1 62%;" data-edit="card">
+        <div class="zone-label">
+          <span class="dot" style="background:var(--c2,#0f766e)"></span>时空预处理与特征编码
+        </div>
+        <div style="display:flex;gap:6px;flex:1;min-height:0;">
+          <div class="card-inner" style="flex:1.1;">
+            <div class="inner-label">网格化聚合</div>
+            <div class="inner-sub">站点 × 时段 张量 <i>X</i> ∈ ℝ<sup>S×T</sup></div>
+            <svg data-edit="illustration" width="94" height="26" viewBox="0 0 94 26" aria-label="热力网格">
+              <g>
+                <rect x="1"  y="3" width="9" height="9" fill="var(--c2-tint,#d7edea)"/>
+                <rect x="11" y="3" width="9" height="9" fill="var(--c2,#0f766e)" opacity="0.75"/>
+                <rect x="21" y="3" width="9" height="9" fill="var(--c2-tint,#d7edea)"/>
+                <rect x="31" y="3" width="9" height="9" fill="var(--c2,#0f766e)" opacity="0.35"/>
+                <rect x="41" y="3" width="9" height="9" fill="var(--c2,#0f766e)" opacity="0.9"/>
+                <rect x="51" y="3" width="9" height="9" fill="var(--c2-tint,#d7edea)"/>
+                <rect x="61" y="3" width="9" height="9" fill="var(--c2,#0f766e)" opacity="0.5"/>
+                <rect x="71" y="3" width="9" height="9" fill="var(--c2-tint,#d7edea)"/>
+                <rect x="81" y="3" width="9" height="9" fill="var(--c2,#0f766e)" opacity="0.25"/>
+
+                <rect x="1"  y="13" width="9" height="9" fill="var(--c2,#0f766e)" opacity="0.4"/>
+                <rect x="11" y="13" width="9" height="9" fill="var(--c2-tint,#d7edea)"/>
+                <rect x="21" y="13" width="9" height="9" fill="var(--c2,#0f766e)" opacity="0.85"/>
+                <rect x="31" y="13" width="9" height="9" fill="var(--c2-tint,#d7edea)"/>
+                <rect x="41" y="13" width="9" height="9" fill="var(--c2,#0f766e)" opacity="0.3"/>
+                <rect x="51" y="13" width="9" height="9" fill="var(--c2,#0f766e)" opacity="0.7"/>
+                <rect x="61" y="13" width="9" height="9" fill="var(--c2-tint,#d7edea)"/>
+                <rect x="71" y="13" width="9" height="9" fill="var(--c2,#0f766e)" opacity="0.55"/>
+                <rect x="81" y="13" width="9" height="9" fill="var(--c2-tint,#d7edea)"/>
+              </g>
+            </svg>
+          </div>
+          <div class="card-inner" style="flex:1;">
+            <div class="inner-label">特征归一化</div>
+            <div class="inner-sub">差分 + 滑动均值平滑</div>
+            <div class="formula c2" data-edit="formula" style="font-size:10px;padding:3px 5px;border-left-width:2px;">
+              <i>x̂</i><sub>st</sub> = (<i>x</i><sub>st</sub> − <i>μ</i><sub>s</sub>) ⁄ <i>σ</i><sub>s</sub>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- ROW ARROW ---------- -->
+    <div class="arrow-row">
+      <svg width="20" height="18" viewBox="0 0 24 18" aria-hidden="true">
+        <path d="M12 1 V12" stroke="var(--wire-stroke,#475569)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+        <path d="M7.5 9 L12 15.5 L16.5 9" stroke="var(--wire-stroke,#475569)" stroke-width="1.1"
+              fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ---------- ROW 2 : BACKBONE — NECK — HEAD ---------- -->
+    <div class="row row-mid">
+
+      <!-- BACKBONE -->
+      <div class="card zone col-backbone" data-edit="card">
+        <div class="zone-label">
+          <span class="dot" style="background:var(--c1,#1e4e79)"></span>主干网络 Backbone
+        </div>
+        <div class="stack">
+          <div class="blk tinted1" data-edit="card">
+            <div class="blk-top">
+              <span class="nm c1">多尺度时序卷积</span>
+              <span class="badge b1" data-edit="badge">C1</span>
+            </div>
+            <div class="desc">捕获日周期 · 早晚高峰脉冲</div>
+          </div>
+          <div class="blk tinted1" data-edit="card">
+            <div class="blk-top">
+              <span class="nm c1">图注意力编码层</span>
+              <span class="badge b1" data-edit="badge">C2</span>
+            </div>
+            <div class="desc">换乘邻接 <i>A</i> 上的跨站耦合</div>
+          </div>
+          <div class="blk tinted1" data-edit="card">
+            <div class="blk-top">
+              <span class="nm c1">残差演化块</span>
+              <span class="badge b1" data-edit="badge">C3</span>
+            </div>
+            <div class="desc">深层时序语义压缩</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow-col">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 12 H17" stroke="var(--c2,#0f766e)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+          <path d="M13 7.5 L19.5 12 L13 16.5" stroke="var(--c2,#0f766e)" stroke-width="1.1"
+                fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- NECK -->
+      <div class="card zone c2 col-neck" data-edit="card">
+        <div class="zone-label">
+          <span class="dot" style="background:var(--c2,#0f766e)"></span>颈部 Neck · 特征融合
+        </div>
+        <div class="stack">
+          <div class="blk tinted2" data-edit="card">
+            <div class="blk-top">
+              <span class="nm c2">自顶向下 FPN</span>
+              <span class="badge b2" data-edit="badge">P</span>
+            </div>
+            <div class="desc">语义上采样 + 横向拼接</div>
+          </div>
+          <div class="blk tinted2" data-edit="card">
+            <div class="blk-top">
+              <span class="nm c2">自底向上 PAN</span>
+              <span class="badge b2" data-edit="badge">N</span>
+            </div>
+            <div class="desc">位置细节下采样回传</div>
+          </div>
+          <div class="blk tinted2" data-edit="card">
+            <div class="blk-top">
+              <span class="nm c2">通道注意力加权</span>
+              <span class="badge b2" data-edit="badge">α</span>
+            </div>
+            <div class="desc">高峰通道自适应增益</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow-col">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 12 H17" stroke="var(--c3,#b45309)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+          <path d="M13 7.5 L19.5 12 L13 16.5" stroke="var(--c3,#b45309)" stroke-width="1.1"
+                fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- HEAD -->
+      <div class="card zone c3 col-head" data-edit="card">
+        <div class="zone-label">
+          <span class="dot" style="background:var(--c3,#b45309)"></span>检测头 Head · 双任务
+        </div>
+        <div class="stack">
+          <div class="blk tinted3" data-edit="card">
+            <div class="blk-top">
+              <span class="nm c3">客流演化预测头</span>
+              <span class="badge b3" data-edit="badge">ŷ</span>
+            </div>
+            <div class="desc">未来 <i>H</i> 时段断面客流</div>
+            <svg data-edit="illustration" width="102" height="22" viewBox="0 0 102 22" aria-label="预测曲线">
+              <path d="M1 16 C16 15, 24 9, 36 11 C48 13, 56 4, 70 6 C82 8, 90 3, 101 5"
+                    fill="none" stroke="var(--c3,#b45309)" stroke-width="1.3" stroke-linecap="round"/>
+              <path d="M36 11 C48 13, 56 4, 70 6 C82 8, 90 3, 101 5"
+                    fill="none" stroke="var(--c3,#b45309)" stroke-width="1.3" stroke-dasharray="3 2.5" stroke-linecap="round"/>
+              <line x1="36" y1="2" x2="36" y2="20" stroke="var(--grid-line,#e2e8f0)" stroke-width="1"/>
+            </svg>
+          </div>
+          <div class="blk tinted3" data-edit="card">
+            <div class="blk-top">
+              <span class="nm c3">行车间隔优化头</span>
+              <span class="badge b3" data-edit="badge">h*</span>
+            </div>
+            <div class="desc">约束下的最优发车间隔</div>
+            <div class="formula c3" data-edit="formula" style="font-size:10px;padding:3px 5px;border-left-width:2px;">
+              min <i>J</i> = <i>w</i><sub>1</sub><i>T</i><sub>wait</sub> + <i>w</i><sub>2</sub><i>C</i><sub>crowd</sub>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- ROW ARROW ---------- -->
+    <div class="arrow-row">
+      <svg width="20" height="18" viewBox="0 0 24 18" aria-hidden="true">
+        <path d="M12 1 V12" stroke="var(--c4,#6d28d9)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+        <path d="M7.5 9 L12 15.5 L16.5 9" stroke="var(--c4,#6d28d9)" stroke-width="1.1"
+              fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ---------- ROW 3 : OPTIMIZATION & OUTPUT ---------- -->
+    <div class="row row-bot">
+      <div class="card zone c4 card-opt" data-edit="card">
+        <div class="zone-label">
+          <span class="dot" style="background:var(--c4,#6d28d9)"></span>约束求解与调度输出
+        </div>
+        <div style="display:flex;gap:8px;flex:1;min-height:0;align-items:stretch;">
+          <div style="flex:1.25;display:flex;flex-direction:column;gap:4px;justify-content:center;">
+            <div class="chips">
+              <span class="badge b4" data-edit="badge">运力约束</span>
+              <span class="badge b4" data-edit="badge">最小间隔 2 min</span>
+              <span class="badge b4" data-edit="badge">车底数量</span>
+            </div>
+            <div class="formula c4" data-edit="formula">
+              <i>h</i><sup>*</sup><sub>max</sub> = argmin<sub><i>h</i></sub> <i>J</i>(<i>h</i> ∣ <i>ŷ</i>, <i>A</i>) &nbsp;·&nbsp; s.t. <i>h</i> ≥ <i>h</i><sub>min</sub>
+            </div>
+          </div>
+          <div style="flex:0 0 150px;display:flex;flex-direction:column;justify-content:center;gap:3px;">
+            <div class="inner-label" style="color:var(--c4-ink,#42178c);">发车间隔剖面</div>
+            <svg data-edit="illustration" width="150" height="30" viewBox="0 0 150 30" aria-label="间隔优化剖面">
+              <line x1="1" y1="26" x2="149" y2="26" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+              <path d="M1 8 L26 10 L50 22 L74 12 L98 20 L122 9 L149 14"
+                    fill="none" stroke="var(--c4,#6d28d9)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M1 8 L26 10 L50 22 L74 12 L98 20 L122 9 L149 14 L149 26 L1 26 Z"
+                    fill="var(--c4-tint,#e6dcf8)" opacity="0.65"/>
+              <circle cx="50" cy="22" r="2.2" fill="var(--c4,#6d28d9)"/>
+              <circle cx="122" cy="9" r="2.2" fill="var(--c4,#6d28d9)"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- FEEDBACK LOOP ---------- -->
+    <div class="feedback">
+      <svg width="26" height="14" viewBox="0 0 26 14" aria-hidden="true">
+        <path d="M2 6 H20" stroke="var(--ink-muted,#64748b)" stroke-width="1" stroke-dasharray="3 2.5" fill="none"/>
+        <path d="M16.5 2.5 L22 6 L16.5 9.5" stroke="var(--ink-muted,#64748b)" stroke-width="1"
+              fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="loop-txt" data-edit="badge">闭环反馈 ｜ 在线监测客流偏差 → 滚动重训练主干与颈部参数，动态更新行车间隔 <i>h</i><sup>*</sup></span>
+      <svg width="26" height="14" viewBox="0 0 26 14" aria-hidden="true" style="margin-left:auto;">
+        <path d="M24 6 H6" stroke="var(--ink-muted,#64748b)" stroke-width="1" stroke-dasharray="3 2.5" fill="none"/>
+        <path d="M9.5 2.5 L4 6 L9.5 9.5" stroke="var(--ink-muted,#64748b)" stroke-width="1"
+              fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+  </div>
+</div>
+</body>
+</html>

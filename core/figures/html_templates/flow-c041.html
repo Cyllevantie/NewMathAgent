@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weekly Voting Adjustment Mechanism</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1268px;
+    height: 698px;
+    display: grid;
+    grid-template-columns: 39px 20px 125px 60px 19px 201px 19px 221px 20px 235px 20px 9px 216px 21px 43px;
+    grid-template-rows: 55px 65px 48px 358px 50px 122px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: Georgia, "Times New Roman", "SimSun", serif;
+    color: var(--ink-primary, #1e293b);
+    position: relative;
+  }
+  .title-box {
+    grid-area: 2 / 4 / 3 / 13;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c2-soft, #ECF2E4);
+    border: 2.6px solid var(--c2, #4C6B49);
+    border-radius: 6px;
+    font-size: 28.4px;
+    font-weight: 700;
+    letter-spacing: 0px;
+    color: var(--c2-ink, #1e231b);
+    white-space: nowrap;
+    align-self: stretch;
+    margin: 0;
+    transform: translateX(-5px);
+  }
+  .panel {
+    grid-row: 4 / 5;
+    display: grid;
+    border: 2.6px dashed;
+    border-radius: 14px;
+    box-sizing: border-box;
+    align-self: stretch;
+  }
+  .p1 { grid-column: 3 / 5; background: var(--c1-soft, #FCF5D7); border-color: var(--c1, #B0872F); grid-template-columns: 185px; grid-template-rows: 23px 48px 39px 119px 20px 84px 25px; }
+  .p2 { grid-column: 6 / 8; background: var(--c3-soft, #EDF2F5); border-color: var(--c3, #5F83A0); grid-template-columns: 201px; grid-template-rows: 23px 78px 21px 92px 35px 84px 25px; }
+  .p3 { grid-column: 8 / 10; background: var(--c4-soft, #ECE3F5); border-color: var(--c4, #6E5192); grid-template-columns: 221px; grid-template-rows: 23px 78px 21px 98px 29px 84px 25px; }
+  .p4 { grid-column: 10 / 12; background: var(--c2-soft, #EEF5E7); border-color: var(--c2, #587055); grid-template-columns: 235px; grid-template-rows: 24px 52px 39px 107px 27px 109px 0px; }
+  .p5 { grid-column: 12 / 14; background: var(--c1-soft, #FDF5D7); border-color: var(--c1, #B0872F); grid-template-columns: 225px; grid-template-rows: 24px 48px 25px 130px 22px 84px 25px; }
+
+  .ptitle {
+    grid-column: 1 / 2;
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    font-size: 23px;
+    font-weight: 700;
+    line-height: 29px;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+  }
+  .p1 .ptitle { grid-row: 2 / 3; transform: translate(-3px, -1px); }
+  .p2 .ptitle { grid-row: 2 / 3; transform: translate(-1px, -1px); }
+  .p3 .ptitle { grid-row: 2 / 3; transform: translate(-3px, -1px); }
+  .p4 .ptitle { grid-row: 2 / 3; transform: translate(3px, -2px); }
+  .p5 .ptitle { grid-row: 2 / 3; transform: translate(-3px, -1px); font-size: 22px; }
+
+  .pbody {
+    grid-column: 1 / 2;
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    font-size: 19.5px;
+    line-height: 28.5px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .p1 .pbody { grid-row: 6 / 7; transform: translate(3px, -6px); }
+  .p2 .pbody { grid-row: 6 / 7; transform: translate(0px, -6px); }
+  .p3 .pbody { grid-row: 6 / 7; transform: translate(-6px, -5px); font-size: 21.5px; }
+  .p4 .pbody { grid-row: 6 / 7; transform: translateY(-6px); }
+  .p5 .pbody { grid-row: 6 / 7; transform: translateY(-6px); }
+
+  .icon {
+    grid-column: 1 / 2;
+    width: 100%; height: 100%;
+    overflow: visible;
+    display: block;
+  }
+  .p1 .icon { grid-row: 4 / 5; }
+  .p2 .icon { grid-row: 4 / 5; }
+  .p3 .icon { grid-row: 4 / 5; }
+  .p4 .icon { grid-row: 4 / 5; }
+  .p5 .icon { grid-row: 4 / 5; }
+
+  .ln { display: block; }
+  .slot { outline: none; }
+
+  .wires { position: absolute; left: 0; top: 0; width: 1268px; height: 698px; pointer-events: none; }
+
+  /* semantic palette bindings */
+  .p1 .ptitle { color: var(--c1-ink, #6b4f1d); }
+.p2 .ptitle { color: var(--c3-ink, #2f4a5e); }
+.p3 .ptitle { color: var(--c4-ink, #4a3568); }
+.p4 .ptitle { color: var(--c2-ink, #2f4a2c); }
+.p5 .ptitle { color: var(--c1-ink, #6b4f1d); }
+.p1 .pbody { color: var(--c1-ink, #6b4f1d); }
+.p2 .pbody { color: var(--c3-ink, #2f4a5e); }
+.p3 .pbody { color: var(--c4-ink, #4a3568); }
+.p4 .pbody { color: var(--c2-ink, #2f4a2c); }
+.p5 .pbody { color: var(--c1-ink, #6b4f1d); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00162" data-source-fig="fig_00162" data-width="1268" data-height="698" data-category="flowchart">
+
+  <div class="title-box" data-slot="s01"><span class="slot" spellcheck="false">Proposed Weekly Voting Adjustment Mechanism</span></div>
+
+  <!-- Panel 1 -->
+  <div class="panel p1">
+    <div class="ptitle" data-slot="s02"><span class="slot" spellcheck="false"><span class="ln">Results</span><span class="ln">Collection</span></span></div>
+    <svg data-edit="illustration" class="icon" viewBox="59 278 185 119" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <!-- papers -->
+      <g stroke="var(--c1, #8f8c7c)" stroke-width="1.4">
+        <g transform="rotate(-11 112 322)"><rect x="91" y="288" width="40" height="54" rx="2" fill="var(--c1-soft, #fffdf8)"/>
+          <rect x="96" y="294" width="12" height="12" fill="var(--c5, #EA6A5E)"/><rect x="111" y="294" width="14" height="9" fill="var(--c1, #F2C64E)" opacity=".8"/>
+          <line x1="96" y1="313" x2="124" y2="313" stroke="var(--c1-tint, #b9b6aa)" stroke-width="2"/><line x1="96" y1="319" x2="124" y2="319" stroke="var(--c1-tint, #b9b6aa)" stroke-width="2"/><line x1="96" y1="325" x2="118" y2="325" stroke="var(--c1-tint, #b9b6aa)" stroke-width="2"/></g>
+        <g transform="rotate(-3 136 318)"><rect x="115" y="282" width="42" height="56" rx="2" fill="var(--c1-soft, #fffefb)"/>
+          <rect x="120" y="289" width="13" height="13" fill="var(--c2, #7CC06C)"/><rect x="136" y="289" width="13" height="13" fill="var(--c1, #F4CF55)"/>
+          <line x1="120" y1="309" x2="150" y2="309" stroke="var(--c1-tint, #b9b6aa)" stroke-width="2"/><line x1="120" y1="315" x2="150" y2="315" stroke="var(--c1-tint, #b9b6aa)" stroke-width="2"/><line x1="120" y1="321" x2="143" y2="321" stroke="var(--c1-tint, #b9b6aa)" stroke-width="2"/></g>
+        <g transform="rotate(5 170 312)"><rect x="150" y="276" width="42" height="58" rx="2" fill="var(--c1-soft, #fffdf7)"/>
+          <rect x="156" y="283" width="14" height="14" fill="var(--c1, #F4CF55)"/><rect x="173" y="283" width="12" height="10" fill="var(--c1, #F0B05A)" opacity=".85"/>
+          <line x1="156" y1="304" x2="185" y2="304" stroke="var(--c1-tint, #b9b6aa)" stroke-width="2"/><line x1="156" y1="310" x2="185" y2="310" stroke="var(--c1-tint, #b9b6aa)" stroke-width="2"/><line x1="156" y1="316" x2="178" y2="316" stroke="var(--c1-tint, #b9b6aa)" stroke-width="2"/></g>
+        <g transform="rotate(11 198 322)"><rect x="178" y="290" width="40" height="54" rx="2" fill="var(--c1-soft, #fffdf8)"/>
+          <rect x="183" y="297" width="13" height="13" fill="var(--c5, #EA6A5E)"/><rect x="199" y="297" width="12" height="12" fill="var(--c2, #7CC06C)" opacity=".85"/>
+          <line x1="183" y1="317" x2="211" y2="317" stroke="var(--c1-tint, #b9b6aa)" stroke-width="2"/><line x1="183" y1="323" x2="211" y2="323" stroke="var(--c1-tint, #b9b6aa)" stroke-width="2"/><line x1="183" y1="329" x2="203" y2="329" stroke="var(--c1-tint, #b9b6aa)" stroke-width="2"/></g>
+      </g>
+      <!-- folder back -->
+      <path d="M81 322 Q81 312 90 306 L132 284 Q138 281 146 284 L208 306 Q222 311 224 325 L226 382 Q226 393 214 393 L90 393 Q78 393 78 381 Z" fill="var(--c1, #F6CF58)" stroke="var(--c1, #B5882D)" stroke-width="2.6" stroke-linejoin="round"/>
+      <!-- folder front pocket -->
+      <path d="M80 336 L226 333 L226 381 Q226 393 214 393 L91 393 Q79 393 79 381 Z" fill="var(--c1, #FBD85E)" stroke="var(--c1, #B5882D)" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M84 350 L222 347" stroke="var(--c1, #E4B63F)" stroke-width="2" opacity=".7"/>
+      <path d="M82 384 Q150 388 222 382" stroke="var(--c1, #D9A93A)" stroke-width="2" fill="none" opacity=".7"/>
+    </svg>
+    <div class="pbody" data-slot="s03"><span class="slot" spellcheck="false"><span class="ln">Obtain judges’</span><span class="ln">ranks and estimated</span><span class="ln">fan shares</span></span></div>
+  </div>
+
+  <!-- Panel 2 -->
+  <div class="panel p2">
+    <div class="ptitle" data-slot="s04"><span class="slot" spellcheck="false"><span class="ln">Baseline</span><span class="ln">Elimination</span><span class="ln">Prediction</span></span></div>
+    <svg data-edit="illustration" class="icon" viewBox="263 290 201 92" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <!-- plot card -->
+      <rect x="280" y="291" width="164" height="84" rx="3" fill="var(--canvas-bg, #ffffff)" stroke="var(--c3-tint, #B8C4CC)" stroke-width="1.6"/>
+      <!-- grid -->
+      <g stroke="var(--c3-soft, #CFDDE8)" stroke-width="1.3" stroke-dasharray="4 3">
+        <line x1="306" y1="302" x2="306" y2="366"/><line x1="332" y1="302" x2="332" y2="366"/><line x1="358" y1="302" x2="358" y2="366"/><line x1="384" y1="302" x2="384" y2="366"/><line x1="410" y1="302" x2="410" y2="366"/>
+        <line x1="292" y1="314" x2="432" y2="314"/><line x1="292" y1="330" x2="432" y2="330"/><line x1="292" y1="346" x2="432" y2="346"/><line x1="292" y1="362" x2="432" y2="362"/>
+      </g>
+      <line x1="292" y1="368" x2="436" y2="368" stroke="var(--c3, #8FA0AC)" stroke-width="1.6"/>
+      <!-- axes ticks -->
+      <g stroke="var(--c3, #8FA0AC)" stroke-width="1.4">
+        <line x1="292" y1="292" x2="292" y2="315"/><line x1="292" y1="292" x2="312" y2="292"/>
+      </g>
+      <!-- data points -->
+      <g stroke="var(--c4, #6c6f86)" stroke-width="1">
+        <circle cx="320" cy="312" r="4.2" fill="var(--c4, #8B6BB5)"/>
+        <circle cx="334" cy="330" r="4.6" fill="var(--c4, #7D5AA8)"/>
+        <circle cx="346" cy="318" r="4" fill="var(--c3, #7FA9D6)"/>
+        <circle cx="352" cy="348" r="4.6" fill="var(--c2, #79B36A)"/>
+        <circle cx="366" cy="336" r="4.2" fill="var(--c1, #F0CF5A)"/>
+        <circle cx="376" cy="350" r="4.4" fill="var(--c1, #F0A04B)"/>
+        <circle cx="342" cy="356" r="3.8" fill="var(--c4, #8B6BB5)"/>
+        <circle cx="362" cy="310" r="3.6" fill="var(--c1, #F0A04B)" opacity=".8"/>
+        <circle cx="384" cy="322" r="4" fill="var(--c4, #7D5AA8)" opacity=".75"/>
+        <circle cx="330" cy="301" r="3.4" fill="var(--c4, #9A86C9)"/>
+      </g>
+      <!-- magnifier -->
+      <line x1="416" y1="350" x2="438" y2="374" stroke="var(--c3, #3F7FB4)" stroke-width="9" stroke-linecap="round"/>
+      <line x1="416" y1="350" x2="438" y2="374" stroke="var(--c3, #5D9BCD)" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="399" cy="331" r="27" fill="var(--c3-soft, #CFE8F8)" fill-opacity="0.5" stroke="var(--c3, #3F7FB4)" stroke-width="4.6"/>
+      <circle cx="399" cy="331" r="21" fill="none" stroke="var(--c3-tint, #8EC0E4)" stroke-width="1.6" opacity=".8"/>
+      <path d="M384 320 A20 20 0 0 1 398 312" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity=".85"/>
+    </svg>
+    <div class="pbody" data-slot="s05"><span class="slot" spellcheck="false"><span class="ln">Predict initial</span><span class="ln">eliminations</span><span class="ln">based on rank-sum</span></span></div>
+  </div>
+
+  <!-- Panel 3 -->
+  <div class="panel p3">
+    <div class="ptitle" data-slot="s06"><span class="slot" spellcheck="false"><span class="ln">Balance &amp;</span><span class="ln">Disagreement</span><span class="ln">Analysis</span></span></div>
+    <svg data-edit="illustration" class="icon" viewBox="483 290 221 98" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <!-- stand -->
+      <path d="M577 386 L620 386 L612 376 L585 376 Z" fill="var(--c3-tint, #a9adb5)" stroke="var(--c3, #5d6168)" stroke-width="2.4" stroke-linejoin="round"/>
+      <ellipse cx="598.5" cy="386" rx="24" ry="4.5" fill="var(--c3-tint, #9aa0a8)" stroke="var(--c3, #5d6168)" stroke-width="2"/>
+      <rect x="593" y="314" width="10" height="64" rx="3" fill="var(--c3-tint, #aeb3bb)" stroke="var(--c3, #5d6168)" stroke-width="2.2"/>
+      <!-- beam -->
+      <path d="M527 315 L669 319 L669 324 L527 320 Z" fill="var(--c3-tint, #b3b8c0)" stroke="var(--c3, #5d6168)" stroke-width="2.2" stroke-linejoin="round"/>
+      <circle cx="598" cy="318" r="6.5" fill="var(--c3-tint, #C3C8CF)" stroke="var(--c3, #5d6168)" stroke-width="2.2"/>
+      <circle cx="598" cy="308" r="4" fill="var(--c3-tint, #aeb3bb)" stroke="var(--c3, #5d6168)" stroke-width="2"/>
+      <!-- left strings -->
+      <g stroke="var(--c3, #6a6f76)" stroke-width="1.8">
+        <line x1="529" y1="319" x2="517" y2="348"/><line x1="529" y1="319" x2="574" y2="348"/>
+        <line x1="667" y1="322" x2="617" y2="348"/><line x1="667" y1="322" x2="674" y2="348"/>
+      </g>
+      <!-- left pan + green people -->
+      <g stroke="var(--c2, #3D7A39)" stroke-width="1.8">
+        <circle cx="534" cy="334" r="6.4" fill="var(--c2, #7FC96D)"/><path d="M525 349 Q525 341 534 341 Q543 341 543 349 Z" fill="var(--c2, #5FB552)"/>
+        <circle cx="553" cy="329" r="7.2" fill="var(--c2, #8AD478)"/><path d="M543 349 Q543 337.5 553 337.5 Q563 337.5 563 349 Z" fill="var(--c2, #66BD58)"/>
+        <circle cx="570" cy="336" r="6.2" fill="var(--c2, #7FC96D)"/><path d="M562 350 Q562 342 570 342 Q578 342 578 350 Z" fill="var(--c2, #5FB552)"/>
+      </g>
+      <path d="M509 348 L581 348 Q577 366 545 366 Q513 366 509 348 Z" fill="var(--c3-soft, #DFE3E8)" stroke="var(--c3, #62676e)" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M514 351 L576 351" stroke="var(--c3-tint, #b6bcc4)" stroke-width="2"/>
+      <!-- right pan + yellow people -->
+      <g stroke="var(--c1, #A8801F)" stroke-width="1.8">
+        <circle cx="627" cy="335" r="6.4" fill="var(--c1, #F6D75C)"/><path d="M618 349 Q618 341 627 341 Q636 341 636 349 Z" fill="var(--c1, #EFC744)"/>
+        <circle cx="643" cy="330" r="7.2" fill="var(--c1, #F9DF6B)"/><path d="M633 349 Q633 338.5 643 338.5 Q653 338.5 653 349 Z" fill="var(--c1, #F1CB46)"/>
+        <circle cx="659" cy="336" r="6.2" fill="var(--c1, #F6D75C)"/><path d="M651 349 Q651 342 659 342 Q667 342 667 349 Z" fill="var(--c1, #EFC744)"/>
+      </g>
+      <path d="M606 348 L680 348 Q676 366 643 366 Q610 366 606 348 Z" fill="var(--c3-soft, #DFE3E8)" stroke="var(--c3, #62676e)" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M611 351 L675 351" stroke="var(--c3-tint, #b6bcc4)" stroke-width="2"/>
+    </svg>
+    <div class="pbody" data-slot="s07"><span class="slot" spellcheck="false"><span class="ln">Assess fan-judge</span><span class="ln">alignment and</span><span class="ln">disagreement</span></span></div>
+  </div>
+
+  <!-- Panel 4 -->
+  <div class="panel p4">
+    <div class="ptitle" data-slot="s08"><span class="slot" spellcheck="false"><span class="ln">Voting</span><span class="ln">Adjustment</span></span></div>
+    <svg data-edit="illustration" class="icon" viewBox="724 283 235 107" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <!-- shield -->
+      <path d="M840 284 L887 295 Q890 296 890 302 L889 336 Q886 366 840 390 Q794 366 791 336 L790 302 Q790 296 793 295 Z" fill="var(--c2, #77C465)" stroke="var(--c2, #3D833B)" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M840 294 L877 303 Q879 304 879 308 L878 335 Q875 358 840 378 Q805 358 802 335 L801 308 Q801 304 803 303 Z" fill="var(--c2, #9BD887)" stroke="var(--c2, #4F9648)" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M818 336 L834 353 L866 318" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M818 336 L834 353 L866 318" fill="none" stroke="#f6fff3" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>
+    </svg>
+    <div class="pbody" data-slot="s09"><span class="slot" spellcheck="false"><span class="ln">Apply a softness</span><span class="ln">correction to protect</span><span class="ln">judge-favored</span><span class="ln">contestants</span></span></div>
+  </div>
+
+  <!-- Panel 5 -->
+  <div class="panel p5">
+    <div class="ptitle" data-slot="s10"><span class="slot" spellcheck="false"><span class="ln">Adjusted Weekly</span><span class="ln">Elimination</span></span></div>
+    <svg data-edit="illustration" class="icon" viewBox="979 265 225 130" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <!-- clipboard board -->
+      <rect x="1040" y="281" width="108" height="111" rx="9" fill="var(--c1, #E7C688)" stroke="var(--c1, #8A6A39)" stroke-width="3"/>
+      <rect x="1047" y="288" width="94" height="97" rx="4" fill="var(--c1-tint, #F0D5A0)" opacity=".55"/>
+      <!-- paper -->
+      <rect x="1053" y="296" width="80" height="90" rx="2" fill="var(--c1-soft, #fffdf6)" stroke="var(--c1, #a8a493)" stroke-width="1.6"/>
+      <!-- clip -->
+      <path d="M1075 293 Q1075 266 1094 266 Q1113 266 1113 293 Z" fill="var(--c3-tint, #B9C3CC)" stroke="var(--c3, #5C6A75)" stroke-width="2.6"/>
+      <rect x="1083" y="266" width="22" height="15" rx="6" fill="var(--c3, #9AA6B0)" stroke="var(--c3, #5C6A75)" stroke-width="2.2"/>
+      <circle cx="1094" cy="281" r="3.2" fill="var(--c3-soft, #E9EEF2)" stroke="var(--c3, #5C6A75)" stroke-width="1.6"/>
+      <!-- row 1: green check -->
+      <rect x="1061" y="303" width="15" height="15" rx="2" fill="var(--canvas-bg, #ffffff)" stroke="var(--c2, #6F8A5C)" stroke-width="2"/>
+      <path d="M1064 310 L1069 315 L1079 302" fill="none" stroke="var(--c2, #4F9A44)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <g stroke="var(--c1, #7d7c72)" stroke-width="2.4" stroke-linecap="round"><line x1="1085" y1="307" x2="1123" y2="307"/><line x1="1085" y1="314" x2="1112" y2="314"/></g>
+      <!-- row 2: yellow empty box -->
+      <rect x="1061" y="329" width="15" height="15" rx="2" fill="var(--canvas-bg, #ffffff)" stroke="var(--c1, #B89A3E)" stroke-width="2"/>
+      <rect x="1064" y="332" width="9" height="9" fill="var(--c1, #F5D14E)" opacity=".75"/>
+      <g stroke="var(--c1, #7d7c72)" stroke-width="2.4" stroke-linecap="round"><line x1="1085" y1="333" x2="1123" y2="333"/><line x1="1085" y1="340" x2="1112" y2="340"/></g>
+      <!-- row 3: red X -->
+      <rect x="1061" y="355" width="15" height="15" rx="2" fill="var(--canvas-bg, #ffffff)" stroke="var(--c1, #B46A5E)" stroke-width="2"/>
+      <path d="M1065 359 L1072 366 M1072 359 L1065 366" stroke="var(--c5, #D25445)" stroke-width="3.4" stroke-linecap="round"/>
+      <g stroke="var(--c1, #7d7c72)" stroke-width="2.4" stroke-linecap="round"><line x1="1085" y1="359" x2="1123" y2="359"/><line x1="1085" y1="366" x2="1112" y2="366"/></g>
+      <g stroke="var(--c1, #7d7c72)" stroke-width="2.4" stroke-linecap="round"><line x1="1085" y1="376" x2="1112" y2="376"/></g>
+    </svg>
+    <div class="pbody" data-slot="s11"><span class="slot" spellcheck="false"><span class="ln">Identify the contestant</span><span class="ln">to be eliminated</span><span class="ln">after adjustment</span></span></div>
+  </div>
+
+  <!-- SVG wire / frame / arrow layer -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1268 698" xmlns="http://www.w3.org/2000/svg">
+    <!-- outer dashed frame -->
+    <rect x="10.5" y="13.5" width="1243" height="672.5" rx="30" fill="none" stroke="var(--c2, #546D4D)" stroke-width="3.2" stroke-dasharray="20 14" stroke-linecap="round"/>
+    <!-- inner dashed frame -->
+    <rect x="39.5" y="84.5" width="1185.5" height="491.5" rx="21" fill="none" stroke="var(--c2, #566E50)" stroke-width="2.8" stroke-dasharray="15 11" stroke-linecap="round"/>
+    <!-- arrows between panels -->
+    <g fill="var(--c2, #567E52)">
+      <polygon points="231,318 256,318 256,309 277,323.5 256,338 256,329 231,329"/>
+      <polygon points="448,318 474,318 474,308 494,323 474,337 474,328 448,328"/>
+      <polygon points="688,318.5 713,318.5 713,310 734,323.5 713,337 713,329 688,329"/>
+      <polygon points="938,318.5 969,318.5 969,310 989,323.5 969,337 969,329 938,329"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

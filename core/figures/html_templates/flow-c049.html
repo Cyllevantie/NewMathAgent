@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>问题三/问题四技术路线图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    position: relative;
+    width: 1244px;
+    height: 1994px;
+    display: grid;
+    grid-template-columns: 1244px;
+    grid-template-rows: 1004px 72px 918px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "SimSun", "NSimSun", "Songti SC", "Times New Roman", serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ============ 上区（问题三） 0..1004 ============ */
+  .zt {
+    grid-area: 1 / 1 / 2 / 2;
+    display: grid;
+    /* col lines: 0, 204, 283, 466, 545, 628, 970, 1244 */
+    grid-template-columns: 204px 79px 183px 79px 83px 342px 274px;
+    /* row lines: 0, 64, 100, 137, 178, 207, 285, 313, 347, 391, 425, 480, 558, 609, 687, 737, 815, 865, 943, 1004 */
+    grid-template-rows: 64px 36px 37px 41px 29px 78px 28px 34px 44px 34px 55px 78px 51px 78px 50px 78px 50px 78px 61px;
+  }
+  /* ============ 下区（问题四） 1076..1994 ============ */
+  .zb {
+    grid-area: 3 / 1 / 4 / 2;
+    display: grid;
+    /* col lines: 0, 84, 155, 337, 407, 469, 792, 853, 1177, 1244 */
+    grid-template-columns: 84px 71px 182px 70px 62px 323px 61px 324px 67px;
+    /* row lines (rel. 1076): 0, 53, 125, 160, 233, 279, 343, 396, 469, 523, 525, 594, 596, 641, 710, 757, 837, 918 */
+    grid-template-rows: 53px 72px 35px 73px 46px 64px 53px 73px 54px 2px 69px 2px 45px 69px 47px 80px 81px;
+  }
+
+  /* 节点：位置由 grid-area 决定，框线由 SVG 线层绘制 */
+  .box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    text-align: center;
+    font-size: 30.8px;
+    line-height: 37px;
+    white-space: nowrap;
+    position: relative;
+    z-index: 1;
+    will-change: transform;
+  }
+  .box .slot { display: block; white-space: nowrap; }
+  .box .ln { display: block; }
+
+  .oval {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    border-radius: 999px;
+    font-size: 30.8px;
+    line-height: 1;
+    white-space: nowrap;
+    position: relative;
+    z-index: 1;
+    align-self: start;
+    justify-self: start;
+    will-change: transform;
+  }
+
+  .title {
+    font-size: 35.2px;
+    font-weight: 700;
+    line-height: 35.2px;
+    white-space: nowrap;
+    align-self: start;
+    justify-self: start;
+    position: relative;
+    z-index: 1;
+    will-change: transform;
+  }
+  .title-1 { grid-area: 1 / 1 / 2 / 2; margin-left: 55px; margin-top: 46px; }
+  .title-2 { grid-area: 1 / 1 / 3 / 3; margin-left: 48px; margin-top: 27px; }
+
+  /* 上区落位 */
+  .t-oval1 { grid-area: 2 / 3 / 4 / 4; width: 183px; height: 74px; margin-top: 0; }
+  .t-b1 { grid-area: 6 / 2 / 7 / 5; }
+  .t-b2 { grid-area: 9 / 2 / 11 / 5; }
+  .t-b3 { grid-area: 12 / 2 / 13 / 5; }
+  .t-b4 { grid-area: 14 / 2 / 15 / 5; }
+  .t-b5 { grid-area: 16 / 2 / 17 / 5; }
+  .t-b6 { grid-area: 18 / 2 / 19 / 5; }
+  .t-r1 { grid-area: 3 / 6 / 5 / 7; }
+  .t-r2 { grid-area: 6 / 6 / 7 / 7; }
+  .t-r3 { grid-area: 8 / 6 / 10 / 7; }
+
+  /* 下区落位 */
+  .b-oval2 { grid-area: 2 / 3 / 3 / 4; width: 183px; height: 73px; margin-top: 0; }
+  .b-l1 { grid-area: 4 / 2 / 5 / 5; }
+  .b-l2 { grid-area: 6 / 2 / 7 / 5; }
+  .b-l3 { grid-area: 8 / 2 / 9 / 5; }
+  .b-l4 { grid-area: 11 / 2 / 12 / 5; }
+  .b-l5 { grid-area: 14 / 2 / 15 / 5; }
+  .b-l6 { grid-area: 16 / 2 / 17 / 5; }
+  .b-m1 { grid-area: 4 / 6 / 5 / 7; }
+  .b-m2 { grid-area: 6 / 6 / 7 / 7; }
+  .b-m3 { grid-area: 8 / 6 / 9 / 7; }
+  .b-m4 { grid-area: 10 / 6 / 13 / 7; }
+  .b-k1 { grid-area: 8 / 8 / 9 / 9; }
+  .b-k2 { grid-area: 11 / 8 / 12 / 9; }
+
+  
+  .t-oval1 .slot { transform: translateY(-2.5px); }
+  .b-oval2 .slot { transform: translateY(-1px); }
+  .t-b1 .slot, .t-b4 .slot { transform: translateY(-2px); }
+  .t-b2 .slot, .t-b5 .slot { transform: translateY(-1px); }
+  .t-b3 .slot, .t-b6 .slot { transform: translateY(0); }
+  .t-r1 .slot, .t-r2 .slot { transform: translate(1px, -2px); }
+  .t-r3 .slot { transform: translate(1px, -1px); }
+  .b-l1 .slot, .b-l2 .slot, .b-l3 .slot, .b-l4 .slot { transform: translateY(0); }
+  .b-l5 .slot { transform: translateY(0); }
+  .b-l6 .slot { transform: translateY(-0.5px); }
+  .b-m1 .slot, .b-m3 .slot { transform: translateY(0); }
+  .b-m2 .slot { transform: translateY(-1px); }
+  .b-m4 .slot { transform: translateY(-1px); }
+  .b-k1 .slot, .b-k2 .slot { transform: translate(1px, 0); }
+  .multi .slot { display: block; }
+
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1244px;
+    height: 1994px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* semantic palette bindings */
+  .zt .title-1 { color: var(--c1-ink, #7a3a0c); }
+.zb .title-2 { color: var(--c2-ink, #0f4a57); }
+.zt .oval { background: var(--c1-tint, #f5bc8e); border-color: var(--c1, #e3a573); color: var(--c1-ink, #7a3a0c); }
+.zb .oval { background: var(--c2-tint, #b9dde6); border-color: var(--c2, #30859b); color: var(--c2-ink, #0f4a57); }
+.zt .box { color: var(--c1-ink, #7a3a0c); }
+.zb .box { color: var(--c2-ink, #0f4a57); }
+.zt .t-r1, .zt .t-r2, .zt .t-r3 { color: var(--c3-ink, #4a4f2f); }
+.zb .b-k1, .zb .b-k2 { color: var(--c3-ink, #4a4f2f); }
+.zt .t-b1, .zt .t-b2, .zt .t-b3, .zt .t-b4, .zt .t-b5, .zt .t-b6 { background: var(--c1-soft, #fdf1e8); }
+.zb .b-l1, .zb .b-l2, .zb .b-l3, .zb .b-l4, .zb .b-l5, .zb .b-l6 { background: var(--c2-soft, #eef7f9); }
+.zb .b-m1, .zb .b-m2, .zb .b-m3, .zb .b-m4 { background: var(--c2-soft, #eef7f9); }
+.zt .t-r1, .zt .t-r2, .zt .t-r3 { background: var(--c3-soft, #f4f5ee); }
+.zb .b-k1, .zb .b-k2 { background: var(--c3-soft, #f4f5ee); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00179" data-source-fig="fig_00179" data-width="1244" data-height="1994" data-category="flowchart">
+
+  <!-- ======== 上区：问题三 ======== -->
+  <div class="zt">
+    <div class="title title-1" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false">问题三</span></div>
+
+    <div class="oval t-oval1" data-slot="s02"><span class="slot" spellcheck="false">问题的提出</span></div>
+
+    <div class="box t-b1" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false">数据分析</span></div>
+    <div class="box t-b2" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false">引入作品争议度</span></div>
+    <div class="box multi t-b3" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">建立基于极差-争议度的</span><span class="ln">作品创新度评价模型</span></span></div>
+    <div class="box t-b4" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false">对创新度聚类</span></div>
+    <div class="box multi t-b5" data-slot="s07" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">对极差中等的做品牌进</span><span class="ln">行极差修正</span></span></div>
+    <div class="box multi t-b6" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">提出基于下创新度的二</span><span class="ln">轮分数修正模型</span></span></div>
+
+    <div class="box t-r1" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false">两阶段的成绩分布</span></div>
+    <div class="box t-r2" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false">两阶段的极差分布</span></div>
+    <div class="box t-r3" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false">相关数据一致性检验</span></div>
+  </div>
+
+  <!-- ======== 下区：问题四 ======== -->
+  <div class="zb">
+    <div class="title title-2" data-slot="s12" data-edit="card"><span class="slot" spellcheck="false">问题四</span></div>
+
+    <div class="oval b-oval2" data-slot="s13"><span class="slot" spellcheck="false">问题的提出</span></div>
+
+    <div class="box b-l1" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false">对评审专家进行分组</span></div>
+    <div class="box b-l2" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false">作品加密</span></div>
+    <div class="box b-l3" data-slot="s16" data-edit="card"><span class="slot" spellcheck="false">分配作品</span></div>
+    <div class="box b-l4" data-slot="s17" data-edit="card"><span class="slot" spellcheck="false">作品评分</span></div>
+    <div class="box b-l5" data-slot="s18" data-edit="card"><span class="slot" spellcheck="false">完整的作品评审模型</span></div>
+    <div class="box multi b-l6" data-slot="s19" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">对现行的评审方案的建</span><span class="ln">议</span></span></div>
+
+    <div class="box b-m1" data-slot="s20" data-edit="card"><span class="slot" spellcheck="false">建立评审专家分组模型</span></div>
+    <div class="box b-m2" data-slot="s21" data-edit="card"><span class="slot" spellcheck="false">编程产生密码</span></div>
+    <div class="box b-m3" data-slot="s22" data-edit="card"><span class="slot" spellcheck="false">改进问题一的分配模型</span></div>
+    <div class="box multi b-m4" data-slot="s23" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">改进问题二的专家评审</span><span class="ln">模型</span></span></div>
+    <div class="box b-k1" data-slot="s24" data-edit="card"><span class="slot" spellcheck="false">建立作品分配模型</span></div>
+    <div class="box b-k2" data-slot="s25" data-edit="card"><span class="slot" spellcheck="false">建立作品评审模型</span></div>
+  </div>
+
+  <!-- ======== 全画布 SVG 线层 ======== -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1244 1994" xmlns="http://www.w3.org/2000/svg">
+    <!-- 两个青色虚线大框（按原图四边独立相位绘制：上/右/下/左下圆角为一段，左边+左上圆角为一段） -->
+    <g fill="none" stroke="var(--c2, #30859B)" stroke-width="3.84" stroke-dasharray="30.21 15.87">
+      <!-- 上框：x 19.2..1231.36, y 12.82..1002.55, r=22（上+右 / 下+左弧 / 左+左上弧 分段设相位） -->
+      <path d="M 41.2 12.82 H 1209.36 A 22 22 0 0 1 1231.36 34.82 V 980.55 A 22 22 0 0 1 1209.36 1002.55" stroke-dashoffset="42.23"/>
+      <path d="M 1209.36 1002.55 H 41.2 A 22 22 0 0 1 19.2 980.55" stroke-dashoffset="12.03"/>
+      <path d="M 19.2 980.55 V 34.82 A 22 22 0 0 1 41.2 12.82" stroke-dashoffset="29.55"/>
+      <!-- 下框：x 11.97..1224.07, y 1077.04..1971.6, r=22 -->
+      <path d="M 33.97 1077.04 H 1202.07 A 22 22 0 0 1 1224.07 1099.04 V 1949.6 A 22 22 0 0 1 1202.07 1971.6 H 33.97 A 22 22 0 0 1 11.97 1949.6" stroke-dashoffset="45.0"/>
+      <path d="M 11.97 1949.6 V 1099.04 A 22 22 0 0 1 33.97 1077.04" stroke-dashoffset="35.4"/>
+    </g>
+    <!-- 左下圆角处的补段（原图圆角处相邻两段虚线连在一起） -->
+    <g fill="none" stroke="var(--c2, #30859B)" stroke-width="3.84">
+      <path d="M 20.6 988.27 A 22 22 0 0 0 36 1001.93"/>
+      <path d="M 60.8 1971.6 H 33.97 A 22 22 0 0 1 12.67 1955.0"/>
+    </g>
+
+    <!-- 两个椭圆节点框 -->
+    <g fill="none" stroke="var(--c2, #30859B)">
+      <rect x="284.2" y="64.5" width="181.3" height="73.0" rx="36.5" ry="36.5" stroke-width="0.95"/>
+      <rect x="155.59" y="1129.31" width="181.71" height="72.38" rx="36.5" ry="36.2" stroke-width="0.98"/>
+    </g>
+
+    <!-- 21 个流程框的框线（按原图实测亚像素位置/线宽绘制，统一描边色 #333） -->
+    <g fill="none" stroke="var(--c1, #E3A573)" stroke-linecap="butt">
+      <!-- 上区左列 -->
+      <g stroke-width="0.75">
+        <line x1="204.5" y1="207.5" x2="545.5" y2="207.5"/>
+        <line x1="204.5" y1="285.0" x2="545.5" y2="285.0" stroke-width="0.83"/>
+        <line x1="204.5" y1="207.5" x2="204.5" y2="285.0"/>
+        <line x1="545.5" y1="207.5" x2="545.5" y2="285.0" stroke-width="0.82"/>
+        <line x1="204.5" y1="347.83" x2="545.5" y2="347.83"/>
+        <line x1="204.5" y1="425.5" x2="545.5" y2="425.5"/>
+        <line x1="204.5" y1="347.83" x2="204.5" y2="425.5"/>
+        <line x1="545.5" y1="347.83" x2="545.5" y2="425.5" stroke-width="0.82"/>
+        <line x1="204.5" y1="481.06" x2="545.5" y2="481.06"/>
+        <line x1="204.5" y1="558.5" x2="545.5" y2="558.5" stroke-width="0.76"/>
+        <line x1="204.5" y1="481.06" x2="204.5" y2="558.5"/>
+        <line x1="545.5" y1="481.06" x2="545.5" y2="558.5" stroke-width="0.82"/>
+        <line x1="204.5" y1="609.5" x2="545.5" y2="609.5" stroke-width="0.84"/>
+        <line x1="204.5" y1="686.72" x2="545.5" y2="686.72"/>
+        <line x1="204.5" y1="609.5" x2="204.5" y2="686.72"/>
+        <line x1="545.5" y1="609.5" x2="545.5" y2="686.72" stroke-width="0.82"/>
+        <line x1="204.5" y1="737.5" x2="545.5" y2="737.5" stroke-width="0.84"/>
+        <line x1="204.5" y1="815.17" x2="545.5" y2="815.17"/>
+        <line x1="204.5" y1="737.5" x2="204.5" y2="815.17"/>
+        <line x1="545.5" y1="737.5" x2="545.5" y2="815.17" stroke-width="0.82"/>
+        <line x1="204.5" y1="865.72" x2="545.5" y2="865.72"/>
+        <line x1="204.5" y1="943.5" x2="545.5" y2="943.5"/>
+        <line x1="204.5" y1="865.72" x2="204.5" y2="943.5"/>
+        <line x1="545.5" y1="865.72" x2="545.5" y2="943.5" stroke-width="0.82"/>
+      </g>
+      <!-- 上区右列 -->
+      <g stroke-width="0.75">
+        <line x1="628.87" y1="100.95" x2="970.1" y2="100.95"/>
+        <line x1="628.87" y1="178.5" x2="970.1" y2="178.5"/>
+        <line x1="628.87" y1="100.95" x2="628.87" y2="178.5" stroke-width="0.8"/>
+        <line x1="970.1" y1="100.95" x2="970.1" y2="178.5" stroke-width="0.73"/>
+        <line x1="628.87" y1="207.5" x2="970.1" y2="207.5"/>
+        <line x1="628.87" y1="285.0" x2="970.1" y2="285.0" stroke-width="0.83"/>
+        <line x1="628.87" y1="207.5" x2="628.87" y2="285.0" stroke-width="0.8"/>
+        <line x1="970.1" y1="207.5" x2="970.1" y2="285.0" stroke-width="0.73"/>
+        <line x1="628.87" y1="313.94" x2="970.1" y2="313.94"/>
+        <line x1="628.87" y1="391.5" x2="970.1" y2="391.5" stroke-width="0.84"/>
+        <line x1="628.87" y1="313.94" x2="628.87" y2="391.5" stroke-width="0.8"/>
+        <line x1="970.1" y1="313.94" x2="970.1" y2="391.5" stroke-width="0.73"/>
+      </g>
+      <!-- 下区左列 -->
+      <g stroke-width="0.56">
+        <line x1="84.5" y1="1236.5" x2="407.5" y2="1236.5" stroke-width="0.63"/>
+        <line x1="84.5" y1="1309.5" x2="407.5" y2="1309.5" stroke-width="0.57"/>
+        <line x1="84.5" y1="1236.5" x2="84.5" y2="1309.5"/>
+        <line x1="407.5" y1="1236.5" x2="407.5" y2="1309.5" stroke-width="0.55"/>
+        <line x1="84.5" y1="1356.17" x2="407.5" y2="1356.17"/>
+        <line x1="84.5" y1="1419.5" x2="407.5" y2="1419.5" stroke-width="0.57"/>
+        <line x1="84.5" y1="1356.17" x2="84.5" y2="1419.5"/>
+        <line x1="407.5" y1="1356.17" x2="407.5" y2="1419.5" stroke-width="0.55"/>
+        <line x1="84.5" y1="1472.5" x2="407.5" y2="1472.5" stroke-width="0.57"/>
+        <line x1="84.5" y1="1544.83" x2="407.5" y2="1544.83"/>
+        <line x1="84.5" y1="1472.5" x2="84.5" y2="1544.83"/>
+        <line x1="407.5" y1="1472.5" x2="407.5" y2="1544.83" stroke-width="0.55"/>
+        <line x1="84.5" y1="1601.4" x2="407.5" y2="1601.4"/>
+        <line x1="84.5" y1="1670.3" x2="407.5" y2="1670.3" stroke-width="0.63"/>
+        <line x1="84.5" y1="1601.4" x2="84.5" y2="1670.3"/>
+        <line x1="407.5" y1="1601.4" x2="407.5" y2="1670.3" stroke-width="0.55"/>
+        <line x1="84.5" y1="1717.5" x2="407.5" y2="1717.5" stroke-width="0.63"/>
+        <line x1="84.5" y1="1786.5" x2="407.5" y2="1786.5" stroke-width="0.57"/>
+        <line x1="84.5" y1="1717.5" x2="84.5" y2="1786.5"/>
+        <line x1="407.5" y1="1717.5" x2="407.5" y2="1786.5" stroke-width="0.55"/>
+        <line x1="84.5" y1="1833.5" x2="407.5" y2="1833.5" stroke-width="0.57"/>
+        <line x1="84.5" y1="1913.5" x2="407.5" y2="1913.5" stroke-width="0.63"/>
+        <line x1="84.5" y1="1833.5" x2="84.5" y2="1913.5"/>
+        <line x1="407.5" y1="1833.5" x2="407.5" y2="1913.5" stroke-width="0.55"/>
+      </g>
+      <!-- 下区中列 -->
+      <g stroke-width="0.56">
+        <line x1="469.4" y1="1236.5" x2="792.4" y2="1236.5" stroke-width="0.63"/>
+        <line x1="469.4" y1="1309.5" x2="792.4" y2="1309.5" stroke-width="0.57"/>
+        <line x1="469.4" y1="1236.5" x2="469.4" y2="1309.5" stroke-width="0.55"/>
+        <line x1="792.4" y1="1236.5" x2="792.4" y2="1309.5"/>
+        <line x1="469.4" y1="1356.17" x2="792.4" y2="1356.17"/>
+        <line x1="469.4" y1="1419.5" x2="792.4" y2="1419.5" stroke-width="0.57"/>
+        <line x1="469.4" y1="1356.17" x2="469.4" y2="1419.5" stroke-width="0.55"/>
+        <line x1="792.4" y1="1356.17" x2="792.4" y2="1419.5"/>
+        <line x1="469.4" y1="1472.5" x2="792.4" y2="1472.5" stroke-width="0.57"/>
+        <line x1="469.4" y1="1544.83" x2="792.4" y2="1544.83"/>
+        <line x1="469.4" y1="1472.5" x2="469.4" y2="1544.83" stroke-width="0.55"/>
+        <line x1="792.4" y1="1472.5" x2="792.4" y2="1544.83"/>
+        <line x1="469.4" y1="1599.5" x2="792.4" y2="1599.5" stroke-width="0.63"/>
+        <line x1="469.4" y1="1672.05" x2="792.4" y2="1672.05"/>
+        <line x1="469.4" y1="1599.5" x2="469.4" y2="1672.05" stroke-width="0.55"/>
+        <line x1="792.4" y1="1599.5" x2="792.4" y2="1672.05"/>
+      </g>
+      <!-- 下区右列 -->
+      <g stroke-width="0.56">
+        <line x1="853.87" y1="1472.5" x2="1176.85" y2="1472.5" stroke-width="0.57"/>
+        <line x1="853.87" y1="1544.83" x2="1176.85" y2="1544.83"/>
+        <line x1="853.87" y1="1472.5" x2="853.87" y2="1544.83" stroke-width="0.6"/>
+        <line x1="1176.85" y1="1472.5" x2="1176.85" y2="1544.83" stroke-width="0.61"/>
+        <line x1="853.87" y1="1601.4" x2="1176.85" y2="1601.4"/>
+        <line x1="853.87" y1="1670.3" x2="1176.85" y2="1670.3" stroke-width="0.63"/>
+        <line x1="853.87" y1="1601.4" x2="853.87" y2="1670.3" stroke-width="0.6"/>
+        <line x1="1176.85" y1="1601.4" x2="1176.85" y2="1670.3" stroke-width="0.61"/>
+      </g>
+    </g>
+
+    <!-- 中部块状向下箭头 -->
+    <polygon points="599.82,999.21 636.29,999.21 636.29,1052.55 653.87,1052.55 618.085,1070.5 582.30,1052.55 599.82,1052.55"
+             fill="var(--c3-tint, #DDE1CD)" stroke="var(--c2, #30859B)" stroke-width="1.02" stroke-linejoin="round"/>
+
+    <!-- 数据分析 → 右侧三个分支框的浅橙折线（无箭头） -->
+    <g fill="none" stroke="var(--c1, #E3A573)" stroke-linecap="butt">
+      <path d="M 545.5 246.5 H 628.87" stroke-width="0.89"/>
+      <path d="M 576 246.5 H 600" stroke-width="1.29"/>
+      <path d="M 599.78 246.5 V 139.5 H 628.87" stroke-width="1.04"/>
+      <path d="M 576.5 246.5 V 352.5 H 628.87" stroke-width="1.0"/>
+    </g>
+
+    <!-- 上区竖向箭头：杆 var(--c1-tint, #F5BC8E)，箭头 var(--c1, #EA6F0D) -->
+    <g fill="none" stroke="var(--c1-tint, #F5BC8E)" stroke-width="1.15" stroke-linecap="butt">
+      <path d="M 374.65 137 V 197"/>
+      <path d="M 374.65 285 V 341"/>
+      <path d="M 374.65 425 V 475"/>
+      <path d="M 374.65 558 V 604"/>
+      <path d="M 374.65 686 V 732"/>
+      <path d="M 374.65 815 V 860"/>
+    </g>
+    <g fill="var(--c1, #EA6F0D)" stroke="none">
+      <polygon points="367.6,193.8 381.6,193.8 374.6,206.9"/>
+      <polygon points="367.6,334.2 381.6,334.2 374.6,347.2"/>
+      <polygon points="367.6,467.4 381.6,467.4 374.6,480.5"/>
+      <polygon points="367.6,595.7 381.6,595.7 374.6,608.8"/>
+      <polygon points="367.6,723.7 381.6,723.7 374.6,736.8"/>
+      <polygon points="367.6,852.1 381.6,852.1 374.6,865.2"/>
+    </g>
+
+    <!-- 下区竖向箭头 -->
+    <g fill="none" stroke-linecap="butt">
+      <path d="M 246.5 1201 V 1229" stroke="var(--c1, #E2A570)" stroke-width="1.0"/>
+      <path d="M 246.05 1309 V 1348" stroke="var(--c1, #E3A573)" stroke-width="1.0"/>
+      <path d="M 246.05 1419 V 1464" stroke="var(--c1, #E3A573)" stroke-width="1.0"/>
+      <path d="M 246.05 1545 V 1593" stroke="var(--c1, #E3A573)" stroke-width="1.0"/>
+      <path d="M 246.05 1670 V 1709" stroke="var(--c1, #E3A573)" stroke-width="1.0"/>
+      <path d="M 246.05 1786 V 1825" stroke="var(--c1, #E3A573)" stroke-width="1.0"/>
+    </g>
+    <g fill="var(--c1, #D26C18)" stroke="none">
+      <polygon points="238.9,1223.2 252.5,1223.2 245.7,1236.4"/>
+      <polygon points="238.9,1342.6 252.5,1342.6 245.7,1355.8"/>
+      <polygon points="238.9,1458.6 252.5,1458.6 245.7,1471.8"/>
+      <polygon points="238.9,1587.6 252.5,1587.6 245.7,1600.8"/>
+      <polygon points="238.9,1703.6 252.5,1703.6 245.7,1716.8"/>
+      <polygon points="238.9,1819.6 252.5,1819.6 245.7,1832.8"/>
+    </g>
+
+    <!-- 下区横向箭头：杆 var(--c1, #E3A573)，箭头 var(--c1, #D26C18) -->
+    <g fill="none" stroke="var(--c1, #E3A573)" stroke-linecap="butt">
+      <path d="M 407 1272.94 H 456.5" stroke-width="0.97"/>
+      <path d="M 407 1387.8 H 456.5" stroke-width="1.08"/>
+      <path d="M 407 1508.5 H 456.5" stroke-width="1.0"/>
+      <path d="M 407 1635.5 H 456.5" stroke-width="1.0"/>
+      <path d="M 792 1508.5 H 841.5" stroke-width="1.0"/>
+      <path d="M 792 1635.5 H 841.5" stroke-width="1.0"/>
+    </g>
+    <g fill="var(--c1, #D26C18)" stroke="none">
+      <polygon points="455.8,1265.5 455.8,1279.5 468.8,1272.5"/>
+      <polygon points="455.8,1380.5 455.8,1394.5 468.8,1387.5"/>
+      <polygon points="455.8,1501.5 455.8,1515.5 468.8,1508.5"/>
+      <polygon points="455.8,1628.5 455.8,1642.5 468.8,1635.5"/>
+      <polygon points="840.8,1501.5 840.8,1515.5 853.8,1508.5"/>
+      <polygon points="840.8,1628.5 840.8,1642.5 853.8,1635.5"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

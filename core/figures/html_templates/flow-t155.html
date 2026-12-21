@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 100vh;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', 'Segoe UI', sans-serif;
+  }
+  .fig {
+    width: 720px;
+    height: 495px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  /* ---------- Header ---------- */
+  .hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 26px;
+    flex: 0 0 26px;
+  }
+  .hdr-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    color: var(--ink-primary, #1e293b);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .hdr-title .tag {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 3px;
+    padding: 1px 6px;
+  }
+  .hdr-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.2px;
+  }
+
+  /* ---------- Main body ---------- */
+  .body {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 214px 22px 1fr;
+    gap: 10px;
+    min-height: 0;
+  }
+
+  /* ---------- Left flowchart ---------- */
+  .flow {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    position: relative;
+  }
+  .card {
+    border: 0.9px solid var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    border-radius: 4px;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    position: relative;
+  }
+  .card.primary {
+    border-color: var(--c3, #2f7d5b);
+    background: var(--c3-soft, #eef7f2);
+  }
+  .card.accent {
+    border-color: var(--c2, #a35b1f);
+    background: var(--c2-soft, #fdf4ea);
+  }
+  .card.final {
+    border-color: var(--c4, #7a4fa3);
+    background: var(--c4-tint, #f0e8f8);
+  }
+  .card-h {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    line-height: 1.2;
+  }
+  .card-h .idx {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 2px;
+    padding: 0 4px;
+    line-height: 14px;
+    flex: 0 0 auto;
+  }
+  .card.p .idx { color: var(--c2, #a35b1f); border-color: var(--c2-tint, #f3dcc4); }
+  .card-b {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.35;
+  }
+  .card-b i, .card-b .m {
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-style: italic;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  .v-arrow {
+    height: 15px;
+    flex: 0 0 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .v-arrow svg { display: block; }
+
+  .flow-expr {
+    margin-top: 6px;
+    border-top: 0.9px dashed var(--c3, #2f7d5b);
+    padding-top: 6px;
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-size: 11px;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.5;
+    letter-spacing: 0.2px;
+  }
+  .flow-expr i { font-style: italic; }
+  .flow-expr sub { font-size: 8.5px; font-style: italic; }
+  .flow-expr sup { font-size: 8.5px; font-style: italic; }
+
+  /* loop marker */
+  .loop-chip {
+    position: absolute;
+    left: -8px;
+    top: 130px;
+    width: 30px;
+    text-align: center;
+    font-size: 9px;
+    color: var(--c2, #a35b1f);
+    font-weight: 700;
+    letter-spacing: 0.2px;
+  }
+
+  /* ---------- Middle arrow column ---------- */
+  .arrow-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .arrow-col .lbl {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.3px;
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+  }
+
+  /* ---------- Right panels ---------- */
+  .right {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+  .panel {
+    border: 0.9px solid var(--c2, #a35b1f);
+    border-radius: 4px;
+    background: var(--c2-soft, #fdf4ea);
+    padding: 6px 8px 5px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .panel-h {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .panel-t {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    letter-spacing: 0.3px;
+  }
+  .panel-n {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.2px;
+  }
+  .panel svg { display: block; }
+
+  /* right bottom two-column row */
+  .rbottom {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    min-height: 0;
+  }
+  .mini-panel {
+    border: 0.9px solid var(--c3, #2f7d5b);
+    border-radius: 4px;
+    background: var(--c3-soft, #eef7f2);
+    padding: 5px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .mini-t {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.3px;
+  }
+
+  /* ---------- Footer feedback row ---------- */
+  .footer {
+    flex: 0 0 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-top: 0.9px dashed var(--c4, #7a4fa3);
+    padding-top: 0;
+  }
+  .fb-track {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .fb-chip {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    color: var(--c2, #a35b1f);
+    background: var(--c2-soft, #fdf4ea);
+    border: 0.9px solid var(--c2-tint, #f3dcc4);
+    border-radius: 3px;
+    padding: 1px 7px;
+    line-height: 15px;
+    flex: 0 0 auto;
+  }
+  .fb-text {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .fb-text i { font-family: 'Cambria Math', 'Times New Roman', serif; font-style: italic; color: var(--ink-primary, #1e293b); }
+  .fb-text sub { font-size: 8px; font-style: italic; }
+  .fb-cap {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    flex: 0 0 auto;
+  }
+
+  /* semantic palette bindings */
+  .card:nth-of-type(1) { border-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); }
+  .card:nth-of-type(2) { border-color: var(--c2, #a35b1f); background: var(--c2-soft, #fdf4ea); }
+  .card:nth-of-type(3) { border-color: var(--c3, #2f7d5b); background: var(--c3-soft, #eef7f2); }
+  .card:nth-of-type(4) { border-color: var(--c2, #a35b1f); background: var(--c2-soft, #fdf4ea); }
+  .card:nth-of-type(5) { border-color: var(--c3, #2f7d5b); background: var(--c3-soft, #eef7f2); }
+  .card:nth-of-type(6) { border-color: var(--c4, #7a4fa3); background: var(--c4-tint, #f0e8f8); }
+  .card:nth-of-type(1) .idx { color: var(--c1, #1e4e79); border-color: var(--c1-tint, #dbe8f4); }
+  .card:nth-of-type(2) .idx { color: var(--c2, #a35b1f); border-color: var(--c2-tint, #f3dcc4); }
+  .card:nth-of-type(3) .idx { color: var(--c3, #2f7d5b); border-color: var(--c3-tint, #cfe8dc); }
+  .card:nth-of-type(4) .idx { color: var(--c2, #a35b1f); border-color: var(--c2-tint, #f3dcc4); }
+  .card:nth-of-type(5) .idx { color: var(--c3, #2f7d5b); border-color: var(--c3-tint, #cfe8dc); }
+  .card:nth-of-type(6) .idx { color: var(--c4, #7a4fa3); border-color: var(--c4-tint, #e4d6f2); }
+  .v-arrow svg path { stroke: var(--c2, #a35b1f); }
+  .arrow-col svg path { stroke: var(--c3, #2f7d5b); }
+  .panel-t { color: var(--c2, #a35b1f); }
+  .mini-t { color: var(--c3, #2f7d5b); }
+  .fb-chip { color: var(--c4, #7a4fa3); background: var(--c4-soft, #f7f1fb); border-color: var(--c4-tint, #e4d6f2); }
+  .loop-chip { color: var(--c3, #2f7d5b); }
+  .flow-expr { color: var(--c1-ink, #122d47); }
+  .hdr-title .tag { color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); border-color: var(--c1-tint, #dbe8f4); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ HEADER ============ -->
+  <div class="hdr">
+    <div class="hdr-title">
+      <span class="tag" data-edit="badge">图 3</span>
+      多级韧性供应链中断恢复与应急补货 · 蚁群求解框架
+    </div>
+    <div class="hdr-sub">路径构造 — 信息素更新</div>
+  </div>
+
+  <!-- ============ BODY ============ -->
+  <div class="body">
+
+    <!-- ---------- LEFT: FLOW ---------- -->
+    <div class="flow">
+
+      <div class="card" data-edit="card">
+        <div class="card-h"><span class="idx">S1</span>初始化应急蚁群</div>
+        <div class="card-b">蚁量 <span class="m">m</span> = 30，信息素 <span class="m">τ</span><sub>0</sub> = 0.5</div>
+      </div>
+
+      <div class="v-arrow">
+        <svg viewBox="0 0 24 24" width="14" height="14" data-edit="illustration">
+          <path d="M12 3 L12 17" stroke="var(--c4,#7a4fa3)" stroke-width="1.3" fill="none"/>
+          <path d="M7.5 13 L12 19 L16.5 13" stroke="var(--c4,#7a4fa3)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="card-h"><span class="idx">S2</span>构造补货路径</div>
+        <div class="card-b">按转移概率逐级选择中转节点</div>
+      </div>
+
+      <div class="v-arrow">
+        <svg viewBox="0 0 24 24" width="14" height="14" data-edit="illustration">
+          <path d="M12 3 L12 17" stroke="var(--c4,#7a4fa3)" stroke-width="1.3" fill="none"/>
+          <path d="M7.5 13 L12 19 L16.5 13" stroke="var(--c4,#7a4fa3)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="card-h"><span class="idx">S3</span>评估恢复代价</div>
+        <div class="card-b">计算路径总缺货损失 <span class="m">L</span> 并记录最优</div>
+      </div>
+
+      <div class="v-arrow">
+        <svg viewBox="0 0 24 24" width="14" height="14" data-edit="illustration">
+          <path d="M12 3 L12 17" stroke="var(--c4,#7a4fa3)" stroke-width="1.3" fill="none"/>
+          <path d="M7.5 13 L12 19 L16.5 13" stroke="var(--c4,#7a4fa3)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="card primary" data-edit="card">
+        <div class="card-h"><span class="idx">S4</span>信息素挥发 · 增强</div>
+        <div class="card-b">先全局衰减，再沿恢复路径沉积</div>
+      </div>
+
+      <div class="v-arrow">
+        <svg viewBox="0 0 24 24" width="14" height="14" data-edit="illustration">
+          <path d="M12 3 L12 17" stroke="var(--c4,#7a4fa3)" stroke-width="1.3" fill="none"/>
+          <path d="M7.5 13 L12 19 L16.5 13" stroke="var(--c4,#7a4fa3)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="card accent" data-edit="card">
+        <div class="card-h"><span class="idx">S5</span>迭代 <span class="m">t</span> ≥ <span class="m">T</span><sub>max</sub> ?</div>
+        <div class="card-b">未达 → 返回 S2 继续搜索</div>
+      </div>
+
+      <div class="v-arrow">
+        <svg viewBox="0 0 24 24" width="14" height="14" data-edit="illustration">
+          <path d="M12 3 L12 17" stroke="var(--c4,#7a4fa3)" stroke-width="1.3" fill="none"/>
+          <path d="M7.5 13 L12 19 L16.5 13" stroke="var(--c4,#7a4fa3)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="card final" data-edit="card">
+        <div class="card-h"><span class="idx">S6</span>输出应急补货方案</div>
+        <div class="card-b">补货路径 · 调拨量 · 恢复时长</div>
+      </div>
+
+      <!-- Formula block under flow -->
+      <div class="flow-expr" data-edit="formula">
+        <i>p</i><sub>ij</sub> ∝ <i>τ</i><sub>ij</sub><sup>α</sup> · <i>η</i><sub>ij</sub><sup>β</sup>，&nbsp;<i>η</i><sub>ij</sub> = 1 / <i>d</i><sub>ij</sub>
+      </div>
+
+    </div>
+
+    <!-- ---------- MIDDLE ARROW COLUMN ---------- -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+        <path d="M4 12 L18 12" stroke="var(--c4,#7a4fa3)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+        <path d="M13 6.5 L19 12 L13 17.5" stroke="var(--c4,#7a4fa3)" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div class="lbl">路径映射</div>
+      <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+        <path d="M4 12 L18 12" stroke="var(--c4,#7a4fa3)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+        <path d="M13 6.5 L19 12 L13 17.5" stroke="var(--c4,#7a4fa3)" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ---------- RIGHT PANELS ---------- -->
+    <div class="right">
+
+      <!-- Top: supply network graph -->
+      <div class="panel">
+        <div class="panel-h">
+          <div class="panel-t">多级供应网络 · 中断恢复路径</div>
+          <div class="panel-n">信息素浓度分档</div>
+        </div>
+        <svg viewBox="0 0 440 196" width="440" height="196" data-edit="illustration">
+          <defs>
+            <marker id="netArrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+              <path d="M 0 1.4 L 8.6 5 L 0 8.6 z" fill="var(--c1,#1e4e79)"/>
+            </marker>
+          </defs>
+
+          <!-- faint dotted zone separators -->
+          <line x1="0" y1="4" x2="440" y2="4" stroke="var(--c3-tint,#cfe8dc)" stroke-width="0.9" stroke-dasharray="3 3"/>
+
+          <!-- Faint candidate edges -->
+          <g stroke="var(--c3-tint,#cfe8dc)" stroke-width="1.4" stroke-dasharray="4 3">
+            <line x1="58" y1="96" x2="200" y2="50"/>
+            <line x1="58" y1="96" x2="200" y2="150"/>
+            <line x1="200" y1="50" x2="344" y2="50"/>
+            <line x1="200" y1="150" x2="344" y2="150"/>
+            <line x1="200" y1="50" x2="344" y2="150"/>
+            <line x1="58" y1="96" x2="344" y2="50"/>
+          </g>
+
+          <!-- Medium edges -->
+          <g stroke="var(--c1-tint,#dbe8f4)" stroke-width="2.4">
+            <line x1="58" y1="96" x2="344" y2="150"/>
+            <line x1="200" y1="150" x2="344" y2="50"/>
+          </g>
+
+          <!-- Strong edges with arrow -->
+          <g stroke="var(--c1,#1e4e79)" stroke-width="3.4" stroke-linecap="round" marker-end="url(#netArrow)">
+            <line x1="58" y1="96" x2="196" y2="52"/>
+            <line x1="204" y1="50" x2="340" y2="50"/>
+            <line x1="344" y1="56" x2="344" y2="144"/>
+            <line x1="340" y1="150" x2="204" y2="150"/>
+            <line x1="196" y1="148" x2="62" y2="102"/>
+          </g>
+
+          <!-- Nodes -->
+          <g>
+            <!-- Root hub -->
+            <circle cx="58" cy="96" r="15" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="1.6"/>
+            <text x="58" y="100.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c1-ink,#122d47)" font-family="'Lexend','Microsoft YaHei',sans-serif">O</text>
+
+            <!-- Tier 1 -->
+            <circle cx="200" cy="50" r="13.5" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="1.4"/>
+            <text x="200" y="54" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink-primary,#1e293b)" font-family="'Lexend','Microsoft YaHei',sans-serif">A</text>
+
+            <circle cx="200" cy="150" r="13.5" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="1.4"/>
+            <text x="200" y="154" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink-primary,#1e293b)" font-family="'Lexend','Microsoft YaHei',sans-serif">B</text>
+
+            <!-- Tier 2 (interrupted marked) -->
+            <circle cx="344" cy="50" r="13.5" fill="var(--c4-soft,#f7f1fb)" stroke="var(--c4,#7a4fa3)" stroke-width="1.4" stroke-dasharray="3 2"/>
+            <text x="344" y="54" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c4,#7a4fa3)" font-family="'Lexend','Microsoft YaHei',sans-serif">C</text>
+
+            <circle cx="344" cy="150" r="13.5" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="1.4"/>
+            <text x="344" y="154" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink-primary,#1e293b)" font-family="'Lexend','Microsoft YaHei',sans-serif">D</text>
+
+            <!-- Edge weights -->
+            <text x="128" y="60" font-size="9" fill="var(--ink-muted,#64748b)" font-family="'Cambria Math',serif" font-style="italic">τ<tspan dy="3" font-size="7">OA</tspan></text>
+            <text x="270" y="42" font-size="9" fill="var(--ink-muted,#64748b)" font-family="'Cambria Math',serif" font-style="italic">τ<tspan dy="3" font-size="7">AC</tspan></text>
+            <text x="352" y="100" font-size="9" fill="var(--ink-muted,#64748b)" font-family="'Cambria Math',serif" font-style="italic">τ<tspan dy="3" font-size="7">CD</tspan></text>
+            <text x="270" y="166" font-size="9" fill="var(--ink-muted,#64748b)" font-family="'Cambria Math',serif" font-style="italic">τ<tspan dy="3" font-size="7">DB</tspan></text>
+
+            <!-- interruption marker -->
+            <g transform="translate(344,50)">
+              <line x1="-6" y1="-6" x2="6" y2="6" stroke="var(--c4,#7a4fa3)" stroke-width="1.6"/>
+              <line x1="6" y1="-6" x2="-6" y2="6" stroke="var(--c4,#7a4fa3)" stroke-width="1.6"/>
+            </g>
+
+            <!-- legend -->
+            <g transform="translate(12,176)">
+              <line x1="0" y1="4" x2="24" y2="4" stroke="var(--c1,#1e4e79)" stroke-width="3.2" stroke-linecap="round"/>
+              <text x="30" y="7" font-size="8.5" fill="var(--ink-muted,#64748b)" font-family="'Lexend','Microsoft YaHei',sans-serif">高信息素</text>
+
+              <line x1="86" y1="4" x2="110" y2="4" stroke="var(--c1-tint,#dbe8f4)" stroke-width="2.4"/>
+              <text x="116" y="7" font-size="8.5" fill="var(--ink-muted,#64748b)" font-family="'Lexend','Microsoft YaHei',sans-serif">中</text>
+
+              <line x1="146" y1="4" x2="170" y2="4" stroke="var(--c3-tint,#cfe8dc)" stroke-width="1.4" stroke-dasharray="4 3"/>
+              <text x="176" y="7" font-size="8.5" fill="var(--ink-muted,#64748b)" font-family="'Lexend','Microsoft YaHei',sans-serif">候选边</text>
+
+              <circle cx="248" cy="4" r="5" fill="var(--c4-soft,#f7f1fb)" stroke="var(--c4,#7a4fa3)" stroke-width="1.1" stroke-dasharray="2 1.5"/>
+              <text x="258" y="7" font-size="8.5" fill="var(--ink-muted,#64748b)" font-family="'Lexend','Microsoft YaHei',sans-serif">中断节点</text>
+            </g>
+          </g>
+        </svg>
+      </div>
+
+      <!-- Bottom row: probability bars + pheromone curve -->
+      <div class="rbottom">
+
+        <!-- mini bar chart -->
+        <div class="mini-panel">
+          <div class="mini-t">转移概率分布（O → 邻节点）</div>
+          <svg viewBox="0 0 210 88" width="210" height="88" data-edit="illustration">
+            <!-- axis -->
+            <line x1="26" y1="8" x2="26" y2="78" stroke="var(--c4,#7a4fa3)" stroke-width="0.9"/>
+            <line x1="26" y1="78" x2="204" y2="78" stroke="var(--c3-tint,#cfe8dc)" stroke-width="0.9"/>
+
+            <!-- bars -->
+            <g font-family="'Cambria Math',serif" font-style="italic" font-size="9" fill="var(--ink-muted,#64748b)">
+              <rect x="34" y="14" width="148" height="10" rx="1.5" fill="var(--c1,#1e4e79)"/>
+              <text x="188" y="22" font-family="'Lexend','Microsoft YaHei',sans-serif" font-style="normal" font-size="8.5" fill="var(--ink-primary,#1e293b)">0.46</text>
+              <text x="20" y="22" text-anchor="end">A</text>
+
+              <rect x="34" y="32" width="102" height="10" rx="1.5" fill="var(--c1-tint,#dbe8f4)"/>
+              <text x="142" y="40" font-family="'Lexend','Microsoft YaHei',sans-serif" font-style="normal" font-size="8.5" fill="var(--ink-primary,#1e293b)">0.32</text>
+              <text x="20" y="40" text-anchor="end">D</text>
+
+              <rect x="34" y="50" width="49" height="10" rx="1.5" fill="var(--c1-tint,#dbe8f4)"/>
+              <text x="89" y="58" font-family="'Lexend','Microsoft YaHei',sans-serif" font-style="normal" font-size="8.5" fill="var(--ink-primary,#1e293b)">0.15</text>
+              <text x="20" y="58" text-anchor="end">B</text>
+
+              <rect x="34" y="66" width="25" height="10" rx="1.5" fill="var(--c3-tint,#cfe8dc)"/>
+              <text x="65" y="74" font-family="'Lexend','Microsoft YaHei',sans-serif" font-style="normal" font-size="8.5" fill="var(--ink-primary,#1e293b)">0.07</text>
+              <text x="20" y="74" text-anchor="end">C</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- mini update curve -->
+        <div class="mini-panel">
+          <div class="mini-t">信息素更新：全局挥发 + 路径增强</div>
+          <svg viewBox="0 0 210 88" width="210" height="88" data-edit="illustration">
+            <!-- grid -->
+            <g stroke="var(--c3-tint,#cfe8dc)" stroke-width="0.7">
+              <line x1="18" y1="20" x2="200" y2="20"/>
+              <line x1="18" y1="40" x2="200" y2="40"/>
+              <line x1="18" y1="60" x2="200" y2="60"/>
+            </g>
+            <line x1="18" y1="76" x2="200" y2="76" stroke="var(--c4,#7a4fa3)" stroke-width="0.9"/>
+            <line x1="18" y1="10" x2="18" y2="76" stroke="var(--c4,#7a4fa3)" stroke-width="0.9"/>
+
+            <!-- decaying curve -->
+            <path d="M22 18 C 60 20, 96 42, 140 58 C 162 66, 182 70, 196 72"
+                  fill="none" stroke="var(--c4,#7a4fa3)" stroke-width="1.6" stroke-dasharray="3.5 2.5"/>
+
+            <!-- accumulating curve -->
+            <path d="M22 70 C 48 66, 76 48, 108 32 C 140 16, 172 12, 196 11"
+                  fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.8"/>
+
+            <!-- points on curve -->
+            <circle cx="108" cy="32" r="2.6" fill="var(--c1,#1e4e79)"/>
+            <circle cx="160" cy="14" r="2.6" fill="var(--c1,#1e4e79)"/>
+
+            <!-- axis labels -->
+            <text x="18" y="86" font-size="8" fill="var(--ink-muted,#64748b)" font-family="'Cambria Math',serif" font-style="italic">t</text>
+            <text x="200" y="86" text-anchor="end" font-size="8" fill="var(--ink-muted,#64748b)" font-family="'Lexend','Microsoft YaHei',sans-serif">代数</text>
+            <text x="12" y="14" text-anchor="end" font-size="8" fill="var(--ink-muted,#64748b)" font-family="'Cambria Math',serif" font-style="italic">τ</text>
+
+            <!-- small legend -->
+            <g transform="translate(24,66)">
+              <line x1="0" y1="0" x2="16" y2="0" stroke="var(--c1,#1e4e79)" stroke-width="1.6"/>
+              <text x="20" y="3" font-size="7.5" fill="var(--ink-muted,#64748b)" font-family="'Lexend','Microsoft YaHei',sans-serif">增强</text>
+              <line x1="52" y1="0" x2="68" y2="0" stroke="var(--c4,#7a4fa3)" stroke-width="1.5" stroke-dasharray="3 2"/>
+              <text x="72" y="3" font-size="7.5" fill="var(--ink-muted,#64748b)" font-family="'Lexend','Microsoft YaHei',sans-serif">挥发</text>
+            </g>
+          </svg>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ============ FOOTER FEEDBACK ============ -->
+  <div class="footer">
+    <div class="fb-track">
+      <span class="fb-chip" data-edit="badge">反馈回路</span>
+      <span class="fb-text" data-edit="formula">
+        <i>τ</i><sub>ij</sub> ← (1 − <i>ρ</i>) <i>τ</i><sub>ij</sub> + Σ<sub>k</sub> <i>Q</i> / <i>L</i><sub>k</sub>
+      </span>
+    </div>
+    <div class="fb-cap">S5 未达上限时返回 S2</div>
+  </div>
+
+</div>
+</body>
+</html>

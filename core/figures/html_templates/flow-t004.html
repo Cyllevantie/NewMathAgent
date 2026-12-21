@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>高速铁路网动态列车开行与车底周转 · 研究路线</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+
+    --c2: #0f766e;
+    --c2-tint: #d3eeea;
+    --c2-soft: #eef8f7;
+    --c2-ink: #0a4a45;
+
+    --c3: #9a5b13;
+    --c3-tint: #f8e6d1;
+    --c3-soft: #fdf6ee;
+    --c3-ink: #5f3709;
+
+    --c4: #5b4b8a;
+    --c4-tint: #e6e1f3;
+    --c4-soft: #f5f2fb;
+    --c4-ink: #362c56;
+
+    --cmap-grad: linear-gradient(90deg, var(--c1-tint, #dbe8f4), var(--c2-tint, #d3eeea) 55%, var(--c3-tint, #f8e6d1));
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: var(--ink-primary, #1e293b);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+  }
+
+  .fig {
+    width: 720px;
+    height: 491px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* ---------- Zone divider ---------- */
+  .divider {
+    height: 1px;
+    background: var(--ink-muted, #64748b);
+    width: 100%;
+    flex-shrink: 0;
+  }
+  .divider.dashed {
+    background: transparent;
+    border-top: 1px dashed var(--ink-muted, #64748b);
+  }
+
+  /* ---------- Column heads ---------- */
+  .cols-head {
+    display: grid;
+    grid-template-columns: 1fr 20px 1fr 20px 1fr;
+    gap: 0;
+    align-items: center;
+    height: 22px;
+    flex-shrink: 0;
+  }
+  .ch {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1.2px;
+    color: var(--ink-muted, #64748b);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .ch .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px; height: 16px;
+    border-radius: 4px;
+    font-size: 9px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .ch .num1 { background: var(--c1, #1e4e79); }
+  .ch .num2 { background: var(--c2, #0f766e); }
+  .ch .num3 { background: var(--c3, #9a5b13); }
+  .ch .dot-rule {
+    flex: 1;
+    height: 1px;
+    background: var(--ink-muted, #64748b);
+  }
+
+  /* ---------- Main 3-panel row ---------- */
+  .main-row {
+    display: grid;
+    grid-template-columns: 1fr 20px 1fr 20px 1fr;
+    gap: 0;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .panel {
+    border-radius: 8px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    position: relative;
+    overflow: hidden;
+    min-width: 0;
+  }
+  .panel.p1 {
+    background: var(--c1-soft, #f0f5fa);
+    border: 1px solid var(--c1, #1e4e79);
+  }
+  .panel.p2 {
+    background: var(--c2-soft, #eef8f7);
+    border: 1px solid var(--c2, #0f766e);
+  }
+  .panel.p3 {
+    background: var(--c3-soft, #fdf6ee);
+    border: 1px solid var(--c3, #9a5b13);
+  }
+
+  .panel-title {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    color: var(--ink-primary, #1e293b);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    line-height: 1.25;
+  }
+  .panel-title .pill {
+    font-size: 8.5px;
+    font-weight: 600;
+    padding: 1.5px 5px;
+    border-radius: 20px;
+    letter-spacing: 0.3px;
+  }
+  .p1 .pill { background: var(--c1-tint, #dbe8f4); color: var(--c1-ink, #122d47); }
+  .p2 .pill { background: var(--c2-soft, #eef8f7); color: var(--c2, #0f766e); border: 1px solid var(--c2-tint, #d3eeea); }
+  .p3 .pill { background: var(--c3-tint, #f8e6d1); color: var(--c3-ink, #5f3709); }
+
+  .panel-sub {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.35;
+  }
+
+  /* micro cards in method column */
+  .method-card {
+    background: var(--c2-tint, #d3eeea);
+    border: 1px solid var(--c2, #0f766e);
+    border-radius: 6px;
+    padding: 5px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border-left: 2.5px solid var(--c2, #0f766e);
+  }
+  .method-card .mc-head {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--c2-ink, #0a4a45);
+    letter-spacing: 0.2px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .mc-head svg { flex-shrink: 0; }
+  .method-card .mc-body {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.35;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+  }
+
+  .formula-chip {
+    display: inline-block;
+    font-size: 9px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    border: 1px solid var(--c1, #1e4e79);
+    font-style: normal;
+    letter-spacing: 0.2px;
+    line-height: 1.3;
+  }
+  .formula-chip i {
+    font-family: 'Times New Roman', 'Georgia', serif;
+    font-style: italic;
+    font-weight: 600;
+  }
+  .formula-chip sub, .formula-chip sup {
+    font-size: 6.5px;
+    font-family: 'Times New Roman', Georgia, serif;
+    font-style: italic;
+  }
+
+  /* arrow column */
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* micro-chart sizing */
+  .micro-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    flex-shrink: 0;
+  }
+
+  /* ---------- bottom row: feedback + summary ---------- */
+  .bottom-row {
+    display: grid;
+    grid-template-columns: 1fr 20px 1fr 20px 1fr;
+    gap: 0;
+    height: 108px;
+    flex-shrink: 0;
+  }
+
+  .bottom-cell {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 0 4px;
+  }
+
+  .stat-box {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .stat-label {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.2px;
+  }
+  .stat-val {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.2px;
+    line-height: 1.15;
+  }
+  .stat-val .unit {
+    font-size: 9px;
+    font-weight: 500;
+    color: var(--ink-muted, #64748b);
+    margin-left: 1px;
+  }
+  .stat-val.orange { color: var(--c3, #9a5b13); }
+  .stat-val.teal { color: var(--c2, #0f766e); }
+  .stat-val.navy { color: var(--c1, #1e4e79); }
+
+  /* caption bar */
+  .caption {
+    height: 18px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.3px;
+    border-top: 1px dashed var(--ink-muted, #64748b);
+    margin-top: 2px;
+    padding-top: 4px;
+  }
+  .caption b {
+    color: var(--ink-primary, #1e293b);
+    font-weight: 600;
+  }
+  .caption .sep {
+    margin: 0 6px;
+    color: var(--ink-muted, #64748b);
+  }
+
+  /* semantic palette bindings */
+  .p1 .panel-title { color: var(--c1-ink, #122d47); }
+.p2 .panel-title { color: var(--c2-ink, #0a4a45); }
+.p3 .panel-title { color: var(--c3-ink, #5f3709); }
+.p1 .panel-sub, .p2 .panel-sub, .p3 .panel-sub { color: var(--ink-muted, #64748b); }
+.p2 .formula-chip { background: var(--c2-tint, #d3eeea); color: var(--c2-ink, #0a4a45); border-color: var(--c2, #0f766e); }
+.p3 .formula-chip { background: var(--c3-tint, #f8e6d1); color: var(--c3-ink, #5f3709); border-color: var(--c3, #9a5b13); }
+.p1 .method-card { background: var(--c1-tint, #dbe8f4); border-color: var(--c1, #1e4e79); border-left-color: var(--c1, #1e4e79); }
+.p1 .method-card .mc-head { color: var(--c1-ink, #122d47); }
+.p3 .method-card { background: var(--c3-tint, #f8e6d1); border-color: var(--c3, #9a5b13); border-left-color: var(--c3, #9a5b13); }
+.p3 .method-card .mc-head { color: var(--c3-ink, #5f3709); }
+.p1 .stat-val { color: var(--c1, #1e4e79); }
+.p2 .stat-val { color: var(--c2, #0f766e); }
+.p3 .stat-val { color: var(--c3, #9a5b13); }
+.p1 .stat-label, .p2 .stat-label, .p3 .stat-label { color: var(--ink-muted, #64748b); }
+.p1 .ch .badge, .p2 .ch .badge, .p3 .ch .badge { color: #ffffff; }
+.p1 .panel-title .pill { background: var(--c1-tint, #dbe8f4); color: var(--c1-ink, #122d47); border: 1px solid var(--c1, #1e4e79); }
+.p2 .panel-title .pill { background: var(--c2-tint, #d3eeea); color: var(--c2-ink, #0a4a45); border: 1px solid var(--c2, #0f766e); }
+.p3 .panel-title .pill { background: var(--c3-tint, #f8e6d1); color: var(--c3-ink, #5f3709); border: 1px solid var(--c3, #9a5b13); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ Column Headers ============ -->
+  <div class="cols-head">
+    <div class="ch">
+      <span class="badge num1">1</span>
+      输入与状态
+      <span class="dot-rule"></span>
+    </div>
+    <div></div>
+    <div class="ch">
+      <span class="badge num2">2</span>
+      建模与算法
+      <span class="dot-rule"></span>
+    </div>
+    <div></div>
+    <div class="ch">
+      <span class="badge num3">3</span>
+      输出与评价
+      <span class="dot-rule"></span>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- ============ Main 3-panel row ============ -->
+  <div class="main-row">
+
+    <!-- ===== Panel 1: Input & State ===== -->
+    <div class="panel p1" data-edit="card">
+      <div class="panel-title">
+        高速铁路网时空状态
+        <span class="pill" data-edit="badge">INPUT</span>
+      </div>
+      <div class="panel-sub">
+        站点客流 · 车底位置 · 区间能力约束
+      </div>
+
+      <!-- Mini schematic: time-space demand heat strip -->
+      <svg class="micro-svg" viewBox="0 0 188 84" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+        <defs>
+          <linearGradient id="heatA" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0%" stop-color="var(--c1-soft, #dbe8f4)"/>
+            <stop offset="45%" stop-color="var(--c1, #8fb6d6)"/>
+            <stop offset="78%" stop-color="var(--c1, #1e4e79)"/>
+            <stop offset="100%" stop-color="var(--c1-soft, #dbe8f4)"/>
+          </linearGradient>
+        </defs>
+        <!-- grid -->
+        <g stroke="var(--ink-muted, #64748b)" stroke-width="0.7">
+          <line x1="0" y1="12" x2="188" y2="12"/>
+          <line x1="0" y1="26" x2="188" y2="26"/>
+          <line x1="0" y1="40" x2="188" y2="40"/>
+          <line x1="0" y1="54" x2="188" y2="54"/>
+          <line x1="0" y1="68" x2="188" y2="68"/>
+        </g>
+        <!-- demand heat strip -->
+        <rect x="6" y="10" width="176" height="12" rx="2.5" fill="url(#heatA)"/>
+        <!-- station dots -->
+        <g fill="var(--c1, #1e4e79)">
+          <circle cx="18" cy="34" r="2.4"/>
+          <circle cx="54" cy="34" r="2.4"/>
+          <circle cx="90" cy="34" r="2.4"/>
+          <circle cx="126" cy="34" r="2.4"/>
+          <circle cx="162" cy="34" r="2.4"/>
+        </g>
+        <g stroke="var(--c1, #1e4e79)" stroke-width="0.9" opacity="0.55">
+          <line x1="18" y1="34" x2="54" y2="34"/>
+          <line x1="54" y1="34" x2="90" y2="34"/>
+          <line x1="90" y1="34" x2="126" y2="34"/>
+          <line x1="126" y1="34" x2="162" y2="34"/>
+        </g>
+        <!-- train blocks on space-time grid -->
+        <g fill="var(--c2, #0f766e)" opacity="0.85">
+          <rect x="26" y="46" width="16" height="6" rx="1.5"/>
+          <rect x="66" y="46" width="16" height="6" rx="1.5"/>
+          <rect x="110" y="46" width="16" height="6" rx="1.5"/>
+          <rect x="146" y="46" width="16" height="6" rx="1.5"/>
+        </g>
+        <!-- lower tick axis -->
+        <line x1="6" y1="64" x2="182" y2="64" stroke="var(--ink-muted, #64748b)" stroke-width="0.8"/>
+        <g font-size="6.5" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif">
+          <text x="6" y="76">06:00</text>
+          <text x="70" y="76" text-anchor="middle">12:00</text>
+          <text x="134" y="76" text-anchor="middle">18:00</text>
+          <text x="182" y="76" text-anchor="end">23:00</text>
+        </g>
+      </svg>
+
+      <div style="display:flex; gap:4px; flex-wrap:wrap;">
+        <span class="formula-chip"><i>d</i><sub>i,t</sub> 客流需求</span>
+        <span class="formula-chip"><i>N</i><sub>k</sub>(<i>t</i>) 车底数</span>
+        <span class="formula-chip"><i>c</i><sub>e</sub> 区间能力</span>
+      </div>
+    </div>
+
+    <!-- Arrow 1 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+        <line x1="4" y1="12" x2="16" y2="12" stroke="var(--c1, #1e4e79)" stroke-width="1.4" stroke-linecap="round"/>
+        <polygon points="19,12 13,8.5 13,15.5" fill="var(--c1, #1e4e79)"/>
+      </svg>
+    </div>
+
+    <!-- ===== Panel 2: Modeling & Algorithm ===== -->
+    <div class="panel p2" data-edit="card">
+      <div class="panel-title">
+        一体化优化模型
+        <span class="pill" data-edit="badge">MODEL</span>
+      </div>
+
+      <div class="method-card" data-edit="card">
+        <div class="mc-head">
+          <svg width="11" height="11" viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg">
+            <rect x="1" y="1" width="10" height="10" rx="2" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.1"/>
+            <path d="M3 6h6M6 3v6" stroke="var(--c2, #0f766e)" stroke-width="1"/>
+          </svg>
+          动态列车开行方案
+        </div>
+        <div class="mc-body">
+          <span class="formula-chip">max <i>Σ</i> <i>r</i><sub>p</sub><i>x</i><sub>p</sub></span>
+          <span class="formula-chip"><i>x</i><sub>p</sub> ∈ {0,1}</span>
+        </div>
+      </div>
+
+      <div class="method-card" data-edit="card">
+        <div class="mc-head">
+          <svg width="11" height="11" viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="6" cy="6" r="4.8" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.1"/>
+            <path d="M6 3.2v5.6M3.5 6h5" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+          </svg>
+          车底周转与接续
+        </div>
+        <div class="mc-body">
+          <span class="formula-chip"><i>y</i><sub>p,q</sub> 接续</span>
+          <span class="formula-chip"><i>T</i><sub>turn</sub> ≥ <i>τ</i></span>
+        </div>
+      </div>
+
+      <div class="method-card" data-edit="card">
+        <div class="mc-head">
+          <svg width="11" height="11" viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg">
+            <path d="M2 9l3-3 2 2 3-4" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="9.5" cy="3.5" r="1.2" fill="var(--c2, #0f766e)"/>
+          </svg>
+          拉格朗日分解求解
+        </div>
+        <div class="mc-body">
+          <span class="formula-chip"><i>L</i>(<i>λ</i>) = <i>f</i> + <i>λ</i><sup>⊤</sup><i>g</i></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Arrow 2 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+        <line x1="4" y1="12" x2="16" y2="12" stroke="var(--c1, #1e4e79)" stroke-width="1.4" stroke-linecap="round"/>
+        <polygon points="19,12 13,8.5 13,15.5" fill="var(--c1, #1e4e79)"/>
+      </svg>
+    </div>
+
+    <!-- ===== Panel 3: Output & Evaluation ===== -->
+    <div class="panel p3" data-edit="card">
+      <div class="panel-title">
+        方案输出与评价
+        <span class="pill" data-edit="badge">OUTPUT</span>
+      </div>
+      <div class="panel-sub">
+        开行方案 · 车底运用 · 指标对比
+      </div>
+
+      <!-- Mini dual-bar chart -->
+      <svg class="micro-svg" viewBox="0 0 188 80" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+        <!-- baseline -->
+        <line x1="6" y1="66" x2="182" y2="66" stroke="var(--ink-muted, #64748b)" stroke-width="0.8"/>
+        <!-- bars before -->
+        <rect x="26" y="18" width="16" height="48" rx="1.5" fill="var(--c1-soft, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+        <!-- bars after -->
+        <rect x="54" y="28" width="16" height="38" rx="1.5" fill="var(--c1, #1e4e79)"/>
+        <!-- bars before 2 -->
+        <rect x="102" y="24" width="16" height="42" rx="1.5" fill="var(--c1-soft, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+        <!-- bars after 2 -->
+        <rect x="130" y="36" width="16" height="30" rx="1.5" fill="var(--c1, #1e4e79)"/>
+        <!-- tiny trend line -->
+        <path d="M34 16 L62 26 L110 22 L138 34" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1" stroke-dasharray="2 1.6" stroke-linecap="round"/>
+        <g font-size="6" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif">
+          <text x="42" y="75" text-anchor="middle">基准</text>
+          <text x="118" y="75" text-anchor="middle">优化后</text>
+        </g>
+        <g font-size="6" font-weight="700" fill="var(--c1, #1e4e79)" font-family="Lexend, sans-serif">
+          <text x="34" y="13" text-anchor="middle">100</text>
+          <text x="62" y="23" text-anchor="middle">79</text>
+          <text x="110" y="19" text-anchor="middle">86</text>
+          <text x="138" y="31" text-anchor="middle">63</text>
+        </g>
+      </svg>
+
+      <div style="display:flex; gap:5px; flex-wrap:wrap;">
+        <span class="formula-chip">开行成本 ↓</span>
+        <span class="formula-chip">车底利用率 ↑</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="divider dashed"></div>
+
+  <!-- ============ Bottom row: feedback loop + summary ============ -->
+  <div class="bottom-row">
+
+    <!-- Left: feedback loop schematic -->
+    <div class="bottom-cell">
+      <svg viewBox="0 0 190 62" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto;" data-edit="illustration">
+        <!-- feedback loop arrow -->
+        <path d="M160 8 H20 V48 H58" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.1" stroke-dasharray="3 2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <polygon points="64,48 56,44 56,52" fill="var(--c2, #0f766e)"/>
+        <!-- labels -->
+        <g font-size="7" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif">
+          <text x="88" y="18" text-anchor="middle">情景回代 · 参数更新</text>
+          <text x="88" y="41" text-anchor="middle">滚动时域再优化</text>
+        </g>
+        <!-- mini nodes -->
+        <g>
+          <rect x="126" y="30" width="46" height="16" rx="4" fill="var(--c1, #1e4e79)"/>
+          <text x="149" y="41.5" text-anchor="middle" font-size="7.5" fill="#ffffff" font-family="Lexend, sans-serif" font-weight="600">开行方案</text>
+        </g>
+        <g>
+          <rect x="20" y="30" width="46" height="16" rx="4" fill="var(--c2, #0f766e)"/>
+          <text x="43" y="41.5" text-anchor="middle" font-size="7.5" fill="#ffffff" font-family="Lexend, sans-serif" font-weight="600">车底周转</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
+        <line x1="4" y1="12" x2="16" y2="12" stroke="var(--c3, #9a5b13)" stroke-width="1.2" stroke-linecap="round"/>
+        <polygon points="19,12 13,8.5 13,15.5" fill="var(--c3, #9a5b13)"/>
+      </svg>
+    </div>
+
+    <!-- Middle: key results -->
+    <div class="bottom-cell">
+      <div class="stat-box">
+        <div class="stat-label">车底周转时间</div>
+        <div class="stat-val teal">−21.4<span class="unit">%</span></div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">高峰期运力匹配</div>
+        <div class="stat-val navy">+13.8<span class="unit">%</span></div>
+      </div>
+    </div>
+
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
+        <line x1="4" y1="12" x2="16" y2="12" stroke="var(--c3, #9a5b13)" stroke-width="1.2" stroke-linecap="round"/>
+        <polygon points="19,12 13,8.5 13,15.5" fill="var(--c3, #9a5b13)"/>
+      </svg>
+    </div>
+
+    <!-- Right: conclusion stat -->
+    <div class="bottom-cell">
+      <div class="stat-box">
+        <div class="stat-label">综合运营成本</div>
+        <div class="stat-val orange">−16.2<span class="unit">%</span></div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">求解效率</div>
+        <div class="stat-val">毫秒级<span class="unit">· 可复算</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ Caption ============ -->
+  <div class="caption">
+    <b>开行方案</b>与<b>车底周转</b>耦合优化
+    <span class="sep">|</span>
+    时空状态 → 分解求解 → 滚动反馈
+  </div>
+
+</div>
+</body>
+</html>

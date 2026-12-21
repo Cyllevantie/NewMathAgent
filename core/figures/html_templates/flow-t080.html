@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>柔性制造车间多AGV无冲突实时派单 · 智能体系统架构</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+    --c2: #0f766e;
+    --c2-tint: #d2efea;
+    --c2-soft: #f0f9f7;
+    --c2-ink: #083f3a;
+    --c3: #b45309;
+    --c3-tint: #fae6cc;
+    --c3-soft: #fdf5ea;
+    --c3-ink: #6b3106;
+    --c4: #6d28d9;
+    --c4-tint: #e6dcf9;
+    --c4-soft: #f5f0fd;
+    --c4-ink: #3b1577;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .fig {
+    width: 720px;
+    height: 446px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig * {
+    box-sizing: border-box;
+  }
+
+  /* ---------- Top header strip ---------- */
+  .tbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 22px;
+    flex: 0 0 auto;
+  }
+  .tbar .ttl {
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: .2px;
+    color: var(--c1-ink, #122d47);
+  }
+  .tbar .meta {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .chip {
+    font-size: 10.5px;
+    padding: 1px 7px;
+    border-radius: 9px;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    color: var(--ink-muted, #64748b);
+    background: var(--canvas-bg, #ffffff);
+    white-space: nowrap;
+  }
+
+  /* ---------- Main row ---------- */
+  .row-main {
+    display: flex;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  /* ---------- Panel base ---------- */
+  .panel {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 7px;
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .panel .ph {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 auto;
+  }
+  .pdot {
+    width: 7px; height: 7px; border-radius: 50%;
+    flex: 0 0 auto;
+  }
+  .pname {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .3px;
+  }
+  .pnote {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    margin-left: auto;
+  }
+
+  /* ---------- Card sub-boxes ---------- */
+  .card {
+    border: 0.9px solid var(--c2, #0f766e);
+    border-radius: 5px;
+    padding: 5px 6px;
+    background: var(--c2-soft, #f0f9f7);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .ct {
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.15;
+  }
+  .cs {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.2;
+  }
+
+  /* ---------- Col widths ---------- */
+  .col-mem   { flex: 0 0 152px; }
+  .col-plan  { flex: 0 0 138px; }
+  .col-core  { flex: 1 1 auto; }
+  .col-tool  { flex: 0 0 150px; }
+
+  /* ---------- Arrow columns ---------- */
+  .arrow-col {
+    flex: 0 0 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .arrow-col svg {
+    display: block;
+  }
+  .alab {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    writing-mode: vertical-rl;
+    letter-spacing: .5px;
+    line-height: 1;
+    transform: rotate(180deg);
+  }
+
+  /* ---------- Zones (memory / tools) ---------- */
+  .zone {
+    border: 0.9px dashed var(--c4, #6d28d9);
+    border-radius: 6px;
+    padding: 5px 6px;
+    background: var(--c4-soft, #f5f0fd);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  /* ---------- Core agent block ---------- */
+  .core {
+    border: 1.4px solid var(--c1, #1e4e79);
+    border-radius: 8px;
+    background: var(--c1-soft, #f0f5fa);
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .core-h {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .core-name {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+  }
+  .core-sub {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+  }
+
+  .loop {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .lstep {
+    border: 0.9px solid var(--c1, #1e4e79);
+    background: var(--c1-tint, #dbe8f4);
+    border-radius: 5px;
+    padding: 4px 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    position: relative;
+  }
+  .lstep .idx {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    letter-spacing: .4px;
+  }
+  .lstep .lt {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.15;
+  }
+  .lstep .ls {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.15;
+  }
+
+  /* ---------- Formula chip ---------- */
+  .fchip {
+    border: 0.9px solid var(--c2, #0f766e);
+    background: var(--c2-soft, #f0f9f7);
+    border-radius: 5px;
+    padding: 4px 6px;
+    font-size: 10.5px;
+    color: var(--c2-ink, #083f3a);
+    line-height: 1.3;
+    text-align: center;
+    flex: 0 0 auto;
+  }
+  .fchip i { font-style: italic; }
+
+  /* ---------- Tool list ---------- */
+  .titem {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border: 0.9px solid var(--c3, #b45309);
+    border-radius: 5px;
+    padding: 4px 5px;
+    background: var(--c3-soft, #fdf5ea);
+    min-width: 0;
+  }
+  .tico {
+    width: 18px; height: 18px;
+    flex: 0 0 18px;
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .tinfo { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+  .tinfo .tt { font-size: 10.5px; font-weight: 600; line-height: 1.15; }
+  .tinfo .ts { font-size: 9px; color: var(--ink-muted, #64748b); line-height: 1.15; }
+
+  /* ---------- Memory mini blocks ---------- */
+  .mblock {
+    border: 0.9px solid var(--c4, #6d28d9);
+    border-radius: 5px;
+    padding: 4px 5px;
+    background: var(--c4-soft, #f5f0fd);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  /* ---------- Bottom feedback row ---------- */
+  .row-fb {
+    flex: 0 0 26px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .fb-track {
+    flex: 1 1 auto;
+    height: 26px;
+    position: relative;
+  }
+  .fb-label {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .2px;
+    white-space: nowrap;
+  }
+  .fb-pill {
+    font-size: 9.5px;
+    padding: 2px 8px;
+    border-radius: 9px;
+    border: 0.9px solid var(--c4, #6d28d9);
+    color: var(--c4-ink, #3b1577);
+    background: var(--c4-soft, #f5f0fd);
+    white-space: nowrap;
+  }
+  svg { display: block; }
+
+  /* semantic palette bindings */
+  .col-mem.panel { border-color: var(--c4, #6d28d9); background: var(--c4-soft, #f5f0fd); }
+.col-plan.panel { border-color: var(--c2, #0f766e); background: var(--c2-soft, #f0f9f7); }
+.col-tool.panel { border-color: var(--c3, #b45309); background: var(--c3-soft, #fdf5ea); }
+.col-mem .mblock { border-color: var(--c4, #6d28d9); background: var(--c4-soft, #f5f0fd); }
+.col-plan .card { border-color: var(--c2, #0f766e); background: var(--c2-soft, #f0f9f7); }
+.col-tool .titem { border-color: var(--c3, #b45309); background: var(--c3-soft, #fdf5ea); }
+.arrow-col svg path { stroke: var(--c1, #1e4e79); }
+.arrow-col .alab { color: var(--c1-ink, #122d47); }
+.chip { border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); background: var(--c1-soft, #f0f5fa); }
+.fb-label { color: var(--c4-ink, #3b1577); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= HEADER ================= -->
+  <div class="tbar">
+    <div class="ttl">柔性制造车间 · 多 AGV 无冲突实时派单智能体框架</div>
+    <div class="meta">
+      <span class="chip" data-edit="badge">规划 — 记忆 — 工具 — 行动</span>
+      <span class="chip" data-edit="badge">闭环 ≤ 200 ms</span>
+    </div>
+  </div>
+
+  <!-- ================= MAIN ROW ================= -->
+  <div class="row-main">
+
+    <!-- ---------- MEMORY ---------- -->
+    <div class="panel col-mem" data-edit="card">
+      <div class="ph">
+        <span class="pdot" style="background:var(--c4,#6d28d9)"></span>
+        <span class="pname" style="color:var(--c4-ink,#3b1577)">记忆库</span>
+        <span class="pnote">M</span>
+      </div>
+
+      <div class="zone">
+        <div class="mblock">
+          <div class="ct" style="color:var(--c4-ink,#3b1577)">工作记忆</div>
+          <div class="cs">最近 K 步派单轨迹</div>
+          <svg data-edit="illustration" width="126" height="26" viewBox="0 0 126 26" xmlns="http://www.w3.org/2000/svg">
+            <line x1="2" y1="20" x2="124" y2="20" stroke="var(--c4-tint, #e6dcf9)" stroke-width="0.9"/>
+            <polyline points="4,18 22,12 40,15 58,7 76,10 94,4 118,6"
+              fill="none" stroke="var(--c4, #6d28d9)" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
+            <circle cx="94" cy="4" r="2" fill="var(--c4, #6d28d9)"/>
+          </svg>
+        </div>
+
+        <div class="mblock">
+          <div class="ct" style="color:var(--c4-ink,#3b1577)">情境记忆</div>
+          <div class="cs">冲突—消解历史样本</div>
+          <svg data-edit="illustration" width="126" height="24" viewBox="0 0 126 24" xmlns="http://www.w3.org/2000/svg">
+            <g fill="var(--c4-soft, #e6dcf9)">
+              <rect x="4"  y="4" width="10" height="16" rx="1.5"/>
+              <rect x="18" y="4" width="10" height="16" rx="1.5"/>
+              <rect x="32" y="4" width="10" height="16" rx="1.5"/>
+              <rect x="46" y="4" width="10" height="16" rx="1.5"/>
+              <rect x="60" y="4" width="10" height="16" rx="1.5"/>
+              <rect x="74" y="4" width="10" height="16" rx="1.5"/>
+              <rect x="88" y="4" width="10" height="16" rx="1.5"/>
+              <rect x="102" y="4" width="10" height="16" rx="1.5"/>
+              <rect x="116" y="4" width="6"  height="16" rx="1.5"/>
+            </g>
+            <rect x="46" y="4" width="10" height="16" rx="1.5" fill="var(--c4, #6d28d9)"/>
+            <rect x="88" y="4" width="10" height="16" rx="1.5" fill="var(--c4, #6d28d9)" opacity="0.55"/>
+          </svg>
+        </div>
+
+        <div class="mblock">
+          <div class="ct" style="color:var(--c4-ink,#3b1577)">经验检索</div>
+          <div class="cs">相似工况 Top-k 召回</div>
+          <svg data-edit="illustration" width="126" height="22" viewBox="0 0 126 22" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="18" cy="11" r="7" fill="none" stroke="var(--c4, #6d28d9)" stroke-width="1.1"/>
+            <circle cx="34" cy="11" r="5" fill="var(--c4-soft, #e6dcf9)" stroke="var(--c4, #6d28d9)" stroke-width="0.9"/>
+            <circle cx="50" cy="11" r="5" fill="var(--c4-soft, #e6dcf9)" stroke="var(--c4, #6d28d9)" stroke-width="0.9"/>
+            <circle cx="66" cy="11" r="5" fill="var(--c4-soft, #e6dcf9)" stroke="var(--c4, #6d28d9)" stroke-width="0.9"/>
+            <line x1="78" y1="11" x2="122" y2="11" stroke="var(--c1, #94a3b8)" stroke-width="0.9" stroke-dasharray="3 2"/>
+            <text x="84" y="9" font-size="8" fill="var(--c1, #94a3b8)">k=8</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- ARROW 1 -->
+    <div class="arrow-col">
+      <svg width="20" height="16" viewBox="0 0 20 16"><path d="M2 8 H14 M11 4 L15 8 L11 12" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="alab">召回</span>
+      <svg width="20" height="16" viewBox="0 0 20 16"><path d="M18 8 H6 M9 4 L5 8 L9 12" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="alab">写入</span>
+    </div>
+
+    <!-- ---------- PLANNING ---------- -->
+    <div class="panel col-plan" data-edit="card">
+      <div class="ph">
+        <span class="pdot" style="background:var(--c2,#0f766e)"></span>
+        <span class="pname" style="color:var(--c2-ink,#083f3a)">规划器</span>
+        <span class="pnote">P</span>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="ct" style="color:var(--c2-ink,#083f3a)">任务分解</div>
+        <div class="cs">车间工单 → 子派单组</div>
+        <svg data-edit="illustration" width="116" height="34" viewBox="0 0 116 34" xmlns="http://www.w3.org/2000/svg">
+          <rect x="40" y="2" width="36" height="10" rx="2.5" fill="var(--c2-tint, #d2efea)" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+          <line x1="58" y1="12" x2="58" y2="19" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+          <line x1="18" y1="19" x2="98" y2="19" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+          <line x1="18" y1="19" x2="18" y2="25" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+          <line x1="58" y1="19" x2="58" y2="25" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+          <line x1="98" y1="19" x2="98" y2="25" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+          <rect x="6"  y="25" width="24" height="8" rx="2" fill="var(--c2-soft, #f0f9f7)" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+          <rect x="46" y="25" width="24" height="8" rx="2" fill="var(--c2-soft, #f0f9f7)" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+          <rect x="86" y="25" width="24" height="8" rx="2" fill="var(--c2-soft, #f0f9f7)" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+        </svg>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="ct" style="color:var(--c2-ink,#083f3a)">冲突预判</div>
+        <div class="cs">时空窗占用交集检测</div>
+        <svg data-edit="illustration" width="116" height="30" viewBox="0 0 116 30" xmlns="http://www.w3.org/2000/svg">
+          <line x1="6" y1="24" x2="110" y2="24" stroke="var(--c2-tint, #d2efea)" stroke-width="0.9"/>
+          <rect x="10" y="6" width="34" height="14" rx="2" fill="var(--c2-tint, #d2efea)" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+          <rect x="34" y="10" width="38" height="14" rx="2" fill="var(--c3-tint, #fae6cc)" stroke="var(--c3, #b45309)" stroke-width="0.9" opacity="0.9"/>
+          <rect x="58" y="6" width="38" height="14" rx="2" fill="var(--c2-tint, #d2efea)" stroke="var(--c2, #0f766e)" stroke-width="0.9" opacity="0.7"/>
+        </svg>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="ct" style="color:var(--c2-ink,#083f3a)">反思修正</div>
+        <div class="cs">死锁回路回溯剪枝</div>
+      </div>
+    </div>
+
+    <!-- ARROW 2 -->
+    <div class="arrow-col">
+      <svg width="20" height="16" viewBox="0 0 20 16"><path d="M2 8 H14 M11 4 L15 8 L11 12" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="alab">指令</span>
+      <svg width="20" height="16" viewBox="0 0 20 16"><path d="M18 8 H6 M9 4 L5 8 L9 12" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="alab">评估</span>
+    </div>
+
+    <!-- ---------- CORE AGENT LOOP ---------- -->
+    <div class="core col-core" data-edit="card">
+      <div class="core-h">
+        <span class="core-name">AGV 派单智能体</span>
+        <span class="core-sub">LLM-Agent · π–μ–τ–α 闭环</span>
+      </div>
+
+      <div class="loop">
+        <div class="lstep" data-edit="card">
+          <span class="idx">P / 规划</span>
+          <span class="lt">派单序列生成</span>
+          <span class="ls">约束感知解码</span>
+        </div>
+        <div class="lstep" data-edit="card">
+          <span class="idx">M / 记忆</span>
+          <span class="lt">工况向量检索</span>
+          <span class="ls">相似冲突召回</span>
+        </div>
+        <div class="lstep" data-edit="card">
+          <span class="idx">T / 工具</span>
+          <span class="lt">路网求解调用</span>
+          <span class="ls">时空 A* 与锁</span>
+        </div>
+        <div class="lstep" data-edit="card">
+          <span class="idx">A / 行动</span>
+          <span class="lt">派单下发执行</span>
+          <span class="ls">指令写入调度器</span>
+        </div>
+      </div>
+
+      <div class="fchip" data-edit="formula">
+        派单目标：<i>max</i> Σ<sub><i>i</i></sub> <i>w<sub>i</sub></i> · <i>u<sub>i</sub></i> − λ · <i>C</i>(<i>π</i><sub><i>t</i></sub>)<br>
+        s.t. <i>T<sub>ij</sub></i> ∩ <i>T<sub>kl</sub></i> = ∅，∀ 冲突对
+      </div>
+    </div>
+
+    <!-- ARROW 3 -->
+    <div class="arrow-col">
+      <svg width="20" height="16" viewBox="0 0 20 16"><path d="M2 8 H14 M11 4 L15 8 L11 12" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="alab">调用</span>
+      <svg width="20" height="16" viewBox="0 0 20 16"><path d="M18 8 H6 M9 4 L5 8 L9 12" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="alab">返回</span>
+    </div>
+
+    <!-- ---------- TOOLS ---------- -->
+    <div class="panel col-tool" data-edit="card">
+      <div class="ph">
+        <span class="pdot" style="background:var(--c3,#b45309)"></span>
+        <span class="pname" style="color:var(--c3-ink,#6b3106)">工具集</span>
+        <span class="pnote">T</span>
+      </div>
+
+      <div class="zone">
+        <div class="titem" data-edit="card">
+          <div class="tico" style="background:var(--c3-soft,#fdf5ea)">
+            <svg width="12" height="12" viewBox="0 0 12 12"><rect x="1" y="1" width="4" height="4" fill="none" stroke="var(--c3, #b45309)" stroke-width="1"/><rect x="7" y="1" width="4" height="4" fill="none" stroke="var(--c3, #b45309)" stroke-width="1"/><rect x="1" y="7" width="4" height="4" fill="none" stroke="var(--c3, #b45309)" stroke-width="1"/><rect x="7" y="7" width="4" height="4" fill="var(--c3, #b45309)"/></svg>
+          </div>
+          <div class="tinfo">
+            <span class="tt" style="color:var(--c3-ink,#6b3106)">路网拓扑内核</span>
+            <span class="ts">有向图邻接矩阵</span>
+          </div>
+        </div>
+
+        <div class="titem" data-edit="card">
+          <div class="tico" style="background:var(--c3-soft,#fdf5ea)">
+            <svg width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.2" fill="none" stroke="var(--c3, #b45309)" stroke-width="1"/><line x1="6" y1="1.8" x2="6" y2="6" stroke="var(--c3, #b45309)" stroke-width="1"/><line x1="6" y1="6" x2="9" y2="8" stroke="var(--c3, #b45309)" stroke-width="1"/></svg>
+          </div>
+          <div class="tinfo">
+            <span class="tt" style="color:var(--c3-ink,#6b3106)">时空 A* 求解器</span>
+            <span class="ts">最短路与预留窗</span>
+          </div>
+        </div>
+
+        <div class="titem" data-edit="card">
+          <div class="tico" style="background:var(--c3-soft,#fdf5ea)">
+            <svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 9 L6 3 L10 9" fill="none" stroke="var(--c3, #b45309)" stroke-width="1"/><circle cx="6" cy="3" r="1.1" fill="var(--c3, #b45309)"/></svg>
+          </div>
+          <div class="tinfo">
+            <span class="tt" style="color:var(--c3-ink,#6b3106)">冲突消解器</span>
+            <span class="ts">优先级重排 / 等待</span>
+          </div>
+        </div>
+
+        <div class="titem" data-edit="card">
+          <div class="tico" style="background:var(--c3-soft,#fdf5ea)">
+            <svg width="12" height="12" viewBox="0 0 12 12"><rect x="1.5" y="3" width="9" height="6" rx="1" fill="none" stroke="var(--c3, #b45309)" stroke-width="1"/><line x1="4" y1="6" x2="8" y2="6" stroke="var(--c3, #b45309)" stroke-width="1"/></svg>
+          </div>
+          <div class="tinfo">
+            <span class="tt" style="color:var(--c3-ink,#6b3106)">状态观测总线</span>
+            <span class="ts">AGV 位姿 / 电量</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ================= BOTTOM FEEDBACK ROW ================= -->
+  <div class="row-fb">
+    <span class="fb-label">车间反馈</span>
+    <div class="fb-track">
+      <svg data-edit="illustration" width="100%" height="26" viewBox="0 0 660 26" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M640 6 H30 Q12 6 12 16 Q12 24 30 24 H600"
+              fill="none" stroke="var(--c4, #6d28d9)" stroke-width="1.1" stroke-linecap="round" stroke-dasharray="5 3"/>
+        <path d="M608 20 L600 24 L608 28" fill="none" stroke="var(--c4, #6d28d9)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="230" y="21" font-size="9" fill="var(--c4, #6d28d9)">派单结果 → 记忆回写 · 模型自校正</text>
+      </svg>
+    </div>
+    <span class="fb-pill" data-edit="badge">实时闭环</span>
+  </div>
+
+</div>
+</body>
+</html>

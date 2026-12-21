@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多级韧性供应链中断恢复与应急补货 · VAR 评价验证流程图</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+
+  .fig {
+    width: 720px;
+    height: 523px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---------- Zone headers ---------- */
+  .zone {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+  .zone-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    border-bottom: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-bottom: 3px;
+  }
+  .zone-num {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 3px;
+    padding: 1px 5px;
+    line-height: 1.4;
+  }
+  .zone-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: .01em;
+  }
+  .zone-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    margin-left: auto;
+    font-style: italic;
+  }
+
+  /* ---------- Row flow ---------- */
+  .row {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .arrow-col {
+    flex: 0 0 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .arrow-col svg { display: block; }
+
+  /* ---------- Cards ---------- */
+  .card {
+    flex: 1 1 0;
+    min-width: 0;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 6px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 7px 9px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .card.c1 { border-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); }
+  .card.c2 { border-color: var(--c2, #1f7a5a); background: var(--c2-soft, #f1f9f5); }
+  .card.c3 { border-color: var(--c3, #b26a1b); background: var(--c3-soft, #fef7ef); }
+  .card.c4 { border-color: var(--c4, #5b4a9c); background: var(--c4-soft, #f6f3fc); }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .badge {
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.35;
+    padding: 1px 6px;
+    border-radius: 3px;
+    color: #ffffff;
+    background: var(--c1, #1e4e79);
+    white-space: nowrap;
+  }
+  .badge.b2 { background: var(--c2, #1f7a5a); }
+  .badge.b3 { background: var(--c3, #b26a1b); }
+  .badge.b4 { background: var(--c4, #5b4a9c); }
+
+  .card-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.3;
+  }
+  .card-note {
+    font-size: 10.5px;
+    line-height: 1.45;
+    color: var(--ink-muted, #64748b);
+  }
+
+  /* ---------- Formula chips ---------- */
+  .formula {
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-size: 11px;
+    color: var(--c1-ink, #122d47);
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-left: 2px solid var(--c1, #1e4e79);
+    border-radius: 3px;
+    padding: 3px 6px;
+    line-height: 1.5;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .formula.f2 { border-left-color: var(--c2, #1f7a5a); color: var(--c2-ink, #10402f); }
+  .formula.f3 { border-left-color: var(--c3, #b26a1b); color: var(--c3-ink, #5e3708); }
+  .formula.f4 { border-left-color: var(--c4, #5b4a9c); color: var(--c4-ink, #2f2556); }
+  .formula i { font-style: italic; }
+
+  /* ---------- Mini svg slot ---------- */
+  .mini {
+    display: block;
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+  }
+
+  /* ---------- Bottom feedback row ---------- */
+  .feedback-row {
+    height: 24px;
+    flex: 0 0 24px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 3px;
+  }
+  .fb-label {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .01em;
+    white-space: nowrap;
+  }
+  .fb-pill {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 1px 8px;
+    border-radius: 10px;
+    border: 0.9px solid var(--c4-tint, #e4dcf5);
+    background: var(--c4-soft, #f6f3fc);
+    color: var(--c4-ink, #2f2556);
+    white-space: nowrap;
+  }
+  .fb-pill.p2 {
+    border-color: var(--c2-tint, #d9efe6);
+    background: var(--c2-soft, #f1f9f5);
+    color: var(--c2-ink, #10402f);
+  }
+  .fb-line {
+    flex: 1 1 auto;
+    height: 0;
+    border-top: 0.9px solid var(--c4, #5b4a9c);
+    position: relative;
+  }
+  .fb-line::after {
+    content: '';
+    position: absolute;
+    right: 0; top: -3px;
+    width: 6px; height: 6px;
+    border-right: 0.9px solid var(--c4, #5b4a9c);
+    border-bottom: 0.9px solid var(--c4, #5b4a9c);
+    transform: rotate(-45deg);
+  }
+
+  /* semantic palette bindings */
+  .mini line { stroke: var(--c1-tint, #dbe8f4); }
+  .mini text { fill: var(--ink-muted, #64748b); }
+  .arrow-col svg path { stroke: var(--c1, #1e4e79); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ ZONE A: 数据设定与识别 ============ -->
+  <div class="zone">
+    <div class="zone-head">
+      <span class="zone-num">01</span>
+      <span class="zone-title">多级中断数据构建与 VAR 识别设定</span>
+      <span class="zone-sub">multi-echelon shock panel</span>
+    </div>
+
+    <div class="row">
+
+      <!-- Card A1 -->
+      <div class="card c1" data-edit="card">
+        <div class="card-head">
+          <span class="badge" data-edit="badge">样本</span>
+          <span class="card-title">多级供应链中断面板</span>
+        </div>
+        <div class="card-note">
+          供应商 · 制造商 · 分销商 · 零售商 四级节点，<i>t</i> = 1…<i>T</i>
+        </div>
+        <svg class="mini" data-edit="illustration" width="100%" height="42" viewBox="0 0 190 42" preserveAspectRatio="none">
+          <line x1="8" y1="34" x2="182" y2="34" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.9"/>
+          <line x1="8" y1="8" x2="8" y2="34" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.9"/>
+          <path d="M10,30 L22,26 L32,29 L44,20 L54,24 L66,15 L78,19 L90,12 L102,16 L114,8 L126,12 L138,7 L150,10 L164,5 L178,8"
+                fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.3" stroke-linejoin="round"/>
+          <circle cx="54" cy="24" r="2" fill="var(--c3, #b26a1b)"/>
+          <circle cx="102" cy="16" r="2" fill="var(--c3, #b26a1b)"/>
+          <circle cx="138" cy="7" r="2" fill="var(--c3, #b26a1b)"/>
+          <text x="12" y="41" font-size="7" fill="var(--ink-muted, #64748b)">中断事件窗口 → 恢复轨迹</text>
+        </svg>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path d="M3 12 H16" stroke="var(--c1, #1e4e79)" stroke-width="1.1" fill="none"/>
+          <path d="M15 8 L20 12 L15 16" stroke="var(--c1, #1e4e79)" stroke-width="1.1" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+      </div>
+
+      <!-- Card A2 -->
+      <div class="card c1" data-edit="card">
+        <div class="card-head">
+          <span class="badge" data-edit="badge">变量</span>
+          <span class="card-title">状态向量与滞阶选择</span>
+        </div>
+        <div class="formula" data-edit="formula">
+          <i>Y</i><sub>t</sub> = ( <i>g</i><sub>t</sub>, <i>s</i><sub>t</sub>, <i>q</i><sub>t</sub>, <i>r</i><sub>t</sub> )<sup>⊤</sup>
+        </div>
+        <div class="card-note">AIC / BIC 联合定阶，滞后 <i>p</i> ∈ {1,…,4}</div>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path d="M3 12 H16" stroke="var(--c1, #1e4e79)" stroke-width="1.1" fill="none"/>
+          <path d="M15 8 L20 12 L15 16" stroke="var(--c1, #1e4e79)" stroke-width="1.1" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+      </div>
+
+      <!-- Card A3 -->
+      <div class="card c1" data-edit="card">
+        <div class="card-head">
+          <span class="badge" data-edit="badge">模型</span>
+          <span class="card-title">简约型 VAR(<i>p</i>)</span>
+        </div>
+        <div class="formula" data-edit="formula">
+          <i>Y</i><sub>t</sub> = <i>c</i> + Σ<sub>k=1</sub><sup><i>p</i></sup> <i>A</i><sub>k</sub><i>Y</i><sub>t−k</sub> + <i>ε</i><sub>t</sub>
+        </div>
+        <div class="card-note">Cholesky 正交化残差，<i>E</i>(<i>ε</i><sub>t</sub><i>ε</i><sub>t</sub>′)=Σ</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============ ZONE B: 脉冲响应与方差分解 ============ -->
+  <div class="zone">
+    <div class="zone-head">
+      <span class="zone-num">02</span>
+      <span class="zone-title">冲击传导：脉冲响应与方差分解</span>
+      <span class="zone-sub">IRF · FEVD</span>
+    </div>
+
+    <div class="row">
+
+      <!-- Card B1 -->
+      <div class="card c2" data-edit="card">
+        <div class="card-head">
+          <span class="badge b2" data-edit="badge">IRF</span>
+          <span class="card-title">中断冲击响应函数</span>
+        </div>
+        <svg class="mini" data-edit="illustration" width="100%" height="64" viewBox="0 0 190 64" preserveAspectRatio="none">
+          <line x1="14" y1="50" x2="182" y2="50" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.9"/>
+          <line x1="14" y1="6" x2="14" y2="50" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.9"/>
+          <path d="M14,50 L24,18 L36,26 L48,33 L62,38 L78,42 L96,45 L116,47 L138,48 L162,49 L180,49"
+                fill="none" stroke="var(--c2, #1f7a5a)" stroke-width="1.4" stroke-linejoin="round"/>
+          <path d="M14,50 L24,40 L36,42 L50,44 L66,46 L84,47 L104,48 L126,48.5 L150,49 L180,49"
+                fill="none" stroke="var(--c4, #5b4a9c)" stroke-width="1.1" stroke-dasharray="3 2"/>
+          <line x1="24" y1="12" x2="24" y2="50" stroke="var(--c3, #b26a1b)" stroke-width="0.8" stroke-dasharray="2 2"/>
+          <text x="26" y="12" font-size="7" fill="var(--c3, #b26a1b)">h = 0 冲击</text>
+          <text x="140" y="60" font-size="7" fill="var(--ink-muted, #64748b)">响应期 h</text>
+        </svg>
+        <div class="formula f2" data-edit="formula">
+          <i>θ</i><sub>ij</sub>(<i>h</i>) = ∂<i>Y</i><sub>i,t+h</sub> / ∂<i>ε</i><sub>j,t</sub>
+        </div>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path d="M3 12 H16" stroke="var(--c1, #1e4e79)" stroke-width="1.1" fill="none"/>
+          <path d="M15 8 L20 12 L15 16" stroke="var(--c1, #1e4e79)" stroke-width="1.1" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+      </div>
+
+      <!-- Card B2 -->
+      <div class="card c2" data-edit="card">
+        <div class="card-head">
+          <span class="badge b2" data-edit="badge">FEVD</span>
+          <span class="card-title">预测误差方差分解</span>
+        </div>
+        <svg class="mini" data-edit="illustration" width="100%" height="64" viewBox="0 0 190 64" preserveAspectRatio="none">
+          <!-- stacked bars -->
+          <g>
+            <rect x="18" y="14" width="18" height="36" fill="var(--c2, #1f7a5a)"/>
+            <rect x="18" y="8"  width="18" height="6"  fill="var(--c3, #b26a1b)"/>
+            <rect x="52" y="18" width="18" height="32" fill="var(--c2, #1f7a5a)"/>
+            <rect x="52" y="9"  width="18" height="9"  fill="var(--c3, #b26a1b)"/>
+            <rect x="86" y="22" width="18" height="28" fill="var(--c2, #1f7a5a)"/>
+            <rect x="86" y="12" width="18" height="10" fill="var(--c3, #b26a1b)"/>
+            <rect x="120" y="26" width="18" height="24" fill="var(--c2, #1f7a5a)"/>
+            <rect x="120" y="15" width="18" height="11" fill="var(--c3, #b26a1b)"/>
+            <rect x="154" y="30" width="18" height="20" fill="var(--c2, #1f7a5a)"/>
+            <rect x="154" y="18" width="18" height="12" fill="var(--c3, #b26a1b)"/>
+          </g>
+          <line x1="12" y1="50" x2="182" y2="50" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.9"/>
+          <text x="20" y="60" font-size="7" fill="var(--ink-muted, #64748b)">h=1</text>
+          <text x="152" y="60" font-size="7" fill="var(--ink-muted, #64748b)">h=8</text>
+          <text x="118" y="10" font-size="7" fill="var(--ink-muted, #64748b)">补货弹性贡献</text>
+        </svg>
+        <div class="formula f2" data-edit="formula">
+          <i>ω</i><sub>ij</sub>(<i>h</i>) = Σ<sub>l=0</sub><sup><i>h</i>−1</sup> <i>θ</i><sub>ij</sub><sup>2</sup>(<i>l</i>) ⁄ Σ<sub>k</sub>Σ<sub>l</sub> <i>θ</i><sub>ik</sub><sup>2</sup>(<i>l</i>)
+        </div>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path d="M3 12 H16" stroke="var(--c1, #1e4e79)" stroke-width="1.1" fill="none"/>
+          <path d="M15 8 L20 12 L15 16" stroke="var(--c1, #1e4e79)" stroke-width="1.1" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+      </div>
+
+      <!-- Card B3 -->
+      <div class="card c3" data-edit="card">
+        <div class="card-head">
+          <span class="badge b3" data-edit="badge">恢复</span>
+          <span class="card-title">韧性恢复时长评估</span>
+        </div>
+        <svg class="mini" data-edit="illustration" width="100%" height="64" viewBox="0 0 190 64" preserveAspectRatio="none">
+          <line x1="12" y1="44" x2="182" y2="44" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.9"/>
+          <line x1="12" y1="6"  x2="12"  y2="44" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.9"/>
+          <path d="M12,44 L26,10 L40,26 L54,34 L70,29 L88,24 L108,21 L130,19 L154,18 L180,17"
+                fill="none" stroke="var(--c3, #b26a1b)" stroke-width="1.4" stroke-linejoin="round"/>
+          <line x1="12" y1="17" x2="180" y2="17" stroke="var(--c4, #5b4a9c)" stroke-width="0.8" stroke-dasharray="3 2"/>
+          <text x="118" y="14" font-size="7" fill="var(--c4, #5b4a9c)">稳态基线</text>
+          <text x="26" y="8"  font-size="7" fill="var(--c3, #b26a1b)">中断谷底</text>
+          <text x="136" y="56" font-size="7" fill="var(--ink-muted, #64748b)">恢复时间 τ</text>
+        </svg>
+        <div class="formula f3" data-edit="formula">
+          τ = inf{ <i>h</i> : |<i>Y</i><sub>h</sub> − <i>Ȳ</i>| ≤ <i>δ</i> }，<i>δ</i> = 5% 基线
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============ ZONE C: 稳健性检验 ============ -->
+  <div class="zone">
+    <div class="zone-head">
+      <span class="zone-num">03</span>
+      <span class="zone-title">稳健性检验与政策评价</span>
+      <span class="zone-sub">bootstrap · counterfactual</span>
+    </div>
+
+    <div class="row">
+
+      <!-- Card C1 -->
+      <div class="card c4" data-edit="card">
+        <div class="card-head">
+          <span class="badge b4" data-edit="badge">稳健性</span>
+          <span class="card-title">残差 Bootstrap 置信带</span>
+        </div>
+        <div class="card-note">
+          <i>B</i> = 1000 次重抽样，构造 90% / 95% 逐点置信区间
+        </div>
+        <div class="formula f4" data-edit="formula">
+          CI<sub>90</sub> = [ <i>θ̂</i><sup>*(α/2)</sup>(<i>h</i>), <i>θ̂</i><sup>*(1−α/2)</sup>(<i>h</i>) ]
+        </div>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path d="M3 12 H16" stroke="var(--c1, #1e4e79)" stroke-width="1.1" fill="none"/>
+          <path d="M15 8 L20 12 L15 16" stroke="var(--c1, #1e4e79)" stroke-width="1.1" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+      </div>
+
+      <!-- Card C2 -->
+      <div class="card c4" data-edit="card">
+        <div class="card-head">
+          <span class="badge b4" data-edit="badge">反事实</span>
+          <span class="card-title">应急补货策略对比</span>
+        </div>
+        <div class="card-note">
+          基准策略 vs. 弹性补货：比较累计缺货面积与恢复斜率
+        </div>
+        <svg class="mini" data-edit="illustration" width="100%" height="34" viewBox="0 0 190 34" preserveAspectRatio="none">
+          <line x1="8" y1="28" x2="182" y2="28" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.9"/>
+          <path d="M8,28 L26,8 L46,18 L70,14 L98,10 L130,8 L182,7"
+                fill="none" stroke="var(--c4, #5b4a9c)" stroke-width="1.3"/>
+          <path d="M8,28 L26,8 L46,22 L70,20 L98,17 L130,15 L182,14"
+                fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.1" stroke-dasharray="3 2"/>
+          <text x="132" y="12" font-size="7" fill="var(--c4, #5b4a9c)">弹性补货</text>
+          <text x="132" y="22" font-size="7" fill="var(--c1, #1e4e79)">基准策略</text>
+        </svg>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path d="M3 12 H16" stroke="var(--c1, #1e4e79)" stroke-width="1.1" fill="none"/>
+          <path d="M15 8 L20 12 L15 16" stroke="var(--c1, #1e4e79)" stroke-width="1.1" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+      </div>
+
+      <!-- Card C3 -->
+      <div class="card c4" data-edit="card">
+        <div class="card-head">
+          <span class="badge b4" data-edit="badge">评价</span>
+          <span class="card-title">韧性指标汇总与判别</span>
+        </div>
+        <div class="formula f4" data-edit="formula">
+          R = <i>a</i><sub>1</sub>·Δ<sup>−1</sup> + <i>a</i><sub>2</sub>·τ<sup>−1</sup> + <i>a</i><sub>3</sub>·<i>v</i><sub>rec</sub>
+        </div>
+        <div class="card-note">
+          等级判定：R ≥ 0.7 高韧性；0.4–0.7 中韧性；&lt; 0.4 低韧性
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============ Bottom Feedback Loop ============ -->
+  <div class="feedback-row">
+    <span class="fb-label">闭环迭代</span>
+    <span class="fb-pill p2">参数重校准 → 滞后阶重选</span>
+    <div class="fb-line"></div>
+    <span class="fb-pill">策略反馈至多级补货规则</span>
+  </div>
+
+</div>
+</body>
+</html>

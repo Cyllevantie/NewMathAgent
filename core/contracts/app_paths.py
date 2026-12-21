@@ -43,6 +43,14 @@ class AppPaths:
         return self.config_dir / "app_settings.json"
 
     @property
+    def model_cards_file(self) -> Path:
+        return self.config_dir / "model_cards.json"
+
+    @property
+    def version_state_file(self) -> Path:
+        return self.config_dir / "version_state.json"
+
+    @property
     def runtime_dir(self) -> Path:
         return self.root / "runtime" / "zcode-custom"
 

@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root{
+    --canvas-bg:#ffffff;
+    --ink-primary:#1e293b;
+    --ink-muted:#64748b;
+    --wire-stroke:#475569;
+    --grid-line:#e2e8f0;
+    --c1:#1e4e79; --c1-tint:#dbe8f4; --c1-soft:#f0f5fa; --c1-ink:#122d47;
+    --c2:#0f766e; --c2-tint:#d6f0ec; --c2-soft:#eef8f6; --c2-ink:#0a4f49;
+    --c3:#9a3412; --c3-tint:#fbe3d5; --c3-soft:#fdf3ec; --c3-ink:#6b2309;
+    --c4:#5b21b6; --c4-tint:#e7defa; --c4-soft:#f5f1fd; --c4-ink:#3b1580;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{margin:0;padding:0;background:var(--canvas-bg,#ffffff);}
+  body{display:flex;justify-content:center;align-items:center;
+    font-family:'Lexend','Microsoft YaHei','PingFang SC','Hiragino Sans GB',sans-serif;
+    -webkit-font-smoothing:antialiased;}
+
+  .fig{
+    width:720px;height:370px;position:relative;overflow:hidden;
+    box-sizing:border-box;background:var(--canvas-bg,#ffffff);
+    padding:12px;display:flex;flex-direction:column;gap:8px;
+    color:var(--ink-primary,#1e293b);
+  }
+
+  /* ---------- header row ---------- */
+  .head-row{display:flex;align-items:flex-end;gap:8px;height:26px;flex:0 0 26px;}
+  .head-cell{font-size:12.5px;font-weight:600;letter-spacing:.4px;color:var(--ink-primary,#1e293b);}
+  .head-col1{flex:0 0 34px;}
+  .head-col2{flex:1 1 auto;text-align:center;}
+  .head-col3{flex:0 0 34px;}
+  .head-col4{flex:0 0 190px;text-align:center;color:var(--c1-ink,#122d47);}
+  .head-note{font-size:10.5px;font-weight:400;color:var(--ink-muted,#64748b);}
+
+  /* ---------- main body ---------- */
+  .main{display:flex;gap:8px;flex:1 1 auto;min-height:0;}
+
+  .side-axis{flex:0 0 34px;display:flex;flex-direction:column;gap:8px;}
+  .axis-tag{
+    flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-size:11px;line-height:1.35;color:var(--ink-muted,#64748b);
+    border-right:0.9px dashed var(--grid-line,#e2e8f0);padding-right:2px;
+  }
+
+  /* matrix */
+  .matrix{flex:1 1 auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:0;}
+  .q{
+    border:0.9px solid var(--grid-line,#e2e8f0);border-radius:5px;
+    background:var(--c1-soft,#f0f5fa);
+    padding:7px 9px;display:flex;flex-direction:column;gap:4px;min-width:0;
+    position:relative;
+  }
+  .q::before{
+    content:"";position:absolute;left:0;top:8px;bottom:8px;width:2.5px;border-radius:2px;
+  }
+  .q-s{background:var(--c1-soft,#f0f5fa);} .q-s::before{background:var(--c1,#1e4e79);}
+  .q-w{background:var(--c3-soft,#fdf3ec);} .q-w::before{background:var(--c3,#9a3412);}
+  .q-o{background:var(--c2-soft,#eef8f6);} .q-o::before{background:var(--c2,#0f766e);}
+  .q-t{background:var(--c4-soft,#f5f1fd);} .q-t::before{background:var(--c4,#5b21b6);}
+
+  .q-head{display:flex;align-items:center;gap:5px;padding-left:6px;}
+  .q-badge{
+    font-size:10px;font-weight:700;letter-spacing:.3px;
+    padding:1px 5px;border-radius:3px;line-height:1.4;
+  }
+  .q-s .q-badge{background:var(--c1-tint,#dbe8f4);color:var(--c1-ink,#122d47);}
+  .q-w .q-badge{background:var(--c3-tint,#fbe3d5);color:var(--c3-ink,#6b2309);}
+  .q-o .q-badge{background:var(--c2-tint,#d6f0ec);color:var(--c2-ink,#0a4f49);}
+  .q-t .q-badge{background:var(--c4-tint,#e7defa);color:var(--c4-ink,#3b1580);}
+  .q-name{font-size:11.5px;font-weight:600;color:var(--ink-primary,#1e293b);}
+
+  .q-line{font-size:10.5px;line-height:1.45;color:var(--ink-muted,#64748b);padding-left:6px;}
+  .q-line b{color:var(--ink-primary,#1e293b);font-weight:600;}
+
+  .q-spark{padding-left:6px;margin-top:1px;}
+
+  /* arrow column */
+  .arrow-col{
+    flex:0 0 26px;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:4px;
+  }
+  .arrow-label{font-size:10px;color:var(--ink-muted,#64748b);line-height:1.25;text-align:center;}
+
+  /* strategy column */
+  .strats{flex:0 0 190px;display:flex;flex-direction:column;gap:6px;min-width:0;}
+  .strat{
+    flex:1 1 0;border:0.9px solid var(--grid-line,#e2e8f0);border-radius:5px;
+    background:var(--canvas-bg,#ffffff);padding:6px 8px;
+    display:flex;flex-direction:column;gap:2px;min-width:0;position:relative;
+  }
+  .strat.hi{border:1.6px solid var(--c2,#0f766e);background:var(--c2-soft,#eef8f6);
+    box-shadow:0 0 0 2px var(--c2-tint,#d6f0ec) inset;}
+  .strat-top{display:flex;align-items:center;gap:5px;}
+  .strat-code{
+    font-size:9.5px;font-weight:700;padding:1px 4px;border-radius:3px;
+    background:var(--c1-tint,#dbe8f4);color:var(--c1-ink,#122d47);line-height:1.35;
+  }
+  .strat-2 .strat-code{background:var(--c2-tint,#d6f0ec);color:var(--c2-ink,#0a4f49);}
+  .strat-3 .strat-code{background:var(--c3-tint,#fbe3d5);color:var(--c3-ink,#6b2309);}
+  .strat-4 .strat-code{background:var(--c4-tint,#e7defa);color:var(--c4-ink,#3b1580);}
+  .strat-title{font-size:11px;font-weight:600;color:var(--ink-primary,#1e293b);}
+  .strat-desc{font-size:10px;line-height:1.35;color:var(--ink-muted,#64748b);}
+
+  /* ---------- footer row (formula + feedback) ---------- */
+  .foot-row{
+    height:24px;flex:0 0 24px;display:flex;align-items:center;gap:8px;
+  }
+  .formula-chip{
+    display:inline-flex;align-items:center;gap:4px;
+    font-size:10.5px;color:var(--ink-primary,#1e293b);
+    background:var(--c1-soft,#f0f5fa);border:0.9px solid var(--c1-tint,#dbe8f4);
+    border-radius:4px;padding:2px 7px;line-height:1.4;white-space:nowrap;
+  }
+  .formula-chip i{font-family:Georgia,'Times New Roman',serif;font-style:italic;}
+  .foot-note{font-size:10px;color:var(--ink-muted,#64748b);white-space:nowrap;}
+  .foot-spacer{flex:1 1 auto;}
+  .loop{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--ink-muted,#64748b);}
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ===== header row ===== -->
+  <div class="head-row">
+    <div class="head-cell head-col1"></div>
+    <div class="head-cell head-col2">岸桥‑集卡协同调度 SWOT 四象限 <span class="head-note">（可编辑模板）</span></div>
+    <div class="head-cell head-col3"></div>
+    <div class="head-cell head-col4">策略组合 TOWS</div>
+  </div>
+
+  <!-- ===== main ===== -->
+  <div class="main">
+
+    <!-- left vertical axis -->
+    <div class="side-axis">
+      <div class="axis-tag"><span>内</span><span>部</span><span>能</span><span>力</span></div>
+      <div class="axis-tag"><span>外</span><span>部</span><span>环</span><span>境</span></div>
+    </div>
+
+    <!-- 2x2 matrix -->
+    <div class="matrix">
+
+      <!-- S -->
+      <div class="q q-s" data-edit="card">
+        <div class="q-head">
+          <span class="q-badge" data-edit="badge">S</span>
+          <span class="q-name">岸桥作业优势</span>
+        </div>
+        <div class="q-line">双小车连续装卸节拍稳定，<b>台时效率</b>领先</div>
+        <div class="q-line">TOS / GPS 数据链路完整，实时定位可回溯</div>
+        <svg class="q-spark" width="150" height="22" viewBox="0 0 150 22" data-edit="illustration">
+          <polyline points="2,18 26,15 50,11 74,9 98,6 122,4 146,2"
+            fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="146" cy="2" r="2.3" fill="var(--c1,#1e4e79)"/>
+          <line x1="2" y1="20.5" x2="148" y2="20.5" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+        </svg>
+      </div>
+
+      <!-- W -->
+      <div class="q q-w" data-edit="card">
+        <div class="q-head">
+          <span class="q-badge" data-edit="badge">W</span>
+          <span class="q-name">调度短板</span>
+        </div>
+        <div class="q-line">集卡到港<b>潮汐聚集</b>，泊位前排队等待</div>
+        <div class="q-line">人工经验派车，换道与空驶比例偏高</div>
+        <svg class="q-spark" width="150" height="22" viewBox="0 0 150 22" data-edit="illustration">
+          <rect x="4" y="14" width="18" height="6" fill="var(--c3-tint,#fbe3d5)"/>
+          <rect x="26" y="8" width="18" height="12" fill="var(--c3,#9a3412)" opacity="0.55"/>
+          <rect x="48" y="3" width="18" height="17" fill="var(--c3,#9a3412)" opacity="0.8"/>
+          <rect x="70" y="10" width="18" height="10" fill="var(--c3,#9a3412)" opacity="0.5"/>
+          <rect x="92" y="15" width="18" height="5" fill="var(--c3-tint,#fbe3d5)"/>
+          <rect x="114" y="12" width="18" height="8" fill="var(--c3,#9a3412)" opacity="0.6"/>
+          <line x1="2" y1="20.5" x2="148" y2="20.5" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+        </svg>
+      </div>
+
+      <!-- O -->
+      <div class="q q-o" data-edit="card">
+        <div class="q-head">
+          <span class="q-badge" data-edit="badge">O</span>
+          <span class="q-name">外部机遇</span>
+        </div>
+        <div class="q-line">港口“单证一体化”与<b>预约制</b>加速落地</div>
+        <div class="q-line">新能源集卡+自动导引，绿色补贴通道开启</div>
+        <svg class="q-spark" width="150" height="22" viewBox="0 0 150 22" data-edit="illustration">
+          <line x1="6" y1="18" x2="40" y2="18" stroke="var(--c2,#0f766e)" stroke-width="1.4"/>
+          <polygon points="40,13 48,18 40,23" fill="var(--c2,#0f766e)"/>
+          <line x1="48" y1="18" x2="82" y2="18" stroke="var(--c2,#0f766e)" stroke-width="1.4" stroke-dasharray="3 2"/>
+          <circle cx="92" cy="18" r="3.2" fill="none" stroke="var(--c2,#0f766e)" stroke-width="1.3"/>
+          <circle cx="112" cy="18" r="3.2" fill="none" stroke="var(--c2,#0f766e)" stroke-width="1.3"/>
+          <circle cx="132" cy="18" r="3.2" fill="var(--c2,#0f766e)" opacity="0.45"/>
+          <line x1="2" y1="20.8" x2="148" y2="20.8" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+        </svg>
+      </div>
+
+      <!-- T -->
+      <div class="q q-t" data-edit="card">
+        <div class="q-head">
+          <span class="q-badge" data-edit="badge">T</span>
+          <span class="q-name">外部威胁</span>
+        </div>
+        <div class="q-line">船期波动与<b>恶劣天气</b>导致节奏失配</div>
+        <div class="q-line">周边港竞争、用工短缺推高运营成本</div>
+        <svg class="q-spark" width="150" height="22" viewBox="0 0 150 22" data-edit="illustration">
+          <path d="M2 12 L26 6 L50 14 L74 8 L98 15 L122 7 L146 13"
+            fill="none" stroke="var(--c4,#5b21b6)" stroke-width="1.4" stroke-linejoin="round"/>
+          <path d="M2 18 L26 18 L50 18 L74 18 L98 18 L122 18 L146 18"
+            fill="none" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9" stroke-dasharray="3 2"/>
+          <circle cx="98" cy="15" r="2.2" fill="var(--c4,#5b21b6)"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- arrow column -->
+    <div class="arrow-col">
+      <div class="arrow-label">两两<br>组合</div>
+      <svg width="20" height="20" viewBox="0 0 24 24" data-edit="illustration">
+        <line x1="2" y1="12" x2="16" y2="12" stroke="var(--wire-stroke,#475569)" stroke-width="1.6" stroke-linecap="round"/>
+        <polygon points="15,8 22,12 15,16" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+    </div>
+
+    <!-- strategy column -->
+    <div class="strats">
+      <div class="strat strat-1" data-edit="card">
+        <div class="strat-top">
+          <span class="strat-code">SO</span>
+          <span class="strat-title">增长型</span>
+        </div>
+        <div class="strat-desc">基于预约波次增开岸桥并行作业面</div>
+      </div>
+
+      <div class="strat strat-2 hi" data-edit="card">
+        <div class="strat-top">
+          <span class="strat-code">WO</span>
+          <span class="strat-title">扭转型</span>
+        </div>
+        <div class="strat-desc">预测到港时刻，滚动重排集卡派车</div>
+      </div>
+
+      <div class="strat strat-3" data-edit="card">
+        <div class="strat-top">
+          <span class="strat-code">ST</span>
+          <span class="strat-title">多元化</span>
+        </div>
+        <div class="strat-desc">分时段错峰放行，抗扰动调度预案</div>
+      </div>
+
+      <div class="strat strat-4" data-edit="card">
+        <div class="strat-top">
+          <span class="strat-code">WT</span>
+          <span class="strat-title">防御型</span>
+        </div>
+        <div class="strat-desc">压缩低效时段配车，闲置资源回收</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== footer ===== -->
+  <div class="foot-row">
+    <span class="formula-chip" data-edit="formula">
+      <i>J</i> = Σ<i>w</i><sub>i</sub>·<i>t</i><sub>wait</sub> + Σ<i>c</i><sub>j</sub>·<i>x</i><sub>j</sub>
+    </span>
+    <span class="foot-note">目标函数：等待与空驶加权最小化</span>
+    <span class="foot-spacer"></span>
+    <span class="loop">
+      <svg width="16" height="12" viewBox="0 0 16 12" data-edit="illustration">
+        <path d="M2 2 C2 9, 14 9, 14 2" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.1"/>
+        <polygon points="14,1 14,4 11.6,2.6" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+      滚动闭环反馈
+    </span>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>随机森林训练流程图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 782px;
+    height: 1349px;
+    display: grid;
+    grid-template-columns:
+      63.5px 32.5px 2px 53px 9.5px 96px 96px 9.5px 54px 69px 212px 69.5px 15.5px;
+    grid-template-rows:
+      11px 36px 36px 52px 43.5px 44.5px 87px 89px 35px 70px 53px 35px 35.5px 34.5px 35px
+      70px 36px 35.5px 34.5px 35px 45px 70px 43.5px 71.5px 70.5px 52.5px 70px 18px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "SimHei", sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-text-stroke: 0.42px var(--ink-primary, #1e293b);
+    position: relative;
+  }
+  .node, .dtxt, .lab { position: relative; z-index: 1; }
+  .node {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    white-space: nowrap;
+    line-height: 1;
+    box-sizing: border-box;
+    border: 2px solid var(--c2, #6C8EBF);
+    background: var(--c2-tint, #DAE8FC);
+    border-radius: 11px;
+    font-size: 21px;
+    padding-bottom: 5px;
+  }
+  .b1 { grid-area: 2 / 3 / 4 / 10; transform: translateY(-1px); }
+  .b2 { grid-area: 5 / 4 / 7 / 10; transform: translateY(-2px); }
+  .b3 { grid-area: 8 / 4 / 9 / 10; }
+  .b4 { grid-area: 10 / 5 / 11 / 9; }
+  .br1 { grid-area: 13 / 11 / 15 / 12; }
+  .br2 { grid-area: 18 / 11 / 20 / 12; }
+  .b7 { grid-area: 22 / 5 / 23 / 9; }
+  .b8 { grid-area: 27 / 5 / 28 / 9; transform: translateY(-1.5px); }
+
+  .dtxt {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    line-height: 1;
+    font-size: 21px;
+    padding-bottom: 9px;
+  }
+  .d1t { grid-area: 12 / 6 / 16 / 8; padding-bottom: 11px; }
+  .d2t { grid-area: 17 / 6 / 21 / 8; padding-bottom: 9px; }
+  .d3t { grid-area: 24 / 5 / 26 / 9; padding-bottom: 12px; }
+
+  .lab {
+    font-size: 21px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .l-left { grid-area: 11 / 1 / 12 / 2; align-self: start; justify-self: center; transform: translate(-3px, -5px); }
+  .l-b1   { grid-area: 13 / 9 / 14 / 11; align-self: start; justify-self: center; transform: translate(-8px, -8px); }
+  .l-d1   { grid-area: 16 / 7 / 17 / 8; align-self: start; justify-self: start; transform: translate(9px, 24.5px); }
+  .l-b2   { grid-area: 17 / 9 / 18 / 11; align-self: start; justify-self: center; transform: translate(-8px, 31px); }
+  .l-d2   { grid-area: 21 / 7 / 22 / 8; align-self: start; justify-self: start; transform: translate(4px, 0px); }
+  .l-d3   { grid-area: 26 / 7 / 27 / 8; align-self: start; justify-self: start; transform: translate(4px, 12.5px); }
+
+  .wires { position: absolute; left: 0; top: 0; width: 782px; height: 1349px; pointer-events: none; z-index: 0; }
+
+  /* semantic palette bindings */
+  .b1 { border-color: var(--c1, #B85450); background: var(--c1-tint, #F8CECC); color: var(--c1-ink, #7A2E2A); }
+.b2 { border-color: var(--c2, #6C8EBF); background: var(--c2-tint, #DAE8FC); color: var(--c2-ink, #2F4F73); }
+.b3 { border-color: var(--c2, #6C8EBF); background: var(--c2-tint, #DAE8FC); color: var(--c2-ink, #2F4F73); }
+.b4 { border-color: var(--c3, #D6B656); background: var(--c3-tint, #FFF2CC); color: var(--c3-ink, #6B5310); }
+.br1 { border-color: var(--c3, #D6B656); background: var(--c3-tint, #FFF2CC); color: var(--c3-ink, #6B5310); }
+.br2 { border-color: var(--c3, #D6B656); background: var(--c3-tint, #FFF2CC); color: var(--c3-ink, #6B5310); }
+.b7 { border-color: var(--c4, #82B366); background: var(--c4-tint, #D5E8D4); color: var(--c4-ink, #2F5A2A); }
+.b8 { border-color: var(--c4, #82B366); background: var(--c4-tint, #D5E8D4); color: var(--c4-ink, #2F5A2A); }
+.dtxt { color: var(--c1-ink, #7A2E2A); }
+.lab { color: var(--ink-muted, #64748b); }
+.l-left, .l-b1, .l-b2 { color: var(--c3-ink, #6B5310); }
+.l-d1, .l-d2, .l-d3 { color: var(--c4-ink, #2F5A2A); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00184" data-source-fig="fig_00184" data-width="782" data-height="1349" data-category="flowchart">
+  <div class="node b1" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false">随机抽取部分样本(有放回)</span></div>
+  <div class="node b2" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false">随机抽取部分特征作为待选特征</span></div>
+  <div class="node b3" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false">在待选特征中确定测试特征</span></div>
+  <div class="node b4" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false">产生节点</span></div>
+  <div class="dtxt d1t" data-slot="s05"><span class="slot" spellcheck="false">可以成为叶节点?</span></div>
+  <div class="node br1" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false">进行分支</span></div>
+  <div class="dtxt d2t" data-slot="s07"><span class="slot" spellcheck="false">决策树停止生长?</span></div>
+  <div class="node br2" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false">进行分支</span></div>
+  <div class="node b7" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false">存储决策树</span></div>
+  <div class="dtxt d3t" data-slot="s10"><span class="slot" spellcheck="false">决策树数目达到要求?</span></div>
+  <div class="node b8" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false">生成随机森林</span></div>
+
+  <div class="lab l-left" data-slot="s12"><span class="slot" spellcheck="false">否</span></div>
+  <div class="lab l-b1" data-slot="s13"><span class="slot" spellcheck="false">否</span></div>
+  <div class="lab l-d1" data-slot="s14"><span class="slot" spellcheck="false">是</span></div>
+  <div class="lab l-b2" data-slot="s15"><span class="slot" spellcheck="false">否</span></div>
+  <div class="lab l-d2" data-slot="s16"><span class="slot" spellcheck="false">是</span></div>
+  <div class="lab l-d3" data-slot="s17"><span class="slot" spellcheck="false">是</span></div>
+
+  <svg data-edit="illustration" class="wires" viewBox="0 0 782 1349" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" markerWidth="14" markerHeight="14" refX="13" refY="7" orient="auto" markerUnits="userSpaceOnUse">
+        <path d="M0,0 L14,7 L0,14 Z" fill="var(--c2, #6C8EBF)"/>
+      </marker>
+    </defs>
+    <!-- decision diamonds -->
+    <g stroke="var(--c1, #B85450)" stroke-width="2" stroke-linejoin="miter">
+      <polygon points="256.5,557 352.5,627.5 256.5,697 160.5,627.5" fill="var(--c1-soft, #F8CECC)"/>
+      <polygon points="256.5,767 352.5,838.5 256.5,908 160.5,838.5" fill="var(--c1-soft, #F8CECC)"/>
+      <polygon points="256.5,1066.5 375,1138 256.5,1208.5 138,1138" fill="var(--c1-soft, #F8CECC)"/>
+    </g>
+    <!-- connectors -->
+    <g fill="none" stroke="var(--c2, #6C8EBF)" stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M256.5 83 V133" marker-end="url(#arr)"/>
+      <path d="M256.5 223 V308" marker-end="url(#arr)"/>
+      <path d="M256.5 399 V432" marker-end="url(#arr)"/>
+      <path d="M256.5 504 V555" marker-end="url(#arr)"/>
+      <path d="M256.5 697 V765" marker-end="url(#arr)"/>
+      <path d="M256.5 908 V951" marker-end="url(#arr)"/>
+      <path d="M256.5 1023 V1064.5" marker-end="url(#arr)"/>
+      <path d="M256.5 1208.5 V1259" marker-end="url(#arr)"/>
+      <path d="M352.5 627.5 H483" marker-end="url(#arr)"/>
+      <path d="M352.5 838.5 H483" marker-end="url(#arr)"/>
+      <path d="M697 627.5 H766.5"/>
+      <path d="M697 838.5 H766.5"/>
+      <path d="M766.5 838.5 V178.5 H418" marker-end="url(#arr)"/>
+      <path d="M138 1138 H63.5 V47 H94" marker-end="url(#arr)"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

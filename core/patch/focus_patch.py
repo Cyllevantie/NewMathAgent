@@ -219,6 +219,8 @@ class FocusPatchEngine:
         on_process_start: Callable[[int], None] | None = None,
         on_process_exit: Callable[[int], None] | None = None,
         on_progress: Callable[[dict[str, Any]], None] | None = None,
+        source_region: dict[str, Any] | None = None,
+        source_regions: list[dict[str, Any]] | None = None,
     ) -> PatchExecutionResult:
         """Execute a revision-checked localized patch with snapshot rollback and 0-token figure fast path."""
         targets = [str(n).strip() for n in target_nodes if str(n).strip()]
@@ -240,11 +242,33 @@ class FocusPatchEngine:
             for nid in proposal.locked_nodes
             for p in [*graph.nodes[nid].paths, graph.nodes[nid].src] if p
         ]
+        patch_metadata: dict[str, Any] = {
+            "target_nodes": targets,
+            "dirty_nodes": proposal.dirty_nodes,
+            "instruction": instruction,
+        }
+        norm_regions = [r for r in (source_regions or []) if isinstance(r, dict)]
+        effective_region = source_region if isinstance(source_region, dict) else (norm_regions[0] if norm_regions else None)
+        if effective_region is not None:
+            patch_metadata["source_region"] = effective_region
+            if effective_region.get("region_label"):
+                patch_metadata["region_label"] = str(effective_region.get("region_label"))
+            if effective_region.get("file_path"):
+                patch_metadata["source_file"] = str(effective_region.get("file_path"))
+            if effective_region.get("fig_id"):
+                patch_metadata["fig_id"] = str(effective_region.get("fig_id"))
+        if norm_regions:
+            patch_metadata["source_regions"] = norm_regions
+        if "fig_id" not in patch_metadata and len(targets) == 1 and targets[0].startswith("fig:"):
+            patch_metadata["fig_id"] = targets[0][4:]
+        if "unit" not in patch_metadata and proposal.units_to_run:
+            patch_metadata["unit"] = proposal.units_to_run[0]
+
         try:
             self.versions.begin_patch(
                 patch_id,
                 label=f"focus_patch:{','.join(targets)}",
-                metadata={"dirty_nodes": proposal.dirty_nodes, "instruction": instruction},
+                metadata=patch_metadata,
             )
             self._set_node_locks(set(proposal.locked_nodes))
             snap = self.guard.prepare_unit(f"focus_patch:{patch_id}", protected_work_paths=locked_paths)
@@ -281,6 +305,8 @@ class FocusPatchEngine:
                             if on_progress is not None:
                                 on_progress({"phase": "zero_token_figure", "node": nid})
                             continue
+                        unit_paths.append(node.src)
+                    elif unit_id == "U4" and node.src:
                         unit_paths.append(node.src)
                     unit_paths.extend(node.paths)
                 if not unit_paths:

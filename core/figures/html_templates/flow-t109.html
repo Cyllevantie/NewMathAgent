@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>城市轨道交通客流演化与行车间隔优化 — 机理循环模板</title>
+<style>
+  :root{
+    --canvas-bg:#ffffff;
+    --ink-primary:#1e293b;
+    --ink-muted:#64748b;
+    --wire-stroke:#475569;
+    --grid-line:#e2e8f0;
+    --c1:#1e4e79; --c1-tint:#dbe8f4; --c1-soft:#f0f5fa; --c1-ink:#122d47;
+    --c2:#0f766e; --c2-tint:#d3efec; --c2-soft:#f0faf9; --c2-ink:#0a3f3b;
+    --c3:#b45309; --c3-tint:#fbe6cf; --c3-soft:#fdf6ee; --c3-ink:#6b3205;
+    --c4:#7c3aed; --c4-tint:#ece4fd; --c4-soft:#f7f3fe; --c4-ink:#401d80;
+    --cmap-grad: linear-gradient(90deg,#dbe8f4 0%,#a8c8e2 45%,#1e4e79 100%);
+  }
+  html, body{ margin:0; padding:0; background:var(--canvas-bg,#ffffff); }
+  *{ box-sizing:border-box; }
+  body{
+    display:flex; justify-content:center; align-items:flex-start;
+    padding:16px;
+    font-family:'Lexend','Microsoft YaHei','PingFang SC',sans-serif;
+  }
+  .fig{
+    width:720px; height:460px;
+    position:relative; overflow:hidden;
+    box-sizing:border-box;
+    background:var(--canvas-bg,#ffffff);
+    padding:12px;
+    display:flex; flex-direction:column; gap:8px;
+    border:0.9px solid var(--c1-tint,#dbe8f4);
+    font-family:'Lexend','Microsoft YaHei','PingFang SC',sans-serif;
+    color:var(--ink-primary,#1e293b);
+  }
+  /* Header row */
+  .hdr{
+    display:flex; align-items:center; justify-content:space-between;
+    height:34px; flex:0 0 34px;
+    padding-bottom:5px;
+    border-bottom:0.9px solid var(--c1-tint,#dbe8f4);
+  }
+  .hdr-title{
+    font-size:13px; font-weight:700; letter-spacing:.2px;
+    color:var(--ink-primary,#1e293b);
+    display:flex; align-items:center; gap:7px;
+  }
+  .hdr-title .dot{
+    width:8px; height:8px; border-radius:2px;
+    background:var(--c1,#1e4e79);
+  }
+  .hdr-tag{
+    font-size:10.5px; font-weight:600; letter-spacing:.4px;
+    color:var(--c1-ink,#122d47);
+    background:var(--c1-tint,#dbe8f4);
+    padding:3px 9px; border-radius:20px;
+    border:0.9px solid var(--c1,#1e4e79);
+  }
+  /* Main area */
+  .main{
+    display:flex; gap:0;
+    flex:1 1 auto;
+    min-height:0;
+  }
+  .col{
+    display:flex; flex-direction:column; gap:7px;
+  }
+  .col-left{ flex:0 0 168px; }
+  .col-arrow{ flex:0 0 26px; display:flex; align-items:center; justify-content:center; }
+  .col-center{ flex:1 1 auto; min-width:0; }
+  .col-right{ flex:0 0 168px; }
+
+  /* Cards */
+  .card{
+    background:var(--canvas-bg,#ffffff);
+    border:0.9px solid var(--c1-tint,#dbe8f4);
+    border-radius:7px;
+    padding:7px 9px;
+    display:flex; flex-direction:column; gap:4px;
+    box-shadow:0 1px 0 color-mix(in srgb, var(--c1, var(--c1-ink, #1e293b)) 5%, transparent);
+  }
+  .card.lvl1{ border-left:3px solid var(--c1,#1e4e79); background:var(--c1-soft,#f0f5fa); }
+  .card.lvl2{ border-left:3px solid var(--c2,#0f766e); background:var(--c2-soft,#f0faf9); }
+  .card.lvl3{ border-left:3px solid var(--c3,#b45309); background:var(--c3-soft,#fdf6ee); }
+  .card.lvl4{ border-left:3px solid var(--c4,#7c3aed); background:var(--c4-soft,#f7f3fe); }
+
+  .card-title{
+    font-size:10.5px; font-weight:700; letter-spacing:.2px;
+    display:flex; align-items:center; justify-content:space-between;
+    gap:4px;
+  }
+  .card-title .idx{
+    font-size:9px; font-weight:700;
+    width:15px; height:15px; line-height:15px; text-align:center;
+    border-radius:4px; flex:0 0 15px;
+    color:#fff;
+  }
+  .lvl1 .card-title .idx{ background:var(--c1,#1e4e79); }
+  .lvl2 .card-title .idx{ background:var(--c2,#0f766e); }
+  .lvl3 .card-title .idx{ background:var(--c3,#b45309); }
+  .lvl4 .card-title .idx{ background:var(--c4,#7c3aed); }
+
+  .card-title .nm{ flex:1 1 auto; color:var(--ink-primary,#1e293b); }
+  .lvl1 .card-title .nm{ color:var(--c1-ink,#122d47); }
+  .lvl2 .card-title .nm{ color:var(--c2-ink,#0a3f3b); }
+  .lvl3 .card-title .nm{ color:var(--c3-ink,#6b3205); }
+  .lvl4 .card-title .nm{ color:var(--c4-ink,#401d80); }
+
+  .card-body{
+    font-size:9.8px; line-height:1.45;
+    color:var(--ink-muted,#64748b);
+  }
+  .card-body b{ color:var(--ink-primary,#1e293b); font-weight:600; }
+
+  /* Formula chip */
+  .formula{
+    font-family:'Cambria','Times New Roman',Georgia,serif;
+    font-style:italic;
+    font-size:10.5px;
+    color:var(--ink-primary,#1e293b);
+    background:var(--canvas-bg,#ffffff);
+    border:0.9px dashed var(--c1,#1e4e79);
+    border-radius:5px;
+    padding:3px 6px;
+    text-align:center;
+    letter-spacing:.2px;
+    white-space:nowrap;
+    overflow:hidden;
+  }
+  .formula sub{ font-style:normal; font-size:8.5px; }
+  .formula sup{ font-style:normal; font-size:8.5px; }
+
+  /* Arrow col */
+  .arrow-col{
+    display:flex; align-items:center; justify-content:center;
+  }
+  .arrow-svg{ width:20px; height:20px; display:block; }
+
+  /* Center column */
+  .center-top{
+    display:flex; gap:7px; flex:1 1 auto; min-height:0;
+  }
+  .center-bottom{
+    display:flex; gap:7px; flex:0 0 100px;
+  }
+  .panel{
+    flex:1 1 0; min-width:0;
+    background:var(--canvas-bg,#ffffff);
+    border:0.9px solid var(--c1-tint,#dbe8f4);
+    border-radius:7px;
+    padding:6px 7px;
+    display:flex; flex-direction:column; gap:4px;
+  }
+  .panel-head{
+    font-size:9.6px; font-weight:700; letter-spacing:.2px;
+    color:var(--ink-muted,#64748b);
+    display:flex; align-items:center; justify-content:space-between;
+    text-transform:uppercase;
+  }
+  .panel-head .sq{
+    width:6px; height:6px; border-radius:1.5px;
+    background:var(--c1,#1e4e79);
+  }
+  .panel-head.c2 .sq{ background:var(--c2,#0f766e); }
+  .panel-head.c3 .sq{ background:var(--c3,#b45309); }
+  .panel-head.c4 .sq{ background:var(--c4,#7c3aed); }
+
+  .mini-svg{ display:block; width:100%; height:auto; }
+
+  /* Row divider */
+  .row-div{
+    height:0; border-top:0.9px dashed var(--c1-tint,#dbe8f4);
+    margin:0;
+  }
+
+  /* Bottom feedback */
+  .feedback{
+    flex:0 0 24px; height:24px;
+    display:flex; align-items:center; gap:8px;
+    font-size:9.5px; color:var(--ink-muted,#64748b);
+    padding:0 2px;
+  }
+  .feedback .fb-line{
+    flex:1 1 auto; height:0;
+    border-top:0.9px dashed var(--c4,#7c3aed);
+    position:relative;
+  }
+  .feedback .fb-label{
+    font-size:9.2px; font-style:italic;
+    font-family:'Cambria','Times New Roman',Georgia,serif;
+    color:var(--c4-ink,#401d80);
+    white-space:nowrap;
+  }
+  .feedback .fb-arrow{
+    width:14px; height:14px;
+  }
+
+  /* Legend strip */
+  .legend{
+    font-size:9px; color:var(--ink-muted,#64748b);
+    display:flex; align-items:center; gap:10px;
+    padding:0 2px;
+  }
+  .legend .sw{
+    display:inline-block; width:9px; height:9px; border-radius:2px;
+    margin-right:4px; vertical-align:-1px;
+  }
+
+  /* Small badge */
+  .badge{
+    font-size:8.8px; font-weight:700;
+    padding:1.5px 5px; border-radius:4px;
+    background:var(--c1-tint,#dbe8f4);
+    color:var(--c1-ink,#122d47);
+    border:0.9px solid var(--c1,#1e4e79);
+    line-height:1.1;
+  }
+  .badge.b2{ background:var(--c2-tint,#d3efec); color:var(--c2-ink,#0a3f3b); border-color:var(--c2,#0f766e); }
+  .badge.b3{ background:var(--c3-tint,#fbe6cf); color:var(--c3-ink,#6b3205); border-color:var(--c3,#b45309); }
+  .badge.b4{ background:var(--c4-tint,#ece4fd); color:var(--c4-ink,#401d80); border-color:var(--c4,#7c3aed); }
+
+  .grad-bar{
+    height:8px; border-radius:3px;
+    background:var(--cmap-grad);
+    border:0.9px solid var(--c3-tint,#fbe6cf);
+  }
+  .grad-labels{
+    display:flex; justify-content:space-between;
+    font-size:8.5px; color:var(--ink-muted,#64748b);
+    margin-top:1px;
+  }
+
+  /* semantic palette bindings */
+  .card.lvl1 .formula{ border-color:var(--c1,#1e4e79); background:var(--c1-soft,#f0f5fa); color:var(--c1-ink,#122d47); }
+.card.lvl2 .formula{ border-color:var(--c2,#0f766e); background:var(--c2-soft,#f0faf9); color:var(--c2-ink,#0a3f3b); }
+.card.lvl3 .formula{ border-color:var(--c3,#b45309); background:var(--c3-soft,#fdf6ee); color:var(--c3-ink,#6b3205); }
+.card.lvl4 .formula{ border-color:var(--c4,#7c3aed); background:var(--c4-soft,#f7f3fe); color:var(--c4-ink,#401d80); }
+.card.lvl1{ border-color:var(--c1-tint,#dbe8f4); }
+.card.lvl2{ border-color:var(--c2-tint,#d3efec); }
+.card.lvl3{ border-color:var(--c3-tint,#fbe6cf); }
+.card.lvl4{ border-color:var(--c4-tint,#ece4fd); }
+.panel:nth-child(1){ border-color:var(--c1-tint,#dbe8f4); }
+.panel:nth-child(2){ border-color:var(--c2-tint,#d3efec); }
+.panel:nth-child(3){ border-color:var(--c3-tint,#fbe6cf); }
+.center-bottom .panel{ border-color:var(--c4-tint,#ece4fd); }
+.panel:nth-child(1) .panel-head{ color:var(--c1-ink,#122d47); }
+.panel:nth-child(2) .panel-head{ color:var(--c2-ink,#0a3f3b); }
+.panel:nth-child(3) .panel-head{ color:var(--c3-ink,#6b3205); }
+.center-bottom .panel-head{ color:var(--c4-ink,#401d80); }
+.col-arrow:nth-of-type(1) .arrow-svg path{ stroke:var(--c1,#1e4e79); }
+.col-arrow:nth-of-type(2) .arrow-svg path{ stroke:var(--c4,#7c3aed); }
+.feedback .fb-line{ border-top-color:var(--c4,#7c3aed); }
+.feedback .fb-label{ color:var(--c4-ink,#401d80); }
+.grad-labels{ color:var(--c3-ink,#6b3205); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- HEADER -->
+  <div class="hdr">
+    <div class="hdr-title">
+      <span class="dot"></span>
+      城市轨道交通客流演化与行车间隔优化 · 催化循环机理
+    </div>
+    <div class="hdr-tag" data-edit="badge">Model Mechanism · Cycle</div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- LEFT COLUMN : drivers / state -->
+    <div class="col col-left">
+      <div class="card lvl1" data-edit="card">
+        <div class="card-title"><span class="idx">1</span><span class="nm">状态输入</span></div>
+        <div class="card-body">
+          站点客流强度 <b><i>λ<sub>k,t</sub></i></b> 与 <b><i>b<sub>k,t</sub></i></b>
+        </div>
+        <div class="formula" data-edit="formula">λ<sub>k,t</sub> = c<sub>k</sub>·ρ<sub>k</sub><sup>α</sup></div>
+      </div>
+
+      <div class="card lvl2" data-edit="card">
+        <div class="card-title"><span class="idx">2</span><span class="nm">催化触发</span></div>
+        <div class="card-body">
+          区段拥挤度 <b><i>ρ<sub>k,t</sub></i></b> 越过阈值 <b><i>θ</i></b>
+        </div>
+        <div class="formula" data-edit="formula">ρ<sub>k,t</sub> ≥ θ ⇒ 间隔调节</div>
+      </div>
+
+      <div class="card lvl3" data-edit="card">
+        <div class="card-title"><span class="idx">3</span><span class="nm">调节反馈</span></div>
+        <div class="card-body">
+          列车间隔 <b><i>h<sub>k,t</sub></i></b> 动态更新
+        </div>
+        <div class="formula" data-edit="formula">h<sub>k,t+1</sub> = h̄<sub>k</sub>·e<sup>−βρ</sup></div>
+      </div>
+
+      <div class="card lvl4" data-edit="card">
+        <div class="card-title"><span class="idx">4</span><span class="nm">输出响应</span></div>
+        <div class="card-body">
+          系统供需平衡 <b><i>Δ<sub>k,t</sub></i></b> 收敛
+        </div>
+        <div class="formula" data-edit="formula">Δ<sub>k,t</sub> = λ<sub>k,t</sub> − μ<sub>k</sub>/h<sub>k,t</sub></div>
+      </div>
+    </div>
+
+    <!-- ARROW COL 1 -->
+    <div class="col col-arrow">
+      <div class="arrow-col">
+        <svg class="arrow-svg" viewBox="0 0 24 24" data-edit="illustration">
+          <path d="M4 12 H17" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M14 7.5 L19 12 L14 16.5" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- CENTER COLUMN -->
+    <div class="col col-center">
+      <!-- TOP : cycle panels -->
+      <div class="center-top">
+        <div class="panel">
+          <div class="panel-head">
+            <span>客流演化曲线</span>
+            <span class="sq"></span>
+          </div>
+          <svg class="mini-svg" viewBox="0 0 200 58" data-edit="illustration">
+            <defs>
+              <linearGradient id="gC1" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--c1, #1e4e79)" stop-opacity="0.18"/>
+                <stop offset="100%" stop-color="var(--c1, #1e4e79)" stop-opacity="0.01"/>
+              </linearGradient>
+            </defs>
+            <!-- grid -->
+            <line x1="8" y1="48" x2="194" y2="48" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.9"/>
+            <line x1="8" y1="28" x2="194" y2="28" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8" stroke-dasharray="2 3"/>
+            <line x1="8" y1="8"  x2="194" y2="8"  stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8" stroke-dasharray="2 3"/>
+            <!-- curve -->
+            <path d="M8 42 C 34 42, 46 12, 74 12 S 120 44, 150 26 S 182 16, 194 18"
+                  fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M8 42 C 34 42, 46 12, 74 12 S 120 44, 150 26 S 182 16, 194 18 L194 48 L8 48 Z"
+                  fill="url(#gC1)" stroke="none"/>
+            <!-- markers -->
+            <circle cx="74" cy="12" r="2.4" fill="var(--c1, #1e4e79)"/>
+            <circle cx="150" cy="26" r="2.4" fill="var(--c2, #0f766e)"/>
+            <circle cx="194" cy="18" r="2.4" fill="var(--c3, #b45309)"/>
+            <!-- axis label -->
+            <text x="10" y="57" font-size="6.5" fill="var(--c1-ink, #122d47)">t</text>
+            <text x="176" y="57" font-size="6.5" fill="var(--c1-ink, #122d47)">λ(t)</text>
+          </svg>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head c2">
+            <span>间隔–载荷 相位</span>
+            <span class="sq"></span>
+          </div>
+          <svg class="mini-svg" viewBox="0 0 200 58" data-edit="illustration">
+            <!-- axes box -->
+            <rect x="8" y="6" width="184" height="42" fill="none" stroke="var(--c2-tint, #d3efec)" stroke-width="0.9" rx="3"/>
+            <!-- phase trajectory -->
+            <path d="M22 40 C 52 40, 60 16, 92 14 S 138 34, 160 22 S 178 20, 186 22"
+                  fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="0"/>
+            <circle cx="92" cy="14" r="2.2" fill="var(--c2, #0f766e)"/>
+            <circle cx="160" cy="22" r="2.2" fill="var(--c4, #7c3aed)"/>
+            <line x1="92" y1="6" x2="92" y2="48" stroke="var(--c2-tint, #d3efec)" stroke-width="0.9"/>
+            <line x1="8" y1="22" x2="192" y2="22" stroke="var(--c2-tint, #d3efec)" stroke-width="0.9"/>
+            <text x="10" y="57" font-size="6.5" fill="var(--c2-ink, #0a3f3b)">h</text>
+            <text x="178" y="57" font-size="6.5" fill="var(--c2-ink, #0a3f3b)">ρ</text>
+          </svg>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head c3">
+            <span>调节增益矩阵</span>
+            <span class="sq"></span>
+          </div>
+          <svg class="mini-svg" viewBox="0 0 200 58" data-edit="illustration">
+            <!-- 4x3 cell matrix -->
+            <g>
+              <rect x="10" y="8"  width="26" height="12" rx="2" fill="var(--c1-soft, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+              <rect x="40" y="8"  width="26" height="12" rx="2" fill="var(--c1-tint, #a8c8e2)" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+              <rect x="70" y="8"  width="26" height="12" rx="2" fill="var(--c1, #1e4e79)" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+              <rect x="100" y="8" width="26" height="12" rx="2" fill="var(--c2-tint, #d3efec)" stroke="var(--c2, #0f766e)" stroke-width="0.7"/>
+              <rect x="130" y="8" width="26" height="12" rx="2" fill="var(--c3-tint, #fbe6cf)" stroke="var(--c3, #b45309)" stroke-width="0.7"/>
+              <rect x="160" y="8" width="26" height="12" rx="2" fill="var(--c4-soft, #ece4fd)" stroke="var(--c4, #7c3aed)" stroke-width="0.7"/>
+
+              <rect x="10" y="24" width="26" height="12" rx="2" fill="var(--c1-tint, #a8c8e2)" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+              <rect x="40" y="24" width="26" height="12" rx="2" fill="var(--c1, #1e4e79)" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+              <rect x="70" y="24" width="26" height="12" rx="2" fill="var(--c2-tint, #d3efec)" stroke="var(--c2, #0f766e)" stroke-width="0.7"/>
+              <rect x="100" y="24" width="26" height="12" rx="2" fill="var(--c2-tint, #9bd6d0)" stroke="var(--c2, #0f766e)" stroke-width="0.7"/>
+              <rect x="130" y="24" width="26" height="12" rx="2" fill="var(--c4-soft, #ece4fd)" stroke="var(--c4, #7c3aed)" stroke-width="0.7"/>
+              <rect x="160" y="24" width="26" height="12" rx="2" fill="var(--c4-tint, #c9b3f7)" stroke="var(--c4, #7c3aed)" stroke-width="0.7"/>
+
+              <rect x="10" y="40" width="26" height="10" rx="2" fill="var(--c1, #1e4e79)" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+              <rect x="40" y="40" width="26" height="10" rx="2" fill="var(--c2-tint, #d3efec)" stroke="var(--c2, #0f766e)" stroke-width="0.7"/>
+              <rect x="70" y="40" width="26" height="10" rx="2" fill="var(--c2-tint, #9bd6d0)" stroke="var(--c2, #0f766e)" stroke-width="0.7"/>
+              <rect x="100" y="40" width="26" height="10" rx="2" fill="var(--c3-tint, #fbe6cf)" stroke="var(--c3, #b45309)" stroke-width="0.7"/>
+              <rect x="130" y="40" width="26" height="10" rx="2" fill="var(--c3-tint, #f0c08a)" stroke="var(--c3, #b45309)" stroke-width="0.7"/>
+              <rect x="160" y="40" width="26" height="10" rx="2" fill="var(--c4-soft, #ece4fd)" stroke="var(--c4, #7c3aed)" stroke-width="0.7"/>
+            </g>
+          </svg>
+          <div class="grad-bar"></div>
+          <div class="grad-labels"><span>低增益</span><span>高增益</span></div>
+        </div>
+      </div>
+
+      <!-- DIVIDER -->
+      <div class="row-div"></div>
+
+      <!-- BOTTOM : optimized output -->
+      <div class="center-bottom">
+        <div class="panel">
+          <div class="panel-head c4">
+            <span>优化可行域</span>
+            <span class="sq"></span>
+          </div>
+          <svg class="mini-svg" viewBox="0 0 200 48" data-edit="illustration">
+            <!-- shaded feasible region -->
+            <path d="M18 38 C 40 38, 52 10, 84 10 S 132 38, 162 12 S 184 8, 190 12 L190 42 L18 42 Z"
+                  fill="var(--c4-soft, #ece4fd)" stroke="none"/>
+            <path d="M18 38 C 40 38, 52 10, 84 10 S 132 38, 162 12 S 184 8, 190 12"
+                  fill="none" stroke="var(--c4, #7c3aed)" stroke-width="1.6"/>
+            <line x1="18" y1="42" x2="190" y2="42" stroke="var(--c4-tint, #ece4fd)" stroke-width="0.9"/>
+            <circle cx="84" cy="10" r="2.2" fill="var(--c4, #7c3aed)"/>
+            <circle cx="162" cy="12" r="2.2" fill="var(--c1, #1e4e79)"/>
+            <circle cx="132" cy="27" r="2.2" fill="var(--c2, #0f766e)"/>
+            <text x="20" y="47" font-size="6.5" fill="var(--c4-ink, #401d80)">h*</text>
+            <text x="172" y="47" font-size="6.5" fill="var(--c4-ink, #401d80)">t</text>
+          </svg>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span>收敛判据</span>
+            <span class="sq"></span>
+          </div>
+          <div class="card-body" style="font-size:9.5px; line-height:1.4;">
+            当 <b><i>|Δ<sub>k,t</sub>|</i> &lt; ε</b> 时，间隔策略进入稳定周期；
+            系统沿催化循环收敛至均衡点。
+          </div>
+          <div class="formula" data-edit="formula">‖Δ<sub>t</sub>‖<sub>∞</sub> ≤ ε</div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head c2">
+            <span>关键指标</span>
+            <span class="sq"></span>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:3px;">
+            <div class="badge" data-edit="badge">平均间隔 h̄</div>
+            <div class="badge b2" data-edit="badge">满载率 η</div>
+            <div class="badge b3" data-edit="badge">滞后指标 τ</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ARROW COL 2 -->
+    <div class="col col-arrow">
+      <div class="arrow-col">
+        <svg class="arrow-svg" viewBox="0 0 24 24" data-edit="illustration">
+          <path d="M20 12 H7" stroke="var(--c4, #7c3aed)" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M10 7.5 L5 12 L10 16.5" fill="none" stroke="var(--c4, #7c3aed)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN : summary -->
+    <div class="col col-right">
+      <div class="card" data-edit="card" style="border-left:3px solid var(--c4,#7c3aed); background:var(--c4-soft,#f7f3fe);">
+        <div class="card-title"><span class="idx" style="background:var(--c4,#7c3aed);">★</span><span class="nm" style="color:var(--c4-ink,#401d80);">均衡点</span></div>
+        <div class="card-body" style="font-size:9.3px;">
+          客流–间隔达到自洽：<b>λ ≈ μ/h*</b>，系统处于催化稳定态。
+        </div>
+        <div class="formula" data-edit="formula">λ<sub>k</sub><sup>*</sup> = μ<sub>k</sub> / h<sub>k</sub><sup>*</sup></div>
+      </div>
+
+      <div class="card" data-edit="card" style="border-left:3px solid var(--c1,#1e4e79); background:var(--c1-soft,#f0f5fa);">
+        <div class="card-title"><span class="idx" style="background:var(--c1,#1e4e79);">Σ</span><span class="nm" style="color:var(--c1-ink,#122d47);">目标函数</span></div>
+        <div class="formula" data-edit="formula">min Σ<sub>k</sub> ω<sub>k</sub>·C(h<sub>k</sub>)</div>
+        <div class="card-body" style="font-size:9px;">
+          综合等待成本与运行成本。
+        </div>
+      </div>
+
+      <div class="card" data-edit="card" style="border-left:3px solid var(--c2,#0f766e); background:var(--c2-soft,#f0faf9);">
+        <div class="card-title"><span class="idx" style="background:var(--c2,#0f766e);">↻</span><span class="nm" style="color:var(--c2-ink,#0a3f3b);">闭环更新</span></div>
+        <div class="card-body" style="font-size:9.3px;">
+          每周期回灌状态，驱动下一轮演化。
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- FEEDBACK ROW -->
+  <div class="feedback">
+    <svg class="fb-arrow" viewBox="0 0 24 24" data-edit="illustration">
+      <path d="M20 12 H4" stroke="var(--c4, #7c3aed)" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="3 2"/>
+      <path d="M7 8 L3 12 L7 16" fill="none" stroke="var(--c4, #7c3aed)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <span class="fb-label">反馈回路：Δ<sub>k,t</sub> 回灌至状态输入，触发下一轮催化循环</span>
+    <div class="fb-line"></div>
+  </div>
+
+  <!-- LEGEND -->
+  <div class="legend">
+    <span><span class="sw" style="background:var(--c1, #1e4e79);"></span>状态输入</span>
+    <span><span class="sw" style="background:var(--c2, #0f766e);"></span>催化触发</span>
+    <span><span class="sw" style="background:var(--c3, #b45309);"></span>调节反馈</span>
+    <span><span class="sw" style="background:var(--c4, #7c3aed);"></span>输出响应</span>
+  </div>
+
+</div>
+</body>
+</html>

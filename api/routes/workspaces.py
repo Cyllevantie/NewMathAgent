@@ -80,7 +80,14 @@ def list_workspaces(
         try:
             ledger = UnitLedger(manager.workspace_paths(meta.project_id))
             entry["stage_durations"] = ledger.stage_durations()
-            entry["unit_states"] = {u: {"status": cp.status} for u, cp in ledger.load().units.items()}
+            entry["unit_states"] = {
+                u: {
+                    "status": cp.status,
+                    "repair_rounds": int(cp.repair_rounds or 0),
+                    "notes": cp.notes,
+                }
+                for u, cp in ledger.load().units.items()
+            }
         except CorruptStateFileError:
             entry["degraded"] = True
         items.append(entry)

@@ -378,6 +378,8 @@ class VersionStore:
             if meta.get("kind") == "figure_redraw":
                 stage = "论文配图"
 
+            src_region = meta.get("source_region") if isinstance(meta.get("source_region"), dict) else None
+            region_label = str(meta.get("region_label") or (src_region.get("region_label") if src_region else "") or "") or None
             revisions.append(
                 {
                     "id": patch_id,
@@ -391,6 +393,8 @@ class VersionStore:
                     "before_content": before_text,
                     "after_content": after_text,
                     "fig_id": str(meta.get("fig_id") or "") or None,
+                    "region_label": region_label,
+                    "source_region": src_region,
                     "before_tpl_id": str(meta.get("before_tpl_id") or "") or None,
                     "before_palette": str(meta.get("before_palette") or "") or None,
                     "after_tpl_id": str(meta.get("after_tpl_id") or "") or None,

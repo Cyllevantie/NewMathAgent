@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>卫星遥感地表温度反演与城市热岛评估 · 评价指标体系</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+  body { display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; }
+
+  .fig {
+    width: 720px; height: 560px;
+    position: relative; overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- Title strip ---------- */
+  .titlebar {
+    display: flex; align-items: baseline; gap: 10px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-bottom: 4px;
+  }
+  .title-main {
+    font-size: 13px; font-weight: 600; letter-spacing: .4px;
+    color: var(--c1-ink, #122d47);
+  }
+  .title-sub {
+    font-size: 10.5px; color: var(--ink-muted, #64748b); letter-spacing: .3px;
+  }
+  .title-chip {
+    margin-left: auto;
+    font-size: 10px; letter-spacing: .3px;
+    color: var(--c2-ink, #7a3a08);
+    background: var(--c2-soft, #fdf3e7);
+    border: 0.9px solid var(--c2-tint, #f0d8b15);
+    border-color: var(--c2-tint, #f0d8b1);
+    border-radius: 8px; padding: 1px 7px;
+  }
+
+  /* ---------- Column header row ---------- */
+  .headers {
+    display: grid;
+    grid-template-columns: 128px 16px 118px 16px 200px 16px 68px 64px;
+    gap: 0;
+    align-items: center;
+    font-size: 10.5px; font-weight: 500;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .5px;
+    padding-bottom: 2px;
+    border-bottom: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+  .headers > div { text-align: center; }
+
+  /* ---------- Main body grid ---------- */
+  .body-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 128px 16px 118px 16px 200px 16px 68px 64px;
+    gap: 0;
+    min-height: 0;
+  }
+
+  /* left target column */
+  .c-target { display: flex; align-items: center; justify-content: center; }
+  .target {
+    width: 100%;
+    border: 1.6px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    background: var(--c1-soft, #f0f5fa);
+    padding: 10px 8px;
+    text-align: center;
+  }
+  .target .t-ico { margin-bottom: 4px; }
+  .target .t-txt {
+    font-size: 12px; font-weight: 600; line-height: 1.35;
+    color: var(--c1-ink, #122d47); letter-spacing: .3px;
+  }
+  .target .t-eq {
+    font-size: 9.5px; color: var(--ink-muted, #64748b);
+    margin-top: 5px; font-style: italic;
+  }
+
+  /* arrow columns */
+  .arrow-col {
+    display: flex; align-items: center; justify-content: center;
+  }
+  .arrow-col svg { display: block; }
+
+  /* criteria column */
+  .c-crit { display: flex; flex-direction: column; gap: 8px; justify-content: space-between; }
+  .crit {
+    flex: 1;
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-left: 2.6px solid var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    border-radius: 3px;
+    padding: 6px 8px;
+    display: flex; flex-direction: column; justify-content: center;
+    min-height: 0;
+  }
+  .crit .cn {
+    font-size: 11.5px; font-weight: 600; color: var(--c1-ink, #122d47);
+    line-height: 1.2;
+  }
+  .crit .cw {
+    font-size: 9.5px; color: var(--ink-muted, #64748b);
+    margin-top: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+  .crit .cw b { color: var(--c2, #c05a12); font-weight: 600; }
+
+  /* indicator column */
+  .c-ind { display: grid; grid-template-rows: repeat(9, 1fr); gap: 0; }
+  .ind-row {
+    display: flex; align-items: center;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    padding: 0 6px;
+    min-height: 0;
+  }
+  .ind-row:last-child { border-bottom: none; }
+  .ind-row .dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--c3, #2f8f6b);
+    flex: 0 0 auto; margin-right: 6px;
+  }
+  .ind-row .itxt {
+    font-size: 10.8px; color: var(--ink-primary, #1e293b);
+    letter-spacing: .2px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .ind-row .isym {
+    margin-left: auto; font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+  }
+
+  /* direction column */
+  .c-dir { display: grid; grid-template-rows: repeat(9, 1fr); }
+  .dir-cell {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 600;
+  }
+  .dir-pos { color: var(--c3, #2f8f6b); }
+  .dir-neg { color: var(--c2, #c05a12); }
+
+  /* weight column */
+  .c-wt { display: grid; grid-template-rows: repeat(9, 1fr); }
+  .wt-cell {
+    display: flex; align-items: center; justify-content: flex-end;
+    padding-right: 4px;
+    font-size: 10.5px; font-variant-numeric: tabular-nums;
+    color: var(--ink-primary, #1e293b);
+  }
+  .wt-cell.hi { color: var(--c2, #c05a12); font-weight: 600; }
+
+  /* ---------- Bottom band: validation micro-panel ---------- */
+  .bottom-band {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+    height: 66px;
+    border-top: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-top: 6px;
+  }
+  .mini {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 5px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 4px 7px;
+    display: flex; flex-direction: column;
+    min-width: 0;
+  }
+  .mini-head {
+    font-size: 9.5px; font-weight: 600;
+    color: var(--ink-muted, #64748b); letter-spacing: .3px;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .mini-head i {
+    width: 6px; height: 6px; border-radius: 50%;
+    display: inline-block;
+  }
+  .mini-body { flex: 1; min-height: 0; display: flex; align-items: center; }
+
+  /* ---------- Footnote ---------- */
+  .footnote {
+    height: 22px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    font-size: 9.8px; color: var(--ink-muted, #64748b);
+    letter-spacing: .2px;
+    padding-top: 3px;
+    gap: 8px;
+  }
+  .footnote .f-eq {
+    color: var(--c1-ink, #122d47);
+    font-style: italic;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ TITLE STRIP ============ -->
+  <div class="titlebar">
+    <div class="title-main">卫星遥感地表温度反演与城市热岛评估</div>
+    <div class="title-sub">层次结构 · 评价指标体系</div>
+    <div class="title-chip" data-edit="badge">AHP-熵权组合赋权</div>
+  </div>
+
+  <!-- ============ COLUMN HEADERS ============ -->
+  <div class="headers">
+    <div>目标层</div>
+    <div></div>
+    <div>准则层</div>
+    <div></div>
+    <div>指标层（9 项）</div>
+    <div></div>
+    <div>方向</div>
+    <div>权重</div>
+  </div>
+
+  <!-- ============ MAIN BODY ============ -->
+  <div class="body-grid">
+
+    <!-- TARGET -->
+    <div class="c-target">
+      <div class="target" data-edit="card">
+        <div class="t-ico" data-edit="illustration">
+          <svg width="46" height="26" viewBox="0 0 46 26" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="lstGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="var(--c1-tint, #dbe8f4)"/>
+                <stop offset="55%" stop-color="var(--c3, #2f8f6b)"/>
+                <stop offset="100%" stop-color="var(--c2, #c05a12)"/>
+              </linearGradient>
+            </defs>
+            <rect x="1" y="1" width="44" height="24" rx="4"
+                  fill="var(--c1-soft, #f0f5fa)"
+                  stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+            <!-- heat-island micro curve -->
+            <path d="M5 19 Q12 18 17 12 Q22 5 27 12 Q32 18 41 19"
+                  fill="none" stroke="var(--c2, #c05a12)" stroke-width="1.1"
+                  stroke-linecap="round"/>
+            <path d="M5 19 L41 19" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8"/>
+            <rect x="3" y="21" width="40" height="2.4" rx="1.2" fill="url(#lstGrad)"/>
+          </svg>
+        </div>
+        <div class="t-txt">城市热岛<br>综合评价指数</div>
+        <div class="t-eq" data-edit="formula"><i>H</i><sub>i</sub> = Σ <i>w</i><sub>j</sub>·<i>z</i><sub>ij</sub></div>
+      </div>
+    </div>
+
+    <!-- ARROW 1 -->
+    <div class="arrow-col">
+      <svg width="16" height="16" viewBox="0 0 16 16" data-edit="illustration">
+        <path d="M2 8 H11" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"
+              fill="none" stroke-linecap="round"/>
+        <path d="M9 5.4 L12.2 8 L9 10.6" stroke="var(--wire-stroke, #475569)"
+              stroke-width="0.9" fill="none" stroke-linecap="round"
+              stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- CRITERIA -->
+    <div class="c-crit">
+      <div class="crit" data-edit="card">
+        <div class="cn">热岛强度</div>
+        <div class="cw">权重 <b>0.34</b></div>
+      </div>
+      <div class="crit" data-edit="card">
+        <div class="cn">地表覆盖</div>
+        <div class="cw">权重 <b>0.28</b></div>
+      </div>
+      <div class="crit" data-edit="card">
+        <div class="cn">反演质量</div>
+        <div class="cw">权重 <b>0.23</b></div>
+      </div>
+      <div class="crit" data-edit="card">
+        <div class="cn">动态响应</div>
+        <div class="cw">权重 <b>0.15</b></div>
+      </div>
+    </div>
+
+    <!-- ARROW 2 -->
+    <div class="arrow-col">
+      <svg width="16" height="16" viewBox="0 0 16 16" data-edit="illustration">
+        <path d="M2 8 H11" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"
+              fill="none" stroke-linecap="round"/>
+        <path d="M9 5.4 L12.2 8 L9 10.6" stroke="var(--wire-stroke, #475569)"
+              stroke-width="0.9" fill="none" stroke-linecap="round"
+              stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- INDICATORS -->
+    <div class="c-ind">
+      <div class="ind-row"><span class="dot"></span><span class="itxt">热岛强度指数 UHII</span><span class="isym">℃</span></div>
+      <div class="ind-row"><span class="dot"></span><span class="itxt">地表温度均值 LST<sub>mean</sub></span><span class="isym">K</span></div>
+      <div class="ind-row"><span class="dot"></span><span class="itxt">高温斑块占比</span><span class="isym">%</span></div>
+      <div class="ind-row"><span class="dot"></span><span class="itxt">植被覆盖度 FVC</span><span class="isym">—</span></div>
+      <div class="ind-row"><span class="dot"></span><span class="itxt">不透水面比例 ISA</span><span class="isym">%</span></div>
+      <div class="ind-row"><span class="dot"></span><span class="itxt">反演 RMSE</span><span class="isym">K</span></div>
+      <div class="ind-row"><span class="dot"></span><span class="itxt">云覆盖剔除率</span><span class="isym">%</span></div>
+      <div class="ind-row"><span class="dot"></span><span class="itxt">季相变化幅度</span><span class="isym">℃</span></div>
+      <div class="ind-row"><span class="dot"></span><span class="itxt">夜间亮温偏移</span><span class="isym">K</span></div>
+    </div>
+
+    <!-- ARROW 3 -->
+    <div class="arrow-col">
+      <svg width="16" height="16" viewBox="0 0 16 16" data-edit="illustration">
+        <path d="M2 8 H11" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"
+              fill="none" stroke-linecap="round"/>
+        <path d="M9 5.4 L12.2 8 L9 10.6" stroke="var(--wire-stroke, #475569)"
+              stroke-width="0.9" fill="none" stroke-linecap="round"
+              stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- DIRECTION -->
+    <div class="c-dir">
+      <div class="dir-cell dir-neg">−</div>
+      <div class="dir-cell dir-neg">−</div>
+      <div class="dir-cell dir-neg">−</div>
+      <div class="dir-cell dir-pos">+</div>
+      <div class="dir-cell dir-neg">−</div>
+      <div class="dir-cell dir-neg">−</div>
+      <div class="dir-cell dir-pos">+</div>
+      <div class="dir-cell dir-neg">−</div>
+      <div class="dir-cell dir-neg">−</div>
+    </div>
+
+    <!-- WEIGHTS -->
+    <div class="c-wt">
+      <div class="wt-cell hi">0.14</div>
+      <div class="wt-cell">0.11</div>
+      <div class="wt-cell">0.09</div>
+      <div class="wt-cell">0.10</div>
+      <div class="wt-cell">0.09</div>
+      <div class="wt-cell">0.09</div>
+      <div class="wt-cell">0.07</div>
+      <div class="wt-cell">0.08</div>
+      <div class="wt-cell">0.07</div>
+    </div>
+
+  </div>
+
+  <!-- ============ BOTTOM MICRO-VALIDATION BAND ============ -->
+  <div class="bottom-band">
+
+    <div class="mini">
+      <div class="mini-head"><i style="background: var(--c1, #1e4e79);"></i>权重分布示意</div>
+      <div class="mini-body" data-edit="illustration">
+        <svg width="100%" height="34" viewBox="0 0 200 34" preserveAspectRatio="none"
+             xmlns="http://www.w3.org/2000/svg">
+          <line x1="0" y1="33" x2="200" y2="33" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+          <!-- bars -->
+          <rect x="8"   y="6"  width="14" height="27" fill="var(--c1, #1e4e79)"/>
+          <rect x="30"  y="12" width="14" height="21" fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="52"  y="18" width="14" height="15" fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="74"  y="15" width="14" height="18" fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="96"  y="18" width="14" height="15" fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="118" y="18" width="14" height="15" fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="140" y="25" width="14" height="8"  fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="162" y="22" width="14" height="11" fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="184" y="25" width="12" height="8"  fill="var(--c1-tint, #dbe8f4)"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="mini">
+      <div class="mini-head"><i style="background: var(--c3, #2f8f6b);"></i>反演精度验证</div>
+      <div class="mini-body" data-edit="illustration">
+        <svg width="100%" height="34" viewBox="0 0 200 34" preserveAspectRatio="none"
+             xmlns="http://www.w3.org/2000/svg">
+          <path d="M2 33 L200 33" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+          <!-- 1:1 reference -->
+          <line x1="14" y1="30" x2="126" y2="6" stroke="var(--grid-line, #e2e8f0)"
+                stroke-width="0.9" stroke-dasharray="3 2"/>
+          <!-- scatter -->
+          <g fill="var(--c3, #2f8f6b)" opacity="0.85">
+            <circle cx="22" cy="28" r="1.9"/><circle cx="38" cy="26" r="1.9"/>
+            <circle cx="52" cy="22" r="1.9"/><circle cx="66" cy="20" r="1.9"/>
+            <circle cx="78" cy="15" r="1.9"/><circle cx="92" cy="13" r="1.9"/>
+            <circle cx="104" cy="10" r="1.9"/><circle cx="118" cy="7" r="1.9"/>
+          </g>
+          <!-- fit line -->
+          <path d="M16 30 Q60 18 126 6" fill="none" stroke="var(--c2, #c05a12)"
+                stroke-width="1.1" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="mini-head" style="margin-top:2px; font-weight:500; color: var(--ink-primary, #1e293b);">
+        <span style="font-style:italic;">R</span><sup>2</sup> = 0.94
+      </div>
+    </div>
+
+    <div class="mini">
+      <div class="mini-head"><i style="background: var(--c2, #c05a12);"></i>组合赋权一致性</div>
+      <div class="mini-body" data-edit="illustration">
+        <svg width="100%" height="34" viewBox="0 0 200 34" preserveAspectRatio="none"
+             xmlns="http://www.w3.org/2000/svg">
+          <line x1="0" y1="28" x2="200" y2="28" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+          <!-- CR threshold -->
+          <line x1="0" y1="10" x2="200" y2="10" stroke="var(--c2, #c05a12)"
+                stroke-width="0.9" stroke-dasharray="4 2"/>
+          <!-- convergence curve -->
+          <path d="M4 6 Q40 26 80 22 Q140 16 196 18"
+                fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2"
+                stroke-linecap="round"/>
+          <circle cx="196" cy="18" r="2.4" fill="var(--c1, #1e4e79)"/>
+        </svg>
+      </div>
+      <div class="mini-head" style="margin-top:2px; font-weight:500; color: var(--ink-primary, #1e293b);">
+        CR = 0.06 &lt; 0.10
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ============ FOOTNOTE ============ -->
+  <div class="footnote">
+    <span>注：指标正向/负向经极差标准化后按组合权重加权；权重由 AHP 与熵权法协同确定。</span>
+    <span class="f-eq" data-edit="formula"><i>H</i> = Σ <i>w</i><sub>j</sub> · <i>z</i><sub>ij</sub></span>
+  </div>
+
+</div>
+</body>
+</html>

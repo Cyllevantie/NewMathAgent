@@ -132,6 +132,7 @@ class OrchestratorEngine:
         self._run_lock = run_lock
         self._pid_lock = threading.Lock()
         self._active_pids: set[int] = set()
+        self._judge_tool_names: dict[str, str] = {}
 
         self.dep_graph = DepGraphManager(ws)
         self.guard = UpstreamGuard(ws)
@@ -190,14 +191,18 @@ class OrchestratorEngine:
         if event.kind == "tool_detail":
             raw = getattr(event, "raw", {}) or {}
             args = str(raw.get("arguments") or "").strip()
-            LiveThinkingStore.tool(live_key, str(getattr(event, "tool_name", "") or ""), args)
+            call_id = str(getattr(event, "tool_call_id", "") or "")
+            tname = str(getattr(event, "tool_name", "") or "")
+            if call_id and tname:
+                self._judge_tool_names[call_id] = tname
+            LiveThinkingStore.tool(live_key, tname, args)
             if args:
-                self._log(unit, "tool_detail", f"[{role}/{track}] 工具参数 · {getattr(event, 'tool_name', '')} {args}")
+                self._log(unit, "tool_detail", f"[{role}/{track}] 工具参数 · {tname} {args}")
             return
         if event.kind not in ("model_step", "compact", "compact_failed", "heartbeat", "turn_failed", "tool",
                               "model_retry_scheduled", "model_stream_stalled", "judge_retry"):
             return
-        formatted = format_stream_event_for_log(f"{role}/{track}", event)
+        formatted = format_stream_event_for_log(f"{role}/{track}", event, tool_call_names=self._judge_tool_names)
         if formatted:
             level, tag, message = formatted
             self._log(unit, tag, message, level)
@@ -464,6 +469,13 @@ class OrchestratorEngine:
                 workspace_root=self.ws.root,
                 app_paths=self.app_paths,
             )
+            unit_extra_env: dict[str, str] = {"NMA_CONFIG_DIR": str(self.app_paths.config_dir.resolve())}
+            if unit == "U4":
+                # Let U4 / Display Planner choose paper & per-figure palettes autonomously
+                # (Atlas UI's figure_color_prefs.json is preview-only and must not pin NMA_FIG_PALETTE).
+                u4_srv = mcp_servers.get("nma_u4")
+                if isinstance(u4_srv, dict) and isinstance(u4_srv.get("env"), dict):
+                    u4_srv["env"]["NMA_CONFIG_DIR"] = unit_extra_env["NMA_CONFIG_DIR"]
             if formula_review:
                 mcp_servers["nma_u5"]["env"]["NMA_FORMULA_REVIEW_ID"] = self._run_id
             def _on_telemetry(recorded: Any) -> None:
@@ -495,6 +507,7 @@ class OrchestratorEngine:
                 progress = TurnProgress(self.ws, unit, closing=closing)
 
             last_step_ts = time.monotonic()
+            turn_tool_names: dict[str, str] = {}
 
             def on_event(ev: Any) -> None:
                 nonlocal last_step_ts
@@ -542,6 +555,9 @@ class OrchestratorEngine:
                     return
                 if kind == "tool_detail":
                     tool = str(getattr(ev, "tool_name", "") or "tool")
+                    call_id = str(getattr(ev, "tool_call_id", "") or "")
+                    if call_id and tool:
+                        turn_tool_names[call_id] = tool
                     raw = getattr(ev, "raw", {}) or {}
                     args = str(raw.get("arguments") or "").strip()
                     LiveThinkingStore.tool(live_key, tool, args)
@@ -551,7 +567,7 @@ class OrchestratorEngine:
                 telemetry_cb(ev)
                 if progress is not None:
                     progress.observe(ev)
-                formatted = format_stream_event_for_log(role_key or "primary", ev)
+                formatted = format_stream_event_for_log(role_key or "primary", ev, tool_call_names=turn_tool_names)
                 if formatted is not None:
                     lvl, tag, msg = formatted
                     self._log(unit, tag, msg, lvl)
@@ -565,6 +581,7 @@ class OrchestratorEngine:
                         route=route,
                         api_key=route_key,
                         mcp_servers=mcp_servers,
+                        extra_env=unit_extra_env,
                         proxy=self.profile.proxy,
                         on_event=on_event,
                         cancel_event=self.cancel_event,
@@ -579,6 +596,7 @@ class OrchestratorEngine:
                     route=route,
                     api_key=route_key,
                     mcp_servers=mcp_servers,
+                    extra_env=unit_extra_env,
                     proxy=self.profile.proxy,
                     on_event=on_event,
                     cancel_event=self.cancel_event,

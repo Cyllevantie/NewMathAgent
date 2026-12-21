@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>问题聚焦分析与验证框架</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    position: relative;
+    width: 1227px;
+    height: 526px;
+    display: grid;
+    grid-template-columns: 12px 26px 386px 20px 264px 20px 256px 10px 10px 210px 13px;
+    grid-template-rows: 13px 73px 405px 21px 14px;
+    background: #ffffff;
+    font-family: "DengXian", "Microsoft YaHei", "SimHei", sans-serif;
+    color: var(--ink-primary, #3c3c3c);
+    -webkit-text-stroke: 0.32px currentColor;
+  }
+  .fig .slot { display: inline-block; }
+
+  /* ---- top title row ---- */
+  .title {
+    grid-area: 2 / 1 / 3 / 10;
+    align-self: center;
+    justify-self: center;
+    transform: translate(12px, -7px);
+    font-size: 30px;
+    font-weight: 700;
+    color: var(--c1-ink, #2e2e2e);
+    white-space: nowrap;
+    line-height: 1;
+  }
+
+  /* ---- left outer frame interior: 3 dashed panels ---- */
+  .panel { position: relative; }
+  .p1 { grid-area: 3 / 3 / 4 / 4; }   /* x 38..424  (386 x 405) */
+  .p2 { grid-area: 3 / 5 / 4 / 6; }   /* x 444..708 (264 x 405) */
+  .p3 { grid-area: 3 / 7 / 4 / 8; }   /* x 728..984 (256 x 405) */
+  .p4 { grid-area: 2 / 10 / 5 / 11; } /* x 1004..1214, y 13..512 (210 x 499) */
+
+  .g1 {
+    display: grid;
+    width: 386px; height: 405px;
+    grid-template-columns: 12px 20px 46px 8px 147px 8px 65px 4px 45px 21px 10px;
+    grid-template-rows: 66px 52px 5px 52px 1px 52px 11px 155px 11px;
+  }
+  .g2 {
+    display: grid;
+    width: 264px; height: 405px;
+    grid-template-columns: 15px 4px 18px 65px 50px 65px 21px 7px 19px;
+    grid-template-rows: 72px 62px 14px 152px 14px 80px 11px;
+  }
+  .g3 {
+    display: grid;
+    width: 256px; height: 405px;
+    grid-template-columns: 34px 20px 66px 29px 65px 20px 22px;
+    grid-template-rows: 73px 70px 10px 152px 19px 70px 11px;
+  }
+  .g4 {
+    display: grid;
+    width: 210px; height: 499px;
+    grid-template-columns: 12px 182px 16px;
+    grid-template-rows: 147px 124px 41px 126px 61px;
+  }
+
+  /* headings */
+  .head {
+    font-size: 30px;
+    line-height: 1;
+    color: var(--c1-ink, #404040);
+    white-space: nowrap;
+    align-self: center;
+    justify-self: center;
+  }
+  .h1 { grid-area: 1 / 1 / 2 / 12; transform: translate(1px, -3.5px); }
+  .h2 { grid-area: 1 / 1 / 2 / 10; transform: translate(-8.5px, -6px); }
+  .h3 { grid-area: 1 / 1 / 2 / 8;  transform: translate(7px, -7.5px); }
+  .head-strong {
+    font-size: 30px;
+    font-weight: 700;
+    color: var(--c4-ink, #2e2e2e);
+    line-height: 1;
+    white-space: nowrap;
+    align-self: center;
+    justify-self: center;
+  }
+  .h4 { grid-area: 1 / 1 / 2 / 4; transform: translate(0.5px, 5px); }
+
+  /* shared node styles */
+  .pill {
+    display: flex; align-items: center; justify-content: center;
+    border: 3.3px solid var(--c1, #1b242c);
+    border-radius: 999px;
+    background: var(--c1-tint, #efedec);
+    padding: 0 6px;
+    white-space: nowrap;
+    font-size: 30px;
+    line-height: 1;
+  }
+  .pill.peach { background: var(--c1-tint, #FBEBDB); }
+  .rrect {
+    display: flex; align-items: center; justify-content: center;
+    border: 3.3px solid var(--c4, #1b242c);
+    border-radius: 11px;
+    white-space: nowrap;
+    font-size: 30px;
+    line-height: 1;
+  }
+  .rrect .ln { display: block; }
+
+  /* frame 1 */
+  .p1-pill1 { grid-area: 2 / 3 / 3 / 10; }
+  .p1-pill2 { grid-area: 4 / 3 / 5 / 10; }
+  .p1-pill3 { grid-area: 6 / 3 / 7 / 10; }
+  .p1-pill1 .slot { transform: translate(0.5px, 4.5px); }
+  .p1-pill2 .slot { transform: translate(1px, 2px); }
+  .p1-pill3 .slot { transform: translate(1px, 0.5px); }
+  .vbox {
+    display: flex; align-items: center; justify-content: center;
+    border: 3.3px solid var(--c1, #1b242c);
+    border-radius: 2px;
+    background: var(--c1-tint, #efedec);
+    overflow: hidden;
+  }
+  .vbox .slot {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    white-space: nowrap;
+    word-break: keep-all;
+    letter-spacing: 6.2px;
+    line-height: 1;
+    font-size: 30px;
+    color: var(--c1-ink, #3c3c3c);
+    transform: translateY(3px);
+  }
+  .vlei3 .slot, .vdan3 .slot { transform: translateY(4px); }
+  .v-zong  { grid-area: 8 / 2 / 9 / 4; }   /* x 12..78  y 239..394 */
+  .v-lei1  { grid-area: 8 / 7 / 9 / 8; }   /* x 241..306 */
+  .v-dan1  { grid-area: 8 / 9 / 9 / 11; }  /* x 310..376 */
+
+  /* dashed circle zone inside frame 1 */
+  .circle-zone {
+    grid-area: 8 / 5 / 9 / 6;
+    display: grid;
+    width: 147px; height: 151px;
+    margin-top: 2.5px;
+    grid-template-columns: 16px 30px 28px 5px 25px 33px 10px;
+    grid-template-rows: 11.5px 57px 57px 25.5px;
+  }
+  .cir {
+    display: flex; align-items: center; justify-content: center;
+    border: 3.3px solid var(--c1, #1b242c);
+    border-radius: 50%;
+    background: var(--c1-tint, #ffffff);
+    font-size: 30px;
+    line-height: 1;
+  }
+  .c-nian { grid-area: 2 / 3 / 3 / 6; }
+  .c-zhou { grid-area: 3 / 2 / 4 / 4; }
+  .c-ri   { grid-area: 3 / 5 / 4 / 7; }
+  .c-nian .slot { transform: translate(-1px, 1.5px); }
+  .c-zhou .slot { transform: translate(0.5px, 3px); }
+  .c-ri .slot { transform: translate(0.5px, 2px); }
+
+  /* frame 2 */
+  .p2-pill1 { grid-area: 2 / 2 / 3 / 8; }  /* x 15..238, y 72..134 */
+  .p2-pill1 .slot { transform: translate(0.5px, 2px); }
+  .v-lei2  { grid-area: 4 / 4 / 5 / 5; }   /* x 37..102,  y 148..300 */
+  .v-dan2  { grid-area: 4 / 6 / 5 / 7; }   /* x 152..217, y 148..300 */
+  .p2-pill2 { grid-area: 6 / 3 / 7 / 9; }   /* x 19..245,  y 314..394 */
+  .p2-pill2 .slot { transform: translate(0.5px, 4px); }
+
+  /* frame 3 */
+  .p3-pill1 { grid-area: 2 / 2 / 3 / 7; }   /* x 34..234, y 73..143 */
+  .p3-pill1 .slot { transform: translate(1px, 3px); }
+  .v-lei3  { grid-area: 4 / 3 / 5 / 4; }   /* x 54..120,  y 153..305 */
+  .v-dan3  { grid-area: 4 / 5 / 5 / 6; }   /* x 149..214, y 153..305 */
+  .p3-pill2 { grid-area: 6 / 2 / 7 / 7; }   /* x 34..234, y 324..394 */
+  .latin { font-family: "DengXian", "Arial", sans-serif; font-size: 32px; letter-spacing: 0.3px; }
+  .p3-pill2 .slot { transform: translate(0.5px, 0.5px); }
+
+  /* right frame */
+  .rbox1 { grid-area: 2 / 2 / 3 / 3; background: var(--c4-tint, #efedec); }  /* x 12..194, y 147..271 */
+  .rbox1 .slot { transform: translate(1px, 3px); }
+  .rbox2 { grid-area: 4 / 2 / 5 / 3; background: var(--c4-tint, #FBEBDB); font-size: 30px; line-height: 38px; }
+  .rbox2 .slot { text-align: center; transform: translate(1.5px, 1.5px); }
+
+  .wires { position: absolute; left: 0; top: 0; width: 1227px; height: 526px; pointer-events: none; z-index: 5; }
+
+  /* semantic palette bindings */
+  .fig { background: var(--canvas-bg, #ffffff); }
+.title { color: var(--c1-ink, #2e2e2e); }
+.p1 .head, .p1 .pill, .p1 .vbox, .p1 .cir { color: var(--c1-ink, #1b242c); }
+.p1 .pill, .p1 .vbox, .p1 .cir { border-color: var(--c1, #1b242c); background: var(--c1-tint, #efedec); }
+.p1 .pill.peach { background: var(--c1-tint, #FBEBDB); }
+.p1 .vbox .slot, .p1 .cir .slot { color: var(--c1-ink, #1b242c); }
+.p2 .head, .p2 .pill, .p2 .vbox { color: var(--c2-ink, #25303a); }
+.p2 .pill, .p2 .vbox { border-color: var(--c2, #25303a); background: var(--c2-tint, #efedec); }
+.p2 .pill.peach { background: var(--c2-tint, #FBEBDB); }
+.p2 .vbox .slot { color: var(--c2-ink, #25303a); }
+.p3 .head, .p3 .pill, .p3 .vbox { color: var(--c3-ink, #1b242c); }
+.p3 .pill, .p3 .vbox { border-color: var(--c3, #1b242c); background: var(--c3-tint, #efedec); }
+.p3 .pill.peach { background: var(--c3-tint, #FBEBDB); }
+.p3 .vbox .slot { color: var(--c3-ink, #1b242c); }
+.p4 .head-strong, .p4 .rrect { color: var(--c4-ink, #1b242c); }
+.p4 .rrect { border-color: var(--c4, #1b242c); }
+.p4 .rbox1 { background: var(--c4-tint, #efedec); }
+.p4 .rbox2 { background: var(--c4-tint, #FBEBDB); }
+.p4 .rrect .slot { color: var(--c4-ink, #1b242c); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00016" data-source-fig="fig_00016" data-width="1227" data-height="526" data-category="flowchart">
+
+  <div class="title" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false">问题聚焦分析</span></div>
+
+  <!-- ===== 时间分布规律 ===== -->
+  <div class="panel p1"><div class="g1">
+    <div class="head h1" data-slot="s03"><span class="slot" spellcheck="false">时间分布规律</span></div>
+    <div class="pill p1-pill1" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false">作图分析</span></div>
+    <div class="pill peach p1-pill2" data-slot="s07" data-edit="card"><span class="slot" spellcheck="false">ACF自相关函数判定</span></div>
+    <div class="pill peach p1-pill3" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false">时间序列分解</span></div>
+    <div class="vbox v-zong" data-slot="s09"><span class="slot" spellcheck="false">总规律</span></div>
+    <div class="circle-zone">
+      <div class="cir c-nian" data-slot="s10"><span class="slot" spellcheck="false">年</span></div>
+      <div class="cir c-zhou" data-slot="s11"><span class="slot" spellcheck="false">周</span></div>
+      <div class="cir c-ri" data-slot="s12"><span class="slot" spellcheck="false">日</span></div>
+    </div>
+    <div class="vbox v-lei1" data-slot="s13"><span class="slot" spellcheck="false">类别规律</span></div>
+    <div class="vbox v-dan1" data-slot="s14"><span class="slot" spellcheck="false">单品规律</span></div>
+  </div></div>
+
+  <!-- ===== 销售分布规律 ===== -->
+  <div class="panel p2"><div class="g2">
+    <div class="head h2" data-slot="s04"><span class="slot" spellcheck="false">销售分布规律</span></div>
+    <div class="pill p2-pill1" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false">销售占比</span></div>
+    <div class="vbox v-lei2" data-slot="s16"><span class="slot" spellcheck="false">类别规律</span></div>
+    <div class="vbox v-dan2" data-slot="s17"><span class="slot" spellcheck="false">单品规律</span></div>
+    <div class="pill peach p2-pill2" data-slot="s18" data-edit="card"><span class="slot" spellcheck="false">销售模式</span></div>
+  </div></div>
+
+  <!-- ===== 相互关系 ===== -->
+  <div class="panel p3"><div class="g3">
+    <div class="head h3" data-slot="s05"><span class="slot" spellcheck="false">相互关系</span></div>
+    <div class="pill peach p3-pill1" data-slot="s19" data-edit="card"><span class="slot" spellcheck="false">偏相关系数</span></div>
+    <div class="vbox v-lei3" data-slot="s20"><span class="slot" spellcheck="false">类别规律</span></div>
+    <div class="vbox v-dan3" data-slot="s21"><span class="slot" spellcheck="false">单品规律</span></div>
+    <div class="pill peach p3-pill2" data-slot="s22" data-edit="card"><span class="slot latin" spellcheck="false">FP-Growth</span></div>
+  </div></div>
+
+  <!-- ===== 验证 ===== -->
+  <div class="panel p4"><div class="g4">
+    <div class="head-strong h4" data-slot="s02"><span class="slot" spellcheck="false">验证</span></div>
+    <div class="rrect rbox1" data-slot="s23"><span class="slot" spellcheck="false">生活经验</span></div>
+    <div class="rrect rbox2" data-slot="s24"><span class="slot" spellcheck="false"><span class="ln">弹性需求</span><span class="ln">理论</span></span></div>
+  </div></div>
+
+  <!-- SVG wire / frame layer: all coordinates in original canvas pixels -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1227 526" xmlns="http://www.w3.org/2000/svg">
+    <!-- outer dashed frames -->
+    <g fill="none" stroke="var(--c1, #1b242c)" stroke-width="3">
+      <rect x="12" y="13" width="982" height="499" rx="9" stroke-dasharray="22 15"/>
+      <rect x="1004" y="13" width="210" height="499" rx="9" stroke-dasharray="22 15"/>
+    </g>
+    <!-- inner dashed frames -->
+    <g fill="none" stroke="var(--c2, #25303a)" stroke-width="2.6">
+      <rect x="38.5" y="85.5" width="386" height="405" rx="9" stroke-dasharray="6.5 9.5"/>
+      <rect x="444" y="85.5" width="264" height="405" rx="9" stroke-dasharray="6.5 9.5"/>
+      <rect x="728" y="85.5" width="255.5" height="405" rx="9" stroke-dasharray="6.5 9.5"/>
+      <!-- dashed frame around year/week/day circles -->
+      <rect x="125" y="327.5" width="145" height="150" rx="14" stroke="var(--c1, #1b242c)" stroke-width="2.8" stroke-dasharray="6.5 9.5"/>
+    </g>
+    <!-- bracket connectors -->
+    <g fill="none" stroke="var(--c3, #1b242c)" stroke-width="3.2" stroke-linejoin="miter" stroke-linecap="butt">
+      <path d="M816.5 239 V230.5 H861.5 V228"/>
+      <path d="M909.5 391 V401 H862.5 V410"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

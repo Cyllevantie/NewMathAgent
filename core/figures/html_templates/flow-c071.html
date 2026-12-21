@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>FURNet 网络结构简图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1173px;
+    height: 662px;
+    display: grid;
+    /* 列边界：0 245 276 660 678 862 890 1160 1173 */
+    grid-template-columns: 245px 31px 384px 18px 184px 28px 270px 13px;
+    /* 行边界：0 160 210 315 355 435 480 545 662 */
+    grid-template-rows: 160px 50px 105px 40px 80px 45px 65px 117px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Times New Roman", "SimSun", serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  svg.stage, svg.legend-svg { display: block; overflow: visible; }
+  .st-L0 { grid-area: 1 / 1 / 2 / 2; width: 245px; height: 160px; }
+  .st-L1 { grid-area: 3 / 1 / 4 / 2; width: 245px; height: 105px; }
+  .st-L2 { grid-area: 5 / 1 / 6 / 2; width: 245px; height: 80px; }
+  .st-L3 { grid-area: 8 / 1 / 9 / 2; width: 245px; height: 117px; }
+  .st-R0 { grid-area: 1 / 5 / 2 / 6; width: 184px; height: 160px; }
+  .st-R1 { grid-area: 2 / 5 / 4 / 6; width: 184px; height: 155px; }
+  .st-R2 { grid-area: 5 / 5 / 7 / 6; width: 184px; height: 125px; }
+  .legend-svg { grid-area: 1 / 3 / 2 / 4; width: 384px; height: 160px; }
+
+  /* 图例文字（在 legend 单元内偏移） */
+  .leg-lbl {
+    grid-area: 1 / 3 / 2 / 4;
+    align-self: start;
+    justify-self: start;
+    white-space: nowrap;
+    line-height: 1;
+    font-family: Arial, "Microsoft YaHei", sans-serif;
+    font-weight: 700;
+    font-size: 14.5px;
+    color: var(--c4-ink, #4b2f52);
+  }
+  .leg-cat { transform: translate(270.5px, 60px); }
+  .leg-res { transform: translate(242px, 94.4px); font-size: 14.2px; }
+
+  /* 数字标注 */
+  .val {
+    align-self: start;
+    justify-self: start;
+    white-space: nowrap;
+    line-height: 1;
+    font-family: Arial, Helvetica, sans-serif;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+  }
+  .val .slot { display: inline; }
+  .v10a { grid-area: 1 / 1 / 2 / 2; transform: translate(16.5px, 112.8px); font-size: 16.5px; }
+  .v10b { grid-area: 1 / 1 / 2 / 2; transform: translate(32.5px, 124.8px); font-size: 16.5px; }
+  .v10c { grid-area: 1 / 1 / 2 / 2; transform: translate(54px, 135.8px); font-size: 16.5px; }
+  .v64a { grid-area: 3 / 1 / 4 / 2; transform: translate(46.5px, 48.1px); font-size: 14px; }
+  .v64b { grid-area: 3 / 1 / 4 / 2; transform: translate(71.5px, 64.1px); font-size: 14px; }
+  .v64c { grid-area: 3 / 1 / 4 / 2; transform: translate(95.5px, 87.1px); font-size: 14px; }
+  .v128a { grid-area: 5 / 1 / 6 / 2; transform: translate(119.5px, 15.1px); font-size: 14px; }
+  .v128b { grid-area: 5 / 1 / 6 / 2; transform: translate(141.5px, 39.1px); font-size: 14px; }
+  .v128c { grid-area: 5 / 1 / 6 / 2; transform: translate(164.5px, 53.1px); font-size: 14px; }
+  .v512a { grid-area: 8 / 1 / 9 / 2; transform: translate(125.5px, 11.1px); font-size: 14px; }
+  .v512b { grid-area: 8 / 1 / 9 / 2; transform: translate(142.5px, 36.1px); font-size: 14px; }
+  .v512c { grid-area: 8 / 1 / 9 / 2; transform: translate(162.5px, 54.1px); font-size: 14px; }
+  .vr10 { grid-area: 1 / 5 / 2 / 6; transform: translate(51.5px, 105.0px); font-size: 15px; }
+  .vr64a { grid-area: 2 / 5 / 4 / 6; transform: translate(4.5px, 65.1px); font-size: 14px; }
+  .vr64b { grid-area: 2 / 5 / 4 / 6; transform: translate(29.5px, 86.1px); font-size: 14px; }
+  .vr64c { grid-area: 2 / 5 / 4 / 6; transform: translate(46.5px, 112.1px); font-size: 14px; }
+  .vr64d { grid-area: 2 / 5 / 4 / 6; transform: translate(76.5px, 134.1px); font-size: 14px; }
+  .vr128a { grid-area: 5 / 5 / 7 / 6; transform: translate(-17.5px, 26.1px); font-size: 14px; }
+  .vr128b { grid-area: 5 / 5 / 7 / 6; transform: translate(5.5px, 51.1px); font-size: 14px; }
+  .vr128c { grid-area: 5 / 5 / 7 / 6; transform: translate(27.5px, 66.1px); font-size: 14px; }
+  .vr128d { grid-area: 5 / 5 / 7 / 6; transform: translate(49.5px, 88.1px); font-size: 14px; }
+  .v512ra { grid-area: 8 / 3 / 9 / 4; transform: translate(93.5px, 91.1px); font-size: 14px; }
+  .v512rb { grid-area: 8 / 3 / 9 / 4; transform: translate(189.5px, 92.1px); font-size: 14px; }
+  .v512rc { grid-area: 8 / 3 / 9 / 4; transform: translate(290.5px, 91.1px); font-size: 14px; }
+
+  /* SE-Block 条 + 彩色特征条 + × */
+  .sebar {
+    grid-area: 8 / 3 / 9 / 4;
+    align-self: start;
+    justify-self: start;
+    width: 307px;
+    height: 19px;
+    margin-left: 45px;
+    margin-top: -2px;
+    border-radius: 3px;
+    border: 1px solid var(--c4, #B692BB);
+    background: linear-gradient(180deg, var(--c4-soft, #EDD8EE) 0%, var(--c4-soft, #E6D2E9) 45%, var(--c4-tint, #D9C6DC) 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: Arial, Helvetica, sans-serif;
+    font-weight: 700;
+    font-size: 11.5px;
+    color: var(--c4-ink, #4b2f52);
+  }
+  .rainbow {
+    grid-area: 8 / 3 / 9 / 4;
+    align-self: start;
+    justify-self: start;
+    width: 299px;
+    height: 30px;
+    margin-left: 45px;
+    margin-top: 51.5px;
+    overflow: hidden;
+    display: flex;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+    box-shadow: inset 0 2px 0 rgba(255,255,255,0.45), inset 2.5px 0 0 rgba(255,255,255,0.28), inset -3px 0 0 rgba(0,0,0,0.10), inset 0 -2px 0 rgba(0,0,0,0.10);
+  }
+  .rainbow i { display: block; height: 30px; }
+  .rainbow .r-o { width: 109px; background: linear-gradient(180deg, var(--c3, #E97906) 0%, var(--c3, #FD9A0B) 45%, var(--c3, #FFAE14) 100%); clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
+  .rainbow .r-g { width: 102px; margin-left: -9px; background: linear-gradient(180deg, var(--c2-tint, #C2D4BE) 0%, var(--c2-tint, #93E098) 38%, var(--c2, #5BCD5B) 100%); clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
+  .rainbow .r-c { width: 106px; margin-left: -9px; background: linear-gradient(180deg, var(--c1-tint, #A4E8F3) 0%, var(--c1-tint, #7FE2F4) 50%, var(--c1-tint, #8DE6FA) 100%); clip-path: polygon(9px 0, 100% 0, 100% 100%, 0 100%); }
+  .times {
+    grid-area: 8 / 3 / 9 / 4;
+    align-self: start;
+    justify-self: start;
+    font-family: Arial, Helvetica, sans-serif;
+    font-weight: 700;
+    font-size: 14.5px;
+    line-height: 1;
+    transform: translate(198.5px, 27.5px);
+  }
+
+  /* Resnet-conv 面板：嵌套边界网格（局部 270 x 662），与面板内方框对齐 */
+  .resnet {
+    grid-area: 1 / 7 / 9 / 8;
+    position: relative;
+    display: grid;
+    grid-template-columns: 17px 46px 14px 94px 14px 46px 39px;
+    grid-template-rows: 13px 182px 49px 19px 37px 79px 37px 18px 49px 20px 36px 109px 14px;
+  }
+  .resnet .rpanel { position: absolute; left: 0; top: 0; width: 270px; height: 662px; pointer-events: none; overflow: visible; }
+  .rbox {
+    position: relative;
+    z-index: 1;
+    border: 2.6px solid var(--c4, #B692BB);
+    background: var(--c4-soft, #F6EEF7);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-family: Arial, Helvetica, sans-serif;
+    font-weight: 700;
+    font-size: 12.6px;
+    line-height: 16px;
+    color: var(--c4-ink, #4b2f52);
+  }
+  .rbox .slot { display: block; }
+  .rbox1 { grid-area: 3 / 2 / 4 / 7; }
+  .rbox2 { grid-area: 5 / 4 / 6 / 5; }
+  .rbox3 { grid-area: 7 / 4 / 8 / 5; }
+  .rbox4 { grid-area: 9 / 3 / 10 / 6; }
+  .rbox5 { grid-area: 11 / 4 / 12 / 5; }
+  .rtitle {
+    grid-area: 2 / 2 / 3 / 3;
+    align-self: start;
+    justify-self: start;
+    white-space: nowrap;
+    line-height: 1;
+    font-family: Arial, Helvetica, sans-serif;
+    font-weight: 700;
+    font-size: 14.5px;
+    transform: translate(8.5px, 23.1px);
+  }
+  .rx {
+    grid-area: 2 / 7 / 3 / 8;
+    align-self: start;
+    justify-self: start;
+    white-space: nowrap;
+    line-height: 1;
+    font-family: Arial, Helvetica, sans-serif;
+    font-weight: 700;
+    font-size: 17.5px;
+  }
+  .rx1 { transform: translate(-19.5px, 97.7px); }
+  .rx2 { grid-area: 6 / 7 / 7 / 8; transform: translate(-18.5px, 36.7px); }
+  .rx3 { grid-area: 12 / 7 / 13 / 8; transform: translate(-19.5px, 80.7px); }
+
+  .wires { position: absolute; left: 0; top: 0; width: 1173px; height: 662px; pointer-events: none; z-index: 3; }
+
+  /* semantic palette bindings */
+  .leg-lbl.leg-cat { color: var(--c1-ink, #0f4c5c); }
+.leg-lbl.leg-res { color: var(--c4-ink, #4b2f52); }
+.rtitle { color: var(--c4-ink, #4b2f52); }
+.rx { color: var(--c4-ink, #4b2f52); }
+.rbox1, .rbox4 { border-color: var(--c4, #B692BB); background: var(--c4-soft, #F6EEF7); color: var(--c4-ink, #4b2f52); }
+.rbox2, .rbox3, .rbox5 { border-color: var(--c2, #5FB873); background: var(--c2-soft, #EEF8F0); color: var(--c2-ink, #1f5a2e); }
+.v10a, .v10b, .v10c, .vr10 { color: var(--c3-ink, #7a3e00); }
+.v64a, .v64b, .v64c, .vr64a, .vr64b, .vr64c, .vr64d { color: var(--c2-ink, #1f5a2e); }
+.v128a, .v128b, .v128c, .vr128a, .vr128b, .vr128c, .vr128d { color: var(--c1-ink, #0f4c5c); }
+.v512a, .v512b, .v512c, .v512ra, .v512rb, .v512rc { color: var(--c4-ink, #4b2f52); }
+.times { color: var(--c4-ink, #4b2f52); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00209" data-source-fig="fig_00209" data-width="1173" data-height="662" data-category="flowchart">
+  <svg data-edit="illustration" width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="g-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--c3, #FF9A12)"/><stop offset="1" stop-color="var(--c3, #EE8400)"/></linearGradient>
+      <linearGradient id="g-orange-top" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c3, #FF9A14)"/><stop offset="1" stop-color="var(--c3, #EE8300)"/></linearGradient>
+      <linearGradient id="g-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--c2-tint, #A8D8AA)"/><stop offset="1" stop-color="var(--c2, #6CC77D)"/></linearGradient>
+      <linearGradient id="g-green-top" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c2-tint, #CDE9CF)"/><stop offset="1" stop-color="var(--c2-tint, #B2DEBB)"/></linearGradient>
+      <linearGradient id="g-cyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--c1, #55D3DA)"/><stop offset="0.5" stop-color="var(--c1, #7FE0EE)"/><stop offset="1" stop-color="var(--c1-tint, #98E7F6)"/></linearGradient>
+      <linearGradient id="g-cyan-top" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1-tint, #C2EFF3)"/><stop offset="1" stop-color="var(--c1-tint, #9FE5EC)"/></linearGradient>
+      <linearGradient id="g-cyan-s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--c1, #7FDCEA)"/><stop offset="1" stop-color="var(--c1-tint, #96E6F8)"/></linearGradient>
+      <linearGradient id="g-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--c1, #46D3E0)"/><stop offset="0.45" stop-color="var(--c1, #38C2F0)"/><stop offset="1" stop-color="var(--c1, #23B0FA)"/></linearGradient>
+      <linearGradient id="g-blue-top" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1-tint, #8EE7F6)"/><stop offset="1" stop-color="var(--c1, #62D9EE)"/></linearGradient>
+      <linearGradient id="g-blue-s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--c1-tint, #7DCCF5)"/><stop offset="1" stop-color="var(--c1, #4FB6FA)"/></linearGradient>
+      <linearGradient id="g-green-s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--c2-tint, #97DFA2)"/><stop offset="1" stop-color="var(--c2, #69C67D)"/></linearGradient>
+      <linearGradient id="g-cyan-d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--c1-tint, #85DEEE)"/><stop offset="1" stop-color="var(--c1, #5CC9DA)"/></linearGradient>
+      <linearGradient id="g-arrow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--c4-soft, #F6EEF7)"/><stop offset="1" stop-color="var(--c4-tint, #D9C6DC)"/></linearGradient>
+    </defs>
+  </svg>
+
+  <!-- ===== 左侧编码器 4 级特征块 ===== -->
+  <svg data-edit="illustration" class="stage st-L0" viewBox="0 0 245 160" xmlns="http://www.w3.org/2000/svg">
+    <g>
+      <polygon points="42,24 32,15 32,103 42,114" fill="var(--c3, #DD7A06)"/>
+      <polygon points="128,24 136,28 136,111 128,114" fill="var(--c3, #E58308)"/>
+      <polygon points="42,24 32,15 125,15 136,28 128,24" fill="url(#g-orange-top)"/>
+      <rect x="42" y="24" width="86" height="90" fill="url(#g-orange)"/>
+    </g>
+    <g>
+      <polygon points="60,40 50,31 50,121 60,132" fill="var(--c2, #66B974)"/>
+      <polygon points="140,40 152,43 152,129 140,132" fill="var(--c2, #7CCC8C)"/>
+      <polygon points="60,40 50,31 133,31 152,43 140,40" fill="url(#g-green-top)"/>
+      <rect x="60" y="40" width="80" height="92" fill="url(#g-green)"/>
+    </g>
+    <g>
+      <polygon points="86,57 76,49 76,140 86,150" fill="var(--c1, #55C5D2)"/>
+      <polygon points="162,57 176,60 176,147 162,150" fill="var(--c1, #7EDFE9)"/>
+      <polygon points="86,57 76,49 155,49 176,60 162,57" fill="url(#g-cyan-top)"/>
+      <rect x="86" y="57" width="76" height="93" fill="url(#g-cyan)"/>
+    </g>
+  </svg>
+  <svg data-edit="illustration" class="stage st-L1" viewBox="0 210 245 105" xmlns="http://www.w3.org/2000/svg">
+    <g>
+      <polygon points="70,224 62,217 62,258 70,267" fill="var(--c3, #DD7A06)"/>
+      <polygon points="107,224 112,227 112,264 107,267" fill="var(--c3, #E58308)"/>
+      <polygon points="70,224 62,217 100,217 112,227 107,224" fill="url(#g-orange-top)"/>
+      <rect x="70" y="224" width="37" height="43" fill="url(#g-orange)"/>
+    </g>
+    <g>
+      <polygon points="90,243 82,236 82,287 90,296" fill="var(--c2, #66B974)"/>
+      <polygon points="131,243 136,246 136,293 131,296" fill="var(--c2, #7CCC8C)"/>
+      <polygon points="90,243 82,236 124,236 136,246 131,243" fill="url(#g-green-top)"/>
+      <rect x="90" y="243" width="41" height="53" fill="url(#g-green)"/>
+    </g>
+    <g>
+      <polygon points="117,270 109,263 109,299 117,308" fill="var(--c1, #5FC7D3)"/>
+      <polygon points="154,270 159,273 159,305 154,308" fill="var(--c1, #82DBE6)"/>
+      <polygon points="117,270 109,263 147,263 159,273 154,270" fill="url(#g-cyan-top)"/>
+      <rect x="117" y="270" width="37" height="38" fill="url(#g-cyan-s)"/>
+    </g>
+  </svg>
+  <svg data-edit="illustration" class="stage st-L2" viewBox="0 355 245 80" xmlns="http://www.w3.org/2000/svg">
+    <g>
+      <polygon points="153,366 147,361 147,379 153,386" fill="var(--c3, #DD7A06)"/>
+      <polygon points="172,366 176,369 176,383 172,386" fill="var(--c3, #E58308)"/>
+      <polygon points="153,366 147,361 165,361 176,369 172,366" fill="url(#g-orange-top)"/>
+      <rect x="153" y="366" width="19" height="20" fill="url(#g-orange)"/>
+    </g>
+    <g>
+      <polygon points="171,381 165,376 165,403 171,410" fill="var(--c2, #5FB873)"/>
+      <polygon points="195,381 199,384 199,407 195,410" fill="var(--c2, #7CCC8C)"/>
+      <polygon points="171,381 165,376 188,376 199,384 195,381" fill="var(--c2-tint, #C2E8C8)"/>
+      <rect x="171" y="381" width="24" height="29" fill="url(#g-green-s)"/>
+    </g>
+    <g>
+      <polygon points="190,396 184,391 184,421 190,428" fill="var(--c1, #52BCCD)"/>
+      <polygon points="217,396 221,399 221,425 217,428" fill="var(--c1, #6CCFE0)"/>
+      <polygon points="190,396 184,391 210,391 221,399 217,396" fill="var(--c1-tint, #B0ECF4)"/>
+      <rect x="190" y="396" width="27" height="32" fill="url(#g-cyan-d)"/>
+    </g>
+  </svg>
+  <svg data-edit="illustration" class="stage st-L3" viewBox="0 545 245 117" xmlns="http://www.w3.org/2000/svg">
+    <g>
+      <polygon points="160,554 154,549 154,569 160,576" fill="var(--c3, #DD7A06)"/>
+      <polygon points="249,554 256,557 256,573 249,576" fill="var(--c3, #E58308)"/>
+      <polygon points="160,554 154,549 242,549 256,557 249,554" fill="url(#g-orange-top)"/>
+      <rect x="160" y="554" width="89" height="22" fill="url(#g-orange)"/>
+    </g>
+    <g>
+      <polygon points="176,568 170,563 170,583 176,590" fill="var(--c2, #5FB873)"/>
+      <polygon points="265,568 272,571 272,587 265,590" fill="var(--c2, #7CCC8C)"/>
+      <polygon points="176,568 170,563 258,563 272,571 265,568" fill="var(--c2-tint, #C2E8C8)"/>
+      <rect x="176" y="568" width="89" height="22" fill="url(#g-green-s)"/>
+    </g>
+    <g>
+      <polygon points="194,584 188,579 188,598 194,605" fill="var(--c1, #5FC7D3)"/>
+      <polygon points="281,584 288,587 288,602 281,605" fill="var(--c1, #82DBE6)"/>
+      <polygon points="194,584 188,579 274,579 288,587 281,584" fill="url(#g-cyan-top)"/>
+      <rect x="194" y="584" width="87" height="21" fill="url(#g-cyan-s)"/>
+    </g>
+  </svg>
+
+  <!-- ===== 右侧解码器 4 级特征块 ===== -->
+  <svg data-edit="illustration" class="stage st-R0" viewBox="678 0 184 160" xmlns="http://www.w3.org/2000/svg">
+    <g>
+      <polygon points="772,26 758,17 758,109 772,120" fill="var(--c1, #35AED2)"/>
+      <polygon points="861,26 862,29 862,117 861,120" fill="var(--c1, #3AC2EE)"/>
+      <polygon points="772,26 758,17 854,17 862,29 861,26" fill="url(#g-blue-top)"/>
+      <rect x="772" y="26" width="89" height="94" fill="url(#g-blue)"/>
+      <rect x="772" y="117" width="89" height="3" fill="var(--c1, #39A5DE)"/>
+    </g>
+  </svg>
+  <svg data-edit="illustration" class="stage st-R1" viewBox="678 160 184 155" xmlns="http://www.w3.org/2000/svg">
+    <g>
+      <polygon points="705,196 695,188 695,226 705,236" fill="var(--c3, #DD7A06)"/>
+      <polygon points="740,196 747,199 747,233 740,236" fill="var(--c3, #E58308)"/>
+      <polygon points="705,196 695,188 733,188 747,199 740,196" fill="url(#g-orange-top)"/>
+      <rect x="705" y="196" width="35" height="40" fill="url(#g-orange)"/>
+    </g>
+    <g>
+      <polygon points="729,214 719,206 719,246 729,256" fill="var(--c2, #5FB873)"/>
+      <polygon points="769,214 776,217 776,253 769,256" fill="var(--c2, #7CCC8C)"/>
+      <polygon points="729,214 719,206 762,206 776,217 769,214" fill="var(--c2-tint, #C2E8C8)"/>
+      <rect x="729" y="214" width="40" height="42" fill="url(#g-green-s)"/>
+    </g>
+    <g>
+      <polygon points="753,234 743,226 743,265 753,275" fill="var(--c1, #52BCCD)"/>
+      <polygon points="793,234 800,237 800,272 793,275" fill="var(--c1, #6CCFE0)"/>
+      <polygon points="753,234 743,226 786,226 800,237 793,234" fill="var(--c1-tint, #B0ECF4)"/>
+      <rect x="753" y="234" width="40" height="41" fill="url(#g-cyan-d)"/>
+    </g>
+    <g>
+      <polygon points="778,259 768,251 768,297 778,307" fill="var(--c1, #4AA6E0)"/>
+      <polygon points="821,259 828,262 828,304 821,307" fill="var(--c1, #62BCF4)"/>
+      <polygon points="778,259 768,251 814,251 828,262 821,259" fill="var(--c1-tint, #A8DBFB)"/>
+      <rect x="778" y="259" width="43" height="48" fill="url(#g-blue-s)"/>
+    </g>
+  </svg>
+  <svg data-edit="illustration" class="stage st-R2" viewBox="678 355 184 125" xmlns="http://www.w3.org/2000/svg">
+    <g>
+      <polygon points="683,368 679,364 679,383 683,389" fill="var(--c3, #DD7A06)"/>
+      <polygon points="703,368 706,371 706,386 703,389" fill="var(--c3, #E58308)"/>
+      <polygon points="683,368 679,364 696,364 706,371 703,368" fill="url(#g-orange-top)"/>
+      <rect x="683" y="368" width="20" height="21" fill="url(#g-orange)"/>
+    </g>
+    <g>
+      <polygon points="707,386 703,382 703,403 707,409" fill="var(--c2, #5FB873)"/>
+      <polygon points="728,386 731,389 731,406 728,409" fill="var(--c2, #7CCC8C)"/>
+      <polygon points="707,386 703,382 721,382 731,389 728,386" fill="var(--c2-tint, #C2E8C8)"/>
+      <rect x="707" y="386" width="21" height="23" fill="url(#g-green-s)"/>
+    </g>
+    <g>
+      <polygon points="729,405 725,401 725,425 729,431" fill="var(--c1, #52BCCD)"/>
+      <polygon points="749,405 752,408 752,428 749,431" fill="var(--c1, #6CCFE0)"/>
+      <polygon points="729,405 725,401 742,401 752,408 749,405" fill="var(--c1-tint, #B0ECF4)"/>
+      <rect x="729" y="405" width="20" height="26" fill="url(#g-cyan-d)"/>
+    </g>
+    <g>
+      <polygon points="750,426 746,422 746,446 750,452" fill="var(--c1, #4AA6E0)"/>
+      <polygon points="774,426 777,429 777,449 774,452" fill="var(--c1, #62BCF4)"/>
+      <polygon points="750,426 746,422 767,422 777,429 774,426" fill="var(--c1-tint, #A8DBFB)"/>
+      <rect x="750" y="426" width="24" height="26" fill="url(#g-blue-s)"/>
+    </g>
+  </svg>
+
+  <!-- ===== 图例 ===== -->
+  <svg data-edit="illustration" class="legend-svg" viewBox="276 0 384 160" xmlns="http://www.w3.org/2000/svg">
+
+      <rect x="276.5" y="33.5" width="331.5" height="90" rx="2" fill="#ffffff" stroke="var(--c4, #B692BB)" stroke-width="2.6"/>
+      <path d="M 332 66 H 440" fill="none" stroke="var(--c4, #B692BB)" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="7 17"/>
+      <polygon points="458,66 439,56 441,76" fill="var(--c4, #B692BB)"/>
+      <path d="M334 102.5 H443 V94 L454 103.5 L443 113 V108.5 H334 Z" fill="#ffffff" stroke="var(--c4, #B692BB)" stroke-width="1.8" stroke-linejoin="round"/>
+  </svg>
+  <div class="leg-lbl leg-cat" data-slot="s01"><span class="slot" spellcheck="false">Cat</span></div>
+  <div class="leg-lbl leg-res" data-slot="s02"><span class="slot" spellcheck="false">resnet-conv</span></div>
+
+  <!-- ===== SE-Block 条 / 彩色特征条 / × ===== -->
+  <div class="sebar" data-slot="s03"><span class="slot" spellcheck="false">SE-Block</span></div>
+  <div class="rainbow" aria-hidden="true"><i class="r-o"></i><i class="r-g"></i><i class="r-c"></i></div>
+  <div class="times" data-slot="s04"><span class="slot" spellcheck="false">×</span></div>
+
+  <!-- ===== Resnet-conv 残差单元面板 ===== -->
+  <div class="resnet">
+    <svg data-edit="illustration" class="rpanel" viewBox="890 0 270 662" xmlns="http://www.w3.org/2000/svg">
+      <!-- 圆角面板边框 -->
+      <rect x="890.5" y="13.5" width="269.5" height="634.5" rx="38" fill="none" stroke="var(--c4, #B692BB)" stroke-width="2.8"/>
+      <!-- X1 立方体 -->
+      <g fill="#ffffff" stroke="var(--c4, #B692BB)" stroke-width="2.6" stroke-linejoin="round">
+        <polygon points="975,80 963,70 1056,70 1065,80"/>
+        <polygon points="975,80 963,70 963,160 975,171"/>
+        <rect x="975" y="80" width="90" height="91"/>
+      </g>
+      <!-- X2 小立方体 -->
+      <g fill="#ffffff" stroke="var(--c4, #B692BB)" stroke-width="2.4" stroke-linejoin="round">
+        <polygon points="1003,330 993,320 1028,320 1037,330"/>
+        <polygon points="1003,330 991,322 991,355 1003,364"/>
+        <rect x="1003" y="330" width="34" height="34"/>
+      </g>
+      <!-- X3 小立方体 -->
+      <g fill="#ffffff" stroke="var(--c4, #B692BB)" stroke-width="2.4" stroke-linejoin="round">
+        <polygon points="1003,605 993,596 1028,596 1037,605"/>
+        <polygon points="1003,605 991,597 991,631 1003,640"/>
+        <rect x="1003" y="605" width="34" height="35"/>
+      </g>
+      <!-- 竖向箭头 -->
+      <g fill="none" stroke="var(--c4, #B692BB)" stroke-width="1.9" stroke-linecap="butt">
+        <path d="M1014 171 V188"/><path d="M1024 300 V312"/><path d="M1014 364 V372"/>
+        <path d="M1014 416 V427"/><path d="M1014 483 V496"/><path d="M1014 539 V552"/>
+        <path d="M1014 582 V589"/>
+      </g>
+      <g fill="var(--c4-ink, #4b2f52)" stroke="none">
+        <polygon points="1009.5,187 1018.5,187 1014,195"/>
+        <polygon points="1019.5,311 1028.5,311 1024,319"/>
+        <polygon points="1009.5,371 1018.5,371 1014,379"/>
+        <polygon points="1009.5,426 1018.5,426 1014,434"/>
+        <polygon points="1009.5,495 1018.5,495 1014,503"/>
+        <polygon points="1009.5,551 1018.5,551 1014,558"/>
+        <polygon points="1009.5,588 1018.5,588 1014,596"/>
+      </g>
+      <!-- 加号圆 -->
+      <circle cx="1014.5" cy="570" r="11" fill="#ffffff" stroke="var(--c4, #B692BB)" stroke-width="2.8"/>
+      <path d="M1010 570.5 H1019 M1014.5 566 V575" fill="none" stroke="var(--c4, #B692BB)" stroke-width="2.5" stroke-linecap="butt"/>
+      <!-- 残差弧线 -->
+      <path d="M1061 389 H1085 C1112 389 1139 412 1139 452 C1139 505 1132 542 1098 561 C1082 568 1064 569 1042 569.5" fill="none" stroke="var(--c4, #B692BB)" stroke-width="2"/>
+      <path d="M1041 563.5 L1029 570 L1041 576.5" fill="none" stroke="var(--c4, #B692BB)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="rtitle" data-slot="s05"><span class="slot" spellcheck="false">Resnet-conv</span></div>
+    <div class="rbox rbox1" data-slot="s06"><span class="slot" spellcheck="false"><span class="ln">Convolution</span><br><span class="ln">Maxpooling/Convtranspose</span></span></div>
+    <div class="rbox rbox2" data-slot="s07"><span class="slot" spellcheck="false">Relu</span></div>
+    <div class="rbox rbox3" data-slot="s08"><span class="slot" spellcheck="false">Convolution 2</span></div>
+    <div class="rbox rbox4" data-slot="s09"><span class="slot" spellcheck="false"><span class="ln">Leaky ReLU</span><br><span class="ln">BatchNorm</span></span></div>
+    <div class="rbox rbox5" data-slot="s10"><span class="slot" spellcheck="false">Convolution 3</span></div>
+    <div class="rx rx1" data-slot="s11"><span class="slot" spellcheck="false">X1</span></div>
+    <div class="rx rx2" data-slot="s12"><span class="slot" spellcheck="false">X2</span></div>
+    <div class="rx rx3" data-slot="s13"><span class="slot" spellcheck="false">X3</span></div>
+  </div>
+
+  <!-- ===== 数字标注 ===== -->
+  <div class="val v10a" data-slot="s14"><span class="slot" spellcheck="false">10</span></div>
+  <div class="val v10b" data-slot="s15"><span class="slot" spellcheck="false">10</span></div>
+  <div class="val v10c" data-slot="s16"><span class="slot" spellcheck="false">10</span></div>
+  <div class="val v64a" data-slot="s17"><span class="slot" spellcheck="false">64</span></div>
+  <div class="val v64b" data-slot="s18"><span class="slot" spellcheck="false">64</span></div>
+  <div class="val v64c" data-slot="s19"><span class="slot" spellcheck="false">64</span></div>
+  <div class="val v128a" data-slot="s20"><span class="slot" spellcheck="false">128</span></div>
+  <div class="val v128b" data-slot="s21"><span class="slot" spellcheck="false">128</span></div>
+  <div class="val v128c" data-slot="s22"><span class="slot" spellcheck="false">128</span></div>
+  <div class="val v512a" data-slot="s23"><span class="slot" spellcheck="false">512</span></div>
+  <div class="val v512b" data-slot="s24"><span class="slot" spellcheck="false">512</span></div>
+  <div class="val v512c" data-slot="s25"><span class="slot" spellcheck="false">512</span></div>
+  <div class="val vr10" data-slot="s26"><span class="slot" spellcheck="false">10</span></div>
+  <div class="val vr64a" data-slot="s27"><span class="slot" spellcheck="false">64</span></div>
+  <div class="val vr64b" data-slot="s28"><span class="slot" spellcheck="false">64</span></div>
+  <div class="val vr64c" data-slot="s29"><span class="slot" spellcheck="false">64</span></div>
+  <div class="val vr64d" data-slot="s30"><span class="slot" spellcheck="false">64</span></div>
+  <div class="val vr128a" data-slot="s31"><span class="slot" spellcheck="false">128</span></div>
+  <div class="val vr128b" data-slot="s32"><span class="slot" spellcheck="false">128</span></div>
+  <div class="val vr128c" data-slot="s33"><span class="slot" spellcheck="false">128</span></div>
+  <div class="val vr128d" data-slot="s34"><span class="slot" spellcheck="false">128</span></div>
+  <div class="val v512ra" data-slot="s35"><span class="slot" spellcheck="false">512</span></div>
+  <div class="val v512rb" data-slot="s36"><span class="slot" spellcheck="false">512</span></div>
+  <div class="val v512rc" data-slot="s37"><span class="slot" spellcheck="false">512</span></div>
+
+  <!-- ===== 全画布箭头线层 ===== -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1173 662" xmlns="http://www.w3.org/2000/svg">
+    <!-- 紫色虚线箭头（Cat / 跨层传递） -->
+    <g fill="none" stroke="var(--c4, #B692BB)" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="7 17">
+      <path d="M 247 255.5 H 644"/>
+      <path d="M 265 413.5 H 600"/>
+    </g>
+    <path d="M 297 571 H 305" fill="none" stroke="var(--c4, #B692BB)" stroke-width="5.5" stroke-linecap="round"/>
+    <g fill="var(--c4, #B692BB)" stroke="none">
+      <polygon points="660,255.5 641,244 643,267"/>
+      <polygon points="617,413.5 598,403 599,424"/>
+      <polygon points="320,571 306,563.5 306,578.5"/>
+    </g>
+    <!-- 下采样/上采样方向箭头簇 -->
+    <polygon points="100.1,163 105.9,163 105.9,180 110.2,180 103,187 95.8,180 100.1,180" fill="url(#g-arrow)" stroke="var(--c4, #B692BB)" stroke-width="1.7" stroke-linejoin="round"/>
+    <polygon points="108.1,171 113.9,171 113.9,188 118.2,188 111,195 103.8,188 108.1,188" fill="url(#g-arrow)" stroke="var(--c4, #B692BB)" stroke-width="1.7" stroke-linejoin="round"/>
+    <polygon points="116.1,179 121.9,179 121.9,196 126.2,196 119,203 111.8,196 116.1,196" fill="url(#g-arrow)" stroke="var(--c4, #B692BB)" stroke-width="1.7" stroke-linejoin="round"/>
+    <polygon points="100.1,315 105.9,315 105.9,329 110.2,329 103,336 95.8,329 100.1,329" fill="url(#g-arrow)" stroke="var(--c4, #B692BB)" stroke-width="1.7" stroke-linejoin="round"/>
+    <polygon points="108.1,323 113.9,323 113.9,337 118.2,337 111,344 103.8,337 108.1,337" fill="url(#g-arrow)" stroke="var(--c4, #B692BB)" stroke-width="1.7" stroke-linejoin="round"/>
+    <polygon points="116.1,331 121.9,331 121.9,345 126.2,345 119,352 111.8,345 116.1,345" fill="url(#g-arrow)" stroke="var(--c4, #B692BB)" stroke-width="1.7" stroke-linejoin="round"/>
+    <polygon points="170.1,435 175.9,435 175.9,449 180.2,449 173,456 165.8,449 170.1,449" fill="url(#g-arrow)" stroke="var(--c4, #B692BB)" stroke-width="1.7" stroke-linejoin="round"/>
+    <polygon points="178.1,443 183.9,443 183.9,457 188.2,457 181,464 173.8,457 178.1,457" fill="url(#g-arrow)" stroke="var(--c4, #B692BB)" stroke-width="1.7" stroke-linejoin="round"/>
+    <polygon points="186.1,451 191.9,451 191.9,465 196.2,465 189,472 181.8,465 186.1,465" fill="url(#g-arrow)" stroke="var(--c4, #B692BB)" stroke-width="1.7" stroke-linejoin="round"/>
+    <polygon points="761,143 768.2,150 763.9,150 763.9,165 758.1,165 758.1,150 753.8,150" fill="url(#g-arrow)" stroke="var(--c4, #B692BB)" stroke-width="1.7" stroke-linejoin="round"/>
+    <polygon points="769,150 776.2,157 771.9,157 771.9,172 766.1,172 766.1,157 761.8,157" fill="url(#g-arrow)" stroke="var(--c4, #B692BB)" stroke-width="1.7" stroke-linejoin="round"/>
+    <polygon points="777,157 784.2,164 779.9,164 779.9,179 774.1,179 774.1,164 769.8,164" fill="url(#g-arrow)" stroke="var(--c4, #B692BB)" stroke-width="1.7" stroke-linejoin="round"/>
+    <polygon points="768,347 775.2,354 770.9,354 770.9,369 765.1,369 765.1,354 760.8,354" fill="url(#g-arrow)" stroke="var(--c4, #B692BB)" stroke-width="1.7" stroke-linejoin="round"/>
+    <polygon points="776,354 783.2,361 778.9,361 778.9,376 773.1,376 773.1,361 768.8,361" fill="url(#g-arrow)" stroke="var(--c4, #B692BB)" stroke-width="1.7" stroke-linejoin="round"/>
+    <polygon points="784,361 791.2,368 786.9,368 786.9,383 781.1,383 781.1,368 776.8,368" fill="url(#g-arrow)" stroke="var(--c4, #B692BB)" stroke-width="1.7" stroke-linejoin="round"/>
+    <polygon points="666,507 673.2,514 668.9,514 668.9,529 663.1,529 663.1,514 658.8,514" fill="url(#g-arrow)" stroke="var(--c4, #B692BB)" stroke-width="1.7" stroke-linejoin="round"/>
+    <polygon points="674,514 681.2,521 676.9,521 676.9,536 671.1,536 671.1,521 666.8,521" fill="url(#g-arrow)" stroke="var(--c4, #B692BB)" stroke-width="1.7" stroke-linejoin="round"/>
+    <polygon points="682,521 689.2,528 684.9,528 684.9,543 679.1,543 679.1,528 674.8,528" fill="url(#g-arrow)" stroke="var(--c4, #B692BB)" stroke-width="1.7" stroke-linejoin="round"/>
+    <!-- 省略号 -->
+    <g fill="var(--c4-ink, #4b2f52)" stroke="none">
+      <circle cx="713" cy="479.5" r="2.8"/><circle cx="713" cy="499.5" r="2.8"/><circle cx="713" cy="519.5" r="2.8"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

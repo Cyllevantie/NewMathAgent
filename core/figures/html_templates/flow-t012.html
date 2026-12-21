@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    width: 720px;
+    height: 374px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* ── Header strip ─────────────────────────────── */
+  .top-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 16px;
+    flex: 0 0 16px;
+  }
+  .fig-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig-tag {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.3px;
+  }
+
+  /* ── Main body: layers column + external column ─ */
+  .main-body {
+    flex: 1 1 auto;
+    display: flex;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  .layers-col {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  /* Each layer = label column + card row */
+  .layer {
+    display: flex;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  .layer-label {
+    flex: 0 0 46px;
+    border-radius: 3px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    line-height: 1.2;
+    text-align: center;
+    padding: 0 2px;
+  }
+  .layer-label .l-idx {
+    font-size: 13px;
+    font-weight: 700;
+    font-family: 'Lexend', monospace;
+  }
+  .layer-label .l-sub {
+    font-size: 9px;
+    font-weight: 400;
+    letter-spacing: 0.2px;
+  }
+
+  .l1 .layer-label { background: var(--c1-tint, #dbe8f4); color: var(--c1-ink, #122d47); border-left: 3px solid var(--c1, #1e4e79); }
+  .l2 .layer-label { background: var(--c2-tint, #d8eaf0); color: var(--c2-ink, #0f3b44); border-left: 3px solid var(--c2, #146c78); }
+  .l3 .layer-label { background: var(--c3-tint, #e6e3f5); color: var(--c3-ink, #2a2255); border-left: 3px solid var(--c3, #5a4b9a); }
+  .l4 .layer-label { background: var(--c4-tint, #f5e8d8); color: var(--c4-ink, #4a3017); border-left: 3px solid var(--c4, #b8732a); }
+
+  .cards-row {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .card {
+    border: 1px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    background: var(--canvas-bg, #ffffff);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px 6px;
+    min-width: 0;
+    position: relative;
+    overflow: hidden;
+  }
+  .card .c-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .card .c-sub {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.3;
+    letter-spacing: 0.1px;
+  }
+  .card .c-badge {
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    font-size: 8px;
+    font-weight: 700;
+    padding: 1px 4px;
+    border-radius: 2px;
+    letter-spacing: 0.2px;
+    font-family: 'Lexend', monospace;
+  }
+
+  /* Accent stripe per layer */
+  .l1 .card { border-top: 2px solid var(--c1, #1e4e79); }
+  .l2 .card { border-top: 2px solid var(--c2, #146c78); }
+  .l3 .card { border-top: 2px solid var(--c3, #5a4b9a); }
+  .l4 .card { border-top: 2px solid var(--c4, #b8732a); }
+
+  .l1 .c-badge { background: var(--c1-tint, #dbe8f4); color: var(--c1-ink, #122d47); }
+  .l2 .c-badge { background: var(--c2-tint, #d8eaf0); color: var(--c2-ink, #0f3b44); }
+  .l3 .c-badge { background: var(--c3-tint, #e6e3f5); color: var(--c3-ink, #2a2255); }
+  .l4 .c-badge { background: var(--c4-tint, #f5e8d8); color: var(--c4-ink, #4a3017); }
+
+  .card.core {
+    box-shadow: 0 0 0 1.4px var(--c3, #5a4b9a) inset;
+    border-color: var(--c3, #5a4b9a);
+  }
+  .card.core .c-title { color: var(--c3-ink, #2a2255); }
+
+  /* ── External systems column ──────────────────── */
+  .ext-col {
+    flex: 0 0 104px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border-left: 1px dashed var(--grid-line, #e2e8f0);
+    padding-left: 8px;
+    min-width: 0;
+  }
+  .ext-head {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: var(--ink-muted, #64748b);
+    text-align: center;
+    height: 14px;
+    flex: 0 0 14px;
+    line-height: 14px;
+  }
+  .ext-box {
+    flex: 1 1 0;
+    border: 1px dashed var(--wire-stroke, #475569);
+    border-radius: 4px;
+    background: var(--c1-soft, #f0f5fa);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    padding: 2px 4px;
+    text-align: center;
+    min-width: 0;
+  }
+  .ext-box .e-title {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.2;
+  }
+  .ext-box .e-sub {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.25;
+  }
+
+  /* ── Arrow strips between layers ──────────────── */
+  .flow-row {
+    height: 14px;
+    flex: 0 0 14px;
+    display: flex;
+    align-items: center;
+    padding-left: 54px;
+    gap: 7px;
+  }
+  .flow-cell {
+    flex: 1 1 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 14px;
+  }
+  .flow-cell svg { display: block; }
+
+  .flow-feedback {
+    height: 20px;
+    flex: 0 0 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .fb-line {
+    flex: 1 1 auto;
+    height: 20px;
+    position: relative;
+  }
+  .fb-label {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+    font-style: italic;
+  }
+
+  /* Micro inline charts */
+  .mini-wrap {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 1px;
+  }
+  .mini-wrap svg { display: block; }
+  .eq-chip {
+    font-size: 9px;
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .eq-chip i { font-style: italic; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ── Top strip ─────────────────────────────── -->
+  <div class="top-strip">
+    <div class="fig-title">海上风电场尾流效应耦合与机位布局优化 · 分层建模框架</div>
+    <div class="fig-tag">WAKE-COUPLED LAYOUT · 4-TIER</div>
+  </div>
+
+  <!-- ── Main body ─────────────────────────────── -->
+  <div class="main-body">
+
+    <!-- Layered architecture -->
+    <div class="layers-col">
+
+      <!-- LAYER 1 : 气象驱动层 -->
+      <div class="layer l1">
+        <div class="layer-label" data-edit="badge">
+          <span class="l-idx">L1</span>
+          <span class="l-sub">气象驱动</span>
+        </div>
+        <div class="cards-row">
+
+          <div class="card" data-edit="card">
+            <span class="c-badge">IN</span>
+            <div class="c-title">海面风场再分析</div>
+            <div class="c-sub">风速·风向·湍流强度</div>
+            <div class="mini-wrap" data-edit="illustration">
+              <svg width="54" height="16" viewBox="0 0 54 16">
+                <line x1="0" y1="14" x2="54" y2="14" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8"/>
+                <path d="M1,11 C8,3 13,12 20,6 C27,1 32,10 39,5 C45,1 49,9 53,4"
+                      fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.2"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="card" data-edit="card">
+            <span class="c-badge">IN</span>
+            <div class="c-title">风机功率曲线</div>
+            <div class="c-sub">切入·额定·切出</div>
+            <div class="mini-wrap" data-edit="illustration">
+              <svg width="54" height="16" viewBox="0 0 54 16">
+                <line x1="0" y1="14" x2="54" y2="14" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8"/>
+                <path d="M1,14 L12,14 L22,3 L40,3 L53,14"
+                      fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.2"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="card" data-edit="card">
+            <span class="c-badge">IN</span>
+            <div class="c-title">海况与水深</div>
+            <div class="c-sub">浪高·潮位·底质</div>
+            <div class="mini-wrap" data-edit="illustration">
+              <svg width="54" height="16" viewBox="0 0 54 16">
+                <line x1="0" y1="9" x2="54" y2="9" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8" stroke-dasharray="2,2"/>
+                <path d="M1,9 Q6,3 11,9 T21,9 T31,9 T41,9 T52,9"
+                      fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.2"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="card" data-edit="card">
+            <span class="c-badge">IN</span>
+            <div class="c-title">约束边界集</div>
+            <div class="c-sub">航道·声学·间距</div>
+            <div class="mini-wrap" data-edit="illustration">
+              <svg width="54" height="16" viewBox="0 0 54 16">
+                <rect x="1" y="2" width="52" height="11" rx="1.5"
+                      fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1"
+                      stroke-dasharray="3,2"/>
+                <circle cx="14" cy="8" r="1.5" fill="var(--c1,#1e4e79)"/>
+                <circle cx="27" cy="5" r="1.5" fill="var(--c1,#1e4e79)"/>
+                <circle cx="39" cy="10" r="1.5" fill="var(--c1,#1e4e79)"/>
+              </svg>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Flow L1 → L2 -->
+      <div class="flow-row">
+        <div class="flow-cell">
+          <svg width="16" height="14" viewBox="0 0 16 14">
+            <line x1="8" y1="0" x2="8" y2="9" stroke="var(--wire-stroke,#475569)" stroke-width="1"/>
+            <polygon points="5.6,8 10.4,8 8,12.5" fill="var(--wire-stroke,#475569)"/>
+          </svg>
+        </div>
+        <div class="flow-cell">
+          <svg width="16" height="14" viewBox="0 0 16 14">
+            <line x1="8" y1="0" x2="8" y2="9" stroke="var(--wire-stroke,#475569)" stroke-width="1"/>
+            <polygon points="5.6,8 10.4,8 8,12.5" fill="var(--wire-stroke,#475569)"/>
+          </svg>
+        </div>
+        <div class="flow-cell">
+          <svg width="16" height="14" viewBox="0 0 16 14">
+            <line x1="8" y1="0" x2="8" y2="9" stroke="var(--wire-stroke,#475569)" stroke-width="1"/>
+            <polygon points="5.6,8 10.4,8 8,12.5" fill="var(--wire-stroke,#475569)"/>
+          </svg>
+        </div>
+        <div class="flow-cell">
+          <svg width="16" height="14" viewBox="0 0 16 14">
+            <line x1="8" y1="0" x2="8" y2="9" stroke="var(--wire-stroke,#475569)" stroke-width="1"/>
+            <polygon points="5.6,8 10.4,8 8,12.5" fill="var(--wire-stroke,#475569)"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- LAYER 2 : 尾流物理层 -->
+      <div class="layer l2">
+        <div class="layer-label" data-edit="badge">
+          <span class="l-idx">L2</span>
+          <span class="l-sub">尾流物理</span>
+        </div>
+        <div class="cards-row">
+
+          <div class="card" data-edit="card">
+            <span class="c-badge">PHY</span>
+            <div class="c-title">单机尾流模型</div>
+            <div class="c-sub">Jensen/Park 衰减</div>
+            <div class="mini-wrap" data-edit="illustration">
+              <svg width="54" height="16" viewBox="0 0 54 16">
+                <line x1="6" y1="2" x2="6" y2="14" stroke="var(--c2,#146c78)" stroke-width="1"/>
+                <path d="M6,8 L51,2 L51,14 Z" fill="var(--c2-tint,#d8eaf0)" stroke="none"/>
+                <line x1="0" y1="8" x2="6" y2="8" stroke="var(--c2,#146c78)" stroke-width="1.1"/>
+                <polygon points="5,7 5,9 7,8" fill="var(--c2,#146c78)"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="card" data-edit="card">
+            <span class="c-badge">PHY</span>
+            <div class="c-title">尾流叠加耦合</div>
+            <div class="c-sub">动量缺陷合成</div>
+            <div class="mini-wrap" data-edit="illustration">
+              <svg width="54" height="16" viewBox="0 0 54 16">
+                <path d="M2,14 C6,7 10,7 14,14 Z" fill="var(--c2-tint,#d8eaf0)" stroke="var(--c2,#146c78)" stroke-width="0.9"/>
+                <path d="M18,14 C22,7 26,7 30,14 Z" fill="var(--c2-tint,#d8eaf0)" stroke="var(--c2,#146c78)" stroke-width="0.9"/>
+                <path d="M34,14 C38,7 42,7 46,14 Z" fill="var(--c2-tint,#d8eaf0)" stroke="var(--c2,#146c78)" stroke-width="0.9"/>
+                <line x1="0" y1="14" x2="54" y2="14" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="card" data-edit="card">
+            <span class="c-badge">PHY</span>
+            <div class="c-title">偏航尾流转向</div>
+            <div class="c-sub">控制偏航角响应</div>
+            <div class="mini-wrap" data-edit="illustration">
+              <svg width="54" height="16" viewBox="0 0 54 16">
+                <line x1="6" y1="3" x2="6" y2="14" stroke="var(--c2,#146c78)" stroke-width="1"/>
+                <path d="M6,8 C20,4 36,4 51,9" fill="none" stroke="var(--c2,#146c78)" stroke-width="1.2" stroke-dasharray="3,2"/>
+                <polygon points="49,6.6 49,11.4 52,9" fill="var(--c2,#146c78)"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="card" data-edit="card">
+            <span class="c-badge">EVL</span>
+            <div class="c-title">场级发电评估</div>
+            <div class="c-sub">AEP 年发电量</div>
+            <div class="mini-wrap" data-edit="illustration">
+              <span class="eq-chip" data-edit="formula"><i>P</i><sub>tot</sub>=&Sigma;<i>η</i><sub><i>i</i></sub><i>P</i><sub><i>i</i></sub></span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Flow L2 → L3 -->
+      <div class="flow-row">
+        <div class="flow-cell">
+          <svg width="16" height="14" viewBox="0 0 16 14">
+            <line x1="8" y1="0" x2="8" y2="9" stroke="var(--wire-stroke,#475569)" stroke-width="1"/>
+            <polygon points="5.6,8 10.4,8 8,12.5" fill="var(--wire-stroke,#475569)"/>
+          </svg>
+        </div>
+        <div class="flow-cell">
+          <svg width="16" height="14" viewBox="0 0 16 14">
+            <line x1="8" y1="0" x2="8" y2="9" stroke="var(--wire-stroke,#475569)" stroke-width="1"/>
+            <polygon points="5.6,8 10.4,8 8,12.5" fill="var(--wire-stroke,#475569)"/>
+          </svg>
+        </div>
+        <div class="flow-cell">
+          <svg width="16" height="14" viewBox="0 0 16 14">
+            <line x1="8" y1="0" x2="8" y2="9" stroke="var(--wire-stroke,#475569)" stroke-width="1"/>
+            <polygon points="5.6,8 10.4,8 8,12.5" fill="var(--wire-stroke,#475569)"/>
+          </svg>
+        </div>
+        <div class="flow-cell">
+          <svg width="16" height="14" viewBox="0 0 16 14">
+            <line x1="18" y1="0" x2="18" y2="9" stroke="var(--wire-stroke,#475569)" stroke-width="1"/>
+            <polygon points="15.6,8 20.4,8 18,12.5" fill="var(--wire-stroke,#475569)"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- LAYER 3 : 耦合优化层 -->
+      <div class="layer l3">
+        <div class="layer-label" data-edit="badge">
+          <span class="l-idx">L3</span>
+          <span class="l-sub">耦合优化</span>
+        </div>
+        <div class="cards-row">
+
+          <div class="card" data-edit="card">
+            <span class="c-badge">OPT</span>
+            <div class="c-title">机位分组协同</div>
+            <div class="c-sub">分群·协同偏航</div>
+            <div class="mini-wrap" data-edit="illustration">
+              <svg width="54" height="16" viewBox="0 0 54 16">
+                <circle cx="10" cy="8" r="2.2" fill="var(--c3,#5a4b9a)"/>
+                <circle cx="24" cy="4" r="2.2" fill="var(--c3,#5a4b9a)"/>
+                <circle cx="24" cy="12" r="2.2" fill="var(--c3,#5a4b9a)"/>
+                <circle cx="40" cy="8" r="2.2" fill="var(--c3,#5a4b9a)"/>
+                <line x1="12" y1="8" x2="22" y2="5" stroke="var(--c3-tint,#e6e3f5)" stroke-width="1"/>
+                <line x1="12" y1="8" x2="22" y2="11" stroke="var(--c3-tint,#e6e3f5)" stroke-width="1"/>
+                <line x1="26" y1="5" x2="38" y2="7.5" stroke="var(--c3-tint,#e6e3f5)" stroke-width="1"/>
+                <line x1="26" y1="11" x2="38" y2="8.5" stroke="var(--c3-tint,#e6e3f5)" stroke-width="1"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="card core" data-edit="card">
+            <span class="c-badge">CORE</span>
+            <div class="c-title">布局-尾流联合寻优</div>
+            <div class="c-sub">混合整数·启发式</div>
+            <div class="mini-wrap" data-edit="illustration">
+              <svg width="54" height="16" viewBox="0 0 54 16">
+                <path d="M2,12 C10,12 14,3 22,5 C30,7 36,2 44,4 C49,5 51,7 52,10"
+                      fill="none" stroke="var(--c3,#5a4b9a)" stroke-width="1.3"/>
+                <circle cx="22" cy="5" r="1.6" fill="var(--c3,#5a4b9a)"/>
+                <circle cx="44" cy="4" r="1.6" fill="var(--c3,#5a4b9a)"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="card" data-edit="card">
+            <span class="c-badge">OPT</span>
+            <div class="c-title">多目标权衡</div>
+            <div class="c-sub">收益↔尾流损失</div>
+            <div class="mini-wrap" data-edit="illustration">
+              <svg width="54" height="16" viewBox="0 0 54 16">
+                <line x1="2" y1="14" x2="52" y2="14" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8"/>
+                <path d="M3,3 C14,4 20,8 27,11 C34,12 42,13 51,13"
+                      fill="none" stroke="var(--c3,#5a4b9a)" stroke-width="1.2"/>
+                <circle cx="27" cy="11" r="2" fill="var(--c3,#5a4b9a)"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="card" data-edit="card">
+            <span class="c-badge">VAL</span>
+            <div class="c-title">方案鲁棒验证</div>
+            <div class="c-sub">工况采样·最坏情形</div>
+            <div class="mini-wrap" data-edit="illustration">
+              <span class="eq-chip" data-edit="formula">max&ensp;&Epsilon;[ <i>g</i>(<b>x</b>) ]</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Flow L3 → L4 -->
+      <div class="flow-row">
+        <div class="flow-cell">
+          <svg width="16" height="14" viewBox="0 0 16 14">
+            <line x1="8" y1="0" x2="8" y2="9" stroke="var(--wire-stroke,#475569)" stroke-width="1"/>
+            <polygon points="5.6,8 10.4,8 8,12.5" fill="var(--wire-stroke,#475569)"/>
+          </svg>
+        </div>
+        <div class="flow-cell">
+          <svg width="16" height="14" viewBox="0 0 16 14">
+            <line x1="8" y1="0" x2="8" y2="9" stroke="var(--wire-stroke,#475569)" stroke-width="1"/>
+            <polygon points="5.6,8 10.4,8 8,12.5" fill="var(--wire-stroke,#475569)"/>
+          </svg>
+        </div>
+        <div class="flow-cell">
+          <svg width="16" height="14" viewBox="0 0 16 14">
+            <line x1="8" y1="0" x2="8" y2="9" stroke="var(--wire-stroke,#475569)" stroke-width="1"/>
+            <polygon points="5.6,8 10.4,8 8,12.5" fill="var(--wire-stroke,#475569)"/>
+          </svg>
+        </div>
+        <div class="flow-cell">
+          <svg width="16" height="14" viewBox="0 0 16 14">
+            <line x1="8" y1="0" x2="8" y2="9" stroke="var(--wire-stroke,#475569)" stroke-width="1"/>
+            <polygon points="5.6,8 10.4,8 8,12.5" fill="var(--wire-stroke,#475569)"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- LAYER 4 : 决策执行层 -->
+      <div class="layer l4">
+        <div class="layer-label" data-edit="badge">
+          <span class="l-idx">L4</span>
+          <span class="l-sub">决策执行</span>
+        </div>
+        <div class="cards-row">
+
+          <div class="card" data-edit="card">
+            <span class="c-badge">ACT</span>
+            <div class="c-title">机位选址方案</div>
+            <div class="c-sub">坐标·间距·排布</div>
+            <div class="mini-wrap" data-edit="illustration">
+              <svg width="54" height="16" viewBox="0 0 54 16">
+                <circle cx="8" cy="8" r="1.7" fill="var(--c4,#b8732a)"/>
+                <circle cx="20" cy="4" r="1.7" fill="var(--c4,#b8732a)"/>
+                <circle cx="20" cy="12" r="1.7" fill="var(--c4,#b8732a)"/>
+                <circle cx="34" cy="8" r="1.7" fill="var(--c4,#b8732a)"/>
+                <circle cx="46" cy="4" r="1.7" fill="var(--c4,#b8732a)"/>
+                <circle cx="46" cy="12" r="1.7" fill="var(--c4,#b8732a)"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="card" data-edit="card">
+            <span class="c-badge">ACT</span>
+            <div class="c-title">偏航控制指令</div>
+            <div class="c-sub">角度·时序下发</div>
+            <div class="mini-wrap" data-edit="illustration">
+              <span class="eq-chip" data-edit="formula"><i>θ</i><sub><i>i</i></sub><sup>*</sup> = argmax&ensp;<i>J</i><sub><i>i</i></sub></span>
+            </div>
+          </div>
+
+          <div class="card" data-edit="card">
+            <span class="c-badge">ACT</span>
+            <div class="c-title">运维巡检排程</div>
+            <div class="c-sub">窗口·路径规划</div>
+            <div class="mini-wrap" data-edit="illustration">
+              <svg width="54" height="16" viewBox="0 0 54 16">
+                <rect x="2" y="3" width="12" height="4" rx="1" fill="var(--c4-tint,#f5e8d8)" stroke="var(--c4,#b8732a)" stroke-width="0.8"/>
+                <rect x="16" y="8" width="12" height="4" rx="1" fill="var(--c4-tint,#f5e8d8)" stroke="var(--c4,#b8732a)" stroke-width="0.8"/>
+                <rect x="30" y="3" width="12" height="4" rx="1" fill="var(--c4-tint,#f5e8d8)" stroke="var(--c4,#b8732a)" stroke-width="0.8"/>
+                <rect x="44" y="8" width="8" height="4" rx="1" fill="var(--c4-tint,#f5e8d8)" stroke="var(--c4,#b8732a)" stroke-width="0.8"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="card" data-edit="card">
+            <span class="c-badge">ACT</span>
+            <div class="c-title">效果回传与监控</div>
+            <div class="c-sub">在线指标上报</div>
+            <div class="mini-wrap" data-edit="illustration">
+              <svg width="54" height="16" viewBox="0 0 54 16">
+                <polyline points="2,12 12,9 22,11 32,5 42,7 52,3"
+                          fill="none" stroke="var(--c4,#b8732a)" stroke-width="1.3"/>
+                <circle cx="32" cy="5" r="1.6" fill="var(--c4,#b8732a)"/>
+              </svg>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div><!-- /layers-col -->
+
+    <!-- ── External column ─────────────────────── -->
+    <div class="ext-col">
+      <div class="ext-head">外部约束源</div>
+
+      <div class="ext-box" data-edit="card">
+        <div class="e-title">气象预报</div>
+        <div class="e-sub">数值模式</div>
+      </div>
+
+      <div class="ext-box" data-edit="card">
+        <div class="e-title">电网调度</div>
+        <div class="e-sub">并网限值</div>
+      </div>
+
+      <div class="ext-box" data-edit="card">
+        <div class="e-title">海图航道</div>
+        <div class="e-sub">通航安全</div>
+      </div>
+
+      <div class="ext-box" data-edit="card">
+        <div class="e-title">设备参数</div>
+        <div class="e-sub">机型样本</div>
+      </div>
+    </div>
+
+  </div><!-- /main-body -->
+
+  <!-- ── Bottom feedback row ───────────────────── -->
+  <div class="flow-feedback">
+    <svg width="720" height="20" viewBox="0 0 720 20" preserveAspectRatio="none" style="display:block;">
+      <path d="M696,2 L696,15 Q696,18 693,18 L40,18 Q37,18 37,15 L37,10"
+            fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1"
+            stroke-dasharray="4,2.5"/>
+      <polygon points="34.6,10 39.4,10 37,15" fill="var(--wire-stroke,#475569)"/>
+    </svg>
+    <span class="fb-label">在线指标闭环 · 尾流损失反演 → 重优化触发</span>
+  </div>
+
+</div>
+</body>
+</html>

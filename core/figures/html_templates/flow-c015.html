@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>NIPT 混合效应建模分析流程</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1026px;
+    height: 443px;
+    display: grid;
+    grid-template-columns: 16px 3px 9px 4px 9px 208px 6px 34px 11px 10px 190px 9px 47px 4px 10px 223px 2px 29px 16px 13px 136px 8px 11px 3.5px 14.5px;
+    grid-template-rows: 18px 11px 33px 36px 2px 4px 10px 26px 8px 8px 12px 18px 10px 7px 12px 13px 12px 11px 21px 14px 6px 4px 21px 8px 20px 16px 19px 15px 1px 20px 13.5px 13.5px;
+    background: var(--canvas-bg, #ffffff);
+    position: relative;
+    font-family: "STZhongsong", "华文中宋", "SimSun", "NSimSun", serif;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+  }
+  .wires {
+    position: absolute; left: 0; top: 0; width: 1026px; height: 443px;
+    pointer-events: none; z-index: 0;
+  }
+  .node {
+    position: relative; z-index: 1;
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    padding: 0 5px;
+    border-style: solid;
+    border-width: 2.2px;
+  }
+  .node .slot, .node .ln { display: block; white-space: nowrap; }
+  .htxt {
+    position: relative; z-index: 1;
+    display: flex; align-items: center; justify-content: center;
+    text-align: center; white-space: nowrap;
+  }
+  .htxt .slot, .htxt .ln { display: block; white-space: nowrap; }
+
+  .c1 { background: var(--c3-tint, #BEB6DA); border-color: var(--c3, #938CAE); color: var(--c3-ink, #4B465F); }
+  .c2 { background: var(--c1-tint, #EAE09A); border-color: var(--c1, #C5B873); color: var(--c1-ink, #615928); }
+  .c3 { background: var(--c2-tint, #E6A296); border-color: var(--c2, #B98277); color: var(--c2-ink, #6F4038); }
+  .c4 { background: var(--c4-tint, #ABD5DC); border-color: var(--c4, #82A0A6); color: var(--c4-ink, #3B5A62); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00048" data-source-fig="fig_00048"
+     data-width="1026" data-height="443" data-category="flowchart">
+  <!-- 全画布 SVG 线层（坐标 = 原图像素） -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1026 443" xmlns="http://www.w3.org/2000/svg">
+    <!-- 外框及四栏虚线面板 -->
+    <g fill="none">
+      <rect x="19" y="18.5" width="992.5" height="411" rx="2" stroke="var(--c1, #1f1f1f)" stroke-width="3" stroke-dasharray="23.5 11.5"/>
+      <rect x="32.5" y="104" width="222" height="312" rx="2" stroke="var(--c3, #96949a)" stroke-width="2.2" stroke-dasharray="18 6"/>
+      <rect x="300.5" y="104" width="208.5" height="312" rx="2" stroke="var(--c1, #CAC69C)" stroke-width="2.2" stroke-dasharray="18 6"/>
+      <rect x="560" y="104" width="235" height="312" rx="2" stroke="var(--c2, #B9948C)" stroke-width="2.2" stroke-dasharray="18 6"/>
+      <rect x="840" y="104" width="156.5" height="312" rx="2" stroke="var(--c4, #8e9590)" stroke-width="2.2" stroke-dasharray="18 6"/>
+    </g>
+    <!-- 顶部四个箭头横幅 -->
+    <g stroke-width="2.4" stroke-linejoin="round">
+      <path d="M 27 29 L 247 29 L 289 62 L 246 98 L 27 98 L 67 62 Z" fill="var(--c3-tint, #BEB6D8)" stroke="var(--c3, #8F88AA)"/>
+      <path d="M 290 27 L 520 27 L 556 63 L 515 100 L 289 100 L 326 63 Z" fill="var(--c1-tint, #EBE29B)" stroke="var(--c1, #C6B973)"/>
+      <path d="M 556 27 L 783 27 L 825 64 L 786 103 L 556 103 L 594 64 Z" fill="var(--c2-tint, #E6A297)" stroke="var(--c2, #BA8377)"/>
+      <path d="M 825 29 L 971 29 L 1009 64 L 974 99 L 826 99 L 860 64 Z" fill="var(--c4-tint, #ABD6DD)" stroke="var(--c4, #82A0A5)"/>
+    </g>
+    <!-- 栏间粗折线箭头 -->
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 263 192 L 291 233 L 265 271" stroke="var(--c3, #918BAD)" stroke-width="15.5"/>
+      <path d="M 263 192 L 291 233 L 265 271" stroke="var(--c3-tint, #C9C2E0)" stroke-width="11"/>
+      <path d="M 514 192 L 547 232 L 514 272" stroke="var(--c1, #C2B46C)" stroke-width="15.5"/>
+      <path d="M 514 192 L 547 232 L 514 272" stroke="var(--c1-tint, #EEE5A3)" stroke-width="11"/>
+      <path d="M 798 191 L 829 232 L 798 271" stroke="var(--c2, #BF8378)" stroke-width="15.5"/>
+      <path d="M 798 191 L 829 232 L 798 271" stroke="var(--c2-tint, #EAB2A7)" stroke-width="11"/>
+    </g>
+    <!-- 第四列加号 -->
+    <path d="M 916 235 H 935 V 250 H 950 V 270 H 935 V 284 H 916 V 270 H 893 V 250 H 916 Z" fill="var(--c4-tint, #AED5DB)" stroke="var(--c4, #86A7AD)" stroke-width="1.8" stroke-linejoin="round"/>
+  </svg>
+
+  <!-- 第一列：数据准备（清洗 & 预处理） -->
+  <div class="node c1" data-slot="s01" style="grid-area: 8 / 6 / 12 / 7; border-radius: 25px; font-size: 23.6px; line-height: 28px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(-4.5px, -2px);"><span class="ln">原始数据清洗</span></span>
+  </div>
+  <div class="node c1" data-slot="s02" style="grid-area: 13 / 6 / 19 / 7; border-radius: 27px; font-size: 21.9px; line-height: 27.5px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(2px, 3.75px);"><span class="ln">消除logit(FF) 边</span><span class="ln">界限制</span></span>
+  </div>
+  <div class="node c1" data-slot="s03" style="grid-area: 20 / 6 / 25 / 7; border-radius: 25px; font-size: 23.1px; line-height: 28px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(5px, -3px);"><span class="ln">GA/BMI 中心化</span></span>
+  </div>
+  <div class="node c1" data-slot="s04" style="grid-area: 26 / 6 / 30 / 7; border-radius: 24px; font-size: 23.5px; line-height: 28px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(0.5px, 0.2px);"><span class="ln">形成分析数据集</span></span>
+  </div>
+
+  <!-- 第二列：模型建立 -->
+  <div class="node c2" data-slot="s05" style="grid-area: 9 / 11 / 14 / 12; border-radius: 27px; font-size: 23.5px; line-height: 28px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(4px, 2px);"><span class="ln">数据分布情况</span></span>
+  </div>
+  <div class="node c2" data-slot="s06" style="grid-area: 16 / 11 / 21 / 12; border-radius: 30px; font-size: 23.7px; line-height: 29.5px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(3.5px, 3.75px);"><span class="ln">与广义线性模</span><span class="ln">型比较</span></span>
+  </div>
+  <div class="node c2" data-slot="s07" style="grid-area: 24 / 11 / 29 / 12; border-radius: 32px; font-size: 24px; line-height: 29.5px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(4.75px, 4px);"><span class="ln">选择线性混合效</span><span class="ln" style="font-size: 23.2px;">应模型</span></span>
+  </div>
+
+  <!-- 第三列：模型求解 -->
+  <div class="node c3" data-slot="s08" style="grid-area: 10 / 16 / 15 / 17; border-radius: 27px; font-size: 24px; line-height: 28px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(4px, 2px);"><span class="ln">计算固定效应系数</span></span>
+  </div>
+  <div class="node c3" data-slot="s09" style="grid-area: 18 / 16 / 23 / 17; border-radius: 27.5px; font-size: 24.2px; line-height: 28px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(3px, -5px);"><span class="ln">生成随机效应部分</span></span>
+  </div>
+  <div class="node c3" data-slot="s10" style="grid-area: 25 / 16 / 28 / 17; border-radius: 27px; font-size: 23.8px; line-height: 28px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(2px, -0.5px);"><span class="ln">残差项拟合</span></span>
+  </div>
+
+  <!-- 第四列：结果分析 -->
+  <div class="node c4" data-slot="s11" style="grid-area: 11 / 21 / 17 / 22; border-radius: 28px; font-size: 21.3px; line-height: 29.2px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(4.5px, 0.25px);"><span class="ln">孕周数量</span><span class="ln">正效应</span></span>
+  </div>
+  <div class="node c4" data-slot="s12" style="grid-area: 22 / 21 / 27 / 22; border-radius: 27px; font-size: 23.5px; line-height: 29.5px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(4.25px, 3.75px);"><span class="ln">BMI 呈倒</span><span class="ln">U 型分布</span></span>
+  </div>
+
+  <!-- 顶部横幅文字 -->
+  <div class="htxt" data-slot="s13" style="grid-area: 3 / 4 / 5 / 9; font-size: 22.3px; line-height: 29.5px; color: var(--c3-ink, #514B64);">
+    <span class="slot" spellcheck="false" style="transform: translate(-4px, -1.25px);"><span class="ln">数据准备</span><span class="ln" style="letter-spacing: 1.05px;">（清洗 &amp; 预处理）</span></span>
+  </div>
+  <div class="htxt" data-slot="s14" style="grid-area: 3 / 9 / 5 / 14; font-size: 23.2px; color: var(--c1-ink, #665D29);">
+    <span class="slot" spellcheck="false" style="transform: translate(-3.5px, 1px);"><span class="ln">模型建立</span></span>
+  </div>
+  <div class="htxt" data-slot="s15" style="grid-area: 3 / 14 / 5 / 19; font-size: 23.2px; color: var(--c2-ink, #6F4239);">
+    <span class="slot" spellcheck="false" style="transform: translate(-3.5px, 1px);"><span class="ln">模型求解</span></span>
+  </div>
+  <div class="htxt" data-slot="s16" style="grid-area: 3 / 19 / 5 / 24; font-size: 24.8px; color: var(--c4-ink, #3C5B63);">
+    <span class="slot" spellcheck="false" style="transform: translate(9px, -3.5px);"><span class="ln">结果分析</span></span>
+  </div>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

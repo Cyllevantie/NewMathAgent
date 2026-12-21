@@ -21,7 +21,8 @@ export function WorkbenchView() {
     onChange: setChatPaneWidth,
   });
 
-  const st = statusInfo(activeWork.status, activeWork.unitStates?.[activeWork.currentStage]?.status);
+  const curUnitState = activeWork.unitStates?.[activeWork.currentStage];
+  const st = statusInfo(activeWork.status, curUnitState?.status, curUnitState?.repairRounds);
 
   return (
     <div className="ws-shell">

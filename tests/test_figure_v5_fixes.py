@@ -1,0 +1,248 @@
+"""Regression tests for TikZ track schema, garbled-SVG auto-heal, MiKTeX/TinyTeX lookup, collision hard-gate,
+single fused mechanism policy, plot_utils shared_colorbar/tornado_sensitivity, and fast tail log loading."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pymupdf
+import pytest
+
+from api.services.studio_service import read_workspace_logs
+from core.contracts.app_paths import AppPaths
+from core.contracts.schemas import FigureRecord
+from core.figures.display_planner import _enrich_planned_figures
+from core.figures.html_export import check_pdf_geometry
+from core.figures.paperdraw_studio import run_parallel_artists
+from core.figures.plot_utils import (
+    contour_field,
+    save_academic_figure,
+    shared_colorbar,
+    subplot_grid,
+    tornado_sensitivity,
+)
+from core.figures.svg_live_utils import extract_editable_svg_from_pdf, svg_has_garbled_fonts
+from core.figures.tikz_engine import _iter_candidate_xelatex_paths, find_xelatex
+from core.figures.workbench_service import load_workbench_figure
+from core.workspace.paths import WorkspacePaths
+
+
+def test_figure_record_accepts_tikz_track() -> None:
+    rec = FigureRecord(
+        fig_id="fig_mechanism_grid",
+        track="tikz",
+        title="表面加密网格与收缩材料坐标映射机理",
+        pdf_path="work/figures/fig_mechanism_grid.pdf",
+        png_path="work/figures/fig_mechanism_grid.png",
+    )
+    assert rec.track == "tikz"
+
+
+def test_xelatex_candidates_include_miktex_and_tinytex(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    fake_local = tmp_path / "LocalApp"
+    fake_roam = tmp_path / "RoamApp"
+    monkeypatch.setenv("LOCALAPPDATA", str(fake_local))
+    monkeypatch.setenv("APPDATA", str(fake_roam))
+    cands = [str(p).replace("\\", "/") for p in _iter_candidate_xelatex_paths()]
+    assert any("MiKTeX" in c and c.endswith("xelatex.exe") for c in cands)
+    assert any("TinyTeX" in c and c.endswith("xelatex.exe") for c in cands)
+    # Also verify find_xelatex picks up a TinyTeX binary when PATH has no xelatex
+    tiny_bin = fake_roam / "TinyTeX" / "bin" / "windows" / "xelatex.exe"
+    tiny_bin.parent.mkdir(parents=True, exist_ok=True)
+    tiny_bin.write_text("", encoding="utf-8")
+    monkeypatch.setattr("core.figures.tikz_engine.shutil.which", lambda _name: None)
+    monkeypatch.setattr("core.figures.tikz_engine._COMMON_XELATEX_PATHS", ())
+    found = find_xelatex()
+    assert found is not None and Path(found).resolve() == tiny_bin.resolve()
+
+
+def test_svg_garbled_tex_font_detection_and_workbench_auto_heal(tmp_path: Path) -> None:
+    broken_svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200">'
+        '<text font-family="Computer Modern" font-size="10">x = &#xfffd; y</text></svg>'
+    )
+    assert svg_has_garbled_fonts(broken_svg) is True
+    clean_svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200"><text font-family="Arial">OK</text></svg>'
+    assert svg_has_garbled_fonts(clean_svg) is False
+
+    # Create a real single-page PDF and verify load_workbench_figure heals a broken .svg from the PDF
+    ws = WorkspacePaths(tmp_path / "ws")
+    ws.figures_dir.mkdir(parents=True, exist_ok=True)
+    pdf_path = ws.figures_dir / "fig_mech.pdf"
+    doc = pymupdf.open()
+    pg = doc.new_page(width=320, height=180)
+    pg.insert_text((30, 60), "Mechanism Label r = R0", fontsize=11)
+    doc.save(str(pdf_path))
+    doc.close()
+
+    svg_path = ws.figures_dir / "fig_mech.svg"
+    svg_path.write_text(broken_svg, encoding="utf-8")
+    ws.figures_registry_json.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "figures": {
+                    "fig_mech": {
+                        "fig_id": "fig_mech",
+                        "track": "tikz",
+                        "title": "机理图",
+                        "pdf_path": "work/figures/fig_mech.pdf",
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    healed = load_workbench_figure(ws, "ws", "fig_mech")
+    assert healed["svg_content"]
+    assert not svg_has_garbled_fonts(healed["svg_content"])
+    assert "&#xfffd;" not in healed["svg_content"]
+    # Also ensure extract_editable_svg_from_pdf produces valid SVG
+    extracted = extract_editable_svg_from_pdf(pdf_path)
+    assert "<svg" in extracted.lower()
+
+
+def test_geometry_gate_blocks_line_through_text_and_allows_white_halo(tmp_path: Path) -> None:
+    # 1. Dark stroke crossing right through unmasked text -> MUST fail as major line_through_text
+    bad_pdf = tmp_path / "bad_line_text.pdf"
+    doc = pymupdf.open()
+    pg = doc.new_page(width=400, height=200)
+    pg.draw_line((40, 95), (260, 95), color=(0.1, 0.2, 0.5), width=1.4)
+    pg.insert_text((100, 99), "Important Label", fontsize=11, color=(0.1, 0.1, 0.1))
+    doc.save(str(bad_pdf))
+    doc.close()
+
+    bad_res = check_pdf_geometry(bad_pdf, expected_width_mm=140.0)
+    bad_codes = [i["code"] for i in bad_res["issues"] if i["severity"] != "info"]
+    assert bad_res["ok"] is False
+    assert "line_through_text" in bad_codes
+
+    # 2. Same stroke behind an opaque white halo rect drawn AFTER the stroke -> MUST pass!
+    good_pdf = tmp_path / "halo_line_text.pdf"
+    doc = pymupdf.open()
+    pg = doc.new_page(width=400, height=200)
+    pg.draw_line((40, 95), (260, 95), color=(0.1, 0.2, 0.5), width=1.4)
+    pg.draw_rect(pymupdf.Rect(92, 84, 210, 106), fill=(1.0, 1.0, 1.0), color=None)
+    pg.insert_text((100, 99), "Important Label", fontsize=11, color=(0.1, 0.1, 0.1))
+    doc.save(str(good_pdf))
+    doc.close()
+
+    good_res = check_pdf_geometry(good_pdf, expected_width_mm=140.0)
+    good_codes = [i["code"] for i in good_res["issues"] if i["severity"] != "info"]
+    assert "line_through_text" not in good_codes
+
+
+def test_mechanism_single_candidate_and_no_auto_ai_image(tmp_path: Path) -> None:
+    ws = WorkspacePaths(tmp_path / "ws_mech")
+    ws.reports_dir.mkdir(parents=True, exist_ok=True)
+    ws.figures_dir.mkdir(parents=True, exist_ok=True)
+    app_paths = AppPaths(root=tmp_path)
+
+    # Display planner policy: single fused mechanism vector + spatial field cap
+    raw = [
+        {"fig_id": "fig_roadmap", "kind": "first_figure", "track": "html_katex", "title": "总路线图"},
+        {"fig_id": "fig_mech", "kind": "mechanism", "title": "圆柱径向传热传质机理"},
+        *[
+            {
+                "fig_id": f"fig_field_{i}",
+                "kind": "experiment",
+                "track": "matplotlib",
+                "title": f"温度含水率二维连续场等高线分布 {i}",
+                "keywords": "contourf 连续场 空间分布 等高线",
+            }
+            for i in range(1, 7)
+        ],
+    ]
+    enriched = _enrich_planned_figures(raw, full_w=160.0)
+    mech = next(x for x in enriched if x["fig_id"] == "fig_mech")
+    assert mech["execution_policy"] == "mechanism_single_fused_vector"
+    assert "ai_image" not in mech["eligible_engines"]
+
+    # Running parallel artists for mechanism produces strictly 1 candidate (not 3)
+    seen_roles: list[str] = []
+
+    def fake_exec(role, _prompt, _wdir):
+        seen_roles.append(role.artist_id)
+        return json.dumps(
+            {
+                "canvas": {"w": 640, "h": 360, "paper_width_mm": 150},
+                "nodes": [{"id": "n1", "x": 60, "y": 80, "w": 180, "h": 64, "label": "径向控制体"}],
+                "edges": [],
+                "groups": [],
+            }
+        )
+
+    res = run_parallel_artists(
+        ws,
+        app_paths=app_paths,
+        fig_id="fig_mech",
+        topic="圆柱径向传热传质机理",
+        kind="mechanism",
+        artist_executor=fake_exec,
+    )
+    assert len(seen_roles) == 1
+    assert len(res["candidates"]) == 1
+    assert res["candidates"][0]["artist_title"] == "物理机理矢量图"
+
+
+def test_plot_utils_shared_colorbar_and_tornado_sensitivity(tmp_path: Path) -> None:
+    x = np.linspace(0, 10, 30)
+    y = np.linspace(0, 2, 20)
+    X, Y = np.meshgrid(x, y)
+    Z1 = 25.0 + 35.0 * (1.0 - np.exp(-X / 4.0)) * (0.4 + 0.3 * Y)
+    Z2 = 25.0 + 35.0 * (1.0 - np.exp(-X / 3.0)) * (0.4 + 0.3 * Y)
+
+    fig, axes = subplot_grid("1x2", width_mm=160.0, palette="cur_npg")
+    m1 = contour_field(axes[0], X, Y, Z1, cmap="inferno", colorbar=False, vmin=25, vmax=60)
+    contour_field(axes[1], X, Y, Z2, cmap="inferno", colorbar=False, vmin=25, vmax=60)
+    cbar = shared_colorbar(fig, m1, axes, label="温度 $T$ ($^\\circ\\mathrm{C}$)")
+    assert cbar is not None
+    pdf1, png1 = save_academic_figure(fig, tmp_path / "shared_cb.pdf", check_layout=False)
+    assert pdf1.is_file() and png1.is_file()
+
+    fig2, (ax2,) = subplot_grid("single", width_mm=130.0, palette="cur_npg")
+    tornado_sensitivity(
+        ax2,
+        labels=["对流传质系数 $h_m$", "导热系数 $k$", "热风温度 $T_\\infty$", "目标含水率 $C^*$"],
+        low_deltas=[-8.2, -2.4, 9.5, 4.1],
+        high_deltas=[7.6, 2.1, -6.8, -3.5],
+        unit="h",
+        baseline_note="基准 $t^* = 57.18$ h",
+    )
+    pdf2, png2 = save_academic_figure(fig2, tmp_path / "tornado.pdf", check_layout=False)
+    assert pdf2.is_file() and png2.is_file()
+    geom = check_pdf_geometry(pdf2, expected_width_mm=130.0)
+    assert geom["ok"] is True
+
+
+def test_read_workspace_logs_fast_tail_mode(tmp_path: Path) -> None:
+    ws = WorkspacePaths(tmp_path / "ws_logs")
+    ws.run_log_jsonl.parent.mkdir(parents=True, exist_ok=True)
+    lines = [
+        json.dumps(
+            {
+                "seq": i,
+                "timestamp": "2026-12-21T12:00:00Z",
+                "unit": "U5",
+                "level": "info",
+                "tag": "think",
+                "message": f"log row #{i} " + ("x" * 120),
+            }
+        )
+        for i in range(1, 2001)
+    ]
+    ws.run_log_jsonl.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    fast = read_workspace_logs("ws_logs", ws, after_seq=0, limit=400, full=False)
+    assert len(fast["by_unit"]["U5"]) == 400
+    assert len(fast["entries"]) <= 250
+    assert fast["total_by_unit"]["U5"] == 2000
+    assert fast["truncated_by_unit"]["U5"] is True
+
+    full = read_workspace_logs("ws_logs", ws, after_seq=0, limit=0, full=True)
+    assert len(full["by_unit"]["U5"]) == 2000
+    assert full["truncated_by_unit"]["U5"] is False

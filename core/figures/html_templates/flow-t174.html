@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>碳交易机制下制造业绿色工艺升级博弈</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+  body {
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+
+  .fig {
+    width: 720px; height: 428px;
+    position: relative; overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    color: var(--ink-primary, #1e293b);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    user-select: none;
+  }
+
+  /* ---------- Title strip ---------- */
+  .titlebar {
+    display: flex; align-items: baseline; gap: 8px;
+    height: 20px; flex: 0 0 20px;
+  }
+  .titlebar .badge {
+    font-size: 10.5px; font-weight: 700;
+    letter-spacing: .6px;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-tint, #dbe8f4);
+    padding: 1px 6px;
+    border-radius: 2px;
+    line-height: 1.4;
+  }
+  .titlebar .ttl {
+    font-size: 12.5px; font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: .2px;
+  }
+  .titlebar .spacer { flex: 1; }
+  .titlebar .meta {
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+    font-family: Georgia, 'Times New Roman', serif; font-style: italic;
+  }
+
+  /* ---------- Main grid row ---------- */
+  .main-row {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 1fr 22px 1fr 22px 1fr;
+    gap: 0;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .panel {
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 3px;
+    display: flex; flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .panel.p2 { background: var(--c2-soft, #f6f0e8); }
+  .panel.p3 { background: var(--c3-soft, #eef4ee); }
+
+  .p-head {
+    display: flex; align-items: center; gap: 5px;
+    padding: 5px 8px 4px 8px;
+    border-bottom: 0.9px dashed var(--grid-line, #e2e8f0);
+    flex: 0 0 auto;
+  }
+  .p-head .letter {
+    font-family: Georgia, serif; font-weight: 700;
+    font-size: 11px; color: #fff;
+    width: 15px; height: 15px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--c1, #1e4e79);
+    line-height: 1;
+  }
+  .p2 .p-head .letter { background: var(--c2, #a8622a); }
+  .p3 .p-head .letter { background: var(--c3, #2f6b45); }
+
+  .p-head .ptitle {
+    font-size: 11.5px; font-weight: 600;
+    color: var(--c1-ink, #122d47);
+  }
+  .p2 .p-head .ptitle { color: var(--c2-ink, #4a2a10); }
+  .p3 .p-head .ptitle { color: var(--c3-ink, #123a22); }
+
+  .p-body {
+    display: flex; flex-direction: column;
+    gap: 5px; padding: 6px 8px 7px 8px;
+    flex: 1 1 auto; min-height: 0;
+  }
+
+  .lbl {
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+    line-height: 1.25;
+  }
+
+  /* formula chip */
+  .chip {
+    font-size: 10.5px;
+    color: var(--ink-primary, #1e293b);
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-left: 2.5px solid var(--c1, #1e4e79);
+    border-radius: 2px;
+    padding: 3px 6px;
+    font-family: Georgia, 'Times New Roman', serif;
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .p2 .chip { border-left-color: var(--c2, #a8622a); }
+  .p3 .chip { border-left-color: var(--c3, #2f6b45); }
+
+  .chip i { font-style: italic; }
+  .chip .cn { font-family: 'Lexend', 'Microsoft YaHei', sans-serif; font-style: normal; font-size: 10px; color: var(--ink-muted, #64748b); }
+  .chip sub, .chip sup { font-size: 8px; }
+
+  /* arrow columns */
+  .arrow-col {
+    display: flex; align-items: center; justify-content: center;
+  }
+  .arrow-col svg { display: block; }
+
+  /* svg illustration slot */
+  .illu { display: block; width: 100%; height: auto; flex: 0 0 auto; }
+
+  /* small stat row */
+  .mini-row {
+    display: flex; gap: 4px; align-items: stretch;
+  }
+  .mini-box {
+    flex: 1 1 0; min-width: 0;
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 2px;
+    padding: 3px 4px;
+    text-align: center;
+    line-height: 1.15;
+  }
+  .mini-box .k { font-size: 8.5px; color: var(--ink-muted, #64748b); letter-spacing: .2px; }
+  .mini-box .v { font-size: 11px; font-weight: 700; color: var(--c1, #1e4e79); font-family: Georgia, serif; }
+  .p2 .mini-box .v { color: var(--c2, #a8622a); }
+  .p3 .mini-box .v { color: var(--c3, #2f6b45); }
+
+  /* ---------- Bottom feedback row ---------- */
+  .bottom-row {
+    flex: 0 0 30px;
+    display: grid;
+    grid-template-columns: 1fr 190px 1fr;
+    align-items: center;
+  }
+  .fb-line {
+    display: flex; align-items: center; justify-content: center;
+  }
+  .fb-chip {
+    text-align: center;
+    font-size: 10px; color: var(--ink-primary, #1e293b);
+    background: var(--c1-tint, #dbe8f4);
+    border-radius: 9px;
+    padding: 3px 8px;
+    line-height: 1.25;
+    white-space: nowrap;
+    border: 0.9px solid var(--c1, #1e4e79);
+  }
+  .fb-chip i { font-family: Georgia, serif; }
+
+  /* ---------- Footer caption ---------- */
+  .caption {
+    flex: 0 0 14px;
+    font-size: 10px; color: var(--ink-muted, #64748b);
+    display: flex; align-items: center; gap: 6px;
+    border-top: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-top: 3px;
+  }
+  .caption .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--c1, #1e4e79); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ===== Title bar ===== -->
+  <div class="titlebar">
+    <span class="badge" data-edit="badge">模型机理</span>
+    <span class="ttl" data-edit="card">碳交易机制下制造业绿色工艺升级博弈</span>
+    <span class="spacer"></span>
+    <span class="meta" data-edit="card">演化博弈 · 双策略复制动态</span>
+  </div>
+
+  <!-- ===== Main row: 3 panels + 2 arrow cols ===== -->
+  <div class="main-row">
+
+    <!-- PANEL A -->
+    <div class="panel p1" data-edit="card">
+      <div class="p-head">
+        <span class="letter">A</span>
+        <span class="ptitle">碳配额与价格信号</span>
+      </div>
+      <div class="p-body">
+        <!-- mini bar/curve schematic -->
+        <svg class="illu" data-edit="illustration" viewBox="0 0 200 78" width="200" height="78" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <linearGradient id="gradA" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="var(--c1, #1e4e79)" stop-opacity="0.55"/>
+              <stop offset="100%" stop-color="var(--c1, #1e4e79)" stop-opacity="0.05"/>
+            </linearGradient>
+          </defs>
+          <!-- axes -->
+          <line x1="16" y1="66" x2="188" y2="66" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+          <line x1="16" y1="66" x2="16" y2="8" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+          <!-- grid lines -->
+          <line x1="16" y1="46" x2="188" y2="46" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.6" stroke-dasharray="2 3"/>
+          <line x1="16" y1="26" x2="188" y2="26" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.6" stroke-dasharray="2 3"/>
+          <!-- carbon price hump -->
+          <path d="M 20 60 C 48 60, 62 22, 92 20 C 122 18, 138 54, 184 58 L 184 66 L 20 66 Z" fill="url(#gradA)" stroke="none"/>
+          <path d="M 20 60 C 48 60, 62 22, 92 20 C 122 18, 138 54, 184 58" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6"/>
+          <!-- cap marker -->
+          <line x1="92" y1="14" x2="92" y2="66" stroke="var(--c1, #1e4e79)" stroke-width="0.9" stroke-dasharray="2 2"/>
+          <circle cx="92" cy="20" r="2.4" fill="var(--c1, #1e4e79)"/>
+          <text x="96" y="14" font-size="8.5" fill="var(--c1-ink, #122d47)" font-family="Georgia, serif" font-style="italic">E_cap</text>
+          <!-- axis labels -->
+          <text x="176" y="76" font-size="8" fill="var(--ink-muted, #64748b)" font-family="Georgia, serif" font-style="italic">t</text>
+          <text x="4" y="14" font-size="8" fill="var(--ink-muted, #64748b)" font-family="Georgia, serif" font-style="italic">p_c</text>
+          <!-- dots -->
+          <circle cx="40" cy="58" r="1.8" fill="var(--c1, #1e4e79)"/>
+          <circle cx="70" cy="38" r="1.8" fill="var(--c1, #1e4e79)"/>
+          <circle cx="114" cy="30" r="1.8" fill="var(--c1, #1e4e79)"/>
+          <circle cx="150" cy="50" r="1.8" fill="var(--c1, #1e4e79)"/>
+        </svg>
+
+        <div class="chip" data-edit="formula">
+          <i>p</i><sub>c</sub> = <i>p</i><sub>0</sub> + <i>λ</i>(<i>E</i><sub>i</sub> − <i>E</i><sub>cap</sub>) <span class="cn">碳价</span>
+        </div>
+
+        <div class="mini-row">
+          <div class="mini-box">
+            <div class="k">配额强度</div>
+            <div class="v">0.68</div>
+          </div>
+          <div class="mini-box">
+            <div class="k">碳价弹性</div>
+            <div class="v">1.24</div>
+          </div>
+          <div class="mini-box">
+            <div class="k">基准排放</div>
+            <div class="v">3.6 t</div>
+          </div>
+        </div>
+
+        <div class="lbl">碳价随超额排放递增，形成工艺升级的价格激励。</div>
+      </div>
+    </div>
+
+    <!-- ARROW A→B -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+        <defs>
+          <marker id="arrAB" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 1 1.6 L 8.4 5 L 1 8.4 z" fill="var(--wire-stroke, #475569)"/>
+          </marker>
+        </defs>
+        <line x1="2" y1="12" x2="20" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" marker-end="url(#arrAB)"/>
+      </svg>
+    </div>
+
+    <!-- PANEL B -->
+    <div class="panel p2" data-edit="card">
+      <div class="p-head">
+        <span class="letter">B</span>
+        <span class="ptitle">企业策略复制动态</span>
+      </div>
+      <div class="p-body">
+        <!-- phase portrait schematic -->
+        <svg class="illu" data-edit="illustration" viewBox="0 0 200 78" width="200" height="78" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <marker id="arrB1" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+              <path d="M 1 1.6 L 8.4 5 L 1 8.4 z" fill="var(--c2, #a8622a)"/>
+            </marker>
+          </defs>
+          <!-- axes -->
+          <line x1="18" y1="66" x2="188" y2="66" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+          <line x1="18" y1="66" x2="18" y2="8" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+          <line x1="18" y1="66" x2="188" y2="8" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7" stroke-dasharray="2 3"/>
+          <!-- sigmoid flow arrows -->
+          <path d="M 30 60 C 62 60, 78 40, 104 32 C 130 26, 154 20, 176 14"
+                fill="none" stroke="var(--c2, #a8622a)" stroke-width="1.7" marker-end="url(#arrB1)"/>
+          <path d="M 60 66 C 84 60, 100 50, 124 42"
+                fill="none" stroke="var(--c2, #a8622a)" stroke-width="1.1" marker-end="url(#arrB1)" stroke-opacity="0.75"/>
+          <!-- equilibrium dot -->
+          <circle cx="104" cy="32" r="2.8" fill="var(--c2, #a8622a)"/>
+          <circle cx="104" cy="32" r="5.4" fill="none" stroke="var(--c2, #a8622a)" stroke-width="0.7" stroke-opacity="0.45"/>
+          <!-- labels -->
+          <text x="90" y="23" font-size="8.5" fill="var(--c2-ink, #4a2a10)" font-family="Georgia, serif" font-style="italic">x*(t)</text>
+          <text x="180" y="76" font-size="8" fill="var(--ink-muted, #64748b)" font-family="Georgia, serif" font-style="italic">t</text>
+          <text x="5" y="14" font-size="8" fill="var(--ink-muted, #64748b)" font-family="Georgia, serif" font-style="italic">p</text>
+        </svg>
+
+        <div class="chip" data-edit="formula">
+          <i>F</i>(<i>p</i>) = <i>p</i>(1 − <i>p</i>) [ <i>u</i><sub>g</sub> − <i>u</i><sub>c</sub> ] <span class="cn">适应度</span>
+        </div>
+
+        <div class="mini-row">
+          <div class="mini-box">
+            <div class="k">升级率 p</div>
+            <div class="v">0.73</div>
+          </div>
+          <div class="mini-box">
+            <div class="k">复制动态</div>
+            <div class="v">F &gt; 0</div>
+          </div>
+          <div class="mini-box">
+            <div class="k">均衡点</div>
+            <div class="v">p*</div>
+          </div>
+        </div>
+
+        <div class="lbl">绿色工艺收益高于维持时，升级群体比例收敛于 p*。</div>
+      </div>
+    </div>
+
+    <!-- ARROW B→C -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+        <defs>
+          <marker id="arrBC" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 1 1.6 L 8.4 5 L 1 8.4 z" fill="var(--wire-stroke, #475569)"/>
+          </marker>
+        </defs>
+        <line x1="2" y1="12" x2="20" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" marker-end="url(#arrBC)"/>
+      </svg>
+    </div>
+
+    <!-- PANEL C -->
+    <div class="panel p3" data-edit="card">
+      <div class="p-head">
+        <span class="letter">C</span>
+        <span class="ptitle">政策协同与均衡</span>
+      </div>
+      <div class="p-body">
+        <!-- payoff matrix schematic -->
+        <svg class="illu" data-edit="illustration" viewBox="0 0 200 78" width="200" height="78" preserveAspectRatio="xMidYMid meet">
+          <!-- matrix grid 2x2 -->
+          <rect x="34" y="8" width="152" height="60" fill="none" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <line x1="110" y1="8" x2="110" y2="68" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <line x1="34" y1="38" x2="186" y2="38" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <!-- row/col headers -->
+          <text x="6" y="28" font-size="8" fill="var(--ink-muted, #64748b)">升级</text>
+          <text x="6" y="58" font-size="8" fill="var(--ink-muted, #64748b)">维持</text>
+          <text x="50" y="24" font-size="8" fill="var(--ink-muted, #64748b)">补</text>
+          <text x="126" y="24" font-size="8" fill="var(--ink-muted, #64748b)">罚</text>
+          <!-- values -->
+          <text x="52" y="34" font-size="11" fill="var(--c3, #2f6b45)" font-family="Georgia, serif" font-weight="700">+a</text>
+          <text x="128" y="34" font-size="11" fill="var(--c3-ink, #123a22)" font-family="Georgia, serif" font-weight="700">−b</text>
+          <text x="52" y="60" font-size="11" fill="var(--c2, #a8622a)" font-family="Georgia, serif" font-weight="700">c</text>
+          <text x="128" y="60" font-size="11" fill="var(--ink-muted, #64748b)" font-family="Georgia, serif" font-weight="700">0</text>
+          <!-- highlight cell -->
+          <rect x="34" y="8" width="76" height="30" fill="var(--c3-tint, #dceadf)" fill-opacity="0.65"/>
+        </svg>
+
+        <div class="chip" data-edit="formula">
+          <i>u</i><sub>g</sub>^ES = <i>a</i>·<i>p</i> + <i>c</i>(1−<i>p</i>) − <i>φ</i><sub>c</sub> <span class="cn">协同约束</span>
+        </div>
+
+        <div class="mini-row">
+          <div class="mini-box">
+            <div class="k">补贴强度 φ</div>
+            <div class="v">0.42</div>
+          </div>
+          <div class="mini-box">
+            <div class="k">惩罚力度</div>
+            <div class="v">0.55</div>
+          </div>
+          <div class="mini-box">
+            <div class="k">稳定域</div>
+            <div class="v">p &gt; 0.5</div>
+          </div>
+        </div>
+
+        <div class="lbl">补贴与碳罚并行，稳定策略组合向绿色工艺升级收敛。</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ===== Bottom feedback row ===== -->
+  <div class="bottom-row">
+    <div class="fb-line">
+      <svg viewBox="0 0 140 20" width="140" height="20" data-edit="illustration">
+        <defs>
+          <marker id="arrFB" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+            <path d="M 1 1.6 L 8.4 5 L 1 8.4 z" fill="var(--c1, #1e4e79)"/>
+          </marker>
+        </defs>
+        <path d="M 136 4 C 70 4, 70 16, 6 16" fill="none" stroke="var(--c1, #1e4e79)"
+              stroke-width="1.1" stroke-dasharray="3 2.5" marker-end="url(#arrFB)"/>
+      </svg>
+    </div>
+    <div class="fb-chip" data-edit="badge">
+      <i>p</i>(<i>t</i>) → <i>p</i>*(<i>E</i><sub>cap</sub>, <i>p</i><sub>c</sub>) <span style="color:var(--ink-muted,#64748b);">· 反馈回路</span>
+    </div>
+    <div class="fb-line">
+      <svg viewBox="0 0 140 20" width="140" height="20" data-edit="illustration">
+        <defs>
+          <marker id="arrFB2" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+            <path d="M 1 1.6 L 8.4 5 L 1 8.4 z" fill="var(--c1, #1e4e79)"/>
+          </marker>
+        </defs>
+        <path d="M 4 4 C 70 4, 70 16, 134 16" fill="none" stroke="var(--c1, #1e4e79)"
+              stroke-width="1.1" stroke-dasharray="3 2.5" marker-end="url(#arrFB2)"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- ===== Footer caption ===== -->
+  <div class="caption">
+    <span class="dot"></span>
+    <span data-edit="card">图 2　碳交易机制下制造业绿色工艺升级的演化博弈模型机理：碳价信号 → 复制动态 → 政策协同 → 均衡反馈</span>
+  </div>
+
+</div>
+</body>
+</html>

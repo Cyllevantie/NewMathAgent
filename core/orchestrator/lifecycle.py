@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import shutil
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -38,6 +39,52 @@ logger = logging.getLogger(__name__)
 REPAIR_CHURN_ROUNDS = 2
 
 _SEVERITY_WEIGHT = {"blocker": 3, "major": 2, "minor": 1, "advisory": 0}
+
+_U4_FULL_RERUN_INSTRUCTION = (
+    "【用户已触发从第 4 阶段（U4）全量重跑】先前图件、规划与登记记录已清空。严禁 grep 或照搬残留的 paper/sections/*.tex 图号与张数，也严禁沿用历史低密度柱状图或仪表盘卡片脚本。\n"
+    "请严格按最新出版级三层正交工艺，从 MODEL_DESIGN.md 与 results/ 明细数据从零规划并重绘全篇配图：\n"
+    "1) 全篇配图密度、机理图与正文/附录分层：结合 TASK_CONTRACT.json 页数上限（如 25/30 页）规划 10–14 张高密度图（1 张总技术路线图 + 物理/PDE/几何题必配 1–2 张 kind='mechanism' 物理机理示意图 + 8–12 张多联数据/空间/诊断图），按 placement 分为正文主图（main，7–9 张）与附录补充图（appendix，3–5 张），单图全宽 160mm 仅限高密度二维连续场/三维曲面/机理图/空间网络，稀疏单图收窄至 115–135mm 或配对拼图，禁止连续 3 张机械重复同一 panel_spec；\n"
+    "2) 先调用 mcp_pick_figure_template(mode='plan_displays', figure_plan=[...]) 完成全篇图型去重与跨家族均衡（分类对比 ≤25%、折线趋势 ≤40%）、自主选定高对比学术色板与感知均匀色带（parula/viridis/mako/rdbu），并将匹配模板源码预取到 figures/_template_refs/；\n"
+    "3) 仅全篇 1 张总技术路线图（fig_roadmap，kind='first_figure'）调用 mcp_paperdraw_parallel 并行精绘并锁定 figures/house_style.json；物理/几何机理图调用 mcp_paperdraw_parallel(kind='mechanism') 在 Python 机理模板、XeLaTeX/TikZ 与扁平 2D AI 机理图之间自动打分择优；\n"
+    "4) 所有数据图必须先阅读 figures/_template_refs/<chart_id>.py 源码并完整保留其视觉编码，调用 core.figures.plot_utils（自动启用正文同款宋体/Times New Roman 衬线体 + STIX 数学字体；连续场用 contour_field 至少 44 级 + clabel 标注防冲白），严守零图内主标题（禁用 plt.title / fig.suptitle）、去 KPI 胶囊与压断曲线的白框、纯白底细轴、鲜明主色（lighten_hex <= 0.18）、无边框图例与 100% 绑定冻结数据；\n"
+    "5) 每一张图渲染后必须立即调用 mcp_check_figure(title=..., caption=..., placement=..., template_id=...) 完成机械与视觉核验并入账 registry.json（零漏登），全部通过后按正文/附录两段生成 figures/latex_includes.tex 与 reports/U4_DIGEST.json。"
+)
+
+
+def _rmtree_safe(target: Path) -> None:
+    """Remove a directory tree cleanly, using Windows extended-length paths when needed."""
+    resolved = target.resolve()
+    raw = str(resolved)
+    if os.name == "nt" and not raw.startswith("\\\\?\\"):
+        raw = f"\\\\?\\{raw}"
+    shutil.rmtree(raw, ignore_errors=True)
+
+
+def _reset_u4_for_full_rerun(ws: Any) -> int:
+    """Clear stale U4 figures, plans, and registries on an explicit full U4 rerun (`force=True`, no focus scope)."""
+    removed = 0
+    fig_dir = getattr(ws, "figures_dir", None)
+    if fig_dir is not None and Path(fig_dir).is_dir():
+        for entry in list(Path(fig_dir).iterdir()):
+            try:
+                if entry.is_dir():
+                    _rmtree_safe(entry)
+                else:
+                    entry.unlink(missing_ok=True)
+                removed += 1
+            except OSError:
+                logger.warning("Failed to remove stale U4 figure entry: %s", entry, exc_info=True)
+    reports_dir = getattr(ws, "reports_dir", None)
+    if reports_dir is not None:
+        for name in ("FIGURE_PLAN.json", "DISPLAY_PLAN.md", "U4_DIGEST.json"):
+            target = Path(reports_dir) / name
+            if target.is_file():
+                try:
+                    target.unlink(missing_ok=True)
+                    removed += 1
+                except OSError:
+                    logger.warning("Failed to remove stale U4 report: %s", target, exc_info=True)
+    return removed
 
 
 def _issue_weight(issues: Iterable[Any]) -> int:
@@ -212,7 +259,16 @@ class UnitExecution:
                         self._review_log(f"{unit} 输入和阶段产物未变化，跳过生成，重新运行机械检查。")
                 else:
                     hints = ""
-                    if unit == "U2" and not force and not self.scope and cp.status in ("unavailable", "cancelled", "failed"):
+                    if unit == "U4" and not self.scope:
+                        if force:
+                            cleared = _reset_u4_for_full_rerun(self.ws)
+                            self._review_log(
+                                f"已清空先前图件与规划（共清理 {cleared} 项），按最新绘图工艺从零重新规划并重绘全部配图。"
+                            )
+                            hints = _U4_FULL_RERUN_INSTRUCTION
+                        elif not (self.ws.figures_dir / "registry.json").is_file():
+                            hints = _U4_FULL_RERUN_INSTRUCTION
+                    elif unit == "U2" and not force and not self.scope and cp.status in ("unavailable", "cancelled", "failed"):
                         hints = e.judges.legacy_u2_findings()
                     self._produce(hints, include_progress=unit == "U2" and not force and not self.scope)
                 if not recheck:
@@ -376,9 +432,9 @@ class UnitExecution:
             raise RuntimeError("检查未完成：" + ", ".join(gate.requires_action or [self.unit]) + detail)
         return gate
 
-    def _review_log(self, message: str) -> None:
+    def _review_log(self, message: str, **extra: Any) -> None:
         event = "u2_review" if self.unit == "U2" else "stage_review"
-        self.engine._emit(event, {"unit": self.unit, "message": message})
+        self.engine._emit(event, {"unit": self.unit, "message": message, **extra})
 
     def _judge_ticket(self, attempt: int, *, retry_review: bool) -> RepairTicket | None:
         e = self.engine
@@ -470,7 +526,32 @@ class UnitExecution:
             self.result.repair_rounds = attempt
             seen.add(self._progress_hash())
             e.ledger.update(unit, repair_rounds=attempt)
-            self._review_log(f"第 {attempt} 轮定向返修：" + "、".join(i.code for i in ticket.issues[:6]))
+            issue_codes = [i.code for i in ticket.issues[:8]]
+            self._review_log(
+                f"第 {attempt} 轮定向返修：" + "、".join(i.code for i in ticket.issues[:6]),
+                repair_rounds=attempt,
+                issue_count=len(ticket.issues),
+                issue_codes=issue_codes,
+                source_unit=ticket.source_unit,
+                summary=str(ticket.summary or "")[:300],
+            )
+            try:
+                from core.workspace.store import WorkspaceStore
+
+                WorkspaceStore(self.ws).append_chat_event(
+                    {
+                        "role": "system",
+                        "event": "auto_repair_started",
+                        "unit": unit,
+                        "round_index": attempt,
+                        "source_unit": ticket.source_unit,
+                        "issue_count": len(ticket.issues),
+                        "issue_codes": issue_codes,
+                        "summary": str(ticket.summary or "")[:300],
+                    }
+                )
+            except OSError:
+                pass
             self._require(e._run_repair_turn(
                 unit=unit, agent_id=self.agent, ticket=ticket, focus_scope=self.scope, fresh=resume_here,
             ), ticket=ticket)
@@ -596,6 +677,8 @@ class UnitExecution:
                     self.ws.paper_dir / "main.pdf", "U5:layout",
                     "Run mcp_compile_tex and mcp_check_pdf_page for final layout polish. "
                     "Only adjust layout. Do not edit reviewed content, formulas or values. "
+                    "Do not edit _base/macros.tex; for figure cropping or float spacing use "
+                    "\\includegraphics[width=...,trim=...,clip], \\needspace, \\vspace, or \\setlength{\\@fptop}{...}. "
                     "Do not sign formula-review.json. The author checks the final pages after compilation. "
                     "Stop on repeated identical errors. Do not re-audit the paper or package it.",
                 )

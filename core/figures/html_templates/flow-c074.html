@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>图神经网络结构示意图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 698px;
+    height: 677px;
+    display: grid;
+    /* col lines: 0,12,88.5,134,208.5,241,497,500,685,698 */
+    grid-template-columns: 12px 76.5px 45.5px 74.5px 10.5px 22px 98px 158px 3px 185px 13px;
+    /* row lines: 0,11,36,151,177,191,222,232,263,272,296,303,312,344,350,353,384,393,424,433,465,474,505,677 */
+    grid-template-rows: 11px 25px 115px 26px 14px 32px 9px 32px 8px 24px 8px 8px 33px 5px 3px 32px 8px 32px 8px 33px 8px 32px 30px 115px 26px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Times New Roman", Times, serif;
+    color: var(--ink-primary, #1e293b);
+    position: relative;
+  }
+
+  /* gray horizontal band for each layer */
+  .strip {
+    grid-column: 4 / 11;
+    background: var(--c4-soft, #e0e0e0);
+    border-radius: 10px;
+    width: calc(100% + 1px);
+    z-index: 1;
+  }
+  .st1 { grid-row: 6 / 7; }
+  .st2 { grid-row: 8 / 9; }
+  .st3 { grid-row: 10 / 12; }
+  .st4 { grid-row: 13 / 14; }
+  .st5 { grid-row: 16 / 17; }
+  .st6 { grid-row: 18 / 19; }
+  .st7 { grid-row: 20 / 21; }
+  .st8 { grid-row: 22 / 23; }
+
+  /* right-hand layer names */
+  .rlabel {
+    grid-column: 10 / 11;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    line-height: 1;
+    white-space: nowrap;
+    z-index: 1;
+    color: var(--c4-ink, #111111);
+  }
+  .rl1 { grid-row: 6 / 7; transform: translate(3.2px, -0.5px); }
+  .rl2 { grid-row: 8 / 9; transform: translate(3.2px, 0.5px); }
+  .rl3 { grid-row: 10 / 12; transform: translate(4.2px, -0.5px); }
+  .rl4 { grid-row: 13 / 14; transform: translate(3.7px, -1.5px); }
+  .rl5 { grid-row: 16 / 17; transform: translate(2.2px, 0px); }
+  .rl5 .slot { display: inline-block; transform: scaleX(0.87); }
+  .rl6 { grid-row: 18 / 19; transform: translate(2.7px, -2px); }
+  .rl7 { grid-row: 20 / 21; transform: translate(3.7px, -3px); }
+  .rl8 { grid-row: 22 / 23; transform: translate(2.7px, -1.5px); }
+  .rlabel .slot { display: inline; }
+  .rlabel .math { margin-left: 4px; font-size: 19.5px; }
+  .rlabel .math .katex { font-size: 1em; }
+  .rl4 .math { font-size: 16.5px; margin-left: 1px; }
+
+  /* section heading above the right column */
+  .gtitle {
+    grid-area: 4 / 10 / 6 / 11;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.35px;
+    white-space: nowrap;
+    transform: translate(2.5px, -0.5px);
+    z-index: 1;
+  }
+
+  /* Legend box (nested CSS grid) */
+  .legend {
+    grid-area: 2 / 7 / 5 / 9;
+    background: var(--canvas-bg, #ffffff);
+    border: 2.3px solid var(--c4, #2c2c2c);
+    width: calc(100% + 1.5px);
+    height: calc(100% + 0.8px);
+    justify-self: end;
+    transform: translate(1.4px, 0px);
+    display: grid;
+    grid-template-columns: 6px 36px 22px 1fr;
+    grid-template-rows: 35px 42px 42px 43px;
+    z-index: 1;
+  }
+  .lg-title {
+    grid-area: 1 / 1 / 2 / 5;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 21px; font-weight: 700; line-height: 1;
+    transform: translate(2px, 0px);
+  }
+  .lg-dot {
+    justify-self: center;
+    align-self: center;
+    width: 35px;
+    height: 35px;
+    border-radius: 50%;
+    border: 2px solid var(--c4, #2b2b2b);
+  }
+  .lg-dot.data {
+    grid-area: 2 / 2 / 3 / 3;
+    background: radial-gradient(circle 25px at 42% 40%, var(--c1-soft, #F9E6EE) 0%, var(--c1-soft, #F6D2E0) 12%, var(--c1-tint, #EFB3CA) 24%, var(--c1-tint, #E58FAB) 38%, var(--c1, #DC7B9B) 48%, var(--c1, #D06A8E) 58%, var(--c1, #C25C82) 68%, var(--c1, #B0406E) 80%, var(--c1, #962A52) 92%, var(--c1, #822049) 100%);
+    transform: translate(-1.2px, 1px);
+  }
+  .lg-dot.latent {
+    grid-area: 3 / 2 / 4 / 3;
+    background: radial-gradient(circle 25px at 42% 40%, var(--c4-soft, #fafafa) 0%, var(--c4-soft, #f0f0f0) 10%, var(--c4-tint, #dcdcdc) 25%, var(--c4-tint, #bebebe) 38%, var(--c4, #adadad) 47%, var(--c4, #a1a1a1) 55%, var(--c4, #939393) 64%, var(--c4, #858585) 71%, var(--c4, #787878) 80%, var(--c4-ink, #606060) 93%, var(--c4-ink, #555555) 100%);
+    transform: translate(-1.2px, 1px);
+  }
+  .lg-sq {
+    grid-area: 4 / 2 / 5 / 3;
+    justify-self: center;
+    align-self: center;
+    width: 27px;
+    height: 22px;
+    background: var(--c4-ink, #000000);
+    transform: translate(-2.2px, -0.5px);
+  }
+  .lg-text {
+    grid-area: auto / 4 / auto / 5;
+    display: flex;
+    align-items: center;
+    font-size: 19px;
+    line-height: 1;
+    white-space: nowrap;
+    justify-self: start;
+  }
+  .lt1 { grid-row: 2 / 3; font-size: 19.6px; transform: translateY(-2px); }
+  .lt2 { grid-row: 3 / 4; font-size: 19.6px; transform: translateY(0px); }
+  .lt3 { grid-row: 4 / 5; transform: translate(-1px, -4px); }
+
+  /* Input state 3x3 latent-vector box */
+  .io-in {
+    grid-area: 3 / 3 / 4 / 5;
+    border: 2px solid var(--c1, #777777);
+    background: var(--c1-soft, #ffffff);
+    width: calc(100% + 2.5px);
+    height: calc(100% + 1.5px);
+    justify-self: start;
+    transform: translate(-0.5px, 0px);
+    display: grid;
+    grid-template-columns: 5px 26px 11.7px 26px 12px 26px 9.7px;
+    grid-template-rows: 5.2px 26px 9px 26px 8px 26px 11.2px;
+    z-index: 1;
+  }
+  /* Output state 3x3 latent-vector box */
+  .io-out {
+    grid-area: 24 / 6 / 25 / 8;
+    border: 1.6px solid var(--c4, #222222);
+    background: var(--c4-soft, #ffffff);
+    display: grid;
+    grid-template-columns: 4.2px 26px 11.8px 26px 11.8px 26px 11.2px;
+    width: calc(100% + 1.6px);
+    justify-self: start;
+    transform: translate(-1.3px, 1.2px);
+    grid-template-rows: 5.5px 26px 8.5px 26px 8px 26px 12px;
+    z-index: 1;
+  }
+  .gsph {
+    width: 25px;
+    height: 25px;
+    border-radius: 50%;
+    border: 1.7px solid var(--c4, #4f4f4f);
+    background: radial-gradient(circle 18px at 42% 40%, var(--c4-soft, #fafafa) 0%, var(--c4-soft, #f0f0f0) 10%, var(--c4-tint, #dcdcdc) 25%, var(--c4-tint, #bebebe) 38%, var(--c4, #adadad) 47%, var(--c4, #a1a1a1) 55%, var(--c4, #939393) 64%, var(--c4, #828282) 71%, var(--c4, #707070) 80%, var(--c4-ink, #5a5a5a) 93%, var(--c4-ink, #4a4a4a) 100%);
+    justify-self: center;
+    align-self: center;
+    transform: translate(0.9px, 0.5px);
+  }
+  .io-out .gsph { width: 25px; height: 25px; }
+
+  /* free text labels on the left */
+  .input-state {
+    grid-area: 4 / 2 / 7 / 4;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; line-height: 1; white-space: nowrap;
+    transform: translate(2px, -2.5px);
+    z-index: 1;
+  }
+  .enc {
+    grid-area: 11 / 1 / 16 / 4;
+    position: relative;
+    z-index: 1;
+    font-size: 20px;
+    line-height: 1;
+  }
+  .enc .enc1 { position: absolute; left: 52.7px; top: 13.3px; transform: translate(-50%, -50%); white-space: nowrap; }
+  .enc .enc2 { position: absolute; left: 51.7px; top: 40.8px; transform: translate(-50%, -50%); white-space: nowrap; }
+
+  .wires { position: absolute; left: 0; top: 0; width: 698px; height: 677px; pointer-events: none; z-index: 2; }
+
+  /* semantic palette bindings */
+  .gtitle { color: var(--c4-ink, #1e293b); }
+  .lg-title { color: var(--c4-ink, #1e293b); }
+  .lg-text { color: var(--ink-primary, #1e293b); }
+  .input-state { color: var(--c1-ink, #1e293b); }
+  .enc { color: var(--c1-ink, #1e293b); }
+  .rlabel { color: var(--c4-ink, #1e293b); }
+  .strip { background: var(--c4-soft, #e0e0e0); }
+  .legend { border-color: var(--c4, #2c2c2c); }
+  .lg-dot { border-color: var(--c4, #2b2b2b); }
+  .lg-sq { background: var(--c4-ink, #000000); }
+  .io-in { border-color: var(--c1, #777777); background: var(--c1-soft, #ffffff); }
+  .io-out { border-color: var(--c4, #222222); background: var(--c4-soft, #ffffff); }
+  .gsph { border-color: var(--c4, #4f4f4f); }
+
+  /* semantic palette bindings */
+  .strip { background: var(--c4-soft, #e0e0e0); }
+.rlabel { color: var(--c4-ink, #1e293b); }
+.gtitle { color: var(--c4-ink, #1e293b); }
+.legend { border-color: var(--c4, #2c2c2c); }
+.lg-title { color: var(--c4-ink, #1e293b); }
+.lg-dot { border-color: var(--c4, #2b2b2b); }
+.lg-sq { background: var(--c4-ink, #000000); }
+.io-in { border-color: var(--c1, #777777); background: var(--c1-soft, #ffffff); }
+.io-out { border-color: var(--c4, #222222); background: var(--c4-soft, #ffffff); }
+.gsph { border-color: var(--c4, #4f4f4f); }
+.input-state, .enc { color: var(--c1-ink, #1e293b); }
+.lg-text { color: var(--ink-primary, #1e293b); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00215" data-source-fig="fig_00215" data-width="698" data-height="677" data-category="flowchart">
+
+  <!-- ===== 8 gray layer bands ===== -->
+  <div class="strip st1"></div>
+  <div class="strip st2"></div>
+  <div class="strip st3"></div>
+  <div class="strip st4"></div>
+  <div class="strip st5"></div>
+  <div class="strip st6"></div>
+  <div class="strip st7"></div>
+  <div class="strip st8"></div>
+
+  <!-- ===== right-hand layer labels ===== -->
+  <div class="rlabel rl1" data-slot="s01"><span class="slot" spellcheck="false">Nodes</span></div>
+  <div class="rlabel rl2" data-slot="s02"><span class="slot" spellcheck="false">Pairs of nodes</span></div>
+  <div class="rlabel rl3" data-slot="s03"><span class="slot" spellcheck="false">Edge model</span><span class="math">\(\left(\phi^{e}\right)\)</span></div>
+  <div class="rlabel rl4" data-slot="s04"><span class="slot" spellcheck="false">Messages</span><span class="math">\(\left(\mathbf{e}'_{k}\right)\)</span></div>
+  <div class="rlabel rl5" data-slot="s05"><span class="slot" spellcheck="false">Pool</span></div>
+  <div class="rlabel rl6" data-slot="s06"><span class="slot" spellcheck="false">Concatenate with node</span></div>
+  <div class="rlabel rl7" data-slot="s07"><span class="slot" spellcheck="false">Node model</span><span class="math">\(\left(\phi^{v}\right)\)</span></div>
+  <div class="rlabel rl8" data-slot="s08"><span class="slot" spellcheck="false">Updated nodes</span></div>
+
+  <div class="gtitle" data-slot="s09"><span class="slot" spellcheck="false">Graph Network</span></div>
+
+  <!-- ===== Legend ===== -->
+  <div class="legend">
+    <div class="lg-title" data-slot="s10"><span class="slot" spellcheck="false">Legend</span></div>
+    <div class="lg-dot data"></div>
+    <div class="lg-text lt1" data-slot="s11"><span class="slot" spellcheck="false">Data Vector</span></div>
+    <div class="lg-dot latent"></div>
+    <div class="lg-text lt2" data-slot="s12"><span class="slot" spellcheck="false">Latent Vector</span></div>
+    <div class="lg-sq"></div>
+    <div class="lg-text lt3" data-slot="s13"><span class="slot" spellcheck="false">Neural Network (MLP)</span></div>
+  </div>
+
+  <!-- ===== Input state 3x3 latent grid ===== -->
+  <div class="io-in">
+    <div class="gsph" style="grid-area: 2 / 2;"></div><div class="gsph" style="grid-area: 2 / 4;"></div><div class="gsph" style="grid-area: 2 / 6;"></div>
+    <div class="gsph" style="grid-area: 4 / 2;"></div><div class="gsph" style="grid-area: 4 / 4;"></div><div class="gsph" style="grid-area: 4 / 6;"></div>
+    <div class="gsph" style="grid-area: 6 / 2;"></div><div class="gsph" style="grid-area: 6 / 4;"></div><div class="gsph" style="grid-area: 6 / 6;"></div>
+  </div>
+  <div class="input-state" data-slot="s14"><span class="slot" spellcheck="false">Input state</span></div>
+
+  <div class="enc">
+    <div class="enc1" data-slot="s15"><span class="slot" spellcheck="false">Encourage</span></div>
+    <div class="enc2" data-slot="s16"><span class="slot" spellcheck="false">sparsity</span></div>
+  </div>
+
+  <!-- ===== Output state 3x3 latent grid ===== -->
+  <div class="io-out">
+    <div class="gsph" style="grid-area: 2 / 2;"></div><div class="gsph" style="grid-area: 2 / 4;"></div><div class="gsph" style="grid-area: 2 / 6;"></div>
+    <div class="gsph" style="grid-area: 4 / 2;"></div><div class="gsph" style="grid-area: 4 / 4;"></div><div class="gsph" style="grid-area: 4 / 6;"></div>
+    <div class="gsph" style="grid-area: 6 / 2;"></div><div class="gsph" style="grid-area: 6 / 4;"></div><div class="gsph" style="grid-area: 6 / 6;"></div>
+  </div>
+
+  <!-- ===== SVG illustration layer ===== -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 698 677" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="gPink" cx="0.42" cy="0.40" r="0.72" fx="0.35" fy="0.36"><stop offset="0" stop-color="var(--c1-soft, #F9E6EE)"/><stop offset="0.12" stop-color="var(--c1-soft, #F6D2E0)"/><stop offset="0.24" stop-color="var(--c1-tint, #EFB3CA)"/><stop offset="0.38" stop-color="var(--c1-tint, #E58FAB)"/><stop offset="0.48" stop-color="var(--c1, #DC7B9B)"/><stop offset="0.58" stop-color="var(--c1, #D06A8E)"/><stop offset="0.68" stop-color="var(--c1, #C25C82)"/><stop offset="0.80" stop-color="var(--c1, #B0406E)"/><stop offset="0.92" stop-color="var(--c1, #962A52)"/><stop offset="1" stop-color="var(--c1, #822049)"/></radialGradient>
+      <radialGradient id="gTeal" cx="0.42" cy="0.40" r="0.72" fx="0.35" fy="0.36"><stop offset="0" stop-color="var(--c3-soft, #E2F8F3)"/><stop offset="0.12" stop-color="var(--c3-soft, #CDF3E9)"/><stop offset="0.26" stop-color="var(--c3-tint, #B4EBDE)"/><stop offset="0.42" stop-color="var(--c3, #90D9C6)"/><stop offset="0.56" stop-color="var(--c3, #70C4AE)"/><stop offset="0.68" stop-color="var(--c3, #54AB94)"/><stop offset="0.82" stop-color="var(--c3, #3F917D)"/><stop offset="0.94" stop-color="var(--c3, #36806F)"/><stop offset="1" stop-color="var(--c3, #2F7365)"/></radialGradient>
+      <radialGradient id="gPurple" cx="0.42" cy="0.40" r="0.72" fx="0.35" fy="0.36"><stop offset="0" stop-color="var(--c2-soft, #E4E6FA)"/><stop offset="0.12" stop-color="var(--c2-soft, #D6D9F4)"/><stop offset="0.26" stop-color="var(--c2-tint, #BFC2EA)"/><stop offset="0.40" stop-color="var(--c2-tint, #A5A7D8)"/><stop offset="0.52" stop-color="var(--c2, #8686BF)"/><stop offset="0.64" stop-color="var(--c2, #6865A0)"/><stop offset="0.78" stop-color="var(--c2, #4F4C84)"/><stop offset="0.90" stop-color="var(--c2, #403D72)"/><stop offset="1" stop-color="var(--c2, #383565)"/></radialGradient>
+      <radialGradient id="gGray" cx="0.42" cy="0.40" r="0.72" fx="0.35" fy="0.36"><stop offset="0" stop-color="var(--c4-soft, #fafafa)"/><stop offset="0.10" stop-color="var(--c4-soft, #f0f0f0)"/><stop offset="0.25" stop-color="var(--c4-tint, #dcdcdc)"/><stop offset="0.38" stop-color="var(--c4-tint, #bebebe)"/><stop offset="0.47" stop-color="var(--c4, #adadad)"/><stop offset="0.55" stop-color="var(--c4, #a1a1a1)"/><stop offset="0.64" stop-color="var(--c4, #939393)"/><stop offset="0.71" stop-color="var(--c4, #858585)"/><stop offset="0.80" stop-color="var(--c4, #787878)"/><stop offset="0.93" stop-color="var(--c4-ink, #606060)"/><stop offset="1" stop-color="var(--c4-ink, #555555)"/></radialGradient>
+      <radialGradient id="gRed" cx="0.42" cy="0.40" r="0.72" fx="0.35" fy="0.36"><stop offset="0" stop-color="var(--c1-soft, #a08c95)"/><stop offset="0.12" stop-color="var(--c1, #94767F)"/><stop offset="0.30" stop-color="var(--c1, #87606D)"/><stop offset="0.52" stop-color="var(--c1, #784453)"/><stop offset="0.72" stop-color="var(--c1, #6A3143)"/><stop offset="0.88" stop-color="var(--c1-ink, #5B2637)"/><stop offset="1" stop-color="var(--c1-ink, #4B1F2E)"/></radialGradient>
+      <radialGradient id="gGreen" cx="0.42" cy="0.40" r="0.72" fx="0.35" fy="0.36"><stop offset="0" stop-color="var(--c3-soft, #83958f)"/><stop offset="0.12" stop-color="var(--c3-soft, #7a8e86)"/><stop offset="0.30" stop-color="var(--c3-tint, #6a8379)"/><stop offset="0.52" stop-color="var(--c3, #567A6D)"/><stop offset="0.72" stop-color="var(--c3, #456B5D)"/><stop offset="0.88" stop-color="var(--c3-ink, #395C4F)"/><stop offset="1" stop-color="var(--c3-ink, #315045)"/></radialGradient>
+      <radialGradient id="gDPurple" cx="0.42" cy="0.40" r="0.72" fx="0.35" fy="0.36"><stop offset="0" stop-color="var(--c2-soft, #828090)"/><stop offset="0.12" stop-color="var(--c2-soft, #767486)"/><stop offset="0.30" stop-color="var(--c2-tint, #676479)"/><stop offset="0.52" stop-color="var(--c2, #55526A)"/><stop offset="0.72" stop-color="var(--c2, #454258)"/><stop offset="0.88" stop-color="var(--c2-ink, #393649)"/><stop offset="1" stop-color="var(--c4-ink, #302e40)"/></radialGradient>
+      <marker id="ah2" viewBox="0 0 7 6" markerWidth="7" markerHeight="6" refX="6.6" refY="3" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+        <path d="M0 0 L7 3 L0 6 Z" fill="var(--c2, #222222)"/>
+      </marker>
+      <marker id="ah3" viewBox="0 0 9 8" markerWidth="9" markerHeight="8" refX="8.5" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+        <path d="M0 0 L9 4 L0 8 Z" fill="var(--c2, #222222)"/>
+      </marker>
+    </defs>
+
+    <!-- ============ graph connector lines (under spheres & squares) ============ -->
+    <g fill="none" stroke="var(--c2, #222222)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <!-- input grid -> top node -->
+      <path d="M148.3 151 L168 210.2"/>
+      <!-- fan from top node to the 6 node pairs -->
+      <path d="M176 212 V231"/>
+      <path d="M180 207 L206 233"/>
+      <path d="M181 207 L244.3 235.1"/>
+      <path d="M185 207 L279.8 237.1"/>
+      <path d="M186.3 207 L320.5 237.5"/>
+      <path d="M188 207 L359 238.2"/>
+      <!-- pairs -> edge squares -> messages -->
+      <path d="M176.5 260 V302 M216.5 260 V302 M259.5 260 V302 M299 260 V302 M342.5 260 V302 M382.5 260 V302"/>
+      <path d="M176.5 299 V310 M216.5 299 V310 M259.5 299 V310 M299 299 V310 M342.5 299 V310 M382.5 299 V310"/>
+      <!-- message pairs -> pool (+) boxes -->
+      <path d="M175.5 326.5 L192 356.5 M215.5 326.5 L200.5 356.5"/>
+      <path d="M260.5 326.5 L275 356.5 M298.5 326.5 L283.5 356.5"/>
+      <path d="M341.5 326.5 L358 356.5 M383 326.5 L366.5 356.5"/>
+      <!-- pool boxes -> concatenated latent spheres -->
+      <path d="M196.5 381 V392 M279.5 381 V392 M362.5 381 V392"/>
+      <!-- concatenate -> node-model squares -->
+      <path d="M196.5 425 V440 M279.5 425 V440 M362.5 425 V440"/>
+      <path d="M156 408.5 L197.5 439.5 M235 408.5 L280.5 439.5 M317 408.5 L363.5 439.5"/>
+      <!-- node-model squares -> updated nodes -->
+      <path d="M196.5 459 V472 M279.5 459 V472 M362.5 459 V472"/>
+      <!-- updated nodes -> output grid -->
+      <path d="M196.5 489 L279.5 536 M279.5 489.5 V536 M362.5 489.5 L279.5 536"/>
+    </g>
+
+    <!-- ============ black MLP squares ============ -->
+    <g fill="var(--c4-ink, #000000)">
+      <!-- edge model squares -->
+      <rect x="163" y="279" width="28" height="21.5"/>
+      <rect x="203" y="279" width="28" height="21.5"/>
+      <rect x="246" y="279" width="28" height="21.5"/>
+      <rect x="286" y="279" width="27.5" height="21.5"/>
+      <rect x="329" y="279" width="28" height="21.5"/>
+      <rect x="369" y="279" width="27.5" height="21.5"/>
+      <!-- node model squares -->
+      <rect x="183" y="439" width="28" height="20.5"/>
+      <rect x="266" y="439" width="27.5" height="20.5"/>
+      <rect x="349" y="439" width="27.5" height="20.5"/>
+    </g>
+
+    <!-- ============ pool (+) rounded boxes ============ -->
+    <g fill="none" stroke="var(--c2, #222222)" stroke-width="2.6">
+      <rect x="187" y="357" width="19.5" height="25" rx="4.2"/>
+      <rect x="270" y="357" width="19.5" height="25" rx="4.2"/>
+      <rect x="353" y="357" width="19.5" height="25" rx="4.2"/>
+      <path d="M191.5 369.5 H201.5 M196.5 363.5 V375.5"/>
+      <path d="M274.5 369.5 H284.5 M279.5 363.5 V375.5"/>
+      <path d="M357.5 369.5 H367.5 M362.5 363.5 V375.5"/>
+    </g>
+
+    <!-- ============ top node (stack of 3 latent/data spheres) ============ -->
+    <circle cx="176" cy="204.5" r="16.2" fill="url(#gPink)" stroke="var(--c2, #2b2b2b)" stroke-width="1.9"/>
+    <circle cx="180.5" cy="202" r="16.2" fill="url(#gTeal)" stroke="var(--c2, #2b2b2b)" stroke-width="1.9"/>
+    <circle cx="184.5" cy="199.5" r="16.4" fill="url(#gPurple)" stroke="var(--c2, #2b2b2b)" stroke-width="1.9"/>
+
+    <!-- ============ pairs of nodes (6 pairs of overlapping spheres; back sphere offset -4,+2.2) ============ -->
+    <g stroke-width="2.1">
+      <circle cx="171.4" cy="249.4" r="16.2" fill="url(#gTeal)" stroke="var(--c2, #2b2b2b)"/>
+      <circle cx="175.4" cy="247.2" r="16.2" fill="url(#gPink)" stroke="var(--c2, #2b2b2b)"/>
+      <circle cx="211.1" cy="249.4" r="16.2" fill="url(#gPurple)" stroke="var(--c2, #2b2b2b)"/>
+      <circle cx="215.1" cy="247.2" r="16.2" fill="url(#gPink)" stroke="var(--c2, #2b2b2b)"/>
+      <circle cx="254.5" cy="249.6" r="16.2" fill="url(#gPurple)" stroke="var(--c2, #2b2b2b)"/>
+      <circle cx="258.5" cy="247.4" r="16.2" fill="url(#gTeal)" stroke="var(--c2, #2b2b2b)"/>
+      <circle cx="294.4" cy="249.6" r="16.2" fill="url(#gPink)" stroke="var(--c2, #2b2b2b)"/>
+      <circle cx="298.4" cy="247.4" r="16.2" fill="url(#gTeal)" stroke="var(--c2, #2b2b2b)"/>
+      <circle cx="336.5" cy="249.2" r="16.2" fill="url(#gPink)" stroke="var(--c2, #2b2b2b)"/>
+      <circle cx="340.5" cy="247" r="16.2" fill="url(#gPurple)" stroke="var(--c2, #2b2b2b)"/>
+      <circle cx="376" cy="248.9" r="16.2" fill="url(#gTeal)" stroke="var(--c2, #2b2b2b)"/>
+      <circle cx="380" cy="246.7" r="16.2" fill="url(#gPurple)" stroke="var(--c2, #2b2b2b)"/>
+    </g>
+
+    <!-- ============ messages (6 gray latent spheres) ============ -->
+    <g fill="url(#gGray)" stroke="var(--c4, #3f3f3f)" stroke-width="2">
+      <circle cx="175.5" cy="326.5" r="16.2"/>
+      <circle cx="215.5" cy="326.5" r="16.2"/>
+      <circle cx="260.5" cy="326.5" r="16.2"/>
+      <circle cx="298.5" cy="326.5" r="16.2"/>
+      <circle cx="341.5" cy="326.5" r="16.2"/>
+      <circle cx="383" cy="326.5" r="16.2"/>
+    </g>
+
+    <!-- ============ concatenated nodes (data spheres + gray latent spheres) ============ -->
+    <g stroke-width="2">
+      <circle cx="156" cy="408.5" r="16" fill="url(#gPink)" stroke="var(--c2, #2b2b2b)"/>
+      <circle cx="196.5" cy="408.5" r="16" fill="url(#gGray)" stroke="var(--c4, #3f3f3f)"/>
+      <circle cx="239" cy="408.5" r="16" fill="url(#gTeal)" stroke="var(--c2, #2b2b2b)"/>
+      <circle cx="279.5" cy="408.5" r="16" fill="url(#gGray)" stroke="var(--c4, #3f3f3f)"/>
+      <circle cx="320" cy="408.5" r="16" fill="url(#gPurple)" stroke="var(--c2, #2b2b2b)"/>
+      <circle cx="362.5" cy="408.5" r="16" fill="url(#gGray)" stroke="var(--c4, #3f3f3f)"/>
+    </g>
+
+    <!-- ============ updated nodes (3 dark spheres) ============ -->
+    <g stroke="var(--c1-ink, #241f21)" stroke-width="2">
+      <circle cx="196.5" cy="489" r="16" fill="url(#gRed)"/>
+      <circle cx="279.5" cy="489.5" r="16" fill="url(#gGreen)"/>
+      <circle cx="362.5" cy="489.5" r="16" fill="url(#gDPurple)"/>
+    </g>
+
+    <!-- ============ dashed message-passing paths + large arrow ============ -->
+    <g fill="none" stroke="var(--c3-ink, #111111)" stroke-width="2.1" stroke-linecap="butt" stroke-linejoin="round">
+      <path d="M396.5 296 H404 C416 296 424 301 426.5 314 C428.5 326 429.5 340 429.5 360 V 495 C 429.5 512 431 528 435 542 C 438 551 442 557 446 559" stroke-dasharray="5 5.5"/>
+      <path d="M377 451.5 H408 C417 451.5 424 454 427.5 461" stroke-dasharray="5 5.5"/>
+    </g>
+    <polygon points="449.5,563 436,556.5 446,549.5" fill="var(--c3-ink, #111111)"/>
+
+    <!-- ============ Encourage sparsity dashed arrow ============ -->
+    <line x1="100.5" y1="328.5" x2="128.5" y2="328.5" stroke="var(--c1-ink, #111111)" stroke-width="2.1" stroke-dasharray="5 5"/>
+    <polygon points="140.5,328.5 130.5,320 130.5,337" fill="var(--c1-ink, #111111)"/>
+
+    <!-- ============ bottom-right mini graph inset ============ -->
+    <g fill="none">
+      <rect x="504.5" y="522" width="112" height="31" stroke="var(--c2, #A9B4BD)" stroke-width="1.3" stroke-dasharray="4 3.6"/>
+      <rect x="478.5" y="578.5" width="160" height="33.8" stroke="var(--c3, #a2a7ac)" stroke-width="1.4" stroke-dasharray="4 3.6"/>
+      <rect x="535.5" y="637.5" width="49" height="28.5" stroke="var(--c4-tint, #c4c4c4)" stroke-width="1.3" stroke-dasharray="4 4"/>
+    </g>
+    <g fill="var(--c2-soft, #C9E6FF)">
+      <circle cx="523" cy="537" r="11.8"/>
+      <circle cx="560.5" cy="537" r="11.8"/>
+      <circle cx="593" cy="537" r="11.8"/>
+    </g>
+    <g fill="var(--c2-tint, #9DCBF8)">
+      <circle cx="495.6" cy="595.3" r="12.4"/>
+      <circle cx="528" cy="595.5" r="12.4"/>
+      <circle cx="558.2" cy="595.5" r="12.4"/>
+      <circle cx="590.9" cy="595.4" r="12.4"/>
+      <circle cx="620.8" cy="595.5" r="12.4"/>
+    </g>
+    <circle cx="560" cy="652" r="11.4" fill="var(--c2-soft, #CECBFD)"/>
+    <g fill="none" stroke="var(--c4-ink, #555555)" stroke-width="1.15" stroke-linecap="round">
+      <!-- fully connected 3 x 5 bipartite edges with arrowheads at the middle blue nodes -->
+      <path d="M523 549 L495.6 584.3" marker-end="url(#ah2)"/><path d="M523 549 L528 584.3" marker-end="url(#ah2)"/><path d="M523 549 L558.2 584.3" marker-end="url(#ah2)"/><path d="M523 549 L590.9 584.3" marker-end="url(#ah2)"/><path d="M523 549 L620.8 584.3" marker-end="url(#ah2)"/>
+      <path d="M560.5 549 L495.6 584.3" marker-end="url(#ah2)"/><path d="M560.5 549 L528 584.3" marker-end="url(#ah2)"/><path d="M560.5 549 L558.2 584.3" marker-end="url(#ah2)"/><path d="M560.5 549 L590.9 584.3" marker-end="url(#ah2)"/><path d="M560.5 549 L620.8 584.3" marker-end="url(#ah2)"/>
+      <path d="M593 549 L495.6 584.3" marker-end="url(#ah2)"/><path d="M593 549 L528 584.3" marker-end="url(#ah2)"/><path d="M593 549 L558.2 584.3" marker-end="url(#ah2)"/><path d="M593 549 L590.9 584.3" marker-end="url(#ah2)"/><path d="M593 549 L620.8 584.3" marker-end="url(#ah2)"/>
+      <!-- 5 edges converging on the bottom purple node -->
+      <path d="M496 607.4 L560.5 640.5" marker-end="url(#ah3)"/>
+      <path d="M528.2 607.6 L560.5 640.5" marker-end="url(#ah3)"/>
+      <path d="M558.3 607.6 L560.5 640.5" marker-end="url(#ah3)"/>
+      <path d="M591 607.5 L560.5 640.5" marker-end="url(#ah3)"/>
+      <path d="M621 607.6 L560.5 640.5" marker-end="url(#ah3)"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

@@ -81,6 +81,7 @@ READ_ONLY_PROMPT = (
 )
 
 _U2_SCHEMA = (
+    "Status rule: if any issue has severity blocker or major, status MUST be FAIL (never PASS or ADVISORY).\n"
     "Return strict JSON: {\"status\": \"PASS|FAIL|ADVISORY|UNVERIFIED\", "
     "\"summary\": \"...\", \"issues\": [{\"code\": \"...\", \"location\": \"...\", "
     "\"severity\": \"blocker|major|minor|advisory\", \"description\": \"...\", \"suggestion\": \"...\"}]}"
@@ -314,6 +315,28 @@ class IndependentJudgeRunner:
         self._on_process_start = on_process_start
         self._on_process_exit = on_process_exit
 
+    def _lower_retry_effort(self, unit: UnitId, role_key: str) -> str:
+        """Pick an actually lower effort level for empty-reply retries, including binary disabled/enabled models."""
+        short_role = role_key.split(":", 1)[1] if ":" in role_key else role_key
+        base = resolve_unit_route(
+            self.profile,
+            unit,
+            role=short_role,
+            engine_mode=self.runner.engine_mode if self.runner is not None else "custom",
+            shadow_dir=str(self.ws.compact_shadow_dir),
+            pin_anchors_file=str(self.ws.pin_anchors_json),
+            builtin_path=self.app_paths.builtin_provider_config,
+        )
+        levels = [str(v).strip().lower() for v in base.capabilities.supported_levels]
+        current = str(base.effort.effective or "").strip().lower()
+        if "low" in levels and current != "low":
+            return "low"
+        if "disabled" in levels and current != "disabled":
+            return "disabled"
+        if "none" in levels and current != "none":
+            return "none"
+        return "low"
+
     def _run_readonly_track(
         self,
         *,
@@ -492,37 +515,85 @@ class IndependentJudgeRunner:
             # resident memory, so three concurrent judges can push a 16 GB host into swap.
             for name, prompt in pending:
                 by_track[name] = run_track(name, prompt)
-            # A single failed, read-only request can be retried without replaying other
-            # reviewers. Do not fan out more calls on a provider-wide outage or delay a repair.
+            # Retry malformed/self-contradictory verdicts across U2/U3/U5 (even if multiple tracks
+            # hit _CONFLICT in the same round). For P1-38, allow a single-track non-outage
+            # request failure or unparseable verdict to retry once even when another track already
+            # returned verified_failure, while keeping provider-wide 429/5xx/multi-track outages
+            # capped so we do not amplify an outage.
             failed = [(name, prompt) for name, prompt in pending if by_track[name][0] == "unavailable"]
-            if (len(failed) == 1 and not interrupted.is_set()
-                    and not any(row[0] == "verified_failure" for row in by_track.values())):
-                name, prompt = failed[0]
-                _, issues, message = by_track[name]
-                request_failure = (message == "Model request failed." and len(issues) == 1
-                                   and issues[0].code == f"{name}_runtime_error")
-                retry_format = review_format_problem(name, issues, message) if unit == "U2" else ""
-                if (request_failure or retry_format) and not (self.cancel_event and self.cancel_event.is_set()):
-                    if retry_format:
-                        prompt += (
-                            "\nRecheck this track only. Return one valid JSON object with no surrounding "
-                            "text or fences. Escape quotes inside strings or use Chinese quotation marks. "
-                            "Confirmed major or blocker findings require FAIL with locations and suggestions. "
-                            "Use UNVERIFIED if evidence is insufficient. Do not omit a finding to obtain PASS."
-                        )
-                        locations = [f"{i.code} at {i.location}" for i in issues
-                                     if i.location and i.severity in ("major", "blocker")]
-                        if locations:
-                            prompt += "\nIndependently resolve the previous conflicting findings: " + ", ".join(locations)[:600]
+            if failed and not interrupted.is_set() and not (self.cancel_event and self.cancel_event.is_set()):
+                has_verified_failure = any(row[0] == "verified_failure" for row in by_track.values())
+                outage_markers = (
+                    "429", "500", "502", "503", "504",
+                    "rate limit", "ratelimit", "too many requests",
+                    "quota", "entitlement", "overloaded", "service unavailable",
+                    "bad gateway", "gateway timeout", "providerbusinesserror",
+                )
+
+                def _is_provider_outage_text(text: str) -> bool:
+                    low = (text or "").lower()
+                    return any(m in low for m in outage_markers)
+
+                request_failures: list[tuple[str, str]] = []
+                format_failures: list[tuple[str, str, str]] = []
+                runtime_error_tracks = 0
+                for name, prompt in failed:
+                    _, issues, message = by_track[name]
+                    is_runtime = len(issues) == 1 and issues[0].code == f"{name}_runtime_error"
+                    if is_runtime:
+                        runtime_error_tracks += 1
+                    is_req_fail = (
+                        is_runtime
+                        and (message == "Model request failed." or "empty reply" in (message or "").lower())
+                        and not _is_provider_outage_text(message)
+                        and not _is_provider_outage_text(issues[0].description)
+                    )
+                    is_unparseable = (
+                        len(issues) == 1 and issues[0].code == f"{name}_unparseable_verdict"
+                    )
+                    retry_fmt = review_format_problem(name, issues, message) if unit in ("U2", "U3", "U5") else ""
+                    if is_req_fail:
+                        request_failures.append((name, prompt))
+                    elif retry_fmt and (not has_verified_failure or is_unparseable):
+                        format_failures.append((name, prompt, retry_fmt))
+
+                for name, prompt, retry_fmt in format_failures:
+                    if self.cancel_event and self.cancel_event.is_set():
+                        break
+                    _, issues, _ = by_track[name]
+                    retry_prompt = prompt + (
+                        "\nRecheck this track only. Return one valid JSON object with no surrounding "
+                        "text or fences. Escape quotes inside strings or use Chinese quotation marks. "
+                        "Confirmed major or blocker findings require FAIL with locations and suggestions. "
+                        "Use UNVERIFIED if evidence is insufficient. Do not omit a finding to obtain PASS."
+                    )
+                    locations = [f"{i.code} at {i.location}" for i in issues
+                                 if i.location and i.severity in ("major", "blocker")]
+                    if locations:
+                        retry_prompt += "\nIndependently resolve the previous conflicting findings: " + ", ".join(locations)[:600]
                     if self._on_progress:
-                        note = retry_format or ("降低推理强度后重试该评审轨" if request_failure else "")
-                        self._on_progress(unit, role_key, name, ParsedStreamEvent("judge_retry", "judge", text=note))
-                    if not (self.cancel_event or threading.Event()).wait(2 if request_failure else 0):
-                        # A stream that spent its whole output budget on reasoning returns an
-                        # empty reply. Retrying at a lower effort leaves room for the verdict.
-                        by_track[name] = run_track(
-                            name, prompt, effort_override="low" if request_failure else "",
+                        self._on_progress(unit, role_key, name, ParsedStreamEvent("judge_retry", "judge", text=retry_fmt))
+                    by_track[name] = run_track(name, retry_prompt)
+
+                if (
+                    len(request_failures) == 1
+                    and runtime_error_tracks == 1
+                    and not (self.cancel_event and self.cancel_event.is_set())
+                ):
+                    name, prompt = request_failures[0]
+                    retry_effort = self._lower_retry_effort(unit, role_key)
+                    if self._on_progress:
+                        note = (
+                            "关闭思考模式后重试该评审轨"
+                            if retry_effort in ("disabled", "none")
+                            else "降低推理强度后重试该评审轨"
                         )
+                        self._on_progress(unit, role_key, name, ParsedStreamEvent("judge_retry", "judge", text=note))
+                    if not (self.cancel_event or threading.Event()).wait(2):
+                        # A stream that spent its whole output budget on reasoning returns an
+                        # empty reply. Retrying at a lower effort (or disabled on binary-thinking
+                        # models) leaves room for the verdict.
+                        by_track[name] = run_track(name, prompt, effort_override=retry_effort)
             results = [by_track[name] for name, _ in tracks]
         finally:
             guard_report = self.guard.verify_and_restore(snap, read_only=True)
@@ -623,6 +694,15 @@ class IndependentJudgeRunner:
             "Read-only code fidelity and cross-question numeric handoff audit for U3 BEFORE robustness freeze.\n"
             "Verify every eq_id in work/reports/DERIVATION_INDEX.json matches its actual implementation in "
             "work/code/*.py and verify cross-question outputs/magnitudes in work/results/registry.json.\n"
+            "Ownership boundary: U1/U2 upstream documents (reports/TASK_CONTRACT.json, reports/MODEL_DESIGN.md, "
+            "reports/DERIVATION_LEDGER.md, reports/DERIVATION_INDEX.json, reports/MODEL_PROBES.json, "
+            "reports/models/*.md, reports/U2_DIGEST.json) are READ-ONLY and locked by upstream_guard; U3 CANNOT edit them. "
+            "Emit blocker/major issues ONLY for defects fixable inside U3-owned artifacts (code/*.py, results/*, "
+            "reports/CONSTRAINT_AUDIT.json, reports/KNIFE_EDGE_SCREEN.json, reports/ROBUSTNESS_REPORT.md, "
+            "reports/U3_DIGEST.json). If an upstream U2 doc merely has stale probe numbers while U3 code and results "
+            "faithfully implement the model, report it as severity 'advisory' (never blocker/major) and suggest "
+            "recording a reconciliation note in reports/U3_DIGEST.json.\n"
+            "Status rule: if any issue has severity blocker or major, status MUST be FAIL (never PASS or ADVISORY).\n"
             "Return strict JSON: {\"status\": \"PASS|FAIL|ADVISORY|UNVERIFIED\", \"summary\": \"...\", "
             "\"issues\": [{\"code\": \"...\", \"location\": \"...\", \"severity\": \"blocker|major|minor|advisory\", "
             "\"description\": \"...\", \"suggestion\": \"...\"}]}"
@@ -643,6 +723,7 @@ class IndependentJudgeRunner:
             if p.startswith(("paper/", "reports/", "figures/registry.json", "results/registry.json"))
         ]
         schema_hint = (
+            "Status rule: if any issue has severity blocker or major, status MUST be FAIL (never PASS or ADVISORY).\n"
             "Return strict JSON: {\"status\": \"PASS|FAIL|ADVISORY|UNVERIFIED\", "
             "\"summary\": \"...\", \"issues\": [{\"code\": \"...\", \"location\": \"...\", "
             "\"severity\": \"blocker|major|minor|advisory\", \"description\": \"...\", \"suggestion\": \"...\"}]}"
@@ -674,8 +755,10 @@ class IndependentJudgeRunner:
     def run_u5_judge_wave2(self, *, round_index: int = 1, resume: bool = False) -> JudgeVerdict:
         """Gate 3 Wave 2 (U5, fresh read-only): style, compliance, and presentation bound to subject_digest."""
         subject_files = [p for p in _all_work_files(self.ws) if p.startswith(("paper/", "reports/", "figures/registry.json"))]
+        craft_file = self.app_paths.skills_dir / "_references" / "writing_craft.md"
+        craft_ref = str(craft_file.resolve()).replace("\\", "/") if craft_file.is_file() else "skills/_references/writing_craft.md"
         prompt = (
-            "Read-only Wave 2 audit of work/paper/**/*.tex against skills/_references/writing_craft.md "
+            f"Read-only Wave 2 audit of work/paper/**/*.tex against {craft_ref} "
             "(read it first). Do not request changes to verified frozen numbers.\n"
             "Report every defect with code, location, description and suggestion:\n"
             "- WRITE-04 abstract structure: paragraph count = n+2 (opening paragraph, one paragraph per problem "
@@ -695,7 +778,8 @@ class IndependentJudgeRunner:
             "columns with units.\n"
             "- WRITE-16 references: citation closure, real entries with authors/venue/year, AI tool entry present for "
             "Chinese contests, language and quantity balance per contest.\n"
-            "Do not repeat mechanical prose_lint findings unless still present; do not invent numeric inconsistencies."
+            "Do not repeat mechanical prose_lint findings unless still present; do not invent numeric inconsistencies.\n"
+            "Status rule: if any issue has severity blocker or major, status MUST be FAIL (never PASS or ADVISORY)."
             "\nReturn strict JSON: {\"status\": \"PASS|FAIL|ADVISORY|UNVERIFIED\", \"summary\": \"...\", "
             "\"issues\": [{\"code\": \"WRITE-xx\", \"location\": \"...\", \"severity\": \"blocker|major|minor|advisory\", "
             "\"description\": \"...\", \"suggestion\": \"...\"}]}"

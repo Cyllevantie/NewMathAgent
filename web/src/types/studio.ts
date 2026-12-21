@@ -8,6 +8,8 @@ export type RouteSlot = "chat" | StageId;
 
 export type EffortLevel = "disabled" | "enabled" | "low" | "medium" | "high" | "xhigh" | "max";
 
+export type EffortMappingStrategy = "quality_first" | "cost_first";
+
 export type ApiType =
   | "anthropic-messages"
   | "openai-chat-completions"
@@ -15,21 +17,27 @@ export type ApiType =
   | "google-generative-ai"
   | "google-interactions";
 
+export type ImageGenApiType = "openai-images" | "google-gemini-image";
+
+export type CardApiType = ApiType | ImageGenApiType;
+
+export type CardKind = "general" | "image_gen";
+
 export type ContextWindowPreset = "500k" | "1m" | "model_default";
 
 export type ConfirmMode = "manual" | "auto";
 
-export type PaletteId = "ink" | "blue" | "mist" | "print";
+export type PaletteId = string;
 
 export type WorkStatus = "created" | "running" | "paused" | "completed" | "failed";
 
-export type NavItemId = "new-chat" | "portfolio" | "atlas" | "about";
+export type NavItemId = "new-chat" | "portfolio" | "atlas" | "figure-workbench" | "about";
 
 export type ViewId = "workbench" | NavItemId;
 
 export type AsideTabId = "stage-detail" | "figures" | "files" | "revisions";
 
-export type DetachablePanelId = "figures" | "files" | "revisions" | "portfolio" | "atlas";
+export type DetachablePanelId = "figures" | "files" | "revisions" | "portfolio" | "atlas" | "figure-workbench";
 
 export interface StageMeta {
   id: StageId;
@@ -107,8 +115,24 @@ export interface StageDoc {
   sections: StageDocSection[];
 }
 
+export interface CacheAlertItem {
+  code: string;
+  severity: "red" | "yellow";
+  message: string;
+  stepIndex: number;
+  unit: string;
+  timestamp?: string;
+  details?: Record<string, unknown>;
+}
+
 export interface WorkCacheMetrics {
   suspect?: boolean;
+  healthLamp?: "green" | "yellow" | "red" | "gray";
+  pricingKnown?: boolean;
+  pricingEstimated?: boolean;
+  redAlertCount?: number;
+  yellowAlertCount?: number;
+  alerts?: CacheAlertItem[];
   hitRate: number;
   savedPct: number;
   contextPct: number;
@@ -148,8 +172,14 @@ export interface FigureItem {
   title: string;
   tplId: string;
   palette: PaletteId;
+  cmapId?: string;
   caption: string;
   previewUrl?: string;
+  hasScene?: boolean;
+  hasOverlay?: boolean;
+  workbenchMode?: "scene" | "data" | "html_live";
+  candidatesCount?: number;
+  selectedCandidate?: string;
 }
 
 export interface FileItem {
@@ -232,6 +262,9 @@ export interface DragItem {
   title: string;
   file: string;
   previewUrl?: string;
+  atlasKind?: "flowchart" | "chart";
+  artistId?: string;
+  artistLabel?: string;
 }
 
 export interface ComposerSlot {
@@ -249,10 +282,31 @@ export interface MessageQuoteDisplay {
 
 export interface UserChatMessage {
   type: "user";
+  clientMsgId?: string;
+  timestamp?: string;
+  sendStatus?: "sending" | "sent" | "failed";
+  sendError?: string;
   text: string;
   quotes?: MessageQuoteDisplay[];
   regions?: ComposerRegion[];
   slots?: Array<{ items: DragItem[]; stackNo?: number }>;
+  retryDraft?: {
+    text: string;
+    quotes: ComposerQuote[];
+    regions: ComposerRegion[];
+    slots: Array<{ items: DragItem[]; stackNo?: number }>;
+  };
+}
+
+export interface RepairChatMessage {
+  type: "repair";
+  stage: StageId;
+  roundIndex: number;
+  sourceUnit?: string;
+  issueCount: number;
+  issueCodes: string[];
+  summary?: string;
+  timestamp?: string;
 }
 
 export interface StepsChatMessage {
@@ -331,8 +385,14 @@ export interface AgentChatMessage {
   action?: "discuss" | "direct_local_patch" | "confirm_proposal";
   isError?: boolean;
   directPatchStatus?: string;
+  directPatchTone?: "ok" | "running" | "queued" | "warn" | "error";
+  directPatchJobId?: string;
+  directPatchOpId?: string;
   process?: ThoughtEntry[];
   processLive?: boolean;
+  regenJobId?: string;
+  regenFigId?: string;
+  regenLive?: boolean;
 }
 
 export interface ProposalChatMessage {
@@ -347,10 +407,11 @@ export type ChatMessage =
   | StepsChatMessage
   | ConfirmChatMessage
   | AgentChatMessage
-  | ProposalChatMessage;
+  | ProposalChatMessage
+  | RepairChatMessage;
 
 export interface WorkItem {
-  unitStates?: Partial<Record<StageId, { status: string; notes?: string }>>;
+  unitStates?: Partial<Record<StageId, { status: string; notes?: string; repairRounds?: number; repairIssueCount?: number }>>;
   id: string;
   name: string;
   contestId: string;
@@ -397,6 +458,7 @@ export interface OpenViewerSpec {
   previewKind?: string;
   sizeBytes?: number;
   figId?: string;
+  artistId?: string;
   tplId?: string;
   palette?: PaletteId;
   previewUrl?: string;
@@ -422,6 +484,7 @@ export interface ViewerWindow {
   previewKind?: string;
   sizeBytes?: number;
   figId?: string;
+  artistId?: string;
   tplId?: string;
   palette?: PaletteId;
   previewUrl?: string;
@@ -465,6 +528,94 @@ export interface RouteProviderOverride {
   connStatus: ConnStatusBadge | null;
 }
 
+export interface ModelCardCapabilities {
+  supportedLevels: string[];
+  contextWindow: number;
+  maxOutputTokens: number;
+  supportsImage: boolean;
+  supportsPdf: boolean;
+}
+
+export interface ModelCardItem {
+  id: string;
+  name: string;
+  cardKind: CardKind;
+  apiType: CardApiType;
+  baseUrl: string;
+  modelId: string;
+  maxOutputTokens: number;
+  contextWindowPreset: ContextWindowPreset;
+  supportedLevelsOverride?: string[];
+  effortMapping?: Partial<Record<EffortLevel, EffortLevel>>;
+  fetchedModels?: string[];
+  createdAt?: string;
+  updatedAt?: string;
+  apiKeyBound: boolean;
+  apiKeyMasked: string;
+  hostLabel?: string;
+  usedBySlots: string[];
+  capabilities: ModelCardCapabilities;
+}
+
+export interface UpdateCommitItem {
+  sha: string;
+  short_sha: string;
+  message: string;
+  author: string;
+  date: string;
+}
+
+export interface ActiveTaskItem {
+  kind: string;
+  project_id: string;
+  project_name: string;
+  unit: string;
+}
+
+export interface SystemUpdateStatus {
+  ok: boolean;
+  branch: string;
+  repo_url: string;
+  repo_slug: string;
+  install_dir: string;
+  is_git_repo: boolean;
+  local_sha: string;
+  local_short_sha: string;
+  local_date: string;
+  local_message: string;
+  remote_sha: string;
+  remote_short_sha: string;
+  remote_date: string;
+  remote_message: string;
+  has_update: boolean;
+  behind_count: number;
+  ahead_count: number;
+  commits: UpdateCommitItem[];
+  active_tasks: ActiveTaskItem[];
+  can_update: boolean;
+  checked_at: string;
+  error: string;
+}
+
+export interface SystemUpdateApplyResult {
+  ok: boolean;
+  branch: string;
+  install_dir: string;
+  old_sha: string;
+  old_short_sha: string;
+  new_sha: string;
+  new_short_sha: string;
+  new_message: string;
+  updated_files: number;
+  removed_files: number;
+  web_rebuilt: boolean;
+  web_note: string;
+  preserved: string[];
+  backup_dir: string;
+  restart_recommended: boolean;
+  message: string;
+}
+
 export interface ModelSettings {
   apiType: ApiType;
   baseUrl: string;
@@ -481,6 +632,13 @@ export interface ModelSettings {
   stageEfforts: Record<StageId, EffortLevel>;
   gateEfforts: Record<string, EffortLevel>;
   routeOverrides: Record<RouteSlot, RouteProviderOverride>;
+  slotCardIds?: Record<string, string>;
+  effortMappingStrategy?: EffortMappingStrategy;
+  effortMapping?: Partial<Record<EffortLevel, EffortLevel>>;
+  figureArtistModels?: Record<string, { modelId: string; baseUrl?: string; apiType?: ApiType }>;
+  imageGen?: { enabled: boolean; apiType: "openai-images" | "google-gemini-image"; baseUrl: string; modelId: string };
+  visionPrimary?: { enabled: boolean; usePrimaryProvider: boolean; apiType: string; baseUrl: string; modelId: string };
+  visionSecondary?: { apiType: string; baseUrl: string; modelId: string };
   effortResolutions?: Record<string, EffortResolutionInfo>;
   supportedEffortLevels?: string[];
 }

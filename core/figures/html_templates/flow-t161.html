@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+
+  .fig {
+    width: 720px;
+    height: 427px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* ---------- Header ---------- */
+  .title-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    height: 16px;
+    flex: 0 0 auto;
+  }
+  .fig-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: .2px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig-title em {
+    font-style: normal;
+    font-weight: 400;
+    font-size: 11px;
+    color: var(--ink-muted, #64748b);
+    margin-left: 6px;
+  }
+  .domain-chip {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 3px;
+    padding: 1px 7px;
+    white-space: nowrap;
+    line-height: 1.4;
+  }
+  .domain-chip.target {
+    color: var(--c2, #1f7a5a);
+    background: var(--c2-soft, #eef7f2);
+    border-color: var(--c2, #1f7a5a);
+  }
+
+  /* ---------- Pipeline Rows ---------- */
+  .row {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    flex: 0 0 auto;
+  }
+  .row-label {
+    width: 42px;
+    flex: 0 0 42px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--ink-muted, #64748b);
+    border-right: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-right: 4px;
+    margin-right: 5px;
+  }
+
+  .lane {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    flex: 1 1 auto;
+  }
+
+  .card {
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    padding: 5px 6px 4px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 2px;
+    flex: 1 1 0;
+    min-width: 0;
+    position: relative;
+  }
+  .card.src-data, .card.tgt-data {
+    flex: 1.18 1 0;
+  }
+  .card .c-name {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    line-height: 1.2;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .card .c-sub {
+    font-size: 9.5px;
+    color: var(--c1, #1e4e79);
+    line-height: 1.2;
+    text-align: center;
+    white-space: nowrap;
+    opacity: .85;
+  }
+
+  .card.frozen {
+    background: var(--grid-line, #e2e8f0);
+    border-color: var(--ink-muted, #64748b);
+    border-style: solid;
+  }
+  .card.frozen .c-name { color: var(--ink-muted, #64748b); }
+  .card.frozen .c-sub { color: var(--ink-muted, #64748b); }
+
+  .card.tune {
+    background: var(--c2-soft, #eef7f2);
+    border-color: var(--c2, #1f7a5a);
+    border-width: 1.3px;
+  }
+  .card.tune .c-name { color: var(--c2-ink, #0d3b2a); }
+  .card.tune .c-sub { color: var(--c2, #1f7a5a); }
+
+  .card.head-src {
+    background: var(--canvas-bg, #ffffff);
+    border-style: dashed;
+    border-color: var(--ink-muted, #64748b);
+  }
+  .card.head-src .c-name { color: var(--ink-muted, #64748b); }
+  .card.head-src .c-sub { color: var(--ink-muted, #64748b); }
+
+  .card.head-tgt {
+    background: var(--c3, #a8452b);
+    border-color: var(--c3-ink, #6e2a1a);
+  }
+  .card.head-tgt .c-name { color: #ffffff; }
+  .card.head-tgt .c-sub { color: var(--c3-soft, #f6e3dc); }
+
+  /* badge inside card */
+  .badge {
+    position: absolute;
+    top: -6px;
+    right: 4px;
+    font-size: 8.5px;
+    font-weight: 700;
+    line-height: 1;
+    padding: 2px 4px;
+    border-radius: 2px;
+    background: var(--c1, #1e4e79);
+    color: #ffffff;
+    white-space: nowrap;
+    letter-spacing: .2px;
+  }
+  .badge.frz { background: var(--ink-muted, #64748b); }
+  .badge.tun { background: var(--c2, #1f7a5a); }
+  .badge.new { background: var(--c3, #a8452b); }
+
+  /* arrow column */
+  .arrow-col {
+    flex: 0 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* mini schematic inside a card */
+  .chip-svg { display: block; }
+
+  /* ---------- Transfer bridge row ---------- */
+  .bridge-row {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    height: 22px;
+    flex: 0 0 auto;
+    padding: 0 0 0 47px;
+  }
+  .bridge-spacer { flex: 1 1 0; }
+  .bridge-note {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .bridge-note b {
+    color: var(--ink-primary, #1e293b);
+    font-weight: 700;
+  }
+
+  /* ---------- Bottom zone: chart + formulas ---------- */
+  .bottom-zone {
+    flex: 1 1 auto;
+    display: flex;
+    gap: 8px;
+    min-height: 0;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 6px;
+  }
+
+  .panel {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 5px 7px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .panel-head {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: .2px;
+    line-height: 1.2;
+    margin-bottom: 2px;
+    white-space: nowrap;
+  }
+  .panel-head span {
+    font-weight: 400;
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    margin-left: 4px;
+  }
+
+  .panel-chart { flex: 1.55 1 0; }
+  .panel-formula { flex: 1 1 0; justify-content: center; gap: 5px; }
+
+  .legend {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 8.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.1;
+    margin-top: 1px;
+  }
+  .legend i {
+    display: inline-block;
+    width: 12px;
+    height: 0;
+    border-top: 1.8px solid var(--c2, #1f7a5a);
+    vertical-align: middle;
+    margin-right: 2px;
+  }
+  .legend i.dash {
+    border-top: 1.6px dashed var(--ink-muted, #64748b);
+  }
+
+  .formula-chip {
+    background: var(--c1-soft, #f0f5fa);
+    border-left: 2px solid var(--c1, #1e4e79);
+    border-radius: 2px;
+    padding: 3px 5px;
+    font-size: 10.5px;
+    line-height: 1.3;
+    color: var(--ink-primary, #1e293b);
+    font-family: 'Lexend', 'Cambria Math', 'Times New Roman', serif;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .formula-chip.f2 {
+    background: var(--c2-soft, #eef7f2);
+    border-left-color: var(--c2, #1f7a5a);
+  }
+  .formula-chip.f3 {
+    background: var(--c3-soft, #fbf1ee);
+    border-left-color: var(--c3, #a8452b);
+  }
+  .formula-chip sub, .formula-chip sup { font-size: 8px; }
+  .formula-chip i { font-style: italic; }
+
+  /* ---------- Footer feedback row ---------- */
+  .feedback-row {
+    height: 24px;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.1;
+    border-top: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-top: 4px;
+  }
+  .feedback-row b { color: var(--c3, #a8452b); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= HEADER ================= -->
+  <div class="title-row">
+    <div class="fig-title">城市综合能源微电网 · 多目标低碳调度<em>迁移学习：源域预训练 → 目标域微调</em></div>
+    <div class="domain-chip">源域 SRC</div>
+  </div>
+
+  <!-- ================= SOURCE ROW ================= -->
+  <div class="row" style="height:56px;">
+    <div class="row-label" style="color:var(--c1,#1e4e79);">源域<br>预训练</div>
+    <div class="lane">
+
+      <div class="card src-data" data-edit="card">
+        <span class="badge">预训练</span>
+        <svg class="chip-svg" width="38" height="20" viewBox="0 0 38 20" data-edit="illustration" aria-hidden="true">
+          <rect x="1" y="4" width="36" height="12" rx="2" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="0.8"/>
+          <path d="M4,14 L10,8 L15,11 L21,5 L27,9 L34,6" fill="none" stroke="var(--c1-ink,#122d47)" stroke-width="1.1"/>
+          <circle cx="21" cy="5" r="1.4" fill="var(--c3,#a8452b)"/>
+        </svg>
+        <div class="c-name">历史负荷库</div>
+        <div class="c-sub">3 年 · 15 min</div>
+      </div>
+
+      <div class="arrow-col"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M3 12 H19" stroke="var(--wire-stroke,#475569)" stroke-width="1.1"/><path d="M20 12 L15.5 9.4 V14.6 Z" fill="var(--wire-stroke,#475569)"/></svg></div>
+
+      <div class="card" data-edit="card">
+        <svg class="chip-svg" width="40" height="20" viewBox="0 0 40 20" data-edit="illustration" aria-hidden="true">
+          <rect x="2" y="3" width="36" height="14" rx="2" fill="none" stroke="var(--c1,#1e4e79)" stroke-width="0.8" stroke-dasharray="2.5,1.8"/>
+          <path d="M6,13 C10,5 14,15 18,8 C22,3 26,14 34,7" fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.1"/>
+        </svg>
+        <div class="c-name">时序编码层</div>
+        <div class="c-sub">特征提取</div>
+      </div>
+
+      <div class="arrow-col"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M3 12 H19" stroke="var(--wire-stroke,#475569)" stroke-width="1.1"/><path d="M20 12 L15.5 9.4 V14.6 Z" fill="var(--wire-stroke,#475569)"/></svg></div>
+
+      <div class="card" data-edit="card">
+        <svg class="chip-svg" width="40" height="20" viewBox="0 0 40 20" data-edit="illustration" aria-hidden="true">
+          <g stroke="var(--c1,#1e4e79)" stroke-width="0.7" fill="none">
+            <path d="M6,16 L14,5 L22,12 L32,4"/>
+            <circle cx="6" cy="16" r="1.6" fill="var(--c1-tint,#dbe8f4)"/>
+            <circle cx="14" cy="5" r="1.6" fill="var(--c1-tint,#dbe8f4)"/>
+            <circle cx="22" cy="12" r="1.6" fill="var(--c1-tint,#dbe8f4)"/>
+            <circle cx="32" cy="4" r="1.6" fill="var(--c1-tint,#dbe8f4)"/>
+          </g>
+        </svg>
+        <div class="c-name">注意力融合</div>
+        <div class="c-sub">跨源加权</div>
+      </div>
+
+      <div class="arrow-col"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M3 12 H19" stroke="var(--wire-stroke,#475569)" stroke-width="1.1"/><path d="M20 12 L15.5 9.4 V14.6 Z" fill="var(--wire-stroke,#475569)"/></svg></div>
+
+      <div class="card head-src" data-edit="card">
+        <svg class="chip-svg" width="40" height="20" viewBox="0 0 40 20" data-edit="illustration" aria-hidden="true">
+          <g stroke="var(--ink-muted,#64748b)" stroke-width="0.7" fill="none" stroke-dasharray="2,1.6">
+            <rect x="4" y="4" width="14" height="12" rx="1.5"/>
+            <rect x="22" y="4" width="14" height="12" rx="1.5"/>
+          </g>
+          <path d="M11,10 H29" stroke="var(--ink-muted,#64748b)" stroke-width="0.8" stroke-dasharray="2,1.6"/>
+        </svg>
+        <div class="c-name">源域调度头</div>
+        <div class="c-sub">多目标 3 维</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ================= TRANSFER BRIDGE ================= -->
+  <div class="bridge-row">
+    <div class="bridge-spacer"></div>
+    <div class="bridge-note">
+      <svg width="48" height="22" viewBox="0 0 48 22" data-edit="illustration" aria-hidden="true">
+        <path d="M4,3 C4,14 44,14 44,3" fill="none" stroke="var(--c2,#1f7a5a)" stroke-width="1" stroke-dasharray="3,2"/>
+        <path d="M44,3 V15" stroke="var(--c2,#1f7a5a)" stroke-width="1" stroke-dasharray="3,2"/>
+        <path d="M44,18 L41.6,14.2 H46.4 Z" fill="var(--c2,#1f7a5a)"/>
+        <path d="M4,3 V15" stroke="var(--c1,#1e4e79)" stroke-width="1" stroke-dasharray="3,2"/>
+        <circle cx="4" cy="18" r="2" fill="var(--c1,#1e4e79)"/>
+        <circle cx="44" cy="18" r="0.9" fill="var(--c2,#1f7a5a)"/>
+      </svg>
+      <span>参数迁移 · 逐层解冻：<b>冻结前段 → 微调后段 → 重训调度头</b></span>
+    </div>
+    <div class="bridge-spacer"></div>
+  </div>
+
+  <!-- ================= TARGET ROW ================= -->
+  <div class="row" style="height:56px;">
+    <div class="row-label" style="color:var(--c2,#1f7a5a);">目标域<br>微调</div>
+    <div class="lane">
+
+      <div class="card tgt-data" data-edit="card" style="background:var(--c2-soft,#eef7f2);border-color:var(--c2,#1f7a5a);">
+        <span class="badge tun">小样本</span>
+        <svg class="chip-svg" width="38" height="20" viewBox="0 0 38 20" data-edit="illustration" aria-hidden="true">
+          <rect x="1" y="4" width="36" height="12" rx="2" fill="var(--c2-soft,#eef7f2)" stroke="var(--c2,#1f7a5a)" stroke-width="0.8"/>
+          <path d="M4,14 L10,8 L15,11 L21,5 L27,9 L34,6" fill="none" stroke="var(--c2-ink,#0d3b2a)" stroke-width="1.1"/>
+          <circle cx="21" cy="5" r="1.4" fill="var(--c3,#a8452b)"/>
+        </svg>
+        <div class="c-name" style="color:var(--c2-ink,#0d3b2a);">实测微网数据</div>
+        <div class="c-sub" style="color:var(--c2,#1f7a5a);">28 天 · 4 季</div>
+      </div>
+
+      <div class="arrow-col"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M3 12 H19" stroke="var(--wire-stroke,#475569)" stroke-width="1.1"/><path d="M20 12 L15.5 9.4 V14.6 Z" fill="var(--wire-stroke,#475569)"/></svg></div>
+
+      <div class="card frozen" data-edit="card">
+        <span class="badge frz">冻结</span>
+        <svg class="chip-svg" width="40" height="20" viewBox="0 0 40 20" data-edit="illustration" aria-hidden="true">
+          <rect x="2" y="3" width="36" height="14" rx="2" fill="none" stroke="var(--ink-muted,#64748b)" stroke-width="0.8"/>
+          <path d="M6,13 C10,5 14,15 18,8 C22,3 26,14 34,7" fill="none" stroke="var(--ink-muted,#64748b)" stroke-width="1.1"/>
+        </svg>
+        <div class="c-name">时序编码层</div>
+        <div class="c-sub">参数锁定</div>
+      </div>
+
+      <div class="arrow-col"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M3 12 H19" stroke="var(--wire-stroke,#475569)" stroke-width="1.1"/><path d="M20 12 L15.5 9.4 V14.6 Z" fill="var(--wire-stroke,#475569)"/></svg></div>
+
+      <div class="card tune" data-edit="card">
+        <span class="badge tun">微调</span>
+        <svg class="chip-svg" width="40" height="20" viewBox="0 0 40 20" data-edit="illustration" aria-hidden="true">
+          <g stroke="var(--c2,#1f7a5a)" stroke-width="0.8" fill="none">
+            <path d="M6,16 L14,5 L22,12 L32,4"/>
+            <circle cx="6" cy="16" r="1.6" fill="var(--c2-soft,#eef7f2)"/>
+            <circle cx="14" cy="5" r="1.6" fill="var(--c2-soft,#eef7f2)"/>
+            <circle cx="22" cy="12" r="1.6" fill="var(--c2-soft,#eef7f2)"/>
+            <circle cx="32" cy="4" r="1.6" fill="var(--c2-soft,#eef7f2)"/>
+          </g>
+          <path d="M8,9 L12,3" stroke="var(--c3,#a8452b)" stroke-width="0.9"/>
+        </svg>
+        <div class="c-name">注意力融合</div>
+        <div class="c-sub">低层微调</div>
+      </div>
+
+      <div class="arrow-col"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M3 12 H19" stroke="var(--wire-stroke,#475569)" stroke-width="1.1"/><path d="M20 12 L15.5 9.4 V14.6 Z" fill="var(--wire-stroke,#475569)"/></svg></div>
+
+      <div class="card head-tgt" data-edit="card">
+        <span class="badge new">重训</span>
+        <svg class="chip-svg" width="40" height="20" viewBox="0 0 40 20" data-edit="illustration" aria-hidden="true">
+          <rect x="3" y="4" width="15" height="12" rx="1.5" fill="none" stroke="#ffffff" stroke-width="0.9"/>
+          <rect x="22" y="4" width="15" height="12" rx="1.5" fill="none" stroke="#ffffff" stroke-width="0.9"/>
+          <path d="M10.5,10 H29.5" stroke="#ffffff" stroke-width="0.8"/>
+          <circle cx="10.5" cy="10" r="1.3" fill="#ffffff"/>
+          <circle cx="29.5" cy="10" r="1.3" fill="#ffffff"/>
+        </svg>
+        <div class="c-name">微网调度头</div>
+        <div class="c-sub">低碳 4 目标</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ================= BOTTOM ZONE ================= -->
+  <div class="bottom-zone">
+
+    <!-- Mini convergence chart -->
+    <div class="panel panel-chart" data-edit="card">
+      <div class="panel-head">收敛对比<span>目标域损失 <i>L</i></span></div>
+      <svg width="100%" height="66" viewBox="0 0 360 66" preserveAspectRatio="none" data-edit="illustration" aria-hidden="true">
+        <!-- grid -->
+        <g stroke="var(--grid-line,#e2e8f0)" stroke-width="0.7">
+          <path d="M0,8 H360"/>
+          <path d="M0,26 H360"/>
+          <path d="M0,44 H360"/>
+          <path d="M0,62 H360"/>
+        </g>
+        <path d="M0,62 H360" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+        <path d="M0,2 V62" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+        <!-- baseline (scratch) -->
+        <path d="M4,14 C70,26 160,42 356,50" fill="none" stroke="var(--ink-muted,#64748b)" stroke-width="1.5" stroke-dasharray="4,2.6" stroke-linecap="round"/>
+        <!-- transfer fine-tune -->
+        <path d="M4,10 C60,22 130,38 356,57" fill="none" stroke="var(--c2,#1f7a5a)" stroke-width="2" stroke-linecap="round"/>
+        <!-- markers -->
+        <circle cx="180" cy="46" r="2.6" fill="var(--c2,#1f7a5a)"/>
+        <circle cx="180" cy="36" r="2.6" fill="var(--ink-muted,#64748b)"/>
+        <path d="M180,36 V46" stroke="var(--c3,#a8452b)" stroke-width="1.1"/>
+      </svg>
+      <div class="legend">
+        <span><i></i>迁移微调</span>
+        <span><i class="dash"></i>从头训练</span>
+        <span style="color:var(--c3,#a8452b);">↑ 小样本差距</span>
+      </div>
+    </div>
+
+    <!-- Formula chips -->
+    <div class="panel panel-formula" data-edit="card">
+      <div class="panel-head">目标函数<span>多目标低碳调度</span></div>
+      <div class="formula-chip" data-edit="formula">
+        min&nbsp;<i>F</i> = <i>w</i><sub>1</sub>·<i>C</i><sub>econ</sub> + <i>w</i><sub>2</sub>·<i>E</i><sub>CO₂</sub>
+      </div>
+      <div class="formula-chip f2" data-edit="formula">
+        ℒ<sub>tgt</sub> = &nbsp;ℒ<sub>task</sub> + &nbsp;<i>λ</i>·‖<i>θ</i> − <i>θ</i><sub>src</sub>‖<sub>2</sub><sup>2</sup>
+      </div>
+      <div class="formula-chip f3" data-edit="formula">
+        <i>θ</i><sub>l</sub><sup>(</sup><sup>t+1)</sup> ← <i>θ</i><sub>l</sub><sup>(t)</sup> − <i>η</i>·∇ℒ<sub>tgt</sub> &nbsp;<span style="font-size:8.5px;color:var(--ink-muted,#64748b);">l ≥ l<sub>freeze</sub></span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ================= FOOTER FEEDBACK ================= -->
+  <div class="feedback-row">
+    <span>反向反馈</span>
+    <svg width="58" height="12" viewBox="0 0 58 12" data-edit="illustration" aria-hidden="true">
+      <path d="M56,6 H6" stroke="var(--c3,#a8452b)" stroke-width="1" stroke-dasharray="3,2"/>
+      <path d="M2,6 L7,3.6 V8.4 Z" fill="var(--c3,#a8452b)"/>
+    </svg>
+    <span>调度误差 → 更新 <b>解冻层阈值 ℓ<sub>freeze</sub></b> → 迭代重训，直至碳排与成本同步收敛</span>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+    --c2: #0f766e;
+    --c2-tint: #d1fae5;
+    --c2-soft: #ecfdf5;
+    --c2-ink: #064e3b;
+    --c3: #b45309;
+    --c3-tint: #fef3c7;
+    --c3-soft: #fffbeb;
+    --c3-ink: #78350f;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+  }
+  .fig {
+    width: 720px;
+    height: 486px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: "Lexend", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+  }
+  .row-top {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 8px;
+    height: 214px;
+  }
+  .row-mid {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 8px;
+    height: 212px;
+  }
+  .row-bot {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    height: 20px;
+    gap: 8px;
+  }
+  .panel {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 6px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .panel-tint {
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+  }
+  .panel-tint2 {
+    background: var(--c2-soft, #ecfdf5);
+    border: 0.9px solid var(--c2-tint, #d1fae5);
+  }
+  .panel-tint3 {
+    background: var(--c3-soft, #fffbeb);
+    border: 0.9px solid var(--c3-tint, #fef3c7);
+  }
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    flex: 0 0 22px;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 20px;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+  }
+  .badge-c1 {
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+  }
+  .badge-c2 {
+    background: var(--c2-tint, #d1fae5);
+    color: var(--c2-ink, #064e3b);
+  }
+  .badge-c3 {
+    background: var(--c3-tint, #fef3c7);
+    color: var(--c3-ink, #78350f);
+  }
+  .t-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.15px;
+  }
+  .t-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.35;
+  }
+  .t-math {
+    font-family: "Times New Roman", "STIXGeneral", Georgia, serif;
+    font-style: italic;
+  }
+  .t-math-rm {
+    font-family: "Times New Roman", "STIXGeneral", Georgia, serif;
+    font-style: normal;
+  }
+  .formula-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px dashed var(--c1-tint, #dbe8f4);
+    font-size: 11.5px;
+    line-height: 1.4;
+  }
+  .formula-chip.warm {
+    border-color: var(--c3-tint, #fef3c7);
+  }
+  .formula-chip.green {
+    border-color: var(--c2-tint, #d1fae5);
+  }
+  .divider {
+    width: 100%;
+    height: 0;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+  .mini-bar-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 5px;
+    height: 58px;
+    padding-top: 4px;
+  }
+  .mini-bar {
+    flex: 1;
+    background: var(--c1-tint, #dbe8f4);
+    border-radius: 3px 3px 0 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    font-size: 9px;
+    color: var(--c1-ink, #122d47);
+    font-weight: 600;
+    padding-bottom: 2px;
+  }
+  .mini-bar.hi {
+    background: var(--c1, #1e4e79);
+    color: #ffffff;
+  }
+  .mini-bar.mid {
+    background: var(--c1-tint, #dbe8f4);
+  }
+  .legend-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+  }
+  .legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 3px;
+  }
+  .small-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10.5px;
+  }
+  .small-table th {
+    text-align: left;
+    font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    font-size: 10px;
+    padding: 2px 4px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+  }
+  .small-table td {
+    padding: 2.5px 4px;
+    color: var(--ink-primary, #1e293b);
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    font-size: 10.5px;
+  }
+  .small-table tr:last-child td {
+    border-bottom: none;
+  }
+  .cell-hi {
+    background: var(--c1-soft, #f0f5fa);
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    border-radius: 3px;
+  }
+  .two-col {
+    display: flex;
+    gap: 10px;
+    flex: 1;
+    align-items: stretch;
+  }
+  .col-half {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= ROW 1: 到达–排队–岸桥服务 ================= -->
+  <div class="row-top">
+    <!-- 到达源 -->
+    <div class="panel panel-tint" style="flex: 0 0 118px;" data-edit="card">
+      <span class="badge badge-c1" data-edit="badge">到达流</span>
+      <div class="t-title">集卡到达</div>
+      <div class="t-sub">车道泊松流 &nbsp;<span class="t-math">λ</span> 辆/时</div>
+      <svg viewBox="0 0 112 62" width="98" height="54" data-edit="illustration">
+        <line x1="4" y1="50" x2="108" y2="50" stroke="var(--grid-line,#e2e8f0)" stroke-width="1"/>
+        <line x1="4" y1="6" x2="4" y2="50" stroke="var(--grid-line,#e2e8f0)" stroke-width="1"/>
+        <path d="M6,46 C16,30 22,18 32,26 C42,34 48,42 58,30 C68,18 74,12 84,22 C94,32 100,44 106,48"
+              fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.6" stroke-linecap="round"/>
+        <circle cx="32" cy="26" r="2.2" fill="var(--c1,#1e4e79)"/>
+        <circle cx="58" cy="30" r="2.2" fill="var(--c1,#1e4e79)"/>
+        <circle cx="84" cy="22" r="2.2" fill="var(--c1,#1e4e79)"/>
+      </svg>
+      <div class="t-sub">均值 <span class="t-math">λ</span> 方差 <span class="t-math">λ</span></div>
+    </div>
+
+    <!-- 箭头 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20">
+        <path d="M3,12 L18,12 M13,7 L19,12 L13,17" fill="none"
+              stroke="var(--wire-stroke, #475569)" stroke-width="1.3"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- 等待队列 -->
+    <div class="panel" style="flex: 1;" data-edit="card">
+      <span class="badge badge-c1" data-edit="badge">排队区</span>
+      <div class="t-title">集卡等待队列</div>
+      <svg viewBox="0 0 240 78" width="100%" height="72" data-edit="illustration">
+        <!-- 队列槽位 -->
+        <line x1="4" y1="18" x2="236" y2="18" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+        <line x1="4" y1="62" x2="236" y2="62" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+        <line x1="4" y1="18" x2="4" y2="62" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+        <!-- 分隔 -->
+        <line x1="34" y1="18" x2="34" y2="62" stroke="var(--grid-line, #e2e8f0)" stroke-width="1"/>
+        <line x1="64" y1="18" x2="64" y2="62" stroke="var(--grid-line, #e2e8f0)" stroke-width="1"/>
+        <line x1="94" y1="18" x2="94" y2="62" stroke="var(--grid-line, #e2e8f0)" stroke-width="1"/>
+        <line x1="124" y1="18" x2="124" y2="62" stroke="var(--grid-line, #e2e8f0)" stroke-width="1"/>
+        <line x1="154" y1="18" x2="154" y2="62" stroke="var(--grid-line, #e2e8f0)" stroke-width="1"/>
+        <line x1="184" y1="18" x2="184" y2="62" stroke="var(--grid-line, #e2e8f0)" stroke-width="1"/>
+        <line x1="214" y1="18" x2="214" y2="62" stroke="var(--grid-line, #e2e8f0)" stroke-width="1"/>
+        <!-- 车辆方块 -->
+        <rect x="10" y="28" width="18" height="24" rx="3" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="1"/>
+        <rect x="40" y="28" width="18" height="24" rx="3" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="1"/>
+        <rect x="70" y="28" width="18" height="24" rx="3" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="1"/>
+        <rect x="100" y="28" width="18" height="24" rx="3" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="1"/>
+        <rect x="130" y="28" width="18" height="24" rx="3" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="1"/>
+        <rect x="160" y="28" width="18" height="24" rx="3" fill="var(--c1-soft,#f0f5fa)" stroke="var(--c1,#1e4e79)" stroke-width="1" stroke-dasharray="2 2"/>
+        <!-- 右侧服务闸门 -->
+        <line x1="236" y1="14" x2="236" y2="66" stroke="var(--c1-ink,#122d47)" stroke-width="2.8"/>
+      </svg>
+      <div class="t-sub">先到先服务 · 车道容量不限</div>
+    </div>
+
+    <!-- 箭头 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20">
+        <path d="M3,12 L18,12 M13,7 L19,12 L13,17" fill="none"
+              stroke="var(--wire-stroke, #475569)" stroke-width="1.3"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- 岸桥服务 -->
+    <div class="panel panel-tint2" style="flex: 0 0 168px;" data-edit="card">
+      <span class="badge badge-c2" data-edit="badge">服务台</span>
+      <div class="t-title">岸桥并行作业</div>
+      <svg viewBox="0 0 170 92" width="148" height="80" data-edit="illustration">
+        <!-- 岸桥门架 -->
+        <line x1="12" y1="10" x2="158" y2="10" stroke="var(--c2-ink,#064e3b)" stroke-width="2.4"/>
+        <!-- 支腿 -->
+        <line x1="24" y1="10" x2="24" y2="84" stroke="var(--c2-ink,#064e3b)" stroke-width="2"/>
+        <line x1="146" y1="10" x2="146" y2="84" stroke="var(--c2-ink,#064e3b)" stroke-width="2"/>
+        <!-- 吊具 -->
+        <line x1="85" y1="10" x2="85" y2="30" stroke="var(--c2-ink,#064e3b)" stroke-width="1.4"/>
+        <rect x="72" y="30" width="26" height="7" rx="2" fill="var(--c2,#0f766e)"/>
+        <rect x="76" y="37" width="18" height="16" rx="2" fill="var(--c2-tint,#d1fae5)" stroke="var(--c2,#0f766e)" stroke-width="1"/>
+        <!-- 地面 -->
+        <line x1="4" y1="84" x2="166" y2="84" stroke="var(--grid-line,#e2e8f0)" stroke-width="1.2"/>
+        <!-- 服务器编号圆 -->
+        <circle cx="40" cy="60" r="9" fill="#ffffff" stroke="var(--c2,#0f766e)" stroke-width="1.2"/>
+        <text x="40" y="64" text-anchor="middle" font-size="11" class="t-math-rm" fill="var(--c2-ink,#064e3b)">1</text>
+        <circle cx="62" cy="60" r="9" fill="#ffffff" stroke="var(--c2,#0f766e)" stroke-width="1.2"/>
+        <text x="62" y="64" text-anchor="middle" font-size="11" class="t-math-rm" fill="var(--c2-ink,#064e3b)">2</text>
+        <circle cx="84" cy="60" r="9" fill="#ffffff" stroke="var(--c2,#0f766e)" stroke-width="1.2"/>
+        <text x="84" y="64" text-anchor="middle" font-size="11" class="t-math-rm" fill="var(--c2-ink,#064e3b)">3</text>
+        <circle cx="106" cy="60" r="9" fill="var(--c2-tint,#d1fae5)" stroke="var(--c2,#0f766e)" stroke-width="1.2" stroke-dasharray="2 2"/>
+        <text x="106" y="64" text-anchor="middle" font-size="10.5" class="t-math" fill="var(--c2-ink,#064e3b)">c</text>
+      </svg>
+      <div class="t-sub">单机服务率 <span class="t-math">μ</span> 箱/时，共 <span class="t-math">c</span> 台</div>
+    </div>
+
+    <!-- 箭头 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20">
+        <path d="M3,12 L18,12 M13,7 L19,12 L13,17" fill="none"
+              stroke="var(--wire-stroke, #475569)" stroke-width="1.3"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- 输出 -->
+    <div class="panel panel-tint3" style="flex: 0 0 76px;" data-edit="card">
+      <span class="badge badge-c3" data-edit="badge">离开</span>
+      <div class="t-title" style="font-size:11px;">装箱离港</div>
+      <svg viewBox="0 0 60 56" width="56" height="52" data-edit="illustration">
+        <path d="M8,44 L50,44" stroke="var(--c3-tint,#fef3c7)" stroke-width="2"/>
+        <path d="M12,32 L44,32" stroke="var(--c3,#b45309)" stroke-width="1.6" stroke-dasharray="3 3"/>
+        <path d="M16,20 L38,20" stroke="var(--c3,#b45309)" stroke-width="1.6" stroke-dasharray="3 3"/>
+        <circle cx="30" cy="12" r="4" fill="var(--c3-tint,#fef3c7)" stroke="var(--c3,#b45309)" stroke-width="1"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- 分隔线 -->
+  <div class="divider"></div>
+
+  <!-- ================= ROW 2: 模型方程与稳态指标 ================= -->
+  <div class="row-mid">
+    <!-- 左：核心方程 -->
+    <div class="panel panel-tint" style="flex: 0 0 218px;" data-edit="card">
+      <span class="badge badge-c1" data-edit="badge">M/M/c 结构</span>
+      <div class="t-title">排队系统稳态方程</div>
+      <div class="formula-chip" data-edit="formula">
+        <span class="t-math">ρ</span><span class="t-math-rm"> = </span><span class="t-math">λ</span><span class="t-math-rm"> / (</span><span class="t-math">c</span><span class="t-math">μ</span><span class="t-math-rm">) &lt; 1</span>
+      </div>
+      <div class="t-sub">服务强度需小于 1，系统稳定</div>
+      <div class="formula-chip green" data-edit="formula">
+        <span class="t-math">L</span><span class="t-math-rm"> = </span><span class="t-math">λ</span><span class="t-math">W</span>
+        <span style="color:var(--ink-muted,#64748b);font-size:10px;">Little 公式</span>
+      </div>
+      <div class="formula-chip warm" data-edit="formula">
+        <span class="t-math">P<sub>0</sub></span><span class="t-math-rm"> = [Σ<sub>k=0..c−1</sub> (</span><span class="t-math">λ/μ</span><span class="t-math-rm">)<sup>k</sup>/k! + (</span><span class="t-math">λ/μ</span><span class="t-math-rm">)<sup>c</sup>/(c!(1−ρ))]<sup>−1</sup></span>
+      </div>
+      <div class="t-sub">按状态平衡方程递推求解</div>
+    </div>
+
+    <!-- 箭头 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20">
+        <path d="M3,12 L18,12 M13,7 L19,12 L13,17" fill="none"
+              stroke="var(--wire-stroke, #475569)" stroke-width="1.3"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- 中：指标表 -->
+    <div class="panel" style="flex: 1;" data-edit="card">
+      <span class="badge badge-c2" data-edit="badge">稳态指标</span>
+      <div class="t-title">不同岸桥数 <span class="t-math">c</span> 的指标对比</div>
+      <table class="small-table">
+        <thead>
+          <tr>
+            <th><span class="t-math">c</span></th>
+            <th><span class="t-math">ρ</span></th>
+            <th>队列长</th>
+            <th>等待时</th>
+            <th>在港时</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="t-math">2</span></td>
+            <td>0.92</td>
+            <td>3.48</td>
+            <td>26.4</td>
+            <td>41.0</td>
+          </tr>
+          <tr>
+            <td><span class="t-math">3</span></td>
+            <td>0.61</td>
+            <td>0.74</td>
+            <td>5.6</td>
+            <td>20.1</td>
+          </tr>
+          <tr>
+            <td class="cell-hi"><span class="t-math">4</span></td>
+            <td class="cell-hi">0.46</td>
+            <td class="cell-hi">0.18</td>
+            <td class="cell-hi">1.4</td>
+            <td class="cell-hi">15.9</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="t-sub">高亮行：推荐配置（等待时显著下降）</div>
+    </div>
+
+    <!-- 箭头 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20">
+        <path d="M3,12 L18,12 M13,7 L19,12 L13,17" fill="none"
+              stroke="var(--wire-stroke, #475569)" stroke-width="1.3"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- 右：柱状图 -->
+    <div class="panel panel-tint2" style="flex: 0 0 176px;" data-edit="card">
+      <span class="badge badge-c2" data-edit="badge">对比示意</span>
+      <div class="t-title">平均等待时间</div>
+      <div class="mini-bar-row">
+        <div class="mini-bar" style="height: 100%;">26.4</div>
+        <div class="mini-bar mid" style="height: 42%;">5.6</div>
+        <div class="mini-bar hi" style="height: 26%;">1.4</div>
+      </div>
+      <div class="legend-row" style="font-size:9.5px;">
+        <span><i class="legend-dot" style="background: var(--c1-tint, #dbe8f4);"></i>c=2</span>
+        <span><i class="legend-dot" style="background: var(--c1-tint, #dbe8f4);"></i>c=3</span>
+        <span><i class="legend-dot" style="background: var(--c1, #1e4e79);"></i>c=4</span>
+      </div>
+      <div class="t-sub" style="font-size:10px;">深色柱为最优方案，等待时间骤降</div>
+    </div>
+  </div>
+
+  <!-- ================= ROW 3: 反馈闭环示意 ================= -->
+  <div class="row-bot">
+    <div style="flex: 1; display: flex; align-items: center; justify-content: space-between; padding: 0 4px;">
+      <span class="t-sub" style="font-size: 10px;">↺ 反馈闭环：实时监测队列长 → 动态增减岸桥 / 调整集卡发车节拍</span>
+      <svg viewBox="0 0 120 18" width="120" height="18">
+        <path d="M4,9 L112,9 M104,4 L116,9 L104,14"
+              fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.2"
+              stroke-linecap="round" stroke-linejoin="round"
+              stroke-dasharray="4 3"/>
+      </svg>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<title>问题四等效体积LP+代理模型优化流程图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link href="/api/figures/html-assets/katex/katex.min.css" rel="stylesheet"/>
+<style>
+  
+  .fig {
+    position: relative;
+    width: 975px;
+    height: 977px;
+    display: grid;
+    grid-template-columns: 11px 45.5px 260px 23px 248px 22px 342px 23.5px;
+    grid-template-rows: 31px 218px 519px 30px 156px 23px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "SimHei", sans-serif;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* outer dashed rounded frame */
+  .outer-frame {
+    position: absolute;
+    left: 11px; top: 31px;
+    width: 952px; height: 934px;
+    border: 2px dashed var(--c3, #2F4A76);
+    border-radius: 18px;
+    pointer-events: none;
+    z-index: 0;
+    box-sizing: border-box;
+  }
+
+  /* title bar */
+  .title-bar {
+    grid-area: 1 / 1 / 2 / 9;
+    justify-self: start;
+    margin-left: 114px;
+    margin-top: 11px;
+    width: 748px;
+    height: 44px;
+    box-sizing: border-box;
+    background: var(--c3, #2F4A76);
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    font-size: 25.6px;
+    font-weight: 700;
+    white-space: nowrap;
+    letter-spacing: 0.2px;
+    padding-bottom: 2px;
+    -webkit-text-stroke: 0.35px #ffffff;
+    position: relative;
+    z-index: 3;
+  }
+  .title-bar .lat { font-family: "Arial", "Segoe UI", sans-serif; }
+
+  /* ---------- target block ---------- */
+  .target-box {
+    grid-area: 2 / 1 / 3 / 9;
+    justify-self: start;
+    margin-left: 276px;
+    margin-top: 59px;
+    width: 421px;
+    height: 115px;
+    box-sizing: border-box;
+    background: var(--c3-soft, #DAE9F4);
+    border: 2px solid var(--c3, #2F4A76);
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    text-align: center;
+    padding-top: 0;
+    position: relative;
+    z-index: 1;
+  }
+  .target-box .hd {
+    position: absolute;
+    left: 61px; top: -16px;
+    width: 299px; height: 36px;
+    box-sizing: border-box;
+    background: var(--c3, #2F4A76);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    font-size: 22px;
+    line-height: 1;
+    letter-spacing: 0.5px;
+  }
+  .target-box .slot { display: block; }
+  .target-box .ln { display: block; white-space: nowrap; line-height: 28px; font-size: 19.5px; }
+  .target-box .ln.b1 { margin-top: 23px; position: relative; left: -9px; }
+  .target-box .ln.b2 { position: relative; left: -6px; }
+
+  /* vertical left label */
+  .vlabel {
+    grid-area: 3 / 2 / 4 / 3;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    line-height: 1;
+    letter-spacing: -2.5px;
+    white-space: nowrap;
+    padding-bottom: 14px;
+    color: var(--c3-ink, #22325C);
+  }
+
+  /* ---------- column frames (dashed) ---------- */
+  .col {
+    position: relative;
+    box-sizing: border-box;
+  }
+  .col::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 2px dashed var(--c3, #2F4A76);
+    border-radius: 14px;
+    pointer-events: none;
+  }
+  .col > .cg {
+    position: absolute; inset: 0;
+    display: grid;
+  }
+  .col1 { grid-area: 3 / 3 / 4 / 4; width: 260px; height: 519px; }
+  .col2 { grid-area: 3 / 5 / 4 / 6; width: 248px; height: 519px; }
+  .col3 { grid-area: 3 / 7 / 4 / 8; width: 342px; height: 519px; }
+
+  /* col1 tracks: x 9.5..250.5 boxes; rows from origin (56.5, 249.5) */
+  .col1 > .cg {
+    grid-template-columns: 9.5px 241px 9.5px;
+    grid-template-rows: 67.5px 108px 22px 60px 26px 99px 19px 33px 19px 55px 9.5px;
+  }
+  .col1 .k1 { grid-area: 2 / 2 / 3 / 3; }
+  .col1 .k2 { grid-area: 4 / 2 / 5 / 3; }
+  .col1 .k3 { grid-area: 6 / 2 / 7 / 3; }
+  .col1 .k4 { grid-area: 8 / 2 / 9 / 3; }
+  .col1 .k5 { grid-area: 10 / 2 / 11 / 3; }
+
+  /* col2 tracks */
+  .col2 > .cg {
+    grid-template-columns: 8.5px 230px 9.5px;
+    grid-template-rows: 66.5px 113px 24.5px 101px 25px 79px 20px 79px 9px;
+  }
+  .col2 .m1 { grid-area: 2 / 2 / 3 / 3; }
+  .col2 .m2 { grid-area: 4 / 2 / 5 / 3; }
+  .col2 .m3 { grid-area: 6 / 2 / 7 / 3; }
+  .col2 .m4 { grid-area: 8 / 2 / 9 / 3; }
+
+  /* col3 tracks */
+  .ctitle { grid-area: 1 / 1 / 2 / 4; align-self: start; justify-self: center; display: flex; flex-direction: column; align-items: center; padding-top: 9px; white-space: nowrap; }
+  .ctitle .t1 { display: block; font-size: 20.5px; line-height: 25.5px; }
+  .ctitle .t2 { display: block; font-size: 17px; line-height: 25.5px; }
+  .col3 .ctitle { grid-area: 1 / 1 / 2 / 10; }
+  .col3 > .cg {
+    grid-template-columns: 9.5px 9px 31px 104px 14px 124px 31px 10px 9.5px;
+    grid-template-rows: 67.5px 39px 30px 23px 74px 21px 85px 10px 112px 13px 4px 34px 9.5px;
+  }
+  .col3 .s0 { grid-area: 2 / 3 / 3 / 8; }
+  .col3 .s1 { grid-area: 3 / 4 / 4 / 7; }
+  .col3 .s2 { grid-area: 5 / 4 / 6 / 7; }
+  .col3 .dia { grid-area: 7 / 4 / 8 / 7; position: relative; z-index: 6; }
+  .col3 .pk { grid-area: 9 / 2 / 10 / 5; }
+  .col3 .pv { grid-area: 9 / 6 / 10 / 9; }
+  .col3 .cost { grid-area: 12 / 6 / 13 / 9; }
+  .col3 .tichu {
+    grid-area: 12 / 3 / 13 / 5;
+    align-self: start; justify-self: center;
+    margin-top: 14px; transform: translateX(-4px);
+    font-size: 17.5px; color: var(--c2-ink, #8E2A20); white-space: nowrap;
+  }
+
+  /* ---------- cards ---------- */
+  .card {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    border-radius: 10px;
+    overflow: hidden;
+    text-align: center;
+  }
+  .card .hd {
+    flex: none;
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-bottom: 1.6px solid;
+    white-space: nowrap;
+  }
+  .card .bd {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    width: 100%;
+  }
+  .card .slot { display: block; }
+  .card .ln { display: block; white-space: nowrap; line-height: 24px; font-size: 17.5px; }
+  .card .ttl { display: block; white-space: nowrap; line-height: 26px; font-size: 19.5px; }
+
+  /* green cards */
+  .g-card { border: 2px solid var(--c4, #7FA368); }
+  .g-card .hd { background: var(--c4-tint, #BDD7A5); border-color: var(--c4, #7FA368); color: var(--c4-ink, #3F5A2E); }
+  .g-card .bd { background: var(--c4-soft, #E0EED5); color: var(--c4-ink, #3F5A2E); }
+
+  /* yellow cards */
+  .y-card { background: var(--c5-soft, #FBECBD); border: 2px solid var(--c5, #D9A441); }
+  .y-card .hd { background: var(--c5-tint, #FCDB72); border-color: var(--c5, #D9A441); color: var(--c5-ink, #6B4A00); }
+  .y-card .bd { background: var(--c5-soft, #FBECBD); color: var(--c5-ink, #6B4A00); }
+
+  /* purple cards */
+  .p-card { border: 2px solid var(--c1, #9A7BB0); }
+  .p-card .hd { background: var(--c1-tint, #C6ACD7); border-color: var(--c1, #9A7BB0); color: var(--c1-ink, #4B2E63); }
+  .p-card .bd { background: var(--c1-soft, #E9DFEE); color: var(--c1-ink, #4B2E63); }
+  .p-card.solid { background: var(--c1-soft, #E9DFEE); }
+  .p-card.hdonly { background: var(--c1-tint, #C6ACD7); border-radius: 9px; }
+  .p-card.darkhd .hd { background: var(--c1, #B99CCB); }
+
+  /* pink card */
+  .r-card { border: 2px solid var(--c2, #D98080); }
+  .r-card .hd { background: var(--c2-tint, #F4A7A7); border-color: var(--c2, #D98080); color: var(--c2-ink, #8E2A20); }
+  .r-card .bd { background: var(--c2-soft, #FADEDE); color: var(--c2-ink, #8E2A20); }
+
+  /* col1 specific */
+  .col1 .k1 .hd { height: 38px; }
+  .col1 .k1 .bd { padding-top: 2px; }
+  .col1 .k1 .bd .b2 { position: relative; top: 2px; }
+  .col1 .k2 { justify-content: center; padding-top: 15px; }
+  .col1 .k3 .hd { height: 38px; }
+  .col1 .k3 .bd .b1 { position: relative; top: 4px; }
+  .col1 .k3 .bd .b2 { position: relative; top: 2px; }
+  .col1 .k4 { justify-content: center; }
+  .col1 .k5 { justify-content: center; padding-top: 4px; }
+  /* col2 specific */
+  .col2 .m1 .hd { height: 56px; }
+  .col2 .m1 .hd .ttl { line-height: 27px; }
+  .col2 .m1 .hd .sub { font-size: 18px; line-height: 24px; }
+  .col2 .m1 .hd { padding-top: 3px; }
+  .col2 .m1 .bd { padding-top: 4px; }
+  .col2 .m1 .bd .b2 { position: relative; top: -2px; }
+  .col2 .m2 .hd { height: 38px; padding-top: 6px; }
+  .col2 .m2 .bd { padding-top: 10px; }
+  .col2 .m2 .bd .b2 { position: relative; top: -2px; }
+  .col2 .m3 .hd { height: 38px; padding-top: 9px; }
+  .col2 .m3 .bd { padding-top: 12px; }
+  .col2 .m3 .bd .b1 { position: relative; top: -2px; }
+  .col2 .m4 { justify-content: center; padding-top: 10px; }
+  .col2 .m4 .b2 { position: relative; top: -2px; }
+  .col2 .m4 .b3 { position: relative; top: -4px; }
+  /* col3 specific */
+  .col3 .s0 { justify-content: center; border-radius: 9px; }
+  .col3 .s1 { justify-content: center; border-radius: 10px; }
+  .col3 .s2 .hd { height: 39px; }
+  .col3 .pk .hd { height: 26px; padding-bottom: 2px; }
+  .col3 .pk .bd { padding-bottom: 4px; }
+  .col3 .pk .bd .ln { line-height: 19px; }
+  .col3 .pv .hd { height: 29px; }
+  .col3 .pv .bd .ln { line-height: 23px; }
+  .col3 .pv .bd { padding-bottom: 3px; }
+  .col3 .pv .bd .b1 { position: relative; top: 2px; }
+  .col3 .cost { justify-content: center; border-radius: 8px; padding-top: 2px; }
+  .dia .slot { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 85px; padding-bottom: 2px; }
+  .dia .b2 { position: relative; top: -1.5px; }
+  .dia .ln { display: block; white-space: nowrap; line-height: 23px; font-size: 17px; }
+
+  /* inline marks */
+  .phi { font-family: "Times New Roman", serif; font-style: italic; font-size: 1.12em; }
+  .lat { font-family: "Arial", "Segoe UI", sans-serif; }
+  sub { font-size: 0.68em; vertical-align: -0.26em; line-height: 0; }
+  sup { font-size: 0.68em; vertical-align: 0.55em; line-height: 0; }
+  .xmark { color: var(--c2-ink, #8E2A20); font-family: "Segoe UI Symbol", "Arial", sans-serif; font-size: 1.05em; }
+  .okmark { color: var(--c6-ink, #1F6B2E); font-family: "Segoe UI Symbol", "Arial", sans-serif; font-size: 1.05em; }
+
+  /* ---------- bottom block ---------- */
+  .bottom-box {
+    grid-area: 5 / 1 / 6 / 9;
+    justify-self: start;
+    margin-left: 57px;
+    margin-top: 14px;
+    width: 885px;
+    height: 142px;
+    box-sizing: border-box;
+    background: var(--c1-soft, #E7E2EE);
+    border: 2px solid var(--c1, #9A7BB0);
+    border-radius: 14px;
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 16px 251px 50px 252px 47px 251px 18px;
+    grid-template-rows: 59px 24px 52px 7px;
+  }
+  .bottom-head {
+    grid-area: 5 / 1 / 6 / 9;
+    justify-self: start;
+    margin-left: 342px;
+    width: 314px;
+    height: 37px;
+    box-sizing: border-box;
+    background: var(--c1, #9A7BB0);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    font-size: 22px;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    position: relative;
+    z-index: 3;
+  }
+  .bottom-box .bopt {
+    grid-area: 1 / 1 / 2 / 7;
+    align-self: center;
+    justify-self: center;
+    margin-top: 29px;
+    transform: translateX(3px);
+    font-size: 20px;
+    white-space: nowrap;
+  }
+  .bottom-box .bb {
+    box-sizing: border-box;
+    background: var(--c1-soft, #EBE3F0);
+    border: 2px solid var(--c1, #9A7BB0);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .bottom-box .bb { padding-bottom: 3px; }
+  .bottom-box .bb .ln { display: block; line-height: 24.5px; font-size: 19px; }
+  .bottom-box .bb1 { grid-area: 3 / 2 / 4 / 3; }
+  .bottom-box .bb2 { grid-area: 3 / 4 / 5 / 5; align-self: start; height: 52px; }
+  .bottom-box .bb3 { grid-area: 3 / 6 / 4 / 7; }
+
+  .wires { position: absolute; left: 0; top: 0; width: 975px; height: 977px; pointer-events: none; z-index: 5; }
+
+  /* semantic palette bindings */
+  .col1 .ctitle { color: var(--c4-ink, #3F5A2E); }
+.col2 .ctitle { color: var(--c5-ink, #6B4A00); }
+.col3 .ctitle { color: var(--c3-ink, #22325C); }
+.col1 .g-card .hd, .col1 .g-card .bd { color: var(--c4-ink, #3F5A2E); }
+.col1 .y-card .hd, .col1 .y-card .bd { color: var(--c5-ink, #6B4A00); }
+.col2 .g-card .hd, .col2 .g-card .bd { color: var(--c4-ink, #3F5A2E); }
+.col2 .y-card .hd, .col2 .y-card .bd { color: var(--c5-ink, #6B4A00); }
+.col3 .p-card .hd, .col3 .p-card .bd { color: var(--c1-ink, #4B2E63); }
+.col3 .r-card .hd, .col3 .r-card .bd { color: var(--c2-ink, #8E2A20); }
+.bottom-box .bopt, .bottom-box .bb { color: var(--c1-ink, #4B2E63); }
+.target-box .ln { color: var(--c3-ink, #22325C); }
+.vlabel { color: var(--c3-ink, #22325C); }
+.dia .slot { color: var(--c1-ink, #4B2E63); }
+</style>
+</head>
+<body>
+<div class="fig" data-category="flowchart" data-height="977" data-source-fig="fig_00257" data-template-id="fig_00257" data-width="975">
+<div aria-hidden="true" class="outer-frame"></div>
+<!-- title -->
+<div class="title-bar" data-slot="s01"><span class="slot" spellcheck="false">问题四：等效体积<span class="lat">LP</span>+代理模型优化（求最低成本填充方案）</span></div>
+<!-- target & assumptions -->
+<div class="target-box" data-slot="s02">
+<div class="hd">目标与设定</div>
+<span class="slot" spellcheck="false">
+<span class="ln b1" style="font-size:15.8px">目标：min 成本 \(C=1000\times(1.05\varphi_{A}+0.05\varphi_{B})\)</span>
+<span class="ln b2" style="font-size:18.0px">s.t. <span class="lat">P</span>(导通) ≥ 90% (95% <span class="lat">CI</span>下界);</span>
+<span class="ln b3" style="font-size:18.6px">输入：<span class="lat">V</span><sub>C</sub>=1000μm<sup>3</sup>，阈值体系，连通判定内核</span>
+</span>
+</div>
+<!-- vertical overall strategy label -->
+<div class="vlabel" data-slot="s03"><span class="slot" spellcheck="false">总体策略（三层并行）</span></div>
+<!-- ============ column 1 : theory layer ============ -->
+<div class="col col1">
+<div class="cg">
+<div class="ctitle" data-slot="s26"><span class="slot" spellcheck="false"><span class="t1" style="font-size:20.1px">第一/二步：理论层</span><span class="t2" style="font-size:16.7px">（基线与<span class="lat">LP</span>）</span></span></div>
+<div class="card g-card k1" data-slot="s04" data-edit="card">
+<div class="hd"><span class="ttl" spellcheck="false" style="font-size:17.6px">1. 基线标定（终验）</span></div>
+<div class="bd"><span class="slot" spellcheck="false">
+<span class="ln b1" style="font-size:13.9px">纯A: \(\varphi^{*}_{A}=1.359\%\) (\(\hat{P}=0.911\))</span>
+<span class="ln b2" style="font-size:15.6px">纯B: 外推\(\varphi^{*}_{B}\approx 61.4\%\) (不可行)</span>
+</span></div>
+</div>
+<div class="card g-card solid k2" data-slot="s05" data-edit="card">
+<span class="slot" spellcheck="false"><span class="ln" style="font-size:15.4px">计算权重 \(w=\dfrac{\varphi^{*}_{A}}{\varphi^{*}_{B}}\approx 0.022\)</span></span>
+</div>
+<div class="card y-card k3" data-slot="s06" data-edit="card">
+<div class="hd"><span class="ttl" spellcheck="false" style="font-size:18.8px">2. 等效体积<span class="lat">LP</span></span></div>
+<div class="bd"><span class="slot" spellcheck="false">
+<span class="ln b1" style="font-size:14.4px">松弛约束 \(\varphi_{A}+w\cdot\varphi_{B}\ge\varphi^{*}_{A}\)</span>
+<span class="ln b2" style="font-size:14.7px">目标 min \(1.05\varphi_{A}+0.05\varphi_{B}\)</span>
+</span></div>
+</div>
+<div class="card y-card solid k4" data-slot="s07" data-edit="card">
+<span class="slot" spellcheck="false"><span class="ln" style="font-size:14.7px">求解极点：纯A占优 (\(w&lt;c_{B}/c_{A}\))</span></span>
+</div>
+<div class="card y-card solid k5" data-slot="s08" data-edit="card">
+<span class="slot" spellcheck="false">
+<span class="ln b1" style="font-size:17.6px">输出理论候选：纯A极点</span>
+<span class="ln b2" style="font-size:15px">（成本14.27）</span>
+</span>
+</div>
+</div>
+</div>
+<!-- ============ column 2 : engineering layer ============ -->
+<div class="col col2">
+<div class="cg">
+<div class="ctitle" data-slot="s27"><span class="slot" spellcheck="false"><span class="t1" style="font-size:20.3px">第三步：工程层</span><span class="t2" style="font-size:17.6px">（代理曲面+搜索）</span></span></div>
+<div class="card g-card m1" data-slot="s09" data-edit="card">
+<div class="hd">
+<span class="ttl" spellcheck="false" style="font-size:18.7px">1. 数据采样</span>
+<span class="sub" spellcheck="false" style="font-size:16.6px">（多点<span class="lat">M=100~500</span>）</span>
+</div>
+<div class="bd"><span class="slot" spellcheck="false">
+<span class="ln b1" style="font-size:16.6px">纯A/B点，混合粗网格(42点)</span>
+<span class="ln b2" style="font-size:17.1px">混合细化(28点)</span>
+</span></div>
+</div>
+<div class="card y-card m2" data-slot="s10" data-edit="card">
+<div class="hd"><span class="ttl" spellcheck="false" style="font-size:19.0px">2. 代理模型构建</span></div>
+<div class="bd"><span class="slot" spellcheck="false">
+<span class="ln b1" style="font-size:17.8px">拟合曲面 <span class="lat">P</span>(<i class="phi">φ</i><sub>A</sub>,<i class="phi">φ</i><sub>B</sub>)</span>
+<span class="ln b2" style="font-size:16.9px">(<span class="lat">Logistic</span>形式)</span>
+</span></div>
+</div>
+<div class="card y-card m3" data-slot="s11" data-edit="card">
+<div class="hd"><span class="ttl" spellcheck="false" style="font-size:19.0px">3. 二维优化搜索</span></div>
+<div class="bd"><span class="slot" spellcheck="false">
+<span class="ln b1" style="font-size:16.3px">罚函数 + <span class="lat">SLSQP</span>算法</span>
+</span></div>
+</div>
+<div class="card y-card solid m4" data-slot="s12" data-edit="card">
+<span class="slot" spellcheck="false">
+<span class="ln b1" style="font-size:17px">输出混合候选：</span>
+<span class="ln b2" style="font-size:16.0px">(1.11%A, 0.24%B,</span>
+<span class="ln b3" style="font-size:17.1px">代理成本11.82)</span>
+</span>
+</div>
+</div>
+</div>
+<!-- ============ column 3 : verification layer ============ -->
+<div class="col col3">
+<div class="cg">
+<div class="ctitle" data-slot="s28"><span class="slot" spellcheck="false"><span class="t1" style="font-size:20.4px">第四步：验证层</span><span class="t2" style="font-size:18.1px">（真实验证与决策）</span></span></div>
+<div class="card p-card hdonly s0" data-slot="s13" data-edit="card">
+<span class="slot" spellcheck="false"><span class="ttl" style="font-size:19.4px">汇总所有候选方案</span></span>
+</div>
+<div class="card p-card solid s1" data-slot="s14" data-edit="card">
+<span class="slot" spellcheck="false"><span class="ln" style="font-size:17.7px">其他试探点(如混合细化最优)</span></span>
+</div>
+<div class="card p-card darkhd s2" data-slot="s15" data-edit="card">
+<div class="hd"><span class="ttl" spellcheck="false" style="font-size:18.7px">1. 真实<span class="lat">MC</span>终验 (<span class="lat">M=1000</span>)</span></div>
+<div class="bd"><span class="slot" spellcheck="false">
+<span class="ln b1" style="font-size:17.7px">对所有候选做高精度模拟</span>
+</span></div>
+</div>
+<div class="dia" data-slot="s16">
+<span class="slot" spellcheck="false">
+<span class="ln b1" style="font-size:17.4px">可行性判定</span>
+<span class="ln b2" style="font-size:16.4px">(95% <span class="lat">CI</span>下界 ≥0.90)?</span>
+</span>
+</div>
+<div class="card r-card pk" data-slot="s17" data-edit="card">
+<div class="hd"><span class="ttl" spellcheck="false" style="font-size:16.5px">不可行/未达标</span></div>
+<div class="bd"><span class="slot" spellcheck="false">
+<span class="ln b1" style="font-size:16.2px">代理候选</span>
+<span class="ln b2" style="font-size:14.6px">(\(\hat{P}\)=0.818, <span class="lat">CI</span><span class="xmark">✖</span>)</span>
+<span class="ln b3" style="font-size:15.6px">纯B (<span class="lat">CI</span><span class="xmark">✖</span>)</span>
+<span class="ln b4" style="font-size:16.0px">试探点</span>
+</span></div>
+</div>
+<div class="card p-card darkhd pv" data-slot="s18" data-edit="card">
+<div class="hd"><span class="ttl" spellcheck="false" style="font-size:17.3px">可行集</span></div>
+<div class="bd"><span class="slot" spellcheck="false">
+<span class="ln b1" style="font-size:15.6px">纯A (\(\hat{P}\)=0.932, <span class="lat">CI</span><span class="okmark">✔</span>)</span>
+<span class="ln b2" style="font-size:16.8px">混合细化(1.25%A,</span>
+<span class="ln b3" style="font-size:16.6px">30%B, <span class="lat">CI</span><span class="okmark">✔</span>)</span>
+</span></div>
+</div>
+<div class="card p-card solid cost" data-slot="s19" data-edit="card">
+<span class="slot" spellcheck="false"><span class="ln" style="font-size:17.5px">取成本最低者</span></span>
+</div>
+<div class="tichu" data-slot="s20"><span class="slot" spellcheck="false" style="font-size:16.5px">剔除</span></div>
+</div>
+</div>
+<!-- ============ bottom : delivery & analysis ============ -->
+<div class="bottom-box" data-slot="s21">
+<div class="bopt" spellcheck="false" style="font-size:18.5px">最终最优方案：纯A (\(\varphi^{*}\)=1.359%, 成本14.27元)</div>
+<div class="bb bb1" data-slot="s22"><span class="slot" spellcheck="false">
+<span class="ln b1" style="font-size:19.3px">输出：成本-概率前沿图</span>
+<span class="ln b2" style="font-size:18.2px">&amp; 结论图表</span>
+</span></div>
+<div class="bb bb2" data-slot="s23"><span class="slot" spellcheck="false">
+<span class="ln b1" style="font-size:19.2px">机理讨论：A圆柱跨接优于</span>
+<span class="ln b2" style="font-size:19.1px">B球面接触瓶颈</span>
+</span></div>
+<div class="bb bb3" data-slot="s24"><span class="slot" spellcheck="false">
+<span class="ln b1" style="font-size:19.5px">技术要点：代理候选必须</span>
+<span class="ln b2" style="font-size:19.2px">经真实<span class="lat">MC</span>验证否决</span>
+</span></div>
+</div>
+<div class="bottom-head" data-slot="s25"><span class="slot" spellcheck="false">最优方案交付与分析</span></div>
+<!-- SVG shapes + arrow layer -->
+<svg data-edit="illustration" class="wires" viewbox="0 0 975 977" xmlns="http://www.w3.org/2000/svg">
+<!-- diamond -->
+<polygon fill="var(--c1-soft, #E6DAEC)" points="780,504 903,547 780,589 657,547" stroke="var(--c1, #9B7BB0)" stroke-width="2"></polygon>
+<g fill="none" stroke="var(--c3, #2F4A76)" stroke-linecap="butt" stroke-linejoin="miter" stroke-width="2.8">
+<!-- top bus: target -> columns -->
+<path d="M486.5 205 V227.5"></path>
+<path d="M186.5 227.5 H780 V238"></path>
+<path d="M186.5 227.5 V238"></path>
+<path d="M486.5 227.5 V238"></path>
+<!-- col1 internal arrows -->
+<line x1="186.5" x2="186.5" y1="425" y2="440"></line>
+<line x1="186.5" x2="186.5" y1="507" y2="524"></line>
+<line x1="186.5" x2="186.5" y1="632" y2="643"></line>
+<line x1="186.5" x2="186.5" y1="684" y2="694"></line>
+<!-- col2 internal arrows -->
+<line x1="463.5" x2="463.5" y1="430" y2="447"></line>
+<line x1="463.5" x2="463.5" y1="556" y2="572"></line>
+<line x1="463.5" x2="463.5" y1="660" y2="672"></line>
+<!-- col3 internal arrows -->
+<line x1="780" x2="780" y1="386" y2="398"></line>
+<line x1="780" x2="780" y1="483" y2="494"></line>
+<line x1="859.5" x2="859.5" y1="703" y2="715"></line>
+<!-- col1 -> col2 bracket -->
+<path d="M307 731 H327.5 V493.5 H340"></path>
+<!-- col2 -> col3 bus -->
+<path d="M578 720.5 H598.5 V336.5 H619"></path>
+<!-- bottom connector: col2 frame bottom + cost box -> bottom header -->
+<path d="M499.5 767.5 V790"></path>
+<path d="M860 758 V781.5 H499.5"></path>
+<!-- bottom internal arrows -->
+<path d="M499.5 872 V879.5"></path>
+<path d="M198.5 879.5 H798.5"></path>
+<path d="M198.5 879.5 V886"></path>
+<path d="M798.5 879.5 V886"></path>
+</g>
+<g fill="var(--c3, #2F4A76)">
+<!-- bus drops -->
+<polygon points="180,238 193,238 186.5,250"></polygon>
+<polygon points="480,238 493,238 486.5,250"></polygon>
+<polygon points="773.5,238 786.5,238 780,250"></polygon>
+<!-- col1 heads -->
+<polygon points="180,439.5 193,439.5 186.5,450.5"></polygon>
+<polygon points="180,523.5 193,523.5 186.5,534.5"></polygon>
+<polygon points="180,642.5 193,642.5 186.5,652.5"></polygon>
+<polygon points="180,693.5 193,693.5 186.5,703.5"></polygon>
+<!-- col2 heads -->
+<polygon points="457,446.5 470,446.5 463.5,457"></polygon>
+<polygon points="457,571.5 470,571.5 463.5,582"></polygon>
+<polygon points="457,671.5 470,671.5 463.5,681"></polygon>
+<!-- col3 heads -->
+<polygon points="773.5,397.5 786.5,397.5 780,409.5"></polygon>
+<polygon points="773.5,493.5 786.5,493.5 780,505"></polygon>
+<polygon points="853,714.5 866,714.5 859.5,724.5"></polygon>
+<!-- bracket arrow into col2 m2 -->
+<polygon points="339.5,487 339.5,500 349,493.5"></polygon>
+<!-- bus arrow into col3 sum -->
+<polygon points="618,330 618,343 629,336.5"></polygon>
+<!-- bottom drops -->
+<polygon points="493,789 506,789 499.5,799"></polygon>
+<polygon points="192,885.5 205,885.5 198.5,896"></polygon>
+<polygon points="492,885.5 505,885.5 499.5,896"></polygon>
+<polygon points="792,885.5 805,885.5 798.5,896"></polygon>
+</g>
+<!-- red & blue diagonal arrows -->
+<g fill="none" stroke="var(--c2, #C0392B)" stroke-width="3">
+<line x1="726" x2="694" y1="571" y2="597"></line>
+<line x1="689" x2="689" y1="720" y2="731"></line>
+</g>
+<polygon fill="var(--c2, #C0392B)" points="690,600 702.3,597.9 694.9,588.5"></polygon>
+<polygon fill="var(--c2, #C0392B)" points="682,730 696,730 689,738"></polygon>
+<g fill="none" stroke="var(--c3, #2F4A76)" stroke-width="3">
+<line x1="835" x2="867" y1="572" y2="597"></line>
+</g>
+<polygon fill="var(--c3, #2F4A76)" points="871,600 858.7,598.1 865.9,588.5"></polygon>
+</svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

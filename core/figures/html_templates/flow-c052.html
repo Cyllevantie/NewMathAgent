@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>问题一流程</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    position: relative;
+    width: 1224px;
+    height: 1320px;
+    display: grid;
+    grid-template-columns: 59px 37px 10px 10px 88px 57px 32px 31px 20px 8px 32px 2px 30px 7px 31px 35px 20px 113px 10px 22px 7px 7px 13px 46px 13px 14px 19px 42px 98px 12px 7px 11px 9px 118px 59px 95px;
+    grid-template-rows: 66px 19px 18px 41px 2px 24px 1px 31px 25px 1px 2px 24px 4px 33px 5px 11px 25px 19px 1px 182px 1px 16px 208px 3px 1px 38px 16px 59px 106px 5px 15px 9px 60px 53px 60px 9px 20px 1px 106px;
+    background: #ffffff;
+    font-family: "Microsoft YaHei", "SimHei", "DengXian", sans-serif;
+    color: #111111;
+    font-weight: 700;
+  }
+  .node {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    box-sizing: border-box;
+    font-size: 26px;
+    line-height: 1.2;
+    position: relative;
+  }
+  .slot { display: inline-block; transform: translate(var(--dx, 0px), var(--dy, 0px)); -webkit-text-stroke: 0.2px #111111; }
+  .ln { display: block; white-space: nowrap; }
+  .lat { font-family: "Times New Roman", "Liberation Serif", serif; font-weight: 700; line-height: 0; }
+  .lat-reg { font-family: "Times New Roman", "Liberation Serif", serif; font-weight: 400; }
+  .lat-bold { font-family: "Times New Roman", "Liberation Serif", serif; font-weight: 700; }
+  .dots { font-size: 24px; letter-spacing: -0.8px; }
+
+  /* yellow boxes */
+  .yb { background: var(--c1-soft, #FFF2CC); border: 4px solid var(--c1, #D6B656); }
+  /* white inner boxes */
+  .wbox { background: #ffffff; border: 2.4px solid var(--c2, #111111); }
+  .plain { background: transparent; }
+  .pccbox { font-size: 27px; }
+  .rfbox { font-size: 23px; }
+
+  /* middle pink panel and its three gold boxes */
+  .pinkpanel { background: var(--c2-soft, #F8CECC); border: 4px solid var(--c2, #B85450); z-index: 0; }
+  .midbox {
+    background: #ffffff;
+    border: 2.6px solid var(--c1, #DD9A10);
+    border-bottom-color: var(--c1-ink, #3a2200);
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    z-index: 1;
+  }
+  .mh {
+    height: 44px;
+    box-sizing: border-box;
+    background: var(--c1-soft, #FFE6CD);
+    border-bottom: 2.6px solid var(--c1, #DD9A10);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    line-height: 1;
+    flex: none;
+  }
+  .mh .slot { transform: translate(-0.6px, var(--mh-dy, 0px)); }
+  .mb {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26.3px;
+    line-height: var(--mb-lh, 32px);
+  }
+  .mb .slot { transform: translate(var(--dx, 0px), var(--dy, 0px)); }
+  .midbox.mb3 { border-top-color: var(--c1, #A8650E); border-top-width: 1.6px; border-bottom-color: var(--c1, #DD9A10); }
+  .midbox.mb3 .mh .slot { transform: translate(-0.6px, 1px); }
+  .mb .ln { line-height: var(--mb-lh, 32px); }
+
+  /* 可视化 pill box */
+  .vis {
+    background: #ffffff;
+    border: 2.4px solid var(--c2, #111111);
+    border-radius: 7px;
+    font-size: 28px;
+  }
+
+  /* vertical right-side labels */
+  .rlab { border-width: 2px; border-style: solid; }
+  .rlab .slot {
+    display: inline-block;
+    white-space: nowrap;
+    line-height: 1;
+    letter-spacing: var(--ls, 0px);
+    transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(90deg);
+  }
+  .ly { background: var(--c1-soft, #FFF2CC); border-color: var(--c1, #C9C162); }
+  .lp { background: var(--c2-soft, #F8CECC); border-color: var(--c2, #B85450); }
+  .lb { background: var(--c3-soft, #DAE8FC); border-color: var(--c3, #6C8EBF); }
+
+  /* blue panels */
+  .blue { background: var(--c3-soft, #DAE8FC); border: 3.4px solid var(--c3, #6C8EBF); }
+  .blue1 { font-size: 26px; }
+  .in1, .in2, .in3, .in4 { font-size: 26.35px; }
+
+  .wires { position: absolute; left: 0; top: 0; width: 1224px; height: 1320px; pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00183" data-source-fig="fig_00183" data-width="1224" data-height="1320" data-category="flowchart">
+  <div class="node yb kaya" data-slot="s01" style="grid-area: 2 / 3 / 9 / 6; line-height:32px; --dy:-3px; --dx:-1px;" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">改进的</span><span class="ln"><span class="lat">Kaya</span>模</span><span class="ln"><span class="ln" style="position:relative; top:-1px">型</span></span></span></div>
+  <div class="node yb ping" data-slot="s02" style="grid-area: 10 / 3 / 20 / 6; line-height:32px; --dy:-3px; --dx:-1px;" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">平衡方</span><span class="ln">程</span></span></div>
+  <div class="node yb b1213" data-slot="s03" style="grid-area: 2 / 8 / 14 / 14; font-size:26.3px; line-height:32px; --dy:-3px; --dx:-1px;" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">十二五、</span><span class="ln">十三五碳</span><span class="ln">排分析</span></span></div>
+  <div class="node yb pccpan" style="grid-area: 2 / 17 / 20 / 24; " data-edit="card"></div>
+  <div class="node yb rfpan" style="grid-area: 2 / 27 / 20 / 33; " data-edit="card"></div>
+  <div class="node wbox pccbox" data-slot="s04" style="grid-area: 4 / 18 / 8 / 22; font-size:26px; --dy:-2px; --dx:-1px;" data-edit="card"><span class="slot" spellcheck="false"><span class="lat-bold">PCC</span></span></div>
+  <div class="node wbox fcbox" data-slot="s05" style="grid-area: 11 / 18 / 17 / 22; font-size:26.3px; line-height:32px; --dy:-3px; --dx:-0.5px;" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">特征相关性</span><span class="ln" style="position:relative; top:-1px">分析</span></span></div>
+  <div class="node wbox rfbox" data-slot="s06" style="grid-area: 3 / 28 / 6 / 31; font-size:22px; --dy:-1px; --dx:-1px;" data-edit="card"><span class="slot" spellcheck="false"><span class="lat-bold">RF</span></span></div>
+  <div class="node wbox fibox" data-slot="s07" style="grid-area: 7 / 28 / 12 / 31; font-size:22.7px; line-height:28px; --dx:-1.5px; --dy:-2px;" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">特征重要性排</span><span class="ln">序</span></span></div>
+  <div class="node wbox deptbox" data-slot="s08" style="grid-area: 13 / 28 / 18 / 31; font-size:22.7px; line-height:26.5px; --dx:-1.5px;" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">部门和居民生</span><span class="ln" style="position:relative; top:-1.5px">活的碳排放量</span><span class="ln" style="position:relative; top:-0.5px">权重</span></span></div>
+  <div class="node plain wucha" data-slot="s09" style="grid-area: 15 / 9 / 19 / 12; --dx:-1px; --dy:-3.5px;" data-edit="card"><span class="slot" spellcheck="false">误差</span></div>
+  <div class="node pinkpanel pinkp" style="grid-area: 22 / 2 / 27 / 34; " data-edit="card"></div>
+  <div class="node midbox mb1" style="grid-area: 21 / 4 / 25 / 11; --mb-lh: 32px; --dy:-8px;" data-edit="card"><div class="mh"><span class="slot" data-slot="s11" data-slot="s10" spellcheck="false">碳排放</span></div><div class="mb"><span class="slot" spellcheck="false"><span class="ln">碳效率、</span><span class="ln">碳排放因子、</span><span class="ln"><span class="dots">...</span></span></span></div></div>
+  <div class="node midbox mb2" style="grid-area: 21 / 13 / 25 / 20; --mb-lh: 30.8px; --dy:-16.2px;" data-edit="card"><div class="mh"><span class="slot" data-slot="s13" data-slot="s12" spellcheck="false">经济</span></div><div class="mb"><span class="slot" spellcheck="false"><span class="ln">产业<span class="lat">GDP</span>、</span><span class="ln">人均<span class="lat">GDP</span>、</span><span class="ln"><span class="dots">...</span></span></span></div></div>
+  <div class="node midbox mb3" style="grid-area: 22 / 23 / 26 / 30; --mb-lh: 31.3px; --dy:7.8px; --dx:-0.5px;" data-edit="card"><div class="mh"><span class="slot" data-slot="s15" data-slot="s14" spellcheck="false">能耗</span></div><div class="mb"><span class="slot" spellcheck="false"><span class="ln">品种分布、</span><span class="ln">各产业能耗占比、</span><span class="ln">非化石能源消费占</span><span class="ln">比、</span><span class="ln"><span class="dots">...</span></span></span></div></div>
+  <div class="node vis vis" data-slot="s16" style="grid-area: 28 / 7 / 29 / 29; font-size:26.15px; --dy:-5px;" data-edit="card"><span class="slot" spellcheck="false">可视化、指标变化相关性</span></div>
+  <div class="node rlab ly lab1" data-slot="s17" style="grid-area: 5 / 35 / 16 / 36; --ls:0.65px; --dx:2px; --dy:0.5px;" data-edit="card"><span class="slot" spellcheck="false">指标体系</span></div>
+  <div class="node rlab lp lab2" data-slot="s18" style="grid-area: 23 / 35 / 24 / 36; --dy:-0.5px; --dx:0.5px;" data-edit="card"><span class="slot" spellcheck="false">指标同比分析</span></div>
+  <div class="node rlab lb lab3" data-slot="s19" style="grid-area: 31 / 35 / 39 / 36; --dy:-1px; --dx:0.5px;" data-edit="card"><span class="slot" spellcheck="false">改进型回归预测</span></div>
+  <div class="node blue blue1" data-slot="s20" style="grid-area: 32 / 5 / 37 / 10; --dy:-3px; --dx:-0.5px;" data-edit="card"><span class="slot" spellcheck="false">共线性问题</span></div>
+  <div class="node blue blue2" style="grid-area: 30 / 15 / 38 / 21; " data-edit="card"></div>
+  <div class="node blue blue3" style="grid-area: 30 / 25 / 38 / 34; " data-edit="card"></div>
+  <div class="node wbox in1" data-slot="s21" style="grid-area: 33 / 16 / 34 / 19; font-size:26.35px; --dy:-2px; --dx:-1px;" data-edit="card"><span class="slot" spellcheck="false">熵权法</span></div>
+  <div class="node wbox in2" data-slot="s22" style="grid-area: 35 / 16 / 36 / 19; font-size:26.35px; line-height:30.5px; --dy:-3px; --dx:-0.5px;" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">双碳政策影响</span><span class="ln">因子</span></span></div>
+  <div class="node wbox in3" data-slot="s23" style="grid-area: 33 / 26 / 34 / 32; font-size:26.35px; --dy:-2px;" data-edit="card"><span class="slot" spellcheck="false">适用条件验证</span></div>
+  <div class="node wbox in4" data-slot="s24" style="grid-area: 35 / 26 / 36 / 32; font-size:26.35px; --dy:-3.5px;" data-edit="card"><span class="slot" spellcheck="false">岭回归</span></div>
+  <!-- SVG wire layer: dotted/dashed frames, block arrows, circle, connector arrows (original canvas pixels) -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1224 1320" xmlns="http://www.w3.org/2000/svg">
+        <g fill="none" stroke="var(--c1, #1e4e79)" stroke-linecap="butt">
+      <path d="M14 12.5 H1208" stroke-width="3" stroke-dasharray="4 3.485"/>
+      <path d="M13.5 13 V1303.5" stroke-width="3" stroke-dasharray="4 3.48"/>
+      <path d="M1211 16 V1304" stroke-width="3" stroke-dasharray="4 3.488"/>
+      <path d="M12 1303 H1212" stroke-width="3" stroke-dasharray="4 3.48"/>
+      <path d="M1061.5 16 V1305" stroke-width="3.2" stroke-dasharray="4 3.49"/>
+      <path d="M12 480 H15.5" stroke-width="3"/>
+      <path d="M14.2 480 H1058" stroke-width="3" stroke-dasharray="4 3.49"/>
+      <path d="M12 874.5 H1061" stroke-width="3" stroke-dasharray="4 3.48"/>
+      <path d="M14 940.5 H1058" stroke-width="3.2" stroke-dasharray="4 3.49"/>
+      <path d="M12 406.7 H15.5" stroke-width="2.4"/>
+      <path d="M21 406.5 L1059 403.4" stroke-width="2.4" stroke-dasharray="5.2 6.05"/>
+    </g>
+    <g fill="none" stroke="var(--c1, #1e4e79)" stroke-width="3.6" stroke-linejoin="miter">
+      <path d="M527 407.5 H549 V465.3 H582.3 L537.5 478.8 L492.7 465.3 H527 Z"/>
+      <path d="M527 876 V927.3 H492.7 L537.5 939.8 L582.3 927.3 H549 V876 Z"/>
+    </g>
+    <circle cx="353.5" cy="321" r="28.8" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="2.2"/>
+    <g stroke="var(--c1, #1e4e79)" stroke-width="1.8" fill="none" stroke-linecap="butt">
+      <path d="M149.5 202 V215.5"/>
+      <path d="M203.5 134 H247.5"/>
+      <path d="M247.5 133.8 V289"/>
+      <path d="M203.5 288.8 H247.5"/>
+      <path d="M247.5 162 H281.5"/>
+      <path d="M416 208.5 H478.8"/>
+      <path d="M681 208.5 H743.8"/>
+      <path d="M353.5 258 V280"/>
+      <path d="M584.5 171 V216"/>
+      <path d="M848.5 145 V158"/>
+      <path d="M848.5 229 V242.5"/>
+      <path d="M344 1097.5 H413"/>
+      <path d="M654 1097 H716.5"/>
+      <path d="M537.5 1071 V1111.5"/>
+      <path d="M836 1071 V1111.5"/>
+    </g>
+    <g fill="var(--c1, #1e4e79)" stroke="none">
+      <polygon points="141.5,211.8 149.5,227.2 157.5,211.8 149.5,215.0"/>
+      <polygon points="277.8,153.5 292.5,162 277.8,170.5 281.0,162"/>
+      <polygon points="474.8,200.5 490.5,208.5 474.8,216.5 478.2,208.5"/>
+      <polygon points="740.0,200.5 755.5,208.5 740.0,216.5 743.3,208.5"/>
+      <polygon points="345.5,276.3 353.5,291.5 361.5,276.3 353.5,279.5"/>
+      <polygon points="576.9,212.6 584.5,228.5 592.1,212.6 584.5,215.6"/>
+      <polygon points="840.9,154.8 848.5,170.2 856.1,154.8 848.5,157.8"/>
+      <polygon points="840.9,239.0 848.5,254.6 856.1,239.0 848.5,242.0"/>
+      <polygon points="409.0,1089.5 425.5,1097.5 409.0,1105.5 412.5,1097.5"/>
+      <polygon points="712.5,1089.0 728.0,1097.0 712.5,1105.0 716.0,1097.0"/>
+      <polygon points="529.7,1108.0 537.5,1124.8 545.3,1108.0 537.5,1111.0"/>
+      <polygon points="828.2,1108.0 836.0,1124.8 843.8,1108.0 836.0,1111.0"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [{left: "\\(", right: "\\)", display: false}, {left: "$$", right: "$$", display: true}],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

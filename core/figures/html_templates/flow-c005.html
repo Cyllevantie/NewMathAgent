@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>SARIMA预测思维导图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 906px;
+    height: 692px;
+    display: grid;
+    /* columns: margin | root | gap | branch | bracket gap | leaves | margin */
+    grid-template-columns: 12px 236px 62px 214px 25px 346px 11px;
+    /* rows: all box top/bottom boundaries as explicit px tracks */
+    grid-template-rows:
+      10px 37px 4px 35px 2px 5px 37px 5px 3px 59px 11px 34px 2px 5px 37px 5px 3px 34px 10px 5px
+      57px 5px 6px 31px 5px 5px 51px 6px 5px 36px 6px 37px 10px 13px 24px 5px 22px 14px 11px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "Segoe UI", "SimHei", sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .box {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    border-radius: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .root {
+    grid-column: 2 / 3;
+    grid-row: 21 / 24;
+    justify-content: center;
+    background: var(--c4, #020129);
+    color: #ffffff;
+    border-radius: 11px;
+    font-size: 29.5px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+  }
+  .branch {
+    grid-column: 4 / 5;
+    padding-left: 13px;
+    font-size: 27px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0;
+  }
+  .leaf {
+    grid-column: 6 / 7;
+    padding-left: 6px;
+    font-size: 20.4px;
+    font-weight: 700;
+    line-height: 28px;
+    letter-spacing: -0.2px;
+  }
+  .leaf .ln { display: block; }
+  .leaf.two { flex-direction: column; align-items: flex-start; justify-content: center; }
+
+  .pink   { background: var(--c1-soft, #FFD9D8); }
+  .peach  { background: var(--c1-soft, #FDECDC); }
+  .yellow { background: var(--c2-soft, #FCF6D2); }
+  .green  { background: var(--c3-soft, #CCF2E5); }
+
+  .b1 { grid-row: 5 / 10;  color: var(--c1-ink, #4F1413); }
+  .b2 { grid-row: 13 / 18; color: var(--c1-ink, #553818); }
+  .b3 { grid-row: 27 / 28; color: var(--c2-ink, #5B531A); }
+  .b4 { grid-row: 35 / 38; color: var(--c3-ink, #185F45); }
+
+  .t-pink   { color: var(--c1-ink, #4F1413); }
+  .t-peach  { color: var(--c1-ink, #553818); }
+  .t-yellow { color: var(--c2-ink, #5B531A); }
+  .t-green  { color: var(--c3-ink, #185F45); }
+
+  .l-p1 { grid-row: 2 / 3; }
+  .l-p2 { grid-row: 4 / 6; }
+  .l-p3 { grid-row: 7 / 8; }
+  .l-p4 { grid-row: 9 / 11; }
+  .l-o1 { grid-row: 12 / 14; }
+  .l-o2 { grid-row: 15 / 16; }
+  .l-o3 { grid-row: 17 / 19; }
+  .l-y1 { grid-row: 20 / 22; }
+  .l-y2 { grid-row: 23 / 25; }
+  .l-y3 { grid-row: 26 / 29; }
+  .l-y4 { grid-row: 30 / 31; }
+  .l-y5 { grid-row: 32 / 33; }
+  .l-g1 { grid-row: 34 / 36; }
+  .l-g2 { grid-row: 37 / 39; }
+
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 906px;
+    height: 692px;
+    pointer-events: none;
+  }
+
+  /* semantic palette bindings */
+  .pink, .peach { border: 2px solid var(--c1, #D55052); }
+  .yellow { border: 2px solid var(--c2, #DBCF58); }
+  .green { border: 2px solid var(--c3, #2EAB7D); }
+  .root { border: 2px solid var(--c4, #020129); }
+  .b1, .b2 { border-color: var(--c1, #D55052); }
+  .b3 { border-color: var(--c2, #DBCF58); }
+  .b4 { border-color: var(--c3, #2EAB7D); }
+  .leaf { color: var(--ink-primary, #1e293b); }
+  .t-pink, .t-peach { color: var(--c1-ink, #4F1413); }
+  .t-yellow { color: var(--c2-ink, #5B531A); }
+  .t-green { color: var(--c3-ink, #185F45); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00020" data-source-fig="fig_00020" data-width="906" data-height="692" data-category="flowchart">
+  <div class="box root" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false">SARIMA预测</span></div>
+
+  <div class="box branch b1 pink t-pink" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false">理论组成</span></div>
+  <div class="box leaf l-p1 pink t-pink" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false">季节性（seasonal）</span></div>
+  <div class="box leaf l-p2 pink t-pink" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false">AR自回归模型（Auto Regression）</span></div>
+  <div class="box leaf l-p3 pink t-pink" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false">I差分法（Box-Jenkins方法）</span></div>
+  <div class="box leaf two l-p4 pink t-pink" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">MA移动平均值模型（Moving</span><span class="ln">Average）</span></span></div>
+
+  <div class="box branch b2 peach t-peach" data-slot="s07" data-edit="card"><span class="slot" spellcheck="false">序列处理</span></div>
+  <div class="box leaf l-o1 peach t-peach" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false">序列相关性</span></div>
+  <div class="box leaf l-o2 peach t-peach" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false">序列平稳性检测、ADF 检验</span></div>
+  <div class="box leaf l-o3 peach t-peach" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false">序列数据差分</span></div>
+
+  <div class="box branch b3 yellow t-yellow" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false">参数选择</span></div>
+  <div class="box leaf two l-y1 yellow t-yellow" data-slot="s12" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">自回归阶数(p)、偏自相关系数</span><span class="ln">（PACF）</span></span></div>
+  <div class="box leaf l-y2 yellow t-yellow" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false">差分阶数(d)</span></div>
+  <div class="box leaf two l-y3 yellow t-yellow" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">移动平均阶数(q)、自相关系数</span><span class="ln">（ACF）</span></span></div>
+  <div class="box leaf l-y4 yellow t-yellow" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false">SAR阶数(P)、AIC和BIC信息准则</span></div>
+  <div class="box leaf l-y5 yellow t-yellow" data-slot="s16" data-edit="card"><span class="slot" spellcheck="false">SMA阶数(Q)、AIC和BIC信息准则</span></div>
+
+  <div class="box branch b4 green t-green" data-slot="s17" data-edit="card"><span class="slot" spellcheck="false">模型建立与预测</span></div>
+  <div class="box leaf l-g1 green t-green" data-slot="s18" data-edit="card"><span class="slot" spellcheck="false">模型拟合、残差检验</span></div>
+  <div class="box leaf l-g2 green t-green" data-slot="s19" data-edit="card"><span class="slot" spellcheck="false">模型预测、内预测外预测</span></div>
+
+  <!-- SVG wire layer: coordinates in original 906x692 canvas pixels -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 906 692" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <!-- root -> branches (curved trunks) -->
+      <path d="M 257.0 374.0 C 258.1 368.7 261.8 353.3 263.5 342.0 C 265.2 330.7 266.0 316.3 267.0 306.0 C 268.0 295.7 268.7 290.0 269.5 280.0 C 270.3 270.0 271.1 255.7 272.0 246.0 C 272.9 236.3 274.0 232.0 275.0 222.0 C 276.0 212.0 276.9 198.0 278.0 186.0 C 279.1 174.0 280.3 160.0 281.5 150.0 C 282.7 140.0 283.8 131.4 285.0 126.0 C 286.2 120.6 287.0 119.8 288.5 117.5 C 290.0 115.2 291.8 113.4 294.0 112.5 C 296.2 111.6 299.3 112.1 302.0 112.0 C 304.7 111.9 308.7 112.0 310.0 112.0" stroke="var(--c1, #D55052)" stroke-width="3.2"/>
+      <path d="M 257.0 374.0 C 257.9 371.7 260.7 365.3 262.5 360.0 C 264.3 354.7 266.2 349.0 268.0 342.0 C 269.8 335.0 271.7 326.0 273.5 318.0 C 275.3 310.0 277.5 300.0 279.0 294.0 C 280.5 288.0 281.3 285.3 282.5 282.0 C 283.7 278.7 284.7 276.1 286.0 274.0 C 287.3 271.9 288.7 270.6 290.5 269.5 C 292.3 268.4 293.8 267.8 297.0 267.5 C 300.2 267.2 307.8 267.5 310.0 267.5" stroke="var(--c1, #D9A469)" stroke-width="3.2"/>
+      <path d="M 258.0 377.0 C 258.5 378.2 259.7 380.7 261.0 384.0 C 262.3 387.3 264.8 392.7 266.0 397.0 C 267.2 401.3 267.5 405.7 268.5 410.0 C 269.5 414.3 270.6 417.3 272.0 423.0 C 273.4 428.7 275.5 438.2 277.0 444.0 C 278.5 449.8 279.7 454.0 281.0 458.0 C 282.3 462.0 283.6 465.1 285.0 468.0 C 286.4 470.9 287.5 473.8 289.5 475.5 C 291.5 477.2 293.6 477.6 297.0 478.0 C 300.4 478.4 307.8 478.0 310.0 478.0" stroke="var(--c2, #DBCF58)" stroke-width="4"/>
+      <path d="M 248.0 377.0 C 249.0 377.1 252.0 376.7 254.0 377.5 C 256.0 378.3 258.7 378.2 260.0 382.0 C 261.3 385.8 261.2 392.0 262.0 400.0 C 262.8 408.0 264.0 420.0 265.0 430.0 C 266.0 440.0 266.9 448.3 268.0 460.0 C 269.1 471.7 270.3 486.7 271.5 500.0 C 272.7 513.3 273.6 525.0 275.0 540.0 C 276.4 555.0 278.6 576.7 280.0 590.0 C 281.4 603.3 282.2 612.5 283.5 620.0 C 284.8 627.5 286.1 631.6 288.0 635.0 C 289.9 638.4 292.7 639.4 295.0 640.5 C 297.3 641.6 299.5 641.3 302.0 641.5 C 304.5 641.7 308.7 641.5 310.0 641.5" stroke="var(--c3, #2EAB7D)" stroke-width="4.4"/>
+
+      <!-- branch -> leaf brackets -->
+      <g stroke-width="3">
+        <path d="M 549 29.5 H 544.5 Q 538.5 29.5 538.5 35.5 V 159 Q 538.5 165 544.5 165 H 549 M 538.5 70 H 549 M 538.5 111.5 H 549 M 524 111.5 H 538.5" stroke="var(--c1, #D55052)"/>
+        <path d="M 549 226 H 544.5 Q 538.5 226 538.5 232 V 302.5 Q 538.5 308.5 544.5 308.5 H 549 M 538.5 267.5 H 549 M 524 267.5 H 538.5" stroke="var(--c1, #D9A469)"/>
+        <path d="M 549 369.5 H 544.5 Q 538.5 369.5 538.5 375.5 V 567.5 Q 538.5 573.5 544.5 573.5 H 549 M 538.5 424 H 549 M 538.5 478 H 549 M 538.5 532 H 549 M 524 478 H 538.5" stroke="var(--c2, #DBCF58)"/>
+        <path d="M 549 621.5 H 544.5 Q 538.5 621.5 538.5 627.5 V 656 Q 538.5 662 544.5 662 H 549 M 524 641.5 H 538.5" stroke="var(--c3, #2EAB7D)"/>
+      </g>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

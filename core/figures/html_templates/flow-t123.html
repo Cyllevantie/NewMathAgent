@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>多级韧性供应链中断恢复与应急补货 · 研究路线图</title>
+<style>
+  :root{
+    --canvas-bg:#ffffff;
+    --ink-primary:#1e293b;
+    --ink-muted:#64748b;
+    --wire-stroke:#475569;
+    --grid-line:#e2e8f0;
+    --c1:#1e4e79;        --c1-tint:#dbe8f4;   --c1-soft:#f0f5fa;   --c1-ink:#122d47;
+    --c2:#0f766e;        --c2-tint:#d3ece8;   --c2-soft:#eff8f6;   --c2-ink:#0a463f;
+    --c3:#b45309;        --c3-tint:#f7e3c8;   --c3-soft:#fdf6ec;   --c3-ink:#7a3706;
+    --c4:#7e22ce;        --c4-tint:#ecdcf9;   --c4-soft:#f8f2fd;   --c4-ink:#521486;
+    --cmap-grad:linear-gradient(90deg,#dbe8f4,#b9d3ea,#8fb6d6,#1e4e79);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{background:var(--canvas-bg,#ffffff);}
+  body{
+    display:flex;justify-content:center;align-items:center;min-height:100vh;
+    font-family:'Lexend','Microsoft YaHei','PingFang SC','Noto Sans SC',sans-serif;
+  }
+  .fig{
+    width:720px;height:309px;position:relative;overflow:hidden;box-sizing:border-box;
+    background:var(--canvas-bg,#ffffff);
+    padding:12px;display:flex;flex-direction:column;gap:8px;
+    color:var(--ink-primary,#1e293b);
+    font-family:'Lexend','Microsoft YaHei','PingFang SC',sans-serif;
+  }
+
+  /* ---------- rows ---------- */
+  .title-row{
+    display:flex;align-items:center;justify-content:space-between;
+    height:18px;flex:0 0 18px;
+  }
+  .title-row .t-main{
+    font-size:12.5px;font-weight:700;letter-spacing:.2px;
+    color:var(--c1-ink,#122d47);
+  }
+  .title-row .t-tag{
+    font-size:10.5px;color:var(--ink-muted,#64748b);
+    border:1px solid var(--grid-line,#e2e8f0);border-radius:9px;
+    padding:1px 8px;background:var(--c1-soft,#f0f5fa);
+    line-height:1.4;
+  }
+
+  .flow-row{
+    display:flex;align-items:stretch;gap:0;flex:1 1 auto;min-height:0;
+  }
+
+  /* ---------- stage card ---------- */
+  .card{
+    flex:1 1 0;min-width:0;
+    border:1px solid var(--grid-line,#e2e8f0);
+    border-radius:7px;
+    background:var(--c1-soft,#f0f5fa);
+    padding:6px 7px 5px;
+    display:flex;flex-direction:column;gap:4px;
+    position:relative;
+  }
+  .card::before{
+    content:"";position:absolute;left:0;top:0;bottom:0;width:3px;
+    border-radius:7px 0 0 7px;background:var(--c1,#1e4e79);
+  }
+  .card .idx{
+    font-size:10px;font-weight:700;letter-spacing:.6px;
+    color:var(--c1,#1e4e79);
+    display:flex;align-items:center;gap:4px;
+  }
+  .card .idx .badge{
+    display:inline-block;min-width:14px;text-align:center;
+    background:var(--c1,#1e4e79);color:#fff;
+    border-radius:3px;font-size:9.5px;line-height:14px;height:14px;
+  }
+  .card .name{
+    font-size:11.5px;font-weight:700;color:var(--ink-primary,#1e293b);
+    line-height:1.25;letter-spacing:-.1px;
+  }
+  .card .sub{
+    font-size:10.5px;color:var(--ink-muted,#64748b);line-height:1.3;
+  }
+  .card .mini{
+    margin-top:auto;
+    background:var(--canvas-bg,#ffffff);
+    border:1px solid var(--grid-line,#e2e8f0);
+    border-radius:5px;
+    padding:3px 4px;
+    display:flex;align-items:center;justify-content:center;
+    height:52px;
+  }
+  .card .mini svg{display:block;}
+
+  /* ---------- arrow columns ---------- */
+  .arrow-col{
+    flex:0 0 20px;display:flex;align-items:center;justify-content:center;
+  }
+  .arrow-col svg{display:block;}
+
+  /* ---------- bottom row ---------- */
+  .bottom-row{
+    display:flex;align-items:stretch;gap:8px;flex:0 0 62px;
+    height:62px;
+  }
+  .loop{
+    flex:0 0 156px;
+    border:1px dashed var(--grid-line,#e2e8f0);
+    border-radius:7px;
+    background:var(--canvas-bg,#ffffff);
+    padding:5px 7px;
+    display:flex;flex-direction:column;gap:3px;justify-content:center;
+  }
+  .loop .lh{
+    font-size:10px;font-weight:700;color:var(--c2,#0f766e);letter-spacing:.3px;
+  }
+  .loop .lt{
+    font-size:10px;color:var(--ink-muted,#64748b);line-height:1.35;
+  }
+  .loop .lt i{font-family:Georgia,'Times New Roman',serif;font-style:italic;}
+
+  .summary{
+    flex:1 1 auto;min-width:0;
+    border:1px solid var(--c1,#1e4e79);
+    border-radius:7px;
+    background:var(--c1-tint,#dbe8f4);
+    padding:6px 10px;
+    display:flex;flex-direction:column;gap:4px;justify-content:center;
+  }
+  .summary .st{
+    font-size:11.5px;font-weight:700;color:var(--c1-ink,#122d47);
+    display:flex;align-items:center;gap:6px;
+  }
+  .summary .st .dot{
+    width:7px;height:7px;border-radius:50%;
+    background:var(--c1,#1e4e79);flex:0 0 7px;
+  }
+  .summary .sf{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  }
+  .chip{
+    font-size:10px;line-height:1.4;
+    background:var(--canvas-bg,#ffffff);
+    border:1px solid var(--c1,#1e4e79);
+    color:var(--c1-ink,#122d47);
+    border-radius:4px;padding:1px 6px;
+    white-space:nowrap;
+  }
+  .chip.alt{
+    border-color:var(--c3,#b45309);color:var(--c3-ink,#7a3706);
+    background:var(--c3-soft,#fdf6ec);
+  }
+  .chip.alt2{
+    border-color:var(--c4,#7e22ce);color:var(--c4-ink,#521486);
+    background:var(--c4-soft,#f8f2fd);
+  }
+  .summary .sf i{font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:10px;}
+
+  /* ---------- footer ---------- */
+  .foot{
+    flex:0 0 14px;height:14px;
+    display:flex;align-items:center;justify-content:center;
+    font-size:9.5px;color:var(--ink-muted,#64748b);letter-spacing:.15px;
+    border-top:1px solid var(--grid-line,#e2e8f0);
+    padding-top:3px;
+  }
+</style>
+</head>
+<body>
+<div class="fig" data-edit="card">
+
+  <!-- ================= TITLE ROW ================= -->
+  <div class="title-row">
+    <div class="t-main" data-edit="card">多级韧性供应链中断恢复与应急补货 · 文献计量分析路线</div>
+    <div class="t-tag" data-edit="badge">检索 → 清洗 → 共现 → 聚类 → 演进</div>
+  </div>
+
+  <!-- ================= FLOW ROW ================= -->
+  <div class="flow-row">
+
+    <!-- STAGE 01 -->
+    <div class="card c1" data-edit="card">
+      <div class="idx"><span class="badge" data-edit="badge">01</span>SEARCH</div>
+      <div class="name">文献检索</div>
+      <div class="sub">主题词 + 同义词扩展</div>
+      <div class="mini" data-edit="illustration">
+        <svg viewBox="0 0 92 48" width="92" height="48" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 12 L12 34 A34 5 0 0,0 80 34 L80 12 Z" fill="none" stroke="currentColor" stroke-width="1.1" opacity="0.8"/>
+          <ellipse cx="46" cy="12" rx="34" ry="5" fill="none" stroke="currentColor" stroke-width="1.1" opacity="0.8"/>
+          <ellipse cx="46" cy="23" rx="34" ry="5" fill="none" stroke="currentColor" stroke-width="0.9" stroke-dasharray="2.5 2.5" opacity="0.45"/>
+          <line x1="22" y1="38" x2="70" y2="38" stroke="currentColor" stroke-width="0.7" opacity="0.35"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+        <line x1="2" y1="12" x2="15" y2="12" stroke="var(--wire-stroke,#475569)" stroke-width="1.2"/>
+        <polygon points="15,8.6 21,12 15,15.4" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+    </div>
+
+    <!-- STAGE 02 -->
+    <div class="card c2" data-edit="card">
+      <div class="idx"><span class="badge" data-edit="badge">02</span>CLEAN</div>
+      <div class="name">清洗与去重</div>
+      <div class="sub">筛选 · 归并 · 字段规范</div>
+      <div class="mini" data-edit="illustration">
+        <svg viewBox="0 0 92 48" width="92" height="48" xmlns="http://www.w3.org/2000/svg">
+          <!-- funnel -->
+          <polygon points="14,8 78,8 60,24 60,38 54,34 54,24" fill="none" stroke="currentColor" stroke-width="1.1" opacity="0.85"/>
+          <line x1="26" y1="14" x2="66" y2="14" stroke="currentColor" stroke-width="0.7" opacity="0.4"/>
+          <line x1="32" y1="20" x2="60" y2="20" stroke="currentColor" stroke-width="0.7" opacity="0.4"/>
+          <circle cx="70" cy="36" r="2" fill="currentColor" opacity="0.55"/>
+          <circle cx="78" cy="40" r="1.4" fill="currentColor" opacity="0.35"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+        <line x1="2" y1="12" x2="15" y2="12" stroke="var(--wire-stroke,#475569)" stroke-width="1.2"/>
+        <polygon points="15,8.6 21,12 15,15.4" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+    </div>
+
+    <!-- STAGE 03 -->
+    <div class="card c1" data-edit="card">
+      <div class="idx"><span class="badge" data-edit="badge">03</span>NETWORK</div>
+      <div class="name">关键词共现</div>
+      <div class="sub">共现矩阵 · 中心度</div>
+      <div class="mini" data-edit="illustration">
+        <svg viewBox="0 0 92 48" width="92" height="48" xmlns="http://www.w3.org/2000/svg">
+          <g stroke="currentColor" stroke-width="0.75" opacity="0.5">
+            <line x1="46" y1="24" x2="20" y2="12"/>
+            <line x1="46" y1="24" x2="20" y2="38"/>
+            <line x1="46" y1="24" x2="72" y2="12"/>
+            <line x1="46" y1="24" x2="72" y2="36"/>
+            <line x1="20" y1="12" x2="72" y2="12"/>
+            <line x1="20" y1="38" x2="72" y2="36"/>
+          </g>
+          <circle cx="46" cy="24" r="6.5" fill="currentColor" opacity="0.9"/>
+          <circle cx="20" cy="12" r="3.6" fill="none" stroke="currentColor" stroke-width="1.1"/>
+          <circle cx="20" cy="38" r="3.6" fill="none" stroke="currentColor" stroke-width="1.1"/>
+          <circle cx="72" cy="12" r="3.6" fill="none" stroke="currentColor" stroke-width="1.1"/>
+          <circle cx="72" cy="36" r="3.6" fill="none" stroke="currentColor" stroke-width="1.1"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+        <line x1="2" y1="12" x2="15" y2="12" stroke="var(--wire-stroke,#475569)" stroke-width="1.2"/>
+        <polygon points="15,8.6 21,12 15,15.4" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+    </div>
+
+    <!-- STAGE 04 -->
+    <div class="card c3" data-edit="card">
+      <div class="idx"><span class="badge" data-edit="badge">04</span>CLUSTER</div>
+      <div class="name">主题聚类</div>
+      <div class="sub">谱系划分 · 标签命名</div>
+      <div class="mini" data-edit="illustration">
+        <svg viewBox="0 0 92 48" width="92" height="48" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="30" cy="17" rx="22" ry="12" fill="none" stroke="currentColor" stroke-width="0.9" stroke-dasharray="3.5 2.5" opacity="0.75"/>
+          <ellipse cx="64" cy="31" rx="22" ry="12" fill="none" stroke="currentColor" stroke-width="0.9" stroke-dasharray="3.5 2.5" opacity="0.75"/>
+          <circle cx="24" cy="15" r="2.2" fill="currentColor" opacity="0.8"/>
+          <circle cx="34" cy="20" r="2.2" fill="currentColor" opacity="0.8"/>
+          <circle cx="58" cy="29" r="2.2" fill="currentColor" opacity="0.55"/>
+          <circle cx="69" cy="34" r="2.2" fill="currentColor" opacity="0.55"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+        <line x1="2" y1="12" x2="15" y2="12" stroke="var(--wire-stroke,#475569)" stroke-width="1.2"/>
+        <polygon points="15,8.6 21,12 15,15.4" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+    </div>
+
+    <!-- STAGE 05 -->
+    <div class="card c4" data-edit="card">
+      <div class="idx"><span class="badge" data-edit="badge">05</span>EVOLUTION</div>
+      <div class="name">演进脉络</div>
+      <div class="sub">时序叠加 · 突现检测</div>
+      <div class="mini" data-edit="illustration">
+        <svg viewBox="0 0 92 48" width="92" height="48" xmlns="http://www.w3.org/2000/svg">
+          <rect x="10" y="8" width="30" height="5" rx="1.5" fill="currentColor" opacity="0.28"/>
+          <rect x="22" y="17" width="34" height="5" rx="1.5" fill="currentColor" opacity="0.45"/>
+          <rect x="34" y="26" width="36" height="5" rx="1.5" fill="currentColor" opacity="0.65"/>
+          <rect x="46" y="35" width="36" height="5" rx="1.5" fill="currentColor" opacity="0.95"/>
+          <line x1="6" y1="44" x2="86" y2="44" stroke="currentColor" stroke-width="0.9" opacity="0.6"/>
+          <polygon points="86,41.5 89,44 86,46.5" fill="currentColor" opacity="0.7"/>
+        </svg>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ================= BOTTOM ROW ================= -->
+  <div class="bottom-row">
+
+    <div class="loop" data-edit="card">
+      <div class="lh">闭环校正</div>
+      <div class="lt">阈值回退：<i>θ</i><sub>t</sub> → 重检索<br>对照 <i>R</i><sub>0</sub> 复检库</div>
+    </div>
+
+    <div class="summary" data-edit="card">
+      <div class="st">
+        <span class="dot"></span>
+        共现—聚类—演进三元证据链
+      </div>
+      <div class="sf">
+        <span class="chip" data-edit="formula">N<sub>eff</sub> = 3 簇</span>
+        <span class="chip alt" data-edit="formula">突发度 <i>B</i> &gt; 2.5</span>
+        <span class="chip alt2" data-edit="formula">密度 <i>ρ</i> ↑ 0.12</span>
+        <span class="chip" data-edit="formula">覆盖 12–15 年</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ================= FOOTER ================= -->
+  <div class="foot" data-edit="badge">
+    圆形节点大小表征词频，虚线圈为主题簇，深色条为近期突现；数值为示意占位
+  </div>
+
+</div>
+</body>
+</html>

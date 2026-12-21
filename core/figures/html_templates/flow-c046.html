@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>WLAN 信道接入时序模型</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1424px;
+    height: 928px;
+    display: grid;
+    grid-template-columns: 5px 1px 2px 40px 2px 5px 11px 3px 6px 3px 8px 4px 1px 4px 2px 10px 8px 1px 2px 8px 17px 28px 23px 32px 1px 1px 2px 2px 28px 59px 2px 1px 1px 27px 58px 17px 57px 27px 1px 1px 1px 32px 59px 1px 1px 14px 9px 10px 13px 10px 8px 1px 18px 2px 17px 6px 3px 1px 2px 1px 5px 10px 9px 10px 3px 1px 1px 33px 3px 3px 10px 10px 16px 30px 21px 1px 1px 1px 27px 58px 16px 57px 28px 3px 3px 1px 86px 1px 1px 1px 1px 3px 15px 16px 26px 25px 16px 4px 4px 4px 2px 4px 6px 2px 2px 13px 4px 7px 2px 5px 8px 47px 4px 6px 14px 14px;
+    grid-template-rows: 10px 63px 13px 11px 11px 8px 4px 11px 4px 7px 20px 2px 6px 13px 22px 21px 1px 1px 1px 8px 11px 2px 4px 1px 21px 2px 5px 10px 1px 10px 6px 1px 1px 15px 5px 4px 2px 1px 18px 3px 1px 4px 1px 1px 14px 7px 1px 5px 1px 5px 5px 5px 6px 7px 2px 19px 22px 6px 7px 14px 8px 2px 7px 16px 5px 2px 2px 6px 8px 2px 5px 1px 10px 24px 1px 21px 11px 16px 7px 12px 10px 7px 1px 20px 7px 21px 1px 18px 16px 2px 13px 2px 4px 15px 15px 5px 6px 15px 6px 2px 3px 5px 1px 2px 4px 9px 1px 58px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "STZhongsong", "SimSun", "NSimSun", serif;
+    color: var(--c2-ink, #283840);
+    position: relative;
+  }
+  .conn-layer { position: absolute; inset: 0; width: 1424px; height: 928px; pointer-events: none; z-index: 0; }
+  .wires { position: absolute; inset: 0; width: 1424px; height: 928px; pointer-events: none; z-index: 3; overflow: visible; }
+
+  /* header boxes */
+  .hdr {
+    position: relative; z-index: 1;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c2-ink, #012060);
+    border: 3.5px solid var(--c2, #86B6C9);
+    border-radius: 1px;
+    color: #ffffff;
+    white-space: nowrap;
+  }
+  .hdr-ap { font-family: "Arial", "Helvetica", sans-serif; font-weight: 700; font-size: 23.5px; line-height: 1; letter-spacing: 0; transform: translateX(1px); }
+  .hdr-sh { font-family: "SimSun", "STSong", serif; font-weight: 400; font-size: 28px; line-height: 1; letter-spacing: 0; transform: translateY(-1.5px); }
+
+  /* life-line bars */
+  .bar {
+    position: relative; z-index: 1;
+    background: var(--c1, #9D95BC);
+    border: 3px solid var(--c1, #9D95BC);
+    border-radius: 1px;
+  }
+
+  /* text labels */
+  .lbl {
+    position: relative; z-index: 4;
+    display: flex; align-items: center; justify-content: center;
+    white-space: nowrap;
+    font-family: "STZhongsong", "SimSun", "NSimSun", serif;
+    font-size: 25px;
+    line-height: 1;
+  }
+  /* labels sitting on top of an arrow line carry a white halo that breaks the line, like the original */
+  .lbl.on { transform: translateY(-1px); }
+  .lbl.on .slot { background: var(--canvas-bg, #ffffff); padding: 0 6px; }
+  .lbl.on.acklbl .slot { padding: 0 2px 0 3px; }
+  .lbl.multi { flex-direction: column; justify-content: flex-start; align-items: center; transform: translateY(2px); }
+  .lbl .ln { display: block; line-height: 32.5px; text-align: center; }
+  .c-green  { color: var(--c3-ink, #52563C); }
+  .c-orange { color: var(--c4-ink, #6B442C); }
+  .c-black  { color: var(--ink-primary, #222222); }
+  .c-teal   { color: var(--c2-ink, #2e454c); }
+  .c-gray   { color: var(--ink-muted, #3b3942); }
+  .ack { font-family: "SimSun", "Times New Roman", serif; font-weight: 700; font-size: 24px; letter-spacing: 0; display: inline-block; margin-left: 2px; transform: translateY(1.5px) scaleX(1.12); }
+  .lat { font-family: "Arial", "Helvetica", sans-serif; font-weight: 700; font-size: 22px; letter-spacing: 0; transform: translateY(1.4px); }
+  .lat-difs { letter-spacing: -1px; transform: translate(0.3px, 1.4px); }
+  .lat-tx { font-size: 21px; transform: translate(-1.8px, 0.8px); }
+  .lat-tc { font-size: 22.5px; transform: translate(-1.8px, 0.3px); }
+  .lat-hold { font-size: 22px; transform: translateY(1.4px); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00173" data-source-fig="fig_00173" data-width="1424" data-height="928" data-category="flowchart">
+  <svg data-edit="illustration" class="conn-layer" viewBox="0 0 1424 928" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none" stroke="var(--c2, #8CB2C8)" stroke-width="3.2" stroke-linecap="butt">
+      <!-- horizontal bus joining the five header boxes (hidden under headers) -->
+      <path d="M135 40.5 H1265" stroke-width="3.4"/>
+      <!-- vertical drops from headers to bars -->
+      <path d="M134 72 V97 M416.4 72 V97 M697.6 72 V97 M981.1 72 V97 M1264.5 72 V97"/>
+      <!-- bottom ticks below the bars -->
+      <path d="M134 868 V896 M416.4 868 V896 M697.6 868 V896 M981.1 868 V896 M1264.5 868 V896"/>
+    </g>
+  </svg>
+  <div class="hdr" data-slot="s01" style="grid-area: 2 / 10 / 3 / 24;" data-edit="card"><span class="slot hdr-ap" spellcheck="false">AP1</span></div>
+  <div class="hdr" data-slot="s02" style="grid-area: 2 / 35 / 3 / 38;" data-edit="card"><span class="slot hdr-sh" spellcheck="false">共享信道</span></div>
+  <div class="hdr" data-slot="s03" style="grid-area: 2 / 49 / 3 / 66;" data-edit="card"><span class="slot hdr-ap" spellcheck="false">AP2</span></div>
+  <div class="hdr" data-slot="s04" style="grid-area: 2 / 80 / 3 / 83;" data-edit="card"><span class="slot hdr-sh" spellcheck="false" style="transform: translate(1px, -2px);">共享信道</span></div>
+  <div class="hdr" data-slot="s05" style="grid-area: 2 / 95 / 3 / 109;" data-edit="card"><span class="slot hdr-ap" spellcheck="false">AP3</span></div>
+  <div class="bar" style="grid-area: 5 / 21 / 105 / 22; justify-self: start; margin-left: 1px; width: 15px; border-width: 2.5px;"></div>
+  <div class="bar" style="grid-area: 5 / 36 / 103 / 37;"></div>
+  <div class="bar" style="grid-area: 5 / 55 / 103 / 56;"></div>
+  <div class="bar" style="grid-area: 5 / 81 / 103 / 82;"></div>
+  <div class="bar" style="grid-area: 5 / 97 / 103 / 98;"></div>
+  <div class="lbl on c-green" data-slot="s06" style="grid-area: 4 / 28 / 6 / 32;"><span class="slot" spellcheck="false">信道空闲</span></div>
+  <div class="lbl on c-green" data-slot="s07" style="grid-area: 4 / 42 / 6 / 44;"><span class="slot" spellcheck="false">信道空闲</span></div>
+  <div class="lbl on c-green" data-slot="s08" style="grid-area: 4 / 70 / 6 / 77;"><span class="slot" spellcheck="false">信道空闲</span></div>
+  <div class="lbl on c-green" data-slot="s09" style="grid-area: 4 / 85 / 6 / 89;"><span class="slot" spellcheck="false">信道空闲</span></div>
+  <div class="lbl on c-green" data-slot="s10" style="grid-area: 11 / 28 / 13 / 32;"><span class="slot" spellcheck="false">信道空闲</span></div>
+  <div class="lbl on c-green" data-slot="s11" style="grid-area: 11 / 42 / 13 / 44;"><span class="slot" spellcheck="false">信道空闲</span></div>
+  <div class="lbl on c-green" data-slot="s12" style="grid-area: 11 / 70 / 13 / 77;"><span class="slot" spellcheck="false">信道空闲</span></div>
+  <div class="lbl on c-green" data-slot="s13" style="grid-area: 11 / 85 / 13 / 89;"><span class="slot" spellcheck="false">信道空闲</span></div>
+  <div class="lbl on c-green" data-slot="s14" style="grid-area: 39 / 40 / 41 / 44;"><span class="slot" spellcheck="false">信道空闲</span></div>
+  <div class="lbl on c-green" data-slot="s15" style="grid-area: 45 / 69 / 47 / 77;"><span class="slot" spellcheck="false">信道空闲</span></div>
+  <div class="lbl on c-green" data-slot="s16" style="grid-area: 50 / 27 / 54 / 32;"><span class="slot" spellcheck="false">信道空闲</span></div>
+  <div class="lbl on c-green" data-slot="s17" style="grid-area: 55 / 69 / 57 / 77;"><span class="slot" spellcheck="false">信道空闲</span></div>
+  <div class="lbl on c-green" data-slot="s18" style="grid-area: 55 / 84 / 57 / 90;"><span class="slot" spellcheck="false">信道空闲</span></div>
+  <div class="lbl on c-green" data-slot="s19" style="grid-area: 75 / 25 / 77 / 32;"><span class="slot" spellcheck="false">信道空闲</span></div>
+  <div class="lbl on c-green" data-slot="s20" style="grid-area: 76 / 84 / 77 / 90;"><span class="slot" spellcheck="false">信道空闲</span></div>
+  <div class="lbl on c-green" data-slot="s21" style="grid-area: 80 / 28 / 82 / 32;"><span class="slot" spellcheck="false">信道空闲</span></div>
+  <div class="lbl on c-green" data-slot="s22" style="grid-area: 80 / 39 / 82 / 44;"><span class="slot" spellcheck="false">信道空闲</span></div>
+  <div class="lbl on c-green" data-slot="s23" style="grid-area: 80 / 69 / 82 / 77;"><span class="slot" spellcheck="false">信道空闲</span></div>
+  <div class="lbl on c-green" data-slot="s24" style="grid-area: 80 / 84 / 82 / 90;"><span class="slot" spellcheck="false">信道空闲</span></div>
+  <div class="lbl on c-green" data-slot="s25" style="grid-area: 97 / 69 / 99 / 78;"><span class="slot" spellcheck="false">信道空闲</span></div>
+  <div class="lbl on c-green" data-slot="s26" style="grid-area: 97 / 84 / 99 / 91;"><span class="slot" spellcheck="false">信道空闲</span></div>
+  <div class="lbl on c-orange" data-slot="s27" style="grid-area: 17 / 28 / 22 / 34;"><span class="slot" spellcheck="false">占用信道</span></div>
+  <div class="lbl on c-orange" data-slot="s28" style="grid-area: 24 / 86 / 26 / 92; transform: translate(-2px, -1px);"><span class="slot" spellcheck="false">占用信道</span></div>
+  <div class="lbl on c-orange" data-slot="s29" style="grid-area: 60 / 42 / 62 / 46; transform: translate(-1px, -1px);"><span class="slot" spellcheck="false">占用信道</span></div>
+  <div class="lbl on c-orange" data-slot="s30" style="grid-area: 60 / 70 / 62 / 78;"><span class="slot" spellcheck="false">占用信道</span></div>
+  <div class="lbl on c-orange" data-slot="s31" style="grid-area: 86 / 70 / 87 / 78;"><span class="slot" spellcheck="false">占用信道</span></div>
+  <div class="lbl on c-orange" data-slot="s32" style="grid-area: 86 / 87 / 87 / 91; transform: translate(-2px, -1px);"><span class="slot" spellcheck="false">占用信道</span></div>
+  <div class="lbl on c-orange" data-slot="s33" style="grid-area: 90 / 28 / 94 / 34;"><span class="slot" spellcheck="false">占用信道</span></div>
+  <div class="lbl on c-orange" data-slot="s34" style="grid-area: 18 / 41 / 22 / 45;"><span class="slot" spellcheck="false">信道繁忙</span></div>
+  <div class="lbl on c-orange" data-slot="s35" style="grid-area: 25 / 70 / 26 / 79;"><span class="slot" spellcheck="false">信道繁忙</span></div>
+  <div class="lbl on c-orange" data-slot="s36" style="grid-area: 60 / 28 / 62 / 33;"><span class="slot" spellcheck="false">信道繁忙</span></div>
+  <div class="lbl on c-orange" data-slot="s37" style="grid-area: 60 / 86 / 62 / 93;"><span class="slot" spellcheck="false">信道繁忙</span></div>
+  <div class="lbl on c-orange" data-slot="s38" style="grid-area: 90 / 42 / 94 / 46;"><span class="slot" spellcheck="false">信道繁忙</span></div>
+  <div class="lbl on c-black" data-slot="s39" style="grid-area: 38 / 26 / 42 / 32;"><span class="slot" spellcheck="false">结束占用</span></div>
+  <div class="lbl on c-black" data-slot="s40" style="grid-area: 44 / 84 / 48 / 90;"><span class="slot" spellcheck="false">结束占用</span></div>
+  <div class="lbl on c-black" data-slot="s41" style="grid-area: 75 / 39 / 77 / 44;"><span class="slot" spellcheck="false">结束占用</span></div>
+  <div class="lbl on c-black" data-slot="s42" style="grid-area: 76 / 69 / 77 / 77;"><span class="slot" spellcheck="false">结束占用</span></div>
+  <div class="lbl on acklbl c-teal" data-slot="s43" style="grid-area: 28 / 29 / 31 / 31; transform: translate(-3px, -0.5px);"><span class="slot" spellcheck="false">回复<span class="ack">ACK</span></span></div>
+  <div class="lbl on acklbl c-teal" data-slot="s44" style="grid-area: 33 / 86 / 36 / 88; transform: translate(-2.5px, -1px);"><span class="slot" spellcheck="false">回复<span class="ack">ACK</span></span></div>
+  <div class="lbl on acklbl c-teal" data-slot="s45" style="grid-area: 68 / 71 / 73 / 76; transform: translate(-2.5px, -1px);"><span class="slot" spellcheck="false">回复<span class="ack">ACK</span></span></div>
+  <div class="lbl c-gray" data-slot="s46" style="grid-area: 20 / 64 / 23 / 74;"><span class="slot" spellcheck="false">暂停计时</span></div>
+  <div class="lbl c-gray" data-slot="s47" style="grid-area: 64 / 23 / 66 / 30;"><span class="slot" spellcheck="false">暂停计时</span></div>
+  <div class="lbl c-gray" data-slot="s48" style="grid-area: 63 / 104 / 65 / 113;"><span class="slot" spellcheck="false">暂停计时</span></div>
+  <div class="lbl c-gray" data-slot="s49" style="grid-area: 37 / 58 / 40 / 72;"><span class="slot" spellcheck="false">继续计时</span></div>
+  <div class="lbl c-gray" data-slot="s50" style="grid-area: 102 / 62 / 108 / 73; transform: translate(1.5px, -1px);"><span class="slot" spellcheck="false">超时重传</span></div>
+  <div class="lbl c-gray" data-slot="s51" style="grid-area: 98 / 108 / 100 / 116; transform: translate(1px, -0.5px);"><span class="slot" spellcheck="false">超时重传</span></div>
+  <div class="lbl c-teal lat lat-difs" data-slot="s52" style="grid-area: 7 / 8 / 9 / 17;"><span class="slot" spellcheck="false">DIFS</span></div>
+  <div class="lbl c-teal lat lat-difs" data-slot="s53" style="grid-area: 8 / 57 / 10 / 65;"><span class="slot" spellcheck="false">DIFS</span></div>
+  <div class="lbl c-teal lat lat-difs" data-slot="s54" style="grid-area: 8 / 105 / 10 / 112;"><span class="slot" spellcheck="false">DIFS</span></div>
+  <div class="lbl c-teal lat lat-difs" data-slot="s55" style="grid-area: 43 / 6 / 46 / 14;"><span class="slot" spellcheck="false">DIFS</span></div>
+  <div class="lbl c-teal lat lat-difs" data-slot="s56" style="grid-area: 51 / 48 / 54 / 53;"><span class="slot" spellcheck="false">DIFS</span></div>
+  <div class="lbl c-teal lat lat-difs" data-slot="s57" style="grid-area: 49 / 105 / 53 / 112;"><span class="slot" spellcheck="false">DIFS</span></div>
+  <div class="lbl c-teal lat lat-difs" data-slot="s58" style="grid-area: 78 / 5 / 79 / 13;"><span class="slot" spellcheck="false">DIFS</span></div>
+  <div class="lbl c-teal lat lat-difs" data-slot="s59" style="grid-area: 78 / 58 / 79 / 67;"><span class="slot" spellcheck="false">DIFS</span></div>
+  <div class="lbl c-teal lat lat-difs" data-slot="s60" style="grid-area: 78 / 103 / 79 / 111;"><span class="slot" spellcheck="false">DIFS</span></div>
+  <div class="lbl c-teal lat lat-difs" data-slot="s61" style="grid-area: 101 / 47 / 106 / 51;"><span class="slot" spellcheck="false">DIFS</span></div>
+  <div class="lbl c-teal lat lat-difs" data-slot="s62" style="grid-area: 104 / 94 / 107 / 96;"><span class="slot" spellcheck="false">DIFS</span></div>
+  <div class="lbl c-teal lat lat-hold" data-slot="s63" style="grid-area: 67 / 7 / 70 / 16;"><span class="slot" spellcheck="false">hold</span></div>
+  <div class="lbl c-teal lat lat-hold" data-slot="s64" style="grid-area: 30 / 59 / 32 / 68;"><span class="slot" spellcheck="false">hold</span></div>
+  <div class="lbl c-teal lat lat-hold" data-slot="s65" style="grid-area: 71 / 101 / 74 / 110;"><span class="slot" spellcheck="false">hold</span></div>
+  <div class="lbl c-teal lat lat-tx" data-slot="s66" style="grid-area: 27 / 11 / 29 / 15;"><span class="slot" spellcheck="false">Tx</span></div>
+  <div class="lbl c-teal lat lat-tx" data-slot="s67" style="grid-area: 34 / 106 / 35 / 108;"><span class="slot" spellcheck="false">Tx</span></div>
+  <div class="lbl c-teal lat lat-tx" data-slot="s68" style="grid-area: 69 / 50 / 72 / 52;"><span class="slot" spellcheck="false">Tx</span></div>
+  <div class="lbl c-teal lat lat-tx" data-slot="s69" style="grid-area: 95 / 9 / 96 / 12;"><span class="slot" spellcheck="false">Tx</span></div>
+  <div class="lbl c-teal lat lat-tc" data-slot="s70" style="grid-area: 91 / 60 / 93 / 63;"><span class="slot" spellcheck="false">Tc</span></div>
+  <div class="lbl c-teal lat lat-tc" data-slot="s71" style="grid-area: 90 / 104 / 92 / 107;"><span class="slot" spellcheck="false">Tc</span></div>
+  <div class="lbl c-teal" data-slot="s72" style="grid-area: 15 / 61 / 16 / 75;"><span class="slot" spellcheck="false">随机回退时间</span></div>
+  <div class="lbl c-teal" data-slot="s73" style="grid-area: 57 / 43 / 58 / 54;"><span class="slot" spellcheck="false">随机回退时间</span></div>
+  <div class="lbl c-teal" data-slot="s74" style="grid-area: 83 / 61 / 85 / 75;"><span class="slot" spellcheck="false">随机回退时间</span></div>
+  <div class="lbl multi c-teal" data-slot="s75" style="grid-area: 12 / 3 / 19 / 19;"><span class="slot" spellcheck="false"><span class="ln">随机回退</span><span class="ln">时间</span></span></div>
+  <div class="lbl multi c-teal" data-slot="s76" style="grid-area: 14 / 99 / 21 / 113;"><span class="slot" spellcheck="false"><span class="ln">随机回退</span><span class="ln">时间</span></span></div>
+  <div class="lbl multi c-teal" data-slot="s77" style="grid-area: 52 / 2 / 59 / 18;"><span class="slot" spellcheck="false"><span class="ln">随机回退</span><span class="ln">时间</span></span></div>
+  <div class="lbl multi c-teal" data-slot="s78" style="grid-area: 56 / 102 / 61 / 115;"><span class="slot" spellcheck="false"><span class="ln">随机回退</span><span class="ln">时间</span></span></div>
+  <div class="lbl multi c-teal" data-slot="s79" style="grid-area: 84 / 4 / 89 / 20;"><span class="slot" spellcheck="false"><span class="ln">随机回退</span><span class="ln">时间</span></span></div>
+  <div class="lbl multi c-teal" data-slot="s80" style="grid-area: 81 / 100 / 88 / 114;"><span class="slot" spellcheck="false"><span class="ln">随机回退</span><span class="ln">时间</span></span></div>
+
+  <!-- SVG wire layer: all coordinates in original canvas pixels -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1424 928" xmlns="http://www.w3.org/2000/svg">
+    <!-- purple "继续计时" hook: top line sits underneath the green arrow -->
+    <path d="M703.5 379 H732.5" stroke="var(--c1, #6B339D)" stroke-width="2.9" fill="none"/>
+
+    <!-- green channel-idle arrows -->
+    <g fill="none" stroke="var(--c3, #5EA13F)" stroke-width="2.4">
+      <path d="M408 98 H155"/><path d="M425 98 H677"/><path d="M973 98 H720"/><path d="M990 98 H1243"/>
+      <path d="M408 154 H155"/><path d="M425 154 H677"/><path d="M973 154 H720"/><path d="M990 154 H1243"/>
+      <path d="M425 350.9 H677"/>
+      <path d="M973 379 H720"/>
+      <path d="M408 407 H155"/>
+      <path d="M973 435 H720"/><path d="M990 435 H1243"/>
+      <path d="M408 603.2 H155"/><path d="M990 603.2 H1243"/>
+      <path d="M408 659.4 H155"/><path d="M425 659.4 H677"/><path d="M973 659.4 H720"/><path d="M990 659.4 H1243"/>
+      <path d="M973 828.1 H720"/><path d="M990 828.1 H1243"/>
+    </g>
+    <g fill="var(--c3, #5EA13F)">
+      <polygon points="142,98 155,90.8 155,105.2"/><polygon points="690,98 677,90.8 677,105.2"/><polygon points="707,98 720,90.8 720,105.2"/><polygon points="1256,98 1243,90.8 1243,105.2"/>
+      <polygon points="142,154 155,146.8 155,161.2"/><polygon points="690,154 677,146.8 677,161.2"/><polygon points="707,154 720,146.8 720,161.2"/><polygon points="1256,154 1243,146.8 1243,161.2"/>
+      <polygon points="690,350.9 677,343.7 677,358.1"/>
+      <polygon points="707,379 720,371.8 720,386.2"/>
+      <polygon points="142,407 155,399.8 155,414.2"/>
+      <polygon points="707,435 720,427.8 720,442.2"/><polygon points="1256,435 1243,427.8 1243,442.2"/>
+      <polygon points="142,603.2 155,596 155,610.4"/><polygon points="1256,603.2 1243,596 1243,610.4"/>
+      <polygon points="142,659.4 155,652.2 155,666.6"/><polygon points="690,659.4 677,652.2 677,666.6"/><polygon points="707,659.4 720,652.2 720,666.6"/><polygon points="1256,659.4 1243,652.2 1243,666.6"/>
+      <polygon points="707,828.1 720,820.9 720,835.3"/><polygon points="1256,828.1 1243,820.9 1243,835.3"/>
+    </g>
+
+    <!-- orange busy / occupy arrows -->
+    <g fill="none" stroke="var(--c4, #B4490A)" stroke-width="2.6">
+      <path d="M143 238.5 H394.5"/><path d="M425 238.5 H676.5"/>
+      <path d="M973 266.7 H720"/><path d="M1257 266.7 H1002"/>
+      <path d="M408 490.8 H156.5"/><path d="M690 490.8 H437.5"/><path d="M707 490.8 H959.5"/><path d="M989 490.8 H1249.5"/>
+      <path d="M707 715.5 H959.5"/><path d="M1257 715.5 H1002"/>
+      <path d="M143 771.7 H394.5"/><path d="M425 771.7 H682.5"/>
+    </g>
+    <g fill="var(--c4, #B4490A)">
+      <polygon points="408,238.5 394.5,231 394.5,246"/><polygon points="690,238.5 676.5,231 676.5,246"/>
+      <polygon points="707,266.7 720,259.2 720,274.2"/><polygon points="989,266.7 1002,259.2 1002,274.2"/>
+      <polygon points="143,490.8 156.5,483.3 156.5,498.3"/><polygon points="424,490.8 437.5,483.3 437.5,498.3"/><polygon points="973,490.8 959.5,483.3 959.5,498.3"/><polygon points="1265,490.8 1249.5,483.3 1249.5,498.3"/>
+      <polygon points="973,715.5 959.5,708 959.5,723"/><polygon points="989,715.5 1002,708 1002,723"/>
+      <polygon points="408,771.7 394.5,764.2 394.5,779.2"/><polygon points="682.5,764.2 689.5,768.1 689.5,775.3 682.5,779.2"/>
+    </g>
+
+    <!-- black end-of-occupancy arrows -->
+    <g fill="none" stroke="var(--c1, #0d0d0d)" stroke-width="3">
+      <path d="M143 350.9 H394.5"/>
+      <path d="M1257 378.9 H1002"/>
+      <path d="M690 602.9 H437.5"/><path d="M707 602.9 H959.5"/>
+    </g>
+    <g fill="var(--c1, #0d0d0d)">
+      <polygon points="408,350.9 394.5,343.4 394.5,358.4"/>
+      <polygon points="989,378.9 1002,371.4 1002,386.4"/>
+      <polygon points="424,602.9 437.5,595.4 437.5,610.4"/><polygon points="973,602.9 959.5,595.4 959.5,610.4"/>
+    </g>
+
+    <!-- teal dashed ACK arrows: open 3-prong arrowhead touching the bar + dashed line -->
+    <g fill="none" stroke="var(--c2-ink, #2B4450)" stroke-width="2.9">
+      <path d="M142 294.6 H408" stroke-dasharray="18 10.3" stroke-dashoffset="5"/>
+      <path d="M142 294.6 L157 286.8 M142 294.6 L157 302.4"/>
+      <path d="M1256 322.7 H988" stroke-dasharray="17 11" stroke-dashoffset="1"/>
+      <path d="M1256 322.7 L1241 314.9 M1256 322.7 L1241 330.5"/>
+      <path d="M707 547.1 H974" stroke-dasharray="18 10.3" stroke-dashoffset="2"/>
+      <path d="M707 547.1 L722 539.3 M707 547.1 L722 554.9"/>
+    </g>
+
+    <!-- purple pause / continue hooks: bracket + solid arrowhead pointing into the bar -->
+    <g fill="none" stroke="var(--c1, #6B339D)" stroke-width="2.9" stroke-linejoin="miter">
+      <path d="M732.5 379 V390.9 H719.5"/>
+      <path d="M703.5 238.5 H732.5 V253.8 H719.5"/>
+      <path d="M141.5 491 H168.1 V506.6 H155.5"/>
+      <path d="M1271.5 491 H1298 V506.6 H1285.5"/>
+      <path d="M703.5 828 H732.5 V839.8 H719.5"/>
+      <path d="M1271.5 828 H1298.9 V839.7 H1285.5"/>
+    </g>
+    <g fill="var(--c1, #6B339D)">
+      <polygon points="703.5,390.9 719.5,383.7 719.5,398.1"/>
+      <polygon points="703.5,253.8 719.5,246.6 719.5,261.0"/>
+      <polygon points="141.5,506.6 155.5,499.4 155.5,513.8"/>
+      <polygon points="1271.5,506.6 1285.5,499.4 1285.5,513.8"/>
+      <polygon points="703.5,839.8 719.5,832.6 719.5,847.0"/>
+      <polygon points="1271.5,839.7 1285.5,832.5 1285.5,846.9"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

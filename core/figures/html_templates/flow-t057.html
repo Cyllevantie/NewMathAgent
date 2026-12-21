@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+    --c2: #0f766e;
+    --c2-tint: #ccebe8;
+    --c2-soft: #eefaf8;
+    --c2-ink: #083c38;
+    --c3: #b45309;
+    --c3-tint: #fde8c8;
+    --c3-soft: #fff7ec;
+    --c3-ink: #5c2a04;
+    --c4: #6d28d9;
+    --c4-tint: #e4d9fb;
+    --c4-soft: #f6f2ff;
+    --c4-ink: #34126b;
+    --cmap-grad: linear-gradient(90deg, #dbe8f4 0%, #93c5fd 35%, #0f766e 70%, #1e4e79 100%);
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig {
+    width: 720px;
+    height: 560px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .title-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    height: 24px;
+    flex: 0 0 24px;
+  }
+  .title-main {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    letter-spacing: 0.2px;
+  }
+  .title-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    font-style: italic;
+    font-family: 'Times New Roman', Times, serif;
+  }
+  .zone-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .zone {
+    background: var(--c1-soft, #f0f5fa);
+    border-radius: 6px;
+    padding: 6px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    position: relative;
+  }
+  .zone-2 {
+    background: var(--c2-soft, #eefaf8);
+  }
+  .zone-3 {
+    background: var(--c3-soft, #fff7ec);
+  }
+  .zone-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .zone-label .badge-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--c1, #1e4e79);
+    color: #fff;
+    font-size: 9px;
+    font-weight: 700;
+  }
+  .zone-2 .zone-label { color: var(--c2, #0f766e); }
+  .zone-2 .zone-label .badge-num { background: var(--c2, #0f766e); }
+  .zone-3 .zone-label { color: var(--c3, #b45309); }
+  .zone-3 .zone-label .badge-num { background: var(--c3, #b45309); }
+  .pipe-row {
+    display: grid;
+    grid-template-columns: 1fr 20px 1fr 20px 1fr;
+    gap: 0;
+    align-items: center;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .panel {
+    background: #ffffff;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 5px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    height: 100%;
+    min-height: 0;
+  }
+  .panel-title {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+  }
+  .panel-text {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.25;
+    white-space: normal;
+    word-break: break-word;
+  }
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+  }
+  .arrow-col svg {
+    width: 20px;
+    height: 20px;
+    display: block;
+  }
+  .formula-chip {
+    font-family: 'Times New Roman', Times, serif;
+    font-size: 10.5px;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-tint, #dbe8f4);
+    border-radius: 3px;
+    padding: 2px 5px;
+    display: inline-block;
+    line-height: 1.35;
+    white-space: normal;
+    word-break: break-word;
+  }
+  .formula-chip i { font-style: italic; }
+  .formula-chip sub { font-size: 8px; vertical-align: -2px; }
+  .formula-chip sup { font-size: 8px; vertical-align: 4px; }
+  .topo-row {
+    display: grid;
+    grid-template-columns: 1fr 20px 1fr;
+    gap: 0;
+    align-items: stretch;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .topo-panel {
+    background: #ffffff;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 5px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-height: 0;
+  }
+  .topo-panel svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .feedback-row {
+    height: 24px;
+    flex: 0 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 0 4px;
+  }
+  .feedback-line {
+    flex: 1 1 auto;
+    height: 1px;
+    border-top: 1px dashed var(--wire-stroke, #475569);
+    position: relative;
+  }
+  .feedback-label {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    font-style: italic;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--c4, #6d28d9);
+    display: inline-block;
+  }
+  .inline-eq {
+    font-family: 'Times New Roman', Times, serif;
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  .inline-eq i { font-style: italic; }
+  .inline-eq sub { font-size: 8px; vertical-align: -2px; }
+</style>
+</head>
+<body>
+<div class="fig" data-palette="default">
+
+  <!-- Title -->
+  <div class="title-row">
+    <span class="title-main" data-edit="card">智慧农田土壤墒情反演与精准滴灌控制</span>
+    <span class="title-sub">PSO-based Inversion &amp; Precision Drip Control</span>
+  </div>
+
+  <!-- Main vertical flow zones -->
+  <div class="zone-row">
+
+    <!-- Zone 1: Inversion & PSO dynamics -->
+    <div class="zone" data-edit="card">
+      <div class="zone-label">
+        <span class="badge-num">1</span>
+        <span>墒情反演层 · PSO 速度—位置更新</span>
+      </div>
+      <div class="pipe-row">
+        <!-- Panel A: Data & Objective -->
+        <div class="panel" data-edit="card">
+          <div class="panel-title">多源观测与目标函数</div>
+          <div class="panel-text">土壤介电 / 冠层温度 · 气象驱动</div>
+          <div class="formula-chip" data-edit="formula">
+            <i>J</i>(<i>θ</i>) = Σ<sub>k</sub> (<i>y</i><sub>k</sub> − <i>f</i>(<i>x</i><sub>k</sub>; <i>θ</i>))<sup>2</sup>
+          </div>
+        </div>
+        <!-- Arrow -->
+        <div class="arrow-col">
+          <svg viewBox="0 0 24 24" data-edit="illustration">
+            <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" stroke-linecap="round"/>
+            <polyline points="14,7 20,12 14,17" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <!-- Panel B: PSO velocity-position -->
+        <div class="panel" data-edit="card">
+          <div class="panel-title">粒子群更新规则</div>
+          <div class="formula-chip" data-edit="formula">
+            <i>v</i><sub>i</sub><sup>(t+1)</sup> = <i>ωv</i><sub>i</sub><sup>(t)</sup> + <i>c</i><sub>1</sub><i>r</i><sub>1</sub>(<i>p</i><sub>i</sub> − <i>x</i><sub>i</sub>) + <i>c</i><sub>2</sub><i>r</i><sub>2</sub>(<i>g</i> − <i>x</i><sub>i</sub>)
+          </div>
+          <div class="formula-chip" data-edit="formula">
+            <i>x</i><sub>i</sub><sup>(t+1)</sup> = <i>x</i><sub>i</sub><sup>(t)</sup> + <i>v</i><sub>i</sub><sup>(t+1)</sup>
+          </div>
+        </div>
+        <!-- Arrow -->
+        <div class="arrow-col">
+          <svg viewBox="0 0 24 24" data-edit="illustration">
+            <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" stroke-linecap="round"/>
+            <polyline points="14,7 20,12 14,17" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <!-- Panel C: Convergence & result -->
+        <div class="panel" data-edit="card">
+          <div class="panel-title">收敛判据与反演输出</div>
+          <div class="panel-text">最大迭代 / 群体适应度方差</div>
+          <div class="formula-chip" data-edit="formula">
+            <i>θ</i><sup>∗</sup> = arg min <i>J</i>(<i>θ</i>)
+          </div>
+          <svg viewBox="0 0 120 34" width="120" height="34" data-edit="illustration" style="display:block;margin-top:2px;">
+            <rect x="0" y="0" width="120" height="34" fill="none"/>
+            <polyline points="4,28 24,20 44,13 64,9 84,6 116,5" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.3" stroke-linecap="round"/>
+            <circle cx="116" cy="5" r="2.2" fill="var(--c1, #1e4e79)"/>
+            <line x1="4" y1="5" x2="116" y2="5" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8" stroke-dasharray="2 2"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Zone 2: Drip control -->
+    <div class="zone zone-2" data-edit="card">
+      <div class="zone-label">
+        <span class="badge-num">2</span>
+        <span>精准滴灌控制层 · 决策与执行</span>
+      </div>
+      <div class="topo-row">
+        <!-- Left: Soil moisture state & controller -->
+        <div class="topo-panel" data-edit="card">
+          <div class="panel-title">墒情状态与滴灌决策</div>
+          <div class="panel-text">阈值带 · 分区轮灌 · 闭环反馈</div>
+          <div class="formula-chip" data-edit="formula">
+            <i>u</i>(<i>t</i>) = <i>K</i><sub>p</sub><i>e</i>(<i>t</i>) + <i>K</i><sub>i</sub>∫<i>e</i>(<i>τ</i>)d<i>τ</i>
+          </div>
+          <div class="panel-text" style="font-size:10.5px;">
+            <span class="inline-eq"><i>e</i>(<i>t</i>) = <i>θ</i><sub>ref</sub> − <i>θ</i><sup>∗</sup>(<i>t</i>)</span>
+          </div>
+        </div>
+        <!-- Arrow -->
+        <div class="arrow-col">
+          <svg viewBox="0 0 24 24" data-edit="illustration">
+            <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" stroke-linecap="round"/>
+            <polyline points="14,7 20,12 14,17" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <!-- Right: Micro-chart of soil moisture dynamics -->
+        <div class="topo-panel" data-edit="card">
+          <div class="panel-title">土壤含水率动态与灌溉脉冲</div>
+          <svg viewBox="0 0 240 62" width="240" height="62" data-edit="illustration" style="display:block;width:100%;height:auto;">
+            <defs>
+              <linearGradient id="gradFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--c2, #0f766e)" stop-opacity="0.22"/>
+                <stop offset="100%" stop-color="var(--c2, #0f766e)" stop-opacity="0.01"/>
+              </linearGradient>
+            </defs>
+            <!-- grid -->
+            <line x1="0" y1="10" x2="240" y2="10" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+            <line x1="0" y1="30" x2="240" y2="30" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+            <line x1="0" y1="50" x2="240" y2="50" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+            <!-- target band -->
+            <rect x="0" y="18" width="240" height="13" fill="var(--c2-tint, #ccebe8)" opacity="0.55" rx="2"/>
+            <!-- moisture curve -->
+            <path d="M0,34 C20,34 28,22 44,22 C60,22 64,40 82,40 C100,40 104,16 122,16 C140,16 144,36 162,36 C180,36 184,20 202,20 C218,20 226,30 240,30"
+                  fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M0,34 C20,34 28,22 44,22 C60,22 64,40 82,40 C100,40 104,16 122,16 C140,16 144,36 162,36 C180,36 184,20 202,20 C218,20 226,30 240,30 L240,62 L0,62 Z"
+                  fill="url(#gradFill)"/>
+            <!-- drip pulses (orange vertical bars) -->
+            <rect x="42" y="48" width="4" height="14" fill="var(--c3, #b45309)" opacity="0.85"/>
+            <rect x="120" y="48" width="4" height="14" fill="var(--c3, #b45309)" opacity="0.85"/>
+            <rect x="200" y="48" width="4" height="14" fill="var(--c3, #b45309)" opacity="0.85"/>
+            <!-- axis labels -->
+            <text x="2" y="60" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="'Times New Roman', serif" font-style="italic">t</text>
+            <text x="218" y="9" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="'Times New Roman', serif" font-style="italic">θ</text>
+          </svg>
+          <div class="panel-text" style="font-size:9.5px; text-align:right;">
+            <span style="color:var(--c2, #0f766e);">— 含水率</span>&nbsp;
+            <span style="color:var(--c3, #b45309);">▮ 脉冲</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Zone 3: Inversion parameter map / comparative -->
+    <div class="zone zone-3" data-edit="card">
+      <div class="zone-label">
+        <span class="badge-num">3</span>
+        <span>反演参数与不同算法对比</span>
+      </div>
+      <div class="pipe-row" style="grid-template-columns: 1fr 20px 1.2fr;">
+        <div class="panel" data-edit="card">
+          <div class="panel-title">参数反演精度对比</div>
+          <div class="panel-text" style="font-size:9.5px;">RMSE <i>θ</i><sub>inv</sub> (m³/m³)</div>
+          <svg viewBox="0 0 160 40" width="160" height="40" data-edit="illustration" style="display:block;width:100%;height:auto;">
+            <!-- bar chart -->
+            <rect x="12" y="8" width="20" height="26" rx="2" fill="var(--c1, #1e4e79)" opacity="0.85"/>
+            <rect x="48" y="14" width="20" height="20" rx="2" fill="var(--c2, #0f766e)" opacity="0.85"/>
+            <rect x="84" y="20" width="20" height="14" rx="2" fill="var(--c3, #b45309)" opacity="0.85"/>
+            <rect x="120" y="28" width="20" height="6" rx="2" fill="var(--c4, #6d28d9)" opacity="0.85"/>
+            <line x1="8" y1="34" x2="152" y2="34" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+            <text x="15" y="39" font-size="7" fill="var(--ink-muted, #64748b)" font-family="sans-serif">LM</text>
+            <text x="51" y="39" font-size="7" fill="var(--ink-muted, #64748b)" font-family="sans-serif">GA</text>
+            <text x="87" y="39" font-size="7" fill="var(--ink-muted, #64748b)" font-family="sans-serif">DE</text>
+            <text x="120" y="39" font-size="7" fill="var(--ink-muted, #64748b)" font-family="sans-serif">PSO</text>
+          </svg>
+        </div>
+        <div class="arrow-col">
+          <svg viewBox="0 0 24 24" data-edit="illustration">
+            <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" stroke-linecap="round"/>
+            <polyline points="14,7 20,12 14,17" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="panel" data-edit="card">
+          <div class="panel-title">PSO 综合优势与灌溉响应</div>
+          <div class="panel-text">收敛精度高 · 全局搜索能力强 · 滴灌响应快</div>
+          <div class="formula-chip" data-edit="formula">
+            RMSE<sub>PSO</sub> = 0.021 &nbsp;|&nbsp; 节水率 ↑ 18%
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bottom feedback row -->
+  <div class="feedback-row">
+    <span class="feedback-label"><span class="dot"></span> 闭环反馈：墒情偏差修正 PSO 惯性权重</span>
+    <span class="feedback-line"></span>
+    <span class="feedback-label">
+      <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration" style="display:block;">
+        <path d="M4,12 C4,6 10,4 14,6 C18,8 20,12 20,16" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round"/>
+        <polyline points="16,13 20,17 22,13" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      迭代更新 (t → t+1)
+    </span>
+  </div>
+
+</div>
+</body>
+</html>

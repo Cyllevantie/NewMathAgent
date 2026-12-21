@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>三阶段注意力机制流程</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  /* fig_00195 · 原图 1153 x 900 · 三阶段注意力机制：4 列 Key/F(Q,K)/s/SoftMax/a/* + Value 列，左侧虚线阶段括号 */
+  .fig {
+    position: relative;
+    width: 1153px;
+    height: 900px;
+    display: grid;
+    /* 关键边界：0,287,302,417,439,454,472,587,606,620,637,751,772,786,807,921,938,977,989,1092,1141,1153 */
+    grid-template-columns:
+      287px 15px 115px 22px 15px 18px 115px 19px 14px 17px 114px 21px 14px 21px 114px 17px 39px 12px 103px 49px 12px;
+    /* 关键边界：0,12,81,144,215,275,344,411,480,556,625,673,689,759,776,819,888,900 */
+    grid-template-rows:
+      12px 69px 63px 71px 60px 69px 67px 69px 76px 69px 48px 16px 70px 17px 43px 69px 12px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Times New Roman", "SimSun", serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .box, .oval {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--c1-tint, #dbeafe);
+    border: 2px solid var(--c1, #1e4e79);
+    text-align: center;
+    line-height: 1;
+    z-index: 2;
+  }
+  .box { width: calc(100% + 1px); height: 70px; }
+  .oval { width: calc(100% + 1px); border-radius: 50%; }
+  .box .slot, .oval .slot { display: inline-block; }
+
+  /* 4 列几何：col1 302..417, col2 472..587, col3 637..751, col4 807..921 */
+  .c1 { grid-column: 3 / 4; }
+  .c2 { grid-column: 7 / 8; }
+  .c3 { grid-column: 11 / 12; }
+  .c4 { grid-column: 15 / 16; }
+
+  /* Key 行 y 12..81（col3/4 为 14..83） */
+  .k1, .k2 { grid-row: 2 / 3; }
+  .k3, .k4 { grid-row: 2 / 3; margin-top: 2px; }
+
+  /* 第一阶段 F(Q,K) 椭圆 y 144..214（col2 145..215, col3/4 147..215） */
+  .o1 { grid-row: 4 / 5; align-self: start; height: 70px; }
+  .o2 { grid-row: 4 / 5; align-self: start; margin-top: 1px; height: 70px; }
+  .o3, .o4 { grid-row: 4 / 5; align-self: start; margin-top: 3px; height: 68px; }
+
+  /* s 行 y 275..344（col3/4 277..346） */
+  .s1, .s2 { grid-row: 6 / 7; }
+  .s3, .s4 { grid-row: 6 / 7; margin-top: 2px; }
+
+  /* 类SoftMax归一化 横跨 321..908 */
+  .softmax { grid-area: 8 / 3 / 9 / 16; margin-left: 19px; margin-right: 0; width: 588px; height: 70px; }
+
+  /* a 行 y 556..625（col3/4 558..627） */
+  .a1, .a2 { grid-row: 10 / 11; }
+  .a3, .a4 { grid-row: 10 / 11; margin-top: 2px; }
+
+  /* 第三阶段 * 椭圆 y 689..758（col3/4 691..760） */
+  .st1, .st2 { grid-row: 13 / 14; align-self: start; margin-top: -1px; height: 69px; }
+  .st3, .st4 { grid-row: 13 / 14; align-self: start; margin-top: 2px; height: 69px; }
+
+  /* Query 框 977..1092, y 145..215 */
+  .query { grid-area: 4 / 18 / 5 / 20; align-self: start; margin-top: 1px; width: 116px; height: 71px; }
+
+  /* Attention Value 框 989..1141, y 673..776 */
+  .attn { grid-area: 12 / 19 / 15 / 21; flex-direction: column; width: 152px; height: 104px; }
+
+  /* Value 行 y 819..888 */
+  .v1 { grid-area: 16 / 2 / 17 / 5; }
+  .v2 { grid-area: 16 / 6 / 17 / 9; }
+  .v3 { grid-area: 16 / 10 / 17 / 13; }
+  .v4 { grid-area: 16 / 14 / 17 / 17; }
+
+  
+  .lat {
+    font-family: "Times New Roman", serif;
+    font-size: 37px;
+    display: inline-block;
+    transform: scaleX(0.82) translateY(-2px);
+    transform-origin: center center;
+    white-space: nowrap;
+  }
+  .k1 .lat, .k2 .lat, .k3 .lat, .k4 .lat { transform: scaleX(0.83) translateY(-3px); }
+  .s1 .lat, .s2 .lat, .s3 .lat, .s4 .lat { transform: scaleX(0.82) translateY(-2px); }
+  .s1 .lat { transform: scaleX(0.82) translate(-2px, -2px); }
+  .s2 .lat { transform: scaleX(0.82) translate(-1px, -2px); }
+  .a1 .lat, .a2 .lat, .a3 .lat, .a4 .lat { transform: scaleX(0.84) translateY(-2px); }
+  .a1 .lat { transform: scaleX(0.84) translate(-2px, -2px); }
+  .a2 .lat { transform: scaleX(0.84) translate(-1px, -2px); }
+  .v1 .lat, .v2 .lat, .v3 .lat, .v4 .lat { transform: scaleX(0.89) translateY(1px); }
+  .query .lat { transform: scaleX(0.85) translateY(-2px); }
+  .fqk {
+    font-family: "Times New Roman", serif;
+    font-size: 32px;
+    display: inline-block;
+    transform: scaleX(0.82) translateY(-3px);
+    transform-origin: center center;
+    white-space: nowrap;
+  }
+  .star {
+    font-family: "Times New Roman", serif;
+    font-size: 70px;
+    line-height: 1;
+    display: inline-block;
+    transform: scaleX(0.86) translate(-0.5px, 9px);
+    transform-origin: center center;
+  }
+  .attn .slot { display: flex; flex-direction: column; align-items: center; transform: translate(1px, -1px); }
+  .attn .ln {
+    display: block;
+    font-family: "Times New Roman", serif;
+    font-size: 37px;
+    line-height: 43px;
+    height: 43px;
+    transform: scaleX(0.87);
+    transform-origin: center center;
+    white-space: nowrap;
+  }
+  .attn .ln2 { transform: scaleX(0.90); }
+  .softmax .slot { display: flex; align-items: baseline; justify-content: center; white-space: nowrap; }
+  .cjk { font-family: "SimSun", serif; font-size: 36px; }
+  .smx {
+    font-family: "Times New Roman", serif;
+    font-size: 37px;
+    display: inline-block;
+    transform: scaleX(0.755);
+    transform-origin: center center;
+    margin: 0 -17px;
+  }
+  .cjk.gz { letter-spacing: 0.6px; }
+
+  /* 左侧阶段标签（宋体 34px，起点 x=12） */
+  .phase { grid-column: 1 / 2; align-self: center; justify-self: start; padding-left: 10px; }
+  .p1 { grid-row: 4 / 5; transform: translateY(-4px); }
+  .p2 { grid-row: 8 / 9; transform: translate(-0.5px, 6px); }
+  .p3 { grid-row: 13 / 14; transform: translateY(2.5px); }
+  .cjk-label {
+    font-family: "SimSun", serif;
+    font-size: 35px;
+    letter-spacing: -3.8px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .wires { position: absolute; left: 0; top: 0; width: 1153px; height: 900px; pointer-events: none; z-index: 1; }
+
+  /* Live palette slot bindings */
+  .fig .box, .fig .b, .fig .node, .fig .card, .fig .step { background: var(--c1-tint, #dbeafe); border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+  .fig .box:nth-of-type(3n+2), .fig .b:nth-of-type(3n+2), .fig .c2, .fig .attn, .fig .hl { background: var(--c2-tint, #d3eeea); border-color: var(--c2, #0f766e); color: var(--c2-ink, #0a4f4a); }
+  .fig .box:nth-of-type(3n+3), .fig .b:nth-of-type(3n+3), .fig .c3 { background: var(--c3-tint, #fae5cf); border-color: var(--c3, #b45309); color: var(--c3-ink, #7c3a06); }
+  .fig .c4 { background: var(--c4-tint, #ebe3fb); border-color: var(--c4, #7c3aed); color: var(--c4-ink, #4c1d95); }
+  .fig svg rect[stroke]:not([fill="none"]) { stroke: var(--c1, #1e4e79); }
+  .fig svg line[stroke-dasharray] { stroke: var(--c1, #1e4e79); }
+  .fig svg g[stroke="#000000"] line { stroke: var(--c1, #1e4e79); }
+  .fig svg g[fill="#000000"] polygon { fill: var(--c1, #1e4e79); }
+  .fig svg path[stroke="#000"], .fig svg path[stroke="#000000"], .fig svg line[stroke="#000"], .fig svg line[stroke="#000000"] { stroke: var(--c1, #1e4e79); }
+  .fig svg polygon[fill="#000"], .fig svg polygon[fill="#000000"] { fill: var(--c1, #1e4e79); }
+
+  /* semantic palette bindings */
+  /* 阶段标签与节点按列/阶段分槽联动 */
+  .fig .phase.p1 .cjk-label { color: var(--c1-ink, #122d47); }
+  .fig .phase.p2 .cjk-label { color: var(--c2-ink, #0a4f4a); }
+  .fig .phase.p3 .cjk-label { color: var(--c3-ink, #7c3a06); }
+  .fig .box.c1, .fig .oval.c1 { background: var(--c1-tint, #dbeafe); border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+  .fig .box.c2, .fig .oval.c2 { background: var(--c2-tint, #d3eeea); border-color: var(--c2, #0f766e); color: var(--c2-ink, #0a4f4a); }
+  .fig .box.c3, .fig .oval.c3 { background: var(--c3-tint, #fae5cf); border-color: var(--c3, #b45309); color: var(--c3-ink, #7c3a06); }
+  .fig .box.c4, .fig .oval.c4 { background: var(--c4-tint, #ebe3fb); border-color: var(--c4, #7c3aed); color: var(--c4-ink, #4c1d95); }
+  .fig .box.query { background: var(--c2-tint, #d3eeea); border-color: var(--c2, #0f766e); color: var(--c2-ink, #0a4f4a); }
+  .fig .box.softmax { background: var(--c2-soft, #eef8f6); border-color: var(--c2, #0f766e); color: var(--c2-ink, #0a4f4a); }
+  .fig .box.attn { background: var(--c3-tint, #fae5cf); border-color: var(--c3, #b45309); color: var(--c3-ink, #7c3a06); }
+  .fig .box.v1 { background: var(--c1-tint, #dbeafe); border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+  .fig .box.v2 { background: var(--c2-tint, #d3eeea); border-color: var(--c2, #0f766e); color: var(--c2-ink, #0a4f4a); }
+  .fig .box.v3 { background: var(--c3-tint, #fae5cf); border-color: var(--c3, #b45309); color: var(--c3-ink, #7c3a06); }
+  .fig .box.v4 { background: var(--c4-tint, #ebe3fb); border-color: var(--c4, #7c3aed); color: var(--c4-ink, #4c1d95); }
+  .fig .box .slot, .fig .oval .slot { color: inherit; }
+  .fig svg line[stroke-dasharray] { stroke: var(--c1, #1e4e79); }
+  .fig svg g[stroke="#000000"] line { stroke: var(--c1, #1e4e79); }
+  .fig svg g[fill="#000000"] polygon { fill: var(--c1, #1e4e79); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00195" data-source-fig="fig_00195" data-width="1153" data-height="900" data-category="flowchart">
+  <!-- 左侧阶段标签 -->
+  <div class="phase p1" data-slot="s01"><span class="slot cjk-label" spellcheck="false">第一阶段</span></div>
+  <div class="phase p2" data-slot="s02"><span class="slot cjk-label" spellcheck="false">第二阶段</span></div>
+  <div class="phase p3" data-slot="s03"><span class="slot cjk-label" spellcheck="false">第三阶段</span></div>
+
+  <!-- Key 行 -->
+  <div class="box c1 k1" data-slot="s04" data-edit="card"><span class="slot lat" spellcheck="false">Key1</span></div>
+  <div class="box c2 k2" data-slot="s05" data-edit="card"><span class="slot lat" spellcheck="false">Key2</span></div>
+  <div class="box c3 k3" data-slot="s06" data-edit="card"><span class="slot lat" spellcheck="false">Key1</span></div>
+  <div class="box c4 k4" data-slot="s07" data-edit="card"><span class="slot lat" spellcheck="false">Key2</span></div>
+
+  <!-- 第一阶段 F(Q,K) 椭圆 -->
+  <div class="oval c1 o1" data-slot="s08"><span class="slot fqk" spellcheck="false">F(Q,K)</span></div>
+  <div class="oval c2 o2" data-slot="s09"><span class="slot fqk" spellcheck="false">F(Q,K)</span></div>
+  <div class="oval c3 o3" data-slot="s10"><span class="slot fqk" spellcheck="false">F(Q,K)</span></div>
+  <div class="oval c4 o4" data-slot="s11"><span class="slot fqk" spellcheck="false">F(Q,K)</span></div>
+  <div class="box query" data-slot="s12" data-edit="card"><span class="slot lat" spellcheck="false">Query</span></div>
+
+  <!-- s 行 -->
+  <div class="box c1 s1" data-slot="s13" data-edit="card"><span class="slot lat" spellcheck="false">s1</span></div>
+  <div class="box c2 s2" data-slot="s14" data-edit="card"><span class="slot lat" spellcheck="false">s2</span></div>
+  <div class="box c3 s3" data-slot="s15" data-edit="card"><span class="slot lat" spellcheck="false">s3</span></div>
+  <div class="box c4 s4" data-slot="s16" data-edit="card"><span class="slot lat" spellcheck="false">s4</span></div>
+
+  <!-- 第二阶段 类SoftMax归一化 -->
+  <div class="box softmax" data-slot="s17" data-edit="card"><span class="slot" spellcheck="false"><span class="cjk">类</span><span class="smx">SoftMax</span><span class="cjk gz">归一化</span></span></div>
+
+  <!-- a 行 -->
+  <div class="box c1 a1" data-slot="s18" data-edit="card"><span class="slot lat" spellcheck="false">a1</span></div>
+  <div class="box c2 a2" data-slot="s19" data-edit="card"><span class="slot lat" spellcheck="false">a2</span></div>
+  <div class="box c3 a3" data-slot="s20" data-edit="card"><span class="slot lat" spellcheck="false">a3</span></div>
+  <div class="box c4 a4" data-slot="s21" data-edit="card"><span class="slot lat" spellcheck="false">a4</span></div>
+
+  <!-- 第三阶段 * 椭圆 -->
+  <div class="oval c1 st1" data-slot="s22"><span class="slot star" spellcheck="false">*</span></div>
+  <div class="oval c2 st2" data-slot="s23"><span class="slot star" spellcheck="false">*</span></div>
+  <div class="oval c3 st3" data-slot="s24"><span class="slot star" spellcheck="false">*</span></div>
+  <div class="oval c4 st4" data-slot="s25"><span class="slot star" spellcheck="false">*</span></div>
+
+  <!-- Attention Value 框 -->
+  <div class="box attn" data-slot="s26" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Attention</span><span class="ln ln2">Value</span></span></div>
+
+  <!-- Value 行 -->
+  <div class="box v1" data-slot="s27" data-edit="card"><span class="slot lat" spellcheck="false">Value1</span></div>
+  <div class="box v2" data-slot="s28" data-edit="card"><span class="slot lat" spellcheck="false">Value2</span></div>
+  <div class="box v3" data-slot="s29" data-edit="card"><span class="slot lat" spellcheck="false">Value3</span></div>
+  <div class="box v4" data-slot="s30" data-edit="card"><span class="slot lat" spellcheck="false">Value4</span></div>
+
+  <!-- SVG 线层：全画布像素坐标 -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1153 900" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none" stroke="var(--c1, #1e4e79)" stroke-width="2.1" stroke-linecap="butt">
+      <!-- 阶段括号虚线 -->
+      <line x1="246.5" y1="45" x2="246.5" y2="867" stroke-dasharray="4.5 2.2"/>
+      <line x1="246.5" y1="46.5" x2="302" y2="46.5" stroke-dasharray="3.2 2.8"/>
+      <line x1="246.5" y1="314.5" x2="302" y2="314.5" stroke-dasharray="3.2 2.8"/>
+      <line x1="246.5" y1="590.5" x2="302" y2="590.5" stroke-dasharray="3.2 2.8"/>
+      <line x1="246.5" y1="867" x2="287" y2="867" stroke-dasharray="3.2 2.8"/>
+      <!-- 标签到括号的点线 -->
+      <line x1="155" y1="177.7" x2="246" y2="177.7" stroke-dasharray="3.4 2.9"/>
+      <line x1="155" y1="454.5" x2="246" y2="454.5" stroke-dasharray="3.4 2.9"/>
+      <line x1="151" y1="731.4" x2="246" y2="731.4" stroke-dasharray="3.4 2.9"/>
+      <!-- 第一阶段 椭圆间连接线 -->
+      <line x1="417" y1="177" x2="472" y2="177"/>
+      <line x1="587" y1="176" x2="637" y2="176"/>
+      <line x1="751" y1="176.5" x2="807" y2="176.5"/>
+      <line x1="921" y1="179.3" x2="977" y2="179.3"/>
+      <!-- 第三阶段 椭圆间连接线 -->
+      <line x1="417" y1="721.3" x2="472" y2="721.3"/>
+      <line x1="587" y1="719.6" x2="637" y2="719.6"/>
+      <line x1="751" y1="721.1" x2="807" y2="721.1"/>
+      <line x1="921" y1="721.3" x2="963.2" y2="721.3"/>
+    </g>
+    <!-- 箭头：竖直线段 + 实心三角（按原图逐个量测） -->
+    <g stroke="var(--c1, #1e4e79)" stroke-width="2.1" fill="var(--c1, #1e4e79)">
+      <!-- Key -> F(Q,K) -->
+      <line x1="360" y1="81" x2="360" y2="115.5"/><polygon points="351.5,115.2 368.5,115.2 360,142.8" stroke="none"/>
+      <line x1="530" y1="81" x2="530" y2="115.5"/><polygon points="521.5,115.2 538.5,115.2 530,143.5" stroke="none"/>
+      <line x1="695" y1="83" x2="695" y2="117.5"/><polygon points="686.5,117.2 703.5,117.2 695,145.5" stroke="none"/>
+      <line x1="865" y1="83" x2="865" y2="117.5"/><polygon points="856.5,117.2 873.5,117.2 865,145.5" stroke="none"/>
+      <!-- F(Q,K) -> s -->
+      <line x1="360" y1="214" x2="360" y2="247.5"/><polygon points="351.5,247.2 368.5,247.2 360,274.8" stroke="none"/>
+      <line x1="530" y1="215" x2="530" y2="247.5"/><polygon points="521.5,247.2 538.5,247.2 530,274.5" stroke="none"/>
+      <line x1="695" y1="215" x2="695" y2="249.5"/><polygon points="686.5,249.2 703.5,249.2 695,276.5" stroke="none"/>
+      <line x1="865" y1="215" x2="865" y2="249.5"/><polygon points="856.5,249.2 873.5,249.2 865,276.5" stroke="none"/>
+      <!-- s -> 类SoftMax归一化 -->
+      <line x1="360" y1="344" x2="360" y2="379.5"/><polygon points="351.5,379.2 368.5,379.2 360,406.8" stroke="none"/>
+      <line x1="530" y1="344" x2="530" y2="379.5"/><polygon points="521.5,379.2 538.5,379.2 530,405.8" stroke="none"/>
+      <line x1="695" y1="346" x2="695" y2="381.5"/><polygon points="686.5,381.2 703.5,381.2 695,408.8" stroke="none"/>
+      <line x1="865" y1="346" x2="865" y2="381.5"/><polygon points="856.5,381.2 873.5,381.2 865,408.8" stroke="none"/>
+      <!-- 类SoftMax归一化 -> a -->
+      <line x1="358" y1="488" x2="358" y2="523.5"/><polygon points="349.5,523.2 366.5,523.2 358,550.8" stroke="none"/>
+      <line x1="528" y1="488" x2="528" y2="523.5"/><polygon points="519.5,523.2 536.5,523.2 528,550.8" stroke="none"/>
+      <line x1="692.5" y1="490" x2="692.5" y2="525.5"/><polygon points="684,525.2 701,525.2 692.5,552.8" stroke="none"/>
+      <line x1="863" y1="490" x2="863" y2="525.5"/><polygon points="854.5,525.2 871.5,525.2 863,552.8" stroke="none"/>
+      <!-- a -> * -->
+      <line x1="360" y1="625" x2="360" y2="659.5"/><polygon points="351.5,659.2 368.5,659.2 360,686.8" stroke="none"/>
+      <line x1="530" y1="625" x2="530" y2="659.5"/><polygon points="521.5,659.2 538.5,659.2 530,686.8" stroke="none"/>
+      <line x1="695" y1="627" x2="695" y2="661.5"/><polygon points="686.5,661.2 703.5,661.2 695,688.8" stroke="none"/>
+      <line x1="865" y1="627" x2="865" y2="661.5"/><polygon points="856.5,661.2 873.5,661.2 865,688.8" stroke="none"/>
+      <!-- Value -> * （向上） -->
+      <line x1="360" y1="785.2" x2="360" y2="819"/><polygon points="351.5,785.2 368.5,785.2 360,758.5" stroke="none"/>
+      <line x1="530" y1="785.2" x2="530" y2="819"/><polygon points="521.5,785.2 538.5,785.2 530,758.5" stroke="none"/>
+      <line x1="695" y1="786.2" x2="695" y2="819"/><polygon points="686.5,786.2 703.5,786.2 695,760.5" stroke="none"/>
+      <line x1="865" y1="786.2" x2="865" y2="819"/><polygon points="856.5,786.2 873.5,786.2 865,760.5" stroke="none"/>
+      <!-- * -> Attention Value （向右） -->
+      <polygon points="962.8,711.8 962.8,730.8 989.6,721.3" stroke="none"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

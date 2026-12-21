@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>总体思路框架</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  * { box-sizing: border-box; }
+  .fig {
+    position: relative;
+    width: 1209px;
+    height: 1073px;
+    display: grid;
+    grid-template-columns: 23.5px 512px 134px 519px 20.5px;
+    grid-template-rows: 18.5px 419px 110px 508.5px 17px;
+    background: #ffffff;
+    font-family: "Microsoft YaHei", "SimHei", "DengXian", sans-serif;
+    color: var(--ink-primary, #333333);
+    overflow: hidden;
+  }
+  .q-tl { grid-area: 2 / 2 / 3 / 3; position: relative; z-index: 2; width: 512px; height: 419px; display: grid;
+    grid-template-columns: 21.5px 20px 24px 43px 47px 41px 29px 42px 43px 40px 31px 55px 28px 12px 35.5px;
+    grid-template-rows: 10.5px 56px 21px 45px 52px 48px 29px 48px 41px 49px 19.5px;
+    align-items: stretch; }
+  .q-tr { grid-area: 2 / 4 / 3 / 5; position: relative; z-index: 2; width: 519px; height: 419px; display: grid;
+    grid-template-columns: 28.5px 36px 12px 50px 117px 3px 32px 7px 118px 41px 38px 36.5px;
+    grid-template-rows: 10.5px 56px 65px 49px 26px 50px 37px 52px 73.5px;
+    align-items: stretch; }
+  .q-bl { grid-area: 4 / 2 / 5 / 3; position: relative; z-index: 2; width: 518.5px; height: 508.5px;
+    margin-left: -6.5px; display: grid;
+    grid-template-columns: 33px 52px 122px 24px 65px 27px 117px 46px 32.5px;
+    grid-template-rows: 14.5px 57px 38px 46px 51px 50px 51px 49px 50px 50px 52px;
+    align-items: stretch; }
+  .q-br { grid-area: 4 / 4 / 5 / 5; position: relative; z-index: 2; width: 519px; height: 508.5px;
+    margin-left: 5.5px; display: grid;
+    grid-template-columns: 9px 28px 64px 6px 13px 19px 66px 20px 20px 6px 16px 2px 20px 26px 2px 63px 19px 8px 11px 73px 19px 9px;
+    grid-template-rows: 14.5px 57px 28px 45px 43px 44px 43px 47px 39px 53px 39px 44px 12px;
+    align-items: stretch; }
+
+  /* ---------- box styles ---------- */
+  .box {
+    display: flex; align-items: center; justify-content: center;
+    text-align: center; white-space: nowrap;
+    border-radius: 2px;
+    line-height: 1.2;
+  }
+  .hdr {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; white-space: nowrap;
+    border-radius: 2px;
+    font-size: 22px; font-weight: 700; letter-spacing: 0.2px;
+    color: var(--c4-ink, #272129); line-height: 26.5px;
+  }
+  .pink   { background: var(--c4-tint, #DED0E2); border: 2.5px solid var(--c4, #91849c); color: var(--c4-ink, #3F3348); }
+  .blue   { background: var(--c2-soft, #D9E7F6); border: 2.5px solid var(--c2, #98AAC0); color: var(--c2-ink, #3D4A5A); font-weight: 700; }
+  .yellow { background: var(--c1-soft, #FBF2CA); border: 2.5px solid var(--c1, #C8BE88); color: var(--c1-ink, #4C4937); font-weight: 700; }
+  .green  { background: var(--c3-tint, #CBDCC8); border: 2.5px solid var(--c3, #92AD90); color: var(--c3-ink, #34463b); font-weight: 600; }
+  .orange { background: var(--c1-tint, #F8E5BC); border: 2.5px solid var(--c1, #C9AE6E); color: var(--c1-ink, #51402C); font-weight: 600; }
+  .wbox   { background: var(--c2-soft, #f8f8f8); border: 2.8px solid var(--c2, #282828); color: var(--c2-ink, #353535); font-weight: 600; }
+  .box .ln, .hdr .ln, .tl-data .ln { display: block; }
+  .slot { outline: none; }
+
+  /* ---------- TL placements ---------- */
+  .tl-hdr { grid-area: 2 / 2 / 3 / 15; }
+  .tl-hdr .slot { transform: translate(-1px, 0.5px); }
+  .tl-b1  { grid-area: 4 / 4 / 5 / 8; font-size: 15px; }
+  .tl-b1 .slot, .tl-b2 .slot { transform: translateY(-1px); }
+  .tl-b2  { grid-area: 4 / 9 / 5 / 13; font-size: 15px; }
+  .tl-data{ grid-area: 5 / 9 / 7 / 10; align-self: start; justify-self: start; margin-top: 3px; margin-left: 4px;
+            font-size: 14px; font-weight: 700; line-height: 17.5px; color: var(--c1-ink, #4A4232); white-space: nowrap; }
+  .tl-y11 { grid-area: 6 / 3 / 7 / 6; }  .tl-y12 { grid-area: 8 / 3 / 9 / 6; }
+  .tl-y21 { grid-area: 6 / 7 / 7 / 10; } .tl-y22 { grid-area: 8 / 7 / 9 / 10; }
+  .tl-y31 { grid-area: 6 / 11 / 7 / 14; } .tl-y32 { grid-area: 8 / 11 / 9 / 14; }
+  .tl-yellow { font-size: 15px; color: var(--c1-ink, #4F4C3A); }
+  .tl-yellow .slot { transform: translate(-0.5px, -0.5px); }
+  .tl-green { grid-area: 10 / 5 / 11 / 8; font-size: 15.5px; }
+  .tl-green .slot { transform: translate(-0.5px, 0.5px); }
+  .tl-orange{ grid-area: 10 / 9 / 11 / 12; font-size: 15px; }
+  .tl-orange .slot { transform: translate(-0.5px, -1px); }
+
+  /* ---------- TR placements ---------- */
+  .tr-hdr { grid-area: 2 / 2 / 3 / 12; }
+  .tr-hdr .slot { transform: translateY(1px); }
+  .tr-w1  { grid-area: 4 / 3 / 5 / 7; font-size: 15.5px; line-height: 20px; }
+  .tr-w1 .slot { transform: translate(-1.5px, 2px); }
+  .tr-w2  { grid-area: 4 / 8 / 5 / 11; font-size: 15.5px; }
+  .tr-w2 .slot { transform: translate(1px, -1px); }
+  .tr-yel { grid-area: 6 / 4 / 7 / 6; font-size: 18px; color: var(--c1-ink, #494430); padding-left: 6px; }
+  .tr-w3  { grid-area: 6 / 8 / 7 / 11; font-size: 15.5px; }
+  .tr-w3 .slot { transform: translate(1px, 0.5px); }
+  .tr-grn { grid-area: 8 / 5 / 9 / 6; font-size: 15.5px; line-height: 19px; }
+  .tr-grn .slot { transform: translateY(1.5px); }
+  .tr-org { grid-area: 8 / 9 / 9 / 10; font-size: 15.5px; }
+  .tr-org .slot { transform: translateX(-1px); }
+
+  /* ---------- BL placements ---------- */
+  .bl-hdr { grid-area: 2 / 2 / 3 / 9; padding-top: 2px; }
+  .bl-b1  { grid-area: 4 / 3 / 5 / 5; font-size: 16.5px; color: var(--c2-ink, #3C4958); }
+  .bl-b2  { grid-area: 4 / 6 / 5 / 8; font-size: 16.5px; color: var(--c2-ink, #3C4958); }
+  .bl-b1 .slot, .bl-b2 .slot { transform: translateY(1px); }
+  .bl-grn { grid-area: 6 / 4 / 7 / 7; font-size: 15.5px; line-height: 19px; }
+  .bl-grn .slot { transform: translateY(1.5px); }
+  .bl-wht { grid-area: 8 / 4 / 9 / 7; font-size: 15.5px; }
+  .bl-wht .slot { transform: translate(1px, 0.5px); }
+  .bl-yel { grid-area: 10 / 4 / 11 / 7; font-size: 15.5px; line-height: 19.5px; }
+  .bl-yel .slot { transform: translate(3px, 1px); }
+
+  /* ---------- BR placements ---------- */
+  .br-hdr { grid-area: 2 / 3 / 3 / 21; }
+  .br-hdr .slot { transform: translateX(-0.5px); }
+  .br-y1  { grid-area: 4 / 2 / 5 / 6; }
+  .br-y2  { grid-area: 4 / 7 / 5 / 11; }
+  .br-y3  { grid-area: 4 / 13 / 5 / 17; }
+  .br-y4  { grid-area: 4 / 18 / 5 / 22; }
+  .br-yel { font-size: 15.5px; color: var(--c1-ink, #4E4A38); }
+  .br-y3 .slot { transform: translateX(-1px); }
+  .br-sp  { grid-area: 6 / 8 / 7 / 16; font-size: 15.5px; }
+  .br-sp .slot { transform: translateX(-1px); }
+  .br-rel { grid-area: 8 / 4 / 9 / 10; font-size: 15.5px; }
+  .br-rel .slot { transform: translate(-1px, 2px); }
+  .br-cnd { grid-area: 8 / 12 / 9 / 20; font-size: 15.5px; line-height: 19.5px; }
+  .br-cnd .slot { transform: translateY(1.5px); }
+  .br-grn { grid-area: 10 / 5 / 11 / 9; font-size: 15.5px; line-height: 20px; }
+  .br-grn .slot { transform: translateY(-1px); }
+  .br-org { grid-area: 10 / 14 / 11 / 19; font-size: 15.5px; }
+  .br-res { grid-area: 12 / 8 / 13 / 15; font-size: 15.5px; }
+  .br-res .slot { transform: translateX(-1.5px); }
+
+  .wires { position: absolute; left: 0; top: 0; width: 1209px; height: 1073px; z-index: 1; pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00038" data-source-fig="fig_00038" data-width="1209" data-height="1073" data-category="flowchart">
+
+  <!-- ===== Top-Left quadrant ===== -->
+  <div class="q-tl">
+    <div class="hdr pink tl-hdr" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false">利润最大化的种植策略优化模型</span></div>
+    <div class="box blue tl-b1" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false">可视化分析</span></div>
+    <div class="box blue tl-b2" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false">描述性统计</span></div>
+    <div class="tl-data" data-slot="s04"><span class="slot" spellcheck="false"><span class="ln">数据</span><span class="ln">支持</span></span></div>
+    <div class="box yellow tl-yellow tl-y11" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false">面积约束</span></div>
+    <div class="box yellow tl-yellow tl-y21" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false">需求约束</span></div>
+    <div class="box yellow tl-yellow tl-y31" data-slot="s07" data-edit="card"><span class="slot" spellcheck="false">便捷约束</span></div>
+    <div class="box yellow tl-yellow tl-y12" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false">地块约束</span></div>
+    <div class="box yellow tl-yellow tl-y22" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false">作物约束</span></div>
+    <div class="box yellow tl-yellow tl-y32" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false">重茬约束</span></div>
+    <div class="box green tl-green" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false">DEGA算法求解</span></div>
+    <div class="box orange tl-orange" data-slot="s12" data-edit="card"><span class="slot" spellcheck="false">问题一模型建立</span></div>
+  </div>
+
+  <!-- ===== Top-Right quadrant ===== -->
+  <div class="q-tr">
+    <div class="hdr pink tr-hdr" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false">条件风险价值的种植策略优化模型</span></div>
+    <div class="box wbox tr-w1" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">计算不确定性因素</span><span class="ln">区间变化</span></span></div>
+    <div class="box wbox tr-w2" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false">定义损失函数</span></div>
+    <div class="box yellow tr-yel" data-slot="s16" data-edit="card"><span class="slot" spellcheck="false">添加风险价值约束</span></div>
+    <div class="box wbox tr-w3" data-slot="s17" data-edit="card"><span class="slot" spellcheck="false">重构目标函数</span></div>
+    <div class="box green tr-grn" data-slot="s18" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">引入CVaR的</span><span class="ln">DEGA算法求解</span></span></div>
+    <div class="box orange tr-org" data-slot="s19" data-edit="card"><span class="slot" spellcheck="false">问题二模型建立</span></div>
+  </div>
+
+  <!-- ===== Bottom-Left quadrant ===== -->
+  <div class="q-bl">
+    <div class="hdr pink bl-hdr" data-slot="s20" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">考虑相关因素的CVaR种植策略优化模型</span><span class="ln">灵敏度分析</span></span></div>
+    <div class="box blue bl-b1" data-slot="s21" data-edit="card"><span class="slot" spellcheck="false">鲁棒优化分析</span></div>
+    <div class="box blue bl-b2" data-slot="s22" data-edit="card"><span class="slot" spellcheck="false">动态调参分析</span></div>
+    <div class="box green bl-grn" data-slot="s23" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">引入CVaR的</span><span class="ln">DEGA算法求解</span></span></div>
+    <div class="box wbox bl-wht" data-slot="s24" data-edit="card"><span class="slot" spellcheck="false">收益对比分析</span></div>
+    <div class="box yellow bl-yel" data-slot="s25" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">参数影响</span><span class="ln">程度探究</span></span></div>
+  </div>
+
+  <!-- ===== Bottom-Right quadrant ===== -->
+  <div class="q-br">
+    <div class="hdr pink br-hdr" data-slot="s26" data-edit="card"><span class="slot" spellcheck="false">考虑相关因素的CVaR种植策略优化模型</span></div>
+    <div class="box yellow br-yel br-y1" data-slot="s27" data-edit="card"><span class="slot" spellcheck="false">作物种植面积</span></div>
+    <div class="box yellow br-yel br-y2" data-slot="s28" data-edit="card"><span class="slot" spellcheck="false">作物成本</span></div>
+    <div class="box yellow br-yel br-y3" data-slot="s29" data-edit="card"><span class="slot" spellcheck="false">作物销量</span></div>
+    <div class="box yellow br-yel br-y4" data-slot="s30" data-edit="card"><span class="slot" spellcheck="false">作物价格</span></div>
+    <div class="box yellow br-yel br-sp" data-slot="s31" data-edit="card"><span class="slot" spellcheck="false">斯皮尔曼分析</span></div>
+    <div class="box yellow br-yel br-rel" data-slot="s32" data-edit="card"><span class="slot" spellcheck="false">引入相关性分析约束</span></div>
+    <div class="box yellow br-yel br-cnd" data-slot="s33" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">条件风险价值的</span><span class="ln">种植策略优化模型</span></span></div>
+    <div class="box green br-grn" data-slot="s34" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">引入CVaR的</span><span class="ln">DEGA算法求解</span></span></div>
+    <div class="box orange br-org" data-slot="s35" data-edit="card"><span class="slot" spellcheck="false">问题三模型建立</span></div>
+    <div class="box yellow br-yel br-res" data-slot="s36" data-edit="card"><span class="slot" spellcheck="false">结果比较分析</span></div>
+  </div>
+
+  <!-- ===== SVG layer: dashed frames, big green arrows, connectors, block arrows ===== -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1209 1073" xmlns="http://www.w3.org/2000/svg">
+    <!-- big green direction arrows -->
+    <g fill="var(--c3-soft, #D7EAD6)" stroke="var(--c3, #A6BEA4)" stroke-width="1.6" stroke-linejoin="round">
+      <polygon points="575,26 637,237 575,448"/>
+      <polygon points="728,461 1146,461 938,526"/>
+      <polygon points="641,555 575,774 641,992"/>
+    </g>
+
+    <!-- dashed quadrant frames (edge-by-edge to match original dash phase) -->
+    <g fill="none" stroke="var(--c4, #1c1c1c)" stroke-width="3.6" stroke-dasharray="10.5 9.4" stroke-linecap="butt">
+      <!-- TL -->
+      <path d="M 23.5 18.5 H 535.5" stroke-dashoffset="0.6"/>
+      <path d="M 535.5 18.5 V 437.5" stroke-dashoffset="16.5"/>
+      <path d="M 535.5 437.5 H 23.5" stroke-dashoffset="18.1"/>
+      <path d="M 23.5 437.5 V 18.5" stroke-dashoffset="14"/>
+      <!-- TR -->
+      <path d="M 669.5 18.5 H 1188.5" stroke-dashoffset="1"/>
+      <path d="M 1188.5 18.5 V 437.5" stroke-dashoffset="3.1"/>
+      <path d="M 1188.5 437.5 H 669.5" stroke-dashoffset="5"/>
+      <path d="M 669.5 437.5 V 18.5" stroke-dashoffset="7.1"/>
+      <!-- BL -->
+      <path d="M 17 547.5 H 535.5" stroke-dashoffset="0.6"/>
+      <path d="M 535.5 547.5 V 1056" stroke-dashoffset="2.6"/>
+      <path d="M 535.5 1056 H 17" stroke-dashoffset="14"/>
+      <path d="M 17 1056 V 547.5" stroke-dashoffset="15.5"/>
+      <!-- BR -->
+      <path d="M 675 547.5 H 1194" stroke-dashoffset="0.5"/>
+      <path d="M 1194 547.5 V 1056" stroke-dashoffset="2.6"/>
+      <path d="M 1194 1056 H 675" stroke-dashoffset="13.5"/>
+      <path d="M 675 1056 V 547.5" stroke-dashoffset="15.5"/>
+    </g>
+
+    <!-- black connectors -->
+    <g fill="none" stroke="var(--c2, #1e1e1e)" stroke-width="2.6" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- TL constraint vertical links -->
+      <path d="M 123 250 V 281"/>
+      <path d="M 278 250 V 281"/>
+      <path d="M 432 250 V 281"/>
+      <!-- TL left arrow: 问题一模型建立 → DEGA算法求解 -->
+      <path d="M 293 393.5 H 262"/>
+      <!-- TR horizontal arrow: 计算不确定性因素 → 定义损失函数 -->
+      <path d="M 916 176 H 936"/>
+      <!-- TR vertical arrow: 定义损失函数 → 重构目标函数 -->
+      <path d="M 1018 199 V 214"/>
+      <!-- TR left arrows -->
+      <path d="M 947 250 H 925"/>
+      <path d="M 957 340 H 927"/>
+      <!-- BR bus 1: four inputs → 斯皮尔曼分析 -->
+      <path d="M 739.5 692 V 712.5 M 870.5 692 V 712.5 M 999.5 692 V 712.5 M 1129.5 692 V 712.5"/>
+      <path d="M 739.5 712.5 H 1129.5"/>
+      <path d="M 937.5 712.5 V 722"/>
+      <!-- BR bus 2: 斯皮尔曼分析 → two models -->
+      <path d="M 937.5 779 V 801.5"/>
+      <path d="M 848.5 801.5 H 1018.5"/>
+      <path d="M 848.5 801.5 V 812 M 1018.5 801.5 V 812"/>
+      <!-- BR left arrow: 问题三模型建立 → 引入CVaR的DEGA算法求解 -->
+      <path d="M 964 934 H 908"/>
+    </g>
+
+    <!-- filled arrowheads -->
+    <g fill="var(--c2, #161616)">
+      <polygon points="253,393.5 263,388 260.5,393.5 263,399"/>
+      <polygon points="950,176 935,170 938,176 935,182"/>
+      <polygon points="1018,228 1011,212 1025,212"/>
+      <polygon points="912,250 927,244 924,250 927,256"/>
+      <polygon points="912,340 928,334 925,340 928,346"/>
+      <polygon points="937.5,734 930.5,719 944.5,719"/>
+      <polygon points="848.5,823 842.5,810 854.5,810"/>
+      <polygon points="1018.5,823 1012.5,810 1024.5,810"/>
+      <polygon points="896,934 909,928 906.5,934 909,940"/>
+    </g>
+
+    <!-- hollow block arrows (white fill, black outline) -->
+    <g fill="var(--c1-tint, #ffffff)" stroke="var(--c1, #1c1c1c)" stroke-width="2.8" stroke-linejoin="miter">
+      <!-- TL -->
+      <polygon points="265,158 279,158 279,181 291,181 272.5,199 254,181 265,181"/>
+      <polygon points="270,334 285,334 285,358 296,358 277.5,376 259,358 270,358"/>
+      <!-- TR -->
+      <polygon points="927,280 941,280 941,303 953,303 934,322 916,303 927,303"/>
+      <!-- BL -->
+      <polygon points="275,710 289,710 289,733 301,733 282,751 263,733 275,733"/>
+      <polygon points="275,809 289,809 289,832 301,832 282,850 263,832 275,832"/>
+      <polygon points="275,910 289,910 289,933 301,933 282,951 263,933 275,933"/>
+      <!-- BR -->
+      <polygon points="924,876 938,876 938,898 949,898 931,914 913,898 924,898"/>
+      <polygon points="924,953 938,953 938,976 949,976 931,994 913,976 924,976"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

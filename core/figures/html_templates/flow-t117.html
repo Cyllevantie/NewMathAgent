@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+  }
+  .fig {
+    width: 720px;
+    height: 393px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+    flex-shrink: 0;
+  }
+
+  /* ── Header row: stage labels ───────────────────────────── */
+  .head-row {
+    display: grid;
+    grid-template-columns: 46px repeat(4, 1fr);
+    gap: 8px;
+    align-items: end;
+    height: 30px;
+    flex-shrink: 0;
+  }
+  .head-corner {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .4px;
+  }
+  .stage-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+  }
+  .stage-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    letter-spacing: .3px;
+    line-height: 1.1;
+  }
+  .stage-time {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.1;
+  }
+
+  /* ── Timeline axis row ──────────────────────────────────── */
+  .axis-row {
+    display: grid;
+    grid-template-columns: 46px 1fr;
+    gap: 8px;
+    align-items: center;
+    height: 14px;
+    flex-shrink: 0;
+  }
+  .axis-svg { display: block; width: 100%; height: 14px; }
+
+  /* ── Main body: rows of task / output, columns of stages ── */
+  .body-grid {
+    display: grid;
+    grid-template-columns: 46px repeat(4, 1fr);
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .row-tag {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    border-left: 2px solid var(--c1, #1e4e79);
+    border-radius: 2px;
+  }
+  .row-tag.output {
+    color: var(--c2, #2e7d5b);
+    background: var(--c2-soft, #eef7f2);
+    border-left-color: var(--c2, #2e7d5b);
+  }
+
+  .cell-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+  .cell-stack.spacer { justify-content: flex-start; }
+
+  /* ── Cards ──────────────────────────────────────────────── */
+  .card {
+    background: var(--canvas-bg, #ffffff);
+    border: 1px solid var(--grid-line, #e2e8f0);
+    border-top: 2.5px solid var(--c1, #1e4e79);
+    border-radius: 3px;
+    padding: 4px 7px 4px 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .card.c2 { border-top-color: var(--c2, #2e7d5b); }
+  .card.c3 { border-top-color: var(--c3, #b45309); }
+  .card.c4 { border-top-color: var(--c4, #6b3fa0); }
+
+  .card-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .card-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .card-sub i { font-style: italic; }
+
+  /* output cards */
+  .card.out {
+    border-top-color: var(--c2, #2e7d5b);
+    background: var(--c2-soft, #eef7f2);
+    border-left: 2px solid var(--c2, #2e7d5b);
+  }
+  .card.out .card-title { color: var(--c1-ink, #122d47); }
+
+  /* highlight card */
+  .card.key {
+    border: 1px solid var(--c3, #b45309);
+    border-top: 2.5px solid var(--c3, #b45309);
+    background: var(--c3-soft, #fdf6ec);
+  }
+  .card.key .card-title { color: var(--c3, #b45309); }
+
+  /* ── Arrow gutter columns ───────────────────────────────── */
+  .arrow-v {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 12px;
+    height: 12px;
+  }
+  .arrow-v svg { width: 10px; height: 12px; display: block; }
+
+  /* ── Bottom schematic strip ─────────────────────────────── */
+  .mini-row {
+    display: grid;
+    grid-template-columns: 46px repeat(4, 1fr);
+    gap: 8px;
+    height: 60px;
+    flex-shrink: 0;
+  }
+  .mini-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--ink-muted, #64748b);
+    border-right: 1px dashed var(--grid-line, #e2e8f0);
+  }
+  .mini-panel {
+    border: 1px dashed var(--grid-line, #e2e8f0);
+    border-radius: 3px;
+    background: var(--c1-soft, #f0f5fa);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 5px;
+    overflow: hidden;
+  }
+  .mini-panel svg { display: block; width: 100%; height: 100%; }
+
+  /* ── Feedback row ───────────────────────────────────────── */
+  .feedback-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
+    flex-shrink: 0;
+    padding-left: 46px;
+  }
+  .fb-chip {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    border: 1px solid var(--grid-line, #e2e8f0);
+    border-radius: 9px;
+    padding: 1px 8px;
+    line-height: 1.5;
+    white-space: nowrap;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .fb-line { flex: 1 1 auto; height: 1px; background: var(--grid-line, #e2e8f0); }
+
+  /* ── Formula chip ───────────────────────────────────────── */
+  .formula-chip {
+    font-size: 10.5px;
+    font-style: italic;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-tint, #dbe8f4);
+    border-radius: 2px;
+    padding: 1px 5px;
+    white-space: nowrap;
+    display: inline-block;
+    line-height: 1.4;
+    align-self: flex-start;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ══ HEADER: stage titles ══ -->
+  <div class="head-row">
+    <div class="head-corner">阶段</div>
+    <div class="stage-head" data-edit="badge">
+      <div class="stage-title">阶段 Ⅰ · 问题刻画</div>
+      <div class="stage-time">第 1 – 3 月</div>
+    </div>
+    <div class="stage-head" data-edit="badge">
+      <div class="stage-title">阶段 Ⅱ · 协同建模</div>
+      <div class="stage-time">第 4 – 8 月</div>
+    </div>
+    <div class="stage-head" data-edit="badge">
+      <div class="stage-title">阶段 Ⅲ · 算法求解</div>
+      <div class="stage-time">第 9 – 13 月</div>
+    </div>
+    <div class="stage-head" data-edit="badge">
+      <div class="stage-title">阶段 Ⅳ · 验证产出</div>
+      <div class="stage-time">第 14 – 18 月</div>
+    </div>
+  </div>
+
+  <!-- ══ TIMELINE AXIS ══ -->
+  <div class="axis-row">
+    <div class="axis-spacer"></div>
+    <svg class="axis-svg" viewBox="0 0 640 14" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+      <defs>
+        <marker id="axArrow" markerWidth="6" markerHeight="5" refX="5.5" refY="2.5" orient="auto" markerUnits="strokeWidth">
+          <path d="M0 0.4 L5.6 2.5 L0 4.6 Z" fill="var(--wire-stroke, #475569)"/>
+        </marker>
+      </defs>
+      <line x1="1" y1="7" x2="632" y2="7" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+      <line x1="634" y1="7" x2="637" y2="7" stroke="var(--wire-stroke, #475569)" stroke-width="1" marker-end="url(#axArrow)"/>
+      <line x1="160" y1="3" x2="160" y2="11" stroke="var(--grid-line, #e2e8f0)" stroke-width="1"/>
+      <line x1="320" y1="3" x2="320" y2="11" stroke="var(--grid-line, #e2e8f0)" stroke-width="1"/>
+      <line x1="480" y1="3" x2="480" y2="11" stroke="var(--grid-line, #e2e8f0)" stroke-width="1"/>
+    </svg>
+  </div>
+
+  <!-- ══ MAIN BODY: 2 rows (tasks / outputs) × 4 stages ══ -->
+  <div class="body-grid">
+
+    <!-- Row tag: 研究任务 -->
+    <div class="row-tag" data-edit="badge">研究任务</div>
+
+    <!-- Stage 1 tasks -->
+    <div class="cell-stack">
+      <div class="card" data-edit="card">
+        <div class="card-title">岸桥–集卡作业机理</div>
+        <div class="card-sub">装卸循环时间分解</div>
+      </div>
+      <div class="arrow-v">
+        <svg viewBox="0 0 10 12" xmlns="http://www.w3.org/2000/svg"><path d="M5 1 L5 9.5" stroke="var(--wire-stroke,#475569)" stroke-width="1"/><path d="M2.2 8 L5 11.4 L7.8 8 Z" fill="var(--wire-stroke,#475569)"/></svg>
+      </div>
+      <div class="card" data-edit="card">
+        <div class="card-title">数据采集与清洗</div>
+        <div class="card-sub">GPS · EDI · 泊位计划</div>
+      </div>
+    </div>
+
+    <!-- Stage 2 tasks -->
+    <div class="cell-stack">
+      <div class="card c2" data-edit="card">
+        <div class="card-title">联合调度模型构建</div>
+        <div class="card-sub">岸桥分配 × 集卡路径</div>
+      </div>
+      <div class="arrow-v">
+        <svg viewBox="0 0 10 12" xmlns="http://www.w3.org/2000/svg"><path d="M5 1 L5 9.5" stroke="var(--wire-stroke,#475569)" stroke-width="1"/><path d="M2.2 8 L5 11.4 L7.8 8 Z" fill="var(--wire-stroke,#475569)"/></svg>
+      </div>
+      <div class="card c2 key" data-edit="card">
+        <div class="card-title">装卸资源均衡约束</div>
+        <div class="card-sub">多目标权衡 · 鲁棒性</div>
+      </div>
+    </div>
+
+    <!-- Stage 3 tasks -->
+    <div class="cell-stack">
+      <div class="card c3" data-edit="card">
+        <div class="card-title">启发式算法设计</div>
+        <div class="card-sub">改进遗传 + 局部搜索</div>
+      </div>
+      <div class="arrow-v">
+        <svg viewBox="0 0 10 12" xmlns="http://www.w3.org/2000/svg"><path d="M5 1 L5 9.5" stroke="var(--wire-stroke,#475569)" stroke-width="1"/><path d="M2.2 8 L5 11.4 L7.8 8 Z" fill="var(--wire-stroke,#475569)"/></svg>
+      </div>
+      <div class="card c3" data-edit="card">
+        <div class="card-title">对比与收敛性实验</div>
+        <div class="card-sub">4 类基准 · 参数扫描</div>
+      </div>
+    </div>
+
+    <!-- Stage 4 tasks -->
+    <div class="cell-stack">
+      <div class="card c4" data-edit="card">
+        <div class="card-title">码头案例落地验证</div>
+        <div class="card-sub">某港 2 个泊位群</div>
+      </div>
+      <div class="arrow-v">
+        <svg viewBox="0 0 10 12" xmlns="http://www.w3.org/2000/svg"><path d="M5 1 L5 9.5" stroke="var(--wire-stroke,#475569)" stroke-width="1"/><path d="M2.2 8 L5 11.4 L7.8 8 Z" fill="var(--wire-stroke,#475569)"/></svg>
+      </div>
+      <div class="card c4" data-edit="card">
+        <div class="card-title">调度策略推广建议</div>
+        <div class="card-sub">分级实施路线</div>
+      </div>
+    </div>
+
+    <!-- Row tag: 阶段产出 -->
+    <div class="row-tag output" data-edit="badge">阶段产出</div>
+
+    <!-- Stage 1 outputs -->
+    <div class="cell-stack">
+      <div class="card out" data-edit="card">
+        <div class="card-title">问题刻画报告</div>
+        <div class="card-sub">文献综述 + 需求分析</div>
+      </div>
+      <div class="formula-chip" data-edit="formula">T<sub>i</sub> = t<sub>load</sub> + t<sub>move</sub> + t<sub>idle</sub></div>
+      <div class="card out" data-edit="card">
+        <div class="card-title">数据集 V1.0</div>
+        <div class="card-sub">清洗后 · 脱敏标注</div>
+      </div>
+    </div>
+
+    <!-- Stage 2 outputs -->
+    <div class="cell-stack">
+      <div class="card out" data-edit="card">
+        <div class="card-title">协同调度模型</div>
+        <div class="card-sub">MILP 形式化</div>
+      </div>
+      <div class="formula-chip" data-edit="formula">min F = α·C<sub>make</sub> + β·E<sub>wait</sub></div>
+      <div class="card out" data-edit="card">
+        <div class="card-title">模型说明书</div>
+        <div class="card-sub">变量表 · 约束集</div>
+      </div>
+    </div>
+
+    <!-- Stage 3 outputs -->
+    <div class="cell-stack">
+      <div class="card out" data-edit="card">
+        <div class="card-title">求解算法原型</div>
+        <div class="card-sub">代码仓库 · 可复现</div>
+      </div>
+      <div class="formula-chip" data-edit="formula">G<sub>k</sub> → G<sub>k+1</sub>, Δ ≤ ε</div>
+      <div class="card out" data-edit="card">
+        <div class="card-title">实验报告 + 论文 1</div>
+        <div class="card-sub">投稿（示意）</div>
+      </div>
+    </div>
+
+    <!-- Stage 4 outputs -->
+    <div class="cell-stack">
+      <div class="card out" data-edit="card">
+        <div class="card-title">示范码头运行方案</div>
+        <div class="card-sub">仿真 + 实测对比</div>
+      </div>
+      <div class="formula-chip" data-edit="formula">ΔT = 18.4% ↓</div>
+      <div class="card out" data-edit="card">
+        <div class="card-title">学位论文与答辩</div>
+        <div class="card-sub">成果汇总 · 定稿</div>
+      </div>
+    </div>
+
+  </div><!-- /body-grid -->
+
+  <!-- ══ MINI-SCHEMATIC STRIP ══ -->
+  <div class="mini-row">
+    <div class="mini-label" data-edit="badge">示意</div>
+
+    <!-- Stage 1: timeline / Gantt-like -->
+    <div class="mini-panel" data-edit="illustration">
+      <svg viewBox="0 0 120 54" xmlns="http://www.w3.org/2000/svg">
+        <line x1="4" y1="46" x2="116" y2="46" stroke="var(--wire-stroke,#475569)" stroke-width="1"/>
+        <line x1="4" y1="46" x2="4" y2="8" stroke="var(--wire-stroke,#475569)" stroke-width="1"/>
+        <rect x="10" y="12" width="26" height="6" rx="1" fill="var(--c1,#1e4e79)"/>
+        <rect x="18" y="22" width="30" height="6" rx="1" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width=".6"/>
+        <rect x="40" y="32" width="34" height="6" rx="1" fill="var(--c1,#1e4e79)" opacity=".55"/>
+        <rect x="70" y="12" width="28" height="6" rx="1" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width=".6"/>
+        <rect x="86" y="32" width="24" height="6" rx="1" fill="var(--c1,#1e4e79)" opacity=".3"/>
+      </svg>
+    </div>
+
+    <!-- Stage 2: network / bipartite -->
+    <div class="mini-panel" data-edit="illustration">
+      <svg viewBox="0 0 120 54" xmlns="http://www.w3.org/2000/svg">
+        <line x1="2" y1="46" x2="118" y2="46" stroke="var(--wire-stroke,#475569)" stroke-width="1"/>
+        <circle cx="20" cy="16" r="4" fill="var(--c2,#2e7d5b)"/>
+        <circle cx="20" cy="34" r="4" fill="var(--c2,#2e7d5b)"/>
+        <circle cx="52" cy="26" r="4" fill="var(--c2-tint,#d9efe3)"/>
+        <circle cx="84" cy="14" r="4" fill="var(--c3,#b45309)"/>
+        <circle cx="84" cy="38" r="4" fill="var(--c3,#b45309)"/>
+        <line x1="24" y1="16" x2="48" y2="26" stroke="var(--wire-stroke,#475569)" stroke-width=".8"/>
+        <line x1="24" y1="34" x2="48" y2="26" stroke="var(--wire-stroke,#475569)" stroke-width=".8"/>
+        <line x1="56" y1="26" x2="80" y2="14" stroke="var(--wire-stroke,#475569)" stroke-width=".8"/>
+        <line x1="56" y1="26" x2="80" y2="38" stroke="var(--wire-stroke,#475569)" stroke-width=".8"/>
+        <line x1="20" y1="16" x2="20" y2="34" stroke="var(--grid-line,#e2e8f0)" stroke-width=".8" stroke-dasharray="2 2"/>
+      </svg>
+    </div>
+
+    <!-- Stage 3: convergence curve -->
+    <div class="mini-panel" data-edit="illustration">
+      <svg viewBox="0 0 120 54" xmlns="http://www.w3.org/2000/svg">
+        <line x1="4" y1="46" x2="116" y2="46" stroke="var(--wire-stroke,#475569)" stroke-width="1"/>
+        <line x1="4" y1="46" x2="4" y2="6" stroke="var(--wire-stroke,#475569)" stroke-width="1"/>
+        <polyline points="8,12 22,20 34,30 48,34 62,37 78,39 96,40 112,40"
+          fill="none" stroke="var(--c3,#b45309)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="8" y1="40" x2="112" y2="40" stroke="var(--grid-line,#e2e8f0)" stroke-width=".8" stroke-dasharray="3 3"/>
+        <circle cx="112" cy="40" r="2.2" fill="var(--c3,#b45309)"/>
+      </svg>
+    </div>
+
+    <!-- Stage 4: small heat-matrix -->
+    <div class="mini-panel" data-edit="illustration">
+      <svg viewBox="0 0 120 54" xmlns="http://www.w3.org/2000/svg">
+        <g>
+          <rect x="8" y="8"  width="10" height="10" fill="var(--c4-tint,#e8dcf5)"/>
+          <rect x="20" y="8"  width="10" height="10" fill="var(--c4,#6b3fa0)" opacity=".35"/>
+          <rect x="32" y="8"  width="10" height="10" fill="var(--c4,#6b3fa0)" opacity=".85"/>
+          <rect x="44" y="8"  width="10" height="10" fill="var(--c4-tint,#e8dcf5)"/>
+          <rect x="56" y="8"  width="10" height="10" fill="var(--c4,#6b3fa0)" opacity=".55"/>
+          <rect x="68" y="8"  width="10" height="10" fill="var(--c4-tint,#e8dcf5)"/>
+          <rect x="80" y="8"  width="10" height="10" fill="var(--c4,#6b3fa0)" opacity=".85"/>
+          <rect x="92" y="8"  width="10" height="10" fill="var(--c4,#6b3fa0)" opacity=".35"/>
+          <rect x="8" y="20" width="10" height="10" fill="var(--c4,#6b3fa0)" opacity=".55"/>
+          <rect x="20" y="20" width="10" height="10" fill="var(--c4,#6b3fa0)" opacity=".85"/>
+          <rect x="32" y="20" width="10" height="10" fill="var(--c4-tint,#e8dcf5)"/>
+          <rect x="44" y="20" width="10" height="10" fill="var(--c4,#6b3fa0)" opacity=".35"/>
+          <rect x="56" y="20" width="10" height="10" fill="var(--c4-tint,#e8dcf5)"/>
+          <rect x="68" y="20" width="10" height="10" fill="var(--c4,#6b3fa0)" opacity=".85"/>
+          <rect x="80" y="20" width="10" height="10" fill="var(--c4,#6b3fa0)" opacity=".35"/>
+          <rect x="92" y="20" width="10" height="10" fill="var(--c4-tint,#e8dcf5)"/>
+          <rect x="8" y="32" width="10" height="10" fill="var(--c4-tint,#e8dcf5)"/>
+          <rect x="20" y="32" width="10" height="10" fill="var(--c4,#6b3fa0)" opacity=".35"/>
+          <rect x="32" y="32" width="10" height="10" fill="var(--c4-tint,#e8dcf5)"/>
+          <rect x="44" y="32" width="10" height="10" fill="var(--c4,#6b3fa0)" opacity=".85"/>
+          <rect x="56" y="32" width="10" height="10" fill="var(--c4-tint,#e8dcf5)"/>
+          <rect x="68" y="32" width="10" height="10" fill="var(--c4,#6b3fa0)" opacity=".55"/>
+          <rect x="80" y="32" width="10" height="10" fill="var(--c4-tint,#e8dcf5)"/>
+          <rect x="92" y="32" width="10" height="10" fill="var(--c4,#6b3fa0)" opacity=".85"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <!-- ══ FEEDBACK / FOOTNOTE ROW ══ -->
+  <div class="feedback-row">
+    <div class="fb-chip" data-edit="badge">阶段 Ⅲ 实验反馈 → 阶段 Ⅱ 模型修正</div>
+    <div class="fb-line"></div>
+    <div class="fb-chip" data-edit="badge">按 18 个月安排 · 数值为示意</div>
+  </div>
+
+</div>
+</body>
+</html>

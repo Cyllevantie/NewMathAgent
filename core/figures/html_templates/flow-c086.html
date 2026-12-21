@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>问题四技术路线图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1443px;
+    height: 674px;
+    display: grid;
+    /* 列：左缘 11.5 | 左面板 679.5 (11.5..691) | 38 | 117 (729..846) | 椭圆1 348 (846..1194) | 56 | 椭圆2 182 (1250..1432) | 11 */
+    grid-template-columns: 11.5px 679.5px 38px 117px 348px 56px 182px 11px;
+    /* 行：黄面板 11..317 | 38 | 绿面板 356..662 | 12 */
+    grid-template-rows: 10px 307.5px 38px 306.5px 12px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "SimSun", "NSimSun", "Songti SC", "Times New Roman", serif;
+    color: var(--ink-primary, #1e293b);
+    font-weight: 400;
+  }
+
+  .panel { position: relative; }
+  .py { grid-area: 2 / 2 / 3 / 3; margin-top: 1px;  height: 306px; }
+  .pg { grid-area: 4 / 2 / 5 / 3; margin-top: 0.5px; height: 306px; }
+  .panel .fill { position: absolute; inset: -2px; z-index: 0; }
+  .py .fill { background: var(--c1-soft, #FFF1CC); }
+  .pg .fill { background: var(--c2-soft, #E1EED9); }
+
+  /* ---------- 黄色面板内部边界网格（原点 = 画布 11.5, 11） ---------- */
+  .gy {
+    position: relative; z-index: 1;
+    display: grid;
+    width: 679.5px;
+    height: 306px;
+    grid-template-columns: 42px 107.5px 61.5px 81px 120px 233px 34.5px;
+    grid-template-rows: 26.5px 17px 17px 14.5px 48.5px 27.5px 19.5px 20.5px 43.5px 16px 16.5px 12.5px 26.5px;
+  }
+  .gy .boxA { grid-area: 3 / 2 / 6 / 3; }
+  .gy .boxB { grid-area: 8 / 2 / 11 / 3; }
+  .gy .boxC { grid-area: 4 / 4 / 10 / 5; }
+  .gy .wb1  { grid-area: 5 / 6 / 7 / 7; }
+  .gy .wb2  { grid-area: 9 / 6 / 12 / 7; }
+  .gy .hd1  { grid-area: 2 / 6 / 5 / 7; }
+  .gy .cut  { grid-area: 7 / 6 / 9 / 7; }
+  .gy .lim  { grid-area: 7 / 5 / 10 / 6; }
+
+  .boxy {
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    border: 3px solid var(--c1, #FDC000);
+    border-radius: 22px;
+    margin: -1px -1.5px -1.5px -1px;
+    background: var(--c1-tint, #FFF1CC);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .boxA .slot, .boxB .slot, .boxC .slot { display: block; }
+  .boxA { font-size: 20.6px; line-height: 24.5px; }
+  .boxB { font-size: 20.6px; line-height: 25px; }
+  .boxC { font-size: 24px; line-height: 29.7px; }
+  .boxA .slot { transform: translate(0px, -2px); }
+  .boxB .slot { transform: translate(0px, -1px); }
+  .boxC .slot { transform: translate(1px, -0.5px); }
+
+  .wbx {
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    background: var(--c1-tint, #FFF1CC);
+    border: 1.2px solid var(--c1, #FDC000);
+    border-radius: 14px;
+    margin: 0 15px 0 14.5px;
+    font-size: 24.7px;
+    white-space: nowrap;
+  }
+  .wbx .slot { display: block; transform: translateY(0px); }
+
+  .hd1 {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24.7px; white-space: nowrap;
+  }
+  .hd1 .slot { display: block; transform: translate(0px, 5.25px); }
+
+  .cut {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; line-height: 19px; color: var(--c1-ink, #7a4a00); text-align: center;
+  }
+  .cut .slot { display: block; transform: translate(53.5px, 0px); }
+
+  .lim {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 25px; line-height: 26.5px; text-align: center;
+  }
+  .lim .slot { display: block; transform: translate(7.5px, -0.75px); }
+
+  /* ---------- 绿色面板内部边界网格（原点 = 画布 11.5, 356） ---------- */
+  .gg {
+    position: relative; z-index: 1;
+    display: grid;
+    width: 679.5px;
+    height: 306px;
+    grid-template-columns: 33px 93px 116.5px 93.5px 75px 233px 35.5px;
+    grid-template-rows: 23.5px 20px 21px 59.5px 44px 71.5px 45px 21.5px;
+  }
+  .gg .boxE { grid-area: 4 / 2 / 7 / 3; }
+  .gg .boxF { grid-area: 4 / 4 / 7 / 5; }
+  .gg .wpanel { grid-area: 2 / 6 / 8 / 7; }
+  .gg .tLSTM { grid-area: 4 / 3 / 5 / 4; }
+  .gg .tPred { grid-area: 5 / 3 / 6 / 4; }
+  .gg .tIn   { grid-area: 5 / 5 / 6 / 6; }
+
+  .boxg {
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    border: 3px solid var(--c2, #528135);
+    background: var(--c2-tint, #E1EED9);
+    border-radius: 24px;
+    margin: -1px -2px -2px -1px;
+    font-size: 24px;
+    line-height: 29.5px;
+    white-space: nowrap;
+  }
+  .boxg .slot { display: block; transform: translateY(0.25px); }
+  .boxF { font-size: 24.7px; }
+
+  .tLSTM {
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Times New Roman", "SimSun", serif;
+    font-weight: 700;
+    font-size: 16.5px;
+    letter-spacing: -0.75px;
+    white-space: nowrap;
+  }
+  .tLSTM .slot { display: block; transform: translate(-1px, 26.75px); }
+  .tPred {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; font-weight: 700; white-space: nowrap;
+  }
+  .tPred .slot { display: block; transform: translate(1px, -3px); }
+  .tIn {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16.5px; white-space: nowrap;
+  }
+  .tIn .slot { display: block; transform: translate(-3.5px, -10.5px); }
+
+  /* 白色面板（绿框内）：嵌套网格，原点 = 白面板内容左上 (423.25, 380.25) */
+  .wpanel {
+    display: grid;
+    background: var(--c2-soft, #E1EED9);
+    border: 1.5px solid var(--c2, #528135);
+    border-radius: 20px;
+    margin: -0.75px;
+    grid-template-columns: 5.4px 74px 1px 74px 1px 74px 3.6px;
+    grid-template-rows: 17.75px 83.5px 41px 74px 43.25px;
+  }
+  .ibox {
+    grid-area: 2 / 1 / 3 / -1;
+    margin: 1px 23.65px 0.6px 22.55px;
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    background: var(--c2-tint, #E1EED9);
+    border: 1.8px solid var(--c2, #528135);
+    border-radius: 16px;
+    font-size: 21px;
+    line-height: 24.7px;
+    white-space: nowrap;
+  }
+  .ibox .slot { display: block; transform: translateY(0.75px); }
+
+  .circ {
+    grid-row: 4 / 5;
+    width: 74px;
+    height: 74px;
+    border: 2.8px solid var(--c2, #6FAC46);
+    border-radius: 50%;
+    background: var(--c2-tint, #E1EED9);
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    font-size: 21px;
+    line-height: 24.5px;
+    white-space: nowrap;
+    margin-top: 0.5px;
+  }
+  .circ .slot { display: block; transform: translateY(1px); }
+  .c1 { grid-column: 2 / 3; }
+  .c2 { grid-column: 4 / 5; }
+  .c3 { grid-column: 6 / 7; }
+
+  /* ---------- 右侧椭圆与竖排文字 ---------- */
+  .ell {
+    grid-area: 1 / 5 / 6 / 6;
+    align-self: center;
+    justify-self: center;
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    font-size: 33px;
+    line-height: 40px;
+    white-space: nowrap;
+  }
+  .ell .slot { display: block; transform: translateY(-0.5px); }
+  .ell1 .slot { transform: translate(1px, -0.5px); }
+  .ell1 { width: 348px; height: 231px; border-radius: 50%; background: var(--c3-soft, #E8F1FB); border: 2.4px solid var(--c3, #2F6FB0); transform: translateY(8.5px); }
+  .ell2 { grid-area: 1 / 7 / 6 / 8; width: 182px; height: 232px; border-radius: 50%; background: var(--c4-soft, #F3EAF8); border: 2.4px solid var(--c4, #7A4FA0); transform: translateY(8.5px); }
+
+  .lw {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 21px;
+    line-height: 24.5px;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .lw1 { grid-area: 2 / 4 / 3 / 5; }
+  .lw1 .slot { display: block; transform: translate(-24px, 104.75px); }
+  .lw2 { grid-area: 4 / 4 / 5 / 5; }
+  .lw2 .slot { display: block; transform: translate(-24px, -90.75px); }
+  .slot .ln, .sl > .ln { display: block; white-space: nowrap; }
+
+  .wires { position: absolute; left: 0; top: 0; width: 1443px; height: 674px; pointer-events: none; z-index: 5; }
+
+  /* semantic palette bindings */
+  .py .boxy { color: var(--c1-ink, #7a4a00); }
+  .py .wbx { color: var(--c1-ink, #7a4a00); }
+  .py .hd1 { color: var(--c1-ink, #7a4a00); }
+  .py .lim { color: var(--c1-ink, #7a4a00); }
+  .pg .boxg { color: var(--c2-ink, #2f4f1f); }
+  .pg .tLSTM, .pg .tPred, .pg .tIn { color: var(--c2-ink, #2f4f1f); }
+  .pg .ibox { color: var(--c2-ink, #2f4f1f); }
+  .pg .circ { color: var(--c2-ink, #2f4f1f); }
+  .lw1 { color: var(--c3-ink, #1f4a7a); }
+  .lw2 { color: var(--c4-ink, #4f2f6f); }
+  .ell1 { color: var(--c3-ink, #1f4a7a); }
+  .ell2 { color: var(--c4-ink, #4f2f6f); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00233" data-source-fig="fig_00233" data-width="1443" data-height="674" data-category="flowchart">
+
+  <!-- ============ 左上黄色面板：优化目标一 ============ -->
+  <div class="panel py">
+    <div class="fill"></div>
+    <div class="gy">
+      <div class="boxy boxA" data-slot="s01"><span class="slot" spellcheck="false"><span class="ln">C点到D点</span><span class="ln">道路长度</span></span></div>
+      <div class="boxy boxB" data-slot="s02"><span class="slot" spellcheck="false"><span class="ln">监控器的</span><span class="ln">识别范围</span></span></div>
+      <div class="boxy boxC" data-slot="s03"><span class="slot" spellcheck="false"><span class="ln">监控</span><span class="ln">器数</span><span class="ln">量范</span><span class="ln">围</span></span></div>
+
+      <div class="hd1" data-slot="s04"><span class="slot" spellcheck="false">优化目标一</span></div>
+      <div class="wbx wb1" data-slot="s05"><span class="slot" spellcheck="false">降低成本</span></div>
+      <div class="cut" data-slot="s06"><span class="slot" spellcheck="false"><span class="ln">减</span><span class="ln">少</span></span></div>
+      <div class="wbx wb2" data-slot="s07"><span class="slot" spellcheck="false">监控点的数量</span></div>
+      <div class="lim" data-slot="s08"><span class="slot" spellcheck="false"><span class="ln">限</span><span class="ln">制</span></span></div>
+    </div>
+  </div>
+
+  <!-- ============ 左下绿色面板：优化目标二 ============ -->
+  <div class="panel pg">
+    <div class="fill"></div>
+    <div class="gg">
+      <div class="boxg boxE" data-slot="s12"><span class="slot" spellcheck="false"><span class="ln">检测点</span><span class="ln">3历史</span><span class="ln">交通流</span><span class="ln">参数</span></span></div>
+      <div class="tLSTM" data-slot="s09"><span class="slot" spellcheck="false">LSTM</span></div>
+      <div class="tPred" data-slot="s10"><span class="slot" spellcheck="false">预测</span></div>
+      <div class="boxg boxF" data-slot="s13"><span class="slot" spellcheck="false"><span class="ln">待选监</span><span class="ln">控点处</span><span class="ln">的交通</span><span class="ln">流参数</span></span></div>
+      <div class="tIn" data-slot="s11"><span class="slot" spellcheck="false">输入</span></div>
+
+      <div class="wpanel">
+        <div class="ibox" data-slot="s14"><span class="slot" spellcheck="false"><span class="ln">优化目标二</span><span class="ln">提高应急车道启用</span><span class="ln">科学性</span></span></div>
+        <div class="circ c1" data-slot="s15"><span class="slot" spellcheck="false"><span class="ln">车辆</span><span class="ln">密度</span></span></div>
+        <div class="circ c2" data-slot="s16"><span class="slot" spellcheck="false"><span class="ln">交通</span><span class="ln">流量</span></span></div>
+        <div class="circ c3" data-slot="s17"><span class="slot" spellcheck="false"><span class="ln">平均</span><span class="ln">速度</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 右侧：线性加权 + 两个椭圆 ============ -->
+  <div class="lw lw1" data-slot="s18"><span class="slot" spellcheck="false"><span class="ln">线</span><span class="ln">性</span><span class="ln">加</span><span class="ln">权</span></span></div>
+  <div class="lw lw2" data-slot="s19"><span class="slot" spellcheck="false"><span class="ln">线</span><span class="ln">性</span><span class="ln">加</span><span class="ln">权</span></span></div>
+  <div class="ell ell1" data-slot="s20"><span class="slot" spellcheck="false"><span class="ln">基于遗传算法的视</span><span class="ln">频监控点优化</span></span></div>
+  <div class="ell ell2" data-slot="s21"><span class="slot" spellcheck="false"><span class="ln">最优监控</span><span class="ln">点布局</span></span></div>
+
+  <!-- ============ 全画布 SVG 线层 ============ -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1443 674" xmlns="http://www.w3.org/2000/svg">
+    <!-- 两个大面板外框 -->
+    <rect x="11.5" y="11.1" width="679.5" height="305.9" rx="5" fill="none" stroke="var(--c1, #FDC000)" stroke-width="3.2"/>
+    <rect x="12.1" y="356.6" width="679" height="305.6" rx="5" fill="none" stroke="var(--c2, #528135)" stroke-width="2"/>
+
+    <!-- 优化目标一：黄色虚线框 -->
+    <rect x="423.5" y="37.5" width="233" height="253" rx="20" fill="none" stroke="var(--c1, #FDC000)" stroke-width="4" stroke-dasharray="26 11" stroke-dashoffset="23.5"/>
+
+    <!-- 加号 -->
+    <g fill="var(--c1, #FFD964)">
+      <rect x="87.75" y="154.3" width="34" height="10"/>
+      <rect x="99.75" y="142.3" width="10" height="34"/>
+    </g>
+
+    <!-- 橙色连接线（var(--c1, #EC7C30)） -->
+    <g fill="none" stroke="var(--c1, #EC7C30)" stroke-width="3.4" stroke-linejoin="miter" stroke-linecap="butt">
+      <path d="M160 94.5 H187 V221.5 H160"/>
+      <path d="M187 158.5 H208"/>
+      <path d="M303.5 158.5 H351.5 V239.5 H422"/>
+    </g>
+    <g fill="var(--c1, #EC7C30)">
+      <polygon points="204.5,150.5 204.5,166.5 222,158.5"/>
+      <polygon points="420,232 420,247.5 437.5,239.75"/>
+    </g>
+
+    <!-- 绿色箭头与三叉树（var(--c2, #6FAC46)） -->
+    <g fill="none" stroke="var(--c2, #6FAC46)" stroke-width="2.8" stroke-linecap="butt">
+      <line x1="138" y1="508.5" x2="242" y2="508.5"/>
+      <line x1="348" y1="509.2" x2="408" y2="509.2"/>
+    </g>
+    <g fill="var(--c2, #6FAC46)">
+      <polygon points="240,500.5 240,515.5 252.5,508"/>
+      <polygon points="407,501.5 407,516.5 421.5,509"/>
+      <!-- 树干与横梁 -->
+      <rect x="536" y="480" width="4.6" height="20.5"/>
+      <rect x="462.5" y="499.2" width="154" height="4.2"/>
+      <rect x="462.5" y="503" width="4" height="6"/>
+      <rect x="536" y="503" width="4" height="6"/>
+      <rect x="612.5" y="503" width="4" height="6"/>
+      <!-- 三个箭头 -->
+      <polygon points="456.5,508.5 472.5,508.5 464.5,522.5"/>
+      <polygon points="530,508.5 546,508.5 538,522.5"/>
+      <polygon points="606.5,508.5 622.5,508.5 614.5,522.5"/>
+    </g>
+
+    <!-- 双 V 形向下箭头（降低成本 -> 监控点的数量） -->
+    <g fill="none" stroke="var(--c1, #FDC000)" stroke-width="5.6" stroke-linejoin="miter" stroke-linecap="butt">
+      <path d="M513 170.2 L539.5 180.3 L566 170.2"/>
+      <path d="M513 186.2 L539.5 196.4 L566 186.2"/>
+    </g>
+
+    <!-- 黑色汇合线与箭头（#141414） -->
+    <g fill="none" stroke="var(--c3, #2F6FB0)" stroke-width="2" stroke-linejoin="miter" stroke-linecap="butt">
+      <path d="M656 164.5 H729 V509.5 H655"/>
+      <line x1="729" y1="345.6" x2="833" y2="345.6" stroke-width="2.1"/>
+      <line x1="1195" y1="345.6" x2="1236" y2="345.6" stroke-width="2.1"/>
+    </g>
+    <g fill="var(--c3, #2F6FB0)">
+      <polygon points="832,337.5 832,353.5 846,345.5"/>
+      <polygon points="1235,338 1235,353 1247.5,345.5"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

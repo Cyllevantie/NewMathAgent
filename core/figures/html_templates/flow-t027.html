@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+    --c2: #0f766e;
+    --c2-tint: #d4eeea;
+    --c2-soft: #eff8f7;
+    --c2-ink: #0a4d48;
+    --c3: #b45309;
+    --c3-tint: #fbe8d2;
+    --c3-soft: #fdf5ec;
+    --c3-ink: #78360a;
+    --c4: #7c3aed;
+    --c4-tint: #e9e0fb;
+    --c4-soft: #f6f2fd;
+    --c4-ink: #522598;
+  }
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+  .fig {
+    width: 720px;
+    height: 300px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig * { box-sizing: border-box; }
+
+  /* ===== Header row ===== */
+  .hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 22px;
+    flex: 0 0 auto;
+  }
+  .hdr-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: var(--c1-ink, #122d47);
+  }
+  .hdr-title span { color: var(--ink-muted, #64748b); font-weight: 400; margin-left: 6px; font-size: 10.5px; }
+  .hdr-chip {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    color: var(--c1, #1e4e79);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  /* ===== Main body: grid 3 col ===== */
+  .body {
+    flex: 1 1 auto;
+    display: flex;
+    gap: 8px;
+    min-height: 0;
+  }
+  .panel {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 6px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .panel-chat {
+    flex: 4 1 0;
+    border-color: var(--c1-tint, #dbe8f4);
+    background: var(--c1-soft, #f0f5fa);
+    padding: 4px 6px;
+  }
+  .panel-eq {
+    flex: 3 1 0;
+    border-color: var(--c2-tint, #d4eeea);
+    background: var(--c2-soft, #eff8f7);
+    justify-content: space-between;
+  }
+  .panel-bar {
+    flex: 3.2 1 0;
+    border-color: var(--c3-tint, #fbe8d2);
+    background: var(--c3-soft, #fdf5ec);
+    justify-content: space-between;
+  }
+
+  .panel-tag {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    color: var(--ink-muted, #64748b);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .tag-dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    display: inline-block;
+  }
+
+  /* ===== State graph SVG ===== */
+  .graph-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .graph-wrap svg { display: block; max-width: 100%; }
+
+  /* ===== Equation / legend stack ===== */
+  .eq-card {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c2-tint, #d4eeea);
+    border-radius: 5px;
+    padding: 5px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .eq-title {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--c2, #0f766e);
+    letter-spacing: 0.2px;
+  }
+  .formula {
+    font-family: 'Times New Roman', Times, serif;
+    font-size: 12px;
+    color: var(--c2-ink, #0a4d48);
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+  .formula i { font-style: italic; }
+  .sub {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.3;
+    font-family: 'Lexend', 'Microsoft YaHei', sans-serif;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    margin-top: 2px;
+  }
+  .legend b { color: var(--ink-primary, #1e293b); font-weight: 600; }
+
+  /* ===== Bar chart ===== */
+  .bar-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: stretch;
+  }
+  .bar-wrap svg { display: block; width: 100%; height: 100%; }
+  .bar-note {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    text-align: right;
+    margin-top: 1px;
+  }
+
+  /* ===== Footer ===== */
+  .ftr {
+    flex: 0 0 22px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 4px;
+  }
+  .ftr-text {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ftr-loop {
+    flex: 0 0 12px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .ftr-badge {
+    flex: 0 0 auto;
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--c4, #7c3aed);
+    background: var(--c4-soft, #f6f2fd);
+    border: 0.9px solid var(--c4-tint, #e9e0fb);
+    border-radius: 999px;
+    padding: 1px 7px;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ===== Header ===== -->
+  <div class="hdr">
+    <div class="hdr-title" data-edit="card">多级韧性供应链中断恢复与应急补货<span>状态转移 · 马尔可夫链</span></div>
+    <div class="hdr-chip" data-edit="badge">五态链 · 一步转移</div>
+  </div>
+
+  <!-- ===== Body ===== -->
+  <div class="body">
+
+    <!-- LEFT: state transition graph -->
+    <div class="panel panel-chat" data-edit="illustration">
+      <div class="panel-tag"><span class="tag-dot" style="background:var(--c1,#1e4e79)"></span>状态空间与转移强度</div>
+      <div class="graph-wrap">
+        <svg viewBox="0 0 292 168" width="284" height="156" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="mk1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M 0 1.4 L 9.6 5 L 0 8.6 z" fill="var(--wire-stroke, #475569)"/>
+            </marker>
+            <marker id="mk2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M 0 1.4 L 9.6 5 L 0 8.6 z" fill="var(--c1, #1e4e79)"/>
+            </marker>
+            <marker id="mk3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M 0 1.4 L 9.6 5 L 0 8.6 z" fill="var(--c3, #b45309)"/>
+            </marker>
+          </defs>
+
+          <!-- S1 normal -->
+          <circle cx="46" cy="58" r="24" fill="var(--canvas-bg,#fff)" stroke="var(--c1,#1e4e79)" stroke-width="1.4"/>
+          <text x="46" y="55" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--c1-ink,#122d47)">通畅</text>
+          <text x="46" y="68" text-anchor="middle" font-size="8.5" fill="var(--ink-muted,#64748b)">S₁</text>
+
+          <!-- S2 strained -->
+          <circle cx="146" cy="58" r="24" fill="var(--canvas-bg,#fff)" stroke="var(--c2,#0f766e)" stroke-width="1.4"/>
+          <text x="146" y="55" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--c2-ink,#0a4d48)">受扰</text>
+          <text x="146" y="68" text-anchor="middle" font-size="8.5" fill="var(--ink-muted,#64748b)">S₂</text>
+
+          <!-- S3 disruption -->
+          <circle cx="246" cy="58" r="24" fill="var(--canvas-bg,#fff)" stroke="var(--c3,#b45309)" stroke-width="1.8"/>
+          <text x="246" y="55" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--c3-ink,#78360a)">中断</text>
+          <text x="246" y="68" text-anchor="middle" font-size="8.5" fill="var(--ink-muted,#64748b)">S₃</text>
+
+          <!-- S4 emergency replenish -->
+          <circle cx="146" cy="124" r="24" fill="var(--canvas-bg,#fff)" stroke="var(--c4,#7c3aed)" stroke-width="1.4"/>
+          <text x="146" y="121" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--c4-ink,#522598)">应急补货</text>
+          <text x="146" y="133" text-anchor="middle" font-size="8.5" fill="var(--ink-muted,#64748b)">S₄</text>
+
+          <!-- Self loops -->
+          <path d="M 38 36 C 33 18, 58 18, 54 35" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1" marker-end="url(#mk1)"/>
+          <text x="46" y="14" text-anchor="middle" font-size="8.5" fill="var(--ink-muted,#64748b)">0.78</text>
+
+          <path d="M 138 36 C 133 18, 158 18, 154 35" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1" marker-end="url(#mk1)"/>
+          <text x="146" y="14" text-anchor="middle" font-size="8.5" fill="var(--ink-muted,#64748b)">0.52</text>
+
+          <path d="M 238 36 C 233 18, 258 18, 254 35" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1" marker-end="url(#mk1)"/>
+          <text x="246" y="14" text-anchor="middle" font-size="8.5" fill="var(--ink-muted,#64748b)">0.30</text>
+
+          <path d="M 122 142 C 116 158, 176 158, 170 142" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1" marker-end="url(#mk1)"/>
+          <text x="146" y="160" text-anchor="middle" font-size="8.5" fill="var(--ink-muted,#64748b)">0.41</text>
+
+          <!-- S1 -> S2 -->
+          <path d="M 70 52 C 86 44, 106 44, 122 52" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1" marker-end="url(#mk1)"/>
+          <text x="96" y="42" text-anchor="middle" font-size="8.5" fill="var(--ink-primary,#1e293b)">0.18</text>
+
+          <!-- S2 -> S1 -->
+          <path d="M 122 66 C 106 74, 86 74, 70 66" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1" marker-end="url(#mk1)"/>
+          <text x="96" y="82" text-anchor="middle" font-size="8.5" fill="var(--ink-primary,#1e293b)">0.44</text>
+
+          <!-- S2 -> S3 -->
+          <path d="M 170 52 C 186 44, 206 44, 222 52" fill="none" stroke="var(--c3,#b45309)" stroke-width="1" marker-end="url(#mk3)"/>
+          <text x="196" y="42" text-anchor="middle" font-size="8.5" fill="var(--c3-ink,#78360a)">0.04</text>
+
+          <!-- S3 -> S2 -->
+          <path d="M 222 66 C 206 74, 186 74, 170 66" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1" marker-end="url(#mk1)"/>
+          <text x="196" y="82" text-anchor="middle" font-size="8.5" fill="var(--ink-primary,#1e293b)">0.25</text>
+
+          <!-- S3 -> S4 (emergency replenish) -->
+          <path d="M 236 80 C 226 100, 196 112, 172 118" fill="none" stroke="var(--c4,#7c3aed)" stroke-width="1.1" marker-end="url(#mk1)"/>
+          <text x="226" y="106" text-anchor="middle" font-size="8.5" fill="var(--c4-ink,#522598)">0.35</text>
+
+          <!-- S4 -> S1 (recovered) -->
+          <path d="M 122 118 C 92 104, 62 86, 46 82" fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.1" marker-end="url(#mk2)"/>
+          <text x="82" y="108" text-anchor="middle" font-size="8.5" fill="var(--c1-ink,#122d47)">0.09</text>
+
+          <!-- S4 -> S2 -->
+          <path d="M 146 100 C 146 88, 146 82, 146 82" fill="none" stroke="var(--c2,#0f766e)" stroke-width="1.1" marker-end="url(#mk2)" opacity="0.55"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- MIDDLE: equations / transition matrix -->
+    <div class="panel panel-eq">
+      <div class="panel-tag"><span class="tag-dot" style="background:var(--c2,#0f766e)"></span>转移矩阵与稳态方程</div>
+
+      <div class="eq-card" data-edit="formula">
+        <div class="eq-title">一步转移矩阵 P</div>
+        <div class="formula">
+          <i>P</i> = [ <i>p<sub>ij</sub></i> ]<sub>4×4</sub> , &nbsp; ∑<sub><i>j</i></sub> <i>p<sub>ij</sub></i> = 1
+        </div>
+        <div class="formula">
+          <i>p</i><sub>34</sub> = <i>p</i><sub>32</sub> = …
+        </div>
+      </div>
+
+      <div class="eq-card" data-edit="formula">
+        <div class="eq-title">稳态分布 π</div>
+        <div class="formula">
+          <i>πP</i> = <i>π</i> , &nbsp; ‖<i>π</i>‖<sub>1</sub> = 1
+        </div>
+        <div class="sub">应急补货概率 <b>π<sub>4</sub></b> 反映供应链韧性水平</div>
+      </div>
+
+      <div class="legend">
+        <span><b>•</b> S₁ 通畅</span>
+        <span><b>•</b> S₂ 受扰</span>
+        <span><b>•</b> S₃ 中断</span>
+        <span><b>•</b> S₄ 应急补货</span>
+      </div>
+    </div>
+
+    <!-- RIGHT: stationary distribution bars -->
+    <div class="panel panel-bar">
+      <div class="panel-tag"><span class="tag-dot" style="background:var(--c3,#b45309)"></span>稳态占用概率</div>
+
+      <div class="bar-wrap" data-edit="illustration">
+        <svg viewBox="0 0 134 118" width="134" height="118" xmlns="http://www.w3.org/2000/svg">
+          <!-- baseline -->
+          <line x1="8" y1="100" x2="128" y2="100" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+          <!-- gridlines -->
+          <line x1="8" y1="68" x2="128" y2="68" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.6" stroke-dasharray="2 2"/>
+          <line x1="8" y1="36" x2="128" y2="36" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.6" stroke-dasharray="2 2"/>
+
+          <!-- S1 -->
+          <rect x="14" y="26" width="18" height="74" rx="2" fill="var(--c1,#1e4e79)"/>
+          <text x="23" y="112" text-anchor="middle" font-size="8" fill="var(--ink-muted,#64748b)">S₁</text>
+          <text x="23" y="22" text-anchor="middle" font-size="8" font-weight="700" fill="var(--c1-ink,#122d47)">0.51</text>
+
+          <!-- S2 -->
+          <rect x="41" y="52" width="18" height="48" rx="2" fill="var(--c2,#0f766e)"/>
+          <text x="50" y="112" text-anchor="middle" font-size="8" fill="var(--ink-muted,#64748b)">S₂</text>
+          <text x="50" y="48" text-anchor="middle" font-size="8" font-weight="700" fill="var(--c2-ink,#0a4d48)">0.33</text>
+
+          <!-- S3 -->
+          <rect x="68" y="76" width="18" height="24" rx="2" fill="var(--c3,#b45309)"/>
+          <text x="77" y="112" text-anchor="middle" font-size="8" fill="var(--ink-muted,#64748b)">S₃</text>
+          <text x="77" y="72" text-anchor="middle" font-size="8" font-weight="700" fill="var(--c3-ink,#78360a)">0.08</text>
+
+          <!-- S4 -->
+          <rect x="95" y="60" width="18" height="40" rx="2" fill="var(--c4,#7c3aed)"/>
+          <text x="104" y="112" text-anchor="middle" font-size="8" fill="var(--ink-muted,#64748b)">S₄</text>
+          <text x="104" y="56" text-anchor="middle" font-size="8" font-weight="700" fill="var(--c4-ink,#522598)">0.08</text>
+        </svg>
+      </div>
+      <div class="bar-note">每 15 min 一步 · 概率示意</div>
+    </div>
+
+  </div>
+
+  <!-- ===== Footer ===== -->
+  <div class="ftr">
+    <div class="ftr-badge" data-edit="badge">韧性指标</div>
+    <div class="ftr-text">应急补货态 S₄ 的稳态概率 π₄ 越高，代表多级供应链自愈与补货响应能力越强</div>
+    <div class="ftr-loop">
+      <svg viewBox="0 0 12 12" width="10" height="10"><path d="M 2 6 A 4 4 0 1 1 5 9.7" fill="none" stroke="var(--c4,#7c3aed)" stroke-width="1.2" stroke-linecap="round"/></svg>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

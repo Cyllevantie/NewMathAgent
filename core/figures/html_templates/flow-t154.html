@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>城市共享出行时空需求预测与动态定价 · 遗传算法求解流程</title>
+<style>
+  :root{
+    --canvas-bg:#ffffff;
+    --ink-primary:#1e293b;
+    --ink-muted:#64748b;
+    --wire-stroke:#475569;
+    --grid-line:#e2e8f0;
+    --c1:#1e4e79;
+    --c1-tint:#dbe8f4;
+    --c1-soft:#f0f5fa;
+    --c1-ink:#122d47;
+    --c2:#0f766e;
+    --c2-tint:#d7ece9;
+    --c2-soft:#eff8f6;
+    --c2-ink:#08403c;
+    --c3:#b45309;
+    --c3-tint:#f7e7d2;
+    --c3-soft:#fdf5ec;
+    --c3-ink:#6d3208;
+    --c4:#7c3aed;
+    --c4-tint:#e9e0fb;
+    --c4-soft:#f5f0fd;
+    --c4-ink:#4a1f91;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--canvas-bg,#ffffff);}
+  body{
+    display:flex;justify-content:center;align-items:flex-start;
+    font-family:'Lexend','Microsoft YaHei','PingFang SC',sans-serif;
+    color:var(--ink-primary,#1e293b);
+  }
+  .fig{
+    width:720px;height:551px;position:relative;overflow:hidden;
+    box-sizing:border-box;background:var(--canvas-bg,#ffffff);
+    padding:12px;display:flex;flex-direction:column;gap:8px;
+  }
+  .topbar{
+    display:flex;align-items:baseline;justify-content:space-between;
+    border-bottom:0.9px solid var(--grid-line,#e2e8f0);
+    padding-bottom:5px;flex:0 0 auto;
+  }
+  .topbar h1{
+    margin:0;font-size:13px;font-weight:600;letter-spacing:.2px;
+    color:var(--ink-primary,#1e293b);
+  }
+  .topbar .sub{
+    font-size:10.5px;color:var(--ink-muted,#64748b);letter-spacing:.2px;
+  }
+  .topbar .sub i{font-family:Georgia,'Times New Roman',serif;}
+
+  .stage{
+    flex:1 1 auto;display:flex;gap:8px;min-height:0;
+  }
+  /* ---------- left pipeline ---------- */
+  .pipeline{
+    flex:0 0 318px;display:flex;flex-direction:column;gap:6px;min-height:0;
+  }
+  .rail{
+    flex:1 1 auto;display:flex;flex-direction:column;gap:0;min-height:0;
+  }
+  .card{
+    border:0.9px solid var(--c1-tint,#dbe8f4);
+    border-left:3px solid var(--c1,#1e4e79);
+    background:var(--c1-soft,#f0f5fa);
+    border-radius:4px;
+    padding:5px 8px;
+    display:flex;flex-direction:column;gap:2px;
+    min-height:0;
+  }
+  .card.gen{
+    border-left-color:var(--c2,#0f766e);
+    border-color:var(--c2-tint,#d7ece9);
+    background:var(--c2-soft,#eff8f6);
+  }
+  .card.hot{
+    border-left-color:var(--c3,#b45309);
+    border-color:var(--c3-tint,#f7e7d2);
+    background:var(--c3-soft,#fdf5ec);
+  }
+  .card.done{
+    border-left-color:var(--c4,#7c3aed);
+    border-color:var(--c4-tint,#e9e0fb);
+    background:var(--c4-soft,#f5f0fd);
+  }
+  .card .hd{
+    display:flex;align-items:center;gap:5px;
+  }
+  .card .idx{
+    font-size:9.5px;font-weight:700;letter-spacing:.3px;
+    color:var(--c1,#1e4e79);
+    background:var(--c1-tint,#dbe8f4);
+    border-radius:3px;padding:1px 4px;line-height:1.25;
+  }
+  .card.gen .idx{color:var(--c2,#0f766e);background:var(--c2-tint,#d7ece9);}
+  .card.hot .idx{color:var(--c3,#b45309);background:var(--c3-tint,#f7e7d2);}
+  .card.done .idx{color:var(--c4,#7c3aed);background:var(--c4-tint,#e9e0fb);}
+  .card .ttl{font-size:11.5px;font-weight:600;color:var(--ink-primary,#1e293b);}
+  .card .desc{font-size:10px;color:var(--ink-muted,#64748b);line-height:1.35;}
+  .card .desc i{font-family:Georgia,'Times New Roman',serif;font-style:italic;}
+
+  .arrow-v{
+    height:14px;display:flex;align-items:center;justify-content:center;flex:0 0 14px;
+  }
+  .arrow-v svg{display:block;}
+  .arrow-h{
+    flex:0 0 26px;display:flex;align-items:center;justify-content:center;
+  }
+  .looprow{
+    flex:0 0 26px;display:flex;align-items:center;gap:6px;
+    border-top:0.9px dashed var(--grid-line,#e2e8f0);
+    padding-top:4px;margin-top:2px;
+  }
+  .looprow svg{display:block;flex:0 0 auto;}
+  .looprow .lb{font-size:9.5px;color:var(--ink-muted,#64748b);letter-spacing:.2px;}
+  .looprow .lb i{font-family:Georgia,'Times New Roman',serif;font-style:italic;}
+
+  /* ---------- right panel ---------- */
+  .side{
+    flex:1 1 auto;display:flex;flex-direction:column;gap:6px;min-height:0;
+  }
+  .panel{
+    border:0.9px solid var(--grid-line,#e2e8f0);
+    border-radius:4px;background:var(--canvas-bg,#ffffff);
+    padding:6px 8px;display:flex;flex-direction:column;gap:4px;
+    min-height:0;
+  }
+  .panel .phd{
+    display:flex;align-items:center;gap:5px;
+    border-bottom:0.9px dashed var(--grid-line,#e2e8f0);
+    padding-bottom:3px;
+  }
+  .panel .phd .dot{
+    width:6px;height:6px;border-radius:50%;background:var(--c1,#1e4e79);flex:0 0 6px;
+  }
+  .panel .phd .t{font-size:10.5px;font-weight:600;color:var(--ink-primary,#1e293b);}
+  .panel .phd .t2{font-size:9.5px;color:var(--ink-muted,#64748b);margin-left:auto;font-family:Georgia,'Times New Roman',serif;font-style:italic;}
+
+  .formula-chip{
+    font-size:10px;line-height:1.4;color:var(--c1-ink,#122d47);
+    background:var(--c1-soft,#f0f5fa);
+    border-left:2px solid var(--c1,#1e4e79);
+    border-radius:3px;padding:3px 6px;
+  }
+  .formula-chip i{font-family:Georgia,'Times New Roman',serif;font-style:italic;}
+
+  .badge{
+    display:inline-block;font-size:9px;letter-spacing:.2px;
+    padding:1px 5px;border-radius:8px;
+    background:var(--c2-tint,#d7ece9);color:var(--c2-ink,#08403c);font-weight:600;
+  }
+  .badge.b3{background:var(--c3-tint,#f7e7d2);color:var(--c3-ink,#6d3208);}
+  .badge.b4{background:var(--c4-tint,#e9e0fb);color:var(--c4-ink,#4a1f91);}
+
+  .flexrow{display:flex;align-items:center;gap:6px;}
+  .mini{font-size:9.5px;color:var(--ink-muted,#64748b);line-height:1.35;}
+  .mini i{font-family:Georgia,'Times New Roman',serif;font-style:italic;}
+
+  .footnote{
+    flex:0 0 auto;border-top:0.9px solid var(--grid-line,#e2e8f0);
+    padding-top:4px;display:flex;align-items:center;justify-content:space-between;
+  }
+  .footnote .c{font-size:10px;color:var(--ink-muted,#64748b);font-family:Georgia,'Times New Roman',serif;letter-spacing:.2px;}
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ TOP BAR ============ -->
+  <div class="topbar">
+    <h1>城市共享出行时空需求预测与动态定价 · 遗传算法求解架构</h1>
+    <div class="sub">编码 — 选择 — 交叉 — 变异 &nbsp;|&nbsp; <i>GA</i> Framework</div>
+  </div>
+
+  <!-- ============ STAGE ============ -->
+  <div class="stage">
+
+    <!-- ---------- LEFT : PIPELINE ---------- -->
+    <div class="pipeline">
+      <div class="rail">
+
+        <!-- 01 编码 -->
+        <div class="card" data-edit="card">
+          <div class="hd">
+            <span class="idx" data-edit="badge">01</span>
+            <span class="ttl">实数基因编码</span>
+          </div>
+          <div class="desc">
+            时空分片 × 价格档位双链，<i>L</i> = 24 位
+          </div>
+        </div>
+
+        <div class="arrow-v">
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+            <path d="M12 2 L12 18 M6 12.5 L12 20 L18 12.5"
+                  fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.4"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <!-- 02 初始化 -->
+        <div class="card gen" data-edit="card">
+          <div class="hd">
+            <span class="idx" data-edit="badge">02</span>
+            <span class="ttl">初始种群生成</span>
+          </div>
+          <div class="desc">
+            拉丁超立方抽样，<i>N</i> = 60，<i>g</i> = 0
+          </div>
+        </div>
+
+        <div class="arrow-v">
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+            <path d="M12 2 L12 18 M6 12.5 L12 20 L18 12.5"
+                  fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.4"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <!-- 03 适应度 -->
+        <div class="card gen" data-edit="card">
+          <div class="hd">
+            <span class="idx" data-edit="badge">03</span>
+            <span class="ttl">适应度评估</span>
+          </div>
+          <div class="desc">
+            需求预测残差 + 平台收益联合目标
+          </div>
+          <div class="formula-chip" data-edit="formula">
+            <i>F</i>(<i>x</i>) = &minus;&alpha;<i>L</i><sub>MAPE</sub> + &beta;<i>R</i><sub>net</sub>
+          </div>
+        </div>
+
+        <div class="arrow-v">
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+            <path d="M12 2 L12 18 M6 12.5 L12 20 L18 12.5"
+                  fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.4"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <!-- 04 选择 -->
+        <div class="card hot" data-edit="card">
+          <div class="hd">
+            <span class="idx" data-edit="badge">04</span>
+            <span class="ttl">锦标赛选择</span>
+          </div>
+          <div class="desc">
+            规模 3，精英保留 2%，<i>p</i><sub>s</sub> = 0.70
+          </div>
+        </div>
+
+        <div class="arrow-v">
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+            <path d="M12 2 L12 18 M6 12.5 L12 20 L18 12.5"
+                  fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.4"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <!-- 05 交叉 -->
+        <div class="card hot" data-edit="card">
+          <div class="hd">
+            <span class="idx" data-edit="badge">05</span>
+            <span class="ttl">自适应交叉</span>
+          </div>
+          <div class="desc">
+            时空分片两点交叉，<i>p</i><sub>c</sub> = 0.85
+          </div>
+        </div>
+
+        <div class="arrow-v">
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+            <path d="M12 2 L12 18 M6 12.5 L12 20 L18 12.5"
+                  fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.4"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <!-- 06 变异 -->
+        <div class="card hot" data-edit="card">
+          <div class="hd">
+            <span class="idx" data-edit="badge">06</span>
+            <span class="ttl">高斯扰动变异</span>
+          </div>
+          <div class="desc">
+            价格位点 <i>p</i><sub>m</sub> = 0.02，&sigma; 递减
+          </div>
+        </div>
+
+        <div class="arrow-v">
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+            <path d="M12 2 L12 18 M6 12.5 L12 20 L18 12.5"
+                  fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.4"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <!-- 07 终止判断 -->
+        <div class="card done" data-edit="card">
+          <div class="hd">
+            <span class="idx" data-edit="badge">07</span>
+            <span class="ttl">终止判定</span>
+          </div>
+          <div class="desc">
+            <i>g</i> &ge; 150 或适应度增益 &lt; 10<sup>&minus;4</sup>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 反馈行 -->
+      <div class="looprow">
+        <svg viewBox="0 0 40 16" width="40" height="16" aria-hidden="true">
+          <path d="M36 3 H10 Q4 3 4 8 Q4 13 10 13 H34"
+                fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.1"
+                stroke-dasharray="3 2" stroke-linecap="round"/>
+          <path d="M30 9.5 L35 13 L30 16.5"
+                fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.1"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="lb" data-edit="badge">
+          否 &nbsp;→&nbsp; <i>g</i> ← <i>g</i> + 1 &nbsp;·&nbsp; 回传适应度
+        </span>
+      </div>
+    </div>
+
+    <!-- ---------- ARROW BETWEEN COLUMNS ---------- -->
+    <div class="arrow-h">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path d="M3 12 H19 M13.5 6.5 L20 12 L13.5 17.5"
+              fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.5"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ---------- RIGHT : DETAILS ---------- -->
+    <div class="side">
+
+      <!-- Panel A : 编码示意 -->
+      <div class="panel" style="flex:0 0 auto;">
+        <div class="phd">
+          <span class="dot"></span>
+          <span class="t">① 染色体结构</span>
+          <span class="t2">chromosome</span>
+        </div>
+        <svg viewBox="0 0 168 34" width="168" height="34" data-edit="illustration" aria-hidden="true">
+          <!-- 时空分片标签 -->
+          <text x="0" y="9" font-size="7.5" fill="var(--ink-muted,#64748b)" font-family="Lexend, sans-serif">时段</text>
+          <text x="52" y="9" font-size="7.5" fill="var(--ink-muted,#64748b)" font-family="Lexend, sans-serif">区域</text>
+          <text x="104" y="9" font-size="7.5" fill="var(--ink-muted,#64748b)" font-family="Lexend, sans-serif">价格档</text>
+          <!-- 基因块 -->
+          <rect x="0" y="13" width="48" height="17" rx="2.5"
+                fill="var(--c1-soft,#f0f5fa)" stroke="var(--c1,#1e4e79)" stroke-width="0.9"/>
+          <rect x="52" y="13" width="48" height="17" rx="2.5"
+                fill="var(--c2-soft,#eff8f6)" stroke="var(--c2,#0f766e)" stroke-width="0.9"/>
+          <rect x="104" y="13" width="48" height="17" rx="2.5"
+                fill="var(--c3-soft,#fdf5ec)" stroke="var(--c3,#b45309)" stroke-width="0.9"/>
+          <!-- 基因内位点 -->
+          <g stroke="var(--grid-line,#e2e8f0)" stroke-width="0.6">
+            <line x1="12" y1="13" x2="12" y2="30"/>
+            <line x1="24" y1="13" x2="24" y2="30"/>
+            <line x1="36" y1="13" x2="36" y2="30"/>
+            <line x1="64" y1="13" x2="64" y2="30"/>
+            <line x1="76" y1="13" x2="76" y2="30"/>
+            <line x1="88" y1="13" x2="88" y2="30"/>
+            <line x1="116" y1="13" x2="116" y2="30"/>
+            <line x1="128" y1="13" x2="128" y2="30"/>
+            <line x1="140" y1="13" x2="140" y2="30"/>
+          </g>
+          <!-- 位点数值 -->
+          <g font-size="7.5" fill="var(--ink-primary,#1e293b)" font-family="Georgia, serif" text-anchor="middle" font-style="italic">
+            <text x="6" y="25">t1</text><text x="18" y="25">t2</text>
+            <text x="30" y="25">t3</text><text x="42" y="25">t4</text>
+            <text x="58" y="25">r1</text><text x="70" y="25">r2</text>
+            <text x="82" y="25">r3</text><text x="94" y="25">r4</text>
+            <text x="110" y="25">p1</text><text x="122" y="25">p2</text>
+            <text x="134" y="25">p3</text><text x="146" y="25">p4</text>
+          </g>
+        </svg>
+      </div>
+
+      <!-- Panel B : 适应度微曲线 -->
+      <div class="panel" style="flex:1 1 auto;">
+        <div class="phd">
+          <span class="dot" style="background:var(--c2,#0f766e)"></span>
+          <span class="t">② 适应度收敛追踪</span>
+          <span class="t2">fitness&nbsp;trace</span>
+        </div>
+        <svg viewBox="0 0 168 46" width="168" height="46" data-edit="illustration" aria-hidden="true">
+          <!-- 网格 -->
+          <g stroke="var(--grid-line,#e2e8f0)" stroke-width="0.6">
+            <line x1="14" y1="8"  x2="160" y2="8"/>
+            <line x1="14" y1="20" x2="160" y2="20"/>
+            <line x1="14" y1="32" x2="160" y2="32"/>
+            <line x1="14" y1="8"  x2="14"  y2="38"/>
+            <line x1="62" y1="8" x2="62"  y2="38"/>
+            <line x1="110" y1="8" x2="110" y2="38"/>
+            <line x1="160" y1="8" x2="160" y2="38"/>
+          </g>
+          <!-- 曲线 -->
+          <path d="M15 35 C30 28, 40 22, 55 18 S 80 13, 100 11 S 130 8.5, 158 8"
+                fill="none" stroke="var(--c2,#0f766e)" stroke-width="1.4" stroke-linecap="round"/>
+          <!-- 次曲线（对比随机初始化） -->
+          <path d="M15 36 C30 33, 45 30, 60 27 S 95 23, 120 21 S 145 20, 158 19.5"
+                fill="none" stroke="var(--c4,#7c3aed)" stroke-width="1" stroke-dasharray="3 2" stroke-linecap="round"/>
+          <!-- 轴标 -->
+          <text x="14" y="45" font-size="7" fill="var(--ink-muted,#64748b)" font-family="Georgia, serif" font-style="italic">0</text>
+          <text x="155" y="45" font-size="7" fill="var(--ink-muted,#64748b)" font-family="Georgia, serif" font-style="italic">g</text>
+          <!-- 图例 -->
+          <line x1="118" y1="4" x2="130" y2="4" stroke="var(--c2,#0f766e)" stroke-width="1.4"/>
+          <text x="133" y="6.5" font-size="6.5" fill="var(--ink-muted,#64748b)" font-family="Lexend, sans-serif">最优</text>
+          <line x1="118" y1="43" x2="130" y2="43" stroke="var(--c4,#7c3aed)" stroke-width="1" stroke-dasharray="3 2"/>
+          <text x="133" y="45.5" font-size="6.5" fill="var(--ink-muted,#64748b)" font-family="Lexend, sans-serif">均值</text>
+        </svg>
+      </div>
+
+      <!-- Panel C : 输出 -->
+      <div class="panel" style="flex:0 0 auto;">
+        <div class="phd">
+          <span class="dot" style="background:var(--c4,#7c3aed)"></span>
+          <span class="t">③ 最优解解码 · 动态定价输出</span>
+          <span class="badge b4" data-edit="badge">OUT</span>
+        </div>
+        <div class="flexrow">
+          <div class="formula-chip" data-edit="formula" style="border-left-color:var(--c4,#7c3aed);background:var(--c4-soft,#f5f0fd);color:var(--c4-ink,#4a1f91);">
+            <i>p</i><sup>*</sup>(<i>s</i>, <i>t</i>) = argmax <i>F</i>(<i>x</i>)
+          </div>
+          <div class="mini">
+            输出时空需求与价格曲线
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel D : 参数摘要 -->
+      <div class="panel" style="flex:0 0 auto;">
+        <div class="phd">
+          <span class="dot" style="background:var(--c3,#b45309)"></span>
+          <span class="t">④ 超参配置</span>
+        </div>
+        <div class="flexrow" style="flex-wrap:wrap;gap:4px;">
+          <span class="badge" data-edit="badge"><i>N</i> = 60</span>
+          <span class="badge b3" data-edit="badge"><i>p</i><sub>c</sub> = 0.85</span>
+          <span class="badge b3" data-edit="badge"><i>p</i><sub>m</sub> = 0.02</span>
+          <span class="badge" data-edit="badge">G<sub>max</sub> = 150</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============ FOOTNOTE ============ -->
+  <div class="footnote">
+    <span class="c">Fig. GA-1 &nbsp;|&nbsp; 时空需求预测 &amp; 动态定价求解流程</span>
+    <span class="c">encoding · selection · crossover · mutation</span>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Risk Level influence mind map</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 2740px;
+    height: 1650px;
+    display: grid;
+    grid-template-columns: 9px 282px 9px 281px 80px 63px 217px 2px 144px 65px 41px 7px 269px 4px 41px 68px 145px 1px 214px 62px 1px 168px 64px 96px 1px 113px 6px 59px 101px 115px 12px;
+    grid-template-rows: 9px 85px 32px 27px 83px 56px 27px 5px 70px 68px 78px 16px 37px 57px 6px 42px 8px 81px 63px 52px 2px 24px 60px 30px 1px 140px 28px 44px 33px 22px 53px 64px 26px 116px 11px 94px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: Arial, "Helvetica Neue", Helvetica, "Microsoft YaHei", sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .pill, .pillcut, .blue, .center {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+  .pill {
+    background: var(--c1-tint, #FEFABA);
+    border: 5px solid var(--c1, #33322d);
+    border-radius: 57px;
+    font-size: 37px;
+    font-weight: 700;
+    line-height: 44px;
+    color: var(--c1-ink, #2b2b2b);
+    white-space: nowrap;
+  }
+  .pillcut {
+    background: var(--c1-tint, #FEFABA);
+    border: 5px solid var(--c1, #33322d);
+    border-bottom: none;
+    border-radius: 57px 57px 0 0;
+    font-size: 37px;
+    font-weight: 700;
+    line-height: 44px;
+    color: var(--c1-ink, #2b2b2b);
+    white-space: nowrap;
+    align-items: flex-start;
+  }
+  .blue {
+    background: var(--c2, #3952A2);
+    border: 5px solid var(--c2-ink, #2f333e);
+    border-radius: 2px;
+    color: #ffffff;
+    font-size: 46px;
+    font-weight: 700;
+    line-height: 57px;
+    letter-spacing: 0;
+  }
+  .center {
+    background: var(--c3, #EE5F3B);
+    border: 6px solid var(--c3-ink, #303030);
+    border-radius: 50%;
+    color: #ffffff;
+    font-size: 54px;
+    font-weight: 700;
+    line-height: 68px;
+    letter-spacing: 0;
+    padding-bottom: 2px;
+  }
+  .ln { display: block; white-space: nowrap; }
+  .wires { position: absolute; left: 0; top: 0; width: 2740px; height: 1650px; pointer-events: none; }
+
+  /* semantic palette bindings */
+  .fig .pill { background: var(--c1-tint, #FEFABA); border-color: var(--c1, #33322d); color: var(--c1-ink, #2b2b2b); }
+.fig .blue { background: var(--c2, #3952A2); border-color: var(--c2-ink, #2f333e); color: #ffffff; }
+.fig .center { background: var(--c3, #EE5F3B); border-color: var(--c3-ink, #303030); color: #ffffff; }
+.fig [data-slot="s06"], .fig [data-slot="s07"], .fig [data-slot="s08"], .fig [data-slot="s09"], .fig [data-slot="s10"], .fig [data-slot="s11"] { background: var(--c1-tint, #FEFABA); border-color: var(--c1, #33322d); color: var(--c1-ink, #2b2b2b); }
+.fig [data-slot="s12"], .fig [data-slot="s13"], .fig [data-slot="s14"], .fig [data-slot="s15"], .fig [data-slot="s16"] { background: var(--c4-tint, #E8F1FB); border-color: var(--c4, #2F6DB5); color: var(--c4-ink, #1E3A5F); }
+.fig [data-slot="s17"], .fig [data-slot="s18"], .fig [data-slot="s19"], .fig [data-slot="s20"] { background: var(--c3-tint, #FDE8E1); border-color: var(--c3, #EE5F3B); color: var(--c3-ink, #7A2E1A); }
+
+.fig svg.wires g { stroke: var(--c2, #3952A2); }
+.fig svg.wires polygon { fill: var(--c2, #3952A2); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00112" data-source-fig="fig_00112" data-width="2740" data-height="1650" data-category="flowchart">
+  <div class="center" style="grid-area: 15 / 13 / 22 / 14;" data-slot="s01"><span class="slot" spellcheck="false"><span class="ln" style="transform:translateX(-8px);">Risk</span><span class="ln">Level</span></span></div>
+  <div class="blue" style="grid-area: 7 / 11 / 12 / 16; padding-top: 2px;" data-slot="s02"><span class="slot" spellcheck="false"><span class="ln" style="transform:translateX(-6px);">Risk level for</span><span class="ln" style="transform:translateX(-6px);">energy</span><span class="ln">consumption</span></span></div>
+  <div class="blue" style="grid-area: 16 / 7 / 21 / 10; padding-top: 2px;" data-slot="s03"><span class="slot" spellcheck="false"><span class="ln" style="transform:translateX(-6px);">Risk level for</span><span class="ln">vegetation</span></span></div>
+  <div class="blue" style="grid-area: 16 / 17 / 21 / 20; padding-top: 2px;" data-slot="s04"><span class="slot" spellcheck="false"><span class="ln" style="transform:translateX(-6px);">Risk level for</span><span class="ln">humans</span></span></div>
+  <div class="blue" style="grid-area: 26 / 11 / 30 / 16; padding-top: 2px;" data-slot="s05"><span class="slot" spellcheck="false"><span class="ln" style="transform:translateX(-6px);">Risk level for</span><span class="ln">wildlife</span></span></div>
+  <div class="pill" style="grid-area: 2 / 12 / 5 / 15; padding-top: 5px;" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false"><span class="ln" style="transform:translateX(2px);">Radience</span></span></div>
+  <div class="pill" style="grid-area: 4 / 6 / 9 / 9; padding-top: 8px;" data-slot="s07" data-edit="card"><span class="slot" spellcheck="false"><span class="ln" style="transform:translateX(-5px);">Energy</span><span class="ln" style="transform:translateX(-1px);">efficiency</span></span></div>
+  <div class="pill" style="grid-area: 4 / 19 / 9 / 21; padding-top: 6px;" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false"><span class="ln" style="transform:translateX(-4px);">Utilization</span><span class="ln" style="transform:translateX(-5px);">rate of</span><span class="ln">lamp</span></span></div>
+  <div class="pill" style="grid-area: 3 / 23 / 6 / 28; padding-top: 5px;" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Radience</span></span></div>
+  <div class="pill" style="grid-area: 10 / 4 / 14 / 5; padding-top: 7px;" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false"><span class="ln" style="transform:translateX(-4px);">Vegetation</span><span class="ln">Coverage</span></span></div>
+  <div class="pill" style="grid-area: 18 / 2 / 20 / 3; padding-top: 4px;" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false"><span class="ln" style="transform:translateX(1px);">Radience</span></span></div>
+  <div class="pill" style="grid-area: 8 / 26 / 11 / 30; padding-top: 5px;" data-slot="s12" data-edit="card"><span class="slot" spellcheck="false"><span class="ln" style="transform:translateX(-4px);">Population</span><span class="ln" style="transform:translateX(1px);">Density</span></span></div>
+  <div class="pill" style="grid-area: 13 / 27 / 17 / 31; padding-top: 6px;" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false"><span class="ln" style="transform:translateX(-5px);">Building</span><span class="ln">density</span></span></div>
+  <div class="pill" style="grid-area: 19 / 27 / 23 / 31; padding-top: 6px;" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false"><span class="ln" style="transform:translateX(-5px);">Lamp</span><span class="ln" style="transform:translateX(-4px);">emission</span><span class="ln">angle</span></span></div>
+  <div class="pill" style="grid-area: 24 / 4 / 28 / 5; padding-top: 8px;" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false"><span class="ln" style="transform:translateX(-5px);">Utilization</span><span class="ln" style="transform:translateX(-5px);">rate of</span><span class="ln" style="transform:translateX(-4px);">fluorescent</span><span class="ln" style="transform:translateX(1px);">lamp</span></span></div>
+  <div class="pill" style="grid-area: 25 / 25 / 27 / 30; padding-top: 8px;" data-slot="s16" data-edit="card"><span class="slot" spellcheck="false"><span class="ln" style="transform:translateX(-5px);">Building</span><span class="ln" style="transform:translateX(2px);">height</span></span></div>
+  <div class="pill" style="grid-area: 29 / 6 / 34 / 8; padding-top: 5px;" data-slot="s17" data-edit="card"><span class="slot" spellcheck="false"><span class="ln" style="transform:translateX(-5px);">Utilization</span><span class="ln" style="transform:translateX(-4px);">rate of LED</span><span class="ln" style="transform:translateX(-1px);">lamp</span></span></div>
+  <div class="pill" style="grid-area: 29 / 18 / 34 / 22; padding-top: 7px;" data-slot="s18" data-edit="card"><span class="slot" spellcheck="false"><span class="ln" style="transform:translateX(-2px);">Menhinick's</span><span class="ln" style="transform:translateX(-5px);">index for</span><span class="ln" style="transform:translateX(-6px);">animal</span><span class="ln" style="transform:translateX(1px);">diversity</span></span></div>
+  <div class="pill" style="grid-area: 31 / 24 / 34 / 29; padding-top: 6px;" data-slot="s19" data-edit="card"><span class="slot" spellcheck="false"><span class="ln" style="transform:translateX(-5px);">Utilization</span><span class="ln" style="transform:translateX(-5px);">rate of</span><span class="ln" style="transform:translateX(-1px);">lamp</span></span></div>
+  <div class="pill" style="grid-area: 33 / 12 / 35 / 15; padding-top: 6px;" data-slot="s20" data-edit="card"><span class="slot" spellcheck="false"><span class="ln" style="transform:translateX(2px);">Radience</span></span></div>
+
+  <!-- SVG wire layer: arrows in original canvas pixels -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 2740 1650" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none" stroke="var(--c2, #3952A2)" stroke-width="5" stroke-linecap="butt" stroke-linejoin="miter">
+    <g>
+      <line x1="1334" y1="292" x2="1334.0" y2="161.0"/>
+      <polygon points="1334.0,153.0 1347.5,187.0 1320.5,187.0" fill="var(--c2, #3952A2)" stroke="none"/>
+    </g>
+    <g>
+      <line x1="1334" y1="650" x2="1334.0" y2="548.0"/>
+      <polygon points="1334.0,540.0 1347.5,574.0 1320.5,574.0" fill="var(--c2, #3952A2)" stroke="none"/>
+    </g>
+    <g>
+      <line x1="1200" y1="777" x2="1095.0" y2="777.0"/>
+      <polygon points="1087.0,777.0 1121.0,763.5 1121.0,790.5" fill="var(--c2, #3952A2)" stroke="none"/>
+    </g>
+    <g>
+      <line x1="1469" y1="777" x2="1574.0" y2="777.0"/>
+      <polygon points="1582.0,777.0 1548.0,790.5 1548.0,763.5" fill="var(--c2, #3952A2)" stroke="none"/>
+    </g>
+    <g>
+      <line x1="1334" y1="904" x2="1334.0" y2="1011.0"/>
+      <polygon points="1334.0,1019.0 1320.5,985.0 1347.5,985.0" fill="var(--c2, #3952A2)" stroke="none"/>
+    </g>
+    <g>
+      <line x1="1152" y1="413" x2="949.0" y2="234.3"/>
+      <polygon points="943.0,229.0 977.4,241.3 959.6,261.6" fill="var(--c2, #3952A2)" stroke="none"/>
+    </g>
+    <g>
+      <line x1="1514" y1="413.5" x2="1722.0" y2="232.3"/>
+      <polygon points="1728.0,227.0 1711.2,259.5 1693.5,239.2" fill="var(--c2, #3952A2)" stroke="none"/>
+    </g>
+    <g>
+      <line x1="724" y1="777" x2="299.0" y2="777.0"/>
+      <polygon points="291.0,777.0 325.0,763.5 325.0,790.5" fill="var(--c2, #3952A2)" stroke="none"/>
+    </g>
+    <g>
+      <line x1="724" y1="777" x2="584.6" y2="504.1"/>
+      <polygon points="581.0,497.0 608.5,521.1 584.4,533.4" fill="var(--c2, #3952A2)" stroke="none"/>
+    </g>
+    <g>
+      <line x1="724" y1="783" x2="584.5" y2="1073.8"/>
+      <polygon points="581.0,1081.0 583.5,1044.5 607.9,1056.2" fill="var(--c2, #3952A2)" stroke="none"/>
+    </g>
+    <g>
+      <line x1="1334" y1="1264" x2="1334.0" y2="1395.0"/>
+      <polygon points="1334.0,1403.0 1320.5,1369.0 1347.5,1369.0" fill="var(--c2, #3952A2)" stroke="none"/>
+    </g>
+    <g>
+      <line x1="1152" y1="1142" x2="947.0" y2="1324.7"/>
+      <polygon points="941.0,1330.0 957.4,1297.3 975.4,1317.5" fill="var(--c2, #3952A2)" stroke="none"/>
+    </g>
+    <g>
+      <line x1="1514" y1="1142" x2="1721.0" y2="1323.7"/>
+      <polygon points="1727.0,1329.0 1692.5,1316.7 1710.4,1296.4" fill="var(--c2, #3952A2)" stroke="none"/>
+    </g>
+    <g>
+      <line x1="1942" y1="777.5" x2="2170.2" y2="174.5"/>
+      <polygon points="2173.0,167.0 2173.6,203.6 2148.3,194.0" fill="var(--c2, #3952A2)" stroke="none"/>
+    </g>
+    <g>
+      <line x1="1942" y1="777.5" x2="2328.3" y2="398.6"/>
+      <polygon points="2334.0,393.0 2319.2,426.4 2300.3,407.2" fill="var(--c2, #3952A2)" stroke="none"/>
+    </g>
+    <g>
+      <line x1="1942" y1="777.5" x2="2439.3" y2="630.3"/>
+      <polygon points="2447.0,628.0 2418.2,650.6 2410.6,624.7" fill="var(--c2, #3952A2)" stroke="none"/>
+    </g>
+    <g>
+      <line x1="1942" y1="777.5" x2="2439.1" y2="855.8"/>
+      <polygon points="2447.0,857.0 2411.3,865.0 2415.5,838.4" fill="var(--c2, #3952A2)" stroke="none"/>
+    </g>
+    <g>
+      <line x1="1942" y1="777.5" x2="2326.7" y2="1080.1"/>
+      <polygon points="2333.0,1085.0 2297.9,1074.6 2314.6,1053.4" fill="var(--c2, #3952A2)" stroke="none"/>
+    </g>
+    <g>
+      <line x1="1942" y1="777.5" x2="2233.4" y2="1346.9"/>
+      <polygon points="2237.0,1354.0 2209.5,1329.9 2233.5,1317.6" fill="var(--c2, #3952A2)" stroke="none"/>
+    </g>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

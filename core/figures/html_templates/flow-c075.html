@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>问题一思路流程图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    position: relative;
+    width: 1445px;
+    height: 825px;
+    display: grid;
+    grid-template-columns: 11px 243px 29.5px 22px 34px 324px 34.5px 6.5px 48.5px 358.5px 40.5px 48px 235px 10px;
+    grid-template-rows: 13px 58px 5.5px 50.5px 5.5px 47.5px 4.5px 52px 4px 51px 56px 57px 41.5px 56px 51.5px 1.5px 55px 1.5px 50px 55.5px 63.5px 44.5px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "SimSun", "宋体", serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .box {
+    display: flex; align-items: center; justify-content: center;
+    box-sizing: border-box;
+    border: 2.5px solid var(--c1, #2e6f9e);
+    font-size: 32px;
+    line-height: 1;
+    white-space: nowrap;
+    text-align: center;
+  }
+  .box .slot { display: inline-block; }
+  .tnr { font-family: "Times New Roman", Times, serif; }
+  .latin-narrow { letter-spacing: -1.6px; }
+  /* sub-pixel baseline/centering nudges measured against the original raster */
+  .b-rain .slot { transform: translate(1px, -0.5px); }
+  .b-drop .slot { transform: translate(1px, -1.5px); }
+  .b-spec .slot { transform: translate(1px, 1px); }
+  .b-train .slot, .b-narx .slot, .b-clean .slot { transform: translate(1px, -0.5px); }
+  .b-fore .slot { transform: translate(0px, -0.5px); }
+  .b-task .slot, .b-filt .slot { transform: translate(0px, 0.5px); }
+  .b-wash .slot { transform: translate(1px, 1px); }
+  .b-fit .slot { transform: translate(1px, 0.5px); }
+  .b-rmse .slot { transform: translate(0.5px, 2.5px); }
+  .b-lof .slot { transform: translate(1.5px, 1.5px); }
+  .b-spat .slot { transform: translate(1px, 1.5px); }
+  .b-rain  { grid-area: 4 / 5 / 6 / 7;   background: var(--c1-tint, #FFF1CC); border-color: var(--c1, #2e6f9e); color: var(--c1-ink, #1e293b); }
+  .b-drop  { grid-area: 8 / 5 / 10 / 7;  background: var(--c1-tint, #FFF1CC); border-color: var(--c1, #2e6f9e); color: var(--c1-ink, #1e293b); }
+  .b-spec  { grid-area: 11 / 5 / 12 / 7; background: var(--c1-tint, #FFF1CC); border-color: var(--c1, #2e6f9e); color: var(--c1-ink, #1e293b); }
+  .b-train { grid-area: 3 / 10 / 5 / 11; background: var(--c2-tint, #FBEEF4); border-color: var(--c2, #b04a7a); color: var(--c2-ink, #1e293b); }
+  .b-narx  { grid-area: 7 / 10 / 9 / 11; background: var(--c2-tint, #FBEEF4); border-color: var(--c2, #b04a7a); color: var(--c2-ink, #1e293b); }
+  .b-clean { grid-area: 11 / 10 / 12 / 11; background: var(--c2-tint, #ececec); border-color: var(--c2, #b04a7a); color: var(--c2-ink, #1e293b); }
+  .b-fore  { grid-area: 3 / 13 / 5 / 14; background: var(--c4-tint, #DEEBF6); border-color: var(--c4, #2f6f8f); border-right: none; padding-left: 13px; color: var(--c4-ink, #1e293b); }
+  .b-task  { grid-area: 14 / 2 / 15 / 3; background: var(--c3-tint, #E1EED9); border-color: var(--c3, #4f8a3d); color: var(--c3-ink, #1e293b); }
+  .b-wash  { grid-area: 14 / 6 / 15 / 8; background: var(--c2-tint, #f1f2f1); border-color: var(--c2, #b04a7a); color: var(--c2-ink, #1e293b); }
+  .b-fit   { grid-area: 16 / 6 / 18 / 8; background: var(--c3-tint, #E1EED9); border-color: var(--c3, #4f8a3d); color: var(--c3-ink, #1e293b); }
+  .b-rmse  { grid-area: 20 / 6 / 21 / 8; background: var(--c3-tint, #E1EED9); border-color: var(--c3, #4f8a3d); color: var(--c3-ink, #1e293b); }
+  .b-filt  { grid-area: 14 / 10 / 15 / 11; background: var(--c2-tint, #f1f2f1); border-color: var(--c2, #b04a7a); color: var(--c2-ink, #1e293b); }
+  .b-lof   { grid-area: 17 / 10 / 19 / 11; background: var(--c4-tint, #DEEBF6); border-color: var(--c4, #2f6f8f); color: var(--c4-ink, #1e293b); }
+  .b-spat  { grid-area: 20 / 10 / 21 / 11; background: var(--c4-tint, #DEEBF6); border-color: var(--c4, #2f6f8f); color: var(--c4-ink, #1e293b); }
+
+  .label {
+    font-size: 27px;
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--ink-primary, #1e293b);
+  }
+  .l-phys  { grid-area: 2 / 5 / 3 / 10; justify-self: start; align-self: center; transform: translate(-2.5px, -2.5px); }
+  .l-nn    { grid-area: 2 / 9 / 3 / 11; justify-self: start; align-self: center; padding-left: 16px; transform: translateY(-3.5px); }
+  .l-anom  { grid-area: 21 / 5 / 22 / 10; justify-self: start; align-self: center; transform: translate(-2px, 6px); }
+
+  .wires { position: absolute; left: 0; top: 0; width: 1445px; height: 825px; pointer-events: none; }
+
+  /* semantic palette bindings */
+  .l-phys { color: var(--c1-ink, #1e293b); }
+.l-nn { color: var(--c2-ink, #1e293b); }
+.l-anom { color: var(--c4-ink, #1e293b); }
+.wires g:first-of-type { stroke: var(--c1, #2e6f9e); }
+.wires g:last-of-type { stroke: var(--c2, #b04a7a); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00216" data-source-fig="fig_00216" data-width="1445" data-height="825" data-category="flowchart">
+  <!-- dashed group labels -->
+  <div class="label l-phys" data-slot="s15"><span class="slot" spellcheck="false">降雨物理机理分析</span></div>
+  <div class="label l-nn" data-slot="s16"><span class="slot" spellcheck="false">神经网络构建</span></div>
+  <div class="label l-anom" data-slot="s17"><span class="slot" spellcheck="false">异常值检测</span></div>
+
+  <!-- left column: rainfall physics -->
+  <div class="box b-rain" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false">降雨粒子级散射机理</span></div>
+  <div class="box b-drop" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false">单个雨滴散射特性</span></div>
+  <div class="box b-spec" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false">基于雨滴谱特性组合</span></div>
+
+  <!-- right column: neural network -->
+  <div class="box b-train" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false">导入训练数据</span></div>
+  <div class="box b-narx" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false"><span class="latin-narrow">NARX–RNN</span>神经网络</span></div>
+  <div class="box b-clean" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false">清洗后数据集</span></div>
+  <div class="box b-fore" data-slot="s07" data-edit="card"><span class="slot" spellcheck="false">实现临近预报</span></div>
+
+  <!-- task + anomaly detection -->
+  <div class="box b-task" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false">分析任务要求</span></div>
+  <div class="box b-wash" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false">对数据进行“清洗”</span></div>
+  <div class="box b-fit" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false">随时间帧进行线性拟合</span></div>
+  <div class="box b-rmse" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false">获取归一化<span class="tnr">RMSE</span>矩阵</span></div>
+  <div class="box b-filt" data-slot="s12" data-edit="card"><span class="slot" spellcheck="false">筛除异常数据</span></div>
+  <div class="box b-lof" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false">局部离群因子<span class="tnr">LOF</span>检测</span></div>
+  <div class="box b-spat" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false">在空间位置上临近分析</span></div>
+
+  <!-- SVG layer: dashed group frames + hollow block arrows (pixel coordinates) -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1445 825" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none" stroke="var(--c1, #2e6f9e)" stroke-width="2.8" stroke-dasharray="24.4 8" stroke-linecap="butt">
+      <!-- top-left dashed frame: x 283.4..689.1, y 13.1..389.7 (per-edge phase matched) -->
+      <line x1="283.4" y1="13.1" x2="689.1" y2="13.1" stroke-dashoffset="1.4"/>
+      <line x1="689.1" y1="13.1" x2="689.1" y2="389.7" stroke-dashoffset="17.8"/>
+      <line x1="283.4" y1="389.7" x2="689.1" y2="389.7" stroke-dashoffset="1.4"/>
+      <line x1="283.4" y1="13.1" x2="283.4" y2="389.7" stroke-dashoffset="22.9"/>
+      <!-- top-right dashed frame: x 704.5..1152.1, y 11.6..388.1 -->
+      <line x1="704.5" y1="11.6" x2="1152.1" y2="11.6" stroke-dashoffset="13.9"/>
+      <line x1="1152.1" y1="11.6" x2="1152.1" y2="388.1" stroke-dashoffset="8"/>
+      <line x1="704.5" y1="388.1" x2="1152.1" y2="388.1" stroke-dashoffset="1.5"/>
+      <line x1="704.5" y1="11.6" x2="704.5" y2="388.1" stroke-dashoffset="10"/>
+      <!-- bottom dashed frame: x 283.4..1152.1, y 403.6..780.4 -->
+      <line x1="283.4" y1="403.6" x2="1152.1" y2="403.6" stroke-dashoffset="14.8"/>
+      <line x1="1152.1" y1="403.6" x2="1152.1" y2="780.4" stroke-dashoffset="9"/>
+      <line x1="283.4" y1="780.4" x2="1152.1" y2="780.4" stroke-dashoffset="1.4"/>
+      <line x1="283.4" y1="403.6" x2="283.4" y2="780.4" stroke-dashoffset="9"/>
+    </g>
+    <g fill="none" stroke="var(--c2, #b04a7a)" stroke-width="2.6" stroke-linejoin="miter" stroke-linecap="butt">
+      <!-- down arrows: rainfall physics -->
+      <path d="M470.5 132.5 H497.5 V154.5 H511 L484 184.5 L457 154.5 H470.5 Z"/>
+      <path d="M470.5 240.5 H497.5 V262.5 H511 L484 291.5 L457 262.5 H470.5 Z"/>
+      <!-- right arrow: spectrum -> cleaned dataset -->
+      <path d="M663.5 306.5 H723 V292 L753 320 L723 348 V333.5 H663.5 Z"/>
+      <!-- up arrows: clean -> narx -> train -->
+      <path d="M918.5 291.5 H945.5 V266.5 H959 L932 236.5 L905 266.5 H918.5 Z"/>
+      <path d="M918.5 180 H945.5 V157 H959 L932 127 L905 157 H918.5 Z"/>
+      <!-- right arrow: train -> forecast -->
+      <path d="M1111.5 85.5 H1168 V73 L1200 99 L1168 125 V112.5 H1111.5 Z"/>
+      <!-- right arrow: task -> wash -->
+      <path d="M254 460.5 H307.5 V449 L339.5 474 L307.5 499 V487.5 H254 Z"/>
+      <!-- down arrows: wash -> fit -> rmse -->
+      <path d="M505.25 502 H532.25 V524 H545.75 L518.75 553.5 L491.75 524 H505.25 Z"/>
+      <path d="M505.5 610 H532.5 V631.5 H545 L518.75 661.5 L492.5 631.5 H505.5 Z"/>
+      <!-- right arrow: rmse -> spatial -->
+      <path d="M698 675.5 H724 V663 L753 689 L724 715 V702.5 H698 Z"/>
+      <!-- long up arrow: filter -> cleaned dataset (crosses dashed frames) -->
+      <path d="M918.5 446 H945.5 V377 H959.5 L932 347.5 L904.5 377 H918.5 Z"/>
+      <!-- up arrow: lof -> filter -->
+      <path d="M918.5 555 H945.5 V531.5 H960 L932 502 L904 531.5 H918.5 Z"/>
+      <!-- up arrow: spatial -> lof -->
+      <path d="M918.5 661.5 H945.5 V641.5 H960 L932 611.5 L904 641.5 H918.5 Z"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

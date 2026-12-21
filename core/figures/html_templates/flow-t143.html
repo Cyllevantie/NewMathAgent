@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>卫星遥感地表温度反演与城市热岛评估 · 稳健性检验汇总</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+  .fig {
+    width: 720px;
+    height: 530px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ===== Header band ===== */
+  .hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 34px;
+    flex: 0 0 auto;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-bottom: 4px;
+  }
+  .hdr-left { display: flex; align-items: baseline; gap: 8px; }
+  .hdr-kicker {
+    font-size: 10.5px;
+    letter-spacing: 0.6px;
+    color: var(--ink-muted, #64748b);
+    text-transform: uppercase;
+  }
+  .hdr-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.2px;
+  }
+  .hdr-badges { display: flex; gap: 5px; }
+  .badge {
+    font-size: 10px;
+    line-height: 1;
+    padding: 4px 7px;
+    border-radius: 3px;
+    border: 0.9px solid var(--c1, #1e4e79);
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa);
+    font-weight: 600;
+    letter-spacing: 0.2px;
+  }
+  .badge.alt {
+    border-color: var(--c3, #b45309);
+    color: var(--c3-ink, #7c2d12);
+    background: var(--c3-soft, #fdf6ec);
+  }
+
+  /* ===== Main body: left rail + forest + right mini panels ===== */
+  .body {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 96px 1fr 132px;
+    gap: 0;
+    min-height: 0;
+  }
+
+  /* LEFT RAIL: zone categories */
+  .rail {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-right: 6px;
+    border-right: 0.9px solid var(--grid-line, #e2e8f0);
+  }
+  .zone-tag {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 6px 7px;
+    border-radius: 3px;
+    background: var(--c1-soft, #f0f5fa);
+    border-left: 2.4px solid var(--c1, #1e4e79);
+    flex: 1 1 auto;
+  }
+  .zone-tag .zt-n {
+    font-size: 10px;
+    color: var(--c1, #1e4e79);
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    margin-bottom: 2px;
+  }
+  .zone-tag .zt-l {
+    font-size: 11px;
+    color: var(--ink-primary, #1e293b);
+    font-weight: 600;
+    line-height: 1.25;
+  }
+  .zone-tag .zt-s {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    margin-top: 2px;
+    line-height: 1.2;
+  }
+  .zone-tag.z2 { background: var(--c2-soft, #f0f5fa); border-left-color: var(--c2, #0e7490); }
+  .zone-tag.z2 .zt-n { color: var(--c2-ink, #0e4f5c); }
+  .zone-tag.z3 { background: var(--c4-soft, #f7f2fa); border-left-color: var(--c4, #6b21a8); }
+  .zone-tag.z3 .zt-n { color: var(--c4-ink, #4c1d95); }
+  .zone-tag.z4 { background: var(--c3-soft, #fdf6ec); border-left-color: var(--c3, #b45309); }
+  .zone-tag.z4 .zt-n { color: var(--c3-ink, #7c2d12); }
+
+  /* CENTER: forest plot */
+  .plot {
+    position: relative;
+    padding: 0 8px;
+    display: flex;
+    flex-direction: column;
+  }
+  .plot-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 16px;
+    flex: 0 0 auto;
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.3px;
+  }
+  .plot-head .ph-r { color: var(--ink-primary, #1e293b); font-weight: 600; }
+
+  .plot-svg-wrap {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: stretch;
+    min-height: 0;
+  }
+  .plot-svg-wrap svg { display: block; width: 100%; height: 100%; }
+
+  /* RIGHT: mini panels */
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-left: 8px;
+    border-left: 0.9px solid var(--grid-line, #e2e8f0);
+  }
+  .mini {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px 5px;
+    border-radius: 3px;
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1, #1e4e79);
+  }
+  .mini .m-lab {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.2px;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+  .mini .m-val {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+  .mini .m-sub {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.2;
+  }
+
+  /* ===== Bottom strip: placebo distribution + formula chip ===== */
+  .strip {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 218px;
+    gap: 8px;
+    height: 118px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 6px;
+  }
+  .plac {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .plac-t {
+    font-size: 10px;
+    color: var(--ink-primary, #1e293b);
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .plac-t .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--c3, #b45309);
+  }
+  .plac-svg { flex: 1 1 auto; min-height: 0; }
+  .plac-svg svg { display: block; width: 100%; height: 100%; }
+
+  .formula-card {
+    border: 0.9px solid var(--c4, #6b21a8);
+    border-radius: 4px;
+    background: var(--c4-soft, #f7f2fa);
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow: hidden;
+  }
+  .fc-title {
+    font-size: 9.5px;
+    color: var(--c4-ink, #4c1d95);
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+  }
+  .fc-eq {
+    font-size: 11px;
+    color: var(--ink-primary, #1e293b);
+    font-family: 'Times New Roman', Georgia, serif;
+    font-style: italic;
+    line-height: 1.45;
+  }
+  .fc-eq sub { font-size: 8px; font-style: normal; }
+  .fc-note {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.35;
+    font-family: 'Lexend', 'Microsoft YaHei', sans-serif;
+    font-style: normal;
+  }
+  .fc-note b { color: var(--c4-ink, #4c1d95); font-weight: 600; }
+
+  /* semantic palette bindings */
+  /* ===== Semantic slot binding for multi-panel color linkage ===== */
+  .zone-tag { background: var(--c1-soft, #f0f5fa); border-left-color: var(--c1, #1e4e79); }
+  .zone-tag .zt-n { color: var(--c1-ink, #122d47); }
+  .zone-tag .zt-l { color: var(--ink-primary, #1e293b); }
+  .zone-tag .zt-s { color: var(--ink-muted, #64748b); }
+
+  .zone-tag.z2 { background: var(--c2-soft, #f0f5fa); border-left-color: var(--c2, #0e7490); }
+  .zone-tag.z2 .zt-n { color: var(--c2-ink, #0e4f5c); }
+  .zone-tag.z3 { background: var(--c4-soft, #f7f2fa); border-left-color: var(--c4, #6b21a8); }
+  .zone-tag.z3 .zt-n { color: var(--c4-ink, #4c1d95); }
+  .zone-tag.z4 { background: var(--c3-soft, #fdf6ec); border-left-color: var(--c3, #b45309); }
+  .zone-tag.z4 .zt-n { color: var(--c3-ink, #7c2d12); }
+
+  .side .mini:nth-child(1) { background: var(--c1-soft, #f0f5fa); border-color: var(--c1, #1e4e79); }
+  .side .mini:nth-child(1) .m-val { color: var(--c1-ink, #122d47); }
+  .side .mini:nth-child(2) { background: var(--c2-soft, #f0f5fa); border-color: var(--c2, #0e7490); }
+  .side .mini:nth-child(2) .m-val { color: var(--c2-ink, #0e4f5c); }
+  .side .mini:nth-child(3) { background: var(--c3-soft, #fdf6ec); border-color: var(--c3, #b45309); }
+  .side .mini:nth-child(3) .m-val { color: var(--c3-ink, #7c2d12); }
+  .side .mini:nth-child(4) { background: var(--c4-soft, #f7f2fa); border-color: var(--c4, #6b21a8); }
+  .side .mini:nth-child(4) .m-val { color: var(--c4-ink, #4c1d95); }
+
+  .badge { border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); background: var(--c1-soft, #f0f5fa); }
+  .badge.alt { border-color: var(--c3, #b45309); color: var(--c3-ink, #7c2d12); background: var(--c3-soft, #fdf6ec); }
+
+  .formula-card { border-color: var(--c4, #6b21a8); background: var(--c4-soft, #f7f2fa); }
+  .fc-title { color: var(--c4-ink, #4c1d95); }
+  .fc-note b { color: var(--c4-ink, #4c1d95); }
+
+  .plac-t .dot { background: var(--c3, #b45309); }
+  .hdr { border-bottom-color: var(--c1, #1e4e79); }
+  .rail { border-right-color: var(--c2, #0e7490); }
+  .side { border-left-color: var(--c4, #6b21a8); }
+  .strip { border-top-color: var(--c3, #b45309); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ HEADER ============ -->
+  <div class="hdr">
+    <div class="hdr-left">
+      <span class="hdr-kicker">Robustness Suite</span>
+      <span class="hdr-title">卫星遥感陆地表面温度反演 · 城市热岛效应稳健性汇总</span>
+    </div>
+    <div class="hdr-badges">
+      <span class="badge" data-edit="badge">替换变量</span>
+      <span class="badge" data-edit="badge">换样本</span>
+      <span class="badge" data-edit="badge">换模型</span>
+      <span class="badge alt" data-edit="badge">安慰剂</span>
+    </div>
+  </div>
+
+  <!-- ============ MAIN BODY ============ -->
+  <div class="body">
+
+    <!-- LEFT RAIL -->
+    <div class="rail">
+      <div class="zone-tag" data-edit="card">
+        <div class="zt-n">01</div>
+        <div class="zt-l">基准模型</div>
+        <div class="zt-s">双向固定效应</div>
+      </div>
+      <div class="zone-tag z2" data-edit="card">
+        <div class="zt-n">02</div>
+        <div class="zt-l">替换变量</div>
+        <div class="zt-s">LST 反演 / UHI 指数</div>
+      </div>
+      <div class="zone-tag z2" data-edit="card">
+        <div class="zt-n">03</div>
+        <div class="zt-l">样本调整</div>
+        <div class="zt-s">剔除 / 缩尾 / 分层</div>
+      </div>
+      <div class="zone-tag z3" data-edit="card">
+        <div class="zt-n">04</div>
+        <div class="zt-l">模型替换</div>
+        <div class="zt-s">GMM / 聚类标准误</div>
+      </div>
+      <div class="zone-tag z4" data-edit="card">
+        <div class="zt-n">05</div>
+        <div class="zt-l">安慰剂检验</div>
+        <div class="zt-s">随机化处理组</div>
+      </div>
+    </div>
+
+    <!-- CENTER: FOREST PLOT -->
+    <div class="plot">
+      <div class="plot-head">
+        <span>可编辑 · 效应量 (℃ / unit)</span>
+        <span class="ph-r">95% CI · 系数</span>
+      </div>
+
+      <div class="plot-svg-wrap" data-edit="illustration">
+        <svg viewBox="0 0 400 300" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- grid lines -->
+          <g stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9">
+            <line x1="60" y1="0" x2="60" y2="290"/>
+            <line x1="120" y1="0" x2="120" y2="290"/>
+            <line x1="180" y1="0" x2="180" y2="290"/>
+            <line x1="240" y1="0" x2="240" y2="290"/>
+            <line x1="300" y1="0" x2="300" y2="290"/>
+          </g>
+
+          <!-- zero reference -->
+          <line x1="60" y1="0" x2="60" y2="290" stroke="var(--wire-stroke, #475569)" stroke-width="1.3"/>
+
+          <!-- dashed CI mean reference -->
+          <line x1="228" y1="6" x2="228" y2="284" stroke="var(--c1, #1e4e79)" stroke-width="1" stroke-dasharray="3,3" opacity="0.55"/>
+
+          <!-- axis baseline -->
+          <line x1="60" y1="290" x2="330" y2="290" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+
+          <!-- ROW 0: baseline 0.412 -->
+          <line x1="196" y1="26" x2="264" y2="26" stroke="var(--c1, #1e4e79)" stroke-width="3"/>
+          <rect x="226" y="22.5" width="7" height="7" fill="var(--c1-ink, #122d47)"/>
+
+          <!-- ROW 1a: LST inversion 0.386 -->
+          <line x1="184" y1="66" x2="256" y2="66" stroke="var(--c2, #0e7490)" stroke-width="1.5"/>
+          <circle cx="218" cy="66" r="3.4" fill="var(--c2, #0e7490)"/>
+
+          <!-- ROW 1b: UHI index 0.431 -->
+          <line x1="206" y1="86" x2="278" y2="86" stroke="var(--c2, #0e7490)" stroke-width="1.5"/>
+          <circle cx="242" cy="86" r="3.4" fill="var(--c2, #0e7490)"/>
+
+          <!-- ROW 2a: drop mega-cities 0.401 -->
+          <line x1="190" y1="126" x2="262" y2="126" stroke="var(--c2, #0e7490)" stroke-width="1.5"/>
+          <circle cx="226" cy="126" r="3.4" fill="var(--c2, #0e7490)"/>
+
+          <!-- ROW 2b: winsorize 1% 0.418 -->
+          <line x1="198" y1="146" x2="268" y2="146" stroke="var(--c2, #0e7490)" stroke-width="1.5"/>
+          <circle cx="232" cy="146" r="3.4" fill="var(--c2, #0e7490)"/>
+
+          <!-- ROW 3a: system GMM 0.359 -->
+          <line x1="166" y1="186" x2="252" y2="186" stroke="var(--c4, #6b21a8)" stroke-width="1.5"/>
+          <circle cx="208" cy="186" r="3.4" fill="var(--c4, #6b21a8)"/>
+
+          <!-- ROW 3b: cluster SE 0.412 -->
+          <line x1="196" y1="206" x2="264" y2="206" stroke="var(--c4, #6b21a8)" stroke-width="1.5"/>
+          <circle cx="228" cy="206" r="3.4" fill="var(--c4, #6b21a8)"/>
+
+          <!-- ROW 4a: lag one 0.371 -->
+          <line x1="176" y1="246" x2="250" y2="246" stroke="var(--c3, #b45309)" stroke-width="1.5"/>
+          <circle cx="212" cy="246" r="3.4" fill="var(--c3, #b45309)"/>
+
+          <!-- ROW 4b: placebo 0.009 (near zero) -->
+          <line x1="58" y1="266" x2="80" y2="266" stroke="var(--ink-muted, #64748b)" stroke-width="1.4"/>
+          <circle cx="64" cy="266" r="3.4" fill="var(--ink-muted, #64748b)"/>
+          <text x="86" y="269.5" font-size="8.6" fill="var(--ink-muted, #64748b)" font-family="'Lexend','Microsoft YaHei',sans-serif">n.s.</text>
+
+          <!-- x-axis labels -->
+          <g font-size="8.6" fill="var(--ink-muted, #64748b)" font-family="'Lexend','Microsoft YaHei',sans-serif" text-anchor="middle">
+            <text x="60" y="299">0.0</text>
+            <text x="120" y="299">0.15</text>
+            <text x="180" y="299">0.30</text>
+            <text x="240" y="299">0.45</text>
+            <text x="300" y="299">0.60</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <!-- RIGHT SIDE MINI PANELS -->
+    <div class="side">
+      <div class="mini" data-edit="card">
+        <div class="m-lab">基准效应</div>
+        <div class="m-val">0.412 ℃</div>
+        <div class="m-sub">t = 6.83 · p &lt; 0.01</div>
+      </div>
+      <div class="mini" data-edit="card">
+        <div class="m-lab">CI 覆盖率</div>
+        <div class="m-val">100%</div>
+        <div class="m-sub">8 / 8 显著</div>
+      </div>
+      <div class="mini" data-edit="card">
+        <div class="m-lab">安慰剂</div>
+        <div class="m-val">0.009</div>
+        <div class="m-sub">不显著 · p = 0.41</div>
+      </div>
+      <div class="mini" data-edit="card">
+        <div class="m-lab">稳健区间</div>
+        <div class="m-val">0.36–0.43</div>
+        <div class="m-sub">系数稳定区</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ BOTTOM STRIP ============ -->
+  <div class="strip">
+
+    <!-- Placebo distribution -->
+    <div class="plac">
+      <div class="plac-t">
+        <span class="dot"></span>
+        <span>安慰剂分布：随机化处理组 1,000 次</span>
+      </div>
+      <div class="plac-svg" data-edit="illustration">
+        <svg viewBox="0 0 400 74" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- axis -->
+          <line x1="24" y1="64" x2="392" y2="64" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+
+          <!-- bell curve -->
+          <path d="M 24,64 C 90,64 110,60 150,50 C 180,42 200,14 216,10 C 232,14 252,42 282,50 C 322,60 342,64 392,64"
+                fill="none" stroke="var(--c3, #b45309)" stroke-width="1.6"/>
+
+          <!-- shaded tails -->
+          <path d="M 24,64 C 40,63 56,60 70,56 L 70,64 Z" fill="var(--c3, #b45309)" opacity="0.18"/>
+          <path d="M 362,64 C 372,61 382,67 392,64 L 392,64 Z" fill="var(--c3, #b45309)" opacity="0.18"/>
+
+          <!-- observed effect marker -->
+          <line x1="330" y1="8" x2="330" y2="64" stroke="var(--c1, #1e4e79)" stroke-width="1.3" stroke-dasharray="3,2"/>
+          <circle cx="330" cy="24" r="3" fill="var(--c1, #1e4e79)"/>
+          <text x="336" y="20" font-size="8.4" fill="var(--c1, #1e4e79)" font-family="'Lexend','Microsoft YaHei',sans-serif" font-weight="600">观测值</text>
+
+          <!-- x labels -->
+          <g font-size="8.2" fill="var(--ink-muted, #64748b)" font-family="'Lexend','Microsoft YaHei',sans-serif">
+            <text x="24" y="72">-0.3</text>
+            <text x="196" y="72" text-anchor="middle">0</text>
+            <text x="372" y="72">+0.3</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Formula chip -->
+    <div class="formula-card" data-edit="formula">
+      <div class="fc-title">UHI 强度定义</div>
+      <div class="fc-eq">
+        <i>ΔT</i><sub>UHI</sub> = <i>T</i><sub>urb</sub> − <i>T</i><sub>rur</sub>
+      </div>
+      <div class="fc-note">
+        <b>T</b><sub>urb</sub> 为城区 LST 均值，<b>T</b><sub>rur</sub> 为近郊参照区均值；
+        基准模型回归 <i>ΔT</i><sub>UHI</sub> 对 <i>X</i><sub>it</sub> + 城市/年份固定效应。
+      </div>
+    </div>
+
+  </div>
+
+</div>
+</body>
+</html>

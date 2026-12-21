@@ -372,29 +372,56 @@ def _task_document_page_issues(root, pdf, mapping):
     return issues
 
 
+_DISPLAY_MATH_BEGIN_RE = re.compile(
+    r"\\begin\{(?:equation\*?|align\*?|gather\*?|multline\*?|flalign\*?|alignat\*?|eqnarray\*?|split|cases|dcases)\}"
+)
+_DISPLAY_MATH_END_RE = re.compile(
+    r"\\end\{(?:equation\*?|align\*?|gather\*?|multline\*?|flalign\*?|alignat\*?|eqnarray\*?|split|cases|dcases)\}"
+)
+
+
 def formula_hints(root):
     """Heuristic review candidates only; never silently alter mathematical meaning."""
     hints = []
     for p in sorted((Path(root) / "paper").rglob("*")):
         if p.suffix != ".tex":
             continue
+        math_env_depth = 0
+        in_bracket_math = False
         for n, line in enumerate(p.read_text(encoding="utf-8-sig").splitlines(), 1):
             text = re.split(r"(?<!\\)%", line, maxsplit=1)[0]
+            opens = len(_DISPLAY_MATH_BEGIN_RE.findall(text))
+            closes = len(_DISPLAY_MATH_END_RE.findall(text))
+            has_open_bracket = r"\[" in text
+            has_close_bracket = r"\]" in text
+            has_double_dollar = "$$" in text
+            is_math_line = (
+                math_env_depth > 0
+                or in_bracket_math
+                or opens > 0
+                or has_open_bracket
+                or has_double_dollar
+            )
             checks = []
-            if "$$" in text:
+            if has_double_dollar:
                 checks.append("用标准展示公式环境替代双美元写法")
-            if re.search(r"\\(?:resizebox|scalebox)\b", text):
+            if re.search(r"\\(?:resizebox|scalebox)\b", text) and (is_math_line or "$" in text):
                 checks.append("检查是否缩放公式；优先按关系符换行，不缩小数学文字")
             if "\\begin{eqnarray}" in text:
                 checks.append("用 gather（每行一条）替代 eqnarray；**不要 equation 套 aligned** —— 实测公式后净空 −8.4pt 会压正文")
-            if text.count("&") >= 3 and re.search(r"(?:=|\\le|\\ge|\\in)", text):
+            if is_math_line and text.count("&") >= 3 and re.search(r"(?:=|\\le|\\ge|\\in)", text):
                 checks.append("同一行存在多组对齐关系；独立约束各占一行，保留原索引和不等号")
-            if text.count(r"\qquad") >= 2 and re.search(r"(?:=|\\le|\\ge)", text):
+            if is_math_line and text.count(r"\qquad") >= 2 and re.search(r"(?:=|\\le|\\ge)", text):
                 checks.append("多条关系横向拼接；检查是否应拆为约束组")
-            if len(text) > 180 and ("=" in text or "\\frac" in text):
+            if is_math_line and len(text) > 180 and ("=" in text or "\\frac" in text):
                 checks.append("检查长公式是否混合定义、推导和数值代入；必要时分组")
             for message in checks:
                 hints.append(dict(file=p.relative_to(root).as_posix(), line=n, message=message))
+            math_env_depth = max(0, math_env_depth + opens - closes)
+            if has_open_bracket and not has_close_bracket:
+                in_bracket_math = True
+            elif has_close_bracket:
+                in_bracket_math = False
     return hints
 
 

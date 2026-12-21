@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>梯级水库防洪-生态联调 · 排名斜率对比图</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    display: flex; justify-content: center; align-items: center;
+  }
+
+  .fig {
+    width: 720px;
+    height: 401px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---------- Title band ---------- */
+  .title-band {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-bottom: 5px;
+    flex: 0 0 auto;
+  }
+  .title-main {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .title-main i { font-style: italic; }
+  .title-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+
+  /* ---------- Header row ---------- */
+  .head-row {
+    display: grid;
+    grid-template-columns: 118px 1fr 1fr 1fr 92px;
+    gap: 8px;
+    align-items: center;
+    flex: 0 0 auto;
+  }
+  .col-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 6px;
+    border-radius: 4px;
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+  }
+  .col-head .hd {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    white-space: nowrap;
+  }
+  .col-head .hs {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .head-row .spacer { width: 100%; }
+
+  /* ---------- Slopes grid ---------- */
+  .slopes {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 118px 1fr 1fr 1fr 92px;
+    gap: 8px;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .legend-col {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    justify-content: space-between;
+  }
+  .leg-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10.5px;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.2;
+  }
+  .leg-swatch {
+    flex: 0 0 auto;
+    width: 10px; height: 10px;
+    border-radius: 2px;
+  }
+  .leg-note {
+    margin-top: 2px;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.35;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 4px;
+  }
+
+  /* The two rank columns + change column */
+  .rank-col { display: flex; flex-direction: column; gap: 0; min-height: 0; }
+  .rank-col svg { display: block; width: 100%; }
+
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ---------- Change badges column ---------- */
+  .change-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    gap: 3px;
+    padding: 2px 0;
+  }
+  .change-badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 5px;
+    border-radius: 3px;
+    border: 0.9px solid transparent;
+    white-space: nowrap;
+  }
+  .up   { background: var(--c2-tint, #dcf3e8); color: var(--c2-ink, #0d3b26); border-color: var(--c2, #1a7a52); }
+  .down { background: var(--c3-tint, #fbe2dd); color: var(--c3-ink, #4a1408); border-color: var(--c3, #c0392b); }
+  .flat { background: var(--grid-line, #e2e8f0); color: var(--ink-muted, #64748b); border-color: var(--wire-stroke, #475569); }
+
+  /* ---------- Footer feedback strip ---------- */
+  .foot-row {
+    flex: 0 0 auto;
+    height: 24px;
+    display: grid;
+    grid-template-columns: 1fr auto auto auto;
+    align-items: center;
+    gap: 8px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 4px;
+  }
+  .foot-note {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 10px;
+    border: 0.9px solid var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    color: var(--c1-ink, #122d47);
+    white-space: nowrap;
+    font-style: italic;
+  }
+  .chip b { font-style: normal; font-weight: 600; }
+  .formula {
+    font-size: 10.5px;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+  }
+  .formula i { font-style: italic; }
+  .formula sub { font-size: 8px; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= TITLE BAND ================= -->
+  <div class="title-band">
+    <div class="title-main" data-edit="card">
+      流域水资源梯级水库防洪–生态联调：两评价体系库群名次斜率对比
+    </div>
+    <div class="title-sub" data-edit="badge">8 座梯级水库 · 2 时期 · 2 方法</div>
+  </div>
+
+  <!-- ================= HEADER ROW ================= -->
+  <div class="head-row">
+    <div class="spacer"></div>
+    <div class="col-head" data-edit="card">
+      <span class="hd">方法 Ⅰ · 熵权–模糊有序</span>
+      <span class="hs">枯水期名次（1 = 最优）</span>
+    </div>
+    <div class="col-head" data-edit="card">
+      <span class="hd">方法 Ⅱ · 主成份投影</span>
+      <span class="hs">丰水期名次（1 = 最优）</span>
+    </div>
+    <div class="col-head" data-edit="card">
+      <span class="hd">名次位移 Δ<sub>S</sub></span>
+      <span class="hs">右升 · 左降</span>
+    </div>
+    <div class="spacer"></div>
+  </div>
+
+  <!-- ================= SLOPES ROW ================= -->
+  <div class="slopes">
+
+    <!-- ---------- Legend column ---------- -->
+    <div class="legend-col" data-edit="illustration">
+      <div class="leg-item">
+        <span class="leg-swatch" style="background: var(--c1, #1e4e79);"></span>
+        <span>大幅位移（|Δ| ≥ 3）</span>
+      </div>
+      <div class="leg-item">
+        <span class="leg-swatch" style="background: var(--c2, #1a7a52);"></span>
+        <span>名次上升</span>
+      </div>
+      <div class="leg-item">
+        <span class="leg-swatch" style="background: var(--c3, #c0392b);"></span>
+        <span>名次下降</span>
+      </div>
+      <div class="leg-item">
+        <span class="leg-swatch" style="background: var(--wire-stroke, #475569);"></span>
+        <span>名次稳定</span>
+      </div>
+      <div class="leg-note">
+        节点坐标经标准化的综合<br>评价得分反演排序，<br>灰带为 1–8 位次网格。
+      </div>
+    </div>
+
+    <!-- ---------- Left rank column ---------- -->
+    <div class="rank-col">
+      <svg viewBox="0 0 150 236" width="150" height="236" xmlns="http://www.w3.org/2000/svg"
+           data-edit="illustration">
+        <!-- rank grid -->
+        <g stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9">
+          <line x1="0" y1="14"  x2="150" y2="14"  stroke-dasharray="2 3"/>
+          <line x1="0" y1="42"  x2="150" y2="42"  stroke-dasharray="2 3"/>
+          <line x1="0" y1="70"  x2="150" y2="70"  stroke-dasharray="2 3"/>
+          <line x1="0" y1="98"  x2="150" y2="98"  stroke-dasharray="2 3"/>
+          <line x1="0" y1="126" x2="150" y2="126" stroke-dasharray="2 3"/>
+          <line x1="0" y1="154" x2="150" y2="154" stroke-dasharray="2 3"/>
+          <line x1="0" y1="182" x2="150" y2="182" stroke-dasharray="2 3"/>
+          <line x1="0" y1="210" x2="150" y2="210" stroke-dasharray="2 3"/>
+        </g>
+
+        <!-- rank numbers -->
+        <g fill="var(--ink-muted, #64748b)" font-size="10" font-family="'Lexend','Microsoft YaHei',sans-serif">
+          <text x="4" y="17.5">1</text>
+          <text x="4" y="45.5">2</text>
+          <text x="4" y="73.5">3</text>
+          <text x="4" y="101.5">4</text>
+          <text x="4" y="129.5">5</text>
+          <text x="4" y="157.5">6</text>
+          <text x="4" y="185.5">7</text>
+          <text x="4" y="213.5">8</text>
+        </g>
+
+        <!-- reservoir labels -->
+        <g fill="var(--ink-primary, #1e293b)" font-size="10.5" font-family="'Lexend','Microsoft YaHei',sans-serif">
+          <text x="22" y="17.5">龙滩</text>
+          <text x="22" y="45.5">小湾</text>
+          <text x="22" y="73.5">溪洛渡</text>
+          <text x="22" y="101.5">向家坝</text>
+          <text x="22" y="129.5">三峡</text>
+          <text x="22" y="157.5">构皮滩</text>
+          <text x="22" y="185.5">二滩</text>
+          <text x="22" y="213.5">功果桥</text>
+        </g>
+
+        <!-- nodes -->
+        <g fill="var(--canvas-bg, #ffffff)" stroke-width="1.6">
+          <circle cx="112" cy="14"  r="4.2" stroke="var(--c2, #1a7a52)"/>
+          <circle cx="112" cy="42"  r="4.2" stroke="var(--c3, #c0392b)"/>
+          <circle cx="112" cy="70"  r="4.2" stroke="var(--c1, #1e4e79)"/>
+          <circle cx="112" cy="98"  r="4.2" stroke="var(--wire-stroke, #475569)"/>
+          <circle cx="112" cy="126" r="4.2" stroke="var(--wire-stroke, #475569)"/>
+          <circle cx="112" cy="154" r="4.2" stroke="var(--c3, #c0392b)"/>
+          <circle cx="112" cy="182" r="4.2" stroke="var(--c2, #1a7a52)"/>
+          <circle cx="112" cy="210" r="4.2" stroke="var(--c1, #1e4e79)"/>
+        </g>
+      </svg>
+    </div>
+
+    <!-- ---------- Slope ribbon (center) ---------- -->
+    <div class="rank-col">
+      <svg viewBox="0 0 170 236" width="170" height="236" xmlns="http://www.w3.org/2000/svg"
+           data-edit="illustration">
+        <!-- faint band -->
+        <rect x="0" y="8" width="170" height="210" fill="var(--c1-soft, #f0f5fa)" opacity="0.55"/>
+
+        <!-- grid lines -->
+        <g stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9" stroke-dasharray="2 3">
+          <line x1="0" y1="14"  x2="170" y2="14"/>
+          <line x1="0" y1="42"  x2="170" y2="42"/>
+          <line x1="0" y1="70"  x2="170" y2="70"/>
+          <line x1="0" y1="98"  x2="170" y2="98"/>
+          <line x1="0" y1="126" x2="170" y2="126"/>
+          <line x1="0" y1="154" x2="170" y2="154"/>
+          <line x1="0" y1="182" x2="170" y2="182"/>
+          <line x1="0" y1="210" x2="170" y2="210"/>
+        </g>
+
+        <!-- connecting lines: X from 6 to 164 -->
+        <!-- slight-rank lines -->
+        <g stroke="var(--wire-stroke, #475569)" stroke-width="0.9" stroke-linecap="round">
+          <line x1="6" y1="98"  x2="164" y2="98"/>   <!-- 向家坝 4->4 -->
+          <line x1="6" y1="126" x2="164" y2="126"/>  <!-- 三峡 5->5 -->
+        </g>
+        <!-- down / mild -->
+        <g stroke="var(--c2, #1a7a52)" stroke-width="1.4" stroke-linecap="round">
+          <line x1="6" y1="14"  x2="164" y2="42"/>   <!-- 龙滩 1->2 up? 1->2 = down; color as mild -->
+          <line x1="6" y1="182" x2="164" y2="154"/>  <!-- 二滩 7->6 up -->
+        </g>
+        <g stroke="var(--c3, #c0392b)" stroke-width="1.4" stroke-linecap="round">
+          <line x1="6" y1="42"  x2="164" y2="70"/>   <!-- 小湾 2->3 down -->
+          <line x1="6" y1="154" x2="164" y2="182"/>  <!-- 构皮滩 6->7 down -->
+        </g>
+        <!-- large shifts -->
+        <g stroke="var(--c1, #1e4e79)" stroke-width="2.6" stroke-linecap="round">
+          <line x1="6" y1="70"  x2="164" y2="126"/>  <!-- 溪洛渡 3->5 big down -->
+          <line x1="6" y1="210" x2="164" y2="70"/>   <!-- 功果桥 8->3 big up -->
+        </g>
+
+        <!-- endpoint dots -->
+        <g fill="var(--canvas-bg, #ffffff)" stroke-width="1.4">
+          <circle cx="6"   cy="14"  r="3.3" stroke="var(--c2, #1a7a52)"/>
+          <circle cx="6"   cy="42"  r="3.3" stroke="var(--c3, #c0392b)"/>
+          <circle cx="6"   cy="70"  r="3.3" stroke="var(--c1, #1e4e79)"/>
+          <circle cx="6"   cy="98"  r="3.3" stroke="var(--wire-stroke, #475569)"/>
+          <circle cx="6"   cy="126" r="3.3" stroke="var(--wire-stroke, #475569)"/>
+          <circle cx="6"   cy="154" r="3.3" stroke="var(--c3, #c0392b)"/>
+          <circle cx="6"   cy="182" r="3.3" stroke="var(--c2, #1a7a52)"/>
+          <circle cx="6"   cy="210" r="3.3" stroke="var(--c1, #1e4e79)"/>
+
+          <circle cx="164" cy="14"  r="3.3" stroke="var(--c2, #1a7a52)"/>
+          <circle cx="164" cy="42"  r="3.3" stroke="var(--c2, #1a7a52)"/>
+          <circle cx="164" cy="70"  r="3.3" stroke="var(--c3, #c0392b)"/>
+          <circle cx="164" cy="98"  r="3.3" stroke="var(--wire-stroke, #475569)"/>
+          <circle cx="164" cy="126" r="3.3" stroke="var(--wire-stroke, #475569)"/>
+          <circle cx="164" cy="154" r="3.3" stroke="var(--c2, #1a7a52)"/>
+          <circle cx="164" cy="182" r="3.3" stroke="var(--c3, #c0392b)"/>
+          <circle cx="164" cy="210" r="3.3" stroke="var(--c1, #1e4e79)"/>
+        </g>
+      </svg>
+    </div>
+
+    <!-- ---------- Right rank column ---------- -->
+    <div class="rank-col">
+      <svg viewBox="0 0 150 236" width="150" height="236" xmlns="http://www.w3.org/2000/svg"
+           data-edit="illustration">
+        <!-- rank grid -->
+        <g stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9">
+          <line x1="0" y1="14"  x2="150" y2="14"  stroke-dasharray="2 3"/>
+          <line x1="0" y1="42"  x2="150" y2="42"  stroke-dasharray="2 3"/>
+          <line x1="0" y1="70"  x2="150" y2="70"  stroke-dasharray="2 3"/>
+          <line x1="0" y1="98"  x2="150" y2="98"  stroke-dasharray="2 3"/>
+          <line x1="0" y1="126" x2="150" y2="126" stroke-dasharray="2 3"/>
+          <line x1="0" y1="154" x2="150" y2="154" stroke-dasharray="2 3"/>
+          <line x1="0" y1="182" x2="150" y2="182" stroke-dasharray="2 3"/>
+          <line x1="0" y1="210" x2="150" y2="210" stroke-dasharray="2 3"/>
+        </g>
+
+        <!-- rank numbers -->
+        <g fill="var(--ink-muted, #64748b)" font-size="10" font-family="'Lexend','Microsoft YaHei',sans-serif">
+          <text x="4" y="17.5">1</text>
+          <text x="4" y="45.5">2</text>
+          <text x="4" y="73.5">3</text>
+          <text x="4" y="101.5">4</text>
+          <text x="4" y="129.5">5</text>
+          <text x="4" y="157.5">6</text>
+          <text x="4" y="185.5">7</text>
+          <text x="4" y="213.5">8</text>
+        </g>
+
+        <!-- reservoir labels (right-side ordering) -->
+        <g fill="var(--ink-primary, #1e293b)" font-size="10.5" font-family="'Lexend','Microsoft YaHei',sans-serif">
+          <text x="22" y="17.5">龙滩</text>
+          <text x="22" y="45.5">小湾</text>
+          <text x="22" y="73.5">功果桥</text>
+          <text x="22" y="101.5">向家坝</text>
+          <text x="22" y="129.5">三峡</text>
+          <text x="22" y="157.5">二滩</text>
+          <text x="22" y="185.5">构皮滩</text>
+          <text x="22" y="213.5">溪洛渡</text>
+        </g>
+
+        <!-- nodes -->
+        <g fill="var(--canvas-bg, #ffffff)" stroke-width="1.6">
+          <circle cx="122" cy="14"  r="4.2" stroke="var(--c2, #1a7a52)"/>
+          <circle cx="122" cy="42"  r="4.2" stroke="var(--c2, #1a7a52)"/>
+          <circle cx="122" cy="70"  r="4.2" stroke="var(--c1, #1e4e79)"/>
+          <circle cx="122" cy="98"  r="4.2" stroke="var(--wire-stroke, #475569)"/>
+          <circle cx="122" cy="126" r="4.2" stroke="var(--wire-stroke, #475569)"/>
+          <circle cx="122" cy="154" r="4.2" stroke="var(--c2, #1a7a52)"/>
+          <circle cx="122" cy="182" r="4.2" stroke="var(--c3, #c0392b)"/>
+          <circle cx="122" cy="210" r="4.2" stroke="var(--c1, #1e4e79)"/>
+        </g>
+      </svg>
+    </div>
+
+    <!-- ---------- Arrow column ---------- -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg"
+           data-edit="illustration">
+        <path d="M3 12 H18 M13 7 L18 12 L13 17" fill="none"
+              stroke="var(--wire-stroke, #475569)" stroke-width="1.6"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ---------- Change badges column ---------- -->
+    <div class="change-col" data-edit="badge">
+      <div class="change-badge down">▼ 1</div>
+      <div class="change-badge down">▼ 1</div>
+      <div class="change-badge up">▲ 5</div>
+      <div class="change-badge flat">— 0</div>
+      <div class="change-badge flat">— 0</div>
+      <div class="change-badge up">▲ 1</div>
+      <div class="change-badge down">▼ 1</div>
+      <div class="change-badge up">▲ 5</div>
+    </div>
+
+  </div>
+
+  <!-- ================= FOOTER FEEDBACK STRIP ================= -->
+  <div class="foot-row">
+    <div class="foot-note" data-edit="card">
+      斜率越陡＝两评价体系分歧越大；深色粗线标示 |Δ<sub>S</sub>| ≥ 3 的库群。
+    </div>
+    <span class="chip" data-edit="formula">Δ<sub>S</sub> = <b>r</b><sub>Ⅱ</sub> − <b>r</b><sub>Ⅰ</sub></span>
+    <span class="chip" data-edit="formula">τ = 0.71</span>
+    <span class="formula" data-edit="formula">
+      <i>r</i><sub>Ⅰ</sub>, <i>r</i><sub>Ⅱ</sub> ∈ [1, 8]
+    </span>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+
+  .fig {
+    width: 720px;
+    height: 470px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ── Header ── */
+  .hdr {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    height: 30px;
+    flex: 0 0 30px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-bottom: 4px;
+    box-sizing: border-box;
+  }
+  .hdr-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .hdr-meta {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .chip {
+    font-size: 10.5px;
+    line-height: 1;
+    padding: 3px 7px;
+    border-radius: 3px;
+    border: 0.9px solid var(--c1, #1e4e79);
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa);
+    white-space: nowrap;
+  }
+  .chip.alt {
+    border-color: var(--c2, #0f766e);
+    color: var(--c2-ink, #0b4f4a);
+    background: var(--c2-soft, #eefbf8);
+  }
+  .chip.alt2 {
+    border-color: var(--c3, #9a5b13);
+    color: var(--c3-ink, #5f3709);
+    background: var(--c3-soft, #fdf5e9);
+  }
+
+  /* ── Body: grid with decision tree rows ── */
+  .body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+
+  /* Each tier is a flex row with its own arrow gutter */
+  .tier {
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  /* Nodes */
+  .node {
+    background: var(--canvas-bg, #ffffff);
+    border: 1px solid var(--c1, #1e4e79);
+    border-left: 3px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    padding: 5px 9px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--c1, var(--c1, #1e4e79)) 6%, transparent);
+  }
+  .node.root {
+    border-color: var(--c1, #1e4e79);
+    border-left-color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+  }
+  .node.branch {
+    border-color: var(--c2, #0f766e);
+    border-left-color: var(--c2, #0f766e);
+  }
+  .node.leaf {
+    border-color: var(--c3, #9a5b13);
+    border-left-color: var(--c3, #9a5b13);
+    border-radius: 4px;
+    background: var(--c3-soft, #fdf5e9);
+  }
+  .node.leaf.good {
+    border-left-color: var(--c2, #0f766e);
+    background: var(--c2-soft, #eefbf8);
+    border-color: var(--c2, #0f766e);
+  }
+
+  .n-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .n-title i {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+  }
+  .n-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .n-sub i {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+  }
+  .n-sub b {
+    color: var(--c1-ink, #122d47);
+    font-weight: 600;
+  }
+
+  /* Arrow gutter columns */
+  .arrows {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    width: 20px;
+    flex: 0 0 20px;
+  }
+  .arrows svg {
+    display: block;
+  }
+  .edge-tag {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    background: var(--canvas-bg, #ffffff);
+    padding: 0 2px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .edge-tag.yes { color: var(--c2, #0f766e); font-weight: 600; }
+  .edge-tag.no { color: var(--c3, #9a5b13); font-weight: 600; }
+
+  /* dashed splitter */
+  .divider {
+    border: none;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    margin: 0;
+  }
+
+  /* Branch wrapper: holds a parent + two child node groups side by side */
+  .branch-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  /* Rule/formula chip */
+  .formula-chip {
+    font-size: 10.5px;
+    line-height: 1;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 0.9px dashed var(--c1, #1e4e79);
+    color: var(--c1-ink, #122d47);
+    background: var(--canvas-bg, #ffffff);
+    white-space: nowrap;
+  }
+  .formula-chip i {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+  }
+  .formula-chip sub { font-size: 8px; }
+
+  /* Mini illustration inside node */
+  .mini-svg {
+    display: block;
+    margin-top: 1px;
+  }
+
+  /* Footer */
+  .footer {
+    flex: 0 0 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-top: 3px;
+    box-sizing: border-box;
+  }
+  .footer-note {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.2;
+  }
+  .footer-note i {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+  }
+  .footer-legend {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .leg-item {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1;
+  }
+  .leg-swatch {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+  .grad-bar {
+    width: 70px;
+    height: 7px;
+    border-radius: 2px;
+    display: inline-block;
+    background: var(--cmap-grad, linear-gradient(90deg, var(--c2-soft, #eefbf8) 0%, var(--c2-tint, #7fc8b8) 45%, var(--c2, #0f766e) 100%));
+  }
+
+  /* semantic palette bindings */
+  .node.leaf { border-color: var(--c3, #9a5b13); border-left-color: var(--c3, #9a5b13); background: var(--c3-soft, #fdf5e9); }
+.node.leaf.good { border-color: var(--c2, #0f766e); border-left-color: var(--c2, #0f766e); background: var(--c2-soft, #eefbf8); }
+.node.leaf .n-title { color: var(--c3-ink, #5f3709); }
+.node.leaf.good .n-title { color: var(--c2-ink, #0b4f4a); }
+.node.branch .n-title { color: var(--c2-ink, #0b4f4a); }
+.node.root .n-title { color: var(--c1-ink, #122d47); }
+.arrows svg line, .arrows svg polygon { stroke: var(--c1, #1e4e79); fill: var(--c1, #1e4e79); }
+.arrows svg polygon { stroke: none; }
+.mini-svg rect[fill="#e2e8f0"] { fill: var(--c4-soft, #f1f5f9); }
+.mini-svg path[stroke="#e2e8f0"] { stroke: var(--c4-tint, #e2e8f0); }
+.formula-chip { border-color: var(--c4, #7c3aed); color: var(--c4-ink, #4c1d95); background: var(--c4-soft, #f5f3ff); }
+.edge-tag.yes { color: var(--c2, #0f766e); }
+.edge-tag.no { color: var(--c3, #9a5b13); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ── Header ── -->
+  <div class="hdr">
+    <div class="hdr-title">海上风电场尾流效应耦合与机位布局优化 · 决策分类树</div>
+    <div class="hdr-meta">
+      <span class="chip" data-edit="badge">深度 3</span>
+      <span class="chip alt" data-edit="badge">叶池 ≥ 32 台</span>
+      <span class="chip alt2" data-edit="badge">尾流损失阈值</span>
+    </div>
+  </div>
+
+  <!-- ── Body ── -->
+  <div class="body">
+
+    <!-- Tier 0: root -->
+    <div class="tier">
+      <div class="node root" data-edit="card" style="width: 272px;">
+        <div class="n-title">主导风速比 <i>R</i><sub>w</sub> ≥ 0.82 ？</div>
+        <div class="n-sub"><i>N</i> = 128 台 · 基尼指数 0.58 · 入流角 270°</div>
+      </div>
+    </div>
+
+    <!-- split arrows to tier 1 -->
+    <div class="tier">
+      <div class="arrows">
+        <svg width="20" height="14" viewBox="0 0 20 14" data-edit="illustration">
+          <line x1="4" y1="0" x2="4" y2="8" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <line x1="16" y1="0" x2="16" y2="8" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <line x1="4" y1="8" x2="16" y2="8" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <line x1="4" y1="8" x2="4" y2="11" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <line x1="16" y1="8" x2="16" y2="11" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <polygon points="4,14 1.5,10 6.5,10" fill="var(--c1, #1e4e79)"/>
+          <polygon points="16,14 13.5,10 18.5,10" fill="var(--c1, #1e4e79)"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Tier 1: two branch nodes -->
+    <div class="tier" style="gap: 22px;">
+
+      <!-- Left branch -->
+      <div class="branch-group">
+        <div style="display:flex; align-items:center; gap:4px;">
+          <span class="edge-tag yes">是</span>
+          <div class="node branch" data-edit="card" style="width: 232px;">
+            <div class="n-title">行距系数 <i>α</i><sub>s</sub> ≥ 6.5 ？</div>
+            <div class="n-sub"><i>N</i> = 71 · 基尼 0.51 · 耦合强度 <i>γ</i> = 0.34</div>
+            <svg class="mini-svg" width="130" height="12" viewBox="0 0 130 12" data-edit="illustration">
+              <rect x="0" y="5" width="130" height="2" rx="1" fill="var(--c4-soft, #f1f5f9)"/>
+              <rect x="0" y="5" width="72" height="2" rx="1" fill="var(--c2, #0f766e)"/>
+              <circle cx="72" cy="6" r="3" fill="var(--c2, #0f766e)" stroke="#ffffff" stroke-width="0.9"/>
+              <line x1="102" y1="0" x2="102" y2="12" stroke="var(--c3, #9a5b13)" stroke-width="0.9" stroke-dasharray="2 1.5"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right branch -->
+      <div class="branch-group">
+        <div style="display:flex; align-items:center; gap:4px;">
+          <span class="edge-tag no">否</span>
+          <div class="node branch" data-edit="card" style="width: 232px;">
+            <div class="n-title">湍流强度 <i>I</i><sub>t</sub> ≥ 0.11 ？</div>
+            <div class="n-sub"><i>N</i> = 57 · 基尼 0.43 · 尾流叠加 <i>k</i> = 0.048</div>
+            <svg class="mini-svg" width="130" height="12" viewBox="0 0 130 12" data-edit="illustration">
+              <rect x="0" y="5" width="130" height="2" rx="1" fill="var(--c4-soft, #f1f5f9)"/>
+              <rect x="0" y="5" width="44" height="2" rx="1" fill="var(--c1, #1e4e79)"/>
+              <circle cx="44" cy="6" r="3" fill="var(--c1, #1e4e79)" stroke="#ffffff" stroke-width="0.9"/>
+              <line x1="64" y1="0" x2="64" y2="12" stroke="var(--c3, #9a5b13)" stroke-width="0.9" stroke-dasharray="2 1.5"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <hr class="divider" />
+
+    <!-- arrow gutters row for tier 1 → tier 2 -->
+    <div class="tier" style="gap: 22px;">
+      <div class="arrows">
+        <svg width="20" height="14" viewBox="0 0 20 14" data-edit="illustration">
+          <line x1="4" y1="0" x2="4" y2="8" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <line x1="16" y1="0" x2="16" y2="8" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <line x1="4" y1="8" x2="16" y2="8" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <polygon points="4,14 1.5,10 6.5,10" fill="var(--c1, #1e4e79)"/>
+          <polygon points="16,14 13.5,10 18.5,10" fill="var(--c1, #1e4e79)"/>
+        </svg>
+      </div>
+      <div class="arrows">
+        <svg width="20" height="14" viewBox="0 0 20 14" data-edit="illustration">
+          <line x1="4" y1="0" x2="4" y2="8" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <line x1="16" y1="0" x2="16" y2="8" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <line x1="4" y1="8" x2="16" y2="8" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <polygon points="4,14 1.5,10 6.5,10" fill="var(--c1, #1e4e79)"/>
+          <polygon points="16,14 13.5,10 18.5,10" fill="var(--c1, #1e4e79)"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Tier 2: leaves -->
+    <div class="tier" style="gap: 22px;">
+
+      <!-- Left leaves: 密集 / 适中 -->
+      <div style="display:flex; gap:6px; align-items:flex-start;">
+        <span class="edge-tag yes" style="margin-top:8px;">是</span>
+        <div class="node leaf" data-edit="card" style="width: 112px;">
+          <div class="n-title">A 密集阵列</div>
+          <div class="n-sub"><i>N</i> = 40 · 损失 <b>11.2%</b></div>
+          <svg class="mini-svg" width="96" height="18" viewBox="0 0 96 18" data-edit="illustration">
+            <rect x="0" y="12" width="17" height="6" fill="var(--c1-tint, #cbd5e1)"/>
+            <rect x="19" y="8" width="11" height="10" fill="var(--c3, #9a5b13)" opacity="0.75"/>
+            <rect x="32" y="0" width="17" height="18" fill="var(--c3, #9a5b13)"/>
+            <rect x="51" y="10" width="11" height="8" fill="var(--c1-tint, #cbd5e1)"/>
+            <rect x="64" y="14" width="17" height="4" fill="var(--c4-soft, #f1f5f9)"/>
+            <path d="M 0 16 L 96 16" stroke="var(--c4-tint, #e2e8f0)" stroke-width="0.6"/>
+          </svg>
+        </div>
+        <span class="edge-tag no" style="margin-top:8px;">否</span>
+        <div class="node leaf good" data-edit="card" style="width: 112px;">
+          <div class="n-title">B 适度稀疏</div>
+          <div class="n-sub"><i>N</i> = 31 · 损失 <b>5.4%</b></div>
+          <svg class="mini-svg" width="96" height="18" viewBox="0 0 96 18" data-edit="illustration">
+            <rect x="0" y="4" width="17" height="14" fill="var(--c2, #0f766e)"/>
+            <rect x="19" y="10" width="11" height="8" fill="var(--c2, #9fcdbf)"/>
+            <rect x="32" y="12" width="17" height="6" fill="var(--c1-tint, #cbd5e1)"/>
+            <rect x="51" y="8" width="11" height="10" fill="var(--c2, #9fcdbf)"/>
+            <rect x="64" y="14" width="17" height="4" fill="var(--c4-soft, #f1f5f9)"/>
+            <path d="M 0 16 L 96 16" stroke="var(--c4-tint, #e2e8f0)" stroke-width="0.6"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Right leaves: 高剪切 / 低剪切 -->
+      <div style="display:flex; gap:6px; align-items:flex-start;">
+        <span class="edge-tag yes" style="margin-top:8px;">是</span>
+        <div class="node leaf" data-edit="card" style="width: 112px;">
+          <div class="n-title">C 高剪切区</div>
+          <div class="n-sub"><i>N</i> = 28 · 损失 <b>7.9%</b></div>
+          <svg class="mini-svg" width="96" height="18" viewBox="0 0 96 18" data-edit="illustration">
+            <rect x="0" y="10" width="17" height="8" fill="var(--c1-tint, #cbd5e1)"/>
+            <rect x="19" y="0" width="11" height="18" fill="var(--c1, #1e4e79)"/>
+            <rect x="32" y="9" width="17" height="9" fill="var(--c3, #9a5b13)" opacity="0.7"/>
+            <rect x="51" y="13" width="11" height="5" fill="var(--c4-soft, #f1f5f9)"/>
+            <rect x="64" y="14" width="17" height="4" fill="var(--c4-soft, #f1f5f9)"/>
+            <path d="M 0 16 L 96 16" stroke="var(--c4-tint, #e2e8f0)" stroke-width="0.6"/>
+          </svg>
+        </div>
+        <span class="edge-tag no" style="margin-top:8px;">否</span>
+        <div class="node leaf good" data-edit="card" style="width: 112px;">
+          <div class="n-title">D 均匀低剪</div>
+          <div class="n-sub"><i>N</i> = 29 · 损失 <b>4.1%</b></div>
+          <svg class="mini-svg" width="96" height="18" viewBox="0 0 96 18" data-edit="illustration">
+            <rect x="0" y="2" width="17" height="14" fill="var(--c2, #0f766e)"/>
+            <rect x="19" y="8" width="11" height="10" fill="var(--c2, #7fc8b8)"/>
+            <rect x="32" y="11" width="17" height="7" fill="var(--c2-tint, #b9ded5)"/>
+            <rect x="51" y="13" width="11" height="5" fill="var(--c4-soft, #f1f5f9)"/>
+            <rect x="64" y="14" width="17" height="4" fill="var(--c4-soft, #f1f5f9)"/>
+            <path d="M 0 16 L 96 16" stroke="var(--c4-tint, #e2e8f0)" stroke-width="0.6"/>
+          </svg>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- ── Footer ── -->
+  <div class="footer">
+    <div class="footer-note">
+      左支为条件成立 · 叶节点给阵列类别与尾流损失占比 · 小柱为横风向切变分布（示意）
+    </div>
+    <div class="footer-legend">
+      <span class="leg-item"><span class="leg-swatch" style="background:var(--c1-tint, #cbd5e1);"></span>低损失</span>
+      <span class="leg-item"><span class="leg-swatch" style="background:var(--c3, #9a5b13);"></span>中损失</span>
+      <span class="leg-item"><span class="leg-swatch" style="background:var(--c2, #0f766e);"></span>优</span>
+      <span class="leg-item"><span class="grad-bar"></span><i>&nbsp;损失率</i></span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

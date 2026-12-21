@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>第二小问与第三小问的技术路线图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1131px;
+    height: 840px;
+    display: grid;
+    grid-template-columns: 50px 398px 38px 222px 2px 206px 2px 203px 10px;
+    grid-template-rows: 34px 89px 315px 12px 62px 218px 110px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "SimHei", sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .slot { display: inline-block; white-space: nowrap; }
+  .e-diamond .slot { transform: translateX(-0.5px) scaleX(0.95); }
+
+  /* ================= Panel A (50..448, 123..438) ================= */
+  .pA {
+    grid-area: 3 / 2 / 4 / 3;
+    display: grid;
+    grid-template-columns: 17px 41px 32px 17.5px 22.5px 111px 23.5px 14.5px 94px 25px;
+    grid-template-rows: 23px 33px 20px 33px 19px 33px 19px 33px 19px 33px 50px;
+    background: var(--c1-soft, #DAE1F3);
+    border: 2px solid var(--c1, #7C9AD5);
+    border-radius: 14px;
+  }
+  .pA > * { position: relative; z-index: 2; }
+  .a-box {
+    grid-column: 6 / 7;
+    display: flex; align-items: center; justify-content: center;
+    border: 1.8px solid var(--c1, #5B82CB);
+    border-radius: 8px;
+    color: var(--c1, #4671C4);
+    font-size: 20px;
+    letter-spacing: 0px;
+  }
+  .a-box.b1 { grid-row: 2 / 3; }
+  .a-box.b2 { grid-row: 4 / 5; }
+  .a-box.b3 { grid-row: 6 / 7; }
+  .a-box.b4 { grid-row: 8 / 9; }
+  .a-box.b5 { grid-row: 10 / 11; }
+  .a-pill {
+    grid-area: 6 / 2 / 7 / 4;
+    align-self: center;
+    height: 40px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+    background: var(--c1-soft, #E3E8F6);
+    border: 1.8px solid var(--c1, #5B82CB);
+    border-radius: 8px;
+    color: var(--c1, #4671C4);
+    font-size: 13px;
+    line-height: 17px;
+    z-index: 2;
+  }
+  .a-pill .ln { display: block; }
+  .a-vbox {
+    grid-area: 5 / 9 / 8 / 10;
+    align-self: center;
+    height: 66px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+    border: 1.8px solid var(--c1, #5B82CB);
+    border-radius: 8px;
+    color: var(--c1, #4671C4);
+    font-size: 14px;
+    line-height: 18px;
+  }
+  .a-vbox .ln { display: block; }
+
+  /* ================= Panel B (486..708, 34..438) ================= */
+  .pB {
+    grid-area: 2 / 4 / 4 / 5;
+    display: grid;
+    grid-template-columns: 24px 30px 121px 29px 18px;
+    grid-template-rows: 31px 28px 3px 60px 25px 56px 25px 55px 27px 55px 39px;
+    background: var(--c3-tint, #C5DFB3);
+    color: var(--c3-ink, #375522);
+    position: relative;
+  }
+  .pB > * { position: relative; z-index: 2; }
+  .b-head {
+    grid-area: 2 / 2 / 3 / 5;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c3, #A8D08D);
+    border-radius: 12px;
+    font-size: 15.5px;
+    font-weight: 700;
+  }
+  .b-base {
+    grid-area: 4 / 2 / 5 / 5;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+    background: var(--c3-soft, #E1EED9);
+    border-radius: 12px;
+    font-size: 16.5px;
+    font-weight: 400;
+    line-height: 29px;
+  }
+  .b-base .ln { display: block; }
+  .b-pill {
+    grid-column: 3 / 4;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+    background: var(--c3-soft, #E1EED9);
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 19px;
+  }
+  .b-pill .ln { display: block; }
+  .b-pill.p1 { grid-row: 6 / 7; }
+  .b-pill.p2 { grid-row: 8 / 9; }
+  .b-pill.p3 { grid-row: 10 / 11; }
+  .b-small {
+    grid-column: 3 / 4;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--c3, #4F6547);
+    transform: translateX(-31px);
+  }
+  .b-small.s2 { font-size: 11px; }
+  .b-small.s1 { grid-row: 7 / 8; }
+  .b-small.s2 { grid-row: 9 / 10; }
+
+  /* ================= Panel C (710..916, 34..438) ================= */
+  .pC {
+    grid-area: 2 / 6 / 4 / 7;
+    display: grid;
+    grid-template-columns: 29px 14px 33px 6px 20px 39px 16px 40px 9px;
+    grid-template-rows: 20px 20px 14px 44px 8px 28px 32px 24px 6px 62px 2px 99px 45px;
+    background: var(--c4-soft, #FAE4D4);
+    color: var(--c4-ink, #7a3b12);
+    position: relative;
+  }
+  .pC > * { position: relative; z-index: 2; }
+  .c-head {
+    grid-area: 2 / 2 / 3 / 9;
+    align-self: start; justify-self: start;
+    width: 160px; height: 20px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c4-tint, #F4B083);
+    border: 1.8px solid var(--c4, #ED7D31);
+    color: var(--c4-ink, #7a3b12);
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .c-box {
+    grid-row: 4 / 5;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+    background: var(--c4-tint, #FBE3D2);
+    border: 1.6px solid var(--c4, #ED7D31);
+    color: var(--c4-ink, #7a3b12);
+    font-weight: 700;
+    line-height: 13px;
+  }
+  .c-box .ln { display: block; }
+  .c-box.cb1 { grid-column: 3 / 5; font-size: 12px; }
+  .c-box.cb1 .ln1 { font-size: 9.5px; }
+  .c-box.cb2 { grid-column: 6 / 7; font-size: 10.5px; }
+  .c-box.cb3 { grid-column: 8 / 9; font-size: 10.5px; }
+  .c-warn {
+    grid-area: 7 / 3 / 8 / 8;
+    align-self: center;
+    width: 110px; height: 33px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c4-tint, #F7CAAC);
+    border: 1.8px solid var(--c4, #ED7D31);
+    color: var(--c4-ink, #7a3b12);
+    border-radius: 16px;
+    font-size: 12px;
+    font-weight: 700;
+    transform: translateX(5px);
+  }
+  .c-dlabel {
+    grid-area: 10 / 3 / 11 / 8;
+    z-index: 7 !important;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--c4-ink, #7a3b12);
+    line-height: 15px;
+    transform: translate(3px, -2px);
+  }
+  .c-dlabel .ln { display: block; }
+  .c-rows {
+    grid-area: 12 / 3 / 13 / 8;
+    justify-self: center;
+    width: 96px;
+    display: grid;
+    grid-template-rows: repeat(5, 19.8px);
+    transform: translateX(1.5px);
+  }
+  .c-row {
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c4-tint, #FBE3D2);
+    border-bottom: 1.2px solid var(--c4, #ED7D31);
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--c4-ink, #7a3b12);
+  }
+  .c-row:last-child { border-bottom: none; }
+
+  /* ================= Panel D (918..1121, 34..438) ================= */
+  .pD {
+    grid-area: 2 / 8 / 4 / 9;
+    display: grid;
+    grid-template-columns: 42px 8px 7px 41px 10px 41px 10px 7px 4px 6px 27px;
+    grid-template-rows: 57px 35px 16px 35px 1px 84px 28px 25px 123px;
+    background: var(--c1-soft, #DEEBF6);
+    color: var(--c1-ink, #1f3a6e);
+    position: relative;
+  }
+  .pD > * { position: relative; z-index: 2; }
+  .d-pill {
+    grid-area: 2 / 4 / 3 / 7;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c1-tint, #BCD6EC);
+    border: 2px solid var(--c1, #4472C4);
+    color: var(--c1-ink, #1f3a6e);
+    border-radius: 18px;
+    font-size: 18.5px;
+    font-weight: 700;
+    transform: translateX(1px);
+  }
+  .d-bar {
+    grid-area: 4 / 2 / 5 / 8;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c1-tint, #B5C4E7);
+    border: 1.6px solid var(--c1, #4472C4);
+    color: var(--c1-ink, #1f3a6e);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+    transform: translateX(0.5px);
+  }
+  .d-block {
+    grid-area: 6 / 2 / 7 / 8;
+    display: grid;
+    grid-template-columns: 8px 48px 10px 48px 10px;
+    grid-template-rows: 19px 47px 18px;
+    background: var(--c1-tint, #BCD6EC);
+    border: 1.6px solid var(--c1, #4472C4);
+  }
+  .d-circle {
+    grid-row: 2 / 3;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c1-tint, #BCD6EC);
+    border: 1.8px solid var(--c1, #4472C4);
+    color: var(--c1-ink, #1f3a6e);
+    border-radius: 50%;
+    font-size: 13.5px;
+    font-weight: 700;
+    transform: translateX(1px);
+  }
+  .d-circle.dc1 { grid-column: 2 / 3; }
+  .d-circle.dc2 { grid-column: 4 / 5; }
+  .d-model {
+    grid-area: 8 / 4 / 9 / 8;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c1-tint, #BCD6EC);
+    border: 1.8px solid var(--c1, #4472C4);
+    color: var(--c1-ink, #1f3a6e);
+    border-radius: 13px;
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+
+  /* ================= Bottom (450..816) ================= */
+  .bottom {
+    grid-area: 5 / 1 / 8 / 10;
+    display: grid;
+    grid-template-columns: 448px 673px;
+    grid-template-rows: 366px;
+    position: relative;
+  }
+  /* --- E 传统模型 (0..448, 450..816 local) --- */
+  .gE {
+    grid-area: 1 / 1 / 2 / 2;
+    display: grid;
+    grid-template-columns: 11px 136px 59px 5px 21px 38px 26px 22px 6px 58px 66px;
+    grid-template-rows: 84px 76px 28px 63px 43px 59px 13px;
+    position: relative;
+  }
+  .gE > * { position: relative; z-index: 2; }
+  .e-diamond {
+    grid-area: 2 / 4 / 3 / 10;
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--c2-ink, #6b4a00);
+    z-index: 3;
+  }
+  .e-diamond .shape { position: absolute; left: 0; top: 0; z-index: -1; }
+  .e-diamond .slot { --sx: 0.95; }
+  .e-circle {
+    grid-row: 4 / 5;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c2-tint, #FDE499);
+    border: 2px solid var(--c2, #FCC20E);
+    border-radius: 50%;
+    font-size: 17.5px;
+    font-weight: 700;
+    color: var(--c2-ink, #6b4a00);
+    z-index: 3;
+    transform: translate(-0.5px, -1px);
+  }
+  .e-circle.ec1 { grid-column: 3 / 5; }
+  .e-circle.ec2 { grid-column: 6 / 8; }
+  .e-circle.ec3 { grid-column: 9 / 11; }
+  .e-ellipse {
+    grid-area: 6 / 4 / 7 / 10;
+    align-self: center; justify-self: center;
+    width: 91px; height: 59px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+    background: var(--c2-tint, #FDE499);
+    border: 2px solid var(--c2, #FCC20E);
+    border-radius: 50%;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 21px;
+    color: var(--c2-ink, #6b4a00);
+    z-index: 3;
+    transform: translateY(-1px);
+  }
+  .e-ellipse .ln { display: block; }
+
+  /* --- FG region (448..1121, 450..816 local) --- */
+  .gFG {
+    grid-area: 1 / 2 / 2 / 3;
+    display: grid;
+    grid-template-columns: 9px 346px 109px 209px;
+    grid-template-rows: 21px 33px 227px 85px;
+    position: relative;
+  }
+  .f-panel {
+    grid-area: 3 / 2 / 4 / 3;
+    display: grid;
+    grid-template-columns: 15px 53px 12px 62px 53px 49px 53px 31px 18px;
+    grid-template-rows: 30px 30px 107px 60px;
+    background: var(--c3-soft, #E1EED9);
+    border: 2px solid var(--c3, #A9D18E);
+    border-radius: 14px;
+  }
+  .f-panel > * { position: relative; z-index: 2; }
+  .f-caps {
+    grid-row: 3 / 4;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+    background: var(--c3, #A8D08D);
+    border: 2.2px solid var(--c3, #4D6C39);
+    border-radius: 28px;
+    margin: -2px;
+    color: #ffffff;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 21px;
+  }
+  .f-caps .ln { display: block; }
+  .f-caps.fc1 { grid-column: 2 / 3; }
+  .f-caps.fc2 { grid-column: 5 / 6; }
+  .f-caps.fc3 { grid-column: 7 / 8; font-size: 15px; line-height: 17px; }
+  .f-plus {
+    grid-area: 3 / 6 / 4 / 7;
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Arial", sans-serif;
+    font-size: 41px;
+    font-weight: 400;
+    color: var(--c3-ink, #375623);
+    line-height: 1;
+    transform: translate(-3px, -3px);
+  }
+  .fb-text {
+    grid-area: 1 / 2 / 2 / 3;
+    align-self: start; justify-self: start;
+    margin-left: 300px; margin-top: 21px;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--ink-muted, #64748b);
+  }
+
+  /* --- G 评价模型有效度 --- */
+  .gG {
+    grid-area: 1 / 4 / 2 / 5;
+    align-self: start;
+    margin-top: 21px;
+    width: 209px; height: 236px;
+    position: relative;
+    display: grid;
+    grid-template-columns: 35px 141px 33px;
+    grid-template-rows: 20px 14px 25px 22px 28px 8px 27px 11px 27px 11px 27px 16px;
+    z-index: 2;
+  }
+  .gG .shape { position: absolute; left: 0; top: 0; z-index: 0; }
+  .gG > *:not(.shape) { position: relative; z-index: 2; }
+  .g-title {
+    grid-area: 3 / 1 / 4 / 4;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--c3-ink, #375522);
+    transform: translate(1.5px, 2px);
+  }
+  .g-row {
+    grid-column: 2 / 3;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c3-tint, #C5DFB3);
+    border: 1.4px solid var(--c3, #6FAC46);
+    border-radius: 3px;
+    font-family: "SimSun", "NSimSun", serif;
+    font-size: 20px;
+    font-weight: 400;
+    color: var(--c3-ink, #375522);
+    transform: translateY(-1px);
+  }
+  .g-row.gr1 { grid-row: 5 / 6; }
+  .g-row.gr2 { grid-row: 7 / 8; }
+  .g-row.gr3 { grid-row: 9 / 10; }
+  .g-row.gr4 { grid-row: 11 / 12; }
+
+  .fig > .wires { position: absolute; left: 0; top: 0; width: 1131px; height: 840px; pointer-events: none; z-index: 6; }
+
+  /* semantic palette bindings */
+  .pC .c-box, .pC .c-row { color: var(--c4-ink, #7a3b12); }
+.pC .c-head, .pC .c-warn { color: var(--c4-ink, #7a3b12); }
+.pD .d-pill, .pD .d-bar, .pD .d-circle, .pD .d-model { color: var(--c1-ink, #1f3a6e); }
+.gG .g-title { color: var(--c3-ink, #375522); }
+.gG .g-row { color: var(--c3-ink, #375522); }
+.e-diamond, .e-circle, .e-ellipse { color: var(--c2-ink, #6b4a00); }
+.fb-text { color: var(--ink-muted, #64748b); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00228" data-source-fig="fig_00228" data-width="1131" data-height="840" data-category="flowchart">
+  <!-- ============ Panel A ============ -->
+  <div class="pA">
+    <div class="a-pill" data-slot="s01"><span class="slot" spellcheck="false"><span class="ln">评价不同时段</span><span class="ln">的交通拥堵度</span></span></div>
+    <div class="a-box b1" data-slot="s02"><span class="slot" spellcheck="false">畅通</span></div>
+    <div class="a-box b2" data-slot="s03"><span class="slot" spellcheck="false">基本畅通</span></div>
+    <div class="a-box b3" data-slot="s04"><span class="slot" spellcheck="false">轻度拥挤</span></div>
+    <div class="a-box b4" data-slot="s05"><span class="slot" spellcheck="false">中度拥挤</span></div>
+    <div class="a-box b5" data-slot="s06"><span class="slot" spellcheck="false">重度拥挤</span></div>
+    <div class="a-vbox" data-slot="s07"><span class="slot" spellcheck="false"><span class="ln">带有拥挤度的</span><span class="ln">视频数据集</span></span></div>
+  </div>
+
+  <!-- ============ Panel B ============ -->
+  <div class="pB">
+    <div class="b-head" data-slot="s08"><span class="slot" spellcheck="false">预测依据</span></div>
+    <div class="b-base" data-slot="s09"><span class="slot" spellcheck="false"><span class="ln">算法本身的有效性</span><span class="ln">指标本身的有效性</span></span></div>
+    <div class="b-pill p1" data-slot="s10"><span class="slot" spellcheck="false">参考阈值</span></div>
+    <div class="b-small s1" data-slot="s11"><span class="slot" spellcheck="false">调整</span></div>
+    <div class="b-pill p2" data-slot="s12"><span class="slot" spellcheck="false"><span class="ln">提高模型</span><span class="ln">准确度</span></span></div>
+    <div class="b-small s2" data-slot="s13"><span class="slot" spellcheck="false">迭代优化</span></div>
+    <div class="b-pill p3" data-slot="s14"><span class="slot" spellcheck="false">粒子群算法</span></div>
+  </div>
+
+  <!-- ============ Panel C ============ -->
+  <div class="pC">
+    <div class="c-head" data-slot="s15"><span class="slot" spellcheck="false">第三段视频数据</span></div>
+    <div class="c-box cb1" data-slot="s16"><span class="slot" spellcheck="false"><span class="ln ln1">LSTM</span><span class="ln">模型</span></span></div>
+    <div class="c-box cb2" data-slot="s17"><span class="slot" spellcheck="false"><span class="ln">时间序</span><span class="ln">列模型</span></span></div>
+    <div class="c-box cb3" data-slot="s18"><span class="slot" spellcheck="false"><span class="ln">TPI值</span><span class="ln">预测拥</span><span class="ln">挤状态</span></span></div>
+    <div class="c-warn" data-slot="s19"><span class="slot" spellcheck="false">实时预警交通流指标</span></div>
+    <div class="c-dlabel" data-slot="s20"><span class="slot" spellcheck="false"><span class="ln">根据阈值判</span><span class="ln">定拥堵状态</span></span></div>
+    <div class="c-rows">
+      <div class="c-row" data-slot="s21"><span class="slot" spellcheck="false">基本畅通</span></div>
+      <div class="c-row" data-slot="s22"><span class="slot" spellcheck="false">缓行</span></div>
+      <div class="c-row" data-slot="s23"><span class="slot" spellcheck="false">轻度拥堵</span></div>
+      <div class="c-row" data-slot="s24"><span class="slot" spellcheck="false">拥堵</span></div>
+      <div class="c-row" data-slot="s25"><span class="slot" spellcheck="false">严重拥堵</span></div>
+    </div>
+  </div>
+
+  <!-- ============ Panel D ============ -->
+  <div class="pD">
+    <div class="d-pill" data-slot="s26"><span class="slot" spellcheck="false">模型验证</span></div>
+    <div class="d-bar" data-slot="s27"><span class="slot" spellcheck="false">四个检测点视频数据集</span></div>
+    <div class="d-block">
+      <div class="d-circle dc1" data-slot="s28"><span class="slot" spellcheck="false">训练集</span></div>
+      <div class="d-circle dc2" data-slot="s29"><span class="slot" spellcheck="false">预测集</span></div>
+    </div>
+    <div class="d-model" data-slot="s30"><span class="slot" spellcheck="false">时间序列/Lstm模型</span></div>
+  </div>
+
+  <!-- ============ Bottom: E / F / G ============ -->
+  <div class="bottom">
+    <div class="gE">
+      <div class="e-diamond" data-slot="s31">
+        <svg data-edit="illustration" class="shape" width="118" height="76" viewBox="0 0 118 76" xmlns="http://www.w3.org/2000/svg"><polygon points="59,2 116,38 59,74 2,38" fill="var(--c2-tint, #FDE499)" stroke="var(--c2, #FCC20E)" stroke-width="2.5" stroke-linejoin="miter"/></svg>
+        <span class="slot" spellcheck="false">建立传统模型</span>
+      </div>
+      <div class="e-circle ec1" data-slot="s32"><span class="slot" spellcheck="false">流量</span></div>
+      <div class="e-circle ec2" data-slot="s33"><span class="slot" spellcheck="false">速度</span></div>
+      <div class="e-circle ec3" data-slot="s34"><span class="slot" spellcheck="false">密度</span></div>
+      <div class="e-ellipse" data-slot="s35"><span class="slot" spellcheck="false"><span class="ln">交通拥堵</span><span class="ln">指数</span></span></div>
+    </div>
+
+    <div class="gFG">
+      <div class="f-panel">
+        <div class="f-caps fc1" data-slot="s36"><span class="slot" spellcheck="false"><span class="ln">新数</span><span class="ln">据集</span></span></div>
+        <div class="f-caps fc2" data-slot="s37"><span class="slot" spellcheck="false"><span class="ln">视频</span><span class="ln">数据</span></span></div>
+        <div class="f-plus" data-slot="s38"><span class="slot" spellcheck="false">+</span></div>
+        <div class="f-caps fc3" data-slot="s39"><span class="slot" spellcheck="false"><span class="ln">以2分</span><span class="ln">钟为间</span><span class="ln">隔划分</span></span></div>
+      </div>
+      <div class="fb-text" data-slot="s40"><span class="slot" spellcheck="false">反馈</span></div>
+
+      <div class="gG">
+        <svg data-edit="illustration" class="shape" width="209" height="236" viewBox="0 0 209 236" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="107,0 209,75 209,236 3,236 3,75" fill="var(--c1-soft, #DEEBF6)" stroke="var(--c1-soft, #D2DFEE)" stroke-width="1"/>
+        </svg>
+        <div class="g-title" data-slot="s41"><span class="slot" spellcheck="false">评价模型有效度</span></div>
+        <div class="g-row gr1" data-slot="s42"><span class="slot" spellcheck="false">准确率</span></div>
+        <div class="g-row gr2" data-slot="s43"><span class="slot" spellcheck="false">召回率</span></div>
+        <div class="g-row gr3" data-slot="s44"><span class="slot" spellcheck="false">调和均值</span></div>
+        <div class="g-row gr4" data-slot="s45"><span class="slot" spellcheck="false">阈值的有效度</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SVG 线层（全局像素坐标） ============ -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1131 840" xmlns="http://www.w3.org/2000/svg">
+    <!-- 顶部大回路：带有拥挤度视频数据集 → 模型验证 -->
+    <g fill="none" stroke="var(--c1, #4A76C4)" stroke-width="2.1" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M 376 234 V 10 H 1022 V 82"/>
+      <polygon points="1015,82 1029,82 1022,90" fill="var(--c1, #4A76C4)" stroke="none"/>
+      <!-- A 区树形连线 -->
+      <path d="M 140 268 H 157.5 M 157.5 164 V 371 M 157.5 164 H 180 M 157.5 216 H 180 M 157.5 268 H 180 M 157.5 319.5 H 180 M 157.5 371 H 180"/>
+      <path d="M 291 164 H 314.5 M 291 216 H 314.5 M 291 268 H 314.5 M 291 319.5 H 314.5 M 291 371 H 314.5 M 314.5 164 V 371 M 291 268 H 321"/>
+      <polygon points="320,261 329,268 320,275" fill="var(--c1, #4A76C4)" stroke="none"/>
+      <!-- D 区连线 -->
+      <path d="M 1021.5 127 V 134"/>
+      <polygon points="1015,134 1028,134 1021.5,142" fill="var(--c1, #4A76C4)" stroke="none"/>
+      <path d="M 992 244 V 269 H 950 V 302 H 966"/>
+      <polygon points="966,296 975,302 966,308" fill="var(--c1, #4A76C4)" stroke="none"/>
+      <path d="M 1026 290 V 265 H 1050 V 253"/>
+      <polygon points="1045,253 1055,253 1050,243.5" fill="var(--c1, #4A76C4)" stroke="none"/>
+      <path d="M 1074 220.5 H 1098.5 V 446 H 1018 V 458"/>
+      <polygon points="1012,458 1024,458 1018,471" fill="var(--c1, #4A76C4)" stroke="none"/>
+    </g>
+
+    <!-- 蓝色虚线：参考阈值 → LSTM；LSTM → 模型验证 -->
+    <g fill="none" stroke="var(--c1, #4A76C4)" stroke-width="2" stroke-dasharray="6 4">
+      <path d="M 661 210 H 720 V 110 H 745"/>
+      <path d="M 772 133 V 145 H 920 V 108 H 964"/>
+    </g>
+    <polygon points="745,104 753,110 745,116" fill="var(--c1, #4A76C4)"/>
+    <polygon points="964,102 975,108 964,114" fill="var(--c1, #4A76C4)"/>
+
+    <!-- C 区上部折线箭头（蓝）与橙色箭头 -->
+    <path d="M 819 72 V 80 H 772" fill="none" stroke="var(--c1, #4A76C4)" stroke-width="2.4"/>
+    <polygon points="765,78 779,78 772,88" fill="var(--c1, #4A76C4)"/>
+    <path d="M 832 74 V 80" fill="none" stroke="var(--c2, #ED7D31)" stroke-width="2.6"/>
+    <polygon points="826,78 838,78 832,88" fill="var(--c2, #ED7D31)"/>
+    <path d="M 852 107 H 859" fill="none" stroke="var(--c2, #ED7D31)" stroke-width="2.6"/>
+    <polygon points="858,101 867,107 858,113" fill="var(--c2, #ED7D31)"/>
+
+    <!-- C 区灰色粗箭头（两段） -->
+    <g fill="var(--c4-tint, #F4B083)">
+      <polygon points="805,134 819,134 819,154 828,154 812,172 796,154 805,154"/>
+      <polygon points="805,200 819,200 819,208 828,208 812,225 796,208 805,208"/>
+    </g>
+
+    <!-- C 区菱形 + 左右回环弧箭头（矢量近似） -->
+    <polygon points="813,224 868,258 813,292 758,258" fill="var(--c2-tint, #F7CAAC)"/>
+    <g fill="var(--c4-soft, #FBE3D2)" stroke="var(--c4, #ED7D31)" stroke-width="1.5" stroke-linejoin="miter">
+      <path d="M 762 252 C 738 257 724 276 724 297 C 724 312 729 324 738 332 L 752 322 C 745 316 741 307 741 297 C 741 281 751 269 767 263 Z"/>
+      <polygon points="734,318 758,344 734,370 742,344"/>
+      <path d="M 864 252 C 888 257 902 276 902 297 C 902 312 897 324 888 332 L 874 322 C 881 316 885 307 885 297 C 885 281 875 269 859 263 Z"/>
+      <polygon points="890,318 866,344 890,370 882,344"/>
+    </g>
+
+    <!-- B 区绿色上箭头 + F 区绿色反馈回路 -->
+    <g fill="none" stroke="var(--c3, #6FAC46)" stroke-width="3">
+      <path d="M 600.5 260 V 250"/>
+      <path d="M 600.5 342 V 332"/>
+      <path d="M 600.5 458.5 V 412"/>
+    </g>
+    <g fill="var(--c3, #6FAC46)">
+      <polygon points="594,251 607,251 600.5,239"/>
+      <polygon points="594,333 607,333 600.5,321"/>
+      <polygon points="594,413 607,413 600.5,401"/>
+    </g>
+    <path d="M 600.5 458.5 H 970 V 505" fill="none" stroke="var(--c3, #9EC682)" stroke-width="2.3"/>
+
+    <!-- E 区：黄色反馈环 + 树形箭头 -->
+    <path d="M 219 773.5 H 11.5 V 268 H 57" fill="none" stroke="var(--c2, #FFD964)" stroke-width="2.6"/>
+    <polygon points="57,260.5 67,268 57,275.5" fill="var(--c2, #FFD964)"/>
+    <g fill="none" stroke="var(--c2, #FCC20E)" stroke-width="3" stroke-linecap="round">
+      <path d="M 265 610 V 631"/>
+      <path d="M 265 617 C 240 625 205 618 187 627 L 181 630"/>
+      <path d="M 265 617 C 290 625 325 618 343 627 L 349 630"/>
+      <path d="M 265 701 V 732"/>
+      <path d="M 179 702 C 179 714 200 718 236 718 C 256 718 265 722 265 728"/>
+      <path d="M 350 702 C 350 714 330 718 295 718 C 274 718 265 722 265 728"/>
+    </g>
+    <g fill="var(--c2, #FCC20E)">
+      <polygon points="257,628 273,628 265,639"/>
+      <polygon points="171,627 187,627 179,639"/>
+      <polygon points="342,627 358,627 350,639"/>
+      <polygon points="257,730 273,730 265,744"/>
+    </g>
+
+    <!-- E 区灰色左向粗箭头 -->
+    <polygon points="349,584 366,570 366,576 435,576 435,592 366,592 366,598" fill="var(--c4-tint, #F4B083)"/>
+    <polygon points="349,584 366,570 366,574 367,574 367,594 366,594 366,598" fill="var(--c2, #FCC20E)"/>
+
+    <!-- F 区：点划线圆角框、白色尖括号箭头 -->
+    <rect x="584" y="536" width="201" height="162" rx="10" fill="none" stroke="var(--c3, #A8D08D)" stroke-width="2.4" stroke-dasharray="10 4 2 4"/>
+    <polygon points="538,617 558,586 567,593 549,617 567,641 558,648" fill="var(--c3-soft, #E1EED9)" stroke="var(--c3, #70AD47)" stroke-width="2.2" stroke-linejoin="miter"/>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

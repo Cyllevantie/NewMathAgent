@@ -562,10 +562,6 @@ def read_workspace_logs(
     """Return structured execution logs from run.log.jsonl (or telemetry fallback), grouped by stage U1..U5."""
     store = RunLogStore(ws.run_log_jsonl)
     entries, next_seq = store.read(after_seq=after_seq, limit=0)
-    for row in entries:
-        for field in ("tag", "message"):
-            if isinstance(row.get(field), str):
-                row[field] = normalize_tool_names(row[field])
 
     if not entries and after_seq == 0 and ws.telemetry_steps_jsonl.is_file():
         steps = TelemetryStore(ws.telemetry_steps_jsonl, project_id=project_id).read_all()
@@ -603,11 +599,40 @@ def read_workspace_logs(
         tag = str(e.get("tag") or "")
         by_unit[u].append({"ts": ts_raw, "text": str(e.get("message") or ""), "seq": int(e.get("seq", 0)),
                            "tag": tag, "level": str(e.get("level") or "info"), "milestone": tag in MILESTONE_TAGS})
+    total_by_unit: dict[str, int] = {}
+    truncated_by_unit: dict[str, bool] = {}
+    unit_cap = 0 if full else max(250, min(int(limit or 400), 500))
     for u in by_unit:
-        by_unit[u] = stage_log_window(by_unit[u], limit=0 if full else 1000)
-    if not full and limit > 0 and len(entries) > limit:
+        total_by_unit[u] = len(by_unit[u])
+        windowed = stage_log_window(by_unit[u], limit=unit_cap)
+        truncated_by_unit[u] = len(windowed) < total_by_unit[u]
+        for item in windowed:
+            if "mcp" in item["tag"]:
+                item["tag"] = normalize_tool_names(item["tag"])
+            if "mcp" in item["text"]:
+                item["text"] = normalize_tool_names(item["text"])
+        by_unit[u] = windowed
+    if not full:
+        entries_cap = min(max(int(limit or 200), 100), 250)
+        if len(entries) > entries_cap:
+            entries = entries[-entries_cap:]
+    elif limit > 0 and len(entries) > limit:
         entries = entries[-limit:]
-    return {"project_id": project_id, "entries": entries, "by_unit": by_unit, "next_seq": next_seq}
+    for row in entries:
+        tag_val = row.get("tag")
+        if isinstance(tag_val, str) and "mcp" in tag_val:
+            row["tag"] = normalize_tool_names(tag_val)
+        msg_val = row.get("message")
+        if isinstance(msg_val, str) and "mcp" in msg_val:
+            row["message"] = normalize_tool_names(msg_val)
+    return {
+        "project_id": project_id,
+        "entries": entries,
+        "by_unit": by_unit,
+        "total_by_unit": total_by_unit,
+        "truncated_by_unit": truncated_by_unit,
+        "next_seq": next_seq,
+    }
 
 
 def workspace_versions(ws: WorkspacePaths) -> dict[str, str]:
@@ -629,7 +654,8 @@ def workspace_versions(ws: WorkspacePaths) -> dict[str, str]:
         "documents": version(ws.reports_dir, ws.code_dir, ws.paper_dir, ws.deliverables_dir),
         "figures": version(ws.figures_dir),
         "workflow": version(ws.project_json, ws.unit_ledger_json, ws.run_lock_file, ws.decisions_json,
-                            ws.chat_history_jsonl, ws.chat_epoch_json, *sorted(ws.versions_dir.glob("*/manifest.json"))),
+                            ws.chat_history_jsonl, ws.chat_epoch_json, ws.pending_direct_patches_json,
+                            *sorted(ws.versions_dir.glob("*/manifest.json"))),
         "logs": version(ws.run_log_jsonl) if ws.run_log_jsonl.is_file() else version(ws.telemetry_steps_jsonl),
         "telemetry": version(ws.telemetry_steps_jsonl),
     }

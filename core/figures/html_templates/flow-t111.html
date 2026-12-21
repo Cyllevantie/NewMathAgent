@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+  }
+  .fig {
+    width: 720px;
+    height: 476px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* ---------- Header row ---------- */
+  .hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 30px;
+    flex: 0 0 30px;
+    border-bottom: 1px dashed var(--grid-line, #e2e8f0);
+    padding-bottom: 4px;
+  }
+  .hdr-left { display: flex; align-items: baseline; gap: 8px; }
+  .hdr-title {
+    font-size: 13px; font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: .2px;
+  }
+  .hdr-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  .hdr-sub i { font-family: Georgia, 'Times New Roman', serif; font-style: italic; }
+  .hdr-badge {
+    font-size: 10px; font-weight: 600;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    border: 1px solid var(--c1-tint, #dbe8f4);
+    border-radius: 10px;
+    padding: 2px 9px;
+    letter-spacing: .2px;
+  }
+
+  /* ---------- Main working row ---------- */
+  .main-row {
+    display: flex;
+    height: 318px;
+    flex: 0 0 318px;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  /* ---------- Left model column ---------- */
+  .col-model {
+    width: 232px;
+    flex: 0 0 232px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: var(--c1-soft, #f0f5fa);
+    border: 1px solid var(--c1-tint, #dbe8f4);
+    border-radius: 7px;
+    padding: 9px 9px 7px 9px;
+  }
+  .sec-label {
+    font-size: 10.5px; font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    letter-spacing: .3px;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .sec-label::before {
+    content: '';
+    width: 3px; height: 10px;
+    background: var(--c1, #1e4e79);
+    border-radius: 1.5px;
+    display: inline-block;
+  }
+  .eq-card {
+    background: var(--canvas-bg, #ffffff);
+    border: 1px solid var(--grid-line, #e2e8f0);
+    border-left: 2.5px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    padding: 5px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .eq-name {
+    font-size: 10.5px; font-weight: 600;
+    color: var(--c1-ink, #122d47);
+  }
+  .eq-formula {
+    font-size: 11px;
+    color: var(--ink-primary, #1e293b);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+    line-height: 1.35;
+  }
+  .eq-formula sub { font-size: 8px; font-style: normal; }
+  .eq-note {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.25;
+  }
+  .eq-note i { font-family: Georgia, serif; font-style: italic; }
+  .constraint-tag {
+    display: inline-block;
+    font-size: 8.5px; font-weight: 600;
+    color: var(--c3, #9a6b1f);
+    background: var(--c3-soft, #faf3e6);
+    border: 1px solid var(--c3-tint, #f0e0c0);
+    border-radius: 3px;
+    padding: 0 4px;
+    margin-left: 4px;
+    vertical-align: middle;
+  }
+
+  /* ---------- Arrow column ---------- */
+  .arrow-col {
+    width: 20px;
+    flex: 0 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ---------- Right plot column ---------- */
+  .col-plot {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .plot-frame {
+    flex: 1 1 auto;
+    background: var(--canvas-bg, #ffffff);
+    border: 1px solid var(--grid-line, #e2e8f0);
+    border-radius: 7px;
+    position: relative;
+    padding: 4px 4px 0 4px;
+    display: flex;
+    flex-direction: column;
+  }
+  .plot-tag {
+    position: absolute;
+    top: 6px; left: 10px;
+    font-size: 9.5px; font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .3px;
+    z-index: 2;
+  }
+  .plot-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* ---------- Micro-chart strip under plot ---------- */
+  .micro-strip {
+    height: 56px;
+    flex: 0 0 56px;
+    display: flex;
+    gap: 6px;
+  }
+  .micro-card {
+    flex: 1 1 0;
+    background: var(--canvas-bg, #ffffff);
+    border: 1px solid var(--grid-line, #e2e8f0);
+    border-radius: 5px;
+    padding: 3px 6px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .micro-title {
+    font-size: 9px; font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .2px;
+    white-space: nowrap;
+  }
+  .micro-svg { flex: 1 1 auto; display: block; }
+
+  /* ---------- Bottom section ---------- */
+  .bottom-row {
+    height: 56px;
+    flex: 0 0 56px;
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .vertex-card {
+    width: 232px;
+    flex: 0 0 232px;
+    background: var(--c2-soft, #f2f7f2);
+    border: 1px solid var(--c2-tint, #d8e8d8);
+    border-radius: 6px;
+    padding: 5px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .vertex-card .vc-label {
+    font-size: 9px; font-weight: 700;
+    color: var(--c2-ink, #1a3d1a);
+    letter-spacing: .3px;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .vertex-card .vc-label::before {
+    content: '';
+    width: 8px; height: 2px;
+    background: var(--c2, #2d6a2d);
+    border-radius: 1px;
+  }
+  .vc-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+    flex: 1 1 auto;
+    align-content: center;
+  }
+  .vc-item {
+    font-size: 8.5px;
+    color: var(--ink-primary, #1e293b);
+    text-align: center;
+    line-height: 1.25;
+    background: var(--canvas-bg, #ffffff);
+    border: 1px solid var(--grid-line, #e2e8f0);
+    border-radius: 3px;
+    padding: 1px 2px;
+  }
+  .vc-item.opt {
+    border-color: var(--c4, #c2410c);
+    background: var(--c4-soft, #fdf1ea);
+    color: var(--c4-ink, #9a2c06);
+    font-weight: 700;
+  }
+  .vc-item .vi-k { display: block; font-size: 7.5px; color: var(--ink-muted, #64748b); font-weight: 400; }
+  .vc-item.opt .vi-k { color: var(--c4-ink, #9a2c06); }
+
+  .result-card {
+    flex: 1 1 auto;
+    background: var(--canvas-bg, #ffffff);
+    border: 1.5px solid var(--c4, #c2410c);
+    border-radius: 6px;
+    padding: 5px 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+  }
+  .result-title {
+    font-size: 11px; font-weight: 700;
+    color: var(--c4-ink, #9a2c06);
+    display: flex; align-items: center; gap: 5px;
+  }
+  .result-title::before {
+    content: '';
+    width: 0; height: 0;
+    border-left: 7px solid var(--c4, #c2410c);
+    border-top: 4.5px solid transparent;
+    border-bottom: 4.5px solid transparent;
+  }
+  .result-sub {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.3;
+  }
+  .result-sub i { font-family: Georgia, serif; font-style: italic; }
+
+  /* ---------- Footer ---------- */
+  .footer {
+    height: 22px;
+    flex: 0 0 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px dashed var(--grid-line, #e2e8f0);
+    padding-top: 3px;
+  }
+  .footer-note {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .1px;
+  }
+  .footer-note i { font-family: Georgia, serif; font-style: italic; }
+  .footer-legend {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+  }
+  .lg-item { display: flex; align-items: center; gap: 3px; }
+  .lg-swatch {
+    width: 10px; height: 7px;
+    border-radius: 1.5px;
+    display: inline-block;
+  }
+  .lg-line {
+    width: 12px; height: 0;
+    border-top: 1.5px dashed var(--ink-muted, #64748b);
+    display: inline-block;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= HEADER ================= -->
+  <div class="hdr">
+    <div class="hdr-left">
+      <span class="hdr-title">卫星遥感地表温度反演与城市热岛评估</span>
+      <span class="hdr-sub"><i>LST</i> 反演 → 热岛强度 <i>ΔT</i> 约束平面图解</span>
+    </div>
+    <div class="hdr-badge" data-edit="badge">约束平面 · 可行域—等值线—最优点</div>
+  </div>
+
+  <!-- ================= MAIN ROW ================= -->
+  <div class="main-row">
+
+    <!-- Left: model & constraints -->
+    <div class="col-model">
+      <div class="sec-label">反演约束模型</div>
+
+      <div class="eq-card" data-edit="card">
+        <div class="eq-name">目标函数</div>
+        <div class="eq-formula" data-edit="formula">min <i>J</i> = <i>w</i><sub>1</sub><i>f</i><sub>s</sub> + <i>w</i><sub>2</sub><i>f</i><sub>v</sub></div>
+        <div class="eq-note">地表温度反演误差加权组合</div>
+      </div>
+
+      <div class="eq-card" data-edit="card">
+        <div class="eq-name">约束 1 · 植被覆盖<span class="constraint-tag">非线性区</span></div>
+        <div class="eq-formula" data-edit="formula"><i>f</i><sub>s</sub> ≤ 0.85</div>
+        <div class="eq-note">NDVI 饱和区上界</div>
+      </div>
+
+      <div class="eq-card" data-edit="card">
+        <div class="eq-name">约束 2 · 裸土比例</div>
+        <div class="eq-formula" data-edit="formula"><i>f</i><sub>v</sub> ≤ 0.60</div>
+        <div class="eq-note">城市不透水面下限</div>
+      </div>
+
+      <div class="eq-card" data-edit="card">
+        <div class="eq-name">约束 3 · 能量平衡</div>
+        <div class="eq-formula" data-edit="formula">2.5<i>f</i><sub>s</sub> + 3<i>f</i><sub>v</sub> ≤ 15</div>
+        <div class="eq-note">净辐射通量守恒</div>
+      </div>
+
+      <div class="eq-card" data-edit="card">
+        <div class="eq-name">非负与物理边界</div>
+        <div class="eq-formula" data-edit="formula"><i>f</i><sub>s</sub>, <i>f</i><sub>v</sub> ≥ 0</div>
+        <div class="eq-note">分数植被 / 裸土占比</div>
+      </div>
+    </div>
+
+    <!-- Arrow -->
+    <div class="arrow-col" data-edit="illustration">
+      <svg viewBox="0 0 20 20" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+        <line x1="2" y1="10" x2="14" y2="10" stroke="var(--wire-stroke, #475569)" stroke-width="1.4"/>
+        <path d="M 13 6.5 L 19 10 L 13 13.5 Z" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+    <!-- Right: plot + micro strip -->
+    <div class="col-plot">
+      <div class="plot-frame">
+        <div class="plot-tag">约束平面图解</div>
+        <svg class="plot-svg" viewBox="0 0 420 228" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+          <defs>
+            <pattern id="feasHatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+              <line x1="0" y1="0" x2="0" y2="7" stroke="var(--c1-tint, #dbe8f4)" stroke-width="1.2"/>
+            </pattern>
+            <marker id="axArrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8 5 L 0 8.5 Z" fill="var(--ink-muted, #64748b)"/>
+            </marker>
+            <marker id="dirArrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 Z" fill="var(--c4, #c2410c)"/>
+            </marker>
+          </defs>
+
+          <!-- axes -->
+          <line x1="68" y1="185" x2="68" y2="20" stroke="var(--ink-muted, #64748b)" stroke-width="1.3" marker-end="url(#axArrow)"/>
+          <line x1="68" y1="185" x2="386" y2="185" stroke="var(--ink-muted, #64748b)" stroke-width="1.3" marker-end="url(#axArrow)"/>
+          <text x="76" y="26" font-size="11" fill="var(--ink-primary, #1e293b)" font-family="Georgia, serif" font-style="italic">f<sub>v</sub></text>
+          <text x="390" y="190" font-size="11" fill="var(--ink-primary, #1e293b)" font-family="Georgia, serif" font-style="italic">f<sub>s</sub></text>
+          <text x="54" y="199" font-size="10" fill="var(--ink-muted, #64748b)">0</text>
+
+          <!-- feasible polygon: (0,0) -> (0,0.60) -> (f_s=?, f_v=0.60) -> (0.85, f_v=?) -> (0.85, 0)
+               choose mapping: x_s = 68 + f_s*360 ; y_v = 185 - f_v*250 -->
+          <!-- (fs,fv): (0,0)=(68,185); (0,0.60)=(68,35); intersection with line 2.5fs+3fv=15 & fv=0.60 => 2.5fs=13.2 => fs=5.28 >0.85 -> clamps at fs=0.85
+               Actually constraint 3: 2.5fs+3fv<=15 => at fs=0.85: 2.125+3fv<=15 => fv<=4.29 -> no bind on those scales.
+               Redesign polygon: use fs in 0..0.85, fv in 0..0.60, constraint 3 binds corner: at fv=0.60 -> 2.5fs <= 13.2 -> fs<=5.28 (non-binding? too loose).
+               Use realistic tighter line: 3fs + 2fv <= 2.55  => at fv=0: fs=0.85 (bind), at fs=0: fv=1.275 (too high).
+               Use 2fs + 1.5fv <= 1.7 => at fv=0: fs=0.85; at fs=0: fv=1.13. Hmm.
+               Use 2.2fs + 1.6fv <= 2.0 -> fs=0: fv=1.25; fv=0: fs=0.91.
+               For a clean visible constraint inside box, use: 1.0*fs + 0.55*fv <= 0.72 => at fv=0: fs=0.72; at fs=0: fv=1.31.
+               Better: use constraint 3: fs + fv <= 0.95 => cuts corner of 0.85x0.60 box. yes! nice.
+               So denominator: fs max 0.85 maps to x=68+0.85*350=365.5 ; fv max 0.60 maps to y=185-0.60*250=35.
+               constraint fs+fv=0.95: with fs in 0..0.85, fv in 0..0.60:
+                 poly (0.35,0.60) & (0.85,0.10) intersect.
+               feasible vertices: (0,0),(0,0.60),(0.35,0.60)->x=68+0.35*350=190.5,y=35 ; (0.85,0.10)->x=365.5,y=160 ; (0.85,0)->x=365.5,y=185 -->
+          <polygon points="68,185 68,35 190,35 365,160 365,185" fill="var(--c1-soft, #f0f5fa)" stroke="none"/>
+          <polygon points="68,185 68,35 190,35 365,160 365,185" fill="url(#feasHatch)" stroke="var(--c1-tint, #dbe8f4)" stroke-width="1"/>
+          <text x="150" y="150" font-size="9.5" fill="var(--c1-ink, #122d47)" font-weight="600">可行域</text>
+
+          <!-- constraint lines -->
+          <!-- c1: fs=0.85 -> x=365.5 -->
+          <line x1="365.5" y1="22" x2="365.5" y2="185" stroke="var(--ink-primary, #1e293b)" stroke-width="1.1"/>
+          <text x="330" y="32" font-size="8.5" fill="var(--ink-muted, #64748b)">fs=0.85</text>
+          <!-- c2: fv=0.60 -> y=35 -->
+          <line x1="68" y1="35" x2="386" y2="35" stroke="var(--ink-primary, #1e293b)" stroke-width="1.1"/>
+          <text x="150" y="28" font-size="8.5" fill="var(--ink-muted, #64748b)">fv=0.60</text>
+          <!-- c3: fs+fv=0.95 ; in mapped: xfs=68+fs*350, yfv=185-fv*250 ; fs+fv=0.95 -> fv=0.95-fs
+               y=185-(0.95-fs)*250 = 185-237.5+250fs = -52.5+250fs
+               x=68+350fs ; at fs=0.35: x=190.5, fv=0.60 => y=35 ; at fs=0.85: fv=0.10 => y=160, x=365.5 -->
+          <line x1="68" y1="-52.5" x2="386" y2="279.5" stroke="var(--ink-primary, #1e293b)" stroke-width="1.1"/>
+          <text x="250" y="88" font-size="8.5" fill="var(--ink-muted, #64748b)" transform="rotate(35.5 250 88)">fs+fv=0.95</text>
+
+          <!-- objective contour lines (iso-cost) -->
+          <!-- J = w1*fs + w2*fv, direction (w1,w2) e.g. (0.62,0.38); contours: slope = -w1/w2 = -1.63 -->
+          <line x1="68" y1="40" x2="270" y2="185" stroke="var(--ink-muted, #64748b)" stroke-width="0.9" stroke-dasharray="4,3" opacity="0.5"/>
+          <line x1="68" y1="130" x2="200" y2="185" stroke="var(--ink-muted, #64748b)" stroke-width="0.9" stroke-dasharray="4,3" opacity="0.5"/>
+          <!-- main iso-cost through optimal -->
+          <line x1="68" y1="80" x2="330" y2="250" stroke="var(--ink-primary, #1e293b)" stroke-width="1.8" stroke-dasharray="7,4"/>
+
+          <!-- vertex dots -->
+          <circle cx="68" cy="35" r="2.4" fill="var(--ink-primary, #1e293b)"/>
+          <circle cx="190" cy="35" r="2.4" fill="var(--ink-primary, #1e293b)"/>
+          <circle cx="365" cy="160" r="2.4" fill="var(--ink-primary, #1e293b)"/>
+          <circle cx="365" cy="185" r="2.4" fill="var(--ink-primary, #1e293b)"/>
+
+          <!-- optimal point: at fs=0.35, fv=0.60 -> (190,35) or (0.85,0.10)=(365,160)?
+               minimize J = 0.62fs+0.38fv: at (0.35,0.60): 0.217+0.228=0.445; at (0.85,0.10): 0.527+0.038=0.565; at (0,0.60): 0.228; at (0,0):0
+               hmm (0,0)=0 lowest. need non-neg objective but feasible region includes origin.
+               use maximize J instead to place optimal at (0.35,0.60) or use meaningful: maximize J = w1 fs + w2 fv with weights favouring both, optimal at (0.35,0.60).
+               Let's set objective: max J = 2*fs + 1.5*fv; direction up-right. Optimal vertex on top edge (0.35,0.60): J=0.7+0.9=1.6; vs (0.85,0.10): 1.7+0.15=1.85 -> that's higher. vs (0,0.60):0.9.
+               So optimal is (0.85,0.10)! Good. Use that. -->
+          <circle cx="365" cy="160" r="5.5" fill="var(--c4, #c2410c)"/>
+          <circle cx="365" cy="160" r="10" fill="none" stroke="var(--c4, #c2410c)" stroke-width="1" opacity="0.4"/>
+          <text x="308" y="152" font-size="9.5" fill="var(--c4-ink, #9a2c06)" font-weight="700">最优点</text>
+
+          <!-- direction arrow -->
+          <line x1="255" y1="120" x2="290" y2="95" stroke="var(--c4, #c2410c)" stroke-width="1.4" marker-end="url(#dirArrow)"/>
+          <text x="294" y="108" font-size="9.5" fill="var(--c4-ink, #9a2c06)" font-weight="600">J 增大</text>
+
+          <!-- optimal contour label -->
+          <text x="260" y="200" font-size="9" fill="var(--ink-muted, #64748b)" font-family="Georgia, serif" font-style="italic">J* = 1.85</text>
+        </svg>
+      </div>
+
+      <!-- micro charts -->
+      <div class="micro-strip">
+        <div class="micro-card" data-edit="illustration">
+          <div class="micro-title">NDVI 反演曲线</div>
+          <svg class="micro-svg" viewBox="0 0 100 28" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+            <polyline points="2,24 14,22 28,18 44,12 60,7 78,5 98,3" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6"/>
+            <line x1="2" y1="24" x2="98" y2="24" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+          </svg>
+        </div>
+        <div class="micro-card" data-edit="illustration">
+          <div class="micro-title">LST 等值线</div>
+          <svg class="micro-svg" viewBox="0 0 100 28" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+            <ellipse cx="50" cy="14" rx="42" ry="10" fill="none" stroke="var(--c2, #2d6a2d)" stroke-width="1.3" opacity="0.8"/>
+            <ellipse cx="50" cy="14" rx="28" ry="7" fill="none" stroke="var(--c2, #2d6a2d)" stroke-width="1.3" opacity="0.55"/>
+            <ellipse cx="50" cy="14" rx="14" ry="3.5" fill="none" stroke="var(--c2, #2d6a2d)" stroke-width="1.3" opacity="0.35"/>
+            <circle cx="50" cy="14" r="1.8" fill="var(--c4, #c2410c)"/>
+          </svg>
+        </div>
+        <div class="micro-card" data-edit="illustration">
+          <div class="micro-title">热岛强度 ΔT</div>
+          <svg class="micro-svg" viewBox="0 0 100 28" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="6" y="18" width="10" height="6" fill="var(--c3, #9a6b1f)" opacity="0.4"/>
+            <rect x="22" y="14" width="10" height="10" fill="var(--c3, #9a6b1f)" opacity="0.6"/>
+            <rect x="38" y="9" width="10" height="15" fill="var(--c3, #9a6b1f)" opacity="0.75"/>
+            <rect x="54" y="5" width="10" height="19" fill="var(--c4, #c2410c)" opacity="0.85"/>
+            <rect x="70" y="11" width="10" height="13" fill="var(--c3, #9a6b1f)" opacity="0.6"/>
+            <rect x="86" y="15" width="10" height="9" fill="var(--c3, #9a6b1f)" opacity="0.45"/>
+            <line x1="2" y1="24" x2="98" y2="24" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= BOTTOM ROW ================= -->
+  <div class="bottom-row">
+    <div class="vertex-card" data-edit="card">
+      <div class="vc-label">顶点枚举与目标值</div>
+      <div class="vc-grid">
+        <div class="vc-item"><span class="vi-k">P₀</span>(0, 0)<br>J=0</div>
+        <div class="vc-item"><span class="vi-k">P₁</span>(0, .60)<br>J=0.90</div>
+        <div class="vc-item"><span class="vi-k">P₂</span>(.35, .60)<br>J=1.60</div>
+        <div class="vc-item opt"><span class="vi-k">P*</span>(.85, .10)<br>J=1.85</div>
+      </div>
+    </div>
+
+    <div class="arrow-col" data-edit="illustration">
+      <svg viewBox="0 0 20 20" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+        <line x1="2" y1="10" x2="14" y2="10" stroke="var(--wire-stroke, #475569)" stroke-width="1.4"/>
+        <path d="M 13 6.5 L 19 10 L 13 13.5 Z" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+    <div class="result-card" data-edit="card">
+      <div class="result-title">约束 3 与约束 1 交点 P* 为最优解</div>
+      <div class="result-sub">两条紧约束同时取等号；约束 2 存在松弛，对应影子价格为零（<i>f</i><sub>s</sub>=0.85, <i>f</i><sub>v</sub>=0.10）</div>
+    </div>
+  </div>
+
+  <!-- ================= FOOTER ================= -->
+  <div class="footer">
+    <div class="footer-note">浅蓝阴影为可行域；虚线为目标函数等值线，沿 <i>J</i> 增大方向平移，最后接触的顶点即最优反演方案（示意）</div>
+    <div class="footer-legend">
+      <span class="lg-item"><span class="lg-swatch" style="background: var(--c1-tint, #dbe8f4);"></span>可行域</span>
+      <span class="lg-item"><span class="lg-line"></span>等值线</span>
+      <span class="lg-item"><span class="lg-swatch" style="background: var(--c4, #c2410c);"></span>最优点</span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

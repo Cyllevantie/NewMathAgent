@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>问题四模型建立网络流程图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1075px; height: 664px;
+    display: grid;
+    grid-template-columns: 11px 17px 13px 113px 14px 47px 26px 16px 86px 113px 47px 24px 28px 22px 21px 70px 94px 25px 32px 24px 32px 49px 28px 112px 11px;
+    grid-template-rows: 10px 20px 3px 59px 11px 2px 43px 18px 54px 8px 19px 19px 93px 19px 3px 11px 61px 11px 7px 18px 93px 70px 12px;
+    position: relative;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "STZhongsong", "华文中宋", "SimSun", "宋体", serif;
+    color: var(--ink-primary, #1e293b);
+    font-weight: 400;
+  }
+  .sbox {
+    box-sizing: border-box;
+    border: 1.8px solid var(--c1, #1BA0E1);
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    font-size: 27px; line-height: 32px;
+    color: var(--ink-primary, #1e293b);
+    z-index: 2;
+  }
+  .sbox .ln { display: block; white-space: nowrap; }
+  .sbox .slot { position: relative; top: -3.5px; }
+  .b-radar .slot { top: -1.5px; }
+  .b-fore .slot { top: -2.5px; }
+  .blue   { background: var(--c1-tint, #D1EBF8); border-color: var(--c1, #1BA0E1); color: var(--c1-ink, #0b4f73); }
+  .tan    { background: var(--c2-tint, #FCEACC); border-color: var(--c2, #E8A93A); color: var(--c2-ink, #7a4a00); }
+  .lpur   { background: var(--c4-tint, #EBCCFF); border-color: var(--c4, #A100FF); color: var(--c4-ink, #4b007a); }
+  .lgrn   { background: var(--c3-tint, #D1EED1); border-color: var(--c3, #2E9E5B); color: var(--c3-ink, #14532d); }
+  .pink4  { background: var(--c2-tint, #FDCAC5); border-color: var(--c2, #E8A93A); color: var(--c2-ink, #7a4a00); }
+  .b-loc  { grid-area: 3 / 4 / 6 / 5; }
+  .b-burst{ grid-area: 8 / 4 / 10 / 5; }
+  .b-eval { grid-area: 5 / 10 / 9 / 11; }
+  .b-weight{ grid-area: 5 / 14 / 9 / 17; }
+  .b-topsis{ grid-area: 4 / 18 / 7 / 22; }
+  .b-four { grid-area: 5 / 24 / 9 / 25; }
+  .b-radar{ grid-area: 17 / 2 / 19 / 7; }
+  .b-fore { grid-area: 16 / 24 / 18 / 25; }
+
+  .optimize {
+    grid-area: 5 / 7 / 9 / 10;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 27.8px; line-height: 1;
+    font-weight: 400;
+    transform: translate(-31px, -34.5px);
+    white-space: nowrap;
+    z-index: 2;
+  }
+  .main-title {
+    grid-area: 22 / 9 / 23 / 12;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 27.2px; line-height: 1;
+    transform: translate(-13.5px, 12.5px);
+    white-space: nowrap;
+    z-index: 2;
+  }
+  .narx-title {
+    grid-area: 11 / 9 / 13 / 12;
+    display: flex; align-items: flex-start; justify-content: center;
+    color: var(--c1-ink, #0b4f73);
+    font-size: 19.9px; line-height: 1;
+    font-weight: 700;
+    transform: translate(-23.5px, 9.5px);
+    white-space: nowrap;
+    z-index: 2;
+  }
+  .bp-title {
+    grid-area: 11 / 16 / 13 / 20;
+    display: flex; align-items: flex-start; justify-content: center;
+    color: var(--c2-ink, #7a4a00);
+    font-size: 19.9px; line-height: 1;
+    font-weight: 700;
+    transform: translate(-16.5px, 9.5px);
+    white-space: nowrap;
+    z-index: 2;
+  }
+  .km-title {
+    display: flex; align-items: center; justify-content: center;
+    font-family: inherit;
+    font-weight: 700;
+    color: var(--c1-ink, #0b4f73);
+    font-size: 17px; line-height: 1;
+    white-space: nowrap;
+    z-index: 2;
+  }
+  .km1 { grid-area: 13 / 9 / 14 / 12; transform: translate(-44px, -28.5px) scaleX(0.91); }
+  .km2 { grid-area: 15 / 9 / 20 / 12; transform: translate(-44px, -30.5px) scaleX(0.91); }
+  .km3 { grid-area: 21 / 9 / 22 / 12; transform: translate(-44px, -22.5px) scaleX(0.91); }
+
+  .phys {
+    grid-area: 13 / 13 / 23 / 15;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 2;
+    transform: translateY(-40px);
+  }
+  .phys .slot {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    white-space: nowrap;
+    color: var(--c4-ink, #4b007a);
+    font-size: 27.5px;
+    letter-spacing: -3.5px;
+    line-height: 1;
+  }
+  .in-label, .hid-label {
+    display: flex; align-items: flex-end; justify-content: flex-start;
+    z-index: 2;
+  }
+  .in-label, .hid-label { white-space: nowrap; }
+  .in-label {
+    grid-area: 21 / 16 / 22 / 18;
+    font-family: "Microsoft YaHei", "SimHei", "Arial", sans-serif;
+    font-weight: 700;
+    color: var(--c2-ink, #7a4a00);
+    font-size: 20px; line-height: 1;
+    transform: translate(11px, 9px);
+  }
+  .hid-label {
+    grid-area: 21 / 19 / 22 / 22;
+    font-family: "Microsoft YaHei", "SimHei", "Arial", sans-serif;
+    font-weight: 700;
+    color: var(--c2-ink, #7a4a00);
+    font-size: 20px; line-height: 1;
+    transform: translate(-13.5px, 7px);
+  }
+
+  /* BP module: yellow dashed box 598..843 x 262..593 -> nested boundary grid */
+  .bp {
+    grid-area: 12 / 16 / 24 / 21;
+    align-self: start;
+    justify-self: start;
+    margin-top: 15px;
+    width: 245px; height: 331px;
+    display: grid;
+    grid-template-columns: 189px 32px 24px;
+    grid-template-rows: 4px 33px 20px 33px 21px 33px 21px 33px 62px 33px 38px;
+    position: relative;
+    z-index: 3;
+  }
+  .kbox {
+    box-sizing: border-box;
+    grid-column: 2 / 3;
+    border: 1.6px solid var(--c2, #E8A93A);
+    border-radius: 4px;
+    background: var(--c2-tint, #FCEACC);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px;
+    padding-top: 7px;
+    font-weight: 400;
+  }
+  .kbox .math { color: var(--c2-ink, #7a4a00); }
+  .k1 { grid-row: 2 / 3; }
+  .k2 { grid-row: 4 / 5; }
+  .k3 { grid-row: 6 / 7; }
+  .k4 { grid-row: 8 / 9; }
+  .kj { grid-row: 10 / 11; }
+  .omega {
+    position: absolute;
+    z-index: 4;
+    white-space: nowrap;
+    line-height: 1;
+  }
+  .om-ij { left: 109px; top: -2px; font-size: 21.5px; }
+  .om-jm { left: 267px; top: 84px; font-size: 16.5px; }
+  .omega .math { display: inline-block; transform: scaleX(0.53); transform-origin: left top; }
+  .om-jm .math { transform: scaleX(0.72); }
+  .omega .katex { font-weight: 400; }
+
+  .wires { position: absolute; left: 0; top: 0; width: 1075px; height: 664px; pointer-events: none; z-index: 1; }
+  .wires text { font-family: "Arial", "Microsoft YaHei", sans-serif; font-weight: 700; fill: var(--c1-ink, #0b4f73); }
+  .wires .t-s { font-family: "Arial", sans-serif; font-style: italic; font-size: 7.2px; font-weight: 700; text-anchor: middle; }
+  .wires .t-w { font-family: "Arial", sans-serif; font-style: italic; font-size: 7.2px; font-weight: 700; text-anchor: middle; }
+  .wires .t-b { font-size: 7px; font-weight: 700; letter-spacing: -0.15px; }
+  .wires .t-u { font-family: "Arial", sans-serif; font-size: 5.2px; font-weight: 700; text-anchor: middle; }
+
+  /* semantic palette bindings */
+  .b-loc, .b-burst { border-color: var(--c1, #1BA0E1); background: var(--c1-tint, #D1EBF8); color: var(--c1-ink, #0b4f73); }
+.b-eval, .b-radar, .b-fore { border-color: var(--c2, #E8A93A); background: var(--c2-tint, #FCEACC); color: var(--c2-ink, #7a4a00); }
+.b-weight { border-color: var(--c4, #A100FF); background: var(--c4-tint, #EBCCFF); color: var(--c4-ink, #4b007a); }
+.b-topsis { border-color: var(--c3, #2E9E5B); background: var(--c3-tint, #D1EED1); color: var(--c3-ink, #14532d); }
+.b-four { border-color: var(--c2, #E8A93A); background: var(--c2-tint, #FDCAC5); color: var(--c2-ink, #7a4a00); }
+.optimize { color: var(--c1-ink, #0b4f73); }
+.main-title { color: var(--c4-ink, #4b007a); }
+.phys { background: var(--c4-tint, #EBCCFF); border: 1.8px solid var(--c4, #A100FF); }
+.phys .slot { color: var(--c4-ink, #4b007a); }
+.kbox { border-color: var(--c2, #E8A93A); background: var(--c2-tint, #FCEACC); }
+.kbox .math { color: var(--c2-ink, #7a4a00); }
+.omega .math { color: var(--c2-ink, #7a4a00); }
+.wires text { fill: var(--c1-ink, #0b4f73); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00219" data-source-fig="fig_00219" data-width="1075" data-height="664" data-category="flowchart">
+
+  <!-- ===== top row: model evaluation / weighting ===== -->
+  <div class="sbox blue b-loc" data-slot="s01"><span class="slot" spellcheck="false"><span class="ln">局地性</span><span class="ln">判断模型</span></span></div>
+  <div class="sbox blue b-burst" data-slot="s02"><span class="slot" spellcheck="false"><span class="ln">突发性</span><span class="ln">判断模型</span></span></div>
+  <div class="optimize" data-slot="s03"><span class="slot" spellcheck="false">优化</span></div>
+  <div class="sbox tan b-eval" data-slot="s04"><span class="slot" spellcheck="false"><span class="ln">评估模型</span><span class="ln">建立</span></span></div>
+  <div class="sbox lpur b-weight" data-slot="s05"><span class="slot" spellcheck="false">权重赋值</span></div>
+  <div class="sbox lgrn b-topsis" data-slot="s06"><span class="slot" spellcheck="false"><span class="ln">熵权-</span><span class="ln">TOPSIS法</span></span></div>
+  <div class="sbox pink4 b-four" data-slot="s07"><span class="slot" spellcheck="false"><span class="ln">四种网络</span><span class="ln">性能系数</span></span></div>
+
+  <!-- ===== left / right ===== -->
+  <div class="sbox tan b-radar" data-slot="s08"><span class="slot" spellcheck="false"><span class="ln">单/双偏振雷达</span><span class="ln">观测量</span></span></div>
+  <div class="sbox tan b-fore" data-slot="s09"><span class="slot" spellcheck="false"><span class="ln">降雨量</span><span class="ln">临近预报</span></span></div>
+
+  <!-- ===== multi-model fusion neural network ===== -->
+  <div class="main-title" data-slot="s10"><span class="slot" spellcheck="false">多模融合神经网络</span></div>
+  <div class="narx-title" data-slot="s11"><span class="slot" spellcheck="false">NARX-CNN神经网络</span></div>
+  <div class="km-title km1" data-slot="s12"><span class="slot" spellcheck="false">1.0km训练</span></div>
+  <div class="km-title km2" data-slot="s13"><span class="slot" spellcheck="false">3.0km训练</span></div>
+  <div class="km-title km3" data-slot="s14"><span class="slot" spellcheck="false">7.0km训练</span></div>
+  <div class="phys" data-slot="s15"><span class="slot" spellcheck="false">降雨微物理参数</span></div>
+  <div class="bp-title" data-slot="s16"><span class="slot" spellcheck="false">测算融合BP神经网络</span></div>
+  <div class="in-label" data-slot="s17"><span class="slot" spellcheck="false">输入层</span></div>
+  <div class="hid-label" data-slot="s18"><span class="slot" spellcheck="false">隐含层</span></div>
+
+  <!-- ===== BP module (nested CSS grid) ===== -->
+  <div class="bp">
+    <div class="kbox k1" data-slot="s19"><span class="math" data-tex="k_1">\(k_1\)</span></div>
+    <div class="kbox k2" data-slot="s20"><span class="math" data-tex="k_2">\(k_2\)</span></div>
+    <div class="kbox k3" data-slot="s21"><span class="math" data-tex="k_3">\(k_3\)</span></div>
+    <div class="kbox k4" data-slot="s22"><span class="math" data-tex="k_4">\(k_4\)</span></div>
+    <div class="kbox kj" data-slot="s23"><span class="math" data-tex="k_j">\(k_j\)</span></div>
+    <div class="omega om-ij" data-slot="s24"><span class="math" data-tex="\omega_{ij}">\(\omega_{ij}\)</span></div>
+    <div class="omega om-jm" data-slot="s25"><span class="math" data-tex="\omega_{jm}">\(\omega_{jm}\)</span></div>
+  </div>
+
+  <!-- ===== SVG wire / frame / miniature diagram layer (original pixel coordinates) ===== -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1075 664" xmlns="http://www.w3.org/2000/svg">
+    <!-- fills behind HTML text -->
+    <rect x="527.5" y="269.5" width="49.5" height="308.5" fill="var(--c2-soft, #FDCAC5)"/>
+
+    <!-- dashed frames -->
+    <g fill="none">
+      <path d="M29,11 H167" stroke="var(--c1, #1BA0E1)" stroke-width="2.2" stroke-dasharray="26 14.5" stroke-dashoffset="34"/>
+      <path d="M167,11 V246" stroke="var(--c1, #1BA0E1)" stroke-width="2.2" stroke-dasharray="26 14.5" stroke-dashoffset="13"/>
+      <path d="M167,246 H29" stroke="var(--c1, #1BA0E1)" stroke-width="2.2" stroke-dasharray="26 14.5" stroke-dashoffset="8"/>
+      <path d="M29,246 V11" stroke="var(--c1, #1BA0E1)" stroke-width="2.2" stroke-dasharray="26 14.5" stroke-dashoffset="34"/>
+      <rect x="241.8" y="228.8" width="681.2" height="423.4" stroke="var(--c4, #A100FF)" stroke-width="2.4" stroke-dasharray="19 11.3" stroke-dashoffset="13.5"/>
+      <rect x="258" y="267" width="244" height="91.5" rx="5" stroke="var(--c1, #00ABA9)" stroke-width="2.2" stroke-dasharray="8 7" stroke-dashoffset="2.5"/>
+      <rect x="258" y="378.5" width="244" height="92" rx="5" stroke="var(--c1, #00ABA9)" stroke-width="2.2" stroke-dasharray="8 7" stroke-dashoffset="2.5"/>
+      <rect x="258" y="489.5" width="244" height="92.5" rx="5" stroke="var(--c1, #00ABA9)" stroke-width="2.2" stroke-dasharray="8 7" stroke-dashoffset="2.5"/>
+      <rect x="599" y="263" width="243.5" height="329.5" stroke="var(--c2, #F1A939)" stroke-width="2.2" stroke-dasharray="8.5 6"/>
+    </g>
+
+    <!-- hollow block arrows (white fill, dark outline) -->
+    <g fill="var(--c2-tint, #FCEACC)" stroke="var(--c2, #E8A93A)" stroke-width="1.2" stroke-linejoin="miter">
+      <polygon points="167.5,121.2 312,121.2 312,113.2 341.2,128.7 312,144.3 312,136.7 167.5,136.7"/>
+      <polygon points="555,121.2 488,121.2 488,113.2 458.3,128.7 488,144.3 488,136.7 555,136.7"/>
+      <polygon points="946,121.5 706,117.3 706,110.5 675.5,125.5 706,141.0 706,133.5 946,137"/>
+      <polygon points="1002.4,381 1002.4,194.8 995.2,194.8 1008,167.4 1020.8,194.8 1013.4,194.8 1013.4,381"/>
+    </g>
+
+    <!-- solid black block arrows -->
+    <g fill="var(--c2-ink, #7a4a00)">
+      <path d="M226,422 H250 V419.3 L257,424.8 L250,430.2 V427.5 H226 Z"/>
+      <path d="M913,415 H937 V412.3 L943.5,417.7 L937,423.1 V420.5 H913 Z"/>
+    </g>
+
+    <!-- connectors: teal boxes -> physics box; physics box -> BP inputs -->
+    <g stroke="var(--c2, #E8A93A)" stroke-width="2.0" fill="none">
+      <line x1="503" y1="313.5" x2="526" y2="313.5"/>
+      <line x1="503" y1="425" x2="526" y2="425"/>
+      <line x1="503" y1="535.5" x2="526" y2="535.5"/>
+    </g>
+    <g stroke="var(--c1-tint, #98CDEA)" stroke-width="1.5" fill="none">
+      <line x1="578" y1="297" x2="609" y2="297"/>
+      <line x1="578" y1="346.5" x2="609" y2="346.5"/>
+      <line x1="578" y1="396.5" x2="608" y2="396.5"/>
+      <line x1="578" y1="447.5" x2="608" y2="447.5"/>
+      <line x1="578" y1="496.5" x2="608" y2="496.5"/>
+      <line x1="578" y1="546.5" x2="608" y2="546.5"/>
+    </g>
+
+    <!-- BP network: connections, input circles, output circle, dots -->
+    <g fill="none">
+      <line x1="633" y1="494.7" x2="787" y2="279" stroke="var(--c1-tint, #93CDEA)" stroke-width="1.1"/>
+      <line x1="633" y1="494.7" x2="787" y2="336" stroke="var(--c1-tint, #93CDEA)" stroke-width="1.1"/>
+      <line x1="633" y1="494.7" x2="787" y2="389" stroke="var(--c1-tint, #93CDEA)" stroke-width="1.1"/>
+      <line x1="633" y1="495.5" x2="787" y2="537.5" stroke="var(--c1-tint, #93CDEA)" stroke-width="1.1"/>
+      <line x1="633" y1="544.7" x2="787" y2="333.5" stroke="var(--c1-tint, #93CDEA)" stroke-width="1.1"/>
+      <line x1="633" y1="544.7" x2="787" y2="389" stroke="var(--c1-tint, #93CDEA)" stroke-width="1.1"/>
+      <line x1="633" y1="544.7" x2="787" y2="443" stroke="var(--c1-tint, #93CDEA)" stroke-width="1.1"/>
+      <line x1="633" y1="545.5" x2="787" y2="537.5" stroke="var(--c1-tint, #93CDEA)" stroke-width="1.1"/>
+      <line x1="634.5" y1="295.4" x2="787" y2="281.5" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="634.5" y1="295.4" x2="787" y2="336" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="634.5" y1="295.4" x2="787" y2="389" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="634.5" y1="295.4" x2="787" y2="443" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="634.5" y1="296" x2="787" y2="537.5" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="634.5" y1="344.9" x2="787" y2="281.5" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="634.5" y1="344.9" x2="787" y2="336" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="634.5" y1="344.9" x2="787" y2="389" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="634.5" y1="344.9" x2="787" y2="443" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="634.5" y1="345.5" x2="787" y2="537.5" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="634.5" y1="394.9" x2="787" y2="281.5" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="634.5" y1="394.9" x2="787" y2="336" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="634.5" y1="394.9" x2="787" y2="389" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="634.5" y1="394.9" x2="787" y2="443" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="634.5" y1="395.5" x2="787" y2="537.5" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="633" y1="445.9" x2="787" y2="281.5" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="633" y1="445.9" x2="787" y2="336" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="633" y1="445.9" x2="787" y2="389" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="633" y1="445.9" x2="787" y2="443" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="633" y1="446.5" x2="787" y2="537.5" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="820" y1="283" x2="888.5" y2="417.5" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="820" y1="337" x2="888.5" y2="417.5" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="820" y1="389" x2="888.5" y2="417.5" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="820" y1="443" x2="888.5" y2="417.5" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+      <line x1="820" y1="537" x2="888.5" y2="417.5" stroke="var(--c2, #E8A93A)" stroke-width="1.0"/>
+    </g>
+    <g>
+      <circle cx="621.5" cy="297" r="12.3" fill="var(--c2-soft, #FCEACC)"/>
+      <circle cx="621.5" cy="346.5" r="12.5" fill="var(--c2-soft, #FCEACC)"/>
+      <circle cx="621.5" cy="396.5" r="12.3" fill="var(--c2-soft, #FCEACC)"/>
+      <circle cx="620" cy="447.5" r="12.5" fill="var(--c2-soft, #FCEACC)"/>
+      <circle cx="620" cy="496.5" r="12.5" fill="var(--c2-soft, #FCEACC)"/>
+      <circle cx="620" cy="546.5" r="12.5" fill="var(--c2-soft, #FCEACC)"/>
+      <circle cx="902" cy="417.5" r="10.5" fill="var(--c2-tint, #FCEACC)"/>
+      <circle cx="888.5" cy="417.5" r="2.4" fill="var(--c2-ink, #7a4a00)"/>
+      <circle cx="804" cy="471" r="4.8" fill="var(--c2-ink, #7a4a00)"/>
+      <circle cx="804" cy="491" r="4.8" fill="var(--c2-ink, #7a4a00)"/>
+      <circle cx="804" cy="511.5" r="4.8" fill="var(--c2-ink, #7a4a00)"/>
+    </g>
+
+    <!-- miniature NARX-CNN RNN diagrams (one per green-dashed row) -->
+    <g>
+      <text x="282.5" y="275.5" class="t-s">o</text>
+      <circle cx="282.5" cy="283.1" r="4.0" fill="var(--c1, #1BA0E1)"/>
+      <line x1="282.5" y1="304.4" x2="282.5" y2="292.8" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="282.5,287.5 279.3,293.1 285.7,293.1" fill="var(--c1, #1BA0E1)"/>
+      <text x="275.0" y="299.3" class="t-s">V</text>
+      <circle cx="282.5" cy="310.9" r="4.1" fill="var(--c1, #1BA0E1)"/>
+      <text x="275.2" y="313.3" class="t-s">s</text>
+      <path d="M286.6,308.4 C291,304.3 299.6,303.8 303.2,307.3" fill="none" stroke="var(--c1, #7CC5EC)" stroke-width="1.3"/>
+      <circle cx="303.6" cy="310.5" r="1.8" fill="var(--c2-ink, #7a4a00)"/>
+      <path d="M303.7,313.3 C300.5,316.8 293.5,317.6 289.4,315.7" fill="none" stroke="var(--c1, #7CC5EC)" stroke-width="1.3"/>
+      <polygon points="286.4,315 291.7,313.5 290.5,318.8" fill="var(--c1, #1BA0E1)"/>
+      <text x="300.6" y="303.5" class="t-s">W</text>
+      <line x1="282.5" y1="334.5" x2="282.5" y2="322.8" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="282.5,316.6 279.4,322.3 285.6,322.3" fill="var(--c1, #1BA0E1)"/>
+      <text x="275.2" y="332.3" class="t-s">U</text>
+      <text x="283.5" y="343.5" class="t-s">x</text>
+      <text x="282.5" y="354.3" class="t-s">o</text>
+      <polygon points="311,307.8 348,307.8 348,305 357.2,311 348,317 348,314.2 311,314.2" fill="var(--c3-soft, #D1EED1)" stroke="var(--c2, #E8A93A)" stroke-width="1.3" stroke-linejoin="round"/>
+      <text x="327.8" y="321.9" class="t-u">Unfold</text>
+      <text x="329.6" y="329.2" class="t-u">d</text>
+      <line x1="357.2" y1="311.3" x2="381.9" y2="311.3" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="387.6,311.3 381.4,307.9 381.4,314.7" fill="var(--c1, #1BA0E1)"/>
+      <line x1="395.6" y1="311.3" x2="419.7" y2="311.3" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="425.4,311.3 419.2,307.9 419.2,314.7" fill="var(--c1, #1BA0E1)"/>
+      <line x1="433.5" y1="311.3" x2="457.8" y2="311.3" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="463.5,311.3 457.3,307.9 457.3,314.7" fill="var(--c1, #1BA0E1)"/>
+      <line x1="471.6" y1="311.3" x2="494.1" y2="311.3" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="499.8,311.3 493.6,307.9 493.6,314.7" fill="var(--c1, #1BA0E1)"/>
+      <text x="370" y="309.5" class="t-w">W</text>
+      <text x="408" y="309.5" class="t-w">W</text>
+      <text x="446" y="309.5" class="t-w">W</text>
+      <text x="486" y="309.5" class="t-w">W</text>
+      <line x1="391.6" y1="304.6" x2="391.6" y2="292.8" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="391.6,287.4 388.5,293.1 394.7,293.1" fill="var(--c1, #1BA0E1)"/>
+      <line x1="391.6" y1="334.5" x2="391.6" y2="323" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="391.6,316.7 388.5,322.5 394.7,322.5" fill="var(--c1, #1BA0E1)"/>
+      <circle cx="391.6" cy="310.8" r="3.9" fill="var(--c1, #1BA0E1)"/>
+      <text x="393.5" y="286" class="t-b" text-anchor="middle">O(t-1)</text>
+      <text x="394" y="300.8" class="t-b">S(t-1)</text>
+      <text x="386" y="303.5" class="t-s">V</text>
+      <text x="399" y="329.6" class="t-s">U</text>
+      <text x="391.5" y="342.8" class="t-b" text-anchor="middle">x(t-1)</text>
+      <line x1="429.5" y1="304.6" x2="429.5" y2="292.8" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="429.5,287.4 426.4,293.1 432.6,293.1" fill="var(--c1, #1BA0E1)"/>
+      <line x1="429.5" y1="334.5" x2="429.5" y2="323" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="429.5,316.7 426.4,322.5 432.6,322.5" fill="var(--c1, #1BA0E1)"/>
+      <circle cx="429.5" cy="310.8" r="3.9" fill="var(--c1, #1BA0E1)"/>
+      <text x="427.5" y="286" class="t-b" text-anchor="middle">O(t)</text>
+      <text x="432" y="300.8" class="t-b">S(t)</text>
+      <text x="424" y="303.5" class="t-s">V</text>
+      <text x="436" y="329.6" class="t-s">U</text>
+      <text x="429" y="342.8" class="t-b" text-anchor="middle">x(t)</text>
+      <line x1="467.5" y1="304.6" x2="467.5" y2="292.8" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="467.5,287.4 464.4,293.1 470.6,293.1" fill="var(--c1, #1BA0E1)"/>
+      <line x1="467.5" y1="334.5" x2="467.5" y2="323" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="467.5,316.7 464.4,322.5 470.6,322.5" fill="var(--c1, #1BA0E1)"/>
+      <circle cx="467.5" cy="310.8" r="3.9" fill="var(--c1, #1BA0E1)"/>
+      <text x="466.5" y="286" class="t-b" text-anchor="middle">O(t+1)</text>
+      <text x="470" y="300.8" class="t-b">S(t+1)</text>
+      <text x="462" y="303.5" class="t-s">V</text>
+      <text x="475" y="329.6" class="t-s">U</text>
+      <text x="466.5" y="342.8" class="t-b" text-anchor="middle">x(t+1)</text>
+    </g>
+    <g>
+      <text x="282.5" y="389.7" class="t-s">o</text>
+      <circle cx="282.5" cy="397.3" r="4.0" fill="var(--c1, #1BA0E1)"/>
+      <line x1="282.5" y1="418.6" x2="282.5" y2="407" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="282.5,401.7 279.3,407.3 285.7,407.3" fill="var(--c1, #1BA0E1)"/>
+      <text x="275.0" y="413.5" class="t-s">V</text>
+      <circle cx="282.5" cy="425.1" r="4.1" fill="var(--c1, #1BA0E1)"/>
+      <text x="275.2" y="427.5" class="t-s">s</text>
+      <path d="M286.6,422.6 C291,418.5 299.6,418 303.2,421.5" fill="none" stroke="var(--c1, #7CC5EC)" stroke-width="1.3"/>
+      <circle cx="303.6" cy="424.7" r="1.8" fill="var(--c2-ink, #7a4a00)"/>
+      <path d="M303.7,427.5 C300.5,431 293.5,431.8 289.4,429.9" fill="none" stroke="var(--c1, #7CC5EC)" stroke-width="1.3"/>
+      <polygon points="286.4,429.2 291.7,427.7 290.5,433" fill="var(--c1, #1BA0E1)"/>
+      <text x="300.6" y="417.7" class="t-s">W</text>
+      <line x1="282.5" y1="448.7" x2="282.5" y2="437" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="282.5,430.8 279.4,436.5 285.6,436.5" fill="var(--c1, #1BA0E1)"/>
+      <text x="275.2" y="446.5" class="t-s">U</text>
+      <text x="283.5" y="457.7" class="t-s">x</text>
+      <text x="282.5" y="468.5" class="t-s">o</text>
+      <polygon points="311,422 348,422 348,419.2 357.2,425.2 348,431.2 348,428.4 311,428.4" fill="var(--c3-soft, #D1EED1)" stroke="var(--c2, #E8A93A)" stroke-width="1.3" stroke-linejoin="round"/>
+      <text x="327.8" y="436.1" class="t-u">Unfold</text>
+      <text x="329.6" y="443.4" class="t-u">d</text>
+      <line x1="357.2" y1="425.5" x2="381.9" y2="425.5" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="387.6,425.5 381.4,422.1 381.4,428.9" fill="var(--c1, #1BA0E1)"/>
+      <line x1="395.6" y1="425.5" x2="419.7" y2="425.5" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="425.4,425.5 419.2,422.1 419.2,428.9" fill="var(--c1, #1BA0E1)"/>
+      <line x1="433.5" y1="425.5" x2="457.8" y2="425.5" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="463.5,425.5 457.3,422.1 457.3,428.9" fill="var(--c1, #1BA0E1)"/>
+      <line x1="471.6" y1="425.5" x2="494.1" y2="425.5" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="499.8,425.5 493.6,422.1 493.6,428.9" fill="var(--c1, #1BA0E1)"/>
+      <text x="370" y="423.7" class="t-w">W</text>
+      <text x="408" y="423.7" class="t-w">W</text>
+      <text x="446" y="423.7" class="t-w">W</text>
+      <text x="486" y="423.7" class="t-w">W</text>
+      <line x1="391.6" y1="418.8" x2="391.6" y2="407" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="391.6,401.6 388.5,407.3 394.7,407.3" fill="var(--c1, #1BA0E1)"/>
+      <line x1="391.6" y1="448.7" x2="391.6" y2="437.2" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="391.6,430.9 388.5,436.7 394.7,436.7" fill="var(--c1, #1BA0E1)"/>
+      <circle cx="391.6" cy="425" r="3.9" fill="var(--c1, #1BA0E1)"/>
+      <text x="393.5" y="400.2" class="t-b" text-anchor="middle">O(t-1)</text>
+      <text x="394" y="415" class="t-b">S(t-1)</text>
+      <text x="386" y="417.7" class="t-s">V</text>
+      <text x="399" y="443.8" class="t-s">U</text>
+      <text x="391.5" y="457" class="t-b" text-anchor="middle">x(t-1)</text>
+      <line x1="429.5" y1="418.8" x2="429.5" y2="407" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="429.5,401.6 426.4,407.3 432.6,407.3" fill="var(--c1, #1BA0E1)"/>
+      <line x1="429.5" y1="448.7" x2="429.5" y2="437.2" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="429.5,430.9 426.4,436.7 432.6,436.7" fill="var(--c1, #1BA0E1)"/>
+      <circle cx="429.5" cy="425" r="3.9" fill="var(--c1, #1BA0E1)"/>
+      <text x="427.5" y="400.2" class="t-b" text-anchor="middle">O(t)</text>
+      <text x="432" y="415" class="t-b">S(t)</text>
+      <text x="424" y="417.7" class="t-s">V</text>
+      <text x="436" y="443.8" class="t-s">U</text>
+      <text x="429" y="457" class="t-b" text-anchor="middle">x(t)</text>
+      <line x1="467.5" y1="418.8" x2="467.5" y2="407" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="467.5,401.6 464.4,407.3 470.6,407.3" fill="var(--c1, #1BA0E1)"/>
+      <line x1="467.5" y1="448.7" x2="467.5" y2="437.2" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="467.5,430.9 464.4,436.7 470.6,436.7" fill="var(--c1, #1BA0E1)"/>
+      <circle cx="467.5" cy="425" r="3.9" fill="var(--c1, #1BA0E1)"/>
+      <text x="466.5" y="400.2" class="t-b" text-anchor="middle">O(t+1)</text>
+      <text x="470" y="415" class="t-b">S(t+1)</text>
+      <text x="462" y="417.7" class="t-s">V</text>
+      <text x="475" y="443.8" class="t-s">U</text>
+      <text x="466.5" y="457" class="t-b" text-anchor="middle">x(t+1)</text>
+    </g>
+    <g>
+      <text x="282.5" y="508.3" class="t-s">o</text>
+      <circle cx="282.5" cy="515.9" r="4.0" fill="var(--c1, #1BA0E1)"/>
+      <line x1="282.5" y1="537.2" x2="282.5" y2="525.6" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="282.5,520.3 279.3,525.9 285.7,525.9" fill="var(--c1, #1BA0E1)"/>
+      <text x="275.0" y="532.1" class="t-s">V</text>
+      <circle cx="282.5" cy="543.7" r="4.1" fill="var(--c1, #1BA0E1)"/>
+      <text x="275.2" y="546.1" class="t-s">s</text>
+      <path d="M286.6,541.2 C291,537.1 299.6,536.6 303.2,540.1" fill="none" stroke="var(--c1, #7CC5EC)" stroke-width="1.3"/>
+      <circle cx="303.6" cy="543.3" r="1.8" fill="var(--c2-ink, #7a4a00)"/>
+      <path d="M303.7,546.1 C300.5,549.6 293.5,550.4 289.4,548.5" fill="none" stroke="var(--c1, #7CC5EC)" stroke-width="1.3"/>
+      <polygon points="286.4,547.8 291.7,546.3 290.5,551.6" fill="var(--c1, #1BA0E1)"/>
+      <text x="300.6" y="536.3" class="t-s">W</text>
+      <line x1="282.5" y1="567.3" x2="282.5" y2="555.6" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="282.5,549.4 279.4,555.1 285.6,555.1" fill="var(--c1, #1BA0E1)"/>
+      <text x="275.2" y="565.1" class="t-s">U</text>
+      <text x="283.5" y="576.3" class="t-s">x</text>
+      <text x="282.5" y="587.1" class="t-s">o</text>
+      <polygon points="311,540.6 348,540.6 348,537.8 357.2,543.8 348,549.8 348,547 311,547" fill="var(--c3-soft, #D1EED1)" stroke="var(--c2, #E8A93A)" stroke-width="1.3" stroke-linejoin="round"/>
+      <text x="327.8" y="554.7" class="t-u">Unfold</text>
+      <text x="329.6" y="562" class="t-u">d</text>
+      <line x1="357.2" y1="544.1" x2="381.9" y2="544.1" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="387.6,544.1 381.4,540.7 381.4,547.5" fill="var(--c1, #1BA0E1)"/>
+      <line x1="395.6" y1="544.1" x2="419.7" y2="544.1" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="425.4,544.1 419.2,540.7 419.2,547.5" fill="var(--c1, #1BA0E1)"/>
+      <line x1="433.5" y1="544.1" x2="457.8" y2="544.1" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="463.5,544.1 457.3,540.7 457.3,547.5" fill="var(--c1, #1BA0E1)"/>
+      <line x1="471.6" y1="544.1" x2="494.1" y2="544.1" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="499.8,544.1 493.6,540.7 493.6,547.5" fill="var(--c1, #1BA0E1)"/>
+      <text x="370" y="542.3" class="t-w">W</text>
+      <text x="408" y="542.3" class="t-w">W</text>
+      <text x="446" y="542.3" class="t-w">W</text>
+      <text x="486" y="542.3" class="t-w">W</text>
+      <line x1="391.6" y1="537.4" x2="391.6" y2="525.6" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="391.6,520.2 388.5,525.9 394.7,525.9" fill="var(--c1, #1BA0E1)"/>
+      <line x1="391.6" y1="567.3" x2="391.6" y2="555.8" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="391.6,549.5 388.5,555.3 394.7,555.3" fill="var(--c1, #1BA0E1)"/>
+      <circle cx="391.6" cy="543.6" r="3.9" fill="var(--c1, #1BA0E1)"/>
+      <text x="393.5" y="518.8" class="t-b" text-anchor="middle">O(t-1)</text>
+      <text x="394" y="533.6" class="t-b">S(t-1)</text>
+      <text x="386" y="536.3" class="t-s">V</text>
+      <text x="399" y="562.4" class="t-s">U</text>
+      <text x="391.5" y="575.6" class="t-b" text-anchor="middle">x(t-1)</text>
+      <line x1="429.5" y1="537.4" x2="429.5" y2="525.6" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="429.5,520.2 426.4,525.9 432.6,525.9" fill="var(--c1, #1BA0E1)"/>
+      <line x1="429.5" y1="567.3" x2="429.5" y2="555.8" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="429.5,549.5 426.4,555.3 432.6,555.3" fill="var(--c1, #1BA0E1)"/>
+      <circle cx="429.5" cy="543.6" r="3.9" fill="var(--c1, #1BA0E1)"/>
+      <text x="427.5" y="518.8" class="t-b" text-anchor="middle">O(t)</text>
+      <text x="432" y="533.6" class="t-b">S(t)</text>
+      <text x="424" y="536.3" class="t-s">V</text>
+      <text x="436" y="562.4" class="t-s">U</text>
+      <text x="429" y="575.6" class="t-b" text-anchor="middle">x(t)</text>
+      <line x1="467.5" y1="537.4" x2="467.5" y2="525.6" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="467.5,520.2 464.4,525.9 470.6,525.9" fill="var(--c1, #1BA0E1)"/>
+      <line x1="467.5" y1="567.3" x2="467.5" y2="555.8" stroke="var(--c1, #7CC5EC)" stroke-width="1.4"/>
+      <polygon points="467.5,549.5 464.4,555.3 470.6,555.3" fill="var(--c1, #1BA0E1)"/>
+      <circle cx="467.5" cy="543.6" r="3.9" fill="var(--c1, #1BA0E1)"/>
+      <text x="466.5" y="518.8" class="t-b" text-anchor="middle">O(t+1)</text>
+      <text x="470" y="533.6" class="t-b">S(t+1)</text>
+      <text x="462" y="536.3" class="t-s">V</text>
+      <text x="475" y="562.4" class="t-s">U</text>
+      <text x="466.5" y="575.6" class="t-b" text-anchor="middle">x(t+1)</text>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

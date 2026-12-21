@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+  body {
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig {
+    width: 720px;
+    height: 421px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .hdr {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex: 0 0 auto;
+  }
+  .hdr .t {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .2px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .hdr .s {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  .body-row {
+    display: grid;
+    grid-template-columns: 196px 22px 200px 22px 236px;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+  .arrow-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .arrow-col svg { display: block; }
+  .zone-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .4px;
+    color: var(--ink-muted, #64748b);
+    text-transform: uppercase;
+    padding-bottom: 3px;
+    border-bottom: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+  .card {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 5px;
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+  .card.c1 { border-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); }
+  .card.c2 { border-color: var(--c2, #0f766e); background: var(--c2-soft, #f0faf8); }
+  .card.c3 { border-color: var(--c3, #b45309); background: var(--c3-soft, #fdf7ef); }
+  .card.c4 { border-color: var(--c4, #6d28d9); background: var(--c4-soft, #f6f2fe); }
+  .ct {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.25;
+  }
+  .cs {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.35;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 9.5px;
+    font-weight: 600;
+    padding: 1.5px 5px;
+    border-radius: 3px;
+    color: var(--canvas-bg, #ffffff);
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+  .badge.b1 { background: var(--c1, #1e4e79); }
+  .badge.b2 { background: var(--c2, #0f766e); }
+  .badge.b3 { background: var(--c3, #b45309); }
+  .badge.b4 { background: var(--c4, #6d28d9); }
+  .brow { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .formula {
+    font-size: 10.5px;
+    color: var(--ink-primary, #1e293b);
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 4px 6px;
+    line-height: 1.5;
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+  }
+  .formula i { font-style: italic; }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .kpi {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 4px 5px;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .kpi .k {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .2px;
+  }
+  .kpi .v {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    line-height: 1.2;
+  }
+  .foot-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 24px;
+    flex: 0 0 24px;
+  }
+  .loop-line {
+    flex: 1 1 auto;
+    height: 0;
+    border-top: 0.9px dashed var(--wire-stroke, #475569);
+    position: relative;
+  }
+  .loop-line::before, .loop-line::after {
+    content: '';
+    position: absolute;
+    top: -2px;
+    width: 0;
+    height: 0;
+    border-top: 2.5px solid transparent;
+    border-bottom: 2.5px solid transparent;
+  }
+  .loop-line::before {
+    left: 0;
+    border-right: 4.5px solid var(--wire-stroke, #475569);
+  }
+  .loop-line::after {
+    right: 0;
+    border-left: 4.5px solid var(--wire-stroke, #475569);
+  }
+  .loop-tag {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+    padding: 0 4px;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .legend {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    flex: 0 0 auto;
+  }
+  .lm { display: inline-flex; align-items: center; gap: 3px; }
+  .lm i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+  .mini-flow {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.3;
+  }
+  .chip {
+    font-size: 9px;
+    padding: 1px 4px;
+    border-radius: 3px;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Header -->
+  <div class="hdr">
+    <div class="t">流域水资源梯级水库防洪与生态联调 · 多智能体仿真机理框架</div>
+    <div class="s">ABM 耦合 · 规则驱动 · 空间异质</div>
+  </div>
+
+  <!-- Main three columns -->
+  <div class="body-row">
+
+    <!-- Column 1: Agents -->
+    <div class="col">
+      <div class="zone-label">智能体层 · Agents</div>
+
+      <div class="card c1" data-edit="card" style="flex:1.1">
+        <div class="brow">
+          <span class="badge b1" data-edit="badge">水库智能体</span>
+          <span class="cs">Reservoir</span>
+        </div>
+        <div class="cs">库容 <i>V</i><sub>k</sub> · 入库 <i>Q</i><sub>in</sub> · 下泄 <i>Q</i><sub>out</sub></div>
+        <svg data-edit="illustration" viewBox="0 0 176 44" width="176" height="44" style="display:block;width:100%;height:44px">
+          <rect x="0" y="0" width="176" height="44" fill="var(--canvas-bg,#ffffff)" rx="3"/>
+          <path d="M6 30 L34 30 L40 12 L70 12 L76 30 L104 30 L110 8 L138 8 L144 30 L170 30"
+                fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.4" stroke-linejoin="round"/>
+          <line x1="6" y1="36" x2="170" y2="36" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+          <circle cx="40" cy="12" r="2.4" fill="var(--c1,#1e4e79)"/>
+          <circle cx="76" cy="30" r="2.4" fill="var(--c1,#1e4e79)"/>
+          <circle cx="110" cy="8" r="2.4" fill="var(--c1,#1e4e79)"/>
+          <text x="88" y="41" font-size="7" fill="var(--ink-muted,#64748b)" text-anchor="middle">梯级拓扑</text>
+        </svg>
+      </div>
+
+      <div class="card c2" data-edit="card" style="flex:1">
+        <div class="brow">
+          <span class="badge b2" data-edit="badge">生态单元</span>
+          <span class="cs">Eco-cell</span>
+        </div>
+        <div class="cs">需水阈值 <i>D</i><sub>eco</sub> · 生境指数 <i>H</i></div>
+        <div class="mini-flow"><span class="chip">流量脉冲</span><span>→</span><span class="chip">生态目标</span></div>
+      </div>
+
+      <div class="card c3" data-edit="card" style="flex:1">
+        <div class="brow">
+          <span class="badge b3" data-edit="badge">决策中心</span>
+          <span class="cs">Coordinator</span>
+        </div>
+        <div class="cs">调度周期 · 风险偏好 · 协调协议</div>
+      </div>
+    </div>
+
+    <!-- Arrow col 1 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+        <path d="M4 12 H17" stroke="var(--wire-stroke,#475569)" stroke-width="1.3" fill="none"/>
+        <path d="M14 8 L20 12 L14 16" stroke="var(--wire-stroke,#475569)" stroke-width="1.3" fill="none"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+        <path d="M4 12 H17" stroke="var(--wire-stroke,#475569)" stroke-width="1.3" fill="none"/>
+        <path d="M14 8 L20 12 L14 16" stroke="var(--wire-stroke,#475569)" stroke-width="1.3" fill="none"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- Column 2: 规则与演化 -->
+    <div class="col">
+      <div class="zone-label">规则层 · Rules</div>
+
+      <div class="card c4" data-edit="card" style="flex:1.15">
+        <div class="ct">行为决策规则</div>
+        <div class="formula" data-edit="formula">
+          <i>u</i><sub>k</sub> = arg max <sub>z</sub> [ <i>w</i><sub>f</sub>·<i>F</i><sub>flood</sub> + <i>w</i><sub>e</sub>·<i>F</i><sub>eco</sub> − <i>λ</i>·<i>C</i><sub>cost</sub> ]
+        </div>
+        <div class="cs">权重向量 <i>w</i> 随情景自适应更新</div>
+        <svg data-edit="illustration" viewBox="0 0 184 46" width="184" height="46" style="display:block;width:100%;height:46px">
+          <rect x="0" y="0" width="184" height="46" fill="var(--canvas-bg,#ffffff)" rx="3"/>
+          <!-- mini bar decision -->
+          <rect x="15" y="24" width="12" height="16" rx="1.5" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="0.9"/>
+          <rect x="35" y="14" width="12" height="26" rx="1.5" fill="var(--c1,#1e4e79)"/>
+          <rect x="55" y="20" width="12" height="20" rx="1.5" fill="var(--c2,#0f766e)"/>
+          <rect x="75" y="10" width="12" height="30" rx="1.5" fill="var(--c3,#b45309)"/>
+          <rect x="95" y="26" width="12" height="14" rx="1.5" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="0.9"/>
+          <line x1="10" y1="41" x2="112" y2="41" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+          <text x="128" y="18" font-size="7.5" fill="var(--ink-muted,#64748b)">防洪</text>
+          <text x="128" y="29" font-size="7.5" fill="var(--ink-muted,#64748b)">生态</text>
+          <text x="128" y="40" font-size="7.5" fill="var(--ink-muted,#64748b)">成本</text>
+          <rect x="120" y="12" width="4" height="4" fill="var(--c1,#1e4e79)"/>
+          <rect x="120" y="23" width="4" height="4" fill="var(--c2,#0f766e)"/>
+          <rect x="120" y="34" width="4" height="4" fill="var(--c3,#b45309)"/>
+        </svg>
+      </div>
+
+      <div class="card c1" data-edit="card" style="flex:1">
+        <div class="ct">状态演化</div>
+        <div class="formula" data-edit="formula">
+          <i>V</i><sub>k</sub>(<i>t</i>+1) = <i>V</i><sub>k</sub>(<i>t</i>) + [ <i>Q</i><sub>in</sub>(<i>t</i>) − <i>Q</i><sub>out</sub>(<i>t</i>) ] Δ<i>t</i>
+        </div>
+        <div class="cs">时序步进耦合 · 离散时间仿真</div>
+      </div>
+    </div>
+
+    <!-- Arrow col 2 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+        <path d="M4 12 H17" stroke="var(--wire-stroke,#475569)" stroke-width="1.3" fill="none"/>
+        <path d="M14 8 L20 12 L14 16" stroke="var(--wire-stroke,#475569)" stroke-width="1.3" fill="none"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+        <path d="M4 12 H17" stroke="var(--wire-stroke,#475569)" stroke-width="1.3" fill="none"/>
+        <path d="M14 8 L20 12 L14 16" stroke="var(--wire-stroke,#475569)" stroke-width="1.3" fill="none"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- Column 3: 输出与评估 -->
+    <div class="col">
+      <div class="zone-label">输出与评估 · Output</div>
+
+      <div class="card c2" data-edit="card" style="flex:1.35">
+        <div class="ct">联调绩效面板</div>
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="k">削峰率</div>
+            <div class="v">0.38</div>
+          </div>
+          <div class="kpi">
+            <div class="k">生态满足度</div>
+            <div class="v">0.86</div>
+          </div>
+          <div class="kpi">
+            <div class="k">弃水损失</div>
+            <div class="v">12.4%</div>
+          </div>
+          <div class="kpi">
+            <div class="k">调度稳定性</div>
+            <div class="v">0.91</div>
+          </div>
+        </div>
+        <svg data-edit="illustration" viewBox="0 0 220 60" width="220" height="60" style="display:block;width:100%;height:60px">
+          <rect x="0" y="0" width="220" height="60" fill="var(--canvas-bg,#ffffff)" rx="3"/>
+          <line x1="10" y1="50" x2="210" y2="50" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+          <line x1="10" y1="10" x2="10" y2="50" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+          <polyline points="14,42 38,28 62,33 86,18 110,22 134,12 158,16 182,9 206,13"
+                    fill="none" stroke="var(--c2,#0f766e)" stroke-width="1.5" stroke-linejoin="round"/>
+          <polyline points="14,46 38,40 62,44 86,36 110,39 134,33 158,37 182,32 206,35"
+                    fill="none" stroke="var(--c3,#b45309)" stroke-width="1.2" stroke-dasharray="3 2"/>
+          <circle cx="134" cy="12" r="2" fill="var(--c2,#0f766e)"/>
+          <text x="12" y="8" font-size="7" fill="var(--ink-muted,#64748b)">联调收益</text>
+          <text x="196" y="8" font-size="7" fill="var(--ink-muted,#64748b)" text-anchor="end">生态</text>
+        </svg>
+      </div>
+
+      <div class="card c3" data-edit="card" style="flex:0.9">
+        <div class="ct">情景对比</div>
+        <div class="cs">洪水年 · 平水年 · 枯水年</div>
+        <div class="mini-flow"><span class="chip">基准</span><span>vs</span><span class="chip">联调</span></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bottom feedback row -->
+  <div class="foot-row">
+    <div class="loop-line"></div>
+    <div class="loop-tag">反馈：绩效评估 → 规则自适应更新 → 智能体行为调整</div>
+    <div class="loop-line"></div>
+  </div>
+
+  <!-- Legend -->
+  <div class="legend">
+    <span class="lm"><i style="background:var(--c1,#1e4e79)"></i>水库智能体</span>
+    <span class="lm"><i style="background:var(--c2,#0f766e)"></i>生态单元</span>
+    <span class="lm"><i style="background:var(--c3,#b45309)"></i>决策/评估</span>
+    <span class="lm"><i style="background:var(--c4,#6d28d9)"></i>规则层</span>
+    <span class="lm" style="margin-left:auto">矢量化 · 多尺度耦合</span>
+  </div>
+
+</div>
+</body>
+</html>

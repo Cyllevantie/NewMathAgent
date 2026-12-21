@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>智慧农田土壤墒情反演与精准滴灌控制 — 系统结构图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+    --c2: #2f6f4e;
+    --c2-tint: #d7ebe0;
+    --c2-soft: #eff7f2;
+    --c2-ink: #173d2b;
+    --c3: #a5581f;
+    --c3-tint: #f4e2d2;
+    --c3-soft: #fdf5ef;
+    --c3-ink: #5e2f0e;
+    --c4: #6a4a86;
+    --c4-tint: #e6dcef;
+    --c4-soft: #f6f2fa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+  }
+  .fig {
+    width: 720px;
+    height: 560px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* ===== HEADER ===== */
+  .hd {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 26px;
+    flex-shrink: 0;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-bottom: 4px;
+  }
+  .hd-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.2px;
+  }
+  .hd-title span { color: var(--ink-muted, #64748b); font-weight: 400; }
+  .hd-tag {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    border: 0.8px solid var(--grid-line, #e2e8f0);
+    border-radius: 9px;
+    padding: 1px 8px;
+    background: var(--c1-soft, #f0f5fa);
+  }
+
+  /* ===== ZONES (rows) ===== */
+  .zone-wrap { display: flex; flex-direction: column; gap: 0; flex: 1; }
+  .zone-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.6px;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .zone-label::after {
+    content: "";
+    flex: 1;
+    height: 0.8px;
+    background: var(--grid-line, #e2e8f0);
+  }
+
+  /* ===== MAIN FLOW ROW ===== */
+  .row {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+  }
+  .card {
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 6px;
+    background: var(--c1-soft, #f0f5fa);
+    padding: 6px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    flex: 1;
+  }
+  .card .ct {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    line-height: 1.25;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .card .ct .num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px; height: 14px;
+    font-size: 9px;
+    font-weight: 700;
+    border-radius: 50%;
+    background: var(--c1, #1e4e79);
+    color: #fff;
+    flex-shrink: 0;
+  }
+  .card .cd {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.3;
+  }
+  .card .fml {
+    font-size: 10px;
+    color: var(--c1-ink, #122d47);
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    line-height: 1.35;
+    background: var(--c1-tint, #dbe8f4);
+    border-radius: 4px;
+    padding: 2px 5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* color variants */
+  .card.c1 { border-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); }
+  .card.c1 .ct { color: var(--c1-ink, #122d47); }
+  .card.c1 .ct .num { background: var(--c1, #1e4e79); }
+  .card.c1 .fml { background: var(--c1-tint, #dbe8f4); color: var(--c1-ink, #122d47); }
+
+  .card.c2 { border-color: var(--c2, #2f6f4e); background: var(--c2-soft, #eff7f2); }
+  .card.c2 .ct { color: var(--c2-ink, #173d2b); }
+  .card.c2 .ct .num { background: var(--c2, #2f6f4e); }
+  .card.c2 .fml { background: var(--c2-tint, #d7ebe0); color: var(--c2-ink, #173d2b); }
+
+  .card.c3 { border-color: var(--c3, #a5581f); background: var(--c3-soft, #fdf5ef); }
+  .card.c3 .ct { color: var(--c3-ink, #5e2f0e); }
+  .card.c3 .ct .num { background: var(--c3, #a5581f); }
+  .card.c3 .fml { background: var(--c3-tint, #f4e2d2); color: var(--c3-ink, #5e2f0e); }
+
+  .card.c4 { border-color: var(--c4, #6a4a86); background: var(--c4-soft, #f6f2fa); }
+  .card.c4 .ct { color: var(--c4, #6a4a86); }
+  .card.c4 .ct .num { background: var(--c4, #6a4a86); }
+  .card.c4 .fml { background: var(--c4-tint, #e6dcef); color: var(--c4-tint, #e6dcef); }
+
+  /* arrow columns */
+  .arrow-col {
+    width: 22px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .arrow-col svg { display: block; }
+  .arrow-col.down {
+    width: 100%;
+    height: 18px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ===== MIDDLE FIELD ROW ===== */
+  .mid-row {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+    flex: 1;
+    min-height: 0;
+  }
+  .panel {
+    flex: 1;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 6px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 5px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .panel .pt {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.3px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .panel .pt em {
+    font-style: normal;
+    color: var(--c2, #2f6f4e);
+    font-weight: 600;
+  }
+  .panel svg.mini {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  /* ===== LOWER DECISION ROW ===== */
+  .dec-row {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+    flex-shrink: 0;
+  }
+  .dec-row .card { flex: 1; }
+
+  /* ===== FEEDBACK BAR ===== */
+  .fb {
+    height: 24px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    border-top: 0.8px dashed var(--grid-line, #e2e8f0);
+    padding-top: 3px;
+    gap: 8px;
+  }
+  .fb svg.line-fb {
+    width: 40px;
+    height: 12px;
+    flex-shrink: 0;
+  }
+  .fb .fb-text {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .fb .fb-text b { color: var(--c1-ink, #122d47); font-weight: 600; }
+  .fb .fb-chip {
+    font-size: 9.5px;
+    font-family: 'Cambria Math', serif;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-tint, #dbe8f4);
+    border-radius: 3px;
+    padding: 1px 6px;
+    white-space: nowrap;
+  }
+
+  /* formula inline */
+  i { font-style: italic; }
+  sub, sup { font-size: 8px; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ HEADER ============ -->
+  <div class="hd">
+    <div class="hd-title">智慧农田土壤墒情反演与精准滴灌控制 <span>· 机理通路示意</span></div>
+    <div class="hd-tag" data-edit="badge">模型机理</div>
+  </div>
+
+  <!-- ============ ZONE 1 : 感知层 ============ -->
+  <div class="zone-wrap">
+    <div class="zone-label">Ⅰ · 多源感知与墒情反演</div>
+    <div class="row" style="height:78px;">
+
+      <div class="card c1" data-edit="card">
+        <div class="ct"><span class="num">1</span>多源观测输入</div>
+        <div class="cd">卫星 · 无人机 · 田间传感网</div>
+        <svg class="mini" viewBox="0 0 120 22" width="100%" height="20">
+          <rect x="1" y="1" width="26" height="20" rx="2" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+          <rect x="31" y="1" width="26" height="20" rx="2" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+          <rect x="61" y="1" width="26" height="20" rx="2" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+          <rect x="91" y="1" width="26" height="20" rx="2" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+          <circle cx="14" cy="11" r="2.2" fill="var(--c1, #1e4e79)"/>
+          <circle cx="44" cy="11" r="2.2" fill="var(--c1, #1e4e79)"/>
+          <circle cx="74" cy="11" r="2.2" fill="var(--c1, #1e4e79)"/>
+          <circle cx="104" cy="11" r="2.2" fill="var(--c1, #1e4e79)"/>
+          <line x1="27" y1="11" x2="31" y2="11" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+          <line x1="57" y1="11" x2="61" y2="11" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+          <line x1="87" y1="11" x2="91" y2="11" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+        </svg>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20">
+          <line x1="3" y1="12" x2="18" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.1"/>
+          <path d="M15 8 L21 12 L15 16 Z" fill="var(--wire-stroke, #475569)"/>
+        </svg>
+      </div>
+
+      <div class="card c1" data-edit="card" style="flex:1.15;">
+        <div class="ct"><span class="num">2</span>墒情反演模型</div>
+        <div class="fml" data-edit="formula">θ̂(x,t)=f(V<sub>i</sub>,T<sub>s</sub>,ε<sub>r</sub>; W)</div>
+        <div class="cd">深度学习反演 · 空间插值校正</div>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20">
+          <line x1="3" y1="12" x2="18" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.1"/>
+          <path d="M15 8 L21 12 L15 16 Z" fill="var(--wire-stroke, #475569)"/>
+        </svg>
+      </div>
+
+      <div class="card c2" data-edit="card" style="flex:1.15;">
+        <div class="ct"><span class="num">3</span>墒情分布场</div>
+        <div class="cd">0–40 cm 剖面含水率栅格</div>
+        <svg class="mini" viewBox="0 0 120 22" width="100%" height="20">
+          <defs>
+            <linearGradient id="g-soil" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="var(--c2-tint, #d7ebe0)"/>
+              <stop offset="50%" stop-color="var(--c2, #2f6f4e)"/>
+              <stop offset="100%" stop-color="var(--c2-ink, #173d2b)"/>
+            </linearGradient>
+          </defs>
+          <rect x="2" y="4" width="116" height="14" rx="3" fill="url(#g-soil)"/>
+          <g stroke="#fff" stroke-width="0.4" opacity="0.5">
+            <line x1="20" y1="4" x2="20" y2="18"/>
+            <line x1="40" y1="4" x2="40" y2="18"/>
+            <line x1="60" y1="4" x2="60" y2="18"/>
+            <line x1="80" y1="4" x2="80" y2="18"/>
+            <line x1="100" y1="4" x2="100" y2="18"/>
+          </g>
+        </svg>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============ ZONE 2 : 机理场 ============ -->
+  <div class="zone-wrap">
+    <div class="zone-label">Ⅱ · 土壤–作物水分传输机理</div>
+    <div class="mid-row">
+
+      <div class="panel" data-edit="illustration">
+        <div class="pt">表层通量 <em>E<sub>s</sub> · T<sub>c</sub></em></div>
+        <svg class="mini" viewBox="0 0 210 96" preserveAspectRatio="none">
+          <!-- soil layers -->
+          <rect x="0" y="58" width="210" height="38" fill="var(--c2-tint, #d7ebe0)"/>
+          <rect x="0" y="70" width="210" height="26" fill="var(--c2-soft, #eff7f2)"/>
+          <!-- surface line -->
+          <line x1="0" y1="58" x2="210" y2="58" stroke="var(--c2, #2f6f4e)" stroke-width="1"/>
+          <!-- crop -->
+          <g stroke="var(--c2, #2f6f4e)" stroke-width="1.1" fill="none">
+            <path d="M60 58 L60 38"/>
+            <path d="M60 44 L50 34"/>
+            <path d="M60 44 L70 34"/>
+            <path d="M60 50 L48 42"/>
+            <path d="M60 50 L72 42"/>
+          </g>
+          <!-- evaporation arrows -->
+          <g stroke="var(--c1, #1e4e79)" stroke-width="0.9" stroke-dasharray="2,2">
+            <line x1="25" y1="56" x2="25" y2="34"/>
+            <line x1="35" y1="56" x2="35" y2="40"/>
+            <line x1="95" y1="56" x2="95" y2="36"/>
+          </g>
+          <g fill="var(--c1, #1e4e79)">
+            <path d="M23 34 L25 29 L27 34 Z"/>
+            <path d="M33 40 L35 35 L37 40 Z"/>
+            <path d="M93 36 L95 31 L97 36 Z"/>
+          </g>
+          <!-- root uptake -->
+          <g stroke="var(--c3, #a5581f)" stroke-width="0.9" fill="none">
+            <path d="M60 58 L60 82"/>
+            <path d="M60 64 L52 76"/>
+            <path d="M60 68 L68 80"/>
+          </g>
+          <circle cx="60" cy="82" r="1.6" fill="var(--c3, #a5581f)"/>
+          <!-- labels -->
+          <text x="25" y="26" font-size="7" fill="var(--c1-ink, #122d47)" text-anchor="middle">E<tspan font-size="5" dy="1">s</tspan></text>
+          <text x="108" y="30" font-size="7" fill="var(--c1-ink, #122d47)">T<tspan font-size="5" dy="1">c</tspan></text>
+          <text x="78" y="84" font-size="7" fill="var(--c3-ink, #5e2f0e)">根系吸水</text>
+        </svg>
+      </div>
+
+      <div class="panel" data-edit="illustration">
+        <div class="pt">水分特征曲线 <em>θ(h)</em></div>
+        <svg class="mini" viewBox="0 0 210 96">
+          <!-- axes -->
+          <line x1="26" y1="8" x2="26" y2="80" stroke="var(--wire-stroke, #475569)" stroke-width="0.8"/>
+          <line x1="26" y1="80" x2="200" y2="80" stroke="var(--wire-stroke, #475569)" stroke-width="0.8"/>
+          <!-- grid -->
+          <g stroke="var(--grid-line, #e2e8f0)" stroke-width="0.6">
+            <line x1="26" y1="26" x2="200" y2="26"/>
+            <line x1="26" y1="44" x2="200" y2="44"/>
+            <line x1="26" y1="62" x2="200" y2="62"/>
+            <line x1="70" y1="8" x2="70" y2="80"/>
+            <line x1="115" y1="8" x2="115" y2="80"/>
+            <line x1="160" y1="8" x2="160" y2="80"/>
+          </g>
+          <!-- curve -->
+          <path d="M30 20 C50 26, 62 48, 88 62 C112 74, 150 77, 198 78"
+                fill="none" stroke="var(--c2, #2f6f4e)" stroke-width="1.4"/>
+          <!-- field capacity marker -->
+          <circle cx="62" cy="42" r="2" fill="var(--c3, #a5581f)"/>
+          <line x1="62" y1="42" x2="62" y2="80" stroke="var(--c3, #a5581f)" stroke-width="0.6" stroke-dasharray="2,2"/>
+          <text x="62" y="90" font-size="6.5" fill="var(--c3-ink, #5e2f0e)" text-anchor="middle">FC</text>
+          <!-- wilting point marker -->
+          <circle cx="160" cy="76" r="2" fill="var(--c4, #6a4a86)"/>
+          <line x1="160" y1="76" x2="160" y2="80" stroke="var(--c4, #6a4a86)" stroke-width="0.6" stroke-dasharray="2,2"/>
+          <text x="160" y="90" font-size="6.5" fill="var(--c4, #6a4a86)" text-anchor="middle">PWP</text>
+          <text x="12" y="60" font-size="6.5" fill="var(--ink-muted, #64748b)" transform="rotate(-90 12 60)">θ</text>
+          <text x="150" y="90" font-size="6.5" fill="var(--ink-muted, #64748b)">|h|</text>
+        </svg>
+      </div>
+
+      <div class="panel" data-edit="illustration">
+        <div class="pt">通量平衡方程</div>
+        <svg class="mini" viewBox="0 0 210 96">
+          <rect x="6" y="10" width="198" height="22" rx="4" fill="var(--c1-soft, #f0f5fa)" stroke="var(--c1-tint, #dbe8f4)"/>
+          <text x="14" y="25" font-size="8" fill="var(--c1-ink, #122d47)" font-family="Cambria Math, serif">
+            dθ/dt = P − E<tspan font-size="6" dy="1">s</tspan><tspan dy="-1"> − T</tspan><tspan font-size="6" dy="1">c</tspan><tspan dy="-1"> − R + ∇·q</tspan>
+          </text>
+
+          <rect x="6" y="38" width="198" height="22" rx="4" fill="var(--c2-soft, #eff7f2)" stroke="var(--c2-tint, #d7ebe0)"/>
+          <text x="14" y="53" font-size="8" fill="var(--c2-ink, #173d2b)" font-family="Cambria Math, serif">
+            q = −K(θ)·(∂h/∂z − 1)
+          </text>
+
+          <rect x="6" y="66" width="198" height="22" rx="4" fill="var(--c3-soft, #fdf5ef)" stroke="var(--c3-tint, #f4e2d2)"/>
+          <text x="14" y="81" font-size="8" fill="var(--c3-ink, #5e2f0e)" font-family="Cambria Math, serif">
+            I<sub>t</sub> = max(0, θ<sub>s</sub> − θ̂)·A<sub>i</sub>
+          </text>
+        </svg>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- down arrow -->
+  <div class="arrow-col down" style="height:14px;">
+    <svg viewBox="0 0 24 14" width="20" height="14">
+      <line x1="12" y1="1" x2="12" y2="8" stroke="var(--wire-stroke, #475569)" stroke-width="1.1"/>
+      <path d="M8 7 L12 13 L16 7 Z" fill="var(--wire-stroke, #475569)"/>
+    </svg>
+  </div>
+
+  <!-- ============ ZONE 3 : 决策与执行 ============ -->
+  <div class="zone-wrap">
+    <div class="zone-label">Ⅲ · 优化决策与滴灌执行</div>
+    <div class="dec-row" style="height:80px;">
+
+      <div class="card c3" data-edit="card" style="flex:1;">
+        <div class="ct"><span class="num">4</span>灌溉优化求解</div>
+        <div class="fml" data-edit="formula">min J = Σ[α(θ̂−θ*)² + β·W]</div>
+        <div class="cd">MPC 滚动时域 · 气象预报约束</div>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20">
+          <line x1="3" y1="12" x2="18" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.1"/>
+          <path d="M15 8 L21 12 L15 16 Z" fill="var(--wire-stroke, #475569)"/>
+        </svg>
+      </div>
+
+      <div class="card c3" data-edit="card" style="flex:1;">
+        <div class="ct"><span class="num">5</span>阀门调度指令</div>
+        <div class="cd">分区轮灌时序 · 流量设定</div>
+        <svg class="mini" viewBox="0 0 100 20" width="100%" height="18">
+          <g stroke="var(--c3, #a5581f)" stroke-width="0.9" fill="none">
+            <rect x="2" y="6" width="18" height="8" rx="1.5"/>
+            <rect x="26" y="6" width="18" height="8" rx="1.5"/>
+            <rect x="50" y="6" width="18" height="8" rx="1.5"/>
+            <rect x="74" y="6" width="18" height="8" rx="1.5"/>
+          </g>
+          <g fill="var(--c3, #a5581f)">
+            <rect x="4" y="8" width="14" height="4" rx="1"/>
+            <rect x="52" y="8" width="14" height="4" rx="1"/>
+          </g>
+        </svg>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20">
+          <line x1="3" y1="12" x2="18" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.1"/>
+          <path d="M15 8 L21 12 L15 16 Z" fill="var(--wire-stroke, #475569)"/>
+        </svg>
+      </div>
+
+      <div class="card c4" data-edit="card" style="flex:1.05;">
+        <div class="ct"><span class="num">6</span>精准滴灌执行</div>
+        <div class="cd">滴头流量 q<sub>d</sub> · 根区湿润体</div>
+        <svg class="mini" viewBox="0 0 100 20" width="100%" height="18">
+          <line x1="2" y1="6" x2="98" y2="6" stroke="var(--c4, #6a4a86)" stroke-width="0.9"/>
+          <g fill="var(--c4, #6a4a86)">
+            <circle cx="18" cy="6" r="1.5"/>
+            <circle cx="40" cy="6" r="1.5"/>
+            <circle cx="62" cy="6" r="1.5"/>
+            <circle cx="84" cy="6" r="1.5"/>
+          </g>
+          <g stroke="var(--c4, #6a4a86)" stroke-width="0.7" stroke-dasharray="1.5,1.5">
+            <line x1="18" y1="8" x2="18" y2="16"/>
+            <line x1="40" y1="8" x2="40" y2="16"/>
+            <line x1="62" y1="8" x2="62" y2="16"/>
+            <line x1="84" y1="8" x2="84" y2="16"/>
+          </g>
+          <ellipse cx="18" cy="17" rx="10" ry="2.5" fill="var(--c4-tint, #e6dcef)"/>
+          <ellipse cx="62" cy="17" rx="10" ry="2.5" fill="var(--c4-tint, #e6dcef)"/>
+        </svg>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============ FEEDBACK BAR ============ -->
+  <div class="fb" data-edit="illustration">
+    <svg class="line-fb" viewBox="0 0 40 12">
+      <path d="M38 6 L8 6" stroke="var(--c1, #1e4e79)" stroke-width="0.9" stroke-dasharray="2.5,2"/>
+      <path d="M8 2.5 L2 6 L8 9.5 Z" fill="var(--c1, #1e4e79)"/>
+    </svg>
+    <div class="fb-text">闭环反馈：实测墒情 <b>θ</b> → 误差 <b>e = θ* − θ̂</b> 在线校正反演模型权重 <b>W</b></div>
+    <div class="fb-chip" data-edit="formula">dw/dt = −η·∂J/∂w</div>
+  </div>
+
+</div>
+</body>
+</html>

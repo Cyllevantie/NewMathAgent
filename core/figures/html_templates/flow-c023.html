@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>总科学假设与四问题技术路线</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1632px;
+    height: 1196px;
+    display: grid;
+    grid-template-columns: 10px 380px 110px 688px 434px 10px;
+    grid-template-rows: 10px 1176px 10px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "SimHei", "DengXian", sans-serif;
+    color: var(--ink-primary, #231f1c);
+    position: relative;
+  }
+  .board {
+    grid-area: 2 / 1 / 3 / 7;
+    background: var(--c3-soft, #F8F8EE);
+    z-index: 0;
+  }
+  .zone {
+    position: relative;
+    z-index: 2;
+    background: transparent;
+  }
+  .zone-left  { grid-area: 2 / 2 / 3 / 3; z-index: 7; }
+  .zone-trunk { grid-area: 2 / 3 / 3 / 4; }
+  .zone-prob  { grid-area: 2 / 4 / 3 / 5; overflow: visible; z-index: 3; }
+  .zone-right { grid-area: 2 / 5 / 3 / 6; }
+
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1632px;
+    height: 1196px;
+    pointer-events: none;
+    overflow: visible;
+  }
+  .wires-back  { z-index: 1; }
+  .wires-front { z-index: 6; }
+
+  /* ===================== 左栏 ===================== */
+  .g-left {
+    width: 380px;
+    height: 1176px;
+    display: grid;
+    grid-template-columns: 7px 322px 51px;
+    grid-template-rows: 451px 100px 93px 149px 109px 160px 114px;
+  }
+  .topbox {
+    grid-area: 2 / 2 / 3 / 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--c2, #1A8085);
+    border-radius: 13px;
+    box-shadow: 6px 6px 0 0 var(--c1-soft, #E2DFD5);
+    color: #ffffff;
+    font-size: 44px;
+    font-weight: 700;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  .topbox .slot { transform: translate(0, -5px); display: inline-block; }
+  .mid-lines {
+    grid-area: 4 / 1 / 5 / 4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transform: translate(-10px, -3px);
+    text-align: center;
+    font-size: 27px;
+    font-weight: 700;
+    line-height: 48.5px;
+    letter-spacing: 0;
+    color: var(--c2, #2D7676);
+    white-space: nowrap;
+  }
+  .mid-lines .ln { display: block; }
+  .mid-lines .ln:nth-child(1) { transform: translateX(3.5px); }
+  .mid-lines .ln:nth-child(2) { transform: translateX(-1.5px); }
+  .mid-lines .ln:nth-child(3) { transform: translateX(-10px); }
+  .bottext {
+    grid-area: 6 / 1 / 7 / 4;
+    z-index: 7;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transform: translate(0, 1.5px);
+    text-align: center;
+    color: #ffffff;
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 50px;
+    letter-spacing: -0.5px;
+    white-space: normal;
+    word-break: break-word;
+  }
+  .bottext .ln { display: block; }
+
+  /* ===================== 四个问题卡 ===================== */
+  .g-prob {
+    position: relative;
+    width: 760px;
+    height: 1176px;
+    display: grid;
+    grid-template-columns: 2px 1px 6px 2px 563px 39px 7px 124px 16px;
+    grid-template-rows: 6px 138px 129px 139px 213px 136px 206px 137px 72px;
+  }
+  .prob {
+    position: relative;
+    display: grid;
+    grid-template-columns: 35px 1fr;
+    grid-template-rows: 15px 45px 11px 38px 1fr;
+    background: var(--fill);
+    border-radius: 11px;
+    box-shadow: 6px 6px 0 0 var(--sh);
+  }
+  .p1 { grid-area: 2 / 2 / 3 / 6; --fill: var(--c1-tint, #F8B799); --sh: var(--c1-soft, #E1DDD2); --rust: var(--c1-ink, #7A311D); --tt: var(--c1-ink, #271e1a); --sub: var(--c1-ink, #562F1B); --ring: var(--c1, #C95C4C); }
+  .p2 { grid-area: 4 / 5 / 5 / 7; --fill: var(--c2-tint, #D7A58A); --sh: var(--c2-soft, #DFDCD4); --rust: var(--c2-ink, #79321F); --tt: var(--c2-ink, #271f19); --sub: var(--c2-ink, #53311F); --ring: var(--c2, #D9A54E); }
+  .p3 { grid-area: 6 / 4 / 7 / 9; --fill: var(--c3-tint, #80C9C0); --sh: var(--c3-soft, #deddd9); --rust: var(--c3-ink, #65382A); --tt: var(--c3-ink, #1b2625); --sub: var(--c3-ink, #2f3f36); --ring: var(--c3, #3C9264); }
+  .p4 { grid-area: 8 / 3 / 9 / 8; --fill: var(--c4-tint, #9A95CF); --sh: var(--c4-soft, #dcdbe2); --rust: var(--c4-ink, #71312F); --tt: var(--c4-ink, #1f1f27); --sub: var(--c4-ink, #423340); --ring: var(--c4, #6C62B0); }
+
+  .num {
+    position: absolute;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--canvas-bg, #ffffff);
+    border: 4.5px solid var(--ring);
+    color: var(--ring);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 27px;
+    font-weight: 700;
+    line-height: 1;
+    z-index: 3;
+  }
+  .num .slot { transform: translateY(-1px); display: inline-block; }
+  .p1 .num { left: 17.5px; top: 22.5px; width: 38px; height: 38px; font-size: 26px; }
+  .p2 .num { left: 16px;   top: 22.5px; }
+  .p3 .num { left: 19px;   top: 21.5px; }
+  .p4 .num { left: 16.5px; top: 22px; width: 38px; height: 38px; font-size: 26px; }
+
+  .ptitle {
+    grid-area: 2 / 1 / 3 / 3;
+    padding-left: 70px;
+    display: flex;
+    align-items: center;
+    font-size: 35px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -1.2px;
+    white-space: nowrap;
+    color: var(--tt);
+  }
+  .ptitle .slot { display: inline-block; transform: translateY(-0.5px); }
+  .ptitle .q { color: var(--rust); margin-right: 20px; }
+  .p1 .ptitle { padding-left: 68px; letter-spacing: -1.4px; }
+  .p1 .ptitle .slot { transform: translateY(-0.5px); }
+  .p2 .ptitle { padding-left: 67px; letter-spacing: -1.2px; }
+  .p2 .ptitle .slot { transform: translateY(-1.5px); }
+  .p3 .ptitle { padding-left: 70px; letter-spacing: -0.35px; }
+  .p3 .ptitle .slot { transform: translateY(-1px); }
+  .p4 .ptitle { padding-left: 67px; letter-spacing: -1.0px; }
+  .p4 .ptitle .slot { transform: translateY(-3px); }
+  .psub {
+    grid-area: 4 / 1 / 5 / 3;
+    padding-left: 34px;
+    padding-right: 14px;
+    display: flex;
+    align-items: center;
+    font-size: 23px;
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: 0;
+    white-space: normal;
+    word-break: break-word;
+    color: var(--sub);
+  }
+  .psub .slot { display: inline-block; transform: translateY(-1px); }
+  .p1 .psub { letter-spacing: -0.4px; font-size: 22px; }
+  .p1 .psub .slot { transform: translateY(1px); }
+  .p2 .psub { letter-spacing: -0.45px; }
+  .p2 .psub .slot { transform: translateY(-1px); }
+  .p3 .psub { letter-spacing: 0; padding-left: 36px; }
+  .p3 .psub .slot { transform: translateY(0); }
+  .p4 .psub { letter-spacing: -0.4px; }
+  .p4 .psub .slot { transform: translateY(-1.5px); }
+
+  /* ===================== 右侧虚线方法卡 ===================== */
+  .g-right {
+    width: 434px;
+    height: 1176px;
+    display: grid;
+    grid-template-columns: 10px 1px 8px 13px 72px 20px 98px 49px 21px 62px 49px 24px 7px;
+    grid-template-rows: 22px 103px 71px 139px 16px 138px 57px 139px 17px 137px 65px 140px 15px 104px 13px;
+  }
+  .dbox {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding-top: var(--pt);
+    background: var(--c1-soft, #E8E5D4);
+    border-radius: 12px;
+    box-shadow: 4px 4px 0 0 var(--c1-tint, #DCDBD2);
+    text-align: center;
+    font-size: 25px;
+    font-weight: 600;
+    line-height: 38px;
+    letter-spacing: 0;
+    color: var(--ink-primary, #333129);
+    white-space: nowrap;
+  }
+  .dbox .ln { display: block; }
+  .r1  { grid-area: 2 / 1 / 3 / 8;  --pt: 25px; }
+  .r1 .slot { letter-spacing: 1.8px; display: inline-block; transform: translateX(-1px); }
+  .r2a { grid-area: 4 / 2 / 5 / 9;  --pt: 23.5px; }
+  .r2b { grid-area: 6 / 3 / 7 / 11; --pt: 23px; }
+  .r3a { grid-area: 8 / 6 / 9 / 12; --pt: 23.5px; margin-right: 1px; }
+  .r3b { grid-area: 10 / 7 / 11 / 13; --pt: 23px; }
+  .r4a { grid-area: 12 / 5 / 13 / 10; --pt: 25px; }
+  .r4b { grid-area: 14 / 4 / 15 / 12; --pt: 23.5px; margin: 3px 2px 2px 0; }
+  .r2b .ln2 { font-size: 25.5px; letter-spacing: 1.2px; transform: translateY(-2px); }
+  .r3a .ln:first-child { letter-spacing: 1.2px; }
+  .r3b .ln { letter-spacing: 1.0px; }
+  .r3b .ln:nth-child(2) { letter-spacing: 1.4px; transform: translateX(-2px); }
+  .r4a .slot { letter-spacing: 0.4px; }
+  .r4b .slot { font-size: 25px; letter-spacing: -0.25px; }
+
+  /* semantic palette bindings */
+  .r1, .r2a, .r2b { background: var(--c1-soft, #E8E5D4); box-shadow: 4px 4px 0 0 var(--c1-tint, #DCDBD2); color: var(--c1-ink, #333129); }
+.r3a, .r3b { background: var(--c3-soft, #E8E5D4); box-shadow: 4px 4px 0 0 var(--c3-tint, #DCDBD2); color: var(--c3-ink, #333129); }
+.r4a, .r4b { background: var(--c4-soft, #E8E5D4); box-shadow: 4px 4px 0 0 var(--c4-tint, #DCDBD2); color: var(--c4-ink, #333129); }
+.p1 .num { background: var(--c1-tint, #ffffff); }
+.p2 .num { background: var(--c2-tint, #ffffff); }
+.p3 .num { background: var(--c3-tint, #ffffff); }
+.p4 .num { background: var(--c4-tint, #ffffff); }
+.p1 .ptitle .tt { color: var(--c1-ink, #271e1a); }
+.p2 .ptitle .tt { color: var(--c2-ink, #271f19); }
+.p3 .ptitle .tt { color: var(--c3-ink, #1b2625); }
+.p4 .ptitle .tt { color: var(--c4-ink, #1f1f27); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00084" data-source-fig="fig_00084" data-width="1632" data-height="1196" data-category="flowchart">
+  <div class="board"></div>
+
+  <!-- 连线层（位于节点下方） -->
+  <svg data-edit="illustration" class="wires wires-back" viewBox="0 0 1632 1196" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none" stroke="var(--c1, #E4AE97)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+      <!-- 主干竖线 + 左侧短横 -->
+      <path d="M 390 511.5 H 452.5"/>
+      <path d="M 452.5 84 V 1044.5"/>
+      <!-- 主干 → 四个问题卡 -->
+      <path d="M 452.5 84 H 508"/>
+      <path d="M 452.5 351.5 H 517"/>
+      <path d="M 452.5 703.5 H 515"/>
+      <path d="M 452.5 1044.5 H 509"/>
+      <!-- 问题一 → 储能购电LP -->
+      <path d="M 1068 84 H 1200"/>
+      <!-- 问题二 → 两张方法卡 -->
+      <path d="M 1105 352 H 1142"/>
+      <path d="M 1142 352 C 1162 352 1167 274.5 1198 274.5 H 1210"/>
+      <path d="M 1142 352 C 1162 352 1167 430.5 1198 430.5 H 1210"/>
+      <!-- 问题三 → 两张方法卡 -->
+      <path d="M 1234 703 H 1262"/>
+      <path d="M 1262 703 C 1279.3 703 1273 625.5 1292 625.5 H 1302"/>
+      <path d="M 1262 703 C 1287.9 703 1285.1 780.5 1312 780.5 H 1322"/>
+      <!-- 问题四 → 两张方法卡 -->
+      <path d="M 1110 1044 H 1148"/>
+      <path d="M 1148 1044 C 1175.5 1044 1179.9 984.5 1220 984.5 H 1230"/>
+      <path d="M 1148 1044 C 1169.5 1044 1173 1121 1207 1121 H 1217"/>
+    </g>
+  </svg>
+
+  <!-- 左栏 -->
+  <div class="zone zone-left">
+    <div class="g-left">
+      <div class="topbox" data-slot="s01"><span class="slot" spellcheck="false">总科学假设</span></div>
+      <div class="mid-lines" data-slot="s02"><span class="slot" spellcheck="false"><span class="ln">预测决定分布宽度</span><span class="ln">费用规则决定裕度分位</span><span class="ln">调整机会决定配置时刻</span></span></div>
+      <div class="bottext" data-slot="s03"><span class="slot" spellcheck="false"><span class="ln">实验和敏感度分析</span><span class="ln">验证假设</span></span></div>
+    </div>
+  </div>
+
+  <!-- 主干区（仅背景，连线在 SVG 层） -->
+  <div class="zone zone-trunk"></div>
+
+  <!-- 四个问题卡 -->
+  <div class="zone zone-prob">
+    <div class="g-prob">
+      <div class="prob p1">
+        <div class="num" data-slot="s04"><span class="slot" spellcheck="false">1</span></div>
+        <div class="ptitle" data-slot="s05"><span class="slot" spellcheck="false"><span class="q">问题一</span><span class="tt">确定性储能调度</span></span></div>
+        <div class="psub" data-slot="s06"><span class="slot" spellcheck="false">猜想：储能时移与光伏消纳能够降低购电费用</span></div>
+      </div>
+      <div class="prob p2">
+        <div class="num" data-slot="s07"><span class="slot" spellcheck="false">2</span></div>
+        <div class="ptitle" data-slot="s08"><span class="slot" spellcheck="false"><span class="q">问题二</span><span class="tt">条件分位购电规划</span></span></div>
+        <div class="psub" data-slot="s09"><span class="slot" spellcheck="false">猜想：紧急购电代价较高，高分位计划优于均值</span></div>
+      </div>
+      <div class="prob p3">
+        <div class="num" data-slot="s10"><span class="slot" spellcheck="false">3</span></div>
+        <div class="ptitle" data-slot="s11"><span class="slot" spellcheck="false"><span class="q">问题三</span><span class="tt">多源预报驱动的MPC滚动调整</span></span></div>
+        <div class="psub" data-slot="s12"><span class="slot" spellcheck="false">猜想：调整机会使购电裕度由0:00向日内后移</span></div>
+      </div>
+      <div class="prob p4">
+        <div class="num" data-slot="s13"><span class="slot" spellcheck="false">4</span></div>
+        <div class="ptitle" data-slot="s14"><span class="slot" spellcheck="false"><span class="q">问题四</span><span class="tt">推算电价量算问题二、三</span></span></div>
+        <div class="psub" data-slot="s15"><span class="slot" spellcheck="false">猜想：电价随净负载变化，主要修正结算成本</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右侧虚线方法卡 -->
+  <div class="zone zone-right">
+    <div class="g-right">
+      <div class="dbox r1" data-slot="s16"><span class="slot" spellcheck="false">储能购电LP</span></div>
+      <div class="dbox r2a" data-slot="s17"><span class="slot" spellcheck="false"><span class="ln">同类日残差 +</span><span class="ln">净负载条件分布</span></span></div>
+      <div class="dbox r2b" data-slot="s18"><span class="slot" spellcheck="false"><span class="ln ln1">报童理论 + 全年搜索：</span><span class="ln ln2">q=0.75–0.80</span></span></div>
+      <div class="dbox r3a" data-slot="s19"><span class="slot" spellcheck="false"><span class="ln">逆MSE多源融合 +</span><span class="ln">负载动态订正</span></span></div>
+      <div class="dbox r3b" data-slot="s20"><span class="slot" spellcheck="false"><span class="ln">MPC三时刻重解 +</span><span class="ln">EVSI价值分析</span></span></div>
+      <div class="dbox r4a" data-slot="s21"><span class="slot" spellcheck="false"><span class="ln">净负载驱动的内</span><span class="ln">生电价分解</span></span></div>
+      <div class="dbox r4b" data-slot="s22"><span class="slot" spellcheck="false">ρ=0.917；最优分位未上移</span></div>
+    </div>
+  </div>
+
+  <!-- 前景线层：左下异形框、波浪虚线、箭头、虚线方法卡边框、下划线 -->
+  <svg data-edit="illustration" class="wires wires-front" viewBox="0 0 1632 1196" xmlns="http://www.w3.org/2000/svg">
+    <!-- 左下手绘异形框（略倾斜的圆角四边形） -->
+    <g>
+      <path d="M 20 917 L 128 919 Q 256 924 364 930 Q 380 932 380 946 L 380 1060 Q 380 1072 368 1074 L 20 1069 Q 16 1069 16 1064 L 16 921 Q 16 917 20 917 Z" fill="var(--c3-tint, #DEDDD5)"/>
+      <path d="M 14 911 L 122 913 Q 250 918 358 924 Q 374 926 374 940 L 374 1054 Q 374 1066 362 1068 L 14 1063 Q 10 1063 10 1058 L 10 915 Q 10 911 14 911 Z" fill="var(--c2, #1A8085)"/>
+    </g>
+
+    <!-- 左栏波浪虚线 + 手绘箭头 -->
+    <g fill="none" stroke="var(--c2, #1A8085)" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 188 570 C 170 572 150 580 151 592 C 152 602 172 608 186 618 C 200 626 208 639 186 646" stroke-width="4.5" stroke-dasharray="11 11"/>
+      <path d="M 172 812 C 190 815 199 826 198 840 C 197 854 178 870 166 886" stroke-width="4.5" stroke-dasharray="11 11"/>
+      <path d="M 165 888 L 185 914" stroke-width="9"/>
+      <path d="M 162 889 C 159 895 160 901 164 906" stroke-width="6.5"/>
+      <path d="M 168 901 L 173 909" stroke-width="5.5"/>
+    </g>
+
+    <!-- 右侧虚线圆角框 -->
+    <g fill="none" stroke="var(--c2, #267D7C)" stroke-width="4" stroke-linecap="round" stroke-dasharray="14 10">
+      <rect x="1190" y="34"  width="218" height="100" rx="12"/>
+      <rect x="1200" y="208" width="257" height="136" rx="12"/>
+      <rect x="1201" y="363" width="339" height="135" rx="12"/>
+      <rect x="1293.5" y="559" width="294" height="135" rx="12"/>
+      <rect x="1314" y="714" width="299" height="134" rx="12"/>
+      <rect x="1221.5" y="916.5" width="257" height="136" rx="12"/>
+      <rect x="1208.5" y="1074" width="378.5" height="97.5" rx="12"/>
+    </g>
+
+    <!-- 下划线 -->
+    <g fill="none" stroke-linecap="round">
+      <path d="M 518 145 H 1061" stroke="var(--c1, #DD8E6D)" stroke-width="4.5"/>
+      <path d="M 526 415 H 1099" stroke="var(--c1, #AD7A5C)" stroke-width="4.5"/>
+      <path d="M 526 769 H 1226" stroke="var(--c2, #58A59B)" stroke-width="4.5"/>
+      <path d="M 535 1104.5 H 1104"  stroke="var(--c4, #7A75B3)" stroke-width="4.5"/>
+      <path d="M 1212 115.5 H 1381" stroke="var(--c1, #D89170)" stroke-width="5"/>
+      <path d="M 1224 327 H 1433"   stroke="var(--c1, #D89170)" stroke-width="5"/>
+      <path d="M 1225 481.5 H 1515" stroke="var(--c1, #D89170)" stroke-width="5"/>
+      <path d="M 1318 678.5 H 1563" stroke="var(--c1, #D89170)" stroke-width="5"/>
+      <path d="M 1338 832.5 H 1586" stroke="var(--c1, #D89170)" stroke-width="5"/>
+      <path d="M 1244 1037 H 1452"  stroke="var(--c1, #D89170)" stroke-width="5"/>
+      <path d="M 1232 1153.5 H 1563" stroke="var(--c1, #D89170)" stroke-width="5"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

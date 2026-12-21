@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>无人机群协同应急搜救动态路径规划 · 多面板总图骨架</title>
+<style>
+  :root {
+    
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+    
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+
+    --c2: #0f766e;
+    --c2-tint: #d3ece9;
+    --c2-soft: #eef8f7;
+    --c2-ink: #06413c;
+
+    --c3: #b45309;
+    --c3-tint: #f6e3ca;
+    --c3-soft: #fdf5ea;
+    --c3-ink: #6b3204;
+
+    --c4: #6d28d9;
+    --c4-tint: #e6dcf7;
+    --c4-soft: #f4eefe;
+    --c4-ink: #3b116e;
+
+    --cmap-grad: linear-gradient(90deg, var(--c1-tint, #dbe8f4) 0%, var(--c1, #1e4e79) 100%);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  .fig {
+    width: 720px;
+    height: 423px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* ---------- Header / Title Strip ---------- */
+  .fig-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-bottom: 4px;
+    flex: 0 0 auto;
+  }
+  .fig-head .ttl {
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: .3px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig-head .ttl em {
+    font-style: normal;
+    color: var(--c1, #1e4e79);
+  }
+  .fig-head .meta {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .4px;
+  }
+
+  /* ---------- Main Body: 3 rows (top flow, mid panels, bottom feedback) ---------- */
+  .body-wrap {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  /* ===== TOP ROW: Horizontal coupled pipeline ===== */
+  .row-top {
+    display: grid;
+    grid-template-columns: 1.42fr 22px 1fr 22px 1.05fr;
+    gap: 8px;
+    flex: 0 0 104px;
+    align-items: stretch;
+  }
+
+  .card {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* accent bar left */
+  .card.accent-c1 { border-left: 2.4px solid var(--c1, #1e4e79); }
+  .card.accent-c2 { border-left: 2.4px solid var(--c2, #0f766e); }
+  .card.accent-c3 { border-left: 2.4px solid var(--c3, #b45309); }
+  .card.accent-c4 { border-left: 2.4px solid var(--c4, #6d28d9); }
+
+  .card.c1-soft { background: var(--c1-soft, #f0f5fa); }
+  .card.c2-soft { background: var(--c2-soft, #eef8f7); }
+  .card.c3-soft { background: var(--c3-soft, #fdf5ea); }
+  .card.c4-soft { background: var(--c4-soft, #f4eefe); }
+
+  .card .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    color: var(--c1, #1e4e79);
+    text-transform: uppercase;
+  }
+  .badge .dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--c1, #1e4e79);
+    display: inline-block;
+  }
+  .badge.b-c2 { color: var(--c2, #0f766e); }
+  .badge.b-c2 .dot { background: var(--c2, #0f766e); }
+  .badge.b-c3 { color: var(--c3, #b45309); }
+  .badge.b-c3 .dot { background: var(--c3, #b45309); }
+  .badge.b-c4 { color: var(--c4, #6d28d9); }
+  .badge.b-c4 .dot { background: var(--c4, #6d28d9); }
+
+  .card .ct {
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.18;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: .1px;
+  }
+  .card .cs {
+    font-size: 10px;
+    line-height: 1.3;
+    color: var(--ink-muted, #64748b);
+  }
+
+  .formula-chip {
+    font-size: 10px;
+    font-style: italic;
+    color: var(--c1-ink, #122d47);
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 3px;
+    padding: 1px 5px;
+    display: inline-block;
+    align-self: flex-start;
+    letter-spacing: .2px;
+  }
+  .formula-chip.f-c2 { color: var(--c2-ink, #06413c); border-color: var(--c2-tint, #d3ece9); }
+  .formula-chip.f-c3 { color: var(--c3-ink, #6b3204); border-color: var(--c3-tint, #f6e3ca); }
+  .formula-chip.f-c4 { color: var(--c4-ink, #3b116e); border-color: var(--c4-tint, #e6dcf7); }
+
+  /* arrow column */
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--c1, #1e4e79);
+  }
+  .arrow-col svg { display: block; }
+
+  /* ===== MID ROW: 3 analytical panels ===== */
+  .row-mid {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 1.15fr 22px 1fr 22px 1.18fr;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  .panel {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c2, #0f766e);
+    border-radius: 4px;
+    padding: 6px 8px 5px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .panel-head .pl {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: .6px;
+    color: var(--ink-muted, #64748b);
+  }
+  .panel-head .pt {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: .1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .panel-head .tag {
+    font-size: 8.5px;
+    font-weight: 700;
+    padding: 1px 4px;
+    border-radius: 2px;
+    background: var(--c1-soft, #f0f5fa);
+    color: var(--c1, #1e4e79);
+    letter-spacing: .3px;
+    flex: 0 0 auto;
+  }
+  .tag.t-c2 { background: var(--c2-soft, #eef8f7); color: var(--c2, #0f766e); }
+  .tag.t-c3 { background: var(--c3-soft, #fdf5ea); color: var(--c3, #b45309); }
+
+  .panel-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 0;
+  }
+
+  /* scatter / path svg */
+  .illus {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* mini legend */
+  .legend-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+  }
+  .legend-row .lg {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
+  }
+  .lg .sw {
+    width: 9px; height: 3px; border-radius: 1px;
+    display: inline-block;
+  }
+  .sw.s1 { background: var(--c1, #1e4e79); }
+  .sw.s2 { background: var(--c3, #b45309); }
+  .sw.s3 { background: var(--c2, #0f766e); }
+  .sw.s4 { background: var(--c4, #6d28d9); }
+
+  /* ===== Matrix / Grid Panel (middle) ===== */
+  .matrix-wrap {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 2px;
+    flex: 0 0 auto;
+  }
+  .mcell {
+    height: 13px;
+    border-radius: 1.5px;
+    background: var(--grid-line, #e2e8f0);
+  }
+  .mcell.h1 { background: var(--c1-tint, #dbe8f4); }
+  .mcell.h2 { background: var(--c1, #1e4e79); }
+  .mcell.h3 { background: var(--c2-tint, #d3ece9); }
+  .mcell.h4 { background: var(--c3-tint, #f6e3ca); }
+  .mcell.h5 { background: var(--c3, #b45309); }
+
+  .grad-bar {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--cmap-grad, linear-gradient(90deg, var(--c1-tint, #dbe8f4), var(--c1, #1e4e79)));
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    margin-top: 2px;
+  }
+  .grad-lab {
+    display: flex;
+    justify-content: space-between;
+    font-size: 8.5px;
+    color: var(--ink-muted, #64748b);
+    margin-top: 1px;
+  }
+
+  /* ===== Bottom Feedback Row ===== */
+  .row-fb {
+    flex: 0 0 26px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .fb-card {
+    flex: 1 1 auto;
+    height: 24px;
+    border: 0.9px dashed var(--c1, #1e4e79);
+    border-radius: 4px;
+    background: var(--c1-soft, #f0f5fa);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 8px;
+    font-size: 9.5px;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: .1px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .fb-card .fb-ico {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+  }
+  .fb-card .fb-txt {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .fb-card .fb-txt b {
+    color: var(--c1, #1e4e79);
+    font-weight: 700;
+  }
+  .fb-card .fb-txt i {
+    font-style: italic;
+    color: var(--c1-ink, #122d47);
+  }
+
+  /* semantic palette bindings */
+  .card.accent-c1 { border-color: var(--c1, #1e4e79); }
+.card.accent-c2 { border-color: var(--c2, #0f766e); }
+.card.accent-c3 { border-color: var(--c3, #b45309); }
+.card.accent-c4 { border-color: var(--c4, #6d28d9); }
+.card.c1-soft { background: var(--c1-soft, #f0f5fa); }
+.card.c2-soft { background: var(--c2-soft, #eef8f7); }
+.card.c3-soft { background: var(--c3-soft, #fdf5ea); }
+.card.c4-soft { background: var(--c4-soft, #f4eefe); }
+.panel:nth-of-type(1) { border-color: var(--c1, #1e4e79); }
+.panel:nth-of-type(2) { border-color: var(--c2, #0f766e); }
+.panel:nth-of-type(3) { border-color: var(--c3, #b45309); }
+.panel:nth-of-type(1) .tag { background: var(--c1-soft, #f0f5fa); color: var(--c1, #1e4e79); }
+.panel:nth-of-type(2) .tag { background: var(--c2-soft, #eef8f7); color: var(--c2, #0f766e); }
+.panel:nth-of-type(3) .tag { background: var(--c3-soft, #fdf5ea); color: var(--c3, #b45309); }
+.fb-card { border-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); }
+.fb-card .fb-txt b { color: var(--c1, #1e4e79); }
+.fb-card .fb-txt i { color: var(--c1-ink, #122d47); }
+.grad-bar { background: linear-gradient(90deg, var(--c1-tint, #dbe8f4) 0%, var(--c1, #1e4e79) 100%); border-color: var(--c1, #1e4e79); }
+.mcell.h1 { background: var(--c1-tint, #dbe8f4); }
+.mcell.h2 { background: var(--c1, #1e4e79); }
+.mcell.h3 { background: var(--c2-tint, #d3ece9); }
+.mcell.h4 { background: var(--c3-tint, #f6e3ca); }
+.mcell.h5 { background: var(--c3, #b45309); }
+.arrow-col { color: var(--c1, #1e4e79); }
+.arrow-col:nth-of-type(2) { color: var(--c2, #0f766e); }
+.arrow-col:nth-of-type(4) { color: var(--c3, #b45309); }
+.illus [stroke="#e2e8f0"] { stroke: var(--c1-tint, #dbe8f4); }
+.illus [stroke="#64748b"] { stroke: var(--c1-ink, #122d47); }
+.illus [stroke="#475569"] { stroke: var(--c1, #1e4e79); }
+.illus [fill="#64748b"] { fill: var(--ink-muted, #64748b); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ===== Header ===== -->
+  <div class="fig-head">
+    <div class="ttl">多面板总图骨架 · <em>无人机群协同应急搜救动态路径规划</em></div>
+    <div class="meta">UAV Swarm · Coupled Decision Architecture</div>
+  </div>
+
+  <div class="body-wrap">
+
+    <!-- ============ TOP ROW : Pipeline ============ -->
+    <div class="row-top">
+
+      <!-- Card 1 -->
+      <div class="card accent-c1 c1-soft" data-edit="card">
+        <span class="badge" data-edit="badge"><span class="dot"></span>S1 · 任务刻画</span>
+        <div class="ct" data-edit="card">灾情态势感知<br><span style="font-weight:400;color:var(--ink-muted,#64748b);font-size:10px;">失联点 · 地形 · 风场</span></div>
+        <span class="formula-chip" data-edit="formula"><i>ζ</i><sub>i</sub>(<i>t</i>) = <i>μ</i><sub>i</sub> · <i>ω</i><sub>i</sub></span>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+          <line x1="2" y1="12" x2="17" y2="12" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round"/>
+          <polyline points="12,6 19,12 12,18" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- Card 2 -->
+      <div class="card accent-c2 c2-soft" data-edit="card">
+        <span class="badge b-c2" data-edit="badge"><span class="dot"></span>S2 · 时空图构建</span>
+        <div class="ct" data-edit="card">搜救概率地图</div>
+        <span class="formula-chip f-c2" data-edit="formula"><i>p</i><sub>ij</sub>(<i>τ</i>) = e<sup>−<i>λd</i><sub>ij</sub></sup></span>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+          <line x1="2" y1="12" x2="17" y2="12" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round"/>
+          <polyline points="12,6 19,12 12,18" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- Card 3 -->
+      <div class="card accent-c3 c3-soft" data-edit="card">
+        <span class="badge b-c3" data-edit="badge"><span class="dot"></span>S3 · 耦合决策</span>
+        <div class="ct" data-edit="card">分解 &amp; 滚动时域</div>
+        <span class="formula-chip f-c3" data-edit="formula">min Σ <i>c</i><sub>ij</sub><i>x</i><sub>ij</sub></span>
+      </div>
+
+    </div>
+
+    <!-- ============ MID ROW : 3 Panels ============ -->
+    <div class="row-mid">
+
+      <!-- Panel A : coverage heat / map -->
+      <div class="panel" data-edit="card">
+        <div class="panel-head">
+          <span class="pl">A</span>
+          <span class="pt">协同覆盖热度 · 时空图</span>
+          <span class="tag">MAP</span>
+        </div>
+        <div class="panel-body">
+          <svg class="illus" viewBox="0 0 200 118" data-edit="illustration">
+            <!-- grid background -->
+            <g stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.7">
+              <line x1="6" y1="6" x2="194" y2="6"/>
+              <line x1="6" y1="32" x2="194" y2="32"/>
+              <line x1="6" y1="58" x2="194" y2="58"/>
+              <line x1="6" y1="84" x2="194" y2="84"/>
+              <line x1="6" y1="108" x2="194" y2="108"/>
+              <line x1="6" y1="6" x2="6" y2="108"/>
+              <line x1="48" y1="6" x2="48" y2="108"/>
+              <line x1="90" y1="6" x2="90" y2="108"/>
+              <line x1="132" y1="6" x2="132" y2="108"/>
+              <line x1="174" y1="6" x2="174" y2="108"/>
+            </g>
+            <!-- coverage heat blobs -->
+            <circle cx="38" cy="28" r="20" fill="var(--c1-soft, #dbe8f4)" opacity="0.85"/>
+            <circle cx="78" cy="46" r="26" fill="var(--c1, #7aa8d0)" opacity="0.55"/>
+            <circle cx="124" cy="34" r="22" fill="var(--c1, #1e4e79)" opacity="0.55"/>
+            <circle cx="152" cy="74" r="24" fill="var(--c1, #7aa8d0)" opacity="0.55"/>
+            <circle cx="60" cy="82" r="18" fill="var(--c1-soft, #dbe8f4)" opacity="0.8"/>
+            <!-- target points -->
+            <g fill="var(--c3, #b45309)">
+              <circle cx="36" cy="26" r="2.6"/>
+              <circle cx="121" cy="36" r="2.8"/>
+              <circle cx="150" cy="76" r="2.6"/>
+              <circle cx="74" cy="48" r="2.2"/>
+            </g>
+            <!-- UAV routes -->
+            <polyline points="14,96 38,60 78,48 110,66 126,38" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 2"/>
+            <polyline points="14,96 48,88 90,64 130,78 152,74" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- UAV markers -->
+            <g>
+              <polygon points="14,93 11,99 17,99" fill="var(--c1, #1e4e79)"/>
+              <polygon points="14,93 11,99 17,99" fill="var(--c2, #0f766e)" opacity="0.8"/>
+            </g>
+            <!-- frame -->
+            <rect x="6" y="6" width="188" height="102" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+          </svg>
+          <div class="legend-row">
+            <span class="lg"><span class="sw s1"></span>路径1</span>
+            <span class="lg"><span class="sw s3"></span>路径2</span>
+            <span class="lg"><span class="sw s2"></span>失联目标</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+          <line x1="2" y1="12" x2="17" y2="12" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round"/>
+          <polyline points="12,6 19,12 12,18" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- Panel B : coupling matrix -->
+      <div class="panel" data-edit="card">
+        <div class="panel-head">
+          <span class="pl">B</span>
+          <span class="pt">耦合强度矩阵 <i>M</i><sub>t</sub></span>
+          <span class="tag t-c2">MATRIX</span>
+        </div>
+        <div class="panel-body">
+          <div class="matrix-wrap" data-edit="illustration">
+            <div class="mcell h2"></div><div class="mcell h1"></div><div class="mcell h3"></div><div class="mcell h4"></div><div class="mcell"></div><div class="mcell h1"></div>
+            <div class="mcell h1"></div><div class="mcell h2"></div><div class="mcell h5"></div><div class="mcell"></div><div class="mcell h4"></div><div class="mcell h3"></div>
+            <div class="mcell h3"></div><div class="mcell h5"></div><div class="mcell h2"></div><div class="mcell h1"></div><div class="mcell"></div><div class="mcell h4"></div>
+            <div class="mcell h4"></div><div class="mcell"></div><div class="mcell h1"></div><div class="mcell h2"></div><div class="mcell h3"></div><div class="mcell h5"></div>
+            <div class="mcell"></div><div class="mcell h4"></div><div class="mcell"></div><div class="mcell h3"></div><div class="mcell h2"></div><div class="mcell h1"></div>
+            <div class="mcell h1"></div><div class="mcell h3"></div><div class="mcell h4"></div><div class="mcell h5"></div><div class="mcell h1"></div><div class="mcell h2"></div>
+          </div>
+          <div class="grad-bar" data-edit="illustration"></div>
+          <div class="grad-lab">
+            <span>弱耦合</span>
+            <span>强耦合</span>
+          </div>
+          <div class="legend-row" style="margin-top:auto;">
+            <span class="lg"><span class="sw s1"></span>任务层</span>
+            <span class="lg"><span class="sw s2"></span>资源层</span>
+            <span class="lg"><span class="sw s3"></span>通信层</span>
+            <span class="lg"><span class="sw s4"></span>能量层</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+          <line x1="2" y1="12" x2="17" y2="12" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round"/>
+          <polyline points="12,6 19,12 12,18" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- Panel C : performance curves -->
+      <div class="panel" data-edit="card">
+        <div class="panel-head">
+          <span class="pl">C</span>
+          <span class="pt">滚动时域收敛曲线</span>
+          <span class="tag t-c3">CURVE</span>
+        </div>
+        <div class="panel-body">
+          <svg class="illus" viewBox="0 0 210 108" data-edit="illustration">
+            <!-- axes -->
+            <line x1="10" y1="96" x2="204" y2="96" stroke="var(--c1-ink, #122d47)" stroke-width="1"/>
+            <line x1="10" y1="6" x2="10" y2="96" stroke="var(--c1-ink, #122d47)" stroke-width="1"/>
+            <!-- horizontal grid -->
+            <line x1="10" y1="28" x2="204" y2="28" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8" stroke-dasharray="2 2"/>
+            <line x1="10" y1="52" x2="204" y2="52" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8" stroke-dasharray="2 2"/>
+            <line x1="10" y1="74" x2="204" y2="74" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8" stroke-dasharray="2 2"/>
+
+            <!-- baseline (naive) curve -->
+            <polyline points="14,26 38,44 62,56 88,66 114,72 140,78 168,82 196,84"
+              fill="none" stroke="var(--c3, #b45309)" stroke-width="1.6" stroke-dasharray="3 2" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- proposed coupled -->
+            <polyline points="14,24 38,40 62,48 88,54 114,58 140,60 168,62 196,63"
+              fill="none" stroke="var(--c1, #1e4e79)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- reference -->
+            <polyline points="14,20 38,24 62,27 88,28 114,29 140,30 168,30 196,31"
+              fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+            <!-- highlight markers -->
+            <circle cx="140" cy="60" r="2.4" fill="var(--c1, #1e4e79)"/>
+            <circle cx="140" cy="78" r="2.4" fill="var(--c3, #b45309)"/>
+
+            <!-- annotations -->
+            <text x="146" y="57" font-family="Arial, sans-serif" font-size="8.5" font-weight="700" fill="var(--c1, #1e4e79)">−28%</text>
+            <text x="150" y="92" font-family="Arial, sans-serif" font-size="8" fill="var(--ink-muted, #64748b)">迭代步</text>
+          </svg>
+          <div class="legend-row">
+            <span class="lg"><span class="sw s1"></span>本文耦合</span>
+            <span class="lg"><span class="sw s2"></span>固定计划</span>
+            <span class="lg"><span class="sw s3"></span>离线基准</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ============ BOTTOM FEEDBACK ROW ============ -->
+    <div class="row-fb">
+      <div class="fb-card" data-edit="card">
+        <span class="fb-ico">
+          <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+            <path d="M4 12a8 8 0 1 1 8 8" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.8" stroke-linecap="round"/>
+            <polyline points="4,12 4,20 12,20" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <polyline points="10,20 12,18 10,16" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span class="fb-txt">
+          <b>闭环反馈：</b> 重规划触发 <i>Δp</i> · 重分配 <i>x</i><sub>ij</sub> → 反馈至 S1 任务刻画与 S2 图更新
+        </span>
+      </div>
+    </div>
+
+  </div>
+</div>
+</body>
+</html>

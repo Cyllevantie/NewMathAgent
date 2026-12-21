@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>传热传质模型双分支求解流程</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1451px;
+    height: 1541px;
+    display: grid;
+    grid-template-columns:
+      15px 224px 76px 18.5px 232.5px 87px 52.5px 52.5px 139px 181px 57px 37px 75px 15px 134.5px 42.5px 12px;
+    grid-template-rows:
+      10.5px 145px 56.5px 146px 58px 148px 51.5px 83.5px 51px 110px 50px 8px 87px 73px 58px 29px 179px 39.5px 146px 11.5px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: Arial, "SimSun", "NSimSun", serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  .shapes-layer {
+    position: absolute;
+    left: 0; top: 0;
+    width: 1451px; height: 1541px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .wires {
+    position: absolute;
+    left: 0; top: 0;
+    width: 1451px; height: 1541px;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .node {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    min-width: 0;
+  }
+  .node > div { white-space: nowrap; }
+  .t { font-weight: 700; color: var(--ink-primary, #1e293b); }
+  .s { font-weight: 400; color: var(--ink-primary, #1e293b); }
+
+  /* ---- CSS-drawn rectangular nodes (fill + border) ---- */
+  .box {
+    border: 3.2px solid var(--c1, #2F6FB0);
+    background: var(--c1-tint, #E4F2FD);
+  }
+  .box-fill {
+    border: 3.6px solid var(--c2, #A81C1C);
+  }
+  .rect   { grid-area: 6 / 3 / 7 / 13;  padding-top: 27.5px; }
+  .pink1  { grid-area: 10 / 2 / 12 / 7; padding-top: 17.5px; background: var(--c2-tint, #FBE4EC); }
+  .pink2  { grid-area: 14 / 2 / 17 / 7; padding-top: 34px; background: var(--c2-tint, #FBE4EC); }
+  .blue1  { grid-area: 9 / 9 / 11 / 16; padding-top: 18.5px; background: var(--c3-tint, #E4F2FD); }
+  .blue2  { grid-area: 13 / 9 / 15 / 16; padding-top: 34px; background: var(--c3-tint, #E4F2FD); }
+
+  /* ---- transparent text nodes over SVG shapes ---- */
+  .e1      { grid-area: 2 / 3 / 3 / 13;   padding-top: 11px; }
+  .para    { grid-area: 4 / 3 / 5 / 13;   padding-top: 12.5px; }
+  .diamond { grid-area: 16 / 10 / 18 / 15; padding-top: 55px; }
+  .e2      { grid-area: 19 / 4 / 20 / 14; padding-top: 14.5px; }
+  .label-l { grid-area: 8 / 2 / 10 / 3;   transform: translate(6px, 29.25px); }
+  .label-r { grid-area: 8 / 13 / 9 / 17;  transform: translate(-10.5px, 1.75px); }
+  .fou     { grid-area: 16 / 15 / 18 / 16; transform: translate(21.75px, 10.5px); color: var(--c4, #A81C1C); }
+  .shi     { grid-area: 18 / 13 / 19 / 15; transform: translate(-23.5px, -13.25px); }
+
+  /* ---- typography measured from the original raster ---- */
+  .e1 .t, .para .t, .rect .t { font-size: 44.8px; line-height: 51px; }
+  .e1 .t { transform: translateX(1.2px); }
+  .para .t { transform: translate(1.2px, -1px); }
+  .rect .t { transform: translateY(-1.5px); }
+  .e1 .s, .para .s, .rect .s { font-size: 28px; line-height: 34px; }
+  .e1 .s { transform: translateX(1.75px); }
+  .e1 .s.first { margin-top: 9px; }
+  .para .s.first, .rect .s.first { margin-top: 8px; }
+
+  .pink1 .t, .pink2 .t, .blue1 .t, .blue2 .t { font-size: 42.8px; line-height: 49px; }
+  .blue2 .t { transform: translateX(7.2px); }
+  .pink1 .s, .pink2 .s, .blue1 .s, .blue2 .s { font-size: 27px; line-height: 32px; }
+  .pink1 .s.first, .pink2 .s.first { margin-top: 10px; }
+  .blue1 .s.first { margin-top: 8.5px; }
+  .blue2 .s.first { margin-top: 8.5px; }
+
+  .diamond .t { font-size: 34.8px; line-height: 39px; transform: translateX(-1px); }
+  .diamond .s { font-size: 22px; line-height: 28px; }
+  .diamond .s.first { margin-top: 9.5px; }
+  .diamond .s.le { margin-top: 2px; }
+
+  .e2 .t { font-size: 43.8px; line-height: 50px; transform: translateX(1.5px); }
+  .e2 .s { font-size: 27px; line-height: 31.5px; }
+  .e2 .s.first { margin-top: 10px; }
+
+  .label-l .slot, .label-r .slot { font-size: 42.8px; line-height: 48px; font-weight: 700; }
+  .fou .slot { font-size: 42px; line-height: 44px; font-weight: 700; }
+  .shi .slot { font-size: 43px; line-height: 46px; font-weight: 700; }
+
+  /* inline math sized to the surrounding line */
+  .math-tn {
+    font-family: "Arial Narrow", Arial, sans-serif;
+    font-weight: 700;
+    font-size: 29.5px;
+    line-height: 1;
+    display: inline-block;
+    transform: translateY(0.5px);
+    white-space: nowrap;
+  }
+  .math-tn .sup {
+    font-size: 18.5px;
+    vertical-align: 7.5px;
+    margin-left: 1.5px;
+    letter-spacing: 1.7px;
+  }
+  .math-le {
+    font-family: Arial, Helvetica, sans-serif;
+    font-weight: 400;
+    font-size: 23.7px;
+    line-height: 1;
+    display: inline-block;
+    transform: translate(1px, -4px);
+    white-space: nowrap;
+  }
+  .math-le .le-le { font-size: 22px; position: relative; left: -2px; }
+  .math-le .le-sup {
+    font-family: Arial, Helvetica, sans-serif;
+    font-weight: 400;
+    font-size: 14px;
+    vertical-align: 9px;
+    margin-left: 0;
+  }
+  .math-le .le-exp {
+    font-family: "SimSun", "NSimSun", serif;
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: -0.5px;
+    vertical-align: 7px;
+    margin-left: 16px;
+  }
+
+  /* semantic palette bindings */
+  .e1 .t, .e1 .s { color: var(--c1-ink, #1e293b); }
+.para .t, .para .s { color: var(--c1-ink, #1e293b); }
+.rect .t, .rect .s { color: var(--c1-ink, #1e293b); }
+.pink1 .t, .pink1 .s, .pink2 .t, .pink2 .s { color: var(--c2-ink, #1e293b); }
+.blue1 .t, .blue1 .s, .blue2 .t, .blue2 .s { color: var(--c3-ink, #1e293b); }
+.diamond .t, .diamond .s { color: var(--c4-ink, #1e293b); }
+.e2 .t, .e2 .s { color: var(--c4-ink, #1e293b); }
+.label-l .slot { color: var(--c2, #A81C1C); }
+.label-r .slot { color: var(--c3, #2F6FB0); }
+.fou .slot { color: var(--c4, #A81C1C); }
+.shi .slot { color: var(--c4, #A81C1C); }
+.pink1, .pink2 { border-color: var(--c2, #A81C1C); }
+.blue1, .blue2 { border-color: var(--c3, #2F6FB0); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00057" data-source-fig="fig_00057"
+     data-width="1451" data-height="1541" data-category="flowchart">
+
+  <!-- SVG shape layer: ellipse / parallelogram / diamond / bottom ellipse -->
+  <svg data-edit="illustration" class="shapes-layer" viewBox="0 0 1451 1541" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <g stroke="var(--c1, #2F6FB0)" stroke-width="3.2" stroke-linejoin="miter">
+      <ellipse cx="706.1" cy="82.6" rx="465.6" ry="70.9" fill="var(--c1-tint, #E4F2FD)"/>
+      <polygon points="276.9,212.3 1170.5,212.3 1134.1,358 240.5,358" fill="var(--c1-tint, #E4F2FD)"/>
+      <polygon points="1078.6,1137.5 1262,1239.4 1078.6,1341.3 896.7,1239.4" fill="var(--c4-tint, #E4F2FD)" stroke="var(--c4, #A81C1C)"/>
+      <ellipse cx="781.4" cy="1456.55" rx="464.9" ry="71.27" fill="var(--c4-tint, #E4F2FD)" stroke="var(--c4, #A81C1C)"/>
+    </g>
+  </svg>
+
+  <!-- 1. 输入基础数据（椭圆） -->
+  <div class="node e1" data-slot="s01" data-edit="card">
+    <div class="t"><span class="slot" spellcheck="false">输入基础数据</span></div>
+    <div class="s first"><span class="slot" spellcheck="false">药材尺寸、物性参数、初始状态</span></div>
+    <div class="s"><span class="slot" spellcheck="false">及附件 1 环境数据</span></div>
+  </div>
+
+  <!-- 2. 确定模型条件（平行四边形） -->
+  <div class="node para" data-slot="s02" data-edit="card">
+    <div class="t"><span class="slot" spellcheck="false">确定模型条件</span></div>
+    <div class="s first"><span class="slot" spellcheck="false">轴对称一维径向，设置初边值条件；</span></div>
+    <div class="s"><span class="slot" spellcheck="false">环境数据分段线性插值</span></div>
+  </div>
+
+  <!-- 3. 建立传热传质模型（矩形） -->
+  <div class="node box rect" data-slot="s03" data-edit="card">
+    <div class="t"><span class="slot" spellcheck="false">建立传热传质模型</span></div>
+    <div class="s first"><span class="slot" spellcheck="false">傅里叶径向导热方程 + 含水率相关的菲克扩散方程</span></div>
+  </div>
+
+  <!-- 分支标签 -->
+  <div class="node label-l" data-slot="s04" data-edit="card">
+    <div><span class="slot" spellcheck="false">温度场分支</span></div>
+  </div>
+  <div class="node label-r" data-slot="s05" data-edit="card">
+    <div><span class="slot" spellcheck="false">水分场分支</span></div>
+  </div>
+
+  <!-- 4. 温度场离散（粉） -->
+  <div class="node box-fill pink1" data-slot="s06" data-edit="card">
+    <div class="t"><span class="slot" spellcheck="false">温度场离散</span></div>
+    <div class="s first"><span class="slot" spellcheck="false">有限体积法进行空间离散</span></div>
+    <div class="s"><span class="slot" spellcheck="false">后向欧拉法进行时间推进</span></div>
+  </div>
+
+  <!-- 5. 求解温度场（粉） -->
+  <div class="node box-fill pink2" data-slot="s07" data-edit="card">
+    <div class="t"><span class="slot" spellcheck="false">求解温度场</span></div>
+    <div class="s first"><span class="slot" spellcheck="false">组装三对角线性方程组，直接得到</span> <span class="math-tn">T<span class="sup">n+1</span></span></div>
+  </div>
+
+  <!-- 6. 水分场离散（蓝） -->
+  <div class="node box-fill blue1" data-slot="s08" data-edit="card">
+    <div class="t"><span class="slot" spellcheck="false">水分场离散</span></div>
+    <div class="s first"><span class="slot" spellcheck="false">有限体积法进行空间离散</span></div>
+    <div class="s"><span class="slot" spellcheck="false">后向欧拉法进行时间推进</span></div>
+  </div>
+
+  <!-- 7. 迭代求解（蓝） -->
+  <div class="node box-fill blue2" data-slot="s09" data-edit="card">
+    <div class="t"><span class="slot" spellcheck="false">迭代求解</span></div>
+    <div class="s first"><span class="slot" spellcheck="false">更新 D(C) 与界面扩散系数，组装并求解水分方程</span></div>
+  </div>
+
+  <!-- 8. 是否收敛？（菱形） -->
+  <div class="node diamond" data-slot="s10" data-edit="card">
+    <div class="t"><span class="slot" spellcheck="false">是否收敛？</span></div>
+    <div class="s first"><span class="slot" spellcheck="false">增量与残差均</span></div>
+    <div class="s le"><span class="math-le"><span class="le-le">≤</span>10<span class="le-sup">-</span><span class="le-exp">11</span></span></div>
+  </div>
+
+  <!-- 否 / 是 -->
+  <div class="node fou" data-slot="s11" data-edit="card">
+    <div><span class="slot" spellcheck="false">否</span></div>
+  </div>
+  <div class="node shi" data-slot="s12" data-edit="card">
+    <div><span class="slot" spellcheck="false">是</span></div>
+  </div>
+
+  <!-- 9. 汇总并输出结果（椭圆） -->
+  <div class="node e2" data-slot="s13" data-edit="card">
+    <div class="t"><span class="slot" spellcheck="false">汇总并输出结果</span></div>
+    <div class="s first"><span class="slot" spellcheck="false">提取代表节点，生成 1 s × 0.1 cm 的完整温度场与</span></div>
+    <div class="s"><span class="slot" spellcheck="false">水分场数据</span></div>
+  </div>
+
+  <!-- SVG connector / arrow layer: coordinates in original canvas pixels -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1451 1541" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <marker id="ah" viewBox="0 0 9 10" refX="9" refY="5"
+              markerWidth="9" markerHeight="10" markerUnits="userSpaceOnUse"
+              orient="auto-start-reverse">
+        <path d="M0 0 L9 5 L0 10 Z" fill="var(--c1, #2F6FB0)"/>
+      </marker>
+    </defs>
+    <g fill="none" stroke="var(--c1, #2F6FB0)" stroke-width="2.6" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- top vertical chain -->
+      <path d="M705.5 155 V212" marker-end="url(#ah)"/>
+      <path d="M705.5 358 V416" marker-end="url(#ah)"/>
+      <!-- branch bar -->
+      <path d="M705.5 563.5 V615.2"/>
+      <path d="M333.5 615.2 H1077.5"/>
+      <path d="M333.5 615.2 V750" stroke="var(--c2, #A81C1C)" marker-end="url(#ah)"/>
+      <path d="M1077.5 615.2 V699" stroke="var(--c3, #2F6FB0)" marker-end="url(#ah)"/>
+      <!-- left (temperature) branch -->
+      <path d="M333.5 910 V1005" stroke="var(--c2, #A81C1C)" marker-end="url(#ah)"/>
+      <path d="M333.5 1165 V1343.2 H566 V1385" stroke="var(--c2, #A81C1C)" marker-end="url(#ah)"/>
+      <!-- right (moisture) branch -->
+      <path d="M1077.5 860 V918" stroke="var(--c3, #2F6FB0)" marker-end="url(#ah)"/>
+      <path d="M1077.5 1078 V1137" stroke="var(--c3, #2F6FB0)" marker-end="url(#ah)"/>
+      <path d="M1077.5 1343 V1399" stroke="var(--c3, #2F6FB0)" marker-end="url(#ah)"/>
+      <!-- iteration loop: diamond right vertex -> right -> up -> back into 迭代求解 -->
+      <path d="M1262 1239.3 H1437.3 V981 H1396.5" stroke="var(--c4, #A81C1C)" marker-end="url(#ah)"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,10 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { StageLogEntry } from "../../types/studio";
 import { useLogScroll } from "../../hooks/useLogScroll";
 import { useLiveThinking } from "../../hooks/useLiveThinking";
-import type { LiveThinkingResponse } from "../../api/client";
+import { fetchWorkspaceLogs, type LiveThinkingResponse } from "../../api/client";
 import { LiveText } from "../common/LiveText";
+import { TodoChecklistView } from "../common/TodoChecklistView";
 import { parseToolCall, shortToolName } from "../../lib/toolArgs";
+
+const DEFAULT_LOG_WINDOW = 200;
+const LOG_WINDOW_STEP = 200;
 
 const filters = {
   all: "全部日志", think: "思维链", setup: "技能与交接", review: "检查与评审", tool: "工具调用",
@@ -56,6 +60,61 @@ export function filterLogs(logs: StageLogEntry[], filter: Filter) {
     : logCategory(row)[0] === filter);
 }
 
+function extractRolePrefix(text: string): string {
+  const m = /^\[([^\]]+)\]/.exec(text || "");
+  return m ? m[1] : "";
+}
+
+function extractDetailToolKey(entry: StageLogEntry): string {
+  const text = entry.text || "";
+  const idx = text.indexOf("工具参数 · ");
+  if (idx < 0) return "";
+  const rest = text.slice(idx + "工具参数 · ".length).trim();
+  const space = rest.search(/[\s{]/);
+  const rawName = space > 0 ? rest.slice(0, space) : rest;
+  return rawName.trim();
+}
+
+/** Collapse duplicate bare `tool:<Name>` + `tool_detail` pairs into a single rich row while preserving tool errors. */
+export function coalesceToolLogRows(rows: StageLogEntry[]): StageLogEntry[] {
+  if (rows.length < 2) return rows;
+  const suppressed = new Set<number>();
+  const WINDOW = 14;
+  for (let i = 0; i < rows.length; i += 1) {
+    const row = rows[i];
+    if (row.tag !== "tool_detail") continue;
+    const detailTool = extractDetailToolKey(row);
+    if (!detailTool) continue;
+    const detailRole = extractRolePrefix(row.text);
+    const detailShort = shortToolName(detailTool).toLowerCase();
+    let bestIdx = -1;
+    let bestDist = WINDOW + 1;
+    const lo = Math.max(0, i - WINDOW);
+    const hi = Math.min(rows.length - 1, i + WINDOW);
+    for (let j = lo; j <= hi; j += 1) {
+      if (j === i || suppressed.has(j)) continue;
+      const cand = rows[j];
+      if (!cand.tag || !cand.tag.startsWith("tool:")) continue;
+      if (cand.level === "warn" || cand.level === "error") continue;
+      const candTool = cand.tag.slice(5).trim();
+      if (!candTool) continue;
+      if (candTool !== detailTool && shortToolName(candTool).toLowerCase() !== detailShort) continue;
+      const candRole = extractRolePrefix(cand.text);
+      if (detailRole && candRole && detailRole !== candRole) continue;
+      const dist = Math.abs(i - j);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = j;
+      }
+    }
+    if (bestIdx >= 0) {
+      suppressed.add(bestIdx);
+    }
+  }
+  if (suppressed.size === 0) return rows;
+  return rows.filter((_, idx) => !suppressed.has(idx));
+}
+
 function fmtAge(sec: number): string {
   if (!Number.isFinite(sec) || sec <= 0) return "刚刚";
   const total = Math.round(sec);
@@ -63,7 +122,12 @@ function fmtAge(sec: number): string {
   return `${Math.floor(total / 60)}m${String(total % 60).padStart(2, "0")}s`;
 }
 
-function useLivePhase(logs: StageLogEntry[], running: boolean, live: LiveThinkingResponse | null): string {
+function useLivePhase(
+  logs: StageLogEntry[],
+  running: boolean,
+  live: LiveThinkingResponse | null,
+  repairRounds = 0,
+): string {
   const lastLenRef = useRef(logs.length);
   const lastChangeRef = useRef(Date.now());
   const [now, setNow] = useState(Date.now());
@@ -82,34 +146,35 @@ function useLivePhase(logs: StageLogEntry[], running: boolean, live: LiveThinkin
   }, [running]);
 
   if (!running) return "";
+  const repairPrefix = repairRounds > 0 ? `返修第 ${repairRounds} 轮 · ` : "";
   if (live?.active) {
     const age = fmtAge(live.elapsed_s);
-    if (live.phase === "tool") return `工具执行中：${shortToolName(live.tool || "")} · ${age}`;
-    if (live.text.trim()) return `模型推理输出中 · ${age}`;
-    return `模型思考中 · ${age}`;
+    if (live.phase === "tool") return `${repairPrefix}工具执行中：${shortToolName(live.tool || "")} · ${age}`;
+    if (live.text.trim()) return `${repairPrefix}模型推理输出中 · ${age}`;
+    return `${repairPrefix}模型思考中 · ${age}`;
   }
   const last = logs[logs.length - 1];
-  if (!last) return "等待阶段开始…";
+  if (!last) return `${repairPrefix}等待阶段开始…`;
   const age = (now - lastChangeRef.current) / 1000;
-  if (last.tag?.startsWith("compact")) return `上下文压缩中 · 已 ${fmtAge(age)}`;
+  if (last.tag?.startsWith("compact")) return `${repairPrefix}上下文压缩中 · 已 ${fmtAge(age)}`;
   if (last.tag?.startsWith("tool:")) {
-    return `工具执行中：${shortToolName(last.tag.slice(5))} · 已 ${fmtAge(age)}`;
+    return `${repairPrefix}工具执行中：${shortToolName(last.tag.slice(5))} · 已 ${fmtAge(age)}`;
   }
-  if (last.tag === "tool_detail") return `工具参数已提交，等待执行 · ${fmtAge(age)}`;
-  if (last.tag === "think") return `模型思考完成，正在推进 · ${fmtAge(age)}`;
-  if (last.tag === "model_step") return `模型响应完成，正在推进 · ${fmtAge(age)}`;
+  if (last.tag === "tool_detail") return `${repairPrefix}工具参数已提交，等待执行 · 已 ${fmtAge(age)}`;
+  if (last.tag === "think") return `${repairPrefix}模型思考完成，正在推进 · 已 ${fmtAge(age)}`;
+  if (last.tag === "model_step") return `${repairPrefix}模型响应完成，正在推进 · 已 ${fmtAge(age)}`;
   if (
     last.tag?.startsWith("judge_") || last.tag?.startsWith("gate_") ||
     last.tag === "u2_review" || last.tag === "stage_review"
   ) {
-    return `检查/评审进行中 · 已 ${fmtAge(age)}`;
+    return `${repairPrefix}检查/评审进行中 · 已 ${fmtAge(age)}`;
   }
-  if (age < 8) return `已接收最新事件，正在处理 · ${fmtAge(age)}`;
-  return `等待模型响应 · 已 ${fmtAge(age)}`;
+  if (age < 8) return `${repairPrefix}已接收最新事件，正在处理 · 已 ${fmtAge(age)}`;
+  return `${repairPrefix}等待模型响应 · 已 ${fmtAge(age)}`;
 }
 
 /** Reveal freshly produced reasoning with a smooth typing cadence instead of a hard jump. */
-export function RunLogLine({
+export const RunLogLine = memo(function RunLogLine({
   entry,
   stream = false,
   onGrow,
@@ -125,8 +190,12 @@ export function RunLogLine({
     () => (entry.tag === "tool_detail" ? parseToolCall(entry.text) : null),
     [entry.tag, entry.text],
   );
+  const hasTodos = Boolean(toolCall?.todos && toolCall.todos.length > 0);
   const longText = entry.text.length >= 160;
-  const expandable = Boolean(toolCall && toolCall.fields.length) || entry.tag === "think" || longText;
+  const expandable =
+    Boolean(toolCall && (toolCall.fields.length || (toolCall.todos && toolCall.todos.length > 3))) ||
+    entry.tag === "think" ||
+    longText;
   /* Expanding changes the scroll height; keep the tail pinned when the user was already following it. */
   const toggleExpanded = () => {
     if (!expandable) return;
@@ -163,6 +232,9 @@ export function RunLogLine({
         <span className="step-log-message">{message}</span>
         {expandable && <span className="step-log-chev">{expanded ? "▴" : "▾"}</span>}
       </div>
+      {hasTodos && toolCall?.todos && (
+        <TodoChecklistView items={toolCall.todos} expanded={expanded} previewCount={3} />
+      )}
       {expanded && toolCall && toolCall.fields.length > 0 && (
         <div className="tool-arg-grid">
           {toolCall.fields.map((field) => (
@@ -175,33 +247,119 @@ export function RunLogLine({
       )}
     </div>
   );
-}
+});
 
 export function StageRunLog({
   logs,
   running,
   projectId = "",
   unit = "",
+  repairRounds = 0,
 }: {
   logs: StageLogEntry[];
   running: boolean;
   projectId?: string;
   unit?: string;
+  repairRounds?: number;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   /* The thought chain is expanded by default; a manual toggle only affects the open stage view. */
   const [thinkVisible, setThinkVisible] = useState(true);
+  const [windowLimit, setWindowLimit] = useState(DEFAULT_LOG_WINDOW);
+  const [fullUnitLogs, setFullUnitLogs] = useState<StageLogEntry[] | null>(null);
+  const [loadingFull, setLoadingFull] = useState(false);
   const live = useLiveThinking(projectId, unit, running);
 
-  const thinkRows = useMemo(() => logs.filter(isReasoningRow), [logs]);
-  const thinkCount = thinkRows.length;
+  useEffect(() => {
+    setWindowLimit(DEFAULT_LOG_WINDOW);
+    setFullUnitLogs(null);
+    setLoadingFull(false);
+  }, [projectId, unit]);
 
-  const baseVisible = filterLogs(logs, filter);
-  const visible = !thinkVisible && filter !== "think"
-    ? baseVisible.filter((row) => !isReasoningRow(row))
-    : baseVisible;
-  const { ref: logBoxRef, atBottom, scrollToBottom, nudgeToBottom } = useLogScroll(filter, visible);
-  const phase = useLivePhase(logs, running, live);
+  useEffect(() => {
+    setWindowLimit(DEFAULT_LOG_WINDOW);
+  }, [filter]);
+
+  const effectiveLogs = fullUnitLogs ?? logs;
+  // Bound synchronous coalescing to the visible tail when not explicitly showing all,
+  // so switching to heavy stages (8000+ rows) stays instantaneous.
+  const sourceLogs = useMemo(() => {
+    if (filter !== "all" || windowLimit >= effectiveLogs.length) return effectiveLogs;
+    const preCap = Math.max(windowLimit * 3, 600);
+    return effectiveLogs.length > preCap ? effectiveLogs.slice(-preCap) : effectiveLogs;
+  }, [effectiveLogs, filter, windowLimit]);
+
+  const dedupedLogs = useMemo(() => coalesceToolLogRows(sourceLogs), [sourceLogs]);
+  const thinkRows = useMemo(() => dedupedLogs.filter(isReasoningRow), [dedupedLogs]);
+  const thinkCount = thinkRows.length;
+  const canFetchFullServerLogs = Boolean(projectId && unit && !fullUnitLogs && logs.length >= 380);
+
+  const loadFullServerLogs = useCallback(async () => {
+    if (!projectId || !unit || loadingFull) return;
+    setLoadingFull(true);
+    try {
+      const res = await fetchWorkspaceLogs(projectId, 200000, 0, true);
+      const unitRows = res.by_unit?.[unit] || [];
+      if (unitRows.length > 0) {
+        setFullUnitLogs(unitRows);
+        setWindowLimit((cur) => Math.max(cur + LOG_WINDOW_STEP, 600));
+      }
+    } catch {
+      /* ignore transient fetch failure */
+    } finally {
+      setLoadingFull(false);
+    }
+  }, [projectId, unit, loadingFull]);
+
+  const visible = useMemo(() => {
+    const baseVisible = filterLogs(dedupedLogs, filter);
+    return !thinkVisible && filter !== "think"
+      ? baseVisible.filter((row) => !isReasoningRow(row))
+      : baseVisible;
+  }, [dedupedLogs, filter, thinkVisible]);
+
+  const hiddenLocalCount = Math.max(0, visible.length - windowLimit);
+  const preTrimmedCount = Math.max(0, effectiveLogs.length - sourceLogs.length);
+  const hiddenCount = hiddenLocalCount + preTrimmedCount;
+  const renderedRows = useMemo(
+    () => (hiddenLocalCount > 0 ? visible.slice(-windowLimit) : visible),
+    [visible, hiddenLocalCount, windowLimit],
+  );
+
+  const { ref: logBoxRef, atBottom, scrollToBottom, nudgeToBottom } = useLogScroll(filter, renderedRows);
+  const pendingScrollAdjustRef = useRef<{ prevHeight: number; prevTop: number } | null>(null);
+
+  const expandEarlier = useCallback((showAll = false) => {
+    const box = logBoxRef.current;
+    if (box) {
+      pendingScrollAdjustRef.current = { prevHeight: box.scrollHeight, prevTop: box.scrollTop };
+    }
+    setWindowLimit((cur) => (showAll ? Math.max(effectiveLogs.length, visible.length, cur) : cur + LOG_WINDOW_STEP));
+  }, [logBoxRef, effectiveLogs.length, visible.length]);
+
+  useLayoutEffect(() => {
+    const snap = pendingScrollAdjustRef.current;
+    const box = logBoxRef.current;
+    if (snap && box) {
+      pendingScrollAdjustRef.current = null;
+      const delta = box.scrollHeight - snap.prevHeight;
+      if (delta > 0) box.scrollTop = snap.prevTop + delta;
+    }
+  }, [renderedRows.length, logBoxRef]);
+
+  useEffect(() => {
+    const box = logBoxRef.current;
+    if (!box || hiddenCount <= 0) return;
+    const onScrollTop = () => {
+      if (box.scrollTop < 36 && hiddenCount > 0 && !pendingScrollAdjustRef.current) {
+        expandEarlier(false);
+      }
+    };
+    box.addEventListener("scroll", onScrollTop, { passive: true });
+    return () => box.removeEventListener("scroll", onScrollTop);
+  }, [logBoxRef, hiddenCount, expandEarlier]);
+
+  const phase = useLivePhase(dedupedLogs, running, live, repairRounds);
   const liveText = running && filter !== "problem" ? String(live?.text || "").trim() : "";
   const lastPersistedThink = [...thinkRows].reverse().find((row) => row.text)?.text || "";
   const showLive = Boolean(liveText) && !lastPersistedThink.includes(liveText.slice(-48));
@@ -210,7 +368,7 @@ export function StageRunLog({
     <div className="card stage-run-log">
       <div className="stage-run-log-head">
         <strong>{running && <span className="lamp lamp-blue" />}阶段运行日志</strong>
-        <span className="stage-log-count mono">{visible.length} / {logs.length}</span>
+        <span className="stage-log-count mono">{visible.length} / {dedupedLogs.length}</span>
         <button
           type="button"
           className={`btn btn-sm stage-thought-toggle${thinkVisible ? " is-open" : ""}`}
@@ -226,7 +384,38 @@ export function StageRunLog({
       </div>
       <div className="stage-log-shell">
         <div className="stage-detail-log-box" ref={logBoxRef}>
-          {visible.map((row, i) => (
+          {(hiddenCount > 0 || canFetchFullServerLogs) && (
+            <div className="log-window-bar">
+              <span className="muted">
+                {hiddenCount > 0
+                  ? `已折叠较早的 ${hiddenCount} 条日志（仅渲染最近 ${renderedRows.length} 条以保持流畅）`
+                  : `当前已快速加载最近 ${effectiveLogs.length} 条日志（完整历史保留在服务端）`}
+              </span>
+              <div className="log-window-actions">
+                {hiddenCount > 0 && (
+                  <>
+                    <button type="button" className="btn btn-sm" onClick={() => expandEarlier(false)}>
+                      加载更早 {Math.min(LOG_WINDOW_STEP, hiddenCount)} 条
+                    </button>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => expandEarlier(true)}>
+                      显示全部
+                    </button>
+                  </>
+                )}
+                {canFetchFullServerLogs && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={loadingFull}
+                    onClick={() => void loadFullServerLogs()}
+                  >
+                    {loadingFull ? "加载中..." : "加载完整历史日志"}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+          {renderedRows.map((row, i) => (
             <RunLogLine
               key={row.seq ?? (row.ts + "-" + i)}
               entry={row}

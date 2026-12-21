@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+  * { box-sizing: border-box; }
+  .fig {
+    width: 720px; height: 378px; position: relative; overflow: hidden;
+    box-sizing: border-box; background: var(--canvas-bg, #ffffff);
+    padding: 12px; display: flex; flex-direction: column; gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  /* header */
+  .hdr { display: flex; align-items: baseline; gap: 8px; height: 22px; flex: 0 0 auto; }
+  .hdr h1 { font-size: 13px; font-weight: 600; margin: 0; letter-spacing: .01em; color: var(--ink-primary, #1e293b); }
+  .hdr .sub { font-size: 10.5px; color: var(--ink-muted, #64748b); }
+  .hdr .kpi {
+    margin-left: auto; font-size: 10.5px; color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa); border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 4px; padding: 1px 7px; font-weight: 600;
+  }
+  /* body: chart | right rail */
+  .body { flex: 1 1 auto; display: grid; grid-template-columns: 1fr 132px; gap: 8px; min-height: 0; }
+  .chart-panel {
+    display: flex; flex-direction: column; gap: 0; min-width: 0;
+    border: 0.9px solid var(--grid-line, #e2e8f0); border-radius: 5px;
+    background: var(--canvas-bg, #ffffff); padding: 4px 6px 2px 4px;
+  }
+  .rail { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .card {
+    border: 0.9px solid var(--grid-line, #e2e8f0); border-radius: 5px;
+    background: var(--canvas-bg, #ffffff); padding: 6px 7px;
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .card .ttl { font-size: 10px; font-weight: 600; letter-spacing: .02em; color: var(--c1, #1e4e79); text-transform: uppercase; }
+  .card p { font-size: 10.5px; line-height: 1.35; margin: 0; color: var(--ink-primary, #1e293b); }
+  .card .muted { color: var(--ink-muted, #64748b); font-size: 10px; }
+  .formula {
+    font-size: 11px; line-height: 1.4; color: var(--c4-ink, #3b2a5c);
+    background: var(--c4-soft, #f4f1fa); border: 0.9px solid var(--c4-tint, #e4dcf3);
+    border-radius: 4px; padding: 3px 6px; font-family: 'Times New Roman', Georgia, serif;
+    font-style: italic;
+  }
+  .chiprow { display: flex; gap: 4px; flex-wrap: wrap; }
+  .chip {
+    font-size: 10px; padding: 1px 5px; border-radius: 3px; font-weight: 600;
+    border: 0.9px solid var(--c2-tint, #d7ece6); background: var(--c2-soft, #eff8f5);
+    color: var(--c2-ink, #0f3f37);
+  }
+  .chip.b3 { border-color: var(--c3-tint, #f7e3d3); background: var(--c3-soft, #fdf4ec); color: var(--c3-ink, #6b3410); }
+  /* legend */
+  .legend { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--ink-muted, #64748b); height: 16px; flex: 0 0 auto; }
+  .lg { display: inline-flex; align-items: center; gap: 3px; }
+  .sw { width: 9px; height: 9px; border-radius: 2px; border: 0.9px solid var(--wire-stroke, #475569); }
+  /* footer */
+  .foot { display: flex; align-items: center; gap: 8px; height: 24px; flex: 0 0 auto; }
+  .foot .note { font-size: 10px; color: var(--ink-muted, #64748b); }
+  .loop {
+    margin-left: auto; display: flex; align-items: center; gap: 5px;
+    font-size: 10px; color: var(--c1, #1e4e79); font-weight: 600;
+    border: 0.9px dashed var(--c1-tint, #dbe8f4); border-radius: 12px; padding: 2px 9px; background: var(--c1-soft, #f0f5fa);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Header -->
+  <div class="hdr">
+    <h1>共享出行调度甘特图：站点 × 时段</h1>
+    <span class="sub">需求-价格联合优化解 · 调度时段 06:00–22:00</span>
+    <span class="kpi" data-edit="badge">峰值负荷 87%</span>
+  </div>
+
+  <!-- Body -->
+  <div class="body">
+    <!-- Gantt chart panel (pure inline SVG) -->
+    <div class="chart-panel" data-edit="illustration">
+      <svg viewBox="0 0 548 268" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="mk" markerWidth="7" markerHeight="7" refX="5.5" refY="3" orient="auto">
+            <path d="M0 0 L6 3 L0 6 Z" fill="var(--wire-stroke, #475569)"/>
+          </marker>
+          <marker id="mkp" markerWidth="7" markerHeight="7" refX="5.5" refY="3" orient="auto">
+            <path d="M0 0 L6 3 L0 6 Z" fill="var(--c3, #d97706)"/>
+          </marker>
+          <linearGradient id="heat" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="var(--c2, #2a9d8f)" stop-opacity="0.85"/>
+            <stop offset="1" stop-color="var(--c3, #d97706)" stop-opacity="0.95"/>
+          </linearGradient>
+        </defs>
+
+        <!-- Vertical gridlines & hour ticks -->
+        <g stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9" shape-rendering="crispEdges">
+          <line x1="52" y1="6" x2="52" y2="236"/>
+          <line x1="135" y1="6" x2="135" y2="236"/>
+          <line x1="218" y1="6" x2="218" y2="236"/>
+          <line x1="301" y1="6" x2="301" y2="236"/>
+          <line x1="384" y1="6" x2="384" y2="236"/>
+          <line x1="467" y1="6" x2="467" y2="236"/>
+        </g>
+
+        <!-- Zone divider (peak band) dashed -->
+        <line x1="218" y1="4" x2="218" y2="240" stroke="var(--c3-tint, #f7e3d3)" stroke-width="0.9" stroke-dasharray="3 3"/>
+        <line x1="384" y1="4" x2="384" y2="240" stroke="var(--c3-tint, #f7e3d3)" stroke-width="0.9" stroke-dasharray="3 3"/>
+        <rect x="218" y="4" width="166" height="236" fill="var(--c3-soft, #fdf4ec)" opacity="0.45"/>
+        <text x="301" y="14" font-size="9" fill="var(--c3, #d97706)" text-anchor="middle" font-weight="600">晚高峰 · 溢价区</text>
+
+        <!-- Rows -->
+        <!-- Row A1 -->
+        <g shape-rendering="crispEdges">
+          <rect x="52" y="24" width="83" height="30" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <rect x="135" y="24" width="62" height="30" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <rect x="301" y="24" width="83" height="30" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <rect x="446" y="24" width="62" height="30" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        </g>
+        <text x="93" y="43" font-size="10.5" fill="var(--c1-ink, #122d47)" text-anchor="middle">补车</text>
+        <text x="166" y="43" font-size="10.5" fill="var(--c1-ink, #122d47)" text-anchor="middle">待命</text>
+        <text x="342" y="43" font-size="10.5" fill="var(--c1-ink, #122d47)" text-anchor="middle">补车</text>
+        <text x="477" y="43" font-size="10.5" fill="var(--c1-ink, #122d47)" text-anchor="middle">回库</text>
+
+        <!-- Row A2 -->
+        <g shape-rendering="crispEdges">
+          <rect x="52" y="62" width="52" height="30" fill="var(--c2-tint, #d7ece6)" stroke="var(--c2, #2a9d8f)" stroke-width="0.9"/>
+          <rect x="135" y="62" width="83" height="30" fill="var(--c2-tint, #d7ece6)" stroke="var(--c2, #2a9d8f)" stroke-width="0.9"/>
+          <rect x="301" y="62" width="166" height="30" fill="url(#heat)" stroke="var(--c3, #d97706)" stroke-width="0.9"/>
+          <rect x="467" y="62" width="41" height="30" fill="var(--c2-tint, #d7ece6)" stroke="var(--c2, #2a9d8f)" stroke-width="0.9"/>
+        </g>
+        <text x="78" y="81" font-size="10.5" fill="var(--c2-ink, #0f3f37)" text-anchor="middle">调度</text>
+        <text x="177" y="81" font-size="10.5" fill="var(--c2-ink, #0f3f37)" text-anchor="middle">均衡</text>
+        <text x="384" y="81" font-size="10.5" fill="#ffffff" text-anchor="middle" font-weight="600">高频重平衡 + 动态溢价</text>
+        <text x="488" y="81" font-size="10.5" fill="var(--c2-ink, #0f3f37)" text-anchor="middle">收车</text>
+
+        <!-- Row A3 -->
+        <g shape-rendering="crispEdges">
+          <rect x="52" y="100" width="83" height="30" fill="var(--c2-tint, #d7ece6)" stroke="var(--c2, #2a9d8f)" stroke-width="0.9"/>
+          <rect x="218" y="100" width="83" height="30" fill="var(--c2-tint, #d7ece6)" stroke="var(--c2, #2a9d8f)" stroke-width="0.9"/>
+          <rect x="301" y="100" width="83" height="30" fill="url(#heat)" stroke="var(--c3, #d97706)" stroke-width="0.9"/>
+          <rect x="467" y="100" width="41" height="30" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        </g>
+        <text x="93" y="119" font-size="10.5" fill="var(--c2-ink, #0f3f37)" text-anchor="middle">巡航</text>
+        <text x="259" y="119" font-size="10.5" fill="var(--c2-ink, #0f3f37)" text-anchor="middle">巡航</text>
+        <text x="342" y="119" font-size="10.5" fill="#ffffff" text-anchor="middle" font-weight="600">溢价</text>
+        <text x="488" y="119" font-size="10.5" fill="var(--c1-ink, #122d47)" text-anchor="middle">回库</text>
+
+        <!-- Row A4 -->
+        <g shape-rendering="crispEdges">
+          <rect x="52" y="138" width="62" height="30" fill="var(--c2-tint, #d7ece6)" stroke="var(--c2, #2a9d8f)" stroke-width="0.9"/>
+          <rect x="135" y="138" width="83" height="30" fill="var(--c2-tint, #d7ece6)" stroke="var(--c2, #2a9d8f)" stroke-width="0.9"/>
+          <rect x="301" y="138" width="62" height="30" fill="url(#heat)" stroke="var(--c3, #d97706)" stroke-width="0.9"/>
+          <rect x="384" y="138" width="83" height="30" fill="var(--c2-tint, #d7ece6)" stroke="var(--c2, #2a9d8f)" stroke-width="0.9"/>
+        </g>
+        <text x="83" y="157" font-size="10.5" fill="var(--c2-ink, #0f3f37)" text-anchor="middle">调度</text>
+        <text x="177" y="157" font-size="10.5" fill="var(--c2-ink, #0f3f37)" text-anchor="middle">均衡</text>
+        <text x="332" y="157" font-size="10.5" fill="#ffffff" text-anchor="middle" font-weight="600">溢价</text>
+        <text x="425" y="157" font-size="10.5" fill="var(--c2-ink, #0f3f37)" text-anchor="middle">回补</text>
+
+        <!-- Row A5 -->
+        <g shape-rendering="crispEdges">
+          <rect x="135" y="176" width="83" height="30" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <rect x="218" y="176" width="83" height="30" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <rect x="384" y="176" width="83" height="30" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        </g>
+        <text x="177" y="195" font-size="10.5" fill="var(--c1-ink, #122d47)" text-anchor="middle">待命</text>
+        <text x="259" y="195" font-size="10.5" fill="var(--c1-ink, #122d47)" text-anchor="middle">补车</text>
+        <text x="425" y="195" font-size="10.5" fill="var(--c1-ink, #122d47)" text-anchor="middle">回库</text>
+
+        <!-- Precedence arrows across rows -->
+        <path d="M 135 60 L 135 54 Q 135 52 137 52 L 139 52" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1" marker-end="url(#mk)"/>
+        <path d="M 467 94 L 467 88 Q 467 86 465 86 L 463 86" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1" marker-end="url(#mk)"/>
+
+        <!-- Critical peak path marker -->
+        <path d="M 301 234 L 467 234" stroke="var(--c3, #d97706)" stroke-width="1.6" marker-end="url(#mkp)"/>
+        <text x="384" y="250" font-size="9" fill="var(--c3, #d97706)" text-anchor="middle" font-weight="600">峰值调度窗</text>
+
+        <!-- X axis -->
+        <line x1="52" y1="236" x2="508" y2="236" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+        <g stroke="var(--wire-stroke, #475569)" stroke-width="0.9" shape-rendering="crispEdges">
+          <line x1="52" y1="236" x2="52" y2="241"/>
+          <line x1="135" y1="236" x2="135" y2="241"/>
+          <line x1="218" y1="236" x2="218" y2="241"/>
+          <line x1="301" y1="236" x2="301" y2="241"/>
+          <line x1="384" y1="236" x2="384" y2="241"/>
+          <line x1="467" y1="236" x2="467" y2="241"/>
+        </g>
+        <g font-size="9" fill="var(--ink-muted, #64748b)" text-anchor="middle">
+          <text x="52" y="252">06</text>
+          <text x="135" y="252">09</text>
+          <text x="218" y="252">12</text>
+          <text x="301" y="252">15</text>
+          <text x="384" y="252">18</text>
+          <text x="467" y="252">21</text>
+        </g>
+
+        <!-- Y labels -->
+        <g font-size="10" fill="var(--ink-primary, #1e293b)" text-anchor="end" font-weight="600">
+          <text x="46" y="43">A1</text>
+          <text x="46" y="81">A2</text>
+          <text x="46" y="119">A3</text>
+          <text x="46" y="157">A4</text>
+          <text x="46" y="195">A5</text>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Right rail -->
+    <div class="rail">
+      <div class="card" data-edit="card">
+        <span class="ttl">需求强度热力</span>
+        <svg viewBox="0 0 118 26" width="118" height="26" data-edit="illustration">
+          <defs>
+            <linearGradient id="cmap" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="var(--c4, #6d4aa3)" stop-opacity="0.75"/>
+              <stop offset="0.5" stop-color="var(--c2, #2a9d8f)" stop-opacity="0.85"/>
+              <stop offset="1" stop-color="var(--c3, #d97706)" stop-opacity="1"/>
+            </linearGradient>
+          </defs>
+          <rect x="1" y="4" width="116" height="10" rx="3" fill="url(#cmap)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <text x="1" y="23" font-size="8" fill="var(--ink-muted, #64748b)">低</text>
+          <text x="110" y="23" font-size="8" fill="var(--ink-muted, #64748b)">高</text>
+        </svg>
+      </div>
+
+      <div class="card" data-edit="card">
+        <span class="ttl">动态定价</span>
+        <div class="formula" data-edit="formula">
+          p<sub>t</sub> = p<sub>0</sub> · (1 + α · D̂<sub>t</sub>/κ)
+        </div>
+        <span class="muted">D̂<sub>t</sub>：预测需求</span>
+      </div>
+
+      <div class="card" data-edit="card">
+        <span class="ttl">约束</span>
+        <div class="chiprow" data-edit="badge">
+          <span class="chip">车队 ≤ 220</span>
+          <span class="chip b3">库存 ≥ 8</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="foot">
+    <span class="note">色块表示站点调度状态；橙色带为晚高峰溢价与重平衡窗口。</span>
+    <span class="loop" data-edit="badge">滚动时域反馈 ↻</span>
+  </div>
+
+</div>
+</body>
+</html>

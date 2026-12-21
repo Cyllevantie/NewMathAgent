@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>问题四求解流程图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    position: relative;
+    width: 728px;
+    height: 832px;
+    display: grid;
+    grid-template-columns: 10.43px 137.2px 49.63px 13.34px 7.52px 12.48px 44.6px 85.9px 86.1px 18.4px 20.0px 23.83px 14.57px 49.9px 143.4px 10.7px;
+    grid-template-rows: 11.09px 54.14px 30.62px 54.31px 30.56px 53.91px 32.03px 38.0px 20.0px 20.0px 22.0px 26.15px 54.35px 7.49px 43.01px 61.9px 30.37px 54.25px 30.61px 61.81px 30.23px 55.01px 10.16px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "SimHei", "Microsoft YaHei", "DengXian", sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  .node {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    text-align: center;
+    white-space: nowrap;
+    font-size: 13.8px;
+    font-weight: 700;
+    line-height: 16.5px;
+    border-radius: 9px;
+  }
+  .ln { display: block; }
+  .node > .slot { display: block; transform: translate(0.1px, 0.3px); }
+  .cm { margin-right: -6.4px; }
+  .sl { margin-right: -3.5px; }
+  .vs { letter-spacing: 1px; }
+
+  .blue  { background: var(--c2-tint, #DCE6F2); border: 2px solid var(--c2, #7B9EBF); color: var(--c2-ink, #2F4A66); }
+  .green { background: var(--c1-tint, #DCEBDC); border: 2px solid var(--c1, #79AA79); color: var(--c1-ink, #2F5A2F); }
+  .greenf { background: var(--c1-tint, #DCEBDC); border: 2px solid var(--c1, #79AA79); color: var(--c1-ink, #2F5A2F); }
+  .greenlast { background: var(--c4-tint, #E6E0F2); border: 2px solid var(--c4, #7A6AA8); box-shadow: inset 0 0 0 0.7px var(--c4, #7A6AA8); border-radius: 10px; color: var(--c4-ink, #3F3266); }
+
+  .b1 { grid-area: 2 / 4 / 3 / 14; }
+  .b2 { grid-area: 4 / 3 / 5 / 15; }
+  .b3 { grid-area: 6 / 3 / 7 / 15; }
+  .lg { grid-area: 13 / 2 / 15 / 6; }
+  .rg { grid-area: 13 / 13 / 14 / 16; }
+  .b4 { grid-area: 16 / 3 / 17 / 15; }
+  .b5 { grid-area: 18 / 3 / 19 / 15; }
+  .b6 { grid-area: 20 / 3 / 21 / 15; }
+  .b7 { grid-area: 22 / 4 / 23 / 14; }
+
+  /* diamond text sits on top of the SVG diamond polygon */
+  .diamond {
+    grid-area: 8 / 8 / 12 / 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13.8px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .diamond > .slot { display: block; transform: translate(0.1px, 0.2px); }
+
+  /* branch labels 是 / 否 */
+  .shi, .fou {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14.5px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .shi > .slot, .fou > .slot { display: block; transform: translate(0.1px, 0.2px); }
+  .shi { grid-area: 10 / 5 / 11 / 7; }
+  .fou { grid-area: 9 / 11 / 10 / 12; }
+
+  /* SVG layer: diamond shape, grey connector lines and filled triangular heads */
+  .wires {
+    position: absolute;
+    left: 0; top: 0;
+    width: 728px; height: 832px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  /* keep editable nodes + diamond text above the SVG shape layer */
+  .fig > .node, .fig > .diamond, .fig > .shi, .fig > .fou {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* semantic palette bindings */
+  .diamond { color: var(--c3-ink, #6B5A2E); }
+.shi { color: var(--c1-ink, #2F5A2F); }
+.fou { color: var(--c3-ink, #6B5A2E); }
+.b1, .b3, .b6 { background: var(--c2-tint, #DCE6F2); border-color: var(--c2, #7B9EBF); color: var(--c2-ink, #2F4A66); }
+.b2, .b5 { background: var(--c1-tint, #DCEBDC); border-color: var(--c1, #79AA79); color: var(--c1-ink, #2F5A2F); }
+.lg { background: var(--c3-tint, #F0E8D8); border-color: var(--c3, #B0A080); color: var(--c3-ink, #6B5A2E); }
+.rg { background: var(--c1-tint, #DCEBDC); border-color: var(--c1, #79AA79); color: var(--c1-ink, #2F5A2F); }
+.b4 { background: var(--c3-tint, #F0E8D8); border-color: var(--c3, #B0A080); color: var(--c3-ink, #6B5A2E); }
+.b7 { background: var(--c4-tint, #E6E0F2); border-color: var(--c4, #7A6AA8); color: var(--c4-ink, #3F3266); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00268" data-source-fig="fig_00268" data-width="728" data-height="832" data-category="flowchart">
+  <!-- ============ HTML nodes on the boundary grid ============ -->
+  <div class="node blue b1" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">设定离网运行条件</span><span class="ln">无外部电网<span class="cm">，</span>风光自给</span></span></div>
+  <div class="node green b2" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">计算风光可用功率</span><span class="ln">24场景逐时段发电能力</span></span></div>
+  <div class="node blue b3" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">功率约束下最大制氢</span><span class="ln">负荷不超过风光发电</span></span></div>
+
+  <div class="diamond" data-slot="s04"><span class="slot" spellcheck="false">是否存在弃电?</span></div>
+  <div class="shi" data-slot="s05"><span class="slot" spellcheck="false">是</span></div>
+  <div class="fou" data-slot="s06"><span class="slot" spellcheck="false">否</span></div>
+
+  <div class="node greenf lg" data-slot="s07" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">配置储能系统</span><span class="ln">优化容量/功率/SOC管理</span></span></div>
+  <div class="node green rg" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">直接记录产量</span><span class="ln">无弃电场景</span></span></div>
+
+  <div class="node blue b4" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">储能参与调度优化</span><span class="ln">充放电策略+制氢功率协调</span></span></div>
+  <div class="node green b5" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">计算各场景吨氢成本</span><span class="ln">全年总量和利用率</span></span></div>
+  <div class="node blue b6" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">离网<span class="vs">vs</span>联网经济性对比</span><span class="ln">系统支撑成本价值分析</span></span></div>
+  <div class="node greenlast b7" data-slot="s12" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">输出结果</span><span class="ln">储能方案<span class="sl">/</span>成本对比<span class="sl">/</span>改善分析</span></span></div>
+
+  <!-- ============ SVG layer: diamond + arrows (original pixel coords) ============ -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 728 832" xmlns="http://www.w3.org/2000/svg">
+    <!-- decision diamond -->
+    <polygon points="360.5,266 446.6,316 360.5,366 274.6,316" fill="var(--c3-soft, #F5F0E7)" stroke="var(--c3, #B0A080)" stroke-width="2.3" stroke-linejoin="miter"/>
+
+    <!-- connector lines -->
+    <g fill="none" stroke="var(--c2, #7B9EBF)" stroke-width="1.9" stroke-linecap="butt">
+      <path d="M 360.66 64.6 V 86"/>
+      <path d="M 360.66 149.5 V 170"/>
+      <path d="M 360.66 234 V 255"/>
+      <path d="M 360.66 558.9 V 579"/>
+      <path d="M 360.66 643.5 V 664"/>
+      <path d="M 360.66 735.9 V 756"/>
+    </g>
+    <g fill="none" stroke="var(--c3, #B0A080)" stroke-width="1.8" stroke-linecap="butt">
+      <path d="M 273.8 316 L 117 391"/>
+      <path d="M 447.2 316 L 605 391"/>
+      <path d="M 112.8 454 L 253.5 494.5"/>
+      <path d="M 607.3 447 L 466 494.5"/>
+    </g>
+
+    <!-- filled triangular arrow heads -->
+    <g fill="var(--c2, #7B9EBF)" stroke="none">
+      <polygon points="360.66,95.7 354.76,84.7 366.56,84.7"/>
+      <polygon points="360.66,179.8 354.76,169.0 366.56,169.0"/>
+      <polygon points="360.66,265.4 354.76,254.8 366.56,254.8"/>
+      <polygon points="360.66,589.2 354.76,578.0 366.56,578.0"/>
+      <polygon points="360.66,673.3 354.76,663.1 366.56,663.1"/>
+      <polygon points="360.66,765.8 354.76,755.3 366.56,755.3"/>
+      <polygon points="113.5,393.3 121.1,384.0 125.5,393.2"/>
+      <polygon points="608.5,393 600.79,383.58 596.33,392.98"/>
+      <polygon points="263.5,497.3 251.49,489.26 254.37,499.26"/>
+      <polygon points="457.5,497.3 466.26,488.87 469.58,498.73"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

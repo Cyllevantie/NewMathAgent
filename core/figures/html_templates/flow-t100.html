@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+  .fig {
+    width: 720px;
+    height: 560px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  /* 标题行 */
+  .title-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex: 0 0 auto;
+  }
+  .title-main {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.3px;
+  }
+  .title-sub {
+    font-size: 10.5px;
+    font-weight: 400;
+    color: var(--ink-muted, #64748b);
+    font-style: italic;
+  }
+  /* 主内容区：三列 + 两个箭头列 */
+  .main-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .axis-row {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    flex: 0 0 auto;
+    height: 190px;
+  }
+  /* 轴列宽度 */
+  .axis-col { flex: 1 1 0; display: flex; flex-direction: column; gap: 6px; }
+  .arrow-col {
+    flex: 0 0 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  /* 卡片 */
+  .card {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 5px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+  }
+  .card-badge {
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 3px;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+  /* 调色板 */
+  .c1-badge { background: var(--c1-tint, #dbe8f4); color: var(--c1-ink, #122d47); }
+  .c2-badge { background: var(--c2-tint, #f0e6f6); color: var(--c2-ink, #3a1d5e); }
+  .c3-badge { background: var(--c3-tint, #e0f2e9); color: var(--c3-ink, #1b4d3e); }
+  .c4-badge { background: var(--c4-tint, #fde8d8); color: var(--c4-ink, #6b3410); }
+
+  .formula-chip {
+    font-family: 'Times New Roman', Times, serif;
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    background: var(--c1-soft, #f0f5fa); border-left: 2px solid var(--c1, #1e4e79);
+    padding: 3px 6px;
+    border-radius: 3px;
+    line-height: 1.4;
+    align-self: flex-start;
+  }
+  .formula-chip i { font-style: italic; }
+
+  /* 微图区域 */
+  .micro-svg {
+    display: block;
+    width: 100%;
+    height: 42px;
+    flex: 0 0 auto;
+  }
+
+  /* 底部反馈行 */
+  .feedback-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 24px;
+    border-top: 0.9px dashed var(--c1, #1e4e79);
+    padding-top: 4px;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+  }
+  .feedback-svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+    flex: 0 0 auto;
+  }
+  .feedback-text {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  .feedback-text i { font-style: italic; color: var(--ink-primary, #1e293b); }
+
+  /* 小箭头 */
+  .arrow-svg { display: block; width: 16px; height: 16px; }
+  /* 调色板定义 */
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+
+    --c2: #6b3fa0;
+    --c2-tint: #f0e6f6;
+    --c2-soft: #f8f3fc;
+    --c2-ink: #3a1d5e;
+
+    --c3: #2a7d5f;
+    --c3-tint: #e0f2e9;
+    --c3-soft: #f0f8f4;
+    --c3-ink: #1b4d3e;
+
+    --c4: #b85c1a;
+    --c4-tint: #fde8d8;
+    --c4-soft: #fdf5ee;
+    --c4-ink: #6b3410;
+  }
+
+  /* semantic palette bindings */
+  .axis-row:nth-of-type(1) .axis-col:nth-of-type(1) .card { border-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); }
+.axis-row:nth-of-type(1) .axis-col:nth-of-type(2) .card { border-color: var(--c2, #6b3fa0); background: var(--c2-soft, #f8f3fc); }
+.axis-row:nth-of-type(1) .axis-col:nth-of-type(3) .card { border-color: var(--c3, #2a7d5f); background: var(--c3-soft, #f0f8f4); }
+.axis-row:nth-of-type(1) .axis-col:nth-of-type(4) .card { border-color: var(--c4, #b85c1a); background: var(--c4-soft, #fdf5ee); }
+.axis-row:nth-of-type(2) .card { border-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); }
+.axis-row:nth-of-type(1) .axis-col:nth-of-type(1) .formula-chip { background: var(--c1-tint, #dbe8f4); color: var(--c1-ink, #122d47); }
+.axis-row:nth-of-type(1) .axis-col:nth-of-type(2) .formula-chip { background: var(--c2-tint, #f0e6f6); color: var(--c2-ink, #3a1d5e); }
+.axis-row:nth-of-type(1) .axis-col:nth-of-type(3) .formula-chip { background: var(--c3-tint, #e0f2e9); color: var(--c3-ink, #1b4d3e); }
+.axis-row:nth-of-type(1) .axis-col:nth-of-type(4) .formula-chip { background: var(--c4-tint, #fde8d8); color: var(--c4-ink, #6b3410); }
+.axis-row:nth-of-type(2) .formula-chip { background: var(--c1-tint, #dbe8f4); color: var(--c1-ink, #122d47); }
+.arrow-svg path { stroke: var(--c1, #1e4e79); }
+.feedback-svg path { stroke: var(--c1, #1e4e79); }
+.feedback-row { border-top-color: var(--c1, #1e4e79); }
+.title-main { color: var(--c1-ink, #122d47); }
+.title-sub { color: var(--c2-ink, #3a1d5e); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- 标题行 -->
+  <div class="title-row">
+    <span class="title-main">LSTM 单元结构与时序预测网络 · 高速铁路网动态列车开行与车底周转</span>
+    <span class="title-sub">Temporal Prediction Framework</span>
+  </div>
+
+  <!-- 主内容区 -->
+  <div class="main-grid">
+
+    <!-- 第一层：输入门 → 遗忘门 → 候选记忆 → 输出门 -->
+    <div class="axis-row">
+
+      <!-- 输入门 -->
+      <div class="axis-col">
+        <div class="card" data-edit="card">
+          <div class="card-header">
+            <span class="card-badge c1-badge" data-edit="badge">输入门</span>
+            <span>i<sub>t</sub></span>
+          </div>
+          <div class="formula-chip" data-edit="formula">
+            <i>i</i><sub>t</sub> = σ(W<sub>i</sub>[h<sub>t−1</sub>, x<sub>t</sub>] + b<sub>i</sub>)
+          </div>
+          <svg class="micro-svg" data-edit="illustration" viewBox="0 0 140 38" preserveAspectRatio="xMidYMid meet">
+            <!-- 输入门曲线：sigmoid -->
+            <line x1="8" y1="30" x2="132" y2="30" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8"/>
+            <line x1="8" y1="6" x2="8" y2="30" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8"/>
+            <path d="M12,28 Q40,27 55,22 Q70,16 85,12 Q100,9 128,8" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round"/>
+            <circle cx="70" cy="17" r="2.2" fill="var(--c1, #1e4e79)"/>
+            <!-- 实际数据点 -->
+            <circle cx="25" cy="26" r="1.5" fill="var(--ink-muted, #64748b)" opacity="0.5"/>
+            <circle cx="50" cy="20" r="1.5" fill="var(--ink-muted, #64748b)" opacity="0.5"/>
+            <circle cx="90" cy="13" r="1.5" fill="var(--ink-muted, #64748b)" opacity="0.5"/>
+            <circle cx="115" cy="10" r="1.5" fill="var(--ink-muted, #64748b)" opacity="0.5"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- 箭头 -->
+      <div class="arrow-col">
+        <svg class="arrow-svg" viewBox="0 0 24 24">
+          <path d="M4 12 L18 12 M14 7 L19 12 L14 17" stroke="var(--c1, #1e4e79)" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- 遗忘门 -->
+      <div class="axis-col">
+        <div class="card" data-edit="card">
+          <div class="card-header">
+            <span class="card-badge c2-badge" data-edit="badge">遗忘门</span>
+            <span>f<sub>t</sub></span>
+          </div>
+          <div class="formula-chip" data-edit="formula">
+            <i>f</i><sub>t</sub> = σ(W<sub>f</sub>[h<sub>t−1</sub>, x<sub>t</sub>] + b<sub>f</sub>)
+          </div>
+          <svg class="micro-svg" data-edit="illustration" viewBox="0 0 140 38" preserveAspectRatio="xMidYMid meet">
+            <!-- 遗忘门曲线：衰减 -->
+            <line x1="8" y1="30" x2="132" y2="30" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8"/>
+            <line x1="8" y1="6" x2="8" y2="30" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8"/>
+            <path d="M12,8 Q30,9 50,16 Q70,24 90,28 Q110,30 128,30" fill="none" stroke="var(--c2, #6b3fa0)" stroke-width="1.6" stroke-linecap="round"/>
+            <circle cx="65" cy="21" r="2.2" fill="var(--c2, #6b3fa0)"/>
+            <circle cx="30" cy="11" r="1.5" fill="var(--ink-muted, #64748b)" opacity="0.5"/>
+            <circle cx="55" cy="18" r="1.5" fill="var(--ink-muted, #64748b)" opacity="0.5"/>
+            <circle cx="85" cy="27" r="1.5" fill="var(--ink-muted, #64748b)" opacity="0.5"/>
+            <circle cx="110" cy="29" r="1.5" fill="var(--ink-muted, #64748b)" opacity="0.5"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- 箭头 -->
+      <div class="arrow-col">
+        <svg class="arrow-svg" viewBox="0 0 24 24">
+          <path d="M4 12 L18 12 M14 7 L19 12 L14 17" stroke="var(--c1, #1e4e79)" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- 候选记忆 -->
+      <div class="axis-col">
+        <div class="card" data-edit="card">
+          <div class="card-header">
+            <span class="card-badge c3-badge" data-edit="badge">候选记忆</span>
+            <span>g<sub>t</sub></span>
+          </div>
+          <div class="formula-chip" data-edit="formula">
+            <i>g</i><sub>t</sub> = tanh(W<sub>g</sub>[h<sub>t−1</sub>, x<sub>t</sub>] + b<sub>g</sub>)
+          </div>
+          <svg class="micro-svg" data-edit="illustration" viewBox="0 0 140 38" preserveAspectRatio="xMidYMid meet">
+            <!-- 候选记忆曲线：tanh -->
+            <line x1="8" y1="18" x2="132" y2="18" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8" stroke-dasharray="3,2"/>
+            <line x1="8" y1="30" x2="132" y2="30" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8"/>
+            <line x1="8" y1="6" x2="8" y2="30" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8"/>
+            <path d="M12,27 Q35,25 55,18 Q75,10 95,6 Q110,5 128,5" fill="none" stroke="var(--c3, #2a7d5f)" stroke-width="1.6" stroke-linecap="round"/>
+            <circle cx="60" cy="16" r="2.2" fill="var(--c3, #2a7d5f)"/>
+            <circle cx="25" cy="25" r="1.5" fill="var(--ink-muted, #64748b)" opacity="0.5"/>
+            <circle cx="45" cy="21" r="1.5" fill="var(--ink-muted, #64748b)" opacity="0.5"/>
+            <circle cx="80" cy="9" r="1.5" fill="var(--ink-muted, #64748b)" opacity="0.5"/>
+            <circle cx="110" cy="5" r="1.5" fill="var(--ink-muted, #64748b)" opacity="0.5"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- 箭头 -->
+      <div class="arrow-col">
+        <svg class="arrow-svg" viewBox="0 0 24 24">
+          <path d="M4 12 L18 12 M14 7 L19 12 L14 17" stroke="var(--c1, #1e4e79)" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- 输出门 -->
+      <div class="axis-col">
+        <div class="card" data-edit="card">
+          <div class="card-header">
+            <span class="card-badge c4-badge" data-edit="badge">输出门</span>
+            <span>o<sub>t</sub></span>
+          </div>
+          <div class="formula-chip" data-edit="formula">
+            <i>o</i><sub>t</sub> = σ(W<sub>o</sub>[h<sub>t−1</sub>, x<sub>t</sub>] + b<sub>o</sub>)
+          </div>
+          <svg class="micro-svg" data-edit="illustration" viewBox="0 0 140 38" preserveAspectRatio="xMidYMid meet">
+            <!-- 输出门曲线：双峰模拟 -->
+            <line x1="8" y1="30" x2="132" y2="30" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8"/>
+            <line x1="8" y1="6" x2="8" y2="30" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8"/>
+            <path d="M12,28 Q30,22 45,14 Q60,8 75,16 Q90,26 110,28 Q125,29 132,28" fill="none" stroke="var(--c4, #b85c1a)" stroke-width="1.6" stroke-linecap="round"/>
+            <circle cx="60" cy="10" r="2.2" fill="var(--c4, #b85c1a)"/>
+            <circle cx="25" cy="24" r="1.5" fill="var(--ink-muted, #64748b)" opacity="0.5"/>
+            <circle cx="50" cy="14" r="1.5" fill="var(--ink-muted, #64748b)" opacity="0.5"/>
+            <circle cx="85" cy="23" r="1.5" fill="var(--ink-muted, #64748b)" opacity="0.5"/>
+            <circle cx="115" cy="28" r="1.5" fill="var(--ink-muted, #64748b)" opacity="0.5"/>
+          </svg>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- 第二层：记忆更新 + 隐状态输出 -->
+    <div class="axis-row" style="height:140px;">
+
+      <!-- 记忆单元更新 -->
+      <div class="axis-col" style="flex: 1.8 1 0;">
+        <div class="card" data-edit="card">
+          <div class="card-header">
+            <span class="card-badge c1-badge" data-edit="badge">记忆更新</span>
+            <span>c<sub>t</sub> &amp; h<sub>t</sub></span>
+          </div>
+          <div class="formula-chip" data-edit="formula">
+            <i>c</i><sub>t</sub> = <i>f</i><sub>t</sub> ⊙ <i>c</i><sub>t−1</sub> + <i>i</i><sub>t</sub> ⊙ <i>g</i><sub>t</sub> &nbsp;·&nbsp; <i>h</i><sub>t</sub> = <i>o</i><sub>t</sub> ⊙ tanh(<i>c</i><sub>t</sub>)
+          </div>
+          <svg class="micro-svg" data-edit="illustration" viewBox="0 0 240 42" preserveAspectRatio="xMidYMid meet">
+            <!-- 记忆更新示意图：向量条 -->
+            <rect x="10" y="10" width="40" height="10" rx="3" fill="var(--c1-soft, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.8"/>
+            <text x="30" y="18" text-anchor="middle" font-size="7" fill="var(--c1-ink, #122d47)" font-family="'Lexend',sans-serif">f<tspan dy="2">t</tspan></text>
+            <text x="58" y="19" text-anchor="middle" font-size="9" fill="var(--c1-ink, #1e293b)">⊙</text>
+            <rect x="68" y="10" width="40" height="10" rx="3" fill="var(--c2-tint, #f0e6f6)" stroke="var(--c2, #6b3fa0)" stroke-width="0.8"/>
+            <text x="88" y="18" text-anchor="middle" font-size="7" fill="var(--c2, #3a1d5e)" font-family="'Lexend',sans-serif">c<tspan dy="2">t-1</tspan></text>
+            <text x="118" y="19" text-anchor="middle" font-size="9" fill="var(--c1-ink, #1e293b)">+</text>
+            <rect x="130" y="10" width="30" height="10" rx="3" fill="var(--c3-tint, #e0f2e9)" stroke="var(--c3, #2a7d5f)" stroke-width="0.8"/>
+            <text x="145" y="18" text-anchor="middle" font-size="7" fill="var(--c3-ink, #1b4d3e)" font-family="'Lexend',sans-serif">i<tspan dy="2">t</tspan></text>
+            <text x="168" y="19" text-anchor="middle" font-size="9" fill="var(--c1-ink, #1e293b)">⊙</text>
+            <rect x="178" y="10" width="30" height="10" rx="3" fill="var(--c3-tint, #e0f2e9)" stroke="var(--c3, #2a7d5f)" stroke-width="0.8"/>
+            <text x="193" y="18" text-anchor="middle" font-size="7" fill="var(--c3-ink, #1b4d3e)" font-family="'Lexend',sans-serif">g<tspan dy="2">t</tspan></text>
+            <text x="216" y="19" text-anchor="start" font-size="8" fill="var(--ink-muted, #64748b)">→</text>
+            <rect x="226" y="8" width="8" height="14" rx="2" fill="var(--c1, #1e4e79)" opacity="0.8"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- 箭头 -->
+      <div class="arrow-col">
+        <svg class="arrow-svg" viewBox="0 0 24 24">
+          <path d="M4 12 L18 12 M14 7 L19 12 L14 17" stroke="var(--c1, #1e4e79)" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- 时序预测输出 -->
+      <div class="axis-col" style="flex: 1.2 1 0;">
+        <div class="card" data-edit="card">
+          <div class="card-header">
+            <span class="card-badge c4-badge" data-edit="badge">预测输出</span>
+            <span>ŷ<sub>t+1</sub></span>
+          </div>
+          <div class="formula-chip" data-edit="formula">
+            <i>ŷ</i><sub>t+1</sub> = W<sub>y</sub> <i>h</i><sub>t</sub> + b<sub>y</sub>
+          </div>
+          <svg class="micro-svg" data-edit="illustration" viewBox="0 0 140 38" preserveAspectRatio="xMidYMid meet">
+            <!-- 时序预测曲线 -->
+            <line x1="8" y1="30" x2="132" y2="30" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8"/>
+            <line x1="8" y1="6" x2="8" y2="30" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8"/>
+            <!-- 预测后持续趋势 -->
+            <path d="M12,24 Q35,22 55,17 Q75,11 95,8 Q110,7 128,7" fill="none" stroke="var(--c4, #b85c1a)" stroke-width="1.6" stroke-linecap="round"/>
+            <!-- 预测区间带 -->
+            <path d="M95,8 Q110,7 128,7 L128,14 Q110,15 95,12 Z" fill="var(--c4, #b85c1a)" fill-opacity="0.12"/>
+            <circle cx="90" cy="10" r="2.2" fill="var(--c4, #b85c1a)"/>
+            <circle cx="25" cy="23" r="1.5" fill="var(--ink-muted, #64748b)" opacity="0.5"/>
+            <circle cx="50" cy="19" r="1.5" fill="var(--ink-muted, #64748b)" opacity="0.5"/>
+            <circle cx="75" cy="13" r="1.5" fill="var(--ink-muted, #64748b)" opacity="0.5"/>
+            <!-- 预测标记 -->
+            <line x1="90" y1="2" x2="90" y2="35" stroke="var(--c4, #b85c1a)" stroke-width="0.8" stroke-dasharray="2,2"/>
+            <text x="94" y="5" font-size="6" fill="var(--c4, #b85c1a)" font-family="'Lexend',sans-serif">预测起点</text>
+          </svg>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- 底部反馈行 -->
+  <div class="feedback-row">
+    <svg class="feedback-svg" viewBox="0 0 20 20">
+      <path d="M4 10 L16 10 M12 5 L17 10 L12 15" stroke="var(--c1, #1e4e79)" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <span class="feedback-text">
+      误差反向传播：<i>∂L/∂ŷ<sub>t+1</sub></i> → <i>∂L/∂h<sub>t</sub></i> → 更新权重矩阵 <i>W</i> &amp; 偏置 <i>b</i>
+    </span>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>CBAM 注意力结构及主干位置</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1448px;
+    height: 530px;
+    display: grid;
+    /* 列边界：0 11 180 403 421 536 648 666 761 873 903 1058 1088 1194 1293 1385 1437 1448 */
+    grid-template-columns: 11px 169px 223px 18px 115px 112px 18px 95px 112px 30px 155px 30px 106px 99px 92px 52px 11px;
+    /* 行边界：0 9 22 46 50 157 180 191 213 305 343 375 505 518 530 */
+    grid-template-rows: 9px 13px 24px 4px 107px 23px 11px 22px 92px 38px 32px 130px 13px 12px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Times New Roman", "SimSun", serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---------- 左侧三路 ConvLSTM 虚线分组（嵌套网格：卫星缩略图 + 胶囊标签） ---------- */
+  .grp { position: relative; display: grid; }
+  .grp1 { grid-area: 5 / 2 / 7 / 5; grid-template-columns: 38px 96px 35px 223px 18px; grid-template-rows: 16px 94px 20px; }
+  .grp2 { grid-area: 9 / 2 / 11 / 5; grid-template-columns: 39px 96px 34px 223px 19px; grid-template-rows: 17px 94px 19px; }
+  .grp3 { grid-area: 12 / 2 / 13 / 5; grid-template-columns: 40px 94px 35px 223px 18px; grid-template-rows: 18px 93px 19px; }
+  .sat { grid-area: 2 / 2 / 3 / 3; align-self: start; justify-self: start; display: block; }
+  .grp1 .sat { width: 95px; height: 95px; margin-top: 0; }
+  .grp2 .sat { width: 95px; height: 95px; margin-top: 0; }
+  .grp3 .sat { width: 94px; height: 94px; }
+  .pill {
+    grid-area: 2 / 4 / 3 / 5;
+    align-self: center;
+    justify-self: start;
+    width: 223px;
+    height: 90px;
+    border-radius: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .pill .slot {
+    font-family: "Times New Roman", "SimSun", serif;
+    font-size: 17px;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+    line-height: 1;
+    transform: translateY(-1px);
+  }
+  .pill .slot .cjk { font-family: "SimSun", "NSimSun", serif; font-size: 19.5px; }
+  .pill .slot .lat { font-family: "Times New Roman", serif; font-size: 22px; }
+  .p1 { background: var(--c1-tint, #D7DFC7); border: 2px solid var(--c1, #2A9D8F); }
+  .p2 { background: var(--c2-tint, #FEF4D1); border: 2px solid var(--c2, #FDE725); }
+  .p3 { background: var(--c3-tint, #F8D5B9); border: 2px solid var(--c3, #5EC962); }
+
+  /* ---------- 注意力融合绿色框 ---------- */
+  .fusion {
+    grid-area: 4 / 11 / 6 / 12;
+    background: var(--c3, #92D14F);
+    border: 2px solid var(--c3-ink, #1A5F7A);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: "Microsoft YaHei", "SimHei", sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fusion .slot { display: block; font-size: 18.8px; line-height: 25px; white-space: nowrap; transform: translateY(-1.5px); }
+
+  
+  svg.blk { display: block; overflow: visible; }
+  .cuboid { grid-area: 3 / 8 / 7 / 9; width: 95px; height: 158px; }
+  .cyanA  { grid-area: 3 / 14 / 7 / 15; width: 99px; height: 158px; }
+  .slabB  { grid-area: 3 / 16 / 7 / 17; width: 52px; height: 158px; }
+
+  /* ---------- CBAM 标题 ---------- */
+  .cbam-title {
+    grid-area: 9 / 11 / 10 / 12;
+    align-self: start;
+    justify-self: start;
+    white-space: nowrap;
+    font-family: "Times New Roman", "SimSun", serif;
+    font-weight: 700;
+    font-size: 27px;
+    line-height: 1;
+    color: var(--c4-ink, #1e293b);
+    transform: translate(5.5px, 25px);
+  }
+  .cbam-title .slot { display: inline; }
+
+  /* ---------- CBAM 模块区（嵌套边界网格 912 x 225，局部坐标 = 全局 - (536,305)） ---------- */
+  .cbam {
+    grid-area: 10 / 6 / 15 / 18;
+    position: relative;
+    display: grid;
+    grid-template-columns: 22px 39px 51px 83px 22px 78px 16px 78px 26px 80px 46px 28px 76px 45px 33px 27px 84px 28px 23px 27px;
+    grid-template-rows: 28px 17px 22px 28px 20px 30px 20px 18px 30px 12px;
+  }
+  .cbam .blk { position: relative; z-index: 1; }
+  .cb-grayin  { grid-area: 3 / 2 / 8 / 3;   width: 39px; height: 120px; }
+  .cb-blue1   { grid-area: 2 / 4 / 4 / 5;   width: 83px; height: 39px; }
+  .cb-yel1    { grid-area: 7 / 4 / 9 / 5;   width: 83px; height: 38px; }
+  .cb-dense1  { grid-area: 4 / 6 / 7 / 7;   width: 78px; height: 78px; }
+  .cb-dense2  { grid-area: 4 / 6 / 7 / 8;   width: 94px; height: 78px; }
+  .cb-dense3  { grid-area: 4 / 7 / 7 / 9;   width: 94px; height: 78px; }
+  .cb-blue2   { grid-area: 2 / 9 / 4 / 11;  width: 106px; height: 39px; }
+  .cb-yel2    { grid-area: 7 / 9 / 9 / 11;  width: 106px; height: 38px; }
+  .cb-cyan1   { grid-area: 3 / 12 / 8 / 13; width: 28px; height: 120px; }
+  .cb-conv    { grid-area: 3 / 14 / 8 / 15; width: 45px; height: 120px; }
+  .cb-gray2   { grid-area: 3 / 16 / 8 / 17; width: 27px; height: 120px; }
+  .cb-cyan3   { grid-area: 3 / 18 / 8 / 19; width: 28px; height: 120px; }
+
+  /* CBAM 内部文字标签 */
+  .cb-lbl {
+    align-self: start;
+    justify-self: start;
+    white-space: nowrap;
+    line-height: 1;
+    font-family: "SimSun", "NSimSun", serif;
+    font-size: 21px;
+    color: var(--c4-ink, #1e293b);
+  }
+  .cb-lbl .slot { display: inline; }
+  .cb-lbl.serif { font-family: "Times New Roman", serif; }
+  .cb-mp1  { grid-area: 3 / 4 / 5 / 6;  transform: translate(-5px, 19px); }
+  .cb-ap1  { grid-area: 7 / 4 / 10 / 6; transform: translate(0px, 37px); }
+  .cb-mp2  { grid-area: 3 / 9 / 5 / 11; transform: translate(23px, 16px); }
+  .cb-ap2  { grid-area: 7 / 9 / 10 / 11; transform: translate(25px, 37px); }
+  .cb-dense { grid-area: 6 / 7 / 8 / 9; transform: translate(10.5px, 27px); font-size: 21.5px; }
+  .cb-sig1 { grid-area: 4 / 13 / 5 / 14; transform: translate(6px, 4.2px); font-size: 19.5px; }
+  .cb-sig2 { grid-area: 4 / 17 / 5 / 18; transform: translate(12px, 6.2px); font-size: 19.5px; }
+  .cb-conv2d { grid-area: 8 / 14 / 10 / 17; transform: translate(34px, 1.5px); font-size: 19px; }
+
+  /* CBAM 内部细线/箭头/卷积核示意层 */
+  .cbam-wires { position: absolute; left: 0; top: 0; width: 912px; height: 225px; pointer-events: none; z-index: 2; overflow: visible; }
+
+  /* 全画布 SVG 线层：虚线分组框、绿色虚线框/引线、紫色虚线箭头 */
+  .wires { position: absolute; left: 0; top: 0; width: 1448px; height: 530px; pointer-events: none; z-index: 3; }
+
+  /* semantic palette bindings */
+  .grp1 .pill { background: var(--c1-tint, #D7DFC7); border-color: var(--c1, #2A9D8F); }
+.grp2 .pill { background: var(--c2-tint, #FEF4D1); border-color: var(--c2, #FDE725); }
+.grp3 .pill { background: var(--c3-tint, #F8D5B9); border-color: var(--c3, #5EC962); }
+.grp1 .pill .slot { color: var(--c1-ink, #1A5F7A); }
+.grp2 .pill .slot { color: var(--c2-ink, #1e293b); }
+.grp3 .pill .slot { color: var(--c3-ink, #1A5F7A); }
+.fusion { background: var(--c3, #92D14F); border-color: var(--c3-ink, #1A5F7A); color: var(--ink-primary, #1e293b); }
+.cbam-title { color: var(--c4-ink, #1e293b); }
+.cb-lbl { color: var(--c4-ink, #1e293b); }
+.cb-mp1, .cb-mp2 { color: var(--c4-ink, #1e293b); }
+.cb-ap1, .cb-ap2 { color: var(--c2-ink, #1e293b); }
+.cb-dense { color: var(--c4-ink, #1e293b); }
+.cb-sig1, .cb-sig2 { color: var(--c1-ink, #1A5F7A); }
+.cb-conv2d { color: var(--c4-ink, #1e293b); }
+.cbam-wires path, .cbam-wires line, .cbam-wires polyline { stroke: var(--c4, #6887CC); }
+.cbam-wires polygon { fill: var(--c4, #6887CC); }
+.wires path, .wires line, .wires polyline { stroke: var(--c4, #6887CC); }
+.wires polygon { fill: var(--c4, #6887CC); }
+.wires rect { stroke: var(--c4, #6887CC); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00208" data-source-fig="fig_00208" data-width="1448" data-height="530" data-category="flowchart">
+  <!-- ===== 左侧三路 ConvLSTM ===== -->
+  <div class="grp grp1">
+    <svg data-edit="illustration" class="sat" viewBox="0 0 95 95" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <clipPath id="satclip1"><rect x="0" y="0" width="95" height="95"/></clipPath>
+        <filter id="satblur1" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+        <filter id="satblur1s" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="0.8"/></filter>
+      </defs>
+      <g clip-path="url(#satclip1)">
+        <rect width="95" height="95" fill="var(--c6-ink, #440053)"/>
+        <g filter="url(#satblur1)">
+          <ellipse cx="13" cy="22" rx="13" ry="11" fill="var(--c2, #DCE319)"/>
+          <ellipse cx="27" cy="13" rx="14" ry="8" fill="var(--c3, #7AD151)"/>
+          <ellipse cx="48" cy="8" rx="17" ry="6" fill="var(--c3, #5EC962)"/>
+          <ellipse cx="66" cy="11" rx="15" ry="6" fill="var(--c1, #2A9D8F)"/>
+          <ellipse cx="82" cy="16" rx="9" ry="5" fill="var(--c1, #26828E)"/>
+          <ellipse cx="7" cy="32" rx="7" ry="8" fill="var(--c2, #FDE725)"/>
+          <ellipse cx="6" cy="44" rx="5" ry="9" fill="var(--c3, #5EC962)"/>
+          <ellipse cx="5" cy="57" rx="4" ry="7" fill="var(--c1, #21918C)"/>
+          <ellipse cx="49" cy="23" rx="11" ry="3" fill="var(--c1, #31688E)"/>
+          <ellipse cx="60" cy="27" rx="6" ry="2.5" fill="var(--c1, #2A9D8F)"/>
+          <ellipse cx="22" cy="34" rx="6" ry="3" fill="var(--c1, #2A9D8F)"/>
+        </g>
+        <g filter="url(#satblur1s)">
+          <circle cx="36" cy="40" r="2" fill="var(--c1, #2C728E)"/>
+          <circle cx="14" cy="85" r="2.2" fill="var(--c1, #2C728E)"/>
+          <circle cx="80" cy="31" r="2" fill="var(--c1, #2A9D8F)"/>
+          <circle cx="9" cy="46" r="2" fill="var(--c2, #FDE725)"/>
+        </g>
+      </g>
+    </svg>
+    <div class="pill p1" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false"><span class="cjk">多层</span><span class="lat">ConvLSTM_1</span></span></div>
+  </div>
+
+  <div class="grp grp2">
+    <svg data-edit="illustration" class="sat" viewBox="0 0 95 95" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <clipPath id="satclip2"><rect x="0" y="0" width="95" height="95"/></clipPath>
+        <filter id="satblur2" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.4"/></filter>
+      </defs>
+      <g clip-path="url(#satclip2)">
+        <rect width="95" height="95" fill="var(--c1, #208C8E)"/>
+        <g filter="url(#satblur2)">
+          <ellipse cx="8" cy="10" rx="6" ry="5" fill="var(--c3, #5EC962)"/>
+          <ellipse cx="20" cy="7" rx="6" ry="3" fill="var(--c3, #7AD151)"/>
+          <ellipse cx="34" cy="6" rx="6" ry="3" fill="var(--c3, #4FBB69)"/>
+          <ellipse cx="48" cy="8" rx="8" ry="3" fill="var(--c1, #3A9F78)"/>
+          <ellipse cx="62" cy="13" rx="8" ry="3.5" fill="var(--c3, #52C268)"/>
+          <ellipse cx="74" cy="10" rx="6" ry="3" fill="var(--c1, #2A9D8F)"/>
+          <ellipse cx="30" cy="15" rx="8" ry="3" fill="var(--c1, #3FAE74)"/>
+          <ellipse cx="14" cy="22" rx="6" ry="5" fill="var(--c3, #7AD151)"/>
+          <ellipse cx="6" cy="34" rx="4" ry="7" fill="var(--c3, #5EC962)"/>
+          <ellipse cx="4" cy="48" rx="3.5" ry="6" fill="var(--c1, #1F6D8C)"/>
+          <ellipse cx="6" cy="62" rx="3" ry="7" fill="var(--c1, #2B7A8A)"/>
+          <ellipse cx="10" cy="40" rx="3" ry="4" fill="var(--c1, #2A9D8F)"/>
+          <ellipse cx="26" cy="26" rx="5" ry="3" fill="var(--c1, #2A9D8F)"/>
+          <ellipse cx="40" cy="21" rx="4" ry="2.5" fill="var(--c1, #3A9F78)"/>
+          <circle cx="55" cy="20" r="3" fill="var(--c2, #FDE725)"/>
+          <circle cx="12" cy="7" r="2.6" fill="var(--c2, #FDE725)"/>
+          <circle cx="61" cy="43" r="2.4" fill="var(--c2, #A5E34C)"/>
+          <circle cx="18" cy="30" r="2" fill="var(--c1-ink, #1A5F7A)"/>
+          <circle cx="28" cy="12" r="2" fill="var(--c1-ink, #1A5F7A)"/>
+          <circle cx="46" cy="14" r="2" fill="var(--c1-ink, #1A5F7A)"/>
+          <circle cx="5" cy="70" r="2" fill="var(--c1-ink, #1A5F7A)"/>
+        </g>
+      </g>
+    </svg>
+    <div class="pill p2" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false"><span class="cjk">多层</span><span class="lat">ConvLSTM_2</span></span></div>
+  </div>
+
+  <div class="grp grp3">
+    <svg data-edit="illustration" class="sat" viewBox="0 0 95 95" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <clipPath id="satclip3"><rect x="0" y="0" width="95" height="95"/></clipPath>
+        <filter id="satblur3" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.8"/></filter>
+      </defs>
+      <g clip-path="url(#satclip3)">
+        <rect width="95" height="95" fill="var(--c1, #208C8E)"/>
+        <g filter="url(#satblur3)">
+          <ellipse cx="12" cy="28" rx="10" ry="8" fill="var(--c3, #8FD94C)"/>
+          <ellipse cx="22" cy="16" rx="11" ry="6" fill="var(--c3, #6CCD5C)"/>
+          <ellipse cx="38" cy="9" rx="11" ry="5" fill="var(--c3, #7AD151)"/>
+          <ellipse cx="52" cy="12" rx="10" ry="5" fill="var(--c3, #5EC962)"/>
+          <ellipse cx="64" cy="8" rx="8" ry="4" fill="var(--c3, #4FBB69)"/>
+          <ellipse cx="78" cy="10" rx="10" ry="5" fill="var(--c3, #8FD94C)"/>
+          <ellipse cx="88" cy="18" rx="6" ry="5" fill="var(--c1, #3A9F78)"/>
+          <ellipse cx="10" cy="10" rx="6" ry="4" fill="var(--c1, #2A9D8F)"/>
+          <ellipse cx="34" cy="20" rx="9" ry="4" fill="var(--c1, #2A9D8F)"/>
+          <ellipse cx="50" cy="22" rx="8" ry="4" fill="var(--c1, #3A9F78)"/>
+          <ellipse cx="68" cy="20" rx="6" ry="4" fill="var(--c1, #2A9D8F)"/>
+          <ellipse cx="6" cy="40" rx="4" ry="8" fill="var(--c3, #5EC962)"/>
+          <ellipse cx="5" cy="56" rx="3.5" ry="8" fill="var(--c1, #2A9D8F)"/>
+          <ellipse cx="7" cy="70" rx="3.5" ry="6" fill="var(--c3, #7AD151)"/>
+          <ellipse cx="14" cy="13" rx="4" ry="3" fill="var(--c2, #FDE725)"/>
+          <ellipse cx="40" cy="11" rx="4" ry="3" fill="var(--c2, #FDE725)"/>
+          <ellipse cx="82" cy="12" rx="3" ry="2.5" fill="var(--c2, #FDE725)"/>
+          <ellipse cx="18" cy="36" rx="3" ry="4" fill="var(--c1-ink, #1A5F7A)"/>
+          <circle cx="60" cy="53" r="2" fill="var(--c1, #1F6D8C)"/>
+        </g>
+      </g>
+    </svg>
+    <div class="pill p3" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false"><span class="cjk">多层</span><span class="lat">ConvLSTM_3</span></span></div>
+  </div>
+
+  <!-- ===== 融合绿色框 ===== -->
+  <div class="fusion" data-slot="s04">
+    <span class="slot" spellcheck="false"><span class="ln">空间与通道</span><br><span class="ln">注意力融合</span></span>
+  </div>
+
+  <!-- ===== 中间拼接特征块 3D（x 666..761, y 22..181） ===== -->
+  <svg data-edit="illustration" class="blk cuboid" viewBox="666 22 95 158" xmlns="http://www.w3.org/2000/svg">
+    <g stroke="var(--c4, #6887CC)" stroke-width="1.6" stroke-linejoin="round">
+      <polygon points="666,50 692,22 714,22 688,50" fill="var(--c3-soft, #E1EDD5)"/>
+      <polygon points="688,50 714,22 736,22 710,50" fill="var(--c2-soft, #FEF0C9)"/>
+      <polygon points="710,50 736,22 759,22 733,50" fill="var(--c5-soft, #F8D6CA)"/>
+      <rect x="666" y="50" width="22" height="131" fill="var(--c3-tint, #C5E0B3)"/>
+      <rect x="688" y="50" width="22" height="131" fill="var(--c2-tint, #FFE59A)"/>
+      <rect x="710" y="50" width="23" height="131" fill="var(--c5-tint, #F3B59E)"/>
+      <polygon points="733,50 761,22 761,153 733,181" fill="var(--c5, #F08E71)"/>
+    </g>
+  </svg>
+
+  <!-- ===== 右侧青色特征块 A（x 1194..1293, y 22..184） ===== -->
+  <svg data-edit="illustration" class="blk cyanA" viewBox="1194 22 99 158" xmlns="http://www.w3.org/2000/svg">
+    <g stroke="var(--c1-ink, #1C3A3F)" stroke-width="1.7" stroke-linejoin="round">
+      <polygon points="1194,60 1232,22 1293,22 1256,60" fill="var(--c1-tint, #B7FFFE)"/>
+      <rect x="1194" y="60" width="62" height="124" fill="var(--c1-tint, #7EFEFF)"/>
+      <polygon points="1256,60 1293,22 1293,146 1256,184" fill="var(--c1, #48FEFF)"/>
+    </g>
+  </svg>
+
+  <!-- ===== 最右青色薄片 B（x 1385..1437, y 24..184） ===== -->
+  <svg data-edit="illustration" class="blk slabB" viewBox="1385 22 52 158" xmlns="http://www.w3.org/2000/svg">
+    <g stroke="var(--c1-ink, #1C3A3F)" stroke-width="1.7" stroke-linejoin="round">
+      <polygon points="1385,61 1422,24 1437,24 1398,61" fill="var(--c1-tint, #B7FFFE)"/>
+      <rect x="1385" y="61" width="13" height="123" fill="var(--c1-tint, #7EFEFF)"/>
+      <polygon points="1398,61 1437,24 1437,146 1398,184" fill="var(--c1, #48FEFF)"/>
+    </g>
+  </svg>
+
+  <!-- ===== CBAM 标题 ===== -->
+  <div class="cbam-title" data-slot="s05"><span class="slot" spellcheck="false">CBAM 模块</span></div>
+
+  <!-- ===== CBAM 模块细部（嵌套网格 + 局部 SVG） ===== -->
+  <div class="cbam">
+    <!-- 灰色输入特征体 -->
+    <svg data-edit="illustration" class="blk cb-grayin" viewBox="558 350 39 120" xmlns="http://www.w3.org/2000/svg">
+      <g stroke="var(--c4, #6887CC)" stroke-width="2.6" stroke-linejoin="round">
+        <polygon points="561,350 574,348 595,364 578,366" fill="var(--c4-tint, #C3CEED)"/>
+        <polygon points="561,350 578,366 578,466 561,451" fill="var(--c4, #6887CC)"/>
+        <polygon points="578,366 595,364 595,466 578,466" fill="var(--c4-soft, #90AADC)"/>
+      </g>
+    </svg>
+    <!-- 最大池化蓝条 1 -->
+    <svg data-edit="illustration" class="blk cb-blue1" viewBox="648 333 83 39" xmlns="http://www.w3.org/2000/svg">
+      <g stroke="var(--c4, #6887CC)" stroke-width="2.6" stroke-linejoin="round">
+        <polygon points="642,336 649,339 649,360 642,356" fill="var(--c4, #6887CC)"/>
+        <polygon points="649,338 654,333 731,333 727,338" fill="var(--c4-tint, #C3CEED)"/>
+        <polygon points="649,339 727,339 727,360 649,360" fill="var(--c4, #90AADC)"/>
+        <polygon points="727,339 731,333 731,354 727,360" fill="var(--c4, #6887CC)"/>
+      </g>
+    </svg>
+    <!-- 平均池化黄条 1 -->
+    <svg data-edit="illustration" class="blk cb-yel1" viewBox="648 450 83 38" xmlns="http://www.w3.org/2000/svg">
+      <g stroke="var(--c4, #6887CC)" stroke-width="2.6" stroke-linejoin="round">
+        <polygon points="642,456 649,459 649,481 642,478" fill="var(--c2, #C9CA07)"/>
+        <polygon points="649,459 654,453 731,453 727,459" fill="var(--c2, #FFFD64)"/>
+        <polygon points="649,459 727,459 727,481 649,481" fill="var(--c2, #FFFF01)"/>
+        <polygon points="727,459 731,453 731,475 727,481" fill="var(--c2, #C9CA07)"/>
+      </g>
+    </svg>
+    <!-- Dense 三根斜条 -->
+    <svg data-edit="illustration" class="blk cb-dense1" viewBox="753 372 78 78" xmlns="http://www.w3.org/2000/svg">
+      <g stroke="var(--c4, #6887CC)" stroke-width="2.6" stroke-linejoin="round">
+        <polygon points="753,369 813,425 811,443 753,384" fill="var(--c2, #F0904F)"/>
+        <polygon points="753,369 771,366 831,424 813,425" fill="var(--c2-tint, #FBD1B8)"/>
+        <polygon points="813,425 831,424 831,443 811,443" fill="var(--c2-tint, #F4B184)"/>
+      </g>
+    </svg>
+    <svg data-edit="illustration" class="blk cb-dense2" viewBox="753 372 94 78" xmlns="http://www.w3.org/2000/svg">
+      <g stroke="var(--c4, #6887CC)" stroke-width="2.6" stroke-linejoin="round">
+        <polygon points="812,380 845,411 845,430 812,396" fill="var(--c2, #F0904F)"/>
+        <polygon points="812,380 834,378 866,410 845,411" fill="var(--c2-tint, #FBD1B8)"/>
+        <polygon points="845,411 866,410 866,429 845,430" fill="var(--c2-tint, #F4B184)"/>
+      </g>
+    </svg>
+    <svg data-edit="illustration" class="blk cb-dense3" viewBox="831 372 94 78" xmlns="http://www.w3.org/2000/svg">
+      <g stroke="var(--c4, #6887CC)" stroke-width="2.6" stroke-linejoin="round">
+        <polygon points="847,366 905,424 905,443 847,385" fill="var(--c2, #F0904F)"/>
+        <polygon points="847,366 867,365 925,423 905,424" fill="var(--c2-tint, #FBD1B8)"/>
+        <polygon points="905,424 925,423 925,442 905,443" fill="var(--c2-tint, #F4B184)"/>
+      </g>
+    </svg>
+    <!-- 最大池化蓝条 2（=蓝条 1 右移 305） -->
+    <svg data-edit="illustration" class="blk cb-blue2" viewBox="925 333 106 39" xmlns="http://www.w3.org/2000/svg">
+      <g stroke="var(--c4, #6887CC)" stroke-width="2.6" stroke-linejoin="round" transform="translate(305,0)">
+        <polygon points="642,336 649,339 649,360 642,356" fill="var(--c4, #6887CC)"/>
+        <polygon points="649,338 654,333 731,333 727,338" fill="var(--c4-tint, #C3CEED)"/>
+        <polygon points="649,339 727,339 727,360 649,360" fill="var(--c4, #90AADC)"/>
+        <polygon points="727,339 731,333 731,354 727,360" fill="var(--c4, #6887CC)"/>
+      </g>
+    </svg>
+    <!-- 平均池化黄条 2 -->
+    <svg data-edit="illustration" class="blk cb-yel2" viewBox="925 450 106 38" xmlns="http://www.w3.org/2000/svg">
+      <g stroke="var(--c4, #6887CC)" stroke-width="2.6" stroke-linejoin="round" transform="translate(305,0)">
+        <polygon points="642,456 649,459 649,481 642,478" fill="var(--c2, #C9CA07)"/>
+        <polygon points="649,459 654,453 731,453 727,459" fill="var(--c2, #FFFD64)"/>
+        <polygon points="649,459 727,459 727,481 649,481" fill="var(--c2, #FFFF01)"/>
+        <polygon points="727,459 731,453 731,475 727,481" fill="var(--c2, #C9CA07)"/>
+      </g>
+    </svg>
+    <!-- 青色薄片 1 -->
+    <svg data-edit="illustration" class="blk cb-cyan1" viewBox="1077 350 28 120" xmlns="http://www.w3.org/2000/svg">
+      <g stroke="var(--c4, #6887CC)" stroke-width="2.8" stroke-linejoin="round">
+        <polygon points="1078,352 1090,350 1104,366 1092,367" fill="var(--c1-tint, #B7FFFE)"/>
+        <polygon points="1078,352 1092,367 1092,470 1078,455" fill="var(--c1, #48FEFF)"/>
+        <polygon points="1092,367 1104,366 1104,470 1092,470" fill="var(--c1-tint, #7EFEFF)"/>
+      </g>
+    </svg>
+    <!-- Conv2D：蓝板 + 黄条 -->
+    <svg data-edit="illustration" class="blk cb-conv" viewBox="1181 350 45 120" xmlns="http://www.w3.org/2000/svg">
+      <g stroke="var(--c4, #6887CC)" stroke-width="2.8" stroke-linejoin="round">
+        <polygon points="1181,358 1192,351 1212,366 1196,369" fill="var(--c4-tint, #C2D0EB)"/>
+        <polygon points="1181,358 1196,369 1196,467 1181,455" fill="var(--c4, #6A8BCE)"/>
+        <polygon points="1196,369 1212,366 1212,465 1196,467" fill="var(--c4, #90AADB)"/>
+        <polygon points="1205,354 1212,351 1228,366 1218,369" fill="var(--c2, #FFFF66)"/>
+        <polygon points="1218,369 1228,366 1228,465 1218,467" fill="var(--c2, #FFFD05)"/>
+      </g>
+    </svg>
+    <!-- 灰色薄片 2 -->
+    <svg data-edit="illustration" class="blk cb-gray2" viewBox="1259 350 27 120" xmlns="http://www.w3.org/2000/svg">
+      <g stroke="var(--c4, #6887CC)" stroke-width="2.6" stroke-linejoin="round">
+        <polygon points="1259,355 1272,351 1286,366 1274,368" fill="var(--c4-tint, #C3CEED)"/>
+        <polygon points="1259,355 1274,368 1274,469 1259,456" fill="var(--c4, #6887CC)"/>
+        <polygon points="1274,368 1286,366 1286,469 1274,469" fill="var(--c4-soft, #90AADC)"/>
+      </g>
+    </svg>
+    <!-- 输出青色薄片 3 -->
+    <svg data-edit="illustration" class="blk cb-cyan3" viewBox="1370 350 28 120" xmlns="http://www.w3.org/2000/svg">
+      <g stroke="var(--c4, #6887CC)" stroke-width="2.8" stroke-linejoin="round">
+        <polygon points="1370,352 1383,350 1398,366 1385,367" fill="var(--c1-tint, #B7FFFE)"/>
+        <polygon points="1370,352 1385,367 1385,470 1370,455" fill="var(--c1, #48FEFF)"/>
+        <polygon points="1385,367 1398,366 1398,470 1385,470" fill="var(--c1-tint, #7EFEFF)"/>
+      </g>
+    </svg>
+
+    <!-- CBAM 内部文字 -->
+    <div class="cb-lbl cb-mp1" data-slot="s06"><span class="slot" spellcheck="false">最大池化</span></div>
+    <div class="cb-lbl cb-ap1" data-slot="s07"><span class="slot" spellcheck="false">平均池化</span></div>
+    <div class="cb-lbl cb-mp2" data-slot="s08"><span class="slot" spellcheck="false">最大池化</span></div>
+    <div class="cb-lbl cb-ap2" data-slot="s09"><span class="slot" spellcheck="false">平均池化</span></div>
+    <div class="cb-lbl serif cb-dense" data-slot="s10"><span class="slot" spellcheck="false">Dense</span></div>
+    <div class="cb-lbl serif cb-sig1" data-slot="s11"><span class="slot" spellcheck="false">Sigmoid</span></div>
+    <div class="cb-lbl serif cb-sig2" data-slot="s12"><span class="slot" spellcheck="false">Sigmoid</span></div>
+    <div class="cb-lbl serif cb-conv2d" data-slot="s13"><span class="slot" spellcheck="false">Conv2D</span></div>
+
+    <!-- CBAM 内部连线、卷积核虚线、Sigmoid 圆 -->
+    <svg data-edit="illustration" class="cbam-wires" viewBox="0 0 912 225" xmlns="http://www.w3.org/2000/svg">
+      <g fill="none" stroke="var(--c4, #4472C4)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <!-- 灰色输入 → 最大/平均池化 -->
+        <path d="M60 91 L102 47"/>
+        <path d="M60 113 L104 155"/>
+        <!-- 池化 → Dense → 池化 -->
+        <path d="M194 46 L218 69"/>
+        <path d="M236 62 L277 85"/>
+        <path d="M298 73 L312 72"/>
+        <path d="M323 62 L409 39"/>
+        <path d="M194 163 L276 128"/>
+        <path d="M295 127 L309 116"/>
+        <path d="M330 116 L357 125"/>
+        <path d="M389 130 L410 157"/>
+        <!-- 池化2 → 青色薄片1 -->
+        <path d="M496 47 L530 84"/>
+        <path d="M498 164 L542 128"/>
+        <!-- 青色薄片1 → Conv2D -->
+        <path d="M569 105 H626"/>
+        <!-- 灰片 → Sigmoid2 → 输出青片 -->
+        <path d="M750 103 H769"/>
+        <path d="M802 103 H822"/>
+      </g>
+      <g fill="var(--c4, #4472C4)" stroke="none">
+        <polygon points="110,35 105,53 92,42"/>
+        <polygon points="110,161 91,155 103,143"/>
+        <polygon points="542,97 524,90 537,79"/>
+        <polygon points="556,116 548,133 537,120"/>
+        <polygon points="643,105 625,96 625,114"/>
+        <polygon points="781,103 769,94 769,112"/>
+        <polygon points="834,103 820,94 820,112"/>
+      </g>
+      <!-- 卷积核示意：蓝色虚线 + 红色虚线框 -->
+      <g fill="none" stroke="var(--c4, #6D8FD2)" stroke-width="2" stroke-dasharray="9 6">
+        <path d="M687 85 L732 90"/>
+        <path d="M687 91 L733 93"/>
+        <path d="M687 104 L733 104"/>
+        <path d="M687 110 L732 107"/>
+      </g>
+      <g fill="none" stroke="var(--c5, #D13B3B)" stroke-width="1.9" stroke-dasharray="3.5 2.2">
+        <rect x="680" y="86" width="7" height="24"/>
+        <rect x="731" y="89" width="7" height="19"/>
+        <rect x="735" y="92" width="11" height="15"/>
+      </g>
+      <!-- Sigmoid 1 圆 -->
+      <circle cx="605" cy="105.5" r="8.8" fill="var(--c4-tint, #C3CEED)" stroke="var(--c4, #6887CC)" stroke-width="2.4"/>
+      <path d="M600.5 106.5 C602 103.4 603.5 103.4 605 105.5 C606.5 107.6 608 107.6 609.5 104.5" fill="none" stroke="var(--c4, #6887CC)" stroke-width="2.3" stroke-linecap="round"/>
+      <!-- Sigmoid 2 圆 -->
+      <circle cx="790.5" cy="102.5" r="10.2" fill="var(--c4-tint, #C3CEED)" stroke="var(--c4, #6887CC)" stroke-width="2.5"/>
+      <path d="M785.5 103.5 C787.2 100.3 788.8 100.3 790.5 102.5 C792.2 104.7 793.8 104.7 795.5 101.5" fill="none" stroke="var(--c4, #6887CC)" stroke-width="2.4" stroke-linecap="round"/>
+    </svg>
+  </div>
+
+  <!-- ===== 全画布 SVG 线层（在原图坐标上） ===== -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1448 530" xmlns="http://www.w3.org/2000/svg">
+    <!-- 左侧三个虚线圆角分组框 -->
+    <g fill="none" stroke-width="2.6" stroke-dasharray="16 7.5">
+      <rect x="11.5" y="50" width="409" height="129" rx="40" stroke="var(--c2, #7A9345)"/>
+      <rect x="11.5" y="213" width="409" height="129" rx="40" stroke="var(--c2, #C09C1F)"/>
+      <rect x="11.5" y="375" width="409" height="129" rx="40" stroke="var(--c5, #B24A19)"/>
+    </g>
+
+    <!-- 绿色虚线：融合框外框（上圆角 26，下圆角 16）+ 引线 + CBAM 大框 -->
+    <g fill="none" stroke="var(--c3, #558033)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 900 10.5 H 1061 A 26 26 0 0 1 1087.5 36.5 V 174.5 A 16 16 0 0 1 1071.5 190.5 H 890 A 16 16 0 0 1 874 174.5 V 36.5 A 26 26 0 0 1 900 10.5 Z" stroke-dasharray="35 20" stroke-linecap="butt"/>
+      <path d="M 876 184 L 573 306" stroke-dasharray="15 11"/>
+      <path d="M 1083 184 L 1388 306" stroke-dasharray="15 11"/>
+      <rect x="536.5" y="305.5" width="884" height="212" rx="38" stroke-dasharray="17 11.5" stroke-linecap="butt"/>
+    </g>
+
+    <!-- 紫色虚线箭头（粗虚线，圆头） -->
+    <g fill="none" stroke="var(--c6, #C496BE)" stroke-width="5" stroke-linecap="round" stroke-dasharray="11 17">
+      <path d="M 421 116.5 H 642"/>
+      <path d="M 421 274.5 L 646 124"/>
+      <path d="M 421 440 L 648 139"/>
+      <path d="M 762 116.5 H 846"/>
+      <path d="M 1090 112.5 H 1168"/>
+      <path d="M 1277 111 H 1362"/>
+    </g>
+    <g fill="var(--c6, #C496BE)" stroke="none">
+      <!-- 三箭头汇聚至拼接特征块左侧 -->
+      <polygon points="659,117.5 638,103.5 641,130"/>
+      <polygon points="658,119 649,139 635,122"/>
+      <polygon points="659,126 655,148 637,134"/>
+      <!-- 拼接特征块 → 融合框 -->
+      <polygon points="868,116.5 850,105 851,128"/>
+      <!-- 融合框 → 青色特征块 A -->
+      <polygon points="1194,112.5 1171,102 1171,123"/>
+      <!-- 青色特征块 A → 薄片 B -->
+      <polygon points="1384,111 1367,101 1367,121"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

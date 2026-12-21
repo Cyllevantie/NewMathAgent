@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EWM + TOPSIS 两阶段流程图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    position: relative;
+    width: 2750px;
+    height: 1399px;
+    display: grid;
+    grid-template-columns:
+      12px 71px 2px 438px 4px 100px 5px 435px 5px 102px 440px 105px 440px 1px 106px 2px 438px 4px 26px 14px;
+    grid-template-rows:
+      98px 38px 45px 84px 281px 95px 52px 52px 62px 32.5px 6.5px 269px 7.5px 82.5px 37px 38px 119px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+    color: var(--ink-primary, #1e293b);
+    overflow: hidden;
+  }
+
+  /* Panels */
+  .panel { z-index: 1; }
+  .p-top { grid-area: 4 / 2 / 7 / 20; background: var(--c1-soft, #CAE8F2); }
+  .p-bot { grid-area: 9 / 2 / 15 / 20; background: var(--c2-soft, #FEFBBA); }
+
+  /* Nodes (boxes placed by grid-area) */
+  .node {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: 5px solid var(--c1, #72AACF);
+    border-radius: 0;
+    box-shadow: 0 0 2px 0 rgba(51, 51, 51, 0.6), inset 0 0 2px 0 rgba(51, 51, 51, 0.35);
+    text-align: center;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 46px;
+    line-height: 54px;
+    padding: 0 8px;
+    white-space: nowrap;
+  }
+  .node .slot { display: block; }
+  .node .ln { display: block; }
+  .node .ln.tr { padding-right: 12px; }
+  .b1 .slot { transform: translateY(-1px); }
+  .b2 .slot { transform: translateY(-3px); }
+  .b3 .slot { transform: translateY(-2.5px); line-height: 55px; }
+  .b3 .ln { line-height: 55px; }
+  .b4 .slot { transform: translateY(-2.5px); }
+  .b5 .slot { transform: translateY(-3px); }
+  .o1 .slot, .o2 .slot { transform: translateY(-2px); }
+  .o3 .slot, .o4 .slot { transform: translateY(-1.5px); }
+  .o5 .slot { transform: translateY(-2px); }
+  .blue   { background: var(--c1, #72AACF); }
+  .orange { background: var(--c2, #FDBA6D); border-width: 6px 5px; }
+
+  .b1 { grid-area: 5 / 3 / 6 / 5; }
+  .b2 { grid-area: 5 / 7 / 6 / 9; }
+  .b3 { grid-area: 5 / 11 / 6 / 12; }
+  .b4 { grid-area: 5 / 13 / 6 / 14; }
+  .b5 { grid-area: 5 / 16 / 6 / 18; }
+
+  .o1 { grid-area: 11 / 4 / 14 / 6; }
+  .o2 { grid-area: 11 / 8 / 14 / 10; }
+  .o3 { grid-area: 11 / 11 / 14 / 12; }
+  .o4 { grid-area: 12 / 13 / 13 / 15; }
+  .o5 { grid-area: 11 / 17 / 14 / 19; }
+
+  /* Italic annotation inside the first blue box */
+  .it {
+    font-style: italic;
+    font-weight: 400;
+    font-size: 48.5px;
+    line-height: 54px;
+  }
+
+  /* Stage labels above / below the panels */
+  .stage {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-weight: 700;
+    font-size: 87px;
+    line-height: 87px;
+    color: var(--c3-ink, #1e293b);
+    white-space: nowrap;
+  }
+  .ewm   { grid-area: 1 / 1 / 3 / 21; align-items: flex-start; }
+  .ewm .slot   { transform: translateX(-45px) translateY(0px); }
+  .topsis { grid-area: 17 / 1 / 18 / 21; align-items: center; }
+  .topsis .slot { transform: translateX(-30.5px) translateY(0px); letter-spacing: 1.2px; }
+
+  .slot { display: inline-block; }
+
+  /* Full-canvas wire / frame layer: original pixel coordinates */
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 2750px;
+    height: 1399px;
+    z-index: 3;
+    pointer-events: none;
+    overflow: visible;
+  }
+
+  /* semantic palette bindings */
+  /* 语义分槽：EWM 阶段 c1，TOPSIS 阶段 c2，阶段标题 c3，外框/连线 c4 */
+.p-top { background: var(--c1-soft, #CAE8F2); }
+.p-bot { background: var(--c2-soft, #FEFBBA); }
+.node.blue { background: var(--c1, #72AACF); border-color: var(--c1, #72AACF); color: #ffffff; }
+.node.orange { background: var(--c2, #FDBA6D); border-color: var(--c2, #FDBA6D); color: #ffffff; }
+.stage.ewm { color: var(--c3, #2F6F8F); }
+.stage.topsis { color: var(--c3, #2F6F8F); }
+.wires .frame { stroke: var(--c4, #333333); }
+.wires .frame-faint { stroke: var(--c4-ink, #8e8e8e); }
+.wires .flow { fill: var(--c4, #333333); stroke: var(--c4, #333333); }
+.wires .flow-ewm { fill: var(--c1, #72AACF); stroke: var(--c1, #72AACF); }
+.wires .flow-topsis { fill: var(--c2, #FDBA6D); stroke: var(--c2, #FDBA6D); }
+.wires .flow-link { fill: var(--c4, #333333); stroke: var(--c4, #333333); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00113" data-source-fig="fig_00113" data-width="2750" data-height="1399" data-category="flowchart">
+  <!-- Panels -->
+  <div class="panel p-top"></div>
+  <div class="panel p-bot"></div>
+
+  <!-- Stage labels -->
+  <div class="stage ewm" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false">EWM</span></div>
+
+  <!-- EWM row (blue) -->
+  <div class="node blue b1" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false"><span class="ln" style="padding-right:14px">Construction of</span><span class="ln" style="padding-right:2px">decision matrix</span><span class="ln it" style="transform:translateX(9px)">(using attributes</span><span class="ln it" style="transform:translateX(-10.5px)">and alternatives)</span></span></div>
+  <div class="node blue b2" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false"><span class="ln tr">Normalization of</span><span class="ln">decision matrix</span></span></div>
+  <div class="node blue b3" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false"><span class="ln tr">Calculation of</span><span class="ln tr">characteristic</span><span class="ln">proportion</span></span></div>
+  <div class="node blue b4" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false"><span class="ln tr">Estimation of</span><span class="ln">entropy value</span></span></div>
+  <div class="node blue b5" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false"><span class="ln tr">Computation of</span><span class="ln">entropy weight</span></span></div>
+
+  <!-- TOPSIS row (orange) -->
+  <div class="node orange o1" data-slot="s07" data-edit="card"><span class="slot" spellcheck="false"><span class="ln tr">Computation of</span><span class="ln tr">weighted</span><span class="ln tr">normalized</span><span class="ln">decision matrix</span></span></div>
+  <div class="node orange o2" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false"><span class="ln tr">Calculation of</span><span class="ln tr">Positive and</span><span class="ln tr">negative ideal</span><span class="ln">solution</span></span></div>
+  <div class="node orange o3" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false"><span class="ln tr">Determination of</span><span class="ln tr">separation</span><span class="ln">measures</span></span></div>
+  <div class="node orange o4" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false"><span class="ln tr">Calculation of</span><span class="ln tr">relative closeness</span><span class="ln">coefficient</span></span></div>
+  <div class="node orange o5" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false"><span class="ln tr">Ranking the</span><span class="ln">alternatives</span></span></div>
+
+  <!-- Bottom stage label -->
+  <div class="stage topsis" data-slot="s12" data-edit="card"><span class="slot" spellcheck="false">TOPSIS</span></div>
+
+  <!-- SVG wire / frame layer: all coordinates in original canvas pixels -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 2750 1399" xmlns="http://www.w3.org/2000/svg">
+    <!-- dashed panel frames: per-edge lines matched to original dash phase (period 41.04) -->
+    <g fill="none" stroke="var(--c4, #333333)" stroke-width="6" stroke-linecap="butt">
+      <!-- faint continuous gray line along the left edges (present in original) -->
+      <line x1="13.5" y1="183" x2="13.5" y2="640" stroke="var(--c4-ink, #8e8e8e)" stroke-width="3"/>
+      <line x1="13.5" y1="749" x2="13.5" y2="1203" stroke="var(--c4-ink, #8e8e8e)" stroke-width="3"/>
+
+      <!-- top panel -->
+      <line x1="30" y1="181.5" x2="2735" y2="181.5" stroke-width="7" stroke-dasharray="26.5 14.54"/>
+      <line x1="15" y1="641" x2="35" y2="641" stroke-width="8"/>
+      <line x1="52.4" y1="641" x2="2733" y2="641" stroke-width="8" stroke-dasharray="25.5 15.54"/>
+      <line x1="13.5" y1="183" x2="13.5" y2="622" stroke-width="7" stroke-dasharray="26.5 14.6"/>
+      <line x1="2735.5" y1="184" x2="2735.5" y2="200" stroke-width="5"/>
+      <line x1="2735.5" y1="217" x2="2735.5" y2="613" stroke-width="5" stroke-dasharray="24 17.1"/>
+
+      <!-- bottom panel -->
+      <line x1="30" y1="746.5" x2="2733" y2="746.5" stroke-width="5" stroke-dasharray="26.5 14.54"/>
+      <line x1="15" y1="1206.5" x2="35" y2="1206.5" stroke-width="5"/>
+      <line x1="52.4" y1="1206.5" x2="2735" y2="1206.5" stroke-width="5" stroke-dasharray="25.5 15.54"/>
+      <line x1="13.5" y1="747" x2="13.5" y2="1186" stroke-width="7" stroke-dasharray="26.5 14.6"/>
+      <line x1="2735.5" y1="748" x2="2735.5" y2="767" stroke-width="5"/>
+      <line x1="2735.5" y1="781" x2="2735.5" y2="1202" stroke-width="5" stroke-dasharray="24 17.1"/>
+    </g>
+
+    <!-- flow lines and arrowheads -->
+    <g fill="var(--c4, #333333)" stroke="var(--c4, #333333)" stroke-width="5.2" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- EWM row arrows (shaft y=406.2, head base x, half-height 14.5) -->
+      <path d="M521 406.2 H599" fill="none"/>
+      <polygon points="596,391.5 596,420.5 632,406" stroke="none"/>
+      <path d="M1065 406.2 H1143" fill="none"/>
+      <polygon points="1140,391.5 1140,420.5 1179,406" stroke="none"/>
+      <path d="M1612 406.2 H1690" fill="none"/>
+      <polygon points="1687,391.5 1687,420.5 1724,406" stroke="none"/>
+      <path d="M2157 406.2 H2235" fill="none"/>
+      <polygon points="2232,391.5 2232,420.5 2271,406" stroke="none"/>
+
+      <!-- TOPSIS row arrows (shaft y=981, head half-height 15) -->
+      <path d="M525 981 H601" fill="none"/>
+      <polygon points="598,966 598,996 636,981" stroke="none"/>
+      <path d="M1070 981 H1143" fill="none"/>
+      <polygon points="1140,966 1140,996 1178,981" stroke="none"/>
+      <path d="M1612 981 H1690" fill="none"/>
+      <polygon points="1687,966 1687,996 1723,981" stroke="none"/>
+      <path d="M2158 981 H2240" fill="none"/>
+      <polygon points="2237,966 2237,996 2272,981" stroke="none"/>
+
+      <!-- long connector: B5 bottom -> down -> left -> down into O1 -->
+      <path d="M2487.5 543 L2484.5 693.5 H306.5 V812" fill="none"/>
+      <polygon points="293.5,809 318.5,809 306,846" stroke="none"/>
+
+      <!-- EWM arrow pointing down into top panel -->
+      <path d="M1329.5 98 V142" fill="none"/>
+      <polygon points="1314.5,136 1343.5,136 1329,175" stroke="none"/>
+
+      <!-- TOPSIS arrow pointing up into bottom panel -->
+      <path d="M1344.5 1280 V1244" fill="none"/>
+      <polygon points="1331.5,1242 1357,1242 1344.5,1208" stroke="none"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

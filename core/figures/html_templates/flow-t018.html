@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>流域水资源梯级水库防洪与生态联调 · 章节结构图</title>
+<style>
+  :root{
+    --canvas-bg:#ffffff;
+    --ink-primary:#1e293b;
+    --ink-muted:#64748b;
+    --wire-stroke:#475569;
+    --grid-line:#e2e8f0;
+    --c1:#1e4e79; --c1-tint:#dbe8f4; --c1-soft:#f0f5fa; --c1-ink:#122d47;
+    --c2:#0f766e; --c2-tint:#d9f2ee; --c2-soft:#f0faf8; --c2-ink:#0a4a44;
+    --c3:#8a5a12; --c3-tint:#f6ead4; --c3-soft:#fdf8ee; --c3-ink:#57370a;
+    --c4:#7a2e46; --c4-tint:#f6dee5; --c4-soft:#fdf3f6; --c4-ink:#4d1a2b;
+  }
+  html, body{
+    margin:0; padding:0;
+    background:var(--canvas-bg,#ffffff);
+  }
+  .fig{
+    width:720px; height:335px;
+    position:relative; overflow:hidden; box-sizing:border-box;
+    background:var(--canvas-bg,#ffffff);
+    padding:12px;
+    display:flex; flex-direction:column; gap:8px;
+    font-family:'Lexend','Microsoft YaHei','PingFang SC',sans-serif;
+    color:var(--ink-primary,#1e293b);
+  }
+  /* ---------- header ---------- */
+  .fig-head{
+    display:flex; align-items:center; gap:8px;
+    height:20px; flex:0 0 20px;
+  }
+  .fig-head h1{
+    margin:0; font-size:12.4px; font-weight:650; letter-spacing:.3px;
+    color:var(--c1-ink,#122d47);
+  }
+  .fig-head .tag{
+    font-size:10.5px; font-weight:600; padding:1px 6px;
+    border:0.9px solid var(--c1,#1e4e79); border-radius:2px;
+    color:var(--c1,#1e4e79); background:var(--c1-soft,#f0f5fa);
+    white-space:nowrap;
+  }
+  .fig-head .rule{
+    flex:1 1 auto; height:0.9px; background:var(--grid-line,#e2e8f0);
+  }
+  /* ---------- body grid ---------- */
+  .body{
+    flex:1 1 auto; min-height:0;
+    display:grid;
+    grid-template-columns:118px 20px 158px 20px 1fr;
+    gap:0 0;
+  }
+  .cell{ min-width:0; min-height:0; }
+
+  /* root module */
+  .root{
+    display:flex; flex-direction:column; justify-content:center; gap:6px;
+    padding:8px 9px;
+    border:1.6px solid var(--c1,#1e4e79);
+    border-radius:3px;
+    background:var(--c1-soft,#f0f5fa);
+  }
+  .root .rt{
+    font-size:12.2px; font-weight:650; line-height:1.32;
+    color:var(--c1-ink,#122d47);
+  }
+  .root .ru{
+    font-size:10.5px; color:var(--ink-muted,#64748b); line-height:1.3;
+  }
+  .root svg{ display:block; }
+
+  /* arrow columns */
+  .arrows{
+    display:flex; flex-direction:column;
+    justify-content:space-around; align-items:center;
+    padding:2px 0;
+  }
+  .arrows svg{ display:block; }
+
+  /* middle column stack */
+  .stack{
+    display:flex; flex-direction:column; gap:6px;
+    justify-content:space-between;
+  }
+  .node{
+    position:relative;
+    display:flex; align-items:center; gap:6px;
+    padding:5px 7px 5px 8px;
+    border:0.9px solid var(--wire-stroke,#475569);
+    border-left:3px solid var(--c1,#1e4e79);
+    border-radius:2px;
+    background:var(--canvas-bg,#ffffff);
+  }
+  .node .idx{
+    font-size:10.5px; font-weight:700;
+    color:var(--c1,#1e4e79);
+    font-variant-numeric:tabular-nums;
+  }
+  .node .nt{
+    font-size:11px; font-weight:600; line-height:1.25;
+    color:var(--ink-primary,#1e293b);
+  }
+  .node.c2{ border-left-color:var(--c2,#0f766e); }
+  .node.c2 .idx{ color:var(--c2,#0f766e); }
+  .node.c3{ border-left-color:var(--c3,#8a5a12); }
+  .node.c3 .idx{ color:var(--c3,#8a5a12); }
+  .node.c4{
+    border-left-color:var(--c4,#7a2e46);
+    background:var(--c4-soft,#fdf3f6);
+  }
+  .node.c4 .idx{ color:var(--c4,#7a2e46); }
+
+  /* right detail column */
+  .details{
+    display:flex; flex-direction:column; gap:6px;
+    justify-content:space-between;
+  }
+  .panel{
+    flex:1 1 0;
+    display:flex; flex-direction:column; gap:3px;
+    padding:4px 7px;
+    border:0.9px dashed var(--grid-line,#e2e8f0);
+    border-radius:2px;
+    background:var(--canvas-bg,#ffffff);
+    min-height:0;
+  }
+  .panel .pl{
+    display:flex; align-items:center; gap:5px;
+  }
+  .panel .dot{
+    width:5px; height:5px; border-radius:50%;
+    background:var(--c1,#1e4e79); flex:0 0 auto;
+  }
+  .panel.p2 .dot{ background:var(--c2,#0f766e); }
+  .panel.p3 .dot{ background:var(--c3,#8a5a12); }
+  .panel.p4 .dot{ background:var(--c4,#7a2e46); }
+  .panel .k{
+    font-size:10.5px; font-weight:650;
+    color:var(--ink-primary,#1e293b);
+  }
+  .panel .txt{
+    font-size:10.5px; line-height:1.3;
+    color:var(--ink-muted,#64748b);
+  }
+  .panel .chips{
+    display:flex; gap:4px; flex-wrap:wrap;
+  }
+  .chip{
+    font-size:10px; padding:0.5px 4px;
+    border-radius:2px;
+    background:var(--c1-tint,#dbe8f4);
+    color:var(--c1-ink,#122d47);
+    white-space:nowrap;
+  }
+  .panel.p2 .chip{ background:var(--c2-tint,#d9f2ee); color:var(--c2-ink,#0a4a44); }
+  .panel.p3 .chip{ background:var(--c3-tint,#f6ead4); color:var(--c3-ink,#57370a); }
+  .panel.p4 .chip{ background:var(--c4-tint,#f6dee5); color:var(--c4-ink,#4d1a2b); }
+
+  .mini{
+    display:flex; align-items:center; gap:6px;
+  }
+  .mini svg{ display:block; flex:0 0 auto; }
+  .eq{
+    font-family:'Cambria Math','Times New Roman',serif;
+    font-size:10.5px; font-style:italic;
+    color:var(--c1-ink,#122d47); white-space:nowrap;
+  }
+  /* ---------- footer loop ---------- */
+  .loop{
+    flex:0 0 24px; height:24px;
+    display:flex; align-items:center; gap:8px;
+    border-top:0.9px dashed var(--grid-line,#e2e8f0);
+    padding-top:3px;
+  }
+  .loop .looptxt{
+    font-size:10.5px; color:var(--ink-muted,#64748b);
+    white-space:nowrap;
+  }
+  .loop .loopline{ flex:1 1 auto; height:0.9px; background:var(--grid-line,#e2e8f0); }
+  .loop svg{ display:block; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= HEADER ================= -->
+  <div class="fig-head">
+    <h1>流域水资源梯级水库防洪与生态联调</h1>
+    <span class="tag" data-edit="badge">问题分析结构</span>
+    <div class="rule"></div>
+  </div>
+
+  <!-- ================= BODY ================= -->
+  <div class="body">
+
+    <!-- ---- root module ---- -->
+    <div class="cell root" data-edit="card">
+      <div class="rt">梯级水库<br>防洪—生态<br>耦合联调</div>
+      <div class="ru">研究问题分解</div>
+      <svg data-edit="illustration" width="96" height="40" viewBox="0 0 96 40" xmlns="http://www.w3.org/2000/svg">
+        <line x1="2" y1="34" x2="94" y2="34" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+        <path d="M4 34 Q18 8 30 20 T56 18 T94 34" fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.2"/>
+        <path d="M4 34 Q20 22 34 28 T60 26 T94 34" fill="none" stroke="var(--c2,#0f766e)" stroke-width="1.0" stroke-dasharray="2 2"/>
+        <rect x="28" y="27" width="4" height="7" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="0.7"/>
+        <rect x="56" y="24" width="4" height="10" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="0.7"/>
+        <rect x="80" y="29" width="4" height="5" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="0.7"/>
+      </svg>
+    </div>
+
+    <!-- ---- arrows: root -> nodes ---- -->
+    <div class="cell arrows">
+      <svg width="18" height="18" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+        <line x1="0" y1="9" x2="12" y2="9" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+        <path d="M12 5.5 L17 9 L12 12.5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+      </svg>
+      <svg width="18" height="18" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+        <line x1="0" y1="9" x2="12" y2="9" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+        <path d="M12 5.5 L17 9 L12 12.5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+      </svg>
+      <svg width="18" height="18" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+        <line x1="0" y1="9" x2="12" y2="9" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+        <path d="M12 5.5 L17 9 L12 12.5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+      </svg>
+      <svg width="18" height="18" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+        <line x1="0" y1="9" x2="12" y2="9" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+        <path d="M12 5.5 L17 9 L12 12.5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+      </svg>
+    </div>
+
+    <!-- ---- middle nodes ---- -->
+    <div class="cell stack">
+      <div class="node" data-edit="card"><span class="idx">01</span><span class="nt">洪水过程<br>预报与不确定性</span></div>
+      <div class="node c2" data-edit="card"><span class="idx">02</span><span class="nt">防洪调度<br>多目标优化</span></div>
+      <div class="node c3" data-edit="card"><span class="idx">03</span><span class="nt">生态流量<br>约束与耦合</span></div>
+      <div class="node c4" data-edit="card"><span class="idx">04</span><span class="nt">模型求解<br>与方案验证</span></div>
+    </div>
+
+    <!-- ---- arrows: nodes -> panels ---- -->
+    <div class="cell arrows">
+      <svg width="18" height="18" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+        <line x1="0" y1="9" x2="12" y2="9" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+        <path d="M12 5.5 L17 9 L12 12.5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+      </svg>
+      <svg width="18" height="18" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+        <line x1="0" y1="9" x2="12" y2="9" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+        <path d="M12 5.5 L17 9 L12 12.5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+      </svg>
+      <svg width="18" height="18" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+        <line x1="0" y1="9" x2="12" y2="9" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+        <path d="M12 5.5 L17 9 L12 12.5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+      </svg>
+      <svg width="18" height="18" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+        <line x1="0" y1="9" x2="12" y2="9" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+        <path d="M12 5.5 L17 9 L12 12.5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+      </svg>
+    </div>
+
+    <!-- ---- right detail panels ---- -->
+    <div class="cell details">
+
+      <div class="panel p1" data-edit="card">
+        <div class="pl"><span class="dot"></span><span class="k">输入 / 数据</span></div>
+        <div class="chips">
+          <span class="chip">降雨</span><span class="chip">入库径流</span><span class="chip">水位</span>
+        </div>
+        <div class="mini">
+          <svg data-edit="illustration" width="60" height="16" viewBox="0 0 60 16" xmlns="http://www.w3.org/2000/svg">
+            <line x1="0" y1="13" x2="60" y2="13" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.7"/>
+            <path d="M2 12 L10 4 L18 8 L26 2 L34 9 L42 5 L50 11 L58 13" fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1"/>
+            <circle cx="26" cy="2" r="1.4" fill="var(--c1,#1e4e79)"/>
+          </svg>
+          <span class="eq" data-edit="formula">Q<sub>in,t</sub> ~ N(μ,σ²)</span>
+        </div>
+      </div>
+
+      <div class="panel p2" data-edit="card">
+        <div class="pl"><span class="dot"></span><span class="k">决策变量与目标</span></div>
+        <div class="txt">min <i>f</i> = 防洪风险 + 发电损失 + 生态成本</div>
+        <div class="mini">
+          <span class="chip">q<sub>t</sub></span>
+          <span class="chip">Z<sub>t</sub></span>
+          <span class="chip">泄流上限</span>
+        </div>
+      </div>
+
+      <div class="panel p3" data-edit="card">
+        <div class="pl"><span class="dot"></span><span class="k">生态约束与耦合</span></div>
+        <div class="txt">最小生态流量 <i>Q</i><sub>eco</sub> 与脉冲需求</div>
+        <div class="mini">
+          <svg data-edit="illustration" width="56" height="16" viewBox="0 0 56 16" xmlns="http://www.w3.org/2000/svg">
+            <line x1="0" y1="10" x2="56" y2="10" stroke="var(--c3,#8a5a12)" stroke-width="0.8" stroke-dasharray="3 2"/>
+            <path d="M2 15 L8 7 L14 12 L20 4 L26 11 L32 6 L38 13 L44 8 L50 14 L56 15" fill="none" stroke="var(--c2,#0f766e)" stroke-width="1"/>
+          </svg>
+          <span class="eq" data-edit="formula">q<sub>t</sub> ≥ Q<sub>eco</sub></span>
+        </div>
+      </div>
+
+      <div class="panel p4" data-edit="card">
+        <div class="pl"><span class="dot"></span><span class="k">求解与验证</span></div>
+        <div class="mini">
+          <span class="chip">η-约束</span>
+          <span class="chip">NSGA-III</span>
+          <span class="chip">回测</span>
+        </div>
+        <div class="txt">Pareto 前沿 + 敏感性分析</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ================= FOOTER LOOP ================= -->
+  <div class="loop">
+    <span class="looptxt" data-edit="badge">反馈校正：预报误差 → 滚动重优化</span>
+    <div class="loopline"></div>
+    <svg width="14" height="14" viewBox="0 0 14 14" xmlns="http://www.w3.org/2000/svg">
+      <path d="M2 7 A5 5 0 1 1 7 12" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+      <path d="M4 10.5 L7 12 L5.5 14.5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+    </svg>
+  </div>
+
+</div>
+</body>
+</html>

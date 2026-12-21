@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+    --c2: #0f766e;
+    --c2-tint: #d4efe9;
+    --c2-soft: #eef9f6;
+    --c2-ink: #0a4a45;
+    --c3: #b45309;
+    --c3-tint: #fdeccf;
+    --c3-soft: #fef7e9;
+    --c3-ink: #7a3706;
+    --c4: #6d28d9;
+    --c4-tint: #e9e0fb;
+    --c4-soft: #f5f0fe;
+    --c4-ink: #451893;
+    --cmap-grad: linear-gradient(90deg, #fdeccf 0%, #d4efe9 48%, #1e4e79 100%);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  body { display: flex; justify-content: center; align-items: center; }
+
+  .fig {
+    width: 720px;
+    height: 300px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* ---- header ---- */
+  .hd {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    height: 18px;
+    flex: 0 0 18px;
+  }
+  .hd .ttl {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .4px;
+    color: var(--c1-ink, #122d47);
+  }
+  .hd .sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  .hd .sub i { font-family: "Times New Roman", "Cambria Math", serif; font-style: italic; }
+
+  /* ---- main flow row ---- */
+  .flow {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .card {
+    display: flex;
+    flex-direction: column;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 6px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 6px 7px;
+    overflow: hidden;
+  }
+  .card .ct {
+    font-size: 10.8px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: .2px;
+  }
+  .card .cd {
+    font-size: 10.5px;
+    line-height: 1.3;
+    color: var(--ink-muted, #64748b);
+  }
+
+  .c-a { flex: 1.35 1 0; background: var(--c3-soft, #fef7e9); border-color: var(--c3-tint, #fdeccf); }
+  .c-a .ct { color: var(--c3-ink, #7a3706); }
+  .c-b { flex: 1.45 1 0; background: var(--c1-soft, #f0f5fa); border-color: var(--c1-tint, #dbe8f4); }
+  .c-b .ct { color: var(--c1-ink, #122d47); }
+  .c-c { flex: 1.35 1 0; background: var(--c2-soft, #eef9f6); border-color: var(--c2-tint, #d4efe9); }
+  .c-c .ct { color: var(--c2-ink, #0a4a45); }
+  .c-d { flex: 1.25 1 0; background: var(--c4-soft, #f5f0fe); border-color: var(--c4-tint, #e9e0fb); }
+  .c-d .ct { color: var(--c4-ink, #451893); }
+
+  .arrow-col {
+    flex: 0 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .arrow-col svg { display: block; }
+
+  /* ---- mini graphics ---- */
+  .mini { display: block; margin-top: 4px; }
+
+  .chip {
+    display: inline-block;
+    font-family: "Times New Roman", "Cambria Math", serif;
+    font-size: 10.5px;
+    line-height: 1.2;
+    margin-top: 4px;
+  }
+
+  .badge {
+    display: inline-block;
+    align-self: flex-start;
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 1;
+    padding: 2.5px 5px;
+    border-radius: 3px;
+    margin-bottom: 3px;
+  }
+  .b-a { background: var(--c3-tint, #fdeccf); color: var(--c3-ink, #7a3706); }
+  .b-b { background: var(--c1-tint, #dbe8f4); color: var(--c1-ink, #122d47); }
+  .b-c { background: var(--c2-tint, #d4efe9); color: var(--c2-ink, #0a4a45); }
+  .b-d { background: var(--c4-tint, #e9e0fb); color: var(--c4-ink, #451893); }
+
+  /* ---- bottom feedback row ---- */
+  .fb {
+    flex: 0 0 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 3px;
+  }
+  .fb .ftxt {
+    font-size: 10.2px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1;
+  }
+  .fb .ftxt b {
+    color: var(--c2-ink, #0a4a45);
+    font-weight: 700;
+  }
+  .fb svg { display: block; }
+
+  /* ---- footer formula strip ---- */
+  .foot {
+    flex: 0 0 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .eq {
+    font-family: "Times New Roman", "Cambria Math", serif;
+    font-size: 11px;
+    letter-spacing: .2px;
+  }
+</style>
+</head>
+<body>
+  <div class="fig">
+
+    <!-- header -->
+    <div class="hd">
+      <div class="ttl">智慧农田土壤墒情反演与精准滴灌控制 · 机理示意</div>
+      <div class="sub">Sensing → Inversion → Decision → Actuation &nbsp;|&nbsp; <i>θ</i> 闭环控制</div>
+    </div>
+
+    <!-- main flow -->
+    <div class="flow">
+
+      <!-- CARD A -->
+      <div class="card c-a" data-edit="card">
+        <span class="badge b-a" data-edit="badge">01 感知</span>
+        <div class="ct">多源田间观测</div>
+        <div class="cd">埋深 <i>z</i> 处 <i>θ</i>、<i>T</i> 与电导率同步采集</div>
+        <svg class="mini" data-edit="illustration" width="118" height="48" viewBox="0 0 118 48">
+          <line x1="2" y1="32" x2="116" y2="32" stroke="var(--wire-stroke, #475569)" stroke-width="0.9" stroke-dasharray="3 2"/>
+          <path d="M8 10 L8 32 M24 14 L24 32 M40 8 L40 32 M56 16 L56 32" stroke="var(--c3, #b45309)" stroke-width="1.2" stroke-linecap="round"/>
+          <circle cx="8" cy="10" r="2.4" fill="var(--c3, #b45309)"/>
+          <circle cx="24" cy="14" r="2.4" fill="var(--c3, #b45309)"/>
+          <circle cx="40" cy="8" r="2.4" fill="var(--c3, #b45309)"/>
+          <circle cx="56" cy="16" r="2.4" fill="var(--c3, #b45309)"/>
+          <path d="M72 32 C78 24 84 22 90 26 C96 30 102 28 110 30" fill="none" stroke="var(--ink-muted, #64748b)" stroke-width="1"/>
+          <rect x="66" y="34" width="48" height="10" rx="2" fill="var(--c3-tint, #fdeccf)" stroke="none"/>
+          <text x="68" y="42" font-size="7.5" fill="var(--c3-ink, #7a3706)">z 剖面 · 无线回传</text>
+        </svg>
+        <div class="chip" data-edit="formula"><i>y</i> = [<i>θ</i>, <i>T</i>, <i>σ</i>]<sup>T</sup></div>
+      </div>
+
+      <div class="arrow-col" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" data-edit="illustration">
+          <path d="M3 12 H17" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+          <path d="M16 7.2 L21.6 12 L16 16.8 Z" fill="var(--wire-stroke, #475569)"/>
+        </svg>
+      </div>
+
+      <!-- CARD B -->
+      <div class="card c-b" data-edit="card">
+        <span class="badge b-b" data-edit="badge">02 反演</span>
+        <div class="ct">墒情场反演</div>
+        <div class="cd">介电—含水映射 + 同化滤波校正</div>
+        <svg class="mini" data-edit="illustration" width="118" height="48" viewBox="0 0 118 48">
+          <line x1="6" y1="42" x2="112" y2="42" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <line x1="6" y1="6" x2="6" y2="42" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <path d="M8 38 C22 36 32 28 46 22 C60 16 74 14 90 10 C98 8 104 7 110 7"
+                fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.8" stroke-linecap="round"/>
+          <circle cx="46" cy="22" r="2.6" fill="var(--c1, #1e4e79)"/>
+          <circle cx="74" cy="14" r="2.6" fill="var(--canvas-bg, #ffffff)" stroke="var(--c1, #1e4e79)" stroke-width="1.4"/>
+          <path d="M46 22 H110 M74 14 H110" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.7" stroke-dasharray="2 2"/>
+        </svg>
+        <div class="chip" data-edit="formula"><i>θ̂</i><sub>k</sub> = <i>θ̂</i><sub>k</sub><sup>−</sup> + <i>K</i><sub>k</sub>(<i>y</i><sub>k</sub> − <i>H θ̂</i><sub>k</sub><sup>−</sup>)</div>
+      </div>
+
+      <div class="arrow-col" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" data-edit="illustration">
+          <path d="M3 12 H17" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+          <path d="M16 7.2 L21.6 12 L16 16.8 Z" fill="var(--wire-stroke, #475569)"/>
+        </svg>
+      </div>
+
+      <!-- CARD C -->
+      <div class="card c-c" data-edit="card">
+        <span class="badge b-c" data-edit="badge">03 决策</span>
+        <div class="ct">阈值与需水模型</div>
+        <div class="cd">作物阶段 × 墒情阈值生成灌量</div>
+        <svg class="mini" data-edit="illustration" width="118" height="48" viewBox="0 0 118 48">
+          <rect x="6" y="8" width="106" height="34" rx="3" fill="none" stroke="var(--c2-tint, #d4efe9)" stroke-width="0.9"/>
+          <rect x="6" y="24" width="106" height="18" rx="3" fill="var(--c2-tint, #d4efe9)" opacity="0.6"/>
+          <line x1="6" y1="24" x2="112" y2="24" stroke="var(--c2, #0f766e)" stroke-width="1" stroke-dasharray="3 2"/>
+          <path d="M8 38 L30 36 L52 32 L70 26 L86 20 L104 17" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="70" cy="26" r="2.6" fill="var(--c2, #0f766e)"/>
+          <text x="10" y="18" font-size="7.5" fill="var(--c2-ink, #0a4a45)">阈值 θ*</text>
+        </svg>
+        <div class="chip" data-edit="formula"><i>V</i><sub>irr</sub> = <i>αA</i>(<i>θ</i><sub>t</sub> − <i>θ̂</i>)</div>
+      </div>
+
+      <div class="arrow-col" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" data-edit="illustration">
+          <path d="M3 12 H17" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+          <path d="M16 7.2 L21.6 12 L16 16.8 Z" fill="var(--wire-stroke, #475569)"/>
+        </svg>
+      </div>
+
+      <!-- CARD D -->
+      <div class="card c-d" data-edit="card">
+        <span class="badge b-d" data-edit="badge">04 执行</span>
+        <div class="ct">滴灌阀组驱动</div>
+        <div class="cd">分区脉冲流量按需分配</div>
+        <svg class="mini" data-edit="illustration" width="118" height="48" viewBox="0 0 118 48">
+          <line x1="8" y1="14" x2="110" y2="14" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-linecap="round"/>
+          <path d="M20 14 V26 M44 14 V26 M68 14 V26 M92 14 V26" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+          <circle cx="20" cy="28" r="3" fill="var(--c4, #6d28d9)"/>
+          <circle cx="44" cy="28" r="3" fill="var(--c4, #6d28d9)" opacity="0.55"/>
+          <circle cx="68" cy="28" r="3" fill="var(--c4, #6d28d9)"/>
+          <circle cx="92" cy="28" r="3" fill="var(--c4, #6d28d9)" opacity="0.55"/>
+          <path d="M17 36 C24 41 32 41 39 36 M41 36 C48 41 56 41 63 36 M65 36 C72 41 80 41 87 36 M89 36 C96 41 104 41 111 36"
+                fill="none" stroke="var(--c4-tint, #e9e0fb)" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <div class="chip" data-edit="formula"><i>q</i><sub>k</sub>(<i>t</i>) = <i>K</i><sub>p</sub><i>e</i>(<i>t</i>) + <i>K</i><sub>i</sub>∫<i>e</i> d<i>t</i></div>
+      </div>
+
+    </div>
+
+    <!-- feedback loop row -->
+    <div class="fb" data-edit="illustration">
+      <svg width="26" height="16" viewBox="0 0 26 16" data-edit="illustration">
+        <path d="M2 12 H18" stroke="var(--c2, #0f766e)" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+        <path d="M17 9.2 L22.5 12 L17 14.8 Z" fill="var(--c2, #0f766e)"/>
+      </svg>
+      <div class="ftxt">闭环反馈：执行后重新采样 <b>θ<sub>k+1</sub></b>，修正反演偏差 Δ<i>θ</i> 并更新阈值模型</div>
+    </div>
+
+    <!-- formula footer -->
+    <div class="foot">
+      <div class="eq" data-edit="formula">状态方程： <i>θ</i><sub>k+1</sub> = <i>θ</i><sub>k</sub> + <i>f</i>(<i>θ</i><sub>k</sub>, <i>T</i><sub>k</sub>) Δ<i>t</i> − <i>q</i><sub>k</sub>Δ<i>t</i> / <i>V</i><sub>s</sub></div>
+      <div class="eq" data-edit="formula">目标 min Σ <i>w</i><sub>1</sub>(<i>θ</i> − <i>θ</i><sup>*</sup>)<sup>2</sup> + <i>w</i><sub>2</sub><i>V</i><sub>irr</sub></div>
+    </div>
+
+  </div>
+</body>
+</html>

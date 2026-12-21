@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>动力电池热失控多物理场耦合预警机制 · MPC滚动优化</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+  }
+  .fig {
+    width: 720px;
+    height: 509px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* ---------- Header ---------- */
+  .hdr {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    height: 40px;
+    flex: 0 0 auto;
+  }
+  .hdr-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .01em;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.15;
+  }
+  .hdr-title small {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--ink-muted, #64748b);
+    margin-top: 2px;
+    letter-spacing: .02em;
+  }
+  .hdr-tags { display: flex; gap: 5px; align-items: center; }
+  .badge {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 3px;
+    border: 0.9px solid var(--c1, #1e4e79);
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa);
+    white-space: nowrap;
+  }
+  .badge.b2 { border-color: var(--c2, #b3541e); color: var(--c2-ink, #6b3412); background: var(--c2-soft, #fdf3ec); }
+  .badge.b3 { border-color: var(--c3, #2f7a5a); color: var(--c3-ink, #1c4633); background: var(--c3-soft, #eef7f2); }
+
+  .hairline {
+    height: 0.9px;
+    background: var(--c1-tint, #dbe8f4);
+    flex: 0 0 auto;
+  }
+  .hairline.dashed {
+    background: transparent;
+    border-top: 0.9px dashed var(--c1-tint, #dbe8f4);
+  }
+
+  /* ---------- Main flow ---------- */
+  .flow {
+    display: grid;
+    grid-template-columns: 1fr 20px 1fr 20px 1fr;
+    gap: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--c1, #1e4e79);
+  }
+  .arrow-col svg { display: block; }
+
+  .card {
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 5px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+    overflow: hidden;
+    position: relative;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 2.5px;
+    background: var(--c1, #1e4e79);
+    border-radius: 5px 0 0 5px;
+  }
+  .card.k2 { border-color: var(--c2, #b3541e); }
+  .card.k3 { border-color: var(--c3, #2f7a5a); }
+  .card.k4 { border-color: var(--c4, #6b4a9e); }
+  .card.k2::before { background: var(--c2, #b3541e); }
+  .card.k3::before { background: var(--c3, #2f7a5a); }
+  .card.k4::before { background: var(--c4, #6b4a9e); }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding-left: 4px;
+  }
+  .card-num {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    letter-spacing: .04em;
+  }
+  .card.k2 .card-num { color: var(--c2, #b3541e); }
+  .card.k3 .card-num { color: var(--c3, #2f7a5a); }
+  .card.k4 .card-num { color: var(--c4, #6b4a9e); }
+  .card.k2 .card-title { color: var(--c2-ink, #6b3412); }
+  .card.k3 .card-title { color: var(--c3-ink, #1c4633); }
+  .card.k4 .card-title { color: var(--c4-ink, #3d2a5c); }
+  .card-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    line-height: 1.2;
+    padding-left: 4px;
+  }
+  .card-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.3;
+    padding-left: 4px;
+  }
+
+  /* ---------- Stacked flow (middle columns) ---------- */
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    flex: 1 1 auto;
+  }
+  .stack .card {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  /* ---------- Formula chips ---------- */
+  .formula {
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 3px;
+    padding: 4px 6px;
+    padding-left: 8px;
+  }
+  .formula i { font-style: italic; }
+  .formula .op { color: var(--ink-muted, #64748b); padding: 0 2px; }
+  .card.k2 .formula { color: var(--c2-ink, #6b3412); background: var(--c2-soft, #fdf3ec); border-color: var(--c2-tint, #f4d9c4); }
+  .card.k3 .formula { color: var(--c3-ink, #1c4633); background: var(--c3-soft, #eef7f2); border-color: var(--c3-tint, #cbe6d8); }
+
+  /* ---------- Micro chart containers ---------- */
+  .mini {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .mini svg { display: block; }
+
+  /* ---------- Bottom feedback row ---------- */
+  .feedback-row {
+    height: 26px;
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 20px 1fr 20px 1fr;
+    align-items: center;
+    gap: 0;
+  }
+  .fb {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 24px;
+    border: 0.9px dashed var(--c4, #6b4a9e);
+    border-radius: 12px;
+    background: var(--c4-soft, #f5effa);
+    color: var(--c4-ink, #3d2a5c);
+    font-size: 10.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    padding: 0 8px;
+  }
+  .fb svg { flex: 0 0 auto; }
+
+  .legend-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 16px;
+    flex: 0 0 auto;
+    padding-left: 2px;
+  }
+  .lg {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  .lg-dot {
+    width: 8px; height: 8px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+
+  /* semantic palette bindings */
+  .card.k2 .card-sub { color: var(--c2-ink, #6b3412); }
+  .card.k3 .card-sub { color: var(--c3-ink, #1c4633); }
+  .card.k4 .card-sub { color: var(--c4-ink, #3d2a5c); }
+  .card.k4 .formula { color: var(--c4-ink, #3d2a5c); background: var(--c4-soft, #f5effa); border-color: var(--c4-tint, #d9c9ee); }
+  .arrow-col svg { color: var(--c1, #1e4e79); }
+  .lg-dot { background: var(--c1, #1e4e79); }
+  .lg:nth-child(2) .lg-dot { background: var(--c2, #b3541e); }
+  .lg:nth-child(3) .lg-dot { background: var(--c3, #2f7a5a); }
+  .lg:nth-child(4) .lg-dot { background: var(--c4, #6b4a9e); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ HEADER ============ -->
+  <div class="hdr">
+    <div class="hdr-title">
+      动力电池热失控多物理场耦合预警机制
+      <small>多物理场耦合状态估计 × 模型预测控制滚动优化预警框架</small>
+    </div>
+    <div class="hdr-tags">
+      <span class="badge" data-edit="badge">MPC · 滚动优化</span>
+      <span class="badge b2" data-edit="badge">多物理场耦合</span>
+      <span class="badge b3" data-edit="badge">实时预警</span>
+    </div>
+  </div>
+
+  <div class="hairline"></div>
+
+  <!-- ============ MAIN FLOW ============ -->
+  <div class="flow">
+
+    <!-- ===== Column 1 : 多物理场感知与耦合特征 ===== -->
+    <div class="stack">
+
+      <div class="card k1" data-edit="card">
+        <div class="card-head">
+          <span class="card-num">01</span>
+        </div>
+        <div class="card-title">多物理场耦合感知层</div>
+        <div class="card-sub">电-热-力-气 四场同步量测</div>
+        <div class="formula" data-edit="formula">
+          <i>x</i><sub>k</sub> <span class="op">=</span> [<i>T</i>, <i>V</i>, <i>σ</i>, <i>p</i>, SoC]<sup>⊤</sup>
+        </div>
+        <div class="mini" data-edit="illustration">
+          <svg viewBox="0 0 168 68" width="168" height="68">
+            <!-- axes -->
+            <line x1="14" y1="56" x2="160" y2="56" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+            <line x1="14" y1="56" x2="14" y2="8" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+            <!-- temp curve -->
+            <path d="M16,50 C40,48 52,40 70,30 C88,20 104,14 130,10 C144,8 152,9 158,7"
+                  fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round"/>
+            <!-- voltage curve -->
+            <path d="M16,44 C44,42 60,36 82,26 C100,18 120,14 158,12"
+                  fill="none" stroke="var(--c2, #b3541e)" stroke-width="1.3" stroke-dasharray="3 2" stroke-linecap="round"/>
+            <!-- pressure spikes -->
+            <path d="M16,52 L40,50 L52,48 L64,44 L76,32 L84,24 L92,26 L100,22 L112,18 L158,15"
+                  fill="none" stroke="var(--c3, #2f7a5a)" stroke-width="1.1" stroke-linecap="round"/>
+            <!-- dots -->
+            <circle cx="70" cy="30" r="2.2" fill="var(--c1, #1e4e79)"/>
+            <circle cx="76" cy="32" r="2.2" fill="var(--c3, #2f7a5a)"/>
+            <!-- labels -->
+            <text x="122" y="22" font-size="9" fill="var(--c1, #1e4e79)" font-family="sans-serif">T(t)</text>
+            <text x="128" y="38" font-size="9" fill="var(--c2, #b3541e)" font-family="sans-serif">V(t)</text>
+            <text x="128" y="52" font-size="9" fill="var(--c3, #2f7a5a)" font-family="sans-serif">p(t)</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="card k2" data-edit="card">
+        <div class="card-head">
+          <span class="card-num">02</span>
+        </div>
+        <div class="card-title">耦合特征提取</div>
+        <div class="card-sub">热-电-力交叉敏感度矩阵</div>
+        <div class="formula" data-edit="formula">
+          <i>Φ</i><sub>k</sub> <span class="op">=</span> ∂<i>J</i><sub>th</sub> / ∂<i>θ</i><sub>k</sub>
+        </div>
+        <div class="mini" data-edit="illustration">
+          <svg viewBox="0 0 168 56" width="168" height="56">
+            <!-- heatmap grid -->
+            <g>
+              <rect x="10" y="6"  width="20" height="16" fill="var(--c1, #1e4e79)" opacity="0.85"/>
+              <rect x="30" y="6"  width="20" height="16" fill="var(--c1, #1e4e79)" opacity="0.75"/>
+              <rect x="50" y="6"  width="20" height="16" fill="var(--c1-tint, #dbe8f4)" opacity="0.65"/>
+              <rect x="70" y="6"  width="20" height="16" fill="var(--c2, #b3541e)" opacity="0.8"/>
+              <rect x="90" y="6"  width="20" height="16" fill="var(--c2, #b3541e)" opacity="0.6"/>
+
+              <rect x="10" y="22" width="20" height="16" fill="var(--c1, #1e4e79)" opacity="0.7"/>
+              <rect x="30" y="22" width="20" height="16" fill="var(--c1, #1e4e79)" opacity="0.9"/>
+              <rect x="50" y="22" width="20" height="16" fill="var(--c2, #b3541e)" opacity="0.85"/>
+              <rect x="70" y="22" width="20" height="16" fill="var(--c2, #b3541e)" opacity="0.55"/>
+              <rect x="90" y="22" width="20" height="16" fill="var(--c2-tint, #f4d9c4)" opacity="0.45"/>
+
+              <rect x="10" y="38" width="20" height="14" fill="var(--c1-tint, #dbe8f4)" opacity="0.6"/>
+              <rect x="30" y="38" width="20" height="14" fill="var(--c2, #b3541e)" opacity="0.75"/>
+              <rect x="50" y="38" width="20" height="14" fill="var(--c1, #1e4e79)" opacity="0.85"/>
+              <rect x="70" y="38" width="20" height="14" fill="var(--c3, #2f7a5a)" opacity="0.7"/>
+              <rect x="90" y="38" width="20" height="14" fill="var(--c3, #2f7a5a)" opacity="0.55"/>
+            </g>
+            <!-- colorbar -->
+            <rect x="124" y="6" width="7" height="46" fill="url(#cmap)"/>
+            <text x="135" y="14" font-size="8.5" fill="var(--ink-muted, #64748b)" font-family="sans-serif">高</text>
+            <text x="135" y="45" font-size="8.5" fill="var(--ink-muted, #64748b)" font-family="sans-serif">低</text>
+            <defs>
+              <linearGradient id="cmap" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--c1, #1e4e79)"/>
+                <stop offset="50%" stop-color="var(--c1-tint, #dbe8f4)"/>
+                <stop offset="100%" stop-color="var(--c1-soft, #dbe8f4)"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Arrow 1 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20">
+        <path d="M3 12 H17 M13 8 L17 12 L13 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ===== Column 2 : 耦合状态估计与预测模型 ===== -->
+    <div class="stack">
+
+      <div class="card k1" data-edit="card">
+        <div class="card-head">
+          <span class="card-num">03</span>
+        </div>
+        <div class="card-title">耦合状态估计</div>
+        <div class="card-sub">扩展卡尔曼滤波 · 多场融合</div>
+        <div class="formula" data-edit="formula">
+          <i>ẑ</i><sub>k|k</sub> <span class="op">=</span> <i>ẑ</i><sub>k|k-1</sub> <span class="op">+</span> <i>K</i><sub>k</sub>(<i>y</i><sub>k</sub> <span class="op">−</span> <i>h</i>(<i>ẑ</i><sub>k|k-1</sub>))
+        </div>
+        <div class="mini" data-edit="illustration">
+          <svg viewBox="0 0 168 60" width="168" height="60">
+            <!-- prediction vs measurement -->
+            <line x1="12" y1="50" x2="158" y2="50" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+            <line x1="12" y1="50" x2="12" y2="6" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+            <!-- true state -->
+            <path d="M14,44 C36,40 52,34 72,24 C88,16 108,12 140,10"
+                  fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.7" stroke-linecap="round"/>
+            <!-- estimate -->
+            <path d="M14,40 C36,38 52,30 72,22 C88,16 108,14 140,12"
+                  fill="none" stroke="var(--c2, #b3541e)" stroke-width="1.2" stroke-dasharray="3 2" stroke-linecap="round"/>
+            <!-- uncertainty band -->
+            <path d="M72,16 C92,10 112,8 140,6 L140,14 C112,16 92,18 72,26 Z"
+                  fill="var(--c1, #1e4e79)" opacity="0.08"/>
+            <!-- measurement dots -->
+            <circle cx="72" cy="22" r="2.4" fill="var(--c2, #b3541e)"/>
+            <circle cx="104" cy="14" r="2.4" fill="var(--c2, #b3541e)"/>
+            <text x="118" y="30" font-size="8.5" fill="var(--c1, #1e4e79)" font-family="sans-serif">状态轨迹</text>
+            <text x="118" y="42" font-size="8.5" fill="var(--c2, #b3541e)" font-family="sans-serif">估计值</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="card k3" data-edit="card">
+        <div class="card-head">
+          <span class="card-num">04</span>
+        </div>
+        <div class="card-title">多步预测模型</div>
+        <div class="card-sub">热失控前兆时间窗预测</div>
+        <div class="formula" data-edit="formula">
+          <i>ŷ</i><sub>k+i|k</sub> <span class="op">=</span> <i>f</i>(<i>ẑ</i><sub>k|k</sub>, <i>u</i><sub>k:k+i-1</sub>)
+        </div>
+        <div class="mini" data-edit="illustration">
+          <svg viewBox="0 0 168 56" width="168" height="56">
+            <line x1="12" y1="46" x2="158" y2="46" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+            <line x1="12" y1="46" x2="12" y2="6" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+            <!-- prediction horizon -->
+            <rect x="70" y="6" width="80" height="40" fill="var(--c3, #2f7a5a)" opacity="0.06"/>
+            <text x="78" y="16" font-size="8.5" fill="var(--c3, #2f7a5a)" font-family="sans-serif">预测时域 N<tspan baseline-shift="sub" font-size="7">p</tspan></text>
+            <!-- actual -->
+            <path d="M14,42 C30,38 44,32 60,20" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.7" stroke-linecap="round"/>
+            <!-- prediction -->
+            <path d="M60,20 C76,16 92,14 110,13 C126,12 138,11 150,10"
+                  fill="none" stroke="var(--c3, #2f7a5a)" stroke-width="1.5" stroke-dasharray="3 2" stroke-linecap="round"/>
+            <line x1="60" y1="8" x2="60" y2="46" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8" stroke-dasharray="2 2"/>
+            <text x="30" y="52" font-size="8.5" fill="var(--ink-muted, #64748b)" font-family="sans-serif">已测</text>
+            <text x="120" y="52" font-size="8.5" fill="var(--ink-muted, #64748b)" font-family="sans-serif">预测</text>
+          </svg>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Arrow 2 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20">
+        <path d="M3 12 H17 M13 8 L17 12 L13 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ===== Column 3 : 滚动优化与预警决策 ===== -->
+    <div class="stack">
+
+      <div class="card k4" data-edit="card">
+        <div class="card-head">
+          <span class="card-num">05</span>
+        </div>
+        <div class="card-title">MPC 滚动优化</div>
+        <div class="card-sub">多目标代价函数 · 约束滚动</div>
+        <div class="formula" data-edit="formula">
+          min <i>J</i> <span class="op">=</span> Σ‖<i>ŷ</i><sub>k+i|k</sub> <span class="op">−</span> <i>r</i><sub>k+i</sub>‖²<sub><i>Q</i></sub> <span class="op">+</span> λ‖Δ<i>u</i><sub>k+i-1</sub>‖²<sub><i>R</i></sub>
+        </div>
+        <div class="mini" data-edit="illustration">
+          <svg viewBox="0 0 168 60" width="168" height="60">
+            <!-- rolling window -->
+            <line x1="12" y1="50" x2="158" y2="50" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+            <line x1="12" y1="50" x2="12" y2="6" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+            <!-- reference -->
+            <path d="M14,40 C44,34 80,22 120,12 L156,8" fill="none" stroke="var(--c1-tint, #dbe8f4)" stroke-width="1" stroke-dasharray="4 2"/>
+            <!-- controlled trajectory -->
+            <path d="M14,44 C44,38 80,26 120,16 L156,12" fill="none" stroke="var(--c4, #6b4a9e)" stroke-width="1.7" stroke-linecap="round"/>
+            <!-- window boxes -->
+            <rect x="40" y="8" width="32" height="28" fill="var(--c4, #6b4a9e)" opacity="0.06" stroke="var(--c4, #6b4a9e)" stroke-width="0.8" stroke-dasharray="2 2"/>
+            <rect x="72" y="8" width="32" height="28" fill="var(--c4, #6b4a9e)" opacity="0.06" stroke="var(--c4, #6b4a9e)" stroke-width="0.8" stroke-dasharray="2 2"/>
+            <rect x="104" y="8" width="32" height="28" fill="var(--c4, #6b4a9e)" opacity="0.06" stroke="var(--c4, #6b4a9e)" stroke-width="0.8" stroke-dasharray="2 2"/>
+            <!-- control arrows -->
+            <path d="M56,12 l6,6 l-6,6" fill="none" stroke="var(--c4, #6b4a9e)" stroke-width="1.2"/>
+            <path d="M88,12 l6,6 l-6,6" fill="none" stroke="var(--c4, #6b4a9e)" stroke-width="1.2"/>
+            <text x="128" y="40" font-size="8.5" fill="var(--ink-muted, #64748b)" font-family="sans-serif">滚动时域</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="card k2" data-edit="card">
+        <div class="card-head">
+          <span class="card-num">06</span>
+        </div>
+        <div class="card-title">分级预警决策</div>
+        <div class="card-sub">风险等级判定 · 执行器调节</div>
+        <div class="formula" data-edit="formula">
+          <i>u</i><sub>k</sub><sup>*</sup> <span class="op">=</span> argmin <i>J</i>(<i>ẑ</i><sub>k|k</sub>, <i>u</i><sub>k</sub>) <span class="op">s.t.</span> <i>T</i> ≤ <i>T</i><sub>max</sub>
+        </div>
+        <div class="mini" data-edit="illustration">
+          <svg viewBox="0 0 168 58" width="168" height="58">
+            <!-- risk gauge -->
+            <rect x="16" y="30" width="40" height="14" rx="3" fill="var(--c3, #2f7a5a)" opacity="0.18" stroke="var(--c3, #2f7a5a)" stroke-width="0.9"/>
+            <rect x="60" y="30" width="40" height="14" rx="3" fill="var(--c2, #b3541e)" opacity="0.18" stroke="var(--c2, #b3541e)" stroke-width="0.9"/>
+            <rect x="104" y="30" width="40" height="14" rx="3" fill="var(--c2, #b3541e)" opacity="0.18" stroke="var(--c2, #b3541e)" stroke-width="0.9"/>
+            <text x="22" y="40" font-size="9" fill="var(--c3-ink, #1c4633)" font-family="sans-serif">正常</text>
+            <text x="66" y="40" font-size="9" fill="var(--c2-ink, #6b3412)" font-family="sans-serif">关注</text>
+            <text x="110" y="40" font-size="9" fill="var(--c2-ink, #6b3412)" font-family="sans-serif">预警</text>
+            <!-- indicator -->
+            <path d="M84,8 L84,26 M80,22 L84,26 L88,22" fill="none" stroke="var(--c2, #b3541e)" stroke-width="1.3" stroke-linecap="round"/>
+            <text x="60" y="16" font-size="9.5" fill="var(--c2, #b3541e)" font-weight="600" font-family="sans-serif">风险指数 R<tspan baseline-shift="sub" font-size="7">k</tspan></text>
+            <!-- threshold line -->
+            <line x1="60" y1="30" x2="60" y2="44" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8" stroke-dasharray="2 2"/>
+            <line x1="104" y1="30" x2="104" y2="44" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8" stroke-dasharray="2 2"/>
+          </svg>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- ============ FEEDBACK ROW ============ -->
+  <div class="feedback-row">
+    <div class="fb" data-edit="badge">
+      <svg viewBox="0 0 16 16" width="12" height="12">
+        <path d="M13 8 a5 5 0 1 1 -1.5 -3.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+        <path d="M13 2.5 V5 H10.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      状态重估反馈
+    </div>
+    <div></div>
+    <div></div>
+    <div></div>
+    <div class="fb" data-edit="badge">
+      <svg viewBox="0 0 16 16" width="12" height="12">
+        <path d="M3 8 H13 M9.5 4.5 L13 8 L9.5 11.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      滚动时域推进
+    </div>
+  </div>
+
+  <!-- ============ LEGEND ============ -->
+  <div class="legend-row">
+    <div class="lg"><span class="lg-dot" style="background:var(--c1,#1e4e79)"></span> 感知与估计</div>
+    <div class="lg"><span class="lg-dot" style="background:var(--c2,#b3541e)"></span> 特征与决策</div>
+    <div class="lg"><span class="lg-dot" style="background:var(--c3,#2f7a5a)"></span> 预测模型</div>
+    <div class="lg"><span class="lg-dot" style="background:var(--c4,#6b4a9e)"></span> MPC 滚动优化</div>
+    <div class="lg"><span class="lg-dot" style="background:var(--grid-line,#e2e8f0);border:0.9px solid var(--wire-stroke,#475569)"></span> 闭环反馈</div>
+  </div>
+
+</div>
+</body>
+</html>

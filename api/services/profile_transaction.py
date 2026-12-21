@@ -46,7 +46,11 @@ def _restore(path: Path, snapshot: tuple[bytes, int] | None) -> None:
 
 
 def _slot_label(slot: str) -> str:
-    return "对话子代理" if slot == "chat" else f"阶段 {slot}"
+    if slot == "chat":
+        return "对话子代理"
+    if slot.startswith("artist_"):
+        return f"绘图画手 {slot.split('_', 1)[1]}"
+    return f"阶段 {slot}"
 
 
 def save_profile_transaction(
@@ -55,6 +59,7 @@ def save_profile_transaction(
     api_key: str = "",
     *,
     route_api_keys: Mapping[str, str] | None = None,
+    extra_secrets: Mapping[str, str] | None = None,
 ) -> None:
     """Save profile plus primary and per-route API keys while preserving previous files on failure."""
     with _PROFILE_LOCK:
@@ -92,6 +97,16 @@ def save_profile_transaction(
         if api_key:
             cred_batch["primary"] = (profile.provider.api_type, profile.provider.base_url, api_key)
 
+        u4_prov = effective_slot_provider(profile, "U4")
+        u4_scope = credential_scope(u4_prov.api_type, u4_prov.base_url)
+        u4_key_name, u4_scope_name = route_env_var_names("U4")
+        u4_existing_key, u4_existing_scope = read_secret_with_origin(u4_key_name, u4_scope_name, paths)
+        u4_has_valid_key = bool(
+            "U4" in normalized_route_keys
+            or (u4_existing_key and u4_existing_scope == u4_scope)
+            or (u4_scope == primary_scope and (api_key or prior_key_matches_profile))
+        )
+
         for slot in ROUTE_SLOTS:
             if slot == "primary":
                 continue
@@ -101,6 +116,8 @@ def save_profile_transaction(
             if supplied_slot_key:
                 cred_batch[slot] = (prov.api_type, prov.base_url, supplied_slot_key)
                 continue
+            if slot.startswith("artist_") and eff_scope == u4_scope and u4_has_valid_key:
+                continue
             if eff_scope != primary_scope:
                 key_name, scope_name = route_env_var_names(slot)
                 existing_slot_key, existing_slot_scope = read_secret_with_origin(key_name, scope_name, paths)
@@ -109,15 +126,25 @@ def save_profile_transaction(
                         f"{_slot_label(slot)}配置了独立的请求地址或协议，请填写并保存对应的 API Key。"
                     )
 
+        clean_extra = {
+            str(k).strip(): str(v).strip()
+            for k, v in (extra_secrets or {}).items()
+            if str(k).strip() in ("VISION_API_KEY", "VISION_SECONDARY_API_KEY", "IMAGE_GEN_API_KEY") and str(v).strip()
+        }
+
         profile_snapshot = _snapshot(paths.model_profile_file)
-        env_snapshot = _snapshot(paths.env_file) if cred_batch else None
+        env_snapshot = _snapshot(paths.env_file) if (cred_batch or clean_extra) else None
         try:
             if cred_batch:
                 save_route_credentials_batch(paths, cred_batch)
+            if clean_extra:
+                from api.services.env_store import write_secrets
+
+                write_secrets(clean_extra, paths)
             save_model_profile(profile, paths)
         except Exception:
             logger.exception("Profile transaction failed; restoring previous profile and .env snapshots")
-            if cred_batch:
+            if cred_batch or clean_extra:
                 _restore(paths.env_file, env_snapshot)
             _restore(paths.model_profile_file, profile_snapshot)
             raise

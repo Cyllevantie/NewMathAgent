@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>整体技术路线图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1327px;
+    height: 981px;
+    display: grid;
+    /* outer x boundaries: 0,10,24,100,148,174,1110,1137,1143,1310,1316,1327 */
+    grid-template-columns: 10px 14px 76px 48px 26px 936px 27px 6px 167px 6px 11px;
+    /* outer y boundaries: 0,10,55,71,250,268,488,515,790,818,969,981 */
+    grid-template-rows: 10px 45px 16px 179px 18px 220px 27px 275px 28px 151px 12px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Noto Sans SC", "Microsoft YaHei", "SimHei", sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .slot { display: block; }
+
+  /* ---------- header bars ---------- */
+  .hdr {
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 6px;
+    background: linear-gradient(180deg, var(--c3, #D4909E) 0%, var(--c3-ink, #8E4F5E) 100%);
+    color: #ffffff;
+    font-weight: 900;
+    font-size: 16px;
+    line-height: 19px;
+    white-space: nowrap;
+  }
+  .hdr-1 { grid-area: 2 / 2 / 3 / 5; }
+  .hdr-2 { grid-area: 2 / 6 / 3 / 7; }
+  .hdr-3 { grid-area: 2 / 8 / 3 / 11; }
+  .hdr .slot { transform: translateY(-2.5px); }
+
+  /* ---------- left vertical stage bars ---------- */
+  .bar {
+    grid-column: 3 / 4;
+    align-self: start;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 8px;
+    color: #ffffff;
+    font-weight: 900;
+    font-size: 14px;
+    line-height: 19.75px;
+  }
+  .bar .slot { text-align: center; }
+  .bar .ch { display: block; line-height: 19.75px; }
+  .bar-teal   { grid-row: 4 / 5; height: 180px; margin-top: 1px; background: linear-gradient(180deg, var(--c1, #6BADAE) 0%, var(--c1-ink, #2F6F70) 100%); }
+  .bar-orange { grid-row: 6 / 7; height: 221px; background: linear-gradient(180deg, var(--c2, #E7AC6A) 0%, var(--c2-ink, #9A6428) 100%); }
+  .bar-blue   { grid-row: 8 / 9; height: 276px; margin-top: 1px; background: linear-gradient(180deg, var(--c1, #799DBE) 0%, var(--c1-ink, #3F5F7F) 100%); }
+  .bar-plum   { grid-row: 10 / 11; height: 152px; background: linear-gradient(180deg, var(--c3, #B0798E) 0%, var(--c3-ink, #6F4655) 100%); }
+
+  /* ---------- section frames (nested boundary grids) ---------- */
+  .frame { display: grid; border-radius: 10px; }
+
+  /* 提出问题 frame: origin (174,71), 936 x 179 */
+  .s1 {
+    grid-area: 4 / 6 / 5 / 7;
+    background: var(--c1-soft, #F6FAFB);
+    grid-template-columns: 21px 14px 248px 14px 26px 14px 132px 19px 132px 19px 133px 19px 112px 13px 20px;
+    grid-template-rows: 14px 31px 52px 9px 4px 38px 9px 10px 12px;
+  }
+  /* 分析问题 frame: origin (174,268), 936 x 220 */
+  .s2 {
+    grid-area: 6 / 6 / 7 / 7;
+    background: var(--c2-soft, #FFF9F0);
+    grid-template-columns: 21px 13px 196px 17px 196px 19px 26px 14px 187px 19px 188px 20px 20px;
+    grid-template-rows: 13px 39px 54px 15px 54px 33px 12px;
+  }
+  /* 解决问题 frame: origin (174,515), 936 x 275 */
+  .s3 {
+    grid-area: 8 / 6 / 9 / 7;
+    background: var(--c4-soft, #F0F4FA);
+    grid-template-columns: 21px 19px 182px 25px 196px 24px 182px 24px 216px 27px 20px;
+    grid-template-rows: 14px 36px 61px 21px 12px 38px 59px 22px 12px;
+  }
+  /* 研究结论 frame: origin (174,818), 936 x 151 */
+  .s4 {
+    grid-area: 10 / 6 / 11 / 7;
+    background: var(--c3-soft, #FDF0F4);
+    grid-template-columns: 40px 210px 24px 209px 25px 209px 25px 181px 13px;
+    grid-template-rows: 26px 60px 14px 44px 7px;
+  }
+
+  /* ---------- panels ---------- */
+  .panel { border: 2px solid var(--c1, #7BBCBC); border-radius: 12px; background: var(--c1-soft, #E7F4F4); }
+  .s2 .panel { border-color: var(--c2, #E7B860); background: var(--c2-soft, #FFF5E6); }
+  .s3 .panel { border-color: var(--c4, #6B8EBE); background: var(--c1-soft, #DFECF7); }
+
+  /* ---------- node boxes ---------- */
+  .node {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+    border: 2px solid var(--c1, #7BBCBC);
+    border-radius: 8px;
+    background: var(--c1-tint, #E7F4F4);
+    min-width: 0;
+  }
+  .node .slot { display: flex; flex-direction: column; align-items: center; }
+  .node .s { transform: translateY(-1px); }
+  .s1 .node .t { transform: translateY(-0.6px); }
+  .s2 .node .t { transform: translateY(-0.75px); }
+  .s2 .node .s { transform: translateY(-2px); }
+  .s3 .pbox .t { transform: translateY(-0.75px); }
+  .mx { font-family: Arial, sans-serif; font-size: 9px; }
+  .wbox  { border-color: var(--c1, #7BBCBC); background: var(--c1-tint, #E7F4F4); }
+  .ybox  { border-color: var(--c2, #D5B556); background: var(--c2-soft, #FFF1CC); }
+  .cbox  { border-color: var(--c1, #4DBECC); background: var(--c1-tint, #E7F4F4); border-radius: 7px; font-weight: 500; font-size: 11px; color: var(--c1-ink, #1F5F66); }
+  .o2box { border-color: var(--c2, #E7B860); background: var(--c2-tint, #FFF1CC); border-radius: 7px; }
+  .darkbox { border: 3px solid var(--c4, #3C5980); background: var(--c4-soft, #D9E7FB); }
+  .pbox  { border-color: var(--c5, #9573A6); background: var(--c5-soft, #E1D5E7); }
+  .pkbox { border-color: var(--c3, #B8534F); background: var(--c3-soft, #F7CDCC); }
+
+  /* text styles */
+  .t { display: block; font-weight: 900; font-size: 14px; line-height: 19px; color: var(--ink-primary, #1e293b); white-space: nowrap; }
+  .s { display: block; font-weight: 500; font-size: 11px; line-height: 16px; color: var(--ink-muted, #64748b); white-space: nowrap; }
+  .secttl { font-weight: 900; font-size: 14px; line-height: 19px; color: var(--ink-primary, #1e293b); text-align: center; white-space: nowrap; align-self: center; justify-self: center; }
+
+  /* ---- section 1 placements ---- */
+  .s1-panel-l { grid-area: 2 / 2 / 9 / 5; }
+  .s1-panel-r { grid-area: 2 / 6 / 9 / 15; }
+  .s1-w1 { grid-area: 3 / 3 / 4 / 4; }
+  .s1-w2 { grid-area: 5 / 3 / 8 / 4; }
+  .s1-y1 { grid-area: 3 / 7 / 4 / 8; }
+  .s1-y2 { grid-area: 3 / 9 / 4 / 10; }
+  .s1-y3 { grid-area: 3 / 11 / 4 / 12; }
+  .s1-y4 { grid-area: 3 / 13 / 4 / 14; }
+  .s1-c1 { grid-area: 6 / 7 / 7 / 8; }
+  .s1-c2 { grid-area: 6 / 9 / 7 / 10; }
+  .s1-c3 { grid-area: 6 / 11 / 7 / 12; }
+  .s1-c4 { grid-area: 6 / 13 / 7 / 14; }
+  .s1-tl { grid-area: 2 / 2 / 3 / 5; transform: translateY(6px); }
+  .s1-tr { grid-area: 2 / 6 / 3 / 15; transform: translateY(6px); }
+
+  /* ---- section 2 placements ---- */
+  .s2-panel-l { grid-area: 2 / 2 / 7 / 7; }
+  .s2-panel-r { grid-area: 2 / 8 / 7 / 13; }
+  .s2-l1 { grid-area: 3 / 3 / 4 / 4; }
+  .s2-l2 { grid-area: 3 / 5 / 4 / 6; }
+  .s2-l3 { grid-area: 5 / 3 / 6 / 4; }
+  .s2-l4 { grid-area: 5 / 5 / 6 / 6; }
+  .s2-r1 { grid-area: 3 / 9 / 4 / 10; }
+  .s2-r2 { grid-area: 3 / 11 / 4 / 12; }
+  .s2-r3 { grid-area: 5 / 9 / 6 / 10; }
+  .s2-r4 { grid-area: 5 / 11 / 6 / 12; }
+  .s2-tl { grid-area: 2 / 2 / 3 / 7; transform: translateY(2px); }
+  .s2-tr { grid-area: 2 / 8 / 3 / 13; transform: translateY(2px); }
+
+  /* ---- section 3 placements ---- */
+  .s3-top { grid-area: 2 / 2 / 5 / 11; }
+  .s3-bot { grid-area: 6 / 2 / 9 / 11; }
+  .s3-b1 { grid-area: 3 / 3 / 4 / 4; }
+  .s3-b2 { grid-area: 3 / 5 / 4 / 6; }
+  .s3-b3 { grid-area: 3 / 7 / 4 / 8; }
+  .s3-b4 { grid-area: 3 / 9 / 4 / 10; }
+  .s3-p1 { grid-area: 7 / 3 / 8 / 4; }
+  .s3-p2 { grid-area: 7 / 5 / 8 / 6; }
+  .s3-p3 { grid-area: 7 / 7 / 8 / 8; }
+  .s3-p4 { grid-area: 7 / 9 / 8 / 10; }
+  .s3-tt { grid-area: 2 / 2 / 3 / 11; transform: translateY(2.5px); }
+  .s3-tb { grid-area: 6 / 2 / 7 / 11; transform: translateY(1.5px); }
+
+  /* ---- section 4 placements ---- */
+  .s4-p1 { grid-area: 2 / 2 / 3 / 3; }
+  .s4-p2 { grid-area: 2 / 4 / 3 / 5; }
+  .s4-p3 { grid-area: 2 / 6 / 3 / 7; }
+  .s4-p4 { grid-area: 2 / 8 / 3 / 9; }
+  .cybar {
+    grid-area: 4 / 1 / 5 / 10;
+    display: flex; align-items: center; justify-content: center;
+    border: 2px solid var(--c1, #4DBECC);
+    border-radius: 6px;
+    background: linear-gradient(180deg, var(--c1-soft, #E8F4F7) 0%, var(--c1-tint, #DBEEF3) 100%);
+    font-weight: 900; font-size: 14px; line-height: 19px; color: var(--c1-ink, #1F5F66);
+    white-space: nowrap;
+  }
+  .cybar .slot { transform: translateY(0px); }
+
+  /* ---------- right column: 研究方法 boxes ---------- */
+  .rcol {
+    grid-area: 4 / 9 / 11 / 10;
+    display: grid;
+    grid-template-columns: 168px;
+    /* local y boundaries (origin 71): 14,167,210,404,458,576,588,707,747,897,898 */
+    grid-template-rows: 14px 153px 43px 194px 54px 118px 12px 119px 40px 150px 1px;
+  }
+  .gbox {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    border: 2px solid var(--c1, #81B366);
+    border-radius: 10px;
+    background: linear-gradient(180deg, var(--c6-soft, #D3ECD9) 0%, var(--c6-tint, #C2E1C9) 100%);
+    text-align: center;
+  }
+  .gbox .slot { display: flex; flex-direction: column; align-items: center; }
+  .ritem { display: flex; flex-direction: column; align-items: center; }
+  .ritem + .ritem { margin-top: 15px; }
+  .rs { display: block; font-weight: 500; font-size: 11px; line-height: 16px; color: var(--ink-muted, #64748b); white-space: nowrap; }
+  .g4 .slot { transform: translateY(1px); }
+  .g5 .slot { transform: translateY(-1px); }
+  .g1 { grid-row: 2 / 3; }
+  .g2 { grid-row: 4 / 5; }
+  .g3 { grid-row: 6 / 7; }
+  .g4 { grid-row: 8 / 9; }
+  .g5 { grid-row: 10 / 11; }
+
+  .wires { position: absolute; left: 0; top: 0; width: 1327px; height: 981px; pointer-events: none; }
+
+  /* semantic palette bindings */
+  .s1 .secttl { color: var(--c1-ink, #2F6F70); }
+.s2 .secttl { color: var(--c2-ink, #9A6428); }
+.s3 .secttl { color: var(--c4-ink, #3F5F7F); }
+.s4 .secttl { color: var(--c3-ink, #6F4655); }
+.s1 .wbox .t, .s1 .cbox { color: var(--c1-ink, #2F6F70); }
+.s1 .ybox .t { color: var(--c2-ink, #9A6428); }
+.s2 .o2box .t { color: var(--c2-ink, #9A6428); }
+.s3 .ybox .t { color: var(--c2-ink, #9A6428); }
+.s3 .darkbox .t { color: var(--c4-ink, #3F5F7F); }
+.s3 .pbox .t { color: var(--c5-ink, #5E3F6E); }
+.s4 .pkbox .t { color: var(--c3-ink, #6F4655); }
+.s1 .wbox .s, .s1 .cbox .s { color: var(--c1-ink, #2F6F70); }
+.s1 .ybox .s, .s2 .o2box .s, .s3 .ybox .s { color: var(--c2-ink, #9A6428); }
+.s3 .darkbox .s { color: var(--c4-ink, #3F5F7F); }
+.s3 .pbox .s { color: var(--c5-ink, #5E3F6E); }
+.s4 .pkbox .s { color: var(--c3-ink, #6F4655); }
+.gbox { border-color: var(--c6, #81B366); }
+.gbox .t { color: var(--c6-ink, #3F6B2E); }
+.gbox .rs { color: var(--c6-ink, #3F6B2E); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00261" data-source-fig="fig_00261" data-width="1327" data-height="981" data-category="flowchart">
+
+  <!-- ===== header bars ===== -->
+  <div class="hdr hdr-1" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false">研究框架</span></div>
+  <div class="hdr hdr-2" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false">研究内容</span></div>
+  <div class="hdr hdr-3" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false">研究方法</span></div>
+
+  <!-- ===== left stage bars ===== -->
+  <div class="bar bar-teal" data-slot="s04"><span class="slot" spellcheck="false"><span class="ch">提</span><span class="ch">出</span><span class="ch">问</span><span class="ch">题</span></span></div>
+  <div class="bar bar-orange" data-slot="s05"><span class="slot" spellcheck="false"><span class="ch">分</span><span class="ch">析</span><span class="ch">问</span><span class="ch">题</span></span></div>
+  <div class="bar bar-blue" data-slot="s06"><span class="slot" spellcheck="false"><span class="ch">解</span><span class="ch">决</span><span class="ch">问</span><span class="ch">题</span></span></div>
+  <div class="bar bar-plum" data-slot="s07"><span class="slot" spellcheck="false"><span class="ch">研</span><span class="ch">究</span><span class="ch">结</span><span class="ch">论</span></span></div>
+
+  <!-- ===== 提出问题 ===== -->
+  <div class="frame s1">
+    <div class="panel s1-panel-l" aria-hidden="true"></div>
+    <div class="panel s1-panel-r" aria-hidden="true"></div>
+
+    <div class="wbox node s1-w1" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false"><span class="t">双碳战略</span><span class="s">新能源消纳难题</span></span></div>
+    <div class="wbox node s1-w2" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false"><span class="t">绿电直连模式</span><span class="s">电氢氨一体化园区</span></span></div>
+
+    <div class="ybox node s1-y1" data-slot="s12" data-edit="card"><span class="slot" spellcheck="false"><span class="t">问题一</span><span class="s">运行指标分析</span></span></div>
+    <div class="ybox node s1-y2" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false"><span class="t">问题二</span><span class="s">离散调节优化</span></span></div>
+    <div class="ybox node s1-y3" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false"><span class="t">问题三</span><span class="s">连续调节优化</span></span></div>
+    <div class="ybox node s1-y4" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false"><span class="t">问题四</span><span class="s">离网储能配置</span></span></div>
+
+    <div class="cbox node s1-c1" data-slot="s16" data-edit="card"><span class="slot" spellcheck="false">绿电指标约束</span></div>
+    <div class="cbox node s1-c2" data-slot="s17" data-edit="card"><span class="slot" spellcheck="false">功率平衡约束</span></div>
+    <div class="cbox node s1-c3" data-slot="s18" data-edit="card"><span class="slot" spellcheck="false">设备运行约束</span></div>
+    <div class="cbox node s1-c4" data-slot="s19" data-edit="card"><span class="slot" spellcheck="false">储能SOC约束</span></div>
+
+    <div class="secttl s1-tl" data-slot="s08"><span class="slot" spellcheck="false">研究背景</span></div>
+    <div class="secttl s1-tr" data-slot="s11"><span class="slot" spellcheck="false">问题拆解</span></div>
+  </div>
+
+  <!-- ===== 分析问题 ===== -->
+  <div class="frame s2">
+    <div class="panel s2-panel-l" aria-hidden="true"></div>
+    <div class="panel s2-panel-r" aria-hidden="true"></div>
+
+    <div class="o2box node s2-l1" data-slot="s21" data-edit="card"><span class="slot" spellcheck="false"><span class="t">风光出力计算</span><span class="s">标幺功率<span class="mx">×</span>装机容量</span></span></div>
+    <div class="o2box node s2-l2" data-slot="s22" data-edit="card"><span class="slot" spellcheck="false"><span class="t">购售电判定</span><span class="s">净功率正负分流</span></span></div>
+    <div class="o2box node s2-l3" data-slot="s23" data-edit="card"><span class="slot" spellcheck="false"><span class="t">负荷功率叠加</span><span class="s">电解槽+合成氨+常规</span></span></div>
+    <div class="o2box node s2-l4" data-slot="s24" data-edit="card"><span class="slot" spellcheck="false"><span class="t">绿电指标计算</span><span class="s">自用率/绿电比/上网比</span></span></div>
+
+    <div class="o2box node s2-r1" data-slot="s26" data-edit="card"><span class="slot" spellcheck="false"><span class="t">分时电价</span><span class="s">峰平谷购电成本</span></span></div>
+    <div class="o2box node s2-r2" data-slot="s27" data-edit="card"><span class="slot" spellcheck="false"><span class="t">售电收益</span><span class="s">风光余电上网</span></span></div>
+    <div class="o2box node s2-r3" data-slot="s28" data-edit="card"><span class="slot" spellcheck="false"><span class="t">吨氨成本</span><span class="s">综合用电成本/产量</span></span></div>
+    <div class="o2box node s2-r4" data-slot="s29" data-edit="card"><span class="slot" spellcheck="false"><span class="t">24场景统计</span><span class="s">全年成本分布</span></span></div>
+
+    <div class="secttl s2-tl" data-slot="s20"><span class="slot" spellcheck="false">功率平衡建模</span></div>
+    <div class="secttl s2-tr" data-slot="s25"><span class="slot" spellcheck="false">经济性分析</span></div>
+  </div>
+
+  <!-- ===== 解决问题 ===== -->
+  <div class="frame s3">
+    <div class="panel s3-top" aria-hidden="true"></div>
+    <div class="panel s3-bot" aria-hidden="true"></div>
+
+    <div class="ybox node s3-b1" data-slot="s31" data-edit="card"><span class="slot" spellcheck="false"><span class="t">离散调节</span><span class="s">开停机时段枚举</span></span></div>
+    <div class="darkbox node s3-b2" data-slot="s32" data-edit="card"><span class="slot" spellcheck="false"><span class="t">★ 连续调节</span><span class="s">LP功率优化调度</span></span></div>
+    <div class="ybox node s3-b3" data-slot="s33" data-edit="card"><span class="slot" spellcheck="false"><span class="t">离网运行</span><span class="s">风光自给约束</span></span></div>
+    <div class="ybox node s3-b4" data-slot="s34" data-edit="card"><span class="slot" spellcheck="false"><span class="t">储能配置</span><span class="s">容量优化+SOC管理</span></span></div>
+
+    <div class="pbox node s3-p1" data-slot="s36" data-edit="card"><span class="slot" spellcheck="false"><span class="t">24场景遍历</span><span class="s">6风<span class="mx">×</span>4光组合</span></span></div>
+    <div class="pbox node s3-p2" data-slot="s37" data-edit="card"><span class="slot" spellcheck="false"><span class="t">绿电合规统计</span><span class="s">全满足/部分/不满足</span></span></div>
+    <div class="pbox node s3-p3" data-slot="s38" data-edit="card"><span class="slot" spellcheck="false"><span class="t">灵敏度分析</span><span class="s">关键参数扰动</span></span></div>
+    <div class="pbox node s3-p4" data-slot="s39" data-edit="card"><span class="slot" spellcheck="false"><span class="t">离网vs联网对比</span><span class="s">经济性评估</span></span></div>
+
+    <div class="secttl s3-tt" data-slot="s30"><span class="slot" spellcheck="false">优化调度模型</span></div>
+    <div class="secttl s3-tb" data-slot="s35"><span class="slot" spellcheck="false">多场景分析与验证</span></div>
+  </div>
+
+  <!-- ===== 研究结论 ===== -->
+  <div class="frame s4">
+    <div class="pkbox node s4-p1" data-slot="s40" data-edit="card"><span class="slot" spellcheck="false"><span class="t">最优调度方案</span><span class="s">各场景最低吨氨成本</span></span></div>
+    <div class="pkbox node s4-p2" data-slot="s41" data-edit="card"><span class="slot" spellcheck="false"><span class="t">储能配置建议</span><span class="s">容量/功率最优方案</span></span></div>
+    <div class="pkbox node s4-p3" data-slot="s42" data-edit="card"><span class="slot" spellcheck="false"><span class="t">政策建议</span><span class="s">绿电直连发展对策</span></span></div>
+    <div class="pkbox node s4-p4" data-slot="s43" data-edit="card"><span class="slot" spellcheck="false"><span class="t">电力系统影响</span><span class="s">渗透率利弊分析</span></span></div>
+
+    <div class="cybar" data-slot="s44"><span class="slot" spellcheck="false">附件数据 功率平衡 绿电指标 优化调度 多场景验证 最优方案输出</span></div>
+  </div>
+
+  <!-- ===== right column: 研究方法 ===== -->
+  <div class="rcol">
+    <div class="gbox g1" data-slot="s45"><span class="slot" spellcheck="false"><span class="ritem"><span class="t">数据读取</span><span class="rs">Pandas</span></span><span class="ritem"><span class="t">参数解析</span><span class="rs">Excel附件</span></span></span></div>
+    <div class="gbox g2" data-slot="s46"><span class="slot" spellcheck="false"><span class="ritem"><span class="t">功率平衡</span><span class="rs">逐时段计算</span></span><span class="ritem"><span class="t">指标评估</span><span class="rs">合规性判定</span></span></span></div>
+    <div class="gbox g3" data-slot="s47"><span class="slot" spellcheck="false"><span class="ritem"><span class="t">线性规划</span><span class="rs">SciPy linprog</span></span><span class="ritem"><span class="t">枚举搜索</span><span class="rs">组合优化</span></span></span></div>
+    <div class="gbox g4" data-slot="s48"><span class="slot" spellcheck="false"><span class="ritem"><span class="t">场景分析</span><span class="rs">蒙特卡洛</span></span><span class="ritem"><span class="t">统计检验</span><span class="rs">分布拟合</span></span></span></div>
+    <div class="gbox g5" data-slot="s49"><span class="slot" spellcheck="false"><span class="ritem"><span class="t">可视化</span><span class="rs">Matplotlib</span></span><span class="ritem"><span class="t">论文撰写</span><span class="rs">LaTeX</span></span></span></div>
+  </div>
+
+  <!-- ===== SVG layer: dashed frames, section connectors, small arrows ===== -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1327 981" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none" stroke-width="1.5" stroke-linecap="butt" stroke-dasharray="16.5 8.2">
+      <rect x="174.3" y="71.2" width="935.4" height="179" rx="10" stroke="var(--c1-tint, #AACFCF)"/>
+      <rect x="174.3" y="268.3" width="935.4" height="220" rx="10" stroke="var(--c2-tint, #E7D5B0)"/>
+      <rect x="174.3" y="515.3" width="935.4" height="275" rx="10" stroke="var(--c1-tint, #B8D4F0)"/>
+      <rect x="174.3" y="818.3" width="935.4" height="150.7" rx="10" stroke="var(--c3-tint, #DFB8C7)"/>
+    </g>
+    <g fill="var(--c1, #6BADAE)">
+      <!-- connector: 提出问题 -> 分析问题 -->
+      <polygon points="634,251.8 651,251.8 642.5,268"/>
+      <!-- connector: 分析问题 -> 解决问题 -->
+      <rect x="640.6" y="487.5" width="4" height="12"/>
+      <polygon points="633.8,499.2 651.2,499.2 642.5,515"/>
+      <!-- connector: 解决问题 -> 研究结论 -->
+      <rect x="640.6" y="790.5" width="4" height="11.5"/>
+      <polygon points="634.5,801.8 650.5,801.8 642.5,818"/>
+    </g>
+    <g fill="var(--c4, #6B8EBE)">
+      <!-- 优化调度模型: 节点间箭头 -->
+      <rect x="395" y="593.4" width="15" height="3.2"/>
+      <polygon points="409,587.5 422,595 409,602.5"/>
+      <rect x="617" y="593.4" width="13.5" height="3.2"/>
+      <polygon points="629.5,587.5 641.5,595 629.5,602.5"/>
+      <rect x="821.5" y="593.4" width="14.5" height="3.2"/>
+      <polygon points="835.5,587.5 847.5,595 835.5,602.5"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多级韧性供应链中断恢复与应急补货 · 源网荷储协同结构</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .fig {
+    width: 760px;
+    height: 519px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig * { box-sizing: border-box; }
+
+  /* ---------- TOP BAR ---------- */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 6px;
+    padding: 8px 14px;
+    background: var(--c1-soft, #f0f5fa);
+  }
+  .topbar .tb-left { display: flex; flex-direction: column; gap: 3px; }
+  .topbar .tb-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    letter-spacing: 0.2px;
+  }
+  .topbar .tb-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  .tb-badge {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    border: 0.9px solid var(--c1, #1e4e79);
+    white-space: nowrap;
+  }
+
+  /* ---------- MAIN GRID ---------- */
+  .main-grid {
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+    align-items: stretch;
+    flex: 1 1 auto;
+  }
+
+  .layer-rail {
+    width: 46px;
+    flex: 0 0 46px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border-right: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-right: 6px;
+  }
+  .layer-rail .rail-label {
+    flex: 1 1 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--ink-muted, #64748b);
+    writing-mode: vertical-rl;
+    letter-spacing: 1.5px;
+  }
+
+  .columns {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: row;
+    gap: 5px;
+    align-items: stretch;
+  }
+
+  .col-card {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 7px 7px;
+    border-radius: 6px;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+  }
+  .col-card.c1 { background: var(--c1-soft, #f0f5fa); border-color: var(--c1-tint, #dbe8f4); }
+  .col-card.c2 { background: var(--c2-soft, #f5f3ff); border-color: var(--c2-tint, #e6e0f8); }
+  .col-card.c3 { background: var(--c3-soft, #f0fdf7); border-color: var(--c3-tint, #d3f2e3); }
+  .col-card.c4 { background: var(--c4-soft, #fff7f0); border-color: var(--c4-tint, #f9e0cd); }
+
+  .col-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .col-head .ch-name {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+  }
+  .col-head .ch-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    flex: 0 0 8px;
+  }
+  .c1 .ch-dot { background: var(--c1, #1e4e79); }
+  .c2 .ch-dot { background: var(--c2, #6d4aff); }
+  .c3 .ch-dot { background: var(--c3, #0f9d6e); }
+  .c4 .ch-dot { background: var(--c4, #e07b39); }
+
+  .node-box {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 5px;
+    padding: 6px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .node-box .nb-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+  }
+  .node-box .nb-desc {
+    font-size: 10px;
+    line-height: 1.35;
+    color: var(--ink-muted, #64748b);
+  }
+  .node-box .nb-formula {
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-size: 10.5px;
+    font-style: italic;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa);
+    border-radius: 3px;
+    padding: 2px 5px;
+    margin-top: 1px;
+    white-space: nowrap;
+  }
+  .c2 .node-box .nb-formula { color: var(--c2-ink, #3b2a80); background: var(--c2-soft, #f5f3ff); }
+  .c3 .node-box .nb-formula { color: var(--c3-ink, #0a5f43); background: var(--c3-soft, #f0fdf7); }
+  .c4 .node-box .nb-formula { color: var(--c4-ink, #8a4a1c); background: var(--c4-soft, #fff7f0); }
+
+  .mini-svg-wrap {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 5px;
+    padding: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .arrow-col {
+    flex: 0 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .arrow-col svg { display: block; }
+
+  /* ---------- BOTTOM FEEDBACK ROW ---------- */
+  .feedback-row {
+    height: 24px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 6px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+  .fb-chip {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .fb-chip .fb-key {
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+  }
+  .fb-line {
+    flex: 1 1 auto;
+    height: 1px;
+    border-top: 0.9px dashed var(--wire-stroke, #475569);
+    position: relative;
+  }
+  .fb-line::after {
+    content: '';
+    position: absolute;
+    right: -1px; top: -3px;
+    width: 6px; height: 6px;
+    border-top: 0.9px solid var(--wire-stroke, #475569);
+    border-right: 0.9px solid var(--wire-stroke, #475569);
+    transform: rotate(45deg);
+  }
+</style>
+</head>
+<body>
+
+<div class="fig">
+
+  <!-- ==================== TOP BANNER ==================== -->
+  <div class="topbar" data-edit="card">
+    <div class="tb-left">
+      <div class="tb-title">多级韧性供应链中断恢复与应急补货</div>
+      <div class="tb-sub">源网荷储协同结构 · 三级韧性响应与应急资源重配置</div>
+    </div>
+    <div class="tb-badge" data-edit="badge">韧性指数 R<sub>t</sub> ≥ 0.85</div>
+  </div>
+
+  <!-- ==================== MAIN GRID ==================== -->
+  <div class="main-grid" data-edit="card">
+
+    <!-- Layer rail -->
+    <div class="layer-rail">
+      <div class="rail-label">策略层</div>
+      <div class="rail-label">执行层</div>
+    </div>
+
+    <div class="columns">
+
+      <!-- ===== COLUMN 1 : 源 (Supply Source) ===== -->
+      <div class="col-card c1" data-edit="card">
+        <div class="col-head">
+          <span class="ch-name">源 · 供应侧</span>
+          <span class="ch-dot"></span>
+        </div>
+        <div class="node-box" data-edit="card">
+          <div class="nb-title">中断风险感知</div>
+          <div class="nb-desc">节点失效率、履约缺口</div>
+          <div class="nb-formula" data-edit="formula">q<sub>i</sub> = 1 − ∏(1−p<sub>ij</sub>)</div>
+        </div>
+        <div class="mini-svg-wrap" data-edit="illustration">
+          <svg viewBox="0 0 112 52" width="112" height="52" xmlns="http://www.w3.org/2000/svg">
+            <line x1="8" y1="44" x2="104" y2="44" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+            <line x1="8" y1="8" x2="8" y2="44" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+            <polyline points="10,40 28,30 46,33 64,16 82,22 102,10"
+              fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.6" stroke-linejoin="round"/>
+            <circle cx="64" cy="16" r="2.4" fill="var(--c1,#1e4e79)"/>
+            <circle cx="102" cy="10" r="2.4" fill="var(--c1,#1e4e79)"/>
+            <line x1="64" y1="16" x2="64" y2="44" stroke="var(--c1,#1e4e79)" stroke-width="0.7" stroke-dasharray="2,2"/>
+            <text x="10" y="16" font-size="6.5" fill="var(--ink-muted,#64748b)">中断冲击幅值</text>
+          </svg>
+        </div>
+        <div class="node-box" data-edit="card">
+          <div class="nb-title">产能重调度</div>
+          <div class="nb-desc">闲置产线启用 · 负荷再分配</div>
+          <div class="nb-formula" data-edit="formula">x<sub>i</sub>(t+1) = x<sub>i</sub>(t) + η·Δd<sub>i</sub></div>
+        </div>
+      </div>
+
+      <!-- Arrow col 1→2 -->
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+          <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke,#475569)" stroke-width="1.2"/>
+          <path d="M15 8 L21 12 L15 16" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- ===== COLUMN 2 : 网 (Network) ===== -->
+      <div class="col-card c2" data-edit="card">
+        <div class="col-head">
+          <span class="ch-name">网 · 流通网络</span>
+          <span class="ch-dot"></span>
+        </div>
+        <div class="node-box" data-edit="card">
+          <div class="nb-title">多级拓扑重构</div>
+          <div class="nb-desc">干线切换 · 备份路径激活</div>
+          <div class="nb-formula" data-edit="formula">G′ = (V, E ∖ E<sub>fail</sub>)</div>
+        </div>
+        <div class="mini-svg-wrap" data-edit="illustration">
+          <svg viewBox="0 0 112 52" width="112" height="52" xmlns="http://www.w3.org/2000/svg">
+            <line x1="14" y1="14" x2="52" y2="14" stroke="var(--c2,#6d4aff)" stroke-width="1.3"/>
+            <line x1="52" y1="14" x2="96" y2="26" stroke="var(--c2,#6d4aff)" stroke-width="1.3"/>
+            <line x1="14" y1="14" x2="40" y2="40" stroke="var(--wire-stroke,#475569)" stroke-width="0.9" stroke-dasharray="2.5,2"/>
+            <line x1="40" y1="40" x2="96" y2="26" stroke="var(--wire-stroke,#475569)" stroke-width="0.9" stroke-dasharray="2.5,2"/>
+            <circle cx="14" cy="14" r="4" fill="var(--c2-tint,#e6e0f8)" stroke="var(--c2,#6d4aff)" stroke-width="1"/>
+            <circle cx="52" cy="14" r="4" fill="var(--c2-tint,#e6e0f8)" stroke="var(--c2,#6d4aff)" stroke-width="1"/>
+            <circle cx="96" cy="26" r="4" fill="var(--c2-tint,#e6e0f8)" stroke="var(--c2,#6d4aff)" stroke-width="1"/>
+            <circle cx="40" cy="40" r="4" fill="var(--canvas-bg,#ffffff)" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+            <text x="20" y="10" font-size="6.5" fill="var(--ink-muted,#64748b)">备份路径</text>
+          </svg>
+        </div>
+        <div class="node-box" data-edit="card">
+          <div class="nb-title">流量重新路由</div>
+          <div class="nb-desc">拥塞约束下的流量分配</div>
+          <div class="nb-formula" data-edit="formula">f<sub>ij</sub> ≤ c<sub>ij</sub>, ∑f<sub>ij</sub> = D</div>
+        </div>
+      </div>
+
+      <!-- Arrow col 2→3 -->
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+          <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke,#475569)" stroke-width="1.2"/>
+          <path d="M15 8 L21 12 L15 16" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- ===== COLUMN 3 : 荷 (Demand) ===== -->
+      <div class="col-card c3" data-edit="card">
+        <div class="col-head">
+          <span class="ch-name">荷 · 需求侧</span>
+          <span class="ch-dot"></span>
+        </div>
+        <div class="node-box" data-edit="card">
+          <div class="nb-title">需求分级响应</div>
+          <div class="nb-desc">刚需保障 · 柔性可调负荷</div>
+          <div class="nb-formula" data-edit="formula">d<sub>i</sub> = d<sub>i</sub><sup>刚性</sup>+α<sub>i</sub>d<sub>i</sub><sup>柔性</sup></div>
+        </div>
+        <div class="mini-svg-wrap" data-edit="illustration">
+          <svg viewBox="0 0 112 52" width="112" height="52" xmlns="http://www.w3.org/2000/svg">
+            <line x1="8" y1="44" x2="104" y2="44" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+            <rect x="14" y="20" width="12" height="24" fill="var(--c3,#0f9d6e)" opacity="0.85"/>
+            <rect x="32" y="28" width="12" height="16" fill="var(--c3-tint,#d3f2e3)" stroke="var(--c3,#0f9d6e)" stroke-width="0.8"/>
+            <rect x="50" y="14" width="12" height="30" fill="var(--c3,#0f9d6e)" opacity="0.85"/>
+            <rect x="68" y="32" width="12" height="12" fill="var(--c3-tint,#d3f2e3)" stroke="var(--c3,#0f9d6e)" stroke-width="0.8"/>
+            <rect x="86" y="24" width="12" height="20" fill="var(--c3,#0f9d6e)" opacity="0.85"/>
+            <text x="14" y="12" font-size="6.5" fill="var(--ink-muted,#64748b)">刚性 · 柔性</text>
+          </svg>
+        </div>
+        <div class="node-box" data-edit="card">
+          <div class="nb-title">损失缓释</div>
+          <div class="nb-desc">缺货惩罚与履约优先级</div>
+          <div class="nb-formula" data-edit="formula">L = ∑ w<sub>i</sub>·max(0, d<sub>i</sub>−s<sub>i</sub>)</div>
+        </div>
+      </div>
+
+      <!-- Arrow col 3→4 -->
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+          <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke,#475569)" stroke-width="1.2"/>
+          <path d="M15 8 L21 12 L15 16" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- ===== COLUMN 4 : 储 (Storage) ===== -->
+      <div class="col-card c4" data-edit="card">
+        <div class="col-head">
+          <span class="ch-name">储 · 应急储备</span>
+          <span class="ch-dot"></span>
+        </div>
+        <div class="node-box" data-edit="card">
+          <div class="nb-title">应急补货触发</div>
+          <div class="nb-desc">安全库存阈值 · 补货提前期</div>
+          <div class="nb-formula" data-edit="formula">s<sub>i</sub> ≤ r<sub>i</sub> ⇒ 触发补货</div>
+        </div>
+        <div class="mini-svg-wrap" data-edit="illustration">
+          <svg viewBox="0 0 112 52" width="112" height="52" xmlns="http://www.w3.org/2000/svg">
+            <line x1="8" y1="44" x2="104" y2="44" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+            <line x1="8" y1="18" x2="104" y2="18" stroke="var(--c4,#e07b39)" stroke-width="0.9" stroke-dasharray="3,2"/>
+            <polyline points="10,14 26,22 40,34 56,40 70,26 84,14 102,12"
+              fill="none" stroke="var(--c4,#e07b39)" stroke-width="1.6" stroke-linejoin="round"/>
+            <circle cx="56" cy="40" r="2.4" fill="var(--c4,#e07b39)"/>
+            <text x="10" y="10" font-size="6.5" fill="var(--ink-muted,#64748b)">库存水平 vs 阈值</text>
+          </svg>
+        </div>
+        <div class="node-box" data-edit="card">
+          <div class="nb-title">缓冲释放策略</div>
+          <div class="nb-desc">中央仓调拨 · 区域仓联动</div>
+          <div class="nb-formula" data-edit="formula">b<sub>k</sub>(t) = min(B<sub>k</sub>, Δ<sub>k</sub>·τ<sub>k</sub>)</div>
+        </div>
+      </div>
+
+    </div><!-- /columns -->
+  </div><!-- /main-grid -->
+
+  <!-- ==================== BOTTOM FEEDBACK ROW ==================== -->
+  <div class="feedback-row">
+    <div class="fb-chip">
+      <span class="fb-key">反馈闭环</span>
+      <span>R<sub>t</sub> → 策略层再优化</span>
+    </div>
+    <div class="fb-line"></div>
+    <div class="fb-chip">
+      <span class="fb-key">收敛判据</span>
+      <span>‖ΔR‖ &lt; ε</span>
+    </div>
+  </div>
+
+</div><!-- /fig -->
+</body>
+</html>

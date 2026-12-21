@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    display: flex; justify-content: center; align-items: center;
+  }
+  .fig {
+    width: 720px; height: 323px;
+    position: relative; overflow: hidden; box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .top-row {
+    display: flex; flex-direction: row; gap: 8px;
+    flex: 1 1 auto; min-height: 0;
+  }
+  .panel {
+    display: flex; flex-direction: column;
+    border-radius: 6px;
+    padding: 8px;
+  }
+  .panel-left {
+    width: 232px; flex: 0 0 232px;
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1, #1e4e79);
+    gap: 4px;
+  }
+  .panel-right {
+    flex: 1 1 auto; min-width: 0;
+    background: var(--c2-soft, #f4f8f5);
+    border: 0.9px dashed var(--c2, #2e7d5b);
+    gap: 3px;
+  }
+  .arrow-col {
+    flex: 0 0 20px; width: 20px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .panel-head {
+    font-size: 12.5px; font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    letter-spacing: 0.2px;
+    margin-bottom: 2px;
+  }
+  .panel-head.b { color: var(--c2-ink, #173b2f); }
+  .matrix-wrap {
+    display: flex; flex-direction: row; gap: 4px;
+    flex: 1 1 auto; min-height: 0;
+  }
+  .yaxis {
+    display: flex; flex-direction: column; justify-content: space-between;
+    align-items: center; width: 14px;
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+    padding-top: 2px; padding-bottom: 2px;
+  }
+  .yaxis-label {
+    writing-mode: vertical-rl;
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+    text-align: center; width: 12px;
+  }
+  .grid-5 {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    grid-template-rows: repeat(5, 1fr);
+    gap: 2px;
+    min-height: 0;
+  }
+  .cell {
+    border-radius: 2px;
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10.5px; font-weight: 600;
+    min-height: 0;
+  }
+  .cell-v-low  { background: var(--c1-tint, #dbe8f4); color: var(--c1-ink, #122d47); }
+  .cell-low    { background: var(--c2-tint, #d9ede2); color: var(--c2-ink, #173b2f); }
+  .cell-mid    { background: var(--c3-tint, #fcefc5); color: var(--c3-ink, #7a5b00); }
+  .cell-high   { background: var(--c3-tint, #f7d9b8); color: var(--c3-ink, #7a3d00); border: 0.6px solid var(--c3, #c9771c); }
+  .cell-vhigh  { background: var(--c4, #b03a2e); color: #ffffff; border: 0.6px solid var(--c4-ink, #7a1f18); }
+
+  .xaxis {
+    display: flex; justify-content: space-between;
+    margin-left: 18px; margin-right: 0;
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+    padding-top: 1px;
+  }
+  .xaxis-label {
+    text-align: center; font-size: 10.5px; color: var(--ink-muted, #64748b);
+    margin-left: 18px;
+  }
+
+  .reg-row {
+    display: grid;
+    grid-template-columns: 20px 118px 40px 1fr;
+    gap: 4px;
+    align-items: center;
+    font-size: 10.5px;
+    padding: 2px 0;
+    border-bottom: 0.9px solid var(--c2, #2e7d5b);
+  }
+  .reg-row:last-child { border-bottom: none; }
+  .reg-id {
+    font-weight: 700; color: var(--c1, #1e4e79);
+    font-size: 10.5px;
+  }
+  .reg-name { color: var(--ink-primary, #1e293b); font-size: 10.5px; }
+  .reg-level {
+    font-size: 10px; font-weight: 600;
+    text-align: center; border-radius: 3px; padding: 1px 3px;
+    color: #fff;
+  }
+  .lv-vhigh { background: var(--c4, #b03a2e); }
+  .lv-high  { background: var(--c3, #c9771c); color: var(--c3-ink, #7a3d00); }
+  .lv-mid   { background: var(--c3-tint, #fcefc5); color: var(--c3-ink, #7a5b00); border: 0.6px solid var(--c3, #b8951e); }
+  .lv-low   { background: var(--c2, #2e7d5b); color: #ffffff; }
+  .reg-act {
+    color: var(--ink-muted, #64748b); font-size: 10px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .bottom-row {
+    flex: 0 0 24px; height: 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+    padding: 0 2px;
+    border-top: 0.9px dashed var(--c3, #c9771c);
+  }
+  .formula-chip {
+    font-size: 10.5px; color: var(--c1-ink, #122d47);
+    font-style: italic;
+    font-family: 'Lexend', serif;
+  }
+  .legend {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 10px;
+  }
+  .legend-dot {
+    width: 9px; height: 9px; border-radius: 2px; display: inline-block;
+  }
+
+  /* semantic palette bindings */
+  .panel-left .panel-head { color: var(--c1-ink, #122d47); }
+.panel-right .panel-head.b { color: var(--c2-ink, #173b2f); }
+.reg-id { color: var(--c1, #1e4e79); }
+.formula-chip { color: var(--c3-ink, #7a5b00); }
+.legend-dot { background: var(--c4, #b03a2e); }
+.arrow-col svg line { stroke: var(--c3, #c9771c); }
+.arrow-col svg polygon { fill: var(--c3, #c9771c); }
+.cell-v-low { border: 0.6px solid var(--c1, #1e4e79); }
+.cell-low { border: 0.6px solid var(--c2, #2e7d5b); }
+.cell-mid { border: 0.6px solid var(--c3, #b8951e); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <div class="top-row">
+
+    <!-- LEFT: Risk Matrix -->
+    <div class="panel panel-left" data-edit="card">
+      <div class="panel-head">(a) 风险矩阵 · 可能性 × 影响</div>
+      <div class="matrix-wrap">
+        <div class="yaxis">
+          <span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
+        </div>
+        <div class="grid-5" data-edit="illustration">
+          <!-- Row 5 (top) -->
+          <div class="cell cell-high">9</div>
+          <div class="cell cell-vhigh">12</div>
+          <div class="cell cell-vhigh">15</div>
+          <div class="cell cell-vhigh">20</div>
+          <div class="cell cell-vhigh">25</div>
+          <!-- Row 4 -->
+          <div class="cell cell-mid">8</div>
+          <div class="cell cell-high">10</div>
+          <div class="cell cell-vhigh">14</div>
+          <div class="cell cell-vhigh">18</div>
+          <div class="cell cell-vhigh">22</div>
+          <!-- Row 3 -->
+          <div class="cell cell-low">5</div>
+          <div class="cell cell-mid">7</div>
+          <div class="cell cell-high">11</div>
+          <div class="cell cell-vhigh">15</div>
+          <div class="cell cell-vhigh">19</div>
+          <!-- Row 2 -->
+          <div class="cell cell-v-low">3</div>
+          <div class="cell cell-low">6</div>
+          <div class="cell cell-mid">9</div>
+          <div class="cell cell-high">12</div>
+          <div class="cell cell-vhigh">15</div>
+          <!-- Row 1 (bottom) -->
+          <div class="cell cell-v-low">2</div>
+          <div class="cell cell-v-low">4</div>
+          <div class="cell cell-low">6</div>
+          <div class="cell cell-mid">8</div>
+          <div class="cell cell-high">10</div>
+        </div>
+      </div>
+      <div class="xaxis">
+        <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span>
+      </div>
+      <div class="xaxis-label">影响程度 →</div>
+      <div class="yaxis-label" style="position:absolute; left:4px; top:60px; height:100px;">可能性 ↑</div>
+    </div>
+
+    <!-- ARROW COLUMN -->
+    <div class="arrow-col" data-edit="illustration">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <line x1="3" y1="12" x2="18" y2="12"
+              stroke="var(--c3, #c9771c)" stroke-width="1.6" stroke-linecap="round"/>
+        <polygon points="16,8 22,12 16,16"
+                 fill="var(--c3, #c9771c)"/>
+      </svg>
+    </div>
+
+    <!-- RIGHT: Register -->
+    <div class="panel panel-right" data-edit="card">
+      <div class="panel-head b">(b) 风险登记与应对策略</div>
+
+      <div class="reg-row">
+        <span class="reg-id">R1</span>
+        <span class="reg-name">运力急剧波动</span>
+        <span class="reg-level lv-vhigh">高</span>
+        <span class="reg-act">规避：动态重排图</span>
+      </div>
+      <div class="reg-row">
+        <span class="reg-id">R2</span>
+        <span class="reg-name">车底周转滞后</span>
+        <span class="reg-level lv-vhigh">极高</span>
+        <span class="reg-act">减轻：备用车底池</span>
+      </div>
+      <div class="reg-row">
+        <span class="reg-id">R3</span>
+        <span class="reg-name">区段能力饱和</span>
+        <span class="reg-level lv-high">较高</span>
+        <span class="reg-act">转移：跨线协同</span>
+      </div>
+      <div class="reg-row">
+        <span class="reg-id">R4</span>
+        <span class="reg-name">开行方案漂移</span>
+        <span class="reg-level lv-mid">中</span>
+        <span class="reg-act">减轻：周期滚动优化</span>
+      </div>
+      <div class="reg-row">
+        <span class="reg-id">R5</span>
+        <span class="reg-name">检修窗口冲突</span>
+        <span class="reg-level lv-mid">中</span>
+        <span class="reg-act">规避：窗口预分配</span>
+      </div>
+      <div class="reg-row">
+        <span class="reg-id">R6</span>
+        <span class="reg-name">设备一般故障</span>
+        <span class="reg-level lv-low">低</span>
+        <span class="reg-act">接受：备品备件</span>
+      </div>
+      <div class="reg-row">
+        <span class="reg-id">R7</span>
+        <span class="reg-name">天气延误</span>
+        <span class="reg-level lv-low">低</span>
+        <span class="reg-act">接受：弹性时刻表</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- BOTTOM ROW -->
+  <div class="bottom-row">
+    <span class="formula-chip" data-edit="formula">
+      <i>R</i> = <i>P</i> × <i>I</i> &nbsp;|&nbsp; 等级：<i>R</i> ≥ 15 极高，10–14 高，5–9 中，&lt; 5 低
+    </span>
+    <span class="legend">
+      <span class="legend-dot" style="background:var(--c1-tint,#dbe8f4)"></span><span>极低</span>
+      <span class="legend-dot" style="background:var(--c2-tint,#d9ede2)"></span><span>低</span>
+      <span class="legend-dot" style="background:var(--c3-tint, #fcefc5)"></span><span>中</span>
+      <span class="legend-dot" style="background:var(--c3-tint, #f7d9b8)"></span><span>高</span>
+      <span class="legend-dot" style="background:var(--c4,#b03a2e)"></span><span>极高</span>
+    </span>
+  </div>
+
+</div>
+</body>
+</html>

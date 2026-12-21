@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>LSTM + 双对数需求函数预测模型与 G-PSO 优化</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    position: relative;
+    width: 1313px;
+    height: 454px;
+    display: grid;
+    grid-template-columns: 12px 878px 386px 37px;
+    grid-template-rows: 53px 352px 49px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "DengXian", "Microsoft YaHei", "SimHei", sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-text-stroke: 0.25px currentColor;
+  }
+  .fig .slot { display: inline-block; }
+
+  /* ---------- left panel (origin 12,53 · 878 x 352) ---------- */
+  .pL { grid-area: 2 / 2 / 3 / 3; position: relative; }
+  .gL {
+    position: relative;
+    display: grid;
+    width: 878px; height: 352px;
+    grid-template-columns: 11px 15px 134px 15px 7px 76px 6px 67px 61px 44px 70px 15px 133px 3px 12px 39px 144px 26px;
+    grid-template-rows: 5px 16px 9px 3px 30px 10px 15px 15px 3px 8px 11px 2px 35px 1px 4px 8px 3px 1px 40px 10px 1px 20px 6px 15px 5px 6px 1px 41px 1px 5px 1px 11px 10px;
+  }
+  /* solid frame around LSTM 1..6 */
+  .lstm-frame {
+    grid-area: 2 / 2 / 33 / 5;
+    border: 2.6px solid var(--c1, #1b242c);
+    border-radius: 1px;
+    background: transparent;
+  }
+  .node {
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    border: 2.6px solid var(--c2, #1b242c);
+    border-radius: 1.5px;
+    background: var(--c1-tint, #efedec);
+    font-size: 18.5px;
+    line-height: 23px;
+    white-space: nowrap;
+  }
+  .node.peach { background: var(--c2-tint, #FBEBDB); }
+  .node .slot { transform: translateY(1px); }
+  .xiuzheng .slot { transform: translateY(2.5px); }
+  .dots .slot { transform: translateY(8px); }
+  .lstm1, .lstm2, .lstm3, .lstm4, .lstm5, .lstm6, .lstm7, .lstm8 { font-size: 19px; letter-spacing: 0.5px; }
+  .gepinlei .ln:last-child, .chengben .ln:last-child { letter-spacing: 0.8px; }
+  .node.frame { background: transparent; border: 2.6px solid var(--c1, #1b242c); }
+  .node .ln { display: block; }
+
+  .lstm1 { grid-area: 3 / 3 / 6 / 4; }
+  .lstm2 { grid-area: 7 / 3 / 11 / 4; }
+  .lstm3 { grid-area: 12 / 3 / 16 / 4; }
+  .lstm4 { grid-area: 18 / 3 / 20 / 4; }
+  .lstm5 { grid-area: 21 / 3 / 25 / 4; }
+  .lstm6 { grid-area: 28 / 3 / 30 / 4; }
+  .lstm-frame { grid-area: 2 / 2 / 33 / 5; }
+
+  .gepinlei   { grid-area: 5 / 8 / 9 / 11; }
+  .jiage      { grid-area: 13 / 6 / 17 / 9; }
+  .xiuzheng   { grid-area: 26 / 7 / 31 / 10; }
+  .xiuzheng2  { grid-area: 4 / 12 / 10 / 15; }
+  .lstm7outer { grid-area: 14 / 12 / 33 / 16; }
+  .lstm7      { grid-area: 19 / 13 / 20 / 14; }
+  .lstm8      { grid-area: 22 / 13 / 25 / 14; }
+  .dots       { grid-area: 27 / 13 / 29 / 14; }
+  .yueshu     { grid-area: 8 / 17 / 15 / 18; }
+  .sunhao     { grid-area: 17 / 17 / 23 / 18; }
+  .chengben   { grid-area: 24 / 17 / 32 / 18; }
+
+  /* floating texts inside left panel */
+  .t-shijian {
+    grid-area: 5 / 6 / 6 / 8;
+    align-self: center; justify-self: center;
+    font-size: 19px; line-height: 1; white-space: nowrap;
+    transform: translate(-8px, 3px);
+  }
+  .t-red {
+    grid-area: 19 / 7 / 20 / 10;
+    align-self: center; justify-self: center;
+    font-size: 17px; line-height: 1; white-space: nowrap;
+    color: var(--c3, #EC6A68);
+    -webkit-text-stroke: 0.3px var(--c3, #EC6A68);
+    transform: translate(-10px, 15px);
+  }
+  .t-shuru {
+    grid-area: 22 / 11 / 24 / 12;
+    align-self: center; justify-self: center;
+    font-size: 18.5px; line-height: 1; white-space: nowrap;
+    transform: translate(-9px, 9px);
+  }
+
+  /* ---------- right panel (origin 890,53 · 386 x 352) ---------- */
+  .pR { grid-area: 2 / 3 / 3 / 4; }
+  .gR {
+    display: grid;
+    width: 386px; height: 352px;
+    grid-template-columns: 41px 130px 28.5px 28.5px 132px 26px;
+    grid-template-rows: 27px 80px 29px 188px 28px;
+  }
+  .gbest {
+    grid-area: 2 / 2 / 5 / 3;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; line-height: 1;
+    white-space: nowrap;
+    transform: translateY(1.5px);
+  }
+  .gbest .slot { font-family: "DengXian", "Arial", sans-serif; }
+  .rbox {
+    border: 2.6px solid var(--c1-ink, #1b242c);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    font-size: 18.5px;
+    line-height: 23px;
+  }
+  .rbox .ln { display: block; }
+  .rbox .slot { transform: translateY(1px); }
+  .p30 { grid-area: 2 / 5 / 3 / 6; background: var(--c2-tint, #FBEBDB); }
+  .p70 { grid-area: 4 / 5 / 5 / 6; background: var(--c3-tint, #efedec); }
+
+  /* ---------- bottom labels & top note ---------- */
+  .lbl {
+    align-self: center; justify-self: center;
+    font-size: 18.5px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--ink-primary, #1e293b);
+  }
+  .lbl-left  { grid-area: 3 / 2 / 4 / 3; transform: translate(-116px, 5.5px); }
+  .lbl-right { grid-area: 3 / 3 / 4 / 4; transform: translate(-87.5px, 5.5px); }
+  .topnote {
+    grid-area: 1 / 3 / 2 / 4;
+    align-self: center; justify-self: center;
+    font-size: 18.3px; line-height: 1; white-space: nowrap;
+    transform: translate(119px, 7.5px);
+  }
+
+  .bglayer { position: absolute; left: 0; top: 0; width: 1313px; height: 454px; pointer-events: none; z-index: 0; }
+  .pL, .pR, .lbl, .topnote { position: relative; z-index: 2; }
+  .wires { position: absolute; left: 0; top: 0; width: 1313px; height: 454px; pointer-events: none; z-index: 5; }
+
+  /* semantic palette bindings */
+  .pL .lstm-frame, .pL .lstm7outer { border-color: var(--c1, #1b242c); }
+.pL .lstm1, .pL .lstm2, .pL .lstm3, .pL .lstm4, .pL .lstm5, .pL .lstm6, .pL .lstm7, .pL .lstm8, .pL .dots { background: var(--c1-tint, #efedec); border-color: var(--c1, #1b242c); color: var(--c1-ink, #1b242c); }
+.pL .gepinlei, .pL .chengben { background: var(--c2-tint, #FBEBDB); border-color: var(--c2, #1b242c); color: var(--c2-ink, #1b242c); }
+.pL .jiage, .pL .xiuzheng2 { background: var(--c3-tint, #efedec); border-color: var(--c3, #1b242c); color: var(--c3-ink, #1b242c); }
+.pL .xiuzheng { background: var(--c4-tint, #FBEBDB); border-color: var(--c4, #1b242c); color: var(--c4-ink, #1b242c); }
+.pL .yueshu, .pL .sunhao { background: var(--c4-tint, #efedec); border-color: var(--c4, #1b242c); color: var(--c4-ink, #1b242c); }
+.pL .t-shijian, .pL .t-shuru { color: var(--c1-ink, #1b242c); }
+.pL .t-red { color: var(--c3, #EC6A68); -webkit-text-stroke-color: var(--c3, #EC6A68); }
+.pR .gbest { color: var(--c2-ink, #1b242c); }
+.pR .rbox { border-color: var(--c2, #1b242c); color: var(--c2-ink, #1b242c); }
+.pR .p30 { background: var(--c2-tint, #FBEBDB); border-color: var(--c2, #1b242c); }
+.pR .p70 { background: var(--c3-tint, #efedec); border-color: var(--c3, #1b242c); }
+.lbl-left { color: var(--c1-ink, #1b242c); }
+.lbl-right { color: var(--c2-ink, #1b242c); }
+.topnote { color: var(--c3-ink, #1b242c); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00017" data-source-fig="fig_00017" data-width="1313" data-height="454" data-category="flowchart">
+
+  <svg data-edit="illustration" class="bglayer" viewBox="0 0 1313 454" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="996" cy="229.5" rx="65.5" ry="154.5" fill="var(--c2-tint, #FBEBDB)"/>
+  </svg>
+
+  <!-- ===== Left: LSTM + 双对数需求函数 预测模型 ===== -->
+  <div class="pL"><div class="gL">
+    <div class="node frame lstm-frame" aria-hidden="true" data-edit="card"></div>
+    <div class="node lstm1" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false">LSTM 1</span></div>
+    <div class="node lstm2" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false">LSTM 2</span></div>
+    <div class="node lstm3" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false">LSTM 3</span></div>
+    <div class="node lstm4" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false">LSTM 4</span></div>
+    <div class="node lstm5" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false">LSTM 5</span></div>
+    <div class="node lstm6" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false">LSTM 6</span></div>
+
+    <div class="t-shijian" data-slot="s07"><span class="slot" spellcheck="false">时间维度</span></div>
+    <div class="node peach gepinlei" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">各品类的销量</span><span class="ln">LSTM预测</span></span></div>
+    <div class="node jiage" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false">销售价格</span></div>
+    <div class="t-red" data-slot="s10"><span class="slot" spellcheck="false">双对数需求函数</span></div>
+    <div class="node peach xiuzheng" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false">修正函数</span></div>
+
+    <div class="node xiuzheng2" data-slot="s12" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">修正后的</span><span class="ln">预测销量</span></span></div>
+
+    <div class="node frame lstm7outer" aria-hidden="true" data-edit="card"></div>
+    <div class="node lstm7" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false">LSTM 7</span></div>
+    <div class="node lstm8" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false">LSTM 8</span></div>
+    <div class="node dots" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false">……</span></div>
+    <div class="t-shuru" data-slot="s16"><span class="slot" spellcheck="false">输入售价</span></div>
+
+    <div class="node yueshu" data-slot="s17" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">约束函数</span><span class="ln">指定上下界</span></span></div>
+    <div class="node sunhao" data-slot="s18" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">损耗率等</span><span class="ln">其他信息</span></span></div>
+    <div class="node peach chengben" data-slot="s19" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">各品类的成本</span><span class="ln">LSTM预测</span></span></div>
+  </div></div>
+
+  <!-- ===== Right: G-PSO 优化模型 ===== -->
+  <div class="pR"><div class="gR">
+    <div class="gbest" data-slot="s20"><span class="slot" spellcheck="false">GBest PSO</span></div>
+    <div class="rbox p30" data-slot="s21"><span class="slot" spellcheck="false"><span class="ln">30%初始粒</span><span class="ln">子人为指定</span></span></div>
+    <div class="rbox p70" data-slot="s22"><span class="slot" spellcheck="false"><span class="ln">70%初始粒</span><span class="ln">子随机生成</span></span></div>
+  </div></div>
+
+  <div class="topnote" data-slot="s23"><span class="slot" spellcheck="false">更新参数调用七次</span></div>
+  <div class="lbl lbl-left" data-slot="s24"><span class="slot" spellcheck="false">LSTM + 双对数需求函数 预测模型</span></div>
+  <div class="lbl lbl-right" data-slot="s25"><span class="slot" spellcheck="false">G-PSO 优化模型</span></div>
+
+  <!-- SVG wire / frame layer: all coordinates in original canvas pixels -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1313 454" xmlns="http://www.w3.org/2000/svg">
+    <!-- dashed frames -->
+    <g fill="none" stroke="var(--c1, #1b242c)" stroke-width="3" stroke-dasharray="14.5 8">
+      <rect x="11.5" y="53" width="878" height="352.5"/>
+      <rect x="890.5" y="53" width="386" height="352.5" stroke="var(--c2, #1b242c)"/>
+    </g>
+    <!-- ellipse -->
+    <ellipse cx="996" cy="229.5" rx="65.5" ry="154.5" fill="none" stroke="var(--c2, #1b242c)" stroke-width="2.8"/>
+    <!-- connector shafts -->
+    <g fill="none" stroke="var(--c1, #2e2e2e)" stroke-width="2.3" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M187 123.5 H260"/>
+      <path d="M448 120.8 H501"/>
+      <path d="M669 120.8 H897.5 V347 H864"/>
+      <path d="M897.5 178 H864"/>
+      <path d="M897.5 265.5 H864"/>
+      <path d="M681 346.5 H704"/>
+      <path d="M216.5 228 V278.5 H407.5 V156"/>
+      <path d="M337.5 278.5 V312"/>
+      <path d="M404 356.5 H473.5 V332"/>
+      <path d="M473.5 274 V120.8"/>
+      <path d="M897.5 229.5 H914"/>
+      <path d="M1118 120.5 H1089.5 V282.5 H1118"/>
+      <path d="M1089.5 229.5 H1077"/>
+      <path d="M1083 405.5 V435 H1301.5 V11.5 H1083 V36"/>
+    </g>
+    <!-- arrowheads -->
+    <g fill="var(--c1, #2e2e2e)" stroke="none">
+      <polygon points="278,123.5 260,116.5 260,130.5"/>
+      <polygon points="520,120.8 501,114.2 501,127.4"/>
+      <polygon points="722,346.5 704,340 704,353"/>
+      <polygon points="337.5,330.5 330.5,312 344.5,312"/>
+      <polygon points="934,229.5 914,222.5 914,236.5"/>
+      <polygon points="1060.5,229.5 1077,222.5 1077,236.5"/>
+      <polygon points="1083,56 1076.5,36 1089.5,36"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

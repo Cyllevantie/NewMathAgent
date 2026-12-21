@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>港口岸桥—集卡协同调度 SEM 路径图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+    --c2: #0f766e;
+    --c2-tint: #d5ece9;
+    --c2-soft: #eef7f5;
+    --c2-ink: #0a4944;
+    --c3: #b45309;
+    --c3-tint: #f7e3cf;
+    --c3-soft: #fbf3e9;
+    --c3-ink: #7c3a07;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig {
+    width: 720px;
+    height: 446px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---------- header ---------- */
+  .hdr {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-bottom: 5px;
+    flex: 0 0 auto;
+  }
+  .hdr-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .hdr-title span { color: var(--ink-muted, #64748b); font-weight: 400; }
+  .hdr-meta {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .chip {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    background: var(--c1-soft, #f0f5fa);
+    border-radius: 3px;
+    padding: 1px 6px;
+    font-size: 10px;
+    color: var(--c1-ink, #122d47);
+    white-space: nowrap;
+  }
+
+  /* ---------- main grid ---------- */
+  .grid-main {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 1fr 26px 1.06fr 26px 1.12fr;
+    gap: 0;
+    min-height: 0;
+  }
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  /* ---------- zone panels ---------- */
+  .zone {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 6px 7px;
+    background: var(--canvas-bg, #ffffff);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-height: 0;
+  }
+  .zone.tint-c1 { background: var(--c1-soft, #f0f5fa); border-color: var(--c1-tint, #dbe8f4); }
+  .zone.tint-c2 { background: var(--c2-soft, #eef7f5); border-color: var(--c2-tint, #d5ece9); }
+  .zone.tint-c3 { background: var(--c3-soft, #fbf3e9); border-color: var(--c3-tint, #f7e3cf); }
+
+  .zone-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: var(--ink-muted, #64748b);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .zone-label::before {
+    content: "";
+    width: 6px; height: 6px;
+    border-radius: 1px;
+    background: var(--c1, #1e4e79);
+    display: inline-block;
+  }
+  .zone.tint-c2 .zone-label::before { background: var(--c2, #0f766e); }
+  .zone.tint-c3 .zone-label::before { background: var(--c3, #b45309); }
+
+  /* ---------- latent node ---------- */
+  .latent {
+    position: relative;
+    border-radius: 999px;
+    border: 1.2px solid var(--c1, #1e4e79);
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    padding: 5px 8px;
+    text-align: center;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.15;
+  }
+  .latent small {
+    display: block;
+    font-size: 9.5px;
+    font-weight: 400;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.2px;
+  }
+  .latent.c2 { border-color: var(--c2, #0f766e); background: var(--c2-tint, #d5ece9); color: var(--c2-ink, #0a4944); }
+  .latent.c3 { border-color: var(--c3, #b45309); background: var(--c3-tint, #f7e3cf); color: var(--c3-ink, #7c3a07); }
+  .latent.strong {
+    border-width: 1.8px;
+    box-shadow: 0 0 0 2px var(--c3-soft, #fbf3e9);
+  }
+
+  /* ---------- arrow columns ---------- */
+  .arrow-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding-top: 14px;
+  }
+  .arrow-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+  }
+  .arrow-slot svg { display: block; }
+  .coef {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 10.5px;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+  }
+  .coef b { font-style: normal; font-weight: 600; }
+
+  /* ---------- indicator strip ---------- */
+  .ind-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .err {
+    flex: 0 0 auto;
+    width: 15px; height: 15px;
+    border-radius: 50%;
+    border: 0.9px solid var(--wire-stroke, #475569);
+    background: var(--canvas-bg, #ffffff);
+    font-family: Georgia, serif;
+    font-style: italic;
+    font-size: 9px;
+    color: var(--wire-stroke, #475569);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+  .obs {
+    flex: 1 1 auto;
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 2.5px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 2.5px 4px;
+    font-size: 9.5px;
+    color: var(--ink-primary, #1e293b);
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .obs b { font-weight: 600; }
+  .obs i { font-family: Georgia, serif; font-style: italic; color: var(--ink-muted, #64748b); }
+
+  /* ---------- micro panels ---------- */
+  .micro {
+    border: 0.9px dashed var(--grid-line, #e2e8f0);
+    border-radius: 3px;
+    padding: 4px 6px;
+    background: var(--canvas-bg, #ffffff);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .micro-title {
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.3px;
+  }
+  .micro svg { display: block; width: 100%; height: auto; }
+
+  /* ---------- fit strip ---------- */
+  .fit-strip {
+    flex: 0 0 auto;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+  .fit-item {
+    display: flex;
+    align-items: baseline;
+    gap: 3px;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .fit-item b {
+    font-family: Georgia, serif;
+    font-style: italic;
+    font-size: 10.5px;
+    color: var(--ink-primary, #1e293b);
+    font-weight: 600;
+  }
+  .fit-sep { color: var(--grid-line, #e2e8f0); font-size: 11px; }
+  .fit-note {
+    margin-left: auto;
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    font-style: italic;
+  }
+  .fit-bar {
+    flex: 1 1 auto;
+    height: 5px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--c1-tint, #dbe8f4), var(--c2-tint, #d5ece9), var(--c3-tint, #f7e3cf));
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    min-width: 60px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= HEADER ================= -->
+  <div class="hdr">
+    <div class="hdr-title">自动化港口岸桥—集卡协同作业调度 · 结构方程模型路径图 <span>SEM Path Diagram</span></div>
+    <div class="hdr-meta">
+      <span class="chip" data-edit="badge">标准化估计</span>
+      <span class="chip" data-edit="badge">N = 248 泊位样本</span>
+    </div>
+  </div>
+
+  <!-- ================= MAIN GRID ================= -->
+  <div class="grid-main">
+
+    <!-- ---------- COLUMN 1 : EXOGENOUS ---------- -->
+    <div class="col">
+
+      <div class="zone tint-c1">
+        <div class="zone-label">外生潜变量 ξ₁</div>
+        <div class="latent" data-edit="card">
+          岸桥作业负荷
+          <small>Crane Workload · ξ₁</small>
+        </div>
+        <div class="ind-row" data-edit="card">
+          <div class="err">δ₁</div>
+          <div class="obs"><b>CWL1</b> <i>箱量峰度</i></div>
+        </div>
+        <div class="ind-row" data-edit="card">
+          <div class="err">δ₂</div>
+          <div class="obs"><b>CWL2</b> <i>吊具占用率</i></div>
+        </div>
+        <div class="ind-row" data-edit="card">
+          <div class="err">δ₃</div>
+          <div class="obs"><b>CWL3</b> <i>作业队列长度</i></div>
+        </div>
+        <div class="micro" data-edit="illustration">
+          <div class="micro-title">负荷曲线 <i>λ</i></div>
+          <svg viewBox="0 0 138 24" width="138" height="24" preserveAspectRatio="none">
+            <path d="M2,20 L16,15 L30,17 L44,9 L58,12 L72,6 L86,13 L100,4 L114,10 L136,7"
+                  fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.4"/>
+            <circle cx="100" cy="4" r="2" fill="var(--c1,#1e4e79)"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="zone tint-c2">
+        <div class="zone-label">外生潜变量 ξ₂</div>
+        <div class="latent c2" data-edit="card">
+          集卡通行韧性
+          <small>Truck Flow Resilience · ξ₂</small>
+        </div>
+        <div class="ind-row" data-edit="card">
+          <div class="err">δ₄</div>
+          <div class="obs"><b>TFR1</b> <i>车道周转</i></div>
+        </div>
+        <div class="ind-row" data-edit="card">
+          <div class="err">δ₅</div>
+          <div class="obs"><b>TFR2</b> <i>等待方差</i></div>
+        </div>
+        <div class="ind-row" data-edit="card">
+          <div class="err">δ₆</div>
+          <div class="obs"><b>TFR3</b> <i>路径冗余度</i></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ---------- ARROW COL 1 ---------- -->
+    <div class="arrow-col">
+      <div class="arrow-slot">
+        <div class="coef" data-edit="formula">β₃₁ = <b>0.42</b>***</div>
+        <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+          <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke,#475569)" stroke-width="1.1"/>
+          <path d="M18,8 L23,12 L18,16 Z" fill="var(--wire-stroke,#475569)"/>
+        </svg>
+      </div>
+      <div class="arrow-slot">
+        <div class="coef" data-edit="formula">β₃₂ = <b>0.36</b>***</div>
+        <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+          <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke,#475569)" stroke-width="1.1"/>
+          <path d="M18,8 L23,12 L18,16 Z" fill="var(--wire-stroke,#475569)"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- ---------- COLUMN 2 : MEDIATOR ---------- -->
+    <div class="col">
+
+      <div class="zone">
+        <div class="zone-label">中介潜变量 η₁</div>
+        <div class="latent c3" data-edit="card">
+          协同调度效率
+          <small>Joint Scheduling Efficiency · η₁</small>
+        </div>
+        <div class="ind-row" data-edit="card">
+          <div class="err">ε₁</div>
+          <div class="obs"><b>JSE1</b> <i>装卸—转运同步率</i></div>
+        </div>
+        <div class="ind-row" data-edit="card">
+          <div class="err">ε₂</div>
+          <div class="obs"><b>JSE2</b> <i>空闲间隙时长</i></div>
+        </div>
+        <div class="ind-row" data-edit="card">
+          <div class="err">ε₃</div>
+          <div class="obs"><b>JSE3</b> <i>指令响应时延</i></div>
+        </div>
+        <div class="micro" data-edit="illustration">
+          <div class="micro-title">载荷矩阵 <i>Λ</i></div>
+          <svg viewBox="0 0 152 30" width="152" height="30">
+            <rect x="1" y="1" width="150" height="28" fill="var(--c3-soft,#fbf3e9)" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+            <line x1="51" y1="1" x2="51" y2="29" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+            <line x1="101" y1="1" x2="101" y2="29" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+            <line x1="1" y1="15" x2="151" y2="15" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+            <text x="26" y="12" text-anchor="middle" font-size="7.5" fill="var(--c3-ink,#7c3a07)" font-family="Georgia,serif">0.84</text>
+            <text x="76" y="12" text-anchor="middle" font-size="7.5" fill="var(--c3-ink,#7c3a07)" font-family="Georgia,serif">0.78</text>
+            <text x="126" y="12" text-anchor="middle" font-size="7.5" fill="var(--c3-ink,#7c3a07)" font-family="Georgia,serif">0.81</text>
+            <text x="26" y="26" text-anchor="middle" font-size="7.5" fill="var(--ink-muted,#64748b)" font-family="Georgia,serif">0.69</text>
+            <text x="76" y="26" text-anchor="middle" font-size="7.5" fill="var(--ink-muted,#64748b)" font-family="Georgia,serif">0.72</text>
+            <text x="126" y="26" text-anchor="middle" font-size="7.5" fill="var(--ink-muted,#64748b)" font-family="Georgia,serif">0.66</text>
+          </svg>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ---------- ARROW COL 2 ---------- -->
+    <div class="arrow-col">
+      <div class="arrow-slot">
+        <div class="coef" data-edit="formula">β₄₁ = <b>0.51</b>***</div>
+        <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+          <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke,#475569)" stroke-width="1.1"/>
+          <path d="M18,8 L23,12 L18,16 Z" fill="var(--wire-stroke,#475569)"/>
+        </svg>
+      </div>
+      <div class="arrow-slot">
+        <div class="coef" data-edit="formula">β₄₂ = <b>0.27</b>**</div>
+        <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+          <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke,#475569)" stroke-width="1.1"/>
+          <path d="M18,8 L23,12 L18,16 Z" fill="var(--wire-stroke,#475569)"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- ---------- COLUMN 3 : OUTCOME ---------- -->
+    <div class="col">
+
+      <div class="zone tint-c3">
+        <div class="zone-label">内生结果变量 η₂</div>
+        <div class="latent c3 strong" data-edit="card">
+          泊位周转绩效
+          <small>Berth Turnaround Performance · η₂</small>
+        </div>
+        <div class="ind-row" data-edit="card">
+          <div class="err">ε₄</div>
+          <div class="obs"><b>BTP1</b> <i>船舶在港时长</i></div>
+        </div>
+        <div class="ind-row" data-edit="card">
+          <div class="err">ε₅</div>
+          <div class="obs"><b>BTP2</b> <i>岸桥有效工时</i></div>
+        </div>
+        <div class="ind-row" data-edit="card">
+          <div class="err">ε₆</div>
+          <div class="obs"><b>BTP3</b> <i>堆场衔接达标率</i></div>
+        </div>
+        <div class="micro" data-edit="illustration">
+          <div class="micro-title">绩效分布 <i>f(y)</i></div>
+          <svg viewBox="0 0 152 32" width="152" height="32">
+            <path d="M4,28 C22,28 26,7 44,6 C62,5 68,26 86,28 L86,28 L4,28 Z"
+                  fill="var(--c3-tint,#f7e3cf)" stroke="var(--c3,#b45309)" stroke-width="1.1"/>
+            <line x1="94" y1="28" x2="148" y2="28" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+            <line x1="94" y1="6" x2="94" y2="28" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+            <path d="M100,26 C112,24 120,10 130,8 C138,6 142,18 146,26"
+                  fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.1" stroke-dasharray="3,2"/>
+            <circle cx="130" cy="8" r="2" fill="var(--c1,#1e4e79)"/>
+          </svg>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- ================= FIT STRIP ================= -->
+  <div class="fit-strip">
+    <div class="fit-item"><b>χ²/df</b> = 1.87</div>
+    <span class="fit-sep">|</span>
+    <div class="fit-item"><b>CFI</b> = 0.961</div>
+    <span class="fit-sep">|</span>
+    <div class="fit-item"><b>TLI</b> = 0.948</div>
+    <span class="fit-sep">|</span>
+    <div class="fit-item"><b>RMSEA</b> = 0.041</div>
+    <span class="fit-sep">|</span>
+    <div class="fit-item"><b>SRMR</b> = 0.032</div>
+    <div class="fit-bar" data-edit="illustration"></div>
+    <div class="fit-note" data-edit="formula">直接效应 = β₄₁ + β₃₁·β₄₂ + ε</div>
+  </div>
+
+</div>
+</body>
+</html>

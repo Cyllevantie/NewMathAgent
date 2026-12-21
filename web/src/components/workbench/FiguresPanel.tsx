@@ -1,11 +1,34 @@
 /* Figures grid shared between the inline Figures tab and its detached floating window. */
 
 import { fullPathOf } from "../../lib/format";
+import { useFigureStudio } from "../../state/FigureStudioContext";
 import { useStudio } from "../../state/StudioContext";
+import type { FigureItem } from "../../types/studio";
 import { DiagramSvg } from "../common/DiagramSvg";
 
 export function FiguresPanel() {
-  const { activeWork, atlasPalette, openFigureViewer, openFileLocation, suppressNextClickRef } = useStudio();
+  const {
+    activeWork,
+    atlasPalette,
+    openFigureViewer,
+    openFileLocation,
+    suppressNextClickRef,
+  } = useStudio();
+  const figStudio = useFigureStudio();
+
+  const handleRegenerateOne = async (f: FigureItem) => {
+    try {
+      await figStudio.regenerateWorkFigure(activeWork.id, f.id, {
+        title: f.title,
+        section: f.section,
+        caption: f.caption,
+        paletteId: figStudio.activePaletteId || f.palette || atlasPalette,
+        tplId: f.tplId || "",
+      });
+    } catch {
+      /* toast already shown in regenerateWorkFigure */
+    }
+  };
 
   if (activeWork.figures.length === 0) {
     return (
@@ -18,14 +41,17 @@ export function FiguresPanel() {
   }
 
   return (
-    <div className="grid-2">
+    <div className="grid-2 figures-uniform-grid">
       {activeWork.figures.map((f) => {
         const rel = f.file || `figures/${f.id}.svg`;
         const fp = activeWork.isDemo ? fullPathOf(activeWork, rel) : rel;
+        const regenState = figStudio.regeneratingFigs[`${activeWork.id}:${f.id}`];
+        const isRegening = Boolean(regenState);
+        const regenLabel = regenState && regenState.elapsedSec > 0 ? `⏳ 生成中 ${regenState.elapsedSec}s` : "⏳ 生成中...";
         return (
           <div
             key={f.id}
-            className="card drag-fig-card"
+            className="card drag-fig-card fig-uniform-card"
             data-drag-kind="figure"
             data-drag-id={f.id}
             data-drag-tpl={f.tplId}
@@ -34,13 +60,12 @@ export function FiguresPanel() {
             data-drag-file={rel}
             data-drag-preview={f.previewUrl || ""}
             data-drop-figure-id={f.id}
-            style={{ display: "flex", flexDirection: "column", gap: 9, cursor: "pointer" }}
             onClick={() => {
               if (suppressNextClickRef.current) return;
               openFigureViewer(f);
             }}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, flexShrink: 0 }}>
               <strong style={{ fontSize: 13 }} className="truncate">
                 {f.title}
               </strong>
@@ -61,19 +86,83 @@ export function FiguresPanel() {
                 </button>
               </div>
             </div>
-            <div>
-              <DiagramSvg tplId={f.tplId} paletteId={f.palette || atlasPalette} previewUrl={f.previewUrl} alt={f.title} />
+
+            <div className="fig-card-media">
+              <DiagramSvg
+                tplId={f.tplId}
+                paletteId={f.palette || atlasPalette}
+                previewUrl={f.previewUrl}
+                alt={f.title}
+                fitContain
+              />
             </div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-              <span className="muted truncate" style={{ fontSize: 11.5 }}>
-                {f.caption}
-              </span>
-              <span className="muted mono" style={{ fontSize: 10.5, flexShrink: 0 }}>
-                {f.section || ""}
-              </span>
+
+            <div className="fig-card-footer">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                <span className="muted truncate" style={{ fontSize: 11.5 }}>
+                  {f.caption}
+                </span>
+                <span className="muted mono" style={{ fontSize: 10.5, flexShrink: 0 }}>
+                  {f.section || ""}
+                </span>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-primary"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void figStudio.openWorkFigureInWorkbench(activeWork.id, f);
+                    }}
+                  >
+                    ✎ 进图工作台
+                  </button>
+                  {!activeWork.isDemo && (
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-soft"
+                      title="查看并切换该图件的所有历史版本与修改记录"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const isFlow =
+                          String(f.stage || "").includes("流程") ||
+                          String(f.stage || "").includes("架构") ||
+                          String(f.file || "").endsWith(".html") ||
+                          Boolean(f.tplId);
+                        figStudio.openCandidatesModal({
+                          workId: activeWork.id,
+                          figId: f.id,
+                          title: f.title,
+                          paletteId: f.palette || atlasPalette,
+                          tplId: f.tplId,
+                          kind: isFlow ? "first_figure" : "experiment",
+                        });
+                      }}
+                    >
+                      {f.candidatesCount && f.candidatesCount > 0 ? `历史绘图 (${f.candidatesCount})` : "历史绘图"}
+                    </button>
+                  )}
+                </div>
+                {!activeWork.isDemo && (
+                  <button
+                    type="button"
+                    className={`btn btn-xs${isRegening ? " btn-regenerating" : ""}`}
+                    disabled={isRegening}
+                    title="基于当前图保持原论文尺寸不变，重新生成 1 份新版本并追加到历史绘图（支持多图并行，上下文同步到左侧对话框）"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void handleRegenerateOne(f);
+                    }}
+                  >
+                    {isRegening ? regenLabel : "🔄 重新生成"}
+                  </button>
+                )}
+              </div>
             </div>
+
             <div className="drop-redraw-banner">
-              <span>松手使用该模板重绘</span>
+              <span>松手强制替换为此模板</span>
             </div>
           </div>
         );

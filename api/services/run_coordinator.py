@@ -47,6 +47,7 @@ class ActiveOperation:
     cancel_event: threading.Event = field(default_factory=threading.Event)
     child_pids: set[int] = field(default_factory=set)
     started_at: str = field(default_factory=utc_now_iso)
+    thread: threading.Thread | None = None
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     def register_pid(self, pid: int) -> None:
@@ -210,6 +211,68 @@ class RunCoordinator:
         ws = self.workspace_manager.workspace_paths(project_id)
         status = inspect_run_lock(ws)
         return status.locked and status.owner_alive
+
+    def list_active_tasks(self, *, exclude_kinds: tuple[str, ...] = ("system_update", "model_test")) -> list[dict[str, Any]]:
+        """Return a snapshot of all running pipelines, active operations, and live external workspace locks."""
+        tasks: list[dict[str, Any]] = []
+        seen_projects: set[str] = set()
+        name_cache: dict[str, str] = {}
+
+        def _workspace_name(pid: str) -> str:
+            if not pid or pid == "__global__":
+                return ""
+            if pid not in name_cache:
+                try:
+                    meta = self.workspace_manager.load_meta(pid)
+                    name_cache[pid] = meta.name or pid
+                except Exception:
+                    name_cache[pid] = pid
+            return name_cache[pid]
+
+        with self.lock:
+            for pid, entry in list(self._active_runs.items()):
+                if entry.thread is not None and entry.thread.is_alive():
+                    seen_projects.add(pid)
+                    tasks.append(
+                        {
+                            "kind": "pipeline",
+                            "project_id": pid,
+                            "project_name": _workspace_name(pid),
+                            "unit": entry.start_unit,
+                        }
+                    )
+            for op in list(self._active_ops.values()):
+                if op.kind in exclude_kinds:
+                    continue
+                tasks.append(
+                    {
+                        "kind": op.kind,
+                        "project_id": op.project_id,
+                        "project_name": _workspace_name(op.project_id),
+                        "unit": "",
+                    }
+                )
+
+        # Also inspect cross-process workspace run locks so external runs are never disrupted.
+        try:
+            for meta in self.workspace_manager.list_workspaces():
+                pid = meta.project_id
+                if pid in seen_projects:
+                    continue
+                ws = self.workspace_manager.workspace_paths(pid)
+                status = inspect_run_lock(ws)
+                if status.locked and status.owner_alive:
+                    tasks.append(
+                        {
+                            "kind": "external_pipeline",
+                            "project_id": pid,
+                            "project_name": meta.name or pid,
+                            "unit": meta.current_unit or "",
+                        }
+                    )
+        except Exception:
+            logger.debug("Cross-process run lock scan failed during active task check", exc_info=True)
+        return tasks
 
     def has_unreconciled_run(self, project_id: str) -> bool:
         with self.lock:
@@ -501,12 +564,17 @@ class RunCoordinator:
             for pid in op.snapshot_pids():
                 terminate_pid_tree(pid)
 
+        deadline = time.monotonic() + max(0.5, float(timeout_s))
+        for op in ops:
+            if op.thread is not None and op.thread.is_alive():
+                remaining = max(0.0, deadline - time.monotonic())
+                op.thread.join(timeout=remaining)
+
         if not runs:
             return
         for entry in runs:
             self.terminate_active_run(entry)
 
-        deadline = time.monotonic() + max(0.5, float(timeout_s))
         for entry in runs:
             remaining = max(0.0, deadline - time.monotonic())
             if entry.thread is not None and entry.thread.is_alive():

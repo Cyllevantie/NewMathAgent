@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+
+  .fig {
+    width: 720px; height: 372px;
+    position: relative; overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---------- Track header ---------- */
+  .track-head {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 14px;
+    flex: 0 0 auto;
+  }
+  .track-title {
+    font-size: 12px; font-weight: 700;
+    letter-spacing: .06em;
+    color: var(--ink-primary, #1e293b);
+  }
+  .track-note {
+    font-size: 10.5px; font-weight: 400;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .02em;
+  }
+  .hairline {
+    height: 1px; flex: 0 0 auto;
+    background: var(--grid-line, #e2e8f0);
+  }
+
+  /* ---------- Main 3-column row ---------- */
+  .row {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 1fr 22px 1.14fr 22px 1fr;
+    gap: 8px;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .panel {
+    position: relative;
+    display: flex; flex-direction: column;
+    gap: 6px;
+    padding: 7px 9px 8px 9px;
+    border-radius: 7px;
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    min-height: 0;
+    overflow: hidden;
+  }
+  .panel.mid {
+    background: var(--c2-soft, #eef8f6);
+    border: 0.9px solid var(--c2, #0f766e);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--c2, var(--c2, #0f766e)) 6%, transparent);
+  }
+  .panel.right {
+    background: var(--c3-soft, #fdf4ec);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+  }
+
+  .p-head {
+    display: flex; align-items: center; gap: 6px;
+    flex: 0 0 auto;
+  }
+  .badge {
+    font-size: 10px; font-weight: 700;
+    letter-spacing: .02em;
+    padding: 2px 6px;
+    border-radius: 3px;
+    color: #ffffff;
+    background: var(--c1, #1e4e79);
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  .mid .badge { background: var(--c2, #0f766e); }
+  .right .badge { background: var(--c3, #b45309); }
+
+  .p-title {
+    font-size: 12.5px; font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: .01em;
+    white-space: nowrap;
+  }
+
+  .p-sub {
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+    letter-spacing: .01em;
+    flex: 0 0 auto;
+  }
+
+  /* illustration slot */
+  .ill {
+    flex: 0 0 auto;
+    display: block;
+    border-radius: 4px;
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+
+  /* formula chip */
+  .formula {
+    font-family: 'Lexend', 'Cambria Math', Georgia, serif;
+    font-size: 10.5px;
+    line-height: 1.5;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-tint, #dbe8f4);
+    border-left: 2px solid var(--c1, #1e4e79);
+    padding: 3px 6px;
+    border-radius: 2px;
+    white-space: normal;
+    word-break: break-word;
+    overflow: visible;
+  }
+  .mid .formula {
+    color: var(--c2-ink, #083c37);
+    background: var(--c2-tint, #d3efea);
+    border-left: 2px solid var(--c2, #0f766e);
+  }
+  .right .formula {
+    color: var(--c3-ink, #5e2b05);
+    background: var(--c3-tint, #fbe6d3);
+    border-left: 2px solid var(--c3, #b45309);
+  }
+
+  /* bullet block */
+  .list {
+    display: flex; flex-direction: column; gap: 3px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .li {
+    display: flex; align-items: flex-start; gap: 5px;
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: var(--ink-primary, #1e293b);
+  }
+  .dot {
+    flex: 0 0 auto; width: 4px; height: 4px; border-radius: 50%;
+    margin-top: 5px;
+    background: var(--c1, #1e4e79);
+  }
+  .mid .dot { background: var(--c2, #0f766e); }
+  .right .dot { background: var(--c3, #b45309); }
+
+  /* arrow column */
+  .arrow-col {
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* ---------- bottom feedback row ---------- */
+  .loop-row {
+    height: 24px; flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: 1fr;
+    align-items: center;
+  }
+  .loop-line {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .02em;
+    white-space: nowrap;
+  }
+  .dash {
+    flex: 1 1 auto;
+    height: 0;
+    border-top: 1px dashed var(--wire-stroke, #475569);
+    opacity: .55;
+  }
+
+  /* footer */
+  .cap {
+    flex: 0 0 auto;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    text-align: center;
+    letter-spacing: .01em;
+  }
+
+  .hl {
+    font-weight: 700;
+    color: var(--c3, #b45309);
+  }
+  .hl2 { font-weight: 700; color: var(--c1, #1e4e79); }
+  .hl3 { font-weight: 700; color: var(--c2, #0f766e); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ===== Track header ===== -->
+  <div class="track-head">
+    <div class="track-title">研究亮点三栏图 · 城市共享出行时空需求预测与动态定价</div>
+    <div class="track-note">problem → method → finding</div>
+  </div>
+  <div class="hairline"></div>
+
+  <!-- ===== Three-column row ===== -->
+  <div class="row">
+
+    <!-- ---------- COLUMN 1: 问题 ---------- -->
+    <div class="panel" data-edit="card">
+      <div class="p-head">
+        <span class="badge" data-edit="badge">01 · 问题</span>
+        <span class="p-title">时空需求失衡</span>
+      </div>
+
+      <div class="p-sub">出行需求呈强周期 + 局部突变</div>
+
+      <!-- mini demand curve -->
+      <svg class="ill" data-edit="illustration" viewBox="0 0 176 62" width="100%" height="56" xmlns="http://www.w3.org/2000/svg">
+        <!-- grid -->
+        <line x1="6" y1="46" x2="170" y2="46" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8"/>
+        <line x1="6" y1="30" x2="170" y2="30" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8" stroke-dasharray="2 3"/>
+        <line x1="6" y1="14" x2="170" y2="14" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8" stroke-dasharray="2 3"/>
+        <!-- demand band -->
+        <path d="M6,40 C18,40 22,34 30,33 C38,32 42,20 50,19 C58,18 62,26 70,27
+                 C78,28 82,15 90,13 C98,11 102,22 110,24 C118,26 122,35 130,37
+                 C138,39 142,41 150,42 C158,43 164,42 170,42"
+              fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.6" stroke-linecap="round"/>
+        <!-- anomaly spike -->
+        <path d="M108,26 L112,8 L116,27" fill="none" stroke="var(--c3,#b45309)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="112" cy="8" r="2" fill="var(--c3,#b45309)"/>
+        <!-- axis ticks -->
+        <line x1="6" y1="46" x2="6" y2="50" stroke="var(--wire-stroke,#475569)" stroke-width="0.8"/>
+        <line x1="88" y1="46" x2="88" y2="50" stroke="var(--wire-stroke,#475569)" stroke-width="0.8"/>
+        <line x1="170" y1="46" x2="170" y2="50" stroke="var(--wire-stroke,#475569)" stroke-width="0.8"/>
+      </svg>
+
+      <div class="formula" data-edit="formula">
+        <i>λ</i>(<i>s</i>, <i>t</i>) = <i>λ</i><sub>0</sub> · exp(<i>u</i><sub>s</sub> + <i>v</i><sub>t</sub> + <i>w</i><sub>st</sub>)
+      </div>
+
+      <div class="list">
+        <div class="li"><span class="dot"></span><span>热点区域需求<span class="hl">昼夜落差 3×</span></span></div>
+        <div class="li"><span class="dot"></span><span>潮汐通勤与演唱会 / 雨天叠加冲击</span></div>
+        <div class="li"><span class="dot"></span><span>固定定价 → 空驶率高、成交率低</span></div>
+      </div>
+    </div>
+
+    <!-- ---------- ARROW 1 ---------- -->
+    <div class="arrow-col" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+        <line x1="2" y1="12" x2="15" y2="12" stroke="var(--wire-stroke,#475569)" stroke-width="1" stroke-dasharray="3 2"/>
+        <path d="M14,8 L20,12 L14,16" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ---------- COLUMN 2: 方法 ---------- -->
+    <div class="panel mid" data-edit="card">
+      <div class="p-head">
+        <span class="badge" data-edit="badge">02 · 方法</span>
+        <span class="p-title">时空图网络 + 动态定价</span>
+      </div>
+
+      <div class="p-sub">图卷积编码 · 需求响应函数 · 滚动优化</div>
+
+      <!-- mini spatio-temporal graph + matrix -->
+      <svg class="ill" data-edit="illustration" viewBox="0 0 200 66" width="100%" height="58" xmlns="http://www.w3.org/2000/svg">
+        <!-- graph nodes (left) -->
+        <line x1="18" y1="18" x2="40" y2="12" stroke="var(--c2,#0f766e)" stroke-width="0.9"/>
+        <line x1="18" y1="18" x2="34" y2="38" stroke="var(--c2,#0f766e)" stroke-width="0.9"/>
+        <line x1="40" y1="12" x2="58" y2="30" stroke="var(--c2,#0f766e)" stroke-width="0.9"/>
+        <line x1="34" y1="38" x2="58" y2="30" stroke="var(--c2,#0f766e)" stroke-width="0.9"/>
+        <line x1="40" y1="12" x2="34" y2="38" stroke="var(--c2,#0f766e)" stroke-width="0.7" stroke-dasharray="2 2"/>
+        <circle cx="18" cy="18" r="4" fill="var(--c2-tint,#d3efea)" stroke="var(--c2,#0f766e)" stroke-width="1"/>
+        <circle cx="40" cy="12" r="4" fill="var(--c2,#0f766e)"/>
+        <circle cx="34" cy="38" r="4" fill="var(--c2-tint,#d3efea)" stroke="var(--c2,#0f766e)" stroke-width="1"/>
+        <circle cx="58" cy="30" r="4" fill="var(--c2,#0f766e)"/>
+        <!-- arrow to matrix -->
+        <path d="M68,26 L78,26" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+        <path d="M76,23.5 L80,26 L76,28.5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+        <!-- heat matrix -->
+        <g>
+          <rect x="84" y="8" width="11" height="11" fill="var(--c2,#0f766e)" opacity=".92"/>
+          <rect x="95" y="8" width="11" height="11" fill="var(--c2,#0f766e)" opacity=".55"/>
+          <rect x="106" y="8" width="11" height="11" fill="var(--c2,#0f766e)" opacity=".25"/>
+          <rect x="84" y="19" width="11" height="11" fill="var(--c2,#0f766e)" opacity=".6"/>
+          <rect x="95" y="19" width="11" height="11" fill="var(--c2,#0f766e)" opacity=".95"/>
+          <rect x="106" y="19" width="11" height="11" fill="var(--c2,#0f766e)" opacity=".4"/>
+          <rect x="84" y="30" width="11" height="11" fill="var(--c2,#0f766e)" opacity=".2"/>
+          <rect x="95" y="30" width="11" height="11" fill="var(--c2,#0f766e)" opacity=".45"/>
+          <rect x="106" y="30" width="11" height="11" fill="var(--c2,#0f766e)" opacity=".85"/>
+        </g>
+        <!-- price curve (right) -->
+        <line x1="128" y1="52" x2="190" y2="52" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8"/>
+        <path d="M128,48 C138,46 142,30 150,26 C158,22 164,32 172,34 C180,36 186,38 190,40"
+              fill="none" stroke="var(--c3,#b45309)" stroke-width="1.4" stroke-linecap="round"/>
+        <line x1="128" y1="52" x2="128" y2="14" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8"/>
+        <circle cx="150" cy="26" r="2" fill="var(--c3,#b45309)"/>
+      </svg>
+
+      <div class="formula" data-edit="formula">
+        <i>p</i><sub>st</sub> = <i>a</i><sub>s</sub> + <i>b</i>·<i>λ̂</i><sub>st</sub>,&nbsp; <i>J</i> = Σ<sub>t</sub>(<i>r</i><i>p</i><sub>st</sub><i>d</i><sub>st</sub> − <i>c</i><i>e</i><sub>st</sub>)
+      </div>
+
+      <div class="list">
+        <div class="li"><span class="dot"></span><span>时空图卷积学习区域—时段耦合特征</span></div>
+        <div class="li"><span class="dot"></span><span>基于<a>需求响应</a>的可微定价层</span></div>
+        <div class="li"><span class="dot"></span><span>约束：价格上下界、供需均衡、司机收入下限</span></div>
+      </div>
+    </div>
+
+    <!-- ---------- ARROW 2 ---------- -->
+    <div class="arrow-col" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+        <line x1="2" y1="12" x2="15" y2="12" stroke="var(--wire-stroke,#475569)" stroke-width="1" stroke-dasharray="3 2"/>
+        <path d="M14,8 L20,12 L14,16" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ---------- COLUMN 3: 发现 ---------- -->
+    <div class="panel right" data-edit="card">
+      <div class="p-head">
+        <span class="badge" data-edit="badge">03 · 发现</span>
+        <span class="p-title">效率与公平双升</span>
+      </div>
+
+      <div class="p-sub">对照固定定价基准（同一城市、同一时段）</div>
+
+      <!-- mini bar comparison -->
+      <svg class="ill" data-edit="illustration" viewBox="0 0 176 64" width="100%" height="56" xmlns="http://www.w3.org/2000/svg">
+        <line x1="8" y1="54" x2="168" y2="54" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+        <!-- group 1 -->
+        <rect x="20" y="34" width="13" height="20" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="0.7"/>
+        <rect x="35" y="18" width="13" height="36" fill="var(--c1,#1e4e79)"/>
+        <!-- group 2 -->
+        <rect x="72" y="30" width="13" height="24" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="0.7"/>
+        <rect x="87" y="12" width="13" height="42" fill="var(--c3,#b45309)"/>
+        <!-- group 3 -->
+        <rect x="124" y="38" width="13" height="16" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="0.7"/>
+        <rect x="139" y="24" width="13" height="30" fill="var(--c2,#0f766e)"/>
+        <!-- value chips -->
+        <text x="41.5" y="15" text-anchor="middle" font-size="7.5" font-weight="700" fill="var(--c1,#1e4e79)">+18%</text>
+        <text x="93.5" y="9" text-anchor="middle" font-size="7.5" font-weight="700" fill="var(--c3,#b45309)">−23%</text>
+        <text x="145.5" y="21" text-anchor="middle" font-size="7.5" font-weight="700" fill="var(--c2,#0f766e)">+9%</text>
+      </svg>
+
+      <div class="formula" data-edit="formula">
+        <i>ΔR</i> = +18%, &nbsp;<i>ΔW</i> = −23%, &nbsp;<i>ΔGini</i> ↓ 0.04
+      </div>
+
+      <div class="list">
+        <div class="li"><span class="dot"></span><span>平台成交率与司机收入<span class="hl">同步提升</span></span></div>
+        <div class="li"><span class="dot"></span><span>高峰空驶里程显著下降，等待时间缩短</span></div>
+        <div class="li"><span class="dot"></span><span>分区域基尼系数下降，<span class="hl">可及性更均衡</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Bottom feedback loop row ===== -->
+  <div class="loop-row">
+    <div class="loop-line">
+      <span>滚动更新：需求反馈 → 价格重估 → 模型在线微调</span>
+      <span class="dash"></span>
+      <span>反馈闭环 · 24 h 滑动窗口</span>
+    </div>
+  </div>
+
+  <!-- ===== Caption ===== -->
+  <div class="cap">注：需求曲线、时空图与柱图为示意；数值为对比固定定价基准的相对变化（同一城市路网、同一评估时段）。</div>
+
+</div>
+</body>
+</html>

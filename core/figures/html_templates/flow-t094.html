@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>碳交易机制下制造业绿色工艺升级博弈 · 灰色关联分析流程图</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{background:var(--canvas-bg,#ffffff);margin:0;padding:0;}
+  body{
+    display:flex;justify-content:center;align-items:center;min-height:100vh;
+    font-family:'Lexend','Microsoft YaHei','PingFang SC','Noto Sans CJK SC',sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .fig{
+    width:744px;height:511px;position:relative;overflow:hidden;
+    box-sizing:border-box;background:var(--canvas-bg,#ffffff);
+    padding:12px;display:flex;flex-direction:column;gap:8px;
+    color:var(--ink-primary,#1e293b);
+  }
+  /* ============ 顶部标题条 ============ */
+  .head{
+    display:flex;align-items:flex-end;justify-content:space-between;
+    border-bottom:0.9px solid var(--wire-stroke,#475569);
+    padding-bottom:5px;flex:0 0 auto;
+  }
+  .head h1{
+    font-size:13px;font-weight:600;letter-spacing:.2px;
+    color:var(--ink-primary,#1e293b);line-height:1.25;
+  }
+  .head .tag{
+    font-size:10px;font-weight:500;color:var(--c1,#1e4e79);
+    background:var(--c1-soft,#f0f5fa);
+    border:0.9px solid var(--c1,#1e4e79);
+    border-radius:3px;padding:1.5px 6px;white-space:nowrap;
+  }
+  /* ============ 主体轨道 ============ */
+  .track{
+    flex:1 1 auto;display:flex;gap:8px;align-items:stretch;min-height:0;
+  }
+  .zone{
+    flex:1 1 0;display:flex;flex-direction:column;gap:7px;min-width:0;
+    padding:7px 8px;border:0.9px dashed var(--grid-line,#e2e8f0);
+    border-radius:4px;background:var(--canvas-bg,#ffffff);
+  }
+  .zone-head{
+    display:flex;align-items:center;gap:5px;flex:0 0 auto;
+  }
+  .zone-num{
+    font-size:10px;font-weight:700;color:var(--c1-ink,#122d47);
+    background:var(--c1-tint,#dbe8f4);border-radius:2px;
+    padding:1px 5px;letter-spacing:.3px;
+  }
+  .zone-name{
+    font-size:11px;font-weight:600;color:var(--ink-primary,#1e293b);
+  }
+  /* ============ 卡片 ============ */
+  .card{
+    border:0.9px solid var(--wire-stroke,#475569);
+    border-left:2.4px solid var(--c1,#1e4e79);
+    border-radius:3px;background:var(--canvas-bg,#ffffff);
+    padding:6px 8px;display:flex;flex-direction:column;gap:4px;
+    flex:0 0 auto;
+  }
+  .card.alt{border-left-color:var(--c2,#2f7d6e);}
+  .card.alt2{border-left-color:var(--c3,#b4693f);}
+  .c-title{
+    font-size:11px;font-weight:600;color:var(--ink-primary,#1e293b);
+    display:flex;align-items:center;justify-content:space-between;gap:4px;
+  }
+  .c-title .idx{
+    font-size:9.5px;font-weight:600;color:var(--ink-muted,#64748b);
+    font-variant-numeric:tabular-nums;letter-spacing:.4px;
+  }
+  .c-sub{font-size:10.5px;line-height:1.45;color:var(--ink-muted,#64748b);}
+  /* ============ 公式片段 ============ */
+  .chip{
+    display:inline-flex;align-items:center;gap:3px;
+    font-family:'Cambria Math','STIX Two Math',Georgia,serif;
+    font-size:11px;color:var(--c1-ink,#122d47);
+    background:var(--c1-soft,#f0f5fa);
+    border:0.9px solid var(--c1-tint,#dbe8f4);
+    border-radius:3px;padding:2px 6px;line-height:1.3;
+    align-self:flex-start;max-width:100%;
+  }
+  .chip b{font-weight:400;font-style:italic;}
+  .chip .up{font-style:normal;}
+  /* ============ 箭头列 ============ */
+  .arrow-col{
+    flex:0 0 22px;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:3px;
+  }
+  .arrow-col svg{display:block;}
+  .arrow-lbl{
+    font-size:9px;color:var(--ink-muted,#64748b);writing-mode:vertical-rl;
+    letter-spacing:1px;font-weight:500;
+  }
+  /* ============ 微型图 ============ */
+  .mini{
+    display:block;width:100%;height:auto;
+    border:0.9px solid var(--grid-line,#e2e8f0);
+    border-radius:3px;background:var(--canvas-bg,#ffffff);
+    flex:0 0 auto;
+  }
+  /* ============ 底部反馈回路 ============ */
+  .loop{
+    flex:0 0 24px;display:flex;align-items:center;justify-content:center;gap:6px;
+    border-top:0.9px dashed var(--grid-line,#e2e8f0);
+    font-size:10px;color:var(--ink-muted,#64748b);
+  }
+  .loop .pill{
+    display:inline-flex;align-items:center;gap:5px;
+    border:0.9px solid var(--c2,#2f7d6e);
+    background:var(--c2-soft,#eef7f4);
+    color:var(--c2-ink,#164036);
+    border-radius:10px;padding:1.5px 8px;font-size:9.5px;font-weight:500;
+  }
+  .loop svg{display:block;}
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= 标题条 ================= -->
+  <div class="head">
+    <h1>碳交易机制下制造业绿色工艺升级博弈 · 灰色关联分析验证流程</h1>
+    <span class="tag" data-edit="badge">GRA · 评价验证</span>
+  </div>
+
+  <!-- ================= 主轨道 ================= -->
+  <div class="track">
+
+    <!-- ---------- 区域 A ---------- -->
+    <div class="zone">
+      <div class="zone-head">
+        <span class="zone-num">A</span>
+        <span class="zone-name">指标构建</span>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="c-title"><span>构建比较序列</span><span class="idx">01</span></div>
+        <div class="c-sub">碳价、配额余量、工艺节能率、补贴强度</div>
+        <span class="chip" data-edit="formula"><b>X</b><sub><b>i</b></sub>(<b>k</b>), i=1,…,m; k=1,…,n</span>
+      </div>
+
+      <div class="card alt" data-edit="card">
+        <div class="c-title"><span>设定参考序列</span><span class="idx">02</span></div>
+        <div class="c-sub">绿色工艺升级收益（净现值）</div>
+        <span class="chip" data-edit="formula"><b>X</b><sub>0</sub>(<b>k</b>) = <b>π</b><sub>g</sub>(<b>k</b>) − <b>C</b><sub>u</sub></span>
+      </div>
+
+      <!-- 微型矩阵示意 -->
+      <svg class="mini" data-edit="illustration" viewBox="0 0 200 52" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="指标矩阵示意">
+        <rect x="0" y="0" width="200" height="52" fill="var(--canvas-bg,#ffffff)"/>
+        <g stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8">
+          <line x1="36" y1="10" x2="36" y2="42"/>
+          <line x1="66" y1="10" x2="66" y2="42"/>
+          <line x1="96" y1="10" x2="96" y2="42"/>
+          <line x1="126" y1="10" x2="126" y2="42"/>
+          <line x1="156" y1="10" x2="156" y2="42"/>
+          <line x1="20" y1="18" x2="182" y2="18"/>
+          <line x1="20" y1="26" x2="182" y2="26"/>
+          <line x1="20" y1="34" x2="182" y2="34"/>
+          <line x1="20" y1="10" x2="182" y2="10"/>
+          <line x1="20" y1="42" x2="182" y2="42"/>
+        </g>
+        <line x1="20" y1="10" x2="20" y2="42" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+        <rect x="20" y="10" width="16" height="32" fill="var(--c1-tint,#dbe8f4)" opacity="0.85"/>
+        <rect x="36" y="10" width="30" height="32" fill="var(--c1-soft,#f0f5fa)"/>
+        <rect x="66" y="10" width="30" height="32" fill="var(--c1-soft,#f0f5fa)"/>
+        <rect x="96" y="10" width="30" height="32" fill="var(--c1-soft,#f0f5fa)"/>
+        <rect x="126" y="10" width="30" height="32" fill="var(--c1-soft,#f0f5fa)"/>
+        <rect x="156" y="10" width="26" height="32" fill="var(--c1-soft,#f0f5fa)"/>
+        <g fill="var(--c1,#1e4e79)" font-size="7.5" font-family="'Cambria Math',Georgia,serif" text-anchor="middle">
+          <text x="28" y="26">x₀</text>
+          <text x="51" y="26">x₁</text>
+          <text x="81" y="26">x₂</text>
+          <text x="111" y="26">x₃</text>
+          <text x="141" y="26">x₄</text>
+          <text x="169" y="26">…</text>
+        </g>
+        <g fill="var(--ink-muted,#64748b)" font-size="6.5" font-family="'Cambria Math',Georgia,serif" text-anchor="middle">
+          <text x="51" y="7">k₁</text>
+          <text x="81" y="7">k₂</text>
+          <text x="111" y="7">k₃</text>
+          <text x="141" y="7">k₄</text>
+          <text x="169" y="7">kₙ</text>
+        </g>
+      </svg>
+    </div>
+
+    <!-- 箭头 A→B -->
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 24 24"><path d="M4 12h13" stroke="var(--wire-stroke,#475569)" stroke-width="1.1" stroke-linecap="round"/><path d="M14 7l5 5-5 5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="arrow-lbl">无量纲</span>
+    </div>
+
+    <!-- ---------- 区域 B ---------- -->
+    <div class="zone">
+      <div class="zone-head">
+        <span class="zone-num">B</span>
+        <span class="zone-name">序列处理</span>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="c-title"><span>初值化 / 均值化</span><span class="idx">03</span></div>
+        <div class="c-sub">消除碳价与物理量的量纲差异</div>
+        <span class="chip" data-edit="formula"><b>x</b><sub><b>i</b></sub>(<b>k</b>) = <b>X</b><sub><b>i</b></sub>(<b>k</b>) ⁄ <b>X̄</b><sub><b>i</b></sub></span>
+      </div>
+
+      <div class="card alt2" data-edit="card">
+        <div class="c-title"><span>差序列与两极差</span><span class="idx">04</span></div>
+        <div class="c-sub">求各时点偏差及全局极值</div>
+        <span class="chip" data-edit="formula"><b>Δ</b><sub>0i</sub>(<b>k</b>) = |<b>x</b><sub>0</sub>(<b>k</b>) − <b>x</b><sub>i</sub>(<b>k</b>)|</span>
+      </div>
+
+      <!-- 微型曲线：差序列 -->
+      <svg class="mini" data-edit="illustration" viewBox="0 0 200 46" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="差序列波动曲线">
+        <rect x="0" y="0" width="200" height="46" fill="var(--canvas-bg,#ffffff)"/>
+        <g stroke="var(--grid-line,#e2e8f0)" stroke-width="0.7">
+          <line x1="8" y1="34" x2="192" y2="34"/>
+          <line x1="8" y1="24" x2="192" y2="24"/>
+          <line x1="8" y1="14" x2="192" y2="14"/>
+          <line x1="8" y1="6" x2="8" y2="34"/>
+        </g>
+        <polyline points="8,29 28,22 48,25 68,16 88,19 108,11 128,15 148,8 168,12 188,9"
+                  fill="none" stroke="var(--c2,#2f7d6e)" stroke-width="1.4" stroke-linejoin="round"/>
+        <polyline points="8,32 28,30 48,31 68,28 88,30 108,26 128,28 148,23 168,26 188,22"
+                  fill="none" stroke="var(--c3,#b4693f)" stroke-width="1.2" stroke-dasharray="3 2.2" stroke-linejoin="round"/>
+        <circle cx="148" cy="8" r="1.8" fill="var(--c2,#2f7d6e)"/>
+        <text x="12" y="43" font-size="6.5" fill="var(--ink-muted,#64748b)" font-family="'Cambria Math',Georgia,serif">Δ min</text>
+        <text x="150" y="43" font-size="6.5" fill="var(--ink-muted,#64748b)" font-family="'Cambria Math',Georgia,serif">Δ max</text>
+      </svg>
+    </div>
+
+    <!-- 箭头 B→C -->
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 24 24"><path d="M4 12h13" stroke="var(--wire-stroke,#475569)" stroke-width="1.1" stroke-linecap="round"/><path d="M14 7l5 5-5 5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="arrow-lbl">关联</span>
+    </div>
+
+    <!-- ---------- 区域 C ---------- -->
+    <div class="zone">
+      <div class="zone-head">
+        <span class="zone-num">C</span>
+        <span class="zone-name">关联度与排序</span>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="c-title"><span>灰色关联系数</span><span class="idx">05</span></div>
+        <div class="c-sub">分辨系数 ρ ∈ (0,1)，取 0.5</div>
+        <span class="chip" data-edit="formula"><b>ξ</b><sub>0i</sub>(<b>k</b>) = (<b>Δ</b><sub>min</sub> + <b>ρΔ</b><sub>max</sub>) ⁄ (<b>Δ</b><sub>0i</sub> + <b>ρΔ</b><sub>max</sub>)</span>
+      </div>
+
+      <div class="card alt" data-edit="card">
+        <div class="c-title"><span>关联度与排序</span><span class="idx">06</span></div>
+        <div class="c-sub">识别驱动绿色工艺升级的关键因子</div>
+        <span class="chip" data-edit="formula"><b>γ</b><sub>0i</sub> = (1⁄<b>n</b>) Σ<sub><b>k</b></sub> <b>ξ</b><sub>0i</sub>(<b>k</b>)</span>
+      </div>
+
+      <!-- 微型条形：关联度排序 -->
+      <svg class="mini" data-edit="illustration" viewBox="0 0 200 46" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="关联度排序条形图">
+        <rect x="0" y="0" width="200" height="46" fill="var(--canvas-bg,#ffffff)"/>
+        <g stroke="var(--grid-line,#e2e8f0)" stroke-width="0.7">
+          <line x1="52" y1="6" x2="52" y2="42"/>
+          <line x1="94" y1="6" x2="94" y2="42"/>
+          <line x1="136" y1="6" x2="136" y2="42"/>
+          <line x1="178" y1="6" x2="178" y2="42"/>
+        </g>
+        <g>
+          <rect x="52" y="8" width="112" height="6" fill="var(--c1,#1e4e79)" rx="1"/>
+          <rect x="52" y="18" width="88" height="6" fill="var(--c1,#1e4e79)" opacity="0.72" rx="1"/>
+          <rect x="52" y="28" width="64" height="6" fill="var(--c2,#2f7d6e)" opacity="0.85" rx="1"/>
+          <rect x="52" y="38" width="40" height="6" fill="var(--c3,#b4693f)" opacity="0.85" rx="1"/>
+        </g>
+        <g font-size="6.5" fill="var(--ink-muted,#64748b)" font-family="'Cambria Math',Georgia,serif">
+          <text x="6" y="13">碳价</text>
+          <text x="6" y="23">配额</text>
+          <text x="6" y="33">节能率</text>
+          <text x="6" y="43">补贴</text>
+        </g>
+      </svg>
+    </div>
+
+  </div>
+
+  <!-- ================= 底部反馈回路 ================= -->
+  <div class="loop">
+    <span class="pill" data-edit="badge">
+      <svg width="11" height="11" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7" fill="none" stroke="var(--c2,#2f7d6e)" stroke-width="1.6" stroke-linecap="round"/><path d="M20 3.5V8h-4.5" fill="none" stroke="var(--c2,#2f7d6e)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      参数敏感性回馈：ρ、量纲化方式 → 重算关联度
+    </span>
+  </div>
+
+</div>
+</body>
+</html>

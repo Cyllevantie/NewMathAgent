@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>“极差”模型研究思路框架图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<style>
+  
+  .fig {
+    width: 1316px;
+    height: 1189px;
+    display: grid;
+    grid-template-columns: 10px 170px 94px 218px 81px 1px 169px 1px 63px 217px 65px 155px 62px 10px;
+    grid-template-rows: 32px 30px 22px 30px 1px 51px 24px 14px 52px 11px 35px 23px 15px 14px 23px 8px 7px 45px 45px 17px 35px 17px 12px 13px 19px 20px 13px 16px 8px 19px 25px 8px 21px 26px 26px 21px 4px 28px 20px 32px 63px 51px 25px 1px 51px 1px 26px 52px 37px;
+    position: relative;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "SimSun", "NSimSun", "Songti SC", serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: 1px solid var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    font-size: 22.5px;
+    line-height: 1;
+    white-space: nowrap;
+    text-align: center;
+  }
+  .box .slot { display: block; transform: translate(-0.4px, -0.8px); }
+  .box.two .slot {
+    line-height: 27px;
+    transform: translate(-0.4px, -0.9px);
+  }
+  .dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 23px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .dots .slot { display: block; transform: translate(-3px, 6.5px); letter-spacing: 0; }
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1316px;
+    height: 1189px;
+    pointer-events: none;
+  }
+
+  /* Live palette slot bindings */
+  .fig .box, .fig .b, .fig .node, .fig .card, .fig .step { background: var(--c1-tint, #dbe9f6); border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+  .fig .box:nth-of-type(3n+2), .fig .b:nth-of-type(3n+2), .fig .c2, .fig .attn, .fig .hl { background: var(--c2-tint, #d3eeea); border-color: var(--c2, #0f766e); color: var(--c2-ink, #0a4f4a); }
+  .fig .box:nth-of-type(3n+3), .fig .b:nth-of-type(3n+3), .fig .c3 { background: var(--c3-tint, #fae5cf); border-color: var(--c3, #b45309); color: var(--c3-ink, #7c3a06); }
+  .fig .c4 { background: var(--c4-tint, #ebe3fb); border-color: var(--c4, #7c3aed); color: var(--c4-ink, #4c1d95); }
+  .fig svg rect[stroke]:not([fill="none"]) { stroke: var(--c1, #1e4e79); }
+  .fig svg g[stroke="#767676"] { stroke: var(--c1, #1e4e79); }
+  .fig svg g[stroke="#7a7a7a"] { stroke: var(--c3, #b45309); }
+  .fig svg g[stroke="#686868"] { stroke: var(--c2, #0f766e); }
+  .fig svg path[stroke="#2b2b2b"] { stroke: var(--c2, #0f766e); }
+  .fig svg path[stroke="#3f3f3f"] { stroke: var(--c3, #b45309); }
+  .fig svg path[stroke="#000000"] { stroke: var(--c1, #1e4e79); }
+  .fig svg g[fill="#000000"] { fill: var(--c1, #1e4e79); }
+  .fig svg path[stroke="#000"], .fig svg path[stroke="#000000"], .fig svg line[stroke="#000"], .fig svg line[stroke="#000000"] { stroke: var(--c1, #1e4e79); }
+  .fig svg polygon[fill="#000"], .fig svg polygon[fill="#000000"] { fill: var(--c1, #1e4e79); }
+
+  /* semantic palette bindings */
+  /* 语义分槽：左侧统计/分析列 c1，中部模型与评审列 c2，右侧对应成绩列 c3，底部权重调整 c4 */
+.fig .box[data-slot="s01"], .fig .box[data-slot="s02"], .fig .box[data-slot="s04"], .fig .box[data-slot="s05"], .fig .box[data-slot="s06"], .fig .box[data-slot="s07"], .fig .box[data-slot="s08"] { background: var(--c1-tint, #dbe9f6); border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+.fig .box[data-slot="s09"], .fig .box[data-slot="s10"], .fig .box[data-slot="s11"], .fig .box[data-slot="s12"], .fig .box[data-slot="s13"], .fig .box[data-slot="s14"], .fig .box[data-slot="s16"], .fig .box[data-slot="s17"], .fig .box[data-slot="s18"], .fig .box[data-slot="s19"], .fig .box[data-slot="s20"], .fig .box[data-slot="s21"], .fig .box[data-slot="s22"], .fig .box[data-slot="s23"], .fig .box[data-slot="s24"] { background: var(--c2-tint, #d3eeea); border-color: var(--c2, #0f766e); color: var(--c2-ink, #0a4f4a); }
+.fig .box[data-slot="s28"], .fig .box[data-slot="s29"], .fig .box[data-slot="s30"], .fig .box[data-slot="s31"] { background: var(--c3-tint, #fae5cf); border-color: var(--c3, #b45309); color: var(--c3-ink, #7c3a06); }
+.fig .box[data-slot="s15"], .fig .box[data-slot="s25"], .fig .box[data-slot="s26"], .fig .box[data-slot="s27"] { background: var(--c4-tint, #ebe3fb); border-color: var(--c4, #7c3aed); color: var(--c4-ink, #4c1d95); }
+.fig .dots { color: var(--c1-ink, #122d47); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00180" data-source-fig="fig_00180" data-width="1316" data-height="1189" data-category="flowchart">
+  <!-- boxes placed on the global boundary grid (grid-area from measured pixel coords) -->
+    <div class="box" style="grid-area: 5 / 2 / 7 / 3;" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false">平均分</span></div>
+    <div class="box" style="grid-area: 9 / 2 / 10 / 3;" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false">标准分</span></div>
+    <div class="box" style="grid-area: 13 / 2 / 16 / 3;" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false">等统计量</span></div>
+    <div class="box" style="grid-area: 20 / 2 / 22 / 3;" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false">平均分等统计量</span></div>
+    <div class="box" style="grid-area: 24 / 2 / 27 / 3;" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false">灰色关联分析</span></div>
+    <div class="box" style="grid-area: 29 / 2 / 32 / 3;" data-slot="s07" data-edit="card"><span class="slot" spellcheck="false">Pearson相关性</span></div>
+    <div class="box" style="grid-area: 34 / 2 / 36 / 3;" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false">Spearson相关性</span></div>
+    <div class="box two" style="grid-area: 8 / 4 / 11 / 5;" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false">两阶段数据整体变化<br>分析</span></div>
+    <div class="box" style="grid-area: 26 / 4 / 31 / 5;" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false">建立极差-创新模型</span></div>
+    <div class="box" style="grid-area: 3 / 6 / 5 / 8;" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false">成绩整体</span></div>
+    <div class="box" style="grid-area: 14 / 6 / 18 / 8;" data-slot="s12" data-edit="card"><span class="slot" spellcheck="false">极差</span></div>
+    <div class="box" style="grid-area: 25 / 6 / 28 / 8;" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false">等级分类依据</span></div>
+    <div class="box" style="grid-area: 37 / 6 / 40 / 8;" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false">极差创新性关系</span></div>
+    <div class="box" style="grid-area: 44 / 7 / 46 / 9;" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false">参数权重调整</span></div>
+    <div class="box" style="grid-area: 2 / 10 / 4 / 11;" data-slot="s16" data-edit="card"><span class="slot" spellcheck="false">第一轮评审整体成绩</span></div>
+    <div class="box" style="grid-area: 6 / 10 / 7 / 11;" data-slot="s17" data-edit="card"><span class="slot" spellcheck="false">第二轮评审整体成绩</span></div>
+    <div class="box" style="grid-area: 12 / 10 / 15 / 11;" data-slot="s18" data-edit="card"><span class="slot" spellcheck="false">第一轮评审整体极差</span></div>
+    <div class="box" style="grid-area: 17 / 10 / 19 / 11;" data-slot="s19" data-edit="card"><span class="slot" spellcheck="false">第二轮评审整体极差</span></div>
+    <div class="box" style="grid-area: 21 / 10 / 23 / 11;" data-slot="s20" data-edit="card"><span class="slot" spellcheck="false">各阶段的极差</span></div>
+    <div class="box" style="grid-area: 25 / 10 / 28 / 11;" data-slot="s21" data-edit="card"><span class="slot" spellcheck="false">多阶段专家打分均值</span></div>
+    <div class="box" style="grid-area: 30 / 10 / 33 / 11;" data-slot="s22" data-edit="card"><span class="slot" spellcheck="false">多阶段专家打分方差</span></div>
+    <div class="box" style="grid-area: 35 / 10 / 38 / 13;" data-slot="s23" data-edit="card"><span class="slot" spellcheck="false">正相关：如果极差较大组的创新性评分更高</span></div>
+    <div class="box" style="grid-area: 39 / 10 / 41 / 13;" data-slot="s24" data-edit="card"><span class="slot" spellcheck="false">负相关：如果极差较大组的创新性评分更低</span></div>
+    <div class="box" style="grid-area: 42 / 10 / 43 / 13;" data-slot="s25" data-edit="card"><span class="slot" spellcheck="false">基于离差的权重标准分全局优化</span></div>
+    <div class="box" style="grid-area: 45 / 10 / 47 / 13;" data-slot="s26" data-edit="card"><span class="slot" spellcheck="false">基于评分一致性矩阵的权重调整</span></div>
+    <div class="box" style="grid-area: 48 / 10 / 49 / 13;" data-slot="s27" data-edit="card"><span class="slot" spellcheck="false">基于随机森林的权重调整</span></div>
+    <div class="box" style="grid-area: 2 / 12 / 4 / 14;" data-slot="s28" data-edit="card"><span class="slot" spellcheck="false">第二轮评审整体成绩</span></div>
+    <div class="box" style="grid-area: 6 / 12 / 7 / 14;" data-slot="s29" data-edit="card"><span class="slot" spellcheck="false">对应第一轮作品成绩</span></div>
+    <div class="box" style="grid-area: 12 / 12 / 15 / 14;" data-slot="s30" data-edit="card"><span class="slot" spellcheck="false">第二轮评审整体极差</span></div>
+    <div class="box" style="grid-area: 17 / 12 / 19 / 14;" data-slot="s31" data-edit="card"><span class="slot" spellcheck="false">对应第一轮作品极差</span></div>
+    <div class="dots" style="grid-area: 11 / 2 / 12 / 3;" data-slot="s03"><span class="slot" spellcheck="false">⋯</span></div>
+
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1316 1189" xmlns="http://www.w3.org/2000/svg">
+    <!-- thin gray merge / branch connectors -->
+    <g fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1">
+      <!-- left top merge (x=227) -->
+      <path d="M179 139.5 H227.28 M179 230.5 H227.28 M179 351.4 H227.28 M227.28 139.5 V351.4 M227.28 228.5 H263"/>
+      <!-- left bottom merge (x=227) -->
+      <path d="M179 507.5 H227.28 M179 588.5 H227.28 M179 669.5 H227.28 M179 750.5 H227.28 M227.28 507.5 V750.5 M227.28 633.5 H263"/>
+      <!-- C1 right output and upper branches -->
+      <path d="M491 228.5 H520.5"/>
+      <path d="M520.5 87.5 H573 M520.5 366.5 H573"/>
+      <!-- C2 right output and lower branches -->
+      <path d="M491 633.5 H518.5" stroke="var(--c3, #b45309)"/>
+      <path d="M519 601.5 H573 M519 824.5 H573 M519 1046.5 H573"/>
+    </g>
+    <!-- upper right trunk (darker) -->
+    <path d="M520.5 87.5 V366.5" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1"/>
+    <!-- lower right trunk (lighter) -->
+    <path d="M519.0 601.5 V1046.5" fill="none" stroke="var(--c3, #b45309)" stroke-width="0.62"/>
+    <!-- main central vertical trunk -->
+    <path d="M383.27 266 V582.4" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.12"/>
+    <!-- solid arrowheads -->
+    <g fill="var(--c1, #1e4e79)" stroke="none">
+      <path d="M263 222.5 L274.6 228.5 L263 234.5 Z"/>
+      <path d="M263 627.2 L274.6 633.5 L263 639.2 Z"/>
+      <path d="M377.2 582.4 H389.0 L383.1 595.4 Z"/>
+    </g>
+    <!-- bidirectional open-head arrows between T and U columns -->
+    <g fill="none" stroke="var(--c3, #b45309)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M1023.5 57.5 H1088.5 M1031 51.0 L1023.5 57.5 L1031 64.0 M1081 51.0 L1088.5 57.5 L1081 64.0"/>
+    <path d="M1023.5 140.5 H1088.5 M1031 134.0 L1023.5 140.5 L1031 147.0 M1081 134.0 L1088.5 140.5 L1081 147.0"/>
+    <path d="M1023.5 328.5 H1088.5 M1031 322.0 L1023.5 328.5 L1031 335.0 M1081 322.0 L1088.5 328.5 L1081 335.0"/>
+    <path d="M1023.5 410.5 H1088.5 M1031 404.0 L1023.5 410.5 L1031 417.0 M1081 404.0 L1088.5 410.5 L1081 417.0"/>
+    </g>
+    <!-- right-facing brackets + connectors from M boxes -->
+    <g fill="none" stroke="var(--c2, #0f766e)" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round">
+      <path d="M779.9 22.80 C765.8 28.50 761.5 33.50 761.5 38.55 V152.95 C761.5 158.00 765.8 163.00 779.9 168.70"/>
+      <path d="M779.9 293.05 C765.8 298.75 761.5 303.75 761.5 308.80 V423.20 C761.5 428.25 765.8 433.25 779.9 438.95"/>
+      <path d="M779.8 481.80 C771.5 488.70 761.5 496.50 761.5 505.00 V697.00 C761.5 705.50 771.5 713.30 779.8 720.20"/>
+      <path d="M779.9 751.05 C765.8 756.75 761.5 761.75 761.5 766.80 V881.20 C761.5 886.25 765.8 891.25 779.9 896.95"/>
+      <path d="M779.8 926.80 C771.5 933.70 761.5 941.50 761.5 950.00 V1142.00 C761.5 1150.50 771.5 1158.30 779.8 1165.20"/>
+      <path d="M742.5 96.0 H761.5"/>
+      <path d="M742.5 366.5 H761.5"/>
+      <path d="M742.5 601.5 H761.5"/>
+      <path d="M742.5 824.5 H761.5"/>
+      <path d="M742.5 1046.5 H761.5"/>
+    </g>
+  </svg>
+</div>
+</body>
+</html>

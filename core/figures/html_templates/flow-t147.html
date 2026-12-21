@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+  .fig {
+    width: 720px; height: 493px; position: relative; overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  svg { display: block; overflow: visible; }
+  .math i { font-family: "Times New Roman", Georgia, serif; font-style: italic; }
+  .math sub { font-family: "Times New Roman", Georgia, serif; font-style: normal; font-size: 8.5px; vertical-align: -2px; margin-left: -1px; }
+  .math sup { font-family: "Times New Roman", Georgia, serif; font-style: normal; font-size: 8.5px; }
+
+  /* ── Row 1: Source Chip Bar ─────────────────────────── */
+  .src-row {
+    display: flex; align-items: center; gap: 8px;
+    height: 44px;
+  }
+  .src-chip {
+    flex: 1;
+    height: 100%;
+    background: var(--c1-soft, #f0f5fa);
+    border: 1px solid var(--c1, #1e4e79);
+    border-radius: 6px;
+    display: flex; flex-direction: column;
+    justify-content: center;
+    padding: 0 10px;
+  }
+  .src-chip .k {
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+    letter-spacing: 0.3px;
+  }
+  .src-chip .v {
+    font-size: 12px; color: var(--c1-ink, #122d47);
+    font-weight: 600; line-height: 1.3;
+  }
+  .src-chip .v em {
+    font-family: "Times New Roman", Georgia, serif; font-style: italic;
+    font-weight: 700;
+  }
+  .arrow-h {
+    width: 22px; height: 22px; display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+
+  /* ── Row 2: Three Stage Panels ──────────────────────── */
+  .stage-row {
+    display: grid;
+    grid-template-columns: 1fr 22px 1fr 22px 1fr;
+    gap: 0;
+    flex: 1;
+    min-height: 0;
+  }
+  .stage-col {
+    display: flex; flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+  .stage-head {
+    display: flex; align-items: baseline; gap: 6px;
+    padding-left: 2px; padding-bottom: 2px;
+    border-bottom: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+  .stage-tag {
+    font-size: 10px; font-weight: 700;
+    color: var(--canvas-bg, #fff);
+    background: var(--c1, #1e4e79);
+    padding: 1px 6px; border-radius: 3px;
+    letter-spacing: 0.4px;
+  }
+  .stage-col.s2 .stage-tag { background: var(--c2, #0f766e); }
+  .stage-col.s3 .stage-tag { background: var(--c3, #9a3412); }
+  .stage-head .t {
+    font-size: 12px; font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.2px;
+  }
+  .stage-head .rng {
+    margin-left: auto;
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+    font-family: "Times New Roman", Georgia, serif; font-style: italic;
+  }
+
+  .card {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 5px;
+    padding: 6px 8px;
+    position: relative;
+  }
+  .card .ct {
+    font-size: 11px; font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.3;
+    letter-spacing: 0.2px;
+  }
+  .card .cd {
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+    line-height: 1.42; margin-top: 1px;
+  }
+  .card.accent {
+    border-color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+  }
+  .s2 .card.accent {
+    border-color: var(--c2, #0f766e);
+    background: var(--c2-soft, #ecfdf5);
+  }
+  .s3 .card.accent {
+    border-color: var(--c3, #9a3412);
+    background: var(--c3-soft, #fff4ed);
+  }
+
+  .formula-chip {
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 10.5px;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-tint, #dbe8f4);
+    padding: 2px 5px; border-radius: 3px;
+    display: inline-block; margin-top: 3px;
+    letter-spacing: 0.2px;
+  }
+  .s2 .formula-chip { background: var(--c2-tint, #d1fae5); color: var(--c2-ink, #134e4a); }
+  .s3 .formula-chip { background: var(--c3-tint, #ffedd5); color: var(--c3-ink, #7c2d12); }
+
+  /* micro-schematic slot */
+  .mini-slot {
+    padding: 4px 6px 4px;
+  }
+
+  /* vertical arrow col */
+  .arrow-vcol {
+    display: flex; align-items: center; justify-content: center;
+  }
+  .arrow-vcol svg { width: 16px; height: 16px; }
+
+  /* ── Row 3: Bottom output + feedback ────────────────── */
+  .bottom-row {
+    display: grid;
+    grid-template-columns: 1fr 22px 240px;
+    align-items: center;
+    height: 48px;
+    gap: 0;
+  }
+  .feedback-note {
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+    line-height: 1.4;
+    padding-left: 2px;
+  }
+  .feedback-note strong {
+    color: var(--c4, #6d28d9); font-weight: 700;
+  }
+  .out-box {
+    height: 44px;
+    background: var(--c4, #6d28d9);
+    color: var(--canvas-bg, #ffffff);
+    border-radius: 6px;
+    display: flex; flex-direction: column;
+    justify-content: center;
+    padding: 0 12px;
+    position: relative;
+    overflow: hidden;
+  }
+  .out-box .ok {
+    font-size: 11.5px; font-weight: 700; letter-spacing: 0.3px;
+    line-height: 1.3;
+  }
+  .out-box .ov {
+    font-size: 10px; opacity: 0.88;
+    font-family: "Times New Roman", Georgia, serif;
+    font-style: italic;
+    line-height: 1.3;
+  }
+  .out-box::after {
+    content: ''; position: absolute; right: -8px; top: -8px;
+    width: 44px; height: 44px; border-radius: 50%;
+    background: rgba(255,255,255,0.12);
+  }
+
+  /* semantic palette bindings */
+  .s2 .card { border-color: var(--c2, #0f766e); }
+.s3 .card { border-color: var(--c3, #9a3412); }
+.s2 .card .ct, .s3 .card .ct { color: var(--ink-primary, #1e293b); }
+.s1 .card.accent { border-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); }
+.s2 .card.accent { border-color: var(--c2, #0f766e); background: var(--c2-soft, #ecfdf5); }
+.s3 .card.accent { border-color: var(--c3, #9a3412); background: var(--c3-soft, #fff4ed); }
+.stage-col.s1 .stage-head { border-bottom-color: var(--c1-tint, #dbe8f4); }
+.stage-col.s2 .stage-head { border-bottom-color: var(--c2-tint, #d1fae5); }
+.stage-col.s3 .stage-head { border-bottom-color: var(--c3-tint, #ffedd5); }
+.stage-col.s1 .stage-head .t { color: var(--c1-ink, #122d47); }
+.stage-col.s2 .stage-head .t { color: var(--c2-ink, #134e4a); }
+.stage-col.s3 .stage-head .t { color: var(--c3-ink, #7c2d12); }
+.src-chip { border-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); }
+.src-chip .v { color: var(--c1-ink, #122d47); }
+.arrow-h svg line, .arrow-h svg polygon { stroke: var(--c1, #1e4e79); fill: var(--c1, #1e4e79); }
+.arrow-vcol svg line, .arrow-vcol svg polygon { stroke: var(--c2, #0f766e); fill: var(--c2, #0f766e); }
+.bottom-row .arrow-h svg line, .bottom-row .arrow-h svg polygon { stroke: var(--c4, #6d28d9); fill: var(--c4, #6d28d9); }
+.feedback-note strong { color: var(--c4-ink, #4c1d95); }
+.out-box { background: var(--c4, #6d28d9); color: var(--canvas-bg, #ffffff); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ═══ Row 1: Source ─────────────────────────────── -->
+  <div class="src-row">
+    <div class="src-chip" data-edit="card">
+      <div class="k">无人机遥测原始流</div>
+      <div class="v"><em>N</em><sub>u</sub> = 12 架 · <em>f</em> = 10 Hz · 21 维字段</div>
+    </div>
+    <div class="arrow-h">
+      <svg viewBox="0 0 22 22" width="22" height="22">
+        <line x1="2" y1="11" x2="15" y2="11" stroke="var(--c1, #1e4e79)" stroke-width="1.2"/>
+        <polygon points="20,11 14,7.5 14,14.5" fill="var(--c1, #1e4e79)"/>
+      </svg>
+    </div>
+    <div class="src-chip" data-edit="card">
+      <div class="k">地理与灾情底图</div>
+      <div class="v">高程 <em>h</em> · 灾损评分 <em>s</em> · 通信遮挡</div>
+    </div>
+    <div class="arrow-h">
+      <svg viewBox="0 0 22 22" width="22" height="22">
+        <line x1="2" y1="11" x2="15" y2="11" stroke="var(--c1, #1e4e79)" stroke-width="1.2"/>
+        <polygon points="20,11 14,7.5 14,14.5" fill="var(--c1, #1e4e79)"/>
+      </svg>
+    </div>
+    <div class="src-chip" data-edit="card">
+      <div class="k">任务约束集</div>
+      <div class="v">电量上限 <em>E</em><sub>max</sub> · 时限 <em>T</em><sub>d</sub></div>
+    </div>
+  </div>
+
+  <!-- ═══ Row 2: Three Stage Panels ═══════════════════ -->
+  <div class="stage-row">
+
+    <!-- Stage 1 -->
+    <div class="stage-col s1">
+      <div class="stage-head">
+        <span class="stage-tag">STEP 01</span>
+        <span class="t">特征构造</span>
+        <span class="rng">21 → 148 维</span>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="ct">时空窗滑移特征</div>
+        <div class="cd">滑动窗口 <em>w</em> = 5 步 · 均值 / 方差 / 一阶差分</div>
+        <div class="formula-chip math"><i>x</i><sub>t</sub> − <i>x</i><sub>t−1</sub></div>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="ct">协同拓扑特征</div>
+        <div class="cd">节点度 <em>d</em><sub>i</sub> · 最短通信跳数 <em>l</em><sub>ij</sub></div>
+      </div>
+
+      <div class="card accent mini-slot" data-edit="illustration">
+        <div class="ct" style="margin-bottom:3px;">轨迹几何构造</div>
+        <svg viewBox="0 0 172 46" width="172" height="46">
+          <defs>
+            <linearGradient id="gTraj" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="var(--c1, #1e4e79)"/>
+              <stop offset="100%" stop-color="var(--c2, #0f766e)"/>
+            </linearGradient>
+          </defs>
+          <rect x="0" y="0" width="172" height="46" rx="3" fill="var(--canvas-bg, #ffffff)" opacity="0.55"/>
+          <path d="M6,34 C26,30 34,12 58,14 C82,16 94,36 118,26 C138,18 152,6 168,10"
+                fill="none" stroke="url(#gTraj)" stroke-width="1.9" stroke-linecap="round"/>
+          <circle cx="6" cy="34" r="2.6" fill="var(--c1, #1e4e79)"/>
+          <circle cx="58" cy="14" r="2.6" fill="var(--c1, #1e4e79)"/>
+          <circle cx="118" cy="26" r="2.6" fill="var(--c2, #0f766e)"/>
+          <circle cx="168" cy="10" r="2.6" fill="var(--c2, #0f766e)"/>
+          <line x1="6" y1="43" x2="168" y2="43" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="arrow-vcol">
+      <svg viewBox="0 0 16 16" width="16" height="16">
+        <line x1="2" y1="8" x2="9" y2="8" stroke="var(--c2, #0f766e)" stroke-width="1.2"/>
+        <polygon points="14,8 9.5,5 9.5,11" fill="var(--c2, #0f766e)"/>
+      </svg>
+    </div>
+
+    <!-- Stage 2 -->
+    <div class="stage-col s2">
+      <div class="stage-head">
+        <span class="stage-tag">STEP 02</span>
+        <span class="t">特征筛选</span>
+        <span class="rng">148 → 36 维</span>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="ct">过滤法 · 方差 / 互信息</div>
+        <div class="cd">剔除近零方差与冗余列</div>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="ct">包裹法 · 递归消除</div>
+        <div class="cd"><i>I</i>(<i>F</i>;<i>Y</i>) &gt; τ 保留下限</div>
+      </div>
+
+      <div class="card accent mini-slot" data-edit="illustration">
+        <div class="ct" style="margin-bottom:4px;">树模型重要性排序</div>
+        <svg viewBox="0 0 172 46" width="172" height="46">
+          <rect x="0" y="2" width="140" height="3.6" rx="1.2" fill="var(--c2, #0f766e)"/>
+          <rect x="0" y="10" width="112" height="3.6" rx="1.2" fill="var(--c2, #0f766e)"/>
+          <rect x="0" y="18" width="88" height="3.6" rx="1.2" fill="var(--c2, #0f766e)"/>
+          <rect x="0" y="26" width="60" height="3.6" rx="1.2" fill="var(--grid-line, #e2e8f0)"/>
+          <rect x="0" y="34" width="34" height="3.6" rx="1.2" fill="var(--grid-line, #e2e8f0)"/>
+          <rect x="0" y="42" width="18" height="3.2" rx="1.2" fill="var(--grid-line, #e2e8f0)"/>
+          <line x1="140" y1="0" x2="140" y2="44" stroke="var(--c2, #0f766e)" stroke-width="0.7" stroke-dasharray="2,2" opacity="0.6"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="arrow-vcol">
+      <svg viewBox="0 0 16 16" width="16" height="16">
+        <line x1="2" y1="8" x2="9" y2="8" stroke="var(--c2, #0f766e)" stroke-width="1.2"/>
+        <polygon points="14,8 9.5,5 9.5,11" fill="var(--c2, #0f766e)"/>
+      </svg>
+    </div>
+
+    <!-- Stage 3 -->
+    <div class="stage-col s3">
+      <div class="stage-head">
+        <span class="stage-tag">STEP 03</span>
+        <span class="t">降维压缩</span>
+        <span class="rng">36 → 10 维</span>
+      </div>
+
+      <div class="card accent mini-slot" data-edit="illustration">
+        <div class="ct" style="margin-bottom:3px;">累计贡献率曲线</div>
+        <svg viewBox="0 0 172 44" width="172" height="44">
+          <line x1="4" y1="10" x2="168" y2="10" stroke="var(--ink-muted, #64748b)" stroke-width="0.8" stroke-dasharray="1.5,2.5"/>
+          <rect x="10" y="13" width="9" height="24" rx="1" fill="var(--grid-line, #e2e8f0)"/>
+          <rect x="23" y="18" width="9" height="19" rx="1" fill="var(--grid-line, #e2e8f0)"/>
+          <rect x="36" y="26" width="9" height="11" rx="1" fill="var(--grid-line, #e2e8f0)"/>
+          <rect x="49" y="31" width="9" height="6" rx="1" fill="var(--grid-line, #e2e8f0)"/>
+          <rect x="62" y="34" width="9" height="3" rx="1" fill="var(--grid-line, #e2e8f0)"/>
+          <path d="M14,29 C26,17 38,12 56,10.5 C84,8.4 120,8 166,8"
+                fill="none" stroke="var(--c3, #9a3412)" stroke-width="1.8" stroke-linecap="round"/>
+          <circle cx="148" cy="8.2" r="2" fill="var(--c3, #9a3412)"/>
+          <text x="120" y="20" font-size="9" fill="var(--ink-muted, #64748b)" font-family="Times New Roman, serif" font-style="italic">85%</text>
+          <line x1="4" y1="37" x2="168" y2="37" stroke="var(--ink-muted, #64748b)" stroke-width="0.7"/>
+        </svg>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="ct">非线性嵌入 · UMAP</div>
+        <div class="cd">流形保邻域，供后续注意力编码</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ Row 3: Output + Feedback ═════════════════════ -->
+  <div class="bottom-row">
+    <div class="feedback-note" data-edit="card">
+      <strong>↺ 闭环反馈</strong>：路径奖励 <em>r</em><sub>t</sub> 回传至筛选阈值 τ，动态调整保留特征子集
+    </div>
+    <div class="arrow-vcol">
+      <svg viewBox="0 0 16 16" width="16" height="16">
+        <line x1="2" y1="8" x2="9" y2="8" stroke="var(--c4, #6d28d9)" stroke-width="1.2"/>
+        <polygon points="14,8 9.5,5 9.5,11" fill="var(--c4, #6d28d9)"/>
+      </svg>
+    </div>
+    <div class="out-box" data-edit="badge">
+      <div class="ok">特征张量 <span class="math" style="font-weight:700;">X ∈ ℝ<sup>N×10</sup></span></div>
+      <div class="ov">标准化后输入协同规划网络</div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

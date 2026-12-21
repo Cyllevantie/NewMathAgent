@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh;
+  }
+  .fig {
+    width: 720px; height: 431px;
+    position: relative; overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: var(--ink-primary, #1e293b);
+  }
+  .row-heads {
+    display: grid;
+    grid-template-columns: 78px 20px 106px 18px 1fr 16px 96px 14px 116px;
+    gap: 6px;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .04em;
+    padding-bottom: 2px;
+    border-bottom: 0.9px dashed var(--c1, #1e4e79);
+  }
+  .row-heads > div { text-align: center; }
+  .row-heads .lbl { text-align: left; padding-left: 4px; }
+
+  .main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 78px 20px 106px 18px 1fr 16px 96px 14px 116px;
+    gap: 6px;
+    align-items: stretch;
+    min-height: 0;
+  }
+  .col { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+
+  .card {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 3px;
+    padding: 5px 6px;
+    font-size: 10.8px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    display: flex; flex-direction: column; gap: 2px;
+    justify-content: center;
+    line-height: 1.2;
+  }
+  .card small {
+    font-size: 9.5px;
+    font-weight: 400;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .02em;
+  }
+  .card.client { border-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); }
+  .card.gateway { border: 1.4px solid var(--c1, #1e4e79); background: var(--c1-tint, #dbe8f4); }
+  .card.svc { border-color: var(--c2, #2a7ab5); background: var(--c2-tint, #dbeaf6); }
+  .card.svc .badge {
+    display: inline-block; align-self: flex-start;
+    font-size: 8.5px; font-weight: 600;
+    padding: 0 4px; border-radius: 2px;
+    background: var(--c2-soft, #eef6fc);
+    color: var(--c2, #2a7ab5);
+    letter-spacing: .05em;
+    margin-bottom: 1px;
+  }
+  .card.db {
+    border-color: var(--c3, #0f7a6b);
+    background: var(--c3-soft, #f0faf8);
+  }
+  .card.sink {
+    border-color: var(--c4, #b45309);
+    background: var(--c4-soft, #fdf6ec);
+  }
+
+  .arrow-cell {
+    display: flex; align-items: center; justify-content: center;
+    color: var(--c1, #1e4e79);
+  }
+  .arrow-cell svg { display: block; }
+
+  .svc-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: repeat(4, 1fr);
+    gap: 6px;
+    background: var(--c2-soft, #eef6fc);
+    border: 0.9px dashed var(--c2, #2a7ab5);
+    border-radius: 4px;
+    padding: 6px;
+    min-height: 0;
+  }
+
+  .db-stack { display: flex; flex-direction: column; gap: 5px; min-height: 0; }
+
+  .divider-v {
+    width: 0.9px;
+    background: var(--c1, #1e4e79);
+    align-self: stretch;
+  }
+  .zone-title {
+    font-size: 9px; font-weight: 700; letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--c1-ink, #122d47);
+    margin-bottom: 2px;
+  }
+
+  .bottom-row {
+    height: 22px;
+    display: grid;
+    grid-template-columns: 78px 20px 106px 18px 1fr 16px 96px 14px 116px;
+    gap: 6px;
+    align-items: center;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+  }
+  .loop-line {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; justify-content: center;
+    gap: 6px;
+    border-top: 0.9px dashed var(--c1, #1e4e79);
+    padding-top: 4px;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+  }
+  .formula-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 1px 6px;
+    border: 0.8px solid var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    border-radius: 2px;
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 10px;
+    color: var(--c1-ink, #122d47);
+  }
+
+  svg text { font-family: 'Lexend', 'Microsoft YaHei', sans-serif; }
+  .mini-label { font-size: 8.5px; fill: var(--ink-muted, #64748b); }
+  .mini-val { font-size: 9px; fill: var(--c2, #2a7ab5); font-weight: 600; }
+
+  /* semantic palette bindings */
+  .row-heads > div:nth-child(1) { color: var(--c1-ink, #122d47); }
+.row-heads > div:nth-child(3) { color: var(--c1-ink, #122d47); }
+.row-heads > div:nth-child(5) { color: var(--c2-ink, #164a70); }
+.row-heads > div:nth-child(7) { color: var(--c3-ink, #0a4f46); }
+.row-heads > div:nth-child(9) { color: var(--c4-ink, #7a3a06); }
+.card.client { color: var(--c1-ink, #122d47); }
+.card.gateway { color: var(--c1-ink, #122d47); }
+.card.svc { color: var(--c2-ink, #164a70); }
+.card.svc .badge { background: var(--c2, #2a7ab5); color: #ffffff; }
+.card.db { color: var(--c3-ink, #0a4f46); }
+.card.sink { color: var(--c4-ink, #7a3a06); }
+.formula-chip { color: var(--c1-ink, #122d47); }
+.loop-line { color: var(--c1-ink, #122d47); }
+.mini-label { fill: var(--c1-ink, #122d47); }
+.mini-val { fill: var(--c2, #2a7ab5); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <div class="row-heads">
+    <div>客户端层</div>
+    <div></div>
+    <div>接入网关</div>
+    <div></div>
+    <div>微服务编排 · 时空预测与定价</div>
+    <div></div>
+    <div>数据存储</div>
+    <div></div>
+    <div>外部/下游</div>
+  </div>
+
+  <div class="main">
+
+    <!-- Client column -->
+    <div class="col" data-edit="card">
+      <div class="card client">
+        <span>乘客 App</span>
+        <small>下单 · 计价</small>
+      </div>
+      <div class="card client">
+        <span>司机端</span>
+        <small>接单 · 热区</small>
+      </div>
+      <div class="card client">
+        <span>运营后台</span>
+        <small>策略 · 监控</small>
+      </div>
+      <div class="card client">
+        <span>开放 API</span>
+        <small>合作方接入</small>
+      </div>
+    </div>
+
+    <!-- Arrow -->
+    <div class="arrow-cell">
+      <svg width="20" height="60" viewBox="0 0 20 60">
+        <defs>
+          <marker id="a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0 1 L9 5 L0 9 Z" fill="var(--c1, #1e4e79)"/>
+          </marker>
+        </defs>
+        <path d="M2 4 H10 V54 H2" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+        <line x1="10" y1="30" x2="18" y2="30" stroke="var(--c1, #1e4e79)" stroke-width="1" marker-end="url(#a1)"/>
+        <circle cx="2" cy="10" r="1.3" fill="var(--c1, #1e4e79)"/>
+        <circle cx="2" cy="30" r="1.3" fill="var(--c1, #1e4e79)"/>
+        <circle cx="2" cy="50" r="1.3" fill="var(--c1, #1e4e79)"/>
+      </svg>
+    </div>
+
+    <!-- Gateway column -->
+    <div class="col">
+      <div class="card" data-edit="card" style="border-color:var(--c1,#1e4e79);">
+        <span>负载均衡 · 限流</span>
+        <small>Nginx / Envoy</small>
+      </div>
+      <div class="card gateway" data-edit="card">
+        <span>API 网关</span>
+        <small>鉴权 · 路由 · 熔断</small>
+        <div class="formula-chip" data-edit="formula">λ ≤ λ<sub>max</sub></div>
+      </div>
+      <div class="card" data-edit="card" style="border-color:var(--c1,#1e4e79);">
+        <span>服务注册发现</span>
+        <small>Nacos · 健康检查</small>
+      </div>
+    </div>
+
+    <!-- Arrow -->
+    <div class="arrow-cell">
+      <svg width="18" height="20" viewBox="0 0 18 20">
+        <defs>
+          <marker id="a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0 1 L9 5 L0 9 Z" fill="var(--c1, #1e4e79)"/>
+          </marker>
+        </defs>
+        <line x1="1" y1="10" x2="16" y2="10" stroke="var(--c1, #1e4e79)" stroke-width="1" marker-end="url(#a2)"/>
+      </svg>
+    </div>
+
+    <!-- Microservice grid -->
+    <div class="svc-grid" data-edit="card">
+      <div class="card svc">
+        <span class="badge">需求预测</span>
+        <span>时空需求模型</span>
+        <small>ST-GNN · 分时段</small>
+      </div>
+      <div class="card svc">
+        <span class="badge">动态定价</span>
+        <span>定价引擎</span>
+        <small>供需弹性 · 路段</small>
+      </div>
+      <div class="card svc">
+        <span class="badge">调度匹配</span>
+        <span>派单与调度</span>
+        <small>图匹配 · 时窗</small>
+      </div>
+      <div class="card svc">
+        <span class="badge">计费结算</span>
+        <span>订单计费</span>
+        <small>路径 · 优惠券</small>
+      </div>
+      <div class="card svc">
+        <span class="badge">轨迹处理</span>
+        <span>GPS 清洗</span>
+        <small>地图匹配 · 压缩</small>
+      </div>
+      <div class="card svc">
+        <span class="badge">仿真回放</span>
+        <span>策略沙盒</span>
+        <small>A/B · 离线评估</small>
+      </div>
+      <div class="card svc">
+        <span class="badge">异常风控</span>
+        <span>刷单检测</span>
+        <small>图特征 · 实时</small>
+      </div>
+      <div class="card svc">
+        <span class="badge">配置中心</span>
+        <span>策略下发</span>
+        <small>灰度 · 回滚</small>
+      </div>
+    </div>
+
+    <!-- Arrow -->
+    <div class="arrow-cell">
+      <svg width="16" height="20" viewBox="0 0 16 20">
+        <defs>
+          <marker id="a3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0 1 L9 5 L0 9 Z" fill="var(--c1, #1e4e79)"/>
+          </marker>
+        </defs>
+        <line x1="1" y1="10" x2="14" y2="10" stroke="var(--c2, #2a7ab5)" stroke-width="1" marker-end="url(#a3)"/>
+      </svg>
+    </div>
+
+    <!-- Data column -->
+    <div class="db-stack">
+      <div class="card db" data-edit="card">
+        <span>时序特征库</span>
+        <small>ClickHouse · 分钟粒度</small>
+      </div>
+      <div class="card db" data-edit="card">
+        <span>订单事务库</span>
+        <small>PostgreSQL · 强一致</small>
+      </div>
+      <div class="card db" data-edit="card">
+        <span>图与缓存</span>
+        <small>Redis · Neo4j</small>
+      </div>
+      <div class="card db" data-edit="card">
+        <span>模型仓库</span>
+        <small>特征 · 模型版本</small>
+      </div>
+    </div>
+
+    <!-- Arrow -->
+    <div class="arrow-cell">
+      <svg width="14" height="20" viewBox="0 0 14 20">
+        <defs>
+          <marker id="a4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0 1 L9 5 L0 9 Z" fill="var(--c1, #1e4e79)"/>
+          </marker>
+        </defs>
+        <line x1="1" y1="10" x2="12" y2="10" stroke="var(--c3, #0f7a6b)" stroke-width="1" marker-end="url(#a4)"/>
+      </svg>
+    </div>
+
+    <!-- External column -->
+    <div class="col">
+      <div class="card sink" data-edit="card">
+        <span>地图与路网</span>
+        <small>GIS · 路况</small>
+      </div>
+      <div class="card sink" data-edit="card">
+        <span>支付通道</span>
+        <small>交易 · 对账</small>
+      </div>
+      <div class="card sink" data-edit="card">
+        <span>消息总线</span>
+        <small>Kafka · 事件流</small>
+      </div>
+      <div class="card sink" data-edit="card" style="padding:4px 5px;">
+        <svg width="84" height="30" viewBox="0 0 84 30" data-edit="illustration">
+          <rect x="0" y="0" width="84" height="30" fill="none"/>
+          <line x1="4" y1="22" x2="80" y2="22" stroke="var(--c1, #1e4e79)" stroke-width="0.6"/>
+          <polyline points="4,20 14,16 24,18 34,10 44,13 54,6 64,11 74,4"
+                    fill="none" stroke="var(--c2, #2a7ab5)" stroke-width="1.1"/>
+          <polyline points="4,24 14,22 24,20 34,21 44,18 54,17 64,15 74,14"
+                    fill="none" stroke="var(--c4, #b45309)" stroke-width="1.1" stroke-dasharray="2 1.5"/>
+          <text x="4" y="9" class="mini-val">需求↑</text>
+          <text x="54" y="27" class="mini-label">时间</text>
+        </svg>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="bottom-row">
+    <div class="loop-line">
+      <span>反馈闭环：</span>
+      <span class="formula-chip" data-edit="formula">p<sub>t</sub> = p<sub>0</sub> · (1 + α·D̂<sub>t</sub>/S<sub>t</sub>)</span>
+      <span>→ 预测偏差回写 → 模型再训练 → 策略灰度发布</span>
+      <svg width="60" height="10" viewBox="0 0 60 10" data-edit="illustration">
+        <defs>
+          <marker id="a5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0 1 L9 5 L0 9 Z" fill="var(--c4, #b45309)"/>
+          </marker>
+        </defs>
+        <path d="M2 5 H56" stroke="var(--c4, #b45309)" stroke-width="0.9" marker-end="url(#a5)" stroke-dasharray="3 2"/>
+      </svg>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

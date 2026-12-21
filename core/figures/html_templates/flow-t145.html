@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  .fig {
+    width: 720px;
+    height: 490px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig * { box-sizing: border-box; }
+
+  /* ---------- Header ---------- */
+  .hdr {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    height: 24px;
+    padding: 0 2px;
+    flex-shrink: 0;
+  }
+  .hdr-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    color: var(--c1-ink, #122d47);
+  }
+  .hdr-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+
+  /* ---------- Zone A: Timeline track ---------- */
+  .zone-a {
+    display: grid;
+    grid-template-columns: 46px 1fr 46px;
+    grid-template-rows: 16px 14px 72px 64px;
+    column-gap: 6px;
+    row-gap: 4px;
+    height: 178px;
+    flex-shrink: 0;
+  }
+  .axis-lead {
+    grid-column: 2;
+    grid-row: 2;
+    position: relative;
+  }
+  .axis-lead svg { display: block; width: 100%; height: 14px; }
+
+  .wave-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    text-align: center;
+    line-height: 14px;
+  }
+  .wave-label span { font-weight: 400; color: var(--ink-muted, #64748b); }
+
+  .row-tag {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-tint, #dbe8f4);
+    border-radius: 3px;
+    writing-mode: horizontal-tb;
+    letter-spacing: 0.5px;
+  }
+  .row-tag.alt {
+    background: var(--c2-tint, #fde9d9);
+    color: var(--c2-ink, #7a3a0c);
+  }
+
+  .track {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    column-gap: 16px;
+    align-items: stretch;
+  }
+  .cell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    border-radius: 4px;
+    padding: 4px 3px;
+    gap: 2px;
+  }
+  .cell.box {
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1, #1e4e79);
+  }
+  .cell.box.final {
+    background: var(--c1-tint, #dbe8f4);
+    border: 1.2px solid var(--c1-ink, #122d47);
+  }
+  .cell.loss {
+    background: var(--c2-soft, #fff6ef);
+    border: 0.9px dashed var(--c2, #d97706);
+  }
+  .cell .n {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.1;
+  }
+  .cell .n i { font-family: 'Times New Roman', serif; font-size: 12px; }
+  .cell .t {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.15;
+    text-align: center;
+  }
+  .cell.loss .n { color: var(--c2-ink, #7a3a0c); }
+  .cell.loss .t { color: var(--c2, #9a5b23); }
+
+  /* small connector arrows between wave cells */
+  .conn {
+    position: absolute;
+    right: -12px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 12px;
+    height: 12px;
+  }
+  .conn svg { display: block; width: 12px; height: 12px; }
+
+  /* downward loss connector */
+  .drop {
+    position: absolute;
+    left: 50%;
+    bottom: -6px;
+    transform: translateX(-50%);
+    width: 10px;
+    height: 6px;
+  }
+  .drop svg { display: block; width: 10px; height: 6px; }
+
+  /* ---------- Middle stage divider ---------- */
+  .divider-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+  .divider-line {
+    flex: 1;
+    height: 0;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+  .divider-pill {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 9px;
+    padding: 1px 9px;
+    line-height: 14px;
+  }
+
+  /* ---------- Zone B: Processing & analysis ---------- */
+  .zone-b {
+    display: grid;
+    grid-template-columns: 1fr 22px 1fr 22px 1fr;
+    gap: 6px;
+    height: 148px;
+    flex-shrink: 0;
+  }
+
+  .panel {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 6px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 6px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow: hidden;
+  }
+  .panel-hd {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    line-height: 1.1;
+  }
+  .panel-title {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+  }
+  .panel-tag {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-tint, #dbe8f4);
+    border-radius: 3px;
+    padding: 1px 4px;
+    line-height: 11px;
+  }
+  .panel-tag.c2 {
+    color: var(--c2-ink, #7a3a0c);
+    background: var(--c2-tint, #fde9d9);
+  }
+  .panel-tag.c3 {
+    color: var(--c3-ink, #0f4c3a);
+    background: var(--c3-tint, #d6efe6);
+  }
+  .panel-body {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.4;
+  }
+  .formula-chip {
+    font-family: 'Times New Roman', serif;
+    font-size: 11px;
+    color: var(--ink-primary, #1e293b);
+    background: var(--c1-soft, #f0f5fa);
+    border-radius: 3px;
+    padding: 2px 5px;
+    line-height: 1.25;
+    text-align: center;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+  }
+  .formula-chip i { font-style: italic; }
+
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .arrow-col svg { display: block; width: 20px; height: 20px; }
+
+  /* micro-svg slots */
+  .mini {
+    display: block;
+    width: 100%;
+    flex-shrink: 0;
+  }
+
+  /* ---------- Bottom feedback loop ---------- */
+  .feedback {
+    display: grid;
+    grid-template-columns: 1fr 130px 1fr;
+    align-items: center;
+    height: 24px;
+    flex-shrink: 0;
+    gap: 6px;
+  }
+  .fb-line {
+    height: 0;
+    border-top: 0.9px dashed var(--c1, #1e4e79);
+    opacity: 0.55;
+  }
+  .fb-pill {
+    text-align: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 12px;
+    line-height: 18px;
+    letter-spacing: 0.2px;
+  }
+  .fb-pill .arr { font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ HEADER ============ -->
+  <div class="hdr">
+    <div class="hdr-title">城市综合能源微电网 · 多目标低碳调度机制</div>
+    <div class="hdr-sub">源—网—荷—储协同 / 纵向滚动优化</div>
+  </div>
+
+  <!-- ============ ZONE A : 时间轴调度波次 ============ -->
+  <div class="zone-a">
+    <!-- column for row tags -->
+    <div></div>
+
+    <!-- wave labels row (row 1) -->
+    <div class="track" style="grid-row:1; grid-template-columns:repeat(4,1fr); column-gap:16px;">
+      <div class="wave-label">T0 <span>基线</span></div>
+      <div class="wave-label">T1 <span>日前</span></div>
+      <div class="wave-label">T2 <span>日内</span></div>
+      <div class="wave-label">T3 <span>实时</span></div>
+    </div>
+
+    <div></div>
+
+    <!-- axis line (row 2) -->
+    <div class="axis-lead" style="grid-row:2;">
+      <svg viewBox="0 0 600 14" preserveAspectRatio="none" data-edit="illustration">
+        <line x1="2" y1="7" x2="584" y2="7" stroke="var(--wire-stroke,#475569)" stroke-width="0.9" />
+        <polygon points="596,7 586,3.6 586,10.4" fill="var(--wire-stroke,#475569)" />
+        <circle cx="40" cy="7" r="3.4" fill="var(--c1,#1e4e79)" />
+        <circle cx="215" cy="7" r="3.0" fill="var(--canvas-bg,#ffffff)" stroke="var(--c1,#1e4e79)" stroke-width="0.9" />
+        <circle cx="395" cy="7" r="3.0" fill="var(--canvas-bg,#ffffff)" stroke="var(--c1,#1e4e79)" stroke-width="0.9" />
+        <circle cx="570" cy="7" r="3.4" fill="var(--c1,#1e4e79)" />
+      </svg>
+    </div>
+
+    <div></div>
+
+    <!-- row tag: 调度层 -->
+    <div class="row-tag" style="grid-row:3;">调节</div>
+
+    <!-- track row 3: scheduling stage boxes -->
+    <div class="track" style="grid-row:3;">
+      <div class="cell box" data-edit="card">
+        <div class="n">P<i>₀</i> = 4.2 MW</div>
+        <div class="t">负荷基线</div>
+        <div class="drop">
+          <svg viewBox="0 0 10 6"><polygon points="5,6 1,1 9,1" fill="var(--c2,#d97706)"/></svg>
+        </div>
+        <div class="conn">
+          <svg viewBox="0 0 12 12"><path d="M1 6 H9" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/><polygon points="11,6 8,4 8,8" fill="var(--wire-stroke,#475569)"/></svg>
+        </div>
+      </div>
+      <div class="cell box" data-edit="card">
+        <div class="n">c<i>₁</i> = 0.42</div>
+        <div class="t">日前预测</div>
+        <div class="drop">
+          <svg viewBox="0 0 10 6"><polygon points="5,6 1,1 9,1" fill="var(--c2,#d97706)"/></svg>
+        </div>
+        <div class="conn">
+          <svg viewBox="0 0 12 12"><path d="M1 6 H9" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/><polygon points="11,6 8,4 8,8" fill="var(--wire-stroke,#475569)"/></svg>
+        </div>
+      </div>
+      <div class="cell box" data-edit="card">
+        <div class="n">c<i>₂</i> = 0.18</div>
+        <div class="t">日内修正</div>
+        <div class="drop">
+          <svg viewBox="0 0 10 6"><polygon points="5,6 1,1 9,1" fill="var(--c2,#d97706)"/></svg>
+        </div>
+        <div class="conn">
+          <svg viewBox="0 0 12 12"><path d="M1 6 H9" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/><polygon points="11,6 8,4 8,8" fill="var(--wire-stroke,#475569)"/></svg>
+        </div>
+      </div>
+      <div class="cell box final" data-edit="card">
+        <div class="n">c<i>₃</i> = 0.08</div>
+        <div class="t">实时闭环</div>
+      </div>
+    </div>
+
+    <!-- row tag: 碳流 -->
+    <div class="row-tag alt" style="grid-row:4;">碳流</div>
+
+    <!-- track row 4: carbon / loss dashed boxes -->
+    <div class="track" style="grid-row:4;">
+      <div class="cell loss" data-edit="card">
+        <div class="n">E<i>₀</i> = 2.65 t</div>
+        <div class="t">初始碳排放</div>
+      </div>
+      <div class="cell loss" data-edit="card">
+        <div class="n">E<i>₁</i> = 2.41 t</div>
+        <div class="t">预测碳缺口</div>
+      </div>
+      <div class="cell loss" data-edit="card">
+        <div class="n">E<i>₂</i> = 2.08 t</div>
+        <div class="t">修正碳缺口</div>
+      </div>
+      <div class="cell loss" data-edit="card">
+        <div class="n">E<i>₃</i> = 1.92 t</div>
+        <div class="t">残余碳缺口</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MID DIVIDER ============ -->
+  <div class="divider-row">
+    <div class="divider-line"></div>
+    <div class="divider-pill">多目标优化求解链</div>
+    <div class="divider-line"></div>
+  </div>
+
+  <!-- ============ ZONE B : 三阶段求解 ============ -->
+  <div class="zone-b">
+
+    <!-- Panel 1 -->
+    <div class="panel" data-edit="card">
+      <div class="panel-hd">
+        <div class="panel-title">① 源荷不确定性建模</div>
+        <div class="panel-tag">输入</div>
+      </div>
+      <svg class="mini" viewBox="0 0 150 44" height="44" data-edit="illustration">
+        <!-- renewable generation curve -->
+        <line x1="6" y1="38" x2="146" y2="38" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8"/>
+        <path d="M6 34 C28 30, 34 8, 58 10 C82 12, 92 30, 112 26 C128 23, 136 34, 146 32"
+              fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.2"/>
+        <path d="M6 36 C30 32, 44 18, 66 20 C88 22, 98 32, 120 29 C134 27, 140 34, 146 34"
+              fill="none" stroke="var(--c2,#d97706)" stroke-width="0.9" stroke-dasharray="3 2"/>
+        <circle cx="58" cy="10" r="2.2" fill="var(--c1,#1e4e79)"/>
+        <circle cx="112" cy="26" r="2.0" fill="var(--c1,#1e4e79)" opacity="0.65"/>
+        <text x="8" y="8" font-size="7.5" fill="var(--ink-muted,#64748b)">PV / 负荷</text>
+      </svg>
+      <div class="formula-chip" data-edit="formula">
+        <i>f</i><sub>1</sub> = min Σ <i>w<sub>t</sub></i> · <i>P<sub>t</sub></i><sup>buy</sup>
+      </div>
+    </div>
+
+    <!-- Arrow 1 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" data-edit="illustration">
+        <path d="M4 12 H17" stroke="var(--wire-stroke,#475569)" stroke-width="1.1"/>
+        <polygon points="21,12 15,8.6 15,15.4" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+    </div>
+
+    <!-- Panel 2 -->
+    <div class="panel" data-edit="card">
+      <div class="panel-hd">
+        <div class="panel-title">② 多目标 Pareto 协同</div>
+        <div class="panel-tag c2">耦合</div>
+      </div>
+      <svg class="mini" viewBox="0 0 150 44" height="44" data-edit="illustration">
+        <!-- Pareto scatter -->
+        <line x1="10" y1="38" x2="144" y2="38" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8"/>
+        <line x1="10" y1="38" x2="10" y2="6"  stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8"/>
+        <path d="M16 10 C34 16, 52 26, 76 32 C100 36, 118 37, 138 37"
+              fill="none" stroke="var(--c2,#d97706)" stroke-width="1.2"/>
+        <circle cx="18" cy="11" r="2" fill="var(--c2,#d97706)"/>
+        <circle cx="40" cy="19" r="2" fill="var(--c2,#d97706)" opacity="0.8"/>
+        <circle cx="66" cy="28" r="2" fill="var(--c2,#d97706)" opacity="0.65"/>
+        <circle cx="98" cy="35" r="2" fill="var(--c2,#d97706)" opacity="0.5"/>
+        <text x="90" y="12" font-size="7.5" fill="var(--ink-muted,#64748b)">成本 ↓</text>
+        <text x="14" y="6" font-size="7.5" fill="var(--ink-muted,#64748b)">碳排 ↓</text>
+      </svg>
+      <div class="formula-chip" data-edit="formula">
+        <i>f</i><sub>2</sub> = min Σ <i>λ</i><sub><i>e</i></sub><i>E</i><sub><i>t</i></sub> + <i>μ</i><sub><i>c</i></sub><i>C</i><sub><i>t</i></sub>
+      </div>
+    </div>
+
+    <!-- Arrow 2 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" data-edit="illustration">
+        <path d="M4 12 H17" stroke="var(--wire-stroke,#475569)" stroke-width="1.1"/>
+        <polygon points="21,12 15,8.6 15,15.4" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+    </div>
+
+    <!-- Panel 3 -->
+    <div class="panel" data-edit="card">
+      <div class="panel-hd">
+        <div class="panel-title">③ 滚动执行与反馈</div>
+        <div class="panel-tag c3">输出</div>
+      </div>
+      <svg class="mini" viewBox="0 0 150 44" height="44" data-edit="illustration">
+        <!-- rolling bar chart -->
+        <line x1="8" y1="38" x2="144" y2="38" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8"/>
+        <rect x="16"  y="18" width="12" height="20" rx="1.5" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="0.7"/>
+        <rect x="38"  y="14" width="12" height="24" rx="1.5" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="0.7"/>
+        <rect x="60"  y="22" width="12" height="16" rx="1.5" fill="var(--c1,#1e4e79)"/>
+        <rect x="82"  y="26" width="12" height="12" rx="1.5" fill="var(--c3,#0f766e)" opacity="0.8"/>
+        <rect x="104" y="30" width="12" height="8"  rx="1.5" fill="var(--c3,#0f766e)" opacity="0.6"/>
+        <rect x="126" y="33" width="12" height="5"  rx="1.5" fill="var(--c3,#0f766e)" opacity="0.45"/>
+        <text x="16" y="12" font-size="7.5" fill="var(--ink-muted,#64748b)">储能 / 需求响应</text>
+      </svg>
+      <div class="formula-chip" data-edit="formula">
+        <i>u</i><sub><i>t</i></sub><sup>*</sup> = arg min <i>J</i>(<i>u<sub>t</sub></i> | <i>θ<sub>t</sub></i>)
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ BOTTOM FEEDBACK LOOP ============ -->
+  <div class="feedback">
+    <div class="fb-line"></div>
+    <div class="fb-pill"><span class="arr">⟲</span> 滚动重优化 · 分钟级</div>
+    <div class="fb-line"></div>
+  </div>
+
+</div>
+</body>
+</html>

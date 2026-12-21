@@ -1561,10 +1561,16 @@ def report(root, stage="format"):
         problems = skeleton_issues(root, stage=stage)
         warnings = skeleton_warnings(root, stage=stage)
         if ("figure_plan", "figure_plan") not in rows:
-            required = (Path(root) / "reports/FIGURE_PLAN.md").is_file()
+            declared = (Path(root) / "reports/FIGURE_PLAN.md").is_file()
+            script_exists = (Path(root) / "skills" / "7Route-diagram" / "scripts" / "check_figure_plan.py").is_file()
+            required = declared and script_exists
+            reason = (
+                ("not_executed_due_structure" if script_exists else "checker_missing_advisory")
+                if declared else "not_declared"
+            )
             check_coverage.record(check_coverage.row("figure_plan", "figure_plan",
-                                  "UNVERIFIED" if required else "NOT_APPLICABLE",
-                                  "not_executed_due_structure" if required else "not_declared",
+                                  "UNVERIFIED" if declared else "NOT_APPLICABLE",
+                                  reason,
                                   required=required))
         missing = any(item["required"] and item["status"] == "UNVERIFIED" for item in rows.values())
         status = "FAIL" if problems else "UNVERIFIED" if missing else "PASS"

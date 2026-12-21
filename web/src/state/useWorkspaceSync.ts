@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import {
   applyCountdownToMessages,
+  backendFiguresToItems,
+  formatDirectPatchExecution,
   formatExecutionOutcome,
+  mergeHydratedChatMessages,
   stageLabel,
   telemetryToWorkMetrics,
   workspaceMetaToWorkItem,
@@ -28,7 +31,7 @@ import { mergeAtlasTemplates } from "../data/atlasCatalog";
 import { STAGES } from "../data/constants";
 import { createSeedWorks } from "../data/seedWorks";
 import { fmtLocalClock, nowHms } from "../lib/format";
-import type { AtlasTemplate, ConfirmCountdownState, StageId, StageLogEntry, ThoughtEntry, WorkItem } from "../types/studio";
+import type { AtlasTemplate, ConfirmCountdownState, StageId, StageLogEntry, WorkItem } from "../types/studio";
 import { repopConfirmOnWork } from "./workActions";
 
 // Keep the full stage history: the server can return every persisted line with full=1.
@@ -74,6 +77,7 @@ export function mergeStageLogs(
 
 interface UseWorkspaceSyncArgs {
   activeWorkId: string;
+  activeBackendWorkId: string;
   activeWorkRef: React.MutableRefObject<WorkItem>;
   worksRef: React.MutableRefObject<WorkItem[]>;
   setWorks: React.Dispatch<React.SetStateAction<WorkItem[]>>;
@@ -119,7 +123,53 @@ export function applyWorkspaceSseEvent(
   }
 
   if (evName === "unit_restarted" && typeof data.unit === "string") {
-    return applyWorkspaceSseEvent(item, "unit_status", { ...data, status: "running" });
+    return applyWorkspaceSseEvent(item, "unit_status", { ...data, status: "running", repair_rounds: 0 });
+  }
+
+  if ((evName === "stage_review" || evName === "u2_review") && typeof data.unit === "string") {
+    const unit = data.unit.toUpperCase() as StageId;
+    if (!STAGES.some((s) => s.id === unit)) return item;
+    const roundIndex = typeof data.repair_rounds === "number" ? data.repair_rounds : 0;
+    if (roundIndex <= 0) return item;
+    const issueCount = typeof data.issue_count === "number" ? data.issue_count : 0;
+    const issueCodes = Array.isArray(data.issue_codes) ? data.issue_codes.map((c) => String(c)) : [];
+    const prevUnit = item.unitStates?.[unit];
+    const nextUnitStates = {
+      ...item.unitStates,
+      [unit]: {
+        status: prevUnit?.status || "running",
+        notes: prevUnit?.notes,
+        repairRounds: roundIndex,
+        repairIssueCount: issueCount || issueCodes.length,
+      },
+    };
+    const alreadyHasCard = item.messages.some(
+      (m) => m.type === "repair" && m.stage === unit && m.roundIndex === roundIndex,
+    );
+    const nextMessages = alreadyHasCard
+      ? item.messages
+      : [
+          ...item.messages,
+          {
+            type: "repair" as const,
+            stage: unit,
+            roundIndex,
+            sourceUnit: typeof data.source_unit === "string" ? data.source_unit : undefined,
+            issueCount: issueCount || issueCodes.length,
+            issueCodes,
+            summary: typeof data.summary === "string" ? data.summary : undefined,
+            timestamp: typeof data.timestamp === "string" ? fmtLocalClock(data.timestamp) : nowHms(),
+          },
+        ];
+    return {
+      ...item,
+      unitStates: nextUnitStates,
+      messages: nextMessages.map((m) =>
+        m.type === "steps" && m.live && m.stage === unit
+          ? { ...m, title: `正在返修${stageLabel(unit)} · 第 ${roundIndex} 轮` }
+          : m,
+      ),
+    };
   }
 
   if (evName === "unit_status" && typeof data.unit === "string" && typeof data.status === "string") {
@@ -133,7 +183,14 @@ export function applyWorkspaceSseEvent(
       "";
 
     if (uStatus !== "running" && data.run_id && item.activeRunId && item.activeRunId !== data.run_id) return item;
-    item = { ...item, unitStates: { ...item.unitStates, [unit]: { status: uStatus, notes: noteText } },
+    const prevRepair = item.unitStates?.[unit]?.repairRounds || 0;
+    const nextRepair =
+      typeof data.repair_rounds === "number"
+        ? data.repair_rounds
+        : uStatus === "passed"
+          ? 0
+          : prevRepair;
+    item = { ...item, unitStates: { ...item.unitStates, [unit]: { status: uStatus, notes: noteText, repairRounds: nextRepair } },
       focusedStage: item.currentStage === item.focusedStage ? unit : item.focusedStage };
     if (uStatus === "running") {
       const activeRunId = typeof data.run_id === "string" ? data.run_id : item.activeRunId;
@@ -271,6 +328,42 @@ export function applyWorkspaceSseEvent(
     };
   }
 
+  if (evName === "direct_patch_status" || evName === "figure_patched") {
+    const badge = formatDirectPatchExecution(data);
+    if (!badge) return item;
+    const jobId = badge.jobId;
+    let matched = false;
+    const nextMessages = item.messages.map((m) => {
+      if (m.type !== "agent") return m;
+      if (jobId && m.directPatchJobId === jobId) {
+        matched = true;
+        return {
+          ...m,
+          directPatchStatus: badge.text,
+          directPatchTone: badge.tone,
+          directPatchOpId: badge.opId,
+        };
+      }
+      return m;
+    });
+    if (!matched) {
+      for (let i = nextMessages.length - 1; i >= 0; i -= 1) {
+        const m = nextMessages[i];
+        if (m.type === "agent" && m.action === "direct_local_patch") {
+          nextMessages[i] = {
+            ...m,
+            directPatchStatus: badge.text,
+            directPatchTone: badge.tone,
+            directPatchJobId: jobId || m.directPatchJobId,
+            directPatchOpId: badge.opId,
+          };
+          break;
+        }
+      }
+    }
+    return { ...item, messages: nextMessages };
+  }
+
   if (evName === "log" && typeof data.message === "string") {
     const rawUnit = typeof data.unit === "string" ? data.unit.toUpperCase() : "";
     const targetUnit: StageId = STAGES.some((s) => s.id === rawUnit)
@@ -320,6 +413,7 @@ export function applyWorkspaceSseEvent(
 
 export function useWorkspaceSync({
   activeWorkId,
+  activeBackendWorkId,
   activeWorkRef,
   worksRef,
   setWorks,
@@ -342,6 +436,10 @@ export function useWorkspaceSync({
       })
       .catch(() => {});
 
+    // Eagerly prefetch figures for persisted active backend workspace at t=0 in parallel with workspace list.
+    const initialRealId = activeWorkId && !activeWorkId.startsWith("work-") ? activeWorkId : "";
+    const prefetchedFigsPromise = initialRealId ? fetchWorkspaceFigures(initialRealId).catch(() => null) : Promise.resolve(null);
+
     let loading = false;
     const updateList = async () => {
       if (cancelled || loading || (document.hidden && backendOnlineRef.current)) return;
@@ -362,7 +460,10 @@ export function useWorkspaceSync({
           }
           return;
         }
-        const mapped = metas.map(m => workspaceMetaToWorkItem(m));
+        const prefetchedFigs = initialRealId ? await prefetchedFigsPromise : null;
+        const mapped = metas.map(m =>
+          workspaceMetaToWorkItem(m, null, [], m.project_id === initialRealId && prefetchedFigs ? prefetchedFigs : []),
+        );
         const active = activeWorkRef.current;
         const byId = new Map(mapped.map(m => [m.id, m]));
         setWorks(prev => {
@@ -401,26 +502,41 @@ export function useWorkspaceSync({
     async (projectId: string) => {
       const nextSeq = (refreshSeqRef.current.get(projectId) || 0) + 1;
       refreshSeqRef.current.set(projectId, nextSeq);
-      const [detRes, artRes, figRes, telRes, statusRes, histRes, logRes, docRes, revRes] = await Promise.allSettled([
+
+      // Fetch a fast tail window per stage (~400 rows/stage, ~250KB vs 15MB full dump) so opening heavy
+      // workspaces never blocks JSON parsing or main-thread rendering; StageRunLog can fetch full logs on demand.
+      const logPromise = fetchWorkspaceLogs(projectId, 400, 0, false);
+      const figPromise = fetchWorkspaceFigures(projectId);
+
+      // Ultra-fast early figure hydration (~25ms) so Figure Workbench / aside shows real figures immediately.
+      void figPromise
+        .then((figs) => {
+          if (refreshSeqRef.current.get(projectId) !== nextSeq) return;
+          const mappedFigs = backendFiguresToItems(figs);
+          setWorks((prev) =>
+            prev.map((item) => (item.id === projectId ? { ...item, figures: mappedFigs } : item)),
+          );
+        })
+        .catch(() => {});
+
+      const [detRes, artRes, figRes, telRes, statusRes, histRes, docRes, revRes] = await Promise.allSettled([
         fetchWorkspaceDetail(projectId),
         fetchWorkspaceArtifacts(projectId),
-        fetchWorkspaceFigures(projectId),
+        figPromise,
         fetchCacheTelemetry(projectId),
         fetchWorkspaceStatus(projectId),
         fetchDiscussionHistory(projectId, 200),
-        fetchWorkspaceLogs(projectId, 200000, 0, true),
         fetchWorkspaceDocuments(projectId),
         fetchWorkspaceRevisions(projectId),
       ]);
       if (refreshSeqRef.current.get(projectId) !== nextSeq) return;
-      if ([detRes, figRes, telRes, statusRes, histRes, logRes, docRes, revRes].some(r => r.status === "rejected")) {
+      if ([detRes, figRes, telRes, statusRes, histRes, docRes, revRes].some(r => r.status === "rejected")) {
         incompleteRef.current.add(projectId);
       } else {
         incompleteRef.current.delete(projectId);
       }
       const detail = detRes.status === "fulfilled" ? detRes.value : null;
       if (!detail) return;
-      if (logRes.status === "fulfilled") logSeqRef.current.set(projectId, logRes.value.next_seq);
       const hydrated = workspaceMetaToWorkItem(
         detail.workspace,
         detail,
@@ -429,25 +545,17 @@ export function useWorkspaceSync({
         telRes.status === "fulfilled" ? telRes.value : null,
         statusRes.status === "fulfilled" ? statusRes.value : null,
         histRes.status === "fulfilled" ? histRes.value : null,
-        logRes.status === "fulfilled" ? logRes.value : null,
+        null,
         docRes.status === "fulfilled" ? docRes.value : null,
         revRes.status === "fulfilled" ? revRes.value : null,
       );
       setWorks((prev) =>
         prev.map((item) => {
           if (item.id !== projectId) return item;
-          const preservedStageLogs = mergeStageLogs(item.stageLogs, logRes.status === "fulfilled" ? logRes.value.by_unit : undefined);
-          /* Keep client-captured thinking chains when history hydration rebuilds the list. */
-          const preservedProcess = new Map<string, ThoughtEntry[]>();
-          for (const m of item.messages) {
-            if (m.type === "agent" && m.process?.length) preservedProcess.set(m.text, m.process);
-          }
-          const mergedMessages = hydrated.messages.map((m) =>
-            m.type === "agent" && preservedProcess.has(m.text) ? { ...m, process: preservedProcess.get(m.text) } : m,
-          );
+          const mergedMessages = mergeHydratedChatMessages(item.messages, hydrated.messages);
           return {
             ...hydrated,
-            stageLogs: preservedStageLogs,
+            stageLogs: item.stageLogs,
             messages: histRes.status === "rejected"
               ? [...hydrated.messages, ...item.messages.filter((m) => m.type !== "steps" && m.type !== "confirm")]
               : mergedMessages,
@@ -465,14 +573,40 @@ export function useWorkspaceSync({
           };
         }),
       );
+
+      // Stage 2: merge full stage logs asynchronously when ready without blocking interactive UI.
+      void logPromise
+        .then((logData) => {
+          if (refreshSeqRef.current.get(projectId) !== nextSeq) return;
+          logSeqRef.current.set(projectId, logData.next_seq);
+          setWorks((prev) =>
+            prev.map((item) => {
+              if (item.id !== projectId) return item;
+              const mergedLogs = mergeStageLogs(item.stageLogs, logData.by_unit);
+              return {
+                ...item,
+                stageLogs: mergedLogs,
+                messages: item.messages.map((m) =>
+                  m.type === "steps" && (m.live || m.stage === item.currentStage)
+                    ? { ...m, logs: mergedLogs[m.stage as StageId]?.slice(-40) || m.logs }
+                    : m,
+                ),
+              };
+            }),
+          );
+        })
+        .catch(() => {
+          incompleteRef.current.add(projectId);
+        });
     },
     [setWorks],
   );
 
   /* Always hydrate active backend workspace on switch/reconnect and subscribe to SSE stream. */
   useEffect(() => {
+    if (!activeBackendWorkId) return;
     const w = activeWorkRef.current;
-    if (!w || w.isDemo) return;
+    if (!w || w.isDemo || w.id !== activeBackendWorkId) return;
     let cancelled = false;
 
     let versions: Partial<WorkspaceVersions> = {};
@@ -494,6 +628,33 @@ export function useWorkspaceSync({
           })
           .catch(() => { if (!cancelled) versions.telemetry = undefined; });
       }, 600);
+    };
+
+    // Coalesce bursty SSE events (especially rapid `log` bursts) into a short batch
+    // so React never re-renders the entire workspace per individual log line.
+    let sseQueue: Array<{ evName: string; data: Record<string, unknown> }> = [];
+    let sseFlushTimer: number | null = null;
+    const flushSseQueue = () => {
+      if (sseFlushTimer !== null) {
+        window.clearTimeout(sseFlushTimer);
+        sseFlushTimer = null;
+      }
+      if (cancelled || sseQueue.length === 0) {
+        sseQueue = [];
+        return;
+      }
+      const batch = sseQueue;
+      sseQueue = [];
+      setWorks((prev) =>
+        prev.map((item) => {
+          if (item.id !== w.id) return item;
+          let acc = item;
+          for (const ev of batch) {
+            acc = applyWorkspaceSseEvent(acc, ev.evName, ev.data);
+          }
+          return acc;
+        }),
+      );
     };
 
     const unsub = subscribeWorkspaceEvents(
@@ -523,6 +684,10 @@ export function useWorkspaceSync({
           evName === "confirm_required" ||
           evName === "workflow_done" ||
           evName === "focus_patch_result" ||
+          evName === "figure_patched" ||
+          (evName === "direct_patch_status" &&
+            typeof data.status === "string" &&
+            ["completed", "failed", "cancelled"].includes(data.status)) ||
           evName === "patch_undone" ||
           evName === "figure_adopted" ||
           evName === "deliverables_packaged"
@@ -530,9 +695,14 @@ export function useWorkspaceSync({
           refreshBackendWorkspace(w.id).catch(() => {});
         }
 
-        setWorks((prev) =>
-          prev.map((item) => (item.id === w.id ? applyWorkspaceSseEvent(item, evName, data) : item)),
-        );
+        sseQueue.push({ evName, data });
+        if (evName === "log") {
+          if (sseFlushTimer === null) {
+            sseFlushTimer = window.setTimeout(flushSseQueue, 50);
+          }
+        } else {
+          flushSseQueue();
+        }
       },
       {
         onReconnect: () => {
@@ -548,6 +718,13 @@ export function useWorkspaceSync({
       if (polling) { reschedule = true; return; }
       polling = true;
       try {
+        if (!versions.workflow) {
+          // On initial sync, run versions + full fast refresh in parallel to eliminate a sequential round-trip.
+          const [verRes] = await Promise.allSettled([fetchWorkspaceVersions(w.id), refreshBackendWorkspace(w.id)]);
+          if (cancelled) return;
+          if (verRes.status === "fulfilled") versions = verRes.value;
+          return;
+        }
         const next = await fetchWorkspaceVersions(w.id);
         if (cancelled) return;
         if (versions.workflow !== next.workflow || incompleteRef.current.has(w.id)) {
@@ -558,10 +735,10 @@ export function useWorkspaceSync({
         const seq = refreshSeqRef.current.get(w.id);
         const afterSeq = logSeqRef.current.get(w.id) || 0;
         const changedLogs = async () => {
-          const delta = await fetchWorkspaceLogs(w.id, 200000, afterSeq, true);
-          // A truncated/replaced log or a telemetry-only workspace may need a fresh snapshot.
+          const delta = await fetchWorkspaceLogs(w.id, 400, afterSeq, false);
+          // A truncated/replaced log or a telemetry-only workspace may need a fresh tail snapshot.
           if (afterSeq && delta.next_seq <= afterSeq) {
-            return { data: await fetchWorkspaceLogs(w.id, 200000, 0, true), cursor: 0 };
+            return { data: await fetchWorkspaceLogs(w.id, 400, 0, false), cursor: 0 };
           }
           return { data: delta, cursor: afterSeq };
         };
@@ -614,13 +791,18 @@ export function useWorkspaceSync({
       window.clearInterval(pollId);
       document.removeEventListener("visibilitychange", sync);
       window.removeEventListener("focus", sync);
+      if (sseFlushTimer !== null) {
+        window.clearTimeout(sseFlushTimer);
+        sseFlushTimer = null;
+      }
+      sseQueue = [];
       if (telemetryRefreshTimerRef.current !== null) {
         window.clearTimeout(telemetryRefreshTimerRef.current);
         telemetryRefreshTimerRef.current = null;
       }
       unsub();
     };
-  }, [activeWorkId, activeWorkRef, onOperationEventRef, refreshBackendWorkspace, setWorks]);
+  }, [activeBackendWorkId, activeWorkRef, onOperationEventRef, refreshBackendWorkspace, setWorks]);
 
   return useMemo(
     () => ({

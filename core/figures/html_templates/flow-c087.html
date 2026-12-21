@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>整体方案设计图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1632px;
+    height: 1228px;
+    display: grid;
+    grid-template-columns: 1632px;
+    grid-template-rows: 140px 355px 205px 165px 185px 178px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "SimHei", "DengXian", sans-serif;
+    color: var(--ink-primary, #1e293b);
+    font-weight: 700;
+  }
+  .band { position: relative; display: grid; width: 1632px; }
+
+  /* ---------- shared node styles ---------- */
+  .node {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border: 3.0px solid var(--c1, #3B86C8);
+    border-radius: 18px;
+    background: var(--c1-tint, #D6EAEC);
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    padding: 0 6px;
+  }
+  .node.small-r { border-radius: 12px; }
+  .node.big-r   { border-radius: 18px; }
+  .node.env-r   { border-radius: 20px; }
+  .node.leg-r   { border-radius: 9px; }
+  .f-yellow { background: var(--c2-tint, #F8F4D2); border-color: var(--c2, #9FCA62); color: var(--c2-ink, #3F5F1E); }
+  .f-blue   { background: var(--c1-tint, #DAE3F3); border-color: var(--c1, #3B86C8); color: var(--c1-ink, #1F3864); }
+  .f-green  { background: var(--c3-tint, #E3F2D9); border-color: var(--c3, #E8574F); color: var(--c3-ink, #7A2A24); }
+  .f-peach  { background: var(--c4-tint, #FBE5D6); border-color: var(--c4, #3FA696); color: var(--c4-ink, #1E5A52); }
+  .ln { display: block; }
+
+  /* 竖排三行标签（行名 / 容器内小标题） */
+  .vlabel {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    white-space: nowrap;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+  }
+  .rowlabel { width: 126px; padding-left: 46px; font-size: 34px; line-height: 41.5px; }
+  .rowlabel.h0 { line-height: 34px; }
+  .stack30 { font-size: 28.5px; line-height: 33px; }
+  .stack30.tight { line-height: 36.2px; }
+  .stack30.lh33 { line-height: 33.6px; }
+
+  /* ---------- band 0 : 预处理 ---------- */
+  .b0 {
+    grid-template-columns: 126px 48px 363px 57px 471px 70px 402px 95px;
+    grid-template-rows: 48px 1px 60px 1px 30px;
+  }
+  .b0 .rowlabel { grid-column: 1 / 2; grid-row: 1 / 6; transform: translateY(19px); }
+  .b0 .n-b1 { grid-column: 3 / 4; grid-row: 3 / 5; border-radius: 13px; }
+  .b0 .node { padding-top: 0; }
+  .b0 .node .slot { display: block; transform: translateY(-2px); }
+  .b0 .n-b2 { font-size: 28.5px; }
+  .b0 .n-b2 .slot { transform: translate(-1.5px, 0px); }
+  .b0 .n-b2 .lat { font-size: 26.5px; }
+  .b0 .n-b2 .dash { letter-spacing: -2px; }
+  .b0 .n-b2 { grid-column: 5 / 6; grid-row: 2 / 4; border-radius: 13px; }
+  .b0 .n-b3 { grid-column: 7 / 8; grid-row: 3 / 5; border-radius: 13px; }
+
+  /* ---------- band 1 : 问题一 ---------- */
+  .b1 {
+    grid-template-columns: 126px 24px 111px 1px 203px 1px 32px 102px 2px 60px 98px 41px 26px 160px 24px 26px 127px 82px 49px 6px 50px 178px 3px 100px;
+    grid-template-rows: 12px 20px 3px 50px 1px 2px 7px 1px 2px 48px 3px 3px 11px 3px 30px 21px 3px 1px 46px 35px 4px 1px 22px 16px 10px;
+  }
+  .b1 .rowlabel { grid-column: 1 / 2; grid-row: 3 / 21; transform: translateY(-1px); }
+  .b1 .lbl-time  { grid-column: 3 / 5;  grid-row: 3 / 13; transform: translateX(1px) translateY(-1.5px); }
+  .b1 .lbl-freq  { grid-column: 11 / 13; grid-row: 3 / 13; transform: translateY(-1px); }
+  .b1 .lbl-cor   { grid-column: 18 / 20; grid-row: 3 / 13; transform: translateX(-4.5px) translateY(-6.5px); }
+  .b1 .lbl-cor .l1cor { font-size: 29px; line-height: 36px; letter-spacing: 1.2px; transform: translateX(3.2px); }
+  .b1 .lbl-hf    { grid-column: 3 / 5;  grid-row: 19 / 23; transform: translateX(-8px) translateY(-2.5px); font-size: 27px; line-height: 31px; }
+  .b1 .lbl-selmodel { grid-column: 7 / 10; grid-row: 19 / 23; transform: translateY(-1.5px); font-size: 27px; line-height: 31px; }
+  .b1 .n-featstat { grid-column: 5 / 8;  grid-row: 3 / 6; border-radius: 11px; }
+  .b1 .n-10time   { grid-column: 5 / 8;  grid-row: 9 / 12; border-radius: 11px; }
+  .b1 .n-fft      { grid-column: 13 / 17; grid-row: 4 / 7; border-radius: 11px; }
+  .b1 .n-7freq    { grid-column: 13 / 17; grid-row: 10 / 13; border-radius: 11px; }
+  .b1 .n-env      { grid-column: 20 / 24; grid-row: 2 / 5; border-radius: 12px; font-size: 22.5px; line-height: 27px; justify-self: center; align-self: center; width: 232px; height: 70px; margin-top: 3px; padding: 0; position: relative; left: -0.8px; }
+  .b1 .n-env .slot { transform: translate(-4.5px, 2.5px); }
+  .b1 .n-env .ln:first-child { transform: translateX(1.5px); }
+  .b1 .n-env .ln + .ln { transform: translateX(-3.5px); }
+  .b1 .n-4cor     { grid-column: 21 / 23; grid-row: 8 / 11; border-radius: 11px; font-size: 23px; padding: 0; justify-self: start; width: 227px; }
+  .b1 .n-featstat .slot, .b1 .n-10time .slot, .b1 .n-fft .slot, .b1 .n-7freq .slot, .b1 .n-11feat .slot { transform: translateY(-2px); }
+  .b1 .n-zscore .slot { transform: translateY(-3px); }
+  .b1 .n-tree .slot, .b1 .n-boost .slot { transform: translateY(-2px); }
+  .b1 .n-zscore   { grid-column: 4 / 6;  grid-row: 18 / 23; font-size: 28px; line-height: 33px; }
+  .b1 .n-tree     { grid-column: 9 / 12; grid-row: 19 / 23; font-size: 28px; line-height: 35px; }
+  .b1 .n-boost    { grid-column: 14 / 15; grid-row: 19 / 23; font-size: 28px; line-height: 35px; }
+  .b1 .n-boost .slot { transform: translateY(-2px); }
+  .b1 .n-topp     { grid-column: 16 / 19; grid-row: 17 / 22; font-size: 28px; line-height: 34px; }
+  .b1 .n-topp .slot { transform: translateY(-2px); letter-spacing: -0.25px; }
+  .b1 .n-topp .ln:first-child { letter-spacing: -0.55px; }
+  .b1 .n-11feat   { grid-column: 22 / 23; grid-row: 17 / 21; padding: 0; }
+  .b1 .txt-sel    { grid-column: 19 / 22; grid-row: 20 / 23; transform: translateX(4px); }
+
+  /* ---------- band 2 : 问题二 ---------- */
+  .b2 {
+    grid-template-columns: 126px 24px 90px 22px 205px 13px 112px 5px 660px 114px 171px 90px;
+    grid-template-rows: 33px 27px 2px 36px 46px 5px 23px 6px 27px;
+  }
+  .b2 .rowlabel { grid-column: 1 / 2; grid-row: 2 / 8; }
+  .b2 .lbl-duofen { grid-column: 3 / 4; grid-row: 2 / 9; transform: translateY(-1px); }
+  .b2 .lbl-fenlei { grid-column: 7 / 8; grid-row: 2 / 8; transform: translateY(-2.5px); }
+  .b2 .n-5fold   { grid-column: 5 / 6; grid-row: 4 / 7; font-size: 28px; line-height: 33px; }
+  .b2 .n-5fold .slot { transform: translateY(-3px); }
+  .b2 .n-panel   { grid-column: 9 / 10; grid-row: 2 / 8; border-radius: 24px; padding: 0; display: block; border-width: 3.0px; }
+  .b2 .n-best    { grid-column: 11 / 12; grid-row: 3 / 6; font-size: 26px; line-height: 34px; }
+  .b2 .txt-get   { grid-column: 10 / 11; grid-row: 5 / 6; transform: translate(1.5px, -0.5px); font-size: 26.5px; }
+
+  /* 模型对比面板内的 5 张白色小卡片 */
+  .cards {
+    position: absolute;
+    left: -3.6px; top: -3.6px;
+    width: 660px; height: 139px;
+    display: grid;
+    grid-template-columns: 25px 122px 10px 118px 8px 117px 8px 113px 5px 114px 20px;
+    grid-template-rows: 9px 121px 9px;
+    align-items: start;
+  }
+  .cards .card {
+    grid-row: 2 / 3;
+    position: relative;
+    height: 121px;
+    background: var(--c1-soft, #D6EAEC);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .cards .card svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+  .cards .c1 { grid-column: 2 / 3; }
+  .cards .c2 { grid-column: 4 / 5; }
+  .cards .c3 { grid-column: 6 / 7; }
+  .cards .c4 { grid-column: 8 / 9; }
+  .cards .c5 { grid-column: 10 / 11; }
+  .card-title {
+    position: absolute; left: 0; right: 0;
+    text-align: center;
+    color: var(--c1-ink, #1F3864);
+    font-weight: 700;
+    font-size: 10.5px;
+    line-height: 11px;
+    white-space: nowrap;
+    z-index: 2;
+  }
+  .c1 .card-title { top: 10px; }
+  .c2 .card-title { top: 13px; }
+  .c3 .card-title { top: 16px; }
+  .c4 .card-title { top: 15px; }
+  .c5 .card-title { top: 12px; font-size: 7.9px; line-height: 8.6px; }
+
+  /* ---------- band 3 : 问题三 ---------- */
+  .b3 {
+    grid-template-columns: 126px 24px 90px 23px 204px 13px 110px 12px 218px 142px 47px 236px 17px 109px 179px 82px;
+    grid-template-rows: 15px 12px 16px 45px 39px 6px 12px 2px 18px;
+  }
+  .b3 .rowlabel { grid-column: 1 / 2; grid-row: 2 / 9; }
+  .b3 .lbl-tezheng { grid-column: 3 / 4; grid-row: 3 / 8; }
+  .b3 .lbl-mubiao  { grid-column: 7 / 8; grid-row: 3 / 8; transform: translateY(-2px); }
+  .b3 .n-extract { grid-column: 5 / 6; grid-row: 3 / 7; font-size: 28px; line-height: 44px; border-radius: 20px; }
+  .b3 .n-extract .slot, .b3 .n-tsne .slot { transform: translateY(2px); }
+  .b3 .n-tsne .lat { font-size: 27.3px; }
+  .b3 .n-16samp .slot { transform: translateY(-2px); }
+  .b3 .n-16samp .ln + .ln { letter-spacing: -0.35px; }
+  .b3 .n-align   { grid-column: 9 / 11; grid-row: 3 / 7; padding: 0; display: block; border-radius: 20px; }
+  .b3 .align-txt {
+    position: absolute; left: 0; top: 0; width: 218px; height: 106px; transform: translateX(-3px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+  }
+  .b3 .align-txt .l1 { display: block; font-size: 22.6px; line-height: 28px; font-weight: 700; transform: translateY(-3px); }
+  .b3 .align-txt .l2 { display: block; font-family: Arial, "Helvetica Neue", sans-serif; font-size: 22.5px; line-height: 24px; font-weight: 700; margin-top: 7px; }
+  .b3 .n-tsne    { grid-column: 12 / 13; grid-row: 3 / 7; font-size: 28px; line-height: 44px; border-radius: 20px; }
+  .b3 .txt-align { grid-column: 14 / 15; grid-row: 5 / 6; transform: translateY(-2.5px); }
+  .b3 .n-16samp  { grid-column: 15 / 16; grid-row: 4 / 6; padding: 0; border-radius: 17px; }
+  .b3 .ico1 { position: absolute; left: 196.4px; top: 21.4px; width: 55px; height: 53px; }
+  .b3 .ico2 { position: absolute; left: 275.4px; top: 21.4px; width: 64px; height: 52px; }
+
+  /* ---------- band 4 : 问题四 ---------- */
+  .b4 {
+    grid-template-columns: 126px 24px 90px 24px 203px 135px 178px 204px 206px 106px 254px 82px;
+    grid-template-rows: 46px 7px 1px 1px 35px 16px 4px 28px 1px 1px 6px 6px 18px 15px;
+  }
+  .b4 .rowlabel { grid-column: 1 / 2; grid-row: 2 / 9; transform: translateY(-2px); font-size: 31px; line-height: 37px; }
+  .b4 .lbl-kejie  { grid-column: 3 / 4; grid-row: 2 / 13; transform: translateX(2px) translateY(-1px); }
+  .b4 .n-local .slot, .b4 .n-state .slot { transform: translateY(-2px); }
+  .b4 .n-shap .slot { transform: translateY(1px); }
+  .b4 .n-shap     { grid-column: 5 / 6; grid-row: 2 / 13; padding: 0; border-radius: 20px; }
+  .b4 .txt-analyze{ grid-column: 6 / 7; grid-row: 7 / 10; transform: translateY(1px); }
+  .b4 .n-local    { grid-column: 7 / 8; grid-row: 5 / 10; padding: 0; border-radius: 15px; }
+  .b4 .n-state    { grid-column: 9 / 10; grid-row: 4 / 9; padding: 0; border-radius: 16px; }
+  .b4 .txt-vote   { grid-column: 10 / 11; grid-row: 6 / 13; transform: translateX(-2.5px) translateY(-0.5px); line-height: 32px; }
+  .b4 .n-migrate  { grid-column: 11 / 12; grid-row: 3 / 7; border-radius: 11px; font-size: 26.6px; }
+  .b4 .n-migrate .slot { transform: translateX(-1px); }
+  .b4 .txt-mig1   { grid-column: 11 / 12; grid-row: 8 / 12; transform: translate(4.5px, -0.5px); font-size: 24.6px; }
+  .b4 .txt-mig2   { grid-column: 11 / 12; grid-row: 12 / 14; transform: translateX(6.5px); font-size: 24.6px; }
+  .b4 .n-local, .b4 .n-state, .b4 .n-shap { font-size: 28px; line-height: 34px; }
+  .b4 .n-shap { line-height: 1; }
+
+  /* 无框注释文字（常规字重） */
+  .freetext {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 26.5px;
+    font-weight: 400;
+    line-height: 26px;
+    white-space: nowrap;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---------- band 5 : 图例 + 题注 ---------- */
+  .b5 {
+    grid-template-columns: 604px 46px 10px 39px 50px 135px 151px 78px 10px 228px 10px 228px 43px;
+    grid-template-rows: 8px 47px 50px 50px 23px;
+  }
+  .b5 .n-leg { font-size: 26.5px; line-height: 1; padding: 0; }
+  .b5 .n-leg .slot { transform: translateY(-0.5px); }
+  .b5 .leg2 .slot, .b5 .leg3 .slot { transform: translate(-0.8px, -0.5px); }
+  .b5 .leg1 { grid-column: 7 / 9;  grid-row: 2 / 3; }
+  .b5 .leg2 { grid-column: 10 / 11; grid-row: 2 / 3; }
+  .b5 .leg3 { grid-column: 12 / 13; grid-row: 2 / 3; }
+  .b5 .caption {
+    grid-row: 4 / 5;
+    display: flex; align-items: center; justify-content: center;
+    font-family: "SimSun", "NSimSun", "Songti SC", serif;
+    font-weight: 400;
+    font-size: 41px;
+    line-height: 1;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+    z-index: 1;
+  }
+  .b5 .cap-tu   { grid-column: 2 / 3; transform: translateX(-3.5px); }
+  .b5 .cap-num  { grid-column: 4 / 5; font-family: "Times New Roman", "SimSun", serif; font-size: 41px; letter-spacing: -1.5px; }
+  .b5 .cap-rest { grid-column: 6 / 8; transform: translateX(-5px); letter-spacing: 0.3px; }
+
+  /* ---------- full-canvas SVG wire layer ---------- */
+  .wires { position: absolute; left: 0; top: 0; width: 1632px; height: 1228px; pointer-events: none; z-index: 4; }
+
+  /* semantic palette bindings */
+  .b0 .node { border-color: var(--c4, #3FA696); background: var(--c4-tint, #FBE5D6); color: var(--c4-ink, #1E5A52); }
+.b0 .rowlabel { color: var(--c4-ink, #1E5A52); }
+.b1 .node { border-color: var(--c1, #3B86C8); }
+.b1 .f-yellow { border-color: var(--c2, #9FCA62); background: var(--c2-tint, #F8F4D2); color: var(--c2-ink, #3F5F1E); }
+.b1 .f-blue { border-color: var(--c1, #3B86C8); background: var(--c1-tint, #DAE3F3); color: var(--c1-ink, #1F3864); }
+.b1 .f-green { border-color: var(--c3, #E8574F); background: var(--c3-tint, #E3F2D9); color: var(--c3-ink, #7A2A24); }
+.b1 .rowlabel, .b1 .vlabel { color: var(--c1-ink, #1F3864); }
+.b2 .node { border-color: var(--c2, #9FCA62); }
+.b2 .f-yellow { border-color: var(--c2, #9FCA62); background: var(--c2-tint, #F8F4D2); color: var(--c2-ink, #3F5F1E); }
+.b2 .f-green { border-color: var(--c3, #E8574F); background: var(--c3-tint, #E3F2D9); color: var(--c3-ink, #7A2A24); }
+.b2 .rowlabel, .b2 .vlabel { color: var(--c2-ink, #3F5F1E); }
+.b2 .cards .card { background: var(--c2-soft, #F8F4D2); }
+.b2 .card-title { color: var(--c2-ink, #3F5F1E); }
+.b3 .node { border-color: var(--c3, #E8574F); }
+.b3 .f-yellow { border-color: var(--c3, #E8574F); background: var(--c3-tint, #E3F2D9); color: var(--c3-ink, #7A2A24); }
+.b3 .f-blue { border-color: var(--c1, #3B86C8); background: var(--c1-tint, #DAE3F3); color: var(--c1-ink, #1F3864); }
+.b3 .rowlabel, .b3 .vlabel { color: var(--c3-ink, #7A2A24); }
+.b4 .node { border-color: var(--c4, #3FA696); }
+.b4 .f-yellow { border-color: var(--c4, #3FA696); background: var(--c4-tint, #FBE5D6); color: var(--c4-ink, #1E5A52); }
+.b4 .f-blue { border-color: var(--c1, #3B86C8); background: var(--c1-tint, #DAE3F3); color: var(--c1-ink, #1F3864); }
+.b4 .rowlabel, .b4 .vlabel { color: var(--c4-ink, #1E5A52); }
+.b5 .n-leg { border-color: var(--c5, #7E2C68); background: var(--c5-tint, #F0D6E8); color: var(--c5-ink, #5A1E4A); }
+.b5 .caption { color: var(--ink-primary, #1e293b); }
+.freetext { color: var(--ink-muted, #64748b); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00234" data-source-fig="fig_00234" data-width="1632" data-height="1228" data-category="flowchart">
+
+  <!-- ================= BAND 0 : 预处理 ================= -->
+  <div class="band b0">
+    <div class="rowlabel vlabel h0" data-slot="s01"><span class="slot" spellcheck="false"><span class="ln">预</span><span class="ln">处</span><span class="ln">理</span></span></div>
+    <div class="node f-peach n-b1" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false">轴承类型-代表数据集选择</span></div>
+    <div class="node f-peach n-b2" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false">三次样条插值<span class="dash"> - </span>重采样<span class="dash"> - </span><span class="lat">32kHz</span></span></div>
+    <div class="node f-peach n-b3" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false">加窗分帧 - 数据增强</span></div>
+  </div>
+
+  <!-- ================= BAND 1 : 问题一 ================= -->
+  <div class="band b1">
+    <div class="rowlabel vlabel" data-slot="s05"><span class="slot" spellcheck="false"><span class="ln">问</span><span class="ln">题</span><span class="ln">一</span></span></div>
+
+    <div class="vlabel stack30 lbl-time" data-slot="s06"><span class="slot" spellcheck="false"><span class="ln">时域</span><span class="ln">特征</span><span class="ln">提取</span></span></div>
+    <div class="node f-yellow n-featstat" data-slot="s07" data-edit="card"><span class="slot" spellcheck="false">特征统计</span></div>
+    <div class="node f-blue n-10time" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false">10个时域特征</span></div>
+
+    <div class="vlabel stack30 lbl-freq" data-slot="s09"><span class="slot" spellcheck="false"><span class="ln">频域</span><span class="ln">特征</span><span class="ln">提取</span></span></div>
+    <div class="node f-yellow n-fft" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false">傅里叶变换</span></div>
+    <div class="node f-blue n-7freq" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false">7个频域特征</span></div>
+
+    <div class="vlabel stack30 lbl-cor" data-slot="s12"><span class="slot" spellcheck="false"><span class="ln l1cor">COR</span><span class="ln">指数</span><span class="ln">提取</span></span></div>
+    <div class="node f-yellow n-env" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">包络阶次-故障</span><span class="ln">特征频率分析</span></span></div>
+    <div class="node f-blue n-4cor" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false">4个COR相关指数</span></div>
+
+    <div class="vlabel stack30 lbl-hf" data-slot="s15"><span class="slot" spellcheck="false"><span class="ln">高频</span><span class="ln">特征</span><span class="ln">选择</span></span></div>
+    <div class="node f-yellow n-zscore" data-slot="s16" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Z- Score无</span><span class="ln">量纲化</span></span></div>
+    <div class="vlabel stack30 lbl-selmodel" data-slot="s17"><span class="slot" spellcheck="false"><span class="ln">特征</span><span class="ln">选择</span><span class="ln">模型</span></span></div>
+    <div class="node f-green n-tree" data-slot="s18" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">基于树的</span><span class="ln">模型</span></span></div>
+    <div class="node f-green n-boost" data-slot="s19" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">基于提升</span><span class="ln">的模型</span></span></div>
+    <div class="node f-yellow n-topp" data-slot="s20" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Top-P 采样</span><span class="ln">PCA 可视化</span></span></div>
+    <div class="freetext txt-sel" data-slot="s21"><span class="slot" spellcheck="false">选择</span></div>
+    <div class="node f-blue n-11feat" data-slot="s22" data-edit="card"><span class="slot" spellcheck="false">11个特征</span></div>
+  </div>
+
+  <!-- ================= BAND 2 : 问题二 ================= -->
+  <div class="band b2">
+    <div class="rowlabel vlabel" data-slot="s23"><span class="slot" spellcheck="false"><span class="ln">问</span><span class="ln">题</span><span class="ln">二</span></span></div>
+    <div class="vlabel stack30 tight lbl-duofen" data-slot="s24"><span class="slot" spellcheck="false"><span class="ln">多分</span><span class="ln">类型</span><span class="ln">任务</span></span></div>
+    <div class="node f-yellow n-5fold" data-slot="s25" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">5折交叉</span><span class="ln">验证方法</span></span></div>
+    <div class="vlabel stack30 lbl-fenlei" data-slot="s26"><span class="slot" spellcheck="false"><span class="ln">分类</span><span class="ln">模型</span><span class="ln">对比</span></span></div>
+
+    <div class="node f-green n-panel" data-edit="card">
+      <div class="cards">
+        <!-- KNN -->
+        <div class="card c1" data-edit="card">
+          <svg data-edit="illustration" viewBox="0 0 122 121" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="61.5" cy="59" r="55.5" fill="none" stroke="var(--c1-soft, #D6EAEC)" stroke-width="1.5"/>
+            <circle cx="62.5" cy="66" r="33.5" fill="none" stroke="var(--c1-tint, #B4D6D7)" stroke-width="1.4" stroke-dasharray="2.8 2.8"/>
+            <g stroke="var(--c1-soft, #D6E3EB)" stroke-width="1.0">
+              <line x1="62" y1="61.5" x2="61.5" y2="29"/>
+              <line x1="62" y1="61.5" x2="44.3" y2="46"/>
+              <line x1="62" y1="61.5" x2="27" y2="63.2"/>
+              <line x1="62" y1="61.5" x2="38" y2="86.5"/>
+              <line x1="62" y1="61.5" x2="61.6" y2="96.2"/>
+              <line x1="62" y1="61.5" x2="85.1" y2="86.9"/>
+              <line x1="62" y1="61.5" x2="96.5" y2="63"/>
+              <line x1="62" y1="61.5" x2="85.4" y2="38.4"/>
+              <line x1="62" y1="61.5" x2="37.9" y2="38.5"/>
+              <line x1="62" y1="61.5" x2="78.5" y2="45.2"/>
+            </g>
+            <g fill="var(--c1, #3B86C8)">
+              <circle cx="67.8" cy="82.5" r="3.1"/><circle cx="61.5" cy="29" r="3.1"/>
+              <circle cx="55" cy="46.5" r="3.1"/><circle cx="61.6" cy="96.2" r="3.1"/>
+              <circle cx="44.3" cy="46" r="3.1"/><circle cx="27" cy="63.2" r="3.1"/>
+            </g>
+            <g fill="var(--c3, #E8574F)">
+              <circle cx="78.5" cy="45.2" r="3.1"/><circle cx="37.9" cy="38.5" r="3.1"/>
+              <circle cx="96.5" cy="63" r="3.1"/><circle cx="42.2" cy="74.6" r="3.1"/>
+              <circle cx="38" cy="86.5" r="3.1"/><circle cx="85.4" cy="38.4" r="3.1"/>
+              <circle cx="82.8" cy="69" r="3.1"/><circle cx="85.1" cy="86.9" r="3.1"/>
+            </g>
+            <polygon points="62,46 66.23,55.68 76.74,56.7 68.85,63.72 71.1,73.9 62,68.7 52.9,73.9 55.15,63.72 47.26,56.7 57.77,55.68" fill="var(--c1, #2F7FC1)" stroke="var(--c1, #2A72B2)" stroke-width="0.8" stroke-linejoin="round"/>
+            <g stroke="var(--c3-tint, #F0B8C0)" stroke-width="1.3" stroke-linecap="round">
+              <line x1="56" y1="42" x2="58.5" y2="44.5"/><line x1="78" y1="58" x2="80.5" y2="58"/>
+            </g>
+          </svg>
+          <div class="card-title" data-slot="s27"><span class="slot" spellcheck="false">KNN</span></div>
+        </div>
+        <!-- SVM -->
+        <div class="card c2" data-edit="card">
+          <svg data-edit="illustration" viewBox="0 0 118 121" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="58.5" cy="59" r="55.5" fill="none" stroke="var(--c1-soft, #D6EAEC)" stroke-width="1.5"/>
+            <g fill="none" stroke-width="1.7" stroke-dasharray="2.4 2.4">
+              <path d="M21 58.5 H55 V53" stroke="var(--c3, #E8574F)"/>
+              <path d="M23 69.5 H57 V75" stroke="var(--c3, #E8574F)"/>
+              <path d="M70 58.5 H96 V53" stroke="var(--c1, #3B86C8)"/>
+              <path d="M70 69.5 H97 V75" stroke="var(--c1, #3B86C8)"/>
+            </g>
+            <line x1="27" y1="61.3" x2="90" y2="61.3" stroke="var(--c5, #7E2C68)" stroke-width="2.4"/>
+            <g>
+              <g fill="var(--c3-soft, #F9D7D4)"><circle cx="41.5" cy="48.1" r="6.3"/><circle cx="26.9" cy="73.3" r="6.3"/><circle cx="26.6" cy="48.1" r="6.3"/><circle cx="34.2" cy="35.6" r="6.3"/><circle cx="34.1" cy="85.9" r="6.3"/><circle cx="18.2" cy="60.9" r="6.3"/><circle cx="41.5" cy="73.4" r="6.3"/></g>
+              <g fill="var(--c3, #E8574F)" stroke="var(--c3, #CF3F38)" stroke-width="1.1"><circle cx="41.5" cy="48.1" r="4.7"/><circle cx="26.9" cy="73.3" r="4.7"/><circle cx="26.6" cy="48.1" r="4.7"/><circle cx="34.2" cy="35.6" r="4.7"/><circle cx="34.1" cy="85.9" r="4.7"/><circle cx="18.2" cy="60.9" r="4.7"/><circle cx="41.5" cy="73.4" r="4.7"/></g>
+            </g>
+            <g>
+              <g fill="var(--c1-soft, #D6E6F6)"><circle cx="74.9" cy="48.2" r="6.3"/><circle cx="89.6" cy="48.1" r="6.3"/><circle cx="74.8" cy="73.2" r="6.3"/><circle cx="98.7" cy="61" r="6.3"/><circle cx="82.3" cy="35.7" r="6.3"/><circle cx="82.3" cy="85.9" r="6.3"/><circle cx="89.6" cy="73.3" r="6.3"/></g>
+              <g fill="var(--c1, #3B86C8)" stroke="var(--c1, #2A6FB0)" stroke-width="1.1"><circle cx="74.9" cy="48.2" r="4.7"/><circle cx="89.6" cy="48.1" r="4.7"/><circle cx="74.8" cy="73.2" r="4.7"/><circle cx="98.7" cy="61" r="4.7"/><circle cx="82.3" cy="35.7" r="4.7"/><circle cx="82.3" cy="85.9" r="4.7"/><circle cx="89.6" cy="73.3" r="4.7"/></g>
+            </g>
+          </svg>
+          <div class="card-title" data-slot="s28"><span class="slot" spellcheck="false">SVM</span></div>
+        </div>
+        <!-- XGBoost -->
+        <div class="card c3" data-edit="card">
+          <svg data-edit="illustration" viewBox="0 0 117 121" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="57.5" cy="61" r="55.5" fill="none" stroke="var(--c1-soft, #D6EAEC)" stroke-width="1.5"/>
+            <g stroke="var(--c2, #9FCA62)" stroke-width="2.0" stroke-linecap="round">
+              <line x1="30" y1="66" x2="49" y2="66"/>
+              <line x1="66" y1="66" x2="84" y2="66"/>
+              <line x1="57" y1="38" x2="57" y2="55"/>
+              <line x1="57" y1="77" x2="57" y2="96"/>
+              <line x1="47.5" y1="40" x2="54" y2="51"/>
+              <line x1="66.5" y1="40" x2="60" y2="51"/>
+              <line x1="47.5" y1="93.5" x2="54" y2="82"/>
+              <line x1="66.5" y1="93.5" x2="60" y2="82"/>
+            </g>
+            <g fill="var(--c2, #9FCA62)">
+              <polygon points="24,66 30.2,63.1 30.2,68.9"/>
+              <polygon points="90,66 83.8,63.1 83.8,68.9"/>
+              <polygon points="57,32 54.1,38.2 59.9,38.2"/>
+              <polygon points="57,101.5 54.1,95.3 59.9,95.3"/>
+              <circle cx="46.5" cy="39.5" r="2.9"/><circle cx="67.5" cy="39.5" r="2.9"/>
+              <circle cx="46.5" cy="94" r="2.9"/><circle cx="67.5" cy="94" r="2.9"/>
+              <circle cx="41" cy="58.9" r="2.3" fill="none" stroke="var(--c2, #9FCA62)" stroke-width="1.6"/>
+              <circle cx="73.2" cy="59" r="2.3" fill="none" stroke="var(--c2, #9FCA62)" stroke-width="1.6"/>
+              <circle cx="41" cy="73.3" r="2.3" fill="none" stroke="var(--c2, #9FCA62)" stroke-width="1.6"/>
+              <circle cx="73.2" cy="73" r="2.3" fill="none" stroke="var(--c2, #9FCA62)" stroke-width="1.6"/>
+            </g>
+            <g stroke="var(--c1-ink, #163264)" stroke-width="12.8" stroke-linecap="butt">
+              <line x1="41" y1="49.5" x2="73" y2="83.5"/>
+              <line x1="73" y1="49.5" x2="41" y2="83.5"/>
+            </g>
+          </svg>
+          <div class="card-title" data-slot="s29"><span class="slot" spellcheck="false">XGBoost</span></div>
+        </div>
+        <!-- CNN -->
+        <div class="card c4" data-edit="card">
+          <svg data-edit="illustration" viewBox="0 0 113 121" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="56" cy="60.5" r="54.5" fill="none" stroke="var(--c1-soft, #D6EAEC)" stroke-width="1.5"/>
+            <g fill="var(--c3, #E8574F)"><circle cx="50.8" cy="32" r="2.3"/><circle cx="55.9" cy="32" r="2.3"/><circle cx="60.8" cy="32" r="2.3"/></g>
+            <g fill="var(--c1, #3B86C8)"><circle cx="50.8" cy="37.5" r="2.3"/><circle cx="55.9" cy="37.5" r="2.3"/><circle cx="60.8" cy="37.5" r="2.3"/></g>
+            <!-- green dashed connectors -->
+            <g stroke="var(--c2, #9FCA62)" stroke-width="1.4" stroke-dasharray="2.2 2.2" fill="none">
+              <path d="M52 40.5 V45"/><path d="M60 40.5 V45"/>
+              <path d="M38 49.5 H31"/><path d="M38.5 57.5 H30"/><path d="M38.5 65.5 H31"/>
+              <path d="M74 49.5 H81"/><path d="M74 57.5 H83"/><path d="M74 65.5 H81"/>
+            </g>
+            <g fill="var(--c2, #9FCA62)">
+              <polygon points="29,49.5 33,47.4 33,51.6"/><polygon points="28,57.5 32,55.4 32,59.6"/><polygon points="29,65.5 33,63.4 33,67.6"/>
+              <polygon points="83,49.5 79,47.4 79,51.6"/><polygon points="84,57.5 80,55.4 80,59.6"/><polygon points="83,65.5 79,63.4 79,67.6"/>
+              <circle cx="28" cy="49.5" r="1.5"/><circle cx="27" cy="57.5" r="1.5"/><circle cx="28" cy="65.5" r="1.5"/>
+              <circle cx="84.5" cy="49.5" r="1.5"/><circle cx="85.5" cy="57.5" r="1.5"/><circle cx="84.5" cy="65.5" r="1.5"/>
+              <circle cx="52" cy="46" r="1.4"/><circle cx="60" cy="46" r="1.4"/>
+            </g>
+            <!-- stacked layers (isometric) -->
+            <g>
+              <polygon points="56,57 74.5,65 56,73 37.5,65" fill="var(--c1, #2A8F8F)"/>
+              <polygon points="37.5,65 56,73 74.5,65 74.5,70.5 56,78.5 37.5,70.5" fill="var(--c1-ink, #1E6D6D)"/>
+              <polygon points="56,50 74.5,58 56,66 37.5,58" fill="var(--c1, #1C4E8A)"/>
+              <polygon points="37.5,58 56,66 74.5,58 74.5,63.5 56,71.5 37.5,63.5" fill="var(--c1-ink, #143A6E)"/>
+              <polygon points="56,42 74.5,50 56,58 37.5,50" fill="var(--c1, #2F7FC1)"/>
+              <polygon points="37.5,50 56,58 74.5,50 74.5,55 56,63 37.5,55" fill="var(--c1, #1F5FA8)"/>
+            </g>
+            <!-- cat icon -->
+            <rect x="47.5" y="81.5" width="17.5" height="18" rx="2.2" fill="var(--c1-soft, #D6EAEC)" stroke="var(--c1, #2A8F8F)" stroke-width="2.2"/>
+            <path d="M51 94.5 Q50.5 90 52.5 88.8 L51.5 85.6 L55 87.8 Q56.3 87.3 57.5 87.8 L61 85.6 L60 88.8 Q62 90 61.5 94.5 Q61 97.3 56.3 97.3 Q51.5 97.3 51 94.5 Z" fill="var(--c1, #2A8F8F)"/>
+            <circle cx="54.3" cy="91.6" r="1.05" fill="var(--c1-soft, #D6EAEC)"/>
+            <circle cx="58.4" cy="91.6" r="1.05" fill="var(--c1-soft, #D6EAEC)"/>
+            <path d="M55.4 93.6 H57.3 L56.3 94.8 Z" fill="var(--c1-soft, #D6EAEC)"/>
+          </svg>
+          <div class="card-title" data-slot="s30"><span class="slot" spellcheck="false">CNN</span></div>
+        </div>
+        <!-- Ensemble Learning -->
+        <div class="card c5" data-edit="card">
+          <svg data-edit="illustration" viewBox="0 0 114 121" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="57" cy="60.5" r="54.5" fill="none" stroke="var(--c1-soft, #D6EAEC)" stroke-width="1.5"/>
+            <circle cx="56" cy="68" r="32" fill="none" stroke="var(--c1-tint, #B4D6D7)" stroke-width="1.5" stroke-dasharray="2.8 3"/>
+            <g stroke="var(--c1-tint, #B9D6E2)" stroke-width="1.4" stroke-dasharray="1.6 2.6">
+              <line x1="56" y1="30" x2="56" y2="61"/>
+              <line x1="56" y1="73" x2="56" y2="102"/>
+              <line x1="27" y1="68" x2="50" y2="68"/>
+              <line x1="62" y1="68" x2="85" y2="68"/>
+            </g>
+            <!-- center square with up arrow -->
+            <rect x="51.5" y="61.5" width="11.5" height="11.5" fill="var(--c1-soft, #D6EAEC)" stroke="var(--c1-ink, #1F4E79)" stroke-width="1.9"/>
+            <g stroke="var(--c1, #2A8F8F)" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="57.2" y1="70" x2="57.2" y2="64.6"/>
+              <polyline points="54.6,67.2 57.2,64.3 59.8,67.2"/>
+            </g>
+            <!-- pine trees (top-left) -->
+            <g>
+              <g fill="var(--c3, #8A6A3A)"><rect x="33.2" y="51" width="1.2" height="4.0"/><rect x="38.9" y="52" width="1.3" height="3.6"/><rect x="44.0" y="51" width="1.2" height="4.0"/></g>
+              <g fill="var(--c2, #6FB04A)">
+                <polygon points="33.8,44 31.1,49.4 36.5,49.4"/><polygon points="33.8,47.4 30.5,53 37.1,53"/>
+                <polygon points="44.2,43 41.5,48.6 46.9,48.6"/><polygon points="44.2,46.4 40.9,52.2 47.5,52.2"/>
+              </g>
+              <g fill="var(--c2, #8CC63F)">
+                <polygon points="39.3,39 36.6,44.8 42,44.8"/><polygon points="39.3,42.6 36,48.8 42.6,48.8"/><polygon points="39.3,46.4 35.5,53.2 43.1,53.2"/>
+              </g>
+            </g>
+            <!-- flower cluster (top-right) -->
+            <g>
+              <g fill="var(--c1, #3B86C8)">
+                <circle cx="72.6" cy="46.4" r="2.7"/><circle cx="81.0" cy="55.6" r="2.7"/><circle cx="66.8" cy="55.4" r="2.7"/>
+              </g>
+              <g fill="var(--c3, #E8574F)">
+                <circle cx="73.6" cy="41.8" r="2.8"/><circle cx="82.2" cy="49.0" r="2.7"/><circle cx="65.4" cy="49.0" r="2.7"/>
+              </g>
+              <circle cx="74" cy="50.6" r="3.9" fill="var(--c1, #3B86C8)"/>
+              <circle cx="74" cy="50.6" r="1.5" fill="var(--c1-soft, #D6EAEC)"/>
+            </g>
+            <!-- flower cluster (bottom-left) -->
+            <g>
+              <g fill="var(--c1, #3B86C8)">
+                <circle cx="47.6" cy="83.5" r="2.7"/><circle cx="43.9" cy="90.1" r="2.7"/><circle cx="36.5" cy="90.1" r="2.7"/>
+                <circle cx="32.8" cy="83.5" r="2.7"/><circle cx="36.5" cy="76.9" r="2.7"/><circle cx="43.9" cy="76.9" r="2.7"/>
+              </g>
+              <g fill="var(--c3, #E8574F)"><circle cx="40.2" cy="77.0" r="2.6"/><circle cx="40.2" cy="90.0" r="2.6"/></g>
+              <line x1="36.2" y1="83.5" x2="44.2" y2="83.5" stroke="var(--c5, #B06A9A)" stroke-width="1.6"/>
+              <circle cx="40.2" cy="83.5" r="1.5" fill="var(--c1-soft, #D6EAEC)"/>
+            </g>
+            <!-- stacked layers (bottom-right) -->
+            <g>
+              <polygon points="75,84 84.5,87 75,90 65.5,87" fill="var(--c1, #2A8F8F)"/>
+              <polygon points="65.5,87 75,90 84.5,87 84.5,89 75,92 65.5,89" fill="var(--c1-ink, #1E6D6D)"/>
+              <polygon points="75,80 84.5,83 75,86 65.5,83" fill="var(--c2, #5AA83A)"/>
+              <polygon points="65.5,83 75,86 84.5,83 84.5,85 75,88 65.5,85" fill="var(--c2, #44862C)"/>
+              <polygon points="75,76 84.5,79 75,82 65.5,79" fill="var(--c2, #8CC63F)"/>
+              <polygon points="65.5,79 75,82 84.5,79 84.5,81 75,84 65.5,81" fill="var(--c2, #6BA32E)"/>
+            </g>
+          </svg>
+          <div class="card-title" data-slot="s31"><span class="slot" spellcheck="false"><span class="ln">Ensemble</span><span class="ln">Learning</span></span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="freetext txt-get" data-slot="s32"><span class="slot" spellcheck="false">得到</span></div>
+    <div class="node f-green n-best" data-slot="s33" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">最优模型</span><span class="ln">XGBoost</span></span></div>
+  </div>
+
+  <!-- ================= BAND 3 : 问题三 ================= -->
+  <div class="band b3">
+    <div class="rowlabel vlabel" data-slot="s34"><span class="slot" spellcheck="false"><span class="ln">问</span><span class="ln">题</span><span class="ln">三</span></span></div>
+    <div class="vlabel stack30 lbl-tezheng" data-slot="s35"><span class="slot" spellcheck="false"><span class="ln">特征</span><span class="ln">迁移</span><span class="ln">诊断</span></span></div>
+    <div class="node f-yellow n-extract" data-slot="s36" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">特征提取</span><span class="ln">特征筛选</span></span></div>
+    <div class="vlabel stack30 tight lbl-mubiao" data-slot="s37"><span class="slot" spellcheck="false"><span class="ln">目标</span><span class="ln">对齐</span><span class="ln">源域</span></span></div>
+
+    <div class="node f-yellow n-align" data-edit="card">
+      <div class="align-txt" data-slot="s38"><span class="slot" spellcheck="false"><span class="l1">域对齐方法</span><span class="l2">DANN vs MMD</span></span></div>
+      <!-- 域对齐小插图 1：两个源域簇 → 对齐到下方目标域 -->
+      <svg data-edit="illustration" class="ico1" viewBox="0 0 55 53" xmlns="http://www.w3.org/2000/svg">
+        <rect x="0.5" y="0.5" width="54" height="52" rx="4" fill="var(--c1-soft, #D6EAEC)"/>
+        <ellipse cx="27.5" cy="28" rx="25" ry="25" fill="none" stroke="var(--c1, #5A6A8A)" stroke-width="0.9" stroke-dasharray="1.6 2"/>
+        <!-- orange blob -->
+        <g fill="var(--c3, #F0873F)">
+          <circle cx="9" cy="9" r="5.6"/><circle cx="15" cy="7.2" r="5.8"/><circle cx="19.5" cy="11" r="5.2"/><circle cx="12" cy="14.5" r="5.4"/><circle cx="17.5" cy="15.5" r="4.6"/>
+        </g>
+        <!-- teal blob -->
+        <g fill="var(--c4, #3FA696)">
+          <circle cx="37" cy="12" r="5.2"/><circle cx="43" cy="10" r="5.8"/><circle cx="47" cy="14" r="4.8"/><circle cx="39.5" cy="17" r="5.2"/><circle cx="45.5" cy="18.5" r="4.6"/>
+        </g>
+        <!-- navy cloud -->
+        <g fill="var(--c1-ink, #2C3E62)">
+          <circle cx="17" cy="40" r="7"/><circle cx="25" cy="36" r="8.6"/><circle cx="34" cy="38" r="8"/><circle cx="40.5" cy="42.5" r="6.5"/><circle cx="29.5" cy="44.5" r="7.5"/><circle cx="21.5" cy="45" r="6.2"/>
+          <rect x="10" y="42" width="37" height="8" rx="4"/>
+        </g>
+        <!-- white nodes/lines on blobs -->
+        <g stroke="var(--c1-tint, #B4D6D7)" stroke-width="0.9" fill="none">
+          <line x1="8" y1="8" x2="15" y2="6"/><line x1="15" y1="6" x2="20" y2="10"/><line x1="9" y1="11" x2="18" y2="15"/>
+          <line x1="37" y1="11" x2="43" y2="10"/><line x1="43" y1="10" x2="47" y2="15"/><line x1="38" y1="16" x2="46" y2="17"/>
+        </g>
+        <g fill="var(--c1-soft, #D6EAEC)">
+          <circle cx="8" cy="8" r="1.1"/><circle cx="15" cy="6" r="1.1"/><circle cx="20" cy="10" r="1.1"/><circle cx="18" cy="15" r="1.1"/>
+          <circle cx="37" cy="11" r="1.1"/><circle cx="43" cy="10" r="1.1"/><circle cx="47" cy="15" r="1.1"/><circle cx="46" cy="17" r="1.1"/>
+        </g>
+        <g fill="var(--c3, #F0873F)"><circle cx="15" cy="6" r="1.5"/><circle cx="20" cy="10" r="1.5"/><circle cx="9" cy="8" r="1.4"/></g>
+        <g fill="var(--c4, #3FA696)"><circle cx="43" cy="10" r="1.5"/><circle cx="47" cy="15" r="1.4"/></g>
+        <!-- small arrows -->
+        <g stroke="var(--c1, #4A6A9A)" stroke-width="1.1" fill="none" stroke-linecap="round">
+          <line x1="18" y1="21.5" x2="18" y2="26.5"/><polyline points="16.2,24.6 18,26.7 19.8,24.6"/>
+          <line x1="36" y1="22.5" x2="36" y2="26.5"/><polyline points="34.2,24.6 36,26.7 37.8,24.6"/>
+          <path d="M23 5.5 Q27 2.5 31.5 5.5" stroke-dasharray="1.4 1.4"/>
+        </g>
+        <g fill="var(--c1, #4A6A9A)"><polygon points="31.8,4.2 33.8,6.6 30.4,6.6"/><circle cx="4.5" cy="20" r="1.1"/><circle cx="50" cy="26" r="1.1"/><circle cx="27" cy="2.5" r="1.1"/><circle cx="7" cy="32" r="1.1"/><circle cx="48" cy="35" r="1.1"/></g>
+      </svg>
+      <!-- 域对齐小插图 2：对齐后重叠的簇 -->
+      <svg data-edit="illustration" class="ico2" viewBox="0 0 64 52" xmlns="http://www.w3.org/2000/svg">
+        <rect x="0.5" y="0.5" width="63" height="51" rx="4" fill="var(--c1-soft, #D6EAEC)"/>
+        <ellipse cx="32" cy="25.5" rx="29" ry="18" transform="rotate(-8 32 25.5)" fill="none" stroke="var(--c1, #5A6A8A)" stroke-width="0.9" stroke-dasharray="1.6 2"/>
+        <!-- orange cloud -->
+        <g fill="var(--c3, #F0873F)">
+          <circle cx="12" cy="27" r="8"/><circle cx="20" cy="23" r="7.5"/><circle cx="27" cy="25" r="7"/><circle cx="17" cy="33" r="7"/><circle cx="26" cy="32" r="7"/><circle cx="32" cy="30" r="5.2"/>
+        </g>
+        <!-- teal cloud -->
+        <g fill="var(--c4, #3FA696)">
+          <circle cx="34" cy="24" r="7.5"/><circle cx="41" cy="20" r="8"/><circle cx="48" cy="23" r="7.5"/><circle cx="38" cy="30" r="7"/><circle cx="46" cy="31" r="7"/><circle cx="52" cy="27" r="5.2"/>
+        </g>
+        <!-- white nodes -->
+        <g fill="var(--c1-soft, #D6EAEC)">
+          <circle cx="10" cy="25" r="1.3"/><circle cx="18" cy="21" r="1.3"/><circle cx="25" cy="24" r="1.3"/><circle cx="15" cy="33" r="1.3"/><circle cx="24" cy="34" r="1.3"/>
+          <circle cx="35" cy="20" r="1.3"/><circle cx="42" cy="18" r="1.3"/><circle cx="49" cy="22" r="1.3"/><circle cx="38" cy="29" r="1.3"/><circle cx="46" cy="30" r="1.3"/>
+        </g>
+        <g stroke="var(--c1-tint, #B4D6D7)" stroke-width="0.8" fill="none">
+          <line x1="10" y1="25" x2="25" y2="24"/><line x1="18" y1="21" x2="24" y2="34"/><line x1="15" y1="33" x2="24" y2="34"/>
+          <line x1="35" y1="20" x2="49" y2="22"/><line x1="42" y1="18" x2="46" y2="30"/><line x1="38" y1="29" x2="46" y2="30"/>
+        </g>
+        <g fill="var(--c3, #F0873F)"><circle cx="5" cy="38" r="1.6"/><circle cx="22" cy="12" r="1.4"/><circle cx="13" cy="17" r="1.3"/></g>
+        <g fill="var(--c4, #3FA696)"><circle cx="58" cy="18" r="1.6"/><circle cx="53" cy="36" r="1.4"/><circle cx="40" cy="11" r="1.3"/></g>
+      </svg>
+    </div>
+
+    <div class="node f-yellow n-tsne" data-slot="s39" data-edit="card"><span class="slot" spellcheck="false"><span class="ln"><span class="lat">t-SNE</span> 可视化</span><span class="ln">域对齐效果</span></span></div>
+    <div class="freetext txt-align" data-slot="s40"><span class="slot" spellcheck="false">对齐</span></div>
+    <div class="node f-blue n-16samp" data-slot="s41" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">16个样本</span><span class="ln">各124分段</span></span></div>
+  </div>
+
+  <!-- ================= BAND 4 : 问题四 ================= -->
+  <div class="band b4">
+    <div class="rowlabel vlabel" data-slot="s42"><span class="slot" spellcheck="false"><span class="ln">问</span><span class="ln">题</span><span class="ln">四</span></span></div>
+    <div class="vlabel stack30 lbl-kejie" data-slot="s43"><span class="slot" spellcheck="false"><span class="ln">可解</span><span class="ln">释性</span><span class="ln">分析</span></span></div>
+    <div class="node f-yellow n-shap" data-slot="s44" data-edit="card"><span class="slot" spellcheck="false">SHAP解释</span></div>
+    <div class="freetext txt-analyze" data-slot="s45"><span class="slot" spellcheck="false">分析</span></div>
+    <div class="node f-blue n-local" data-slot="s46" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">局部解释</span><span class="ln">全局解释</span></span></div>
+
+    <div class="node f-blue n-state" data-slot="s47" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">目标域样本</span><span class="ln">的状态预测</span></span></div>
+    <div class="freetext txt-vote" data-slot="s48"><span class="slot" spellcheck="false"><span class="ln">分段</span><span class="ln">投票</span></span></div>
+    <div class="node f-yellow n-migrate" data-slot="s49" data-edit="card"><span class="slot" spellcheck="false">迁移诊断</span></div>
+    <div class="freetext txt-mig1" data-slot="s50"><span class="slot" spellcheck="false">迁移至任务二</span></div>
+    <div class="freetext txt-mig2" data-slot="s51"><span class="slot" spellcheck="false">得到的最优模型做预测</span></div>
+  </div>
+
+  <!-- ================= BAND 5 : 图例 + 题注 ================= -->
+  <div class="band b5">
+    <div class="node f-blue leg-r n-leg leg1" data-slot="s52" data-edit="card"><span class="slot" spellcheck="false">数据信息</span></div>
+    <div class="node f-green leg-r n-leg leg2" data-slot="s53" data-edit="card"><span class="slot" spellcheck="false">模型信息</span></div>
+    <div class="node f-yellow leg-r n-leg leg3" data-slot="s54" data-edit="card"><span class="slot" spellcheck="false">技术信息</span></div>
+
+  </div>
+
+  <!-- ================= full-canvas SVG wire / shape layer ================= -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1632 1228" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- 空心右箭头（navy 描边，白底），局部坐标 0..43 x 0..41 -->
+      <g id="navyArrow">
+        <path fill-rule="evenodd" fill="var(--c1-ink, #172C51)" d="M1 11 H23 V0 L44 20.5 L23 40 V29 H1 Z M6 15 H28 V10.5 L38.5 20 L28 29.5 V26 H6 Z"/>
+      </g>
+    </defs>
+
+    <!-- 5 outer rounded containers -->
+    <g fill="none" stroke="var(--c1, #3B86C8)" stroke-width="3.3">
+      <rect x="127.5" y="29.5" width="1454.0" height="99.0" rx="10.5"/>
+      <rect x="127.5" y="139.5" width="1454.0" height="344.0" rx="25.5"/>
+      <rect x="128.5" y="521.5" width="1453.0" height="151.0" rx="18.5"/>
+      <rect x="128.5" y="706.5" width="1458.0" height="150.0" rx="18.5"/>
+      <rect x="127.5" y="892.5" width="706.0" height="150.0" rx="17.5"/>
+      <rect x="960.5" y="887.5" width="627.0" height="151.0" rx="17.5"/>
+    </g>
+
+    <!-- 问题一 内的 4 个虚线分组框 -->
+    <g fill="none" stroke="var(--c1, #3B86C8)" stroke-width="3.7" stroke-dasharray="13 9.82" stroke-linecap="butt">
+      <rect x="150.5" y="155" width="402" height="150" rx="10" stroke-dashoffset="16.35"/>
+      <rect x="672" y="154" width="399" height="151" rx="10" stroke-dashoffset="14.85"/>
+      <rect x="1164.5" y="151" width="384" height="151" rx="10" stroke-dashoffset="15.35"/>
+      <rect x="150.5" y="337" width="1398" height="131" rx="12" stroke-dashoffset="19.35"/>
+    </g>
+
+    <!-- 加号 -->
+    <g fill="var(--ink-primary, #1e293b)">
+      <path d="M609.3 209.5 h9.4 v10.3 h10.3 v9.4 h-10.3 v10.3 h-9.4 v-10.3 h-10.3 v-9.4 h10.3 z"/>
+      <path d="M1127.8 215.5 h9.4 v10.3 h10.3 v9.4 h-10.3 v10.3 h-9.4 v-10.3 h-10.3 v-9.4 h10.3 z"/>
+      <path d="M788.8 392.5 h9.4 v10.3 h10.3 v9.4 h-10.3 v10.3 h-9.4 v-10.3 h-10.3 v-9.4 h10.3 z"/>
+    </g>
+
+    <!-- 浅蓝块状箭头 -->
+    <g fill="var(--c1-soft, #DAE3F5)" stroke="none">
+      <!-- 问题一 上排 → 下排 三个向下箭头 -->
+      <polygon points="329,308.6 366,308.6 366,320.8 384,320.8 347.5,335.6 311,320.8 329,320.8"/>
+      <polygon points="860,307.6 896,307.6 896,319.8 914.2,319.8 877.8,335.3 841,319.8 860,319.8"/>
+      <polygon points="1381,304.6 1417,304.6 1417,319.8 1436.2,319.8 1399.2,335.3 1363,319.8 1381,319.8"/>
+      <!-- 行间大向下箭头 -->
+      <polygon points="862,486.6 898,486.6 898,501.6 917.2,501.6 880.2,517.5 843,501.6 862,501.6"/>
+      <polygon points="863,674.6 899,674.6 899,688.6 917.2,688.6 880.8,704.5 844,688.6 863,688.6"/>
+      <polygon points="1227,858.6 1263,858.6 1263,870.6 1281.8,870.6 1245.2,886.3 1208.5,870.6 1227,870.6"/>
+      <!-- 问题四 向左箭头 -->
+      <polygon points="900,932.8 900,950.5 929.8,950.5 929.8,988.0 900,988.0 900,1005.5 871.4,969.2"/>
+    </g>
+
+    <!-- 空心箭头 -->
+    <use href="#navyArrow" transform="translate(1280 375)"/>
+    <use href="#navyArrow" transform="translate(1295 561)"/>
+    <use href="#navyArrow" transform="translate(1296 752)"/>
+    <use href="#navyArrow" transform="translate(514 934)"/>
+    <use href="#navyArrow" transform="translate(1262 916) scale(-1 1)"/>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

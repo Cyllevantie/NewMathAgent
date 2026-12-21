@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>卫星遥感地表温度反演与城市热岛评估 — 知识图谱构建流程</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+  body {
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh;
+  }
+  .fig {
+    width: 720px; height: 600px;
+    position: relative; overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+
+  /* ---------- Title bar ---------- */
+  .titlebar {
+    display: flex; align-items: baseline; justify-content: space-between;
+    height: 30px; flex: 0 0 30px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-bottom: 3px;
+  }
+  .title-main {
+    font-size: 13px; font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.2px;
+  }
+  .title-tag {
+    font-size: 10.5px; font-weight: 600;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 3px;
+    padding: 1px 6px;
+  }
+
+  /* ---------- Stage row (4 columns + arrows) ---------- */
+  .stage-row {
+    display: flex; flex-direction: row; flex: 1 1 auto;
+    gap: 0; min-height: 0;
+  }
+  .col {
+    display: flex; flex-direction: column;
+    min-width: 0;
+  }
+  .col-1 { flex: 0 0 152px; }
+  .col-2 { flex: 0 0 156px; }
+  .col-3 { flex: 0 0 156px; }
+  .col-4 { flex: 0 0 156px; }
+  .arrow-col {
+    flex: 1 1 20px;
+    display: flex; align-items: center; justify-content: center;
+    min-width: 16px;
+  }
+
+  .col-head {
+    height: 34px; flex: 0 0 34px;
+    display: flex; flex-direction: column; justify-content: center;
+    text-align: center;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    margin-bottom: 6px;
+  }
+  .col-head .zh {
+    font-size: 12px; font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.1;
+  }
+  .col-head .en {
+    font-size: 9.5px; font-weight: 500;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    margin-top: 1px;
+  }
+
+  .col-body {
+    display: flex; flex-direction: column; gap: 6px;
+    flex: 1 1 auto; min-height: 0;
+  }
+
+  /* ---------- Cards ---------- */
+  .card {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 4px;
+    padding: 5px 7px 5px 8px;
+    display: flex; flex-direction: column; gap: 3px;
+    position: relative;
+  }
+  .card::before {
+    content: "";
+    position: absolute; left: 0; top: 0; bottom: 0;
+    width: 2.5px;
+    border-radius: 4px 0 0 4px;
+    background: var(--c1, #1e4e79);
+  }
+  .c2-card::before { background: var(--c2, #0f766e); }
+  .c3-card::before { background: var(--c3, #b45309); }
+  .c4-card::before { background: var(--c4, #7c3aed); }
+
+  .card-title {
+    font-size: 11.5px; font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.2;
+  }
+  .card-sub {
+    font-size: 10px; font-weight: 500;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.3;
+  }
+  .chip {
+    display: inline-block;
+    font-size: 9.5px; font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 2px;
+    padding: 1px 4px;
+    align-self: flex-start;
+  }
+  .chip.c2 { color: var(--c2-ink, #0a3d3a); background: var(--c2-soft, #e8f5f3); border-color: var(--c2-tint, #c2e5e0); }
+  .chip.c3 { color: var(--c3-ink, #5a2a06); background: var(--c3-soft, #fdf1e3); border-color: var(--c3-tint, #f4d9b5); }
+  .chip.c4 { color: var(--c4-ink, #3b1670); background: var(--c4-soft, #f2ebfc); border-color: var(--c4-tint, #d9c6f5); }
+
+  /* ---------- Arrow icons ---------- */
+  .arrow-col svg { width: 18px; height: 18px; display: block; }
+
+  /* ---------- Vertical stack within a column ---------- */
+  .stack {
+    display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-height: 0;
+  }
+  .stack-arrow {
+    display: flex; justify-content: center; align-items: center;
+    height: 12px; flex: 0 0 12px;
+  }
+  .stack-arrow svg { width: 12px; height: 12px; display: block; }
+
+  /* ---------- Micro-schematic SVGs ---------- */
+  .micro {
+    display: block;
+    width: 100%;
+    height: 30px;
+  }
+  .micro-tall { height: 44px; }
+
+  /* ---------- Data source band ---------- */
+  .source-row {
+    display: flex; flex-direction: row; gap: 0;
+    flex: 0 0 auto;
+    margin-top: 2px;
+  }
+  .source-band {
+    display: flex; flex-direction: row; gap: 6px;
+    align-items: stretch;
+  }
+  .source-pill {
+    flex: 1 1 0;
+    border: 0.9px dashed var(--wire-stroke, #475569);
+    border-radius: 3px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 4px 5px;
+    display: flex; flex-direction: column; gap: 2px;
+    min-width: 0;
+  }
+  .source-pill .sp-label {
+    font-size: 10px; font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.15;
+  }
+  .source-pill .sp-desc {
+    font-size: 9px; font-weight: 500;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.2;
+  }
+
+  /* ---------- Bottom feedback loop row ---------- */
+  .feedback-row {
+    flex: 0 0 24px;
+    display: flex; align-items: center; justify-content: center;
+    gap: 6px;
+    height: 24px;
+  }
+  .feedback-row svg { height: 22px; display: block; }
+  .feedback-text {
+    font-size: 10px; font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.2px;
+  }
+
+  /* ---------- Legend ---------- */
+  .legend-row {
+    flex: 0 0 20px;
+    display: flex; align-items: center; gap: 14px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 4px;
+    height: 20px;
+  }
+  .legend-item {
+    display: flex; align-items: center; gap: 4px;
+    font-size: 9.5px; font-weight: 600;
+    color: var(--ink-muted, #64748b);
+  }
+  .legend-swatch {
+    width: 9px; height: 9px; border-radius: 2px;
+    border: 0.9px solid var(--wire-stroke, #475569);
+  }
+  .legend-swatch.s1 { background: var(--c1, #1e4e79); }
+  .legend-swatch.s2 { background: var(--c2, #0f766e); }
+  .legend-swatch.s3 { background: var(--c3, #b45309); }
+  .legend-swatch.s4 { background: var(--c4, #7c3aed); }
+  .legend-note {
+    margin-left: auto;
+    font-size: 9.5px; font-style: italic;
+    color: var(--ink-muted, #64748b);
+  }
+
+  /* ---------- Formula chip ---------- */
+  .formula-chip {
+    font-size: 10px;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 3px;
+    padding: 3px 5px;
+    line-height: 1.35;
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-style: italic;
+  }
+  .formula-chip b { font-style: normal; font-weight: 700; }
+  .formula-chip sub { font-style: italic; font-size: 8.5px; }
+  .formula-chip sup { font-style: italic; font-size: 8.5px; }
+
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ==================== TITLE BAR ==================== -->
+  <div class="titlebar">
+    <div class="title-main">卫星遥感地表温度反演与城市热岛评估 · 知识图谱构建流程</div>
+    <div class="title-tag" data-edit="badge">抽取 — 融合 — 存储 — 应用</div>
+  </div>
+
+  <!-- ==================== MAIN 4-STAGE FLOW ==================== -->
+  <div class="stage-row">
+
+    <!-- ---------- COL 1: 数据源 ---------- -->
+    <div class="col col-1">
+      <div class="col-head">
+        <div class="zh">多源数据</div>
+        <div class="en">Sources</div>
+      </div>
+      <div class="col-body">
+
+        <div class="card" data-edit="card">
+          <div class="card-title">卫星影像</div>
+          <div class="card-sub">Landsat · MODIS</div>
+          <svg class="micro" viewBox="0 0 120 30" data-edit="illustration" aria-hidden="true">
+            <rect x="2" y="4" width="116" height="22" rx="2" fill="var(--c1-soft, #f0f5fa)" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.9"/>
+            <rect x="8" y="8" width="18" height="14" fill="var(--c1, #1e4e79)" opacity="0.85" rx="1"/>
+            <rect x="30" y="8" width="18" height="14" fill="var(--c2, #0f766e)" opacity="0.75" rx="1"/>
+            <rect x="52" y="8" width="18" height="14" fill="var(--c3, #b45309)" opacity="0.75" rx="1"/>
+            <rect x="74" y="8" width="18" height="14" fill="var(--c4, #7c3aed)" opacity="0.65" rx="1"/>
+            <rect x="96" y="8" width="18" height="14" fill="var(--c1, #1e4e79)" opacity="0.5" rx="1"/>
+          </svg>
+        </div>
+
+        <div class="stack-arrow">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1 L6 10 M3 7 L6 10.5 L9 7" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+
+        <div class="card" data-edit="card">
+          <div class="card-title">气象与地面站</div>
+          <div class="card-sub">气温 · 湿度 · 风速</div>
+          <svg class="micro" viewBox="0 0 120 30" data-edit="illustration" aria-hidden="true">
+            <path d="M4 22 Q 22 14, 40 20 T 76 16 T 114 22" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.4" stroke-linecap="round"/>
+            <circle cx="18" cy="16" r="2.2" fill="var(--c2, #0f766e)"/>
+            <circle cx="56" cy="12" r="2.2" fill="var(--c3, #b45309)"/>
+            <circle cx="96" cy="18" r="2.2" fill="var(--c1, #1e4e79)"/>
+            <line x1="4" y1="27" x2="116" y2="27" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+          </svg>
+        </div>
+
+        <div class="stack-arrow">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1 L6 10 M3 7 L6 10.5 L9 7" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+
+        <div class="card" data-edit="card">
+          <div class="card-title">城市空间矢量</div>
+          <div class="card-sub">路网 · 建筑 · 绿地</div>
+          <svg class="micro" viewBox="0 0 120 30" data-edit="illustration" aria-hidden="true">
+            <rect x="6" y="12" width="10" height="12" fill="var(--c4, #7c3aed)" opacity="0.55" rx="1"/>
+            <rect x="20" y="7" width="10" height="17" fill="var(--c4, #7c3aed)" opacity="0.75" rx="1"/>
+            <rect x="34" y="15" width="10" height="9" fill="var(--c4, #7c3aed)" opacity="0.45" rx="1"/>
+            <rect x="50" y="9" width="10" height="15" fill="var(--c4, #7c3aed)" opacity="0.7" rx="1"/>
+            <rect x="64" y="18" width="24" height="6" fill="var(--c2, #0f766e)" opacity="0.55" rx="1"/>
+            <rect x="94" y="10" width="12" height="14" fill="var(--c4, #7c3aed)" opacity="0.65" rx="1"/>
+          </svg>
+        </div>
+
+        <div class="card" data-edit="card">
+          <div class="card-title">文献与标准</div>
+          <div class="card-sub">反演算法 · 规范</div>
+          <div class="chip">文本三元组</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- arrow 1 -> 2 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 18 18" aria-hidden="true">
+        <path d="M2 9 L14 9 M10 5 L14 9 L10 13" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ---------- COL 2: 知识抽取 ---------- -->
+    <div class="col col-2">
+      <div class="col-head">
+        <div class="zh">知识抽取</div>
+        <div class="en">Extraction</div>
+      </div>
+      <div class="col-body">
+
+        <div class="card c2-card" data-edit="card">
+          <div class="card-title">实体识别</div>
+          <div class="card-sub">温度反演实体 · 地物要素</div>
+          <svg class="micro" viewBox="0 0 130 36" data-edit="illustration" aria-hidden="true">
+            <line x1="4" y1="28" x2="126" y2="28" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+            <rect x="8" y="8" width="20" height="16" rx="2" fill="var(--c2-soft, #e8f5f3)" stroke="var(--c2-tint, #c2e5e0)" stroke-width="0.9"/>
+            <rect x="34" y="12" width="26" height="12" rx="2" fill="var(--c2-soft, #e8f5f3)" stroke="var(--c2-tint, #c2e5e0)" stroke-width="0.9"/>
+            <rect x="66" y="6" width="22" height="18" rx="2" fill="var(--c2, #0f766e)" opacity="0.18" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+            <rect x="94" y="10" width="28" height="14" rx="2" fill="var(--c2-soft, #e8f5f3)" stroke="var(--c2-tint, #c2e5e0)" stroke-width="0.9"/>
+            <text x="77" y="19" font-size="7" fill="var(--c2-ink, #0a3d3a)" text-anchor="middle" font-weight="700">T<tspan baseline-shift="sub" font-size="5">s</tspan></text>
+          </svg>
+        </div>
+
+        <div class="stack-arrow">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1 L6 10 M3 7 L6 10.5 L9 7" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+
+        <div class="card c2-card" data-edit="card">
+          <div class="card-title">关系抽取</div>
+          <div class="card-sub">地表温度 ↔ 地类关联</div>
+          <svg class="micro" viewBox="0 0 130 36" data-edit="illustration" aria-hidden="true">
+            <circle cx="18" cy="18" r="6" fill="var(--c2, #0f766e)" opacity="0.75"/>
+            <circle cx="66" cy="18" r="6" fill="var(--c3, #b45309)" opacity="0.75"/>
+            <circle cx="112" cy="18" r="6" fill="var(--c4, #7c3aed)" opacity="0.75"/>
+            <line x1="24" y1="18" x2="60" y2="18" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-dasharray="3 2"/>
+            <line x1="72" y1="18" x2="106" y2="18" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-dasharray="3 2"/>
+            <text x="42" y="13" font-size="6.5" fill="var(--ink-muted, #64748b)" text-anchor="middle">影响</text>
+            <text x="89" y="13" font-size="6.5" fill="var(--ink-muted, #64748b)" text-anchor="middle">导致</text>
+          </svg>
+        </div>
+
+        <div class="stack-arrow">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1 L6 10 M3 7 L6 10.5 L9 7" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+
+        <div class="card c2-card" data-edit="card">
+          <div class="card-title">属性抽取</div>
+          <div class="card-sub">反演参数 · 精度指标</div>
+          <div class="formula-chip" data-edit="formula">
+            <b>L</b><sub>λ</sub> = <b>B</b>(<i>T</i><sub>s</sub>)·ε·τ + <b>L</b><sub>↑</sub>
+          </div>
+          <div class="chip c2">LLM 辅助抽取</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- arrow 2 -> 3 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 18 18" aria-hidden="true">
+        <path d="M2 9 L14 9 M10 5 L14 9 L10 13" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ---------- COL 3: 知识融合 ---------- -->
+    <div class="col col-3">
+      <div class="col-head">
+        <div class="zh">知识融合</div>
+        <div class="en">Fusion</div>
+      </div>
+      <div class="col-body">
+
+        <div class="card c3-card" data-edit="card">
+          <div class="card-title">实体对齐</div>
+          <div class="card-sub">同名曲格 · 坐标匹配</div>
+          <svg class="micro" viewBox="0 0 130 36" data-edit="illustration" aria-hidden="true">
+            <ellipse cx="34" cy="18" rx="22" ry="11" fill="var(--c3-soft, #fdf1e3)" stroke="var(--c3, #b45309)" stroke-width="0.9"/>
+            <ellipse cx="88" cy="18" rx="22" ry="11" fill="var(--c1-soft, #f0f5fa)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+            <ellipse cx="61" cy="18" rx="8" ry="11" fill="var(--c3, #b45309)" opacity="0.28"/>
+            <line x1="48" y1="18" x2="76" y2="18" stroke="var(--c3, #b45309)" stroke-width="1.1" stroke-dasharray="2 2"/>
+          </svg>
+        </div>
+
+        <div class="stack-arrow">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1 L6 10 M3 7 L6 10.5 L9 7" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+
+        <div class="card c3-card" data-edit="card">
+          <div class="card-title">实体消歧</div>
+          <div class="card-sub">上下文语义 · 时间戳</div>
+          <svg class="micro" viewBox="0 0 130 36" data-edit="illustration" aria-hidden="true">
+            <rect x="6" y="9" width="24" height="18" rx="2" fill="var(--c3-soft, #fdf1e3)" stroke="var(--c3-tint, #f4d9b5)" stroke-width="0.9"/>
+            <rect x="36" y="9" width="24" height="18" rx="2" fill="var(--c3, #b45309)" opacity="0.35" stroke="var(--c3, #b45309)" stroke-width="0.9"/>
+            <rect x="66" y="9" width="24" height="18" rx="2" fill="var(--c3-soft, #fdf1e3)" stroke="var(--c3-tint, #f4d9b5)" stroke-width="0.9"/>
+            <path d="M96 18 L118 18 M112 14 L118 18 L112 22" fill="none" stroke="var(--c3, #b45309)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+            <text x="48" y="20" font-size="7" fill="var(--c3-ink, #5a2a06)" text-anchor="middle" font-weight="700">T<tspan baseline-shift="sub" font-size="5">s</tspan></text>
+          </svg>
+        </div>
+
+        <div class="stack-arrow">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1 L6 10 M3 7 L6 10.5 L9 7" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+
+        <div class="card c3-card" data-edit="card">
+          <div class="card-title">本体构建</div>
+          <div class="card-sub">城市热环境概念层次</div>
+          <div class="chip c3">Schema · OWL</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- arrow 3 -> 4 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 18 18" aria-hidden="true">
+        <path d="M2 9 L14 9 M10 5 L14 9 L10 13" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ---------- COL 4: 知识存储 ---------- -->
+    <div class="col col-4">
+      <div class="col-head">
+        <div class="zh">知识存储</div>
+        <div class="en">Storage</div>
+      </div>
+      <div class="col-body">
+
+        <div class="card c4-card" data-edit="card">
+          <div class="card-title">图数据库</div>
+          <div class="card-sub">Neo4j · 节点 · 边</div>
+          <svg class="micro micro-tall" viewBox="0 0 130 44" data-edit="illustration" aria-hidden="true">
+            <line x1="24" y1="12" x2="62" y2="10" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+            <line x1="24" y1="12" x2="58" y2="30" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+            <line x1="62" y1="10" x2="98" y2="14" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+            <line x1="58" y1="30" x2="98" y2="14" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+            <line x1="58" y1="30" x2="92" y2="34" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+            <circle cx="24" cy="12" r="5" fill="var(--c4, #7c3aed)" opacity="0.85"/>
+            <circle cx="62" cy="10" r="5" fill="var(--c1, #1e4e79)" opacity="0.85"/>
+            <circle cx="58" cy="30" r="5" fill="var(--c2, #0f766e)" opacity="0.85"/>
+            <circle cx="98" cy="14" r="5" fill="var(--c3, #b45309)" opacity="0.85"/>
+            <circle cx="92" cy="34" r="5" fill="var(--c4, #7c3aed)" opacity="0.6"/>
+          </svg>
+        </div>
+
+        <div class="stack-arrow">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1 L6 10 M3 7 L6 10.5 L9 7" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+
+        <div class="card c4-card" data-edit="card">
+          <div class="card-title">时空索引库</div>
+          <div class="card-sub">PostGIS · 栅格瓦片</div>
+          <svg class="micro" viewBox="0 0 130 36" data-edit="illustration" aria-hidden="true">
+            <rect x="8" y="6" width="30" height="24" fill="var(--c4-soft, #f2ebfc)" stroke="var(--c4-tint, #d9c6f5)" stroke-width="0.9"/>
+            <rect x="42" y="6" width="30" height="24" fill="var(--c4, #7c3aed)" opacity="0.25" stroke="var(--c4, #7c3aed)" stroke-width="0.9"/>
+            <rect x="76" y="6" width="30" height="24" fill="var(--c4-soft, #f2ebfc)" stroke="var(--c4-tint, #d9c6f5)" stroke-width="0.9"/>
+            <line x1="8" y1="18" x2="122" y2="18" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+          </svg>
+        </div>
+
+        <div class="stack-arrow">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1 L6 10 M3 7 L6 10.5 L9 7" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+
+        <div class="card c4-card" data-edit="card">
+          <div class="card-title">图谱版本管理</div>
+          <div class="card-sub">增量更新 · 快照</div>
+          <div class="chip c4">v2.4 · 热岛专题</div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ==================== BOTTOM: 应用 & 反馈环路 ==================== -->
+  <div class="source-row">
+    <div class="source-band" style="flex:1 1 auto;">
+      <div class="source-pill" data-edit="card">
+        <div class="sp-label">🔥 城市热岛评估</div>
+        <div class="sp-desc">热强度分级 · 空间格局</div>
+      </div>
+      <div class="source-pill" data-edit="card">
+        <div class="sp-label">🌈 地表温度反演</div>
+        <div class="sp-desc">单通道 · 分裂窗算法</div>
+      </div>
+      <div class="source-pill" data-edit="card">
+        <div class="sp-label">📊 知识问答与溯源</div>
+        <div class="sp-desc">图谱检索 · 证据链</div>
+      </div>
+      <div class="source-pill" data-edit="card">
+        <div class="sp-label">♻️ 增量反馈</div>
+        <div class="sp-desc">新样本回注 · 图谱修正</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FEEDBACK LOOP ==================== -->
+  <div class="feedback-row">
+    <svg viewBox="0 0 680 22" width="680" height="22" data-edit="illustration" aria-hidden="true">
+      <!-- curved back arrow from right to left -->
+      <path d="M660 2 C 660 10, 640 18, 600 18 L 40 18 C 22 18, 12 12, 12 4 L 12 2"
+            fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1"
+            stroke-dasharray="4 3" stroke-linecap="round"/>
+      <path d="M8 6 L12 1 L16 6" fill="none" stroke="var(--wire-stroke, #475569)"
+            stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <span class="feedback-text">反馈闭环 · 结果回注抽取与融合阶段</span>
+  </div>
+
+  <!-- ==================== LEGEND ==================== -->
+  <div class="legend-row">
+    <div class="legend-item"><span class="legend-swatch s1"></span>数据源 / 图库</div>
+    <div class="legend-item"><span class="legend-swatch s2"></span>知识抽取</div>
+    <div class="legend-item"><span class="legend-swatch s3"></span>知识融合</div>
+    <div class="legend-item"><span class="legend-swatch s4"></span>知识存储</div>
+    <div class="legend-note">卫星遥感地表温度反演与城市热岛评估 · 知识图谱流程模板</div>
+  </div>
+
+</div>
+</body>
+</html>

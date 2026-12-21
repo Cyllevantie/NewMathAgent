@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+  .fig {
+    width: 720px; height: 349px; position: relative; overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig * { box-sizing: border-box; }
+
+  /* ---------- header ---------- */
+  .hd {
+    display: flex; align-items: baseline; gap: 10px;
+    height: 18px; flex: 0 0 18px;
+  }
+  .hd .t1 {
+    font-size: 13px; font-weight: 700; letter-spacing: .3px;
+    color: var(--c1-ink, #122d47);
+  }
+  .hd .t2 {
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+  }
+  .hd .spacer { flex: 1; }
+  .hd .tag {
+    font-size: 10px; color: var(--c2-ink, #7a3113);
+    background: var(--c2-soft, #fdf1ec);
+    border: 0.9px solid var(--c2, #c05621);
+    border-radius: 3px; padding: 1px 6px;
+  }
+
+  /* ---------- main grid ---------- */
+  .grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 300px 18px 1fr;
+    gap: 8px;
+  }
+
+  /* ---------- left column: 障碍度模型流程 ---------- */
+  .flow {
+    display: grid;
+    grid-template-rows: 1fr 12px 1fr 12px 1fr;
+    gap: 0;
+    min-height: 0;
+  }
+  .node {
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 4px;
+    background: var(--c1-soft, #f0f5fa);
+    padding: 4px 8px 4px 8px;
+    display: flex; flex-direction: column; justify-content: center;
+    min-height: 0;
+  }
+  .node .nh {
+    font-size: 11px; font-weight: 700; color: var(--c1-ink, #122d47);
+    display: flex; align-items: center; gap: 5px;
+  }
+  .node .nh .num {
+    display: inline-flex; width: 13px; height: 13px; border-radius: 50%;
+    background: var(--c1, #1e4e79); color: var(--canvas-bg, #ffffff);
+    font-size: 9px; font-weight: 700; align-items: center; justify-content: center;
+    flex: 0 0 13px;
+  }
+  .node .ns {
+    font-size: 10px; color: var(--ink-muted, #64748b); margin-top: 1px;
+    line-height: 1.25;
+  }
+  .node.hl {
+    background: var(--c1-tint, #dbe8f4);
+    border-color: var(--c1, #1e4e79);
+  }
+  .node.acc {
+    background: var(--c2-soft, #fdf1ec);
+    border-color: var(--c2, #c05621);
+  }
+  .node.acc .nh { color: var(--c2-ink, #7a3113); }
+  .node.acc .nh .num { background: var(--c2, #c05621); }
+
+  .formula {
+    font-family: 'Times New Roman', 'STIX Two Math', Georgia, serif;
+    font-style: italic;
+    font-size: 11.5px; color: var(--ink-primary, #1e293b);
+    margin-top: 2px;
+    white-space: nowrap;
+  }
+  .formula sub { font-style: italic; font-size: 8px; }
+  .formula sup { font-style: normal; font-size: 8px; }
+
+  .arrow {
+    display: flex; align-items: center; justify-content: center;
+    color: var(--wire-stroke, #475569);
+  }
+  .arrow svg { display: block; }
+
+  /* ---------- middle arrow column ---------- */
+  .arrow-col {
+    display: flex; align-items: center; justify-content: center;
+    color: var(--c3, #0f766e);
+  }
+
+  /* ---------- right column: results ---------- */
+  .right {
+    display: grid;
+    grid-template-rows: 1fr 1fr;
+    gap: 8px;
+    min-height: 0;
+  }
+  .panel {
+    border: 0.9px dashed var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 4px 7px 4px 7px;
+    display: flex; flex-direction: column;
+    min-height: 0; gap: 2px;
+  }
+  .panel .pt {
+    font-size: 10.5px; font-weight: 700; color: var(--c3-ink, #0b3f3c);
+    display: flex; align-items: center; justify-content: space-between;
+    flex: 0 0 auto;
+  }
+  .panel .pt .sub {
+    font-weight: 400; font-size: 9.5px; color: var(--ink-muted, #64748b);
+  }
+
+  /* bar chart */
+  .bars {
+    flex: 1; display: flex; flex-direction: column; justify-content: center;
+    gap: 3px; min-height: 0;
+  }
+  .bar-row {
+    display: grid; grid-template-columns: 62px 1fr 32px;
+    align-items: center; gap: 4px;
+  }
+  .bar-lab {
+    font-size: 9.5px; text-align: right; color: var(--ink-primary, #1e293b);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .bar-track {
+    height: 8px; background: var(--c1-soft, #f0f5fa);
+    border-radius: 2px; overflow: hidden;
+    border: 0.5px solid var(--grid-line, #e2e8f0);
+  }
+  .bar-fill {
+    height: 100%; border-radius: 2px;
+    background: var(--c1, #1e4e79);
+  }
+  .bar-fill.top { background: var(--c2, #c05621); }
+  .bar-val {
+    font-size: 9px; font-variant-numeric: tabular-nums;
+    color: var(--ink-muted, #64748b); text-align: right;
+  }
+  .bar-val.top { color: var(--c2-ink, #7a3113); font-weight: 700; }
+
+  /* mini line chart */
+  .mini {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    min-height: 0;
+  }
+  .mini svg { display: block; }
+
+  /* bottom feedback row */
+  .foot {
+    height: 16px; flex: 0 0 16px;
+    display: flex; align-items: center; gap: 8px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 2px;
+  }
+  .foot .fb {
+    display: flex; align-items: center; gap: 4px;
+    font-size: 9.5px; color: var(--ink-muted, #64748b);
+  }
+  .foot .fb .chip {
+    font-size: 9px; font-weight: 700; color: var(--c1-ink, #122d47);
+    background: var(--c1-tint, #dbe8f4);
+    border-radius: 2px; padding: 0 4px;
+  }
+  .foot .fb .loop { color: var(--c3, #0f766e); font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- HEADER -->
+  <div class="hd">
+    <span class="t1">传染病多尺度空间传播监测与干预评估</span>
+    <span class="t2">障碍度模型 · 贡献度—偏离度—障碍度排序</span>
+    <span class="spacer"></span>
+    <span class="tag" data-edit="badge">评价验证层</span>
+  </div>
+
+  <!-- MAIN GRID -->
+  <div class="grid">
+
+    <!-- LEFT: flow -->
+    <div class="flow">
+
+      <div class="node" data-edit="card">
+        <div class="nh"><span class="num">1</span>因子贡献度 <span style="font-weight:400;color:var(--ink-muted,#64748b)">F</span></div>
+        <div class="ns">熵权—TOPSIS 标准化得分 <i>y</i> 与权重 <i>w</i></div>
+        <div class="formula" data-edit="formula"><i>F</i><sub>j</sub> = <i>w</i><sub>j</sub> · <i>y</i><sub>j</sub></div>
+      </div>
+
+      <div class="arrow">
+        <svg width="14" height="12" viewBox="0 0 14 12" data-edit="illustration">
+          <path d="M7 0 V8" stroke="currentColor" stroke-width="1" fill="none"/>
+          <polygon points="4.2,8 9.8,8 7,11.5" fill="currentColor"/>
+        </svg>
+      </div>
+
+      <div class="node hl" data-edit="card">
+        <div class="nh"><span class="num">2</span>指标偏离度 <span style="font-weight:400;color:var(--ink-muted,#64748b)">I</span></div>
+        <div class="ns">距理想靶值 1 的水平缺口</div>
+        <div class="formula" data-edit="formula"><i>I</i><sub>j</sub> = 1 − <i>y</i><sub>j</sub></div>
+      </div>
+
+      <div class="arrow">
+        <svg width="14" height="12" viewBox="0 0 14 12" data-edit="illustration">
+          <path d="M7 0 V8" stroke="currentColor" stroke-width="1" fill="none"/>
+          <polygon points="4.2,8 9.8,8 7,11.5" fill="currentColor"/>
+        </svg>
+      </div>
+
+      <div class="node hl" data-edit="card">
+        <div class="nh"><span class="num">3</span>障碍度 <span style="font-weight:400;color:var(--ink-muted,#64748b)">O</span></div>
+        <div class="ns">归一化后的制约强度</div>
+        <div class="formula" data-edit="formula">
+          <i>O</i><sub>j</sub> = <i>F</i><sub>j</sub><i>I</i><sub>j</sub> ⁄ ∑<sub>k</sub> <i>F</i><sub>k</sub><i>I</i><sub>k</sub>
+        </div>
+      </div>
+
+      <div class="arrow">
+        <svg width="14" height="12" viewBox="0 0 14 12" data-edit="illustration">
+          <path d="M7 0 V8" stroke="currentColor" stroke-width="1" fill="none"/>
+          <polygon points="4.2,8 9.8,8 7,11.5" fill="currentColor"/>
+        </svg>
+      </div>
+
+      <div class="node acc" data-edit="card">
+        <div class="nh"><span class="num">4</span>障碍度排序</div>
+        <div class="ns">排序因子 → 准则层加总 → 优先干预序</div>
+      </div>
+
+    </div>
+
+    <!-- MIDDLE: arrow -->
+    <div class="arrow-col">
+      <svg width="20" height="22" viewBox="0 0 20 22" data-edit="illustration">
+        <path d="M2 11 H13" stroke="currentColor" stroke-width="1.1" fill="none"/>
+        <polygon points="13,7.8 13,14.2 18.5,11" fill="currentColor"/>
+      </svg>
+    </div>
+
+    <!-- RIGHT: results -->
+    <div class="right">
+
+      <!-- top: top-5 bars -->
+      <div class="panel">
+        <div class="pt">主要障碍因子 Top-5 <span class="sub">O<sub>j</sub> (%)</span></div>
+        <div class="bars">
+          <div class="bar-row">
+            <div class="bar-lab">跨社区流动率</div>
+            <div class="bar-track"><div class="bar-fill top" style="width:100%"></div></div>
+            <div class="bar-val top">21.4</div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-lab">返乡人员占比</div>
+            <div class="bar-track"><div class="bar-fill" style="width:83%"></div></div>
+            <div class="bar-val">17.8</div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-lab">多层接触网络度</div>
+            <div class="bar-track"><div class="bar-fill" style="width:67%"></div></div>
+            <div class="bar-val">14.3</div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-lab">监测点覆盖缺口</div>
+            <div class="bar-track"><div class="bar-fill" style="width:52%"></div></div>
+            <div class="bar-val">11.1</div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-lab">干预响应时滞</div>
+            <div class="bar-track"><div class="bar-fill" style="width:41%"></div></div>
+            <div class="bar-val">8.7</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- bottom: mini line chart -->
+      <div class="panel">
+        <div class="pt">准则层障碍度演替 <span class="sub">2021–2025</span></div>
+        <div class="mini">
+          <svg width="330" height="72" viewBox="0 0 330 72" data-edit="illustration">
+            <!-- grid lines -->
+            <line x1="30" y1="10" x2="255" y2="10" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+            <line x1="30" y1="32" x2="255" y2="32" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+            <line x1="30" y1="54" x2="255" y2="54" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+            <!-- axes -->
+            <line x1="30" y1="10" x2="30" y2="58" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+            <line x1="30" y1="58" x2="258" y2="58" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+            <!-- curves: pop (ascending accent) -->
+            <path d="M34 48 C 80 45, 140 36, 190 26 C 210 22, 230 19, 252 17"
+                  fill="none" stroke="var(--c2, #c05621)" stroke-width="1.6"/>
+            <!-- space (flat dashed teal) -->
+            <path d="M34 30 C 90 30, 160 31, 210 32 C 225 33, 240 33, 252 34"
+                  fill="none" stroke="var(--c3, #0f766e)" stroke-width="1.4" stroke-dasharray="5 3"/>
+            <!-- intervention (descending c1) -->
+            <path d="M34 16 C 90 20, 150 28, 205 36 C 222 38, 238 40, 252 42"
+                  fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6"/>
+            <!-- x labels -->
+            <text x="34" y="68" font-size="7" fill="var(--ink-muted, #64748b)">2021</text>
+            <text x="140" y="68" font-size="7" fill="var(--ink-muted, #64748b)">2023</text>
+            <text x="238" y="68" font-size="7" fill="var(--ink-muted, #64748b)">2025</text>
+            <!-- right legend -->
+            <g font-size="8" fill="var(--ink-primary, #1e293b)">
+              <rect x="266" y="14" width="8" height="2.4" fill="var(--c2, #c05621)"/>
+              <text x="278" y="18.5">人口</text>
+              <rect x="266" y="30" width="8" height="2.4" fill="var(--c3, #0f766e)"/>
+              <text x="278" y="34.5">空间</text>
+              <rect x="266" y="46" width="8" height="2.4" fill="var(--c1, #1e4e79)"/>
+              <text x="278" y="50.5">干预</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- FOOTER FEEDBACK -->
+  <div class="foot">
+    <div class="fb"><span class="chip">闭环</span> 障碍度排序回灌至干预策略库</div>
+    <div class="fb"><span class="loop">↺</span> 每轮监测后重算权重与障碍度</div>
+    <div class="fb" style="margin-left:auto;color:var(--ink-muted,#64748b)">多尺度 · 多时段 · 动态迭代</div>
+  </div>
+
+</div>
+</body>
+</html>

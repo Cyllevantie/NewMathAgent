@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>问题三渗透模型拟合+概率二分流程图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    position: relative;
+    width: 975px;
+    height: 976px;
+    display: grid;
+    grid-template-columns: 11px 12px 90px 14px 256px 26px 256px 26px 257px 15px 12px;
+    grid-template-rows: 10px 80px 155px 80px 139px 56px 138px 74px 136px 29px 46px 20px 13px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "SimHei", sans-serif;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* outer dashed rounded frame */
+  .outer-frame {
+    grid-area: 2 / 2 / 13 / 12;
+    position: relative;
+    pointer-events: none;
+  }
+  .outer-frame::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 2px dashed var(--c1, #334A70);
+    border-radius: 18px;
+  }
+
+  /* title bar */
+  .title-bar {
+    grid-area: 2 / 2 / 3 / 12;
+    justify-self: start;
+    margin-left: 99px;
+    margin-top: 1px;
+    width: 776px;
+    height: 48px;
+    box-sizing: border-box;
+    background: var(--c1, #334A70);
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    font-size: 26.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    letter-spacing: 0.2px;
+    -webkit-text-stroke: 0.35px #ffffff;
+  }
+  .title-bar .lat { font-family: "Arial", "Segoe UI", sans-serif; }
+
+  /* nodes */
+  .node {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0 3px;
+  }
+  .green  { background: var(--c2-soft, #DCEBD2); border: 2.2px solid var(--c2, #6A8759); border-radius: 12px; }
+  .blue   { background: var(--c1-soft, #DBE7F5); border: 2.2px solid var(--c1, #55789B); border-radius: 12px; }
+  .purple { background: var(--c3-tint, #DFD3E3); border: 2.2px solid var(--c3, #624274); border-radius: 12px; }
+
+  .lbl {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 23.5px; line-height: 41px; white-space: nowrap;
+  }
+  .lbl .ln { font-size: 23.5px; line-height: 41px; }
+  .lab2 .slot { transform: translateY(1px); }
+  .lab3 .slot { transform: translateY(-1px); }
+  .lab1 { grid-area: 3 / 3 / 4 / 4; color: var(--c2-ink, #415E25); }
+  .lab2 { grid-area: 5 / 3 / 8 / 4; color: var(--c1-ink, #07244C); align-self: start; height: 336px; }
+  .lab3 { grid-area: 9 / 3 / 10 / 4; color: var(--c3-ink, #471657); align-self: start; height: 211px; }
+
+  .r1c1 { grid-area: 3 / 5 / 4 / 6; }
+  .r1c2 { grid-area: 3 / 7 / 4 / 8; }
+  .r1c3 { grid-area: 3 / 9 / 4 / 10; }
+  .r2c1 { grid-area: 5 / 5 / 6 / 6; }
+  .r2c2 { grid-area: 5 / 7 / 6 / 8; }
+  .r2c3 { grid-area: 5 / 9 / 6 / 10; }
+  .r2d1 { grid-area: 7 / 5 / 8 / 6; }
+  .r2d2 { grid-area: 7 / 7 / 8 / 8; }
+  .r2d3 { grid-area: 7 / 9 / 8 / 10; }
+  .r3c1 { grid-area: 9 / 5 / 10 / 6; }
+  .r3c2 { grid-area: 9 / 7 / 10 / 8; }
+  .r3c3 { grid-area: 9 / 9 / 10 / 10; }
+
+  .slot { display: block; }
+  .ttl { display: block; font-size: 21px; line-height: 38px; white-space: nowrap; }
+  .ln  { display: block; font-size: 18.2px; line-height: 30px; white-space: nowrap; }
+
+  /* per-node line metrics calibrated to the original raster */
+  .r1c1 .ttl { line-height: 46px; }  .r1c1 .ln { line-height: 30px; }
+  .r1c1 .b2 { font-size: 16px; }     .r1c1 .b3 { font-size: 15.4px; }
+  .r1c1 .slot { transform: translateY(-1px); }
+
+  .r1c2 .ttl { line-height: 45px; }  .r1c2 .ln { line-height: 30.5px; }
+  .r1c2 .b3 { font-size: 14.8px; }   .r1c2 .b4 { font-size: 15.6px; }
+  .r1c2 .slot { transform: translateY(-1.5px); }
+
+  .r1c3 .ttl { line-height: 42px; }  .r1c3 .ln { line-height: 31.5px; }
+  .r1c3 .b2 { font-size: 16.2px; }
+  .r1c3 .b3 { font-size: 14.9px; }
+  .r1c3 .slot { transform: translateY(1px); }
+
+  .r2c1 .ttl { line-height: 40px; }  .r2c1 .ln { line-height: 31.5px; font-size: 12.8px; }
+  .r2c1 .ttl { position: relative; top: 3px; }
+  .r2c1 .b2 { position: relative; top: 4.5px; }
+  .r2c1 .b3 { position: relative; top: 2px; }
+  .r2c1 .b2 { font-size: 12.8px; }   .r2c1 .b3 { font-size: 12.8px; }
+
+  .r2c2 .ttl { line-height: 40px; }  .r2c2 .ln { line-height: 28px; }
+  .r2c2 .b2 { font-size: 15.5px; }
+  .r2c2 .b3 { font-size: 12.8px; }
+
+  .r2c3 .ttl { line-height: 40px; font-size: 20.4px; }  .r2c3 .ln { line-height: 29px; }
+  .r2c3 .b2 { font-size: 15.7px; }
+  .r2c3 .b3 { font-size: 13.3px; }
+  .r2c3 .slot { transform: translateY(1px); }
+
+  .r2d1 .ttl { line-height: 40px; }  .r2d1 .ln { line-height: 30.5px; }
+  .r2d1 .b2 { font-size: 15.6px; }   .r2d1 .b3 { font-size: 15px; }
+
+  .r2d2 .ttl { line-height: 39px; }  .r2d2 .ln { line-height: 31.5px; }
+  .r2d2 .b2 { font-size: 15.5px; }   .r2d2 .b3 { font-size: 13.9px; }
+  .r2d2 .slot { transform: translateY(1.5px); }
+
+  .r2d3 .ttl { line-height: 38px; }  .r2d3 .ln { line-height: 31px; }
+  .r2d3 .b2 { font-size: 15.2px; }   .r2d3 .b3 { font-size: 14.4px; }
+  .r2d3 .slot { transform: translateY(1px); }
+
+  .r3c1 .ttl { line-height: 41px; }  .r3c1 .ln { line-height: 29.5px; }
+  .r3c1 .b2 { font-size: 15.3px; }
+  .r3c1 .b3 { font-size: 13.1px; }
+
+  .r3c2 .ttl { line-height: 41px; }  .r3c2 .ln { line-height: 29.5px; }
+  .r3c2 .b2 { font-size: 14.9px; }
+  .r3c2 .b3 { font-size: 14.4px; }
+
+  .r3c3 .ttl { line-height: 39px; }  .r3c3 .ln { line-height: 31px; }
+  .r3c3 .b2 { font-size: 15.7px; }   .r3c3 .b3 { font-size: 13.9px; position: relative; top: 2.5px; }  .r3c3 .b4 { font-size: 13.6px; margin-top: -2px; }
+
+  .phi { font-family: "Times New Roman", serif; font-style: italic; font-size: 1.12em; }
+  .star { font-family: "Times New Roman", serif; font-size: 0.72em; vertical-align: 0.62em; line-height: 0; margin-left: -1px; }
+  .lat { font-family: "Arial", "Segoe UI", sans-serif; }
+  sub { font-size: 0.68em; vertical-align: -0.26em; line-height: 0; }
+  sup { font-size: 0.68em; vertical-align: 0.55em; line-height: 0; }
+
+  .r2c1 .b2 .k { font-size: 11.5px; }
+  .r2c1 .b3 .k { font-size: 11.5px; }
+
+  /* final output box */
+  .out-box {
+    grid-area: 11 / 1 / 12 / 14;
+    justify-self: start;
+    margin-left: 435px;
+    width: 205px;
+    height: 46px;
+    box-sizing: border-box;
+    background: var(--c4-tint, #F3E6D8);
+    border: 2px solid var(--c4, #B07A3C);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17.3px;
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--c4-ink, #6B3F12);
+  }
+
+  .wires { position: absolute; left: 0; top: 0; width: 975px; height: 976px; pointer-events: none; }
+
+  /* semantic palette bindings */
+  .out-box { color: var(--c4-ink, #6B3F12); }
+  .title-bar { color: #ffffff; }
+  .lab1 { color: var(--c2-ink, #415E25); }
+  .lab2 { color: var(--c1-ink, #07244C); }
+  .lab3 { color: var(--c3-ink, #471657); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00256" data-source-fig="fig_00256" data-width="975" data-height="976" data-category="flowchart">
+
+  <div class="outer-frame" aria-hidden="true"></div>
+
+  <!-- title -->
+  <div class="title-bar" data-slot="s01"><span class="slot" spellcheck="false">问题三：渗透模型拟合 + 概率二分（双方法互证求 <i class="phi">φ</i><sup class="star">*</sup>）流程图</span></div>
+
+  <!-- row 1 : green -->
+  <div class="node green lbl lab1" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false">
+    <span class="ln">输入与</span>
+    <span class="ln">设定</span>
+  </span></div>
+
+  <div class="node green r1c1" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false">
+    <span class="ttl">复用问题二高精度概率表</span>
+    <span class="ln b2">(11个点：<i class="phi">φ</i>=0.5%~1.5%)</span>
+    <span class="ln b3">(<span class="lat">M=3000</span>，含<span class="lat">Wilson</span> 95%区间)</span>
+  </span></div>
+
+  <div class="node green r1c2" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false">
+    <span class="ttl">导通判定内核</span>
+    <span class="ln">（距离+并查集）</span>
+    <span class="ln b3">(A-A 61.8nm, A-面 31.8nm)</span>
+    <span class="ln b4">(L面与R面同根即导通)</span>
+  </span></div>
+
+  <div class="node green r1c3" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false">
+    <span class="ttl">目标与判据</span>
+    <span class="ln b2">(目标：导通概率 <span class="lat">P</span>(<i class="phi">φ</i>) ≥ 90%)</span>
+    <span class="ln b3">(统一可行判据：95% <span class="lat">CI</span>下界 ≥ 0.90)</span>
+  </span></div>
+
+  <!-- row 2 : blue -->
+  <div class="node blue lbl lab2" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false">
+    <span class="ln">双方法</span>
+    <span class="ln">互证</span>
+    <span class="ln">策略</span>
+  </span></div>
+
+  <div class="node blue r2c1" data-slot="s07" data-edit="card"><span class="slot" spellcheck="false">
+    <span class="ttl">渗透模型选择</span>
+    <span class="ln b2">(Sigmoid：<span class="k">\(P=1/(1+e^{-(\varphi-\varphi_{0})/s})\)</span>)</span>
+    <span class="ln b3">(幂律截断：<span class="k">\(P=1-e^{-\alpha(\varphi-\varphi_{c})^{\beta}}\)</span>，<span class="k">\(\varphi>\varphi_{c}\)</span>)</span>
+  </span></div>
+
+  <div class="node blue r2c2" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false">
+    <span class="ttl">加权拟合与AIC评估</span>
+    <span class="ln b2">(权重=1/<span class="lat">Wilson</span>区间宽度)</span>
+    <span class="ln b3">(<span class="lat">AIC</span>对比：幂律-80.6 优于 <span class="lat">Sigmoid</span>-26.1)</span>
+  </span></div>
+
+  <div class="node blue r2c3" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false">
+    <span class="ttl">解析反解 <span class="lat">P</span>(<i class="phi">φ</i><sup class="star">*</sup>)=0.90</span>
+    <span class="ln b2">(得 <i class="phi">φ</i><sup class="star">*</sup>≈1.298%)</span>
+    <span class="ln b3">(偏乐观：<span class="lat">CI</span>下界 0.880 &lt; 0.90，不达标)</span>
+  </span></div>
+
+  <div class="node blue r2d1" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false">
+    <span class="ttl">概率二分设定</span>
+    <span class="ln b2">(决策变量：整数<span class="lat">N</span>，<i class="phi">φ</i>=<span class="lat">N</span>·<span class="lat">V</span><sub>A</sub>/<span class="lat">V</span><sub>C</sub>)</span>
+    <span class="ln b3">(初始区间 [0, 1414])</span>
+  </span></div>
+
+  <div class="node blue r2d2" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false">
+    <span class="ttl">二分搜索循环</span>
+    <span class="ln b2">(取中点 <span class="lat">N</span><sub>mid</sub> → <span class="lat">M=3000 MC</span>模拟)</span>
+    <span class="ln b3">(得 \(\hat{P}\) 及 <span class="lat">Wilson</span> 95% <span class="lat">CI</span>)</span>
+  </span></div>
+
+  <div class="node blue r2d3" data-slot="s12" data-edit="card"><span class="slot" spellcheck="false">
+    <span class="ttl"><span class="lat">CI</span>决策规则与结果</span>
+    <span class="ln b2">(判据：<span class="lat">CI</span>下界 ≥ 0.90 判可行)</span>
+    <span class="ln b3">(结果：<i class="phi">φ</i><sup class="star">*</sup>≈1.376%，<span class="lat">N=973</span>，保守解)</span>
+  </span></div>
+
+  <!-- row 3 : purple -->
+  <div class="node purple lbl lab3" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false">
+    <span class="ln">细化</span>
+    <span class="ln">定稿与</span>
+    <span class="ln">终验</span>
+  </span></div>
+
+  <div class="node purple r3c1" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false">
+    <span class="ttl">双方法互证与细化扫描</span>
+    <span class="ln b2">(在互证区间 <i class="phi">φ</i>≈1.25%~1.43%)</span>
+    <span class="ln b3">(取约9个整数<span class="lat">N</span>层面点扫描，每点<span class="lat">M=3000</span>)</span>
+  </span></div>
+
+  <div class="node purple r3c2" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false">
+    <span class="ttl">定稿筛选</span>
+    <span class="ln b2">(按“<span class="lat">CI</span>下界≥0.90”取最小可行<span class="lat">N</span>)</span>
+    <span class="ln b3">(<span class="lat">N=961</span>, <i class="phi">φ</i><sup class="star">*</sup>=1.359% → 定稿 1.36%)</span>
+  </span></div>
+
+  <div class="node purple r3c3" data-slot="s16" data-edit="card"><span class="slot" spellcheck="false">
+    <span class="ttl">合并终验</span>
+    <span class="ln b2">(3个随机种子 × <span class="lat">M=3000</span> 合并)</span>
+    <span class="ln b3">(\(\bar{P}\)=0.911, 95% <span class="lat">CI</span>=[0.905, 0.917])</span>
+    <span class="ln b4">(<span class="lat">CI</span>下界 0.905 &gt; 0.90，通过)</span>
+  </span></div>
+
+  <!-- final output -->
+  <div class="out-box" data-slot="s17"><span class="slot" spellcheck="false">最终输出：<i class="phi">φ</i><sup class="star">*</sup> = 1.36%</span></div>
+
+  <!-- SVG arrow layer -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 975 976" xmlns="http://www.w3.org/2000/svg">
+    <g stroke="var(--c1, #334A70)" stroke-width="2.8" fill="none" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- row1 horizontal arrows -->
+      <line x1="383" y1="167.5" x2="397" y2="167.5"/>
+      <line x1="665" y1="167.5" x2="680" y2="167.5"/>
+      <!-- row2a horizontal arrows -->
+      <line x1="383" y1="395.5" x2="397" y2="395.5"/>
+      <line x1="665" y1="395" x2="680" y2="395"/>
+      <!-- e1 : row1 -> row2a -->
+      <path d="M537.5 245 V313"/>
+      <path d="M819.5 245 V285 H254.5 V313"/>
+      <!-- e2 : row2a -> row2b -->
+      <path d="M819.5 464 V488 H254.5 V508"/>
+      <path d="M537.5 488 V507"/>
+      <!-- e3 : row2b -> row3 -->
+      <path d="M537.5 658 V719"/>
+      <path d="M819.5 658 V719"/>
+      <path d="M537.5 695 H254.5 V719"/>
+      <!-- out connectors -->
+      <path d="M537.5 868 V884"/>
+      <path d="M819.5 868 V920 H652"/>
+    </g>
+    <g fill="var(--c1, #334A70)">
+      <!-- row1 horizontal heads -->
+      <polygon points="395,160.5 409,167.5 395,174.5"/>
+      <polygon points="677,160.5 691,167.5 677,174.5"/>
+      <!-- row2a heads -->
+      <polygon points="395,388.5 409,395.5 395,402.5"/>
+      <polygon points="677,388 691,395 677,402"/>
+      <!-- e1 heads (into row2a top y=325) -->
+      <polygon points="531,312.5 544,312.5 537.5,325.5"/>
+      <polygon points="248.5,312.5 261.5,312.5 255,325.5"/>
+      <!-- e2 heads (into row2b top y=520) -->
+      <polygon points="531,507.5 544,507.5 537.5,520.5"/>
+      <polygon points="248.5,508.5 261.5,508.5 255,521"/>
+      <!-- e3 heads (into row3 top y=732) -->
+      <polygon points="531,719.5 544,719.5 537.5,732.5"/>
+      <polygon points="248.5,719.5 261.5,719.5 255,732.5"/>
+      <polygon points="813,719.5 826,719.5 819.5,732.5"/>
+      <!-- out head (into output box top y=897) -->
+      <polygon points="531,884.5 544,884.5 537.5,897"/>
+      <!-- out left head (into output box right x=640) -->
+      <polygon points="652,913 639,920 652,927"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

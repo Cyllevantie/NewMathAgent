@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>遗传算法八步流程</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 920px;
+    height: 498px;
+    display: grid;
+    grid-template-columns: 300px 86px 128px 86px 320px;
+    grid-template-rows: 82px 28px 71px 29px 65px 29px 69px 29px 96px;
+    background: var(--canvas-bg, #ffffff);
+    position: relative;
+    font-family: "SimSun", "STSong", "Songti SC", serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig > * { position: relative; z-index: 1; }
+  .wires { position: absolute; left: 0; top: 0; width: 920px; height: 498px; z-index: 0; pointer-events: none; }
+
+  /* ---------- left text column: x 0..300, y 0..498 ---------- */
+  .col-left {
+    grid-area: 1 / 1 / 10 / 2;
+    width: 300px; height: 498px;
+    padding-right: 11px; box-sizing: border-box;
+    display: grid;
+    grid-template-columns: 279px;
+    grid-template-rows: 54px 24px 5px 26px 26px 23px 24px 6px 26px 26px 20px 24px 8px 26px 26px 18px 24px 17px 26px 26px 26px 17px;
+  }
+  .col-right {
+    grid-area: 1 / 5 / 10 / 6;
+    width: 320px; height: 498px;
+    padding-left: 23px; box-sizing: border-box;
+    display: grid;
+    grid-template-columns: 297px;
+    grid-template-rows: 54px 24px 5px 26px 26px 26px 20px 7px 26px 26px 18px 24px 10px 26px 26px 19px 24px 12px 26px 26px 23px 24px;
+  }
+  .step {
+    display: grid;
+    grid-template-columns: 1fr;
+    justify-items: end;
+    align-content: start;
+  }
+  .col-right .step { justify-items: start; }
+  .step h3 {
+    margin: 0;
+    font-family: "SimSun", "STSong", "Songti SC", serif;
+    font-size: 25.2px;
+    line-height: 24px;
+    height: 24px;
+    font-weight: 700;
+    color: var(--c1-ink, #292754);
+    white-space: nowrap;
+    letter-spacing: 0;
+    filter: blur(0.8px);
+  }
+  .step h3 .slot { display: inline-block; }
+  .step p {
+    margin: 0;
+    font-family: "SimSun", "STSong", "Songti SC", serif;
+    font-size: 16.4px;
+    letter-spacing: 0.6px;
+    justify-self: stretch;
+    line-height: 26px;
+    color: var(--ink-muted, #64748b);
+    -webkit-text-stroke: 0.12px var(--ink-muted, #64748b);
+    filter: blur(0.8px);
+    white-space: nowrap;
+  }
+  .col-left .step p { text-align: right; }
+  .col-right .step p { text-align: left; }
+  .step p .ln { display: block; height: 26px; }
+
+  .l-b1 { grid-row: 2 / 6;  grid-template-rows: 24px 5px 26px 26px; }
+  .l-b2 { grid-row: 7 / 11; grid-template-rows: 24px 6px 26px 26px; }
+  .l-b3 { grid-row: 12 / 16; grid-template-rows: 24px 8px 26px 26px; }
+  .l-b4 { grid-row: 17 / 22; grid-template-rows: 24px 17px 26px 26px 26px; }
+  .l-b1 h3, .l-b2 h3, .l-b3 h3, .l-b4 h3 { grid-row: 1; }
+  .l-b1 h3 { transform: translateY(2.0px); }
+  .l-b2 h3 { transform: translateY(1.2px); }
+  .l-b3 h3 { transform: translateY(1.1px); }
+  .l-b4 h3 { transform: translate(-1px, 2.5px); }
+  .l-b1 p, .l-b2 p, .l-b3 p, .l-b4 p { grid-row: 3 / 7; }
+  .step p .slot { display: inline-block; transform: translateY(0.5px); }
+  .col-left .step p .slot { transform: translate(4px, -0.3px); }
+  .l-b1 p .slot { transform: translate(4px, 2.0px); }
+  .r-b8 p .slot { transform: translateY(1.4px); }
+  .r-b5 p .slot { transform: translateY(1.15px); }
+  .r-b7 p .slot, .r-b6 p .slot { transform: translateY(-0.5px); }
+  .l-b4 p { grid-row: 3 / 6; }
+
+  .r-b8 { grid-row: 2 / 7;  grid-template-rows: 24px 5px 26px 26px 26px; }
+  .r-b7 { grid-row: 7 / 12; grid-template-rows: 24px 7px 26px 26px; margin-top: -3px; }
+  .r-b6 { grid-row: 12 / 16; grid-template-rows: 24px 10px 26px 26px; }
+  .r-b5 { grid-row: 17 / 21; grid-template-rows: 24px 12px 26px 26px; }
+  .r-b8 h3, .r-b7 h3, .r-b6 h3, .r-b5 h3 { grid-row: 1; }
+  .r-b8 h3 { transform: translate(-1px, 2.0px); }
+  .r-b7 h3 { transform: translate(-1px, 0.7px); }
+  .r-b6 h3 { transform: translate(-0.5px, 1.6px); }
+  .r-b5 h3 { transform: translate(-1px, 1.6px); }
+  .r-b8 p, .r-b7 p, .r-b6 p, .r-b5 p { grid-row: 3 / 6; }
+
+  /* ---------- blue arrow tags ---------- */
+  .tag {
+    position: relative;
+    align-self: start;
+    justify-self: start;
+    display: flex; align-items: center; justify-content: center;
+    box-sizing: border-box;
+    filter: blur(0.95px);
+  }
+  .tag svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+  .tag .slot {
+    position: relative; z-index: 1;
+    font-family: "Arial", "Helvetica", "Microsoft YaHei", sans-serif;
+    font-size: 20px; font-weight: 500;
+    color: #ffffff;
+    line-height: 1;
+    transform: translateY(1px);
+  }
+  .tag-l { width: 76.5px; height: 28px; margin-left: 5px; }
+  .tag-r { width: 76.5px; height: 28px; margin-left: 6px; }
+  .t1 { grid-area: 2 / 2 / 3 / 3; }
+  .t2 { grid-area: 4 / 2 / 5 / 3; }
+  .t3 { grid-area: 6 / 2 / 7 / 3; }
+  .t4 { grid-area: 8 / 2 / 9 / 3; }
+  .t8 { grid-area: 2 / 4 / 3 / 5; }
+  .t7 { grid-area: 4 / 4 / 5 / 5; margin-top: 1px; }
+  .t6 { grid-area: 6 / 4 / 7 / 5; margin-top: 3px; }
+  .t5 { grid-area: 8 / 4 / 9 / 5; margin-top: 1px; }
+
+  /* semantic palette bindings */
+  .l-b1 h3 { color: var(--c1-ink, #292754); }
+.l-b2 h3 { color: var(--c2-ink, #1f4e5f); }
+.l-b3 h3 { color: var(--c3-ink, #5a3a1e); }
+.l-b4 h3 { color: var(--c4-ink, #3d2a5c); }
+.r-b8 h3 { color: var(--c4-ink, #3d2a5c); }
+.r-b7 h3 { color: var(--c3-ink, #5a3a1e); }
+.r-b6 h3 { color: var(--c2-ink, #1f4e5f); }
+.r-b5 h3 { color: var(--c1-ink, #292754); }
+.l-b1 p { color: var(--c1-ink, #292754); -webkit-text-stroke-color: var(--c1-ink, #292754); }
+.l-b2 p { color: var(--c2-ink, #1f4e5f); -webkit-text-stroke-color: var(--c2-ink, #1f4e5f); }
+.l-b3 p { color: var(--c3-ink, #5a3a1e); -webkit-text-stroke-color: var(--c3-ink, #5a3a1e); }
+.l-b4 p { color: var(--c4-ink, #3d2a5c); -webkit-text-stroke-color: var(--c4-ink, #3d2a5c); }
+.r-b8 p { color: var(--c4-ink, #3d2a5c); -webkit-text-stroke-color: var(--c4-ink, #3d2a5c); }
+.r-b7 p { color: var(--c3-ink, #5a3a1e); -webkit-text-stroke-color: var(--c3-ink, #5a3a1e); }
+.r-b6 p { color: var(--c2-ink, #1f4e5f); -webkit-text-stroke-color: var(--c2-ink, #1f4e5f); }
+.r-b5 p { color: var(--c1-ink, #292754); -webkit-text-stroke-color: var(--c1-ink, #292754); }
+.t1 .slot { color: #ffffff; }
+.t2 .slot { color: #ffffff; }
+.t3 .slot { color: #ffffff; }
+.t4 .slot { color: #ffffff; }
+.t8 .slot { color: #ffffff; }
+.t7 .slot { color: #ffffff; }
+.t6 .slot { color: #ffffff; }
+.t5 .slot { color: #ffffff; }
+.t1 svg polygon { fill: var(--c1, #303096); stroke: var(--c1, #2A2781); }
+.t2 svg polygon { fill: var(--c2, #1f4e5f); stroke: var(--c2, #1f4e5f); }
+.t3 svg polygon { fill: var(--c3, #5a3a1e); stroke: var(--c3, #5a3a1e); }
+.t4 svg polygon { fill: var(--c4, #3d2a5c); stroke: var(--c4, #3d2a5c); }
+.t8 svg polygon { fill: var(--c4, #3d2a5c); stroke: var(--c4, #3d2a5c); }
+.t7 svg polygon { fill: var(--c3, #5a3a1e); stroke: var(--c3, #5a3a1e); }
+.t6 svg polygon { fill: var(--c2, #1f4e5f); stroke: var(--c2, #1f4e5f); }
+.t5 svg polygon { fill: var(--c1, #303096); stroke: var(--c1, #2A2781); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00036" data-source-fig="fig_00036" data-width="920" data-height="498" data-category="flowchart">
+
+  <!-- left text column -->
+  <div class="col-left">
+    <div class="step l-b1" data-edit="card">
+      <h3 data-slot="s01"><span class="slot" spellcheck="false">初始化种群</span></h3>
+      <p data-slot="s02"><span class="slot" spellcheck="false"><span class="ln">随机生成一定数量的个体（解）</span><span class="ln">来构成初始种群。</span></span></p>
+    </div>
+    <div class="step l-b2" data-edit="card">
+      <h3 data-slot="s03"><span class="slot" spellcheck="false">评估种群</span></h3>
+      <p data-slot="s04"><span class="slot" spellcheck="false"><span class="ln">使用适应度函数评估种群中每个个体</span><span class="ln">的适应度（即解的质量）。</span></span></p>
+    </div>
+    <div class="step l-b3" data-edit="card">
+      <h3 data-slot="s05"><span class="slot" spellcheck="false">选择操作</span></h3>
+      <p data-slot="s06"><span class="slot" spellcheck="false"><span class="ln">根据个体的适应度进行选择，以决定</span><span class="ln">哪些个体将被用于繁殖下一代。</span></span></p>
+    </div>
+    <div class="step l-b4" data-edit="card">
+      <h3 data-slot="s07"><span class="slot" spellcheck="false">交叉操作</span></h3>
+      <p data-slot="s08"><span class="slot" spellcheck="false"><span class="ln">将选中的个体配对，并按照一定的</span><span class="ln">交叉概率交换它们的染色体部分，</span><span class="ln">以生成新的后代个体。</span></span></p>
+    </div>
+  </div>
+
+  <!-- right text column -->
+  <div class="col-right">
+    <div class="step r-b8" data-edit="card">
+      <h3 data-slot="s09"><span class="slot" spellcheck="false">变异操作</span></h3>
+      <p data-slot="s10"><span class="slot" spellcheck="false"><span class="ln">对新产生的后代个体的染色体进</span><span class="ln">行随机变化，以引入新的遗传多</span><span class="ln">样性。</span></span></p>
+    </div>
+    <div class="step r-b7" data-edit="card">
+      <h3 data-slot="s11"><span class="slot" spellcheck="false">生成新种群</span></h3>
+      <p data-slot="s12"><span class="slot" spellcheck="false"><span class="ln">使用经过选择、交叉和变异操作产生的</span><span class="ln">新个体替换当前种群，形成新一代种群</span></span></p>
+    </div>
+    <div class="step r-b6" data-edit="card">
+      <h3 data-slot="s13"><span class="slot" spellcheck="false">终止条件检查</span></h3>
+      <p data-slot="s14"><span class="slot" spellcheck="false"><span class="ln">检查是否满足终止条件，如达到预设</span><span class="ln">的迭代次数、适应度达到某个阈值等。</span></span></p>
+    </div>
+    <div class="step r-b5" data-edit="card">
+      <h3 data-slot="s15"><span class="slot" spellcheck="false">输出结果</span></h3>
+      <p data-slot="s16"><span class="slot" spellcheck="false"><span class="ln">当算法终止时，输出最优解（即适</span><span class="ln">应度最高的个体）作为问题的解。</span></span></p>
+    </div>
+  </div>
+
+  <!-- blue arrow tags -->
+  <div class="tag tag-l t1" data-slot="s17"><svg data-edit="illustration" viewBox="0 0 76.5 28" xmlns="http://www.w3.org/2000/svg"><polygon points="0.9,0.9 63.4,0.9 76.8,14 63.4,27.05 0.9,27.05" fill="var(--c1, #303096)" stroke="var(--c1, #2A2781)" stroke-width="2.2" stroke-linejoin="round"/></svg><span class="slot" spellcheck="false">1</span></div>
+  <div class="tag tag-l t2" data-slot="s18"><svg data-edit="illustration" viewBox="0 0 76.5 28" xmlns="http://www.w3.org/2000/svg"><polygon points="0.9,0.9 63.4,0.9 76.8,14 63.4,27.05 0.9,27.05" fill="var(--c1, #303096)" stroke="var(--c1, #2A2781)" stroke-width="2.2" stroke-linejoin="round"/></svg><span class="slot" spellcheck="false">2</span></div>
+  <div class="tag tag-l t3" data-slot="s19"><svg data-edit="illustration" viewBox="0 0 76.5 28" xmlns="http://www.w3.org/2000/svg"><polygon points="0.9,0.9 63.4,0.9 76.8,14 63.4,27.05 0.9,27.05" fill="var(--c1, #303096)" stroke="var(--c1, #2A2781)" stroke-width="2.2" stroke-linejoin="round"/></svg><span class="slot" spellcheck="false">3</span></div>
+  <div class="tag tag-l t4" data-slot="s20"><svg data-edit="illustration" viewBox="0 0 76.5 28" xmlns="http://www.w3.org/2000/svg"><polygon points="0.9,0.9 63.4,0.9 76.8,14 63.4,27.05 0.9,27.05" fill="var(--c1, #303096)" stroke="var(--c1, #2A2781)" stroke-width="2.2" stroke-linejoin="round"/></svg><span class="slot" spellcheck="false">4</span></div>
+  <div class="tag tag-r t8" data-slot="s21"><svg data-edit="illustration" viewBox="0 0 76.5 28" xmlns="http://www.w3.org/2000/svg"><polygon points="0.8,14 13.2,0.9 76.3,0.9 76.3,27.05 13.2,27.05" fill="var(--c1, #303096)" stroke="var(--c1, #2A2781)" stroke-width="2.2" stroke-linejoin="round"/></svg><span class="slot" spellcheck="false">8</span></div>
+  <div class="tag tag-r t7" data-slot="s22"><svg data-edit="illustration" viewBox="0 0 76.5 28" xmlns="http://www.w3.org/2000/svg"><polygon points="0.8,14 13.2,0.9 76.3,0.9 76.3,27.05 13.2,27.05" fill="var(--c1, #303096)" stroke="var(--c1, #2A2781)" stroke-width="2.2" stroke-linejoin="round"/></svg><span class="slot" spellcheck="false">7</span></div>
+  <div class="tag tag-r t6" data-slot="s23"><svg data-edit="illustration" viewBox="0 0 76.5 28" xmlns="http://www.w3.org/2000/svg"><polygon points="0.8,14 13.2,0.9 76.3,0.9 76.3,27.05 13.2,27.05" fill="var(--c1, #303096)" stroke="var(--c1, #2A2781)" stroke-width="2.2" stroke-linejoin="round"/></svg><span class="slot" spellcheck="false">6</span></div>
+  <div class="tag tag-r t5" data-slot="s24"><svg data-edit="illustration" viewBox="0 0 76.5 28" xmlns="http://www.w3.org/2000/svg"><polygon points="0.8,14 13.2,0.9 76.3,0.9 76.3,27.05 13.2,27.05" fill="var(--c1, #303096)" stroke="var(--c1, #2A2781)" stroke-width="2.2" stroke-linejoin="round"/></svg><span class="slot" spellcheck="false">5</span></div>
+
+  <!-- SVG wire layer: tracks, circles, arrows, bottom U-turn -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 920 498" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="softLine" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="0.8"/></filter>
+      <filter id="softCircle" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.0"/></filter>
+      <filter id="softArrow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="0.65"/></filter>
+    </defs>
+    <!-- track lines (original has small gaps below arrowheads) -->
+    <g fill="none" stroke="var(--c1, #303096)" stroke-width="3.5" stroke-linecap="butt" filter="url(#softLine)">
+      <path d="M403 12.5 V64.5"/>
+      <path d="M403 72.5 V428"/>
+      <path d="M498 24 V413.5"/>
+      <!-- bottom U-turn: circular arc centered (449.9, 437) r 46.55 -->
+      <path d="M403.4 434.5 A 46.55 46.55 0 0 0 496.4 434.5"/>
+    </g>
+
+    <!-- arrowheads -->
+    <g fill="var(--c1, #303096)" stroke="none" filter="url(#softArrow)">
+      <!-- left track: down arrow near top -->
+      <polygon points="403,65 396,53.2 410,53.2"/>
+      <!-- right track: up arrow at top -->
+      <polygon points="498,11 490.9,24.3 505.1,24.3"/>
+      <!-- left track: down arrow into bottom U -->
+      <polygon points="403,427.5 395.9,414.2 410.1,414.2"/>
+      <!-- right track: up arrow out of bottom U -->
+      <polygon points="498,420.8 490.9,434 505.1,434"/>
+    </g>
+
+    <!-- circle nodes -->
+    <g filter="url(#softCircle)">
+      <g fill="var(--c1-tint, #e6e6f5)" stroke="var(--c1, #303096)" stroke-width="5.1">
+        <circle cx="403.15" cy="95.2" r="6.6"/>
+        <circle cx="403.15" cy="194.3" r="6.6"/>
+        <circle cx="403.15" cy="289.7" r="6.6"/>
+        <circle cx="403.15" cy="386.3" r="6.6"/>
+        <circle cx="497.95" cy="95.2" r="6.6"/>
+        <circle cx="497.95" cy="194.3" r="6.6"/>
+        <circle cx="497.95" cy="289.7" r="6.6"/>
+        <circle cx="497.95" cy="386.3" r="6.6"/>
+      </g>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

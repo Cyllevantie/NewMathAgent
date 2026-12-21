@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>CBAM 模块结构图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    position: relative;
+    width: 1291px;
+    height: 455px;
+    display: grid;
+    /* 列边界：0 10 149 197 280 482 665 899 1096 1228 1279 1291 */
+    grid-template-columns: 10px 139px 48px 83px 202px 183px 234px 197px 132px 51px 12px;
+    /* 行边界：0 10 16 182 199 212 218 245 291 339 371 386 400 455 */
+    grid-template-rows: 10px 6px 166px 17px 13px 6px 27px 46px 48px 32px 15px 14px 55px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "DengXian", "SimHei", sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---- 两个注意力模块框（CSS Grid 节点） ---- */
+  .module {
+    box-sizing: border-box;
+    background: var(--c2-soft, #f3f7fb);
+    border: 2.9px solid var(--c2, #2f6f9f);
+    border-radius: 27px;
+    position: relative;
+  }
+  .box-chan { grid-area: 2 / 5 / 7 / 6; }     /* 280..482 × 10..218 */
+  .box-spat { grid-area: 3 / 7 / 6 / 8; margin: -1px -1px 0 -1px; }  /* 664..900 × 15..212 */
+
+  .g-chan {
+    display: grid;
+    width: 100%; height: 100%;
+    grid-template-columns: 1fr;
+    grid-template-rows: 35px 30px 12px 30px 1fr;
+  }
+  .g-chan .t1 { grid-row: 2 / 3; }
+  .g-chan .t2 { grid-row: 4 / 5; }
+  .g-spat {
+    display: grid;
+    width: 100%; height: 100%;
+    grid-template-columns: 2px 146px 1fr;
+    grid-template-rows: 68px 30px 7px 30px 1fr;
+  }
+  .g-spat .t1 { grid-row: 2 / 3; grid-column: 2 / 3; }
+  .g-spat .t2 { grid-row: 4 / 5; grid-column: 2 / 3; }
+  .module .txt {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 29.6px;
+    line-height: 30px;
+    font-weight: 400;
+    white-space: nowrap;
+    letter-spacing: 0.2px;
+  }
+  .box-chan .txt { transform: translateX(1px); }
+  .box-spat .txt { transform: translate(2.5px, 1px); }
+  .module .txt .slot { display: block; }
+
+  /* 模块内小插图（灰条 / 蓝板），SVG 坐标 = 节点内部像素（含边框原点） */
+  .illus {
+    position: absolute; left: -2.6px; top: -2.6px;
+    width: 202px; height: 208px;
+    pointer-events: none;
+  }
+  .box-spat .illus { left: -1.6px; top: -1.6px; width: 234px; height: 196px; }
+
+  /* ---- 3D 立方体（grid 单元内嵌 SVG，overflow 外扩） ---- */
+  .cube { overflow: visible; position: relative; }
+  .cube-in  { grid-area: 5 / 2 / 12 / 4; }    /* 10..197 × 199..386 */
+  .cube-out { grid-area: 4 / 9 / 11 / 11; }   /* 1096..1279 × 182..371 */
+  .cube svg { position: absolute; left: 0; top: 0; overflow: visible; }
+
+  /* ---- 底部特征图标签 ---- */
+  .label {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 29.6px;
+    line-height: 1;
+    font-weight: 400;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+  }
+  .label-in  { grid-area: 13 / 1 / 14 / 4; transform: translate(4px, 0px); }
+  .label-out { grid-area: 13 / 9 / 14 / 12; transform: translate(-19px, -13px); }
+
+  /* ---- 全画布 SVG 线层 ---- */
+  .wires {
+    position: absolute; left: 0; top: 0;
+    width: 1291px; height: 455px;
+    pointer-events: none;
+  }
+
+  /* semantic palette bindings */
+  .box-chan { background: var(--c2-soft, #f3f7fb); border-color: var(--c2, #2f6f9f); }
+.box-chan .txt { color: var(--c2-ink, #1f4e73); }
+.box-spat { background: var(--c3-soft, #f7f4fb); border-color: var(--c3, #7a5aa6); }
+.box-spat .txt { color: var(--c3-ink, #4f3575); }
+.label-in { color: var(--c1-ink, #1f5f66); }
+.label-out { color: var(--c4-ink, #7a4a1f); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00199" data-source-fig="fig_00199" data-width="1291" data-height="455" data-category="flowchart">
+
+  <!-- 输入特征图立方体：bbox x 10..197, y 199..386 -->
+  <div class="cube cube-in" aria-hidden="true">
+    <svg data-edit="illustration" width="187" height="187" viewBox="0 0 187 187" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="2,47 47,1 184,1 139,47" fill="var(--c1, #9ECCCF)"/>
+      <rect x="2" y="47" width="137" height="138" fill="var(--c1-tint, #B0E3E6)"/>
+      <polygon points="139,47 184,1 184,141 139,185" fill="var(--c1-tint, #A7D7DA)"/>
+      <g fill="none" stroke="var(--c1, #1E858C)" stroke-width="2.6" stroke-linejoin="round">
+        <rect x="2" y="47" width="137" height="138"/>
+        <polygon points="2,47 47,1 184,1 139,47"/>
+        <polyline points="139,47 184,1 184,141 139,185"/>
+      </g>
+    </svg>
+  </div>
+
+  <!-- 通道注意力模块：x 280..482, y 10..218 -->
+  <div class="module box-chan" data-slot="m01">
+    <div class="g-chan">
+      <div class="txt t1" data-slot="s01"><span class="slot" spellcheck="false">通道注意力</span></div>
+      <div class="txt t2" data-slot="s02"><span class="slot" spellcheck="false">模块</span></div>
+    </div>
+    <svg data-edit="illustration" class="illus" viewBox="0 0 202 208" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="gbar-front" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="var(--c2, #2f6f9f)"/>
+          <stop offset="0.35" stop-color="var(--c2-tint, #dbe8f3)"/>
+          <stop offset="0.7" stop-color="var(--c2-tint, #e6eff7)"/>
+          <stop offset="1" stop-color="var(--c2-soft, #f3f7fb)"/>
+        </linearGradient>
+        <linearGradient id="gbar-top" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="var(--c2, #2f6f9f)"/>
+          <stop offset="1" stop-color="var(--c2-tint, #dbe8f3)"/>
+        </linearGradient>
+      </defs>
+      <g stroke="var(--c2, #2f6f9f)" stroke-width="2.8" stroke-linejoin="round">
+        <polygon points="16.3,151.4 30.3,137.6 188.9,137.6 174.9,151.4" fill="url(#gbar-top)"/>
+        <polygon points="174.9,151.4 188.9,137.6 188.9,170.4 174.9,184.2" fill="var(--c2-tint, #dbe8f3)"/>
+        <rect x="16.3" y="151.4" width="158.6" height="32.8" fill="url(#gbar-front)"/>
+      </g>
+    </svg>
+  </div>
+
+  <!-- 空间注意力模块：x 664..900, y 15..212 -->
+  <div class="module box-spat" data-slot="m02">
+    <div class="g-spat">
+      <div class="txt t1" data-slot="s03"><span class="slot" spellcheck="false">空间注意力</span></div>
+      <div class="txt t2" data-slot="s04"><span class="slot" spellcheck="false">模块</span></div>
+    </div>
+    <svg data-edit="illustration" class="illus" viewBox="0 0 234 196" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="gslab-main" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="var(--c1, #8EAFDD)"/>
+          <stop offset="0.5" stop-color="var(--c1-tint, #ADC4E4)"/>
+          <stop offset="1" stop-color="var(--c1-soft, #CBD9EE)"/>
+        </linearGradient>
+        <linearGradient id="gslab-top" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="var(--c1, #86A5D0)"/>
+          <stop offset="1" stop-color="var(--c1-tint, #BCCDE5)"/>
+        </linearGradient>
+        <linearGradient id="gslab-side" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="var(--c1, #85ABE2)"/>
+          <stop offset="1" stop-color="var(--c1-tint, #8EB2E5)"/>
+        </linearGradient>
+      </defs>
+      <g stroke="var(--c1, #7393C1)" stroke-width="2.4" stroke-linejoin="round">
+        <!-- 顶面 -->
+        <polygon points="164.8,60.1 210,15.6 223,15.1 178,60.4" fill="url(#gslab-top)"/>
+        <!-- 左侧薄面 -->
+        <polygon points="164.8,60.1 177.8,60.4 177.8,185.1 164.8,185.1" fill="url(#gslab-side)"/>
+        <!-- 主面 -->
+        <polygon points="178,60.4 222.5,15.8 223,138.6 177.5,185.1" fill="url(#gslab-main)"/>
+      </g>
+    </svg>
+  </div>
+
+  <!-- 输出特征图立方体：bbox x 1096..1279, y 182..371 -->
+  <div class="cube cube-out" aria-hidden="true">
+    <svg data-edit="illustration" width="183" height="189" viewBox="0 0 183 189" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="gy-front" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="var(--c2, #FFD868)"/>
+          <stop offset="0.5" stop-color="var(--c2-tint, #FFE189)"/>
+          <stop offset="1" stop-color="var(--c2-tint, #FFEBAB)"/>
+        </linearGradient>
+        <linearGradient id="gy-top" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="var(--c2, #E2C46E)"/>
+          <stop offset="0.5" stop-color="var(--c2, #E5CA7C)"/>
+          <stop offset="1" stop-color="var(--c2-tint, #E7D6A8)"/>
+        </linearGradient>
+        <linearGradient id="gy-right" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="var(--c2-tint, #F2E0AD)"/>
+          <stop offset="1" stop-color="var(--c2-tint, #F3E5C0)"/>
+        </linearGradient>
+      </defs>
+      <polygon points="0,48 45,2 183,2 138,48" fill="url(#gy-top)"/>
+      <rect x="0" y="48" width="138" height="138" fill="url(#gy-front)"/>
+      <polygon points="138,48 183,2 183,140 138,186" fill="url(#gy-right)"/>
+      <g fill="none" stroke="var(--c2, #C9A84A)" stroke-width="2.6" stroke-linejoin="round">
+        <rect x="0" y="48" width="138" height="138"/>
+        <polygon points="0,48 45,2 183,2 138,48"/>
+        <polyline points="138,48 183,2 183,140 138,186"/>
+      </g>
+    </svg>
+  </div>
+
+  <!-- 底部标签 -->
+  <div class="label label-in" data-slot="s05"><span class="slot" spellcheck="false">输入特征图</span></div>
+  <div class="label label-out" data-slot="s06"><span class="slot" spellcheck="false">输出特征图</span></div>
+
+  <!-- 全画布 SVG 线层：连线 / 曲线箭头 / ⊗ -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1291 455" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none" stroke="var(--c1, #1E858C)" stroke-width="2.6" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- 主干水平线 -->
+      <line x1="194" y1="292" x2="538" y2="292"/>
+      <line x1="622" y1="292" x2="947" y2="292"/>
+      <line x1="1034" y1="292" x2="1086" y2="292"/>
+      <!-- 四个曲线箭头 -->
+      <path d="M197 257 C214 253 236 245 247 230 C256 216 252 200 242 188 C230 174 222 164 228 148 C234 134 252 124 266 117"/>
+      <path d="M486 127 C515 127 540 130 549 146 C556 160 548 176 541 190 C535 202 536 216 545 228 C549 233 553 235 555 237"/>
+      <path d="M603 252 C625 247 640 237 636 222 C633 210 618 200 610 188 C602 174 603 160 612 150 C622 140 634 137 646 137"/>
+      <path d="M904 124 C930 124 956 126 963 140 C969 152 958 170 955 185 C952 200 953 216 962 228 C965 232 968 234 970 236"/>
+      <!-- ⊗ 两个圆圈 -->
+      <ellipse cx="586.3" cy="292" rx="35.2" ry="36.3" fill="var(--c2-tint, #dbe8f3)" stroke="var(--c2, #2f6f9f)" stroke-width="3.3"/>
+      <line x1="561" y1="266.1" x2="611.6" y2="317.9" stroke-width="2.8"/>
+      <line x1="611.6" y1="266.1" x2="561" y2="317.9" stroke-width="2.8"/>
+      <ellipse cx="997" cy="292" rx="35.2" ry="36.3" fill="var(--c3-tint, #e8e0f3)" stroke="var(--c3, #7a5aa6)" stroke-width="3.3"/>
+      <line x1="971.7" y1="266.1" x2="1022.3" y2="317.9" stroke-width="2.8"/>
+      <line x1="1022.3" y1="266.1" x2="971.7" y2="317.9" stroke-width="2.8"/>
+    </g>
+    <!-- 箭头（stealth 形，按原图位置/朝向） -->
+    <g fill="var(--c1, #1E858C)" stroke="var(--c1, #1E858C)" stroke-width="1.2" stroke-linejoin="miter">
+      <polygon points="552,292 530,282 537,292 530,301"/>
+      <polygon points="962,292 940,282 947,292 940,301"/>
+      <polygon points="1097,292 1080,282 1086,292 1080,301"/>
+      <polygon points="281,114.5 258,110.5 267,117.5 264.5,130.5"/>
+      <polygon points="566,247 557,226 555,237 541,244"/>
+      <polygon points="660,136 638,128 646,138 641.5,148"/>
+      <polygon points="982,245.5 973,226 969,236.5 960,240"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

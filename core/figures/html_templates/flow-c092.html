@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>机理-数据混合模型流程图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 943px;
+    height: 606px;
+    display: grid;
+    grid-template-columns: 207px 462px 274px;
+    grid-template-rows: 11px 42px 14px 178px 17px 126px 4px 42px 12px 120px 40px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Noto Sans SC", "Microsoft YaHei", "SimHei", sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .banner {
+    grid-column: 2 / 3;
+    grid-row: 2 / 3;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c1, #032463);
+    border-radius: 2px;
+    color: #ffffff;
+    font-size: 27.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    padding-bottom: 3px;
+    padding-right: 3px;
+  }
+  .band { display: grid; grid-column: 1 / 4; }
+
+  /* ---------- row 1 : y 67..245 ---------- */
+  .r1 {
+    grid-row: 4 / 5;
+    grid-template-columns: 24px 112px 13px 240px 39px 49px 33px 141px 38px 204px 50px;
+    grid-template-rows: 1px 1px 73px 1px 26px 2px 72px 2px;
+  }
+  .r1 .lbl { grid-area: 2 / 2 / 9 / 3; }
+  .r1 .g1  { grid-area: 2 / 4 / 5 / 5; }
+  .r1 .g4  { grid-area: 6 / 4 / 8 / 7; }
+  .r1 .g2  { grid-area: 1 / 6 / 4 / 9; }
+  .r1 .g5  { grid-area: 7 / 8 / 9 / 11; }
+  .r1 .g3  { grid-area: 3 / 10 / 5 / 11; }
+
+  /* ---------- row 2 : y 262..388 ---------- */
+  .r2 {
+    grid-row: 6 / 7;
+    grid-template-columns: 23px 113px 13px 273px 35px 204px 44px 172px 66px;
+    grid-template-rows: 11px 12px 4px 74px 4px 19px 2px;
+  }
+  .r2 .lbl { grid-area: 1 / 2 / 8 / 3; }
+  .r2 .b1  { grid-area: 3 / 4 / 6 / 5; }
+  .r2 .b2  { grid-area: 4 / 6 / 5 / 7; }
+  .r2 .b3  { grid-area: 2 / 8 / 7 / 9; }
+
+  /* ---------- formula bar : y 392..434 ---------- */
+  .rform {
+    grid-row: 8 / 9;
+    grid-template-columns: 210px 579px 154px;
+    grid-template-rows: 42px;
+  }
+  .rform .fbar { grid-area: 1 / 2 / 2 / 3; }
+
+  /* ---------- row 3 : y 446..566 ---------- */
+  .r3 {
+    grid-row: 10 / 11;
+    grid-template-columns: 25px 102px 15px 184px 21px 168px 20px 169px 20px 168px 51px;
+    grid-template-rows: 14px 105px 1px;
+  }
+  .r3 .lbl { grid-area: 1 / 2 / 4 / 3; }
+  .r3 .p1  { grid-area: 2 / 4 / 3 / 5; }
+  .r3 .p2  { grid-area: 2 / 6 / 4 / 7; }
+  .r3 .p3  { grid-area: 2 / 8 / 4 / 9; }
+  .r3 .p4  { grid-area: 2 / 10 / 4 / 11; }
+
+  /* ---------- shared styles ---------- */
+  .box {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+    font-weight: 600;
+    background: var(--c1-tint, #E0EDD5);
+    border: 2.1px solid var(--c1, #60794C);
+    border-radius: 6px;
+    padding: 0 2px;
+    white-space: nowrap;
+  }
+  .box .ln { display: block; white-space: nowrap; }
+  .lbl {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+    background: var(--c1-soft, #E0EDD5);
+    border: 2.1px solid var(--c1, #60794C);
+    border-radius: 6px;
+    font-weight: 700;
+    color: var(--c1-ink, #33491F);
+    font-size: 22px;
+    line-height: 34px;
+    white-space: nowrap;
+  }
+  .lbl .ln { display: block; white-space: nowrap; }
+
+  /* green row */
+  .r1 .lbl { justify-content: flex-start; padding-top: 34px; padding-left: 1px; }
+  .r1 .lbl .l1 { font-size: 22px; line-height: 26px; position: relative; left: -1.5px; }
+  .r1 .lbl .l2 { font-size: 19.4px; line-height: 24px; margin-top: 9px; position: relative; left: -7.5px; }
+  .r1 .lbl .l3 { display: flex; align-items: center; justify-content: center; height: 24px; line-height: 24px; margin-top: 9px; position: relative; left: 11.5px; }
+  .r1 .lbl .l3 .arr { font-size: 20px; font-weight: 700; margin-right: 6px; line-height: 1; }
+  .r1 .lbl .l3 .rtd { letter-spacing: 0.8px; }
+  .r1 .lbl .l4 { font-size: 19px; line-height: 20px; margin-top: 4px; color: var(--c1-ink, #121212); position: relative; left: -4.5px; }
+  .r1 .lbl .l5 { font-size: 19px; line-height: 20px; margin-top: 1px; color: var(--c1-ink, #121212); position: relative; left: 1.5px; }
+
+  .g1 { font-size: 18.5px; line-height: 31.5px; }
+  .g1 .l0 { position: relative; left: 4px; }
+  .g1 .math { font-size: 16.8px; position: relative; top: -1.5px; }
+  .g2 { font-size: 18.5px; line-height: 30px; }
+  .g2 .l2 { position: relative; left: 6px; top: -1px; }
+  .g2 .math { font-size: 18.5px; }
+  .g3 { line-height: 28px; }
+  .g3 .l1 { font-size: 18.6px; font-weight: 700; letter-spacing: 0.55px; position: relative; left: -1.5px; top: -1px; }
+  .g3 .l2 { font-size: 18.5px; position: relative; left: -1.5px; }
+  .g4 { line-height: 30px; }
+  .g4 > * { position: relative; top: -3.5px; }
+  .g4 .l1 { font-size: 18.5px; transform: translateX(-2.5px); }
+  .g4 .math { font-size: 19.3px; top: -5.5px; }
+  .g5 { font-size: 18.4px; line-height: 27.5px; }
+
+  /* blue row */
+  .r2 .lbl { background: var(--c2-soft, #DCE7F3); border-color: var(--c2, #446986); color: var(--c2-ink, #0D2252); }
+  .r2 .lbl .slot { position: relative; top: -4px; }
+  .b1, .b2, .b3 { background: var(--c2-tint, #DCE7F3); border-color: var(--c2, #446986); }
+  .fbar { background: var(--c3-soft, #DCE7F3); border-color: var(--c3, #446986); }
+  .b1 { font-size: 18.5px; line-height: 28px; padding-right: 14px; }
+  .b1 > * { position: relative; top: -1.5px; }
+  .b2 { font-size: 19px; line-height: 27.5px; }
+  .b2 > * { position: relative; top: 1.5px; }
+  .b2 .l1 { font-weight: 700; letter-spacing: 0.18px; }
+  .b3 { font-size: 18.5px; line-height: 26px; }
+  .b3 > .slot { position: relative; top: -1.5px; }
+  .b3 .l2 { letter-spacing: 0.31px; }
+  .b3 .l3 { position: relative; left: 2.5px; }
+  .fbar { display: flex; align-items: center; justify-content: center; padding: 0 4px; border: 2.1px solid var(--c3, #446986); border-radius: 6px; white-space: nowrap; }
+  .fbar .math { font-size: 19.8px; position: relative; top: 1px; left: -2px; }
+
+  /* purple row */
+  .r3 .lbl { background: var(--c4-soft, #E6DBEC); border-color: var(--c4, #593A6B); color: var(--c4-ink, #4A2468); line-height: 33.5px; font-size: 21px; }
+  .r3 .lbl .slot { position: relative; top: -1px; }
+  .p1, .p2, .p3, .p4 { background: var(--c4-tint, #E6DBEC); border-color: var(--c4, #593A6B); font-size: 18.5px; }
+  .p1 { line-height: 27.5px; }
+  .p1 > .slot { position: relative; top: -2px; }
+  .p1 .l0 { position: relative; left: -6px; }
+  .p1 .l1 { position: relative; left: 1.5px; letter-spacing: 0.65px; }
+  .p1 .l2 { position: relative; left: -4.5px; letter-spacing: 0.5px; }
+  .p2 { line-height: 28px; }
+  .p2 > .slot { position: relative; top: -3px; }
+  .p3 { line-height: 28.5px; }
+  .p3 > * { position: relative; top: -0.8px; }
+  .p3 .l1 { letter-spacing: 0.78px; left: 1.5px; }
+  .p3 .math { font-size: 17.5px; }
+  .p4 { line-height: 25.3px; font-size: 19.2px; }
+  .p4 > .slot { position: relative; top: 0.5px; }
+  .p4 .l1 { letter-spacing: 0.53px; }
+
+  .fig .katex { font-size: 1em; }
+  .fig .math .katex { font-weight: 400; }
+  .wires { position: absolute; left: 0; top: 0; width: 943px; height: 606px; pointer-events: none; }
+
+  /* semantic palette bindings */
+  .box, .lbl, .fbar { color: var(--ink-primary, #1e293b); }
+  .r1 .box { color: var(--c1-ink, #33491F); }
+  .r2 .box { color: var(--c2-ink, #0D2252); }
+  .r3 .box { color: var(--c4-ink, #4A2468); }
+  .fbar { color: var(--c3-ink, #0D2252); }
+  .r1 .lbl { background: var(--c1-soft, #E0EDD5); border-color: var(--c1, #60794C); color: var(--c1-ink, #33491F); }
+  .r2 .lbl { background: var(--c2-soft, #DCE7F3); border-color: var(--c2, #446986); color: var(--c2-ink, #0D2252); }
+  .r3 .lbl { background: var(--c4-soft, #E6DBEC); border-color: var(--c4, #593A6B); color: var(--c4-ink, #4A2468); }
+  .r1 .box { background: var(--c1-tint, #E0EDD5); border-color: var(--c1, #60794C); }
+  .r2 .box { background: var(--c2-tint, #DCE7F3); border-color: var(--c2, #446986); }
+  .r3 .box { background: var(--c4-tint, #E6DBEC); border-color: var(--c4, #593A6B); }
+  .fbar { background: var(--c3-soft, #DCE7F3); border-color: var(--c3, #446986); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00244" data-source-fig="fig_00244" data-width="943" data-height="606" data-category="flowchart">
+  <div class="banner" data-slot="s01"><span class="slot" spellcheck="false">问题三：机理-数据混合模型流程图</span></div>
+
+  <!-- Row 1 : 物理模型 -->
+  <div class="band r1">
+    <div class="lbl" data-slot="s02"><span class="slot" spellcheck="false"><span class="ln l1">物理模型</span><span class="ln l2">（质量守恒</span><span class="ln l3"><span class="arr">→</span><span class="rtd">RTD）</span></span><span class="ln l4">（出厂NTU</span><span class="ln l5">1-12h）</span></span></div>
+    <div class="box g1" data-slot="s03" data-edit="card">
+      <span class="ln l0" spellcheck="false">质量守恒方程：</span>
+      <span class="ln math">\( V \cdot dC/dt = Q_{in}C_{in} - Q_{out}C_{out} \)</span>
+    </div>
+    <div class="box g2" data-slot="s04" data-edit="card">
+      <span class="ln" spellcheck="false">n级串联CSTR</span>
+      <span class="ln l2"><span class="slot" spellcheck="false">→ 停留时间分布</span> <span class="math">\( E(t) \)</span></span>
+    </div>
+    <div class="box g3" data-slot="s05" data-edit="card">
+      <span class="ln l1" spellcheck="false">HRT = V/Q</span>
+      <span class="ln l2" spellcheck="false">（动态HRT可选）</span>
+    </div>
+    <div class="box g4" data-slot="s06" data-edit="card">
+      <span class="ln l1" spellcheck="false">卷积计算：</span>
+      <span class="ln math">\( NTU_{physical}(t + h) = FILT(t) \otimes E(t) \)</span>
+    </div>
+    <div class="box g5" data-slot="s07" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">机理边界声明：RTD仅作用于清水池，</span><span class="ln">前端非线性由LSTM处理</span></span></div>
+  </div>
+
+  <!-- Row 2 : 残差修正 -->
+  <div class="band r2">
+    <div class="lbl" data-slot="s08"><span class="slot" spellcheck="false"><span class="ln">残差修正</span><span class="ln">（LSTM）</span></span></div>
+    <div class="box b1" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">输入边界：仅 t 时刻及之前的</span><span class="ln">可观测变量，无未来信息</span></span></div>
+    <div class="box b2" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false"><span class="ln l1">BiLSTM + Attention</span><span class="ln">→ 预测 t+h 时刻残差</span></span></div>
+    <div class="box b3" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">直接多步预测</span><span class="ln">（12个独立模型，</span><span class="ln l2">h = 1,2,...,12,</span><span class="ln l3">对应 2 - 24h)</span></span></div>
+  </div>
+
+  <!-- Formula bar -->
+  <div class="band rform">
+    <div class="fbar" data-slot="s12"><span class="math">\( NTU_{final}(t + h) = NTU_{physical}(t + h) + \Delta NTU_{LSTM}(t + h) \)</span></div>
+  </div>
+
+  <!-- Row 3 : 模型验证与输出 -->
+  <div class="band r3">
+    <div class="lbl" data-slot="s13"><span class="slot" spellcheck="false"><span class="ln">模型验证</span><span class="ln">与输出</span></span></div>
+    <div class="box p1" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false"><span class="ln l0">消融实验</span><span class="ln l1">纯RTD vs 纯LSTM</span><span class="ln l2">vs 混合</span></span></div>
+    <div class="box p2" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">突变场景案例</span><span class="ln">原水骤升时段</span><span class="ln">并排对比曲线</span></span></div>
+    <div class="box p3" data-slot="s16" data-edit="card">
+      <span class="ln" spellcheck="false">控制变量扰动法</span>
+      <span class="ln l1" spellcheck="false">→ 敏感度系数</span>
+      <span class="ln"><span class="math">\( S = \Delta y/\Delta x \)</span> <span class="slot" spellcheck="false">→ 排序</span></span>
+    </div>
+    <div class="box p4" data-slot="s17" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Excel输出</span><span class="ln l1">2月1/10/20日</span><span class="ln">7:00 - 19:00</span><span class="ln">NTU预测</span></span></div>
+  </div>
+
+  <!-- SVG wire / frame layer -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 943 606" xmlns="http://www.w3.org/2000/svg">
+    <rect x="11" y="11.6" width="920.5" height="582.6" rx="16" fill="none" stroke="var(--c1, #2E3F5B)" stroke-width="1.8" stroke-dasharray="7.5 4"/>
+    <g fill="none" stroke="var(--c2, #2B4268)" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- row 1 horizontal arrows -->
+      <path d="M388 104.5 H417"/>
+      <path d="M650 104.5 H678"/>
+      <!-- row 1 vertical arrows -->
+      <path d="M281.5 142 V161"/>
+      <path d="M776 142 V161"/>
+      <!-- g5 -> g4 left arrow -->
+      <path d="M510 206.5 H488"/>
+      <!-- join g4/g5 -> b2 -->
+      <path d="M362 242 V259 H743 V244"/>
+      <path d="M559.5 259 V278"/>
+      <!-- row 2 arrows -->
+      <path d="M421 324.5 H446"/>
+      <path d="M660 324.5 H694"/>
+      <!-- row 2 -> formula -->
+      <path d="M307 366 V382"/>
+      <path d="M559 362 V382"/>
+      <!-- formula -> row 3 -->
+      <path d="M419.5 433 V445.5"/>
+      <path d="M594.5 433 V445.5"/>
+      <path d="M229.5 445.5 H419.5"/>
+      <path d="M594.5 445.5 H807.5"/>
+      <path d="M229.5 445.5 V449"/>
+      <path d="M419.5 445.5 V449"/>
+      <path d="M807.5 445.5 V449"/>
+      <path d="M619.5 445.5 V444"/>
+    </g>
+    <g fill="var(--c2, #2B4268)" stroke="none">
+      <polygon points="416.5,99.5 427.5,104.5 416.5,109.5"/>
+      <polygon points="677.5,99.5 688.5,104.5 677.5,109.5"/>
+      <polygon points="276,160 287,160 281.5,171"/>
+      <polygon points="770.5,160 781.5,160 776,171"/>
+      <polygon points="488.5,201 477.5,206.5 488.5,212"/>
+      <polygon points="554,277.5 565,277.5 559.5,288.5"/>
+      <polygon points="445.5,319.5 456.5,324.5 445.5,329.5"/>
+      <polygon points="693.5,319.5 704.5,324.5 693.5,329.5"/>
+      <polygon points="301.5,381.5 312.5,381.5 307,392"/>
+      <polygon points="553.5,381.5 564.5,381.5 559,392"/>
+      <polygon points="224,448.5 235,448.5 229.5,459.5"/>
+      <polygon points="414,448.5 425,448.5 419.5,459.5"/>
+      <polygon points="802,448.5 813,448.5 807.5,459.5"/>
+      <polygon points="614,444.5 625,444.5 619.5,433.5"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

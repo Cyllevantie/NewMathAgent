@@ -75,6 +75,8 @@ class WorkflowService:
             focus_patch=self.focus_patch,
             figure_redo=self.figure_redo,
             on_confirm_expire=self._auto_confirm_after_timeout,
+            dispatch_focus_patch_async=self.dispatch_focus_patch_async,
+            dispatch_figure_redo_async=self.dispatch_figure_redo_async,
         )
 
     def _load_profile(self) -> ModelProfile:
@@ -206,6 +208,70 @@ class WorkflowService:
             self.coordinator.end_operation(op, ok=False, error=type(exc).__name__)
             raise
 
+    def _run_exclusive_op_async(
+        self,
+        project_id: str,
+        kind: str,
+        fn: Callable[[ActiveOperation], dict[str, Any]],
+        *,
+        preflight: Callable[[], Any] | None = None,
+        on_complete: Callable[[ActiveOperation, dict[str, Any] | None, str, bool], None] | None = None,
+    ) -> tuple[ActiveOperation, Any]:
+        """Atomically acquire an exclusive operation slot and run fn in a managed daemon thread."""
+        with self.coordinator.lock:
+            if self.coordinator.is_workspace_running(project_id):
+                raise HTTPException(409, "工作区正在运行，请等待当前任务结束。")
+            try:
+                if self.coordinator.has_unreconciled_run(project_id):
+                    raise HTTPException(409, "检测到上次任务未正常收尾，请先执行取消/清理后再继续。")
+            except CorruptStateFileError as exc:
+                raise _corrupt_http_error(exc) from exc
+            preflight_result: Any = None
+            if preflight is not None:
+                try:
+                    preflight_result = preflight()
+                except CorruptStateFileError as exc:
+                    raise _corrupt_http_error(exc) from exc
+                except ValueError as exc:
+                    raise HTTPException(422, str(exc)) from exc
+            op = self.coordinator.begin_operation(project_id, kind, exclusive=True)
+
+        def _bg() -> None:
+            result: dict[str, Any] | None = None
+            err_text = ""
+            cancelled = False
+            ok = False
+            try:
+                result = fn(op)
+                ok = bool(result.get("accepted", True)) if isinstance(result, dict) else True
+                if not ok:
+                    err_text = str((result or {}).get("error") or "")
+                cancelled = bool(op.cancel_event.is_set() or (isinstance(result, dict) and result.get("cancelled")))
+            except UnitCancelledError as exc:
+                cancelled = True
+                err_text = str(exc)
+            except HTTPException as exc:
+                err_text = str(exc.detail)
+            except Exception as exc:
+                logger.exception("Async exclusive operation %s failed for %s", kind, project_id)
+                err_text = str(exc) or type(exc).__name__
+            finally:
+                self.coordinator.end_operation(op, ok=ok and not cancelled, cancelled=cancelled, error=err_text)
+                if on_complete is not None:
+                    try:
+                        on_complete(op, result, err_text, cancelled)
+                    except Exception:
+                        logger.exception("Async completion callback failed for %s (%s)", project_id, kind)
+
+        worker = threading.Thread(target=_bg, name=f"nma-op-{kind}-{project_id}", daemon=True)
+        op.thread = worker
+        try:
+            worker.start()
+        except Exception:
+            self.coordinator.end_operation(op, ok=False, error="worker_start_failed")
+            raise
+        return op, preflight_result
+
     # ---- Pipeline run / cancel / confirm / intervene ----
 
     def start_run(self, project_id: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -325,6 +391,11 @@ class WorkflowService:
                             "workflow_done",
                             {"running": False, "cancelled": cancel_event.is_set(), "run_id": active.run_id},
                         )
+                    if not cancel_event.is_set():
+                        try:
+                            self.discussion_service.drain_pending_direct_patches(project_id)
+                        except Exception:
+                            logger.exception("Failed to drain pending direct patches after run for %s", project_id)
 
             worker = threading.Thread(target=_worker, name=f"nma-run-{project_id}", daemon=True)
             active.thread = worker
@@ -534,56 +605,112 @@ class WorkflowService:
 
     # ---- Cancellable localized edit & redraw operations ----
 
-    def focus_patch(self, project_id: str, payload: dict[str, Any]) -> dict[str, Any]:
-        def _exec(op: ActiveOperation) -> dict[str, Any]:
-            ws = self.workspace_manager.workspace_paths(project_id)
-            fpe = self._focus_patch_factory()(ws)
-            targets = payload.get("target_nodes") or []
-            instruction = str(payload.get("instruction") or "")
-            confirmed = bool(payload.get("confirmed", False))
-            expected_rev = str(payload.get("proposal_revision") or "")
+    def _execute_focus_patch_op(self, project_id: str, payload: dict[str, Any], op: ActiveOperation) -> dict[str, Any]:
+        ws = self.workspace_manager.workspace_paths(project_id)
+        fpe = self._focus_patch_factory()(ws)
+        targets = payload.get("target_nodes") or []
+        instruction = str(payload.get("instruction") or "")
+        confirmed = bool(payload.get("confirmed", False))
+        expected_rev = str(payload.get("proposal_revision") or "")
+        source_region = payload.get("source_region") if isinstance(payload.get("source_region"), dict) else None
+        source_regions = [r for r in (payload.get("source_regions") or []) if isinstance(r, dict)]
 
-            if not confirmed:
-                proposal = fpe.propose(targets, instruction=instruction)
-                self.sse_hub.publish(project_id, "focus_patch_proposal", proposal.__dict__)
-                return {"accepted": True, "mode": "proposal", "op_id": op.op_id, "proposal": proposal.__dict__}
+        if not confirmed:
+            proposal = fpe.propose(targets, instruction=instruction)
+            self.sse_hub.publish(project_id, "focus_patch_proposal", proposal.__dict__)
+            return {"accepted": True, "mode": "proposal", "op_id": op.op_id, "proposal": proposal.__dict__}
 
-            engine = self._make_engine(
-                project_id,
+        engine = self._make_engine(
+            project_id,
+            cancel_event=op.cancel_event,
+            on_process_start=op.register_pid,
+            on_process_exit=op.unregister_pid,
+        )
+
+        def _scoped_unit(unit_id: Any, scope: list[str], locked: list[str], instr: str) -> bool:
+            res = engine.run_unit(
+                unit_id,
+                confirm_mode="auto",
+                focus_scope=scope,
+                locked_paths=locked,
+                task_instruction=instr,
+                force=True,
+            )
+            return res.status in ("passed", "skipped")
+
+        try:
+            result = fpe.execute(
+                target_nodes=targets,
+                instruction=instruction,
+                expected_revision=expected_rev,
+                unit_executor=_scoped_unit,
                 cancel_event=op.cancel_event,
                 on_process_start=op.register_pid,
                 on_process_exit=op.unregister_pid,
+                on_progress=lambda info: self.coordinator.emit_operation_progress(op, info),
+                source_region=source_region,
+                source_regions=source_regions,
             )
+        except RevisionMismatchError as exc:
+            return {"accepted": False, "error": str(exc), "stale_revision": True, "op_id": op.op_id}
 
-            def _scoped_unit(unit_id: Any, scope: list[str], locked: list[str], instr: str) -> bool:
-                res = engine.run_unit(
-                    unit_id,
-                    confirm_mode="auto",
-                    focus_scope=scope,
-                    locked_paths=locked,
-                    task_instruction=instr,
-                    force=True,
-                )
-                return res.status in ("passed", "skipped")
+        self.sse_hub.publish(project_id, "focus_patch_result", result.__dict__)
+        return {"accepted": result.ok, "mode": "executed", "op_id": op.op_id, "result": result.__dict__}
 
-            try:
-                result = fpe.execute(
-                    target_nodes=targets,
-                    instruction=instruction,
-                    expected_revision=expected_rev,
-                    unit_executor=_scoped_unit,
-                    cancel_event=op.cancel_event,
-                    on_process_start=op.register_pid,
-                    on_process_exit=op.unregister_pid,
-                    on_progress=lambda info: self.coordinator.emit_operation_progress(op, info),
-                )
-            except RevisionMismatchError as exc:
-                return {"accepted": False, "error": str(exc), "stale_revision": True, "op_id": op.op_id}
+    def focus_patch(self, project_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._run_exclusive_op(
+            project_id,
+            "focus_patch",
+            lambda op: self._execute_focus_patch_op(project_id, payload, op),
+        )
 
-            self.sse_hub.publish(project_id, "focus_patch_result", result.__dict__)
-            return {"accepted": result.ok, "mode": "executed", "op_id": op.op_id, "result": result.__dict__}
+    def dispatch_focus_patch_async(
+        self,
+        project_id: str,
+        payload: dict[str, Any],
+        *,
+        on_complete: Callable[[ActiveOperation, dict[str, Any] | None, str, bool], None] | None = None,
+    ) -> dict[str, Any]:
+        """Atomically propose and launch a confirmed focus_patch asynchronously, returning immediately with op_id."""
+        targets = [str(n).strip() for n in (payload.get("target_nodes") or []) if str(n).strip()]
+        instruction = str(payload.get("instruction") or "")
+        ws = self.workspace_manager.workspace_paths(project_id)
 
-        return self._run_exclusive_op(project_id, "focus_patch", _exec)
+        def _preflight() -> Any:
+            fpe = self._focus_patch_factory()(ws)
+            return fpe.propose(targets, instruction=instruction)
+
+        proposal_holder: dict[str, Any] = {}
+
+        def _preflight_capture() -> Any:
+            prop = _preflight()
+            proposal_holder["proposal"] = prop
+            return prop
+
+        def _exec_confirmed(op: ActiveOperation) -> dict[str, Any]:
+            prop = proposal_holder["proposal"]
+            exec_payload = {
+                **payload,
+                "target_nodes": prop.target_nodes,
+                "instruction": instruction,
+                "proposal_revision": prop.proposal_revision,
+                "confirmed": True,
+            }
+            return self._execute_focus_patch_op(project_id, exec_payload, op)
+
+        op, proposal = self._run_exclusive_op_async(
+            project_id,
+            "focus_patch",
+            _exec_confirmed,
+            preflight=_preflight_capture,
+            on_complete=on_complete,
+        )
+        return {
+            "accepted": True,
+            "async": True,
+            "op_id": op.op_id,
+            "proposal": proposal.__dict__,
+        }
 
     def undo_patch(self, project_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         def _exec(op: ActiveOperation) -> dict[str, Any]:
@@ -598,35 +725,55 @@ class WorkflowService:
 
         return self._run_exclusive_op(project_id, "undo", _exec)
 
+    def _execute_figure_redo_op(self, project_id: str, payload: dict[str, Any], op: ActiveOperation) -> dict[str, Any]:
+        from core.figures.redraw import redraw_figure
+
+        ws = self.workspace_manager.workspace_paths(project_id)
+        profile = self._load_profile()
+        try:
+            api_key = read_profile_slot_credential(self.app_paths, profile, "U4") if payload.get("instruction") else ""
+            result = redraw_figure(
+                ws,
+                self.app_paths,
+                project_id,
+                payload,
+                profile,
+                api_key,
+                cancel_event=op.cancel_event,
+                on_process_start=op.register_pid,
+                on_process_exit=op.unregister_pid,
+            )
+        except UnitCancelledError:
+            raise
+        except (ValueError, OSError, RuntimeError, SyntaxError, subprocess.TimeoutExpired) as exc:
+            return {"accepted": False, "op_id": op.op_id, "error": str(exc)}
+        if result["accepted"]:
+            event = "figure_adopted" if payload.get("adopt") else "figure_sandbox_created"
+            self.sse_hub.publish(project_id, event, {"fig_id": payload.get("fig_id"), "mode": result.get("mode")})
+        return {**result, "op_id": op.op_id}
+
     def figure_redo(self, project_id: str, payload: dict[str, Any]) -> dict[str, Any]:
-        def _exec(op: ActiveOperation) -> dict[str, Any]:
-            from core.figures.redraw import redraw_figure
+        return self._run_exclusive_op(
+            project_id,
+            "figure_redo",
+            lambda op: self._execute_figure_redo_op(project_id, payload, op),
+        )
 
-            ws = self.workspace_manager.workspace_paths(project_id)
-            profile = self._load_profile()
-            try:
-                api_key = read_profile_slot_credential(self.app_paths, profile, "U4") if payload.get("instruction") else ""
-                result = redraw_figure(
-                    ws,
-                    self.app_paths,
-                    project_id,
-                    payload,
-                    profile,
-                    api_key,
-                    cancel_event=op.cancel_event,
-                    on_process_start=op.register_pid,
-                    on_process_exit=op.unregister_pid,
-                )
-            except UnitCancelledError:
-                raise
-            except (ValueError, OSError, RuntimeError, SyntaxError, subprocess.TimeoutExpired) as exc:
-                return {"accepted": False, "op_id": op.op_id, "error": str(exc)}
-            if result["accepted"]:
-                event = "figure_adopted" if payload.get("adopt") else "figure_sandbox_created"
-                self.sse_hub.publish(project_id, event, {"fig_id": payload.get("fig_id"), "mode": result.get("mode")})
-            return {**result, "op_id": op.op_id}
-
-        return self._run_exclusive_op(project_id, "figure_redo", _exec)
+    def dispatch_figure_redo_async(
+        self,
+        project_id: str,
+        payload: dict[str, Any],
+        *,
+        on_complete: Callable[[ActiveOperation, dict[str, Any] | None, str, bool], None] | None = None,
+    ) -> dict[str, Any]:
+        """Launch single-figure redraw asynchronously under an exclusive operation handle."""
+        op, _ = self._run_exclusive_op_async(
+            project_id,
+            "figure_redo",
+            lambda active_op: self._execute_figure_redo_op(project_id, payload, active_op),
+            on_complete=on_complete,
+        )
+        return {"accepted": True, "async": True, "op_id": op.op_id, "fig_id": payload.get("fig_id", "")}
 
     # ---- Front-desk ephemeral fork discussion sub-agent ----
 
@@ -684,6 +831,7 @@ class WorkflowService:
             "corrupt_files": corrupt_dicts,
             "active_run_id": health.lock_status.record.run_id if (health.lock_status and health.lock_status.record) else "",
             "active_operations": self.coordinator.list_operations(project_id),
+            "pending_direct_patches": store.load_pending_direct_patches(),
             "confirm_countdown": self.coordinator.countdown_snapshot(project_id),
             "discussion_epoch": (
                 {

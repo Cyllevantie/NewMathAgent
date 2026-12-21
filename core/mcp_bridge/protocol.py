@@ -42,6 +42,7 @@ UNIT_TOOL_ALLOWLIST: dict[str, tuple[str, ...]] = {
     "U4": (
         "mcp_pick_figure_template",
         "mcp_render_html_figure",
+        "mcp_paperdraw_parallel",
         "mcp_check_figure",
         "mcp_view_figure",
         "mcp_lookup_fact",

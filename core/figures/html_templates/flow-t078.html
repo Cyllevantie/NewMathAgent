@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root{
+    --canvas-bg:#ffffff;
+    --ink-primary:#1e293b;
+    --ink-muted:#64748b;
+    --wire-stroke:#475569;
+    --grid-line:#e2e8f0;
+    --c1:#1e4e79;
+    --c1-tint:#dbe8f4;
+    --c1-soft:#f0f5fa;
+    --c1-ink:#122d47;
+    --c2:#0f766e;
+    --c2-tint:#d7efec;
+    --c2-soft:#f0faf8;
+    --c2-ink:#0a4740;
+    --c3:#a9601a;
+    --c3-tint:#f6e6cf;
+    --c3-soft:#fdf6ec;
+    --c3-ink:#6b3c0d;
+    --c4:#6d3a86;
+    --c4-tint:#eadcf2;
+    --c4-soft:#f8f3fb;
+    --c4-ink:#41214f;
+  }
+  html,body{margin:0;padding:0;background:var(--canvas-bg);}
+  .fig{
+    width:720px;height:420px;position:relative;overflow:hidden;
+    box-sizing:border-box;background:var(--canvas-bg);
+    padding:12px;display:flex;flex-direction:column;gap:8px;
+    font-family:'Lexend','Microsoft YaHei','PingFang SC',sans-serif;
+    color:var(--ink-primary);
+    -webkit-font-smoothing:antialiased;
+  }
+  .row{display:flex;gap:8px;min-height:0;}
+
+  /* ---- Lane 1 : corpus indexing ---- */
+  .lane{
+    border:1px solid var(--grid-line);
+    border-radius:6px;
+    background:var(--c1-soft);
+    padding:7px 9px;
+    display:flex;flex-direction:column;gap:6px;
+  }
+  .lane-head{display:flex;align-items:baseline;gap:8px;}
+  .lane-title{
+    font-size:12.5px;font-weight:600;color:var(--c1-ink);
+    letter-spacing:.3px;
+  }
+  .lane-sub{font-size:10.5px;color:var(--ink-muted);}
+
+  .flow{display:flex;align-items:stretch;gap:0;}
+  .card{
+    flex:1 1 0;
+    border:1px solid var(--wire-stroke);
+    border-radius:5px;
+    background:var(--canvas-bg);
+    padding:5px 6px;
+    display:flex;flex-direction:column;justify-content:center;gap:2px;
+    min-width:0;
+  }
+  .card .t{font-size:11.5px;font-weight:600;color:var(--ink-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .card .s{font-size:10px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .arrow-col{
+    flex:0 0 22px;display:flex;align-items:center;justify-content:center;
+  }
+  .arrow-col svg{display:block;}
+
+  /* ---- Middle row: store + retrieval ---- */
+  .mid{flex:1 1 0;display:flex;gap:8px;min-height:0;}
+  .panel{
+    border:1px solid var(--grid-line);
+    border-radius:6px;
+    background:var(--canvas-bg);
+    padding:6px 8px;
+    display:flex;flex-direction:column;gap:5px;
+    min-width:0;
+  }
+  .store{flex:0 0 208px;}
+  .query{flex:1 1 0;background:var(--c2-soft);}
+  .panel-head{display:flex;align-items:center;gap:6px;}
+  .badge{
+    font-size:9.5px;font-weight:600;letter-spacing:.4px;
+    padding:1px 5px;border-radius:3px;
+    background:var(--c1-tint);color:var(--c1-ink);
+    border:1px solid var(--c1);
+  }
+  .badge.g2{background:var(--c2-tint);color:var(--c2-ink);border-color:var(--c2);}
+  .badge.g3{background:var(--c3-tint);color:var(--c3-ink);border-color:var(--c3);}
+  .badge.g4{background:var(--c4-tint);color:var(--c4-ink);border-color:var(--c4);}
+  .ptitle{font-size:12px;font-weight:600;color:var(--ink-primary);}
+  .psub{font-size:10px;color:var(--ink-muted);}
+
+  .formula{
+    font-family:Georgia,'Times New Roman',serif;
+    font-size:11px;color:var(--c1-ink);
+    background:var(--c1-soft);
+    border:1px dashed var(--c1);
+    border-radius:4px;
+    padding:3px 6px;
+    white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;
+  }
+  .formula i{font-style:italic;}
+
+  /* ---- Bottom lane ---- */
+  .lane3{
+    border:1px solid var(--grid-line);
+    border-radius:6px;
+    background:var(--c3-soft);
+    padding:6px 9px;
+    display:flex;flex-direction:column;gap:5px;
+  }
+  .flow3{display:flex;align-items:stretch;}
+  .flow3 .card{background:var(--canvas-bg);}
+  .card.sink{
+    background:var(--c1-ink);border-color:var(--c1-ink);
+  }
+  .card.sink .t{color:#fff;}
+  .card.sink .s{color:var(--c1-tint);}
+  .card.accent{border-width:1.6px;border-color:var(--c3);background:var(--c3-tint);}
+
+  .foot{
+    height:22px;display:flex;align-items:center;justify-content:space-between;
+    font-size:10px;color:var(--ink-muted);
+    border-top:1px dashed var(--grid-line);
+    padding-top:3px;
+  }
+  .foot .fb{display:flex;align-items:center;gap:6px;font-size:10px;}
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= LANE 1 : 离线建库 ================= -->
+  <div class="lane" data-edit="card">
+    <div class="lane-head">
+      <span class="lane-title" data-edit="badge">离线建库</span>
+      <span class="lane-sub">工艺档案与碳核验规则增量入库</span>
+    </div>
+    <div class="flow">
+      <div class="card" data-edit="card">
+        <span class="t">工艺档案</span>
+        <span class="s">BOM / 能耗清单</span>
+      </div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="18" data-edit="illustration">
+          <path d="M2 12 H16" stroke="var(--wire-stroke)" stroke-width="1.1" fill="none"/>
+          <path d="M17.5 12 L14.5 9.8 V14.2 Z" fill="var(--wire-stroke)"/>
+        </svg>
+      </div>
+      <div class="card" data-edit="card">
+        <span class="t">语义切块</span>
+        <span class="s">工序粒度 256–512</span>
+      </div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="18" data-edit="illustration">
+          <path d="M2 12 H16" stroke="var(--wire-stroke)" stroke-width="1.1" fill="none"/>
+          <path d="M17.5 12 L14.5 9.8 V14.2 Z" fill="var(--wire-stroke)"/>
+        </svg>
+      </div>
+      <div class="card" data-edit="card">
+        <span class="t">向量嵌入</span>
+        <span class="s">工艺描述 → 稠密向量</span>
+      </div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="18" data-edit="illustration">
+          <path d="M2 12 H16" stroke="var(--wire-stroke)" stroke-width="1.1" fill="none"/>
+          <path d="M17.5 12 L14.5 9.8 V14.2 Z" fill="var(--wire-stroke)"/>
+        </svg>
+      </div>
+      <div class="card" data-edit="card">
+        <span class="t">碳因子校验</span>
+        <span class="s">配额口径对齐</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MIDDLE : 向量库 + 在线检索 ================= -->
+  <div class="mid">
+
+    <!-- 向量库 -->
+    <div class="panel store" data-edit="card">
+      <div class="panel-head">
+        <span class="badge" data-edit="badge">STORE</span>
+        <span class="ptitle">绿色工艺向量库</span>
+      </div>
+
+      <!-- cylinder illustration -->
+      <svg viewBox="0 0 190 68" width="190" height="68" data-edit="illustration">
+        <path d="M14 14 L14 48 A81 12 0 0 0 176 48 L176 14 Z"
+              fill="var(--c1-tint)" stroke="var(--c1)" stroke-width="1"/>
+        <ellipse cx="95" cy="14" rx="81" ry="12"
+                 fill="var(--c1-soft)" stroke="var(--c1)" stroke-width="1"/>
+        <line x1="14" y1="26" x2="176" y2="26" stroke="var(--c1)" stroke-width="0.6" stroke-dasharray="3 3"/>
+        <line x1="14" y1="37" x2="176" y2="37" stroke="var(--c1)" stroke-width="0.6" stroke-dasharray="3 3"/>
+        <text x="95" y="59" text-anchor="middle" font-size="9.5"
+              fill="var(--c1-ink)" font-family="'Lexend','PingFang SC',sans-serif">FAISS 索引</text>
+      </svg>
+
+      <div class="formula" data-edit="formula">
+        sim(<i>q</i>, <i>d</i><sub>k</sub>) = ( <i>q</i> · <i>d</i><sub>k</sub> ) / ( ‖<i>q</i>‖ ‖<i>d</i><sub>k</sub>‖ )
+      </div>
+    </div>
+
+    <!-- 在线检索 -->
+    <div class="panel query" data-edit="card">
+      <div class="panel-head">
+        <span class="badge g2" data-edit="badge">RAG</span>
+        <span class="ptitle">绿色工艺升级博弈问答</span>
+        <span class="psub">实时执行</span>
+      </div>
+      <div class="flow" style="flex:1;align-items:stretch;">
+        <div class="card" data-edit="card" style="background:var(--c2-soft);">
+          <span class="t">决策问询</span>
+          <span class="s">补贴 / 碳价</span>
+        </div>
+        <div class="arrow-col">
+          <svg viewBox="0 0 24 24" width="20" height="18" data-edit="illustration">
+            <path d="M2 12 H16" stroke="var(--c2)" stroke-width="1.1" fill="none"/>
+            <path d="M17.5 12 L14.5 9.8 V14.2 Z" fill="var(--c2)"/>
+          </svg>
+        </div>
+        <div class="card" data-edit="card" style="background:var(--c2-soft);">
+          <span class="t">问询向量化</span>
+          <span class="s">同一嵌入模型</span>
+        </div>
+        <div class="arrow-col">
+          <svg viewBox="0 0 24 24" width="20" height="18" data-edit="illustration">
+            <path d="M2 12 H16" stroke="var(--c2)" stroke-width="1.1" fill="none"/>
+            <path d="M17.5 12 L14.5 9.8 V14.2 Z" fill="var(--c2)"/>
+          </svg>
+        </div>
+        <div class="card" data-edit="card" style="background:var(--c2-soft);">
+          <span class="t">相似度召回</span>
+          <span class="s">top-<i>k</i> 工艺片段</span>
+        </div>
+        <div class="arrow-col">
+          <svg viewBox="0 0 24 24" width="20" height="18" data-edit="illustration">
+            <path d="M2 12 H16" stroke="var(--c2)" stroke-width="1.1" fill="none"/>
+            <path d="M17.5 12 L14.5 9.8 V14.2 Z" fill="var(--c2)"/>
+          </svg>
+        </div>
+        <div class="card" data-edit="card" style="background:var(--c2-soft);">
+          <span class="t">交叉重排</span>
+          <span class="s">精排证据链</span>
+        </div>
+      </div>
+      <!-- connector from store to query -->
+      <div style="display:flex;align-items:center;gap:6px;">
+        <svg viewBox="0 0 24 12" width="24" height="12" data-edit="illustration">
+          <path d="M2 6 H16" stroke="var(--c1)" stroke-width="1" fill="none" stroke-dasharray="3 2"/>
+          <path d="M17.5 6 L14.5 4 V8 Z" fill="var(--c1)"/>
+        </svg>
+        <span style="font-size:9.5px;color:var(--c1-ink);">双向检索：库 ↔ 问询相似度</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= LANE 3 : 博弈生成与评估 ================= -->
+  <div class="lane3" data-edit="card">
+    <div class="lane-head">
+      <span class="lane-title" data-edit="badge" style="color:var(--c3-ink);">均衡决策生成</span>
+      <span class="lane-sub">每个问询输出可追溯的博弈策略</span>
+    </div>
+    <div class="flow3">
+      <div class="card" data-edit="card">
+        <span class="t">上下文拼装</span>
+        <span class="s">证据 + 配额 + 问询</span>
+      </div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="18" data-edit="illustration">
+          <path d="M2 12 H16" stroke="var(--c3)" stroke-width="1.1" fill="none"/>
+          <path d="M17.5 12 L14.5 9.8 V14.2 Z" fill="var(--c3)"/>
+        </svg>
+      </div>
+      <div class="card accent" data-edit="card">
+        <span class="t">博弈模型求解</span>
+        <span class="s">纳什均衡 · 绿色工艺</span>
+      </div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="18" data-edit="illustration">
+          <path d="M2 12 H16" stroke="var(--c3)" stroke-width="1.1" fill="none"/>
+          <path d="M17.5 12 L14.5 9.8 V14.2 Z" fill="var(--c3)"/>
+        </svg>
+      </div>
+      <div class="card" data-edit="card">
+        <span class="t">策略输出</span>
+        <span class="s">升级路径 + 引用</span>
+      </div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="18" data-edit="illustration">
+          <path d="M2 12 H16" stroke="var(--c3)" stroke-width="1.1" fill="none" stroke-dasharray="4 3"/>
+          <path d="M17.5 12 L14.5 9.8 V14.2 Z" fill="var(--c3)"/>
+        </svg>
+      </div>
+      <div class="card sink" data-edit="card">
+        <span class="t">离线评估</span>
+        <span class="s">忠实度 · 相关性</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= FOOTER / FEEDBACK ================= -->
+  <div class="foot">
+    <div class="fb">
+      <svg viewBox="0 0 24 12" width="24" height="12" data-edit="illustration">
+        <path d="M2 6 H16" stroke="var(--wire-stroke)" stroke-width="1" fill="none" stroke-dasharray="3 2"/>
+        <path d="M17.5 6 L14.5 4 V8 Z" fill="var(--wire-stroke)"/>
+      </svg>
+      <span>反馈回路：评估指标回流 → 调整 top-<i>k</i> 与重排权重</span>
+    </div>
+    <div class="fb">
+      <span class="badge g4" data-edit="badge">v1.0</span>
+      <span>碳交易 · 绿色工艺升级博弈</span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

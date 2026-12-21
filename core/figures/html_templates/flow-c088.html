@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>总体技术流程图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1407px;
+    height: 407px;
+    display: grid;
+    /* 边界轨道：外框 10..1396；面板 P1 19.5..260.5, P2 291..543, P3 575..835, P4 868..1127, P5 1157.5..1385.5 */
+    grid-template-columns:
+      10px 9.5px 241px 30.5px 252px 32px 260px 33px 259px 30.5px 228px 10.5px 11px;
+    /* 行：外框上 14 / 标题 19..56 / 面板 66..324.5 / 结果条 349..384 / 外框下 392 */
+    grid-template-rows:
+      14px 5px 37px 10px 258.5px 24.5px 35px 8px 15px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "SimHei", "PingFang SC", "DengXian", sans-serif;
+    color: var(--ink-primary, #2e2e2e);
+  }
+
+  /* 顶部深蓝标题条 */
+  .tbar {
+    grid-area: 3 / 3 / 4 / 12;
+    justify-self: start;
+    margin-left: 498px;      /* 517.5 - 19.5 */
+    width: 343px;
+    height: 37px;
+    background: var(--c1-ink, #151F5A);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    font-size: 30px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .tbar .slot { display: inline-block; transform: translate(1px, -2px); }
+
+  /* 5 个虚线面板：嵌套边界网格 */
+  .panel { position: relative; }
+  .p1 { grid-area: 5 / 3 / 6 / 4; }
+  .p2 { grid-area: 5 / 5 / 6 / 6; }
+  .p3 { grid-area: 5 / 7 / 6 / 8; }
+  .p4 { grid-area: 5 / 9 / 6 / 10; }
+  .p5 { grid-area: 5 / 11 / 6 / 12; }
+
+  .gp {
+    display: grid;
+    width: 100%;
+    height: 258.5px;
+    grid-template-rows: 49.5px 40px 13px 39px 14.5px 38.5px 14.5px 39px 10.5px;
+  }
+  .p1 .gp {
+    grid-template-columns: 11.5px 220px 9.5px;
+    grid-template-rows: 43px 71px 16px 32px 11px 32px 11px 32px 10.5px;
+  }
+  .p2 .gp { grid-template-columns: 26px 204px 22px; }
+  .p3 .gp { grid-template-columns: 24px 212px 24px; }
+  .p4 .gp { grid-template-columns: 24.5px 212px 22.5px; }
+  .p5 .gp { grid-template-columns: 13.5px 203px 11.5px; }
+
+  .hd {
+    grid-row: 1 / 2;
+    grid-column: 1 / -1;
+    align-self: start;
+    height: 41px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .p1 .hd { color: var(--c1-ink, #1C2657); transform: translate(-2px, 0); }
+  .p2 .hd { color: var(--c2-ink, #966A33); transform: translate(4.5px, 0); letter-spacing: -0.7px; }
+  .p3 .hd { color: var(--c3-ink, #354A28); transform: translate(9px, 0); letter-spacing: -0.12px; }
+  .p4 .hd { color: var(--c4-ink, #40316E); transform: translate(0, 0); }
+  .p5 .hd { color: var(--c1-ink, #232C63); transform: translate(-0.5px, 0); letter-spacing: -0.3px; }
+
+  /* 圆角盒（每面板 4 个，依次落在第 2/4/6/8 行轨道） */
+  .box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-style: solid;
+    border-width: 2px;
+    border-radius: 8px;
+    margin: -0.5px;
+    padding-top: 1.5px;
+    box-sizing: border-box;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    line-height: 1.2;
+  }
+  .box .slot { display: inline-block; }
+  /* 逐盒微调：抵消全角括号/拉丁字符在雅黑下的宽度与居中偏差 */
+  [data-slot="s04"] .slot { transform: translateX(1px); }
+  [data-slot="s08"] .slot { transform: translateX(2px); }
+  [data-slot="s09"] .slot { transform: translateX(1px); }
+  [data-slot="s10"] .slot { transform: translateX(4px); }
+  [data-slot="s13"] .slot { transform: translateX(4px); }
+  [data-slot="s14"] .slot { transform: translateX(0px); letter-spacing: -0.2px; }
+  [data-slot="s15"] .slot { transform: translateX(-1px); }
+  [data-slot="s16"] .slot { transform: translateX(-1px); }
+  [data-slot="s18"] .slot { transform: translateX(5px); }
+  [data-slot="s19"] .slot { transform: translateX(5px); letter-spacing: -0.35px; }
+  [data-slot="s20"] .slot { transform: translateX(6px); }
+  [data-slot="s21"] .slot { transform: translateX(1px); }
+  [data-slot="s26"] .slot { transform: translateX(-1px); }
+  .b1 { grid-row: 2 / 3; grid-column: 2 / 3; }
+  .b2 { grid-row: 4 / 5; grid-column: 2 / 3; }
+  .b3 { grid-row: 6 / 7; grid-column: 2 / 3; }
+  .b4 { grid-row: 8 / 9; grid-column: 2 / 3; }
+
+  .p1 .box { background: var(--c1-tint, #EFF5E7); border-color: var(--c1, #ABB5A0); color: var(--c1-ink, #2e302e); }
+  .p2 .box { background: var(--c2-tint, #F8EFE2); border-color: var(--c2, #CBB591); color: var(--c2-ink, #2e2b27); }
+  .p3 .box { background: var(--c3-tint, #EEF4E7); border-color: var(--c3, #A8B29B); color: var(--c3-ink, #2a2e2c); }
+  .p4 .box { background: var(--c4-tint, #EEE8F3); border-color: var(--c4, #9C94AD); color: var(--c4-ink, #2e2b3c); }
+  .p5 .box { background: var(--c1-tint, #E7EAF4); border-color: var(--c1, #9A9FB8); color: var(--c1-ink, #2a2b3a); }
+
+  /* P1 第一盒：三行小字 */
+  .p1 .box.b1 {
+    border-radius: 10px;
+    font-size: 12px;
+    line-height: 20px;
+    flex-direction: column;
+  }
+  .p1 .box.b1 .ln { display: block; white-space: nowrap; }
+  .p1 .box.b1 .ln.tight { letter-spacing: -0.4px; position: relative; top: -1px; }
+
+  /* 底部结果条 */
+  .rbar {
+    grid-area: 7 / 3 / 8 / 12;
+    justify-self: start;
+    margin-left: 108px;      /* 127.5 - 19.5 */
+    width: 1152.5px;
+    height: 35px;
+    background: var(--c1-soft, #DCE3F6);
+    border: 1.8px solid var(--c1, #9AA1C0);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16.3px;
+    font-weight: 700;
+    color: var(--c1-ink, #263269);
+    white-space: nowrap;
+  }
+  .rbar .slot { display: inline-block; transform: translateX(-10.5px); }
+
+  .wires { position: absolute; left: 0; top: 0; width: 1407px; height: 407px; pointer-events: none; }
+
+  /* semantic palette bindings */
+  .p1 .hd { color: var(--c1-ink, #1C2657); }
+.p2 .hd { color: var(--c2-ink, #966A33); }
+.p3 .hd { color: var(--c3-ink, #354A28); }
+.p4 .hd { color: var(--c4-ink, #40316E); }
+.p5 .hd { color: var(--c1-ink, #232C63); }
+.p1 .box { background: var(--c1-tint, #EFF5E7); border-color: var(--c1, #ABB5A0); color: var(--c1-ink, #2e302e); }
+.p2 .box { background: var(--c2-tint, #F8EFE2); border-color: var(--c2, #CBB591); color: var(--c2-ink, #2e2b27); }
+.p3 .box { background: var(--c3-tint, #EEF4E7); border-color: var(--c3, #A8B29B); color: var(--c3-ink, #2a2e2c); }
+.p4 .box { background: var(--c4-tint, #EEE8F3); border-color: var(--c4, #9C94AD); color: var(--c4-ink, #2e2b3c); }
+.p5 .box { background: var(--c1-tint, #E7EAF4); border-color: var(--c1, #9A9FB8); color: var(--c1-ink, #2a2b3a); }
+.rbar { background: var(--c1-soft, #DCE3F6); border-color: var(--c1, #9AA1C0); color: var(--c1-ink, #263269); }
+.tbar { background: var(--c1-ink, #151F5A); color: #ffffff; }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00237" data-source-fig="fig_00237" data-width="1407" data-height="407" data-category="flowchart">
+  <div class="tbar" data-slot="s01"><span class="slot" spellcheck="false">总体技术流程图</span></div>
+
+  <!-- 面板一：数据来源与预处理 -->
+  <div class="panel p1"><div class="gp">
+    <div class="hd" data-slot="s02"><span class="slot" spellcheck="false">数据来源与预处理</span></div>
+    <div class="box b1" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">原水水质、工艺运行数据</span><span class="ln">(进水、混凝、沉淀、过滤、清水池等)</span><span class="ln tight">1小时分辨率，2025年1-3月</span></span></div>
+    <div class="box b2" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false">数据清洗与异常识别</span></div>
+    <div class="box b3" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false">因果对齐与滞后构造</span></div>
+    <div class="box b4" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false">VIF检验与特征集确定</span></div>
+  </div></div>
+
+  <!-- 面板二：问题一 -->
+  <div class="panel p2"><div class="gp">
+    <div class="hd" data-slot="s07"><span class="slot" spellcheck="false">问题一：特征筛选 + NTU预测</span></div>
+    <div class="box b1" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false">特征筛选（四层递进）</span></div>
+    <div class="box b2" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false">多模型预测与交叉验证</span></div>
+    <div class="box b3" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false">模型解释（SHAP）</span></div>
+    <div class="box b4" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false">滚动验证与结果输出</span></div>
+  </div></div>
+
+  <!-- 面板三：问题二 -->
+  <div class="panel p3"><div class="gp">
+    <div class="hd" data-slot="s12"><span class="slot" spellcheck="false">问题二：动态时滞模型(FILT.NTU)</span></div>
+    <div class="box b1" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false">时滞识别（预白化+CCF+MI）</span></div>
+    <div class="box b2" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false">ARIMAX动态建模</span></div>
+    <div class="box b3" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false">因果检验与模型验证</span></div>
+    <div class="box b4" data-slot="s16" data-edit="card"><span class="slot" spellcheck="false">时滞置信区间与工艺校验</span></div>
+  </div></div>
+
+  <!-- 面板四：问题三 -->
+  <div class="panel p4"><div class="gp">
+    <div class="hd" data-slot="s17"><span class="slot" spellcheck="false">问题三：机理–数据混合模型</span></div>
+    <div class="box b1" data-slot="s18" data-edit="card"><span class="slot" spellcheck="false">物理模型（质量守恒→RTD）</span></div>
+    <div class="box b2" data-slot="s19" data-edit="card"><span class="slot" spellcheck="false">残差修正（BiLSTM+Attention）</span></div>
+    <div class="box b3" data-slot="s20" data-edit="card"><span class="slot" spellcheck="false">多步预测（1–12h）</span></div>
+    <div class="box b4" data-slot="s21" data-edit="card"><span class="slot" spellcheck="false">消融实验与敏感度分析</span></div>
+  </div></div>
+
+  <!-- 面板五：问题四 -->
+  <div class="panel p5"><div class="gp">
+    <div class="hd" data-slot="s22"><span class="slot" spellcheck="false">问题四：水质风险评价</span></div>
+    <div class="box b1" data-slot="s23" data-edit="card"><span class="slot" spellcheck="false">小时级 → 日级聚合</span></div>
+    <div class="box b2" data-slot="s24" data-edit="card"><span class="slot" spellcheck="false">模糊综合评价与一票否决</span></div>
+    <div class="box b3" data-slot="s25" data-edit="card"><span class="slot" spellcheck="false">风险输出与演化分析</span></div>
+    <div class="box b4" data-slot="s26" data-edit="card"><span class="slot" spellcheck="false">常识性校验与归因分析</span></div>
+  </div></div>
+
+  <!-- 底部结果输出与应用条 -->
+  <div class="rbar" data-slot="s27"><span class="slot" spellcheck="false">结果输出与应用：NTU预测结果、时滞特征、关键影响因素、风险等级与演化规律、决策建议（Excel/图表报告）</span></div>
+
+  <!-- 全画布线层：外框、虚线面板、面板间粗箭头、盒间小箭头、下行粗箭头 -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1407 407" xmlns="http://www.w3.org/2000/svg">
+    <!-- 外框 -->
+    <rect x="10" y="14" width="1386" height="378" rx="12" fill="none" stroke="var(--c1, #999bad)" stroke-width="1.5"/>
+
+    <!-- 5 个虚线面板边框 -->
+    <g fill="none" stroke-width="1.6" stroke-dasharray="5.5 2.9" stroke-linecap="butt">
+      <rect x="19.5" y="66" width="241" height="258.5" rx="8" stroke="var(--c1, #9898a5)"/>
+      <rect x="291" y="66" width="252" height="258.5" rx="8" stroke="var(--c2, #B3A493)"/>
+      <rect x="575" y="66" width="260" height="258.5" rx="8" stroke="var(--c3, #91988e)"/>
+      <rect x="868" y="66" width="259" height="258.5" rx="8" stroke="var(--c4, #84828f)"/>
+      <rect x="1157.5" y="66" width="228" height="258.5" rx="8" stroke="var(--c1, #878897)"/>
+    </g>
+
+    <!-- 面板之间的 4 个深蓝粗箭头（中心 y≈203） -->
+    <g fill="var(--c1-ink, #18246A)" stroke="none">
+      <path d="M262 199.5 H281.5 V195.5 L291 203 L281.5 210.5 V206.5 H262 Z"/>
+      <path d="M545.5 199.5 H565 V195.5 L574.5 203 L565 210.5 V206.5 H545.5 Z"/>
+      <path d="M838 199.5 H857.5 V195.5 L868 203 L857.5 210.5 V206.5 H838 Z"/>
+      <path d="M1128.5 199.5 H1148 V195.5 L1157.5 203 L1148 210.5 V206.5 H1128.5 Z"/>
+    </g>
+
+    <!-- 面板 1 盒间小箭头（深蓝灰） -->
+    <g stroke="var(--c1, #2B3A6B)" stroke-width="1.8">
+      <line x1="141" y1="181" x2="141" y2="189"/>
+      <line x1="141" y1="229" x2="141" y2="233"/>
+      <line x1="141" y1="272" x2="141" y2="276.5"/>
+    </g>
+    <g fill="var(--c1, #2B3A6B)">
+      <polygon points="137,188.5 145,188.5 141,196"/>
+      <polygon points="137,232.5 145,232.5 141,239.5"/>
+      <polygon points="137,275.5 145,275.5 141,282.5"/>
+    </g>
+
+    <!-- 面板 2 盒间小箭头（棕色） -->
+    <g stroke="var(--c2, #8A684E)" stroke-width="1.8">
+      <line x1="421" y1="157" x2="421" y2="162.5"/>
+      <line x1="421" y1="209.5" x2="421" y2="215.5"/>
+      <line x1="421" y1="262.5" x2="421" y2="268.5"/>
+    </g>
+    <g fill="var(--c2, #8A684E)">
+      <polygon points="417.5,162 424.5,162 421,168.5"/>
+      <polygon points="417.5,215 424.5,215 421,222"/>
+      <polygon points="417.5,268 424.5,268 421,275"/>
+    </g>
+
+    <!-- 面板 3 盒间小箭头（深蓝） -->
+    <g stroke="var(--c3, #2C3568)" stroke-width="1.8">
+      <line x1="702.5" y1="157" x2="702.5" y2="162.5"/>
+      <line x1="702.5" y1="209.5" x2="702.5" y2="215.5"/>
+      <line x1="702.5" y1="262.5" x2="702.5" y2="268.5"/>
+    </g>
+    <g fill="var(--c3, #2C3568)">
+      <polygon points="699,162 706,162 702.5,168.5"/>
+      <polygon points="699,215 706,215 702.5,222"/>
+      <polygon points="699,268 706,268 702.5,275"/>
+    </g>
+
+    <!-- 面板 4 盒间小箭头（深紫蓝） -->
+    <g stroke="var(--c4, #3A3268)" stroke-width="1.8">
+      <line x1="998.5" y1="157" x2="998.5" y2="162.5"/>
+      <line x1="998.5" y1="209.5" x2="998.5" y2="215.5"/>
+      <line x1="998.5" y1="262.5" x2="998.5" y2="268.5"/>
+    </g>
+    <g fill="var(--c4, #3A3268)">
+      <polygon points="995,162 1002,162 998.5,168.5"/>
+      <polygon points="995,215 1002,215 998.5,222"/>
+      <polygon points="995,268 1002,268 998.5,275"/>
+    </g>
+
+    <!-- 面板 5 盒间小箭头（深蓝） -->
+    <g stroke="var(--c1, #2C3768)" stroke-width="1.8">
+      <line x1="1273" y1="157" x2="1273" y2="162.5"/>
+      <line x1="1273" y1="209.5" x2="1273" y2="215.5"/>
+      <line x1="1273" y1="262.5" x2="1273" y2="268.5"/>
+    </g>
+    <g fill="var(--c1, #2C3768)">
+      <polygon points="1269.5,162 1276.5,162 1273,168.5"/>
+      <polygon points="1269.5,215 1276.5,215 1273,222"/>
+      <polygon points="1269.5,268 1276.5,268 1273,275"/>
+    </g>
+
+    <!-- 下行粗箭头（指向结果条） -->
+    <g fill="var(--c1-ink, #1B2764)" stroke="none">
+      <path d="M415.5 328.5 H421.5 V339.5 H425.5 L418.5 348.5 L411.5 339.5 H415.5 Z"/>
+      <path d="M699.5 328.5 H705.5 V339.5 H709.5 L702.5 348.5 L695.5 339.5 H699.5 Z"/>
+      <path d="M991.5 328.5 H997.5 V339.5 H1001.5 L994.5 348.5 L987.5 339.5 H991.5 Z"/>
+      <path d="M1269 328.5 H1275 V339.5 H1279 L1272 348.5 L1265 339.5 H1269 Z"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

@@ -41,6 +41,7 @@ _FALLBACK_REASONING_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     (r".*deepseek-v4[.-]1-flash.*", ("disabled", "low", "high", "max")),
     (r".*deepseek-v4-(?:flash|pro).*", ("disabled", "low", "high", "max")),
     (r".*claude-(?:fable|opus|sonnet|mythos)-5.*", ("low", "medium", "high", "xhigh", "max")),
+    (r".*gpt-6(?:\.\d+)?-(?:astra|sol|luna|terra).*", ("none", "low", "medium", "high", "xhigh", "max")),
     (r".*gpt-5\.6.*", ("none", "low", "medium", "high", "xhigh", "max")),
     (r".*gpt-5\.4.*", ("none", "low", "medium", "high", "xhigh")),
     (r".*glm-5\.3.*", ("low", "high", "max")),
@@ -55,9 +56,21 @@ _EFFORT_PREFERENCE_MAP: dict[str, tuple[str, ...]] = {
     "enabled": ("enabled", "medium", "high", "max", "low"),
     "low": ("low", "medium", "enabled", "high", "max"),
     "medium": ("high", "enabled", "low", "max"),
-    "high": ("high", "max", "enabled", "medium", "low"),
-    "xhigh": ("xhigh", "max", "high", "enabled", "medium"),
+    "high": ("high", "xhigh", "max", "enabled", "medium", "low"),
+    "xhigh": ("xhigh", "max", "high", "enabled", "medium", "low"),
     "max": ("max", "xhigh", "high", "enabled", "medium", "low"),
+}
+
+_EFFORT_PREFERENCE_MAP_COST_FIRST: dict[str, tuple[str, ...]] = {
+    "": ("medium", "low", "enabled", "high", "max"),
+    "disabled": ("disabled", "none", "low"),
+    "none": ("disabled", "none", "low"),
+    "enabled": ("enabled", "low", "medium", "high", "max"),
+    "low": ("low", "enabled", "medium", "high", "max"),
+    "medium": ("low", "enabled", "high", "max"),
+    "high": ("medium", "enabled", "low", "max"),
+    "xhigh": ("high", "medium", "enabled", "max", "low"),
+    "max": ("xhigh", "high", "medium", "enabled", "low"),
 }
 
 _UNIT_IDS: tuple[UnitId, ...] = ("U1", "U2", "U3", "U4", "U5")
@@ -191,6 +204,7 @@ def resolve_model_capabilities(
     api_type: str = "",
     base_url: str = "",
     builtin_path: Path | None = None,
+    supported_levels_override: list[str] | None = None,
 ) -> ModelCapabilities:
     """Resolve supported reasoning levels and token limits from the builtin provider catalog."""
     cleaned_id = str(model_id or "").strip()
@@ -198,6 +212,7 @@ def resolve_model_capabilities(
     mcr = ((data.get("config") or {}).get("modelConfigRules") or {}) if isinstance(data, dict) else {}
 
     levels: list[str] = []
+    matched_specific_levels = False
     context_window: int | None = None
     max_output = 32_768
     supports_image = True
@@ -226,17 +241,26 @@ def resolve_model_capabilities(
                     vals = [str(v).strip() for v in (rl.get("values") or []) if str(v).strip()]
                     if vals:
                         levels = vals
+                        if str(rule.get("modelMatch") or "").strip() not in ("", ".*"):
+                            matched_specific_levels = True
                 mo = opt_specs.get("maxOutputTokens")
                 if isinstance(mo, dict):
                     max_val = mo.get("max")
                     if isinstance(max_val, (int, float)) and int(max_val) > 0:
                         max_output = int(max_val)
 
-    if not levels:
+    if not matched_specific_levels:
         for pat, fallback in _FALLBACK_REASONING_RULES:
+            if pat == ".*" and levels:
+                break
             if _matches_pattern(pat, cleaned_id or "default", ignore_case=True):
                 levels = list(fallback)
                 break
+
+    if supported_levels_override:
+        cleaned_ov = [str(v).strip() for v in supported_levels_override if str(v).strip()]
+        if cleaned_ov:
+            levels = cleaned_ov
 
     # Qianwen compatible-mode Responses rejects input_file even for PDF-capable models.
     if api_type == "openai-responses":
@@ -273,17 +297,42 @@ def supported_reasoning_levels(
     ).supported_levels
 
 
-def pick_reasoning_level(supported: list[str], wanted: str) -> tuple[str, bool, str]:
+def pick_reasoning_level(
+    supported: list[str],
+    wanted: str,
+    *,
+    custom_mapping: dict[str, str] | None = None,
+    strategy: str = "quality_first",
+) -> tuple[str, bool, str]:
     """Map a requested effort level onto the closest valid level supported by the model."""
     wanted_norm = str(wanted or "").strip()
+    key = wanted_norm.lower()
+    pref_table = (
+        _EFFORT_PREFERENCE_MAP_COST_FIRST
+        if str(strategy or "").strip().lower() == "cost_first"
+        else _EFFORT_PREFERENCE_MAP
+    )
+
+    # 1. Explicit custom mapping rule takes priority when configured (profile-level or card-level).
+    mapped_target = str((custom_mapping or {}).get(key) or "").strip().lower()
+    if mapped_target:
+        if not supported or mapped_target in supported:
+            if mapped_target != key:
+                return mapped_target, True, f"按自定义映射：{wanted_norm or 'default'} → {mapped_target}"
+            return mapped_target, False, ""
+        # Custom target itself is unsupported on this model: cascade from custom target onto supported tiers.
+        cascade_prefs = pref_table.get(mapped_target, ("high", "enabled", "medium", "max", "low"))
+        for candidate in cascade_prefs:
+            if candidate in supported:
+                return candidate, True, f"自定义目标 {mapped_target} 不受支持，自动映射为 {candidate}"
+
     if not supported:
         effective = wanted_norm or "high"
         return effective, False, ""
     if wanted_norm and wanted_norm in supported:
         return wanted_norm, False, ""
 
-    key = wanted_norm.lower()
-    prefs = _EFFORT_PREFERENCE_MAP.get(key, ("high", "enabled", "medium", "max", "low"))
+    prefs = pref_table.get(key, ("high", "enabled", "medium", "max", "low"))
     chosen = ""
     for candidate in prefs:
         if candidate in supported:
@@ -293,8 +342,20 @@ def pick_reasoning_level(supported: list[str], wanted: str) -> tuple[str, bool, 
         non_off = [v for v in supported if v.lower() not in ("disabled", "none", "off")]
         chosen = non_off[0] if non_off else supported[0]
 
-    note = f"模型不支持 {wanted_norm or 'default'}，自动映射为 {chosen}"
+    strategy_hint = "省速优先" if strategy == "cost_first" else "质量优先"
+    note = f"模型不支持 {wanted_norm or 'default'}，自动映射为 {chosen}（{strategy_hint}）"
     return chosen, True, note
+
+
+def _merged_effort_mapping(profile: ModelProfile, provider: ProviderConfig) -> dict[str, str]:
+    merged: dict[str, str] = {}
+    for k, v in (getattr(profile, "effort_mapping", None) or {}).items():
+        if str(k).strip() and str(v).strip():
+            merged[str(k).strip().lower()] = str(v).strip().lower()
+    for k, v in (getattr(provider, "effort_mapping", None) or {}).items():
+        if str(k).strip() and str(v).strip():
+            merged[str(k).strip().lower()] = str(v).strip().lower()
+    return merged
 
 
 def _normalize_effort_literal(level: str) -> EffortLevel:
@@ -313,17 +374,24 @@ def resolve_effort_table(
 ) -> dict[str, EffortResolution]:
     """Resolve effective reasoning levels for U1..U5 and all configured sub-roles."""
     result: dict[str, EffortResolution] = {}
+    strategy = getattr(profile, "effort_mapping_strategy", "quality_first")
     for unit in _UNIT_IDS:
-        provider = profile.unit_model_overrides.get(unit, profile.provider)
+        provider = effective_slot_provider(profile, unit)
         caps = resolve_model_capabilities(
             provider.model_id,
             api_type=provider.api_type,
             base_url=provider.base_url,
             builtin_path=builtin_path,
+            supported_levels_override=provider.supported_levels_override,
         )
         recommended = RECOMMENDED_EFFORT_BY_UNIT[unit]
         configured = profile.effort_by_unit.get(unit, recommended)
-        eff_raw, mapped, note = pick_reasoning_level(caps.supported_levels, configured)
+        eff_raw, mapped, note = pick_reasoning_level(
+            caps.supported_levels,
+            configured,
+            custom_mapping=_merged_effort_mapping(profile, provider),
+            strategy=strategy,
+        )
         if unit == "U5" and configured == "max" and not note:
             note = "写作不建议开启 max，推荐保持 medium 以防重推公式"
         elif unit == "U2" and configured in ("disabled", "low") and not note:
@@ -342,7 +410,7 @@ def resolve_effort_table(
     for role_key in sorted(role_keys):
         unit_prefix = role_key.split(":", 1)[0]
         provider = (
-            profile.unit_model_overrides.get(unit_prefix, profile.provider)  # type: ignore[arg-type]
+            effective_slot_provider(profile, unit_prefix)
             if unit_prefix in _UNIT_IDS
             else profile.provider
         )
@@ -351,10 +419,16 @@ def resolve_effort_table(
             api_type=provider.api_type,
             base_url=provider.base_url,
             builtin_path=builtin_path,
+            supported_levels_override=provider.supported_levels_override,
         )
         recommended = RECOMMENDED_EFFORT_BY_ROLE.get(role_key, "medium")
         configured = profile.effort_overrides_by_role.get(role_key, recommended)
-        eff_raw, mapped, note = pick_reasoning_level(caps.supported_levels, configured)
+        eff_raw, mapped, note = pick_reasoning_level(
+            caps.supported_levels,
+            configured,
+            custom_mapping=_merged_effort_mapping(profile, provider),
+            strategy=strategy,
+        )
         result[role_key] = EffortResolution(
             target=role_key,
             recommended=recommended,
@@ -414,13 +488,19 @@ def resolve_unit_route(
         api_type=provider.api_type,
         base_url=provider.base_url,
         builtin_path=builtin_path,
+        supported_levels_override=provider.supported_levels_override,
     )
     effort_table = resolve_effort_table(profile, builtin_path=builtin_path)
     role_key = f"{unit}:{role}"
     if effort_override:
         # A read-only reviewer that exhausted its output budget on reasoning may be retried
         # at a lower effort without touching the configured role profile.
-        eff_raw, mapped, note = pick_reasoning_level(caps.supported_levels, effort_override)
+        eff_raw, mapped, note = pick_reasoning_level(
+            caps.supported_levels,
+            effort_override,
+            custom_mapping=_merged_effort_mapping(profile, provider),
+            strategy=getattr(profile, "effort_mapping_strategy", "quality_first"),
+        )
         effort = EffortResolution(
             target=role_key,
             recommended=RECOMMENDED_EFFORT_BY_ROLE.get(role_key, "medium"),
@@ -470,6 +550,71 @@ def resolve_unit_route(
     )
 
 
+def resolve_figure_artist_route(
+    profile: ModelProfile,
+    artist_id: str,
+    *,
+    engine_mode: EngineMode = "custom",
+    builtin_path: Path | None = None,
+) -> ResolvedUnitRoute:
+    """Resolve provider and effort for one figure artist ('artist_1'..'artist_4'), falling back to U4."""
+    base = resolve_unit_route(
+        profile,
+        "U4",
+        role=artist_id,
+        engine_mode=engine_mode,
+        builtin_path=builtin_path,
+    )
+    overrides = getattr(profile, "figure_artist_overrides", None) or {}
+    if artist_id not in overrides:
+        return base
+    provider = effective_slot_provider(profile, artist_id)
+    caps = resolve_model_capabilities(
+        provider.model_id,
+        api_type=provider.api_type,
+        base_url=provider.base_url,
+        builtin_path=builtin_path,
+        supported_levels_override=provider.supported_levels_override,
+    )
+    eff_raw, mapped, note = pick_reasoning_level(
+        caps.supported_levels,
+        base.effort.configured,
+        custom_mapping=_merged_effort_mapping(profile, provider),
+        strategy=getattr(profile, "effort_mapping_strategy", "quality_first"),
+    )
+    effort = EffortResolution(
+        target=f"U4:{artist_id}",
+        recommended=base.effort.recommended,
+        configured=base.effort.configured,
+        effective=_normalize_effort_literal(eff_raw),
+        supported_levels=list(caps.supported_levels),
+        mapped=mapped,
+        note=note,
+    )
+    physical_window, hard_threshold = resolve_context_limits(profile.context_window_preset, provider, caps)
+    effective_window = (
+        compute_stock_virtual_window(
+            profile.context_window_preset,
+            physical_window,
+            max_output_tokens=caps.output_limit(provider),
+        )
+        if engine_mode == "stock_fallback"
+        else physical_window
+    )
+    return ResolvedUnitRoute(
+        unit="U4",
+        role=artist_id,
+        engine_mode=engine_mode,
+        provider=provider,
+        effort=effort,
+        capabilities=caps,
+        physical_window=physical_window,
+        effective_context_window=effective_window,
+        hard_threshold=hard_threshold,
+        compact=base.compact,
+    )
+
+
 def resolve_discussion_route(
     profile: ModelProfile,
     *,
@@ -492,9 +637,15 @@ def resolve_discussion_route(
         api_type=provider.api_type,
         base_url=provider.base_url,
         builtin_path=builtin_path,
+        supported_levels_override=provider.supported_levels_override,
     )
     wanted_effort = str(effort_override or profile.chat_subagent_effort or "medium").strip()
-    eff_raw, mapped, note = pick_reasoning_level(caps.supported_levels, wanted_effort)
+    eff_raw, mapped, note = pick_reasoning_level(
+        caps.supported_levels,
+        wanted_effort,
+        custom_mapping=_merged_effort_mapping(profile, provider),
+        strategy=getattr(profile, "effort_mapping_strategy", "quality_first"),
+    )
     effort = EffortResolution(
         target="chat_subagent",
         recommended="medium",

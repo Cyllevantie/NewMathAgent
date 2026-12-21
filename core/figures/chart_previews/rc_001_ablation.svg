@@ -1,0 +1,141 @@
+<svg preserveAspectRatio="xMidYMid meet" xmlns:xlink="http://www.w3.org/1999/xlink" width="100%" height="100%" viewBox="0 0 487.88 272.66608" xmlns="http://www.w3.org/2000/svg" version="1.1"><defs><style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style></defs><g id="rc1_figure_1"><g id="rc1_patch_1"><path d="M 0 272.7 
+L 487.9 272.7 
+L 487.9 0 
+L 0 0 
+z
+" style="fill: #ffffff"/></g><g id="rc1_axes_1"><g id="rc1_patch_2"><path d="M 42.2 234.8 
+L 480.7 234.8 
+L 480.7 30.4 
+L 42.2 30.4 
+z
+" style="fill: #ffffff"/></g><g id="rc1_matplotlib.axis_1"><g id="rc1_xtick_1"><g id="rc1_line2d_1"/><g id="rc1_text_1"><text style="font-size: 9.5px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1e293b" x="83.5" y="250.3" transform="rotate(-0 83.5 250.3)">完整模型</text></g></g><g id="rc1_xtick_2"><g id="rc1_line2d_2"/><g id="rc1_text_2"><text style="font-size: 9.5px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; fill: #1e293b" transform="translate(135.7 250.4)">去除光伏</text><text style="font-size: 9.5px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; fill: #1e293b" transform="translate(145.2 262.6)">预测</text></g></g><g id="rc1_xtick_3"><g id="rc1_line2d_3"/><g id="rc1_text_3"><text style="font-size: 9.5px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; fill: #1e293b" transform="translate(206.8 250.4)">去除负荷</text><text style="font-size: 9.5px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; fill: #1e293b" transform="translate(216.3 262.6)">预测</text></g></g><g id="rc1_xtick_4"><g id="rc1_line2d_4"/><g id="rc1_text_4"><text style="font-size: 9.5px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; fill: #1e293b" transform="translate(278 250.4)">去除电池</text><text style="font-size: 9.5px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; fill: #1e293b" transform="translate(287.5 262.7)">衰减</text></g></g><g id="rc1_xtick_5"><g id="rc1_line2d_5"/><g id="rc1_text_5"><text style="font-size: 9.5px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; fill: #1e293b" transform="translate(349.2 250.4)">去除碳价</text><text style="font-size: 9.5px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; fill: #1e293b" transform="translate(358.7 262.7)">机制</text></g></g><g id="rc1_xtick_6"><g id="rc1_line2d_6"/><g id="rc1_text_6"><text style="font-size: 9.5px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; fill: #1e293b" transform="translate(429.9 250.4)">贪心</text><text style="font-size: 9.5px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; fill: #1e293b" transform="translate(429.9 262.6)">基线</text></g></g></g><g id="rc1_matplotlib.axis_2"><g id="rc1_ytick_1"><g id="rc1_line2d_7"><path d="M 42.2 234.8 
+L 480.7 234.8 
+" clip-path="url(#rc1_pd859aea32d)" style="fill: none; stroke-dasharray: 2.22,0.96; stroke-dashoffset: 0; stroke: #cbd5e1; stroke-opacity: 0.28; stroke-width: 0.6"/></g><g id="rc1_line2d_8"><defs><path id="rc1_m5b64c5ec3a" d="M 0 0 
+L -3.5 0 
+" style="stroke: #334155; stroke-width: 0.8"/></defs><g><use xlink:href="#rc1_m5b64c5ec3a" x="42.2" y="234.8" style="fill: #334155; stroke: #334155; stroke-width: 0.8"/></g></g><g id="rc1_text_7"><text style="font-size: 9.5px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #334155" x="35.2" y="238.8" transform="rotate(-0 35.2 238.8)">0</text></g></g><g id="rc1_ytick_2"><g id="rc1_line2d_9"><path d="M 42.2 186.1 
+L 480.7 186.1 
+" clip-path="url(#rc1_pd859aea32d)" style="fill: none; stroke-dasharray: 2.22,0.96; stroke-dashoffset: 0; stroke: #cbd5e1; stroke-opacity: 0.28; stroke-width: 0.6"/></g><g id="rc1_line2d_10"><g><use xlink:href="#rc1_m5b64c5ec3a" x="42.2" y="186.1" style="fill: #334155; stroke: #334155; stroke-width: 0.8"/></g></g><g id="rc1_text_8"><text style="font-size: 9.5px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #334155" x="35.2" y="190.2" transform="rotate(-0 35.2 190.2)">10</text></g></g><g id="rc1_ytick_3"><g id="rc1_line2d_11"><path d="M 42.2 137.5 
+L 480.7 137.5 
+" clip-path="url(#rc1_pd859aea32d)" style="fill: none; stroke-dasharray: 2.22,0.96; stroke-dashoffset: 0; stroke: #cbd5e1; stroke-opacity: 0.28; stroke-width: 0.6"/></g><g id="rc1_line2d_12"><g><use xlink:href="#rc1_m5b64c5ec3a" x="42.2" y="137.5" style="fill: #334155; stroke: #334155; stroke-width: 0.8"/></g></g><g id="rc1_text_9"><text style="font-size: 9.5px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #334155" x="35.2" y="141.5" transform="rotate(-0 35.2 141.5)">20</text></g></g><g id="rc1_ytick_4"><g id="rc1_line2d_13"><path d="M 42.2 88.8 
+L 480.7 88.8 
+" clip-path="url(#rc1_pd859aea32d)" style="fill: none; stroke-dasharray: 2.22,0.96; stroke-dashoffset: 0; stroke: #cbd5e1; stroke-opacity: 0.28; stroke-width: 0.6"/></g><g id="rc1_line2d_14"><g><use xlink:href="#rc1_m5b64c5ec3a" x="42.2" y="88.8" style="fill: #334155; stroke: #334155; stroke-width: 0.8"/></g></g><g id="rc1_text_10"><text style="font-size: 9.5px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #334155" x="35.2" y="92.9" transform="rotate(-0 35.2 92.9)">30</text></g></g><g id="rc1_ytick_5"><g id="rc1_line2d_15"><path d="M 42.2 40.2 
+L 480.7 40.2 
+" clip-path="url(#rc1_pd859aea32d)" style="fill: none; stroke-dasharray: 2.22,0.96; stroke-dashoffset: 0; stroke: #cbd5e1; stroke-opacity: 0.28; stroke-width: 0.6"/></g><g id="rc1_line2d_16"><g><use xlink:href="#rc1_m5b64c5ec3a" x="42.2" y="40.2" style="fill: #334155; stroke: #334155; stroke-width: 0.8"/></g></g><g id="rc1_text_11"><text style="font-size: 9.5px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #334155" x="35.2" y="44.2" transform="rotate(-0 35.2 44.2)">40</text></g></g><g id="rc1_text_12"><text style="font-size: 10.5px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1e293b" x="16.2" y="132.6" transform="rotate(-90 16.2 132.6)">碳减排率 (%)</text></g></g><g id="rc1_line2d_17"><path d="M 42.2 65.5 
+L 480.7 65.5 
+" clip-path="url(#rc1_pd859aea32d)" style="fill: none; stroke-dasharray: 3.6,2.7; stroke-dashoffset: 0; stroke: #475569; stroke-opacity: 0.9; stroke-width: 0.9"/></g><g id="rc1_patch_3"><path d="M 42.2 234.8 
+L 42.2 30.4 
+" style="fill: none; stroke: #334155; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/></g><g id="rc1_patch_4"><path d="M 42.2 234.8 
+L 480.7 234.8 
+" style="fill: none; stroke: #334155; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/></g><g id="rc1_patch_5"><path d="M 61.4 234.8 
+L 105.6 234.8 
+L 105.6 65.5 
+L 61.4 65.5 
+z
+" clip-path="url(#rc1_pd859aea32d)" style="fill: url(#rc1_h50d116796c); fill-opacity: 0.2; stroke: var(--c1, #1E4E79); stroke-width: 1.6; stroke-linejoin: miter"/></g><g id="rc1_patch_6"><path d="M 132.6 234.8 
+L 176.7 234.8 
+L 176.7 83 
+L 132.6 83 
+z
+" clip-path="url(#rc1_pd859aea32d)" style="fill: #ffffff; stroke: var(--c2, #0F8B8D); stroke-width: 1.6; stroke-linejoin: miter"/></g><g id="rc1_patch_7"><path d="M 203.8 234.8 
+L 247.9 234.8 
+L 247.9 76.6 
+L 203.8 76.6 
+z
+" clip-path="url(#rc1_pd859aea32d)" style="fill: #ffffff; stroke: var(--c2, #0F8B8D); stroke-width: 1.6; stroke-linejoin: miter"/></g><g id="rc1_patch_8"><path d="M 275 234.8 
+L 319.1 234.8 
+L 319.1 88.3 
+L 275 88.3 
+z
+" clip-path="url(#rc1_pd859aea32d)" style="fill: #ffffff; stroke: var(--c3, #D97706); stroke-width: 1.6; stroke-linejoin: miter"/></g><g id="rc1_patch_9"><path d="M 346.1 234.8 
+L 390.3 234.8 
+L 390.3 100.5 
+L 346.1 100.5 
+z
+" clip-path="url(#rc1_pd859aea32d)" style="fill: #ffffff; stroke: var(--c3, #D97706); stroke-width: 1.6; stroke-linejoin: miter"/></g><g id="rc1_patch_10"><path d="M 417.3 234.8 
+L 461.5 234.8 
+L 461.5 130.7 
+L 417.3 130.7 
+z
+" clip-path="url(#rc1_pd859aea32d)" style="fill: #ffffff; stroke: var(--c4, #B91C1C); stroke-width: 1.6; stroke-linejoin: miter"/></g><g id="rc1_text_13"><text style="font-style: italic; font-size: 9.2px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #475569" x="83.5" y="55.2" transform="rotate(-0 83.5 55.2)">参照</text></g><g id="rc1_text_14"><text style="font-size: 9.2px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1e293b" x="154.7" y="72.4" transform="rotate(-0 154.7 72.4)">−3.6**</text></g><g id="rc1_text_15"><text style="font-size: 9.2px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1e293b" x="225.8" y="66.4" transform="rotate(-0 225.8 66.4)">−2.3**</text></g><g id="rc1_text_16"><text style="font-size: 9.2px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1e293b" x="297" y="77.7" transform="rotate(-0 297 77.7)">−4.7***</text></g><g id="rc1_text_17"><text style="font-size: 9.2px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1e293b" x="368.2" y="90.3" transform="rotate(-0 368.2 90.3)">−7.2***</text></g><g id="rc1_text_18"><text style="font-size: 9.2px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1e293b" x="439.4" y="119.8" transform="rotate(-0 439.4 119.8)">−13.4***</text></g><g id="rc1_LineCollection_1"><path d="M 83.5 68.1 
+L 83.5 62.8 
+" clip-path="url(#rc1_pd859aea32d)" style="fill: none; stroke: #334155"/></g><g id="rc1_line2d_18"><defs><path id="rc1_m7e1a4e4dc7" d="M 4.5 0 
+L -4.5 -0 
+" style="stroke: #334155"/></defs><g clip-path="url(#rc1_pd859aea32d)"><use xlink:href="#rc1_m7e1a4e4dc7" x="83.5" y="68.1" style="fill: #1f77b4; stroke: #334155"/></g></g><g id="rc1_line2d_19"><g clip-path="url(#rc1_pd859aea32d)"><use xlink:href="#rc1_m7e1a4e4dc7" x="83.5" y="62.8" style="fill: #1f77b4; stroke: #334155"/></g></g><g id="rc1_LineCollection_2"><path d="M 154.7 85.3 
+L 154.7 80.6 
+" clip-path="url(#rc1_pd859aea32d)" style="fill: none; stroke: #334155"/></g><g id="rc1_line2d_20"><g clip-path="url(#rc1_pd859aea32d)"><use xlink:href="#rc1_m7e1a4e4dc7" x="154.7" y="85.3" style="fill: #1f77b4; stroke: #334155"/></g></g><g id="rc1_line2d_21"><g clip-path="url(#rc1_pd859aea32d)"><use xlink:href="#rc1_m7e1a4e4dc7" x="154.7" y="80.6" style="fill: #1f77b4; stroke: #334155"/></g></g><g id="rc1_LineCollection_3"><path d="M 225.8 78.7 
+L 225.8 74.6 
+" clip-path="url(#rc1_pd859aea32d)" style="fill: none; stroke: #334155"/></g><g id="rc1_line2d_22"><g clip-path="url(#rc1_pd859aea32d)"><use xlink:href="#rc1_m7e1a4e4dc7" x="225.8" y="78.7" style="fill: #1f77b4; stroke: #334155"/></g></g><g id="rc1_line2d_23"><g clip-path="url(#rc1_pd859aea32d)"><use xlink:href="#rc1_m7e1a4e4dc7" x="225.8" y="74.6" style="fill: #1f77b4; stroke: #334155"/></g></g><g id="rc1_LineCollection_4"><path d="M 297 90.8 
+L 297 85.9 
+" clip-path="url(#rc1_pd859aea32d)" style="fill: none; stroke: #334155"/></g><g id="rc1_line2d_24"><g clip-path="url(#rc1_pd859aea32d)"><use xlink:href="#rc1_m7e1a4e4dc7" x="297" y="90.8" style="fill: #1f77b4; stroke: #334155"/></g></g><g id="rc1_line2d_25"><g clip-path="url(#rc1_pd859aea32d)"><use xlink:href="#rc1_m7e1a4e4dc7" x="297" y="85.9" style="fill: #1f77b4; stroke: #334155"/></g></g><g id="rc1_LineCollection_5"><path d="M 368.2 102.4 
+L 368.2 98.5 
+" clip-path="url(#rc1_pd859aea32d)" style="fill: none; stroke: #334155"/></g><g id="rc1_line2d_26"><g clip-path="url(#rc1_pd859aea32d)"><use xlink:href="#rc1_m7e1a4e4dc7" x="368.2" y="102.4" style="fill: #1f77b4; stroke: #334155"/></g></g><g id="rc1_line2d_27"><g clip-path="url(#rc1_pd859aea32d)"><use xlink:href="#rc1_m7e1a4e4dc7" x="368.2" y="98.5" style="fill: #1f77b4; stroke: #334155"/></g></g><g id="rc1_LineCollection_6"><path d="M 439.4 133.3 
+L 439.4 128 
+" clip-path="url(#rc1_pd859aea32d)" style="fill: none; stroke: #334155"/></g><g id="rc1_line2d_28"><g clip-path="url(#rc1_pd859aea32d)"><use xlink:href="#rc1_m7e1a4e4dc7" x="439.4" y="133.3" style="fill: #1f77b4; stroke: #334155"/></g></g><g id="rc1_line2d_29"><g clip-path="url(#rc1_pd859aea32d)"><use xlink:href="#rc1_m7e1a4e4dc7" x="439.4" y="128" style="fill: #1f77b4; stroke: #334155"/></g></g><g id="rc1_PathCollection_1"><defs><path id="rc1_m3b4b32aebf" d="M 0 2 
+C 0.5 2 1 1.8 1.4 1.4 
+C 1.8 1 2 0.5 2 0 
+C 2 -0.5 1.8 -1 1.4 -1.4 
+C 1 -1.8 0.5 -2 0 -2 
+C -0.5 -2 -1 -1.8 -1.4 -1.4 
+C -1.8 -1 -2 -0.5 -2 0 
+C -2 0.5 -1.8 1 -1.4 1.4 
+C -1 1.8 -0.5 2 0 2 
+z
+" style="stroke: #ffffff; stroke-width: 0.35"/></defs><g clip-path="url(#rc1_pd859aea32d)"><use xlink:href="#rc1_m3b4b32aebf" x="78.1" y="68.9" style="fill: #334155; stroke: #ffffff; stroke-width: 0.35"/><use xlink:href="#rc1_m3b4b32aebf" x="83.5" y="65.5" style="fill: #334155; stroke: #ffffff; stroke-width: 0.35"/><use xlink:href="#rc1_m3b4b32aebf" x="88.8" y="62.5" style="fill: #334155; stroke: #ffffff; stroke-width: 0.35"/></g></g><g id="rc1_PathCollection_2"><g clip-path="url(#rc1_pd859aea32d)"><use xlink:href="#rc1_m3b4b32aebf" x="149.3" y="85.4" style="fill: #334155; stroke: #ffffff; stroke-width: 0.35"/><use xlink:href="#rc1_m3b4b32aebf" x="154.7" y="83" style="fill: #334155; stroke: #ffffff; stroke-width: 0.35"/><use xlink:href="#rc1_m3b4b32aebf" x="160" y="80.1" style="fill: #334155; stroke: #ffffff; stroke-width: 0.35"/></g></g><g id="rc1_PathCollection_3"><g clip-path="url(#rc1_pd859aea32d)"><use xlink:href="#rc1_m3b4b32aebf" x="220.5" y="79.1" style="fill: #334155; stroke: #ffffff; stroke-width: 0.35"/><use xlink:href="#rc1_m3b4b32aebf" x="225.8" y="76.6" style="fill: #334155; stroke: #ffffff; stroke-width: 0.35"/><use xlink:href="#rc1_m3b4b32aebf" x="231.2" y="74.2" style="fill: #334155; stroke: #ffffff; stroke-width: 0.35"/></g></g><g id="rc1_PathCollection_4"><g clip-path="url(#rc1_pd859aea32d)"><use xlink:href="#rc1_m3b4b32aebf" x="291.7" y="90.8" style="fill: #334155; stroke: #ffffff; stroke-width: 0.35"/><use xlink:href="#rc1_m3b4b32aebf" x="297" y="88.3" style="fill: #334155; stroke: #ffffff; stroke-width: 0.35"/><use xlink:href="#rc1_m3b4b32aebf" x="302.4" y="85.4" style="fill: #334155; stroke: #ffffff; stroke-width: 0.35"/></g></g><g id="rc1_PathCollection_5"><g clip-path="url(#rc1_pd859aea32d)"><use xlink:href="#rc1_m3b4b32aebf" x="362.9" y="102.9" style="fill: #334155; stroke: #ffffff; stroke-width: 0.35"/><use xlink:href="#rc1_m3b4b32aebf" x="368.2" y="100.5" style="fill: #334155; stroke: #ffffff; stroke-width: 0.35"/><use xlink:href="#rc1_m3b4b32aebf" x="373.6" y="97.6" style="fill: #334155; stroke: #ffffff; stroke-width: 0.35"/></g></g><g id="rc1_PathCollection_6"><g clip-path="url(#rc1_pd859aea32d)"><use xlink:href="#rc1_m3b4b32aebf" x="434.1" y="133.6" style="fill: #334155; stroke: #ffffff; stroke-width: 0.35"/><use xlink:href="#rc1_m3b4b32aebf" x="439.4" y="130.7" style="fill: #334155; stroke: #ffffff; stroke-width: 0.35"/><use xlink:href="#rc1_m3b4b32aebf" x="444.7" y="127.2" style="fill: #334155; stroke: #ffffff; stroke-width: 0.35"/></g></g><g id="rc1_legend_1"><g id="rc1_patch_11"><path d="M 111.3 19.7 
+L 123.7 19.7 
+L 123.7 12.1 
+L 111.3 12.1 
+z
+" style="fill: url(#rc1_h50d116796c); fill-opacity: 0.2; stroke: var(--c1, #1E4E79); stroke-width: 1.4; stroke-linejoin: miter"/></g><g id="rc1_text_19"><text style="font-size: 9.5px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; text-anchor: start" x="128.9" y="19.2" transform="rotate(-0 128.9 19.2)">完整模型</text></g><g id="rc1_patch_12"><path d="M 180.2 19.7 
+L 192.6 19.7 
+L 192.6 12.1 
+L 180.2 12.1 
+z
+" style="fill: #ffffff; stroke: var(--c2, #0F8B8D); stroke-width: 1.4; stroke-linejoin: miter"/></g><g id="rc1_text_20"><text style="font-size: 9.5px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; text-anchor: start" x="197.8" y="19.2" transform="rotate(-0 197.8 19.2)">去除预测模块</text></g><g id="rc1_patch_13"><path d="M 268.1 19.7 
+L 280.4 19.7 
+L 280.4 12.1 
+L 268.1 12.1 
+z
+" style="fill: #ffffff; stroke: var(--c3, #D97706); stroke-width: 1.4; stroke-linejoin: miter"/></g><g id="rc1_text_21"><text style="font-size: 9.5px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; text-anchor: start" x="285.7" y="19.2" transform="rotate(-0 285.7 19.2)">去除机理模块</text></g><g id="rc1_patch_14"><path d="M 356 19.7 
+L 368.3 19.7 
+L 368.3 12.1 
+L 356 12.1 
+z
+" style="fill: #ffffff; stroke: var(--c4, #B91C1C); stroke-width: 1.4; stroke-linejoin: miter"/></g><g id="rc1_text_22"><text style="font-size: 9.5px; font-family: 'SimHei', 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif; text-anchor: start" x="373.5" y="19.2" transform="rotate(-0 373.5 19.2)">贪心基线</text></g></g></g></g><defs><clipPath id="rc1_pd859aea32d"><rect x="42.2" y="30.4" width="438.48" height="204.336"/></clipPath></defs><defs><pattern id="rc1_h50d116796c" patternUnits="userSpaceOnUse" x="0" y="0" width="72" height="72"><rect x="0" y="0" width="73" height="73" fill="var(--c1, #1E4E79)"/><path d="M -36 36 
+L 36 -36 
+M -32 40 
+L 40 -32 
+M -28 44 
+L 44 -28 
+M -24 48 
+L 48 -24 
+M -20 52 
+L 52 -20 
+M -16 56 
+L 56 -16 
+M -12 60 
+L 60 -12 
+M -8 64 
+L 64 -8 
+M -4 68 
+L 68 -4 
+M 0 72 
+L 72 0 
+M 4 76 
+L 76 4 
+M 8 80 
+L 80 8 
+M 12 84 
+L 84 12 
+M 16 88 
+L 88 16 
+M 20 92 
+L 92 20 
+M 24 96 
+L 96 24 
+M 28 100 
+L 100 28 
+M 32 104 
+L 104 32 
+M 36 108 
+L 108 36 
+" style="fill: var(--c1, #1E4E79); stroke: var(--c1, #1E4E79); stroke-width: 1.0; stroke-linecap: butt; stroke-linejoin: miter"/></pattern></defs></svg>

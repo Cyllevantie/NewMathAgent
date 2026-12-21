@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>城市综合能源微电网多目标低碳调度 · 耦合协调度模型</title>
+<style>
+  :root{
+    
+    --canvas-bg:#ffffff;
+    --ink-primary:#1e293b;
+    --ink-muted:#64748b;
+    --wire-stroke:#475569;
+    --grid-line:#e2e8f0;
+
+    --c1:#1e4e79;        --c1-tint:#dbe8f4;   --c1-soft:#f0f5fa;   --c1-ink:#122d47;
+    --c2:#0f766e;        --c2-tint:#d4ecea;   --c2-soft:#eff8f7;   --c2-ink:#0a4a45;
+    --c3:#b45309;        --c3-tint:#fbe6cc;   --c3-soft:#fdf5ec;   --c3-ink:#7c3906;
+    --c4:#7c3aed;        --c4-tint:#e9defc;   --c4-soft:#f6f1fe;   --c4-ink:#4c2288;
+    --cmap-grad:linear-gradient(90deg,#dbe8f4 0%,#9fc2e2 38%,#e8b76a 72%,#b4532a 100%);
+  }
+  html, body { margin:0; padding:0; background: var(--canvas-bg,#ffffff); }
+  * { box-sizing: border-box; }
+
+  .fig{
+    width:720px; height:423px;
+    position:relative; overflow:hidden;
+    box-sizing:border-box;
+    background: var(--canvas-bg,#ffffff);
+    padding:12px;
+    display:flex; flex-direction:column; gap:8px;
+    font-family:"Lexend","Microsoft YaHei","PingFang SC",sans-serif;
+    -webkit-font-smoothing:antialiased;
+    color: var(--ink-primary,#1e293b);
+    user-select:none;
+  }
+  i, em{ font-family:"Times New Roman",Georgia,serif; font-style:italic; }
+  sub, sup{ font-size:0.66em; line-height:0; }
+
+  /* ================= HEADER ================= */
+  .hdr{
+    height:22px; flex:0 0 22px;
+    display:grid; grid-template-columns: minmax(0,1fr) auto; gap:8px;
+    align-items:center;
+    border-bottom:0.9px solid var(--grid-line,#e2e8f0);
+  }
+  .hdr-title{
+    font-size:12.5px; font-weight:600; letter-spacing:.2px;
+    color: var(--ink-primary,#1e293b);
+    display:flex; align-items:center; gap:6px;
+    white-space:nowrap; overflow:hidden;
+  }
+  .hdr-title span.dot{
+    width:7px;height:7px;border-radius:50%;
+    background: var(--c1,#1e4e79); flex:0 0 7px;
+  }
+  .hdr-tag{
+    font-size:10.5px; color: var(--ink-muted,#64748b);
+    border:0.9px solid var(--grid-line,#e2e8f0);
+    border-radius:999px; padding:1px 8px; white-space:nowrap;
+  }
+
+  /* ================= BODY GRID ================= */
+  .body{
+    flex:1 1 auto; min-height:0;
+    display:grid;
+    grid-template-columns: 224px 20px 168px 20px 250px;
+    grid-template-rows: auto 1fr auto;
+    column-gap:0; row-gap:6px;
+    align-items:stretch;
+  }
+
+  /* column header row */
+  .ch{
+    font-size:10.5px; font-weight:600; letter-spacing:.3px;
+    color: var(--ink-muted,#64748b);
+    text-align:center; text-transform:none;
+    align-self:end; padding-bottom:2px;
+    border-bottom:0.9px dashed var(--grid-line,#e2e8f0);
+  }
+
+  /* ================= LEFT: SUBSYSTEM CARDS ================= */
+  .col-left{
+    grid-column:1; grid-row:2;
+    display:flex; flex-direction:column; gap:6px;
+    min-height:0;
+  }
+  .sub{
+    flex:1 1 0; min-height:0;
+    background: var(--c1-soft,#f0f5fa);
+    border-left:2.4px solid var(--c1,#1e4e79);
+    border-radius:3px;
+    padding:5px 7px 5px 8px;
+    display:grid; grid-template-columns: minmax(0,1fr) 58px;
+    gap:6px; align-items:center;
+  }
+  .sub.c2{ background: var(--c2-soft,#eff8f7); border-left-color: var(--c2,#0f766e); }
+  .sub.c3{ background: var(--c3-soft,#fdf5ec); border-left-color: var(--c3,#b45309); }
+
+  .sub-name{
+    font-size:11.5px; font-weight:600; line-height:1.15;
+    color: var(--c1-ink,#122d47);
+  }
+  .sub.c2 .sub-name{ color: var(--c2-ink,#0a4a45); }
+  .sub.c3 .sub-name{ color: var(--c3-ink,#7c3906); }
+
+  .sub-list{
+    font-size:10.5px; line-height:1.35; color: var(--ink-muted,#64748b);
+    margin-top:2px;
+  }
+  .sub-val{
+    background: var(--canvas-bg,#ffffff);
+    border:0.9px solid var(--c1,#1e4e79);
+    border-radius:3px;
+    text-align:center; padding:3px 2px;
+    display:flex; flex-direction:column; gap:1px;
+    line-height:1.15;
+  }
+  .sub.c2 .sub-val{ border-color: var(--c2,#0f766e); }
+  .sub.c3 .sub-val{ border-color: var(--c3,#b45309); }
+  .sub-val b{ font-size:12px; font-weight:700; color: var(--c1-ink,#122d47); }
+  .sub.c2 .sub-val b{ color: var(--c2-ink,#0a4a45); }
+  .sub.c3 .sub-val b{ color: var(--c3-ink,#7c3906); }
+  .sub-val small{ font-size:9.5px; color: var(--ink-muted,#64748b); }
+
+  /* ================= FORWARDED ARROW COLUMNS ================= */
+  .arrow-col{
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    gap:0; min-height:0;
+  }
+  .arrow-col svg{ display:block; }
+
+  /* ================= MIDDLE: MODEL STACK ================= */
+  .col-mid{
+    grid-column:3; grid-row:2;
+    display:flex; flex-direction:column; gap:6px; min-height:0;
+  }
+  .calc{
+    background: var(--canvas-bg,#ffffff);
+    border:0.9px solid var(--grid-line,#e2e8f0);
+    border-radius:3px;
+    padding:5px 6px;
+    text-align:center;
+    display:flex; flex-direction:column; justify-content:center; gap:2px;
+    min-height:0;
+  }
+  .calc .cn{
+    font-size:11.5px; font-weight:600; color: var(--ink-primary,#1e293b); line-height:1.15;
+  }
+  .calc .cf{
+    font-size:11px; color: var(--c1,#1e4e79); line-height:1.2;
+    background: var(--c1-soft,#f0f5fa);
+    border-radius:2px; padding:2px 3px;
+    white-space:nowrap; overflow:hidden;
+  }
+  .calc.foc{
+    border:1.5px solid var(--c3,#b45309);
+    background: var(--c3-soft,#fdf5ec);
+    flex:1.25 1 0;
+  }
+  .calc.foc .cn{ color: var(--c3-ink,#7c3906); font-size:12px; }
+  .calc.foc .cf{
+    background:#ffffff; color: var(--c3-ink,#7c3906);
+    border:0.9px solid var(--c3-tint,#fbe6cc); font-size:12px; font-weight:600;
+  }
+  .mini-stack{
+    display:flex; align-items:center; justify-content:center;
+    flex:0 0 auto;
+  }
+
+  /* ================= RIGHT PANEL ================= */
+  .col-right{
+    grid-column:5; grid-row:2;
+    display:grid; grid-template-rows: auto auto; gap:6px; min-height:0;
+  }
+  .panel{
+    border:0.9px solid var(--grid-line,#e2e8f0);
+    border-radius:3px;
+    background: var(--canvas-bg,#ffffff);
+    padding:5px 7px;
+    display:flex; flex-direction:column; gap:4px;
+    min-height:0; overflow:hidden;
+  }
+  .panel-h{
+    font-size:10.5px; font-weight:600; color: var(--ink-muted,#64748b);
+    letter-spacing:.2px; display:flex; align-items:center; gap:5px;
+  }
+  .panel-h .bar{
+    width:3px; height:9px; border-radius:1px;
+    background: var(--c4,#7c3aed);
+  }
+
+  /* grade table */
+  .grade{
+    display:grid; grid-template-columns: 62px 1fr 58px;
+    font-size:10px; line-height:1.25; align-items:center;
+  }
+  .grade .gh{
+    color: var(--ink-muted,#64748b); font-weight:600;
+    border-bottom:0.9px solid var(--grid-line,#e2e8f0);
+    padding-bottom:2px; margin-bottom:2px;
+  }
+  .grade .gr{ padding:2.5px 0; border-bottom:0.9px dashed var(--grid-line,#e2e8f0); }
+  .grade .gr:last-child{ border-bottom:none; }
+  .grade .zone{ font-family:"Times New Roman",Georgia,serif; font-style:italic; color: var(--ink-primary,#1e293b); }
+  .grade .lvl{ color: var(--ink-primary,#1e293b); font-weight:600; }
+  .grade .tp{ color: var(--ink-muted,#64748b); text-align:right; }
+
+  .swatch{
+    display:inline-block; width:7px; height:7px; border-radius:2px; margin-right:4px;
+    vertical-align:middle;
+  }
+
+  /* evolution chart */
+  .chart svg{ display:block; width:100%; height:auto; }
+  .legend{
+    display:flex; flex-wrap:wrap; gap:2px 10px;
+    font-size:9.5px; color: var(--ink-muted,#64748b); line-height:1.3;
+  }
+  .legend span{ display:inline-flex; align-items:center; gap:4px; }
+  .lg-line{ width:11px; height:0; border-top:1.8px solid var(--c1,#1e4e79); }
+  .lg-line.g2{ border-top:1.4px solid var(--c2,#0f766e); }
+  .lg-line.g3{ border-top:1.2px dashed var(--c3,#b45309); }
+
+  /* ================= FOOTER FEEDBACK ROW ================= */
+  .foot{
+    flex:0 0 24px; height:24px;
+    display:flex; align-items:center; gap:8px;
+    border-top:0.9px dashed var(--grid-line,#e2e8f0);
+    padding-top:4px;
+  }
+  .foot .fb{
+    flex:0 0 auto; display:flex; align-items:center; gap:5px;
+    font-size:10px; color: var(--ink-muted,#64748b);
+  }
+  .foot .fb svg{ display:block; }
+  .foot .note{
+    margin-left:auto; font-size:10px; color: var(--ink-muted,#64748b);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .foot .note i{ color: var(--ink-primary,#1e293b); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ HEADER ============ -->
+  <div class="hdr">
+    <div class="hdr-title" data-edit="card">
+      <span class="dot"></span>
+      城市综合能源微电网 · 多目标低碳调度耦合协调度评价框架
+    </div>
+    <div class="hdr-tag" data-edit="badge">CCD–DES 模型 v2</div>
+  </div>
+
+  <!-- ============ BODY ============ -->
+  <div class="body">
+
+    <!-- ---- column headers ---- -->
+    <div class="ch" style="grid-column:1; grid-row:1;" data-edit="badge">源‑网‑荷子系统与指标</div>
+    <div class="ch" style="grid-column:3; grid-row:1;" data-edit="badge">耦合协调度计算链</div>
+    <div class="ch" style="grid-column:5; grid-row:1;" data-edit="badge">分级与动态演变</div>
+
+    <!-- ---- LEFT: three subsystem cards ---- -->
+    <div class="col-left">
+
+      <div class="sub" data-edit="card">
+        <div>
+          <div class="sub-name">能源供给子系统 <i>U</i><sub>1</sub></div>
+          <div class="sub-list">风光出力裕度 · 储能荷电 · 购电结构</div>
+        </div>
+        <div class="sub-val" data-edit="badge">
+          <b><i>U</i><sub>1</sub></b>
+          <small>熵权 0.31</small>
+        </div>
+      </div>
+
+      <div class="sub c2" data-edit="card">
+        <div>
+          <div class="sub-name">低碳排放子系统 <i>U</i><sub>2</sub></div>
+          <div class="sub-list">碳强度 · 绿电占比 · 峰谷碳排放</div>
+        </div>
+        <div class="sub-val" data-edit="badge">
+          <b><i>U</i><sub>2</sub></b>
+          <small>熵权 0.38</small>
+        </div>
+      </div>
+
+      <div class="sub c3" data-edit="card">
+        <div>
+          <div class="sub-name">负荷需求子系统 <i>U</i><sub>3</sub></div>
+          <div class="sub-list">负荷波动 · 可调柔性 · 峰荷渗透</div>
+        </div>
+        <div class="sub-val" data-edit="badge">
+          <b><i>U</i><sub>3</sub></b>
+          <small>熵权 0.31</small>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ---- ARROW COL 1 ---- -->
+    <div class="arrow-col" style="grid-column:2; grid-row:2;" data-edit="illustration">
+      <svg viewBox="0 0 20 60" width="20" height="60" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="ah1" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+            <path d="M0 1.4 L9 5 L0 8.6 Z" fill="var(--wire-stroke,#475569)"/>
+          </marker>
+        </defs>
+        <path d="M3 6 L3 27 L15 30 L3 33 L3 54" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="0.9" stroke-dasharray="0"/>
+        <path d="M15 30 L19 30" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="0.9" marker-end="url(#ah1)"/>
+      </svg>
+    </div>
+
+    <!-- ---- MIDDLE: model chain ---- -->
+    <div class="col-mid">
+
+      <div class="calc" data-edit="card">
+        <div class="cn">指标无量纲化 · 综合评价</div>
+        <div class="cf" data-edit="formula">
+          <i>x</i>′<sub><i>ij</i></sub> = <i>w</i><sub><i>j</i></sub>(<i>U</i><sub>1</sub>,<i>U</i><sub>2</sub>,<i>U</i><sub>3</sub>) → <i>U</i><sub><i>k</i></sub>
+        </div>
+      </div>
+
+      <div class="mini-stack" data-edit="illustration">
+        <svg viewBox="0 0 14 12" width="14" height="12" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="ah2" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+              <path d="M0 1.4 L9 5 L0 8.6 Z" fill="var(--wire-stroke,#475569)"/>
+            </marker>
+          </defs>
+          <path d="M7 1 L7 10" stroke="var(--wire-stroke,#475569)" stroke-width="0.9" marker-end="url(#ah2)"/>
+        </svg>
+      </div>
+
+      <div class="calc" data-edit="card">
+        <div class="cn">耦合度 <i>C</i></div>
+        <div class="cf" data-edit="formula"><i>C</i> = 3( <i>U</i><sub>1</sub><i>U</i><sub>2</sub><i>U</i><sub>3</sub> )<sup>1/3</sup> / Σ<i>U</i><sub><i>k</i></sub></div>
+      </div>
+
+      <div class="mini-stack" data-edit="illustration">
+        <svg viewBox="0 0 14 12" width="14" height="12" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="ah3" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+              <path d="M0 1.4 L9 5 L0 8.6 Z" fill="var(--wire-stroke,#475569)"/>
+            </marker>
+          </defs>
+          <path d="M7 1 L7 10" stroke="var(--wire-stroke,#475569)" stroke-width="0.9" marker-end="url(#ah3)"/>
+        </svg>
+      </div>
+
+      <div class="calc" data-edit="card">
+        <div class="cn">综合协调指数 <i>T</i></div>
+        <div class="cf" data-edit="formula"><i>T</i> = α<i>U</i><sub>1</sub> + β<i>U</i><sub>2</sub> + γ<i>U</i><sub>3</sub></div>
+      </div>
+
+      <div class="mini-stack" data-edit="illustration">
+        <svg viewBox="0 0 14 12" width="14" height="12" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="ah4" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+              <path d="M0 1.4 L9 5 L0 8.6 Z" fill="var(--c3,#b45309)"/>
+            </marker>
+          </defs>
+          <path d="M7 1 L7 10" stroke="var(--c3,#b45309)" stroke-width="1" marker-end="url(#ah4)"/>
+        </svg>
+      </div>
+
+      <div class="calc foc" data-edit="card">
+        <div class="cn">耦合协调度 <i>D</i></div>
+        <div class="cf" data-edit="formula"><i>D</i> = √( <i>C</i> · <i>T</i> ) ∈ [0,1]</div>
+      </div>
+
+    </div>
+
+    <!-- ---- ARROW COL 2 ---- -->
+    <div class="arrow-col" style="grid-column:4; grid-row:2;" data-edit="illustration">
+      <svg viewBox="0 0 20 24" width="20" height="24" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="ah5" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+            <path d="M0 1.4 L9 5 L0 8.6 Z" fill="var(--c3,#b45309)"/>
+          </marker>
+        </defs>
+        <path d="M1 12 L18 12" stroke="var(--c3,#b45309)" stroke-width="1" marker-end="url(#ah5)"/>
+      </svg>
+    </div>
+
+    <!-- ---- RIGHT: grading + evolution ---- -->
+    <div class="col-right">
+
+      <div class="panel" data-edit="card">
+        <div class="panel-h"><span class="bar"></span>协调等级划分标准</div>
+        <div class="grade" data-edit="badge">
+          <div class="gh">区间 <i>D</i></div>
+          <div class="gh">状态</div>
+          <div class="gh" style="text-align:right;">颜色</div>
+
+          <div class="gr zone">[0.80, 1.00]</div>
+          <div class="gr lvl">优质协调</div>
+          <div class="gr tp"><span class="swatch" style="background:var(--c1,#1e4e79);"></span>高</div>
+
+          <div class="gr zone">[0.60, 0.80)</div>
+          <div class="gr lvl">良好协调</div>
+          <div class="gr tp"><span class="swatch" style="background:var(--c2,#0f766e);"></span>中高</div>
+
+          <div class="gr zone">[0.40, 0.60)</div>
+          <div class="gr lvl">初级协调</div>
+          <div class="gr tp"><span class="swatch" style="background:var(--c3,#b45309);"></span>中</div>
+
+          <div class="gr zone">[0.00, 0.40)</div>
+          <div class="gr lvl">失调衰退</div>
+          <div class="gr tp"><span class="swatch" style="background:var(--c4,#7c3aed);"></span>低</div>
+        </div>
+      </div>
+
+      <div class="panel chart" data-edit="card">
+        <div class="panel-h"><span class="bar"></span>典型场景 <i>D</i> 动态演变曲线</div>
+        <svg viewBox="0 0 230 82" width="230" height="82" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+          <defs>
+            <linearGradient id="cmap-zone" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="var(--c1-tint,#dbe8f4)" stop-opacity="0.85"/>
+              <stop offset="55%" stop-color="var(--c2-tint,#d4ecea)" stop-opacity="0.55"/>
+              <stop offset="100%" stop-color="var(--c3-tint,#fbe6cc)" stop-opacity="0.55"/>
+            </linearGradient>
+          </defs>
+
+          <!-- grid -->
+          <line x1="26" y1="76" x2="224" y2="76" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+          <line x1="26" y1="8"  x2="26"  y2="76" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+          <line x1="26" y1="10" x2="224" y2="10" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9" stroke-dasharray="2 3"/>
+          <line x1="26" y1="43" x2="224" y2="43" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9" stroke-dasharray="2 3"/>
+
+          <!-- band -->
+          <rect x="27" y="11" width="196" height="31" fill="url(#cmap-zone)" opacity="0.6"/>
+
+          <!-- curves -->
+          <path d="M30 68 C70 62, 110 49, 150 34 C180 23, 205 16, 222 13"
+                fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M30 72 C70 68, 108 60, 150 48 C182 39, 205 34, 222 31"
+                fill="none" stroke="var(--c2,#0f766e)" stroke-width="1.4" stroke-linecap="round"/>
+          <path d="M30 74 C70 73, 110 71, 150 65 C182 59, 205 55, 222 53"
+                fill="none" stroke="var(--c3,#b45309)" stroke-width="1.2" stroke-dasharray="5 3" stroke-linecap="round"/>
+
+          <!-- axis labels -->
+          <text x="26" y="84" font-size="7.5" fill="var(--ink-muted,#64748b)" font-family="Lexend, sans-serif">t₀</text>
+          <text x="216" y="84" font-size="7.5" fill="var(--ink-muted,#64748b)" font-family="Lexend, sans-serif">t_T</text>
+          <text x="4" y="13" font-size="7.5" fill="var(--ink-muted,#64748b)" font-family="Lexend, sans-serif">1.0</text>
+          <text x="4" y="45" font-size="7.5" fill="var(--ink-muted,#64748b)" font-family="Lexend, sans-serif">0.5</text>
+
+          <!-- peak marker -->
+          <circle cx="222" cy="13" r="2.5" fill="var(--c1,#1e4e79)"/>
+          <text x="176" y="9" font-size="8" fill="var(--c1-ink,#122d47)" font-family="Lexend, sans-serif" font-weight="600">0.87</text>
+        </svg>
+
+        <div class="legend" data-edit="badge">
+          <span><i class="lg-line"></i>低碳调度 A</span>
+          <span><i class="lg-line g2"></i>基准 B</span>
+          <span><i class="lg-line g3"></i>无储能 C</span>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- ============ FOOTER FEEDBACK ROW ============ -->
+  <div class="foot">
+    <div class="fb" data-edit="illustration">
+      <svg viewBox="0 0 34 12" width="34" height="12" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="ahf" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M0 1.4 L9 5 L0 8.6 Z" fill="var(--c4,#7c3aed)"/>
+          </marker>
+        </defs>
+        <path d="M30 5 L4 5" fill="none" stroke="var(--c4,#7c3aed)" stroke-width="0.9" stroke-dasharray="3 2" marker-end="url(#ahf)"/>
+      </svg>
+      闭环反馈
+    </div>
+    <div class="note" data-edit="badge">
+      耦合协调度 <i>D</i> 反馈修正权重 <i>w</i><sub><i>j</i></sub> 与调度参数，迭代至收敛
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

@@ -45,10 +45,17 @@ def test_u4_gates_accept_real_html_katex_pdfs_and_reject_tiny_text(tmp_path: Pat
 
     tpl_dir = AppPaths.default().root / "core" / "figures" / "html_templates"
     entries = []
-    for tpl_name in ("optimization-model", "roadmap-pipeline"):
+    for tpl_name in ("flow-c013", "flow-c015"):
         out_pdf = ws.figures_dir / f"{tpl_name}.pdf"
-        res = export_html_to_pdf(tpl_dir / f"{tpl_name}.html", out_pdf, width_mm=160.0, height_mm=65.0, palette="blue")
-        assert res.ok and not res.geometry_issues, res
+        res = export_html_to_pdf(
+            tpl_dir / f"{tpl_name}.html",
+            out_pdf,
+            width_mm=160.0,
+            height_mm=None,
+            palette="blue",
+            preserve_html_height=True,
+        )
+        assert res.ok and not [i for i in res.geometry_issues if i.get("severity") != "info"], res
         entries.append(
             {
                 "fig_id": tpl_name,

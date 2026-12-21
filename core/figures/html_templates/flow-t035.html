@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>无人机群协同应急搜救动态路径规划</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+    --c2: #0f766e;
+    --c2-tint: #d5efec;
+    --c2-soft: #f0faf9;
+    --c2-ink: #0a4a45;
+    --c3: #b45309;
+    --c3-tint: #fde9d2;
+    --c3-soft: #fef6ec;
+    --c3-ink: #7c3a06;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+
+  .fig {
+    width: 720px;
+    height: 354px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  .fig svg {
+    display: block;
+  }
+
+  /* Header row */
+  .header-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    height: 26px;
+    flex-shrink: 0;
+  }
+
+  .title-main {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    letter-spacing: 0.3px;
+  }
+
+  .title-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    font-weight: 400;
+  }
+
+  /* Main content grid */
+  .content-grid {
+    display: grid;
+    grid-template-columns: 1fr 26px 1fr 26px 1fr;
+    gap: 0;
+    flex: 1;
+    min-height: 0;
+    align-items: stretch;
+  }
+
+  /* Zone panels */
+  .zone-panel {
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .zone-panel.p2 {
+    background: var(--c2-soft, #f0faf9);
+  }
+
+  .zone-panel.p3 {
+    background: var(--c3-soft, #fef6ec);
+  }
+
+  .zone-header {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .zone-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    font-size: 10px;
+    font-weight: 700;
+    color: #ffffff;
+    background: var(--c1, #1e4e79);
+    flex-shrink: 0;
+  }
+
+  .zone-badge.b2 { background: var(--c2, #0f766e); }
+  .zone-badge.b3 { background: var(--c3, #b45309); }
+
+  .zone-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    white-space: nowrap;
+  }
+
+  .zone-title.t2 { color: var(--c2-ink, #0a4a45); }
+  .zone-title.t3 { color: var(--c3-ink, #7c3a06); }
+
+  /* Mini illustration container */
+  .mini-svg-box {
+    flex-shrink: 0;
+    border-radius: 3px;
+    overflow: hidden;
+    background: var(--canvas-bg, #ffffff);
+    border: 0.6px solid var(--grid-line, #e2e8f0);
+  }
+
+  /* Formula chip */
+  .formula-chip {
+    font-size: 10.5px;
+    color: var(--ink-primary, #1e293b);
+    background: var(--canvas-bg, #ffffff);
+    border: 0.6px solid var(--grid-line, #e2e8f0);
+    border-radius: 3px;
+    padding: 3px 6px;
+    line-height: 1.35;
+    text-align: center;
+    letter-spacing: 0.1px;
+  }
+
+  .formula-chip i {
+    font-style: italic;
+    color: var(--c1, #1e4e79);
+  }
+
+  .formula-chip .c2-i { color: var(--c2, #0f766e); }
+  .formula-chip .c3-i { color: var(--c3, #b45309); }
+
+  /* Data row */
+  .data-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    flex-shrink: 0;
+  }
+
+  .data-row .val {
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    font-size: 10.5px;
+  }
+
+  /* Arrow column */
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+  }
+
+  .arrow-col svg {
+    display: block;
+  }
+
+  /* Bottom feedback row */
+  .feedback-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 24px;
+    flex-shrink: 0;
+    gap: 6px;
+  }
+
+  .feedback-loop-svg {
+    display: block;
+  }
+
+  .feedback-label {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.2px;
+  }
+
+  .feedback-label i {
+    font-style: italic;
+    color: var(--c1, #1e4e79);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Header Row -->
+  <div class="header-row">
+    <div class="title-main">无人机群协同应急搜救动态路径规划</div>
+    <div class="title-sub">网格覆盖 · 动态重规划 · 多机协同</div>
+  </div>
+
+  <!-- Main Content Grid -->
+  <div class="content-grid">
+
+    <!-- ===== PANEL 1: Spatial Discretization ===== -->
+    <div class="zone-panel" data-edit="card">
+      <div class="zone-header">
+        <span class="zone-badge" data-edit="badge">1</span>
+        <span class="zone-title">空间网格建模</span>
+      </div>
+
+      <!-- Mini grid schematic -->
+      <div class="mini-svg-box" data-edit="illustration">
+        <svg width="100%" height="96" viewBox="0 0 200 96" xmlns="http://www.w3.org/2000/svg">
+          <!-- Grid lines -->
+          <g stroke="var(--grid-line, #e2e8f0)" stroke-width="0.5">
+            <line x1="10" y1="12" x2="190" y2="12"/>
+            <line x1="10" y1="24" x2="190" y2="24"/>
+            <line x1="10" y1="36" x2="190" y2="36"/>
+            <line x1="10" y1="48" x2="190" y2="48"/>
+            <line x1="10" y1="60" x2="190" y2="60"/>
+            <line x1="10" y1="72" x2="190" y2="72"/>
+            <line x1="10" y1="84" x2="190" y2="84"/>
+            <line x1="10" y1="12" x2="10" y2="84"/>
+            <line x1="40" y1="12" x2="40" y2="84"/>
+            <line x1="70" y1="12" x2="70" y2="84"/>
+            <line x1="100" y1="12" x2="100" y2="84"/>
+            <line x1="130" y1="12" x2="130" y2="84"/>
+            <line x1="160" y1="12" x2="160" y2="84"/>
+            <line x1="190" y1="12" x2="190" y2="84"/>
+          </g>
+          <!-- Highlighted coverage cells -->
+          <rect x="40" y="24" width="30" height="24" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+          <rect x="100" y="36" width="30" height="24" fill="var(--c2-tint, #d5efec)" stroke="var(--c2, #0f766e)" stroke-width="1"/>
+          <rect x="130" y="48" width="30" height="24" fill="var(--c3-tint, #fde9d2)" stroke="var(--c3, #b45309)" stroke-width="1"/>
+          <!-- Target points -->
+          <circle cx="55" cy="36" r="2.5" fill="var(--c1, #1e4e79)"/>
+          <circle cx="115" cy="48" r="2.5" fill="var(--c2, #0f766e)"/>
+          <circle cx="145" cy="60" r="2.5" fill="var(--c3, #b45309)"/>
+          <!-- UAV positions -->
+          <polygon points="70,30 74,36 66,36" fill="var(--c1-ink, #122d47)" transform="rotate(0 70 33)"/>
+          <polygon points="130,42 134,48 126,48" fill="var(--c2-ink, #0a4a45)"/>
+          <!-- Arrow -->
+          <line x1="65" y1="36" x2="95" y2="46" stroke="var(--wire-stroke, #475569)" stroke-width="0.8" stroke-dasharray="2,1.5" marker-end="url(#arr1)"/>
+          <defs>
+            <marker id="arr1" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto">
+              <path d="M0,0 L5,2.5 L0,5 Z" fill="var(--wire-stroke, #475569)"/>
+            </marker>
+          </defs>
+          <!-- Legend dots -->
+          <circle cx="16" cy="90" r="2" fill="var(--c1, #1e4e79)"/>
+          <text x="21" y="92" font-size="6" fill="var(--ink-muted, #64748b)">目标</text>
+          <polygon points="48,88 51,92 45,92" fill="var(--c1-ink, #122d47)"/>
+          <text x="54" y="92" font-size="6" fill="var(--ink-muted, #64748b)">UAV</text>
+        </svg>
+      </div>
+
+      <!-- Formula chip -->
+      <div class="formula-chip" data-edit="formula">
+        <i>G</i> = {<i>g<sub>ij</sub></i>} , <i>i</i>∈[1,<i>N<sub>x</sub></i>], <i>j</i>∈[1,<i>N<sub>y</sub></i>]
+      </div>
+
+      <div class="data-row">
+        <span>网格分辨率 Δ<i>s</i></span>
+        <span class="val">2.5 km</span>
+      </div>
+    </div>
+
+    <!-- Arrow 1 -->
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+        <path d="M3,10 L16,10 M12,5 L16,10 L12,15" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ===== PANEL 2: Priority & Coverage ===== -->
+    <div class="zone-panel p2" data-edit="card">
+      <div class="zone-header">
+        <span class="zone-badge b2" data-edit="badge">2</span>
+        <span class="zone-title t2">优先度与覆盖</span>
+      </div>
+
+      <!-- Mini coverage radius schematic -->
+      <div class="mini-svg-box" data-edit="illustration">
+        <svg width="100%" height="96" viewBox="0 0 200 96" xmlns="http://www.w3.org/2000/svg">
+          <!-- Coverage circles -->
+          <circle cx="50" cy="48" r="30" fill="var(--c1-tint, #dbe8f4)" opacity="0.55" stroke="var(--c1, #1e4e79)" stroke-width="0.8" stroke-dasharray="3,2"/>
+          <circle cx="130" cy="42" r="28" fill="var(--c2-tint, #d5efec)" opacity="0.55" stroke="var(--c2, #0f766e)" stroke-width="0.8" stroke-dasharray="3,2"/>
+          <circle cx="95" cy="62" r="22" fill="var(--c3-tint, #fde9d2)" opacity="0.55" stroke="var(--c3, #b45309)" stroke-width="0.8" stroke-dasharray="3,2"/>
+          <!-- UAV center points -->
+          <circle cx="50" cy="48" r="3" fill="var(--c1, #1e4e79)"/>
+          <circle cx="130" cy="42" r="3" fill="var(--c2, #0f766e)"/>
+          <circle cx="95" cy="62" r="3" fill="var(--c3, #b45309)"/>
+          <!-- Target weights (small dots) -->
+          <circle cx="35" cy="38" r="1.8" fill="var(--ink-primary, #1e293b)"/>
+          <circle cx="68" cy="55" r="1.8" fill="var(--ink-primary, #1e293b)"/>
+          <circle cx="115" cy="30" r="1.8" fill="var(--ink-primary, #1e293b)"/>
+          <circle cx="145" cy="55" r="1.8" fill="var(--ink-primary, #1e293b)"/>
+          <circle cx="80" cy="72" r="1.8" fill="var(--ink-primary, #1e293b)"/>
+          <circle cx="108" cy="68" r="1.8" fill="var(--ink-primary, #1e293b)"/>
+          <!-- Connection lines -->
+          <line x1="50" y1="48" x2="68" y2="55" stroke="var(--wire-stroke, #475569)" stroke-width="0.7"/>
+          <line x1="130" y1="42" x2="145" y2="55" stroke="var(--wire-stroke, #475569)" stroke-width="0.7"/>
+          <line x1="95" y1="62" x2="108" y2="68" stroke="var(--wire-stroke, #475569)" stroke-width="0.7"/>
+          <!-- Labels -->
+          <text x="42" y="88" font-size="6" fill="var(--c1-ink, #122d47)" font-weight="600">UAV-1</text>
+          <text x="122" y="88" font-size="6" fill="var(--c2-ink, #0a4a45)" font-weight="600">UAV-2</text>
+          <text x="86" y="88" font-size="6" fill="var(--c3-ink, #7c3a06)" font-weight="600">UAV-3</text>
+        </svg>
+      </div>
+
+      <!-- Formula chip -->
+      <div class="formula-chip" data-edit="formula">
+        <i>w<sub>ij</sub></i> = <i>α</i>·<i>p<sub>ij</sub></i> + <i>β</i>·<i>d<sub>ij</sub></i><sup>−1</sup>
+      </div>
+
+      <div class="data-row">
+        <span>覆盖半径 <i>R<sub>c</sub></i></span>
+        <span class="val">8.0 km</span>
+      </div>
+    </div>
+
+    <!-- Arrow 2 -->
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+        <path d="M3,10 L16,10 M12,5 L16,10 L12,15" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ===== PANEL 3: Dynamic Replanning ===== -->
+    <div class="zone-panel p3" data-edit="card">
+      <div class="zone-header">
+        <span class="zone-badge b3" data-edit="badge">3</span>
+        <span class="zone-title t3">动态路径重规划</span>
+      </div>
+
+      <!-- Mini trajectory schematic -->
+      <div class="mini-svg-box" data-edit="illustration">
+        <svg width="100%" height="96" viewBox="0 0 200 96" xmlns="http://www.w3.org/2000/svg">
+          <!-- Time steps axis -->
+          <line x1="15" y1="80" x2="185" y2="80" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.6"/>
+          <!-- Trajectory curves -->
+          <path d="M20,60 Q50,35 80,45 T120,30 T160,38" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.5"/>
+          <path d="M20,70 Q60,50 100,58 T180,45" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.2" stroke-dasharray="4,2"/>
+          <!-- Waypoints -->
+          <circle cx="20" cy="60" r="3" fill="var(--c1, #1e4e79)"/>
+          <circle cx="80" cy="45" r="2.5" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.8"/>
+          <circle cx="120" cy="30" r="2.5" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.8"/>
+          <circle cx="160" cy="38" r="3" fill="var(--c1, #1e4e79)"/>
+          <!-- Dynamic event marker -->
+          <rect x="98" y="18" width="8" height="8" fill="var(--c3, #b45309)" rx="1"/>
+          <line x1="102" y1="26" x2="102" y2="42" stroke="var(--c3, #b45309)" stroke-width="0.8" stroke-dasharray="2,1.5"/>
+          <text x="108" y="24" font-size="6" fill="var(--c3-ink, #7c3a06)" font-weight="600">事件触发</text>
+          <!-- Labels -->
+          <text x="16" y="90" font-size="5.5" fill="var(--ink-muted, #64748b)">t₀</text>
+          <text x="75" y="90" font-size="5.5" fill="var(--ink-muted, #64748b)">t₁</text>
+          <text x="115" y="90" font-size="5.5" fill="var(--ink-muted, #64748b)">t₂</text>
+          <text x="155" y="90" font-size="5.5" fill="var(--ink-muted, #64748b)">t₃</text>
+        </svg>
+      </div>
+
+      <!-- Formula chip -->
+      <div class="formula-chip" data-edit="formula">
+        <i>π</i>* = arg min<sub><i>π</i></sub> ∑<sub><i>t</i></sub> [<i>c</i><sub>dist</sub> + <i>c</i><sub>risk</sub>]
+      </div>
+
+      <div class="data-row">
+        <span>重规划周期 Δ<i>t</i></span>
+        <span class="val">15 s</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bottom Feedback Row -->
+  <div class="feedback-row">
+    <svg class="feedback-loop-svg" width="160" height="20" viewBox="0 0 160 20" xmlns="http://www.w3.org/2000/svg">
+      <!-- Feedback loop path -->
+      <path d="M10,10 L40,10 L40,16 L120,16 L120,10 L150,10" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1" stroke-dasharray="4,2"/>
+      <!-- Arrow head left -->
+      <path d="M14,7 L10,10 L14,13" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1" stroke-linecap="round"/>
+      <!-- Arrow head right -->
+      <path d="M146,7 L150,10 L146,13" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1" stroke-linecap="round"/>
+      <!-- Center label -->
+      <text x="80" y="13.5" font-size="7.5" fill="var(--ink-muted, #64748b)" text-anchor="middle" font-family="'Lexend', 'Microsoft YaHei', sans-serif">状态反馈 · 滚动时域重优化</text>
+    </svg>
+  </div>
+
+</div>
+</body>
+</html>

@@ -391,22 +391,38 @@ def _reference_rules(root: Path, lang: str, advisories: list[str]) -> None:
                                      f"参考文献 {len(lines)} 篇，英文赛建议 8–12 篇"))
 
 
+_NON_PROSE_RHYTHM_RE = re.compile(
+    r"\\begin\{(table\*?|tableblock|longtable|tabularx?|figure\*?|"
+    r"equation\*?|align\*?|gather\*?|multline\*?|flalign\*?|eqnarray\*?|"
+    r"verbatim\*?|lstlisting|minted|algorithm\d?|algorithmic|thebibliography)\}"
+    r".*?\\end\{\1\}"
+    r"|\\\[.*?\\\]",
+    re.S,
+)
+
+
+def _mask_non_prose_rhythm(text: str) -> str:
+    """Replace tables, figures, display math and code blocks with spaces while preserving line numbers."""
+    return _NON_PROSE_RHYTHM_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+
+
 def _rhythm_rules(files: list[Path], advisories: list[str]) -> None:
     for path in files:
         text = _clean(_read(path))
         if _is_stub(text):
             continue
-        for para, pos in _paragraphs(text):
+        prose_only = _mask_non_prose_rhythm(text)
+        for para, pos in _paragraphs(prose_only):
             if para.startswith("\\") and re.match(r"\\(?:sub)*section\b", para):
                 continue
             cjk = len(_CJK_RE.findall(_plain(para)))
             if cjk > 550:
-                advisories.append(_issue("WRITE-17", path, _line_of(text, pos),
+                advisories.append(_issue("WRITE-17", path, _line_of(prose_only, pos),
                                          f"连续段落约 {cjk} 个汉字，建议分段或插入图表锚点"))
-            for sent in re.split(r"[。！？]", para):
+            for sent in re.split(r"[。！？]|\\item(?:\[[^\]]*\])?", para):
                 n = len(_CJK_RE.findall(_plain(sent)))
                 if n > 120:
-                    advisories.append(_issue("WRITE-17", path, _line_of(text, pos),
+                    advisories.append(_issue("WRITE-17", path, _line_of(prose_only, pos),
                                              f"单句约 {n} 个汉字，建议拆句"))
                     break
 

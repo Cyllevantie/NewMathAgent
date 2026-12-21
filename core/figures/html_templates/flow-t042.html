@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>城市共享出行时空需求预测与动态定价 — 熵权-TOPSIS 综合评价流程</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  * {
+    box-sizing: border-box;
+  }
+  .fig {
+    width: 720px;
+    height: 475px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ===== Header Bar ===== */
+  .hdr {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    border-bottom: 0.9px solid var(--wire-stroke, #475569);
+    padding-bottom: 4px;
+    flex: 0 0 auto;
+  }
+  .hdr-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--c1-ink, #122d47);
+  }
+  .hdr-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+
+  /* ===== Upper Zone: Entropy Weight ===== */
+  .zone-top {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 6px;
+    background: var(--c1-soft, #f0f5fa);
+    padding: 7px 9px 8px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 0 0 auto;
+  }
+  .zone-top-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .zone-tag {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--canvas-bg, #ffffff);
+    background: var(--c1, #1e4e79);
+    padding: 1.5px 7px;
+    border-radius: 3px;
+    letter-spacing: 0.03em;
+  }
+  .zone-desc {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+
+  /* Upper row: matrix + arrows + standardization + entropy + weight */
+  .top-row {
+    display: grid;
+    grid-template-columns: 136px 18px 108px 18px 108px 18px 1fr;
+    align-items: stretch;
+    gap: 0;
+  }
+  .cell {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .card {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 4px;
+    padding: 5px 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+  }
+  .card-accent {
+    border-color: var(--c1, #1e4e79);
+    background: var(--c1-tint, #dbe8f4);
+  }
+  .card-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    text-align: center;
+    line-height: 1.25;
+  }
+  .card-sub {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    text-align: center;
+    line-height: 1.3;
+  }
+  .card-formula {
+    font-size: 10px;
+    color: var(--c1-ink, #122d47);
+    text-align: center;
+    line-height: 1.35;
+  }
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Matrix mini-schematic */
+  .mini-matrix {
+    width: 100%;
+    height: 54px;
+    display: block;
+  }
+
+  /* Weight vector / bar chart card */
+  .weight-card {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    padding: 5px 7px 4px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .weight-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .weight-name {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+  }
+  .weight-note {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+  }
+
+  /* ===== Mid divider ===== */
+  .mid-band {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    height: 18px;
+  }
+  .hairline {
+    height: 0;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+  .mid-label {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+    letter-spacing: 0.03em;
+  }
+
+  /* ===== Lower Zone: TOPSIS ===== */
+  .zone-bottom {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 6px;
+    background: var(--c2-soft, #f7f4ee);
+    padding: 7px 9px 8px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .zone-bottom-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .zone-tag-b {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--canvas-bg, #ffffff);
+    background: var(--c2, #9a5b13);
+    padding: 1.5px 7px;
+    border-radius: 3px;
+    letter-spacing: 0.03em;
+  }
+
+  /* Lower diagram: 4 columns */
+  .bottom-row {
+    display: grid;
+    grid-template-columns: 118px 20px 1fr 20px 168px;
+    align-items: stretch;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    justify-content: center;
+  }
+  .stack-tight {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    justify-content: center;
+  }
+
+  .pill {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 4px;
+    padding: 4px 6px;
+    text-align: center;
+    font-size: 10.5px;
+    line-height: 1.3;
+    color: var(--ink-primary, #1e293b);
+  }
+  .pill-pos {
+    border-color: var(--c2, #9a5b13);
+    background: var(--c2-tint, #f5e7d0);
+  }
+  .pill-neg {
+    border-color: var(--c3, #2d6a5c);
+    background: var(--c3-tint, #d6ebe4);
+  }
+  .pill strong {
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  /* Distance group */
+  .dist-block {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    justify-content: center;
+    align-items: stretch;
+    position: relative;
+  }
+  .dist-item {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 4px;
+    padding: 4px 6px;
+    text-align: center;
+    font-size: 10.5px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .dist-item .math {
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  /* Closeness emphasis card */
+  .score-card {
+    background: var(--canvas-bg, #ffffff);
+    border: 1.4px solid var(--c1, #1e4e79);
+    border-radius: 5px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    justify-content: center;
+  }
+  .score-card .score-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    text-align: center;
+  }
+  .score-card .score-formula {
+    font-size: 10px;
+    color: var(--ink-primary, #1e293b);
+    text-align: center;
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-style: italic;
+    line-height: 1.4;
+  }
+
+  /* Bottom result */
+  .result-row {
+    display: grid;
+    grid-template-columns: 1fr 20px 1fr 20px 1fr;
+    gap: 0;
+    flex: 0 0 auto;
+    align-items: center;
+  }
+  .result-box {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c2, #9a5b13);
+    border-left: 3px solid var(--c2, #9a5b13);
+    border-radius: 3px;
+    padding: 3px 7px;
+    font-size: 10.5px;
+    line-height: 1.3;
+    color: var(--ink-primary, #1e293b);
+  }
+  .result-box b {
+    color: var(--c2, #9a5b13);
+  }
+  .result-box.green {
+    border-color: var(--c3, #2d6a5c);
+    border-left-color: var(--c3, #2d6a5c);
+  }
+  .result-box.green b {
+    color: var(--c3, #2d6a5c);
+  }
+
+  /* Footer */
+  .foot {
+    flex: 0 0 auto;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-top: 3px;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+  }
+  .foot b {
+    color: var(--c1-ink, #122d47);
+    font-weight: 600;
+  }
+
+  i { font-style: italic; font-family: 'Cambria Math', 'Times New Roman', serif; }
+  sub { font-size: 0.72em; vertical-align: -0.22em; }
+  sup { font-size: 0.72em; vertical-align: 0.35em; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= HEADER ================= -->
+  <div class="hdr">
+    <div class="hdr-title">城市共享出行时空需求预测与动态定价 · 熵权-TOPSIS 综合评价</div>
+    <div class="hdr-sub">决策单元 <i>m</i> × 评价指标 <i>n</i> → 综合排序</div>
+  </div>
+
+  <!-- ================= UPPER ZONE ================= -->
+  <div class="zone-top">
+    <div class="zone-top-head">
+      <span class="zone-tag">阶段 A</span>
+      <span class="zone-desc">熵权法客观赋权：指标离散程度越大，信息熵越小，权重越高</span>
+    </div>
+
+    <div class="top-row">
+      <!-- Decision Matrix Card -->
+      <div class="cell">
+        <div class="card">
+          <div class="card-title">时空决策矩阵 <i>X</i></div>
+          <svg class="mini-matrix" viewBox="0 0 120 54" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+            <defs>
+              <pattern id="mGrid" width="8" height="8" patternUnits="userSpaceOnUse">
+                <path d="M 8 0 L 0 0 0 8" fill="none" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.6"/>
+              </pattern>
+            </defs>
+            <!-- axis labels -->
+            <text x="3" y="8" font-size="6" fill="var(--ink-muted, #64748b)">单元</text>
+            <text x="62" y="8" font-size="6" fill="var(--ink-muted, #64748b)" text-anchor="middle">需求</text>
+            <text x="95" y="8" font-size="6" fill="var(--ink-muted, #64748b)" text-anchor="middle">价格</text>
+            <text x="110" y="8" font-size="6" fill="var(--ink-muted, #64748b)" text-anchor="middle">…</text>
+            <!-- grid area -->
+            <rect x="24" y="11" width="88" height="36" fill="url(#mGrid)" stroke="var(--wire-stroke, #475569)" stroke-width="0.8"/>
+            <!-- row markers -->
+            <text x="3" y="22" font-size="6" fill="var(--c1-ink, #122d47)">t₁</text>
+            <text x="3" y="33" font-size="6" fill="var(--c1-ink, #122d47)">t₂</text>
+            <text x="3" y="44" font-size="6" fill="var(--c1-ink, #122d47)">t₃</text>
+            <!-- filled cells -->
+            <rect x="30" y="15" width="12" height="4" rx="0.6" fill="var(--c1, #1e4e79)" opacity="0.85"/>
+            <rect x="48" y="15" width="12" height="4" rx="0.6" fill="var(--c1, #1e4e79)" opacity="0.55"/>
+            <rect x="72" y="15" width="12" height="4" rx="0.6" fill="var(--c2, #9a5b13)" opacity="0.75"/>
+            <rect x="92" y="15" width="12" height="4" rx="0.6" fill="var(--ink-muted, #64748b)" opacity="0.55"/>
+
+            <rect x="30" y="26" width="12" height="4" rx="0.6" fill="var(--c1, #1e4e79)" opacity="0.55"/>
+            <rect x="48" y="26" width="12" height="4" rx="0.6" fill="var(--c1, #1e4e79)" opacity="0.85"/>
+            <rect x="72" y="26" width="12" height="4" rx="0.6" fill="var(--c2, #9a5b13)" opacity="0.55"/>
+            <rect x="92" y="26" width="12" height="4" rx="0.6" fill="var(--ink-muted, #64748b)" opacity="0.75"/>
+
+            <rect x="30" y="37" width="12" height="4" rx="0.6" fill="var(--c1, #1e4e79)" opacity="0.75"/>
+            <rect x="48" y="37" width="12" height="4" rx="0.6" fill="var(--c1, #1e4e79)" opacity="0.55"/>
+            <rect x="72" y="37" width="12" height="4" rx="0.6" fill="var(--c2, #9a5b13)" opacity="0.85"/>
+            <rect x="92" y="37" width="12" height="4" rx="0.6" fill="var(--ink-muted, #64748b)" opacity="0.55"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Arrow 1 -->
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
+          <path d="M4 12 H18 M14 8 L19 12 L14 16" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- Normalization Card -->
+      <div class="cell">
+        <div class="card">
+          <div class="card-title">极差标准化</div>
+          <div class="card-sub">正向 / 负向指标分别归一</div>
+          <div class="card-formula"><i>r</i><sub>ij</sub> = (<i>x</i><sub>ij</sub> − <i>min</i>) / Δ</div>
+        </div>
+      </div>
+
+      <!-- Arrow 2 -->
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
+          <path d="M4 12 H18 M14 8 L19 12 L14 16" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- Entropy Card -->
+      <div class="cell">
+        <div class="card">
+          <div class="card-title">信息熵 <i>e</i><sub>j</sub></div>
+          <div class="card-sub">方案比重贡献度</div>
+          <div class="card-formula"><i>e</i><sub>j</sub> = −<i>k</i> Σ <i>p</i><sub>ij</sub> ln <i>p</i><sub>ij</sub></div>
+        </div>
+      </div>
+
+      <!-- Arrow 3 -->
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
+          <path d="M4 12 H18 M14 8 L19 12 L14 16" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- Weight Vector Card with micro bar chart -->
+      <div class="cell">
+        <div class="weight-card">
+          <div class="weight-head">
+            <span class="weight-name">权重向量 <i>w</i><sub>j</sub></span>
+            <span class="weight-note">差异系数 1 − <i>e</i><sub>j</sub></span>
+          </div>
+          <svg viewBox="0 0 190 42" width="100%" height="42" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+            <!-- baseline -->
+            <line x1="6" y1="32" x2="184" y2="32" stroke="var(--wire-stroke, #475569)" stroke-width="0.8"/>
+            <!-- bars -->
+            <rect x="14" y="18" width="12" height="14" fill="var(--c1, #1e4e79)" opacity="0.55"/>
+            <rect x="34" y="8"  width="12" height="24" fill="var(--c1, #1e4e79)"/>
+            <rect x="54" y="14" width="12" height="18" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.6"/>
+            <rect x="74" y="6"  width="12" height="26" fill="var(--c2, #9a5b13)"/>
+            <rect x="94" y="20" width="12" height="12" fill="var(--c1, #1e4e79)" opacity="0.55"/>
+            <rect x="114" y="11" width="12" height="21" fill="var(--c1, #1e4e79)"/>
+            <rect x="134" y="15" width="12" height="17" fill="var(--c3, #2d6a5c)"/>
+            <rect x="154" y="19" width="12" height="13" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.6"/>
+            <!-- tiny tick labels -->
+            <text x="20" y="40" font-size="6" fill="var(--ink-muted, #64748b)" text-anchor="middle">w₁</text>
+            <text x="40" y="40" font-size="6" fill="var(--ink-muted, #64748b)" text-anchor="middle">w₂</text>
+            <text x="60" y="40" font-size="6" fill="var(--ink-muted, #64748b)" text-anchor="middle">w₃</text>
+            <text x="80" y="40" font-size="6" fill="var(--ink-muted, #64748b)" text-anchor="middle">w₄</text>
+            <text x="100" y="40" font-size="6" fill="var(--ink-muted, #64748b)" text-anchor="middle">w₅</text>
+            <text x="120" y="40" font-size="6" fill="var(--ink-muted, #64748b)" text-anchor="middle">w₆</text>
+            <text x="140" y="40" font-size="6" fill="var(--ink-muted, #64748b)" text-anchor="middle">w₇</text>
+            <text x="160" y="40" font-size="6" fill="var(--ink-muted, #64748b)" text-anchor="middle">w₈</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MID DIVIDER ================= -->
+  <div class="mid-band">
+    <div class="hairline"></div>
+    <div class="mid-label">加权规范化矩阵 <i>V</i> = <i>w</i><sub>j</sub> · <i>r</i><sub>ij</sub>　→　向量距离度量</div>
+    <div class="hairline"></div>
+  </div>
+
+  <!-- ================= LOWER ZONE ================= -->
+  <div class="zone-bottom">
+    <div class="zone-bottom-head">
+      <span class="zone-tag-b">阶段 B</span>
+      <span class="zone-desc">TOPSIS 贴近度排序：正理想解距离越近、负理想解距离越远者越优</span>
+    </div>
+
+    <div class="bottom-row">
+      <!-- Column 1: Ideal Solutions -->
+      <div class="cell">
+        <div class="stack">
+          <div class="pill pill-pos">
+            <strong>正理想解 <i>V</i><sup>+</sup></strong><br>
+            <span style="font-size:9.5px;">各指标最优取值</span>
+          </div>
+          <div class="pill pill-neg">
+            <strong>负理想解 <i>V</i><sup>−</sup></strong><br>
+            <span style="font-size:9.5px;">各指标最劣取值</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Arrow col -->
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
+          <path d="M4 12 H18 M14 8 L19 12 L14 16" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- Column 2: Distance block + Closeness -->
+      <div class="cell">
+        <div class="dist-block">
+          <div class="dist-item">
+            <span class="math"><i>D</i><sup>+</sup></span> = ‖<i>V</i><sub>i</sub> − <i>V</i><sup>+</sup>‖₂　<span style="color:var(--ink-muted, #64748b)">欧氏距离</span>
+          </div>
+          <div class="dist-item">
+            <span class="math"><i>D</i><sup>−</sup></span> = ‖<i>V</i><sub>i</sub> − <i>V</i><sup>−</sup>‖₂　<span style="color:var(--ink-muted, #64748b)">欧氏距离</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Arrow col -->
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
+          <path d="M4 12 H18 M14 8 L19 12 L14 16" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- Column 3: Relative Closeness -->
+      <div class="cell">
+        <div class="score-card">
+          <div class="score-title">相对贴近度 <i>C</i><sub>i</sub></div>
+          <div class="score-formula"><i>C</i><sub>i</sub> = <i>D</i><sup>−</sup> / (<i>D</i><sup>+</sup> + <i>D</i><sup>−</sup>) ,　<i>C</i><sub>i</sub> ∈ [0,1]</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Results row -->
+    <div class="result-row">
+      <div class="result-box">
+        <b>需求时空预测</b> 高 <i>C</i> 单元 → 需求旺盛时段优先级上调
+      </div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="16" height="16" xmlns="http://www.w3.org/2000/svg">
+          <path d="M4 12 H18 M14 8 L19 12 L14 16" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="result-box green">
+        <b>动态定价权重</b> 按 <i>C</i> 阈值分档 → 需求响应系数
+      </div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="16" height="16" xmlns="http://www.w3.org/2000/svg">
+          <path d="M4 12 H18 M14 8 L19 12 L14 16" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="result-box">
+        <b>综合排序</b> 方案优选 · 定价策略可行性验证
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= FOOTER ================= -->
+  <div class="foot">
+    <div>数据源：共享出行订单时空切片 ｜ 指标：需求强度 / 价格弹性 / 接单率 / 空驶率…</div>
+    <div><b>输出：</b><i>C</i><sub>i</sub> 综合评价值与排序结果</div>
+  </div>
+
+</div>
+</body>
+</html>

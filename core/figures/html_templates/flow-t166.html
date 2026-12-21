@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .fig {
+    width: 720px;
+    height: 372px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---------- header strip ---------- */
+  .hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 20px;
+    flex: 0 0 20px;
+  }
+  .hdr .ttl {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    color: var(--c1-ink, #122d47);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .hdr .ttl .bar {
+    width: 3px; height: 13px;
+    background: var(--c1, #1e4e79);
+    border-radius: 1px;
+  }
+  .hdr .meta {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .02em;
+  }
+
+  /* ---------- main body ---------- */
+  .body {
+    flex: 1 1 auto;
+    display: flex;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  /* ============ LEFT COLUMN ============ */
+  .col-left {
+    flex: 0 0 196px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .card {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 4px;
+    padding: 5px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .card.zone {
+    background: var(--c1-soft, #f0f5fa);
+    border-color: var(--c1-tint, #dbe8f4);
+  }
+  .lbl {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    letter-spacing: .03em;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .lbl .dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--c1, #1e4e79);
+    flex: 0 0 5px;
+  }
+  .lbl .dot.c2 { background: var(--c2, #b45309); }
+  .lbl .dot.c3 { background: var(--c3, #0f766e); }
+
+  .fml {
+    font-size: 10.5px;
+    line-height: 1.4;
+    white-space: normal;
+    word-break: break-word;
+    color: var(--ink-primary, #1e293b);
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-style: italic;
+  }
+  .fml .u { font-style: normal; }
+  .fml sub { font-size: 8.5px; font-style: italic; }
+  .fml sup { font-size: 8.5px; }
+
+  .chiprow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    margin-top: 1px;
+  }
+  .chip {
+    font-size: 9.5px;
+    padding: 1px 5px;
+    border-radius: 8px;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    font-weight: 600;
+    letter-spacing: .01em;
+    border: 0.8px solid var(--c1, #1e4e79);
+    line-height: 1.35;
+  }
+  .chip.c2 {
+    background: var(--c2-soft, #fdf3e3);
+    color: var(--c2-ink, #6b3009);
+    border-color: var(--c2, #b45309);
+  }
+  .chip.c3 {
+    background: var(--c3-soft, #e2f4f1);
+    color: var(--c3-ink, #0a3f3b);
+    border-color: var(--c3, #0f766e);
+  }
+
+  /* mini chart panel */
+  .mini {
+    display: block;
+    width: 100%;
+    height: 62px;
+  }
+  .cap {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .01em;
+    text-align: right;
+  }
+
+  /* ============ ARROW COLUMN ============ */
+  .arrow-col {
+    flex: 0 0 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+  .arrow-col .tag {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    writing-mode: vertical-rl;
+    letter-spacing: .12em;
+    font-weight: 600;
+  }
+
+  /* ============ RIGHT COLUMN (tree) ============ */
+  .col-right {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .tree-hdr {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    letter-spacing: .03em;
+    padding-bottom: 2px;
+    border-bottom: 0.9px dashed var(--c1-tint, #dbe8f4);
+  }
+  .tree-hdr .sq {
+    width: 6px; height: 6px;
+    background: var(--c1, #1e4e79);
+    transform: rotate(45deg);
+    flex: 0 0 6px;
+  }
+
+  /* node rows */
+  .node-row {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .node {
+    flex: 1 1 0;
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 3px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 4px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    position: relative;
+  }
+  .node .nid {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    letter-spacing: .02em;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .node .nid .star {
+    font-size: 9px;
+    padding: 0 4px;
+    border-radius: 6px;
+    background: var(--c2-tint, #fbe6c9);
+    color: var(--c2-ink, #6b3009);
+    border: 0.8px solid var(--c2, #b45309);
+    font-weight: 700;
+  }
+  .node .nid .kill {
+    font-size: 9px;
+    padding: 0 4px;
+    border-radius: 6px;
+    background: var(--c4-tint, #f3e2e7);
+    color: var(--c4-ink, #5b1a2b);
+    border: 0.8px solid var(--c4, #9f3450);
+    font-weight: 700;
+  }
+  .node .val {
+    font-size: 10px;
+    color: var(--ink-primary, #1e293b);
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-style: italic;
+  }
+  .node .val sub { font-size: 8px; }
+  .node .sub {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .01em;
+  }
+  .node.root {
+    background: var(--c1-soft, #f0f5fa);
+    border-color: var(--c1, #1e4e79);
+    border-width: 1.2px;
+  }
+  .node.incumbent {
+    background: var(--c2-soft, #fdf3e3);
+    border-color: var(--c2, #b45309);
+    border-width: 1.2px;
+  }
+  .node.pruned {
+    background: var(--c4-soft, #fbf1f3);
+    border-color: var(--c4, #9f3450);
+    border-style: dashed;
+  }
+  .node.active {
+    background: var(--c3-soft, #e2f4f1);
+    border-color: var(--c3, #0f766e);
+  }
+
+  /* connectors row */
+  .conn-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 14px;
+    flex: 0 0 14px;
+  }
+  .conn-row .c {
+    flex: 1 1 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+  }
+  .conn-row .c .hline {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: 0;
+    border-top: 0.9px solid var(--c1, #1e4e79);
+  }
+  .conn-row .c .vbar {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 0;
+    height: 100%;
+    border-left: 0.9px solid var(--c1, #1e4e79);
+  }
+  .conn-row .c .btag {
+    position: relative;
+    z-index: 2;
+    background: var(--canvas-bg, #ffffff);
+    padding: 0 3px;
+    font-size: 8.5px;
+    color: var(--c1, #1e4e79);
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-style: italic;
+    font-weight: 700;
+  }
+  .conn-row .c .btag sub { font-size: 7.5px; }
+
+  /* bottom feedback */
+  .fb-row {
+    height: 24px;
+    flex: 0 0 24px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    border-top: 0.9px dashed var(--c3-tint, #c9e9e4);
+    padding-top: 3px;
+    letter-spacing: .02em;
+  }
+  .fb-row .fb-lbl {
+    font-weight: 700;
+    color: var(--c3, #0f766e);
+    letter-spacing: .04em;
+  }
+  .fb-row .arrow-inline {
+    display: inline-block;
+    vertical-align: middle;
+  }
+
+  /* semantic palette bindings */
+  .card:not(.zone) { border-color: var(--c1-tint, #dbe8f4); }
+.card.zone { border-color: var(--c1, #1e4e79); }
+.node { border-color: var(--c1, #1e4e79); }
+.node.root { border-color: var(--c1, #1e4e79); }
+.node.active { border-color: var(--c3, #0f766e); }
+.node.incumbent { border-color: var(--c2, #b45309); }
+.node.pruned { border-color: var(--c4, #9f3450); }
+.conn-row .c .hline, .conn-row .c .vbar { border-color: var(--c1, #1e4e79); }
+.tree-hdr { border-bottom-color: var(--c1-tint, #dbe8f4); }
+.fb-row { border-top-color: var(--c3-tint, #c9e9e4); }
+.fb-row .fb-lbl { color: var(--c3, #0f766e); }
+.arrow-col .tag { color: var(--c1-ink, #122d47); }
+.node .nid { color: var(--c1-ink, #122d47); }
+.node .val { color: var(--ink-primary, #1e293b); }
+.node .sub { color: var(--ink-muted, #64748b); }
+.node .nid .star { background: var(--c2-tint, #fbe6c9); color: var(--c2-ink, #6b3009); border-color: var(--c2, #b45309); }
+.node .nid .kill { background: var(--c4-tint, #f3e2e7); color: var(--c4-ink, #5b1a2b); border-color: var(--c4, #9f3450); }
+.chip { background: var(--c1-tint, #dbe8f4); color: var(--c1-ink, #122d47); border-color: var(--c1, #1e4e79); }
+.chip.c2 { background: var(--c2-soft, #fdf3e3); color: var(--c2-ink, #6b3009); border-color: var(--c2, #b45309); }
+.chip.c3 { background: var(--c3-soft, #e2f4f1); color: var(--c3-ink, #0a3f3b); border-color: var(--c3, #0f766e); }
+.lbl { color: var(--c1-ink, #122d47); }
+.lbl .dot { background: var(--c1, #1e4e79); }
+.lbl .dot.c2 { background: var(--c2, #b45309); }
+.lbl .dot.c3 { background: var(--c3, #0f766e); }
+.hdr .ttl { color: var(--c1-ink, #122d47); }
+.hdr .ttl .bar { background: var(--c1, #1e4e79); }
+.tree-hdr { color: var(--c1-ink, #122d47); }
+.tree-hdr .sq { background: var(--c1, #1e4e79); }
+.conn-row .c .btag { color: var(--c1-ink, #122d47); background: var(--canvas-bg, #ffffff); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= HEADER ================= -->
+  <div class="hdr">
+    <div class="ttl">
+      <span class="bar"></span>
+      传染病多尺度空间传播监测与干预评估 · 分支定界求解树
+    </div>
+    <div class="meta">SEIR-Metapop · Branch‑&‑Bound · 2024</div>
+  </div>
+
+  <!-- ================= MAIN BODY ================= -->
+  <div class="body">
+
+    <!-- ---------- LEFT: MODEL & BOUNDS ---------- -->
+    <div class="col-left">
+
+      <!-- model card -->
+      <div class="card zone" data-edit="card">
+        <div class="lbl"><span class="dot"></span>多尺度传播模型</div>
+        <div class="fml" data-edit="formula">
+          <span class="u">min</span> <i>J</i> = Σ<sub><i>t</i></sub> Σ<sub><i>r</i></sub> <i>c</i><sub><i>r</i></sub> <i>u</i><sub><i>t,r</i></sub> + <i>β</i> Σ <i>I</i><sub><i>t,r</i></sub><br>
+          <span class="u" style="font-size:9.5px;color:var(--ink-muted,#64748b);font-style:normal;">s.t.</span> <i>I</i><sub><i>t</i>+1,<i>r</i></sub> = (1−<i>γ</i>)<i>I</i><sub><i>t,r</i></sub> + <i>β</i>Σ<sub><i>s</i>~<i>r</i></sub> <i>M</i><sub><i>rs</i></sub><i>I</i><sub><i>t,s</i></sub><sup>α</sup>
+        </div>
+        <div class="chiprow" data-edit="badge">
+          <span class="chip">区域 <i>r</i>∈<i>R</i></span>
+          <span class="chip c2">干预 <i>u</i><sub><i>t,r</i></sub>∈[0,1]</span>
+          <span class="chip c3">松弛 <i>M</i><sub><i>rs</i></sub></span>
+        </div>
+      </div>
+
+      <!-- bounds mini-chart -->
+      <div class="card" style="padding:5px 8px 4px;" data-edit="card">
+        <div class="lbl"><span class="dot c3"></span>上下界变化 <span style="font-weight:400;color:var(--ink-muted,#64748b);font-size:9px;">B&amp;B 迭代</span></div>
+        <svg class="mini" viewBox="0 0 164 62" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+          <!-- axes -->
+          <line x1="12" y1="6" x2="12" y2="50" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+          <polygon points="12,3 9.5,9 14.5,9" fill="var(--c1, #1e4e79)"/>
+          <line x1="12" y1="50" x2="158" y2="50" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+          <polygon points="161,50 155,47.5 155,52.5" fill="var(--c1, #1e4e79)"/>
+          <!-- grid -->
+          <line x1="12" y1="33" x2="158" y2="33" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.7" stroke-dasharray="2,2"/>
+          <line x1="12" y1="17" x2="158" y2="17" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.7" stroke-dasharray="2,2"/>
+          <!-- upper bound step -->
+          <polyline points="14,14 60,14 60,24 96,24 96,34 138,34 138,44 156,44"
+                    fill="none" stroke="var(--c1, #1e4e79)" stroke-width="2.2" stroke-linejoin="round"/>
+          <!-- lower bound step -->
+          <polyline points="14,48 60,48 60,41 96,41 96,38 138,38 138,36 156,36"
+                    fill="none" stroke="var(--c3, #0f766e)" stroke-width="1.8" stroke-dasharray="4,2.5"/>
+          <!-- incumbent star marker -->
+          <circle cx="96" cy="34" r="2.4" fill="var(--c2, #b45309)"/>
+          <circle cx="96" cy="41" r="2.4" fill="var(--c3, #0f766e)"/>
+          <!-- labels -->
+          <text x="122" y="11" font-size="7.5" fill="var(--c1, #1e4e79)" font-weight="700">上界 <tspan font-style="italic">UB</tspan></text>
+          <text x="122" y="57" font-size="7.5" fill="var(--c3, #0f766e)" font-weight="700">下界 <tspan font-style="italic">LB</tspan></text>
+          <text x="14" y="57" font-size="7" fill="var(--ink-muted, #64748b)">0</text>
+          <text x="146" y="57" font-size="7" fill="var(--ink-muted, #64748b)">迭代</text>
+        </svg>
+        <div class="cap">gap = UB − LB → 0</div>
+      </div>
+
+      <!-- intervention effect card -->
+      <div class="card" style="padding:5px 8px 5px;" data-edit="card">
+        <div class="lbl"><span class="dot c2"></span>干预强度评估</div>
+        <div style="display:flex;gap:6px;align-items:flex-end;height:34px;margin-top:1px;">
+          <svg viewBox="0 0 80 34" width="72" height="34" style="flex:0 0 72px;" data-edit="illustration">
+            <rect x="2" y="18" width="10" height="14" fill="var(--c1, #1e4e79)"/>
+            <rect x="16" y="10" width="10" height="22" fill="var(--c1, #1e4e79)"/>
+            <rect x="30" y="6" width="10" height="26" fill="var(--c2, #b45309)"/>
+            <rect x="44" y="14" width="10" height="18" fill="var(--c3, #0f766e)"/>
+            <rect x="58" y="22" width="10" height="10" fill="var(--c4, #9f3450)"/>
+            <line x1="0" y1="33" x2="80" y2="33" stroke="var(--c1, #1e4e79)" stroke-width="0.8"/>
+          </svg>
+          <div style="font-size:9px;line-height:1.35;color:var(--ink-muted,#64748b);white-space:normal;word-break:break-word;">
+            抑制率 <i style="color:var(--c2,#b45309);font-weight:700;">η</i> = 0.42<br>
+            峰值削减 <i style="color:var(--c3,#0f766e);font-weight:700;">−38%</i>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ---------- ARROW COLUMN ---------- -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+        <line x1="2" y1="12" x2="18" y2="12" stroke="var(--c1, #1e4e79)" stroke-width="1.6"/>
+        <polygon points="22,12 15,8.6 15,15.4" fill="var(--c1, #1e4e79)"/>
+      </svg>
+      <div class="tag">松弛求解</div>
+    </div>
+
+    <!-- ---------- RIGHT: BRANCH-AND-BOUND TREE ---------- -->
+    <div class="col-right">
+
+      <div class="tree-hdr"><span class="sq"></span>分支定界树 · 节点状态与剪枝</div>
+
+      <!-- Root row -->
+      <div class="node-row" data-edit="card">
+        <div class="node root" style="flex:0 0 148px;">
+          <div class="nid"><span>P<sub>0</sub> · 根节点</span></div>
+          <div class="val">J = 12.84, <i>φ</i> = 0.31</div>
+          <div class="sub">relax · 初始区域划分</div>
+        </div>
+        <div style="flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:4px;">
+          <svg viewBox="0 0 60 24" width="60" height="24" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+            <line x1="6" y1="4" x2="6" y2="18" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+            <line x1="6" y1="4" x2="54" y2="4" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+            <line x1="54" y1="4" x2="54" y2="12" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+            <line x1="6" y1="18" x2="6" y2="22" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+            <polygon points="2.8,21 9.2,21 6,23.5" fill="var(--c1, #1e4e79)"/>
+            <polygon points="50.8,14 57.2,14 54,19" fill="var(--c1, #1e4e79)"/>
+          </svg>
+        </div>
+        <div class="node active" style="flex:0 0 130px;">
+          <div class="nid"><span>P<sub>1</sub> · 分支</span><span class="star">INFC</span></div>
+          <div class="val"><i>u</i><sub>1,2</sub> ≤ 0.35</div>
+          <div class="sub">J = 13.62 · 整数可行</div>
+        </div>
+      </div>
+
+      <!-- connector row 1 -->
+      <div class="conn-row">
+        <div class="c" style="flex:0 0 148px;">
+          <span class="btag"><i>x</i><sub>1</sub> ≤ ⌊x⌋</span>
+        </div>
+        <div class="c" style="flex:1 1 auto;"></div>
+        <div class="c" style="flex:0 0 130px;">
+          <span class="btag"><i>x</i><sub>1</sub> ≥ ⌈x⌉</span>
+        </div>
+      </div>
+
+      <!-- middle row -->
+      <div class="node-row" data-edit="card">
+        <div class="node" style="flex:0 0 100px;">
+          <div class="nid"><span>P<sub>2</sub></span></div>
+          <div class="val">J = 13.40</div>
+          <div class="sub">连续松弛</div>
+        </div>
+        <div class="node incumbent" style="flex:0 0 104px;">
+          <div class="nid"><span>P<sub>3</sub></span><span class="star">BEST</span></div>
+          <div class="val">J = 13.62</div>
+          <div class="sub">当前最优解</div>
+        </div>
+        <div style="flex:1 1 auto;"></div>
+        <div class="node pruned" style="flex:0 0 100px;">
+          <div class="nid"><span>P<sub>4</sub></span><span class="kill">CUT</span></div>
+          <div class="val">J = 14.91</div>
+          <div class="sub">界剪枝</div>
+        </div>
+      </div>
+
+      <!-- connector row 2 -->
+      <div class="conn-row">
+        <div class="c" style="flex:0 0 100px;">
+          <span class="btag"><i>u</i><sub>2</sub> ≤ 0.2</span>
+        </div>
+        <div class="c" style="flex:0 0 104px;">
+          <span class="btag"><i>u</i><sub>2</sub> ≥ 0.6</span>
+        </div>
+        <div class="c" style="flex:1 1 auto;"></div>
+        <div class="c" style="flex:0 0 100px;">
+          <span class="btag">LB &gt; UB</span>
+        </div>
+      </div>
+
+      <!-- leaf row -->
+      <div class="node-row" data-edit="card">
+        <div class="node pruned" style="flex:0 0 100px;">
+          <div class="nid"><span>P<sub>5</sub></span><span class="kill">CUT</span></div>
+          <div class="val">J = 13.88</div>
+          <div class="sub">不可行</div>
+        </div>
+        <div class="node" style="flex:0 0 104px;background:var(--c1-soft,#f0f5fa);border-color:var(--c1,#1e4e79);">
+          <div class="nid"><span>P<sub>6</sub></span><span class="star" style="background:var(--c1-tint,#dbe8f4);color:var(--c1-ink,#122d47);border-color:var(--c1,#1e4e79);">OPT</span></div>
+          <div class="val">J* = 13.62</div>
+          <div class="sub">收敛最优</div>
+        </div>
+        <div style="flex:1 1 auto;"></div>
+        <div class="node pruned" style="flex:0 0 100px;opacity:.85;">
+          <div class="nid"><span>P<sub>7</sub></span><span class="kill">CUT</span></div>
+          <div class="val">—</div>
+          <div class="sub">无可行域</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ================= BOTTOM FEEDBACK ROW ================= -->
+  <div class="fb-row">
+    <span class="fb-lbl">↺ 回溯更新</span>
+    <svg class="arrow-inline" viewBox="0 0 34 10" width="34" height="10" xmlns="http://www.w3.org/2000/svg">
+      <path d="M32 5 H6" stroke="var(--c3, #0f766e)" stroke-width="1.2" fill="none" stroke-dasharray="3,2"/>
+      <polygon points="2,5 8,2.5 8,7.5" fill="var(--c3, #0f766e)"/>
+    </svg>
+    <span>UB ← min(UB, <i>J</i><sub>feasible</sub>)；LB ← 最小松弛界；gap &lt; ε 时终止</span>
+    <span style="margin-left:auto;font-weight:700;color:var(--c1,#1e4e79);">收敛条件 <i>ε</i> = 10<sup>−3</sup></span>
+  </div>
+
+</div>
+</body>
+</html>

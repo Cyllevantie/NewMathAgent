@@ -81,6 +81,8 @@ export function StageRibbon() {
           const active = activeWork.currentStage === s.id && !done;
           const focused = activeWork.focusedStage === s.id;
           const state = activeWork.unitStates?.[s.id]?.status;
+          const repairRounds = activeWork.unitStates?.[s.id]?.repairRounds || 0;
+          const isRepairing = active && activeWork.status === "running" && repairRounds > 0;
           const interrupted = state === "failed" || state === "unavailable" || state === "cancelled";
           return (
             <button
@@ -89,7 +91,11 @@ export function StageRibbon() {
               className={`stage-pill${done ? " done" : active ? " active" : ""}${focused ? " focused" : ""}`}
               data-focus-stage={s.id}
               data-unit-state={state}
-              title={activeWork.unitStates?.[s.id]?.notes || s.title}
+              title={
+                isRepairing
+                  ? `${s.title} · 返修第 ${repairRounds} 轮`
+                  : activeWork.unitStates?.[s.id]?.notes || s.title
+              }
               onClick={() => focusStage(s.id)}
             >
               {done ? (
@@ -106,6 +112,7 @@ export function StageRibbon() {
               <span>
                 {s.num} {s.title}
               </span>
+              {isRepairing && <span className="stage-repair-tag">修{repairRounds}</span>}
               <span className="stage-dur">{fmtDur(activeWork.stageDurations[s.id])}</span>
             </button>
           );

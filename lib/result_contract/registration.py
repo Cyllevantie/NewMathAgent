@@ -1,6 +1,7 @@
 """Bind MCP metrics to solver output, input snapshots, and independent validation."""
 from __future__ import annotations
 
+import re
 from decimal import Decimal
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from .core import build, export, metrics, read, report, validate
 
 SPEC = "results/metric-spec.json"
 REGISTRY = "results/registry.json"
+_SECRET_PLACEHOLDER_RE = re.compile(r"\{\{\s*SECRET_[A-Za-z0-9_]*\s*\}\}", re.I)
 
 
 def _file(root: Path, value: str) -> str:
@@ -22,7 +24,13 @@ def _file(root: Path, value: str) -> str:
 
 
 def _candidate(root, args, current):
-    key = args["key"]
+    key = str(args["key"] or "").strip()
+    if _SECRET_PLACEHOLDER_RE.search(key) or "{{" in key or "}}" in key:
+        raise ValueError("Result key must be a plain ASCII identifier, not a {{SECRET_*}} placeholder")
+    for field in ("description", "unit", "source", "artifact", "pointer"):
+        val = args.get(field)
+        if val is not None and _SECRET_PLACEHOLDER_RE.search(str(val)):
+            raise ValueError(f"Field {field!r} must not contain {{{{SECRET_*}}}} placeholders")
     script = _file(root, args.get("source"))
     artifact = _file(root, args.get("artifact"))
     if not script.startswith("code/") or not artifact.startswith("results/") or not artifact.endswith(".json"):

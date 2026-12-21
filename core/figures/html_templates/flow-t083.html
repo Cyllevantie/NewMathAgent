@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>无人机群协同应急搜救 · BP神经网络结构</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+    --c2: #0f766e;
+    --c2-tint: #d5eeea;
+    --c2-soft: #eff9f7;
+    --c2-ink: #0a4a45;
+    --c3: #b45309;
+    --c3-tint: #fbe8d2;
+    --c3-soft: #fdf5ea;
+    --c3-ink: #7c3906;
+    --c4: #7e22ce;
+    --c4-tint: #ecd9fb;
+    --c4-soft: #f8f1fe;
+    --c4-ink: #521486;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--canvas-bg, #ffffff); }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+  .fig {
+    width: 720px;
+    height: 449px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+    user-select: none;
+  }
+  .fig-title {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    border-bottom: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-bottom: 4px;
+    flex: 0 0 auto;
+  }
+  .fig-title h1 {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig-title span {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+
+  /* Main grid: 5 columns (input | arrow | hidden | arrow | output) + side panel */
+  .stage {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 150px 24px 118px 24px 150px 1fr;
+    grid-template-rows: 1fr;
+    gap: 6px;
+    min-height: 0;
+  }
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+  .col-head {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    border-left: 2.5px solid var(--c1, #1e4e79);
+    padding-left: 6px;
+  }
+  .col-head.h2 { border-left-color: var(--c2, #0f766e); }
+  .col-head.h3 { border-left-color: var(--c3, #b45309); }
+  .col-head h2 {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+  }
+  .col-head p {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+  }
+
+  /* Neural net svg cells */
+  .net-svg {
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 0;
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+  }
+  .net-svg.h2 { background: var(--c2-soft, #eff9f7); }
+  .net-svg.h3 { background: var(--c3-soft, #fdf5ea); }
+
+  /* Arrow columns */
+  .arrow-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .arrow-col svg { display: block; }
+  .arrow-lbl {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    font-family: 'Times New Roman', Times, Georgia, serif;
+    font-style: italic;
+  }
+
+  /* Right side info panel */
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-height: 0;
+  }
+  .panel {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 6px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .panel.badge-p {
+    border-left: 2.5px solid var(--c4, #7e22ce);
+    background: var(--c4-soft, #f8f1fe);
+  }
+  .panel.formula-p {
+    border-left: 2.5px solid var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+  }
+  .panel h3 {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.2px;
+  }
+  .panel .kv {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.5;
+  }
+  .panel .kv b {
+    color: var(--ink-primary, #1e293b);
+    font-weight: 600;
+  }
+
+  .formula {
+    font-family: 'Times New Roman', Times, Georgia, serif;
+    font-size: 11.5px;
+    color: var(--c1-ink, #122d47);
+    line-height: 1.55;
+    padding: 1px 0;
+  }
+  .formula i { font-style: italic; }
+  .formula sub { font-size: 8px; font-style: italic; }
+  .formula sup { font-size: 8px; font-style: normal; }
+
+  .mini-chart {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-height: 0;
+  }
+  .mini-chart .cap {
+    display: flex;
+    justify-content: space-between;
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  .mini-chart svg {
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    background: var(--c3-soft, #fdf5ea);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+  }
+
+  /* Legend row */
+  .legend {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    padding-top: 3px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+  .legend .dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+  .legend .dot.d1 { background: var(--c1, #1e4e79); }
+  .legend .dot.d2 { background: var(--c2, #0f766e); }
+  .legend .dot.d3 { background: var(--c3, #b45309); }
+  .legend .dot.d4 { background: var(--c4, #7e22ce); }
+
+  /* Feedback row */
+  .feedback-row {
+    flex: 0 0 24px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 24px;
+  }
+  .feedback-row .fb-line {
+    flex: 1 1 auto;
+    height: 1px;
+    border-top: 0.9px dashed var(--wire-stroke, #475569);
+    position: relative;
+  }
+  .feedback-row .fb-arrow {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+  }
+  .feedback-row .fb-txt {
+    flex: 0 0 auto;
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Title bar -->
+  <div class="fig-title">
+    <h1>无人机群协同应急搜救 · BP 神经网络动态路径规划结构</h1>
+    <span>全连接拓扑 · 前向推理 + 误差反传</span>
+  </div>
+
+  <!-- Main stage -->
+  <div class="stage">
+
+    <!-- Input column -->
+    <div class="col">
+      <div class="col-head">
+        <h2>输入层</h2>
+        <p>6 维环境状态</p>
+      </div>
+      <svg class="net-svg" viewBox="0 0 150 250" preserveAspectRatio="none"
+           data-edit="illustration" xmlns="http://www.w3.org/2000/svg">
+        <!-- subtle grid -->
+        <g stroke="var(--grid-line, #e2e8f0)" stroke-width="0.5">
+          <line x1="0" y1="62" x2="150" y2="62"/>
+          <line x1="0" y1="125" x2="150" y2="125"/>
+          <line x1="0" y1="188" x2="150" y2="188"/>
+        </g>
+        <!-- 6 input nodes -->
+        <g>
+          <circle cx="30" cy="30" r="13" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+          <text x="30" y="34" text-anchor="middle" font-size="55" font-family="Times New Roman" font-style="italic" fill="var(--c1-ink, #122d47)" transform="scale(0.19, 0.19) translate(126, 143)">x1</text>
+
+          <circle cx="30" cy="72" r="13" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+          <text x="30" y="76" text-anchor="middle" font-size="55" font-family="Times New Roman" font-style="italic" fill="var(--c1-ink, #122d47)" transform="scale(0.19, 0.19) translate(126, 363)">x2</text>
+
+          <circle cx="30" cy="114" r="13" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+          <text x="30" y="118" text-anchor="middle" font-size="55" font-family="Times New Roman" font-style="italic" fill="var(--c1-ink, #122d47)" transform="scale(0.19, 0.19) translate(126, 585)">x3</text>
+
+          <circle cx="30" cy="156" r="13" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+          <text x="30" y="160" text-anchor="middle" font-size="55" font-family="Times New Roman" font-style="italic" fill="var(--c1-ink, #122d47)" transform="scale(0.19, 0.19) translate(126, 805)">x4</text>
+
+          <circle cx="30" cy="198" r="13" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+          <text x="30" y="202" text-anchor="middle" font-size="55" font-family="Times New Roman" font-style="italic" fill="var(--c1-ink, #122d47)" transform="scale(0.19, 0.19) translate(126, 1027)">x5</text>
+
+          <circle cx="30" cy="234" r="13" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+          <text x="30" y="238" text-anchor="middle" font-size="55" font-family="Times New Roman" font-style="italic" fill="var(--c1-ink, #122d47)" transform="scale(0.19, 0.19) translate(126, 1205)">x6</text>
+        </g>
+        <!-- right-side labels -->
+        <g font-family="'Lexend','Microsoft YaHei',sans-serif" font-size="10" fill="var(--ink-primary, #1e293b)">
+          <text x="52" y="34">风速 · 风向</text>
+          <text x="52" y="76">障碍分布</text>
+          <text x="52" y="118">目标热源强度</text>
+          <text x="52" y="160">剩余电量</text>
+          <text x="52" y="202">链路延迟</text>
+          <text x="52" y="238">编队间距</text>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Arrow 1 -->
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 24 24" data-edit="illustration">
+        <line x1="3" y1="12" x2="19" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.2"/>
+        <polygon points="20.5,12 15.5,9.4 15.5,14.6" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+      <div class="arrow-lbl"><i>W</i><sub>1</sub></div>
+    </div>
+
+    <!-- Hidden column -->
+    <div class="col">
+      <div class="col-head h2">
+        <h2>隐含层</h2>
+        <p>Sigmoid · 10 神经元</p>
+      </div>
+      <svg class="net-svg h2" viewBox="0 0 118 250" preserveAspectRatio="none"
+           data-edit="illustration" xmlns="http://www.w3.org/2000/svg">
+        <!-- dense hidden nodes -->
+        <g>
+          <circle cx="30" cy="14" r="9" fill="var(--c2-tint, #d5eeea)" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+          <circle cx="30" cy="40" r="9" fill="var(--c2-tint, #d5eeea)" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+          <circle cx="30" cy="66" r="9" fill="var(--c2-tint, #d5eeea)" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+          <circle cx="30" cy="92" r="9" fill="var(--c2-tint, #d5eeea)" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+          <circle cx="30" cy="118" r="9" fill="var(--c2-tint, #d5eeea)" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+          <circle cx="30" cy="144" r="9" fill="var(--c2-tint, #d5eeea)" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+          <circle cx="30" cy="170" r="9" fill="var(--c2-tint, #d5eeea)" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+          <circle cx="30" cy="196" r="9" fill="var(--c2-tint, #d5eeea)" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+          <circle cx="30" cy="222" r="9" fill="var(--c2-tint, #d5eeea)" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+          <circle cx="30" cy="244" r="9" fill="var(--c2-tint, #d5eeea)" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+        </g>
+        <g font-family="'Times New Roman', Times, serif" font-style="italic" font-size="10" fill="var(--c2-ink, #0a4a45)">
+          <text x="46" y="18">h<tspan dy="3" font-size="7.5">1</tspan></text>
+          <text x="46" y="70">h<tspan dy="3" font-size="7.5">3</tspan></text>
+          <text x="46" y="122">h<tspan dy="3" font-size="7.5">5</tspan></text>
+          <text x="46" y="174">h<tspan dy="3" font-size="7.5">7</tspan></text>
+          <text x="46" y="226">h<tspan dy="3" font-size="7.5">9</tspan></text>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Arrow 2 -->
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 24 24" data-edit="illustration">
+        <line x1="3" y1="12" x2="19" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.2"/>
+        <polygon points="20.5,12 15.5,9.4 15.5,14.6" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+      <div class="arrow-lbl"><i>W</i><sub>2</sub></div>
+    </div>
+
+    <!-- Output column -->
+    <div class="col">
+      <div class="col-head h3">
+        <h2>输出层</h2>
+        <p>3 类路径决策</p>
+      </div>
+      <svg class="net-svg h3" viewBox="0 0 150 250" preserveAspectRatio="none"
+           data-edit="illustration" xmlns="http://www.w3.org/2000/svg">
+        <!-- 3 output nodes -->
+        <circle cx="30" cy="40" r="16" fill="var(--c3-tint, #fbe8d2)" stroke="var(--c3, #b45309)" stroke-width="1.1"/>
+        <text x="30" y="45" text-anchor="middle" font-size="10" font-family="Times New Roman" font-style="italic" fill="var(--c3-ink, #7c3906)">y1</text>
+        <text x="54" y="44" font-family="'Lexend','Microsoft YaHei',sans-serif" font-size="10" fill="var(--ink-primary, #1e293b)">最优航向角</text>
+
+        <circle cx="30" cy="125" r="16" fill="var(--c3-tint, #fbe8d2)" stroke="var(--c3, #b45309)" stroke-width="1.1"/>
+        <text x="30" y="130" text-anchor="middle" font-size="10" font-family="Times New Roman" font-style="italic" fill="var(--c3-ink, #7c3906)">y2</text>
+        <text x="54" y="129" font-family="'Lexend','Microsoft YaHei',sans-serif" font-size="10" fill="var(--ink-primary, #1e293b)">期望巡航速度</text>
+
+        <circle cx="30" cy="210" r="16" fill="var(--c3-tint, #fbe8d2)" stroke="var(--c3, #b45309)" stroke-width="1.1"/>
+        <text x="30" y="215" text-anchor="middle" font-size="10" font-family="Times New Roman" font-style="italic" fill="var(--c3-ink, #7c3906)">y3</text>
+        <text x="54" y="214" font-family="'Lexend','Microsoft YaHei',sans-serif" font-size="10" fill="var(--ink-primary, #1e293b)">编队重排标志</text>
+      </svg>
+    </div>
+
+    <!-- Side panel: formula + settings + mini chart -->
+    <div class="side">
+
+      <div class="panel badge-p" data-edit="card">
+        <h3>拓扑规格</h3>
+        <div class="kv"><span>结构</span><b>6 – 10 – 3</b></div>
+        <div class="kv"><span>激活函数</span><b>σ(·) / Linear</b></div>
+        <div class="kv"><span>参数量</span><b>103</b></div>
+      </div>
+
+      <div class="panel formula-p" data-edit="formula">
+        <h3>前向传播</h3>
+        <div class="formula">
+          <i>h</i><sub>j</sub> = σ( ∑<sub>i</sub> <i>w</i><sub>ij</sub> <i>x</i><sub>i</sub> − <i>b</i><sub>j</sub> )
+        </div>
+        <div class="formula">
+          <i>y</i><sub>k</sub> = ∑<sub>j</sub> <i>v</i><sub>jk</sub> <i>h</i><sub>j</sub> − <i>c</i><sub>k</sub>
+        </div>
+      </div>
+
+      <div class="mini-chart" data-edit="illustration">
+        <div class="cap"><span>损失收敛</span><span>MSE ↓</span></div>
+        <svg viewBox="0 0 168 66" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- baseline -->
+          <line x1="6" y1="58" x2="162" y2="58" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <!-- gridlines -->
+          <line x1="6" y1="30" x2="162" y2="30" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.5" stroke-dasharray="2,2"/>
+          <line x1="6" y1="14" x2="162" y2="14" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.5" stroke-dasharray="2,2"/>
+          <!-- validation curve -->
+          <path d="M 8 12 C 28 32, 52 42, 78 46 C 104 49, 132 50, 160 50"
+                fill="none" stroke="var(--c4, #7e22ce)" stroke-width="1.1" stroke-dasharray="3,2"/>
+          <!-- training curve -->
+          <path d="M 8 10 C 28 30, 52 41, 78 45.5 C 104 48, 132 48.8, 160 49"
+                fill="none" stroke="var(--c1, #1e4e79)" stroke-width="2"/>
+          <!-- markers -->
+          <circle cx="160" cy="49" r="2.2" fill="var(--c1, #1e4e79)"/>
+          <circle cx="160" cy="50" r="2" fill="var(--c4, #7e22ce)"/>
+        </svg>
+        <div class="cap" style="font-size:9px;">
+          <span><b style="color:var(--c1,#1e4e79)">—</b> 训练集</span>
+          <span><b style="color:var(--c4,#7e22ce)">--</b> 验证集</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Feedback (backpropagation) row -->
+  <div class="feedback-row" data-edit="badge">
+    <span class="fb-txt">误差反向传播</span>
+    <div class="fb-line"></div>
+    <div class="fb-arrow">
+      <svg width="16" height="16" viewBox="0 0 24 24" data-edit="illustration">
+        <polygon points="3,12 7.5,9.3 7.5,14.7" fill="var(--wire-stroke, #475569)"/>
+        <line x1="7" y1="12" x2="21" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" stroke-dasharray="3,2"/>
+      </svg>
+    </div>
+    <span class="fb-txt" style="color:var(--c1-ink,#122d47)">∇<i>E</i> · 更新 <i>w</i><sub>ij</sub>, <i>v</i><sub>jk</sub></span>
+  </div>
+
+  <!-- Legend row -->
+  <div class="legend">
+    <span><span class="dot d1"></span>输入特征（6 维状态向量）</span>
+    <span><span class="dot d2"></span>隐含层（10 神经元 · Sigmoid）</span>
+    <span><span class="dot d3"></span>输出决策（3 维控制量）</span>
+    <span><span class="dot d4"></span>验证监控与早停判据</span>
+  </div>
+
+</div>
+</body>
+</html>

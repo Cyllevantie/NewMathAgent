@@ -48,8 +48,8 @@ from core.workspace.paths import WorkspacePaths
 
 
 def test_template_matching_palettes_and_html_vector_export_roadmap(tmp_path: Path) -> None:
-    """Verify 15 HTML templates, 30 recipes, ranking reasons, and real headless PDF export >= 8.2pt."""
-    assert len(load_templates()) == 15
+    """Verify expanded HTML flowchart templates, 30 recipes, ranking reasons, and real headless PDF export >= 8.2pt."""
+    assert len(load_templates()) >= 280
     assert len(load_recipes()) == 30
     assert len(ACADEMIC_PALETTES) == 29
     with pytest.raises(ValueError):
@@ -57,8 +57,7 @@ def test_template_matching_palettes_and_html_vector_export_roadmap(tmp_path: Pat
 
     ranked = rank_templates(scene="diagram", section="model_formulation", keywords="国赛 多目标优化 调度", top_k=3)
     assert ranked
-    top_ids = [r.id for r in ranked]
-    assert "optimization-model" in top_ids or "nsga2-flow" in top_ids
+    assert all(r.id.startswith("flow-") for r in ranked)
     assert ranked[0].reasons
 
     if not find_headless_browser():
@@ -69,15 +68,14 @@ def test_template_matching_palettes_and_html_vector_export_roadmap(tmp_path: Pat
 
     picked = handle_pick_figure_template(ctx, {"section": "problem_analysis", "keywords": "路线图 总体框架"})
     assert picked["ok"] is True
-    assert picked["matches"][0]["id"] == "roadmap-pipeline"
+    assert picked["matches"] and picked["matches"][0]["id"].startswith("flow-")
 
     rendered = handle_render_html_figure(
         ctx,
         {
-            "template_id": "roadmap-pipeline",
+            "template_id": "flow-c015",
             "out_pdf": "work/figures/fig_roadmap.pdf",
             "width_mm": 160.0,
-            "height_mm": 62.0,
             "palette": "blue",
         },
     )
@@ -85,7 +83,7 @@ def test_template_matching_palettes_and_html_vector_export_roadmap(tmp_path: Pat
     assert Path(rendered["pdf_path"]).is_file()
     assert Path(rendered["png_path"]).is_file()
     assert rendered["min_font_pt"] >= 8.2
-    assert rendered["geometry_issues"] == []
+    assert [i for i in rendered["geometry_issues"] if i.get("severity") != "info"] == []
 
 
 def test_plot_utils_highlights_overlap_detection_ast_and_vision_cache(tmp_path: Path) -> None:

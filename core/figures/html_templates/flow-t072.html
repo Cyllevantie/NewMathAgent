@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>动力电池热失控多物理场耦合预警机制 · 系统功能结构图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+
+    --c2: #a8461f;
+    --c2-tint: #f7e2d6;
+    --c2-soft: #fdf4ef;
+    --c2-ink: #6b2a10;
+
+    --c3: #1f6e5b;
+    --c3-tint: #d6eee7;
+    --c3-soft: #eff8f5;
+    --c3-ink: #10413a;
+
+    --c4: #6b4a8f;
+    --c4-tint: #e6dcf2;
+    --c4-soft: #f5f0fb;
+    --c4-ink: #3d2855;
+
+    --cmap-grad: linear-gradient(90deg, var(--c1-tint, #dbe8f4) 0%, var(--c2-tint, #f7e2d6) 52%, var(--c2, #a8461f) 100%);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 720px;
+    height: 324px;
+    background: var(--canvas-bg, #ffffff);
+    overflow: hidden;
+  }
+
+  .fig {
+    width: 720px;
+    height: 324px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- Header ---------- */
+  .header {
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+    height: 38px;
+    flex: 0 0 38px;
+  }
+  .title-main {
+    flex: 1 1 auto;
+    background: var(--c1-soft, #f0f5fa);
+    border: 1.1px solid var(--c1, #1e4e79);
+    border-left: 5px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    gap: 10px;
+  }
+  .title-main .zh {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: var(--c1-ink, #122d47);
+  }
+  .title-main .en {
+    font-size: 10.5px;
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+    color: var(--ink-muted, #64748b);
+    margin-left: auto;
+    font-family: 'Lexend', sans-serif;
+  }
+  .title-chip {
+    flex: 0 0 168px;
+    border: 1px dashed var(--c2, #a8461f);
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: var(--canvas-bg, #ffffff);
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  .title-chip b {
+    color: var(--c2, #a8461f);
+    font-weight: 700;
+    font-size: 11px;
+  }
+
+  /* ---------- Main rack ---------- */
+  .rack {
+    flex: 1 1 auto;
+    display: flex;
+    gap: 0;
+    min-height: 0;
+  }
+
+  .layer {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .layer-input  { flex: 0 0 132px; }
+  .layer-electro{ flex: 1 1 148px; }
+  .layer-thermo { flex: 1 1 148px; }
+  .layer-gate   { flex: 1 1 158px; }
+
+  /* arrow columns between layers */
+  .arrow-col {
+    flex: 0 0 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding-top: 16px;
+  }
+  .arrow-col svg { display: block; }
+
+  /* ---------- Column header ---------- */
+  .col-head {
+    height: 20px;
+    flex: 0 0 20px;
+    border-radius: 3px;
+    display: flex;
+    align-items: center;
+    padding: 0 7px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    gap: 5px;
+  }
+  .col-head .idx {
+    font-size: 9.5px;
+    font-weight: 700;
+    opacity: 0.65;
+  }
+
+  .h1 { background: var(--c1-tint, #dbe8f4); color: var(--c1-ink, #122d47); }
+  .h2 { background: var(--c2-tint, #f7e2d6); color: var(--c2-ink, #6b2a10); }
+  .h3 { background: var(--c3-tint, #d6eee7); color: var(--c3-ink, #10413a); }
+  .h4 { background: var(--c4-tint, #e6dcf2); color: var(--c4-ink, #3d2855); }
+
+  /* ---------- Cards ---------- */
+  .card {
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 4px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 6px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 0;
+  }
+  .card .row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .card .name {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 9px;
+    padding: 1px 4px;
+    border-radius: 2px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+  .b1 { background: var(--c1-tint, #dbe8f4); color: var(--c1-ink, #122d47); }
+  .b2 { background: var(--c2-tint, #f7e2d6); color: var(--c2-ink, #6b2a10); }
+  .b3 { background: var(--c3-tint, #d6eee7); color: var(--c3-ink, #10413a); }
+  .b4 { background: var(--c4-tint, #e6dcf2); color: var(--c4-ink, #3d2855); }
+
+  .desc {
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: var(--ink-muted, #64748b);
+  }
+  .formula {
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: var(--ink-primary, #1e293b);
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    letter-spacing: 0.2px;
+  }
+  .formula i { font-style: italic; }
+
+  /* gradient scale strip */
+  .scale {
+    height: 7px;
+    border-radius: 3px;
+    background: var(--cmap-grad, linear-gradient(90deg, var(--c1-tint, #dbe8f4) 0%, var(--c2-tint, #f7e2d6) 52%, var(--c2, #a8461f) 100%));
+    position: relative;
+    margin-top: 2px;
+  }
+  .scale::after {
+    content: '';
+    position: absolute;
+    right: 2px;
+    top: -2px;
+    width: 1px;
+    height: 11px;
+    background: var(--c2-ink, #6b2a10);
+  }
+  .scale-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 8.5px;
+    color: var(--ink-muted, #64748b);
+    margin-top: 1px;
+    letter-spacing: 0.2px;
+  }
+
+  /* mini illustration container */
+  .illus {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* dashed zone divider label */
+  .zone-note {
+    position: absolute;
+    right: 14px;
+    top: 14px;
+    font-size: 9px;
+    letter-spacing: 1.2px;
+    color: var(--c1-tint, #dbe8f4);
+    font-weight: 700;
+  }
+
+  /* ---------- Footer feedback row ---------- */
+  .footer {
+    flex: 0 0 26px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .fb {
+    flex: 1 1 auto;
+    height: 22px;
+    border: 0.9px dashed var(--c4, #6b4a8f);
+    border-radius: 11px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 10px;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    background: var(--canvas-bg, #ffffff);
+  }
+  .fb b { color: var(--c4, #6b4a8f); }
+  .fb .arrowline {
+    flex: 1 1 auto;
+    height: 1px;
+    background: repeating-linear-gradient(90deg, var(--c4, #6b4a8f) 0 4px, transparent 4px 8px);
+    opacity: 0.55;
+  }
+  .fb-tag {
+    flex: 0 0 auto;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 8px;
+    background: var(--c4-tint, #e6dcf2);
+    color: var(--c4-ink, #3d2855);
+    letter-spacing: 0.3px;
+  }
+
+  /* semantic palette bindings */
+  .card { border-color: var(--c1-tint, #dbe8f4); }
+.layer-input .card { border-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); }
+.layer-electro .card { border-color: var(--c2, #a8461f); background: var(--c2-soft, #fdf4ef); }
+.layer-thermo .card { border-color: var(--c3, #1f6e5b); background: var(--c3-soft, #eff8f5); }
+.layer-gate .card { border-color: var(--c4, #6b4a8f); background: var(--c4-soft, #f5f0fb); }
+.layer-input .card .name { color: var(--c1-ink, #122d47); }
+.layer-electro .card .name { color: var(--c2-ink, #6b2a10); }
+.layer-thermo .card .name { color: var(--c3-ink, #10413a); }
+.layer-gate .card .name { color: var(--c4-ink, #3d2855); }
+.layer-input .card .desc { color: var(--c1-ink, #122d47); }
+.layer-electro .card .desc { color: var(--c2-ink, #6b2a10); }
+.layer-thermo .card .desc { color: var(--c3-ink, #10413a); }
+.layer-gate .card .desc { color: var(--c4-ink, #3d2855); }
+.layer-input .card .formula { color: var(--c1-ink, #122d47); }
+.layer-electro .card .formula { color: var(--c2-ink, #6b2a10); }
+.layer-thermo .card .formula { color: var(--c3-ink, #10413a); }
+.layer-gate .card .formula { color: var(--c4-ink, #3d2855); }
+.arrow-col svg path { stroke: var(--c2, #a8461f); }
+.arrow-col svg path:last-child { stroke: var(--c2-ink, #6b2a10); }
+.title-chip { border-color: var(--c2, #a8461f); background: var(--c2-soft, #fdf4ef); }
+.fb { border-color: var(--c4, #6b4a8f); background: var(--c4-soft, #f5f0fb); }
+.fb .arrowline { background: repeating-linear-gradient(90deg, var(--c4, #6b4a8f) 0 4px, transparent 4px 8px); }
+.zone-note { color: var(--c1-tint, #dbe8f4); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ HEADER ============ -->
+  <div class="header">
+    <div class="title-main" data-edit="card">
+      <span class="zh">动力电池热失控多物理场耦合预警机制</span>
+      <span class="en">Multi-Physics Early-Warning Architecture</span>
+    </div>
+    <div class="title-chip" data-edit="badge">
+      <b>耦合阶数</b> <span>3 物理场 · 1 判据链</span>
+    </div>
+  </div>
+
+  <!-- ============ MAIN RACK ============ -->
+  <div class="rack">
+
+    <!-- COL 1 : 感知输入 -->
+    <div class="layer layer-input">
+      <div class="col-head h1" data-edit="badge"><span class="idx">L1</span> 多源感知输入</div>
+
+      <div class="card" data-edit="card">
+        <div class="row">
+          <span class="name">电学感知</span>
+          <span class="badge b1">V / I / SOC</span>
+        </div>
+        <svg class="illus" width="112" height="26" viewBox="0 0 112 26" data-edit="illustration">
+          <rect x="0.5" y="0.5" width="111" height="25" rx="2" fill="none" stroke="var(--c1-tint, #dbe8f4)"/>
+          <polyline points="4,19 20,17 36,13 52,14 68,9 84,11 100,5 108,4"
+                    fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.4"/>
+          <circle cx="84" cy="11" r="2" fill="var(--c2, #a8461f)"/>
+        </svg>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="row">
+          <span class="name">热学感知</span>
+          <span class="badge b2">T / 速率</span>
+        </div>
+        <svg class="illus" width="112" height="26" viewBox="0 0 112 26" data-edit="illustration">
+          <rect x="0.5" y="0.5" width="111" height="25" rx="2" fill="none" stroke="var(--c1-tint, #dbe8f4)"/>
+          <polyline points="4,20 22,19 40,17 58,15 76,10 92,6 108,3"
+                    fill="none" stroke="var(--c2, #a8461f)" stroke-width="1.4"/>
+          <polyline points="4,22 22,21 40,20 58,18 76,14 92,11 108,8"
+                    fill="none" stroke="var(--c2, #a8461f)" stroke-width="0.7" stroke-dasharray="2 2"/>
+        </svg>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="row">
+          <span class="name">力–气势态</span>
+          <span class="badge b3">P / 膨胀</span>
+        </div>
+        <svg class="illus" width="112" height="26" viewBox="0 0 112 26" data-edit="illustration">
+          <rect x="0.5" y="0.5" width="111" height="25" rx="2" fill="none" stroke="var(--c1-tint, #dbe8f4)"/>
+          <rect x="6" y="14" width="12" height="8" fill="var(--c3-tint, #d6eee7)" stroke="var(--c3, #1f6e5b)" stroke-width="0.8"/>
+          <rect x="24" y="11" width="12" height="11" fill="var(--c3-tint, #d6eee7)" stroke="var(--c3, #1f6e5b)" stroke-width="0.8"/>
+          <rect x="42" y="8" width="12" height="14" fill="var(--c3-tint, #d6eee7)" stroke="var(--c3, #1f6e5b)" stroke-width="0.8"/>
+          <rect x="60" y="5" width="12" height="17" fill="var(--c3-tint, #d6eee7)" stroke="var(--c3, #1f6e5b)" stroke-width="0.8"/>
+          <rect x="78" y="3" width="12" height="19" fill="var(--c2, #a8461f)" stroke="var(--c2, #6b2a10)" stroke-width="0.8"/>
+          <rect x="96" y="2" width="12" height="20" fill="var(--c2, #a8461f)" stroke="var(--c2, #6b2a10)" stroke-width="0.8"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- ARROWS 1 -->
+    <div class="arrow-col">
+      <svg width="22" height="14" viewBox="0 0 22 14" data-edit="illustration">
+        <path d="M1 7 H16" stroke="var(--c2, #a8461f)" stroke-width="1" fill="none"/>
+        <path d="M16 3 L21 7 L16 11" stroke="var(--c2, #a8461f)" stroke-width="1" fill="none" stroke-linejoin="round"/>
+      </svg>
+      <svg width="22" height="14" viewBox="0 0 22 14" data-edit="illustration">
+        <path d="M1 7 H16" stroke="var(--c2, #a8461f)" stroke-width="1" fill="none"/>
+        <path d="M16 3 L21 7 L16 11" stroke="var(--c2, #a8461f)" stroke-width="1" fill="none" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- COL 2 : 电化学–热场建模 -->
+    <div class="layer layer-electro">
+      <div class="col-head h2" data-edit="badge"><span class="idx">L2</span> 电化学–热场建模</div>
+
+      <div class="card" data-edit="card" style="flex:1 1 auto;">
+        <div class="row">
+          <span class="name">产热源项辨识</span>
+          <span class="badge b2">Q<sub>gen</sub></span>
+        </div>
+        <div class="formula" data-edit="formula">
+          <i>Q</i><sub>gen</sub> = <i>I</i>(<i>U</i><sub>oc</sub> − <i>U</i>) − <i>I</i>&thinsp;<i>T</i>&thinsp;∂<i>U</i><sub>oc</sub>/∂<i>T</i>
+        </div>
+        <svg class="illus" width="132" height="30" viewBox="0 0 132 30" data-edit="illustration">
+          <rect x="0.5" y="0.5" width="131" height="29" rx="2" fill="none" stroke="var(--c1-tint, #dbe8f4)"/>
+          <line x1="6" y1="24" x2="126" y2="24" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8"/>
+          <line x1="6" y1="6" x2="6" y2="24" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8"/>
+          <path d="M6 21 C 28 20, 44 18, 58 14 S 92 9, 126 5"
+                fill="none" stroke="var(--c2, #a8461f)" stroke-width="1.4"/>
+          <path d="M6 23 C 28 23, 46 22, 60 20 S 96 17, 126 14"
+                fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.1" stroke-dasharray="3 2"/>
+        </svg>
+      </div>
+
+      <div class="card" data-edit="card" style="flex:1 1 auto;">
+        <div class="row">
+          <span class="name">参数反演与状态估计</span>
+          <span class="badge b1">EKF / 递推</span>
+        </div>
+        <svg class="illus" width="132" height="28" viewBox="0 0 132 28" data-edit="illustration">
+          <rect x="0.5" y="0.5" width="131" height="27" rx="2" fill="none" stroke="var(--c1-tint, #dbe8f4)"/>
+          <!-- parameter matrix visual -->
+          <g stroke="var(--c1, #1e4e79)" stroke-width="0.7" fill="var(--c1-soft, #dbe8f4)">
+            <rect x="8" y="6" width="14" height="7"/>
+            <rect x="24" y="6" width="14" height="7"/>
+            <rect x="40" y="6" width="14" height="7"/>
+            <rect x="8" y="15" width="14" height="7"/>
+            <rect x="24" y="15" width="14" height="7"/>
+            <rect x="40" y="15" width="14" height="7"/>
+          </g>
+          <rect x="26" y="15" width="14" height="7" fill="var(--c2, #a8461f)" stroke="var(--c2, #6b2a10)" stroke-width="0.8"/>
+          <path d="M62 14 H80" stroke="var(--c2, #a8461f)" stroke-width="0.9"/>
+          <path d="M76 11 L81 14 L76 17" stroke="var(--c2, #a8461f)" stroke-width="0.9" fill="none"/>
+          <circle cx="96" cy="14" r="9" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <path d="M96 9 A5 5 0 0 1 101 14" fill="none" stroke="var(--c2, #a8461f)" stroke-width="1.6"/>
+          <text x="112" y="17" font-size="8" fill="var(--c2-ink, #6b2a10)" font-family="'Lexend',sans-serif">SOH</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- ARROWS 2 -->
+    <div class="arrow-col">
+      <svg width="22" height="14" viewBox="0 0 22 14" data-edit="illustration">
+        <path d="M1 7 H16" stroke="var(--c2, #a8461f)" stroke-width="1" fill="none"/>
+        <path d="M16 3 L21 7 L16 11" stroke="var(--c2, #a8461f)" stroke-width="1" fill="none" stroke-linejoin="round"/>
+      </svg>
+      <svg width="22" height="14" viewBox="0 0 22 14" data-edit="illustration">
+        <path d="M1 7 H16" stroke="var(--c2, #a8461f)" stroke-width="1" fill="none"/>
+        <path d="M16 3 L21 7 L16 11" stroke="var(--c2, #a8461f)" stroke-width="1" fill="none" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- COL 3 : 热–力耦合传播 -->
+    <div class="layer layer-thermo">
+      <div class="col-head h3" data-edit="badge"><span class="idx">L3</span> 热–力耦合传播</div>
+
+      <div class="card" data-edit="card" style="flex:1 1 auto;">
+        <div class="row">
+          <span class="name">空间温度场演化</span>
+          <span class="badge b3">PDE 求解</span>
+        </div>
+        <div class="formula" data-edit="formula">
+          ρ<i>c</i><sub>p</sub>&thinsp;∂<i>T</i>/∂<i>t</i> = ∇·(<i>k</i>∇<i>T</i>) + <i>Q</i><sub>gen</sub>
+        </div>
+        <svg class="illus" width="132" height="30" viewBox="0 0 132 30" data-edit="illustration">
+          <defs>
+            <linearGradient id="tg" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="var(--c3-soft, #eff8f5)"/>
+              <stop offset="45%" stop-color="var(--c2-soft, #f7e2d6)"/>
+              <stop offset="100%" stop-color="var(--c2, #a8461f)"/>
+            </linearGradient>
+          </defs>
+          <rect x="0.5" y="0.5" width="131" height="29" rx="2" fill="none" stroke="var(--c1-tint, #dbe8f4)"/>
+          <rect x="6" y="7" width="120" height="10" rx="2" fill="url(#tg)"/>
+          <line x1="6" y1="22" x2="126" y2="22" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8"/>
+          <circle cx="98" cy="12" r="2.2" fill="var(--c2, #6b2a10)"/>
+          <circle cx="98" cy="12" r="5" fill="none" stroke="var(--c2, #6b2a10)" stroke-width="0.6"/>
+          <circle cx="98" cy="12" r="8" fill="none" stroke="var(--c2, #6b2a10)" stroke-width="0.35"/>
+        </svg>
+      </div>
+
+      <div class="card" data-edit="card" style="flex:1 1 auto;">
+        <div class="row">
+          <span class="name">应力–膨胀失稳</span>
+          <span class="badge b2">σ = <i>E</i>(ε − ε<sub>T</sub>)</span>
+        </div>
+        <svg class="illus" width="132" height="28" viewBox="0 0 132 28" data-edit="illustration">
+          <rect x="0.5" y="0.5" width="131" height="27" rx="2" fill="none" stroke="var(--c1-tint, #dbe8f4)"/>
+          <!-- cell lattice -->
+          <g stroke="var(--c3, #1f6e5b)" stroke-width="0.8" fill="var(--c3-soft, #eff8f5)">
+            <rect x="8" y="6" width="20" height="14" rx="1"/>
+            <rect x="32" y="6" width="20" height="14" rx="1"/>
+            <rect x="56" y="6" width="20" height="14" rx="1"/>
+          </g>
+          <rect x="56" y="6" width="20" height="14" rx="1" fill="var(--c2-soft, #f7e2d6)" stroke="var(--c2, #a8461f)" stroke-width="0.9"/>
+          <g stroke="var(--c2, #a8461f)" stroke-width="0.9">
+            <path d="M78 13 H84"/>
+            <path d="M84 10 L89 13 L84 16" fill="none"/>
+          </g>
+          <path d="M94 13 H120" stroke="var(--c2, #a8461f)" stroke-width="1" stroke-dasharray="3 2"/>
+          <text x="96" y="25" font-size="8" fill="var(--c2-ink, #6b2a10)" font-family="'Lexend',sans-serif">ε<sub>T</sub> → 膨胀</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- ARROWS 3 -->
+    <div class="arrow-col">
+      <svg width="22" height="14" viewBox="0 0 22 14" data-edit="illustration">
+        <path d="M1 7 H16" stroke="var(--c2, #a8461f)" stroke-width="1" fill="none"/>
+        <path d="M16 3 L21 7 L16 11" stroke="var(--c2, #a8461f)" stroke-width="1" fill="none" stroke-linejoin="round"/>
+      </svg>
+      <svg width="22" height="14" viewBox="0 0 22 14" data-edit="illustration">
+        <path d="M1 7 H16" stroke="var(--c2, #a8461f)" stroke-width="1" fill="none"/>
+        <path d="M16 3 L21 7 L16 11" stroke="var(--c2, #a8461f)" stroke-width="1" fill="none" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- COL 4 : 判据与预警 -->
+    <div class="layer layer-gate">
+      <div class="col-head h4" data-edit="badge"><span class="idx">L4</span> 判据与预警</div>
+
+      <div class="card" data-edit="card" style="flex:1 1 auto;">
+        <div class="row">
+          <span class="name">多场耦合风险指数</span>
+          <span class="badge b4">R</span>
+        </div>
+        <div class="formula" data-edit="formula">
+          <i>R</i> = <i>w</i><sub>1</sub><i>Ṫ</i> + <i>w</i><sub>2</sub>|d<i>U</i>/d<i>t</i>| + <i>w</i><sub>3</sub>σ
+        </div>
+        <div class="scale" data-edit="illustration"></div>
+        <div class="scale-labels">
+          <span>正常</span><span>关注</span><span>预警</span><span>热失控</span>
+        </div>
+      </div>
+
+      <div class="card" data-edit="card" style="flex:1 1 auto;">
+        <div class="row">
+          <span class="name">分级决策与联动</span>
+          <span class="badge b4">四级触发</span>
+        </div>
+        <svg class="illus" width="140" height="30" viewBox="0 0 140 30" data-edit="illustration">
+          <rect x="0.5" y="0.5" width="139" height="29" rx="2" fill="none" stroke="var(--c1-tint, #dbe8f4)"/>
+          <g font-family="'Lexend',sans-serif" font-size="8" fill="var(--c1-ink, #1e293b)">
+            <rect x="6" y="8" width="28" height="14" rx="2" fill="var(--c3-tint, #d6eee7)" stroke="var(--c3, #1f6e5b)" stroke-width="0.7"/>
+            <text x="20" y="18" text-anchor="middle">观测</text>
+            <rect x="38" y="8" width="28" height="14" rx="2" fill="var(--c1-soft, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+            <text x="52" y="18" text-anchor="middle">限流</text>
+            <rect x="70" y="8" width="28" height="14" rx="2" fill="var(--c2-soft, #f7e2d6)" stroke="var(--c2, #a8461f)" stroke-width="0.7"/>
+            <text x="84" y="18" text-anchor="middle">隔离</text>
+            <rect x="102" y="8" width="30" height="14" rx="2" fill="var(--c2, #a8461f)" stroke="var(--c2, #6b2a10)" stroke-width="0.7"/>
+            <text x="117" y="18" text-anchor="middle" fill="#ffffff">断电</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ============ FOOTER FEEDBACK ============ -->
+  <div class="footer">
+    <div class="fb" data-edit="card">
+      <span class="fb-tag" data-edit="badge">闭环反馈</span>
+      <span>预警结果回流 → 修正 <b>产热源项 / 应力判据</b>，实现自适应阈值更新</span>
+      <span class="arrowline"></span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

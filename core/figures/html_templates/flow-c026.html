@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>A/B/C 类资源调整与约束反馈流程图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1740px;
+    height: 482px;
+    display: grid;
+    grid-template-columns: 82px 24px 467px 24px 81px 503px 112px 432px 15px;
+    grid-template-rows: 11px 19px 161px 19px 61px 19px 161px 19px 12px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "SimSun", "Songti SC", "Times New Roman", serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-text-stroke: 0.36px var(--ink-primary, #1e293b);
+    position: relative;
+  }
+
+  .node {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    box-sizing: border-box;
+    padding: 0;
+  }
+  .node .ln {
+    display: block;
+    white-space: nowrap;
+    line-height: 58px;
+    height: 58px;
+    font-size: 44px;
+  }
+  .node .ln.b { font-weight: 700; }
+  .node .en { font-family: "Times New Roman", Times, serif; }
+  /* per-line tracking measured from original raster */
+  .t06 { letter-spacing: 0.6px;  padding-left: 0.6px; }
+  .t08 { letter-spacing: 0.8px;  padding-left: 0.8px; }
+  .t09 { letter-spacing: 0.9px;  padding-left: 0.9px; }
+  .t10 { letter-spacing: 1.0px;  padding-left: 1.0px; }
+  .t16 { letter-spacing: 1.6px;  padding-left: 1.6px; }
+  .t17 { letter-spacing: 1.7px;  padding-left: 1.7px; }
+  .t18 { letter-spacing: 1.8px;  padding-left: 1.8px; }
+  .t21 { letter-spacing: 2.1px;  padding-left: 2.1px; }
+  .t31 { letter-spacing: 3.1px;  padding-left: 3.1px; }
+  .t67 { letter-spacing: 6.7px;  padding-left: 6.7px; }
+  .t68 { letter-spacing: 6.8px;  padding-left: 6.8px; }
+  .t74 { letter-spacing: 7.4px;  padding-left: 7.4px; }
+  .t137 { letter-spacing: 13.7px; padding-left: 13.7px; }
+  .tm08 { letter-spacing: -0.8px; }
+  .ls18n { letter-spacing: 1.8px; margin-right: -1.8px; }
+  .ls45n { letter-spacing: 4.5px; margin-right: -4.5px; }
+  .ls55n { letter-spacing: 5.5px; margin-right: -5.5px; }
+  .pl2 { padding-left: 2px; }
+  .ls2n  { letter-spacing: 2px;   margin-right: -2px; }
+  .ls23n { letter-spacing: 2.3px; margin-right: -2.3px; }
+  .ls25n { letter-spacing: 2.5px; margin-right: -2.5px; }
+  .ls4n  { letter-spacing: 4px;   margin-right: -4px; }
+  .ls5n  { letter-spacing: 5px;   margin-right: -5px; }
+  .ls65n { letter-spacing: 6.5px; margin-right: -6.5px; }
+  .ls8n  { letter-spacing: 8px;   margin-right: -8px; }
+  .ls9n  { letter-spacing: 9px;   margin-right: -9px; }
+  .m1 { margin-left: 1px; } .m3 { margin-left: 3px; } .m4 { margin-left: 4px; }
+  .m5 { margin-left: 5px; } .m6 { margin-left: 6px; } .m7 { margin-left: 7px; }
+  .m8 { margin-left: 8px; } .m9 { margin-left: 9px; } .m10 { margin-left: 10px; }
+  .mr6 { margin-right: 6px; }
+  .ws2 { word-spacing: -2px; }
+
+
+  /* top row boxes */
+  .b1 { grid-area: 2 / 3 / 5 / 4; background: var(--c1-tint, #E8F0EE); border-color: var(--c1, #5A7872); }
+  .b2 { grid-area: 2 / 6 / 5 / 7; background: var(--c1-tint, #E8F0EE); border-color: var(--c1, #5A7872); }
+  .b3 { grid-area: 3 / 8 / 4 / 9; background: var(--c1-tint, #E8F0EE); border-color: var(--c1, #5A7872); }
+  /* bottom row boxes */
+  .c1 { grid-area: 6 / 2 / 9 / 5; background: var(--c2-tint, #F2E9EB); border-color: var(--c2, #7B565C); }
+  .c2 { grid-area: 6 / 6 / 9 / 7; background: var(--c3-tint, #F3EEE7); border-color: var(--c3, #917558); }
+  .c3 { grid-area: 7 / 8 / 8 / 9; background: var(--c4-tint, #E9EEF5); border-color: var(--c4, #5F6F8A); }
+
+  /* left feedback label */
+  .feedback {
+    position: absolute;
+    left: 8.5px;
+    top: 192px;
+    width: 80px;
+    text-align: center;
+    font-size: 38px;
+    line-height: 49px;
+    white-space: nowrap;
+    z-index: 2;
+  }
+  .feedback .ln { display: block; height: 49px; }
+
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1740px;
+    height: 482px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* semantic palette bindings */
+  .b1, .b2, .b3 { color: var(--c1-ink, #2F4A45); }
+.c1 { color: var(--c2-ink, #5A3A40); }
+.c2 { color: var(--c3-ink, #6B4F36); }
+.c3 { color: var(--c4-ink, #3F4D66); }
+.feedback { color: var(--c2-ink, #5A3A40); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00089" data-source-fig="fig_00089" data-width="1740" data-height="482" data-category="flowchart">
+  <!-- top row -->
+  <div class="node b1" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false"><span class="ln b"><span class="ls8n">选择</span><span class="en m6 mr6">A/B</span><span class="ls8n">布局</span></span><span class="ln pl2"><span class="en">A</span><span class="m7">类存续、</span><span class="en">B</span><span class="m6">类撤</span><span class="en m7">4</span><span class="m8">台</span></span><span class="ln t31">保留全部允许候选</span></span></div>
+  <div class="node b2" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false"><span class="ln b"><span class="ls18n">在剩余资源中安排</span><span class="en m5">C</span></span><span class="ln"><span class="ls25n">恰撤</span><span class="en m7">2</span><span class="ls2n m10">台，精确求</span></span><span class="ln"><span class="ls4n">最少</span><span class="en m8">C</span><span class="ls65n m5">类调整数</span></span></span></div>
+  <div class="node b3" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false"><span class="ln b"><span class="ls9n">核查</span><span class="en m7">C</span><span class="ls65n m7">类安排</span></span><span class="ln t17">完成时合计调整数</span></span></div>
+
+  <!-- bottom row -->
+  <div class="node c1" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false"><span class="ln b tm08"><span class="en ws2">C </span>不可行或合计超过<span class="en ws2"> 125</span></span><span class="ln t67">提取造成失败的</span><span class="ln t137">候选组合</span></span></div>
+  <div class="node c2" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false"><span class="ln b"><span class="ls55n">合计至多</span><span class="en m5">125</span><span class="m7">台</span></span><span class="ln t74">核验完整方案</span><span class="ln"><span class="ls4n">改进</span><span class="en m8">126</span><span class="ls5n m8">台上界</span></span></span></div>
+  <div class="node c3" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false"><span class="ln b"><span class="en">C</span><span class="ls45n m5">子问题未完成</span></span><span class="ln t68">保留待解布局</span></span></div>
+
+  <!-- left feedback label -->
+  <div class="feedback" data-slot="s07"><span class="slot" spellcheck="false"><span class="ln">约束</span><span class="ln">反馈</span></span></div>
+
+  <!-- SVG wire layer: all coordinates in original canvas pixels -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1740 482" xmlns="http://www.w3.org/2000/svg">
+    <!-- rounded box borders (stroke drawn in SVG for exact AA weight) -->
+    <g fill="none">
+      <rect x="106.55" y="12.0" width="466.7" height="197.9" rx="8" stroke="var(--c1, #5A7872)" stroke-width="1.45"/>
+      <rect x="679.3" y="12.0" width="501.9" height="197.9" rx="8" stroke="var(--c1, #5A7872)" stroke-width="1.45"/>
+      <rect x="1293.95" y="31.45" width="430.05" height="159.25" rx="8" stroke="var(--c1, #5A7872)" stroke-width="1.45"/>
+      <rect x="82.95" y="272.05" width="514.05" height="197.8" rx="8" stroke="var(--c2, #7B565C)" stroke-width="1.55"/>
+      <rect x="679.6" y="272.0" width="501.6" height="197.7" rx="8" stroke="var(--c3, #917558)" stroke-width="1.9"/>
+      <rect x="1293.4" y="290.9" width="431.1" height="159.7" rx="8" stroke="var(--c4, #5F6F8A)" stroke-width="1.85"/>
+    </g>
+    <!-- black flow arrows -->
+    <g fill="none" stroke="var(--c1, #5A7872)" stroke-width="3.32" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- top row horizontal arrows -->
+      <path d="M573 110.9 H654"/>
+      <polygon points="651.5,100.9 651.5,120.9 678,110.9" fill="var(--c1, #5A7872)" stroke="none"/>
+      <path d="M1181 110.9 H1269"/>
+      <polygon points="1266.5,100.9 1266.5,120.9 1293,110.9" fill="var(--c1, #5A7872)" stroke="none"/>
+      <!-- box3 down stem + right branch to C3 -->
+      <path d="M1508.8 191 V264"/>
+      <polygon points="1498.8,262.5 1518.8,262.5 1508.8,289" fill="var(--c4, #5F6F8A)" stroke="none"/>
+      <!-- horizontal split line -->
+      <path d="M339.6 234.9 H1508.8"/>
+      <!-- left branch to C1 -->
+      <path d="M339.6 234.9 V246"/>
+      <polygon points="329.6,244.5 349.6,244.5 339.6,270.5" fill="var(--c2, #7B565C)" stroke="none"/>
+      <!-- middle branch to C2 -->
+      <path d="M930 234.9 V246"/>
+      <polygon points="920,244.5 940,244.5 930,270.5" fill="var(--c3, #917558)" stroke="none"/>
+      <!-- left constraint-feedback loop -->
+      <path d="M37 110.9 H80"/>
+      <polygon points="78.5,100.9 78.5,120.9 105,110.9" fill="var(--c2, #7B565C)" stroke="none"/>
+      <path d="M37 108.9 V193"/>
+      <path d="M37 287 V370.7 H82"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

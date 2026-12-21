@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+  }
+  .fig {
+    width: 720px;
+    height: 349px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', 'SimHei', sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+  }
+  .fig svg { display: block; }
+
+  /* ---------- Top title row ---------- */
+  .title-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    height: 22px;
+    flex: 0 0 auto;
+  }
+  .title-main {
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .title-main .sub {
+    font-weight: 400;
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    margin-left: 6px;
+  }
+  .title-tag {
+    font-size: 10.5px;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 2px;
+    padding: 1px 6px;
+    line-height: 14px;
+    letter-spacing: 0.3px;
+  }
+
+  /* ---------- Pipeline row ---------- */
+  .pipeline {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+    flex: 0 0 auto;
+    height: 58px;
+  }
+  .step {
+    flex: 1 1 0;
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-top: 2px solid var(--c1, #1e4e79);
+    border-radius: 3px;
+    padding: 5px 7px 4px 7px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+  }
+  .step .s-idx {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.6px;
+    color: var(--c1, #1e4e79);
+  }
+  .step .s-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+  }
+  .step .s-note {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .step.accent {
+    border-top-color: var(--c2, #0f766e);
+    background: var(--c2-soft, #eef8f6);
+  }
+  .step.accent .s-idx { color: var(--c2, #0f766e); }
+
+  .arrow-col {
+    flex: 0 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--wire-stroke, #475569);
+  }
+
+  /* ---------- Middle row: sensitivity matrix + mini charts ---------- */
+  .mid-row {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .panel {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 3px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 5px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 0;
+  }
+  .panel-head {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    letter-spacing: 0.2px;
+  }
+  .panel-head .dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--c1, #1e4e79);
+    flex: 0 0 auto;
+  }
+  .panel-head .unit {
+    margin-left: auto;
+    font-weight: 400;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+  }
+
+  .panel-a { flex: 0 0 250px; }
+  .panel-b { flex: 1 1 auto; }
+
+  /* Matrix table */
+  .matrix {
+    display: grid;
+    grid-template-columns: 82px repeat(4, 1fr);
+    gap: 2px;
+  }
+  .m-h, .m-r {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .m-h { justify-content: center; font-weight: 600; }
+  .m-r { font-weight: 500; color: var(--ink-primary, #1e293b); }
+  .cell {
+    height: 15px;
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+  }
+  .cell.hi { background: var(--c1-tint, #dbe8f4); }
+  .cell.mid { background: var(--c1-soft, #f0f5fa); }
+  .cell.lo { background: var(--canvas-bg, #ffffff); border: 0.9px solid var(--grid-line, #e2e8f0); color: var(--ink-muted, #64748b); }
+  .cell.neg { background: var(--c3-tint, #fdf0e3); color: var(--c3-ink, #7a4a12); }
+
+  /* Mini curve strips */
+  .mini-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    justify-content: space-between;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .mini {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mini .m-label {
+    flex: 0 0 74px;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .mini svg { flex: 1 1 auto; }
+
+  /* ---------- Bottom row: feedback + legend ---------- */
+  .bottom-row {
+    flex: 0 0 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 4px;
+  }
+  .loop-tag {
+    font-size: 10px;
+    color: var(--c3, #b45309);
+    border: 0.9px dashed var(--c3, #b45309);
+    border-radius: 2px;
+    padding: 1px 6px;
+    white-space: nowrap;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .loop-text {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .legend {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .legend .sw {
+    display: inline-block;
+    width: 9px; height: 9px;
+    border-radius: 2px;
+    margin-right: 3px;
+    vertical-align: -1px;
+  }
+  .legend .sw.one { background: var(--c1, #1e4e79); }
+  .legend .sw.two { background: var(--c2, #0f766e); }
+  .legend .sw.three { background: var(--c3, #b45309); }
+
+  /* ---------- Formula chips ---------- */
+  .formula-chip {
+    font-size: 10.5px;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 2px;
+    padding: 1px 5px;
+    white-space: nowrap;
+    font-style: normal;
+  }
+  .formula-chip i { font-family: Georgia, 'Times New Roman', serif; }
+  .formula-chip sub { font-size: 8.5px; }
+  .formula-chip sup { font-size: 8.5px; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= TITLE ROW ================= -->
+  <div class="title-row">
+    <div class="title-main" data-edit="card">
+      传染病多尺度空间传播监测与干预评估
+      <span class="sub">· 灵敏度分析与模型检验流程</span>
+    </div>
+    <div class="title-tag" data-edit="badge">SENSITIVITY &amp; VALIDATION</div>
+  </div>
+
+  <!-- ================= PIPELINE ROW ================= -->
+  <div class="pipeline">
+    <div class="step" data-edit="card">
+      <div class="s-idx">01 · INPUT</div>
+      <div class="s-title">多尺度参数采样</div>
+      <div class="s-note">格点 / 区县 / 省域三层参数</div>
+    </div>
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 24 24">
+        <path d="M3 12 H17" stroke="var(--wire-stroke,#475569)" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+        <path d="M15.2 8.6 L20 12 L15.2 15.4" stroke="var(--wire-stroke,#475569)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="step" data-edit="card">
+      <div class="s-idx">02 · SOLVE</div>
+      <div class="s-title">耦合模型重演</div>
+      <div class="s-note">每次扰动单一参数，其余锁定</div>
+    </div>
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 24 24">
+        <path d="M3 12 H17" stroke="var(--wire-stroke,#475569)" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+        <path d="M15.2 8.6 L20 12 L15.2 15.4" stroke="var(--wire-stroke,#475569)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="step" data-edit="card">
+      <div class="s-idx">03 · METRIC</div>
+      <div class="s-title">偏差指标计算</div>
+      <div class="s-note">峰值患数、峰值时延、终值</div>
+    </div>
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 24 24">
+        <path d="M3 12 H17" stroke="var(--wire-stroke,#475569)" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+        <path d="M15.2 8.6 L20 12 L15.2 15.4" stroke="var(--wire-stroke,#475569)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="step accent" data-edit="card">
+      <div class="s-idx">04 · JUDGE</div>
+      <div class="s-title">稳健性判定与修正</div>
+      <div class="s-note">阈值筛选 · 敏感参数回标</div>
+    </div>
+  </div>
+
+  <!-- ================= MIDDLE ROW ================= -->
+  <div class="mid-row">
+
+    <!-- Panel A: Sensitivity heat matrix -->
+    <div class="panel panel-a" data-edit="card">
+      <div class="panel-head">
+        <span class="dot"></span>灵敏度矩阵 <span class="unit">|Δ指标/Δ参数|</span>
+      </div>
+      <div class="matrix" data-edit="illustration">
+        <div class="m-h"></div>
+        <div class="m-h">格点</div>
+        <div class="m-h">区县</div>
+        <div class="m-h">省域</div>
+        <div class="m-h">全局</div>
+
+        <div class="m-r">接触率 <i>β</i></div>
+        <div class="cell hi">0.82</div>
+        <div class="cell hi">0.76</div>
+        <div class="cell mid">0.44</div>
+        <div class="cell mid">0.39</div>
+
+        <div class="m-r">潜伏比 <i>σ</i></div>
+        <div class="cell mid">0.41</div>
+        <div class="cell hi">0.68</div>
+        <div class="cell mid">0.52</div>
+        <div class="cell mid">0.35</div>
+
+        <div class="m-r">跨区迁移 <i>π</i></div>
+        <div class="cell lo">0.18</div>
+        <div class="cell mid">0.47</div>
+        <div class="cell hi">0.79</div>
+        <div class="cell mid">0.56</div>
+
+        <div class="m-r">干预强度 <i>κ</i></div>
+        <div class="cell neg">−0.33</div>
+        <div class="cell neg">−0.48</div>
+        <div class="cell neg">−0.61</div>
+        <div class="cell neg">−0.71</div>
+      </div>
+    </div>
+
+    <!-- Panel B: multi-scale mini response curves -->
+    <div class="panel panel-b" data-edit="card">
+      <div class="panel-head">
+        <span class="dot" style="background:var(--c2,#0f766e)"></span>
+        多尺度响应曲线 <span class="unit">扰动 −10% → +10%</span>
+      </div>
+      <div class="mini-wrap" data-edit="illustration">
+
+        <!-- Curve 1: contact rate, rising -->
+        <div class="mini">
+          <div class="m-label">接触率 β</div>
+          <svg width="196" height="24" viewBox="0 0 196 24">
+            <line x1="4" y1="20" x2="192" y2="20" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+            <line x1="98" y1="3" x2="98" y2="22" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9" stroke-dasharray="2,2"/>
+            <path d="M8 18 C 60 17, 110 12, 186 4" fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.6" stroke-linecap="round"/>
+            <circle cx="186" cy="4" r="2.2" fill="var(--c1,#1e4e79)"/>
+          </svg>
+        </div>
+
+        <!-- Curve 2: latent ratio, mild concave -->
+        <div class="mini">
+          <div class="m-label">潜伏比 σ</div>
+          <svg width="196" height="24" viewBox="0 0 196 24">
+            <line x1="4" y1="20" x2="192" y2="20" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+            <line x1="98" y1="3" x2="98" y2="22" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9" stroke-dasharray="2,2"/>
+            <path d="M8 15 C 62 13, 116 9, 186 5" fill="none" stroke="var(--c2,#0f766e)" stroke-width="1.6" stroke-linecap="round"/>
+            <circle cx="186" cy="5" r="2.2" fill="var(--c2,#0f766e)"/>
+          </svg>
+        </div>
+
+        <!-- Curve 3: mobility, S-shaped -->
+        <div class="mini">
+          <div class="m-label">跨区迁移 π</div>
+          <svg width="196" height="24" viewBox="0 0 196 24">
+            <line x1="4" y1="20" x2="192" y2="20" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+            <line x1="98" y1="3" x2="98" y2="22" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9" stroke-dasharray="2,2"/>
+            <path d="M8 19 C 70 19, 120 6, 186 3" fill="none" stroke="var(--c2,#0f766e)" stroke-width="1.6" stroke-linecap="round"/>
+            <circle cx="186" cy="3" r="2.2" fill="var(--c2,#0f766e)"/>
+          </svg>
+        </div>
+
+        <!-- Curve 4: intervention, decreasing -->
+        <div class="mini">
+          <div class="m-label">干预强度 κ</div>
+          <svg width="196" height="24" viewBox="0 0 196 24">
+            <line x1="4" y1="20" x2="192" y2="20" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+            <line x1="98" y1="3" x2="98" y2="22" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9" stroke-dasharray="2,2"/>
+            <path d="M8 6 C 66 8, 118 15, 186 19" fill="none" stroke="var(--c3,#b45309)" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="3.5,2"/>
+            <circle cx="186" cy="19" r="2.2" fill="var(--c3,#b45309)"/>
+          </svg>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ================= BOTTOM ROW ================= -->
+  <div class="bottom-row">
+    <div class="loop-tag" data-edit="badge">反馈回路 ↺</div>
+    <div class="loop-text">若敏程度超阈 → 释放修正参数并回到模型重演</div>
+    <div class="formula-chip" data-edit="formula">
+      <i>S</i><sub>k</sub> = |<i>ΔY</i>/<i>Y</i><sub>0</sub>| / (|<i>Δθ</i><sub>k</sub>/<i>θ</i><sub>k</sub>|)
+    </div>
+    <div class="legend">
+      <span><span class="sw one"></span>高敏参数</span>
+      <span><span class="sw two"></span>中敏参数</span>
+      <span><span class="sw three"></span>负向响应</span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

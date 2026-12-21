@@ -75,6 +75,10 @@ class WorkspacePaths:
         return self.meta_dir / "chat_epoch.json"
 
     @property
+    def pending_direct_patches_json(self) -> Path:
+        return self.meta_dir / "pending_direct_patches.json"
+
+    @property
     def telemetry_dir(self) -> Path:
         return self.meta_dir / "telemetry"
 

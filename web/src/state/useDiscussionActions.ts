@@ -4,6 +4,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import {
   applyCountdownToMessages,
   buildDiscussionPayload,
+  formatDirectPatchExecution,
   formatExecutionOutcome,
   formatForkBaseLabel,
 } from "../api/adapters";
@@ -191,25 +192,23 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
     scheduleClearStatus(1300);
   }, [activeWorkRef, scheduleClearStatus, setWorks, showToast]);
 
-  const sendComposerMessage = useCallback(
-    async (rawText: string) => {
-      if (composerBusy) {
-        await stopComposerGeneration();
-        return;
-      }
-      const text = rawText.trim();
-      const quotes = composerQuotes.map((q) => ({ ...q }));
-      const regions = composerRegions.map((rg) => ({ ...rg }));
-      let stackSeq = 0;
-      const slots = composerSlots.map((sl) =>
-        sl.items.length > 1 ? { items: [...sl.items], stackNo: ++stackSeq } : { items: [...sl.items] },
-      );
+  const submitDiscussionTurn = useCallback(
+    async (opts: {
+      text: string;
+      quotes: ComposerQuote[];
+      regions: ComposerRegion[];
+      slots: Array<{ items: import("../types/studio").DragItem[]; stackNo?: number }>;
+      retryClientMsgId?: string;
+    }) => {
+      const { text, quotes, regions, slots, retryClientMsgId } = opts;
       if (!text && !quotes.length && !regions.length && !slots.length) return;
 
       const curWork = activeWorkRef.current;
       if (!curWork) return;
       const workId = curWork.id;
-      clearSentPins(new Set(regions.map((rg) => rg.pinId).filter(Boolean)));
+      if (!retryClientMsgId) {
+        clearSentPins(new Set(regions.map((rg) => rg.pinId).filter(Boolean)));
+      }
 
       const displayText =
         text ||
@@ -219,33 +218,49 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
             ? "请按以上图片定点标注执行修改。"
             : "请按拖入的图片关系执行修改。");
 
+      const clientMsgId = retryClientMsgId || `cmsg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const tsNow = nowHms();
+      const userMsg = {
+        type: "user" as const,
+        clientMsgId,
+        timestamp: tsNow,
+        sendStatus: "sending" as const,
+        quotes: quotes.map((q) => ({
+          source: [q.sourceFile, q.loc].filter(Boolean).join(" · "),
+          snippet: q.loc === "全文" ? "" : q.snippet,
+          note: q.note,
+        })),
+        regions,
+        slots,
+        text: displayText,
+        retryDraft: { text, quotes, regions, slots },
+      };
+
       setWorks((prev) =>
-        prev.map((w) =>
-          w.id === workId
-            ? {
-                ...w,
-                messages: [
-                  ...w.messages,
-                  {
-                    type: "user",
-                    quotes: quotes.map((q) => ({
-                      source: [q.sourceFile, q.loc].filter(Boolean).join(" · "),
-                      snippet: q.loc === "全文" ? "" : q.snippet,
-                      note: q.note,
-                    })),
-                    regions,
-                    slots,
-                    text: displayText,
-                  },
-                ],
-              }
-            : w,
-        ),
+        prev.map((w) => {
+          if (w.id !== workId) return w;
+          if (retryClientMsgId) {
+            return {
+              ...w,
+              messages: w.messages.map((m) =>
+                m.type === "user" && m.clientMsgId === retryClientMsgId
+                  ? { ...m, timestamp: tsNow, sendStatus: "sending" as const, sendError: undefined }
+                  : m,
+              ),
+            };
+          }
+          return {
+            ...w,
+            messages: [...w.messages, userMsg],
+          };
+        }),
       );
 
-      setComposerQuotes([]);
-      setComposerRegions([]);
-      setComposerSlots([]);
+      if (!retryClientMsgId) {
+        setComposerQuotes([]);
+        setComposerRegions([]);
+        setComposerSlots([]);
+      }
       setComposerBusy(true);
       cancelledCurrentRef.current = false;
       if (statusCollapseTimerRef.current) window.clearTimeout(statusCollapseTimerRef.current);
@@ -273,7 +288,13 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
           setWorks((prev) =>
             prev.map((w) => {
               if (w.id !== workId) return w;
-              const res = applyComposerSubmission(w, { text, quotes, regions, slots });
+              const marked = {
+                ...w,
+                messages: w.messages.map((m) =>
+                  m.type === "user" && m.clientMsgId === clientMsgId ? { ...m, sendStatus: "sent" as const } : m,
+                ),
+              };
+              const res = applyComposerSubmission(marked, { text, quotes, regions, slots });
               collectedPatches = res.viewerPatches;
               return res.work;
             }),
@@ -290,6 +311,7 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
       try {
         const payload = buildDiscussionPayload({
           text,
+          clientMsgId,
           quotes,
           regions,
           slots,
@@ -314,7 +336,18 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
                     activeOpId: null,
                     activeOpKind: null,
                     messages: [
-                      ...applyCountdownToMessages(w.messages, resp.countdown),
+                      ...applyCountdownToMessages(
+                        w.messages.map((m) =>
+                          m.type === "user" && m.clientMsgId === clientMsgId
+                            ? {
+                                ...m,
+                                sendStatus: wasCancelled ? ("sent" as const) : ("failed" as const),
+                                sendError: wasCancelled ? undefined : errText,
+                              }
+                            : m,
+                        ),
+                        resp.countdown,
+                      ),
                       { type: "agent", text: errText, isError: !wasCancelled, process: errThought.length ? errThought : undefined },
                     ],
                   }
@@ -328,18 +361,9 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
         }
 
         const dpExec = resp.direct_patch_execution;
-        const directPatchStatus =
-          resp.action === "direct_local_patch"
-            ? dpExec?.dispatched
-              ? dpExec.mode === "figure_redo"
-                ? "✓ 已自动派发配图局部重绘"
-                : "✓ 已自动执行局部热修并生成可撤销快照"
-              : dpExec?.reason === "workspace_running"
-                ? "当前主流程运行中，请在空闲或确认后执行该局部修改"
-                : dpExec?.error
-                  ? `局部修改未自动生效：${dpExec.error}`
-                  : undefined
-            : undefined;
+        const dpBadge =
+          resp.action === "direct_local_patch" ? formatDirectPatchExecution(dpExec) : undefined;
+        const isAsyncPatch = Boolean(dpExec?.dispatched && dpExec?.async && dpExec?.op_id);
 
         const realThought: ThoughtEntry[] = (resp.thinking || []).map((t) => ({
           ts: t.ts ? fmtLocalClock(t.ts) : undefined,
@@ -361,7 +385,14 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
         setWorks((prev) =>
           prev.map((w) => {
             if (w.id !== workId) return w;
-            let nextMsgs = applyCountdownToMessages(w.messages, resp.countdown);
+            let nextMsgs = applyCountdownToMessages(
+              w.messages.map((m) =>
+                m.type === "user" && m.clientMsgId === clientMsgId
+                  ? { ...m, sendStatus: "sent" as const, sendError: undefined }
+                  : m,
+              ),
+              resp.countdown,
+            );
             if (resp.reply) {
               nextMsgs = [
                 ...nextMsgs,
@@ -373,7 +404,10 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
                   baseUnit: resp.base_unit,
                   baseSource: resp.base_source,
                   action: resp.action,
-                  directPatchStatus,
+                  directPatchStatus: dpBadge?.text,
+                  directPatchTone: dpBadge?.tone,
+                  directPatchJobId: dpBadge?.jobId,
+                  directPatchOpId: dpBadge?.opId,
                   process: thoughtEntries.length ? thoughtEntries : undefined,
                 },
               ];
@@ -389,8 +423,8 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
             }
             return {
               ...w,
-              activeOpId: null,
-              activeOpKind: null,
+              activeOpId: isAsyncPatch ? dpExec?.op_id || null : null,
+              activeOpKind: isAsyncPatch ? dpExec?.mode || "focus_patch" : null,
               discussionEpoch: {
                 epoch_id: resp.epoch_id,
                 base_unit: resp.base_unit as StageId,
@@ -406,20 +440,26 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
           }),
         );
 
-        activeOpRef.current = { workId: "", opId: null, kind: null };
+        activeOpRef.current = isAsyncPatch
+          ? { workId, opId: dpExec?.op_id || null, kind: dpExec?.mode || "focus_patch" }
+          : { workId: "", opId: null, kind: null };
         setComposerBusy(false);
         setComposerStatus({
           tone: "done",
           text:
             resp.action === "confirm_proposal"
               ? "✓ 已生成修改确认单"
-              : resp.action === "direct_local_patch" && dpExec?.dispatched
-                ? "✓ 局部修改已同步"
-                : "✓ 子代理回复完成",
+              : isAsyncPatch
+                ? "✓ 已派发后台局部补丁，正在执行…"
+                : dpExec?.queued
+                  ? "🕒 补丁已入队，阶段结束后自动执行"
+                  : resp.action === "direct_local_patch" && dpExec?.dispatched
+                    ? "✓ 局部修改已同步"
+                    : "✓ 子代理回复完成",
         });
-        scheduleClearStatus(1600);
+        scheduleClearStatus(isAsyncPatch || dpExec?.queued ? 2800 : 1600);
 
-        if (dpExec?.dispatched) {
+        if (dpExec?.dispatched && !dpExec?.async) {
           refreshBackendWorkspace(workId).catch(() => {});
         }
       } catch (err) {
@@ -437,7 +477,11 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
                   activeOpId: null,
                   activeOpKind: null,
                   messages: [
-                    ...w.messages,
+                    ...w.messages.map((m) =>
+                      m.type === "user" && m.clientMsgId === clientMsgId
+                        ? { ...m, sendStatus: "failed" as const, sendError: msg }
+                        : m,
+                    ),
                     {
                       type: "agent",
                       text: `无法完成本次讨论：${msg}`,
@@ -460,10 +504,6 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
       activeWorkRef,
       applyViewerPatches,
       clearSentPins,
-      composerBusy,
-      composerQuotes,
-      composerRegions,
-      composerSlots,
       getChatSubagentConfig,
       refreshBackendWorkspace,
       scheduleClearStatus,
@@ -472,8 +512,52 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
       setComposerSlots,
       setWorks,
       showToast,
-      stopComposerGeneration,
     ],
+  );
+
+  const sendComposerMessage = useCallback(
+    async (rawText: string) => {
+      if (composerBusy) {
+        await stopComposerGeneration();
+        return;
+      }
+      const text = rawText.trim();
+      const quotes = composerQuotes.map((q) => ({ ...q }));
+      const regions = composerRegions.map((rg) => ({ ...rg }));
+      let stackSeq = 0;
+      const slots = composerSlots.map((sl) =>
+        sl.items.length > 1 ? { items: [...sl.items], stackNo: ++stackSeq } : { items: [...sl.items] },
+      );
+      await submitDiscussionTurn({ text, quotes, regions, slots });
+    },
+    [composerBusy, composerQuotes, composerRegions, composerSlots, stopComposerGeneration, submitDiscussionTurn],
+  );
+
+  const retryUserMessage = useCallback(
+    async (clientMsgId: string) => {
+      if (composerBusy) {
+        showToast("当前有消息正在处理中，请稍候再重试");
+        return;
+      }
+      const curWork = activeWorkRef.current;
+      if (!curWork) return;
+      const target = curWork.messages.find((m) => m.type === "user" && m.clientMsgId === clientMsgId);
+      if (!target || target.type !== "user") return;
+      const draft = target.retryDraft || {
+        text: target.text,
+        quotes: [],
+        regions: target.regions || [],
+        slots: target.slots || [],
+      };
+      await submitDiscussionTurn({
+        text: draft.text,
+        quotes: draft.quotes,
+        regions: draft.regions,
+        slots: draft.slots,
+        retryClientMsgId: clientMsgId,
+      });
+    },
+    [activeWorkRef, composerBusy, showToast, submitDiscussionTurn],
   );
 
   const commitProposal = useCallback(
@@ -636,6 +720,7 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
       composerBusy,
       composerStatus,
       sendComposerMessage,
+      retryUserMessage,
       stopComposerGeneration,
       commitProposal,
       resetDiscussion,
@@ -648,6 +733,7 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
       composerStatus,
       handleOperationEvent,
       resetDiscussion,
+      retryUserMessage,
       sendComposerMessage,
       stopComposerGeneration,
       toggleConfirmCountdownPause,

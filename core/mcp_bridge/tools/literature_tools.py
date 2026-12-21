@@ -400,12 +400,29 @@ def _verify(ctx: MCPBridgeContext, doi: str, query: str, client: httpx.Client | 
     return {"ok": True, "record": rec}
 
 
+_SECRET_PLACEHOLDER_RE = re.compile(r"\{\{\s*SECRET_[A-Za-z0-9_]*\s*\}\}", re.I)
+
+
 def handle_register_citation(ctx: MCPBridgeContext, args: dict[str, Any], *,
                              http_client: httpx.Client | None = None) -> dict[str, Any]:
     """Independently verify a candidate, then upsert it without changing an existing reference's identity."""
     cite_key = str(args.get("cite_key") or "").strip()
     doi = _doi(args.get("doi"))
     query = " ".join(str(args.get("query") or "").split())
+    summary_raw = str(args.get("summary") or "")
+    if _SECRET_PLACEHOLDER_RE.search(cite_key) or "{{" in cite_key or "}}" in cite_key:
+        return {
+            "ok": False,
+            "error": (
+                "Invalid cite_key: placeholder tokens such as {{SECRET_*}} are forbidden. "
+                "Use an author+year ASCII slug such as smith2024drying."
+            ),
+        }
+    if _SECRET_PLACEHOLDER_RE.search(query) or _SECRET_PLACEHOLDER_RE.search(summary_raw):
+        return {
+            "ok": False,
+            "error": "Citation query/summary must not contain {{SECRET_*}} placeholder tokens.",
+        }
     if not re.fullmatch(r"[A-Za-z0-9_:\-]+", cite_key):
         return {"ok": False, "error": f"Invalid cite_key: {cite_key!r}"}
     if not doi and not query:

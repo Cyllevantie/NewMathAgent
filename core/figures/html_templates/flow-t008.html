@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>动力电池热失控多物理场耦合预警机制</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+  }
+
+  .fig {
+    width: 720px;
+    height: 413px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* ---------- Header ---------- */
+  .fig-head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-bottom: 5px;
+  }
+  .fig-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.02em;
+  }
+  .fig-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    font-style: italic;
+  }
+
+  /* ---------- Body grid ---------- */
+  .fig-body {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 1.05fr 20px 1.55fr 20px 1.05fr;
+    column-gap: 0;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .zone {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .zone-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    padding-bottom: 2px;
+    border-bottom: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+  .zone-head .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+    background: var(--c1, #1e4e79);
+    flex: 0 0 auto;
+  }
+  .zone-head .dot.c2 { background: var(--c2, #b45309); }
+  .zone-head .dot.c3 { background: var(--c3, #0f766e); }
+
+  /* ---------- Cards ---------- */
+  .card {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 5px;
+    padding: 5px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .card.tint-c1 { background: var(--c1-soft, #f0f5fa); border-color: var(--c1-tint, #dbe8f4); }
+  .card.tint-c2 { background: var(--c2-soft, #fdf4ec); border-color: var(--c2-tint, #f6dfcd); }
+  .card.tint-c3 { background: var(--c3-soft, #edf7f5); border-color: var(--c3-tint, #d3eae6); }
+
+  .card-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.25;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .badge {
+    display: inline-block;
+    font-size: 9.5px;
+    font-weight: 600;
+    line-height: 1;
+    padding: 2px 4px;
+    border-radius: 3px;
+    background: var(--c1, #1e4e79);
+    color: #ffffff;
+    letter-spacing: 0.02em;
+  }
+  .badge.c2 { background: var(--c2, #b45309); }
+  .badge.c3 { background: var(--c3, #0f766e); }
+
+  .formula {
+    font-size: 10.5px;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.45;
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+  }
+  .formula i { font-style: italic; }
+  .formula sub, .formula sup { font-size: 8px; line-height: 0; }
+
+  .note {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.35;
+  }
+
+  /* ---------- Arrow columns ---------- */
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .arrow-col svg {
+    width: 18px;
+    height: 18px;
+    display: block;
+  }
+
+  /* ---------- Mini illustration ---------- */
+  .mini-wrap {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-top: 2px;
+  }
+  .mini-wrap svg {
+    display: block;
+    max-width: 100%;
+  }
+
+  /* ---------- Feedback row ---------- */
+  .feedback-row {
+    height: 24px;
+    display: grid;
+    grid-template-columns: 1.05fr 20px 1.55fr 20px 1.05fr;
+    align-items: center;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 4px;
+    gap: 0;
+  }
+  .fb-span {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1;
+  }
+  .fb-span svg {
+    width: 14px;
+    height: 14px;
+    display: block;
+  }
+  .fb-tag {
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-size: 10.5px;
+    color: var(--c1-ink, #122d47);
+    font-style: italic;
+  }
+
+  /* ---------- Compact list inside card ---------- */
+  .kv {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.35;
+  }
+  .kv b {
+    color: var(--ink-primary, #1e293b);
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ░░ HEADER ░░ -->
+  <div class="fig-head">
+    <span class="fig-title">动力电池热失控多物理场耦合预警机制</span>
+    <span class="fig-sub">Multi-physics Coupled Early-Warning Framework</span>
+  </div>
+
+  <!-- ░░ BODY ░░ -->
+  <div class="fig-body">
+
+    <!-- ==== LEFT ZONE: 多物理场输入 ==== -->
+    <div class="zone">
+      <div class="zone-head"><span class="dot"></span>多物理场输入</div>
+
+      <div class="card tint-c1" data-edit="card">
+        <div class="card-title"><span class="badge" data-edit="badge">T</span>温度场 <i>φ</i><sub>th</sub></div>
+        <div class="formula" data-edit="formula">
+          <i>ρ c</i><sub>p</sub> ∂<i>T</i>/∂<i>t</i> = ∇·(<i>k</i>∇<i>T</i>) + <i>Q</i><sub>gen</sub>
+        </div>
+      </div>
+
+      <div class="card tint-c1" data-edit="card">
+        <div class="card-title"><span class="badge" data-edit="badge">E</span>电化学场 <i>φ</i><sub>e</sub></div>
+        <div class="formula" data-edit="formula">
+          ∂<i>c</i>/∂<i>t</i> = ∇·(<i>D</i>∇<i>c</i>) + <i>j</i><sub>Li</sub>/<i>F</i>
+        </div>
+      </div>
+
+      <div class="card tint-c1" data-edit="card">
+        <div class="card-title"><span class="badge" data-edit="badge">G</span>产气场 <i>φ</i><sub>g</sub></div>
+        <div class="formula" data-edit="formula">
+          ∂<i>p</i>/∂<i>t</i> = −<i>p</i>∇·<i>v</i> + <i>S</i><sub>g</sub>
+        </div>
+      </div>
+
+      <div class="mini-wrap" data-edit="illustration">
+        <svg viewBox="0 0 120 28" width="112" height="26" xmlns="http://www.w3.org/2000/svg">
+          <rect x="0" y="0" width="120" height="28" fill="none"/>
+          <!-- temperature curve -->
+          <polyline points="2,22 14,19 26,20 38,16 50,13 62,7 74,4 86,10 98,9 112,5"
+                    fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.4" stroke-linecap="round"/>
+          <circle cx="62" cy="7" r="2" fill="var(--c1, #1e4e79)"/>
+          <line x1="62" y1="7" x2="62" y2="26" stroke="var(--c1, #1e4e79)" stroke-width="0.7" stroke-dasharray="2 2"/>
+          <line x1="0" y1="26" x2="120" y2="26" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+          <text x="63" y="25" font-size="6" fill="var(--c1-ink, #122d47)" font-style="italic">t*</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- ==== ARROW 1 ==== -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <line x1="2" y1="12" x2="17" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.3"/>
+        <path d="M 14 7 L 21 12 L 14 17 Z" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+    <!-- ==== CENTER ZONE: 耦合预警核心 ==== -->
+    <div class="zone">
+      <div class="zone-head"><span class="dot c2"></span>耦合预警核心</div>
+
+      <div class="card tint-c2" data-edit="card">
+        <div class="card-title"><span class="badge c2" data-edit="badge">C</span>多场耦合算子 <i>𝒞</i></div>
+        <div class="formula" data-edit="formula">
+          <i>𝒞</i> = ⟨<i>φ</i><sub>th</sub>, <i>φ</i><sub>e</sub>, <i>φ</i><sub>g</sub>⟩ → <i>J</i><sub>coup</sub> = Σ<sub><i>k</i></sub> <i>α</i><sub><i>k</i></sub> ∇<i>φ</i><sub><i>k</i></sub>
+        </div>
+        <div class="note">交叉耦合强度矩阵 <i>α</i><sub><i>mn</i></sub></div>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="card-title"><span class="badge c2" data-edit="badge">S</span>时空特征提取</div>
+        <div class="mini-wrap" data-edit="illustration">
+          <svg viewBox="0 0 220 44" width="212" height="42" xmlns="http://www.w3.org/2000/svg">
+            <!-- 4x4 coupling heatmap matrix -->
+            <g transform="translate(2,2)">
+              <rect x="0" y="0" width="10" height="10" rx="1.5" fill="var(--c2, #b45309)" opacity="0.92"/>
+              <rect x="12" y="0" width="10" height="10" rx="1.5" fill="var(--c2, #b45309)" opacity="0.55"/>
+              <rect x="24" y="0" width="10" height="10" rx="1.5" fill="var(--c2, #b45309)" opacity="0.28"/>
+              <rect x="36" y="0" width="10" height="10" rx="1.5" fill="var(--c2, #b45309)" opacity="0.12"/>
+
+              <rect x="0" y="12" width="10" height="10" rx="1.5" fill="var(--c2, #b45309)" opacity="0.42"/>
+              <rect x="12" y="12" width="10" height="10" rx="1.5" fill="var(--c2, #b45309)" opacity="0.88"/>
+              <rect x="24" y="12" width="10" height="10" rx="1.5" fill="var(--c2, #b45309)" opacity="0.50"/>
+              <rect x="36" y="12" width="10" height="10" rx="1.5" fill="var(--c2, #b45309)" opacity="0.20"/>
+
+              <rect x="0" y="24" width="10" height="10" rx="1.5" fill="var(--c2, #b45309)" opacity="0.18"/>
+              <rect x="12" y="24" width="10" height="10" rx="1.5" fill="var(--c2, #b45309)" opacity="0.35"/>
+              <rect x="24" y="24" width="10" height="10" rx="1.5" fill="var(--c2, #b45309)" opacity="0.82"/>
+              <rect x="36" y="24" width="10" height="10" rx="1.5" fill="var(--c2, #b45309)" opacity="0.48"/>
+
+              <rect x="0" y="36" width="10" height="10" rx="1.5" fill="var(--c2, #b45309)" opacity="0.08"/>
+              <rect x="12" y="36" width="10" height="10" rx="1.5" fill="var(--c2, #b45309)" opacity="0.15"/>
+              <rect x="24" y="36" width="10" height="10" rx="1.5" fill="var(--c2, #b45309)" opacity="0.30"/>
+              <rect x="36" y="36" width="10" height="10" rx="1.5" fill="var(--c2, #b45309)" opacity="0.78"/>
+            </g>
+
+            <!-- arrow -->
+            <line x1="62" y1="24" x2="88" y2="24" stroke="var(--wire-stroke, #475569)" stroke-width="1.1"/>
+            <path d="M 86 20 L 94 24 L 86 28 Z" fill="var(--wire-stroke, #475569)"/>
+
+            <!-- temporal feature bars -->
+            <g transform="translate(102,6)">
+              <rect x="0" y="0" width="8" height="32" rx="1.5" fill="var(--c1, #1e4e79)" opacity="0.30"/>
+              <rect x="11" y="6" width="8" height="26" rx="1.5" fill="var(--c1, #1e4e79)" opacity="0.45"/>
+              <rect x="22" y="2" width="8" height="30" rx="1.5" fill="var(--c1, #1e4e79)" opacity="0.60"/>
+              <rect x="33" y="10" width="8" height="22" rx="1.5" fill="var(--c1, #1e4e79)" opacity="0.75"/>
+              <rect x="44" y="0" width="8" height="32" rx="1.5" fill="var(--c2, #b45309)" opacity="0.80"/>
+              <rect x="55" y="14" width="8" height="18" rx="1.5" fill="var(--c1, #1e4e79)" opacity="0.40"/>
+              <rect x="66" y="8" width="8" height="24" rx="1.5" fill="var(--c1, #1e4e79)" opacity="0.50"/>
+            </g>
+          </svg>
+        </div>
+        <div class="note">耦合矩阵 → 时序特征窗口</div>
+      </div>
+
+      <div class="card tint-c2" data-edit="card">
+        <div class="card-title"><span class="badge c2" data-edit="badge">W</span>预警风险指数</div>
+        <div class="formula" data-edit="formula">
+          <i>R</i>(<i>t</i>) = <i>σ</i>(<i>W</i><sub>c</sub> <i>h</i>(<i>t</i>) + <i>b</i>) · <i>τ</i><sup>−1</sup>
+        </div>
+        <div class="kv"><span>阈值</span><b><i>R</i><sub>crit</sub> = 0.72</b></div>
+      </div>
+    </div>
+
+    <!-- ==== ARROW 2 ==== -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <line x1="2" y1="12" x2="17" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.3"/>
+        <path d="M 14 7 L 21 12 L 14 17 Z" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+    <!-- ==== RIGHT ZONE: 预警决策输出 ==== -->
+    <div class="zone">
+      <div class="zone-head"><span class="dot c3"></span>预警决策输出</div>
+
+      <div class="card tint-c3" data-edit="card">
+        <div class="card-title"><span class="badge c3" data-edit="badge">L</span>风险等级判定</div>
+        <div class="kv"><span>L0 正常</span><b><i>R</i> &lt; 0.4</b></div>
+        <div class="kv"><span>L1 关注</span><b>0.4 ≤ <i>R</i> &lt; 0.72</b></div>
+        <div class="kv"><span>L2 预警</span><b><i>R</i> ≥ 0.72</b></div>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="card-title"><span class="badge c3" data-edit="badge">A</span>响应动作映射</div>
+        <div class="note">
+          L1 → 冷却增强 / 采样加密<br>
+          L2 → 断电隔离 + 热蔓延阻断
+        </div>
+      </div>
+
+      <div class="card tint-c3" data-edit="card">
+        <div class="card-title"><span class="badge c3" data-edit="badge">Σ</span>时间裕度</div>
+        <div class="formula" data-edit="formula">
+          <i>Δ t</i><sub>margin</sub> = <i>t</i><sub>trig</sub> − <i>t</i><sub>safe</sub> − <i>δ</i>
+        </div>
+        <div class="mini-wrap" data-edit="illustration">
+          <svg viewBox="0 0 120 26" width="112" height="24" xmlns="http://www.w3.org/2000/svg">
+            <!-- risk rise curve with threshold -->
+            <line x1="4" y1="6" x2="116" y2="6" stroke="var(--c3, #0f766e)" stroke-width="0.9" stroke-dasharray="3 2"/>
+            <text x="88" y="5" font-size="6" fill="var(--c3-ink, #063b34)">τ<sub>crit</sub></text>
+            <polyline points="4,22 20,21 36,20 48,18 58,14 66,10 74,5 84,3 96,2 112,2"
+                      fill="none" stroke="var(--ink-primary, #1e293b)" stroke-width="1.3" stroke-linecap="round"/>
+            <circle cx="74" cy="5" r="2.2" fill="var(--c3, #0f766e)"/>
+            <line x1="74" y1="5" x2="74" y2="24" stroke="var(--c3, #0f766e)" stroke-width="0.7" stroke-dasharray="2 2"/>
+            <line x1="4" y1="24" x2="116" y2="24" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ░░ FEEDBACK ROW ░░ -->
+  <div class="feedback-row">
+    <div class="fb-span">
+      <svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+        <path d="M 2 8 A 6 6 0 1 1 14 8" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1"/>
+        <path d="M 14 8 L 16 5 L 12 5 Z" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+      <span>闭环反馈 · 阈值自适应更新</span>
+      <span class="fb-tag" data-edit="formula">τ<sub>crit</sub> ← λ τ<sub>crit</sub> + (1−λ) R̂(t)</span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

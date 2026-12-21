@@ -10,11 +10,19 @@ interface DiagramSvgProps {
   tplId?: string;
   paletteId?: PaletteId;
   compact?: boolean;
+  fitContain?: boolean;
   previewUrl?: string;
   alt?: string;
 }
 
-export function DiagramSvg({ tplId, paletteId = "blue", compact = false, previewUrl, alt }: DiagramSvgProps) {
+export function DiagramSvg({
+  tplId,
+  paletteId = "blue",
+  compact = false,
+  fitContain = false,
+  previewUrl,
+  alt,
+}: DiagramSvgProps) {
   const { atlasTemplates } = useStudio();
   const [imgFailed, setImgFailed] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -43,14 +51,27 @@ export function DiagramSvg({ tplId, paletteId = "blue", compact = false, preview
           ? previewUrl + (previewUrl.includes("?") ? "&" : "?") + "retry=" + retry : previewUrl}
         alt={alt || tplId || "figure"}
         onError={() => setImgFailed(true)}
-        style={{
-          display: "block",
-          width: "100%",
-          background: "#ffffff",
-          borderRadius: 7,
-          border: "1px solid var(--border)",
-          pointerEvents: "none",
-        }}
+        style={
+          fitContain
+            ? {
+                display: "block",
+                maxWidth: "100%",
+                maxHeight: "100%",
+                width: "auto",
+                height: "auto",
+                objectFit: "contain",
+                background: "#ffffff",
+                pointerEvents: "none",
+              }
+            : {
+                display: "block",
+                width: "100%",
+                background: "#ffffff",
+                borderRadius: 7,
+                border: "1px solid var(--border)",
+                pointerEvents: "none",
+              }
+        }
       />
     );
   }
@@ -67,14 +88,26 @@ export function DiagramSvg({ tplId, paletteId = "blue", compact = false, preview
   return (
     <svg
       viewBox={`0 0 ${totalW} 200`}
-      width="100%"
-      style={{
-        display: "block",
-        background: "#ffffff",
-        borderRadius: 7,
-        border: "1px solid var(--border)",
-        pointerEvents: "none",
-      }}
+      width={fitContain ? undefined : "100%"}
+      style={
+        fitContain
+          ? {
+              display: "block",
+              maxWidth: "100%",
+              maxHeight: "100%",
+              width: "auto",
+              height: "auto",
+              background: "#ffffff",
+              pointerEvents: "none",
+            }
+          : {
+              display: "block",
+              background: "#ffffff",
+              borderRadius: 7,
+              border: "1px solid var(--border)",
+              pointerEvents: "none",
+            }
+      }
     >
       <defs>
         <marker

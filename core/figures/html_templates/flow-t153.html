@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+  body { display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+
+  .fig {
+    width: 720px;
+    height: 431px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* ---------- Header ---------- */
+  .fig-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    height: 20px;
+    flex: 0 0 auto;
+    border-bottom: 0.9px solid var(--c1-tint, #dbe8f4);
+    padding-bottom: 4px;
+  }
+  .fig-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig-title em {
+    font-style: normal;
+    color: var(--c1, #1e4e79);
+  }
+  .fig-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    font-family: 'Lexend', 'Microsoft YaHei', sans-serif;
+  }
+
+  /* ---------- Pipeline row ---------- */
+  .pipeline {
+    display: grid;
+    grid-template-columns: 124px 18px 1fr 18px 152px;
+    gap: 0;
+    align-items: stretch;
+    flex: 0 0 auto;
+    height: 196px;
+  }
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--c1, #1e4e79);
+  }
+  .arrow-col svg { display: block; }
+
+  /* ---------- Panel base ---------- */
+  .panel {
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 6px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+  .panel.zone-c1 { background: var(--c1-soft, #f0f5fa); border-color: var(--c1, #1e4e79); }
+  .panel.zone-c2 { background: var(--c2-soft, #f2f8f4); border-color: var(--c2, #2f7d5b); }
+  .panel.zone-c3 { background: var(--c3-soft, #faf4ee); border-color: var(--c3, #b5692a); }
+
+  .p-head {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 auto;
+  }
+  .p-badge {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    padding: 1.5px 5px;
+    border-radius: 3px;
+    color: #ffffff;
+    background: var(--c1, #1e4e79);
+    line-height: 1.35;
+  }
+  .zone-c2 .p-badge { background: var(--c2, #2f7d5b); }
+  .zone-c3 .p-badge { background: var(--c3, #b5692a); }
+  .p-name {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+  }
+  .p-name small {
+    font-weight: 400;
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    margin-left: 3px;
+  }
+
+  /* ---------- Input panel ---------- */
+  .grid-wrap {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .grid-wrap svg { display: block; }
+  .grid-cap {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    text-align: center;
+    line-height: 1.4;
+    font-family: 'Lexend', 'Microsoft YaHei', sans-serif;
+  }
+  .grid-cap b { color: var(--c1-ink, #122d47); font-weight: 700; }
+
+  /* ---------- CNN stage column ---------- */
+  .cnn-col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+  .layer-row {
+    display: grid;
+    grid-template-columns: 1fr 16px 1fr 16px 1fr;
+    align-items: stretch;
+    gap: 0;
+    flex: 0 0 auto;
+  }
+  .layer-box {
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 5px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  .lb-top {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    justify-content: center;
+  }
+  .lb-tag {
+    font-size: 9px;
+    font-weight: 700;
+    color: #ffffff;
+    padding: 1px 4px;
+    border-radius: 3px;
+    line-height: 1.3;
+  }
+  .lb-tag.t-conv { background: var(--c1, #1e4e79); }
+  .lb-tag.t-pool { background: var(--c2, #2f7d5b); }
+  .lb-tag.t-fc { background: var(--c3, #b5692a); }
+  .lb-lbl {
+    font-size: 9.5px;
+    color: var(--ink-primary, #1e293b);
+    font-weight: 700;
+  }
+  .lb-dim {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .mini-svg { display: block; }
+
+  .mid-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--c1, #1e4e79);
+  }
+  .mid-arrow svg { display: block; }
+
+  /* ---------- Output / decision panel ---------- */
+  .dec-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+  .out-chip {
+    border: 0.9px solid var(--c2, #2f7d5b);
+    background: var(--c2-soft, #f2f8f4);
+    border-radius: 5px;
+    padding: 5px 7px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .out-chip .k {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    font-family: 'Lexend', 'Microsoft YaHei', sans-serif;
+  }
+  .out-chip .v {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--c2-ink, #14382a);
+    font-family: 'Lexend', Arial, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  .out-chip .v u { text-decoration: none; font-size: 9.5px; color: var(--ink-muted, #64748b); font-weight: 400; }
+
+  .gauge-svg { display: block; margin: 0 auto; }
+
+  .formula-chip {
+    border: 0.9px dashed var(--c3, #b5692a);
+    background: var(--c3-soft, #faf4ee);
+    border-radius: 5px;
+    padding: 4px 6px;
+    font-size: 10px;
+    color: var(--c3-ink, #6b3d12);
+    text-align: center;
+    font-family: 'Lexend', 'Cambria Math', serif;
+    line-height: 1.3;
+  }
+  .formula-chip i { font-style: italic; }
+
+  /* ---------- Bottom strip ---------- */
+  .bottom-strip {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 1fr 24px 1fr;
+    gap: 8px;
+    align-items: stretch;
+    min-height: 0;
+    border-top: 0.9px dashed var(--c1-tint, #dbe8f4);
+    padding-top: 8px;
+  }
+  .strip-card {
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 6px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .strip-card.zone-c1 { background: var(--c1-soft, #f0f5fa); border-color: var(--c1, #1e4e79); }
+  .strip-card.zone-c4 { background: var(--c4-soft, #f6f3fb); border-color: var(--c4, #6b46a8); }
+  .sc-title {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .sc-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--c1, #1e4e79);
+    flex: 0 0 auto;
+  }
+  .zone-c4 .sc-dot { background: var(--c4, #6b46a8); }
+  .sc-body {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .sc-note {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.45;
+    font-family: 'Lexend', 'Microsoft YaHei', sans-serif;
+  }
+  .sc-note b { color: var(--ink-primary, #1e293b); font-weight: 700; }
+
+  .loop-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--c4, #6b46a8);
+  }
+  .loop-arrow svg { display: block; }
+
+  /* ---------- Footer legend ---------- */
+  .legend-row {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 16px;
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    font-family: 'Lexend', 'Microsoft YaHei', sans-serif;
+  }
+  .lg-item { display: flex; align-items: center; gap: 4px; }
+  .lg-swatch {
+    width: 9px; height: 9px; border-radius: 2px;
+    flex: 0 0 auto;
+  }
+
+  /* semantic palette bindings */
+  .layer-box.zone-c1 { background: var(--c1-soft, #f0f5fa); border-color: var(--c1, #1e4e79); }
+.layer-box.zone-c2 { background: var(--c2-soft, #f2f8f4); border-color: var(--c2, #2f7d5b); }
+.layer-box.zone-c3 { background: var(--c3-soft, #faf4ee); border-color: var(--c3, #b5692a); }
+.layer-box.zone-c1 .lb-lbl { color: var(--c1-ink, #122d47); }
+.layer-box.zone-c2 .lb-lbl { color: var(--c2-ink, #14382a); }
+.layer-box.zone-c3 .lb-lbl { color: var(--c3-ink, #6b3d12); }
+.panel.zone-c1 .p-name { color: var(--c1-ink, #122d47); }
+.panel.zone-c2 .p-name { color: var(--c2-ink, #14382a); }
+.panel.zone-c3 .p-name { color: var(--c3-ink, #6b3d12); }
+.strip-card.zone-c1 .sc-title { color: var(--c1-ink, #122d47); }
+.strip-card.zone-c4 .sc-title { color: var(--c4-ink, #3a2460); }
+.out-chip { border-color: var(--c2, #2f7d5b); background: var(--c2-soft, #f2f8f4); }
+.formula-chip { border-color: var(--c3, #b5692a); background: var(--c3-soft, #faf4ee); color: var(--c3-ink, #6b3d12); }
+.arrow-col, .mid-arrow { color: var(--c1, #1e4e79); }
+.loop-arrow { color: var(--c4, #6b46a8); }
+.fig-head { border-bottom-color: var(--c1-tint, #dbe8f4); }
+.bottom-strip { border-top-color: var(--c1-tint, #dbe8f4); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ HEADER ============ -->
+  <div class="fig-head">
+    <div class="fig-title">智慧农田土壤墒情反演与精准滴灌控制 — <em>卷积神经网络架构</em></div>
+    <div class="fig-sub">多源传感 → 特征提取 → 墒情反演 → 灌溉决策闭环</div>
+  </div>
+
+  <!-- ============ PIPELINE ============ -->
+  <div class="pipeline">
+
+    <!-- INPUT -->
+    <div class="panel zone-c1" data-edit="card">
+      <div class="p-head">
+        <span class="p-badge" data-edit="badge">输入</span>
+        <span class="p-name">土壤传感场</span>
+      </div>
+      <div class="grid-wrap">
+        <svg data-edit="illustration" class="mini-svg" width="96" height="96" viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg">
+          <!-- 6x6 moisture field -->
+          <g>
+            <rect x="8"  y="8"  width="12" height="12" fill="var(--c1-soft, #dce9f5)"/>
+            <rect x="20" y="8"  width="12" height="12" fill="var(--c1-tint, #c3d9ee)"/>
+            <rect x="32" y="8"  width="12" height="12" fill="var(--c1-soft, #dce9f5)"/>
+            <rect x="44" y="8"  width="12" height="12" fill="var(--c1-tint, #c3d9ee)"/>
+            <rect x="56" y="8"  width="12" height="12" fill="var(--c1-soft, #dce9f5)"/>
+            <rect x="68" y="8"  width="12" height="12" fill="var(--c1-soft, #dce9f5)"/>
+
+            <rect x="8"  y="20" width="12" height="12" fill="var(--c1-tint, #c3d9ee)"/>
+            <rect x="20" y="20" width="12" height="12" fill="var(--c1-tint, #c3d9ee)"/>
+            <rect x="32" y="20" width="12" height="12" fill="var(--c1-soft, #dce9f5)"/>
+            <rect x="44" y="20" width="12" height="12" fill="var(--c1-soft, #dce9f5)"/>
+            <rect x="56" y="20" width="12" height="12" fill="var(--c1-tint, #c3d9ee)"/>
+            <rect x="68" y="20" width="12" height="12" fill="var(--c1-soft, #dce9f5)"/>
+
+            <rect x="8"  y="32" width="12" height="12" fill="var(--c1-soft, #dce9f5)"/>
+            <rect x="20" y="32" width="12" height="12" fill="var(--c1-soft, #dce9f5)"/>
+            <rect x="32" y="32" width="12" height="12" fill="var(--c1-tint, #a9c8e4)"/>
+            <rect x="44" y="32" width="12" height="12" fill="var(--c1-tint, #c3d9ee)"/>
+            <rect x="56" y="32" width="12" height="12" fill="var(--c1-tint, #c3d9ee)"/>
+            <rect x="68" y="32" width="12" height="12" fill="var(--c1-soft, #dce9f5)"/>
+
+            <rect x="8"  y="44" width="12" height="12" fill="var(--c1-soft, #dce9f5)"/>
+            <rect x="20" y="44" width="12" height="12" fill="var(--c1-tint, #c3d9ee)"/>
+            <rect x="32" y="44" width="12" height="12" fill="var(--c1-tint, #c3d9ee)"/>
+            <rect x="44" y="44" width="12" height="12" fill="var(--c1-tint, #c3d9ee)"/>
+            <rect x="56" y="44" width="12" height="12" fill="var(--c1-soft, #dce9f5)"/>
+            <rect x="68" y="44" width="12" height="12" fill="var(--c1-soft, #dce9f5)"/>
+
+            <rect x="8"  y="56" width="12" height="12" fill="var(--c1-tint, #c3d9ee)"/>
+            <rect x="20" y="56" width="12" height="12" fill="var(--c1-soft, #dce9f5)"/>
+            <rect x="32" y="56" width="12" height="12" fill="var(--c1-soft, #dce9f5)"/>
+            <rect x="44" y="56" width="12" height="12" fill="var(--c1-tint, #c3d9ee)"/>
+            <rect x="56" y="56" width="12" height="12" fill="var(--c1-soft, #dce9f5)"/>
+            <rect x="68" y="56" width="12" height="12" fill="var(--c1-soft, #dce9f5)"/>
+
+            <rect x="8"  y="68" width="12" height="12" fill="var(--c1-soft, #dce9f5)"/>
+            <rect x="20" y="68" width="12" height="12" fill="var(--c1-soft, #dce9f5)"/>
+            <rect x="32" y="68" width="12" height="12" fill="var(--c1-tint, #c3d9ee)"/>
+            <rect x="44" y="68" width="12" height="12" fill="var(--c1-soft, #dce9f5)"/>
+            <rect x="56" y="68" width="12" height="12" fill="var(--c1-soft, #dce9f5)"/>
+            <rect x="68" y="68" width="12" height="12" fill="var(--c1-tint, #c3d9ee)"/>
+          </g>
+          <!-- grid lines -->
+          <g stroke="var(--c1-tint, #bfd4e8)" stroke-width="0.6" fill="none">
+            <path d="M8 8 H80 V80 H8 Z"/>
+            <path d="M20 8 V80 M32 8 V80 M44 8 V80 M56 8 V80 M68 8 V80"/>
+            <path d="M8 20 H80 M8 32 H80 M8 44 H80 M8 56 H80 M8 68 H80"/>
+          </g>
+          <!-- axis hint -->
+          <text x="14" y="92" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif">多光谱×湿度×温度 6×6 块</text>
+        </svg>
+      </div>
+      <div class="grid-cap">通道 <b>3</b> · 尺寸 <b>6×6</b><br>空间网格化传感输入</div>
+    </div>
+
+    <!-- ARROW 1 -->
+    <div class="arrow-col">
+      <svg width="18" height="18" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+        <path d="M2 9 H13" stroke="var(--c1, #1e4e79)" stroke-width="1.1" fill="none"/>
+        <path d="M11 5.5 L15 9 L11 12.5" stroke="var(--c1, #1e4e79)" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- CNN STAGE -->
+    <div class="cnn-col">
+
+      <div class="layer-row">
+        <!-- Conv block -->
+        <div class="layer-box zone-c1" data-edit="card">
+          <div class="lb-top">
+            <span class="lb-tag t-conv" data-edit="badge">卷积</span>
+            <span class="lb-lbl">特征提取</span>
+          </div>
+          <svg data-edit="illustration" class="mini-svg" width="52" height="28" viewBox="0 0 52 28" xmlns="http://www.w3.org/2000/svg">
+            <!-- kernel sliding -->
+            <rect x="2" y="4" width="18" height="18" fill="var(--c1-tint, #c3d9ee)" stroke="var(--c1-tint, #bfd4e8)" stroke-width="0.6"/>
+            <rect x="4" y="6" width="6" height="6" fill="var(--c1, #1e4e79)" opacity="0.85"/>
+            <rect x="10" y="6" width="6" height="6" fill="var(--c1, #1e4e79)" opacity="0.55"/>
+            <rect x="4" y="12" width="6" height="6" fill="var(--c1, #1e4e79)" opacity="0.55"/>
+            <rect x="10" y="12" width="6" height="6" fill="var(--c1, #1e4e79)" opacity="0.3"/>
+            <path d="M22 13 H30" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+            <path d="M28.5 10.5 L31 13 L28.5 15.5" stroke="var(--c1, #1e4e79)" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect x="33" y="6" width="16" height="16" fill="var(--c1-soft, #dce9f5)" stroke="var(--c1, #1e4e79)" stroke-width="0.8"/>
+            <g stroke="var(--c1, #1e4e79)" stroke-width="0.4" opacity="0.4">
+              <path d="M33 11 H49 M33 15.5 H49 M33 20 H49 M37.5 6 V22 M42.5 6 V22"/>
+            </g>
+          </svg>
+          <div class="lb-dim">6×6 → 4×4</div>
+          <div class="lb-dim">16 核 · 3×3</div>
+        </div>
+
+        <div class="mid-arrow">
+          <svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+            <path d="M2 8 H11" stroke="var(--c1, #1e4e79)" stroke-width="1" fill="none"/>
+            <path d="M9.5 5.5 L12 8 L9.5 10.5" stroke="var(--c1, #1e4e79)" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <!-- Pool block -->
+        <div class="layer-box zone-c2" data-edit="card">
+          <div class="lb-top">
+            <span class="lb-tag t-pool" data-edit="badge">池化</span>
+            <span class="lb-lbl">降采样</span>
+          </div>
+          <svg data-edit="illustration" class="mini-svg" width="52" height="28" viewBox="0 0 52 28" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="4" width="18" height="18" fill="var(--c1-tint, #c3d9ee)" stroke="var(--c1-tint, #bfd4e8)" stroke-width="0.6"/>
+            <g stroke="var(--c1, #1e4e79)" stroke-width="0.4" opacity="0.35">
+              <path d="M2 13 H20 M11 4 V22"/>
+            </g>
+            <!-- 2x2 window -->
+            <rect x="2" y="4" width="9" height="9" fill="var(--c2, #2f7d5b)" opacity="0.35"/>
+            <path d="M22 13 H30" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+            <path d="M28.5 10.5 L31 13 L28.5 15.5" stroke="var(--c1, #1e4e79)" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect x="33" y="6" width="16" height="16" fill="var(--c2-tint, #d8ece0)" stroke="var(--c2, #2f7d5b)" stroke-width="0.8"/>
+            <g stroke="var(--c2, #2f7d5b)" stroke-width="0.4" opacity="0.4">
+              <path d="M37 6 V22 M41 6 V22 M45 6 V22 M33 11 H49 M33 15.5 H49 M33 20 H49"/>
+            </g>
+          </svg>
+          <div class="lb-dim">4×4 → 2×2</div>
+          <div class="lb-dim">最大池化 2×2</div>
+        </div>
+
+        <div class="mid-arrow">
+          <svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+            <path d="M2 8 H11" stroke="var(--c1, #1e4e79)" stroke-width="1" fill="none"/>
+            <path d="M9.5 5.5 L12 8 L9.5 10.5" stroke="var(--c1, #1e4e79)" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <!-- FC block -->
+        <div class="layer-box zone-c3" data-edit="card">
+          <div class="lb-top">
+            <span class="lb-tag t-fc" data-edit="badge">全连接</span>
+            <span class="lb-lbl">墒情回归</span>
+          </div>
+          <svg data-edit="illustration" class="mini-svg" width="52" height="28" viewBox="0 0 52 28" xmlns="http://www.w3.org/2000/svg">
+            <!-- flattened vector -->
+            <g fill="var(--c3, #b5692a)" opacity="0.75">
+              <circle cx="6" cy="6" r="2"/>
+              <circle cx="6" cy="14" r="2"/>
+              <circle cx="6" cy="22" r="2"/>
+            </g>
+            <path d="M10 6 C16 8, 16 12, 22 12" stroke="var(--c3, #b5692a)" stroke-width="0.7" fill="none" opacity="0.6"/>
+            <path d="M10 14 C16 14, 16 14, 22 14" stroke="var(--c3, #b5692a)" stroke-width="0.7" fill="none" opacity="0.6"/>
+            <path d="M10 22 C16 20, 16 16, 22 16" stroke="var(--c3, #b5692a)" stroke-width="0.7" fill="none" opacity="0.6"/>
+            <!-- hidden -->
+            <g fill="var(--c3, #b5692a)" opacity="0.9">
+              <circle cx="26" cy="9" r="2.4"/>
+              <circle cx="26" cy="19" r="2.4"/>
+            </g>
+            <path d="M29 11 C34 12, 34 14, 38 14" stroke="var(--c3, #b5692a)" stroke-width="0.7" fill="none" opacity="0.6"/>
+            <path d="M29 17 C34 16, 34 15, 38 15" stroke="var(--c3, #b5692a)" stroke-width="0.7" fill="none" opacity="0.6"/>
+            <!-- output -->
+            <rect x="40" y="10" width="10" height="10" rx="2" fill="var(--c3-soft, #faf4ee)" stroke="var(--c3, #b5692a)" stroke-width="0.8"/>
+            <text x="45" y="17" font-size="7" text-anchor="middle" fill="var(--c3, #6b3d12)" font-family="Lexend, sans-serif">θ</text>
+          </svg>
+          <div class="lb-dim">128 → 32 → 1</div>
+          <div class="lb-dim">输出墒情值 θ</div>
+        </div>
+      </div>
+
+      <!-- formula chip row -->
+      <div class="formula-chip" data-edit="formula">
+        卷积：<i>y</i><sub>ij</sub> = σ( Σ<sub>k</sub> <i>w</i><sub>k</sub> · <i>x</i><sub>i+u, j+v</sub> + <i>b</i> ) &nbsp;|&nbsp; 池化：<i>p</i> = max(<i>W</i><sub>2×2</sub>) &nbsp;|&nbsp; 回归：<i>θ̂</i> = <i>W</i><sub>o</sub> <i>h</i> + <i>b</i><sub>o</sub>
+      </div>
+    </div>
+
+    <!-- ARROW 2 -->
+    <div class="arrow-col">
+      <svg width="18" height="18" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+        <path d="M2 9 H13" stroke="var(--c1, #1e4e79)" stroke-width="1.1" fill="none"/>
+        <path d="M11 5.5 L15 9 L11 12.5" stroke="var(--c1, #1e4e79)" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- DECISION PANEL -->
+    <div class="panel zone-c2" data-edit="card">
+      <div class="p-head">
+        <span class="p-badge" data-edit="badge">决策</span>
+        <span class="p-name">滴灌策略</span>
+      </div>
+      <div class="dec-body">
+        <div class="out-chip">
+          <span class="k">反演墒情 θ</span>
+          <span class="v">0.42 <u>m³/m³</u></span>
+        </div>
+        <svg data-edit="illustration" class="gauge-svg" width="124" height="46" viewBox="0 0 124 46" xmlns="http://www.w3.org/2000/svg">
+          <!-- semicircular gauge -->
+          <path d="M10 38 A 52 52 0 0 1 114 38" fill="none" stroke="var(--c1-tint, #dbe8f4)" stroke-width="6" stroke-linecap="round"/>
+          <path d="M10 38 A 52 52 0 0 1 62 0" fill="none" stroke="var(--c2, #2f7d5b)" stroke-width="6" opacity="0.4" stroke-linecap="round"/>
+          <path d="M62 0 A 52 52 0 0 1 96 9" fill="none" stroke="var(--c3, #b5692a)" stroke-width="6" opacity="0.55" stroke-linecap="round"/>
+          <!-- needle -->
+          <g transform="translate(62,38) rotate(-28)">
+            <path d="M0 0 L0 -34" stroke="var(--c2-ink, #14382a)" stroke-width="1.6" stroke-linecap="round"/>
+            <circle cx="0" cy="0" r="3" fill="var(--c2-ink, #14382a)"/>
+          </g>
+          <text x="10" y="45" font-size="7.5" text-anchor="middle" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif">干</text>
+          <text x="62" y="45" font-size="7.5" text-anchor="middle" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif">中</text>
+          <text x="114" y="45" font-size="7.5" text-anchor="middle" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif">湿</text>
+        </svg>
+        <div class="out-chip">
+          <span class="k">滴灌时长 τ</span>
+          <span class="v">18 <u>min</u></span>
+        </div>
+        <div class="out-chip">
+          <span class="k">阀门开度 α</span>
+          <span class="v">0.65</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ BOTTOM STRIP ============ -->
+  <div class="bottom-strip">
+
+    <!-- Training monitor -->
+    <div class="strip-card zone-c1" data-edit="card">
+      <div class="sc-title"><span class="sc-dot"></span>训练收敛监测 <span style="font-weight:400;color:var(--ink-muted,#64748b);font-size:9px;">MSE ↓</span></div>
+      <div class="sc-body">
+        <svg data-edit="illustration" width="176" height="66" viewBox="0 0 176 66" xmlns="http://www.w3.org/2000/svg">
+          <!-- axes -->
+          <path d="M16 6 V54 H168" stroke="var(--c1, #94a3b8)" stroke-width="0.7" fill="none"/>
+          <g stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.5">
+            <path d="M16 20 H168 M16 34 H168 M16 48 H168"/>
+          </g>
+          <!-- loss curves -->
+          <path d="M18 12 C34 30, 48 40, 70 46 C100 52, 130 53, 166 54" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M18 20 C36 34, 54 44, 76 50 C104 54, 134 55, 166 55" fill="none" stroke="var(--c2, #2f7d5b)" stroke-width="1.2" stroke-dasharray="3 2" stroke-linecap="round"/>
+          <!-- marker -->
+          <circle cx="142" cy="53.5" r="2.4" fill="var(--c1, #1e4e79)"/>
+          <text x="20" y="63" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif">epoch 0</text>
+          <text x="146" y="63" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif">120</text>
+        </svg>
+        <div class="sc-note">
+          训练 / 验证损失<br>
+          <b>0.031 → 0.0042</b><br>
+          早停轮次 <b>96</b>
+        </div>
+      </div>
+    </div>
+
+    <!-- Loop arrow -->
+    <div class="loop-arrow">
+      <svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 12 H18" stroke="var(--c1, #1e4e79)" stroke-width="1.1" fill="none" stroke-dasharray="3 2"/>
+        <path d="M16 9 L20 12 L16 15" stroke="var(--c1, #1e4e79)" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- Closed-loop feedback -->
+    <div class="strip-card zone-c4" data-edit="card">
+      <div class="sc-title"><span class="sc-dot"></span>闭环反馈与再标定</div>
+      <div class="sc-body">
+        <svg data-edit="illustration" width="150" height="66" viewBox="0 0 150 66" xmlns="http://www.w3.org/2000/svg">
+          <!-- feedback loop diagram -->
+          <rect x="6" y="24" width="34" height="20" rx="3" fill="var(--c4-soft, #f6f3fb)" stroke="var(--c4, #6b46a8)" stroke-width="0.9"/>
+          <text x="23" y="37" font-size="8" text-anchor="middle" fill="var(--c4, #4b2e7d)" font-family="Lexend, sans-serif">传感</text>
+
+          <rect x="58" y="24" width="34" height="20" rx="3" fill="var(--c4-soft, #f6f3fb)" stroke="var(--c4, #6b46a8)" stroke-width="0.9"/>
+          <text x="75" y="37" font-size="8" text-anchor="middle" fill="var(--c4, #4b2e7d)" font-family="Lexend, sans-serif">模型</text>
+
+          <rect x="110" y="24" width="34" height="20" rx="3" fill="var(--c4-soft, #f6f3fb)" stroke="var(--c4, #6b46a8)" stroke-width="0.9"/>
+          <text x="127" y="37" font-size="8" text-anchor="middle" fill="var(--c4, #4b2e7d)" font-family="Lexend, sans-serif">执行</text>
+
+          <!-- forward arrows -->
+          <path d="M40 34 H58" stroke="var(--c4, #6b46a8)" stroke-width="1" fill="none"/>
+          <path d="M56 31.5 L59 34 L56 36.5" stroke="var(--c4, #6b46a8)" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M92 34 H110" stroke="var(--c4, #6b46a8)" stroke-width="1" fill="none"/>
+          <path d="M108 31.5 L111 34 L108 36.5" stroke="var(--c4, #6b46a8)" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+
+          <!-- feedback arrow (top) -->
+          <path d="M127 24 C127 8, 75 8, 75 24" stroke="var(--c4, #6b46a8)" stroke-width="1" fill="none" stroke-dasharray="3 2"/>
+          <path d="M72.5 21.5 L75 24.5 L77.5 21.5" stroke="var(--c4, #6b46a8)" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+
+          <!-- bottom label -->
+          <text x="75" y="60" font-size="7.5" text-anchor="middle" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif">误差驱动增量再训练</text>
+        </svg>
+        <div class="sc-note">
+          实测回传与预测<br>
+          偏差 <b>|Δθ| &lt; 0.02</b><br>
+          触发模型增量更新
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ LEGEND ============ -->
+  <div class="legend-row">
+    <div class="lg-item"><span class="lg-swatch" style="background:var(--c1, #1e4e79)"></span>卷积特征提取</div>
+    <div class="lg-item"><span class="lg-swatch" style="background:var(--c2, #2f7d5b)"></span>池化与滴灌决策</div>
+    <div class="lg-item"><span class="lg-swatch" style="background:var(--c3, #b5692a)"></span>全连接回归</div>
+    <div class="lg-item"><span class="lg-swatch" style="background:var(--c4, #6b46a8)"></span>闭环反馈</div>
+    <div class="lg-item" style="margin-left:auto;font-variant-numeric:tabular-nums;">θ — 体积含水率 · τ — 灌溉时长 · α — 阀门开度</div>
+  </div>
+
+</div>
+</body>
+</html>

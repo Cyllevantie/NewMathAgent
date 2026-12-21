@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    display: flex; justify-content: center; align-items: flex-start;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+  .fig {
+    width: 720px; height: 539px;
+    position: relative; overflow: hidden;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+  }
+  /* ---------- header ---------- */
+  .hdr {
+    display: flex; align-items: baseline; justify-content: space-between;
+    height: 30px; flex: 0 0 30px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-bottom: 4px;
+  }
+  .hdr h1 {
+    font-size: 13px; font-weight: 700; letter-spacing: .3px;
+    color: var(--c1-ink, #122d47);
+  }
+  .hdr .tag {
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 9px; padding: 1px 8px;
+    background: var(--c1-soft, #f0f5fa);
+  }
+  /* ---------- body grid ---------- */
+  .body {
+    flex: 1 1 auto; min-height: 0;
+    display: grid;
+    grid-template-columns: 26px 1fr 24px 214px;
+    grid-template-rows: repeat(5, 1fr);
+    column-gap: 6px; row-gap: 0;
+  }
+  .band {
+    grid-column: 1;
+    border-radius: 4px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    font-size: 10.5px; font-weight: 700; line-height: 1.15;
+    writing-mode: vertical-rl; text-orientation: upright;
+    letter-spacing: 2px;
+  }
+  .band.b1 { grid-row: 1 / span 1; background: var(--c1-tint, #dbe8f4); color: var(--c1-ink, #122d47); }
+  .band.b2 { grid-row: 2 / span 2; background: var(--c1-tint, #dbe8f4); color: var(--c1-ink, #122d47); }
+  .band.b3 { grid-row: 4 / span 2; background: var(--c2-tint, #dcf0ea); color: var(--c2-ink, #0d3b31); }
+
+  /* main flow card */
+  .card {
+    grid-column: 2;
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-left: 3px solid var(--c1, #1e4e79);
+    border-radius: 3px;
+    padding: 5px 9px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px;
+    overflow: hidden;
+  }
+  .card .txt { min-width: 0; }
+  .card .tl {
+    font-size: 11.5px; font-weight: 700; color: var(--c2);
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.25; white-space: nowrap;
+  }
+  .card .sb {
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+    line-height: 1.3; margin-top: 2px; white-space: nowrap;
+  }
+  .card .sb b { color: var(--c1, #1e4e79); font-weight: 700; }
+  .card .chip {
+    flex: 0 0 auto;
+    font-size: 10px; color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 3px; padding: 2px 6px; white-space: nowrap;
+  }
+  .card.final {
+    border: 1.4px solid var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+  }
+  .card.c1 { grid-row: 1; }
+  .card.c2 { grid-row: 2; }
+  .card.c3 { grid-row: 3; }
+  .card.c4 { grid-row: 4; }
+  .card.c5 { grid-row: 5; }
+
+  /* vertical arrow cells between main cards (inside column 2) */
+  .varrow {
+    grid-column: 2;
+    display: flex; align-items: center; justify-content: center;
+    height: 0; overflow: visible; z-index: 2;
+  }
+  .varrow.v1 { grid-row: 1; align-self: end; }
+  .varrow.v2 { grid-row: 2; align-self: end; }
+  .varrow.v3 { grid-row: 3; align-self: end; }
+  .varrow.v4 { grid-row: 4; align-self: end; }
+  .varrow svg { display: block; transform: translateY(50%); }
+
+  /* right column exclusion cards */
+  .side {
+    grid-column: 4;
+    background: var(--c3-soft, #fdf4ef);
+    border: 0.9px dashed var(--c3, #b45309);
+    border-radius: 3px;
+    padding: 4px 8px;
+    display: flex; flex-direction: column; justify-content: center;
+    min-width: 0;
+  }
+  .side .tl {
+    font-size: 10.8px; font-weight: 700; color: var(--c3-ink, #6b2d05);
+    line-height: 1.25; white-space: nowrap;
+  }
+  .side .sb {
+    font-size: 10px; color: var(--ink-muted, #64748b);
+    line-height: 1.35; margin-top: 1.5px;
+  }
+  .side .sb b { color: var(--c3, #b45309); font-weight: 700; }
+  .side.s1 { grid-row: 1; }
+  .side.s2 { grid-row: 2; }
+  .side.s3 { grid-row: 3; }
+  .side.s4 { grid-row: 4; }
+  .side.s5 { grid-row: 5; }
+
+  /* horizontal arrow cells */
+  .harrow {
+    grid-column: 3; display: flex; align-items: center; justify-content: center;
+  }
+  .harrow.h1 { grid-row: 1; }
+  .harrow.h2 { grid-row: 2; }
+  .harrow.h3 { grid-row: 3; }
+  .harrow.h4 { grid-row: 4; }
+
+  /* mini-schematic in the right column bottom (row 5) */
+  .mini {
+    grid-column: 2 / span 3; grid-row: 5;
+    display: flex; align-items: center; justify-content: flex-start;
+    padding-left: 34px;
+    gap: 9px;
+  }
+
+  /* footer loop row */
+  .foot {
+    flex: 0 0 26px; height: 26px;
+    display: flex; align-items: center; gap: 8px;
+    border-top: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-top: 4px;
+  }
+  .foot .note {
+    font-size: 10px; color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .foot .fchip {
+    font-size: 10px; color: var(--c2-ink, #0d3b31);
+    background: var(--c2-tint, #dcf0ea);
+    border-radius: 3px; padding: 2px 7px; white-space: nowrap;
+    border: 0.9px solid var(--c2, #0f766e);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- HEADER -->
+  <div class="hdr">
+    <h1>PRISMA 式文献／样本筛选流程 · 卫星遥感地表温度反演与城市热岛评估</h1>
+    <span class="tag">模型机理 · 检索—筛选—纳排</span>
+  </div>
+
+  <!-- BODY GRID -->
+  <div class="body">
+
+    <!-- phase bands -->
+    <div class="band b1">检索识别</div>
+    <div class="band b2">筛选核查</div>
+    <div class="band b3">纳入评估</div>
+
+    <!-- main cards -->
+    <div class="card c1" data-edit="card">
+      <div class="txt">
+        <div class="tl">多源数据库检索</div>
+        <div class="sb">遥感索引 + 文献库 · 命中 <b>n = 1 486</b></div>
+      </div>
+      <span class="chip">Landsat / MODIS</span>
+    </div>
+
+    <div class="card c2" data-edit="card">
+      <div class="txt">
+        <div class="tl">标题摘要初筛</div>
+        <div class="sb">剔除重复与主题偏差 · 保留 <b>n = 1 104</b></div>
+      </div>
+      <span class="chip">去重 382</span>
+    </div>
+
+    <div class="card c3" data-edit="card">
+      <div class="txt">
+        <div class="tl">全文获取与质量核验</div>
+        <div class="sb">影像—样本可得性检查 · 通过 <b>n = 268</b></div>
+      </div>
+      <span class="chip">全文 312</span>
+    </div>
+
+    <div class="card c4" data-edit="card">
+      <div class="txt">
+        <div class="tl">反演机理一致性评估</div>
+        <div class="sb">LST 反演算法与 UHI 指标可比 · 合格 <b>n = 96</b></div>
+      </div>
+      <span class="chip">ΔT<sub>s</sub> 检验</span>
+    </div>
+
+    <div class="card c5 final" data-edit="card">
+      <div class="txt">
+        <div class="tl">纳入综合量化池</div>
+        <div class="sb">可进入 UHI 强度建模与空间对比 · <b>n = 52</b></div>
+      </div>
+      <span class="chip">最终样本</span>
+    </div>
+
+    <!-- vertical arrows -->
+    <div class="varrow v1"><svg width="14" height="12" viewBox="0 0 14 12"><path d="M7 0 V8" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" fill="none"/><path d="M3.4 7.4 L7 11.6 L10.6 7.4" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" stroke-linejoin="round"/></svg></div>
+    <div class="varrow v2"><svg width="14" height="12" viewBox="0 0 14 12"><path d="M7 0 V8" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" fill="none"/><path d="M3.4 7.4 L7 11.6 L10.6 7.4" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" stroke-linejoin="round"/></svg></div>
+    <div class="varrow v3"><svg width="14" height="12" viewBox="0 0 14 12"><path d="M7 0 V8" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" fill="none"/><path d="M3.4 7.4 L7 11.6 L10.6 7.4" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" stroke-linejoin="round"/></svg></div>
+    <div class="varrow v4"><svg width="14" height="12" viewBox="0 0 14 12"><path d="M7 0 V8" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" fill="none"/><path d="M3.4 7.4 L7 11.6 L10.6 7.4" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" stroke-linejoin="round"/></svg></div>
+
+    <!-- horizontal arrows -->
+    <div class="harrow h1"><svg width="18" height="12" viewBox="0 0 18 12"><path d="M0 6 H11" stroke="var(--c3, #b45309)" stroke-width="1.1" fill="none" stroke-dasharray="2.4 2"/><path d="M10.4 2.4 L14.6 6 L10.4 9.6" fill="none" stroke="var(--c3, #b45309)" stroke-width="1.1" stroke-linejoin="round"/></svg></div>
+    <div class="harrow h2"><svg width="18" height="12" viewBox="0 0 18 12"><path d="M0 6 H11" stroke="var(--c3, #b45309)" stroke-width="1.1" fill="none" stroke-dasharray="2.4 2"/><path d="M10.4 2.4 L14.6 6 L10.4 9.6" fill="none" stroke="var(--c3, #b45309)" stroke-width="1.1" stroke-linejoin="round"/></svg></div>
+    <div class="harrow h3"><svg width="18" height="12" viewBox="0 0 18 12"><path d="M0 6 H11" stroke="var(--c3, #b45309)" stroke-width="1.1" fill="none" stroke-dasharray="2.4 2"/><path d="M10.4 2.4 L14.6 6 L10.4 9.6" fill="none" stroke="var(--c3, #b45309)" stroke-width="1.1" stroke-linejoin="round"/></svg></div>
+    <div class="harrow h4"><svg width="18" height="12" viewBox="0 0 18 12"><path d="M0 6 H11" stroke="var(--c3, #b45309)" stroke-width="1.1" fill="none" stroke-dasharray="2.4 2"/><path d="M10.4 2.4 L14.6 6 L10.4 9.6" fill="none" stroke="var(--c3, #b45309)" stroke-width="1.1" stroke-linejoin="round"/></svg></div>
+
+    <!-- side exclusion cards -->
+    <div class="side s1" data-edit="card">
+      <div class="tl">重复记录剔除</div>
+      <div class="sb">同源影像 / 同一观测 · <b>n = 382</b></div>
+    </div>
+    <div class="side s2" data-edit="card">
+      <div class="tl">主题与尺度不符</div>
+      <div class="sb">非城市地表 / 无 LST 产品 · <b>n = 836</b></div>
+    </div>
+    <div class="side s3" data-edit="card">
+      <div class="tl">全文缺失或不可比</div>
+      <div class="sb">影像参数未公开 · <b>n = 44</b></div>
+    </div>
+    <div class="side s4" data-edit="card">
+      <div class="tl">反演机理排除</div>
+      <div class="sb">算法未校正大气 · <b>n = 172</b></div>
+    </div>
+    <div class="side s5" data-edit="card">
+      <div class="tl">UHI 指标合并</div>
+      <div class="sb">ΔT<sub>s</sub> / SUHI 统一 · <b>n = 52</b></div>
+    </div>
+
+    <!-- mini schematic in bottom row -->
+    <div class="mini" data-edit="illustration">
+      <svg width="252" height="36" viewBox="0 0 252 36">
+        <defs>
+          <linearGradient id="lstGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="var(--c1-tint, #dbe8f4)"/>
+            <stop offset="45%" stop-color="var(--c4, #e0a400)"/>
+            <stop offset="100%" stop-color="var(--c1, #1e4e79)"/>
+          </linearGradient>
+        </defs>
+        <!-- LST profile mini curve -->
+        <rect x="0" y="4" width="252" height="26" rx="3" fill="var(--c1-soft, #f0f5fa)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+        <line x1="6" y1="24" x2="246" y2="24" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+        <path d="M8 24 L28 21 L48 22 L68 17 L88 18 L108 12 L128 14 L148 9 L168 11 L188 7 L208 10 L228 6 L244 8"
+              fill="none" stroke="url(#lstGrad)" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+        <!-- points -->
+        <circle cx="108" cy="12" r="2.1" fill="var(--c4, #e0a400)"/>
+        <circle cx="188" cy="7" r="2.1" fill="var(--c1, #1e4e79)"/>
+        <!-- annotation -->
+        <text x="8" y="3" font-size="5.6" fill="var(--ink-muted, #64748b)" font-family="sans-serif">城区 → 郊区</text>
+        <text x="212" y="3" font-size="5.6" fill="var(--c1-ink, #122d47)" font-family="sans-serif">ΔT_s</text>
+      </svg>
+    </div>
+
+  </div>
+
+  <!-- FOOTER LOOP -->
+  <div class="foot">
+    <span class="fchip">回环校验：纳入样本 → 更新 UHI 强度模型 → 再评估</span>
+    <span class="note">检索库：Landsat / MODIS / Sentinel-3 · 时间窗 2015–2025 · n 为示意示例</span>
+  </div>
+
+</div>
+</body>
+</html>

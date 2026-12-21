@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+  .fig {
+    width: 740px;
+    height: 426px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ============ HEADER ============ */
+  .hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex: 0 0 auto;
+    padding-bottom: 4px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+  }
+  .hdr-l { display: flex; flex-direction: column; gap: 1px; }
+  .hdr-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .2px;
+    color: var(--c1-ink, #122d47);
+  }
+  .hdr-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .1px;
+  }
+  .hdr-r {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: 600;
+    border: 0.9px solid var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    color: var(--c1-ink, #122d47);
+  }
+  .badge .dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--c1, #1e4e79);
+  }
+
+  /* ============ BODY GRID ============ */
+  .body {
+    flex: 1 1 auto;
+    display: flex;
+    gap: 7px;
+    min-height: 0;
+  }
+  .col { display: flex; flex-direction: column; gap: 7px; min-height: 0; }
+  .col-a { flex: 0 0 118px; }
+  .col-b { flex: 0 0 118px; }
+  .col-c { flex: 0 0 118px; }
+  .col-d { flex: 0 0 124px; }
+  .col-e { flex: 1 1 auto; min-width: 0; }
+  .col-e .card { overflow: hidden; }
+  .col-e .card svg { max-width: 100%; height: auto; flex-shrink: 0; }
+
+  /* Arrow columns */
+  .arrow-col {
+    flex: 0 0 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+  .arrow-col svg { display: block; }
+
+  /* ============ CARDS ============ */
+  .card {
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 4px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 6px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-height: 0;
+  }
+  .card.decision {
+    background: var(--c1-soft, #f0f5fa);
+    border-color: var(--c1, #1e4e79);
+  }
+  .card.decision .c-title {
+    color: var(--c1-ink, #122d47);
+  }
+  .card.result {
+    background: var(--c1-tint, #dbe8f4);
+    border-color: var(--c1, #1e4e79);
+  }
+  .card.result .c-title {
+    color: var(--c1-ink, #122d47);
+  }
+  .card.alt {
+    background: var(--c2-soft, #fdf2e9);
+    border-color: var(--c2, #b45309);
+  }
+  .card.alt .c-title { color: var(--c2-ink, #7c2d12); }
+  .card.alt2 {
+    background: var(--c3-soft, #eef7f2);
+    border-color: var(--c3, #166534);
+  }
+  .card.alt2 .c-title { color: var(--c3-ink, #0f3d20); }
+
+  .c-title {
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--ink-primary, #1e293b);
+  }
+  .c-note {
+    font-size: 9.5px;
+    line-height: 1.3;
+    color: var(--ink-muted, #64748b);
+  }
+  .c-formula {
+    font-size: 9.5px;
+    line-height: 1.3;
+    color: var(--c1-ink, #122d47);
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    white-space: normal;
+    word-break: break-word;
+  }
+  .c-formula i { font-style: italic; }
+
+  /* ============ ROW HELPERS ============ */
+  .zone-div {
+    flex: 0 0 auto;
+    height: 0;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+
+  /* ============ FOOTER FEEDBACK ============ */
+  .footer {
+    flex: 0 0 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border-top: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-top: 4px;
+  }
+  .fb {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  .fb-line {
+    flex: 1 1 auto;
+    height: 0.9px;
+    border-top: 0.9px dashed var(--c2, #b45309);
+    opacity: .7;
+  }
+  .tag {
+    font-size: 9px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: var(--c2-tint, #fbe8d4);
+    color: var(--c2-ink, #7c2d12);
+    border: 0.8px solid var(--c2, #b45309);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ HEADER ============ -->
+  <div class="hdr">
+    <div class="hdr-l">
+      <div class="hdr-title">梯级水库防洪—生态联调 · 统计检验方法选择决策图</div>
+      <div class="hdr-sub">按数据形态、比较结构与分布假设逐级判别</div>
+    </div>
+    <div class="hdr-r">
+      <span class="badge" data-edit="badge"><span class="dot"></span>决策树 v2</span>
+      <span class="badge" data-edit="badge"><span class="dot"></span>生态联调</span>
+    </div>
+  </div>
+
+  <!-- ============ BODY ============ -->
+  <div class="body">
+
+    <!-- COL A : 数据类型判别 -->
+    <div class="col col-a">
+      <div class="card decision" data-edit="card">
+        <div class="c-title">数据形态</div>
+        <div class="c-note">连续量 / 离散计数 / 排序等级</div>
+      </div>
+      <div class="zone-div"></div>
+      <div class="card decision" data-edit="card">
+        <div class="c-title">连续量 · 单样本</div>
+        <div class="c-note">峰值水位、生态流量偏差</div>
+      </div>
+      <div class="card decision" data-edit="card">
+        <div class="c-title">连续量 · 两样本</div>
+        <div class="c-note">调度前后对照</div>
+      </div>
+      <div class="card decision" data-edit="card">
+        <div class="c-title">连续量 · 多样本</div>
+        <div class="c-note">多梯级 / 多工况</div>
+      </div>
+    </div>
+
+    <!-- Arrow A→B -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+        <path d="M4 12 H18" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" fill="none"/>
+        <polygon points="18,8.5 23,12 18,15.5" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+      <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+        <path d="M4 12 H18" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" fill="none"/>
+        <polygon points="18,8.5 23,12 18,15.5" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+      <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+        <path d="M4 12 H18" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" fill="none"/>
+        <polygon points="18,8.5 23,12 18,15.5" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+      <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+        <path d="M4 12 H18" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" fill="none"/>
+        <polygon points="18,8.5 23,12 18,15.5" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+    </div>
+
+    <!-- COL B : 分布假设 -->
+    <div class="col col-b">
+      <div class="card alt2" data-edit="card">
+        <div class="c-title">计数 / 等级</div>
+        <div class="c-note">泄流超标频次、鱼类群落等级</div>
+      </div>
+      <div class="zone-div"></div>
+      <div class="card" data-edit="card">
+        <div class="c-title">差值正态？</div>
+        <div class="c-note">Shapiro–Wilk 检验</div>
+        <div class="c-formula" data-edit="formula"><i>W</i> &lt; <i>W</i><sub>crit</sub></div>
+      </div>
+      <div class="card" data-edit="card">
+        <div class="c-title">正态 + 方差齐？</div>
+        <div class="c-note">Levene 检验</div>
+        <div class="c-formula" data-edit="formula"><i>F</i><sub>L</sub> &lt; <i>F</i><sub>0.05</sub></div>
+      </div>
+      <div class="card" data-edit="card">
+        <div class="c-title">正态 + 方差齐？</div>
+        <div class="c-note">多组 Levene / Bartlett</div>
+        <div class="c-formula" data-edit="formula"><i>F</i><sub>B</sub> &lt; <i>F</i><sub>0.05</sub></div>
+      </div>
+    </div>
+
+    <!-- Arrow B→C -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+        <path d="M4 12 H18" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" fill="none"/>
+        <polygon points="18,8.5 23,12 18,15.5" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+      <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+        <path d="M4 12 H18" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" fill="none"/>
+        <polygon points="18,8.5 23,12 18,15.5" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+      <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+        <path d="M4 12 H18" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" fill="none"/>
+        <polygon points="18,8.5 23,12 18,15.5" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+      <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+        <path d="M4 12 H18" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" fill="none"/>
+        <polygon points="18,8.5 23,12 18,15.5" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+    </div>
+
+    <!-- COL C : 检验方法 -->
+    <div class="col col-c">
+      <div class="card result" data-edit="card">
+        <div class="c-title">卡方 / Fisher</div>
+        <div class="c-note">期望频数 ≥ 5 → χ²；否则 Fisher</div>
+      </div>
+      <div class="zone-div"></div>
+      <div class="card result" data-edit="card">
+        <div class="c-title">配对 t / 符号秩</div>
+        <div class="c-note">满足正态 → 配对 t；否则 Wilcoxon</div>
+      </div>
+      <div class="card result" data-edit="card">
+        <div class="c-title">独立 t / 秩和</div>
+        <div class="c-note">满足条件 → 独立 t；否则 Mann–Whitney <i>U</i></div>
+      </div>
+      <div class="card result" data-edit="card">
+        <div class="c-title">单因素 ANOVA / K–W</div>
+        <div class="c-note">不齐 → Welch ANOVA；非正态 → Kruskal–Wallis</div>
+      </div>
+    </div>
+
+    <!-- Arrow C→D -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+        <path d="M4 12 H18" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" fill="none"/>
+        <polygon points="18,8.5 23,12 18,15.5" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+      <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+        <path d="M4 12 H18" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" fill="none"/>
+        <polygon points="18,8.5 23,12 18,15.5" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+      <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+        <path d="M4 12 H18" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" fill="none"/>
+        <polygon points="18,8.5 23,12 18,15.5" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+      <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+        <path d="M4 12 H18" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" fill="none"/>
+        <polygon points="18,8.5 23,12 18,15.5" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+    </div>
+
+    <!-- COL D : 应用提示 -->
+    <div class="col col-d">
+      <div class="card alt" data-edit="card">
+        <div class="c-title">适用场景</div>
+        <div class="c-note">泄流超过阈值频次、生态基流达标率</div>
+      </div>
+      <div class="zone-div"></div>
+      <div class="card alt" data-edit="card">
+        <div class="c-title">峰值消减 / 调峰效果</div>
+        <div class="c-note">同一水库调度前后对比</div>
+      </div>
+      <div class="card alt" data-edit="card">
+        <div class="c-title">上下游站点对比</div>
+        <div class="c-note">干流 vs 支流、调度区 vs 对照区</div>
+      </div>
+      <div class="card alt" data-edit="card">
+        <div class="c-title">多梯级工况比较</div>
+        <div class="c-note">多水位阈值、多生态分区</div>
+      </div>
+    </div>
+
+    <!-- Arrow D→E -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+        <path d="M4 12 H18" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" fill="none"/>
+        <polygon points="18,8.5 23,12 18,15.5" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+      <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+        <path d="M4 12 H18" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" fill="none"/>
+        <polygon points="18,8.5 23,12 18,15.5" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+      <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+        <path d="M4 12 H18" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" fill="none"/>
+        <polygon points="18,8.5 23,12 18,15.5" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+      <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+        <path d="M4 12 H18" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" fill="none"/>
+        <polygon points="18,8.5 23,12 18,15.5" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+    </div>
+
+    <!-- COL E : 微图与公式 -->
+    <div class="col col-e">
+      <div class="card" data-edit="card">
+        <div class="c-title">判定逻辑</div>
+        <svg viewBox="0 0 110 34" width="92" height="28" data-edit="illustration">
+          <!-- mini decision micro-chart: bar for expected freq -->
+          <rect x="4" y="4" width="4" height="20" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width=".7"/>
+          <rect x="11" y="10" width="4" height="14" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width=".7"/>
+          <rect x="18" y="6" width="4" height="18" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width=".7"/>
+          <rect x="25" y="12" width="4" height="12" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width=".7"/>
+          <line x1="2" y1="14" x2="40" y2="14" stroke="var(--c2,#b45309)" stroke-width=".8" stroke-dasharray="2 1.5"/>
+          <text x="44" y="16" font-size="8" fill="var(--ink-muted,#64748b)">≥ 5</text>
+          <text x="44" y="26" font-size="7.5" fill="var(--ink-muted,#64748b)">期望频数阈值</text>
+        </svg>
+        <div class="c-formula" data-edit="formula">χ² = Σ (<i>O</i><sub>i</sub> − <i>E</i><sub>i</sub>)² / <i>E</i><sub>i</sub></div>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="c-title">分布假设判定</div>
+        <svg viewBox="0 0 110 34" width="92" height="28" data-edit="illustration">
+          <!-- mini normal curve vs non-normal -->
+          <path d="M4 28 Q22 26 34 14 Q42 6 50 14 Q62 26 78 28" fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1"/>
+          <path d="M4 28 L14 10 L22 26 L32 8 L42 27 L52 12 L62 28" fill="none" stroke="var(--c2,#b45309)" stroke-width=".9" stroke-dasharray="2 1.5"/>
+          <line x1="2" y1="28" x2="106" y2="28" stroke="var(--grid-line,#e2e8f0)" stroke-width=".7"/>
+          <text x="22" y="8" font-size="7" fill="var(--c1,#1e4e79)">正态</text>
+          <text x="66" y="8" font-size="7" fill="var(--c2,#b45309)">非正态</text>
+        </svg>
+        <div class="c-formula" data-edit="formula"><i>p</i><sub>SW</sub> &gt; 0.05 &nbsp;⇒&nbsp; 参数检验</div>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="c-title">方差齐性判定</div>
+        <svg viewBox="0 0 110 34" width="92" height="28" data-edit="illustration">
+          <!-- mini variance spread comparison -->
+          <ellipse cx="26" cy="17" rx="14" ry="6" fill="none" stroke="var(--c3,#166534)" stroke-width=".9"/>
+          <ellipse cx="76" cy="17" rx="18" ry="9" fill="none" stroke="var(--c2,#b45309)" stroke-width=".9" stroke-dasharray="2 1.5"/>
+          <circle cx="26" cy="17" r="1.4" fill="var(--c3,#166534)"/>
+          <circle cx="76" cy="17" r="1.4" fill="var(--c2,#b45309)"/>
+          <text x="18" y="30" font-size="7" fill="var(--c3,#166534)">齐</text>
+          <text x="70" y="30" font-size="7" fill="var(--c2,#b45309)">不齐</text>
+        </svg>
+        <div class="c-formula" data-edit="formula"><i>F</i><sub>L</sub> &lt; <i>F</i><sub>0.05</sub> &nbsp;⇒&nbsp; pooled <i>t</i></div>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="c-title">多组秩检验</div>
+        <svg viewBox="0 0 110 34" width="92" height="28" data-edit="illustration">
+          <!-- mini rank comparison -->
+          <line x1="8" y1="10" x2="44" y2="10" stroke="var(--c1,#1e4e79)" stroke-width="1"/>
+          <line x1="8" y1="20" x2="54" y2="20" stroke="var(--c2,#b45309)" stroke-width="1"/>
+          <line x1="8" y1="30" x2="36" y2="30" stroke="var(--c3,#166534)" stroke-width="1"/>
+          <circle cx="44" cy="10" r="2" fill="var(--c1,#1e4e79)"/>
+          <circle cx="54" cy="20" r="2" fill="var(--c2,#b45309)"/>
+          <circle cx="36" cy="30" r="2" fill="var(--c3,#166534)"/>
+          <text x="60" y="13" font-size="7" fill="var(--c1,#1e4e79)">G1</text>
+          <text x="60" y="23" font-size="7" fill="var(--c2,#b45309)">G2</text>
+          <text x="60" y="33" font-size="7" fill="var(--c3,#166534)">G3</text>
+        </svg>
+        <div class="c-formula" data-edit="formula"><i>H</i> = 12/(<i>N</i>(<i>N</i>+1)) · Σ <i>n</i><sub>j</sub> (<i>R̄</i><sub>j</sub> − <i>R̄</i>)²</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ============ FOOTER FEEDBACK ============ -->
+  <div class="footer">
+    <div class="fb">
+      <span class="tag" data-edit="badge">反馈环</span>
+      <span>若正态性/方差齐性不满足 → 自动降级至非参数检验</span>
+    </div>
+    <div class="fb-line"></div>
+    <div class="fb">
+      <span>联调验证码：防洪—生态双目标</span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

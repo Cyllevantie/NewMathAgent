@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>An Overview of Models</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    position: relative;
+    width: 1263px;
+    height: 882px;
+    display: grid;
+    /* x boundaries: 0 |74| 134 |410| 417| 497 |557| 700 |762| 843 |850| 1126 |1187| 1263 */
+    grid-template-columns: 74px 60px 276px 7px 80px 60px 143px 62px 81px 7px 276px 61px 76px;
+    /* y boundaries: 0 |11| 37 |82| 114 |194| 276 |336| 366| 386 |400| 447| 452 |500| 555| 677 |719| 867| 882 */
+    grid-template-rows: 11px 26px 45px 32px 80px 82px 60px 30px 20px 14px 47px 5px 48px 55px 122px 42px 148px 15px;
+    background: #ffffff;
+    font-family: Calibri, "Segoe UI", Arial, sans-serif;
+    color: var(--c1-ink, #1d271d);
+  }
+
+  /* ---------- nodes on the boundary grid ---------- */
+  .node { position: relative; z-index: 2; }
+
+  .mf {
+    grid-area: 2 / 5 / 4 / 10;
+    background: var(--c2-tint, #FDF7E7);
+    border: 3px solid var(--c1, #4D7348);
+    border-radius: 10px;
+  }
+  .sd {
+    grid-area: 5 / 4 / 6 / 11;
+    background: var(--c1-tint, #EDF1E1);
+    border-radius: 2px;
+  }
+  .ma, .ii {
+    grid-area: 7 / 3 / 8 / 6;
+    background: linear-gradient(180deg, var(--c2-tint, #FDF0BE) 0%, var(--c2-tint, #FEF1C1) 45%, var(--c2-tint, #FDEFBC) 100%);
+    border: 3px solid var(--c2, #A58A4B);
+    border-radius: 8px;
+  }
+  .ii {
+    grid-area: 10 / 3 / 12 / 6;
+    background: linear-gradient(180deg, var(--c2-tint, #FDEEBC) 0%, var(--c2-tint, #FDEEBD) 45%, var(--c2-tint, #FDEDBA) 100%);
+  }
+  .mb {
+    grid-area: 7 / 9 / 9 / 12;
+    align-self: start;
+    height: 90px;
+    margin-top: -1px;
+    background: linear-gradient(180deg, var(--c1-tint, #E2EFDE) 0%, var(--c1-tint, #E3F0DF) 100%);
+    border: 3px solid var(--c1, #4E764A);
+    border-radius: 10px;
+  }
+  .mle {
+    grid-area: 11 / 9 / 13 / 12;
+    background: linear-gradient(180deg, var(--c1-tint, #E3EDD9) 0%, var(--c1-tint, #E4EEDB) 100%);
+    border: 3px solid var(--c1, #4A6D42);
+    border-radius: 8px;
+  }
+  .cm {
+    grid-area: 14 / 2 / 16 / 7;
+    align-self: start; justify-self: start;
+    height: 176px; width: 482px; margin-top: 1px; margin-left: 1px;
+    background: linear-gradient(180deg, var(--c3-tint, #ECDDEA) 0px, var(--c3-tint, #ECDDEA) 51px, var(--c3-soft, #F5EBF1) 51px, var(--c3-soft, #F5EBF1) 100%);
+    border: 3px solid var(--c4, #9175AB);
+    border-radius: 13px;
+  }
+  .cem {
+    grid-area: 14 / 8 / 16 / 13;
+    align-self: start;
+    height: 176px; margin-top: 1px;
+    background: linear-gradient(180deg, var(--c3-tint, #EBDBEA) 0px, var(--c3-tint, #EBDBEA) 51px, var(--c3-soft, #F3E9F0) 51px, var(--c3-soft, #F3E9F0) 100%);
+    border: 3px solid var(--c4, #9175AB);
+    border-radius: 13px;
+  }
+  .bottom {
+    grid-area: 17 / 2 / 18 / 13;
+    border-radius: 14px;
+    background: linear-gradient(90deg,
+      var(--c2-soft, #FBF7DB) 0%, var(--c2-soft, #FDF6D5) 3.2%, var(--c2-soft, #FDF4D2) 5.9%, var(--c2-soft, #FCF0D4) 11.3%, var(--c2-soft, #FAEED2) 16.7%,
+      var(--c2-soft, #FBEFD3) 22.1%, var(--c2-soft, #FBF1D7) 27.5%, var(--c2-soft, #FAF7DF) 32.9%, var(--c2-soft, #F8F8E1) 38.3%, var(--c2-soft, #F6F8E3) 45.5%,
+      var(--c1-soft, #F5F9E5) 48.2%, var(--c1-soft, #F0F8E9) 50%, var(--c1-soft, #EDF7E9) 51.8%, var(--c1-soft, #EDF6E9) 56.2%, var(--c1-soft, #EBEEE1) 59.8%,
+      var(--c1-soft, #EAEDDF) 65.2%, var(--c1-soft, #ECF0E3) 70.6%, var(--c1-soft, #EBF3E5) 74.2%, var(--c1-soft, #ECF5E7) 77.8%, var(--c1-soft, #ECF7E8) 85%,
+      var(--c1-soft, #ECF6E7) 92.2%, var(--c1-soft, #EDF7E9) 100%);
+  }
+
+  /* ---------- editable text blocks (positions measured from the original) ---------- */
+  .tx {
+    position: absolute;
+    white-space: nowrap;
+    line-height: 1;
+    -webkit-text-stroke: 0.3px currentColor;
+  }
+  .tx .slot { display: inline; }
+
+  .t-mf  { left: 67px;  top: 11.6px; font-size: 38.5px; letter-spacing: 1.30px; color: #1d271d; }
+  .t-sd  { left: 72px;  top: 22.0px; font-size: 38px;   letter-spacing: 0.86px; color: #1d271d; }
+  .t-ma  { left: 39px;  top: 10.6px; font-size: 30px;   letter-spacing: 0.82px; color: #1d271d; }
+  .t-ii  { left: 59px;  top: 9.2px;  font-size: 31px;   letter-spacing: 0.88px; color: #1d271d; }
+  .t-mb1 { left: 121px; top: 11.8px; font-size: 31.5px; letter-spacing: 1.86px; color: #1d271d; }
+  .t-mb2 { left: 27px;  top: 49.7px; font-size: 25.5px; letter-spacing: 2.39px; color: #1d271d; }
+  .t-mle { left: 150px; top: 5.1px;  font-size: 31.8px; letter-spacing: 4.65px; color: #1d271d; }
+
+  .t-cmh { left: 50px;  top: 10.9px; font-size: 29.6px; letter-spacing: 2.19px; color: var(--c3-ink, #302233); }
+  .t-cmr1 { left: 56px; top: 58.6px;  font-size: 25px; letter-spacing: 1.92px; color: #302233; }
+  .t-cmr2 { left: 56px; top: 92.1px;  font-size: 25px; letter-spacing: 1.58px; color: #302233; }
+  .t-cmr3 { left: 56px; top: 126.1px; font-size: 25px; letter-spacing: 1.44px; color: #302233; }
+
+  .t-cemh { left: 49px; top: 10.9px; font-size: 29.6px; letter-spacing: 2.19px; color: #302233; }
+  .t-cemr1 { left: 68px; top: 58.6px;  font-size: 25px; letter-spacing: 1.93px; color: #302233; }
+  .t-cemr2 { left: 68px; top: 92.6px;  font-size: 25px; letter-spacing: 2.14px; color: #302233; }
+  .t-cemr3 { left: 69px; top: 127.1px; font-size: 25px; letter-spacing: 1.17px; color: #302233; }
+
+  .t-blh { left: 77px;  top: 15.2px;  font-size: 26.8px; letter-spacing: 2.05px; color: var(--c2-ink, #242526); }
+  .t-blr1 { left: 100px; top: 49.1px;  font-size: 25px; letter-spacing: 1.86px; color: #242526; }
+  .t-blr2 { left: 100px; top: 82.1px;  font-size: 25px; letter-spacing: 1.51px; color: #242526; }
+  .t-blr3 { left: 100px; top: 115.1px; font-size: 25px; letter-spacing: 1.24px; color: #242526; }
+
+  .t-brh { left: 630px; top: 15.2px;  font-size: 26.8px; letter-spacing: 2.28px; color: #242526; }
+  .t-brr1 { left: 652px; top: 48.6px;  font-size: 25px; letter-spacing: 1.78px; color: #242526; }
+  .t-brr2 { left: 653px; top: 82.1px;  font-size: 25px; letter-spacing: 1.99px; color: #242526; }
+  .t-brr3 { left: 653px; top: 115.6px; font-size: 25px; letter-spacing: 1.41px; color: #242526; }
+
+  /* bullet dots (12-position grid implied by the three measured centres) */
+  .dots { position: absolute; inset: 0; pointer-events: none; }
+  .dot {
+    position: absolute;
+    width: 10.4px; height: 10.4px;
+    border-radius: 50%;
+    background: var(--c4, #76529C);
+  }
+  .cm  .dot { left: 32px; }
+  .cem .dot { left: 44px; }
+  .cm .y1, .cem .y1 { top: 68px; }
+  .cm .y2, .cem .y2 { top: 101px; }
+  .cm .y3, .cem .y3 { top: 133px; }
+  .bottom .dot { width: 10.6px; height: 10.6px; }
+  .bottom .dl { left: 77px; }
+  .bottom .dr { left: 630px; }
+  .bottom .y1 { top: 57.4px; }
+  .bottom .y2 { top: 90.6px; }
+  .bottom .y3 { top: 123.2px; }
+
+  /* ---------- SVG layers ---------- */
+  .back {
+    position: absolute; left: 0; top: 0;
+    width: 1263px; height: 882px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .wires {
+    position: absolute; left: 0; top: 0;
+    width: 1263px; height: 882px;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  /* semantic palette bindings */
+  .t-mf, .t-sd, .t-mb1, .t-mb2, .t-mle { color: var(--c1-ink, #1d271d); }
+.t-ma, .t-ii { color: var(--c2-ink, #1d271d); }
+.t-cmh, .t-cmr1, .t-cmr2, .t-cmr3, .t-cemh, .t-cemr1, .t-cemr2, .t-cemr3 { color: var(--c3-ink, #302233); }
+.t-blh, .t-blr1, .t-blr2, .t-blr3, .t-brh, .t-brr1, .t-brr2, .t-brr3 { color: var(--c2-ink, #242526); }
+.cm .dot, .cem .dot { background: var(--c3, #76529C); }
+.bottom .dot { background: var(--c2, #76529C); }
+.mf { border-color: var(--c1, #4D7348); }
+.sd { border-color: var(--c1, #4D7348); }
+.ma, .ii { border-color: var(--c2, #A58A4B); }
+.mb, .mle { border-color: var(--c1, #4E764A); }
+.cm, .cem { border-color: var(--c3, #9175AB); }
+.bottom { border-color: var(--c2, #A58A4B); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00157" data-source-fig="fig_00157"
+     data-width="1263" data-height="882" data-category="flowchart">
+
+  <!-- Back layer: outer dashed frame (passes behind the top box and the bottom summary box) -->
+  <svg data-edit="illustration" class="back" viewBox="0 0 1263 882" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none" stroke="var(--c1, #55804E)" stroke-width="2.6" stroke-linecap="butt">
+      <path d="M29 37.5 H36.6"/>
+      <path d="M45 37.5 H416" stroke-dasharray="7.2 7.04"/>
+      <path d="M853 37.5 H1231.5" stroke-dasharray="7.2 7.1"/>
+      <path d="M29 832.5 H1234" stroke-dasharray="7.4 7.0" stroke-dashoffset="8.4"/>
+      <path d="M12 54.5 V700" stroke-dasharray="9.6 11.15" stroke-dashoffset="3.4"/>
+      <path d="M12 700 V815.5" stroke-dasharray="9.6 11.15" stroke-dashoffset="15.25"/>
+      <path d="M1249.5 54.5 V700" stroke-dasharray="9.6 11.15" stroke-dashoffset="3.4"/>
+      <path d="M1249.5 700 V815.5" stroke-dasharray="9.6 11.15" stroke-dashoffset="15.25"/>
+      <path d="M29 37.5 A17 17 0 0 0 12 54.5" stroke-dasharray="8 7"/>
+      <path d="M1231.5 37.5 A18 18 0 0 1 1249.5 55.5" stroke-dasharray="8 7"/>
+      <path d="M12 815.5 A17 17 0 0 0 29 832.5" stroke-dasharray="8 7"/>
+      <path d="M1249.5 815.5 A15.5 17 0 0 1 1234 832.5" stroke-dasharray="8 7"/>
+    </g>
+  </svg>
+
+  <!-- Nodes (CSS Grid items) -->
+  <div class="node mf" data-edit="card">
+    <div class="tx t-mf" data-slot="s01"><span class="slot" spellcheck="false">Model Flowchart</span></div>
+  </div>
+
+  <div class="node sd" data-edit="card">
+    <div class="tx t-sd" data-slot="s02"><span class="slot" spellcheck="false">Shared Definitions</span></div>
+  </div>
+
+  <div class="node ma" data-edit="card">
+    <div class="tx t-ma" data-slot="s03"><span class="slot" spellcheck="false">Model A: Feasible Set</span></div>
+  </div>
+
+  <div class="node ii" data-edit="card">
+    <div class="tx t-ii" data-slot="s04"><span class="slot" spellcheck="false">Interval Inference</span></div>
+  </div>
+
+  <div class="node mb" data-edit="card">
+    <div class="tx t-mb1" data-slot="s05"><span class="slot" spellcheck="false">Model B:</span></div>
+    <div class="tx t-mb2" data-slot="s06"><span class="slot" spellcheck="false">Plackett–Luce Likelihood</span></div>
+  </div>
+
+  <div class="node mle" data-edit="card">
+    <div class="tx t-mle" data-slot="s07"><span class="slot" spellcheck="false">MLE</span></div>
+  </div>
+
+  <div class="node cm" data-edit="card">
+    <div class="dots"><i class="dot y1"></i><i class="dot y2"></i><i class="dot y3"></i></div>
+    <div class="tx t-cmh" data-slot="s08"><span class="slot" spellcheck="false">Consistency Metrics</span></div>
+    <div class="tx t-cmr1" data-slot="s09"><span class="slot" spellcheck="false">B consistency rate</span></div>
+    <div class="tx t-cmr2" data-slot="s10"><span class="slot" spellcheck="false">A feasibility rate</span></div>
+    <div class="tx t-cmr3" data-slot="s11"><span class="slot" spellcheck="false">A selected point validity</span></div>
+  </div>
+
+  <div class="node cem" data-edit="card">
+    <div class="dots"><i class="dot y1"></i><i class="dot y2"></i><i class="dot y3"></i></div>
+    <div class="tx t-cemh" data-slot="s12"><span class="slot" spellcheck="false">Certainty Metrics</span></div>
+    <div class="tx t-cemr1" data-slot="s13"><span class="slot" spellcheck="false">A interval width</span></div>
+    <div class="tx t-cemr2" data-slot="s14"><span class="slot" spellcheck="false">B entropy</span></div>
+    <div class="tx t-cemr3" data-slot="s15"><span class="slot" spellcheck="false">Smoothing bounds &amp; conflict rate</span></div>
+  </div>
+
+  <div class="node bottom" data-edit="card">
+    <div class="dots">
+      <i class="dot dl y1"></i><i class="dot dl y2"></i><i class="dot dl y3"></i>
+      <i class="dot dr y1"></i><i class="dot dr y2"></i><i class="dot dr y3"></i>
+    </div>
+    <div class="tx t-blh" data-slot="s16"><span class="slot" spellcheck="false">Consistency Metrics</span></div>
+    <div class="tx t-blr1" data-slot="s17"><span class="slot" spellcheck="false">B consistency rate</span></div>
+    <div class="tx t-blr2" data-slot="s18"><span class="slot" spellcheck="false">A feasibility rate</span></div>
+    <div class="tx t-blr3" data-slot="s19"><span class="slot" spellcheck="false">A selected point validity</span></div>
+    <div class="tx t-brh" data-slot="s20"><span class="slot" spellcheck="false">Certainty Metrics</span></div>
+    <div class="tx t-brr1" data-slot="s21"><span class="slot" spellcheck="false">A interval width</span></div>
+    <div class="tx t-brr2" data-slot="s22"><span class="slot" spellcheck="false">B entropy</span></div>
+    <div class="tx t-brr3" data-slot="s23"><span class="slot" spellcheck="false">Smoothing bounds &amp; conflict rate</span></div>
+  </div>
+
+  <!-- Front wire layer: dashed borders, connectors and arrowheads (original pixel coordinates) -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1263 882" xmlns="http://www.w3.org/2000/svg">
+    <!-- Shared Definitions dashed border -->
+    <g fill="none" stroke="var(--c1, #526F50)" stroke-width="3" stroke-linecap="butt">
+      <path d="M410 115 H848.5" stroke-dasharray="11.5 9.35" stroke-dashoffset="11.15"/>
+      <path d="M410 192 H848.5" stroke-dasharray="10.5 8.93" stroke-dashoffset="9.43"/>
+      <path d="M410 115 V192" stroke-dasharray="10.5 9.5" stroke-dashoffset="8"/>
+      <path d="M848.5 115 V192" stroke-dasharray="10.5 9.5" stroke-dashoffset="8"/>
+      <path d="M412.5 115 A2.5 2.5 0 0 0 410 117.5"/>
+      <path d="M846 115 A2.5 2.5 0 0 1 848.5 117.5"/>
+      <path d="M410 189.5 A2.5 2.5 0 0 0 412.5 192"/>
+      <path d="M848.5 189.5 A2.5 2.5 0 0 1 846 192"/>
+    </g>
+
+    <!-- Bottom summary box dashed border: separate sides for the anisotropic dash rhythm of the original -->
+    <g fill="none" stroke="var(--c2, #4D7449)" stroke-width="3" stroke-linecap="butt">
+      <path d="M87.5 720.5 H1173.5" stroke-dasharray="7.7 6.3"/>
+      <path d="M87.5 865.5 H1173.5" stroke-dasharray="7.7 6.46" stroke-dashoffset="1.66"/>
+      <path d="M75.5 731.5 V854.5" stroke-dasharray="10.4 9.2" stroke-dashoffset="9.1"/>
+      <path d="M1185.5 731.5 V854.5" stroke-dasharray="10.5 10.5" stroke-dashoffset="17.5"/>
+      <path d="M87.5 720.5 A12 11 0 0 0 75.5 731.5" stroke-dasharray="7 6"/>
+      <path d="M1173.5 720.5 A12 11 0 0 1 1185.5 731.5" stroke-dasharray="7 6"/>
+      <path d="M75.5 854.5 A12 11 0 0 0 87.5 865.5" stroke-dasharray="7 6"/>
+      <path d="M1185.5 854.5 A12 11 0 0 1 1173.5 865.5" stroke-dasharray="7 6"/>
+    </g>
+
+    <!-- dashed link Model Flowchart -> Shared Definitions -->
+    <line x1="630" y1="82.5" x2="630" y2="114.5" stroke="var(--c1, #4F7949)" stroke-width="3" stroke-dasharray="7.5 7.5" stroke-dashoffset="9.5"/>
+
+    <!-- solid connectors -->
+    <g fill="none" stroke="var(--c1, #4A7344)" stroke-width="3.4" stroke-linecap="butt" stroke-linejoin="round">
+      <!-- Shared Definitions -> fork -> Model A / Model B -->
+      <path d="M630 194 V228"/>
+      <path d="M315.5 256 V242 A14 14 0 0 1 329.5 228 H935 A14 14 0 0 1 949 242 V256"/>
+      <!-- Model A -> Interval Inference -> Consistency Metrics -->
+      <path d="M315.5 336 V365"/>
+      <path d="M315.5 447 V478"/>
+      <!-- Model B -> MLE -> Certainty Metrics -->
+      <path d="M950 366 V383"/>
+      <path d="M949 452 V478"/>
+      <!-- double-headed link between the two metric boxes + centre drop to summary -->
+      <path d="M573 534.8 H682.5" stroke-width="3.4"/>
+      <path d="M629 535 V720"/>
+      <!-- metrics -> bottom summary -->
+      <path d="M274 677 V699"/>
+      <path d="M953 677 V700"/>
+    </g>
+
+    <g fill="var(--c1, #4A7344)" stroke="none">
+      <!-- fork arrowheads -->
+      <polygon points="301.5,254 329.5,254 316,275"/>
+      <polygon points="936.5,253 964,253 950.5,274"/>
+      <!-- vertical arrowheads -->
+      <polygon points="301.5,365 330.5,365 316,386"/>
+      <polygon points="301.5,478 329.5,478 316,500"/>
+      <polygon points="936.5,383 964.5,383 950.5,400.5"/>
+      <polygon points="935.5,478 963.5,478 950,500"/>
+      <polygon points="259.5,699 288.5,699 274.5,718.5"/>
+      <polygon points="938.5,699.5 967.5,699.5 954,718.5"/>
+      <!-- double-headed link arrowheads -->
+      <polygon points="555,535 573,524.5 573,545.5"/>
+      <polygon points="700.5,535 682.5,524.5 682.5,545.5"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

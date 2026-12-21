@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=720, initial-scale=1.0">
+<title>柔性制造车间多AGV无冲突实时派单 · 机理模型</title>
+<style>
+  :root{
+    --canvas-bg:#ffffff;
+    --ink-primary:#1e293b;
+    --ink-muted:#64748b;
+    --wire-stroke:#475569;
+    --grid-line:#e2e8f0;
+    --c1:#1e4e79;
+    --c1-tint:#dbe8f4;
+    --c1-soft:#f0f5fa;
+    --c1-ink:#122d47;
+    --c2:#0f766e;
+    --c2-tint:#d5ece9;
+    --c2-soft:#eef7f5;
+    --c2-ink:#0a4a44;
+    --c3:#b45309;
+    --c3-tint:#f6e3cb;
+    --c3-soft:#fdf5ea;
+    --c3-ink:#7a3706;
+    --c4:#7c3aed;
+    --c4-tint:#e7dcfb;
+    --c4-soft:#f6f1fe;
+    --c4-ink:#4a1d94;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{margin:0;padding:0;background:var(--canvas-bg,#ffffff);}
+  body{
+    display:flex;
+    justify-content:center;
+    align-items:flex-start;
+    min-height:100vh;
+    font-family:'Lexend','Microsoft YaHei','PingFang SC',sans-serif;
+  }
+  .fig{
+    width:720px;
+    height:507px;
+    position:relative;
+    overflow:hidden;
+    box-sizing:border-box;
+    background:var(--canvas-bg,#ffffff);
+    padding:12px;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    color:var(--ink-primary,#1e293b);
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* ---------- header ---------- */
+  .head{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    height:24px;
+    flex:0 0 24px;
+  }
+  .head h1{
+    font-size:13px;
+    font-weight:700;
+    letter-spacing:.2px;
+    color:var(--c1-ink,#122d47);
+    display:flex;
+    align-items:baseline;
+    gap:6px;
+  }
+  .head h1 span.tag{
+    font-size:10.5px;
+    font-weight:600;
+    color:var(--c2-ink,#0a4a44);
+    background:var(--c2-tint,#d5ece9);
+    border:0.9px solid var(--c2,#0f766e);
+    border-radius:2px;
+    padding:1px 5px;
+    letter-spacing:0;
+  }
+  .head .subtitle{
+    font-size:10.5px;
+    color:var(--ink-muted,#64748b);
+    font-style:italic;
+  }
+
+  /* ---------- body rows ---------- */
+  .row-main{
+    display:grid;
+    grid-template-columns: 1fr 26px 1fr 26px 1fr;
+    gap:0;
+    flex:1 1 auto;
+    min-height:0;
+  }
+  .col-panel{
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    min-width:0;
+  }
+  .arrow-col{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+
+  /* ---------- panel styling ---------- */
+  .panel{
+    border:0.9px solid var(--grid-line,#e2e8f0);
+    border-radius:4px;
+    background:var(--canvas-bg,#ffffff);
+    padding:7px 8px;
+    display:flex;
+    flex-direction:column;
+    gap:5px;
+    min-width:0;
+  }
+  .panel.accent-c1{background:var(--c1-soft,#f0f5fa);border-color:var(--c1,#1e4e79);}
+  .panel.accent-c2{background:var(--c2-soft,#eef7f5);border-color:var(--c2,#0f766e);}
+  .panel.accent-c3{background:var(--c3-soft,#fdf5ea);border-color:var(--c3,#b45309);}
+  .panel.accent-c4{background:var(--c4-soft,#f6f1fe);border-color:var(--c4,#7c3aed);}
+
+  .panel-title{
+    font-size:11px;
+    font-weight:700;
+    color:var(--ink-primary,#1e293b);
+    display:flex;
+    align-items:center;
+    gap:5px;
+    letter-spacing:.1px;
+  }
+  .panel-title .dot{
+    width:6px;height:6px;border-radius:50%;
+    background:var(--c1,#1e4e79);
+    flex:0 0 6px;
+  }
+  .panel-title.c2 .dot{background:var(--c2,#0f766e);}
+  .panel-title.c3 .dot{background:var(--c3,#b45309);}
+  .panel-title.c4 .dot{background:var(--c4,#7c3aed);}
+
+  .caption-tiny{
+    font-size:10px;
+    color:var(--ink-muted,#64748b);
+    line-height:1.35;
+  }
+  .caption-tiny b{color:var(--ink-primary,#1e293b);font-weight:600;}
+
+  /* ---------- formula chip ---------- */
+  .formula{
+    font-family:"Times New Roman","STIX Two Math","Cambria Math",Georgia,serif;
+    font-size:12px;
+    color:var(--c1-ink,#122d47);
+    background:var(--c1-tint,#dbe8f4);
+    border:0.9px solid var(--c1,#1e4e79);
+    border-radius:3px;
+    padding:4px 6px;
+    line-height:1.5;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .formula em{font-style:italic;}
+  .formula sub{font-size:.72em;vertical-align:-.22em;line-height:0;}
+  .formula sup{font-size:.72em;vertical-align:.45em;line-height:0;}
+
+  /* ---------- badges ---------- */
+  .badge-row{
+    display:flex;
+    flex-wrap:wrap;
+    gap:4px;
+  }
+  .badge{
+    font-size:10px;
+    font-weight:600;
+    padding:1px 5px;
+    border-radius:2px;
+    border:0.9px solid;
+    white-space:nowrap;
+    line-height:1.5;
+  }
+  .badge.b1{color:var(--c1-ink,#122d47);background:var(--c1-tint,#dbe8f4);border-color:var(--c1,#1e4e79);}
+  .badge.b2{color:var(--c2-ink,#0a4a44);background:var(--c2-tint,#d5ece9);border-color:var(--c2,#0f766e);}
+  .badge.b3{color:var(--c3-ink,#7a3706);background:var(--c3-tint,#f6e3cb);border-color:var(--c3,#b45309);}
+  .badge.b4{color:var(--c4-ink,#4a1d94);background:var(--c4-tint,#e7dcfb);border-color:var(--c4,#7c3aed);}
+
+  /* ---------- mini svg slots ---------- */
+  .mini{
+    display:block;
+    width:100%;
+    height:auto;
+  }
+
+  /* ---------- bottom feedback row ---------- */
+  .row-feedback{
+    height:24px;
+    flex:0 0 24px;
+    display:flex;
+    align-items:center;
+    gap:6px;
+    border-top:0.9px dashed var(--c1,#1e4e79);
+    padding-top:4px;
+  }
+  .fb-node{
+    font-size:10px;
+    color:var(--ink-muted,#64748b);
+    white-space:nowrap;
+  }
+  .fb-node b{color:var(--c1-ink,#122d47);font-weight:700;}
+  .fb-line{
+    flex:1;
+    height:1px;
+    background:repeating-linear-gradient(90deg,var(--c1,#1e4e79) 0 3px,transparent 3px 6px);
+  }
+
+  /* semantic palette bindings */
+  .panel.accent-c2 .formula{color:var(--c2-ink,#0a4a44);background:var(--c2-tint,#d5ece9);border-color:var(--c2,#0f766e);}
+.panel.accent-c3 .formula{color:var(--c3-ink,#7a3706);background:var(--c3-tint,#f6e3cb);border-color:var(--c3,#b45309);}
+.panel.accent-c4 .formula{color:var(--c4-ink,#4a1d94);background:var(--c4-tint,#e7dcfb);border-color:var(--c4,#7c3aed);}
+.panel.accent-c1 .panel-title{color:var(--c1-ink,#122d47);}
+.panel.accent-c2 .panel-title{color:var(--c2-ink,#0a4a44);}
+.panel.accent-c3 .panel-title{color:var(--c3-ink,#7a3706);}
+.panel.accent-c4 .panel-title{color:var(--c4-ink,#4a1d94);}
+.panel:not(.accent-c1):not(.accent-c2):not(.accent-c3):not(.accent-c4){border-color:var(--c1,#1e4e79);}
+.panel:not(.accent-c1):not(.accent-c2):not(.accent-c3):not(.accent-c4) .panel-title{color:var(--c1-ink,#122d47);}
+.panel:not(.accent-c1):not(.accent-c2):not(.accent-c3):not(.accent-c4) .formula{color:var(--c1-ink,#122d47);background:var(--c1-tint,#dbe8f4);border-color:var(--c1,#1e4e79);}
+.fb-node b{color:var(--c1-ink,#122d47);}
+.fb-node{color:var(--ink-muted,#64748b);}
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ==================== HEADER ==================== -->
+  <div class="head">
+    <h1>柔性制造车间多AGV无冲突实时派单机理模型 <span class="tag">条件反应网络</span></h1>
+    <div class="subtitle">Job-shop AGV dispatch as coupled kinetic network</div>
+  </div>
+
+  <!-- ==================== MAIN TRIPLE COLUMN ==================== -->
+  <div class="row-main">
+
+    <!-- ---------- COL 1 : 反应网络拓扑 ---------- -->
+    <div class="col-panel">
+      <div class="panel accent-c1" data-edit="card">
+        <div class="panel-title"><span class="dot"></span>① 派单反应网络（连串—平行）</div>
+        <svg class="mini" data-edit="illustration" viewBox="0 0 200 150" width="200" height="150" xmlns="http://www.w3.org/2000/svg">
+          <!-- nodes -->
+          <ellipse cx="34" cy="26" rx="26" ry="13" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+          <text x="34" y="30" text-anchor="middle" font-size="10" fill="var(--c1-ink, #122d47)" font-family="'Lexend','Microsoft YaHei',sans-serif">任务池</text>
+
+          <ellipse cx="100" cy="26" rx="26" ry="13" fill="var(--c1-soft, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+          <text x="100" y="30" text-anchor="middle" font-size="10" fill="var(--c1-ink, #122d47)" font-family="'Lexend','Microsoft YaHei',sans-serif">候选AGV</text>
+
+          <ellipse cx="166" cy="26" rx="26" ry="13" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+          <text x="166" y="30" text-anchor="middle" font-size="10" fill="var(--c1-ink, #122d47)" font-family="'Lexend','Microsoft YaHei',sans-serif">执行/交付</text>
+
+          <ellipse cx="100" cy="92" rx="26" ry="13" fill="var(--c2-tint, #d5ece9)" stroke="var(--c2, #0f766e)" stroke-width="1.1"/>
+          <text x="100" y="96" text-anchor="middle" font-size="10" fill="var(--c2-ink, #0a4a44)" font-family="'Lexend','Microsoft YaHei',sans-serif">冲突消解</text>
+
+          <!-- arrows -->
+          <defs>
+            <marker id="ah1" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M0,0 L7,3.5 L0,7 Z" fill="var(--c1, #1e4e79)"/>
+            </marker>
+            <marker id="ah2" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M0,0 L7,3.5 L0,7 Z" fill="var(--c2, #0f766e)"/>
+            </marker>
+          </defs>
+          <line x1="60" y1="26" x2="72" y2="26" stroke="var(--c1, #1e4e79)" stroke-width="1.1" marker-end="url(#ah1)"/>
+          <text x="66" y="19" text-anchor="middle" font-size="9" fill="var(--c1, #1e4e79)" font-family="'Times New Roman',serif" font-style="italic">k<tspan baseline-shift="sub" font-size="6.5">1</tspan></text>
+
+          <line x1="126" y1="26" x2="138" y2="26" stroke="var(--c1, #1e4e79)" stroke-width="1.1" marker-end="url(#ah1)"/>
+          <text x="132" y="19" text-anchor="middle" font-size="9" fill="var(--c1, #1e4e79)" font-family="'Times New Roman',serif" font-style="italic">k<tspan baseline-shift="sub" font-size="6.5">2</tspan></text>
+
+          <line x1="100" y1="40" x2="100" y2="77" stroke="var(--c2, #0f766e)" stroke-width="1.1" marker-end="url(#ah2)"/>
+          <text x="110" y="60" font-size="9" fill="var(--c2, #0f766e)" font-family="'Times New Roman',serif" font-style="italic">k<tspan baseline-shift="sub" font-size="6.5">c</tspan></text>
+
+          <line x1="126" y1="24" x2="142" y2="82" stroke="var(--c2, #0f766e)" stroke-width="1.0" stroke-dasharray="3,2.5"/>
+          <text x="152" y="62" font-size="8.5" fill="var(--c2-ink, #0a4a44)" font-family="'Lexend','Microsoft YaHei',sans-serif">平行分支</text>
+
+          <!-- legend -->
+          <line x1="14" y1="126" x2="34" y2="126" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+          <text x="38" y="129" font-size="9" fill="var(--c1-ink, #122d47)" font-family="'Lexend','Microsoft YaHei',sans-serif">主连串通道</text>
+          <line x1="106" y1="126" x2="126" y2="126" stroke="var(--c2, #0f766e)" stroke-width="1.0" stroke-dasharray="3,2.5"/>
+          <text x="130" y="129" font-size="9" fill="var(--c2-ink, #0a4a44)" font-family="'Lexend','Microsoft YaHei',sans-serif">冲突支路</text>
+        </svg>
+        <div class="caption-tiny" data-edit="card">派单可视为<b>伪一级反应</b>链：任务消耗 → AGV占用 → 交付释放，冲突消解作为平行竞争支路降低有效速率。</div>
+      </div>
+      <div class="panel" data-edit="card">
+        <div class="panel-title"><span class="dot"></span>状态变量</div>
+        <div class="badge-row">
+          <span class="badge b1" data-edit="badge">n<sub>task</sub></span>
+          <span class="badge b2" data-edit="badge">n<sub>AGV</sub></span>
+          <span class="badge b3" data-edit="badge">n<sub>conf</sub></span>
+          <span class="badge b4" data-edit="badge">θ<sub>zone</sub></span>
+        </div>
+        <div class="caption-tiny">分别表征待派任务、可用AGV、冲突边与分区占用度。</div>
+      </div>
+    </div>
+
+    <!-- arrow -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+        <line x1="3" y1="12" x2="15" y2="12" stroke="var(--c1, #1e4e79)" stroke-width="1.2"/>
+        <polygon points="21,12 14,8.6 14,15.4" fill="var(--c1, #1e4e79)"/>
+      </svg>
+    </div>
+
+    <!-- ---------- COL 2 : 速率方程 ---------- -->
+    <div class="col-panel">
+      <div class="panel accent-c2" data-edit="card">
+        <div class="panel-title c2"><span class="dot"></span>② 速率方程与动力学</div>
+        <div class="formula" data-edit="formula">
+          <em>r</em><sub>task</sub> = <em>k</em><sub>1</sub> · <em>n</em><sub>task</sub> · <em>θ</em><sub>free</sub> − <em>k</em><sub>c</sub> · <em>n</em><sub>conf</sub>
+        </div>
+        <div class="formula" data-edit="formula">
+          <em>r</em><sub>AGV</sub> = <em>k</em><sub>2</sub> · <em>n</em><sub>AGV</sub> · <em>θ</em><sub>zone</sub>
+        </div>
+        <div class="formula" data-edit="formula">
+          <em>r</em><sub>conf</sub> = <em>k</em><sub>c</sub> · <em>n</em><sub>AGV</sub> · <em>ρ</em><sub>wait</sub>
+        </div>
+        <div class="caption-tiny">有效速率取决于<b>分区可用度 θ<sub>free</sub></b>与冲突密度，形成连串—平行竞争。</div>
+      </div>
+      <div class="panel" data-edit="card">
+        <div class="panel-title c2"><span class="dot"></span>平衡/守恒约束</div>
+        <div class="formula" data-edit="formula">
+          Σ<em>n</em><sub>AGV</sub><sup>(zone)</sup> = <em>N</em><sub>tot</sub> , &nbsp; <em>θ</em><sub>free</sub> + <em>θ</em><sub>zone</sub> = 1
+        </div>
+      </div>
+    </div>
+
+    <!-- arrow -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+        <line x1="3" y1="12" x2="15" y2="12" stroke="var(--c1, #1e4e79)" stroke-width="1.2"/>
+        <polygon points="21,12 14,8.6 14,15.4" fill="var(--c1, #1e4e79)"/>
+      </svg>
+    </div>
+
+    <!-- ---------- COL 3 : 时空演化 ---------- -->
+    <div class="col-panel">
+      <div class="panel accent-c3" data-edit="card">
+        <div class="panel-title c3"><span class="dot"></span>③ 派单强度—时间演化</div>
+        <svg class="mini" data-edit="illustration" viewBox="0 0 200 150" width="200" height="150" xmlns="http://www.w3.org/2000/svg">
+          <!-- grid -->
+          <line x1="26" y1="18" x2="26" y2="122" stroke="var(--c3, #b45309)" stroke-width="1.1"/>
+          <polygon points="26,12 22.5,20 29.5,20" fill="var(--c3, #b45309)"/>
+          <line x1="26" y1="122" x2="188" y2="122" stroke="var(--c3, #b45309)" stroke-width="1.1"/>
+          <polygon points="194,122 185,118.5 185,125.5" fill="var(--c3, #b45309)"/>
+
+          <line x1="26" y1="82" x2="184" y2="82" stroke="var(--c3-tint, #f6e3cb)" stroke-width="0.9" stroke-dasharray="2,2"/>
+          <line x1="26" y1="52" x2="184" y2="52" stroke="var(--c3-tint, #f6e3cb)" stroke-width="0.9" stroke-dasharray="2,2"/>
+
+          <!-- curve conflict (c3) -->
+          <path d="M 28 118 C 50 112, 74 96, 98 78 C 120 62, 140 56, 166 55" fill="none" stroke="var(--c3, #b45309)" stroke-width="1.4" stroke-dasharray="5,3"/>
+          <!-- curve throughput (c2) -->
+          <path d="M 28 120 C 44 106, 60 88, 78 78 C 98 67, 122 64, 148 64 C 162 64, 172 64, 180 64" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.5"/>
+          <!-- curve pending (c1) -->
+          <path d="M 28 26 C 42 34, 56 48, 70 62 C 84 76, 98 90, 114 105 C 126 116, 134 122, 142 126" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.5"/>
+
+          <!-- labels -->
+          <text x="166" y="48" font-size="9" fill="var(--c3, #b45309)" font-family="'Times New Roman',serif" font-style="italic">r<tspan baseline-shift="sub" font-size="6.5">conf</tspan></text>
+          <text x="176" y="58" font-size="9" fill="var(--c2, #0f766e)" font-family="'Times New Roman',serif" font-style="italic">r<tspan baseline-shift="sub" font-size="6.5">AGV</tspan></text>
+          <text x="92" y="18" font-size="9" fill="var(--c1, #1e4e79)" font-family="'Times New Roman',serif" font-style="italic">n<tspan baseline-shift="sub" font-size="6.5">task</tspan></text>
+
+          <!-- peak guide -->
+          <line x1="70" y1="62" x2="70" y2="122" stroke="var(--c1, #1e4e79)" stroke-width="0.8" stroke-dasharray="2,2"/>
+          <circle cx="70" cy="62" r="2.2" fill="var(--c1, #1e4e79)"/>
+
+          <text x="10" y="130" font-size="9" fill="var(--c3-ink, #7a3706)" font-family="'Lexend','Microsoft YaHei',sans-serif">t</text>
+          <text x="176" y="136" font-size="9" fill="var(--c3-ink, #7a3706)" font-family="'Lexend','Microsoft YaHei',sans-serif">派单窗口 T</text>
+        </svg>
+        <div class="caption-tiny">待派任务单调衰减，其<b>斜率峰值</b>对应派单窗口最优切入时刻；冲突速率随占用上升而饱和。</div>
+      </div>
+      <div class="panel" data-edit="card">
+        <div class="panel-title c3"><span class="dot"></span>实时派单目标</div>
+        <div class="formula" data-edit="formula">
+          <em>J</em> = ∫<sub>0</sub><sup><em>T</em></sup> [ <em>α n</em><sub>task</sub> + <em>β n</em><sub>conf</sub> ] d<em>t</em> → min
+        </div>
+        <div class="badge-row">
+          <span class="badge b3" data-edit="badge">无冲突窗口</span>
+          <span class="badge b2" data-edit="badge">实时性</span>
+          <span class="badge b4" data-edit="badge">分区占用</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ==================== FEEDBACK ROW ==================== -->
+  <div class="row-feedback">
+    <div class="fb-node">闭环反馈：<b>冲突检测 → 速率重标定 → 派单优先级更新</b></div>
+    <div class="fb-line"></div>
+    <div class="fb-node" data-edit="badge">周期 Δt = 0.5 s</div>
+  </div>
+
+</div>
+</body>
+</html>

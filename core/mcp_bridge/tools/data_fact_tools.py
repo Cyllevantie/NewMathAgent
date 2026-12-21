@@ -229,9 +229,27 @@ def handle_profile_data(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str
     return {**data, "path": rel, "cached": hit}
 
 
+_SECRET_PLACEHOLDER_RE = re.compile(r"\{\{\s*SECRET_[A-Za-z0-9_]*\s*\}\}", re.I)
+
+
 def handle_register_result(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
     """Register one verified numerical result in work/results/registry.json and update result-values.tex."""
     key = str(args.get("key") or "").strip()
+    if _SECRET_PLACEHOLDER_RE.search(key) or "{{" in key or "}}" in key:
+        return {
+            "ok": False,
+            "error": (
+                "Invalid result key: placeholder tokens such as {{SECRET_*}} are forbidden. "
+                "Use a plain ASCII identifier such as q1_total_cost."
+            ),
+        }
+    for field in ("description", "unit", "source", "artifact", "pointer", "value"):
+        raw_val = args.get(field)
+        if raw_val is not None and _SECRET_PLACEHOLDER_RE.search(str(raw_val)):
+            return {
+                "ok": False,
+                "error": f"Invalid {field}: secret placeholder tokens ({{{{SECRET_*}}}}) are forbidden in registered results.",
+            }
     pattern = r"[a-z][a-z0-9_.-]*" if "artifact" in args else r"[A-Za-z0-9_.-]+"
     if not key or not re.fullmatch(pattern, key):
         return {"ok": False, "error": "Invalid result key. Use a short ASCII identifier such as q3cost_total "

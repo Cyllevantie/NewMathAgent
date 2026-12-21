@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+  .fig {
+    width: 720px;
+    height: 301px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    user-select: none;
+  }
+
+  /* ---------- Header ---------- */
+  .hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 20px;
+    flex: 0 0 20px;
+  }
+  .hdr-l { display: flex; align-items: baseline; gap: 7px; }
+  .hdr-tag {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--c1, #1e4e79);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 3px;
+    padding: 0 4px;
+    line-height: 14px;
+  }
+  .hdr-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+  }
+  .hdr-r {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    font-style: italic;
+  }
+
+  /* ---------- Main grid ---------- */
+  .main {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 1fr 18px 1fr 18px 1.06fr;
+    gap: 0;
+    min-height: 0;
+  }
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+    min-height: 0;
+  }
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .arrow-col svg { display: block; }
+
+  /* ---------- Zone dividers ---------- */
+  .zone-div {
+    height: 0.9px;
+    background: var(--grid-line, #e2e8f0);
+    width: 100%;
+  }
+  .zone-div.dash {
+    background: none;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+
+  .card {
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 4px;
+    background: var(--c1-soft, #f0f5fa);
+    padding: 4px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .card.tight { padding: 3px 5px; gap: 1px; }
+  .card-title {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    line-height: 13px;
+    white-space: nowrap;
+  }
+  .card-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 12.5px;
+    white-space: nowrap;
+  }
+
+  /* ---------- Mini SVG containers ---------- */
+  .mini {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* ---------- Math ---------- */
+  .mi { font-family: 'Cambria Math', 'STIX Two Math', 'Times New Roman', serif; font-style: italic; }
+  .mu { font-family: 'Cambria Math', 'STIX Two Math', 'Times New Roman', serif; font-style: normal; }
+
+  .formula {
+    font-size: 10.5px;
+    color: var(--ink-primary, #1e293b);
+    line-height: 14px;
+    white-space: nowrap;
+  }
+
+  /* ---------- Bottom row ---------- */
+  .bottom {
+    flex: 0 0 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .loop-svg { display: block; flex: 0 0 auto; }
+  .loop-label {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ---------- Panel A internal ---------- */
+  .panel-a-body {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .pa-diagram {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 0;
+  }
+
+  /* ---------- Panel C internal ---------- */
+  .panel-c-body {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .equil-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--c4, #b45309);
+    flex: 0 0 auto;
+  }
+  .equil-txt {
+    font-size: 10.5px;
+    color: var(--c4, #b45309);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  /* ---------- Panel B internal ---------- */
+  .panel-b-body {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .legend {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .leg-item {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .leg-swatch {
+    width: 12px;
+    height: 2.2px;
+    border-radius: 1px;
+    flex: 0 0 auto;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ Header ============ -->
+  <div class="hdr">
+    <div class="hdr-l">
+      <span class="hdr-tag" data-edit="badge">LOTKA–VOLTERRA</span>
+      <span class="hdr-title" data-edit="title">风光氢储一体化系统容量配置与能量管理 · 种群动力学类比模型</span>
+    </div>
+    <div class="hdr-r">三储能/源耦合演化</div>
+  </div>
+
+  <!-- ============ Main ============ -->
+  <div class="main">
+
+    <!-- ---------- Panel A ---------- -->
+    <div class="col">
+      <div class="card" data-edit="card" style="border-color: var(--c1-tint, #dbe8f4); background: var(--c1-soft, #f0f5fa);">
+        <div class="card-title">a · 风光–氢储相互作用</div>
+      </div>
+      <div class="panel-a-body">
+        <div class="pa-diagram">
+          <svg class="mini" viewBox="0 0 220 118" data-edit="illustration">
+            <!-- FV (prey) node -->
+            <rect x="8" y="40" width="62" height="40" rx="4" fill="var(--c1-soft, #f0f5fa)" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+            <text x="39" y="57" text-anchor="middle" font-size="10.5" fill="var(--c1-ink, #122d47)" font-weight="700">风光源</text>
+            <text x="39" y="70" text-anchor="middle" font-size="10" fill="var(--ink-muted, #64748b)" class="mi">x</text>
+
+            <!-- Hydrogen store (predator) node -->
+            <rect x="150" y="40" width="62" height="40" rx="4" fill="var(--c2-soft, #eef7f0)" stroke="var(--c2, #166534)" stroke-width="1.1"/>
+            <text x="181" y="57" text-anchor="middle" font-size="10.5" fill="var(--c2-ink, #0a2e18)" font-weight="700">氢储能</text>
+            <text x="181" y="70" text-anchor="middle" font-size="10" fill="var(--ink-muted, #64748b)" class="mi">y</text>
+
+            <!-- Interaction arrows -->
+            <line x1="72" y1="54" x2="146" y2="54" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+            <polygon points="150,54 142,51 142,57" fill="var(--wire-stroke, #475569)"/>
+            <text x="110" y="49" text-anchor="middle" font-size="9.5" fill="var(--ink-muted, #64748b)" class="mi">βxy</text>
+
+            <line x1="148" y1="66" x2="76" y2="66" stroke="var(--wire-stroke, #475569)" stroke-width="0.9" stroke-dasharray="2,2"/>
+            <polygon points="72,66 80,63 80,69" fill="var(--wire-stroke, #475569)"/>
+            <text x="110" y="78" text-anchor="middle" font-size="9.5" fill="var(--ink-muted, #64748b)" class="mi">δxy</text>
+
+            <!-- Self growth loop on FV -->
+            <path d="M 39 40 C 39 24, 22 24, 22 36" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+            <polygon points="22,40 19,34 25,34" fill="var(--c1, #1e4e79)"/>
+            <text x="14" y="20" font-size="9.5" fill="var(--c1, #1e4e79)" class="mi">αx</text>
+
+            <!-- Decay loop on Hydrogen -->
+            <path d="M 181 80 C 181 96, 198 96, 198 84" fill="none" stroke="var(--c3, #7c3aed)" stroke-width="0.9"/>
+            <polygon points="198,80 195,86 201,86" fill="var(--c3, #7c3aed)"/>
+            <text x="200" y="102" text-anchor="end" font-size="9.5" fill="var(--c3, #7c3aed)" class="mi">γy</text>
+          </svg>
+        </div>
+
+        <div class="zone-div dash"></div>
+
+        <div class="formula" data-edit="formula">
+          <span class="mi">dx</span><span class="mu">/</span><span class="mi">dt</span> <span class="mu">=</span> <span class="mi">αx</span> <span class="mu">−</span> <span class="mi">βxy</span>
+        </div>
+        <div class="formula" data-edit="formula">
+          <span class="mi">dy</span><span class="mu">/</span><span class="mi">dt</span> <span class="mu">=</span> <span class="mi">δxy</span> <span class="mu">−</span> <span class="mi">γy</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- Arrow A→B ---------- -->
+    <div class="arrow-col">
+      <svg width="18" height="18" viewBox="0 0 18 18">
+        <line x1="2" y1="9" x2="13" y2="9" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+        <polygon points="16,9 11,6.2 11,11.8" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+    <!-- ---------- Panel B ---------- -->
+    <div class="col">
+      <div class="card" data-edit="card" style="border-color: var(--c1-tint, #dbe8f4); background: var(--c1-soft, #f0f5fa);">
+        <div class="card-title">b · 源–储功率时序波动</div>
+      </div>
+      <div class="panel-b-body">
+        <svg class="mini" viewBox="0 0 200 150" data-edit="illustration">
+          <!-- Axes -->
+          <line x1="24" y1="132" x2="24" y2="12" stroke="var(--ink-muted, #64748b)" stroke-width="0.9"/>
+          <polygon points="24,8 21,14 27,14" fill="var(--ink-muted, #64748b)"/>
+          <line x1="24" y1="132" x2="196" y2="132" stroke="var(--ink-muted, #64748b)" stroke-width="0.9"/>
+          <polygon points="199,132 193,129 193,135" fill="var(--ink-muted, #64748b)"/>
+
+          <!-- Axis labels -->
+          <text x="30" y="14" font-size="9" fill="var(--ink-muted, #64748b)" class="mi">P</text>
+          <text x="188" y="143" font-size="9" fill="var(--ink-muted, #64748b)" class="mi">t</text>
+
+          <!-- Source curve (prey x) -->
+          <path d="M 26 96
+                   C 34 92, 42 90, 50 74
+                   C 58 58, 64 24, 74 24
+                   C 84 24, 90 60, 100 74
+                   C 110 88, 116 86, 124 42
+                   C 130 14, 138 18, 144 40
+                   C 150 62, 158 92, 172 98
+                   C 180 102, 188 100, 194 100"
+                fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.8" stroke-linejoin="round"/>
+          <!-- Hydrogen curve (predator y) -->
+          <path d="M 26 114
+                   C 34 116, 44 114, 52 100
+                   C 60 86, 68 62, 78 62
+                   C 88 62, 96 104, 108 112
+                   C 118 118, 126 108, 134 84
+                   C 140 66, 146 62, 152 62
+                   C 158 62, 166 104, 176 114
+                   C 184 120, 190 118, 194 118"
+                fill="none" stroke="var(--c2, #166534)" stroke-width="1.8" stroke-linejoin="round" stroke-dasharray="4,2.2"/>
+
+          <!-- Legend -->
+          <line x1="30" y1="148" x2="48" y2="148" stroke="var(--c1, #1e4e79)" stroke-width="1.8"/>
+          <text x="52" y="151" font-size="8.5" fill="var(--ink-muted, #64748b)">风光源</text>
+          <line x1="104" y1="148" x2="122" y2="148" stroke="var(--c2, #166534)" stroke-width="1.8" stroke-dasharray="4,2.2"/>
+          <text x="126" y="151" font-size="8.5" fill="var(--ink-muted, #64748b)">氢储</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- ---------- Arrow B→C ---------- -->
+    <div class="arrow-col">
+      <svg width="18" height="18" viewBox="0 0 18 18">
+        <line x1="2" y1="9" x2="13" y2="9" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+        <polygon points="16,9 11,6.2 11,11.8" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+    <!-- ---------- Panel C ---------- -->
+    <div class="col">
+      <div class="card" data-edit="card" style="border-color: var(--c2-tint, #d1fae5); background: var(--c2-soft, #eef7f0);">
+        <div class="card-title">c · 容量相平面轨线</div>
+      </div>
+      <div class="panel-c-body">
+        <svg class="mini" viewBox="0 0 230 130" data-edit="illustration">
+          <!-- Axes -->
+          <line x1="26" y1="112" x2="26" y2="12" stroke="var(--ink-muted, #64748b)" stroke-width="0.9"/>
+          <polygon points="26,8 23,14 29,14" fill="var(--ink-muted, #64748b)"/>
+          <line x1="26" y1="112" x2="218" y2="112" stroke="var(--ink-muted, #64748b)" stroke-width="0.9"/>
+          <polygon points="222,112 216,109 216,115" fill="var(--ink-muted, #64748b)"/>
+
+          <!-- Axis labels -->
+          <text x="30" y="15" font-size="9.5" fill="var(--ink-muted, #64748b)" class="mi">y</text>
+          <text x="208" y="122" font-size="9.5" fill="var(--ink-muted, #64748b)" class="mi">x</text>
+
+          <!-- Equilibrium guides -->
+          <line x1="26" y1="62" x2="108" y2="62" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9" stroke-dasharray="1.5,2.5"/>
+          <line x1="108" y1="62" x2="108" y2="112" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9" stroke-dasharray="1.5,2.5"/>
+
+          <!-- Outer solid orbit -->
+          <path d="M 46 84
+                   C 46 48, 78 30, 112 30
+                   C 148 30, 184 52, 184 78
+                   C 184 102, 148 104, 110 104
+                   C 74 104, 46 100, 46 84 Z"
+                fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.5" stroke-linejoin="round"/>
+
+          <!-- Middle dashed orbit -->
+          <path d="M 62 82
+                   C 62 58, 84 44, 110 44
+                   C 136 44, 162 62, 162 80
+                   C 162 98, 136 98, 110 98
+                   C 84 98, 62 96, 62 82 Z"
+                fill="none" stroke="var(--c3, #7c3aed)" stroke-width="1.2" stroke-dasharray="3.5,2.5"/>
+
+          <!-- Inner dotted orbit -->
+          <path d="M 78 84
+                   C 78 64, 92 54, 108 54
+                   C 126 54, 142 66, 142 80
+                   C 142 94, 126 94, 108 94
+                   C 92 94, 78 92, 78 84 Z"
+                fill="none" stroke="var(--ink-muted, #64748b)" stroke-width="1" stroke-dasharray="1.5,2.5"/>
+
+          <!-- Direction arrow on outer orbit -->
+          <polygon points="152,100 142,98 144,104" fill="var(--c1, #1e4e79)"/>
+
+          <!-- Equilibrium point -->
+          <circle cx="108" cy="62" r="4" fill="var(--c4, #b45309)"/>
+
+          <!-- Callout -->
+          <line x1="162" y1="36" x2="116" y2="58" stroke="var(--c4, #b45309)" stroke-width="1"/>
+          <polygon points="112,60 119,58 117,55" fill="var(--c4, #b45309)"/>
+          <text x="168" y="34" font-size="9.5" fill="var(--c4, #b45309)" font-weight="600">平衡点</text>
+        </svg>
+
+        <div class="equil-row">
+          <span class="dot"></span>
+          <span class="equil-txt">(<i class="mi">x</i><sup>*</sup>, <i class="mi">y</i><sup>*</sup>) = (<i class="mi">γ</i><span class="mu">/</span><i class="mi">δ</i>, <i class="mi">α</i><span class="mu">/</span><i class="mi">β</i>)</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ============ Bottom feedback loop ============ -->
+  <div class="bottom">
+    <svg class="loop-svg" width="22" height="12" viewBox="0 0 22 12">
+      <path d="M 2 6 C 2 2, 16 2, 16 6" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+      <polygon points="20,6 14.5,3.5 14.5,8.5" fill="var(--wire-stroke, #475569)"/>
+    </svg>
+    <div class="loop-label">
+      容量配置闭环反馈：<i class="mi">x</i>(0), <i class="mi">y</i>(0) → 轨线收敛至平衡点 → 更新风光装机与氢储容量
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

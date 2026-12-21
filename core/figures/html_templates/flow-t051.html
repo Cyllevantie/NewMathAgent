@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .fig {
+    width: 720px;
+    height: 300px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+  .title-row {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    flex-shrink: 0;
+  }
+  .fig-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.3px;
+  }
+  .fig-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  .main-row {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .panel {
+    box-sizing: border-box;
+    border-radius: 5px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 6px 8px;
+    background: var(--c1-soft, #f0f5fa);
+    border: 1px solid var(--c1-tint, #dbe8f4);
+  }
+  .panel-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    text-align: center;
+  }
+  .panel-detail {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    text-align: center;
+    line-height: 1.35;
+  }
+  .mid-column {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .dmu-strip {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 6px;
+    background: var(--c2-soft, #f5f3ff);
+    border: 1px solid var(--c2-tint, #e4daf5);
+    border-radius: 5px;
+  }
+  .dmu-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    background: var(--c2-tint, #e4daf5);
+  }
+  .dmu-dot.active {
+    background: var(--c2, #5b3a8c);
+  }
+  .branch-row {
+    display: flex;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .branch-card {
+    flex: 1 1 0;
+    box-sizing: border-box;
+    border-radius: 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px 6px;
+    background: var(--c3-soft, #f0fdf4);
+    border: 1px solid var(--c3-tint, #c6f0d5);
+  }
+  .branch-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--c3-ink, #12462a);
+  }
+  .branch-sub {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+  }
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 20px;
+  }
+  .result-card {
+    box-sizing: border-box;
+    border-radius: 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 8px;
+    background: var(--c4-soft, #fffbeb);
+    border: 1.2px solid var(--c4, #b45309);
+  }
+  .result-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--c4-ink, #78350f);
+  }
+  .result-detail {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    text-align: center;
+  }
+  .chart-panel {
+    box-sizing: border-box;
+    border-radius: 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 4px;
+    background: var(--c1-soft, #f0f5fa);
+    border: 1px solid var(--c1-tint, #dbe8f4);
+  }
+  .bottom-row {
+    display: flex;
+    gap: 8px;
+    height: 24px;
+    flex-shrink: 0;
+    align-items: center;
+  }
+  .feedback-label {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .math {
+    font-family: 'Times New Roman', Times, serif;
+    font-style: italic;
+    font-weight: 500;
+  }
+  .sub {
+    font-size: 0.72em;
+    vertical-align: -0.22em;
+  }
+  .sup {
+    font-size: 0.72em;
+    vertical-align: 0.45em;
+  }
+  .kpi-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10px;
+  }
+  .kpi-table th {
+    color: var(--c1-ink, #122d47);
+    border-bottom: 0.9px solid var(--c1, #1e4e79);
+    padding: 2px 3px;
+    font-weight: 600;
+    text-align: center;
+  }
+  .kpi-table td {
+    text-align: center;
+    padding: 2px 3px;
+    color: var(--ink-primary, #1e293b);
+    border-bottom: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+  .kpi-table tr:last-child td {
+    border-bottom: none;
+  }
+  .formula-chip {
+    font-family: 'Times New Roman', Times, serif;
+    font-size: 10.5px;
+    color: var(--ink-primary, #1e293b);
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 1px 6px;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Title -->
+  <div class="title-row">
+    <div class="fig-title" data-edit="card">无人机群协同应急搜救动态路径规划 · DEA 效率评价框架</div>
+    <div class="fig-sub" data-edit="card">数据包络分析（DEA）用于评估动态路径规划方案的多维资源效率</div>
+  </div>
+
+  <!-- Main row -->
+  <div class="main-row">
+
+    <!-- Left: Input panel -->
+    <div class="panel" style="flex: 0 0 128px;" data-edit="card">
+      <div class="panel-label">投入向量 <span class="math">X</span></div>
+      <div class="panel-detail">
+        <span class="math">x</span><span class="sub">1</span> 电池能耗<br>
+        <span class="math">x</span><span class="sub">2</span> 通信开销<br>
+        <span class="math">x</span><span class="sub">3</span> 搜索覆盖面积
+      </div>
+    </div>
+
+    <!-- Arrow -->
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 20 20" data-edit="illustration">
+        <defs>
+          <marker id="arr1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0.5 1.2 L7 4 L0.5 6.8 Z" fill="var(--wire-stroke, #475569)"/>
+          </marker>
+        </defs>
+        <line x1="1" y1="10" x2="15" y2="10" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" marker-end="url(#arr1)"/>
+      </svg>
+    </div>
+
+    <!-- Middle column: DMU strip + branches -->
+    <div class="mid-column">
+
+      <div class="dmu-strip" data-edit="card">
+        <span style="font-size:10px;color:var(--ink-muted,#64748b);margin-right:2px;">DMU 方案集</span>
+        <span class="dmu-dot active"></span>
+        <span class="dmu-dot"></span>
+        <span class="dmu-dot"></span>
+        <span class="dmu-dot active"></span>
+        <span class="dmu-dot"></span>
+        <span class="dmu-dot active"></span>
+        <span class="dmu-dot"></span>
+        <span class="dmu-dot"></span>
+      </div>
+
+      <div class="branch-row">
+        <div class="branch-card" data-edit="card">
+          <div class="branch-title">CCR 模型</div>
+          <div class="branch-sub">规模报酬不变</div>
+        </div>
+        <div class="branch-card" data-edit="card">
+          <div class="branch-title">BCC 模型</div>
+          <div class="branch-sub">规模报酬可变</div>
+        </div>
+      </div>
+
+      <div class="result-card" data-edit="card">
+        <div class="result-title">综合效率 <span class="math">θ</span></div>
+        <div class="result-detail" data-edit="formula">
+          <span class="formula-chip"><span class="math">θ</span> = 1 且松弛为 0 → DEA 有效</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Arrow -->
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 20 20" data-edit="illustration">
+        <defs>
+          <marker id="arr2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0.5 1.2 L7 4 L0.5 6.8 Z" fill="var(--wire-stroke, #475569)"/>
+          </marker>
+        </defs>
+        <line x1="1" y1="10" x2="15" y2="10" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" marker-end="url(#arr2)"/>
+      </svg>
+    </div>
+
+    <!-- Right: Output panel + efficiency table -->
+    <div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 5px; min-width: 0;">
+
+      <div class="panel" style="flex: 0 0 auto; padding: 4px 8px;" data-edit="card">
+        <div class="panel-label">产出向量 <span class="math">Y</span></div>
+        <div class="panel-detail">
+          <span class="math">y</span><span class="sub">1</span> 搜救成功率 ·
+          <span class="math">y</span><span class="sub">2</span> 响应时效 ·
+          <span class="math">y</span><span class="sub">3</span> 路径鲁棒性
+        </div>
+      </div>
+
+      <!-- Mini chart + table -->
+      <div style="display: flex; gap: 6px; flex: 1 1 auto; min-height: 0;">
+
+        <!-- Mini frontier chart -->
+        <div class="chart-panel" style="flex: 1 1 0; min-width: 0;" data-edit="illustration">
+          <svg width="100%" height="58" viewBox="0 0 160 58" preserveAspectRatio="xMidYMid meet">
+            <!-- Axes -->
+            <line x1="12" y1="8" x2="12" y2="48" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+            <line x1="12" y1="48" x2="150" y2="48" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+            <!-- Axis labels -->
+            <text x="4" y="10" font-size="6.5" fill="var(--ink-muted, #64748b)" text-anchor="start">Y</text>
+            <text x="148" y="54" font-size="6.5" fill="var(--ink-muted, #64748b)" text-anchor="end">X</text>
+            <!-- Frontier curve -->
+            <polyline points="16,44 42,24 70,18 110,14 140,12"
+              fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+            <!-- Efficient points -->
+            <circle cx="16" cy="44" r="2.2" fill="var(--c1, #1e4e79)"/>
+            <circle cx="42" cy="24" r="1.8" fill="var(--c1, #1e4e79)"/>
+            <circle cx="70" cy="18" r="1.8" fill="var(--c1, #1e4e79)"/>
+            <circle cx="110" cy="14" r="1.8" fill="var(--c1, #1e4e79)"/>
+            <circle cx="140" cy="12" r="1.8" fill="var(--c1, #1e4e79)"/>
+            <!-- Inefficient points -->
+            <circle cx="48" cy="34" r="1.8" fill="var(--c1-tint, #dbe8f4)"/>
+            <circle cx="60" cy="40" r="1.8" fill="var(--c1-tint, #dbe8f4)"/>
+            <circle cx="85" cy="36" r="1.8" fill="var(--c1-tint, #dbe8f4)"/>
+            <circle cx="95" cy="30" r="1.8" fill="var(--c1-tint, #dbe8f4)"/>
+            <!-- Projection dashed arrow -->
+            <line x1="60" y1="40" x2="60" y2="18" stroke="var(--ink-muted, #64748b)" stroke-width="0.8" stroke-dasharray="2,1.5"/>
+            <!-- Projection label -->
+            <text x="63" y="30" font-size="6" fill="var(--ink-muted, #64748b)">投影</text>
+          </svg>
+        </div>
+
+        <!-- KPI table -->
+        <div class="chart-panel" style="flex: 1 1 0; min-width: 0; padding: 2px 4px;" data-edit="card">
+          <table class="kpi-table">
+            <thead>
+              <tr>
+                <th>DMU</th>
+                <th><span class="math">θ</span></th>
+                <th>规模</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>D<span class="sub">1</span></td><td>1.00</td><td>不变</td></tr>
+              <tr><td>D<span class="sub">2</span></td><td>0.82</td><td>递增</td></tr>
+              <tr><td>D<span class="sub">3</span></td><td>0.94</td><td>递减</td></tr>
+              <tr><td>D<span class="sub">4</span></td><td>1.00</td><td>不变</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bottom feedback row -->
+  <div class="bottom-row">
+    <svg width="100%" height="20" viewBox="0 0 680 20" preserveAspectRatio="none" data-edit="illustration">
+      <defs>
+        <marker id="arr-fb" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+          <path d="M0.5 1.2 L7 4 L0.5 6.8 Z" fill="var(--c4, #b45309)"/>
+        </marker>
+      </defs>
+      <!-- Feedback dashed path -->
+      <path d="M 640 4 L 640 16 L 40 16 L 40 8"
+        fill="none" stroke="var(--c4, #b45309)" stroke-width="0.9" stroke-dasharray="4,3"
+        marker-end="url(#arr-fb)"/>
+    </svg>
+    <span class="feedback-label" data-edit="card">效率反馈 → 路径重规划迭代</span>
+  </div>
+
+</div>
+</body>
+</html>

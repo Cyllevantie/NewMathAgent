@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>问题三思路流程图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1412px;
+    height: 670px;
+    display: grid;
+    grid-template-columns: 10.735px 345.44px 106.18px 487.28px 106.03px 345.58px 10.755px;
+    grid-template-rows: 11.185px 119.71px 35.4px 48.08px 71.69px 35.43px 71.7px 48.07px 35.44px 119.79px 73.505px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "STZhongsong", "华文中宋", "SimSun", "宋体", serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  .node {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    font-size: 31.2px;
+    line-height: 52px;
+    text-align: center;
+    white-space: nowrap;
+    z-index: 1;
+  }
+  .node .slot { display: block; }
+  .node .ln { display: block; }
+  
+  .left .slot  { transform: translate(-1px, -1px); }
+  .right .slot { transform: translate(0px, -1px); }
+  .b1 .slot { transform: translate(-0.2px, -0.75px); }
+  .b2 .slot { transform: translate(-0.2px, 0.25px); }
+  .b3 .slot { transform: translate(-0.2px, -0.5px); }
+  .b4 .slot { transform: translate(-0.2px, -0.75px); }
+
+  .b1 { grid-area: 2 / 4 / 3 / 5; }
+  .b2 { grid-area: 4 / 4 / 6 / 5; }
+  .b3 { grid-area: 7 / 4 / 9 / 5; }
+  .b4 { grid-area: 10 / 4 / 11 / 5; }
+  .left  { grid-area: 5 / 2 / 8 / 3; }
+  .right { grid-area: 5 / 6 / 8 / 7; }
+
+  /* 图题：图 15  问题三思路流程图（中文方正风雅宋 50px，数字 Times New Roman Bold 52px） */
+  .caption {
+    grid-area: 11 / 3 / 12 / 6;
+    align-self: start;
+    display: grid;
+    grid-template-columns: 68px 50px 11.5px 52px 48.5px 400px 69.5px;
+    align-items: center;
+    height: 54px;
+    margin-top: 13px;
+    font-family: "FZFengYaSongS-GB", "FZFengYaSong", "方正风雅宋简体", "STZhongsong", "SimSun", serif;
+    font-size: 50px;
+    font-weight: 400;
+    line-height: 54px;
+    color: var(--c1-ink, #122d47);
+    white-space: nowrap;
+  }
+  .cap-tu { grid-column: 2 / 3; justify-self: center; transform: translateX(-0.5px); }
+  .cap-num {
+    grid-column: 4 / 5;
+    justify-self: center;
+    font-family: "Times New Roman", serif;
+    font-weight: 700;
+    font-size: 52px;
+    line-height: 54px;
+    transform: translateY(-6px);
+  }
+  .cap-title { grid-column: 6 / 7; justify-self: start; }
+
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1412px;
+    height: 670px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Live palette slot bindings */
+  .b1 { background: var(--c1-tint, #dbe8f4) !important; border-color: var(--c1, #1e4e79) !important; color: var(--c1-ink, #122d47) !important; }
+  .b2 { background: var(--c2-tint, #d3eeea) !important; border-color: var(--c2, #0f766e) !important; color: var(--c2-ink, #0a4f4a) !important; }
+  .b3 { background: var(--c3-tint, #fae5cf) !important; border-color: var(--c3, #b45309) !important; color: var(--c3-ink, #7c3a06) !important; }
+  .b4 { background: var(--c4-tint, #ebe3fb) !important; border-color: var(--c4, #7c3aed) !important; color: var(--c4-ink, #4c1d95) !important; }
+  .left { background: var(--c1-tint, #dbe8f4) !important; border-color: var(--c1, #1e4e79) !important; color: var(--c1-ink, #122d47) !important; }
+  .right { background: var(--c4-tint, #ebe3fb) !important; border-color: var(--c4, #7c3aed) !important; color: var(--c4-ink, #4c1d95) !important; }
+  .fig svg path[stroke], .fig svg line[stroke] { stroke: var(--c1, #1e4e79); }
+  .fig svg rect[stroke] { stroke: var(--c1, #1e4e79); }
+  .fig svg polygon[fill="#000000"], .fig svg polygon[fill="#000"] { fill: var(--c1, #1e4e79); }
+
+  /* semantic palette bindings */
+  /* 按模块分槽：左框 c1、四个中框 c1~c4、右框 c4；连线与箭头随对应模块联动 */
+.fig svg g[fill="none"][stroke="#000000"]:first-of-type rect:nth-of-type(1) { stroke: var(--c1, #1e4e79); }
+.fig svg g[fill="none"][stroke="#000000"]:first-of-type rect:nth-of-type(2) { stroke: var(--c4, #7c3aed); }
+.fig svg g[fill="none"][stroke="#000000"]:first-of-type rect:nth-of-type(3) { stroke: var(--c1, #1e4e79); }
+.fig svg g[fill="none"][stroke="#000000"]:first-of-type rect:nth-of-type(4) { stroke: var(--c2, #0f766e); }
+.fig svg g[fill="none"][stroke="#000000"]:first-of-type rect:nth-of-type(5) { stroke: var(--c3, #b45309); }
+.fig svg g[fill="none"][stroke="#000000"]:first-of-type rect:nth-of-type(6) { stroke: var(--c4, #7c3aed); }
+.fig svg g[fill="none"][stroke="#000000"]:nth-of-type(2) path { stroke: var(--c1, #1e4e79); }
+.fig svg g[fill="#000000"] polygon { fill: var(--c1, #1e4e79); }
+.fig svg g[fill="#000000"] polygon:nth-of-type(1) { fill: var(--c1, #1e4e79); }
+.fig svg g[fill="#000000"] polygon:nth-of-type(2) { fill: var(--c2, #0f766e); }
+.fig svg g[fill="#000000"] polygon:nth-of-type(3) { fill: var(--c3, #b45309); }
+.fig svg g[fill="#000000"] polygon:nth-of-type(4) { fill: var(--c4, #7c3aed); }
+.fig svg g[fill="#000000"] polygon:nth-of-type(5) { fill: var(--c4, #7c3aed); }
+.caption { color: var(--c1-ink, #122d47) !important; }
+.cap-num { color: var(--c1, #1e4e79) !important; }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00085" data-source-fig="fig_00085"
+     data-width="1412" data-height="670" data-category="flowchart">
+
+  <div class="node left" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">多时刻光伏预报</span><span class="ln">日内可调整购电</span></span></div>
+
+  <div class="node b1" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">多时刻预报融合</span><span class="ln">误差随提前量收窄</span></span></div>
+  <div class="node b2" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">两级分位数规则</span><span class="ln">计划分位与调整分位</span></span></div>
+  <div class="node b3" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">逐级引入预报时刻</span><span class="ln">测量各时刻信息价值</span></span></div>
+  <div class="node b4" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">滚动选参</span><span class="ln">与调整价值拆解</span></span></div>
+
+  <div class="node right" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">当天购电调整策略</span><span class="ln">及预报时刻取舍</span></span></div>
+
+  <div class="caption">
+    <span class="cap-tu" data-slot="s07" spellcheck="false">图</span>
+    <span class="cap-num" data-slot="s08" spellcheck="false">15</span>
+    <span class="cap-title" data-slot="s09" spellcheck="false">问题三思路流程图</span>
+  </div>
+
+  <!-- 全画布 SVG 线层：坐标 = 原图像素坐标（含 +0.5 像素中心修正） -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1412 670" xmlns="http://www.w3.org/2000/svg">
+    <!-- 圆角框线：用 1.67px 描边还原原图抗锯齿边缘（中心线即原图描边中心） -->
+    <g fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.67">
+      <rect x="11.57" y="215.21" width="343.77" height="177.15" rx="12.2" ry="12.2"/>
+      <rect x="1056.5" y="215.21" width="343.91" height="177.15" rx="12.2" ry="12.2"/>
+      <rect x="463.19" y="12.02" width="485.61" height="118.04" rx="12.2" ry="12.2"/>
+      <rect x="463.19" y="167.13" width="485.61" height="118.1" rx="12.2" ry="12.2"/>
+      <rect x="463.19" y="322.33" width="485.61" height="118.1" rx="12.2" ry="12.2"/>
+      <rect x="463.19" y="477.54" width="485.61" height="118.12" rx="12.2" ry="12.2"/>
+    </g>
+    <g fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.67" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- 左框 → 主干 → 四个中框 -->
+      <path d="M355.34 303.88 H409.24"/>
+      <path d="M409.24 71.04 V536.59"/>
+      <path d="M409.24 71.04 H450"/>
+      <path d="M409.24 226.15 H450"/>
+      <path d="M409.24 381.4 H450"/>
+      <path d="M409.24 536.59 H450"/>
+      <!-- 四个中框 → 右主干 → 右框 -->
+      <path d="M948.8 71.04 H1002.73"/>
+      <path d="M948.8 226.15 H1002.73"/>
+      <path d="M948.8 381.4 H1002.73"/>
+      <path d="M948.8 536.59 H1002.73"/>
+      <path d="M1002.73 71.04 V536.59"/>
+      <path d="M1002.73 303.88 H1043.5"/>
+    </g>
+    <g fill="var(--c1, #1e4e79)" stroke="none">
+      <!-- 实心燕尾箭头 -->
+      <polygon points="462.6,71.04 444.4,64.04 449.2,71.04 444.4,78.04"/>
+      <polygon points="462.6,226.15 444.4,219.15 449.2,226.15 444.4,233.15"/>
+      <polygon points="462.6,381.4 444.4,374.4 449.2,381.4 444.4,388.4"/>
+      <polygon points="462.6,536.59 444.4,529.59 449.2,536.59 444.4,543.59"/>
+      <polygon points="1056.3,303.88 1037.6,296.88 1042.6,303.88 1037.6,310.88"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>
