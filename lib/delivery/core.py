@@ -1,7 +1,7 @@
 """Flat deliverable layout (`产物/`) builder and atomic swap packager.
 
 Layout inside `<workspace_root>/产物/`:
-  - 论文/         : final paper PDF (and standalone appendix PDF when required)
+  - 论文/         : final paper PDF (body and appendix live in the same PDF)
   - AI使用说明/   : created ONLY when `ai_statement_mode` is `standalone_pdf` or `both`
   - 原始数据/     : immutable raw problem data preserved across packaging
   - 支持材料/     : submittable code, results, figure data, run instructions
@@ -34,16 +34,14 @@ OTHER_DIR = "其他"
 # Aliases retained for internal helper modules.
 RAW_DIR = RAW_DATA_DIR
 GROUPED_DIRS = (PAPER_DIR, SUPPORT_DIR, RAW_DATA_DIR)
-OTHER_SUBDIRS = ("正文", "附录", "辅助脚本", "内部报告")
+OTHER_SUBDIRS = ("正文", "辅助脚本", "内部报告")
 
 BODY_PDF = "正文.pdf"
-APPENDIX_PDF = "附录A.pdf"
 DEMO_HTML = "demo.html"
 MANUAL = "运行说明.md"
 AI_TOOLS_PDF = "AI工具使用详情.pdf"
 
 FIXED_SOURCES = {
-    APPENDIX_PDF: "paper_appendix/main.pdf",
     DEMO_HTML: "demo/demo.html",
     AI_TOOLS_PDF: "paper/ai_tools/AI工具使用详情.pdf",
     MANUAL: MANUAL,
@@ -191,23 +189,6 @@ def support_archive_name(root: Path | str) -> str:
     return _submission_name(root, "support", ".zip")
 
 
-def appendix_pdf_required(root: Path | str) -> bool:
-    """Return True when the contest requires a standalone appendix PDF."""
-    structure = _read_json(Path(root) / "paper/structure.json")
-    if not structure:
-        return False
-    sub = structure.get("submission") if isinstance(structure.get("submission"), dict) else {}
-    template = _template_id(structure)
-    if sub.get("single_pdf"):
-        return False
-    if template == "mcm":
-        return False
-    if template == "cumcm":
-        return True
-    enabled = structure.get("enabled") or []
-    return "appendix" not in enabled
-
-
 def body_pdf_name(root: Path | str) -> str:
     """Resolve the final body PDF filename from structure metadata or LaTeX title."""
     work = Path(root)
@@ -323,7 +304,7 @@ def flat_destination(
     Returns None when the item is a standalone AI statement excluded by `ai_statement_mode`.
     """
     src_norm = str(src or "").replace("\\", "/")
-    if src_norm in ("paper/main.pdf", "paper_appendix/main.pdf") or name in {body_pdf_name(work_root), BODY_PDF, APPENDIX_PDF}:
+    if src_norm == "paper/main.pdf" or name in {body_pdf_name(work_root), BODY_PDF}:
         return f"{PAPER_DIR}/{name}"
     if name == ai_pdf_name(work_root) or src_norm.startswith("paper/ai_tools/"):
         if not include_ai_dir:
@@ -353,9 +334,7 @@ def provisional_items(
         seen.add(key)
         out.append({"path": name, "desc": desc, "source": src})
 
-    add(body_pdf_name(work), "论文正文", "paper/main.pdf")
-    if appendix_pdf_required(work):
-        add(APPENDIX_PDF, "附录 A", FIXED_SOURCES[APPENDIX_PDF])
+    add(body_pdf_name(work), "论文正文（含附录）", "paper/main.pdf")
     if include_ai:
         ai_name = ai_pdf_name(work)
         add(ai_name, "AI 使用说明", f"paper/ai_tools/{ai_name}")
@@ -392,7 +371,7 @@ def build_plan(
         if dest is not None:
             submission.append((src, dest))
 
-    for sub, src in (("正文", "paper"), ("附录", "paper_appendix")):
+    for sub, src in (("正文", "paper"),):
         if (work / src).is_dir():
             other.append((src, f"{OTHER_DIR}/{sub}"))
     if (work / "reports").is_dir():

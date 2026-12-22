@@ -95,6 +95,7 @@ class ProvenanceQuote(BaseModel):
     excerpt: str = ""
     loc: str = ""
     note: str = ""
+    source_kind: str = ""
 
 
 class ProvenanceRegion(BaseModel):
@@ -357,6 +358,8 @@ class DiscussionSubAgent:
             return {}
         referenced_paths: set[str] = set()
         for q in request.quotes:
+            if q.source_kind == "chat" or q.file_path.startswith("对话"):
+                continue  # chat excerpts are conversation references, not workspace paths
             if q.file_path.strip():
                 referenced_paths.add(q.file_path.replace("\\", "/").removeprefix("work/"))
         for r in request.regions:

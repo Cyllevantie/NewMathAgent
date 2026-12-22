@@ -13,6 +13,7 @@ import { RevisionsPanel } from "../workbench/RevisionsPanel";
 import { FigureViewerBody } from "./FigureViewerBody";
 import { FileViewerBody } from "./FileViewerBody";
 import { FloatingWindowFrame } from "./FloatingWindowFrame";
+import { Icon } from "../common/Icon";
 
 function DetachedPanelBody({ panelId }: { panelId: DetachablePanelId }) {
   if (panelId === "figures") return <FiguresPanel />;
@@ -36,9 +37,20 @@ export function FloatingWindowsLayer() {
   } = useStudio();
 
   const panelEntries = Object.entries(detachedPanels) as Array<[DetachablePanelId, NonNullable<(typeof detachedPanels)[DetachablePanelId]>]>;
+  const visibleViewers = viewerWindows.filter((vw) => !vw.minimized);
 
   return (
     <div className="ps-window-layer" id="ps-window-layer">
+      {visibleViewers.length > 1 && (
+        <button
+          type="button"
+          className="close-all-previews"
+          onClick={() => visibleViewers.forEach((vw) => closeViewer(vw.id))}
+          title="关闭所有打开的文件/配图预览窗口"
+        >
+          <Icon name="x" size={12} /> 关闭全部预览 ({visibleViewers.length})
+        </button>
+      )}
       {viewerWindows
         .filter((vw) => !vw.minimized)
         .map((item) => {
@@ -77,7 +89,7 @@ export function FloatingWindowsLayer() {
             key={`viewer:${vw.id}`}
             winType="viewer"
             winId={vw.id}
-            icon={vw.kind === "figure" ? "🖼" : "📄"}
+            icon={<Icon name={vw.kind === "figure" ? "image" : "file"} size={14} />}
             title={vw.title}
             x={vw.x}
             y={vw.y}

@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { THEMES } from "../../data/constants";
+import { Icon } from "../common/Icon";
 import { useStudio } from "../../state/StudioContext";
 
 interface ThemePopoverProps {
@@ -69,7 +70,7 @@ export function ThemePopover({ anchorEl, onClose }: ThemePopoverProps) {
               <span className="theme-swatch-chip" style={{ background: th.surface }} />
               <span className="theme-swatch-chip" style={{ background: th.dot }} />
               <span style={{ marginLeft: "auto", fontSize: 10, fontWeight: 700, color: th.dot }}>
-                {theme === th.id ? "✓" : ""}
+                {theme === th.id ? <Icon name="check" size={11} /> : null}
               </span>
             </div>
             <div className="theme-option-meta">

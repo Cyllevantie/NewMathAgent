@@ -3,9 +3,8 @@
 
 The archive is an opt-in helper, built only when the user runs
 ``python -m lib.delivery support`` (or sets ``support_submit``); ``package()``
-never builds it automatically.  It contains code, results, registered data and,
-when a separate appendix project exists, the appendix paper.  It never contains
-the solution PDF or internal reports.
+never builds it automatically.  It contains code, results, registered data, and optional demo/run notes.  It never
+contains the solution PDF (which already includes the appendix) or internal reports.
 """
 from __future__ import annotations
 
@@ -17,12 +16,11 @@ from .core import support_archive_name
 from .safe_walk import walk_files
 
 DEFAULT_SOURCES = ("code", "results", "figures/data", "demo", "运行说明.md")
-# Appendix projects are optional: APMCM's appendix may live in the solution PDF
-# instead.  The demo and run instructions are produced after the writing stage,
+# The demo and run instructions are produced after the writing stage,
 # so their absence during an early packaging pass is not an error.  A declared
 # optional source that is absent is skipped quietly; any other missing source
 # stays a warning.
-OPTIONAL_SOURCES = {"paper_appendix/main.pdf", "demo", "运行说明.md"}
+OPTIONAL_SOURCES = {"demo", "运行说明.md"}
 SKIP_DIRS = {"__pycache__", ".git"}
 
 

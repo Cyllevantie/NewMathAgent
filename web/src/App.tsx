@@ -1,14 +1,15 @@
 /* Root Studio application shell integrating sidebar, main view router, floating windows, modals, and drag/selection hooks. */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ConfirmModal } from "./components/common/ConfirmModal";
+import { Icon } from "./components/common/Icon";
 import { DirPickerModal } from "./components/common/DirPickerModal";
 import { DragGhost } from "./components/common/DragGhost";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { TextRevisePopover } from "./components/common/TextRevisePopover";
 import { Toast } from "./components/common/Toast";
 import { SettingsModal } from "./components/settings/SettingsModal";
-import { Sidebar } from "./components/sidebar/Sidebar";
+import { Sidebar, SidebarRail } from "./components/sidebar/Sidebar";
 import { FloatingWindowsLayer } from "./components/windows/FloatingWindowsLayer";
 import { useDragController } from "./hooks/useDragController";
 import { useSplitterResize } from "./hooks/useSplitterResize";
@@ -23,10 +24,23 @@ import { PortfolioView } from "./views/PortfolioView";
 import { WorkbenchView } from "./views/WorkbenchView";
 
 function StudioShell() {
-  const { view, sidebarWidth, setSidebarWidth, openTextRevise } = useStudio();
+  const { view, sidebarWidth, setSidebarWidth, openTextRevise, addComposerQuote } = useStudio();
   const dragGhost = useDragController();
   const { selectionPill, clearSelectionPill } = useTextSelection();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem("nma_sidebar_collapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem("nma_sidebar_collapsed", collapsed ? "1" : "0");
+    } catch {
+      /* storage unavailable */
+    }
+  }, [collapsed]);
   const [atlasEverOpened, setAtlasEverOpened] = useState(() => view === "atlas");
 
   if (view === "atlas" && !atlasEverOpened) {
@@ -52,7 +66,7 @@ function StudioShell() {
   return (
     <>
       <div className="app-shell">
-        {collapsed ? <button className="sidebar-expand" onClick={() => setCollapsed(false)} aria-label="展开侧边栏" title="展开侧边栏">☰</button> :
+        {collapsed ? <SidebarRail expand={() => setCollapsed(false)} /> :
           <Sidebar collapse={() => setCollapsed(true)} />}
         {!collapsed && <div
           className={`pane-splitter${sidebarSplitter.dragging ? " dragging" : ""}`}
@@ -88,6 +102,20 @@ function StudioShell() {
             const r = e.currentTarget.getBoundingClientRect();
             const sel = selectionPill;
             clearSelectionPill();
+            window.getSelection()?.removeAllRanges();
+            if (sel.mode === "quote") {
+              addComposerQuote({
+                sourceFile: sel.sourceFile,
+                loc: sel.loc,
+                snippet: sel.text,
+                note: "",
+              });
+              window.requestAnimationFrame(() => {
+                const input = document.getElementById("composer-input") as HTMLTextAreaElement | null;
+                input?.focus();
+              });
+              return;
+            }
             openTextRevise({
               sourceFile: sel.sourceFile,
               fileId: sel.fileId,
@@ -99,7 +127,15 @@ function StudioShell() {
             });
           }}
         >
-          ✎ 让 Agent 修改这段
+          {selectionPill.mode === "quote" ? (
+            <>
+              <Icon name="clipboard" size={13} /> 引用到输入框
+            </>
+          ) : (
+            <>
+              <Icon name="pencil" size={13} /> 让 Agent 修改这段
+            </>
+          )}
         </button>
       )}
 

@@ -1,11 +1,12 @@
 /* Reusable draggable and resizable floating window chrome without unmount flash across view updates. */
 
 import { useEffect, useRef } from "react";
+import { Icon } from "../common/Icon";
 
 interface FloatingWindowFrameProps {
   winType: "viewer" | "panel";
   winId: string;
-  icon?: string;
+  icon?: React.ReactNode;
   title: string;
   x: number;
   y: number;
@@ -153,7 +154,7 @@ export function FloatingWindowFrame({
               onClose();
             }}
           >
-            ✕
+            <Icon name="x" size={12} />
           </button>
         </div>
       </div>

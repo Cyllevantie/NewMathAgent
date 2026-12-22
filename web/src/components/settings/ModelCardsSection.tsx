@@ -84,7 +84,7 @@ export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, on
         [card.id]: res.ok
           ? {
               ok: true,
-              text: res.width && res.height ? `✓ ${res.width}×${res.height} · ${ms}ms` : `✓ ${ms}ms`,
+              text: res.width && res.height ? `${res.width}×${res.height} · ${ms}ms` : `${ms}ms`,
             }
           : { ok: false, text: res.error || "连接失败" },
       }));

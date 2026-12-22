@@ -35,7 +35,7 @@
    - 用 `core.figures.plot_utils`（宋体/Times New Roman + `STIX` 数学字体；连续场用 `contour_field(..., levels>=44, clabel=True)` + `shared_colorbar`，敏感性图用 `tornado_sensitivity()` 附直接数值与基准线，变量用 `$C^*$`/`$h_m$`/`$t^*$` 禁裸 ASCII），配合 `subplot_grid`、`get_palette('auto')`、`get_colormap()`、`declutter_axes`、`uncertainty_band`、`threshold_band`、`annotate_gap`、`auto_legend`、`consolidate_shared_legends`、`label_panels`、`save_academic_figure`，100% 读冻结数据。
    - **出版红线与防压字硬门禁**：禁用 `plt.title`/`fig.suptitle`；多联图用 `label_panels`；禁用 KPI 胶囊；严禁线条压字（`line_through_text`）与文字拥挤（`text_crowding`），`printplot.py`/`printtikz.py` 机检硬拦截。
 3. **全量质检与强制登记**：**每张**图（总图/机理图/数据图）完成后立即调 `mcp_check_figure(fig_id, src, pdf, track, title=..., caption=..., placement=..., template_id=...)` 入账 `registry.json`。退码 0 通过，1 修图，2 视觉不可用保留现场。
-4. **分层收尾**：短名词短语图注（中文 ≤30 字、英文 ≤16 词，无“图 X”）。分 `% === 正文主图 (main) ===` 与 `% === 附录补充图 (appendix · \appfigure) ===` 输出 `figures/latex_includes.tex` 与 `reports/U4_DIGEST.json`。
+4. **分层收尾**：短名词短语图注（中文 ≤30 字、英文 ≤16 词，无“图 X”）。分 `% === 正文主图 (main) ===` 与 `% === 附录补充图 (appendix · \appfigure，写入同一 PDF 的 sections/A1_appendix.tex) ===` 输出 `figures/latex_includes.tex` 与 `reports/U4_DIGEST.json`。
 
 ## 判据与自检
 

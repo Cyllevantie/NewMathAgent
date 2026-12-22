@@ -8,6 +8,7 @@ import { AsidePanel } from "../components/workbench/AsidePanel";
 import { ChatStream } from "../components/workbench/ChatStream";
 import { Composer } from "../components/workbench/Composer";
 import { StageRibbon } from "../components/workbench/StageRibbon";
+import { Icon } from "../components/common/Icon";
 
 export function WorkbenchView() {
   const { activeWork, asideCollapsed, chatPaneWidth, setChatPaneWidth, toggleWorkRun, openFileLocation } = useStudio();
@@ -34,7 +35,7 @@ export function WorkbenchView() {
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <button type="button" className="btn btn-sm" onClick={() => openFileLocation(activeWork.outputDir)}>
-            📂 打开文件位置
+            <Icon name="folder-open" size={12} /> 打开文件位置
           </button>
           <button type="button" className="btn btn-sm" onClick={toggleWorkRun}>
             {activeWork.status === "running" ? "停止运行" : "继续推进"}

@@ -71,8 +71,6 @@ def _setup_sample_workspace(tmp_path: Path, name: str, contest_profile: ContestP
         ai_dir = ws.paper_dir / "ai_tools"
         ai_dir.mkdir(parents=True, exist_ok=True)
         write_pdf(ai_dir / "AI工具使用详情.pdf", "ai statement")
-        write_pdf(ws.work_dir / "paper_appendix/main.pdf", "Appendix A")
-        items.append({"path": "附录A.pdf", "source": "paper_appendix/main.pdf"})
         items.append(
             {
                 "path": "AI工具使用详情.pdf",

@@ -473,6 +473,7 @@ export interface BackendProvenanceQuote {
   excerpt?: string;
   loc?: string;
   note?: string;
+  source_kind?: string;
 }
 
 export interface BackendProvenanceRegion {

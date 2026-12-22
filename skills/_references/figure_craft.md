@@ -15,7 +15,7 @@
 1. **第 1 层：语义与数据形态（`core/figures/archetypes.json`）**
    - 所有图型由声明式注册表统一驱动（`conceptual_flow`、`statistical_data`、`spatial_3d_field`、`physical_mechanism`、`composite_multi_panel`、`network_relation` 等，可无限扩展），按载体选择对应渲染引擎与视觉自检标准。
    - **总图专走多画手 + 领域标志图优先**：仅全篇 1 张总技术路线图（`fig_roadmap`，`kind="first_figure"`）调用 `mcp_paperdraw_parallel` 4 画手并行探索并锁定 House Style；不为每个子问题机械套画流程框图，子问题动态/算法机制优先使用真实数据驱动的 Matplotlib 空间路径、甘特排程、收敛轨迹与分布图。
-   - **全篇密度与正文/附录分层**：面向 25/30 页赛事论文规划 10–14 张高信息密度多联图，通过 `placement="main"`（约 7–9 张正文主图）与 `placement="appendix"`（约 3–5 张附录诊断/详细排程/扩展敏感性图，配合 `\appfigure`）在守住正文页数上限的同时充分保留高粒度定量证据。
+   - **全篇密度与正文/附录分层**：面向 25/30 页赛事论文规划 10–14 张高信息密度多联图，通过 `placement="main"`（约 7–9 张正文主图）与 `placement="appendix"`（约 3–5 张附录诊断/详细排程/扩展敏感性图，配合 `\appfigure` 写入同一 PDF 的附录 `sections/A1_appendix.tex`）在守住正文页数上限的同时充分保留高粒度定量证据。
 2. **第 2 层：模板与拓扑骨架（颜色无关、画风无关）**
    - 模板与构图语法只决定空间逻辑骨架（如分阶段管线、时间脊柱、双轨耦合、真实坐标路径、甘特+装载阶梯、断轴柱散点、云雨分布、双向龙卷风、多联评估等），不写死颜色与卡片皮肤。
    - 工作区 `work/figures/house_style.json` 与 `display_planner.py` 自动执行跨家族去重，确保全篇 `分类对比` 柱状图不超过 2–3 张，禁止将所有结果塌缩成单调平铺柱状图。

@@ -3,6 +3,7 @@
 import { artifactDownloadUrl, workspaceExportUrl } from "../../api/client";
 import { fullPathOf } from "../../lib/format";
 import { useStudio } from "../../state/StudioContext";
+import { Icon } from "../common/Icon";
 
 export function FilesPanel() {
   const { activeWork, openFileViewer, openFileLocation } = useStudio();
@@ -27,7 +28,7 @@ export function FilesPanel() {
               download
               style={{ textDecoration: "none" }}
             >
-              ⬇ 打包导出
+              <Icon name="download" size={12} /> 打包导出
             </a>
           )}
           <button
@@ -35,7 +36,7 @@ export function FilesPanel() {
             className="btn btn-primary btn-sm"
             onClick={() => openFileLocation(activeWork.outputDir)}
           >
-            📂 打开文件位置
+            <Icon name="folder-open" size={12} /> 打开文件位置
           </button>
         </div>
       </div>
@@ -94,7 +95,7 @@ export function FilesPanel() {
                         style={{ textDecoration: "none" }}
                         onClick={(e) => e.stopPropagation()}
                       >
-                        ⬇
+                        <Icon name="download" size={12} />
                       </a>
                     )}
                     <button
@@ -106,7 +107,7 @@ export function FilesPanel() {
                         openFileLocation(fp);
                       }}
                     >
-                      📂
+                      <Icon name="folder-open" size={12} />
                     </button>
                     <button
                       type="button"

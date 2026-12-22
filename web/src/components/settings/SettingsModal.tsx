@@ -5,6 +5,7 @@ import { DEFAULT_CONTESTS } from "../../data/constants";
 import { useStudio } from "../../state/StudioContext";
 import type { ConfirmMode, ModelSettings } from "../../types/studio";
 import { StyledSelect } from "../common/StyledSelect";
+import { Icon } from "../common/Icon";
 import {
   createEmptyModelConfigKeys,
   ModelConfigSections,
@@ -86,7 +87,7 @@ export function SettingsModal() {
     >
       <div className="modal-card settings-modal-card">
         <div className="settings-modal-head">
-          <strong style={{ fontSize: 16, fontFamily: "var(--font-display)" }}>⚙ 设置</strong>
+          <strong style={{ fontSize: 16, fontFamily: "var(--font-display)" }}><Icon name="settings" size={12} /> 设置</strong>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <button type="button" className="btn btn-primary btn-sm" onClick={() => void handleSave()}>
               保存全部设置
@@ -98,7 +99,7 @@ export function SettingsModal() {
               aria-label="关闭设置"
               onClick={closeSettings}
             >
-              ✕
+              <Icon name="x" size={12} />
             </button>
           </div>
         </div>

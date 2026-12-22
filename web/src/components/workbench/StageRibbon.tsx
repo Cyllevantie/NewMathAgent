@@ -5,6 +5,7 @@ import { STAGES } from "../../data/constants";
 import { fmtDur, totalDur } from "../../lib/format";
 import { makeSpring, runSpringJob, stopSpringJob, type SpringJob } from "../../lib/spring";
 import { useStudio } from "../../state/StudioContext";
+import { Icon } from "../common/Icon";
 
 export function StageRibbon() {
   const { activeWork, focusStage, popStageId, clearPopStage } = useStudio();
@@ -70,6 +71,13 @@ export function StageRibbon() {
     };
   }, []);
 
+  const stateTag = (state?: string) =>
+    state === "failed" ? "失败" : state === "cancelled" ? "已取消" : state === "unavailable" ? "未完成" : "";
+  const interruptedStages = STAGES.filter((s) => {
+    const st = activeWork.unitStates?.[s.id]?.status;
+    return st === "failed" || st === "unavailable" || st === "cancelled";
+  });
+
   return (
     <div className="stage-ribbon" aria-label="五个建模阶段">
       <div className="stage-stepper-wrap" ref={wrapRef}>
@@ -107,20 +115,31 @@ export function StageRibbon() {
               ) : active ? (
                 <span className="lamp lamp-blue" style={{ width: 6, height: 6 }} />
               ) : (
-                <span style={{ opacity: 0.55 }}>○</span>
+                <Icon name="square" size={10} className="stage-idle-square" />
               )}
               <span>
                 {s.num} {s.title}
               </span>
               {isRepairing && <span className="stage-repair-tag">修{repairRounds}</span>}
+              {interrupted && <span className="stage-state-tag">{stateTag(state)}</span>}
               <span className="stage-dur">{fmtDur(activeWork.stageDurations[s.id])}</span>
             </button>
           );
         })}
       </div>
       <span className="total-dur-pill">
-        ⏱ 总时长 <strong className="mono">{fmtDur(totalDur(activeWork))}</strong>
+        <Icon name="timer" size={12} /> 总时长 <strong className="mono">{fmtDur(totalDur(activeWork))}</strong>
       </span>
+      {interruptedStages.length > 0 && (
+        <span
+          className="stage-interrupt-hint"
+          title={interruptedStages
+            .map((s) => `${s.num} ${s.title}：${stateTag(activeWork.unitStates?.[s.id]?.status)}${activeWork.unitStates?.[s.id]?.notes ? `（${activeWork.unitStates?.[s.id]?.notes}）` : ""}`)
+            .join("；")}
+        >
+          {interruptedStages.map((s) => `${s.num} ${s.title}${stateTag(activeWork.unitStates?.[s.id]?.status)}`).join("、")}
+        </span>
+      )}
     </div>
   );
 }

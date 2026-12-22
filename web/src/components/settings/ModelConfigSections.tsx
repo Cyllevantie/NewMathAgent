@@ -6,6 +6,7 @@ import {
   testModelConnection,
   type ModelCardSavePayload,
 } from "../../api/client";
+import { Icon } from "../common/Icon";
 import {
   createEmptyRouteOverride,
   EFFORT_LEVELS,
@@ -519,7 +520,7 @@ export function ModelConfigSections({
           const uniq = Array.from(new Set(res.models));
           patchProbe(params.probeKey, {
             fetchedModels: uniq,
-            connStatus: { cls: "badge-green", text: `✓ 获取 ${uniq.length} 个模型` },
+            connStatus: { cls: "badge-green", text: `获取 ${uniq.length} 个模型` },
           });
           showToast?.(`已从接口获取 ${uniq.length} 个模型`);
         } else {
@@ -548,7 +549,7 @@ export function ModelConfigSections({
         if (res.ok) {
           const dim = res.width && res.height ? `${res.width}×${res.height} · ` : "";
           patchProbe(params.probeKey, {
-            connStatus: { cls: "badge-green", text: `✓ 连通正常 (${dim}${ms}ms)` },
+            connStatus: { cls: "badge-green", text: `连通正常 (${dim}${ms}ms)` },
           });
           showToast?.(`接口连通正常（${ms}ms）`);
         } else {
@@ -582,7 +583,7 @@ export function ModelConfigSections({
   const handleDeleteCard = async (card: ModelCardItem) => {
     const usedText =
       card.usedBySlots.length > 0
-        ? `\n\n⚠ 当前有 ${card.usedBySlots.length} 处路由正在使用该卡片，删除后对应位置会解除卡片绑定。`
+        ? `\n\n当前有 ${card.usedBySlots.length} 处路由正在使用该卡片，删除后对应位置会解除卡片绑定。`
         : "";
     if (!window.confirm(`确定删除模型卡片「${card.name}」（${card.modelId}）吗？${usedText}`)) {
       return;
@@ -759,7 +760,7 @@ export function ModelConfigSections({
               onClick={() => toggleDrawer("primary")}
             >
               <span>自定义接口</span>
-              <span>{expandedDrawers.primary ? "▴" : "▾"}</span>
+              <span>{expandedDrawers.primary ? <Icon name="chevron-up" size={11} /> : <Icon name="chevron-down" size={11} />}</span>
             </button>
           </div>
           {expandedDrawers.primary && (
@@ -848,8 +849,8 @@ export function ModelConfigSections({
               className={`btn route-toggle-btn${chatCustom || expandedDrawers.chat ? " btn-soft" : ""}`}
               onClick={() => toggleDrawer("chat")}
             >
-              <span>{chatCustom && !chatCardId ? "自定义接口 ✓" : "自定义接口"}</span>
-              <span>{expandedDrawers.chat ? "▴" : "▾"}</span>
+              <span>{chatCustom && !chatCardId ? "自定义接口 " : "自定义接口"}</span>
+              <span>{expandedDrawers.chat ? <Icon name="chevron-up" size={11} /> : <Icon name="chevron-down" size={11} />}</span>
             </button>
           </div>
           {expandedDrawers.chat && (
@@ -983,8 +984,8 @@ export function ModelConfigSections({
                   className={`btn route-toggle-btn${(customized && !stageCardId) || expandedDrawers[s.id] ? " btn-soft" : ""}`}
                   onClick={() => toggleDrawer(s.id)}
                 >
-                  <span>{customized && !stageCardId ? "自定义接口 ✓" : "自定义接口"}</span>
-                  <span>{expandedDrawers[s.id] ? "▴" : "▾"}</span>
+                  <span>{customized && !stageCardId ? "自定义接口 " : "自定义接口"}</span>
+                  <span>{expandedDrawers[s.id] ? <Icon name="chevron-up" size={11} /> : <Icon name="chevron-down" size={11} />}</span>
                 </button>
               </div>
               {expandedDrawers[s.id] && (
@@ -1092,7 +1093,7 @@ export function ModelConfigSections({
               onClick={() => setArtistsSplitOpen((v) => !v)}
             >
               <span>{artistsSplitOpen ? "收起 4 位" : "分别配 4 位"}</span>
-              <span>{artistsSplitOpen ? "▴" : "▾"}</span>
+              <span>{artistsSplitOpen ? <Icon name="chevron-up" size={11} /> : <Icon name="chevron-down" size={11} />}</span>
             </button>
             <button
               type="button"
@@ -1100,7 +1101,7 @@ export function ModelConfigSections({
               onClick={() => toggleDrawer("artist_shared")}
             >
               <span>自定义接口</span>
-              <span>{expandedDrawers.artist_shared ? "▴" : "▾"}</span>
+              <span>{expandedDrawers.artist_shared ? <Icon name="chevron-up" size={11} /> : <Icon name="chevron-down" size={11} />}</span>
             </button>
           </div>
 
@@ -1205,7 +1206,7 @@ export function ModelConfigSections({
                         onClick={() => toggleDrawer(aid)}
                       >
                         <span>自定义接口</span>
-                        <span>{expandedDrawers[aid] ? "▴" : "▾"}</span>
+                        <span>{expandedDrawers[aid] ? <Icon name="chevron-up" size={11} /> : <Icon name="chevron-down" size={11} />}</span>
                       </button>
                     </div>
                     {expandedDrawers[aid] && (
@@ -1315,7 +1316,7 @@ export function ModelConfigSections({
               onClick={() => setVisionSecondaryOpen((v) => !v)}
             >
               <span>{visionSecondaryOpen ? "收起双盲" : "双盲视觉"}</span>
-              <span>{visionSecondaryOpen ? "▴" : "▾"}</span>
+              <span>{visionSecondaryOpen ? <Icon name="chevron-up" size={11} /> : <Icon name="chevron-down" size={11} />}</span>
             </button>
             <button
               type="button"
@@ -1323,7 +1324,7 @@ export function ModelConfigSections({
               onClick={() => toggleDrawer("vision")}
             >
               <span>自定义接口</span>
-              <span>{expandedDrawers.vision ? "▴" : "▾"}</span>
+              <span>{expandedDrawers.vision ? <Icon name="chevron-up" size={11} /> : <Icon name="chevron-down" size={11} />}</span>
             </button>
           </div>
 
@@ -1444,7 +1445,7 @@ export function ModelConfigSections({
                     onClick={() => toggleDrawer("visionSecondary")}
                   >
                     <span>自定义接口</span>
-                    <span>{expandedDrawers.visionSecondary ? "▴" : "▾"}</span>
+                    <span>{expandedDrawers.visionSecondary ? <Icon name="chevron-up" size={11} /> : <Icon name="chevron-down" size={11} />}</span>
                   </button>
                 </div>
                 {expandedDrawers.visionSecondary && (
@@ -1567,8 +1568,8 @@ export function ModelConfigSections({
               className={`btn route-toggle-btn${expandedDrawers.imageGen || (imageGenEnabled && !imageGenCardId) ? " btn-soft" : ""}`}
               onClick={() => toggleDrawer("imageGen")}
             >
-              <span>{imageGenEnabled && !imageGenCardId ? "自定义接口 ✓" : "自定义接口"}</span>
-              <span>{expandedDrawers.imageGen ? "▴" : "▾"}</span>
+              <span>{imageGenEnabled && !imageGenCardId ? "自定义接口 " : "自定义接口"}</span>
+              <span>{expandedDrawers.imageGen ? <Icon name="chevron-up" size={11} /> : <Icon name="chevron-down" size={11} />}</span>
             </button>
           </div>
           {expandedDrawers.imageGen && (

@@ -26,7 +26,7 @@
 1. 先按 `contest_profile.template` 或 `contest_id` 从环境变量 `NMA_TEMPLATES` 对应目录读取 `<contest>/writing_guide.md` 与 `roles.json`，仅加载当前赛事规范。
    - 按 `TASK_CONTRACT.json` 的 `problems` 数量装配章节。只复制已启用角色的分问文件，禁止新增未被实际引用的分问文件。保留 `paper/result-values.tex` 与同名 JSON。
    - 英文赛检查图表英文覆盖。`in_paper` 模式在文末使用 `blocks/ai_report.tex` 并填写真实 `reports/AI_TOOL_USAGE.json`，`standalone_pdf` 模式在交付清单中登记独立 PDF。
-2. 写前按 `figures/registry.json` 的 `placement` 区分正文主图（`main`）与附录图（`appendix`，用 `\appfigure` 入 `A_appendix.tex` 以守住 25/30 页正文预算），落盘 `fig_id | 版位 | 章节 | 结论 | 引出句 | 要点` 到 `work/paper/figure_narrative.md`。
+2. 写前按 `figures/registry.json` 的 `placement` 区分正文主图（`main`）与附录图（`appendix`，用 `\appfigure` 写入同一 PDF 的 `sections/A1_appendix.tex`），落盘 `fig_id | 版位 | 章节 | 结论 | 引出句 | 要点` 到 `work/paper/figure_narrative.md`。
 3. 按 `writing_craft.md` 逐章撰写：
    - 问题分析逐问写“难点 → 常规做法为何失效 → 本文结构性选择”，不堆结果数字；假设 3～6 条、各一句话并在正文被引用；符号表三列（符号/含义/单位）。
    - 公式先“将其定义为：/满足”，公式末尾不加标点，紧跟“其中，……”解释段；公式数值照抄 `DERIVATION_LEDGER.md`，经 `mcp_lookup_fact` 取值，严禁手填或编造证明。

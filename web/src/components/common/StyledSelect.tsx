@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Icon } from "./Icon";
 
 export interface StyledSelectOption {
   value: string;
@@ -130,7 +131,7 @@ export function StyledSelect({
                     <span className="truncate">{opt.label}</span>
                     {opt.sub && <span className="styled-select-opt-sub truncate">{opt.sub}</span>}
                   </span>
-                  {isSel && <span className="styled-select-check">✓</span>}
+                  {isSel && <span className="styled-select-check"><Icon name="check" size={12} /> </span>}
                 </button>
               );
             })}

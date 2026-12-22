@@ -12,6 +12,9 @@ export interface SelectionPillState {
   stage: StageId | null;
   sectionId: string | null;
   loc: string;
+  /** `revise` targets files/stage docs; `quote` copies chat text into the composer as a reference. */
+  mode: "revise" | "quote";
+  sourceLabel?: string;
 }
 
 export function useTextSelection() {
@@ -26,20 +29,39 @@ export function useTextSelection() {
       if (!target) return;
       if (target.closest("#select-revise-pill")) return;
 
-      const surface = target.closest("[data-selectable-doc]") as HTMLElement | null;
-      if (!surface) {
+      const docSurface = target.closest("[data-selectable-doc]") as HTMLElement | null;
+      const chatSurface = target.closest("[data-selectable-chat]") as HTMLElement | null;
+      if (!docSurface && !chatSurface) {
         setSelectionPill(null);
         return;
       }
 
       const sel = window.getSelection();
       const txt = sel ? sel.toString().trim() : "";
+      const surface = docSurface || chatSurface!;
       if (txt.length < 2 || !sel || sel.rangeCount === 0 || !surface.contains(sel.anchorNode) || !surface.contains(sel.focusNode)) {
         setSelectionPill(null);
         return;
       }
 
-      const docKind = surface.getAttribute("data-selectable-doc");
+      if (!docSurface && chatSurface) {
+        const rect = sel.getRangeAt(0).getBoundingClientRect();
+        setSelectionPill({
+          left: Math.min(window.innerWidth - 190, Math.max(20, rect.left + rect.width / 2 - 75)),
+          top: Math.max(14, rect.top - 38),
+          text: txt.slice(0, 400),
+          sourceFile: chatSurface.getAttribute("data-chat-source") || "对话",
+          fileId: null,
+          stage: null,
+          sectionId: null,
+          loc: chatSurface.getAttribute("data-chat-loc") || "",
+          mode: "quote",
+          sourceLabel: chatSurface.getAttribute("data-chat-source") || "对话",
+        });
+        return;
+      }
+
+      const docKind = docSurface!.getAttribute("data-selectable-doc");
       const docFile = surface.getAttribute("data-doc-file") || "";
       const fileId = surface.getAttribute("data-doc-file-id") || null;
       const stage = (surface.getAttribute("data-doc-stage") as StageId | null) || null;
@@ -80,6 +102,7 @@ export function useTextSelection() {
         stage,
         sectionId,
         loc,
+        mode: "revise",
       });
     };
 

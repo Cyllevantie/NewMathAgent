@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiHttpError, browseLocalDirs, type BackendDirBrowseResponse } from "../../api/client";
 import { useStudio } from "../../state/StudioContext";
+import { Icon } from "./Icon";
 
 export function DirPickerModal() {
   const { dirPickerTarget, closeDirPicker, pickDirectory, defaultOutputDir, newOutputDir } = useStudio();
@@ -105,7 +106,7 @@ export function DirPickerModal() {
             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
               {data.parent && (
                 <button type="button" className="btn btn-sm" disabled={loading} onClick={() => void loadDir(data.parent)}>
-                  ⬆ 上一级
+                  <Icon name="upload" size={12} /> 上一级
                 </button>
               )}
               <button
@@ -141,7 +142,7 @@ export function DirPickerModal() {
               }}
               title={data.current}
             >
-              📂 {data.current}
+              <Icon name="folder-open" size={12} /> {data.current}
             </div>
 
             <div
@@ -171,7 +172,7 @@ export function DirPickerModal() {
                     style={{ justifyContent: "flex-start", padding: "6px 10px" }}
                     onClick={() => void loadDir(d.path)}
                   >
-                    <span>📁</span>
+                    <span><Icon name="folder" size={12} /> </span>
                     <span className="truncate">{d.name}</span>
                   </button>
                 ))

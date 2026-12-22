@@ -1474,7 +1474,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
               </div>
             )}
 
-            {/* Interactive 2-click vector arrow drawing surface when ↗ 连线 tool is active */}
+            {/* Interactive 2-click vector arrow drawing surface when <Icon name="line" size={12} /> 连线 tool is active */}
             {tool === "connect" && (
               <div
                 onPointerDown={handleConnectClick}

@@ -133,6 +133,7 @@ class OrchestratorEngine:
         self._pid_lock = threading.Lock()
         self._active_pids: set[int] = set()
         self._judge_tool_names: dict[str, str] = {}
+        self._judge_logged_tools: set[str] = set()
 
         self.dep_graph = DepGraphManager(ws)
         self.guard = UpstreamGuard(ws)
@@ -202,7 +203,10 @@ class OrchestratorEngine:
         if event.kind not in ("model_step", "compact", "compact_failed", "heartbeat", "turn_failed", "tool",
                               "model_retry_scheduled", "model_stream_stalled", "judge_retry"):
             return
-        formatted = format_stream_event_for_log(f"{role}/{track}", event, tool_call_names=self._judge_tool_names)
+        formatted = format_stream_event_for_log(
+            f"{role}/{track}", event, tool_call_names=self._judge_tool_names,
+            seen_tool_calls=self._judge_logged_tools,
+        )
         if formatted:
             level, tag, message = formatted
             self._log(unit, tag, message, level)
@@ -508,6 +512,7 @@ class OrchestratorEngine:
 
             last_step_ts = time.monotonic()
             turn_tool_names: dict[str, str] = {}
+            turn_seen_tools: set[str] = set()
 
             def on_event(ev: Any) -> None:
                 nonlocal last_step_ts
@@ -567,7 +572,10 @@ class OrchestratorEngine:
                 telemetry_cb(ev)
                 if progress is not None:
                     progress.observe(ev)
-                formatted = format_stream_event_for_log(role_key or "primary", ev, tool_call_names=turn_tool_names)
+                formatted = format_stream_event_for_log(
+                    role_key or "primary", ev, tool_call_names=turn_tool_names,
+                    seen_tool_calls=turn_seen_tools,
+                )
                 if formatted is not None:
                     lvl, tag, msg = formatted
                     self._log(unit, tag, msg, lvl)

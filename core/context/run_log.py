@@ -245,6 +245,7 @@ def format_stream_event_for_log(
     ev: ParsedStreamEvent,
     *,
     tool_call_names: dict[str, str] | None = None,
+    seen_tool_calls: set[str] | None = None,
 ) -> tuple[str, str, str] | None:
     """Translate a stream event into (level, tag, message) for live stage logs."""
     if ev.kind == "heartbeat":
@@ -271,10 +272,16 @@ def format_stream_event_for_log(
                 resolved_tool = tool_call_names.get(call_id, "")
         if ev.error_message:
             return ("warn", f"tool:{resolved_tool or 'unknown'}", f"[{role}] 工具异常: {ev.error_message}")
-        # The embedded CLI emits both scheduled and started for one tool call.
+        # The embedded CLI emits both scheduled and started for one tool call, plus periodic
+        # "running" updates for long calls. Log one line per tool_call_id (errors still surface above).
         if (ev.raw.get("payload") or {}).get("kind") == "scheduled":
             return None
         if resolved_tool:
+            call_id = str(getattr(ev, "tool_call_id", "") or "")
+            if seen_tool_calls is not None and call_id:
+                if call_id in seen_tool_calls:
+                    return None
+                seen_tool_calls.add(call_id)
             return ("info", f"tool:{resolved_tool}", f"[{role}] 调用工具 {resolved_tool}")
         return None
 

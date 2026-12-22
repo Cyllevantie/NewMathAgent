@@ -11,6 +11,7 @@ import { parseToolCall } from "../../lib/toolArgs";
 import { useFigureStudio } from "../../state/FigureStudioContext";
 import { useStudio } from "../../state/StudioContext";
 import { MarkdownPreview } from "../windows/MarkdownPreview";
+import { Icon } from "../common/Icon";
 import { LiveText } from "../common/LiveText";
 import { TodoChecklistView } from "../common/TodoChecklistView";
 
@@ -85,7 +86,7 @@ const ThoughtBubble = memo(function ThoughtBubble({ entries, live, onGrow }: { e
   const listRef = useRef<HTMLDivElement>(null);
   const lastText = entries && entries.length ? entries[entries.length - 1].text : "";
   useEffect(() => {
-    if (live) setOpen(true);
+    setOpen(Boolean(live));
   }, [live]);
   useEffect(() => {
     const el = listRef.current;
@@ -107,7 +108,7 @@ const ThoughtBubble = memo(function ThoughtBubble({ entries, live, onGrow }: { e
       return next;
     });
   return (
-    <div className="thought-bubble">
+    <div className="thought-bubble" data-selectable-chat="thought" data-chat-source="对话 · 思维过程">
       <button
         type="button"
         className="thought-bubble-head"
@@ -150,7 +151,7 @@ const ThoughtBubble = memo(function ThoughtBubble({ entries, live, onGrow }: { e
                         ? <LiveText text={displayText} active={live} onGrow={() => { pinList(); onGrow?.(); }} />
                         : displayText}
                     </span>
-                    {expandable && <span className="thought-chev">{expanded ? "▴" : "▾"}</span>}
+                    {expandable && <span className="thought-chev"><Icon name={expanded ? "chevron-up" : "chevron-down"} size={11} /></span>}
                   </button>
                   {hasTodos && tool?.todos && (
                     <TodoChecklistView items={tool.todos} expanded={expanded} previewCount={3} />
@@ -299,7 +300,7 @@ export function ChatStream() {
     : live?.active
       ? [{
           ts: "",
-          text: live.phase === "tool" ? `调用工具 ${live.tool || ""}`.trim() : "模型思考中…",
+          text: live.phase === "tool" ? `调用工具 ${live.tool || ""}`.trim() : "等待模型响应…",
           kind: live.phase === "tool" ? "tool" : "status",
           tool: live.tool,
         }]
@@ -331,10 +332,10 @@ export function ChatStream() {
       {renderedMessages.map((m, idx) => {
         if (m.type === "repair") {
           return (
-            <div key={`r-${m.stage}-${m.roundIndex}-${idx}`} className="repair-card" data-repair-round={m.roundIndex}>
+            <div key={`r-${m.stage}-${m.roundIndex}-${idx}`} className="repair-card" data-repair-round={m.roundIndex} data-selectable-chat="repair" data-chat-source={`对话 · 自动返修卡 · 第 ${m.roundIndex} 轮`}>
               <div className="repair-card-head">
                 <div className="repair-card-title">
-                  <span>🔧 自动定向返修</span>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><Icon name="wrench" size={13} /> 自动定向返修</span>
                   <span className="badge badge-yellow">{stageLabel(m.stage)} · 第 {m.roundIndex} 轮</span>
                 </div>
                 {m.timestamp && <span className="muted mono" style={{ fontSize: 10.5 }}>{m.timestamp}</span>}
@@ -364,6 +365,8 @@ export function ChatStream() {
             <div
               key={m.clientMsgId ? `u-${m.clientMsgId}` : `u-${idx}`}
               className={`msg-user${m.sendStatus === "failed" ? " is-failed" : m.sendStatus === "sending" ? " is-sending" : ""}`}
+              data-selectable-chat="user"
+              data-chat-source="对话 · 我的消息"
             >
               {m.quotes && m.quotes.length > 0 && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 6 }}>
@@ -371,7 +374,7 @@ export function ChatStream() {
                     <div key={qIdx} className="msg-quote-tag">
                       {q.source && (
                         <div className="mono" style={{ fontSize: 10.5, opacity: 0.9, marginBottom: 2 }}>
-                          📄 {q.source}
+                          <Icon name="file" size={12} /> {q.source}
                         </div>
                       )}
                       {q.snippet && <div style={{ fontSize: 11.5, opacity: 0.86 }}>{q.snippet}</div>}
@@ -386,7 +389,7 @@ export function ChatStream() {
                   {m.regions.map((rg, rIdx) => (
                     <div key={rIdx} className="msg-quote-tag">
                       <div className="mono" style={{ fontSize: 10.5, opacity: 0.9 }}>
-                        📍 {rg.sourceFile} · {rg.regionLabel}
+                        <Icon name="pin" size={12} /> {rg.sourceFile} · {rg.regionLabel}
                       </div>
                       <div>{rg.note}</div>
                     </div>
@@ -424,7 +427,7 @@ export function ChatStream() {
                           background: "rgba(255,255,255,0.2)",
                         }}
                       >
-                        🖼 {sl.items[0].file || sl.items[0].title.slice(0, 18)}
+                        <Icon name="image" size={12} /> {sl.items[0].file || sl.items[0].title.slice(0, 18)}
                       </span>
                     );
                   })}
@@ -436,11 +439,13 @@ export function ChatStream() {
                 <div className="msg-user-foot">
                   {m.timestamp && <span className="mono">{m.timestamp}</span>}
                   {m.sendStatus === "sending" && <span className="msg-user-state">发送中…</span>}
-                  {m.sendStatus === "sent" && <span className="msg-user-state">✓ 已落盘</span>}
+                  {m.sendStatus === "sent" && (
+                    <span className="msg-user-state"><Icon name="check" size={11} /> 已落盘</span>
+                  )}
                   {m.sendStatus === "failed" && (
                     <>
                       <span className="msg-user-state is-error" title={m.sendError || "发送失败"}>
-                        ✕ 发送失败
+                        <Icon name="x" size={11} /> 发送失败
                       </span>
                       {m.clientMsgId && (
                         <button
@@ -448,7 +453,7 @@ export function ChatStream() {
                           className="msg-user-retry"
                           onClick={() => retryUserMessage(m.clientMsgId!)}
                         >
-                          ↻ 重试
+                          <Icon name="refresh" size={11} /> 重试
                         </button>
                       )}
                     </>
@@ -471,11 +476,13 @@ export function ChatStream() {
             >
               <div className="proposal-card-head">
                 <div className="proposal-card-title">
-                  <span>✦ 修改确认单</span>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><Icon name="sparkle" size={13} /> 修改确认单</span>
                   <span className="badge badge-gray">{stageLabel(p.target_unit)}</span>
                 </div>
                 <span className={`badge ${isCommitted ? "badge-green" : isPending ? "badge-brand" : "badge-gray"}`}>
-                  {isCommitted ? "✓ 已确认修改" : isPending ? "待确认" : "已暂缓"}
+                  {isCommitted ? (
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Icon name="check" size={11} /> 已确认修改</span>
+                  ) : isPending ? "待确认" : "已暂缓"}
                 </span>
               </div>
 
@@ -485,7 +492,7 @@ export function ChatStream() {
                 <div className="proposal-files">
                   {p.affected_paths.slice(0, 6).map((fp) => (
                     <span key={fp} className="proposal-file-chip mono" title={fp}>
-                      📄 {fp}
+                      <Icon name="file" size={11} /> {fp}
                     </span>
                   ))}
                   {p.affected_paths.length > 6 && (
@@ -536,9 +543,11 @@ export function ChatStream() {
           return (
             <div key={`c-${idx}`} className={`confirm-card${isPaused ? " is-paused" : ""}`}>
               <div className="confirm-card-head">
-                <div className="confirm-card-title">⏸ 等待你的确认</div>
+                <div className="confirm-card-title"><Icon name="pause" size={13} /> 等待你的确认</div>
                 <span className={`badge ${isPaused ? "badge-brand" : "badge-yellow"} mono`}>
-                  {isPaused ? `⏸ 讨论中已暂停 · 剩 ${fmtCountdown(rem)}` : `⏱ ${fmtCountdown(rem)} 后自动进入`}
+                  {isPaused
+                    ? <><Icon name="pause" size={11} /> 讨论中已暂停 · 剩 {fmtCountdown(rem)}</>
+                    : <><Icon name="timer" size={11} /> {fmtCountdown(rem)} 后自动进入</>}
                 </span>
               </div>
               <div style={{ fontSize: 12.5, color: "var(--text-secondary)" }}>{m.summary}</div>
@@ -571,7 +580,7 @@ export function ChatStream() {
         }
 
         return (
-          <div key={`a-${idx}`} className={`msg-agent${m.isError ? " msg-agent-error" : ""}`}>
+          <div key={`a-${idx}`} className={`msg-agent${m.isError ? " msg-agent-error" : ""}`} data-selectable-chat="assistant" data-chat-source="对话 · 助手回复">
             <ThoughtBubble entries={m.process} live={m.processLive} />
             <div className="msg-agent-text">
               <ChatMarkdown text={m.text} />
@@ -618,7 +627,7 @@ export function ChatStream() {
             <span className="thought-lamp is-live" style={{ marginTop: 4, flexShrink: 0 }} />
             <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
               <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>
-                ⏳ 正在并行重新生成「{job.title}」
+                <Icon name="hourglass" size={13} /> 正在并行重新生成「{job.title}」
                 {job.baseLabel ? `（基于 ${job.baseLabel}）` : ""}
                 {job.elapsedSec > 0 ? ` · 已耗时 ${job.elapsedSec}s` : "..."}
               </span>
@@ -636,14 +645,16 @@ export function ChatStream() {
             <span className="stream-caret" />
             {live?.active && live.phase === "tool"
               ? `工具执行中：${live.tool || "工具"}…`
-              : "正在生成回复…"}
+              : live?.active
+                ? `等待模型响应${live.elapsed_s ? ` · 已等待 ${Math.round(live.elapsed_s)}s` : ""}…`
+                : "正在生成回复…"}
           </div>
         </div>
       )}
       <div className="chat-latest-dock">
         {!atBottom && (
           <button type="button" className="chat-latest" onClick={scrollChatToLatest}>
-            ↓ 回到最新
+            <Icon name="arrow-down" size={12} /> 回到最新
           </button>
         )}
       </div>

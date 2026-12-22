@@ -45,10 +45,6 @@ def collect_paper_tex_files(
             files.extend(sorted(blocks_dir.glob("*.tex")))
         if main_tex.is_file():
             files.append(main_tex)
-    if include_appendix:
-        app_dir = base / "paper_appendix" / "sections"
-        if app_dir.is_dir():
-            files.extend(sorted(app_dir.glob("*.tex")))
     excluded = set(exclude_names)
     if excluded:
         files = [p for p in files if p.name not in excluded]

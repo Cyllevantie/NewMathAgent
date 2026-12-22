@@ -19,6 +19,7 @@ import { derivePaletteTokens } from "../lib/figures/paletteEngine";
 import { useFigureStudio } from "../state/FigureStudioContext";
 import { useStudio } from "../state/StudioContext";
 import type { HtmlDomElementInfo } from "../types/figures";
+import { Icon } from "../components/common/Icon";
 
 export function FigureWorkbenchContent() {
   const fs = useFigureStudio();
@@ -587,7 +588,7 @@ export function FigureWorkbenchContent() {
     return (
       <div className="wb-shell" style={{ alignItems: "center", justifyContent: "center" }}>
         <button type="button" className="btn btn-primary" onClick={fs.createBlankFlowchartDraft}>
-          ＋ 新建流程图草稿
+          <Icon name="plus" size={12} /> 新建流程图草稿
         </button>
       </div>
     );
@@ -657,7 +658,7 @@ export function FigureWorkbenchContent() {
           >
             {fs.wbItems.map((it) => (
               <option key={it.key} value={it.key}>
-                {it.mode === "html_live" ? "🎨 " : it.mode === "scene" ? "◈ " : "📊 "}
+                <Icon name={it.mode === "html_live" ? "palette" : it.mode === "scene" ? "diamond" : "chart"} size={12} />
                 {it.title}
               </option>
             ))}
@@ -689,7 +690,7 @@ export function FigureWorkbenchContent() {
                 setPalPopOpen(false);
               }}
             >
-              导出 ▾
+              导出 <Icon name="chevron-down" size={12} />
             </button>
             <div className={`wb-export-menu${exportMenuOpen ? " open" : ""}`} onClick={(e) => e.stopPropagation()}>
               <button type="button" className="wb-menu-btn" onClick={() => exportFile("svg")}>
@@ -717,7 +718,7 @@ export function FigureWorkbenchContent() {
               void fs.saveActiveWorkbenchToPaper(false, flushedHtml, flushedSvg);
             }}
           >
-            {fs.wbSaving ? "保存中..." : "✓ 保存回写"}
+            {fs.wbSaving ? "保存中..." : " 保存回写"}
           </button>
 
           <button
@@ -766,7 +767,7 @@ export function FigureWorkbenchContent() {
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
                 <strong style={{ fontSize: 12.5 }}>切换主题配色（含收藏与自定义）</strong>
                 <button type="button" className="btn btn-xs btn-ghost" onClick={() => setPalPopOpen(false)}>
-                  ✕
+                  <Icon name="x" size={12} />
                 </button>
               </div>
               <input
@@ -816,10 +817,10 @@ export function FigureWorkbenchContent() {
           {/* Compact Floating Top Tool Capsule */}
           <div className="wb-floating-dock">
             <button type="button" className="dock-tool" disabled={!fs.wbCanUndo} title="撤销 (Ctrl+Z)" onClick={fs.undoWorkbench}>
-              ↶
+              <Icon name="undo" size={12} />
             </button>
             <button type="button" className="dock-tool" disabled={!fs.wbCanRedo} title="恢复 (Ctrl+Y)" onClick={fs.redoWorkbench}>
-              ↷
+              <Icon name="redo" size={12} />
             </button>
             <span className="dock-sep" />
             {item.mode === "scene" || item.mode === "html_live" ? (
@@ -833,7 +834,7 @@ export function FigureWorkbenchContent() {
                     setConnectFromPort(null);
                   }}
                 >
-                  ↖ 选择
+                  <Icon name="cursor" size={12} /> 选择
                 </button>
                 <button
                   type="button"
@@ -847,32 +848,32 @@ export function FigureWorkbenchContent() {
                     }
                   }}
                 >
-                  ↗ 连线
+                  <Icon name="line" size={12} /> 连线
                 </button>
                 <span className="dock-sep" />
                 <button type="button" className="dock-tool" onClick={() => handleAddNode("rect")}>
                   ▭ 节点
                 </button>
                 <button type="button" className="dock-tool" onClick={() => handleAddNode("formula")}>
-                  ∑ 公式
+                  <Icon name="formula" size={12} /> 公式
                 </button>
                 <button type="button" className="dock-tool" onClick={() => handleAddGroup(false)}>
-                  ▢ 分区
+                  <Icon name="square" size={12} /> 分区
                 </button>
               </>
             ) : (
               <>
                 <button type="button" className="dock-tool" onClick={() => handleAddOverlay("badge")}>
-                  🏷️ 徽章
+                  <Icon name="tag" size={12} /> 徽章
                 </button>
                 <button type="button" className="dock-tool" onClick={() => handleAddOverlay("formula")}>
-                  ∑ 公式
+                  <Icon name="formula" size={12} /> 公式
                 </button>
                 <button type="button" className="dock-tool" onClick={() => handleAddOverlay("highlight")}>
-                  ⬚ 高亮
+                  <Icon name="square" size={12} /> 高亮
                 </button>
                 <button type="button" className="dock-tool" onClick={() => handleAddOverlay("bracket")}>
-                  ⊓ 括号
+                  <Icon name="bracket" size={12} /> 括号
                 </button>
               </>
             )}
@@ -938,9 +939,9 @@ export function FigureWorkbenchContent() {
           {/* Smart Adjust Popover */}
           <div className={`wb-smart-pop${smartPopOpen ? " open" : ""}`} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <strong style={{ fontSize: 12 }}>✦ 一键智能排版调整</strong>
+              <strong style={{ fontSize: 12 }}><Icon name="sparkle" size={12} /> 一键智能排版调整</strong>
               <button type="button" className="btn btn-xs btn-ghost" onClick={() => setSmartPopOpen(false)}>
-                ✕
+                <Icon name="x" size={12} />
               </button>
             </div>
             <button type="button" className="btn btn-xs" onClick={() => applySmartOp("serif")}>
@@ -975,7 +976,7 @@ export function FigureWorkbenchContent() {
                 setSmartPopOpen((v) => !v);
               }}
             >
-              ✦ 智能调整
+              <Icon name="sparkle" size={12} /> 智能调整
             </button>
           </div>
 
@@ -998,7 +999,7 @@ export function FigureWorkbenchContent() {
               title="放大"
               onClick={() => setZoom((z) => Math.min(2.2, Number((z + 0.1).toFixed(2))))}
             >
-              ＋
+              <Icon name="plus" size={12} />
             </button>
             <button type="button" className="btn btn-xs btn-ghost" title="适应窗口" onClick={fitZoom}>
               ⊡
@@ -1037,7 +1038,7 @@ export function FigureWorkbenchContent() {
         </div>
         <div className="wb-status-group">
           <button type="button" className={`wb-status-toggle${snap ? " active" : ""}`} onClick={() => setSnap((v) => !v)}>
-            🧲 吸附
+            <Icon name="magnet" size={12} /> 吸附
           </button>
           <button type="button" className={`wb-status-toggle${showGrid ? " active" : ""}`} onClick={() => setShowGrid((v) => !v)}>
             # 网格

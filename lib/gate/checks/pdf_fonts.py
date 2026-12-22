@@ -7,7 +7,7 @@ ext 为 n/a 即「没嵌入」。
 
 判据边界（诚实写死）：
   · Type3 字体按字形描边存放，ext 也常报 n/a，**不算违规**（只提示）；
-  · 只查 `paper/`、`paper_appendix/`、`产物/` 下的 PDF；别处的 PDF 不是交付件。
+  · 只查 `paper/`、`产物/` 下的 PDF；别处的 PDF 不是交付件。
 
 用法：`python -m lib.gate.checks.pdf_fonts --root .`
 退出码：0 = 全部嵌入；1 = 有未嵌入字体；2 = 没有可查 PDF；3 = 缺 PyMuPDF。
@@ -20,7 +20,7 @@ from pathlib import Path
 
 from ._scan import walk
 
-DEFAULT_PATTERNS = ("paper/**/*.pdf", "paper_appendix/**/*.pdf", "产物/**/*.pdf")
+DEFAULT_PATTERNS = ("paper/**/*.pdf", "产物/**/*.pdf")
 
 
 def embedded_fonts(doc):
@@ -59,7 +59,7 @@ def main(argv=None):
     paths = ([Path(item) for item in args.files] if args.files
              else walk(args.root, DEFAULT_PATTERNS, {".pdf"}))
     if not paths:
-        print("跳过：没有可查的 PDF（扫描面 paper/ paper_appendix/ 产物/）")
+        print("跳过：没有可查的 PDF（扫描面 paper/ 产物/）")
         return 2
     bad, checked, notes = 0, 0, []
     for path in paths:

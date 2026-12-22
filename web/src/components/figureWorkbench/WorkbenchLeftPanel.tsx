@@ -8,6 +8,7 @@ import { derivePaletteTokens } from "../../lib/figures/paletteEngine";
 import { useFigureStudio } from "../../state/FigureStudioContext";
 import type { HtmlDomElementInfo, SciChartCatalogItem, SciIconDef, ScientificColormap, ScientificPalette, WorkbenchItemState } from "../../types/figures";
 import type { WbSelection } from "./WorkbenchCanvas";
+import { Icon } from "../common/Icon";
 
 const WsItemThumb = React.memo(function WsItemThumb({
   item,
@@ -175,10 +176,10 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
           <>
             <div className="wb-ws-actions">
               <button type="button" className="btn btn-xs btn-soft" onClick={fs.createBlankFlowchartDraft}>
-                ＋ 空白流程图
+                <Icon name="plus" size={12} /> 空白流程图
               </button>
               <button type="button" className="btn btn-xs btn-soft" onClick={() => fs.createDataChartDraft()}>
-                ＋ 数据图
+                <Icon name="plus" size={12} /> 数据图
               </button>
             </div>
 
@@ -228,9 +229,9 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                         <div className="wb-ws-sub">
                           <span>
                             {isCur
-                              ? "● 编辑中"
+                              ? "编辑中"
                               : it.dirty
-                                ? "● 有未回写修改"
+                                ? "有未回写修改"
                                 : it.key.startsWith("draft:")
                                   ? "本地草稿"
                                   : "已归档"}
@@ -257,7 +258,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                                   fs.removeWorkbenchDraft(it.key);
                                 }}
                               >
-                                ✕
+                                <Icon name="x" size={12} />
                               </button>
                             )}
                           </span>
@@ -293,7 +294,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                         onSelectHtmlDom?.(null);
                       }}
                     >
-                      <span>🎨</span>
+                      <span><Icon name="palette" size={12} /> </span>
                       <span className="truncate">精绘全图概览（活 DOM 直编）</span>
                     </div>
 
@@ -310,7 +311,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                           onSelectHtmlDom?.(el.eid);
                         }}
                       >
-                        <span>{el.kind === "card" ? "▢" : el.kind === "badge" ? "🏷️" : el.kind === "formula" ? "∑" : "T"}</span>
+                        <span>{el.kind === "card" ? <Icon name="square" size={12} /> : el.kind === "badge" ? <Icon name="tag" size={12} /> : el.kind === "formula" ? <Icon name="formula" size={12} /> : "T"}</span>
                         <span className="truncate" style={{ opacity: el.hidden ? 0.45 : 1 }}>
                           {el.label}
                         </span>
@@ -324,7 +325,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                               onToggleHtmlDomHidden?.(el.eid);
                             }}
                           >
-                            {el.hidden ? "○" : "👁"}
+                            <Icon name={el.hidden ? "eye-off" : "eye"} size={12} />
                           </button>
                           <button
                             type="button"
@@ -335,7 +336,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                               onDeleteHtmlDom?.(el.eid);
                             }}
                           >
-                            ✕
+                            <Icon name="x" size={12} />
                           </button>
                         </span>
                       </div>
@@ -354,7 +355,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                           onSelectHtmlDom?.(el.eid);
                         }}
                       >
-                        <span>🔒</span>
+                        <span><Icon name="lock" size={12} /> </span>
                         <span className="truncate" style={{ opacity: el.hidden ? 0.45 : 1 }}>
                           {el.label}
                         </span>
@@ -368,7 +369,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                               onToggleHtmlDomHidden?.(el.eid);
                             }}
                           >
-                            {el.hidden ? "○" : "👁"}
+                            <Icon name={el.hidden ? "eye-off" : "eye"} size={12} />
                           </button>
                         </span>
                       </div>
@@ -389,7 +390,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                               onSelect({ type: "annotation", id: ov.id });
                             }}
                           >
-                            <span>{ov.kind === "highlight" ? "⬚" : ov.kind === "bracket" ? "⊓" : "🏷️"}</span>
+                            <span>{ov.kind === "highlight" ? <Icon name="square" size={12} /> : ov.kind === "bracket" ? <Icon name="bracket" size={12} /> : <Icon name="tag" size={12} />}</span>
                             <span className="truncate">{ov.text || "标注项"}</span>
                             <span className="layer-item-actions">
                               <button
@@ -401,7 +402,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                                   onDeleteLayer("annotation", ov.id);
                                 }}
                               >
-                                ✕
+                                <Icon name="x" size={12} />
                               </button>
                             </span>
                           </div>
@@ -442,7 +443,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                         onSelectHtmlDom?.(null);
                       }}
                     >
-                      <span>📊</span>
+                      <span><Icon name="chart" size={12} /> </span>
                       <span className="truncate">底层科研数据图（{active.title}）</span>
                     </div>
 
@@ -475,7 +476,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                                   onToggleHtmlDomHidden?.(el.eid);
                                 }}
                               >
-                                {el.hidden ? "○" : "👁"}
+                                <Icon name={el.hidden ? "eye-off" : "eye"} size={12} />
                               </button>
                             </span>
                           </div>
@@ -521,7 +522,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                                   onToggleHtmlDomHidden?.(el.eid);
                                 }}
                               >
-                                {el.hidden ? "○" : "👁"}
+                                <Icon name={el.hidden ? "eye-off" : "eye"} size={12} />
                               </button>
                             </span>
                           </div>
@@ -547,7 +548,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                             onSelect({ type: "annotation", id: ov.id });
                           }}
                         >
-                          <span>{ov.kind === "highlight" ? "⬚" : ov.kind === "bracket" ? "⊓" : "🏷️"}</span>
+                          <span>{ov.kind === "highlight" ? <Icon name="square" size={12} /> : ov.kind === "bracket" ? <Icon name="bracket" size={12} /> : <Icon name="tag" size={12} />}</span>
                           <span className="truncate">{ov.text || "标注项"}</span>
                           <span className="layer-item-actions">
                             <button
@@ -559,7 +560,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                                 onDeleteLayer("annotation", ov.id);
                               }}
                             >
-                              ✕
+                              <Icon name="x" size={12} />
                             </button>
                           </span>
                         </div>
@@ -588,7 +589,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                       onChange={(e) => setLayerSearch(e.target.value)}
                     />
                     <div className={`layer-item${!selection ? " selected" : ""}`} onClick={() => onSelect(null)}>
-                      <span>▢</span>
+                      <span><Icon name="square" size={12} /> </span>
                       <span className="truncate">画板全局设置</span>
                     </div>
 
@@ -602,7 +603,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                         className={`layer-item${selection?.type === "group" && selection.id === g.id ? " selected" : ""}`}
                         onClick={() => onSelect({ type: "group", id: g.id })}
                       >
-                        <span style={{ color: slotSolid(g.role, activeTokens.slots) }}>▢</span>
+                        <span style={{ color: slotSolid(g.role, activeTokens.slots) }}><Icon name="square" size={12} /> </span>
                         <span className="truncate">{g.label || g.id}</span>
                         <span className="layer-item-actions">
                           <button
@@ -614,7 +615,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                               onDeleteLayer("group", g.id);
                             }}
                           >
-                            ✕
+                            <Icon name="x" size={12} />
                           </button>
                         </span>
                       </div>
@@ -650,7 +651,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                               onDeleteLayer("node", n.id);
                             }}
                           >
-                            ✕
+                            <Icon name="x" size={12} />
                           </button>
                         </span>
                       </div>
@@ -663,14 +664,14 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                     {edges.map((e) => {
                       const a = sc.nodes.find((n) => n.id === e.from);
                       const b = sc.nodes.find((n) => n.id === e.to);
-                      const lbl = e.label ? `「${e.label}」` : `${(a?.label || "?").slice(0, 4)} → ${(b?.label || "?").slice(0, 4)}`;
+                      const lbl = e.label ? `「${e.label}」` : `${(a?.label||"?").slice(0,4)}${(b?.label||"?").slice(0,4)}`;
                       return (
                         <div
                           key={e.id}
                           className={`layer-item${selection?.type === "edge" && selection.id === e.id ? " selected" : ""}`}
                           onClick={() => onSelect({ type: "edge", id: e.id })}
                         >
-                          <span>↗</span>
+                          <span><Icon name="line" size={12} /> </span>
                           <span className="truncate">{lbl}</span>
                           <span className="layer-item-actions">
                             <button
@@ -682,7 +683,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                                 onDeleteLayer("edge", e.id);
                               }}
                             >
-                              ✕
+                              <Icon name="x" size={12} />
                             </button>
                           </span>
                         </div>
@@ -727,13 +728,13 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
                   <button type="button" className="btn btn-xs" style={{ justifyContent: "flex-start" }} onClick={() => onAddPresetOverlay("peak")}>
-                    ＋ 峰值削减 / 最优拐点徽章
+                    <Icon name="plus" size={12} /> 峰值削减 / 最优拐点徽章
                   </button>
                   <button type="button" className="btn btn-xs" style={{ justifyContent: "flex-start" }} onClick={() => onAddPresetOverlay("sig")}>
-                    ＋ 显著性差异标注 (p &lt; 0.001 ***)
+                    <Icon name="plus" size={12} /> 显著性差异标注 (p &lt; 0.001 ***)
                   </button>
                   <button type="button" className="btn btn-xs" style={{ justifyContent: "flex-start" }} onClick={() => onAddPresetOverlay("zone")}>
-                    ＋ 关键敏感性区间高亮框
+                    <Icon name="plus" size={12} /> 关键敏感性区间高亮框
                   </button>
                 </div>
               </>
@@ -847,7 +848,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
             </span>
             <span className="truncate">{fs.getPaletteName(activePal)}</span>
           </span>
-          <span className="muted">{palPopoverOpen ? "▾" : "▴"}</span>
+          <span className="muted"><Icon name={palPopoverOpen ? "chevron-up" : "chevron-down"} size={11} /></span>
         </button>
       </div>
     </aside>

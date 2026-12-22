@@ -3,6 +3,7 @@ import type { StageLogEntry } from "../../types/studio";
 import { useLogScroll } from "../../hooks/useLogScroll";
 import { useLiveThinking } from "../../hooks/useLiveThinking";
 import { fetchWorkspaceLogs, type LiveThinkingResponse } from "../../api/client";
+import { Icon } from "../common/Icon";
 import { LiveText } from "../common/LiveText";
 import { TodoChecklistView } from "../common/TodoChecklistView";
 import { parseToolCall, shortToolName } from "../../lib/toolArgs";
@@ -11,13 +12,14 @@ const DEFAULT_LOG_WINDOW = 200;
 const LOG_WINDOW_STEP = 200;
 
 const filters = {
-  all: "全部日志", think: "思维链", setup: "技能与交接", review: "检查与评审", tool: "工具调用",
+  all: "全部日志", think: "思维链", wait: "等待心跳", setup: "技能与交接", review: "检查与评审", tool: "工具调用",
   compact: "动态压缩", problem: "警告与错误",
 };
 type Filter = keyof typeof filters;
 
 export function logCategory({ tag = "" }: StageLogEntry): [Filter, string] {
-  if (tag === "heartbeat" || tag === "think") return ["think", "思考"];
+  if (tag === "heartbeat") return ["wait", "等待"];
+  if (tag === "think") return ["think", "思考"];
   if (tag === "tool_detail") return ["tool", "工具"];
   if (tag === "skill_reference") return ["setup", "参考"];
   if (tag.startsWith("skill_")) return ["setup", "技能"];
@@ -35,7 +37,7 @@ export function logCategory({ tag = "" }: StageLogEntry): [Filter, string] {
 
 /** Reasoning rows (the model's own thinking) that the 思维链 toggle can fold away. */
 function isReasoningRow(entry: StageLogEntry): boolean {
-  return entry.tag === "think" || entry.tag === "heartbeat";
+  return entry.tag === "think";
 }
 
 function isThoughtRow(entry: StageLogEntry): boolean {
@@ -115,6 +117,23 @@ export function coalesceToolLogRows(rows: StageLogEntry[]): StageLogEntry[] {
   return rows.filter((_, idx) => !suppressed.has(idx));
 }
 
+/** Collapse consecutive heartbeat rows from the same role into the latest wait status line. */
+export function coalesceHeartbeatRows(rows: StageLogEntry[]): StageLogEntry[] {
+  if (rows.length < 2) return rows;
+  const out: StageLogEntry[] = [];
+  for (const row of rows) {
+    if (row.tag === "heartbeat" && out.length) {
+      const prev = out[out.length - 1];
+      if (prev.tag === "heartbeat" && extractRolePrefix(prev.text) === extractRolePrefix(row.text)) {
+        out[out.length - 1] = row;
+        continue;
+      }
+    }
+    out.push(row);
+  }
+  return out;
+}
+
 function fmtAge(sec: number): string {
   if (!Number.isFinite(sec) || sec <= 0) return "刚刚";
   const total = Math.round(sec);
@@ -151,7 +170,7 @@ function useLivePhase(
     const age = fmtAge(live.elapsed_s);
     if (live.phase === "tool") return `${repairPrefix}工具执行中：${shortToolName(live.tool || "")} · ${age}`;
     if (live.text.trim()) return `${repairPrefix}模型推理输出中 · ${age}`;
-    return `${repairPrefix}模型思考中 · ${age}`;
+    return `${repairPrefix}等待模型响应 · 已等待 ${age}`;
   }
   const last = logs[logs.length - 1];
   if (!last) return `${repairPrefix}等待阶段开始…`;
@@ -183,7 +202,11 @@ export const RunLogLine = memo(function RunLogLine({
   stream?: boolean;
   onGrow?: () => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(() => Boolean(stream && entry.tag === "think"));
+  useEffect(() => {
+    if (stream) setExpanded(true);
+    else if (entry.tag === "think") setExpanded(false);
+  }, [stream, entry.tag]);
   const [category, label] = logCategory(entry);
   const badge = label || (entry.level === "error" ? "错误" : entry.level === "warn" ? "警告" : "");
   const toolCall = useMemo(
@@ -208,7 +231,7 @@ export const RunLogLine = memo(function RunLogLine({
       {toolCall.summary && <span className="tool-call-target"> · {toolCall.summary}</span>}
     </span>
   ) : (
-    <>{!badge && "• "}{stream ? <LiveText text={entry.text} onGrow={onGrow} /> : entry.text}</>
+    <>{!badge && <Icon name="dot" size={5} />}{stream ? <LiveText text={entry.text} onGrow={onGrow} /> : entry.text}</>
   );
   return (
     <div
@@ -230,7 +253,11 @@ export const RunLogLine = memo(function RunLogLine({
         <span className="step-log-ts">{entry.ts}</span>
         {badge && <span className="step-log-tag" data-category={category}>{badge}</span>}
         <span className="step-log-message">{message}</span>
-        {expandable && <span className="step-log-chev">{expanded ? "▴" : "▾"}</span>}
+        {expandable && (
+          <span className="step-log-chev">
+            <Icon name={expanded ? "chevron-up" : "chevron-down"} size={11} />
+          </span>
+        )}
       </div>
       {hasTodos && toolCall?.todos && (
         <TodoChecklistView items={toolCall.todos} expanded={expanded} previewCount={3} />
@@ -289,7 +316,10 @@ export function StageRunLog({
     return effectiveLogs.length > preCap ? effectiveLogs.slice(-preCap) : effectiveLogs;
   }, [effectiveLogs, filter, windowLimit]);
 
-  const dedupedLogs = useMemo(() => coalesceToolLogRows(sourceLogs), [sourceLogs]);
+  const dedupedLogs = useMemo(
+    () => coalesceHeartbeatRows(coalesceToolLogRows(sourceLogs)),
+    [sourceLogs],
+  );
   const thinkRows = useMemo(() => dedupedLogs.filter(isReasoningRow), [dedupedLogs]);
   const thinkCount = thinkRows.length;
   const canFetchFullServerLogs = Boolean(projectId && unit && !fullUnitLogs && logs.length >= 380);
@@ -368,7 +398,9 @@ export function StageRunLog({
     <div className="card stage-run-log">
       <div className="stage-run-log-head">
         <strong>{running && <span className="lamp lamp-blue" />}阶段运行日志</strong>
-        <span className="stage-log-count mono">{visible.length} / {dedupedLogs.length}</span>
+        <span className="stage-log-count mono" title="当前筛选显示条数 / 已加载日志条数（不是总量）">
+          显示 {visible.length} 条 · 已加载 {dedupedLogs.length} 条
+        </span>
         <button
           type="button"
           className={`btn btn-sm stage-thought-toggle${thinkVisible ? " is-open" : ""}`}
@@ -444,7 +476,7 @@ export function StageRunLog({
         </div>
         {!atBottom && (
           <button type="button" className="stage-log-latest" onClick={scrollToBottom}>
-            ↓ 回到最新
+            <Icon name="arrow-down" size={12} /> 回到最新
           </button>
         )}
       </div>

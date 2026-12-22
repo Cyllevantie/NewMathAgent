@@ -88,6 +88,7 @@ def evaluate_cache_alerts(steps: Iterable[TelemetryStep]) -> list[CacheAlert]:
     alerts: list[CacheAlert] = []
 
     zero_streak_by_session: dict[str, int] = {}
+    reported_steps_by_session: dict[str, int] = {}
     one_token_streak: dict[str, tuple[int, int]] = {}
     warned_sessions: set[str] = set()
     last_reported_step_by_session: dict[str, TelemetryStep] = {}
@@ -111,6 +112,7 @@ def evaluate_cache_alerts(steps: Iterable[TelemetryStep]) -> list[CacheAlert]:
             pending_live_cut_baseline.pop(sid, None)
             last_reported_step_by_session.pop(sid, None)
             zero_streak_by_session.pop(sid, None)
+            reported_steps_by_session.pop(sid, None)
         if step.event_kind != "model_step":
             continue
 
@@ -120,6 +122,9 @@ def evaluate_cache_alerts(steps: Iterable[TelemetryStep]) -> list[CacheAlert]:
             last_reported_step_by_session.pop(sid, None)
             pending_live_cut_baseline.pop(sid, None)
             continue
+
+        reported_step_no = reported_steps_by_session.get(sid, 0) + 1
+        reported_steps_by_session[sid] = reported_step_no
 
         # Some relays report input - 1 for every request, including cold starts.
         # Retain the raw usage and cost estimate, but flag this unlikely pattern once per session.
@@ -141,12 +146,12 @@ def evaluate_cache_alerts(steps: Iterable[TelemetryStep]) -> list[CacheAlert]:
         if step.cache_status == "reported" and step.cache_read_tokens == 0 and step.input_tokens > 4096:
             streak = zero_streak_by_session.get(sid, 0) + 1
             zero_streak_by_session[sid] = streak
-            if streak == 2:
+            if streak >= 2 and reported_step_no > 2 and (streak == 2 or reported_step_no == 3):
                 alerts.append(
                     CacheAlert(
                         code="cache_not_effective",
                         severity="red",
-                        message="同会话连续两步以上缓存命中为 0，请检查中转站是否透传 cache_control 或提示词前缀是否漂移。",
+                        message="同会话连续两步以上缓存命中为 0（已排除冷启动前两步），请检查中转站是否透传 cache_control 或提示词前缀是否漂移。",
                         step_index=step.step_index,
                         session_id=step.session_id,
                         unit=step.unit,

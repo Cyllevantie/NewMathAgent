@@ -2,6 +2,7 @@
 
 import { fmtDur, statusInfo, totalDur } from "../lib/format";
 import { useStudio } from "../state/StudioContext";
+import { Icon } from "../components/common/Icon";
 
 const FILTERS = [
   { id: "all", label: "全部" },
@@ -74,7 +75,7 @@ export function PortfolioContent() {
                 <span className={`badge ${st.cls}`}>{w.isDemo ? `示例 · ${st.text}` : st.text}</span>
               </div>
               <div className="muted mono truncate" style={{ fontSize: 11 }}>
-                📁 {w.outputDir}
+                <Icon name="folder" size={12} /> {w.outputDir}
               </div>
               <div className="portfolio-card-actions">
                 <button
@@ -86,7 +87,7 @@ export function PortfolioContent() {
                     openFileLocation(w.outputDir, w.id);
                   }}
                 >
-                  📂 打开文件位置
+                  <Icon name="folder-open" size={12} /> 打开文件位置
                 </button>
                 <button
                   type="button"
@@ -98,9 +99,9 @@ export function PortfolioContent() {
                     askDeleteWork(w.id);
                   }}
                 >
-                  🗑
+                  <Icon name="trash" size={12} />
                 </button>
-                <span className="btn btn-soft btn-sm">进入工作区 →</span>
+                <span className="btnbtn-softbtn-sm">进入工作区 <Icon name="arrow-right" size={12} /> </span>
               </div>
             </div>
           );
@@ -119,7 +120,7 @@ export function PortfolioView() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 10 }}>
           <h1 style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: 24 }}>作品集</h1>
           <button type="button" className="btn btn-primary" onClick={() => setView("new-chat")}>
-            ＋ 新对话
+            <Icon name="plus" size={12} /> 新对话
           </button>
         </div>
 

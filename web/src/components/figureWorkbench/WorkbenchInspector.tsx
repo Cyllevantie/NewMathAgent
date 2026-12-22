@@ -6,6 +6,7 @@ import { useFigureStudio } from "../../state/FigureStudioContext";
 import type { HtmlDomElementInfo, SceneEdge, SceneGroup, SceneNode, WorkbenchItemState } from "../../types/figures";
 import type { WbSelection } from "./WorkbenchCanvas";
 import type { HtmlDomStylePatch } from "./WorkbenchHtmlLiveCanvas";
+import { Icon } from "../common/Icon";
 
 interface Props {
   collapsed: boolean;
@@ -170,7 +171,7 @@ export function WorkbenchInspector({
                     统一等宽代码体（JetBrains Mono）
                   </button>
                   <button type="button" className="btn btn-sm" onClick={() => onApplySmartOp("reset-transforms")}>
-                    ↺ 复位全图元素位移与缩放
+                    <Icon name="undo" size={12} /> 复位全图元素位移与缩放
                   </button>
                 </>
               ) : (
@@ -198,7 +199,7 @@ export function WorkbenchInspector({
                     })
                   }
                 >
-                  🗂 查看历史绘图
+                  <Icon name="archive" size={12} /> 查看历史绘图
                 </button>
               )}
             </div>
@@ -210,13 +211,13 @@ export function WorkbenchInspector({
                 <>
                   <div className="insp-head-card">
                     <strong style={{ fontSize: 13 }} className="truncate">
-                      📈 {htmlDomSelection.label || "数据系列"}
+                      <Icon name="trend" size={12} /> {htmlDomSelection.label || "数据系列"}
                     </strong>
                     <span className="badge badge-green">数值锁定</span>
                   </div>
                   <div className="insp-section">
                     <div className="muted" style={{ fontSize: 11.5, lineHeight: 1.55 }}>
-                      数值几何坐标严格受保护，可直接切换单系列语义槽位或自定义颜色，点击右上角「✓ 保存回写」即同步矢量 PDF 与 PNG。
+                      数值几何坐标严格受保护，可直接切换单系列语义槽位或自定义颜色，点击右上角「<Icon name="check" size={12} /> 保存回写」即同步矢量 PDF 与 PNG。
                     </div>
                     <div className="insp-title">
                       <span>绑定色板语义槽位</span>
@@ -261,7 +262,7 @@ export function WorkbenchInspector({
                       className="btn btn-xs"
                       onClick={() => onPatchHtmlDom?.(htmlDomSelection.eid, { hidden: !htmlDomSelection.hidden }, true)}
                     >
-                      {htmlDomSelection.hidden ? "👁 显示该系列" : "○ 临时隐藏该系列"}
+                      <><Icon name={htmlDomSelection.hidden ? "eye-off" : "eye"} size={12} /> {htmlDomSelection.hidden ? "显示该系列" : "临时隐藏该系列"}</>
                     </button>
                   </div>
                 </>
@@ -269,7 +270,7 @@ export function WorkbenchInspector({
               <>
                 <div className="insp-head-card">
                   <strong style={{ fontSize: 13 }} className="truncate">
-                    🎨 精绘矢量插画
+                    <Icon name="palette" size={12} /> 精绘矢量插画
                   </strong>
                   <span className="badge badge-brand">整块保护</span>
                 </div>
@@ -317,7 +318,7 @@ export function WorkbenchInspector({
                       style={{ flex: 1 }}
                       onClick={() => onResetHtmlDomTransform?.(htmlDomSelection.eid)}
                     >
-                      ↺ 复位位移缩放
+                      <Icon name="undo" size={12} /> 复位位移缩放
                     </button>
                     <button
                       type="button"
@@ -335,11 +336,11 @@ export function WorkbenchInspector({
                 <div className="insp-head-card">
                   <strong style={{ fontSize: 13 }} className="truncate">
                     {htmlDomSelection.kind === "card"
-                      ? "▢ 卡片方框"
+                      ? "卡片方框"
                       : htmlDomSelection.kind === "badge"
-                        ? "🏷️ 标签徽章"
+                        ? " 标签徽章"
                         : htmlDomSelection.kind === "formula"
-                          ? "∑ 数学公式"
+                          ? "数学公式"
                           : "T 文字块"}
                   </strong>
                   <button
@@ -347,7 +348,7 @@ export function WorkbenchInspector({
                     className="btn btn-xs btn-danger"
                     onClick={() => onDeleteHtmlDom?.(htmlDomSelection.eid)}
                   >
-                    🗑 删除
+                    <Icon name="trash" size={12} /> 删除
                   </button>
                 </div>
 
@@ -359,7 +360,7 @@ export function WorkbenchInspector({
                       className="btn btn-xs btn-ghost"
                       onClick={() => onResetHtmlDomTransform?.(htmlDomSelection.eid)}
                     >
-                      ↺ 复位
+                      <Icon name="undo" size={12} /> 复位
                     </button>
                   </div>
                   <div className="insp-grid-2">
@@ -574,7 +575,7 @@ export function WorkbenchInspector({
             <>
               <div className="insp-head-card">
                 <strong style={{ fontSize: 13 }} className="truncate">
-                  🎨 精绘矢量图（活 DOM 直编）
+                  <Icon name="palette" size={12} /> 精绘矢量图（活 DOM 直编）
                 </strong>
                 <span className="badge badge-brand">零失真</span>
               </div>
@@ -598,7 +599,7 @@ export function WorkbenchInspector({
           selAnn ? (
             <>
               <div className="insp-head-card">
-                <strong style={{ fontSize: 13 }}>🏷️ 矢量批注项</strong>
+                <strong style={{ fontSize: 13 }}><Icon name="tag" size={12} /> 矢量批注项</strong>
                 <button type="button" className="btn btn-xs btn-danger" onClick={onDeleteSelection}>
                   删除
                 </button>
@@ -740,7 +741,7 @@ export function WorkbenchInspector({
             <>
               <div className="insp-head-card">
                 <strong style={{ fontSize: 13 }} className="truncate">
-                  📊 科研数据图样式参数
+                  <Icon name="chart" size={12} /> 科研数据图样式参数
                 </strong>
                 <span className="badge badge-green">数据锁定</span>
               </div>
@@ -999,10 +1000,10 @@ export function WorkbenchInspector({
               <>
                 <div className="insp-head-card">
                   <strong style={{ fontSize: 13 }} className="truncate">
-                    ⬚ {selNode.label || "节点"}
+                    <Icon name="square" size={12} /> {selNode.label || "节点"}
                   </strong>
                   <button type="button" className="btn btn-xs btn-danger" title="删除此节点" onClick={onDeleteSelection}>
-                    🗑 删除
+                    <Icon name="trash" size={12} /> 删除
                   </button>
                 </div>
 
@@ -1264,7 +1265,7 @@ export function WorkbenchInspector({
         ) : selEdge ? (
           <>
             <div className="insp-head-card">
-              <strong style={{ fontSize: 13 }}>↗ 连接线属性</strong>
+              <strong style={{ fontSize: 13 }}><Icon name="line" size={12} /> 连接线属性</strong>
               <button type="button" className="btn btn-xs btn-danger" onClick={onDeleteSelection}>
                 删除
               </button>
@@ -1409,7 +1410,7 @@ export function WorkbenchInspector({
               <>
                 <div className="insp-head-card">
                   <strong style={{ fontSize: 13 }} className="truncate">
-                    ▢ {selGroup.label || "分区框"}
+                    <Icon name="square" size={12} /> {selGroup.label || "分区框"}
                   </strong>
                   <button type="button" className="btn btn-xs btn-danger" onClick={onDeleteSelection}>
                     删除
@@ -1504,7 +1505,7 @@ export function WorkbenchInspector({
           /* Scene Global Design Inspector (never empty) */
           <>
             <div className="insp-head-card">
-              <strong style={{ fontSize: 13 }}>▢ 画板与全局设计</strong>
+              <strong style={{ fontSize: 13 }}><Icon name="square" size={12} /> 画板与全局设计</strong>
               <span className="badge badge-gray">全图生效</span>
             </div>
             <div className="insp-section">

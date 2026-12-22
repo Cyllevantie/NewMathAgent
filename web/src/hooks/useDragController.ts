@@ -129,7 +129,7 @@ export function useDragController(): DragGhostState {
       document.body.classList.add("is-dragging-item");
       document.querySelector(`[data-aside-tab="${td.tabId}"]`)?.classList.add("tab-dragging");
       const pos = clampGhostPos(cx, cy, 60);
-      setGhost({ visible: true, tag: `⇄ ${td.label}`, x: pos.x, y: pos.y, item: null });
+      setGhost({ visible: true, tag: `${td.label}`, x: pos.x, y: pos.y, item: null });
     };
 
     const activateNav = (nd: NonNullable<typeof navDrag>, cx: number, cy: number) => {
@@ -137,7 +137,7 @@ export function useDragController(): DragGhostState {
       document.body.classList.add("is-dragging-item");
       document.querySelector(`[data-nav-drag="${nd.navId}"]`)?.classList.add("nav-dragging");
       const pos = clampGhostPos(cx, cy, 60);
-      setGhost({ visible: true, tag: `⇅ ${nd.label}`, x: pos.x, y: pos.y, item: null });
+      setGhost({ visible: true, tag: `${nd.label}`, x: pos.x, y: pos.y, item: null });
     };
 
     const activateMinTab = (md: NonNullable<typeof minTabDrag>, cx: number, cy: number) => {
@@ -145,7 +145,7 @@ export function useDragController(): DragGhostState {
       document.body.classList.add("is-dragging-item");
       document.querySelector(`.min-tab[data-restore-viewer="${CSS.escape(md.winId)}"]`)?.classList.add("min-dragging");
       const pos = clampGhostPos(cx, cy, 60);
-      setGhost({ visible: true, tag: `⇄ ${md.label.slice(0, 20)}`, x: pos.x, y: pos.y, item: null });
+      setGhost({ visible: true, tag: `${md.label.slice(0, 20)}`, x: pos.x, y: pos.y, item: null });
     };
 
     const onPointerDown = (e: PointerEvent) => {
@@ -283,10 +283,10 @@ export function useDragController(): DragGhostState {
 
         if (pulledOut && tabDrag.tearable) {
           tabDrag.mode = "detach";
-          setGhost((g) => ({ ...g, x: pos.x, y: pos.y, tag: `🪟 松手弹出浮窗：${tabDrag!.label}` }));
+          setGhost((g) => ({ ...g, x: pos.x, y: pos.y, tag: `松手弹出浮窗：${tabDrag!.label}` }));
         } else {
           tabDrag.mode = "reorder";
-          setGhost((g) => ({ ...g, x: pos.x, y: pos.y, tag: `⇄ ${tabDrag!.label}` }));
+          setGhost((g) => ({ ...g, x: pos.x, y: pos.y, tag: `${tabDrag!.label}` }));
           const under = document.elementFromPoint(e.clientX, e.clientY);
           const overTab = under?.closest("[data-aside-tab]") as HTMLElement | null;
           if (overTab) {
@@ -315,10 +315,10 @@ export function useDragController(): DragGhostState {
 
         if (pulledRight && navDrag.tearable) {
           navDrag.mode = "detach";
-          setGhost((g) => ({ ...g, x: pos.x, y: pos.y, tag: `🪟 松手弹出浮窗：${navDrag!.label}` }));
+          setGhost((g) => ({ ...g, x: pos.x, y: pos.y, tag: `松手弹出浮窗：${navDrag!.label}` }));
         } else {
           navDrag.mode = "reorder";
-          setGhost((g) => ({ ...g, x: pos.x, y: pos.y, tag: `⇅ ${navDrag!.label}` }));
+          setGhost((g) => ({ ...g, x: pos.x, y: pos.y, tag: `${navDrag!.label}` }));
           const under = document.elementFromPoint(e.clientX, e.clientY);
           const overNav = under?.closest("[data-nav-drag]") as HTMLElement | null;
           if (overNav) {

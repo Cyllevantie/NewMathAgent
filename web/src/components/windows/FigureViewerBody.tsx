@@ -6,6 +6,7 @@ import { useFigureStudio } from "../../state/FigureStudioContext";
 import { useStudio } from "../../state/StudioContext";
 import type { FigurePin, ViewerWindow } from "../../types/studio";
 import { DiagramSvg } from "../common/DiagramSvg";
+import { Icon } from "../common/Icon";
 
 interface LiveDragBox {
   left: number;
@@ -49,7 +50,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
   const regenKey = vw.projectId && vw.figId ? `${vw.projectId}:${vw.figId}` : "";
   const regenState = regenKey ? figStudio.regeneratingFigs[regenKey] : undefined;
   const isRegening = Boolean(regenState);
-  const regenLabel = regenState && regenState.elapsedSec > 0 ? `⏳ 生成中 ${regenState.elapsedSec}s` : "⏳ 生成中...";
+  const regenLabel = regenState && regenState.elapsedSec > 0 ? ` 生成中 ${regenState.elapsedSec}s` : " 生成中...";
   const isDemoWork = Boolean(vw.projectId && works.find((w) => w.id === vw.projectId)?.isDemo);
 
   useEffect(() => {
@@ -342,7 +343,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
     <div className="fig-viewer-root">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", flexShrink: 0 }}>
         <span className="mono muted truncate" style={{ fontSize: 11.5, minWidth: 0, flex: 1 }}>
-          📁 {vw.sourcePath || vw.sourceFile}
+          <Icon name="folder" size={12} /> {vw.sourcePath || vw.sourceFile}
         </span>
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
           {vw.figId && vw.projectId && (
@@ -356,7 +357,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
                   if (fig) void figStudio.openWorkFigureInWorkbench(vw.projectId!, fig, true, vw.artistId);
                 }}
               >
-                ✎ 在图工作台编辑
+                <Icon name="pencil" size={12} /> 在图工作台编辑
               </button>
               <button
                 type="button"
@@ -380,7 +381,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
             className="btn btn-xs"
             onClick={() => openFileLocation(vw.sourcePath || vw.sourceFile, vw.projectId)}
           >
-            📂 打开文件位置
+            <Icon name="folder-open" size={12} /> 打开文件位置
           </button>
           {vw.figId && vw.projectId && !isDemoWork && (
             <button
@@ -402,7 +403,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
                   .catch(() => {});
               }}
             >
-              {isRegening ? regenLabel : "🔄 重新生成"}
+              {isRegening ? regenLabel : " 重新生成"}
             </button>
           )}
         </div>
@@ -519,7 +520,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
                           deleteFigPin(vw.id, p.id);
                         }}
                       >
-                        ✕
+                        <Icon name="x" size={12} />
                       </button>
                     </div>
                     {dirs.map((d) => (
@@ -570,7 +571,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
                 />
               )}
               <div className="fig-pin-marker" style={{ left: `${dp.cx}%`, top: `${dp.cy}%` }}>
-                ✎
+                <Icon name="pencil" size={12} />
               </div>
               <div
                 className="fig-pin-popover"
@@ -579,7 +580,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
                 onPointerDown={(e) => e.stopPropagation()}
               >
                 <div className="fig-pin-pop-head">
-                  <span className="truncate">📍 {dp.regionLabel}</span>
+                  <span className="truncate"><Icon name="pin" size={12} /> {dp.regionLabel}</span>
                 </div>
                 <div className="fig-pin-pop-row">
                   <input
@@ -605,7 +606,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
                     title="取消"
                     onClick={() => setViewerDraftPin(vw.id, null)}
                   >
-                    ✕
+                    <Icon name="x" size={12} />
                   </button>
                   <button
                     type="button"
@@ -613,7 +614,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
                     title="确认并提交到输入栏"
                     onClick={handleConfirmDraft}
                   >
-                    ✓
+                    <Icon name="check" size={12} />
                   </button>
                 </div>
               </div>

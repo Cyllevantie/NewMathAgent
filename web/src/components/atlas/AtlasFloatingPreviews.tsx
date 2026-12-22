@@ -5,6 +5,7 @@ import { ChartSvgStage, FlowchartHtmlStage } from "./TemplateVectorStage";
 import { renderChartSvg } from "../../lib/figures/chartSvg";
 import { renderSceneToSvg } from "../../lib/figures/flowchartSvg";
 import { useFigureStudio } from "../../state/FigureStudioContext";
+import { Icon } from "../common/Icon";
 
 export function AtlasFloatingPreviews() {
   const fs = useFigureStudio();
@@ -118,7 +119,7 @@ export function AtlasFloatingPreviews() {
                     fs.closeFloatingPreview(win.id);
                   }}
                 >
-                  ✕
+                  <Icon name="x" size={12} />
                 </button>
               </div>
             </div>

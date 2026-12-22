@@ -18,7 +18,6 @@ from .core import (
     SUPPORT_DIR,
     ai_pdf_name,
     ai_pdf_required,
-    appendix_pdf_required,
     body_pdf_name,
     flat_destination,
     load_excludes,
@@ -246,10 +245,6 @@ def _manifest_issues(work: Path, out: Path, items: list[dict], include_ai: bool)
             except (OSError, RuntimeError, zipfile.BadZipFile):
                 issues.append(f"无法校验支持材料压缩包 {rel}")
 
-    if appendix_pdf_required(work) and "paper_appendix/main.pdf" not in {
-        item.get("source") or resolve_source(work, item["path"]) for item in items
-    }:
-        issues.append("本模板要求独立附录，提交清单缺少 paper_appendix/main.pdf")
     try:
         excludes = {x["path"] for x in load_excludes(work) if x["why"]}
         spec = work / "results/metric-spec.json"

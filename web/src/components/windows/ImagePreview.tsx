@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Icon } from "../common/Icon";
 
 export function ImagePreview({ url, name, download }: { url: string; name: string; download: string }) {
   const [src, setSrc] = useState("");
@@ -49,7 +50,7 @@ export function ImagePreview({ url, name, download }: { url: string; name: strin
       <button type="button" className="btn btn-sm" onClick={() => setZoom(0)}>适应窗口</button>
       <button type="button" className="btn btn-sm" aria-label="缩小图片" onClick={() => setZoom(v => Math.max(25, (v || 100) - 25))}>−</button>
       <span>{zoom ? zoom + "%" : "自动"}</span>
-      <button type="button" className="btn btn-sm" aria-label="放大图片" onClick={() => setZoom(v => Math.min(500, (v || 100) + 25))}>＋</button>
+      <button type="button" className="btnbtn-sm" aria-label="放大图片" onClick={() => setZoom(v => Math.min(500, (v || 100) + 25))}><Icon name="plus" size={12} /> </button>
     </div>
   </div>;
 }

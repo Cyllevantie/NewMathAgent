@@ -8,6 +8,7 @@ import { FiguresPanel } from "./FiguresPanel";
 import { FilesPanel } from "./FilesPanel";
 import { RevisionsPanel } from "./RevisionsPanel";
 import { StageDetailPanel } from "./StageDetailPanel";
+import { Icon } from "../common/Icon";
 
 function DetachedPlaceholder({ panelId }: { panelId: DetachablePanelId }) {
   const { focusDetachedPanel } = useStudio();
@@ -45,10 +46,10 @@ export function AsidePanel() {
   const jobRef = useRef<SpringJob | null>(null);
 
   const tabMeta: Record<AsideTabId, { id: AsideTabId; label: string; icon: string; tear: boolean }> = {
-    "stage-detail": { id: "stage-detail", label: "阶段详情", icon: "📋", tear: false },
-    figures: { id: "figures", label: `论文配图 (${activeWork.figures.length})`, icon: "🖼", tear: true },
-    files: { id: "files", label: `文件产出 (${activeWork.files.length})`, icon: "📂", tear: true },
-    revisions: { id: "revisions", label: `修改记录 (${activeWork.revisions.length})`, icon: "↺", tear: true },
+    "stage-detail": { id: "stage-detail", label: "阶段详情", icon: "", tear: false },
+    figures: { id: "figures", label: `论文配图 (${activeWork.figures.length})`, icon: "", tear: true },
+    files: { id: "files", label: `文件产出 (${activeWork.files.length})`, icon: "", tear: true },
+    revisions: { id: "revisions", label: `修改记录(${activeWork.revisions.length})`, icon: "", tear: true },
   };
   const tabs = asideTabOrder.map((id) => tabMeta[id]).filter(Boolean);
   const minimizedWindows = viewerWindows.filter((vw) => vw.minimized);
@@ -114,7 +115,7 @@ export function AsidePanel() {
     return (
       <section className="harness-aside is-collapsed" aria-label="已收起右侧面板">
         <button type="button" className="aside-rail-btn" title="展开右侧面板" onClick={toggleAsideCollapsed}>
-          ⇤
+          <Icon name="chevrons-left" size={12} />
         </button>
         <div style={{ width: 20, height: 1, background: "var(--border)", margin: "2px 0" }} />
         {tabs.map((t) => (
@@ -176,7 +177,7 @@ export function AsidePanel() {
           title="收起右侧面板"
           onClick={toggleAsideCollapsed}
         >
-          ⇥ 收起
+          <Icon name="chevrons-right" size={12} /> 收起
         </button>
       </div>
 
@@ -193,7 +194,7 @@ export function AsidePanel() {
                 restoreViewer(vw.id);
               }}
             >
-              <span style={{ flexShrink: 0 }}>{vw.kind === "figure" ? "🖼" : "📄"}</span>
+              <span style={{ flexShrink: 0 }}><Icon name={vw.kind === "figure" ? "image" : "file"} size={12} /></span>
               <span className="min-tab-name">{vw.title}</span>
               <button
                 type="button"
@@ -203,7 +204,7 @@ export function AsidePanel() {
                   closeViewer(vw.id);
                 }}
               >
-                ✕
+                <Icon name="x" size={12} />
               </button>
             </div>
           ))}
