@@ -18,6 +18,7 @@ import { renderSceneToSvg } from "../lib/figures/flowchartSvg";
 import { applyPaletteCssVars } from "../lib/figures/paletteEngine";
 import { useFigureStudio } from "../state/FigureStudioContext";
 import { useStudio } from "../state/StudioContext";
+import { Icon } from "../components/common/Icon";
 
 const FLOW_CATEGORIES = ["全部", "研究路线", "系统架构", "算法流程", "模型机理", "耦合决策", "评价验证"];
 const CHART_FAMILIES = ["全部", "折线趋势", "统计分布", "分类对比", "矩阵关系", "空间与3D场", "环形与网络", "物理机理"];
@@ -317,7 +318,7 @@ export function AtlasContent() {
                     dragMinRef.current = null;
                   }}
                 >
-                  <span>{w.kind === "flowchart" ? "◈" : "📊"}</span>
+                  <span>{w.kind === "flowchart" ? <Icon name="diamond" size={12} /> : null}</span>
                   <span className="truncate" style={{ maxWidth: 170 }}>
                     {w.title}
                   </span>
@@ -330,7 +331,7 @@ export function AtlasContent() {
                       fs.closeFloatingPreview(w.id);
                     }}
                   >
-                    ✕
+                    <Icon name="x" size={12} />
                   </button>
                 </div>
               ))}

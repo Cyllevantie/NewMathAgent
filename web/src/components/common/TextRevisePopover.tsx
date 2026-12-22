@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useStudio } from "../../state/StudioContext";
+import { Icon } from "./Icon";
 
 export function TextRevisePopover() {
   const { textReviseDraft, closeTextRevise, addComposerQuote, showToast } = useStudio();
@@ -65,7 +66,7 @@ export function TextRevisePopover() {
       style={{ left, top }}
     >
       <div className="text-revise-src truncate">
-        📄 {[textReviseDraft.sourceFile, textReviseDraft.loc].filter(Boolean).join(" · ")}
+        <Icon name="file" size={12} /> {[textReviseDraft.sourceFile, textReviseDraft.loc].filter(Boolean).join(" · ")}
       </div>
       {textReviseDraft.snippet && textReviseDraft.loc !== "全文" && (
         <div className="text-revise-snippet">{textReviseDraft.snippet}</div>
@@ -89,10 +90,10 @@ export function TextRevisePopover() {
           }}
         />
         <button type="button" className="fig-pin-btn cancel" title="取消" onClick={closeTextRevise}>
-          ✕
+          <Icon name="x" size={12} />
         </button>
         <button type="button" className="fig-pin-btn ok" title="确认并提交到输入栏" onClick={submit}>
-          ✓
+          <Icon name="check" size={12} />
         </button>
       </div>
     </div>

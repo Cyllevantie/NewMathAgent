@@ -215,10 +215,14 @@
   cursor: pointer;
   white-space: nowrap;
   min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 .foot-btn-compact {
   flex: 1 1 0;
-  padding: 6px 6px;
+  padding: 6px 3px;
+  font-size: 11.5px;
+  gap: 3px;
 }
 .foot-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
 .foot-btn.active { border-color: var(--brand-border); background: var(--brand-soft); color: var(--brand); }
@@ -237,6 +241,16 @@
   background: var(--green, #16a34a);
   flex-shrink: 0;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--green, #16a34a) 22%, transparent);
+}
+.update-toggle-btn .update-dot,
+.rail-btn .update-dot {
+  position: absolute;
+  right: 3px;
+  top: 2px;
+  transform: none;
+  width: 4px;
+  height: 4px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--green, #16a34a) 30%, transparent);
 }
 @keyframes spin360 {
   from { transform: rotate(0deg); }
@@ -348,7 +362,30 @@
   color: var(--brand);
   font-weight: 600;
 }
-.stage-pill.focused { box-shadow: 0 0 0 2px var(--brand-border); }
+.stage-pill.focused {
+  box-shadow: none;
+  outline: 1.5px dashed var(--brand-border);
+  outline-offset: 1px;
+}
+.stage-state-tag {
+  font-size: 9.5px;
+  line-height: 1.5;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: var(--yellow-soft);
+  color: var(--yellow);
+  font-weight: 600;
+  margin-left: 2px;
+}
+.stage-interrupt-hint {
+  font-size: 10.5px;
+  color: var(--yellow);
+  margin-left: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 360px;
+}
 .stage-check-svg {
   width: 13px;
   height: 13px;
@@ -1384,6 +1421,41 @@
   align-self: flex-start; flex: none; width: 36px; height: 36px; margin: 7px 2px;
   background: var(--bg-surface); border: 1px solid var(--border); border-radius: 8px; color: var(--text-secondary); cursor: pointer;
 }
+.sidebar-rail {
+  width: 52px;
+  min-width: 52px;
+  max-width: 52px;
+  align-items: center;
+  padding: 8px 0 6px;
+  gap: 4px;
+  border-right: 1px solid var(--border);
+  background-color: var(--bg-sidebar);
+}
+.rail-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  flex: none;
+}
+.rail-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+.rail-btn.active { background: var(--brand-soft); border-color: var(--brand-border); color: var(--brand); }
+.rail-btn.has-update { background: var(--brand-soft); border-color: var(--brand-border); color: var(--brand); padding-right: 0; }
+.rail-btn.has-update .update-dot { right: 3px; top: 5px; transform: none; }
+.rail-nav, .rail-foot { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
+.rail-recent { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 2px 0; }
+.rail-recent .rail-work { width: 30px; height: 26px; }
+.rail-sep { width: 24px; height: 1px; background: var(--border); flex: none; }
+.rail-foot { margin-top: auto; padding-top: 6px; border-top: 1px solid var(--border); width: 100%; align-items: center; }
+.rail-expand { color: var(--text-secondary); }
 .stage-interruption { color: var(--text-secondary); font-size: 12.5px; overflow-wrap: anywhere; }
 .stage-detail-log-box, .step-log-scroll { overflow-anchor: none; overscroll-behavior: contain; }
 @container (max-width: 470px) {
@@ -1808,3 +1880,26 @@
   font-size: 11.5px;
   color: var(--text-primary);
 }
+
+/* Quick close-all control when several preview windows are stacked. */
+.close-all-previews {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 9999;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+.close-all-previews:hover { color: var(--text-primary); border-color: var(--brand); }

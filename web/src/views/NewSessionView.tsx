@@ -11,6 +11,7 @@ import { DEFAULT_CONTESTS } from "../data/constants";
 import { fmtBytes } from "../lib/format";
 import { useStudio } from "../state/StudioContext";
 import type { ConfirmMode, ModelSettings } from "../types/studio";
+import { Icon } from "../components/common/Icon";
 
 export function NewSessionView() {
   const {
@@ -279,7 +280,7 @@ export function NewSessionView() {
                   }}
                 >
                   <span className="mono">
-                    📄 {f.name}
+                    <Icon name="file" size={12} /> {f.name}
                     {draftUploads.length === 1 && f.name.toLowerCase().endsWith(".zip") && (
                       <span className="badge badge-brand" style={{ marginLeft: 8, fontSize: 10.5 }}>
                         ZIP 自动导入

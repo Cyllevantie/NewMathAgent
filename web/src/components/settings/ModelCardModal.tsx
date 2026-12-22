@@ -6,6 +6,7 @@ import { API_TYPE_OPTIONS, IMAGE_GEN_API_TYPE_OPTIONS } from "../../data/constan
 import type { CardApiType, CardKind, ContextWindowPreset, ModelCardItem } from "../../types/studio";
 import { ModelComboBox } from "../common/ModelComboBox";
 import { StyledSelect } from "../common/StyledSelect";
+import { Icon } from "../common/Icon";
 
 interface ModelCardModalProps {
   open: boolean;
@@ -140,7 +141,7 @@ export function ModelCardModal({
       const ms = Math.max(15, Math.round(performance.now() - t0));
       if (res.ok) {
         const dim = res.width && res.height ? `${res.width}×${res.height}px · ` : "";
-        setStatusMsg({ tone: "ok", text: `✓ 连通正常（${dim}${ms}ms）` });
+        setStatusMsg({ tone: "ok", text: ` 连通正常（${dim}${ms}ms）` });
       } else {
         setStatusMsg({ tone: "err", text: res.error || "连通测试失败，请检查模型名、协议与 API Key" });
       }
@@ -213,7 +214,7 @@ export function ModelCardModal({
             </div>
           </div>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="关闭">
-            ✕
+            <Icon name="x" size={12} />
           </button>
         </div>
 
@@ -317,7 +318,7 @@ export function ModelCardModal({
                     className={`btn btn-xs${copyKeyFromCardId === mc.id ? " btn-primary" : " btn-soft"}`}
                     onClick={() => setCopyKeyFromCardId((cur) => (cur === mc.id ? "" : mc.id))}
                   >
-                    {copyKeyFromCardId === mc.id ? "✓ " : ""}复用「{mc.name}」({mc.apiKeyMasked})
+                    {copyKeyFromCardId === mc.id ? <Icon name="check" size={12} /> : null}复用「{mc.name}」({mc.apiKeyMasked})
                   </button>
                 ))}
               </div>

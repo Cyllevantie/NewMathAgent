@@ -121,6 +121,10 @@ class UpstreamGuard:
                     if all(current.get(key) == value for key, value in snapshot.fragments[rel].items()):
                         continue
                 if _sha256_bytes(curr) != expected_sha:
+                    if rel == "reports/LITERATURE_LEDGER.json":
+                        from core.workspace.citation_versions import is_verified_append
+                        if is_verified_append(self.ws, expected_sha, curr):
+                            continue
                     target.write_bytes(original_bytes)
                     restored.append(f"work/{rel}")
                     violations.append(f"Protected upstream file tampered and restored: work/{rel}")

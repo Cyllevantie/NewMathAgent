@@ -4,6 +4,7 @@ import { findAtlasTemplate } from "../../data/atlasCatalog";
 import { useStudio } from "../../state/StudioContext";
 import type { RevisionItem } from "../../types/studio";
 import { DiagramSvg } from "../common/DiagramSvg";
+import { Icon } from "../common/Icon";
 
 function RevisionDiff({ r }: { r: RevisionItem }) {
   const { atlasTemplates } = useStudio();
@@ -103,7 +104,7 @@ export function RevisionsPanel() {
                       </span>
                       {r.undone && <span className="badge badge-gray">已撤销</span>}
                       <span className="muted" style={{ fontSize: 11 }}>
-                        {isOpen ? "▾ 收起对比" : "▸ 查看对比"}
+                        {isOpen ? <><Icon name="chevron-down" size={11} /> 收起对比</> : <><Icon name="chevron-right" size={11} /> 查看对比</>}
                       </span>
                     </div>
                     <div style={{ fontSize: 13, color: "var(--text-primary)" }}>{r.summary}</div>

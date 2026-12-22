@@ -138,7 +138,7 @@ def test_incomplete_submission_is_rejected_before_swap(ws):
         checks.require_compliant(ws.work_dir,candidate)
     with pytest.raises(checks.CandidateRejected) as err:
         core.package(ws.work_dir,validate_candidate=validate)
-    for what in ["附录","solve.py","result4-2.xlsx"]:
+    for what in ["solve.py","result4-2.xlsx"]:
         assert what in str(err.value)
     assert old.read_bytes()==b"preserve"
 
@@ -232,7 +232,7 @@ def test_completed_checkpoint_includes_terminal_evidence(ws,workflow,change):
     assert engine.run_unit("U5").status=="passed"
     assert engine.run_unit("U5").status=="skipped"
     if change in ("policy","appendix"):
-        path=ws.work_dir/("config/publication.json" if change=="policy" else "paper_appendix/main.tex")
+        path=ws.work_dir/("config/publication.json" if change=="policy" else "paper/sections/A1_appendix.tex")
         path.parent.mkdir(parents=True,exist_ok=True)
         path.write_text("changed")
     else:

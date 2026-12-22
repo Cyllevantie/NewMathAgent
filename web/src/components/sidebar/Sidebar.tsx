@@ -7,6 +7,7 @@ import { makeSpring, runSpringJob, stopSpringJob, type SpringJob } from "../../l
 import { useFigureStudio } from "../../state/FigureStudioContext";
 import { useStudio } from "../../state/StudioContext";
 import type { NavItemId } from "../../types/studio";
+import { Icon, type IconName } from "../common/Icon";
 import { ThemePopover } from "./ThemePopover";
 import { UpdatePopover } from "./UpdatePopover";
 
@@ -42,24 +43,24 @@ export function Sidebar({ collapse }: { collapse: () => void }) {
 
   const activeTheme = THEMES.find((t) => t.id === theme) || THEMES[0];
 
-  const navMeta: Record<NavItemId, { id: NavItemId; icon: string; label: string; tear: boolean; badge?: string }> = {
-    "new-chat": { id: "new-chat", icon: "＋", label: "新对话", tear: false },
-    portfolio: { id: "portfolio", icon: "◫", label: "作品集", tear: true, badge: String(works.length) },
+  const navMeta: Record<NavItemId, { id: NavItemId; icon: IconName; label: string; tear: boolean; badge?: string }> = {
+    "new-chat": { id: "new-chat", icon: "plus", label: "新对话", tear: false },
+    portfolio: { id: "portfolio", icon: "archive", label: "作品集", tear: true, badge: String(works.length) },
     atlas: {
       id: "atlas",
-      icon: "❖",
+      icon: "diamond",
       label: "图集",
       tear: true,
       badge: String(figStudio.flowcharts.length + figStudio.charts.length || atlasTemplates.length),
     },
     "figure-workbench": {
       id: "figure-workbench",
-      icon: "✎",
+      icon: "pencil",
       label: "图工作台",
       tear: true,
       badge: figStudio.wbItems.length > 0 ? String(figStudio.wbItems.length) : undefined,
     },
-    about: { id: "about", icon: "ⓘ", label: "关于", tear: false },
+    about: { id: "about", icon: "info", label: "关于", tear: false },
   };
 
   useLayoutEffect(() => {
@@ -127,7 +128,7 @@ export function Sidebar({ collapse }: { collapse: () => void }) {
           <div className="brand-sub">数模研究协作台</div>
         </div>
         <button type="button" className="btn icon-btn-xs" style={{ marginLeft: "auto" }}
-          onClick={collapse} aria-label="收起侧边栏" title="收起侧边栏">«</button>
+          onClick={collapse} aria-label="收起侧边栏" title="收起侧边栏"><Icon name="chevrons-left" size={14} /></button>
       </div>
 
       <nav className="nav-group" ref={navGroupRef}>
@@ -153,7 +154,7 @@ export function Sidebar({ collapse }: { collapse: () => void }) {
                 setView(item.id);
               }}
             >
-              <span>{item.icon}</span>
+              <Icon name={item.icon} size={14} />
               <span>{item.label}</span>
               {item.badge && <span className="nav-badge">{item.badge}</span>}
             </button>
@@ -200,7 +201,7 @@ export function Sidebar({ collapse }: { collapse: () => void }) {
               else openSettings();
             }}
           >
-            <span>⚙</span>
+            <Icon name="settings" size={13} />
             <span>设置</span>
           </button>
           <button
@@ -230,8 +231,8 @@ export function Sidebar({ collapse }: { collapse: () => void }) {
               setUpdatePopOpen((v) => !v);
             }}
           >
-            <span className={updateChecking ? "update-spin" : ""}>↻</span>
-            <span>{updateStatus?.has_update ? "有更新" : "更新"}</span>
+            <span className={updateChecking ? "update-spin" : ""}><Icon name="refresh" size={13} /></span>
+            <span>更新</span>
             {updateStatus?.has_update && <span className="update-dot" aria-hidden="true" />}
           </button>
         </div>
@@ -243,6 +244,116 @@ export function Sidebar({ collapse }: { collapse: () => void }) {
       {updatePopOpen && (
         <UpdatePopover anchorEl={updateBtnRef.current} onClose={() => setUpdatePopOpen(false)} />
       )}
+    </aside>
+  );
+}
+
+/** Compact icon rail shown while the sidebar is collapsed; keeps nav, recent works, and footer actions reachable. */
+export function SidebarRail({ expand }: { expand: () => void }) {
+  const {
+    view,
+    setView,
+    navOrder,
+    works,
+    activeWorkId,
+    selectWork,
+    settingsOpen,
+    openSettings,
+    closeSettings,
+    theme,
+    updateStatus,
+    updateChecking,
+  } = useStudio();
+  const [themePopOpen, setThemePopOpen] = useState(false);
+  const [updatePopOpen, setUpdatePopOpen] = useState(false);
+  const themeBtnRef = useRef<HTMLButtonElement>(null);
+  const updateBtnRef = useRef<HTMLButtonElement>(null);
+  const activeTheme = THEMES.find((t) => t.id === theme) || THEMES[0];
+  const navMeta: Record<NavItemId, { id: NavItemId; icon: IconName; label: string }> = {
+    "new-chat": { id: "new-chat", icon: "plus", label: "新对话" },
+    portfolio: { id: "portfolio", icon: "archive", label: `作品集 (${works.length})` },
+    atlas: { id: "atlas", icon: "diamond", label: "图集" },
+    "figure-workbench": { id: "figure-workbench", icon: "pencil", label: "图工作台" },
+    about: { id: "about", icon: "info", label: "关于" },
+  };
+  return (
+    <aside className="sidebar sidebar-rail" aria-label="主导航（已收起）">
+      <button type="button" className="rail-btn rail-expand" onClick={expand} aria-label="展开侧边栏" title="展开侧边栏">
+        <Icon name="chevrons-right" size={16} />
+      </button>
+      <nav className="rail-nav">
+        {navOrder.map((id) => {
+          const item = navMeta[id];
+          if (!item) return null;
+          return (
+            <button
+              key={id}
+              type="button"
+              className={`rail-btn${view === id ? " active" : ""}`}
+              title={item.label}
+              aria-label={item.label}
+              onClick={() => setView(id)}
+            >
+              <Icon name={item.icon} size={16} />
+            </button>
+          );
+        })}
+      </nav>
+      <div className="rail-sep" />
+      <div className="rail-recent" aria-label="最近作品">
+        {works.slice(0, 12).map((w) => (
+          <button
+            key={w.id}
+            type="button"
+            className={`rail-btn rail-work${view === "workbench" && w.id === activeWorkId ? " active" : ""}`}
+            title={w.name}
+            aria-label={w.name}
+            onClick={() => selectWork(w.id)}
+          >
+            <span className={`lamp ${statusInfo(w.status).lamp}`} />
+          </button>
+        ))}
+      </div>
+      <div className="rail-foot">
+        <button
+          type="button"
+          className={`rail-btn${settingsOpen ? " active" : ""}`}
+          title="设置"
+          aria-label="设置"
+          onClick={() => (settingsOpen ? closeSettings() : openSettings())}
+        >
+          <Icon name="settings" size={16} />
+        </button>
+        <button
+          ref={themeBtnRef}
+          type="button"
+          className={`rail-btn${themePopOpen ? " active" : ""}`}
+          title={`切换主题：${activeTheme.label}`}
+          aria-label="切换主题"
+          onClick={() => {
+            setUpdatePopOpen(false);
+            setThemePopOpen((v) => !v);
+          }}
+        >
+          <span className="theme-dot" style={{ background: activeTheme.dot }} />
+        </button>
+        <button
+          ref={updateBtnRef}
+          type="button"
+          className={`rail-btn${updatePopOpen ? " active" : ""}${updateStatus?.has_update ? " has-update" : ""}`}
+          title={updateStatus?.has_update ? `有更新（${updateStatus.behind_count || 1} 个提交）` : "检查更新"}
+          aria-label="检查更新"
+          onClick={() => {
+            setThemePopOpen(false);
+            setUpdatePopOpen((v) => !v);
+          }}
+        >
+          <span className={updateChecking ? "update-spin" : ""}><Icon name="refresh" size={16} /></span>
+          {updateStatus?.has_update && <span className="update-dot" aria-hidden="true" />}
+        </button>
+      </div>
+      {themePopOpen && <ThemePopover anchorEl={themeBtnRef.current} onClose={() => setThemePopOpen(false)} />}
+      {updatePopOpen && <UpdatePopover anchorEl={updateBtnRef.current} onClose={() => setUpdatePopOpen(false)} />}
     </aside>
   );
 }

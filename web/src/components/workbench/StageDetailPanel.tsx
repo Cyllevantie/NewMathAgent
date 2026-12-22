@@ -5,6 +5,7 @@ import { StageRunLog } from "./RunLog";
 import { EFFORT_LEVELS, GATE_ROLES, STAGES } from "../../data/constants";
 import { fmtDur, fullPathOf } from "../../lib/format";
 import { useStudio } from "../../state/StudioContext";
+import { Icon } from "../common/Icon";
 const MarkdownPreview = lazy(() => import("../windows/MarkdownPreview").then(m => ({ default: m.MarkdownPreview })));
 
 export function StageDetailPanel() {
@@ -55,7 +56,7 @@ export function StageDetailPanel() {
                 ? `返修第 ${repairRounds} 轮${checkpoint?.repairIssueCount ? ` · ${checkpoint.repairIssueCount} 项` : ""}`
                 : labels[state] || state}
             </span>
-            <span className="badge badge-gray mono">⏱ {fmtDur(activeWork.stageDurations[stg])}</span>
+            <span className="badge badge-gray mono"><Icon name="timer" size={12} /> {fmtDur(activeWork.stageDurations[stg])}</span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
             <button
@@ -73,10 +74,10 @@ export function StageDetailPanel() {
                 })
               }
             >
-              ↻ 从本阶段重跑
+              <Icon name="refresh" size={12} /> 从本阶段重跑
             </button>
             <button type="button" className="btn btn-sm" onClick={openSettings}>
-              ⚙ 调整模型与复杂度
+              <Icon name="settings" size={12} /> 调整模型与复杂度
             </button>
           </div>
         </div>
@@ -176,7 +177,7 @@ export function StageDetailPanel() {
                 title="打开文件位置"
                 onClick={() => openFileLocation(activeWork.isDemo ? fullPathOf(activeWork, sourceFile) : sourceFile)}
               >
-                📂
+                <Icon name="folder-open" size={12} />
               </button>
             </div>
           </div>

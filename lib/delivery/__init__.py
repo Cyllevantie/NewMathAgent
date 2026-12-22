@@ -4,7 +4,6 @@ from .checks import CandidateRejected, check, precheck_groups, report, require_c
 from .core import (
     AI_STATEMENT_DIR,
     AI_TOOLS_PDF,
-    APPENDIX_PDF,
     BODY_PDF,
     DELIVERABLES_DIR,
     OTHER_DIR,
@@ -13,7 +12,6 @@ from .core import (
     SUPPORT_DIR,
     ai_pdf_name,
     ai_pdf_required,
-    appendix_pdf_required,
     body_pdf_name,
     build_plan,
     load_excludes,
@@ -31,7 +29,6 @@ from .core import (
 __all__ = [
     "AI_STATEMENT_DIR",
     "AI_TOOLS_PDF",
-    "APPENDIX_PDF",
     "BODY_PDF",
     "CandidateRejected",
     "DELIVERABLES_DIR",
@@ -41,7 +38,6 @@ __all__ = [
     "SUPPORT_DIR",
     "ai_pdf_name",
     "ai_pdf_required",
-    "appendix_pdf_required",
     "body_pdf_name",
     "build_plan",
     "check",

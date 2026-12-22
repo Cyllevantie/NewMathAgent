@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import base64
 import mimetypes
+import os
 import re
+import shutil
+import subprocess
 import threading
 import time
 import uuid
@@ -59,6 +62,61 @@ _ARTIST_RE = re.compile(r"^(?:artist_[1-4]|v\d+|wb_\d+)$")
 _ASSET_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}\.png$")
 _REGEN_JOBS_LOCK = threading.Lock()
 _REGEN_JOBS: dict[str, dict[str, Any]] = {}
+
+
+def _sync_regenerated_figure_to_paper(ws: Any, fig_id: str) -> tuple[bool, str]:
+    """Copy a regenerated figure into the paper project and try to rebuild the final PDF.
+
+    Regeneration updates ``work/figures`` and the figure registry; without this
+    step the compiled ``work/paper/main.pdf`` and ``产物/论文`` PDFs keep the old
+    image. Returns (changed_source, human-readable status note).
+    """
+    src_pdf = Path(ws.figures_dir) / f"{fig_id}.pdf"
+    paper_dir = Path(ws.paper_dir)
+    paper_fig_dir = paper_dir / "figures"
+    if not src_pdf.is_file():
+        return False, "未找到新图 PDF，论文源图未同步。"
+    if not paper_fig_dir.is_dir():
+        return False, "论文缺少 figures/ 目录，未同步新图。"
+    if Path(ws.run_lock_file).exists():
+        return False, "工作区运行中，暂未同步论文源图；阶段结束后请重试。"
+    copied = False
+    for ext in (".pdf", ".png"):
+        src = Path(ws.figures_dir) / f"{fig_id}{ext}"
+        dst = paper_fig_dir / f"{fig_id}{ext}"
+        if src.is_file() and (dst.exists() or ext == ".pdf"):
+            shutil.copy2(src, dst)
+            copied = True
+    if not copied:
+        return False, "未找到可同步的图片文件。"
+    xelatex = shutil.which("xelatex")
+    main_tex = paper_dir / "main.tex"
+    if not xelatex or not main_tex.is_file():
+        return True, "论文源图已更新，但缺少 xelatex/main.tex，成品 PDF 尚未重编译。"
+    env = dict(os.environ)
+    env.update({"openin_any": "p", "openout_any": "p", "shell_escape": "f"})
+    try:
+        for _ in range(2):
+            proc = subprocess.run(
+                [xelatex, "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error", "main.tex"],
+                cwd=str(paper_dir), env=env, capture_output=True, text=True, timeout=120,
+            )
+            if proc.returncode != 0:
+                return True, "论文源图已更新，但重新编译失败；请重跑 U5 排版校验，成品 PDF 尚未更新。"
+    except Exception as exc:
+        return True, f"论文源图已更新，但重编译异常：{exc}"
+    main_pdf = paper_dir / "main.pdf"
+    if main_pdf.is_file():
+        deliver = Path(ws.deliverable_paper_dir) if getattr(ws, "deliverable_paper_dir", None) else None
+        if deliver is not None and deliver.is_dir():
+            try:
+                from lib.delivery.core import body_pdf_name
+                body_target = deliver / body_pdf_name(ws.work_dir)
+            except Exception:
+                body_target = deliver / "正文.pdf"
+            if body_target.is_file():
+                shutil.copy2(main_pdf, body_target)
+    return True, "已同步论文源图并重新编译 paper/main.pdf（成品 PDF 已刷新）。"
 
 
 class ColorPrefsPayload(BaseModel):
@@ -644,6 +702,13 @@ async def post_workspace_figure_regenerate(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     if not res.get("ok"):
         raise HTTPException(status_code=422, detail=res.get("error") or "重新生成图件失败。")
+    try:
+        paper_synced, paper_note = _sync_regenerated_figure_to_paper(ws, fig_id)
+        res["paper_synced"] = paper_synced
+        res["paper_sync_note"] = paper_note
+    except Exception as exc:
+        res["paper_synced"] = False
+        res["paper_sync_note"] = f"论文源图同步失败：{exc}"
     return {**res, **list_figure_candidates(ws, project_id, fig_id)}
 
 
@@ -803,6 +868,13 @@ def post_workspace_figure_regenerate_start(
                         pass
                 hub.publish(project_id, "figure_regenerated", {"fig_id": fig_id, "job_id": job_id, "ok": False, "error": err_txt})
                 return
+            paper_synced, paper_note = (False, "")
+            try:
+                paper_synced, paper_note = _sync_regenerated_figure_to_paper(ws, fig_id)
+            except Exception as exc:
+                paper_note = f"论文源图同步失败：{exc}"
+            res["paper_synced"] = paper_synced
+            res["paper_sync_note"] = paper_note
             merged = {**res, **list_figure_candidates(ws, project_id, fig_id)}
             with _REGEN_JOBS_LOCK:
                 job_rec["status"] = "done"
@@ -813,8 +885,9 @@ def post_workspace_figure_regenerate_start(
             model_id = str(ver_obj.get("model_id") or "")
             total_vers = len(merged.get("candidates") or [])
             reply_txt = (
-                f"已完成「{display_title}」重新生成，新增 **{ver_title}** 并已自动切换为当前论文配图"
+                f"已完成「{display_title}」重新生成，新增 **{ver_title}** 并已切换为当前图库选中版本"
                 f"（共保留 {total_vers} 个历史版本，可在「历史绘图」中随时切换对比，原论文排版尺寸保持不变）。"
+                + (paper_note or "论文成品 PDF 尚未重编译；如需同步请重跑 U5 排版或重新编译。")
             )
             if body.record_assistant_chat:
                 try:

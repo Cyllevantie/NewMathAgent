@@ -7,6 +7,7 @@ import {
 import { useStudio } from "../../state/StudioContext";
 import type { ViewerWindow } from "../../types/studio";
 import { ImagePreview } from "./ImagePreview";
+import { Icon } from "../common/Icon";
 
 const MarkdownPreview = lazy(() => import("./MarkdownPreview").then(m => ({ default: m.MarkdownPreview })));
 const PdfPreview = lazy(() => import("./PdfPreview"));
@@ -140,8 +141,8 @@ export function FileViewerBody({ vw }: { vw: ViewerWindow }) {
       }}>让 Agent 修改此文件</button>}
     </div>
     {archive && <div className="file-archive-toolbar">
-      {entry ? <button className="btn btn-sm" onClick={() => setEntry("")}>← 返回压缩包目录</button> :
-        prefix ? <button className="btn btn-sm" onClick={() => setPrefix(listing?.parent || "")}>← 上级目录</button> :
+      {entry ? <button className="btnbtn-sm" onClick={() => setEntry("")}><Icon name="arrow-left" size={12} /> 返回压缩包目录</button> :
+        prefix ? <button className="btnbtn-sm" onClick={() => setPrefix(listing?.parent || "")}><Icon name="arrow-left" size={12} /> 上级目录</button> :
           <span className="badge badge-brand">根目录</span>}
       <span className="mono muted truncate" title={entry || prefix}>{entry || prefix || "/"}</span>
       {imageIndex >= 0 && images.length > 1 && <div className="preview-controls">
@@ -158,7 +159,7 @@ export function FileViewerBody({ vw }: { vw: ViewerWindow }) {
           {!listing.entries.length && <div className="file-viewer-hint">目录为空。</div>}
           {listing.entries.map(item => <button type="button" className="file-archive-row" key={item.path}
             onClick={() => item.is_dir ? setPrefix(item.path) : setEntry(item.path)}>
-            <span className="file-archive-icon">{item.is_dir ? "📁" : kindOf(item.path) === "image" ? "🖼" : "📄"}</span>
+            <span className="file-archive-icon"><Icon name={item.is_dir ? "folder" : kindOf(item.path) === "image" ? "image" : "file"} size={13} /></span>
             <span className="mono truncate">{item.name}</span>
             <span className="muted mono">{item.is_dir ? "›" : formatBytes(item.size_bytes)}</span>
           </button>)}

@@ -376,7 +376,7 @@ def _fix_anchor_paths(root, anchors, *, verify=True):
 
 def _fix_paper_anchors_match(root, anchors, original):
     root = Path(root).resolve()
-    paper_dirs = {"paper", "paper_appendix"}
+    paper_dirs = {"paper"}
     current = {path for path in _fix_anchor_paths(root, anchors) if path.parts[0] in paper_dirs}
     # 原判有论文锚点时，返修必须复核那个文件；另一节确有原文也不能代为证伪。
     basis = {path for anchor in original.get("basis") or []

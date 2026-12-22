@@ -129,7 +129,7 @@ def _text_issues(label: str, text: str) -> list[str]:
 
 def _paper_files(root: Path) -> list[Path]:
     files = []
-    for project in ("paper", "paper_appendix"):
+    for project in ("paper",):
         base = root / project
         for sub in ("sections", "blocks"):
             d = base / sub
@@ -140,7 +140,7 @@ def _paper_files(root: Path) -> list[Path]:
 
 def _figure_pdf(root: Path, stem: str) -> Path | None:
     name = stem if stem.lower().endswith(".pdf") else stem + ".pdf"
-    for base in (root / "paper" / "figures", root / "paper_appendix" / "figures", root / "figures"):
+    for base in (root / "paper" / "figures", root / "figures"):
         p = base / name
         if p.is_file():
             return p

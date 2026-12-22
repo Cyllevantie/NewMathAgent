@@ -164,12 +164,13 @@ def unit_files(ws: WorkspacePaths, unit: str) -> list[Path]:
 
 
 def upstream_paths(ws: WorkspacePaths, unit: str) -> list[str]:
-    """Protect every upstream artifact except the literature ledger shared with writing."""
+    """Protect every upstream artifact; verified U5 citation appends are allowed by the guard."""
     return [
         path.relative_to(ws.work_dir).as_posix()
         for previous in UNIT_ORDER[:UNIT_ORDER.index(unit)]
         for path in unit_files(ws, previous)
-        if not (unit == "U5" and path == ws.literature_ledger_json)
+        # An absent shared ledger is not an upstream artifact; U5 may create it via a verified append.
+        if not (unit == "U5" and path == ws.literature_ledger_json and not path.is_file())
     ]
 
 
@@ -194,7 +195,7 @@ def output_hash(ws: WorkspacePaths, unit: str) -> str:
                                   ws.deliverable_support_dir, ws.deliverable_other_dir]))
         # These are terminal evidence, not inputs to the writing or upstream stages.
         files.extend(files_under([
-            ws.work_dir / "paper_appendix", ws.work_dir / "config", ws.work_dir / "submission",
+            ws.work_dir / "config", ws.work_dir / "submission",
             ws.work_dir / "运行说明.md", ws.work_dir / "_tmp/format_before/LAYOUT_BASELINE.json",
             ws.verdicts_dir / "u5_gate3_wave1.verdict.json", ws.verdicts_dir / "u5_gate3_wave2.verdict.json",
             ws.verdicts_dir / "u5_formula_receipt.json",

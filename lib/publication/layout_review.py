@@ -12,7 +12,7 @@ from lib.visualization.evidence import load as load_figure_manifest, sha, write_
 
 BASELINE_REL = "_tmp/format_before/LAYOUT_BASELINE.json"
 REPORT_REL = "reports/FORMAT_CONTENT_DIFF.json"
-_PROJECTS = ("paper", "paper_appendix")
+_PROJECTS = ("paper",)
 _SOURCE_EXT = {".tex", ".sty", ".cls", ".bib"}
 _ASSET_EXT = {".pdf", ".png", ".jpg", ".jpeg", ".eps", ".svg", ".tif", ".tiff", ".bmp"}
 _MACROS = {

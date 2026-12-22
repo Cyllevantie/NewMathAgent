@@ -1018,7 +1018,7 @@ def _paper_key_processing(root):
         return False, 0
     root = Path(root)
     texts = []
-    for base in (root / "paper", root / "paper_appendix"):
+    for base in (root / "paper",):
         if not base.is_dir():
             continue
         for path in sorted(base.rglob("*.tex")):

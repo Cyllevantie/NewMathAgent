@@ -192,6 +192,17 @@ def test_all_three_automated_cache_alerts() -> None:
             cache_write_tokens=11_000,
             cache_status="reported",
         ),
+        TelemetryStep(
+            timestamp="2026-12-11T10:02:00+00:00",
+            project_id="p1",
+            unit="U2",
+            session_id="sess_a",
+            step_index=2,
+            input_tokens=13_000,
+            cache_read_tokens=0,
+            cache_write_tokens=12_000,
+            cache_status="reported",
+        ),
     ]
     alerts_1 = evaluate_cache_alerts(s_no_cache)
     assert len(alerts_1) == 1

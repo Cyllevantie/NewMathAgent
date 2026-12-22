@@ -215,30 +215,27 @@
       "file": "sections/A1_materials.tex",
       "required": true,
       "disablable": true,
-      "numbering": "unnumbered-appendix",
+      "numbering": "unnumbered",
       "pinned": "last",
+      "page_kind": "appendix",
+      "source_headings": [],
+      "emitted_headings": [],
+      "marker": "\\input{sections/A1_materials}"
+    },
+    "appendix": {
+      "label": "附录",
+      "placement": "block",
+      "block": "blocks/appendix.tex",
+      "file": "sections/A1_appendix.tex",
+      "required": true,
+      "disablable": true,
+      "numbering": "appendix",
       "page_kind": "appendix",
       "source_headings": [],
       "emitted_headings": [
         "附录"
       ],
-      "marker": "\\appendixAcn[支撑材料清单]{A1_materials}"
-    },
-    "appendix_pdf": {
-      "label": "独立附录 A",
-      "placement": "external",
-      "project": "paper_appendix/",
-      "main": "main.tex",
-      "body": "sections/A_appendix.tex",
-      "required": true,
-      "disablable": true,
-      "numbering": "appendix-A",
-      "page_kind": null,
-      "source_headings": [],
-      "emitted_headings": [],
-      "deliverables": [
-        "附录A.pdf"
-      ]
+      "marker": "\\appendixAcn[附录]{A1_appendix}"
     }
   }
 }

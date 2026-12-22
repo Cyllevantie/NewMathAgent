@@ -44,9 +44,9 @@ _PROTECT_PATTERNS = (
 )
 
 _PLACEHOLDER = "\x00MHQP{}\x00"
-DEFAULT_PATTERNS = ("paper/**/*.tex", "paper_appendix/**/*.tex")
+DEFAULT_PATTERNS = ("paper/**/*.tex",)
 #: 排版层的稳定外壳（排版层独占，U5 写作不许碰）—— 扫进来再 --write 就是越权改模板。
-#: 判据来自 `check_skeleton.py:1962` 的正文面：paper/sections、paper/blocks、paper_appendix/sections。
+#: 判据来自 `check_skeleton.py:1962` 的正文面：paper/sections、paper/blocks。
 SKIP_PARTS = {"_base", "base"}
 SKIP_NAMES = {"main.tex", "paper-structure.tex"}
 
@@ -144,7 +144,7 @@ def main(argv=None):
              else walk(args.root, DEFAULT_PATTERNS, {".tex"}))
     paths = body_files(paths, args.root)
     if not paths:
-        print("跳过：没有可查的 .tex（扫描面 paper/、paper_appendix/；已跳过 _base/base 与 main.tex）")
+        print("跳过：没有可查的 .tex（扫描面 paper/；已跳过 _base/base 与 main.tex）")
         return 2
     grand = 0
     unreadable = []

@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { hexToRgbStr, parseHexList, withAlphaHex } from "../../lib/figures/paletteEngine";
 import { useFigureStudio } from "../../state/FigureStudioContext";
+import { Icon } from "../common/Icon";
 
 const ROLE_NAMES = ["主色", "辅色", "对比", "强调", "点缀", "补充"];
 
@@ -214,7 +215,7 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
                           fs.toggleFavoritePalette(p.id);
                         }}
                       >
-                        ☆
+                        <Icon name="star" size={12} />
                       </button>
                     )}
                     <button
@@ -226,7 +227,7 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
                         handleRename(dispName, (v) => fs.renamePalette(p.id, v));
                       }}
                     >
-                      ✎
+                      <Icon name="pencil" size={12} />
                     </button>
                     <button
                       type="button"
@@ -238,7 +239,7 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
                         if (isActive) setPalSelectedInBar(false);
                       }}
                     >
-                      ✕
+                      <Icon name="x" size={12} />
                     </button>
                   </div>
                 );
@@ -277,7 +278,7 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
               }}
               title="随机切换一套科研色板"
             >
-              🎲 随机
+              <Icon name="dice" size={12} /> 随机
             </button>
             <button
               type="button"
@@ -289,14 +290,14 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
               }}
               title="回到上一次使用的色板"
             >
-              ↶ 上一个
+              <Icon name="undo" size={12} /> 上一个
             </button>
             <button
               type="button"
               className={`btn dock-action-btn${fs.atlasPanelMode === "palettes" ? " btn-soft" : ""}`}
               onClick={() => togglePanel("palettes")}
             >
-              {fs.atlasPanelMode === "palettes" ? "收起色板 ▴" : "全部色板 ▾"}
+              {fs.atlasPanelMode === "palettes" ? "收起色板" : "全部色板"}
             </button>
             <button
               type="button"
@@ -306,7 +307,7 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
                 togglePanel("custom-palette");
               }}
             >
-              ＋ 自定义色板
+              <Icon name="plus" size={12} /> 自定义色板
             </button>
           </div>
         </div>
@@ -348,7 +349,7 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
                           fs.toggleFavoriteColormap(cm.id);
                         }}
                       >
-                        ☆
+                        <Icon name="star" size={12} />
                       </button>
                     )}
                     <button
@@ -360,7 +361,7 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
                         handleRename(dispName, (v) => fs.renameColormap(cm.id, v));
                       }}
                     >
-                      ✎
+                      <Icon name="pencil" size={12} />
                     </button>
                     <button
                       type="button"
@@ -372,7 +373,7 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
                         if (isActive) setCmapSelectedInBar(false);
                       }}
                     >
-                      ✕
+                      <Icon name="x" size={12} />
                     </button>
                   </div>
                 );
@@ -411,7 +412,7 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
               }}
               title="随机切换一套渐变色带"
             >
-              🎲 随机
+              <Icon name="dice" size={12} /> 随机
             </button>
             <button
               type="button"
@@ -423,21 +424,21 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
               }}
               title="回到上一次使用的渐变色带"
             >
-              ↶ 上一个
+              <Icon name="undo" size={12} /> 上一个
             </button>
             <button
               type="button"
               className={`btn dock-action-btn${fs.atlasPanelMode === "colormaps" ? " btn-soft" : ""}`}
               onClick={() => togglePanel("colormaps")}
             >
-              {fs.atlasPanelMode === "colormaps" ? "收起渐变 ▴" : "全部渐变 ▾"}
+              {fs.atlasPanelMode === "colormaps" ? "收起渐变" : "全部渐变"}
             </button>
             <button
               type="button"
               className={`btn dock-action-btn ${fs.atlasPanelMode === "custom-colormap" ? "btn-primary" : "btn-soft"}`}
               onClick={() => togglePanel("custom-colormap")}
             >
-              ＋ 自定义渐变
+              <Icon name="plus" size={12} /> 自定义渐变
             </button>
           </div>
         </div>
@@ -483,7 +484,7 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
               className={`btn btn-sm${onlyFav ? " btn-soft" : ""}`}
               onClick={() => setOnlyFav((v) => !v)}
             >
-              ★ 仅收藏 ({fs.favoritePalettes.length})
+              <Icon name="star-filled" size={12} /> 仅收藏 ({fs.favoritePalettes.length})
             </button>
             <button
               type="button"
@@ -491,7 +492,7 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
               style={{ marginLeft: "auto" }}
               onClick={() => fs.setAtlasPanelMode(null)}
             >
-              ✕ 收起
+              <Icon name="x" size={12} /> 收起
             </button>
           </div>
 
@@ -531,7 +532,7 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
                             handleRename(dispName, (v) => fs.renamePalette(p.id, v));
                           }}
                         >
-                          ✎
+                          <Icon name="pencil" size={12} />
                         </button>
                         <button
                           type="button"
@@ -543,7 +544,7 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
                             fs.toggleFavoritePalette(p.id);
                           }}
                         >
-                          {isFav ? "★" : "☆"}
+                          <Icon name={isFav ? "star-filled" : "star"} size={13} />
                         </button>
                       </span>
                     </div>
@@ -593,7 +594,7 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
               style={{ marginLeft: "auto" }}
               onClick={() => fs.setAtlasPanelMode(null)}
             >
-              ✕ 收起
+              <Icon name="x" size={12} /> 收起
             </button>
           </div>
 
@@ -631,7 +632,7 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
                             handleRename(dispName, (v) => fs.renameColormap(cm.id, v));
                           }}
                         >
-                          ✎
+                          <Icon name="pencil" size={12} />
                         </button>
                         <button
                           type="button"
@@ -643,7 +644,7 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
                             fs.toggleFavoriteColormap(cm.id);
                           }}
                         >
-                          {isFav ? "★" : "☆"}
+                          <Icon name={isFav ? "star-filled" : "star"} size={13} />
                         </button>
                       </span>
                     </div>
@@ -694,7 +695,7 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
                     setCustHexInput(next.join(", "));
                   }}
                 >
-                  ＋ 追加
+                  <Icon name="plus" size={12} /> 追加
                 </button>
                 <button
                   type="button"
@@ -766,7 +767,7 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
                           setCustHexInput(next.join(", "));
                         }}
                       >
-                        ✕
+                        <Icon name="x" size={12} />
                       </button>
                     )}
                   </span>
@@ -826,7 +827,7 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
                   style={{ height: 27 }}
                   onClick={() => fs.setAtlasPanelMode(null)}
                 >
-                  ✕
+                  <Icon name="x" size={12} />
                 </button>
               </div>
             </div>
@@ -859,7 +860,7 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
                     fs.setCustomCmapLive([...fs.customCmapStops, custCmPick], fs.customCmapKind);
                   }}
                 >
-                  ＋ 追加
+                  <Icon name="plus" size={12} /> 追加
                 </button>
                 <button
                   type="button"
@@ -918,7 +919,7 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
                           fs.setCustomCmapLive(next, fs.customCmapKind);
                         }}
                       >
-                        ✕
+                        <Icon name="x" size={12} />
                       </button>
                     )}
                   </span>
@@ -978,7 +979,7 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
                   style={{ height: 27 }}
                   onClick={() => fs.setAtlasPanelMode(null)}
                 >
-                  ✕
+                  <Icon name="x" size={12} />
                 </button>
               </div>
             </div>

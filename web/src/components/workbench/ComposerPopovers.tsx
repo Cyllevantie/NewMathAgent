@@ -7,6 +7,7 @@ import { fmtTokens } from "../../lib/format";
 import { useStudio } from "../../state/StudioContext";
 import type { EffortLevel } from "../../types/studio";
 import { ModelComboBox } from "../common/ModelComboBox";
+import { Icon } from "../common/Icon";
 
 interface PopoverProps {
   anchorEl: HTMLElement | null;
@@ -74,7 +75,7 @@ export function ChatModelPopover({ anchorEl, onClose }: PopoverProps) {
       style={{ width: 410, maxWidth: "92vw", left: pos.left, top: pos.top }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 10 }}>
-        <strong style={{ fontSize: 13.5 }}>✦ 对话子代理配置</strong>
+        <strong style={{ fontSize: 13.5 }}><Icon name="sparkle" size={12} /> 对话子代理配置</strong>
         <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
           <button
             type="button"
@@ -85,10 +86,10 @@ export function ChatModelPopover({ anchorEl, onClose }: PopoverProps) {
               openSettings();
             }}
           >
-            ⚙ 修改系统配置
+            <Icon name="settings" size={12} /> 修改系统配置
           </button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
-            ✕
+            <Icon name="x" size={12} />
           </button>
         </div>
       </div>
@@ -136,7 +137,7 @@ export function ChatModelPopover({ anchorEl, onClose }: PopoverProps) {
                 onClose();
               }}
             >
-              ↻ 新话题
+              <Icon name="refresh" size={12} /> 新话题
             </button>
           )}
         </div>
@@ -170,9 +171,9 @@ export function CachePopover({ anchorEl, onClose }: PopoverProps) {
       style={{ width: 350, maxWidth: "92vw", left: pos.left, top: pos.top }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-        <strong style={{ fontSize: 13.5 }}>⚡ 上下文缓存复用</strong>
+        <strong style={{ fontSize: 13.5 }}><Icon name="bolt" size={12} /> 上下文缓存复用</strong>
         <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
-          ✕
+          <Icon name="x" size={12} />
         </button>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 12.5 }}>
@@ -301,7 +302,7 @@ export function TokenPopover({ anchorEl, onClose }: PopoverProps) {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
         <strong style={{ fontSize: 13.5 }}>Token 消耗</strong>
         <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
-          ✕
+          <Icon name="x" size={12} />
         </button>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 12.5 }}>

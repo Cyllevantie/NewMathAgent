@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BASE_MODEL_LIST } from "../../data/constants";
+import { Icon } from "./Icon";
 
 interface ModelComboBoxProps {
   id?: string;
@@ -124,7 +125,7 @@ export function ModelComboBox({
                 }}
               >
                 <span className="truncate">{inheritLabel}</span>
-                {trimmed === "" && <span>✓</span>}
+                {trimmed === "" && <span><Icon name="check" size={12} /> </span>}
               </button>
             )}
             {models.map((m) => {
@@ -140,7 +141,7 @@ export function ModelComboBox({
                   }}
                 >
                   <span className="truncate">{m}</span>
-                  {sel && <span>✓</span>}
+                  {sel && <span><Icon name="check" size={12} /> </span>}
                 </button>
               );
             })}

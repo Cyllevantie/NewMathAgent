@@ -304,9 +304,6 @@ def sync_meta(root: Path, out_dir: Path, plan: dict) -> None:
     if contest_year:
         replacements["ContestYear"] = contest_year
     targets = [Path(out_dir) / "main.tex"]
-    appendix = Path(root) / "paper_appendix" / "main.tex"
-    if appendix not in targets:
-        targets.append(appendix)
     for target in targets:
         if not target.is_file():
             continue
@@ -446,7 +443,7 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
         for item in role.get("deliverables") or []:
             deliverables.add(item)
 
-    # supplement（如 appendix_pdf）不进正文 order，但它的交付物要算进来
+    # supplement（外部交付项，可选）不进正文 order，但其声明的交付物要算进来
     for rid in supplement:
         for item in (roles.get(rid) or {}).get("deliverables") or []:
             deliverables.add(item)
@@ -602,9 +599,6 @@ def assemble(root, profile_path=None, template=None, out_dir=None) -> dict:
     if template == "en/apmcm-latex":
         from .code_listings import render_code_listings
         render_code_listings(root, out)
-        standalone = root / "paper_appendix"
-        if standalone.is_dir():
-            render_code_listings(root, standalone)
     contest_year = str(profile.get("contest_year") or "").strip()
     if contest_year:
         plan["contest_year"] = contest_year
@@ -637,7 +631,7 @@ def check(root, out_dir=None) -> dict:
     for rel in plan.get("files") or []:
         if not (out / rel).is_file():
             issues.append(f"缺文件：{rel}")
-    for shell in (out / "main.tex", root / "paper_appendix" / "main.tex"):
+    for shell in (out / "main.tex",):
         if not shell.is_file():
             continue
         shell_text = shell.read_text(encoding="utf-8", errors="replace")

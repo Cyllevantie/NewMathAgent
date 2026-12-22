@@ -210,9 +210,12 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
         clearSentPins(new Set(regions.map((rg) => rg.pinId).filter(Boolean)));
       }
 
+      const hasChatQuote = quotes.some((q) => q.sourceFile.startsWith("对话"));
       const displayText =
         text ||
-        (quotes.length
+        (hasChatQuote
+          ? "请针对以上引用的对话内容回答。"
+          : quotes.length
           ? "请按以上文件定位与修改说明执行修改。"
           : regions.length
             ? "请按以上图片定点标注执行修改。"
@@ -301,7 +304,7 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
           );
           applyViewerPatches(collectedPatches);
           setComposerBusy(false);
-          setComposerStatus({ tone: "done", text: "✓ 修改已同步" });
+          setComposerStatus({ tone: "done", text: "修改已同步" });
           scheduleClearStatus(1500);
         }, 460);
         return;
@@ -448,14 +451,14 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
           tone: "done",
           text:
             resp.action === "confirm_proposal"
-              ? "✓ 已生成修改确认单"
+              ? "已生成修改确认单"
               : isAsyncPatch
-                ? "✓ 已派发后台局部补丁，正在执行…"
+                ? "已派发后台局部补丁，正在执行…"
                 : dpExec?.queued
-                  ? "🕒 补丁已入队，阶段结束后自动执行"
+                  ? "补丁已入队，阶段结束后自动执行"
                   : resp.action === "direct_local_patch" && dpExec?.dispatched
-                    ? "✓ 局部修改已同步"
-                    : "✓ 子代理回复完成",
+                    ? "局部修改已同步"
+                    : "子代理回复完成",
         });
         scheduleClearStatus(isAsyncPatch || dpExec?.queued ? 2800 : 1600);
 

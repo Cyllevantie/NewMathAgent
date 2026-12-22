@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ModelCardItem } from "../../types/studio";
+import { Icon } from "../common/Icon";
 
 interface ModelRouteSelectProps {
   cards: ModelCardItem[];
@@ -201,7 +202,7 @@ export function ModelRouteSelect({
                         <span className="truncate">{card.name}</span>
                         <span className="styled-select-opt-sub mono truncate">{card.modelId}</span>
                       </span>
-                      {isSel && <span className="styled-select-check">✓</span>}
+                      {isSel && <span className="styled-select-check"><Icon name="check" size={12} /> </span>}
                     </button>
                   );
                 })}
@@ -222,7 +223,7 @@ export function ModelRouteSelect({
                 }}
               >
                 <span className="truncate">{inheritLabel}</span>
-                {!matchedCard && !isCustomActive && !isMixed && <span className="styled-select-check">✓</span>}
+                {!matchedCard && !isCustomActive && !isMixed && <span className="styled-select-check"><Icon name="check" size={12} /> </span>}
               </button>
             )}
             <button
@@ -233,10 +234,10 @@ export function ModelRouteSelect({
               onClick={enterCustomInline}
             >
               <span className="styled-select-opt-main">
-                <span>✎ 自定义模型</span>
+                <span><Icon name="pencil" size={12} /> 自定义模型</span>
                 <span className="styled-select-opt-sub">直接在框内手填模型 ID</span>
               </span>
-              {isCustomActive && <span className="styled-select-check">✓</span>}
+              {isCustomActive && <span className="styled-select-check"><Icon name="check" size={12} /> </span>}
             </button>
           </div>,
           document.body,

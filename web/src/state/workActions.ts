@@ -144,6 +144,7 @@ export function applyComposerSubmission(
   const nextRevs = [...w.revisions];
 
   quotes.forEach((pq, idx) => {
+    if (pq.sourceFile.startsWith("对话")) return; // chat quotations are read-only references, never file edits
     const directive = pq.note || text || "优化表述与细节";
     if (pq.fileId) {
       const f = nextFiles.find((x) => x.id === pq.fileId);

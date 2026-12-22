@@ -12,7 +12,7 @@ from lib.visualization.evidence import path_in, sha, write_json
 
 KINDS = {"cover", "summary", "abstract", "contents", "body", "references",
          "ai_statement", "appendix"}
-# 纸面尺寸容差（mm）：主 PDF 与附录 PDF 用**同一把尺子**，别让两处各写一个数再漂移。
+# 纸面尺寸容差（mm）：主 PDF（正文与附录同一 PDF）统一使用同一把尺子。
 A4_TOLERANCE_MM = 0.5
 
 
@@ -1070,66 +1070,6 @@ def effective_policy(root, policy):
     if isinstance(markers, dict):
         out["kind_start_markers"] = {k: list(v) for k, v in markers.items()}
     return out
-
-
-def appendix_pdf_issues(root):
-    """附录 PDF（`paper_appendix/main.pdf`）的纸面与大小 —— 主 PDF 的那两条判据这里也要有。
-
-    为什么单列：`inspect()` 只打开 `paper/main.pdf`。附录是**另一个工程、另一个 PDF**
-    （CUMCM 的提交件；APMCM 的可选支撑件），它的 A4 与 `max_pdf_bytes` 上限需要独立
-    机械判据 —— 排成 Letter / 超限会一路绿到交付。容差与主 PDF 共用
-    `A4_TOLERANCE_MM`，大小上限读当前模板的 publication policy。
-
-    PyMuPDF 不可用（或附录还没产出）时**跳过**：环境缺库不该变成"附录不合格"。
-    PDF 打不开也跳过 —— "文件坏了"不由这条判据回答（它只量纸面与大小）。
-    """
-    root = Path(root).resolve()
-    pdf_path = root / "paper_appendix/main.pdf"
-    if not pdf_path.is_file():
-        return []
-    try:
-        import pymupdf as fitz
-    except ImportError:
-        return []
-    try:
-        policy = load_policy(root)
-    except (OSError, ValueError):
-        policy = {}
-    if not isinstance(policy, dict):
-        policy = {}
-    issues = []
-    expected = policy.get("paper_size_mm")
-    has_size = (
-        isinstance(expected, (list, tuple)) and len(expected) == 2
-        and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in expected)
-    )
-    try:
-        with fitz.open(pdf_path) as pdf:
-            if len(pdf) == 0:
-                issues.append("附录 PDF 为空（0 页）")
-            for n, page in enumerate(pdf, 1):
-                if has_size:
-                    width = page.rect.width * 25.4 / 72
-                    height = page.rect.height * 25.4 / 72
-                    if (abs(width - expected[0]) > A4_TOLERANCE_MM
-                            or abs(height - expected[1]) > A4_TOLERANCE_MM):
-                        issues.append(f"附录 PDF 第{n}页不是规范要求的 A4 纸面"
-                                      f"（{width:.1f}×{height:.1f} mm）")
-                for block in page.get_text("blocks"):
-                    if (block[0] < -1 or block[1] < -1
-                            or block[2] > page.rect.width + 1
-                            or block[3] > page.rect.height + 1):
-                        issues.append(f"附录 PDF 第{n}页存在超出纸面的内容，需检查裁切")
-                        break
-    except (OSError, RuntimeError, ValueError):
-        pass                             # 打不开：不是这条判据能回答的（见 docstring）
-    maximum = policy.get("max_pdf_bytes")
-    if type(maximum) is int and maximum > 0:
-        size = pdf_path.stat().st_size
-        if size > maximum:
-            issues.append(f"附录 PDF 文件大小 {size / 1024 / 1024:.1f} MB 超过提交上限 "
-                          f"{maximum / 1024 / 1024:.1f} MB；应优化图片编码，保留文字和核心证据")
-    return issues
 
 
 def inspect(root):

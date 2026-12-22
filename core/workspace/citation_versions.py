@@ -25,6 +25,20 @@ def intake_digest(ws: WorkspacePaths, current: bytes) -> bytes | None:
     return current
 
 
+def is_verified_append(ws: WorkspacePaths, snapshot_sha: str, current: bytes) -> bool:
+    """True when current ledger bytes are an append recorded from this exact snapshot."""
+    try:
+        record = json.loads(_receipt(ws).read_text(encoding="utf-8"))
+        current_sha = hashlib.sha256(current).hexdigest()
+        return (
+            isinstance(record, dict)
+            and record.get("current") == current_sha
+            and record.get("original") == snapshot_sha
+        )
+    except (OSError, ValueError, TypeError):
+        return False
+
+
 def publish_verified_append(ws: WorkspacePaths, ledger: dict) -> None:
     """Record only an append from the verification tool. Never bless replacements or manual edits."""
     path = ws.literature_ledger_json

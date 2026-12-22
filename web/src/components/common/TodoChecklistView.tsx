@@ -2,13 +2,14 @@
 
 import { memo } from "react";
 import type { TodoChecklistItem } from "../../lib/toolArgs";
+import { Icon, type IconName } from "./Icon";
 
-function statusMeta(raw: string): { icon: string; cls: string; label: string } {
+function statusMeta(raw: string): { icon: IconName; cls: string; label: string } {
   const s = (raw || "").toLowerCase();
-  if (s === "completed" || s === "done") return { icon: "✓", cls: "is-done", label: "已完成" };
-  if (s === "in_progress" || s === "running") return { icon: "●", cls: "is-active", label: "进行中" };
-  if (s === "cancelled" || s === "canceled") return { icon: "✕", cls: "is-cancelled", label: "已取消" };
-  return { icon: "○", cls: "is-pending", label: "待办" };
+  if (s === "completed" || s === "done") return { icon: "check", cls: "is-done", label: "已完成" };
+  if (s === "in_progress" || s === "running") return { icon: "dot", cls: "is-active", label: "进行中" };
+  if (s === "cancelled" || s === "canceled") return { icon: "x", cls: "is-cancelled", label: "已取消" };
+  return { icon: "square", cls: "is-pending", label: "待办" };
 }
 
 function priorityLabel(raw?: string): { text: string; cls: string } | null {
@@ -39,7 +40,7 @@ export const TodoChecklistView = memo(function TodoChecklistView({
         return (
           <div key={item.id || `${idx}-${item.content.slice(0, 20)}`} className={`todo-item ${st.cls}`} role="listitem">
             <span className="todo-ico" title={st.label} aria-label={st.label}>
-              {st.icon}
+              <Icon name={st.icon} size={11} />
             </span>
             <span className="todo-content">{item.content}</span>
             {pr && <span className={`todo-prio ${pr.cls}`}>{pr.text}</span>}

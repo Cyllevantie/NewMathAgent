@@ -5,6 +5,7 @@ import { useFigureStudio } from "../../state/FigureStudioContext";
 import { useStudio } from "../../state/StudioContext";
 import type { FigureItem } from "../../types/studio";
 import { DiagramSvg } from "../common/DiagramSvg";
+import { Icon } from "../common/Icon";
 
 export function FiguresPanel() {
   const {
@@ -47,7 +48,7 @@ export function FiguresPanel() {
         const fp = activeWork.isDemo ? fullPathOf(activeWork, rel) : rel;
         const regenState = figStudio.regeneratingFigs[`${activeWork.id}:${f.id}`];
         const isRegening = Boolean(regenState);
-        const regenLabel = regenState && regenState.elapsedSec > 0 ? `⏳ 生成中 ${regenState.elapsedSec}s` : "⏳ 生成中...";
+        const regenLabel = regenState && regenState.elapsedSec > 0 ? ` 生成中 ${regenState.elapsedSec}s` : " 生成中...";
         return (
           <div
             key={f.id}
@@ -82,7 +83,7 @@ export function FiguresPanel() {
                     openFileLocation(fp);
                   }}
                 >
-                  📂
+                  <Icon name="folder-open" size={12} />
                 </button>
               </div>
             </div>
@@ -116,7 +117,7 @@ export function FiguresPanel() {
                       void figStudio.openWorkFigureInWorkbench(activeWork.id, f);
                     }}
                   >
-                    ✎ 进图工作台
+                    <Icon name="pencil" size={12} /> 进图工作台
                   </button>
                   {!activeWork.isDemo && (
                     <button
@@ -155,7 +156,7 @@ export function FiguresPanel() {
                       void handleRegenerateOne(f);
                     }}
                   >
-                    {isRegening ? regenLabel : "🔄 重新生成"}
+                    {isRegening ? regenLabel : " 重新生成"}
                   </button>
                 )}
               </div>

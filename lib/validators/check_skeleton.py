@@ -359,7 +359,7 @@ def _paper_language_problems(root, stage="format"):
     if language != "en":
         return []
     files = []
-    for project in ("paper", "paper_appendix"):
+    for project in ("paper",):
         base = root / project
         if not base.is_dir():
             continue
@@ -1312,7 +1312,7 @@ def _citation_closure_problems(root):
     real_bibs = [k for k in bibkeys if k not in placeholder_keys]
 
     scan_files = []
-    for sub in ("paper/sections", "paper/blocks", "paper_appendix/sections"):
+    for sub in ("paper/sections", "paper/blocks"):
         d = root / sub
         if d.is_dir():
             scan_files.extend(sorted(d.glob("*.tex")))

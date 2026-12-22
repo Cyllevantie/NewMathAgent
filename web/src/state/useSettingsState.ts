@@ -203,7 +203,7 @@ export function useSettingsState(showToast: (msg: string) => void) {
         });
         const ms = Math.max(12, Math.round(performance.now() - started));
         if (res.ok) {
-          patchSlotState(params.routeSlot, { connStatus: { cls: "badge-green", text: `✓ 连通正常 · ${ms}ms` } });
+          patchSlotState(params.routeSlot, { connStatus: { cls: "badge-green", text: `连通正常 · ${ms}ms` } });
           showToast(`接口连通正常（${ms}ms）`);
         } else {
           const msg = formatProviderError(res.error || "", "连接校验未通过，请检查地址、密钥与模型 ID");

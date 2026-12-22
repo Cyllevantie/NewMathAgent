@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useStudio } from "../../state/StudioContext";
+import { Icon } from "../common/Icon";
 
 interface UpdatePopoverProps {
   anchorEl: HTMLElement | null;
@@ -105,7 +106,7 @@ export function UpdatePopover({ anchorEl, onClose }: UpdatePopoverProps) {
     >
       <div className="theme-pop-header">
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <span>↻ 软件更新</span>
+          <span><Icon name="refresh" size={12} /> 软件更新</span>
           {updateStatus?.branch && (
             <span className="badge badge-brand mono" style={{ fontSize: 10 }}>
               {updateStatus.branch}
@@ -164,7 +165,7 @@ export function UpdatePopover({ anchorEl, onClose }: UpdatePopoverProps) {
                   </span>
                 ) : (
                   <span className="badge badge-green" style={{ fontSize: 10.5 }}>
-                    ✓ 已是最新
+                    <Icon name="check" size={12} /> 已是最新
                   </span>
                 )}
               </div>
@@ -192,7 +193,7 @@ export function UpdatePopover({ anchorEl, onClose }: UpdatePopoverProps) {
 
         {hasActiveTasks && (
           <div className="update-warn-box">
-            <strong>⚠ 有进行中的任务，暂不可更新</strong>
+            <strong><Icon name="alert" size={12} /> 有进行中的任务，暂不可更新</strong>
             <div style={{ marginTop: 3 }}>
               运行中：{activeTaskNames.slice(0, 3).join("、") || "后台任务"}。请先暂停或等待任务完成后再来更新。
             </div>
@@ -208,7 +209,7 @@ export function UpdatePopover({ anchorEl, onClose }: UpdatePopoverProps) {
 
         {updateApplyResult && updateApplyResult.ok && (
           <div className="update-ok-box">
-            <strong>✓ 更新完成（更新 {updateApplyResult.updated_files} 个文件）</strong>
+            <strong><Icon name="check" size={12} /> 更新完成（更新 {updateApplyResult.updated_files} 个文件）</strong>
             <div style={{ marginTop: 3 }}>
               已完整保留：{updateApplyResult.preserved.join("、")}
             </div>

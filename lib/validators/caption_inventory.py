@@ -198,13 +198,12 @@ def build(root: Path) -> dict:
     warnings: list[str] = []
     duplicates: list[dict] = []
     labels_by_scope: dict[str, dict[str, list[str]]] = {"body": {}, "appendix": {}}
-    for rel_dir in ("paper/sections", "paper/blocks",
-                    "paper_appendix/sections", "paper_appendix/blocks"):
+    for rel_dir in ("paper/sections", "paper/blocks"):
         base = root / rel_dir
         if not base.is_dir():
             continue
-        scope = "appendix" if rel_dir.startswith("paper_appendix/") else "body"
         for path in sorted(base.glob("*.tex")):
+            scope = "appendix" if path.name.startswith("A1_appendix") else "body"
             try:
                 body = path.read_text(encoding="utf-8")
             except (OSError, UnicodeError) as exc:

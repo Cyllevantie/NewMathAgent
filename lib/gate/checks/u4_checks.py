@@ -15,6 +15,12 @@ from typing import Any
 from lib.visualization.quality import read_pdf_figure_metadata
 from lib.visualization.text_budget import scan_script_text_budget
 
+# Math typesetting fonts (KaTeX + matplotlib mathtext / TeX families).
+_MATH_FONT_PREFIXES = (
+    "KaTeX_", "STIX", "CMMI", "CMR", "CMSY", "CMEX", "MSBM", "MSAM", "EUFM", "RSFS",
+    "LMMath", "LatinModernMath", "NewComputerModernMath", "XITSMath", "AsanaMath", "TeXGyre", "DejaVuMath",
+)
+
 _PT_PER_MM = 72.0 / 25.4
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _DATA_LOAD_HINTS = (
@@ -350,7 +356,9 @@ def _inspect_pdf_geometry(pdf_path: Path, placed_width_mm: float, check_overlap:
                         continue
                     size_pt = float(span.get("size") or 0.0) * scale
                     font_name = str(span.get("font") or "")
-                    is_math_script = font_name.startswith("KaTeX_") and len(txt) <= 8 and size_pt < 8.0
+                    is_math_script = (
+                        font_name.startswith(_MATH_FONT_PREFIXES) and len(txt) <= 12 and size_pt < 8.0
+                    )
                     if size_pt > 0.1:
                         if is_math_script:
                             min_math_script_pt = size_pt if min_math_script_pt is None else min(min_math_script_pt, size_pt)
@@ -360,7 +368,7 @@ def _inspect_pdf_geometry(pdf_path: Path, placed_width_mm: float, check_overlap:
                     if x0 < -2 or y0 < -2 or x1 > rect.width + 2 or y1 > rect.height + 2:
                         issues.append(f"{pdf_path.name} 文字 `{txt[:20]}` 越出画布边界")
                     # Ignore single-glyph arrows and math spans in pairwise text overlap checks.
-                    if len(txt) >= 2 and not font_name.startswith("KaTeX_"):
+                    if len(txt) >= 2 and not font_name.startswith(_MATH_FONT_PREFIXES):
                         boxes.append((x0, y0, x1, y1, txt))
 
         if min_pt is not None and min_pt < 8.0:
@@ -418,7 +426,8 @@ def pending_figure_reviews(root: Path) -> list[str]:
     """List requested reviews that did not finish, excluding explicit manual acceptance."""
     return [
         str(row.get("fig_id") or row.get("pdf_path") or "unknown") for row in _registry_entries(root)
-        if row.get("vision_status") == "unavailable" and row.get("manual_reviewed") is not True
+        if row.get("vision_status") in ("unavailable", "not_requested")
+        and row.get("manual_reviewed") is not True
         and row.get("mechanical_passed") is not False
     ]
 

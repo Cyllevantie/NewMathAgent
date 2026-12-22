@@ -89,7 +89,7 @@ def _figures(ws):
         subprocess.run([sys.executable, "-B", str(script)], cwd=ws.work_dir, check=True)
         outcome = inspect_figure(ws, fig_id=fig_id, pdf_path=ws.figures_dir / f"{fig_id}.pdf",
                                  src_path=script, track="matplotlib", caption=f"{key} dispatch cost",
-                                 require_vision=False)
+                                 require_vision=True, vision_fn=lambda *_a, **_k: (0, []))
         assert outcome.mechanical_passed, outcome.issues
         refs.append(r"\includegraphics{figures/" + fig_id + ".pdf}")
     (ws.figures_dir / "latex_includes.tex").write_text("\n".join(refs), encoding="utf-8")
@@ -158,13 +158,6 @@ def _paper(ws, contest):
         subprocess.run(["xelatex", "-halt-on-error", "-interaction=nonstopmode", "usage.tex"],
                        cwd=ai, check=True, capture_output=True, timeout=90)
         items.append({"source": "paper/ai_tools/usage.pdf", "path": "AI使用说明.pdf", "desc": "AI usage"})
-        appendix = ws.work_dir / "paper_appendix"
-        appendix.mkdir(exist_ok=True)
-        (appendix / "main.tex").write_text(
-            r"\documentclass{article}\begin{document}Appendix A. Dispatch constraints.\end{document}")
-        subprocess.run(["xelatex", "-halt-on-error", "-interaction=nonstopmode", "main.tex"],
-                       cwd=appendix, check=True, capture_output=True, timeout=90)
-        items.append({"source": "paper_appendix/main.pdf", "path": "附录A.pdf", "desc": "Appendix"})
     else:
         write_json(ws.reports_dir / "AI_TOOL_USAGE.json", {"tools": []})
         (paper / "blocks/ai_report.tex").write_text(

@@ -7,6 +7,7 @@ import { useFigureStudio } from "../../state/FigureStudioContext";
 import { useStudio } from "../../state/StudioContext";
 import type { ComposerRegion, ComposerSlot } from "../../types/studio";
 import { DiagramSvg } from "../common/DiagramSvg";
+import { Icon } from "../common/Icon";
 import { CachePopover, ChatModelPopover, TokenPopover } from "./ComposerPopovers";
 
 const PURE_QA_RE = /^(?:请)?(?:帮我)?(?:解释|说明|分析|告诉我|说说|讲讲|介绍一下|总结一下|看看|这是什么|什么意思|为什么|怎么理解|数据是多少|数值是多少|有哪些数据)/;
@@ -125,7 +126,7 @@ export function Composer() {
             <div key={`q-${qIdx}`} className="quote-draft">
               <div style={{ minWidth: 0 }}>
                 <div className="mono truncate" style={{ fontSize: 10.5, fontWeight: 600 }}>
-                  📄 {q.sourceFile}
+                  <Icon name="file" size={12} /> {q.sourceFile}
                   {q.loc ? ` · ${q.loc}` : ""}
                 </div>
                 {q.snippet && q.loc !== "全文" && (
@@ -143,7 +144,7 @@ export function Composer() {
                 style={{ padding: "0 4px" }}
                 onClick={() => removeComposerQuote(qIdx)}
               >
-                ✕
+                <Icon name="x" size={12} />
               </button>
             </div>
           ))}
@@ -161,7 +162,7 @@ export function Composer() {
             >
               <div style={{ minWidth: 0 }}>
                 <div className="region-chip-src truncate">
-                  📍 {rg.sourceFile} · {rg.regionLabel}
+                  <Icon name="pin" size={12} /> {rg.sourceFile} · {rg.regionLabel}
                 </div>
                 <div className="region-chip-note">{rg.note}</div>
               </div>
@@ -175,7 +176,7 @@ export function Composer() {
                   removeComposerRegion(rIdx);
                 }}
               >
-                ✕
+                <Icon name="x" size={12} />
               </button>
             </div>
           ))}
@@ -220,7 +221,7 @@ export function Composer() {
                             removeSlot(sIdx);
                           }}
                         >
-                          ✕
+                          <Icon name="x" size={12} />
                         </button>
                       </div>
                     </div>
@@ -250,7 +251,7 @@ export function Composer() {
                               removeSlotItem(sIdx, iIdx);
                             }}
                           >
-                            ✕
+                            <Icon name="x" size={12} />
                           </button>
                         </div>
                       ))}
@@ -309,7 +310,7 @@ export function Composer() {
                       removeSlot(sIdx);
                     }}
                   >
-                    ✕
+                    <Icon name="x" size={12} />
                   </button>
                 </div>
               );
@@ -340,7 +341,7 @@ export function Composer() {
                     removeSlot(sIdx);
                   }}
                 >
-                  ✕
+                  <Icon name="x" size={12} />
                 </button>
               </div>
             );
@@ -386,7 +387,7 @@ export function Composer() {
             title={chatCfg.model + " · " + effortShort(chatCfg.effort) + "（点击调整）"}
             onClick={() => setOpenPop((p) => (p === "model" ? null : "model"))}
           >
-            <span className="composer-model-ico">✦</span>
+            <span className="composer-model-ico"><Icon name="sparkle" size={12} /></span>
             <span className="mono truncate composer-model-name">{chatCfg.model}</span>
             <span className="composer-effort-tag">{effortShort(chatCfg.effort)}</span>
           </button>
@@ -420,7 +421,7 @@ export function Composer() {
                   onClick={() => setOpenPop((p) => (p === "cache" ? null : "cache"))}
                 >
                   <span>
-                    {redN > 0 || yellowN > 0 || activeWork.cache.suspect ? "⚠" : "⚡"} {activeWork.cache.hitRate}%
+                    <Icon name={redN > 0 || yellowN > 0 || activeWork.cache.suspect ? "alert" : "bolt"} size={11} /> {activeWork.cache.hitRate}%
                     {alertSuffix && <span className="composer-cache-alerts">{alertSuffix}</span>}
                   </span>
                 </button>
@@ -430,12 +431,12 @@ export function Composer() {
               ref={tokenBtnRef}
               type="button"
               className={`composer-token-btn${openPop === "token" ? " active" : ""}`}
-              title="查看 Token 消耗详情"
+              title="累计模型吞吐（主轨 + 评委 + 对话子代理，含缓存读取）· 点击查看上下文与分项"
               onClick={() => setOpenPop((p) => (p === "token" ? null : "token"))}
             >
               <span className="composer-token-dot" />
               <span className="mono truncate">
-                {fmtTokens(totalTokens(activeWork))} tok
+                累计 {fmtTokens(totalTokens(activeWork))} tok
                 <span className="composer-tps">{activeWork.tokens.tps && activeWork.tokens.tps > 0
                   ? ` · ${activeWork.tokens.tps.toFixed(1)} tok/s`
                   : ""}</span>

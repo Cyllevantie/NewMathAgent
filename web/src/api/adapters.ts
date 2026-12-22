@@ -377,8 +377,8 @@ export function formatDirectPatchExecution(
     return {
       text:
         mode === "figure_redo"
-          ? `⏳ 正在后台执行配图局部重绘${figTag}…`
-          : `⏳ 正在后台执行局部热修${figTag}…`,
+          ? `正在后台执行配图局部重绘${figTag}…`
+          : `正在后台执行局部热修${figTag}…`,
       tone: "running",
       jobId,
       opId,
@@ -388,8 +388,8 @@ export function formatDirectPatchExecution(
     return {
       text:
         mode === "figure_redo"
-          ? `✓ 配图局部重绘预览已生成${figTag}`
-          : `✓ 局部热修已生效并生成可撤销快照${figTag}`,
+          ? `配图局部重绘预览已生成${figTag}`
+          : `局部热修已生效并生成可撤销快照${figTag}`,
       tone: "ok",
       jobId,
     };
@@ -397,7 +397,7 @@ export function formatDirectPatchExecution(
   if (status === "queued" || raw.queued) {
     const posTxt = typeof raw.position === "number" && raw.position > 1 ? `（队列第 ${raw.position} 位）` : "";
     return {
-      text: `🕒 工作区运行中，补丁已入队${posTxt}，当前阶段结束后将自动执行`,
+      text: `工作区运行中，补丁已入队${posTxt}，当前阶段结束后将自动执行`,
       tone: "queued",
       jobId,
     };
@@ -407,28 +407,28 @@ export function formatDirectPatchExecution(
   }
   if (raw.reason === "workspace_running") {
     return {
-      text: "⚠ 未执行：工作区运行中，请等待当前阶段结束后重试",
+      text: "未执行：工作区运行中，请等待当前阶段结束后重试",
       tone: "warn",
       jobId,
     };
   }
   if (raw.reason === "figure_not_found") {
     return {
-      text: `⚠ 未执行：未在工作区找到目标图件${figTag}`,
+      text: `未执行：未在工作区找到目标图件${figTag}`,
       tone: "warn",
       jobId,
     };
   }
   if (raw.reason === "nodes_not_found") {
     return {
-      text: "⚠ 未执行：未在依赖图中匹配到目标节点",
+      text: "未执行：未在依赖图中匹配到目标节点",
       tone: "warn",
       jobId,
     };
   }
   if (raw.reason === "no_target") {
     return {
-      text: "⚠ 未执行：缺少明确的修改目标",
+      text: "未执行：缺少明确的修改目标",
       tone: "warn",
       jobId,
     };
@@ -436,7 +436,7 @@ export function formatDirectPatchExecution(
   if (status === "failed" || raw.error) {
     const rb = raw.rolled_back ? "（已自动回滚）" : "";
     return {
-      text: `✕ 局部修改未生效${rb}：${raw.error || "执行失败"}`,
+      text: `局部修改未生效${rb}：${raw.error || "执行失败"}`,
       tone: "error",
       jobId,
     };
@@ -467,7 +467,10 @@ export function buildDiscussionPayload(params: {
   modelOverride?: string | null;
   effortOverride?: EffortLevel | null;
 }): BackendDiscussionChatRequest {
-  const fallbackMessage = params.quotes.length
+  const hasChatQuote = params.quotes.some((q) => q.sourceFile.startsWith("对话"));
+  const fallbackMessage = hasChatQuote
+    ? "请针对以上引用的对话内容回答。"
+    : params.quotes.length
     ? "请按以上文件定位与修改说明分析并处理。"
     : params.regions.length
       ? "请按以上图片定点标注分析并处理。"
@@ -482,6 +485,7 @@ export function buildDiscussionPayload(params: {
       excerpt: q.loc === "全文" ? "" : q.snippet || "",
       loc: q.loc || "",
       note: q.note || "",
+      source_kind: q.sourceFile.startsWith("对话") ? "chat" : "file",
     };
   });
 

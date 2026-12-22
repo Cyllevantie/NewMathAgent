@@ -6,6 +6,7 @@ import { useFigureStudio } from "../../state/FigureStudioContext";
 import { useStudio } from "../../state/StudioContext";
 import type { FigureCandidateItem } from "../../types/figures";
 import { FloatingWindowFrame } from "../windows/FloatingWindowFrame";
+import { Icon } from "../common/Icon";
 
 function formatVersionTime(iso?: string): string {
   if (!iso) return "";
@@ -89,7 +90,7 @@ export function FigureCandidatesModal() {
   const regenState = fs.regeneratingFigs[regenKey];
   const regenBaseId = regenState?.baseArtistId || "";
   const isRegening = Boolean(regenState);
-  const regenLabel = regenState && regenState.elapsedSec > 0 ? `⏳ 生成中 ${regenState.elapsedSec}s` : "⏳ 生成中...";
+  const regenLabel = regenState && regenState.elapsedSec > 0 ? ` 生成中 ${regenState.elapsedSec}s` : " 生成中...";
   const selectBusy = Boolean(switchingVerId);
 
   const handleSelect = async (verId: string) => {
@@ -161,7 +162,7 @@ export function FigureCandidatesModal() {
     <FloatingWindowFrame
       winType="panel"
       winId={`history-${target.workId}-${target.figId}`}
-      icon="🗂"
+      icon=""
       title={`历史绘图 · ${target.title}`}
       x={rect.x}
       y={rect.y}
@@ -186,7 +187,7 @@ export function FigureCandidatesModal() {
                   fontWeight: 500,
                 }}
               >
-                ⏳{" "}
+                <Icon name="hourglass" size={12} /> {" "}
                 {selectBusy
                   ? "正在切换论文配图版本..."
                   : `正在基于当前图保持原尺寸重新生成新版本${regenState && regenState.elapsedSec > 0 ? `（已耗时 ${regenState.elapsedSec}s）` : ""}，请稍候...`}
@@ -219,7 +220,7 @@ export function FigureCandidatesModal() {
                 该图件暂无历史记录，可立即基于当前图生成 1 份新版本。
               </div>
               <button type="button" className="btn btn-primary" disabled={isRegening} onClick={() => void handleRegenerateFrom()}>
-                {isRegening ? regenLabel : "🔄 重新生成"}
+                {isRegening ? regenLabel : " 重新生成"}
               </button>
             </div>
           ) : (
@@ -277,7 +278,7 @@ export function FigureCandidatesModal() {
                           className="btn btn-xs"
                           onClick={() => openVersionInWorkbench(ver)}
                         >
-                          ✎ 进图工作台
+                          <Icon name="pencil" size={12} /> 进图工作台
                         </button>
                         <button
                           type="button"
@@ -286,7 +287,7 @@ export function FigureCandidatesModal() {
                           title="基于此历史版本重新生成 1 份新版本并追加到历史绘图（同时同步上下文到左侧对话框）"
                           onClick={() => void handleRegenerateFrom(ver.artist_id, label)}
                         >
-                          {isCardRegening ? regenLabel : "🔄 重新生成"}
+                          {isCardRegening ? regenLabel : " 重新生成"}
                         </button>
                       </div>
                       <button

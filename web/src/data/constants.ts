@@ -109,12 +109,12 @@ export const DEFAULT_CONTESTS: ContestMeta[] = [
 ];
 
 export const PANEL_LABELS: Record<DetachablePanelId, string> = {
-  figures: "🖼 论文配图",
-  files: "📂 文件产出",
-  revisions: "↺ 修改记录",
-  portfolio: "◫ 作品集",
-  atlas: "❖ 图集",
-  "figure-workbench": "✎ 图工作台",
+  figures: "论文配图",
+  files: "文件产出",
+  revisions: "修改记录",
+  portfolio: "作品集",
+  atlas: "图集",
+  "figure-workbench": "图工作台",
 };
 
 export const LIVE_LOG_POOL: string[] = [
