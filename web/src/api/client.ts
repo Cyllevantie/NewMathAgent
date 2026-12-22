@@ -934,12 +934,12 @@ export async function previewModelProfile(profile: BackendModelProfile): Promise
   });
 }
 
-export async function saveModelProfile(
+function buildProfileSaveBody(
   profile: BackendModelProfile,
   apiKey?: string,
   routeApiKeys?: Record<string, string>,
   extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string },
-): Promise<BackendModelProfileResponse> {
+): Record<string, unknown> {
   const payload: Record<string, unknown> = { profile };
   if (apiKey && apiKey.trim()) payload.apiKey = apiKey.trim();
   if (routeApiKeys) {
@@ -952,11 +952,58 @@ export async function saveModelProfile(
   if (extraSecrets?.imageGenApiKey?.trim()) payload.imageGenApiKey = extraSecrets.imageGenApiKey.trim();
   if (extraSecrets?.visionApiKey?.trim()) payload.visionApiKey = extraSecrets.visionApiKey.trim();
   if (extraSecrets?.visionSecondaryApiKey?.trim()) payload.visionSecondaryApiKey = extraSecrets.visionSecondaryApiKey.trim();
+  return payload;
+}
+
+export async function saveModelProfile(
+  profile: BackendModelProfile,
+  apiKey?: string,
+  routeApiKeys?: Record<string, string>,
+  extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string },
+): Promise<BackendModelProfileResponse> {
   return requestJson<BackendModelProfileResponse>("/api/model_profile", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    body: JSON.stringify(buildProfileSaveBody(profile, apiKey, routeApiKeys, extraSecrets)),
   });
+}
+
+export async function validateModelProfile(
+  profile: BackendModelProfile,
+  apiKey?: string,
+  routeApiKeys?: Record<string, string>,
+  extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string },
+): Promise<{ ok: boolean }> {
+  return requestJson<{ ok: boolean }>("/api/model_profile/validate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(buildProfileSaveBody(profile, apiKey, routeApiKeys, extraSecrets)),
+  });
+}
+
+export async function fetchWorkspaceModelProfile(
+  projectId: string,
+): Promise<BackendModelProfileResponse & { has_override: boolean; project_id: string }> {
+  return requestJson<BackendModelProfileResponse & { has_override: boolean; project_id: string }>(
+    `/api/workspaces/${encodeURIComponent(projectId)}/model_profile`,
+  );
+}
+
+export async function saveWorkspaceModelProfile(
+  projectId: string,
+  profile: BackendModelProfile,
+  apiKey?: string,
+  routeApiKeys?: Record<string, string>,
+  extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string },
+): Promise<BackendModelProfileResponse & { has_override: boolean; project_id: string }> {
+  return requestJson<BackendModelProfileResponse & { has_override: boolean; project_id: string }>(
+    `/api/workspaces/${encodeURIComponent(projectId)}/model_profile`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(buildProfileSaveBody(profile, apiKey, routeApiKeys, extraSecrets)),
+    },
+  );
 }
 
 export async function discoverProviderModels(params: {

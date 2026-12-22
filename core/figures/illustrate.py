@@ -17,7 +17,11 @@ import httpx
 
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile, ProxyConfig
-from core.runner.provider_credentials import read_provider_credential
+from core.runner.provider_credentials import (
+    read_provider_credential,
+    read_workspace_env_secret,
+    resolve_slot_card_credential,
+)
 from lib.utils.env_file import read_env_value
 
 
@@ -109,20 +113,32 @@ def _build_httpx_kwargs(cfg: ImageGenEndpoint) -> dict[str, Any]:
     return kwargs
 
 
-def resolve_image_gen_config(app_paths: AppPaths | None = None) -> ImageGenEndpoint | None:
-    """Resolve optional image generation settings from env or model_profile.json; returns None if unavailable."""
+def resolve_image_gen_config(
+    app_paths: AppPaths | None = None,
+    *,
+    ws: Any = None,
+    profile: ModelProfile | None = None,
+) -> ImageGenEndpoint | None:
+    """Resolve optional image generation settings from env, workspace profile, or global model_profile.json."""
     explicit_cfg = None if app_paths is not None else _discover_explicit_config_dir()
     paths = _discover_app_paths(app_paths)
+    ws_prof = getattr(ws, "model_profile_json", None) if ws is not None else None
+    ws_env = getattr(ws, "env_file", None) if ws is not None else None
     profile_file = (
-        explicit_cfg / "model_profile.json"
-        if (explicit_cfg is not None and explicit_cfg.name.lower() != "config")
-        else paths.model_profile_file
+        ws_prof
+        if (isinstance(ws_prof, Path) and ws_prof.is_file())
+        else (
+            explicit_cfg / "model_profile.json"
+            if (explicit_cfg is not None and explicit_cfg.name.lower() != "config")
+            else paths.model_profile_file
+        )
     )
     env_file = (
         explicit_cfg / ".env"
         if (explicit_cfg is not None and explicit_cfg.name.lower() != "config" and (explicit_cfg / ".env").is_file())
         else paths.env_file
     )
+    ws_key = read_workspace_env_secret(ws_env, "IMAGE_GEN_API_KEY")
     env_key = os.environ.get("IMAGE_GEN_API_KEY", "").strip() or read_env_value(
         "IMAGE_GEN_API_KEY", env_file, fallback_environ=False
     )
@@ -130,13 +146,13 @@ def resolve_image_gen_config(app_paths: AppPaths | None = None) -> ImageGenEndpo
     env_model = os.environ.get("IMAGE_GEN_MODEL", "").strip()
     env_type = os.environ.get("IMAGE_GEN_API_TYPE", "").strip()
 
-    profile: ModelProfile | None = None
-    if profile_file.is_file():
+    eff_profile: ModelProfile | None = profile
+    if eff_profile is None and profile_file.is_file():
         try:
-            profile = ModelProfile.model_validate_json(profile_file.read_text(encoding="utf-8"))
+            eff_profile = ModelProfile.model_validate_json(profile_file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            profile = None
-    proxy = profile.proxy if profile is not None else None
+            eff_profile = None
+    proxy = eff_profile.proxy if eff_profile is not None else None
 
     if env_key and env_base and env_model:
         return ImageGenEndpoint(
@@ -147,12 +163,13 @@ def resolve_image_gen_config(app_paths: AppPaths | None = None) -> ImageGenEndpo
             proxy=proxy,
         )
 
-    if profile is None or not profile.image_gen.enabled:
+    if eff_profile is None or not eff_profile.image_gen.enabled:
         return None
-    base_url = (env_base or profile.image_gen.base_url or "").strip().rstrip("/")
-    model_id = (env_model or profile.image_gen.model_id or "").strip()
-    api_type = (env_type or profile.image_gen.api_type or "openai-images").strip()
-    resolved_key = env_key
+    base_url = (env_base or eff_profile.image_gen.base_url or "").strip().rstrip("/")
+    model_id = (env_model or eff_profile.image_gen.model_id or "").strip()
+    api_type = (env_type or eff_profile.image_gen.api_type or "openai-images").strip()
+    card_key = resolve_slot_card_credential(paths, eff_profile, "imageGen", api_type, base_url)
+    resolved_key = ws_key or card_key or env_key
     if not resolved_key and base_url:
         try:
             resolved_key = read_provider_credential(paths, api_type, base_url, required=False)
@@ -273,11 +290,12 @@ def generate_spot_illustration(
     *,
     size: str = "1024x1024",
     app_paths: AppPaths | None = None,
+    ws: Any = None,
     endpoint: ImageGenEndpoint | None = None,
     http_client: httpx.Client | None = None,
 ) -> IllustrateResult:
     """Generate a clean white-background spot illustration PNG, or return unavailable for graceful SVG fallback."""
-    cfg = endpoint or resolve_image_gen_config(app_paths)
+    cfg = endpoint or resolve_image_gen_config(app_paths, ws=ws)
     if cfg is None:
         return IllustrateResult(ok=False, available=False, error="IMAGE_GEN_UNAVAILABLE")
 
@@ -373,11 +391,12 @@ def generate_academic_diagram(
     lang: str = "zh",
     out_png: Path | None = None,
     app_paths: AppPaths | None = None,
+    ws: Any = None,
     endpoint: ImageGenEndpoint | None = None,
     http_client: httpx.Client | None = None,
 ) -> IllustrateResult:
     """Generate a publication-grade flat 2D academic architecture or mechanism schematic (PNG + exact-width PDF)."""
-    cfg = endpoint or resolve_image_gen_config(app_paths)
+    cfg = endpoint or resolve_image_gen_config(app_paths, ws=ws)
     if cfg is None:
         return IllustrateResult(ok=False, available=False, error="IMAGE_GEN_UNAVAILABLE")
 

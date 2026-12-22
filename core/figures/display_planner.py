@@ -516,6 +516,7 @@ def run_display_planner(
             route.provider.base_url,
             explicit_key=api_key,
             route_slot="U4",
+            ws_env_file=ws.env_file,
         )
         if resolved_key:
             prompt = (

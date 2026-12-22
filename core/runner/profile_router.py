@@ -729,3 +729,27 @@ def save_model_profile(profile: ModelProfile, app_paths: AppPaths | None = None)
     """Persist ModelProfile atomically to config/model_profile.json."""
     paths = app_paths or AppPaths.default()
     return save_validated_json(paths.model_profile_file, profile, by_alias=True)
+
+
+def has_workspace_model_profile(ws: Any) -> bool:
+    """Return True when the given workspace has its own .workspace/model_profile.json override."""
+    if ws is None:
+        return False
+    profile_path = getattr(ws, "model_profile_json", None)
+    return isinstance(profile_path, Path) and profile_path.is_file()
+
+
+def load_workspace_model_profile(ws: Any, app_paths: AppPaths | None = None) -> ModelProfile:
+    """Load per-workspace .workspace/model_profile.json if present, else fall back to global default profile."""
+    if ws is not None:
+        profile_path = getattr(ws, "model_profile_json", None)
+        if isinstance(profile_path, Path) and profile_path.is_file():
+            return load_validated_json(profile_path, ModelProfile, default_factory=ModelProfile)
+    return load_model_profile(app_paths)
+
+
+def save_workspace_model_profile(ws: Any, profile: ModelProfile) -> Path:
+    """Persist a per-workspace ModelProfile atomically to .workspace/model_profile.json."""
+    profile_path: Path = ws.model_profile_json
+    profile_path.parent.mkdir(parents=True, exist_ok=True)
+    return save_validated_json(profile_path, profile, by_alias=True)

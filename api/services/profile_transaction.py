@@ -6,7 +6,7 @@ import logging
 import stat
 import threading
 from pathlib import Path
-from typing import Mapping
+from typing import Any, Mapping
 
 from api.services.env_store import read_secret_with_origin
 from api.services.provider_credentials import (
@@ -23,8 +23,15 @@ from api.services.provider_credentials import (
 )
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile
-from core.runner.profile_router import load_model_profile, save_model_profile
+from core.runner.profile_router import (
+    load_model_profile,
+    load_workspace_model_profile,
+    save_model_profile,
+    save_workspace_model_profile,
+)
+from core.runner.provider_credentials import resolve_slot_card_credential
 from lib.utils.atomic_write import atomic_write_bytes
+from lib.utils.env_file import read_env_pair, upsert_env_file
 
 logger = logging.getLogger(__name__)
 _PROFILE_LOCK = threading.Lock()
@@ -147,4 +154,123 @@ def save_profile_transaction(
             if cred_batch or clean_extra:
                 _restore(paths.env_file, env_snapshot)
             _restore(paths.model_profile_file, profile_snapshot)
+            raise
+
+
+def save_workspace_profile_transaction(
+    paths: AppPaths,
+    ws: Any,
+    profile: ModelProfile,
+    api_key: str = "",
+    *,
+    route_api_keys: Mapping[str, str] | None = None,
+    extra_secrets: Mapping[str, str] | None = None,
+    dry_run: bool = False,
+) -> None:
+    """Validate and atomically persist a per-workspace ModelProfile + custom keys without touching global config."""
+    ws_env: Path | None = getattr(ws, "env_file", None) if ws is not None else None
+    ws_prof_path: Path | None = getattr(ws, "model_profile_json", None) if ws is not None else None
+
+    with _PROFILE_LOCK:
+        previous_profile = load_workspace_model_profile(ws, paths) if ws is not None else load_model_profile(paths)
+        primary_scope = profile_provider_scope(profile)
+
+        normalized_route_keys: dict[str, str] = {}
+        for raw_slot, raw_val in (route_api_keys or {}).items():
+            cleaned = str(raw_val or "").strip()
+            if not cleaned:
+                continue
+            slot = normalize_route_slot(raw_slot)
+            if slot == "primary":
+                if not api_key:
+                    api_key = cleaned
+                continue
+            normalized_route_keys[slot] = cleaned
+
+        def _has_bound_key(slot_name: str, api_type: str, base_url: str, target_scope: str) -> bool:
+            kn, sn = route_env_var_names(slot_name)
+            if ws_env is not None and ws_env.is_file():
+                wk, wsc = read_env_pair(kn, sn, ws_env, fallback_environ=False)
+                if wk and wsc == target_scope:
+                    return True
+            if resolve_slot_card_credential(paths, profile, slot_name, api_type, base_url):
+                return True
+            gk, gsc = read_secret_with_origin(kn, sn, paths)
+            if gk and gsc == target_scope:
+                return True
+            if slot_name != "primary":
+                gpk, gpsc = read_secret_with_origin(API_KEY_NAME, API_SCOPE_NAME, paths)
+                if gpk and gpsc == target_scope:
+                    return True
+            return False
+
+        # Primary endpoint check: if a previous global/ws key existed and primary URL moved to an unbound endpoint, require key.
+        prev_global_key, prev_global_scope = read_secret_with_origin(API_KEY_NAME, API_SCOPE_NAME, paths)
+        primary_has_key = bool(
+            api_key
+            or _has_bound_key("primary", profile.provider.api_type, profile.provider.base_url, primary_scope)
+        )
+        if not primary_has_key and prev_global_key:
+            try:
+                prev_scope = profile_provider_scope(previous_profile)
+            except ValueError:
+                prev_scope = ""
+            if primary_scope != prev_scope or prev_global_scope != primary_scope:
+                raise CredentialScopeError("主模型请求地址或协议已变更，请填写对应的 API Key（或从已保存卡片选择）。")
+
+        u4_prov = effective_slot_provider(profile, "U4")
+        u4_scope = credential_scope(u4_prov.api_type, u4_prov.base_url)
+        u4_has_valid_key = bool(
+            "U4" in normalized_route_keys
+            or _has_bound_key("U4", u4_prov.api_type, u4_prov.base_url, u4_scope)
+            or (u4_scope == primary_scope and primary_has_key)
+        )
+
+        ws_env_updates: dict[str, str] = {}
+        if api_key:
+            kn, sn = route_env_var_names("primary")
+            ws_env_updates[kn] = api_key
+            ws_env_updates[sn] = primary_scope
+
+        for slot in ROUTE_SLOTS:
+            if slot == "primary":
+                continue
+            prov = effective_slot_provider(profile, slot)
+            eff_scope = credential_scope(prov.api_type, prov.base_url)
+            supplied_slot_key = normalized_route_keys.get(slot, "")
+            if supplied_slot_key:
+                kn, sn = route_env_var_names(slot)
+                ws_env_updates[kn] = supplied_slot_key
+                ws_env_updates[sn] = eff_scope
+                continue
+            if slot.startswith("artist_") and eff_scope == u4_scope and u4_has_valid_key:
+                continue
+            if eff_scope != primary_scope:
+                if not _has_bound_key(slot, prov.api_type, prov.base_url, eff_scope):
+                    raise CredentialScopeError(
+                        f"{_slot_label(slot)}配置了独立的请求地址或协议，请填写并保存对应的 API Key。"
+                    )
+
+        for k, v in (extra_secrets or {}).items():
+            ck = str(k).strip()
+            cv = str(v).strip()
+            if ck in ("VISION_API_KEY", "VISION_SECONDARY_API_KEY", "IMAGE_GEN_API_KEY") and cv:
+                ws_env_updates[ck] = cv
+
+        if dry_run:
+            return
+        if ws is None or ws_prof_path is None or ws_env is None:
+            raise ValueError("Workspace paths are required to save a workspace model profile.")
+
+        profile_snapshot = _snapshot(ws_prof_path)
+        env_snapshot = _snapshot(ws_env) if ws_env_updates else None
+        try:
+            if ws_env_updates:
+                upsert_env_file(ws_env, ws_env_updates, restrict_permissions=True)
+            save_workspace_model_profile(ws, profile)
+        except Exception:
+            logger.exception("Workspace profile transaction failed; restoring snapshots for %s", ws_prof_path)
+            if ws_env_updates:
+                _restore(ws_env, env_snapshot)
+            _restore(ws_prof_path, profile_snapshot)
             raise

@@ -12,8 +12,10 @@ import {
   redoWorkspaceFigure,
   revealFileLocation,
   runWorkflow,
+  saveWorkspaceModelProfile,
   undoWorkspacePatch,
   updateWorkspaceOutputDir,
+  validateModelProfile,
   type ModelCardSavePayload,
 } from "../api/client";
 import { BUILTIN_ATLAS_TEMPLATES } from "../data/atlasCatalog";
@@ -106,15 +108,18 @@ export interface StudioContextValue {
   ) => Promise<{ effortResolutions: Record<string, EffortResolutionInfo>; supportedLevels: string[] } | null>;
   recommendedUnitEfforts: Record<StageId, EffortLevel>;
   recommendedRoleEfforts: Record<string, EffortLevel>;
-  saveAllSettings: (payload: {
-    defaultOutputDir: string;
-    defaultContest: string;
-    defaultConfirmMode: ConfirmMode;
-    modelSettings: ModelSettings;
-    apiKey?: string;
-    routeApiKeys?: Partial<Record<RouteSlot, string>> & Record<string, string | undefined>;
-    extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string };
-  }) => Promise<void>;
+  saveAllSettings: (
+    payload: {
+      defaultOutputDir: string;
+      defaultContest: string;
+      defaultConfirmMode: ConfirmMode;
+      modelSettings: ModelSettings;
+      apiKey?: string;
+      routeApiKeys?: Partial<Record<RouteSlot, string>> & Record<string, string | undefined>;
+      extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string };
+    },
+    options?: { closeModal?: boolean; successToast?: string },
+  ) => Promise<boolean>;
   resetRecommendedEfforts: () => void;
   runConnectionTest: (params: {
     baseUrl: string;
@@ -230,7 +235,14 @@ export interface StudioContextValue {
   setNewOutputDir: (v: string) => void;
   newConfirmMode: ConfirmMode;
   setNewConfirmMode: (v: ConfirmMode) => void;
-  startNewModeling: () => Promise<void>;
+  startNewModeling: (
+    customModelConfig?: {
+      modelSettings: ModelSettings;
+      apiKey?: string;
+      routeApiKeys?: Partial<Record<RouteSlot, string>> & Record<string, string | undefined>;
+      extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string };
+    } | null,
+  ) => Promise<boolean>;
   confirmDialog: ConfirmDialogSpec | null;
   askConfirm: (spec: ConfirmDialogSpec) => void;
   closeConfirm: () => void;
@@ -1055,71 +1067,115 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     [refreshBackendWorkspace, showToast, winState],
   );
 
-  const startNewModeling = useCallback(async () => {
-    const workName = newWorkName.trim() || "2026 新建建模任务";
-    const realFiles = draftUploads.map((d) => d.file).filter((f): f is File => Boolean(f));
-    const chosenOutDir = newOutputDir.trim() || settings.defaultOutputDir;
-    const isSingleZip = realFiles.length === 1 && realFiles[0].name.toLowerCase().endsWith(".zip");
-    try {
-      let meta = isSingleZip
-        ? await importWorkspaceZip({
-            archive: realFiles[0],
-            name: workName,
-            contest: newContest,
-            confirmMode: newConfirmMode,
-          })
-        : await createWorkspace({
-            name: workName,
-            contest: newContest,
-            confirmMode: newConfirmMode,
-            outputDir: chosenOutDir,
-            files: realFiles,
-          });
-      if (isSingleZip && chosenOutDir) {
-        const updated = await updateWorkspaceOutputDir(meta.project_id, chosenOutDir, false).catch(() => null);
-        if (updated?.workspace) meta = updated.workspace;
+  const startNewModeling = useCallback(
+    async (
+      customModelConfig?: {
+        modelSettings: ModelSettings;
+        apiKey?: string;
+        routeApiKeys?: Partial<Record<RouteSlot, string>> & Record<string, string | undefined>;
+        extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string };
+      } | null,
+    ): Promise<boolean> => {
+      const workName = newWorkName.trim() || "2026 新建建模任务";
+      const realFiles = draftUploads.map((d) => d.file).filter((f): f is File => Boolean(f));
+      const chosenOutDir = newOutputDir.trim() || settings.defaultOutputDir;
+      const isSingleZip = realFiles.length === 1 && realFiles[0].name.toLowerCase().endsWith(".zip");
+      const customRouteKeys: Record<string, string> = {};
+      if (customModelConfig?.routeApiKeys) {
+        for (const [k, v] of Object.entries(customModelConfig.routeApiKeys)) {
+          if (v && v.trim()) customRouteKeys[k] = v.trim();
+        }
       }
-      backendOnlineRef.current = true;
-      const created = workspaceMetaToWorkItem(meta);
-      setWorks((prev) => [created, ...prev.filter((w) => !w.isDemo && w.id !== created.id)]);
-      setActiveWorkId(created.id);
-      setDraftUploads([]);
-      setNewWorkName("");
+      const customBackendProfile = customModelConfig
+        ? settings.buildBackendProfile(customModelConfig.modelSettings)
+        : null;
+
+      try {
+        if (customModelConfig && customBackendProfile) {
+          await validateModelProfile(
+            customBackendProfile,
+            customModelConfig.apiKey,
+            customRouteKeys,
+            customModelConfig.extraSecrets,
+          );
+        }
+        let meta = isSingleZip
+          ? await importWorkspaceZip({
+              archive: realFiles[0],
+              name: workName,
+              contest: newContest,
+              confirmMode: newConfirmMode,
+            })
+          : await createWorkspace({
+              name: workName,
+              contest: newContest,
+              confirmMode: newConfirmMode,
+              outputDir: chosenOutDir,
+              files: realFiles,
+            });
+        if (isSingleZip && chosenOutDir) {
+          const updated = await updateWorkspaceOutputDir(meta.project_id, chosenOutDir, false).catch(() => null);
+          if (updated?.workspace) meta = updated.workspace;
+        }
+        if (customModelConfig && customBackendProfile) {
+          await saveWorkspaceModelProfile(
+            meta.project_id,
+            customBackendProfile,
+            customModelConfig.apiKey,
+            customRouteKeys,
+            customModelConfig.extraSecrets,
+          );
+        }
+        backendOnlineRef.current = true;
+        const created = workspaceMetaToWorkItem(meta);
+        setWorks((prev) => [created, ...prev.filter((w) => !w.isDemo && w.id !== created.id)]);
+        setActiveWorkId(created.id);
+        setDraftUploads([]);
+        setNewWorkName("");
+        setView("workbench");
+        const cfgTag = customModelConfig ? "（已应用本次独立模型配置）" : "";
+        showToast(
+          (isSingleZip ? `已导入 ZIP 赛题包：${created.name}` : `已创建工作区：${created.name}`) + cfgTag,
+        );
+        return true;
+      } catch (err) {
+        if (realFiles.length || customModelConfig || err instanceof ApiHttpError || backendOnlineRef.current) {
+          const msg =
+            err instanceof TypeError && realFiles.length
+              ? "未收到上传结果。请先检查工作区列表和服务连接，确认未创建后再重新选择文件。"
+              : err instanceof Error
+                ? err.message
+                : "创建工作区失败";
+          showToast(`创建失败：${msg}`);
+          return false;
+        }
+        /* Only allow local offline demo fallback when backend is completely unreachable. */
+      }
+      const localWork = createLocalFallbackWork({
+        workName,
+        contestId: newContest,
+        confirmMode: newConfirmMode,
+        outputDir: chosenOutDir,
+        draftUploads,
+        palette: atlasPalette,
+      });
+      setWorks((prev) => [localWork, ...prev]);
+      setActiveWorkId(localWork.id);
       setView("workbench");
-      showToast(isSingleZip ? `已导入 ZIP 赛题包：${created.name}` : `已创建工作区：${created.name}`);
-      return;
-    } catch (err) {
-      if (realFiles.length || err instanceof ApiHttpError || backendOnlineRef.current) {
-        const msg = err instanceof TypeError && realFiles.length
-          ? "未收到上传结果。请先检查工作区列表和服务连接，确认未创建后再重新选择文件。"
-          : err instanceof Error ? err.message : "创建工作区失败";
-        showToast(`创建失败：${msg}`);
-        return;
-      }
-      /* Only allow local offline demo fallback when backend is completely unreachable. */
-    }
-    const localWork = createLocalFallbackWork({
-      workName,
-      contestId: newContest,
-      confirmMode: newConfirmMode,
-      outputDir: chosenOutDir,
+      return true;
+    },
+    [
+      atlasPalette,
+      backendOnlineRef,
       draftUploads,
-      palette: atlasPalette,
-    });
-    setWorks((prev) => [localWork, ...prev]);
-    setActiveWorkId(localWork.id);
-    setView("workbench");
-  }, [
-    atlasPalette,
-    backendOnlineRef,
-    draftUploads,
-    newConfirmMode,
-    newContest,
-    newOutputDir,
-    newWorkName,
-    settings.defaultOutputDir,
-    showToast,
-  ]);
+      newConfirmMode,
+      newContest,
+      newOutputDir,
+      newWorkName,
+      settings,
+      showToast,
+    ],
+  );
 
   const openFileLocation = useCallback(
     (path: string, projectId?: string) => {

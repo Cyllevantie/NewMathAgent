@@ -39,6 +39,14 @@ class WorkspacePaths:
         return self.meta_dir / "project.json"
 
     @property
+    def model_profile_json(self) -> Path:
+        return self.meta_dir / "model_profile.json"
+
+    @property
+    def env_file(self) -> Path:
+        return self.meta_dir / ".env"
+
+    @property
     def dep_graph_json(self) -> Path:
         return self.meta_dir / "dep_graph.json"
 

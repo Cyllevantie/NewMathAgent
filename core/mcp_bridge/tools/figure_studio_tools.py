@@ -24,7 +24,7 @@ def handle_pick_figure_template(ctx: MCPBridgeContext, args: dict[str, Any]) -> 
         template_refs_dir,
     )
     from core.figures.reference_pool import list_reference_pool
-    from core.runner.profile_router import load_model_profile
+    from core.runner.profile_router import load_workspace_model_profile
 
     req_palette = str(args.get("palette") or "").strip() or None
     req_cmap = str(args.get("cmap") or "").strip() or None
@@ -57,7 +57,7 @@ def handle_pick_figure_template(ctx: MCPBridgeContext, args: dict[str, Any]) -> 
         }
 
     if mode == "plan_displays":
-        profile = load_model_profile(ctx.app_paths)
+        profile = load_workspace_model_profile(ctx.ws, ctx.app_paths)
         api_key = str(os.environ.get("ZCODE_API_KEY") or "").strip()
         plan_specs = args.get("figure_plan") if isinstance(args.get("figure_plan"), list) else None
         return run_display_planner(
@@ -313,14 +313,14 @@ def handle_paperdraw_parallel(ctx: MCPBridgeContext, args: dict[str, Any]) -> di
         run_studio_say,
     )
     from core.figures.table_studio import render_designed_table
-    from core.runner.profile_router import load_model_profile
+    from core.runner.profile_router import load_workspace_model_profile
 
     action = str(args.get("action") or "draw").strip().lower()
     fig_id = str(args.get("fig_id") or args.get("table_id") or "").strip()
     if not fig_id:
         return {"ok": False, "error": "fig_id (or table_id) is required."}
 
-    profile = load_model_profile(ctx.app_paths)
+    profile = load_workspace_model_profile(ctx.ws, ctx.app_paths)
     api_key = str(os.environ.get("ZCODE_API_KEY") or "").strip()
     palette_arg = str(args.get("palette") or "") or None
     cmap_arg = str(args.get("cmap") or "") or None
@@ -456,7 +456,7 @@ def handle_check_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.Ca
     from core.figures.vision_client import make_vision_callback
 
     use_vision = bool(args.get("use_vision", True))
-    vision_fn = make_vision_callback(mode="figure", app_paths=ctx.app_paths) if use_vision else None
+    vision_fn = make_vision_callback(mode="figure", app_paths=ctx.app_paths, ws=ctx.ws) if use_vision else None
     eff_template_id = str(args.get("template_id") or "").strip() or lookup_planned_template_id(ctx.ws, fig_id)
     result = inspect_figure(
         ctx.ws,

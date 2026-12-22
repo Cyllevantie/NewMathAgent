@@ -734,6 +734,7 @@ def _resolve_artist_route_and_key(
     artist_id: str,
     api_key: str,
     runner: ZCodeRunner,
+    ws: WorkspacePaths | None = None,
 ) -> tuple[Any, str]:
     eff_slot = artist_id if re.fullmatch(r"artist_[1-4]", str(artist_id or "")) else "artist_1"
     route = resolve_figure_artist_route(
@@ -749,6 +750,7 @@ def _resolve_artist_route_and_key(
         route.provider.base_url,
         explicit_key=api_key,
         route_slot=eff_slot,
+        ws_env_file=ws.env_file if ws is not None else None,
     )
     if not resolved_key:
         raise ValueError(f"未配置 {eff_slot} / U4 模型 API Key，无法启动画手。")
@@ -778,7 +780,7 @@ def _run_persistent_artist_turn(
 ) -> dict[str, Any]:
     """Run or resume a persistent ZCode artist session with Live-DOM X-Ray & automatic blind-artist vision assist."""
     runner = ZCodeRunner(app_paths=app_paths)
-    route, resolved_key = _resolve_artist_route_and_key(profile, app_paths, artist_id, api_key, runner)
+    route, resolved_key = _resolve_artist_route_and_key(profile, app_paths, artist_id, api_key, runner, ws=ws)
     hdir.mkdir(parents=True, exist_ok=True)
     extra_env = color_ctx.to_env_dict()
     session_start = time.monotonic()
@@ -1025,7 +1027,7 @@ def _run_persistent_artist_turn(
             )
 
         # Independent visual critique: ALWAYS inspect first_figure and any artist lacking strong native vision.
-        v_cfg = resolve_vision_config(app_paths)
+        v_cfg = resolve_vision_config(app_paths, ws=ws)
         need_visual_audit = (kind == "first_figure") or (not _route_has_strong_vision(route))
         if (
             not repair_reasons
@@ -1042,6 +1044,7 @@ def _run_persistent_artist_turn(
                 {"fig_id": artist_id, "track": "matplotlib" if out_kind == "python" else "html_katex", "width_mm": width_mm},
                 mode="figure",
                 app_paths=app_paths,
+                ws=ws,
             )
             if v_code == 1:
                 for vi in v_issues:
@@ -1738,7 +1741,7 @@ def run_parallel_artists(
             if profile is not None:
                 try:
                     runner = ZCodeRunner(app_paths=app_paths)
-                    route, resolved_key = _resolve_artist_route_and_key(profile, app_paths, "artist_1", api_key, runner)
+                    route, resolved_key = _resolve_artist_route_and_key(profile, app_paths, "artist_1", api_key, runner, ws=ws)
                     spec_prompt = build_ai_diagram_spec_prompt(
                         topic=topic,
                         section=section,
@@ -1771,7 +1774,7 @@ def run_parallel_artists(
                 f"# AI Academic Diagram Spec ({ai_style})\n\n{spec_desc}\n\nLabels: {', '.join(spec_labels)}\n",
                 encoding="utf-8",
             )
-            img_cfg = resolve_image_gen_config(app_paths)
+            img_cfg = resolve_image_gen_config(app_paths, ws=ws)
             model_id_label = img_cfg.model_id if img_cfg else "gpt-image"
             ai_res = generate_academic_diagram(
                 spec_desc,
@@ -1784,6 +1787,7 @@ def run_parallel_artists(
                 lang="zh",
                 out_png=out_png,
                 app_paths=app_paths,
+                ws=ws,
             )
             if ai_res.ok and out_pdf.is_file():
                 out_kind = "ai_image"
@@ -1977,7 +1981,7 @@ def run_parallel_artists(
             results.append(fut.result())
 
     # Multimodal visual scoring across competing candidates (HTML / Python / TikZ / gpt-image)
-    if artist_executor is None and len([r for r in results if r.get("ok")]) >= 2 and resolve_vision_config(app_paths) is not None:
+    if artist_executor is None and len([r for r in results if r.get("ok")]) >= 2 and resolve_vision_config(app_paths, ws=ws) is not None:
         ok_res = [r for r in results if r.get("ok")]
 
         def _score_vis(cand: dict[str, Any]) -> tuple[str, dict[str, Any]]:
@@ -1988,6 +1992,7 @@ def run_parallel_artists(
                 kind=eff_kind,
                 render_engine=str(cand.get("render_engine") or "html"),
                 app_paths=app_paths,
+                ws=ws,
             )
             return str(cand["artist_id"]), v
 
@@ -2793,9 +2798,9 @@ def run_studio_propose(
     if profile is None:
         raise ValueError("Missing ModelProfile for Studio propose.")
     runner = ZCodeRunner(app_paths=app_paths)
-    route, resolved_key = _resolve_artist_route_and_key(profile, app_paths, aid, api_key, runner)
+    route, resolved_key = _resolve_artist_route_and_key(profile, app_paths, aid, api_key, runner, ws=ws)
     can_see = _route_supports_vision_image(route)
-    v_cfg = resolve_vision_config(app_paths)
+    v_cfg = resolve_vision_config(app_paths, ws=ws)
     if (
         not can_see
         and (adir / "picture.png").is_file()
@@ -2807,6 +2812,7 @@ def run_studio_propose(
             {"fig_id": fig_id, "track": "matplotlib" if is_python else "html_katex", "width_mm": width_mm},
             mode="figure",
             app_paths=app_paths,
+            ws=ws,
         )
         if v_issues:
             audit_lines.append(f"Vision review (code={v_code}): {json.dumps(v_issues, ensure_ascii=False)}")
@@ -2937,6 +2943,7 @@ def run_studio_proof(
             fig_id=fig_id,
             width_mm=width_mm,
             app_paths=app_paths,
+            ws=ws,
         )
         if png_path.is_file()
         else {"available": False, "verdict": "unavailable", "reviewers": [], "confirmed_issues": [], "notes": []}

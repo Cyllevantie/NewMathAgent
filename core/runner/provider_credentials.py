@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 import re
 
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile, ProviderConfig
 from core.runner.provider_scope import provider_credential_scope
-from lib.utils.env_file import read_env_pair
+from lib.utils.env_file import read_env_pair, read_env_value
 
 API_KEY_NAME = "ZCODE_API_KEY"
 API_SCOPE_NAME = "NMA_ZCODE_API_KEY_SCOPE"
@@ -143,9 +144,12 @@ def effective_slot_provider(profile: ModelProfile, slot: str) -> ProviderConfig:
 def read_provider_credential(
     app_paths: AppPaths, api_type: str, base_url: str, *, required: bool = True,
     key_name: str = API_KEY_NAME, scope_name: str = API_SCOPE_NAME,
+    env_file: Path | None = None,
+    fallback_environ: bool = True,
 ) -> str:
     """Return a stored key only for its exact protocol and endpoint scope."""
-    key, bound_scope = read_env_pair(key_name, scope_name, app_paths.env_file, fallback_environ=True)
+    target_env = env_file if env_file is not None else app_paths.env_file
+    key, bound_scope = read_env_pair(key_name, scope_name, target_env, fallback_environ=fallback_environ)
     if not key:
         if required:
             raise CredentialScopeError("No API Key is configured for the provider endpoint.")
@@ -165,6 +169,55 @@ def read_provider_credential(
     return key
 
 
+def read_card_credential_by_id(
+    app_paths: AppPaths,
+    card_id: str,
+    api_type: str,
+    base_url: str,
+) -> str:
+    """Read a model card's bound key from global .env only when its scope matches exactly."""
+    cid = str(card_id or "").strip()
+    if not cid or not base_url:
+        return ""
+    try:
+        key_name, scope_name = card_env_var_names(cid)
+        return read_provider_credential(
+            app_paths,
+            api_type,
+            base_url,
+            required=False,
+            key_name=key_name,
+            scope_name=scope_name,
+            fallback_environ=False,
+        )
+    except ValueError:
+        return ""
+
+
+def resolve_slot_card_credential(
+    app_paths: AppPaths,
+    profile: ModelProfile,
+    slot: str,
+    api_type: str,
+    base_url: str,
+) -> str:
+    """Read the bound card credential referenced by profile.slot_card_ids[slot] on exact scope match."""
+    slot_refs = getattr(profile, "slot_card_ids", None) or {}
+    if not slot_refs or not base_url:
+        return ""
+    cid = str(slot_refs.get(slot) or "").strip()
+    if not cid:
+        return ""
+    return read_card_credential_by_id(app_paths, cid, api_type, base_url)
+
+
+def read_workspace_env_secret(ws_env_file: Path | None, key_name: str) -> str:
+    """Read a non-empty secret strictly from a workspace-local .workspace/.env file."""
+    if ws_env_file is None or not ws_env_file.is_file():
+        return ""
+    return read_env_value(key_name, ws_env_file, fallback_environ=False)
+
+
 def read_slot_credential(
     app_paths: AppPaths,
     slot: str,
@@ -172,6 +225,8 @@ def read_slot_credential(
     base_url: str,
     *,
     required: bool = True,
+    env_file: Path | None = None,
+    fallback_environ: bool = True,
 ) -> str:
     """Read a credential bound to a specific route slot ('primary', 'chat', or 'U1'..'U5')."""
     key_name, scope_name = route_env_var_names(slot)
@@ -182,6 +237,8 @@ def read_slot_credential(
         required=required,
         key_name=key_name,
         scope_name=scope_name,
+        env_file=env_file,
+        fallback_environ=fallback_environ,
     )
 
 
@@ -193,12 +250,59 @@ def resolve_route_credential(
     *,
     explicit_key: str = "",
     route_slot: str = "",
+    ws_env_file: Path | None = None,
 ) -> str:
-    """Resolve the credential for a route: slot-bound key first, else primary key on matching scope."""
+    """Resolve credential safely for concurrent workspaces: workspace .env -> bound card -> global slot -> primary."""
     if not base_url:
         return ""
     route_scope = provider_credential_scope(api_type, base_url)
     norm_slot = normalize_route_slot(route_slot) if route_slot else ""
+    primary_scope = ""
+    if profile.provider.base_url.strip():
+        try:
+            primary_scope = provider_credential_scope(profile.provider.api_type, profile.provider.base_url)
+        except ValueError:
+            primary_scope = ""
+
+    # 1. Per-workspace custom .env (strictly isolated to this workspace, never falls back to process env).
+    if ws_env_file is not None and ws_env_file.is_file():
+        if norm_slot and norm_slot != "primary":
+            ws_slot_key = read_slot_credential(
+                app_paths, norm_slot, api_type, base_url,
+                required=False, env_file=ws_env_file, fallback_environ=False,
+            )
+            if ws_slot_key:
+                return ws_slot_key
+            if norm_slot.startswith("artist_"):
+                ws_u4_key = read_slot_credential(
+                    app_paths, "U4", api_type, base_url,
+                    required=False, env_file=ws_env_file, fallback_environ=False,
+                )
+                if ws_u4_key:
+                    return ws_u4_key
+        if route_scope == primary_scope or norm_slot in ("", "primary"):
+            ws_prim_key = read_provider_credential(
+                app_paths, api_type, base_url,
+                required=False, env_file=ws_env_file, fallback_environ=False,
+            )
+            if ws_prim_key:
+                return ws_prim_key
+
+    # 2. Bound reusable model card key (concurrent-safe across workspaces with different configs).
+    if norm_slot and norm_slot != "primary":
+        card_key = resolve_slot_card_credential(app_paths, profile, norm_slot, api_type, base_url)
+        if card_key:
+            return card_key
+        if norm_slot.startswith("artist_"):
+            u4_card_key = resolve_slot_card_credential(app_paths, profile, "U4", api_type, base_url)
+            if u4_card_key:
+                return u4_card_key
+    if route_scope == primary_scope or norm_slot in ("", "primary"):
+        prim_card_key = resolve_slot_card_credential(app_paths, profile, "primary", api_type, base_url)
+        if prim_card_key:
+            return prim_card_key
+
+    # 3. Global per-slot key bound in app_paths.env_file.
     if norm_slot and norm_slot != "primary":
         slot_key = read_slot_credential(app_paths, norm_slot, api_type, base_url, required=False)
         if slot_key:
@@ -208,12 +312,7 @@ def resolve_route_credential(
             if u4_key:
                 return u4_key
 
-    primary_scope = ""
-    if profile.provider.base_url.strip():
-        try:
-            primary_scope = provider_credential_scope(profile.provider.api_type, profile.provider.base_url)
-        except ValueError:
-            primary_scope = ""
+    # 4. Explicit / global primary key on matching endpoint scope.
     if route_scope == primary_scope:
         if explicit_key:
             return explicit_key

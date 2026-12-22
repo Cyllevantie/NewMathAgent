@@ -11,7 +11,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from api.deps import app_paths as _app_paths, corrupt_http_error
+from api.deps import app_paths as _app_paths, corrupt_http_error, require_workspace
 from api.local_access import validate_provider_url
 from api.services.env_store import mask_secret, read_secret_with_origin
 from api.services.provider_credentials import (
@@ -30,7 +30,7 @@ from api.services.model_cards_service import (
     resolve_slot_cards_for_profile_save,
 )
 from api.services.model_discovery import discover_models
-from api.services.profile_transaction import save_profile_transaction
+from api.services.profile_transaction import save_profile_transaction, save_workspace_profile_transaction
 from core.contracts.app_paths import AppPaths
 from core.contracts.state_io import CorruptStateFileError
 from core.contracts.schemas import (
@@ -43,15 +43,18 @@ from core.contracts.schemas import (
 )
 from core.runner.profile_router import (
     EngineMode,
+    has_workspace_model_profile,
     load_model_profile,
+    load_workspace_model_profile,
     pick_reasoning_level,
     resolve_context_limits,
     resolve_effort_table,
     resolve_model_capabilities,
     resolve_unit_route,
 )
-from core.runner.provider_credentials import effective_slot_provider
+from core.runner.provider_credentials import effective_slot_provider, resolve_slot_card_credential
 from core.runner.zcode_runner import detect_zcode_runtime
+from lib.utils.env_file import read_env_pair
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["model_config"])
@@ -101,7 +104,7 @@ def _scoped_profile_key(profile: ModelProfile, paths: AppPaths, *, required: boo
         return ""
 
 
-def _build_profile_response(profile: ModelProfile, paths: AppPaths) -> dict[str, Any]:
+def _build_profile_response(profile: ModelProfile, paths: AppPaths, *, ws: Any = None) -> dict[str, Any]:
     provider = profile.provider
     caps = resolve_model_capabilities(
         provider.model_id,
@@ -138,12 +141,27 @@ def _build_profile_response(profile: ModelProfile, paths: AppPaths) -> dict[str,
         note=chat_note,
     )
     physical_window, hard_threshold = resolve_context_limits(profile.context_window_preset, provider, caps)
-    saved_key, saved_scope = read_secret_with_origin(API_KEY_NAME, API_SCOPE_NAME, paths)
+    ws_env = getattr(ws, "env_file", None) if ws is not None else None
+    saved_key = ""
+    key_bound = False
     try:
         validate_provider_url(profile.provider.base_url)
         validate_profile_routes(profile)
-        key_bound = bool(saved_key and saved_scope == profile_provider_scope(profile))
+        expected_scope = profile_provider_scope(profile)
+        if ws_env is not None and ws_env.is_file():
+            wk, ws_sc = read_env_pair(API_KEY_NAME, API_SCOPE_NAME, ws_env, fallback_environ=False)
+            if wk and ws_sc == expected_scope:
+                saved_key, key_bound = wk, True
+        if not key_bound:
+            ck = resolve_slot_card_credential(paths, profile, "primary", profile.provider.api_type, profile.provider.base_url)
+            if ck:
+                saved_key, key_bound = ck, True
+        if not key_bound:
+            gk, saved_scope = read_secret_with_origin(API_KEY_NAME, API_SCOPE_NAME, paths)
+            saved_key = gk
+            key_bound = bool(gk and saved_scope == expected_scope)
     except ValueError:
+        saved_key, _ = read_secret_with_origin(API_KEY_NAME, API_SCOPE_NAME, paths)
         key_bound = False
     engine_mode, engine_source = _engine_info(paths)
     return {
@@ -153,7 +171,7 @@ def _build_profile_response(profile: ModelProfile, paths: AppPaths) -> dict[str,
         "has_api_key": bool(saved_key),
         "api_key_masked": mask_secret(saved_key) if key_bound else "",
         "api_key_bound": key_bound,
-        "route_credentials": read_route_credentials_status(paths, profile),
+        "route_credentials": read_route_credentials_status(paths, profile, ws=ws),
         "physical_window_tokens": physical_window,
         "hard_threshold_tokens": hard_threshold,
         "supported_levels": caps.supported_levels,
@@ -358,9 +376,9 @@ def preview_model_profile(profile: ModelProfile, request: Request) -> dict[str, 
     return _build_profile_response(enriched, paths)
 
 
-@router.post("/api/model_profile")
-def post_model_profile(payload: dict[str, Any], request: Request) -> dict[str, Any]:
-    paths = _app_paths(request)
+def _parse_profile_save_payload(
+    payload: dict[str, Any],
+) -> tuple[ModelProfile, str, dict[str, str], dict[str, str]]:
     raw = dict(payload)
     api_key = raw.pop("apiKey", raw.pop("api_key", None))
     raw_route_keys = raw.pop("routeApiKeys", raw.pop("route_api_keys", None))
@@ -386,8 +404,14 @@ def post_model_profile(payload: dict[str, Any], request: Request) -> dict[str, A
         validate_profile_routes(profile)
     except (ValidationError, CredentialScopeError, ValueError) as exc:
         raise HTTPException(status_code=422 if isinstance(exc, ValidationError) else 409, detail=str(exc)) from exc
-
     supplied = api_key.strip() if isinstance(api_key, str) else ""
+    return profile, supplied, route_api_keys, extra_secrets
+
+
+@router.post("/api/model_profile")
+def post_model_profile(payload: dict[str, Any], request: Request) -> dict[str, Any]:
+    paths = _app_paths(request)
+    profile, supplied, route_api_keys, extra_secrets = _parse_profile_save_payload(payload)
     try:
         supplied, route_api_keys, extra_secrets = resolve_slot_cards_for_profile_save(
             paths,
@@ -408,3 +432,82 @@ def post_model_profile(payload: dict[str, Any], request: Request) -> dict[str, A
     except OSError as exc:
         raise HTTPException(status_code=500, detail="Profile and credential settings were rolled back after a write failure.") from exc
     return _build_profile_response(profile, paths)
+
+
+@router.post("/api/model_profile/validate")
+def post_validate_model_profile(payload: dict[str, Any], request: Request) -> dict[str, Any]:
+    """Dry-run validate a session-specific model profile and its credential bindings without persisting."""
+    paths = _app_paths(request)
+    profile, supplied, route_api_keys, extra_secrets = _parse_profile_save_payload(payload)
+    enriched = hydrate_slot_card_capabilities(paths, profile)
+    try:
+        save_workspace_profile_transaction(
+            paths,
+            None,
+            enriched,
+            supplied,
+            route_api_keys=route_api_keys,
+            extra_secrets=extra_secrets,
+            dry_run=True,
+        )
+    except (CredentialScopeError, ValueError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"ok": True}
+
+
+@router.get("/api/workspaces/{project_id}/model_profile")
+def get_workspace_model_profile(project_id: str, request: Request) -> dict[str, Any]:
+    """Return a workspace's effective model profile (per-workspace override if present, else global default)."""
+    _, ws, _ = require_workspace(request, project_id)
+    paths = _app_paths(request)
+    try:
+        profile = load_workspace_model_profile(ws, paths)
+    except CorruptStateFileError as exc:
+        raise corrupt_http_error(exc) from exc
+    return {
+        **_build_profile_response(profile, paths, ws=ws),
+        "has_override": has_workspace_model_profile(ws),
+        "project_id": project_id,
+    }
+
+
+@router.post("/api/workspaces/{project_id}/model_profile")
+def post_workspace_model_profile(project_id: str, payload: dict[str, Any], request: Request) -> dict[str, Any]:
+    """Persist a per-workspace model profile override without mutating global default settings."""
+    _, ws, _ = require_workspace(request, project_id)
+    paths = _app_paths(request)
+    profile, supplied, route_api_keys, extra_secrets = _parse_profile_save_payload(payload)
+    enriched = hydrate_slot_card_capabilities(paths, profile)
+    try:
+        save_workspace_profile_transaction(
+            paths,
+            ws,
+            enriched,
+            supplied,
+            route_api_keys=route_api_keys,
+            extra_secrets=extra_secrets,
+        )
+    except (CredentialScopeError, ValueError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail="Workspace model profile could not be saved.") from exc
+    return {
+        **_build_profile_response(enriched, paths, ws=ws),
+        "has_override": True,
+        "project_id": project_id,
+    }
+
+
+@router.delete("/api/workspaces/{project_id}/model_profile")
+def delete_workspace_model_profile(project_id: str, request: Request) -> dict[str, Any]:
+    """Remove a workspace's custom model profile override so it reverts to global default settings."""
+    _, ws, _ = require_workspace(request, project_id)
+    paths = _app_paths(request)
+    ws.model_profile_json.unlink(missing_ok=True)
+    ws.env_file.unlink(missing_ok=True)
+    profile = _load_profile_or_500(paths)
+    return {
+        **_build_profile_response(profile, paths),
+        "has_override": False,
+        "project_id": project_id,
+    }
