@@ -15,11 +15,13 @@ from core.runner.provider_credentials import (
     normalize_route_slot,
     read_provider_credential as read_scoped_provider_credential,
     resolve_route_credential,
+    resolve_slot_card_credential,
     route_env_var_names,
 )
 from core.runner.provider_scope import provider_credential_scope, validate_profile_provider_routes
 
 from api.services.env_store import mask_secret, read_secret_with_origin, write_secrets
+from lib.utils.env_file import read_env_pair
 
 
 def credential_scope(api_type: str, base_url: str) -> str:
@@ -99,13 +101,20 @@ def read_provider_credential(
 
 
 def read_profile_credential(
-    app_paths: AppPaths, profile: ModelProfile, *, required: bool = True,
+    app_paths: AppPaths, profile: ModelProfile, *, required: bool = True, ws: Any = None,
 ) -> str:
     try:
         validate_profile_routes(profile)
-        return read_provider_credential(
-            app_paths, profile.provider.api_type, profile.provider.base_url, required=required, slot="primary",
+        ws_env = getattr(ws, "env_file", None) if ws is not None else None
+        key = resolve_route_credential(
+            app_paths,
+            profile,
+            profile.provider.api_type,
+            profile.provider.base_url,
+            route_slot="primary",
+            ws_env_file=ws_env,
         )
+        return key
     except ValueError as exc:
         if required:
             raise CredentialScopeError(str(exc)) from exc
@@ -113,21 +122,23 @@ def read_profile_credential(
 
 
 def read_profile_slot_credential(
-    app_paths: AppPaths, profile: ModelProfile, slot: str, *, required: bool = True,
+    app_paths: AppPaths, profile: ModelProfile, slot: str, *, required: bool = True, ws: Any = None,
 ) -> str:
     """Resolve the active credential for a stage ('U1'..'U5') or 'chat', falling back to primary on matching scope."""
     norm = normalize_route_slot(slot)
     if norm == "primary":
-        return read_profile_credential(app_paths, profile, required=required)
+        return read_profile_credential(app_paths, profile, required=required, ws=ws)
     try:
         validate_profile_routes(profile)
         prov = effective_slot_provider(profile, norm)
+        ws_env = getattr(ws, "env_file", None) if ws is not None else None
         return resolve_route_credential(
             app_paths,
             profile,
             prov.api_type,
             prov.base_url,
             route_slot=norm,
+            ws_env_file=ws_env,
         )
     except ValueError as exc:
         if required:
@@ -135,33 +146,59 @@ def read_profile_slot_credential(
         return ""
 
 
-def read_route_credentials_status(app_paths: AppPaths, profile: ModelProfile) -> dict[str, dict[str, Any]]:
+def read_route_credentials_status(
+    app_paths: AppPaths, profile: ModelProfile, *, ws: Any = None,
+) -> dict[str, dict[str, Any]]:
     """Return masked, non-secret binding status for chat and U1..U5 routes."""
+    ws_env = getattr(ws, "env_file", None) if ws is not None else None
     try:
         primary_scope = profile_provider_scope(profile)
     except ValueError:
         primary_scope = ""
-    primary_key, saved_primary_scope = read_secret_with_origin(API_KEY_NAME, API_SCOPE_NAME, app_paths)
-    primary_bound = bool(primary_key and primary_scope and saved_primary_scope == primary_scope)
+    primary_key = ""
+    primary_bound = False
+    if ws_env is not None and ws_env.is_file():
+        wk, ws_sc = read_env_pair(API_KEY_NAME, API_SCOPE_NAME, ws_env, fallback_environ=False)
+        if wk and primary_scope and ws_sc == primary_scope:
+            primary_key, primary_bound = wk, True
+    if not primary_bound:
+        ck = resolve_slot_card_credential(app_paths, profile, "primary", profile.provider.api_type, profile.provider.base_url)
+        if ck:
+            primary_key, primary_bound = ck, True
+    if not primary_bound:
+        pk, saved_primary_scope = read_secret_with_origin(API_KEY_NAME, API_SCOPE_NAME, app_paths)
+        if pk and primary_scope and saved_primary_scope == primary_scope:
+            primary_key, primary_bound = pk, True
 
     statuses: dict[str, dict[str, Any]] = {}
     for slot in ROUTE_SLOTS:
         if slot == "primary":
             continue
         key_name, scope_name = route_env_var_names(slot)
-        slot_key, slot_scope = read_secret_with_origin(key_name, scope_name, app_paths)
         prov = effective_slot_provider(profile, slot)
         try:
             eff_scope = credential_scope(prov.api_type, prov.base_url)
         except ValueError:
             eff_scope = ""
         uses_custom_endpoint = bool(eff_scope and eff_scope != primary_scope)
-        own_bound = bool(slot_key and eff_scope and slot_scope == eff_scope)
+        own_key = ""
+        own_bound = False
+        if ws_env is not None and ws_env.is_file():
+            wk, ws_sc = read_env_pair(key_name, scope_name, ws_env, fallback_environ=False)
+            if wk and eff_scope and ws_sc == eff_scope:
+                own_key, own_bound = wk, True
+        if not own_bound and eff_scope:
+            ck = resolve_slot_card_credential(app_paths, profile, slot, prov.api_type, prov.base_url)
+            if ck:
+                own_key, own_bound = ck, True
+        slot_key, slot_scope = read_secret_with_origin(key_name, scope_name, app_paths)
+        if not own_bound and slot_key and eff_scope and slot_scope == eff_scope:
+            own_key, own_bound = slot_key, True
         inherits_primary_key = not own_bound and not uses_custom_endpoint and primary_bound
         statuses[slot] = {
-            "has_api_key": bool(slot_key),
+            "has_api_key": bool(own_key or slot_key),
             "api_key_bound": own_bound,
-            "api_key_masked": mask_secret(slot_key) if own_bound else "",
+            "api_key_masked": mask_secret(own_key) if own_bound else "",
             "uses_custom_endpoint": uses_custom_endpoint,
             "effective_bound": own_bound or inherits_primary_key,
         }

@@ -716,6 +716,26 @@ def hydrate_slot_card_capabilities(paths: AppPaths, profile: ModelProfile) -> Mo
                 ov.supported_levels_override = list(card.supported_levels_override)
             if card.effort_mapping and not ov.effort_mapping:
                 ov.effort_mapping = dict(card.effort_mapping)
+        elif slot in ("artist_1", "artist_2", "artist_3", "artist_4"):
+            ov = enriched.figure_artist_overrides.get(slot)
+            if ov is None:
+                ov = ProviderConfig(
+                    id=slot,
+                    api_type=card.api_type,
+                    base_url=card.base_url,
+                    model_id=card.model_id,
+                    max_output_tokens=card.max_output_tokens,
+                )
+                enriched.figure_artist_overrides[slot] = ov
+            if card.supported_levels_override and not ov.supported_levels_override:
+                ov.supported_levels_override = list(card.supported_levels_override)
+            if card.effort_mapping and not ov.effort_mapping:
+                ov.effort_mapping = dict(card.effort_mapping)
+    enriched.slot_card_ids = {
+        slot: str(raw_cid).strip()
+        for slot, raw_cid in slot_refs.items()
+        if str(raw_cid or "").strip() in by_id
+    }
     return enriched
 
 

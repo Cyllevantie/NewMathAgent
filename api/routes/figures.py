@@ -51,7 +51,7 @@ from core.figures.reference_pool import (
 from core.figures.scene_renderer import render_scene_to_svg
 from core.figures.table_studio import render_designed_table
 from core.figures.workbench_service import load_workbench_figure, save_workbench_figure
-from core.runner.profile_router import load_model_profile
+from core.runner.profile_router import load_workspace_model_profile
 
 router = APIRouter(tags=["figures"])
 _ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -230,9 +230,9 @@ def _figures_dir(request: Request) -> Path:
     return Path(__file__).resolve().parents[2] / "core" / "figures"
 
 
-def _safe_profile_key(paths: Any, profile: Any) -> str:
+def _safe_profile_key(paths: Any, profile: Any, *, ws: Any = None) -> str:
     try:
-        return read_profile_credential(paths, profile)
+        return read_profile_credential(paths, profile, ws=ws)
     except Exception:
         return ""
 
@@ -561,8 +561,8 @@ async def post_workspace_figure_candidates_generate(
     """Run publication Studio drafting (4-artist first_figure, 1-artist default experiment or 2nd form on demand, appendix)."""
     _, ws, _ = require_workspace(request, project_id)
     paths = app_paths(request)
-    profile = load_model_profile(paths)
-    api_key = _safe_profile_key(paths, profile)
+    profile = load_workspace_model_profile(ws, paths)
+    api_key = _safe_profile_key(paths, profile, ws=ws)
     topic = body.topic.strip() or fig_id
 
     eff_kind = str(body.kind or "first_figure").strip().lower()
@@ -615,8 +615,8 @@ async def post_workspace_figure_regenerate(
     """Generate ONE brand-new redesigned version at identical print size and append it to figure history."""
     _, ws, _ = require_workspace(request, project_id)
     paths = app_paths(request)
-    profile = load_model_profile(paths)
-    api_key = _safe_profile_key(paths, profile)
+    profile = load_workspace_model_profile(ws, paths)
+    api_key = _safe_profile_key(paths, profile, ws=ws)
     try:
         res = await anyio.to_thread.run_sync(
             lambda: regenerate_single_figure_version(
@@ -686,8 +686,8 @@ def post_workspace_figure_regenerate_start(
     paths = app_paths(request)
     hub = sse_hub(request)
     store = WorkspaceStore(ws)
-    profile = load_model_profile(paths)
-    api_key = _safe_profile_key(paths, profile)
+    profile = load_workspace_model_profile(ws, paths)
+    api_key = _safe_profile_key(paths, profile, ws=ws)
 
     display_title = str(body.topic or fig_id).strip()
     user_instr = str(body.instruction or "").strip()
@@ -905,8 +905,8 @@ async def post_workspace_figure_studio_say(
     """Run targeted natural-language revision (`say`) on the selected artist draft."""
     _, ws, _ = require_workspace(request, project_id)
     paths = app_paths(request)
-    profile = load_model_profile(paths)
-    api_key = _safe_profile_key(paths, profile)
+    profile = load_workspace_model_profile(ws, paths)
+    api_key = _safe_profile_key(paths, profile, ws=ws)
     try:
         res = await anyio.to_thread.run_sync(
             lambda: run_studio_say(
@@ -940,8 +940,8 @@ async def post_workspace_figure_studio_refine(
     """Run 1+3 parallel refinement (original + colour / structure / density emphases)."""
     _, ws, _ = require_workspace(request, project_id)
     paths = app_paths(request)
-    profile = load_model_profile(paths)
-    api_key = _safe_profile_key(paths, profile)
+    profile = load_workspace_model_profile(ws, paths)
+    api_key = _safe_profile_key(paths, profile, ws=ws)
     try:
         res = await anyio.to_thread.run_sync(
             lambda: run_studio_refine(
@@ -1004,8 +1004,8 @@ async def post_workspace_figure_studio_propose(
     """Critically inspect the active draft without editing it and return <= 6 checkable improvement proposals."""
     _, ws, _ = require_workspace(request, project_id)
     paths = app_paths(request)
-    profile = load_model_profile(paths)
-    api_key = _safe_profile_key(paths, profile)
+    profile = load_workspace_model_profile(ws, paths)
+    api_key = _safe_profile_key(paths, profile, ws=ws)
     try:
         res = await anyio.to_thread.run_sync(
             lambda: run_studio_propose(
@@ -1032,8 +1032,8 @@ async def post_workspace_figure_studio_proof(
     """Run independent dual proofread + mechanical/DOM audit -> optional surgical correction + before-after sheet."""
     _, ws, _ = require_workspace(request, project_id)
     paths = app_paths(request)
-    profile = load_model_profile(paths)
-    api_key = _safe_profile_key(paths, profile)
+    profile = load_workspace_model_profile(ws, paths)
+    api_key = _safe_profile_key(paths, profile, ws=ws)
     try:
         res = await anyio.to_thread.run_sync(
             lambda: run_studio_proof(
@@ -1095,8 +1095,8 @@ async def post_workspace_plan_displays(
     """Run whole-paper Display Planner and save FIGURE_PLAN.json + DISPLAY_PLAN.md."""
     _, ws, _ = require_workspace(request, project_id)
     paths = app_paths(request)
-    profile = load_model_profile(paths)
-    api_key = _safe_profile_key(paths, profile)
+    profile = load_workspace_model_profile(ws, paths)
+    api_key = _safe_profile_key(paths, profile, ws=ws)
     return await anyio.to_thread.run_sync(
         lambda: run_display_planner(
             ws,

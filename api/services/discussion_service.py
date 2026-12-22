@@ -40,7 +40,7 @@ class DiscussionService:
         sse_hub: SSEHub,
         coordinator: RunCoordinator,
         *,
-        load_profile: Callable[[], ModelProfile],
+        load_profile: Callable[..., ModelProfile],
         discussion_factory: Callable[[], type[DiscussionSubAgent]],
         start_run: Callable[[str, dict[str, Any]], dict[str, Any]],
         cancel_run: Callable[[str, dict[str, Any]], dict[str, Any]],
@@ -101,9 +101,12 @@ class DiscussionService:
         paused_here = False
         try:
             ws = self.workspace_manager.workspace_paths(project_id)
-            profile = self._load_profile()
             try:
-                api_key = read_profile_slot_credential(self.app_paths, profile, "chat")
+                profile = self._load_profile(project_id)
+            except TypeError:
+                profile = self._load_profile()
+            try:
+                api_key = read_profile_slot_credential(self.app_paths, profile, "chat", ws=ws)
             except CredentialScopeError as exc:
                 raise HTTPException(409, str(exc)) from exc
             req = DiscussionRequest.model_validate(payload)

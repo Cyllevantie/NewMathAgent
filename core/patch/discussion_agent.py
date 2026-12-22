@@ -628,6 +628,7 @@ class DiscussionSubAgent:
             route.provider.base_url,
             explicit_key=self.api_key,
             route_slot="chat",
+            ws_env_file=self.ws.env_file,
         )
 
         # Persist fresh activity timestamp before launching ZCode so stage-advance recycling cannot rmtree home_dir.

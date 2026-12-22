@@ -335,7 +335,7 @@ def handle_check_pdf_page(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.
     from core.figures.vision_client import make_vision_callback
     from core.figures.vision_ledger import VisionLedger, vision_digest
 
-    vision_fn = make_vision_callback(mode="pdf_page", app_paths=ctx.app_paths) if use_vision else None
+    vision_fn = make_vision_callback(mode="pdf_page", app_paths=ctx.app_paths, ws=ctx.ws) if use_vision else None
     vision_ledger = VisionLedger(out_dir / "pdf_vision_ledger.json")
     vision_codes: list[int] = []
     visual_findings: list[dict[str, Any]] = []

@@ -1,10 +1,16 @@
-/* New modeling session wizard for selecting contest template, uploading files, and launching a workspace. */
+/* New modeling session wizard with per-workspace model/effort overrides and save-as-default support. */
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { StyledSelect } from "../components/common/StyledSelect";
+import {
+  createEmptyModelConfigKeys,
+  ModelConfigSections,
+  type ModelConfigDraftKeys,
+} from "../components/settings/ModelConfigSections";
 import { DEFAULT_CONTESTS } from "../data/constants";
 import { fmtBytes } from "../lib/format";
 import { useStudio } from "../state/StudioContext";
-import type { ConfirmMode } from "../types/studio";
+import type { ConfirmMode, ModelSettings } from "../types/studio";
 
 export function NewSessionView() {
   const {
@@ -18,6 +24,15 @@ export function NewSessionView() {
     setNewOutputDir,
     newConfirmMode,
     setNewConfirmMode,
+    defaultOutputDir,
+    modelSettings,
+    modelCards,
+    createModelCard,
+    updateModelCard,
+    removeModelCard,
+    recommendedUnitEfforts,
+    recommendedRoleEfforts,
+    saveAllSettings,
     openDirPicker,
     startNewModeling,
     showToast,
@@ -26,6 +41,19 @@ export function NewSessionView() {
   const folderInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
+
+  const [modelDraft, setModelDraft] = useState<ModelSettings>(modelSettings);
+  const [modelKeys, setModelKeys] = useState<ModelConfigDraftKeys>(createEmptyModelConfigKeys);
+  const [modelCustomized, setModelCustomized] = useState(false);
+  const [resetSignal, setResetSignal] = useState(0);
+  const [savingDefault, setSavingDefault] = useState(false);
+  const [starting, setStarting] = useState(false);
+
+  useEffect(() => {
+    if (!modelCustomized) {
+      setModelDraft(modelSettings);
+    }
+  }, [modelCustomized, modelSettings]);
 
   const acceptFiles = (files: FileList | File[], append = false) => {
     const arr = Array.from(files);
@@ -43,11 +71,86 @@ export function NewSessionView() {
     setDraftUploads([...draftUploads, ...mapped.filter((m) => !existing.has(m.name))]);
   };
 
+  const buildEffectiveModelDraft = (): ModelSettings => ({
+    ...modelDraft,
+    primaryModel: modelDraft.primaryModel.trim() || modelSettings.primaryModel,
+    baseUrl: modelDraft.baseUrl.trim() || modelSettings.baseUrl,
+  });
+
+  const handleResetModelToDefault = () => {
+    setModelDraft(modelSettings);
+    setModelKeys(createEmptyModelConfigKeys());
+    setModelCustomized(false);
+    setResetSignal((n) => n + 1);
+    showToast("已恢复为设置中的默认模型配置");
+  };
+
+  const handleSaveAsDefault = async () => {
+    if (savingDefault) return;
+    setSavingDefault(true);
+    try {
+      const ok = await saveAllSettings(
+        {
+          defaultOutputDir: newOutputDir.trim() || defaultOutputDir,
+          defaultContest: newContest,
+          defaultConfirmMode: newConfirmMode,
+          modelSettings: buildEffectiveModelDraft(),
+          apiKey: modelKeys.apiKey,
+          routeApiKeys: { ...modelKeys.routeApiKeys, ...modelKeys.artistKeys },
+          extraSecrets: {
+            imageGenApiKey: modelKeys.imageGenApiKey,
+            visionApiKey: modelKeys.visionApiKey,
+            visionSecondaryApiKey: modelKeys.visionSecondaryApiKey,
+          },
+        },
+        { closeModal: false, successToast: "已将当前所有配置保存到默认配置" },
+      );
+      if (ok) {
+        setModelKeys(createEmptyModelConfigKeys());
+        setModelCustomized(false);
+      }
+    } finally {
+      setSavingDefault(false);
+    }
+  };
+
+  const handleStart = async () => {
+    if (starting) return;
+    setStarting(true);
+    try {
+      const ok = await startNewModeling(
+        modelCustomized
+          ? {
+              modelSettings: buildEffectiveModelDraft(),
+              apiKey: modelKeys.apiKey,
+              routeApiKeys: { ...modelKeys.routeApiKeys, ...modelKeys.artistKeys },
+              extraSecrets: {
+                imageGenApiKey: modelKeys.imageGenApiKey,
+                visionApiKey: modelKeys.visionApiKey,
+                visionSecondaryApiKey: modelKeys.visionSecondaryApiKey,
+              },
+            }
+          : null,
+      );
+      if (ok) {
+        setModelCustomized(false);
+        setModelKeys(createEmptyModelConfigKeys());
+        setModelDraft(modelSettings);
+        setResetSignal((n) => n + 1);
+      }
+    } finally {
+      setStarting(false);
+    }
+  };
+
   return (
     <div className="scroll-page">
-      <div className="page-inner" style={{ maxWidth: 880, display: "flex", flexDirection: "column", gap: 18 }}>
-        <div>
+      <div className="page-inner" style={{ maxWidth: 980, display: "flex", flexDirection: "column", gap: 16 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
           <h1 style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: 24 }}>新建建模</h1>
+          <span className="muted" style={{ fontSize: 12 }}>
+            下方模型与推理配置默认沿用「设置」，按需修改仅作用于本次论文，支持多篇论文按不同配置并行运行
+          </span>
         </div>
 
         <div className="card" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -210,14 +313,15 @@ export function NewSessionView() {
             </div>
             <div>
               <div style={{ fontWeight: 600, marginBottom: 6, fontSize: 13 }}>4. 推进方式</div>
-              <select
-                className="select"
+              <StyledSelect
                 value={newConfirmMode}
-                onChange={(e) => setNewConfirmMode(e.target.value as ConfirmMode)}
-              >
-                <option value="manual">关键节点人工确认</option>
-                <option value="auto">全自动连续完成</option>
-              </select>
+                options={[
+                  { value: "manual", label: "关键节点人工确认" },
+                  { value: "auto", label: "全自动连续完成" },
+                ]}
+                onChange={(v) => setNewConfirmMode(v as ConfirmMode)}
+                ariaLabel="推进方式"
+              />
             </div>
           </div>
 
@@ -234,12 +338,78 @@ export function NewSessionView() {
               </button>
             </div>
           </div>
+        </div>
 
-          <div style={{ display: "flex", justifyContent: "flex-end", paddingTop: 6, borderTop: "1px solid var(--border)" }}>
-            <button type="button" className="btn btn-primary" onClick={() => void startNewModeling()}>
-              ▶ 开始建模并进入工作区
+        {/* 6-8. Per-Session Model Cards, Model Routing & Custom Interfaces, Gate & Sub-role Efforts */}
+        <ModelConfigSections
+          draft={modelDraft}
+          setDraft={setModelDraft}
+          keys={modelKeys}
+          setKeys={setModelKeys}
+          fallbackPrimaryModel={modelSettings.primaryModel}
+          modelCards={modelCards}
+          createModelCard={createModelCard}
+          updateModelCard={updateModelCard}
+          removeModelCard={removeModelCard}
+          recommendedUnitEfforts={recommendedUnitEfforts}
+          recommendedRoleEfforts={recommendedRoleEfforts}
+          showToast={showToast}
+          sectionNumbers={{ cards: "6.", routing: "7.", gates: "8." }}
+          routingSubtitle="不修改则沿用「设置」默认配置；修改后仅应用于本次新建的论文，互不干扰"
+          routingHeaderExtra={
+            <>
+              <span className={`badge ${modelCustomized ? "badge-brand" : "badge-gray"}`}>
+                {modelCustomized ? "本次独立配置" : "沿用默认配置"}
+              </span>
+              {modelCustomized && (
+                <button type="button" className="btn btn-sm" onClick={handleResetModelToDefault}>
+                  恢复默认配置
+                </button>
+              )}
+            </>
+          }
+          resetSignal={resetSignal}
+          onMutateConfig={() => setModelCustomized(true)}
+        />
+
+        {/* Bottom action bar */}
+        <div
+          className="card"
+          style={{
+            position: "sticky",
+            bottom: 0,
+            zIndex: 8,
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 12,
+            flexWrap: "wrap",
+            padding: "12px 16px",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="btn"
+              disabled={savingDefault || starting}
+              onClick={() => void handleSaveAsDefault()}
+            >
+              {savingDefault ? "保存中…" : "保存当前配置"}
             </button>
+            <span className="muted" style={{ fontSize: 12 }}>
+              {modelCustomized
+                ? "已为本次任务自定义模型配置；点左侧按钮可同步保存为默认配置"
+                : "当前沿用默认配置；修改后仅作用于本次论文"}
+            </span>
           </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={starting || savingDefault}
+            onClick={() => void handleStart()}
+          >
+            {starting ? "创建中…" : "▶ 开始建模并进入工作区"}
+          </button>
         </div>
       </div>
     </div>

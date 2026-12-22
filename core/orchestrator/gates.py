@@ -365,7 +365,7 @@ class IndependentJudgeRunner:
         route = bind_turn_anchors(route, self.ws)
         route_key = resolve_route_credential(
             self.app_paths, self.profile, route.provider.api_type, route.provider.base_url,
-            explicit_key=self.api_key, route_slot=unit,
+            explicit_key=self.api_key, route_slot=unit, ws_env_file=self.ws.env_file,
         )
         if self._turn_executor is not None:
             turn = self._turn_executor(

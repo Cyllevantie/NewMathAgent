@@ -369,16 +369,25 @@ export function useSettingsState(showToast: (msg: string) => void) {
     [refreshModelProfile, showToast],
   );
 
+  const buildBackendProfile = useCallback(
+    (draftSettings: ModelSettings): BackendModelProfile =>
+      settingsToBackendProfile(draftSettings, backendProfileRef.current),
+    [],
+  );
+
   const saveAllSettings = useCallback(
-    async (payload: {
-      defaultOutputDir: string;
-      defaultContest: string;
-      defaultConfirmMode: ConfirmMode;
-      modelSettings: ModelSettings;
-      apiKey?: string;
-      routeApiKeys?: Partial<Record<RouteSlot, string>> & Record<string, string | undefined>;
-      extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string };
-    }) => {
+    async (
+      payload: {
+        defaultOutputDir: string;
+        defaultContest: string;
+        defaultConfirmMode: ConfirmMode;
+        modelSettings: ModelSettings;
+        apiKey?: string;
+        routeApiKeys?: Partial<Record<RouteSlot, string>> & Record<string, string | undefined>;
+        extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string };
+      },
+      options?: { closeModal?: boolean; successToast?: string },
+    ): Promise<boolean> => {
       const [studioResult, profileResult] = await Promise.allSettled([
         saveStudioSettings({
           default_output_dir: payload.defaultOutputDir || defaultOutputDir,
@@ -398,7 +407,7 @@ export function useSettingsState(showToast: (msg: string) => void) {
       if (studioResult.status === "rejected") {
         const errText = studioResult.reason instanceof Error ? studioResult.reason.message : "";
         showToast(`保存目录/赛事默认配置失败：${errText || "请检查输出目录路径"}`);
-        return;
+        return false;
       }
       setDefaultOutputDir(payload.defaultOutputDir || defaultOutputDir);
       setDefaultContest(payload.defaultContest);
@@ -408,7 +417,7 @@ export function useSettingsState(showToast: (msg: string) => void) {
         const msg = formatProviderError(errText, "保存模型配置失败");
         setModelSettings((prev) => ({ ...prev, connStatus: { cls: "badge-yellow", text: msg } }));
         showToast(`保存失败：${msg}`);
-        return;
+        return false;
       }
       const resp = profileResult.value;
       if (resp?.profile) {
@@ -418,8 +427,11 @@ export function useSettingsState(showToast: (msg: string) => void) {
         setModelSettings(payload.modelSettings);
       }
       void refreshModelCards();
-      setSettingsOpen(false);
-      showToast("设置已保存");
+      if (options?.closeModal !== false) {
+        setSettingsOpen(false);
+      }
+      showToast(options?.successToast || "设置已保存");
+      return true;
     },
     [defaultOutputDir, refreshModelCards, showToast],
   );
@@ -437,10 +449,12 @@ export function useSettingsState(showToast: (msg: string) => void) {
       modelSettingsRef,
       modelCards,
       refreshModelCards,
+      refreshModelProfile,
       createModelCard,
       updateModelCard,
       removeModelCard,
       previewDraftEfforts,
+      buildBackendProfile,
       recommendedUnitEfforts,
       recommendedRoleEfforts,
       saveAllSettings,
@@ -450,6 +464,7 @@ export function useSettingsState(showToast: (msg: string) => void) {
       toggleFetchedListOpen,
     }),
     [
+      buildBackendProfile,
       closeSettings,
       createModelCard,
       defaultConfirmMode,
@@ -462,6 +477,7 @@ export function useSettingsState(showToast: (msg: string) => void) {
       recommendedRoleEfforts,
       recommendedUnitEfforts,
       refreshModelCards,
+      refreshModelProfile,
       removeModelCard,
       resetRecommendedEfforts,
       runConnectionTest,

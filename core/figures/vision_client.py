@@ -17,7 +17,11 @@ import httpx
 
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile, ProxyConfig
-from core.runner.provider_credentials import read_provider_credential
+from core.runner.provider_credentials import (
+    read_provider_credential,
+    read_workspace_env_secret,
+    resolve_slot_card_credential,
+)
 from lib.utils.env_file import read_env_value
 
 logger = logging.getLogger(__name__)
@@ -263,26 +267,43 @@ def _read_dotenv_secret(env_path: Path, key: str) -> str:
     return read_env_value(key, env_path, fallback_environ=False)
 
 
-def resolve_vision_config(app_paths: AppPaths | None = None) -> VisionEndpointConfig | None:
-    """Resolve independent vision API settings from env overrides or active model_profile.json."""
+def _load_effective_profile(paths: AppPaths, ws: Any = None, profile: ModelProfile | None = None) -> ModelProfile | None:
+    if profile is not None:
+        return profile
+    ws_prof = getattr(ws, "model_profile_json", None) if ws is not None else None
+    if isinstance(ws_prof, Path) and ws_prof.is_file():
+        try:
+            return ModelProfile.model_validate_json(ws_prof.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+    if paths.model_profile_file.is_file():
+        try:
+            return ModelProfile.model_validate_json(paths.model_profile_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+    return None
+
+
+def resolve_vision_config(
+    app_paths: AppPaths | None = None,
+    *,
+    ws: Any = None,
+    profile: ModelProfile | None = None,
+) -> VisionEndpointConfig | None:
+    """Resolve independent vision API settings from env overrides, workspace profile, or global model_profile.json."""
     if os.environ.get("VISION_DISABLE", "").strip().lower() in ("1", "true", "yes"):
         return None
 
     paths = app_paths or AppPaths.default()
+    ws_env = getattr(ws, "env_file", None) if ws is not None else None
     env_key = os.environ.get("VISION_API_KEY", "").strip()
     env_base = os.environ.get("VISION_API_BASE", "").strip()
     env_model = os.environ.get("VISION_MODEL", "").strip()
     env_type = os.environ.get("VISION_API_TYPE", "").strip()
 
-    # Fall back to configured model profile + ZCODE_API_KEY (or VISION_API_KEY in .env).
-    profile: ModelProfile | None = None
-    if paths.model_profile_file.is_file():
-        try:
-            profile = ModelProfile.model_validate_json(paths.model_profile_file.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            profile = None
+    eff_profile = _load_effective_profile(paths, ws=ws, profile=profile)
 
-    if profile and not profile.vision.enabled:
+    if eff_profile and not eff_profile.vision.enabled:
         return None
     if env_key and env_base and env_model:
         return VisionEndpointConfig(
@@ -290,36 +311,54 @@ def resolve_vision_config(app_paths: AppPaths | None = None) -> VisionEndpointCo
             base_url=env_base.rstrip("/"),
             model_id=env_model,
             api_key=env_key,
-            proxy=profile.proxy if profile else None,
+            proxy=eff_profile.proxy if eff_profile else None,
         )
-    if profile is None:
+    if eff_profile is None:
         return None
 
-    dedicated = not profile.vision.use_primary_provider
-    provider = profile.vision if dedicated else profile.provider
+    dedicated = not eff_profile.vision.use_primary_provider
+    provider = eff_profile.vision if dedicated else eff_profile.provider
     base_url = (env_base or provider.base_url or "").strip().rstrip("/")
     model_id = (env_model or provider.model_id or "").strip()
     api_type = (env_type or provider.api_type or "openai-chat-completions").strip()
     if not base_url or not model_id:
         return None
 
-    dedicated_key = env_key or _read_dotenv_secret(paths.env_file, "VISION_API_KEY")
+    ws_vis_key = read_workspace_env_secret(ws_env, "VISION_API_KEY")
+    global_vis_key = env_key or _read_dotenv_secret(paths.env_file, "VISION_API_KEY")
+    dedicated_key = ws_vis_key or global_vis_key
     if not dedicated and not (env_base or env_type):
         # Primary-provider mode MUST match the active primary provider credential first so a stale
         # VISION_API_KEY from another gateway never hijacks primary-provider multimodal requests.
-        try:
-            api_key = read_provider_credential(
-                paths,
-                provider.api_type,
-                provider.base_url,
-                required=False,
-            )
-        except ValueError:
-            api_key = ""
+        api_key = ""
+        if isinstance(ws_env, Path) and ws_env.is_file():
+            try:
+                api_key = read_provider_credential(
+                    paths, provider.api_type, provider.base_url,
+                    required=False, env_file=ws_env, fallback_environ=False,
+                )
+            except ValueError:
+                api_key = ""
+        if not api_key:
+            api_key = resolve_slot_card_credential(paths, eff_profile, "primary", provider.api_type, provider.base_url)
+        if not api_key:
+            try:
+                api_key = read_provider_credential(
+                    paths,
+                    provider.api_type,
+                    provider.base_url,
+                    required=False,
+                )
+            except ValueError:
+                api_key = ""
         if not api_key:
             api_key = dedicated_key
     elif dedicated:
-        api_key = dedicated_key
+        api_key = (
+            ws_vis_key
+            or resolve_slot_card_credential(paths, eff_profile, "vision", api_type, base_url)
+            or global_vis_key
+        )
         if not api_key and base_url:
             try:
                 api_key = read_provider_credential(paths, api_type, base_url, required=False)
@@ -334,7 +373,7 @@ def resolve_vision_config(app_paths: AppPaths | None = None) -> VisionEndpointCo
         base_url=base_url,
         model_id=model_id,
         api_key=api_key,
-        proxy=profile.proxy,
+        proxy=eff_profile.proxy,
     )
 
 
@@ -577,6 +616,7 @@ def review_image_with_vision(
     mode: str = "figure",
     config: VisionEndpointConfig | None = None,
     app_paths: AppPaths | None = None,
+    ws: Any = None,
     http_client: httpx.Client | None = None,
     sleep_fn: Callable[[float], None] = time.sleep,
 ) -> tuple[int, list[dict[str, Any]]]:
@@ -584,7 +624,7 @@ def review_image_with_vision(
     if not png_path.is_file():
         return 2, [{"code": "missing_png", "severity": "info", "description": f"PNG not found: {png_path}"}]
 
-    cfg = config or resolve_vision_config(app_paths)
+    cfg = config or resolve_vision_config(app_paths, ws=ws)
     if cfg is None:
         return 2, [{"code": "vision_unconfigured", "severity": "info", "description": "Vision API endpoint/key not configured."}]
 
@@ -628,36 +668,43 @@ _PROOFREAD_FIDELITY_PROMPT = (
 )
 
 
-def resolve_secondary_vision_config(app_paths: AppPaths | None = None) -> VisionEndpointConfig | None:
+def resolve_secondary_vision_config(
+    app_paths: AppPaths | None = None,
+    *,
+    ws: Any = None,
+    profile: ModelProfile | None = None,
+) -> VisionEndpointConfig | None:
     """Resolve an optional second independent vision proofreader endpoint (for dual-model proofreading)."""
     if os.environ.get("VISION_DISABLE", "").strip().lower() in ("1", "true", "yes"):
         return None
     paths = app_paths or AppPaths.default()
+    ws_env = getattr(ws, "env_file", None) if ws is not None else None
+    ws_sec_key = read_workspace_env_secret(ws_env, "VISION_SECONDARY_API_KEY")
     env_key = os.environ.get("VISION_SECONDARY_API_KEY", "").strip() or _read_dotenv_secret(paths.env_file, "VISION_SECONDARY_API_KEY")
     env_base = os.environ.get("VISION_SECONDARY_API_BASE", "").strip()
     env_model = os.environ.get("VISION_SECONDARY_MODEL", "").strip()
     env_type = os.environ.get("VISION_SECONDARY_API_TYPE", "").strip()
 
-    profile: ModelProfile | None = None
-    if paths.model_profile_file.is_file():
-        try:
-            profile = ModelProfile.model_validate_json(paths.model_profile_file.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            profile = None
-    if profile and not profile.vision.enabled:
+    eff_profile = _load_effective_profile(paths, ws=ws, profile=profile)
+    if eff_profile and not eff_profile.vision.enabled:
         return None
 
-    sec_base = env_base or (getattr(profile.vision, "secondary_base_url", "") if profile else "")
-    sec_model = env_model or (getattr(profile.vision, "secondary_model_id", "") if profile else "")
-    sec_type = env_type or (getattr(profile.vision, "secondary_api_type", "") if profile else "") or "openai-chat-completions"
+    sec_base = env_base or (getattr(eff_profile.vision, "secondary_base_url", "") if eff_profile else "")
+    sec_model = env_model or (getattr(eff_profile.vision, "secondary_model_id", "") if eff_profile else "")
+    sec_type = env_type or (getattr(eff_profile.vision, "secondary_api_type", "") if eff_profile else "") or "openai-chat-completions"
     sec_base = sec_base.strip().rstrip("/")
     sec_model = sec_model.strip()
     if not sec_base or not sec_model:
         return None
 
-    api_key = env_key
+    card_key = (
+        resolve_slot_card_credential(paths, eff_profile, "visionSecondary", sec_type, sec_base)
+        if eff_profile is not None
+        else ""
+    )
+    api_key = ws_sec_key or card_key or env_key
     if not api_key:
-        primary_cfg = resolve_vision_config(paths)
+        primary_cfg = resolve_vision_config(paths, ws=ws, profile=eff_profile)
         if primary_cfg and primary_cfg.base_url.rstrip("/") == sec_base:
             api_key = primary_cfg.api_key
     if not api_key:
@@ -667,7 +714,7 @@ def resolve_secondary_vision_config(app_paths: AppPaths | None = None) -> Vision
         base_url=sec_base,
         model_id=sec_model,
         api_key=api_key,
-        proxy=profile.proxy if profile else None,
+        proxy=eff_profile.proxy if eff_profile else None,
     )
 
 
@@ -679,10 +726,11 @@ def proofread_figure_dual(
     fig_id: str = "",
     width_mm: float = 160.0,
     app_paths: AppPaths | None = None,
+    ws: Any = None,
     http_client: httpx.Client | None = None,
 ) -> dict[str, Any]:
     """Run 2 independent proofread passes (dual vision models if configured, else EDGE-first + fidelity dual pass)."""
-    primary = resolve_vision_config(app_paths)
+    primary = resolve_vision_config(app_paths, ws=ws)
     if primary is None:
         return {
             "available": False,
@@ -691,7 +739,7 @@ def proofread_figure_dual(
             "confirmed_issues": [],
             "notes": [],
         }
-    secondary = resolve_secondary_vision_config(app_paths)
+    secondary = resolve_secondary_vision_config(app_paths, ws=ws)
     image_b64, mime_type = encode_image_for_vision(png_path)
     meta_str = json.dumps({"fig_id": fig_id, "track": track, "width_mm": width_mm}, ensure_ascii=False)
 
@@ -825,13 +873,14 @@ def score_figure_candidate_with_vision(
     kind: str = "mechanism",
     render_engine: str = "python",
     app_paths: AppPaths | None = None,
+    ws: Any = None,
     config: VisionEndpointConfig | None = None,
     http_client: httpx.Client | None = None,
 ) -> dict[str, Any]:
     """Score one candidate figure PNG (0-100) using the configured multimodal vision model for multi-engine selection."""
     if not png_path.is_file():
         return {"available": False, "visual_score": 0.0, "passed": False, "hard_defects": [], "notes": []}
-    cfg = config or resolve_vision_config(app_paths)
+    cfg = config or resolve_vision_config(app_paths, ws=ws)
     if cfg is None:
         return {"available": False, "visual_score": 0.0, "passed": False, "hard_defects": [], "notes": []}
 
@@ -915,10 +964,11 @@ def make_vision_callback(
     *,
     mode: str = "figure",
     app_paths: AppPaths | None = None,
+    ws: Any = None,
     http_client: httpx.Client | None = None,
 ) -> Any | None:
     """Return a vision_fn callback when a vision endpoint is configured, or None otherwise."""
-    cfg = resolve_vision_config(app_paths)
+    cfg = resolve_vision_config(app_paths, ws=ws)
     if cfg is None:
         return None
 

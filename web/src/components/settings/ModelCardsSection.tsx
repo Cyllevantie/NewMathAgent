@@ -6,6 +6,7 @@ import type { ModelCardItem } from "../../types/studio";
 
 interface ModelCardsSectionProps {
   cards: ModelCardItem[];
+  titlePrefix?: string;
   onAdd: () => void;
   onEdit: (card: ModelCardItem) => void;
   onDelete: (card: ModelCardItem) => void;
@@ -54,7 +55,7 @@ function isFigureCard(card: ModelCardItem): boolean {
   );
 }
 
-export function ModelCardsSection({ cards, onAdd, onEdit, onDelete }: ModelCardsSectionProps) {
+export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, onDelete }: ModelCardsSectionProps) {
   const [testingId, setTestingId] = useState<string | null>(null);
   const [testBadges, setTestBadges] = useState<Record<string, { ok: boolean; text: string }>>({});
   const [filterKind, setFilterKind] = useState<"all" | "general" | "image_gen">("all");
@@ -101,7 +102,7 @@ export function ModelCardsSection({ cards, onAdd, onEdit, onDelete }: ModelCards
     <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
         <div>
-          <strong style={{ fontSize: 15 }}>2. 我的模型卡片（一个模型 + 它的 Key）</strong>
+          <strong style={{ fontSize: 15 }}>{titlePrefix} 我的模型卡片（一个模型 + 它的 Key）</strong>
           <div className="muted" style={{ fontSize: 11.5, marginTop: 2 }}>
             将常用通用模型或绘图生图 API 存为卡片，下方各阶段与画手可直接下拉选用，无需重复填写地址和 Key
           </div>

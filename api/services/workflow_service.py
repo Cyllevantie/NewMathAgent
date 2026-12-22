@@ -35,7 +35,7 @@ from core.patch.discussion_agent import DiscussionSubAgent
 from core.patch.focus_patch import FocusPatchEngine, RevisionMismatchError
 from core.patch.intervention import load_decisions, record_intervention
 from core.patch.versions import VersionStore
-from core.runner.profile_router import load_model_profile
+from core.runner.profile_router import load_model_profile, load_workspace_model_profile
 from core.workspace.manager import WorkspaceManager
 from core.workspace.store import CorruptFileInfo, WorkspaceStore
 
@@ -79,7 +79,10 @@ class WorkflowService:
             dispatch_figure_redo_async=self.dispatch_figure_redo_async,
         )
 
-    def _load_profile(self) -> ModelProfile:
+    def _load_profile(self, project_id: str | None = None) -> ModelProfile:
+        if project_id:
+            ws = self.workspace_manager.workspace_paths(project_id)
+            return load_workspace_model_profile(ws, self.app_paths)
         return load_model_profile(self.app_paths)
 
     def _store(self, project_id: str) -> WorkspaceStore:
@@ -154,10 +157,10 @@ class WorkflowService:
         require_credentials: bool = True,
     ) -> OrchestratorEngine:
         ws = self.workspace_manager.workspace_paths(project_id)
-        profile = self._load_profile()
+        profile = self._load_profile(project_id)
         if require_credentials:
-            read_profile_slot_credential(self.app_paths, profile, start_unit, required=True)
-        api_key = read_profile_credential(self.app_paths, profile, required=False)
+            read_profile_slot_credential(self.app_paths, profile, start_unit, required=True, ws=ws)
+        api_key = read_profile_credential(self.app_paths, profile, required=False, ws=ws)
         engine_cls = self._engine_factory()
         return engine_cls(
             ws,
@@ -284,7 +287,7 @@ class WorkflowService:
                 raise HTTPException(422, "无效的执行单元或确认模式。")
             ws = self.workspace_manager.workspace_paths(project_id)
             try:
-                self._load_profile()
+                self._load_profile(project_id)
                 self._store(project_id).preflight_validate()
             except CorruptStateFileError as exc:
                 raise _corrupt_http_error(exc) from exc
@@ -729,9 +732,13 @@ class WorkflowService:
         from core.figures.redraw import redraw_figure
 
         ws = self.workspace_manager.workspace_paths(project_id)
-        profile = self._load_profile()
+        profile = self._load_profile(project_id)
         try:
-            api_key = read_profile_slot_credential(self.app_paths, profile, "U4") if payload.get("instruction") else ""
+            api_key = (
+                read_profile_slot_credential(self.app_paths, profile, "U4", ws=ws)
+                if payload.get("instruction")
+                else ""
+            )
             result = redraw_figure(
                 ws,
                 self.app_paths,

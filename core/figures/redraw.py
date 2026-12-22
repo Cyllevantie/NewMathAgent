@@ -66,6 +66,7 @@ def _edit_source(
     app_paths: AppPaths,
     api_key: str,
     *,
+    ws_env_file: Path | None = None,
     cancel_event: threading.Event | None = None,
     on_process_start: Callable[[int], None] | None = None,
     on_process_exit: Callable[[int], None] | None = None,
@@ -88,7 +89,8 @@ def _edit_source(
     route = resolve_unit_route(profile, "U4", engine_mode=runner.engine_mode,
                                builtin_path=app_paths.builtin_provider_config)
     api_key = resolve_route_credential(
-        app_paths, profile, route.provider.api_type, route.provider.base_url, explicit_key=api_key, route_slot="U4",
+        app_paths, profile, route.provider.api_type, route.provider.base_url,
+        explicit_key=api_key, route_slot="U4", ws_env_file=ws_env_file,
     )
     if not api_key:
         raise ValueError("U4 的 API Key 未绑定到当前 provider endpoint。")
@@ -291,6 +293,7 @@ def redraw_figure(
             profile,
             app_paths,
             api_key,
+            ws_env_file=ws.env_file,
             cancel_event=cancel_event,
             on_process_start=on_process_start,
             on_process_exit=on_process_exit,
@@ -328,7 +331,7 @@ def redraw_figure(
         raise ValueError("渲染结果与原图一致，未生成可替换的新图。")
 
     check = inspect_figure(ws, fig_id=fid, pdf_path=pdf, src_path=src, track=track, expected_width_mm=width,
-                           vision_fn=make_vision_callback(app_paths=app_paths), update_registry=False)
+                           vision_fn=make_vision_callback(app_paths=app_paths, ws=ws), update_registry=False)
     caption = rec.get("caption") or (desc["title"] if template else "")
     receipt = {"fig_id": fid, "source": src.name, "original": original, "track": track, "template_id": template,
                "palette": palette, "caption": caption, "review": vars(check),
