@@ -558,6 +558,7 @@ def read_workspace_logs(
     after_seq: int = 0,
     limit: int = 400,
     full: bool = False,
+    unit_limit: int = 1000,
 ) -> dict[str, Any]:
     """Return structured execution logs from run.log.jsonl (or telemetry fallback), grouped by stage U1..U5."""
     store = RunLogStore(ws.run_log_jsonl)
@@ -601,7 +602,7 @@ def read_workspace_logs(
                            "tag": tag, "level": str(e.get("level") or "info"), "milestone": tag in MILESTONE_TAGS})
     total_by_unit: dict[str, int] = {}
     truncated_by_unit: dict[str, bool] = {}
-    unit_cap = 0 if full else max(250, min(int(limit or 400), 500))
+    unit_cap = 0 if full else max(0, int(unit_limit))
     for u in by_unit:
         total_by_unit[u] = len(by_unit[u])
         windowed = stage_log_window(by_unit[u], limit=unit_cap)
@@ -612,11 +613,9 @@ def read_workspace_logs(
             if "mcp" in item["text"]:
                 item["text"] = normalize_tool_names(item["text"])
         by_unit[u] = windowed
-    if not full:
-        entries_cap = min(max(int(limit or 200), 100), 250)
-        if len(entries) > entries_cap:
-            entries = entries[-entries_cap:]
-    elif limit > 0 and len(entries) > limit:
+    if not full and limit > 0 and len(entries) > limit:
+        entries = entries[-limit:]
+    elif full and limit > 0 and len(entries) > limit:
         entries = entries[-limit:]
     for row in entries:
         tag_val = row.get("tag")

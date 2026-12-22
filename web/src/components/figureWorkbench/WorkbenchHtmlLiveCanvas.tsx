@@ -62,6 +62,7 @@ interface Props {
   snap: boolean;
   grayscale: boolean;
   editingStyle: boolean;
+  onCanvasInteract?: () => void;
   viewportRef: React.RefObject<HTMLDivElement>;
 }
 
@@ -104,15 +105,25 @@ html:has(.fig), body:has(.fig) {
   margin: 0 !important;
   padding: 0 !important;
 }
-[data-nma-eid] {
+[data-nma-eid]:not([data-nma-passthrough="1"]) {
   cursor: pointer;
   pointer-events: auto;
   user-select: none;
   -webkit-user-select: none;
 }
+svg[data-nma-eid]:not([data-nma-passthrough="1"]) {
+  pointer-events: bounding-box;
+}
+[data-nma-passthrough="1"],
+svg.wires,
+svg.svg-layer,
+svg.bglayer,
+svg.bg-layer {
+  pointer-events: none !important;
+}
 [data-nma-hover="1"]:not([data-nma-sel="1"]) {
-  outline: 1.5px dashed rgba(37, 99, 235, 0.58) !important;
-  outline-offset: 1px !important;
+  outline: 1.5px dashed rgba(37, 99, 235, 0.65) !important;
+  outline-offset: 2px !important;
 }
 [data-nma-sel="1"] {
   outline: 2px solid #2563EB !important;
@@ -122,8 +133,7 @@ html:has(.fig), body:has(.fig) {
   outline: 2px dashed #0EA5E9 !important;
   outline-offset: 1px !important;
 }
-body.nma-editing-style [data-nma-sel="1"],
-body.nma-editing-style [data-nma-hover="1"] {
+body.nma-editing-style [data-nma-sel="1"] {
   outline: none !important;
 }
 [data-nma-editing="1"] {
@@ -287,11 +297,31 @@ function classifyAndTagDocument(doc: Document, win: Window): HtmlDomElementInfo[
     pendingTags.push({ el, kind });
   };
 
-  // 1. Protect standalone bespoke <svg> schematics FIRST so child SVG shapes are never split apart.
+  const bodyWidth = Math.max(doc.body.clientWidth || 0, doc.body.scrollWidth || 0, 605);
+  const bodyHeight = Math.max(doc.body.clientHeight || 0, doc.body.scrollHeight || 0, 360);
+
+  // 1. Protect standalone bespoke <svg> schematics FIRST so child SVG shapes are never split apart,
+  //    while keeping full-canvas decorative wire/backdrop SVG overlays strictly click-passthrough!
   doc.querySelectorAll("svg").forEach((svg) => {
     if (svg.parentElement?.closest("svg")) return;
     const explicit = (svg.getAttribute("data-edit") || "").toLowerCase();
     const rect = svg.getBoundingClientRect();
+    const cs = win.getComputedStyle(svg);
+    const cls = svg.getAttribute("class") || "";
+    const isOverlayClass =
+      /\b(wires|svg-layer|bglayer|bg-layer|wire-layer|conn-layer|connector-layer|edge-layer|bg-svg)\b/i.test(cls);
+    const coversCanvas = rect.width >= bodyWidth * 0.68 && rect.height >= bodyHeight * 0.62;
+    const isPassthroughOverlay =
+      isOverlayClass ||
+      (cs.pointerEvents === "none" &&
+        (coversCanvas || (cs.position === "absolute" && rect.width >= bodyWidth * 0.45 && rect.height >= bodyHeight * 0.45))) ||
+      (cs.position === "absolute" && coversCanvas);
+    if (isPassthroughOverlay) {
+      svg.removeAttribute("data-nma-eid");
+      svg.removeAttribute("data-nma-kind");
+      svg.setAttribute("data-nma-passthrough", "1");
+      return;
+    }
     const prims = svg.querySelectorAll("path,circle,ellipse,rect,polygon,polyline,line").length;
     if (explicit === "arrow") {
       queueTag(svg, "arrow");
@@ -314,7 +344,8 @@ function classifyAndTagDocument(doc: Document, win: Window): HtmlDomElementInfo[
           ? "illustration"
           : "text";
     queueTag(el, kind);
-    if (kind !== "card") leafTaggedAncestors.add(el);
+    const hasNestedStructured = Boolean(el.querySelector("[data-edit], svg"));
+    if (kind !== "card" && kind !== "arrow" && !hasNestedStructured) leafTaggedAncestors.add(el);
   });
 
   // Helper to check if an element lives inside an already-tagged non-card leaf (avoids micro-splitting inline spans)
@@ -328,7 +359,6 @@ function classifyAndTagDocument(doc: Document, win: Window): HtmlDomElementInfo[
   };
 
   // 3. Auto-discover untagged badges, formulas, leaf text blocks, and standalone cards (read-only pass).
-  const bodyWidth = doc.body.clientWidth || 605;
   const candidates = doc.body.querySelectorAll("div, section, article, header, footer, h1, h2, h3, h4, p, li, span, td, th");
   candidates.forEach((el) => {
     if (taggedSet.has(el) || el.getAttribute("data-nma-eid")) return;
@@ -355,13 +385,14 @@ function classifyAndTagDocument(doc: Document, win: Window): HtmlDomElementInfo[
       leafTaggedAncestors.add(el);
       return;
     }
-    if (directText.length >= 2) {
+    const minTextLen = el.hasAttribute("data-slot") || el.classList.contains("slot") || hasBg || hasBorder ? 1 : 2;
+    if (directText.length >= minTextLen) {
       const kind: HtmlDomElementKind = hasBg && rect.height <= 36 && rect.width <= 260 ? "badge" : "text";
       queueTag(el, kind);
       leafTaggedAncestors.add(el);
       return;
     }
-    if ((hasBg || hasBorder) && rect.width >= 80 && rect.height >= 40 && rect.width < bodyWidth * 0.96) {
+    if ((hasBg || hasBorder) && rect.width >= 64 && rect.height >= 28 && rect.width < bodyWidth * 0.96) {
       // Skip wrapper divs that already directly wrap tagged cards
       if (el.querySelector("[data-edit='card']")) return;
       queueTag(el, "card");
@@ -392,10 +423,12 @@ function serializeCleanHtml(doc: Document): string {
   clone.querySelector(`#${LIVE_PALETTE_STYLE_ID}`)?.remove();
   clone.querySelector(`#${LIVE_BASE_ID}`)?.remove();
   clone.querySelector("body")?.classList.remove("nma-editing-style");
-  clone.querySelectorAll("[data-nma-sel],[data-nma-hover],[data-nma-editing],[contenteditable]").forEach((el) => {
+  clone.querySelector("body")?.removeAttribute("data-nma-bound");
+  clone.querySelectorAll("[data-nma-sel],[data-nma-hover],[data-nma-editing],[data-nma-passthrough],[contenteditable]").forEach((el) => {
     el.removeAttribute("data-nma-sel");
     el.removeAttribute("data-nma-hover");
     el.removeAttribute("data-nma-editing");
+    el.removeAttribute("data-nma-passthrough");
     el.removeAttribute("contenteditable");
   });
   return `<!doctype html>\n${clone.outerHTML}`;
@@ -426,6 +459,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
     snap,
     grayscale,
     editingStyle,
+    onCanvasInteract,
     viewportRef,
   },
   ref,
@@ -462,6 +496,8 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
   onElementsChangeRef.current = onElementsChange;
   const onZoomChangeRef = useRef(onZoomChange);
   onZoomChangeRef.current = onZoomChange;
+  const onCanvasInteractRef = useRef(onCanvasInteract);
+  onCanvasInteractRef.current = onCanvasInteract;
   const updateActiveWbItemRef = useRef(fs.updateActiveWbItem);
   updateActiveWbItemRef.current = fs.updateActiveWbItem;
   const undoWbRef = useRef(fs.undoWorkbench);
@@ -550,7 +586,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
         debounceCommitTimerRef.current = null;
         if (!pendingCommitRef.current) return;
         flushSerializedHtml(doc, false);
-      }, 180);
+      }, 650);
     },
     [flushSerializedHtml],
   );
@@ -632,12 +668,14 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
     highlightSelection(iframeRef.current?.contentDocument, selectedEid);
   }, [selectedEid, highlightSelection]);
 
-  // Bind iframe interactive DOM editor once the iframe loads
+  // Bind iframe interactive DOM editor once the iframe loads (idempotent via data-nma-bound guard)
   const handleIframeLoad = useCallback(() => {
     const iframe = iframeRef.current;
     const doc = iframe?.contentDocument;
     const win = iframe?.contentWindow;
     if (!doc || !win || !doc.body) return;
+    if (doc.body.getAttribute("data-nma-bound") === "1") return;
+    doc.body.setAttribute("data-nma-bound", "1");
 
     // 1. Inject static bundled fonts ONCE, editor chrome CSS, and active 232-palette CSS tokens
     if (!doc.getElementById(LIVE_FONT_STYLE_ID)) {
@@ -686,49 +724,101 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
 
     // 3. Realm-safe helper to resolve selectable target from any click/hover inside the iframe.
     // IMPORTANT: Never use `raw instanceof Element` across iframe realms — parent `Element` !== iframe `win.Element`!
-    const findSelectable = (raw: EventTarget | null): Element | null => {
+    const findDirectSelectable = (raw: EventTarget | null): Element | null => {
       if (!raw || typeof raw !== "object") return null;
       const node = raw as Node;
       const el: Element | null =
         node.nodeType === 1 ? (node as Element) : node.nodeType === 3 ? node.parentElement : null;
       if (!el || typeof el.closest !== "function") return null;
-      // Clicking anywhere inside a bespoke <svg> ALWAYS resolves to the whole protected <svg> unit!
+      // Clicking anywhere inside a bespoke protected <svg> resolves to that <svg> unit (passthrough wire layers are ignored).
       const svgAncestor = el.closest("svg");
       if (svgAncestor) {
         let topSvg: Element = svgAncestor;
         while (topSvg.parentElement?.closest("svg")) {
           topSvg = topSvg.parentElement.closest("svg")!;
         }
-        if (topSvg.getAttribute("data-nma-eid")) return topSvg;
+        if (topSvg.getAttribute("data-nma-passthrough") !== "1" && topSvg.getAttribute("data-nma-eid")) {
+          return topSvg;
+        }
       }
-      return el.closest("[data-nma-eid]");
+      return el.closest("[data-nma-eid]:not([data-nma-passthrough='1'])");
     };
 
-    // Throttled hover highlight (skips identical raw target & batches via rAF so mouse sweep is 0-lag)
+    // Forgiving proximity hit-tester: clicking slightly beside inline text/badges/formulas inside a card
+    // effortlessly selects that text block instead of requiring pixel-perfect hits on thin spans,
+    // while clicking open padding/border of a card still selects the card itself.
+    const findSelectableAt = (raw: EventTarget | null, clientX?: number, clientY?: number): Element | null => {
+      const direct = findDirectSelectable(raw);
+      if (clientX === undefined || clientY === undefined) return direct;
+      const directKind = direct?.getAttribute("data-nma-kind") || "";
+      if (direct && directKind !== "card") return direct;
+
+      const scope: ParentNode = direct || doc.body;
+      const leaves = scope.querySelectorAll(
+        "[data-nma-eid][data-nma-kind='text'], [data-nma-eid][data-nma-kind='badge'], [data-nma-eid][data-nma-kind='formula']",
+      );
+      let bestLeaf: Element | null = null;
+      let bestScore = Infinity;
+      for (let i = 0; i < leaves.length; i += 1) {
+        const el = leaves[i];
+        if (el.getAttribute("data-nma-hidden") === "1" || el.closest("svg")) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) continue;
+        const padX = Math.max(6, (24 - r.width) / 2);
+        const padY = Math.max(5, (22 - r.height) / 2);
+        if (
+          clientX >= r.left - padX &&
+          clientX <= r.right + padX &&
+          clientY >= r.top - padY &&
+          clientY <= r.bottom + padY
+        ) {
+          const exactInside = clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom;
+          const dist = Math.hypot(clientX - (r.left + r.right) / 2, clientY - (r.top + r.bottom) / 2);
+          const areaPenalty = Math.min(180, (r.width * r.height) / 220);
+          const score = (exactInside ? 0 : 100) + dist + areaPenalty;
+          if (score < bestScore) {
+            bestScore = score;
+            bestLeaf = el;
+          }
+        }
+      }
+      return bestLeaf || direct;
+    };
+
+    // Throttled hover highlight (batches via rAF so mouse sweep is 0-lag & matches click hit-testing 1:1)
     let hoveredEl: Element | null = null;
-    let lastRawTarget: EventTarget | null = null;
+    let lastHoverPt: { target: EventTarget | null; x: number; y: number } | null = null;
     let hoverRaf = 0;
     let isDragging = false;
 
+    doc.addEventListener("pointerenter", () => {
+      onCanvasInteractRef.current?.();
+    });
     doc.addEventListener("pointermove", (ev) => {
-      if (isDragging || ev.target === lastRawTarget) return;
-      lastRawTarget = ev.target;
+      if (isDragging) return;
+      lastHoverPt = { target: ev.target, x: ev.clientX, y: ev.clientY };
       if (hoverRaf) return;
       hoverRaf = win.requestAnimationFrame(() => {
         hoverRaf = 0;
-        if (isDragging || doc.querySelector("[data-nma-editing='1']")) return;
-        const target = findSelectable(lastRawTarget);
+        if (isDragging || !lastHoverPt || doc.querySelector("[data-nma-editing='1']")) return;
+        const target = findSelectableAt(lastHoverPt.target, lastHoverPt.x, lastHoverPt.y);
         if (target !== hoveredEl) {
           hoveredEl?.removeAttribute("data-nma-hover");
           hoveredEl = target;
           hoveredEl?.setAttribute("data-nma-hover", "1");
+          doc.body.style.cursor = hoveredEl ? "pointer" : "";
         }
       });
     });
     doc.addEventListener("pointerleave", () => {
-      lastRawTarget = null;
+      if (hoverRaf) {
+        win.cancelAnimationFrame(hoverRaf);
+        hoverRaf = 0;
+      }
+      lastHoverPt = null;
       hoveredEl?.removeAttribute("data-nma-hover");
       hoveredEl = null;
+      doc.body.style.cursor = "";
     });
 
     // Forward mouse wheel inside iframe to canvas zoom so wheel zoom works anywhere over the figure
@@ -792,10 +882,11 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
     // Click to select + 60fps pure-DOM drag to reposition (zero React re-renders during drag!)
     doc.addEventListener("pointerdown", (ev) => {
       if (ev.button !== 0 || toolRef.current === "connect") return;
+      onCanvasInteractRef.current?.();
       const activeEdit = doc.querySelector("[data-nma-editing='1']");
       if (activeEdit && activeEdit.contains(ev.target as Node)) return;
 
-      const target = findSelectable(ev.target);
+      const target = findSelectableAt(ev.target, ev.clientX, ev.clientY);
       if (!target) {
         highlightSelection(doc, null);
         onSelectDomRef.current(null);
@@ -835,21 +926,26 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
         isDragging = false;
         win.removeEventListener("pointermove", onMove);
         win.removeEventListener("pointerup", onUp);
+        win.removeEventListener("pointercancel", onUp);
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
         if (moved) {
           commitDocument(doc, win, true, false);
         }
       };
       win.addEventListener("pointermove", onMove);
       win.addEventListener("pointerup", onUp);
+      win.addEventListener("pointercancel", onUp);
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
     });
 
     // Double-click editable HTML text/badge/card/formula for instant in-place text editing
     doc.addEventListener("dblclick", (ev) => {
-      const target = findSelectable(ev.target);
+      onCanvasInteractRef.current?.();
+      const target = findSelectableAt(ev.target, ev.clientX, ev.clientY);
       if (!target) return;
       if (target.getAttribute("data-nma-kind") === "illustration" || target.tagName.toLowerCase() === "svg") return;
       ev.preventDefault();
@@ -876,6 +972,18 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
       htmlEl.addEventListener("keydown", onKey);
     });
   }, [commitDocument, highlightSelection, scheduleSerializedHtml, syncPaletteIntoIframe, updateSingleElementMeta]);
+
+  // Safety fallback in case srcDoc completed synchronously before React attached onLoad
+  useEffect(() => {
+    if (!loadedHtml) return;
+    const timer = window.setTimeout(() => {
+      const doc = iframeRef.current?.contentDocument;
+      if (doc && doc.readyState === "complete" && doc.body && doc.body.getAttribute("data-nma-bound") !== "1") {
+        handleIframeLoad();
+      }
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [loadedHtml, srcDocVersion, handleIframeLoad]);
 
   useImperativeHandle(
     ref,
@@ -904,14 +1012,48 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
           }
         }
         if (!isProtected) {
+          const isCard = el.getAttribute("data-nma-kind") === "card";
+          const propagateToTextChildren = (fn: (child: HTMLElement) => void) => {
+            el.querySelectorAll(".slot, span, p, div, li, h1, h2, h3, h4, td, th").forEach((child) => {
+              if (child.closest("svg")) return;
+              if (!isCard && child.hasAttribute("data-nma-eid")) return;
+              if (child.getAttribute("data-nma-kind") === "illustration") return;
+              fn(child as HTMLElement);
+            });
+          };
           if (patch.text !== undefined) el.textContent = patch.text;
-          if (patch.fontSize !== undefined) el.style.fontSize = `${patch.fontSize}px`;
-          if (patch.fontFamily !== undefined) el.style.fontFamily = fontStackFor(patch.fontFamily);
-          if (patch.bold !== undefined) el.style.fontWeight = patch.bold ? "700" : "400";
-          if (patch.italic !== undefined) el.style.fontStyle = patch.italic ? "italic" : "normal";
-          if (patch.underline !== undefined) el.style.textDecoration = patch.underline ? "underline" : "none";
-          if (patch.align !== undefined) el.style.textAlign = patch.align;
-          if (patch.color !== undefined) el.style.color = patch.color;
+          if (patch.fontSize !== undefined) {
+            el.style.fontSize = `${patch.fontSize}px`;
+            if (isCard) propagateToTextChildren((c) => { c.style.fontSize = `${patch.fontSize}px`; });
+          }
+          if (patch.fontFamily !== undefined) {
+            const ff = fontStackFor(patch.fontFamily);
+            el.style.fontFamily = ff;
+            if (isCard) propagateToTextChildren((c) => { c.style.fontFamily = ff; });
+          }
+          if (patch.bold !== undefined) {
+            const fw = patch.bold ? "700" : "400";
+            el.style.fontWeight = fw;
+            if (isCard) propagateToTextChildren((c) => { c.style.fontWeight = fw; });
+          }
+          if (patch.italic !== undefined) {
+            const fs = patch.italic ? "italic" : "normal";
+            el.style.fontStyle = fs;
+            if (isCard) propagateToTextChildren((c) => { c.style.fontStyle = fs; });
+          }
+          if (patch.underline !== undefined) {
+            const td = patch.underline ? "underline" : "none";
+            el.style.textDecoration = td;
+            if (isCard) propagateToTextChildren((c) => { c.style.textDecoration = td; });
+          }
+          if (patch.align !== undefined) {
+            el.style.textAlign = patch.align;
+            if (isCard) propagateToTextChildren((c) => { c.style.textAlign = patch.align!; });
+          }
+          if (patch.color !== undefined) {
+            el.style.color = patch.color;
+            propagateToTextChildren((c) => { c.style.color = patch.color!; });
+          }
           if (patch.background !== undefined) el.style.background = patch.background;
           if (patch.borderColor !== undefined) {
             el.style.borderColor = patch.borderColor;
@@ -1245,7 +1387,9 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
       id="wb-viewport"
       className="wb-viewport"
       onWheel={onWheel}
+      onPointerEnter={() => onCanvasInteractRef.current?.()}
       onPointerDown={(e) => {
+        onCanvasInteractRef.current?.();
         if (e.target === viewportRef.current) {
           onSelectDom(null);
           onSelectAnn(null);

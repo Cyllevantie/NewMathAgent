@@ -229,6 +229,17 @@ function deepClone<T>(v: T): T {
   return JSON.parse(JSON.stringify(v)) as T;
 }
 
+// Fast structural clone for WorkbenchItemState: keeps large immutable svgContent/htmlContent strings zero-copy!
+function cloneWorkbenchItem(item: WorkbenchItemState): WorkbenchItemState {
+  return {
+    ...item,
+    customColors: item.customColors ? [...item.customColors] : undefined,
+    styleOpts: item.styleOpts ? { ...item.styleOpts } : undefined,
+    annotations: item.annotations.map((a) => ({ ...a })),
+    scene: item.scene ? deepClone(item.scene) : undefined,
+  };
+}
+
 function defaultBlankScene(): DiagramScene {
   return {
     schema_version: 1,
@@ -959,7 +970,7 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
     if (!activeWbItem) return;
     const k = activeWbItem.key;
     const stack = undoMapRef.current[k] || [];
-    stack.push(deepClone(activeWbItem));
+    stack.push(cloneWorkbenchItem(activeWbItem));
     if (stack.length > 40) stack.shift();
     undoMapRef.current[k] = stack;
     redoMapRef.current[k] = [];
@@ -972,13 +983,13 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
       if (recordUndo) {
         const k = activeWbItem.key;
         const stack = undoMapRef.current[k] || [];
-        stack.push(deepClone(activeWbItem));
+        stack.push(cloneWorkbenchItem(activeWbItem));
         if (stack.length > 40) stack.shift();
         undoMapRef.current[k] = stack;
         redoMapRef.current[k] = [];
         setHistTick((t) => t + 1);
       }
-      const nextItem = { ...updater(deepClone(activeWbItem)), dirty: true };
+      const nextItem = { ...updater(cloneWorkbenchItem(activeWbItem)), dirty: true };
       if (nextItem.key.startsWith("work:")) {
         setWbWorkCache((prev) => ({ ...prev, [nextItem.key]: nextItem }));
       } else {
@@ -995,7 +1006,7 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
     if (!stack.length) return;
     const prevSnap = stack.pop()!;
     const rStack = redoMapRef.current[k] || [];
-    rStack.push(deepClone(activeWbItem));
+    rStack.push(cloneWorkbenchItem(activeWbItem));
     redoMapRef.current[k] = rStack;
     if (k.startsWith("work:")) setWbWorkCache((p) => ({ ...p, [k]: prevSnap }));
     else setWbDrafts((p) => p.map((d) => (d.key === k ? prevSnap : d)));
@@ -1009,7 +1020,7 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
     if (!rStack.length) return;
     const nextSnap = rStack.pop()!;
     const stack = undoMapRef.current[k] || [];
-    stack.push(deepClone(activeWbItem));
+    stack.push(cloneWorkbenchItem(activeWbItem));
     undoMapRef.current[k] = stack;
     if (k.startsWith("work:")) setWbWorkCache((p) => ({ ...p, [k]: nextSnap }));
     else setWbDrafts((p) => p.map((d) => (d.key === k ? nextSnap : d)));
@@ -1628,7 +1639,7 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
       if (!target) return;
       const copyKey = `draft:dup:${Date.now().toString(36)}`;
       const copy: WorkbenchItemState = {
-        ...deepClone(target),
+        ...cloneWorkbenchItem(target),
         key: copyKey,
         sourceWorkId: undefined,
         sourceFigId: undefined,

@@ -3286,6 +3286,7 @@ def ensure_initial_history_snapshot(
 
     pdf_file = ws.figures_dir / f"{fig_id}.pdf"
     png_file = ws.figures_dir / f"{fig_id}.png"
+    svg_file = ws.figures_dir / f"{fig_id}.svg"
     html_file = ws.figures_dir / f"{fig_id}.html"
     scene_file = ws.figures_dir / f"{fig_id}.scene.json"
     py_file = _resolve_figure_python_script(ws, fig_id)
@@ -3310,6 +3311,8 @@ def ensure_initial_history_snapshot(
                 pass
     if png_file.is_file():
         shutil.copy2(png_file, sdir / "picture.png")
+    if svg_file.is_file():
+        shutil.copy2(svg_file, sdir / "picture.svg")
     if html_file.is_file():
         shutil.copy2(html_file, sdir / "picture.html")
     if scene_file.is_file():
@@ -3389,6 +3392,7 @@ def record_workbench_history_version(
 
     pdf_file = ws.figures_dir / f"{fig_id}.pdf"
     png_file = ws.figures_dir / f"{fig_id}.png"
+    svg_file = ws.figures_dir / f"{fig_id}.svg"
     html_file = ws.figures_dir / f"{fig_id}.html"
     scene_file = ws.figures_dir / f"{fig_id}.scene.json"
     py_file = _resolve_figure_python_script(ws, fig_id)
@@ -3403,6 +3407,8 @@ def record_workbench_history_version(
                     doc[0].get_pixmap(dpi=220).save(str(sdir / "picture.png"))
         except Exception:
             pass
+    if svg_file.is_file():
+        shutil.copy2(svg_file, sdir / "picture.svg")
     if html_file.is_file():
         shutil.copy2(html_file, sdir / "picture.html")
     if scene_file.is_file():

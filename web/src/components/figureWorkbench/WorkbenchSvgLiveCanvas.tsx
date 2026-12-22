@@ -39,6 +39,7 @@ interface Props {
   snap: boolean;
   grayscale: boolean;
   editingStyle: boolean;
+  onCanvasInteract?: () => void;
   viewportRef: React.RefObject<HTMLDivElement>;
 }
 
@@ -48,10 +49,16 @@ const SVG_CHROME_STYLE_ID = "nma-svg-live-chrome";
 const SVG_CHROME_CSS = `
 [data-nma-eid] {
   cursor: pointer;
+  pointer-events: bounding-box;
+}
+[data-nma-eid] text,
+[data-nma-eid] tspan,
+[data-nma-outlined-text="1"] {
+  pointer-events: bounding-box;
 }
 [data-nma-hover="1"]:not([data-nma-sel="1"]) {
-  outline: 1.5px dashed rgba(37, 99, 235, 0.58);
-  outline-offset: 1px;
+  outline: 1.5px dashed rgba(37, 99, 235, 0.65);
+  outline-offset: 2px;
 }
 [data-nma-sel="1"] {
   outline: 2px solid #2563EB;
@@ -61,8 +68,7 @@ const SVG_CHROME_CSS = `
   outline: 2px dashed #0EA5E9;
   outline-offset: 2px;
 }
-svg.nma-editing-style [data-nma-sel="1"],
-svg.nma-editing-style [data-nma-hover="1"] {
+svg.nma-editing-style [data-nma-sel="1"] {
   outline: none !important;
 }
 [data-nma-hidden="1"] {
@@ -123,13 +129,75 @@ function applySvgTransform(el: SVGElement, dx: number, dy: number, scale: number
   }
 }
 
+function parseUseMatrix(el: Element): { x: number; y: number; scale: number } | null {
+  const tr = el.getAttribute("transform") || "";
+  const m = /matrix\(\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*[-\d.]+\s*,\s*[-\d.]+\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\)/i.exec(tr);
+  if (m) {
+    const scale = Math.hypot(Number(m[1]), Number(m[2])) || 10;
+    return { x: Number(m[3]), y: Number(m[4]), scale };
+  }
+  const x = Number(el.getAttribute("x") || "NaN");
+  const y = Number(el.getAttribute("y") || "NaN");
+  return Number.isFinite(x) && Number.isFinite(y) ? { x, y, scale: 10 } : null;
+}
+
+function upgradeOutlinedTextToLiveText(el: SVGElement): SVGElement | null {
+  const firstUse = el.querySelector("use");
+  const rawText =
+    el.getAttribute("data-nma-outlined-label") ||
+    Array.from(el.querySelectorAll("use[data-text]"))
+      .map((u) => u.getAttribute("data-text") || "")
+      .join("")
+      .trim();
+  const sample = firstUse || el.querySelector("path") || el;
+  const ucs = window.getComputedStyle(sample);
+  const fillCol = rgbToHex(ucs.fill || ucs.stroke, "#0F172A") || "#0F172A";
+  const parsed = firstUse ? parseUseMatrix(firstUse) : null;
+  let bx = parsed?.x ?? 0;
+  let by = parsed?.y ?? 14;
+  let fs = parsed?.scale ? Math.max(7, Math.min(28, Math.round(parsed.scale * 10) / 10)) : 10;
+  try {
+    const bb = (el as unknown as SVGGraphicsElement).getBBox();
+    if (bb && bb.width > 0 && bb.height > 0) {
+      bx = bb.x;
+      by = bb.y + bb.height * 0.82;
+      if (!parsed?.scale) {
+        fs = Math.max(7, Math.min(28, Math.round(bb.height * 0.9 * 10) / 10));
+      }
+    }
+  } catch {
+    /* ignore getBBox errors on hidden nodes */
+  }
+  const tn = document.createElementNS("http://www.w3.org/2000/svg", "text");
+  tn.setAttribute("x", String(Math.round(bx * 10) / 10));
+  tn.setAttribute("y", String(Math.round(by * 10) / 10));
+  tn.style.fontSize = `${fs}px`;
+  tn.style.fontFamily = fontStackFor("serif");
+  tn.style.fill = fillCol;
+  tn.textContent = rawText;
+  while (el.firstChild) el.removeChild(el.firstChild);
+  el.appendChild(tn);
+  el.removeAttribute("data-nma-outlined-text");
+  el.removeAttribute("data-nma-outlined-label");
+  return tn;
+}
+
 function readSvgElementInfo(el: Element): HtmlDomElementInfo {
   const svgEl = el as SVGElement;
   const cs = window.getComputedStyle(el);
   const eid = el.getAttribute("data-nma-eid") || "";
   const rawKind = (el.getAttribute("data-nma-kind") || "text") as HtmlDomElementKind;
   const isProtected = rawKind === "illustration";
-  const textRaw = isProtected ? "" : (el.textContent || "").replace(/\s+/g, " ").trim();
+  const isOutlinedText = el.getAttribute("data-nma-outlined-text") === "1";
+  const textRaw = isProtected
+    ? ""
+    : isOutlinedText
+      ? el.getAttribute("data-nma-outlined-label") ||
+        Array.from(el.querySelectorAll("use[data-text]"))
+          .map((u) => u.getAttribute("data-text") || "")
+          .join("")
+          .trim()
+      : (el.textContent || "").replace(/\s+/g, " ").trim();
   const label =
     el.getAttribute("data-nma-label") ||
     (rawKind === "card"
@@ -143,11 +211,19 @@ function readSvgElementInfo(el: Element): HtmlDomElementInfo {
   const scale = Number(el.getAttribute("data-nma-scale") || "1") || 1;
   const textNode = el.tagName.toLowerCase() === "text" ? el : el.querySelector("text");
   const textCs = textNode ? window.getComputedStyle(textNode) : cs;
-  const fontSize = Math.round((parseFloat(textCs.fontSize || "11") || 11) * 10) / 10;
+  const firstUse = isOutlinedText ? el.querySelector("use") : null;
+  const outlinedScale = firstUse ? parseUseMatrix(firstUse)?.scale : undefined;
+  const fontSize = isOutlinedText && outlinedScale
+    ? Math.round(Math.max(7, Math.min(28, outlinedScale)) * 10) / 10
+    : Math.round((parseFloat(textCs.fontSize || "11") || 11) * 10) / 10;
   const fw = parseInt(textCs.fontWeight || "400", 10);
 
   let color = rgbToHex(textCs.fill || cs.fill || cs.stroke || cs.color, "#0F172A") || "#0F172A";
-  if (isProtected) {
+  if (isOutlinedText) {
+    const sampleUse = el.querySelector("use, path") || el;
+    const ucs = window.getComputedStyle(sampleUse);
+    color = rgbToHex(ucs.fill || ucs.stroke, color) || color;
+  } else if (isProtected) {
     const sample = el.querySelector("path,rect,circle,polygon,line,polyline") || el;
     const scs = window.getComputedStyle(sample);
     const fillHex = rgbToHex(scs.fill, "");
@@ -238,6 +314,84 @@ function classifyAndTagSvg(svgRoot: SVGSVGElement): HtmlDomElementInfo[] {
     }
   });
 
+  // 4. Fallback for outlined/TikZ/Chromium-PDF PyMuPDF SVGs (where text was converted to <use data-text=...> glyphs,
+  //    either directly under <svg> or nested inside <g clip-path="..."> wrappers):
+  //    group consecutive same-parent baseline-aligned <use> glyphs into selectable label groups and tag chromatic shapes.
+  if (tagged.size === 0) {
+    const existingOutlined = Array.from(svgRoot.querySelectorAll("g[data-nma-outlined-text='1']"));
+    if (existingOutlined.length > 0) {
+      existingOutlined.forEach((g) => assign(g, "text"));
+    } else {
+      const allUses = Array.from(svgRoot.querySelectorAll("use")).filter(
+        (c) => !c.closest("defs") && !c.closest("clipPath") && !c.closest("[data-nma-eid]"),
+      );
+      if (allUses.length > 0) {
+        const runs: Element[][] = [];
+        let curRun: Element[] = [];
+        let prevParent: Element | null = null;
+        let prevPos: { x: number; y: number; scale: number } | null = null;
+        let prevFill = "";
+        for (const u of allUses) {
+          const parent = u.parentElement;
+          const pos = parseUseMatrix(u);
+          const fill = (u.getAttribute("fill") || (u as SVGElement).style?.fill || "").toLowerCase();
+          const tolY = prevPos ? Math.max(4.5, prevPos.scale * 0.55) : 5.5;
+          const maxDx = prevPos ? Math.max(18, prevPos.scale * 3.4) : 34;
+          const sameLine =
+            parent &&
+            parent === prevParent &&
+            pos &&
+            prevPos &&
+            Math.abs(pos.y - prevPos.y) <= tolY &&
+            pos.x >= prevPos.x - 4 &&
+            pos.x - prevPos.x <= maxDx &&
+            fill === prevFill;
+          if (!sameLine && curRun.length > 0) {
+            runs.push(curRun);
+            curRun = [];
+          }
+          curRun.push(u);
+          prevParent = parent;
+          prevPos = pos;
+          prevFill = fill;
+        }
+        if (curRun.length > 0) runs.push(curRun);
+
+        let lblIdx = 1;
+        for (const run of runs) {
+          if (lblIdx > 180) break;
+          const first = run[0];
+          const parent = first.parentElement;
+          if (!parent) continue;
+          const wrap = document.createElementNS("http://www.w3.org/2000/svg", "g");
+          wrap.setAttribute("data-nma-outlined-text", "1");
+          const txt = run
+            .map((u) => u.getAttribute("data-text") || "")
+            .join("")
+            .trim();
+          if (txt) wrap.setAttribute("data-nma-outlined-label", txt);
+          parent.insertBefore(wrap, first);
+          for (const u of run) wrap.appendChild(u);
+          assign(wrap, "text", txt ? txt.slice(0, 24) : `矢量文字 #${lblIdx}`);
+          lblIdx += 1;
+        }
+      }
+    }
+
+    let shapeIdx = 1;
+    const leafShapes = Array.from(svgRoot.querySelectorAll("path, rect, circle, ellipse, polygon"));
+    leafShapes.forEach((child) => {
+      if (tagged.has(child) || shapeIdx > 160) return;
+      if (child.closest("defs") || child.closest("clipPath") || child.closest("[data-nma-eid]")) return;
+      const f = (child.getAttribute("fill") || (child as SVGElement).style?.fill || "").trim().toLowerCase();
+      const st = (child.getAttribute("stroke") || (child as SVGElement).style?.stroke || "").trim().toLowerCase();
+      const stAttr = (child.getAttribute("style") || "").toLowerCase();
+      const combined = `${f} ${st} ${stAttr}`;
+      if (!/var\(--c[1-6]\b|var\(--cmap-/.test(combined)) return;
+      assign(child, "illustration", `矢量图形 #${shapeIdx++}`);
+    });
+  }
+
   const out: HtmlDomElementInfo[] = [];
   svgRoot.querySelectorAll("[data-nma-eid]").forEach((el) => {
     if (el.parentElement?.closest("[data-nma-eid]")) return;
@@ -272,6 +426,7 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
     snap,
     grayscale,
     editingStyle,
+    onCanvasInteract,
     viewportRef,
   },
   ref,
@@ -284,6 +439,7 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
   const elementsCacheRef = useRef<HtmlDomElementInfo[]>([]);
   const debounceTimerRef = useRef<number | null>(null);
   const pendingRef = useRef<boolean>(false);
+  const cleanupSvgListenersRef = useRef<(() => void) | null>(null);
 
   const [inlineEdit, setInlineEdit] = useState<{
     eid: string;
@@ -305,6 +461,8 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
   onSelectAnnRef.current = onSelectAnn;
   const onElementsChangeRef = useRef(onElementsChange);
   onElementsChangeRef.current = onElementsChange;
+  const onCanvasInteractRef = useRef(onCanvasInteract);
+  onCanvasInteractRef.current = onCanvasInteract;
   const updateActiveWbItemRef = useRef(fs.updateActiveWbItem);
   updateActiveWbItemRef.current = fs.updateActiveWbItem;
 
@@ -351,7 +509,7 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
       debounceTimerRef.current = null;
       if (!pendingRef.current) return;
       flushSerialized(false);
-    }, 180);
+    }, 650);
   }, [flushSerialized]);
 
   const syncPaletteIntoSvg = useCallback((svg: SVGSVGElement | null, cssText: string) => {
@@ -392,12 +550,35 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
     }
   }, []);
 
+  // Clean up listeners & timers strictly on unmount (never strip active listeners on self-serialized svgContent updates!)
+  useEffect(() => {
+    return () => {
+      cleanupSvgListenersRef.current?.();
+      cleanupSvgListenersRef.current = null;
+      lastKeyRef.current = "";
+      lastSerializedRef.current = "";
+      if (debounceTimerRef.current) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      pendingRef.current = false;
+    };
+  }, []);
+
   // Mount / remount SVG DOM ONLY when switching figure or Undo/Redo replaces svgContent externally
   useEffect(() => {
     const host = hostRef.current;
     const rawSvg = item.svgContent || "";
     if (!host || !rawSvg) return;
-    if (item.key === lastKeyRef.current && rawSvg === lastSerializedRef.current) return;
+    if (item.key === lastKeyRef.current && rawSvg === lastSerializedRef.current && cleanupSvgListenersRef.current) return;
+
+    cleanupSvgListenersRef.current?.();
+    cleanupSvgListenersRef.current = null;
+    if (debounceTimerRef.current) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    pendingRef.current = false;
 
     lastKeyRef.current = item.key;
     lastSerializedRef.current = rawSvg;
@@ -432,31 +613,110 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
     onElementsChangeRef.current(discovered);
     highlightSelection(svgEl, selectedEidRef.current);
 
-    // Bind 60fps pure-DOM selection, hover, drag, and double-click text edit directly on svgEl
-    const findSelectable = (raw: EventTarget | null): SVGElement | null => {
-      if (!raw || !(raw instanceof Element)) return null;
-      return raw.closest("[data-nma-eid]") as SVGElement | null;
+    // Bind 60fps pure-DOM selection, hover, drag, and double-click text edit directly on svgEl.
+    // Two-stage forgiving hit-testing: padded hitboxes around text/legend labels take priority over background series
+    // so users never have to pixel-hunt thin 8pt glyphs or 1px outlined strokes!
+    const findSelectableAt = (raw: EventTarget | null, clientX: number, clientY: number): SVGElement | null => {
+      const svgRect = svgEl.getBoundingClientRect();
+      const textOrCard = svgEl.querySelectorAll("[data-nma-eid][data-nma-kind='text'], [data-nma-eid][data-nma-kind='card']");
+      let bestText: SVGElement | null = null;
+      let bestScore = Infinity;
+      for (let i = 0; i < textOrCard.length; i += 1) {
+        const el = textOrCard[i] as SVGElement;
+        if (el.getAttribute("data-nma-hidden") === "1") continue;
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 && r.height <= 0) continue;
+        const isCard = el.getAttribute("data-nma-kind") === "card";
+        const padX = isCard ? 6 : Math.max(8, (26 - r.width) / 2);
+        const padY = isCard ? 6 : Math.max(7, (26 - r.height) / 2);
+        if (
+          clientX >= r.left - padX &&
+          clientX <= r.right + padX &&
+          clientY >= r.top - padY &&
+          clientY <= r.bottom + padY
+        ) {
+          const exactInside = clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom;
+          const cx = (r.left + r.right) / 2;
+          const cy = (r.top + r.bottom) / 2;
+          const dist = Math.hypot(clientX - cx, clientY - cy);
+          const areaPenalty = Math.min(200, (r.width * r.height) / 180);
+          const score = (exactInside ? 0 : 120) + (isCard ? 40 : 0) + dist + areaPenalty;
+          if (score < bestScore) {
+            bestScore = score;
+            bestText = el;
+          }
+        }
+      }
+      if (bestText) return bestText;
+
+      if (raw && raw instanceof Element) {
+        const direct = raw.closest("[data-nma-eid]") as SVGElement | null;
+        if (direct) return direct;
+      }
+
+      // Forgiving proximity hit for small vector shapes (avoid grabbing full-chart backdrop series)
+      const shapes = svgEl.querySelectorAll("[data-nma-eid][data-nma-kind='illustration']");
+      let bestShape: SVGElement | null = null;
+      let bestShapeDist = Infinity;
+      const maxShapeW = svgRect.width * 0.55;
+      const maxShapeH = svgRect.height * 0.55;
+      for (let i = 0; i < shapes.length; i += 1) {
+        const el = shapes[i] as SVGElement;
+        if (el.getAttribute("data-nma-hidden") === "1") continue;
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0 || r.width > maxShapeW || r.height > maxShapeH) continue;
+        const pad = 5;
+        if (
+          clientX >= r.left - pad &&
+          clientX <= r.right + pad &&
+          clientY >= r.top - pad &&
+          clientY <= r.bottom + pad
+        ) {
+          const dist = Math.hypot(clientX - (r.left + r.right) / 2, clientY - (r.top + r.bottom) / 2);
+          if (dist < bestShapeDist) {
+            bestShapeDist = dist;
+            bestShape = el;
+          }
+        }
+      }
+      return bestShape;
     };
 
     let hovered: SVGElement | null = null;
     let isDragging = false;
+    let hoverRaf = 0;
+    let lastHoverEvent: { target: EventTarget | null; x: number; y: number } | null = null;
 
     const onPointerMove = (ev: PointerEvent) => {
       if (isDragging) return;
-      const target = findSelectable(ev.target);
-      if (target !== hovered) {
-        hovered?.removeAttribute("data-nma-hover");
-        hovered = target;
-        hovered?.setAttribute("data-nma-hover", "1");
-      }
+      lastHoverEvent = { target: ev.target, x: ev.clientX, y: ev.clientY };
+      if (hoverRaf) return;
+      hoverRaf = window.requestAnimationFrame(() => {
+        hoverRaf = 0;
+        if (isDragging || !lastHoverEvent) return;
+        const target = findSelectableAt(lastHoverEvent.target, lastHoverEvent.x, lastHoverEvent.y);
+        if (target !== hovered) {
+          hovered?.removeAttribute("data-nma-hover");
+          hovered = target;
+          hovered?.setAttribute("data-nma-hover", "1");
+          svgEl.style.cursor = hovered ? "pointer" : "";
+        }
+      });
     };
     const onPointerLeave = () => {
+      if (hoverRaf) {
+        window.cancelAnimationFrame(hoverRaf);
+        hoverRaf = 0;
+      }
+      lastHoverEvent = null;
       hovered?.removeAttribute("data-nma-hover");
       hovered = null;
+      svgEl.style.cursor = "";
     };
     const onPointerDown = (ev: PointerEvent) => {
       if (ev.button !== 0) return;
-      const target = findSelectable(ev.target);
+      onCanvasInteractRef.current?.();
+      const target = findSelectableAt(ev.target, ev.clientX, ev.clientY);
       if (!target) {
         highlightSelection(svgEl, null);
         onSelectDomRef.current(null);
@@ -496,6 +756,7 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
         isDragging = false;
         window.removeEventListener("pointermove", moveFn);
         window.removeEventListener("pointerup", upFn);
+        window.removeEventListener("pointercancel", upFn);
         if (moved) {
           refreshSingleMeta(target, false);
           flushSerialized(true);
@@ -503,23 +764,33 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
       };
       window.addEventListener("pointermove", moveFn);
       window.addEventListener("pointerup", upFn);
+      window.addEventListener("pointercancel", upFn);
     };
 
     const onDblClick = (ev: MouseEvent) => {
-      const target = findSelectable(ev.target);
+      onCanvasInteractRef.current?.();
+      const target = findSelectableAt(ev.target, ev.clientX, ev.clientY);
       if (!target) return;
       if (target.getAttribute("data-nma-kind") !== "text") return;
       ev.stopPropagation();
       ev.preventDefault();
       const eid = target.getAttribute("data-nma-eid") || "";
+      const isOutlined = target.getAttribute("data-nma-outlined-text") === "1";
       const textNode = target.tagName.toLowerCase() === "text" ? target : target.querySelector("text");
-      if (!textNode) return;
+      if (!textNode && !isOutlined) return;
+      const initialValue = isOutlined
+        ? target.getAttribute("data-nma-outlined-label") ||
+          Array.from(target.querySelectorAll("use[data-text]"))
+            .map((u) => u.getAttribute("data-text") || "")
+            .join("")
+            .trim()
+        : (textNode?.textContent || "").trim();
       const svgRect = svgEl.getBoundingClientRect();
       const elRect = target.getBoundingClientRect();
       const z = zoomRef.current || 1;
       setInlineEdit({
         eid,
-        value: (textNode.textContent || "").trim(),
+        value: initialValue,
         x: Math.max(4, Math.round((elRect.left - svgRect.left) / z)),
         y: Math.max(4, Math.round((elRect.top - svgRect.top) / z) - 4),
         w: Math.max(120, Math.round(elRect.width / z) + 28),
@@ -531,7 +802,11 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
     svgEl.addEventListener("pointerdown", onPointerDown);
     svgEl.addEventListener("dblclick", onDblClick);
 
-    return () => {
+    cleanupSvgListenersRef.current = () => {
+      if (hoverRaf) {
+        window.cancelAnimationFrame(hoverRaf);
+        hoverRaf = 0;
+      }
       svgEl.removeEventListener("pointermove", onPointerMove);
       svgEl.removeEventListener("pointerleave", onPointerLeave);
       svgEl.removeEventListener("pointerdown", onPointerDown);
@@ -558,11 +833,22 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
     const svg = svgRef.current;
     setInlineEdit(null);
     if (!svg) return;
-    const el = svg.querySelector(`[data-nma-eid="${CSS.escape(eid)}"]`);
+    const el = svg.querySelector(`[data-nma-eid="${CSS.escape(eid)}"]`) as SVGElement | null;
     if (!el) return;
-    const textNode = el.tagName.toLowerCase() === "text" ? el : el.querySelector("text");
-    if (textNode && nextVal.trim() !== (textNode.textContent || "").trim()) {
+    const prevVal =
+      el.getAttribute("data-nma-outlined-text") === "1"
+        ? el.getAttribute("data-nma-outlined-label") || ""
+        : ((el.tagName.toLowerCase() === "text" ? el : el.querySelector("text"))?.textContent || "");
+    if (nextVal.trim() === prevVal.trim()) return;
+    const textNode =
+      el.getAttribute("data-nma-outlined-text") === "1"
+        ? upgradeOutlinedTextToLiveText(el)
+        : el.tagName.toLowerCase() === "text"
+          ? el
+          : el.querySelector("text");
+    if (textNode) {
       textNode.textContent = nextVal;
+      el.setAttribute("data-nma-label", nextVal.trim().slice(0, 24) || "text");
       refreshSingleMeta(el, true);
       flushSerialized(true);
     }
@@ -601,7 +887,9 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
               ? `var(--c${Math.max(1, Math.min(6, patch.paletteSlot))})`
               : patch.color;
           if (targetCol) {
-            el.querySelectorAll("path,rect,circle,polygon,line,polyline,ellipse").forEach((shape) => {
+            const shapes = Array.from(el.querySelectorAll("path,rect,circle,polygon,line,polyline,ellipse"));
+            if (shapes.length === 0) shapes.push(el);
+            shapes.forEach((shape) => {
               const sEl = shape as SVGElement;
               const f = sEl.getAttribute("fill") || sEl.style.fill || "";
               const st = sEl.getAttribute("stroke") || sEl.style.stroke || "";
@@ -613,12 +901,36 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
               }
             });
           }
+        } else if (
+          el.getAttribute("data-nma-outlined-text") === "1" &&
+          patch.text === undefined &&
+          patch.fontSize === undefined &&
+          patch.fontFamily === undefined &&
+          patch.bold === undefined &&
+          patch.italic === undefined
+        ) {
+          const targetCol =
+            patch.paletteSlot !== undefined
+              ? `var(--c${Math.max(1, Math.min(6, patch.paletteSlot))}-ink)`
+              : patch.color;
+          if (targetCol) {
+            el.querySelectorAll("use, path").forEach((node) => {
+              const sEl = node as SVGElement;
+              sEl.style.fill = targetCol;
+            });
+          }
         } else {
+          if (el.getAttribute("data-nma-outlined-text") === "1") {
+            upgradeOutlinedTextToLiveText(el);
+          }
           const textNode = (el.tagName.toLowerCase() === "text" ? el : el.querySelector("text")) as SVGElement | null;
           const allTextNodes = Array.from(el.querySelectorAll("text, tspan")) as SVGElement[];
           if (textNode && !allTextNodes.includes(textNode)) allTextNodes.unshift(textNode);
           if (textNode) {
-            if (patch.text !== undefined) textNode.textContent = patch.text;
+            if (patch.text !== undefined) {
+              textNode.textContent = patch.text;
+              el.setAttribute("data-nma-label", patch.text.trim().slice(0, 24) || "text");
+            }
           }
           for (const tn of allTextNodes) {
             if (patch.fontSize !== undefined) tn.style.fontSize = `${patch.fontSize}px`;
@@ -732,7 +1044,10 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
         onSelectDomRef.current(el ? readSvgElementInfo(el) : null);
       },
       flushPending() {
-        return flushSerialized(false);
+        if (pendingRef.current || debounceTimerRef.current) {
+          return flushSerialized(false);
+        }
+        return lastSerializedRef.current || null;
       },
     }),
     [flushSerialized, highlightSelection, refreshSingleMeta, scheduleSerialized],
@@ -786,7 +1101,9 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
       id="wb-viewport"
       className="wb-viewport"
       onWheel={onWheel}
+      onPointerEnter={() => onCanvasInteractRef.current?.()}
       onPointerDown={(e) => {
+        onCanvasInteractRef.current?.();
         if (e.target === viewportRef.current) {
           onSelectDom(null);
           onSelectAnn(null);
