@@ -211,7 +211,7 @@ def test_truncated_vision_retries_once_with_more_room(tmp_path, api_type, recove
         result, findings = review_image_with_vision(png, config=cfg, http_client=client)
     assert result == (0 if recover else 2)
     assert recover or findings[0]["code"] == "vision_truncated"
-    assert budgets == [900, 3600]
+    assert budgets == [2048, 3600]
     assert build_zcode_mcp_entry(unit="U5", workspace_root=tmp_path)["nma_u5"]["timeoutMs"] > 360000
 
 

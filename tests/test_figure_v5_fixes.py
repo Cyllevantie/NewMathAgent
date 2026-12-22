@@ -237,12 +237,105 @@ def test_read_workspace_logs_fast_tail_mode(tmp_path: Path) -> None:
     ]
     ws.run_log_jsonl.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-    fast = read_workspace_logs("ws_logs", ws, after_seq=0, limit=400, full=False)
+    fast = read_workspace_logs("ws_logs", ws, after_seq=0, limit=400, full=False, unit_limit=400)
     assert len(fast["by_unit"]["U5"]) == 400
-    assert len(fast["entries"]) <= 250
+    assert len(fast["entries"]) == 400
     assert fast["total_by_unit"]["U5"] == 2000
     assert fast["truncated_by_unit"]["U5"] is True
+
+    default_window = read_workspace_logs("ws_logs", ws, after_seq=0, limit=400, full=False)
+    assert len(default_window["by_unit"]["U5"]) == 1000
+    assert len(default_window["entries"]) == 400
+    assert default_window["truncated_by_unit"]["U5"] is True
 
     full = read_workspace_logs("ws_logs", ws, after_seq=0, limit=0, full=True)
     assert len(full["by_unit"]["U5"]) == 2000
     assert full["truncated_by_unit"]["U5"] is False
+
+
+def test_workbench_loads_gen_prefixed_html_flowcharts_in_html_live_mode(tmp_path: Path) -> None:
+    from core.figures.workbench_service import load_workbench_figure
+
+    ws = WorkspacePaths(tmp_path / "ws_flow")
+    ws.figures_dir.mkdir(parents=True, exist_ok=True)
+    html_src = ws.figures_dir / "gen_roadmap.html"
+    html_src.write_text(
+        "<!doctype html><html><head><style>@page{size:160mm 80mm;margin:0;}</style></head>"
+        "<body><div class='node' data-edit='card'>阶段一</div></body></html>",
+        encoding="utf-8",
+    )
+    ws.figures_registry_json.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "figures": {
+                    "fig01_roadmap": {
+                        "fig_id": "fig01_roadmap",
+                        "title": "总体技术路线",
+                        "track": "html_katex",
+                        "src_path": "figures/gen_roadmap.html",
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    payload = load_workbench_figure(ws, "ws_flow", "fig01_roadmap")
+    assert payload["mode"] == "html_live"
+    assert "阶段一" in payload["html_content"]
+
+
+def test_workbench_history_version_preserves_editable_svg(tmp_path: Path) -> None:
+    from core.figures.paperdraw_studio import (
+        candidates_root,
+        ensure_initial_history_snapshot,
+        record_workbench_history_version,
+        studio_root,
+    )
+    from core.figures.workbench_service import load_workbench_figure
+
+    ws = WorkspacePaths(tmp_path / "ws_wb_svg")
+    ws.figures_dir.mkdir(parents=True, exist_ok=True)
+    # Create a tiny valid PNG + PDF + editable SVG
+    svg_text = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="420" height="240" viewBox="0 0 420 240">'
+        '<g id="text_1"><text x="20" y="30" fill="#1e293b">表面加密网格映射</text></g>'
+        '<g id="line2d_1"><path d="M10 100 L300 100" stroke="#0072B2" fill="none"/></g>'
+        "</svg>"
+    )
+    (ws.figures_dir / "fig_mech.svg").write_text(svg_text, encoding="utf-8")
+    (ws.figures_dir / "fig_mech.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32)
+    ws.figures_registry_json.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "figures": {
+                    "fig_mech": {
+                        "fig_id": "fig_mech",
+                        "title": "表面加密网格映射",
+                        "track": "tikz",
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    init_state = ensure_initial_history_snapshot(ws, "fig_mech")
+    assert init_state["selected_candidate"] == "v1"
+    assert (studio_root(ws, "fig_mech") / "v1" / "picture.svg").is_file()
+    assert (candidates_root(ws, "fig_mech") / "v1" / "figure.svg").is_file()
+
+    # Simulate edited SVG written by workbench save, then recorded to history
+    edited_svg = svg_text.replace("表面加密网格映射", "已修改表面加密网格")
+    (ws.figures_dir / "fig_mech.svg").write_text(edited_svg, encoding="utf-8")
+    wb_state = record_workbench_history_version(ws, "fig_mech", title="表面加密网格映射", summary="修改文字颜色")
+    wb_ver = wb_state["selected_candidate"]
+    assert wb_ver.startswith("wb_")
+    assert (studio_root(ws, "fig_mech") / wb_ver / "picture.svg").is_file()
+    assert (candidates_root(ws, "fig_mech") / wb_ver / "figure.svg").is_file()
+
+    loaded = load_workbench_figure(ws, "ws_wb_svg", "fig_mech", artist_id=wb_ver)
+    assert loaded["mode"] == "data"
+    assert "已修改表面加密网格" in loaded["svg_content"]
+    assert "<text " in loaded["svg_content"]

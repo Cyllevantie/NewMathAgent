@@ -92,10 +92,11 @@ def get_workspace_logs(
     after_seq: int = Query(default=0, ge=0),
     limit: int = Query(default=400, ge=1, le=200000),
     full: bool = Query(default=False),
+    unit_limit: int = Query(default=1000, ge=0, le=200000),
 ) -> dict[str, Any]:
     """Return structured execution logs persisted in run.log.jsonl, grouped by stage U1..U5."""
     _, ws, _ = require_workspace(request, project_id)
-    return read_workspace_logs(project_id, ws, after_seq=after_seq, limit=limit, full=full)
+    return read_workspace_logs(project_id, ws, after_seq=after_seq, limit=limit, full=full, unit_limit=unit_limit)
 
 
 @router.get("/api/workspaces/{project_id}/versions")

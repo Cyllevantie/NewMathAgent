@@ -31,7 +31,10 @@ export function FigureWorkbenchContent() {
   const htmlLiveRef = useRef<WorkbenchHtmlLiveHandle>(null);
   const svgLiveRef = useRef<WorkbenchSvgLiveHandle>(null);
   const isSvgDataLive = item?.mode === "data" && Boolean(item.svgContent);
-  const activeLiveHandle = item?.mode === "html_live" ? htmlLiveRef.current : isSvgDataLive ? svgLiveRef.current : null;
+  const getActiveLiveHandle = useCallback(
+    () => (item?.mode === "html_live" ? htmlLiveRef.current : isSvgDataLive ? svgLiveRef.current : null),
+    [item?.mode, isSvgDataLive],
+  );
   const [tool, setTool] = useState<"select" | "connect">("select");
   const [connectFromId, setConnectFromId] = useState<string | null>(null);
   const [connectFromPort, setConnectFromPort] = useState<"top" | "right" | "bottom" | "left" | null>(null);
@@ -55,7 +58,27 @@ export function FigureWorkbenchContent() {
   const pulseEditingStyle = useCallback(() => {
     setEditingStyle(true);
     if (styleTimerRef.current) window.clearTimeout(styleTimerRef.current);
-    styleTimerRef.current = window.setTimeout(() => setEditingStyle(false), 1100);
+    styleTimerRef.current = window.setTimeout(() => {
+      styleTimerRef.current = null;
+      setEditingStyle(false);
+    }, 750);
+  }, []);
+
+  const clearEditingStyle = useCallback(() => {
+    if (styleTimerRef.current) {
+      window.clearTimeout(styleTimerRef.current);
+      styleTimerRef.current = null;
+    }
+    setEditingStyle((prev) => (prev ? false : prev));
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (styleTimerRef.current) {
+        window.clearTimeout(styleTimerRef.current);
+        styleTimerRef.current = null;
+      }
+    };
   }, []);
 
   const deleteByKindId = useCallback(
@@ -85,10 +108,10 @@ export function FigureWorkbenchContent() {
       return;
     }
     if ((item?.mode === "html_live" || isSvgDataLive) && htmlDomSelection) {
-      activeLiveHandle?.deleteElement(htmlDomSelection.eid);
+      getActiveLiveHandle()?.deleteElement(htmlDomSelection.eid);
       setHtmlDomSelection(null);
     }
-  }, [selection, deleteByKindId, item?.mode, isSvgDataLive, htmlDomSelection, activeLiveHandle]);
+  }, [selection, deleteByKindId, item?.mode, isSvgDataLive, htmlDomSelection, getActiveLiveHandle]);
 
   // Reset DOM selection ONLY when switching figure/mode; auto-fit zoom cleanly on switch or initial async SVG load.
   // Never depend on raw `item?.svgContent` string, otherwise live color-picker/text edits clear selection and unmount inputs mid-drag.
@@ -107,11 +130,12 @@ export function FigureWorkbenchContent() {
       const vp = viewportRef.current;
       const cw0 = item.mode === "html_live" ? item.htmlWidthPx || 605 : item.svgWidthPx || 900;
       const ch0 = item.mode === "html_live" ? item.htmlHeightPx || 499 : item.svgHeightPx || 560;
+      const maxFit = item.mode === "html_live" ? 1.25 : 1.45;
       if (vp && vp.clientWidth > 120 && vp.clientHeight > 120) {
-        const fit = Math.min((vp.clientWidth - 44) / cw0, (vp.clientHeight - 134) / ch0, 1.0);
+        const fit = Math.min((vp.clientWidth - 44) / cw0, (vp.clientHeight - 134) / ch0, maxFit);
         setZoom(Math.max(0.45, Number(fit.toFixed(2))));
       } else {
-        setZoom(0.86);
+        setZoom(0.95);
       }
     }
   }, [item?.key, item?.mode, item?.htmlWidthPx, item?.htmlHeightPx, item?.svgWidthPx, item?.svgHeightPx, hasSvgContent]);
@@ -162,7 +186,7 @@ export function FigureWorkbenchContent() {
         const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
         const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
         if ((item?.mode === "html_live" || isSvgDataLive) && htmlDomSelection && !selection) {
-          activeLiveHandle?.nudge(htmlDomSelection.eid, dx, dy);
+          getActiveLiveHandle()?.nudge(htmlDomSelection.eid, dx, dy);
           return;
         }
         if (!selection) return;
@@ -192,7 +216,7 @@ export function FigureWorkbenchContent() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [fs, selection, htmlDomSelection, item?.mode, deleteSelection]);
+  }, [fs, selection, htmlDomSelection, item?.mode, isSvgDataLive, deleteSelection, getActiveLiveHandle]);
 
   const handleAddNode = (kind: "rect" | "card" | "pill" | "diamond" | "cylinder" | "formula", iconId?: string) => {
     if (item?.mode === "html_live") {
@@ -384,7 +408,7 @@ export function FigureWorkbenchContent() {
 
   const applySmartOp = (op: string) => {
     if (item?.mode === "html_live" || isSvgDataLive) {
-      activeLiveHandle?.applyGlobalOp(op);
+      getActiveLiveHandle()?.applyGlobalOp(op);
       setSmartPopOpen(false);
       return;
     }
@@ -451,7 +475,8 @@ export function FigureWorkbenchContent() {
     const baseName = (item.title || "figure").replace(/[^\w\u4e00-\u9fff-]+/g, "_");
     if (item.mode === "html_live") {
       if (fmt === "svg") {
-        downloadBlob(`${baseName}.html`, item.htmlContent || "", "text/html;charset=utf-8");
+        const latestHtml = htmlLiveRef.current?.flushPending() || item.htmlContent || "";
+        downloadBlob(`${baseName}.html`, latestHtml, "text/html;charset=utf-8");
         studio.showToast("已导出精绘矢量 HTML 源码");
         return;
       }
@@ -625,7 +650,10 @@ export function FigureWorkbenchContent() {
             className="wb-fig-select"
             title="快速切换图工作区中的图纸"
             value={item.key}
-            onChange={(e) => fs.switchWorkbenchItem(e.target.value)}
+            onChange={(e) => {
+              getActiveLiveHandle()?.flushPending();
+              fs.switchWorkbenchItem(e.target.value);
+            }}
           >
             {fs.wbItems.map((it) => (
               <option key={it.key} value={it.key}>
@@ -712,9 +740,9 @@ export function FigureWorkbenchContent() {
           onDeleteLayer={deleteByKindId}
           htmlDomElements={htmlDomElements}
           selectedHtmlEid={htmlDomSelection?.eid || null}
-          onSelectHtmlDom={(eid) => activeLiveHandle?.selectElement(eid)}
-          onToggleHtmlDomHidden={(eid) => activeLiveHandle?.toggleHidden(eid)}
-          onDeleteHtmlDom={(eid) => activeLiveHandle?.deleteElement(eid)}
+          onSelectHtmlDom={(eid) => getActiveLiveHandle()?.selectElement(eid)}
+          onToggleHtmlDomHidden={(eid) => getActiveLiveHandle()?.toggleHidden(eid)}
+          onDeleteHtmlDom={(eid) => getActiveLiveHandle()?.deleteElement(eid)}
           onAddNode={handleAddNode}
           onAddGroup={handleAddGroup}
           onAddOverlay={handleAddOverlay}
@@ -867,6 +895,7 @@ export function FigureWorkbenchContent() {
               snap={snap}
               grayscale={grayscale}
               editingStyle={editingStyle}
+              onCanvasInteract={clearEditingStyle}
               viewportRef={viewportRef}
             />
           ) : isSvgDataLive ? (
@@ -884,6 +913,7 @@ export function FigureWorkbenchContent() {
               snap={snap}
               grayscale={grayscale}
               editingStyle={editingStyle}
+              onCanvasInteract={clearEditingStyle}
               viewportRef={viewportRef}
             />
           ) : (
@@ -986,10 +1016,10 @@ export function FigureWorkbenchContent() {
           htmlDomSelection={htmlDomSelection}
           htmlDomCounts={htmlDomCounts}
           onPatchHtmlDom={(eid: string, patch: HtmlDomStylePatch, recordUndo?: boolean) =>
-            activeLiveHandle?.applyPatch(eid, patch, recordUndo)
+            getActiveLiveHandle()?.applyPatch(eid, patch, recordUndo)
           }
-          onResetHtmlDomTransform={(eid: string) => activeLiveHandle?.resetTransform(eid)}
-          onDeleteHtmlDom={(eid: string) => activeLiveHandle?.deleteElement(eid)}
+          onResetHtmlDomTransform={(eid: string) => getActiveLiveHandle()?.resetTransform(eid)}
+          onDeleteHtmlDom={(eid: string) => getActiveLiveHandle()?.deleteElement(eid)}
         />
       </div>
 

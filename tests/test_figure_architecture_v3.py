@@ -464,7 +464,9 @@ def test_display_planner_honors_keywords_diversity_single_roadmap_and_registry_t
     assert out_pdf.is_file() and out_png.is_file()
 
 
-def test_figure_redesign_v5_mechanism_tikz_serif_contour_density_and_vision_cred(tmp_path: Path) -> None:
+def test_figure_redesign_v5_mechanism_tikz_serif_contour_density_and_vision_cred(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Verify all 6 redesign modules: mechanism matching, family/density/layout gates, serif+STIX+contour, TikZ, and vision key priority."""
     import numpy as np
     import matplotlib.pyplot as plt
@@ -538,6 +540,8 @@ def test_figure_redesign_v5_mechanism_tikz_serif_contour_density_and_vision_cred
     assert occ_issues and "压断曲线" in occ_issues[0]
 
     # 5) Vision credential resolution: use_primary_provider=True uses primary credential, NOT stale VISION_API_KEY
+    for k in ("VISION_DISABLE", "VISION_API_KEY", "VISION_API_BASE", "VISION_MODEL", "VISION_API_TYPE"):
+        monkeypatch.delenv(k, raising=False)
     app_paths.model_profile_file.parent.mkdir(parents=True, exist_ok=True)
     app_paths.env_file.parent.mkdir(parents=True, exist_ok=True)
     profile = ModelProfile(

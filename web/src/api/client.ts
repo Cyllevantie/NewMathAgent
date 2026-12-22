@@ -643,10 +643,13 @@ export async function fetchWorkspaceLogs(
   limit = 400,
   afterSeq = 0,
   full = false,
+  unitLimit?: number,
 ): Promise<BackendWorkspaceLogsResponse> {
   const fullQuery = full ? "&full=1" : "";
+  const effectiveUnitLimit = unitLimit !== undefined ? unitLimit : full ? 0 : Math.min(Math.max(limit, 250), 500);
+  const unitQuery = full ? "" : `&unit_limit=${effectiveUnitLimit}`;
   return requestJson<BackendWorkspaceLogsResponse>(
-    `/api/workspaces/${encodeURIComponent(projectId)}/logs?limit=${limit}&after_seq=${afterSeq}${fullQuery}`,
+    `/api/workspaces/${encodeURIComponent(projectId)}/logs?limit=${limit}&after_seq=${afterSeq}${fullQuery}${unitQuery}`,
   );
 }
 

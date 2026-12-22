@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -286,9 +287,11 @@ def test_illustrate_end_to_end_openai_gpt_image_fallback_gemini_and_html_inlinin
         encoding="utf-8",
     )
     (artist_dir / "illustrate.py").write_text(_ILLUSTRATE_WRAPPER, encoding="utf-8")
+    clean_env = {k: v for k, v in os.environ.items() if not k.startswith("IMAGE_GEN_")}
     proc = subprocess.run(
         [sys.executable, "illustrate.py", "minimal icon", "spot_sub.png"],
         cwd=str(artist_dir),
+        env=clean_env,
         capture_output=True,
         text=True,
         timeout=30,

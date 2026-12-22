@@ -85,6 +85,39 @@ def _find_py_source(ws: WorkspacePaths, fig_id: str, rec: dict[str, Any] | None 
     return ws.figures_dir / f"gen_{fig_id}.py"
 
 
+def _find_html_source(ws: WorkspacePaths, fig_id: str, rec: dict[str, Any] | None = None) -> Path:
+    direct = ws.figures_dir / f"{fig_id}.html"
+    if direct.is_file():
+        return direct
+    ws_root = ws.root.resolve()
+    if rec:
+        raw_src = str(rec.get("src_path") or "").strip().replace("\\", "/")
+        if raw_src.lower().endswith(".html"):
+            rel = raw_src.lstrip("/")
+            for cand in (
+                ws.root / rel,
+                ws.work_dir / rel,
+                ws.figures_dir / Path(rel).name,
+            ):
+                try:
+                    resolved = cand.resolve()
+                    if (resolved == ws_root or ws_root in resolved.parents) and resolved.is_file():
+                        return resolved
+                except OSError:
+                    continue
+    stem = fig_id[4:] if fig_id.startswith("fig_") else fig_id
+    candidates = [
+        ws.figures_dir / f"gen_{fig_id}.html",
+        ws.figures_dir / f"gen_{stem}.html",
+    ]
+    if "roadmap" in fig_id.lower():
+        candidates.append(ws.figures_dir / "gen_roadmap.html")
+    for cand in candidates:
+        if cand.is_file():
+            return cand
+    return direct
+
+
 def load_workbench_figure(
     ws: WorkspacePaths,
     project_id: str,
@@ -100,7 +133,7 @@ def load_workbench_figure(
     rec = dict(figs.get(fig_id) or {})
 
     scene_path = ws.figures_dir / f"{fig_id}.scene.json"
-    html_path = ws.figures_dir / f"{fig_id}.html"
+    html_path = _find_html_source(ws, fig_id, rec)
     py_path = _find_py_source(ws, fig_id, rec)
     overlay_path = ws.figures_dir / f"{fig_id}.overlay.json"
     pdf_path = ws.figures_dir / f"{fig_id}.pdf"
@@ -127,6 +160,9 @@ def load_workbench_figure(
             if p.is_file():
                 py_path = p
                 break
+        else:
+            if (s_ver / "picture.html").is_file() or (c_ver / "figure.html").is_file():
+                py_path = s_ver / "_absent.py"
         for p in (s_ver / "picture.pdf", c_ver / "figure.pdf"):
             if p.is_file():
                 pdf_path = p

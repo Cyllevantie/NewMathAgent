@@ -45,19 +45,37 @@ class IllustrateResult:
     error: str = ""
 
 
+def _discover_explicit_config_dir() -> Path | None:
+    """Return an explicit isolated config_dir from NMA_CONFIG_DIR or local printpage_cfg.json when set."""
+    cfg_env = os.environ.get("NMA_CONFIG_DIR", "").strip()
+    if cfg_env:
+        return Path(cfg_env).resolve()
+    try:
+        local_cfg = Path.cwd() / "printpage_cfg.json"
+        if local_cfg.is_file():
+            data = json.loads(local_cfg.read_text(encoding="utf-8-sig"))
+            if isinstance(data, dict):
+                cdir = str(data.get("config_dir") or "").strip()
+                if cdir:
+                    return Path(cdir).resolve()
+    except (OSError, ValueError):
+        pass
+    return None
+
+
 def _discover_app_paths(app_paths: AppPaths | None = None) -> AppPaths:
     """Resolve AppPaths reliably even when illustrate.py runs inside an isolated artist subdirectory."""
     if app_paths is not None:
         return app_paths
+    explicit_cfg = _discover_explicit_config_dir()
+    if explicit_cfg is not None:
+        if explicit_cfg.name.lower() == "config":
+            return AppPaths(root=explicit_cfg.parent)
+        return AppPaths(root=explicit_cfg)
     for env_key in ("NMA_APP_ROOT",):
         raw = os.environ.get(env_key, "").strip()
         if raw and Path(raw).is_dir():
             return AppPaths(root=Path(raw).resolve())
-    cfg_env = os.environ.get("NMA_CONFIG_DIR", "").strip()
-    if cfg_env:
-        cfg_p = Path(cfg_env).resolve()
-        if cfg_p.name.lower() == "config" and cfg_p.parent.is_dir():
-            return AppPaths(root=cfg_p.parent)
     try:
         local_cfg = Path.cwd() / "printpage_cfg.json"
         if local_cfg.is_file():
@@ -66,11 +84,6 @@ def _discover_app_paths(app_paths: AppPaths | None = None) -> AppPaths:
                 repo_root = str(data.get("repo_root") or "").strip()
                 if repo_root and Path(repo_root).is_dir():
                     return AppPaths(root=Path(repo_root).resolve())
-                cdir = str(data.get("config_dir") or "").strip()
-                if cdir:
-                    cp = Path(cdir).resolve()
-                    if cp.name.lower() == "config" and cp.parent.is_dir():
-                        return AppPaths(root=cp.parent)
     except (OSError, ValueError):
         pass
     return AppPaths.default()
@@ -98,18 +111,29 @@ def _build_httpx_kwargs(cfg: ImageGenEndpoint) -> dict[str, Any]:
 
 def resolve_image_gen_config(app_paths: AppPaths | None = None) -> ImageGenEndpoint | None:
     """Resolve optional image generation settings from env or model_profile.json; returns None if unavailable."""
+    explicit_cfg = None if app_paths is not None else _discover_explicit_config_dir()
     paths = _discover_app_paths(app_paths)
+    profile_file = (
+        explicit_cfg / "model_profile.json"
+        if (explicit_cfg is not None and explicit_cfg.name.lower() != "config")
+        else paths.model_profile_file
+    )
+    env_file = (
+        explicit_cfg / ".env"
+        if (explicit_cfg is not None and explicit_cfg.name.lower() != "config" and (explicit_cfg / ".env").is_file())
+        else paths.env_file
+    )
     env_key = os.environ.get("IMAGE_GEN_API_KEY", "").strip() or read_env_value(
-        "IMAGE_GEN_API_KEY", paths.env_file, fallback_environ=False
+        "IMAGE_GEN_API_KEY", env_file, fallback_environ=False
     )
     env_base = os.environ.get("IMAGE_GEN_API_BASE", "").strip()
     env_model = os.environ.get("IMAGE_GEN_MODEL", "").strip()
     env_type = os.environ.get("IMAGE_GEN_API_TYPE", "").strip()
 
     profile: ModelProfile | None = None
-    if paths.model_profile_file.is_file():
+    if profile_file.is_file():
         try:
-            profile = ModelProfile.model_validate_json(paths.model_profile_file.read_text(encoding="utf-8"))
+            profile = ModelProfile.model_validate_json(profile_file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             profile = None
     proxy = profile.proxy if profile is not None else None
