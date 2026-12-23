@@ -57,6 +57,13 @@ export type IconName =
   | "info"
   | "undo"
   | "redo"
+  | "panel-left"
+  | "panel-right"
+  | "contrast"
+  | "fit"
+  | "play"
+  | "copy"
+  | "card"
   | "circle"
   | "line"
   | "formula"
@@ -257,6 +264,38 @@ const PATHS: Record<IconName, React.ReactNode> = {
   ),
   undo: <path d="M9 5.5L4.5 10 9 14.5M5 10h8.5a5 5 0 010 10H11" />,
   redo: <path d="M15 5.5L19.5 10 15 14.5M19 10h-8.5a5 5 0 000 10H13" />,
+  "panel-left": (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <path d="M9.5 4.5v15" />
+    </>
+  ),
+  "panel-right": (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <path d="M14.5 4.5v15" />
+    </>
+  ),
+  contrast: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 3.5a8.5 8.5 0 010 17z" fill="currentColor" stroke="none" />
+    </>
+  ),
+  fit: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />,
+  play: <path d="M7.5 4.8l11.5 7.2-11.5 7.2V4.8z" fill="currentColor" />,
+  copy: (
+    <>
+      <rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2" />
+      <path d="M15.5 8.5V6.5a2 2 0 00-2-2H6.5a2 2 0 00-2 2v7a2 2 0 002 2h2" />
+    </>
+  ),
+  card: (
+    <>
+      <rect x="4" y="5" width="16" height="14" rx="2" />
+      <path d="M4 9h16" />
+    </>
+  ),
   circle: <circle cx="12" cy="12" r="7.5" />,
   line: (
     <>

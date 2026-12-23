@@ -336,12 +336,12 @@ export function WorkbenchInspector({
                 <div className="insp-head-card">
                   <strong style={{ fontSize: 13 }} className="truncate">
                     {htmlDomSelection.kind === "card"
-                      ? "卡片方框"
+                      ? <><Icon name="square" size={12} /> 卡片方框</>
                       : htmlDomSelection.kind === "badge"
-                        ? " 标签徽章"
+                        ? <><Icon name="tag" size={12} /> 标签徽章</>
                         : htmlDomSelection.kind === "formula"
-                          ? "数学公式"
-                          : "T 文字块"}
+                          ? <><Icon name="formula" size={12} /> 数学公式</>
+                          : <>T 文字块</>}
                   </strong>
                   <button
                     type="button"

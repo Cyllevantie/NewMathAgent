@@ -8,7 +8,7 @@ import { FiguresPanel } from "./FiguresPanel";
 import { FilesPanel } from "./FilesPanel";
 import { RevisionsPanel } from "./RevisionsPanel";
 import { StageDetailPanel } from "./StageDetailPanel";
-import { Icon } from "../common/Icon";
+import { Icon, type IconName } from "../common/Icon";
 
 function DetachedPlaceholder({ panelId }: { panelId: DetachablePanelId }) {
   const { focusDetachedPanel } = useStudio();
@@ -45,11 +45,11 @@ export function AsidePanel() {
   const prevRectRef = useRef<{ l: number; r: number; t: number; h: number } | null>(null);
   const jobRef = useRef<SpringJob | null>(null);
 
-  const tabMeta: Record<AsideTabId, { id: AsideTabId; label: string; icon: string; tear: boolean }> = {
-    "stage-detail": { id: "stage-detail", label: "阶段详情", icon: "", tear: false },
-    figures: { id: "figures", label: `论文配图 (${activeWork.figures.length})`, icon: "", tear: true },
-    files: { id: "files", label: `文件产出 (${activeWork.files.length})`, icon: "", tear: true },
-    revisions: { id: "revisions", label: `修改记录(${activeWork.revisions.length})`, icon: "", tear: true },
+  const tabMeta: Record<AsideTabId, { id: AsideTabId; label: string; icon: IconName; tear: boolean }> = {
+    "stage-detail": { id: "stage-detail", label: "阶段详情", icon: "clipboard", tear: false },
+    figures: { id: "figures", label: `论文配图 (${activeWork.figures.length})`, icon: "image", tear: true },
+    files: { id: "files", label: `文件产出 (${activeWork.files.length})`, icon: "folder-open", tear: true },
+    revisions: { id: "revisions", label: `修改记录 (${activeWork.revisions.length})`, icon: "undo", tear: true },
   };
   const tabs = asideTabOrder.map((id) => tabMeta[id]).filter(Boolean);
   const minimizedWindows = viewerWindows.filter((vw) => vw.minimized);
@@ -124,9 +124,10 @@ export function AsidePanel() {
             type="button"
             className={`aside-rail-btn${activeWork.asideTab === t.id ? " active" : ""}`}
             title={t.label}
+            aria-label={t.label}
             onClick={() => expandAsideTab(t.id)}
           >
-            {t.icon}
+            <Icon name={t.icon} size={14} />
           </button>
         ))}
       </section>

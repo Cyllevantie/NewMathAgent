@@ -141,7 +141,7 @@ export function ModelCardModal({
       const ms = Math.max(15, Math.round(performance.now() - t0));
       if (res.ok) {
         const dim = res.width && res.height ? `${res.width}×${res.height}px · ` : "";
-        setStatusMsg({ tone: "ok", text: ` 连通正常（${dim}${ms}ms）` });
+        setStatusMsg({ tone: "ok", text: `连通正常（${dim}${ms}ms）` });
       } else {
         setStatusMsg({ tone: "err", text: res.error || "连通测试失败，请检查模型名、协议与 API Key" });
       }

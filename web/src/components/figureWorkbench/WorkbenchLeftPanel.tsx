@@ -246,7 +246,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                                 fs.duplicateWorkbenchItem(it.key);
                               }}
                             >
-                              ⧉
+                              <Icon name="copy" size={12} />
                             </button>
                             {it.key.startsWith("draft:") && (
                               <button
@@ -462,7 +462,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                               onSelectHtmlDom?.(el.eid);
                             }}
                           >
-                            <span>{el.kind === "card" ? "▤" : "T"}</span>
+                            <span>{el.kind === "card" ? <Icon name="card" size={12} /> : "T"}</span>
                             <span className="truncate" style={{ opacity: el.hidden ? 0.45 : 1 }}>
                               {el.label}
                             </span>

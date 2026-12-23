@@ -90,7 +90,7 @@ export function FigureCandidatesModal() {
   const regenState = fs.regeneratingFigs[regenKey];
   const regenBaseId = regenState?.baseArtistId || "";
   const isRegening = Boolean(regenState);
-  const regenLabel = regenState && regenState.elapsedSec > 0 ? ` 生成中 ${regenState.elapsedSec}s` : " 生成中...";
+  const regenLabel = regenState && regenState.elapsedSec > 0 ? `生成中 ${regenState.elapsedSec}s` : "生成中...";
   const selectBusy = Boolean(switchingVerId);
 
   const handleSelect = async (verId: string) => {
@@ -162,7 +162,7 @@ export function FigureCandidatesModal() {
     <FloatingWindowFrame
       winType="panel"
       winId={`history-${target.workId}-${target.figId}`}
-      icon=""
+      icon={<Icon name="archive" size={14} />}
       title={`历史绘图 · ${target.title}`}
       x={rect.x}
       y={rect.y}
@@ -220,7 +220,7 @@ export function FigureCandidatesModal() {
                 该图件暂无历史记录，可立即基于当前图生成 1 份新版本。
               </div>
               <button type="button" className="btn btn-primary" disabled={isRegening} onClick={() => void handleRegenerateFrom()}>
-                {isRegening ? regenLabel : " 重新生成"}
+                {isRegening ? <><Icon name="hourglass" size={12} /> {regenLabel}</> : <><Icon name="refresh" size={12} /> 重新生成</>}
               </button>
             </div>
           ) : (
@@ -287,7 +287,7 @@ export function FigureCandidatesModal() {
                           title="基于此历史版本重新生成 1 份新版本并追加到历史绘图（同时同步上下文到左侧对话框）"
                           onClick={() => void handleRegenerateFrom(ver.artist_id, label)}
                         >
-                          {isCardRegening ? regenLabel : " 重新生成"}
+                          {isCardRegening ? <><Icon name="hourglass" size={12} /> {regenLabel}</> : <><Icon name="refresh" size={12} /> 重新生成</>}
                         </button>
                       </div>
                       <button

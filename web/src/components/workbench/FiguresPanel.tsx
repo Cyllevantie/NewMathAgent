@@ -48,7 +48,7 @@ export function FiguresPanel() {
         const fp = activeWork.isDemo ? fullPathOf(activeWork, rel) : rel;
         const regenState = figStudio.regeneratingFigs[`${activeWork.id}:${f.id}`];
         const isRegening = Boolean(regenState);
-        const regenLabel = regenState && regenState.elapsedSec > 0 ? ` 生成中 ${regenState.elapsedSec}s` : " 生成中...";
+        const regenLabel = regenState && regenState.elapsedSec > 0 ? `生成中 ${regenState.elapsedSec}s` : "生成中...";
         return (
           <div
             key={f.id}
@@ -156,7 +156,7 @@ export function FiguresPanel() {
                       void handleRegenerateOne(f);
                     }}
                   >
-                    {isRegening ? regenLabel : " 重新生成"}
+                    {isRegening ? <><Icon name="hourglass" size={12} /> {regenLabel}</> : <><Icon name="refresh" size={12} /> 重新生成</>}
                   </button>
                 )}
               </div>

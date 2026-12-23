@@ -409,7 +409,7 @@ export function NewSessionView() {
             disabled={starting || savingDefault}
             onClick={() => void handleStart()}
           >
-            {starting ? "创建中…" : "▶ 开始建模并进入工作区"}
+            {starting ? "创建中…" : <><Icon name="play" size={12} /> 开始建模并进入工作区</>}
           </button>
         </div>
       </div>

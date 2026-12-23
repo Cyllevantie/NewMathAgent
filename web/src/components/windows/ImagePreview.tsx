@@ -48,9 +48,9 @@ export function ImagePreview({ url, name, download }: { url: string; name: strin
     <div className="preview-controls">
       <span className="mono muted">{size}</span>
       <button type="button" className="btn btn-sm" onClick={() => setZoom(0)}>适应窗口</button>
-      <button type="button" className="btn btn-sm" aria-label="缩小图片" onClick={() => setZoom(v => Math.max(25, (v || 100) - 25))}>−</button>
+      <button type="button" className="btn btn-sm" aria-label="缩小图片" onClick={() => setZoom(v => Math.max(25, (v || 100) - 25))}><Icon name="minus" size={12} /></button>
       <span>{zoom ? zoom + "%" : "自动"}</span>
-      <button type="button" className="btnbtn-sm" aria-label="放大图片" onClick={() => setZoom(v => Math.min(500, (v || 100) + 25))}><Icon name="plus" size={12} /> </button>
+      <button type="button" className="btn btn-sm" aria-label="放大图片" onClick={() => setZoom(v => Math.min(500, (v || 100) + 25))}><Icon name="plus" size={12} /></button>
     </div>
   </div>;
 }
