@@ -95,6 +95,46 @@ def extract_usage_and_cache_flag(usage: Any, cache_hit: Any = None) -> tuple[dic
     return out, reported
 
 
+def _turn_failure_message(err: dict[str, Any], fallback: str) -> str:
+    """Prefer the actionable provider failure (HTTP status/model/provider) over wrapper text."""
+    chain: list[dict[str, Any]] = []
+    current: Any = err
+    while isinstance(current, dict) and len(chain) < 6:
+        chain.append(current)
+        current = current.get("cause") if isinstance(current.get("cause"), dict) else None
+    base = ""
+    provider_context: dict[str, Any] = {}
+    for item in chain:
+        code = str(item.get("code") or "")
+        message = str(item.get("message") or "")
+        if code == "model_request_failed" or message.strip().lower().startswith("model request failed"):
+            base = message.strip() or base
+            ctx = item.get("context")
+            if isinstance(ctx, dict):
+                provider_context = ctx
+            break
+    if not base:
+        base = str(err.get("message") or fallback)
+    extras: list[str] = []
+    if provider_context.get("statusCode") is not None:
+        extras.append(f"HTTP {provider_context['statusCode']}")
+    if provider_context.get("modelId"):
+        extras.append(f"model={provider_context['modelId']}")
+    if provider_context.get("providerId"):
+        extras.append(f"provider={provider_context['providerId']}")
+    if "retryable" in provider_context:
+        extras.append(f"retryable={str(bool(provider_context['retryable'])).lower()}")
+    cause_messages = [
+        str(item.get("message") or "").strip()
+        for item in chain
+        if item is not (chain[0] if chain else {}) and str(item.get("message") or "").strip()
+    ]
+    if cause_messages:
+        extras.append("cause=" + ": ".join(dict.fromkeys(cause_messages)))
+    message = base if not extras else f"{base}（{'，'.join(extras)}）"
+    return message[:600]
+
+
 def parse_stream_event(
     obj: dict[str, Any],
     *,
@@ -183,7 +223,7 @@ def parse_stream_event(
 
     if raw_type == "turn.failed":
         err = payload.get("error") if isinstance(payload.get("error"), dict) else {}
-        msg = str(err.get("message") or payload.get("turnPhase") or "turn.failed")[:400]
+        msg = _turn_failure_message(err, str(payload.get("turnPhase") or "turn.failed"))
         context = err.get("context") if isinstance(err.get("context"), dict) else {}
         rapid_refill = (
             "compact_rapid_refill_breaker" in (context.get("reason"), err.get("reason"), payload.get("reason"))

@@ -217,6 +217,34 @@ def _extract_structured_envelope(text: str) -> dict[str, Any] | None:
     return None
 
 
+def _recover_reasoning_reply(thinking: list[dict[str, Any]]) -> tuple[dict[str, Any] | None, str]:
+    """Recover a user-visible reply when a provider emits the answer only in reasoning.
+
+    Some OpenAI-compatible models intermittently leave the content channel empty and place the
+    final answer (often wrapped in the discussion JSON envelope) in reasoning text. Prefer the
+    envelope's reply; otherwise fall back to the last reasoning paragraph, never an empty string.
+    """
+    reasoning_text = "\n".join(
+        str(entry.get("text") or "")
+        for entry in thinking
+        if entry.get("kind") == "thinking"
+    ).strip()
+    if not reasoning_text:
+        return None, ""
+    envelope = _extract_structured_envelope(reasoning_text)
+    if envelope is not None:
+        reply = str(
+            envelope.get("reply")
+            or envelope.get("summary")
+            or envelope.get("instruction")
+            or ""
+        ).strip()
+        if reply:
+            return envelope, reply
+    paragraphs = [part.strip() for part in re.split(r"\n\s*\n", reasoning_text) if part.strip()]
+    return envelope, (paragraphs[-1] if paragraphs else reasoning_text)[:2000]
+
+
 class DiscussionSubAgent:
     """Read-only epoch-scoped discussion sub-agent using on-demand session home forking."""
 
@@ -763,9 +791,19 @@ class DiscussionSubAgent:
                     }
                 )
         thinking = thinking[-200:]
-        envelope = _extract_structured_envelope(turn.response_text) if not failed else None
+        response_text = turn.response_text.strip()
+        envelope = _extract_structured_envelope(response_text) if not failed else None
         action: Literal["discuss", "direct_local_patch", "confirm_proposal"] = "discuss"
-        reply_text = turn.response_text.strip()
+        reply_text = response_text
+        error_message = turn.error_message
+        # Some OpenAI-compatible providers (e.g. LongCat) intermittently place the whole final
+        # answer (including the JSON action envelope) into the reasoning channel and leave the
+        # content channel empty. Recover it instead of persisting a silent empty reply.
+        if not failed and not reply_text and not envelope:
+            envelope, reply_text = _recover_reasoning_reply(thinking)
+        if not failed and not reply_text and not envelope:
+            failed = True
+            error_message = "模型未返回可显示的答复文本（原始输出位于思维过程）。请重试或切换模型。"
         proposal: ChangeProposal | None = None
         direct_patch: dict[str, Any] | None = None
 
@@ -827,7 +865,7 @@ class DiscussionSubAgent:
                 "action": action,
                 "reply": reply_text,
                 "ok": not failed,
-                "error": turn.error_message if failed else "",
+                "error": error_message if failed else "",
                 "base_source": epoch.base_source,
                 "base_unit": epoch.base_unit,
                 "model_id": epoch.model_id,
@@ -862,7 +900,7 @@ class DiscussionSubAgent:
             proposal=proposal,
             direct_patch=direct_patch,
             thinking=thinking,
-            error=turn.error_message if failed else "",
+            error=error_message if failed else "",
         )
 
     def dismiss_proposal(self, proposal_id: str = "") -> bool:

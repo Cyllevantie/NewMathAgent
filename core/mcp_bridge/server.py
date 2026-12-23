@@ -290,13 +290,14 @@ def build_zcode_mcp_entry(
             "env": {"PYTHONUTF8": "1"},
             "enabled": True,
             "alwaysLoad": True,
-            # U4 parallel 4-artist drafting + vision check needs headroom; U5 handles multi-pass XeLaTeX.
-            **(
-                {"timeoutMs": 960_000}
-                if normalized_unit == "U4"
-                else {"timeoutMs": 420_000}
-                if normalized_unit == "U5"
-                else {}
-            ),
+            # Long-running tools need explicit headroom: U4 parallel drafting/vision, U5 multi-pass
+            # XeLaTeX, and U1/U2/U3 tools such as verify_derivation/search_papers that can exceed the
+            # 30s CLI default (observed 30s TOOL_TIMEOUT on a complex U2 derivation check).
+            **{
+                "timeoutMs": {
+                    "U4": 960_000,
+                    "U5": 420_000,
+                }.get(normalized_unit, 180_000)
+            },
         }
     }

@@ -81,6 +81,7 @@ from core.figures.studio_prompts import (
 from core.figures.tikz_engine import export_tikz_to_pdf, find_xelatex
 from core.figures.vision_client import (
     compose_before_after_png,
+    make_vision_callback,
     proofread_figure_dual,
     resolve_vision_config,
     review_image_with_vision,
@@ -1003,6 +1004,13 @@ def _run_persistent_artist_turn(
         else:
             detail = (getattr(turn, "error_message", "") or getattr(turn, "stderr_tail", "") or "").strip()
             repair_reasons.append(detail[:240] or "Target source file was not written.")
+
+        # A timed-out first turn that produced no source cannot be rescued by two more 180s
+        # resume attempts (observed: 664s mechanism call, all three turns timed out without a file).
+        if (repair_round == 0 and getattr(turn, "timed_out", False)
+                and not (pic_html.is_file() or plot_py.is_file() or diag_tex.is_file())):
+            last_err = "\n".join(repair_reasons)
+            break
 
         # Snapshot valid draft so a later repair timeout or regression never discards a clean round-0 result.
         if pic_pdf.is_file() and best_geom:
@@ -3715,6 +3723,47 @@ def _regenerate_standard_matplotlib_version(
     }
 
 
+def _refresh_regenerated_figure_vision(
+    ws: WorkspacePaths,
+    app_paths: AppPaths,
+    fig_id: str,
+    installed: dict[str, Any],
+) -> dict[str, Any]:
+    """Re-run vision review on an interactively regenerated figure so it is not left pending.
+
+    ``_install_candidate_into_figures`` deliberately checks without vision during batch/agent
+    generation; an interactive regeneration has no subsequent agent check_figure call, so the
+    new image would otherwise keep ``vision_status=not_requested`` and fail the next U4 gate.
+    """
+    try:
+        reg = json.loads(ws.figures_registry_json.read_text(encoding="utf-8-sig"))
+        figures = reg.get("figures") or {}
+        rec = figures.get(fig_id) if isinstance(figures, dict) else None
+        pdf = ws.figures_dir / f"{fig_id}.pdf"
+        if not isinstance(rec, dict) or not pdf.is_file():
+            return installed
+        src_rel = str(rec.get("src_path") or "")
+        src = ws.root / src_rel if src_rel else None
+        if src is not None and not src.is_file():
+            src = None
+        check = inspect_figure(
+            ws,
+            fig_id=fig_id,
+            pdf_path=pdf,
+            src_path=src,
+            track=str(rec.get("track") or "html_katex"),
+            expected_width_mm=float(rec.get("width_mm") or contest_page_width(ws)),
+            vision_fn=make_vision_callback(app_paths=app_paths, ws=ws),
+            require_vision=False,
+            update_registry=True,
+            caption=str(rec.get("caption") or ""),
+        )
+        installed["check"] = check.to_dict()
+    except Exception:
+        pass
+    return installed
+
+
 def regenerate_single_figure_version(
     ws: WorkspacePaths,
     *,
@@ -3840,6 +3889,7 @@ def regenerate_single_figure_version(
                 create_snapshot=True,
                 snapshot_label=f"重新生成「{fig_id}」({new_cand['artist_title']})",
             )
+        installed = _refresh_regenerated_figure_vision(ws, app_paths, fig_id, installed)
         return {
             "ok": True,
             "fig_id": fig_id,
@@ -4062,6 +4112,7 @@ def regenerate_single_figure_version(
             create_snapshot=True,
             snapshot_label=f"重新生成「{fig_id}」({new_cand['artist_title']})",
         )
+    installed = _refresh_regenerated_figure_vision(ws, app_paths, fig_id, installed)
     return {
         "ok": True,
         "fig_id": fig_id,

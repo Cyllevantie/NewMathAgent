@@ -196,6 +196,19 @@ class UnitLedger:
             self.save(data)
             return cp
 
+    @staticmethod
+    def _live_seconds(cp: UnitCheckpoint, now_dt: datetime) -> float:
+        total = float(cp.elapsed_seconds or 0.0)
+        if cp.status == "running" and cp.started_at:
+            try:
+                start_dt = datetime.fromisoformat(cp.started_at)
+                if start_dt.tzinfo is None:
+                    start_dt = start_dt.replace(tzinfo=timezone.utc)
+                total += max(0.0, (now_dt - start_dt).total_seconds())
+            except ValueError:
+                pass
+        return total
+
     def stage_durations(self) -> dict[str, int]:
         """Compute total elapsed seconds per unit (U1..U5), including live running time."""
         data = self.load()
@@ -206,16 +219,19 @@ class UnitLedger:
             if cp is None:
                 out[unit] = 0
                 continue
-            total = float(cp.elapsed_seconds or 0.0)
+            out[unit] = max(0, int(round(self._live_seconds(cp, now_dt))))
+        return out
+
+    def unit_payloads(self) -> dict[str, dict[str, Any]]:
+        """Serialize unit checkpoints with live elapsed_seconds while a unit is running."""
+        data = self.load()
+        now_dt = datetime.now(timezone.utc)
+        out: dict[str, dict[str, Any]] = {}
+        for unit, cp in data.units.items():
+            payload = cp.model_dump(mode="json")
             if cp.status == "running" and cp.started_at:
-                try:
-                    start_dt = datetime.fromisoformat(cp.started_at)
-                    if start_dt.tzinfo is None:
-                        start_dt = start_dt.replace(tzinfo=timezone.utc)
-                    total += max(0.0, (now_dt - start_dt).total_seconds())
-                except ValueError:
-                    pass
-            out[unit] = max(0, int(round(total)))
+                payload["elapsed_seconds"] = round(self._live_seconds(cp, now_dt), 2)
+            out[unit] = payload
         return out
 
     def should_skip_unit(

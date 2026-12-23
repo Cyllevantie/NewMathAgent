@@ -1,6 +1,7 @@
 /* Frontend contract tests verifying backend DTO adapters, SSE envelope unwrapping, and URL helpers. */
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
 import { createServer } from "vite";
 
@@ -713,5 +714,19 @@ describe("live workspace snapshots", () => {
       { seq: 4, ts: "10:00:03", tag: "tool:Read", level: "info", text: "[primary] 调用工具 Read" },
     ]);
     assert.deepEqual(coalesced.map((r) => r.seq), [2, 3, 4]);
+  });
+});
+
+describe("2026-12-23 UI regression contracts", () => {
+  test("repair card wraps long provider text, reveals hidden issue count, and stage detail explains focused history", () => {
+    const css = readFileSync(new URL("../src/styles/layout.css", import.meta.url), "utf8");
+    const chat = readFileSync(new URL("../src/components/workbench/ChatStream.tsx", import.meta.url), "utf8");
+    const stage = readFileSync(new URL("../src/components/workbench/StageDetailPanel.tsx", import.meta.url), "utf8");
+    assert.match(css, /\.repair-card-summary\s*\{[^}]*overflow-wrap:\s*anywhere/s);
+    assert.match(css, /\.repair-card\s*\{[^}]*min-width:\s*0/s);
+    assert.match(chat, /const totalIssueCount = Math\.max\(m\.issueCount \|\| 0, m\.issueCodes\.length\)/);
+    assert.match(chat, /totalIssueCount > visibleCodes\.length/);
+    assert.match(stage, /stage-focus-banner/);
+    assert.match(stage, /回到当前阶段/);
   });
 });

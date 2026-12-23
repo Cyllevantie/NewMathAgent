@@ -814,10 +814,13 @@ class WorkflowService:
         corrupt_dicts = [c.to_dict() for c in health.corrupt_files]
         try:
             ledger = store.load_ledger()
-            stage_durations = UnitLedger(ws).stage_durations()
+            ledger_view = UnitLedger(ws)
+            stage_durations = ledger_view.stage_durations()
+            units_payload = ledger_view.unit_payloads()
         except CorruptStateFileError:
             ledger = UnitLedgerData()
             stage_durations = {u: 0 for u in ("U1", "U2", "U3", "U4", "U5")}
+            units_payload = {}
 
         snaps = VersionStore(ws).list_snapshots()
         pending = health.paused_confirm_unit
@@ -855,7 +858,7 @@ class WorkflowService:
             ),
             "confirmation_summary": summary,
             "project_id": project_id,
-            "units": {k: v.model_dump(mode="json") for k, v in ledger.units.items()},
+            "units": units_payload,
             "stage_durations": stage_durations,
             "snapshots": snaps[:10],
         }

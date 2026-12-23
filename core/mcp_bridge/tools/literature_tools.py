@@ -630,7 +630,7 @@ def get_tool_specs() -> list[ToolSpec]:
                     "cite_key": {"type": "string"},
                     "doi": {"type": "string"},
                     "query": {"type": "string"},
-                    "lang": {"type": "string", "enum": ["zh", "en", "other"]},
+                    "lang": {"type": "string", "description": "Document language: zh, en, or other; non-Chinese/English ISO codes are normalized to the verified record language."},
                     "summary": {"type": "string"},
                 },
                 "required": ["cite_key"],

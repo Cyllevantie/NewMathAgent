@@ -26,7 +26,10 @@ def derivation_issues(eq_id: str, entry: object, hashes: dict[str, str]) -> list
         return [f"{eq_id} 条目必须是对象"]
     issues = []
     if not hashes.get(eq_id) or hashes[eq_id] != entry.get("ledger_sha256"):
-        issues.append(f"{eq_id} 缺少对应推导或推导内容已变化")
+        issues.append(
+            f"{eq_id} 缺少对应推导或推导内容已变化（DERIVATION_LEDGER.md 该 eq 块哈希与核验记录不一致；"
+            "若刚修改过该块，请重新调用 mcp_nma_U2_verify_derivation 核验并更新 DERIVATION_INDEX.json）"
+        )
     checks = entry.get("checks")
     if not isinstance(checks, dict) or not checks:
         return issues + [f"{eq_id} 缺少工具核验记录"]
