@@ -687,7 +687,16 @@ def list_documents_payload(project_id: str, ws: WorkspacePaths) -> dict[str, Any
             if source != "deliverable" and ext not in READABLE_TEXT_EXTS and ext not in PREVIEW_MEDIA_EXTS:
                 continue
             if ext == ".json" and source == "report" and not safe_path.name.endswith(
-                ("_DIGEST.json", "TASK_CONTRACT.json", "DATA_FREEZE.json", "LITERATURE_LEDGER.json", "INTAKE.json")
+                (
+                    "_DIGEST.json",
+                    "TASK_CONTRACT.json",
+                    "DATA_FREEZE.json",
+                    "LITERATURE_LEDGER.json",
+                    "INTAKE.json",
+                    "DATA_PROFILE.json",
+                    "FIGURE_MANIFEST.json",
+                    "INTAKE_PROBES.json",
+                )
             ):
                 continue
             seen.add(rel)

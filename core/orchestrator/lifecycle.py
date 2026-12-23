@@ -222,7 +222,10 @@ class UnitExecution:
         self._fresh_post = resume
         self._post_hint = (cp.notes[:600] if resume and unit in ("U3", "U5")
                            and cp.judge_verdict in ("pass", "advisory") else "")
-        self.result.repair_rounds = cp.repair_rounds if resume else 0
+        # Manual "继续推进" after a failed/cancelled/unavailable attempt continues the same
+        # evidence chain. Preserve the cumulative repair count so ribbon "修N", repair cards,
+        # and churn accounting stay monotonic instead of restarting at round 1.
+        self.result.repair_rounds = cp.repair_rounds if (resume or continuation) else 0
         e._run_id = uuid.uuid4().hex
         self._review_id = cp.review_id if resume and cp.review_id else e._run_id
         e.ledger.update(unit, status="running", input_hash=self.input_hash, evidence_hash=self.evidence_hash,
@@ -445,7 +448,7 @@ class UnitExecution:
         }
         for wave, review in enumerate(judges.get(self.unit, ()), 1):
             e._check_cancelled()
-            label = {"U2": "建模", "U3": "求解", "U5": f"论文第 {wave} 轮"}[self.unit]
+            label = {"U2": "建模", "U3": "求解", "U5": f"论文评审第 {wave} 组"}[self.unit]
             e._log(self.unit, "judge_started", f"开始{label}独立评审")
             decision = review(round_index=attempt, resume=retry_review)
             verdict = {"pass": "通过", "advisory": "有建议", "verified_failure": "未通过",

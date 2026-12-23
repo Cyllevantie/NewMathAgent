@@ -331,6 +331,8 @@ export function ChatStream() {
       )}
       {renderedMessages.map((m, idx) => {
         if (m.type === "repair") {
+          const visibleCodes = m.issueCodes.slice(0, 6);
+          const totalIssueCount = Math.max(m.issueCount || 0, m.issueCodes.length);
           return (
             <div key={`r-${m.stage}-${m.roundIndex}-${idx}`} className="repair-card" data-repair-round={m.roundIndex} data-selectable-chat="repair" data-chat-source={`对话 · 自动返修卡 · 第 ${m.roundIndex} 轮`}>
               <div className="repair-card-head">
@@ -343,14 +345,14 @@ export function ChatStream() {
               {m.summary && <div className="repair-card-summary">{m.summary}</div>}
               {m.issueCodes.length > 0 && (
                 <div className="repair-card-codes">
-                  {m.issueCodes.slice(0, 6).map((code) => (
+                  {visibleCodes.map((code) => (
                     <span key={code} className="proposal-file-chip mono">
                       {code}
                     </span>
                   ))}
-                  {m.issueCount > m.issueCodes.length && (
+                  {totalIssueCount > visibleCodes.length && (
                     <span className="muted" style={{ fontSize: 11 }}>
-                      共 {m.issueCount} 项
+                      共 {totalIssueCount} 项
                     </span>
                   )}
                 </div>

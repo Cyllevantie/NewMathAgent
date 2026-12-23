@@ -85,7 +85,12 @@ def is_transient_model_failure(turn: TurnResult) -> bool:
             or turn.repeated_tool_loop or not turn.session_id):
         return False
     message = turn.error_message.strip().lower()
-    return message == "model request failed." or "connection lost mid-reply" in message
+    return (
+        message.startswith("model request failed")
+        or "connection lost mid-reply" in message
+        or "emitted 'error' event on socket" in message
+        or "emitmodelstreamingevent" in message
+    )
 
 
 def resume_after_disconnect_prompt(unit: str) -> str:

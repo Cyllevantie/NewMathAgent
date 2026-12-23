@@ -505,6 +505,8 @@
   flex-direction: column;
   gap: 6px;
   font-size: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 .repair-card-head {
   display: flex;
@@ -519,9 +521,19 @@
   gap: 6px;
   font-weight: 600;
   color: var(--text-primary);
+  min-width: 0;
+  flex-wrap: wrap;
 }
-.repair-card-summary { color: var(--text-secondary); line-height: 1.45; }
-.repair-card-codes { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.repair-card-summary {
+  color: var(--text-secondary);
+  line-height: 1.45;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.repair-card-codes { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-width: 0; }
+.repair-card-codes .proposal-file-chip { max-width: 100%; }
 .stage-repair-tag {
   padding: 0 5px;
   border-radius: 99px;
@@ -1458,6 +1470,21 @@
 .rail-foot { margin-top: auto; padding-top: 6px; border-top: 1px solid var(--border); width: 100%; align-items: center; }
 .rail-expand { color: var(--text-secondary); }
 .stage-interruption { color: var(--text-secondary); font-size: 12.5px; overflow-wrap: anywhere; }
+.stage-focus-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--brand-border);
+  border-radius: var(--radius-sm);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.stage-focus-banner > span { min-width: 0; }
 .stage-detail-log-box, .step-log-scroll { overflow-anchor: none; overscroll-behavior: contain; }
 @container (max-width: 470px) {
   .composer-foot .composer-model-btn { max-width: 42%; flex: 1 1 auto; }

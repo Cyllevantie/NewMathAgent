@@ -577,6 +577,11 @@ def _call_openai_vision(
     }
     if cfg.reasoning_effort:
         payload["reasoning_effort"] = cfg.reasoning_effort
+    # Reasoning-capable OpenAI-compatible models (observed: LongCat-2.6-Flash-Preview and
+    # deepseek-v4.1-flash-1214) spend the whole max_tokens budget on hidden thinking and return
+    # truncated JSON unless thinking is explicitly disabled for low/off-effort vision review.
+    if (cfg.reasoning_effort or "").strip().lower() in ("", "none", "off", "disabled", "low"):
+        payload["thinking"] = {"type": "disabled"}
 
     resp = _post_with_retry(
         url,
@@ -587,6 +592,22 @@ def _call_openai_vision(
         cfg=cfg,
         sleep_fn=sleep_fn,
     )
+    # Retry once without provider-specific thinking control if the field is rejected (HTTP 400).
+    if (
+        resp.status_code == 400
+        and "thinking" in payload
+        and "thinking" in (resp.text or "").lower()
+    ):
+        payload = {k: v for k, v in payload.items() if k != "thinking"}
+        resp = _post_with_retry(
+            url,
+            headers=headers,
+            payload=payload,
+            timeout_s=cfg.timeout_s,
+            client=client,
+            cfg=cfg,
+            sleep_fn=sleep_fn,
+        )
     # Retry once without reasoning_effort if provider rejects the field with HTTP 400.
     if (
         resp.status_code == 400

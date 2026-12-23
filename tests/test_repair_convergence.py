@@ -200,3 +200,30 @@ def test_primary_turn_retries_once_after_upstream_disconnect(tmp_path) -> None:
     assert len(calls) == 2
     assert calls[1]["resume_session_id"] == "sess_live"
     assert "续跑" in str(calls[1]["prompt"])
+
+
+def test_primary_turn_retries_once_after_embedded_cli_socket_crash(tmp_path) -> None:
+    ws = WorkspacePaths(tmp_path)
+    ws.ensure_dirs("in_paper")
+    home = tmp_path / "home"
+    home.mkdir()
+    calls: list[dict[str, object]] = []
+
+    def executor(**kwargs):
+        calls.append(kwargs)
+        if len(calls) == 1:
+            return TurnResult(
+                1, "sess_live", home, "custom", "", 0.1, failed=True,
+                error_message=(
+                    "Emitted 'error' event on Socket instance at emitModelStreamingEvent "
+                    "(errno: -4094, syscall: 'write', code: 'UNKNOWN')"
+                ),
+            )
+        return TurnResult(0, "sess_live", home, "custom", "done", 0.1)
+
+    engine = OrchestratorEngine(ws, _profile(), "offline", turn_executor=executor)
+    turn = engine._execute_turn(unit="U5", role_key=None, prompt="task", agent_id="u5_primary")
+
+    assert not turn.failed and turn.response_text == "done"
+    assert len(calls) == 2
+    assert calls[1]["resume_session_id"] == "sess_live"

@@ -19,10 +19,17 @@ export function StageDetailPanel() {
     openFileLocation,
     rerunStage,
     askConfirm,
+    focusStage,
   } = useStudio();
 
   const stg = activeWork.focusedStage || activeWork.currentStage;
   const stgObj = STAGES.find((s) => s.id === stg) || STAGES[0];
+  const currentStg = activeWork.currentStage;
+  const currentObj = STAGES.find((s) => s.id === currentStg) || STAGES[0];
+  const currentCheckpoint = activeWork.unitStates?.[currentStg];
+  const currentRepairRounds = currentCheckpoint?.repairRounds || 0;
+  const currentState = currentCheckpoint?.status ||
+    (activeWork.stagesDone.includes(currentStg) ? "passed" : activeWork.status === "running" ? "running" : "pending");
   const stgIdx = STAGES.findIndex((s) => s.id === stg);
   const done = activeWork.stagesDone.includes(stg);
   const active = activeWork.currentStage === stg && !done;
@@ -100,6 +107,21 @@ export function StageDetailPanel() {
             </button>
           </div>
         </div>
+
+        {stg !== currentStg && (
+          <div className="stage-focus-banner" role="status">
+            <span>
+              <Icon name="info" size={13} /> 正在查看阶段 {stgObj.num} · {stgObj.title}（{done ? "已完成" : labels[state] || state}）；
+              当前阶段：阶段 {currentObj.num} · {currentObj.title}（
+              {currentState === "running" && currentRepairRounds > 0
+                ? `返修第 ${currentRepairRounds} 轮`
+                : currentState === "passed" ? "已完成" : labels[currentState] || currentState}）
+            </span>
+            <button type="button" className="btn btn-sm" onClick={() => focusStage(currentStg)}>
+              回到当前阶段
+            </button>
+          </div>
+        )}
 
         {checkpoint?.notes && ["unavailable", "failed", "cancelled"].includes(state) &&
           <div className="stage-interruption" role="status">{checkpoint.notes}</div>}

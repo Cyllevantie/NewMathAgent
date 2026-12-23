@@ -27,6 +27,25 @@ from lib.utils.safe_walk import windows_long_path
 
 DEFAULT_TURN_TIMEOUT_S = 14_400.0
 PROGRESS_INTERVAL_S = 60.0
+# A stuck shell command (observed: `find /` ran 20+ minutes with only heartbeats) must not hold a
+# unit open until DEFAULT_TURN_TIMEOUT_S. Legitimate observed Bash calls stay under 5 minutes,
+# U4 paperdraw calls up to ~12 minutes, and model/judge waits up to ~10 minutes.
+BASH_IDLE_TIMEOUT_S = 600.0
+MCP_IDLE_TIMEOUT_S = 1_500.0
+MODEL_IDLE_TIMEOUT_S = 1_800.0
+
+
+def _idle_timeout_for_tools(active_tools: Any) -> float:
+    names = []
+    try:
+        names = [str(name or "").strip().lower() for name in active_tools]
+    except RuntimeError:
+        names = []
+    if any(name == "bash" for name in names):
+        return BASH_IDLE_TIMEOUT_S
+    if any(names):
+        return MCP_IDLE_TIMEOUT_S
+    return MODEL_IDLE_TIMEOUT_S
 
 DEFAULT_DISALLOWED_TOOLS: tuple[str, ...] = ("AskUserQuestion", "EnterPlanMode", "ExitPlanMode")
 READ_ONLY_DISCUSSION_DISALLOWED_TOOLS: tuple[str, ...] = (
@@ -630,7 +649,7 @@ class ZCodeRunner:
                 stderr_chunks.append(line)
 
         def _watchdog() -> None:
-            nonlocal timed_out, cancelled
+            nonlocal timed_out, cancelled, failed, error_message
             while not done_event.wait(0.1):
                 if cancel_event is not None and cancel_event.is_set():
                     cancelled = True
@@ -639,6 +658,25 @@ class ZCodeRunner:
                 now = clock.elapsed()
                 if now >= timeout_s:
                     timed_out = True
+                    terminate_pid_tree(proc.pid)
+                    return
+                try:
+                    active_names = list(active_tool_calls.values())
+                except RuntimeError:
+                    active_names = []
+                idle_limit = _idle_timeout_for_tools(active_names)
+                if now - last_activity >= idle_limit:
+                    timed_out = True
+                    failed = True
+                    if active_names:
+                        tools = "、".join(dict.fromkeys(active_names))
+                        error_message = (
+                            f"ZCode tool call ({tools}) produced no progress for {idle_limit:.0f}s; turn terminated."
+                        )
+                    else:
+                        error_message = (
+                            f"ZCode model request produced no progress for {idle_limit:.0f}s; turn terminated."
+                        )
                     terminate_pid_tree(proc.pid)
                     return
 

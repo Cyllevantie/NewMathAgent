@@ -61,6 +61,28 @@ _TABULAR_BEGIN = re.compile(r"\\begin\{tabular\*?\}|\\begin\{longtable\}")
 _TABULAR_END = re.compile(r"\\end\{tabular\*?\}|\\end\{longtable\}")
 _TABULAR_RULE = re.compile(r"^\\(?:hline|midrule|bottomrule|cline\b|cmidrule\b)")
 _TABULAR_SKIP_PREV = re.compile(r"\\(?:toprule|midrule|bottomrule|hline|begin\{tabular)")
+_LONGTABLE_BLOCK = re.compile(r"\\begin\{longtable\}.*?\\end\{longtable\}", re.S)
+_LONGTABLE_BREAK = re.compile(r"\\(?:endfirsthead|endhead|endfoot|endlastfoot)(?![A-Za-z])")
+_TABLE_RULE_ANY = re.compile(r"\\(?:toprule|midrule|bottomrule|hline)(?:\s*\[[^\]]*\])?(?![A-Za-z])")
+
+
+def _normalize_longtable_layout(text: str) -> str:
+    """Ignore table rule commands and repeated longtable header rows moved during layout polish."""
+    def repl(match: re.Match[str]) -> str:
+        block = _TABLE_RULE_ANY.sub(" ", match.group(0))
+        block = _LONGTABLE_BREAK.sub(" ", block)
+        lines = [re.sub(r"\s+", " ", line).strip() for line in block.splitlines()]
+        lines = [line for line in lines if line]
+        deduped: list[str] = []
+        for line in lines:
+            # Moving the header into endfirsthead/endhead duplicates the same '&' row right
+            # after \begin{longtable}; collapse only that leading repeated header.
+            if deduped and line == deduped[-1] and "&" in line and len(deduped) <= 2:
+                continue
+            deduped.append(line)
+        return "\n".join(deduped)
+
+    return _LONGTABLE_BLOCK.sub(repl, text)
 
 
 def _normalize_tabular_breaks(text: str) -> str:
@@ -301,6 +323,8 @@ def _tex_normal_form(text):
     text = _INCLUDEGRAPHICS_PATH.sub(lambda m: m.group(1) + m.group(2).replace("\\", "/") + m.group(3), text)
     text = _normalize_tabular_breaks(text)
     text = _COMMENT.sub("", text)
+    text = _TABLE_RULE_ANY.sub(" ", text)
+    text = _normalize_longtable_layout(text)
     text = _SPACING.sub(" ", text)
     text = _SPACING_LENGTH.sub(" ", text)
     text = _ARRAY_STRETCH.sub(" ", text)
