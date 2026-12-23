@@ -9,7 +9,17 @@ import { Icon } from "../common/Icon";
 const MarkdownPreview = lazy(() => import("../windows/MarkdownPreview").then(m => ({ default: m.MarkdownPreview })));
 
 export function StageDetailPanel() {
-  const { activeWork, modelSettings, openSettings, openFileViewer, openFileLocation, rerunStage, askConfirm } = useStudio();
+  const {
+    activeWork,
+    activeModelSettings,
+    activeWorkspaceHasOverride,
+    activeWorkspaceProfileLoaded,
+    openSettings,
+    openFileViewer,
+    openFileLocation,
+    rerunStage,
+    askConfirm,
+  } = useStudio();
 
   const stg = activeWork.focusedStage || activeWork.currentStage;
   const stgObj = STAGES.find((s) => s.id === stg) || STAGES[0];
@@ -17,12 +27,13 @@ export function StageDetailPanel() {
   const done = activeWork.stagesDone.includes(stg);
   const active = activeWork.currentStage === stg && !done;
 
-  const customModel = modelSettings.stageModels[stg];
-  const stageRoute = modelSettings.routeOverrides?.[stg];
-  const effModel = customModel || modelSettings.primaryModel;
-  const effApiType = stageRoute?.apiType || modelSettings.apiType;
+  const modelPending = Boolean(!activeWork.isDemo && !activeWorkspaceProfileLoaded);
+  const customModel = activeModelSettings.stageModels[stg];
+  const stageRoute = activeModelSettings.routeOverrides?.[stg];
+  const effModel = customModel || activeModelSettings.primaryModel;
+  const effApiType = stageRoute?.apiType || activeModelSettings.apiType;
   const hasCustomEndpoint = Boolean(stageRoute?.baseUrl || stageRoute?.usesCustomEndpoint);
-  const effortId = modelSettings.stageEfforts[stg] || stgObj.recEffort;
+  const effortId = activeModelSettings.stageEfforts[stg] || stgObj.recEffort;
   const effortObj = EFFORT_LEVELS.find((e) => e.id === effortId);
   const stageGates = GATE_ROLES.filter((g) => g.key.startsWith(`${stg}:`));
   const cachePct = activeWork.cache.stages?.[stgIdx] || 0;
@@ -57,6 +68,14 @@ export function StageDetailPanel() {
                 : labels[state] || state}
             </span>
             <span className="badge badge-gray mono"><Icon name="timer" size={12} /> {fmtDur(activeWork.stageDurations[stg])}</span>
+            {!activeWork.isDemo && activeWorkspaceProfileLoaded && (
+              <span
+                className={`badge ${activeWorkspaceHasOverride ? "badge-brand" : "badge-gray"}`}
+                title={activeModelSettings.baseUrl}
+              >
+                {activeWorkspaceHasOverride ? "工作区独立模型" : "沿用全局默认模型"}
+              </span>
+            )}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
             <button
@@ -87,9 +106,9 @@ export function StageDetailPanel() {
         <div className="stage-cfg-grid">
           <div className="stage-cfg-cell">
             <div className="stage-cfg-k">执行模型</div>
-            <div className="stage-cfg-v mono truncate">
-              {effModel}
-              {!customModel && (
+            <div className="stage-cfg-v mono truncate" title={modelPending ? "" : activeModelSettings.baseUrl}>
+              {modelPending ? "加载中…" : effModel}
+              {!modelPending && !customModel && (
                 <span className="muted" style={{ fontWeight: 400, fontSize: 11 }}>
                   {" "}
                   (主)
@@ -105,8 +124,8 @@ export function StageDetailPanel() {
           </div>
           <div className="stage-cfg-cell">
             <div className="stage-cfg-k">上下文 / 协议</div>
-            <div className="stage-cfg-v mono" style={{ fontSize: 12 }} title={stageRoute?.baseUrl || modelSettings.baseUrl}>
-              {modelSettings.contextWindow.toUpperCase()} · {effApiType}
+            <div className="stage-cfg-v mono" style={{ fontSize: 12 }} title={stageRoute?.baseUrl || activeModelSettings.baseUrl}>
+              {activeModelSettings.contextWindow.toUpperCase()} · {effApiType}
               {hasCustomEndpoint && (
                 <span className="badge badge-brand" style={{ marginLeft: 6, fontSize: 10, padding: "1px 5px" }}>
                   独立接口
@@ -128,7 +147,7 @@ export function StageDetailPanel() {
             <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>门禁与子角色复杂度</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
               {stageGates.map((g) => {
-                const gv = modelSettings.gateEfforts[g.key] || g.rec;
+                const gv = activeModelSettings.gateEfforts[g.key] || g.rec;
                 return (
                   <span key={g.key} className="badge badge-gray">
                     {g.label}：

@@ -145,6 +145,9 @@ def resolve_image_gen_config(
     env_base = os.environ.get("IMAGE_GEN_API_BASE", "").strip()
     env_model = os.environ.get("IMAGE_GEN_MODEL", "").strip()
     env_type = os.environ.get("IMAGE_GEN_API_TYPE", "").strip()
+    if isinstance(ws_prof, Path) and ws_prof.is_file():
+        # Workspace overrides own provider/model selection; do not let ambient host env leak in.
+        env_base = env_model = env_type = ""
 
     eff_profile: ModelProfile | None = profile
     if eff_profile is None and profile_file.is_file():

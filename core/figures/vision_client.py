@@ -267,6 +267,12 @@ def _read_dotenv_secret(env_path: Path, key: str) -> str:
     return read_env_value(key, env_path, fallback_environ=False)
 
 
+def _has_workspace_profile_override(ws: Any) -> bool:
+    """Return True when the workspace owns an explicit model profile (provider isolation boundary)."""
+    prof = getattr(ws, "model_profile_json", None) if ws is not None else None
+    return isinstance(prof, Path) and prof.is_file()
+
+
 def _load_effective_profile(paths: AppPaths, ws: Any = None, profile: ModelProfile | None = None) -> ModelProfile | None:
     if profile is not None:
         return profile
@@ -300,6 +306,10 @@ def resolve_vision_config(
     env_base = os.environ.get("VISION_API_BASE", "").strip()
     env_model = os.environ.get("VISION_MODEL", "").strip()
     env_type = os.environ.get("VISION_API_TYPE", "").strip()
+    if _has_workspace_profile_override(ws):
+        # Each workspace owns its provider/model selection; ambient VISION_* settings belong to the
+        # host/global gateway and must never redirect a workspace-specific provider to another model.
+        env_base = env_model = env_type = ""
 
     eff_profile = _load_effective_profile(paths, ws=ws, profile=profile)
 
@@ -684,6 +694,8 @@ def resolve_secondary_vision_config(
     env_base = os.environ.get("VISION_SECONDARY_API_BASE", "").strip()
     env_model = os.environ.get("VISION_SECONDARY_MODEL", "").strip()
     env_type = os.environ.get("VISION_SECONDARY_API_TYPE", "").strip()
+    if _has_workspace_profile_override(ws):
+        env_base = env_model = env_type = ""
 
     eff_profile = _load_effective_profile(paths, ws=ws, profile=profile)
     if eff_profile and not eff_profile.vision.enabled:

@@ -9,12 +9,15 @@ import {
   fetchModelCards,
   fetchModelProfile,
   fetchStudioSettings,
+  fetchWorkspaceModelProfile,
   previewModelProfile,
   saveModelProfile,
   saveStudioSettings,
+  saveWorkspaceModelProfile,
   testModelConnection,
   updateModelCardApi,
   type BackendModelProfile,
+  type BackendModelProfileResponse,
   type ModelCardSavePayload,
 } from "../api/client";
 import { DEFAULT_MODEL_SETTINGS, GATE_ROLES, STAGES } from "../data/constants";
@@ -29,6 +32,12 @@ import type {
   RouteSlot,
   StageId,
 } from "../types/studio";
+
+export interface WorkspaceModelProfileState {
+  settings: ModelSettings;
+  rawProfile: BackendModelProfile;
+  hasOverride: boolean;
+}
 
 function formatProviderError(raw: string, fallback = "请求接口失败"): string {
   const text = String(raw || "").trim();
@@ -89,6 +98,40 @@ export function useSettingsState(showToast: (msg: string) => void) {
   const backendProfileRef = useRef<BackendModelProfile | null>(null);
   const modelSettingsRef = useRef(modelSettings);
   modelSettingsRef.current = modelSettings;
+  const [workspaceProfiles, setWorkspaceProfiles] = useState<Record<string, WorkspaceModelProfileState>>({});
+  const workspaceProfilesRef = useRef(workspaceProfiles);
+  workspaceProfilesRef.current = workspaceProfiles;
+
+  const applyWorkspaceProfileResponse = useCallback(
+    (projectId: string, resp: BackendModelProfileResponse & { has_override?: boolean }) => {
+      if (!projectId || !resp?.profile) return;
+      const mapped = profileResponseToSettings(resp, modelSettingsRef.current);
+      setWorkspaceProfiles((prev) => ({
+        ...prev,
+        [projectId]: {
+          settings: mapped,
+          rawProfile: resp.profile,
+          hasOverride: Boolean(resp.has_override),
+        },
+      }));
+    },
+    [],
+  );
+
+  const refreshWorkspaceModelProfile = useCallback(
+    async (projectId: string) => {
+      if (!projectId) return null;
+      try {
+        const resp = await fetchWorkspaceModelProfile(projectId);
+        applyWorkspaceProfileResponse(projectId, resp);
+        return resp;
+      } catch {
+        /* keep any cached workspace profile; the next switch/refresh retries */
+        return null;
+      }
+    },
+    [applyWorkspaceProfileResponse],
+  );
 
   const refreshModelCards = useCallback(async () => {
     try {
@@ -436,6 +479,64 @@ export function useSettingsState(showToast: (msg: string) => void) {
     [defaultOutputDir, refreshModelCards, showToast],
   );
 
+  const saveWorkspaceSettings = useCallback(
+    async (
+      projectId: string,
+      payload: {
+        defaultOutputDir: string;
+        defaultContest: string;
+        defaultConfirmMode: ConfirmMode;
+        modelSettings: ModelSettings;
+        apiKey?: string;
+        routeApiKeys?: Partial<Record<RouteSlot, string>> & Record<string, string | undefined>;
+        extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string };
+      },
+      options?: { closeModal?: boolean; successToast?: string },
+    ): Promise<boolean> => {
+      const existingProfile =
+        workspaceProfilesRef.current[projectId]?.rawProfile || backendProfileRef.current;
+      const [studioResult, profileResult] = await Promise.allSettled([
+        saveStudioSettings({
+          default_output_dir: payload.defaultOutputDir || defaultOutputDir,
+          default_contest: payload.defaultContest,
+          default_confirm_mode: payload.defaultConfirmMode,
+        }),
+        (async () => {
+          const backendPayload = settingsToBackendProfile(payload.modelSettings, existingProfile);
+          return saveWorkspaceModelProfile(
+            projectId,
+            backendPayload,
+            payload.apiKey,
+            payload.routeApiKeys as Record<string, string> | undefined,
+            payload.extraSecrets,
+          );
+        })(),
+      ]);
+      if (studioResult.status === "rejected") {
+        const errText = studioResult.reason instanceof Error ? studioResult.reason.message : "";
+        showToast(`保存目录/赛事默认配置失败：${errText || "请检查输出目录路径"}`);
+        return false;
+      }
+      setDefaultOutputDir(payload.defaultOutputDir || defaultOutputDir);
+      setDefaultContest(payload.defaultContest);
+      setDefaultConfirmMode(payload.defaultConfirmMode);
+      if (profileResult.status === "rejected") {
+        const errText = profileResult.reason instanceof Error ? profileResult.reason.message : "";
+        const msg = formatProviderError(errText, "保存当前工作区模型配置失败");
+        showToast(`保存失败：${msg}`);
+        return false;
+      }
+      applyWorkspaceProfileResponse(projectId, profileResult.value);
+      void refreshModelCards();
+      if (options?.closeModal !== false) {
+        setSettingsOpen(false);
+      }
+      showToast(options?.successToast || "已保存到当前工作区");
+      return true;
+    },
+    [applyWorkspaceProfileResponse, defaultOutputDir, refreshModelCards, showToast],
+  );
+
   return useMemo(
     () => ({
       settingsOpen,
@@ -447,6 +548,10 @@ export function useSettingsState(showToast: (msg: string) => void) {
       defaultConfirmMode,
       modelSettings,
       modelSettingsRef,
+      workspaceProfiles,
+      applyWorkspaceProfileResponse,
+      refreshWorkspaceModelProfile,
+      saveWorkspaceSettings,
       modelCards,
       refreshModelCards,
       refreshModelProfile,
@@ -464,6 +569,7 @@ export function useSettingsState(showToast: (msg: string) => void) {
       toggleFetchedListOpen,
     }),
     [
+      applyWorkspaceProfileResponse,
       buildBackendProfile,
       closeSettings,
       createModelCard,
@@ -478,14 +584,17 @@ export function useSettingsState(showToast: (msg: string) => void) {
       recommendedUnitEfforts,
       refreshModelCards,
       refreshModelProfile,
+      refreshWorkspaceModelProfile,
       removeModelCard,
       resetRecommendedEfforts,
       runConnectionTest,
       runFetchModels,
       saveAllSettings,
+      saveWorkspaceSettings,
       settingsOpen,
       toggleFetchedListOpen,
       updateModelCard,
+      workspaceProfiles,
     ],
   );
 }

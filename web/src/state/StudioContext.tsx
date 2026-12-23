@@ -98,6 +98,23 @@ export interface StudioContextValue {
   defaultContest: string;
   defaultConfirmMode: ConfirmMode;
   modelSettings: ModelSettings;
+  activeModelSettings: ModelSettings;
+  activeWorkspaceHasOverride: boolean;
+  activeWorkspaceProfileLoaded: boolean;
+  refreshWorkspaceModelProfile: (projectId: string) => Promise<unknown>;
+  saveWorkspaceSettings: (
+    projectId: string,
+    payload: {
+      defaultOutputDir: string;
+      defaultContest: string;
+      defaultConfirmMode: ConfirmMode;
+      modelSettings: ModelSettings;
+      apiKey?: string;
+      routeApiKeys?: Partial<Record<RouteSlot, string>> & Record<string, string | undefined>;
+      extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string };
+    },
+    options?: { closeModal?: boolean; successToast?: string },
+  ) => Promise<boolean>;
   modelCards: ModelCardItem[];
   refreshModelCards: () => Promise<void>;
   createModelCard: (payload: ModelCardSavePayload) => Promise<ModelCardItem | null>;
@@ -485,7 +502,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
 
   const getChatSubagentConfig = useCallback(
     (w?: WorkItem | null) => {
-      const ms = settings.modelSettingsRef.current;
+      const entry = w && !w.isDemo ? settings.workspaceProfiles[w.id] : undefined;
+      const ms = entry?.hasOverride ? entry.settings : settings.modelSettingsRef.current;
       const defaultModel = ms.chatSubagentModel || ms.primaryModel;
       const defaultEffort = ms.chatSubagentEffort || "medium";
       return {
@@ -495,12 +513,25 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         effort: (w && w.chatEffortOverride) || defaultEffort,
       };
     },
-    [settings.modelSettingsRef],
+    [settings.modelSettingsRef, settings.workspaceProfiles],
   );
 
   const handleOpEventRef = useRef<(workId: string, eventName: string, data: Record<string, unknown>) => void>(() => {});
 
   const activeBackendWorkId = activeWork && !activeWork.isDemo ? activeWork.id : "";
+
+  useEffect(() => {
+    if (!activeBackendWorkId) return;
+    void settings.refreshWorkspaceModelProfile(activeBackendWorkId);
+  }, [activeBackendWorkId, settings.refreshWorkspaceModelProfile]);
+
+  const activeWorkspaceProfileEntry = activeBackendWorkId
+    ? settings.workspaceProfiles[activeBackendWorkId]
+    : undefined;
+  const activeModelSettings =
+    activeWorkspaceProfileEntry?.hasOverride ? activeWorkspaceProfileEntry.settings : settings.modelSettings;
+  const activeWorkspaceHasOverride = Boolean(activeWorkspaceProfileEntry?.hasOverride);
+  const activeWorkspaceProfileLoaded = !activeBackendWorkId || Boolean(activeWorkspaceProfileEntry);
 
   useEffect(() => {
     if (!activeBackendWorkId) return;
@@ -1118,13 +1149,16 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
           if (updated?.workspace) meta = updated.workspace;
         }
         if (customModelConfig && customBackendProfile) {
-          await saveWorkspaceModelProfile(
+          const wsProfileResp = await saveWorkspaceModelProfile(
             meta.project_id,
             customBackendProfile,
             customModelConfig.apiKey,
             customRouteKeys,
             customModelConfig.extraSecrets,
           );
+          settings.applyWorkspaceProfileResponse(meta.project_id, wsProfileResp);
+        } else {
+          void settings.refreshWorkspaceModelProfile(meta.project_id);
         }
         backendOnlineRef.current = true;
         const created = workspaceMetaToWorkItem(meta);
@@ -1283,6 +1317,11 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       defaultContest: settings.defaultContest,
       defaultConfirmMode: settings.defaultConfirmMode,
       modelSettings: settings.modelSettings,
+      activeModelSettings,
+      activeWorkspaceHasOverride,
+      activeWorkspaceProfileLoaded,
+      refreshWorkspaceModelProfile: settings.refreshWorkspaceModelProfile,
+      saveWorkspaceSettings: settings.saveWorkspaceSettings,
       modelCards: settings.modelCards,
       refreshModelCards: settings.refreshModelCards,
       createModelCard: settings.createModelCard,
@@ -1404,7 +1443,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       armSuppressClick,
     }),
     [
+      activeModelSettings,
       activeWork,
+      activeWorkspaceHasOverride,
+      activeWorkspaceProfileLoaded,
       addComposerQuote,
       addComposerSlotItem,
       advanceToNextStage,

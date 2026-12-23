@@ -14,27 +14,38 @@ import {
 
 export function SettingsModal() {
   const {
+    view,
+    activeWork,
     settingsOpen,
     closeSettings,
     defaultOutputDir,
     defaultContest,
     defaultConfirmMode,
     modelSettings,
+    activeModelSettings,
+    activeWorkspaceHasOverride,
+    activeWorkspaceProfileLoaded,
+    refreshWorkspaceModelProfile,
+    saveAllSettings,
+    saveWorkspaceSettings,
     modelCards,
     createModelCard,
     updateModelCard,
     removeModelCard,
     recommendedUnitEfforts,
     recommendedRoleEfforts,
-    saveAllSettings,
     openDirPicker,
     showToast,
   } = useStudio();
 
+  const workspaceScoped = view === "workbench" && Boolean(activeWork && !activeWork.isDemo);
+  const sourceSettings = workspaceScoped ? activeModelSettings : modelSettings;
+
   const [outDir, setOutDir] = useState(defaultOutputDir);
   const [contest, setContest] = useState(defaultContest);
   const [mode, setMode] = useState<ConfirmMode>(defaultConfirmMode);
-  const [draft, setDraft] = useState<ModelSettings>(modelSettings);
+  const [draft, setDraft] = useState<ModelSettings>(sourceSettings);
+  const [draftDirty, setDraftDirty] = useState(false);
   const [keys, setKeys] = useState<ModelConfigDraftKeys>(createEmptyModelConfigKeys);
   const [resetSignal, setResetSignal] = useState(0);
 
@@ -43,11 +54,19 @@ export function SettingsModal() {
     setOutDir(defaultOutputDir);
     setContest(defaultContest);
     setMode(defaultConfirmMode);
-    setDraft(modelSettings);
+    setDraft(sourceSettings);
+    setDraftDirty(false);
     setKeys(createEmptyModelConfigKeys());
     setResetSignal((n) => n + 1);
+    if (workspaceScoped && activeWork) {
+      void refreshWorkspaceModelProfile(activeWork.id);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settingsOpen]);
+
+  useEffect(() => {
+    if (settingsOpen && !draftDirty) setDraft(sourceSettings);
+  }, [sourceSettings, settingsOpen, draftDirty]);
 
   useEffect(() => {
     if (settingsOpen) setOutDir(defaultOutputDir);
@@ -55,16 +74,19 @@ export function SettingsModal() {
 
   if (!settingsOpen) return null;
 
+  const profilePending = workspaceScoped && !activeWorkspaceProfileLoaded;
+
   const handleSave = async () => {
-    await saveAllSettings({
+    const effectiveModelSettings: ModelSettings = {
+      ...draft,
+      primaryModel: draft.primaryModel.trim() || sourceSettings.primaryModel,
+      baseUrl: draft.baseUrl.trim() || sourceSettings.baseUrl,
+    };
+    const payload = {
       defaultOutputDir: outDir.trim() || defaultOutputDir,
       defaultContest: contest,
       defaultConfirmMode: mode,
-      modelSettings: {
-        ...draft,
-        primaryModel: draft.primaryModel.trim() || modelSettings.primaryModel,
-        baseUrl: draft.baseUrl.trim() || modelSettings.baseUrl,
-      },
+      modelSettings: effectiveModelSettings,
       apiKey: keys.apiKey,
       routeApiKeys: { ...keys.routeApiKeys, ...keys.artistKeys },
       extraSecrets: {
@@ -72,7 +94,12 @@ export function SettingsModal() {
         visionApiKey: keys.visionApiKey,
         visionSecondaryApiKey: keys.visionSecondaryApiKey,
       },
-    });
+    };
+    if (workspaceScoped && activeWork) {
+      await saveWorkspaceSettings(activeWork.id, payload, { successToast: "已保存当前工作区模型配置" });
+    } else {
+      await saveAllSettings(payload);
+    }
   };
 
   return (
@@ -89,8 +116,14 @@ export function SettingsModal() {
         <div className="settings-modal-head">
           <strong style={{ fontSize: 16, fontFamily: "var(--font-display)" }}><Icon name="settings" size={12} /> 设置</strong>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => void handleSave()}>
-              保存全部设置
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={profilePending}
+              title={profilePending ? "正在加载当前工作区模型配置…" : ""}
+              onClick={() => void handleSave()}
+            >
+              {workspaceScoped ? "保存到当前工作区" : "保存全部设置"}
             </button>
             <button
               type="button"
@@ -105,6 +138,40 @@ export function SettingsModal() {
         </div>
 
         <div className="settings-modal-body">
+          <div
+            className="card"
+            style={{
+              padding: "10px 14px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
+              flexWrap: "wrap",
+              borderColor: workspaceScoped ? "var(--brand-border)" : undefined,
+              background: workspaceScoped ? "var(--brand-soft)" : undefined,
+            }}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 600, fontSize: 13 }}>
+                {workspaceScoped ? `当前工作区：${activeWork.name}` : "全局默认配置"}
+              </div>
+              <div className="muted" style={{ fontSize: 11.5, marginTop: 2 }}>
+                {workspaceScoped
+                  ? profilePending
+                    ? "正在加载当前工作区的模型配置…"
+                    : activeWorkspaceHasOverride
+                      ? "下方模型、接口与推理配置仅作用于当前工作区；其他项目互不影响。"
+                      : "当前工作区仍沿用全局默认模型配置；保存后会为当前工作区创建独立配置，不影响其他项目。"
+                  : "下方模型与接口配置作为全局默认，作用于新建会话及未设置独立配置的工作区。"}
+              </div>
+            </div>
+            {workspaceScoped && (
+              <span className={`badge ${activeWorkspaceHasOverride ? "badge-brand" : "badge-gray"}`}>
+                {activeWorkspaceHasOverride ? "工作区独立配置" : "沿用全局默认"}
+              </span>
+            )}
+          </div>
+
           {/* 1. Output & Contest Defaults */}
           <div className="card" style={{ display: "flex", flexDirection: "column", gap: 13 }}>
             <strong style={{ fontSize: 15 }}>1. 默认产物路径与赛事偏好</strong>
@@ -148,7 +215,7 @@ export function SettingsModal() {
             setDraft={setDraft}
             keys={keys}
             setKeys={setKeys}
-            fallbackPrimaryModel={modelSettings.primaryModel}
+            fallbackPrimaryModel={sourceSettings.primaryModel}
             modelCards={modelCards}
             createModelCard={createModelCard}
             updateModelCard={updateModelCard}
@@ -157,7 +224,13 @@ export function SettingsModal() {
             recommendedRoleEfforts={recommendedRoleEfforts}
             showToast={showToast}
             sectionNumbers={{ cards: "2.", routing: "3.", gates: "4." }}
+            routingSubtitle={
+              workspaceScoped
+                ? "仅作用于当前工作区；其他工作区与全局默认互不干扰"
+                : undefined
+            }
             resetSignal={resetSignal}
+            onMutateConfig={() => setDraftDirty(true)}
           />
         </div>
       </div>
