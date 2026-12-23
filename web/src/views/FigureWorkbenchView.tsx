@@ -635,7 +635,7 @@ export function FigureWorkbenchContent() {
               });
             }}
           >
-            ◧
+            <Icon name="panel-left" size={14} />
           </button>
           <span className={`badge ${item.mode === "data" ? "badge-green" : "badge-brand"}`}>
             {item.mode === "html_live" ? "精绘流程" : item.mode === "scene" ? "流程图" : "数据图"}
@@ -677,7 +677,7 @@ export function FigureWorkbenchContent() {
             title="模拟黑白印刷灰度"
             onClick={() => setGrayscale((v) => !v)}
           >
-            ◐ 灰度预览
+            <Icon name="contrast" size={13} /> 灰度预览
           </button>
 
           <div className="wb-export-wrap">
@@ -718,7 +718,7 @@ export function FigureWorkbenchContent() {
               void fs.saveActiveWorkbenchToPaper(false, flushedHtml, flushedSvg);
             }}
           >
-            {fs.wbSaving ? "保存中..." : " 保存回写"}
+            {fs.wbSaving ? "保存中..." : <><Icon name="check" size={12} /> 保存回写</>}
           </button>
 
           <button
@@ -727,7 +727,7 @@ export function FigureWorkbenchContent() {
             title="展开/收起右侧属性栏"
             onClick={() => setRightCollapsed((v) => !v)}
           >
-            ◨
+            <Icon name="panel-right" size={14} />
           </button>
         </div>
       </header>
@@ -852,7 +852,7 @@ export function FigureWorkbenchContent() {
                 </button>
                 <span className="dock-sep" />
                 <button type="button" className="dock-tool" onClick={() => handleAddNode("rect")}>
-                  ▭ 节点
+                  <Icon name="square" size={12} /> 节点
                 </button>
                 <button type="button" className="dock-tool" onClick={() => handleAddNode("formula")}>
                   <Icon name="formula" size={12} /> 公式
@@ -1002,7 +1002,7 @@ export function FigureWorkbenchContent() {
               <Icon name="plus" size={12} />
             </button>
             <button type="button" className="btn btn-xs btn-ghost" title="适应窗口" onClick={fitZoom}>
-              ⊡
+              <Icon name="fit" size={12} />
             </button>
           </div>
         </section>

@@ -50,7 +50,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
   const regenKey = vw.projectId && vw.figId ? `${vw.projectId}:${vw.figId}` : "";
   const regenState = regenKey ? figStudio.regeneratingFigs[regenKey] : undefined;
   const isRegening = Boolean(regenState);
-  const regenLabel = regenState && regenState.elapsedSec > 0 ? ` 生成中 ${regenState.elapsedSec}s` : " 生成中...";
+  const regenLabel = regenState && regenState.elapsedSec > 0 ? `生成中 ${regenState.elapsedSec}s` : "生成中...";
   const isDemoWork = Boolean(vw.projectId && works.find((w) => w.id === vw.projectId)?.isDemo);
 
   useEffect(() => {
@@ -403,7 +403,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
                   .catch(() => {});
               }}
             >
-              {isRegening ? regenLabel : " 重新生成"}
+              {isRegening ? <><Icon name="hourglass" size={12} /> {regenLabel}</> : <><Icon name="refresh" size={12} /> 重新生成</>}
             </button>
           )}
         </div>
