@@ -11,7 +11,18 @@ import { StageRibbon } from "../components/workbench/StageRibbon";
 import { Icon } from "../components/common/Icon";
 
 export function WorkbenchView() {
-  const { activeWork, asideCollapsed, chatPaneWidth, setChatPaneWidth, toggleWorkRun, openFileLocation } = useStudio();
+  const {
+    activeWork,
+    activeModelSettings,
+    activeWorkspaceHasOverride,
+    activeWorkspaceProfileLoaded,
+    modelCards,
+    asideCollapsed,
+    chatPaneWidth,
+    setChatPaneWidth,
+    toggleWorkRun,
+    openFileLocation,
+  } = useStudio();
   const splitRef = useRef<HTMLDivElement>(null);
 
   const splitter = useSplitterResize({
@@ -24,6 +35,23 @@ export function WorkbenchView() {
 
   const curUnitState = activeWork.unitStates?.[activeWork.currentStage];
   const st = statusInfo(activeWork.status, curUnitState?.status, curUnitState?.repairRounds);
+  const primaryCardId = activeModelSettings.slotCardIds?.primary || "";
+  const primaryCard = primaryCardId ? modelCards.find((c) => c.id === primaryCardId) : undefined;
+  let providerHost = activeModelSettings.baseUrl || "";
+  try {
+    providerHost = new URL(providerHost).host || providerHost;
+  } catch {
+    /* keep raw URL when it is not parseable yet */
+  }
+  const providerName = primaryCard?.name || providerHost;
+  const showModelBadge = activeWork.isDemo || activeWorkspaceProfileLoaded;
+  const modelBadgeTitle = [
+    activeModelSettings.primaryModel,
+    activeWorkspaceHasOverride ? "工作区独立模型配置" : "沿用全局默认模型配置",
+    activeModelSettings.baseUrl,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <div className="ws-shell">
@@ -32,6 +60,18 @@ export function WorkbenchView() {
           <span className={`lamp ${st.lamp}`} />
           <span className="ws-title truncate">{activeWork.name}</span>
           <span className={`badge ${st.cls}`}>{st.text}</span>
+          {showModelBadge && (
+            <span
+              className={`badge ${activeWorkspaceHasOverride ? "badge-brand" : "badge-gray"} ws-model-badge`}
+              title={modelBadgeTitle}
+            >
+              <Icon name="sparkle" size={11} />
+              <span className="truncate">
+                {providerName ? `${providerName} · ` : ""}
+                {activeModelSettings.primaryModel}
+              </span>
+            </span>
+          )}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <button type="button" className="btn btn-sm" onClick={() => openFileLocation(activeWork.outputDir)}>

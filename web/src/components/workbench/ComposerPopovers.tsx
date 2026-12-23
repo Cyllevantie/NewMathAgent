@@ -59,7 +59,7 @@ function useAnchoredPopover(
 }
 
 export function ChatModelPopover({ anchorEl, onClose }: PopoverProps) {
-  const { activeWork, modelSettings, getChatSubagentConfig, setWorkChatOverride, openSettings, resetDiscussion } =
+  const { activeWork, activeModelSettings, getChatSubagentConfig, setWorkChatOverride, openSettings, resetDiscussion } =
     useStudio();
   const epoch = activeWork.discussionEpoch;
   const showEpochRow = Boolean(epoch || !activeWork.isDemo);
@@ -86,7 +86,7 @@ export function ChatModelPopover({ anchorEl, onClose }: PopoverProps) {
               openSettings();
             }}
           >
-            <Icon name="settings" size={12} /> 修改系统配置
+            <Icon name="settings" size={12} /> 模型与接口配置
           </button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
             <Icon name="x" size={12} />
@@ -98,7 +98,7 @@ export function ChatModelPopover({ anchorEl, onClose }: PopoverProps) {
         <ModelComboBox
           value={activeWork.chatModelOverride || ""}
           onChange={(nextVal) => setWorkChatOverride(nextVal.trim() || null, undefined)}
-          fetchedModels={modelSettings.fetchedModels}
+          fetchedModels={activeModelSettings.fetchedModels}
           placeholder={`沿用默认（${cfg.defaultModel}）`}
           allowInherit
           inheritLabel={`（沿用默认 · ${cfg.defaultModel}）`}
@@ -279,7 +279,7 @@ function fmtSharePct(part: number, total: number): string {
 }
 
 export function TokenPopover({ anchorEl, onClose }: PopoverProps) {
-  const { activeWork, modelSettings } = useStudio();
+  const { activeWork, activeModelSettings } = useStudio();
   const { popRef, pos } = useAnchoredPopover(anchorEl, "right", 356, 278, onClose);
   const tk = activeWork.tokens || { input: 0, cached: 0, output: 0, stages: [0, 0, 0, 0, 0] };
   const cachedVal = Math.max(0, tk.cached || 0);
@@ -381,13 +381,13 @@ export function TokenPopover({ anchorEl, onClose }: PopoverProps) {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12 }}>
             <span style={{ fontWeight: 600 }}>各阶段消耗分布</span>
             <span className="muted mono" style={{ fontSize: 10.5 }}>
-              窗口 {modelSettings.contextWindow}
+              窗口 {activeModelSettings.contextWindow}
             </span>
           </div>
           {STAGES.map((s, idx) => {
             const val = tk.stages?.[idx] || 0;
             const pct = val ? Math.max(6, Math.round((val / maxStage) * 100)) : 0;
-            const mdl = modelSettings.stageModels[s.id] || modelSettings.primaryModel;
+            const mdl = activeModelSettings.stageModels[s.id] || activeModelSettings.primaryModel;
             return (
               <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5 }}>
                 <span style={{ width: 74 }} className="muted truncate" title={mdl}>

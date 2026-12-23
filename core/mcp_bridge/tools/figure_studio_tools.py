@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Any
 
@@ -58,7 +57,9 @@ def handle_pick_figure_template(ctx: MCPBridgeContext, args: dict[str, Any]) -> 
 
     if mode == "plan_displays":
         profile = load_workspace_model_profile(ctx.ws, ctx.app_paths)
-        api_key = str(os.environ.get("ZCODE_API_KEY") or "").strip()
+        # Resolve the credential from this workspace's profile/card inside the planner;
+        # never reuse a process-global env key that could belong to another project's provider.
+        api_key = ""
         plan_specs = args.get("figure_plan") if isinstance(args.get("figure_plan"), list) else None
         return run_display_planner(
             ctx.ws,
@@ -321,7 +322,9 @@ def handle_paperdraw_parallel(ctx: MCPBridgeContext, args: dict[str, Any]) -> di
         return {"ok": False, "error": "fig_id (or table_id) is required."}
 
     profile = load_workspace_model_profile(ctx.ws, ctx.app_paths)
-    api_key = str(os.environ.get("ZCODE_API_KEY") or "").strip()
+    # Studio engines resolve the workspace/artist credential from this workspace's profile;
+    # an ambient ZCODE_API_KEY would leak one project's provider key into another project.
+    api_key = ""
     palette_arg = str(args.get("palette") or "") or None
     cmap_arg = str(args.get("cmap") or "") or None
 

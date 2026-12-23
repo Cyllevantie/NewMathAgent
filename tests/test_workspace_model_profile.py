@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import io
+import threading
+import time
 import zipfile
 from pathlib import Path
 import shutil
@@ -288,3 +290,150 @@ def test_workspace_model_profile_api_isolation_and_concurrent_cards(tmp_path: Pa
     assert del_a.json()["profile"]["provider"]["modelId"] == "global-default-model"
     assert not ws_a.model_profile_json.exists()
     assert not ws_a.env_file.exists()
+
+
+def test_workspace_override_ignores_ambient_vision_env_but_global_keeps_it(tmp_path: Path, monkeypatch) -> None:
+    """Ambient host VISION_* vars must not redirect a workspace override's own provider/model."""
+    monkeypatch.delenv("VISION_DISABLE", raising=False)
+    monkeypatch.delenv("VISION_API_KEY", raising=False)
+    monkeypatch.delenv("IMAGE_GEN_API_KEY", raising=False)
+
+    paths = _make_paths(tmp_path)
+    _seed_global_default(paths)
+    app = create_app(paths)
+    client = TestClient(app)
+    card = client.post(
+        "/api/model_cards",
+        json={
+            "name": "Card Alpha",
+            "cardKind": "general",
+            "apiType": "openai-chat-completions",
+            "baseUrl": "https://alpha.example.com/v1",
+            "modelId": "alpha-pro",
+            "apiKey": "sk-alpha-card-1111",
+        },
+    ).json()["card"]
+    ws_a_id = client.post(
+        "/api/workspaces", json={"name": "Paper A", "contest": "mcm", "u1_confirm_mode": "manual"},
+    ).json()["workspace"]["project_id"]
+    ws_b_id = client.post(
+        "/api/workspaces", json={"name": "Paper B", "contest": "mcm", "u1_confirm_mode": "manual"},
+    ).json()["workspace"]["project_id"]
+    save = client.post(
+        f"/api/workspaces/{ws_a_id}/model_profile",
+        json={
+            "profile": {
+                "provider": {
+                    "id": "primary",
+                    "apiType": "openai-chat-completions",
+                    "baseUrl": "https://alpha.example.com/v1",
+                    "modelId": "alpha-pro",
+                },
+                "slotCardIds": {"primary": card["id"]},
+            }
+        },
+    )
+    assert save.status_code == 200, save.text
+    manager = app.state.workspace_manager
+    ws_a = manager.workspace_paths(ws_a_id)
+    ws_b = manager.workspace_paths(ws_b_id)
+
+    monkeypatch.setenv("VISION_API_KEY", "sk-host-vision")
+    monkeypatch.setenv("VISION_API_BASE", "https://host-other.example/v1")
+    monkeypatch.setenv("VISION_MODEL", "host-desktop-vision-model")
+    monkeypatch.setenv("VISION_API_TYPE", "openai-chat-completions")
+
+    cfg_a = resolve_vision_config(paths, ws=ws_a)
+    assert cfg_a is not None
+    assert cfg_a.model_id == "alpha-pro"
+    assert cfg_a.base_url == "https://alpha.example.com/v1"
+    assert cfg_a.api_key == "sk-alpha-card-1111"
+
+    cfg_b = resolve_vision_config(paths, ws=ws_b)
+    assert cfg_b is not None
+    assert cfg_b.model_id == "host-desktop-vision-model"
+    assert cfg_b.base_url == "https://host-other.example/v1"
+
+
+def test_two_workspaces_start_concurrently_with_distinct_profiles(tmp_path: Path, monkeypatch) -> None:
+    """Two workspaces with different saved providers must be able to run at the same time."""
+    monkeypatch.delenv("VISION_DISABLE", raising=False)
+    monkeypatch.delenv("VISION_API_KEY", raising=False)
+    paths = _make_paths(tmp_path)
+    _seed_global_default(paths)
+    app = create_app(paths)
+    client = TestClient(app)
+    card = client.post(
+        "/api/model_cards",
+        json={
+            "name": "Card Alpha",
+            "cardKind": "general",
+            "apiType": "openai-chat-completions",
+            "baseUrl": "https://alpha.example.com/v1",
+            "modelId": "alpha-pro",
+            "apiKey": "sk-alpha-card-1111",
+        },
+    ).json()["card"]
+    ws_a_id = client.post(
+        "/api/workspaces", json={"name": "Concurrent A", "contest": "mcm", "u1_confirm_mode": "auto"},
+    ).json()["workspace"]["project_id"]
+    ws_b_id = client.post(
+        "/api/workspaces", json={"name": "Concurrent B", "contest": "mcm", "u1_confirm_mode": "auto"},
+    ).json()["workspace"]["project_id"]
+    save = client.post(
+        f"/api/workspaces/{ws_a_id}/model_profile",
+        json={
+            "profile": {
+                "provider": {
+                    "id": "primary",
+                    "apiType": "openai-chat-completions",
+                    "baseUrl": "https://alpha.example.com/v1",
+                    "modelId": "alpha-pro",
+                },
+                "slotCardIds": {"primary": card["id"]},
+            }
+        },
+    )
+    assert save.status_code == 200, save.text
+
+    release = threading.Event()
+    started: dict[str, str] = {}
+    lock = threading.Lock()
+
+    class _BlockingEngine:
+        def __init__(self, ws, profile, api_key, **kwargs):
+            self.ws = ws
+            self.profile = profile
+
+        def run_pipeline(self, **kwargs):
+            with lock:
+                started[self.ws.root.name] = self.profile.provider.model_id
+            release.wait(timeout=5)
+
+        def cancel(self):
+            return []
+
+    app.state.workflow_service._engine_factory = lambda: _BlockingEngine
+    r_a = client.post(f"/api/workspaces/{ws_a_id}/run", json={"start_unit": "U1", "u1_confirm_mode": "auto"})
+    r_b = client.post(f"/api/workspaces/{ws_b_id}/run", json={"start_unit": "U1", "u1_confirm_mode": "auto"})
+    assert r_a.status_code == 200 and r_a.json()["accepted"], r_a.text
+    assert r_b.status_code == 200 and r_b.json()["accepted"], r_b.text
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        with lock:
+            if len(started) == 2:
+                break
+        time.sleep(0.05)
+    with lock:
+        assert started == {ws_a_id: "alpha-pro", ws_b_id: "global-default-model"}
+    release.set()
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        if not (
+            client.get(f"/api/workspaces/{ws_a_id}/status").json()["running"]
+            or client.get(f"/api/workspaces/{ws_b_id}/status").json()["running"]
+        ):
+            break
+        time.sleep(0.05)
+    assert not client.get(f"/api/workspaces/{ws_a_id}/status").json()["running"]
+    assert not client.get(f"/api/workspaces/{ws_b_id}/status").json()["running"]

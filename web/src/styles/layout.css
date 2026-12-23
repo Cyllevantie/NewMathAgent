@@ -293,6 +293,7 @@
 }
 .ws-title-block { min-width: 0; display: flex; align-items: center; gap: 9px; }
 .ws-title { font-family: var(--font-display); font-weight: 700; font-size: 15px; }
+.ws-model-badge { display: inline-flex; align-items: center; gap: 4px; max-width: 260px; min-width: 0; }
 
 .stage-ribbon {
   display: flex;
