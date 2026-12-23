@@ -1095,8 +1095,8 @@ export async function createModelCardApi(
 export async function updateModelCardApi(
   cardId: string,
   payload: ModelCardSavePayload,
-): Promise<{ card: ModelCardItem; cards: ModelCardItem[]; syncedSlots?: string[] }> {
-  return requestJson<{ card: ModelCardItem; cards: ModelCardItem[]; syncedSlots?: string[] }>(
+): Promise<{ card: ModelCardItem; cards: ModelCardItem[]; syncedSlots?: string[]; syncedWorkspaces?: string[] }> {
+  return requestJson<{ card: ModelCardItem; cards: ModelCardItem[]; syncedSlots?: string[]; syncedWorkspaces?: string[] }>(
     `/api/model_cards/${encodeURIComponent(cardId)}`,
     {
       method: "PUT",
@@ -1108,8 +1108,8 @@ export async function updateModelCardApi(
 
 export async function deleteModelCardApi(
   cardId: string,
-): Promise<{ deletedId: string; clearedSlots?: string[]; cards: ModelCardItem[] }> {
-  return requestJson<{ deletedId: string; clearedSlots?: string[]; cards: ModelCardItem[] }>(
+): Promise<{ deletedId: string; clearedSlots?: string[]; clearedWorkspaces?: string[]; cards: ModelCardItem[] }> {
+  return requestJson<{ deletedId: string; clearedSlots?: string[]; clearedWorkspaces?: string[]; cards: ModelCardItem[] }>(
     `/api/model_cards/${encodeURIComponent(cardId)}`,
     { method: "DELETE" },
   );

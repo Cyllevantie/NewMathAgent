@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import threading
+import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -14,7 +16,23 @@ from typing import Any
 from core.contracts.schemas import utc_now_iso
 from core.runner.task_registry import TaskRegistry, is_pid_alive, terminate_pid_tree
 from core.workspace.paths import WorkspacePaths
-from lib.utils.atomic_write import atomic_write_bytes
+from lib.utils.atomic_write import atomic_write_bytes, replace_with_retry
+
+logger = logging.getLogger(__name__)
+_UNLINK_RETRY_DELAYS = (0.01, 0.02, 0.05, 0.1, 0.2, 0.4, 0.8, 1.0)
+
+
+def _unlink_with_retry(path: Path) -> None:
+    """Remove a file, retrying transient Windows sharing violations from concurrent status readers."""
+    for delay in _UNLINK_RETRY_DELAYS:
+        try:
+            path.unlink(missing_ok=True)
+            return
+        except PermissionError as exc:
+            if getattr(exc, "winerror", None) not in (5, 32, 33):
+                raise
+            time.sleep(delay)
+    path.unlink(missing_ok=True)
 
 
 class WorkspaceBusyError(RuntimeError):
@@ -93,15 +111,26 @@ class RunLockStatus:
 
 def _read_lock_record(lock_path: Path) -> tuple[RunLockRecord | None, bool]:
     """Read and parse .run.lock; returns (record, is_corrupt)."""
-    if not lock_path.is_file():
-        return None, False
-    try:
-        raw = json.loads(lock_path.read_text(encoding="utf-8"))
-        if not isinstance(raw, dict):
+    for attempt in range(3):
+        if not lock_path.is_file():
+            return None, False
+        try:
+            text = lock_path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return None, False
+        except OSError:
+            if attempt < 2:
+                time.sleep(0.01)
+                continue
             return None, True
-        return RunLockRecord.from_dict(raw), False
-    except (OSError, ValueError, KeyError, TypeError):
-        return None, True
+        try:
+            raw = json.loads(text)
+            if not isinstance(raw, dict):
+                return None, True
+            return RunLockRecord.from_dict(raw), False
+        except (ValueError, KeyError, TypeError):
+            return None, True
+    return None, False
 
 
 def inspect_run_lock(ws: WorkspacePaths) -> RunLockStatus:
@@ -110,8 +139,11 @@ def inspect_run_lock(ws: WorkspacePaths) -> RunLockStatus:
     if not lock_path.is_file():
         return RunLockStatus(locked=False, owner_alive=False, stale=False, corrupt=False)
     record, corrupt = _read_lock_record(lock_path)
-    if corrupt or record is None:
+    if corrupt:
         return RunLockStatus(locked=True, owner_alive=False, stale=True, corrupt=True)
+    if record is None:
+        # The lock file disappeared between the existence check and read (normal release race).
+        return RunLockStatus(locked=False, owner_alive=False, stale=False, corrupt=False)
     owner_alive = is_pid_alive(record.pid)
     surviving = tuple(p for p in record.child_pids if is_pid_alive(p))
     return RunLockStatus(
@@ -130,10 +162,13 @@ def _quarantine_corrupt_lock(lock_path: Path) -> Path | None:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     backup = lock_path.with_name(f"{lock_path.name}.corrupt.{stamp}")
     try:
-        lock_path.replace(backup)
+        replace_with_retry(lock_path, backup)
         return backup
     except OSError:
-        lock_path.unlink(missing_ok=True)
+        try:
+            _unlink_with_retry(lock_path)
+        except OSError:
+            logger.warning("Failed to remove corrupt run lock %s", lock_path, exc_info=True)
         return None
 
 
@@ -165,7 +200,7 @@ def reconcile_stale_run_lock(ws: WorkspacePaths) -> dict[str, Any]:
     if status.corrupt:
         backup_path = _quarantine_corrupt_lock(ws.run_lock_file)
     elif status.locked:
-        ws.run_lock_file.unlink(missing_ok=True)
+        _unlink_with_retry(ws.run_lock_file)
 
     return {
         "recovered": status.locked,
@@ -252,7 +287,7 @@ class WorkspaceRunLock:
                 try:
                     current, corrupt = _read_lock_record(self.lock_path)
                     if not corrupt and current is not None and current.run_id == self.run_id:
-                        self.lock_path.unlink(missing_ok=True)
+                        _unlink_with_retry(self.lock_path)
                 except OSError:
                     pass
                 raise write_error
@@ -301,4 +336,7 @@ class WorkspaceRunLock:
             self._acquired = False
             current, corrupt = _read_lock_record(self.lock_path)
             if not corrupt and current is not None and current.run_id == self.run_id:
-                self.lock_path.unlink(missing_ok=True)
+                try:
+                    _unlink_with_retry(self.lock_path)
+                except OSError:
+                    logger.warning("Failed to remove run lock %s after retries", self.lock_path, exc_info=True)

@@ -308,7 +308,8 @@ def resolve_vision_config(
     env_type = os.environ.get("VISION_API_TYPE", "").strip()
     if _has_workspace_profile_override(ws):
         # Each workspace owns its provider/model selection; ambient VISION_* settings belong to the
-        # host/global gateway and must never redirect a workspace-specific provider to another model.
+        # host/global gateway and must never redirect a workspace-specific provider to another model/key.
+        env_key = ""
         env_base = env_model = env_type = ""
 
     eff_profile = _load_effective_profile(paths, ws=ws, profile=profile)
@@ -690,12 +691,14 @@ def resolve_secondary_vision_config(
     paths = app_paths or AppPaths.default()
     ws_env = getattr(ws, "env_file", None) if ws is not None else None
     ws_sec_key = read_workspace_env_secret(ws_env, "VISION_SECONDARY_API_KEY")
-    env_key = os.environ.get("VISION_SECONDARY_API_KEY", "").strip() or _read_dotenv_secret(paths.env_file, "VISION_SECONDARY_API_KEY")
+    env_key = os.environ.get("VISION_SECONDARY_API_KEY", "").strip()
     env_base = os.environ.get("VISION_SECONDARY_API_BASE", "").strip()
     env_model = os.environ.get("VISION_SECONDARY_MODEL", "").strip()
     env_type = os.environ.get("VISION_SECONDARY_API_TYPE", "").strip()
     if _has_workspace_profile_override(ws):
+        env_key = ""
         env_base = env_model = env_type = ""
+    env_key = env_key or _read_dotenv_secret(paths.env_file, "VISION_SECONDARY_API_KEY")
 
     eff_profile = _load_effective_profile(paths, ws=ws, profile=profile)
     if eff_profile and not eff_profile.vision.enabled:

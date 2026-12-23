@@ -590,6 +590,7 @@ export function ModelConfigSections({
     }
     const ok = await removeModelCard(card.id);
     if (ok) {
+      markMutated();
       setDraft((prev) => {
         const nextRefs = { ...(prev.slotCardIds || {}) };
         for (const [slot, cid] of Object.entries(nextRefs)) {
