@@ -437,3 +437,88 @@ def test_two_workspaces_start_concurrently_with_distinct_profiles(tmp_path: Path
         time.sleep(0.05)
     assert not client.get(f"/api/workspaces/{ws_a_id}/status").json()["running"]
     assert not client.get(f"/api/workspaces/{ws_b_id}/status").json()["running"]
+
+
+def test_card_update_and_delete_sync_workspace_profiles(tmp_path: Path, monkeypatch) -> None:
+    """Editing or deleting a saved card must keep workspace profiles bound to it consistent."""
+    monkeypatch.delenv("VISION_DISABLE", raising=False)
+    monkeypatch.delenv("VISION_API_KEY", raising=False)
+    paths = _make_paths(tmp_path)
+    _seed_global_default(paths)
+    app = create_app(paths)
+    client = TestClient(app)
+    card = client.post(
+        "/api/model_cards",
+        json={
+            "name": "Card Alpha",
+            "cardKind": "general",
+            "apiType": "openai-chat-completions",
+            "baseUrl": "https://alpha.example.com/v1",
+            "modelId": "alpha-pro",
+            "apiKey": "sk-alpha-card-1111",
+        },
+    ).json()["card"]
+    ws_id = client.post(
+        "/api/workspaces", json={"name": "Card Sync Workspace", "contest": "mcm", "u1_confirm_mode": "manual"},
+    ).json()["workspace"]["project_id"]
+    save = client.post(
+        f"/api/workspaces/{ws_id}/model_profile",
+        json={
+            "profile": {
+                "provider": {
+                    "id": "primary",
+                    "apiType": "openai-chat-completions",
+                    "baseUrl": "https://alpha.example.com/v1",
+                    "modelId": "alpha-pro",
+                },
+                "slotCardIds": {"primary": card["id"]},
+            }
+        },
+    )
+    assert save.status_code == 200, save.text
+
+    updated = client.put(
+        f"/api/model_cards/{card['id']}",
+        json={
+            "name": "Card Alpha v2",
+            "cardKind": "general",
+            "apiType": "openai-chat-completions",
+            "baseUrl": "https://alpha2.example.com/v1",
+            "modelId": "alpha-pro-2",
+            "apiKey": "{{SECRET_updated_key}}",
+        },
+    )
+    assert updated.status_code == 200, updated.text
+    assert ws_id in updated.json().get("syncedWorkspaces", [])
+
+    ws = app.state.workspace_manager.workspace_paths(ws_id)
+    prof = load_workspace_model_profile(ws, paths)
+    assert prof.provider.model_id == "alpha-pro-2"
+    assert prof.provider.base_url == "https://alpha2.example.com/v1"
+    assert read_profile_slot_credential(paths, prof, "primary", ws=ws) == "{{SECRET_updated_key}}"
+
+    # A stale frontend draft still carrying old provider fields must not override the referenced card.
+    stale_save = client.post(
+        f"/api/workspaces/{ws_id}/model_profile",
+        json={
+            "profile": {
+                "provider": {
+                    "id": "primary",
+                    "apiType": "openai-chat-completions",
+                    "baseUrl": "https://stale.example.com/v1",
+                    "modelId": "stale-model",
+                },
+                "slotCardIds": {"primary": card["id"]},
+            }
+        },
+    )
+    assert stale_save.status_code == 200, stale_save.text
+    prof_stale = load_workspace_model_profile(ws, paths)
+    assert prof_stale.provider.model_id == "alpha-pro-2"
+    assert prof_stale.provider.base_url == "https://alpha2.example.com/v1"
+
+    deleted = client.delete(f"/api/model_cards/{card['id']}")
+    assert deleted.status_code == 200, deleted.text
+    assert any(ws_id in item for item in deleted.json().get("clearedWorkspaces", []))
+    prof_after = load_workspace_model_profile(ws, paths)
+    assert "primary" not in (prof_after.slot_card_ids or {})

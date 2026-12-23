@@ -20,7 +20,7 @@ import {
   type BackendModelProfileResponse,
   type ModelCardSavePayload,
 } from "../api/client";
-import { DEFAULT_MODEL_SETTINGS, GATE_ROLES, STAGES } from "../data/constants";
+import { createDefaultRouteOverrides, DEFAULT_MODEL_SETTINGS, GATE_ROLES, STAGES } from "../data/constants";
 import type {
   ApiType,
   ConfirmMode,
@@ -98,14 +98,28 @@ export function useSettingsState(showToast: (msg: string) => void) {
   const backendProfileRef = useRef<BackendModelProfile | null>(null);
   const modelSettingsRef = useRef(modelSettings);
   modelSettingsRef.current = modelSettings;
+  const modelCardsRef = useRef(modelCards);
+  modelCardsRef.current = modelCards;
   const [workspaceProfiles, setWorkspaceProfiles] = useState<Record<string, WorkspaceModelProfileState>>({});
   const workspaceProfilesRef = useRef(workspaceProfiles);
   workspaceProfilesRef.current = workspaceProfiles;
+  const workspaceProfileSeqRef = useRef<Record<string, number>>({});
 
   const applyWorkspaceProfileResponse = useCallback(
     (projectId: string, resp: BackendModelProfileResponse & { has_override?: boolean }) => {
       if (!projectId || !resp?.profile) return;
-      const mapped = profileResponseToSettings(resp, modelSettingsRef.current);
+      workspaceProfileSeqRef.current[projectId] = (workspaceProfileSeqRef.current[projectId] || 0) + 1;
+      const mapped = profileResponseToSettings(resp, {
+        ...modelSettingsRef.current,
+        routeOverrides: createDefaultRouteOverrides(),
+        connStatus: null,
+        fetchedModels: [],
+      });
+      const primaryCardId = resp.profile.slotCardIds?.primary || "";
+      const primaryCard = primaryCardId ? modelCardsRef.current.find((c) => c.id === primaryCardId) : undefined;
+      if (primaryCard?.fetchedModels?.length) {
+        mapped.fetchedModels = primaryCard.fetchedModels;
+      }
       setWorkspaceProfiles((prev) => ({
         ...prev,
         [projectId]: {
@@ -121,8 +135,11 @@ export function useSettingsState(showToast: (msg: string) => void) {
   const refreshWorkspaceModelProfile = useCallback(
     async (projectId: string) => {
       if (!projectId) return null;
+      const seq = (workspaceProfileSeqRef.current[projectId] || 0) + 1;
+      workspaceProfileSeqRef.current[projectId] = seq;
       try {
         const resp = await fetchWorkspaceModelProfile(projectId);
+        if (workspaceProfileSeqRef.current[projectId] !== seq) return resp;
         applyWorkspaceProfileResponse(projectId, resp);
         return resp;
       } catch {
@@ -131,6 +148,16 @@ export function useSettingsState(showToast: (msg: string) => void) {
       }
     },
     [applyWorkspaceProfileResponse],
+  );
+
+  const refreshCachedWorkspacesUsingCard = useCallback(
+    async (cardId: string) => {
+      const ids = Object.entries(workspaceProfilesRef.current)
+        .filter(([, entry]) => Object.values(entry.rawProfile.slotCardIds || {}).includes(cardId))
+        .map(([id]) => id);
+      await Promise.all(ids.map((id) => refreshWorkspaceModelProfile(id)));
+    },
+    [refreshWorkspaceModelProfile],
   );
 
   const refreshModelCards = useCallback(async () => {
@@ -376,10 +403,15 @@ export function useSettingsState(showToast: (msg: string) => void) {
     async (cardId: string, payload: ModelCardSavePayload): Promise<ModelCardItem | null> => {
       try {
         const res = await updateModelCardApi(cardId, payload);
-        if (Array.isArray(res.cards)) setModelCards(res.cards);
-        if (res.syncedSlots && res.syncedSlots.length > 0) {
-          void refreshModelProfile();
-          showToast(`已更新卡片「${res.card.name}」并同步 ${res.syncedSlots.length} 处路由`);
+        if (Array.isArray(res.cards)) {
+          modelCardsRef.current = res.cards;
+          setModelCards(res.cards);
+        }
+        await refreshCachedWorkspacesUsingCard(cardId);
+        const syncedTotal = (res.syncedSlots?.length || 0) + (res.syncedWorkspaces?.length || 0);
+        if (syncedTotal > 0) {
+          await refreshModelProfile();
+          showToast(`已更新卡片「${res.card.name}」并同步 ${syncedTotal} 处路由`);
         } else {
           showToast(`已更新模型卡片「${res.card.name}」`);
         }
@@ -390,16 +422,20 @@ export function useSettingsState(showToast: (msg: string) => void) {
         throw new Error(msg);
       }
     },
-    [refreshModelProfile, showToast],
+    [refreshCachedWorkspacesUsingCard, refreshModelProfile, showToast],
   );
 
   const removeModelCard = useCallback(
     async (cardId: string): Promise<boolean> => {
       try {
         const res = await deleteModelCardApi(cardId);
-        if (Array.isArray(res.cards)) setModelCards(res.cards);
-        if (res.clearedSlots && res.clearedSlots.length > 0) {
-          void refreshModelProfile();
+        if (Array.isArray(res.cards)) {
+          modelCardsRef.current = res.cards;
+          setModelCards(res.cards);
+        }
+        await refreshCachedWorkspacesUsingCard(cardId);
+        if ((res.clearedSlots && res.clearedSlots.length > 0) || (res.clearedWorkspaces && res.clearedWorkspaces.length > 0)) {
+          await refreshModelProfile();
         }
         showToast("已删除该模型卡片");
         return true;
@@ -409,7 +445,7 @@ export function useSettingsState(showToast: (msg: string) => void) {
         return false;
       }
     },
-    [refreshModelProfile, showToast],
+    [refreshCachedWorkspacesUsingCard, refreshModelProfile, showToast],
   );
 
   const buildBackendProfile = useCallback(
@@ -493,8 +529,10 @@ export function useSettingsState(showToast: (msg: string) => void) {
       },
       options?: { closeModal?: boolean; successToast?: string },
     ): Promise<boolean> => {
-      const existingProfile =
-        workspaceProfilesRef.current[projectId]?.rawProfile || backendProfileRef.current;
+      const cachedWorkspaceProfile = workspaceProfilesRef.current[projectId];
+      const existingProfile = cachedWorkspaceProfile?.hasOverride
+        ? cachedWorkspaceProfile.rawProfile
+        : backendProfileRef.current;
       const [studioResult, profileResult] = await Promise.allSettled([
         saveStudioSettings({
           default_output_dir: payload.defaultOutputDir || defaultOutputDir,

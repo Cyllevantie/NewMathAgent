@@ -139,15 +139,15 @@ def resolve_image_gen_config(
         else paths.env_file
     )
     ws_key = read_workspace_env_secret(ws_env, "IMAGE_GEN_API_KEY")
-    env_key = os.environ.get("IMAGE_GEN_API_KEY", "").strip() or read_env_value(
-        "IMAGE_GEN_API_KEY", env_file, fallback_environ=False
-    )
+    env_key = os.environ.get("IMAGE_GEN_API_KEY", "").strip()
     env_base = os.environ.get("IMAGE_GEN_API_BASE", "").strip()
     env_model = os.environ.get("IMAGE_GEN_MODEL", "").strip()
     env_type = os.environ.get("IMAGE_GEN_API_TYPE", "").strip()
     if isinstance(ws_prof, Path) and ws_prof.is_file():
         # Workspace overrides own provider/model selection; do not let ambient host env leak in.
+        env_key = ""
         env_base = env_model = env_type = ""
+    env_key = env_key or read_env_value("IMAGE_GEN_API_KEY", env_file, fallback_environ=False)
 
     eff_profile: ModelProfile | None = profile
     if eff_profile is None and profile_file.is_file():

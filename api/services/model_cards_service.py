@@ -32,8 +32,13 @@ from core.contracts.schemas import (
     utc_now_iso,
 )
 from core.contracts.state_io import load_validated_json, save_validated_json
-from core.runner.profile_router import load_model_profile, resolve_model_capabilities
+from core.runner.profile_router import (
+    load_model_profile,
+    resolve_model_capabilities,
+    save_workspace_model_profile,
+)
 from core.runner.provider_credentials import card_env_var_names
+from core.workspace.paths import WorkspacePaths
 from lib.utils.env_file import read_env_value
 
 logger = logging.getLogger(__name__)
@@ -282,6 +287,28 @@ def _bootstrap_cards_from_profile_if_absent(paths: AppPaths, profile: ModelProfi
             write_secrets(env_batch, paths)
         save_model_cards_store(store, paths)
         return store
+
+
+def _iter_workspace_profiles(paths: AppPaths) -> list[tuple[WorkspacePaths, ModelProfile]]:
+    """Load every valid per-workspace model profile so card mutations stay in sync across projects."""
+    root = paths.workspaces_dir
+    if not root.is_dir():
+        return []
+    found: list[tuple[WorkspacePaths, ModelProfile]] = []
+    for child in sorted(root.iterdir()):
+        if not child.is_dir() or child.name.startswith(".creating_"):
+            continue
+        ws = WorkspacePaths(child)
+        profile_path = ws.model_profile_json
+        if not profile_path.is_file():
+            continue
+        try:
+            profile = ModelProfile.model_validate_json(profile_path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError) as exc:
+            logger.warning("Skipping unreadable workspace model profile %s: %s", profile_path, exc)
+            continue
+        found.append((ws, profile))
+    return found
 
 
 def _compute_slot_usage(cards: list[ModelCard], profile: ModelProfile) -> dict[str, list[str]]:
@@ -631,12 +658,37 @@ def update_model_card(
                 extra_secrets=extra_secrets,
             )
 
+        # Sync workspace profiles bound to the same card; otherwise they keep the stale endpoint/model
+        # while the card key has moved to the new endpoint scope, breaking auth for that project.
+        synced_workspaces: list[str] = []
+        for ws, ws_profile in _iter_workspace_profiles(paths):
+            ws_refs = dict(getattr(ws_profile, "slot_card_ids", None) or {})
+            ws_slots = [slot for slot, ref in ws_refs.items() if ref == updated.id]
+            if not ws_slots:
+                continue
+            ws_route_keys: dict[str, str] = {}
+            ws_extra_secrets: dict[str, str] = {}
+            ws_primary_holder = [""]
+            for slot in ws_slots:
+                _apply_card_to_profile_slot(
+                    ws_profile,
+                    slot,
+                    updated,
+                    active_key,
+                    route_api_keys=ws_route_keys,
+                    extra_secrets=ws_extra_secrets,
+                    primary_key_holder=ws_primary_holder,
+                )
+            save_workspace_model_profile(ws, ws_profile)
+            synced_workspaces.append(ws.root.name)
+
     refreshed_profile = load_model_profile(paths)
     usage = _compute_slot_usage(store.cards, refreshed_profile)
     return {
         "card": enrich_card(paths, updated, usage.get(updated.id, [])),
         "cards": [enrich_card(paths, c, usage.get(c.id, [])) for c in store.cards],
         "syncedSlots": synced_slots,
+        "syncedWorkspaces": synced_workspaces,
     }
 
 
@@ -662,13 +714,98 @@ def delete_model_card(paths: AppPaths, card_id: str) -> dict[str, Any]:
             profile.slot_card_ids = slot_refs
             save_profile_transaction(paths, profile)
 
+        cleared_workspaces: list[str] = []
+        for ws, ws_profile in _iter_workspace_profiles(paths):
+            ws_refs = dict(getattr(ws_profile, "slot_card_ids", None) or {})
+            ws_affected = [slot for slot, cid in ws_refs.items() if cid == card_id]
+            if not ws_affected:
+                continue
+            for slot in ws_affected:
+                ws_refs.pop(slot, None)
+            ws_profile.slot_card_ids = ws_refs
+            save_workspace_model_profile(ws, ws_profile)
+            cleared_workspaces.extend(f"{ws.root.name}:{slot}" for slot in ws_affected)
+
     refreshed_profile = load_model_profile(paths)
     usage = _compute_slot_usage(store.cards, refreshed_profile)
     return {
         "deletedId": card_id,
         "clearedSlots": affected,
+        "clearedWorkspaces": cleared_workspaces,
         "cards": [enrich_card(paths, c, usage.get(c.id, [])) for c in store.cards],
     }
+
+
+def _apply_card_endpoint_to_profile_slot(profile: ModelProfile, slot: str, card: ModelCard) -> None:
+    """Align a referenced profile slot endpoint/model with its saved card (card is the source of truth)."""
+    if card.api_type in _IMAGE_GEN_PROTOCOLS:
+        if slot == "imageGen":
+            profile.image_gen.enabled = True
+            profile.image_gen.api_type = card.api_type
+            profile.image_gen.base_url = card.base_url
+            profile.image_gen.model_id = card.model_id
+        return
+    if slot == "primary":
+        profile.provider.api_type = card.api_type
+        profile.provider.base_url = card.base_url
+        profile.provider.model_id = card.model_id
+        return
+    if slot == "chat":
+        if profile.chat_subagent_provider is None:
+            profile.chat_subagent_provider = ProviderConfig(
+                id="chat",
+                api_type=card.api_type,
+                base_url=card.base_url,
+                model_id=card.model_id,
+                max_output_tokens=card.max_output_tokens,
+            )
+        else:
+            profile.chat_subagent_provider.api_type = card.api_type
+            profile.chat_subagent_provider.base_url = card.base_url
+            profile.chat_subagent_provider.model_id = card.model_id
+        profile.chat_subagent_model = card.model_id
+        return
+    if slot in ("U1", "U2", "U3", "U4", "U5"):
+        ov = profile.unit_model_overrides.get(slot)  # type: ignore[arg-type]
+        if ov is None:
+            profile.unit_model_overrides[slot] = ProviderConfig(  # type: ignore[index]
+                id=slot.lower(),
+                api_type=card.api_type,
+                base_url=card.base_url,
+                model_id=card.model_id,
+                max_output_tokens=card.max_output_tokens,
+            )
+        else:
+            ov.api_type = card.api_type
+            ov.base_url = card.base_url
+            ov.model_id = card.model_id
+        return
+    if slot in ("artist_1", "artist_2", "artist_3", "artist_4"):
+        ov = profile.figure_artist_overrides.get(slot)
+        if ov is None:
+            profile.figure_artist_overrides[slot] = ProviderConfig(
+                id=slot,
+                api_type=card.api_type,
+                base_url=card.base_url,
+                model_id=card.model_id,
+                max_output_tokens=card.max_output_tokens,
+            )
+        else:
+            ov.api_type = card.api_type
+            ov.base_url = card.base_url
+            ov.model_id = card.model_id
+        return
+    if slot == "vision":
+        profile.vision.enabled = True
+        profile.vision.use_primary_provider = False
+        profile.vision.api_type = card.api_type
+        profile.vision.base_url = card.base_url
+        profile.vision.model_id = card.model_id
+        return
+    if slot == "visionSecondary":
+        profile.vision.secondary_api_type = card.api_type
+        profile.vision.secondary_base_url = card.base_url
+        profile.vision.secondary_model_id = card.model_id
 
 
 def hydrate_slot_card_capabilities(paths: AppPaths, profile: ModelProfile) -> ModelProfile:
@@ -681,7 +818,10 @@ def hydrate_slot_card_capabilities(paths: AppPaths, profile: ModelProfile) -> Mo
     enriched = profile.model_copy(deep=True)
     for slot, raw_cid in slot_refs.items():
         card = by_id.get(str(raw_cid or "").strip())
-        if card is None or card.api_type in _IMAGE_GEN_PROTOCOLS:
+        if card is None:
+            continue
+        _apply_card_endpoint_to_profile_slot(enriched, slot, card)
+        if card.api_type in _IMAGE_GEN_PROTOCOLS:
             continue
         if slot == "primary":
             if card.supported_levels_override and not enriched.provider.supported_levels_override:
@@ -766,6 +906,7 @@ def resolve_slot_cards_for_profile_save(
         card = by_id[cid]
         card_key, card_bound = read_card_credential(paths, card, required=False)
         valid_refs[slot] = cid
+        _apply_card_endpoint_to_profile_slot(profile, slot, card)
         card_scope = credential_scope(card.api_type, card.base_url)
 
         if slot == "primary":
