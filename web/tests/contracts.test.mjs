@@ -796,6 +796,7 @@ describe("live thinking multiplexing & stale-chunk recovery contracts", () => {
   test("live-thinking hook does not create dedicated EventSource connections and boot has white-screen fallback", () => {
     const hook = readFileSync(new URL("../src/hooks/useLiveThinking.ts", import.meta.url), "utf8");
     const sync = readFileSync(new URL("../src/state/useWorkspaceSync.ts", import.meta.url), "utf8");
+    const figStudio = readFileSync(new URL("../src/state/FigureStudioContext.tsx", import.meta.url), "utf8");
     const main = readFileSync(new URL("../src/main.tsx", import.meta.url), "utf8");
     const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
     assert.equal(hook.includes("new EventSource"), false);
@@ -803,6 +804,8 @@ describe("live thinking multiplexing & stale-chunk recovery contracts", () => {
     assert.match(sync, /live_thinking/);
     assert.match(sync, /setLiveThinkingTransport/);
     assert.match(sync, /IDLE_POLL_INTERVAL_MS/);
+    assert.match(figStudio, /finalizeRegenSuccessRef/);
+    assert.doesNotMatch(figStudio, /\[studio\.activeWork\?\.id, studio\.activeWork\?\.isDemo, finalizeRegenSuccess, studio\]/);
     assert.match(main, /vite:preloadError/);
     assert.match(html, /boot-fallback/);
   });
