@@ -799,8 +799,10 @@ describe("live thinking multiplexing & stale-chunk recovery contracts", () => {
     const main = readFileSync(new URL("../src/main.tsx", import.meta.url), "utf8");
     const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
     assert.equal(hook.includes("new EventSource"), false);
+    assert.match(hook, /eventSeq/);
     assert.match(sync, /live_thinking/);
     assert.match(sync, /setLiveThinkingTransport/);
+    assert.match(sync, /IDLE_POLL_INTERVAL_MS/);
     assert.match(main, /vite:preloadError/);
     assert.match(html, /boot-fallback/);
   });

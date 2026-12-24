@@ -38,6 +38,9 @@ import { repopConfirmOnWork } from "./workActions";
 
 // Keep the full stage history: the server can return every persisted line with full=1.
 const STAGE_LOG_CLIENT_LIMIT = 50000;
+// Completed/idle workspaces only need a slow fallback poll; SSE and user actions drive live updates.
+// Observed 23,670 /versions scans and ~9% sustained CPU over 6.7 idle hours with 2s polling.
+const IDLE_POLL_INTERVAL_MS = 15000;
 function stageLogWindow(rows: StageLogEntry[]): StageLogEntry[] {
   if (rows.length <= STAGE_LOG_CLIENT_LIMIT) return rows;
   return rows.slice(-STAGE_LOG_CLIENT_LIMIT);
@@ -730,10 +733,15 @@ export function useWorkspaceSync({
 
     // Files are often written by child processes without an SSE event. Only request
     // changed panels, even while paused, without replacing a user's current draft or tab.
-    const sync = async () => {
+    let lastIdleSyncAt = 0;
+    const sync = async (force = false) => {
       if (cancelled || (document.hidden && versions.workflow)) return;
+      const active = activeWorkRef.current;
+      const busy = active?.status === "running" || Boolean(active?.activeOpId);
+      if (!force && !busy && versions.workflow && Date.now() - lastIdleSyncAt < IDLE_POLL_INTERVAL_MS) return;
       if (polling) { reschedule = true; return; }
       polling = true;
+      if (!busy) lastIdleSyncAt = Date.now();
       try {
         if (!versions.workflow) {
           // On initial sync, run versions + full fast refresh in parallel to eliminate a sequential round-trip.
@@ -795,19 +803,20 @@ export function useWorkspaceSync({
         if (!cancelled) await refreshBackendWorkspace(w.id).catch(() => {});
       } finally {
         polling = false;
-        if (reschedule && !cancelled) { reschedule = false; void sync(); }
+        if (reschedule && !cancelled) { reschedule = false; void sync(true); }
       }
     };
-    void sync();
-    const pollId = window.setInterval(sync, 2000);
-    document.addEventListener("visibilitychange", sync);
-    window.addEventListener("focus", sync);
+    const syncNow = () => { void sync(true); };
+    void sync(true);
+    const pollId = window.setInterval(() => void sync(), 2000);
+    document.addEventListener("visibilitychange", syncNow);
+    window.addEventListener("focus", syncNow);
 
     return () => {
       cancelled = true;
       window.clearInterval(pollId);
-      document.removeEventListener("visibilitychange", sync);
-      window.removeEventListener("focus", sync);
+      document.removeEventListener("visibilitychange", syncNow);
+      window.removeEventListener("focus", syncNow);
       if (sseFlushTimer !== null) {
         window.clearTimeout(sseFlushTimer);
         sseFlushTimer = null;
