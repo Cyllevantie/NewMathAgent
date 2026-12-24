@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react";
 import { ApiHttpError, fetchLiveThinking, type LiveThinkingResponse } from "../api/client";
+import {
+  getLiveThinkingSnapshot,
+  isLiveThinkingTransportConnected,
+  publishLiveThinking,
+  subscribeLiveThinking,
+  subscribeLiveThinkingTransport,
+} from "../lib/liveThinkingBus";
 
-/** Subscribe to the running turn's reasoning stream over SSE, with polling only as a fallback. */
+/** Consume the running turn's reasoning stream multiplexed over the workspace SSE connection.
+    Polling is used only as a fallback while that connection is not open. */
 export function useLiveThinking(projectId: string, channel: string, enabled: boolean) {
   const [live, setLive] = useState<LiveThinkingResponse | null>(null);
 
@@ -11,66 +19,57 @@ export function useLiveThinking(projectId: string, channel: string, enabled: boo
       return;
     }
     let stopped = false;
-    let source: EventSource | null = null;
     let pollId: number | null = null;
-    let received = false;
+    let lastRequestAt = 0;
 
     const apply = (snapshot: LiveThinkingResponse) => {
       if (!stopped) setLive(snapshot);
     };
+    const tick = async () => {
+      const now = Date.now();
+      if (now - lastRequestAt < 350) return;
+      lastRequestAt = now;
+      try {
+        const snapshot = await fetchLiveThinking(projectId, channel);
+        if (stopped) return;
+        publishLiveThinking(projectId, channel, snapshot);
+      } catch (err) {
+        /* A 404 means the backend does not serve this channel/workspace: stop the timer
+           instead of hammering it every second (observed: 343 wasted polls in one run). */
+        if (err instanceof ApiHttpError && err.status === 404 && pollId !== null) {
+          window.clearInterval(pollId);
+          pollId = null;
+        }
+      }
+    };
     const startPolling = () => {
       if (stopped || pollId !== null) return;
-      const tick = async () => {
-        try {
-          apply(await fetchLiveThinking(projectId, channel));
-        } catch (err) {
-          /* A 404 means the backend does not serve this channel/workspace: stop the timer
-             instead of hammering it every second (observed: 343 wasted polls in one run). */
-          if (err instanceof ApiHttpError && err.status === 404 && pollId !== null) {
-            window.clearInterval(pollId);
-            pollId = null;
-          }
-        }
-      };
-      void tick();
       pollId = window.setInterval(() => void tick(), 1200);
     };
+    const stopPolling = () => {
+      if (pollId !== null) {
+        window.clearInterval(pollId);
+        pollId = null;
+      }
+    };
+    const syncTransport = () => {
+      if (stopped) return;
+      if (isLiveThinkingTransportConnected(projectId)) stopPolling();
+      else startPolling();
+    };
 
-    try {
-      source = new EventSource(
-        `/api/workspaces/${encodeURIComponent(projectId)}/live-thinking/stream?channel=${encodeURIComponent(channel)}`,
-      );
-      source.onmessage = (event) => {
-        received = true;
-        try {
-          apply(JSON.parse(event.data) as LiveThinkingResponse);
-        } catch {
-          /* Ignore keepalive or malformed frames. */
-        }
-      };
-      source.onerror = () => {
-        /* EventSource retries by itself; only a stream that never opened falls back to polling. */
-        if (!received) {
-          source?.close();
-          source = null;
-          startPolling();
-        }
-      };
-    } catch {
-      startPolling();
-    }
-
-    /* Local SSE should open immediately; this covers proxies that buffer the stream. */
-    const fallbackTimer = window.setTimeout(() => {
-      if (!received) startPolling();
-    }, 2500);
+    const cached = getLiveThinkingSnapshot(projectId, channel);
+    if (cached) apply(cached);
+    const unsubscribe = subscribeLiveThinking(projectId, channel, apply);
+    const unsubscribeTransport = subscribeLiveThinkingTransport(syncTransport);
+    void tick();
+    syncTransport();
 
     return () => {
       stopped = true;
-      window.clearTimeout(fallbackTimer);
-      source?.close();
-      if (pollId !== null) window.clearInterval(pollId);
-      setLive(null);
+      unsubscribe();
+      unsubscribeTransport();
+      stopPolling();
     };
   }, [projectId, channel, enabled]);
 

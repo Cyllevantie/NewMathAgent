@@ -283,3 +283,56 @@ def test_regenerated_figure_refreshes_vision_review(tmp_path, monkeypatch) -> No
     assert callable(captured["vision_fn"])
     assert captured["update_registry"] is True
     assert captured["src_path"] == ws.root / "work/figures/fig_x.html"
+
+
+def test_live_thinking_is_multiplexed_through_workspace_sse_hub(tmp_path, monkeypatch) -> None:
+    from api.app import create_app
+    from core.context.live_thinking import LiveThinkingStore
+    from core.contracts.app_paths import AppPaths
+
+    paths = AppPaths(root=tmp_path / "app")
+    paths.config_dir.mkdir(parents=True, exist_ok=True)
+    app = create_app(paths)
+    published: list[tuple[str, str, dict]] = []
+    monkeypatch.setattr(
+        app.state.sse_hub, "publish",
+        lambda pid, ev, data: published.append((pid, ev, data)),
+    )
+    key = LiveThinkingStore.key("proj_live", "U5")
+    try:
+        LiveThinkingStore.finish(key)
+        LiveThinkingStore.request_started(key)
+        LiveThinkingStore.delta(key, "逐步推理")
+        hits = [data for pid, ev, data in published
+                if pid == "proj_live" and ev == "live_thinking" and data.get("channel") == "U5"]
+        assert hits and hits[-1]["snapshot"]["text"] == "逐步推理"
+    finally:
+        LiveThinkingStore.finish(key)
+        LiveThinkingStore.set_publisher(None)
+
+
+def test_sse_hub_coalesces_live_thinking_streaming_but_delivers_terminal_state() -> None:
+    import asyncio
+
+    from api.services.sse_hub import SSEHub
+
+    async def _exercise() -> tuple[str, str]:
+        hub = SSEHub(coalesce_interval_s=0.5)
+        gen = hub.subscribe("proj_live_sse", heartbeat_s=5.0)
+        first_task = asyncio.create_task(gen.__anext__())
+        await asyncio.sleep(0.02)
+        for idx in range(5):
+            hub.publish("proj_live_sse", "live_thinking", {
+                "channel": "U5", "snapshot": {"active": True, "phase": "stream", "text": str(idx)},
+            })
+        hub.publish("proj_live_sse", "live_thinking", {
+            "channel": "U5", "snapshot": {"active": False, "phase": "idle", "text": ""},
+        })
+        first = await asyncio.wait_for(first_task, timeout=2.0)
+        second = await asyncio.wait_for(gen.__anext__(), timeout=2.0)
+        await gen.aclose()
+        return first, second
+
+    first, second = asyncio.run(_exercise())
+    assert "event: live_thinking" in first and '"text": "0"' in first
+    assert "event: live_thinking" in second and '"active": false' in second

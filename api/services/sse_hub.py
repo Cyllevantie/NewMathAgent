@@ -166,8 +166,16 @@ class SSEHub:
             targets = list(self._subscribers.get(project_id, ()))
             if not targets:
                 return
-            if self.coalesce_interval_s > 0.0 and event_type in self.coalescable_events:
-                key = (project_id, event_type)
+            live_streaming = (
+                event_type == "live_thinking"
+                and isinstance(payload, dict)
+                and isinstance(payload.get("snapshot"), dict)
+                and bool(payload["snapshot"].get("active"))
+                and payload["snapshot"].get("phase") == "stream"
+            )
+            if self.coalesce_interval_s > 0.0 and (event_type in self.coalescable_events or live_streaming):
+                channel = payload.get("channel") if isinstance(payload, dict) else ""
+                key = (project_id, f"{event_type}:{channel}" if event_type == "live_thinking" else event_type)
                 last = self._last_coalesce_ts.get(key)
                 if last is not None and (now - last) < self.coalesce_interval_s:
                     self._coalesced_total += 1
