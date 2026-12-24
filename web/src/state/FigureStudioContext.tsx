@@ -1152,21 +1152,32 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
     [invalidateWorkbenchFigure, studio, bumpFigureHistory],
   );
 
+  // Keep the recovery effect keyed only to the active workspace id; the full Studio context
+  // changes every second while running (and on every log), which previously re-fired this fetch
+  // constantly (observed 56,904 /figures/regenerate/active requests in one 13h run).
+  const finalizeRegenSuccessRef = useRef(finalizeRegenSuccess);
+  finalizeRegenSuccessRef.current = finalizeRegenSuccess;
+  const studioLatestRef = useRef(studio);
+  studioLatestRef.current = studio;
+
   // Auto-recover running background regenerations on page reload or workspace switch
   useEffect(() => {
-    const w = studio.activeWork;
-    if (!w || w.isDemo || !w.id) return;
+    const active = studioLatestRef.current.activeWork;
+    if (!active || active.isDemo || !active.id) return;
+    const workId = active.id;
+    const figures = active.figures;
     let alive = true;
-    fetchActiveRegenerations(w.id)
+    fetchActiveRegenerations(workId)
       .then((jobs) => {
         if (!alive || !jobs.length) return;
         for (const job of jobs) {
-          const rk = `${w.id}:${job.fig_id}`;
+          const rk = `${workId}:${job.fig_id}`;
           if (regeneratingRef.current[rk]) continue;
-          const figObj = w.figures.find((f) => f.id === job.fig_id);
+          const current = studioLatestRef.current.activeWork;
+          const figObj = (current?.id === workId ? current.figures : figures).find((f) => f.id === job.fig_id);
           const label = job.topic || figObj?.title || job.fig_id;
           const entry: RegenJobState = {
-            workId: w.id,
+            workId,
             figId: job.fig_id,
             title: label,
             baseArtistId: job.base_artist_id || "__active__",
@@ -1177,17 +1188,17 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
           };
           regeneratingRef.current = { ...regeneratingRef.current, [rk]: entry };
           setRegeneratingFigs({ ...regeneratingRef.current });
-          void pollFigureRegenerationJob(w.id, job.fig_id, job.job_id, (elapsedSec) => {
+          void pollFigureRegenerationJob(workId, job.fig_id, job.job_id, (elapsedSec) => {
             const cur = regeneratingRef.current[rk];
             if (!cur) return;
             regeneratingRef.current = { ...regeneratingRef.current, [rk]: { ...cur, elapsedSec } };
             setRegeneratingFigs({ ...regeneratingRef.current });
           })
-            .then((res) => finalizeRegenSuccess(w.id, job.fig_id, label, res))
+            .then((res) => finalizeRegenSuccessRef.current(workId, job.fig_id, label, res))
             .catch((err) => {
               const msg = err instanceof Error ? err.message : String(err);
-              studio.showToast(`「${label}」重新生成失败：${msg}`);
-              void studio.refreshBackendWorkspace(w.id).catch(() => {});
+              studioLatestRef.current.showToast(`「${label}」重新生成失败：${msg}`);
+              void studioLatestRef.current.refreshBackendWorkspace(workId).catch(() => {});
             })
             .finally(() => {
               const next = { ...regeneratingRef.current };
@@ -1201,7 +1212,7 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
     return () => {
       alive = false;
     };
-  }, [studio.activeWork?.id, studio.activeWork?.isDemo, finalizeRegenSuccess, studio]);
+  }, [studio.activeWork?.id, studio.activeWork?.isDemo]);
 
   const regenerateWorkFigure = useCallback(
     async (
