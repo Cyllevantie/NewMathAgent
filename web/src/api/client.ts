@@ -1181,12 +1181,13 @@ export async function applySystemUpdate(rebuildWeb = true): Promise<SystemUpdate
 export function subscribeWorkspaceEvents(
   projectId: string,
   onEvent: (eventName: string, data: Record<string, unknown>) => void,
-  options?: { onReconnect?: () => void },
+  options?: { onReconnect?: () => void; onOpen?: () => void; onDisconnected?: () => void },
 ): () => void {
   const es = new EventSource(`/api/workspaces/${encodeURIComponent(projectId)}/events`);
   let openedOnce = false;
   let hadError = false;
   es.onopen = () => {
+    options?.onOpen?.();
     if (openedOnce && hadError) {
       hadError = false;
       options?.onReconnect?.();
@@ -1195,6 +1196,7 @@ export function subscribeWorkspaceEvents(
   };
   es.onerror = () => {
     hadError = true;
+    options?.onDisconnected?.();
   };
 
   const names = [
@@ -1226,6 +1228,7 @@ export function subscribeWorkspaceEvents(
     "u2_review",
     "intervention",
     "telemetry",
+    "live_thinking",
     "log",
   ];
   const listeners: Array<[string, EventListener]> = names.map((name) => {

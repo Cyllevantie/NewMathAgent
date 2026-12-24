@@ -10,7 +10,7 @@ from __future__ import annotations
 import queue
 import threading
 import time
-from typing import Any
+from typing import Any, Callable
 
 MAX_TEXT_CHARS = 24_000
 STALE_AFTER_S = 180.0
@@ -23,6 +23,13 @@ class LiveThinkingStore:
     _lock = threading.RLock()
     _state: dict[str, dict[str, Any]] = {}
     _subscribers: dict[str, set[queue.Queue[dict[str, Any]]]] = {}
+    _publisher: Callable[[str, dict[str, Any]], None] | None = None
+
+    @classmethod
+    def set_publisher(cls, publisher: Callable[[str, dict[str, Any]], None] | None) -> None:
+        """Route snapshots into the app SSE hub so tabs reuse their single workspace stream."""
+        with cls._lock:
+            cls._publisher = publisher
 
     @classmethod
     def key(cls, project_id: str, channel: str) -> str:
@@ -175,7 +182,8 @@ class LiveThinkingStore:
         """Push the latest snapshot to every listener; slow readers keep only the newest states."""
         with cls._lock:
             listeners = list(cls._subscribers.get(key, ()))
-            if not listeners:
+            publisher = cls._publisher
+            if not listeners and publisher is None:
                 return
             snap = cls.snapshot(key)
         for listener in listeners:
@@ -190,6 +198,11 @@ class LiveThinkingStore:
                     listener.put_nowait(snap)
                 except queue.Full:
                     pass
+        if publisher is not None:
+            try:
+                publisher(key, snap)
+            except Exception:
+                pass
 
     @classmethod
     def snapshot(cls, key: str) -> dict[str, Any]:

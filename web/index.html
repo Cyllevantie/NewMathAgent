@@ -4,9 +4,26 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>MathAgent Studio — 数学建模协作台</title>
+    <style>
+      #boot-fallback { display: none; position: fixed; inset: 0; align-items: center; justify-content: center; flex-direction: column; gap: 12px; font-family: system-ui, sans-serif; color: #334155; background: #f8fafc; z-index: 9999; }
+      #root:not(:empty) ~ #boot-fallback { display: none !important; }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="boot-fallback" role="alert">
+      <strong>界面未能完成加载</strong>
+      <span>可能是前端资源更新或本地服务繁忙，请刷新重试。</span>
+      <button type="button" onclick="window.location.reload()">刷新重试</button>
+    </div>
+    <script>
+      window.setTimeout(function () {
+        var root = document.getElementById("root");
+        if (root && root.childElementCount === 0) {
+          document.getElementById("boot-fallback").style.display = "flex";
+        }
+      }, 10000);
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

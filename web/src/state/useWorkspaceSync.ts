@@ -24,6 +24,7 @@ import {
   fetchWorkspaces,
   fetchWorkspaceStatus,
   fetchWorkspaceVersions,
+  type LiveThinkingResponse,
   type WorkspaceVersions,
   subscribeWorkspaceEvents,
 } from "../api/client";
@@ -31,6 +32,7 @@ import { mergeAtlasTemplates } from "../data/atlasCatalog";
 import { STAGES } from "../data/constants";
 import { createSeedWorks } from "../data/seedWorks";
 import { fmtLocalClock, nowHms } from "../lib/format";
+import { publishLiveThinking, setLiveThinkingTransport } from "../lib/liveThinkingBus";
 import type { AtlasTemplate, ConfirmCountdownState, StageId, StageLogEntry, WorkItem } from "../types/studio";
 import { repopConfirmOnWork } from "./workActions";
 
@@ -678,6 +680,15 @@ export function useWorkspaceSync({
           return;
         }
 
+        if (evName === "live_thinking") {
+          const channel = typeof data.channel === "string" ? data.channel : "";
+          const snapshot = data.snapshot;
+          if (channel && snapshot && typeof snapshot === "object") {
+            publishLiveThinking(w.id, channel, snapshot as unknown as LiveThinkingResponse);
+          }
+          return;
+        }
+
         if (
           // Supersede snapshots that started before a stage transition.
           evName === "unit_status" ||
@@ -705,6 +716,12 @@ export function useWorkspaceSync({
         }
       },
       {
+        onOpen: () => {
+          if (!cancelled) setLiveThinkingTransport(w.id, true);
+        },
+        onDisconnected: () => {
+          if (!cancelled) setLiveThinkingTransport(w.id, false);
+        },
         onReconnect: () => {
           if (!cancelled) refreshBackendWorkspace(w.id).catch(() => {});
         },
@@ -800,6 +817,7 @@ export function useWorkspaceSync({
         window.clearTimeout(telemetryRefreshTimerRef.current);
         telemetryRefreshTimerRef.current = null;
       }
+      setLiveThinkingTransport(w.id, false);
       unsub();
     };
   }, [activeBackendWorkId, activeWorkRef, onOperationEventRef, refreshBackendWorkspace, setWorks]);

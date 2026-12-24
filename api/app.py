@@ -32,6 +32,7 @@ from api.services.sse_hub import SSEHub
 from api.services.workflow_hooks import build_default_workflow_hooks
 from core.contracts.app_paths import AppPaths
 from core.contracts.state_io import CorruptStateFileError
+from core.context.live_thinking import LiveThinkingStore
 from core.logging_setup import close_logging_handlers, configure_logging, request_id_var
 from core.runner.zcode_runner import detect_zcode_runtime
 from core.workspace.manager import WorkspaceManager
@@ -202,6 +203,18 @@ def create_app(
     app.state.cors_origins = cors_origins
     app.state.workspace_manager = WorkspaceManager(paths)
     app.state.sse_hub = SSEHub()
+
+    def _publish_live_thinking(key: str, snapshot: dict[str, Any]) -> None:
+        # Reuse the existing per-workspace /events stream instead of opening extra EventSource
+        # connections per stage/chat; browsers cap HTTP/1.1 at 6 connections per origin, and
+        # multiple tabs with dedicated live-thinking streams exhausted the pool and froze the UI.
+        project_id, _, channel = key.rpartition(":")
+        if project_id:
+            app.state.sse_hub.publish(
+                project_id, "live_thinking", {"channel": channel or "primary", "snapshot": snapshot}
+            )
+
+    LiveThinkingStore.set_publisher(_publish_live_thinking)
     default_hooks = build_default_workflow_hooks(paths, app.state.workspace_manager, app.state.sse_hub)
     workflow_service = default_hooks.pop("_service", None)
     shutdown_fn = default_hooks.pop("_shutdown", None)

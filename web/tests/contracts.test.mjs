@@ -9,6 +9,7 @@ let server;
 let adapters;
 let client;
 let workspaceSync;
+let liveThinkingBus;
 
 before(async () => {
   server = await createServer({
@@ -22,6 +23,7 @@ before(async () => {
   adapters = await server.ssrLoadModule("/src/api/adapters.ts");
   client = await server.ssrLoadModule("/src/api/client.ts");
   workspaceSync = await server.ssrLoadModule("/src/state/useWorkspaceSync.ts");
+  liveThinkingBus = await server.ssrLoadModule("/src/lib/liveThinkingBus.ts");
 });
 
 after(async () => {
@@ -728,5 +730,78 @@ describe("2026-12-23 UI regression contracts", () => {
     assert.match(chat, /totalIssueCount > visibleCodes\.length/);
     assert.match(stage, /stage-focus-banner/);
     assert.match(stage, /回到当前阶段/);
+  });
+});
+
+
+describe("live thinking multiplexing & stale-chunk recovery contracts", () => {
+  test("live thinking bus caches snapshots, notifies subscribers, and tracks transport state", () => {
+    liveThinkingBus.resetLiveThinkingBus();
+    const seen = [];
+    let transportEvents = 0;
+    const unsub = liveThinkingBus.subscribeLiveThinking("proj_1", "U5", (s) => seen.push(s));
+    const unsubTransport = liveThinkingBus.subscribeLiveThinkingTransport(() => { transportEvents += 1; });
+    liveThinkingBus.publishLiveThinking("proj_1", "U5", { active: true, phase: "stream", text: "甲", elapsed_s: 1, tool: "" });
+    liveThinkingBus.publishLiveThinking("proj_1", "U5", { active: true, phase: "stream", text: "甲乙", elapsed_s: 2, tool: "" });
+    assert.equal(seen.length, 2);
+    assert.equal(seen[1].text, "甲乙");
+    assert.equal(liveThinkingBus.getLiveThinkingSnapshot("proj_1", "U5").text, "甲乙");
+    assert.equal(liveThinkingBus.isLiveThinkingTransportConnected("proj_1"), false);
+    liveThinkingBus.setLiveThinkingTransport("proj_1", true);
+    assert.equal(liveThinkingBus.isLiveThinkingTransportConnected("proj_1"), true);
+    assert.equal(transportEvents, 1);
+    unsub();
+    unsubTransport();
+    liveThinkingBus.resetLiveThinkingBus();
+  });
+
+  test("workspace SSE reports open/disconnect and delivers multiplexed live_thinking frames", () => {
+    class FakeEventSource {
+      static lastInstance = null;
+      constructor(url) { this.url = url; this.listeners = new Map(); FakeEventSource.lastInstance = this; }
+      addEventListener(name, fn) { this.listeners.set(name, fn); }
+      removeEventListener(name) { this.listeners.delete(name); }
+      emit(name, raw) { const fn = this.listeners.get(name); if (fn) fn({ data: JSON.stringify(raw) }); }
+      close() { this.closed = true; }
+    }
+    const prevES = globalThis.EventSource;
+    globalThis.EventSource = FakeEventSource;
+    try {
+      const received = [];
+      const counters = { open: 0, disconnect: 0, reconnect: 0 };
+      const unsub = client.subscribeWorkspaceEvents("proj_1", (name, data) => received.push({ name, data }), {
+        onOpen: () => { counters.open += 1; },
+        onDisconnected: () => { counters.disconnect += 1; },
+        onReconnect: () => { counters.reconnect += 1; },
+      });
+      const es = FakeEventSource.lastInstance;
+      es.onopen?.();
+      es.emit("live_thinking", {
+        type: "live_thinking",
+        payload: { channel: "U5", snapshot: { active: true, phase: "stream", text: "推理", elapsed_s: 1, tool: "" } },
+      });
+      es.onerror?.();
+      es.onopen?.();
+      unsub();
+      assert.deepEqual(counters, { open: 2, disconnect: 1, reconnect: 1 });
+      assert.equal(received.length, 1);
+      assert.equal(received[0].name, "live_thinking");
+      assert.equal(received[0].data.channel, "U5");
+      assert.equal(received[0].data.snapshot.text, "推理");
+    } finally {
+      globalThis.EventSource = prevES;
+    }
+  });
+
+  test("live-thinking hook does not create dedicated EventSource connections and boot has white-screen fallback", () => {
+    const hook = readFileSync(new URL("../src/hooks/useLiveThinking.ts", import.meta.url), "utf8");
+    const sync = readFileSync(new URL("../src/state/useWorkspaceSync.ts", import.meta.url), "utf8");
+    const main = readFileSync(new URL("../src/main.tsx", import.meta.url), "utf8");
+    const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+    assert.equal(hook.includes("new EventSource"), false);
+    assert.match(sync, /live_thinking/);
+    assert.match(sync, /setLiveThinkingTransport/);
+    assert.match(main, /vite:preloadError/);
+    assert.match(html, /boot-fallback/);
   });
 });
