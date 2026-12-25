@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import shutil
 from pathlib import Path
@@ -9,6 +10,7 @@ from typing import Any, Sequence
 
 from core.figures.color_context import resolve_effective_color_context
 from core.figures.figure_match import (
+    chart_sub_archetype,
     get_chart_by_id,
     get_template_by_id,
     is_standalone_chart_script,
@@ -20,7 +22,104 @@ from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_json, atomic_write_text
 
 _FIGURES_MODULE_DIR = Path(__file__).resolve().parent
-_MAX_EMBEDDED_SCRIPT_CHARS = 12_000
+_MAX_EMBEDDED_SCRIPT_CHARS = 15_000
+
+_PLOT_CALL_MARKERS: tuple[str, ...] = (
+    "subplots(", "add_axes(", "add_gridspec(", "GridSpec(", "inset_axes(",
+    "colorbar(", "pcolormesh(", "contourf(", "contour(", "imshow(",
+    ".plot(", ".scatter(", ".bar(", ".barh(", ".fill_between(", ".violinplot(",
+    ".boxplot(", ".hist(", ".errorbar(", ".quiver(", ".streamplot(", ".plot_surface(",
+    ".add_patch(", ".add_collection(", "savefig(", "save_academic_figure(",
+    "set_xlabel(", "set_ylabel(", "set_title(", ".legend(", ".spines",
+)
+_KEEP_FUNC_PREFIXES: tuple[str, ...] = (
+    "build_figure", "main", "plot_", "_plot_", "draw_", "_draw_",
+    "_configure", "_resolve", "_style", "_setup", "configure", "render_",
+)
+_SYNTH_FUNC_PREFIXES: tuple[str, ...] = (
+    "_synth", "synth", "_gen_", "_generate", "generate_", "_make_data", "_build_data",
+    "_build_heatmap", "_build_top_curve", "_build_curve", "_build_field", "_build_sample",
+    "_build_profile", "_build_series", "_build_segmented", "_simulate", "simulate_",
+    "make_demo", "demo_data", "sample_data",
+)
+
+
+def _extract_recipe_code_for_bundle(code_text: str, max_chars: int = _MAX_EMBEDDED_SCRIPT_CHARS) -> tuple[str, bool]:
+    """Keep imports, palette/style setup, and full plotting/layout code while collapsing bulky demo-data generators."""
+    text = (code_text or "").strip()
+    if len(text) <= max_chars:
+        return text, False
+
+    lines = text.splitlines()
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        head_keep = max(2000, max_chars // 3)
+        tail_keep = max_chars - head_keep - 120
+        compact = (
+            text[:head_keep].rstrip()
+            + "\n\n# ... [中间演示数据代码已省略，保留末尾绘图与版式主函数；完整版见参考文件] ...\n\n"
+            + text[-tail_keep:].lstrip()
+        )
+        return compact, True
+
+    # Identify top-level functions to collapse (demo-data generators with no plotting calls)
+    collapse_ranges: list[tuple[int, int, str, int]] = []
+    for node in tree.body:
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        start = getattr(node, "lineno", 0)
+        end = getattr(node, "end_lineno", 0)
+        if not start or not end or (end - start + 1) <= 18:
+            continue
+        fn_name = node.name
+        fn_low = fn_name.lower()
+        body_src = "\n".join(lines[start - 1 : end])
+        has_plot_calls = any(m in body_src for m in _PLOT_CALL_MARKERS)
+        is_keep_name = any(fn_low.startswith(p) for p in _KEEP_FUNC_PREFIXES)
+        is_synth_name = any(fn_low.startswith(p) for p in _SYNTH_FUNC_PREFIXES)
+        if (is_synth_name and not has_plot_calls) or (not is_keep_name and not has_plot_calls and (end - start + 1) >= 24):
+            # Keep the def signature (+ optional docstring line) and replace body with concise stub
+            sig_end = start
+            for ln_i in range(start, min(end, start + 6)):
+                if lines[ln_i - 1].rstrip().endswith(":"):
+                    sig_end = ln_i
+                    break
+            omitted = max(1, end - sig_end)
+            collapse_ranges.append((sig_end + 1, end, fn_name, omitted))
+
+    if collapse_ranges:
+        out_lines: list[str] = []
+        idx = 1
+        n_lines = len(lines)
+        for c_start, c_end, fn_name, omitted in sorted(collapse_ranges):
+            while idx < c_start and idx <= n_lines:
+                out_lines.append(lines[idx - 1])
+                idx += 1
+            out_lines.append(
+                f"    # [模板演示数据合成 `{fn_name}` 已省略 {omitted} 行 — 编写论文脚本时请改为读取 results/ 或 DATA_FREEZE.json 冻结真值]"
+            )
+            out_lines.append("    raise NotImplementedError('请替换为冻结数据加载')")
+            idx = c_end + 1
+        while idx <= n_lines:
+            out_lines.append(lines[idx - 1])
+            idx += 1
+        compacted = "\n".join(out_lines)
+    else:
+        compacted = text
+
+    if len(compacted) <= max_chars:
+        return compacted, True
+
+    # Still longer than budget (e.g. giant 8-panel script): preserve top style header + tail build_figure/main layout
+    head_keep = min(3200, max_chars // 4)
+    tail_keep = max_chars - head_keep - 140
+    sliced = (
+        compacted[:head_keep].rstrip()
+        + "\n\n# ... [部分辅助函数省略，保留核心绘图/布局主函数；完整源码请读取上方 work 内参考文件] ...\n\n"
+        + compacted[-tail_keep:].lstrip()
+    )
+    return sliced, True
 
 
 def figure_plan_path(ws: WorkspacePaths) -> Path:
@@ -244,11 +343,8 @@ def stage_plan_template_references(
             embedded_any = True
         fid = str(fig.get("fig_id") or "")
         claim = str(fig.get("claim") or fig.get("title") or "")
-        code_text = str(info.get("code") or "").strip()
-        truncated_note = ""
-        if len(code_text) > _MAX_EMBEDDED_SCRIPT_CHARS:
-            code_text = code_text[:_MAX_EMBEDDED_SCRIPT_CHARS] + "\n# ... (完整代码请直接读取下方 work 内参考文件)"
-            truncated_note = "（已截断，完整版见参考文件）"
+        code_text, was_compacted = _extract_recipe_code_for_bundle(str(info.get("code") or ""))
+        truncated_note = "（已折叠演示数据函数并完整保留版式/绘图主逻辑；完整版见参考文件）" if was_compacted else ""
         standalone_note = (
             ""
             if info.get("standalone_matplotlib", True)
@@ -390,8 +486,17 @@ def plan_and_prefetch_figures(
     )
 
     used_chart_ids: set[str] = set()
+    used_second_chart_ids: set[str] = set()
+    used_sub_archetypes: dict[str, int] = {}
+    last_sub_archetype: str = ""
     family_counts: dict[str, int] = {}
     seen_flow = False
+    single_use_subs = frozenset({
+        "heatmap_line_curve", "contour_phase_field", "surface3d", "polar_field",
+        "corr_heatmap", "heatmap", "spatial_map", "tornado_sensitivity",
+        "convergence_curve", "radar_polar", "sankey", "chord", "volcano",
+        "manhattan", "dumbbell", "gantt", "route_map",
+    })
     enriched: list[dict[str, Any]] = []
     for idx, raw in enumerate(items):
         if not isinstance(raw, dict):
@@ -447,21 +552,37 @@ def plan_and_prefetch_figures(
                 entry["matched_chart_name"] = chosen_m.get("name")
                 entry["matched_chart_family"] = str(chosen_m.get("family") or "物理机理")
                 entry["matched_chart_scope"] = chosen_m.get("scope") or "locked"
-            entry["execution_policy"] = "mechanism_multi_engine_scored"
-            entry["eligible_engines"] = ["python", "tikz", "ai_image"]
+            entry["execution_policy"] = "mechanism_dual_vector_scored"
+            entry["eligible_engines"] = ["python", "tikz"]
             entry["recommended_charts"] = [
                 {"id": c.get("id"), "name": c.get("name"), "family": c.get("family"), "scope": c.get("scope"), "score": c.get("score")}
                 for c in mech_matches[:4]
             ]
         else:
             req_family = str(raw.get("family") or "").strip()
-            cat_matches = rank_chart_catalog(family=req_family, keywords=keywords, top_k=12)
+            cat_matches = rank_chart_catalog(family=req_family, keywords=keywords, top_k=24)
             rec_matches = rank_recipes(category=section, keywords=keywords, top_k=2)
             explicit_chart_id = str(raw.get("matched_chart_id") or raw.get("chart_id") or "").strip()
             chosen_primary = get_chart_by_id(explicit_chart_id) if explicit_chart_id else None
+            if chosen_primary is not None:
+                exp_cid = str(chosen_primary.get("id") or "")
+                exp_sub = chart_sub_archetype(chosen_primary)
+                exp_cap = 1 if exp_sub in single_use_subs else 2
+                if exp_cid in used_chart_ids or (exp_sub and (used_sub_archetypes.get(exp_sub, 0) >= exp_cap or exp_sub == last_sub_archetype)):
+                    chosen_primary = None
             if chosen_primary is None and cat_matches:
                 unused = [c for c in cat_matches if c.get("id") not in used_chart_ids]
                 pool = unused or cat_matches
+                sub_fresh = [
+                    c
+                    for c in pool
+                    if (
+                        used_sub_archetypes.get(chart_sub_archetype(c), 0) < (1 if chart_sub_archetype(c) in single_use_subs else 2)
+                        and chart_sub_archetype(c) != last_sub_archetype
+                    )
+                ]
+                if sub_fresh:
+                    pool = sub_fresh
                 top_score = float(pool[0].get("score") or 0.0)
                 total_data = max(1, len(items) - 1)
                 saturated = set()
@@ -479,27 +600,52 @@ def plan_and_prefetch_figures(
                     chosen_primary = diverse[0] if diverse else pool[0]
                 else:
                     chosen_primary = pool[0]
+            primary_sub = ""
             if chosen_primary:
                 cid = str(chosen_primary.get("id") or "")
                 cfam = str(chosen_primary.get("family") or "")
+                primary_sub = chart_sub_archetype(chosen_primary)
                 used_chart_ids.add(cid)
+                if primary_sub:
+                    used_sub_archetypes[primary_sub] = used_sub_archetypes.get(primary_sub, 0) + 1
+                    last_sub_archetype = primary_sub
                 if cfam:
                     family_counts[cfam] = family_counts.get(cfam, 0) + 1
                 entry["matched_chart_id"] = cid
                 entry["matched_chart_name"] = chosen_primary.get("name")
                 entry["matched_chart_family"] = cfam
                 entry["matched_chart_scope"] = chosen_primary.get("scope")
-            chosen_alt = next(
-                (
-                    c
-                    for c in cat_matches
-                    if c.get("id") != (chosen_primary or {}).get("id")
-                    and c.get("family") != (chosen_primary or {}).get("family")
-                ),
-                next((c for c in cat_matches if c.get("id") != (chosen_primary or {}).get("id")), None),
+                entry["matched_sub_archetype"] = primary_sub
+            primary_id = str((chosen_primary or {}).get("id") or "")
+            primary_fam = str((chosen_primary or {}).get("family") or "")
+            chosen_alt = (
+                next(
+                    (
+                        c
+                        for c in cat_matches
+                        if str(c.get("id") or "") not in used_chart_ids
+                        and str(c.get("id") or "") not in used_second_chart_ids
+                        and c.get("family") != primary_fam
+                        and chart_sub_archetype(c) != primary_sub
+                    ),
+                    None,
+                )
+                or next(
+                    (
+                        c
+                        for c in cat_matches
+                        if str(c.get("id") or "") != primary_id
+                        and str(c.get("id") or "") not in used_second_chart_ids
+                        and chart_sub_archetype(c) != primary_sub
+                    ),
+                    None,
+                )
+                or next((c for c in cat_matches if str(c.get("id") or "") != primary_id), None)
             )
             if chosen_alt:
-                entry["second_chart_id"] = chosen_alt.get("id")
+                alt_id = str(chosen_alt.get("id") or "")
+                used_second_chart_ids.add(alt_id)
+                entry["second_chart_id"] = alt_id
             entry["execution_policy"] = "frozen_data_python"
             entry["studio_policy"] = "experiment_single_with_polish"
             entry["recommended_charts"] = [

@@ -376,6 +376,106 @@ _PHYSICAL_MECHANISM_QUERY_HINTS: tuple[str, ...] = (
 )
 
 
+# Geographic map guard: prevent world/regional choropleth maps (`spatial_map*`, 全球/南美/流域/海表)
+# from hijacking non-geographic PDE/modeling queries unless the query asks for geography/maps.
+_GEO_MAP_TEMPLATE_MARKERS: tuple[str, ...] = (
+    "spatial_map", "全球", "南美", "北美", "欧洲", "非洲", "亚洲", "流域", "海表", "保护区",
+    "大洲", "世界地图", "世界", "纬向", "纬度", "气候带", "海洋", "国别", "choropleth",
+)
+_GEO_MAP_QUERY_HINTS: tuple[str, ...] = (
+    "地图", "地理", "全球", "区域分布", "经纬度", "流域", "省", "城市", "国家", "气候",
+    "海表", "海洋", "生态", "保护区", "坐标", "网点", "路径", "配送区", "map", "geo", "global", "region", "country",
+)
+
+
+def chart_sub_archetype(ch: dict[str, Any] | str) -> str:
+    """Return canonical visual sub-archetype bucket so visually sibling templates never repeat in one paper."""
+    cid = str(ch.get("id") if isinstance(ch, dict) else ch or "").strip().lower()
+    if not cid or cid in ("custom", "bespoke", "none"):
+        return ""
+    m = re.match(r"^sci_\d+_(.+)$", cid)
+    slug = m.group(1) if m else re.sub(r"^rc_\d+_", "", cid)
+    if "spatial_map" in slug:
+        return "spatial_map"
+    if (
+        "surface3d" in slug
+        or "field3d" in slug
+        or "pareto_front" in slug
+        or "layer_map" in slug
+        or slug in ("quadric_surface", "waterfall3d")
+    ):
+        return "surface3d"
+    if "polar_field" in slug:
+        return "polar_field"
+    if "heatmap_line_curve" in slug or "heatmap_timeseries" in slug or "heatmap_trajectory" in slug:
+        return "heatmap_line_curve"
+    if "phase_diagram" in slug or "contour" in slug or slug in ("field_front", "field_moving", "field_zoom", "kde_contour"):
+        return "contour_phase_field"
+    if "corr" in slug or "dendrogram" in slug:
+        return "corr_heatmap"
+    if "heatmap" in slug:
+        return "heatmap"
+    if "tornado" in slug or slug in ("sensitivity", "sensitivity_tornado"):
+        return "tornado_sensitivity"
+    if "convergence" in slug or "training" in slug:
+        return "convergence_curve"
+    if "timeseries" in slug or "decay_curve" in slug:
+        return "timeseries"
+    if "trajectory" in slug:
+        return "trajectory"
+    if "line_curve" in slug or slug in ("line", "profiles", "annotated_line", "sensitivity_facets", "dose_response"):
+        return "line_curve"
+    if "raincloud" in slug or "violin" in slug:
+        return "violin_raincloud"
+    if "boxplot" in slug:
+        return "boxplot"
+    if "ridge" in slug:
+        return "ridge_density"
+    if "density" in slug:
+        return "density"
+    if "forest" in slug or "dot_interval" in slug or "dot_grid" in slug:
+        return "forest_dot_interval"
+    if "dot_matrix" in slug:
+        return "dot_matrix"
+    if "scatter_fit" in slug or "scatter" in slug:
+        return "scatter_fit"
+    if "waterfall" in slug:
+        return "waterfall"
+    if "stacked_bar" in slug or "stacked_composition" in slug:
+        return "stacked_bar"
+    if "bar_line" in slug or "dual_axis" in slug:
+        return "bar_line_dual"
+    if "bar" in slug or slug in ("compare", "ablation", "faceted_bars"):
+        return "bar_compare"
+    if "sankey" in slug:
+        return "sankey"
+    if "chord" in slug:
+        return "chord"
+    if "radar" in slug or "polar_rose" in slug:
+        return "radar_polar"
+    if "network" in slug:
+        return "network"
+    if "volcano" in slug:
+        return "volcano"
+    if "manhattan" in slug:
+        return "manhattan"
+    if "dumbbell" in slug:
+        return "dumbbell"
+    if "gantt" in slug:
+        return "gantt"
+    if "route" in slug:
+        return "route_map"
+    return slug
+
+
+def _geo_map_mismatch_penalty(cid_low: str, cname_low: str, query_low: str) -> float:
+    """Penalize geographic world/regional map charts when the query is non-geographic."""
+    hay = f"{cid_low} {cname_low}"
+    if any(m in hay for m in _GEO_MAP_TEMPLATE_MARKERS) and not any(h in query_low for h in _GEO_MAP_QUERY_HINTS):
+        return 6.0
+    return 0.0
+
+
 def _niche_domain_penalty(candidate_title_low: str, query_low: str, *, penalty: float) -> float:
     """Penalize narrow specialty templates when their specialty marker is absent from the query."""
     for marker in _NICHE_DOMAIN_MARKERS:
@@ -494,7 +594,22 @@ def rank_chart_catalog(
             ):
                 score += 0.55
 
-        score -= _niche_domain_penalty(f"{cname} {cen}", raw_query, penalty=2.0)
+        niche_pen = _niche_domain_penalty(f"{cname} {cen}", raw_query, penalty=2.0)
+        geo_pen = _geo_map_mismatch_penalty(cid.lower(), cname, raw_query)
+        score -= niche_pen
+        score -= geo_pen
+
+        # Calibrated top-journal 1:1 scientific template boost: elevate matched multi-panel sci_* charts
+        # without overriding specialized exact legacy templates (e.g. tornado / route / convergence).
+        if (
+            str(ch.get("source_group") or "") == "sci_topjournal_1to1"
+            and semantic_hits >= 2
+            and niche_pen == 0.0
+            and geo_pen == 0.0
+        ):
+            is_rich = int(ch.get("panel_count") or 1) >= 2 or bool(ch.get("has_inset")) or bool(ch.get("has_3d"))
+            score += 4.2 if is_rich else 3.2
+
         # Prevent pure physical-object schematics from hijacking generic data queries containing words like "结构"
         # unless the query explicitly asks for physical/PDE/geometry/mechanism diagrams.
         if (
@@ -602,6 +717,14 @@ def rank_templates(
         niche_pen = _niche_domain_penalty(f"{tpl_title_low} {tpl_kws_joined}", full_query_low, penalty=3.5)
         if niche_pen > 0.0:
             score -= niche_pen
+
+        # 3.5) Calibrated top-journal 1:1 flowchart boost when genuinely semantically matched
+        if (
+            str(tpl.get("source_group") or "") == "sci_topjournal_1to1"
+            and semantic_hits >= 2
+            and niche_pen == 0.0
+        ):
+            score += 1.8 if semantic_hits >= 3 else 1.4
 
         # 4) Gate section bonus on genuine semantic overlap so blind section matching never hijacks ranking
         if sec_low and _sections_match(sec_low, tpl_sec):

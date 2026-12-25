@@ -40,9 +40,10 @@ DEFAULT_ARTIST_ROLES: tuple[ArtistRoleSpec, ...] = (
         title="数学耦合与严谨结构",
         emphasis="mathematical_coupling",
         guidance=(
-            "CRAFT LENS: Foreground logical and variable coupling as a clean node-and-arrow flowchart. Connect compact "
-            "method-summary boxes with labeled dependency and feedback arrows, keeping at most 1-2 ultra-short core "
-            "anchor equations/objectives (NEVER an equation wall), paired with subtle compact mini-visuals."
+            "CRAFT LENS: Foreground logical and variable coupling as a refined, publication-grade node-and-arrow flowchart "
+            "(NEVER bare/ugly PPT boxes!). Connect polished lightweight summary boxes with smooth labeled dependency and "
+            "feedback arrows, pairing boxes with crisp inline <svg> micro-schematics, mini curves/matrices, and clean icons "
+            "while keeping at most 1-2 ultra-short core anchor equations/objectives (NEVER an equation wall)."
         ),
     ),
     ArtistRoleSpec(
@@ -298,7 +299,8 @@ def main() -> int:
         doc[0].get_pixmap(dpi=220).save(str(png_path))
 
     geom = check_pdf_geometry(pdf_path, expected_width_mm=width_mm)
-    ast_issues = scan_script_for_hardcoded_arrays(script_path)
+    is_mech = str(cfg.get("kind") or "").strip().lower() == "mechanism"
+    ast_issues = [] if is_mech else scan_script_for_hardcoded_arrays(script_path)
     png_errs, png_warns = inspect_png(
         png_path,
         settings={"quality": {"minimum_width_px": 360, "minimum_height_px": 160, "maximum_dark_border_ratio": 0.35}},
@@ -373,9 +375,11 @@ def _format_house_style_block(house_style: dict[str, Any] | None) -> str:
         f"- House Style: **{house_style.get('name') or house_style.get('id')}** (`{house_style.get('id')}`)\n"
         f"- Visual identity: {house_style.get('summary') or ''}\n"
         f"{rules_txt}\n"
-        "- CRITICAL ANTI-BENTO DISCIPLINE: Do NOT default to heavy SaaS dashboard cards, dark navy header/footer banners, "
-        "numbered icon-tile chrome, or 3-level nested boxes. Clean, lightweight hairline/soft-tinted **flowchart summary boxes** "
-        "connected by crisp labeled arrows ARE encouraged so the step-by-step workflow reads unmistakably like a real flowchart.\n\n"
+        "- CRITICAL ANTI-BENTO & ANTI-UGLY-PPT DISCIPLINE: Do NOT default to heavy SaaS dashboard cards, dark navy header/footer banners, "
+        "or 3-level nested boxes — AND equally do NOT draw crude, bare, flat rectangular PPT/Visio boxes! Build crisp, refined, "
+        "editorial-grade **flowchart summary boxes** (hairline/soft-tinted frames, subtle left-accent bars or dashed stage backdrops, "
+        "embedded inline `<svg>` micro-illustrations/mini-charts/icons) connected by smooth labeled arrows so the diagram reads "
+        "both unmistakably as a flowchart AND unmistakably as a Nature/Science publication graphic.\n\n"
     )
 
 
@@ -570,19 +574,22 @@ def build_first_figure_prompt(
         "with italic serif math/headers (`'Roboto Serif', 'Times New Roman', serif`). Avoid plain Arial/Helvetica.\n\n"
         "## Scientific Color System (Live Palette & Colormap Linkage)\n"
         f"{_format_color_block(color_ctx)}\n"
-        "## Publication Craft Standards (True Flowchart Anatomy & Formula Restraint)\n"
-        "1. **Clear Summary-Box Nodes & Labeled Flow Arrows (MUST Look Like a Real Flowchart!)**: Build the figure primarily "
-        "from crisp, compact, lightweight **summary boxes/nodes** linked by unmistakable directional arrows (and dashed feedback "
-        "loops where relevant) across **3–5 clean stages/zones** with >= 25% airy white breathing room. Each node box holds ONE "
-        "concise method/step summary (short bold heading of 4–10 Chinese chars or 2–5 English words + at most 1 brief summary line). "
-        "Place short transition notes, passed variables, or branch conditions directly beside/above connecting arrows. You may pair "
-        "nodes with clean, restrained inline `<svg>` icons or compact micro-illustrations to boost intuition — NEVER cram 12–16 dense "
-        "PPT text cards onto one canvas.\n"
-        "2. **STRICT FORMULA RESTRAINT (NO Formula Walls!)**: A flowchart is a **visual workflow roadmap**, NOT an equation cheat-sheet! "
-        "Equations are permitted **sparingly** — cap the ENTIRE flowchart at **at most 1–3 short anchor formulas** (e.g., one objective "
-        "`min J` or 1–2 decisive governing relations), and NEVER put more than 1 compact single-line formula inside any box. Summarize "
-        "all other equations, PDE/ODE systems, boundary conditions, and constraint lists into concise natural-language method phrases "
-        "or compact symbol tags (e.g. '建立耦合动力学模型', '迭代求解 $T(r,t)$') — never dump multi-line derivations into boxes!\n"
+        "## Publication Craft Standards (Refined Box-Arrow Flowchart + Preserved Fine Visual Details)\n"
+        "1. **Polished Summary-Box Nodes & Labeled Flow Arrows (Real Flowchart, ZERO Ugly Bare PPT Boxes!)**: Build the figure "
+        "primarily from refined, lightweight **summary boxes/nodes** linked by smooth orthogonal/elbow directional arrows (and "
+        "dashed feedback loops where relevant) across **3–5 clean, softly grouped stages/zones** with >= 25% airy white breathing "
+        "room. Each node box holds ONE concise method/step summary (short bold heading of 4–10 Chinese chars or 2–5 English words "
+        "+ at most 1 brief summary line), styled with refined publication craft (crisp hairline borders `var(--cN-tint)`, subtle "
+        "left-accent bars or soft dashed zone backdrops `var(--cN-soft)`, clean white-halo pills for arrow transition labels/conditions/"
+        "passed variables). **PRESERVE RICH VISUAL DETAILS**: NEVER produce bland plain-text rectangular PPT boxes! Pair key stages "
+        "and summary boxes with **bespoke inline `<svg>` micro-illustrations** — miniature physical/domain schematics, mini trend "
+        "curves/heat-strips/matrices, crisp vector icons, and numbered stage markers — so every node looks publication-crafted.\n"
+        "2. **STRICT FORMULA RESTRAINT (Trim ONLY Equation Walls, Keep Fine Visual Craft!)**: A flowchart is a **visual workflow "
+        "roadmap**, NOT an equation cheat-sheet! Equations are permitted **sparingly** — cap the ENTIRE flowchart at **at most 1–3 "
+        "short anchor formulas** (e.g., one objective `min J` or 1–2 decisive governing relations), and NEVER put more than 1 compact "
+        "single-line formula inside any box. Summarize all other equations, PDE/ODE systems, boundary conditions, and constraint lists "
+        "into concise natural-language method phrases or compact symbol tags (e.g. '建立耦合动力学模型', '迭代求解 $T(r,t)$') — trim "
+        "dense formula walls ONLY, while keeping ALL rich visual schematics, micro-charts, stage layering, and arrow annotations!\n"
         "3. **Domain-Specific & Properly Typeset**: Never output hollow generic shells like '数据预处理 -> 建立模型 -> 结果分析'; name "
         "THIS paper's actual methods, stages, inputs, outputs, and decision criteria. Where the 1–3 core formulas or symbol tags appear, "
         "use proper italic variables, `<sub>`/`<sup>`, CSS fractions, or KaTeX `$...$` (zero raw LaTeX `\\textbf`/`\\mathrm` or ASCII `x_ij^k`).\n"
@@ -1034,14 +1041,14 @@ def build_regenerate_diagram_prompt(
         f"{user_block}"
         f"{style_block}"
         f"{topo_block}"
-        "## Core Regeneration Mandate (Skin-Decoupled Redesign & Flowchart Clarity)\n"
+        "## Core Regeneration Mandate (Skin-Decoupled Redesign, Flowchart Clarity & Preserved Fine Visual Details)\n"
         f"- **Anchor Scientific Content & Prune Formula Bloat**: Preserve 100% of the key workflow stages, methods, and verified findings from `current_before.png`{anchor_src} "
-        "plus `paper/context.md`, while **actively condensing excessive equation blocks into concise summary boxes + labeled flow arrows** "
+        "plus `paper/context.md`, while **actively condensing excessive equation blocks into refined summary boxes + labeled flow arrows** "
         "(cap the whole flowchart at **at most 1–3 short anchor formulas**; summarize remaining equations into crisp method phrases and compact symbol tags so it reads immediately as a clean flowchart, not a formula sheet!).\n"
-        "- **STRICT SKIN DECOUPLING (NEVER Copy Old Bento Card CSS)**: Write `picture.html` from a CLEAN SLATE obeying the "
-        "assigned Paper House Style above! Do NOT replicate legacy heavy `.card` dashboard chrome, dark header/footer banners, numbered square pills, "
-        "or cramped box-in-box nesting from `current_before.png`. Use crisp lightweight summary boxes, clear directional arrows with transition labels, "
-        "optional clean `<svg>` icons/micro-schematics, and generous breathing room so the upgrade is unmistakable at a glance.\n"
+        "- **STRICT SKIN DECOUPLING WITHOUT LOSING VISUAL CRAFT (NO Heavy Bento Cards AND NO Ugly Bare PPT Boxes!)**: Write `picture.html` from a CLEAN SLATE obeying the "
+        "assigned Paper House Style above! Shed heavy dark-header SaaS dashboard cards and cramped box-in-box nesting, while **explicitly preserving and elevating rich publication-grade visual details**: "
+        "refined lightweight summary boxes (crisp hairline borders, subtle left-accent bars or soft-tinted dashed stage zones), smooth labeled directional arrows with white-halo pills, "
+        "and bespoke inline `<svg>` micro-illustrations, mini charts/curves/matrices, and clean domain icons so the result looks like a true top-journal graphic rather than a plain PPT diagram.\n"
         f"- **Exact Print Footprint Lock**: Keep exact width `{width_mm:.1f}mm` ({width_pt:.1f}pt = {css_w} CSS px) and target height `{eff_h_mm:.1f}mm` (~{css_h} CSS px, stay within ±4mm of `{eff_h_mm:.1f}mm`) "
         "so switching versions NEVER shifts the paper's LaTeX pagination.\n\n"
         f"## Artist Craft Lens\n"
@@ -1129,6 +1136,87 @@ if __name__ == "__main__":
 '''
 
 
+def build_mechanism_python_prompt(
+    *,
+    topic: str,
+    section: str,
+    caption: str,
+    context_text: str,
+    width_mm: float,
+    color_ctx: EffectiveColorContext,
+    has_chart_template_ref: bool = False,
+    matched_chart_recipe: dict[str, Any] | None = None,
+    supports_vision: bool = True,
+    repair_feedback: str = "",
+) -> str:
+    """Build a dedicated publication-grade Matplotlib physical/geometric mechanism schematic prompt."""
+    width_pt = width_mm * _PT_PER_MM
+    w_in = round(max(4.5, width_mm / 25.4), 2)
+    h_in = round(w_in * 0.54, 2)
+    repair_block = f"\n## Errors to Fix Strictly\n{repair_feedback}\n" if repair_feedback else ""
+    inspect_step = (
+        "5. Open `picture.png` with Read and inspect EVERY geometric contour, arrow direction, leader line, and label for zero collisions or sign mismatches.\n"
+        if supports_vision
+        else "5. Check `printplot.py` output carefully for font size >= 8.2pt and zero `line_through_text` / `text_overlap` / `text_crowding` errors.\n"
+    )
+    ref_block = ""
+    if matched_chart_recipe:
+        ref_line = (
+            "- **STAGED GEOMETRIC TEMPLATE (`chart_template_ref.py`)**: FIRST read `chart_template_ref.py` in your current directory! "
+            "Use its proven multi-panel physical cutaway / cross-section / control-volume layout as your foundation, and enrich it "
+            "with THIS paper's exact physical geometry, boundary conditions, coordinate labels, and dual-direction flux/force arrows.\n"
+            if has_chart_template_ref
+            else "- Build a rich multi-panel publication-grade vector physical schematic matching this engineering archetype.\n"
+        )
+        ref_block = (
+            "\n## Matched Physical Mechanism Template\n"
+            f"- Template: `{matched_chart_recipe.get('id')}` — {matched_chart_recipe.get('name') or ''}\n"
+            f"{ref_line}"
+        )
+
+    return (
+        "You are a mathematical physics illustrator drawing ONE publication-grade vector physical/geometric mechanism "
+        "schematic in standalone Matplotlib (`plot.py`, Nature / ASME / SIAM caliber).\n\n"
+        "## Visual Excellence Standards (Rich Multi-Layer Physical Geometry, ZERO Formula-Wall Boxes!)\n"
+        "1. **Two-Panel Complementary Physical Composition (85%+ Canvas Dedicated to Geometry!)**:\n"
+        "   - Prefer a clean 2-panel composition — e.g. **(a) Macroscopic 3D/Longitudinal Geometry** (axial cutaway, dimensions "
+        "`L`, `R_0`, symmetry axis, external flow/forcing arrows, optional small end-view cross-section) paired with **(b) Zoomed "
+        "Cross-Section / Annular Control Volume / Local Discretization** (concentric layers/shells, radial coordinate `r`, node "
+        "interfaces `r_{i-1/2}, r_{i+1/2}`, multi-arrow radial inward heat/driving flux AND outward mass/moisture flux in two "
+        "contrasting vivid colors from `get_palette('auto')`).\n"
+        "   - Leave pure `#FFFFFF` background, NO outer figure title/number ('图 X'/'Fig. X'), NO `fig.suptitle()`, and NO heavy outer frame.\n"
+        "2. **STRICTLY FORBID Bulky Bottom Equation Boxes (`formula walls`)**:\n"
+        "   - NEVER put a large multi-row bordered equation box at the bottom eating 25–35% of the figure!\n"
+        "   - Instead, place short governing/boundary expressions directly beside their physical arrows or boundaries (e.g., "
+        "`$h(T_\\infty - T_s)$`, `$h_m(C_s - C_\\infty)$`, `$-k\\partial T/\\partial r$`, `$-D\\partial C/\\partial r$`), a concise "
+        "1-line symmetry note under the cross-section (`中心对称: $\\partial T/\\partial r = \\partial C/\\partial r = 0$`), and a crisp "
+        "single-row bottom legend key for the arrow types.\n"
+        "3. **Strict Sign & Direction Consistency**:\n"
+        "   - Coordinate positive direction (`r`, `\\xi`, `z`), inward vs outward heat/mass/force arrows, and boundary formulas MUST "
+        "match the exact sign conventions in `paper/context.md` (`MODEL_DESIGN.md` / `DERIVATION_LEDGER.md`)!\n"
+        "4. **Zero Line-Through-Text & Crisp Typography**:\n"
+        "   - Use `core.figures.plot_utils` (`get_palette('auto')`, `save_academic_figure`), clean sans/serif CJK fonts >= 8.5pt, "
+        "and give EVERY label near lines/circles a clean white halo `bbox=dict(facecolor='white', alpha=0.90, edgecolor='none', pad=1.2)`.\n"
+        "   - Push callouts into clean margin lanes with crisp leader arrows (`FancyArrowPatch` / `annotate`); `printplot.py` HARD-FAILS "
+        "on `line_through_text`, `text_overlap`, and `text_crowding`!\n"
+        f"5. **Exact Print Width**: `figsize=({w_in}, {h_in})` inches (`{width_mm:.1f}mm`, `{width_pt:.1f}pt`), saving vector PDF to "
+        "`os.environ.get('NMA_FIG_OUT_PDF', 'picture.pdf')` via `save_academic_figure(fig, out_pdf, placed_width_mm=...)`.\n"
+        f"{ref_block}\n"
+        f"## Active Vivid Color System\n{_format_color_block(color_ctx)}\n"
+        "## Execution Workflow\n"
+        "Work strictly inside your current directory.\n"
+        "1. Read `paper/context.md` (and `chart_template_ref.py` if present) to lock exact dimensions, symbols, boundary signs, and layers.\n"
+        "2. Write concise `plan.md` (panel geometry & label lane coordinates) and `caption.tex` (concise noun phrase, no '图 X').\n"
+        "3. Write standalone Matplotlib script to `plot.py` (literal geometric coordinates for circles/arrows are expected here).\n"
+        "4. Run `python printplot.py plot.py` via Bash.\n"
+        f"{inspect_step}"
+        "6. Iterate until `STATUS: PASS` with zero collisions, rich multi-layer physical geometry, and vivid color hierarchy. Reply in <= 4 lines.\n\n"
+        f"## Target Mechanism Figure\n- Topic: {topic}\n- Section: {section}\n- Caption intent: {caption}\n\n"
+        f"Paper context excerpt:\n{context_text[:3000]}\n"
+        f"{repair_block}"
+    )
+
+
 def build_mechanism_tikz_prompt(
     *,
     topic: str,
@@ -1140,7 +1228,7 @@ def build_mechanism_tikz_prompt(
     supports_vision: bool = True,
     repair_feedback: str = "",
 ) -> str:
-    """Build a publication-grade XeLaTeX/TikZ prompt fusing crisp vector geometry/math with clean Python-grade labels & vivid colors."""
+    """Build a publication-grade XeLaTeX/TikZ prompt fusing rich multi-layer geometry & TeX math with vivid colors (no formula wall)."""
     repair_block = f"\n## Errors to Fix Strictly\n{repair_feedback}\n" if repair_feedback else ""
     inspect_step = (
         "5. Open `picture.png` with Read and inspect EVERY arrow, circle, leader line, and label pair for zero collisions.\n"
@@ -1149,11 +1237,11 @@ def build_mechanism_tikz_prompt(
     )
     return (
         "You are a mathematical physics illustrator drawing ONE crisp, publication-grade XeLaTeX/TikZ vector mechanism "
-        "schematic (Nature / SIAM / ASME caliber) that combines razor-sharp TikZ geometry & TeX math with clean, "
+        "schematic (Nature / SIAM / ASME caliber) that combines rich multi-layer physical geometry & exact TeX math with clean, "
         "modern sans/Hei editorial labeling and vivid academic colors.\n\n"
         "## Auto-Injected Vivid Palette Colors & Clean Styles (Predefined by `printtikz.py`)\n"
         "- Vivid accent strokes & focal highlights: `c1` (primary geometry/structure), `c2` (thermal/flux/force accent), "
-        "`c3` (mass/moisture/secondary field accent), `c4`, `c5`, `c6` — USE `c1`/`c2`/`c3` directly for colored labels; "
+        "`c3` (mass/moisture/secondary field accent), `c4`, `c5`, `c6` — USE `c1`/`c2`/`c3` directly for colored labels & flux arrows; "
         "NEVER muddy warm accents into dull brown!\n"
         "- Soft fills & regions: `c1soft`, `c2soft`, `c3soft`, `c1tint`, `c2tint`, `panelbg` (#F8FAFC)\n"
         "- Neutral typography & structure: `ink` (#1E293B primary text), `muted` (#475569 parameter notes), `wire` (#64748B leader lines)\n"
@@ -1161,30 +1249,35 @@ def build_mechanism_tikz_prompt(
         "  * `panelt`: bold clean sans/Hei panel header `(a) ...`, `(b) ...` (placed in top header strip, never touching geometry)\n"
         "  * `lbl` / `lblc`: clean `\\sffamily\\footnotesize` callout label WITH built-in white halo (`fill=white, fill opacity=0.90`) so lines never slice text\n"
         "  * `subnote`: clean `\\sffamily\\scriptsize` muted secondary parameter note (e.g. `$h = 25\\,\\mathrm{W/(m^2\\cdot K)}$`)\n"
-        "  * `eqbox`: crisp bottom summary/governing equation strip (`draw=c1!35, fill=panelbg, rounded corners=3pt`)\n"
         "  * `leader`: thin dot-ended pointer line (`draw=wire, line width=0.65pt, -{Circle[...]}`)\n\n"
-        "## Strict Zero-Collision Spatial Layout & Typography Rules (HARD-ENFORCED BY `printtikz.py`)\n"
+        "## Rich Multi-Layer Physical Craft & Strict Zero-Collision Layout (HARD-ENFORCED BY `printtikz.py`)\n"
         "1. Write ONLY the `\\begin{tikzpicture}...\\end{tikzpicture}` block into `diagram.tex` (do NOT override preamble fonts/colors).\n"
-        "2. **Dedicated Non-Overlapping Zones**: Partition the ~14.5cm × 8.5cm canvas cleanly into explicit non-overlapping columns/lanes:\n"
-        "   - Keep panel headers `(a)` / `(b)` in a clear top header band (`y = +3.5`) with >= 0.6cm vertical clearance above all shapes and labels.\n"
-        "   - Place ALL geometry/cross-sections in the center of each panel, and push ALL text callouts into dedicated left/right margin lanes "
-        "with `anchor=east` (left lane) or `anchor=west` (right lane) and >= 0.45cm vertical spacing between neighboring callouts.\n"
-        "   - NEVER place two independent text nodes side-by-side in the same narrow row (guaranteed crowding/overlap!). Stack them in separate margin rows or move one into the bottom `eqbox`.\n"
-        "3. **Strict Leader-Anchor Discipline (ZERO Line-Through-Text)**:\n"
+        "2. **Rich Complementary Two-Panel Geometry (85%+ Canvas = Physical Diagram, ZERO Bulky Bottom Equation Wall!)**:\n"
+        "   - Dedicate the canvas to richly detailed physical/geometric illustration: e.g., **(a)** macroscopic axial/longitudinal cutaway "
+        "(with length/radius dimensions, symmetry axis, surrounding convective arrows, and optional end-view cross-section) paired with "
+        "**(b)** enlarged concentric annular control volume / radial cross-section or moving-boundary mapping featuring multi-arrow "
+        "inward heat/driving flux (`c2`) AND outward mass/moisture flux (`c3`), radial nodes (`r_0, r_i, r_{i\\pm 1/2}, R_0`), and "
+        "crisp inline boundary expressions directly beside their physical arrows.\n"
+        "   - **STRICTLY FORBID bulky multi-row bottom equation boxes (`eqbox` formula walls)** that eat 25–35% of figure height! "
+        "Keep at most 1 compact unboxed 1-line symmetry/discretization note or 1-row legend key below the geometry — never dump full PDE derivations into a giant bottom box.\n"
+        "3. **Dedicated Non-Overlapping Zones & Sign Consistency**: Partition the ~14.5cm × 8.2cm canvas cleanly:\n"
+        "   - Keep panel headers `(a)` / `(b)` in a clear top header band with >= 0.6cm vertical clearance above all shapes and labels.\n"
+        "   - Place geometry in panel centers and push ALL text callouts into dedicated left/right margin lanes with `anchor=east` / "
+        "`anchor=west` and >= 0.45cm vertical spacing between neighbors. NEVER crowd two independent text nodes side-by-side.\n"
+        "   - Coordinate positive direction, flux arrow orientations, and boundary sign conventions MUST match `paper/context.md` strictly.\n"
+        "4. **Strict Leader-Anchor Discipline (ZERO Line-Through-Text)**:\n"
         "   - Always name every callout node first (`\\node[lbl, anchor=east] (nHeat) at (...) {...};`) and start every leader/arrow strictly from its outer anchor "
         "(`\\draw[leader] (nHeat.east) -- (target);`). NEVER draw a line, axis, circle, or dotted centerline through any text node!\n"
-        "   - If a short variable label (`$r$`, `$V_i$`, `$r_0=0$`) sits near a dashed line or radius line, ALWAYS give it style `lbl` (white halo) AND offset it slightly away (`above=2pt` / `below=3pt`) from the stroke.\n"
-        "4. **Uniform Typography & Clean Math Scale**:\n"
-        "   - Keep ALL Chinese & English labels at consistent `\\footnotesize` / `\\small` (>= 8.5pt printed) using `lbl`/`panelt`/`subnote`. "
-        "NEVER mix huge `\\displaystyle \\frac{...}{...}` fractions into crowded diagram corners — use compact inline fractions (`\\tfrac{1}{2}` or `(r_{i+1/2}^2 - r_{i-1/2}^2)/2`) near shapes, "
-        "and place multi-term governing/boundary equations cleanly inside ONE full-width bottom `eqbox` strip.\n"
-        "5. **Clean Minimal Geometry**: Pure white background, NO outer figure title/number ('图 X' / 'Fig. X'), NO SaaS boxes, NO heavy black outer border.\n"
+        "   - Any short variable label (`$r$`, `$V_i$`, `$r_0=0$`) near a stroke MUST carry style `lbl` (white halo) AND be offset cleanly (`above=2pt` / `below=3pt`).\n"
+        "5. **Uniform Typography & Clean Minimal Framing**:\n"
+        "   - Keep ALL Chinese & English labels at consistent `\\footnotesize` / `\\small` (>= 8.5pt printed) using `lbl`/`panelt`/`subnote` "
+        "with compact inline fractions (`\\tfrac{1}{2}` or `(r_{i+1/2}^2 - r_{i-1/2}^2)/2`). Pure white background, NO outer figure title/number ('图 X' / 'Fig. X'), NO heavy black outer border.\n"
         f"6. Target printed width ~{width_mm:.0f}mm (13.5–15.0cm TikZ width). `printtikz.py` HARD-FAILS (`STATUS: NEEDS_FIX`) on ANY `line_through_text`, `text_overlap`, or `text_crowding` — iterate until `STATUS: PASS`!\n\n"
         "## Execution Workflow\n"
         "Work strictly inside your current directory.\n"
-        "1. Read `paper/context.md` to capture the exact geometry, coordinate symbols, boundary conditions, and governing equations.\n"
-        "2. Write concise `plan.md` (explicitly listing x/y coordinate zones for panels, shapes, left/right label lanes, and bottom `eqbox`) and `caption.tex` (no '图 X').\n"
-        "3. Write clean TikZ code into `diagram.tex` using `panelt`, `lbl`, `subnote`, `eqbox`, `leader`, and vivid `c1`/`c2`/`c3`.\n"
+        "1. Read `paper/context.md` to capture exact geometry, coordinate symbols, flux directions, and boundary conditions.\n"
+        "2. Write concise `plan.md` (explicitly listing x/y coordinate zones for panels, shapes, flux arrows, and left/right label lanes) and `caption.tex` (no '图 X').\n"
+        "3. Write rich, clean TikZ code into `diagram.tex` using `panelt`, `lbl`, `subnote`, `leader`, and vivid `c1`/`c2`/`c3`.\n"
         "4. Run `python printtikz.py diagram.tex` via Bash.\n"
         f"{inspect_step}"
         "6. If `STATUS: NEEDS_FIX` or any collision/crowding appears, shift label lanes/anchors immediately and re-run until `STATUS: PASS`. Reply in <= 4 lines.\n\n"
