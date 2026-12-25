@@ -16,7 +16,9 @@
       "keywords": ["路线", "架构", "框架", "流程", "机理", "总览", "耦合", "重规划", "roadmap", "architecture", "pipeline", "framework", "workflow"],
       "style_rules": [
         "Follow the paper's active House Style (paper ground, divider syntax, typography pairing, restrained tint budget).",
-        "Embed domain-specific inline <svg> micro-schematics, matrix slices, curves, or geometric visuals instead of empty text boxes.",
+        "Compose a true, scannable flowchart: compact summary boxes (short method title + at most 1 brief summary line) linked by clear directional arrows carrying concise transition/condition/variable labels.",
+        "Keep formulas strictly restrained (at most 1-3 short anchor formulas across the whole flowchart; summarize remaining equations into concise method phrases so it never becomes a formula wall).",
+        "Optionally pair nodes with restrained inline <svg> icons or micro-schematics that aid flow comprehension without clutter.",
         "Never place outer figure numbers ('图 1' / 'Fig. 1') inside the canvas."
       ]
     },

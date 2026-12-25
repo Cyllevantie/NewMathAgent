@@ -71,6 +71,9 @@ _DIAGRAM_FIGURE_REVIEW_PROMPT = (
     "4. Connectors crossing through nodes/text, broken lines, or dangling arrow endpoints (never ask to invent missing edges).\n"
     "5. Edge labels colliding with lines/nodes or ambiguous about which connector they belong to.\n"
     "6. Raw HTML/LaTeX code, garbled math glyphs, or broken shapes.\n"
+    "7. Severe formula overload (`formula_overload`): a methodology flowchart/roadmap stuffed with >4 dense multi-line equation "
+    "blocks so it reads like a formula cheat-sheet instead of clear summary boxes connected by labeled arrows (flag in \"issues\" "
+    "if equation walls crowd out step summaries or hurt scannability; put mild formula-trimming advice in \"notes\").\n"
     "Polish observations (\"notes\" only, NEVER put in \"issues\"): minor alignment tweaks, subtle palette preference.\n"
     "Return ONLY valid JSON with schema:\n"
     '{"verdict": "pass" | "fail", '

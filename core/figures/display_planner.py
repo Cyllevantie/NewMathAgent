@@ -28,7 +28,7 @@ Read the paper context, frozen results, and (if present) `look.png` (Figure 1, w
 Plan the paper's visual displays (1 overall roadmap + high-information-density multi-panel data figures + designed tables) as ONE coherent publication program calibrated to the contest page budget ({page_limit} pages):
 1. **Whole-paper density & Main vs Appendix placement**:
    - Target **{total_min}-{total_max} total figures** combining:
-     - **Strictly ONE overall technical roadmap (`fig_roadmap`, `kind="first_figure"`, `track="html_katex"`)**,
+     - **Strictly ONE overall technical roadmap (`fig_roadmap`, `kind="first_figure"`, `track="html_katex"`)** designed as a crisp summary-box-and-arrow flowchart (compact method-summary nodes, labeled transition arrows, optional subtle icons, and strictly restrained formulas — at most 1-3 short anchor formulas, never a formula wall),
      - **1-2 dedicated physical/geometric/system mechanism figures (`kind="mechanism"`, `family="物理机理"`, `track="mechanism"`) whenever the problem involves physical processes, PDEs/ODEs, heat/mass transport, fluid/thermal fields, mechanics, geometry, or multi-stage control mechanisms** (rendered and auto-scored across standalone Python mechanism templates, XeLaTeX/TikZ vector diagrams, and flat-2D AI academic schematics when configured),
      - plus **{data_min}-{data_max} high-information-density Matplotlib data figures**.
    - Tag every figure with `"placement": "main"` or `"placement": "appendix"`:
