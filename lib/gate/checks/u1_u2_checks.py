@@ -249,8 +249,27 @@ def check_modeling_probes(root: Path) -> int:
     if isinstance(probes_doc, dict):
         if probes_doc.get("degenerate_solution_detected"):
             issues.append("建模探针检出松弛退化解，需收紧约束或重新定式")
+        if probes_doc.get("unexplained_physical_anomaly"):
+            issues.append("建模探针存在未解释的物理异常或越界，需先排查输入离散化、守恒律与初始假设")
         if probes_doc.get("dimension_errors"):
             issues.append(f"建模探针检出量纲错误: {len(probes_doc['dimension_errors'])} 项")
+        comparisons = probes_doc.get("candidate_comparisons")
+        if comparisons is not None:
+            if not isinstance(comparisons, list) or not comparisons:
+                issues.append("MODEL_PROBES.json 的 candidate_comparisons 必须是非空列表")
+            else:
+                for idx, comp in enumerate(comparisons, 1):
+                    if not isinstance(comp, dict):
+                        issues.append(f"candidate_comparisons[{idx}] 必须是对象")
+                        continue
+                    cid = str(comp.get("id") or comp.get("topic") or f"#{idx}")
+                    if comp.get("unresolved_anomaly") is True:
+                        issues.append(f"候选假设对照 `{cid}` 存在未解决的物理或数值异常")
+                    cands = comp.get("candidates")
+                    if cands is not None and (not isinstance(cands, list) or len(cands) < 2):
+                        issues.append(f"候选假设对照 `{cid}` 至少需对比 2 组候选方案")
+                    if comp.get("selected") and not str(comp.get("rationale") or "").strip():
+                        issues.append(f"候选假设对照 `{cid}` 指定了主选方案但缺少选用依据 rationale")
     else:
         advisories.append("未提供 reports/MODEL_PROBES.json，仅完成符号表与文档扫描")
 

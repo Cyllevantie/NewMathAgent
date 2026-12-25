@@ -182,7 +182,7 @@ def check_checkpoint_enforcer(root: Path) -> int:
 
 
 def check_knife_edge_screen(root: Path) -> int:
-    """Screen primary solutions for knife-edge cliff drops or degenerate boundary saturation."""
+    """Screen primary solutions for knife-edge drops, threshold flips, scale mismatches, and degenerate bounds."""
     screen_path = root / "reports" / "KNIFE_EDGE_SCREEN.json"
     if not screen_path.is_file():
         return _emit("knife_edge_screen", "NEEDS_INPUT", ["缺 reports/KNIFE_EDGE_SCREEN.json"])
@@ -196,6 +196,10 @@ def check_knife_edge_screen(root: Path) -> int:
     cases = data.get("cases") if isinstance(data.get("cases"), list) else []
     if not cases:
         issues.append("KNIFE_EDGE_SCREEN.json 缺少非空 cases 列表")
+
+    param_signs: dict[str, set[int]] = {}
+    claimed_sym_params: set[str] = set()
+
     for idx, case in enumerate(cases, 1):
         if not isinstance(case, dict):
             issues.append(f"cases[{idx}] 必须是对象")
@@ -211,6 +215,74 @@ def check_knife_edge_screen(root: Path) -> int:
                 issues.append(f"刀刃解快筛 `{cid}` 小扰动目标骤降 {drop_pct:.1f}% (>50%)")
             elif float(drop_pct) > 25.0:
                 advisories.append(f"刀刃解快筛 `{cid}` 小扰动敏感度偏高 ({drop_pct:.1f}%)")
+
+        pert_pct = case.get("perturbation_pct")
+        scale_factor = case.get("scale_factor")
+        if scale_factor is not None:
+            if type(scale_factor) not in (int, float) or not math.isfinite(scale_factor) or float(scale_factor) <= 0:
+                issues.append(f"刀刃解快筛 `{cid}` 的 scale_factor 必须是有限正数")
+            elif type(pert_pct) in (int, float) and math.isfinite(pert_pct):
+                expected = 1.0 + float(pert_pct) / 100.0
+                if abs(float(scale_factor) - expected) > 1e-4:
+                    issues.append(
+                        f"刀刃解快筛 `{cid}` 扰动乘子不一致: 声明 {float(pert_pct):+g}% 应对应 "
+                        f"{expected:.6g}，实际 scale_factor={float(scale_factor):.6g}"
+                    )
+
+        param_name = str(case.get("parameter") or case.get("target") or "").strip()
+        if param_name and type(pert_pct) in (int, float) and math.isfinite(pert_pct) and float(pert_pct) != 0.0:
+            param_signs.setdefault(param_name, set()).add(1 if float(pert_pct) > 0 else -1)
+        if case.get("claimed_symmetric") is True or case.get("bidirectional") is True:
+            claimed_sym_params.add(param_name or cid)
+
+        base_dec = case.get("baseline_decision")
+        pert_dec = case.get("perturbed_decision")
+        inferred_flip = (
+            base_dec is not None
+            and pert_dec is not None
+            and str(base_dec).strip() != ""
+            and str(pert_dec).strip() != ""
+            and str(base_dec).strip() != str(pert_dec).strip()
+        )
+        flipped = (
+            case.get("decision_flipped") is True
+            or case.get("threshold_crossed") is True
+            or inferred_flip
+        )
+        if flipped:
+            scope_note = str(case.get("scope_note") or case.get("boundary_note") or "").strip()
+            detail = (
+                f" ({base_dec} -> {pert_dec})" if inferred_flip else ""
+            )
+            if not scope_note:
+                issues.append(
+                    f"刀刃解快筛 `{cid}` 发生跨阈值定性判定翻转{detail}，但缺少 scope_note/boundary_note 限缩结论适用边界"
+                )
+            else:
+                advisories.append(
+                    f"刀刃解快筛 `{cid}` 发生跨阈值定性判定翻转{detail}，已记录适用边界: {scope_note[:120]}"
+                )
+
+    for pname in sorted(claimed_sym_params):
+        signs = param_signs.get(pname, set())
+        if not ({1, -1} <= signs):
+            issues.append(
+                f"刀刃解快筛参数 `{pname}` 声明双向对称扰动，但未同时覆盖正向与负向实测 (signs={sorted(signs)})"
+            )
+
+    for field_name, label in (("mutation_checks", "验证器错误注入自检"), ("invariance_checks", "平移/置换不变性自检")):
+        rows = data.get(field_name)
+        if rows is not None:
+            if not isinstance(rows, list) or not rows:
+                issues.append(f"KNIFE_EDGE_SCREEN.json 的 {field_name} 必须是非空列表")
+            else:
+                for idx, row in enumerate(rows, 1):
+                    if not isinstance(row, dict):
+                        issues.append(f"{field_name}[{idx}] 必须是对象")
+                        continue
+                    rid = str(row.get("id") or f"{field_name}_{idx}")
+                    if row.get("passed") is False or row.get("detected") is False:
+                        issues.append(f"{label} `{rid}` 未通过: {str(row.get('evidence') or '')[:160]}")
 
     if issues:
         return _emit("knife_edge_screen", "FAIL", issues, advisories)

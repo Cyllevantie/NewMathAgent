@@ -25,11 +25,14 @@
 
 1. 检查 `contest_profile.code_comment_lang`，严格按模板语言编写代码注释，避免英文赛附录出现中文缺字。
 2. 逐条对照 `DERIVATION_INDEX.json` 的 `eq_id` 编写求解脚本，必要时调用 `mcp_verify_derivation` 复核离散化或梯度公式。
+   - **禁止硬编码探索期发现的结论**：凡涉及时间/空间区间定位、分段回归、故障或异常检测的任务，正式求解脚本必须从原始数据自动识别边界再做估计，严禁硬编码固定窗口或结果标签，并须在校验中通过**输入平移/置换不变性测试**（如整体平移时间戳 $\Delta t$ 后，最终输出区间同步平移）。
 3. 预计耗时超过 5 分钟的求解脚本必须实现断点保存机制，并经 `mcp_start_bg_task` 与 `mcp_wait_task`（240 秒保活心跳）托管运行，否则中断后会丢失已算进度。
 4. 在 `work/results/validation-spec.json` 声明独立校验。填写 `schema_version=1`、`kind`、`inputs`、`checks_required`。线性模型写 `kind=linear`、`problem` 和 `solution`，其他模型写 `kind=custom`、独立校验脚本 `script` 并先运行 `python -m lib.result_contract --root . validate`。
+   - **独立校验三原则**：① 从原始数据独立复算主结论（动力学/微分方程须独立重新积分核验轨迹与守恒，优化/统计须独立回代原始约束与目标），禁止只验几何恒等式或直接信任求解器中间数组；② 严格区分**题面约束**与**当前模型派生的数值现象**，严禁把某假设下的特有现象（如自由解越界、固定样本行数）写成通过条件；③ 校验脚本须包含**内存错误注入自检**（人为篡改主答案 20%–50% 后确认校验函数判 `FAIL`，防止恒真校验器）。
    - 每个指标调用 `mcp_register_result`，填写 `key`、`value`、`unit`、`source`（求解脚本）、`artifact`（求解器输出 JSON）、`pointer`（如 `/objective`）、`inputs`、`problem_id` 和 `run_id`。路径相对 `work/`，同批运行标识保持一致。只有 `audited=true` 才能交审。
-   - 在 `CONSTRAINT_AUDIT.json` 的 `constraints` 逐项写 `id`、有限 `residual` 和非负 `tolerance`。在 `KNIFE_EDGE_SCREEN.json` 的 `cases` 逐项写 `id` 与小扰动目标降幅百分数 `cliff_drop_pct`。
+   - 在 `CONSTRAINT_AUDIT.json` 的 `constraints` 逐项写 `id`、有限 `residual` 和非负 `tolerance`。在 `KNIFE_EDGE_SCREEN.json` 的 `cases` 逐项写 `id` 与小扰动目标降幅百分数 `cliff_drop_pct`，并按需登记 `perturbation_pct`、`scale_factor` 及定性判定翻转字段。
 5. 先执行 1 分钟 ±5% 扰动刀刃解快筛并落盘 `KNIFE_EDGE_SCREEN.json`，排除边界退化或目标骤降 >50% 的纸面极端解。
+   - **双向扰动与阈值翻转纪律**：声明双向扰动（如 `±5%`）必须实测正负两侧，且 `-δ%` 必须使用精确乘子 `1 - δ/100`（如 `0.95`，严禁用 `1/1.05` 冒充）。对分类、故障判定、阈值判别或排序任务，即使相对变化 <25%，只要扰动导致跨阈值判定翻转，必须在对应 case 登记 `decision_flipped: true`（及 `baseline_decision`/`perturbed_decision`）并写明 `scope_note` 限缩稳健性结论边界。
 6. 等待独立只读 AI 裁判核验代码与 `eq_id` 保真及跨问数值传递无误后，再运行完整稳健性/敏感性批实验并一次性签署 `DATA_FREEZE.json`。
    - **为高质量可视化预留二维/诊断数组**：若赛题涉及双参数耦合、本构关系、连续相变、物理场或模型闭合校验，主动将高分辨率二维扫参网格、连续场剖面矩阵、相区边界、预测-实测残差或迭代收敛轨迹一并落盘至 `work/results/`（纯离散题不强求），让 U4 具备绘制 3D 响应曲面、高密度二维等值线相图与多联诊断图的数据底座。
    - 在求解阶段只运行 `--phase solve`。裁判通过后写 `work/reports/ROBUSTNESS_REPORT.md` 和 `work/reports/CLAIMS.json`，后者的 `claims` 数组逐项给出唯一 `claim_id` 和相应的 `metric_ids`。

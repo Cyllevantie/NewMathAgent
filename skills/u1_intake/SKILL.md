@@ -28,6 +28,7 @@
 1. 扫描 `产物/原始数据/`，对大表格调用 `mcp_profile_data` 获取紧凑结构，避免一次性读入全表撑爆上下文。
    - 题面为 PDF 时先用 mcp_profile_data(path, page=1) 核对总页数，按需换页或用 next_offset 续读。公式歧义或扫描页再定点查原图。接口不支持 PDF 或图片时，用本地 PyMuPDF 按页提取正文。若扫描页无法辨认，明确标记缺失内容，禁止猜测。
    - CSV、Excel、Parquet 按文件和工作表各探查一次，max_rows 仅调整展示行数。若 sampled=true，明确报告样本范围，需要全表结论时再指定 full_scan=true。题面提及的附件未上传时如实记录，不反复扫描目录或编造数据。
+   - 若附件含时序、离散采样或物理观测数据，在 `INTAKE_REPORT.md` 同步记录采样间隔、首尾突变/阶跃特征、正负号约定及题面未明说的建模歧义（如采样点间输入保持方式、未给定碰撞/松弛/滤波参数），供 U2 核验数据生成机制。
 2. 逐问提取目标、已知条件、隐含约束与原文数字，写入 `TASK_CONTRACT.json` 并附原文锚点，否则下游无法复核题意一致性。
    - 填写 `schema_version=1`、`problems`（按顺序登记 Q1、Q2 等）和非空 `requirements`。每项含唯一 `id`、`status=mapped`、`source` 和 `model_anchor`。
    - 两类锚点都填写 `file` 与逐字 `quote`。`source.file` 形如 `产物/原始数据/problem.txt`，`model_anchor.file` 用 `reports/INTAKE_REPORT.md`。

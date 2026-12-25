@@ -95,8 +95,15 @@ _U2_TRACKS = [
     ),
     (
         "task_mechanism",
-        "Read-only audit of U2 model formulation in work/reports/MODEL_DESIGN.md against "
-        "work/reports/TASK_CONTRACT.json for problem fidelity, constraints, and physical soundness.\n"
+        "Read-only audit of U2 model formulation in work/reports/MODEL_DESIGN.md and work/reports/MODEL_PROBES.json "
+        "against work/reports/TASK_CONTRACT.json for problem fidelity, constraints, and physical soundness. "
+        "Check assumption rigor: (1) where problem statements leave discretization/input-hold (e.g., ZOH vs linear "
+        "interpolation), filtering order, or boundary/contact/restitution mechanisms unspecified yet influential, verify "
+        "MODEL_PROBES.json compares >=2 candidate formulations with physical/data justification rather than locking an "
+        "untested initial choice; (2) if a probe shows domain overshoot or conservation anomalies, verify U2 checked "
+        "input discretization, conservation/impulse balance, signs, and initial conditions before adding ad-hoc "
+        "clamping or unprovided physical parameters; (3) flag major when a main answer depends heavily on an unprovided "
+        "parameter without conditional framing.\n"
         + _U2_SCHEMA,
     ),
     (
@@ -691,9 +698,21 @@ class IndependentJudgeRunner:
             if p.startswith(("code/", "results/", "reports/"))
         ]
         prompt = (
-            "Read-only code fidelity and cross-question numeric handoff audit for U3 BEFORE robustness freeze.\n"
+            "Read-only code fidelity, validator rigor, and cross-question numeric handoff audit for U3 BEFORE robustness freeze.\n"
             "Verify every eq_id in work/reports/DERIVATION_INDEX.json matches its actual implementation in "
             "work/code/*.py and verify cross-question outputs/magnitudes in work/results/registry.json.\n"
+            "Also audit U3-owned verification and solver rigor:\n"
+            "1. Validator rigor (work/results/validation-spec.json and custom validator scripts in work/code/): flag "
+            "as major if the validator hardcodes a current-model numerical phenomenon (not a problem requirement) as a "
+            "pass condition, skips independent recomputation of primary trajectories/objectives from raw inputs (e.g. "
+            "only checks algebraic identities or trusts saved solver arrays), or lacks a negative/mutation self-check.\n"
+            "2. Anti-hardcoding (work/code/problem_*.py): for detection, segmentation, or time/space localization tasks, "
+            "flag as major if official solver outputs hardcode fixed intervals/indices discovered during exploration "
+            "instead of detecting boundaries from data and passing shift/permutation invariance checks.\n"
+            "3. Perturbation & threshold fidelity (knife-edge scripts and reports/KNIFE_EDGE_SCREEN.json): verify "
+            "declared percentage perturbations match actual scale factors (e.g. -5% uses 0.95, never 1/1.05), "
+            "bidirectional claims test both signs, and any qualitative threshold/classification flip is disclosed "
+            "with a narrowed scope_note.\n"
             "Ownership boundary: U1/U2 upstream documents (reports/TASK_CONTRACT.json, reports/MODEL_DESIGN.md, "
             "reports/DERIVATION_LEDGER.md, reports/DERIVATION_INDEX.json, reports/MODEL_PROBES.json, "
             "reports/models/*.md, reports/U2_DIGEST.json) are READ-ONLY and locked by upstream_guard; U3 CANNOT edit them. "
@@ -733,13 +752,18 @@ class IndependentJudgeRunner:
                 "transcription_check",
                 "Read-only Wave 1 audit: verify formulas and numeric values in work/paper/**/*.tex accurately "
                 "transcribe work/reports/DERIVATION_LEDGER.md and work/reports/DATA_FREEZE.json without inventing "
-                "unverified claims.\n"
+                "unverified claims. Also verify evidence-to-claim scope against work/reports/KNIFE_EDGE_SCREEN.json, "
+                "work/reports/ROBUSTNESS_REPORT.md, and work/code/problem_*.py: flag major if unidirectional "
+                "perturbations are claimed as bidirectional ±, if a threshold/decision flip is omitted from stated "
+                "robustness claims, or if hardcoded intervals are described as automatic data-driven detection.\n"
                 + schema_hint,
             ),
             (
                 "paper_cross_consistency",
                 "Read-only Wave 1 audit: verify cross-section symbol consistency, abstract-to-body numeric agreement, "
-                "and figure/table narrative consistency across work/paper/**/*.tex.\n"
+                "and figure/table narrative consistency across work/paper/**/*.tex. When mechanism or force/schematic "
+                "figure sources exist in work/figures/ (e.g. *.tex, *.py, *.html), check that their coordinate "
+                "directions and equation/force/flux sign conventions match the body equations.\n"
                 + schema_hint,
             ),
         ]

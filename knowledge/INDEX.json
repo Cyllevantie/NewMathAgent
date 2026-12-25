@@ -82,13 +82,16 @@
         "动力学",
         "刚性",
         "守恒",
-        "无量纲"
+        "无量纲",
+        "零阶保持",
+        "插值",
+        "冲量"
       ],
       "contest": [],
       "problem_type": [
         "differential_equations"
       ],
-      "size_bytes": 3587
+      "size_bytes": 4695
     },
     {
       "id": "pt_graph_network",
@@ -361,14 +364,17 @@
         "松弛",
         "平凡解",
         "病态",
-        "回代"
+        "回代",
+        "阈值翻转",
+        "错误注入",
+        "平移不变性"
       ],
       "contest": [],
       "problem_type": [
         "optimization",
         "differential_equations"
       ],
-      "size_bytes": 3498
+      "size_bytes": 4331
     },
     {
       "id": "p_provenance",
