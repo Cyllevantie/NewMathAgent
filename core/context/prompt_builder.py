@@ -136,6 +136,11 @@ def _format_dynamic_tail(
                 "shared_symbols and q*.md at several places. Search every related file by the defect's "
                 "meaning and fix all occurrences; do not fix only the ticket's named location. Verify a "
                 "judge suggestion against the ledger and probe tooling before adopting it."
+                "\n\nAssumption re-examination rule: if a physical contradiction, domain overshoot, or "
+                "unprovided-parameter sensitivity persists across repair rounds, stop stacking extra "
+                "constraints or patches onto the initial formulation. Re-audit raw input discretization/"
+                "hold, conservation balance, signs, and initial conditions, and record >=2 candidate "
+                "formulations side by side in MODEL_PROBES.json before finalizing."
             )
         sections.append("## Active Repair Ticket\n" + ticket_block.strip())
 

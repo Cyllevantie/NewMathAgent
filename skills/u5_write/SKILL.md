@@ -29,14 +29,15 @@
 2. 写前按 `figures/registry.json` 的 `placement` 区分正文主图（`main`）与附录图（`appendix`，用 `\appfigure` 写入同一 PDF 的 `sections/A1_appendix.tex`），落盘 `fig_id | 版位 | 章节 | 结论 | 引出句 | 要点` 到 `work/paper/figure_narrative.md`。
 3. 按 `writing_craft.md` 逐章撰写：
    - 问题分析逐问写“难点 → 常规做法为何失效 → 本文结构性选择”，不堆结果数字；假设 3～6 条、各一句话并在正文被引用；符号表三列（符号/含义/单位）。
-   - 公式先“将其定义为：/满足”，公式末尾不加标点，紧跟“其中，……”解释段；公式数值照抄 `DERIVATION_LEDGER.md`，经 `mcp_lookup_fact` 取值，严禁手填或编造证明。
+   - 公式先“将其定义为：/满足”，末尾不加标点，紧跟“其中，……”解释段；公式与数值照抄 `DERIVATION_LEDGER.md`，经 `mcp_lookup_fact` 取值，严禁手填或编造证明。
+   - 结论边界严守实测证据：单向扰动不写双向 ±，阈值翻转须限缩稳健范围，硬编码区间不写自动识别，机理图公式符号须与正文方程同号。
    - 摘要最后写，按 `n+2` 段：总起段 → 逐问段（“针对问题N，”开头，方法 + 1～2 个带口径关键结果 + 结论）→ 末段（检验/边界/意义/价值）；无公式图表文献，每段加粗 ≤3 处。
    - 图表引用带论点或数字解读，不只写“如图 X 所示”；删空话套话、内部工作流话语与无证据评价。
    - 每处定理、引理和证明声明同行给出 `\eqref{eq:q1:...}` 指向已验证公式。
-4. 需补充背景文献时调用同源 `mcp_search_papers` 与 `mcp_register_citation` 登记入账，确保 `\cite{}` 100% 命中 `LITERATURE_LEDGER.json`。中文赛文献 5～10 篇（中文优先、英文 2～4），参考文献按要求加入 AI 工具条目，AI 说明写清工具/环节/交互/人工审核。
+4. 需补充背景文献时调 `mcp_search_papers` 与 `mcp_register_citation` 入账，`\cite{}` 100% 命中 `LITERATURE_LEDGER.json`（中文赛 5–10 篇、中文优先、英文 2–4 篇，含 AI 工具条目与四要素说明）。
 5. 初稿过写后机械门禁（`--phase write`，含 `prose_lint`）与 Wave 1 并行只读裁判（公式数值照抄 ∥ 跨节一致），修复后过 Wave 2 文风合规裁判（按 `writing_craft.md` rubric，保留 `not_reproduced` 反证权）。
-6. 尾段排版切低思考档位：`mcp_compile_tex(precompile_fix=True)` 编译并查 `layout_drift_diff`，`mcp_check_pdf_page` 抽页视觉验收，只调间距与浮体，不改数值结论。
-7. 过终验（`--phase verify`）并由 `lib.delivery` 打包至扁平 `产物/`。编译后由编排器生成计页规则、`paper/page-map.json` 与摘要绑定；边界识别失败时在 `paper/page-spec.json` 填 `schema_version=1` 与完整 `spans`（`first`/`last`/`kind`/`title`），第 1 页起无重叠覆盖全部页。
+6. 排版切低思考档位：`mcp_compile_tex(precompile_fix=True)` 编译并查 `layout_drift_diff`，`mcp_check_pdf_page` 抽页验收，只调间距与浮体，不改数值结论。
+7. 过终验（`--phase verify`）并由 `lib.delivery` 打包至 `产物/`。计页规则与 `paper/page-map.json` 由编排器生成；边界识别失败时补写 `paper/page-spec.json`（`schema_version=1` 与无重叠全页 `spans`）。
 
 ## 判据与自检
 
@@ -47,9 +48,9 @@
 
 ## 交回与失败处理
 
-- Wave 1 发现推导或结果与上游矛盾，严禁改数圆谎，回报编排器发起上游 `focus_patch`。
-- `prose_lint` 或 Wave 2 报告写作缺陷，按工单逐条修订（摘要段数、公式标点与解释段、内部话语、空话、图表引用），不得删规则或绕过检查。
-- `mcp_compile_tex` 遇 Windows 文件占用，提示关闭预览器后重试，严禁绕过字体与页数终验。
+- Wave 1 检出推导或结果矛盾时，严禁改数圆谎，回报编排器发起上游 `focus_patch`。
+- `prose_lint` 或 Wave 2 报告写作缺陷时按工单逐条修订，不得删规则或绕过检查。
+- `mcp_compile_tex` 遇 Windows 文件占用时提示关闭预览器后重试，严禁绕过字体与页数终验。
 
 ## 参考
 

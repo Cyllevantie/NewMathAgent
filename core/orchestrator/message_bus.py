@@ -190,5 +190,10 @@ def format_repair_delta_prompt(msg: BusMessage) -> str:
             "按缺陷的语义在全部相关文件里检索并同步修正；只需优先改第一处，但必须通查其余位置，"
             "不得只改工单点名的那一处。评审建议若与账本/题面不一致，先用工具核实再采纳，不要盲从。"
         )
+        lines.append(
+            "假设重审要求：若连续返修仍存在物理矛盾、越界异常或依赖题面未给参数的高敏感结论，"
+            "停止在旧建模路径上继续叠加补丁，先回查输入离散/保持口径、守恒律与初边值，"
+            "并在 MODEL_PROBES.json 的 candidate_comparisons 中运行至少 2 组候选方案对照后再定案。"
+        )
     lines.append("Fix only the reported issues within the allowed scope and re-verify.")
     return "\n".join(lines)
