@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1420, initial-scale=1.0">
+<title>高维张量与几何图网络迭代优化求解架构图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #1A1A1E;
+    --ink-muted: #7B7B81;
+    --c1: #4A2477;
+    --c1-tint: #E2E7FC;
+    --c2: #6B5298;
+    --c2-tint: #CECEDA;
+    --c3: #8484A2;
+    --c3-tint: #F3F3F3;
+    --c4: #6FA926;
+    --c5: #9088AF;
+    --c6: #B2B0C0;
+
+    /* 7-level purple heatmap ramp derived from c1/c2/c2-tint for live recoloring */
+    --h0: #FFFFFF;
+    --h1: color-mix(in srgb, var(--c1-tint, #E2E7FC) 75%, #FFFFFF);
+    --h2: color-mix(in srgb, var(--c2-tint, #CECEDA) 88%, var(--c1, #4A2477));
+    --h3: color-mix(in srgb, var(--c5, #9088AF) 82%, var(--c2, #6B5298));
+    --h4: var(--c2, #6B5298);
+    --h5: color-mix(in srgb, var(--c1, #4A2477) 75%, var(--c2, #6B5298));
+    --h6: color-mix(in srgb, var(--c1, #4A2477) 92%, #24044B);
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: var(--canvas-bg, #FFFFFF);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", Arial, sans-serif;
+    color: var(--ink-primary, #1A1A1E);
+    -webkit-font-smoothing: antialiased;
+  }
+  .fig {
+    width: 1420px;
+    height: 688px;
+    position: relative;
+    overflow: hidden;
+    background: var(--canvas-bg, #FFFFFF);
+  }
+  svg.scene {
+    width: 1420px;
+    height: 688px;
+    display: block;
+    shape-rendering: geometricPrecision;
+  }
+  .lbl {
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", Arial, sans-serif;
+  }
+  .c-ink { fill: var(--ink-primary, #1A1A1E); }
+  .c-purple { fill: var(--c1, #4A2477); }
+  .c-green { fill: var(--c4, #6FA926); }
+  .c-slate { fill: var(--c3, #8484A2); }
+  .c-muted { fill: var(--ink-muted, #7B7B81); }
+  .math {
+    font-family: "Times New Roman", "STIX Two Math", "Georgia", serif;
+    fill: var(--ink-primary, #1A1A1E);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <svg class="scene" viewBox="0 0 1420 688" width="1420" height="688" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+    <defs>
+      <marker id="arr-blk" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto">
+        <path d="M 1 1.4 L 9 5 L 1 8.6 L 2.8 5 z" fill="var(--ink-primary, #1A1A1E)"/>
+      </marker>
+      <marker id="arr-blk-sm" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+        <path d="M 1 1.6 L 9 5 L 1 8.4 L 2.7 5 z" fill="var(--ink-primary, #1A1A1E)"/>
+      </marker>
+      <marker id="arr-bi-up" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.6" markerHeight="4.6" orient="auto">
+        <path d="M 0.8 1.6 L 9 5 L 0.8 8.4 L 2.6 5 z" fill="var(--ink-primary, #1A1A1E)"/>
+      </marker>
+      <marker id="arr-bi-dn" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="4.6" markerHeight="4.6" orient="auto">
+        <path d="M 9.2 1.6 L 1 5 L 9.2 8.4 L 7.4 5 z" fill="var(--ink-primary, #1A1A1E)"/>
+      </marker>
+      <marker id="arr-loop" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+        <path d="M 0.8 1.4 L 9.2 5 L 0.8 8.6 L 2.6 5 z" fill="var(--c3, #8484A2)"/>
+      </marker>
+    </defs>
+
+    <!-- Top green floating header -->
+    <text x="875" y="76" class="lbl c-green" font-size="25" font-weight="500" text-anchor="middle" data-edit="badge">实验观测约束</text>
+
+    <!-- Left gray callout box + downward tapered wedge -->
+    <g data-edit="card">
+      <path d="M 65 119 L 283 119 Q 292 119 292 128 L 292 301 Q 292 310 283 310 L 122 310 L 92 430 L 62 310 Q 59 310 59 301 L 59 128 Q 59 119 68 119 Z"
+            fill="var(--c3-tint, #F3F3F3)"/>
+      <text x="120" y="147" class="lbl c-muted" font-size="20.5" text-anchor="middle" data-edit="badge">核嵌入变换</text>
+      <!-- Left 5x5 purple matrix (weights) -->
+      <g id="mat-w"></g>
+      <text x="169" y="218" class="lbl c-ink" font-size="22" font-weight="600" text-anchor="middle">+</text>
+      <!-- Right 5x5 purple matrix (bias) -->
+      <g id="mat-b"></g>
+      <text x="107" y="276" class="lbl c-purple" font-size="18" text-anchor="middle" data-edit="badge">映射权重</text>
+      <text x="107" y="297" class="lbl c-purple" font-size="18" text-anchor="middle" data-edit="badge">矩阵参数</text>
+      <text x="233" y="276" class="lbl c-purple" font-size="18" text-anchor="middle" data-edit="badge">映射偏置</text>
+      <text x="233" y="297" class="lbl c-purple" font-size="18" text-anchor="middle" data-edit="badge">向量参数</text>
+    </g>
+
+    <!-- Input black arrow feeding into Updated Feature Tensor -->
+    <line x1="59" y1="435" x2="120" y2="435" stroke="var(--ink-primary, #1A1A1E)" stroke-width="2.6" marker-end="url(#arr-blk)"/>
+
+    <!-- Updated Feature Tensor (larger 5x5 purple matrix) -->
+    <g data-edit="card">
+      <text x="200" y="346" class="lbl c-purple" font-size="20" font-weight="500" text-anchor="middle" data-edit="badge">更新后的</text>
+      <text x="200" y="370" class="lbl c-purple" font-size="20" font-weight="500" text-anchor="middle" data-edit="badge">序列特征张量</text>
+      <g id="mat-new"></g>
+    </g>
+
+    <!-- Short arrow entering pretrained backbone container -->
+    <line x1="276" y1="333" x2="309" y2="333" stroke="var(--ink-primary, #1A1A1E)" stroke-width="2.6" marker-end="url(#arr-blk)"/>
+
+    <!-- Main periwinkle-lavender outer container -->
+    <g data-edit="card">
+      <rect x="323" y="139" width="742" height="334" rx="10" ry="10" fill="var(--c1-tint, #E2E7FC)"/>
+      <text x="703" y="175" class="lbl c-slate" font-size="23" text-anchor="middle" data-edit="badge">预训练几何图网络主干模型</text>
+    </g>
+
+    <!-- Inner Card 1: Evoformer / Graph Evolution Block -->
+    <g data-edit="card">
+      <rect x="334" y="201" width="166" height="256" rx="10" ry="10" fill="#FFFFFF" stroke="var(--ink-primary, #1A1A1E)" stroke-width="2.5"/>
+      <text x="417" y="236" class="lbl" font-size="20.5" font-weight="500" text-anchor="middle">图演化模块</text>
+      <text x="417" y="278" class="lbl" font-size="19.5" text-anchor="middle">序列特征堆叠</text>
+      <!-- 3 vertical bidirectional arrows -->
+      <g stroke="var(--ink-primary, #1A1A1E)" stroke-width="2.1" marker-start="url(#arr-bi-dn)" marker-end="url(#arr-bi-up)">
+        <line x1="391" y1="316" x2="391" y2="352"/>
+        <line x1="417" y1="316" x2="417" y2="352"/>
+        <line x1="443" y1="316" x2="443" y2="352"/>
+      </g>
+      <text x="417" y="405" class="lbl" font-size="19.5" text-anchor="middle">成对特征堆叠</text>
+    </g>
+
+    <!-- Arrows from Card 1 to Single & Pair representation cards -->
+    <line x1="502" y1="269" x2="513" y2="269" stroke="var(--ink-primary, #1A1A1E)" stroke-width="2.4" marker-end="url(#arr-blk-sm)"/>
+    <line x1="502" y1="397" x2="513" y2="397" stroke="var(--ink-primary, #1A1A1E)" stroke-width="2.4" marker-end="url(#arr-blk-sm)"/>
+
+    <!-- Inner Card 2a: Single representation -->
+    <g data-edit="card">
+      <rect x="519" y="234" width="155" height="71" rx="9" ry="9" fill="#FFFFFF" stroke="var(--ink-primary, #1A1A1E)" stroke-width="2.2"/>
+      <text x="596.5" y="264" class="lbl" font-size="19.5" text-anchor="middle">单节点</text>
+      <text x="596.5" y="290" class="lbl" font-size="19.5" text-anchor="middle">表征向量</text>
+    </g>
+
+    <!-- Inner Card 2b: Pair representation -->
+    <g data-edit="card">
+      <rect x="519" y="361" width="155" height="72" rx="9" ry="9" fill="#FFFFFF" stroke="var(--ink-primary, #1A1A1E)" stroke-width="2.2"/>
+      <text x="596.5" y="391" class="lbl" font-size="19.5" text-anchor="middle">成对关系</text>
+      <text x="596.5" y="417" class="lbl" font-size="19.5" text-anchor="middle">表征矩阵</text>
+    </g>
+
+    <!-- Arrows from Card 2a/2b to Structure module -->
+    <line x1="676" y1="269" x2="687" y2="269" stroke="var(--ink-primary, #1A1A1E)" stroke-width="2.4" marker-end="url(#arr-blk-sm)"/>
+    <line x1="676" y1="397" x2="687" y2="397" stroke="var(--ink-primary, #1A1A1E)" stroke-width="2.4" marker-end="url(#arr-blk-sm)"/>
+
+    <!-- Inner Card 3: Structure module -->
+    <g data-edit="card">
+      <rect x="693" y="205" width="157" height="243" rx="10" ry="10" fill="#FFFFFF" stroke="var(--ink-primary, #1A1A1E)" stroke-width="2.4"/>
+      <text x="771.5" y="320" class="lbl" font-size="21" text-anchor="middle">几何结构</text>
+      <text x="771.5" y="348" class="lbl" font-size="21" text-anchor="middle">解码模块</text>
+    </g>
+
+    <!-- Arrow from Structure module to Geometric manifold output -->
+    <line x1="870" y1="333" x2="904" y2="333" stroke="var(--ink-primary, #1A1A1E)" stroke-width="2.6" marker-end="url(#arr-blk)"/>
+
+    <!-- Predicted 3D geometric manifold / folded graph structure -->
+    <g data-edit="illustration">
+      <text x="975" y="191" class="lbl c-purple" font-size="21" font-weight="500" text-anchor="middle" data-edit="badge">几何结构</text>
+      <text x="975" y="216" class="lbl c-purple" font-size="21" font-weight="500" text-anchor="middle" data-edit="badge">预测输出</text>
+      <g id="geo-manifold"></g>
+    </g>
+
+    <!-- Arrow: Rigid-body alignment -->
+    <g>
+      <text x="1126" y="286" class="lbl c-ink" font-size="20.5" text-anchor="middle" data-edit="badge">刚体空间</text>
+      <text x="1126" y="313" class="lbl c-ink" font-size="20.5" text-anchor="middle" data-edit="badge">位姿对齐</text>
+      <line x1="1079" y1="329" x2="1173" y2="329" stroke="var(--ink-primary, #1A1A1E)" stroke-width="2.7" marker-end="url(#arr-blk)"/>
+    </g>
+
+    <!-- Right side: Maximum-likelihood target & Loss functions -->
+    <g text-anchor="middle" data-edit="formula">
+      <text x="1285" y="253" class="lbl c-ink" font-size="22.5">最大似然</text>
+      <text x="1285" y="282" class="lbl c-ink" font-size="22.5">优化目标</text>
+
+      <!-- p(观测 | 预测) -->
+      <text x="1285" y="328" font-size="21.5">
+        <tspan class="math" font-style="italic" font-size="24">p</tspan><tspan class="lbl c-ink">(</tspan><tspan class="lbl c-green" font-weight="600">观测</tspan><tspan class="lbl c-ink" dx="3">|</tspan><tspan class="lbl c-purple" dx="3" font-weight="600">预测</tspan><tspan class="lbl c-ink">)</tspan>
+      </text>
+
+      <!-- L_spec(I_0, σ_I, F_c) -->
+      <text x="1285" y="395" class="math" font-size="22">
+        <tspan font-style="italic">L</tspan><tspan baseline-shift="sub" font-size="13.5">spec</tspan><tspan dx="1">(</tspan><tspan font-style="italic">I</tspan><tspan baseline-shift="sub" font-size="13.5">0</tspan><tspan>, σ</tspan><tspan baseline-shift="sub" font-size="13.5" font-style="italic">I</tspan><tspan>, </tspan><tspan font-style="italic">F</tspan><tspan baseline-shift="sub" font-size="13.5" font-style="italic">c</tspan><tspan>)</tspan>
+      </text>
+
+      <!-- L_field(F_1, F_2, F_c) -->
+      <text x="1285" y="445" class="math" font-size="22">
+        <tspan font-style="italic">L</tspan><tspan baseline-shift="sub" font-size="13.5">field</tspan><tspan dx="1">(</tspan><tspan font-style="italic">F</tspan><tspan baseline-shift="sub" font-size="13.5">1</tspan><tspan>, </tspan><tspan font-style="italic">F</tspan><tspan baseline-shift="sub" font-size="13.5">2</tspan><tspan>, </tspan><tspan font-style="italic">F</tspan><tspan baseline-shift="sub" font-size="13.5" font-style="italic">c</tspan><tspan>)</tspan>
+      </text>
+    </g>
+
+    <!-- Iterative inference time optimization feedback loop -->
+    <g data-edit="illustration">
+      <path d="M 1294 493 L 1294 560 L 814 560" fill="none" stroke="var(--c3, #8484A2)" stroke-width="3.0" stroke-linejoin="miter"/>
+      <path d="M 576 560 L 96 560 L 96 497" fill="none" stroke="var(--c3, #8484A2)" stroke-width="3.0" stroke-linejoin="miter" marker-end="url(#arr-loop)"/>
+      <text x="695" y="567" class="lbl c-slate" font-size="21.5" text-anchor="middle" data-edit="badge">推理阶段迭代优化循环</text>
+
+      <!-- Circular double-arrow icon centered below text -->
+      <g transform="translate(695, 616)">
+        <path d="M -16 -3 A 16 16 0 0 1 13 -9" fill="none" stroke="var(--c3, #8484A2)" stroke-width="3.1" stroke-linecap="round"/>
+        <path d="M 16 -14 L 16 -4 L 6 -6 Z" fill="var(--c3, #8484A2)"/>
+        <path d="M 16 3 A 16 16 0 0 1 -13 9" fill="none" stroke="var(--c3, #8484A2)" stroke-width="3.1" stroke-linecap="round"/>
+        <path d="M -16 14 L -16 4 L -6 6 Z" fill="var(--c3, #8484A2)"/>
+      </g>
+    </g>
+  </svg>
+</div>
+
+<script>
+(function() {
+  const NS = document.querySelector("svg.scene").namespaceURI;
+  const hpal = [
+    "var(--h0, #FFFFFF)",
+    "var(--h1, #ECEAF7)",
+    "var(--h2, #CBC4E2)",
+    "var(--h3, #9B8EC0)",
+    "var(--h4, #6B5298)",
+    "var(--h5, #563286)",
+    "var(--h6, #3F1073)"
+  ];
+  function mk(tag, attrs) {
+    const el = document.createElementNS(NS, tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+  function drawHeat5(parentId, x0, y0, size, grid) {
+    const g = document.getElementById(parentId);
+    const cell = size / 5;
+    for (let i = 0; i < 5; i++) {
+      for (let j = 0; j < 5; j++) {
+        g.appendChild(mk("rect", {
+          x: (x0 + j * cell).toFixed(2),
+          y: (y0 + i * cell).toFixed(2),
+          width: (cell + 0.35).toFixed(2),
+          height: (cell + 0.35).toFixed(2),
+          fill: hpal[grid[i][j]]
+        }));
+      }
+    }
+    g.appendChild(mk("rect", {
+      x: x0, y: y0, width: size, height: size,
+      fill: "none", stroke: "var(--c2-tint, #CECEDA)", "stroke-width": 0.9
+    }));
+  }
+
+  // Exact tonal balance mirroring original 5x5 purple tensors
+  drawHeat5("mat-w", 65, 171, 84, [
+    [0, 2, 1, 2, 3],
+    [2, 5, 3, 2, 0],
+    [4, 2, 6, 4, 2],
+    [5, 4, 2, 5, 3],
+    [3, 1, 3, 1, 2]
+  ]);
+  drawHeat5("mat-b", 191, 171, 84, [
+    [1, 3, 5, 1, 2],
+    [0, 2, 5, 3, 2],
+    [2, 1, 4, 5, 3],
+    [3, 4, 2, 1, 5],
+    [2, 4, 3, 1, 2]
+  ]);
+  drawHeat5("mat-new", 142, 381, 114, [
+    [0, 2, 3, 1, 1],
+    [2, 3, 5, 2, 1],
+    [4, 6, 0, 5, 3],
+    [4, 5, 2, 6, 4],
+    [1, 2, 4, 4, 3]
+  ]);
+
+  // Sculptural, evenly balanced 3D folded geometric spline manifold strictly inside the periwinkle container
+  const mg = document.getElementById("geo-manifold");
+  const cx = 975, cy = 335;
+  const pts = [];
+  const N = 520;
+  for (let i = 0; i < N; i++) {
+    const t = (i / (N - 1)) * Math.PI * 2 * 6.0;
+    const x = 44 * Math.sin(t * 0.52 + 0.3) + 26 * Math.cos(t * 1.37) + 16 * Math.sin(t * 2.83 + 0.9);
+    const y = 60 * Math.cos(t * 0.43 + 0.5) + 32 * Math.sin(t * 1.19 + 0.2) + 18 * Math.cos(t * 2.61);
+    const z = 50 * Math.sin(t * 0.67 + 0.4) + 24 * Math.cos(t * 1.71) + 14 * Math.sin(t * 3.13);
+    const rx = x * 0.94 - z * 0.34;
+    const rz = x * 0.34 + z * 0.94;
+    const ry = y * 0.92 + rz * 0.16;
+    pts.push({
+      x: cx + Math.max(-72, Math.min(72, rx * 0.88)),
+      y: cy + Math.max(-92, Math.min(92, ry * 0.88)),
+      z: rz
+    });
+  }
+
+  const segs = [];
+  for (let i = 0; i < N - 1; i++) {
+    segs.push({a: pts[i], b: pts[i + 1], z: (pts[i].z + pts[i + 1].z) * 0.5});
+  }
+  segs.sort((p, q) => p.z - q.z);
+
+  for (const s of segs) {
+    mg.appendChild(mk("line", {
+      x1: s.a.x.toFixed(1), y1: s.a.y.toFixed(1),
+      x2: s.b.x.toFixed(1), y2: s.b.y.toFixed(1),
+      stroke: "#1B0B2E",
+      "stroke-width": 4.4,
+      "stroke-linecap": "round"
+    }));
+    const core = s.z > 12 ? "var(--c2, #6B5298)" : "var(--c1, #4A2477)";
+    mg.appendChild(mk("line", {
+      x1: s.a.x.toFixed(1), y1: s.a.y.toFixed(1),
+      x2: s.b.x.toFixed(1), y2: s.b.y.toFixed(1),
+      stroke: core,
+      "stroke-width": 2.6,
+      "stroke-linecap": "round"
+    }));
+  }
+
+  // Crisp subtle geometric anchor vertices so the manifold reads clearly as a 3D graph structure
+  const nodeIdx = [22, 82, 148, 212, 276, 342, 408, 474];
+  for (let k = 0; k < nodeIdx.length; k++) {
+    const p1 = pts[nodeIdx[k]], p2 = pts[nodeIdx[(k + 3) % nodeIdx.length]];
+    mg.appendChild(mk("line", {
+      x1: p1.x.toFixed(1), y1: p1.y.toFixed(1),
+      x2: p2.x.toFixed(1), y2: p2.y.toFixed(1),
+      stroke: "var(--c1, #4A2477)", "stroke-width": 0.75, "stroke-dasharray": "2.5 2.5", opacity: 0.38
+    }));
+  }
+  for (const idx of nodeIdx) {
+    const p = pts[idx];
+    mg.appendChild(mk("circle", {
+      cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: 3.1,
+      fill: "#FFFFFF", stroke: "#1B0B2E", "stroke-width": 1.25
+    }));
+    mg.appendChild(mk("circle", {
+      cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: 1.5,
+      fill: "var(--c1, #4A2477)"
+    }));
+  }
+})();
+</script>
+</body>
+</html>

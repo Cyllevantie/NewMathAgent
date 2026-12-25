@@ -1,0 +1,1578 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多尺度时空场感知与系统建模技术谱系全景架构</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #1F2421;
+    --ink-secondary: #48504C;
+    --c1: #9CB88A;
+    --c1-deep: #68B852;
+    --c1-tint: #EEF4EE;
+    --c2: #9AB6CE;
+    --c2-deep: #3A7CA5;
+    --c2-tint: #EAF2F8;
+    --c3: #B4A8C4;
+    --c3-deep: #7B6B92;
+    --c3-tint: #F2EFF6;
+    --c4: #D8948C;
+    --c4-deep: #C46A5E;
+    --c4-tint: #FAF0F0;
+    --c5: #E6C994;
+    --c5-deep: #C59B57;
+    --c5-tint: #FDF7EA;
+    --c6: #584830;
+    --warm-tan: #E8C8B3;
+    --slate-fill: #D0D7DA;
+    --slate-line: #7B8587;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 1160px;
+    height: 1398px;
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #FFFFFF);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "SimHei", sans-serif;
+    color: var(--ink-primary, #1F2421);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1160px;
+    height: 1398px;
+    overflow: hidden;
+    background: var(--canvas-bg, #FFFFFF);
+  }
+
+  /* Main SVG layer containing panel backgrounds, ribbons, borders, vectors, and crisp typography */
+  .fig > svg.canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1160px;
+    height: 1398px;
+    display: block;
+  }
+
+  /* Interactive HTML overlay labels for crisp Chinese font rendering & workbench editability */
+  .panel-letter {
+    position: absolute;
+    width: 30px;
+    height: 36px;
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--ink-primary, #1F2421);
+    line-height: 1.28;
+    letter-spacing: -0.5px;
+    user-select: none;
+  }
+
+  .ribbon-label {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    color: var(--ink-primary, #1F2421);
+    white-space: nowrap;
+    line-height: 1.18;
+    text-align: center;
+    user-select: none;
+  }
+
+  .ribbon-label span {
+    display: block;
+    line-height: 1.15;
+  }
+
+  .sec-title {
+    position: absolute;
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--ink-primary, #1F2421);
+    text-align: center;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .sec-title .sub {
+    font-weight: 500;
+    font-size: 16.5px;
+    color: var(--ink-secondary, #3B423E);
+  }
+
+  .step-lbl {
+    position: absolute;
+    font-size: 12.2px;
+    font-weight: 500;
+    color: var(--ink-primary, #1F2421);
+    line-height: 1.26;
+    white-space: nowrap;
+  }
+
+  .step-lbl.center {
+    text-align: center;
+  }
+
+  .step-lbl.bold {
+    font-weight: 700;
+  }
+
+  .step-lbl.small {
+    font-size: 11px;
+    color: var(--ink-secondary, #48504C);
+  }
+
+  .step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    border: 1.1px solid var(--ink-primary, #1F2421);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    margin-right: 3px;
+    vertical-align: 1px;
+    background: rgba(255, 255, 255, 0.72);
+  }
+
+  .vert-mini {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-primary, #1F2421);
+    white-space: nowrap;
+    line-height: 1.12;
+  }
+
+  .vert-mini span {
+    display: block;
+    line-height: 1.12;
+  }
+
+  .box-badge {
+    position: absolute;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1F2421);
+    text-align: center;
+    white-space: nowrap;
+    line-height: 1.2;
+  }
+
+  .eg-note {
+    position: absolute;
+    font-size: 11.5px;
+    color: var(--ink-secondary, #48504C);
+    white-space: nowrap;
+    line-height: 1.2;
+    font-style: normal;
+  }
+</style>
+</head>
+<body>
+<div class="fig" id="figRoot">
+  <!-- Main high-precision vector canvas -->
+  <svg class="canvas" viewBox="0 0 1160 1398" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+    <defs>
+      <!-- Arrow markers -->
+      <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 1 1.8 L 8.8 5 L 1 8.2 z" fill="#252B28"/>
+      </marker>
+      <marker id="arrSmall" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+        <path d="M 1.2 2 L 8.5 5 L 1.2 8 z" fill="#3B423E"/>
+      </marker>
+      <marker id="arrRed" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+        <path d="M 0.5 1.5 L 8.8 5 L 0.5 8.5 z" fill="var(--c4-deep, #D05044)"/>
+      </marker>
+      <marker id="arrGray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+        <path d="M 1 2 L 8.5 5 L 1 8 z" fill="#646D6A"/>
+      </marker>
+
+      <!-- Gradients -->
+      <radialGradient id="zoomWarm" cx="50%" cy="55%" r="58%">
+        <stop offset="0%" stop-color="#FAF0E4"/>
+        <stop offset="72%" stop-color="var(--warm-tan, #E8C8B3)"/>
+        <stop offset="100%" stop-color="#D4AE96"/>
+      </radialGradient>
+      <radialGradient id="glowGreen" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#A6F556" stop-opacity="1"/>
+        <stop offset="48%" stop-color="var(--c1-deep, #68C842)" stop-opacity="0.92"/>
+        <stop offset="100%" stop-color="var(--c1-deep, #68C842)" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="glowCyan" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#9BE2FA" stop-opacity="1"/>
+        <stop offset="55%" stop-color="#4AA7E6" stop-opacity="0.8"/>
+        <stop offset="100%" stop-color="#4AA7E6" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="glowGold" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#FFF099" stop-opacity="1"/>
+        <stop offset="55%" stop-color="#F2BD3E" stop-opacity="0.85"/>
+        <stop offset="100%" stop-color="#F2BD3E" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="glowRed" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#FF6B5B" stop-opacity="0.95"/>
+        <stop offset="55%" stop-color="#DF3B2E" stop-opacity="0.65"/>
+        <stop offset="100%" stop-color="#DF3B2E" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="zoomBlue" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#F0F7FD"/>
+        <stop offset="65%" stop-color="#CBE2F3"/>
+        <stop offset="100%" stop-color="var(--c2, #8EB5D6)"/>
+      </linearGradient>
+      <linearGradient id="laserGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#FF3B30" stop-opacity="0.9"/>
+        <stop offset="100%" stop-color="#FF6B5B" stop-opacity="0.25"/>
+      </linearGradient>
+      <linearGradient id="metalGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#E4E8EC"/>
+        <stop offset="45%" stop-color="#B9C2C8"/>
+        <stop offset="100%" stop-color="#768086"/>
+      </linearGradient>
+      <linearGradient id="blueTray" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#5EB6EE"/>
+        <stop offset="100%" stop-color="#2972AD"/>
+      </linearGradient>
+      <linearGradient id="tubeLiq" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#9BD4EE"/>
+        <stop offset="100%" stop-color="#5CA6D0"/>
+      </linearGradient>
+      <linearGradient id="slabRose" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#D9988E"/>
+        <stop offset="55%" stop-color="#BE7D73"/>
+        <stop offset="100%" stop-color="#9F6158"/>
+      </linearGradient>
+      <linearGradient id="slabGreen" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#B0C48D"/>
+        <stop offset="100%" stop-color="#7E925B"/>
+      </linearGradient>
+      <linearGradient id="slabPink" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#F7C4C0"/>
+        <stop offset="100%" stop-color="#DE9E99"/>
+      </linearGradient>
+      <linearGradient id="optCone" x1="50%" y1="0%" x2="50%" y2="100%">
+        <stop offset="0%" stop-color="#A6C8B0" stop-opacity="0.72"/>
+        <stop offset="100%" stop-color="#CFE6D4" stop-opacity="0.22"/>
+      </linearGradient>
+      <linearGradient id="ribbonA" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="var(--c1, #9CB88A)"/>
+        <stop offset="100%" stop-color="#B3CAA1"/>
+      </linearGradient>
+      <linearGradient id="ribbonB" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="var(--c2, #9AB6CE)"/>
+        <stop offset="100%" stop-color="#B2CBE0"/>
+      </linearGradient>
+      <linearGradient id="ribbonC" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="var(--c3, #B4A8C4)"/>
+        <stop offset="100%" stop-color="#C9BFD6"/>
+      </linearGradient>
+      <linearGradient id="ribbonD" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="var(--c4, #D8948C)"/>
+        <stop offset="100%" stop-color="#E8B4AE"/>
+      </linearGradient>
+      <linearGradient id="ribbonE" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="var(--c5, #E6C994)"/>
+        <stop offset="100%" stop-color="#F2DCB3"/>
+      </linearGradient>
+
+      <!-- Clip paths for zoom circles -->
+      <clipPath id="clipZoomA1"><circle cx="242" cy="216" r="59"/></clipPath>
+      <clipPath id="clipZoomA2"><circle cx="776" cy="216" r="59"/></clipPath>
+      <clipPath id="clipZoomA3"><circle cx="256" cy="554" r="50"/></clipPath>
+      <clipPath id="clipZoomA4"><circle cx="758" cy="554" r="49"/></clipPath>
+      <clipPath id="clipZoomC1"><circle cx="814" cy="918" r="50"/></clipPath>
+      <clipPath id="clipZoomC2"><circle cx="814" cy="1038" r="50"/></clipPath>
+      <clipPath id="clipZoomB1"><rect x="205" y="886" width="126" height="84" rx="2"/></clipPath>
+      <clipPath id="clipZoomB2"><rect x="205" y="1004" width="126" height="84" rx="2"/></clipPath>
+      <clipPath id="clipMosaic1"><rect x="850" y="367" width="84" height="50"/></clipPath>
+      <clipPath id="clipMosaic2"><rect x="978" y="367" width="102" height="50"/></clipPath>
+      <clipPath id="clipRes1"><rect x="615" y="683" width="100" height="80"/></clipPath>
+      <clipPath id="clipRes2"><rect x="748" y="683" width="100" height="80"/></clipPath>
+      <clipPath id="clipRes3"><rect x="881" y="683" width="100" height="80"/></clipPath>
+      <clipPath id="clipRes4"><rect x="1014" y="683" width="100" height="80"/></clipPath>
+      <clipPath id="clipMonitor"><rect x="467" y="891" width="108" height="70" rx="4"/></clipPath>
+    </defs>
+
+    <!-- ================================================================ -->
+    <!-- PANEL BACKGROUNDS & LEFT VERTICAL POINTED RIBBONS                -->
+    <!-- ================================================================ -->
+
+    <!-- Panel A -->
+    <g data-edit="card">
+      <rect x="8" y="8" width="1144" height="786" rx="18" fill="var(--c1-tint, #EEF4EE)"/>
+      <path d="M 8 54 L 36 54 L 54 402 L 36 750 L 8 750 Z" fill="url(#ribbonA)"/>
+    </g>
+
+    <!-- Panel B -->
+    <g data-edit="card">
+      <rect x="8" y="806" width="586" height="304" rx="18" fill="var(--c2-tint, #EAF2F8)"/>
+      <path d="M 8 852 L 35 852 L 50 960 L 35 1068 L 8 1068 Z" fill="url(#ribbonB)"/>
+    </g>
+
+    <!-- Panel C -->
+    <g data-edit="card">
+      <rect x="606" y="806" width="546" height="304" rx="18" fill="var(--c3-tint, #F2EFF6)"/>
+      <path d="M 606 852 L 633 852 L 648 960 L 633 1068 L 606 1068 Z" fill="url(#ribbonC)"/>
+    </g>
+
+    <!-- Panel D -->
+    <g data-edit="card">
+      <rect x="8" y="1122" width="510" height="268" rx="18" fill="var(--c4-tint, #FAF0F0)"/>
+      <path d="M 8 1166 L 35 1166 L 50 1256 L 35 1346 L 8 1346 Z" fill="url(#ribbonD)"/>
+    </g>
+
+    <!-- Panel E -->
+    <g data-edit="card">
+      <rect x="530" y="1122" width="622" height="268" rx="18" fill="var(--c5-tint, #FDF7EA)"/>
+      <path d="M 530 1166 L 557 1166 L 572 1256 L 557 1346 L 530 1346 Z" fill="url(#ribbonE)"/>
+    </g>
+
+    <!-- ================================================================ -->
+    <!-- PANEL A - TOP LEFT: 循环组合编码解码                               -->
+    <!-- ================================================================ -->
+    <!-- Step 1: Curated probe set -->
+    <g>
+      <circle cx="98" cy="144" r="34" fill="#FFFFFF" stroke="#5A635E" stroke-width="1.3"/>
+      <!-- Tiny wavy probes inside circle -->
+      <path d="M 83 125 c 4 2, 1 7, 5 9 M 96 121 c 3 3, 0 8, 4 10 M 109 128 c 4 2, 1 7, 4 9
+               M 77 141 c 4 2, 2 8, 6 9 M 94 139 c 3 2, 0 8, 5 10 M 112 145 c 4 2, 1 6, 4 9
+               M 84 157 c 4 1, 2 6, 5 8 M 100 156 c 3 2, 1 7, 4 9 M 88 148 c 3 3, 2 5, 5 7"
+            fill="none" stroke="#2D3531" stroke-width="1.2" stroke-linecap="round"/>
+      <path d="M 136 146 Q 152 152 146 172" fill="none" stroke="#2B312E" stroke-width="1.4" marker-end="url(#arrSmall)"/>
+
+      <!-- Organic domain blob -->
+      <path d="M 74 202 C 70 184, 108 178, 134 185 C 166 194, 182 184, 192 204 C 200 222, 192 252, 174 260 C 148 272, 118 260, 92 266 C 68 271, 60 250, 68 232 C 72 220, 77 214, 74 202 Z"
+            fill="var(--slate-fill, #CFD6D9)" stroke="#B0B9BC" stroke-width="0.9"/>
+      <!-- Scattered signal nodes -->
+      <g fill="#2C3431">
+        <path d="M 94 200 c 3 1, 1 4, 4 5"/>
+        <path d="M 122 197 c 3 2, 0 5, 4 6"/>
+        <path d="M 149 205 c 3 1, 2 5, 4 6"/>
+        <path d="M 88 228 c 4 1, 1 4, 4 5"/>
+        <path d="M 118 230 c 3 1, 2 4, 4 6"/>
+        <path d="M 102 250 c 3 1, 2 4, 4 5"/>
+        <path d="M 148 242 c 3 2, 1 4, 4 5"/>
+        <path d="M 171 224 c 3 1, 1 5, 4 6"/>
+      </g>
+      <g fill="#DFBE3A">
+        <circle cx="96" cy="200" r="2.2"/><circle cx="124" cy="197" r="2.2"/><circle cx="151" cy="205" r="2.2"/>
+        <circle cx="90" cy="228" r="2.2"/><circle cx="120" cy="230" r="2.2"/><circle cx="104" cy="250" r="2.2"/>
+        <circle cx="150" cy="242" r="2.2"/><circle cx="173" cy="224" r="2.2"/><circle cx="136" cy="221" r="2.2"/>
+        <circle cx="164" cy="244" r="2.2"/>
+      </g>
+      <!-- Zoom selector & cone -->
+      <polygon points="154,218 238,158 238,274 154,234" fill="var(--warm-tan, #E8C8B3)" fill-opacity="0.45"/>
+      <circle cx="150" cy="226" r="11" fill="none" stroke="#3B423E" stroke-width="1.3"/>
+      <line x1="157" y1="218" x2="220" y2="161" stroke="#5A635E" stroke-width="1.05"/>
+      <line x1="157" y1="234" x2="220" y2="271" stroke="#5A635E" stroke-width="1.05"/>
+
+      <!-- Step 2: Large zoomed circle -->
+      <circle cx="242" cy="216" r="59" fill="url(#zoomWarm)" stroke="#252B28" stroke-width="1.6"/>
+      <g clip-path="url(#clipZoomA1)">
+        <!-- Curved dark substrate band -->
+        <path d="M 180 236 Q 242 260 306 232" fill="none" stroke="#3B2E22" stroke-width="5.2" stroke-linecap="round"/>
+        <path d="M 180 236 Q 242 260 306 232" fill="none" stroke="#8F6E56" stroke-width="1.8"/>
+        <!-- 3 U-shaped receiver forks with glowing green tips -->
+        <g stroke="#1F2421" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M 206 244 L 210 218 M 201 200 C 202 215, 218 215, 222 199"/>
+          <path d="M 244 247 L 243 226 M 231 207 C 232 222, 250 222, 254 206"/>
+          <path d="M 278 243 L 274 218 M 266 202 C 268 216, 286 216, 289 197"/>
+        </g>
+        <!-- Glowing halos -->
+        <circle cx="201" cy="197" r="14" fill="url(#glowGreen)"/>
+        <circle cx="222" cy="196" r="14" fill="url(#glowGreen)"/>
+        <circle cx="289" cy="194" r="15" fill="url(#glowGreen)"/>
+        <circle cx="201" cy="197" r="4.6" fill="#5CD632"/>
+        <circle cx="222" cy="196" r="4.6" fill="#5CD632"/>
+        <circle cx="289" cy="194" r="4.8" fill="#5CD632"/>
+      </g>
+      <!-- Tiny brace for strategy note -->
+      <path d="M 218 112 C 213 112, 213 125, 208 126 C 213 127, 213 140, 218 140" fill="none" stroke="#48504C" stroke-width="1.2"/>
+
+      <!-- Step 3: Cyclic double arrow -->
+      <line x1="308" y1="214" x2="394" y2="214" stroke="#252B28" stroke-width="2.1" marker-end="url(#arrDark)"/>
+      <line x1="396" y1="226" x2="310" y2="226" stroke="#252B28" stroke-width="2.1" marker-end="url(#arrDark)"/>
+
+      <!-- Step 4: Decoding scheme pill matrix -->
+      <g>
+        <!-- Row 1: g1 -->
+        <rect x="430" y="190" width="16" height="27" rx="8" fill="var(--c1-deep, #68B852)"/>
+        <rect x="454" y="190" width="16" height="27" rx="8" fill="#BFC7C1"/>
+        <rect x="478" y="190" width="16" height="27" rx="8" fill="var(--c1-deep, #68B852)"/>
+        <circle cx="503" cy="204" r="1.4" fill="#3B423E"/>
+        <circle cx="511" cy="204" r="1.4" fill="#3B423E"/>
+        <circle cx="519" cy="204" r="1.4" fill="#3B423E"/>
+        <rect x="528" y="190" width="16" height="27" rx="8" fill="#BFC7C1"/>
+
+        <!-- Row 2: g2 -->
+        <rect x="430" y="226" width="16" height="27" rx="8" fill="#BFC7C1"/>
+        <rect x="454" y="226" width="16" height="27" rx="8" fill="var(--c1-deep, #68B852)"/>
+        <rect x="478" y="226" width="16" height="27" rx="8" fill="#BFC7C1"/>
+        <circle cx="503" cy="240" r="1.4" fill="#3B423E"/>
+        <circle cx="511" cy="240" r="1.4" fill="#3B423E"/>
+        <circle cx="519" cy="240" r="1.4" fill="#3B423E"/>
+        <rect x="528" y="226" width="16" height="27" rx="8" fill="var(--c1-deep, #68B852)"/>
+
+        <!-- Ellipsis row -->
+        <circle cx="438" cy="264" r="1.4" fill="#3B423E"/>
+        <circle cx="462" cy="264" r="1.4" fill="#3B423E"/>
+        <circle cx="486" cy="264" r="1.4" fill="#3B423E"/>
+        <circle cx="536" cy="264" r="1.4" fill="#3B423E"/>
+
+        <!-- Row 3: gn -->
+        <rect x="430" y="274" width="16" height="27" rx="8" fill="var(--c1-deep, #68B852)"/>
+        <rect x="454" y="274" width="16" height="27" rx="8" fill="var(--c1-deep, #68B852)"/>
+        <rect x="478" y="274" width="16" height="27" rx="8" fill="var(--c1-deep, #68B852)"/>
+        <circle cx="503" cy="288" r="1.4" fill="#3B423E"/>
+        <circle cx="511" cy="288" r="1.4" fill="#3B423E"/>
+        <circle cx="519" cy="288" r="1.4" fill="#3B423E"/>
+        <rect x="528" y="274" width="16" height="27" rx="8" fill="#BFC7C1"/>
+      </g>
+      <!-- Pill digit labels in crisp SVG text -->
+      <g font-size="11.5" font-weight="700" text-anchor="middle" fill="#FFFFFF">
+        <text x="438" y="208">1</text><text x="486" y="208">1</text>
+        <text x="462" y="244">1</text><text x="536" y="244">1</text>
+        <text x="438" y="292">1</text><text x="462" y="292">1</text><text x="486" y="292">1</text>
+      </g>
+      <g font-size="11.5" font-weight="700" text-anchor="middle" fill="#2A302D">
+        <text x="462" y="208">0</text><text x="536" y="208">0</text>
+        <text x="438" y="244">0</text><text x="486" y="244">0</text>
+        <text x="536" y="292">0</text>
+      </g>
+      <g font-size="12" font-weight="600" text-anchor="middle" fill="#252B28">
+        <text x="438" y="182">r1</text><text x="462" y="182">r2</text><text x="486" y="182">r3</text><text x="536" y="182">rk</text>
+      </g>
+      <g font-size="12" font-weight="600" text-anchor="start" fill="#252B28">
+        <text x="551" y="208">g1</text><text x="551" y="244">g2</text><text x="551" y="292">gn</text>
+      </g>
+    </g>
+
+    <!-- ================================================================ -->
+    <!-- PANEL A - TOP RIGHT: 循环原位序列解码                              -->
+    <!-- ================================================================ -->
+    <g>
+      <!-- Step 1: Curated padlock probes -->
+      <circle cx="628" cy="144" r="34" fill="#FFFFFF" stroke="#5A635E" stroke-width="1.3"/>
+      <g fill="none" stroke="#2D3531" stroke-width="1.3" stroke-linecap="round">
+        <path d="M 609 133 a 6 6 0 1 1 8 0 m -10 2 h 3 m 7 0 h 3"/>
+        <path d="M 627 125 a 6 6 0 1 1 8 0 m -10 2 h 3 m 7 0 h 3"/>
+        <path d="M 642 138 a 6 6 0 1 1 8 0 m -10 2 h 3 m 7 0 h 3"/>
+        <path d="M 615 153 a 6 6 0 1 1 8 0 m -10 2 h 3 m 7 0 h 3"/>
+        <path d="M 633 156 a 6 6 0 1 1 8 0 m -10 2 h 3 m 7 0 h 3"/>
+        <path d="M 604 148 a 5 5 0 1 1 6 0"/>
+      </g>
+      <path d="M 666 146 Q 682 152 676 172" fill="none" stroke="#2B312E" stroke-width="1.4" marker-end="url(#arrSmall)"/>
+
+      <!-- Organic domain blob -->
+      <path d="M 606 202 C 602 184, 640 178, 666 185 C 698 194, 714 184, 724 204 C 732 222, 724 252, 706 260 C 680 272, 650 260, 624 266 C 600 271, 592 250, 600 232 C 604 220, 609 214, 606 202 Z"
+            fill="var(--slate-fill, #CFD6D9)" stroke="#B0B9BC" stroke-width="0.9"/>
+      <g fill="#DFBE3A">
+        <circle cx="626" cy="200" r="2.2"/><circle cx="654" cy="197" r="2.2"/><circle cx="681" cy="205" r="2.2"/>
+        <circle cx="620" cy="228" r="2.2"/><circle cx="650" cy="230" r="2.2"/><circle cx="634" cy="250" r="2.2"/>
+        <circle cx="680" cy="242" r="2.2"/><circle cx="702" cy="224" r="2.2"/><circle cx="666" cy="221" r="2.2"/>
+      </g>
+      <g stroke="#2C3431" stroke-width="1.1" fill="none">
+        <path d="M 622 200 c 3 2, 4 0, 7 2"/><path d="M 650 197 c 3 2, 4 0, 7 2"/>
+        <path d="M 677 205 c 3 2, 4 0, 7 2"/><path d="M 616 228 c 3 2, 4 0, 7 2"/>
+        <path d="M 646 230 c 3 2, 4 0, 7 2"/><path d="M 630 250 c 3 2, 4 0, 7 2"/>
+      </g>
+      <!-- Zoom selector -->
+      <polygon points="688,218 772,158 772,274 688,234" fill="var(--warm-tan, #E8C8B3)" fill-opacity="0.45"/>
+      <circle cx="684" cy="226" r="11" fill="none" stroke="#3B423E" stroke-width="1.3"/>
+      <line x1="691" y1="218" x2="754" y2="161" stroke="#5A635E" stroke-width="1.05"/>
+      <line x1="691" y1="234" x2="754" y2="271" stroke="#5A635E" stroke-width="1.05"/>
+
+      <!-- Step 2: Lock hybridization zoomed circle -->
+      <circle cx="776" cy="216" r="59" fill="url(#zoomWarm)" stroke="#252B28" stroke-width="1.6"/>
+      <g clip-path="url(#clipZoomA2)">
+        <path d="M 716 238 Q 776 262 836 234" fill="none" stroke="#3B2E22" stroke-width="5.2"/>
+        <path d="M 744 248 Q 776 254 808 245" fill="none" stroke="#D94538" stroke-width="5.2"/>
+        <circle cx="776" cy="210" r="32" fill="none" stroke="#222825" stroke-width="2.6"/>
+        <path d="M 746 218 A 32 32 0 0 0 806 218" fill="none" stroke="#D94538" stroke-width="2.8"/>
+      </g>
+      <!-- Tiny padlock icon under step 2 text -->
+      <path d="M 746 132 a 7 7 0 1 1 10 0 m -12 3 h 4 m 8 0 h 4" fill="none" stroke="#252B28" stroke-width="2.2" stroke-linecap="round"/>
+      <!-- Arrow to amplification spiral -->
+      <line x1="840" y1="216" x2="862" y2="216" stroke="#252B28" stroke-width="1.6" marker-end="url(#arrSmall)"/>
+
+      <!-- Step 3: Amplification spiral (RCP) -->
+      <g transform="translate(918, 212)">
+        <path d="M 0,0
+                 C 6,-2 10,4 6,10
+                 C 0,18 -14,14 -16,2
+                 C -19,-14 -4,-26 12,-24
+                 C 30,-21 38,-2 33,16
+                 C 27,36 4,46 -16,38
+                 C -36,30 -44,4 -36,-18
+                 C -27,-42 4,-50 28,-38
+                 C 44,-30 52,-12 50,10
+                 C 47,36 22,52 -10,48"
+              fill="none" stroke="#222825" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M -36,-18 C -30,-32 -16,-40 -2,-43" fill="none" stroke="#D94538" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M 10,48 C 32,56 54,50 68,60" fill="none" stroke="#222825" stroke-width="2.4" stroke-linecap="round"/>
+      </g>
+
+      <!-- Arrow to sequence readout -->
+      <line x1="974" y1="216" x2="994" y2="216" stroke="#252B28" stroke-width="1.6" marker-end="url(#arrSmall)"/>
+
+      <!-- Step 4: Sequence readout rounded bracket box (clean gap to vertical label) -->
+      <path d="M 1006 184 Q 996 222 1006 286" fill="none" stroke="#252B28" stroke-width="1.7"/>
+      <path d="M 1102 184 Q 1112 222 1102 286" fill="none" stroke="#252B28" stroke-width="1.7"/>
+      <!-- Colored nucleotide tokens -->
+      <g>
+        <!-- Row 1: A T G C -->
+        <circle cx="1016" cy="206" r="10.5" fill="#F2D7D3"/><circle cx="1041" cy="206" r="10.5" fill="#EFE8CC"/>
+        <circle cx="1066" cy="206" r="10.5" fill="#D4EAE0"/><circle cx="1091" cy="206" r="10.5" fill="#D7E5F5"/>
+        <!-- Row 2: C C G G -->
+        <circle cx="1016" cy="236" r="10.5" fill="#D7E5F5"/><circle cx="1041" cy="236" r="10.5" fill="#D7E5F5"/>
+        <circle cx="1066" cy="236" r="10.5" fill="#D4EAE0"/><circle cx="1091" cy="236" r="10.5" fill="#D4EAE0"/>
+        <!-- Dots -->
+        <circle cx="1016" cy="257" r="1.4" fill="#3B423E"/><circle cx="1041" cy="257" r="1.4" fill="#3B423E"/>
+        <circle cx="1066" cy="257" r="1.4" fill="#3B423E"/><circle cx="1091" cy="257" r="1.4" fill="#3B423E"/>
+        <!-- Row 3: A T T C -->
+        <circle cx="1016" cy="276" r="10.5" fill="#F2D7D3"/><circle cx="1041" cy="276" r="10.5" fill="#EFE8CC"/>
+        <circle cx="1066" cy="276" r="10.5" fill="#EFE8CC"/><circle cx="1091" cy="276" r="10.5" fill="#D7E5F5"/>
+      </g>
+      <g font-size="11.5" font-weight="700" text-anchor="middle" fill="#252B28">
+        <text x="1016" y="210">A</text><text x="1041" y="210">T</text><text x="1066" y="210">G</text><text x="1091" y="210">C</text>
+        <text x="1016" y="240">C</text><text x="1041" y="240">C</text><text x="1066" y="240">G</text><text x="1091" y="240">G</text>
+        <text x="1016" y="280">A</text><text x="1041" y="280">T</text><text x="1066" y="280">T</text><text x="1091" y="280">C</text>
+      </g>
+      <g font-size="11.5" font-weight="600" text-anchor="start" fill="#252B28">
+        <text x="1118" y="210">g1</text><text x="1118" y="240">g2</text><text x="1118" y="280">gn</text>
+      </g>
+    </g>
+
+    <!-- ================================================================ -->
+    <!-- PANEL A - MIDDLE BANNER: 近期技术演进                              -->
+    <!-- ================================================================ -->
+    <g data-edit="card">
+      <rect x="66" y="340" width="1062" height="88" rx="12" fill="#F8FBF8" stroke="#535D58" stroke-width="1.6"/>
+      <!-- 1. Larger panel -->
+      <ellipse cx="268" cy="393" rx="34" ry="23" fill="#FFFFFF" stroke="#252B28" stroke-width="1.4"/>
+      <g fill="none" stroke="#252B28" stroke-width="1.15" stroke-linecap="round">
+        <path d="M 250 384 c 4 2, 2 6, 5 8"/><path d="M 268 380 c 4 2, 2 7, 5 9"/>
+        <path d="M 284 387 c 3 2, 1 6, 4 8"/><path d="M 258 400 c 3 2, 1 6, 4 8"/>
+        <path d="M 277 401 c 4 1, 2 6, 5 8"/>
+      </g>
+      <line x1="306" y1="393" x2="326" y2="393" stroke="#252B28" stroke-width="1.7" marker-end="url(#arrDark)"/>
+      <ellipse cx="378" cy="393" rx="48" ry="26" fill="#FFFFFF" stroke="#252B28" stroke-width="1.4"/>
+      <g id="largePanelCurves" fill="none" stroke="#252B28" stroke-width="1.05" stroke-linecap="round"></g>
+
+      <!-- 2. Increased decoding alphabet -->
+      <rect x="492" y="368" width="15" height="23" rx="7.5" fill="var(--c1-deep, #68B852)"/>
+      <rect x="492" y="395" width="15" height="23" rx="7.5" fill="#B6BEB9"/>
+      <text x="499.5" y="384" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">1</text>
+      <text x="499.5" y="411" font-size="11" font-weight="700" text-anchor="middle" fill="#252B28">0</text>
+      <line x1="518" y1="393" x2="544" y2="393" stroke="#252B28" stroke-width="1.7" marker-end="url(#arrDark)"/>
+      <rect x="556" y="362" width="15" height="17" rx="8" fill="#F09C56"/>
+      <rect x="556" y="381" width="15" height="17" rx="8" fill="#D9538F"/>
+      <circle cx="563.5" cy="402" r="1.1" fill="#3B423E"/><circle cx="563.5" cy="406" r="1.1" fill="#3B423E"/>
+      <rect x="556" y="409" width="15" height="15" rx="7.5" fill="#5A92D8"/>
+      <text x="563.5" y="374.5" font-size="10.2" font-weight="700" text-anchor="middle" fill="#FFFFFF">1</text>
+      <text x="563.5" y="393.5" font-size="10.2" font-weight="700" text-anchor="middle" fill="#FFFFFF">0</text>
+      <text x="563.5" y="420" font-size="9" font-weight="700" text-anchor="middle" fill="#FFFFFF">60</text>
+
+      <!-- 3. Longer sequence readout -->
+      <g transform="translate(658, 384)">
+        <line x1="0" y1="0" x2="66" y2="0" stroke="#2B4870" stroke-width="2.6"/>
+        <line x1="0" y1="18" x2="66" y2="18" stroke="#2B4870" stroke-width="2.6"/>
+        <path d="M 8,0 v18 M 18,0 v18 M 28,0 v18 M 38,0 v18 M 48,0 v18 M 58,0 v18" stroke="#3D72B8" stroke-width="2.4"/>
+        <path d="M 13,0 v18 M 33,0 v18 M 53,0 v18" stroke="#53B87A" stroke-width="2.4"/>
+        <path d="M 66,9 h22 v-7 l14,10 l-14,10 v-7 h-22 z" fill="#E89BD2" opacity="0.88"/>
+      </g>
+
+      <!-- 4. Enhanced resolution -->
+      <g clip-path="url(#clipMosaic1)" id="mosaicCoarse"></g>
+      <rect x="850" y="367" width="84" height="50" fill="none" stroke="#48504C" stroke-width="1.3"/>
+      <line x1="941" y1="393" x2="971" y2="393" stroke="#252B28" stroke-width="1.7" marker-end="url(#arrDark)"/>
+      <g clip-path="url(#clipMosaic2)" id="mosaicFine"></g>
+      <rect x="978" y="367" width="102" height="50" fill="none" stroke="#48504C" stroke-width="1.3"/>
+    </g>
+
+    <!-- ================================================================ -->
+    <!-- PANEL A - BOTTOM LEFT: 单元级编码锚定                              -->
+    <!-- ================================================================ -->
+    <g>
+      <!-- Step 1: Printing nozzle trapezoid + vertical rainbow lines + cell row -->
+      <polygon points="74,522 184,522 162,538 96,538" fill="#E9EFEA" stroke="#252B28" stroke-width="1.4"/>
+      <!-- Nozzle tips -->
+      <g id="printingNozzles"></g>
+      <!-- Cell row layer -->
+      <g id="cellRowLeft">
+        <path d="M 68 622 C 78 608, 102 608, 114 620 C 126 608, 148 608, 160 620 C 170 608, 190 612, 198 624 L 198 636 L 68 636 Z" fill="#F2B8B0" stroke="#C98A82" stroke-width="1"/>
+        <ellipse cx="92" cy="624" rx="10" ry="6" fill="#E29B92"/>
+        <ellipse cx="136" cy="624" rx="10" ry="6" fill="#E29B92"/>
+        <ellipse cx="176" cy="624" rx="9" ry="5.5" fill="#E29B92"/>
+      </g>
+      <!-- Zoom selector from cell row to circle -->
+      <circle cx="176" cy="624" r="10" fill="none" stroke="#48504C" stroke-width="1.2"/>
+      <polygon points="184,618 228,498 228,582 184,630" fill="#D5E4F0" fill-opacity="0.45"/>
+
+      <!-- Step 2: Large cell zoom circle -->
+      <circle cx="256" cy="554" r="50" fill="#F8ECEC" stroke="#252B28" stroke-width="1.4"/>
+      <g clip-path="url(#clipZoomA3)">
+        <circle cx="256" cy="554" r="42" fill="#F3D6D3" stroke="#D19C96" stroke-width="1.2"/>
+        <circle cx="256" cy="554" r="22" fill="#E8C0BC" stroke="#B6827C" stroke-width="1"/>
+        <!-- Tiny probe squiggles inside nucleus -->
+        <g stroke="#504244" stroke-width="1.2" fill="none">
+          <path d="M 244 546 c 4 4, 2 8, 7 10"/><path d="M 258 544 c -2 5, 5 7, 3 12"/>
+          <path d="M 246 560 c 4 2, 8 -2, 12 3"/><path d="M 264 556 c 3 3, -1 6, 4 8"/>
+        </g>
+      </g>
+
+      <!-- Release curved arrow & floating barcodes -->
+      <path d="M 308 574 Q 332 590 356 576" fill="none" stroke="#252B28" stroke-width="1.4" marker-end="url(#arrSmall)"/>
+      <g id="cellRowRight">
+        <path d="M 318 622 C 328 610, 352 610, 364 622 C 376 610, 398 610, 410 622 C 422 610, 444 612, 452 624 L 452 636 L 318 636 Z" fill="#F2B8B0" stroke="#C98A82" stroke-width="1"/>
+        <ellipse cx="342" cy="624" rx="9" ry="5.5" fill="#E29B92"/>
+        <ellipse cx="386" cy="624" rx="9" ry="5.5" fill="#E29B92"/>
+        <ellipse cx="428" cy="624" rx="9" ry="5.5" fill="#E29B92"/>
+        <!-- Releasing beacons -->
+        <g fill="#5C3D3D">
+          <path d="M 342 608 c 0 -10, 8 -14, 14 -22" stroke="#C84B42" stroke-width="1.5" fill="none"/>
+          <path d="M 378 606 c 2 -12, 10 -16, 16 -24" stroke="#4682B4" stroke-width="1.5" fill="none"/>
+          <path d="M 412 608 c 1 -10, 8 -14, 14 -22" stroke="#539E52" stroke-width="1.5" fill="none"/>
+          <circle cx="356" cy="586" r="3" fill="#C84B42"/>
+          <circle cx="394" cy="582" r="3" fill="#4682B4"/>
+          <circle cx="426" cy="586" r="3" fill="#539E52"/>
+        </g>
+      </g>
+
+      <!-- Step 3: Cell barcode readout card -->
+      <rect x="466" y="528" width="110" height="114" rx="10" fill="#FFFFFF" stroke="#252B28" stroke-width="1.6"/>
+      <rect x="478" y="544" width="22" height="86" fill="none" stroke="#4A7CB0" stroke-width="1.2" stroke-dasharray="3,2"/>
+      <!-- Wavy barcode signal traces -->
+      <g fill="none" stroke-width="2" stroke-linecap="round">
+        <path d="M 480 554 c 6 -5, 12 5, 18 0 c 12 -4, 24 4, 36 0 c 12 -4, 22 4, 32 0" stroke="#7A2424"/>
+        <path d="M 480 572 c 6 4, 12 -4, 18 0 c 12 4, 24 -4, 36 0 c 12 4, 22 -4, 32 0" stroke="#4A2E2E"/>
+        <path d="M 480 590 c 6 -4, 12 4, 18 0 c 12 -4, 24 4, 36 0 c 12 -4, 22 4, 32 0" stroke="#363C38"/>
+        <path d="M 480 622 c 6 3, 12 -3, 18 0 c 12 3, 24 -3, 36 0 c 12 3, 22 -3, 32 0" stroke="#2F4A32"/>
+      </g>
+      <circle cx="514" cy="606" r="1.6" fill="#252B28"/><circle cx="524" cy="606" r="1.6" fill="#252B28"/><circle cx="534" cy="606" r="1.6" fill="#252B28"/>
+
+      <!-- Bottom sub-panel: 4 Hardware Carrier Chips -->
+      <rect x="66" y="656" width="510" height="120" rx="10" fill="#FFFFFF" stroke="#454E49" stroke-width="1.5"/>
+
+      <!-- 1. Barcoded beads -->
+      <rect x="82" y="694" width="106" height="60" rx="5" fill="url(#blueTray)" stroke="#1E5280" stroke-width="1"/>
+      <g id="beadsGrid"></g>
+
+      <!-- 2. Microfluidic chip -->
+      <rect x="208" y="694" width="84" height="60" rx="3" fill="#DDE4E8" stroke="#687275" stroke-width="1.2"/>
+      <rect x="218" y="706" width="22" height="36" rx="2" fill="#E3C7DF" stroke="#B08EB0" stroke-width="0.9"/>
+      <rect x="260" y="706" width="22" height="36" rx="2" fill="#E3C7DF" stroke="#B08EB0" stroke-width="0.9"/>
+      <rect x="242" y="718" width="16" height="12" fill="#D47474"/>
+      <line x1="250" y1="696" x2="250" y2="752" stroke="#C05050" stroke-width="2.2"/>
+      <line x1="210" y1="724" x2="290" y2="724" stroke="#B06B82" stroke-width="1.4"/>
+      <circle cx="250" cy="724" r="3" fill="#8C2E2E"/>
+
+      <!-- 3. Cluster array flow cell -->
+      <polygon points="308,712 326,698 408,698 416,712 416,738 408,750 326,750 308,738" fill="url(#metalGrad)" stroke="#485054" stroke-width="1.3"/>
+      <rect x="330" y="714" width="66" height="20" rx="2" fill="#2A3136"/>
+      <line x1="336" y1="720" x2="390" y2="720" stroke="#78A8C8" stroke-width="1.6"/>
+      <line x1="336" y1="728" x2="390" y2="728" stroke="#587080" stroke-width="1.2"/>
+      <circle cx="319" cy="725" r="4" fill="#3A4248"/>
+      <circle cx="404" cy="725" r="3.5" fill="#4A545A"/>
+
+      <!-- Ellipsis between cluster & nanoballs -->
+      <circle cx="428" cy="724" r="2.2" fill="#3B423E"/>
+      <circle cx="436" cy="724" r="2.2" fill="#3B423E"/>
+      <circle cx="444" cy="724" r="2.2" fill="#3B423E"/>
+
+      <!-- 4. Nanoballs array -->
+      <rect x="456" y="694" width="106" height="60" rx="6" fill="#EBF6FC" stroke="#7CB6DA" stroke-width="1.2"/>
+      <g id="nanoballsGrid"></g>
+    </g>
+
+    <!-- ================================================================ -->
+    <!-- PANEL A - BOTTOM RIGHT: 阵列式空间捕获                             -->
+    <!-- ================================================================ -->
+    <g>
+      <!-- Step 1: 3D slab hovering above barcoded array slide -->
+      <path d="M 610 534 C 618 524, 650 518, 678 522 C 698 524, 712 530, 710 540 C 708 552, 694 558, 670 558 C 642 558, 610 550, 610 534 Z" fill="url(#slabRose)" stroke="#8A5248" stroke-width="1.2"/>
+      <path d="M 610 538 L 610 548 C 612 560, 646 566, 674 566 C 696 566, 709 559, 710 550 L 710 540" fill="#A6655C" opacity="0.88" stroke="#7A443C" stroke-width="1"/>
+      <!-- Vertical dashed transfer arrows -->
+      <g stroke="#2B312E" stroke-width="1.3" stroke-dasharray="3,2.5" marker-end="url(#arrSmall)">
+        <line x1="636" y1="566" x2="636" y2="592"/>
+        <line x1="660" y1="568" x2="660" y2="594"/>
+        <line x1="684" y1="566" x2="684" y2="592"/>
+      </g>
+      <!-- Flat array slide with multicolored barcode tufts -->
+      <polygon points="598,622 708,622 722,638 612,638" fill="#E8EEF2" stroke="#5A635E" stroke-width="1.2"/>
+      <g id="arraySlideTufts"></g>
+
+      <!-- Zoom selector cone -->
+      <circle cx="678" cy="618" r="10" fill="none" stroke="#3B423E" stroke-width="1.2"/>
+      <polygon points="684,610 738,494 738,590 684,626" fill="#D4E8E0" fill-opacity="0.4"/>
+
+      <!-- Step 2: Zoom circle showing captured wavy transcripts -->
+      <circle cx="758" cy="554" r="49" fill="#FDFBF6" stroke="#252B28" stroke-width="1.5"/>
+      <g clip-path="url(#clipZoomA4)">
+        <path d="M 702 584 Q 758 602 814 584" fill="none" stroke="#363C38" stroke-width="4.5"/>
+        <g id="capturedChains" fill="none" stroke-width="2.6" stroke-linecap="round"></g>
+      </g>
+
+      <!-- Arrow to library tube -->
+      <line x1="818" y1="562" x2="882" y2="562" stroke="#252B28" stroke-width="1.6" marker-end="url(#arrDark)"/>
+
+      <!-- Centrifuge micro-tube -->
+      <g transform="translate(894, 530)">
+        <path d="M 2,0 h26 v3 c-2,2 -3,3 -3,5 v26 c0,10 -5,22 -10,22 s-10,-12 -10,-22 v-26 c0,-2 -1,-3 -3,-5 z" fill="#EEF4F8" stroke="#5E7280" stroke-width="1.4"/>
+        <path d="M 6,28 h18 v8 c0,8 -4,17 -9,17 s-9,-9 -9,-17 z" fill="url(#tubeLiq)"/>
+        <rect x="0" y="-4" width="30" height="5" rx="1.5" fill="#B8C8D4" stroke="#5E7280" stroke-width="1"/>
+        <line x1="25" y1="-2" x2="36" y2="-10" stroke="#5E7280" stroke-width="2" stroke-linecap="round"/>
+      </g>
+
+      <!-- Arrow to spatial barcode box -->
+      <line x1="934" y1="562" x2="968" y2="562" stroke="#252B28" stroke-width="1.6" marker-end="url(#arrDark)"/>
+
+      <!-- Step 3: Spatial barcode readout box -->
+      <rect x="978" y="528" width="142" height="114" rx="10" fill="#FFFFFF" stroke="#252B28" stroke-width="1.6"/>
+      <rect x="990" y="544" width="26" height="86" fill="none" stroke="#4A7CB0" stroke-width="1.2" stroke-dasharray="3,2"/>
+      <g fill="none" stroke-width="2.1" stroke-linecap="round">
+        <path d="M 992 554 c 6 -4, 14 4, 22 0 c 16 -4, 34 4, 52 0 c 14 -3, 28 3, 40 0" stroke="#3E8248"/>
+        <path d="M 992 574 c 6 4, 14 -4, 22 0 c 16 4, 34 -4, 52 0 c 14 3, 28 -3, 40 0" stroke="#5CA268"/>
+        <path d="M 992 594 c 6 -4, 14 4, 22 0 c 16 -4, 34 4, 52 0 c 14 -3, 28 3, 40 0" stroke="#2B5B38"/>
+        <path d="M 992 622 c 6 3, 14 -3, 22 0 c 16 3, 34 -3, 52 0 c 14 3, 28 -3, 40 0" stroke="#76BA6A"/>
+      </g>
+      <circle cx="1040" cy="609" r="1.6" fill="#252B28"/><circle cx="1050" cy="609" r="1.6" fill="#252B28"/><circle cx="1060" cy="609" r="1.6" fill="#252B28"/>
+
+      <!-- Bottom sub-panel: Progressive spatial resolution 55um -> 10um -> 2um -> 0.5um -->
+      <rect x="598" y="656" width="530" height="120" rx="10" fill="#FFFFFF" stroke="#454E49" stroke-width="1.5"/>
+
+      <g clip-path="url(#clipRes1)" id="resGrid1"></g>
+      <rect x="615" y="683" width="100" height="80" fill="none" stroke="#D8983C" stroke-width="1.6"/>
+      <line x1="720" y1="724" x2="742" y2="724" stroke="#252B28" stroke-width="1.6" marker-end="url(#arrDark)"/>
+
+      <g clip-path="url(#clipRes2)" id="resGrid2"></g>
+      <rect x="748" y="683" width="100" height="80" fill="none" stroke="#D8983C" stroke-width="1.6"/>
+      <line x1="853" y1="724" x2="875" y2="724" stroke="#252B28" stroke-width="1.6" marker-end="url(#arrDark)"/>
+
+      <g clip-path="url(#clipRes3)" id="resGrid3"></g>
+      <rect x="881" y="683" width="100" height="80" fill="none" stroke="#D8983C" stroke-width="1.6"/>
+      <line x1="986" y1="724" x2="1008" y2="724" stroke="#252B28" stroke-width="1.6" marker-end="url(#arrDark)"/>
+
+      <g clip-path="url(#clipRes4)" id="resGrid4"></g>
+      <rect x="1014" y="683" width="100" height="80" fill="none" stroke="#D8983C" stroke-width="1.6"/>
+    </g>
+
+    <!-- ================================================================ -->
+    <!-- PANEL B: 多通道空间特征解析 (Left middle)                           -->
+    <!-- ================================================================ -->
+    <g>
+      <!-- Upper row: Barcode-conjugated probes -->
+      <path d="M 74 912 C 70 896, 108 892, 134 898 C 160 904, 178 896, 184 914 C 190 932, 180 956, 160 962 C 134 968, 108 960, 86 964 C 66 968, 60 946, 68 932 Z"
+            fill="var(--slate-fill, #CFD6D9)" stroke="#B0B9BC" stroke-width="0.9"/>
+      <g id="bUpperProbes"></g>
+      <circle cx="152" cy="924" r="14" fill="none" stroke="#363E42" stroke-width="1.3"/>
+      <polygon points="164,916 205,886 205,970 164,932" fill="#B2D2EC" fill-opacity="0.45"/>
+
+      <!-- Zoom box 1 -->
+      <rect x="205" y="886" width="126" height="84" fill="url(#zoomBlue)" stroke="#3D5A73" stroke-width="1.3"/>
+      <g clip-path="url(#clipZoomB1)">
+        <!-- Left Y-probe with cyan beacon -->
+        <path d="M 244 968 L 244 944 M 244 944 L 231 927 M 244 944 L 257 927" fill="none" stroke="#243038" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="257" cy="920" r="14" fill="url(#glowCyan)"/>
+        <circle cx="257" cy="920" r="4.5" fill="#4BA8EC"/>
+        <!-- Right Y-probe with yellow beacon -->
+        <path d="M 294 968 L 294 944 M 294 944 L 281 927 M 294 944 L 307 927" fill="none" stroke="#243038" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="307" cy="920" r="14" fill="url(#glowGold)"/>
+        <circle cx="307" cy="920" r="4.5" fill="#F0B832"/>
+      </g>
+
+      <!-- Step 3: Cyclic add/strip loop -->
+      <path d="M 358 920 A 15 15 0 0 1 384 920" fill="none" stroke="#252B28" stroke-width="1.6" marker-end="url(#arrSmall)"/>
+      <path d="M 384 934 A 15 15 0 0 1 358 934" fill="none" stroke="#252B28" stroke-width="1.6" marker-end="url(#arrSmall)"/>
+      <!-- Probe pair after loop -->
+      <g stroke="#243038" stroke-width="2" fill="none" stroke-linecap="round">
+        <path d="M 404 962 L 404 942 M 404 942 L 395 928 M 404 942 L 413 928"/>
+        <path d="M 434 962 L 434 942 M 434 942 L 425 928 M 434 942 L 443 928"/>
+      </g>
+      <path d="M 413 928 c 2 -4, 6 -4, 7 -8" stroke="#5A8AC8" stroke-width="1.8" fill="none"/>
+      <path d="M 443 928 c 2 -4, 6 -4, 7 -8" stroke="#E0A636" stroke-width="1.8" fill="none"/>
+
+      <!-- Step 4: Imaging monitor screen (lifted clear above dashed divider) -->
+      <rect x="462" y="886" width="118" height="80" rx="6" fill="#E4E9EC" stroke="#5E686E" stroke-width="1.4"/>
+      <rect x="467" y="891" width="108" height="70" rx="3" fill="#181210"/>
+      <g clip-path="url(#clipMonitor)" id="monitorSpeckles"></g>
+      <rect x="512" y="966" width="18" height="6" fill="#768086"/>
+      <ellipse cx="521" cy="973" rx="18" ry="3.2" fill="#9AA4AA" stroke="#5E686E" stroke-width="0.8"/>
+
+      <!-- Horizontal dashed divider -->
+      <line x1="66" y1="986" x2="578" y2="986" stroke="#2B312E" stroke-width="1.7" stroke-dasharray="6,5"/>
+
+      <!-- Lower row: Metal-conjugated probes + UV ablation + mass spec -->
+      <path d="M 74 1028 C 70 1012, 108 1008, 134 1014 C 160 1020, 178 1012, 184 1030 C 190 1048, 180 1072, 160 1078 C 134 1084, 108 1076, 86 1080 C 66 1084, 60 1062, 68 1048 Z"
+            fill="var(--slate-fill, #CFD6D9)" stroke="#B0B9BC" stroke-width="0.9"/>
+      <g id="bLowerProbes"></g>
+      <circle cx="152" cy="1040" r="14" fill="none" stroke="#363E42" stroke-width="1.3"/>
+      <polygon points="164,1032 205,1004 205,1088 164,1048" fill="#B2D2EC" fill-opacity="0.45"/>
+
+      <!-- Zoom box 2: UV Laser ablation -->
+      <rect x="205" y="1004" width="126" height="84" fill="url(#zoomBlue)" stroke="#3D5A73" stroke-width="1.3"/>
+      <g clip-path="url(#clipZoomB2)">
+        <!-- Surface curve -->
+        <path d="M 205 1076 Q 268 1066 331 1076" fill="none" stroke="#3B423E" stroke-width="2.5"/>
+        <!-- Mini probes on surface -->
+        <g stroke="#243038" stroke-width="1.7" fill="none" stroke-linecap="round">
+          <path d="M 222 1074 v-11 l -6 -7 m 6 7 l 6 -7"/>
+          <path d="M 244 1072 v-11 l -6 -7 m 6 7 l 6 -7"/>
+          <path d="M 266 1070 v-11 l -6 -7 m 6 7 l 6 -7"/>
+          <path d="M 288 1070 v-11 l -6 -7 m 6 7 l 6 -7"/>
+          <path d="M 310 1073 v-11 l -6 -7 m 6 7 l 6 -7"/>
+        </g>
+        <circle cx="222" cy="1053" r="3" fill="#4BA8EC"/><circle cx="244" cy="1051" r="3" fill="#F0B832"/>
+        <circle cx="266" cy="1049" r="3" fill="#D94538"/><circle cx="288" cy="1049" r="3" fill="#4BA8EC"/>
+        <circle cx="310" cy="1052" r="3" fill="#D94538"/>
+        <!-- Red laser emitter cone -->
+        <polygon points="300,992 316,996 310,1014 294,1010" fill="#2A3034"/>
+        <polygon points="297,1011 307,1013 292,1071 278,1071" fill="url(#laserGrad)"/>
+      </g>
+
+      <!-- Red transfer arrow -->
+      <line x1="336" y1="1048" x2="366" y2="1048" stroke="var(--c4-deep, #D05044)" stroke-width="2.4" marker-end="url(#arrRed)"/>
+
+      <!-- Glowing red plasma droplet releasing ions -->
+      <ellipse cx="394" cy="1076" rx="16" ry="8" fill="#E83E32"/>
+      <ellipse cx="394" cy="1076" rx="10" ry="4" fill="#FF9282" opacity="0.6"/>
+      <circle cx="384" cy="1056" r="4" fill="#F0B832" stroke="#8C6214" stroke-width="0.6"/>
+      <circle cx="404" cy="1050" r="4" fill="#D94538" stroke="#7A2018" stroke-width="0.6"/>
+      <circle cx="418" cy="1062" r="4" fill="#4BA8EC" stroke="#1E5280" stroke-width="0.6"/>
+      <circle cx="396" cy="1038" r="3.5" fill="#5CB85C" stroke="#266826" stroke-width="0.6"/>
+
+      <!-- Mini mass spectrum chart B -->
+      <g transform="translate(454, 1020)">
+        <line x1="0" y1="62" x2="118" y2="62" stroke="#252B28" stroke-width="1.3"/>
+        <line x1="0" y1="62" x2="0" y2="0" stroke="#252B28" stroke-width="1.3"/>
+        <g stroke-width="2">
+          <line x1="12" y1="62" x2="12" y2="48" stroke="#265480"/>
+          <line x1="20" y1="62" x2="20" y2="30" stroke="#265480"/>
+          <line x1="28" y1="62" x2="28" y2="54" stroke="#D14032"/>
+          <line x1="36" y1="62" x2="36" y2="42" stroke="#265480"/>
+          <line x1="46" y1="62" x2="46" y2="20" stroke="#D14032"/>
+          <line x1="56" y1="62" x2="56" y2="50" stroke="#265480"/>
+          <line x1="66" y1="62" x2="66" y2="36" stroke="#D14032"/>
+          <line x1="76" y1="62" x2="76" y2="12" stroke="#265480"/>
+          <line x1="88" y1="62" x2="88" y2="44" stroke="#D14032"/>
+          <line x1="98" y1="62" x2="98" y2="34" stroke="#265480"/>
+          <line x1="108" y1="62" x2="108" y2="52" stroke="#D14032"/>
+        </g>
+        <g font-size="8" fill="#48504C" text-anchor="middle">
+          <text x="0" y="72">0</text><text x="24" y="72">200</text><text x="48" y="72">400</text>
+          <text x="72" y="72">600</text><text x="96" y="72">800</text><text x="116" y="72">1000</text>
+          <text x="58" y="81" font-size="8.5" font-weight="600">m/z</text>
+        </g>
+        <g font-size="7.5" fill="#48504C" text-anchor="end">
+          <text x="-3" y="64">0</text><text x="-3" y="49">20</text><text x="-3" y="34">40</text>
+          <text x="-3" y="19">60</text><text x="-3" y="5">80</text>
+        </g>
+      </g>
+    </g>
+
+    <!-- ================================================================ -->
+    <!-- PANEL C: 多通道空间能谱映射 (Right middle)                          -->
+    <!-- ================================================================ -->
+    <g>
+      <!-- Upper: Matrix application & laser ablation -->
+      <rect x="668" y="888" width="128" height="66" rx="3" fill="#FFFFFF" stroke="#8C9690" stroke-width="1"/>
+      <rect x="680" y="898" width="104" height="46" rx="16" fill="url(#slabGreen)" stroke="#687848" stroke-width="1"/>
+      <circle cx="764" cy="921" r="13" fill="#3B423E" fill-opacity="0.16" stroke="#3B423E" stroke-width="1.2"/>
+      <polygon points="776,912 814,868 814,968 776,930" fill="#B2D2EC" fill-opacity="0.4"/>
+
+      <!-- Zoom circle C1: honeycomb grid + laser -->
+      <circle cx="814" cy="918" r="50" fill="#F2F6FA" stroke="#36424A" stroke-width="1.4"/>
+      <g clip-path="url(#clipZoomC1)">
+        <g id="honeycombC1"></g>
+        <!-- Laser probe cone -->
+        <polygon points="846,858 866,866 854,884 834,876" fill="#2A3034"/>
+        <polygon points="842,879 849,882 828,926 814,918" fill="url(#laserGrad)"/>
+        <circle cx="822" cy="922" r="9" fill="url(#glowRed)"/>
+      </g>
+
+      <!-- Horizontal dashed divider -->
+      <line x1="664" y1="974" x2="884" y2="974" stroke="#2B312E" stroke-width="1.7" stroke-dasharray="6,5"/>
+
+      <!-- Lower: Electrospray or ion beam -->
+      <rect x="668" y="1008" width="128" height="66" rx="3" fill="#FFFFFF" stroke="#8C9690" stroke-width="1"/>
+      <path d="M 684 1022 C 708 1014, 756 1018, 774 1028 C 786 1036, 782 1062, 764 1064 C 736 1066, 692 1066, 682 1054 C 676 1044, 676 1028, 684 1022 Z"
+            fill="url(#slabPink)" stroke="#B87E7A" stroke-width="1"/>
+      <circle cx="764" cy="1040" r="13" fill="#3B423E" fill-opacity="0.12" stroke="#3B423E" stroke-width="1.2"/>
+      <polygon points="776,1032 814,988 814,1088 776,1048" fill="#B2D2EC" fill-opacity="0.4"/>
+
+      <!-- Zoom circle C2: honeycomb grid + ion probe needle -->
+      <circle cx="814" cy="1038" r="50" fill="#F2F6FA" stroke="#36424A" stroke-width="1.4"/>
+      <g clip-path="url(#clipZoomC2)">
+        <g id="honeycombC2"></g>
+        <!-- Metallic ion needle -->
+        <polygon points="848,978 858,984 824,1042 819,1038" fill="#8F989E" stroke="#3B4248" stroke-width="0.9"/>
+        <circle cx="821" cy="1040" r="11" fill="url(#glowRed)"/>
+      </g>
+
+      <!-- Red shared arrow to ionization plasma -->
+      <line x1="874" y1="980" x2="914" y2="980" stroke="var(--c4-deep, #D05044)" stroke-width="3.2" marker-end="url(#arrRed)"/>
+
+      <!-- Ionization spot + charged ions -->
+      <g transform="translate(948, 998)">
+        <ellipse cx="0" cy="18" rx="22" ry="10" fill="#DF4234" stroke="#8C2218" stroke-width="0.8"/>
+        <g fill="#4282C4" stroke="#FFFFFF" stroke-width="0.6">
+          <circle cx="-12" cy="16" r="2.2"/><circle cx="-4" cy="21" r="2.2"/><circle cx="6" cy="17" r="2.2"/><circle cx="14" cy="20" r="2.2"/>
+        </g>
+        <g transform="translate(-14,-16)">
+          <circle cx="0" cy="0" r="6" fill="#F0B832" stroke="#9A6C10" stroke-width="0.7"/>
+          <text x="0" y="3.5" font-size="9" font-weight="700" text-anchor="middle" fill="#1F2421">+</text>
+        </g>
+        <g transform="translate(12,-28)">
+          <circle cx="0" cy="0" r="6" fill="#F09C38" stroke="#9A5A10" stroke-width="0.7"/>
+          <text x="0" y="3.5" font-size="9" font-weight="700" text-anchor="middle" fill="#1F2421">+</text>
+        </g>
+        <g transform="translate(24,-8)">
+          <circle cx="0" cy="0" r="6" fill="#F0B832" stroke="#9A6C10" stroke-width="0.7"/>
+          <text x="0" y="3.5" font-size="9" font-weight="700" text-anchor="middle" fill="#1F2421">+</text>
+        </g>
+        <path d="M -8,8 L -11,-5 M 6,6 L 10,-16 M 14,10 L 20,1" stroke="#D14032" stroke-width="1.2" marker-end="url(#arrRed)"/>
+      </g>
+
+      <!-- Mini mass spectrum chart C -->
+      <g transform="translate(1018, 962)">
+        <line x1="0" y1="68" x2="116" y2="68" stroke="#252B28" stroke-width="1.3"/>
+        <line x1="0" y1="68" x2="0" y2="0" stroke="#252B28" stroke-width="1.3"/>
+        <g stroke-width="2">
+          <line x1="10" y1="68" x2="10" y2="54" stroke="#265480"/>
+          <line x1="19" y1="68" x2="19" y2="34" stroke="#265480"/>
+          <line x1="27" y1="68" x2="27" y2="58" stroke="#D14032"/>
+          <line x1="36" y1="68" x2="36" y2="44" stroke="#265480"/>
+          <line x1="46" y1="68" x2="46" y2="20" stroke="#D14032"/>
+          <line x1="56" y1="68" x2="56" y2="52" stroke="#265480"/>
+          <line x1="65" y1="68" x2="65" y2="38" stroke="#D14032"/>
+          <line x1="76" y1="68" x2="76" y2="10" stroke="#265480"/>
+          <line x1="87" y1="68" x2="87" y2="44" stroke="#D14032"/>
+          <line x1="97" y1="68" x2="97" y2="32" stroke="#265480"/>
+          <line x1="107" y1="68" x2="107" y2="54" stroke="#D14032"/>
+        </g>
+        <g font-size="8" fill="#48504C" text-anchor="middle">
+          <text x="0" y="78">0</text><text x="24" y="78">200</text><text x="48" y="78">400</text>
+          <text x="72" y="78">600</text><text x="96" y="78">800</text><text x="115" y="78">1000</text>
+          <text x="58" y="88" font-size="8.5" font-weight="600">m/z</text>
+        </g>
+        <g font-size="7.5" fill="#48504C" text-anchor="end">
+          <text x="-3" y="70">0</text><text x="-3" y="54">20</text><text x="-3" y="38">40</text>
+          <text x="-3" y="22">60</text><text x="-3" y="7">80</text>
+        </g>
+      </g>
+    </g>
+
+    <!-- ================================================================ -->
+    <!-- PANEL D: 空间多模态融合层 (Left bottom)                            -->
+    <!-- ================================================================ -->
+    <g>
+      <!-- Left column: Simultaneously -->
+      <!-- Domain i -->
+      <path d="M 86 1192 C 92 1180, 148 1178, 198 1184 C 232 1188, 248 1196, 246 1210 C 244 1222, 224 1226, 184 1226 C 142 1226, 94 1226, 84 1214 C 78 1206, 80 1198, 86 1192 Z"
+            fill="var(--slate-fill, #CFD6D9)" stroke="#B0B9BC" stroke-width="0.9"/>
+      <g id="dProbes1"></g>
+      <!-- Domain ii -->
+      <path d="M 86 1252 C 92 1240, 148 1238, 198 1244 C 232 1248, 248 1256, 246 1270 C 244 1282, 224 1286, 184 1286 C 142 1286, 94 1286, 84 1274 C 78 1266, 80 1258, 86 1252 Z"
+            fill="var(--slate-fill, #CFD6D9)" stroke="#B0B9BC" stroke-width="0.9"/>
+      <g id="dProbes2"></g>
+      <!-- Domain iii -->
+      <path d="M 86 1312 C 92 1300, 148 1298, 198 1304 C 232 1308, 248 1316, 246 1330 C 244 1342, 224 1346, 184 1346 C 142 1346, 94 1346, 84 1334 C 78 1326, 80 1318, 86 1312 Z"
+            fill="var(--slate-fill, #CFD6D9)" stroke="#B0B9BC" stroke-width="0.9"/>
+      <g id="dProbes3"></g>
+
+      <!-- Vertical dashed divider -->
+      <line x1="274" y1="1152" x2="274" y2="1364" stroke="#2B312E" stroke-width="1.8" stroke-dasharray="6,5"/>
+
+      <!-- Right column: Sequentially - 4 isometric stacked slices -->
+      <g>
+        <!-- Slice 1: Histological / Baseline -->
+        <polygon points="316,1188 470,1188 492,1174 338,1174" fill="#F0E2E2" stroke="#8C7E7E" stroke-width="0.8"/>
+        <path d="M 332 1184 C 350 1178, 434 1176, 468 1182 C 476 1184, 462 1187, 412 1187 C 362 1187, 326 1186, 332 1184 Z" fill="#C88078"/>
+        <polygon points="316,1188 470,1188 470,1192 316,1192" fill="#C2B8B8"/>
+
+        <!-- Slice 2: Non-disruptive 1 -->
+        <polygon points="316,1236 470,1236 492,1222 338,1222" fill="#EEF4F6" stroke="#7E8A8E" stroke-width="0.8"/>
+        <path d="M 332 1232 C 350 1226, 434 1224, 468 1230 C 476 1232, 462 1235, 412 1235 C 362 1235, 326 1234, 332 1232 Z" fill="#D49A94"/>
+        <g fill="#4582C0"><circle cx="358" cy="1231" r="2.2"/><circle cx="394" cy="1229" r="2.2"/><circle cx="430" cy="1231" r="2.2"/></g>
+        <g fill="#E2A438"><circle cx="376" cy="1231" r="2"/><circle cx="412" cy="1230" r="2"/><circle cx="448" cy="1232" r="2"/></g>
+        <polygon points="316,1236 470,1236 470,1240 316,1240" fill="#B8C2C6"/>
+
+        <!-- Slice 3: Non-disruptive 2 -->
+        <polygon points="316,1284 470,1284 492,1270 338,1270" fill="#F2EFF6" stroke="#857E8E" stroke-width="0.8"/>
+        <path d="M 332 1280 C 350 1274, 434 1272, 468 1278 C 476 1280, 462 1283, 412 1283 C 362 1283, 326 1282, 332 1280 Z" fill="#CCA09A"/>
+        <g fill="#9A54B8"><circle cx="364" cy="1279" r="2.2"/><circle cx="404" cy="1277" r="2.2"/><circle cx="438" cy="1279" r="2.2"/></g>
+        <g fill="#4AB898"><circle cx="382" cy="1280" r="2"/><circle cx="422" cy="1279" r="2"/></g>
+        <polygon points="316,1284 470,1284 470,1288 316,1288" fill="#BCB8C6"/>
+
+        <!-- Slice 4: Terminal disruptive -->
+        <polygon points="316,1332 470,1332 492,1318 338,1318" fill="#EFF4EB" stroke="#7D8C78" stroke-width="0.8"/>
+        <path d="M 332 1328 C 350 1322, 434 1320, 468 1326 C 476 1328, 462 1331, 412 1331 C 362 1331, 326 1330, 332 1328 Z" fill="#C4C86A"/>
+        <g fill="#4E9654"><circle cx="360" cy="1327" r="2.2"/><circle cx="390" cy="1326" r="2.2"/><circle cx="424" cy="1327" r="2.2"/><circle cx="450" cy="1327" r="2.2"/></g>
+        <polygon points="316,1332 470,1332 470,1336 316,1336" fill="#B8C2B4"/>
+
+        <!-- Curved dashed downward arrows along left edge of stack -->
+        <path d="M 314 1184 Q 290 1206 314 1230" fill="none" stroke="#252B28" stroke-width="1.4" stroke-dasharray="3,2.5" marker-end="url(#arrSmall)"/>
+        <path d="M 314 1234 Q 290 1256 314 1280" fill="none" stroke="#252B28" stroke-width="1.4" stroke-dasharray="3,2.5" marker-end="url(#arrSmall)"/>
+        <path d="M 314 1282 Q 290 1304 314 1328" fill="none" stroke="#252B28" stroke-width="1.4" stroke-dasharray="3,2.5" marker-end="url(#arrSmall)"/>
+      </g>
+    </g>
+
+    <!-- ================================================================ -->
+    <!-- PANEL E: 三维/四维建模层 (Right bottom)                            -->
+    <!-- ================================================================ -->
+    <g>
+      <!-- Col 1: Serial sections -->
+      <g>
+        <!-- Layered soft pink block with vertical cut lines -->
+        <path d="M 596 1188 C 602 1178, 636 1176, 676 1178 C 696 1179, 710 1184, 708 1196 L 708 1212 C 708 1222, 686 1228, 646 1228 C 612 1228, 594 1222, 594 1212 Z" fill="#F2D0CC" stroke="#9C7A76" stroke-width="1.1"/>
+        <path d="M 600 1190 Q 652 1184 704 1192 M 600 1204 Q 652 1198 704 1206 M 600 1216 Q 652 1212 704 1218" fill="none" stroke="#D29E98" stroke-width="0.9"/>
+        <g stroke="#252B28" stroke-width="1.3" stroke-dasharray="3.5,2.5">
+          <line x1="622" y1="1174" x2="622" y2="1234"/>
+          <line x1="650" y1="1174" x2="650" y2="1234"/>
+          <line x1="678" y1="1174" x2="678" y2="1234"/>
+        </g>
+
+        <line x1="650" y1="1238" x2="650" y2="1250" stroke="#252B28" stroke-width="1.4" marker-end="url(#arrSmall)"/>
+
+        <!-- Stacked profiling plates -->
+        <g>
+          <polygon points="596,1274 700,1274 714,1266 610,1266" fill="#E6EEF2" stroke="#6E7C84" stroke-width="0.9"/>
+          <polygon points="596,1282 700,1282 714,1274 610,1274" fill="#E6EFEA" stroke="#6E7C84" stroke-width="0.9"/>
+          <polygon points="596,1290 700,1290 714,1282 610,1282" fill="#F2E6E2" stroke="#6E7C84" stroke-width="0.9"/>
+          <rect x="614" y="1269" width="76" height="4" fill="#5D8EB4" opacity="0.7"/>
+          <rect x="614" y="1277" width="76" height="4" fill="#7AB274" opacity="0.7"/>
+          <rect x="614" y="1285" width="76" height="4" fill="#CC8478" opacity="0.7"/>
+        </g>
+
+        <line x1="650" y1="1296" x2="650" y2="1308" stroke="#252B28" stroke-width="1.4" marker-end="url(#arrSmall)"/>
+
+        <!-- Aligned registered plates -->
+        <g>
+          <polygon points="596,1334 700,1334 714,1326 610,1326" fill="#F6E6DC" stroke="#8C6E5A" stroke-width="0.9"/>
+          <polygon points="596,1340 700,1340 714,1332 610,1332" fill="#F6ECE2" stroke="#8C6E5A" stroke-width="0.9"/>
+          <polygon points="596,1346 700,1346 714,1338 610,1338" fill="#EEDCC8" stroke="#8C6E5A" stroke-width="0.9"/>
+          <polygon points="596,1352 700,1352 714,1344 610,1344" fill="#E2CCA8" stroke="#8C6E5A" stroke-width="0.9"/>
+        </g>
+      </g>
+
+      <!-- Col 2: Non-disruptive 3D -->
+      <g>
+        <!-- Overhead optical lens emitter -->
+        <rect x="836" y="1166" width="32" height="10" rx="2" fill="#4E5C54"/>
+        <ellipse cx="852" cy="1177" rx="14" ry="4" fill="#2F3B34"/>
+        <!-- Light cone -->
+        <polygon points="842,1179 862,1179 904,1254 786,1254" fill="url(#optCone)"/>
+        <g stroke="#5C7A68" stroke-width="0.9" stroke-dasharray="2.5,2.5">
+          <line x1="842" y1="1179" x2="786" y2="1254"/>
+          <line x1="862" y1="1179" x2="904" y2="1254"/>
+        </g>
+
+        <!-- Isometric translucent layered voxel cube -->
+        <g transform="translate(778, 1244)">
+          <!-- Top face -->
+          <polygon points="0,24 88,24 126,0 38,0" fill="#E4ECE6" fill-opacity="0.85" stroke="#8BA092" stroke-width="1"/>
+          <!-- Front face -->
+          <polygon points="0,24 88,24 88,92 0,92" fill="#F2D8D6" fill-opacity="0.85" stroke="#A68C8A" stroke-width="1"/>
+          <!-- Right face -->
+          <polygon points="88,24 126,0 126,68 88,92" fill="#E6C6C2" fill-opacity="0.85" stroke="#9C807E" stroke-width="1"/>
+          <!-- Internal green-tinted grid layers -->
+          <g id="voxelCubeLines"></g>
+        </g>
+      </g>
+
+      <!-- Col 3: 3D + Time -->
+      <g>
+        <!-- Curved dashed temporal axis arrow -->
+        <path d="M 970 1272 Q 1004 1196 1086 1168" fill="none" stroke="#48504C" stroke-width="1.6" stroke-dasharray="4,3.5" marker-end="url(#arrDark)"/>
+
+        <!-- 4 Isometric 3D mosaic cubes receding along time -->
+        <g id="cubes3DTime"></g>
+
+        <!-- RGB Coordinate Triad (Z green, Y blue, X red) on front-bottom cube -->
+        <g transform="translate(966, 1344)">
+          <line x1="0" y1="0" x2="0" y2="-66" stroke="#3FA34D" stroke-width="2.6"/>
+          <polygon points="-4,-62 0,-72 4,-62" fill="#3FA34D"/>
+          <line x1="0" y1="0" x2="72" y2="0" stroke="#E04338" stroke-width="2.6"/>
+          <polygon points="68,-4 78,0 68,4" fill="#E04338"/>
+          <line x1="0" y1="0" x2="-34" y2="24" stroke="#3B82C4" stroke-width="2.6"/>
+          <polygon points="-32,17 -40,28 -27,25" fill="#3B82C4"/>
+        </g>
+      </g>
+    </g>
+  </svg>
+
+  <!-- ================================================================== -->
+  <!-- CRISP HTML TEXT OVERLAYS (Exact placement, zero overlap)            -->
+  <!-- ================================================================== -->
+
+  <!-- Major Panel Letters -->
+  <div class="panel-letter" style="left: 16px; top: 15px;" data-edit="badge">A</div>
+  <div class="panel-letter" style="left: 16px; top: 814px;" data-edit="badge">B</div>
+  <div class="panel-letter" style="left: 614px; top: 814px;" data-edit="badge">C</div>
+  <div class="panel-letter" style="left: 16px; top: 1129px;" data-edit="badge">D</div>
+  <div class="panel-letter" style="left: 538px; top: 1129px;" data-edit="badge">E</div>
+
+  <!-- Left Vertical Ribbon Labels (upright stacked Chinese typography) -->
+  <div class="ribbon-label" style="left: 10px; top: 196px; width: 28px; height: 410px; font-size: 20px; gap: 10px;" data-edit="badge">
+    <span>空</span><span>间</span><span>信</span><span>号</span><span>场</span><span>感</span><span>知</span>
+  </div>
+  <div class="ribbon-label" style="left: 9px; top: 874px; width: 26px; height: 172px; font-size: 16.5px; gap: 5px;" data-edit="badge">
+    <span>空</span><span>间</span><span>特</span><span>征</span><span>成</span><span>像</span>
+  </div>
+  <div class="ribbon-label" style="left: 607px; top: 874px; width: 26px; height: 172px; font-size: 16.5px; gap: 5px;" data-edit="badge">
+    <span>空</span><span>间</span><span>能</span><span>谱</span><span>映</span><span>射</span>
+  </div>
+  <div class="ribbon-label" style="left: 9px; top: 1180px; width: 26px; height: 152px; font-size: 16.5px; gap: 6px;" data-edit="badge">
+    <span>空</span><span>间</span><span>多</span><span>模</span><span>态</span>
+  </div>
+  <div class="ribbon-label" style="left: 531px; top: 1172px; width: 26px; height: 170px; font-size: 15.5px; gap: 2px;" data-edit="badge">
+    <span>三</span><span>维</span><span style="font-size:13px; line-height:0.9;">/</span><span>四</span><span>维</span><span>建</span><span>模</span>
+  </div>
+
+  <!-- Panel A - Top Left -->
+  <div class="sec-title" style="left: 184px; top: 20px; width: 280px;" data-edit="badge">循环组合编码解码</div>
+  <div class="step-lbl" style="left: 66px; top: 68px;"><span class="step-num">1</span>预设探针集合</div>
+  <div class="step-lbl" style="left: 148px; top: 146px; font-size: 11.2px;">耦合</div>
+  <div class="step-lbl" style="left: 200px; top: 68px;"><span class="step-num">2</span>特征耦合</div>
+  <div class="step-lbl small" style="left: 222px; top: 109px; line-height: 1.38;">方案A：分支型探针阵列<br>方案B：环状锚定 + 放大</div>
+  <div class="step-lbl bold" style="left: 222px; top: 167px; font-size: 10.6px; background: rgba(250,240,228,0.82); padding: 0 3px; border-radius: 3px;">荧光信标</div>
+  <div class="step-lbl" style="left: 318px; top: 68px;"><span class="step-num">3</span>循环流程</div>
+  <div class="step-lbl center" style="left: 306px; top: 177px; width: 96px; font-size: 11px;">信号加载与剥离</div>
+  <div class="step-lbl center" style="left: 306px; top: 233px; width: 96px; font-size: 11px;">循环迭代</div>
+  <div class="step-lbl" style="left: 428px; top: 138px;"><span class="step-num">4</span>编码方案</div>
+  <div class="vert-mini" style="left: 400px; top: 208px; width: 16px; height: 74px; gap: 3px;"><span>编</span><span>码</span><span>矩</span><span>阵</span></div>
+
+  <!-- Panel A - Top Right -->
+  <div class="sec-title" style="left: 724px; top: 20px; width: 280px;" data-edit="badge">循环原位序列解码</div>
+  <div class="step-lbl" style="left: 598px; top: 68px;"><span class="step-num">1</span>预设探针集合</div>
+  <div class="step-lbl" style="left: 678px; top: 146px; font-size: 11.2px;">耦合</div>
+  <div class="step-lbl" style="left: 734px; top: 68px;"><span class="step-num">2</span>锚定耦合<br><span style="font-size: 10.5px; color: #48504C; margin-left: 14px;">(直接/缺口填充)</span></div>
+  <div class="step-lbl bold" style="left: 758px; top: 196px; font-size: 10.8px;">扩增核</div>
+  <div class="step-lbl bold" style="left: 754px; top: 256px; font-size: 10.2px; color: #B82E22; background: rgba(246,232,218,0.88); padding: 0 2px; border-radius: 2px;">目标区间</div>
+  <div class="step-lbl" style="left: 878px; top: 68px;"><span class="step-num">3</span>信号放大</div>
+  <div class="step-lbl bold" style="left: 924px; top: 152px; font-size: 11px;">扩展环</div>
+  <div class="step-lbl" style="left: 1002px; top: 68px;"><span class="step-num">4</span>序列读出</div>
+  <div class="step-lbl center" style="left: 1002px; top: 158px; width: 104px; font-size: 11.5px; font-weight: 600;">(方法A 或 方法B)</div>
+  <div class="vert-mini" style="left: 976px; top: 202px; width: 16px; height: 74px; gap: 3px;"><span>空</span><span>间</span><span>位</span><span>置</span></div>
+
+  <!-- Panel A - Middle Banner: Recent Advancements -->
+  <div class="sec-title" style="left: 78px; top: 363px; width: 132px; font-size: 18px; line-height: 1.24;" data-edit="badge">近期<br>技术演进</div>
+  <div class="step-lbl bold center" style="left: 266px; top: 348px; width: 120px;">更大采样规模</div>
+  <div class="step-lbl bold center" style="left: 468px; top: 348px; width: 130px;">更大编码字母表</div>
+  <div class="step-lbl bold center" style="left: 650px; top: 348px; width: 122px;">更长序列读出</div>
+  <div class="step-lbl bold center" style="left: 896px; top: 348px; width: 136px;">更高空间分辨率</div>
+
+  <!-- Panel A - Bottom Left -->
+  <div class="sec-title" style="left: 120px; top: 448px; width: 410px;" data-edit="badge">单元级编码锚定 <span class="sub">(原位编码)</span></div>
+  <div class="step-lbl" style="left: 72px; top: 482px;"><span class="step-num">1</span>空间排布编码</div>
+  <div class="step-lbl bold center" style="left: 84px; top: 522px; width: 88px; font-size: 11px;">印制阵列</div>
+  <div class="step-lbl" style="left: 196px; top: 470px; font-size: 11.5px;"><span class="step-num">2</span>编码写入<br><span style="margin-left: 18px;">单元内部</span></div>
+  <div class="step-lbl bold" style="left: 318px; top: 586px; font-size: 11px;">释放</div>
+  <div class="step-lbl" style="left: 454px; top: 482px;"><span class="step-num">3</span>单元/核级解析</div>
+  <div class="box-badge" style="left: 468px; top: 531px; width: 106px;">单元编码</div>
+  <div class="step-lbl small" style="left: 508px; top: 582px; line-height: 1.18; color: #2B5580; background: rgba(255,255,255,0.92); padding: 1px 3px; border-radius: 3px;">空间<br>编码</div>
+
+  <!-- Carrier chip labels -->
+  <div class="box-badge" style="left: 80px; top: 672px; width: 110px;">编码微球阵列</div>
+  <div class="box-badge" style="left: 200px; top: 672px; width: 100px;">微流控芯片</div>
+  <div class="box-badge" style="left: 312px; top: 672px; width: 100px;">簇状阵列芯片</div>
+  <div class="box-badge" style="left: 454px; top: 672px; width: 110px;">纳米微球阵</div>
+
+  <!-- Panel A - Bottom Right -->
+  <div class="sec-title" style="left: 650px; top: 448px; width: 420px;" data-edit="badge">阵列式空间捕获 <span class="sub">(空间编码解析)</span></div>
+  <div class="step-lbl" style="left: 604px; top: 482px;"><span class="step-num">1</span>空间排布编码</div>
+  <div class="step-lbl" style="left: 706px; top: 470px; font-size: 11.5px;"><span class="step-num">2</span>捕获原位<br><span style="margin-left: 18px;">特征信号</span></div>
+  <div class="step-lbl" style="left: 966px; top: 482px;"><span class="step-num">3</span>高通量解析</div>
+  <div class="step-lbl center" style="left: 814px; top: 534px; width: 72px; font-size: 11px;">文库构建</div>
+  <div class="box-badge" style="left: 984px; top: 531px; width: 130px;">空间编码</div>
+
+  <!-- Resolution scale badges -->
+  <div class="box-badge" style="left: 615px; top: 664px; width: 100px; font-size: 13px;">55μm</div>
+  <div class="box-badge" style="left: 748px; top: 664px; width: 100px; font-size: 13px;">10μm</div>
+  <div class="box-badge" style="left: 881px; top: 664px; width: 100px; font-size: 13px;">2μm</div>
+  <div class="box-badge" style="left: 1014px; top: 664px; width: 100px; font-size: 13px;">0.5μm</div>
+
+  <!-- Panel B Labels -->
+  <div class="sec-title" style="left: 150px; top: 818px; width: 320px;" data-edit="badge">多通道空间特征解析</div>
+  <div class="step-lbl" style="left: 66px; top: 854px;"><span class="step-num">1</span>编码偶联探针</div>
+  <div class="eg-note" style="left: 82px; top: 886px;">如 方法A</div>
+  <div class="step-lbl" style="left: 204px; top: 854px;"><span class="step-num">2</span>光学报告支架</div>
+  <div class="step-lbl" style="left: 338px; top: 854px;"><span class="step-num">3</span>信号加载与剥离</div>
+  <div class="step-lbl" style="left: 462px; top: 854px;"><span class="step-num">4</span>逐轮显微成像</div>
+
+  <div class="step-lbl" style="left: 66px; top: 992px;"><span class="step-num">1</span>金属标记探针</div>
+  <div class="eg-note" style="left: 82px; top: 1012px;">如 方法B</div>
+  <div class="step-lbl" style="left: 206px; top: 990px; font-size: 11.4px;"><span class="step-num">2</span>空间消融采样</div>
+  <div class="step-lbl bold" style="left: 211px; top: 1011px; font-size: 10.6px; color: #20384C;">空间激光<br>消融</div>
+  <div class="step-lbl bold" style="left: 332px; top: 1015px; width: 62px; font-size: 10.8px; color: #B82E22; text-align: center;">传输<br>释放</div>
+  <div class="step-lbl" style="left: 432px; top: 990px;"><span class="step-num">3</span>质谱特征解析</div>
+  <div class="step-lbl bold center" style="left: 466px; top: 1010px; width: 92px; font-size: 11px;">质谱检测</div>
+  <div class="vert-mini" style="left: 423px; top: 1034px; width: 14px; height: 36px; font-size: 9.5px; color: #48504C; gap: 3px;"><span>强</span><span>度</span></div>
+
+  <!-- Panel C Labels -->
+  <div class="sec-title" style="left: 724px; top: 818px; width: 320px;" data-edit="badge">多通道空间能谱映射</div>
+  <div class="step-lbl" style="left: 664px; top: 850px;"><span class="step-num">1</span>分量电离与释放</div>
+  <div class="step-lbl bold" style="left: 668px; top: 870px; font-size: 11.8px;">基质涂覆与激光解吸</div>
+  <div class="step-lbl bold" style="left: 668px; top: 986px; font-size: 11.8px;">电喷雾或离子束采样</div>
+  <div class="step-lbl bold center" style="left: 872px; top: 942px; width: 62px; font-size: 11px; color: #B82E22;">传输<br>释放</div>
+  <div class="step-lbl" style="left: 988px; top: 926px;"><span class="step-num">2</span>质谱特征解析</div>
+  <div class="step-lbl bold center" style="left: 1032px; top: 952px; width: 92px; font-size: 11px;">质谱检测</div>
+  <div class="vert-mini" style="left: 987px; top: 978px; width: 14px; height: 36px; font-size: 9.5px; color: #48504C; gap: 3px;"><span>强</span><span>度</span></div>
+
+  <!-- Panel D Labels -->
+  <div class="sec-title" style="left: 102px; top: 1134px; width: 120px;" data-edit="badge">并行采集</div>
+  <div class="step-lbl bold" style="left: 76px; top: 1164px; font-size: 11.8px;">i. 编码偶联识别探针</div>
+  <div class="step-lbl bold" style="left: 76px; top: 1226px; font-size: 11.8px;">ii. 特异性序列探针</div>
+  <div class="step-lbl bold" style="left: 76px; top: 1286px; font-size: 11.8px;">iii. 离散变异与长程特征</div>
+  <div class="eg-note" style="left: 104px; top: 1356px;">如 架构M1、架构M2</div>
+
+  <div class="sec-title" style="left: 334px; top: 1134px; width: 120px;" data-edit="badge">序贯采集</div>
+  <div class="step-lbl center" style="left: 344px; top: 1160px; width: 116px; font-size: 11px;">基准形态层</div>
+  <div class="step-lbl center" style="left: 344px; top: 1205px; width: 116px; font-size: 10.8px;">无损观测层 1</div>
+  <div class="step-lbl center" style="left: 344px; top: 1253px; width: 116px; font-size: 10.8px;">无损观测层 2</div>
+  <div class="step-lbl center" style="left: 344px; top: 1300px; width: 116px; font-size: 10.8px;">终端破损解析层</div>
+  <div class="eg-note" style="left: 340px; top: 1356px;">如 平台P1、平台P2</div>
+
+  <!-- Panel E Labels -->
+  <div class="sec-title" style="left: 590px; top: 1134px; width: 124px;" data-edit="badge">连续切片</div>
+  <div class="step-lbl center" style="left: 604px; top: 1158px; width: 92px; font-size: 11.5px;">分层切片</div>
+  <div class="step-lbl center" style="left: 604px; top: 1250px; width: 92px; font-size: 11.5px;">特征解析</div>
+  <div class="step-lbl center" style="left: 604px; top: 1308px; width: 92px; font-size: 11.5px;">空间配准</div>
+  <div class="eg-note" style="left: 620px; top: 1362px;">如 平台P1</div>
+
+  <div class="sec-title" style="left: 786px; top: 1134px; width: 132px;" data-edit="badge">无损三维</div>
+  <div class="step-lbl center" style="left: 726px; top: 1166px; width: 110px; font-size: 11px;">免标记或<br>透明化处理</div>
+  <div class="step-lbl center" style="left: 794px; top: 1340px; width: 96px; font-size: 11.5px;">厚层介质</div>
+  <div class="eg-note" style="left: 808px; top: 1362px;">如 平台P3</div>
+
+  <div class="sec-title" style="left: 980px; top: 1134px; width: 142px;" data-edit="badge">三维 + 时间</div>
+  <div class="step-lbl bold" style="left: 966px; top: 1166px; font-size: 12px;">时间轴</div>
+  <div class="step-lbl bold" style="left: 950px; top: 1260px; font-size: 14px; color: #3FA34D;">Z</div>
+  <div class="step-lbl bold" style="left: 916px; top: 1356px; font-size: 14px; color: #3B82C4;">Y</div>
+  <div class="step-lbl bold" style="left: 1052px; top: 1335px; font-size: 14px; color: #E04338;">X</div>
+</div>
+
+<!-- Deterministic procedural vector generator for high-density mosaics, grids & 3D cubes -->
+<script>
+(function() {
+  const NS = document.querySelector('svg.canvas').namespaceURI;
+  let seed = 42071;
+  function rand() {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  function el(tag, attrs, parent) {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+
+  // 1. Larger panel curves inside ellipse
+  const lpc = document.getElementById('largePanelCurves');
+  for (let i = 0; i < 22; i++) {
+    const a = rand() * Math.PI * 2;
+    const r = Math.sqrt(rand());
+    const x = 378 + Math.cos(a) * r * 38;
+    const y = 393 + Math.sin(a) * r * 19;
+    el('path', { d: `M ${x.toFixed(1)} ${y.toFixed(1)} c 3 1.5, 1 5, 4 6.5` }, lpc);
+  }
+
+  // 2. Mosaic colors (soft scientific rainbow)
+  const mCols = ['#6FE068','#A8E858','#F06B82','#6EA6E8','#C47AE2','#F2BA54','#52C8B8','#E87E64'];
+  function fillMosaic(parentId, x0, y0, w, h, nx, ny) {
+    const p = document.getElementById(parentId);
+    const cw = w / nx, ch = h / ny;
+    for (let j = 0; j < ny; j++) {
+      for (let i = 0; i < nx; i++) {
+        const c = mCols[Math.floor(rand() * mCols.length)];
+        el('rect', {
+          x: (x0 + i * cw).toFixed(1), y: (y0 + j * ch).toFixed(1),
+          width: (cw + 0.4).toFixed(1), height: (ch + 0.4).toFixed(1),
+          fill: c, opacity: (0.72 + rand() * 0.25).toFixed(2)
+        }, p);
+      }
+    }
+    // overlay glowing dots
+    const dotN = nx * ny / 2;
+    for (let k = 0; k < dotN; k++) {
+      el('circle', {
+        cx: (x0 + rand() * w).toFixed(1), cy: (y0 + rand() * h).toFixed(1),
+        r: (cw * 0.19).toFixed(1), fill: mCols[Math.floor(rand() * mCols.length)]
+      }, p);
+    }
+  }
+  fillMosaic('mosaicCoarse', 850, 367, 84, 50, 8, 5);
+  fillMosaic('mosaicFine', 978, 367, 102, 50, 20, 10);
+
+  // 3. Printing nozzle vertical rainbow lines
+  const np = document.getElementById('printingNozzles');
+  const nCols = ['#365694','#4478B8','#54A4A8','#62BA78','#A6C44A','#E6B83A','#E67A38','#C83E38','#A43E86'];
+  for (let i = 0; i < 16; i++) {
+    const x = 92 + i * 4.8;
+    const c = nCols[i % nCols.length];
+    el('line', { x1: x, y1: 538, x2: x, y2: 556, stroke: c, 'stroke-width': 2.0 }, np);
+    if (i % 2 === 0) {
+      el('line', { x1: x, y1: 562, x2: x, y2: 608, stroke: c, 'stroke-width': 1.3, 'stroke-dasharray': '3,3', opacity: 0.78 }, np);
+    }
+  }
+
+  // 4. Barcoded beads grid (2 x 7 glowing wells)
+  const bg = document.getElementById('beadsGrid');
+  for (let r = 0; r < 2; r++) {
+    for (let c = 0; c < 7; c++) {
+      const cx = 94 + c * 13.5, cy = 711 + r * 24;
+      el('circle', { cx, cy, r: 5.5, fill: '#92DAFA', stroke: '#1E5280', 'stroke-width': 0.8 }, bg);
+      el('circle', { cx: cx - 1.5, cy: cy - 1.5, r: 1.8, fill: '#FFFFFF', opacity: 0.85 }, bg);
+    }
+  }
+
+  // 5. Nanoballs grid (3 x 6 concentric spheres)
+  const ng = document.getElementById('nanoballsGrid');
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 6; c++) {
+      const cx = 469 + c * 16, cy = 706 + r * 18;
+      el('circle', { cx, cy, r: 6.2, fill: '#A8DAF2', stroke: '#5D9AC2', 'stroke-width': 0.7 }, ng);
+      el('circle', { cx, cy, r: 3.2, fill: '#E4F5FC' }, ng);
+      el('circle', { cx, cy, r: 1.4, fill: '#4B8EC2' }, ng);
+    }
+  }
+
+  // 6. Array slide rainbow tufts (Bottom right of A)
+  const tufts = document.getElementById('arraySlideTufts');
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 14; c++) {
+      const x = 609 + c * 7.2 + r * 3.5;
+      const y = 626 + r * 4;
+      el('line', { x1: x, y1: y, x2: x, y2: y - 16, stroke: nCols[(c + r * 3) % nCols.length], 'stroke-width': 2.0 }, tufts);
+    }
+  }
+
+  // 7. Captured wavy chains inside zoom circle A4
+  const cc = document.getElementById('capturedChains');
+  const chCols = ['#4BA8EC','#E68A38','#5CB85C','#C84B42','#3D68A8','#9E5CB8','#4BA8EC','#E6A238','#428C4A'];
+  for (let i = 0; i < 9; i++) {
+    const x = 720 + i * 9.5;
+    const h = 38 + (i % 3) * 14;
+    const y0 = 590;
+    el('path', {
+      d: `M ${x} ${y0} C ${x-5} ${y0-h*0.35}, ${x+5} ${y0-h*0.65}, ${x-2} ${y0-h}`,
+      stroke: chCols[i]
+    }, cc);
+  }
+
+  // 8. Progressive resolution grids (55um, 10um, 2um, 0.5um)
+  const resCols = ['#CFE4F2','#E6D6EC','#DCEAD6','#F6E2CC','#D2ECE8','#F2D4D6','#E8ECCE'];
+  function fillResGrid(parentId, x0, y0, w, h, nx, ny, hasSpot) {
+    const p = document.getElementById(parentId);
+    const cw = w / nx, ch = h / ny;
+    for (let j = 0; j < ny; j++) {
+      for (let i = 0; i < nx; i++) {
+        el('rect', {
+          x: (x0 + i * cw).toFixed(1), y: (y0 + j * ch).toFixed(1),
+          width: cw.toFixed(1), height: ch.toFixed(1),
+          fill: resCols[Math.floor(rand() * resCols.length)],
+          stroke: '#B6C0C4', 'stroke-width': nx > 8 ? '0.5' : '0.9'
+        }, p);
+      }
+    }
+    // Draw organic pastel macro-cell outlines
+    const blobs = [
+      `M ${x0+8} ${y0+18} C ${x0+22} ${y0+6}, ${x0+46} ${y0+14}, ${x0+42} ${y0+36} C ${x0+36} ${y0+52}, ${x0+8} ${y0+48}, ${x0+8} ${y0+18} Z`,
+      `M ${x0+48} ${y0+10} C ${x0+74} ${y0+4}, ${x0+94} ${y0+22}, ${x0+86} ${y0+46} C ${x0+76} ${y0+62}, ${x0+44} ${y0+54}, ${x0+48} ${y0+10} Z`,
+      `M ${x0+18} ${y0+48} C ${x0+42} ${y0+42}, ${x0+74} ${y0+54}, ${x0+70} ${y0+74} C ${x0+56} ${y0+84}, ${x0+12} ${y0+76}, ${x0+18} ${y0+48} Z`
+    ];
+    blobs.forEach(d => {
+      el('path', { d, fill: 'none', stroke: '#8A969C', 'stroke-width': '1.0', opacity: 0.72 }, p);
+    });
+    if (hasSpot) {
+      el('circle', { cx: x0 + 50, cy: y0 + 40, r: 34, fill: '#B8C4CC', 'fill-opacity': 0.25, stroke: '#252B28', 'stroke-width': '1.2' }, p);
+    }
+  }
+  fillResGrid('resGrid1', 615, 683, 100, 80, 3, 3, true);
+  fillResGrid('resGrid2', 748, 683, 100, 80, 6, 5, false);
+  fillResGrid('resGrid3', 881, 683, 100, 80, 9, 7, false);
+  fillResGrid('resGrid4', 1014, 683, 100, 80, 14, 11, false);
+
+  // 9. Panel B Y-probes inside gray domains
+  function scatterYProbes(parentId, x0, y0, count, colors) {
+    const p = document.getElementById(parentId);
+    for (let i = 0; i < count; i++) {
+      const x = x0 + rand() * 98;
+      const y = y0 + rand() * 44;
+      const ang = (rand() - 0.5) * 60;
+      const g = el('g', { transform: `translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${ang.toFixed(1)})` }, p);
+      el('path', { d: 'M 0 6 L 0 0 M 0 0 L -3.5 -4 M 0 0 L 3.5 -4', fill: 'none', stroke: '#243038', 'stroke-width': 1.25 }, g);
+      if (colors) {
+        el('circle', { cx: 3.5, cy: -5, r: 2.1, fill: colors[i % colors.length] }, g);
+      }
+    }
+  }
+  scatterYProbes('bUpperProbes', 78, 908, 12, null);
+  scatterYProbes('bLowerProbes', 78, 1024, 12, ['#4BA8EC','#F0B832','#D94538','#5CB85C']);
+
+  // 10. Panel B microscope monitor dense red/green speckle field
+  const mon = document.getElementById('monitorSpeckles');
+  for (let i = 0; i < 160; i++) {
+    const x = 470 + rand() * 102, y = 894 + rand() * 64;
+    const isRed = rand() > 0.38;
+    el('circle', {
+      cx: x.toFixed(1), cy: y.toFixed(1), r: (1.2 + rand() * 2.2).toFixed(1),
+      fill: isRed ? '#E63B2E' : '#40C44A', opacity: (0.65 + rand() * 0.35).toFixed(2)
+    }, mon);
+  }
+  for (let i = 0; i < 24; i++) {
+    el('circle', {
+      cx: (472 + rand() * 98).toFixed(1), cy: (896 + rand() * 60).toFixed(1),
+      r: (2.2 + rand() * 2).toFixed(1), fill: '#181210', stroke: '#E04838', 'stroke-width': 0.9
+    }, mon);
+  }
+
+  // 11. Panel C honeycomb hexagonal grids + plus signs
+  function fillHoneycomb(parentId, cx, cy, r) {
+    const p = document.getElementById(parentId);
+    const s = 11.5;
+    const dx = s * 1.732, dy = s * 1.5;
+    for (let row = -5; row <= 5; row++) {
+      for (let col = -5; col <= 5; col++) {
+        const hx = cx + col * dx + (row % 2 === 0 ? 0 : dx / 2);
+        const hy = cy + row * dy;
+        if (Math.hypot(hx - cx, hy - cy) > r + 14) continue;
+        let pts = '';
+        for (let k = 0; k < 6; k++) {
+          const a = Math.PI / 6 + k * Math.PI / 3;
+          pts += `${(hx + s * Math.cos(a)).toFixed(1)},${(hy + s * Math.sin(a)).toFixed(1)} `;
+        }
+        el('polygon', { points: pts.trim(), fill: (row + col) % 2 === 0 ? '#E8F0F8' : '#F4F8FC', stroke: '#5C7488', 'stroke-width': '0.9' }, p);
+        if (parentId === 'honeycombC1' && rand() > 0.42) {
+          const t = el('text', { x: hx.toFixed(1), y: (hy + 3.5).toFixed(1), 'font-size': '10', 'font-weight': '700', 'text-anchor': 'middle', fill: '#2B3A48' }, p);
+          t.textContent = '+';
+        }
+      }
+    }
+  }
+  fillHoneycomb('honeycombC1', 814, 918, 50);
+  fillHoneycomb('honeycombC2', 814, 1038, 50);
+
+  // 12. Panel D probes inside 3 horizontal domains
+  function fillDProbes() {
+    const p1 = document.getElementById('dProbes1');
+    for (let i = 0; i < 8; i++) {
+      const x = 98 + i * 19 + (rand() - 0.5) * 6;
+      const y = 1204 + (rand() - 0.5) * 18;
+      el('path', { d: `M ${x} ${y+6} v-6 l-4 -5 m4 5 l4 -5`, fill: 'none', stroke: '#3B6FA8', 'stroke-width': 1.5 }, p1);
+    }
+    const p2 = document.getElementById('dProbes2');
+    for (let i = 0; i < 10; i++) {
+      const x = 96 + i * 15 + (rand() - 0.5) * 5;
+      const y = 1264 + (rand() - 0.5) * 18;
+      el('path', { d: `M ${x} ${y+6} c -3 -3, 3 -7, 0 -10`, fill: 'none', stroke: i % 2 === 0 ? '#A83832' : '#2E5888', 'stroke-width': 1.5 }, p2);
+    }
+    const p3 = document.getElementById('dProbes3');
+    for (let i = 0; i < 9; i++) {
+      const x = 96 + i * 17 + (rand() - 0.5) * 5;
+      const y = 1324 + (rand() - 0.5) * 18;
+      const c = ['#A83832','#3B6FA8','#588C46','#8C4EA8'][i % 4];
+      if (i % 2 === 0) {
+        el('path', { d: `M ${x} ${y+5} v-5 l-3.5 -4 m3.5 4 l3.5 -4`, fill: 'none', stroke: c, 'stroke-width': 1.5 }, p3);
+      } else {
+        el('path', { d: `M ${x-4} ${y} h8`, stroke: c, 'stroke-width': 2, 'stroke-linecap': 'round' }, p3);
+      }
+    }
+  }
+  fillDProbes();
+
+  // 13. Panel E translucent voxel cube internal grid lines
+  const vl = document.getElementById('voxelCubeLines');
+  for (let i = 1; i < 4; i++) {
+    const yy = 24 + i * 17;
+    el('line', { x1: 0, y1: yy, x2: 88, y2: yy, stroke: '#B0D0BA', 'stroke-width': 1.1, opacity: 0.7 }, vl);
+    el('line', { x1: 88, y1: yy, x2: 126, y2: yy - 24, stroke: '#9EBFA8', 'stroke-width': 1.1, opacity: 0.7 }, vl);
+  }
+  for (let i = 1; i < 5; i++) {
+    const xx = i * 18;
+    el('line', { x1: xx, y1: 24, x2: xx + 38, y2: 0, stroke: '#9CB8A6', 'stroke-width': 0.9, opacity: 0.65 }, vl);
+  }
+  // Green cross-slice bands inside cube
+  el('polygon', { points: '12,34 78,34 114,12 48,12', fill: '#7AC488', 'fill-opacity': 0.32 }, vl);
+  el('polygon', { points: '12,56 78,56 114,34 48,34', fill: '#7AC488', 'fill-opacity': 0.28 }, vl);
+  el('polygon', { points: '12,78 78,78 114,56 48,56', fill: '#7AC488', 'fill-opacity': 0.24 }, vl);
+
+  // 14. Panel E: 4 Isometric 3D + Time colorful mosaic cubes
+  const c3t = document.getElementById('cubes3DTime');
+  const cubeSpecs = [
+    { x: 1084, y: 1170, w: 30, h: 30, dx: 14, dy: -11 },
+    { x: 1052, y: 1200, w: 38, h: 38, dx: 17, dy: -13 },
+    { x: 1014, y: 1236, w: 46, h: 46, dx: 20, dy: -16 },
+    { x: 966,  y: 1280, w: 58, h: 58, dx: 25, dy: -19 }
+  ];
+  const cPal = ['#35E2B8','#44B8E8','#7CE852','#F0D238','#EC5C88','#9A64E8','#E89642'];
+  function drawMosaicCube(sp) {
+    const g = el('g', {}, c3t);
+    const { x, y, w, h, dx, dy } = sp;
+    // Front face
+    el('rect', { x, y, width: w, height: h, fill: '#2D6072', stroke: '#FFFFFF', 'stroke-width': 0.6 }, g);
+    // Top face
+    el('polygon', { points: `${x},${y} ${x+w},${y} ${x+w+dx},${y+dy} ${x+dx},${y+dy}`, fill: '#488894', stroke: '#FFFFFF', 'stroke-width': 0.6 }, g);
+    // Right face
+    el('polygon', { points: `${x+w},${y} ${x+w+dx},${y+dy} ${x+w+dx},${y+h+dy} ${x+w},${y+h}`, fill: '#264E5C', stroke: '#FFFFFF', 'stroke-width': 0.6 }, g);
+
+    const n = 5;
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        // Front cells
+        el('rect', {
+          x: (x + i * w / n).toFixed(1), y: (y + j * h / n).toFixed(1),
+          width: (w / n).toFixed(1), height: (h / n).toFixed(1),
+          fill: cPal[Math.floor(rand() * cPal.length)], opacity: (0.58 + rand() * 0.36).toFixed(2)
+        }, g);
+        // Top cells
+        const tx0 = x + i * w / n + j * dx / n;
+        const ty0 = y + j * dy / n;
+        const tx1 = tx0 + w / n, tx2 = tx1 + dx / n, tx3 = tx0 + dx / n;
+        const ty2 = ty0 + dy / n;
+        el('polygon', {
+          points: `${tx0.toFixed(1)},${ty0.toFixed(1)} ${tx1.toFixed(1)},${ty0.toFixed(1)} ${tx2.toFixed(1)},${ty2.toFixed(1)} ${tx3.toFixed(1)},${ty2.toFixed(1)}`,
+          fill: cPal[Math.floor(rand() * cPal.length)], opacity: (0.62 + rand() * 0.35).toFixed(2)
+        }, g);
+        // Right cells
+        const rx0 = x + w + i * dx / n;
+        const ry0 = y + j * h / n + i * dy / n;
+        const rx1 = rx0 + dx / n;
+        const ry1 = ry0 + dy / n;
+        const ry2 = ry1 + h / n;
+        const ry3 = ry0 + h / n;
+        el('polygon', {
+          points: `${rx0.toFixed(1)},${ry0.toFixed(1)} ${rx1.toFixed(1)},${ry1.toFixed(1)} ${rx1.toFixed(1)},${ry2.toFixed(1)} ${rx0.toFixed(1)},${ry3.toFixed(1)}`,
+          fill: cPal[Math.floor(rand() * cPal.length)], opacity: (0.55 + rand() * 0.35).toFixed(2)
+        }, g);
+      }
+    }
+    // Clean white outer frame
+    el('rect', { x, y, width: w, height: h, fill: 'none', stroke: '#3B423E', 'stroke-width': 0.9 }, g);
+    el('polygon', { points: `${x},${y} ${x+w},${y} ${x+w+dx},${y+dy} ${x+dx},${y+dy}`, fill: 'none', stroke: '#3B423E', 'stroke-width': 0.9 }, g);
+    el('polygon', { points: `${x+w},${y} ${x+w+dx},${y+dy} ${x+w+dx},${y+h+dy} ${x+w},${y+h}`, fill: 'none', stroke: '#3B423E', 'stroke-width': 0.9 }, g);
+  }
+  cubeSpecs.forEach(drawMosaicCube);
+})();
+</script>
+</body>
+</html>

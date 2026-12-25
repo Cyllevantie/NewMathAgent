@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>深度变分自编码器（VAE）多层级表征压缩与重构架构</title>
+  <style>
+    :root {
+      --canvas-bg: #ffffff;
+      --ink-primary: #201c1a;
+      --ink-secondary: #504640;
+      --ink-muted: #746e67;
+      --line-stroke: #1c1917;
+      --c1: #E9575E;
+      --c1-tint: #FDEEEF;
+      --c2: #86C060;
+      --c2-tint: #EEF6E8;
+      --c3: #EF7A7C;
+      --c3-tint: #FBE4E4;
+      --c4: #5357A2;
+      --c4-tint: #ECECF6;
+      --c5: #7C77BC;
+      --c5-tint: #F0EFF8;
+      --c6: #504640;
+      --c6-tint: #D7D7D7;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--canvas-bg, #ffffff);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "SimHei", "Helvetica Neue", Arial, sans-serif;
+      color: var(--ink-primary, #201c1a);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .fig {
+      position: relative;
+      width: 1160px;
+      height: 980px;
+      overflow: hidden;
+      background: var(--canvas-bg, #ffffff);
+    }
+
+    /* Panel label A */
+    .panel-tag {
+      position: absolute;
+      left: 72px;
+      top: 48px;
+      width: 60px;
+      height: 62px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      font-size: 46px;
+      font-weight: 800;
+      line-height: 1.2;
+      color: var(--ink-primary, #201c1a);
+      user-select: none;
+    }
+
+    /* Main figure title centered over upper branch */
+    .fig-title {
+      position: absolute;
+      left: 156px;
+      width: 760px;
+      top: 62px;
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 40px;
+      font-weight: 500;
+      line-height: 1.2;
+      color: var(--ink-primary, #201c1a);
+      letter-spacing: 1px;
+    }
+
+    /* Main inline SVG architecture diagram */
+    .arch-svg {
+      position: absolute;
+      inset: 0;
+      width: 1160px;
+      height: 980px;
+      display: block;
+    }
+
+    /* HTML overlay boxes for crisp editable typography and math */
+    .node-box {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--canvas-bg, #ffffff);
+      border: 2.6px solid var(--line-stroke, #1c1917);
+      color: var(--ink-primary, #201c1a);
+    }
+
+    .vertical-label {
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      font-size: 35px;
+      font-weight: 500;
+      letter-spacing: 11px;
+      line-height: 1.1;
+      padding-top: 10px;
+      user-select: none;
+    }
+
+    .horiz-label {
+      font-size: 37px;
+      font-weight: 500;
+      letter-spacing: 3px;
+      line-height: 1.2;
+      user-select: none;
+    }
+
+    /* Encoder / Decoder text labels sitting cleanly above SVG trapezoids */
+    .trap-label {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      font-size: 34px;
+      font-weight: 500;
+      letter-spacing: 10px;
+      padding-top: 8px;
+      line-height: 1.1;
+      color: var(--ink-primary, #201c1a);
+      pointer-events: none;
+    }
+
+    /* Latent formula boxes */
+    .latent-box {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2.6px solid var(--line-stroke, #1c1917);
+      color: var(--ink-primary, #201c1a);
+      font-family: "Times New Roman", "STIX Two Math", Georgia, serif;
+      line-height: 1.1;
+    }
+
+    .latent-param {
+      width: 68px;
+      height: 78px;
+      background: var(--c3, #EF7A7C);
+      font-size: 46px;
+      font-style: italic;
+      font-weight: 500;
+      padding-bottom: 4px;
+    }
+
+    .latent-param.mu {
+      left: 432px;
+      top: 204px;
+    }
+
+    .latent-param.sigma {
+      left: 432px;
+      top: 312px;
+    }
+
+    .latent-main {
+      left: 512px;
+      width: 116px;
+      height: 186px;
+      font-family: "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+      font-size: 62px;
+      font-weight: 700;
+      letter-spacing: -1px;
+    }
+
+    .latent-main sup {
+      font-size: 35px;
+      font-weight: 700;
+      vertical-align: super;
+      margin-left: 1px;
+      line-height: 0;
+    }
+
+    .latent-main.zu {
+      top: 204px;
+      background: var(--c3, #EF7A7C);
+    }
+
+    .latent-main.zk {
+      top: 548px;
+      background: var(--c5, #7C77BC);
+    }
+
+    /* Middle emblem brand caption (positioned cleanly left of lower Decoder x=657) */
+    .brand-caption {
+      position: absolute;
+      left: 454px;
+      top: 498px;
+      width: 188px;
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      font-size: 35px;
+      font-weight: 800;
+      font-style: italic;
+      letter-spacing: 0.3px;
+      color: var(--ink-primary, #201c1a);
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    /* Summation badge sitting cleanly above the merge tick */
+    .sum-badge {
+      position: absolute;
+      left: 966px;
+      top: 431px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--canvas-bg, #ffffff);
+      border: 2px solid var(--line-stroke, #1c1917);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--ink-primary, #201c1a);
+    }
+
+    /* Training plan title & arrow labels */
+    .plan-heading {
+      position: absolute;
+      left: 132px;
+      top: 752px;
+      width: 240px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      font-size: 30px;
+      font-weight: 500;
+      color: var(--ink-primary, #201c1a);
+      letter-spacing: 1.5px;
+      line-height: 1.2;
+    }
+
+    .stage-label {
+      position: absolute;
+      top: 814px;
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 30px;
+      font-weight: 500;
+      color: var(--ink-primary, #201c1a);
+      letter-spacing: 2px;
+      line-height: 1.2;
+      pointer-events: none;
+    }
+
+    .stage-label.s1 {
+      left: 138px;
+      width: 250px;
+    }
+
+    .stage-label.s2 {
+      left: 432px;
+      width: 236px;
+    }
+
+    .stage-label.s3 {
+      left: 712px;
+      width: 236px;
+    }
+  </style>
+</head>
+<body>
+  <div class="fig">
+    <!-- Main vector geometry layer -->
+    <svg class="arch-svg" viewBox="0 0 1160 980" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+      <defs>
+        <!-- Subtle progressive shading overlays for the 3 green training arrows -->
+        <linearGradient id="arrowShade1" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="#ffffff" stop-opacity="0.06" />
+        </linearGradient>
+        <linearGradient id="arrowShade2" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.05" />
+          <stop offset="100%" stop-color="#000000" stop-opacity="0.07" />
+        </linearGradient>
+        <linearGradient id="arrowShade3" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#000000" stop-opacity="0.08" />
+          <stop offset="100%" stop-color="#000000" stop-opacity="0.18" />
+        </linearGradient>
+        <!-- Subtle depth shading for trapezoids -->
+        <linearGradient id="encShade" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.06" />
+          <stop offset="100%" stop-color="#000000" stop-opacity="0.05" />
+        </linearGradient>
+        <linearGradient id="decShadeBlue" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.06" />
+          <stop offset="100%" stop-color="#000000" stop-opacity="0.07" />
+        </linearGradient>
+      </defs>
+
+      <!-- ================= CONNECTORS (UPPER BRANCH) ================= -->
+      <!-- Input -> Encoder -->
+      <line x1="231" y1="297" x2="265" y2="297" stroke="var(--line-stroke, #1c1917)" stroke-width="2.6" />
+      <!-- Encoder -> mu/sigma -> Z^U symmetric diamond fork -->
+      <polyline points="421,297 432,276" fill="none" stroke="var(--line-stroke, #1c1917)" stroke-width="2.4" />
+      <polyline points="421,297 432,318" fill="none" stroke="var(--line-stroke, #1c1917)" stroke-width="2.4" />
+      <polyline points="500,276 512,297" fill="none" stroke="var(--line-stroke, #1c1917)" stroke-width="2.4" />
+      <polyline points="500,318 512,297" fill="none" stroke="var(--line-stroke, #1c1917)" stroke-width="2.4" />
+      <!-- Z^U -> Upper Decoder -->
+      <line x1="628" y1="297" x2="657" y2="297" stroke="var(--line-stroke, #1c1917)" stroke-width="2.6" />
+      <!-- Upper Decoder -> Upper Output Component -->
+      <line x1="813" y1="297" x2="841" y2="297" stroke="var(--line-stroke, #1c1917)" stroke-width="2.6" />
+
+      <!-- ================= CONNECTORS (LOWER BRANCH) ================= -->
+      <!-- Covariates -> Z^K -->
+      <line x1="498" y1="641" x2="512" y2="641" stroke="var(--line-stroke, #1c1917)" stroke-width="2.6" />
+      <!-- Z^K -> Lower Decoder -->
+      <line x1="628" y1="641" x2="657" y2="641" stroke="var(--line-stroke, #1c1917)" stroke-width="2.6" />
+      <!-- Lower Decoder -> Lower Output Component -->
+      <line x1="813" y1="641" x2="841" y2="641" stroke="var(--line-stroke, #1c1917)" stroke-width="2.6" />
+
+      <!-- ================= MERGE / SUMMATION CONNECTORS ================= -->
+      <polyline points="941,297 960,297 960,451 977,468 996,468" fill="none" stroke="var(--line-stroke, #1c1917)" stroke-width="2.6" stroke-linejoin="miter" />
+      <polyline points="941,641 960,641 960,485 977,468" fill="none" stroke="var(--line-stroke, #1c1917)" stroke-width="2.6" stroke-linejoin="miter" />
+
+      <!-- ================= UPPER BRANCH TRAPEZOIDS ================= -->
+      <!-- Encoder (coral red) -->
+      <g data-edit="card">
+        <polygon points="265,149 421,199 421,395 265,445"
+                 fill="var(--c1, #E9575E)" stroke="var(--line-stroke, #1c1917)" stroke-width="2.6" stroke-linejoin="miter" />
+        <polygon points="265,149 421,199 421,395 265,445"
+                 fill="url(#encShade)" pointer-events="none" />
+      </g>
+
+      <!-- Upper Decoder (coral red) -->
+      <g data-edit="card">
+        <polygon points="657,199 813,149 813,445 657,395"
+                 fill="var(--c1, #E9575E)" stroke="var(--line-stroke, #1c1917)" stroke-width="2.6" stroke-linejoin="miter" />
+        <polygon points="657,199 813,149 813,445 657,395"
+                 fill="url(#encShade)" pointer-events="none" />
+      </g>
+
+      <!-- ================= LOWER BRANCH TRAPEZOID ================= -->
+      <!-- Lower Decoder (indigo) -->
+      <g data-edit="card">
+        <polygon points="657,543 813,493 813,789 657,739"
+                 fill="var(--c4, #5357A2)" stroke="var(--line-stroke, #1c1917)" stroke-width="2.6" stroke-linejoin="miter" />
+        <polygon points="657,543 813,493 813,789 657,739"
+                 fill="url(#decShadeBlue)" pointer-events="none" />
+      </g>
+
+      <!-- ================= MIDDLE SPECTRAL DENSITY SILHOUETTE ================= -->
+      <!-- Domain-general multi-modal latent signal density profile -->
+      <g id="signal-profile" data-edit="illustration">
+        <path d="M 284,466
+                 L 310,465 L 325,464 L 336,461 L 343,456 L 349,446 L 354,436 L 358,429 L 362,425
+                 L 365,431 L 369,442 L 373,450 L 377,446 L 380,453 L 384,458 L 389,455 L 395,461
+                 L 404,463 L 418,465 L 442,465 L 456,464 L 466,462 L 474,458 L 479,449 L 483,438
+                 L 486,422 L 489,412 L 492,419 L 495,433 L 499,447 L 504,455 L 510,460 L 518,463
+                 L 532,465 L 560,465 L 578,464 L 589,462 L 598,458 L 605,453 L 611,449 L 617,452
+                 L 623,457 L 631,461 L 642,464 L 657,464 L 667,462 L 674,457 L 679,445 L 683,431
+                 L 687,418 L 690,414 L 693,424 L 697,438 L 702,449 L 708,455 L 713,459 L 718,455
+                 L 723,461 L 732,464 L 748,465 L 758,466 Z"
+              fill="var(--ink-primary, #201c1a)" stroke="var(--ink-primary, #201c1a)" stroke-width="0.6" />
+        <line x1="276" y1="466.5" x2="764" y2="466.5" stroke="var(--ink-primary, #201c1a)" stroke-width="1.6" />
+      </g>
+
+      <!-- ================= MINIMALIST BOTTLENECK VAE EMBLEM ================= -->
+      <!-- Clean geometric symmetric autoencoder icon matching visual weight of original silhouette -->
+      <g transform="translate(368, 496)" data-edit="illustration">
+        <!-- Left compressing mini-trapezoid -->
+        <polygon points="0,4 28,15 28,39 0,50" fill="var(--ink-primary, #201c1a)" />
+        <!-- Right expanding mini-trapezoid -->
+        <polygon points="46,15 74,4 74,50 46,39" fill="var(--c6, #504640)" />
+        <!-- Central latent bottleneck node -->
+        <line x1="28" y1="27" x2="46" y2="27" stroke="var(--ink-primary, #201c1a)" stroke-width="3" />
+        <circle cx="37" cy="27" r="7" fill="var(--c1, #E9575E)" stroke="var(--ink-primary, #201c1a)" stroke-width="2.2" />
+        <circle cx="37" cy="27" r="2.2" fill="var(--canvas-bg, #ffffff)" />
+      </g>
+
+      <!-- ================= TRAINING PLAN CHEVRON ARROWS ================= -->
+      <!-- Drawn right-to-left so each preceding tip cleanly cuts into the next arrow -->
+      <!-- Stage 3: 联合微调 -->
+      <g data-edit="card">
+        <polygon points="668,814 948,814 948,788 992,843 948,898 948,872 668,872"
+                 fill="var(--c2, #86C060)" stroke="var(--line-stroke, #1c1917)" stroke-width="2.4" stroke-linejoin="miter" />
+        <polygon points="668,814 948,814 948,788 992,843 948,898 948,872 668,872"
+                 fill="url(#arrowShade3)" pointer-events="none" />
+      </g>
+
+      <!-- Stage 2: 未知阶段 -->
+      <g data-edit="card">
+        <polygon points="388,814 668,814 668,788 712,843 668,898 668,872 388,872"
+                 fill="var(--c2, #86C060)" stroke="var(--line-stroke, #1c1917)" stroke-width="2.4" stroke-linejoin="miter" />
+        <polygon points="388,814 668,814 668,788 712,843 668,898 668,872 388,872"
+                 fill="url(#arrowShade2)" pointer-events="none" />
+      </g>
+
+      <!-- Stage 1: 已知阶段 -->
+      <g data-edit="card">
+        <polygon points="138,814 388,814 388,788 432,843 388,898 388,872 138,872"
+                 fill="var(--c2, #86C060)" stroke="var(--line-stroke, #1c1917)" stroke-width="2.4" stroke-linejoin="miter" />
+        <polygon points="138,814 388,814 388,788 432,843 388,898 388,872 138,872"
+                 fill="url(#arrowShade1)" pointer-events="none" />
+      </g>
+    </svg>
+
+    <!-- Panel Label -->
+    <div class="panel-tag" data-edit="badge">A</div>
+
+    <!-- Title -->
+    <div class="fig-title" data-edit="badge">深度变分自编码器架构</div>
+
+    <!-- Left Input Box (Accessibility -> 观测输入) -->
+    <div class="node-box vertical-label" style="left:131px; top:149px; width:100px; height:296px;" data-edit="card">
+      观测输入
+    </div>
+
+    <!-- Encoder Label -->
+    <div class="trap-label" style="left:265px; top:149px; width:156px; height:296px;">
+      编码器
+    </div>
+
+    <!-- Latent mean / std / Z^U -->
+    <div class="latent-box latent-param mu" data-edit="formula">μ</div>
+    <div class="latent-box latent-param sigma" data-edit="formula">σ</div>
+    <div class="latent-box latent-main zu" data-edit="formula">Z<sup>U</sup></div>
+
+    <!-- Upper Decoder Label -->
+    <div class="trap-label" style="left:657px; top:149px; width:156px; height:296px;">
+      解码器
+    </div>
+
+    <!-- Upper Reconstructed Component Box (clean empty box matching original) -->
+    <div class="node-box" style="left:841px; top:149px; width:100px; height:296px;" data-edit="card"></div>
+
+    <!-- Middle Emblem Label -->
+    <div class="brand-caption" data-edit="badge">DeepVAE</div>
+
+    <!-- Lower Covariates Box -->
+    <div class="node-box horiz-label" style="left:198px; top:587px; width:300px; height:108px;" data-edit="card">
+      已知协变量
+    </div>
+
+    <!-- Lower Known Latent Box Z^K -->
+    <div class="latent-box latent-main zk" data-edit="formula">Z<sup>K</sup></div>
+
+    <!-- Lower Decoder Label -->
+    <div class="trap-label" style="left:657px; top:493px; width:156px; height:296px;">
+      解码器
+    </div>
+
+    <!-- Lower Reconstructed Component Box (clean empty box matching original) -->
+    <div class="node-box" style="left:841px; top:493px; width:100px; height:296px;" data-edit="card"></div>
+
+    <!-- Summation Node Badge -->
+    <div class="sum-badge" data-edit="badge">+</div>
+
+    <!-- Right Reconstructed Output Box -->
+    <div class="node-box vertical-label" style="left:996px; top:320px; width:100px; height:296px;" data-edit="card">
+      观测重构
+    </div>
+
+    <!-- Bottom Training Plan Header & Stage Labels -->
+    <div class="plan-heading" data-edit="badge">训练流程</div>
+    <div class="stage-label s1">已知阶段</div>
+    <div class="stage-label s2">未知阶段</div>
+    <div class="stage-label s3">联合微调</div>
+  </div>
+</body>
+</html>

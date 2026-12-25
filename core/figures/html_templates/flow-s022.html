@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>环形镜与衍射光栅三维光路原理图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1a1e1e;
+    --c1: #39d4d6;
+    --c1-deep: #149396;
+    --c2: #d7d9da;
+    --c2-light: #e5e8ec;
+    --c3: #dc51e1;
+    --c4: #808582;
+    --c5: #c95f56;
+    --c6: #414949;
+    --c-green: #2ed145;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg, #ffffff);
+    color: var(--ink-primary, #1a1e1e);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1160px;
+    height: 944px;
+    background: var(--canvas-bg, #ffffff);
+    overflow: hidden;
+  }
+
+  .svg-layer {
+    position: absolute;
+    inset: 0;
+    width: 1160px;
+    height: 944px;
+    pointer-events: none;
+  }
+
+  .panel-label {
+    position: absolute;
+    left: 48px;
+    top: 44px;
+    font-size: 46px;
+    font-weight: 900;
+    line-height: 1.38;
+    color: var(--ink-primary, #1a1e1e);
+    font-family: "Helvetica Neue", Arial, "Microsoft YaHei", sans-serif;
+  }
+
+  .opt-label {
+    position: absolute;
+    font-size: 32px;
+    font-weight: 500;
+    line-height: 1.22;
+    color: var(--ink-primary, #1a1e1e);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .angle-label {
+    position: absolute;
+    font-family: "Times New Roman", "STIXGeneral", Georgia, serif;
+    font-style: italic;
+    font-size: 29px;
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--ink-primary, #1a1e1e);
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig" id="fig-root">
+
+  <svg class="svg-layer" viewBox="0 0 1160 944" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+    <defs>
+      <!-- Grating groove hatching pattern (fine parallel rulings) -->
+      <pattern id="gratingGrooves" width="5.5" height="5.5" patternUnits="userSpaceOnUse" patternTransform="rotate(-40)">
+        <rect width="5.5" height="5.5" style="fill: var(--c6, #414949);"/>
+        <line x1="0" y1="0" x2="0" y2="5.5" stroke="#858e8e" stroke-width="1.3" stroke-opacity="0.48"/>
+        <line x1="2.8" y1="0" x2="2.8" y2="5.5" stroke="#181c1c" stroke-width="1.2" stroke-opacity="0.72"/>
+      </pattern>
+
+      <!-- Subtle glass mirror top shading -->
+      <linearGradient id="mirrorTop" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#c9cdd3" stop-opacity="0.95"/>
+        <stop offset="100%" stop-color="#e1e4e8" stop-opacity="0.95"/>
+      </linearGradient>
+
+      <!-- Cyan beam volume gradient -->
+      <linearGradient id="cyanBeamMain" x1="0%" y1="100%" x2="100%" y2="0%">
+        <stop offset="0%" style="stop-color: var(--c1, #39d4d6);" stop-opacity="0.82"/>
+        <stop offset="65%" style="stop-color: var(--c1, #39d4d6);" stop-opacity="0.72"/>
+        <stop offset="100%" style="stop-color: var(--c1, #39d4d6);" stop-opacity="0.58"/>
+      </linearGradient>
+      <linearGradient id="cyanBeamDark" x1="0%" y1="100%" x2="100%" y2="0%">
+        <stop offset="0%" style="stop-color: var(--c1-deep, #149396);" stop-opacity="0.58"/>
+        <stop offset="100%" style="stop-color: var(--c1-deep, #149396);" stop-opacity="0.75"/>
+      </linearGradient>
+
+      <!-- Semicircle soft shading -->
+      <linearGradient id="semiFill" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" style="stop-color: var(--c2, #d7d9da);" stop-opacity="0.76"/>
+        <stop offset="100%" style="stop-color: var(--c2, #d7d9da);" stop-opacity="0.88"/>
+      </linearGradient>
+
+      <!-- Red and Cyan spot glow -->
+      <radialGradient id="spotRed" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" style="stop-color: var(--c5, #c95f56);" stop-opacity="0.95"/>
+        <stop offset="62%" style="stop-color: var(--c5, #c95f56);" stop-opacity="0.75"/>
+        <stop offset="100%" style="stop-color: var(--c5, #c95f56);" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="spotCyan" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" style="stop-color: var(--c1, #39d4d6);" stop-opacity="0.98"/>
+        <stop offset="62%" style="stop-color: var(--c1, #39d4d6);" stop-opacity="0.72"/>
+        <stop offset="100%" style="stop-color: var(--c1, #39d4d6);" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+
+    <!-- ================================================================ -->
+    <!-- PART A: UPPER SEMICIRCLE PROJECTION SCREEN & DIFFRACTED SPECTRUM -->
+    <!-- ================================================================ -->
+
+    <!-- Shaded grey semicircle projection plane (center 849, 266, r=204) -->
+    <path d="M 645 266 A 204 204 0 0 1 1053 266 Z"
+          fill="url(#semiFill)" stroke="#111515" stroke-width="4.8" stroke-dasharray="5.5, 4.0" stroke-linejoin="round"/>
+
+    <!-- Dashed diagonal axis connecting Grating focal spot (754, 360) to semicircle center (849, 266) -->
+    <line x1="752" y1="362" x2="849" y2="266" stroke="var(--c6, #414949)" stroke-width="4.0" stroke-dasharray="6, 3.5"/>
+
+    <!-- Vertical normal line on upper semicircle -->
+    <line x1="849" y1="266" x2="849" y2="62" stroke="var(--c6, #414949)" stroke-width="4.6"/>
+
+    <!-- Tilted diffraction vector line to red spot (792.8, 69.9) -->
+    <line x1="849" y1="266" x2="792.8" y2="69.9" stroke="var(--c6, #414949)" stroke-width="4.4" stroke-opacity="0.82"/>
+
+    <!-- Angle arc for upper beta -->
+    <path d="M 822.4 173.4 A 96 96 0 0 1 849 170" fill="none" stroke="var(--ink-primary, #1a1e1e)" stroke-width="3.0"/>
+
+    <!-- ================================================================ -->
+    <!-- PART B: INCIDENT BEAM & REFERENCE AXIS (LIGHT SOURCE -> MIRROR)  -->
+    <!-- ================================================================ -->
+
+    <!-- Reference dashed line going down-left from mirror center (556, 316) -->
+    <line x1="556" y1="316" x2="132" y2="762" stroke="var(--c6, #414949)" stroke-width="3.6" stroke-dasharray="6, 3.5"/>
+
+    <!-- Incident expanding cyan optical beam (3D volume with front bright & inner dark facet) -->
+    <polygon points="292,874 532,320 568,308 308,864" fill="url(#cyanBeamMain)"/>
+    <polygon points="296,872 560,308 594,302 310,860" fill="url(#cyanBeamDark)"/>
+    <!-- Crisp faint edge glow ray tip extending below light source -->
+    <line x1="283" y1="896" x2="544" y2="318" stroke="var(--c1, #39d4d6)" stroke-width="1.5" stroke-opacity="0.45"/>
+    <!-- Dark optical center axis ray -->
+    <line x1="292" y1="868" x2="548" y2="316" stroke="var(--c6, #414949)" stroke-width="3.8" stroke-linecap="round"/>
+
+    <!-- Dotted angle arc for upper gamma (between dashed line & incident beam) -->
+    <path d="M 454.5 422.5 A 148 148 0 0 0 491.5 446.5" fill="none" stroke="var(--c6, #414949)" stroke-width="3.2" stroke-dasharray="3.5, 3.5"/>
+
+    <!-- ================================================================ -->
+    <!-- PART C: TOROIDAL MIRROR (ISOMETRIC 3D RECTANGULAR BLOCK)         -->
+    <!-- ================================================================ -->
+    <g id="toroidal-mirror">
+      <!-- Right side dark-grey face -->
+      <polygon points="544,282 637,214 637,256 544,324" fill="var(--c4, #808582)" stroke="#b4b8bc" stroke-width="0.6"/>
+      <!-- Top horizontal slanted face -->
+      <polygon points="489,278 582,210 637,214 544,282" fill="url(#mirrorTop)" stroke="#c8ccd2" stroke-width="0.6"/>
+      <!-- Front vertical face (light translucent blue-grey) -->
+      <polygon points="489,278 544,282 544,324 489,319" fill="var(--c2-light, #e5e8ec)" fill-opacity="0.92" stroke="#bcc2c9" stroke-width="0.8"/>
+      <!-- Subtle specular reflection on underside where beam hits -->
+      <ellipse cx="566" cy="296" rx="22" ry="8" transform="rotate(-16 566 296)" fill="var(--c1, #39d4d6)" fill-opacity="0.16"/>
+    </g>
+
+    <!-- ================================================================ -->
+    <!-- PART D: REFLECTED BEAM (TOROIDAL MIRROR -> GRATING)              -->
+    <!-- ================================================================ -->
+    <polygon points="564,294 590,290 730,360 714,368" fill="url(#cyanBeamMain)"/>
+    <polygon points="566,288 582,286 734,358 724,364" fill="url(#cyanBeamDark)"/>
+    <!-- Crisp highlight line -->
+    <line x1="572" y1="292" x2="722" y2="362" stroke="var(--c1-deep, #149396)" stroke-width="2.0" stroke-opacity="0.65"/>
+
+    <!-- ================================================================ -->
+    <!-- PART E: MAIN DIFFRACTION GRATING (ISOMETRIC 3D BLOCK)            -->
+    <!-- ================================================================ -->
+    <g id="main-grating">
+      <!-- Front vertical face (pale cool blue-grey) -->
+      <polygon points="638,388 704,394 704,432 638,426" fill="var(--c2-light, #e5e8ec)" stroke="#aeb4bc" stroke-width="0.8"/>
+      <!-- Right side face (medium grey) -->
+      <polygon points="704,394 766,342 766,378 704,432" fill="var(--c4, #808582)" stroke="#707572" stroke-width="0.7"/>
+      <!-- Top ruled diffraction grating face -->
+      <polygon points="638,388 702,336 766,342 704,394" fill="url(#gratingGrooves)" stroke="#2e3333" stroke-width="1.0"/>
+    </g>
+
+    <!-- ================================================================ -->
+    <!-- PART F: DISPERSED MULTI-COLORED DIFFRACTED FAN                   -->
+    <!-- ================================================================ -->
+    <!-- Thick cyan 0th/central order beam fanning to cyan apex spot (849, 62) -->
+    <polygon points="706,368 728,370 854,60 842,64" fill="var(--c1, #39d4d6)" fill-opacity="0.85"/>
+    <line x1="720" y1="368" x2="849" y2="62" stroke="var(--c1, #39d4d6)" stroke-width="2.2" stroke-opacity="0.9"/>
+
+    <!-- Magenta ray to upper arc slightly right of red spot -->
+    <polygon points="704,364 714,366 824,62 812,65" fill="var(--c3, #dc51e1)" fill-opacity="0.82"/>
+    <line x1="709" y1="364" x2="818" y2="64" stroke="var(--c3, #dc51e1)" stroke-width="2.4" stroke-opacity="0.9"/>
+
+    <!-- Vivid green ray -->
+    <polygon points="702,362 709,364 806,66 798,68" fill="var(--c-green, #2ed145)" fill-opacity="0.85"/>
+    <line x1="705" y1="362" x2="802" y2="67" stroke="var(--c-green, #2ed145)" stroke-width="2.2" stroke-opacity="0.92"/>
+
+    <!-- Crimson red ray to red spot (792.8, 69.9) -->
+    <polygon points="699,360 704,362 796,68 790,71" fill="var(--c5, #c95f56)" fill-opacity="0.90"/>
+    <line x1="702" y1="360" x2="792.8" y2="69.9" stroke="var(--c5, #c95f56)" stroke-width="2.8" stroke-opacity="0.95"/>
+
+    <!-- Subtle highlight reflection on top of grating where beams originate -->
+    <ellipse cx="712" cy="366" rx="14" ry="5" transform="rotate(-38 712 366)" fill="var(--c1, #39d4d6)" fill-opacity="0.72"/>
+
+    <!-- Glowing circular spots on upper semicircle rim -->
+    <circle cx="792.8" cy="70.5" r="14.5" fill="url(#spotRed)"/>
+    <circle cx="792.8" cy="70.5" r="10.2" fill="var(--c5, #c95f56)" fill-opacity="0.96"/>
+    <circle cx="849.0" cy="62.0" r="15.5" fill="url(#spotCyan)"/>
+    <circle cx="849.0" cy="62.0" r="10.6" fill="var(--c1, #39d4d6)" fill-opacity="0.96"/>
+
+    <!-- ================================================================ -->
+    <!-- PART G: LOWER-RIGHT INSET GEOMETRY (INCIDENT alpha, DIFFRACT beta)-->
+    <!-- ================================================================ -->
+
+    <!-- Upper-right dotted semicircle (diffracted cone beta, center 954, 463, r=153.5) -->
+    <path d="M 800.5 463 A 153.5 153.5 0 0 1 1107.5 463 Z"
+          fill="none" stroke="#111515" stroke-width="4.2" stroke-dasharray="4.8, 3.8" stroke-linejoin="round"/>
+    <!-- Vertical normal & beta line on upper-right inset semicircle -->
+    <line x1="954" y1="463" x2="954" y2="309.5" stroke="#111515" stroke-width="3.4"/>
+    <line x1="954" y1="463" x2="926" y2="312.1" stroke="#111515" stroke-width="3.4"/>
+    <!-- Beta angle arc -->
+    <path d="M 936.9 371.6 A 93 93 0 0 1 954 370" fill="none" stroke="#111515" stroke-width="2.8"/>
+
+    <!-- Lower-left dotted semicircle (incident cone alpha, center 704, 709, r=152.5) -->
+    <path d="M 551.5 709 A 152.5 152.5 0 0 1 856.5 709 Z"
+          fill="none" stroke="#111515" stroke-width="4.2" stroke-dasharray="4.8, 3.8" stroke-linejoin="round"/>
+    <!-- Vertical normal & alpha line on lower-left inset semicircle -->
+    <line x1="704" y1="709" x2="704" y2="556.5" stroke="#111515" stroke-width="3.4"/>
+    <line x1="704" y1="709" x2="672.3" y2="559.8" stroke="#111515" stroke-width="3.4"/>
+    <!-- Alpha angle arc -->
+    <path d="M 686.5 626.8 A 84 84 0 0 1 704 625" fill="none" stroke="#111515" stroke-width="2.8"/>
+
+    <!-- Common diagonal axis line passing through small grating between the two semicircle centers -->
+    <line x1="704" y1="709" x2="862" y2="554" stroke="var(--c6, #414949)" stroke-width="2.8"/>
+    <line x1="922" y1="494" x2="954" y2="463" stroke="var(--c6, #414949)" stroke-width="2.8"/>
+
+    <!-- Small inset diffraction grating block -->
+    <g id="inset-grating">
+      <!-- Front vertical face -->
+      <polygon points="834,552 894,556 894,588 834,584" fill="var(--c2-light, #e5e8ec)" stroke="#aeb4bc" stroke-width="0.8"/>
+      <!-- Right side face -->
+      <polygon points="894,556 958,498 958,530 894,588" fill="var(--c4, #808582)" stroke="#707572" stroke-width="0.7"/>
+      <!-- Top ruled grating face -->
+      <polygon points="834,552 898,496 958,498 894,556" fill="url(#gratingGrooves)" stroke="#2e3333" stroke-width="1.0"/>
+    </g>
+
+    <!-- Red dashed incident ray from alpha apex point (672.3, 559.8) to inset grating center (894, 526) -->
+    <line x1="672.3" y1="559.8" x2="894" y2="526" stroke="var(--c5, #c95f56)" stroke-width="3.6" stroke-dasharray="6, 3.5" stroke-linecap="round"/>
+
+    <!-- Magenta dotted diffracted ray from inset grating center (894, 526) to beta apex point (926, 312.1) -->
+    <line x1="894" y1="526" x2="926" y2="312.1" stroke="var(--c3, #dc51e1)" stroke-width="4.2" stroke-dasharray="4.5, 4.5" stroke-linecap="round"/>
+
+    <!-- Tiny dot at centers of inset semicircles -->
+    <circle cx="704" cy="709" r="4.0" fill="#111515"/>
+    <circle cx="954" cy="463" r="3.4" fill="#111515"/>
+  </svg>
+
+  <!-- Panel label -->
+  <div class="panel-label" data-edit="badge">b</div>
+
+  <!-- Component labels (Chinese academic terminology) -->
+  <div class="opt-label" style="left: 366px; top: 194px; width: 170px;" data-edit="card">环形反射镜</div>
+  <div class="opt-label" style="left: 604px; top: 444px; width: 160px;" data-edit="card">衍射光栅</div>
+  <div class="opt-label" style="left: 322px; top: 842px; width: 100px; text-align: left;" data-edit="badge">光源</div>
+
+  <!-- Angle annotations (clean italic serif Greek letters, zero raw math) -->
+  <div class="angle-label" style="left: 444px; top: 444px;" data-edit="formula">γ</div>
+  <div class="angle-label" style="left: 826px; top: 138px;" data-edit="formula">β</div>
+  <div class="angle-label" style="left: 685px; top: 590px;" data-edit="formula">α</div>
+  <div class="angle-label" style="left: 938px; top: 344px;" data-edit="formula">β</div>
+  <div class="angle-label" style="left: 810px; top: 548px;" data-edit="formula">γ</div>
+  <div class="angle-label" style="left: 912px; top: 500px; color: #f6f8f8; text-shadow: 0 1px 2px rgba(0,0,0,0.65);" data-edit="formula">γ</div>
+
+</div>
+</body>
+</html>

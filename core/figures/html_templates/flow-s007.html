@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>中子散射探测器阵列三维光路示意</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #18181C;
+    --c1: #431958;
+    --c2: #35778C;
+    --c3: #56B674;
+    --c4: #443379;
+    --c5: #C81E24;
+    --c6: #2648E6;
+    --beam-green: #4CE034;
+    --gray-mid: #958992;
+    --gray-dark: #5A5358;
+    --gray-light: #BEB5BC;
+    --band-peak: #ECEC3C;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 1160px;
+    height: 882px;
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #FFFFFF);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Arial", sans-serif;
+    color: var(--ink-primary, #18181C);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1160px;
+    height: 882px;
+    overflow: hidden;
+    background: var(--canvas-bg, #FFFFFF);
+  }
+
+  .fig > svg.scene {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1160px;
+    height: 882px;
+    display: block;
+  }
+
+  .panel-tag {
+    position: absolute;
+    left: 58px;
+    top: 40px;
+    width: 44px;
+    height: 50px;
+    font-family: "Arial", "Helvetica", sans-serif;
+    font-size: 40px;
+    font-weight: 800;
+    line-height: 1.2;
+    color: #000000;
+  }
+
+  .lbl {
+    position: absolute;
+    font-size: 29px;
+    font-weight: 500;
+    line-height: 1.24;
+    color: var(--ink-primary, #18181C);
+    white-space: nowrap;
+    letter-spacing: 0.4px;
+  }
+
+  .math-lbl {
+    position: absolute;
+    font-family: "Times New Roman", "Georgia", "Microsoft YaHei", serif;
+    font-size: 36px;
+    font-weight: 500;
+    line-height: 1.15;
+    color: var(--ink-primary, #18181C);
+    white-space: nowrap;
+  }
+
+  .math-lbl i {
+    font-style: italic;
+  }
+
+  .math-lbl sub {
+    font-size: 23px;
+    font-style: normal;
+    vertical-align: -7px;
+  }
+
+  .math-lbl.red {
+    color: var(--c5, #C81E24);
+    font-family: "Arial", "Microsoft YaHei", sans-serif;
+    font-size: 35px;
+    font-weight: 600;
+  }
+
+  .math-lbl.light {
+    color: #F6FAF7;
+    text-shadow: 0 1px 4px rgba(24, 16, 40, 0.78);
+  }
+</style>
+</head>
+<body>
+<div class="fig" id="figRoot">
+  <svg class="scene" viewBox="0 0 1160 882" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+    <defs>
+      <!-- Sample sphere 3D metallic radial shading -->
+      <radialGradient id="sampleSphere" cx="46%" cy="46%" r="54%" fx="44%" fy="44%">
+        <stop offset="0%" stop-color="#FFFFFF"/>
+        <stop offset="22%" stop-color="#F0ECEF"/>
+        <stop offset="48%" stop-color="var(--gray-light, #BEB5BC)"/>
+        <stop offset="72%" stop-color="var(--gray-dark, #5A5358)"/>
+        <stop offset="92%" stop-color="#1E1A1E"/>
+        <stop offset="100%" stop-color="#090709"/>
+      </radialGradient>
+
+      <!-- Soft glow around Bragg peak hotspot -->
+      <radialGradient id="braggGlow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#FBF856" stop-opacity="0.96"/>
+        <stop offset="42%" stop-color="var(--c3, #56B674)" stop-opacity="0.48"/>
+        <stop offset="100%" stop-color="var(--c2, #35778C)" stop-opacity="0"/>
+      </radialGradient>
+
+      <!-- Soft glow around beamstop rim -->
+      <radialGradient id="holeGlow" cx="65%" cy="52%" r="52%">
+        <stop offset="0%" stop-color="#E6EC44" stop-opacity="0.72"/>
+        <stop offset="55%" stop-color="var(--c3, #56B674)" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="var(--c1, #431958)" stop-opacity="0"/>
+      </radialGradient>
+
+      <!-- Arrow markers -->
+      <marker id="arrBlack" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7.4" markerHeight="7.4" orient="auto">
+        <path d="M 0.5 1.3 L 9.2 5 L 0.5 8.7 L 2.4 5 z" fill="#18181C"/>
+      </marker>
+      <marker id="arrRed" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7.4" markerHeight="7.4" orient="auto">
+        <path d="M 0.5 1.3 L 9.2 5 L 0.5 8.7 L 2.4 5 z" fill="var(--c5, #C81E24)"/>
+      </marker>
+      <marker id="arrDash" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="6.8" markerHeight="6.8" orient="auto">
+        <path d="M 0.8 1.5 L 9 5 L 0.8 8.5 z" fill="#A2A6AA"/>
+      </marker>
+    </defs>
+
+    <!-- Upper-left red extension line emerging behind curved detector bank -->
+    <line id="redBackLine" x1="120" y1="100" x2="294" y2="294" stroke="var(--c5, #D92626)" stroke-width="2.2"/>
+
+    <!-- Curved 3D Cylindrical Detector Bank (parametric high-res vector surface) -->
+    <g id="detectorBank" data-edit="card"></g>
+
+    <!-- Smooth beamstop hole overlay (aligned precisely on transmitted blue beam axis) -->
+    <g id="beamstopHole" data-edit="card"></g>
+
+    <!-- Sample core sphere with crisp 3D metallic shading -->
+    <g data-edit="card">
+      <circle id="sampleCircle" cx="622" cy="606" r="56" fill="url(#sampleSphere)" stroke="#242024" stroke-width="1.2"/>
+    </g>
+
+    <!-- All dynamic scattering vectors, collinear beam axis, and Gaussian pulse (aligned precisely by JS) -->
+    <g id="beamGeometry"></g>
+  </svg>
+
+  <!-- Crisp Typography Overlays -->
+  <div class="panel-tag" data-edit="badge">b</div>
+  <div class="lbl" style="left: 726px; top: 96px;" data-edit="badge">探测器阵列</div>
+  <div class="lbl" style="left: 708px; top: 572px; font-size: 29px;" data-edit="badge">样品<br>与约束腔</div>
+
+  <div class="math-lbl" style="left: 478px; top: 682px;" data-edit="formula"><i>k</i><sub>i</sub></div>
+  <div class="math-lbl light" style="left: 356px; top: 438px;" data-edit="formula"><i>k</i><sub>f</sub></div>
+  <div class="math-lbl red" style="left: 302px; top: 512px;" data-edit="formula">Q</div>
+  <div class="math-lbl" style="left: 446px; top: 562px;" data-edit="formula">2<i>θ</i></div>
+
+  <div class="lbl" style="left: 206px; top: 778px; font-size: 27px;" data-edit="badge">4.8 Å</div>
+  <div class="lbl" style="left: 112px; top: 822px; font-size: 29px;" data-edit="badge">入射中子束</div>
+</div>
+
+<!-- Parametric 3D Cylindrical Detector Bank + Exact Collinear Scattering Geometry -->
+<script>
+(function() {
+  const svg = document.querySelector('svg.scene');
+  const NS = svg.namespaceURI;
+  const bank = document.getElementById('detectorBank');
+  const holeG = document.getElementById('beamstopHole');
+  const beamG = document.getElementById('beamGeometry');
+
+  function el(tag, attrs, parent) {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+
+  // Read live CSS variable palette colors (supports instant Studio theme switching)
+  const cs = getComputedStyle(document.documentElement);
+  function hexToRgb(hex, fb) {
+    const s = (hex || fb).trim().replace('#', '');
+    if (s.length !== 6) return hexToRgb(fb, '#431958');
+    return [parseInt(s.slice(0,2), 16), parseInt(s.slice(2,4), 16), parseInt(s.slice(4,6), 16)];
+  }
+  const c1 = hexToRgb(cs.getPropertyValue('--c1'), '#431958'); // deep purple
+  const c4 = hexToRgb(cs.getPropertyValue('--c4'), '#443379'); // indigo
+  const c2 = hexToRgb(cs.getPropertyValue('--c2'), '#35778C'); // teal
+  const c3 = hexToRgb(cs.getPropertyValue('--c3'), '#56B674'); // emerald green
+  const cPeak = hexToRgb(cs.getPropertyValue('--band-peak'), '#ECEC3C'); // yellow Bragg peak
+
+  function lerp3(a, b, t) {
+    const k = Math.max(0, Math.min(1, t));
+    return [
+      Math.round(a[0] + (b[0] - a[0]) * k),
+      Math.round(a[1] + (b[1] - a[1]) * k),
+      Math.round(a[2] + (b[2] - a[2]) * k)
+    ];
+  }
+  function cmapViridis(v) {
+    const x = Math.max(0, Math.min(1, v));
+    let rgb;
+    if (x < 0.24) rgb = lerp3(c1, c4, x / 0.24);
+    else if (x < 0.50) rgb = lerp3(c4, c2, (x - 0.24) / 0.26);
+    else if (x < 0.78) rgb = lerp3(c2, c3, (x - 0.50) / 0.28);
+    else rgb = lerp3(c3, cPeak, (x - 0.78) / 0.22);
+    return `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+  }
+
+  // Deterministic PRNG for authentic vertical detector-tube striations & shot noise
+  let seed = 73917;
+  function rand() {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+
+  // 3D cylindrical geometry tuned 1:1 to Nature figure silhouette
+  const cx = 594;
+  const rx = 412;
+  const ry = 172;
+  const yTopApex = 178;
+  const cylH = 290;
+
+  const nU = 136; // high-res horizontal smoothness
+  const nV = 42;  // high-res vertical smoothness
+  const aStart = -Math.PI * 1.03;
+  const aEnd   =  Math.PI * 0.03;
+
+  const colJitter = [];
+  for (let i = 0; i <= nU; i++) {
+    colJitter.push((rand() - 0.5) * 0.048 + Math.sin(i * 1.15) * 0.012);
+  }
+
+  function proj(u, v) {
+    const phi = aStart + u * (aEnd - aStart);
+    const depth = 1 + 0.034 * Math.cos(phi - Math.PI * 0.5);
+    const x = cx + Math.cos(phi) * rx * depth;
+    const arch = Math.sin(phi);
+    const tilt = (u - 0.5) * 14;
+    const yTop = yTopApex + (1 + arch) * ry + tilt;
+    const hLocal = cylH * (0.94 + 0.06 * (-arch));
+    return [x, yTop + v * hLocal];
+  }
+
+  // Exact key physics points on cylinder & beam line
+  const sx = 622, sy = 606;                // Sample center
+  const hotspotU = 0.242, hotspotV = 0.486; // Bragg peak hotspot where k_f hits & Q starts
+  const holeU = 0.902, holeV = 0.478;       // Beamstop hole center on far-right detector rim
+
+  const hotP = proj(hotspotU, hotspotV);
+  const holeP = proj(holeU, holeV);
+
+  // Collinear incident -> sample -> beamstop transmitted beam vector
+  const vx = holeP[0] - sx;
+  const vy = holeP[1] - sy;
+  const vLen = Math.hypot(vx, vy);
+  const ux = vx / vLen, uy = vy / vLen; // unit vector along beam (+right, -up)
+
+  // k_i tail lies upstream along the exact collinear beam line
+  const kiLen = 378;
+  const kiTailX = sx - ux * kiLen;
+  const kiTailY = sy - uy * kiLen;
+  const grayTailX = sx - ux * 524;
+  const grayTailY = sy - uy * 524;
+  const blueExitX = holeP[0] + ux * 124;
+  const blueExitY = holeP[1] + uy * 124;
+
+  // Draw solid curved dark-violet backing to eliminate any sub-pixel seam gaps
+  let backTop = [], backBot = [];
+  for (let i = 0; i <= nU; i++) {
+    const u = i / nU;
+    backTop.push(proj(u, 0));
+    backBot.push(proj(u, 1));
+  }
+  const backPath = 'M ' + backTop.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' L ')
+    + ' L ' + backBot.reverse().map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' L ') + ' Z';
+  el('path', { d: backPath, fill: 'var(--c1, #431958)' }, bank);
+
+  // Paint smooth curved viridis Debye-Scherrer ring across detector bank
+  for (let i = 0; i < nU; i++) {
+    const u0 = i / nU, u1 = (i + 1) / nU;
+    const um = (u0 + u1) * 0.5;
+    const edgeFade = Math.exp(-Math.pow((um - 0.50) / 0.45, 4.0));
+    const bandCenter = 0.482 + 0.022 * Math.sin(um * Math.PI);
+    const bandSigma = 0.112 + 0.014 * Math.sin(um * Math.PI * 1.5);
+
+    for (let j = 0; j < nV; j++) {
+      const v0 = j / nV, v1 = (j + 1) / nV;
+      const vm = (v0 + v1) * 0.5;
+
+      let intensity = 0.05 + 0.68 * Math.exp(-Math.pow((vm - bandCenter) / bandSigma, 2.0)) * (0.28 + 0.72 * edgeFade);
+      intensity += colJitter[i] * (0.35 + 0.65 * Math.exp(-Math.pow((vm - bandCenter) / 0.16, 2)));
+
+      // Bright yellow-green Bragg peak hotspot right at k_f landing spot
+      const dHot = Math.hypot((um - hotspotU) / 0.036, (vm - hotspotV) / 0.105);
+      intensity += 0.46 * Math.exp(-dHot * dHot);
+
+      // Subtle bright halo streak right of beamstop hole (saturation fringe matching Nature original)
+      const dRight = Math.hypot((um - 0.960) / 0.028, (vm - 0.50) / 0.14);
+      intensity += 0.48 * Math.exp(-dRight * dRight);
+
+      // Soft statistical noise
+      intensity += (rand() - 0.5) * 0.038;
+
+      const p00 = proj(u0, v0), p10 = proj(u1, v0), p11 = proj(u1, v1), p01 = proj(u0, v1);
+      const pts = `${p00[0].toFixed(1)},${p00[1].toFixed(1)} `
+                + `${(p10[0]+0.55).toFixed(1)},${p10[1].toFixed(1)} `
+                + `${(p11[0]+0.55).toFixed(1)},${(p11[1]+0.55).toFixed(1)} `
+                + `${p01[0].toFixed(1)},${(p01[1]+0.55).toFixed(1)}`;
+      el('polygon', { points: pts, fill: cmapViridis(intensity) }, bank);
+    }
+  }
+
+  // Luminous Bragg hotspot radial glow centered precisely at k_f tip
+  el('circle', { cx: hotP[0].toFixed(1), cy: hotP[1].toFixed(1), r: 28, fill: 'url(#braggGlow)', opacity: 0.72 }, bank);
+
+  // Smooth oval beamstop hole on the right edge with subtle organic dark border & rim glow
+  el('ellipse', { cx: (holeP[0] + 6).toFixed(1), cy: (holeP[1] + 2).toFixed(1), rx: 32, ry: 44, fill: 'url(#holeGlow)' }, holeG);
+  el('ellipse', {
+    cx: holeP[0].toFixed(1), cy: holeP[1].toFixed(1), rx: 22, ry: 31,
+    transform: `rotate(-8 ${holeP[0].toFixed(1)} ${holeP[1].toFixed(1)})`,
+    fill: '#727074', stroke: '#2A2330', 'stroke-width': '3.5'
+  }, holeG);
+  // Subtle inner rim highlight
+  el('ellipse', {
+    cx: holeP[0].toFixed(1), cy: holeP[1].toFixed(1), rx: 20, ry: 29,
+    transform: `rotate(-8 ${holeP[0].toFixed(1)} ${holeP[1].toFixed(1)})`,
+    fill: 'none', stroke: '#959196', 'stroke-width': '1.0', opacity: 0.65
+  }, holeG);
+
+  // Red reference line from sample center past Bragg hotspot to upper-left corner
+  const redBack = document.getElementById('redBackLine');
+  const rdx = (hotP[0] + 44) - sx, rdy = (hotP[1] + 4) - sy;
+  const rLen = Math.hypot(rdx, rdy);
+  redBack.setAttribute('x1', (sx + rdx / rLen * 660).toFixed(1));
+  redBack.setAttribute('y1', (sy + rdy / rLen * 660).toFixed(1));
+  redBack.setAttribute('x2', (sx + rdx / rLen * 400).toFixed(1));
+  redBack.setAttribute('y2', (sy + rdy / rLen * 400).toFixed(1));
+
+  el('line', {
+    x1: sx, y1: sy,
+    x2: (hotP[0] + 44).toFixed(1), y2: (hotP[1] + 4).toFixed(1),
+    stroke: 'var(--c5, #C81E24)', 'stroke-width': '2.1'
+  }, beamG);
+
+  // Collinear blue transmitted beam from sample center straight through beamstop hole & out right
+  el('line', {
+    x1: sx, y1: sy,
+    x2: blueExitX.toFixed(1), y2: blueExitY.toFixed(1),
+    stroke: 'var(--c6, #2648E6)', 'stroke-width': '3.2'
+  }, beamG);
+
+  // Green vertical sample rotation / Z axis (cleanly inside top frame)
+  el('line', {
+    x1: sx, y1: sy, x2: 601, y2: 34,
+    stroke: 'var(--beam-green, #4CE034)', 'stroke-width': '4.2'
+  }, beamG);
+
+  // 3 Dashed gray scattered rays fanning upward onto the luminous ring
+  const rayTargets = [proj(0.425, 0.455), proj(0.555, 0.432), proj(0.695, 0.465)];
+  rayTargets.forEach(rt => {
+    el('line', {
+      x1: sx, y1: sy, x2: rt[0].toFixed(1), y2: rt[1].toFixed(1),
+      stroke: '#A6AAAE', 'stroke-width': '3.2', 'stroke-dasharray': '13,9',
+      'stroke-linecap': 'round', 'marker-end': 'url(#arrDash)'
+    }, beamG);
+  });
+
+  // Upstream light-gray incident line + sharp monochromatic Gaussian pulse aligned on exact beam slope
+  el('line', {
+    x1: grayTailX.toFixed(1), y1: grayTailY.toFixed(1),
+    x2: kiTailX.toFixed(1), y2: kiTailY.toFixed(1),
+    stroke: '#8E9296', 'stroke-width': '3.2'
+  }, beamG);
+
+  // Gaussian wavepacket centered 58px past grayTailX along the exact beam line
+  const gpCx = grayTailX + ux * 58;
+  const gpCy = grayTailY + uy * 58;
+  let gPath = '';
+  for (let t = -44; t <= 44; t += 2) {
+    const bx = gpCx + ux * t;
+    const by = gpCy + uy * t;
+    const amp = 166 * Math.exp(-Math.pow(t / 13.0, 2.0));
+    const px = bx;
+    const py = by - amp;
+    gPath += (t === -44 ? 'M ' : ' L ') + px.toFixed(1) + ',' + py.toFixed(1);
+  }
+  el('path', {
+    d: gPath, fill: 'none', stroke: '#18181C', 'stroke-width': '2.4', 'stroke-linecap': 'round'
+  }, beamG);
+
+  // Black incident vector k_i (tail -> sample center)
+  el('line', {
+    x1: kiTailX.toFixed(1), y1: kiTailY.toFixed(1),
+    x2: (sx - ux * 8).toFixed(1), y2: (sy - uy * 8).toFixed(1),
+    stroke: '#18181C', 'stroke-width': '3.3', 'marker-end': 'url(#arrBlack)'
+  }, beamG);
+
+  // Black scattered vector k_f (sample center -> EXACT yellow Bragg hotspot center!)
+  el('line', {
+    x1: sx, y1: sy,
+    x2: hotP[0].toFixed(1), y2: hotP[1].toFixed(1),
+    stroke: '#18181C', 'stroke-width': '3.3', 'marker-end': 'url(#arrBlack)'
+  }, beamG);
+
+  // Crimson scattering vector Q (closing exact triangle: Bragg hotspot -> k_i tail!)
+  el('line', {
+    x1: (hotP[0] - 2).toFixed(1), y1: (hotP[1] + 2).toFixed(1),
+    x2: (kiTailX + 2).toFixed(1), y2: (kiTailY - 6).toFixed(1),
+    stroke: 'var(--c5, #C81E24)', 'stroke-width': '3.5', 'marker-end': 'url(#arrRed)'
+  }, beamG);
+
+  // Exact 2theta scattering angle arc between k_f and backward k_i direction
+  const angKf = Math.atan2(hotP[1] - sy, hotP[0] - sx);
+  const angKiBack = Math.atan2(kiTailY - sy, kiTailX - sx);
+  const arcR = 112;
+  const a1x = sx + Math.cos(angKf) * arcR, a1y = sy + Math.sin(angKf) * arcR;
+  const a2x = sx + Math.cos(angKiBack) * arcR, a2y = sy + Math.sin(angKiBack) * arcR;
+  el('path', {
+    d: `M ${a1x.toFixed(1)} ${a1y.toFixed(1)} A ${arcR} ${arcR} 0 0 0 ${a2x.toFixed(1)} ${a2y.toFixed(1)}`,
+    fill: 'none', stroke: '#18181C', 'stroke-width': '2.6'
+  }, beamG);
+})();
+</script>
+</body>
+</html>

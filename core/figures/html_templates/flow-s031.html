@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>多维度系统演化与适应性调控渐变条带概念图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #14181D;
+    --ink-secondary: #1E293B;
+    --c1: #F2B342;
+    --c1-tint: #F9DDAB;
+    --c2: #07948E;
+    --c2-tint: #D6E7E0;
+    --c3: #0D5754;
+    --c4: #906C2C;
+    --c5: #3BA69A;
+    --c6: #899C72;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: var(--canvas-bg, #FFFFFF);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", "SimHei", sans-serif;
+    color: var(--ink-primary, #14181D);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1420px;
+    height: 816px;
+    overflow: hidden;
+    background: var(--canvas-bg, #FFFFFF);
+  }
+
+  .bands-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1420px;
+    height: 816px;
+    display: block;
+  }
+
+  .lbl {
+    position: absolute;
+    font-size: 27px;
+    font-weight: 400;
+    line-height: 1.1;
+    letter-spacing: 0.3px;
+    color: var(--ink-primary, #14181D);
+    white-space: nowrap;
+    user-select: none;
+  }
+
+  .lbl-left {
+    left: 44px;
+    text-align: left;
+  }
+
+  .lbl-right {
+    right: 44px;
+    text-align: right;
+  }
+
+  .lbl-callout-side {
+    position: absolute;
+    right: 948px;
+    top: 342px;
+    text-align: right;
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.24;
+    letter-spacing: 0.5px;
+    color: var(--ink-primary, #14181D);
+    white-space: nowrap;
+  }
+
+  .lbl-callout-bottom {
+    position: absolute;
+    left: 485px;
+    transform: translateX(-50%);
+    top: 543px;
+    text-align: center;
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.18;
+    letter-spacing: 0.5px;
+    color: var(--ink-primary, #14181D);
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig" id="figRoot">
+  <!-- 主矢量图层：10组琥珀金-孔雀青渐变过渡条带与垂直因果箭头 -->
+  <svg class="bands-svg" viewBox="0 0 1420 816" width="1420" height="816" xmlns="http://www.w3.org/2000/svg" data-edit="illustration" aria-label="多维度系统演化与适应性调控渐变条带概念图">
+    <!-- Band 1: 全宽渐变（左底尖角 x=38，右顶斜点 x=950，约占条带 68%） -->
+    <g id="band-1" data-edit="card">
+      <rect x="38" y="36" width="1344" height="59" fill="var(--c2, #07948E)"/>
+      <polygon points="38,95 950,36 1382,36 1382,95" fill="var(--c1, #F2B342)"/>
+    </g>
+
+    <!-- Band 2: 全宽渐变（斜线起于箭头对齐线 x=486，止于右顶角 x=1382） -->
+    <g id="band-2" data-edit="card">
+      <rect x="38" y="101" width="1344" height="59" fill="var(--c2, #07948E)"/>
+      <polygon points="486,160 1382,101 1382,160" fill="var(--c1, #F2B342)"/>
+    </g>
+
+    <!-- Band 3: 全宽渐变 -->
+    <g id="band-3" data-edit="card">
+      <rect x="38" y="169" width="1344" height="59" fill="var(--c2, #07948E)"/>
+      <polygon points="486,228 1382,169 1382,228" fill="var(--c1, #F2B342)"/>
+    </g>
+
+    <!-- Band 4-7: 单向递增琥珀金楔形条带（左底尖角均对齐 x=486） -->
+    <g id="band-4" data-edit="card">
+      <polygon points="486,296 1382,238 1382,296" fill="var(--c1, #F2B342)"/>
+    </g>
+    <g id="band-5" data-edit="card">
+      <polygon points="486,363 1382,305 1382,363" fill="var(--c1, #F2B342)"/>
+    </g>
+    <g id="band-6" data-edit="card">
+      <polygon points="486,430 1382,372 1382,430" fill="var(--c1, #F2B342)"/>
+    </g>
+    <g id="band-7" data-edit="card">
+      <polygon points="486,497 1382,439 1382,497" fill="var(--c1, #F2B342)"/>
+    </g>
+
+    <!-- 垂直因果驱动箭头（贯穿环境重构阶段指向底层稳态） -->
+    <g id="driver-arrow">
+      <line x1="485.5" y1="234" x2="485.5" y2="520" stroke="var(--ink-primary, #14181D)" stroke-width="4.4" stroke-linecap="butt"/>
+      <polygon points="471.5,510 485.5,535 499.5,510" fill="var(--ink-primary, #14181D)"/>
+    </g>
+
+    <!-- Band 8-10: 底层系统稳态全宽渐变条带 -->
+    <g id="band-8" data-edit="card">
+      <rect x="38" y="585" width="1344" height="59" fill="var(--c2, #07948E)"/>
+      <polygon points="486,644 1382,585 1382,644" fill="var(--c1, #F2B342)"/>
+    </g>
+    <g id="band-9" data-edit="card">
+      <rect x="38" y="655" width="1344" height="59" fill="var(--c2, #07948E)"/>
+      <polygon points="486,714 1382,655 1382,714" fill="var(--c1, #F2B342)"/>
+    </g>
+    <g id="band-10" data-edit="card">
+      <rect x="38" y="721" width="1344" height="59" fill="var(--c2, #07948E)"/>
+      <polygon points="486,780 1382,721 1382,780" fill="var(--c1, #F2B342)"/>
+    </g>
+  </svg>
+
+  <!-- Band 1 文字 -->
+  <div class="lbl lbl-left" style="top: 43px;" data-edit="badge">自发扩散与随机探索</div>
+  <div class="lbl lbl-right" style="top: 56px;" data-edit="badge">目标导向的定向调控</div>
+
+  <!-- Band 2 文字 -->
+  <div class="lbl lbl-left" style="top: 110px;" data-edit="badge">协同演化</div>
+  <div class="lbl lbl-right" style="top: 121px;" data-edit="badge">参数驯化</div>
+
+  <!-- Band 3 文字 -->
+  <div class="lbl lbl-left" style="top: 178px;" data-edit="badge">原始状态空间</div>
+  <div class="lbl lbl-right" style="top: 189px;" data-edit="badge">特征空间重构</div>
+
+  <!-- Band 4-7 文字 -->
+  <div class="lbl lbl-right" style="top: 257px;" data-edit="badge">边界扰动</div>
+  <div class="lbl lbl-right" style="top: 324px;" data-edit="badge">激励注入</div>
+  <div class="lbl lbl-right" style="top: 391px;" data-edit="badge">模式收敛</div>
+  <div class="lbl lbl-right" style="top: 458px;" data-edit="badge">异常抑制</div>
+
+  <!-- 中部垂直箭头标签 -->
+  <div class="lbl-callout-side" data-edit="badge">运行环境<br>适应性重构</div>
+  <div class="lbl-callout-bottom" data-edit="badge">对底层系统稳态的影响</div>
+
+  <!-- Band 8-10 文字 -->
+  <div class="lbl lbl-left" style="top: 594px;" data-edit="badge">低耗稀疏态</div>
+  <div class="lbl lbl-right" style="top: 605px;" data-edit="badge">高响应富集态</div>
+
+  <div class="lbl lbl-left" style="top: 664px;" data-edit="badge">强耦合协同模块</div>
+  <div class="lbl lbl-right" style="top: 675px;" data-edit="badge">竞争失稳风险模块</div>
+
+  <div class="lbl lbl-left" style="top: 730px;" data-edit="badge">关联拓扑网络复杂度</div>
+  <div class="lbl lbl-right" style="top: 741px;" data-edit="badge">结构同质化</div>
+</div>
+</body>
+</html>

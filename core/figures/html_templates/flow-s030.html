@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多模态配对特征演进与条件扩散生成全流程架构</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e242b;
+    --ink-muted: #505862;
+    --c1: #13408f;        /* 核心表征深海蓝 */
+    --c1-tint: #c6d2e5;   /* 配对矩阵雾蓝 */
+    --c2: #e59819;        /* 数据检索暖琥珀 */
+    --c2-tint: #fbe2c0;   /* 单序列态暖杏 */
+    --c3: #1b8c3b;        /* 扩散迭代翠绿 */
+    --c3-tint: #b9ecc4;   /* 输入特征淡绿 */
+    --c4: #adb1b0;        /* 模块边框中性灰 */
+    --c4-tint: #edeff0;   /* 模块卡片浅灰底 */
+    --c5: #7a99cb;        /* 辅助雾蓝 */
+    --c6: #dce2e4;        /* 圆柱/次级灰底 */
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1922px;
+    height: 540px;
+    background: var(--canvas-bg, #ffffff);
+    overflow: hidden;
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .fig {
+    position: relative;
+    width: 1922px;
+    height: 540px;
+    background: var(--canvas-bg, #ffffff);
+    overflow: hidden;
+  }
+  /* 顶层面板字母 */
+  .panel-letter {
+    position: absolute;
+    left: 60px;
+    top: 48px;
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--ink-primary, #1e242b);
+    line-height: 1.28;
+    z-index: 6;
+  }
+  /* 极简灰底模块卡片（忠实 AlphaFold3 Nature 原版平面无阴影风格） */
+  .mod-card {
+    position: absolute;
+    background: var(--c4-tint, #edeff0);
+    border: 1.2px solid var(--c4, #adb1b0);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--ink-primary, #1e242b);
+    z-index: 3;
+    line-height: 1.38;
+  }
+  .mod-title {
+    font-size: 20px;
+    font-weight: 500;
+    letter-spacing: 0.2px;
+  }
+  .mod-sub {
+    font-size: 18px;
+    font-weight: 400;
+    color: var(--ink-primary, #1e242b);
+    margin-top: 2px;
+  }
+  /* 左侧圆柱数据库标签 */
+  .db-label {
+    position: absolute;
+    width: 112px;
+    text-align: center;
+    font-size: 16.5px;
+    font-weight: 500;
+    line-height: 1.25;
+    color: var(--ink-primary, #1e242b);
+    z-index: 4;
+    pointer-events: none;
+  }
+  /* 左侧蓝色输入文字说明 */
+  .input-caption {
+    position: absolute;
+    left: 58px;
+    top: 334px;
+    width: 122px;
+    text-align: center;
+    font-size: 16.5px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--c1, #13408f);
+    z-index: 4;
+  }
+  /* 张量迷你标注 */
+  .tensor-label {
+    position: absolute;
+    text-align: center;
+    font-size: 14.5px;
+    font-weight: 500;
+    color: var(--ink-primary, #1e242b);
+    line-height: 1.2;
+    z-index: 4;
+    white-space: nowrap;
+  }
+  /* 循环与迭代文字标注 */
+  .loop-label {
+    position: absolute;
+    text-align: center;
+    font-size: 17px;
+    font-weight: 500;
+    z-index: 4;
+    white-space: nowrap;
+  }
+  /* 置信度标尺数字 */
+  .scale-num {
+    position: absolute;
+    font-size: 15.5px;
+    font-weight: 500;
+    color: var(--ink-primary, #1e242b);
+    line-height: 1.25;
+    z-index: 4;
+  }
+  /* 矢量主层 */
+  .svg-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1922px;
+    height: 540px;
+    z-index: 2;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <div class="panel-letter" data-edit="badge">a</div>
+
+  <!-- 左侧输入说明 -->
+  <div class="input-caption" data-edit="badge">多模态序列、<br>实体属性与<br>拓扑约束</div>
+
+  <!-- 3 个数据库圆柱内的中文标签 -->
+  <div class="db-label" style="left: 215px; top: 99px;" data-edit="badge">模板检索<br>知识库</div>
+  <div class="db-label" style="left: 215px; top: 195px;" data-edit="badge">多序列<br>检索库</div>
+  <div class="db-label" style="left: 215px; top: 291px;" data-edit="badge">初始构象<br>生成器</div>
+
+  <!-- 模块 1：输入编码器 -->
+  <div class="mod-card" style="left: 432px; top: 120px; width: 112px; height: 266px;" data-edit="card">
+    <div class="mod-title">输入<br>编码器</div>
+    <div class="mod-sub" data-edit="formula">(3 层)</div>
+  </div>
+
+  <!-- 张量标注 -->
+  <div class="tensor-label" style="left: 545px; top: 154px; width: 78px;" data-edit="badge">输入特征</div>
+  <div class="tensor-label" style="left: 545px; top: 282px; width: 78px;" data-edit="badge">配对矩阵</div>
+  <div class="tensor-label" style="left: 545px; top: 358px; width: 78px;" data-edit="badge">单序列态</div>
+
+  <!-- 模块 2：模板模块 -->
+  <div class="mod-card" style="left: 690px; top: 184px; width: 108px; height: 126px;" data-edit="card">
+    <div class="mod-title">模板模块</div>
+    <div class="mod-sub" data-edit="formula">(2 层)</div>
+  </div>
+
+  <!-- 模块 3：对齐模块 -->
+  <div class="mod-card" style="left: 826px; top: 184px; width: 102px; height: 126px;" data-edit="card">
+    <div class="mod-title">对齐模块</div>
+    <div class="mod-sub" data-edit="formula">(4 层)</div>
+  </div>
+
+  <!-- 模块 4：配对演化主网络 -->
+  <div class="mod-card" style="left: 954px; top: 170px; width: 244px; height: 216px;" data-edit="card">
+    <div class="mod-title" style="font-size: 21px;">配对演化主干</div>
+    <div class="mod-sub" style="font-size: 18px;" data-edit="formula">(48 层)</div>
+  </div>
+
+  <!-- 循环迭代标签 -->
+  <div class="loop-label" style="left: 855px; top: 444px; width: 160px; color: var(--c1, #13408f);" data-edit="badge">循环迭代反馈</div>
+
+  <!-- 模块 5：条件扩散模块 -->
+  <div class="mod-card" style="left: 1422px; top: 186px; width: 178px; height: 196px;" data-edit="card">
+    <div class="mod-title">条件扩散模块</div>
+    <div class="mod-sub" data-edit="formula">(3 + 24 + 3 层)</div>
+  </div>
+
+  <!-- 扩散迭代标签 -->
+  <div class="loop-label" style="left: 1442px; top: 444px; width: 160px; color: var(--c3, #1b8c3b);" data-edit="badge">扩散去噪迭代</div>
+
+  <!-- 模块 6：置信度评估模块 -->
+  <div class="mod-card" style="left: 1712px; top: 100px; width: 144px; height: 96px;" data-edit="card">
+    <div class="mod-title">置信度评估</div>
+    <div class="mod-sub" data-edit="formula">(4 层)</div>
+  </div>
+
+  <!-- 置信度标尺端点数值 -->
+  <div class="scale-num" style="left: 1719px; top: 220px;" data-edit="badge">0</div>
+  <div class="scale-num" style="left: 1824px; top: 220px;" data-edit="badge">100</div>
+
+  <!-- 主矢量图形层：连线、箭头、圆柱体、特征矩阵、几何三维结构 -->
+  <svg class="svg-layer" viewBox="0 0 1922 540" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+    <defs>
+      <marker id="arr-orange" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6.4" markerHeight="6.4" orient="auto-start-reverse">
+        <path d="M 0 1.4 L 9.4 5 L 0 8.6 z" fill="var(--c2, #e59819)"/>
+      </marker>
+      <marker id="arr-blue" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6.4" markerHeight="6.4" orient="auto-start-reverse">
+        <path d="M 0 1.4 L 9.4 5 L 0 8.6 z" fill="var(--c1, #13408f)"/>
+      </marker>
+      <marker id="arr-green" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6.4" markerHeight="6.4" orient="auto-start-reverse">
+        <path d="M 0 1.4 L 9.4 5 L 0 8.6 z" fill="var(--c3, #1b8c3b)"/>
+      </marker>
+      <linearGradient id="conf-bar" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#f27d42"/>
+        <stop offset="28%" stop-color="#f7b756"/>
+        <stop offset="52%" stop-color="#f5e15a"/>
+        <stop offset="74%" stop-color="#76d2f0"/>
+        <stop offset="100%" stop-color="#1752ba"/>
+      </linearGradient>
+      <linearGradient id="cyl-grad" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="var(--c6, #dce2e4)"/>
+        <stop offset="42%" stop-color="#f6f8f9"/>
+        <stop offset="100%" stop-color="var(--c6, #dce2e4)"/>
+      </linearGradient>
+      <radialGradient id="cloud-core" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#8b9094" stop-opacity="0.46"/>
+        <stop offset="52%" stop-color="#9ca3a8" stop-opacity="0.22"/>
+        <stop offset="82%" stop-color="#b8bec2" stop-opacity="0.06"/>
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+
+    <!-- ========== 1. 左侧三个数据库圆柱 ========== -->
+    <!-- 圆柱 1：模板检索 -->
+    <g transform="translate(215, 76)">
+      <path d="M 0 12 L 0 66 A 56 11 0 0 0 112 66 L 112 12 Z" fill="url(#cyl-grad)" stroke="var(--c4, #adb1b0)" stroke-width="1.2"/>
+      <ellipse cx="56" cy="12" rx="56" ry="11" fill="#f7f9fa" stroke="var(--c4, #adb1b0)" stroke-width="1.2"/>
+    </g>
+    <!-- 圆柱 2：多序列检索 -->
+    <g transform="translate(215, 172)">
+      <path d="M 0 12 L 0 66 A 56 11 0 0 0 112 66 L 112 12 Z" fill="url(#cyl-grad)" stroke="var(--c4, #adb1b0)" stroke-width="1.2"/>
+      <ellipse cx="56" cy="12" rx="56" ry="11" fill="#f7f9fa" stroke="var(--c4, #adb1b0)" stroke-width="1.2"/>
+    </g>
+    <!-- 圆柱 3：初始构象 -->
+    <g transform="translate(215, 268)">
+      <path d="M 0 12 L 0 66 A 56 11 0 0 0 112 66 L 112 12 Z" fill="url(#cyl-grad)" stroke="var(--c4, #adb1b0)" stroke-width="1.2"/>
+      <ellipse cx="56" cy="12" rx="56" ry="11" fill="#f7f9fa" stroke="var(--c4, #adb1b0)" stroke-width="1.2"/>
+    </g>
+
+    <!-- 圆柱右侧几何小图标（完全脱敏为纯几何结构骨架与矩阵条） -->
+    <!-- 图标 1：双子几何三维多面体骨架 -->
+    <g transform="translate(335, 92)" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="8,14 18,4 26,18 16,28 4,24" fill="none" stroke="var(--c5, #7a99cb)" stroke-width="1.3"/>
+      <polyline points="8,14 26,18 14,38 4,24 16,28 14,38" fill="none" stroke="#2c6db5" stroke-width="1.2"/>
+      <line x1="18" y1="4" x2="16" y2="28" stroke="#5b96d4" stroke-width="1.0"/>
+      <circle cx="18" cy="4" r="1.8" fill="#1b5499"/>
+      <circle cx="26" cy="18" r="1.8" fill="#4b8ee2"/>
+      <circle cx="14" cy="38" r="1.8" fill="#2c6db5"/>
+
+      <g transform="translate(28, 12)">
+        <polygon points="6,10 17,2 25,14 14,24 4,18" fill="none" stroke="#4287b8" stroke-width="1.2"/>
+        <polyline points="6,10 14,24 12,34 4,18" fill="none" stroke="#1b6fa3" stroke-width="1.1"/>
+        <line x1="17" y1="2" x2="22" y2="28" stroke="#75b1d9" stroke-width="1.0"/>
+        <line x1="14" y1="24" x2="22" y2="28" stroke="#2c6db5" stroke-width="1.0"/>
+        <circle cx="17" cy="2" r="1.6" fill="#1b6fa3"/>
+        <circle cx="22" cy="28" r="1.6" fill="#4287b8"/>
+      </g>
+    </g>
+
+    <!-- 图标 2：多序列对齐彩色特征条矩阵 -->
+    <g transform="translate(337, 190)">
+      <!-- 9 行 × 10 列微型彩色条纹 -->
+      <rect x="0" y="0" width="44" height="4" rx="1" fill="#f08a6c"/>
+      <rect x="10" y="0" width="12" height="4" fill="#5e9cd3"/>
+      <rect x="28" y="0" width="8" height="4" fill="#f3d259"/>
+
+      <rect x="0" y="6" width="44" height="4" rx="1" fill="#70b97e"/>
+      <rect x="6" y="6" width="14" height="4" fill="#e97e68"/>
+      <rect x="26" y="6" width="10" height="4" fill="#5e9cd3"/>
+
+      <rect x="0" y="12" width="44" height="4" rx="1" fill="#7da9d9"/>
+      <rect x="12" y="12" width="10" height="4" fill="#f4ca5c"/>
+      <rect x="30" y="12" width="9" height="4" fill="#d97568"/>
+
+      <rect x="0" y="18" width="44" height="4" rx="1" fill="#e89a67"/>
+      <rect x="4" y="18" width="11" height="4" fill="#6ab586"/>
+      <rect x="22" y="18" width="12" height="4" fill="#829ed4"/>
+
+      <rect x="0" y="24" width="44" height="4" rx="1" fill="#6fa9cc"/>
+      <rect x="16" y="24" width="10" height="4" fill="#e37c72"/>
+      <rect x="32" y="24" width="8" height="4" fill="#f1cf5b"/>
+
+      <rect x="0" y="30" width="44" height="4" rx="1" fill="#9bc980"/>
+      <rect x="8" y="30" width="9" height="4" fill="#d882a2"/>
+      <rect x="24" y="30" width="12" height="4" fill="#5f94cc"/>
+
+      <rect x="0" y="36" width="44" height="4" rx="1" fill="#ebad65"/>
+      <rect x="14" y="36" width="8" height="4" fill="#6ba6c8"/>
+      <rect x="28" y="36" width="11" height="4" fill="#7fc07f"/>
+
+      <rect x="0" y="42" width="44" height="4" rx="1" fill="#789ed4"/>
+      <rect x="2" y="42" width="12" height="4" fill="#e78c6a"/>
+      <rect x="20" y="42" width="9" height="4" fill="#f2d661"/>
+    </g>
+
+    <!-- 图标 3：几何球棍拓扑簇 -->
+    <g transform="translate(334, 286)" stroke-width="1.3">
+      <!-- 簇 A（暖琥珀） -->
+      <line x1="12" y1="8" x2="22" y2="16" stroke="#b97834"/>
+      <line x1="22" y1="16" x2="10" y2="24" stroke="#b97834"/>
+      <line x1="22" y1="16" x2="32" y2="10" stroke="#b97834"/>
+      <line x1="10" y1="24" x2="20" y2="30" stroke="#b97834"/>
+      <circle cx="12" cy="8" r="2.8" fill="#e69e28"/>
+      <circle cx="22" cy="16" r="2.6" fill="#d96a42"/>
+      <circle cx="10" cy="24" r="2.4" fill="#e69e28"/>
+      <circle cx="32" cy="10" r="2.4" fill="#4f99b8"/>
+      <circle cx="20" cy="30" r="2.2" fill="#e69e28"/>
+
+      <!-- 簇 B（品红-灰蓝） -->
+      <line x1="42" y1="18" x2="52" y2="26" stroke="#8a5a83"/>
+      <line x1="52" y1="26" x2="40" y2="36" stroke="#8a5a83"/>
+      <line x1="42" y1="18" x2="36" y2="28" stroke="#8a5a83"/>
+      <circle cx="42" cy="18" r="2.6" fill="#c95b96"/>
+      <circle cx="52" cy="26" r="2.4" fill="#6b8096"/>
+      <circle cx="40" cy="36" r="2.4" fill="#d97252"/>
+      <circle cx="36" cy="28" r="2.2" fill="#c95b96"/>
+
+      <!-- 簇 C（青蓝折线） -->
+      <polyline points="8,44 18,38 28,46 38,42" fill="none" stroke="#4f99b8" stroke-width="1.5"/>
+      <circle cx="8" cy="44" r="2.2" fill="#3a80a8"/>
+      <circle cx="28" cy="46" r="2.2" fill="#4f99b8"/>
+      <circle cx="38" cy="42" r="2.2" fill="#77b6cf"/>
+    </g>
+
+    <!-- ========== 2. 橙色数据预处理连线 ========== -->
+    <g fill="none" stroke="var(--c2, #e59819)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+      <!-- 主干水平引入 -->
+      <line x1="158" y1="362" x2="429" y2="362" marker-end="url(#arr-orange)"/>
+      <!-- 左侧竖直分发至 3 个圆柱 -->
+      <path d="M 188 362 L 188 122 L 212 122" marker-end="url(#arr-orange)"/>
+      <path d="M 188 216 L 212 216" marker-end="url(#arr-orange)"/>
+      <path d="M 188 312 L 212 312" marker-end="url(#arr-orange)"/>
+
+      <!-- 模板检索 -> 模板模块顶部（高架路径） -->
+      <path d="M 388 105 L 404 105 Q 412 105 412 96 L 412 92 Q 412 82 424 82 L 732 82 Q 744 82 744 94 L 744 180" marker-end="url(#arr-orange)"/>
+      <!-- 多序列检索 -> 对齐模块顶部（次高架路径，先跳过模板下拉线） -->
+      <path d="M 386 206 L 398 206 Q 406 206 406 196 L 406 112 Q 406 102 418 102 L 866 102 Q 877 102 877 114 L 877 180" marker-end="url(#arr-orange)"/>
+      <!-- 多序列检索 -> 输入编码器 -->
+      <line x1="386" y1="224" x2="429" y2="224" marker-end="url(#arr-orange)"/>
+      <!-- 初始构象 -> 输入编码器 -->
+      <line x1="390" y1="312" x2="429" y2="312" marker-end="url(#arr-orange)"/>
+    </g>
+
+    <!-- 交叉点白底断口（保持与 Nature 原图一致的清爽立交效果） -->
+    <rect x="740" y="99" width="8" height="7" fill="var(--canvas-bg, #ffffff)"/>
+    <!-- 重绘多序列到对齐模块的连续水平段 -->
+    <line x1="734" y1="102" x2="754" y2="102" stroke="var(--c2, #e59819)" stroke-width="1.8"/>
+
+    <!-- ========== 3. 张量迷你矩阵图形（位于输入编码器右侧） ========== -->
+    <!-- 顶部 Inputs 淡绿条 (1×6) -->
+    <g transform="translate(556, 134)">
+      <rect x="0" y="0" width="9.16" height="14" fill="#c7f0cf"/>
+      <rect x="9.16" y="0" width="9.16" height="14" fill="#8be29d"/>
+      <rect x="18.32" y="0" width="9.16" height="14" fill="#46cc65"/>
+      <rect x="27.48" y="0" width="9.16" height="14" fill="#b4ebc0"/>
+      <rect x="36.64" y="0" width="9.16" height="14" fill="#68d980"/>
+      <rect x="45.8" y="0" width="9.2" height="14" fill="#9ae8aa"/>
+      <rect x="0" y="0" width="55" height="14" fill="none" stroke="#8fd09c" stroke-width="0.7"/>
+    </g>
+
+    <!-- 中间 Pair 雾蓝矩阵 (5×5，更接近原图细腻格子感) -->
+    <g transform="translate(556, 222)">
+      <rect x="0" y="0" width="55" height="55" fill="var(--c1-tint, #c6d2e5)"/>
+      <rect x="0" y="0" width="11" height="11" fill="#edf3fa"/>
+      <rect x="11" y="0" width="11" height="11" fill="#cddbee"/>
+      <rect x="22" y="0" width="11" height="11" fill="#dce7f4"/>
+      <rect x="33" y="0" width="11" height="11" fill="#b2c6e2"/>
+      <rect x="44" y="0" width="11" height="11" fill="#dbe6f2"/>
+
+      <rect x="0" y="11" width="11" height="11" fill="#cddbee"/>
+      <rect x="11" y="11" width="11" height="11" fill="#9cb5db"/>
+      <rect x="22" y="11" width="11" height="11" fill="#c3d4ea"/>
+      <rect x="33" y="11" width="11" height="11" fill="#e5edf7"/>
+      <rect x="44" y="11" width="11" height="11" fill="#b7cae4"/>
+
+      <rect x="0" y="22" width="11" height="11" fill="#dce7f4"/>
+      <rect x="11" y="22" width="11" height="11" fill="#c3d4ea"/>
+      <rect x="22" y="22" width="11" height="11" fill="#82a0cf"/>
+      <rect x="33" y="22" width="11" height="11" fill="#bdd0e8"/>
+      <rect x="44" y="22" width="11" height="11" fill="#d3e0f0"/>
+
+      <rect x="0" y="33" width="11" height="11" fill="#b2c6e2"/>
+      <rect x="11" y="33" width="11" height="11" fill="#e5edf7"/>
+      <rect x="22" y="33" width="11" height="11" fill="#bdd0e8"/>
+      <rect x="33" y="33" width="11" height="11" fill="#9bb4da"/>
+      <rect x="44" y="33" width="11" height="11" fill="#cad9ec"/>
+
+      <rect x="0" y="44" width="11" height="11" fill="#dbe6f2"/>
+      <rect x="11" y="44" width="11" height="11" fill="#b7cae4"/>
+      <rect x="22" y="44" width="11" height="11" fill="#d3e0f0"/>
+      <rect x="33" y="44" width="11" height="11" fill="#cad9ec"/>
+      <rect x="44" y="44" width="11" height="11" fill="#8ea9d4"/>
+      <rect x="0" y="0" width="55" height="55" fill="none" stroke="var(--c5, #7a99cb)" stroke-width="0.65" stroke-opacity="0.7"/>
+    </g>
+
+    <!-- 底部 Single 暖杏条 (1×6) -->
+    <g transform="translate(556, 338)">
+      <rect x="0" y="0" width="9.16" height="14" fill="#fde9d9"/>
+      <rect x="9.16" y="0" width="9.16" height="14" fill="#f7b792"/>
+      <rect x="18.32" y="0" width="9.16" height="14" fill="#f1956b"/>
+      <rect x="27.48" y="0" width="9.16" height="14" fill="var(--c2-tint, #fbe2c0)"/>
+      <rect x="36.64" y="0" width="9.16" height="14" fill="#f5b895"/>
+      <rect x="45.8" y="0" width="9.2" height="14" fill="#fde0c8"/>
+      <rect x="0" y="0" width="55" height="14" fill="none" stroke="#e2bda2" stroke-width="0.7"/>
+    </g>
+
+    <!-- ========== 4. 深海蓝核心表征连线与分支 ========== -->
+    <!-- 交叉点白底断口：橙色竖线跨越蓝色 Inputs 线时保持清爽 -->
+    <g fill="none" stroke="var(--c1, #13408f)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+      <!-- 1) 顶层 Inputs 主干：直达置信度评估顶部 -->
+      <line x1="544" y1="141" x2="555" y2="141"/>
+      <line x1="612" y1="141" x2="737" y2="141"/>
+      <line x1="751" y1="141" x2="870" y2="141"/>
+      <line x1="884" y1="141" x2="1708" y2="141" marker-end="url(#arr-blue)"/>
+      <!-- 下拉分支：至对齐模块 / 配对演化主干 / 条件扩散模块 -->
+      <path d="M 896 141 Q 904 141 904 150 L 904 180" marker-end="url(#arr-blue)"/>
+      <path d="M 1072 141 Q 1080 141 1080 150 L 1080 166" marker-end="url(#arr-blue)"/>
+      <path d="M 1522 141 Q 1530 141 1530 150 L 1530 182" marker-end="url(#arr-blue)"/>
+
+      <!-- 2) 中层 Pair 通道：编码器 -> 矩阵 -> + -> 模板 -> 对齐 -> 主干 -->
+      <line x1="544" y1="250" x2="555" y2="250"/>
+      <line x1="612" y1="250" x2="626" y2="250"/>
+      <line x1="652" y1="250" x2="686" y2="250" marker-end="url(#arr-blue)"/>
+      <line x1="798" y1="250" x2="822" y2="250" marker-end="url(#arr-blue)"/>
+      <line x1="928" y1="250" x2="950" y2="250" marker-end="url(#arr-blue)"/>
+
+      <!-- Pair 从主干右侧引出，跃升至上层通道 (y=120) 通往置信度中口与扩散模块 -->
+      <path d="M 1198 250 L 1228 250 Q 1238 250 1238 240 L 1238 130 Q 1238 120 1248 120 L 1708 120" marker-end="url(#arr-blue)"/>
+      <path d="M 1500 120 Q 1508 120 1508 128 L 1508 182" marker-end="url(#arr-blue)"/>
+
+      <!-- 3) 底层 Single 通道：编码器 -> 单序列条 -> + -> 主干 -->
+      <line x1="544" y1="345" x2="555" y2="345"/>
+      <line x1="612" y1="345" x2="656" y2="345"/>
+      <line x1="682" y1="345" x2="950" y2="345" marker-end="url(#arr-blue)"/>
+
+      <!-- Single 从主干右侧引出，跃升至通道 (y=162) 通往置信度下口与扩散模块 -->
+      <path d="M 1198 345 L 1248 345 Q 1258 345 1258 335 L 1258 172 Q 1258 162 1268 162 L 1708 162" marker-end="url(#arr-blue)"/>
+      <path d="M 1480 162 Q 1488 162 1488 170 L 1488 182" marker-end="url(#arr-blue)"/>
+    </g>
+
+    <!-- 虚线蓝色循环反馈 Recycling 回路 -->
+    <g fill="none" stroke="var(--c1, #13408f)" stroke-width="1.65" stroke-dasharray="5.5 4.2" stroke-linejoin="round" stroke-linecap="round">
+      <!-- 外圈：Pair -> + (x=639) -->
+      <path d="M 1222 250 L 1222 422 Q 1222 434 1210 434 L 651 434 Q 639 434 639 422 L 639 266" marker-end="url(#arr-blue)"/>
+      <!-- 内圈：Single -> + (x=669) -->
+      <path d="M 1208 345 L 1208 408 Q 1208 420 1196 420 L 681 420 Q 669 420 669 408 L 669 361" marker-end="url(#arr-blue)"/>
+    </g>
+
+    <!-- 白色圆底交叉避让（确保虚线在 Pair/Single 通道与实线清晰区分） -->
+    <rect x="635" y="341" width="8" height="8" fill="var(--canvas-bg, #ffffff)"/>
+    <line x1="628" y1="345" x2="650" y2="345" stroke="var(--c1, #13408f)" stroke-width="1.8"/>
+
+    <!-- 加号圆点：Pair (+), Single (+), Diffusion (+) -->
+    <g>
+      <circle cx="639" cy="250" r="12.5" fill="#ffffff" stroke="#505862" stroke-width="1.4"/>
+      <line x1="633" y1="250" x2="645" y2="250" stroke="#1e242b" stroke-width="1.5"/>
+      <line x1="639" y1="244" x2="639" y2="256" stroke="#1e242b" stroke-width="1.5"/>
+
+      <circle cx="669" cy="345" r="12.5" fill="#ffffff" stroke="#505862" stroke-width="1.4"/>
+      <line x1="663" y1="345" x2="675" y2="345" stroke="#1e242b" stroke-width="1.5"/>
+      <line x1="669" y1="339" x2="669" y2="351" stroke="#1e242b" stroke-width="1.5"/>
+
+      <circle cx="1393" cy="284" r="12.5" fill="#ffffff" stroke="#505862" stroke-width="1.4"/>
+      <line x1="1387" y1="284" x2="1399" y2="284" stroke="#1e242b" stroke-width="1.5"/>
+      <line x1="1393" y1="278" x2="1393" y2="290" stroke="#1e242b" stroke-width="1.5"/>
+    </g>
+
+    <!-- ========== 5. 高密度高斯噪声点云球（由内联脚本生成 360+ 确定性微点） ========== -->
+    <g id="noise-cloud" transform="translate(1324, 284)">
+      <circle cx="0" cy="0" r="38" fill="url(#cloud-core)"/>
+    </g>
+
+    <!-- ========== 6. 绿色扩散与置信度连线 ========== -->
+    <g fill="none" stroke="var(--c3, #1b8c3b)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+      <!-- 噪声 -> + -> 条件扩散模块 -->
+      <line x1="1364" y1="284" x2="1377" y2="284" marker-end="url(#arr-green)"/>
+      <line x1="1406" y1="284" x2="1418" y2="284" marker-end="url(#arr-green)"/>
+
+      <!-- 扩散模块 -> 中间几何图 -> 最终 3D 骨架 -->
+      <line x1="1600" y1="284" x2="1708" y2="284" marker-end="url(#arr-green)"/>
+      <!-- 从输出线分支上行至置信度评估模块底左侧 -->
+      <path d="M 1682 284 L 1682 192 Q 1682 182 1692 182 L 1708 182" marker-end="url(#arr-green)"/>
+      <!-- 置信度评估模块 -> 置信度标尺 -->
+      <line x1="1784" y1="196" x2="1784" y2="218" marker-end="url(#arr-green)"/>
+    </g>
+
+    <!-- 虚线绿色扩散迭代回路 -->
+    <path d="M 1638 332 L 1638 422 Q 1638 434 1626 434 L 1405 434 Q 1393 434 1393 422 L 1393 300"
+          fill="none" stroke="var(--c3, #1b8c3b)" stroke-width="1.65" stroke-dasharray="5.5 4.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arr-green)"/>
+
+    <!-- ========== 7. 中间过渡态三维几何多节点骨架（细腻饱满多层抽象网格） ========== -->
+    <g id="mid-cluster" transform="translate(1638, 284)" stroke-linecap="round" stroke-linejoin="round">
+      <!-- 暖橙簇（左上） -->
+      <g stroke="#d17c4c" stroke-width="1.2" fill="none" opacity="0.88">
+        <polygon points="-24,-18 -6,-32 10,-16 -8,-2 -28,-4"/>
+        <polygon points="-18,-26 0,-22 6,-8 -14,-10"/>
+        <line x1="-24" y1="-18" x2="10" y2="-16"/>
+        <line x1="-6" y1="-32" x2="-8" y2="-2"/>
+        <line x1="-18" y1="-26" x2="6" y2="-8"/>
+        <line x1="0" y1="-22" x2="-14" y2="-10"/>
+      </g>
+      <!-- 雾蓝核心网（中右） -->
+      <g stroke="#5e87be" stroke-width="1.2" fill="none" opacity="0.9">
+        <polygon points="-6,-8 16,-20 34,-2 18,16 -8,10"/>
+        <polygon points="2,-14 24,-10 26,8 6,12"/>
+        <polyline points="-6,-8 18,16 24,-10 16,-20"/>
+        <line x1="-8" y1="10" x2="34" y2="-2"/>
+        <line x1="2" y1="-14" x2="26" y2="8"/>
+        <line x1="24" y1="-10" x2="6" y2="12"/>
+      </g>
+      <!-- 浅绿双波纹带（底部） -->
+      <g stroke="#5ab36c" stroke-width="1.2" fill="none" opacity="0.9">
+        <path d="M -26,20 Q -12,4 2,22 T 32,20"/>
+        <path d="M -22,30 Q -8,14 6,32 T 30,28"/>
+        <path d="M -18,38 Q -4,24 10,39 T 28,36" stroke="#7ec78c" stroke-width="1.0"/>
+        <line x1="-16" y1="14" x2="-14" y2="30"/>
+        <line x1="-4" y1="14" x2="-2" y2="32"/>
+        <line x1="8" y1="20" x2="10" y2="36"/>
+        <line x1="20" y1="18" x2="20" y2="34"/>
+      </g>
+      <!-- 红褐微节点折线 -->
+      <polyline points="-2,-16 10,2 24,-12 16,6" fill="none" stroke="#c25e5c" stroke-width="1.1"/>
+    </g>
+
+    <!-- ========== 8. 置信度渐变标尺条 (0 - 100) ========== -->
+    <rect x="1734" y="226" width="84" height="8.5" rx="1.2" fill="url(#conf-bar)" stroke="#8c949e" stroke-width="0.6"/>
+
+    <!-- ========== 9. 最终输出三维几何置信度骨架（高密度纯几何多面体+双波带） ========== -->
+    <g transform="translate(1784, 326)" stroke-linecap="round" stroke-linejoin="round">
+      <!-- 底部双正弦拓扑波带（青蓝-浅黄渐变呼应高/低置信度） -->
+      <g fill="none">
+        <path d="M -68,36 Q -48,14 -28,36 T 12,36 T 52,36 T 76,22" stroke="#5ca7d9" stroke-width="2.1"/>
+        <path d="M -68,42 Q -48,62 -28,40 T 12,40 T 52,40 T 76,34" stroke="#85c4e6" stroke-width="1.9"/>
+        <!-- 右侧低置信尾翼（暖黄-亮蓝过渡） -->
+        <path d="M 48,12 Q 62,2 78,16 Q 68,28 52,20" stroke="#e8c84f" stroke-width="1.8"/>
+        <!-- 波带竖向拓扑连杆 -->
+        <line x1="-58" y1="28" x2="-58" y2="48" stroke="#84b8e0" stroke-width="1.1"/>
+        <line x1="-42" y1="22" x2="-42" y2="50" stroke="#6aa6d6" stroke-width="1.1"/>
+        <line x1="-22" y1="32" x2="-22" y2="44" stroke="#8ec2e6" stroke-width="1.1"/>
+        <line x1="-4" y1="24" x2="-4" y2="48" stroke="#5694cf" stroke-width="1.1"/>
+        <line x1="16" y1="32" x2="16" y2="46" stroke="#7fbbe0" stroke-width="1.1"/>
+        <line x1="34" y1="22" x2="34" y2="49" stroke="#65a2d6" stroke-width="1.1"/>
+        <line x1="54" y1="28" x2="54" y2="44" stroke="#e0c253" stroke-width="1.1"/>
+      </g>
+
+      <!-- 交叉验证通过的多层高密度几何晶格 + 底部青蓝双螺旋波带 -->
+      <g fill="none">
+        <!-- 背层深蓝棱柱骨架 -->
+        <polygon points="-34,-18 -14,-56 22,-50 40,-12 18,18 -22,22" fill="#d4e2f4" fill-opacity="0.45" stroke="#184ea6" stroke-width="1.8"/>
+        <polygon points="-24,-34 4,-64 30,-32 14,4 -16,0" fill="#82b0e4" fill-opacity="0.22" stroke="#1c56b5" stroke-width="1.4"/>
+        <polyline points="-14,-56 2,-24 40,-12" stroke="#13408f" stroke-width="1.8"/>
+        <polyline points="2,-24 -22,22 18,18 2,-24" stroke="#1b54b2" stroke-width="1.7"/>
+        <line x1="-34" y1="-18" x2="2" y2="-24" stroke="#1c56b5" stroke-width="1.5"/>
+        <line x1="22" y1="-50" x2="2" y2="-24" stroke="#13408f" stroke-width="1.5"/>
+        <line x1="-14" y1="-56" x2="18" y2="18" stroke="#2c6cc7" stroke-width="1.1" opacity="0.7"/>
+        <line x1="22" y1="-50" x2="-22" y2="22" stroke="#2c6cc7" stroke-width="1.1" opacity="0.7"/>
+
+        <!-- 中层高频交叉三角网格（模拟顶刊结构立体密度） -->
+        <polygon points="-46,6 -26,-34 -2,-12 -18,28" fill="#4b8ee2" fill-opacity="0.26" stroke="#2262c2" stroke-width="1.5"/>
+        <polygon points="4,-42 30,-28 44,6 16,24 -4,-6" fill="#2b6cc4" fill-opacity="0.24" stroke="#184ea6" stroke-width="1.5"/>
+        <polyline points="-26,-34 -12,-64 12,-60 22,-50" stroke="#2664be" stroke-width="1.6"/>
+        <polyline points="-46,6 -22,-8 6,-2 30,-28" stroke="#3c82d6" stroke-width="1.6"/>
+        <polyline points="-38,24 -12,6 14,14 44,6" stroke="#1f59b0" stroke-width="1.5"/>
+        <polyline points="-28,-6 -8,-38 18,-18 -4,12 -28,-6" stroke="#13408f" stroke-width="1.25" opacity="0.85"/>
+        <polyline points="-18,-26 8,-44 34,-12 8,16" stroke="#4d8fd9" stroke-width="1.2" opacity="0.8"/>
+        <line x1="-46" y1="6" x2="-12" y2="6" stroke="#2664be" stroke-width="1.2"/>
+        <line x1="-22" y1="-8" x2="14" y2="14" stroke="#3a7fd4" stroke-width="1.15"/>
+        <line x1="30" y1="-28" x2="18" y2="18" stroke="#1c56b5" stroke-width="1.2"/>
+
+        <!-- 立体曲面高亮弧带 -->
+        <path d="M -26,-26 C -14,-52 12,-50 22,-22 C 30,2 6,16 -14,2" stroke="#13408f" stroke-width="2.1" opacity="0.8"/>
+        <path d="M -38,10 C -20,-18 10,-22 36,-4" stroke="#2f74cc" stroke-width="1.7" opacity="0.75"/>
+
+        <!-- 前景亮蓝与青色几何节点 -->
+        <circle cx="-14" cy="-56" r="3.4" fill="#13408f"/>
+        <circle cx="4" cy="-64" r="2.8" fill="#2c6cc7"/>
+        <circle cx="22" cy="-50" r="3.0" fill="#1c56b5"/>
+        <circle cx="2" cy="-24" r="4.0" fill="#13408f"/>
+        <circle cx="-34" cy="-18" r="3.0" fill="#3278cf"/>
+        <circle cx="40" cy="-12" r="3.2" fill="#2262c2"/>
+        <circle cx="-22" cy="22" r="3.1" fill="#4b8ee2"/>
+        <circle cx="18" cy="18" r="3.3" fill="#184ea6"/>
+        <circle cx="-46" cy="6" r="2.5" fill="#64a4e0"/>
+        <circle cx="44" cy="6" r="2.7" fill="#5b9ed9"/>
+        <circle cx="-12" cy="-64" r="2.3" fill="#70b4e8"/>
+        <circle cx="12" cy="-60" r="2.3" fill="#5d9fe0"/>
+        <circle cx="62" cy="6" r="2.5" fill="#e6c449"/>
+      </g>
+    </g>
+  </svg>
+</div>
+<script>
+  // 确定性伪随机生成高密度高斯噪声点云（纯本地 SVG，零外部依赖）
+  (function () {
+    const svgRoot = document.querySelector(".svg-layer");
+    const ns = svgRoot ? svgRoot.namespaceURI : "";
+    if (!ns) return;
+    let seed = 42071;
+    function rand() {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+    function gauss() {
+      const u1 = Math.max(1e-6, rand());
+      const u2 = rand();
+      return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+    }
+    const cloud = document.getElementById("noise-cloud");
+    if (cloud) {
+      const palette = [
+        "#868d94", "#747c84", "#9ca3a8", "#656d75",
+        "#e09652", "#cf7b5a", "#6096cc", "#7a99cb",
+        "#73b37c", "#989fa6", "#b2b8bd"
+      ];
+      for (let i = 0; i < 540; i++) {
+        const rX = gauss() * 13.5;
+        const rY = gauss() * 13.5;
+        if (rX * rX + rY * rY > 38 * 38) continue;
+        const dist = Math.hypot(rX, rY);
+        const c = document.createElementNS(ns, "circle");
+        c.setAttribute("cx", rX.toFixed(1));
+        c.setAttribute("cy", rY.toFixed(1));
+        c.setAttribute("r", (0.8 + rand() * 1.15).toFixed(2));
+        // 核心偏灰雾，外围微散橙/蓝/绿彩点
+        const color = (rand() < 0.65) ? palette[Math.floor(rand() * 4)] : palette[4 + Math.floor(rand() * 7)];
+        c.setAttribute("fill", color);
+        c.setAttribute("opacity", Math.max(0.32, 0.94 - dist / 46).toFixed(2));
+        cloud.appendChild(c);
+      }
+    }
+    // 给中间过渡簇补充高密度微节点
+    const mid = document.getElementById("mid-cluster");
+    if (mid) {
+      const mColors = ["#d68652", "#5e8ec4", "#63b371", "#c26968", "#7a99cb", "#a0aab4"];
+      for (let i = 0; i < 65; i++) {
+        const cx = gauss() * 16;
+        const cy = gauss() * 17;
+        if (Math.abs(cx) > 34 || Math.abs(cy) > 38) continue;
+        const dot = document.createElementNS(ns, "circle");
+        dot.setAttribute("cx", cx.toFixed(1));
+        dot.setAttribute("cy", cy.toFixed(1));
+        dot.setAttribute("r", (0.9 + rand() * 1.25).toFixed(2));
+        dot.setAttribute("fill", mColors[i % mColors.length]);
+        dot.setAttribute("opacity", (0.55 + rand() * 0.4).toFixed(2));
+        mid.appendChild(dot);
+      }
+    }
+  })();
+</script>
+</body>
+</html>

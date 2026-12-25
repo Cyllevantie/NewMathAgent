@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>SeqFormer 连续时序基础大模型架构与多下游任务图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-secondary: #475569;
+    --ink-muted: #64748b;
+    --border-panel: #a7a6a6;
+    --border-light: #c5c9c7;
+
+    --c1: #00a6ec;
+    --c1-tint: #e6f6fd;
+    --c1-soft: #65c7ec;
+    --c2: #3b78ab;
+    --c2-tint: #e8f1f8;
+    --c3: #10a349;
+    --c3-tint: #e7f6ed;
+    --c4: #b3292f;
+    --c4-tint: #f8e5e6;
+    --c4-soft: #d97a7e;
+    --c5: #f29d12;
+    --c5-tint: #fef4e3;
+    --c6: #726b81;
+    --c6-tint: #f1eff5;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", Arial, sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1160px;
+    height: 1084px;
+    background: var(--canvas-bg, #ffffff);
+    overflow: hidden;
+  }
+
+  .panel-label {
+    position: absolute;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1;
+    z-index: 10;
+  }
+
+  .panel {
+    position: absolute;
+    background: var(--canvas-bg, #ffffff);
+    border: 1.25px solid var(--border-panel, #a7a6a6);
+    border-radius: 16px;
+  }
+
+  .sub-panel {
+    position: absolute;
+    background: var(--canvas-bg, #ffffff);
+    border: 1.15px solid var(--border-light, #c5c9c7);
+    border-radius: 12px;
+  }
+
+  .arch-shell {
+    position: absolute;
+    border: 1.3px solid var(--c1-soft, #65c7ec);
+    border-radius: 14px;
+    background: rgba(230, 246, 253, 0.22);
+  }
+
+  .module-box {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 500;
+    background: #ffffff;
+    border-radius: 7px;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.2;
+  }
+
+  .badge-pill {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #f8fafc;
+    border: 1px solid var(--border-light, #c5c9c7);
+    font-size: 12px;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+  }
+
+  .stack-card {
+    position: absolute;
+    background: #ffffff;
+    border: 1.15px solid var(--border-panel, #a7a6a6);
+    border-radius: 10px;
+  }
+
+  .emb-cell {
+    width: 26px;
+    height: 22px;
+    background: var(--c2, #3b78ab);
+    border: 1.15px solid #1f2937;
+    margin-bottom: -1.15px;
+  }
+
+  .emb-cell-amber {
+    width: 26px;
+    height: 22px;
+    background: var(--c5, #f29d12);
+    border: 1.15px solid #1f2937;
+  }
+
+  .panel-title {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--ink-primary, #1e293b);
+    text-align: center;
+    letter-spacing: 0.2px;
+  }
+
+  .bullet-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+  }
+
+  .bullet-sq {
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    background: #1f2937;
+    flex-shrink: 0;
+  }
+
+  .task-row {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    height: 62px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .task-name {
+    width: 96px;
+    font-size: 13px;
+    line-height: 1.32;
+    text-align: center;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  .bars3 {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .bars3 span {
+    display: block;
+    width: 44px;
+    height: 7px;
+    border-radius: 2px;
+  }
+
+  .legend-grid {
+    position: absolute;
+    left: 44px;
+    right: 16px;
+    bottom: 10px;
+    display: grid;
+    grid-template-columns: 96px 76px 104px 86px;
+    row-gap: 5px;
+    column-gap: 8px;
+    font-size: 11px;
+    color: var(--ink-secondary, #475569);
+  }
+
+  .leg-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+
+  .leg-swatch {
+    width: 11px;
+    height: 11px;
+    border-radius: 1.5px;
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Panel Labels -->
+  <div class="panel-label" style="left: 10px; top: 4px;">a</div>
+  <div class="panel-label" style="left: 10px; top: 368px;">b</div>
+  <div class="panel-label" style="left: 10px; top: 726px;">c</div>
+  <div class="panel-label" style="left: 616px; top: 726px;">d</div>
+
+  <!-- ========================================================= -->
+  <!-- PANEL A: SeqFormer Pretraining Architecture               -->
+  <!-- ========================================================= -->
+  <div class="panel" data-edit="card" style="left: 10px; top: 26px; width: 826px; height: 314px;">
+
+    <!-- Blue Transformer Shell -->
+    <div class="arch-shell" data-edit="card" style="left: 56px; top: 48px; width: 724px; height: 112px;">
+      <div style="position: absolute; left: 10px; top: -24px; font-size: 13.5px; font-weight: 500; color: var(--ink-primary, #1e293b);">SeqFormer</div>
+
+      <!-- Embedding In -->
+      <div class="module-box" data-edit="card" style="left: 10px; top: 58px; width: 78px; height: 28px; border: 1.4px solid var(--c4, #b3292f); background-color: #ffffff;">词嵌入</div>
+
+      <!-- Norm 1 -->
+      <div class="module-box" data-edit="card" style="left: 106px; top: 58px; width: 78px; height: 28px; border: 1.4px solid var(--c6, #726b81);">归一化</div>
+
+      <!-- Multi-head Self-attention -->
+      <div class="module-box" data-edit="card" style="left: 214px; top: 48px; width: 98px; height: 48px; border: 1.6px solid var(--c3, #10a349); font-size: 12px;">多头自注意力</div>
+
+      <!-- Plus 1 -->
+      <div data-edit="badge" style="position: absolute; left: 329px; top: 62px; width: 20px; height: 20px; border-radius: 50%; border: 1.3px solid #334155; background: #fff; display:flex; align-items:center; justify-content:center; font-size:13px; line-height:1;">+</div>
+
+      <!-- Norm 2 -->
+      <div class="module-box" data-edit="card" style="left: 365px; top: 58px; width: 78px; height: 28px; border: 1.4px solid var(--c6, #726b81);">归一化</div>
+
+      <!-- MLP -->
+      <div class="module-box" data-edit="card" style="left: 463px; top: 58px; width: 82px; height: 28px; border: 1.5px solid var(--c1, #00a6ec);">MLP</div>
+
+      <!-- x16 badge -->
+      <div data-edit="badge" style="position: absolute; left: 481px; top: 10px; width: 46px; height: 24px; border: 1.2px solid var(--c1-soft, #65c7ec); border-radius: 6px; background: #ffffff; display:flex; align-items:center; justify-content:center; font-size: 12px; color: var(--ink-primary, #1e293b);">×16</div>
+
+      <!-- Plus 2 -->
+      <div data-edit="badge" style="position: absolute; left: 562px; top: 62px; width: 20px; height: 20px; border-radius: 50%; border: 1.3px solid #334155; background: #fff; display:flex; align-items:center; justify-content:center; font-size:13px; line-height:1;">+</div>
+
+      <!-- Embedding Out (symmetric width) -->
+      <div class="module-box" data-edit="card" style="left: 600px; top: 58px; width: 78px; height: 28px; border: 1.4px solid var(--c4, #b3292f); background-color: #ffffff;">输出嵌入</div>
+
+      <!-- Arrows inside Transformer Shell -->
+      <svg data-edit="illustration" viewBox="0 0 724 112" style="position: absolute; left: 0; top: 0; width: 724px; height: 112px; pointer-events: none;">
+        <defs>
+          <marker id="arrDark" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto">
+            <path d="M0,1 L7,4 L0,7 Z" fill="#1e293b"/>
+          </marker>
+        </defs>
+        <!-- Emb -> Norm1 -->
+        <line x1="88" y1="72" x2="105" y2="72" stroke="#1e293b" stroke-width="1.2" marker-end="url(#arrDark)"/>
+        <!-- Residual 1 bypass -->
+        <path d="M97,72 L97,41 L339,41 L339,61" fill="none" stroke="#1e293b" stroke-width="1.15" marker-end="url(#arrDark)"/>
+        <!-- Norm1 -> 3-way split into Attention -->
+        <path d="M184,72 L198,72" fill="none" stroke="#1e293b" stroke-width="1.2"/>
+        <path d="M198,56 L198,88" fill="none" stroke="#1e293b" stroke-width="1.2"/>
+        <line x1="198" y1="56" x2="212" y2="56" stroke="#1e293b" stroke-width="1.2" marker-end="url(#arrDark)"/>
+        <line x1="198" y1="72" x2="212" y2="72" stroke="#1e293b" stroke-width="1.2" marker-end="url(#arrDark)"/>
+        <line x1="198" y1="88" x2="212" y2="88" stroke="#1e293b" stroke-width="1.2" marker-end="url(#arrDark)"/>
+        <!-- Attention -> Plus1 -->
+        <line x1="312" y1="72" x2="327" y2="72" stroke="#1e293b" stroke-width="1.2" marker-end="url(#arrDark)"/>
+        <!-- Plus1 -> Norm2 -->
+        <line x1="349" y1="72" x2="363" y2="72" stroke="#1e293b" stroke-width="1.2" marker-end="url(#arrDark)"/>
+        <!-- Residual 2 bypass -->
+        <path d="M357,72 L357,41 L572,41 L572,61" fill="none" stroke="#1e293b" stroke-width="1.15" marker-end="url(#arrDark)"/>
+        <!-- Norm2 -> MLP -->
+        <line x1="443" y1="72" x2="461" y2="72" stroke="#1e293b" stroke-width="1.2" marker-end="url(#arrDark)"/>
+        <!-- MLP -> Plus2 -->
+        <line x1="545" y1="72" x2="560" y2="72" stroke="#1e293b" stroke-width="1.2" marker-end="url(#arrDark)"/>
+        <!-- Plus2 -> Output Embedding -->
+        <line x1="582" y1="72" x2="598" y2="72" stroke="#1e293b" stroke-width="1.2" marker-end="url(#arrDark)"/>
+        <!-- Output arrow -->
+        <line x1="678" y1="72" x2="710" y2="72" stroke="#1e293b" stroke-width="1.25" marker-end="url(#arrDark)"/>
+      </svg>
+    </div>
+
+    <!-- Left stacked sample badge with sensor cluster icon -->
+    <div style="position: absolute; left: 26px; top: 168px; width: 96px; height: 126px;">
+      <!-- Sensor node cluster icon (desanitized from human group) -->
+      <svg data-edit="illustration" viewBox="0 0 88 54" style="position: absolute; left: 8px; top: 0; width: 80px; height: 48px;">
+        <!-- Back left node -->
+        <g transform="translate(18,12)" fill="#fff" stroke="#1e293b" stroke-width="1.4">
+          <rect x="-8" y="8" width="16" height="19" rx="5"/>
+          <circle cx="0" cy="0" r="6"/>
+          <path d="M-4,17 L-2,14 L1,19 L4,15" fill="none" stroke-width="1.2"/>
+        </g>
+        <!-- Back right node -->
+        <g transform="translate(66,12)" fill="#fff" stroke="#1e293b" stroke-width="1.4">
+          <rect x="-8" y="8" width="16" height="19" rx="5"/>
+          <circle cx="0" cy="0" r="6"/>
+          <path d="M-4,17 L-2,14 L1,19 L4,15" fill="none" stroke-width="1.2"/>
+        </g>
+        <!-- Front left node -->
+        <g transform="translate(30,21)" fill="#fff" stroke="#1e293b" stroke-width="1.4">
+          <rect x="-9" y="9" width="18" height="20" rx="6"/>
+          <circle cx="0" cy="0" r="6.5"/>
+          <circle cx="0" cy="0" r="2" fill="#1e293b"/>
+          <line x1="-5" y1="17" x2="5" y2="17" stroke-width="1.2"/>
+        </g>
+        <!-- Front right node -->
+        <g transform="translate(54,21)" fill="#fff" stroke="#1e293b" stroke-width="1.4">
+          <rect x="-9" y="9" width="18" height="20" rx="6"/>
+          <circle cx="0" cy="0" r="6.5"/>
+          <circle cx="0" cy="0" r="2" fill="#1e293b"/>
+          <line x1="-5" y1="17" x2="5" y2="17" stroke-width="1.2"/>
+        </g>
+        <!-- Center front node -->
+        <g transform="translate(42,10)" fill="#fff" stroke="#1e293b" stroke-width="1.5">
+          <rect x="-10" y="9" width="20" height="22" rx="6"/>
+          <circle cx="0" cy="0" r="7"/>
+          <path d="M-5,19 L-2,15 L1,22 L5,17" fill="none" stroke="var(--c1, #00a6ec)" stroke-width="1.5"/>
+        </g>
+      </svg>
+
+      <!-- Stacked cards with crisp breathing room below icon -->
+      <div class="stack-card" style="left: 14px; top: 69px; width: 82px; height: 42px; opacity: 0.45;"></div>
+      <div class="stack-card" style="left: 10px; top: 64px; width: 82px; height: 42px; opacity: 0.65;"></div>
+      <div class="stack-card" style="left: 6px; top: 59px; width: 82px; height: 42px; opacity: 0.85;"></div>
+      <div class="stack-card" data-edit="badge" style="left: 2px; top: 54px; width: 84px; height: 44px; background: #ffffff; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size: 12px; line-height: 1.25;">
+        <span style="font-weight: 600;">10,812</span>
+        <span style="font-size: 11px; color: var(--ink-secondary, #475569);">组时序样本</span>
+      </div>
+    </div>
+
+    <!-- Main Waveform SVG (Context gray + Prediction cyan) -->
+    <svg data-edit="illustration" viewBox="0 0 680 156" style="position: absolute; left: 114px; top: 152px; width: 680px; height: 156px;">
+      <!-- Vertical split line from SeqFormer center to dot -->
+      <line x1="340" y1="8" x2="340" y2="108" stroke="#1e293b" stroke-width="1.2"/>
+
+      <!-- Context waveform (dark gray) -->
+      <polyline fill="none" stroke="#595d62" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"
+        points="42,90 50,82 56,92 64,68 72,72 78,86 86,74 96,60 104,76 112,24 120,66 128,42 136,54 144,44 150,82 158,64 166,42 174,56 184,22 192,46 200,56 208,64 218,56 226,48 234,36 244,50 252,72 260,64 268,78 276,84 286,74 294,88 302,102 310,94 318,106 326,102 334,110 340,108"/>
+
+      <!-- Predicted generation waveform (vibrant cyan) -->
+      <polyline fill="none" stroke="var(--c1, #00a6ec)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"
+        points="340,108 348,112 356,106 364,110 372,100 380,108 388,92 396,86 404,96 414,76 422,82 430,72 440,56 448,36 456,22 464,46 472,62 480,32 488,52 496,60 504,72 514,48 522,56 530,68 538,40 546,56 554,38 564,64 572,48 580,76 588,82 598,74 606,62 614,52 624,68 632,76 640,66 648,74"/>
+
+      <!-- Transition black dot -->
+      <circle cx="340" cy="108" r="4" fill="#111827"/>
+
+      <!-- Bottom brackets -->
+      <path d="M44,126 L44,136 L334,136 L334,126" fill="none" stroke="#9ca3af" stroke-width="1.2"/>
+      <path d="M346,126 L346,136 L636,136 L636,126" fill="none" stroke="#9ca3af" stroke-width="1.2"/>
+    </svg>
+
+    <!-- Bracket pills centered accurately on left/right bracket midpoints -->
+    <div class="badge-pill" data-edit="badge" style="left: 303px; top: 274px; transform: translateX(-50%); background: #ffffff; border: 1px solid #ffffff;">
+      <span style="display:inline-flex; width:19px; height:19px; border-radius:50%; background:#1f293b; color:#fff; align-items:center; justify-content:center; font-size:10px;">◷</span>
+      <span>上下文</span>
+    </div>
+    <div class="badge-pill" data-edit="badge" style="left: 605px; top: 274px; transform: translateX(-50%); background: #ffffff; border: 1px solid #ffffff;">
+      <span style="display:inline-flex; width:19px; height:19px; border-radius:50%; background:var(--c1, #00a6ec); color:#fff; align-items:center; justify-content:center; font-size:10px;">⟳</span>
+      <span>预测生成</span>
+    </div>
+  </div>
+
+  <!-- Connector Arrow: Panel A -> Downstream Tasks -->
+  <svg data-edit="illustration" viewBox="0 0 42 20" style="position: absolute; left: 836px; top: 173px; width: 42px; height: 20px;">
+    <defs>
+      <marker id="arrMain1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M0,1 L9,5 L0,9 Z" fill="#1e293b"/>
+      </marker>
+    </defs>
+    <line x1="6" y1="10" x2="36" y2="10" stroke="#1e293b" stroke-width="1.5" marker-end="url(#arrMain1)"/>
+  </svg>
+
+  <!-- ========================================================= -->
+  <!-- TOP RIGHT PANEL: Downstream Tasks                         -->
+  <!-- ========================================================= -->
+  <div class="panel" data-edit="card" style="left: 878px; top: 26px; width: 272px; height: 314px;">
+    <div class="panel-title" style="position: absolute; top: 34px; left: 0; right: 0;">模型下游任务</div>
+
+    <!-- Row 1: Sky blue -->
+    <div class="task-row" style="top: 84px;">
+      <div class="task-name">风险等级<br>分层评估</div>
+      <div class="bars3">
+        <span style="background: var(--c1, #00a6ec);"></span>
+        <span style="background: var(--c1, #00a6ec);"></span>
+        <span style="background: var(--c1, #00a6ec);"></span>
+      </div>
+      <svg data-edit="illustration" viewBox="0 0 54 50" style="width: 52px; height: 48px;">
+        <rect x="4" y="10" width="44" height="32" rx="3" fill="none" stroke="var(--c1, #00a6ec)" stroke-width="1.8"/>
+        <path d="M4,10 L4,6 L18,6 L22,10" fill="none" stroke="var(--c1, #00a6ec)" stroke-width="1.8"/>
+        <rect x="10" y="18" width="20" height="3" rx="1" fill="var(--c1-soft, #65c7ec)"/>
+        <rect x="10" y="25" width="14" height="3" rx="1" fill="var(--c1-soft, #65c7ec)"/>
+        <rect x="10" y="32" width="22" height="3" rx="1" fill="var(--c1-soft, #65c7ec)"/>
+        <circle cx="38" cy="27" r="7" fill="#fff" stroke="var(--c1, #00a6ec)" stroke-width="1.7"/>
+        <path d="M38,23.5 L38,30.5 M34.5,27 L41.5,27" stroke="var(--c1, #00a6ec)" stroke-width="1.7"/>
+      </svg>
+    </div>
+
+    <!-- Row 2: Emerald green -->
+    <div class="task-row" style="top: 162px;">
+      <div class="task-name">核心指标<br>回归预测</div>
+      <div class="bars3">
+        <span style="background: var(--c3, #10a349);"></span>
+        <span style="background: var(--c3, #10a349);"></span>
+        <span style="background: var(--c3, #10a349);"></span>
+      </div>
+      <svg data-edit="illustration" viewBox="0 0 54 50" style="width: 52px; height: 48px;">
+        <circle cx="27" cy="25" r="19" fill="none" stroke="var(--c3, #10a349)" stroke-width="1.7" stroke-dasharray="25 5"/>
+        <circle cx="27" cy="25" r="13.5" fill="none" stroke="var(--c3, #10a349)" stroke-width="1.4"/>
+        <path d="M21,29 L25,22 L29,27 L34,19" fill="none" stroke="var(--c3, #10a349)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <polygon points="44,18 47,24 41,23" fill="var(--c3, #10a349)"/>
+        <polygon points="10,32 7,26 13,27" fill="var(--c3, #10a349)"/>
+      </svg>
+    </div>
+
+    <!-- Row 3: Amber orange -->
+    <div class="task-row" style="top: 240px;">
+      <div class="task-name">多因素响应<br>曲线预测</div>
+      <div class="bars3">
+        <span style="background: var(--c5, #f29d12);"></span>
+        <span style="background: var(--c5, #f29d12);"></span>
+        <span style="background: var(--c5, #f29d12);"></span>
+      </div>
+      <svg data-edit="illustration" viewBox="0 0 54 50" style="width: 52px; height: 48px;">
+        <path d="M8,24 C8,38 16,42 27,42 C38,42 46,38 46,24 Z" fill="none" stroke="var(--c5, #f29d12)" stroke-width="1.8"/>
+        <path d="M12,24 C14,14 21,11 26,18 C29,12 37,11 42,24" fill="none" stroke="var(--c5, #f29d12)" stroke-width="1.6"/>
+        <polyline points="14,32 20,28 26,35 33,27 40,32" fill="none" stroke="var(--c5, #f29d12)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="20" y1="42" x2="34" y2="42" stroke="var(--c5, #f29d12)" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Connector Arrow: Representation -> Downstream Tasks (upward) -->
+  <svg data-edit="illustration" viewBox="0 0 24 46" style="position: absolute; left: 1052px; top: 340px; width: 24px; height: 46px;">
+    <defs>
+      <marker id="arrUp" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M0,1 L9,5 L0,9 Z" fill="#1e293b"/>
+      </marker>
+    </defs>
+    <line x1="12" y1="42" x2="12" y2="8" stroke="#1e293b" stroke-width="1.5" marker-end="url(#arrUp)"/>
+  </svg>
+
+  <!-- ========================================================= -->
+  <!-- PANEL B: Multi-source Evaluation & Manifold               -->
+  <!-- ========================================================= -->
+  <div class="panel" data-edit="card" style="left: 10px; top: 390px; width: 944px; height: 312px;">
+
+    <!-- Left Metadata Column -->
+    <div style="position: absolute; left: 22px; top: 18px; width: 242px; height: 276px;">
+      <!-- Section 1 -->
+      <div class="bullet-head"><span class="bullet-sq"></span><span>7 组多源基准实验</span></div>
+      <svg data-edit="illustration" viewBox="0 0 240 102" style="width: 240px; height: 102px; margin-top: 2px;">
+        <!-- Normal/Coral/Red cluster of sensor nodes -->
+        <g stroke="#1e293b" stroke-width="1.2">
+          <!-- Back row -->
+          <rect x="26" y="24" width="16" height="22" rx="5" fill="#fff"/>
+          <circle cx="34" cy="18" r="5.5" fill="#fff"/>
+          <rect x="44" y="16" width="16" height="22" rx="5" fill="var(--c4-soft, #d97a7e)"/>
+          <circle cx="52" cy="10" r="5.5" fill="var(--c4-soft, #d97a7e)"/>
+          <!-- Front row -->
+          <rect x="16" y="34" width="17" height="24" rx="5" fill="#fff"/>
+          <circle cx="24.5" cy="27" r="6" fill="#fff"/>
+          <rect x="36" y="34" width="17" height="24" rx="5" fill="var(--c4-soft, #d97a7e)"/>
+          <circle cx="44.5" cy="27" r="6" fill="var(--c4-soft, #d97a7e)"/>
+          <rect x="56" y="28" width="18" height="26" rx="5" fill="var(--c4, #b3292f)"/>
+          <circle cx="65" cy="21" r="6.5" fill="var(--c4, #b3292f)"/>
+        </g>
+
+        <!-- Branching curves to 4 modes -->
+        <path d="M84,36 C96,36 96,12 114,12" fill="none" stroke="#9ca3af" stroke-width="1.1"/>
+        <path d="M84,36 C98,36 100,28 114,28" fill="none" stroke="#9ca3af" stroke-width="1.1"/>
+        <path d="M84,36 C98,36 100,45 114,45" fill="none" stroke="#9ca3af" stroke-width="1.1"/>
+        <path d="M84,36 C96,36 96,62 114,62" fill="none" stroke="#9ca3af" stroke-width="1.1"/>
+        <circle cx="114" cy="12" r="2" fill="#475569"/>
+        <circle cx="114" cy="28" r="2" fill="#475569"/>
+        <circle cx="114" cy="45" r="2" fill="#475569"/>
+        <circle cx="114" cy="62" r="2" fill="#475569"/>
+
+        <text x="122" y="16" font-size="11.5" fill="#1e293b">模态 A 偏移工况</text>
+        <text x="122" y="32" font-size="11.5" fill="#1e293b">模态 B 异常工况</text>
+        <text x="122" y="49" font-size="11.5" fill="#1e293b">瞬态脉冲扰动</text>
+        <text x="122" y="66" font-size="11.5" fill="#1e293b">长程漂移退化</text>
+
+        <!-- Normal -> Anomaly discrete gradient bar -->
+        <text x="16" y="88" font-size="11.5" fill="#1e293b">正常</text>
+        <g transform="translate(48,79)">
+          <rect x="0" y="0" width="7" height="10" fill="#fde8e8"/>
+          <rect x="9" y="0" width="7" height="10" fill="#f8c8ca"/>
+          <rect x="18" y="0" width="7" height="10" fill="#f1a7aa"/>
+          <rect x="27" y="0" width="7" height="10" fill="#e98488"/>
+          <rect x="36" y="0" width="7" height="10" fill="#df6167"/>
+          <rect x="45" y="0" width="7" height="10" fill="#d14249"/>
+          <rect x="54" y="0" width="7" height="10" fill="#c23339"/>
+          <rect x="63" y="0" width="7" height="10" fill="#b3292f"/>
+          <rect x="72" y="0" width="7" height="10" fill="#a21f25"/>
+        </g>
+        <text x="132" y="88" font-size="11.5" fill="#1e293b">异常</text>
+      </svg>
+
+      <div style="border-top: 1px solid #cbd5e1; width: 170px; margin: 4px 0 8px 0;"></div>
+
+      <!-- Section 2 -->
+      <div class="bullet-head"><span class="bullet-sq"></span><span>8 类异构传感设备</span></div>
+      <svg data-edit="illustration" viewBox="0 0 180 54" style="width: 176px; height: 52px; margin-top: 4px;">
+        <!-- Device 1 (round meter) -->
+        <g transform="translate(10,6)">
+          <path d="M16,2 C26,2 30,12 30,22 C30,34 25,42 16,42 C7,42 2,34 2,22 C2,12 6,2 16,2 Z" fill="#fff" stroke="#334155" stroke-width="1.3"/>
+          <rect x="7" y="10" width="18" height="12" rx="2" fill="#f1f5f9" stroke="#64748b" stroke-width="1"/>
+          <text x="16" y="19" text-anchor="middle" font-size="8" fill="#1e293b">121</text>
+          <circle cx="16" cy="31" r="3.5" fill="none" stroke="#64748b" stroke-width="1"/>
+        </g>
+        <!-- Device 2 (compact box) -->
+        <g transform="translate(56,6)">
+          <rect x="2" y="2" width="26" height="40" rx="5" fill="#fff" stroke="#334155" stroke-width="1.3"/>
+          <rect x="6" y="7" width="18" height="16" rx="2" fill="#f1f5f9" stroke="#64748b" stroke-width="1"/>
+          <text x="15" y="18" text-anchor="middle" font-size="8" fill="#1e293b">121</text>
+          <circle cx="15" cy="32" r="3" fill="none" stroke="#64748b" stroke-width="1"/>
+        </g>
+        <!-- Device 3 (sleek handheld) -->
+        <g transform="translate(100,6)">
+          <path d="M6,2 L24,2 C27,2 28,6 28,12 L25,36 C25,40 21,42 15,42 C9,42 5,40 5,36 L2,12 C2,6 3,2 6,2 Z" fill="#fff" stroke="#334155" stroke-width="1.3"/>
+          <rect x="6" y="7" width="18" height="14" rx="2" fill="#f1f5f9" stroke="#64748b" stroke-width="1"/>
+          <text x="15" y="17" text-anchor="middle" font-size="8" fill="#1e293b">121</text>
+          <path d="M10,30 L15,34 L20,30" fill="none" stroke="#64748b" stroke-width="1.2"/>
+        </g>
+      </svg>
+
+      <div style="border-top: 1px solid #cbd5e1; width: 170px; margin: 4px 0 8px 0;"></div>
+
+      <!-- Section 3 -->
+      <div class="bullet-head"><span class="bullet-sq"></span><span>19 组外部数据集，跨 5 区域：</span></div>
+      <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 10px; font-size: 11px; text-align: center; width: 226px;">
+        <div style="color: var(--ink-secondary, #475569);">区域 A</div>
+        <div style="color: var(--ink-secondary, #475569);">区域 B</div>
+        <div style="color: var(--ink-secondary, #475569);">区域 C</div>
+        <div style="color: var(--ink-secondary, #475569);">区域 D</div>
+        <div style="color: var(--ink-secondary, #475569);">区域 E</div>
+        <div style="font-weight: 500; margin-top: 4px;">3,223</div>
+        <div style="font-weight: 500; margin-top: 4px;">1,662</div>
+        <div style="font-weight: 500; margin-top: 4px;">264</div>
+        <div style="font-weight: 500; margin-top: 4px;">788</div>
+        <div style="font-weight: 500; margin-top: 4px;">107</div>
+      </div>
+    </div>
+
+    <!-- Center Waveform -> SeqFormer -> Callout lines to Manifold -->
+    <svg data-edit="illustration" viewBox="0 0 320 280" style="position: absolute; left: 266px; top: 16px; width: 320px; height: 280px;">
+      <defs>
+        <marker id="arrB" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto">
+          <path d="M0,1 L7,4 L0,7 Z" fill="#1e293b"/>
+        </marker>
+      </defs>
+      <!-- Input mini waveform -->
+      <polyline fill="none" stroke="#4b5563" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"
+        points="6,144 12,134 18,148 24,116 30,136 36,120 42,102 48,132 54,122 60,108 66,138 72,126 78,134 84,122 90,146 96,154 102,142 108,162 114,154 120,166"/>
+      <!-- Arrow into SeqFormer -->
+      <line x1="126" y1="140" x2="152" y2="140" stroke="#1e293b" stroke-width="1.3" marker-end="url(#arrB)"/>
+
+      <!-- Cone lines from SeqFormer right edge to Manifold subpanel -->
+      <line x1="264" y1="104" x2="318" y2="4" stroke="#9ca3af" stroke-width="1.1"/>
+      <line x1="264" y1="176" x2="318" y2="276" stroke="#9ca3af" stroke-width="1.1"/>
+    </svg>
+
+    <div class="module-box" data-edit="card" style="left: 420px; top: 120px; width: 112px; height: 72px; border: 1.3px solid var(--c1-soft, #65c7ec); border-radius: 10px; font-size: 13.5px; font-weight: 500;">SeqFormer</div>
+
+    <!-- Right Sub-panel: Manifold of Time-series Representation -->
+    <div class="sub-panel" data-edit="card" style="left: 584px; top: 16px; width: 342px; height: 280px;">
+      <div class="panel-title" style="position: absolute; top: 14px; left: 0; right: 0;">时序表征流形空间</div>
+
+      <svg data-edit="illustration" viewBox="0 0 326 234" style="position: absolute; left: 8px; top: 40px; width: 326px; height: 234px;">
+        <defs>
+          <linearGradient id="manifoldGrad" x1="0%" y1="0%" x2="80%" y2="100%">
+            <stop offset="0%" stop-color="#f3f4f6" stop-opacity="0.9"/>
+            <stop offset="55%" stop-color="#e5e7eb" stop-opacity="0.72"/>
+            <stop offset="100%" stop-color="#d1d5db" stop-opacity="0.55"/>
+          </linearGradient>
+          <g id="nodeRed">
+            <rect x="-4.5" y="1.5" width="9" height="12" rx="3" fill="var(--c4, #b3292f)" stroke="#1e293b" stroke-width="0.9"/>
+            <circle cx="0" cy="-2.2" r="3.4" fill="var(--c4, #b3292f)" stroke="#1e293b" stroke-width="0.9"/>
+          </g>
+          <g id="nodeCoral">
+            <rect x="-4.5" y="1.5" width="9" height="12" rx="3" fill="#e68a8d" stroke="#1e293b" stroke-width="0.85"/>
+            <circle cx="0" cy="-2.2" r="3.4" fill="#e68a8d" stroke="#1e293b" stroke-width="0.85"/>
+          </g>
+          <g id="nodeWhite">
+            <rect x="-4.5" y="1.5" width="9" height="12" rx="3" fill="#ffffff" stroke="#334155" stroke-width="0.85"/>
+            <circle cx="0" cy="-2.2" r="3.4" fill="#ffffff" stroke="#334155" stroke-width="0.85"/>
+          </g>
+        </defs>
+
+        <!-- Curved 2D Manifold Sheet -->
+        <path d="M18,22 C110,6 218,8 292,38 C240,94 236,158 242,226 C188,200 132,164 60,152 C52,96 42,58 18,22 Z"
+          fill="url(#manifoldGrad)" stroke="#cbd5e1" stroke-width="1"/>
+
+        <!-- Subtle manifold grid lines -->
+        <path d="M36,78 C118,58 198,62 260,88" fill="none" stroke="#cbd5e1" stroke-width="0.6" stroke-dasharray="3 3"/>
+        <path d="M52,126 C126,112 192,126 244,158" fill="none" stroke="#cbd5e1" stroke-width="0.6" stroke-dasharray="3 3"/>
+
+        <!-- Cluster 1: Anomaly (Brick Red, left) -->
+        <use href="#nodeRed" x="86" y="84"/><use href="#nodeRed" x="100" y="80"/>
+        <use href="#nodeRed" x="115" y="82"/><use href="#nodeRed" x="129" y="86"/>
+        <use href="#nodeRed" x="74" y="98"/><use href="#nodeRed" x="88" y="96"/>
+        <use href="#nodeRed" x="104" y="94"/><use href="#nodeRed" x="119" y="98"/>
+        <use href="#nodeRed" x="132" y="102"/><use href="#nodeRed" x="80" y="114"/>
+        <use href="#nodeRed" x="95" y="112"/><use href="#nodeRed" x="110" y="112"/>
+        <use href="#nodeRed" x="124" y="116"/><use href="#nodeRed" x="88" y="128"/>
+        <use href="#nodeRed" x="104" y="128"/><use href="#nodeRed" x="118" y="130"/>
+
+        <!-- Cluster 2: Transition (Coral Pink, top right) -->
+        <use href="#nodeCoral" x="198" y="38"/><use href="#nodeCoral" x="214" y="36"/>
+        <use href="#nodeCoral" x="230" y="38"/><use href="#nodeCoral" x="246" y="42"/>
+        <use href="#nodeCoral" x="262" y="44"/><use href="#nodeCoral" x="206" y="54"/>
+        <use href="#nodeCoral" x="222" y="52"/><use href="#nodeCoral" x="238" y="54"/>
+        <use href="#nodeCoral" x="254" y="56"/><use href="#nodeCoral" x="270" y="54"/>
+        <use href="#nodeCoral" x="216" y="70"/><use href="#nodeCoral" x="232" y="70"/>
+        <use href="#nodeCoral" x="248" y="72"/><use href="#nodeCoral" x="264" y="70"/>
+        <use href="#nodeCoral" x="238" y="84"/>
+
+        <!-- Cluster 3: Normal (White outline, bottom right) -->
+        <use href="#nodeWhite" x="180" y="134"/><use href="#nodeWhite" x="196" y="132"/>
+        <use href="#nodeWhite" x="212" y="136"/><use href="#nodeWhite" x="228" y="136"/>
+        <use href="#nodeWhite" x="172" y="150"/><use href="#nodeWhite" x="188" y="148"/>
+        <use href="#nodeWhite" x="204" y="150"/><use href="#nodeWhite" x="220" y="148"/>
+        <use href="#nodeWhite" x="236" y="148"/><use href="#nodeWhite" x="180" y="166"/>
+        <use href="#nodeWhite" x="196" y="166"/><use href="#nodeWhite" x="212" y="164"/>
+        <use href="#nodeWhite" x="228" y="164"/><use href="#nodeWhite" x="192" y="182"/>
+        <use href="#nodeWhite" x="208" y="182"/><use href="#nodeWhite" x="224" y="180"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MIDDLE RIGHT PANEL: Representation Vector (1,024-dim)     -->
+  <!-- ========================================================= -->
+  <div class="panel" data-edit="card" style="left: 978px; top: 390px; width: 172px; height: 312px;">
+    <div class="panel-title" style="position: absolute; top: 18px; left: 0; right: 0;">表征向量</div>
+
+    <!-- Vertical 10-cell cobalt stack -->
+    <div data-edit="badge" style="position: absolute; left: 30px; top: 54px; display: flex; flex-direction: column;">
+      <div class="emb-cell"></div><div class="emb-cell"></div><div class="emb-cell"></div>
+      <div class="emb-cell"></div><div class="emb-cell"></div><div class="emb-cell"></div>
+      <div class="emb-cell"></div><div class="emb-cell"></div><div class="emb-cell"></div>
+      <div class="emb-cell"></div>
+    </div>
+
+    <!-- Curly brace SVG -->
+    <svg data-edit="illustration" viewBox="0 0 26 218" style="position: absolute; left: 62px; top: 52px; width: 26px; height: 218px;">
+      <path d="M4,4 C14,4 14,16 14,32 L14,94 C14,104 20,108 24,109 C20,110 14,114 14,124 L14,186 C14,202 14,214 4,214"
+        fill="none" stroke="#1e293b" stroke-width="1.4" stroke-linecap="round"/>
+    </svg>
+
+    <div data-edit="formula" style="position: absolute; left: 88px; top: 140px; width: 76px; font-size: 13px; line-height: 1.4; text-align: center; color: var(--ink-primary, #1e293b);">
+      1,024 维<br>嵌入表征
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- PANEL C: Controlled Intervention Trial Framework          -->
+  <!-- ========================================================= -->
+  <div class="panel" data-edit="card" style="left: 10px; top: 746px; width: 574px; height: 324px;">
+    <!-- Vertical internal divider -->
+    <div style="position: absolute; left: 228px; top: 0; bottom: 0; width: 1.15px; background: var(--border-light, #c5c9c7);"></div>
+
+    <div class="panel-title" style="position: absolute; left: 0; top: 16px; width: 228px; font-size: 13px;">随机对照实验设计</div>
+
+    <!-- Left sub-column boxes -->
+    <div class="module-box" data-edit="card" style="left: 68px; top: 88px; width: 140px; height: 64px; border: 1.25px solid #cbd5e1; border-radius: 10px; font-size: 13.5px;">传感时序</div>
+
+    <div class="module-box" data-edit="card" style="left: 68px; top: 176px; width: 140px; height: 94px; border: 1.4px solid var(--c5, #f29d12); border-radius: 10px; flex-direction: column; justify-content: flex-start; padding-top: 12px; gap: 12px;">
+      <div style="font-size: 13px; line-height: 1.25;">调控干预策略</div>
+      <svg data-edit="illustration" viewBox="0 0 116 36" style="width: 112px; height: 34px;">
+        <!-- Icon 1: Signal filter -->
+        <g transform="translate(8,4)" fill="none" stroke="#1e293b" stroke-width="1.3">
+          <circle cx="14" cy="14" r="10"/>
+          <path d="M8,14 L11,10 L14,18 L17,11 L20,14"/>
+          <line x1="2" y1="26" x2="26" y2="26"/>
+        </g>
+        <!-- Icon 2: Parameter table -->
+        <g transform="translate(45,6)" fill="none" stroke="#1e293b" stroke-width="1.3">
+          <rect x="0" y="0" width="24" height="24" rx="2"/>
+          <line x1="0" y1="8" x2="24" y2="8"/><line x1="0" y1="16" x2="24" y2="16"/>
+          <line x1="8" y1="0" x2="8" y2="24"/><line x1="16" y1="0" x2="16" y2="24"/>
+        </g>
+        <!-- Icon 3: Control ramp -->
+        <g transform="translate(82,6)" fill="none" stroke="#1e293b" stroke-width="1.3">
+          <rect x="0" y="18" width="26" height="6" rx="1"/>
+          <polyline points="2,18 9,10 17,10 24,2"/>
+          <circle cx="24" cy="2" r="2" fill="#1e293b"/>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Bottom-left node cluster overlapping edge cleanly -->
+    <svg data-edit="illustration" viewBox="0 0 60 118" style="position: absolute; left: 4px; top: 108px; width: 58px; height: 114px;">
+      <g stroke="#1e293b" stroke-width="1.1">
+        <!-- Row 1 white -->
+        <rect x="8" y="18" width="12" height="18" rx="4" fill="#fff"/><circle cx="14" cy="12" r="4.5" fill="#fff"/>
+        <rect x="23" y="14" width="12" height="18" rx="4" fill="#fff"/><circle cx="29" cy="8" r="4.5" fill="#fff"/>
+        <rect x="38" y="18" width="12" height="18" rx="4" fill="#fff"/><circle cx="44" cy="12" r="4.5" fill="#fff"/>
+        <!-- Row 2 coral -->
+        <rect x="8" y="48" width="12" height="18" rx="4" fill="#e68a8d"/><circle cx="14" cy="42" r="4.5" fill="#e68a8d"/>
+        <rect x="23" y="46" width="12" height="18" rx="4" fill="#e68a8d"/><circle cx="29" cy="40" r="4.5" fill="#e68a8d"/>
+        <rect x="38" y="48" width="12" height="18" rx="4" fill="#e68a8d"/><circle cx="44" cy="42" r="4.5" fill="#e68a8d"/>
+        <!-- Row 3 red -->
+        <rect x="8" y="78" width="12" height="18" rx="4" fill="var(--c4, #b3292f)"/><circle cx="14" cy="72" r="4.5" fill="var(--c4, #b3292f)"/>
+        <rect x="23" y="76" width="12" height="18" rx="4" fill="var(--c4, #b3292f)"/><circle cx="29" cy="70" r="4.5" fill="var(--c4, #b3292f)"/>
+        <rect x="38" y="78" width="12" height="18" rx="4" fill="var(--c4, #b3292f)"/><circle cx="44" cy="72" r="4.5" fill="var(--c4, #b3292f)"/>
+      </g>
+    </svg>
+
+    <!-- Right sub-column -->
+    <div class="module-box" data-edit="card" style="left: 256px; top: 92px; width: 102px; height: 56px; border: 1.3px solid var(--c1-soft, #65c7ec); border-radius: 10px; font-size: 13px;">SeqFormer</div>
+
+    <div style="position: absolute; left: 374px; top: 24px; width: 64px; text-align: center; font-size: 12px; font-weight: 500;">表征向量</div>
+    <div data-edit="badge" style="position: absolute; left: 393px; top: 44px; display: flex; flex-direction: column;">
+      <div class="emb-cell"></div><div class="emb-cell"></div><div class="emb-cell"></div>
+      <div class="emb-cell"></div><div class="emb-cell"></div><div class="emb-cell"></div>
+      <div class="emb-cell"></div><div class="emb-cell"></div><div class="emb-cell"></div>
+      <div class="emb-cell"></div>
+    </div>
+
+    <!-- Single Amber Intervention Encoding cell -->
+    <div data-edit="badge" style="position: absolute; left: 393px; top: 256px;">
+      <div class="emb-cell-amber"></div>
+    </div>
+    <div style="position: absolute; left: 372px; top: 284px; width: 68px; text-align: center; font-size: 11px; line-height: 1.25; color: var(--ink-primary, #1e293b);">干预编码</div>
+
+    <!-- Arrows & braces in Panel C -->
+    <svg data-edit="illustration" viewBox="0 0 574 324" style="position: absolute; left: 0; top: 0; width: 574px; height: 324px; pointer-events: none;">
+      <defs>
+        <marker id="arrC" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto">
+          <path d="M0,1 L7,4 L0,7 Z" fill="#1e293b"/>
+        </marker>
+      </defs>
+      <!-- 传感时序 -> SeqFormer -->
+      <line x1="208" y1="120" x2="254" y2="120" stroke="#1e293b" stroke-width="1.2" marker-end="url(#arrC)"/>
+      <!-- SeqFormer -> Embedding stack -->
+      <line x1="358" y1="120" x2="391" y2="120" stroke="#1e293b" stroke-width="1.2" marker-end="url(#arrC)"/>
+      <!-- 调控干预策略 -> Amber box -->
+      <path d="M208,224 L238,224 L238,267 L391,267" fill="none" stroke="#1e293b" stroke-width="1.2" marker-end="url(#arrC)"/>
+
+      <!-- Upper brace (Representation -> Primary metric) -->
+      <path d="M424,48 C432,48 432,56 432,68 L432,88 C432,96 438,100 442,101 C438,102 432,106 432,114 L432,134 C432,146 432,154 424,154"
+        fill="none" stroke="#1e293b" stroke-width="1.3"/>
+      <!-- Lower brace (Rep + Intervention -> Secondary metrics) -->
+      <path d="M424,164 C432,164 432,174 432,188 L432,212 C432,220 438,224 442,225 C438,226 432,230 432,238 L432,262 C432,276 432,284 424,284"
+        fill="none" stroke="#1e293b" stroke-width="1.3"/>
+    </svg>
+
+    <!-- Primary metric box -->
+    <div class="module-box" data-edit="card" style="left: 448px; top: 54px; width: 108px; height: 96px; border: 1.25px solid var(--c1-soft, #65c7ec); border-radius: 10px; flex-direction: column; gap: 3px; font-size: 12.5px;">
+      <span style="font-weight: 500;">主预测指标</span>
+      <span data-edit="formula" style="font-size: 11.5px; color: var(--ink-secondary, #475569);">(MAE%)</span>
+      <span style="position: absolute; left: 8px; top: -11px; width: 22px; height: 22px; border-radius: 50%; background: var(--c1, #00a6ec); color: #fff; font-size: 11px; display:flex; align-items:center; justify-content:center;">⟳</span>
+    </div>
+
+    <!-- Secondary metrics box -->
+    <div class="module-box" data-edit="card" style="left: 448px; top: 180px; width: 108px; height: 110px; border: 1.25px solid var(--c1-soft, #65c7ec); border-radius: 10px; flex-direction: column; gap: 3px; font-size: 12.5px; padding: 0 6px;">
+      <span style="font-weight: 500;">次级指标</span>
+      <span data-edit="formula" style="font-size: 10.5px; line-height: 1.35; color: var(--ink-secondary, #475569);">(RMSE, <i>R</i><sup>2</sup>, 峰值差,<br>时滞等)</span>
+      <span style="position: absolute; left: 8px; top: -11px; width: 22px; height: 22px; border-radius: 50%; background: var(--c1, #00a6ec); color: #fff; font-size: 11px; display:flex; align-items:center; justify-content:center;">⟳</span>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- PANEL D: Event-conditioned Time-series Forecasting        -->
+  <!-- ========================================================= -->
+  <div class="panel" data-edit="card" style="left: 616px; top: 746px; width: 534px; height: 324px;">
+
+    <svg data-edit="illustration" viewBox="0 0 534 268" style="position: absolute; left: 0; top: 0; width: 534px; height: 268px;">
+      <defs>
+        <marker id="axisArr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+          <path d="M0,1 L7,4 L0,7 Z" fill="#1e293b"/>
+        </marker>
+      </defs>
+
+      <!-- Large subtle translucent gray forward chevron behind transition (clear of 事件 D) -->
+      <path d="M224,22 L292,118 L224,210 L236,118 Z" fill="#a7a6a6" opacity="0.42"/>
+
+      <!-- Y & X Axes -->
+      <line x1="40" y1="126" x2="40" y2="218" stroke="#1e293b" stroke-width="1.5"/>
+      <line x1="40" y1="218" x2="522" y2="218" stroke="#1e293b" stroke-width="1.5" marker-end="url(#axisArr)"/>
+      <!-- Green thin x baseline accent -->
+      <line x1="40" y1="218" x2="514" y2="218" stroke="var(--c3, #10a349)" stroke-width="0.9"/>
+
+      <!-- Y Ticks & Labels -->
+      <text x="34" y="130" text-anchor="end" font-size="11.5" fill="#1e293b">120</text>
+      <text x="34" y="160" text-anchor="end" font-size="11.5" fill="#1e293b">100</text>
+      <text x="34" y="191" text-anchor="end" font-size="11.5" fill="#1e293b">80</text>
+      <text x="34" y="222" text-anchor="end" font-size="11.5" fill="#1e293b">60</text>
+
+      <!-- Event green vertical stem lines -->
+      <!-- Event A -->
+      <path d="M68,128 L68,136 L112,136 L112,218" fill="none" stroke="var(--c3, #10a349)" stroke-width="1.25"/>
+      <!-- Event B -->
+      <line x1="124" y1="84" x2="124" y2="218" stroke="var(--c3, #10a349)" stroke-width="1.25"/>
+      <!-- Event C -->
+      <line x1="172" y1="130" x2="172" y2="218" stroke="var(--c3, #10a349)" stroke-width="1.25"/>
+      <!-- Event D -->
+      <line x1="204" y1="84" x2="204" y2="218" stroke="var(--c3, #10a349)" stroke-width="1.25"/>
+      <!-- Event E -->
+      <line x1="378" y1="126" x2="378" y2="218" stroke="var(--c3, #10a349)" stroke-width="1.25"/>
+      <!-- Event F -->
+      <line x1="416" y1="86" x2="416" y2="218" stroke="var(--c3, #10a349)" stroke-width="1.25"/>
+      <!-- Event G -->
+      <line x1="470" y1="126" x2="470" y2="218" stroke="var(--c3, #10a349)" stroke-width="1.25"/>
+
+      <!-- Initial dashed gray curve -->
+      <polyline fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="2.5 3"
+        points="62,132 66,154 70,174"/>
+      <!-- Context dark gray curve -->
+      <polyline fill="none" stroke="#5f6368" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"
+        points="68,176 74,198 80,174 88,184 96,178 104,190 112,182 120,162 128,150 136,192 144,174 152,162 160,178 168,144 176,162 184,154 192,164 200,148 208,158 216,168 224,180 232,166 240,178 248,156 256,174 264,188 272,196 280,184 288,190 296,178 308,176"/>
+
+      <!-- Predicted cyan curve -->
+      <polyline fill="none" stroke="var(--c1, #00a6ec)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"
+        points="308,176 318,186 326,180 334,190 342,184 352,196 360,180 368,172 376,164 384,142 392,160 400,172 408,154 416,128 424,150 432,162 440,152 448,174 456,144 464,126 472,164 480,148 488,178 496,162 504,186"/>
+
+      <!-- Black dot at transition -->
+      <circle cx="308" cy="176" r="4" fill="#111827"/>
+      <!-- Small black dot pointing to generated curve -->
+      <circle cx="352" cy="170" r="2.2" fill="#111827"/>
+      <line x1="352" y1="168" x2="342" y2="152" stroke="#475569" stroke-width="0.9"/>
+
+      <!-- Floating Pie Charts (radius=19) -->
+      <!-- Event A pie (mostly cyan-water + brown + orange + purple) -->
+      <g transform="translate(68,108)">
+        <circle r="19" fill="#77b6d0"/>
+        <path d="M0,0 L0,-19 A19,19 0 0,1 16,10 Z" fill="#3b4248"/>
+        <path d="M0,0 L16,10 A19,19 0 0,1 4,18.5 Z" fill="var(--c5, #f29d12)"/>
+        <path d="M0,0 L-12,-14.7 A19,19 0 0,1 0,-19 Z" fill="#8b5a2b"/>
+      </g>
+      <text x="68" y="83" text-anchor="middle" font-size="11.5" fill="#1e293b">事件 A</text>
+
+      <!-- Event B pie (mostly purple + dark + orange) -->
+      <g transform="translate(124,62)">
+        <circle r="19" fill="#8234a3"/>
+        <path d="M0,0 L0,-19 A19,19 0 0,1 18.5,-4 Z" fill="#77b6d0"/>
+        <path d="M0,0 L18.5,-4 A19,19 0 0,1 -6,18 Z" fill="#33383b"/>
+        <path d="M0,0 L-6,18 A19,19 0 0,1 -14,13 Z" fill="var(--c5, #f29d12)"/>
+      </g>
+      <text x="124" y="38" text-anchor="middle" font-size="11.5" fill="#1e293b">事件 B</text>
+
+      <!-- Event C pie (mostly sky + purple + orange) -->
+      <g transform="translate(172,108)">
+        <circle r="19" fill="#77b6d0"/>
+        <path d="M0,0 L0,-19 A19,19 0 0,1 18,6 Z" fill="#8234a3"/>
+        <path d="M0,0 L18,6 A19,19 0 0,1 10,16 Z" fill="var(--c5, #f29d12)"/>
+        <path d="M0,0 L10,16 A19,19 0 0,1 2,18.8 Z" fill="#33383b"/>
+      </g>
+      <text x="172" y="84" text-anchor="middle" font-size="11.5" fill="#1e293b">事件 C</text>
+
+      <!-- Event D pie (mostly purple + sky) -->
+      <g transform="translate(204,62)">
+        <circle r="19" fill="#8234a3"/>
+        <path d="M0,0 L0,-19 A19,19 0 0,0 -18,6 Z" fill="#77b6d0"/>
+        <path d="M0,0 L-18,6 A19,19 0 0,0 -13,14 Z" fill="var(--c5, #f29d12)"/>
+      </g>
+      <text x="204" y="38" text-anchor="middle" font-size="11.5" fill="#1e293b">事件 D</text>
+
+      <!-- Event E pie (sky + brown) -->
+      <g transform="translate(378,108)">
+        <circle r="19" fill="#77b6d0"/>
+        <path d="M0,0 L0,-19 A19,19 0 0,1 16,-10 Z" fill="#33383b"/>
+        <path d="M0,0 L16,-10 A19,19 0 0,1 18,6 Z" fill="#8234a3"/>
+      </g>
+      <text x="378" y="83" text-anchor="middle" font-size="11.5" fill="#1e293b">事件 E</text>
+
+      <!-- Event F pie (sky + orange + purple + dark) -->
+      <g transform="translate(416,64)">
+        <circle r="19" fill="#77b6d0"/>
+        <path d="M0,0 L0,-19 A19,19 0 0,1 18,5 Z" fill="var(--c5, #f29d12)"/>
+        <path d="M0,0 L18,5 A19,19 0 0,1 12,15 Z" fill="#8234a3"/>
+        <path d="M0,0 L-11,-15 A19,19 0 0,1 0,-19 Z" fill="#33383b"/>
+      </g>
+      <text x="416" y="40" text-anchor="middle" font-size="11.5" fill="#1e293b">事件 F</text>
+
+      <!-- Event G pie (mostly sky + orange + purple) -->
+      <g transform="translate(470,108)">
+        <circle r="19" fill="#77b6d0"/>
+        <path d="M0,0 L0,-19 A19,19 0 0,1 10,-16 Z" fill="var(--c5, #f29d12)"/>
+        <path d="M0,0 L10,-16 A19,19 0 0,1 17,-8 Z" fill="#8234a3"/>
+      </g>
+      <text x="470" y="84" text-anchor="middle" font-size="11.5" fill="#1e293b">事件 G</text>
+
+      <!-- X-axis time ticks -->
+      <g font-size="11" fill="#1e293b" text-anchor="middle">
+        <text x="88" y="234">8:00</text>
+        <text x="134" y="234">12:00</text>
+        <text x="180" y="234">16:00</text>
+        <text x="226" y="234">20:00</text>
+        <text x="272" y="234">0:00</text>
+        <text x="318" y="234">4:00</text>
+        <text x="364" y="234">8:00</text>
+        <text x="410" y="234">12:00</text>
+        <text x="456" y="234">16:00</text>
+      </g>
+
+      <!-- Day underline bars -->
+      <line x1="76" y1="241" x2="292" y2="241" stroke="#475569" stroke-width="1"/>
+      <text x="184" y="253" text-anchor="middle" font-size="11" fill="#1e293b">第 1 日</text>
+      <line x1="306" y1="241" x2="496" y2="241" stroke="#475569" stroke-width="1"/>
+      <text x="401" y="253" text-anchor="middle" font-size="11" fill="#1e293b">第 2 日</text>
+    </svg>
+
+    <!-- Floating SeqFormer card inside Panel D -->
+    <div class="module-box" data-edit="card" style="left: 266px; top: 44px; width: 84px; height: 60px; border: 1.25px solid var(--c1-soft, #65c7ec); border-radius: 9px; font-size: 12px; font-weight: 500;">SeqFormer</div>
+
+    <div style="position: absolute; left: 294px; top: 112px; width: 84px; text-align: center; font-size: 10.5px; line-height: 1.22; color: var(--ink-primary, #1e293b);">基于外部事件<br>的时序响应</div>
+
+    <!-- Floating Predicted generation pill inside Panel D -->
+    <div class="badge-pill" data-edit="badge" style="left: 342px; top: 185px; background: #ffffff; border-color: var(--c1-soft, #65c7ec); padding: 2px 14px; font-size: 11px;">
+      <span style="display:inline-flex; width:16px; height:16px; border-radius:50%; background:var(--c1, #00a6ec); color:#fff; align-items:center; justify-content:center; font-size:9.5px;">⟳</span>
+      <span>预测生成</span>
+    </div>
+
+    <!-- Token sequence strip directly below x-axis -->
+    <div data-edit="badge" style="position: absolute; left: 42px; top: 261px; right: 16px; height: 13px; display: flex; align-items: center; gap: 2px;">
+      <span style="width:12px;height:11px;background:var(--c2,#3b78ab);"></span>
+      <span style="width:12px;height:11px;background:var(--c2,#3b78ab);"></span>
+      <span style="width:12px;height:11px;background:var(--c2,#3b78ab);"></span>
+      <span style="width:12px;height:11px;background:var(--c2,#3b78ab);"></span>
+      <span style="width:12px;height:11px;background:var(--c2,#3b78ab);"></span>
+      <span style="width:12px;height:11px;background:var(--c2,#3b78ab);"></span>
+      <span style="width:9px;height:11px;background:var(--c3,#10a349);"></span>
+      <span style="width:12px;height:11px;background:var(--c2,#3b78ab);"></span>
+      <span style="width:12px;height:11px;background:var(--c2,#3b78ab);"></span>
+      <span style="width:9px;height:11px;background:var(--c3,#10a349);"></span>
+      <span style="width:12px;height:11px;background:var(--c2,#3b78ab);"></span>
+      <span style="width:12px;height:11px;background:var(--c2,#3b78ab);"></span>
+      <span style="width:9px;height:11px;background:var(--c3,#10a349);"></span>
+      <span style="width:12px;height:11px;background:var(--c2,#3b78ab);"></span>
+      <span style="width:12px;height:11px;background:var(--c2,#3b78ab);"></span>
+      <span style="width:9px;height:11px;background:var(--c3,#10a349);"></span>
+      <span style="width:12px;height:11px;background:var(--c2,#3b78ab);"></span>
+      <span style="width:12px;height:11px;background:var(--c2,#3b78ab);"></span>
+      <span style="width:12px;height:11px;background:var(--c2,#3b78ab);"></span>
+      <span style="width:12px;height:11px;background:var(--c2,#3b78ab);"></span>
+      <!-- Generated tokens (cyan) -->
+      <span style="width:12px;height:11px;background:var(--c1,#00a6ec);"></span>
+      <span style="width:12px;height:11px;background:var(--c1,#00a6ec);"></span>
+      <span style="width:12px;height:11px;background:var(--c1,#00a6ec);"></span>
+      <span style="width:12px;height:11px;background:var(--c1,#00a6ec);"></span>
+      <span style="width:12px;height:11px;background:var(--c1,#00a6ec);"></span>
+      <span style="width:9px;height:11px;background:var(--c3,#10a349);"></span>
+      <span style="width:12px;height:11px;background:var(--c1,#00a6ec);"></span>
+      <span style="width:12px;height:11px;background:var(--c1,#00a6ec);"></span>
+      <span style="width:9px;height:11px;background:var(--c3,#10a349);"></span>
+      <span style="width:12px;height:11px;background:var(--c1,#00a6ec);"></span>
+      <span style="width:12px;height:11px;background:var(--c1,#00a6ec);"></span>
+      <span style="width:12px;height:11px;background:var(--c1,#00a6ec);"></span>
+      <span style="width:9px;height:11px;background:var(--c3,#10a349);"></span>
+      <span style="width:12px;height:11px;background:var(--c1,#00a6ec);"></span>
+      <span style="width:12px;height:11px;background:var(--c1,#00a6ec);"></span>
+      <span style="width:12px;height:11px;background:var(--c1,#00a6ec);"></span>
+      <span style="width:12px;height:11px;background:var(--c1,#00a6ec);"></span>
+      <span style="width:12px;height:11px;background:var(--c1,#00a6ec);"></span>
+    </div>
+
+    <!-- Legend -->
+    <div class="legend-grid">
+      <div class="leg-item"><span class="leg-swatch" style="background:#8234a3;"></span><span>主分量 A</span></div>
+      <div class="leg-item"><span class="leg-swatch" style="background:var(--c5,#f29d12);"></span><span>分量 B</span></div>
+      <div class="leg-item"><span class="leg-swatch" style="background:var(--c2,#3b78ab);"></span><span>上下文序列</span></div>
+      <div class="leg-item"><span class="leg-swatch" style="background:var(--c3,#10a349);"></span><span>外部事件</span></div>
+      <div class="leg-item"><span class="leg-swatch" style="background:#33383b;"></span><span>分量 C</span></div>
+      <div class="leg-item"><span class="leg-swatch" style="background:#77b6d0;"></span><span>分量 D</span></div>
+      <div class="leg-item"><span class="leg-swatch" style="background:#8b5a2b;"></span><span>分量 E</span></div>
+      <div class="leg-item"><span class="leg-swatch" style="background:var(--c1,#00a6ec);"></span><span>生成预测序列</span></div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

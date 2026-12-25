@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>几何等变条件流匹配生成式神经网络框架</title>
+<style>
+  :root {
+    --canvas-bg: #fbf4e4;
+    --panel-bg: #ffffff;
+    --ink-primary: #715e22;
+    --ink-strong: #4e4016;
+    --border-frame: #846f2c;
+    --c1: #d4d358;
+    --c1-deep: #b5b133;
+    --c1-tint: #eae7ac;
+    --c2: #a98e2b;
+    --c2-tint: #f5ebd9;
+    --c3: #e86220;
+    --c3-tint: #fbe5d6;
+    --c4: #dfc5f3;
+    --c4-tint: #eee4f8;
+    --c5: #8e74a8;
+    --c5-tint: #f5eefb;
+    --c6: #c7ba9c;
+    --grid-line: #e2dad0;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg, #fbf4e4);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", Arial, sans-serif;
+    color: var(--ink-primary, #6c5922);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1420px;
+    height: 570px;
+    overflow: hidden;
+    background: var(--canvas-bg, #fbf4e4);
+  }
+
+  /* 外边框 */
+  .outer-frame {
+    position: absolute;
+    left: 2px;
+    top: 2px;
+    width: 1416px;
+    height: 566px;
+    border: 2.2px solid var(--border-frame, #856f2c);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* 主矢量连接层与插画层 */
+  .layer-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1420px;
+    height: 570px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .layer-top-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1420px;
+    height: 570px;
+    pointer-events: none;
+    z-index: 6;
+  }
+
+  /* 右上角框架标识 */
+  .brand-mark {
+    position: absolute;
+    right: 26px;
+    top: 18px;
+    font-size: 26px;
+    font-weight: 500;
+    letter-spacing: 1px;
+    color: var(--ink-primary, #715e22);
+    z-index: 5;
+    line-height: 1.35;
+    padding: 0 2px;
+  }
+
+  /* 通用文本标签 */
+  .math-label {
+    position: absolute;
+    font-size: 24px;
+    font-weight: 500;
+    color: var(--ink-primary, #6c5922);
+    text-align: center;
+    line-height: 1.1;
+    white-space: nowrap;
+    z-index: 5;
+    font-family: "Times New Roman", "Cambria Math", "Microsoft YaHei", serif;
+  }
+  .math-label i {
+    font-style: italic;
+  }
+  .math-label sub {
+    font-size: 15px;
+    vertical-align: -5px;
+    font-style: italic;
+  }
+  .tilde-wrap {
+    position: relative;
+    display: inline-block;
+  }
+  .tilde-hat {
+    position: absolute;
+    left: 54%;
+    top: -8px;
+    transform: translateX(-50%);
+    font-size: 19px;
+    font-style: normal;
+    line-height: 1;
+    font-family: "Times New Roman", serif;
+  }
+
+  .sub-caption {
+    position: absolute;
+    font-size: 20px;
+    font-weight: 500;
+    color: var(--ink-primary, #6c5922);
+    text-align: center;
+    line-height: 1.25;
+    white-space: nowrap;
+    z-index: 5;
+  }
+
+  /* 左上 3D 流形约束框 */
+  .manifold-box {
+    position: absolute;
+    left: 16px;
+    top: 16px;
+    width: 222px;
+    height: 218px;
+    background: var(--panel-bg, #ffffff);
+    border: 3.5px solid var(--c4, #dfc4f3);
+    z-index: 4;
+    overflow: hidden;
+  }
+
+  /* 条件编码器大容器 */
+  .encoder-group {
+    position: absolute;
+    left: 344px;
+    top: 24px;
+    width: 392px;
+    height: 156px;
+    background: var(--c4-tint, #eee4f8);
+    border-radius: 2px;
+    z-index: 4;
+  }
+
+  .group-title {
+    position: absolute;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 21px;
+    font-weight: 500;
+    color: var(--ink-primary, #6c5922);
+    line-height: 1.2;
+    letter-spacing: 0.3px;
+  }
+  .group-title i {
+    font-family: "Times New Roman", serif;
+    font-style: italic;
+    font-size: 23px;
+  }
+  .group-title sub {
+    font-size: 13.5px;
+    vertical-align: -4px;
+    font-style: normal;
+    font-family: "Microsoft YaHei", sans-serif;
+  }
+
+  .enc-block {
+    position: absolute;
+    top: 50px;
+    width: 154px;
+    height: 86px;
+    background: var(--c4, #dfc4f3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 19px;
+    font-weight: 500;
+    line-height: 1.32;
+    color: var(--ink-primary, #6c5922);
+    border-radius: 1px;
+  }
+
+  /* 右上交互特征矩阵 */
+  .matrix-wrap {
+    position: absolute;
+    left: 832px;
+    top: 26px;
+    width: 136px;
+    height: 136px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(4, 1fr);
+    border: 1.2px solid var(--grid-line, #d9d1c3);
+    background: var(--panel-bg, #ffffff);
+    z-index: 4;
+  }
+  .mcell {
+    border-right: 1px solid var(--grid-line, #d9d1c3);
+    border-bottom: 1px solid var(--grid-line, #d9d1c3);
+    background: var(--panel-bg, #ffffff);
+  }
+  .mcell:nth-child(4n) { border-right: none; }
+  .mcell:nth-child(n+13) { border-bottom: none; }
+  .mcell.hot { background: var(--c3, #e86522); }
+  .mcell.lav { background: var(--c4, #dfc4f3); }
+  .mcell.lim { background: var(--c1, #d4d358); }
+  .mcell.crm { background: #fbf4e6; }
+  .mcell.soft-lav { background: #f2e8fb; }
+
+  .matrix-caption {
+    position: absolute;
+    left: 982px;
+    top: 66px;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--ink-primary, #6c5922);
+    z-index: 5;
+    white-space: nowrap;
+  }
+
+  /* 解码器大容器 */
+  .decoder-group {
+    position: absolute;
+    left: 404px;
+    top: 230px;
+    width: 356px;
+    height: 242px;
+    background: var(--c1-tint, #eae7ac);
+    border-radius: 9px;
+    z-index: 4;
+  }
+
+  .dec-block {
+    position: absolute;
+    background: var(--c1, #d4d358);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 18.5px;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--ink-primary, #6c5922);
+    border-radius: 1px;
+  }
+
+  /* 白色圆角结构快照框 */
+  .snap-card {
+    position: absolute;
+    top: 300px;
+    height: 152px;
+    background: var(--panel-bg, #ffffff);
+    border: 4.5px solid var(--c1, #d4d358);
+    border-radius: 14px;
+    z-index: 4;
+    overflow: hidden;
+  }
+
+  /* 更新按钮 */
+  .update-btn {
+    position: absolute;
+    left: 970px;
+    top: 344px;
+    width: 100px;
+    height: 64px;
+    background: var(--c2, #a98e2b);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fffdf5;
+    font-size: 20px;
+    font-weight: 500;
+    letter-spacing: 1px;
+    z-index: 5;
+  }
+
+  /* 底部双路径徽章 */
+  .path-badge {
+    position: absolute;
+    height: 29px;
+    border-radius: 14.5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16.5px;
+    font-weight: 500;
+    letter-spacing: 1.5px;
+    z-index: 7;
+    white-space: nowrap;
+    line-height: 1.1;
+  }
+  .badge-infer {
+    left: 760px;
+    top: 486px;
+    width: 102px;
+    background: var(--c2, #a98e2b);
+    color: #fffdf6;
+  }
+  .badge-train {
+    left: 760px;
+    top: 530px;
+    width: 102px;
+    background: var(--c3, #e86220);
+    color: #fffdf8;
+  }
+
+  .path-note {
+    position: absolute;
+    font-size: 18px;
+    font-weight: 500;
+    color: var(--ink-primary, #715e22);
+    line-height: 1.2;
+    white-space: nowrap;
+    z-index: 7;
+    padding: 0 2px;
+  }
+  .path-note i {
+    font-family: "Times New Roman", serif;
+    font-style: italic;
+    font-size: 20px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <div class="outer-frame"></div>
+
+  <!-- 背景连接箭头层 -->
+  <svg class="layer-svg" viewBox="0 0 1420 570" data-edit="illustration">
+    <defs>
+      <marker id="arr-lav" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto">
+        <path d="M 1 1.4 L 8.5 5 L 1 8.6 L 2.7 5 Z" fill="var(--c4, #dfc4f3)" />
+      </marker>
+      <marker id="arr-lim" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto">
+        <path d="M 1 1.4 L 8.5 5 L 1 8.6 L 2.7 5 Z" fill="var(--c1, #d4d358)" />
+      </marker>
+      <marker id="arr-lim-deep" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+        <path d="M 1 1.4 L 8.5 5 L 1 8.6 L 2.7 5 Z" fill="var(--c1-deep, #b8b337)" />
+      </marker>
+      <marker id="arr-gold" viewBox="0 0 10 10" refX="7.2" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto">
+        <path d="M 0.8 1.2 L 8.8 5 L 0.8 8.8 L 2.8 5 Z" fill="var(--c2, #a98e2b)" />
+      </marker>
+      <marker id="arr-orange" viewBox="0 0 10 10" refX="7.2" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto">
+        <path d="M 0.8 1.2 L 8.8 5 L 0.8 8.8 L 2.8 5 Z" fill="var(--c3, #e86522)" />
+      </marker>
+    </defs>
+
+    <!-- 3D 流形框 -> 条件编码器 -->
+    <line x1="238" y1="118" x2="365" y2="118" stroke="var(--c4, #dfc4f3)" stroke-width="2.8" marker-end="url(#arr-lav)" />
+
+    <!-- 编码器下方与特征矩阵下方汇合 -> 解码器交叉注意力 -->
+    <line x1="628" y1="180" x2="628" y2="210" stroke="var(--c4, #dfc4f3)" stroke-width="5" />
+    <path d="M 900 162 L 900 210 L 582 210 L 582 246" fill="none" stroke="var(--c4, #dfc4f3)" stroke-width="5" stroke-linejoin="miter" marker-end="url(#arr-lav)" />
+
+    <!-- 下排主流程箭头 -->
+    <!-- t=0 -> x_t (虚线) -->
+    <line x1="176" y1="376" x2="214" y2="376" stroke="var(--c1, #d4d358)" stroke-width="3.2" stroke-dasharray="10,7" marker-end="url(#arr-lim)" />
+    <!-- x_t -> 解码器 -->
+    <line x1="382" y1="376" x2="418" y2="376" stroke="var(--c1, #d4d358)" stroke-width="3.2" marker-end="url(#arr-lim)" />
+    <!-- 解码器 -> x_tilde_1 -->
+    <line x1="744" y1="376" x2="786" y2="376" stroke="var(--c1, #d4d358)" stroke-width="3.2" marker-end="url(#arr-lim)" />
+    <!-- x_tilde_1 -> 更新 -->
+    <line x1="948" y1="376" x2="966" y2="376" stroke="var(--c1, #d4d358)" stroke-width="3.2" marker-end="url(#arr-lim)" />
+    <!-- 更新 -> x_{t+dt} -->
+    <line x1="1070" y1="376" x2="1089" y2="376" stroke="var(--c1, #d4d358)" stroke-width="3.2" marker-end="url(#arr-lim)" />
+    <!-- x_{t+dt} -> t=1 (虚线) -->
+    <line x1="1232" y1="376" x2="1261" y2="376" stroke="var(--c1, #d4d358)" stroke-width="3.2" stroke-dasharray="10,7" marker-end="url(#arr-lim)" />
+
+    <!-- 底部推理路径（橄榄金） -->
+    <path d="M 304 452 L 304 494 Q 304 502 312 502 L 1152 502 Q 1160 502 1160 494 L 1160 462"
+          fill="none" stroke="var(--c2, #a98e2b)" stroke-width="4.4" stroke-linejoin="round" marker-end="url(#arr-gold)" />
+
+    <!-- 底部训练路径（亮橙红） -->
+    <path d="M 294 452 L 294 538 Q 294 546 302 546 L 1326 546 Q 1334 546 1334 538 L 1334 462"
+          fill="none" stroke="var(--c3, #e86220)" stroke-width="4.4" stroke-linejoin="round" marker-end="url(#arr-orange)" />
+  </svg>
+
+  <!-- 左上角 3D 等变流形腔体表面图 -->
+  <div class="manifold-box" data-edit="card">
+    <svg viewBox="0 0 222 218" width="222" height="218" data-edit="illustration">
+      <defs>
+        <linearGradient id="mf-base" x1="18%" y1="10%" x2="88%" y2="92%">
+          <stop offset="0%" stop-color="#f9f5fe" />
+          <stop offset="32%" stop-color="#e8dcf6" />
+          <stop offset="68%" stop-color="#c9b4df" />
+          <stop offset="100%" stop-color="#9e87b8" />
+        </linearGradient>
+        <radialGradient id="mf-facet-w" cx="32%" cy="24%" r="72%">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.96" />
+          <stop offset="52%" stop-color="#efe6fa" stop-opacity="0.92" />
+          <stop offset="100%" stop-color="#bda8d6" stop-opacity="0.88" />
+        </radialGradient>
+        <radialGradient id="mf-facet-r" cx="68%" cy="32%" r="68%">
+          <stop offset="0%" stop-color="#f7f0fd" />
+          <stop offset="58%" stop-color="#d7c3ec" />
+          <stop offset="100%" stop-color="#9a82b5" />
+        </radialGradient>
+        <linearGradient id="mf-cave-grad" x1="12%" y1="10%" x2="85%" y2="95%">
+          <stop offset="0%" stop-color="#4e3d63" />
+          <stop offset="48%" stop-color="#76618f" />
+          <stop offset="85%" stop-color="#b59ed0" />
+          <stop offset="100%" stop-color="#e6d7f5" stop-opacity="0.2" />
+        </linearGradient>
+        <filter id="mf-blur-sm" x="-15%" y="-15%" width="130%" height="130%">
+          <feGaussianBlur stdDeviation="1.9" />
+        </filter>
+        <filter id="mf-blur-md" x="-18%" y="-18%" width="136%" height="136%">
+          <feGaussianBlur stdDeviation="3.4" />
+        </filter>
+        <filter id="mf-drop" x="-12%" y="-12%" width="124%" height="128%">
+          <feDropShadow dx="1" dy="4" stdDeviation="3.5" flood-color="#7e6799" flood-opacity="0.22" />
+        </filter>
+      </defs>
+
+      <!-- 有机不规则 3D 表面主轮廓（贴近 PyMOL 等值面雕塑感） -->
+      <path d="M 88 18 L 106 24 L 116 14 L 138 22 L 146 38 L 160 44 L 154 58 L 166 64 L 180 60 L 194 74 L 188 90 L 196 106 L 190 120 L 204 134 L 198 152 L 182 162 L 186 176 L 170 186 L 152 178 L 142 192 L 122 198 L 106 188 L 96 198 L 80 194 L 68 180 L 52 182 L 42 168 L 46 150 L 32 140 L 24 122 L 32 106 L 26 90 L 38 74 L 46 60 L 44 46 L 58 34 L 74 36 Z"
+            fill="url(#mf-base)" filter="url(#mf-drop)" stroke="#a994c2" stroke-width="0.6" stroke-linejoin="round" />
+
+      <!-- 不规则雕塑块面起伏（制造有机凹凸光影） -->
+      <path d="M 60 36 Q 86 18 112 30 Q 100 54 78 68 Q 56 64 50 48 Z" fill="url(#mf-facet-w)" filter="url(#mf-blur-sm)" />
+      <path d="M 114 20 Q 140 24 148 48 Q 140 72 120 68 Q 106 50 114 20 Z" fill="url(#mf-facet-r)" filter="url(#mf-blur-sm)" />
+      <path d="M 46 58 Q 74 52 84 78 Q 72 108 42 112 Q 26 94 46 58 Z" fill="url(#mf-facet-w)" filter="url(#mf-blur-sm)" />
+      <path d="M 134 62 Q 168 56 188 78 Q 186 106 164 114 Q 144 96 134 62 Z" fill="url(#mf-facet-r)" filter="url(#mf-blur-sm)" />
+      <path d="M 162 112 Q 192 114 200 144 Q 182 172 152 162 Q 142 138 162 112 Z" fill="url(#mf-facet-r)" filter="url(#mf-blur-sm)" />
+      <path d="M 34 114 Q 62 108 76 134 Q 72 164 46 166 Q 28 148 34 114 Z" fill="url(#mf-facet-w)" filter="url(#mf-blur-sm)" />
+      <path d="M 62 152 Q 92 142 116 158 Q 124 186 92 194 Q 66 186 62 152 Z" fill="url(#mf-facet-w)" filter="url(#mf-blur-sm)" />
+      <path d="M 112 150 Q 142 142 166 162 Q 162 190 132 194 Q 106 180 112 150 Z" fill="url(#mf-facet-r)" filter="url(#mf-blur-sm)" />
+
+      <!-- 内部不规则深折腔体（核心特征：左斜下凹的暗紫隧道槽） -->
+      <path d="M 86 78 C 98 66 122 72 134 86 C 144 98 156 106 148 124 C 140 142 114 148 96 138 C 80 128 72 112 76 96 C 78 88 80 84 86 78 Z"
+            fill="url(#mf-cave-grad)" filter="url(#mf-blur-sm)" />
+      <!-- 深层阴影槽 -->
+      <path d="M 90 92 C 106 86 124 94 128 108 C 132 120 118 128 104 122 C 92 118 82 104 90 92 Z"
+            fill="#66537d" opacity="0.52" filter="url(#mf-blur-md)" />
+      <path d="M 118 76 C 132 72 146 82 148 94 C 136 98 122 90 118 76 Z"
+            fill="#816b9c" opacity="0.45" filter="url(#mf-blur-sm)" />
+      <path d="M 74 114 C 86 108 104 118 112 134 C 98 142 78 136 74 114 Z"
+            fill="#7b6594" opacity="0.44" filter="url(#mf-blur-sm)" />
+
+      <!-- 立体雕塑亮脊与切面高光 -->
+      <path d="M 78 72 Q 104 58 130 72" fill="none" stroke="#ffffff" stroke-width="4.2" stroke-linecap="round" opacity="0.82" filter="url(#mf-blur-sm)" />
+      <path d="M 48 96 Q 58 76 76 68" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" opacity="0.76" filter="url(#mf-blur-sm)" />
+      <path d="M 68 146 Q 94 156 124 150" fill="none" stroke="#fdfaff" stroke-width="3.5" stroke-linecap="round" opacity="0.75" filter="url(#mf-blur-sm)" />
+      <path d="M 150 74 Q 168 82 174 104" fill="none" stroke="#f7efff" stroke-width="3" stroke-linecap="round" opacity="0.72" filter="url(#mf-blur-sm)" />
+      <path d="M 158 136 Q 174 142 182 126" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" opacity="0.68" filter="url(#mf-blur-sm)" />
+      <path d="M 88 182 Q 106 188 122 176" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" opacity="0.68" filter="url(#mf-blur-sm)" />
+      <path d="M 80 34 Q 98 26 112 36" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" opacity="0.8" filter="url(#mf-blur-sm)" />
+      <!-- 右上凸起暗折阴影 -->
+      <path d="M 122 36 Q 134 54 144 68" fill="none" stroke="#856ea3" stroke-width="2.2" stroke-linecap="round" opacity="0.34" filter="url(#mf-blur-sm)" />
+      <path d="M 42 126 Q 56 140 72 146" fill="none" stroke="#8a74a8" stroke-width="2.0" stroke-linecap="round" opacity="0.3" filter="url(#mf-blur-sm)" />
+    </svg>
+  </div>
+
+  <!-- 中上：条件编码器 -->
+  <div class="encoder-group" data-edit="card">
+    <div class="group-title" style="top: 12px;" data-edit="formula">条件编码器 × <i>L</i><sub>enc</sub></div>
+    <div class="enc-block" style="left: 26px;" data-edit="badge">等变<br />自注意力</div>
+    <div class="enc-block" style="left: 212px;" data-edit="badge">等变<br />前馈网络</div>
+    <svg viewBox="0 0 392 156" width="392" height="156" style="position:absolute;left:0;top:0;pointer-events:none;">
+      <line x1="180" y1="93" x2="207" y2="93" stroke="var(--c4, #dfc4f3)" stroke-width="2.6" marker-end="url(#arr-lav)" />
+    </svg>
+  </div>
+
+  <!-- 右上：4x4 交互特征矩阵 -->
+  <div class="matrix-wrap" data-edit="card">
+    <div class="mcell hot"></div><div class="mcell"></div><div class="mcell crm"></div><div class="mcell lim"></div>
+    <div class="mcell"></div><div class="mcell lav"></div><div class="mcell"></div><div class="mcell lim"></div>
+    <div class="mcell lim"></div><div class="mcell"></div><div class="mcell"></div><div class="mcell crm"></div>
+    <div class="mcell"></div><div class="mcell crm"></div><div class="mcell crm"></div><div class="mcell lav"></div>
+  </div>
+  <div class="matrix-caption" data-edit="badge">结构–条件<br />交互特征</div>
+
+  <!-- 右上角名称 -->
+  <div class="brand-mark" data-edit="badge">E-CFM.</div>
+
+  <!-- 中下：结构解码器大容器 -->
+  <div class="decoder-group" data-edit="card">
+    <div class="dec-block" style="left: 100px; top: 18px; width: 156px; height: 64px;" data-edit="badge">条件交叉<br />注意力</div>
+    <div class="dec-block" style="left: 18px; top: 112px; width: 150px; height: 82px;" data-edit="badge">等变<br />自注意力</div>
+    <div class="dec-block" style="left: 188px; top: 112px; width: 150px; height: 82px;" data-edit="badge">等变<br />前馈网络</div>
+    <div class="group-title" style="bottom: 13px;" data-edit="formula">结构解码器 × <i>L</i><sub>dec</sub></div>
+
+    <!-- 内部弯折连接箭 -->
+    <svg viewBox="0 0 356 242" width="356" height="242" style="position:absolute;left:0;top:0;pointer-events:none;">
+      <path d="M 60 112 L 60 58 Q 60 50 68 50 L 95 50" fill="none" stroke="var(--c1-deep, #b8b337)" stroke-width="2.4" marker-end="url(#arr-lim-deep)" />
+      <path d="M 256 50 L 288 50 Q 296 50 296 58 L 296 107" fill="none" stroke="var(--c1-deep, #b8b337)" stroke-width="2.4" marker-end="url(#arr-lim-deep)" />
+    </svg>
+  </div>
+
+  <!-- 下排状态标签 -->
+  <div class="math-label" style="left: 16px; width: 156px; top: 263px;" data-edit="formula"><i>t</i> = 0</div>
+  <div class="sub-caption" style="left: 16px; width: 156px; top: 468px;" data-edit="badge">随机噪声</div>
+  <div class="math-label" style="left: 222px; width: 156px; top: 263px;" data-edit="formula"><i>x</i><sub><i>t</i></sub></div>
+  <div class="math-label" style="left: 790px; width: 156px; top: 263px;" data-edit="formula">
+    <span class="tilde-wrap"><span class="tilde-hat">~</span><i>x</i></span><sub>1</sub>
+  </div>
+  <div class="math-label" style="left: 1094px; width: 138px; top: 263px;" data-edit="formula"><i>x</i><sub><i>t</i> + Δ<i>t</i></sub></div>
+  <div class="math-label" style="left: 1266px; width: 138px; top: 263px;" data-edit="formula"><i>t</i> = 1</div>
+
+  <!-- 1. 初始随机噪声点云片段 t=0 -->
+  <div class="snap-card" style="left: 16px; width: 156px;" data-edit="card">
+    <svg viewBox="0 0 156 152" width="156" height="152" data-edit="illustration">
+      <g stroke-linecap="round" stroke-linejoin="round">
+        <!-- 投影 -->
+        <g opacity="0.16" transform="translate(1.5,2.5)" stroke="#3e3924" fill="none">
+          <polyline points="20,40 34,34 40,46" stroke-width="5" />
+          <polyline points="56,30 62,18 82,22 86,38" stroke-width="5.2" />
+          <polyline points="98,42 110,60 98,74 84,64" stroke-width="5.2" />
+          <polyline points="122,40 132,54 120,66" stroke-width="4.5" />
+          <polyline points="26,98 44,92 50,114 34,124" stroke-width="5" />
+          <polyline points="98,108 118,96 128,118" stroke-width="5.5" />
+        </g>
+        <!-- 片段 1 -->
+        <line x1="20" y1="40" x2="34" y2="34" stroke="#858354" stroke-width="5" />
+        <line x1="34" y1="34" x2="40" y2="46" stroke="#c7bf62" stroke-width="4.6" />
+        <line x1="20" y1="40" x2="34" y2="34" stroke="#eee9a6" stroke-width="1.4" transform="translate(0,-1)" />
+        <!-- 片段 2 -->
+        <polyline points="56,30 62,18 82,22 86,38" fill="none" stroke="#8a854a" stroke-width="5.2" />
+        <polyline points="62,18 82,22 86,38" fill="none" stroke="#ded66b" stroke-width="3.6" />
+        <line x1="64" y1="19" x2="80" y2="23" stroke="#faf7ce" stroke-width="1.3" />
+        <!-- 片段 3（含红蓝特征边） -->
+        <line x1="88" y1="54" x2="102" y2="44" stroke="#3c67d6" stroke-width="5.2" />
+        <line x1="102" y1="44" x2="112" y2="62" stroke="#d8d05a" stroke-width="5.4" />
+        <line x1="112" y1="62" x2="94" y2="74" stroke="#df3229" stroke-width="5.4" />
+        <line x1="94" y1="74" x2="86" y2="62" stroke="#c8c264" stroke-width="4.8" />
+        <line x1="103" y1="46" x2="111" y2="61" stroke="#faf7d0" stroke-width="1.3" />
+        <!-- 片段 4 -->
+        <polyline points="118,38 134,52 126,76" fill="none" stroke="#999252" stroke-width="4.8" />
+        <polyline points="122,42 133,52" fill="none" stroke="#ebe586" stroke-width="3.2" />
+        <!-- 片段 5 -->
+        <line x1="20" y1="104" x2="42" y2="96" stroke="#7d7a51" stroke-width="5.2" />
+        <line x1="42" y1="96" x2="50" y2="118" stroke="#9c9764" stroke-width="4.8" />
+        <line x1="26" y1="126" x2="50" y2="118" stroke="#cbc56b" stroke-width="4.8" />
+        <line x1="22" y1="103" x2="40" y2="96" stroke="#eae6b0" stroke-width="1.2" />
+        <!-- 片段 6 -->
+        <polyline points="62,74 74,90 66,112 80,126" fill="none" stroke="#c9c264" stroke-width="4.6" />
+        <line x1="74" y1="90" x2="84" y2="82" stroke="#85814b" stroke-width="4.5" />
+        <line x1="63" y1="75" x2="73" y2="89" stroke="#f7f4c9" stroke-width="1.3" />
+        <!-- 片段 7 -->
+        <line x1="98" y1="112" x2="118" y2="96" stroke="#7e7a48" stroke-width="5.4" />
+        <line x1="118" y1="96" x2="128" y2="124" stroke="#cfc661" stroke-width="5.2" />
+        <line x1="104" y1="130" x2="128" y2="124" stroke="#9e985d" stroke-width="4.6" />
+        <line x1="118" y1="97" x2="127" y2="122" stroke="#faf7cf" stroke-width="1.3" />
+        <!-- 孤立点云节点 -->
+        <circle cx="48" cy="56" r="3.4" fill="#8b885e" />
+        <circle cx="62" cy="52" r="2.8" fill="#a8a16b" />
+        <circle cx="38" cy="76" r="2.5" fill="#918d62" />
+        <circle cx="62" cy="128" r="3.0" fill="#7a774b" />
+      </g>
+    </svg>
+  </div>
+
+  <!-- 2. 折叠扭曲的中间态 3D 图结构 x_t -->
+  <div class="snap-card" style="left: 222px; width: 156px;" data-edit="card">
+    <svg viewBox="0 0 156 152" width="156" height="152" data-edit="illustration">
+      <g stroke-linecap="round" stroke-linejoin="round">
+        <!-- 阴影底座 -->
+        <g opacity="0.16" transform="translate(2,3)" stroke="#3e3924" fill="none">
+          <path d="M 38 118 L 62 110 L 80 124 L 106 108 L 88 86 L 62 82 L 74 58 L 96 52 L 108 32 L 86 22 L 66 36 L 78 58" stroke-width="6.5" />
+        </g>
+        <!-- 后层深灰/灰绿交叉骨架 -->
+        <line x1="68" y1="36" x2="54" y2="60" stroke="#7d7d76" stroke-width="5.6" />
+        <line x1="54" y1="60" x2="76" y2="74" stroke="#8e8e85" stroke-width="5.6" />
+        <line x1="76" y1="74" x2="98" y2="62" stroke="#75756c" stroke-width="5.4" />
+        <line x1="60" y1="88" x2="82" y2="108" stroke="#6f6e62" stroke-width="5.8" />
+        <line x1="94" y1="82" x2="112" y2="104" stroke="#8f8656" stroke-width="5.4" />
+        <line x1="36" y1="112" x2="56" y2="106" stroke="#c8c25d" stroke-width="5.8" />
+
+        <!-- 中层红色高亮折叠棱 -->
+        <line x1="76" y1="74" x2="92" y2="54" stroke="#d9382e" stroke-width="6" />
+        <line x1="92" y1="54" x2="112" y2="42" stroke="#df3229" stroke-width="5.8" />
+        <line x1="70" y1="42" x2="94" y2="38" stroke="#d44a2a" stroke-width="5.4" />
+        <line x1="66" y1="92" x2="82" y2="114" stroke="#da3428" stroke-width="5.8" />
+        <line x1="82" y1="114" x2="92" y2="96" stroke="#e14132" stroke-width="5.2" />
+        <line x1="56" y1="106" x2="72" y2="128" stroke="#df3229" stroke-width="5.6" />
+        <line x1="72" y1="128" x2="90" y2="118" stroke="#c7bf58" stroke-width="5.6" />
+
+        <!-- 前层亮柠檬金管状结构 -->
+        <line x1="68" y1="36" x2="88" y2="22" stroke="#d4cf52" stroke-width="5.8" />
+        <line x1="88" y1="22" x2="112" y2="28" stroke="#e3d548" stroke-width="5.6" />
+        <line x1="112" y1="28" x2="106" y2="46" stroke="#d4cf52" stroke-width="5.4" />
+        <line x1="82" y1="30" x2="104" y2="58" stroke="#ede262" stroke-width="5.4" />
+        <line x1="60" y1="60" x2="86" y2="48" stroke="#e6d956" stroke-width="5.6" />
+        <line x1="86" y1="48" x2="104" y2="62" stroke="#dcd350" stroke-width="5.4" />
+        <line x1="88" y1="74" x2="114" y2="70" stroke="#cbc359" stroke-width="5.2" />
+        <line x1="114" y1="70" x2="98" y2="92" stroke="#b8ae4e" stroke-width="5.4" />
+        <line x1="34" y1="104" x2="54" y2="122" stroke="#e4dc58" stroke-width="6" />
+        <line x1="54" y1="122" x2="64" y2="106" stroke="#dcd34f" stroke-width="5.6" />
+        <line x1="42" y1="128" x2="54" y2="104" stroke="#f0e86b" stroke-width="5.2" />
+        <line x1="88" y1="108" x2="108" y2="114" stroke="#d9ce54" stroke-width="5.8" />
+        <line x1="54" y1="122" x2="36" y2="120" stroke="#cfc856" stroke-width="5.2" />
+        <line x1="48" y1="98" x2="30" y2="110" stroke="#ebe264" stroke-width="4.8" />
+
+        <!-- 立体高光芯 -->
+        <g stroke="#fffbd4" stroke-width="1.4" fill="none" opacity="0.72">
+          <line x1="70" y1="35" x2="88" y2="22" />
+          <line x1="88" y1="22" x2="110" y2="28" />
+          <line x1="62" y1="60" x2="84" y2="48" />
+          <line x1="36" y1="104" x2="52" y2="120" />
+          <line x1="90" y1="108" x2="106" y2="113" />
+        </g>
+
+        <!-- 节点色标 -->
+        <circle cx="92" cy="54" r="3.1" fill="#3a68d8" />
+        <circle cx="76" cy="74" r="3.0" fill="#a2a0a8" />
+        <circle cx="104" cy="62" r="2.9" fill="#df3229" />
+        <circle cx="56" cy="106" r="3.1" fill="#f09a26" />
+        <circle cx="112" cy="28" r="2.9" fill="#e86522" />
+        <circle cx="88" cy="22" r="2.8" fill="#4f74d9" />
+      </g>
+    </svg>
+  </div>
+
+  <!-- 3. 预测结构 x̃_1 -->
+  <div class="snap-card" style="left: 790px; width: 156px;" data-edit="card">
+    <svg viewBox="0 0 156 152" width="156" height="152" data-edit="illustration">
+      <g stroke-linecap="round" stroke-linejoin="round">
+        <!-- 投影 -->
+        <g opacity="0.14" transform="translate(1.5,2.5)" stroke="#3e3924" fill="none" stroke-width="5">
+          <polygon points="16,118 32,102 48,116 38,134 20,132" />
+          <polygon points="56,102 72,88 86,102 78,120 60,118" />
+          <polygon points="94,74 106,56 122,64 118,82 100,84" />
+          <polyline points="48,116 56,102" />
+          <polyline points="86,102 96,86" />
+          <polyline points="122,64 140,56 146,38" />
+        </g>
+
+        <!-- 左下五元环（鲜明柠檬黄绿） -->
+        <polygon points="15,115 30,98 47,112 37,130 19,129" fill="none" stroke="#999242" stroke-width="5.2" />
+        <polygon points="15,115 30,98 47,112 37,130 19,129" fill="none" stroke="#e4dc62" stroke-width="3.6" />
+        <line x1="30" y1="98" x2="36" y2="78" stroke="#c8c25c" stroke-width="4.6" />
+        <line x1="15" y1="115" x2="8" y2="122" stroke="#d9d15c" stroke-width="4.2" />
+
+        <!-- 连接桥边 -->
+        <line x1="47" y1="112" x2="59" y2="104" stroke="#857f4e" stroke-width="4.8" />
+        <!-- 中间环（含红端） -->
+        <line x1="59" y1="104" x2="72" y2="88" stroke="#b5af5e" stroke-width="4.8" />
+        <line x1="72" y1="88" x2="86" y2="102" stroke="#7d7a58" stroke-width="4.8" />
+        <line x1="86" y1="102" x2="77" y2="119" stroke="#df3229" stroke-width="4.8" />
+        <line x1="77" y1="119" x2="60" y2="116" stroke="#a69e66" stroke-width="4.8" />
+        <line x1="60" y1="116" x2="59" y2="104" stroke="#9d9766" stroke-width="4.6" />
+
+        <!-- 中上桥接与五元环 -->
+        <line x1="86" y1="102" x2="96" y2="82" stroke="#7e7a5c" stroke-width="4.6" />
+        <polygon points="94,72 104,55 120,63 116,80 99,82" fill="none" stroke="#6f6c56" stroke-width="4.6" />
+        <line x1="104" y1="55" x2="100" y2="38" stroke="#3c67d6" stroke-width="4.6" />
+
+        <!-- 右侧展开支链 -->
+        <line x1="120" y1="63" x2="138" y2="54" stroke="#c8c25e" stroke-width="4.8" />
+        <line x1="138" y1="54" x2="146" y2="36" stroke="#85814b" stroke-width="4.6" />
+        <line x1="138" y1="54" x2="144" y2="70" stroke="#dfd75e" stroke-width="4.6" />
+        <line x1="146" y1="36" x2="136" y2="22" stroke="#3c67d6" stroke-width="4.4" />
+        <line x1="116" y1="80" x2="128" y2="90" stroke="#8f8959" stroke-width="4.4" />
+        <line x1="128" y1="90" x2="142" y2="82" stroke="#dfd75e" stroke-width="4.4" />
+        <line x1="142" y1="82" x2="144" y2="70" stroke="#8a8552" stroke-width="4.4" />
+
+        <!-- 高光 -->
+        <g stroke="#fffbd4" stroke-width="1.2" fill="none" opacity="0.72">
+          <line x1="16" y1="114" x2="29" y2="99" />
+          <line x1="31" y1="99" x2="46" y2="111" />
+          <line x1="122" y1="62" x2="137" y2="54" />
+        </g>
+
+        <circle cx="77" cy="119" r="2.8" fill="#df3229" />
+        <circle cx="100" cy="38" r="2.8" fill="#3c67d6" />
+        <circle cx="136" cy="22" r="2.8" fill="#df3229" />
+      </g>
+    </svg>
+  </div>
+
+  <!-- 4. 演化态 x_{t+Δt} -->
+  <div class="snap-card" style="left: 1094px; width: 138px;" data-edit="card">
+    <svg viewBox="0 0 138 152" width="138" height="152" data-edit="illustration">
+      <g stroke-linecap="round" stroke-linejoin="round">
+        <!-- 投影 -->
+        <g opacity="0.16" transform="translate(2,3)" stroke="#3e3924" fill="none" stroke-width="6">
+          <polygon points="62,54 78,34 98,42 96,68 74,76" />
+          <polyline points="20,96 34,76 54,84 62,54" />
+          <polyline points="96,68 112,82 108,108 92,120" />
+        </g>
+
+        <!-- 左支链（深灰+蓝点） -->
+        <line x1="16" y1="88" x2="28" y2="70" stroke="#767554" stroke-width="5.6" />
+        <line x1="28" y1="70" x2="46" y2="76" stroke="#3c67d6" stroke-width="5.6" />
+        <line x1="46" y1="76" x2="60" y2="58" stroke="#cfc658" stroke-width="5.8" />
+        <line x1="28" y1="70" x2="22" y2="54" stroke="#999260" stroke-width="5.2" />
+
+        <!-- 上中核心五元环 -->
+        <polygon points="60,54 74,34 95,40 94,66 72,74" fill="none" stroke="#857f48" stroke-width="6" />
+        <polygon points="60,54 74,34 95,40 94,66 72,74" fill="none" stroke="#d8d05a" stroke-width="4.2" />
+        <line x1="74" y1="34" x2="88" y2="22" stroke="#b9b24e" stroke-width="5.4" />
+        <line x1="95" y1="40" x2="108" y2="30" stroke="#948e58" stroke-width="5.2" />
+
+        <!-- 中下三角/折叠环 -->
+        <line x1="72" y1="74" x2="60" y2="96" stroke="#b8ae4e" stroke-width="5.6" />
+        <line x1="60" y1="96" x2="84" y2="88" stroke="#dfd658" stroke-width="5.6" />
+        <line x1="84" y1="88" x2="72" y2="74" stroke="#9d9658" stroke-width="5.4" />
+        <line x1="60" y1="96" x2="44" y2="114" stroke="#7d7a4c" stroke-width="5.4" />
+        <line x1="44" y1="114" x2="72" y2="118" stroke="#b8b058" stroke-width="5.4" />
+        <line x1="72" y1="118" x2="84" y2="88" stroke="#dcd350" stroke-width="5.6" />
+
+        <!-- 右下红橙特征支链 -->
+        <line x1="94" y1="66" x2="108" y2="84" stroke="#c8c058" stroke-width="5.6" />
+        <line x1="108" y1="84" x2="118" y2="108" stroke="#df3229" stroke-width="6.2" />
+        <line x1="118" y1="108" x2="104" y2="124" stroke="#d4452e" stroke-width="5.6" />
+        <line x1="104" y1="124" x2="90" y2="110" stroke="#dfd658" stroke-width="5.6" />
+
+        <!-- 高光 -->
+        <g stroke="#fffbd4" stroke-width="1.4" fill="none" opacity="0.72">
+          <line x1="61" y1="53" x2="74" y2="35" />
+          <line x1="74" y1="35" x2="94" y2="41" />
+          <line x1="61" y1="95" x2="82" y2="88" />
+          <line x1="46" y1="113" x2="70" y2="117" />
+        </g>
+
+        <circle cx="46" cy="76" r="3.0" fill="#3c67d6" />
+        <circle cx="118" cy="108" r="3.1" fill="#df3229" />
+        <circle cx="72" cy="74" r="3.0" fill="#d93b2e" />
+      </g>
+    </svg>
+  </div>
+
+  <!-- 5. 最终生成目标结构 t=1 -->
+  <div class="snap-card" style="left: 1266px; width: 138px;" data-edit="card">
+    <svg viewBox="0 0 138 152" width="138" height="152" data-edit="illustration">
+      <g stroke-linecap="round" stroke-linejoin="round">
+        <!-- 投影 -->
+        <g opacity="0.14" transform="translate(1.5,2.5)" stroke="#3e3924" fill="none" stroke-width="5.2">
+          <polygon points="18,118 28,104 42,108 40,124 24,130" />
+          <polygon points="42,108 54,96 68,100 66,118 48,124" />
+          <polyline points="68,100 84,84 100,72 110,50" />
+          <polygon points="104,44 114,26 128,34 124,52 108,56" />
+        </g>
+
+        <!-- 左下并合双环结构（规整舒展） -->
+        <line x1="12" y1="134" x2="20" y2="122" stroke="#85a646" stroke-width="5.2" />
+        <polygon points="18,116 28,101 44,104 42,120 26,126" fill="none" stroke="#a69e4a" stroke-width="5.2" />
+        <polygon points="18,116 28,101 44,104 42,120 26,126" fill="none" stroke="#ebe264" stroke-width="3.6" />
+        <polygon points="44,104 54,88 68,94 64,112 48,118" fill="none" stroke="#8d874e" stroke-width="5.2" />
+        <polygon points="44,104 54,88 68,94 64,112 48,118" fill="none" stroke="#e4dc5e" stroke-width="3.4" />
+        <line x1="28" y1="101" x2="34" y2="86" stroke="#3c67d6" stroke-width="4.6" />
+        <line x1="54" y1="88" x2="48" y2="74" stroke="#df3229" stroke-width="4.6" />
+
+        <!-- 右侧下悬灰环 -->
+        <polygon points="64,112 78,106 84,122 72,136 58,128" fill="none" stroke="#8a8668" stroke-width="4.8" />
+        <line x1="78" y1="106" x2="80" y2="90" stroke="#9d985a" stroke-width="4.8" />
+
+        <!-- 中央主链（蓝-黄-灰交替） -->
+        <line x1="68" y1="94" x2="84" y2="82" stroke="#dfd658" stroke-width="5.2" />
+        <line x1="84" y1="82" x2="100" y2="70" stroke="#3c67d6" stroke-width="5" />
+        <line x1="100" y1="70" x2="108" y2="54" stroke="#e6dd5c" stroke-width="5.2" />
+        <line x1="84" y1="82" x2="86" y2="66" stroke="#df3229" stroke-width="4.8" />
+
+        <!-- 右上五元环 -->
+        <polygon points="104,46 112,28 128,32 126,50 110,56" fill="none" stroke="#8e8846" stroke-width="5.2" />
+        <polygon points="104,46 112,28 128,32 126,50 110,56" fill="none" stroke="#ebe264" stroke-width="3.6" />
+        <line x1="104" y1="46" x2="96" y2="56" stroke="#3c67d6" stroke-width="4.4" />
+
+        <!-- 顶部光泽 -->
+        <g stroke="#fffbd6" stroke-width="1.3" fill="none" opacity="0.78">
+          <line x1="20" y1="115" x2="29" y2="102" />
+          <line x1="45" y1="103" x2="54" y2="89" />
+          <line x1="113" y1="29" x2="127" y2="33" />
+          <line x1="69" y1="93" x2="83" y2="82" />
+        </g>
+
+        <circle cx="48" cy="74" r="2.8" fill="#df3229" />
+        <circle cx="86" cy="66" r="2.8" fill="#df3229" />
+        <circle cx="34" cy="86" r="2.8" fill="#3c67d6" />
+        <circle cx="100" cy="70" r="2.8" fill="#3c67d6" />
+      </g>
+    </svg>
+  </div>
+
+  <!-- 更新按钮 -->
+  <div class="update-btn" data-edit="badge">更新</div>
+
+  <!-- 底部双路径徽章与说明 -->
+  <div class="path-badge badge-infer" data-edit="badge">推理</div>
+  <div class="path-note" style="left: 874px; top: 473px;" data-edit="formula">× <i>T</i> 步 ODE 积分演化</div>
+
+  <div class="path-badge badge-train" data-edit="badge">训练</div>
+  <div class="path-note" style="left: 912px; top: 517px;" data-edit="badge">目标数据直接预测</div>
+</div>
+</body>
+</html>

@@ -53,10 +53,10 @@ class LruCache<V> {
   }
 }
 
-// Large enough to hold the entire library in RAM so previously viewed cards never re-fetch
-const TEMPLATE_ASSET_VER = "v4";
-const htmlCache = new LruCache<string>(320);
-const svgCache = new LruCache<string>(280);
+// Large enough to hold active working set smoothly across 1,200+ templates
+const TEMPLATE_ASSET_VER = "v5";
+const htmlCache = new LruCache<string>(420);
+const svgCache = new LruCache<string>(450);
 
 // ---------------- Chart Blob URL Cache (Off-Thread GPU Texture Backed) ----------------
 interface ChartBlobEntry {
@@ -94,7 +94,7 @@ function releaseBlobUrl(url: string): void {
   }
 }
 
-const chartBlobCache = new LruCache<ChartBlobEntry>(240, (_k, entry) => {
+const chartBlobCache = new LruCache<ChartBlobEntry>(320, (_k, entry) => {
   releaseBlobUrl(entry.url);
 });
 
@@ -104,7 +104,7 @@ interface ParsedSvgMeta {
   usesCmap: boolean;
 }
 
-const svgMetaCache = new LruCache<ParsedSvgMeta>(280);
+const svgMetaCache = new LruCache<ParsedSvgMeta>(450);
 
 function getSvgMeta(cacheKey: string, rawSvg: string): ParsedSvgMeta {
   const hit = svgMetaCache.get(cacheKey);
@@ -190,7 +190,7 @@ interface CachedFlowchartHost {
   naturalH: number;
 }
 
-const flowchartHostPool = new LruCache<CachedFlowchartHost>(160);
+const flowchartHostPool = new LruCache<CachedFlowchartHost>(220);
 
 // ---------------- Viewport-Center-Outward Progressive Recolor Engine ----------------
 export type RecolorMode = "discrete" | "cmap" | "both";
@@ -565,7 +565,7 @@ function scheduleHeavyMount(run: () => void, priority = 1): () => void {
 // ---------------- HTML Style Extraction (cached by templateId) ----------------
 const PALETTE_VAR_RE =
   /^--(c[1-6](?:-(?:tint|soft|ink|solid|light|mid|dark))?|cmap-[a-z0-9_-]+|canvas-bg|ink-[a-z0-9_-]+|wire-stroke|grid-line)$/i;
-const parsedHtmlCache = new LruCache<{ styles: string; body: string; usesDiscrete: boolean; usesCmap: boolean }>(320);
+const parsedHtmlCache = new LruCache<{ styles: string; body: string; usesDiscrete: boolean; usesCmap: boolean }>(420);
 
 const MATH_DELIM_RE = /\\\(([\s\S]*?)\\\)|\$\$([\s\S]*?)\$\$|\\\[([\s\S]*?)\\\]/g;
 

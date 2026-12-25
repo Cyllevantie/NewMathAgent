@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>双模态条件扩散生成模型架构图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #18161c;
+    --ink-secondary: #5a5661;
+    --c1: #824DB1;
+    --c1-tint: #D5C4E0;
+    --c2: #412158;
+    --c2-mid: #634D77;
+    --c3: #C7B4CF;
+    --c3-tint: #DED2E6;
+    --c4: #BF3CE0;
+    --c4-tint: #ECEAEE;
+    --c5: #9486A1;
+    --c6: #ECEBED;
+    --cell-light: #D8D3DB;
+    --cell-dark: #2B2530;
+    --noise-bg: #D5D4D7;
+    --guide-stem: #A09EA4;
+    --manifold-grey: #8C8A90;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 1438px;
+    height: 540px;
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    overflow: hidden;
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", Arial, sans-serif;
+    color: var(--ink-primary, #18161c);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1438px;
+    height: 540px;
+    background: var(--canvas-bg, #ffffff);
+    overflow: hidden;
+  }
+
+  /* Horizontal midline bar behind boxes */
+  .midline {
+    position: absolute;
+    left: 58px;
+    top: 266.5px;
+    width: 1322px;
+    height: 5.5px;
+    background: var(--c5, #9486A1);
+    border-radius: 3px;
+    z-index: 1;
+  }
+
+  .panel-label {
+    position: absolute;
+    left: 54px;
+    top: 44px;
+    font-size: 27px;
+    font-weight: 800;
+    line-height: 1.25;
+    padding: 0 2px;
+    color: #0e0d10;
+    font-family: "Segoe UI", Arial, sans-serif;
+    letter-spacing: -0.02em;
+    z-index: 10;
+  }
+
+  /* Foreground SVG layer sits ABOVE boxes so internal 3D topology & entry dots show cleanly */
+  .svg-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1438px;
+    height: 540px;
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  /* Left track labels */
+  .track-label {
+    position: absolute;
+    left: 100px;
+    width: 124px;
+    font-size: 21px;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--ink-primary, #18161c);
+    z-index: 6;
+  }
+  .track-label.top { top: 189px; }
+  .track-label.bottom { top: 294px; }
+
+  /* Matrix dim annotations */
+  .dim-label {
+    position: absolute;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--ink-primary, #18161c);
+    line-height: 1.2;
+    z-index: 7;
+    text-align: center;
+  }
+
+  .math-var {
+    position: absolute;
+    font-family: "STIX Two Math", "Cambria Math", "Times New Roman", Georgia, serif;
+    font-size: 29px;
+    font-weight: 700;
+    line-height: 1.25;
+    padding: 0 2px;
+    color: #0e0d10;
+    z-index: 7;
+    white-space: nowrap;
+  }
+  .math-var sub {
+    font-size: 20px;
+    font-style: italic;
+    font-weight: 700;
+    vertical-align: -0.22em;
+    margin-left: 1px;
+  }
+
+  .math-eq {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    z-index: 7;
+    white-space: nowrap;
+    line-height: 1.3;
+  }
+  .math-eq .eq-sign {
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-size: 44px;
+    font-weight: 700;
+    color: var(--c2, #412158);
+    line-height: 1.25;
+    display: inline-block;
+    padding: 0 2px;
+    margin-top: -3px;
+  }
+  .math-eq .eq-var {
+    font-family: "STIX Two Math", "Cambria Math", "Times New Roman", Georgia, serif;
+    font-size: 36px;
+    font-weight: 700;
+    color: #0e0d10;
+    line-height: 1.25;
+    display: inline-block;
+    padding: 0 2px;
+  }
+  .math-eq .eq-var sub {
+    font-size: 22px;
+    font-style: italic;
+    font-weight: 700;
+    vertical-align: -0.22em;
+    margin-left: 1px;
+  }
+
+  /* Center Backbone Box (above midline, below SVG connectors) */
+  .backbone-box {
+    position: absolute;
+    left: 444px;
+    top: 213px;
+    width: 158px;
+    height: 112px;
+    background: var(--c1-tint, #D5C4E0);
+    border: 4.5px solid var(--c1, #6E329B);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    z-index: 3;
+  }
+  .backbone-title {
+    font-size: 16.5px;
+    font-weight: 700;
+    color: var(--c2, #4A2368);
+    letter-spacing: 0.03em;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .backbone-icons {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+  }
+
+  /* Bottom masked token strip */
+  .token-strip {
+    position: absolute;
+    left: 455px;
+    top: 381px;
+    width: 136px;
+    height: 24px;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    background: #ffffff;
+    border: 1.6px solid #18161c;
+    z-index: 6;
+  }
+  .token-cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-size: 15px;
+    font-weight: 800;
+    color: #0e0d10;
+    border-right: 1.3px solid #18161c;
+    line-height: 1.2;
+  }
+  .token-cell:last-child {
+    border-right: none;
+  }
+
+  /* Tall prediction container (above midline, BELOW foreground SVG layer!) */
+  .pred-container {
+    position: absolute;
+    left: 695px;
+    top: 116px;
+    width: 234px;
+    height: 300px;
+    background: var(--c6, #ECEBED);
+    border: 4.5px solid var(--c2, #412158);
+    z-index: 2;
+  }
+  .pred-heading {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    text-align: center;
+    font-size: 15.5px;
+    font-weight: 500;
+    color: var(--ink-primary, #18161c);
+    line-height: 1.2;
+    z-index: 6;
+  }
+  .pred-heading.seq { top: 129px; left: 695px; width: 234px; }
+  .pred-heading.str { top: 256px; left: 695px; width: 234px; }
+
+  /* Guidance boxes */
+  .guide-box {
+    position: absolute;
+    left: 912px;
+    width: 204px;
+    height: 41px;
+    background: var(--c4-tint, #ECEAEE);
+    border: 3px solid var(--c4, #BF3CE0);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+    font-weight: 500;
+    color: var(--ink-primary, #18161c);
+    letter-spacing: 0.04em;
+    z-index: 6;
+  }
+  .guide-box.top { top: 53px; }
+  .guide-box.bottom { top: 443px; }
+
+  /* Gaussian noise boxes */
+  .noise-box {
+    position: absolute;
+    left: 1142px;
+    width: 80px;
+    height: 77px;
+    background: var(--noise-bg, #D5D4D7);
+    border: 3px solid var(--c2-mid, #634D77);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    z-index: 6;
+  }
+  .noise-box.top { top: 69px; }
+  .noise-box.bottom { top: 389px; }
+  .noise-label {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.18;
+    color: var(--ink-secondary, #5a5661);
+    text-align: center;
+  }
+
+  /* Matrix boxes rendered via HTML grid for razor sharpness */
+  .matrix-grid {
+    position: absolute;
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    grid-template-rows: repeat(4, 1fr);
+    border: 1.6px solid var(--c2, #412158);
+    z-index: 6;
+  }
+  .matrix-grid.input-seq {
+    left: 268px;
+    top: 112px;
+    width: 132px;
+    height: 52px;
+  }
+  .matrix-grid.pred-seq {
+    left: 727px;
+    top: 174px;
+    width: 170px;
+    height: 65px;
+  }
+  .matrix-cell {
+    width: 100%;
+    height: 100%;
+  }
+  .matrix-grid.pred-seq .matrix-cell {
+    border-right: 0.5px solid rgba(199, 180, 207, 0.42);
+    border-bottom: 0.5px solid rgba(199, 180, 207, 0.42);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Background horizontal midline bar -->
+  <div class="midline"></div>
+
+  <!-- Panel label -->
+  <div class="panel-label" data-edit="badge">a</div>
+
+  <!-- Tall Prediction Container Box (below SVG foreground layer) -->
+  <div class="pred-container" data-edit="card"></div>
+
+  <!-- Center Backbone Box (below SVG foreground layer) -->
+  <div class="backbone-box" data-edit="card">
+    <div class="backbone-title">双模态协同主干</div>
+    <div class="backbone-icons">
+      <!-- Stacked layer chevron icon -->
+      <svg width="36" height="32" viewBox="0 0 36 32" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="10,4 18,16 10,28 5,28 13,16 5,4" fill="var(--c2, #412158)"/>
+        <polygon points="17,4 25,16 17,28 13,28 21,16 13,4" fill="var(--c2, #412158)"/>
+        <polygon points="24,4 32,16 24,28 20,28 28,16 20,4" fill="var(--c2, #412158)"/>
+        <polygon points="10,4 3,16 10,28 13,28 6,16 13,4" fill="var(--c2, #412158)"/>
+      </svg>
+      <!-- Neural network graph icon -->
+      <svg width="42" height="36" viewBox="0 0 42 36" xmlns="http://www.w3.org/2000/svg">
+        <g stroke="var(--c2, #412158)" stroke-width="1.4" opacity="0.9">
+          <line x1="6" y1="12" x2="16" y2="5"/><line x1="6" y1="12" x2="16" y2="14"/><line x1="6" y1="12" x2="16" y2="23"/>
+          <line x1="6" y1="24" x2="16" y2="14"/><line x1="6" y1="24" x2="16" y2="23"/><line x1="6" y1="24" x2="16" y2="31"/>
+          <line x1="16" y1="5" x2="26" y2="9"/><line x1="16" y1="5" x2="26" y2="18"/>
+          <line x1="16" y1="14" x2="26" y2="9"/><line x1="16" y1="14" x2="26" y2="18"/><line x1="16" y1="14" x2="26" y2="27"/>
+          <line x1="16" y1="23" x2="26" y2="18"/><line x1="16" y1="23" x2="26" y2="27"/><line x1="16" y1="23" x2="26" y2="9"/>
+          <line x1="16" y1="31" x2="26" y2="18"/><line x1="16" y1="31" x2="26" y2="27"/>
+          <line x1="26" y1="9" x2="36" y2="12"/><line x1="26" y1="9" x2="36" y2="24"/>
+          <line x1="26" y1="18" x2="36" y2="12"/><line x1="26" y1="18" x2="36" y2="24"/>
+          <line x1="26" y1="27" x2="36" y2="12"/><line x1="26" y1="27" x2="36" y2="24"/>
+        </g>
+        <g fill="var(--c2, #412158)">
+          <circle cx="6" cy="12" r="2.7"/><circle cx="6" cy="24" r="2.7"/>
+          <circle cx="16" cy="5" r="2.7"/><circle cx="16" cy="14" r="2.7"/><circle cx="16" cy="23" r="2.7"/><circle cx="16" cy="31" r="2.7"/>
+          <circle cx="26" cy="9" r="2.7"/><circle cx="26" cy="18" r="2.7"/><circle cx="26" cy="27" r="2.7"/>
+          <circle cx="36" cy="12" r="2.7"/><circle cx="36" cy="24" r="2.7"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Foreground SVG layer: connectors, dots, plus nodes, 3D point cloud, grey manifolds, predicted 3D topology -->
+  <svg class="svg-layer" viewBox="0 0 1438 540" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+    <defs>
+      <radialGradient id="spDark" cx="35%" cy="32%" r="68%">
+        <stop offset="0%" stop-color="#8B58B8"/>
+        <stop offset="55%" stop-color="#582985"/>
+        <stop offset="100%" stop-color="#37165B"/>
+      </radialGradient>
+      <radialGradient id="spMid" cx="34%" cy="30%" r="68%">
+        <stop offset="0%" stop-color="#BD87EC"/>
+        <stop offset="58%" stop-color="#824DB1"/>
+        <stop offset="100%" stop-color="#562B80"/>
+      </radialGradient>
+      <radialGradient id="spBright" cx="34%" cy="30%" r="68%">
+        <stop offset="0%" stop-color="#E7BFFF"/>
+        <stop offset="55%" stop-color="#B162EE"/>
+        <stop offset="100%" stop-color="#7C32BD"/>
+      </radialGradient>
+      <radialGradient id="spPale" cx="35%" cy="30%" r="68%">
+        <stop offset="0%" stop-color="#F6EFFC"/>
+        <stop offset="60%" stop-color="#C7B4CF"/>
+        <stop offset="100%" stop-color="#8E6FA3"/>
+      </radialGradient>
+      <linearGradient id="ribbonViolet" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#B775EE"/>
+        <stop offset="52%" stop-color="#8242B4"/>
+        <stop offset="100%" stop-color="#5B288A"/>
+      </linearGradient>
+      <linearGradient id="ribbonVioletBack" x1="0%" y1="100%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#481D6F"/>
+        <stop offset="100%" stop-color="#6F38A1"/>
+      </linearGradient>
+    </defs>
+
+    <!-- Top-left input elbow: dot below x_t to backbone top-left -->
+    <circle cx="333" cy="209" r="10.2" fill="var(--c2, #412158)"/>
+    <path d="M 333 209 L 333 227 Q 333 243 349 243 L 434 243" fill="none" stroke="var(--c2, #412158)" stroke-width="5.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <polyline points="419,235 436,243 419,251" fill="none" stroke="var(--c2, #412158)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Bottom-left input elbow: dot above 3D point cloud to backbone bottom-left -->
+    <circle cx="333" cy="336" r="10.2" fill="var(--c2, #412158)"/>
+    <path d="M 333 336 L 333 313 Q 333 297 349 297 L 434 297" fill="none" stroke="var(--c2, #412158)" stroke-width="5.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <polyline points="419,289 436,297 419,305" fill="none" stroke="var(--c2, #412158)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Top conditioning grey manifold above backbone -->
+    <g transform="translate(523, 130)">
+      <!-- Left pleated ribbon -->
+      <path d="M -42,-26 C -37,-13 -29,-3 -19,7 C -10,16 -6,21 -4,25 L 0,21 C -3,15 -9,7 -17,-2 C -26,-12 -32,-20 -36,-29 Z" fill="#7D7B82"/>
+      <path d="M -32,-26 C -27,-13 -20,-4 -10,6 C -5,12 -2,17 0,22 L 4,18 C 0,11 -6,2 -14,-7 C -21,-15 -26,-21 -29,-27 Z" fill="#9E9CA3"/>
+      <path d="M -38,-22 L -31,-20 L -25,-6 L -15,3 L -9,14 L -3,23" fill="none" stroke="#6E6C73" stroke-width="1.3" stroke-linecap="round"/>
+      <!-- Center hinge loop -->
+      <path d="M -3,23 Q 1,28 5,19" fill="none" stroke="#7D7B82" stroke-width="2.6" stroke-linecap="round"/>
+      <!-- Right directional ribbon arrow -->
+      <path d="M 5,19 C 12,10 19,-3 27,-17 L 35,-12 C 26,3 18,14 9,23 Z" fill="var(--manifold-grey, #8C8A90)"/>
+      <polygon points="22,-22 42,-29 36,-7" fill="var(--manifold-grey, #8C8A90)"/>
+    </g>
+    <!-- Top conditioning stem -->
+    <line x1="523" y1="168" x2="523" y2="213" stroke="var(--c2, #412158)" stroke-width="5.2"/>
+    <circle cx="523" cy="171" r="10.2" fill="var(--c2, #412158)"/>
+
+    <!-- Bottom conditioning stem -->
+    <line x1="523" y1="325" x2="523" y2="365" stroke="var(--c2, #412158)" stroke-width="5.2"/>
+    <circle cx="523" cy="364" r="10.2" fill="var(--c2, #412158)"/>
+
+    <!-- Center connector: backbone to prediction container -->
+    <line x1="602" y1="269" x2="695" y2="269" stroke="var(--c2, #412158)" stroke-width="5.2"/>
+    <polyline points="639,261 656,269 639,277" fill="none" stroke="var(--c2, #412158)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Bottom-left input: grey scaffold manifold + dense 3D violet point cloud cluster -->
+    <g transform="translate(333, 396)">
+      <!-- Grey manifold scaffold underneath -->
+      <path d="M -48,14 C -40,28 -29,39 -15,49 C -7,54 -4,57 -2,58 C 1,56 3,52 4,49 C -2,43 -12,35 -23,25 C -33,17 -40,10 -44,2 Z" fill="var(--manifold-grey, #8C8A90)"/>
+      <path d="M -39,5 C -33,18 -23,29 -10,40 C -5,44 -2,48 0,51 L 4,46 C -2,38 -11,29 -21,19 C -29,11 -34,5 -37,0 Z" fill="#A5A3A9" opacity="0.78"/>
+      <path d="M -2,57 Q 3,61 7,52" fill="none" stroke="var(--manifold-grey, #8C8A90)" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M 6,52 C 14,44 23,31 32,16 L 40,21 C 31,36 21,48 11,56 Z" fill="var(--manifold-grey, #8C8A90)"/>
+      <polygon points="27,13 46,6 41,26" fill="var(--manifold-grey, #8C8A90)"/>
+
+      <!-- 3D spherical point cloud -->
+      <circle cx="-18" cy="-16" r="6.8" fill="url(#spDark)"/>
+      <circle cx="-5" cy="-24" r="7.2" fill="url(#spMid)"/>
+      <circle cx="9" cy="-22" r="7.0" fill="url(#spDark)"/>
+      <circle cx="20" cy="-12" r="6.8" fill="url(#spMid)"/>
+      <circle cx="-24" cy="-2" r="7.0" fill="url(#spBright)"/>
+      <circle cx="-14" cy="-6" r="7.4" fill="url(#spPale)"/>
+      <circle cx="-2" cy="-11" r="7.2" fill="url(#spBright)"/>
+      <circle cx="11" cy="-9" r="7.2" fill="url(#spDark)"/>
+      <circle cx="24" cy="1" r="7.0" fill="url(#spMid)"/>
+      <circle cx="-28" cy="12" r="6.8" fill="url(#spDark)"/>
+      <circle cx="-17" cy="9" r="7.4" fill="url(#spMid)"/>
+      <circle cx="-5" cy="4" r="7.5" fill="url(#spDark)"/>
+      <circle cx="7" cy="5" r="7.3" fill="url(#spPale)"/>
+      <circle cx="18" cy="12" r="7.2" fill="url(#spBright)"/>
+      <circle cx="28" cy="16" r="6.6" fill="url(#spDark)"/>
+      <circle cx="-21" cy="23" r="6.9" fill="url(#spBright)"/>
+      <circle cx="-9" cy="19" r="7.4" fill="url(#spMid)"/>
+      <circle cx="4" cy="19" r="7.5" fill="url(#spDark)"/>
+      <circle cx="15" cy="25" r="7.0" fill="url(#spPale)"/>
+      <circle cx="23" cy="29" r="6.6" fill="url(#spMid)"/>
+      <circle cx="-13" cy="32" r="7.1" fill="url(#spDark)"/>
+      <circle cx="0" cy="32" r="7.2" fill="url(#spBright)"/>
+      <circle cx="12" cy="36" r="6.8" fill="url(#spMid)"/>
+      <circle cx="-3" cy="43" r="6.7" fill="url(#spDark)"/>
+      <circle cx="-10" cy="-18" r="6.3" fill="url(#spBright)"/>
+      <circle cx="4" cy="-16" r="6.1" fill="url(#spPale)"/>
+      <circle cx="15" cy="-2" r="6.2" fill="url(#spBright)"/>
+      <circle cx="-18" cy="16" r="6.0" fill="url(#spPale)"/>
+      <circle cx="-2" cy="12" r="6.1" fill="url(#spBright)"/>
+      <circle cx="9" cy="29" r="5.9" fill="url(#spBright)"/>
+    </g>
+
+    <!-- Inside Prediction Container (NOW VISIBLE ABOVE pred-container!): Predicted 3D geometric topology -->
+    <g transform="translate(808, 348)">
+      <!-- Grey base manifold motif (lower-left bent sheet + arrow) -->
+      <path d="M -56,-2 C -55,11 -47,23 -36,34 C -27,43 -18,50 -10,54 L -5,46 C -13,41 -23,32 -33,22 C -42,13 -48,4 -50,-6 Z" fill="var(--manifold-grey, #8C8A90)"/>
+      <path d="M -47,-12 C -45,2 -36,15 -24,27 C -15,36 -7,43 -1,46 L -7,52 C -14,47 -23,38 -32,28 C -42,18 -50,6 -53,-6 Z" fill="#A09EA4" opacity="0.82"/>
+      <path d="M -56,-2 C -62,-6 -62,-16 -55,-20" fill="none" stroke="var(--manifold-grey, #8C8A90)" stroke-width="2.4" stroke-linecap="round"/>
+      <!-- Grey right directional ribbon -->
+      <path d="M -9,53 C 3,45 16,34 27,22 L 35,30 C 22,42 9,52 -4,59 Z" fill="var(--manifold-grey, #8C8A90)"/>
+      <polygon points="20,19 41,10 34,34" fill="var(--manifold-grey, #8C8A90)"/>
+
+      <!-- Upper violet helical ribbon (tilted -38 deg) -->
+      <g transform="translate(-8, -15) rotate(-38)">
+        <!-- Back turns (darker purple) -->
+        <path d="M -29,-10 L -21,12 L -13,12 L -21,-10 Z" fill="url(#ribbonVioletBack)"/>
+        <path d="M -11,-10 L -3,12 L 5,12 L -3,-10 Z" fill="url(#ribbonVioletBack)"/>
+        <path d="M 7,-10 L 15,12 L 23,12 L 15,-10 Z" fill="url(#ribbonVioletBack)"/>
+        <path d="M 25,-10 L 33,12 L 40,12 L 32,-10 Z" fill="url(#ribbonVioletBack)"/>
+        <!-- Outer contour connecting wire -->
+        <path d="M -36,11 C -45,6 -46,-10 -34,-15 C -16,-22 14,-23 36,-17 C 46,-14 48,-2 40,5" fill="none" stroke="var(--c1, #7E3FAF)" stroke-width="2.6" stroke-linecap="round"/>
+        <!-- Front bright turns -->
+        <path d="M -32,-10 L -23,-10 L -28,12 L -37,12 Z" fill="url(#ribbonViolet)" stroke="#F6EFFC" stroke-width="1"/>
+        <path d="M -14,-10 L -5,-10 L -10,12 L -19,12 Z" fill="url(#ribbonViolet)" stroke="#F6EFFC" stroke-width="1"/>
+        <path d="M 4,-10 L 13,-10 L 8,12 L -1,12 Z" fill="url(#ribbonViolet)" stroke="#F6EFFC" stroke-width="1"/>
+        <path d="M 22,-10 L 31,-10 L 26,12 L 17,12 Z" fill="url(#ribbonViolet)" stroke="#F6EFFC" stroke-width="1"/>
+      </g>
+
+      <!-- Mid violet helical turn + lower directional parametric sheet arrow -->
+      <g transform="translate(8, 12) rotate(-38)">
+        <!-- Back turns -->
+        <path d="M -25,10 L -18,28 L -11,28 L -18,10 Z" fill="url(#ribbonVioletBack)"/>
+        <path d="M -8,10 L -1,28 L 6,28 L -1,10 Z" fill="url(#ribbonVioletBack)"/>
+        <path d="M 9,10 L 16,28 L 23,28 L 16,10 Z" fill="url(#ribbonVioletBack)"/>
+        <!-- Front turns -->
+        <path d="M -28,10 L -20,10 L -24,28 L -32,28 Z" fill="url(#ribbonViolet)" stroke="#F6EFFC" stroke-width="0.9"/>
+        <path d="M -11,10 L -3,10 L -7,28 L -15,28 Z" fill="url(#ribbonViolet)" stroke="#F6EFFC" stroke-width="0.9"/>
+        <path d="M 6,10 L 14,10 L 10,28 L 2,28 Z" fill="url(#ribbonViolet)" stroke="#F6EFFC" stroke-width="0.9"/>
+        <!-- Connecting loop around to sheet arrow -->
+        <path d="M 12,26 C 24,33 37,26 37,15 C 37,6 28,2 18,3" fill="none" stroke="var(--c1, #7E3FAF)" stroke-width="2.4" stroke-linecap="round"/>
+        <!-- Directional flat ribbon arrow -->
+        <path d="M -28,-3 L 18,-3 L 18,5 L -28,5 Z" fill="url(#ribbonViolet)" stroke="#F6EFFC" stroke-width="0.8"/>
+        <polygon points="15,-8 36,1 15,10" fill="var(--c1, #7E3FAF)" stroke="#F6EFFC" stroke-width="0.8"/>
+      </g>
+
+      <!-- Small loop on left linking helix to arrow -->
+      <path d="M -38,-4 C -46,6 -42,20 -30,22" fill="none" stroke="var(--c1, #7E3FAF)" stroke-width="2.3" stroke-linecap="round"/>
+    </g>
+
+    <!-- Upper denoising track (y = 188) -->
+    <line x1="1014" y1="94" x2="1014" y2="169" stroke="var(--guide-stem, #A09EA4)" stroke-width="5"/>
+    <line x1="1182" y1="146" x2="1182" y2="169" stroke="var(--c2-mid, #634D77)" stroke-width="5"/>
+    <circle cx="910" cy="188" r="10.2" fill="var(--c2, #412158)"/>
+    <line x1="910" y1="188" x2="995" y2="188" stroke="var(--c2, #412158)" stroke-width="5.2"/>
+    <polyline points="955,180 972,188 955,196" fill="none" stroke="var(--c2, #412158)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="1033" y1="188" x2="1163" y2="188" stroke="var(--c2, #412158)" stroke-width="5.2"/>
+    <polyline points="1093,180 1110,188 1093,196" fill="none" stroke="var(--c2, #412158)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="1014" cy="188" r="19.5" fill="var(--c1, #8D62B0)" stroke="var(--c2, #5A317A)" stroke-width="2.8"/>
+    <line x1="1004.5" y1="188" x2="1023.5" y2="188" stroke="var(--c2, #3E1C59)" stroke-width="4.2" stroke-linecap="round"/>
+    <line x1="1014" y1="178.5" x2="1014" y2="197.5" stroke="var(--c2, #3E1C59)" stroke-width="4.2" stroke-linecap="round"/>
+    <circle cx="1182" cy="188" r="19.5" fill="var(--c1, #8D62B0)" stroke="var(--c2, #5A317A)" stroke-width="2.8"/>
+    <line x1="1172.5" y1="188" x2="1191.5" y2="188" stroke="var(--c2, #3E1C59)" stroke-width="4.2" stroke-linecap="round"/>
+    <line x1="1182" y1="178.5" x2="1182" y2="197.5" stroke="var(--c2, #3E1C59)" stroke-width="4.2" stroke-linecap="round"/>
+
+    <!-- Lower denoising track (y = 350) -->
+    <line x1="1014" y1="369" x2="1014" y2="443" stroke="var(--guide-stem, #A09EA4)" stroke-width="5"/>
+    <line x1="1182" y1="369" x2="1182" y2="389" stroke="var(--c2-mid, #634D77)" stroke-width="5"/>
+    <circle cx="910" cy="350" r="10.2" fill="var(--c2, #412158)"/>
+    <line x1="910" y1="350" x2="995" y2="350" stroke="var(--c2, #412158)" stroke-width="5.2"/>
+    <polyline points="955,342 972,350 955,358" fill="none" stroke="var(--c2, #412158)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="1033" y1="350" x2="1163" y2="350" stroke="var(--c2, #412158)" stroke-width="5.2"/>
+    <polyline points="1093,342 1110,350 1093,358" fill="none" stroke="var(--c2, #412158)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="1014" cy="350" r="19.5" fill="var(--c1, #8D62B0)" stroke="var(--c2, #5A317A)" stroke-width="2.8"/>
+    <line x1="1004.5" y1="350" x2="1023.5" y2="350" stroke="var(--c2, #3E1C59)" stroke-width="4.2" stroke-linecap="round"/>
+    <line x1="1014" y1="340.5" x2="1014" y2="359.5" stroke="var(--c2, #3E1C59)" stroke-width="4.2" stroke-linecap="round"/>
+    <circle cx="1182" cy="350" r="19.5" fill="var(--c1, #8D62B0)" stroke="var(--c2, #5A317A)" stroke-width="2.8"/>
+    <line x1="1172.5" y1="350" x2="1191.5" y2="350" stroke="var(--c2, #3E1C59)" stroke-width="4.2" stroke-linecap="round"/>
+    <line x1="1182" y1="340.5" x2="1182" y2="359.5" stroke="var(--c2, #3E1C59)" stroke-width="4.2" stroke-linecap="round"/>
+  </svg>
+
+  <!-- Left track text labels -->
+  <div class="track-label top" data-edit="badge">符号序列<br/>扩散过程</div>
+  <div class="track-label bottom" data-edit="badge">三维构型<br/>扩散过程</div>
+
+  <!-- Input sequence matrix + dimension annotations -->
+  <div class="dim-label" style="left: 324px; top: 90px; width: 20px;">L</div>
+  <div class="dim-label" style="left: 243px; top: 129px; width: 20px;">d</div>
+  <div class="matrix-grid input-seq" data-edit="card" id="inputSeqGrid">
+    <div class="matrix-cell" style="background:#9B4BF0;"></div>
+    <div class="matrix-cell" style="background:#9F5CF0;"></div>
+    <div class="matrix-cell" style="background:#7A34C2;"></div>
+    <div class="matrix-cell" style="background:#D8D2DF;"></div>
+    <div class="matrix-cell" style="background:#9B45EA;"></div>
+    <div class="matrix-cell" style="background:#6B2CB0;"></div>
+    <div class="matrix-cell" style="background:#D2CADB;"></div>
+    <div class="matrix-cell" style="background:#2A2430;"></div>
+    <div class="matrix-cell" style="background:#D9D4DF;"></div>
+    <div class="matrix-cell" style="background:#853ED4;"></div>
+    <div class="matrix-cell" style="background:#A35DF2;"></div>
+    <div class="matrix-cell" style="background:#9854E4;"></div>
+    <div class="matrix-cell" style="background:#2B2531;"></div>
+    <div class="matrix-cell" style="background:#7B3AC2;"></div>
+    <div class="matrix-cell" style="background:#B56CF5;"></div>
+    <div class="matrix-cell" style="background:#9E4EEF;"></div>
+    <div class="matrix-cell" style="background:#B9A4CE;"></div>
+    <div class="matrix-cell" style="background:#C2B5D0;"></div>
+    <div class="matrix-cell" style="background:#C7BAD5;"></div>
+    <div class="matrix-cell" style="background:#C2B2D1;"></div>
+    <div class="matrix-cell" style="background:#AA8BC9;"></div>
+    <div class="matrix-cell" style="background:#AB94C3;"></div>
+    <div class="matrix-cell" style="background:#C4B6D3;"></div>
+    <div class="matrix-cell" style="background:#7232BD;"></div>
+    <div class="matrix-cell" style="background:#A45CEE;"></div>
+    <div class="matrix-cell" style="background:#8239D1;"></div>
+    <div class="matrix-cell" style="background:#2A2430;"></div>
+    <div class="matrix-cell" style="background:#CFBFD9;"></div>
+    <div class="matrix-cell" style="background:#BDA0D8;"></div>
+    <div class="matrix-cell" style="background:#6A2DB0;"></div>
+    <div class="matrix-cell" style="background:#B28ED7;"></div>
+    <div class="matrix-cell" style="background:#D1C4DE;"></div>
+    <div class="matrix-cell" style="background:#924EE0;"></div>
+    <div class="matrix-cell" style="background:#C9B6D9;"></div>
+    <div class="matrix-cell" style="background:#B79FD0;"></div>
+    <div class="matrix-cell" style="background:#924BE1;"></div>
+    <div class="matrix-cell" style="background:#CEC6D7;"></div>
+    <div class="matrix-cell" style="background:#C5B2D6;"></div>
+    <div class="matrix-cell" style="background:#2B2531;"></div>
+    <div class="matrix-cell" style="background:#AE7CE0;"></div>
+  </div>
+  <div class="math-var" style="left: 319px; top: 162px;" data-edit="formula">x<sub>t</sub></div>
+
+  <!-- Bottom-left math var -->
+  <div class="math-var" style="left: 318px; top: 465px;" data-edit="formula">x<sub>t</sub></div>
+
+  <!-- Bottom masked token array -->
+  <div class="token-strip" data-edit="card">
+    <div class="token-cell">A</div>
+    <div class="token-cell">?</div>
+    <div class="token-cell">?</div>
+    <div class="token-cell">C</div>
+    <div class="token-cell">?</div>
+    <div class="token-cell">E</div>
+  </div>
+
+  <!-- Prediction container headings (above pred-container, no overlap with L) -->
+  <div class="pred-heading seq" data-edit="badge">预测符号序列</div>
+  <div class="pred-heading str" data-edit="badge">预测三维构型</div>
+
+  <!-- Predicted sequence matrix + dim labels -->
+  <div class="dim-label" style="left: 802px; top: 152px; width: 20px;">L</div>
+  <div class="dim-label" style="left: 703px; top: 197px; width: 20px;">d</div>
+  <div class="matrix-grid pred-seq" data-edit="card" id="predSeqGrid">
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#56277E;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#2B2631;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#2B2631;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#56277E;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#56277E;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#56277E;"></div>
+    <div class="matrix-cell" style="background:#56277E;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#2B2631;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#56277E;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+    <div class="matrix-cell" style="background:#2B2631;"></div>
+    <div class="matrix-cell" style="background:#D8CDE0;"></div>
+  </div>
+
+  <!-- Guidance constraint boxes -->
+  <div class="guide-box top" data-edit="card">序列条件引导</div>
+  <div class="guide-box bottom" data-edit="card">构型条件引导</div>
+
+  <!-- Gaussian noise boxes -->
+  <div class="noise-box top" data-edit="card">
+    <svg width="60" height="32" viewBox="0 0 60 32" xmlns="http://www.w3.org/2000/svg">
+      <line x1="6" y1="28" x2="54" y2="28" stroke="#6E6B73" stroke-width="1.2"/>
+      <path d="M 8,27 C 16,27 19,24 22,15 C 25,6 27,3 30,3 C 33,3 35,6 38,15 C 41,24 44,27 52,27" fill="none" stroke="#595560" stroke-width="1.7" stroke-linecap="round"/>
+    </svg>
+    <div class="noise-label">高斯<br/>噪声</div>
+  </div>
+  <div class="noise-box bottom" data-edit="card">
+    <svg width="60" height="32" viewBox="0 0 60 32" xmlns="http://www.w3.org/2000/svg">
+      <line x1="6" y1="28" x2="54" y2="28" stroke="#6E6B73" stroke-width="1.2"/>
+      <path d="M 8,27 C 16,27 19,24 22,15 C 25,6 27,3 30,3 C 33,3 35,6 38,15 C 41,24 44,27 52,27" fill="none" stroke="#595560" stroke-width="1.7" stroke-linecap="round"/>
+    </svg>
+    <div class="noise-label">高斯<br/>噪声</div>
+  </div>
+
+  <!-- Output equations -->
+  <div class="math-eq" style="left: 1222px; top: 160px;" data-edit="formula">
+    <span class="eq-sign">=</span>
+    <span class="eq-var">x<sub>t−1</sub></span>
+  </div>
+  <div class="math-eq" style="left: 1222px; top: 322px;" data-edit="formula">
+    <span class="eq-sign">=</span>
+    <span class="eq-var">x<sub>t−1</sub></span>
+  </div>
+</div>
+</body>
+</html>

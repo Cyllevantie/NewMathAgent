@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1160, initial-scale=1.0">
+<title>数据驱动势函数模型多层级同心圆环分类体系</title>
+<style>
+  :root {
+    --c1: #BA6403;
+    --c2: #FCA231;
+    --c3: #D97D18;
+    --c4: #1182DA;
+    --c5: #0D609E;
+    --c6: #043B68;
+    --c1-tint: #FDF2E6;
+    --c2-tint: #FFF5E8;
+    --c3-tint: #FBEBD9;
+    --c4-tint: #E8F3FC;
+    --c5-tint: #E4EEF6;
+    --c6-tint: #E2EAF0;
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #1E293B;
+    --ink-muted: #64748B;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--canvas-bg, #FFFFFF);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .fig {
+    width: 1160px;
+    height: 1160px;
+    position: relative;
+    overflow: hidden;
+    background: var(--canvas-bg, #FFFFFF);
+  }
+  .fig svg {
+    width: 1160px;
+    height: 1160px;
+    display: block;
+  }
+  .center-title {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 310px;
+    text-align: center;
+    color: #FFFFFF;
+    font-size: 46px;
+    font-weight: 800;
+    line-height: 1.24;
+    letter-spacing: 0.06em;
+    pointer-events: auto;
+    user-select: none;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <svg viewBox="0 0 1160 1160" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+    <defs>
+      <path id="midArc0" d="M 580.00 295.00 A 285.00 285.00 0 0 1 843.31 470.94"/>
+      <path id="midArc1" d="M 792.84 792.84 A 301.00 301.00 0 0 0 858.09 464.81"/>
+      <path id="midArc2" d="M 279.00 580.00 A 301.00 301.00 0 0 0 792.84 792.84"/>
+      <path id="midArc3" d="M 295.00 580.00 A 285.00 285.00 0 0 1 580.00 295.00"/>
+      <filter id="softText" x="-15%" y="-15%" width="130%" height="130%">
+        <feDropShadow dx="0" dy="1" stdDeviation="1.4" flood-color="#000000" flood-opacity="0.16"/>
+      </filter>
+    </defs>
+
+    <!-- Canvas Background -->
+    <rect x="0" y="0" width="1160" height="1160" fill="var(--canvas-bg, #FFFFFF)"/>
+
+    <!-- Outer Amber/Orange Sunburst Ring (16 sectors) -->
+    <g id="outer-ring" data-edit="card">
+      <path d="M 580.00 12.00 A 568.00 568.00 0 0 1 797.36 55.24 L 713.56 257.57 A 349.00 349.00 0 0 0 580.00 231.00 Z" fill="var(--c2, #FCA231)" stroke="none"/>
+      <path d="M 580.00 12.00 A 568.00 568.00 0 0 1 797.36 55.24 L 713.56 257.57 A 349.00 349.00 0 0 0 580.00 231.00 Z" fill="#000000" fill-opacity="0.03" stroke="none"/>
+      <line x1="580.00" y1="231.00" x2="580.00" y2="12.00" stroke="rgba(255,255,255,0.06)" stroke-width="0.9"/>
+      <path d="M 797.36 55.24 A 568.00 568.00 0 0 1 981.64 178.36 L 826.78 333.22 A 349.00 349.00 0 0 0 713.56 257.57 Z" fill="var(--c1, #BA6403)" stroke="none"/>
+      <path d="M 797.36 55.24 A 568.00 568.00 0 0 1 981.64 178.36 L 826.78 333.22 A 349.00 349.00 0 0 0 713.56 257.57 Z" fill="#000000" fill-opacity="0.02" stroke="none"/>
+      <line x1="713.56" y1="257.57" x2="797.36" y2="55.24" stroke="rgba(255,255,255,0.06)" stroke-width="0.9"/>
+      <path d="M 981.64 178.36 A 568.00 568.00 0 0 1 1104.76 362.64 L 902.43 446.44 A 349.00 349.00 0 0 0 826.78 333.22 Z" fill="var(--c1, #BA6403)" stroke="none"/>
+      <path d="M 981.64 178.36 A 568.00 568.00 0 0 1 1104.76 362.64 L 902.43 446.44 A 349.00 349.00 0 0 0 826.78 333.22 Z" fill="#000000" fill-opacity="0.14" stroke="none"/>
+      <line x1="826.78" y1="333.22" x2="981.64" y2="178.36" stroke="rgba(255,255,255,0.06)" stroke-width="0.9"/>
+      <path d="M 1104.76 362.64 A 568.00 568.00 0 0 1 1148.00 580.00 L 929.00 580.00 A 349.00 349.00 0 0 0 902.43 446.44 Z" fill="var(--c2, #FCA231)" stroke="none"/>
+      <path d="M 1104.76 362.64 A 568.00 568.00 0 0 1 1148.00 580.00 L 929.00 580.00 A 349.00 349.00 0 0 0 902.43 446.44 Z" fill="#000000" fill-opacity="0.03" stroke="none"/>
+      <line x1="902.43" y1="446.44" x2="1104.76" y2="362.64" stroke="rgba(255,255,255,0.06)" stroke-width="0.9"/>
+      <path d="M 1148.00 580.00 A 568.00 568.00 0 0 1 1104.76 797.36 L 902.43 713.56 A 349.00 349.00 0 0 0 929.00 580.00 Z" fill="var(--c1, #BA6403)" stroke="none"/>
+      <path d="M 1148.00 580.00 A 568.00 568.00 0 0 1 1104.76 797.36 L 902.43 713.56 A 349.00 349.00 0 0 0 929.00 580.00 Z" fill="#000000" fill-opacity="0.16" stroke="none"/>
+      <line x1="929.00" y1="580.00" x2="1148.00" y2="580.00" stroke="rgba(255,255,255,0.06)" stroke-width="0.9"/>
+      <path d="M 1104.76 797.36 A 568.00 568.00 0 0 1 981.64 981.64 L 826.78 826.78 A 349.00 349.00 0 0 0 902.43 713.56 Z" fill="var(--c3, #D97D18)" stroke="none"/>
+      <path d="M 1104.76 797.36 A 568.00 568.00 0 0 1 981.64 981.64 L 826.78 826.78 A 349.00 349.00 0 0 0 902.43 713.56 Z" fill="#000000" fill-opacity="0.15" stroke="none"/>
+      <line x1="902.43" y1="713.56" x2="1104.76" y2="797.36" stroke="rgba(255,255,255,0.06)" stroke-width="0.9"/>
+      <path d="M 981.64 981.64 A 568.00 568.00 0 0 1 797.36 1104.76 L 713.56 902.43 A 349.00 349.00 0 0 0 826.78 826.78 Z" fill="var(--c2, #FCA231)" stroke="none"/>
+      <path d="M 981.64 981.64 A 568.00 568.00 0 0 1 797.36 1104.76 L 713.56 902.43 A 349.00 349.00 0 0 0 826.78 826.78 Z" fill="#FFFFFF" fill-opacity="0.04" stroke="none"/>
+      <line x1="826.78" y1="826.78" x2="981.64" y2="981.64" stroke="rgba(255,255,255,0.06)" stroke-width="0.9"/>
+      <path d="M 797.36 1104.76 A 568.00 568.00 0 0 1 580.00 1148.00 L 580.00 929.00 A 349.00 349.00 0 0 0 713.56 902.43 Z" fill="var(--c3, #D97D18)" stroke="none"/>
+      <path d="M 797.36 1104.76 A 568.00 568.00 0 0 1 580.00 1148.00 L 580.00 929.00 A 349.00 349.00 0 0 0 713.56 902.43 Z" fill="#000000" fill-opacity="0.01" stroke="none"/>
+      <line x1="713.56" y1="902.43" x2="797.36" y2="1104.76" stroke="rgba(255,255,255,0.06)" stroke-width="0.9"/>
+      <path d="M 580.00 1148.00 A 568.00 568.00 0 0 1 362.64 1104.76 L 446.44 902.43 A 349.00 349.00 0 0 0 580.00 929.00 Z" fill="var(--c3, #D97D18)" stroke="none"/>
+      <path d="M 580.00 1148.00 A 568.00 568.00 0 0 1 362.64 1104.76 L 446.44 902.43 A 349.00 349.00 0 0 0 580.00 929.00 Z" fill="#FFFFFF" fill-opacity="0.03" stroke="none"/>
+      <line x1="580.00" y1="929.00" x2="580.00" y2="1148.00" stroke="rgba(255,255,255,0.06)" stroke-width="0.9"/>
+      <path d="M 362.64 1104.76 A 568.00 568.00 0 0 1 178.36 981.64 L 333.22 826.78 A 349.00 349.00 0 0 0 446.44 902.43 Z" fill="var(--c1, #BA6403)" stroke="none"/>
+      <path d="M 362.64 1104.76 A 568.00 568.00 0 0 1 178.36 981.64 L 333.22 826.78 A 349.00 349.00 0 0 0 446.44 902.43 Z" fill="#000000" fill-opacity="0.04" stroke="none"/>
+      <line x1="446.44" y1="902.43" x2="362.64" y2="1104.76" stroke="rgba(255,255,255,0.06)" stroke-width="0.9"/>
+      <path d="M 178.36 981.64 A 568.00 568.00 0 0 1 55.24 797.36 L 257.57 713.56 A 349.00 349.00 0 0 0 333.22 826.78 Z" fill="var(--c1, #BA6403)" stroke="none"/>
+      <path d="M 178.36 981.64 A 568.00 568.00 0 0 1 55.24 797.36 L 257.57 713.56 A 349.00 349.00 0 0 0 333.22 826.78 Z" fill="#000000" fill-opacity="0.15" stroke="none"/>
+      <line x1="333.22" y1="826.78" x2="178.36" y2="981.64" stroke="rgba(255,255,255,0.06)" stroke-width="0.9"/>
+      <path d="M 55.24 797.36 A 568.00 568.00 0 0 1 12.00 580.00 L 231.00 580.00 A 349.00 349.00 0 0 0 257.57 713.56 Z" fill="var(--c1, #BA6403)" stroke="none"/>
+      <path d="M 55.24 797.36 A 568.00 568.00 0 0 1 12.00 580.00 L 231.00 580.00 A 349.00 349.00 0 0 0 257.57 713.56 Z" fill="#000000" fill-opacity="0.26" stroke="none"/>
+      <line x1="257.57" y1="713.56" x2="55.24" y2="797.36" stroke="rgba(255,255,255,0.06)" stroke-width="0.9"/>
+      <path d="M 12.00 580.00 A 568.00 568.00 0 0 1 55.24 362.64 L 257.57 446.44 A 349.00 349.00 0 0 0 231.00 580.00 Z" fill="var(--c2, #FCA231)" stroke="none"/>
+      <path d="M 12.00 580.00 A 568.00 568.00 0 0 1 55.24 362.64 L 257.57 446.44 A 349.00 349.00 0 0 0 231.00 580.00 Z" fill="#000000" fill-opacity="0.04" stroke="none"/>
+      <line x1="231.00" y1="580.00" x2="12.00" y2="580.00" stroke="rgba(255,255,255,0.06)" stroke-width="0.9"/>
+      <path d="M 55.24 362.64 A 568.00 568.00 0 0 1 178.36 178.36 L 333.22 333.22 A 349.00 349.00 0 0 0 257.57 446.44 Z" fill="var(--c3, #D97D18)" stroke="none"/>
+      <path d="M 55.24 362.64 A 568.00 568.00 0 0 1 178.36 178.36 L 333.22 333.22 A 349.00 349.00 0 0 0 257.57 446.44 Z" fill="#000000" fill-opacity="0.02" stroke="none"/>
+      <line x1="257.57" y1="446.44" x2="55.24" y2="362.64" stroke="rgba(255,255,255,0.06)" stroke-width="0.9"/>
+      <path d="M 178.36 178.36 A 568.00 568.00 0 0 1 362.64 55.24 L 446.44 257.57 A 349.00 349.00 0 0 0 333.22 333.22 Z" fill="var(--c3, #D97D18)" stroke="none"/>
+      <path d="M 178.36 178.36 A 568.00 568.00 0 0 1 362.64 55.24 L 446.44 257.57 A 349.00 349.00 0 0 0 333.22 333.22 Z" fill="#000000" fill-opacity="0.16" stroke="none"/>
+      <line x1="333.22" y1="333.22" x2="178.36" y2="178.36" stroke="rgba(255,255,255,0.06)" stroke-width="0.9"/>
+      <path d="M 362.64 55.24 A 568.00 568.00 0 0 1 580.00 12.00 L 580.00 231.00 A 349.00 349.00 0 0 0 446.44 257.57 Z" fill="var(--c1, #BA6403)" stroke="none"/>
+      <path d="M 362.64 55.24 A 568.00 568.00 0 0 1 580.00 12.00 L 580.00 231.00 A 349.00 349.00 0 0 0 446.44 257.57 Z" fill="#000000" fill-opacity="0.20" stroke="none"/>
+      <line x1="446.44" y1="257.57" x2="362.64" y2="55.24" stroke="rgba(255,255,255,0.06)" stroke-width="0.9"/>
+    </g>
+
+    <!-- Outer Dashed Rim Arrow Loop -->
+    <g id="outer-loop" fill="none">
+      <path d="M 618.23 33.33 A 548.00 548.00 0 1 1 289.60 115.27" stroke="rgba(255, 250, 242, 0.92)" stroke-width="2.8" stroke-dasharray="11 9" stroke-linecap="round"/>
+      <polygon points="303.30,106.71 278.07,111.25 288.16,127.40" fill="rgba(255, 250, 242, 0.94)"/>
+    </g>
+
+    <!-- Outer Sector Minimalist Node Icons -->
+    <g id="outer-icons">
+      <g transform="translate(654.9,203.4) scale(0.95)" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="0" cy="-6" rx="9" ry="3.5"/><path d="M -9 -6 L -9 6 A 9 3.5 0 0 0 9 6 L 9 -6"/><path d="M -9 0 A 9 3.5 0 0 0 9 0"/></g>
+      <g transform="translate(793.3,260.7) scale(0.95)" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M -10 2 Q -5 -8 0 0 T 10 -2"/><circle cx="-5" cy="-3" r="1.6" fill="#fff"/><circle cx="4" cy="2" r="1.6" fill="#fff"/></g>
+      <g transform="translate(899.3,366.7) scale(0.95)" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M -10 -5 Q -5 9 0 0 Q 5 -8 10 5"/><line x1="-10" y1="8" x2="10" y2="8"/></g>
+      <g transform="translate(956.6,505.1) scale(0.95)" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="-8" y="-8" width="16" height="16" rx="2"/><line x1="-8" y1="-2.5" x2="8" y2="-2.5"/><line x1="-8" y1="2.8" x2="8" y2="2.8"/><line x1="-2.5" y1="-8" x2="-2.5" y2="8"/><line x1="2.8" y1="-8" x2="2.8" y2="8"/></g>
+      <g transform="translate(956.6,654.9) scale(0.95)" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="-4" cy="0" r="6.2"/><circle cx="4" cy="0" r="6.2"/></g>
+      <g transform="translate(899.3,793.3) scale(0.95)" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="-6" y1="-5" x2="6" y2="-2"/><line x1="-6" y1="-5" x2="-1" y2="7"/><line x1="6" y1="-2" x2="-1" y2="7"/><circle cx="-6" cy="-5" r="2.4" fill="#fff"/><circle cx="6" cy="-2" r="2.4" fill="#fff"/><circle cx="-1" cy="7" r="2.4" fill="#fff"/></g>
+      <g transform="translate(793.3,899.3) scale(0.95)" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="-8" y="-8" width="6" height="6" rx="1" fill="#fff" fill-opacity="0.85"/><rect x="2" y="-8" width="6" height="6" rx="1"/><rect x="-8" y="2" width="6" height="6" rx="1"/><rect x="2" y="2" width="6" height="6" rx="1" fill="#fff" fill-opacity="0.55"/></g>
+      <g transform="translate(654.9,956.6) scale(0.95)" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M -10 7 C -5 7 -3 -8 0 -8 C 3 -8 5 7 10 7"/><line x1="-10" y1="7" x2="10" y2="7"/></g>
+      <g transform="translate(505.1,956.6) scale(0.95)" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="0,-9 8,-4.5 8,4.5 0,9 -8,4.5 -8,-4.5"/><line x1="0" y1="-9" x2="0" y2="0"/><line x1="8" y1="-4.5" x2="0" y2="0"/><line x1="-8" y1="-4.5" x2="0" y2="0"/></g>
+      <g transform="translate(366.7,899.3) scale(0.95)" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M -10 6 Q -4 -9 0 1 T 10 -6"/><line x1="-10" y1="8" x2="10" y2="8"/></g>
+      <g transform="translate(260.7,793.3) scale(0.95)" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="-7" y1="-5" x2="7" y2="-5"/><line x1="-7" y1="-5" x2="0" y2="7"/><line x1="7" y1="-5" x2="0" y2="7"/><circle cx="-7" cy="-5" r="2.5" fill="#fff"/><circle cx="7" cy="-5" r="2.5" fill="#fff"/><circle cx="0" cy="7" r="2.5" fill="#fff"/></g>
+      <g transform="translate(203.4,654.9) scale(0.95)" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="-7" cy="-5" r="2" fill="#fff"/><circle cx="-7" cy="5" r="2" fill="#fff"/><circle cx="0" cy="0" r="2.2" fill="#fff"/><circle cx="7" cy="-5" r="2" fill="#fff"/><circle cx="7" cy="5" r="2" fill="#fff"/><line x1="-5" y1="-4" x2="-2" y2="-1"/><line x1="-5" y1="4" x2="-2" y2="1"/><line x1="2" y1="-1" x2="5" y2="-4"/><line x1="2" y1="1" x2="5" y2="4"/></g>
+      <g transform="translate(203.4,505.1) scale(0.95)" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M -9 5 Q -2 -7 5 1"/><polyline points="2,-3 6,2 1,4"/><circle cx="-7" cy="5" r="2" fill="#fff"/></g>
+      <g transform="translate(260.7,366.7) scale(0.95)" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="0,-9 8,0 0,9 -8,0"/><circle cx="0" cy="0" r="2.2" fill="#fff"/></g>
+      <g transform="translate(366.7,260.7) scale(0.95)" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="0,-8.5 7.5,-2.5 5,7 -5,7 -7.5,-2.5"/><polygon points="0,-4 4.5,0 2.5,4 -3,3 -4,-2" fill="#fff" fill-opacity="0.4"/></g>
+      <g transform="translate(505.1,203.4) scale(0.95)" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="0,-8 9,-3.5 0,1 -9,-3.5"/><polyline points="-9,1.5 0,6 9,1.5"/><polyline points="-9,5.5 0,10 9,5.5"/></g>
+    </g>
+
+    <!-- Outer Sector Labels -->
+    <g id="outer-labels" filter="url(#softText)">
+      <g class="sector-label" data-edit="badge" transform="translate(671.3,121.0) rotate(0.0)"><text text-anchor="middle" dominant-baseline="central" fill="#FFFFFF" font-weight="700" letter-spacing="0.02em"><tspan x="0" dy="-0.60em" font-size="24">基准数据库</tspan><tspan x="0" dy="1.24em" font-size="24">第一性采样</tspan></text></g>
+      <g class="sector-label" data-edit="badge" transform="translate(840.0,190.9) rotate(11.8)"><text text-anchor="middle" dominant-baseline="central" fill="#FFFFFF" font-weight="700" letter-spacing="0.02em"><tspan x="0" dy="-0.60em" font-size="24">自适应</tspan><tspan x="0" dy="1.24em" font-size="24">主动采样</tspan></text></g>
+      <g class="sector-label" data-edit="badge" transform="translate(969.1,320.0) rotate(0.0)"><text text-anchor="middle" dominant-baseline="central" fill="#FFFFFF" font-weight="700" letter-spacing="0.02em"><tspan x="0" dy="-0.60em" font-size="24">元动力学</tspan><tspan x="0" dy="1.24em" font-size="24">增强采样</tspan></text></g>
+      <g class="sector-label" data-edit="badge" transform="translate(1039.0,488.7) rotate(0.0)"><text text-anchor="middle" dominant-baseline="central" fill="#FFFFFF" font-weight="700" letter-spacing="0.02em"><tspan x="0" dy="-0.60em" font-size="24">库仑矩阵</tspan><tspan x="0" dy="1.24em" font-size="24">局域对称</tspan></text></g>
+      <g class="sector-label" data-edit="badge" transform="translate(1039.0,671.3) rotate(0.0)"><text text-anchor="middle" dominant-baseline="central" fill="#FFFFFF" font-weight="700" letter-spacing="0.02em"><tspan x="0" dy="-0.60em" font-size="21.5">SOAP 描述</tspan><tspan x="0" dy="1.24em" font-size="24">多体张量</tspan></text></g>
+      <g class="sector-label" data-edit="badge" transform="translate(969.1,840.0) rotate(0.0)"><text text-anchor="middle" dominant-baseline="central" fill="#FFFFFF" font-weight="700" letter-spacing="0.02em"><tspan x="0" dy="-0.60em" font-size="24">图表示与</tspan><tspan x="0" dy="1.24em" font-size="21.5">ACE 展开</tspan></text></g>
+      <g class="sector-label" data-edit="badge" transform="translate(840.0,969.1) rotate(-15.2)"><text text-anchor="middle" dominant-baseline="central" fill="#FFFFFF" font-weight="700" letter-spacing="0.02em"><tspan x="0" dy="-0.60em" font-size="20">Transformer</tspan><tspan x="0" dy="1.24em" font-size="24">注意力网络</tspan></text></g>
+      <g class="sector-label" data-edit="badge" transform="translate(671.3,1039.0) rotate(0.0)"><text text-anchor="middle" dominant-baseline="central" fill="#FFFFFF" font-weight="700" letter-spacing="0.02em"><tspan x="0" dy="-0.60em" font-size="24">高斯近似</tspan><tspan x="0" dy="1.24em" font-size="24">核回归势</tspan></text></g>
+      <g class="sector-label" data-edit="badge" transform="translate(488.7,1039.0) rotate(0.0)"><text text-anchor="middle" dominant-baseline="central" fill="#FFFFFF" font-weight="700" letter-spacing="0.02em"><tspan x="0" dy="-0.60em" font-size="24">等变图</tspan><tspan x="0" dy="1.24em" font-size="24">神经网络</tspan></text></g>
+      <g class="sector-label" data-edit="badge" transform="translate(320.0,969.1) rotate(15.2)"><text text-anchor="middle" dominant-baseline="central" fill="#FFFFFF" font-weight="700" letter-spacing="0.02em"><tspan x="0" dy="-0.60em" font-size="24">多项式</tspan><tspan x="0" dy="1.24em" font-size="24">基底拟合</tspan></text></g>
+      <g class="sector-label" data-edit="badge" transform="translate(190.9,840.0) rotate(0.0)"><text text-anchor="middle" dominant-baseline="central" fill="#FFFFFF" font-weight="700" letter-spacing="0.02em"><tspan x="0" dy="-0.60em" font-size="24">图神经</tspan><tspan x="0" dy="1.24em" font-size="24">网络模型</tspan></text></g>
+      <g class="sector-label" data-edit="badge" transform="translate(121.0,671.3) rotate(0.0)"><text text-anchor="middle" dominant-baseline="central" fill="#FFFFFF" font-weight="700" letter-spacing="0.02em"><tspan x="0" dy="-0.60em" font-size="24">深度神经</tspan><tspan x="0" dy="1.24em" font-size="24">网络架构</tspan></text></g>
+      <g class="sector-label" data-edit="badge" transform="translate(121.0,488.7) rotate(0.0)"><text text-anchor="middle" dominant-baseline="central" fill="#FFFFFF" font-weight="700" letter-spacing="0.02em"><tspan x="0" dy="-0.60em" font-size="24">加速分子</tspan><tspan x="0" dy="1.24em" font-size="24">动力学模拟</tspan></text></g>
+      <g class="sector-label" data-edit="badge" transform="translate(190.9,320.0) rotate(0.0)"><text text-anchor="middle" dominant-baseline="central" fill="#FFFFFF" font-weight="700" letter-spacing="0.02em"><tspan x="0" dy="-0.60em" font-size="24">全局结构</tspan><tspan x="0" dy="1.24em" font-size="24">搜索优化</tspan></text></g>
+      <g class="sector-label" data-edit="badge" transform="translate(320.0,190.9) rotate(-11.8)"><text text-anchor="middle" dominant-baseline="central" fill="#FFFFFF" font-weight="700" letter-spacing="0.02em"><tspan x="0" dy="-0.60em" font-size="24">多维物性</tspan><tspan x="0" dy="1.24em" font-size="24">快速预测</tspan></text></g>
+      <g class="sector-label" data-edit="badge" transform="translate(488.7,121.0) rotate(0.0)"><text text-anchor="middle" dominant-baseline="central" fill="#FFFFFF" font-weight="700" letter-spacing="0.02em"><tspan x="0" dy="-0.60em" font-size="24">预训练</tspan><tspan x="0" dy="1.24em" font-size="24">基础模型</tspan></text></g>
+    </g>
+
+    <!-- Middle Cobalt/Ocean Blue Ring (4 groups) -->
+    <g id="middle-ring" data-edit="card">
+      <path d="M 580.00 231.00 A 349.00 349.00 0 0 1 902.43 446.44 L 786.95 494.28 A 224.00 224.00 0 0 0 580.00 356.00 Z" fill="var(--c4, #1182DA)" stroke="none"/>
+      <path d="M 902.43 446.44 A 349.00 349.00 0 0 1 826.78 826.78 L 738.39 738.39 A 224.00 224.00 0 0 0 786.95 494.28 Z" fill="var(--c5, #0D609E)" stroke="none"/>
+      <path d="M 902.43 446.44 A 349.00 349.00 0 0 1 826.78 826.78 L 738.39 738.39 A 224.00 224.00 0 0 0 786.95 494.28 Z" fill="#000000" fill-opacity="0.06" stroke="none"/>
+      <path d="M 826.78 826.78 A 349.00 349.00 0 0 1 231.00 580.00 L 356.00 580.00 A 224.00 224.00 0 0 0 738.39 738.39 Z" fill="var(--c4, #1182DA)" stroke="none"/>
+      <path d="M 231.00 580.00 A 349.00 349.00 0 0 1 580.00 231.00 L 580.00 356.00 A 224.00 224.00 0 0 0 356.00 580.00 Z" fill="var(--c5, #0D609E)" stroke="none"/>
+      <path d="M 231.00 580.00 A 349.00 349.00 0 0 1 580.00 231.00 L 580.00 356.00 A 224.00 224.00 0 0 0 356.00 580.00 Z" fill="#000000" fill-opacity="0.14" stroke="none"/>
+      <circle cx="580" cy="580" r="349.0" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1.2"/>
+    </g>
+
+    <!-- Middle Ring Dashed Inner Arrow Loop -->
+    <g id="middle-loop" fill="none">
+      <path d="M 580.00 337.00 A 243.00 243.00 0 1 1 444.12 378.54" stroke="rgba(227, 234, 242, 0.74)" stroke-width="2.2" stroke-dasharray="8 8" stroke-linecap="round"/>
+      <polygon points="455.93,370.58 433.82,375.35 443.22,389.28" fill="rgba(227, 234, 242, 0.88)"/>
+    </g>
+
+    <!-- Middle Ring Curved Titles -->
+    <g id="middle-labels">
+      <text class="mid-label" data-edit="badge" fill="#FFFFFF" font-size="39" font-weight="700" letter-spacing="0.16em"><textPath href="#midArc0" startOffset="50%" text-anchor="middle">数据采集</textPath></text>
+      <text class="mid-label" data-edit="badge" fill="#FFFFFF" font-size="39" font-weight="700" letter-spacing="0.16em"><textPath href="#midArc1" startOffset="50%" text-anchor="middle">特征描述符</textPath></text>
+      <text class="mid-label" data-edit="badge" fill="#FFFFFF" font-size="39" font-weight="700" letter-spacing="0.16em"><textPath href="#midArc2" startOffset="50%" text-anchor="middle">学习模型</textPath></text>
+      <text class="mid-label" data-edit="badge" fill="#FFFFFF" font-size="39" font-weight="700" letter-spacing="0.16em"><textPath href="#midArc3" startOffset="50%" text-anchor="middle">应用场景</textPath></text>
+    </g>
+
+    <!-- Inner Deep Navy Core Hub -->
+    <g id="inner-core" data-edit="card">
+      <circle cx="580" cy="580" r="224.0" fill="var(--c6, #043B68)"/>
+      <circle cx="580" cy="580" r="224.0" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="1.2"/>
+      <path d="M 659.35 417.32 A 181.00 181.00 0 1 1 468.57 437.37" fill="none" stroke="rgba(227, 224, 218, 0.72)" stroke-width="2.2" stroke-dasharray="7 7" stroke-linecap="round"/>
+      <polygon points="479.05,429.18 458.77,435.07 468.43,447.43" fill="rgba(227, 224, 218, 0.90)"/>
+    </g>
+
+    <!-- Outer Rim Hairline -->
+    <circle cx="580" cy="580" r="568.0" fill="none" stroke="var(--c1, #BA6403)" stroke-opacity="0.24" stroke-width="1.5"/>
+  </svg>
+
+  <!-- Centered Core Title -->
+  <div class="center-title" data-edit="badge">
+    数据驱动<br>势函数模型<br>分层架构
+  </div>
+</div>
+</body>
+</html>

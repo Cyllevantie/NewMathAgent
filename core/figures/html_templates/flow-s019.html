@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>原位 XPS 与质谱联用反应腔体三维示意图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #141726;
+    --c1: #6D70B3;
+    --c1-tint: #A9ABCF;
+    --c2: #353895;
+    --c2-tint: #5255A4;
+    --c3: #CDCFE1;
+    --c4: #2A2662;
+    --c5: #E6CC63;
+    --c6: #878486;
+    --gas-a: #F4A340;
+    --gas-a-light: #FFD996;
+    --gas-a-dark: #D97A18;
+    --gas-b: #82DBFB;
+    --gas-b-light: #E2F8FF;
+    --gas-b-dark: #4FAED9;
+    --peak-1: #5B97F2;
+    --peak-2: #C055A2;
+    --peak-3: #DC4452;
+    --peak-4: #59B349;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--canvas-bg, #FFFFFF);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Arial", sans-serif;
+    overflow: hidden;
+  }
+  .fig {
+    position: relative;
+    width: 1160px;
+    height: 1330px;
+    overflow: hidden;
+    background: var(--canvas-bg, #FFFFFF);
+  }
+  .fig svg {
+    display: block;
+    width: 1160px;
+    height: 1330px;
+  }
+  .panel-label {
+    font-size: 40px;
+    font-weight: 700;
+    fill: var(--ink-primary, #141726);
+    font-family: "Arial", "Microsoft YaHei", sans-serif;
+  }
+  .panel-title {
+    font-size: 30px;
+    font-weight: 500;
+    fill: #FFFFFF;
+    letter-spacing: 0.5px;
+  }
+  .chamber-label {
+    font-size: 30px;
+    font-weight: 400;
+    fill: #FFFFFF;
+    letter-spacing: 0.4px;
+  }
+  .electron-txt {
+    font-size: 27px;
+    font-weight: 500;
+    fill: #FFFFFF;
+    font-family: "Arial", "Microsoft YaHei", sans-serif;
+  }
+  .plot-txt {
+    font-size: 22px;
+    fill: #181A22;
+    font-family: "Arial", "Microsoft YaHei", sans-serif;
+  }
+  .plot-label-zh {
+    font-size: 20px;
+    fill: #181A22;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <svg viewBox="0 0 1160 1330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="原位 XPS 与质谱联用反应腔体三维示意图">
+    <defs>
+      <!-- Panel background gradients -->
+      <linearGradient id="bgTopGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--c2, #353895)" />
+        <stop offset="55%" stop-color="var(--c2-tint, #5255A4)" />
+        <stop offset="100%" stop-color="var(--c1, #6D70B3)" />
+      </linearGradient>
+      <linearGradient id="bgBottomGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--c2, #353895)" />
+        <stop offset="68%" stop-color="var(--c2-tint, #5255A4)" />
+        <stop offset="100%" stop-color="var(--c1, #6D70B3)" />
+      </linearGradient>
+
+      <!-- Quadrupole metallic rod gradient -->
+      <linearGradient id="rodGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#D4D5D8" />
+        <stop offset="28%" stop-color="#F0F1F4" />
+        <stop offset="58%" stop-color="var(--c6, #878486)" />
+        <stop offset="100%" stop-color="#5E5D61" />
+      </linearGradient>
+      <linearGradient id="rodBackGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#B0B1B5" />
+        <stop offset="45%" stop-color="var(--c6, #878486)" />
+        <stop offset="100%" stop-color="#4C4B4F" />
+      </linearGradient>
+
+      <!-- X-ray nozzle barrel -->
+      <linearGradient id="nozzleMetal" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#5D606D" />
+        <stop offset="35%" stop-color="#7B7E8C" />
+        <stop offset="75%" stop-color="#3C3E4A" />
+        <stop offset="100%" stop-color="#272933" />
+      </linearGradient>
+      <linearGradient id="nozzleTip" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#202026" />
+        <stop offset="35%" stop-color="#0C0C10" />
+        <stop offset="100%" stop-color="#050508" />
+      </linearGradient>
+
+      <!-- X-ray glowing yellow beam -->
+      <linearGradient id="xrayBeamCore" x1="0" y1="0.3" x2="1" y2="0.65">
+        <stop offset="0%" stop-color="#FFF96B" stop-opacity="1" />
+        <stop offset="55%" stop-color="var(--c5, #E6CC63)" stop-opacity="0.92" />
+        <stop offset="88%" stop-color="#F7E663" stop-opacity="0.45" />
+        <stop offset="100%" stop-color="#F7E663" stop-opacity="0.05" />
+      </linearGradient>
+      <linearGradient id="xrayBeamGlow" x1="0" y1="0.3" x2="1" y2="0.65">
+        <stop offset="0%" stop-color="#FFF870" stop-opacity="0.55" />
+        <stop offset="50%" stop-color="var(--c5, #E6CC63)" stop-opacity="0.32" />
+        <stop offset="100%" stop-color="#F7E663" stop-opacity="0" />
+      </linearGradient>
+
+      <!-- Ion trajectory golden gradient -->
+      <linearGradient id="ionGrad" x1="0.5" y1="1" x2="0" y2="0">
+        <stop offset="0%" stop-color="var(--c5, #E6CC63)" stop-opacity="0.68" />
+        <stop offset="55%" stop-color="#F6E064" stop-opacity="0.88" />
+        <stop offset="100%" stop-color="#FFF266" stop-opacity="0.98" />
+      </linearGradient>
+
+      <!-- Electron trajectory light lavender gradient -->
+      <linearGradient id="elecGrad" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0%" stop-color="var(--c3, #CDCFE1)" stop-opacity="0.72" />
+        <stop offset="80%" stop-color="#D8D9E8" stop-opacity="0.85" />
+        <stop offset="100%" stop-color="#E5E6F0" stop-opacity="0.96" />
+      </linearGradient>
+
+      <!-- Conical quartz glass gradients -->
+      <linearGradient id="coneOuterBody" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#E7E8F5" stop-opacity="0.46" />
+        <stop offset="16%" stop-color="var(--c3, #CDCFE1)" stop-opacity="0.22" />
+        <stop offset="50%" stop-color="var(--c3, #CDCFE1)" stop-opacity="0.16" />
+        <stop offset="84%" stop-color="var(--c3, #CDCFE1)" stop-opacity="0.22" />
+        <stop offset="100%" stop-color="#E7E8F5" stop-opacity="0.46" />
+      </linearGradient>
+      <linearGradient id="coneOuterVert" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--c1-tint, #A9ABCF)" stop-opacity="0.06" />
+        <stop offset="48%" stop-color="var(--c3, #CDCFE1)" stop-opacity="0.24" />
+        <stop offset="82%" stop-color="#E7E9F7" stop-opacity="0.48" />
+        <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.54" />
+      </linearGradient>
+      <linearGradient id="coneBottomFace" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--c1-tint, #A9ABCF)" stop-opacity="0.34" />
+        <stop offset="100%" stop-color="#E4E6F2" stop-opacity="0.55" />
+      </linearGradient>
+      <linearGradient id="coneInnerGlow" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.06" />
+        <stop offset="100%" stop-color="var(--c3, #CDCFE1)" stop-opacity="0.28" />
+      </linearGradient>
+
+      <!-- 3D Molecule sphere gradients -->
+      <radialGradient id="sphereOrange" cx="35%" cy="32%" r="68%">
+        <stop offset="0%" stop-color="#FFF0C8" />
+        <stop offset="38%" stop-color="var(--gas-a-light, #FFD996)" />
+        <stop offset="76%" stop-color="var(--gas-a, #F4A340)" />
+        <stop offset="100%" stop-color="var(--gas-a-dark, #D97A18)" />
+      </radialGradient>
+      <radialGradient id="sphereCyan" cx="34%" cy="30%" r="68%">
+        <stop offset="0%" stop-color="#FFFFFF" />
+        <stop offset="35%" stop-color="var(--gas-b-light, #E2F8FF)" />
+        <stop offset="74%" stop-color="var(--gas-b, #82DBFB)" />
+        <stop offset="100%" stop-color="var(--gas-b-dark, #4FAED9)" />
+      </radialGradient>
+
+      <!-- Gas inlet arrow gradients -->
+      <linearGradient id="inletOrangeOut" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#F7B359" />
+        <stop offset="100%" stop-color="#E88B28" />
+      </linearGradient>
+      <linearGradient id="inletCyanOut" x1="1" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#9BE8FF" />
+        <stop offset="100%" stop-color="#5AC6EE" />
+      </linearGradient>
+
+      <!-- Electron badge subtle radial -->
+      <radialGradient id="eBadgeGrad" cx="40%" cy="35%" r="70%">
+        <stop offset="0%" stop-color="var(--c2-tint, #5255A4)" stop-opacity="0.85" />
+        <stop offset="48%" stop-color="var(--c4, #2A2662)" />
+        <stop offset="100%" stop-color="#1E1B4A" />
+      </radialGradient>
+
+      <!-- Sample stage gradients + surface crystal speckle pattern -->
+      <linearGradient id="sampleTopGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#1B1954" />
+        <stop offset="55%" stop-color="var(--c4, #2A2662)" />
+        <stop offset="100%" stop-color="#18164B" />
+      </linearGradient>
+      <linearGradient id="sampleFrontGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--c4, #2A2662)" />
+        <stop offset="100%" stop-color="#211F58" />
+      </linearGradient>
+      <pattern id="sampleSpeckle" width="28" height="20" patternUnits="userSpaceOnUse">
+        <circle cx="4" cy="5" r="0.9" fill="#9FA5DE" fill-opacity="0.32" />
+        <circle cx="15" cy="3" r="0.7" fill="#CFD3F4" fill-opacity="0.28" />
+        <circle cx="24" cy="8" r="1.0" fill="#8C92CC" fill-opacity="0.35" />
+        <circle cx="9" cy="14" r="0.8" fill="#B8BEEA" fill-opacity="0.26" />
+        <circle cx="20" cy="17" r="0.9" fill="#8288C8" fill-opacity="0.30" />
+        <circle cx="2" cy="18" r="0.6" fill="#DCE0FA" fill-opacity="0.24" />
+        <circle cx="13" cy="10" r="0.6" fill="#6F76BD" fill-opacity="0.35" />
+      </pattern>
+
+      <!-- Hemispherical analyzer dark body -->
+      <linearGradient id="analyzerGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#373B66" />
+        <stop offset="55%" stop-color="var(--c4, #2A2662)" />
+        <stop offset="100%" stop-color="#262850" />
+      </linearGradient>
+
+      <!-- Arrow markers -->
+      <marker id="arrowElec" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M 1 1.5 L 9 5 L 1 8.5 L 3 5 Z" fill="#DFE0ED" />
+      </marker>
+      <marker id="arrowIon" viewBox="0 0 12 12" refX="8" refY="6" markerWidth="8.5" markerHeight="8.5" orient="auto">
+        <path d="M 0 2 L 11 6 L 0 10 L 3 6 Z" fill="#FFF057" />
+      </marker>
+      <marker id="arrowAnalyzer" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto">
+        <path d="M 1 1.5 L 9 5 L 1 8.5 L 3 5 Z" fill="#C9CCE0" />
+      </marker>
+      <marker id="arrowOrange" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6.8" markerHeight="6.8" orient="auto">
+        <path d="M 0 1.3 L 9.5 5 L 0 8.7 L 2.5 5 Z" fill="#F29E38" />
+      </marker>
+      <marker id="arrowCyan" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6.8" markerHeight="6.8" orient="auto">
+        <path d="M 0 1.3 L 9.5 5 L 0 8.7 L 2.5 5 Z" fill="#7CDDFC" />
+      </marker>
+
+      <!-- Soft glow filter for X-ray beam -->
+      <filter id="softGlow" x="-25%" y="-40%" width="150%" height="180%">
+        <feGaussianBlur stdDeviation="5" result="blur" />
+        <feMerge>
+          <feMergeNode in="blur" />
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>
+      </filter>
+    </defs>
+
+    <!-- Outer figure label -->
+    <text x="58" y="68" class="panel-label" data-edit="badge">a</text>
+
+    <!-- ===== THREE PANEL BACKGROUNDS ===== -->
+    <!-- Top-Left: Mass Spectroscopy -->
+    <g data-edit="card">
+      <rect x="57" y="88" width="390" height="335" fill="url(#bgTopGrad)" />
+      <text x="72" y="127" class="panel-title">质谱分析</text>
+    </g>
+
+    <!-- Top-Right: XPS -->
+    <g data-edit="card">
+      <rect x="454" y="88" width="649" height="335" fill="url(#bgTopGrad)" />
+      <text x="470" y="127" class="panel-title">XPS 能谱</text>
+    </g>
+
+    <!-- Bottom: Main In-Situ Reaction Chamber -->
+    <g data-edit="card">
+      <rect x="57" y="430" width="1046" height="846" fill="url(#bgBottomGrad)" />
+    </g>
+
+    <!-- ===== TOP-LEFT: QUADRUPOLE + PRODUCT MOLECULE ===== -->
+    <g data-edit="illustration">
+      <!-- Back upper rod (partially occluded) -->
+      <g transform="translate(106, 178) rotate(8.5)">
+        <rect x="0" y="-8" width="212" height="16" rx="4" fill="url(#rodBackGrad)" />
+        <ellipse cx="212" cy="0" rx="3.8" ry="8" fill="#464549" />
+      </g>
+      <!-- Yellow sinusoidal path behind front rods -->
+      <path d="M 88 212 C 102 186, 118 225, 134 214 C 150 202, 162 232, 180 226 C 198 219, 212 198, 228 218 C 242 235, 250 250, 266 232 C 282 214, 294 244, 304 265"
+            fill="none" stroke="var(--c5, #E6CC63)" stroke-width="3.2" stroke-linecap="round" opacity="0.96" />
+      <!-- Upper-front rod -->
+      <g transform="translate(96, 198) rotate(8.5)">
+        <rect x="0" y="-8.5" width="214" height="17" rx="4" fill="url(#rodGrad)" />
+        <ellipse cx="214" cy="0" rx="4" ry="8.5" fill="#5A595F" />
+        <ellipse cx="0" cy="0" rx="3.2" ry="8.5" fill="#A9AAAE" />
+      </g>
+      <!-- Lower-back rod -->
+      <g transform="translate(76, 222) rotate(8.5)">
+        <rect x="0" y="-8.5" width="214" height="17" rx="4" fill="url(#rodBackGrad)" />
+        <ellipse cx="214" cy="0" rx="4" ry="8.5" fill="#4E4D52" />
+        <ellipse cx="0" cy="0" rx="3.2" ry="8.5" fill="#9A9BA0" />
+      </g>
+      <!-- Yellow sinusoidal highlight weaving over front rods -->
+      <path d="M 134 214 C 142 208, 148 210, 155 218 M 204 218 C 212 208, 220 208, 226 216 M 278 228 C 288 228, 296 244, 304 264"
+            fill="none" stroke="#FFF166" stroke-width="3.0" stroke-linecap="round" />
+      <!-- Lower-front rod -->
+      <g transform="translate(72, 240) rotate(8.5)">
+        <rect x="0" y="-9" width="214" height="18" rx="4" fill="url(#rodGrad)" />
+        <ellipse cx="214" cy="0" rx="4.2" ry="9" fill="#5D5C63" />
+        <ellipse cx="0" cy="0" rx="3.5" ry="9" fill="#BCBDC2" />
+      </g>
+
+      <!-- Product molecule bubble (NH3-like triatomic product) -->
+      <circle cx="386" cy="252" r="56" fill="var(--c3, #CDCFE1)" fill-opacity="0.22" />
+      <circle cx="395" cy="226" r="11.5" fill="url(#sphereOrange)" />
+      <circle cx="384" cy="249" r="20.5" fill="url(#sphereCyan)" />
+      <circle cx="367" cy="269" r="11.5" fill="url(#sphereOrange)" />
+      <circle cx="401" cy="272" r="11.5" fill="url(#sphereOrange)" />
+    </g>
+
+    <!-- ===== TOP-RIGHT: HEMISPHERICAL ANALYZER + XPS SPECTRUM ===== -->
+    <g data-edit="illustration">
+      <!-- Hemispherical analyzer thick arch -->
+      <path d="M 514 264 A 128 118 0 0 1 770 264 L 711 264 A 69 62 0 0 0 573 264 Z"
+            fill="url(#analyzerGrad)" />
+      <!-- Subtle soft sheen inside analyzer -->
+      <path d="M 526 258 A 116 106 0 0 1 758 258"
+            fill="none" stroke="var(--c1-tint, #A9ABCF)" stroke-width="1.2" opacity="0.22" />
+      <!-- 3 concentric curved electron arrow trajectories -->
+      <path d="M 527 254 A 113 102 0 0 1 632 162"
+            fill="none" stroke="#CFD2E6" stroke-width="2.2" marker-end="url(#arrowAnalyzer)" opacity="0.92" />
+      <path d="M 544 254 A 96 86 0 0 1 726 226"
+            fill="none" stroke="#CFD2E6" stroke-width="2.2" marker-end="url(#arrowAnalyzer)" opacity="0.92" />
+      <path d="M 560 254 A 80 71 0 0 1 744 253"
+            fill="none" stroke="#CFD2E6" stroke-width="2.2" marker-end="url(#arrowAnalyzer)" opacity="0.92" />
+
+      <!-- Analyzer e- badge -->
+      <circle cx="550" cy="297" r="24" fill="var(--c1-tint, #A9ABCF)" fill-opacity="0.28" />
+      <circle cx="550" cy="297" r="20.5" fill="url(#eBadgeGrad)" />
+      <text x="550" y="305" text-anchor="middle" class="electron-txt">e⁻</text>
+    </g>
+
+    <!-- XPS Spectrum Inset Plot -->
+    <g data-edit="formula">
+      <rect x="780" y="106" width="305" height="302" fill="#FFFFFF" />
+      <!-- Deconvolved Gaussian peaks -->
+      <path d="M826.1,326.0 L826.1,324.6 L828.8,324.0 L831.5,323.1 L834.2,322.1 L836.9,320.7 L839.6,318.9 L842.3,316.7 L845.0,314.0 L847.7,310.7 L850.4,306.9 L853.1,302.4 L855.8,297.4 L858.5,291.8 L861.2,285.8 L863.9,279.4 L866.6,272.9 L869.3,266.4 L872.0,260.2 L874.7,254.5 L877.4,249.4 L880.1,245.3 L882.9,242.3 L885.6,240.5 L888.3,240.0 L891.0,240.9 L893.7,243.1 L896.4,246.4 L899.1,250.9 L901.8,256.1 L904.5,262.0 L907.2,268.4 L909.9,274.9 L912.6,281.4 L915.3,287.6 L918.0,293.5 L920.7,298.9 L923.4,303.8 L926.1,308.1 L928.8,311.8 L931.5,314.8 L934.2,317.4 L936.9,319.5 L939.6,321.1 L942.3,322.4 L945.0,323.4 L947.7,324.2 L950.4,324.7 L950.4,326.0 Z"
+            fill="var(--peak-1, #5B97F2)" fill-opacity="0.72" />
+      <path d="M882.9,326.0 L882.9,324.8 L885.6,323.7 L888.3,321.8 L891.0,318.8 L893.7,314.2 L896.4,307.4 L899.1,298.0 L901.8,285.7 L904.5,270.5 L907.2,253.1 L909.9,234.4 L912.6,216.1 L915.3,199.8 L918.0,187.6 L920.7,181.0 L923.4,180.7 L926.1,186.9 L928.8,198.7 L931.5,214.7 L934.2,232.9 L936.9,251.6 L939.6,269.2 L942.3,284.6 L945.0,297.1 L947.7,306.7 L950.4,313.7 L953.1,318.5 L955.8,321.7 L958.5,323.6 L961.2,324.7 L961.2,326.0 Z"
+            fill="var(--peak-2, #C055A2)" fill-opacity="0.72" />
+      <path d="M923.4,326.0 L923.4,324.0 L926.1,322.5 L928.8,320.0 L931.5,316.5 L934.2,312.1 L936.9,306.9 L939.6,301.7 L942.3,297.1 L945.0,294.0 L947.7,293.0 L950.4,294.3 L953.1,297.6 L955.8,302.3 L958.5,307.6 L961.2,312.7 L963.9,317.0 L966.6,320.3 L969.3,322.7 L972.0,324.2 L972.0,326.0 Z"
+            fill="var(--peak-3, #DC4452)" fill-opacity="0.76" />
+      <path d="M950.4,326.0 L950.4,324.8 L953.1,323.5 L955.8,321.2 L958.5,317.8 L961.2,312.9 L963.9,306.9 L966.6,300.5 L969.3,294.8 L972.0,291.0 L974.7,290.1 L977.4,292.2 L980.1,296.8 L982.8,302.9 L985.5,309.3 L988.2,314.9 L990.9,319.2 L993.6,322.2 L996.3,324.1 L996.3,326.0 Z"
+            fill="var(--peak-4, #59B349)" fill-opacity="0.78" />
+      <!-- Envelope + noisy raw data line -->
+      <path d="M818.0,315.6 L820.7,315.4 L823.4,315.1 L826.1,314.7 L828.8,314.1 L831.5,313.3 L834.2,312.2 L836.9,310.8 L839.6,309.1 L842.3,306.9 L845.0,304.2 L847.7,301.0 L850.4,297.1 L853.1,292.7 L855.8,287.7 L858.5,282.2 L861.2,276.2 L863.9,269.9 L866.6,263.5 L869.3,257.0 L872.0,250.8 L874.7,245.1 L877.4,240.0 L880.1,235.6 L882.9,232.1 L885.6,229.3 L888.3,227.2 L891.0,225.2 L893.7,222.8 L896.4,219.6 L899.1,214.8 L901.8,207.9 L904.5,198.9 L907.2,188.0 L909.9,176.0 L912.6,164.3 L915.3,154.5 L918.0,148.2 L920.7,146.7 L923.4,150.6 L926.1,159.7 L928.8,173.1 L931.5,188.9 L934.2,205.6 L936.9,221.6 L939.6,235.8 L942.3,248.1 L945.0,258.7 L947.7,268.0 L950.4,276.4 L953.1,283.8 L955.8,289.9 L958.5,294.1 L961.2,295.8 L963.9,295.0 L966.6,292.6 L969.3,289.6 L972.0,287.6 L974.7,287.7 L977.4,290.5 L980.1,295.5 L982.8,301.8 L985.5,308.3 L988.2,314.1 L990.9,318.5 L993.6,321.6 L996.3,323.5 L999.0,324.6 L1001.7,325.1 L1004.4,325.4 L1007.1,325.6 L1009.9,325.6 L1012.6,325.7 L1015.3,325.7 L1018.0,325.8 L1020.7,325.8 L1023.4,325.8 L1026.1,325.8 L1028.8,325.8 L1031.5,325.9 L1034.2,325.9 L1036.9,325.9 L1039.6,325.9 L1042.3,325.9 L1045.0,325.9 L1047.7,325.9 L1050.4,325.9 L1053.1,325.9 L1055.8,326.0 L1058.5,326.0 L1061.2,326.0 L1063.9,326.0 L1066.6,326.0 L1069.3,326.0 L1072.0,326.0"
+            fill="none" stroke="#1F2430" stroke-width="1.35" stroke-dasharray="3,2" opacity="0.55" />
+      <path d="M818.0,315.6 L820.7,314.3 L823.4,316.1 L826.1,317.9 L828.8,315.7 L831.5,316.8 L834.2,312.0 L836.9,306.0 L839.6,310.9 L842.3,309.1 L845.0,302.4 L847.7,299.7 L850.4,296.8 L853.1,296.1 L855.8,287.8 L858.5,279.7 L861.2,281.1 L863.9,271.6 L866.6,270.3 L869.3,261.7 L872.0,257.5 L874.7,245.9 L877.4,244.5 L880.1,234.7 L882.9,231.5 L885.6,230.0 L888.3,236.2 L891.0,227.1 L893.7,223.0 L896.4,219.2 L899.1,220.3 L901.8,209.6 L904.5,202.4 L907.2,190.9 L909.9,172.2 L912.6,167.2 L915.3,154.6 L918.0,148.0 L920.7,148.8 L923.4,151.0 L926.1,159.3 L928.8,172.8 L931.5,193.4 L934.2,205.3 L936.9,216.7 L939.6,241.4 L942.3,245.0 L945.0,258.2 L947.7,270.3 L950.4,269.2 L953.1,281.1 L955.8,294.3 L958.5,293.8 L961.2,293.7 L963.9,295.7 L966.6,290.1 L969.3,289.8 L972.0,285.2 L974.7,282.5 L977.4,292.9 L980.1,294.7 L982.8,303.5 L985.5,307.9 L988.2,318.3 L990.9,320.6 L993.6,322.3 L996.3,320.3 L999.0,320.4 L1001.7,324.0 L1004.4,324.0 L1007.1,323.2 L1009.9,324.0 L1012.6,324.0 L1015.3,324.0 L1018.0,321.2 L1020.7,323.3 L1023.4,324.0 L1026.1,324.0 L1028.8,324.0 L1031.5,320.4 L1034.2,324.0 L1036.9,324.0 L1039.6,324.0 L1042.3,324.0 L1045.0,324.0 L1047.7,324.0 L1050.4,324.0 L1053.1,324.0 L1055.8,321.8 L1058.5,323.6 L1061.2,324.0 L1063.9,323.6 L1066.6,324.0 L1069.3,322.2 L1072.0,324.0"
+            fill="none" stroke="#111318" stroke-width="2.0" stroke-linejoin="round" />
+      <!-- L-axes -->
+      <polyline points="818,128 818,326 1072,326" fill="none" stroke="#111318" stroke-width="2.2" />
+      <!-- Ticks -->
+      <line x1="843.4" y1="326" x2="843.4" y2="332" stroke="#111318" stroke-width="1.8" />
+      <line x1="919.6" y1="326" x2="919.6" y2="332" stroke="#111318" stroke-width="1.8" />
+      <line x1="995.8" y1="326" x2="995.8" y2="332" stroke="#111318" stroke-width="1.8" />
+      <!-- Tick labels -->
+      <text x="843.4" y="355" text-anchor="middle" class="plot-txt">402</text>
+      <text x="919.6" y="355" text-anchor="middle" class="plot-txt">399</text>
+      <text x="995.8" y="355" text-anchor="middle" class="plot-txt">396</text>
+      <!-- Temperature badge & axis titles -->
+      <text x="1062" y="156" text-anchor="end" class="plot-txt" font-weight="500">423 K</text>
+      <text x="945" y="388" text-anchor="middle" class="plot-label-zh">结合能 (eV)</text>
+      <text x="802" y="228" text-anchor="middle" class="plot-label-zh" transform="rotate(-90 802 228)">强度 (a.u.)</text>
+    </g>
+
+    <!-- ===== BOTTOM CHAMBER: REACTANT GAS BUBBLES ===== -->
+    <g data-edit="illustration">
+      <!-- Top-left orange reactant bubble -->
+      <circle cx="148" cy="532" r="70" fill="var(--c3, #CDCFE1)" fill-opacity="0.20" />
+      <circle cx="132" cy="521" r="22" fill="url(#sphereOrange)" />
+      <circle cx="163" cy="542" r="22" fill="url(#sphereOrange)" />
+
+      <!-- Top-right cyan reactant bubble -->
+      <circle cx="1014" cy="532" r="70" fill="var(--c3, #CDCFE1)" fill-opacity="0.20" />
+      <circle cx="1001" cy="517" r="23" fill="url(#sphereCyan)" />
+      <circle cx="1030" cy="546" r="23" fill="url(#sphereCyan)" />
+    </g>
+
+    <!-- ===== BACK LAYER OF CONICAL GLASS CHAMBER & BACK ARROWS ===== -->
+    <g data-edit="illustration">
+      <!-- Upper inlet arrows (outside cone) -->
+      <line x1="158" y1="601" x2="210" y2="677" stroke="url(#inletOrangeOut)" stroke-width="5.2" stroke-linecap="round" />
+      <line x1="1003" y1="601" x2="950" y2="677" stroke="url(#inletCyanOut)" stroke-width="5.2" stroke-linecap="round" />
+
+      <!-- Inner back cone slant lines (dashed behind glass) -->
+      <line x1="266" y1="699" x2="438" y2="958" stroke="#E8EAF6" stroke-width="2.6" stroke-dasharray="4.5,5.5" opacity="0.62" />
+      <line x1="894" y1="699" x2="722" y2="958" stroke="#E8EAF6" stroke-width="2.6" stroke-dasharray="4.5,5.5" opacity="0.62" />
+
+      <!-- Gas arrows passing inside cone (softened behind frosted glass) -->
+      <line x1="210" y1="677" x2="443" y2="1018" stroke="#F6B96D" stroke-width="4.4" opacity="0.58" />
+      <polygon points="448,1025 431,1013 443,1005" fill="#F6B96D" opacity="0.65" />
+      <line x1="950" y1="677" x2="718" y2="1018" stroke="#9EE6FC" stroke-width="4.4" opacity="0.58" />
+      <polygon points="713,1025 718,1005 730,1013" fill="#9EE6FC" opacity="0.65" />
+
+      <!-- Bottom face of outer cone & perforated apertures -->
+      <ellipse cx="580" cy="975" rx="165" ry="30" fill="url(#coneBottomFace)" />
+      <!-- Back dashed rim of bottom ellipse -->
+      <path d="M 415 975 A 165 30 0 0 1 745 975" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-dasharray="4.5,5" opacity="0.72" />
+      <!-- Perforated aperture row along lower inner plate -->
+      <g fill="var(--c4, #2A2662)" fill-opacity="0.34">
+        <ellipse cx="480" cy="968" rx="6.5" ry="4.5" />
+        <ellipse cx="513" cy="973" rx="6.5" ry="4.5" />
+        <ellipse cx="546" cy="976" rx="6.5" ry="4.5" />
+        <ellipse cx="580" cy="977" rx="6.5" ry="4.5" />
+        <ellipse cx="614" cy="976" rx="6.5" ry="4.5" />
+        <ellipse cx="647" cy="973" rx="6.5" ry="4.5" />
+        <ellipse cx="680" cy="968" rx="6.5" ry="4.5" />
+      </g>
+
+      <!-- Inner cone upper translucent body -->
+      <path d="M 266 699 L 438 958 A 142 25 0 0 0 722 958 L 894 699 A 314 55 0 0 1 266 699 Z"
+            fill="url(#coneInnerGlow)" />
+      <!-- Inner cone dashed bottom rim -->
+      <path d="M 438 958 A 142 25 0 0 0 722 958" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-dasharray="4.5,5" opacity="0.78" />
+      <path d="M 438 958 A 142 25 0 0 1 722 958" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-dasharray="3.5,5.5" opacity="0.55" />
+      <!-- Inner cone top ellipse rim -->
+      <ellipse cx="580" cy="699" rx="314" ry="55" fill="none" stroke="#FFFFFF" stroke-width="2.6" opacity="0.90" />
+
+      <!-- Outer wide cone frosted glass wall -->
+      <path d="M 122 657 L 415 975 A 165 30 0 0 0 745 975 L 1038 657 A 458 76 0 0 1 122 657 Z"
+            fill="url(#coneOuterVert)" />
+      <path d="M 122 657 L 415 975 A 165 30 0 0 0 745 975 L 1038 657 A 458 76 0 0 1 122 657 Z"
+            fill="url(#coneOuterBody)" />
+
+      <!-- Outer cone solid front/side edges -->
+      <path d="M 122 657 L 415 975 A 165 30 0 0 0 745 975 L 1038 657"
+            fill="none" stroke="#FFFFFF" stroke-width="3.6" stroke-linejoin="round" opacity="0.96" />
+      <!-- Outer cone top rim ellipse -->
+      <ellipse cx="580" cy="657" rx="458" ry="76" fill="none" stroke="#FFFFFF" stroke-width="4.4" opacity="0.96" />
+      <!-- Glass flange double highlight segments at top center -->
+      <path d="M 442 584 A 458 76 0 0 1 718 584" fill="none" stroke="#FFFFFF" stroke-width="7.0" stroke-linecap="round" opacity="0.78" />
+      <path d="M 442 646 A 314 55 0 0 1 718 646" fill="none" stroke="#FFFFFF" stroke-width="6.0" stroke-linecap="round" opacity="0.58" />
+
+      <!-- Lower inlet arrows (emerging below cone to sample surface) -->
+      <line x1="448" y1="1025" x2="508" y2="1114" stroke="#F4A340" stroke-width="4.6" marker-end="url(#arrowOrange)" />
+      <line x1="713" y1="1025" x2="651" y2="1114" stroke="#7ADDFC" stroke-width="4.6" marker-end="url(#arrowCyan)" />
+    </g>
+
+    <!-- ===== SAMPLE STAGE & ADSORBED MOLECULES ===== -->
+    <g data-edit="illustration">
+      <!-- Top perspective trapezoid face -->
+      <polygon points="424,1104 736,1104 762,1179 398,1179" fill="url(#sampleTopGrad)" />
+      <polygon points="424,1104 736,1104 762,1179 398,1179" fill="url(#sampleSpeckle)" />
+      <!-- Front vertical face -->
+      <rect x="398" y="1179" width="364" height="36" fill="url(#sampleFrontGrad)" />
+      <line x1="398" y1="1179" x2="762" y2="1179" stroke="#36387D" stroke-width="1.4" opacity="0.7" />
+    </g>
+
+    <!-- ===== X-RAY SOURCE & BEAM ===== -->
+    <g data-edit="illustration">
+      <!-- Metallic barrel entering from left edge -->
+      <polygon points="57,1084 128,1093 126,1112 57,1103" fill="url(#nozzleMetal)" />
+      <!-- Black nozzle head -->
+      <polygon points="124,1082 197,1092 194,1124 121,1114" fill="url(#nozzleTip)" />
+      <!-- Outer soft yellow beam glow -->
+      <polygon points="195,1099 606,1132 602,1152 193,1122" fill="url(#xrayBeamGlow)" filter="url(#softGlow)" />
+      <!-- Crisp bright yellow X-ray beam core -->
+      <polygon points="195,1103 602,1136 599,1148 193,1118" fill="url(#xrayBeamCore)" />
+    </g>
+
+    <!-- Tiny adsorbed reactant/product molecules on sample surface -->
+    <g data-edit="illustration">
+      <!-- Left cluster (orange reactant atoms) -->
+      <circle cx="523" cy="1132" r="7.5" fill="url(#sphereOrange)" />
+      <circle cx="534" cy="1136" r="7.8" fill="url(#sphereOrange)" />
+      <!-- Center cluster (product molecule) -->
+      <circle cx="578" cy="1126" r="5.5" fill="url(#sphereOrange)" />
+      <circle cx="571" cy="1133" r="8.2" fill="url(#sphereCyan)" />
+      <circle cx="564" cy="1139" r="5.2" fill="url(#sphereOrange)" />
+      <circle cx="579" cy="1140" r="5.2" fill="url(#sphereOrange)" />
+      <!-- Right cluster (cyan reactant atoms) -->
+      <circle cx="614" cy="1131" r="8.2" fill="url(#sphereCyan)" />
+      <circle cx="624" cy="1140" r="8.2" fill="url(#sphereCyan)" />
+    </g>
+
+    <!-- ===== CONTINUOUS VERTICAL ELECTRON & CURVED ION TRAJECTORIES ===== -->
+    <g data-edit="illustration">
+      <!-- 6 Straight vertical electron trajectories rising into XPS panel -->
+      <g fill="none" stroke="url(#elecGrad)" stroke-width="2.1" opacity="0.90">
+        <line x1="504" y1="1144" x2="504" y2="352" marker-end="url(#arrowElec)" />
+        <line x1="533" y1="1144" x2="533" y2="352" marker-end="url(#arrowElec)" />
+        <line x1="562" y1="1144" x2="562" y2="352" marker-end="url(#arrowElec)" />
+        <line x1="591" y1="1144" x2="591" y2="352" marker-end="url(#arrowElec)" />
+        <line x1="620" y1="1144" x2="620" y2="352" marker-end="url(#arrowElec)" />
+        <line x1="649" y1="1144" x2="649" y2="352" marker-end="url(#arrowElec)" />
+      </g>
+
+      <!-- 6 Curved golden-yellow ion trajectories sweeping into Mass Spectroscopy panel -->
+      <g fill="none" stroke="url(#ionGrad)" stroke-width="2.0" stroke-linecap="round">
+        <path d="M 489 1144 L 489 804 C 489 580, 442 422, 342 331" marker-end="url(#arrowIon)" />
+        <path d="M 516 1144 L 516 804 C 516 572, 460 416, 342 331" />
+        <path d="M 544 1144 L 544 804 C 544 564, 478 410, 342 331" />
+        <path d="M 571 1144 L 571 804 C 571 556, 496 404, 342 331" />
+        <path d="M 598 1144 L 598 804 C 598 548, 514 398, 342 331" />
+        <path d="M 624 1144 L 624 804 C 624 540, 532 392, 342 331" />
+      </g>
+    </g>
+
+    <!-- ===== CHAMBER e- BADGE & LABELS ===== -->
+    <g data-edit="badge">
+      <circle cx="576" cy="1055" r="24" fill="var(--c1-tint, #A9ABCF)" fill-opacity="0.28" />
+      <circle cx="576" cy="1055" r="20.5" fill="url(#eBadgeGrad)" />
+      <text x="576" y="1063" text-anchor="middle" class="electron-txt">e⁻</text>
+    </g>
+
+    <g data-edit="badge">
+      <text x="844" y="1028" class="chamber-label">进气口</text>
+      <text x="824" y="1142" class="chamber-label">样品基底</text>
+      <text x="239" y="1182" class="chamber-label">X 射线</text>
+    </g>
+  </svg>
+</div>
+</body>
+</html>

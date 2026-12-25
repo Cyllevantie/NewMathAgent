@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1160, initial-scale=1.0">
+<title>表面电极离子阱阵列与拉曼能级跃迁机理</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #111827;
+    --c1: #F5D50A;
+    --c1-tint: #C9AC06;
+    --c2: #9B8306;
+    --c3: #D42A2A;
+    --c4: #9E887C;
+    --c4-fl: #7A675D;
+    --c4-fr: #615047;
+    --c5: #A29FA1;
+    --c6: #E0E0E2;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: var(--canvas-bg, #FFFFFF);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .fig {
+    position: relative;
+    width: 1160px;
+    height: 974px;
+    overflow: hidden;
+    background: var(--canvas-bg, #FFFFFF);
+  }
+  .fig svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .panel-tag {
+    position: absolute;
+    font-size: 36px;
+    font-weight: 900;
+    font-family: "Arial Black", Arial, sans-serif;
+    line-height: 1.4;
+    height: 52px;
+    color: #000000;
+  }
+  .legend-row {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 24px;
+    font-weight: 500;
+    color: var(--ink-primary, #111827);
+    white-space: nowrap;
+  }
+  .swatch {
+    width: 38px;
+    height: 38px;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .level-label {
+    position: absolute;
+    font-size: 23px;
+    font-weight: 500;
+    color: var(--ink-primary, #111827);
+    white-space: nowrap;
+    line-height: 1.2;
+  }
+  .level-label i {
+    font-family: "Times New Roman", Georgia, serif;
+    font-style: italic;
+  }
+  .trans-label {
+    position: absolute;
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--ink-primary, #111827);
+    white-space: nowrap;
+    transform-origin: left center;
+    transform: rotate(-90deg);
+    line-height: 1.2;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <svg viewBox="0 0 1255 1053" xmlns="http://www.w3.org/2000/svg" aria-label="表面电极离子阱阵列与拉曼能级跃迁机理">
+    <defs>
+      <radialGradient id="ionGrad" cx="35%" cy="32%" r="68%">
+        <stop offset="0%" stop-color="#F26C6C"/>
+        <stop offset="38%" stop-color="var(--c3, #CE2323)"/>
+        <stop offset="100%" stop-color="#8A1111"/>
+      </radialGradient>
+      <marker id="arrBlk" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="4.8" markerHeight="4.8" orient="auto-start-reverse">
+        <path d="M 0 1.4 L 9.5 5 L 0 8.6 L 2.2 5 z" fill="#111827"/>
+      </marker>
+      <marker id="arrBlkSm" viewBox="0 0 10 10" refX="7.6" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto-start-reverse">
+        <path d="M 0 1.6 L 9.5 5 L 0 8.4 L 2.4 5 z" fill="#111827"/>
+      </marker>
+      <marker id="arrBronze" viewBox="0 0 10 10" refX="7.6" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto-start-reverse">
+        <path d="M 0 1.5 L 9.5 5 L 0 8.5 L 2.3 5 z" fill="#6D4404"/>
+      </marker>
+      <marker id="arrMag" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto">
+        <path d="M 0 1.3 L 9.5 5 L 0 8.7 L 2.2 5 z" fill="#941B80"/>
+      </marker>
+      <marker id="arrPurp" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto">
+        <path d="M 0 1.3 L 9.5 5 L 0 8.7 L 2.2 5 z" fill="#662482"/>
+      </marker>
+      <marker id="arrBlue" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto">
+        <path d="M 0 1.3 L 9.5 5 L 0 8.7 L 2.2 5 z" fill="#1D70B7"/>
+      </marker>
+      <marker id="arrNavy" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto">
+        <path d="M 0 1.3 L 9.5 5 L 0 8.7 L 2.2 5 z" fill="#2D2E82"/>
+      </marker>
+    </defs>
+
+    <!-- ===================== PANEL a: Isometric 3D Ion Trap ===================== -->
+    <g data-edit="illustration" data-label="ion_trap_chip"><polygon points="61.0,371.0 422.0,579.0 422.0,523.0 61.0,315.0" fill="#99979A"/><polygon points="422.0,579.0 783.0,370.0 783.0,314.0 422.0,523.0" fill="#858285"/><polygon points="61.0,315.0 422.0,106.0 783.0,314.0 422.0,523.0" fill="var(--c5, #9D9A9C)"/><polygon points="61.0,314.6 422.0,105.6 783.0,313.6 422.0,522.6" fill="#908C8F" opacity="0.55"/><polygon points="350.0,147.7 462.3,212.4 462.3,202.4 350.0,137.7" fill="var(--c1-tint, #C9AC06)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="462.3,212.4 534.3,170.7 534.3,160.7 462.3,202.4" fill="var(--c2, #9B8306)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="350.0,137.7 422.0,96.0 534.3,160.7 462.3,202.4" fill="var(--c1, #F5D50A)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="469.1,216.3 506.3,237.8 506.3,227.8 469.1,206.3" fill="var(--c1-tint, #C9AC06)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="506.3,237.8 578.3,196.1 578.3,186.1 506.3,227.8" fill="var(--c2, #9B8306)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="469.1,206.3 541.1,164.6 578.3,186.1 506.3,227.8" fill="var(--c1, #F5D50A)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="512.8,241.5 550.3,263.1 550.3,253.1 512.8,231.5" fill="var(--c1-tint, #C9AC06)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="550.3,263.1 622.4,221.4 622.4,211.4 550.3,253.1" fill="var(--c2, #9B8306)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="512.8,231.5 584.8,189.8 622.4,211.4 550.3,253.1" fill="var(--c1, #F5D50A)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="556.5,266.7 594.4,288.5 594.4,278.5 556.5,256.7" fill="var(--c1-tint, #C9AC06)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="594.4,288.5 666.4,246.8 666.4,236.8 594.4,278.5" fill="var(--c2, #9B8306)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="556.5,256.7 628.5,215.0 666.4,236.8 594.4,278.5" fill="var(--c1, #F5D50A)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="601.6,292.7 711.0,355.7 711.0,345.7 601.6,282.7" fill="var(--c1-tint, #C9AC06)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="711.0,355.7 783.0,314.0 783.0,304.0 711.0,345.7" fill="var(--c2, #9B8306)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="601.6,282.7 673.6,241.0 783.0,304.0 711.0,345.7" fill="var(--c1, #F5D50A)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="309.2,171.3 670.2,379.3 670.2,369.3 309.2,161.3" fill="var(--c4-fl, #746258)" stroke="rgba(72, 58, 50, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="670.2,379.3 703.4,360.1 703.4,350.1 670.2,369.3" fill="var(--c4-fr, #5E4E45)" stroke="rgba(72, 58, 50, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="309.2,161.3 342.4,142.1 703.4,350.1 670.2,369.3" fill="var(--c4, #968176)" stroke="rgba(72, 58, 50, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="278.9,188.8 639.9,396.8 639.9,386.8 278.9,178.8" fill="var(--c1-tint, #C9AC06)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="639.9,396.8 662.7,383.7 662.7,373.7 639.9,386.8" fill="var(--c2, #9B8306)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="278.9,178.8 301.7,165.7 662.7,373.7 639.9,386.8" fill="var(--c1, #F5D50A)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="255.2,202.5 616.2,410.5 616.2,400.5 255.2,192.5" fill="var(--c1-tint, #C9AC06)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="616.2,410.5 633.3,400.7 633.3,390.7 616.2,400.5" fill="var(--c2, #9B8306)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="255.2,192.5 272.3,182.7 633.3,390.7 616.2,400.5" fill="var(--c1, #F5D50A)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="235.3,214.1 596.3,422.1 596.3,412.1 235.3,204.1" fill="var(--c1-tint, #C9AC06)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="596.3,422.1 609.6,414.4 609.6,404.4 596.3,412.1" fill="var(--c2, #9B8306)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="235.3,204.1 248.6,196.4 609.6,404.4 596.3,412.1" fill="var(--c1, #F5D50A)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="210.7,228.3 571.7,436.3 571.7,426.3 210.7,218.3" fill="var(--c1-tint, #C9AC06)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="571.7,436.3 589.7,425.9 589.7,415.9 571.7,426.3" fill="var(--c2, #9B8306)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="210.7,218.3 228.7,207.9 589.7,415.9 571.7,426.3" fill="var(--c1, #F5D50A)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="181.3,245.3 542.3,453.3 542.3,443.3 181.3,235.3" fill="var(--c1-tint, #C9AC06)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="542.3,453.3 565.1,440.2 565.1,430.2 542.3,443.3" fill="var(--c2, #9B8306)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="181.3,235.3 204.1,222.2 565.1,430.2 542.3,443.3" fill="var(--c1, #F5D50A)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="140.6,268.9 501.6,476.9 501.6,466.9 140.6,258.9" fill="var(--c4-fl, #746258)" stroke="rgba(72, 58, 50, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="501.6,476.9 535.7,457.2 535.7,447.2 501.6,466.9" fill="var(--c4-fr, #5E4E45)" stroke="rgba(72, 58, 50, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="140.6,258.9 174.7,239.2 535.7,447.2 501.6,466.9" fill="var(--c4, #968176)" stroke="rgba(72, 58, 50, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="61.0,315.0 173.3,379.7 173.3,369.7 61.0,305.0" fill="var(--c1-tint, #C9AC06)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="173.3,379.7 246.2,337.4 246.2,327.4 173.3,369.7" fill="var(--c2, #9B8306)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="61.0,305.0 134.0,262.8 246.2,327.4 173.3,369.7" fill="var(--c1, #F5D50A)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="180.1,383.6 217.3,405.1 217.3,395.1 180.1,373.6" fill="var(--c1-tint, #C9AC06)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="217.3,405.1 290.3,362.8 290.3,352.8 217.3,395.1" fill="var(--c2, #9B8306)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="180.1,373.6 253.1,331.4 290.3,352.8 217.3,395.1" fill="var(--c1, #F5D50A)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="223.8,408.8 261.4,430.4 261.4,420.4 223.8,398.8" fill="var(--c1-tint, #C9AC06)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="261.4,430.4 334.3,388.2 334.3,378.2 261.4,420.4" fill="var(--c2, #9B8306)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="223.8,398.8 296.8,356.6 334.3,378.2 261.4,420.4" fill="var(--c1, #F5D50A)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="267.5,434.0 305.4,455.8 305.4,445.8 267.5,424.0" fill="var(--c1-tint, #C9AC06)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="305.4,455.8 378.4,413.6 378.4,403.6 305.4,445.8" fill="var(--c2, #9B8306)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="267.5,424.0 340.5,381.7 378.4,403.6 305.4,445.8" fill="var(--c1, #F5D50A)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="312.6,460.0 422.0,523.0 422.0,513.0 312.6,450.0" fill="var(--c1-tint, #C9AC06)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="422.0,523.0 495.0,480.8 495.0,470.8 422.0,513.0" fill="var(--c2, #9B8306)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polygon points="312.6,450.0 385.6,407.7 495.0,470.8 422.0,513.0" fill="var(--c1, #F5D50A)" stroke="rgba(110, 92, 6, 0.45)" stroke-width="0.45" stroke-linejoin="round"/><polyline points="61.0,371.0 422.0,579.0 783.0,370.0" fill="none" stroke="#6E6B6E" stroke-width="0.6" opacity="0.55"/></g>
+
+    <!-- Height double arrow h (ion -> chip surface) -->
+    <line x1="403.5" y1="209.5" x2="403.5" y2="310.0"
+          stroke="#111827" stroke-width="2.1" marker-start="url(#arrBlkSm)" marker-end="url(#arrBlkSm)"/>
+
+    <!-- 3D Coordinate Axes at ion center -->
+    <g data-edit="illustration" data-label="panel_a_axes" stroke="#111827" stroke-width="2.4" fill="none">
+      <line x1="403.5" y1="191.5" x2="403.5" y2="69.5" marker-end="url(#arrBlk)"/>
+      <line x1="403.5" y1="191.5" x2="505.6" y2="132.4" marker-end="url(#arrBlk)"/>
+      <line x1="403.5" y1="191.5" x2="510.9" y2="253.4" marker-end="url(#arrBlk)"/>
+    </g>
+
+    <!-- Red trapped ion sphere -->
+    <circle cx="403.5" cy="191.5" r="16.5" fill="url(#ionGrad)" stroke="#7F1D1D" stroke-width="0.6"/>
+
+    <!-- Scale bar 100 μm -->
+    <g data-edit="badge" data-label="scale_bar" stroke="#111827" stroke-width="2.1">
+      <line x1="182.0" y1="196.0" x2="230.5" y2="167.9"/>
+      <line x1="174.6" y1="191.8" x2="189.4" y2="200.2"/>
+      <line x1="223.1" y1="163.7" x2="237.8" y2="172.2"/>
+    </g>
+    <text x="195" y="156" fill="#111827" font-size="25" font-weight="500"
+          text-anchor="middle" transform="rotate(-30.1 195 156)">100 μm</text>
+
+    <!-- Magnetic field arrow & label -->
+    <line x1="615.0" y1="108.0" x2="764.0" y2="193.9"
+          stroke="#111827" stroke-width="3.0" marker-end="url(#arrBlk)"/>
+    <text x="712" y="128" fill="#111827" font-size="27" font-weight="500"
+          text-anchor="middle" transform="rotate(29.8 712 128)">磁场方向 B</text>
+
+    <!-- Axis italic labels in Panel a -->
+    <text x="402.5" y="55.5" fill="#111827" font-family="Times New Roman, Georgia, serif" font-style="italic" font-size="31" text-anchor="middle">y</text>
+    <text x="519.6203016867729" y="134.37772007607884" fill="#111827" font-family="Times New Roman, Georgia, serif" font-style="italic" font-size="31" text-anchor="start">x</text>
+    <text x="520.9416799181462" y="273.4054554653031" fill="#111827" font-family="Times New Roman, Georgia, serif" font-style="italic" font-size="31" text-anchor="start">z</text>
+    <text x="381.5" y="262.75" fill="#111827" font-family="Times New Roman, Georgia, serif" font-style="italic" font-size="30" text-anchor="middle">h</text>
+
+    <!-- ===================== PANEL c: Cross-Section & Micromotion ===================== -->
+    <g data-edit="illustration" data-label="trap_cross_section"><rect x="98" y="961" width="381" height="39" fill="var(--c6, #E0E0E2)"/><rect x="98" y="953" width="77" height="9" fill="var(--c1, #FFDD00)"/><rect x="182" y="953" width="36" height="9" fill="var(--c4, #A3897A)"/><rect x="225" y="953" width="24" height="9" fill="var(--c1, #FFDD00)"/><rect x="256" y="953" width="19" height="9" fill="var(--c1, #FFDD00)"/><rect x="282" y="953" width="14" height="9" fill="var(--c1, #FFDD00)"/><rect x="303" y="953" width="18" height="9" fill="var(--c1, #FFDD00)"/><rect x="328" y="953" width="24" height="9" fill="var(--c1, #FFDD00)"/><rect x="360" y="953" width="35" height="9" fill="var(--c4, #A3897A)"/><rect x="403" y="953" width="76" height="9" fill="var(--c1, #FFDD00)"/></g>
+
+    <!-- Height arrow h -->
+    <line x1="191" y1="755" x2="191" y2="949"
+          stroke="#111827" stroke-width="2.2" marker-start="url(#arrBlkSm)" marker-end="url(#arrBlkSm)"/>
+    <text x="166" y="857" fill="#111827" font-family="Times New Roman, Georgia, serif" font-style="italic" font-size="30" text-anchor="middle">h</text>
+
+    <!-- Coordinate axes in Panel c -->
+    <g stroke="#111827" stroke-width="2.4" fill="none">
+      <line x1="286" y1="752" x2="286" y2="626" marker-end="url(#arrBlk)"/>
+      <line x1="286" y1="752" x2="424" y2="752" marker-end="url(#arrBlk)"/>
+    </g>
+    <text x="286" y="608" fill="#111827" font-family="Times New Roman, Georgia, serif" font-style="italic" font-size="30" text-anchor="middle">y</text>
+    <text x="441" y="760" fill="#111827" font-family="Times New Roman, Georgia, serif" font-style="italic" font-size="30" text-anchor="start">x</text>
+
+    <!-- Dashed helical micromotion loop -->
+    <path d="M 264.9,736.6 L 265.4,736.4 L 265.7,736.1 L 266.0,735.8 L 266.3,735.5 L 266.5,735.0 L 266.6,734.6 L 266.6,734.1 L 266.5,733.6 L 266.4,733.0 L 266.2,732.5 L 265.9,732.0 L 265.5,731.4 L 265.0,730.9 L 264.5,730.4 L 263.8,729.9 L 263.1,729.5 L 262.3,729.1 L 261.4,728.8 L 260.5,728.6 L 259.5,728.4 L 258.5,728.3 L 257.4,728.3 L 256.3,728.3 L 255.1,728.5 L 253.9,728.7 L 252.7,729.1 L 251.6,729.5 L 250.4,730.1 L 249.2,730.7 L 248.1,731.5 L 247.0,732.3 L 245.9,733.2 L 244.9,734.3 L 243.9,735.4 L 243.0,736.6 L 242.2,737.8 L 241.5,739.1 L 240.9,740.5 L 240.3,742.0 L 239.9,743.4 L 239.5,744.9 L 239.3,746.5 L 239.2,748.0 L 239.1,749.6 L 239.2,751.1 L 239.4,752.7 L 239.7,754.2 L 240.1,755.7 L 240.6,757.1 L 241.2,758.5 L 241.9,759.8 L 242.7,761.1 L 243.5,762.2 L 244.5,763.3 L 245.4,764.4 L 246.5,765.3 L 247.6,766.1 L 248.7,766.8 L 249.8,767.4 L 251.0,767.9 L 252.1,768.3 L 253.3,768.6 L 254.4,768.8 L 255.6,768.9 L 256.7,768.9 L 257.7,768.8 L 258.7,768.6 L 259.6,768.3 L 260.5,768.0 L 261.3,767.6 L 262.0,767.1 L 262.6,766.5 L 263.1,766.0 L 263.6,765.3 L 263.9,764.7 L 264.1,764.0 L 264.3,763.4 L 264.3,762.7 L 264.2,762.1 L 264.1,761.5 L 263.8,760.9 L 263.4,760.4 L 263.0,759.9 L 262.5,759.5 L 261.9,759.1 L 261.2,758.8 L 260.5,758.7 L 259.7,758.6 L 258.9,758.6 L 258.1,758.7 L 257.2,758.9 L 256.4,759.2 L 255.5,759.6 L 254.6,760.2 L 253.8,760.8 L 253.0,761.5 L 252.2,762.4 L 251.5,763.3 L 250.9,764.3 L 250.3,765.4 L 249.8,766.6 L 249.3,767.9 L 249.0,769.2 L 248.8,770.6 L 248.7,772.1 L 248.7,773.5 L 248.8,775.0 L 249.0,776.6 L 249.3,778.1 L 249.8,779.6 L 250.3,781.1 L 251.0,782.6 L 251.8,784.0 L 252.7,785.4 L 253.8,786.7 L 254.9,788.0 L 256.1,789.1 L 257.4,790.2 L 258.7,791.2 L 260.2,792.1 L 261.7,792.9 L 263.2,793.6 L 264.8,794.2 L 266.4,794.7 L 268.1,795.0 L 269.7,795.2 L 271.3,795.3 L 273.0,795.3 L 274.6,795.2 L 276.1,794.9 L 277.7,794.6 L 279.1,794.1 L 280.5,793.5 L 281.8,792.9 L 283.1,792.2 L 284.2,791.3 L 285.3,790.5 L 286.2,789.5 L 287.1,788.5 L 287.8,787.5 L 288.5,786.5 L 289.0,785.4 L 289.4,784.4 L 289.7,783.3 L 289.9,782.3 L 290.0,781.3 L 290.0,780.3 L 289.8,779.4 L 289.6,778.5 L 289.3,777.7 L 288.9,777.0 L 288.5,776.3 L 288.0,775.8 L 287.4,775.3 L 286.8,775.0 L 286.2,774.7 L 285.5,774.5 L 284.8,774.5 L 284.2,774.5 L 283.5,774.7 L 282.9,775.0 L 282.3,775.3 L 281.7,775.8 L 281.2,776.4 L 280.7,777.0 L 280.3,777.8 L 280.0,778.6 L 279.8,779.4 L 279.6,780.4 L 279.6,781.4 L 279.7,782.4 L 279.8,783.4 L 280.1,784.5 L 280.5,785.6 L 281.0,786.7 L 281.6,787.7 L 282.3,788.8 L 283.2,789.8 L 284.1,790.7 L 285.1,791.6 L 286.2,792.5 L 287.5,793.3 L 288.8,794.0 L 290.1,794.6 L 291.6,795.1 L 293.0,795.5 L 294.6,795.8 L 296.2,796.0 L 297.8,796.0 L 299.4,796.0 L 301.0,795.9 L 302.6,795.6 L 304.2,795.2 L 305.8,794.7 L 307.3,794.1 L 308.8,793.4 L 310.3,792.5 L 311.6,791.6 L 312.9,790.6 L 314.2,789.5 L 315.3,788.3 L 316.3,787.1 L 317.3,785.8 L 318.1,784.5 L 318.8,783.1 L 319.5,781.7 L 320.0,780.3 L 320.4,778.8 L 320.6,777.4 L 320.8,776.0 L 320.9,774.6 L 320.8,773.2 L 320.7,771.9 L 320.5,770.6 L 320.1,769.4 L 319.7,768.2 L 319.2,767.2 L 318.7,766.2 L 318.1,765.3 L 317.4,764.4 L 316.7,763.7 L 316.0,763.1 L 315.2,762.6 L 314.5,762.1 L 313.7,761.8 L 312.9,761.6 L 312.2,761.4 L 311.5,761.4 L 310.8,761.5 L 310.1,761.6 L 309.6,761.8 L 309.0,762.1 L 308.6,762.4 L 308.2,762.9 L 307.9,763.3 L 307.7,763.8 L 307.5,764.4 L 307.5,765.0 L 307.5,765.5 L 307.7,766.1 L 307.9,766.7 L 308.3,767.3 L 308.7,767.9 L 309.2,768.4 L 309.8,768.9 L 310.5,769.3 L 311.2,769.7 L 312.0,770.0 L 312.9,770.3 L 313.8,770.4 L 314.8,770.5 L 315.9,770.5 L 316.9,770.4 L 318.0,770.2 L 319.1,770.0 L 320.2,769.6 L 321.3,769.1 L 322.4,768.5 L 323.5,767.9 L 324.5,767.1 L 325.5,766.3 L 326.5,765.3 L 327.4,764.3 L 328.2,763.2 L 329.0,762.1 L 329.7,760.8 L 330.3,759.6 L 330.8,758.2 L 331.2,756.8 L 331.6,755.4 L 331.8,754.0 L 331.9,752.6 L 332.0,751.1 L 331.9,749.6 L 331.8,748.2 L 331.5,746.8 L 331.2,745.4 L 330.7,744.0 L 330.2,742.7 L 329.6,741.4" fill="none" stroke="#111827" stroke-width="2.3" stroke-dasharray="6.5 4.2" stroke-linecap="round"/>
+
+    <!-- Red ion sphere in Panel c (attached cleanly to loop start!) -->
+    <circle cx="264.9" cy="736.6" r="10.2" fill="url(#ionGrad)" stroke="#7F1D1D" stroke-width="0.5"/>
+
+    <!-- ===================== PANEL d: Energy Level Diagram ===================== -->
+    <g data-edit="illustration" data-label="energy_levels">
+      <!-- Virtual dashed level -->
+      <line x1="842" y1="491.5" x2="1144" y2="491.5" stroke="#111827" stroke-width="2.5" stroke-dasharray="10 7"/>
+      <!-- 2p 2P3/2 Zeeman quartet -->
+      <line x1="842" y1="562.5" x2="1144" y2="562.5" stroke="#111827" stroke-width="2.4"/>
+      <line x1="842" y1="611.5" x2="1144" y2="611.5" stroke="#111827" stroke-width="2.4"/>
+      <line x1="842" y1="663.5" x2="1144" y2="663.5" stroke="#111827" stroke-width="2.4"/>
+      <line x1="842" y1="715.5" x2="1144" y2="715.5" stroke="#111827" stroke-width="2.4"/>
+      <!-- 2s 2S1/2 doublet -->
+      <line x1="842" y1="890.0" x2="1144" y2="890.0" stroke="#111827" stroke-width="2.4"/>
+      <line x1="842" y1="983.5" x2="1144" y2="983.5" stroke="#111827" stroke-width="2.4"/>
+    </g>
+
+    <!-- Detuning Δ_R double arrow -->
+    <line x1="846" y1="497.5" x2="846" y2="556.5"
+          stroke="#111827" stroke-width="2.2" marker-start="url(#arrBlkSm)" marker-end="url(#arrBlkSm)"/>
+
+    <!-- 313.13 nm optical transition double arrow -->
+    <line x1="766" y1="635.5" x2="766" y2="868.0"
+          stroke="#111827" stroke-width="2.4" marker-start="url(#arrBlkSm)" marker-end="url(#arrBlkSm)"/>
+    <text x="745" y="756" fill="#111827" font-size="25" font-weight="500"
+          text-anchor="middle" transform="rotate(-90 745 756)">313.13 nm</text>
+
+    <!-- Hyperfine splitting ω_0 double arrow (warm bronze) -->
+    <line x1="846" y1="897.0" x2="846" y2="976.5"
+          stroke="#6D4404" stroke-width="2.6" marker-start="url(#arrBronze)" marker-end="url(#arrBronze)"/>
+
+    <!-- 4 Colored Vertical Laser Transition Arrows -->
+    <g data-edit="illustration" data-label="transition_arrows" fill="none">
+      <line x1="883.0" y1="889.0" x2="883.0" y2="498.5" stroke="#941B80" stroke-width="3.6" marker-end="url(#arrMag)"/>
+      <line x1="949.5" y1="982.5" x2="949.5" y2="498.5" stroke="#662482" stroke-width="3.6" marker-end="url(#arrPurp)"/>
+      <line x1="1007.5" y1="982.5" x2="1007.5" y2="618.5" stroke="#1D70B7" stroke-width="3.6" marker-end="url(#arrBlue)"/>
+      <line x1="1068.5" y1="889.0" x2="1068.5" y2="569.5" stroke="#2D2E82" stroke-width="3.6" marker-end="url(#arrNavy)"/>
+    </g>
+
+    <!-- Right-side m_J labels & qubit ket states (pure SVG tspan subscripts!) -->
+    <g data-edit="formula" data-label="zeeman_labels" fill="#111827" font-size="24" font-weight="500">
+      <text x="1156" y="498.5"><tspan font-family="Times New Roman, Georgia, serif" font-style="italic" font-size="27">m</tspan><tspan dy="5" font-size="17">J</tspan></text>
+      <text x="1156" y="570.5">+3/2</text>
+      <text x="1156" y="619.5">+1/2</text>
+      <text x="1156" y="671.5">−1/2</text>
+      <text x="1156" y="723.5">−3/2</text>
+      <text x="1156" y="898.0">+1/2  |↑⟩</text>
+      <text x="1156" y="991.5">−1/2  |↓⟩</text>
+    </g>
+  </svg>
+
+  <!-- Crisp HTML Panel Tags & Labels -->
+  <div class="panel-tag" data-edit="badge" data-label="tag_a" style="left: 48px; top: 44px;">a</div>
+  <div class="panel-tag" data-edit="badge" data-label="tag_c" style="left: 48px; top: 530px;">c</div>
+  <div class="panel-tag" data-edit="badge" data-label="tag_d" style="left: 616px; top: 446px;">d</div>
+
+  <!-- Legend for Panel a electrodes -->
+  <div class="legend-row" data-edit="card" data-label="legend_rf" style="left: 785px; top: 296px;">
+    <span class="swatch" style="background: var(--c4, #9E887C);"></span>
+    <span>直流 + 射频</span>
+  </div>
+  <div class="legend-row" data-edit="card" data-label="legend_dc" style="left: 785px; top: 353px;">
+    <span class="swatch" style="background: var(--c1, #F5D50A);"></span>
+    <span>直流电极</span>
+  </div>
+
+  <!-- Panel d Formula Labels (pure HTML sup/sub!) -->
+  <div class="level-label" data-edit="formula" data-label="label_detuning" style="left: 734px; top: 472px;">
+    Δ<sub>R</sub>
+  </div>
+  <div class="level-label" data-edit="formula" data-label="label_2p" style="left: 604px; top: 562px;">
+    2<i>p</i> <sup>2</sup><i>P</i><sub>3/2</sub>
+  </div>
+  <div class="level-label" data-edit="formula" data-label="label_2s" style="left: 604px; top: 822px;">
+    2<i>s</i> <sup>2</sup><i>S</i><sub>1/2</sub>
+  </div>
+  <div class="level-label" data-edit="formula" data-label="label_omega0" style="left: 735px; top: 853px;">
+    <i>ω</i><sub>0</sub>
+  </div>
+
+  <!-- Rotated Transition Labels next to each colored shaft -->
+  <div class="trans-label" data-edit="badge" data-label="lbl_raman1" style="left: 794px; top: 792px;">拉曼 I</div>
+  <div class="trans-label" data-edit="badge" data-label="lbl_raman2" style="left: 855px; top: 792px;">拉曼 II</div>
+  <div class="trans-label" data-edit="badge" data-label="lbl_repump" style="left: 908px; top: 792px;">重泵浦</div>
+  <div class="trans-label" data-edit="badge" data-label="lbl_detect" style="left: 964px; top: 792px;">探测光</div>
+</div>
+</body>
+</html>

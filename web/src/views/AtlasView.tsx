@@ -38,6 +38,7 @@ export function AtlasContent() {
   const [dragOverMinId, setDragOverMinId] = useState<string | null>(null);
   const [showRefPool, setShowRefPool] = useState(false);
   const [uploadingRef, setUploadingRef] = useState(false);
+  const [sciOnly, setSciOnly] = useState(false);
 
   // Virtualization viewport state
   const [viewport, setViewport] = useState<{ gridW: number; viewH: number; gridTop: number }>({
@@ -133,27 +134,39 @@ export function AtlasContent() {
 
   const q = studio.atlasSearch.trim().toLowerCase();
 
+  const sciFlowCount = useMemo(
+    () => fs.flowcharts.filter((t) => (t.tags || []).includes("科研绘图")).length,
+    [fs.flowcharts],
+  );
+  const sciChartCount = useMemo(
+    () => fs.charts.filter((c) => (c.tags || []).includes("科研绘图")).length,
+    [fs.charts],
+  );
+  const activeSciCount = fs.atlasTab === "flowcharts" ? sciFlowCount : sciChartCount;
+
   const filteredFlowcharts = useMemo(() => {
     return fs.flowcharts.filter((t) => {
       if (fs.flowCat !== "全部" && t.category !== fs.flowCat) return false;
+      if (sciOnly && !(t.tags || []).includes("科研绘图")) return false;
       if (q) {
-        const hay = `${t.title} ${t.category} ${t.desc} ${(t.keywords || []).join(" ")}`.toLowerCase();
+        const hay = `${t.title} ${t.category} ${t.desc} ${(t.keywords || []).join(" ")} ${(t.tags || []).join(" ")} ${t.origin_journal || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [fs.flowcharts, fs.flowCat, q]);
+  }, [fs.flowcharts, fs.flowCat, sciOnly, q]);
 
   const filteredCharts = useMemo(() => {
     return fs.charts.filter((c) => {
       if (fs.chartFam !== "全部" && c.family !== fs.chartFam) return false;
+      if (sciOnly && !(c.tags || []).includes("科研绘图")) return false;
       if (q) {
-        const hay = `${c.name} ${c.index} ${c.family} ${c.desc} ${c.data_shape || ""}`.toLowerCase();
+        const hay = `${c.name} ${c.index} ${c.family} ${c.desc} ${c.data_shape || ""} ${(c.tags || []).join(" ")} ${c.origin_journal || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [fs.charts, fs.chartFam, q]);
+  }, [fs.charts, fs.chartFam, sciOnly, q]);
 
   // Reset scroll to top only when filter/tab/search changes (never on palette toggle or dock expand!)
   useEffect(() => {
@@ -163,7 +176,7 @@ export function AtlasContent() {
       setScrollTop(0);
       setIsScrolling(false);
     }
-  }, [fs.atlasTab, fs.flowCat, fs.chartFam, q, showRefPool]);
+  }, [fs.atlasTab, fs.flowCat, fs.chartFam, sciOnly, q, showRefPool]);
 
   const minimized = useMemo(
     () => fs.floatingPreviews.filter((w) => w.minimized),
@@ -279,6 +292,16 @@ export function AtlasContent() {
                         {c}
                       </button>
                     ))}
+                    {activeSciCount > 0 && (
+                      <button
+                        type="button"
+                        className={`cat-pill cat-pill-tag${sciOnly ? " active" : ""}`}
+                        title="仅筛选标有“科研绘图”标签的模板"
+                        onClick={() => setSciOnly((v) => !v)}
+                      >
+                        科研绘图 ({activeSciCount})
+                      </button>
+                    )}
                   </div>
                   <input
                     type="text"
@@ -504,6 +527,11 @@ export function AtlasContent() {
                       <div className="atlas-card-desc truncate" title={t.desc}>
                         {t.desc}
                       </div>
+                      {(t.tags || []).map((tag) => (
+                        <span key={tag} className="atlas-tag-chip">
+                          {tag}
+                        </span>
+                      ))}
                     </div>
                   </div>
                 );
@@ -586,6 +614,11 @@ export function AtlasContent() {
                       <div className="atlas-card-desc truncate" title={ch.desc}>
                         {ch.desc}
                       </div>
+                      {(ch.tags || []).map((tag) => (
+                        <span key={tag} className="atlas-tag-chip">
+                          {tag}
+                        </span>
+                      ))}
                       {ch.scope === "cmap" && <span className="scope-chip-inline scope-cmap">渐变色带</span>}
                       {ch.scope === "locked" && <span className="scope-chip-inline scope-locked">线稿固定</span>}
                     </div>

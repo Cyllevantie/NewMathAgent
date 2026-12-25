@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>人机协同装备迭代设计、闭环仿真优化与性能评估技术路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #181a1f;
+    --ink-muted: #4a515d;
+    --c1: #dce4f2;       /* 冷蓝灰：研发/实验室模块 */
+    --c1-tint: #edf1f8;
+    --c1-stroke: #1e2430;
+    --c2: #b9d5a1;       /* 鼠尾草绿：用户核心诉求条目 */
+    --c2-tint: #dce8d0;  /* 浅鼠尾草绿：评估总框架 */
+    --c3: #fde193;       /* 暖沙金：操作专家视角条目 */
+    --c3-tint: #c9a267;
+    --c4: #e5d2ee;       /* 淡薰衣草紫：领域专家/系统指标条目 */
+    --c4-tint: #f1e6f6;
+    --c5: #e6e7ea;       /* 中性浅灰：需求更新椭圆 */
+    --c6: #d95a38;       /* 赤陶橙红：力学矢量/目标球体强调色 */
+    --c6-blue: #23499e;  /* 深钴蓝：执行器/传感强调色 */
+    --c6-gold: #e9a825;  /* 暖金：脚踏/目标块强调色 */
+    --font-sans: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "SimHei", sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg, #ffffff);
+    font-family: var(--font-sans);
+    color: var(--ink-primary, #181a1f);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1160px;
+    height: 1454px;
+    overflow: hidden;
+    background: var(--canvas-bg, #ffffff);
+  }
+
+  /* 通用面板标签 */
+  .panel-letter {
+    position: absolute;
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--ink-primary, #181a1f);
+  }
+
+  .panel-title {
+    position: absolute;
+    font-size: 16.5px;
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--ink-primary, #181a1f);
+    letter-spacing: 0.2px;
+  }
+
+  .panel-subtitle {
+    position: absolute;
+    font-size: 14.5px;
+    font-weight: 400;
+    line-height: 1.3;
+    color: var(--ink-primary, #181a1f);
+  }
+
+  /* 面板 a */
+  .box-a-left {
+    position: absolute;
+    left: 60px;
+    top: 66px;
+    width: 348px;
+    height: 266px;
+    background: var(--c1, #dce4f2);
+    border: 2px solid var(--c1-stroke, #181a1f);
+    padding: 18px 18px 16px 18px;
+  }
+
+  .box-a-left h3 {
+    font-size: 16px;
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.38;
+    margin-bottom: 16px;
+    color: var(--ink-primary, #181a1f);
+  }
+
+  .box-a-left ul,
+  .box-a-right ul {
+    list-style: none;
+    padding: 0;
+  }
+
+  .box-a-left li,
+  .box-a-right li {
+    position: relative;
+    padding-left: 14px;
+    font-size: 13.8px;
+    line-height: 1.5;
+    margin-bottom: 8px;
+    color: var(--ink-primary, #181a1f);
+  }
+
+  .box-a-left li::before,
+  .box-a-right li::before {
+    content: "•";
+    position: absolute;
+    left: 2px;
+    top: 0;
+    font-weight: 700;
+  }
+
+  .proto-hero-title {
+    position: absolute;
+    left: 470px;
+    top: 64px;
+    width: 220px;
+    text-align: center;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--ink-primary, #181a1f);
+  }
+
+  .proto-hero-svg {
+    position: absolute;
+    left: 470px;
+    top: 86px;
+    width: 220px;
+    height: 220px;
+  }
+
+  .box-a-right {
+    position: absolute;
+    left: 752px;
+    top: 66px;
+    width: 348px;
+    height: 266px;
+    background: var(--c2-tint, #dce8d0);
+    border: 2px solid var(--c1-stroke, #181a1f);
+    padding: 16px 16px 14px 16px;
+  }
+
+  .box-a-right h3 {
+    font-size: 16px;
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.3;
+    margin-bottom: 10px;
+    color: var(--ink-primary, #181a1f);
+  }
+
+  .box-a-right li {
+    margin-bottom: 4.5px;
+    line-height: 1.42;
+    font-size: 13.5px;
+  }
+
+  .pillar-stack {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .pillar {
+    height: 32px;
+    line-height: 28px;
+    text-align: center;
+    font-size: 13.8px;
+    font-weight: 600;
+    border: 1.8px solid var(--ink-primary, #181a1f);
+    color: var(--ink-primary, #181a1f);
+  }
+
+  .pillar-green { background: var(--c2, #b9d5a1); }
+  .pillar-gold  { background: var(--c3, #fde193); }
+  .pillar-lilac { background: var(--c4, #e5d2ee); }
+
+  .oval-req {
+    position: absolute;
+    left: 484px;
+    top: 336px;
+    width: 196px;
+    height: 84px;
+    border-radius: 50%;
+    background: var(--c5, #e6e7ea);
+    border: 2px solid var(--ink-primary, #181a1f);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.38;
+    color: var(--ink-primary, #181a1f);
+  }
+
+  /* 面板 b 主虚线容器 */
+  .dashed-col {
+    position: absolute;
+    top: 478px;
+    height: 954px;
+    border: 2.2px dashed var(--ink-primary, #181a1f);
+    background: transparent;
+  }
+
+  .dashed-left {
+    left: 46px;
+    width: 332px;
+  }
+
+  .dashed-right {
+    left: 786px;
+    width: 356px;
+  }
+
+  .col-header {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    top: 12px;
+    text-align: center;
+    font-size: 15.8px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--ink-primary, #181a1f);
+  }
+
+  /* 左侧研发阶段卡片 */
+  .lab-card {
+    position: absolute;
+    left: 62px;
+    width: 300px;
+    background: var(--c1, #dce4f2);
+    border: 1.9px solid var(--ink-primary, #181a1f);
+    padding: 10px 13px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    color: var(--ink-primary, #181a1f);
+  }
+
+  .lab-card .card-head {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.36;
+  }
+
+  .lab-card .card-body {
+    font-size: 13.4px;
+    font-weight: 400;
+    line-height: 1.42;
+    margin-top: 2px;
+  }
+
+  .lab-card ul {
+    list-style: none;
+    margin-top: 4px;
+    padding: 0;
+  }
+
+  .lab-card li {
+    position: relative;
+    padding-left: 13px;
+    font-size: 13.1px;
+    line-height: 1.42;
+    margin-bottom: 3px;
+  }
+
+  .lab-card li::before {
+    content: "•";
+    position: absolute;
+    left: 2px;
+    top: 0;
+    font-weight: 700;
+  }
+
+  /* 中栏原型卡片 */
+  .proto-card {
+    position: absolute;
+    left: 454px;
+    width: 262px;
+    background: var(--canvas-bg, #ffffff);
+    border: 1.9px solid var(--ink-primary, #181a1f);
+    overflow: hidden;
+    color: var(--ink-primary, #181a1f);
+  }
+
+  .proto-card .proto-txt {
+    font-size: 13.6px;
+    font-weight: 500;
+    line-height: 1.38;
+    text-align: center;
+  }
+
+  .proto-card .proto-txt strong {
+    font-weight: 700;
+  }
+
+  /* 右侧评估条目卡片 */
+  .eval-card {
+    position: absolute;
+    left: 804px;
+    width: 320px;
+    border: 1.8px solid var(--ink-primary, #181a1f);
+    padding: 8px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    font-size: 13.2px;
+    line-height: 1.4;
+    color: var(--ink-primary, #181a1f);
+  }
+
+  .eval-card .eval-role {
+    font-weight: 700;
+  }
+
+  .eval-card ul {
+    list-style: none;
+    margin-top: 2px;
+    padding: 0;
+  }
+
+  .eval-card li {
+    position: relative;
+    padding-left: 13px;
+    font-size: 12.9px;
+    line-height: 1.38;
+    margin-top: 2px;
+  }
+
+  .eval-card li::before {
+    content: "•";
+    position: absolute;
+    left: 2px;
+    top: 0;
+    font-weight: 700;
+  }
+
+  .eval-green { background: var(--c2, #b9d5a1); }
+  .eval-gold  { background: var(--c3, #fde193); }
+  .eval-lilac { background: var(--c4, #e5d2ee); }
+
+  /* 左侧时间轴竖排文字（正立清晰阅读） */
+  .month-label {
+    position: absolute;
+    left: 2px;
+    width: 24px;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--ink-primary, #181a1f);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 连接箭头层 */
+  .connectors-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1160px;
+    height: 1454px;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="fig" role="img" aria-label="人机协同装备迭代设计、闭环仿真优化与性能评估技术路线图">
+
+  <!-- ==================== 顶部连线与面板 b 全部箭头的内联 SVG 层 ==================== -->
+  <svg class="connectors-layer" viewBox="0 0 1160 1454" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="var(--ink-primary, #181a1f)"/>
+      </marker>
+    </defs>
+
+    <!-- 面板 a 连线 -->
+    <!-- 左框 -> 工程样机 -->
+    <line x1="418" y1="196" x2="466" y2="196" stroke="var(--ink-primary, #181a1f)" stroke-width="2.2" marker-end="url(#arr)"/>
+    <!-- 工程样机 -> 右框 -->
+    <line x1="692" y1="196" x2="744" y2="196" stroke="var(--ink-primary, #181a1f)" stroke-width="2.2" marker-end="url(#arr)"/>
+    <!-- 右框底 -> 更新设计需求椭圆右（精确对准圆心 y=378） -->
+    <polyline points="926,332 926,378 688,378" fill="none" stroke="var(--ink-primary, #181a1f)" stroke-width="2.2" marker-end="url(#arr)"/>
+    <!-- 更新设计需求椭圆左 -> 左框底 -->
+    <polyline points="484,378 234,378 234,340" fill="none" stroke="var(--ink-primary, #181a1f)" stroke-width="2.2" marker-end="url(#arr)"/>
+
+    <!-- 面板 b 左侧时间轴垂直箭头（带干净白底双斜线断口） -->
+    <line x1="33" y1="484" x2="33" y2="1424" stroke="var(--ink-primary, #181a1f)" stroke-width="2.1" marker-end="url(#arr)"/>
+    <rect x="24" y="1240" width="18" height="12" fill="var(--canvas-bg, #ffffff)"/>
+    <line x1="25" y1="1246" x2="41" y2="1234" stroke="var(--ink-primary, #181a1f)" stroke-width="2"/>
+    <line x1="25" y1="1256" x2="41" y2="1244" stroke="var(--ink-primary, #181a1f)" stroke-width="2"/>
+
+    <!-- 面板 b: 左侧虚线框 -> 原型 1 -->
+    <line x1="378" y1="576" x2="446" y2="576" stroke="var(--ink-primary, #181a1f)" stroke-width="2.1" marker-end="url(#arr)"/>
+
+    <!-- Row 1 闭环：原型1 <-> 评估1（精确对齐评估卡中线） -->
+    <line x1="716" y1="567" x2="778" y2="567" stroke="var(--ink-primary, #181a1f)" stroke-width="2.1" marker-end="url(#arr)"/>
+    <line x1="786" y1="627" x2="724" y2="627" stroke="var(--ink-primary, #181a1f)" stroke-width="2.1" marker-end="url(#arr)"/>
+    <!-- 原型1 -> 原型2 -->
+    <polyline points="454,606 418,606 418,708 446,708" fill="none" stroke="var(--ink-primary, #181a1f)" stroke-width="2.1" marker-end="url(#arr)"/>
+
+    <!-- Row 2 闭环：原型2 <-> 评估2 -->
+    <line x1="716" y1="703" x2="778" y2="703" stroke="var(--ink-primary, #181a1f)" stroke-width="2.1" marker-end="url(#arr)"/>
+    <line x1="786" y1="763" x2="724" y2="763" stroke="var(--ink-primary, #181a1f)" stroke-width="2.1" marker-end="url(#arr)"/>
+    <!-- 原型2 -> 原型3 -->
+    <polyline points="454,740 418,740 418,864 446,864" fill="none" stroke="var(--ink-primary, #181a1f)" stroke-width="2.1" marker-end="url(#arr)"/>
+
+    <!-- Row 3 闭环：原型3 <-> 评估3 -->
+    <line x1="716" y1="853" x2="778" y2="853" stroke="var(--ink-primary, #181a1f)" stroke-width="2.1" marker-end="url(#arr)"/>
+    <line x1="786" y1="923" x2="724" y2="923" stroke="var(--ink-primary, #181a1f)" stroke-width="2.1" marker-end="url(#arr)"/>
+    <!-- 原型3 -> 原型4 -->
+    <polyline points="454,894 418,894 418,1030 446,1030" fill="none" stroke="var(--ink-primary, #181a1f)" stroke-width="2.1" marker-end="url(#arr)"/>
+
+    <!-- Row 4 闭环：原型4 <-> 评估4 -->
+    <line x1="716" y1="1024" x2="778" y2="1024" stroke="var(--ink-primary, #181a1f)" stroke-width="2.1" marker-end="url(#arr)"/>
+    <line x1="786" y1="1064" x2="724" y2="1064" stroke="var(--ink-primary, #181a1f)" stroke-width="2.1" marker-end="url(#arr)"/>
+    <!-- 原型4 -> 原型5 -->
+    <polyline points="454,1057 418,1057 418,1194 446,1194" fill="none" stroke="var(--ink-primary, #181a1f)" stroke-width="2.1" marker-end="url(#arr)"/>
+
+    <!-- Row 5 闭环：原型5 <-> 评估5 -->
+    <line x1="716" y1="1182" x2="778" y2="1182" stroke="var(--ink-primary, #181a1f)" stroke-width="2.1" marker-end="url(#arr)"/>
+    <line x1="786" y1="1222" x2="724" y2="1222" stroke="var(--ink-primary, #181a1f)" stroke-width="2.1" marker-end="url(#arr)"/>
+    <!-- 原型5 -> 原型6 -->
+    <polyline points="454,1222 418,1222 418,1360 446,1360" fill="none" stroke="var(--ink-primary, #181a1f)" stroke-width="2.1" marker-end="url(#arr)"/>
+
+    <!-- Row 6 闭环：原型6 <-> 评估6 -->
+    <line x1="716" y1="1328" x2="778" y2="1328" stroke="var(--ink-primary, #181a1f)" stroke-width="2.1" marker-end="url(#arr)"/>
+    <line x1="786" y1="1390" x2="724" y2="1390" stroke="var(--ink-primary, #181a1f)" stroke-width="2.1" marker-end="url(#arr)"/>
+  </svg>
+
+  <!-- ==================== 面板 a ==================== -->
+  <div class="panel-letter" style="left: 16px; top: 14px;">a</div>
+  <div class="panel-title" style="left: 36px; top: 15px;">面向协同设计的人机交互闭环工程框架</div>
+  <div class="panel-subtitle" style="left: 60px; top: 38px;">从（仿真）实验室到（实景）应用场再回流迭代</div>
+
+  <!-- 面板 a 左框 -->
+  <div class="box-a-left" data-edit="card">
+    <h3>基于传感融合的<br>协同装备研发</h3>
+    <ul>
+      <li>气动折纸织物柔性执行器</li>
+      <li>仿生双通道拮抗刚度控制</li>
+      <li>可对掌外展拇指；腕部屈伸辅助用于抓取预塑形</li>
+      <li>融合肌电、惯性测量与先验信息的动作阶段意图预测</li>
+    </ul>
+  </div>
+
+  <!-- 面板 a 中间样机矢量图 -->
+  <div class="proto-hero-title">工程样机</div>
+  <svg class="proto-hero-svg" viewBox="0 0 200 206" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+    <defs>
+      <radialGradient id="ballGrad" cx="38%" cy="32%" r="65%">
+        <stop offset="0%" stop-color="#f79f61"/>
+        <stop offset="55%" stop-color="var(--c6, #d95a38)"/>
+        <stop offset="100%" stop-color="#9c3217"/>
+      </radialGradient>
+      <linearGradient id="cuffGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#edeff2"/>
+        <stop offset="100%" stop-color="#b9bfc9"/>
+      </linearGradient>
+    </defs>
+    <!-- 底座浅影 -->
+    <ellipse cx="102" cy="184" rx="64" ry="12" fill="#e9ecf1"/>
+    <!-- 目标球体 -->
+    <circle cx="118" cy="84" r="37" fill="url(#ballGrad)" stroke="#7a2c15" stroke-width="1"/>
+    <ellipse cx="106" cy="68" rx="11" ry="6" transform="rotate(-24 106 68)" fill="#ffd8b8" opacity="0.55"/>
+    <!-- 掌体底衬 -->
+    <path d="M52 142 C48 112 68 88 94 86 L132 104 C138 124 134 148 122 162 L76 174 C60 172 54 158 52 142 Z"
+          fill="url(#cuffGrad)" stroke="#2c3340" stroke-width="1.6"/>
+    <!-- 后侧远端指节（深蓝/红/白分段） -->
+    <g stroke="#252c38" stroke-width="1.2" stroke-linejoin="round">
+      <!-- 食指弧形 -->
+      <path d="M74 96 C78 60 100 42 126 44 C134 45 140 50 138 56 C136 62 126 60 116 61 C100 63 88 78 86 100 Z" fill="#f2f4f7"/>
+      <path d="M84 68 L94 74 L91 82 L80 76 Z" fill="var(--c6, #d95a38)"/>
+      <path d="M98 54 L106 63 L100 69 L92 60 Z" fill="var(--c6-blue, #23499e)"/>
+      <path d="M114 46 L119 58 L112 60 L107 49 Z" fill="var(--c6, #d95a38)"/>
+      <path d="M128 45 L131 58 L124 58 L121 46 Z" fill="var(--c6-blue, #23499e)"/>
+      <!-- 中指弧形 -->
+      <path d="M82 118 C92 84 120 68 150 76 C158 78 162 84 159 90 C156 96 146 92 136 90 C116 86 100 100 94 122 Z" fill="#f2f4f7"/>
+      <path d="M94 93 L105 99 L101 107 L90 101 Z" fill="var(--c6-blue, #23499e)"/>
+      <path d="M109 80 L118 90 L112 96 L103 86 Z" fill="var(--c6, #d95a38)"/>
+      <path d="M127 74 L132 87 L125 89 L120 77 Z" fill="var(--c6-blue, #23499e)"/>
+      <path d="M144 75 L146 89 L139 88 L137 75 Z" fill="var(--c6, #d95a38)"/>
+      <!-- 无名指弧形 -->
+      <path d="M88 138 C102 110 130 98 158 106 C165 108 168 114 165 120 C162 125 153 121 144 119 C124 115 108 124 100 142 Z" fill="#f2f4f7"/>
+      <path d="M103 119 L112 126 L108 133 L99 126 Z" fill="var(--c6, #d95a38)"/>
+      <path d="M119 109 L126 119 L119 123 L113 113 Z" fill="var(--c6-blue, #23499e)"/>
+      <path d="M137 104 L141 117 L134 118 L130 106 Z" fill="var(--c6, #d95a38)"/>
+      <path d="M153 106 L154 119 L147 118 L146 106 Z" fill="var(--c6-blue, #23499e)"/>
+      <!-- 小指弧形 -->
+      <path d="M96 156 C112 136 134 128 154 134 C160 136 162 142 158 147 C154 152 146 147 139 146 C124 143 112 150 106 160 Z" fill="#f2f4f7"/>
+      <path d="M112 141 L120 148 L116 153 L108 146 Z" fill="var(--c6-blue, #23499e)"/>
+      <path d="M128 133 L133 144 L127 146 L122 136 Z" fill="var(--c6, #d95a38)"/>
+      <path d="M144 132 L147 144 L141 144 L138 133 Z" fill="var(--c6-blue, #23499e)"/>
+      <!-- 拇指包覆 -->
+      <path d="M62 134 C46 110 52 78 78 68 C86 65 92 70 89 77 C86 84 78 83 72 88 C62 96 64 114 75 130 Z" fill="#f2f4f7"/>
+      <path d="M53 112 L65 110 L67 117 L55 120 Z" fill="var(--c6, #d95a38)"/>
+      <path d="M55 92 L67 96 L65 103 L53 99 Z" fill="var(--c6-blue, #23499e)"/>
+      <path d="M66 75 L74 84 L68 89 L60 80 Z" fill="var(--c6, #d95a38)"/>
+      <!-- 腕部织物束带与气动接口 -->
+      <path d="M48 144 L106 166 L98 184 L40 162 Z" fill="#3a4250" stroke="#181a1f" stroke-width="1.4"/>
+      <path d="M58 148 L66 151 L58 169 L50 166 Z" fill="var(--c6, #d95a38)"/>
+      <path d="M78 156 L86 159 L78 177 L70 174 Z" fill="var(--c6-blue, #23499e)"/>
+      <circle cx="48" cy="158" r="7" fill="#d9dee7" stroke="#2c3340" stroke-width="1.4"/>
+      <circle cx="48" cy="158" r="3" fill="var(--c6, #d95a38)"/>
+    </g>
+  </svg>
+
+  <!-- 面板 a 右框 -->
+  <div class="box-a-right" data-edit="card">
+    <h3>多维混合性能评估</h3>
+    <ul>
+      <li>自主作业任务与主观体验反馈</li>
+      <li>多工况抓取可靠性测试</li>
+      <li>意图识别预测准确率评估</li>
+      <li>标准分拣基准测试（BBT）</li>
+    </ul>
+    <div class="pillar-stack">
+      <div class="pillar pillar-green" data-edit="badge">用户核心诉求</div>
+      <div class="pillar pillar-gold" data-edit="badge">操作专家视角</div>
+      <div class="pillar pillar-lilac" data-edit="badge">系统功能指标</div>
+    </div>
+  </div>
+
+  <!-- 更新后的设计需求椭圆 -->
+  <div class="oval-req" data-edit="badge">更新后的<br>设计需求</div>
+
+  <!-- ==================== 面板 b ==================== -->
+  <div class="panel-letter" style="left: 16px; top: 444px;">b</div>
+  <div class="panel-title" style="left: 36px; top: 445px;">基于原型迭代的闭环优化路径</div>
+
+  <!-- 左侧时间轴竖排标签（正立清晰） -->
+  <div class="month-label" style="top: 540px; height: 84px;"><span>第</span><span>1</span><span>月</span></div>
+  <div class="month-label" style="top: 660px; height: 84px;"><span>第</span><span>2</span><span>月</span></div>
+  <div class="month-label" style="top: 806px; height: 84px;"><span>第</span><span>3</span><span>月</span></div>
+  <div class="month-label" style="top: 958px; height: 84px;"><span>第</span><span>4</span><span>月</span></div>
+  <div class="month-label" style="top: 1112px; height: 84px;"><span>第</span><span>5</span><span>月</span></div>
+  <div class="month-label" style="top: 1296px; height: 84px;"><span>第</span><span>9</span><span>月</span></div>
+
+  <!-- 左右虚线容器 -->
+  <div class="dashed-col dashed-left">
+    <div class="col-header">工程实验室：<br>协同装备研发</div>
+  </div>
+  <div class="dashed-col dashed-right">
+    <div class="col-header">测试验证场：<br>多维实景用户评估</div>
+  </div>
+
+  <!-- 左侧 6 张研发卡片 -->
+  <div class="lab-card" style="top: 540px; height: 84px;" data-edit="card">
+    <div class="card-head">设计概念：</div>
+    <div class="card-body">采用折纸织物柔性执行器的多关节仿生机械手</div>
+  </div>
+
+  <div class="lab-card" style="top: 656px; height: 84px;" data-edit="card">
+    <div class="card-head">结构变更：</div>
+    <div class="card-body">新增腕部执行器，补充腕关节伸展自由度</div>
+  </div>
+
+  <div class="lab-card" style="top: 804px; height: 84px;" data-edit="card">
+    <div class="card-head">结构变更：</div>
+    <div class="card-body">新增拇指对掌与外展驱动执行器</div>
+  </div>
+
+  <div class="lab-card" style="top: 938px; height: 118px;" data-edit="card">
+    <div class="card-head">辅助支撑：</div>
+    <ul>
+      <li>以硅胶仿真手模型替代真实测试对象</li>
+      <li>基于标准基准数据集训练意图预测模型</li>
+    </ul>
+  </div>
+
+  <div class="lab-card" style="top: 1110px; height: 84px;" data-edit="card">
+    <div class="card-head">结构变更：</div>
+    <div class="card-body">开发开放式掌面轻量化协同装备</div>
+  </div>
+
+  <div class="lab-card" style="top: 1266px; height: 84px;" data-edit="card">
+    <div class="card-head">结构变更：</div>
+    <div class="card-body">引入协同激活控制以自适应调控指部刚度</div>
+  </div>
+
+  <!-- 中栏 6 张原型卡片 -->
+  <!-- 原型 1 -->
+  <div class="proto-card" style="top: 540px; height: 114px;" data-edit="card">
+    <div class="proto-txt" style="position:absolute; left:10px; right:10px; top:10px;">
+      <strong>迭代原型 1：</strong>五指屈伸自由度基础版
+    </div>
+    <svg viewBox="0 0 250 72" style="position:absolute; left:6px; top:38px; width:250px; height:72px;" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+      <!-- 左：弯曲执行器 -->
+      <path d="M58 64 C52 46 48 32 56 20 C62 12 72 14 70 24 C68 34 68 48 76 64 Z" fill="#eef1f6" stroke="#232833" stroke-width="1.3"/>
+      <rect x="52" y="26" width="14" height="6" rx="2" transform="rotate(-12 59 29)" fill="var(--c6, #d95a38)"/>
+      <rect x="55" y="38" width="14" height="6" rx="2" transform="rotate(-5 62 41)" fill="var(--c6-blue, #23499e)"/>
+      <rect x="60" y="50" width="14" height="6" rx="2" transform="rotate(6 67 53)" fill="var(--c6, #d95a38)"/>
+      <path d="M48 16 C35 28 38 48 52 58" fill="none" stroke="var(--c6, #d95a38)" stroke-width="2.4"/>
+      <polygon points="48,12 40,21 51,22" fill="var(--c6, #d95a38)"/>
+      <!-- 中间细分割线 -->
+      <line x1="125" y1="8" x2="125" y2="66" stroke="#cbd2dc" stroke-width="1" stroke-dasharray="3,3"/>
+      <!-- 右：伸直执行器 -->
+      <path d="M174 64 L174 16 C174 11 186 11 186 16 L186 64 Z" fill="#eef1f6" stroke="#232833" stroke-width="1.3"/>
+      <rect x="173" y="22" width="14" height="6" rx="2" fill="var(--c6, #d95a38)"/>
+      <rect x="173" y="34" width="14" height="6" rx="2" fill="var(--c6-blue, #23499e)"/>
+      <rect x="173" y="46" width="14" height="6" rx="2" fill="var(--c6, #d95a38)"/>
+      <path d="M164 58 L164 16" fill="none" stroke="var(--c6-blue, #23499e)" stroke-width="2.4"/>
+      <polygon points="164,10 159,20 169,20" fill="var(--c6-blue, #23499e)"/>
+    </svg>
+  </div>
+
+  <!-- 原型 2 -->
+  <div class="proto-card" style="top: 676px; height: 112px;" data-edit="card">
+    <div class="proto-txt" style="position:absolute; left:10px; right:10px; top:10px;">
+      <strong>迭代原型 2：</strong>腕部伸展与<br>自定义配色方案
+    </div>
+    <svg viewBox="0 0 250 58" style="position:absolute; left:6px; top:48px; width:250px; height:58px;" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+      <!-- 腕部护套底座 -->
+      <path d="M142 26 L196 22 C202 22 204 28 204 36 C204 44 200 48 194 48 L142 46 Z" fill="#d5dae2" stroke="#3c4352" stroke-width="1.3"/>
+      <!-- 绿色腕伸执行波纹 -->
+      <path d="M138 22 Q146 12 154 22 Q162 12 170 22 Q178 12 186 22" fill="none" stroke="#5d9451" stroke-width="5" stroke-linecap="round"/>
+      <!-- 侧视前伸柔性指 -->
+      <path d="M144 36 L66 36 C56 36 52 28 58 22 L106 18 L144 26 Z" fill="#f3f5f8" stroke="#5c6472" stroke-width="1.2"/>
+      <path d="M72 34 L126 32" stroke="#c3cad5" stroke-width="2" stroke-dasharray="6,4"/>
+      <path d="M78 24 L128 22" stroke="#85ad78" stroke-width="3" stroke-linecap="round"/>
+      <!-- 下层小指错落 -->
+      <path d="M138 42 L78 46 C70 46 68 40 74 37 L138 35 Z" fill="#e5e9ef" stroke="#6c7380" stroke-width="1.1"/>
+      <circle cx="192" cy="35" r="4.5" fill="#5d9451"/>
+    </svg>
+  </div>
+
+  <!-- 原型 3 -->
+  <div class="proto-card" style="top: 816px; height: 136px;" data-edit="card">
+    <div class="proto-txt" style="position:absolute; left:72px; right:72px; top:20px;">
+      <strong>迭代原型 3：</strong><br>可对掌与<br>外展拇指<br>驱动结构
+    </div>
+    <!-- 左手正视示意图 -->
+    <svg viewBox="0 0 76 120" style="position:absolute; left:4px; top:10px; width:72px; height:116px;" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+      <path d="M22 108 L22 72 L10 56 C8 50 14 45 18 50 L26 62 L28 24 C28 18 35 18 35 24 L35 48 L37 16 C37 10 44 10 44 16 L44 48 L47 20 C47 14 54 14 54 20 L54 52 L57 32 C57 27 63 27 63 32 L63 72 L56 108 Z"
+            fill="#a7adb7" stroke="#303642" stroke-width="1.3"/>
+      <!-- 拇指对掌红色执行器 -->
+      <path d="M18 68 C14 58 24 44 38 48" fill="none" stroke="#5ca642" stroke-width="2.4"/>
+      <polygon points="41,49 34,44 34,53" fill="#5ca642"/>
+      <!-- 腕部红白执行器 -->
+      <circle cx="22" cy="90" r="10" fill="var(--c6, #d95a38)" stroke="#232833" stroke-width="1.1"/>
+      <path d="M14 90 L30 90 M22 82 L22 98 M16 84 L28 96 M28 84 L16 96" stroke="#ffffff" stroke-width="1.6"/>
+      <path d="M24 80 L38 56" stroke="#181a1f" stroke-width="3.2" stroke-linecap="round"/>
+    </svg>
+    <!-- 右手背视示意图 -->
+    <svg viewBox="0 0 76 120" style="position:absolute; right:4px; top:10px; width:72px; height:116px;" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+      <path d="M54 108 L54 72 L66 56 C68 50 62 45 58 50 L50 62 L48 24 C48 18 41 18 41 24 L41 48 L39 16 C39 10 32 10 32 16 L32 48 L29 20 C29 14 22 14 22 20 L22 52 L19 32 C19 27 13 27 13 32 L13 72 L20 108 Z"
+            fill="#a7adb7" stroke="#303642" stroke-width="1.3"/>
+      <!-- 腕部红白执行器 -->
+      <circle cx="54" cy="90" r="10" fill="var(--c6, #d95a38)" stroke="#232833" stroke-width="1.1"/>
+      <path d="M46 90 L62 90 M54 82 L54 98 M48 84 L60 96 M60 84 L48 96" stroke="#ffffff" stroke-width="1.6"/>
+      <path d="M52 80 L58 52" stroke="#5ca642" stroke-width="2.4"/>
+      <polygon points="59,48 53,55 62,57" fill="#5ca642"/>
+    </svg>
+  </div>
+
+  <!-- 原型 4 -->
+  <div class="proto-card" style="top: 980px; height: 132px;" data-edit="card">
+    <div class="proto-txt" style="position:absolute; left:10px; right:10px; top:10px;">
+      <strong>迭代原型 4：</strong>脚踏控制与传感预测控制
+    </div>
+    <svg viewBox="0 0 250 86" style="position:absolute; left:6px; top:42px; width:250px; height:86px;" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+      <!-- 左侧脚踏开关 -->
+      <path d="M12 68 L22 72 L86 68 L74 56 L18 58 Z" fill="#2c313b" stroke="#181a1f" stroke-width="1.2"/>
+      <path d="M22 60 L44 26 L78 44 L56 64 Z" fill="var(--c6-gold, #e9a825)" stroke="#7a5108" stroke-width="1.3"/>
+      <line x1="34" y1="50" x2="62" y2="54" stroke="#7a5108" stroke-width="1.3"/>
+      <line x1="40" y1="42" x2="68" y2="46" stroke="#7a5108" stroke-width="1.3"/>
+      <path d="M18 68 C8 74 10 82 28 80" fill="none" stroke="#181a1f" stroke-width="1.8"/>
+      <!-- 分隔 -->
+      <line x1="112" y1="12" x2="112" y2="76" stroke="#cbd2dc" stroke-width="1" stroke-dasharray="3,3"/>
+      <!-- 右侧采集模块与线缆 -->
+      <rect x="138" y="24" width="38" height="22" rx="4" fill="#32506d" stroke="#181a1f" stroke-width="1.3"/>
+      <polygon points="154,35 162,31 162,39" fill="#d8e9f8"/>
+      <!-- 导联曲线 -->
+      <path d="M176 30 C210 10 236 16 232 42 C228 60 202 68 168 62" fill="none" stroke="#647080" stroke-width="1.6"/>
+      <path d="M176 36 C214 26 238 36 226 56 C214 70 190 74 176 70" fill="none" stroke="#4a5568" stroke-width="1.5"/>
+      <path d="M176 42 C202 44 218 56 206 68" fill="none" stroke="#8592a6" stroke-width="1.4"/>
+      <!-- 多色电极头 -->
+      <rect x="150" y="56" width="18" height="8" rx="2" fill="#4f9b5e" stroke="#234d2c" stroke-width="0.9"/>
+      <rect x="164" y="66" width="18" height="8" rx="2" fill="#f3d34a" stroke="#7d6406" stroke-width="0.9"/>
+      <rect x="190" y="63" width="18" height="8" rx="2" fill="#4a8cd4" stroke="#1c4470" stroke-width="0.9"/>
+      <circle cx="144" cy="35" r="3" fill="#43c4d6"/>
+    </svg>
+  </div>
+
+  <!-- 原型 5 -->
+  <div class="proto-card" style="top: 1140px; height: 132px;" data-edit="card">
+    <div class="proto-txt" style="position:absolute; left:12px; top:48px; width:104px;">
+      <strong>迭代原型 5：</strong><br>开放式掌面
+    </div>
+    <svg viewBox="0 0 132 124" style="position:absolute; right:10px; top:6px; width:126px; height:118px;" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+      <!-- 五指展开掌面 -->
+      <g stroke="#2a2f3a" stroke-width="1.2">
+        <!-- 拇指 -->
+        <path d="M40 84 L18 58 C14 52 21 46 27 52 L48 76 Z" fill="#ebd2be"/>
+        <!-- 食指 -->
+        <path d="M48 64 L36 22 C35 16 44 14 46 20 L58 60 Z" fill="#ebd2be"/>
+        <!-- 中指 -->
+        <path d="M60 58 L58 14 C58 8 68 8 68 14 L70 58 Z" fill="#ebd2be"/>
+        <!-- 无名指 -->
+        <path d="M72 60 L82 18 C84 12 92 14 90 20 L82 62 Z" fill="#ebd2be"/>
+        <!-- 小指 -->
+        <path d="M84 68 L100 36 C103 30 110 34 108 40 L92 74 Z" fill="#ebd2be"/>
+        <!-- 掌心肤色露空 -->
+        <path d="M44 62 Q68 54 90 66 L94 98 L46 98 Z" fill="#f0d9c6"/>
+        <!-- 黑色开放式外环护套 -->
+        <path d="M42 98 L42 74 C48 80 56 84 66 84 C76 84 86 78 94 70 L94 114 L42 114 Z" fill="#2c2623"/>
+        <path d="M36 68 L44 64 L48 78 L40 82 Z" fill="#2c2623"/>
+        <!-- 侧向指节白块（折纸执行器） -->
+        <rect x="33" y="26" width="5" height="9" rx="1" transform="rotate(-15 35 30)" fill="#f4f6f9"/>
+        <rect x="36" y="39" width="5" height="9" rx="1" transform="rotate(-15 38 43)" fill="#f4f6f9"/>
+        <rect x="54" y="18" width="5" height="9" rx="1" fill="#f4f6f9"/>
+        <rect x="55" y="32" width="5" height="9" rx="1" fill="#f4f6f9"/>
+        <rect x="86" y="24" width="5" height="9" rx="1" transform="rotate(14 88 28)" fill="#f4f6f9"/>
+        <rect x="83" y="38" width="5" height="9" rx="1" transform="rotate(14 85 42)" fill="#f4f6f9"/>
+        <rect x="103" y="42" width="5" height="8" rx="1" transform="rotate(26 105 46)" fill="#f4f6f9"/>
+      </g>
+    </svg>
+  </div>
+
+  <!-- 原型 6 -->
+  <div class="proto-card" style="top: 1300px; height: 122px;" data-edit="card">
+    <div class="proto-txt" style="position:absolute; left:10px; top:22px; width:104px; line-height:1.4;">
+      <strong>迭代原型 6：</strong><br>屈伸协同<br>激活与<br>刚度调控
+    </div>
+    <svg viewBox="0 0 138 118" style="position:absolute; right:4px; top:2px; width:136px; height:114px;" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+      <!-- 浅灰背景框 -->
+      <rect x="2" y="2" width="134" height="110" rx="4" fill="#eef0f3" stroke="#d5dae2" stroke-width="1"/>
+      <!-- 对捏目标块（黄块） -->
+      <rect x="54" y="44" width="24" height="22" rx="2" fill="#ebd248" stroke="#78680a" stroke-width="1.2"/>
+      <!-- 拇指（上方弯下） -->
+      <path d="M56 12 C62 24 66 36 62 48" fill="none" stroke="#8aa3b8" stroke-width="14" stroke-linecap="round"/>
+      <path d="M56 12 C62 24 66 36 62 48" fill="none" stroke="var(--c6-blue, #23499e)" stroke-width="2" stroke-dasharray="4,3"/>
+      <!-- 食指（下方弯上） -->
+      <path d="M60 100 C66 86 64 74 62 66" fill="none" stroke="#8aa3b8" stroke-width="14" stroke-linecap="round"/>
+      <path d="M60 100 C66 86 64 74 62 66" fill="none" stroke="var(--c6-blue, #23499e)" stroke-width="2" stroke-dasharray="4,3"/>
+      <!-- 两侧绿色/橙色传感器块 -->
+      <rect x="44" y="54" width="10" height="22" rx="2" fill="#6ab04c" stroke="#2c5c18" stroke-width="1"/>
+      <rect x="78" y="34" width="10" height="22" rx="2" fill="#6ab04c" stroke="#2c5c18" stroke-width="1"/>
+      <!-- 四周红色力箭头 -->
+      <g stroke="var(--c6, #d95a38)" stroke-width="2" fill="var(--c6, #d95a38)">
+        <line x1="32" y1="26" x2="46" y2="34"/><polygon points="48,35 42,35 45,30"/>
+        <line x1="28" y1="54" x2="42" y2="54"/><polygon points="44,54 38,51 38,57"/>
+        <line x1="34" y1="84" x2="48" y2="76"/><polygon points="50,75 44,75 47,80"/>
+        <line x1="98" y1="26" x2="84" y2="36"/><polygon points="82,37 88,37 85,32"/>
+        <line x1="104" y1="56" x2="88" y2="56"/><polygon points="86,56 92,53 92,59"/>
+        <line x1="96" y1="86" x2="82" y2="74"/><polygon points="80,73 84,79 87,74"/>
+      </g>
+      <!-- 标注 -->
+      <text x="96" y="18" font-size="11.5" font-weight="700" fill="#181a1f" font-family="Microsoft YaHei, sans-serif">拇指</text>
+      <text x="12" y="106" font-size="11.5" font-weight="700" fill="#181a1f" font-family="Microsoft YaHei, sans-serif">食指</text>
+    </svg>
+  </div>
+
+  <!-- 右侧 6 组评估反馈卡片 -->
+  <!-- Row 1 -->
+  <div class="eval-card eval-green" style="top: 540px; height: 54px;" data-edit="card">
+    <div><span class="eval-role">用户反馈：</span>难以抓握较大尺寸目标物体</div>
+  </div>
+  <div class="eval-card eval-gold" style="top: 600px; height: 54px;" data-edit="card">
+    <div><span class="eval-role">操作专家：</span>伸手抓取阶段需强化腕部伸展支撑</div>
+  </div>
+
+  <!-- Row 2 -->
+  <div class="eval-card eval-green" style="top: 676px; height: 54px;" data-edit="card">
+    <div><span class="eval-role">用户反馈：</span>尚无法稳定完成精细捏取动作</div>
+  </div>
+  <div class="eval-card eval-lilac" style="top: 736px; height: 54px;" data-edit="card">
+    <div><span class="eval-role">领域专家：</span>精细捏取是日常作业的关键工况</div>
+  </div>
+
+  <!-- Row 3 -->
+  <div class="eval-card eval-green" style="top: 816px; height: 74px;" data-edit="card">
+    <div class="eval-role">用户反馈：</div>
+    <ul>
+      <li>可切换执行多种典型抓取构型</li>
+      <li>按键式操控方式长时间易产生疲劳</li>
+    </ul>
+  </div>
+  <div class="eval-card eval-lilac" style="top: 896px; height: 54px;" data-edit="card">
+    <div><span class="eval-role">领域专家：</span>目标端存在可提取的残余响应信号</div>
+  </div>
+
+  <!-- Row 4 -->
+  <div class="eval-card eval-green" style="top: 980px; height: 122px;" data-edit="card">
+    <div class="eval-role">用户反馈：</div>
+    <ul>
+      <li>脚踏控制稳定性良好，但体感偏“生硬”</li>
+      <li>传感意图控制更“自然”，但抓取阶段偶发误判</li>
+    </ul>
+  </div>
+
+  <!-- Row 5 -->
+  <div class="eval-card eval-green" style="top: 1140px; height: 118px;" data-edit="card">
+    <div class="eval-role">用户反馈：</div>
+    <ul>
+      <li>开放掌面构型体感偏“松弛”且不够“稳固”</li>
+      <li>高精度精密抓取任务执行难度较高</li>
+    </ul>
+  </div>
+
+  <!-- Row 6 -->
+  <div class="eval-card eval-gold" style="top: 1300px; height: 56px;" data-edit="card">
+    <div><span class="eval-role">操作专家：</span>捏取工况下指部需具备更高刚度</div>
+  </div>
+  <div class="eval-card eval-green" style="top: 1362px; height: 56px;" data-edit="card">
+    <div><span class="eval-role">用户反馈：</span>已可稳定完成小尺寸目标精密抓取</div>
+  </div>
+
+</div>
+</body>
+</html>

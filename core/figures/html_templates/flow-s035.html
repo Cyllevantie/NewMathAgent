@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>大模型专家检索、知识聚类与多目标寻优闭环总架构</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #23323E;
+    --ink-secondary: #4B5660;
+    --ink-muted: #7B8287;
+    --c1: #CFEBF9;
+    --c1-tint: #EDF7FD;
+    --c2: #1F557B;
+    --c2-tint: #E3EFF7;
+    --c3: #5491C7;
+    --c3-tint: #DFEEF8;
+    --c4: #E06C65;
+    --c4-tint: #FCE1DF;
+    --c5: #E6B53A;
+    --c5-tint: #FDF2D4;
+    --c6: #6BB454;
+    --c6-tint: #E0F2DA;
+    --mint: #6EB1AD;
+    --mint-tint: #DFF0F0;
+    --gray-bg: #ECEEF2;
+    --gray-line: #BDC3C5;
+    --gray-soft: #E5E8EC;
+    --amber-accent: #CC8522;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: var(--canvas-bg, #FFFFFF);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", "SimHei", sans-serif;
+    color: var(--ink-primary, #23323E);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1160px;
+    height: 1128px;
+    overflow: hidden;
+    background: var(--canvas-bg, #FFFFFF);
+  }
+
+  .base-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1160px;
+    height: 1128px;
+    display: block;
+    pointer-events: none;
+  }
+
+  .panel-letter {
+    position: absolute;
+    font-size: 21px;
+    font-weight: 800;
+    line-height: 1;
+    color: #111820;
+    letter-spacing: 0;
+  }
+
+  .panel-title {
+    position: absolute;
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--ink-primary, #23323E);
+  }
+
+  .txt {
+    position: absolute;
+    font-size: 13px;
+    line-height: 1.3;
+    color: var(--ink-primary, #23323E);
+    text-align: center;
+  }
+
+  .txt-sm {
+    position: absolute;
+    font-size: 11.8px;
+    line-height: 1.28;
+    color: var(--ink-primary, #23323E);
+  }
+
+  .txt-pill {
+    position: absolute;
+    font-size: 12.2px;
+    font-weight: 500;
+    line-height: 1.25;
+    color: var(--ink-primary, #23323E);
+    text-align: center;
+  }
+
+  .log-box {
+    position: absolute;
+    left: 526px;
+    top: 904px;
+    width: 416px;
+    height: 204px;
+    padding: 8px 11px;
+    font-family: "Consolas", "Microsoft YaHei", monospace;
+    font-size: 11.5px;
+    line-height: 1.56;
+    color: #9AA0A6;
+    text-align: justify;
+    overflow: hidden;
+  }
+
+  .log-box b {
+    color: var(--ink-primary, #23323E);
+    font-weight: 700;
+  }
+
+  .log-box em {
+    color: var(--ink-primary, #23323E);
+    font-style: italic;
+    font-weight: 600;
+  }
+
+  .log-box .hl {
+    color: var(--amber-accent, #CC8522);
+    font-weight: 700;
+  }
+
+  .vor-title {
+    position: absolute;
+    left: 242px;
+    top: 413px;
+    width: 284px;
+    background: var(--canvas-bg, #FFFFFF);
+    text-align: center;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink-primary, #23323E);
+    line-height: 1.2;
+  }
+</style>
+</head>
+<body>
+<div class="fig" id="figRoot">
+  <!-- 底层全套高精度矢量图层 -->
+  <svg class="base-svg" viewBox="0 0 1160 1128" width="1160" height="1128" xmlns="http://www.w3.org/2000/svg" data-edit="illustration" aria-label="大模型专家检索、知识聚类与多目标寻优闭环总架构">
+    <defs>
+      <linearGradient id="funnelGrad" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="var(--c1-tint, #EDF7FD)"/>
+        <stop offset="32%" stop-color="var(--canvas-bg, #FFFFFF)"/>
+        <stop offset="68%" stop-color="var(--c1, #CFEBF9)" stop-opacity="0.72"/>
+        <stop offset="100%" stop-color="var(--c3, #5491C7)" stop-opacity="0.28"/>
+      </linearGradient>
+      <linearGradient id="beamGrad" x1="0" y1="0.5" x2="1" y2="0.5">
+        <stop offset="0%" stop-color="var(--gray-bg, #ECEEF2)" stop-opacity="0.95"/>
+        <stop offset="100%" stop-color="var(--gray-soft, #E5E8EC)" stop-opacity="0.18"/>
+      </linearGradient>
+      <linearGradient id="verifyBg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#37434D"/>
+        <stop offset="55%" stop-color="#222C34"/>
+        <stop offset="100%" stop-color="#192127"/>
+      </linearGradient>
+      <linearGradient id="flaskGlow" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--c1, #CFEBF9)" stop-opacity="0.22"/>
+        <stop offset="100%" stop-color="var(--c5, #E6B53A)" stop-opacity="0.55"/>
+      </linearGradient>
+      <clipPath id="universeClip">
+        <circle cx="956" cy="186" r="146"/>
+      </clipPath>
+      <clipPath id="voronoiClip">
+        <rect x="28" y="452" width="268" height="304"/>
+      </clipPath>
+      <marker id="arrGray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M1 1.5 L9 5 L1 8.5 Z" fill="#8C949C"/>
+      </marker>
+      <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M1 1.5 L9 5 L1 8.5 Z" fill="var(--c3, #5491C7)"/>
+      </marker>
+      <marker id="arrBlueSm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+        <path d="M1.5 2 L8.5 5 L1.5 8 Z" fill="var(--c3, #5491C7)"/>
+      </marker>
+      <marker id="arrRedSm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+        <path d="M1.5 2 L8.5 5 L1.5 8 Z" fill="var(--c4, #E06C65)"/>
+      </marker>
+      <marker id="arrYelSm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+        <path d="M1.5 2 L8.5 5 L1.5 8 Z" fill="var(--c5, #E6B53A)"/>
+      </marker>
+      <marker id="arrGrnSm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+        <path d="M1.5 2 L8.5 5 L1.5 8 Z" fill="var(--c6, #6BB454)"/>
+      </marker>
+    </defs>
+
+    <!-- ============ PANEL a: 双态结构编码与特征差分 ============ -->
+    <g id="panel-a">
+      <!-- 上方源状态框 -->
+      <rect x="14" y="42" width="234" height="122" rx="4" fill="#FFFFFF" stroke="#D5DCE2" stroke-width="1.3" data-edit="card"/>
+      <!-- 源状态拓扑图（纯几何多边形节点替代化学结构） -->
+      <g transform="translate(36, 48)" stroke-linecap="round" stroke-linejoin="round">
+        <!-- 左上双环协同子图 -->
+        <g stroke="#7A5641" stroke-width="1.45" fill="none">
+          <polygon points="10,20 22,12 34,20 34,34 22,42 10,34"/>
+          <line x1="14" y1="22" x2="22" y2="17"/>
+          <line x1="30" y1="22" x2="30" y2="32"/>
+          <line x1="14" y1="32" x2="22" y2="37"/>
+          <line x1="34" y1="20" x2="46" y2="13"/>
+          <polygon points="46,13 58,20 58,34 46,41 34,34 34,20" stroke="#364652"/>
+        </g>
+        <circle cx="10" cy="34" r="3" fill="#FFFFFF" stroke="#7A5641" stroke-width="1.3"/>
+        <circle cx="46" cy="13" r="3" fill="#FFFFFF" stroke="#364652" stroke-width="1.3"/>
+        <circle cx="58" cy="34" r="3" fill="#FFFFFF" stroke="#364652" stroke-width="1.3"/>
+        <text x="64" y="38" font-size="9.5" fill="#364652" font-family="Microsoft YaHei, sans-serif">u₁</text>
+        <text x="41" y="10" font-size="9" fill="#364652" font-family="Microsoft YaHei, sans-serif">v₀</text>
+
+        <!-- 下方主骨架多节点耦合图 -->
+        <g stroke="#4E5BA6" stroke-width="1.45" fill="none" transform="translate(26, 36)">
+          <line x1="0" y1="34" x2="16" y2="34"/>
+          <text x="-13" y="37" font-size="9.2" fill="#23323E" font-family="Microsoft YaHei, sans-serif">S₀</text>
+          <polygon points="16,34 26,18 44,18 54,34 44,50 26,50"/>
+          <line x1="26" y1="22" x2="42" y2="22"/>
+          <line x1="21" y1="34" x2="29" y2="46"/>
+          <line x1="49" y1="34" x2="41" y2="46"/>
+          <line x1="54" y1="34" x2="72" y2="46"/>
+          <line x1="70" y1="45" x2="70" y2="62"/>
+          <line x1="74" y1="45" x2="74" y2="62"/>
+          <text x="67" y="72" font-size="9" fill="#4E5BA6" font-family="Microsoft YaHei, sans-serif">λ</text>
+          <line x1="72" y1="46" x2="90" y2="34"/>
+          <polygon points="90,34 90,18 106,8 122,18 122,34 106,44"/>
+          <line x1="94" y1="32" x2="94" y2="20"/>
+          <line x1="106" y1="12" x2="118" y2="20"/>
+          <line x1="106" y1="40" x2="118" y2="32"/>
+          <line x1="122" y1="18" x2="136" y2="10"/>
+          <line x1="136" y1="10" x2="152" y2="18"/>
+          <line x1="152" y1="18" x2="152" y2="36"/>
+          <line x1="152" y1="18" x2="168" y2="10"/>
+          <circle cx="136" cy="10" r="2.7" fill="var(--c1, #CFEBF9)" stroke="#4E5BA6" stroke-width="1.2"/>
+          <text x="155" y="10" font-size="8.5" fill="#4E5BA6" font-family="Microsoft YaHei, sans-serif">θ(t)</text>
+          <text x="148" y="45" font-size="8.5" fill="#4E5BA6" font-family="Microsoft YaHei, sans-serif">α</text>
+          <text x="166" y="18" font-size="8.5" fill="#4E5BA6" font-family="Microsoft YaHei, sans-serif">β</text>
+        </g>
+      </g>
+
+      <!-- 源→目标状态垂直蓝色箭头 -->
+      <line x1="131" y1="168" x2="131" y2="195" stroke="var(--c3, #5491C7)" stroke-width="2" marker-end="url(#arrBlue)"/>
+
+      <!-- 下方目标状态框 -->
+      <rect x="14" y="200" width="234" height="122" rx="4" fill="#FFFFFF" stroke="#D5DCE2" stroke-width="1.3" data-edit="card"/>
+      <!-- 高亮新耦合边浅冰蓝背景 -->
+      <rect x="84" y="250" width="24" height="14" rx="5" fill="var(--c1, #CFEBF9)" opacity="0.9"/>
+      <g transform="translate(46, 222)" stroke-linecap="round" stroke-linejoin="round">
+        <!-- 耦合后的左环 -->
+        <g stroke="#7A5641" stroke-width="1.45" fill="none">
+          <text x="-18" y="39" font-size="9" fill="#7A5641" font-family="Microsoft YaHei, sans-serif">Ω—</text>
+          <polygon points="14,32 26,22 40,28 40,44 26,50 14,40"/>
+          <line x1="40" y1="36" x2="58" y2="36" stroke="#1F557B" stroke-width="2.2"/>
+        </g>
+        <!-- 右骨架 -->
+        <g stroke="#4E5BA6" stroke-width="1.45" fill="none" transform="translate(40, 2)">
+          <polygon points="18,34 28,18 46,18 56,34 46,50 28,50"/>
+          <line x1="28" y1="22" x2="44" y2="22"/>
+          <line x1="23" y1="34" x2="31" y2="46"/>
+          <line x1="51" y1="34" x2="43" y2="46"/>
+          <line x1="56" y1="34" x2="72" y2="46"/>
+          <line x1="70" y1="45" x2="70" y2="62"/>
+          <line x1="74" y1="45" x2="74" y2="62"/>
+          <text x="67" y="72" font-size="9" fill="#4E5BA6" font-family="Microsoft YaHei, sans-serif">λ</text>
+          <line x1="72" y1="46" x2="88" y2="34"/>
+          <polygon points="88,34 88,18 103,8 118,18 118,34 103,44"/>
+          <line x1="92" y1="32" x2="92" y2="20"/>
+          <line x1="103" y1="12" x2="114" y2="20"/>
+          <line x1="103" y1="40" x2="114" y2="32"/>
+          <line x1="118" y1="18" x2="132" y2="10"/>
+          <line x1="132" y1="10" x2="146" y2="18"/>
+          <line x1="146" y1="18" x2="146" y2="36"/>
+          <line x1="146" y1="18" x2="159" y2="10"/>
+          <circle cx="132" cy="10" r="2.7" fill="var(--c1, #CFEBF9)" stroke="#4E5BA6" stroke-width="1.2"/>
+          <text x="148" y="10" font-size="8.2" fill="#4E5BA6" font-family="Microsoft YaHei, sans-serif">θ*</text>
+          <text x="142" y="45" font-size="8.2" fill="#4E5BA6" font-family="Microsoft YaHei, sans-serif">α</text>
+          <text x="157" y="19" font-size="8.2" fill="#4E5BA6" font-family="Microsoft YaHei, sans-serif">β</text>
+        </g>
+      </g>
+
+      <!-- 指纹双徽章图标（结构特征 蓝 / 统计编码 红） -->
+      <g transform="translate(298, 40)" data-edit="badge">
+        <rect x="0" y="0" width="24" height="30" rx="11" fill="none" stroke="var(--c2, #1F557B)" stroke-width="1.6"/>
+        <path d="M5 12 C5 6,19 6,19 12 M5 17 C5 10,19 10,19 17 M7 22 C8 14,16 14,17 22 M10 25 C11 19,13 19,14 25" fill="none" stroke="var(--c3, #5491C7)" stroke-width="1.5" stroke-linecap="round"/>
+      </g>
+      <g transform="translate(384, 40)" data-edit="badge">
+        <rect x="0" y="0" width="24" height="30" rx="11" fill="none" stroke="var(--c4, #E06C65)" stroke-width="1.6"/>
+        <path d="M5 12 C5 6,19 6,19 12 M5 17 C5 10,19 10,19 17 M7 22 C8 14,16 14,17 22 M10 25 C11 19,13 19,14 25" fill="none" stroke="var(--c4, #E06C65)" stroke-width="1.5" stroke-linecap="round"/>
+      </g>
+
+      <!-- IFV / OFV 连接引线 -->
+      <line x1="248" y1="103" x2="278" y2="103" stroke="#9AA2A9" stroke-width="1.2"/>
+      <line x1="248" y1="261" x2="278" y2="261" stroke="#9AA2A9" stroke-width="1.2"/>
+
+      <!-- IFV 编码向量框 -->
+      <g id="ifv-box" data-edit="card">
+        <rect x="278" y="81" width="44" height="44" rx="4" fill="#FFFFFF" stroke="#9AA2A9" stroke-width="1.2"/>
+        <rect x="285" y="86" width="9" height="34" fill="#FFFFFF" stroke="var(--c2, #1F557B)" stroke-width="1"/>
+        <rect x="286" y="90" width="7" height="4" fill="var(--c2, #1F557B)"/>
+        <rect x="286" y="98" width="7" height="3" fill="var(--c3, #5491C7)"/>
+        <rect x="286" y="106" width="7" height="5" fill="var(--c2, #1F557B)"/>
+        <rect x="286" y="114" width="7" height="3" fill="var(--c3, #5491C7)"/>
+        <text x="299.5" y="106" font-size="10" font-weight="700" fill="#23323E" text-anchor="middle">+</text>
+        <rect x="306" y="86" width="9" height="34" fill="#FFFFFF" stroke="var(--c4, #E06C65)" stroke-width="1"/>
+        <rect x="307" y="88" width="7" height="4" fill="#1F2937"/>
+        <rect x="307" y="96" width="7" height="3" fill="var(--c4, #E06C65)"/>
+        <rect x="307" y="104" width="7" height="5" fill="#1F2937"/>
+        <rect x="307" y="113" width="7" height="4" fill="var(--c4, #E06C65)"/>
+      </g>
+
+      <!-- OFV 编码向量框 -->
+      <g id="ofv-box" data-edit="card">
+        <rect x="278" y="239" width="44" height="44" rx="4" fill="#FFFFFF" stroke="#9AA2A9" stroke-width="1.2"/>
+        <rect x="285" y="244" width="9" height="34" fill="#FFFFFF" stroke="var(--c2, #1F557B)" stroke-width="1"/>
+        <rect x="286" y="247" width="7" height="5" fill="var(--c3, #5491C7)"/>
+        <rect x="286" y="256" width="7" height="4" fill="var(--c2, #1F557B)"/>
+        <rect x="286" y="264" width="7" height="3" fill="var(--c3, #5491C7)"/>
+        <rect x="286" y="271" width="7" height="5" fill="var(--c2, #1F557B)"/>
+        <text x="299.5" y="264" font-size="10" font-weight="700" fill="#23323E" text-anchor="middle">+</text>
+        <rect x="306" y="244" width="9" height="34" fill="#FFFFFF" stroke="var(--c4, #E06C65)" stroke-width="1"/>
+        <rect x="307" y="246" width="7" height="5" fill="var(--c4, #E06C65)"/>
+        <rect x="307" y="255" width="7" height="4" fill="#1F2937"/>
+        <rect x="307" y="263" width="7" height="5" fill="var(--c4, #E06C65)"/>
+        <rect x="307" y="272" width="7" height="3" fill="#1F2937"/>
+      </g>
+
+      <!-- 差分向量框 (OFV - IFV) -->
+      <g id="diff-box" data-edit="card">
+        <rect x="382" y="159" width="44" height="44" rx="4" fill="#FFFFFF" stroke="#9AA2A9" stroke-width="1.2"/>
+        <rect x="389" y="164" width="9" height="34" fill="var(--c1-tint, #EDF7FD)" stroke="var(--c3, #5491C7)" stroke-width="1"/>
+        <rect x="390" y="176" width="7" height="4" fill="var(--c3, #5491C7)"/>
+        <text x="403.5" y="184" font-size="10" font-weight="700" fill="#23323E" text-anchor="middle">+</text>
+        <rect x="410" y="164" width="9" height="34" fill="var(--c4-tint, #FCE1DF)" stroke="var(--c4, #E06C65)" stroke-width="1"/>
+        <rect x="411" y="170" width="7" height="5" fill="var(--c4, #E06C65)"/>
+      </g>
+
+      <!-- 优雅汇合曲线至漏斗入口 φ -->
+      <path d="M322 103 L432 103 C456 103, 456 181, 476 181" fill="none" stroke="#9AA2A9" stroke-width="1.2"/>
+      <path d="M426 181 L476 181" fill="none" stroke="#9AA2A9" stroke-width="1.2"/>
+      <path d="M322 261 L432 261 C456 261, 456 181, 476 181" fill="none" stroke="#9AA2A9" stroke-width="1.2"/>
+      <path d="M362 103 C374 103, 366 181, 382 181" fill="none" stroke="#BDC3C5" stroke-width="1"/>
+      <path d="M362 261 C374 261, 366 181, 382 181" fill="none" stroke="#BDC3C5" stroke-width="1"/>
+      <!-- 汇入漏斗 φ 箭头 -->
+      <path d="M476 181 C496 181, 492 64, 520 64" fill="none" stroke="#9AA2A9" stroke-width="1.35" marker-end="url(#arrGray)"/>
+
+      <!-- ============ PANEL b: 特征映射网络 KMN 3D 漏斗 ============ -->
+      <!-- 从 RSFP 向 Panel c 投射的浅灰锥形光束 -->
+      <polygon points="712,240 946,40 946,332 712,282" fill="url(#beamGrad)"/>
+
+      <!-- 漏斗主体 -->
+      <path d="M524 62 L578 238 L662 238 L716 62 Z" fill="url(#funnelGrad)" stroke="#9AC2DF" stroke-width="1.25"/>
+      <path d="M582 282 L592 318 C592 325, 648 325, 648 318 L658 282 Z" fill="url(#funnelGrad)" stroke="#9AC2DF" stroke-width="1.25"/>
+      <!-- 顶部椭圆口 -->
+      <ellipse cx="620" cy="62" rx="96" ry="21" fill="var(--c1-tint, #EDF7FD)" stroke="#88BBE0" stroke-width="1.5"/>
+      <!-- 底部椭圆口 -->
+      <ellipse cx="620" cy="318" rx="28" ry="6.5" fill="var(--c1, #CFEBF9)" stroke="#88BBE0" stroke-width="1.3"/>
+      <!-- 中部潜空间卡片 RSFP -->
+      <rect x="528" y="236" width="184" height="48" rx="7" fill="var(--mint-tint, #DFF0F0)" stroke="var(--mint, #6EB1AD)" stroke-width="1.5" data-edit="card"/>
+
+      <!-- ============ PANEL c: 特征嵌入宇宙（纯矢量合成聚类点云） ============ -->
+      <g id="panel-c">
+        <circle cx="956" cy="186" r="146" fill="#0B0F14" stroke="#1E293B" stroke-width="1.2"/>
+        <g id="universe-dots" clip-path="url(#universeClip)"></g>
+        <!-- 三圈白色轮廓标记聚类子空间 -->
+        <path d="M1002 82 C1014 73, 1024 85, 1015 96 C1006 102, 995 92, 1002 82 Z" fill="none" stroke="#FFFFFF" stroke-width="1.5"/>
+        <path d="M852 158 C870 144, 900 156, 896 188 C892 220, 882 254, 860 258 C836 262, 824 238, 828 208 C832 184, 838 168, 852 158 Z" fill="none" stroke="#FFFFFF" stroke-width="1.5"/>
+        <path d="M1018 176 C1042 162, 1076 180, 1066 212 C1056 240, 1030 260, 1014 246 C998 232, 1002 192, 1018 176 Z" fill="none" stroke="#FFFFFF" stroke-width="1.5"/>
+      </g>
+    </g>
+
+    <!-- ============ PANEL d: Voronoi 分区聚类与专家大模型栈 ============ -->
+    <g id="panel-d">
+      <!-- 左侧外围圆角大框 -->
+      <rect x="14" y="422" width="738" height="364" rx="10" fill="none" stroke="var(--gray-line, #BDC3C5)" stroke-width="1.4" data-edit="card"/>
+
+      <!-- Voronoi 拓扑网格区域 -->
+      <g id="voronoi-map" clip-path="url(#voronoiClip)">
+        <rect x="28" y="452" width="268" height="304" fill="var(--gray-bg, #ECEEF2)"/>
+        <!-- 背景灰网格分割线 -->
+        <g stroke="#CFD4DA" stroke-width="1.15" fill="none">
+          <path d="M28 486 L82 468 L112 508 L78 552 L28 548"/>
+          <path d="M82 468 L138 452"/>
+          <path d="M28 594 L92 590 L112 544"/>
+          <path d="M28 656 L84 646 L112 696 L70 756"/>
+          <path d="M28 712 L88 716 L140 756"/>
+          <path d="M174 452 L236 474 L296 462"/>
+          <path d="M244 474 L296 518"/>
+          <path d="M254 554 L296 572"/>
+          <path d="M256 648 L296 634"/>
+          <path d="M250 704 L296 722"/>
+          <path d="M168 708 L188 756"/>
+          <path d="M204 714 L250 756"/>
+        </g>
+        <!-- 稀疏背景灰质心点 -->
+        <g fill="#B4BCC4">
+          <circle cx="62" cy="508" r="2.6"/><circle cx="102" cy="482" r="2.2"/><circle cx="52" cy="574" r="2.4"/>
+          <circle cx="48" cy="624" r="2.6"/><circle cx="60" cy="686" r="2.2"/><circle cx="102" cy="738" r="2.5"/>
+          <circle cx="212" cy="462" r="2.2"/><circle cx="272" cy="488" r="2.5"/><circle cx="276" cy="536" r="2.2"/>
+          <circle cx="276" cy="602" r="2.6"/><circle cx="274" cy="672" r="2.3"/><circle cx="268" cy="736" r="2.6"/>
+          <circle cx="152" cy="742" r="2.5"/><circle cx="222" cy="740" r="2.2"/>
+        </g>
+        <!-- 4个高亮 Voronoi 专家区域 -->
+        <!-- 蓝区（左上中） -->
+        <polygon points="108,526 164,458 192,470 162,554 128,554" fill="var(--c1, #CFEBF9)" stroke="var(--c3, #5491C7)" stroke-width="2.8" stroke-linejoin="round"/>
+        <!-- 红区（右上中） -->
+        <polygon points="192,470 236,522 252,558 162,554" fill="var(--c4-tint, #FCE1DF)" stroke="var(--c4, #E06C65)" stroke-width="1.8" stroke-linejoin="round"/>
+        <!-- 绿区（左下） -->
+        <polygon points="94,616 128,554 162,554 176,668 124,698" fill="var(--c6-tint, #E0F2DA)" stroke="var(--c6, #6BB454)" stroke-width="1.8" stroke-linejoin="round"/>
+        <!-- 黄区（右下） -->
+        <polygon points="162,554 252,558 268,618 238,684 176,668" fill="var(--c5-tint, #FDF2D4)" stroke="var(--c5, #E6B53A)" stroke-width="1.8" stroke-linejoin="round"/>
+        <!-- 4个专家簇质心高亮圆点 -->
+        <circle cx="154" cy="512" r="3.8" fill="var(--c2, #1F557B)"/>
+        <circle cx="204" cy="532" r="3.4" fill="var(--c4, #E06C65)"/>
+        <circle cx="212" cy="612" r="3.4" fill="var(--c5, #E6B53A)"/>
+        <circle cx="136" cy="614" r="3.4" fill="var(--c6, #6BB454)"/>
+      </g>
+      <rect x="28" y="452" width="268" height="304" fill="none" stroke="#CFD4DA" stroke-width="1"/>
+
+      <!-- 4条簇连线（从质心到右侧卡片） -->
+      <path d="M154 512 L212 480 L318 480" fill="none" stroke="var(--c3, #5491C7)" stroke-width="1.6"/>
+      <path d="M204 532 L254 558 L318 558" fill="none" stroke="var(--c4, #E06C65)" stroke-width="1.6"/>
+      <path d="M212 612 L276 636 L318 636" fill="none" stroke="var(--c5, #E6B53A)" stroke-width="1.6"/>
+      <path d="M136 614 L256 714 L318 714" fill="none" stroke="var(--c6, #6BB454)" stroke-width="1.6"/>
+
+      <!-- 卡片 1：蓝（耦合推理） -->
+      <g id="exp-card-1" data-edit="card">
+        <rect x="318" y="452" width="414" height="58" rx="3" fill="#FFFFFF" stroke="var(--c3, #5491C7)" stroke-width="1.8"/>
+        <rect x="331" y="471" width="17" height="17" fill="#DEC4B5" stroke="#364652" stroke-width="1.2"/>
+        <line x1="348" y1="480" x2="357" y2="480" stroke="#364652" stroke-width="1.2"/>
+        <text x="364" y="484" font-size="11.5" fill="#23323E" text-anchor="middle">X</text>
+        <text x="379" y="484" font-size="12.5" fill="#23323E" text-anchor="middle">+</text>
+        <text x="401" y="484" font-size="11" fill="#23323E" text-anchor="middle">H₂N</text>
+        <line x1="414" y1="480" x2="421" y2="480" stroke="#364652" stroke-width="1.2"/>
+        <circle cx="428" cy="480" r="7" fill="#D5C6E8" stroke="#364652" stroke-width="1.2"/>
+        <rect x="447" y="464" width="150" height="34" rx="4" fill="var(--c1, #CFEBF9)" stroke="var(--c3, #5491C7)" stroke-width="1"/>
+        <line x1="606" y1="480" x2="634" y2="480" stroke="var(--c3, #5491C7)" stroke-width="1.6" marker-end="url(#arrBlueSm)"/>
+        <rect x="646" y="479" width="16" height="16" fill="#DEC4B5" stroke="#364652" stroke-width="1.2"/>
+        <path d="M662 487 L678 477 L693 487" fill="none" stroke="#364652" stroke-width="1.2"/>
+        <text x="678" y="473" font-size="9.5" fill="#23323E" text-anchor="middle">H—M</text>
+        <circle cx="700" cy="487" r="7" fill="#D5C6E8" stroke="#364652" stroke-width="1.2"/>
+      </g>
+
+      <!-- 卡片 2：红（结构重组） -->
+      <g id="exp-card-2" data-edit="card">
+        <rect x="318" y="530" width="414" height="58" rx="3" fill="#FFFFFF" stroke="var(--c4, #E06C65)" stroke-width="1.8"/>
+        <rect x="331" y="550" width="17" height="17" fill="#DEC4B5" stroke="#364652" stroke-width="1.2"/>
+        <line x1="348" y1="559" x2="357" y2="559" stroke="#364652" stroke-width="1.2"/>
+        <text x="364" y="563" font-size="11.5" fill="#23323E" text-anchor="middle">X</text>
+        <text x="379" y="563" font-size="12.5" fill="#23323E" text-anchor="middle">+</text>
+        <text x="401" y="563" font-size="11" fill="#23323E" text-anchor="middle">R₂B</text>
+        <line x1="414" y1="559" x2="421" y2="559" stroke="#364652" stroke-width="1.2"/>
+        <circle cx="428" cy="559" r="7" fill="#BFE2D4" stroke="#364652" stroke-width="1.2"/>
+        <rect x="458" y="543" width="128" height="32" rx="4" fill="var(--c4-tint, #FCE1DF)"/>
+        <line x1="606" y1="559" x2="634" y2="559" stroke="var(--c4, #E06C65)" stroke-width="1.6" marker-end="url(#arrRedSm)"/>
+        <rect x="650" y="551" width="17" height="17" fill="#DEC4B5" stroke="#364652" stroke-width="1.2"/>
+        <line x1="667" y1="559" x2="689" y2="559" stroke="#364652" stroke-width="1.3"/>
+        <circle cx="696" cy="559" r="7" fill="#BFE2D4" stroke="#364652" stroke-width="1.2"/>
+      </g>
+
+      <!-- 卡片 3：黄（序列延伸） -->
+      <g id="exp-card-3" data-edit="card">
+        <rect x="318" y="608" width="414" height="58" rx="3" fill="#FFFFFF" stroke="var(--c5, #E6B53A)" stroke-width="1.8"/>
+        <rect x="331" y="628" width="17" height="17" fill="#DEC4B5" stroke="#364652" stroke-width="1.2"/>
+        <line x1="348" y1="637" x2="357" y2="637" stroke="#364652" stroke-width="1.2"/>
+        <text x="364" y="641" font-size="11.5" fill="#23323E" text-anchor="middle">X</text>
+        <text x="379" y="641" font-size="12.5" fill="#23323E" text-anchor="middle">+</text>
+        <polyline points="392,642 406,633 420,641" fill="none" stroke="#364652" stroke-width="1.3"/>
+        <line x1="393" y1="645" x2="405" y2="637" stroke="#364652" stroke-width="1.1"/>
+        <circle cx="426" cy="641" r="7" fill="#F8C8AA" stroke="#364652" stroke-width="1.2"/>
+        <rect x="458" y="621" width="128" height="32" rx="4" fill="var(--c5-tint, #FDF2D4)"/>
+        <line x1="606" y1="637" x2="634" y2="637" stroke="var(--c5, #E6B53A)" stroke-width="1.6" marker-end="url(#arrYelSm)"/>
+        <rect x="642" y="630" width="17" height="17" fill="#DEC4B5" stroke="#364652" stroke-width="1.2"/>
+        <polyline points="659,638 672,629 685,638 696,631" fill="none" stroke="#364652" stroke-width="1.3"/>
+        <line x1="671" y1="633" x2="684" y2="641" stroke="#364652" stroke-width="1.1"/>
+        <circle cx="702" cy="630" r="7" fill="#F8C8AA" stroke="#364652" stroke-width="1.2"/>
+      </g>
+
+      <!-- 卡片 4：绿（拓扑变换） -->
+      <g id="exp-card-4" data-edit="card">
+        <rect x="318" y="686" width="414" height="58" rx="3" fill="#FFFFFF" stroke="var(--c6, #6BB454)" stroke-width="1.8"/>
+        <polygon points="341,708 331,724 351,724" fill="#E3B3AE" stroke="#364652" stroke-width="1.2"/>
+        <polyline points="351,719 362,709 374,717" fill="none" stroke="#364652" stroke-width="1.25"/>
+        <text x="385" y="720" font-size="12.5" fill="#23323E" text-anchor="middle">+</text>
+        <polyline points="396,720 407,710 419,718" fill="none" stroke="#364652" stroke-width="1.25"/>
+        <polygon points="429,708 432,715 439,715 433,720 436,727 429,722 422,727 425,720 419,715 426,715" fill="#D5DDF0" stroke="#364652" stroke-width="1"/>
+        <rect x="458" y="699" width="128" height="32" rx="4" fill="var(--c6-tint, #E0F2DA)"/>
+        <line x1="606" y1="715" x2="634" y2="715" stroke="var(--c6, #6BB454)" stroke-width="1.6" marker-end="url(#arrGrnSm)"/>
+        <polygon points="648,709 639,724 657,724" fill="#E3B3AE" stroke="#364652" stroke-width="1.2"/>
+        <polyline points="657,719 670,711 683,719 697,712" fill="none" stroke="#364652" stroke-width="1.25"/>
+        <line x1="670" y1="715" x2="682" y2="722" stroke="#364652" stroke-width="1.1"/>
+        <polygon points="706,704 709,711 716,711 710,716 713,723 706,718 699,723 702,716 696,711 703,711" fill="#D5DDF0" stroke="#364652" stroke-width="1"/>
+      </g>
+
+      <!-- 聚类区 → 大模型专家栈 灰色箭头 -->
+      <line x1="762" y1="604" x2="788" y2="604" stroke="#9AA2A9" stroke-width="3" marker-end="url(#arrGray)"/>
+
+      <!-- 4层叠放领域专家大模型卡片 -->
+      <g id="expert-stack">
+        <!-- 第4层 绿 -->
+        <rect x="854" y="422" width="286" height="316" rx="14" fill="var(--c6-tint, #E0F2DA)" stroke="var(--c6, #6BB454)" stroke-width="1.4" transform="rotate(8 997 580)"/>
+        <!-- 第3层 黄 -->
+        <rect x="838" y="426" width="286" height="316" rx="14" fill="var(--c5-tint, #FDF2D4)" stroke="var(--c5, #E6B53A)" stroke-width="1.4" transform="rotate(5 981 584)"/>
+        <!-- 第2层 红 -->
+        <rect x="824" y="430" width="286" height="316" rx="14" fill="var(--c4-tint, #FCE1DF)" stroke="var(--c4, #E06C65)" stroke-width="1.4" transform="rotate(2.4 967 588)"/>
+        <!-- 第1层 冰蓝主卡 -->
+        <rect x="812" y="446" width="288" height="314" rx="14" fill="var(--c1, #CFEBF9)" stroke="var(--c3, #5491C7)" stroke-width="2" data-edit="card"/>
+
+        <!-- LLM 云朵/脑核图标 -->
+        <path d="M848 514 C832 514, 826 496, 838 486 C836 470, 854 462, 868 470 C878 456, 906 462, 910 478 C928 480, 932 504, 914 512 C906 518, 862 518, 848 514 Z" fill="#FFFFFF" stroke="var(--ink-primary, #23323E)" stroke-width="1.6"/>
+        <text x="878" y="497" font-size="13.5" font-weight="700" fill="var(--ink-primary, #23323E)" text-anchor="middle">LLM</text>
+
+        <!-- 连接 LLM 到 LoRA 矩阵的灰色折线箭头 -->
+        <path d="M926 494 L978 494 C990 494, 990 506, 990 518 L990 550" fill="none" stroke="#8C949C" stroke-width="3" marker-end="url(#arrGray)"/>
+
+        <!-- LoRA 低秩微调内部卡片 -->
+        <rect x="908" y="556" width="166" height="94" rx="7" fill="#FFFFFF" stroke="var(--ink-primary, #23323E)" stroke-width="1.3" data-edit="card"/>
+        <!-- 竖向量 -->
+        <g fill="#FFFFFF" stroke="var(--ink-primary, #23323E)" stroke-width="1.15">
+          <rect x="920" y="569" width="18" height="17"/>
+          <rect x="920" y="586" width="18" height="17"/>
+          <rect x="920" y="603" width="18" height="17"/>
+          <rect x="920" y="620" width="18" height="17"/>
+        </g>
+        <!-- 横向量 -->
+        <g fill="#FFFFFF" stroke="var(--ink-primary, #23323E)" stroke-width="1.15">
+          <rect x="954" y="572" width="24" height="19"/>
+          <rect x="978" y="572" width="24" height="19"/>
+          <rect x="1002" y="572" width="24" height="19"/>
+          <rect x="1026" y="572" width="24" height="19"/>
+        </g>
+
+        <!-- 专家指令分隔线（两端蓝圆点） -->
+        <line x1="846" y1="678" x2="900" y2="678" stroke="var(--c2, #1F557B)" stroke-width="2"/>
+        <circle cx="846" cy="678" r="3.5" fill="var(--c2, #1F557B)"/>
+        <line x1="1012" y1="678" x2="1066" y2="678" stroke="var(--c2, #1F557B)" stroke-width="2"/>
+        <circle cx="1066" cy="678" r="3.5" fill="var(--c2, #1F557B)"/>
+
+        <!-- 卡片底部指令示例 -->
+        <g transform="translate(838, 706)">
+          <rect x="0" y="6" width="16" height="16" fill="#DEC4B5" stroke="#364652" stroke-width="1.15"/>
+          <line x1="16" y1="14" x2="25" y2="14" stroke="#364652" stroke-width="1.15"/>
+          <text x="32" y="18" font-size="11" fill="#23323E" text-anchor="middle">X</text>
+          <line x1="46" y1="2" x2="46" y2="28" stroke="#364652" stroke-width="1.2"/>
+          <text x="64" y="18" font-size="10.5" fill="#23323E" text-anchor="middle">H₂N</text>
+          <line x1="77" y1="14" x2="86" y2="14" stroke="#364652" stroke-width="1.15"/>
+          <circle cx="93" cy="14" r="6.5" fill="#D5C6E8" stroke="#364652" stroke-width="1.15"/>
+          <line x1="112" y1="14" x2="142" y2="14" stroke="var(--c3, #5491C7)" stroke-width="1.6" marker-end="url(#arrBlueSm)"/>
+          <rect x="158" y="12" width="16" height="16" fill="#DEC4B5" stroke="#364652" stroke-width="1.15"/>
+          <path d="M174 20 L190 10 L205 20" fill="none" stroke="#364652" stroke-width="1.15"/>
+          <text x="190" y="6" font-size="9.5" fill="#23323E" text-anchor="middle">H—M</text>
+          <circle cx="212" cy="20" r="6.5" fill="#D5C6E8" stroke="#364652" stroke-width="1.15"/>
+        </g>
+
+        <!-- 底部大括弧 -->
+        <path d="M814 776 L814 784 L1112 784 L1112 776" fill="none" stroke="#BDC3C5" stroke-width="1.4"/>
+      </g>
+    </g>
+
+    <!-- ============ PANEL e: 专家知识构成环形图 ============ -->
+    <g id="panel-e">
+      <!-- 圆环中心 (238, 1004), 半径 86, 线宽 22, 周长 2*pi*86 = 540.35 -->
+      <!-- 70.69% = 381.97, 17.22% = 93.05, 12.09% = 65.33 -->
+      <circle cx="238" cy="1004" r="86" fill="none" stroke="var(--c3, #5491C7)" stroke-width="22"
+              stroke-dasharray="382 540.35" stroke-dashoffset="0" transform="rotate(-90 238 1004)"/>
+      <circle cx="238" cy="1004" r="86" fill="none" stroke="#99C5E7" stroke-width="22"
+              stroke-dasharray="93.1 540.35" stroke-dashoffset="-382" transform="rotate(-90 238 1004)"/>
+      <circle cx="238" cy="1004" r="86" fill="none" stroke="var(--c1, #CFEBF9)" stroke-width="22"
+              stroke-dasharray="65.35 540.35" stroke-dashoffset="-475.1" transform="rotate(-90 238 1004)"/>
+      <!-- 极细白色分割线 -->
+      <g stroke="#FFFFFF" stroke-width="1.6">
+        <line x1="238" y1="907" x2="238" y2="929"/>
+      </g>
+      <!-- 引出折线 -->
+      <polyline points="170,928 158,912 126,912" fill="none" stroke="var(--c3, #5491C7)" stroke-width="1.3"/>
+      <polyline points="148,1046 130,1066 106,1066" fill="none" stroke="var(--c3, #5491C7)" stroke-width="1.3"/>
+      <polyline points="326,974 374,974" fill="none" stroke="var(--c3, #5491C7)" stroke-width="1.3"/>
+    </g>
+
+    <!-- ============ PANEL f: 推理预测日志与验证模块 ============ -->
+    <g id="panel-f">
+      <!-- e → f 箭头 -->
+      <line x1="472" y1="1004" x2="498" y2="1004" stroke="#9AA2A9" stroke-width="2.8" marker-end="url(#arrGray)"/>
+      <!-- 左侧大括号 [ -->
+      <path d="M524 900 L514 900 L514 1110 L524 1110" fill="none" stroke="#BDC3C5" stroke-width="1.8"/>
+      <!-- 右侧大括号 ] -->
+      <path d="M942 900 L952 900 L952 1110 L942 1110" fill="none" stroke="#BDC3C5" stroke-width="1.8"/>
+      <!-- 日志 → 验证图框箭头 -->
+      <line x1="960" y1="1004" x2="984" y2="1004" stroke="#9AA2A9" stroke-width="2.8" marker-end="url(#arrGray)"/>
+
+      <!-- 右侧高精度实验验证视觉卡片（极简几何容器+收敛微仪表，零外图） -->
+      <g id="verify-card" data-edit="card">
+        <rect x="992" y="902" width="150" height="168" rx="4" fill="url(#verifyBg)" stroke="#CBD5E1" stroke-width="1"/>
+        <!-- 顶部刻度标尺纹理 -->
+        <rect x="992" y="902" width="150" height="32" rx="4" fill="#46525C" opacity="0.55"/>
+        <rect x="1038" y="914" width="58" height="12" rx="2" fill="#8C3A32"/>
+        <rect x="1044" y="926" width="46" height="16" fill="#B8C3CC" opacity="0.85"/>
+        <!-- 中央圆底容器剪影 + 内部高亮琥珀金沉积验证层 -->
+        <circle cx="1067" cy="1006" r="52" fill="url(#flaskGlow)" stroke="#9BB0C0" stroke-width="1.8"/>
+        <path d="M1022 1030 C1038 1054, 1096 1054, 1112 1030 C1098 1020, 1036 1020, 1022 1030 Z" fill="var(--c5, #E6B53A)" opacity="0.72"/>
+        <!-- 反光高光弧 -->
+        <path d="M1032 986 C1026 1002, 1030 1018, 1040 1028" fill="none" stroke="#FFFFFF" stroke-width="2.4" opacity="0.38" stroke-linecap="round"/>
+        <!-- 标签贴纸 -->
+        <rect x="1050" y="958" width="34" height="18" rx="2" fill="#E2E8F0" opacity="0.9"/>
+        <text x="1067" y="971" font-size="9.5" font-weight="700" fill="#1E293B" text-anchor="middle" font-family="Consolas, monospace">96%</text>
+        <!-- 微型收敛曲线叠层 -->
+        <polyline points="1030,1016 1046,1008 1060,992 1078,986 1098,982" fill="none" stroke="var(--c1, #CFEBF9)" stroke-width="2" stroke-linecap="round" opacity="0.92"/>
+        <circle cx="1098" cy="982" r="3" fill="var(--c1, #CFEBF9)"/>
+      </g>
+    </g>
+  </svg>
+
+  <!-- ============ 文字排版层（清晰锐利 HTML 排版） ============ -->
+  <!-- Panel a 文字 -->
+  <div class="panel-letter" style="left: 12px; top: 10px;">a</div>
+  <div class="txt-sm" style="left: 328px; top: 41px; text-align: left; font-weight: 600;">结构<br>特征</div>
+  <div class="txt-sm" style="left: 414px; top: 41px; text-align: left; font-weight: 600;">统计<br>编码</div>
+  <div class="txt" style="left: 247px; top: 130px; width: 106px; font-size: 11.8px;" data-edit="badge">输入表征<br>向量 (IFV)</div>
+  <div class="txt" style="left: 247px; top: 288px; width: 106px; font-size: 11.8px;" data-edit="badge">输出表征<br>向量 (OFV)</div>
+  <div class="txt" style="left: 360px; top: 210px; width: 90px; font-weight: 600;" data-edit="formula">OFV − IFV</div>
+  <div class="txt" style="left: 444px; top: 124px; width: 52px; font-weight: 500;" data-edit="formula">输入<br><i>φ</i></div>
+
+  <!-- Panel b 文字 -->
+  <div class="panel-letter" style="left: 526px; top: 10px;">b</div>
+  <div class="panel-title" style="left: 554px; top: 12px;">特征映射网络 (KMN)</div>
+  <div class="txt" style="left: 550px; top: 53px; width: 140px; font-weight: 600;" data-edit="formula">6,144 维输入</div>
+  <div class="txt" style="left: 544px; top: 243px; width: 152px; font-weight: 600; line-height: 1.32;" data-edit="formula">128 维潜空间<br>RSFP 向量</div>
+  <div class="txt" style="left: 560px; top: 332px; width: 120px; line-height: 1.25;">语义空间<br>类别划分</div>
+
+  <!-- Panel c 文字 -->
+  <div class="panel-letter" style="left: 786px; top: 10px;">c</div>
+  <div class="panel-title" style="left: 814px; top: 12px;">(部分) 语义特征宇宙</div>
+  <div class="txt" style="left: 1024px; top: 28px; width: 126px; line-height: 1.24;" data-edit="badge">
+    <span style="color: #C86C2B; font-weight: 700;">高维迁移簇</span><br>
+    <span style="font-size: 11.4px;">A 类协同耦合子集</span>
+  </div>
+  <div class="txt" style="left: 762px; top: 330px; width: 136px; line-height: 1.24;" data-edit="badge">
+    <span style="color: #2B8A6E; font-weight: 700;">基础映射簇</span><br>
+    <span style="font-size: 11.4px;">B 类稳态映射子集</span>
+  </div>
+  <div class="txt" style="left: 1022px; top: 330px; width: 130px; line-height: 1.24;" data-edit="badge">
+    <span style="color: #A16337; font-weight: 700;">强耦合簇</span><br>
+    <span style="font-size: 11.4px;">C 类催化寻优子集</span>
+  </div>
+
+  <!-- Panel d 文字 -->
+  <div class="panel-letter" style="left: 12px; top: 400px;">d</div>
+  <div class="vor-title">基于 Voronoi 分区的 FAISS 专家聚类</div>
+  <div class="txt-pill" style="left: 452px; top: 465px; width: 140px; font-weight: 600;">耦合推理与关联<br>子域专家组</div>
+  <div class="txt-pill" style="left: 462px; top: 544px; width: 120px; font-weight: 600;">结构重组<br>专家组</div>
+  <div class="txt-pill" style="left: 462px; top: 622px; width: 120px; font-weight: 600;">序列延伸<br>专家组</div>
+  <div class="txt-pill" style="left: 462px; top: 700px; width: 120px; font-weight: 600;">拓扑变换<br>专家组</div>
+  <div class="txt" style="left: 138px; top: 760px; width: 492px; font-size: 12.6px; color: var(--ink-secondary, #4B5660);">
+    无监督专家分区机制（不与单一先验方法强绑定）
+  </div>
+
+  <!-- 专家栈卡片内文字 -->
+  <div class="txt" style="left: 988px; top: 462px; width: 96px; font-size: 14px; font-weight: 600; text-align: right; line-height: 1.25;">领域专家<br>大模型</div>
+  <div class="txt" style="left: 944px; top: 600px; width: 122px; font-size: 12.2px; font-weight: 500; line-height: 1.28;">低秩自适应<br>微调 (LoRA)</div>
+  <div class="txt" style="left: 904px; top: 669px; width: 104px; font-size: 12.2px; font-weight: 600; background: var(--c1, #CFEBF9);">专家指令模板</div>
+  <div class="txt" style="left: 882px; top: 790px; width: 162px; font-size: 13px; font-weight: 500; color: var(--ink-primary, #23323E);" data-edit="formula">× 2,498 个并行专家</div>
+
+  <!-- Panel e 文字 -->
+  <div class="panel-letter" style="left: 12px; top: 866px;">e</div>
+  <div class="panel-title" style="left: 62px; top: 874px;">专家知识分布构成</div>
+  <div class="txt" style="left: 14px; top: 906px; width: 112px; font-size: 12.2px; line-height: 1.3;" data-edit="badge">
+    协同迁移规则<br>及其关联子簇<br><b>12.09%</b>
+  </div>
+  <div class="txt" style="left: 12px; top: 1054px; width: 92px; font-size: 12.2px; line-height: 1.3;" data-edit="badge">
+    稳态映射子簇<br><b>17.22%</b>
+  </div>
+  <div class="txt" style="left: 374px; top: 954px; width: 106px; font-size: 12.2px; line-height: 1.32;" data-edit="badge">
+    核心主导子簇<br>专家主任务域<br><b>70.69%</b>
+  </div>
+  <div class="txt" style="left: 170px; top: 958px; width: 136px; font-size: 12.5px; line-height: 1.36;" data-edit="formula">
+    专家编号：<b>883</b><br>
+    质心距离：<b>85.51</b><br>
+    <span style="font-size: 11.5px; color: var(--ink-secondary, #4B5660);">(置信度)</span><br>
+    <i>n</i> = 1,167
+  </div>
+
+  <!-- Panel f 文字 -->
+  <div class="panel-letter" style="left: 500px; top: 866px;">f</div>
+  <div class="panel-title" style="left: 694px; top: 874px; width: 100px; text-align: center;">推理预测</div>
+
+  <div class="log-box" data-edit="card">
+    在标准化潜空间中加载 <b>目标输入状态向量</b>（<b>0.50</b> 基准权重，<b>1.41</b> 归一化尺度）与先验约束矩阵（<b>20</b> 维投影），注入 <b>核心路由专家模块</b> 及耦合算子（<b>0.26</b>，<b>1.69</b> 步长）与全局调控因子（<b>1.38</b>，<b>4.2</b> 阻尼）。在 <em>常稳态约束</em> 下初始化采样序列，执行迭代寻优 <em>20 轮</em>，加载协同权重（<b>0.13</b>、<b>0.14</b>）与低秩适配参数（<b>0.14</b>），经收敛判据 <em>监控验证</em> 后输出候选方案。进一步在 <em>110°</em> 搜索阈值下回火微调 <em>16 轮</em>，通过残差过滤与 <b>分层稀疏剪枝</b>（<b>20%</b> 阈值窗口）剔除低置信分支，最终获得高精度最优解集（<b>0.60</b> 增益，<b>1.16</b> 加速比，<b>82%</b> 理论置信度），呈现 <span class="hl">高稳定度最优解</span>。
+  </div>
+
+  <div class="txt" style="left: 988px; top: 1076px; width: 158px; font-size: 12.2px; line-height: 1.32;" data-edit="badge">
+    实证闭环精确验证：<br>
+    <b>96% 独立达成率</b>
+  </div>
+</div>
+
+<!-- 确定性内联脚本：生成 Panel c 的高密度树状合成聚类点云（零外部依赖） -->
+<script>
+(function() {
+  var svgEl = document.querySelector("#figRoot svg");
+  var container = document.getElementById("universe-dots");
+  if (!svgEl || !container) return;
+  var ns = svgEl.namespaceURI;
+
+  // 确定性伪随机数（Linear Congruential Generator）
+  var seed = 20260317;
+  function rand() {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+
+  var cx = 956, cy = 186, R = 141;
+  var frag = document.createDocumentFragment();
+
+  function addDot(x, y, r, color, opacity) {
+    var c = document.createElementNS(ns, "circle");
+    c.setAttribute("cx", x.toFixed(1));
+    c.setAttribute("cy", y.toFixed(1));
+    c.setAttribute("r", r.toFixed(2));
+    c.setAttribute("fill", color);
+    if (opacity < 1) c.setAttribute("opacity", opacity.toFixed(2));
+    frag.appendChild(c);
+  }
+
+  // 主体多枝干蓝色聚类星云（高密度珊瑚/分支树状语义宇宙质感）
+  var bluePalette = ["#1B6FB2", "#2C87CC", "#3FA0E0", "#5491C7", "#1F557B"];
+  var hubs = [
+    [956, 120], [922, 102], [992, 108], [892, 138], [948, 168],
+    [1018, 142], [858, 188], [912, 202], [964, 214], [1038, 200],
+    [888, 248], [932, 264], [982, 268], [1014, 282], [962, 300],
+    [926, 296], [860, 254], [834, 216], [1058, 168], [1066, 218],
+    [914, 72], [966, 68], [872, 106], [1032, 102], [832, 158],
+    [974, 152], [938, 238], [998, 240], [888, 178], [1004, 182]
+  ];
+
+  // 生成各簇的树枝状延展点群
+  for (var h = 0; h < hubs.length; h++) {
+    var hx = hubs[h][0], hy = hubs[h][1];
+    var branches = 7 + Math.floor(rand() * 4);
+    for (var b = 0; b < branches; b++) {
+      var ang = rand() * Math.PI * 2;
+      var bx = hx, by = hy;
+      var steps = 8 + Math.floor(rand() * 8);
+      for (var s = 0; s < steps; s++) {
+        ang += (rand() - 0.5) * 0.85;
+        var stepLen = 2.4 + rand() * 3.5;
+        bx += Math.cos(ang) * stepLen;
+        by += Math.sin(ang) * stepLen;
+        var dx = bx - cx, dy = by - cy;
+        if (dx * dx + dy * dy <= R * R) {
+          var count = 3 + Math.floor(rand() * 2);
+          for (var k = 0; k < count; k++) {
+            var px = bx + (rand() - 0.5) * 4.8;
+            var py = by + (rand() - 0.5) * 4.8;
+            var col = bluePalette[Math.floor(rand() * bluePalette.length)];
+            addDot(px, py, 0.9 + rand() * 0.95, col, 0.72 + rand() * 0.28);
+          }
+        }
+      }
+    }
+  }
+
+  // 高亮橙棕子簇（严格对齐 3 个白色轮廓圈位置）
+  var orangePalette = ["#D97C36", "#E5984F", "#B65F29", "#E6B53A"];
+  var orangeZones = [
+    // 左下圈
+    { x: 860, y: 204, rx: 22, ry: 38, n: 190 },
+    // 右下圈
+    { x: 1038, y: 210, rx: 21, ry: 28, n: 160 },
+    // 右上小圈
+    { x: 1008, y: 88, rx: 7, ry: 7, n: 34 }
+  ];
+  for (var z = 0; z < orangeZones.length; z++) {
+    var oz = orangeZones[z];
+    for (var i = 0; i < oz.n; i++) {
+      var a = rand() * Math.PI * 2;
+      var rr = Math.sqrt(rand());
+      var ox = oz.x + Math.cos(a) * oz.rx * rr + (rand() - 0.5) * 6;
+      var oy = oz.y + Math.sin(a) * oz.ry * rr + (rand() - 0.5) * 6;
+      var ocol = orangePalette[Math.floor(rand() * orangePalette.length)];
+      addDot(ox, oy, 1.0 + rand() * 0.9, ocol, 0.85 + rand() * 0.15);
+    }
+  }
+
+  container.appendChild(frag);
+})();
+</script>
+</body>
+</html>

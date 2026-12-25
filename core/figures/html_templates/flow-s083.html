@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>智能体隔离容器沙盒环境构建与多步交互轨迹采样流水线架构图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1a1f24;
+    --ink-muted: #4b5563;
+    --c1: #1e9687;
+    --c1-tint: #b8e3dc;
+    --c2: #2288c4;
+    --c2-tint: #b6def5;
+    --c3: #d46244;
+    --c3-tint: #f3c4b7;
+    --c4: #f7cba8;
+    --c4-tint: #fce5d8;
+    --c5: #df1614;
+    --c5-tint: #fce8e8;
+    --c6: #1ebbd7;
+    --c6-tint: #e0f6fa;
+    --bar-accept: #e5ecef;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", Arial, sans-serif;
+    color: var(--ink-primary, #1a1f24);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1160px;
+    height: 550px;
+    overflow: hidden;
+    background: var(--canvas-bg, #ffffff);
+  }
+
+  /* Main three section panels */
+  .panel {
+    position: absolute;
+    border-style: solid;
+    border-width: 2.5px;
+    border-radius: 2px;
+  }
+
+  .panel-left {
+    left: 10px;
+    top: 10px;
+    width: 426px;
+    height: 530px;
+    background: var(--c1-tint, #bce0e1);
+    border-color: var(--c1, #238e7f);
+  }
+
+  .panel-top-right {
+    left: 454px;
+    top: 10px;
+    width: 696px;
+    height: 174px;
+    background: var(--c2-tint, #c0e2f6);
+    border-color: var(--c2, #278cb5);
+  }
+
+  .panel-bottom-right {
+    left: 454px;
+    top: 202px;
+    width: 696px;
+    height: 338px;
+    background: var(--c3-tint, #f2cbc2);
+    border-color: var(--c3, #c9684b);
+  }
+
+  .panel-title {
+    position: absolute;
+    top: 5px;
+    left: 16px;
+    right: 16px;
+    text-align: center;
+    font-size: 17.5px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    color: var(--ink-primary, #1a1f24);
+    line-height: 22px;
+  }
+
+  .panel-top-right .panel-title {
+    left: 190px;
+    right: 190px;
+  }
+
+  /* Dashed inner containers */
+  .dash-box {
+    position: absolute;
+    border: 1.6px dashed #22292f;
+    border-radius: 2px;
+    background: transparent;
+  }
+
+  .dash-title {
+    position: absolute;
+    top: 5px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--ink-primary, #1a1f24);
+    line-height: 20px;
+  }
+
+  /* Peach solid sub-boxes (Score Model, LLMs, Agent, Verification) */
+  .solid-box {
+    position: absolute;
+    background: var(--c4, #f5c9a8);
+    border: 1.8px solid #1f2428;
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    color: var(--ink-primary, #1a1f24);
+    text-align: center;
+  }
+
+  /* Rounded soft cards inside Instances Generation */
+  .soft-card {
+    position: absolute;
+    background: var(--c4-tint, #fae3d6);
+    border: 1.4px solid #3c3a3a;
+    border-radius: 14px;
+  }
+
+  .soft-card-title {
+    position: absolute;
+    top: 5px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--ink-primary, #1a1f24);
+    line-height: 16px;
+  }
+
+  /* Icon + label tiles */
+  .item {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+  }
+
+  .item-label {
+    margin-top: 3px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-primary, #1a1f24);
+    text-align: center;
+    line-height: 13px;
+    white-space: nowrap;
+  }
+
+  .item-label-sm {
+    margin-top: 2px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1a1f24);
+    text-align: center;
+    line-height: 12.5px;
+    white-space: nowrap;
+  }
+
+  /* Rotated labels */
+  .rot-label {
+    position: absolute;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--ink-primary, #1a1f24);
+    white-space: nowrap;
+    line-height: 16px;
+  }
+
+  /* EXAMPLE / 示例 badge */
+  .example-badge {
+    position: absolute;
+    width: 60px;
+    height: 28px;
+    background: var(--c6, #26b8d4);
+    border: 2px solid #1a1f24;
+    border-radius: 4px;
+    transform: rotate(-5deg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 900;
+    color: #ffffff;
+    letter-spacing: 1px;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+    box-shadow: 1px 1px 0 #1a1f24;
+  }
+
+  /* Bar chart rows in Top-Right */
+  .chart-wrap {
+    position: absolute;
+    left: 716px;
+    top: 43px;
+    width: 212px;
+    height: 128px;
+  }
+
+  .chart-legend {
+    position: absolute;
+    left: 88px;
+    top: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 14px;
+    white-space: nowrap;
+  }
+
+  .legend-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .bar-row {
+    position: absolute;
+    left: 0;
+    width: 212px;
+    height: 13px;
+    display: flex;
+    align-items: center;
+  }
+
+  .bar-name {
+    width: 84px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-primary, #1a1f24);
+    text-align: left;
+    padding-left: 16px;
+    line-height: 13px;
+    white-space: nowrap;
+  }
+
+  .bar-track {
+    display: flex;
+    height: 10.5px;
+    border: 1px solid #1a1f24;
+    background: var(--bar-accept, #e5ecef);
+  }
+
+  .bar-accept {
+    height: 100%;
+    background: var(--bar-accept, #e5ecef);
+  }
+
+  .bar-discard {
+    height: 100%;
+    background: var(--c5, #df1614);
+    border-left: 1px solid #1a1f24;
+  }
+
+  .score-list {
+    position: absolute;
+    left: 634px;
+    top: 44px;
+    width: 44px;
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 16.5px;
+    color: var(--ink-primary, #1a1f24);
+    text-align: center;
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+
+  .score-caption {
+    position: absolute;
+    left: 572px;
+    top: 120px;
+    width: 102px;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 15.5px;
+    color: var(--ink-primary, #1a1f24);
+    text-align: center;
+  }
+
+  /* Overlay SVG layer for arrows & vector accents */
+  svg.overlay {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1160px;
+    height: 550px;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ==================== 3 Main Colored Panels ==================== -->
+  <div class="panel panel-left" data-edit="card">
+    <div class="panel-title">数据源采集与筛选</div>
+  </div>
+
+  <div class="panel panel-top-right" data-edit="card">
+    <div class="panel-title">容器镜像构建与优选</div>
+  </div>
+
+  <div class="panel panel-bottom-right" data-edit="card">
+    <div class="panel-title">任务实例生成与轨迹采样</div>
+  </div>
+
+  <!-- ==================== Left Panel Inner Structure ==================== -->
+  <!-- Repos dashed box -->
+  <div class="dash-box" style="left:262px; top:52px; width:136px; height:96px;" data-edit="card"></div>
+
+  <!-- Specific Domains dashed box -->
+  <div class="dash-box" style="left:20px; top:166px; width:276px; height:210px;" data-edit="card">
+    <div class="dash-title">特定领域方向</div>
+  </div>
+
+  <!-- Search & Filter vertical dashed box -->
+  <div class="dash-box" style="left:336px; top:208px; width:88px; height:158px;" data-edit="card"></div>
+  <div class="rot-label" style="left:286px; top:280px; transform: rotate(-90deg); width:80px; text-align:center;">检索与过滤</div>
+
+  <!-- Bottom source dashed box -->
+  <div class="dash-box" style="left:22px; top:398px; width:224px; height:114px;" data-edit="card"></div>
+
+  <!-- Left Panel Top Row Items -->
+  <div class="item" style="left:26px; top:66px; width:64px;">
+    <svg width="42" height="42" viewBox="0 0 42 42" data-edit="illustration">
+      <rect x="3" y="3" width="36" height="36" rx="8" fill="#14171a"/>
+      <path d="M21 10c-6.1 0-11 4.9-11 11 0 4.9 3.1 9 7.5 10.4.6.1.8-.2.8-.5v-1.9c-3 .7-3.7-1.4-3.7-1.4-.5-1.3-1.2-1.6-1.2-1.6-1-.7.1-.7.1-.7 1.1.1 1.7 1.1 1.7 1.1 1 1.7 2.6 1.2 3.2.9.1-.7.4-1.2.7-1.5-2.4-.3-4.9-1.2-4.9-5.4 0-1.2.4-2.1 1.1-2.9-.1-.3-.5-1.4.1-2.9 0 0 .9-.3 3 1.1.9-.2 1.8-.4 2.8-.4s1.9.1 2.8.4c2.1-1.4 3-1.1 3-1.1.6 1.5.2 2.6.1 2.9.7.8 1.1 1.7 1.1 2.9 0 4.2-2.5 5.1-4.9 5.4.4.3.7 1 .7 2v3c0 .3.2.6.8.5 4.4-1.4 7.5-5.5 7.5-10.4 0-6.1-4.9-11-11-11z" fill="#ffffff"/>
+    </svg>
+    <div class="item-label">开源托管</div>
+  </div>
+
+  <div class="item" style="left:120px; top:56px; width:108px;">
+    <svg width="46" height="46" viewBox="0 0 48 48" data-edit="illustration">
+      <rect x="6" y="7" width="34" height="30" rx="3" fill="#ffffff" stroke="#1f2428" stroke-width="2"/>
+      <rect x="6" y="7" width="34" height="7" rx="1" fill="#8fd3c8" stroke="#1f2428" stroke-width="2"/>
+      <circle cx="11" cy="10.5" r="1.3" fill="#df1614"/>
+      <circle cx="15.5" cy="10.5" r="1.3" fill="#f5b82e"/>
+      <circle cx="20" cy="10.5" r="1.3" fill="#2ea043"/>
+      <line x1="11" y1="19" x2="22" y2="19" stroke="#278cb5" stroke-width="2"/>
+      <line x1="11" y1="24" x2="19" y2="24" stroke="#64748b" stroke-width="2"/>
+      <line x1="11" y1="29" x2="18" y2="29" stroke="#64748b" stroke-width="2"/>
+      <!-- Key -->
+      <circle cx="28" cy="21" r="5" fill="#df4b33" stroke="#1f2428" stroke-width="1.8"/>
+      <circle cx="28" cy="21" r="2" fill="#f7c948"/>
+      <path d="M33 21h9v4h-2.5v-2h-2v2H33z" fill="#df4b33" stroke="#1f2428" stroke-width="1.6" stroke-linejoin="round"/>
+      <!-- Magnifier -->
+      <circle cx="24" cy="30" r="7" fill="#d9f2f7" stroke="#1f2428" stroke-width="2"/>
+      <circle cx="24" cy="30" r="4" fill="#a8e1ee"/>
+      <path d="M29.2 35.2l5.8 5.8" stroke="#c9684b" stroke-width="4" stroke-linecap="round"/>
+      <path d="M29.2 35.2l5.8 5.8" stroke="#1f2428" stroke-width="1.4" stroke-linecap="round"/>
+    </svg>
+    <div class="item-label">目标语言筛选</div>
+  </div>
+
+  <!-- Repos icon inside dashed box (left cluster + right cluster) -->
+  <div class="item" style="left:272px; top:74px; width:46px;">
+    <svg width="46" height="44" viewBox="0 0 50 48" data-edit="illustration">
+      <!-- Purple DB cylinder -->
+      <ellipse cx="14" cy="18" rx="9" ry="3.5" fill="#9b5de5" stroke="#1f2428" stroke-width="1.5"/>
+      <path d="M5 18v16c0 1.9 4 3.5 9 3.5s9-1.6 9-3.5V18" fill="#7c3aed" stroke="#1f2428" stroke-width="1.5"/>
+      <path d="M5 23c0 1.9 4 3.5 9 3.5s9-1.6 9-3.5" fill="none" stroke="#1f2428" stroke-width="1.4"/>
+      <path d="M5 28.5c0 1.9 4 3.5 9 3.5s9-1.6 9-3.5" fill="none" stroke="#1f2428" stroke-width="1.4"/>
+      <!-- Yellow folders -->
+      <path d="M28 8h7l2 3h10v10H28z" fill="#fbbf24" stroke="#1f2428" stroke-width="1.4"/>
+      <path d="M28 21h7l2 3h10v10H28z" fill="#facc15" stroke="#1f2428" stroke-width="1.4"/>
+      <path d="M28 34h7l2 3h10v9H28z" fill="#fde047" stroke="#1f2428" stroke-width="1.4"/>
+      <path d="M23 24h5M23 18l5-4M23 30l5 8" stroke="#1f2428" stroke-width="1.4"/>
+    </svg>
+  </div>
+  <div class="item" style="left:342px; top:60px; width:46px;">
+    <svg width="46" height="44" viewBox="0 0 50 48" data-edit="illustration">
+      <ellipse cx="14" cy="18" rx="9" ry="3.5" fill="#9b5de5" stroke="#1f2428" stroke-width="1.5"/>
+      <path d="M5 18v16c0 1.9 4 3.5 9 3.5s9-1.6 9-3.5V18" fill="#7c3aed" stroke="#1f2428" stroke-width="1.5"/>
+      <path d="M5 23c0 1.9 4 3.5 9 3.5s9-1.6 9-3.5" fill="none" stroke="#1f2428" stroke-width="1.4"/>
+      <path d="M5 28.5c0 1.9 4 3.5 9 3.5s9-1.6 9-3.5" fill="none" stroke="#1f2428" stroke-width="1.4"/>
+      <path d="M28 8h7l2 3h10v10H28z" fill="#fbbf24" stroke="#1f2428" stroke-width="1.4"/>
+      <path d="M28 21h7l2 3h10v10H28z" fill="#facc15" stroke="#1f2428" stroke-width="1.4"/>
+      <path d="M28 34h7l2 3h10v9H28z" fill="#fde047" stroke="#1f2428" stroke-width="1.4"/>
+      <path d="M23 24h5M23 18l5-4M23 30l5 8" stroke="#1f2428" stroke-width="1.4"/>
+    </svg>
+  </div>
+  <!-- Diagonal dots between repo clusters -->
+  <div style="position:absolute; left:322px; top:94px; width:16px; height:16px;">
+    <svg width="18" height="18" viewBox="0 0 18 18">
+      <circle cx="3" cy="13" r="1.8" fill="#1a1f24"/>
+      <circle cx="9" cy="8.5" r="1.8" fill="#1a1f24"/>
+      <circle cx="15" cy="4" r="1.8" fill="#1a1f24"/>
+    </svg>
+  </div>
+  <div style="position:absolute; left:262px; top:126px; width:136px; text-align:center; font-size:12px; font-weight:800;">代码仓库</div>
+
+  <!-- Specific Domains 4x2 Icon Grid -->
+  <!-- Row 1 -->
+  <div class="item" style="left:25px; top:202px; width:62px;">
+    <svg width="40" height="40" viewBox="0 0 42 42" data-edit="illustration">
+      <path d="M21 4L6 10v10c0 9.6 6.4 16.5 15 19 8.6-2.5 15-9.4 15-19V10L21 4z" fill="#2563eb"/>
+      <path d="M21 4L6 10v10c0 9.6 6.4 16.5 15 19V4z" fill="#38bdf8"/>
+      <path d="M14.5 21.5l4.5 4.5 8.5-9.5" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="item-label-sm">安全防护</div>
+  </div>
+
+  <div class="item" style="left:92px; top:202px; width:62px;">
+    <svg width="40" height="40" viewBox="0 0 42 42" data-edit="illustration">
+      <g stroke="#7e22ce" stroke-width="3" stroke-linecap="round">
+        <line x1="14" y1="5" x2="14" y2="10"/><line x1="21" y1="5" x2="21" y2="10"/><line x1="28" y1="5" x2="28" y2="10"/>
+        <line x1="14" y1="32" x2="14" y2="37"/><line x1="21" y1="32" x2="21" y2="37"/><line x1="28" y1="32" x2="28" y2="37"/>
+        <line x1="5" y1="14" x2="10" y2="14"/><line x1="5" y1="21" x2="10" y2="21"/><line x1="5" y1="28" x2="10" y2="28"/>
+        <line x1="32" y1="14" x2="37" y2="14"/><line x1="32" y1="21" x2="37" y2="21"/><line x1="32" y1="28" x2="37" y2="28"/>
+      </g>
+      <rect x="10" y="10" width="22" height="22" rx="4" fill="#9333ea"/>
+      <rect x="15" y="15" width="12" height="12" rx="2" fill="#e9d5ff"/>
+      <rect x="18" y="18" width="6" height="6" rx="1" fill="#7e22ce"/>
+    </svg>
+    <div class="item-label-sm">虚拟仿真</div>
+  </div>
+
+  <div class="item" style="left:159px; top:202px; width:62px;">
+    <svg width="40" height="40" viewBox="0 0 42 42" data-edit="illustration">
+      <rect x="4" y="6" width="18" height="14" rx="2" fill="#ef4444" stroke="#1f2428" stroke-width="1.4"/>
+      <polygon points="11,9.5 11,16.5 17,13" fill="#ffffff"/>
+      <rect x="23" y="6" width="15" height="14" rx="2" fill="#38bdf8" stroke="#1f2428" stroke-width="1.4"/>
+      <path d="M25 18l4-5 3 3 2-2 2 4z" fill="#1e3a8a"/>
+      <circle cx="33.5" cy="10" r="1.8" fill="#fef08a"/>
+      <rect x="7" y="22" width="28" height="14" rx="2" fill="#facc15" stroke="#1f2428" stroke-width="1.4"/>
+      <polygon points="18,25 18,33 26,29" fill="#df1614"/>
+    </svg>
+    <div class="item-label-sm">多模态</div>
+  </div>
+
+  <div class="item" style="left:226px; top:202px; width:64px;">
+    <svg width="42" height="40" viewBox="0 0 46 42" data-edit="illustration">
+      <circle cx="13" cy="12" r="5" fill="#fbbf24"/>
+      <circle cx="33" cy="10" r="4" fill="#38bdf8"/>
+      <circle cx="9" cy="28" r="4" fill="#34d399"/>
+      <line x1="17" y1="14" x2="29" y2="11" stroke="#64748b" stroke-width="1.8"/>
+      <line x1="12" y1="17" x2="10" y2="24" stroke="#64748b" stroke-width="1.8"/>
+      <line x1="17" y1="15" x2="24" y2="22" stroke="#64748b" stroke-width="1.8"/>
+      <circle cx="25" cy="22" r="4.5" fill="#ef4444"/>
+      <!-- Simple hand cursor -->
+      <path d="M25 22v11l3-2 2.5 5 2.5-1-2.5-5 4-1z" fill="#f3c6a5" stroke="#1f2428" stroke-width="1.3" stroke-linejoin="round"/>
+    </svg>
+    <div class="item-label-sm">环境交互</div>
+  </div>
+
+  <!-- Row 2 -->
+  <div class="item" style="left:25px; top:290px; width:62px;">
+    <svg width="40" height="40" viewBox="0 0 42 42" data-edit="illustration">
+      <ellipse cx="23" cy="10" rx="11" ry="4" fill="#fde047" stroke="#ca8a04" stroke-width="1.4"/>
+      <path d="M12 10v20c0 2.2 4.9 4 11 4s11-1.8 11-4V10" fill="#facc15" stroke="#ca8a04" stroke-width="1.4"/>
+      <path d="M12 17c0 2.2 4.9 4 11 4s11-1.8 11-4" fill="none" stroke="#ca8a04" stroke-width="1.3"/>
+      <path d="M12 24c0 2.2 4.9 4 11 4s11-1.8 11-4" fill="none" stroke="#ca8a04" stroke-width="1.3"/>
+      <rect x="4" y="19" width="24" height="12" rx="2" fill="#0284c7"/>
+      <text x="16" y="28.5" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="900" font-family="Arial">SQL</text>
+    </svg>
+    <div class="item-label-sm">数据库</div>
+  </div>
+
+  <div class="item" style="left:92px; top:290px; width:62px;">
+    <svg width="42" height="40" viewBox="0 0 44 42" data-edit="illustration">
+      <circle cx="14" cy="14" r="6" fill="none" stroke="#1f2428" stroke-width="2.6" stroke-dasharray="3 2"/>
+      <circle cx="14" cy="14" r="3" fill="#22c55e"/>
+      <polygon points="24,14 34,9 42,14 32,19" fill="#4ade80" stroke="#1f2428" stroke-width="1.4"/>
+      <polygon points="24,14 32,19 32,31 24,26" fill="#22c55e" stroke="#1f2428" stroke-width="1.4"/>
+      <polygon points="42,14 32,19 32,31 42,26" fill="#16a34a" stroke="#1f2428" stroke-width="1.4"/>
+      <path d="M6 27v8h14" fill="none" stroke="#1f2428" stroke-width="1.8"/>
+      <rect x="9" y="30" width="3" height="5" fill="#278cb5"/>
+      <rect x="14" y="27" width="3" height="8" fill="#ef4444"/>
+    </svg>
+    <div class="item-label-sm">模型训评</div>
+  </div>
+
+  <div class="item" style="left:159px; top:290px; width:62px;">
+    <svg width="42" height="40" viewBox="0 0 44 42" data-edit="illustration">
+      <rect x="4" y="8" width="24" height="24" rx="2" fill="#e2e8f0" stroke="#1f2428" stroke-width="1.6"/>
+      <rect x="4" y="8" width="24" height="6" fill="#64748b"/>
+      <rect x="8" y="18" width="7" height="10" fill="#fb923c" stroke="#1f2428" stroke-width="1.2"/>
+      <line x1="18" y1="19" x2="25" y2="19" stroke="#1f2428" stroke-width="1.6"/>
+      <line x1="18" y1="23" x2="25" y2="23" stroke="#1f2428" stroke-width="1.6"/>
+      <!-- Funnel -->
+      <polygon points="22,12 41,12 34,22 34,35 29,32 29,22" fill="#eab308" stroke="#1f2428" stroke-width="1.6" stroke-linejoin="round"/>
+      <circle cx="29" cy="9" r="2.2" fill="#38bdf8" stroke="#1f2428" stroke-width="1.2"/>
+      <circle cx="35" cy="8" r="2.2" fill="#22c55e" stroke="#1f2428" stroke-width="1.2"/>
+    </svg>
+    <div class="item-label-sm">数据处理</div>
+  </div>
+
+  <div class="item" style="left:226px; top:290px; width:64px;">
+    <svg width="40" height="40" viewBox="0 0 42 42" data-edit="illustration">
+      <circle cx="21" cy="21" r="15" fill="#4f46e5"/>
+      <ellipse cx="21" cy="21" rx="7" ry="15" fill="none" stroke="#dbeafe" stroke-width="2"/>
+      <line x1="6" y1="21" x2="36" y2="21" stroke="#dbeafe" stroke-width="2"/>
+      <path d="M8.5 13h25M8.5 29h25" fill="none" stroke="#dbeafe" stroke-width="1.8"/>
+      <circle cx="21" cy="21" r="15" fill="none" stroke="#1e3a8a" stroke-width="1.6"/>
+    </svg>
+    <div class="item-label-sm">网络服务</div>
+  </div>
+
+  <!-- Search & Filter box contents -->
+  <div class="item" style="left:340px; top:220px; width:80px;">
+    <svg width="46" height="46" viewBox="0 0 48 48" data-edit="illustration">
+      <rect x="6" y="7" width="34" height="30" rx="3" fill="#ffffff" stroke="#1f2428" stroke-width="2"/>
+      <rect x="6" y="7" width="34" height="7" rx="1" fill="#8fd3c8" stroke="#1f2428" stroke-width="2"/>
+      <circle cx="11" cy="10.5" r="1.3" fill="#df1614"/>
+      <circle cx="15.5" cy="10.5" r="1.3" fill="#f5b82e"/>
+      <circle cx="20" cy="10.5" r="1.3" fill="#2ea043"/>
+      <circle cx="28" cy="21" r="5" fill="#df4b33" stroke="#1f2428" stroke-width="1.8"/>
+      <circle cx="28" cy="21" r="2" fill="#f7c948"/>
+      <path d="M33 21h9v4h-2.5v-2h-2v2H33z" fill="#df4b33" stroke="#1f2428" stroke-width="1.6"/>
+      <circle cx="24" cy="30" r="7" fill="#d9f2f7" stroke="#1f2428" stroke-width="2"/>
+      <path d="M29.2 35.2l5.8 5.8" stroke="#c9684b" stroke-width="4" stroke-linecap="round"/>
+      <path d="M29.2 35.2l5.8 5.8" stroke="#1f2428" stroke-width="1.4" stroke-linecap="round"/>
+    </svg>
+    <div class="item-label">关键词</div>
+  </div>
+  <div class="solid-box" style="left:346px; top:318px; width:68px; height:32px; font-size:13.5px;" data-edit="badge">大模型</div>
+
+  <!-- Bottom External Context Row -->
+  <div class="item" style="left:30px; top:426px; width:64px;">
+    <svg width="46" height="36" viewBox="0 0 48 36" data-edit="illustration">
+      <rect x="4" y="4" width="40" height="28" rx="8" fill="#ef1d1d"/>
+      <polygon points="20,11 20,25 32,18" fill="#ffffff"/>
+    </svg>
+    <div class="item-label">视频教程</div>
+  </div>
+
+  <div class="item" style="left:98px; top:422px; width:68px;">
+    <svg width="44" height="44" viewBox="0 0 44 44" data-edit="illustration">
+      <circle cx="22" cy="20" r="14" fill="#fcd34d" stroke="#d97706" stroke-width="1.8"/>
+      <circle cx="17" cy="17" r="2.2" fill="#1f2428"/>
+      <circle cx="27" cy="17" r="2.2" fill="#1f2428"/>
+      <ellipse cx="13" cy="21" rx="2.6" ry="1.5" fill="#fb923c" opacity="0.7"/>
+      <ellipse cx="31" cy="21" rx="2.6" ry="1.5" fill="#fb923c" opacity="0.7"/>
+      <path d="M16 23c1.5 3.5 10.5 3.5 12 0" fill="none" stroke="#1f2428" stroke-width="2" stroke-linecap="round"/>
+      <!-- Hands -->
+      <path d="M11 27c-3 2-3 7 1 8s6-2 6-5" fill="#fde68a" stroke="#d97706" stroke-width="1.5"/>
+      <path d="M33 27c3 2 3 7-1 8s-6-2-6-5" fill="#fde68a" stroke="#d97706" stroke-width="1.5"/>
+    </svg>
+    <div class="item-label">开源社区</div>
+  </div>
+
+  <div class="item" style="left:170px; top:416px; width:68px;">
+    <svg width="46" height="46" viewBox="0 0 48 48" data-edit="illustration">
+      <ellipse cx="24" cy="28" rx="12" ry="13" fill="#1a1f24"/>
+      <circle cx="24" cy="14" r="9" fill="#1a1f24"/>
+      <ellipse cx="24" cy="30" rx="8" ry="10" fill="#ffffff"/>
+      <circle cx="20.5" cy="12" r="2.5" fill="#ffffff"/>
+      <circle cx="27.5" cy="12" r="2.5" fill="#ffffff"/>
+      <circle cx="21" cy="12" r="1.1" fill="#1a1f24"/>
+      <circle cx="27" cy="12" r="1.1" fill="#1a1f24"/>
+      <polygon points="20,16 28,16 24,20" fill="#f59e0b"/>
+      <ellipse cx="16" cy="39" rx="5.5" ry="3" fill="#f59e0b"/>
+      <ellipse cx="32" cy="39" rx="5.5" ry="3" fill="#f59e0b"/>
+    </svg>
+    <div class="item-label">系统文档</div>
+  </div>
+
+  <div class="item" style="left:264px; top:420px; width:72px;">
+    <svg width="46" height="46" viewBox="0 0 48 48" data-edit="illustration">
+      <circle cx="20" cy="22" r="11" fill="#94a3b8" stroke="#1f2428" stroke-width="1.8"/>
+      <circle cx="20" cy="22" r="5" fill="#e2e8f0" stroke="#1f2428" stroke-width="1.6"/>
+      <g fill="#94a3b8" stroke="#1f2428" stroke-width="1.4">
+        <rect x="17" y="7" width="6" height="5" rx="1"/>
+        <rect x="17" y="32" width="6" height="5" rx="1"/>
+        <rect x="5" y="19" width="5" height="6" rx="1"/>
+        <rect x="30" y="19" width="5" height="6" rx="1"/>
+      </g>
+      <!-- Hand touching gear -->
+      <path d="M27 25v11l-4-2-2 2 5 7h11l2-11-4-3v-4z" fill="#f3c6a5" stroke="#1f2428" stroke-width="1.6" stroke-linejoin="round"/>
+    </svg>
+    <div class="item-label">聚合采集</div>
+  </div>
+
+  <div class="item" style="left:348px; top:418px; width:76px;">
+    <svg width="48" height="48" viewBox="0 0 48 48" data-edit="illustration">
+      <!-- 3 incoming blue arrows -->
+      <path d="M24 3v9M20 9l4 4 4-4" fill="none" stroke="#38bdf8" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M11 7l6 6M12 13h5V8" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M37 7l-6 6M31 8v5h5" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Server stack -->
+      <rect x="10" y="18" width="28" height="8" rx="1.5" fill="#fbbf24" stroke="#1f2428" stroke-width="1.6"/>
+      <rect x="10" y="27" width="28" height="8" rx="1.5" fill="#fb923c" stroke="#1f2428" stroke-width="1.6"/>
+      <rect x="10" y="36" width="28" height="8" rx="1.5" fill="#ef4444" stroke="#1f2428" stroke-width="1.6"/>
+      <circle cx="15" cy="22" r="1.4" fill="#1f2428"/>
+      <circle cx="15" cy="31" r="1.4" fill="#1f2428"/>
+      <circle cx="15" cy="40" r="1.4" fill="#1f2428"/>
+      <line x1="21" y1="22" x2="33" y2="22" stroke="#1f2428" stroke-width="1.5"/>
+      <line x1="21" y1="31" x2="33" y2="31" stroke="#1f2428" stroke-width="1.5"/>
+      <line x1="21" y1="40" x2="33" y2="40" stroke="#1f2428" stroke-width="1.5"/>
+    </svg>
+    <div class="item-label">外部上下文</div>
+  </div>
+
+  <!-- ==================== Top-Right Panel Contents ==================== -->
+  <!-- Code Files stack -->
+  <div class="item" style="left:478px; top:38px; width:82px;">
+    <svg width="70" height="50" viewBox="0 0 74 52" data-edit="illustration">
+      <!-- Left small doc -->
+      <path d="M8 6h16l6 6v26H8z" fill="#64748b" stroke="#1f2428" stroke-width="1.5"/>
+      <polygon points="24,6 30,12 24,12" fill="#94a3b8" stroke="#1f2428" stroke-width="1.2"/>
+      <rect x="12" y="13" width="12" height="6" rx="1" fill="#1e293b"/>
+      <text x="18" y="18" text-anchor="middle" fill="#a5f3fc" font-size="6" font-weight="800">&lt;/&gt;</text>
+      <line x1="12" y1="24" x2="26" y2="24" stroke="#e2e8f0" stroke-width="1.6"/>
+      <line x1="12" y1="29" x2="26" y2="29" stroke="#e2e8f0" stroke-width="1.6"/>
+      <line x1="12" y1="34" x2="22" y2="34" stroke="#e2e8f0" stroke-width="1.6"/>
+      <!-- Dots -->
+      <circle cx="34" cy="24" r="1.5" fill="#1a1f24"/>
+      <circle cx="38" cy="21" r="1.5" fill="#1a1f24"/>
+      <circle cx="42" cy="18" r="1.5" fill="#1a1f24"/>
+      <!-- Right doc -->
+      <path d="M44 12h16l6 6v28H44z" fill="#64748b" stroke="#1f2428" stroke-width="1.5"/>
+      <polygon points="60,12 66,18 60,18" fill="#94a3b8" stroke="#1f2428" stroke-width="1.2"/>
+      <rect x="48" y="19" width="12" height="6" rx="1" fill="#1e293b"/>
+      <text x="54" y="24" text-anchor="middle" fill="#a5f3fc" font-size="6" font-weight="800">&lt;/&gt;</text>
+      <line x1="48" y1="30" x2="62" y2="30" stroke="#e2e8f0" stroke-width="1.6"/>
+      <line x1="48" y1="35" x2="62" y2="35" stroke="#e2e8f0" stroke-width="1.6"/>
+      <line x1="48" y1="40" x2="58" y2="40" stroke="#e2e8f0" stroke-width="1.6"/>
+    </svg>
+    <div class="item-label" style="margin-top:0px;">代码文件</div>
+  </div>
+
+  <!-- Score Model -->
+  <div class="solid-box" style="left:466px; top:130px; width:100px; height:32px; font-size:13px;" data-edit="badge">评分模型</div>
+
+  <!-- Repos scored cluster -->
+  <div class="item" style="left:586px; top:48px; width:50px;">
+    <svg width="48" height="48" viewBox="0 0 50 48" data-edit="illustration">
+      <ellipse cx="14" cy="18" rx="9" ry="3.5" fill="#9b5de5" stroke="#1f2428" stroke-width="1.5"/>
+      <path d="M5 18v16c0 1.9 4 3.5 9 3.5s9-1.6 9-3.5V18" fill="#7c3aed" stroke="#1f2428" stroke-width="1.5"/>
+      <path d="M5 23c0 1.9 4 3.5 9 3.5s9-1.6 9-3.5" fill="none" stroke="#1f2428" stroke-width="1.4"/>
+      <path d="M5 28.5c0 1.9 4 3.5 9 3.5s9-1.6 9-3.5" fill="none" stroke="#1f2428" stroke-width="1.4"/>
+      <path d="M28 6h7l2 3h10v10H28z" fill="#fbbf24" stroke="#1f2428" stroke-width="1.4"/>
+      <path d="M28 19h7l2 3h10v10H28z" fill="#facc15" stroke="#1f2428" stroke-width="1.4"/>
+      <path d="M28 32h7l2 3h10v10H28z" fill="#fde047" stroke="#1f2428" stroke-width="1.4"/>
+      <path d="M23 24h5M23 18l5-4M23 30l5 8" stroke="#1f2428" stroke-width="1.4"/>
+    </svg>
+  </div>
+  <div class="score-list">0.00<br>0.35<br>···<br>0.97</div>
+  <div class="score-caption">仓库评分：<br>0.26</div>
+
+  <!-- Filtering rotated label -->
+  <div class="rot-label" style="left:664px; top:76px; transform: rotate(90deg); width:54px; text-align:center;">过滤筛选</div>
+
+  <!-- Language Accept / Discard stacked horizontal bar chart -->
+  <div class="chart-wrap" data-edit="illustration">
+    <div class="chart-legend">
+      <span class="legend-chip"><span style="color:#16a34a;font-size:11px;">✔</span>保留</span>
+      <span class="legend-chip"><span style="color:var(--c5, #df1614);font-size:11px;">✘</span>丢弃</span>
+    </div>
+    <div class="bar-row" style="top:18px;"><div class="bar-name">Python</div><div class="bar-track" style="width:120px;"><div class="bar-accept" style="width:52px;"></div><div class="bar-discard" style="width:68px;"></div></div></div>
+    <div class="bar-row" style="top:32px;"><div class="bar-name">Java</div><div class="bar-track" style="width:88px;"><div class="bar-accept" style="width:32px;"></div><div class="bar-discard" style="width:56px;"></div></div></div>
+    <div class="bar-row" style="top:46px;"><div class="bar-name">JavaScript</div><div class="bar-track" style="width:92px;"><div class="bar-accept" style="width:35px;"></div><div class="bar-discard" style="width:57px;"></div></div></div>
+    <div class="bar-row" style="top:60px;"><div class="bar-name">GO</div><div class="bar-track" style="width:76px;"><div class="bar-accept" style="width:40px;"></div><div class="bar-discard" style="width:36px;"></div></div></div>
+    <div class="bar-row" style="top:74px;"><div class="bar-name">PHP</div><div class="bar-track" style="width:100px;"><div class="bar-accept" style="width:30px;"></div><div class="bar-discard" style="width:70px;"></div></div></div>
+    <div class="bar-row" style="top:88px;"><div class="bar-name">HTML</div><div class="bar-track" style="width:96px;"><div class="bar-accept" style="width:38px;"></div><div class="bar-discard" style="width:58px;"></div></div></div>
+    <div class="bar-row" style="top:102px;"><div class="bar-name">C</div><div class="bar-track" style="width:84px;"><div class="bar-accept" style="width:46px;"></div><div class="bar-discard" style="width:38px;"></div></div></div>
+    <div class="bar-row" style="top:116px;"><div class="bar-name">C++</div><div class="bar-track" style="width:86px;"><div class="bar-accept" style="width:44px;"></div><div class="bar-discard" style="width:42px;"></div></div></div>
+  </div>
+
+  <!-- Rightmost Curation Pipeline -->
+  <div class="item" style="left:954px; top:38px; width:64px;">
+    <svg width="48" height="46" viewBox="0 0 50 48" data-edit="illustration">
+      <ellipse cx="14" cy="18" rx="9" ry="3.5" fill="#9b5de5" stroke="#1f2428" stroke-width="1.5"/>
+      <path d="M5 18v16c0 1.9 4 3.5 9 3.5s9-1.6 9-3.5V18" fill="#7c3aed" stroke="#1f2428" stroke-width="1.5"/>
+      <path d="M5 23c0 1.9 4 3.5 9 3.5s9-1.6 9-3.5" fill="none" stroke="#1f2428" stroke-width="1.4"/>
+      <path d="M5 28.5c0 1.9 4 3.5 9 3.5s9-1.6 9-3.5" fill="none" stroke="#1f2428" stroke-width="1.4"/>
+      <path d="M28 6h7l2 3h10v10H28z" fill="#fbbf24" stroke="#1f2428" stroke-width="1.4"/>
+      <path d="M28 19h7l2 3h10v10H28z" fill="#facc15" stroke="#1f2428" stroke-width="1.4"/>
+      <path d="M28 32h7l2 3h10v10H28z" fill="#fde047" stroke="#1f2428" stroke-width="1.4"/>
+      <path d="M23 24h5M23 18l5-4M23 30l5 8" stroke="#1f2428" stroke-width="1.4"/>
+    </svg>
+    <div class="item-label">代码仓库</div>
+  </div>
+  <div style="position:absolute; left:1028px; top:40px; font-size:12px; font-weight:800; white-space:nowrap;">提取</div>
+
+  <!-- Dockerfile icon -->
+  <div class="item" style="left:1056px; top:94px; width:56px;">
+    <svg width="46" height="46" viewBox="0 0 48 48" data-edit="illustration">
+      <rect x="6" y="4" width="30" height="36" rx="2" fill="#182026" stroke="#1f2428" stroke-width="1.5"/>
+      <rect x="10" y="9" width="16" height="8" rx="1" fill="#334155"/>
+      <text x="18" y="15.5" text-anchor="middle" fill="#7dd3fc" font-size="7" font-weight="900">&lt;/&gt;</text>
+      <line x1="10" y1="22" x2="28" y2="22" stroke="#cbd5e1" stroke-width="2"/>
+      <line x1="10" y1="27" x2="24" y2="27" stroke="#cbd5e1" stroke-width="2"/>
+      <line x1="10" y1="32" x2="22" y2="32" stroke="#cbd5e1" stroke-width="2"/>
+      <!-- Mini whale badge -->
+      <path d="M27 33c0 5 4 8 9 8 5.5 0 9-3.5 9-8h-3c-1-1-2-1-3 0-1-1-2-1-3 0h-9z" fill="#ffffff" stroke="#182026" stroke-width="1.5"/>
+      <rect x="30" y="29" width="3" height="3" fill="#ffffff" stroke="#182026" stroke-width="1"/>
+      <rect x="34" y="29" width="3" height="3" fill="#ffffff" stroke="#182026" stroke-width="1"/>
+      <rect x="34" y="25" width="3" height="3" fill="#ffffff" stroke="#182026" stroke-width="1"/>
+    </svg>
+  </div>
+  <div class="rot-label" style="left:1090px; top:112px; transform: rotate(90deg); width:68px; text-align:center;">镜像脚本</div>
+
+  <!-- Docker Images whale icon -->
+  <div class="item" style="left:940px; top:96px; width:82px;">
+    <svg width="58" height="44" viewBox="0 0 64 46" data-edit="illustration">
+      <!-- Container blocks -->
+      <g fill="#2496ed" stroke="#ffffff" stroke-width="1.2">
+        <rect x="14" y="13" width="7" height="6"/>
+        <rect x="22" y="13" width="7" height="6"/>
+        <rect x="30" y="13" width="7" height="6"/>
+        <rect x="22" y="6" width="7" height="6"/>
+        <rect x="30" y="6" width="7" height="6"/>
+        <rect x="14" y="20" width="7" height="6"/>
+        <rect x="22" y="20" width="7" height="6"/>
+        <rect x="30" y="20" width="7" height="6"/>
+        <rect x="38" y="20" width="7" height="6"/>
+      </g>
+      <!-- Whale body -->
+      <path d="M6 27h41c2.5-2.5 4.5-3.5 6.5-2.5 1.8.8 2 2.8 1.5 4.2 2-.2 3.8.2 4.8 1.5-1.5 2-4.2 2.4-6.5 2C49.5 39 40 43 27 43 13 43 6 35 6 27z" fill="#2496ed"/>
+      <circle cx="17" cy="34" r="1.4" fill="#ffffff"/>
+      <path d="M12 37c4 2 8 2 11 0" fill="none" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round"/>
+    </svg>
+    <div class="item-label" style="margin-top:0px;">容器镜像</div>
+  </div>
+
+  <!-- ==================== Bottom-Right Panel Contents ==================== -->
+  <!-- Left Column: Domain-related Code Files -->
+  <div class="dash-box" style="left:498px; top:242px; width:266px; height:84px;" data-edit="card">
+    <div class="dash-title" style="font-size:13px;">领域相关代码文件</div>
+  </div>
+
+  <div class="item" style="left:516px; top:270px; width:64px;">
+    <svg width="34" height="36" viewBox="0 0 36 38" data-edit="illustration">
+      <path d="M6 3h16l8 8v24H6z" fill="#d1d5db" stroke="#1f2428" stroke-width="1.4"/>
+      <polygon points="22,3 30,11 22,11" fill="#9ca3af" stroke="#1f2428" stroke-width="1.2"/>
+      <rect x="6" y="16" width="24" height="14" fill="#4b5563"/>
+      <path d="M11 27v-8l4 4 4-4v8M23 19v8l-2-2.5M23 27l2-2.5" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="item-label-sm">Markdown</div>
+  </div>
+
+  <div class="item" style="left:598px; top:270px; width:64px;">
+    <svg width="34" height="36" viewBox="0 0 36 38" data-edit="illustration">
+      <path d="M6 3h16l8 8v24H6z" fill="#e2e8f0" stroke="#1f2428" stroke-width="1.4"/>
+      <polygon points="22,3 30,11 22,11" fill="#94a3b8" stroke="#1f2428" stroke-width="1.2"/>
+      <rect x="6" y="16" width="24" height="14" fill="#5b4bb7"/>
+      <path d="M11 20l4 3-4 3M17 26h6" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="item-label-sm">Shell</div>
+  </div>
+
+  <div class="item" style="left:682px; top:270px; width:64px;">
+    <svg width="34" height="36" viewBox="0 0 36 38" data-edit="illustration">
+      <path d="M6 3h16l8 8v24H6z" fill="#f3f4f6" stroke="#1f2428" stroke-width="1.4"/>
+      <polygon points="22,3 30,11 22,11" fill="#cbd5e1" stroke="#1f2428" stroke-width="1.2"/>
+      <rect x="6" y="15" width="24" height="9" fill="#eab308"/>
+      <text x="18" y="22.5" text-anchor="middle" fill="#1a1f24" font-size="8" font-weight="900">PY</text>
+      <circle cx="15" cy="29" r="3" fill="#2563eb"/>
+      <circle cx="21" cy="30" r="3" fill="#facc15"/>
+    </svg>
+    <div class="item-label-sm">Python</div>
+  </div>
+
+  <!-- Left EXAMPLE badge -->
+  <div class="example-badge" style="left:776px; top:264px;" data-edit="badge">示例</div>
+
+  <!-- Left LLMs wide bar -->
+  <div class="solid-box" style="left:486px; top:340px; width:354px; height:28px; font-size:16px; letter-spacing:2px;" data-edit="badge">大模型</div>
+
+  <!-- Left Soft Card: Domain-Specific Instances -->
+  <div class="soft-card" style="left:492px; top:380px; width:348px; height:76px;" data-edit="card">
+    <div class="soft-card-title">领域专属任务实例</div>
+  </div>
+
+  <div class="item" style="left:502px; top:404px; width:58px;">
+    <svg width="30" height="30" viewBox="0 0 32 32" data-edit="illustration">
+      <rect x="6" y="4" width="20" height="25" rx="2" fill="#fde68a" stroke="#1f2428" stroke-width="1.4"/>
+      <rect x="12" y="2" width="8" height="4" rx="1" fill="#78350f"/>
+      <text x="16" y="13" text-anchor="middle" font-size="5.5" font-weight="900" fill="#1a1f24">TODO</text>
+      <line x1="10" y1="17" x2="22" y2="17" stroke="#1f2428" stroke-width="1.3"/>
+      <line x1="10" y1="21" x2="20" y2="21" stroke="#1f2428" stroke-width="1.3"/>
+      <line x1="10" y1="25" x2="18" y2="25" stroke="#1f2428" stroke-width="1.3"/>
+    </svg>
+    <div class="item-label-sm">任务指令</div>
+  </div>
+
+  <div class="item" style="left:566px; top:404px; width:64px;">
+    <svg width="32" height="30" viewBox="0 0 34 32" data-edit="illustration">
+      <rect x="4" y="4" width="26" height="20" rx="2" fill="#ffffff" stroke="#1f2428" stroke-width="1.4"/>
+      <rect x="4" y="4" width="26" height="5" fill="#93c5fd"/>
+      <line x1="8" y1="13" x2="24" y2="13" stroke="#64748b" stroke-width="1.6"/>
+      <line x1="8" y1="17" x2="20" y2="17" stroke="#64748b" stroke-width="1.6"/>
+      <circle cx="9" cy="24" r="5" fill="#ef4444" stroke="#ffffff" stroke-width="1"/>
+      <path d="M7 22l4 4M11 22l-4 4" stroke="#ffffff" stroke-width="1.6"/>
+      <circle cx="24" cy="24" r="5" fill="#22c55e" stroke="#ffffff" stroke-width="1"/>
+      <path d="M21.8 24l1.7 1.7 3-3.5" fill="none" stroke="#ffffff" stroke-width="1.6"/>
+    </svg>
+    <div class="item-label-sm">校验代码</div>
+  </div>
+
+  <div class="item" style="left:636px; top:404px; width:56px;">
+    <svg width="32" height="30" viewBox="0 0 34 32" data-edit="illustration">
+      <rect x="9" y="14" width="16" height="12" rx="1.5" fill="#f59e0b" stroke="#1f2428" stroke-width="1.3"/>
+      <path d="M17 3v12M13 11l4 4 4-4" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M5 9l6 6M7 15h4v-4" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
+      <path d="M29 9l-6 6M23 11v4h4" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    <div class="item-label-sm">输入数据</div>
+  </div>
+
+  <div class="item" style="left:698px; top:404px; width:56px;">
+    <svg width="32" height="30" viewBox="0 0 34 32" data-edit="illustration">
+      <rect x="9" y="16" width="16" height="12" rx="1.5" fill="#cbd5e1" stroke="#1f2428" stroke-width="1.3"/>
+      <path d="M17 16V4M13 8l4-4 4 4" fill="none" stroke="#ef4444" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M10 15L5 9M5 13V9h4" fill="none" stroke="#fb923c" stroke-width="2" stroke-linecap="round"/>
+      <path d="M24 15l5-6M25 9h4v4" fill="none" stroke="#fb923c" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    <div class="item-label-sm">预期输出</div>
+  </div>
+
+  <div class="item" style="left:762px; top:404px; width:64px;">
+    <svg width="38" height="30" viewBox="0 0 64 46" data-edit="illustration">
+      <g fill="#2496ed" stroke="#ffffff" stroke-width="1.2">
+        <rect x="14" y="13" width="7" height="6"/><rect x="22" y="13" width="7" height="6"/><rect x="30" y="13" width="7" height="6"/>
+        <rect x="22" y="6" width="7" height="6"/><rect x="30" y="6" width="7" height="6"/>
+        <rect x="14" y="20" width="7" height="6"/><rect x="22" y="20" width="7" height="6"/><rect x="30" y="20" width="7" height="6"/>
+      </g>
+      <path d="M6 27h41c2.5-2.5 4.5-3.5 6.5-2.5 1.8.8 2 2.8 1.5 4.2 2-.2 3.8.2 4.8 1.5-1.5 2-4.2 2.4-6.5 2C49.5 39 40 43 27 43 13 43 6 35 6 27z" fill="#2496ed"/>
+      <circle cx="17" cy="34" r="1.4" fill="#ffffff"/>
+    </svg>
+    <div class="item-label-sm">容器镜像</div>
+  </div>
+
+  <!-- Right Column: Docker-related Code Files -->
+  <div class="dash-box" style="left:878px; top:242px; width:178px; height:84px;" data-edit="card">
+    <div class="dash-title" style="font-size:13px;">容器相关代码文件</div>
+  </div>
+
+  <div class="item" style="left:896px; top:270px; width:64px;">
+    <svg width="34" height="36" viewBox="0 0 36 38" data-edit="illustration">
+      <path d="M6 3h16l8 8v24H6z" fill="#d1d5db" stroke="#1f2428" stroke-width="1.4"/>
+      <polygon points="22,3 30,11 22,11" fill="#9ca3af" stroke="#1f2428" stroke-width="1.2"/>
+      <rect x="6" y="16" width="24" height="14" fill="#4b5563"/>
+      <path d="M11 27v-8l4 4 4-4v8M23 19v8l-2-2.5M23 27l2-2.5" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="item-label-sm">Markdown</div>
+  </div>
+
+  <div class="item" style="left:978px; top:270px; width:64px;">
+    <svg width="34" height="36" viewBox="0 0 36 38" data-edit="illustration">
+      <path d="M6 3h16l8 8v24H6z" fill="#e2e8f0" stroke="#1f2428" stroke-width="1.4"/>
+      <polygon points="22,3 30,11 22,11" fill="#94a3b8" stroke="#1f2428" stroke-width="1.2"/>
+      <rect x="6" y="16" width="24" height="14" fill="#5b4bb7"/>
+      <path d="M11 20l4 3-4 3M17 26h6" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="item-label-sm">Shell</div>
+  </div>
+
+  <!-- Right EXAMPLE badge -->
+  <div class="example-badge" style="left:1068px; top:264px;" data-edit="badge">示例</div>
+
+  <!-- Right LLMs bar -->
+  <div class="solid-box" style="left:878px; top:340px; width:252px; height:28px; font-size:16px; letter-spacing:2px;" data-edit="badge">大模型</div>
+
+  <!-- Right Soft Card: General Instances -->
+  <div class="soft-card" style="left:888px; top:380px; width:232px; height:76px;" data-edit="card">
+    <div class="soft-card-title">通用任务实例</div>
+  </div>
+
+  <div class="item" style="left:904px; top:404px; width:58px;">
+    <svg width="30" height="30" viewBox="0 0 32 32" data-edit="illustration">
+      <rect x="6" y="4" width="20" height="25" rx="2" fill="#fde68a" stroke="#1f2428" stroke-width="1.4"/>
+      <rect x="12" y="2" width="8" height="4" rx="1" fill="#78350f"/>
+      <text x="16" y="13" text-anchor="middle" font-size="5.5" font-weight="900" fill="#1a1f24">TODO</text>
+      <line x1="10" y1="17" x2="22" y2="17" stroke="#1f2428" stroke-width="1.3"/>
+      <line x1="10" y1="21" x2="20" y2="21" stroke="#1f2428" stroke-width="1.3"/>
+      <line x1="10" y1="25" x2="18" y2="25" stroke="#1f2428" stroke-width="1.3"/>
+    </svg>
+    <div class="item-label-sm">任务指令</div>
+  </div>
+
+  <div class="item" style="left:970px; top:404px; width:64px;">
+    <svg width="32" height="30" viewBox="0 0 34 32" data-edit="illustration">
+      <rect x="4" y="4" width="26" height="20" rx="2" fill="#ffffff" stroke="#1f2428" stroke-width="1.4"/>
+      <rect x="4" y="4" width="26" height="5" fill="#93c5fd"/>
+      <line x1="8" y1="13" x2="24" y2="13" stroke="#64748b" stroke-width="1.6"/>
+      <line x1="8" y1="17" x2="20" y2="17" stroke="#64748b" stroke-width="1.6"/>
+      <circle cx="9" cy="24" r="5" fill="#ef4444" stroke="#ffffff" stroke-width="1"/>
+      <path d="M7 22l4 4M11 22l-4 4" stroke="#ffffff" stroke-width="1.6"/>
+      <circle cx="24" cy="24" r="5" fill="#22c55e" stroke="#ffffff" stroke-width="1"/>
+      <path d="M21.8 24l1.7 1.7 3-3.5" fill="none" stroke="#ffffff" stroke-width="1.6"/>
+    </svg>
+    <div class="item-label-sm">校验代码</div>
+  </div>
+
+  <div class="item" style="left:1040px; top:404px; width:64px;">
+    <svg width="38" height="30" viewBox="0 0 64 46" data-edit="illustration">
+      <g fill="#2496ed" stroke="#ffffff" stroke-width="1.2">
+        <rect x="14" y="13" width="7" height="6"/><rect x="22" y="13" width="7" height="6"/><rect x="30" y="13" width="7" height="6"/>
+        <rect x="22" y="6" width="7" height="6"/><rect x="30" y="6" width="7" height="6"/>
+        <rect x="14" y="20" width="7" height="6"/><rect x="22" y="20" width="7" height="6"/><rect x="30" y="20" width="7" height="6"/>
+      </g>
+      <path d="M6 27h41c2.5-2.5 4.5-3.5 6.5-2.5 1.8.8 2 2.8 1.5 4.2 2-.2 3.8.2 4.8 1.5-1.5 2-4.2 2.4-6.5 2C49.5 39 40 43 27 43 13 43 6 35 6 27z" fill="#2496ed"/>
+      <circle cx="17" cy="34" r="1.4" fill="#ffffff"/>
+    </svg>
+    <div class="item-label-sm">容器镜像</div>
+  </div>
+
+  <!-- Bottom Center Card: Trajectory Rolling and Verification -->
+  <div class="soft-card" style="left:598px; top:462px; width:438px; height:72px;" data-edit="card">
+    <div class="soft-card-title" style="top:3px; font-size:12.5px;">轨迹采样与验证</div>
+  </div>
+
+  <div class="solid-box" style="left:618px; top:489px; width:100px; height:36px; font-size:16px;" data-edit="badge">智能体</div>
+  <div style="position:absolute; left:720px; top:510px; width:62px; font-size:10.5px; font-weight:800; line-height:12px; text-align:center;" data-edit="formula">采样 <i>k</i> 次</div>
+  <div class="solid-box" style="left:786px; top:489px; width:116px; height:36px; font-size:16px;" data-edit="badge">验证模块</div>
+
+  <div class="item" style="left:944px; top:479px; width:68px;">
+    <svg width="36" height="34" viewBox="0 0 38 36" data-edit="illustration">
+      <line x1="8" y1="24" x2="26" y2="9" stroke="#1a1f24" stroke-width="2.4"/>
+      <line x1="26" y1="9" x2="18" y2="21" stroke="#1a1f24" stroke-width="2.4"/>
+      <line x1="18" y1="21" x2="30" y2="28" stroke="#1a1f24" stroke-width="2.4"/>
+      <circle cx="8" cy="24" r="3.5" fill="#d9f2f7" stroke="#1a1f24" stroke-width="2"/>
+      <circle cx="26" cy="9" r="3.5" fill="#fde68a" stroke="#1a1f24" stroke-width="2"/>
+      <circle cx="18" cy="21" r="3.5" fill="#fca5a5" stroke="#1a1f24" stroke-width="2"/>
+      <circle cx="30" cy="28" r="3.5" fill="#a7f3d0" stroke="#1a1f24" stroke-width="2"/>
+    </svg>
+    <div class="item-label-sm" style="margin-top:1px;">交互轨迹</div>
+  </div>
+
+  <!-- ==================== Top-level SVG Arrows & Accents ==================== -->
+  <svg class="overlay" viewBox="0 0 1160 550" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M1 1.5 L8.8 5 L1 8.5 L2.8 5 Z" fill="#1a1f24"/>
+      </marker>
+      <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+        <path d="M1 1.5 L8.8 5 L1 8.5 L2.8 5 Z" fill="var(--c5, #df1614)"/>
+      </marker>
+    </defs>
+
+    <!-- Spark marks around EXAMPLE badges -->
+    <g stroke="#1a1f24" stroke-width="1.8" stroke-linecap="round">
+      <line x1="806" y1="256" x2="808" y2="248"/>
+      <line x1="820" y1="258" x2="826" y2="251"/>
+      <line x1="788" y1="300" x2="783" y2="306"/>
+      <line x1="818" y1="297" x2="824" y2="304"/>
+
+      <line x1="1098" y1="256" x2="1100" y2="248"/>
+      <line x1="1112" y1="258" x2="1118" y2="251"/>
+      <line x1="1080" y1="300" x2="1075" y2="306"/>
+      <line x1="1110" y1="297" x2="1116" y2="304"/>
+    </g>
+
+    <!-- Left panel internal arrows -->
+    <line x1="86" y1="88" x2="144" y2="88" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+    <line x1="205" y1="88" x2="259" y2="88" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+    <line x1="296" y1="298" x2="313" y2="298" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+    <line x1="380" y1="286" x2="380" y2="315" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+    <line x1="246" y1="452" x2="274" y2="452" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+    <line x1="330" y1="452" x2="357" y2="452" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+
+    <!-- Cross-panel: Repos -> Code Files -->
+    <line x1="398" y1="74" x2="478" y2="74" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+
+    <!-- Cross-panel: Score Model -> Search & Filter Keywords -->
+    <polyline points="516,162 516,193 380,193 380,220" fill="none" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+
+    <!-- Cross-panel: Search & Filter -> Domain-related Code Files -->
+    <line x1="424" y1="278" x2="495" y2="278" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+
+    <!-- Cross-panel: External Context -> Left LLMs -->
+    <polyline points="416,456 446,456 446,354 483,354" fill="none" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+
+    <!-- Top-right internal arrows -->
+    <line x1="516" y1="100" x2="516" y2="127" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+    <polyline points="566,144 575,144 575,78 585,78" fill="none" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+    <!-- Curved bracket from Repo Score to Filtering -->
+    <path d="M666 134 Q696 134 711 118" fill="none" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+    <line x1="936" y1="64" x2="962" y2="64" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+    <polyline points="1014,58 1078,58 1078,94" fill="none" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+    <line x1="1062" y1="118" x2="1016" y2="118" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+
+    <!-- Cross-panel: Docker Images -> Docker-related Code Files -->
+    <polyline points="980,159 980,192 940,192 940,239" fill="none" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+
+    <!-- Bottom-right internal arrows -->
+    <!-- Left col down -->
+    <line x1="630" y1="326" x2="630" y2="338" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+    <line x1="806" y1="296" x2="806" y2="337" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+    <line x1="664" y1="368" x2="664" y2="378" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+    <!-- Right col down -->
+    <line x1="967" y1="326" x2="967" y2="338" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+    <line x1="1098" y1="296" x2="1098" y2="337" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+    <line x1="1004" y1="368" x2="1004" y2="378" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+
+    <!-- Soft cards -> Trajectory card -->
+    <polyline points="668,456 668,461" fill="none" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+    <polyline points="1002,456 1002,461" fill="none" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+
+    <!-- Agent <-> Verification with red sampling loop -->
+    <line x1="718" y1="507" x2="783" y2="507" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+    <path d="M750 502 c-9-2 -9-13 0-13 c9 0 9 10 2 11.5" fill="none" stroke="var(--c5, #df1614)" stroke-width="2.2" marker-end="url(#arrRed)"/>
+
+    <!-- Verification -> Trajectory -->
+    <line x1="902" y1="507" x2="948" y2="507" stroke="#1a1f24" stroke-width="1.8" marker-end="url(#arr)"/>
+  </svg>
+</div>
+</body>
+</html>

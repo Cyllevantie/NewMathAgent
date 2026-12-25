@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多帧时空信号提取与端到端周期频率估计神经网络技术路线</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111827;
+    --ink-muted: #5B676B;
+    --c1: #45A1B6;
+    --c1-tint: #8BC6D4;
+    --c2: #B3BEC9;
+    --c3: #EFC0B0;
+    --c4: #BEE3DA;
+    --c5: #EDEDED;
+    --c6: #D0C0B0;
+    --border-ink: #1e2428;
+    --panel-a-gray: #f4f4f4;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 1420px;
+    height: 808px;
+    background: var(--canvas-bg, #ffffff);
+    overflow: hidden;
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", Arial, sans-serif;
+    color: var(--ink-primary, #111827);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1420px;
+    height: 808px;
+    background: var(--canvas-bg, #ffffff);
+    overflow: hidden;
+  }
+
+  /* Panel labels */
+  .panel-letter {
+    position: absolute;
+    font-family: Arial, "Segoe UI", sans-serif;
+    font-size: 27px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--ink-primary, #111827);
+    z-index: 20;
+  }
+
+  /* Panel a stage titles */
+  .stage-title {
+    position: absolute;
+    font-size: 16.5px;
+    font-weight: 500;
+    line-height: 1.3;
+    text-align: center;
+    color: var(--ink-primary, #111827);
+    white-space: nowrap;
+    z-index: 10;
+  }
+
+  /* Panel a gating & measurement lists */
+  .gate-list {
+    position: absolute;
+    font-size: 16px;
+    line-height: 1.38;
+    color: var(--ink-primary, #111827);
+    z-index: 10;
+  }
+  .gate-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 62px;
+    height: 22px;
+  }
+  .gate-row .mark-ok {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink-primary, #111827);
+  }
+  .gate-row .mark-no {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink-muted, #5B676B);
+  }
+
+  .meas-list {
+    position: absolute;
+    font-size: 16px;
+    line-height: 1.38;
+    color: var(--ink-primary, #111827);
+    z-index: 10;
+  }
+  .meas-row {
+    height: 22px;
+    line-height: 22px;
+  }
+
+  .math-sym {
+    font-family: "Cambria Math", "Times New Roman", Georgia, serif;
+    font-style: italic;
+  }
+  .math-sym sub {
+    font-style: normal;
+    font-size: 0.72em;
+    vertical-align: -0.22em;
+  }
+
+  .daily-label {
+    position: absolute;
+    font-size: 17px;
+    font-weight: 500;
+    color: var(--ink-primary, #111827);
+    white-space: nowrap;
+    z-index: 10;
+  }
+
+  /* Panel b background bands */
+  .band {
+    position: absolute;
+    left: 0;
+    width: 1420px;
+    z-index: 1;
+  }
+  .band-dev {
+    top: 576px;
+    height: 110px;
+    background: var(--c5, #EDEDED);
+  }
+  .band-val {
+    top: 686px;
+    height: 122px;
+    background: var(--c4, #BEE3DA);
+  }
+
+  /* Panel b dataset & process boxes */
+  .b-box {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border: 1.5px solid var(--border-ink, #1e2428);
+    color: var(--ink-primary, #111827);
+    padding: 4px 8px;
+    line-height: 1.36;
+    z-index: 5;
+  }
+  .b-box .box-title {
+    font-size: 16.5px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+  .b-box .box-sub {
+    font-size: 15px;
+    font-weight: 400;
+    margin-top: 2px;
+    color: var(--ink-primary, #111827);
+  }
+  .b-box .box-sub-tight {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.28;
+    margin-top: 2px;
+  }
+
+  .box-teal {
+    background: var(--c1, #45A1B6);
+  }
+  .box-teal-tint {
+    background: color-mix(in srgb, var(--c1, #45A1B6) 56%, #ffffff);
+  }
+  .box-slate {
+    background: var(--c2, #B3BEC9);
+  }
+  .box-peach {
+    background: var(--c3, #EFC0B0);
+  }
+  .box-white {
+    background: #ffffff;
+  }
+  .box-model {
+    background: var(--c6, #D0C0B0);
+  }
+
+  /* Panel b annotation labels */
+  .edge-label {
+    position: absolute;
+    font-size: 15.5px;
+    font-weight: 500;
+    color: var(--ink-primary, #111827);
+    white-space: nowrap;
+    z-index: 12;
+  }
+
+  /* Panel b right vertical strip labels */
+  .side-label {
+    position: absolute;
+    right: 7px;
+    width: 26px;
+    font-size: 16.5px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    color: var(--ink-primary, #111827);
+    writing-mode: vertical-rl;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 12;
+  }
+
+  .plus-sign {
+    position: absolute;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--ink-primary, #111827);
+    z-index: 10;
+    line-height: 1;
+  }
+
+  .svg-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1420px;
+    height: 808px;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Panel labels -->
+  <div class="panel-letter" style="left: 4px; top: 2px;" data-edit="badge">a</div>
+  <div class="panel-letter" style="left: 4px; top: 344px;" data-edit="badge">b</div>
+
+  <!-- ================= PANEL A: TITLES ================= -->
+  <div class="stage-title" style="left: 24px; top: 24px; width: 78px;" data-edit="badge">设备触发<br>采样启动</div>
+  <div class="stage-title" style="left: 160px; top: 24px; width: 108px;" data-edit="badge">多帧输入<br>时空序列</div>
+  <div class="stage-title" style="left: 326px; top: 24px; width: 104px;" data-edit="badge">运动配准<br>序列稳像</div>
+  <div class="stage-title" style="left: 484px; top: 24px; width: 102px;" data-edit="badge">区域裁剪<br>尺度归一</div>
+  <div class="stage-title" style="left: 634px; top: 24px; width: 98px;" data-edit="badge">帧间差分<br>残差增强</div>
+  <div class="stage-title" style="left: 786px; top: 24px; width: 98px;" data-edit="badge">深度神经<br>网络估计</div>
+  <div class="stage-title" style="left: 938px; top: 24px; width: 104px;" data-edit="badge">置信度<br>门控筛选</div>
+  <div class="stage-title" style="left: 1178px; top: 24px; width: 150px;" data-edit="badge">周期频率<br>估计输出</div>
+  <div class="stage-title" style="left: 1106px; top: 205px; width: 138px;" data-edit="badge">多时段聚合与<br>卡尔曼滤波</div>
+
+  <!-- Panel A gating output list -->
+  <div class="gate-list" style="left: 959px; top: 100px;" data-edit="badge">
+    <div class="gate-row"><span class="math-sym">f<sub>t1</sub></span><span class="mark-ok">&#10003;</span></div>
+    <div class="gate-row"><span class="math-sym">f<sub>t2</sub></span><span class="mark-no">&#10007;</span></div>
+    <div class="gate-row"><span class="math-sym">f<sub>t3</sub></span><span class="mark-ok">&#10003;</span></div>
+    <div class="gate-row"><span style="letter-spacing: 1px;">&#8230;</span><span></span></div>
+    <div class="gate-row"><span class="math-sym">f<sub>tn</sub></span><span class="mark-ok">&#10003;</span></div>
+  </div>
+
+  <!-- Panel A filtered measurements -->
+  <div class="meas-list" style="left: 1168px; top: 102px;" data-edit="badge">
+    <div class="meas-row"><span class="math-sym">f<sub>t1</sub></span></div>
+    <div class="meas-row"><span class="math-sym">f<sub>t3</sub></span></div>
+    <div class="meas-row" style="letter-spacing: 1px;">&#8230;</div>
+    <div class="meas-row"><span class="math-sym">f<sub>tn</sub></span></div>
+  </div>
+
+  <!-- Daily resting freq output -->
+  <div class="daily-label" style="left: 1278px; top: 282px;" data-edit="badge">稳态主频结果</div>
+
+  <!-- ================= PANEL A: MAIN VECTOR ILLUSTRATION ================= -->
+  <svg class="svg-layer" viewBox="0 0 1420 808" style="z-index: 6;" data-edit="illustration" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-blk" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse">
+        <path d="M 1 1.8 L 8.5 5 L 1 8.2 z" fill="var(--ink-primary, #111827)"/>
+      </marker>
+      <marker id="arr-bold" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto-start-reverse">
+        <path d="M 1 1.6 L 8.8 5 L 1 8.4 z" fill="var(--ink-primary, #111827)"/>
+      </marker>
+      <!-- Subtle sensor heatmap gradient for frame stacks -->
+      <linearGradient id="frameWarmA" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" style="stop-color: #d8d1c8;"/>
+        <stop offset="55%" style="stop-color: #c5bdb5;"/>
+        <stop offset="100%" style="stop-color: #9e9b97;"/>
+      </linearGradient>
+      <linearGradient id="frameTealA" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" style="stop-color: var(--c4, #BEE3DA);" stop-opacity="0.78"/>
+        <stop offset="50%" style="stop-color: #d8e5e2;" stop-opacity="0.88"/>
+        <stop offset="100%" style="stop-color: var(--c1, #45A1B6);" stop-opacity="0.52"/>
+      </linearGradient>
+      <linearGradient id="framePeachA" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" style="stop-color: var(--c3, #EFC0B0);" stop-opacity="0.76"/>
+        <stop offset="55%" style="stop-color: #dfd4ce;" stop-opacity="0.9"/>
+        <stop offset="100%" style="stop-color: var(--c2, #B3BEC9);" stop-opacity="0.75"/>
+      </linearGradient>
+      <linearGradient id="frameDarkDiff" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" style="stop-color: #2f373b;"/>
+        <stop offset="50%" style="stop-color: #464f54;"/>
+        <stop offset="100%" style="stop-color: #252b2f;"/>
+      </linearGradient>
+    </defs>
+
+    <!-- 1. Handheld Sensor Device Icon (abstract geometric UI, no human/face) -->
+    <g transform="translate(22, 92)">
+      <!-- Subtle soft background square -->
+      <rect x="0" y="0" width="84" height="114" fill="var(--panel-a-gray, #f4f4f4)" opacity="0.55" rx="4"/>
+      <!-- Minimalist bracket arcs suggesting sensor mount -->
+      <path d="M 11 40 C 3 56, 3 78, 12 96" fill="none" stroke="#c8cdcf" stroke-width="2" stroke-linecap="round"/>
+      <path d="M 71 42 C 79 52, 81 62, 79 70" fill="none" stroke="#c8cdcf" stroke-width="2" stroke-linecap="round"/>
+      <path d="M 71 78 C 82 88, 79 102, 69 108" fill="none" stroke="#c8cdcf" stroke-width="2" stroke-linecap="round"/>
+      <!-- Signal trigger ticks on top of device -->
+      <line x1="25" y1="6" x2="22" y2="1" stroke="var(--ink-primary, #111827)" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="39" y1="4" x2="39" y2="-1" stroke="var(--ink-primary, #111827)" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="53" y1="6" x2="56" y2="1" stroke="var(--ink-primary, #111827)" stroke-width="1.5" stroke-linecap="round"/>
+      <!-- Device body -->
+      <rect x="14" y="10" width="52" height="96" rx="8" fill="#ffffff" stroke="var(--ink-primary, #111827)" stroke-width="2.4"/>
+      <!-- Top speaker bar -->
+      <line x1="31" y1="19" x2="49" y2="19" stroke="var(--ink-primary, #111827)" stroke-width="1.8" stroke-linecap="round"/>
+      <!-- Screen grid & ROI box -->
+      <rect x="21" y="27" width="38" height="58" rx="2" fill="#f7fbfb" stroke="#9aa6aa" stroke-width="1"/>
+      <g stroke="#d2dfe1" stroke-width="0.7">
+        <line x1="33.5" y1="27" x2="33.5" y2="85"/>
+        <line x1="46.5" y1="27" x2="46.5" y2="85"/>
+        <line x1="21" y1="46" x2="59" y2="46"/>
+        <line x1="21" y1="65" x2="59" y2="65"/>
+      </g>
+      <!-- Geometric sampling region + pulse wave inside screen -->
+      <rect x="26" y="34" width="28" height="24" rx="2" fill="none" stroke="var(--c1, #45A1B6)" stroke-width="1.5" stroke-dasharray="3 2"/>
+      <circle cx="40" cy="46" r="4.5" fill="var(--c1, #45A1B6)" opacity="0.28"/>
+      <circle cx="40" cy="46" r="2" fill="var(--c1, #45A1B6)"/>
+      <polyline points="23,74 28,74 31,67 35,79 39,69 43,75 47,73 50,68 53,76 57,74" fill="none" stroke="var(--ink-primary, #111827)" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+      <!-- Home bar -->
+      <line x1="32" y1="96" x2="48" y2="96" stroke="#8a9499" stroke-width="2" stroke-linecap="round"/>
+    </g>
+
+    <!-- Arrow 1 -> 2 -->
+    <line x1="112" y1="143" x2="142" y2="143" stroke="var(--ink-primary, #111827)" stroke-width="1.8" marker-end="url(#arr-blk)"/>
+
+    <!-- 2. Input Video: 3 cascading spatiotemporal image matrix frames -->
+    <g transform="translate(156, 86)">
+      <!-- Frame t-2 -->
+      <g transform="translate(0, 0)" opacity="0.62">
+        <rect x="0" y="0" width="84" height="84" fill="url(#framePeachA)" stroke="#d0d4d6" stroke-width="0.9"/>
+        <rect x="10" y="14" width="64" height="56" fill="#ebe7e3" opacity="0.55"/>
+        <circle cx="42" cy="42" r="20" fill="var(--c2, #B3BEC9)" opacity="0.45"/>
+        <path d="M 8 60 Q 24 44 42 54 T 76 46" fill="none" stroke="var(--c1, #45A1B6)" stroke-width="1.4" opacity="0.7"/>
+      </g>
+      <!-- Frame t-1 -->
+      <g transform="translate(11, 14)" opacity="0.8">
+        <rect x="0" y="0" width="84" height="84" fill="url(#frameTealA)" stroke="#c5cdcf" stroke-width="0.9"/>
+        <g stroke="#ffffff" stroke-width="0.7" opacity="0.55">
+          <line x1="21" y1="0" x2="21" y2="84"/><line x1="42" y1="0" x2="42" y2="84"/><line x1="63" y1="0" x2="63" y2="84"/>
+          <line x1="0" y1="21" x2="84" y2="21"/><line x1="0" y1="42" x2="84" y2="42"/><line x1="0" y1="63" x2="84" y2="63"/>
+        </g>
+        <ellipse cx="42" cy="42" rx="22" ry="18" fill="var(--c3, #EFC0B0)" opacity="0.62"/>
+      </g>
+      <!-- Frame t (front) -->
+      <g transform="translate(22, 28)">
+        <rect x="0" y="0" width="84" height="84" fill="url(#frameWarmA)" stroke="#7c878b" stroke-width="1"/>
+        <!-- Abstract matrix intensity blocks -->
+        <rect x="0" y="0" width="28" height="28" fill="var(--c2, #B3BEC9)" opacity="0.55"/>
+        <rect x="28" y="0" width="28" height="28" fill="var(--c4, #BEE3DA)" opacity="0.45"/>
+        <rect x="56" y="0" width="28" height="28" fill="var(--c3, #EFC0B0)" opacity="0.52"/>
+        <rect x="0" y="28" width="28" height="28" fill="var(--c3, #EFC0B0)" opacity="0.42"/>
+        <rect x="28" y="28" width="28" height="28" fill="var(--c1, #45A1B6)" opacity="0.34"/>
+        <rect x="56" y="28" width="28" height="28" fill="var(--c2, #B3BEC9)" opacity="0.5"/>
+        <rect x="0" y="56" width="84" height="28" fill="#5e686c" opacity="0.42"/>
+        <!-- Grid lines -->
+        <g stroke="#ffffff" stroke-width="0.65" opacity="0.6">
+          <line x1="21" y1="0" x2="21" y2="84"/><line x1="42" y1="0" x2="42" y2="84"/><line x1="63" y1="0" x2="63" y2="84"/>
+          <line x1="0" y1="21" x2="84" y2="21"/><line x1="0" y1="42" x2="84" y2="42"/><line x1="0" y1="63" x2="84" y2="63"/>
+        </g>
+        <!-- Concentric contour & ROI marker -->
+        <ellipse cx="42" cy="40" rx="22" ry="26" fill="none" stroke="#454e52" stroke-width="1" opacity="0.45"/>
+        <rect x="24" y="37" width="36" height="9" rx="1" fill="var(--ink-primary, #111827)" opacity="0.82"/>
+        <polyline points="26,41.5 31,41.5 34,39 38,44 42,38.5 46,43 50,41.5 58,41.5" fill="none" stroke="var(--c4, #BEE3DA)" stroke-width="1.2"/>
+        <path d="M 6 69 Q 18 59 30 69 T 54 67 T 78 65" fill="none" stroke="#ffffff" stroke-width="1.35" opacity="0.88"/>
+      </g>
+    </g>
+
+    <!-- Arrow 2 -> 3 -->
+    <line x1="276" y1="143" x2="306" y2="143" stroke="var(--ink-primary, #111827)" stroke-width="1.8" marker-end="url(#arr-blk)"/>
+
+    <!-- 3. Video Stabilization: aligned overlapping frames with crosshair registration -->
+    <g transform="translate(321, 86)">
+      <!-- Frame t-2 -->
+      <g transform="translate(0, 0)" opacity="0.6">
+        <rect x="0" y="0" width="82" height="82" fill="url(#framePeachA)" stroke="#cfd4d6" stroke-width="0.9"/>
+        <ellipse cx="41" cy="41" rx="20" ry="23" fill="var(--c2, #B3BEC9)" opacity="0.42"/>
+      </g>
+      <!-- Frame t-1 -->
+      <g transform="translate(10, 13)" opacity="0.8">
+        <rect x="0" y="0" width="82" height="82" fill="url(#frameTealA)" stroke="#c2cacd" stroke-width="0.9"/>
+        <ellipse cx="41" cy="41" rx="20" ry="23" fill="var(--c3, #EFC0B0)" opacity="0.52"/>
+        <line x1="41" y1="6" x2="41" y2="76" stroke="#ffffff" stroke-width="0.8" stroke-dasharray="3 2"/>
+        <line x1="6" y1="41" x2="76" y2="41" stroke="#ffffff" stroke-width="0.8" stroke-dasharray="3 2"/>
+      </g>
+      <!-- Frame t -->
+      <g transform="translate(20, 26)">
+        <rect x="0" y="0" width="82" height="82" fill="url(#frameWarmA)" stroke="#7c878b" stroke-width="1"/>
+        <rect x="0" y="0" width="41" height="41" fill="var(--c2, #B3BEC9)" opacity="0.48"/>
+        <rect x="41" y="0" width="41" height="41" fill="var(--c4, #BEE3DA)" opacity="0.42"/>
+        <rect x="0" y="41" width="41" height="41" fill="var(--c3, #EFC0B0)" opacity="0.38"/>
+        <rect x="41" y="41" width="41" height="41" fill="var(--c1, #45A1B6)" opacity="0.3"/>
+        <!-- Corner registration brackets -->
+        <path d="M 8 18 L 8 8 L 18 8 M 64 8 L 74 8 L 74 18 M 74 64 L 74 74 L 64 74 M 18 74 L 8 74 L 8 64" fill="none" stroke="var(--ink-primary, #111827)" stroke-width="1.4" opacity="0.72"/>
+        <!-- Registration crosshair -->
+        <line x1="41" y1="10" x2="41" y2="72" stroke="#ffffff" stroke-width="0.9" stroke-dasharray="3 2" opacity="0.85"/>
+        <line x1="10" y1="41" x2="72" y2="41" stroke="#ffffff" stroke-width="0.9" stroke-dasharray="3 2" opacity="0.85"/>
+        <!-- Stabilized ROI band -->
+        <rect x="22" y="36" width="38" height="9" rx="1" fill="var(--ink-primary, #111827)" opacity="0.82"/>
+        <polyline points="24,40.5 30,40.5 34,37.8 39,43.2 44,38 49,42 54,40.5 58,40.5" fill="none" stroke="var(--c3, #EFC0B0)" stroke-width="1.2"/>
+        <path d="M 10 66 Q 25 56 41 64 T 72 60" fill="none" stroke="#ffffff" stroke-width="1.35" opacity="0.88"/>
+      </g>
+    </g>
+
+    <!-- Arrow 3 -> 4 -->
+    <line x1="437" y1="143" x2="467" y2="143" stroke="var(--ink-primary, #111827)" stroke-width="1.8" marker-end="url(#arr-blk)"/>
+
+    <!-- 4. Crop and Resize: tight ROI matrix frames -->
+    <g transform="translate(486, 94)">
+      <!-- Frame t-2 -->
+      <g transform="translate(0, 0)" opacity="0.65">
+        <rect x="0" y="0" width="68" height="68" fill="url(#framePeachA)" stroke="#cdd2d4" stroke-width="0.9"/>
+      </g>
+      <!-- Frame t-1 -->
+      <g transform="translate(11, 13)" opacity="0.82">
+        <rect x="0" y="0" width="68" height="68" fill="url(#frameTealA)" stroke="#bec7ca" stroke-width="0.9"/>
+        <rect x="10" y="10" width="48" height="48" fill="none" stroke="#ffffff" stroke-width="0.9" stroke-dasharray="3 2"/>
+      </g>
+      <!-- Frame t -->
+      <g transform="translate(22, 26)">
+        <rect x="0" y="0" width="68" height="68" fill="url(#frameWarmA)" stroke="var(--ink-primary, #111827)" stroke-width="1.2"/>
+        <!-- 4x4 mosaic ROI heatmap -->
+        <rect x="0" y="0" width="17" height="17" fill="var(--c3, #EFC0B0)" opacity="0.68"/>
+        <rect x="17" y="0" width="17" height="17" fill="var(--c4, #BEE3DA)" opacity="0.62"/>
+        <rect x="34" y="0" width="17" height="17" fill="var(--c1, #45A1B6)" opacity="0.48"/>
+        <rect x="51" y="0" width="17" height="17" fill="var(--c2, #B3BEC9)" opacity="0.62"/>
+        <rect x="0" y="17" width="17" height="17" fill="var(--c2, #B3BEC9)" opacity="0.58"/>
+        <rect x="17" y="17" width="17" height="17" fill="var(--c3, #EFC0B0)" opacity="0.72"/>
+        <rect x="34" y="17" width="17" height="17" fill="var(--c3, #EFC0B0)" opacity="0.62"/>
+        <rect x="51" y="17" width="17" height="17" fill="var(--c4, #BEE3DA)" opacity="0.52"/>
+        <rect x="0" y="34" width="17" height="17" fill="var(--c4, #BEE3DA)" opacity="0.48"/>
+        <rect x="17" y="34" width="17" height="17" fill="var(--c1, #45A1B6)" opacity="0.52"/>
+        <rect x="34" y="34" width="17" height="17" fill="var(--c2, #B3BEC9)" opacity="0.66"/>
+        <rect x="51" y="34" width="17" height="17" fill="var(--c3, #EFC0B0)" opacity="0.56"/>
+        <rect x="0" y="51" width="68" height="17" fill="#5e686c" opacity="0.36"/>
+        <rect x="14" y="29" width="40" height="9" rx="1" fill="var(--ink-primary, #111827)" opacity="0.82"/>
+        <polyline points="16,33.5 22,33.5 26,30.8 31,36.2 36,30.5 41,35.5 46,33.5 52,33.5" fill="none" stroke="var(--c4, #BEE3DA)" stroke-width="1.2"/>
+        <circle cx="34" cy="52" r="2.2" fill="#ffffff"/>
+        <path d="M 8 56 Q 22 46 34 55 T 60 51" fill="none" stroke="#ffffff" stroke-width="1.25"/>
+      </g>
+    </g>
+
+    <!-- Arrow 4 -> 5 -->
+    <line x1="591" y1="143" x2="621" y2="143" stroke="var(--ink-primary, #111827)" stroke-width="1.8" marker-end="url(#arr-blk)"/>
+
+    <!-- 5. Frame Difference: 3 high-contrast dark residual edge maps -->
+    <g transform="translate(636, 94)">
+      <!-- Residual t-2 -->
+      <g transform="translate(0, 0)" opacity="0.8">
+        <rect x="0" y="0" width="68" height="68" fill="url(#frameDarkDiff)" stroke="#5b676b" stroke-width="0.9"/>
+        <g fill="none" stroke-width="0.85" opacity="0.72">
+          <ellipse cx="34" cy="34" rx="22" ry="26" stroke="var(--c4, #BEE3DA)"/>
+          <ellipse cx="34" cy="34" rx="14" ry="18" stroke="var(--c3, #EFC0B0)"/>
+          <path d="M 8 20 Q 34 8 60 22" stroke="#dce5e8"/>
+          <path d="M 10 50 Q 34 62 58 48" stroke="var(--c1, #45A1B6)"/>
+        </g>
+      </g>
+      <!-- Residual t-1 -->
+      <g transform="translate(11, 13)" opacity="0.9">
+        <rect x="0" y="0" width="68" height="68" fill="url(#frameDarkDiff)" stroke="#4c575b" stroke-width="0.9"/>
+        <g fill="none" stroke-width="0.85" opacity="0.8">
+          <ellipse cx="34" cy="34" rx="24" ry="27" stroke="#d5dde0"/>
+          <ellipse cx="34" cy="34" rx="16" ry="20" stroke="var(--c4, #BEE3DA)"/>
+          <path d="M 6 38 Q 20 18 34 34 T 62 30" stroke="var(--c3, #EFC0B0)"/>
+          <path d="M 12 52 Q 34 38 56 54" stroke="var(--c1, #45A1B6)"/>
+        </g>
+      </g>
+      <!-- Residual t (front) -->
+      <g transform="translate(22, 26)">
+        <rect x="0" y="0" width="68" height="68" fill="url(#frameDarkDiff)" stroke="var(--ink-primary, #111827)" stroke-width="1"/>
+        <!-- Fine topographic edge residuals -->
+        <g fill="none" stroke-linecap="round">
+          <ellipse cx="34" cy="34" rx="25" ry="28" stroke="#d0d8dc" stroke-width="0.8" opacity="0.72"/>
+          <ellipse cx="34" cy="34" rx="18" ry="22" stroke="var(--c4, #BEE3DA)" stroke-width="0.95" opacity="0.85"/>
+          <ellipse cx="34" cy="34" rx="10" ry="13" stroke="var(--c3, #EFC0B0)" stroke-width="0.85" opacity="0.82"/>
+          <path d="M 6 18 C 20 6, 48 8, 62 20" stroke="var(--c1, #45A1B6)" stroke-width="0.95"/>
+          <path d="M 4 46 C 18 58, 50 58, 64 46" stroke="var(--c4, #BEE3DA)" stroke-width="0.85" opacity="0.8"/>
+          <path d="M 10 12 L 18 28 L 12 54" stroke="#e2e8ea" stroke-width="0.65" opacity="0.5"/>
+          <path d="M 58 12 L 50 28 L 56 54" stroke="#e2e8ea" stroke-width="0.65" opacity="0.5"/>
+        </g>
+        <!-- Crisp residual highlight dots -->
+        <g fill="#f0f6f7" opacity="0.8">
+          <circle cx="20" cy="14" r="1"/><circle cx="48" cy="15" r="0.9"/><circle cx="14" cy="38" r="1"/><circle cx="54" cy="40" r="1.1"/><circle cx="34" cy="59" r="1"/>
+        </g>
+        <!-- Active ROI diff bar with signal wave -->
+        <rect x="13" y="29" width="42" height="10" rx="1" fill="#0d1113" opacity="0.92"/>
+        <polyline points="15,34 21,34 25,31 30,37 35,30.5 40,36 45,34 53,34" fill="none" stroke="var(--c4, #BEE3DA)" stroke-width="1.25"/>
+      </g>
+    </g>
+
+    <!-- Arrow 5 -> 6 -->
+    <line x1="742" y1="143" x2="772" y2="143" stroke="var(--ink-primary, #111827)" stroke-width="1.8" marker-end="url(#arr-blk)"/>
+
+    <!-- 6. Neural Network Icon -->
+    <g transform="translate(788, 96)">
+      <rect x="0" y="0" width="96" height="94" rx="4" fill="var(--panel-a-gray, #f4f4f4)"/>
+      <!-- Connections: layer 1 (4) -> layer 2 (4) -->
+      <g stroke="var(--ink-muted, #5B676B)" stroke-width="1.1" opacity="0.85">
+        <line x1="20" y1="18" x2="48" y2="12"/><line x1="20" y1="18" x2="48" y2="35"/><line x1="20" y1="18" x2="48" y2="59"/><line x1="20" y1="18" x2="48" y2="82"/>
+        <line x1="20" y1="38" x2="48" y2="12"/><line x1="20" y1="38" x2="48" y2="35"/><line x1="20" y1="38" x2="48" y2="59"/><line x1="20" y1="38" x2="48" y2="82"/>
+        <line x1="20" y1="58" x2="48" y2="12"/><line x1="20" y1="58" x2="48" y2="35"/><line x1="20" y1="58" x2="48" y2="59"/><line x1="20" y1="58" x2="48" y2="82"/>
+        <line x1="20" y1="78" x2="48" y2="12"/><line x1="20" y1="78" x2="48" y2="35"/><line x1="20" y1="78" x2="48" y2="59"/><line x1="20" y1="78" x2="48" y2="82"/>
+        <!-- Connections: layer 2 (4) -> layer 3 (2) -->
+        <line x1="48" y1="12" x2="76" y2="35"/><line x1="48" y1="12" x2="76" y2="59"/>
+        <line x1="48" y1="35" x2="76" y2="35"/><line x1="48" y1="35" x2="76" y2="59"/>
+        <line x1="48" y1="59" x2="76" y2="35"/><line x1="48" y1="59" x2="76" y2="59"/>
+        <line x1="48" y1="82" x2="76" y2="35"/><line x1="48" y1="82" x2="76" y2="59"/>
+      </g>
+      <!-- Input nodes (solid dark) -->
+      <circle cx="20" cy="18" r="6" fill="#232c30"/>
+      <circle cx="20" cy="38" r="6" fill="#232c30"/>
+      <circle cx="20" cy="58" r="6" fill="#232c30"/>
+      <circle cx="20" cy="78" r="6" fill="#232c30"/>
+      <!-- Hidden nodes (teal tint / white stroke) -->
+      <circle cx="48" cy="12" r="5.5" fill="var(--c1-tint, #8BC6D4)" stroke="#232c30" stroke-width="1.6"/>
+      <circle cx="48" cy="35" r="5.5" fill="#d9dfe1" stroke="#232c30" stroke-width="1.6"/>
+      <circle cx="48" cy="59" r="5.5" fill="#d9dfe1" stroke="#232c30" stroke-width="1.6"/>
+      <circle cx="48" cy="82" r="5.5" fill="var(--c1-tint, #8BC6D4)" stroke="#232c30" stroke-width="1.6"/>
+      <!-- Output nodes (white fill, crisp dark border) -->
+      <circle cx="76" cy="35" r="6" fill="#ffffff" stroke="#232c30" stroke-width="1.8"/>
+      <circle cx="76" cy="59" r="6" fill="#ffffff" stroke="#232c30" stroke-width="1.8"/>
+    </g>
+
+    <!-- Arrow 6 -> 7 -->
+    <line x1="896" y1="143" x2="928" y2="143" stroke="var(--ink-primary, #111827)" stroke-width="1.8" marker-end="url(#arr-blk)"/>
+
+    <!-- Branching arrow from 7 (Confidence gating) to 8 (Measurements & Kalman) -->
+    <!-- Upper bold arrow -->
+    <line x1="1044" y1="143" x2="1152" y2="143" stroke="var(--ink-primary, #111827)" stroke-width="3.2" marker-end="url(#arr-bold)"/>
+    <!-- Lower branch down then right -->
+    <path d="M 1078 143 L 1078 293 L 1114 293" fill="none" stroke="var(--ink-primary, #111827)" stroke-width="1.8" marker-end="url(#arr-blk)"/>
+
+    <!-- Embedded tiny signal waveform preview strip next to filtered measurements -->
+    <g transform="translate(1214, 102)">
+      <rect x="0" y="0" width="136" height="82" rx="4" fill="var(--panel-a-gray, #f4f4f4)" opacity="0.72"/>
+      <line x1="10" y1="41" x2="126" y2="41" stroke="#cbd2d5" stroke-width="1" stroke-dasharray="3 2"/>
+      <!-- Filtered smooth periodic wave -->
+      <path d="M 10 42 C 18 42, 22 18, 29 18 C 35 18, 39 64, 46 64 C 52 64, 57 20, 64 20 C 71 20, 76 62, 83 62 C 89 62, 94 22, 101 22 C 108 22, 113 56, 120 42 L 126 42" fill="none" stroke="var(--c1, #45A1B6)" stroke-width="2.2" stroke-linecap="round"/>
+      <!-- Highlighted peak dots matching gated measurements -->
+      <circle cx="29" cy="18" r="3" fill="var(--c3, #EFC0B0)" stroke="var(--ink-primary, #111827)" stroke-width="1"/>
+      <circle cx="64" cy="20" r="3" fill="var(--c3, #EFC0B0)" stroke="var(--ink-primary, #111827)" stroke-width="1"/>
+      <circle cx="101" cy="22" r="3" fill="var(--c3, #EFC0B0)" stroke="var(--ink-primary, #111827)" stroke-width="1"/>
+    </g>
+
+    <!-- Aggregation & Kalman Filter mini diagram icon -->
+    <g transform="translate(1126, 256)">
+      <rect x="0" y="0" width="94" height="74" rx="4" fill="var(--panel-a-gray, #f4f4f4)"/>
+      <!-- Connector lines -->
+      <path d="M 47 22 L 47 32 L 24 32 L 24 41" fill="none" stroke="var(--ink-muted, #5B676B)" stroke-width="1.5"/>
+      <path d="M 47 32 L 70 32 L 70 41" fill="none" stroke="var(--ink-muted, #5B676B)" stroke-width="1.5"/>
+      <path d="M 33 52 C 42 64, 54 64, 62 56" fill="none" stroke="var(--ink-muted, #5B676B)" stroke-width="1.5"/>
+      <path d="M 59 53 L 64 56 L 60 61" fill="none" stroke="var(--ink-muted, #5B676B)" stroke-width="1.3" stroke-linecap="round"/>
+      <!-- Top pill block -->
+      <rect x="27" y="8" width="40" height="14" rx="5" fill="#d1d5d7" stroke="#454e52" stroke-width="1.5"/>
+      <!-- Left circle node -->
+      <circle cx="24" cy="49" r="9" fill="var(--c4, #BEE3DA)" stroke="#454e52" stroke-width="1.5"/>
+      <!-- Right rotated diamond node -->
+      <rect x="61" y="40" width="16" height="16" rx="2" transform="rotate(45 69 48)" fill="var(--c3, #EFC0B0)" stroke="#454e52" stroke-width="1.5"/>
+    </g>
+
+    <!-- Final bold output arrow -->
+    <line x1="1226" y1="293" x2="1268" y2="293" stroke="var(--ink-primary, #111827)" stroke-width="3.2" marker-end="url(#arr-bold)"/>
+  </svg>
+
+  <!-- ================= PANEL B: FULL-BLEED BANDS ================= -->
+  <div class="band band-dev"></div>
+  <div class="band band-val"></div>
+
+  <!-- ================= PANEL B: DATASET BOXES ================= -->
+  <!-- In-lab studies 1-4 -->
+  <div class="b-box box-teal" style="left: 0px; top: 368px; width: 338px; height: 70px;" data-edit="card">
+    <div class="box-title">受控实验组 1&#8211;4</div>
+    <div class="box-sub"><span class="math-sym">n</span> = 26,423 序列（357 组样本）</div>
+  </div>
+
+  <!-- Free-living study top spanning -->
+  <div class="b-box box-slate" style="left: 368px; top: 368px; width: 642px; height: 70px;" data-edit="card">
+    <div class="box-title">开放场景连续采样集</div>
+    <div class="box-sub"><span class="math-sym">n</span> = 326,745 序列（235 组样本）</div>
+  </div>
+
+  <!-- Free-living children: Train / Tune / Test -->
+  <div class="b-box box-teal" style="left: 368px; top: 446px; width: 188px; height: 98px;" data-edit="card">
+    <div class="box-title">训练集</div>
+    <div class="box-sub-tight"><span class="math-sym">n</span> = 102,982<br>（82 组样本）</div>
+  </div>
+
+  <div class="b-box box-teal-tint" style="left: 564px; top: 446px; width: 120px; height: 98px;" data-edit="card">
+    <div class="box-title">验证调优</div>
+    <div class="box-sub-tight"><span class="math-sym">n</span> = 69,948<br>（46 组样本）</div>
+  </div>
+
+  <div class="b-box box-peach" style="left: 692px; top: 446px; width: 318px; height: 98px;" data-edit="card">
+    <div class="box-title">测试集</div>
+    <div class="box-sub-tight"><span class="math-sym">n</span> = 160,815<br>（107 组样本）</div>
+  </div>
+
+  <!-- In-lab study 5 -->
+  <div class="b-box box-peach" style="left: 1038px; top: 368px; width: 338px; height: 70px;" data-edit="card">
+    <div class="box-title">受控实验组 5</div>
+    <div class="box-sub"><span class="math-sym">n</span> = 1,731 序列（104 组样本）</div>
+  </div>
+
+  <!-- ================= PANEL B: DEVELOPMENT BOXES ================= -->
+  <div class="b-box box-white" style="left: 18px; top: 600px; width: 492px; height: 70px;" data-edit="card">
+    <div class="box-title">训练深度网络与周期主频估计算法</div>
+  </div>
+
+  <div class="b-box box-white" style="left: 562px; top: 600px; width: 124px; height: 70px;" data-edit="card">
+    <div class="box-title">性能评估</div>
+  </div>
+
+  <!-- Edge labels -->
+  <div class="edge-label" style="left: 499px; top: 551px; width: 74px; text-align: center;" data-edit="badge">参数优化</div>
+  <div class="edge-label" style="left: 636px; top: 682px;" data-edit="badge">最终模型</div>
+
+  <!-- ================= PANEL B: VALIDATION BOXES ================= -->
+  <div class="b-box box-model" style="left: 572px; top: 716px; width: 104px; height: 70px;" data-edit="card">
+    <div class="box-title">主频模型</div>
+    <div class="box-sub" style="font-size: 12.5px; margin-top: 1px;">PFEM</div>
+  </div>
+
+  <div class="b-box box-white" style="left: 714px; top: 716px; width: 274px; height: 70px;" data-edit="card">
+    <div class="box-title">无约束开放环境<br>泛化验证</div>
+  </div>
+
+  <div class="plus-sign" style="left: 1024px; top: 741px;" data-edit="badge">+</div>
+
+  <div class="b-box box-white" style="left: 1072px; top: 716px; width: 274px; height: 70px;" data-edit="card">
+    <div class="box-title">受控基准环境<br>对比验证</div>
+  </div>
+
+  <!-- ================= PANEL B: RIGHT SIDE VERTICAL LABELS ================= -->
+  <div class="side-label" style="top: 392px; height: 132px;" data-edit="badge">数据集</div>
+  <div class="side-label" style="top: 584px; height: 102px;" data-edit="badge">模型开发</div>
+  <div class="side-label" style="top: 696px; height: 102px;" data-edit="badge">验证评估</div>
+
+  <!-- ================= PANEL B: CONNECTOR ARROWS ================= -->
+  <svg class="svg-layer" viewBox="0 0 1420 808" style="z-index: 8;" data-edit="illustration" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-gray" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 1.2 1.8 L 8.8 5 L 1.2 8.2 z" fill="var(--ink-muted, #5B676B)"/>
+      </marker>
+    </defs>
+
+    <!-- In-lab 1-4 -> Train DNN -->
+    <line x1="169" y1="438" x2="169" y2="598" stroke="var(--ink-muted, #5B676B)" stroke-width="1.8" marker-end="url(#arr-gray)"/>
+
+    <!-- Train -> Train DNN -->
+    <line x1="462" y1="544" x2="462" y2="598" stroke="var(--ink-muted, #5B676B)" stroke-width="1.8" marker-end="url(#arr-gray)"/>
+
+    <!-- Tune -> Evaluate -->
+    <line x1="624" y1="544" x2="624" y2="598" stroke="var(--ink-muted, #5B676B)" stroke-width="1.8" marker-end="url(#arr-gray)"/>
+
+    <!-- Test -> Validate unconstrained -->
+    <line x1="851" y1="544" x2="851" y2="714" stroke="var(--ink-muted, #5B676B)" stroke-width="1.8" marker-end="url(#arr-gray)"/>
+
+    <!-- In-lab 5 -> Validate constrained -->
+    <line x1="1207" y1="438" x2="1207" y2="714" stroke="var(--ink-muted, #5B676B)" stroke-width="1.8" marker-end="url(#arr-gray)"/>
+
+    <!-- Train DNN <-> Evaluate (bidirectional) -->
+    <line x1="513" y1="635" x2="559" y2="635" stroke="var(--ink-muted, #5B676B)" stroke-width="1.8" marker-start="url(#arr-gray)" marker-end="url(#arr-gray)"/>
+
+    <!-- Evaluate -> PFEM -->
+    <line x1="624" y1="670" x2="624" y2="714" stroke="var(--ink-muted, #5B676B)" stroke-width="1.8" marker-end="url(#arr-gray)"/>
+
+    <!-- PFEM -> Validate unconstrained -->
+    <line x1="676" y1="751" x2="712" y2="751" stroke="var(--ink-muted, #5B676B)" stroke-width="1.8" marker-end="url(#arr-gray)"/>
+  </svg>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多区域系统均质化与分化演化环形概念机理图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111827;
+    --ink-secondary: #1f2937;
+    --c1: #DCE556;
+    --c2: #DEB42E;
+    --c3: #CE7233;
+    --c4: #34694B;
+    --c5: #65CDB6;
+    --c6: #A1E5E8;
+    --c1-tint: #DCE556;
+    --c2-tint: #DEB42E;
+    --c3-tint: #CE7233;
+    --c4-tint: #34694B;
+    --c5-tint: #65CDB6;
+    --c6-tint: #A1E5E8;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--canvas-bg, #ffffff);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "SimHei", sans-serif;
+  }
+
+  .fig {
+    position: relative;
+    width: 1160px;
+    height: 542px;
+    overflow: hidden;
+    background: var(--canvas-bg, #ffffff);
+    color: var(--ink-primary, #111827);
+  }
+
+  .main-svg {
+    position: absolute;
+    inset: 0;
+    width: 1160px;
+    height: 542px;
+    display: block;
+  }
+
+  /* Side rectangular cards matching Science Advances Fig. 1 */
+  .card {
+    position: absolute;
+    width: 222px;
+    height: 126px;
+    display: flex;
+    align-items: center;
+    padding: 14px 18px;
+    font-size: 20px;
+    line-height: 1.44;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+    border: none;
+    border-radius: 0;
+  }
+
+  .card-left {
+    left: 4px;
+    text-align: left;
+  }
+
+  .card-right {
+    right: 4px;
+    text-align: left;
+  }
+
+  .card-vi {
+    top: 10px;
+    background: var(--c6-tint, var(--c6, #A1E5E8));
+    color: #0e4a52;
+  }
+
+  .card-v {
+    top: 208px;
+    background: var(--c5-tint, var(--c5, #65CDB6));
+    color: #ffffff;
+  }
+
+  .card-iv {
+    top: 406px;
+    background: var(--c4-tint, var(--c4, #34694B));
+    color: #ffffff;
+  }
+
+  .card-i {
+    top: 10px;
+    background: var(--c1-tint, var(--c1, #DCE556));
+    color: var(--ink-primary, #111827);
+  }
+
+  .card-ii {
+    top: 208px;
+    background: var(--c2-tint, var(--c2, #DEB42E));
+    color: var(--ink-primary, #111827);
+  }
+
+  .card-iii {
+    top: 406px;
+    background: var(--c3-tint, var(--c3, #CE7233));
+    color: var(--ink-primary, #111827);
+  }
+
+  /* Circular Roman numeral badges */
+  .badge {
+    position: absolute;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1;
+    font-family: "Arial", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+  }
+
+  .badge-left {
+    left: 236px;
+  }
+
+  .badge-right {
+    right: 236px;
+  }
+
+  .badge-vi {
+    top: 49px;
+    background: var(--c6, #A1E5E8);
+    color: #0e4a52;
+  }
+
+  .badge-v {
+    top: 247px;
+    background: var(--c5, #65CDB6);
+    color: #ffffff;
+  }
+
+  .badge-iv {
+    top: 445px;
+    background: var(--c4, #34694B);
+    color: #ffffff;
+  }
+
+  .badge-i {
+    top: 49px;
+    background: var(--c1, #DCE556);
+    color: var(--ink-primary, #111827);
+  }
+
+  .badge-ii {
+    top: 247px;
+    background: var(--c2, #DEB42E);
+    color: var(--ink-primary, #111827);
+  }
+
+  .badge-iii {
+    top: 445px;
+    background: var(--c3, #CE7233);
+    color: var(--ink-primary, #111827);
+  }
+
+  /* Axis & reference line symbol annotations */
+  .sym-label {
+    position: absolute;
+    color: var(--ink-primary, #111827);
+    line-height: 1.18;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .sym-gamma-title {
+    top: 46px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 15px;
+    font-weight: 500;
+    text-align: center;
+  }
+
+  .sym-gamma {
+    top: 68px;
+    left: 540px;
+    font-size: 20px;
+    font-weight: 600;
+  }
+
+  .sym-alpha-title {
+    top: 223px;
+    left: 738px;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.24;
+    text-align: center;
+  }
+
+  .sym-alpha {
+    top: 280px;
+    left: 737px;
+    font-size: 20px;
+    font-weight: 600;
+  }
+
+  .sym-line {
+    top: 52px;
+    left: 778px;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .origin-zero {
+    position: absolute;
+    left: 569px;
+    top: 259px;
+    width: 22px;
+    height: 24px;
+    background: var(--ink-primary, #111827);
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    border-radius: 1px;
+  }
+</style>
+</head>
+<body>
+  <div class="fig">
+    <!-- Primary vector geometry layer -->
+    <svg class="main-svg" data-edit="illustration" viewBox="0 0 1160 542" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="多区域系统均质化与分化演化环形概念机理图">
+      <defs>
+        <linearGradient id="gradHomo1" gradientUnits="userSpaceOnUse" x1="760.31" y1="90.69" x2="832.52" y2="306.49">
+          <stop offset="0%" stop-color="var(--c1, #DCE556)"/>
+          <stop offset="100%" stop-color="var(--c1, #DCE556)"/>
+        </linearGradient>
+        <linearGradient id="gradHomo2" gradientUnits="userSpaceOnUse" x1="832.52" y1="306.49" x2="606.65" y2="524.60">
+          <stop offset="0%" stop-color="var(--c1, #DCE556)"/>
+          <stop offset="55%" stop-color="var(--c2, #DEB42E)"/>
+          <stop offset="100%" stop-color="var(--c2, #DEB42E)"/>
+        </linearGradient>
+        <linearGradient id="gradHomo3" gradientUnits="userSpaceOnUse" x1="606.65" y1="524.60" x2="399.69" y2="451.31">
+          <stop offset="0%" stop-color="var(--c2, #DEB42E)"/>
+          <stop offset="100%" stop-color="var(--c3, #CE7233)"/>
+        </linearGradient>
+
+        <path id="pathDiff" d="M 317.83 175.58 A 279.00 279.00 0 0 1 484.58 8.83" fill="none"/>
+        <path id="pathHomo" d="M 689.39 541.74 A 292.00 292.00 0 0 0 857.71 361.23" fill="none"/>
+      </defs>
+
+      <!-- 6 regions inside central square (304x304) -->
+      <g id="regions">
+        <polygon points="580.0,271.0 580.0,119.0 732.0,119.0" fill="var(--c6, #A1E5E8)"/>
+        <polygon points="428.0,119.0 580.0,119.0 580.0,271.0 428.0,271.0" fill="var(--c5, #65CDB6)"/>
+        <polygon points="428.0,271.0 580.0,271.0 428.0,423.0" fill="var(--c4, #34694B)"/>
+
+        <polygon points="580.0,271.0 732.0,119.0 732.0,271.0" fill="var(--c1, #DCE556)"/>
+        <polygon points="580.0,271.0 732.0,271.0 732.0,423.0 580.0,423.0" fill="var(--c2, #DEB42E)"/>
+        <polygon points="580.0,271.0 580.0,423.0 428.0,423.0" fill="var(--c3, #CE7233)"/>
+      </g>
+
+      <!-- Left-top radial dashed ring (Differentiation) -->
+      <g id="diff-ring">
+        <line x1="749.72" y1="94.31" x2="763.57" y2="79.88" stroke="var(--c6, #A1E5E8)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="742.47" y1="87.61" x2="755.73" y2="72.64" stroke="var(--c6, #A1E5E8)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="734.95" y1="81.22" x2="747.60" y2="65.73" stroke="var(--c6, #A1E5E8)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="727.18" y1="75.14" x2="739.20" y2="59.15" stroke="var(--c6, #A1E5E8)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="719.18" y1="69.37" x2="730.54" y2="52.91" stroke="var(--c6, #A1E5E8)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="710.94" y1="63.93" x2="721.63" y2="47.02" stroke="var(--c6, #A1E5E8)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="702.50" y1="58.82" x2="712.50" y2="41.50" stroke="var(--c6, #A1E5E8)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="693.86" y1="54.06" x2="703.15" y2="36.35" stroke="var(--c6, #A1E5E8)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="685.03" y1="49.65" x2="693.60" y2="31.59" stroke="var(--c6, #A1E5E8)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="676.03" y1="45.61" x2="683.87" y2="27.21" stroke="var(--c6, #A1E5E8)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="666.88" y1="41.92" x2="673.97" y2="23.22" stroke="var(--c6, #A1E5E8)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="657.58" y1="38.61" x2="663.92" y2="19.64" stroke="var(--c6, #A1E5E8)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="648.16" y1="35.67" x2="653.73" y2="16.46" stroke="var(--c6, #A1E5E8)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="638.63" y1="33.12" x2="643.42" y2="13.70" stroke="var(--c6, #A1E5E8)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="629.01" y1="30.95" x2="633.01" y2="11.36" stroke="var(--c6, #A1E5E8)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="619.30" y1="29.17" x2="622.51" y2="9.43" stroke="var(--c6, #A1E5E8)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="609.53" y1="27.79" x2="611.94" y2="7.93" stroke="var(--c6, #A1E5E8)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="599.71" y1="26.79" x2="601.32" y2="6.86" stroke="var(--c6, #A1E5E8)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="589.87" y1="26.20" x2="590.67" y2="6.21" stroke="var(--c6, #A1E5E8)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="580.00" y1="26.00" x2="580.00" y2="6.00" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="570.13" y1="26.20" x2="569.33" y2="6.21" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="560.29" y1="26.79" x2="558.68" y2="6.86" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="550.47" y1="27.79" x2="548.06" y2="7.93" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="540.70" y1="29.17" x2="537.49" y2="9.43" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="530.99" y1="30.95" x2="526.99" y2="11.36" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="521.37" y1="33.12" x2="516.58" y2="13.70" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="511.84" y1="35.67" x2="506.27" y2="16.46" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="502.42" y1="38.61" x2="496.08" y2="19.64" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="493.12" y1="41.92" x2="486.03" y2="23.22" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="483.97" y1="45.61" x2="476.13" y2="27.21" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="474.97" y1="49.65" x2="466.40" y2="31.59" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="466.14" y1="54.06" x2="456.85" y2="36.35" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="457.50" y1="58.82" x2="447.50" y2="41.50" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="449.06" y1="63.93" x2="438.37" y2="47.02" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="440.82" y1="69.37" x2="429.46" y2="52.91" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="432.82" y1="75.14" x2="420.80" y2="59.15" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="425.05" y1="81.22" x2="412.40" y2="65.73" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="417.53" y1="87.61" x2="404.27" y2="72.64" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="410.28" y1="94.31" x2="396.43" y2="79.88" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="403.31" y1="101.28" x2="388.88" y2="87.43" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="396.61" y1="108.53" x2="381.64" y2="95.27" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="390.22" y1="116.05" x2="374.73" y2="103.40" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="384.14" y1="123.82" x2="368.15" y2="111.80" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="378.37" y1="131.82" x2="361.91" y2="120.46" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="372.93" y1="140.06" x2="356.02" y2="129.37" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="367.82" y1="148.50" x2="350.50" y2="138.50" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="363.06" y1="157.14" x2="345.35" y2="147.85" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="358.65" y1="165.97" x2="340.59" y2="157.40" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="354.61" y1="174.97" x2="336.21" y2="167.13" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="350.92" y1="184.12" x2="332.22" y2="177.03" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="347.61" y1="193.42" x2="328.64" y2="187.08" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="344.67" y1="202.84" x2="325.46" y2="197.27" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="342.12" y1="212.37" x2="322.70" y2="207.58" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="339.95" y1="221.99" x2="320.36" y2="217.99" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="338.17" y1="231.70" x2="318.43" y2="228.49" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="336.79" y1="241.47" x2="316.93" y2="239.06" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="335.79" y1="251.29" x2="315.86" y2="249.68" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="335.20" y1="261.13" x2="315.21" y2="260.33" stroke="var(--c5, #65CDB6)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="335.00" y1="271.00" x2="315.00" y2="271.00" stroke="var(--c4, #34694B)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="335.20" y1="280.87" x2="315.21" y2="281.67" stroke="var(--c4, #34694B)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="335.79" y1="290.71" x2="315.86" y2="292.32" stroke="var(--c4, #34694B)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="336.79" y1="300.53" x2="316.93" y2="302.94" stroke="var(--c4, #34694B)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="338.17" y1="310.30" x2="318.43" y2="313.51" stroke="var(--c4, #34694B)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="339.95" y1="320.01" x2="320.36" y2="324.01" stroke="var(--c4, #34694B)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="342.12" y1="329.63" x2="322.70" y2="334.42" stroke="var(--c4, #34694B)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="344.67" y1="339.16" x2="325.46" y2="344.73" stroke="var(--c4, #34694B)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="347.61" y1="348.58" x2="328.64" y2="354.92" stroke="var(--c4, #34694B)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="350.92" y1="357.88" x2="332.22" y2="364.97" stroke="var(--c4, #34694B)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="354.61" y1="367.03" x2="336.21" y2="374.87" stroke="var(--c4, #34694B)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="358.65" y1="376.03" x2="340.59" y2="384.60" stroke="var(--c4, #34694B)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="363.06" y1="384.86" x2="345.35" y2="394.15" stroke="var(--c4, #34694B)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="367.82" y1="393.50" x2="350.50" y2="403.50" stroke="var(--c4, #34694B)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="372.93" y1="401.94" x2="356.02" y2="412.63" stroke="var(--c4, #34694B)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="378.37" y1="410.18" x2="361.91" y2="421.54" stroke="var(--c4, #34694B)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="384.14" y1="418.18" x2="368.15" y2="430.20" stroke="var(--c4, #34694B)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="390.22" y1="425.95" x2="374.73" y2="438.60" stroke="var(--c4, #34694B)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="396.61" y1="433.47" x2="381.64" y2="446.73" stroke="var(--c4, #34694B)" stroke-width="3.2" stroke-linecap="butt"/>
+        <line x1="403.31" y1="440.72" x2="388.88" y2="454.57" stroke="var(--c4, #34694B)" stroke-width="3.2" stroke-linecap="butt"/>
+      </g>
+
+      <!-- Right-bottom smooth gradient solid ring (Homogenization) -->
+      <g id="homo-ring" fill="none" stroke-width="20.0" stroke-linecap="butt">
+        <path d="M 760.31 90.69 A 255.00 255.00 0 0 1 832.13 309.13" stroke="url(#gradHomo1)"/>
+        <path d="M 832.76 304.73 A 255.00 255.00 0 0 1 604.00 524.87" stroke="url(#gradHomo2)"/>
+        <path d="M 608.42 524.41 A 255.00 255.00 0 0 1 399.69 451.31" stroke="url(#gradHomo3)"/>
+      </g>
+
+      <!-- Outer curved ring titles -->
+      <text font-size="23" font-weight="700" fill="var(--ink-primary, #111827)" letter-spacing="2.4">
+        <textPath href="#pathDiff" startOffset="50%" text-anchor="middle">系统分化</textPath>
+      </text>
+      <text font-size="23" font-weight="700" fill="var(--ink-primary, #111827)" letter-spacing="2.4">
+        <textPath href="#pathHomo" startOffset="50%" text-anchor="middle">系统均质化</textPath>
+      </text>
+
+      <!-- Cross axes with sharp arrowheads -->
+      <g id="axes" stroke="var(--ink-primary, #111827)" stroke-width="2.3" fill="var(--ink-primary, #111827)">
+        <line x1="580.0" y1="91.0" x2="580.0" y2="451.0"/>
+        <polygon points="580.0,80.0 573.8,95.0 586.2,95.0" stroke="none"/>
+        <polygon points="580.0,462.0 573.8,447.0 586.2,447.0" stroke="none"/>
+
+        <line x1="400.0" y1="271.0" x2="760.0" y2="271.0"/>
+        <polygon points="389.0,271.0 404.0,264.8 404.0,277.2" stroke="none"/>
+        <polygon points="771.0,271.0 756.0,264.8 756.0,277.2" stroke="none"/>
+      </g>
+
+      <!-- 1:1 diagonal dashed reference line -->
+      <line x1="383.42" y1="467.58" x2="776.58" y2="74.42"
+            stroke="var(--ink-primary, #111827)" stroke-width="2.3" stroke-dasharray="8 5"/>
+
+      <!-- 3 small white upward arrows cleanly positioned in iv, v, vi -->
+      <g fill="#ffffff">
+        <polygon points="468.0,296.8 474.6,307.2 470.4,307.2 470.4,320.3 465.6,320.3 465.6,307.2 461.4,307.2"/>
+        <polygon points="474.0,152.8 480.6,163.2 476.4,163.2 476.4,176.3 471.6,176.3 471.6,163.2 467.4,163.2"/>
+        <polygon points="607.0,138.8 613.6,149.2 609.4,149.2 609.4,162.3 604.6,162.3 604.6,149.2 600.4,149.2"/>
+      </g>
+
+      <!-- 3 small dark down-right arrows cleanly positioned in iii, ii, i -->
+      <g fill="var(--ink-primary, #111827)">
+        <polygon points="555.3,393.3 543.3,390.6 546.3,387.7 537.0,378.4 540.4,375.0 549.7,384.3 552.6,381.3"/>
+        <polygon points="693.3,387.3 681.3,384.6 684.3,381.7 675.0,372.4 678.4,369.0 687.7,378.3 690.6,375.3"/>
+        <polygon points="695.3,231.3 683.3,228.6 686.3,225.7 677.0,216.4 680.4,213.0 689.7,222.3 692.6,219.3"/>
+      </g>
+
+      <!-- Crisp diagonal annotations flanking the 1:1 line (zero collision with axes, arrows, or 0) -->
+      <text x="0" y="0" font-size="17.5" font-weight="600" fill="#ffffff" text-anchor="middle" letter-spacing="1.0"
+            transform="translate(514, 210) rotate(-45)">平均占有率下降</text>
+      <text x="0" y="0" font-size="17.5" font-weight="600" fill="var(--ink-primary, #111827)" text-anchor="middle" letter-spacing="1.0"
+            transform="translate(646, 336) rotate(-45)">平均占有率上升</text>
+    </svg>
+
+    <!-- Left 3 scenario cards + circular Roman badges -->
+    <div class="card card-left card-vi" data-edit="card">新增低占有率<br>节点</div>
+    <div class="badge badge-left badge-vi" data-edit="badge">vi</div>
+
+    <div class="card card-left card-v" data-edit="card">高占有率节点<br>被低占有率<br>节点替代</div>
+    <div class="badge badge-left badge-v" data-edit="badge">v</div>
+
+    <div class="card card-left card-iv" data-edit="card">流失高占有率<br>节点</div>
+    <div class="badge badge-left badge-iv" data-edit="badge">iv</div>
+
+    <!-- Right 3 scenario cards + circular Roman badges -->
+    <div class="card card-right card-i" data-edit="card">新增高占有率<br>节点</div>
+    <div class="badge badge-right badge-i" data-edit="badge">i</div>
+
+    <div class="card card-right card-ii" data-edit="card">低占有率节点<br>被高占有率<br>节点替代</div>
+    <div class="badge badge-right badge-ii" data-edit="badge">ii</div>
+
+    <div class="card card-right card-iii" data-edit="card">流失低占有率<br>节点</div>
+    <div class="badge badge-right badge-iii" data-edit="badge">iii</div>
+
+    <!-- Axis & reference line symbol annotations -->
+    <div class="sym-label sym-gamma-title" data-edit="formula">全局尺度变化</div>
+    <div class="sym-label sym-gamma" data-edit="formula">Δγ</div>
+    <div class="sym-label sym-alpha-title" data-edit="formula">局部尺度<br>变化</div>
+    <div class="sym-label sym-alpha" data-edit="formula">Δα</div>
+    <div class="sym-label sym-line" data-edit="formula">1:1 参考线</div>
+    <div class="origin-zero" data-edit="formula">0</div>
+  </div>
+</body>
+</html>
