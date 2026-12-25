@@ -510,7 +510,7 @@ def test_figure_redesign_v5_mechanism_tikz_serif_contour_density_and_vision_cred
     assert dp["ok"] is True
     figs = {f["fig_id"]: f for f in dp["plan"]["figures"]}
     assert figs["fig_mech_cyl"]["kind"] == "mechanism"
-    assert figs["fig_mech_cyl"]["execution_policy"] == "mechanism_single_fused_vector"
+    assert figs["fig_mech_cyl"]["execution_policy"] == "mechanism_dual_vector_scored"
     assert set(figs["fig_mech_cyl"]["eligible_engines"]) == {"python", "tikz"}
     assert figs["fig_sparse_bar"]["width_mm"] < 140.0  # Single-hero density gate shrunk sparse single bar
     assert figs["fig_m3"]["panel_spec"] != "2x2"  # Broke 3-in-a-row 2x2 monotony
@@ -655,6 +655,42 @@ def test_migrated_sci_topjournal_726_templates_and_flowchart_formula_restraint()
 
     diag_review = select_vision_prompt("diagram_figure")
     assert "formula_overload" in diag_review
+
+    # 5) Flowchart craft preserves rich visual details (anti-ugly-PPT) & mechanism prompts forbid bottom formula walls
+    assert "ZERO Ugly Bare PPT Boxes" in fp and "<svg>" in fp
+    from core.figures.studio_prompts import build_mechanism_python_prompt, build_mechanism_tikz_prompt
+    mech_py_p = build_mechanism_python_prompt(
+        topic="圆柱径向控制体机理", section="model", caption="机理图", context_text="PDE", width_mm=160.0, color_ctx=color_ctx
+    )
+    mech_tk_p = build_mechanism_tikz_prompt(
+        topic="圆柱径向控制体机理", section="model", caption="机理图", context_text="PDE", width_mm=160.0, color_ctx=color_ctx
+    )
+    assert "formula walls" in mech_py_p.lower() and "formula walls" in mech_tk_p.lower()
+
+    # 6) AST recipe extractor keeps build_figure/main layout code on long sci_* scripts
+    from core.figures.plan_contract import _extract_recipe_code_for_bundle
+    sci001_code = (fig_dir / "chart_templates" / "sci_001_heatmap_line_curve.py").read_text(encoding="utf-8-sig")
+    compacted, was_compacted = _extract_recipe_code_for_bundle(sci001_code)
+    assert was_compacted is True
+    assert "def build_figure" in compacted and "fig.add_axes" in compacted and "def main" in compacted
+
+    # 7) Geographic map niche guard + sub-archetype & second_chart_id deduplication
+    from core.figures.display_planner import _enrich_planned_figures
+    from core.figures.figure_match import chart_sub_archetype
+    pde_hits = rank_chart_catalog(family="空间与3D场", keywords="温度 含水率 时空场 径向剖面 干燥", top_k=5)
+    assert all("spatial_map" not in str(h["id"]) for h in pde_hits[:3])
+    assert chart_sub_archetype("sci_001_heatmap_line_curve") == chart_sub_archetype("sci_007_heatmap_line_curve") == "heatmap_line_curve"
+
+    dedup_raw = [
+        {"fig_id": "fig_q1", "kind": "experiment", "family": "空间与3D场", "matched_chart_id": "sci_001_heatmap_line_curve", "title": "预热温度场", "keywords": "时空场 温度 含水率 径向剖面"},
+        {"fig_id": "fig_q2", "kind": "experiment", "family": "空间与3D场", "matched_chart_id": "sci_007_heatmap_line_curve", "title": "三小时变物性场", "keywords": "时空场 温度 含水率 变物性"},
+        {"fig_id": "fig_q3", "kind": "experiment", "family": "空间与3D场", "title": "干燥全过程含水率场与首达前沿", "keywords": "含水率 连续场 前沿 干壳"},
+    ]
+    dedup_res = _enrich_planned_figures(dedup_raw, full_w=160.0)
+    assert dedup_res[0]["matched_chart_id"] == "sci_001_heatmap_line_curve"
+    assert dedup_res[1]["matched_chart_id"] != "sci_007_heatmap_line_curve"
+    assert len({r["matched_sub_archetype"] for r in dedup_res}) == 3
+    assert len({r["second_chart_id"] for r in dedup_res}) == 3
 
 
 

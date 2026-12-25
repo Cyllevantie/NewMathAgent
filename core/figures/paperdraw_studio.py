@@ -32,6 +32,8 @@ from core.figures.color_context import (
     resolve_effective_color_context,
 )
 from core.figures.figure_match import (
+    get_chart_by_id,
+    is_standalone_chart_script,
     load_chart_catalog,
     load_template_scene,
     load_templates,
@@ -56,7 +58,7 @@ from core.figures.house_style import (
     select_orthogonal_draft_specs,
 )
 from core.figures.illustrate import generate_academic_diagram, resolve_image_gen_config
-from core.figures.plan_contract import load_figure_plan, save_figure_plan
+from core.figures.plan_contract import load_figure_plan, lookup_planned_template_id, save_figure_plan
 from core.figures.reference_pool import select_artist_references, stage_reference_into_dir
 from core.figures.scene_renderer import export_scene_to_pdf, normalize_scene
 from core.figures.studio_prompts import (
@@ -71,6 +73,7 @@ from core.figures.studio_prompts import (
     build_correct_prompt,
     build_experiment_prompt,
     build_first_figure_prompt,
+    build_mechanism_python_prompt,
     build_mechanism_tikz_prompt,
     build_propose_prompt,
     build_refine_prompt,
@@ -621,6 +624,7 @@ def _stage_sandbox_files(
     style_min_draw = int((house_style or {}).get("recommended_min_drawings") or (15 if kind in ("experiment", "appendix") else 20))
     style_max_blank = float((house_style or {}).get("max_blank_bottom_ratio") or 0.22)
     cfg_payload = {
+        "kind": kind,
         "width_mm": width_mm,
         "palette_id": color_ctx.palette_id,
         "custom_colors": list(color_ctx.raw_colors),
@@ -952,7 +956,7 @@ def _run_persistent_artist_turn(
             )
             if ok_run and pic_pdf.is_file():
                 best_geom = check_pdf_geometry(pic_pdf, expected_width_mm=width_mm)
-                ast_issues = scan_script_for_hardcoded_arrays(plot_py)
+                ast_issues = [] if kind == "mechanism" else scan_script_for_hardcoded_arrays(plot_py)
                 stray_nums = scan_pdf_stray_numbers(pic_pdf, ref_texts) if ref_texts else []
                 for b in [i for i in (best_geom.get("issues") or []) if i.get("severity", "major") != "info"][:5]:
                     repair_reasons.append(f"- [{b.get('code')}] {b.get('description')}")
@@ -1488,7 +1492,7 @@ def run_parallel_artists(
 
     # Determine active roles & per-slot render engines:
     # - first_figure: strictly 4 parallel HTML/SVG artists
-    # - mechanism: strictly 1 fused vector figure (prefer upgraded XeLaTeX/TikZ with Python-grade typography/colors; fallback Python)
+    # - mechanism: 2-way parallel vector selection (Python physics mechanism + XeLaTeX/TikZ vector, NO gpt-image; fallback to Python when xelatex is absent)
     # - experiment / appendix: 1 artist by default (2nd form on demand)
     role_engines: dict[str, str] = {}
     if target_artist_id and _ARTIST_ID_RE.fullmatch(target_artist_id):
@@ -1504,23 +1508,29 @@ def run_parallel_artists(
         ]
     elif eff_kind == "mechanism":
         req_eng = str(render_engine or "auto").strip().lower()
-        if req_eng == "python" or (req_eng == "auto" and (not has_xelatex or artist_executor is not None)):
-            r_mech = ArtistRoleSpec(
-                "artist_1",
-                "物理机理矢量图",
-                "mechanism_python",
-                "Draw one clean publication-grade vector physical/geometric mechanism schematic using standalone Matplotlib.",
-            )
-            role_engines[r_mech.artist_id] = "python"
+        r_py = ArtistRoleSpec(
+            "artist_1",
+            "Python 物理机理精绘",
+            "mechanism_python",
+            "Draw a publication-grade vector physical/geometric mechanism schematic using standalone Matplotlib (multi-layer geometry, cutaway/cross-section, vivid inward/outward flux arrows, white-halo labels, NO bottom equation wall).",
+        )
+        r_tikz = ArtistRoleSpec(
+            "artist_2",
+            "XeLaTeX / TikZ 矢量机理图",
+            "mechanism_tikz",
+            "Draw a razor-sharp XeLaTeX/TikZ vector mechanism schematic fusing multi-layer physical geometry, vivid flux arrows, crisp sans/Hei annotations, and inline TeX math (NO bulky bottom formula-wall box).",
+        )
+        if req_eng == "python" or (req_eng == "auto" and not has_xelatex) or (req_eng == "auto" and artist_count == 1):
+            role_engines[r_py.artist_id] = "python"
+            active_roles = [r_py]
+        elif req_eng == "tikz":
+            r_tikz_only = ArtistRoleSpec("artist_1", r_tikz.title, r_tikz.emphasis, r_tikz.guidance)
+            role_engines[r_tikz_only.artist_id] = "tikz"
+            active_roles = [r_tikz_only]
         else:
-            r_mech = ArtistRoleSpec(
-                "artist_1",
-                "物理机理矢量图",
-                "mechanism_tikz",
-                "Draw one razor-sharp XeLaTeX/TikZ vector mechanism schematic fusing crisp sans/Hei labels, vivid palette accents, and exact TeX math.",
-            )
-            role_engines[r_mech.artist_id] = "tikz"
-        active_roles = [r_mech]
+            role_engines[r_py.artist_id] = "python"
+            role_engines[r_tikz.artist_id] = "tikz"
+            active_roles = [r_py, r_tikz]
     else:
         default_n = 4 if eff_kind == "first_figure" else 1
         eff_n = max(1, min(len(roles), int(artist_count or default_n)))
@@ -1554,13 +1564,20 @@ def run_parallel_artists(
                 top1_mode = "reference" if eff_template_mode == "auto" else eff_template_mode
                 artist_template_plan[0] = (top1.id, tpl_by_id.get(top1.id), top1_mode)
     elif eff_kind in ("experiment", "mechanism"):
-        cat_matches = rank_chart_catalog(
-            family="物理机理" if eff_kind == "mechanism" else "",
-            keywords=f"{topic} {caption} {section}",
-            top_k=3,
-        )
-        if cat_matches:
-            matched_chart_recipe = next((c for c in cat_matches if c.get("standalone_matplotlib")), cat_matches[0])
+        planned_cid = ref_id or lookup_planned_template_id(ws, fig_id)
+        if planned_cid and planned_cid.lower() not in ("custom", "bespoke", "none"):
+            planned_ch = get_chart_by_id(planned_cid)
+            if planned_ch and is_standalone_chart_script(planned_ch):
+                matched_chart_recipe = {**planned_ch, "standalone_matplotlib": True}
+        if matched_chart_recipe is None:
+            cat_matches = rank_chart_catalog(
+                family="物理机理" if eff_kind == "mechanism" else "",
+                keywords=f"{topic} {caption} {section}",
+                top_k=3,
+            )
+            if cat_matches:
+                matched_chart_recipe = next((c for c in cat_matches if c.get("standalone_matplotlib")), cat_matches[0])
+        if matched_chart_recipe:
             script_rel = str(matched_chart_recipe.get("script_file") or "").strip()
             if script_rel and matched_chart_recipe.get("standalone_matplotlib", False):
                 cand_script = (_FIGURES_MODULE_DIR / script_rel).resolve()
@@ -1674,6 +1691,19 @@ def run_parallel_artists(
                     context_text=eff_context,
                     width_mm=eff_width,
                     color_ctx=color_ctx,
+                    supports_vision=supports_vision,
+                    repair_feedback=repair_fb,
+                )
+            if eff_kind == "mechanism" and slot_engine == "python":
+                return build_mechanism_python_prompt(
+                    topic=topic,
+                    section=section,
+                    caption=caption or topic,
+                    context_text=eff_context,
+                    width_mm=eff_width,
+                    color_ctx=color_ctx,
+                    has_chart_template_ref=staged_flags["has_chart_template_ref"],
+                    matched_chart_recipe=matched_chart_recipe,
                     supports_vision=supports_vision,
                     repair_feedback=repair_fb,
                 )
@@ -1963,8 +1993,8 @@ def run_parallel_artists(
             "blank_bottom_ratio": float(best_geom.get("blank_bottom_ratio") or 0.0),
             "model_id": model_id_label,
             "reference_id": str((pool_ref or {}).get("id") or ""),
-            "template_id": artist_tpl_id or (str((matched_chart_recipe or {}).get("id") or "") if eff_kind == "experiment" else ""),
-            "template_mode": artist_tpl_mode if artist_tpl_id else ("chart_recipe" if eff_kind == "experiment" and matched_chart_recipe else "original"),
+            "template_id": artist_tpl_id or (str((matched_chart_recipe or {}).get("id") or "") if eff_kind in ("experiment", "mechanism") else ""),
+            "template_mode": artist_tpl_mode if artist_tpl_id else ("chart_recipe" if eff_kind in ("experiment", "mechanism") and matched_chart_recipe else "original"),
             "render_engine": out_kind,
             "state_num": state_num,
             "session_id": session_id,
