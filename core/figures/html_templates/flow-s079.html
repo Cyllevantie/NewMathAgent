@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多智能体协同决策流水线与基准性能对比</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #11161C;
+    --ink-secondary: #565C63;
+    --c1: #064C9D;
+    --c2: #D5950A;
+    --c3: #347AD5;
+    --c4: #626464;
+    --c5: #A6AEB7;
+    --c6: #172434;
+    --c1-tint: #EBF2FB;
+    --c2-tint: #FCF5E6;
+    --c3-tint: #EBF3FC;
+    --c4-tint: #F1F2F3;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 1420px;
+    height: 956px;
+    background: var(--canvas-bg, #FFFFFF);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", Arial, sans-serif;
+    color: var(--ink-primary, #11161C);
+    overflow: hidden;
+  }
+
+  .fig {
+    position: relative;
+    width: 1420px;
+    height: 956px;
+    background: var(--canvas-bg, #FFFFFF);
+    overflow: hidden;
+  }
+
+  /* Panel headings */
+  .panel-header {
+    position: absolute;
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    line-height: 1.3;
+    z-index: 5;
+  }
+
+  .panel-letter {
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-size: 25px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--ink-primary, #11161C);
+  }
+
+  .panel-title {
+    font-size: 21px;
+    font-weight: 400;
+    line-height: 1.25;
+    color: var(--ink-primary, #11161C);
+    letter-spacing: 0.4px;
+  }
+
+  /* Request & Output rectangular frames */
+  .frame-box {
+    position: absolute;
+    background: var(--canvas-bg, #FFFFFF);
+    border: 3px solid var(--c6, #172434);
+    z-index: 3;
+  }
+
+  .request-text {
+    position: absolute;
+    left: 88px;
+    right: 20px;
+    top: 50%;
+    transform: translateY(-48%);
+    font-size: 23.5px;
+    font-weight: 400;
+    color: var(--ink-primary, #11161C);
+    text-align: center;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+  }
+
+  /* Workflow text labels */
+  .agent-label {
+    position: absolute;
+    font-size: 20px;
+    font-weight: 500;
+    color: var(--c1, #064C9D);
+    text-align: center;
+    white-space: nowrap;
+    line-height: 1.2;
+    z-index: 4;
+  }
+
+  .mid-note {
+    position: absolute;
+    font-size: 18px;
+    font-weight: 400;
+    color: var(--ink-primary, #11161C);
+    line-height: 1.38;
+    text-align: left;
+    z-index: 4;
+  }
+
+  .file-label {
+    position: absolute;
+    font-size: 20px;
+    font-weight: 400;
+    color: var(--ink-primary, #11161C);
+    text-align: center;
+    white-space: nowrap;
+    z-index: 4;
+  }
+
+  /* Pill badges next to WorkPlanningBoard */
+  .planner-pill {
+    position: absolute;
+    height: 35px;
+    width: 162px;
+    border-radius: 999px;
+    border: 2.6px solid var(--c1, #064C9D);
+    background: var(--canvas-bg, #FFFFFF);
+    color: var(--c1, #064C9D);
+    font-size: 17px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    z-index: 4;
+  }
+
+  .solver-modes {
+    position: absolute;
+    font-size: 19px;
+    font-weight: 600;
+    color: var(--c2, #D5950A);
+    line-height: 1.56;
+    text-align: left;
+    white-space: nowrap;
+    z-index: 4;
+  }
+
+  .result-lines {
+    position: absolute;
+    left: 72px;
+    top: 23px;
+    font-size: 20px;
+    font-weight: 400;
+    color: var(--ink-primary, #11161C);
+    line-height: 2.02;
+    text-align: left;
+    white-space: nowrap;
+    z-index: 4;
+  }
+
+  /* Layers */
+  .flow-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 700px;
+    height: 956px;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .chart-svg {
+    position: absolute;
+    left: 706px;
+    top: 38px;
+    width: 704px;
+    height: 912px;
+    z-index: 2;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Panel headers -->
+  <div class="panel-header" style="left: 10px; top: 4px;">
+    <span class="panel-letter">a</span>
+    <span class="panel-title">工作流</span>
+  </div>
+  <div class="panel-header" style="left: 716px; top: 4px;">
+    <span class="panel-letter">b</span>
+    <span class="panel-title">性能评估</span>
+  </div>
+
+  <!-- Top input card -->
+  <div class="frame-box" data-edit="card" style="left: 96px; top: 53px; width: 457px; height: 91px;">
+    <svg width="56" height="42" viewBox="0 0 58 44" style="position: absolute; left: 32px; top: 19px;" aria-hidden="true">
+      <path d="M5 24C5 13 11 5 22 3L24 9C17 11 14 15 14 21H23V41H5V24ZM32 24C32 13 38 5 49 3L51 9C44 11 41 15 41 21H50V41H32V24Z" fill="var(--c5, #A6AEB7)"/>
+    </svg>
+    <div class="request-text">用户提交的科学建模请求</div>
+  </div>
+
+  <!-- Main workflow vector layer (AI chips, arrows, file icons, solver emblem) -->
+  <svg class="flow-svg" viewBox="0 0 700 956" data-edit="illustration" aria-hidden="true">
+    <defs>
+      <!-- Sharp black arrowheads matching Nature Computational Science style -->
+      <marker id="arr-black" viewBox="0 0 12 10" refX="10" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse">
+        <path d="M0,1 L11,5 L0,9 L2.6,5 Z" fill="var(--ink-primary, #11161C)"/>
+      </marker>
+
+      <!-- AI Microchip symbol -->
+      <g id="ai-chip">
+        <!-- 3 pins per side -->
+        <g fill="var(--c1, #064C9D)">
+          <!-- Top pins -->
+          <rect x="27" y="0" width="12" height="22" rx="6"/>
+          <rect x="52" y="0" width="12" height="22" rx="6"/>
+          <rect x="77" y="0" width="12" height="22" rx="6"/>
+          <!-- Bottom pins -->
+          <rect x="27" y="94" width="12" height="22" rx="6"/>
+          <rect x="52" y="94" width="12" height="22" rx="6"/>
+          <rect x="77" y="94" width="12" height="22" rx="6"/>
+          <!-- Left pins -->
+          <rect x="0" y="27" width="22" height="12" rx="6"/>
+          <rect x="0" y="52" width="22" height="12" rx="6"/>
+          <rect x="0" y="77" width="22" height="12" rx="6"/>
+          <!-- Right pins -->
+          <rect x="94" y="27" width="22" height="12" rx="6"/>
+          <rect x="94" y="52" width="22" height="12" rx="6"/>
+          <rect x="94" y="77" width="22" height="12" rx="6"/>
+          <!-- Chip body -->
+          <rect x="13" y="13" width="90" height="90" rx="18"/>
+        </g>
+        <!-- Crisp inner border ring (subtle white groove) -->
+        <rect x="24" y="24" width="68" height="68" rx="9" fill="none" stroke="var(--canvas-bg, #FFFFFF)" stroke-width="0" opacity="0"/>
+        <!-- Corner dot rivets subtle visual matching iconic chip -->
+        <text x="58" y="72" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="38" font-weight="800" fill="var(--canvas-bg, #FFFFFF)" letter-spacing="1">AI</text>
+      </g>
+
+      <!-- Dual-interlocking modular engine gradients (faithful to source emblem) -->
+      <linearGradient id="engine-blue" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="var(--c3, #347AD5)"/>
+        <stop offset="100%" stop-color="var(--c1, #064C9D)"/>
+      </linearGradient>
+      <linearGradient id="engine-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#F6D155"/>
+        <stop offset="100%" stop-color="var(--c2, #D5950A)"/>
+      </linearGradient>
+    </defs>
+
+    <!-- Curved bidirectional arrows: top box <-> QuestionAnalyzer -->
+    <path d="M 96 234 Q 93 194 121 164" fill="none" stroke="var(--ink-primary, #11161C)" stroke-width="2.9" stroke-linecap="round" marker-end="url(#arr-black)"/>
+    <path d="M 167 176 Q 171 214 143 245" fill="none" stroke="var(--ink-primary, #11161C)" stroke-width="2.9" stroke-linecap="round" marker-end="url(#arr-black)"/>
+
+    <!-- Curved bidirectional arrows: top box <-> WorkPlanningBoard -->
+    <path d="M 498 242 Q 483 200 478 168" fill="none" stroke="var(--ink-primary, #11161C)" stroke-width="2.9" stroke-linecap="round" marker-end="url(#arr-black)"/>
+    <path d="M 527 166 Q 542 199 547 238" fill="none" stroke="var(--ink-primary, #11161C)" stroke-width="2.9" stroke-linecap="round" marker-end="url(#arr-black)"/>
+
+    <!-- Straight horizontal arrows in row 1 -->
+    <line x1="168" y1="327" x2="215" y2="327" stroke="var(--ink-primary, #11161C)" stroke-width="2.9" marker-end="url(#arr-black)"/>
+    <line x1="340" y1="327" x2="391" y2="327" stroke="var(--ink-primary, #11161C)" stroke-width="2.9" marker-end="url(#arr-black)"/>
+
+    <!-- AI chips -->
+    <use href="#ai-chip" x="46" y="269"/>
+    <use href="#ai-chip" x="403" y="269"/>
+    <use href="#ai-chip" x="46" y="790"/>
+
+    <!-- Diagonal arrow: WorkPlanningBoard -> JSON config -->
+    <line x1="523" y1="438" x2="585" y2="528" stroke="var(--ink-primary, #11161C)" stroke-width="3.0" marker-end="url(#arr-black)"/>
+
+    <!-- JSON file icon (right of row 2) -->
+    <g transform="translate(574, 548)">
+      <path d="M0 10 C0 4.5 4.5 0 10 0 L48 0 L74 26 L74 78 C74 83.5 69.5 88 64 88 L10 88 C4.5 88 0 83.5 0 78 Z" fill="var(--canvas-bg, #FFFFFF)" stroke="#2F3337" stroke-width="5.5" stroke-linejoin="round"/>
+      <path d="M48 0 L48 20 C48 23.3 50.7 26 54 26 L74 26" fill="none" stroke="#2F3337" stroke-width="5.5" stroke-linejoin="round"/>
+      <!-- Code symbol </> -->
+      <path d="M24 44 L13 55 L24 66" fill="none" stroke="#2F3337" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M50 44 L61 55 L50 66" fill="none" stroke="#2F3337" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <line x1="41" y1="39" x2="33" y2="71" stroke="#2F3337" stroke-width="5.2" stroke-linecap="round"/>
+    </g>
+
+    <!-- Left arrow: JSON config -> Solver (clears solver mode labels cleanly) -->
+    <line x1="550" y1="595" x2="466" y2="595" stroke="var(--ink-primary, #11161C)" stroke-width="3.0" marker-end="url(#arr-black)"/>
+
+    <!-- Modular multi-solver emblem (smooth Python-inspired interlocking geometry) -->
+    <g transform="translate(262, 547)">
+      <!-- Upper-left cobalt/sky module -->
+      <path d="M43.5 0 C22.8 0 24.1 9.0 24.1 9.0 L24.1 18.4 L44.0 18.4 L44.0 21.2 L16.2 21.2 C16.2 21.2 2.8 19.7 2.8 41.3 C2.8 62.9 14.5 62.1 14.5 62.1 L21.5 62.1 L21.5 52.1 C21.5 52.1 21.1 40.4 33.0 40.4 L52.7 40.4 C52.7 40.4 63.8 40.6 63.8 29.7 L63.8 11.4 C63.8 11.4 65.5 0 43.5 0 Z" fill="url(#engine-blue)"/>
+      <circle cx="33.4" cy="9.7" r="3.6" fill="var(--canvas-bg, #FFFFFF)"/>
+      <!-- Lower-right gold module -->
+      <path d="M44.3 87.2 C65.0 87.2 63.7 78.2 63.7 78.2 L63.7 68.8 L43.8 68.8 L43.8 66.0 L71.6 66.0 C71.6 66.0 85.0 67.5 85.0 45.9 C85.0 24.3 73.3 25.1 73.3 25.1 L66.3 25.1 L66.3 35.1 C66.3 35.1 66.7 46.8 54.8 46.8 L35.1 46.8 C35.1 46.8 24.0 46.6 24.0 57.5 L24.0 75.8 C24.0 75.8 22.3 87.2 44.3 87.2 Z" fill="url(#engine-gold)"/>
+      <circle cx="54.4" cy="77.5" r="3.6" fill="var(--canvas-bg, #FFFFFF)"/>
+    </g>
+
+    <!-- Left arrow: Solver -> Result files -->
+    <line x1="242" y1="595" x2="174" y2="595" stroke="var(--ink-primary, #11161C)" stroke-width="3.0" marker-end="url(#arr-black)"/>
+
+    <!-- Stacked double-document icon (Result files) -->
+    <g transform="translate(70, 548)">
+      <!-- Back page -->
+      <path d="M0 10 C0 4.5 4.5 0 10 0 L38 0 L58 20 L58 64 C58 69.5 53.5 74 48 74 L10 74 C4.5 74 0 69.5 0 64 Z" fill="var(--canvas-bg, #FFFFFF)" stroke="#2F3337" stroke-width="5.5" stroke-linejoin="round"/>
+      <!-- Front page -->
+      <path d="M22 25 C22 19.5 26.5 15 32 15 L56 15 L77 36 L77 78 C77 83.5 72.5 88 67 88 L32 88 C26.5 88 22 83.5 22 78 Z" fill="var(--canvas-bg, #FFFFFF)" stroke="#2F3337" stroke-width="5.5" stroke-linejoin="round"/>
+      <path d="M55 15 L55 31 C55 33.8 57.2 36 60 36 L77 36" fill="none" stroke="#2F3337" stroke-width="5.5" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Down arrow: Result files -> ResultExplainer -->
+    <line x1="106" y1="686" x2="106" y2="775" stroke="var(--ink-primary, #11161C)" stroke-width="2.9" marker-end="url(#arr-black)"/>
+  </svg>
+
+  <!-- Agent & intermediate text labels -->
+  <div class="agent-label" style="left: 104px; top: 396px; transform: translateX(-50%);">需求解析器</div>
+  <div class="mid-note" style="left: 230px; top: 291px; width: 102px;">
+    相关且<br>完整的<br>科学问题
+  </div>
+  <div class="agent-label" style="left: 461px; top: 396px; transform: translateX(-50%);">任务规划看板</div>
+
+  <!-- Planner sub-module pill badges -->
+  <div class="planner-pill" data-edit="badge" style="left: 525px; top: 293px;">指标规划器</div>
+  <div class="planner-pill" data-edit="badge" style="left: 525px; top: 339px;">策略规划器</div>
+
+  <!-- Row 2 labels -->
+  <div class="file-label" style="left: 108px; top: 649px; transform: translateX(-50%);">结果文件</div>
+  <div class="solver-modes" style="left: 362px; top: 541px;">
+    解析求解<br>数值求解<br>耦合求解
+  </div>
+  <div class="agent-label" style="left: 350px; top: 649px; transform: translateX(-50%);">协同求解引擎</div>
+  <div class="file-label" style="left: 611px; top: 649px; transform: translateX(-50%);">JSON 配置</div>
+
+  <!-- Row 3 label -->
+  <div class="agent-label" style="left: 104px; top: 917px; transform: translateX(-50%);">结果解释器</div>
+
+  <!-- Bottom output card with miniature regression scatter chart -->
+  <div class="frame-box" data-edit="card" style="left: 186px; top: 822px; width: 468px; height: 120px;">
+    <svg width="44" height="34" viewBox="0 0 58 44" style="position: absolute; left: 16px; top: 14px;" aria-hidden="true">
+      <path d="M5 24C5 13 11 5 22 3L24 9C17 11 14 15 14 21H23V41H5V24ZM32 24C32 13 38 5 49 3L51 9C44 11 41 15 41 21H50V41H32V24Z" fill="var(--c5, #A6AEB7)"/>
+    </svg>
+    <div class="result-lines">
+      <div>建模结果表明 …</div>
+      <div style="margin-top: 2px;">建议进一步核验 …</div>
+    </div>
+    <!-- Inline miniature scatter + trendline plot -->
+    <svg width="136" height="104" viewBox="0 0 136 104" data-edit="illustration" style="position: absolute; right: 14px; top: 6px;" aria-hidden="true">
+      <defs>
+        <marker id="mini-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.8" markerHeight="4.8" orient="auto">
+          <path d="M0,1 L9.5,5 L0,9 L2.2,5 Z" fill="var(--ink-primary, #11161C)"/>
+        </marker>
+      </defs>
+      <!-- Axes -->
+      <line x1="12" y1="95" x2="12" y2="6" stroke="var(--ink-primary, #11161C)" stroke-width="2.6" marker-end="url(#mini-arr)"/>
+      <line x1="11" y1="95" x2="129" y2="95" stroke="var(--ink-primary, #11161C)" stroke-width="2.6" marker-end="url(#mini-arr)"/>
+      <!-- Trend line -->
+      <line x1="22" y1="88" x2="112" y2="17" stroke="var(--c6, #172434)" stroke-width="2.5" stroke-linecap="round"/>
+      <!-- Scatter dots -->
+      <circle cx="30" cy="79" r="3.4" fill="var(--c5, #858A8E)"/>
+      <circle cx="49" cy="73" r="3.4" fill="var(--c5, #858A8E)"/>
+      <circle cx="62" cy="54" r="3.4" fill="var(--c5, #858A8E)"/>
+      <circle cx="71" cy="40" r="3.4" fill="var(--c5, #858A8E)"/>
+      <circle cx="81" cy="36" r="3.4" fill="var(--c5, #858A8E)"/>
+      <circle cx="96" cy="32" r="3.4" fill="var(--c5, #858A8E)"/>
+      <circle cx="105" cy="24" r="3.4" fill="var(--c5, #858A8E)"/>
+    </svg>
+  </div>
+
+  <!-- Panel b: Upper & Lower horizontal bar charts + 2x2 Legend -->
+  <svg class="chart-svg" viewBox="0 0 704 912" data-edit="illustration" role="img" aria-label="性能评估水平条形与分组堆叠条形对比图">
+    <style>
+      .y-cat { font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif; font-size: 19px; fill: var(--ink-primary, #11161C); }
+      .y-cat-sm { font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif; font-size: 15.5px; fill: var(--ink-primary, #11161C); }
+      .x-tick { font-family: "Segoe UI", Arial, sans-serif; font-size: 18px; fill: var(--ink-primary, #11161C); }
+      .val-txt { font-family: "Segoe UI", Arial, sans-serif; font-size: 18px; font-weight: 500; fill: var(--ink-primary, #11161C); }
+      .x-title { font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif; font-size: 19.5px; fill: var(--ink-primary, #11161C); }
+      .leg-txt { font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif; font-size: 17.5px; fill: var(--ink-primary, #11161C); }
+      .bar-stroke { stroke: var(--ink-primary, #11161C); stroke-width: 1.3; }
+    </style>
+
+    <!-- ============ UPPER CHART: Relevance pass rate ============ -->
+    <!-- Coordinate mapping: x0=159, x1=692 (w=533), domain [0, 114.5] => scale = 4.6550 px/unit -->
+    <!-- Box frame -->
+    <rect x="159" y="5" width="533" height="236" fill="none" stroke="var(--ink-primary, #11161C)" stroke-width="1.4"/>
+
+    <!-- Y category labels & ticks (centers: 29, 66, 103, 140, 177, 214) -->
+    <g text-anchor="end">
+      <text class="y-cat" x="148" y="35.5">完整模型</text>
+      <text class="y-cat" x="148" y="72.5">无上下文</text>
+      <text class="y-cat" x="148" y="109.5">无思维链</text>
+      <text class="y-cat" x="148" y="146.5">仅上下文</text>
+      <text class="y-cat-sm" x="148" y="169">完整+</text>
+      <text class="y-cat-sm" x="148" y="193">自检机制</text>
+      <text class="y-cat" x="148" y="220.5">简化基线</text>
+    </g>
+    <g stroke="var(--ink-primary, #11161C)" stroke-width="1.25">
+      <line x1="152" y1="29" x2="159" y2="29"/>
+      <line x1="152" y1="66" x2="159" y2="66"/>
+      <line x1="152" y1="103" x2="159" y2="103"/>
+      <line x1="152" y1="140" x2="159" y2="140"/>
+      <line x1="152" y1="177" x2="159" y2="177"/>
+      <line x1="152" y1="214" x2="159" y2="214"/>
+    </g>
+
+    <!-- Upper bars (height 23px, centered on y) -->
+    <!-- scale = 4.6550: 97.0->451.5, 99.0->460.8, 94.0->437.6, 96.5->449.2 -->
+    <g fill="var(--c4, #626464)" class="bar-stroke">
+      <rect x="159" y="17.5" width="451.5" height="23"/>
+      <rect x="159" y="54.5" width="460.8" height="23"/>
+      <rect x="159" y="91.5" width="460.8" height="23"/>
+      <rect x="159" y="128.5" width="437.6" height="23"/>
+      <rect x="159" y="165.5" width="460.8" height="23"/>
+      <rect x="159" y="202.5" width="449.2" height="23"/>
+    </g>
+
+    <!-- Upper value labels -->
+    <g class="val-txt">
+      <text x="619.5" y="35.5">97.0</text>
+      <text x="628.8" y="72.5">99.0</text>
+      <text x="628.8" y="109.5">99.0</text>
+      <text x="605.6" y="146.5">94.0</text>
+      <text x="628.8" y="183.5">99.0</text>
+      <text x="617.2" y="220.5">96.5</text>
+    </g>
+
+    <!-- Upper X ticks & labels (0, 20, 40, 60, 80, 100) -->
+    <!-- 0:159, 20:252.1, 40:345.2, 60:438.3, 80:531.4, 100:624.5 -->
+    <g stroke="var(--ink-primary, #11161C)" stroke-width="1.25">
+      <line x1="159.0" y1="241" x2="159.0" y2="246"/>
+      <line x1="252.1" y1="241" x2="252.1" y2="246"/>
+      <line x1="345.2" y1="241" x2="345.2" y2="246"/>
+      <line x1="438.3" y1="241" x2="438.3" y2="246"/>
+      <line x1="531.4" y1="241" x2="531.4" y2="246"/>
+      <line x1="624.5" y1="241" x2="624.5" y2="246"/>
+    </g>
+    <g class="x-tick" text-anchor="middle">
+      <text x="159.0" y="266">0</text>
+      <text x="252.1" y="266">20</text>
+      <text x="345.2" y="266">40</text>
+      <text x="438.3" y="266">60</text>
+      <text x="531.4" y="266">80</text>
+      <text x="624.5" y="266">100</text>
+    </g>
+
+    <!-- ============ LOWER CHART: Completeness stacked + consensus ============ -->
+    <!-- Box frame y=300..735 (h=435), x=159..692 (w=533), domain [0, 114.5] => scale=4.6550 px/unit -->
+    <rect x="159" y="300" width="533" height="435" fill="none" stroke="var(--ink-primary, #11161C)" stroke-width="1.4"/>
+
+    <!-- Group centers: 344, 412, 480, 548, 616, 684 (pitch=68, bar_h=28 each => pair height=56, gap=12) -->
+    <g text-anchor="end">
+      <text class="y-cat" x="148" y="350.5">完整模型</text>
+      <text class="y-cat" x="148" y="418.5">无上下文</text>
+      <text class="y-cat" x="148" y="486.5">无思维链</text>
+      <text class="y-cat" x="148" y="554.5">仅上下文</text>
+      <text class="y-cat-sm" x="148" y="609">完整+</text>
+      <text class="y-cat-sm" x="148" y="633">自检机制</text>
+      <text class="y-cat" x="148" y="690.5">简化基线</text>
+    </g>
+    <g stroke="var(--ink-primary, #11161C)" stroke-width="1.25">
+      <line x1="152" y1="344" x2="159" y2="344"/>
+      <line x1="152" y1="412" x2="159" y2="412"/>
+      <line x1="152" y1="480" x2="159" y2="480"/>
+      <line x1="152" y1="548" x2="159" y2="548"/>
+      <line x1="152" y1="616" x2="159" y2="616"/>
+      <line x1="152" y1="684" x2="159" y2="684"/>
+    </g>
+
+    <!-- Row 1: Full (gold 71.0 + sky 26.0 = 97.0; cobalt 94.0) -->
+    <g>
+      <rect x="159" y="316" width="330.5" height="28" fill="var(--c2, #D5950A)" class="bar-stroke"/>
+      <rect x="489.5" y="316" width="121.0" height="28" fill="var(--c3, #347AD5)" class="bar-stroke"/>
+      <rect x="159" y="344" width="437.6" height="28" fill="var(--c1, #064C9D)" class="bar-stroke"/>
+      <text class="val-txt" x="324.3" y="336.5" text-anchor="middle">71.0</text>
+      <text class="val-txt" x="550.0" y="336.5" text-anchor="middle">26.0</text>
+      <text class="val-txt" x="619.5" y="336.5">97.0</text>
+      <text class="val-txt" x="605.6" y="364.5">94.0</text>
+    </g>
+
+    <!-- Row 2: No ICL (gold 41.0 + sky 54.0 = 95.0; cobalt 81.0) -->
+    <g>
+      <rect x="159" y="384" width="190.9" height="28" fill="var(--c2, #D5950A)" class="bar-stroke"/>
+      <rect x="349.9" y="384" width="251.4" height="28" fill="var(--c3, #347AD5)" class="bar-stroke"/>
+      <rect x="159" y="412" width="377.1" height="28" fill="var(--c1, #064C9D)" class="bar-stroke"/>
+      <text class="val-txt" x="254.4" y="404.5" text-anchor="middle">41.0</text>
+      <text class="val-txt" x="475.6" y="404.5" text-anchor="middle">54.0</text>
+      <text class="val-txt" x="610.3" y="404.5">95.0</text>
+      <text class="val-txt" x="545.1" y="432.5">81.0</text>
+    </g>
+
+    <!-- Row 3: No CoT (gold 45.0 + sky 47.0 = 92.0; cobalt 86.0) -->
+    <g>
+      <rect x="159" y="452" width="209.5" height="28" fill="var(--c2, #D5950A)" class="bar-stroke"/>
+      <rect x="368.5" y="452" width="218.8" height="28" fill="var(--c3, #347AD5)" class="bar-stroke"/>
+      <rect x="159" y="480" width="400.3" height="28" fill="var(--c1, #064C9D)" class="bar-stroke"/>
+      <text class="val-txt" x="263.7" y="472.5" text-anchor="middle">45.0</text>
+      <text class="val-txt" x="477.9" y="472.5" text-anchor="middle">47.0</text>
+      <text class="val-txt" x="596.3" y="472.5">92.0</text>
+      <text class="val-txt" x="568.3" y="500.5">86.0</text>
+    </g>
+
+    <!-- Row 4: Only ICL (gold 58.0 + sky 29.0 = 87.0; cobalt 87.0) -->
+    <g>
+      <rect x="159" y="520" width="270.0" height="28" fill="var(--c2, #D5950A)" class="bar-stroke"/>
+      <rect x="429.0" y="520" width="135.0" height="28" fill="var(--c3, #347AD5)" class="bar-stroke"/>
+      <rect x="159" y="548" width="405.0" height="28" fill="var(--c1, #064C9D)" class="bar-stroke"/>
+      <text class="val-txt" x="294.0" y="540.5" text-anchor="middle">58.0</text>
+      <text class="val-txt" x="496.5" y="540.5" text-anchor="middle">29.0</text>
+      <text class="val-txt" x="573.0" y="540.5">87.0</text>
+      <text class="val-txt" x="573.0" y="568.5">87.0</text>
+    </g>
+
+    <!-- Row 5: Full+self check (gold 63.0 + sky 35.0 = 98.0; cobalt 91.0) -->
+    <g>
+      <rect x="159" y="588" width="293.3" height="28" fill="var(--c2, #D5950A)" class="bar-stroke"/>
+      <rect x="452.3" y="588" width="162.9" height="28" fill="var(--c3, #347AD5)" class="bar-stroke"/>
+      <rect x="159" y="616" width="423.6" height="28" fill="var(--c1, #064C9D)" class="bar-stroke"/>
+      <text class="val-txt" x="305.6" y="608.5" text-anchor="middle">63.0</text>
+      <text class="val-txt" x="533.7" y="608.5" text-anchor="middle">35.0</text>
+      <text class="val-txt" x="624.2" y="608.5">98.0</text>
+      <text class="val-txt" x="591.6" y="636.5">91.0</text>
+    </g>
+
+    <!-- Row 6: Simplistic (gold 16.0 + sky 78.0 = 94.0; cobalt 54.0) -->
+    <g>
+      <rect x="159" y="656" width="74.5" height="28" fill="var(--c2, #D5950A)" class="bar-stroke"/>
+      <rect x="233.5" y="656" width="363.1" height="28" fill="var(--c3, #347AD5)" class="bar-stroke"/>
+      <rect x="159" y="684" width="251.4" height="28" fill="var(--c1, #064C9D)" class="bar-stroke"/>
+      <text class="val-txt" x="196.2" y="676.5" text-anchor="middle">16.0</text>
+      <text class="val-txt" x="415.0" y="676.5" text-anchor="middle">78.0</text>
+      <text class="val-txt" x="605.6" y="676.5">94.0</text>
+      <text class="val-txt" x="419.4" y="704.5">54.0</text>
+    </g>
+
+    <!-- Lower X ticks & labels -->
+    <g stroke="var(--ink-primary, #11161C)" stroke-width="1.25">
+      <line x1="159.0" y1="735" x2="159.0" y2="740"/>
+      <line x1="252.1" y1="735" x2="252.1" y2="740"/>
+      <line x1="345.2" y1="735" x2="345.2" y2="740"/>
+      <line x1="438.3" y1="735" x2="438.3" y2="740"/>
+      <line x1="531.4" y1="735" x2="531.4" y2="740"/>
+      <line x1="624.5" y1="735" x2="624.5" y2="740"/>
+    </g>
+    <g class="x-tick" text-anchor="middle">
+      <text x="159.0" y="760">0</text>
+      <text x="252.1" y="760">20</text>
+      <text x="345.2" y="760">40</text>
+      <text x="438.3" y="760">60</text>
+      <text x="531.4" y="760">80</text>
+      <text x="624.5" y="760">100</text>
+    </g>
+
+    <!-- Lower X-axis title -->
+    <text class="x-title" x="425.5" y="795" text-anchor="middle">比例 (%)</text>
+
+    <!-- ============ 2x2 LEGEND (faithful to original position & hierarchy) ============ -->
+    <g transform="translate(182, 829)">
+      <!-- Row 1 -->
+      <rect x="0" y="0" width="20" height="20" fill="var(--c4, #626464)" class="bar-stroke"/>
+      <text class="leg-txt" x="29" y="16">通过相关性测试</text>
+
+      <rect x="218" y="0" width="20" height="20" fill="var(--c2, #D5950A)" class="bar-stroke"/>
+      <text class="leg-txt" x="247" y="16">通过完整性测试</text>
+
+      <!-- Row 2 -->
+      <rect x="0" y="32" width="20" height="20" fill="var(--c1, #064C9D)" class="bar-stroke"/>
+      <text class="leg-txt" x="29" y="48">完整性测试共识通过</text>
+
+      <rect x="218" y="32" width="20" height="20" fill="var(--c3, #347AD5)" class="bar-stroke"/>
+      <text class="leg-txt" x="247" y="48">完整性测试双重核验</text>
+    </g>
+  </svg>
+</div>
+</body>
+</html>

@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>图卷积网络（GCN）与双通道交叉注意力预测架构</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #1E2124;
+    --ink-muted: #5A5F66;
+    --c1: #D4B282;
+    --c1-deep: #B3885A;
+    --c1-tint: #F4ECDF;
+    --c2: #7FA7D4;
+    --c2-deep: #5B86BA;
+    --c2-tint: #E4EEF8;
+    --c3: #84B2B0;
+    --c3-deep: #5D8F8D;
+    --c3-tint: #E5F1F0;
+    --c4: #E6CE8C;
+    --c4-tint: #F7F0DC;
+    --c5: #C99A88;
+    --c5-tint: #F0E3DD;
+    --c6: #9B9EA3;
+    --c6-deep: #6E7176;
+    --c6-tint: #ECECED;
+    --c6-light: #F3F3F2;
+  }
+  html, body {
+    background: var(--canvas-bg, #FFFFFF);
+    font-family: "Georgia", "Songti SC", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    color: var(--ink-primary, #1E2124);
+    -webkit-font-smoothing: antialiased;
+  }
+  .fig {
+    position: relative;
+    width: 1160px;
+    height: 1472px;
+    overflow: hidden;
+    background: var(--canvas-bg, #FFFFFF);
+  }
+  .sans {
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", Arial, sans-serif;
+  }
+  .serif {
+    font-family: "Georgia", "Times New Roman", "Microsoft YaHei", serif;
+  }
+  .panel-box {
+    position: absolute;
+    border: 1.4px solid var(--ink-primary, #1E2124);
+    background: var(--canvas-bg, #FFFFFF);
+  }
+  .panel-letter {
+    position: absolute;
+    font-family: "Arial", "Microsoft YaHei", sans-serif;
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--ink-primary, #1E2124);
+    user-select: none;
+  }
+  .lbl {
+    position: absolute;
+    text-align: center;
+    line-height: 1.28;
+    color: var(--ink-primary, #1E2124);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    white-space: nowrap;
+  }
+  .lbl-lg { font-size: 16.5px; font-weight: 500; }
+  .lbl-md { font-size: 14px; font-weight: 500; }
+  .lbl-sm { font-size: 12.5px; font-weight: 400; color: var(--ink-primary, #1E2124); }
+  .lbl-xs { font-size: 11.5px; font-weight: 400; color: var(--ink-muted, #4A4E54); }
+  .lbl-vert {
+    position: absolute;
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    font-size: 12.5px;
+    font-weight: 400;
+    color: var(--ink-primary, #1E2124);
+    white-space: nowrap;
+    transform-origin: center center;
+    transform: rotate(-90deg);
+  }
+  .mod-box {
+    position: absolute;
+    background: var(--canvas-bg, #FFFFFF);
+    border: 1.2px solid var(--ink-primary, #1E2124);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.35;
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  }
+  .sub-card {
+    position: absolute;
+    background: var(--c6-tint, #ECECED);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.32;
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-primary, #1E2124);
+  }
+  .vec-bar {
+    position: absolute;
+    background: var(--c6-light, #F0F0EF);
+  }
+  .bin-bar {
+    position: absolute;
+    background: var(--c6-tint, #E4E5E6);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0;
+    font-family: "Georgia", "Consolas", serif;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-primary, #1E2124);
+    line-height: 1.0;
+  }
+  .svg-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1160px;
+    height: 1472px;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="fig" id="fig-root">
+
+  <!-- Outer Panel Frames (A+B top, C bottom) -->
+  <div class="panel-box" style="left:4px; top:4px; width:1152px; height:1022px;"></div>
+  <div class="panel-box" style="left:4px; top:1044px; width:1152px; height:424px;"></div>
+
+  <!-- Nested Panel B Box -->
+  <div class="panel-box" data-edit="card" style="left:328px; top:516px; width:522px; height:456px;"></div>
+
+  <!-- Learned Pooling Block (Panel A) -->
+  <div class="mod-box" data-edit="card" style="left:566px; top:99px; width:88px; height:387px; font-size:15.5px; font-weight:500;">
+    <div>自适应<br>池化<br>模块</div>
+  </div>
+
+  <!-- Panel B inner Cross Attention subtle backdrop -->
+  <div style="position:absolute; left:412px; top:568px; width:146px; height:370px; background:var(--c6-light, #FBFBFB); border-radius:4px;"></div>
+
+  <!-- Panel B Cross Attention Sub-blocks -->
+  <div class="sub-card" data-edit="card" style="left:428px; top:582px; width:114px; height:114px;">
+    <div>交叉注意力<br>模块</div>
+  </div>
+  <div class="sub-card" data-edit="card" style="left:428px; top:810px; width:114px; height:114px;">
+    <div>交叉注意力<br>模块</div>
+  </div>
+
+  <!-- Panel C Database Card & Interaction Model Card -->
+  <div class="mod-box" data-edit="card" style="left:36px; top:1292px; width:128px; height:86px; border-radius:10px; font-size:13.5px; font-weight:500; padding:6px;">
+    <div>序列特征库<br><span style="font-size:11px; font-weight:400; color:var(--ink-muted, #4A4E54);">(基准库 A, B)</span></div>
+  </div>
+  <div class="mod-box" data-edit="card" style="left:252px; top:1278px; width:306px; height:114px; font-size:15.5px; font-weight:500;">
+    <div>图-序列双通道交互模型<br><span style="font-size:12.5px; font-weight:400; color:var(--ink-muted, #55595E);">(SeqNet)</span></div>
+  </div>
+
+  <!-- Panel A Vector Bars -->
+  <div class="vec-bar" style="left:764px; top:166px; width:32px; height:110px;"></div>
+  <div class="vec-bar" style="left:764px; top:324px; width:32px; height:110px;"></div>
+  <div class="vec-bar" style="left:854px; top:198px; width:32px; height:206px;"></div>
+
+  <!-- Panel C Vector Bars -->
+  <div class="vec-bar" style="left:584px; top:1126px; width:32px; height:114px;"></div>
+  <div class="bin-bar" data-edit="formula" style="left:584px; top:1280px; width:32px; height:110px;">
+    <span>1</span><span>0</span><span>1</span><span>·</span><span>·</span><span>·</span><span>1</span>
+  </div>
+  <div class="vec-bar" style="left:710px; top:1166px; width:32px; height:186px;"></div>
+  <div class="vec-bar" style="left:964px; top:1166px; width:32px; height:186px;"></div>
+
+  <!-- Main SVG Layer: Artwork, Heatmaps, 3D Stacks, Connectors & Arrows -->
+  <svg class="svg-layer" viewBox="0 0 1160 1472" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+    <defs>
+      <!-- Arrow markers -->
+      <marker id="arrDark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse">
+        <path d="M1,1.8 L8.5,5 L1,8.2 L2.8,5 Z" fill="var(--ink-primary, #1E2124)"/>
+      </marker>
+      <marker id="arrMuted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse">
+        <path d="M1,1.8 L8.5,5 L1,8.2 L2.8,5 Z" fill="#B6B9BE"/>
+      </marker>
+      <marker id="arrSm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+        <path d="M1,2 L8,5 L1,8 L2.6,5 Z" fill="var(--ink-primary, #1E2124)"/>
+      </marker>
+
+      <!-- Soft blur filter for watercolor heatmaps & glow -->
+      <filter id="softBlur" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="11"/>
+      </filter>
+      <filter id="medBlur" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="6.5"/>
+      </filter>
+      <filter id="tinyBlur" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="3.2"/>
+      </filter>
+
+      <!-- GCN slanted layer gradients (warm coral -> ochre -> cream-gold) -->
+      <linearGradient id="gcnL1" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="var(--c5, #C99A88)" stop-opacity="0.88"/>
+        <stop offset="100%" stop-color="var(--c1, #D4B282)" stop-opacity="0.62"/>
+      </linearGradient>
+      <linearGradient id="gcnL2" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="var(--c1, #D4B282)" stop-opacity="0.75"/>
+        <stop offset="100%" stop-color="var(--c4, #E6CE8C)" stop-opacity="0.58"/>
+      </linearGradient>
+      <linearGradient id="gcnL3" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="var(--c4, #E6CE8C)" stop-opacity="0.72"/>
+        <stop offset="100%" stop-color="var(--c4-tint, #F7F0DC)" stop-opacity="0.66"/>
+      </linearGradient>
+      <linearGradient id="gcnL4" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="var(--c1-tint, #F4ECDF)" stop-opacity="0.85"/>
+        <stop offset="100%" stop-color="var(--c4-tint, #F7F0DC)" stop-opacity="0.48"/>
+      </linearGradient>
+
+      <!-- SeqLM slanted layer gradients (cool slate blue -> sky -> ice) -->
+      <linearGradient id="seqL1" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="var(--c2-deep, #5B86BA)" stop-opacity="0.82"/>
+        <stop offset="100%" stop-color="var(--c2, #7FA7D4)" stop-opacity="0.58"/>
+      </linearGradient>
+      <linearGradient id="seqL2" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="var(--c2, #7FA7D4)" stop-opacity="0.74"/>
+        <stop offset="100%" stop-color="var(--c2-tint, #E4EEF8)" stop-opacity="0.68"/>
+      </linearGradient>
+      <linearGradient id="seqL3" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="var(--c2, #7FA7D4)" stop-opacity="0.48"/>
+        <stop offset="100%" stop-color="var(--c2-tint, #E4EEF8)" stop-opacity="0.52"/>
+      </linearGradient>
+      <linearGradient id="seqL4" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="var(--c2-tint, #E4EEF8)" stop-opacity="0.80"/>
+        <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.40"/>
+      </linearGradient>
+
+      <!-- MLP slanted layer gradients (cool neutral grays) -->
+      <linearGradient id="mlpL1" x1="0" y1="0" x2="1" y2="0.6">
+        <stop offset="0%" stop-color="var(--c6-deep, #6E7176)" stop-opacity="0.82"/>
+        <stop offset="100%" stop-color="var(--c6, #9B9EA3)" stop-opacity="0.52"/>
+      </linearGradient>
+      <linearGradient id="mlpL2" x1="0" y1="0" x2="1" y2="0.6">
+        <stop offset="0%" stop-color="var(--c6, #9B9EA3)" stop-opacity="0.64"/>
+        <stop offset="100%" stop-color="var(--c6-tint, #ECECED)" stop-opacity="0.58"/>
+      </linearGradient>
+      <linearGradient id="mlpL3" x1="0" y1="0" x2="1" y2="0.6">
+        <stop offset="0%" stop-color="var(--c6, #B7BABE)" stop-opacity="0.52"/>
+        <stop offset="100%" stop-color="var(--c6-light, #F3F3F2)" stop-opacity="0.50"/>
+      </linearGradient>
+      <linearGradient id="mlpL4" x1="0" y1="0" x2="1" y2="0.6">
+        <stop offset="0%" stop-color="var(--c6-tint, #DFDFE0)" stop-opacity="0.65"/>
+        <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.35"/>
+      </linearGradient>
+
+      <!-- Ribbon gradients for sequence entity -->
+      <linearGradient id="ribTeal" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="var(--c3, #84B2B0)" stop-opacity="0.62"/>
+        <stop offset="100%" stop-color="var(--c3-tint, #E5F1F0)" stop-opacity="0.45"/>
+      </linearGradient>
+      <linearGradient id="ribRose" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="var(--c5, #C99A88)" stop-opacity="0.52"/>
+        <stop offset="100%" stop-color="var(--c5-tint, #F0E3DD)" stop-opacity="0.42"/>
+      </linearGradient>
+      <linearGradient id="ribBlue" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="var(--c2, #7FA7D4)" stop-opacity="0.55"/>
+        <stop offset="100%" stop-color="var(--c2-tint, #E4EEF8)" stop-opacity="0.42"/>
+      </linearGradient>
+      <linearGradient id="ribLav" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="var(--c2, #9B98C4)" stop-opacity="0.45"/>
+        <stop offset="100%" stop-color="var(--c1-tint, #F4ECDF)" stop-opacity="0.45"/>
+      </linearGradient>
+
+      <!-- Radial glow for output score -->
+      <radialGradient id="scoreGlow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="var(--c4, #E6CE8C)" stop-opacity="0.55"/>
+        <stop offset="45%" stop-color="var(--c1-tint, #F4ECDF)" stop-opacity="0.40"/>
+        <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+      </radialGradient>
+
+      <!-- Clip paths for feature matrices & heatmaps -->
+      <clipPath id="clipMolA"><rect x="406" y="133" width="114" height="162"/></clipPath>
+      <clipPath id="clipSeqA"><rect x="406" y="303" width="114" height="162"/></clipPath>
+      <clipPath id="clipStripTopA"><rect x="684" y="166" width="28" height="110"/></clipPath>
+      <clipPath id="clipStripBotA"><rect x="684" y="324" width="28" height="110"/></clipPath>
+      <clipPath id="clipMatTopB"><rect x="598" y="556" width="110" height="166"/></clipPath>
+      <clipPath id="clipMatBotB"><rect x="598" y="758" width="110" height="166"/></clipPath>
+      <clipPath id="clipLinTopB"><rect x="748" y="618" width="28" height="96"/></clipPath>
+      <clipPath id="clipLinBotB"><rect x="748" y="790" width="28" height="96"/></clipPath>
+      <clipPath id="clipMolC"><rect x="410" y="1104" width="112" height="160"/></clipPath>
+    </defs>
+
+    <!-- ================================================================ -->
+    <!-- PANEL A: Top input icon (Abstract Graph/Ring Structure)          -->
+    <!-- ================================================================ -->
+    <g transform="translate(86, 212)" opacity="0.92">
+      <!-- Subtle soft shadow glow -->
+      <ellipse cx="0" cy="4" rx="68" ry="44" fill="var(--c1-tint, #F4ECDF)" opacity="0.48" filter="url(#softBlur)"/>
+      <!-- Main hex ring + substituents -->
+      <g stroke="var(--c6, #9B9EA3)" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" fill="none">
+        <polygon points="-32,-18 0,-36 32,-18 32,18 0,36 -32,18" stroke="var(--c6-deep, #6E7176)" stroke-opacity="0.65"/>
+        <!-- Inner aromatic bonds -->
+        <line x1="-24" y1="-13" x2="-24" y2="13" stroke="var(--c1-deep, #B3885A)" stroke-opacity="0.65"/>
+        <line x1="0" y1="-27" x2="23" y2="-13" stroke="var(--c1-deep, #B3885A)" stroke-opacity="0.65"/>
+        <line x1="23" y1="13" x2="0" y2="27" stroke="var(--c1-deep, #B3885A)" stroke-opacity="0.65"/>
+        <!-- Branches -->
+        <line x1="0" y1="-36" x2="0" y2="-56"/>
+        <line x1="0" y1="-56" x2="22" y2="-66" stroke="var(--c1-deep, #B3885A)"/>
+        <line x1="-32" y1="-18" x2="-52" y2="-28"/>
+        <line x1="-52" y1="-28" x2="-68" y2="-18" stroke-dasharray="2.5,2.5"/>
+        <line x1="32" y1="18" x2="54" y2="30" stroke="var(--c1-deep, #B3885A)"/>
+        <line x1="54" y1="30" x2="54" y2="52" stroke="var(--c4, #D4B282)"/>
+        <line x1="54" y1="30" x2="73" y2="18" stroke="var(--c6, #9B9EA3)"/>
+        <line x1="0" y1="36" x2="-22" y2="50" stroke-dasharray="2.5,2.5"/>
+        <!-- Extra faded background graph links -->
+        <line x1="-32" y1="18" x2="-56" y2="26" stroke-opacity="0.45"/>
+        <line x1="32" y1="-18" x2="56" y2="-28" stroke-opacity="0.45"/>
+      </g>
+      <!-- Nodes -->
+      <circle cx="-32" cy="-18" r="3.4" fill="var(--c6, #9B9EA3)" opacity="0.65"/>
+      <circle cx="0" cy="-36" r="4.2" fill="var(--c1, #D4B282)" opacity="0.88"/>
+      <circle cx="32" cy="-18" r="3.4" fill="var(--c6, #9B9EA3)" opacity="0.58"/>
+      <circle cx="32" cy="18" r="4.4" fill="var(--c5, #C99A88)" opacity="0.85"/>
+      <circle cx="0" cy="36" r="3.4" fill="var(--c6, #9B9EA3)" opacity="0.65"/>
+      <circle cx="-32" cy="18" r="3.8" fill="var(--c1, #D4B282)" opacity="0.7"/>
+      <circle cx="0" cy="-56" r="3.5" fill="var(--c5, #C99A88)" opacity="0.75"/>
+      <circle cx="22" cy="-66" r="2.8" fill="var(--c4, #E6CE8C)" opacity="0.85"/>
+      <circle cx="-52" cy="-28" r="3.8" fill="var(--c2, #7FA7D4)" opacity="0.55"/>
+      <circle cx="54" cy="30" r="4.2" fill="var(--c4, #E6CE8C)" opacity="0.9"/>
+      <circle cx="73" cy="18" r="2.6" fill="var(--c6, #9B9EA3)" opacity="0.6"/>
+      <circle cx="54" cy="52" r="2.8" fill="var(--c1, #D4B282)" opacity="0.6"/>
+      <text x="-73" y="-12" font-size="9.5" fill="#9A9EA4" font-family="Georgia,serif">v₁</text>
+      <text x="64" y="42" font-size="9.5" fill="#9A9EA4" font-family="Georgia,serif">v₂</text>
+      <text x="26" y="-64" font-size="9.5" fill="#9A9EA4" font-family="Georgia,serif">v₃</text>
+      <text x="-58" y="-34" font-size="9.5" fill="#9A9EA4" font-family="Georgia,serif">v₀</text>
+    </g>
+
+    <!-- ================================================================ -->
+    <!-- PANEL A: Bottom input icon (Abstract Multi-Helix Ribbon Manifold)-->
+    <!-- ================================================================ -->
+    <g transform="translate(86, 384)" opacity="0.85">
+      <ellipse cx="2" cy="0" rx="70" ry="58" fill="var(--c3-tint, #E5F1F0)" opacity="0.55" filter="url(#softBlur)"/>
+      <!-- Intertwined pastel ribbons -->
+      <path d="M-56,36 C-42,6 -20,-42 -2,-20 C14,0 24,52 46,24 C60,6 64,-22 50,-46" fill="none" stroke="url(#ribTeal)" stroke-width="11" stroke-linecap="round"/>
+      <path d="M-64,12 C-36,-18 -26,48 -6,28 C12,8 10,-52 30,-32 C46,-14 34,42 58,44" fill="none" stroke="url(#ribRose)" stroke-width="9.5" stroke-linecap="round"/>
+      <path d="M-38,-50 C-18,-22 -44,24 -18,46 C6,64 26,-16 48,-2 C66,10 62,36 42,50" fill="none" stroke="url(#ribLav)" stroke-width="8" stroke-linecap="round"/>
+      <path d="M-24,-60 C-12,-34 10,-14 4,18 C-2,44 -34,58 -48,40" fill="none" stroke="url(#ribBlue)" stroke-width="8.5" stroke-linecap="round"/>
+      <!-- Subtle helical coil highlights -->
+      <path d="M-28,-38 C-16,-48 -4,-18 -14,-8 C-24,2 -14,26 -4,18" fill="none" stroke="var(--c3-deep, #5D8F8D)" stroke-width="1.6" stroke-opacity="0.45"/>
+      <path d="M14,-44 C26,-34 14,-8 26,6 C38,20 26,42 16,32" fill="none" stroke="var(--c2-deep, #5B86BA)" stroke-width="1.6" stroke-opacity="0.42"/>
+      <path d="M-46,-8 C-32,-20 -26,8 -40,22 C-52,32 -36,48 -24,38" fill="none" stroke="var(--c5, #C99A88)" stroke-width="1.4" stroke-opacity="0.45"/>
+    </g>
+
+    <!-- ================================================================ -->
+    <!-- PANEL A: GCN 3D Slanted Stack                                    -->
+    <!-- ================================================================ -->
+    <g transform="translate(226, 114)">
+      <polygon points="82,20 118,5 118,178 82,194" fill="url(#gcnL4)"/>
+      <polygon points="62,20 98,5 98,178 62,194" fill="url(#gcnL3)"/>
+      <polygon points="42,20 78,5 78,178 42,194" fill="url(#gcnL3)" opacity="0.88"/>
+      <polygon points="22,20 58,5 58,178 22,194" fill="url(#gcnL2)"/>
+      <polygon points="4,20 40,5 40,178 4,194" fill="url(#gcnL1)"/>
+      <!-- Subtle specular highlights -->
+      <line x1="4" y1="20" x2="40" y2="5" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.7"/>
+      <line x1="22" y1="20" x2="58" y2="5" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.65"/>
+      <line x1="42" y1="20" x2="78" y2="5" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.6"/>
+      <line x1="62" y1="20" x2="98" y2="5" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.55"/>
+    </g>
+
+    <!-- ================================================================ -->
+    <!-- PANEL A: SeqLM 3D Slanted Stack                                  -->
+    <!-- ================================================================ -->
+    <g transform="translate(226, 286)">
+      <polygon points="82,20 118,5 118,178 82,194" fill="url(#seqL4)"/>
+      <polygon points="62,20 98,5 98,178 62,194" fill="url(#seqL3)"/>
+      <polygon points="42,20 78,5 78,178 42,194" fill="url(#seqL3)" opacity="0.9"/>
+      <polygon points="22,20 58,5 58,178 22,194" fill="url(#seqL2)"/>
+      <polygon points="4,20 40,5 40,178 4,194" fill="url(#seqL1)"/>
+      <line x1="4" y1="20" x2="40" y2="5" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.75"/>
+      <line x1="22" y1="20" x2="58" y2="5" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.65"/>
+      <line x1="42" y1="20" x2="78" y2="5" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.6"/>
+    </g>
+
+    <!-- ================================================================ -->
+    <!-- PANEL A: Molecular / Graph Feature Matrix                        -->
+    <!-- ================================================================ -->
+    <g clip-path="url(#clipMolA)">
+      <rect x="406" y="133" width="114" height="162" fill="var(--c1-tint, #F5EFE6)"/>
+      <ellipse cx="424" cy="150" rx="46" ry="38" fill="var(--c1, #D4B282)" opacity="0.34" filter="url(#softBlur)"/>
+      <ellipse cx="496" cy="240" rx="42" ry="48" fill="var(--c4, #E6CE8C)" opacity="0.34" filter="url(#softBlur)"/>
+      <ellipse cx="458" cy="212" rx="44" ry="36" fill="var(--c5, #C99A88)" opacity="0.18" filter="url(#softBlur)"/>
+      <!-- Subtle graph mesh inside matrix -->
+      <g stroke="var(--c1-deep, #B3885A)" stroke-width="1" stroke-opacity="0.34" fill="none">
+        <line x1="418" y1="158" x2="452" y2="146"/>
+        <line x1="452" y1="146" x2="486" y2="174"/>
+        <line x1="486" y1="174" x2="462" y2="210"/>
+        <line x1="452" y1="146" x2="462" y2="210"/>
+        <line x1="418" y1="158" x2="430" y2="206"/>
+        <line x1="430" y1="206" x2="462" y2="210"/>
+        <line x1="430" y1="206" x2="416" y2="252"/>
+        <line x1="416" y1="252" x2="458" y2="270"/>
+        <line x1="458" y1="270" x2="502" y2="246"/>
+        <line x1="462" y1="210" x2="502" y2="246"/>
+        <line x1="486" y1="174" x2="516" y2="196"/>
+        <line x1="458" y1="270" x2="478" y2="294"/>
+      </g>
+      <g fill="var(--c1-deep, #B3885A)" opacity="0.45">
+        <circle cx="418" cy="158" r="3.4"/><circle cx="452" cy="146" r="5"/>
+        <circle cx="486" cy="174" r="3.2"/><circle cx="462" cy="210" r="3.8"/>
+        <circle cx="430" cy="206" r="2.8"/><circle cx="416" cy="252" r="4"/>
+        <circle cx="458" cy="270" r="3.2"/><circle cx="502" cy="246" r="4.4"/>
+      </g>
+    </g>
+
+    <!-- ================================================================ -->
+    <!-- PANEL A: Sequence Feature Matrix                                 -->
+    <!-- ================================================================ -->
+    <g clip-path="url(#clipSeqA)">
+      <rect x="406" y="303" width="114" height="162" fill="var(--c2-tint, #EBF2F7)"/>
+      <ellipse cx="428" cy="340" rx="50" ry="44" fill="var(--c2, #7FA7D4)" opacity="0.34" filter="url(#softBlur)"/>
+      <ellipse cx="496" cy="436" rx="46" ry="42" fill="var(--c3, #84B2B0)" opacity="0.36" filter="url(#softBlur)"/>
+      <!-- Subtle helical ribbons + nodes -->
+      <path d="M402,328 C448,308 494,358 468,388 C442,418 408,402 426,442 C442,472 486,470 526,448" fill="none" stroke="var(--c3-deep, #5D8F8D)" stroke-width="18" stroke-opacity="0.22" stroke-linecap="round"/>
+      <path d="M422,300 C406,336 458,364 494,344 C526,326 510,398 468,424 C432,446 426,466 446,476" fill="none" stroke="var(--c2, #7FA7D4)" stroke-width="14" stroke-opacity="0.22" stroke-linecap="round"/>
+      <g stroke="var(--c2-deep, #5B86BA)" stroke-width="0.95" stroke-opacity="0.32">
+        <line x1="426" y1="322" x2="462" y2="338"/><line x1="462" y1="338" x2="492" y2="322"/>
+        <line x1="462" y1="338" x2="444" y2="378"/><line x1="444" y1="378" x2="488" y2="394"/>
+        <line x1="444" y1="378" x2="424" y2="418"/><line x1="488" y1="394" x2="472" y2="438"/>
+      </g>
+      <g fill="var(--c2-deep, #5B86BA)" opacity="0.40">
+        <circle cx="426" cy="322" r="3"/><circle cx="462" cy="338" r="3.8"/>
+        <circle cx="492" cy="322" r="2.8"/><circle cx="444" cy="378" r="3.5"/>
+        <circle cx="488" cy="394" r="3.2"/><circle cx="424" cy="418" r="2.8"/>
+        <circle cx="472" cy="438" r="3.4"/>
+      </g>
+    </g>
+
+    <!-- ================================================================ -->
+    <!-- PANEL A: Attention Heatmap Strips (Atoms top / Residues bottom)  -->
+    <!-- ================================================================ -->
+    <g clip-path="url(#clipStripTopA)">
+      <rect x="684" y="166" width="28" height="110" fill="var(--c1-tint, #F2EDE6)"/>
+      <ellipse cx="705" cy="184" rx="18" ry="26" fill="var(--c1, #D4B282)" opacity="0.58" filter="url(#medBlur)"/>
+      <ellipse cx="690" cy="242" rx="16" ry="30" fill="var(--c2, #7FA7D4)" opacity="0.58" filter="url(#medBlur)"/>
+      <ellipse cx="708" cy="264" rx="14" ry="22" fill="var(--c1, #D4B282)" opacity="0.38" filter="url(#medBlur)"/>
+    </g>
+    <g clip-path="url(#clipStripBotA)">
+      <rect x="684" y="324" width="28" height="110" fill="var(--c2-tint, #ECF0F4)"/>
+      <ellipse cx="690" cy="346" rx="16" ry="28" fill="var(--c1, #D4B282)" opacity="0.56" filter="url(#medBlur)"/>
+      <ellipse cx="708" cy="374" rx="16" ry="34" fill="var(--c2, #7FA7D4)" opacity="0.58" filter="url(#medBlur)"/>
+      <ellipse cx="690" cy="416" rx="16" ry="22" fill="var(--c1, #D4B282)" opacity="0.45" filter="url(#medBlur)"/>
+    </g>
+
+    <!-- ================================================================ -->
+    <!-- PANEL A: MLP 3D Slanted Stack                                    -->
+    <!-- ================================================================ -->
+    <g transform="translate(918, 204)">
+      <polygon points="82,20 116,5 116,176 82,192" fill="url(#mlpL4)"/>
+      <polygon points="62,20 96,5 96,176 62,192" fill="url(#mlpL3)"/>
+      <polygon points="42,20 76,5 76,176 42,192" fill="url(#mlpL2)" opacity="0.82"/>
+      <polygon points="22,20 56,5 56,176 22,192" fill="url(#mlpL2)"/>
+      <polygon points="4,20 38,5 38,176 4,192" fill="url(#mlpL1)"/>
+      <line x1="4" y1="20" x2="38" y2="5" stroke="#FFFFFF" stroke-width="0.9" stroke-opacity="0.65"/>
+      <line x1="22" y1="20" x2="56" y2="5" stroke="#FFFFFF" stroke-width="0.9" stroke-opacity="0.6"/>
+      <line x1="42" y1="20" x2="76" y2="5" stroke="#FFFFFF" stroke-width="0.9" stroke-opacity="0.55"/>
+    </g>
+
+    <!-- PANEL A: Stippled Output Glow Behind Score Text -->
+    <g transform="translate(1094, 300)">
+      <circle cx="0" cy="0" r="46" fill="url(#scoreGlow)"/>
+      <g fill="var(--c1, #D4B282)" opacity="0.34">
+        <circle cx="-18" cy="-16" r="1.4"/><circle cx="-6" cy="-26" r="1.1"/><circle cx="14" cy="-22" r="1.5"/>
+        <circle cx="24" cy="-8" r="1.2"/><circle cx="-26" cy="4" r="1.3"/><circle cx="22" cy="14" r="1.5"/>
+        <circle cx="-14" cy="24" r="1.1"/><circle cx="4" cy="28" r="1.4"/><circle cx="-22" cy="-6" r="1.0"/>
+        <circle cx="8" cy="-12" r="1.2"/><circle cx="-8" cy="12" r="1.3"/><circle cx="18" cy="4" r="1.1"/>
+        <circle cx="28" cy="-18" r="0.9"/><circle cx="-30" cy="16" r="0.9"/><circle cx="12" cy="22" r="1.1"/>
+        <circle cx="-4" cy="-18" r="1.0"/><circle cx="30" cy="6" r="0.9"/><circle cx="-16" cy="14" r="1.0"/>
+      </g>
+      <g fill="var(--c4, #E6CE8C)" opacity="0.48">
+        <circle cx="-12" cy="-20" r="1.6"/><circle cx="16" cy="-14" r="1.4"/><circle cx="-20" cy="10" r="1.5"/>
+        <circle cx="8" cy="20" r="1.6"/><circle cx="26" cy="2" r="1.3"/><circle cx="-2" cy="26" r="1.2"/>
+        <circle cx="-26" cy="-12" r="1.1"/><circle cx="2" cy="-28" r="1.2"/>
+      </g>
+    </g>
+
+    <!-- ================================================================ -->
+    <!-- PANEL A: Flow Arrows & Bypass Matmul Loops                       -->
+    <!-- ================================================================ -->
+    <g fill="none" stroke="var(--ink-primary, #1E2124)" stroke-width="1.25">
+      <!-- Input -> GCN / SeqLM -->
+      <line x1="168" y1="212" x2="218" y2="212" marker-end="url(#arrDark)"/>
+      <line x1="168" y1="384" x2="218" y2="384" marker-end="url(#arrDark)"/>
+      <!-- GCN/SeqLM -> Feature Matrices -->
+      <line x1="348" y1="212" x2="372" y2="212" marker-end="url(#arrDark)"/>
+      <line x1="348" y1="384" x2="372" y2="384" marker-end="url(#arrDark)"/>
+      <!-- Matrices -> Pooling Block (outer solid black, inner muted gray) -->
+      <line x1="520" y1="212" x2="566" y2="212"/>
+      <line x1="566" y1="212" x2="588" y2="212" stroke="#B6B9BE" marker-end="url(#arrMuted)"/>
+      <line x1="520" y1="384" x2="566" y2="384"/>
+      <line x1="566" y1="384" x2="588" y2="384" stroke="#B6B9BE" marker-end="url(#arrMuted)"/>
+      <!-- Top Matmul bypass loop -->
+      <polyline points="544,212 544,75 698,75 698,166"/>
+      <line x1="698" y1="166" x2="698" y2="180" stroke="#A6A9AD" marker-end="url(#arrMuted)"/>
+      <!-- Bottom bypass loop -->
+      <polyline points="544,384 544,501 698,501 698,434"/>
+      <line x1="698" y1="434" x2="698" y2="418" stroke="#A6A9AD" marker-end="url(#arrMuted)"/>
+      <!-- Pooling Block -> Narrow attention strips (inner muted gray) -->
+      <line x1="636" y1="226" x2="654" y2="226" stroke="#B6B9BE"/>
+      <line x1="654" y1="226" x2="660" y2="226"/>
+      <line x1="636" y1="364" x2="654" y2="364" stroke="#B6B9BE"/>
+      <line x1="654" y1="364" x2="660" y2="364"/>
+      <!-- Strips -> Gray dimension vectors -->
+      <line x1="712" y1="222" x2="736" y2="222" marker-end="url(#arrDark)"/>
+      <line x1="712" y1="378" x2="736" y2="378" marker-end="url(#arrDark)"/>
+      <!-- Gray vectors -> Concat bar -->
+      <polyline points="796,222 818,222 818,270 826,270"/>
+      <polyline points="796,378 818,378 818,332 826,332"/>
+      <!-- Concat bar -> MLP -->
+      <line x1="886" y1="300" x2="914" y2="300" marker-end="url(#arrDark)"/>
+      <!-- MLP -> Score -->
+      <line x1="1036" y1="300" x2="1058" y2="300" marker-end="url(#arrDark)"/>
+    </g>
+
+    <!-- Subtle faint zoom callout lines from Pooling Block bottom to Box B top corners -->
+    <g stroke="#CFCFD2" stroke-width="1.1">
+      <line x1="566" y1="486" x2="328" y2="516"/>
+      <line x1="654" y1="486" x2="850" y2="516"/>
+    </g>
+
+    <!-- ================================================================ -->
+    <!-- PANEL B: Cross-Attention Heatmaps & Linear Output Strips         -->
+    <!-- ================================================================ -->
+    <g clip-path="url(#clipMatTopB)">
+      <rect x="598" y="556" width="110" height="166" fill="#F0EFEA"/>
+      <ellipse cx="622" cy="672" rx="46" ry="56" fill="var(--c2, #7FA7D4)" opacity="0.52" filter="url(#softBlur)"/>
+      <ellipse cx="688" cy="596" rx="44" ry="52" fill="var(--c1, #D4B282)" opacity="0.50" filter="url(#softBlur)"/>
+      <ellipse cx="634" cy="592" rx="34" ry="30" fill="var(--c2, #7FA7D4)" opacity="0.28" filter="url(#softBlur)"/>
+      <ellipse cx="684" cy="696" rx="34" ry="30" fill="var(--c1, #D4B282)" opacity="0.32" filter="url(#softBlur)"/>
+    </g>
+    <g clip-path="url(#clipMatBotB)">
+      <rect x="598" y="758" width="110" height="166" fill="#F0EFEA"/>
+      <ellipse cx="680" cy="792" rx="48" ry="50" fill="var(--c2, #7FA7D4)" opacity="0.50" filter="url(#softBlur)"/>
+      <ellipse cx="626" cy="884" rx="48" ry="52" fill="var(--c1, #D4B282)" opacity="0.50" filter="url(#softBlur)"/>
+      <ellipse cx="628" cy="790" rx="32" ry="30" fill="var(--c1, #D4B282)" opacity="0.30" filter="url(#softBlur)"/>
+      <ellipse cx="688" cy="898" rx="32" ry="30" fill="var(--c1, #D4B282)" opacity="0.28" filter="url(#softBlur)"/>
+    </g>
+    <!-- Panel B narrow Linear outputs -->
+    <g clip-path="url(#clipLinTopB)">
+      <rect x="748" y="618" width="28" height="96" fill="#F2EFEA"/>
+      <ellipse cx="766" cy="634" rx="18" ry="22" fill="var(--c1, #D4B282)" opacity="0.58" filter="url(#medBlur)"/>
+      <ellipse cx="754" cy="688" rx="16" ry="26" fill="var(--c2, #7FA7D4)" opacity="0.56" filter="url(#medBlur)"/>
+      <ellipse cx="770" cy="702" rx="14" ry="18" fill="var(--c1, #D4B282)" opacity="0.35" filter="url(#medBlur)"/>
+    </g>
+    <g clip-path="url(#clipLinBotB)">
+      <rect x="748" y="790" width="28" height="96" fill="#ECF0F4"/>
+      <ellipse cx="754" cy="812" rx="16" ry="24" fill="var(--c1, #D4B282)" opacity="0.56" filter="url(#medBlur)"/>
+      <ellipse cx="768" cy="838" rx="16" ry="26" fill="var(--c2, #7FA7D4)" opacity="0.56" filter="url(#medBlur)"/>
+      <ellipse cx="756" cy="870" rx="16" ry="18" fill="var(--c1, #D4B282)" opacity="0.44" filter="url(#medBlur)"/>
+    </g>
+
+    <!-- Panel B: Crossing q, k, v Arrows -->
+    <g fill="none" stroke="var(--ink-primary, #1E2124)" stroke-width="1.15">
+      <!-- Top incoming stream splits into top q and bottom k,v -->
+      <line x1="328" y1="612" x2="366" y2="612"/>
+      <polyline points="354,612 354,700 364,740 364,864"/>
+      <line x1="364" y1="864" x2="380" y2="864"/>
+      <polyline points="364,864 364,834 380,834"/>
+      <!-- Bottom incoming stream splits into bottom q and top k,v -->
+      <line x1="328" y1="894" x2="366" y2="894"/>
+      <polyline points="358,894 358,760 364,708 364,638"/>
+      <line x1="364" y1="638" x2="380" y2="638"/>
+      <polyline points="364,638 364,668 380,668"/>
+      <!-- Short q, k, v arrows entering Cross Attention blocks -->
+      <line x1="366" y1="612" x2="380" y2="612"/>
+      <line x1="398" y1="612" x2="420" y2="612" marker-end="url(#arrSm)"/>
+      <line x1="398" y1="638" x2="420" y2="638" marker-end="url(#arrSm)"/>
+      <line x1="398" y1="668" x2="420" y2="668" marker-end="url(#arrSm)"/>
+
+      <line x1="366" y1="894" x2="380" y2="894"/>
+      <line x1="398" y1="834" x2="420" y2="834" marker-end="url(#arrSm)"/>
+      <line x1="398" y1="864" x2="420" y2="864" marker-end="url(#arrSm)"/>
+      <line x1="398" y1="894" x2="420" y2="894" marker-end="url(#arrSm)"/>
+
+      <!-- Cross attention blocks -> large heatmaps -->
+      <line x1="542" y1="638" x2="572" y2="638" marker-end="url(#arrSm)"/>
+      <line x1="542" y1="864" x2="572" y2="864" marker-end="url(#arrSm)"/>
+      <!-- Large heatmaps -> narrow linear strips -->
+      <line x1="708" y1="666" x2="725" y2="666" marker-end="url(#arrSm)"/>
+      <line x1="708" y1="838" x2="725" y2="838" marker-end="url(#arrSm)"/>
+      <!-- Narrow linear strips -> exit right edge of Box B -->
+      <line x1="776" y1="666" x2="850" y2="666"/>
+      <line x1="776" y1="838" x2="850" y2="838"/>
+    </g>
+
+    <!-- ================================================================ -->
+    <!-- PANEL C: Top input icon (Abstract Graph/Ring Structure)          -->
+    <!-- ================================================================ -->
+    <g transform="translate(86, 1184)" opacity="0.92">
+      <ellipse cx="0" cy="4" rx="66" ry="42" fill="var(--c1-tint, #F4ECDF)" opacity="0.48" filter="url(#softBlur)"/>
+      <g stroke="var(--c6, #9B9EA3)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none">
+        <polygon points="-30,-17 0,-34 30,-17 30,17 0,34 -30,17" stroke="var(--c6-deep, #6E7176)" stroke-opacity="0.65"/>
+        <line x1="-22" y1="-12" x2="-22" y2="12" stroke="var(--c1-deep, #B3885A)" stroke-opacity="0.65"/>
+        <line x1="0" y1="-26" x2="22" y2="-12" stroke="var(--c1-deep, #B3885A)" stroke-opacity="0.65"/>
+        <line x1="22" y1="12" x2="0" y2="26" stroke="var(--c1-deep, #B3885A)" stroke-opacity="0.65"/>
+        <line x1="0" y1="-34" x2="0" y2="-52"/>
+        <line x1="0" y1="-52" x2="20" y2="-62" stroke="var(--c1-deep, #B3885A)"/>
+        <line x1="-30" y1="-17" x2="-48" y2="-26"/>
+        <line x1="30" y1="17" x2="52" y2="28" stroke="var(--c1-deep, #B3885A)"/>
+        <line x1="52" y1="28" x2="52" y2="48" stroke="var(--c4, #D4B282)"/>
+        <line x1="52" y1="28" x2="68" y2="18" stroke="var(--c6, #9B9EA3)"/>
+        <line x1="0" y1="34" x2="-20" y2="48" stroke-dasharray="2.5,2.5"/>
+      </g>
+      <circle cx="-30" cy="-17" r="3.2" fill="var(--c6, #9B9EA3)" opacity="0.65"/>
+      <circle cx="0" cy="-34" r="4" fill="var(--c1, #D4B282)" opacity="0.88"/>
+      <circle cx="30" cy="-17" r="3.2" fill="var(--c6, #9B9EA3)" opacity="0.58"/>
+      <circle cx="30" cy="17" r="4.2" fill="var(--c5, #C99A88)" opacity="0.85"/>
+      <circle cx="0" cy="34" r="3.2" fill="var(--c6, #9B9EA3)" opacity="0.65"/>
+      <circle cx="-30" cy="17" r="3.5" fill="var(--c1, #D4B282)" opacity="0.7"/>
+      <circle cx="52" cy="28" r="4" fill="var(--c4, #E6CE8C)" opacity="0.9"/>
+      <circle cx="-48" cy="-26" r="3.5" fill="var(--c2, #7FA7D4)" opacity="0.55"/>
+    </g>
+
+    <!-- PANEL C: GCN 3D Stack -->
+    <g transform="translate(230, 1086)">
+      <polygon points="82,20 116,5 116,176 82,192" fill="url(#gcnL4)"/>
+      <polygon points="62,20 96,5 96,176 62,192" fill="url(#gcnL3)"/>
+      <polygon points="42,20 76,5 76,176 42,192" fill="url(#gcnL3)" opacity="0.88"/>
+      <polygon points="22,20 56,5 56,176 22,192" fill="url(#gcnL2)"/>
+      <polygon points="4,20 38,5 38,176 4,192" fill="url(#gcnL1)"/>
+      <line x1="4" y1="20" x2="38" y2="5" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.7"/>
+      <line x1="22" y1="20" x2="56" y2="5" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.65"/>
+    </g>
+
+    <!-- PANEL C: Feature Matrix -->
+    <g clip-path="url(#clipMolC)">
+      <rect x="410" y="1104" width="112" height="160" fill="var(--c1-tint, #F5EFE6)"/>
+      <ellipse cx="428" cy="1124" rx="46" ry="38" fill="var(--c1, #D4B282)" opacity="0.34" filter="url(#softBlur)"/>
+      <ellipse cx="496" cy="1210" rx="42" ry="48" fill="var(--c4, #E6CE8C)" opacity="0.34" filter="url(#softBlur)"/>
+      <g stroke="var(--c1-deep, #B3885A)" stroke-width="1" stroke-opacity="0.34" fill="none">
+        <line x1="422" y1="1128" x2="454" y2="1116"/><line x1="454" y1="1116" x2="488" y2="1144"/>
+        <line x1="488" y1="1144" x2="464" y2="1180"/><line x1="454" y1="1116" x2="464" y2="1180"/>
+        <line x1="422" y1="1128" x2="432" y2="1178"/><line x1="432" y1="1178" x2="464" y2="1180"/>
+        <line x1="432" y1="1178" x2="420" y2="1224"/><line x1="420" y1="1224" x2="460" y2="1240"/>
+        <line x1="460" y1="1240" x2="504" y2="1216"/><line x1="464" y1="1180" x2="504" y2="1216"/>
+      </g>
+      <g fill="var(--c1-deep, #B3885A)" opacity="0.45">
+        <circle cx="422" cy="1128" r="3.4"/><circle cx="454" cy="1116" r="4.8"/>
+        <circle cx="488" cy="1144" r="3.2"/><circle cx="464" cy="1180" r="3.8"/>
+        <circle cx="432" cy="1178" r="2.8"/><circle cx="420" cy="1224" r="3.8"/>
+        <circle cx="460" cy="1240" r="3.2"/><circle cx="504" cy="1216" r="4.4"/>
+      </g>
+    </g>
+
+    <!-- PANEL C: MLP 3D Stack -->
+    <g transform="translate(790, 1166)">
+      <polygon points="82,20 116,5 116,176 82,192" fill="url(#mlpL4)"/>
+      <polygon points="62,20 96,5 96,176 62,192" fill="url(#mlpL3)"/>
+      <polygon points="42,20 76,5 76,176 42,192" fill="url(#mlpL2)" opacity="0.82"/>
+      <polygon points="22,20 56,5 56,176 22,192" fill="url(#mlpL2)"/>
+      <polygon points="4,20 38,5 38,176 4,192" fill="url(#mlpL1)"/>
+      <line x1="4" y1="20" x2="38" y2="5" stroke="#FFFFFF" stroke-width="0.9" stroke-opacity="0.65"/>
+      <line x1="22" y1="20" x2="56" y2="5" stroke="#FFFFFF" stroke-width="0.9" stroke-opacity="0.6"/>
+    </g>
+
+    <!-- PANEL C: Flow Arrows -->
+    <g fill="none" stroke="var(--ink-primary, #1E2124)" stroke-width="1.25">
+      <!-- Molecule forks to GCN and SeqNet -->
+      <line x1="168" y1="1224" x2="226" y2="1186" marker-end="url(#arrDark)"/>
+      <line x1="168" y1="1242" x2="246" y2="1282" marker-end="url(#arrDark)"/>
+      <!-- Database -> 3 stacked sequence arrows -> SeqNet -->
+      <line x1="176" y1="1322" x2="236" y2="1322" marker-end="url(#arrSm)"/>
+      <line x1="176" y1="1335" x2="236" y2="1335" marker-end="url(#arrSm)"/>
+      <line x1="176" y1="1348" x2="236" y2="1348" marker-end="url(#arrSm)"/>
+      <!-- GCN -> Matrix -->
+      <line x1="350" y1="1184" x2="376" y2="1184" marker-end="url(#arrDark)"/>
+      <!-- Matrix -> Pooling vector -->
+      <line x1="522" y1="1184" x2="554" y2="1184"/>
+      <!-- SeqNet -> Binary vector -->
+      <line x1="558" y1="1335" x2="566" y2="1335"/>
+      <!-- Diagonal Concat arrows -->
+      <line x1="622" y1="1186" x2="698" y2="1224" marker-end="url(#arrDark)"/>
+      <line x1="622" y1="1334" x2="698" y2="1296" marker-end="url(#arrDark)"/>
+      <!-- Concat bar -> MLP -> Output bar -->
+      <line x1="744" y1="1260" x2="782" y2="1260" marker-end="url(#arrDark)"/>
+      <line x1="910" y1="1260" x2="948" y2="1260" marker-end="url(#arrDark)"/>
+    </g>
+  </svg>
+
+  <!-- Panel Letters -->
+  <div class="panel-letter" data-edit="badge" style="left:16px; top:14px;">A</div>
+  <div class="panel-letter" data-edit="badge" style="left:342px; top:528px;">B</div>
+  <div class="panel-letter" data-edit="badge" style="left:16px; top:1058px;">C</div>
+
+  <!-- ================================================================== -->
+  <!-- PANEL A LABELS                                                     -->
+  <!-- ================================================================== -->
+  <div class="lbl lbl-lg" style="left:46px; top:190px; width:82px;">图结构<br>样本</div>
+  <div class="lbl lbl-lg" style="left:44px; top:362px; width:84px;">序列<br>输入实体</div>
+
+  <div class="lbl lbl-sm" style="left:212px; top:68px; width:148px;">图卷积神经网络</div>
+  <div class="lbl lbl-lg serif" style="left:242px; top:201px; width:76px; font-weight:600;">GCN</div>
+
+  <div class="lbl lbl-sm" style="left:212px; top:264px; width:148px;">序列预训练模型</div>
+  <div class="lbl lbl-lg serif" style="left:238px; top:373px; width:84px; font-weight:600;">SeqLM</div>
+
+  <div class="lbl lbl-xs" style="left:420px; top:112px; width:86px;">节点</div>
+  <div class="lbl-vert" style="left:354px; top:206px; width:74px;">特征维度</div>
+  <div class="lbl lbl-md" style="left:414px; top:193px; width:98px;">图节点<br>特征</div>
+
+  <div class="lbl lbl-xs" style="left:420px; top:284px; width:86px;">词元</div>
+  <div class="lbl-vert" style="left:354px; top:376px; width:74px;">特征维度</div>
+  <div class="lbl lbl-md" style="left:414px; top:363px; width:98px;">序列<br>特征</div>
+
+  <div class="lbl lbl-sm" data-edit="formula" style="left:552px; top:30px; width:142px; line-height:1.25;">矩阵乘法<br><span style="font-size:11.5px;">(压缩为定长向量)</span></div>
+
+  <div class="lbl-vert" style="left:648px; top:212px; width:46px;">节点</div>
+  <div class="lbl-vert" style="left:648px; top:370px; width:46px;">词元</div>
+
+  <div class="lbl-vert" style="left:714px; top:212px; width:74px;">特征维度</div>
+  <div class="lbl-vert" style="left:714px; top:370px; width:74px;">特征维度</div>
+  <div class="lbl-vert" data-edit="formula" style="left:792px; top:292px; width:92px;">2 × 特征维度</div>
+
+  <div class="lbl lbl-sm" style="left:906px; top:180px; width:136px;">多层感知机</div>
+  <div class="lbl lbl-lg serif" style="left:936px; top:290px; width:74px; font-weight:600;">MLP</div>
+
+  <div class="lbl lbl-lg" style="left:1058px; top:288px; width:74px; font-weight:500;">交互得分</div>
+
+  <!-- ================================================================== -->
+  <!-- PANEL B LABELS                                                     -->
+  <!-- ================================================================== -->
+  <div class="lbl serif" style="left:381px; top:603px; width:16px; font-size:13px;">q</div>
+  <div class="lbl serif" style="left:381px; top:629px; width:16px; font-size:13px;">k</div>
+  <div class="lbl serif" style="left:381px; top:659px; width:16px; font-size:13px;">v</div>
+
+  <div class="lbl serif" style="left:381px; top:825px; width:16px; font-size:13px;">v</div>
+  <div class="lbl serif" style="left:381px; top:855px; width:16px; font-size:13px;">k</div>
+  <div class="lbl serif" style="left:381px; top:885px; width:16px; font-size:13px;">q</div>
+
+  <div class="lbl lbl-md" style="left:436px; top:743px; width:98px;">交叉注意力</div>
+
+  <div class="lbl-vert" style="left:560px; top:630px; width:48px;">节点</div>
+  <div class="lbl-vert" style="left:560px; top:856px; width:48px;">词元</div>
+
+  <div class="lbl lbl-xs" style="left:610px; top:536px; width:86px;">特征维度</div>
+  <div class="lbl lbl-xs" style="left:610px; top:738px; width:86px;">特征维度</div>
+
+  <div class="lbl-vert" style="left:714px; top:658px; width:48px;">节点</div>
+  <div class="lbl-vert" style="left:714px; top:830px; width:48px;">词元</div>
+
+  <div class="lbl lbl-sm" data-edit="formula" style="left:712px; top:576px; width:100px; line-height:1.25;">线性层<br><span style="font-size:11px;">(维度, 1)</span></div>
+
+  <div class="lbl lbl-lg" style="left:506px; top:986px; width:168px; font-weight:500;">自适应池化模块</div>
+
+  <!-- ================================================================== -->
+  <!-- PANEL C LABELS                                                     -->
+  <!-- ================================================================== -->
+  <div class="lbl lbl-lg" style="left:44px; top:1164px; width:84px;">图结构<br>样本<br><span style="font-size:11.5px; color:var(--ink-muted, #4A4E54);">(基准集)</span></div>
+  <div class="lbl lbl-xs" style="left:168px; top:1358px; width:76px; line-height:1.2;">{400, 845}<br>条序列</div>
+
+  <div class="lbl lbl-sm" style="left:214px; top:1058px; width:144px;">图卷积神经网络</div>
+  <div class="lbl lbl-lg serif" style="left:244px; top:1173px; width:76px; font-weight:600;">GCN</div>
+
+  <div class="lbl lbl-xs" style="left:420px; top:1084px; width:92px;">#节点</div>
+  <div class="lbl-vert" style="left:358px; top:1176px; width:74px;">特征维度</div>
+  <div class="lbl lbl-md" style="left:416px; top:1164px; width:100px;">图节点<br>特征</div>
+
+  <div class="lbl-vert" style="left:532px; top:1176px; width:74px;">特征维度</div>
+  <div class="lbl-vert" style="left:532px; top:1326px; width:74px;">特征维度</div>
+
+  <div class="lbl lbl-sm" style="left:530px; top:1082px; width:140px; line-height:1.25;">图到向量聚合<br><span style="font-size:11px;">(加权求和与最大池化)</span></div>
+  <div class="lbl lbl-xs" style="left:532px; top:1402px; width:136px; line-height:1.25;">二值化通道激活<br>(组合编码)</div>
+
+  <div class="lbl lbl-xs" style="left:642px; top:1182px; width:44px;">拼接</div>
+  <div class="lbl lbl-xs" style="left:642px; top:1318px; width:44px;">拼接</div>
+  <div class="lbl lbl-xs" data-edit="formula" style="left:622px; top:1244px; width:82px; line-height:1.2;">特征维度<br>+ 通道数</div>
+
+  <div class="lbl lbl-sm" style="left:778px; top:1144px; width:136px;">多层感知机</div>
+  <div class="lbl lbl-lg serif" style="left:808px; top:1250px; width:74px; font-weight:600;">MLP</div>
+
+  <div class="lbl lbl-lg" style="left:1012px; top:1236px; width:124px; font-weight:500;">目标属性<br>预测编码</div>
+
+</div>
+</body>
+</html>

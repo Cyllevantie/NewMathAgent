@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>潜空间协同推理框架（LatentMAS）</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --canvas-tint: #F1F2F3;
+    --ink-primary: #1A1B19;
+    --ink-secondary: #2F3337;
+    /* 1:1 忠实原图精确采样主色（支持 NewMathAgent 实时换色） */
+    --c1: #EBB6A5;        /* 潜态隐藏状态 / V 节点 蜜桃珊瑚色 */
+    --c1-tint: #F5D6CC;
+    --c2: #A4C1DD;        /* 潜态嵌入 / 对齐层顶部 天蓝色 */
+    --c2-tint: #D7E2EF;   /* 词元嵌入 浅冰蓝色 */
+    --c3: #F8D46F;        /* 潜态通信文件夹 暖金黄 */
+    --c3-tint: #FCEBB4;
+    --c4: #D8DCE7;        /* K 节点 浅灰薰衣草色 */
+    --c4-tint: #F2F3F5;   /* KV 缓存长条浅灰底 */
+    --c5: #5C7786;        /* 流程粗箭头 / 智能体屏面 板岩灰蓝 */
+    --c5-tint: #7A92A7;   /* 智能体高光辅助色 */
+    --c6: #C82323;        /* 跨智能体工作记忆传递虚线红箭头 */
+    --c6-tint: #FCEAEA;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: #FFFFFF;
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", sans-serif;
+    color: var(--ink-primary, #1A1B19);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+
+  .fig {
+    position: relative;
+    width: 1420px;
+    height: 900px;
+    background: var(--canvas-bg, #FFFFFF);
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  /* 统一数学符号字体：Times / STIX 斜体质感 */
+  .m {
+    font-family: "Times New Roman", "Cambria Math", "STIX Two Math", Georgia, serif;
+    font-style: italic;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+  .m sub, .m sup {
+    font-size: 0.72em;
+    line-height: 0;
+    vertical-align: -0.22em;
+    font-style: italic;
+  }
+  .m sup {
+    vertical-align: 0.36em;
+  }
+  .m sub.upr {
+    font-style: normal;
+    font-weight: 700;
+  }
+
+  /* 顶层标题 */
+  .main-title {
+    position: absolute;
+    left: 24px;
+    top: 7px;
+    font-size: 31px;
+    font-weight: 800;
+    color: var(--ink-primary, #1A1B19);
+    letter-spacing: 0.4px;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+
+  /* 上层横幅圆角容器 */
+  .top-band {
+    position: absolute;
+    left: 14px;
+    top: 56px;
+    width: 1392px;
+    height: 186px;
+    background: var(--canvas-tint, #F1F2F3);
+    border: 3px solid var(--ink-primary, #1A1B19);
+    border-radius: 18px;
+  }
+
+  /* 下层虚线主容器（边框由 SVG 精确绘制匀称圆角虚线） */
+  .bottom-band {
+    position: absolute;
+    left: 14px;
+    top: 266px;
+    width: 1392px;
+    height: 618px;
+    background: var(--canvas-bg, #FFFFFF);
+    border-radius: 18px;
+  }
+
+  /* 统一矢量图形层 */
+  .svg-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1420px;
+    height: 900px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* 顶层文字标签 */
+  .top-label-agent {
+    position: absolute;
+    font-size: 27px;
+    font-weight: 700;
+    color: var(--ink-primary, #1A1B19);
+    text-align: center;
+    line-height: 1.1;
+    white-space: nowrap;
+    z-index: 4;
+  }
+  .top-label-comm {
+    position: absolute;
+    font-size: 23px;
+    font-weight: 800;
+    color: var(--ink-primary, #1A1B19);
+    text-align: center;
+    line-height: 1.2;
+    white-space: nowrap;
+    z-index: 4;
+  }
+  .top-label-reason {
+    position: absolute;
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--ink-primary, #1A1B19);
+    text-align: center;
+    line-height: 1.2;
+    white-space: nowrap;
+    z-index: 4;
+  }
+  .top-ellipsis {
+    position: absolute;
+    left: 1345px;
+    top: 137px;
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: var(--ink-primary, #1A1B19);
+    z-index: 4;
+  }
+
+  /* 架构模块框体 */
+  .arch-box {
+    position: absolute;
+    background: var(--canvas-bg, #FFFFFF);
+    border: 2.8px solid var(--ink-primary, #1A1B19);
+    border-radius: 16px;
+    z-index: 1;
+  }
+
+  .kv-bar {
+    position: absolute;
+    background: var(--c4-tint, #F2F3F5);
+    border: 2.4px solid var(--ink-primary, #1A1B19);
+    border-radius: 10px;
+    z-index: 1;
+  }
+
+  .compute-bar {
+    position: absolute;
+    background: var(--canvas-tint, #F4F4F5);
+    border: 2.4px solid var(--ink-primary, #1A1B19);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 19.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1A1B19);
+    white-space: nowrap;
+    z-index: 3;
+  }
+
+  .embed-layer-bar {
+    position: absolute;
+    background: var(--canvas-tint, #F4F4F5);
+    border: 2.4px solid var(--ink-primary, #1A1B19);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 19px;
+    font-weight: 800;
+    color: var(--ink-primary, #1A1B19);
+    white-space: nowrap;
+    z-index: 3;
+  }
+
+  .align-bar {
+    position: absolute;
+    background: linear-gradient(180deg, var(--c2, #A4C1DD) 0%, #DFCBC5 52%, var(--c1, #EBB6A5) 100%);
+    border: 2.4px solid var(--ink-primary, #1A1B19);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 19px;
+    font-weight: 800;
+    color: var(--ink-primary, #1A1B19);
+    white-space: nowrap;
+    z-index: 3;
+  }
+
+  /* 节点胶囊（h / e_input / e_latent） */
+  .tok-pill {
+    position: absolute;
+    height: 36px;
+    border-radius: 7px;
+    border: 2.4px solid var(--ink-primary, #1A1B19);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--ink-primary, #1A1B19);
+    white-space: nowrap;
+    z-index: 3;
+  }
+  .tok-peach {
+    background: var(--c1, #EBB6A5);
+  }
+  .tok-ice {
+    background: var(--c2-tint, #D7E2EF);
+  }
+  .tok-sky {
+    background: var(--c2, #A4C1DD);
+  }
+
+  /* 下层文字标签 */
+  .sec-title {
+    position: absolute;
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--ink-primary, #1A1B19);
+    line-height: 1.25;
+    white-space: nowrap;
+    z-index: 4;
+  }
+  .sec-subtitle {
+    position: absolute;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--ink-secondary, #2F3337);
+    line-height: 1.28;
+    white-space: nowrap;
+    z-index: 4;
+  }
+  .inner-label {
+    position: absolute;
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--ink-primary, #1A1B19);
+    line-height: 1.2;
+    white-space: nowrap;
+    z-index: 4;
+  }
+  .caption-label {
+    position: absolute;
+    font-size: 21px;
+    font-weight: 800;
+    color: var(--ink-primary, #1A1B19);
+    text-align: center;
+    line-height: 1.2;
+    white-space: nowrap;
+    z-index: 4;
+  }
+  .nx-tag {
+    position: absolute;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--ink-primary, #1A1B19);
+    white-space: nowrap;
+    z-index: 4;
+  }
+  .dots {
+    position: absolute;
+    font-size: 23px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: var(--ink-primary, #1A1B19);
+    line-height: 1;
+    text-align: center;
+    z-index: 4;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- 顶层标题 -->
+  <div class="main-title" data-edit="badge">潜空间协同推理框架（LatentMAS）</div>
+
+  <!-- 上层横幅容器 -->
+  <div class="top-band" data-edit="card"></div>
+
+  <!-- 下层虚线主容器 -->
+  <div class="bottom-band" data-edit="card"></div>
+
+  <!-- ========= 上层 4 步协同链路文字 ========= -->
+  <div class="top-label-agent" style="left:108px; top:62px; width:74px;" data-edit="badge"><span class="m">A<sub>1</sub></span></div>
+  <div class="top-label-reason" style="left:60px; top:204px; width:170px;" data-edit="badge">潜态推理</div>
+
+  <div class="top-label-comm" style="left:328px; top:92px; width:206px;" data-edit="badge">潜态通信</div>
+
+  <div class="top-label-agent" style="left:674px; top:62px; width:74px;" data-edit="badge"><span class="m">A<sub>2</sub></span></div>
+  <div class="top-label-reason" style="left:626px; top:204px; width:170px;" data-edit="badge">潜态推理</div>
+
+  <div class="top-label-comm" style="left:894px; top:92px; width:206px;" data-edit="badge">潜态通信</div>
+
+  <div class="top-label-agent" style="left:1234px; top:62px; width:74px;" data-edit="badge"><span class="m">A<sub>3</sub></span></div>
+  <div class="top-label-reason" style="left:1186px; top:204px; width:170px;" data-edit="badge">潜态推理</div>
+
+  <div class="top-ellipsis">…</div>
+
+  <!-- ========= 左下子架构：智能体 A1 ========= -->
+  <div class="sec-title" style="left:282px; top:284px; width:334px; text-align:center;" data-edit="badge"><span class="m">A<sub>1</sub></span>&nbsp;的潜态思维表征</div>
+  <div class="sec-subtitle" style="left:282px; top:320px; width:334px; text-align:center;" data-edit="badge">（末层隐藏状态序列）</div>
+
+  <!-- A1 顶部输出潜态 h 节点 -->
+  <div class="tok-pill tok-peach" style="left:262px; top:353px; width:72px;" data-edit="formula"><span class="m">h<sub>t</sub></span></div>
+  <div class="tok-pill tok-peach" style="left:367px; top:353px; width:74px;" data-edit="formula"><span class="m">h<sub>t+1</sub></span></div>
+  <div class="tok-pill tok-peach" style="left:466px; top:353px; width:74px;" data-edit="formula"><span class="m">h<sub>t+2</sub></span></div>
+  <div class="dots" style="left:546px; top:360px; width:30px;">…</div>
+  <div class="tok-pill tok-peach" style="left:583px; top:353px; width:78px;" data-edit="formula"><span class="m">h<sub>t+m</sub></span></div>
+
+  <!-- 智能体 A1 标题 -->
+  <div class="sec-title" style="left:32px; top:380px;" data-edit="badge">智能体&nbsp;<span class="m">A<sub>1</sub></span></div>
+
+  <!-- 智能体 A1 Transformer 主框 -->
+  <div class="arch-box" style="left:30px; top:428px; width:656px; height:198px;" data-edit="card"></div>
+  <div class="nx-tag" style="left:694px; top:604px;" data-edit="badge"><span class="m">N</span>×</div>
+
+  <!-- KV Pairs 标题与长条 -->
+  <div class="inner-label" style="left:46px; top:445px;" data-edit="badge">键值（KV）缓存对</div>
+  <div class="kv-bar" style="left:44px; top:475px; width:626px; height:52px;" data-edit="card"></div>
+
+  <!-- Compute Q,K,V 条 -->
+  <div class="compute-bar" style="left:56px; top:568px; width:600px; height:36px;" data-edit="formula">
+    经由&nbsp;<span class="m">W<sub class="upr">Q</sub>, W<sub class="upr">K</sub>, W<sub class="upr">V</sub></span>&nbsp;线性投影计算&nbsp;<span class="m">Q, K, V</span>
+  </div>
+
+  <!-- 左侧输入序列：e1, e2, e_t -->
+  <div class="tok-pill tok-ice" style="left:57px; top:646px; width:68px;" data-edit="formula"><span class="m">e<sub>1</sub></span></div>
+  <div class="tok-pill tok-ice" style="left:151px; top:646px; width:68px;" data-edit="formula"><span class="m">e<sub>2</sub></span></div>
+  <div class="dots" style="left:226px; top:654px; width:30px;">…</div>
+  <div class="tok-pill tok-ice" style="left:261px; top:646px; width:68px;" data-edit="formula"><span class="m">e<sub>t</sub></span></div>
+
+  <div class="embed-layer-bar" style="left:57px; top:704px; width:272px; height:36px;" data-edit="card">词元嵌入层</div>
+
+  <div class="inner-label" style="left:75px; top:764px; width:32px; text-align:center; font-size:21px;" data-edit="formula"><span class="m">x<sub>1</sub></span></div>
+  <div class="inner-label" style="left:169px; top:764px; width:32px; text-align:center; font-size:21px;" data-edit="formula"><span class="m">x<sub>2</sub></span></div>
+  <div class="dots" style="left:226px; top:765px; width:30px;">…</div>
+  <div class="inner-label" style="left:279px; top:764px; width:32px; text-align:center; font-size:21px;" data-edit="formula"><span class="m">x<sub>t</sub></span></div>
+
+  <div class="caption-label" style="left:57px; top:812px; width:272px;" data-edit="badge">输入序列</div>
+
+  <!-- 右侧潜态推演步：e_{t+1}..e_{t+m} -->
+  <div class="tok-pill tok-sky" style="left:367px; top:646px; width:72px;" data-edit="formula"><span class="m">e<sub>t+1</sub></span></div>
+  <div class="tok-pill tok-sky" style="left:465px; top:646px; width:72px;" data-edit="formula"><span class="m">e<sub>t+2</sub></span></div>
+  <div class="dots" style="left:544px; top:654px; width:30px;">…</div>
+  <div class="tok-pill tok-sky" style="left:581px; top:646px; width:74px;" data-edit="formula"><span class="m">e<sub>t+m</sub></span></div>
+
+  <div class="align-bar" style="left:367px; top:704px; width:288px; height:36px;" data-edit="card">输入–输出对齐层</div>
+
+  <div class="tok-pill tok-peach" style="left:367px; top:758px; width:72px;" data-edit="formula"><span class="m">h<sub>t</sub></span></div>
+  <div class="tok-pill tok-peach" style="left:463px; top:758px; width:74px;" data-edit="formula"><span class="m">h<sub>t+1</sub></span></div>
+  <div class="dots" style="left:540px; top:765px; width:24px;">…</div>
+  <div class="tok-pill tok-peach" style="left:569px; top:758px; width:90px; font-size:18px;" data-edit="formula"><span class="m">h<sub>t+m−1</sub></span></div>
+
+  <div class="caption-label" style="left:367px; top:812px; width:288px;" data-edit="badge"><span class="m">m</span>&nbsp;个潜态推理步</div>
+
+  <!-- ========= 右上子架构：A1 的潜态工作记忆 ========= -->
+  <div class="arch-box" style="left:758px; top:298px; width:326px; height:198px;" data-edit="card"></div>
+
+  <div class="inner-label" style="left:780px; top:311px;" data-edit="badge">第&nbsp;<span class="m">N</span>&nbsp;层</div>
+  <div class="kv-bar" style="left:778px; top:340px; width:286px; height:44px;" data-edit="card"></div>
+
+  <div class="inner-label" style="left:780px; top:404px;" data-edit="badge">第&nbsp;<span class="m">1</span>&nbsp;层</div>
+  <div class="dots" style="left:896px; top:405px; width:36px;">…</div>
+  <div class="kv-bar" style="left:778px; top:434px; width:286px; height:44px;" data-edit="card"></div>
+
+  <div class="sec-title" style="left:1114px; top:344px; line-height:1.42; font-size:26px;" data-edit="badge">
+    <span class="m">A<sub>1</sub></span>&nbsp;的潜态<br>工作记忆
+  </div>
+
+  <!-- ========= 右下子架构：智能体 A2 ========= -->
+  <div class="sec-title" style="left:766px; top:554px;" data-edit="badge">智能体&nbsp;<span class="m">A<sub>2</sub></span></div>
+
+  <div class="sec-subtitle" style="left:1154px; top:476px; width:240px; text-align:center; font-size:18.5px; font-weight:800; line-height:1.35;" data-edit="badge">
+    基于&nbsp;<span class="m">A<sub>1</sub></span>&nbsp;与&nbsp;<span class="m">A<sub>2</sub></span><br>联合条件生成
+  </div>
+
+  <!-- 右上输出条件生成的两个潜态框 -->
+  <div class="tok-pill tok-peach" style="left:1206px; top:552px; width:56px; height:28px;" data-edit="card"></div>
+  <div class="tok-pill tok-peach" style="left:1276px; top:552px; width:56px; height:28px;" data-edit="card"></div>
+  <div class="dots" style="left:1339px; top:553px; width:26px;">…</div>
+
+  <!-- 智能体 A2 Transformer 主框 -->
+  <div class="arch-box" style="left:744px; top:606px; width:606px; height:160px;" data-edit="card"></div>
+  <div class="nx-tag" style="left:1358px; top:744px;" data-edit="badge"><span class="m">N</span>×</div>
+
+  <!-- KV of A1 -->
+  <div class="inner-label" style="left:768px; top:616px; font-size:18.5px;" data-edit="badge"><span class="m">A<sub>1</sub></span>&nbsp;的 KV 缓存</div>
+  <div class="kv-bar" style="left:766px; top:646px; width:256px; height:48px;" data-edit="card"></div>
+  <div class="inner-label" style="left:766px; top:706px; width:256px; text-align:center; font-size:18px; font-weight:700;" data-edit="badge">（输入 + 潜态）</div>
+
+  <!-- Concat 标签 -->
+  <div class="inner-label" style="left:1025px; top:692px; width:54px; text-align:center; font-size:16px; font-weight:800;" data-edit="badge">拼接</div>
+
+  <!-- KV of A2 -->
+  <div class="inner-label" style="left:1084px; top:616px; font-size:18.5px;" data-edit="badge"><span class="m">A<sub>2</sub></span>&nbsp;的 KV 缓存</div>
+  <div class="kv-bar" style="left:1082px; top:646px; width:250px; height:48px;" data-edit="card"></div>
+
+  <!-- Compute Q,K,V for A2 -->
+  <div class="compute-bar" style="left:1098px; top:720px; width:196px; height:32px; font-size:18px;" data-edit="formula">
+    计算&nbsp;<span class="m">Q, K, V</span>
+  </div>
+
+  <!-- A2 底部微缩嵌入与对齐栈 -->
+  <div class="tok-pill tok-ice" style="left:1108px; top:782px; width:52px; height:25px;" data-edit="card"></div>
+  <div class="dots" style="left:1165px; top:784px; width:24px; font-size:20px;">…</div>
+  <div class="embed-layer-bar" style="left:1090px; top:820px; width:86px; height:15px; border-radius:7px;" data-edit="card"></div>
+
+  <div class="tok-pill tok-sky" style="left:1218px; top:782px; width:52px; height:25px;" data-edit="card"></div>
+  <div class="dots" style="left:1277px; top:784px; width:24px; font-size:20px;">…</div>
+  <div class="align-bar" style="left:1194px; top:820px; width:118px; height:15px; border-radius:7px;" data-edit="card"></div>
+  <div class="tok-pill tok-peach" style="left:1218px; top:849px; width:52px; height:25px;" data-edit="card"></div>
+  <div class="dots" style="left:1277px; top:851px; width:24px; font-size:20px;">…</div>
+
+  <!-- ========= 统一矢量图形层（纯 SVG 图标、粗箭头、红虚线、KV 胶囊、连线、大括号、匀称虚线框） ========= -->
+  <svg class="svg-layer" viewBox="0 0 1420 900" data-edit="illustration">
+    <defs>
+      <!-- 复用：可爱简约智能体机器人头像（严格 1:1 复刻原图） -->
+      <g id="robot-head">
+        <!-- 左右耳塞 -->
+        <rect x="-41" y="-6" width="8" height="20" rx="4" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--ink-primary, #1A1B19)" stroke-width="3.1"/>
+        <rect x="33" y="-6" width="8" height="20" rx="4" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--ink-primary, #1A1B19)" stroke-width="3.1"/>
+        <!-- 顶部双天线 -->
+        <line x1="-18" y1="-34" x2="-22" y2="-45" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.8" stroke-linecap="round"/>
+        <circle cx="-22.5" cy="-47" r="3.5" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.4"/>
+        <line x1="18" y1="-34" x2="22" y2="-45" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.8" stroke-linecap="round"/>
+        <circle cx="22.5" cy="-47" r="3.5" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.4"/>
+        <!-- 头部圆角白壳 -->
+        <rect x="-35" y="-34" width="70" height="62" rx="25" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--ink-primary, #1A1B19)" stroke-width="3.4"/>
+        <!-- 深色板岩蓝屏面 -->
+        <rect x="-27" y="-20" width="54" height="39" rx="16" fill="var(--c5, #5C7786)" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6"/>
+        <!-- 屏面左下微弱高光 -->
+        <path d="M -21 -6 Q -21 12 -6 14" fill="none" stroke="var(--c2-tint, #D7E2EF)" stroke-width="2.2" stroke-linecap="round" opacity="0.4"/>
+        <!-- 左眼：亮青蓝圆眼 + 瞳孔 + 高光 -->
+        <circle cx="-11" cy="-2" r="7.4" fill="var(--c2, #6CB4DC)" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.4"/>
+        <circle cx="-10" cy="-2.2" r="3.4" fill="var(--ink-primary, #1A1B19)"/>
+        <circle cx="-12.5" cy="-4.5" r="1.5" fill="#FFFFFF"/>
+        <!-- 右眼：俏皮眨眼 < -->
+        <path d="M 15 -7 L 7 -1.5 L 15 4" fill="none" stroke="var(--ink-primary, #1A1B19)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- 微笑嘴角 -->
+        <path d="M -4 8.5 Q 1 13 6 8.5" fill="none" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6" stroke-linecap="round"/>
+      </g>
+
+      <!-- 复用：潜态通信文件夹 + 内部文档（严格 1:1 复刻原图） -->
+      <g id="folder-comm">
+        <!-- 后背黄页 -->
+        <path d="M -32 -12 L -32 -20 Q -32 -25 -27 -25 L -11 -25 Q -7 -25 -5 -21 L -2 -16 L 24 -16 Q 28 -16 28 -11 L 28 24 Q 28 28 24 28 L -28 28 Q -32 28 -32 24 Z"
+              fill="#F0BC4A" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.8" stroke-linejoin="round"/>
+        <!-- 露出的蓝色文档页 -->
+        <rect x="-12" y="-33" width="22" height="28" rx="1.5" fill="var(--c2, #A4C1DD)" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.4"/>
+        <!-- 露出的白色文档页（带横线） -->
+        <rect x="-3" y="-29" width="24" height="28" rx="1.5" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.4"/>
+        <line x1="2" y1="-22" x2="15" y2="-22" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.2" stroke-linecap="round"/>
+        <line x1="2" y1="-16" x2="16" y2="-16" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.2" stroke-linecap="round"/>
+        <line x1="2" y1="-10" x2="12" y2="-10" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.2" stroke-linecap="round"/>
+        <!-- 前盖浅金黄斜页 -->
+        <path d="M -32 28 L -23 -2 Q -22 -6 -17 -6 L 29 -6 Q 34 -6 32 -1 L 26 24 Q 25 28 20 28 Z"
+              fill="var(--c3, #F8D46F)" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.8" stroke-linejoin="round"/>
+        <!-- 顶部反光折线 -->
+        <line x1="-15" y1="-1" x2="22" y2="-1" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" opacity="0.58"/>
+      </g>
+
+      <!-- 复用：单个 KV 缓存虚线胶囊（左 K 灰紫圆，右 V 蜜桃珊瑚圆） -->
+      <g id="kv-pair-pill">
+        <rect x="-33" y="-17.5" width="66" height="35" rx="6.5" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.1" stroke-dasharray="4.8 3"/>
+        <circle cx="-14.5" cy="0" r="10.6" fill="var(--c4, #D8DCE7)" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.1"/>
+        <circle cx="14.5" cy="0" r="10.6" fill="var(--c1, #EBB6A5)" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.1"/>
+      </g>
+
+      <!-- 复用：紧凑版 KV 胶囊（用于右侧 Working Memory 和 Agent A2） -->
+      <g id="kv-pair-sm">
+        <rect x="-27.5" y="-15.5" width="55" height="31" rx="5.8" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.0" stroke-dasharray="4.2 2.8"/>
+        <circle cx="-11.8" cy="0" r="9.1" fill="var(--c4, #D8DCE7)" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.0"/>
+        <circle cx="11.8" cy="0" r="9.1" fill="var(--c1, #EBB6A5)" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.0"/>
+      </g>
+
+      <!-- 复用：上层板岩灰蓝粗箭头（加厚更稳重） -->
+      <g id="big-arrow">
+        <path d="M 0 -9 L 90 -9 L 90 -18.5 L 110 0 L 90 18.5 L 90 9 L 0 9 Z"
+              fill="var(--c5, #5C7786)"/>
+      </g>
+
+      <!-- 黑色小实心箭头（饱满学术质感） -->
+      <marker id="arr-blk" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="6.0" markerHeight="6.0" orient="auto-start-reverse">
+        <path d="M 0.6 1.0 L 9.2 5 L 0.6 9.0 L 2.7 5 Z" fill="var(--ink-primary, #1A1B19)"/>
+      </marker>
+
+      <!-- 红色跨层虚线箭头（加粗醒目） -->
+      <marker id="arr-red" viewBox="0 0 10 10" refX="8.0" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse">
+        <path d="M 0.4 0.9 L 9.4 5 L 0.4 9.1 L 2.6 5 Z" fill="var(--c6, #C82323)"/>
+      </marker>
+    </defs>
+
+    <!-- ========= 0. 下层虚线圆角主容器外框（SVG 绘制匀称出版级虚线） ========= -->
+    <rect x="14" y="266" width="1392" height="618" rx="18" fill="none" stroke="var(--ink-primary, #1A1B19)" stroke-width="3" stroke-dasharray="10 6"/>
+
+    <!-- ========= 1. 上层横幅：智能体 + 粗箭头 + 通信文件夹 ========= -->
+    <use href="#robot-head" transform="translate(145, 158) scale(1.13)"/>
+    <use href="#big-arrow" transform="translate(236, 159)"/>
+    <use href="#folder-comm" transform="translate(432, 166) scale(1.1)"/>
+    <use href="#big-arrow" transform="translate(514, 159)"/>
+    <use href="#robot-head" transform="translate(711, 158) scale(1.13)"/>
+    <use href="#big-arrow" transform="translate(800, 159)"/>
+    <use href="#folder-comm" transform="translate(996, 166) scale(1.1)"/>
+    <use href="#big-arrow" transform="translate(1078, 159)"/>
+    <use href="#robot-head" transform="translate(1271, 158) scale(1.13)"/>
+
+    <!-- ========= 2. 下层左侧：智能体 A1 内部 KV 胶囊 + 连线 + 角标机器人 ========= -->
+    <use href="#kv-pair-pill" transform="translate(91, 501)"/>
+    <use href="#kv-pair-pill" transform="translate(185, 501)"/>
+    <text x="241" y="505" text-anchor="middle" font-size="22" font-weight="800" fill="var(--ink-primary, #1A1B19)">…</text>
+    <use href="#kv-pair-pill" transform="translate(295, 501)"/>
+
+    <use href="#kv-pair-pill" transform="translate(403, 501)"/>
+    <use href="#kv-pair-pill" transform="translate(501, 501)"/>
+    <text x="559" y="505" text-anchor="middle" font-size="22" font-weight="800" fill="var(--ink-primary, #1A1B19)">…</text>
+    <use href="#kv-pair-pill" transform="translate(618, 501)"/>
+
+    <!-- 6 根从 Compute Q,K,V 指向 KV 栏的黑色小箭头 -->
+    <line x1="91"  y1="568" x2="91"  y2="531" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.9" marker-end="url(#arr-blk)"/>
+    <line x1="185" y1="568" x2="185" y2="531" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.9" marker-end="url(#arr-blk)"/>
+    <line x1="295" y1="568" x2="295" y2="531" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.9" marker-end="url(#arr-blk)"/>
+    <line x1="403" y1="568" x2="403" y2="531" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.9" marker-end="url(#arr-blk)"/>
+    <line x1="501" y1="568" x2="501" y2="531" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.9" marker-end="url(#arr-blk)"/>
+    <line x1="618" y1="568" x2="618" y2="531" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.9" marker-end="url(#arr-blk)"/>
+
+    <!-- 6 根从嵌入胶囊向上连接至 Compute Q,K,V 的竖线 -->
+    <line x1="91"  y1="646" x2="91"  y2="604" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6"/>
+    <line x1="185" y1="646" x2="185" y2="604" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6"/>
+    <line x1="295" y1="646" x2="295" y2="604" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6"/>
+    <line x1="403" y1="646" x2="403" y2="604" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6"/>
+    <line x1="501" y1="646" x2="501" y2="604" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6"/>
+    <line x1="618" y1="646" x2="618" y2="604" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6"/>
+
+    <!-- 输入序列竖向连接线 -->
+    <line x1="91"  y1="704" x2="91"  y2="682" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6"/>
+    <line x1="185" y1="704" x2="185" y2="682" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6"/>
+    <line x1="295" y1="704" x2="295" y2="682" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6"/>
+    <line x1="91"  y1="762" x2="91"  y2="740" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6"/>
+    <line x1="185" y1="762" x2="185" y2="740" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6"/>
+    <line x1="295" y1="762" x2="295" y2="740" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6"/>
+
+    <!-- 潜态对齐层竖向连接线 -->
+    <line x1="403" y1="704" x2="403" y2="682" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6"/>
+    <line x1="501" y1="704" x2="501" y2="682" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6"/>
+    <line x1="618" y1="704" x2="618" y2="682" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6"/>
+    <line x1="403" y1="758" x2="403" y2="740" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6"/>
+    <line x1="501" y1="758" x2="501" y2="740" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6"/>
+    <line x1="618" y1="758" x2="618" y2="740" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6"/>
+
+    <!-- 右上角迷你智能体 A1 徽章 -->
+    <use href="#robot-head" transform="translate(682, 434) scale(0.64)"/>
+
+    <!-- ========= 3. 下层右上：A1 的潜态工作记忆 KV 胶囊 + 角标文件夹 ========= -->
+    <!-- Layer N 胶囊 -->
+    <use href="#kv-pair-sm" transform="translate(822, 362)"/>
+    <use href="#kv-pair-sm" transform="translate(904, 362)"/>
+    <text x="955" y="366" text-anchor="middle" font-size="20" font-weight="800" fill="var(--ink-primary, #1A1B19)">…</text>
+    <use href="#kv-pair-sm" transform="translate(1008, 362)"/>
+
+    <!-- Layer 1 胶囊 -->
+    <use href="#kv-pair-sm" transform="translate(822, 456)"/>
+    <use href="#kv-pair-sm" transform="translate(904, 456)"/>
+    <text x="955" y="460" text-anchor="middle" font-size="20" font-weight="800" fill="var(--ink-primary, #1A1B19)">…</text>
+    <use href="#kv-pair-sm" transform="translate(1008, 456)"/>
+
+    <!-- 右上角迷你文件夹徽章 -->
+    <use href="#folder-comm" transform="translate(1072, 304) scale(0.68)"/>
+
+    <!-- ========= 4. 两条跨模块红色虚线传递箭头（加粗醒目，完全避开文字标签） ========= -->
+    <!-- A1 KV 栏右端 → Working Memory 第 1 层左端 -->
+    <line x1="674" y1="502" x2="770" y2="444" stroke="var(--c6, #C82323)" stroke-width="4.2" stroke-dasharray="12 8" stroke-linecap="round" marker-end="url(#arr-red)"/>
+    <!-- Working Memory 底部 → Agent A2 的 KV of A1 -->
+    <line x1="974" y1="502" x2="914" y2="638" stroke="var(--c6, #C82323)" stroke-width="4.2" stroke-dasharray="12 8" stroke-linecap="round" marker-end="url(#arr-red)"/>
+
+    <!-- ========= 5. 下层右下：智能体 A2 KV 拼接、大括号与微缩输入流 ========= -->
+    <!-- 联合条件生成上方大括号 -->
+    <path d="M 1198 544 C 1198 534 1212 534 1228 534 L 1260 534 C 1268 534 1272 528 1274 522 C 1276 528 1280 534 1288 534 L 1320 534 C 1336 534 1350 534 1350 544"
+          fill="none" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6" stroke-linecap="round"/>
+
+    <!-- KV of A1 内部 3 个胶囊 -->
+    <use href="#kv-pair-sm" transform="translate(808, 670)"/>
+    <use href="#kv-pair-sm" transform="translate(888, 670)"/>
+    <text x="936" y="674" text-anchor="middle" font-size="19" font-weight="800" fill="var(--ink-primary, #1A1B19)">…</text>
+    <use href="#kv-pair-sm" transform="translate(982, 670)"/>
+
+    <!-- 拼接 Concat 圆形 ⊕ 符号 -->
+    <circle cx="1052" cy="670" r="12.5" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6"/>
+    <line x1="1039.5" y1="670" x2="1064.5" y2="670" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.4"/>
+    <line x1="1052" y1="657.5" x2="1052" y2="682.5" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.4"/>
+
+    <!-- KV of A2 内部 2 个胶囊 + 省略号 -->
+    <use href="#kv-pair-sm" transform="translate(1134, 670)"/>
+    <text x="1187" y="674" text-anchor="middle" font-size="19" font-weight="800" fill="var(--ink-primary, #1A1B19)">…</text>
+    <use href="#kv-pair-sm" transform="translate(1244, 670)"/>
+    <text x="1301" y="674" text-anchor="middle" font-size="19" font-weight="800" fill="var(--ink-primary, #1A1B19)">…</text>
+
+    <!-- 从 Compute Q,K,V 指向上方 KV of A2 的两根小箭头 -->
+    <line x1="1134" y1="720" x2="1134" y2="698" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.8" marker-end="url(#arr-blk)"/>
+    <line x1="1244" y1="720" x2="1244" y2="698" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.8" marker-end="url(#arr-blk)"/>
+
+    <!-- A2 底部微缩连接线 -->
+    <line x1="1134" y1="782" x2="1134" y2="752" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.5"/>
+    <line x1="1134" y1="820" x2="1134" y2="807" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.5"/>
+    <line x1="1134" y1="868" x2="1134" y2="835" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.5"/>
+
+    <line x1="1244" y1="782" x2="1244" y2="752" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.5"/>
+    <line x1="1244" y1="820" x2="1244" y2="807" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.5"/>
+    <line x1="1244" y1="849" x2="1244" y2="835" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.5"/>
+
+    <!-- 右上角迷你智能体 A2 徽章 -->
+    <use href="#robot-head" transform="translate(1346, 608) scale(0.64)"/>
+  </svg>
+
+</div>
+</body>
+</html>

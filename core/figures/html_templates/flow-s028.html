@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>气体扩散电极表面反应机理 3D 示意图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #14171a;
+    --ink-muted: #3d444d;
+    --c1: #7F9E22;       /* 橄榄绿：沉积层、绿色反应箭头、H 高亮 */
+    --c1-tint: #D7E4AC;  /* 橄榄绿浅底 */
+    --c2: #EDC329;       /* 金黄：GDE 碳纤维管包覆层 */
+    --c2-tint: #B5A71E;  /* 暗金黄过渡 */
+    --c3: #8DE2F3;       /* 冰青蓝：电解液相界面膜、挥发箭头 */
+    --c3-tint: #D3EFF4;  /* 冰青蓝柔和晕染 */
+    --c4: #424775;       /* 靛蓝：N2 / NH3 氮原子球体基调 */
+    --c5: #E988C6;       /* 柔粉紫：Li+ 离子球体 */
+    --c6: #7C9780;       /* 灰绿：进气箭头与管芯中性色 */
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1160px;
+    height: 1070px;
+    background: var(--canvas-bg, #ffffff);
+    overflow: hidden;
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", Arial, sans-serif;
+    color: var(--ink-primary, #14171a);
+  }
+  .fig {
+    position: relative;
+    width: 1160px;
+    height: 1070px;
+    background: var(--canvas-bg, #ffffff);
+    overflow: hidden;
+  }
+
+  /* 左上角面板标签 c */
+  .panel-tag {
+    position: absolute;
+    left: 44px;
+    top: 18px;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 44px;
+    font-weight: 800;
+    line-height: 1.25;
+    padding: 0 2px;
+    color: var(--ink-primary, #14171a);
+    letter-spacing: -0.5px;
+    z-index: 20;
+  }
+
+  /* 矢量主层 */
+  svg.scene {
+    position: absolute;
+    inset: 0;
+    width: 1160px;
+    height: 1070px;
+    display: block;
+    z-index: 2;
+  }
+
+  /* 浮动纯文字/化学式标注层（Nature 纯白无边框风格） */
+  .lbl {
+    position: absolute;
+    color: var(--ink-primary, #14171a);
+    font-size: 27px;
+    font-weight: 500;
+    line-height: 1.28;
+    z-index: 15;
+    white-space: nowrap;
+  }
+  .lbl-chem {
+    font-family: Arial, Helvetica, "Microsoft YaHei", sans-serif;
+    font-size: 29px;
+    font-weight: 500;
+    letter-spacing: 0.2px;
+  }
+  .lbl-chem sub, .lbl-chem sup, .lbl sub, .lbl sup {
+    font-size: 0.68em;
+    line-height: 0;
+    position: relative;
+    vertical-align: baseline;
+  }
+  .lbl-chem sup, .lbl sup { top: -0.45em; }
+  .lbl-chem sub, .lbl sub { bottom: -0.22em; }
+  .h-green { color: var(--c1, #7F9E22); font-weight: 700; }
+
+  .leader-text {
+    position: absolute;
+    font-size: 27px;
+    font-weight: 500;
+    line-height: 1.28;
+    color: var(--ink-primary, #14171a);
+    z-index: 15;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig" id="figRoot">
+  <div class="panel-tag" data-edit="badge">c</div>
+
+  <!-- 主矢量插画层（HTML5 内联 SVG，零外部 URL） -->
+  <svg class="scene" id="sceneSvg" viewBox="0 0 1160 1070" data-edit="illustration">
+    <defs>
+      <!-- 冰青蓝电解液柔和渐变与高斯光晕 -->
+      <linearGradient id="liqLeftGrad" x1="0%" y1="45%" x2="100%" y2="55%">
+        <stop offset="0%" stop-color="var(--c3-tint, #D3EFF4)" stop-opacity="0.0" />
+        <stop offset="28%" stop-color="var(--c3, #8DE2F3)" stop-opacity="0.50" />
+        <stop offset="78%" stop-color="var(--c3, #8DE2F3)" stop-opacity="0.72" />
+        <stop offset="100%" stop-color="var(--c3, #8DE2F3)" stop-opacity="0.32" />
+      </linearGradient>
+      <linearGradient id="liqBotGrad" x1="15%" y1="0%" x2="80%" y2="100%">
+        <stop offset="0%" stop-color="var(--c3, #8DE2F3)" stop-opacity="0.70" />
+        <stop offset="56%" stop-color="var(--c3-tint, #D3EFF4)" stop-opacity="0.55" />
+        <stop offset="100%" stop-color="var(--c3-tint, #D3EFF4)" stop-opacity="0.0" />
+      </linearGradient>
+      <radialGradient id="liqSoftAura" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="var(--c3, #8DE2F3)" stop-opacity="0.46" />
+        <stop offset="65%" stop-color="var(--c3-tint, #D3EFF4)" stop-opacity="0.24" />
+        <stop offset="100%" stop-color="var(--c3-tint, #D3EFF4)" stop-opacity="0" />
+      </radialGradient>
+      <filter id="softBlur" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="24" />
+      </filter>
+      <filter id="medBlur" x="-25%" y="-25%" width="150%" height="150%">
+        <feGaussianBlur stdDeviation="14" />
+      </filter>
+      <filter id="weaveSoft" x="-15%" y="-15%" width="130%" height="130%">
+        <feGaussianBlur stdDeviation="4.5" />
+      </filter>
+      <filter id="dropShadowSoft" x="-25%" y="-25%" width="150%" height="150%">
+        <feDropShadow dx="1" dy="2.5" stdDeviation="2.2" flood-color="#1e293b" flood-opacity="0.20" />
+      </filter>
+
+      <!-- 金黄碳纤维管外壁 3D 圆柱渐变 -->
+      <linearGradient id="tubeGoldV" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#C8960E" />
+        <stop offset="28%" stop-color="var(--c2, #EDC329)" />
+        <stop offset="60%" stop-color="#FFE466" />
+        <stop offset="100%" stop-color="#B08209" />
+      </linearGradient>
+      <linearGradient id="tubeGoldH" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#FFE466" />
+        <stop offset="30%" stop-color="var(--c2, #EDC329)" />
+        <stop offset="72%" stop-color="#CCA014" />
+        <stop offset="100%" stop-color="#A67A08" />
+      </linearGradient>
+
+      <!-- 橄榄绿沉积层底面渐变 -->
+      <linearGradient id="depositBaseGrad" x1="8%" y1="18%" x2="95%" y2="85%">
+        <stop offset="0%" stop-color="#96B935" />
+        <stop offset="48%" stop-color="var(--c1, #7F9E22)" />
+        <stop offset="78%" stop-color="#8FA620" />
+        <stop offset="100%" stop-color="var(--c2-tint, #B5A71E)" />
+      </linearGradient>
+
+      <!-- 3D 球体高光径向渐变 -->
+      <radialGradient id="ballBlue" cx="35%" cy="32%" r="68%">
+        <stop offset="0%" stop-color="#607DFF" />
+        <stop offset="40%" stop-color="#223EE6" />
+        <stop offset="78%" stop-color="var(--c4, #424775)" />
+        <stop offset="100%" stop-color="#131752" />
+      </radialGradient>
+      <radialGradient id="ballGreen" cx="35%" cy="30%" r="68%">
+        <stop offset="0%" stop-color="#BEF88D" />
+        <stop offset="44%" stop-color="#5AC72A" />
+        <stop offset="82%" stop-color="var(--c1, #7F9E22)" />
+        <stop offset="100%" stop-color="#296615" />
+      </radialGradient>
+      <radialGradient id="ballPink" cx="34%" cy="30%" r="68%">
+        <stop offset="0%" stop-color="#FFD4EE" />
+        <stop offset="48%" stop-color="var(--c5, #E988C6)" />
+        <stop offset="86%" stop-color="#CC66A8" />
+        <stop offset="100%" stop-color="#9C437C" />
+      </radialGradient>
+
+      <!-- 反应弯箭头渐变 -->
+      <linearGradient id="arrowGreenGrad" x1="0%" y1="100%" x2="15%" y2="0%">
+        <stop offset="0%" stop-color="var(--c1, #7F9E22)" stop-opacity="0.78" />
+        <stop offset="100%" stop-color="#C0EFAA" stop-opacity="0.96" />
+      </linearGradient>
+      <linearGradient id="arrowBlueGrad" x1="30%" y1="100%" x2="0%" y2="0%">
+        <stop offset="0%" stop-color="#48A8EC" stop-opacity="0.90" />
+        <stop offset="100%" stop-color="var(--c3, #8DE2F3)" stop-opacity="0.95" />
+      </linearGradient>
+      <linearGradient id="arrowSageGrad" x1="100%" y1="50%" x2="0%" y2="30%">
+        <stop offset="0%" stop-color="var(--c6, #7C9780)" stop-opacity="0.56" />
+        <stop offset="100%" stop-color="#8ABF80" stop-opacity="0.90" />
+      </linearGradient>
+
+      <!-- 小箭头标记 -->
+      <marker id="headSmallGray" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+        <path d="M1,1.5 L6.5,4 L1,6.5 Z" fill="#9299A1" />
+      </marker>
+      <marker id="headBlack" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+        <path d="M0.5,1 L7,4 L0.5,7 L2,4 Z" fill="#14171a" />
+      </marker>
+      <marker id="headCycle" markerWidth="9" markerHeight="9" refX="6" refY="4.5" orient="auto">
+        <path d="M0.5,1.2 L7.2,4.5 L0.5,7.8 L2.1,4.5 Z" fill="#14171a" />
+      </marker>
+    </defs>
+
+    <!-- 1. 底部与左侧半透明冰青蓝电解液相扩散层（柔光 + 水膜） -->
+    <g id="layer-electrolyte">
+      <ellipse cx="326" cy="545" rx="165" ry="290" fill="url(#liqSoftAura)" filter="url(#softBlur)" />
+      <polygon points="222,320 388,295 405,780 238,765" fill="url(#liqLeftGrad)" filter="url(#medBlur)" />
+      <polygon points="228,740 412,730 755,845 675,1032 280,930" fill="url(#liqBotGrad)" filter="url(#medBlur)" />
+      <ellipse cx="758" cy="610" rx="34" ry="265" fill="var(--c3-tint, #D3EFF4)" opacity="0.52" filter="url(#medBlur)" />
+    </g>
+
+    <!-- 2. 核心 3D 透视 GDE 编织碳纤维电极与细密多孔沉积层（确定性 JS 生成） -->
+    <g id="layer-gde-back"></g>
+    <g id="layer-gde-ports"></g>
+    <g id="layer-gde-weave" filter="url(#weaveSoft)"></g>
+    <g id="layer-deposit-grains"></g>
+
+    <!-- 3. 左侧：4 个 Li+ 粉球与扩散短灰箭头 -->
+    <g id="layer-lithium">
+      <g>
+        <line x1="278" y1="422" x2="320" y2="412" stroke="#9299A1" stroke-width="2.1" marker-end="url(#headSmallGray)" />
+        <line x1="278" y1="486" x2="320" y2="476" stroke="#9299A1" stroke-width="2.1" marker-end="url(#headSmallGray)" />
+        <line x1="278" y1="549" x2="320" y2="539" stroke="#9299A1" stroke-width="2.1" marker-end="url(#headSmallGray)" />
+        <line x1="278" y1="612" x2="320" y2="602" stroke="#9299A1" stroke-width="2.1" marker-end="url(#headSmallGray)" />
+      </g>
+      <g filter="url(#dropShadowSoft)">
+        <circle cx="250" cy="426" r="20.5" fill="url(#ballPink)" />
+        <circle cx="250" cy="489" r="20.5" fill="url(#ballPink)" />
+        <circle cx="250" cy="552" r="20.5" fill="url(#ballPink)" />
+        <circle cx="250" cy="615" r="20.5" fill="url(#ballPink)" />
+      </g>
+    </g>
+
+    <!-- 4. 左侧：乙醇质子循环弧形双向箭头与来自 HOR 的 H+ -->
+    <g id="layer-ethanol-cycle">
+      <path d="M 86,584 C 42,538 42,458 84,414" fill="none" stroke="#14171a" stroke-width="2.6" stroke-linecap="round" marker-end="url(#headCycle)" />
+      <path d="M 162,414 C 204,458 204,538 162,584" fill="none" stroke="#14171a" stroke-width="2.6" stroke-linecap="round" marker-end="url(#headCycle)" />
+      <path d="M 150,796 C 188,742 186,690 152,648" fill="none" stroke="#14171a" stroke-width="2.6" stroke-linecap="round" marker-end="url(#headCycle)" />
+      <g filter="url(#dropShadowSoft)">
+        <circle cx="122" cy="842" r="19" fill="url(#ballGreen)" />
+        <circle cx="100" cy="879" r="19" fill="url(#ballGreen)" />
+        <circle cx="144" cy="879" r="19" fill="url(#ballGreen)" />
+      </g>
+    </g>
+
+    <!-- 5. 底部：THF 五元环骨架 -> 开环聚醚链 -->
+    <g id="layer-polymerization">
+      <!-- THF 五元环 -->
+      <g transform="translate(302, 780) scale(1.06)">
+        <polyline points="54,16 14,22 0,68 38,98 76,68 68,36"
+                  fill="none" stroke="#14171a" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round" />
+        <text x="65" y="29" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="500"
+              text-anchor="middle" fill="#14171a">O</text>
+      </g>
+      <!-- 聚合反应箭头 -->
+      <line x1="398" y1="825" x2="458" y2="858" stroke="#14171a" stroke-width="2.8" marker-end="url(#headBlack)" />
+      <!-- 开环聚合物链 -->
+      <g transform="translate(466, 846) rotate(11) scale(1.03)">
+        <path d="M 12,8 C 2,34 2,66 14,88" fill="none" stroke="#14171a" stroke-width="2.9" stroke-linecap="round" />
+        <polyline points="0,58 18,40" fill="none" stroke="#14171a" stroke-width="2.7" stroke-linecap="round" />
+        <text x="32" y="42" font-family="Arial, Helvetica, sans-serif" font-size="24" text-anchor="middle" fill="#14171a">O</text>
+        <polyline points="46,44 66,62 96,40" fill="none" stroke="#14171a" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round" />
+        <text x="110" y="40" font-family="Arial, Helvetica, sans-serif" font-size="24" text-anchor="middle" fill="#14171a">O</text>
+        <polyline points="124,42 144,60 178,34 216,62 240,44" fill="none" stroke="#14171a" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round" />
+        <path d="M 220,-2 C 234,22 234,54 222,76" fill="none" stroke="#14171a" stroke-width="2.9" stroke-linecap="round" />
+        <text x="235" y="84" font-family="Arial, Helvetica, sans-serif" font-size="23" font-style="italic" fill="#14171a">n</text>
+      </g>
+    </g>
+
+    <!-- 6. 顶部：NH3 生成箭头 + THF 挥发箭头 + 3D 分子模型（严格分离不交叉，优雅八字微张） -->
+    <g id="layer-top-products">
+      <!-- 绿色弯曲出气箭头：从第 5 根管口向上偏左微弯，干净指向 NH3 -->
+      <path d="M 642,334 C 638,302 642,276 650,256 L 634,252 L 664,212 L 680,263 L 665,259 C 657,279 655,305 660,334 Z"
+            fill="url(#arrowGreenGrad)" stroke="var(--c1, #7F9E22)" stroke-width="2.2" stroke-linejoin="round" />
+
+      <!-- 冰青蓝弯曲出气箭头：从第 6 根管口向上偏右微弯，干净指向 THF -->
+      <path d="M 738,348 C 742,315 739,286 732,262 L 717,266 L 732,216 L 767,256 L 751,260 C 759,286 761,316 758,348 Z"
+            fill="url(#arrowBlueGrad)" stroke="#2388CC" stroke-width="2.2" stroke-linejoin="round" />
+
+      <!-- NH3 3D 空间填充模型（1 蓝 N + 3 绿 H），居中位于绿箭头左上方 -->
+      <g transform="translate(642, 174)" filter="url(#dropShadowSoft)">
+        <circle cx="-18" cy="18" r="14" fill="url(#ballGreen)" />
+        <circle cx="0" cy="-2" r="25.5" fill="url(#ballBlue)" />
+        <circle cx="17" cy="21" r="14" fill="url(#ballGreen)" />
+        <circle cx="14" cy="-16" r="13.5" fill="url(#ballGreen)" />
+      </g>
+
+      <!-- 上方 THF 五元环 1 -->
+      <g transform="translate(716, 40) rotate(5) scale(1.12)">
+        <polyline points="56,12 18,22 0,66 36,96 76,68 70,34"
+                  fill="none" stroke="#14171a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+        <text x="66" y="25" font-family="Arial, Helvetica, sans-serif" font-size="22" text-anchor="middle" fill="#14171a">O</text>
+      </g>
+      <!-- 右下方 THF 五元环 2 -->
+      <g transform="translate(792, 130) rotate(2) scale(1.12)">
+        <polyline points="56,12 18,22 0,66 36,96 76,68 70,34"
+                  fill="none" stroke="#14171a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+        <text x="66" y="25" font-family="Arial, Helvetica, sans-serif" font-size="22" text-anchor="middle" fill="#14171a">O</text>
+      </g>
+    </g>
+
+    <!-- 7. 右侧：N2 进气双球分子与弯曲灰绿箭头（不压挡黄管） -->
+    <g id="layer-n2-inlet">
+      <path d="M 970,570 C 925,595 882,598 844,586 L 838,601 L 800,560 L 856,554 L 850,568 C 886,579 924,576 962,552 Z"
+            fill="url(#arrowSageGrad)" stroke="var(--c1, #7F9E22)" stroke-width="2.2" stroke-linejoin="round" />
+      <g filter="url(#dropShadowSoft)">
+        <g transform="translate(950, 506) rotate(-26)">
+          <circle cx="-13" cy="0" r="21" fill="url(#ballBlue)" />
+          <circle cx="14" cy="0" r="21" fill="url(#ballBlue)" />
+        </g>
+        <g transform="translate(1014, 530) rotate(-32)">
+          <circle cx="-13" cy="0" r="21" fill="url(#ballBlue)" />
+          <circle cx="14" cy="0" r="21" fill="url(#ballBlue)" />
+        </g>
+      </g>
+    </g>
+
+    <!-- 8. 右下角引线标注（精准落点） -->
+    <g id="layer-leaders">
+      <!-- 厚沉积层引线 -->
+      <polyline points="712,732 798,754 858,754" fill="none" stroke="#14171a" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" />
+      <circle cx="712" cy="732" r="6.2" fill="#14171a" />
+      <!-- GDE 引线：精准落点在最右下角金黄纤维管外壁上 -->
+      <line x1="762" y1="840" x2="858" y2="872" stroke="#14171a" stroke-width="2.7" stroke-linecap="round" />
+      <circle cx="762" cy="840" r="6.2" fill="#14171a" />
+    </g>
+  </svg>
+
+  <!-- 纯 HTML 文本与化学式标注层（零裸露 ^/_） -->
+  <div class="lbl lbl-chem" style="left: 91px; top: 372px;" data-edit="formula">EtO<span class="h-green">H</span></div>
+  <div class="lbl lbl-chem" style="left: 91px; top: 588px;" data-edit="formula">EtO<sup>−</sup></div>
+  <div class="lbl lbl-chem" style="left: 230px; top: 648px;" data-edit="formula">Li<sup>+</sup></div>
+
+  <div class="lbl" style="left: 48px; top: 910px; text-align: center;" data-edit="card">
+    <span class="lbl-chem">H<sup>+</sup></span>（来自 HOR）
+  </div>
+
+  <div class="lbl" style="left: 312px; top: 970px;" data-edit="card">THF 聚合反应</div>
+
+  <div class="lbl lbl-chem" style="left: 546px; top: 132px;" data-edit="formula">NH<sub>3</sub></div>
+  <div class="lbl lbl-chem" style="left: 652px; top: 44px;" data-edit="badge">THF</div>
+  <div class="lbl" style="left: 904px; top: 152px;" data-edit="card">THF 挥发</div>
+
+  <div class="lbl lbl-chem" style="left: 1024px; top: 438px;" data-edit="formula">N<sub>2</sub></div>
+
+  <div class="leader-text" style="left: 874px; top: 722px;" data-edit="card">GDE 表面<br />厚沉积层</div>
+  <div class="leader-text" style="left: 874px; top: 858px;" data-edit="badge">GDE</div>
+</div>
+
+<script>
+(function () {
+  const svg = document.getElementById("sceneSvg");
+  const NS = svg.namespaceURI;
+  function el(tag, attrs, parent) {
+    const node = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      node.setAttribute(k, String(v));
+    }
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+
+  // 确定性 PRNG（Mulberry32）
+  let seed = 20261228;
+  function rand() {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+
+  // 3D 透视四边形插值
+  const TL = [374, 314];
+  const TR = [748, 360];
+  const BR = [746, 864];
+  const BL = [392, 766];
+
+  function bilerp(u, v) {
+    const topX = TL[0] + (TR[0] - TL[0]) * u;
+    const topY = TL[1] + (TR[1] - TL[1]) * u;
+    const botX = BL[0] + (BR[0] - BL[0]) * u;
+    const botY = BL[1] + (BR[1] - BL[1]) * u;
+    return [topX + (botX - topX) * v, topY + (botY - topY) * v];
+  }
+
+  const gBack = document.getElementById("layer-gde-back");
+  const gPorts = document.getElementById("layer-gde-ports");
+  const gWeave = document.getElementById("layer-gde-weave");
+  const gGrains = document.getElementById("layer-deposit-grains");
+
+  // 1) 电极内部橄榄绿-金黄过渡底板
+  el("polygon", {
+    points: `${TL[0]},${TL[1]} ${TR[0]},${TR[1]} ${BR[0]},${BR[1]} ${BL[0]},${BL[1]}`,
+    fill: "url(#depositBaseGrad)",
+    opacity: "0.97"
+  }, gBack);
+
+  const N = 6;
+
+  // 2) 四周金黄包覆碳纤维管端口（圆润短粗、无生硬描边、略微透视外翘）
+  // 顶边 6 根
+  for (let i = 0; i < N; i++) {
+    const u = (i + 0.5) / N;
+    const [bx, by] = bilerp(u, 0.01);
+    const lean = -10 + i * 3.8;
+    const [tx, ty] = [bx + lean, by - 36 - (i < 2 ? 3 : 0)];
+    const w = 18.5 + i * 0.55;
+    el("polygon", {
+      points: `${bx - w},${by + 20} ${tx - w * 0.94},${ty} ${tx + w * 0.94},${ty + 2} ${bx + w},${by + 20}`,
+      fill: "url(#tubeGoldV)"
+    }, gPorts);
+    el("ellipse", { cx: tx, cy: ty + 1, rx: w * 0.94, ry: 7.4, fill: "#FFE474" }, gPorts);
+    el("ellipse", { cx: tx, cy: ty + 1.2, rx: w * 0.63, ry: 4.7, fill: "#5B5F66" }, gPorts);
+  }
+
+  // 右边 6 根
+  for (let j = 0; j < N; j++) {
+    const v = (j + 0.5) / N;
+    const [bx, by] = bilerp(0.975, v);
+    const [tx, ty] = [bx + 36, by + 9 + j * 1.4];
+    const h = 19.5 + j * 0.8;
+    el("polygon", {
+      points: `${bx - 18},${by - h} ${tx},${ty - h * 0.94} ${tx},${ty + h * 0.94} ${bx - 18},${by + h}`,
+      fill: "url(#tubeGoldH)"
+    }, gPorts);
+    el("ellipse", { cx: tx, cy: ty, rx: 8.6, ry: h * 0.94, fill: "#FFE474" }, gPorts);
+    el("ellipse", { cx: tx, cy: ty, rx: 5.5, ry: h * 0.62, fill: "#5B5F66" }, gPorts);
+  }
+
+  // 左侧 6 根（伸入电解液膜，略偏橄榄绿）
+  for (let j = 0; j < N; j++) {
+    const v = (j + 0.5) / N;
+    const [bx, by] = bilerp(0.02, v);
+    const [tx, ty] = [bx - 22, by - 2];
+    const h = 16.5;
+    el("polygon", {
+      points: `${bx + 14},${by - h} ${tx},${ty - h * 0.92} ${tx},${ty + h * 0.92} ${bx + 14},${by + h}`,
+      fill: "#7BA425"
+    }, gBack);
+    el("ellipse", { cx: tx, cy: ty, rx: 6.4, ry: h * 0.9, fill: "#95BF32" }, gBack);
+  }
+
+  // 底边 6 根
+  for (let i = 0; i < N; i++) {
+    const u = (i + 0.5) / N;
+    const [bx, by] = bilerp(u, 0.985);
+    const [tx, ty] = [bx + 2, by + 24];
+    const w = 17.5;
+    el("polygon", {
+      points: `${bx - w},${by - 14} ${tx - w * 0.92},${ty} ${tx + w * 0.92},${ty} ${bx + w},${by - 14}`,
+      fill: i >= 4 ? "url(#tubeGoldV)" : "#8BA71F"
+    }, gBack);
+    el("ellipse", { cx: tx, cy: ty, rx: w * 0.92, ry: 6.6, fill: i >= 4 ? "#D9B01C" : "#7D9B22" }, gBack);
+  }
+
+  // 3) 内部 6x6 交错编织鼓包（营造真实碳布圆润立体凹凸感）
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const u = (c + 0.5) / N;
+      const v = (r + 0.5) / N;
+      const [cx, cy] = bilerp(u, v);
+      const isHorizTop = (r + c) % 2 === 0;
+      const cleanFactor = Math.max(0, Math.min(1, (u * 0.72 + (1 - v) * 0.52) - 0.56));
+      const baseGreen = cleanFactor > 0.34 ? "#CBB220" : (cleanFactor > 0.14 ? "#A4AD1E" : "#6D8F1B");
+
+      // 柔软深阴影槽（体现编织穿插凹陷）
+      el("ellipse", {
+        cx: cx + 2, cy: cy + 3,
+        rx: isHorizTop ? 27 : 16,
+        ry: isHorizTop ? 15.5 : 29,
+        transform: isHorizTop ? `rotate(10 ${cx} ${cy})` : `rotate(-3 ${cx} ${cy})`,
+        fill: "#4E6A10",
+        opacity: "0.38"
+      }, gWeave);
+
+      // 主隆起纤维拱
+      el("ellipse", {
+        cx: cx, cy: cy,
+        rx: isHorizTop ? 26 : 15,
+        ry: isHorizTop ? 14.5 : 27,
+        transform: isHorizTop ? `rotate(10 ${cx} ${cy})` : `rotate(-3 ${cx} ${cy})`,
+        fill: baseGreen,
+        opacity: "0.86"
+      }, gWeave);
+
+      // 柔和顶高光
+      el("ellipse", {
+        cx: cx - 3, cy: cy - 3,
+        rx: isHorizTop ? 16 : 8.5,
+        ry: isHorizTop ? 6.5 : 15,
+        transform: isHorizTop ? `rotate(10 ${cx} ${cy})` : `rotate(-3 ${cx} ${cy})`,
+        fill: cleanFactor > 0.25 ? "#FFE46A" : "#A9CC3B",
+        opacity: "0.38"
+      }, gWeave);
+    }
+  }
+
+  // 4) 超细密沙粒状多孔沉积颗粒（4,400+ 微颗粒，还原 Nature 电化学厚沉积层毛茸质感）
+  const grainGreen = ["#688918", "#79991F", "#87A926", "#99BC30", "#5C7A14", "#8FAE27"];
+  const grainGold = ["#DEB61D", "#F0C62C", "#CFA212", "#F7D84B", "#C2A118"];
+
+  const totalGrains = 4400;
+  for (let k = 0; k < totalGrains; k++) {
+    const u = rand();
+    const v = rand();
+    const [gx, gy] = bilerp(u, v);
+    const jx = gx + (rand() - 0.5) * 18;
+    const jy = gy + (rand() - 0.5) * 18;
+
+    // 左下与中部密集橄榄绿，右上及右边缘逐步露出金黄 GDE
+    const score = (1 - u) * 0.62 + v * 0.48 + (rand() - 0.5) * 0.24;
+    let color, opacity, radius;
+    if (score < 0.34) {
+      color = grainGold[Math.floor(rand() * grainGold.length)];
+      opacity = 0.62 + rand() * 0.32;
+      radius = 0.85 + rand() * 1.35;
+    } else if (score < 0.48) {
+      color = rand() < 0.55 ? grainGreen[Math.floor(rand() * grainGreen.length)] : grainGold[Math.floor(rand() * grainGold.length)];
+      opacity = 0.68 + rand() * 0.28;
+      radius = 0.95 + rand() * 1.5;
+    } else {
+      color = grainGreen[Math.floor(rand() * grainGreen.length)];
+      opacity = 0.70 + rand() * 0.26;
+      radius = 0.95 + rand() * 1.65;
+    }
+
+    el("circle", {
+      cx: jx.toFixed(1),
+      cy: jy.toFixed(1),
+      r: radius.toFixed(2),
+      fill: color,
+      opacity: opacity.toFixed(2)
+    }, gGrains);
+  }
+})();
+</script>
+</body>
+</html>

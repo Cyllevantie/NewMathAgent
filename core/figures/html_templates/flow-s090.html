@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>三维湍流槽道流场感知与深度神经网络耦合预测架构图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1a1a1a;
+    --ink-secondary: #3d3931;
+    --c1: #b7662f;       /* 赤陶棕 - 顶部强涡旋与主强调 */
+    --c1-hot: #d43c2a;   /* 珊瑚朱红 - 输出层与壁面激励 */
+    --c1-line: #df5f4b;  /* 珊瑚红 - 闭环反馈路径 */
+    --c1-grid: #c24a51;  /* 暗玫瑰红 - 底壁控制网格 */
+    --c1-tint: #f2ddd2;  /* 赤陶浅底 */
+    --c2: #ca992f;       /* 暖金色 - 第一隐层与感知面 */
+    --c2-hot: #ee9620;   /* 琥珀金 - 输入层与状态箭头 */
+    --c2-tint: #f5ce62;  /* 感知切片亮金 */
+    --c3: #e09a82;       /* 珊瑚杏 - 第二隐层基色 */
+    --c3-deep: #e28061;  /* 杏橙 - 第二隐层节点 */
+    --c4: #894824;       /* 深赭棕 - 强涡旋暗面 */
+    --c5: #bbb9bb;       /* 银灰 - 神经网络面板底色 */
+    --c5-light: #d8dae2; /* 浅银蓝 - 辅助层 */
+    --c6: #787b74;       /* 灰绿青 - 槽道后棱线 */
+    --blob-fill: #b4c8e4;
+    --blob-stroke: #5e7899;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 1220px;
+    height: 786px;
+    overflow: hidden;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1220px;
+    height: 786px;
+    overflow: hidden;
+    background: var(--canvas-bg, #ffffff);
+    color: var(--ink-primary, #1a1a1a);
+  }
+
+  .main-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1220px;
+    height: 786px;
+    display: block;
+  }
+
+  /* 面板角标 b（保证行高充足零溢出） */
+  .panel-label {
+    position: absolute;
+    left: 48px;
+    top: 58px;
+    font-family: "Helvetica Neue", Arial, "Microsoft YaHei", sans-serif;
+    font-size: 32px;
+    font-weight: 800;
+    line-height: 1.25;
+    color: var(--ink-primary, #1a1a1a);
+    letter-spacing: -0.5px;
+    user-select: none;
+  }
+
+  /* 右上训练域标题 */
+  .training-title {
+    position: absolute;
+    left: 690px;
+    top: 102px;
+    width: 340px;
+    text-align: center;
+    font-size: 22px;
+    font-weight: 500;
+    line-height: 1.44;
+    color: var(--ink-primary, #1a1a1a);
+    letter-spacing: 0.2px;
+  }
+
+  .training-title .param-line {
+    font-family: "Helvetica Neue", Arial, "Times New Roman", "Microsoft YaHei", serif;
+    font-size: 23px;
+    font-weight: 400;
+    letter-spacing: 0.2px;
+  }
+
+  .training-title sub {
+    font-size: 72%;
+    vertical-align: -0.22em;
+    font-style: italic;
+    font-family: "Times New Roman", Georgia, serif;
+  }
+
+  /* 极简微标签 */
+  .micro-tag {
+    position: absolute;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+    padding: 1px 4px;
+    border-radius: 3px;
+    color: var(--ink-secondary, #3d3931);
+  }
+
+  .micro-tag.state-tag {
+    left: 564px;
+    top: 538px;
+    width: 80px;
+    text-align: center;
+    color: var(--c1, #b7662f);
+    background: rgba(255, 255, 255, 0.85);
+  }
+
+  .micro-tag.action-tag {
+    left: 714px;
+    top: 702px;
+    color: var(--c1-line, #df5f4b);
+    background: rgba(255, 255, 255, 0.85);
+  }
+
+  .micro-tag.nn-tag {
+    left: 714px;
+    top: 382px;
+    width: 408px;
+    text-align: center;
+    color: var(--ink-secondary, #3d3931);
+    font-size: 13.5px;
+    font-weight: 500;
+  }
+</style>
+</head>
+<body>
+<div class="fig" data-edit="card">
+  <svg id="scene" class="main-svg" viewBox="0 0 1220 786" width="1220" height="786" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+    <defs>
+      <!-- 感知黄金面柔和渐变 -->
+      <linearGradient id="planeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="var(--c2-tint, #f5ce62)" stop-opacity="0.72"/>
+        <stop offset="55%" stop-color="var(--c2-tint, #f5ce62)" stop-opacity="0.80"/>
+        <stop offset="100%" stop-color="var(--c2-hot, #ee9620)" stop-opacity="0.86"/>
+      </linearGradient>
+
+      <!-- 神经网络银灰面板极克制平涂微渐变 -->
+      <linearGradient id="nnBgGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#bebdbf"/>
+        <stop offset="100%" stop-color="var(--c5, #bbb9bb)"/>
+      </linearGradient>
+
+      <!-- 神经元节点（贴近 Nature 扁平微高光质感） -->
+      <radialGradient id="nodeIn" cx="40%" cy="35%" r="72%">
+        <stop offset="0%" stop-color="#f8a428"/>
+        <stop offset="85%" stop-color="var(--c2-hot, #ee9620)"/>
+        <stop offset="100%" stop-color="#d87f14"/>
+      </radialGradient>
+      <radialGradient id="nodeH1" cx="40%" cy="35%" r="72%">
+        <stop offset="0%" stop-color="#e5a42c"/>
+        <stop offset="85%" stop-color="var(--c2, #ca992f)"/>
+        <stop offset="100%" stop-color="#bd7c16"/>
+      </radialGradient>
+      <radialGradient id="nodeH2" cx="40%" cy="35%" r="72%">
+        <stop offset="0%" stop-color="#ec9c7e"/>
+        <stop offset="82%" stop-color="var(--c3-deep, #e28061)"/>
+        <stop offset="100%" stop-color="var(--c1, #b7662f)"/>
+      </radialGradient>
+      <radialGradient id="nodeOut" cx="40%" cy="35%" r="72%">
+        <stop offset="0%" stop-color="#e44e39"/>
+        <stop offset="85%" stop-color="var(--c1-hot, #d43c2a)"/>
+        <stop offset="100%" stop-color="#b42a1a"/>
+      </radialGradient>
+
+      <!-- 蓝灰拟序涡旋结构柔和渐变 -->
+      <linearGradient id="blobGrad" x1="18%" y1="0%" x2="82%" y2="100%">
+        <stop offset="0%" stop-color="#c2d3ea" stop-opacity="0.72"/>
+        <stop offset="100%" stop-color="var(--blob-fill, #b4c8e4)" stop-opacity="0.56"/>
+      </linearGradient>
+
+      <!-- 槽道体裁剪路径 -->
+      <clipPath id="channelClip">
+        <polygon points="72,193 356,124 582,195 582,290 294,384 72,286"/>
+      </clipPath>
+
+      <!-- 锐利出版级箭头 -->
+      <marker id="arrowBlack" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="6.4" markerHeight="6.4" orient="auto">
+        <path d="M1,2.2 L11,6 L1,9.8 L3.2,6 Z" fill="#111111"/>
+      </marker>
+      <marker id="arrowGold" viewBox="0 0 12 12" refX="9.5" refY="6" markerWidth="5.0" markerHeight="5.0" orient="auto">
+        <path d="M0.5,2 L11,6 L0.5,10 L3,6 Z" fill="var(--c2-hot, #ee9620)"/>
+      </marker>
+      <marker id="arrowRed" viewBox="0 0 12 12" refX="9.5" refY="6" markerWidth="5.0" markerHeight="5.0" orient="auto">
+        <path d="M0.5,2 L11,6 L0.5,10 L3,6 Z" fill="var(--c1-line, #df5f4b)"/>
+      </marker>
+      <marker id="arrowJet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.4" markerHeight="4.4" orient="auto">
+        <path d="M0.5,1.6 L9.5,5 L0.5,8.4 Z" fill="var(--c1-hot, #d43c2a)"/>
+      </marker>
+    </defs>
+
+    <!-- ========================================== -->
+    <!-- 1. 上左：三维湍流槽道域 (高密度 Q准则拟序涡旋) -->
+    <!-- ========================================== -->
+    <g id="turbulent-channel" data-edit="illustration">
+      <!-- 后部弱化棱线 -->
+      <polyline points="72,286 356,218 582,290" fill="none" stroke="var(--c6, #787b74)" stroke-width="1.6" stroke-opacity="0.7"/>
+      <line x1="356" y1="124" x2="356" y2="218" stroke="var(--c6, #787b74)" stroke-width="1.2" stroke-opacity="0.45"/>
+
+      <!-- 底层微弱阴影衬底 -->
+      <polygon points="72,286 356,218 582,290 294,384" fill="#cdd4d6" fill-opacity="0.22"/>
+
+      <!-- 高密度程序化 3D 拟序涡旋丝/发卡涡等值面 (纯矢量 SVG path) -->
+      <g id="vortex-field" clip-path="url(#channelClip)"></g>
+
+      <!-- 前部主框线 -->
+      <polygon points="72,193 356,124 582,195 294,290" fill="none" stroke="var(--ink-secondary, #3d3931)" stroke-width="2.6" stroke-linejoin="round"/>
+      <polyline points="72,193 72,286 294,384 582,290 582,195" fill="none" stroke="var(--ink-secondary, #3d3931)" stroke-width="2.6" stroke-linejoin="round"/>
+      <line x1="294" y1="290" x2="294" y2="384" stroke="var(--ink-secondary, #3d3931)" stroke-width="2.5"/>
+
+      <!-- 局部采样小立方体 (嵌入槽道前上缘，加粗轮廓增强立体辨识度) -->
+      <g id="mini-zoom-box">
+        <polyline points="304,313 331,305 358,313" fill="none" stroke="#111111" stroke-width="1.6" stroke-opacity="0.9"/>
+        <line x1="331" y1="286" x2="331" y2="305" stroke="#111111" stroke-width="1.5" stroke-opacity="0.82"/>
+        <polygon points="304,293 331,286 358,294 330,301" fill="rgba(255,255,255,0.16)" stroke="#111111" stroke-width="2.6" stroke-linejoin="round"/>
+        <polyline points="304,293 304,313 330,321 358,313 358,294" fill="none" stroke="#111111" stroke-width="2.6" stroke-linejoin="round"/>
+        <line x1="330" y1="301" x2="330" y2="321" stroke="#111111" stroke-width="2.4"/>
+      </g>
+    </g>
+
+    <!-- 放大引导黑实线 -->
+    <g id="zoom-lines">
+      <line x1="304" y1="293" x2="79" y2="442" stroke="#111111" stroke-width="2.7" stroke-linecap="round"/>
+      <line x1="358" y1="294" x2="558" y2="456" stroke="#111111" stroke-width="2.7" stroke-linecap="round"/>
+    </g>
+
+    <!-- ========================================== -->
+    <!-- 2. 下左：局部近壁面放大观测域 -->
+    <!-- ========================================== -->
+    <g id="magnified-box" data-edit="illustration">
+      <!-- 后部棱线 -->
+      <polyline points="79,608 325,566 558,622" fill="none" stroke="#111111" stroke-width="2.0" stroke-linejoin="round"/>
+      <line x1="325" y1="405" x2="325" y2="566" stroke="#111111" stroke-width="1.8"/>
+
+      <!-- 底壁面透视红色控制网格 -->
+      <g id="wall-grid"></g>
+
+      <!-- 蓝灰拟序涡旋结构团（贴近原图有机波浪轮廓） -->
+      <g id="coherent-blobs-back">
+        <!-- 右上横卧云团（带微妙凹腰） -->
+        <path d="M351,440 C340,446 340,460 357,461 C376,462 396,465 418,465 C438,465 448,454 441,442 C433,430 412,425 392,427 C376,429 362,434 351,440 Z"
+              fill="url(#blobGrad)" stroke="var(--blob-stroke, #5e7899)" stroke-width="1.35"/>
+        <!-- 左上小波浪涡团 -->
+        <path d="M137,481 C126,485 122,496 131,501 C141,506 156,496 169,488 C182,480 190,471 180,468 C170,465 151,475 137,481 Z"
+              fill="url(#blobGrad)" stroke="var(--blob-stroke, #5e7899)" stroke-width="1.3"/>
+        <!-- 左中水平云团 -->
+        <path d="M111,536 C100,541 101,556 116,558 C130,560 144,554 159,549 C174,544 182,532 172,526 C161,520 141,526 127,531 C119,534 115,534 111,536 Z"
+              fill="url(#blobGrad)" stroke="var(--blob-stroke, #5e7899)" stroke-width="1.3"/>
+        <!-- 中左斜向弯弓带状涡团（修长不臃肿） -->
+        <path d="M236,530 C222,537 212,550 205,565 C197,581 199,600 212,606 C227,613 249,600 264,580 C277,563 288,546 289,531 C290,518 281,512 269,515 C258,518 249,524 236,530 Z"
+              fill="url(#blobGrad)" stroke="var(--blob-stroke, #5e7899)" stroke-width="1.35"/>
+        <!-- 中左贴底小竖耳云团 -->
+        <path d="M250,590 C244,598 244,616 254,621 C265,626 279,614 286,598 C292,585 288,571 278,571 C268,571 257,581 250,590 Z"
+              fill="url(#blobGrad)" stroke="var(--blob-stroke, #5e7899)" stroke-width="1.25"/>
+      </g>
+
+      <!-- 主视觉发卡涡 + 右侧涡团 -->
+      <g id="coherent-blobs-front">
+        <!-- 中右巨大发卡拟序涡（顶部饱满圆拱、腰部收束、底部贴近激励区） -->
+        <path d="M352,556 C340,574 334,603 347,617 C360,631 384,620 403,596 C421,574 433,551 446,534 C461,514 480,498 483,480 C486,464 471,458 453,465 C436,472 419,486 407,502 C394,520 385,529 372,538 C363,544 358,548 352,556 Z"
+              fill="url(#blobGrad)" stroke="var(--blob-stroke, #5e7899)" stroke-width="1.45"/>
+        <!-- 右侧斜向中云团 -->
+        <path d="M469,532 C457,545 449,564 459,572 C469,580 490,567 509,549 C527,531 540,510 532,501 C523,493 505,501 490,512 C480,520 475,526 469,532 Z"
+              fill="url(#blobGrad)" stroke="var(--blob-stroke, #5e7899)" stroke-width="1.35"/>
+        <!-- 右下扁平小云团 -->
+        <path d="M379,586 C369,594 369,606 382,608 C396,610 421,605 438,592 C451,582 451,568 438,564 C426,560 411,566 398,574 C389,580 384,582 379,586 Z"
+              fill="url(#blobGrad)" stroke="var(--blob-stroke, #5e7899)" stroke-width="1.3"/>
+      </g>
+
+      <!-- 底壁面激励贴片与向上红色喷射箭头群 -->
+      <g id="wall-actuators">
+        <polygon points="335,618 370,609 406,619 371,629" fill="var(--c1-hot, #d43c2a)" fill-opacity="0.38" stroke="var(--c1-line, #df5f4b)" stroke-width="1.4"/>
+        <line x1="346" y1="620" x2="346" y2="603" stroke="var(--c1-hot, #d43c2a)" stroke-width="2.2" marker-end="url(#arrowJet)"/>
+        <line x1="358" y1="623" x2="358" y2="594" stroke="var(--c1-hot, #d43c2a)" stroke-width="2.4" marker-end="url(#arrowJet)"/>
+        <line x1="371" y1="626" x2="371" y2="585" stroke="var(--c1-hot, #d43c2a)" stroke-width="2.7" marker-end="url(#arrowJet)"/>
+        <line x1="384" y1="623" x2="384" y2="596" stroke="var(--c1-hot, #d43c2a)" stroke-width="2.3" marker-end="url(#arrowJet)"/>
+        <line x1="397" y1="619" x2="397" y2="604" stroke="var(--c1-hot, #d43c2a)" stroke-width="2.1" marker-end="url(#arrowJet)"/>
+        <line x1="364" y1="614" x2="364" y2="598" stroke="#aa2a1a" stroke-width="1.9" stroke-opacity="0.88" marker-end="url(#arrowJet)"/>
+        <line x1="379" y1="614" x2="379" y2="592" stroke="#aa2a1a" stroke-width="1.9" stroke-opacity="0.88" marker-end="url(#arrowJet)"/>
+      </g>
+
+      <!-- 4 支黑色来流速度矢量箭头 -->
+      <g id="inflow-arrows">
+        <line x1="78" y1="494" x2="192" y2="470" stroke="#111111" stroke-width="2.1" marker-end="url(#arrowBlack)"/>
+        <line x1="126" y1="544" x2="274" y2="514" stroke="#111111" stroke-width="2.1" marker-end="url(#arrowBlack)"/>
+        <line x1="48" y1="600" x2="178" y2="572" stroke="#111111" stroke-width="2.1" marker-end="url(#arrowBlack)"/>
+        <line x1="152" y1="624" x2="266" y2="598" stroke="#111111" stroke-width="2.1" marker-end="url(#arrowBlack)"/>
+      </g>
+
+      <!-- 暖金水平感知采样平面 (菱形切片) -->
+      <polygon points="319,568 374,554 432,568 374,582" fill="url(#planeGrad)" stroke="var(--c2-hot, #ee9620)" stroke-width="1.15" stroke-opacity="0.85"/>
+
+      <!-- 放大域前部主框线 -->
+      <polygon points="79,442 325,405 558,456 321,502" fill="none" stroke="#111111" stroke-width="2.5" stroke-linejoin="round"/>
+      <polyline points="79,442 79,608 321,682 558,622 558,456" fill="none" stroke="#111111" stroke-width="2.5" stroke-linejoin="round"/>
+      <line x1="321" y1="502" x2="321" y2="682" stroke="#111111" stroke-width="2.4"/>
+    </g>
+
+    <!-- ========================================== -->
+    <!-- 3. 信号连线：感知输入 + 虚线外环 + 闭环反馈 -->
+    <!-- ========================================== -->
+    <g id="signal-paths">
+      <!-- 暖金主输入箭头 -->
+      <line x1="428" y1="568" x2="698" y2="568" stroke="var(--c2-hot, #ee9620)" stroke-width="3.8" marker-end="url(#arrowGold)"/>
+
+      <!-- 暖金虚线上行分支 -->
+      <polyline points="652,568 652,310 1061,310 1061,44"
+                fill="none" stroke="var(--c2-hot, #ee9620)" stroke-width="3.8" stroke-dasharray="22 14" stroke-linejoin="miter"/>
+
+      <!-- 珊瑚红实线输出引出段 -->
+      <line x1="1122" y1="553" x2="1166" y2="553" stroke="var(--c1-line, #df5f4b)" stroke-width="3.8"/>
+
+      <!-- 珊瑚红虚线上行分支 -->
+      <line x1="1166" y1="553" x2="1166" y2="44"
+            stroke="var(--c1-line, #df5f4b)" stroke-width="3.5" stroke-dasharray="22 14"/>
+
+      <!-- 珊瑚红底部闭环控制反馈箭头 → 底壁面红激励贴片 -->
+      <polyline points="1166,553 1166,732 371,732 371,627"
+                fill="none" stroke="var(--c1-line, #df5f4b)" stroke-width="3.8" stroke-linejoin="miter" marker-end="url(#arrowRed)"/>
+    </g>
+
+    <!-- ========================================== -->
+    <!-- 4. 下右：深度神经网络策略模块 (1-3-3-1) -->
+    <!-- ========================================== -->
+    <g id="neural-network" data-edit="card">
+      <rect x="714" y="410" width="408" height="286" rx="28" ry="28"
+            fill="url(#nnBgGrad)" stroke="#000000" stroke-width="6.5"/>
+
+      <!-- 全连接连线层 -->
+      <g id="nn-edges" stroke="#000000" stroke-width="2.35" stroke-linecap="round"></g>
+
+      <!-- 节点层 (1 - 3 - 3 - 1) -->
+      <g id="nn-nodes" data-edit="illustration">
+        <circle cx="770" cy="553" r="27" fill="url(#nodeIn)" stroke="#000000" stroke-width="4.2"/>
+        <circle cx="871" cy="471" r="27" fill="url(#nodeH1)" stroke="#000000" stroke-width="4.2"/>
+        <circle cx="871" cy="553" r="27" fill="url(#nodeH1)" stroke="#000000" stroke-width="4.2"/>
+        <circle cx="871" cy="635" r="27" fill="url(#nodeH1)" stroke="#000000" stroke-width="4.2"/>
+        <circle cx="967" cy="471" r="27" fill="url(#nodeH2)" stroke="#000000" stroke-width="4.2"/>
+        <circle cx="967" cy="553" r="27" fill="url(#nodeH2)" stroke="#000000" stroke-width="4.2"/>
+        <circle cx="967" cy="635" r="27" fill="url(#nodeH2)" stroke="#000000" stroke-width="4.2"/>
+        <circle cx="1068" cy="553" r="27" fill="url(#nodeOut)" stroke="#000000" stroke-width="4.2"/>
+      </g>
+    </g>
+  </svg>
+
+  <!-- HTML 可编辑文本与公式标注 -->
+  <div class="panel-label" data-edit="badge">b</div>
+
+  <div class="training-title" data-edit="formula">
+    <div>训练域：三维湍流槽道</div>
+    <div class="param-line">(Re<sub>τ</sub> = 206)</div>
+  </div>
+
+  <div class="micro-tag nn-tag" data-edit="badge">深度策略网络 MLP</div>
+  <div class="micro-tag state-tag" data-edit="badge">流场感知</div>
+  <div class="micro-tag action-tag" data-edit="badge">壁面激励闭环反馈</div>
+</div>
+
+<script>
+(function() {
+  const svgRoot = document.getElementById("scene");
+  const SVG_NS = svgRoot.namespaceURI;
+  function el(tag, attrs, parent) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const k in attrs) node.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+
+  // 确定性 PRNG (Mulberry32)
+  function makeRng(seed) {
+    let a = seed >>> 0;
+    return function() {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const rng = makeRng(20260901);
+
+  // -------------------------------------------------------
+  // 1. 高密度 DNS 级 3D 拟序涡旋 Q准则等值面 (纯矢量 SVG)
+  // -------------------------------------------------------
+  const vortexG = document.getElementById("vortex-field");
+  const B00 = [72, 286], B10 = [294, 384], B01 = [356, 218], B11 = [582, 290];
+  const BOX_H = 93;
+
+  function proj(u, v, w) {
+    const bx = (1 - u) * (1 - v) * B00[0] + u * (1 - v) * B10[0] + (1 - u) * v * B01[0] + u * v * B11[0];
+    const by = (1 - u) * (1 - v) * B00[1] + u * (1 - v) * B10[1] + (1 - u) * v * B01[1] + u * v * B11[1];
+    return [bx, by - w * BOX_H, by];
+  }
+
+  // 精细分层光谱色表：近壁蓝青绿 → 中部暖黄琥珀 → 顶部赤陶朱红深赭
+  const coolPalette = [
+    ["#256d88", "#164354"],
+    ["#2e8a7e", "#1b544c"],
+    ["#3f9a66", "#235c3c"],
+    ["#5eab4c", "#35642a"],
+    ["#8ab639", "#516b1f"],
+    ["#b3bd2e", "#696e17"]
+  ];
+  const midPalette = [
+    ["#d1a820", "#7c610d"],
+    ["#e3a61e", "#875c0b"],
+    ["#e68f1e", "#8c4e0c"],
+    ["#cb9424", "#755110"],
+    ["#c2ac24", "#6c5f10"],
+    ["#df7e20", "#82400c"]
+  ];
+  const hotPalette = [
+    ["#d64d16", "#5e1c06"],
+    ["#be3612", "#521404"],
+    ["#b7662f", "#53270d"],
+    ["#e6731a", "#783208"],
+    ["#962b0f", "#401004"],
+    ["#d46418", "#612707"],
+    ["#843f1c", "#381808"],
+    ["#df4416", "#5d1805"],
+    ["#f2b22a", "#85590c"],
+    ["#f08a20", "#7c3f0a"]
+  ];
+
+  function pickColor(w, jitter) {
+    const we = w + (jitter - 0.5) * 0.14;
+    if (we < 0.22) {
+      return coolPalette[Math.floor(rng() * coolPalette.length)];
+    } else if (we < 0.44) {
+      return rng() < 0.72 ? midPalette[Math.floor(rng() * midPalette.length)]
+                          : coolPalette[Math.floor(rng() * 3) + 3];
+    } else if (we < 0.62) {
+      return rng() < 0.62 ? hotPalette[Math.floor(rng() * hotPalette.length)]
+                          : midPalette[Math.floor(rng() * midPalette.length)];
+    } else {
+      return rng() < 0.88 ? hotPalette[Math.floor(rng() * hotPalette.length)]
+                          : midPalette[Math.floor(rng() * 3)];
+    }
+  }
+
+  // 构建平滑弯曲、两端收尖的 3D 涡丝管状路径
+  function makeWormPath(pts, hws) {
+    const left = [], right = [];
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const pPrev = pts[Math.max(0, i - 1)];
+      const pNext = pts[Math.min(pts.length - 1, i + 1)];
+      let tx = pNext[0] - pPrev[0], ty = pNext[1] - pPrev[1];
+      const len = Math.hypot(tx, ty) || 1;
+      tx /= len; ty /= len;
+      const nx = -ty, ny = tx;
+      const hw = hws[i];
+      left.push([p[0] + nx * hw, p[1] + ny * hw]);
+      right.push([p[0] - nx * hw, p[1] - ny * hw]);
+    }
+    let d = `M${left[0][0].toFixed(1)},${left[0][1].toFixed(1)}`;
+    for (let i = 1; i < left.length; i++) {
+      const prev = left[i - 1], cur = left[i];
+      const mx = (prev[0] + cur[0]) * 0.5, my = (prev[1] + cur[1]) * 0.5;
+      d += ` Q${prev[0].toFixed(1)},${prev[1].toFixed(1)} ${mx.toFixed(1)},${my.toFixed(1)}`;
+    }
+    const lastL = left[left.length - 1];
+    d += ` L${lastL[0].toFixed(1)},${lastL[1].toFixed(1)}`;
+    const lastR = right[right.length - 1];
+    d += ` L${lastR[0].toFixed(1)},${lastR[1].toFixed(1)}`;
+    for (let i = right.length - 2; i >= 0; i--) {
+      const prev = right[i + 1], cur = right[i];
+      const mx = (prev[0] + cur[0]) * 0.5, my = (prev[1] + cur[1]) * 0.5;
+      d += ` Q${prev[0].toFixed(1)},${prev[1].toFixed(1)} ${mx.toFixed(1)},${my.toFixed(1)}`;
+    }
+    return d + " Z";
+  }
+
+  const vortices = [];
+  // 先生成一层致密的暗色底部与核心背景涡丝（彻底消除空洞感，营造厚重湍流体积）
+  const baseCount = 920;
+  for (let i = 0; i < baseCount; i++) {
+    const u0 = 0.01 + rng() * 0.98;
+    const v0 = 0.01 + rng() * 0.98;
+    // 中心拱起包络，四周略低，模拟原图自然湍流云团轮廓
+    const distC = Math.hypot((u0 - 0.5) * 1.15, (v0 - 0.48) * 1.15);
+    const maxH = Math.max(0.26, 0.88 - distC * 0.62);
+    const w0 = 0.02 + rng() * maxH * 0.68;
+
+    const segs = 5;
+    const lenU = 0.032 + rng() * 0.072;
+    const lenV = (0.022 + rng() * 0.068) * (rng() < 0.55 ? 1 : -1);
+    const liftW = (rng() - 0.25) * 0.14;
+    const baseThick = 1.6 + rng() * 2.5;
+    const bend = (rng() - 0.5) * 0.055;
+
+    const pts = [], hws = [];
+    let avgDepth = 0;
+    for (let s = 0; s < segs; s++) {
+      const t = s / (segs - 1);
+      const wave = Math.sin(t * Math.PI);
+      const u = Math.max(0.0, Math.min(1.0, u0 + (t - 0.5) * lenU + wave * bend));
+      const v = Math.max(0.0, Math.min(1.0, v0 + (t - 0.5) * lenV - wave * bend * 0.8));
+      const w = Math.max(0.01, Math.min(0.95, w0 + (t - 0.5) * liftW + wave * 0.04));
+      const [px, py, by] = proj(u, v, w);
+      pts.push([px, py]);
+      avgDepth += by + w * 26;
+      const taper = 0.35 + 0.72 * Math.sin(t * Math.PI * 0.94 + 0.1);
+      hws.push(baseThick * taper);
+    }
+    avgDepth /= segs;
+    const [fillCol, strokeCol] = pickColor(w0 * 0.85, rng());
+    vortices.push({ pts, hws, depth: avgDepth - 12, w0, fillCol, strokeCol, highlight: false, alpha: 0.84 });
+  }
+
+  // 主体高精细弯曲发卡涡/条带涡（突出立体层次与明暗节奏）
+  const heroCount = 1580;
+  for (let i = 0; i < heroCount; i++) {
+    const u0 = 0.005 + rng() * 0.99;
+    const v0 = 0.005 + rng() * 0.99;
+    const distC = Math.hypot((u0 - 0.48) * 1.1, (v0 - 0.48) * 1.1);
+    const envTop = Math.max(0.32, 0.98 - Math.pow(distC, 1.35) * 0.72);
+    const rBand = rng();
+    let w0;
+    if (rBand < 0.24) {
+      w0 = 0.01 + rng() * 0.20;
+    } else if (rBand < 0.56) {
+      w0 = 0.18 + rng() * (envTop * 0.44);
+    } else {
+      w0 = 0.42 + rng() * Math.max(0.08, envTop - 0.42);
+    }
+
+    const isHairpin = rng() > 0.56;
+    const segs = isHairpin ? 7 : 5;
+    const lenU = (0.024 + rng() * 0.072) * (isHairpin ? 1.12 : 0.94);
+    const lenV = (0.018 + rng() * 0.070) * (rng() < 0.5 ? 1 : -1);
+    const liftW = isHairpin ? (0.12 + rng() * 0.25) : (-0.05 + rng() * 0.14);
+    const baseThick = (1.02 + rng() * 2.15) * (w0 > 0.52 ? 1.12 : 0.90);
+    const bend = (rng() - 0.5) * 0.075;
+    const twist = (rng() - 0.5) * 0.032;
+
+    const pts = [], hws = [];
+    let avgDepth = 0;
+    for (let s = 0; s < segs; s++) {
+      const t = s / (segs - 1);
+      const wave = Math.sin(t * Math.PI);
+      const sWave = Math.sin(t * Math.PI * 2);
+      const u = Math.max(0.0, Math.min(1.0, u0 + (t - 0.5) * lenU + wave * bend + sWave * twist));
+      const v = Math.max(0.0, Math.min(1.0, v0 + (t - 0.5) * lenV - wave * bend * 0.9 + sWave * twist));
+      const w = Math.max(0.01, Math.min(0.98, w0 + (t - 0.5) * liftW + (isHairpin ? wave * 0.10 : 0)));
+      const [px, py, by] = proj(u, v, w);
+      pts.push([px, py]);
+      avgDepth += by + w * 30;
+      const taper = 0.25 + 0.85 * Math.sin(t * Math.PI * 0.92 + 0.12);
+      hws.push(baseThick * taper * (0.76 + 0.42 * rng()));
+    }
+    avgDepth /= segs;
+    const [fillCol, strokeCol] = pickColor(w0, rng());
+    vortices.push({
+      pts, hws, depth: avgDepth, w0, fillCol, strokeCol,
+      highlight: w0 > 0.42 && rng() < 0.34,
+      alpha: 0.94
+    });
+  }
+
+  vortices.sort((a, b) => a.depth - b.depth);
+
+  // 使用 DocumentFragment 批量插入极速渲染
+  const frag = document.createDocumentFragment();
+  for (const v of vortices) {
+    const p = el("path", {
+      d: makeWormPath(v.pts, v.hws),
+      fill: v.fillCol,
+      "fill-opacity": v.alpha.toFixed(2),
+      stroke: v.strokeCol,
+      "stroke-width": "0.46",
+      "stroke-linejoin": "round"
+    });
+    frag.appendChild(p);
+
+    if (v.highlight && v.pts.length >= 4) {
+      let hd = `M${v.pts[1][0].toFixed(1)},${(v.pts[1][1] - 0.6).toFixed(1)}`;
+      for (let i = 2; i < v.pts.length - 1; i++) {
+        hd += ` L${v.pts[i][0].toFixed(1)},${(v.pts[i][1] - 0.6).toFixed(1)}`;
+      }
+      const h = el("path", {
+        d: hd,
+        fill: "none",
+        stroke: v.w0 > 0.6 ? "#f6c15a" : "#f5e373",
+        "stroke-width": "0.65",
+        "stroke-opacity": "0.62",
+        "stroke-linecap": "round"
+      });
+      frag.appendChild(h);
+    }
+  }
+  vortexG.appendChild(frag);
+
+  // -------------------------------------------------------
+  // 2. 下左放大域底壁面透视红网格
+  // -------------------------------------------------------
+  const gridG = document.getElementById("wall-grid");
+  const W00 = [79, 608], W10 = [321, 682], W01 = [325, 566], W11 = [558, 622];
+  function wallPt(s, t) {
+    const x = (1 - s) * (1 - t) * W00[0] + s * (1 - t) * W10[0] + (1 - s) * t * W01[0] + s * t * W11[0];
+    const y = (1 - s) * (1 - t) * W00[1] + s * (1 - t) * W10[1] + (1 - s) * t * W01[1] + s * t * W11[1];
+    return [x, y];
+  }
+  const N = 6;
+  for (let i = 1; i < N; i++) {
+    const f = i / N;
+    const a = wallPt(f, 0), b = wallPt(f, 1);
+    el("line", {
+      x1: a[0].toFixed(1), y1: a[1].toFixed(1),
+      x2: b[0].toFixed(1), y2: b[1].toFixed(1),
+      stroke: "var(--c1-grid, #c24a51)", "stroke-width": "2.6", "stroke-opacity": "0.9"
+    }, gridG);
+    const c = wallPt(0, f), d = wallPt(1, f);
+    el("line", {
+      x1: c[0].toFixed(1), y1: c[1].toFixed(1),
+      x2: d[0].toFixed(1), y2: d[1].toFixed(1),
+      stroke: "var(--c1-grid, #c24a51)", "stroke-width": "2.6", "stroke-opacity": "0.9"
+    }, gridG);
+  }
+
+  // -------------------------------------------------------
+  // 3. 精确截断生成神经网络 1-3-3-1 全连接边
+  // -------------------------------------------------------
+  const edgeG = document.getElementById("nn-edges");
+  const layers = [
+    [[770, 553]],
+    [[871, 471], [871, 553], [871, 635]],
+    [[967, 471], [967, 553], [967, 635]],
+    [[1068, 553]]
+  ];
+  const GAP = 39;
+
+  for (let l = 0; l < layers.length - 1; l++) {
+    for (const a of layers[l]) {
+      for (const b of layers[l + 1]) {
+        const dx = b[0] - a[0], dy = b[1] - a[1];
+        const dist = Math.hypot(dx, dy);
+        if (dist <= GAP * 2) continue;
+        const ux = dx / dist, uy = dy / dist;
+        el("line", {
+          x1: (a[0] + ux * GAP).toFixed(1),
+          y1: (a[1] + uy * GAP).toFixed(1),
+          x2: (b[0] - ux * GAP).toFixed(1),
+          y2: (b[1] - uy * GAP).toFixed(1)
+        }, edgeG);
+      }
+    }
+  }
+})();
+</script>
+</body>
+</html>

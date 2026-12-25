@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多阶段大语言模型知识检索、决策推理与可信评估总流程</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Segoe UI", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .fig {
+    position: relative;
+    width: 1420px;
+    height: 568px;
+    overflow: hidden;
+    background: var(--canvas-bg, #ffffff);
+    color: var(--ink-primary, #1F2A3C);
+  }
+  .connectors {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1420px;
+    height: 568px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Top row dark input box */
+  .input-box {
+    position: absolute;
+    left: 4px;
+    top: 4px;
+    width: 176px;
+    height: 112px;
+    background: var(--c5, #1F2A3C);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 22px;
+    z-index: 3;
+  }
+  .input-box .box-title {
+    font-size: 16.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: #ffffff;
+    letter-spacing: 0.3px;
+  }
+  .input-box .box-sub {
+    font-size: 14.5px;
+    font-weight: 400;
+    line-height: 1.38;
+    color: var(--c8, #A2B0BE);
+    margin-top: 4px;
+  }
+
+  /* Top row router box */
+  .router-box {
+    position: absolute;
+    left: 222px;
+    top: 4px;
+    width: 268px;
+    height: 112px;
+    background: var(--c2, #ECF4F8);
+    border: 1.8px solid var(--c7, #C6CFD7);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 26px;
+    z-index: 3;
+  }
+  .router-box .router-title {
+    font-size: 16.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--ink-primary, #1F2A3C);
+    margin-bottom: 4px;
+  }
+  .router-box .router-desc {
+    font-size: 14.5px;
+    font-weight: 400;
+    line-height: 1.38;
+    color: var(--c3, #556375);
+  }
+
+  /* Six parallel topic boxes */
+  .topic-box {
+    position: absolute;
+    top: 152px;
+    width: 134px;
+    height: 70px;
+    background: var(--c1-tint, #DEF3F6);
+    border: 2.6px solid var(--c1, #1094B5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--ink-primary, #1F2A3C);
+    letter-spacing: 0.4px;
+    z-index: 3;
+  }
+
+  /* Dashed parallel processing bar */
+  .parallel-bar {
+    position: absolute;
+    left: 4px;
+    top: 233px;
+    width: 874px;
+    height: 34px;
+    background: var(--canvas-bg, #ffffff);
+    border: 2.4px dashed var(--c5, #1F2A3C);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--c3, #4B596B);
+    letter-spacing: 0.7px;
+    z-index: 3;
+  }
+
+  /* Four stage panels */
+  .stage-panel {
+    position: absolute;
+    top: 277px;
+    height: 287px;
+    background: var(--c2, #ECF4F8);
+    border-left: 1.6px solid var(--c7, #C6CFD7);
+    border-right: 1.6px solid var(--c7, #C6CFD7);
+    border-bottom: 2.2px solid var(--c6, #B0BCC8);
+    z-index: 3;
+  }
+  .stage-header {
+    width: 100%;
+    height: 66px;
+    background: var(--c3, #435263);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17.5px;
+    letter-spacing: 0.3px;
+  }
+  .stage-header .s-num {
+    color: var(--c7, #9BA9B8);
+    font-weight: 400;
+  }
+  .stage-header .s-name {
+    color: #F1F5F9;
+    font-weight: 500;
+  }
+
+  .stage-body {
+    position: relative;
+    width: 100%;
+    height: 219px;
+  }
+  .stage-subtitle {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    top: 13px;
+    text-align: center;
+    font-size: 14.5px;
+    line-height: 1.35;
+    color: var(--c3, #4B596B);
+  }
+  .stage-subtitle.single-line {
+    top: 19px;
+  }
+
+  /* Mini sampling run boxes in Stage 1 & 2 */
+  .run-box {
+    position: absolute;
+    top: 70px;
+    width: 82px;
+    height: 52px;
+    background: var(--canvas-bg, #ffffff);
+    border: 2.2px solid var(--c6, #98A5B4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--ink-primary, #1F2A3C);
+  }
+
+  /* Connectors from Run boxes to Judge box inside Stage 1 & 2 */
+  .run-stem {
+    position: absolute;
+    top: 122px;
+    width: 3px;
+    height: 14px;
+    background: var(--c6, #98A5B4);
+  }
+
+  /* Solid teal Judge box in Stage 1 & 2 */
+  .judge-box {
+    position: absolute;
+    left: 29px;
+    top: 136px;
+    width: 232px;
+    height: 75px;
+    background: var(--c1, #1094B5);
+    border-radius: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 18px;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.36;
+    color: #ffffff;
+    text-align: center;
+    letter-spacing: 0.4px;
+  }
+  .judge-box.left-align {
+    justify-content: flex-start;
+    text-align: left;
+    padding-left: 38px;
+  }
+
+  /* Large white single-agent box in Stage 3 & 4 */
+  .agent-box {
+    position: absolute;
+    left: 28px;
+    top: 82px;
+    width: 234px;
+    height: 102px;
+    background: var(--canvas-bg, #ffffff);
+    border: 2.2px solid var(--c6, #98A5B4);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-left: 32px;
+    padding-right: 16px;
+  }
+  .agent-box .agent-title {
+    font-size: 16.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--ink-primary, #1F2A3C);
+  }
+  .agent-box .agent-sub {
+    font-size: 14.5px;
+    font-weight: 400;
+    line-height: 1.38;
+    color: var(--c3, #5A6778);
+    margin-top: 3px;
+  }
+
+  /* Right dark structured output box */
+  .output-box {
+    position: absolute;
+    left: 1255px;
+    top: 327px;
+    width: 161px;
+    height: 186px;
+    background: var(--c5, #1F2A3C);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 26px;
+    z-index: 3;
+  }
+  .output-box .box-title {
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: #ffffff;
+    letter-spacing: 0.4px;
+  }
+  .output-box .box-sub {
+    font-size: 14.5px;
+    font-weight: 400;
+    line-height: 1.38;
+    color: var(--c8, #A2B0BE);
+    margin-top: 5px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Inline SVG connector lines & arrowheads -->
+  <svg class="connectors" viewBox="0 0 1420 568" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+    <!-- Input box -> Router box arrow -->
+    <line x1="180" y1="60" x2="212" y2="60" stroke="var(--c3, #4B596B)" stroke-width="2.2"/>
+    <polygon points="210,54.5 220,60 210,65.5" fill="var(--c3, #4B596B)"/>
+
+    <!-- Router box -> 6 parallel topic boxes tree -->
+    <line x1="356" y1="116" x2="356" y2="140" stroke="var(--c3, #4B596B)" stroke-width="2.3"/>
+    <line x1="71" y1="140" x2="811" y2="140" stroke="var(--c3, #4B596B)" stroke-width="2.3"/>
+    <line x1="71" y1="139" x2="71" y2="152" stroke="var(--c3, #4B596B)" stroke-width="2.3"/>
+    <line x1="219" y1="139" x2="219" y2="152" stroke="var(--c3, #4B596B)" stroke-width="2.3"/>
+    <line x1="367" y1="139" x2="367" y2="152" stroke="var(--c3, #4B596B)" stroke-width="2.3"/>
+    <line x1="515" y1="139" x2="515" y2="152" stroke="var(--c3, #4B596B)" stroke-width="2.3"/>
+    <line x1="663" y1="139" x2="663" y2="152" stroke="var(--c3, #4B596B)" stroke-width="2.3"/>
+    <line x1="811" y1="139" x2="811" y2="152" stroke="var(--c3, #4B596B)" stroke-width="2.3"/>
+
+    <!-- Stage 1 -> Stage 2 arrow -->
+    <line x1="297" y1="419" x2="306" y2="419" stroke="var(--c3, #4B596B)" stroke-width="2"/>
+    <polygon points="304,414 312,419 304,424" fill="var(--c3, #4B596B)"/>
+
+    <!-- Stage 2 -> Stage 3 arrow -->
+    <line x1="606" y1="419" x2="615" y2="419" stroke="var(--c3, #4B596B)" stroke-width="2"/>
+    <polygon points="613,414 621,419 613,424" fill="var(--c3, #4B596B)"/>
+
+    <!-- Stage 3 -> Stage 4 arrow -->
+    <line x1="915" y1="419" x2="924" y2="419" stroke="var(--c3, #4B596B)" stroke-width="2"/>
+    <polygon points="922,414 930,419 922,424" fill="var(--c3, #4B596B)"/>
+
+    <!-- Stage 4 -> Output box arrow -->
+    <line x1="1229" y1="419" x2="1245" y2="419" stroke="var(--c3, #4B596B)" stroke-width="2.2"/>
+    <polygon points="1243,413.5 1253,419 1243,424.5" fill="var(--c3, #4B596B)"/>
+  </svg>
+
+  <!-- Top Row: Input Document -->
+  <div class="input-box" data-edit="card">
+    <div class="box-title">原始语料文档</div>
+    <div class="box-sub">非结构化文本</div>
+  </div>
+
+  <!-- Top Row: Event/Task Router -->
+  <div class="router-box" data-edit="card">
+    <div class="router-title">任务路由器</div>
+    <div class="router-desc">按语义类别分发至<br>专属知识检索与推理链路</div>
+  </div>
+
+  <!-- Row 2: Six Parallel Condition / Task Modules -->
+  <div class="topic-box" style="left: 4px;" data-edit="card">事实核查</div>
+  <div class="topic-box" style="left: 152px;" data-edit="card">规则校验</div>
+  <div class="topic-box" style="left: 300px;" data-edit="card">因果推断</div>
+  <div class="topic-box" style="left: 448px;" data-edit="card">证据溯源</div>
+  <div class="topic-box" style="left: 596px;" data-edit="card">风险评级</div>
+  <div class="topic-box" style="left: 744px;" data-edit="card">冲突消解</div>
+
+  <!-- Row 3: Dashed Parallel Banner -->
+  <div class="parallel-bar" data-edit="badge">按子任务与知识类别并行执行多阶段检索与推理</div>
+
+  <!-- Row 4: Stage 1 -->
+  <div class="stage-panel" style="left: 4px; width: 292px;" data-edit="card">
+    <div class="stage-header" data-edit="badge">
+      <span class="s-num">阶段 1：</span><span class="s-name">信息检出</span>
+    </div>
+    <div class="stage-body">
+      <div class="stage-subtitle">二元存在判定<br>自洽采样 ×3</div>
+      <div class="run-box" style="left: 14px;" data-edit="card">采样 1</div>
+      <div class="run-box" style="left: 104px;" data-edit="card">采样 2</div>
+      <div class="run-box" style="left: 194px;" data-edit="card">采样 3</div>
+      <div class="run-stem" style="left: 53.5px;"></div>
+      <div class="run-stem" style="left: 143.5px;"></div>
+      <div class="run-stem" style="left: 233.5px;"></div>
+      <div class="judge-box" data-edit="card">裁决：多数投票</div>
+    </div>
+  </div>
+
+  <!-- Row 4: Stage 2 -->
+  <div class="stage-panel" style="left: 313px; width: 292px;" data-edit="card">
+    <div class="stage-header" data-edit="badge">
+      <span class="s-num">阶段 2：</span><span class="s-name">等级评估</span>
+    </div>
+    <div class="stage-body">
+      <div class="stage-subtitle">量化标准分级评分<br>自洽采样 ×3</div>
+      <div class="run-box" style="left: 14px;" data-edit="card">采样 1</div>
+      <div class="run-box" style="left: 104px;" data-edit="card">采样 2</div>
+      <div class="run-box" style="left: 194px;" data-edit="card">采样 3</div>
+      <div class="run-stem" style="left: 53.5px;"></div>
+      <div class="run-stem" style="left: 143.5px;"></div>
+      <div class="run-stem" style="left: 233.5px;"></div>
+      <div class="judge-box left-align" data-edit="card">裁决：共识等级<br>聚合判定</div>
+    </div>
+  </div>
+
+  <!-- Row 4: Stage 3 -->
+  <div class="stage-panel" style="left: 622px; width: 292px;" data-edit="card">
+    <div class="stage-header" data-edit="badge">
+      <span class="s-num">阶段 3：</span><span class="s-name">归因推理</span>
+    </div>
+    <div class="stage-body">
+      <div class="stage-subtitle single-line">因果关系评估</div>
+      <div class="agent-box" data-edit="card">
+        <div class="agent-title">单智能体</div>
+        <div class="agent-sub">因果逻辑推理</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Row 4: Stage 4 -->
+  <div class="stage-panel" style="left: 931px; width: 297px;" data-edit="card">
+    <div class="stage-header" data-edit="badge">
+      <span class="s-num">阶段 4：</span><span class="s-name">可信度量</span>
+    </div>
+    <div class="stage-body">
+      <div class="stage-subtitle single-line">决策置信度分析</div>
+      <div class="agent-box" style="left: 30px;" data-edit="card">
+        <div class="agent-title">单智能体</div>
+        <div class="agent-sub">不确定性评估</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: Structured Output -->
+  <div class="output-box" data-edit="card">
+    <div class="box-title">结构化<br>输出</div>
+    <div class="box-sub">JSON +<br>证据链</div>
+  </div>
+
+</div>
+</body>
+</html>

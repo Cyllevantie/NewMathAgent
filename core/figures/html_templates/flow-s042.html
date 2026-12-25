@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1160, initial-scale=1.0">
+<title>光学谐振腔纠缠态精密测量网络架构图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111114;
+    --ink-muted: #5a5960;
+    --c1: #7d91f5;
+    --c1-tint: #cbd4fa;
+    --c1-pale: #d7e0fc;
+    --c1-slate: #8994ce;
+    --c1-deep: #5e6dc4;
+    --c2: #f6b8fa;
+    --c2-tint: #f8f2fa;
+    --c2-deep: #ba64b8;
+    --c3: #6fc6d4;
+    --c3-sky: #3bb2ec;
+    --c3-blue: #1e52e8;
+    --c4: #f27aa8;
+    --c4-rose: #b84a4d;
+    --c4-pink: #e892a0;
+    --c5: #bec1cf;
+    --c5-tint: #e8e7e9;
+    --c5-panel: #ecebed;
+    --c6: #712d91;
+    --c6-soft: #9c40ad;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Segoe UI", sans-serif;
+    color: var(--ink-primary, #111114);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1160px;
+    height: 1026px;
+    overflow: hidden;
+    background: var(--canvas-bg, #ffffff);
+  }
+
+  /* 面板字母标识 */
+  .panel-letter {
+    position: absolute;
+    font-size: 27px;
+    font-weight: 800;
+    line-height: 1.25;
+    height: 35px;
+    color: var(--ink-primary, #111114);
+    letter-spacing: -0.02em;
+    z-index: 5;
+  }
+  .panel-a { left: 8px; top: 6px; }
+  .panel-b { left: 8px; top: 612px; }
+  .panel-c { left: 528px; top: 612px; }
+
+  /* 主矢量层（置于浅底容器上方、文字层下方） */
+  .main-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1160px;
+    height: 1026px;
+    display: block;
+    z-index: 2;
+  }
+
+  /* 顶部梯形标注徽章文字层（精确对齐SVG梯形） */
+  .callout-label {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 1.28;
+    color: var(--ink-primary, #111114);
+    z-index: 4;
+    pointer-events: none;
+    letter-spacing: 0.01em;
+  }
+
+  /* 精密传感胶囊中间标签 */
+  .sensing-pill {
+    position: absolute;
+    left: 778px;
+    top: 341px;
+    width: 138px;
+    height: 44px;
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--ink-primary, #111114);
+    letter-spacing: 0.06em;
+    z-index: 4;
+  }
+
+  /* 底部左侧能级面板 b */
+  .panel-b-box {
+    position: absolute;
+    left: 0;
+    top: 650px;
+    width: 506px;
+    height: 376px;
+    border-radius: 20px;
+    background: var(--c2-tint, #f8f2fa);
+    z-index: 1;
+  }
+
+  .b-species {
+    position: absolute;
+    left: 22px;
+    top: 672px;
+    font-size: 19px;
+    font-weight: 600;
+    color: var(--ink-primary, #111114);
+    z-index: 4;
+  }
+
+  .b-level-label {
+    position: absolute;
+    font-size: 19px;
+    font-weight: 500;
+    color: var(--ink-primary, #111114);
+    z-index: 4;
+    line-height: 1.25;
+  }
+
+  .b-trans-label {
+    position: absolute;
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 1.32;
+    z-index: 4;
+  }
+
+  /* 底部右侧策略面板 c */
+  .panel-c-box {
+    position: absolute;
+    left: 526px;
+    top: 650px;
+    width: 634px;
+    height: 376px;
+    border-radius: 20px;
+    background: var(--c5-panel, #ecebed);
+    z-index: 1;
+  }
+
+  .c-title {
+    position: absolute;
+    left: 572px;
+    top: 682px;
+    font-size: 21px;
+    font-weight: 600;
+    color: var(--ink-primary, #111114);
+    letter-spacing: 0.02em;
+    z-index: 4;
+  }
+
+  .c-row-label {
+    position: absolute;
+    left: 904px;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--ink-primary, #111114);
+    z-index: 4;
+  }
+
+  /* SVG 样式类 */
+  .wire {
+    fill: none;
+    stroke: var(--ink-primary, #111114);
+    stroke-width: 4.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .dashed-conn {
+    fill: none;
+    stroke: var(--ink-primary, #111114);
+    stroke-width: 2.3;
+    stroke-dasharray: 10 7;
+    stroke-linecap: round;
+  }
+
+  .dashed-box {
+    fill: none;
+    stroke: var(--ink-primary, #111114);
+    stroke-width: 2.4;
+    stroke-dasharray: 10 7;
+    stroke-linecap: round;
+  }
+
+  .callout-poly {
+    fill: var(--c5-tint, #e8e7e9);
+    stroke: none;
+  }
+
+  .gate-1q-light {
+    fill: var(--c1-tint, #cbd4fa);
+    stroke: var(--c1-deep, #7282c8);
+    stroke-width: 2.3;
+  }
+  .gate-1q-pale {
+    fill: var(--c1-pale, #d7e0fc);
+    stroke: var(--c1-deep, #7d8dcf);
+    stroke-width: 2.3;
+  }
+  .gate-1q-mid {
+    fill: var(--c1, #7d91f5);
+    stroke: var(--c1-deep, #586ac0);
+    stroke-width: 2.3;
+  }
+  .gate-1q-slate {
+    fill: var(--c1-slate, #8994ce);
+    stroke: var(--c1-deep, #636ea6);
+    stroke-width: 2.3;
+  }
+
+  .gate-2q {
+    fill: var(--c2, #f6b8fa);
+    stroke: var(--c2-deep, #bc63be);
+    stroke-width: 2.4;
+  }
+
+  .clock-face {
+    fill: #ffffff;
+    stroke: var(--ink-primary, #111114);
+    stroke-width: 2.6;
+  }
+  .clock-tick {
+    stroke: var(--ink-primary, #111114);
+    stroke-linecap: round;
+  }
+  .clock-hand-main {
+    stroke: var(--ink-primary, #111114);
+    stroke-width: 2.6;
+    stroke-linecap: round;
+  }
+  .clock-hand-sec {
+    stroke: var(--ink-muted, #6d6d75);
+    stroke-width: 1.9;
+    stroke-linecap: round;
+  }
+</style>
+</head>
+<body>
+<div class="fig" role="img" aria-label="光学谐振腔纠缠态精密测量网络架构图">
+  <!-- 面板字母 -->
+  <div class="panel-letter panel-a" data-edit="badge">a</div>
+  <div class="panel-letter panel-b" data-edit="badge">b</div>
+  <div class="panel-letter panel-c" data-edit="badge">c</div>
+
+  <!-- 底部左右浅底容器 -->
+  <div class="panel-b-box" data-edit="card"></div>
+  <div class="panel-c-box" data-edit="card"></div>
+
+  <!-- 顶部梯形标注文字（共5个） -->
+  <div class="callout-label" data-edit="badge" style="left: 38px; top: 32px; width: 174px; height: 70px;">光学腔<br>量子比特</div>
+  <div class="callout-label" data-edit="badge" style="left: 256px; top: 32px; width: 178px; height: 70px;">高保真<br>纠缠门</div>
+  <div class="callout-label" data-edit="badge" style="left: 492px; top: 32px; width: 176px; height: 70px;">动态拓扑<br>重构</div>
+  <div class="callout-label" data-edit="badge" style="left: 718px; top: 32px; width: 144px; height: 70px;">单节点<br>独立调控</div>
+  <div class="callout-label" data-edit="badge" style="left: 912px; top: 32px; width: 162px; height: 70px;">中间态<br>实时测量</div>
+
+  <!-- 精密传感标签 -->
+  <div class="sensing-pill" data-edit="badge">精密传感</div>
+
+  <!-- Panel b 标签层 -->
+  <div class="b-species" data-edit="badge">三能级体系</div>
+  <div class="b-level-label" data-edit="formula" style="left: 300px; top: 680px;"><i>n</i><sup>3</sup><i>S</i><sub>1</sub></div>
+  <div class="b-level-label" data-edit="formula" style="left: 22px; top: 806px;"><i>E</i><sub>2</sub></div>
+  <div class="b-level-label" data-edit="formula" style="left: 444px; top: 838px;">|1⟩</div>
+  <div class="b-level-label" data-edit="formula" style="left: 384px; top: 874px;"><i>E</i><sub>1</sub></div>
+  <div class="b-level-label" data-edit="formula" style="left: 218px; top: 966px;">|0⟩</div>
+  <div class="b-level-label" data-edit="formula" style="left: 156px; top: 992px;"><i>E</i><sub>0</sub></div>
+
+  <div class="b-trans-label" data-edit="badge" style="left: 186px; top: 716px; color: var(--c6-soft, #9c40ad);">强耦合<br>纠缠跃迁</div>
+  <div class="b-trans-label" data-edit="badge" style="left: 194px; top: 822px; color: var(--c4-pink, #e682a1);">态暂存</div>
+  <div class="b-trans-label" data-edit="badge" style="left: 42px; top: 896px; color: var(--c3-sky, #2986d6);">光学读出</div>
+  <div class="b-trans-label" data-edit="badge" style="left: 268px; top: 918px; color: #cc3b38;">谐振腔<br>钟跃迁</div>
+
+  <!-- Panel c 文字层 -->
+  <div class="c-title" data-edit="badge">精度提升策略</div>
+  <div class="c-row-label" data-edit="badge" style="top: 782px;">纠缠态探针阵列</div>
+  <div class="c-row-label" data-edit="badge" style="top: 910px;">纠缠辅助<br>协同读出</div>
+
+  <!-- 主矢量图（电路 + 能级箭头 + 光镊纠缠微图） -->
+  <svg class="main-svg" data-edit="illustration" viewBox="0 0 1160 1026" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- 精密传感胶囊梦幻渐变 -->
+      <linearGradient id="sensBase" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" style="stop-color: #d6e4eb"/>
+        <stop offset="45%" style="stop-color: var(--c4, #f48bb4)"/>
+        <stop offset="100%" style="stop-color: var(--c2, #e872cc)"/>
+      </linearGradient>
+      <radialGradient id="sensCyanTR" cx="85%" cy="10%" r="62%">
+        <stop offset="0%" style="stop-color: var(--c3, #72c4d0); stop-opacity: 0.96"/>
+        <stop offset="55%" style="stop-color: #b4dee4; stop-opacity: 0.45"/>
+        <stop offset="100%" style="stop-color: #ffffff; stop-opacity: 0"/>
+      </radialGradient>
+      <radialGradient id="sensPinkML" cx="12%" cy="48%" r="58%">
+        <stop offset="0%" style="stop-color: #f96b99; stop-opacity: 0.92"/>
+        <stop offset="55%" style="stop-color: #f8b3d0; stop-opacity: 0.35"/>
+        <stop offset="100%" style="stop-color: #ffffff; stop-opacity: 0"/>
+      </radialGradient>
+      <radialGradient id="sensWhiteBL" cx="15%" cy="90%" r="55%">
+        <stop offset="0%" style="stop-color: #eaf5f7; stop-opacity: 0.95"/>
+        <stop offset="60%" style="stop-color: #f5f0f6; stop-opacity: 0.4"/>
+        <stop offset="100%" style="stop-color: #ffffff; stop-opacity: 0"/>
+      </radialGradient>
+      <radialGradient id="sensMagBR" cx="88%" cy="76%" r="58%">
+        <stop offset="0%" style="stop-color: #dc4eb6; stop-opacity: 0.95"/>
+        <stop offset="55%" style="stop-color: #eb8cd4; stop-opacity: 0.48"/>
+        <stop offset="100%" style="stop-color: #ffffff; stop-opacity: 0"/>
+      </radialGradient>
+      <radialGradient id="sensWhiteTL" cx="15%" cy="12%" r="48%">
+        <stop offset="0%" style="stop-color: #f7f4f4; stop-opacity: 0.9"/>
+        <stop offset="100%" style="stop-color: #ffffff; stop-opacity: 0"/>
+      </radialGradient>
+
+      <!-- 光镊束渐变（上下锥形高斯红粉光斑） -->
+      <linearGradient id="tweezerTop" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" style="stop-color: #ee6a72; stop-opacity: 0"/>
+        <stop offset="45%" style="stop-color: #f06e74; stop-opacity: 0.25"/>
+        <stop offset="100%" style="stop-color: #e84b5a; stop-opacity: 0.62"/>
+      </linearGradient>
+      <linearGradient id="tweezerBot" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" style="stop-color: #e84b5a; stop-opacity: 0.62"/>
+        <stop offset="55%" style="stop-color: #f06e74; stop-opacity: 0.25"/>
+        <stop offset="100%" style="stop-color: #ee6a72; stop-opacity: 0"/>
+      </linearGradient>
+
+      <!-- 球体 3D 质感渐变 -->
+      <radialGradient id="spherePurple" cx="38%" cy="32%" r="65%">
+        <stop offset="0%" style="stop-color: #de9dff"/>
+        <stop offset="38%" style="stop-color: #9e42dc"/>
+        <stop offset="78%" style="stop-color: #6a1ba6"/>
+        <stop offset="100%" style="stop-color: #360858"/>
+      </radialGradient>
+      <radialGradient id="sphereBlue" cx="38%" cy="32%" r="65%">
+        <stop offset="0%" style="stop-color: #88baff"/>
+        <stop offset="40%" style="stop-color: #2f62de"/>
+        <stop offset="80%" style="stop-color: #1639a3"/>
+        <stop offset="100%" style="stop-color: #0b1b54"/>
+      </radialGradient>
+
+      <!-- 纠缠包络淡紫蓝渐变 -->
+      <linearGradient id="entangleRibbon" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" style="stop-color: var(--c6, #8e5ce6); stop-opacity: 0.36"/>
+        <stop offset="25%" style="stop-color: var(--c1, #7c7ce0); stop-opacity: 0.24"/>
+        <stop offset="50%" style="stop-color: var(--c1, #8996e4); stop-opacity: 0.32"/>
+        <stop offset="75%" style="stop-color: var(--c1, #7c7ce0); stop-opacity: 0.24"/>
+        <stop offset="100%" style="stop-color: var(--c6, #8e5ce6); stop-opacity: 0.36"/>
+      </linearGradient>
+
+      <!-- 通用时钟表盘模板（刻度） -->
+      <g id="clockBase">
+        <circle class="clock-face" cx="0" cy="0" r="30.5"/>
+        <!-- 12个刻度 -->
+        <line class="clock-tick" x1="0" y1="-29.5" x2="0" y2="-21.5" stroke-width="2.7"/>
+        <line class="clock-tick" x1="14.5" y1="-25.1" x2="11.2" y2="-19.4" stroke-width="1.9"/>
+        <line class="clock-tick" x1="25.1" y1="-14.5" x2="19.4" y2="-11.2" stroke-width="1.9"/>
+        <line class="clock-tick" x1="29.5" y1="0" x2="21.5" y2="0" stroke-width="2.7"/>
+        <line class="clock-tick" x1="25.1" y1="14.5" x2="19.4" y2="11.2" stroke-width="1.9"/>
+        <line class="clock-tick" x1="14.5" y1="25.1" x2="11.2" y2="19.4" stroke-width="1.9"/>
+        <line class="clock-tick" x1="0" y1="29.5" x2="0" y2="21.5" stroke-width="2.7"/>
+        <line class="clock-tick" x1="-14.5" y1="25.1" x2="-11.2" y2="19.4" stroke-width="1.9"/>
+        <line class="clock-tick" x1="-25.1" y1="14.5" x2="-19.4" y2="11.2" stroke-width="1.9"/>
+        <line class="clock-tick" x1="-29.5" y1="0" x2="-21.5" y2="0" stroke-width="2.7"/>
+        <line class="clock-tick" x1="-25.1" y1="-14.5" x2="-19.4" y2="-11.2" stroke-width="1.9"/>
+        <line class="clock-tick" x1="-14.5" y1="-25.1" x2="-11.2" y2="-19.4" stroke-width="1.9"/>
+      </g>
+
+      <!-- 光镊双锥激光束模板 -->
+      <g id="tweezerBeam">
+        <polygon points="-24,-64 24,-64 5,0 -5,0" fill="url(#tweezerTop)"/>
+        <polygon points="-5,0 5,0 24,64 -24,64" fill="url(#tweezerBot)"/>
+        <ellipse cx="0" cy="0" rx="14" ry="12" fill="#f05a68" fill-opacity="0.32"/>
+      </g>
+
+      <!-- 蓝色散射光子波浪箭 -->
+      <g id="photonSquiggle">
+        <path d="M 0,0 Q 4,-6 8,0 T 16,0 T 24,0" fill="none" stroke="#1642dc" stroke-width="2.4" stroke-linecap="round"/>
+        <polygon points="24,-4 33,0 24,4" fill="#1642dc"/>
+      </g>
+
+      <!-- 面板 b 双箭头标记 -->
+      <marker id="arrBlueEnd" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M 0 1 L 9 5 L 0 9 z" style="fill: var(--c3-sky, #3bb2ec)"/>
+      </marker>
+      <marker id="arrBlueStart" viewBox="0 0 10 10" refX="3" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M 10 1 L 1 5 L 10 9 z" style="fill: var(--c3-sky, #3bb2ec)"/>
+      </marker>
+      <marker id="arrRedEnd" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M 0 1 L 9 5 L 0 9 z" style="fill: var(--c4-rose, #b84a4d)"/>
+      </marker>
+      <marker id="arrRedStart" viewBox="0 0 10 10" refX="3" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M 10 1 L 1 5 L 10 9 z" style="fill: var(--c4-rose, #b84a4d)"/>
+      </marker>
+      <marker id="arrPinkEnd" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M 0 1 L 9 5 L 0 9 z" style="fill: var(--c4-pink, #e68ca0)"/>
+      </marker>
+      <marker id="arrPurpleEnd" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M 0 1 L 9 5 L 0 9 z" style="fill: var(--c6, #712d91)"/>
+      </marker>
+      <marker id="arrPurpleStart" viewBox="0 0 10 10" refX="3" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M 10 1 L 1 5 L 10 9 z" style="fill: var(--c6, #712d91)"/>
+      </marker>
+    </defs>
+
+    <!-- ============ 顶部 5 个圆角梯形标注背景 ============ -->
+    <!-- 1. 光学腔量子比特 -->
+    <path class="callout-poly" d="M 52,32 Q 59,24 72,24 L 178,24 Q 191,24 198,32 L 220,76 Q 226,88 219,100 Q 213,110 198,110 L 52,110 Q 37,110 31,100 Q 24,88 30,76 Z"/>
+    <!-- 2. 高保真纠缠门 -->
+    <path class="callout-poly" d="M 262,32 Q 269,24 282,24 L 408,24 Q 421,24 428,32 L 458,82 Q 464,92 459,101 Q 453,110 438,110 L 252,110 Q 237,110 231,101 Q 226,92 232,82 Z"/>
+    <!-- 3. 动态拓扑重构 -->
+    <path class="callout-poly" d="M 498,32 Q 505,24 518,24 L 642,24 Q 655,24 662,32 L 690,82 Q 696,92 691,101 Q 685,110 670,110 L 490,110 Q 475,110 469,101 Q 464,92 470,82 Z"/>
+    <!-- 4. 单节点独立调控 -->
+    <path class="callout-poly" d="M 730,32 Q 737,24 750,24 L 830,24 Q 843,24 850,32 L 872,74 Q 878,86 872,98 Q 865,110 850,110 L 730,110 Q 715,110 708,98 Q 702,86 708,74 Z"/>
+    <!-- 5. 中间态实时测量 -->
+    <path class="callout-poly" d="M 918,32 Q 925,24 938,24 L 1048,24 Q 1061,24 1068,32 L 1098,82 Q 1104,92 1099,101 Q 1093,110 1078,110 L 908,110 Q 893,110 887,101 Q 882,92 888,82 Z"/>
+
+    <!-- ============ 虚线引导连接线 ============ -->
+    <!-- 1 -> 顶部时钟虚线圆 -->
+    <path class="dashed-conn" d="M 102,110 C 102,128 84,132 76,148 C 72,155 72,163 72,172"/>
+    <!-- 2 -> 第一列上粉门虚线框 -->
+    <path class="dashed-conn" d="M 332,110 C 324,136 276,136 244,162 C 238,167 236,174 236,184"/>
+    <!-- 3 -> Wire2 回弹虚线框 -->
+    <path class="dashed-conn" d="M 580,110 C 578,158 588,202 574,238 C 562,268 548,274 546,290"/>
+    <!-- 4 -> 第四列顶蓝门虚线框 -->
+    <path class="dashed-conn" d="M 790,110 C 788,136 734,136 716,162 C 712,168 710,174 710,180"/>
+    <!-- 5 -> 底部测量仪表虚线框 -->
+    <path class="dashed-conn" d="M 994,110 C 992,226 986,320 1018,386 C 1044,440 1072,462 1082,538"/>
+
+    <!-- ============ 量子电路水平连线 ============ -->
+    <!-- Wire 1 (top) -->
+    <line class="wire" x1="118" y1="226" x2="1038" y2="226"/>
+    <!-- Wire 2 (with dynamical shift down & back up) -->
+    <path class="wire" d="M 118,308 L 280,308 C 298,308 300,348 320,348 L 522,348 C 542,348 544,308 564,308 L 1038,308"/>
+    <!-- Wire 3 (with dynamical shift up & back down) -->
+    <path class="wire" d="M 118,452 L 280,452 C 298,452 300,412 320,412 L 522,412 C 542,412 544,452 564,452 L 1038,452"/>
+    <!-- Wire 4 (bottom data wire) -->
+    <line class="wire" x1="118" y1="534" x2="1024" y2="534"/>
+    <!-- Wire 5 (ancilla qubit entering from bottom) -->
+    <path class="wire" d="M 880,624 C 884,598 898,582 924,582 L 1048,582"/>
+
+    <!-- ============ 右侧省略号 ============ -->
+    <text x="1084" y="388" font-size="28" font-weight="700" text-anchor="middle" fill="#111114">…</text>
+
+    <!-- ============ 左侧 4 个光学腔时钟表盘 ============ -->
+    <!-- Clock 1 (with dashed outer ring) -->
+    <circle class="dashed-box" cx="76" cy="226" r="39.5"/>
+    <g transform="translate(76, 226)">
+      <use href="#clockBase"/>
+      <line class="clock-hand-sec" x1="-3" y1="8" x2="10" y2="-22"/>
+      <line class="clock-hand-main" x1="0" y1="0" x2="10" y2="-16"/>
+      <line class="clock-hand-main" x1="0" y1="0" x2="-4" y2="-20"/>
+      <circle cx="0" cy="0" r="2.6" fill="#111114"/>
+    </g>
+    <!-- Clock 2 -->
+    <g transform="translate(76, 308)">
+      <use href="#clockBase"/>
+      <line class="clock-hand-sec" x1="-4" y1="9" x2="7" y2="-23"/>
+      <line class="clock-hand-main" x1="0" y1="0" x2="6" y2="-19"/>
+      <line class="clock-hand-main" x1="0" y1="0" x2="-5" y2="-13"/>
+      <circle cx="0" cy="0" r="2.6" fill="#111114"/>
+    </g>
+    <!-- Clock 3 -->
+    <g transform="translate(76, 452)">
+      <use href="#clockBase"/>
+      <line class="clock-hand-sec" x1="-5" y1="10" x2="11" y2="-21"/>
+      <line class="clock-hand-main" x1="0" y1="0" x2="11" y2="-14"/>
+      <line class="clock-hand-main" x1="0" y1="0" x2="-3" y2="-21"/>
+      <circle cx="0" cy="0" r="2.6" fill="#111114"/>
+    </g>
+    <!-- Clock 4 -->
+    <g transform="translate(76, 534)">
+      <use href="#clockBase"/>
+      <line class="clock-hand-sec" x1="-4" y1="10" x2="9" y2="-22"/>
+      <line class="clock-hand-main" x1="0" y1="0" x2="8" y2="-18"/>
+      <line class="clock-hand-main" x1="0" y1="0" x2="-2" y2="-15"/>
+      <circle cx="0" cy="0" r="2.6" fill="#111114"/>
+    </g>
+
+    <!-- ============ 单比特门（圆角方框，4列×4行） ============ -->
+    <!-- Col 1 -->
+    <rect class="gate-1q-light" x="140" y="202" width="46" height="48" rx="9"/>
+    <rect class="gate-1q-light" x="140" y="284" width="46" height="48" rx="9"/>
+    <rect class="gate-1q-light" x="140" y="428" width="46" height="48" rx="9"/>
+    <rect class="gate-1q-pale"  x="140" y="510" width="46" height="48" rx="9"/>
+
+    <!-- Col 2 -->
+    <rect class="gate-1q-mid"   x="328" y="202" width="46" height="48" rx="9"/>
+    <rect class="gate-1q-pale"  x="328" y="324" width="46" height="48" rx="9"/>
+    <rect class="gate-1q-mid"   x="328" y="388" width="46" height="48" rx="9"/>
+    <rect class="gate-1q-mid"   x="328" y="510" width="46" height="48" rx="9"/>
+
+    <!-- Col 3 -->
+    <rect class="gate-1q-pale"  x="458" y="202" width="46" height="48" rx="9"/>
+    <rect class="gate-1q-slate" x="458" y="324" width="46" height="48" rx="9"/>
+    <rect class="gate-1q-pale"  x="458" y="388" width="46" height="48" rx="9"/>
+    <rect class="gate-1q-slate" x="458" y="510" width="46" height="48" rx="9"/>
+
+    <!-- Col 4 -->
+    <rect class="gate-1q-mid"   x="686" y="202" width="46" height="48" rx="9"/>
+    <rect class="gate-1q-light" x="686" y="284" width="46" height="48" rx="9"/>
+    <rect class="gate-1q-light" x="686" y="428" width="46" height="48" rx="9"/>
+    <rect class="gate-1q-slate" x="686" y="510" width="46" height="48" rx="9"/>
+
+    <!-- ============ 两比特高保真纠缠门（粉紫竖圆角矩形） ============ -->
+    <!-- Col 1 -->
+    <rect class="gate-2q" x="215" y="198" width="48" height="134" rx="10"/>
+    <rect class="gate-2q" x="215" y="424" width="48" height="134" rx="10"/>
+    <!-- Col 2 (middle pair W2 & W3) -->
+    <rect class="gate-2q" x="394" y="314" width="48" height="134" rx="10"/>
+    <!-- Col 3 -->
+    <rect class="gate-2q" x="606" y="198" width="48" height="134" rx="10"/>
+    <rect class="gate-2q" x="606" y="424" width="48" height="134" rx="10"/>
+    <!-- Col 4 (ancilla coupling W4 & W5) -->
+    <rect class="gate-2q" x="960" y="486" width="48" height="134" rx="10"/>
+
+    <!-- ============ 高亮虚线框（对应顶部标注） ============ -->
+    <!-- 框 2: 第一列上纠缠门 -->
+    <rect class="dashed-box" x="206" y="188" width="66" height="154" rx="14"/>
+    <!-- 框 3: 动态拓扑重构弯折处 -->
+    <rect class="dashed-box" x="514" y="290" width="64" height="82" rx="12"/>
+    <!-- 框 4: 第四列顶单比特门 -->
+    <rect class="dashed-box" x="676" y="190" width="66" height="72" rx="12"/>
+    <!-- 框 5: 底部读出仪表 -->
+    <rect class="dashed-box" x="1034" y="540" width="104" height="84" rx="14"/>
+
+    <!-- ============ 精密传感渐变胶囊及内部 4 个时钟 ============ -->
+    <g>
+      <rect x="772" y="180" width="152" height="394" rx="44" fill="url(#sensBase)"/>
+      <rect x="772" y="180" width="152" height="394" rx="44" fill="url(#sensCyanTR)"/>
+      <rect x="772" y="180" width="152" height="394" rx="44" fill="url(#sensPinkML)"/>
+      <rect x="772" y="180" width="152" height="394" rx="44" fill="url(#sensWhiteBL)"/>
+      <rect x="772" y="180" width="152" height="394" rx="44" fill="url(#sensMagBR)"/>
+      <rect x="772" y="180" width="152" height="394" rx="44" fill="url(#sensWhiteTL)"/>
+      <rect x="772" y="180" width="152" height="394" rx="44" fill="none" stroke="#111114" stroke-width="3.6"/>
+    </g>
+
+    <!-- 传感胶囊内 4 个时钟表盘 -->
+    <g transform="translate(848, 226)">
+      <use href="#clockBase"/>
+      <line class="clock-hand-sec" x1="-3" y1="9" x2="10" y2="-22"/>
+      <line class="clock-hand-main" x1="0" y1="0" x2="9" y2="-16"/>
+      <line class="clock-hand-main" x1="0" y1="0" x2="-4" y2="-19"/>
+      <circle cx="0" cy="0" r="2.6" fill="#111114"/>
+    </g>
+    <g transform="translate(848, 308)">
+      <use href="#clockBase"/>
+      <line class="clock-hand-sec" x1="-5" y1="10" x2="8" y2="-23"/>
+      <line class="clock-hand-main" x1="0" y1="0" x2="6" y2="-19"/>
+      <line class="clock-hand-main" x1="0" y1="0" x2="-5" y2="-12"/>
+      <circle cx="0" cy="0" r="2.6" fill="#111114"/>
+    </g>
+    <g transform="translate(848, 452)">
+      <use href="#clockBase"/>
+      <line class="clock-hand-sec" x1="-4" y1="10" x2="10" y2="-22"/>
+      <line class="clock-hand-main" x1="0" y1="0" x2="10" y2="-15"/>
+      <line class="clock-hand-main" x1="0" y1="0" x2="-3" y2="-20"/>
+      <circle cx="0" cy="0" r="2.6" fill="#111114"/>
+    </g>
+    <g transform="translate(848, 534)">
+      <use href="#clockBase"/>
+      <line class="clock-hand-sec" x1="-4" y1="9" x2="9" y2="-22"/>
+      <line class="clock-hand-main" x1="0" y1="0" x2="8" y2="-18"/>
+      <line class="clock-hand-main" x1="0" y1="0" x2="-3" y2="-14"/>
+      <circle cx="0" cy="0" r="2.6" fill="#111114"/>
+    </g>
+
+    <!-- ============ 右下角测量读出表头 ============ -->
+    <g transform="translate(1046, 548)">
+      <rect x="0" y="0" width="80" height="66" rx="11" fill="#ffffff" stroke="#111114" stroke-width="3.2"/>
+      <path d="M 14,50 A 26,26 0 0 1 66,50" fill="none" stroke="#111114" stroke-width="2.8" stroke-linecap="round"/>
+      <line x1="40" y1="50" x2="54" y2="18" stroke="#111114" stroke-width="2.8" stroke-linecap="round"/>
+      <polygon points="56,12 48,22 57,25" fill="#111114"/>
+    </g>
+
+    <!-- ============ 面板 b：三能级体系线条与双箭头 ============ -->
+    <!-- E3 强耦合高能级 (紫) -->
+    <line x1="358" y1="696" x2="434" y2="696" stroke="#6d2a8e" style="stroke: var(--c6, #6d2a8e)" stroke-width="3.6" stroke-linecap="round"/>
+    <!-- E2 光学读出能级 (蓝) -->
+    <line x1="62" y1="812" x2="138" y2="812" stroke="#1e52e8" style="stroke: var(--c3-blue, #1e52e8)" stroke-width="3.6" stroke-linecap="round"/>
+    <!-- 态暂存辅助能级 (粉) -->
+    <line x1="356" y1="830" x2="434" y2="830" stroke="#e48ea0" style="stroke: var(--c4-pink, #e48ea0)" stroke-width="3.2" stroke-linecap="round"/>
+    <!-- 谐振腔势阱抛物线 (灰) -->
+    <path d="M 358,816 Q 395,902 432,816" fill="none" stroke="#7d7a82" stroke-width="2.5" stroke-linecap="round"/>
+    <!-- |1⟩ 亚稳钟能级 (暗红棕) -->
+    <line x1="356" y1="852" x2="434" y2="852" stroke="#9e3e3b" style="stroke: var(--c4-rose, #9e3e3b)" stroke-width="3.6" stroke-linecap="round"/>
+    <!-- |0⟩ 基态 (黑) -->
+    <line x1="132" y1="984" x2="208" y2="984" stroke="#111114" stroke-width="3.8" stroke-linecap="round"/>
+
+    <!-- 双箭头：光学读出 (蓝) -->
+    <line x1="108" y1="822" x2="162" y2="974" stroke="#3bb2ec" style="stroke: var(--c3-sky, #3bb2ec)" stroke-width="3.6" marker-start="url(#arrBlueStart)" marker-end="url(#arrBlueEnd)"/>
+    <!-- 箭头：态暂存 (粉) -->
+    <line x1="176" y1="976" x2="346" y2="834" stroke="#e68ca0" style="stroke: var(--c4-pink, #e68ca0)" stroke-width="3.0" marker-end="url(#arrPinkEnd)"/>
+    <!-- 双箭头：谐振腔钟跃迁 (暗红) -->
+    <line x1="184" y1="978" x2="346" y2="856" stroke="#b84a4d" style="stroke: var(--c4-rose, #b84a4d)" stroke-width="3.4" marker-start="url(#arrRedStart)" marker-end="url(#arrRedEnd)"/>
+    <!-- 双箭头：强耦合纠缠跃迁 (紫) -->
+    <line x1="398" y1="840" x2="416" y2="706" stroke="#712d91" style="stroke: var(--c6, #712d91)" stroke-width="3.4" marker-start="url(#arrPurpleStart)" marker-end="url(#arrPurpleEnd)"/>
+
+    <!-- ============ 面板 c：精度提升策略微图 ============ -->
+    <!-- 第一行：纠缠态探针阵列 -->
+    <g transform="translate(0, 798)">
+      <!-- 4 条光镊高斯锥形激光束 -->
+      <use href="#tweezerBeam" x="588" y="0"/>
+      <use href="#tweezerBeam" x="646" y="0"/>
+      <use href="#tweezerBeam" x="790" y="0"/>
+      <use href="#tweezerBeam" x="848" y="0"/>
+
+      <!-- 连续柔紫纠缠包络带（包裹 1-2 与 3-4，并柔滑桥接中间） -->
+      <path d="M 564,0 C 564,-29 601,-33 617,-10 C 633,-33 662,-26 680,-15 C 708,-7 730,-7 756,-15 C 774,-26 803,-33 819,-10 C 835,-33 872,-29 872,0 C 872,29 835,33 819,10 C 803,33 774,26 756,15 C 730,7 708,7 680,15 C 662,26 633,33 617,10 C 601,33 564,29 564,0 Z"
+            fill="url(#entangleRibbon)" style="stroke: var(--c6, #7c3ab8);" stroke-opacity="0.48" stroke-width="1.5"/>
+
+      <!-- 4 个紫光球体节点 -->
+      <circle cx="588" cy="0" r="14.5" fill="url(#spherePurple)" stroke="#24083a" stroke-width="1.8"/>
+      <circle cx="646" cy="0" r="14.5" fill="url(#spherePurple)" stroke="#24083a" stroke-width="1.8"/>
+      <circle cx="790" cy="0" r="14.5" fill="url(#spherePurple)" stroke="#24083a" stroke-width="1.8"/>
+      <circle cx="848" cy="0" r="14.5" fill="url(#spherePurple)" stroke="#24083a" stroke-width="1.8"/>
+    </g>
+
+    <!-- 第二行：纠缠辅助协同读出 -->
+    <g transform="translate(0, 938)">
+      <!-- 左侧孤立节点 -->
+      <use href="#tweezerBeam" x="588" y="0"/>
+      <circle cx="588" cy="0" r="14.5" fill="url(#spherePurple)" stroke="#24083a" stroke-width="1.8"/>
+
+      <!-- 右侧蓝紫纠缠辅助对 -->
+      <use href="#tweezerBeam" x="734" y="0"/>
+      <use href="#tweezerBeam" x="786" y="0"/>
+
+      <!-- 蓝-紫协同纠缠桥（柔光束腰包络） -->
+      <path d="M 734,-14 C 750,-14 756,-7 760,-6 C 764,-7 770,-14 786,-14 L 786,14 C 770,14 764,7 760,6 C 756,7 750,14 734,14 Z"
+            fill="url(#entangleRibbon)" style="stroke: var(--c1, #6b72d6);" stroke-opacity="0.42" stroke-width="1.2"/>
+
+      <!-- 4 道蓝色散射荧光光子波纹箭 -->
+      <use href="#photonSquiggle" transform="translate(722,-11) rotate(-142)"/>
+      <use href="#photonSquiggle" transform="translate(744,-13) rotate(-42)"/>
+      <use href="#photonSquiggle" transform="translate(720,10) rotate(148)"/>
+      <use href="#photonSquiggle" transform="translate(743,13) rotate(40)"/>
+
+      <!-- 辅助蓝球与数据紫球 -->
+      <circle cx="734" cy="0" r="14.5" fill="url(#sphereBlue)" stroke="#0d1d4d" stroke-width="1.8"/>
+      <circle cx="786" cy="0" r="14.5" fill="url(#spherePurple)" stroke="#24083a" stroke-width="1.8"/>
+    </g>
+  </svg>
+</div>
+</body>
+</html>

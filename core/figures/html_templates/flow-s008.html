@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>多源时空事件流检测与特征提取流程图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111827;
+    --ink-secondary: #464647;
+    --c1: #07B15B;
+    --c2: #F7AD19;
+    --c3: #F7E1A6;
+    --c4: #EEEEED;
+    --c5: #C7D0D1;
+    --c6: #464647;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink-primary, #111827);
+    overflow: hidden;
+  }
+
+  .fig {
+    position: relative;
+    width: 1160px;
+    height: 1160px;
+    background: var(--canvas-bg, #ffffff);
+    overflow: hidden;
+  }
+
+  .svg-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+  }
+
+  .sec-title {
+    position: absolute;
+    font-size: 25px;
+    font-weight: 500;
+    color: var(--ink-primary, #111827);
+    text-align: center;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  .arrow-label {
+    position: absolute;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--ink-primary, #111827);
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  .sub-label {
+    position: absolute;
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--ink-primary, #111827);
+    text-align: center;
+    line-height: 1.35;
+  }
+
+  .tiny-label {
+    position: absolute;
+    font-size: 19px;
+    font-weight: 500;
+    color: var(--ink-primary, #111827);
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  .dashed-panel {
+    position: absolute;
+    border: 2.4px dashed #1f2937;
+    background: transparent;
+  }
+
+  .solid-panel {
+    position: absolute;
+    border: 2.4px solid #1f2937;
+    background: var(--canvas-bg, #ffffff);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Right-top solid container box: Consensus functional units -->
+  <div class="solid-panel" data-edit="card" style="left: 690px; top: 56px; width: 452px; height: 344px;"></div>
+
+  <!-- Bottom-left dashed analysis box: Event feature analysis -->
+  <div class="dashed-panel" data-edit="card" style="left: 16px; top: 838px; width: 536px; height: 306px;"></div>
+
+  <!-- Bottom-right dashed analysis box: Interaction analysis -->
+  <div class="dashed-panel" data-edit="card" style="left: 612px; top: 838px; width: 532px; height: 306px;"></div>
+
+  <!-- Full inline vector illustration layer -->
+  <svg class="svg-layer" data-edit="illustration" viewBox="0 0 1160 1160" width="1160" height="1160" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      
+      <!-- Full sensor network base skeleton -->
+      <g id="topo-full">
+        <!-- Branch 1: Upper-center / cyan region -->
+        <path d="M50,46 C50,36 49,29 50,20 M50,28 C44,24 41,19 39,14 M50,25 C55,20 58,15 61,11
+                 M49,33 C42,30 37,26 34,20 M52,32 C59,28 63,23 66,18"
+              fill="none" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- Branch 2: Right-middle / red region -->
+        <path d="M54,49 C64,49 71,48 81,46 M66,48 C71,42 76,39 83,37 M71,47 C76,52 80,55 86,57
+                 M61,51 C66,57 70,61 74,66"
+              fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- Branch 3: Upper-left -->
+        <path d="M46,46 C38,40 31,34 22,28 M34,37 C30,30 28,24 27,18 M31,34 C24,35 19,36 14,38"
+              fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- Branch 4: Left-lower -->
+        <path d="M45,51 C35,53 26,56 17,60 M31,55 C26,49 21,46 15,45 M28,56 C23,62 20,66 17,72"
+              fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- Branch 5: Bottom-left -->
+        <path d="M47,55 C41,65 35,73 28,82 M39,67 C33,70 27,73 23,77 M36,71 C38,77 39,82 40,87"
+              fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- Branch 6: Bottom-right -->
+        <path d="M53,55 C57,66 61,74 66,84 M58,68 C53,73 50,79 48,86 M60,71 C67,75 72,77 77,79"
+              fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- Branch 7: Upper-right -->
+        <path d="M53,45 C61,38 69,32 78,25 M66,35 C68,28 70,22 72,17 M70,32 C76,31 81,31 86,32"
+              fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- Central hub body -->
+        <circle cx="50" cy="50" r="8.6" fill="currentColor" />
+        <circle cx="50" cy="50" r="4.2" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.2"/>
+        <!-- Terminal sensor node pads -->
+        <g fill="currentColor">
+          <circle cx="50" cy="20" r="2.3"/><circle cx="39" cy="14" r="1.9"/><circle cx="61" cy="11" r="1.9"/>
+          <circle cx="81" cy="46" r="2.3"/><circle cx="83" cy="37" r="1.9"/><circle cx="86" cy="57" r="1.9"/>
+          <circle cx="22" cy="28" r="2.2"/><circle cx="14" cy="38" r="1.9"/><circle cx="17" cy="60" r="2.2"/>
+          <circle cx="28" cy="82" r="2.2"/><circle cx="66" cy="84" r="2.2"/><circle cx="78" cy="25" r="2.2"/>
+          <circle cx="48" cy="86" r="1.8"/><circle cx="77" cy="79" r="1.8"/><circle cx="86" cy="32" r="1.8"/>
+        </g>
+      </g>
+
+      <!-- Upper active sub-branch (Cyan unit) -->
+      <g id="topo-upper">
+        <path d="M50,48 C50,36 49,29 50,20 M50,28 C44,24 41,19 39,14 M50,25 C55,20 58,15 61,11
+                 M49,33 C42,30 37,26 34,20 M52,32 C59,28 63,23 66,18"
+              fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="50" cy="20" r="2.7" fill="currentColor"/>
+        <circle cx="39" cy="14" r="2.2" fill="currentColor"/>
+        <circle cx="61" cy="11" r="2.2" fill="currentColor"/>
+      </g>
+
+      <!-- Right active sub-branch (Red unit) -->
+      <g id="topo-right">
+        <path d="M54,49 C64,49 71,48 81,46 M66,48 C71,42 76,39 83,37 M71,47 C76,52 80,55 86,57"
+              fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="81" cy="46" r="2.7" fill="currentColor"/>
+        <circle cx="83" cy="37" r="2.2" fill="currentColor"/>
+        <circle cx="86" cy="57" r="2.2" fill="currentColor"/>
+      </g>
+
+      <!-- Mini standalone glyph: Upper branch (cyan) -->
+      <g id="icon-upper">
+        <path d="M0,18 C0,8 -1,0 0,-12 M0,-2 C-8,-7 -11,-12 -14,-18 M0,-5 C7,-11 11,-16 14,-21
+                 M-1,4 C-9,0 -14,-4 -17,-10 M2,3 C10,-1 14,-7 18,-13"
+              fill="none" stroke="#1e293b" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M-7,19 Q0,13 7,19 Z" fill="#1e293b" stroke="#1e293b" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M0,18 C0,8 -1,0 0,-12 M0,-2 C-8,-7 -11,-12 -14,-18 M0,-5 C7,-11 11,-16 14,-21
+                 M-1,4 C-9,0 -14,-4 -17,-10 M2,3 C10,-1 14,-7 18,-13"
+              fill="none" stroke="#00A8E8" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M-6,18 Q0,12 6,18 Z" fill="#00A8E8"/>
+        <circle cx="0" cy="-12" r="2.4" fill="#00A8E8" stroke="#1e293b" stroke-width="1"/>
+        <circle cx="-14" cy="-18" r="2.1" fill="#00A8E8" stroke="#1e293b" stroke-width="1"/>
+        <circle cx="14" cy="-21" r="2.1" fill="#00A8E8" stroke="#1e293b" stroke-width="1"/>
+      </g>
+
+      <!-- Mini standalone glyph: Right branch (red) -->
+      <g id="icon-right">
+        <path d="M-19,0 C-8,1 4,-1 18,-4 M2,-1 C8,-8 13,-11 20,-13 M8,-2 C13,3 17,6 22,9"
+              fill="none" stroke="#1e293b" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M-21,-5 Q-13,0 -21,6 Z" fill="#1e293b" stroke="#1e293b" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M-19,0 C-8,1 4,-1 18,-4 M2,-1 C8,-8 13,-11 20,-13 M8,-2 C13,3 17,6 22,9"
+              fill="none" stroke="#EF233C" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M-20,-4 Q-13,0 -20,5 Z" fill="#EF233C"/>
+        <circle cx="18" cy="-4" r="2.3" fill="#EF233C" stroke="#1e293b" stroke-width="1"/>
+        <circle cx="20" cy="-13" r="2.0" fill="#EF233C" stroke="#1e293b" stroke-width="1"/>
+        <circle cx="22" cy="9" r="2.0" fill="#EF233C" stroke="#1e293b" stroke-width="1"/>
+      </g>
+
+      <!-- Mini standalone glyph: Full green network icon -->
+      <g id="icon-green">
+        <use href="#topo-full" transform="translate(-32,-32) scale(0.64)" style="color: #1f293b;" opacity="0.55"/>
+        <use href="#topo-full" transform="translate(-31.2,-31.2) scale(0.625)" style="color: var(--c1, #07B15B);"/>
+      </g>
+    
+      <linearGradient id="risingBarGrad" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0%" stop-color="#0000B8"/>
+        <stop offset="22%" stop-color="#0096FF"/>
+        <stop offset="48%" stop-color="#22E5A8"/>
+        <stop offset="68%" stop-color="#FACC15"/>
+        <stop offset="86%" stop-color="#EF4444"/>
+        <stop offset="100%" stop-color="#7F0000"/>
+      </linearGradient>
+    </defs>
+
+    <!-- ROW 1 LEFT: Raw spatiotemporal stream (6 separated dark sheared cards) -->
+    <g id="raw-stream">
+      
+      <defs>
+        <clipPath id="rawClip_0">
+          <polygon points="20.0,292.0 88.0,292.0 180.0,78.0 112.0,78.0" />
+        </clipPath>
+      </defs>
+      <polygon points="20.0,292.0 88.0,292.0 180.0,78.0 112.0,78.0" fill="var(--c6, #38393b)" />
+      <g clip-path="url(#rawClip_0)">
+        <g transform="matrix(1.1424 0 -0.4911 1.1424 67.44 127.88)">
+          
+          <use href="#topo-full" style="color: #71717a;" opacity="0.88"/>
+          
+          
+        
+        </g>
+      </g>
+      <polygon points="20.0,292.0 88.0,292.0 180.0,78.0 112.0,78.0" fill="none" stroke="#202124" stroke-width="1.80" stroke-linejoin="round" />
+    
+      <defs>
+        <clipPath id="rawClip_1">
+          <polygon points="96.0,292.0 164.0,292.0 256.0,78.0 188.0,78.0" />
+        </clipPath>
+      </defs>
+      <polygon points="96.0,292.0 164.0,292.0 256.0,78.0 188.0,78.0" fill="var(--c6, #38393b)" />
+      <g clip-path="url(#rawClip_1)">
+        <g transform="matrix(1.1424 0 -0.4911 1.1424 143.44 127.88)">
+          
+          <use href="#topo-full" style="color: #71717a;" opacity="0.88"/>
+          
+          
+              <defs>
+                <radialGradient id="rawGlow_1" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72"/>
+                  <stop offset="45%" stop-color="#d4d4d8" stop-opacity="0.25"/>
+                  <stop offset="100%" stop-color="#3f3f46" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <ellipse cx="50" cy="50" rx="18" ry="18" fill="url(#rawGlow_1)"/>
+            
+        
+        </g>
+      </g>
+      <polygon points="96.0,292.0 164.0,292.0 256.0,78.0 188.0,78.0" fill="none" stroke="#202124" stroke-width="1.80" stroke-linejoin="round" />
+    
+      <defs>
+        <clipPath id="rawClip_2">
+          <polygon points="172.0,292.0 240.0,292.0 332.0,78.0 264.0,78.0" />
+        </clipPath>
+      </defs>
+      <polygon points="172.0,292.0 240.0,292.0 332.0,78.0 264.0,78.0" fill="var(--c6, #38393b)" />
+      <g clip-path="url(#rawClip_2)">
+        <g transform="matrix(1.1424 0 -0.4911 1.1424 219.44 127.88)">
+          
+          <use href="#topo-full" style="color: #71717a;" opacity="0.88"/>
+          
+          
+              <defs>
+                <radialGradient id="rawGlow_2" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.98"/>
+                  <stop offset="45%" stop-color="#d4d4d8" stop-opacity="0.56"/>
+                  <stop offset="100%" stop-color="#3f3f46" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <ellipse cx="50" cy="50" rx="26" ry="26" fill="url(#rawGlow_2)"/>
+            
+        
+        </g>
+      </g>
+      <polygon points="172.0,292.0 240.0,292.0 332.0,78.0 264.0,78.0" fill="none" stroke="#202124" stroke-width="1.80" stroke-linejoin="round" />
+    
+      <defs>
+        <clipPath id="rawClip_3">
+          <polygon points="248.0,292.0 316.0,292.0 408.0,78.0 340.0,78.0" />
+        </clipPath>
+      </defs>
+      <polygon points="248.0,292.0 316.0,292.0 408.0,78.0 340.0,78.0" fill="var(--c6, #38393b)" />
+      <g clip-path="url(#rawClip_3)">
+        <g transform="matrix(1.1424 0 -0.4911 1.1424 295.44 127.88)">
+          
+          <use href="#topo-full" style="color: #71717a;" opacity="0.88"/>
+          <use href="#topo-upper" style="color: #e5e7eb;" opacity="0.65"/>
+          
+              <defs>
+                <radialGradient id="rawGlow_3" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.54"/>
+                  <stop offset="45%" stop-color="#d4d4d8" stop-opacity="0.24"/>
+                  <stop offset="100%" stop-color="#3f3f46" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <ellipse cx="50" cy="42" rx="18" ry="22" fill="url(#rawGlow_3)"/>
+            
+        
+        </g>
+      </g>
+      <polygon points="248.0,292.0 316.0,292.0 408.0,78.0 340.0,78.0" fill="none" stroke="#202124" stroke-width="1.80" stroke-linejoin="round" />
+    
+      <defs>
+        <clipPath id="rawClip_4">
+          <polygon points="324.0,292.0 392.0,292.0 484.0,78.0 416.0,78.0" />
+        </clipPath>
+      </defs>
+      <polygon points="324.0,292.0 392.0,292.0 484.0,78.0 416.0,78.0" fill="var(--c6, #38393b)" />
+      <g clip-path="url(#rawClip_4)">
+        <g transform="matrix(1.1424 0 -0.4911 1.1424 371.44 127.88)">
+          
+          <use href="#topo-full" style="color: #71717a;" opacity="0.88"/>
+          <use href="#topo-upper" style="color: #d1d5db;" opacity="0.40"/>
+          
+              <defs>
+                <radialGradient id="rawGlow_4" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.46"/>
+                  <stop offset="45%" stop-color="#d4d4d8" stop-opacity="0.18"/>
+                  <stop offset="100%" stop-color="#3f3f46" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <ellipse cx="50" cy="50" rx="20" ry="20" fill="url(#rawGlow_4)"/>
+            
+        
+        </g>
+      </g>
+      <polygon points="324.0,292.0 392.0,292.0 484.0,78.0 416.0,78.0" fill="none" stroke="#202124" stroke-width="1.80" stroke-linejoin="round" />
+    
+      <defs>
+        <clipPath id="rawClip_5">
+          <polygon points="400.0,292.0 468.0,292.0 560.0,78.0 492.0,78.0" />
+        </clipPath>
+      </defs>
+      <polygon points="400.0,292.0 468.0,292.0 560.0,78.0 492.0,78.0" fill="var(--c6, #38393b)" />
+      <g clip-path="url(#rawClip_5)">
+        <g transform="matrix(1.1424 0 -0.4911 1.1424 447.44 127.88)">
+          
+          <use href="#topo-full" style="color: #71717a;" opacity="0.88"/>
+          <use href="#topo-right" style="color: #d1d5db;" opacity="0.48"/>
+          
+              <defs>
+                <radialGradient id="rawGlow_5" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.86"/>
+                  <stop offset="45%" stop-color="#d4d4d8" stop-opacity="0.44"/>
+                  <stop offset="100%" stop-color="#3f3f46" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <ellipse cx="50" cy="49" rx="28" ry="26" fill="url(#rawGlow_5)"/>
+            
+        
+        </g>
+      </g>
+      <polygon points="400.0,292.0 468.0,292.0 560.0,78.0 492.0,78.0" fill="none" stroke="#202124" stroke-width="1.80" stroke-linejoin="round" />
+    
+    </g>
+
+    <!-- Downward gray block arrow: Raw stream -> Detected events -->
+    <polygon points="274,312 296,312 296,368 310,368 285,396 260,368 274,368" fill="var(--c5, #BFBFBF)" />
+
+    <!-- Diagonal gray block arrow: Events -> Consensus functional units (clean open gap!) -->
+    <polygon points="562,364 576,380 629,333 640,345 651,304 609,311 620,322" fill="var(--c5, #BFBFBF)" />
+
+    <!-- ROW 1 RIGHT: 3 Consensus functional unit topologies inside solid box -->
+    <g id="consensus-units">
+      <!-- Unit A (top-left): neutral gray topology with purple central hub -->
+      <g transform="translate(734,76) scale(1.52)">
+        <use href="#topo-full" style="color: #d4d4d8;"/>
+        <circle cx="50" cy="50" r="8.6" fill="#7030A0"/>
+      </g>
+      <!-- Unit B (middle-right): neutral gray topology with cyan upper, gold hub, red right -->
+      <g transform="translate(918,144) scale(1.52)">
+        <use href="#topo-full" style="color: #d4d4d8;"/>
+        <use href="#topo-upper" style="color: #00A8E8;"/>
+        <use href="#topo-right" style="color: #EF233C;"/>
+        <circle cx="50" cy="50" r="8.2" fill="var(--c2, #F7AD19)"/>
+      </g>
+      <!-- Unit C (bottom-left): full emerald green topology -->
+      <g transform="translate(766,232) scale(1.52)">
+        <use href="#topo-full" style="color: var(--c1, #07B15B);"/>
+      </g>
+    </g>
+
+    <!-- ROW 2 LEFT: Detected spatiotemporal events (6 separated light sheared cards, gold borders) -->
+    <g id="detected-events">
+      
+      <defs>
+        <clipPath id="evClip_0">
+          <polygon points="20.0,696.0 88.0,696.0 180.0,482.0 112.0,482.0" />
+        </clipPath>
+      </defs>
+      <polygon points="20.0,696.0 88.0,696.0 180.0,482.0 112.0,482.0" fill="var(--c4, #EEEEED)" />
+      <g clip-path="url(#evClip_0)">
+        <g transform="matrix(1.1424 0 -0.4911 1.1424 67.44 531.88)">
+          
+          <use href="#topo-full" style="color: #d4d4d8;" opacity="0.80"/>
+          
+        
+        </g>
+      </g>
+      <polygon points="20.0,696.0 88.0,696.0 180.0,482.0 112.0,482.0" fill="none" stroke="var(--c2, #F7AD19)" stroke-width="2.30" stroke-linejoin="round" />
+    
+      <defs>
+        <clipPath id="evClip_1">
+          <polygon points="96.0,696.0 164.0,696.0 256.0,482.0 188.0,482.0" />
+        </clipPath>
+      </defs>
+      <polygon points="96.0,696.0 164.0,696.0 256.0,482.0 188.0,482.0" fill="var(--c4, #EEEEED)" />
+      <g clip-path="url(#evClip_1)">
+        <g transform="matrix(1.1424 0 -0.4911 1.1424 143.44 531.88)">
+          
+          <use href="#topo-full" style="color: #d4d4d8;" opacity="0.80"/>
+          <circle cx="50" cy="50" r="8.5" fill="var(--c2, #F7AD19)"/>
+        
+        </g>
+      </g>
+      <polygon points="96.0,696.0 164.0,696.0 256.0,482.0 188.0,482.0" fill="none" stroke="var(--c2, #F7AD19)" stroke-width="2.30" stroke-linejoin="round" />
+    
+      <defs>
+        <clipPath id="evClip_2">
+          <polygon points="172.0,696.0 240.0,696.0 332.0,482.0 264.0,482.0" />
+        </clipPath>
+      </defs>
+      <polygon points="172.0,696.0 240.0,696.0 332.0,482.0 264.0,482.0" fill="var(--c4, #EEEEED)" />
+      <g clip-path="url(#evClip_2)">
+        <g transform="matrix(1.1424 0 -0.4911 1.1424 219.44 531.88)">
+          
+          <use href="#topo-full" style="color: #d4d4d8;" opacity="0.80"/>
+          
+              <use href="#topo-upper" style="color: #00A8E8;"/>
+              <circle cx="50" cy="50" r="14.0" fill="var(--c2, #F7AD19)"/>
+            
+        
+        </g>
+      </g>
+      <polygon points="172.0,696.0 240.0,696.0 332.0,482.0 264.0,482.0" fill="none" stroke="var(--c2, #F7AD19)" stroke-width="2.30" stroke-linejoin="round" />
+    
+      <defs>
+        <clipPath id="evClip_3">
+          <polygon points="248.0,696.0 316.0,696.0 408.0,482.0 340.0,482.0" />
+        </clipPath>
+      </defs>
+      <polygon points="248.0,696.0 316.0,696.0 408.0,482.0 340.0,482.0" fill="var(--c4, #EEEEED)" />
+      <g clip-path="url(#evClip_3)">
+        <g transform="matrix(1.1424 0 -0.4911 1.1424 295.44 531.88)">
+          
+          <use href="#topo-full" style="color: #d4d4d8;" opacity="0.80"/>
+          
+              <use href="#topo-upper" style="color: #00A8E8;"/>
+              <use href="#topo-right" style="color: #EF233C;" opacity="0.90"/>
+              <circle cx="50" cy="50" r="7.2" fill="var(--c2, #F7AD19)"/>
+            
+        
+        </g>
+      </g>
+      <polygon points="248.0,696.0 316.0,696.0 408.0,482.0 340.0,482.0" fill="none" stroke="var(--c2, #F7AD19)" stroke-width="2.30" stroke-linejoin="round" />
+    
+      <defs>
+        <clipPath id="evClip_4">
+          <polygon points="324.0,696.0 392.0,696.0 484.0,482.0 416.0,482.0" />
+        </clipPath>
+      </defs>
+      <polygon points="324.0,696.0 392.0,696.0 484.0,482.0 416.0,482.0" fill="var(--c4, #EEEEED)" />
+      <g clip-path="url(#evClip_4)">
+        <g transform="matrix(1.1424 0 -0.4911 1.1424 371.44 531.88)">
+          
+          <use href="#topo-full" style="color: #d4d4d8;" opacity="0.80"/>
+          
+              <use href="#topo-upper" style="color: #00A8E8;"/>
+              <use href="#topo-right" style="color: #EF233C;"/>
+              <circle cx="50" cy="50" r="6.4" fill="var(--c2, #F7AD19)"/>
+            
+        
+        </g>
+      </g>
+      <polygon points="324.0,696.0 392.0,696.0 484.0,482.0 416.0,482.0" fill="none" stroke="var(--c2, #F7AD19)" stroke-width="2.30" stroke-linejoin="round" />
+    
+      <defs>
+        <clipPath id="evClip_5">
+          <polygon points="400.0,696.0 468.0,696.0 560.0,482.0 492.0,482.0" />
+        </clipPath>
+      </defs>
+      <polygon points="400.0,696.0 468.0,696.0 560.0,482.0 492.0,482.0" fill="var(--c4, #EEEEED)" />
+      <g clip-path="url(#evClip_5)">
+        <g transform="matrix(1.1424 0 -0.4911 1.1424 447.44 531.88)">
+          
+          <use href="#topo-full" style="color: #d4d4d8;" opacity="0.80"/>
+          
+              <use href="#topo-upper" style="color: #00A8E8;"/>
+              <use href="#topo-right" style="color: #EF233C;"/>
+              <circle cx="50" cy="50" r="12.5" fill="#00A8E8"/>
+            
+        
+        </g>
+      </g>
+      <polygon points="400.0,696.0 468.0,696.0 560.0,482.0 492.0,482.0" fill="none" stroke="var(--c2, #F7AD19)" stroke-width="2.30" stroke-linejoin="round" />
+    
+      <!-- Time arrow t beneath frames -->
+      <line x1="16" y1="726" x2="554" y2="726" stroke="#111827" stroke-width="2.6"/>
+      <polygon points="564,726 550,720 550,732" fill="#111827"/>
+    </g>
+
+    <!-- ROW 2 RIGHT: Occurrence event spike train plot -->
+    <g id="spike-raster">
+      <circle cx="754" cy="464" r="8.8" fill="#7030A0" stroke="#1e293b" stroke-width="1.6"/><line x1="806" y1="478" x2="1126" y2="478" stroke="#23679e" stroke-width="2.0" stroke-dasharray="6 5"/><line x1="879.6" y1="476.5" x2="879.6" y2="439" stroke="#7030A0" stroke-width="3.6" stroke-linecap="butt"/><line x1="1046.0" y1="476.5" x2="1046.0" y2="439" stroke="#7030A0" stroke-width="3.6" stroke-linecap="butt"/><use href="#icon-upper" transform="translate(754,528) scale(0.95)"/><line x1="806" y1="538" x2="1126" y2="538" stroke="#23679e" stroke-width="2.0" stroke-dasharray="6 5"/><line x1="841.2" y1="536.5" x2="841.2" y2="499" stroke="#00A8E8" stroke-width="3.6" stroke-linecap="butt"/><line x1="937.2" y1="536.5" x2="937.2" y2="499" stroke="#00A8E8" stroke-width="3.6" stroke-linecap="butt"/><line x1="1046.0" y1="536.5" x2="1046.0" y2="499" stroke="#00A8E8" stroke-width="3.6" stroke-linecap="butt"/><line x1="1106.8" y1="536.5" x2="1106.8" y2="499" stroke="#00A8E8" stroke-width="3.6" stroke-linecap="butt"/><circle cx="754" cy="584" r="8.8" fill="var(--c2, #F7AD19)" stroke="#1e293b" stroke-width="1.6"/><line x1="806" y1="598" x2="1126" y2="598" stroke="#23679e" stroke-width="2.0" stroke-dasharray="6 5"/><line x1="911.6" y1="596.5" x2="911.6" y2="559" stroke="var(--c2, #F7AD19)" stroke-width="3.6" stroke-linecap="butt"/><line x1="991.6" y1="596.5" x2="991.6" y2="559" stroke="var(--c2, #F7AD19)" stroke-width="3.6" stroke-linecap="butt"/><use href="#icon-right" transform="translate(754,646) scale(0.95)"/><line x1="806" y1="658" x2="1126" y2="658" stroke="#23679e" stroke-width="2.0" stroke-dasharray="6 5"/><line x1="937.2" y1="656.5" x2="937.2" y2="619" stroke="#EF233C" stroke-width="3.6" stroke-linecap="butt"/><line x1="1042.8" y1="656.5" x2="1042.8" y2="619" stroke="#EF233C" stroke-width="3.6" stroke-linecap="butt"/><use href="#icon-green" transform="translate(754,704) scale(0.98)"/><line x1="806" y1="718" x2="1118" y2="718" stroke="#111827" stroke-width="2.8"/><polygon points="1126,718 1113,712.5 1113,723.5" fill="#111827"/><line x1="838.0" y1="716.5" x2="838.0" y2="679" stroke="var(--c1, #07B15B)" stroke-width="3.6" stroke-linecap="butt"/><line x1="972.4" y1="716.5" x2="972.4" y2="679" stroke="var(--c1, #07B15B)" stroke-width="3.6" stroke-linecap="butt"/>
+    </g>
+
+    <!-- Two downward amber-gold block arrows to Row 3 dashed panels -->
+    <polygon points="274,752 296,752 296,800 310,800 285,828 260,800 274,800" fill="var(--c2, #F7AD19)" />
+    <polygon points="866,752 888,752 888,800 902,800 877,828 852,800 866,800" fill="var(--c2, #F7AD19)" />
+
+    <!-- ROW 3 LEFT — Basic features green 3-bar chart -->
+    <g id="basic-bar-chart">
+      <line x1="74" y1="1064" x2="74" y2="876" stroke="#111827" stroke-width="2.4"/>
+      <polygon points="74,864 68.5,879 79.5,879" fill="#111827"/>
+      <line x1="60" y1="1048" x2="226" y2="1048" stroke="#111827" stroke-width="2.4"/>
+      <polygon points="238,1048 223,1042.5 223,1053.5" fill="#111827"/>
+      <rect x="88" y="934" width="38" height="113" fill="var(--c1, #07B15B)"/>
+      <rect x="130" y="886" width="38" height="161" fill="var(--c1, #07B15B)"/>
+      <rect x="172" y="950" width="38" height="97" fill="var(--c1, #07B15B)"/>
+    </g>
+
+    <!-- ROW 3 LEFT — Propagation frame + separated Rising-time colorbar -->
+    <g id="propagation-panel">
+      
+      <defs>
+        <clipPath id="propClip">
+          <polygon points="258.0,1066.0 330.0,1066.0 412.0,866.0 340.0,866.0" />
+        </clipPath>
+      </defs>
+      <polygon points="258.0,1066.0 330.0,1066.0 412.0,866.0 340.0,866.0" fill="var(--c4, #F7F7F6)" />
+      <g clip-path="url(#propClip)">
+        <g transform="matrix(1.1160 0 -0.4576 1.1160 302.08 910.20)">
+          
+      <defs>
+        <linearGradient id="propHeat" x1="0.2" y1="0.85" x2="0.8" y2="0.15">
+          <stop offset="0%" stop-color="#8B0000"/>
+          <stop offset="28%" stop-color="#EF4444"/>
+          <stop offset="55%" stop-color="#FACC15"/>
+          <stop offset="78%" stop-color="#22D3EE"/>
+          <stop offset="100%" stop-color="#1D4ED8"/>
+        </linearGradient>
+      </defs>
+      <use href="#topo-full" style="color: #d4d4d8;" opacity="0.72"/>
+      <path d="M50,48 C50,36 49,29 50,20 M50,28 C44,24 41,19 39,14 M50,25 C55,20 58,15 61,11"
+            fill="none" stroke="url(#propHeat)" stroke-width="4.4" stroke-linecap="round"/>
+      <path d="M54,49 C64,49 71,48 80,46" fill="none" stroke="#EF4444" stroke-width="4.0" stroke-linecap="round"/>
+      <circle cx="50" cy="50" r="14.5" fill="url(#propHeat)"/>
+    
+        </g>
+      </g>
+      <polygon points="258.0,1066.0 330.0,1066.0 412.0,866.0 340.0,866.0" fill="none" stroke="var(--c2, #F7AD19)" stroke-width="2.40" stroke-linejoin="round" />
+    
+      <rect x="468" y="880" width="13" height="164" fill="url(#risingBarGrad)"/>
+      <rect x="468" y="880" width="13" height="164" fill="none" stroke="#374151" stroke-width="0.8"/>
+    </g>
+
+    <!-- ROW 3 RIGHT — Pentagonal CFU relation network -->
+    <g id="relation-network">
+      <line x1="758.0" y1="886.0" x2="839.8" y2="945.4" stroke="#23679e" stroke-width="2.1" stroke-dasharray="6 4"/><line x1="758.0" y1="886.0" x2="808.5" y2="1041.6" stroke="#23679e" stroke-width="2.1" stroke-dasharray="6 4"/><line x1="758.0" y1="886.0" x2="707.5" y2="1041.6" stroke="#23679e" stroke-width="2.1" stroke-dasharray="6 4"/><line x1="758.0" y1="886.0" x2="676.2" y2="945.4" stroke="#23679e" stroke-width="2.1" stroke-dasharray="6 4"/><line x1="839.8" y1="945.4" x2="808.5" y2="1041.6" stroke="#23679e" stroke-width="2.1" stroke-dasharray="6 4"/><line x1="839.8" y1="945.4" x2="707.5" y2="1041.6" stroke="#23679e" stroke-width="2.1" stroke-dasharray="6 4"/><line x1="839.8" y1="945.4" x2="676.2" y2="945.4" stroke="#23679e" stroke-width="2.1" stroke-dasharray="6 4"/><line x1="808.5" y1="1041.6" x2="707.5" y2="1041.6" stroke="#23679e" stroke-width="2.1" stroke-dasharray="6 4"/><line x1="808.5" y1="1041.6" x2="676.2" y2="945.4" stroke="#23679e" stroke-width="2.1" stroke-dasharray="6 4"/><line x1="707.5" y1="1041.6" x2="676.2" y2="945.4" stroke="#23679e" stroke-width="2.1" stroke-dasharray="6 4"/>
+      <circle cx="758.0" cy="886.0" r="9.0" fill="var(--c2, #F7AD19)" stroke="#1e293b" stroke-width="1.6"/>
+      <use href="#icon-right" transform="translate(841.8,945.4) scale(0.95)"/>
+      <use href="#icon-green" transform="translate(810.5,1043.6) scale(0.98)"/>
+      <circle cx="707.5" cy="1041.6" r="9.0" fill="#7030A0" stroke="#1e293b" stroke-width="1.6"/>
+      <use href="#icon-upper" transform="translate(674.2,945.4) scale(0.92)"/>
+    </g>
+
+    <!-- ROW 3 RIGHT — Top subpanel: Stimulus sequence relation -->
+    <g id="stimulus-relation">
+      <use href="#icon-upper" transform="translate(918,918) scale(0.90)"/>
+      <line x1="938" y1="936" x2="988" y2="936" stroke="#23679e" stroke-width="2.2" stroke-dasharray="6 4"/>
+      <polygon points="995,936 984,931.5 984,940.5" fill="#23679e"/>
+      <line x1="1002" y1="936" x2="1116" y2="936" stroke="#23679e" stroke-width="2.2"/>
+      <polygon points="1124,936 1113,931.5 1113,940.5" fill="#23679e"/>
+      <line x1="1018" y1="936" x2="1018" y2="900" stroke="#111827" stroke-width="2.6"/>
+      <line x1="1050" y1="936" x2="1050" y2="900" stroke="#111827" stroke-width="2.6"/>
+    </g>
+
+    <!-- ROW 3 RIGHT — Bottom subpanel: Hierarchical clustering dendrogram -->
+    <g id="dendrogram">
+      <g fill="none" stroke="#1d4ed8" stroke-width="2.2" stroke-linejoin="miter">
+        <polyline points="920,1068 920,1046 968,1046 968,1068"/>
+        <polyline points="1062,1068 1062,1046 1106,1046 1106,1068"/>
+        <polyline points="1016,1068 1016,1026 1084,1026 1084,1046"/>
+        <polyline points="944,1046 944,1008 1050,1008 1050,1026"/>
+      </g>
+      <use href="#icon-upper" transform="translate(920,1084) scale(0.82)"/>
+      <use href="#icon-right" transform="translate(968,1086) scale(0.76)"/>
+      <circle cx="1016" cy="1085" r="8.0" fill="#7030A0" stroke="#1e293b" stroke-width="1.5"/>
+      <circle cx="1062" cy="1085" r="8.0" fill="var(--c2, #F7AD19)" stroke="#1e293b" stroke-width="1.5"/>
+      <use href="#icon-green" transform="translate(1106,1084) scale(0.95)"/>
+    </g>
+  </svg>
+
+  <!-- Section headers -->
+  <div class="sec-title" data-edit="badge" style="left: 132px; top: 18px; width: 320px;">原始多源时空流</div>
+  <div class="sec-title" data-edit="badge" style="left: 690px; top: 16px; width: 452px;">共识功能单元及其分布</div>
+  <div class="sec-title" data-edit="badge" style="left: 120px; top: 410px; width: 340px;">检测出的时空事件</div>
+
+  <!-- Flow arrow labels -->
+  <div class="arrow-label" data-edit="badge" style="left: 108px; top: 336px;">事件驱动框架</div>
+  <div class="arrow-label" data-edit="badge" style="left: 536px; top: 282px; transform: rotate(-42deg); transform-origin: center;">功能单元模块</div>
+  <div class="arrow-label" data-edit="badge" style="left: 108px; top: 778px;">事件特征分析</div>
+  <div class="arrow-label" data-edit="badge" style="left: 706px; top: 778px;">交互关系分析</div>
+
+  <!-- Time axis labels t -->
+  <div class="arrow-label" data-edit="formula" style="left: 572px; top: 710px; font-style: italic; font-family: 'Times New Roman', serif; font-size: 27px;">t</div>
+  <div class="arrow-label" data-edit="formula" style="left: 1131px; top: 702px; font-style: italic; font-family: 'Times New Roman', serif; font-size: 27px;">t</div>
+
+  <!-- Bottom-left panel sub-labels (with zero overlap on Propagation frame!) -->
+  <div class="sub-label" data-edit="badge" style="left: 40px; top: 1068px; width: 204px;">基础特征<br/><span style="font-size: 19px; color: #374151;">(规模 / 时长等)</span></div>
+  <div class="sub-label" data-edit="badge" style="left: 298px; top: 1084px; width: 140px;">传播演化</div>
+  <div class="tiny-label" data-edit="badge" style="left: 488px; top: 874px;">晚</div>
+  <div class="tiny-label" data-edit="badge" style="left: 488px; top: 1022px;">早</div>
+  <div class="tiny-label" data-edit="badge" style="left: 410px; top: 950px; transform: rotate(-90deg); transform-origin: center;">响应时刻</div>
+
+  <!-- Bottom-right panel sub-labels -->
+  <div class="sub-label" data-edit="badge" style="left: 652px; top: 1084px; width: 214px;">单元关联网络</div>
+  <div class="tiny-label" data-edit="badge" style="left: 750px; top: 948px; font-size: 24px; font-weight: 600;">?</div>
+  <div class="tiny-label" data-edit="badge" style="left: 958px; top: 904px; font-size: 21px; font-weight: 600;">?</div>
+  <div class="tiny-label" data-edit="badge" style="left: 1004px; top: 866px; font-size: 19px;">激励序列</div>
+  <div class="tiny-label" data-edit="badge" style="left: 938px; top: 948px; font-size: 20px;">单元-激励关联</div>
+  <div class="sub-label" data-edit="badge" style="left: 926px; top: 1094px; width: 196px;">单元聚类分组</div>
+</div>
+</body>
+</html>

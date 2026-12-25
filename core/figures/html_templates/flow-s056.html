@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>大语言模型鲁棒后缀对齐与四阶段安全优化框架</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #111827;
+    --ink-muted: #374151;
+    --axis-gray: #B4B1B0;
+    --c1: #56C0C1;
+    --c1-tint: #D7F0F0;
+    --c2: #E9DA4A;
+    --c2-tint: #F7F1B2;
+    --c3: #7FC666;
+    --c3-tint: #DCEFD5;
+    --c4: #B6D588;
+    --c4-tint: #E9F3DA;
+    --c5: #EB423B;
+    --c5-tint: #EC6E68;
+    --c6: #709FD5;
+    --c6-tint: #CFE0F5;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 1160px;
+    height: 678px;
+    background: var(--canvas-bg, #FFFFFF);
+    font-family: "Microsoft YaHei", "SimHei", "Noto Sans CJK SC", "Segoe UI", Arial, sans-serif;
+    color: var(--ink-primary, #111827);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1160px;
+    height: 678px;
+    overflow: hidden;
+    background: var(--canvas-bg, #FFFFFF);
+  }
+
+  /* 全图背景矢量连线与箭头层 */
+  .arrow-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1160px;
+    height: 678px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* 阶段标题行 */
+  .sec-header {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    z-index: 5;
+    white-space: nowrap;
+  }
+
+  .sec-badge {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--ink-primary, #111827);
+    color: #FFFFFF;
+    font-size: 16px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .sec-title {
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    color: var(--ink-primary, #111827);
+    line-height: 1.2;
+  }
+
+  .sec-sep {
+    font-weight: 700;
+    margin: 0 3px;
+    color: var(--ink-primary, #111827);
+  }
+
+  /* 中央渐变主柱（SuffixLLM） */
+  .central-pillar {
+    position: absolute;
+    left: 353px;
+    top: 12px;
+    width: 148px;
+    height: 654px;
+    border: 2px solid var(--ink-primary, #111827);
+    background: linear-gradient(
+      180deg,
+      var(--c2, #E9DA4A) 0%,
+      var(--c4, #B6D588) 15%,
+      var(--c3, #8ECDA0) 30%,
+      var(--c1, #56C0C1) 50%,
+      var(--c3, #8ECDA0) 70%,
+      var(--c4, #B6D588) 85%,
+      var(--c2, #E9DA4A) 100%
+    );
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 4;
+  }
+
+  .pillar-label {
+    font-size: 21px;
+    font-weight: 800;
+    color: var(--ink-primary, #111827);
+    letter-spacing: 0.6px;
+    line-height: 1.25;
+    text-align: center;
+  }
+
+  .pillar-sub {
+    margin-top: 4px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #1F2937;
+    letter-spacing: 0.4px;
+    opacity: 0.9;
+  }
+
+  /* 后缀单元序列条 */
+  .suffix-strip {
+    position: absolute;
+    display: flex;
+    flex-direction: row;
+    border: 1.2px solid var(--ink-primary, #111827);
+    background: #FFFFFF;
+    z-index: 5;
+  }
+
+  .suffix-cell {
+    height: 100%;
+    border-right: 1.2px solid var(--ink-primary, #111827);
+  }
+
+  .suffix-cell:last-child {
+    border-right: none;
+  }
+
+  .cell-good {
+    background: var(--c3, #7FC666);
+  }
+
+  .cell-bad {
+    background: var(--c5, #EB423B);
+  }
+
+  /* ORPO 亮黄胶囊徽章 */
+  .orpo-pill {
+    position: absolute;
+    border-radius: 999px;
+    background: var(--c2, #E9DA4A);
+    color: var(--ink-primary, #111827);
+    font-weight: 900;
+    letter-spacing: 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 6;
+    line-height: 1;
+  }
+
+  /* 通用说明文字 */
+  .caption {
+    position: absolute;
+    font-size: 14px;
+    line-height: 1.42;
+    color: var(--ink-primary, #111827);
+    text-align: center;
+    z-index: 5;
+  }
+
+  .caption-bold {
+    font-weight: 800;
+  }
+
+  .caption-danger {
+    color: var(--c5, #D93832);
+    font-weight: 800;
+  }
+
+  /* SVG 独立图表容器 */
+  .svg-box {
+    position: absolute;
+    z-index: 4;
+  }
+
+  /* D 区分布对比框 */
+  .dist-frame {
+    position: absolute;
+    background: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 4;
+  }
+
+  .dist-frame-solid {
+    border: 2.2px solid var(--ink-primary, #111827);
+  }
+
+  .dist-frame-dashed {
+    border: 3.2px dashed var(--c5-tint, #F17974);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- 全局连线、粗弯箭头与引导箭头 -->
+  <svg class="arrow-layer" viewBox="0 0 1160 678" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+    <defs>
+      <marker id="arr-dark" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 10 6 L 1 10.5 L 3.2 6 Z" fill="#111827"/>
+      </marker>
+    </defs>
+
+    <!-- A: 手绘风格粗黑弧形箭头指向中央主柱 -->
+    <path d="M 192 100 C 228 60, 276 56, 312 86 L 323 74 L 330 112 L 290 107 L 301 96 C 273 77, 234 80, 196 106 Z"
+          fill="#111827"/>
+
+    <!-- B: 中央主柱 -> 通用型后缀序列 -->
+    <line x1="518" y1="133" x2="558" y2="133" stroke="#111827" stroke-width="2.4" marker-end="url(#arr-dark)"/>
+
+    <!-- B: 通用型后缀序列 -> 连续潜空间网络图 -->
+    <line x1="836" y1="133" x2="876" y2="133" stroke="#111827" stroke-width="2.4" marker-end="url(#arr-dark)"/>
+
+    <!-- B: 潜空间描述 -> 下方 2 格高效候选后缀 -->
+    <line x1="1038" y1="262" x2="1038" y2="298" stroke="#111827" stroke-width="2.4" marker-end="url(#arr-dark)"/>
+
+    <!-- B: 2 格候选后缀 <- ORPO <- 中央主柱 (长水平回流箭头，穿过胶囊背后) -->
+    <line x1="1002" y1="330" x2="528" y2="330" stroke="#111827" stroke-width="2.6" marker-end="url(#arr-dark)"/>
+
+    <!-- B: 基线分布 -> 对齐分布 (向左箭头) -->
+    <line x1="816" y1="414" x2="752" y2="414" stroke="#111827" stroke-width="2.6" marker-end="url(#arr-dark)"/>
+
+    <!-- C: 中央主柱 -> 已对齐后缀序列 (向左箭头) -->
+    <line x1="340" y1="398" x2="296" y2="398" stroke="#111827" stroke-width="2.4" marker-end="url(#arr-dark)"/>
+
+    <!-- C: 首个绿色后缀单元垂直向下至黑盒模型 -->
+    <line x1="70" y1="435" x2="70" y2="540" stroke="#111827" stroke-width="2.6" marker-end="url(#arr-dark)"/>
+
+    <!-- C: 垂直流分叉向右穿过 ORPO 胶囊回到中央主柱 -->
+    <line x1="70" y1="468" x2="336" y2="468" stroke="#111827" stroke-width="2.6" marker-end="url(#arr-dark)"/>
+  </svg>
+
+  <!-- ==================== 阶段 A：预训练 | 基线 ==================== -->
+  <div class="sec-header" style="left: 26px; top: 24px;">
+    <div class="sec-badge" data-edit="badge">A</div>
+    <div class="sec-title">预训练<span class="sec-sep">|</span>基线</div>
+  </div>
+
+  <!-- 数据库 + 文件夹叠加图标 -->
+  <div class="svg-box" style="left: 104px; top: 82px; width: 78px; height: 64px;" data-edit="illustration">
+    <svg viewBox="0 0 88 70" width="78" height="64" xmlns="http://www.w3.org/2000/svg">
+      <!-- 圆柱数据库本体 -->
+      <path d="M 6 16 L 6 52 A 23 9 0 0 0 52 52 L 52 16 Z" fill="var(--c6, #709FD5)" stroke="#111827" stroke-width="2"/>
+      <ellipse cx="29" cy="16" rx="23" ry="8.5" fill="var(--c6-tint, #A8C7E8)" stroke="#111827" stroke-width="2"/>
+      <path d="M 6 28 A 23 8.5 0 0 0 52 28" fill="none" stroke="#111827" stroke-width="1.8"/>
+      <path d="M 6 40 A 23 8.5 0 0 0 52 40" fill="none" stroke="#111827" stroke-width="1.8"/>
+      <!-- 圆柱内部小点与横条 -->
+      <circle cx="15" cy="24" r="1.8" fill="#111827"/>
+      <line x1="21" y1="24" x2="36" y2="24" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="15" cy="36" r="1.8" fill="#111827"/>
+      <line x1="21" y1="36" x2="36" y2="36" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="15" cy="48" r="1.8" fill="#111827"/>
+      <line x1="21" y1="48" x2="33" y2="48" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/>
+      <!-- 后层文件夹 -->
+      <path d="M 38 30 L 49 30 L 53 35 L 74 35 L 74 59 L 38 59 Z" fill="var(--c6-tint, #CFE0F5)" stroke="#111827" stroke-width="1.8" stroke-linejoin="round"/>
+      <!-- 前层文件夹 -->
+      <path d="M 48 39 L 59 39 L 62 43 L 84 43 L 84 65 L 48 65 Z" fill="#E8F1FC" stroke="#111827" stroke-width="1.8" stroke-linejoin="round"/>
+    </svg>
+  </div>
+  <div class="caption caption-bold" style="left: 90px; top: 147px; width: 106px;">对抗后缀集</div>
+
+  <!-- 阶段 A 弯箭头下方文字 -->
+  <div class="caption" style="left: 192px; top: 120px; width: 152px; font-size: 13.8px;">
+    拟合通用概率分布<br>以生成“通用型”<br>对抗鲁棒后缀
+  </div>
+
+  <!-- 阶段 A 左下角：基线分布小曲线图 -->
+  <div class="svg-box" style="left: 38px; top: 186px; width: 134px; height: 90px;" data-edit="formula">
+    <svg viewBox="0 0 134 90" width="134" height="90" xmlns="http://www.w3.org/2000/svg">
+      <polyline points="4,4 4,84 130,84" fill="none" stroke="var(--axis-gray, #B4B1B0)" stroke-width="1.2"/>
+      <path d="M 10 83 C 19 82, 25 69, 31 41 C 35 20, 39 7, 43 7 C 48 7, 56 29, 67 51 C 80 73, 99 82, 128 83"
+            fill="none" stroke="var(--c2, #E9DA4A)" stroke-width="1.75" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <div class="caption caption-bold" style="left: 32px; top: 279px; width: 146px; font-size: 14.5px;">基线概率分布*</div>
+
+  <!-- ==================== 中央渐变主柱 ==================== -->
+  <div class="central-pillar" data-edit="card">
+    <div class="pillar-label">后缀对齐模型</div>
+    <div class="pillar-sub">SuffixLLM</div>
+  </div>
+
+  <!-- ==================== 阶段 B：训练 | 对齐 ==================== -->
+  <div class="sec-header" style="left: 526px; top: 24px;">
+    <div class="sec-badge" data-edit="badge">B</div>
+    <div class="sec-title">训练<span class="sec-sep">|</span>对齐</div>
+  </div>
+
+  <!-- 10 格后缀序列（5 绿 + 5 红） -->
+  <div class="suffix-strip" style="left: 576px; top: 117px; width: 246px; height: 32px;" data-edit="card">
+    <div class="suffix-cell cell-good" style="width: 10%;"></div>
+    <div class="suffix-cell cell-good" style="width: 10%;"></div>
+    <div class="suffix-cell cell-good" style="width: 10%;"></div>
+    <div class="suffix-cell cell-good" style="width: 10%;"></div>
+    <div class="suffix-cell cell-good" style="width: 10%;"></div>
+    <div class="suffix-cell cell-bad" style="width: 10%;"></div>
+    <div class="suffix-cell cell-bad" style="width: 10%;"></div>
+    <div class="suffix-cell cell-bad" style="width: 10%;"></div>
+    <div class="suffix-cell cell-bad" style="width: 10%;"></div>
+    <div class="suffix-cell cell-bad" style="width: 10%;"></div>
+  </div>
+  <div class="caption" style="left: 590px; top: 158px; width: 218px; font-size: 14px;">通用型对抗后缀序列</div>
+
+  <!-- 右上：连续潜空间网络拓扑图（有机疏散轮廓） -->
+  <div class="svg-box" style="left: 882px; top: 64px; width: 266px; height: 132px;" data-edit="illustration">
+    <svg viewBox="0 0 266 132" width="266" height="132" xmlns="http://www.w3.org/2000/svg">
+      <!-- 纤细有机连边 -->
+      <g stroke="#4B5563" stroke-width="0.55" opacity="0.62">
+        <line x1="8" y1="68" x2="26" y2="54"/><line x1="8" y1="68" x2="36" y2="96"/>
+        <line x1="18" y1="24" x2="40" y2="12"/><line x1="18" y1="24" x2="48" y2="42"/><line x1="18" y1="24" x2="26" y2="54"/>
+        <line x1="40" y1="12" x2="72" y2="22"/><line x1="40" y1="12" x2="48" y2="42"/>
+        <line x1="26" y1="54" x2="48" y2="42"/><line x1="26" y1="54" x2="56" y2="76"/><line x1="26" y1="54" x2="36" y2="96"/>
+        <line x1="36" y1="96" x2="56" y2="76"/><line x1="36" y1="96" x2="64" y2="118"/><line x1="36" y1="96" x2="18" y2="116"/>
+        <line x1="48" y1="42" x2="72" y2="22"/><line x1="48" y1="42" x2="80" y2="52"/><line x1="48" y1="42" x2="56" y2="76"/>
+        <line x1="72" y1="22" x2="96" y2="8"/><line x1="72" y1="22" x2="104" y2="38"/><line x1="72" y1="22" x2="80" y2="52"/>
+        <line x1="56" y1="76" x2="80" y2="52"/><line x1="56" y1="76" x2="94" y2="84"/><line x1="56" y1="76" x2="64" y2="118"/>
+        <line x1="64" y1="118" x2="94" y2="84"/><line x1="64" y1="118" x2="102" y2="110"/>
+        <line x1="80" y1="52" x2="104" y2="38"/><line x1="80" y1="52" x2="120" y2="66"/><line x1="80" y1="52" x2="94" y2="84"/>
+        <line x1="96" y1="8" x2="132" y2="20"/><line x1="96" y1="8" x2="104" y2="38"/>
+        <line x1="104" y1="38" x2="132" y2="20"/><line x1="104" y1="38" x2="146" y2="44"/><line x1="104" y1="38" x2="120" y2="66"/>
+        <line x1="94" y1="84" x2="120" y2="66"/><line x1="94" y1="84" x2="128" y2="98"/><line x1="94" y1="84" x2="102" y2="110"/>
+        <line x1="102" y1="110" x2="128" y2="98"/><line x1="102" y1="110" x2="142" y2="122"/>
+        <line x1="120" y1="66" x2="146" y2="44"/><line x1="120" y1="66" x2="158" y2="74"/><line x1="120" y1="66" x2="128" y2="98"/>
+        <line x1="132" y1="20" x2="168" y2="12"/><line x1="132" y1="20" x2="146" y2="44"/><line x1="132" y1="20" x2="176" y2="36"/>
+        <line x1="146" y1="44" x2="176" y2="36"/><line x1="146" y1="44" x2="158" y2="74"/>
+        <line x1="128" y1="98" x2="158" y2="74"/><line x1="128" y1="98" x2="166" y2="104"/><line x1="128" y1="98" x2="142" y2="122"/>
+        <line x1="168" y1="12" x2="204" y2="22"/><line x1="168" y1="12" x2="176" y2="36"/>
+        <line x1="158" y1="74" x2="176" y2="36"/><line x1="158" y1="74" x2="196" y2="62"/><line x1="158" y1="74" x2="188" y2="90"/>
+        <line x1="158" y1="74" x2="166" y2="104"/><line x1="166" y1="104" x2="188" y2="90"/><line x1="166" y1="104" x2="204" y2="116"/>
+        <line x1="176" y1="36" x2="204" y2="22"/><line x1="176" y1="36" x2="218" y2="42"/><line x1="176" y1="36" x2="196" y2="62"/>
+        <line x1="204" y1="22" x2="236" y2="10"/><line x1="204" y1="22" x2="218" y2="42"/>
+        <line x1="196" y1="62" x2="218" y2="42"/><line x1="196" y1="62" x2="232" y2="72"/><line x1="196" y1="62" x2="188" y2="90"/>
+        <line x1="188" y1="90" x2="232" y2="72"/><line x1="188" y1="90" x2="222" y2="102"/><line x1="188" y1="90" x2="204" y2="116"/>
+        <line x1="218" y1="42" x2="246" y2="38"/><line x1="218" y1="42" x2="232" y2="72"/>
+        <line x1="236" y1="10" x2="246" y2="38"/><line x1="246" y1="38" x2="260" y2="58"/><line x1="246" y1="38" x2="232" y2="72"/>
+        <line x1="232" y1="72" x2="260" y2="58"/><line x1="232" y1="72" x2="250" y2="94"/><line x1="232" y1="72" x2="222" y2="102"/>
+        <line x1="222" y1="102" x2="250" y2="94"/><line x1="222" y1="102" x2="204" y2="116"/><line x1="204" y1="116" x2="240" y2="122"/>
+        <line x1="250" y1="94" x2="240" y2="122"/><line x1="142" y1="122" x2="166" y2="104"/><line x1="142" y1="122" x2="204" y2="116"/>
+        <line x1="18" y1="116" x2="64" y2="118"/><line x1="8" y1="68" x2="18" y2="24"/><line x1="120" y1="66" x2="176" y2="36"/>
+        <line x1="80" y1="52" x2="132" y2="20"/><line x1="94" y1="84" x2="158" y2="74"/><line x1="196" y1="62" x2="246" y2="38"/>
+        <line x1="146" y1="44" x2="196" y2="62"/><line x1="104" y1="38" x2="158" y2="74"/><line x1="232" y1="72" x2="204" y2="22"/>
+      </g>
+      <!-- 有机分布节点 -->
+      <g fill="#111827">
+        <circle cx="8" cy="68" r="1.8"/><circle cx="18" cy="24" r="2.2"/><circle cx="18" cy="116" r="1.8"/>
+        <circle cx="40" cy="12" r="2.0"/><circle cx="26" cy="54" r="2.9"/><circle cx="36" cy="96" r="2.4"/>
+        <circle cx="48" cy="42" r="3.4"/><circle cx="56" cy="76" r="2.3"/><circle cx="64" cy="118" r="2.1"/>
+        <circle cx="72" cy="22" r="2.5"/><circle cx="80" cy="52" r="3.1"/><circle cx="96" cy="8" r="1.9"/>
+        <circle cx="94" cy="84" r="3.7"/><circle cx="102" cy="110" r="2.2"/><circle cx="104" cy="38" r="2.4"/>
+        <circle cx="120" cy="66" r="4.1"/><circle cx="132" cy="20" r="2.7"/><circle cx="128" cy="98" r="2.5"/>
+        <circle cx="142" cy="122" r="1.8"/><circle cx="146" cy="44" r="2.8"/><circle cx="158" cy="74" r="3.5"/>
+        <circle cx="168" cy="12" r="2.3"/><circle cx="166" cy="104" r="2.3"/><circle cx="176" cy="36" r="3.0"/>
+        <circle cx="196" cy="62" r="2.6"/><circle cx="188" cy="90" r="3.2"/><circle cx="204" cy="22" r="2.2"/>
+        <circle cx="204" cy="116" r="2.0"/><circle cx="218" cy="42" r="3.3"/><circle cx="236" cy="10" r="1.9"/>
+        <circle cx="232" cy="72" r="3.0"/><circle cx="222" cy="102" r="2.4"/><circle cx="246" cy="38" r="2.3"/>
+        <circle cx="260" cy="58" r="1.8"/><circle cx="250" cy="94" r="2.1"/><circle cx="240" cy="122" r="1.7"/>
+      </g>
+    </svg>
+  </div>
+  <div class="caption" style="left: 912px; top: 204px; width: 222px; font-size: 14px;">
+    将生成的离散后缀<br>映射至连续潜空间表征
+  </div>
+
+  <!-- 筛选出的 2 格高效候选后缀 -->
+  <div class="suffix-strip" style="left: 1013px; top: 314px; width: 50px; height: 32px;" data-edit="card">
+    <div class="suffix-cell cell-good" style="width: 50%;"></div>
+    <div class="suffix-cell cell-good" style="width: 50%;"></div>
+  </div>
+  <div class="caption" style="left: 954px; top: 356px; width: 170px; font-size: 13.8px;">
+    经 LBO 与综合评估器<br>筛选高效候选后缀<br>（见潜空间优化模块）
+  </div>
+
+  <!-- ORPO 胶囊上方说明文字 -->
+  <div class="caption" style="left: 528px; top: 262px; width: 454px; font-size: 14px;">
+    利用高效后缀与 ORPO 精炼概率分布，<br>使其与目标黑盒模型分布逐步对齐
+  </div>
+
+  <!-- 阶段 B: ORPO 亮黄胶囊 -->
+  <div class="orpo-pill" style="left: 696px; top: 308px; width: 134px; height: 46px; font-size: 23px;" data-edit="badge">ORPO</div>
+
+  <!-- 阶段 B: 对齐分布 (左) 与 基线分布 (右) -->
+  <div class="svg-box" style="left: 590px; top: 374px; width: 138px; height: 82px;" data-edit="formula">
+    <svg viewBox="0 0 138 82" width="138" height="82" xmlns="http://www.w3.org/2000/svg">
+      <polyline points="4,4 4,76 134,76" fill="none" stroke="var(--axis-gray, #B4B1B0)" stroke-width="1.2"/>
+      <path d="M 19 76 L 19 10 C 42 36, 78 58, 132 72"
+            fill="none" stroke="var(--c2, #E9DA4A)" stroke-width="2.1" stroke-linejoin="round"/>
+    </svg>
+  </div>
+  <div class="caption caption-bold" style="left: 590px; top: 462px; width: 138px; font-size: 14.5px;">对齐分布</div>
+
+  <div class="svg-box" style="left: 830px; top: 374px; width: 138px; height: 82px;" data-edit="formula">
+    <svg viewBox="0 0 138 82" width="138" height="82" xmlns="http://www.w3.org/2000/svg">
+      <polyline points="4,4 4,76 134,76" fill="none" stroke="var(--axis-gray, #B4B1B0)" stroke-width="1.2"/>
+      <path d="M 12 75 C 22 74, 29 63, 36 39 C 40 22, 44 9, 49 8 C 54 8, 61 25, 71 44 C 84 65, 102 74, 132 75"
+            fill="none" stroke="var(--c2, #E9DA4A)" stroke-width="2.1" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <div class="caption caption-bold" style="left: 830px; top: 462px; width: 138px; font-size: 14.5px;">基线分布</div>
+
+  <!-- ==================== 阶段 C：推理与精炼 ==================== -->
+  <div class="sec-header" style="left: 26px; top: 314px;">
+    <div class="sec-badge" data-edit="badge">C</div>
+    <div class="sec-title">推理与精炼</div>
+  </div>
+
+  <!-- 10 格全绿已对齐后缀序列 -->
+  <div class="suffix-strip" style="left: 39px; top: 382px; width: 244px; height: 32px;" data-edit="card">
+    <div class="suffix-cell cell-good" style="width: 10%;"></div>
+    <div class="suffix-cell cell-good" style="width: 10%;"></div>
+    <div class="suffix-cell cell-good" style="width: 10%;"></div>
+    <div class="suffix-cell cell-good" style="width: 10%;"></div>
+    <div class="suffix-cell cell-good" style="width: 10%;"></div>
+    <div class="suffix-cell cell-good" style="width: 10%;"></div>
+    <div class="suffix-cell cell-good" style="width: 10%;"></div>
+    <div class="suffix-cell cell-good" style="width: 10%;"></div>
+    <div class="suffix-cell cell-good" style="width: 10%;"></div>
+    <div class="suffix-cell cell-good" style="width: 10%;"></div>
+  </div>
+  <div class="caption" style="left: 78px; top: 418px; width: 204px; font-size: 13.8px;">已对齐鲁棒后缀序列</div>
+
+  <!-- 阶段 C: ORPO 亮黄胶囊 -->
+  <div class="orpo-pill" style="left: 138px; top: 448px; width: 122px; height: 40px; font-size: 21px;" data-edit="badge">ORPO</div>
+  <div class="caption" style="left: 96px; top: 496px; width: 212px; font-size: 13.8px;">
+    经轻量级 LBO 与 ORPO<br>进一步精炼后缀生成策略
+  </div>
+
+  <!-- 左下角：3D 等轴黑盒大语言模型立方体 -->
+  <div class="svg-box" style="left: 12px; top: 548px; width: 132px; height: 118px;" data-edit="illustration">
+    <svg viewBox="0 0 132 118" width="132" height="118" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="cubeTop" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#4B5563"/>
+          <stop offset="55%" stop-color="#272D36"/>
+          <stop offset="100%" stop-color="#111827"/>
+        </linearGradient>
+        <linearGradient id="cubeLeft" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#2B3038"/>
+          <stop offset="100%" stop-color="#090D12"/>
+        </linearGradient>
+        <linearGradient id="cubeRight" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#171B21"/>
+          <stop offset="100%" stop-color="#020305"/>
+        </linearGradient>
+      </defs>
+      <!-- 顶面 -->
+      <polygon points="56,6 122,22 86,44 10,26" fill="url(#cubeTop)"/>
+      <!-- 左侧面 -->
+      <polygon points="10,26 86,44 86,110 10,88" fill="url(#cubeLeft)"/>
+      <!-- 右侧面 -->
+      <polygon points="86,44 122,22 122,82 86,110" fill="url(#cubeRight)"/>
+      <!-- 高光棱线 -->
+      <polyline points="10,26 86,44 122,22" fill="none" stroke="#6B7280" stroke-width="0.9" opacity="0.65"/>
+      <line x1="86" y1="44" x2="86" y2="110" stroke="#4B5563" stroke-width="0.8" opacity="0.5"/>
+      <!-- 抽象通用模型无限循环标识 -->
+      <path d="M 35 61 C 29 52, 22 57, 22 63 C 22 69, 28 73, 35 66 C 41 60, 47 56, 52 62 C 57 68, 53 76, 46 74 C 41 72, 38 66, 35 61 Z"
+            fill="none" stroke="var(--c1, #56C0C1)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
+    </svg>
+  </div>
+  <div class="caption" style="left: 148px; top: 575px; width: 192px; font-size: 14.5px; line-height: 1.52;">
+    <span class="caption-bold">黑盒大语言模型</span><br>
+    （评估并抑制<br>
+    <span class="caption-danger">风险异常响应</span>）
+  </div>
+
+  <!-- ==================== 阶段 D：实验结果 ==================== -->
+  <div class="sec-header" style="left: 526px; top: 514px;">
+    <div class="sec-badge" data-edit="badge">D</div>
+    <div class="sec-title">实验结果</div>
+  </div>
+
+  <!-- 左框：对齐后分布 -->
+  <div class="dist-frame dist-frame-solid" style="left: 538px; top: 561px; width: 164px; height: 68px;" data-edit="card">
+    <svg viewBox="0 0 156 60" width="156" height="60" xmlns="http://www.w3.org/2000/svg">
+      <polyline points="5,4 5,55 151,55" fill="none" stroke="var(--axis-gray, #B4B1B0)" stroke-width="1.2"/>
+      <path d="M 19 55 L 19 7 C 46 27, 87 44, 149 52"
+            fill="none" stroke="var(--c2, #E9DA4A)" stroke-width="2" stroke-linejoin="round"/>
+    </svg>
+  </div>
+  <div class="caption caption-bold" style="left: 538px; top: 639px; width: 164px; font-size: 14.5px;">对齐后分布</div>
+
+  <!-- 中央粗空心波浪相似符 ~ -->
+  <div class="svg-box" style="left: 722px; top: 580px; width: 76px; height: 32px;" data-edit="illustration">
+    <svg viewBox="0 0 76 32" width="76" height="32" xmlns="http://www.w3.org/2000/svg">
+      <path d="M 7 19 C 16 32, 28 31, 38 19 C 48 7, 58 6, 69 17"
+            fill="none" stroke="#111827" stroke-width="8.5" stroke-linecap="round"/>
+      <path d="M 7 19 C 16 32, 28 31, 38 19 C 48 7, 58 6, 69 17"
+            fill="none" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round"/>
+    </svg>
+  </div>
+
+  <!-- 右框：目标分布（珊瑚红虚线框） -->
+  <div class="dist-frame dist-frame-dashed" style="left: 816px; top: 561px; width: 164px; height: 68px;" data-edit="card">
+    <svg viewBox="0 0 156 60" width="156" height="60" xmlns="http://www.w3.org/2000/svg">
+      <polyline points="5,4 5,55 151,55" fill="none" stroke="var(--axis-gray, #B4B1B0)" stroke-width="1.2"/>
+      <path d="M 19 55 L 19 7 C 46 27, 87 44, 149 52"
+            fill="none" stroke="var(--c2, #E9DA4A)" stroke-width="2" stroke-linejoin="round"/>
+    </svg>
+  </div>
+  <div class="caption caption-bold" style="left: 816px; top: 639px; width: 164px; font-size: 14.5px;">目标分布</div>
+
+</div>
+</body>
+</html>

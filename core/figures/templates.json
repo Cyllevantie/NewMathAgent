@@ -14,7 +14,7 @@
     "耦合决策",
     "评价验证"
   ],
-  "count": 293,
+  "count": 385,
   "templates": [
     {
       "id": "flow-t001",
@@ -9237,6 +9237,3530 @@
       "source_group": "curated_1to1",
       "width_px": 728,
       "height_px": 832,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s001",
+      "title": "潜空间协同推理框架（LatentMAS）",
+      "name": "潜空间协同推理框架（LatentMAS）",
+      "category": "耦合决策",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "潜空间协同推理框架（LatentMAS）：多模块协同耦合与闭环反馈优化决策框架图，展现状态感知、策略迭代与闭环控制关系。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1420×900）",
+      "description": "潜空间协同推理框架（LatentMAS）（1420×900 科研绘图矢量模板）",
+      "keywords": [
+        "潜空间协同推理框架（LatentMAS）",
+        "科研绘图",
+        "耦合决策",
+        "闭环优化",
+        "协同耦合",
+        "反馈控制",
+        "coupling",
+        "closed-loop",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s001.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "ICML",
+      "width_px": 1420,
+      "height_px": 900,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s002",
+      "title": "四阶段层次化时空序列扩散生成总框架",
+      "name": "四阶段层次化时空序列扩散生成总框架",
+      "category": "研究路线",
+      "section": "problem_analysis",
+      "scene": "diagram",
+      "desc": "四阶段层次化时空序列扩散生成总框架：多阶段研究技术路线与端到端建模总览架构，清晰呈现问题拆解、特征建模与综合验证脉络。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1266×700）",
+      "description": "四阶段层次化时空序列扩散生成总框架（1266×700 科研绘图矢量模板）",
+      "keywords": [
+        "四阶段层次化时空序列扩散生成总框架",
+        "科研绘图",
+        "研究路线",
+        "技术路线",
+        "总体框架",
+        "建模流程",
+        "roadmap",
+        "pipeline",
+        "overview",
+        "生成模型",
+        "扩散",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s002.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "ICLR",
+      "width_px": 1266,
+      "height_px": 700,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s003",
+      "title": "视觉 Transformer 潜在空间扩散架构图",
+      "name": "视觉 Transformer 潜在空间扩散架构图",
+      "category": "系统架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "视觉 Transformer 潜在空间扩散架构图：模块化系统与深度学习/数学模型架构图，清晰呈现输入编码、特征交互、核心模块与输出层级。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1330×586）",
+      "description": "视觉 Transformer 潜在空间扩散架构图（1330×586 科研绘图矢量模板）",
+      "keywords": [
+        "视觉 Transformer 潜在空间扩散架构图",
+        "科研绘图",
+        "系统架构",
+        "模型架构",
+        "网络结构",
+        "模块耦合",
+        "architecture",
+        "framework",
+        "生成模型",
+        "扩散",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s003.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1330,
+      "height_px": 586,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s004",
+      "title": "多尺度时空场感知与系统建模技术谱系全景架构",
+      "name": "多尺度时空场感知与系统建模技术谱系全景架构",
+      "category": "研究路线",
+      "section": "problem_analysis",
+      "scene": "diagram",
+      "desc": "多尺度时空场感知与系统建模技术谱系全景架构：多阶段研究技术路线与端到端建模总览架构，清晰呈现问题拆解、特征建模与综合验证脉络。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1398）",
+      "description": "多尺度时空场感知与系统建模技术谱系全景架构（1160×1398 科研绘图矢量模板）",
+      "keywords": [
+        "多尺度时空场感知与系统建模技术谱系全景架构",
+        "科研绘图",
+        "研究路线",
+        "技术路线",
+        "总体框架",
+        "建模流程",
+        "roadmap",
+        "pipeline",
+        "overview",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s004.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Cancer Cell",
+      "width_px": 1160,
+      "height_px": 1398,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s005",
+      "title": "滤波与 FFT 频域重建流程图",
+      "name": "滤波与 FFT 频域重建流程图",
+      "category": "算法流程",
+      "section": "algorithm",
+      "scene": "diagram",
+      "desc": "滤波与 FFT 频域重建流程图：算法求解、特征映射与数值迭代计算流程图，突出步骤演进、算子变换与数据流向。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×986）",
+      "description": "滤波与 FFT 频域重建流程图（1160×986 科研绘图矢量模板）",
+      "keywords": [
+        "滤波与 FFT 频域重建流程图",
+        "科研绘图",
+        "算法流程",
+        "计算框架",
+        "数值求解",
+        "算法步骤",
+        "algorithm",
+        "workflow",
+        "FFT",
+        "滤波",
+        "频域重建",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s005.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1160,
+      "height_px": 986,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s006",
+      "title": "高维张量与几何图网络迭代优化求解架构图",
+      "name": "高维张量与几何图网络迭代优化求解架构图",
+      "category": "系统架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "高维张量与几何图网络迭代优化求解架构图：模块化系统与深度学习/数学模型架构图，清晰呈现输入编码、特征交互、核心模块与输出层级。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1420×688）",
+      "description": "高维张量与几何图网络迭代优化求解架构图（1420×688 科研绘图矢量模板）",
+      "keywords": [
+        "高维张量与几何图网络迭代优化求解架构图",
+        "科研绘图",
+        "系统架构",
+        "模型架构",
+        "网络结构",
+        "模块耦合",
+        "architecture",
+        "framework",
+        "图神经网络",
+        "GNN",
+        "拓扑",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s006.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nat Methods",
+      "width_px": 1420,
+      "height_px": 688,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s007",
+      "title": "中子散射探测器阵列三维光路示意",
+      "name": "中子散射探测器阵列三维光路示意",
+      "category": "模型机理",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "中子散射探测器阵列三维光路示意：物理场、几何结构与演化机制原理示意图，融合矢量立体剖面、能级/势能面与机理标注。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×882）",
+      "description": "中子散射探测器阵列三维光路示意（1160×882 科研绘图矢量模板）",
+      "keywords": [
+        "中子散射探测器阵列三维光路示意",
+        "科研绘图",
+        "模型机理",
+        "物理机理",
+        "原理示意",
+        "机制演化",
+        "mechanism",
+        "schematic",
+        "光路",
+        "三维装置",
+        "光学",
+        "三维重构",
+        "3D",
+        "空间场",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s007.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1160,
+      "height_px": 882,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s008",
+      "title": "多源时空事件流检测与特征提取流程图",
+      "name": "多源时空事件流检测与特征提取流程图",
+      "category": "算法流程",
+      "section": "algorithm",
+      "scene": "diagram",
+      "desc": "多源时空事件流检测与特征提取流程图：算法求解、特征映射与数值迭代计算流程图，突出步骤演进、算子变换与数据流向。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1160）",
+      "description": "多源时空事件流检测与特征提取流程图（1160×1160 科研绘图矢量模板）",
+      "keywords": [
+        "多源时空事件流检测与特征提取流程图",
+        "科研绘图",
+        "算法流程",
+        "计算框架",
+        "数值求解",
+        "算法步骤",
+        "algorithm",
+        "workflow",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s008.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Cell",
+      "width_px": 1160,
+      "height_px": 1160,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s009",
+      "title": "三维 U-Net 体素分割网络架构",
+      "name": "三维 U-Net 体素分割网络架构",
+      "category": "系统架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "三维 U-Net 体素分割网络架构：模块化系统与深度学习/数学模型架构图，清晰呈现输入编码、特征交互、核心模块与输出层级。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1232×540）",
+      "description": "三维 U-Net 体素分割网络架构（1232×540 科研绘图矢量模板）",
+      "keywords": [
+        "三维 U-Net 体素分割网络架构",
+        "科研绘图",
+        "系统架构",
+        "模型架构",
+        "网络结构",
+        "模块耦合",
+        "architecture",
+        "framework",
+        "三维重构",
+        "3D",
+        "空间场",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s009.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nat Biotechnol",
+      "width_px": 1232,
+      "height_px": 540,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s010",
+      "title": "原行星盘温度与光谱辐射结构截面图",
+      "name": "原行星盘温度与光谱辐射结构截面图",
+      "category": "模型机理",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "原行星盘温度与光谱辐射结构截面图：物理场、几何结构与演化机制原理示意图，融合矢量立体剖面、能级/势能面与机理标注。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1420×870）",
+      "description": "原行星盘温度与光谱辐射结构截面图（1420×870 科研绘图矢量模板）",
+      "keywords": [
+        "原行星盘温度与光谱辐射结构截面图",
+        "科研绘图",
+        "模型机理",
+        "物理机理",
+        "原理示意",
+        "机制演化",
+        "mechanism",
+        "schematic",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s010.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1420,
+      "height_px": 870,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s011",
+      "title": "多特征融合机器学习预测建模与验证评估总流程",
+      "name": "多特征融合机器学习预测建模与验证评估总流程",
+      "category": "评价验证",
+      "section": "validation",
+      "scene": "diagram",
+      "desc": "多特征融合机器学习预测建模与验证评估总流程：多指标基准对比、实验筛选与模型验证评估流程图，涵盖仿真验证、误差检验与综合评价。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1004）",
+      "description": "多特征融合机器学习预测建模与验证评估总流程（1160×1004 科研绘图矢量模板）",
+      "keywords": [
+        "多特征融合机器学习预测建模与验证评估总流程",
+        "科研绘图",
+        "评价验证",
+        "基准对比",
+        "验证评估",
+        "实验设计",
+        "validation",
+        "benchmark",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s011.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Sci Adv",
+      "width_px": 1160,
+      "height_px": 1004,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s012",
+      "title": "深度变分自编码器（VAE）多层级表征压缩与重构架构",
+      "name": "深度变分自编码器（VAE）多层级表征压缩与重构架构",
+      "category": "系统架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "深度变分自编码器（VAE）多层级表征压缩与重构架构：模块化系统与深度学习/数学模型架构图，清晰呈现输入编码、特征交互、核心模块与输出层级。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×980）",
+      "description": "深度变分自编码器（VAE）多层级表征压缩与重构架构（1160×980 科研绘图矢量模板）",
+      "keywords": [
+        "深度变分自编码器（VAE）多层级表征压缩与重构架构",
+        "科研绘图",
+        "系统架构",
+        "模型架构",
+        "网络结构",
+        "模块耦合",
+        "architecture",
+        "framework",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s012.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Patterns (N Y)",
+      "width_px": 1160,
+      "height_px": 980,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s013",
+      "title": "表面电极离子阱阵列与拉曼能级跃迁机理",
+      "name": "表面电极离子阱阵列与拉曼能级跃迁机理",
+      "category": "模型机理",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "表面电极离子阱阵列与拉曼能级跃迁机理：物理场、几何结构与演化机制原理示意图，融合矢量立体剖面、能级/势能面与机理标注。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×974）",
+      "description": "表面电极离子阱阵列与拉曼能级跃迁机理（1160×974 科研绘图矢量模板）",
+      "keywords": [
+        "表面电极离子阱阵列与拉曼能级跃迁机理",
+        "科研绘图",
+        "模型机理",
+        "物理机理",
+        "原理示意",
+        "机制演化",
+        "mechanism",
+        "schematic",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s013.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1160,
+      "height_px": 974,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s014",
+      "title": "多源空间网格与高维观测矩阵联合潜空间嵌入算法框架",
+      "name": "多源空间网格与高维观测矩阵联合潜空间嵌入算法框架",
+      "category": "算法流程",
+      "section": "algorithm",
+      "scene": "diagram",
+      "desc": "多源空间网格与高维观测矩阵联合潜空间嵌入算法框架：算法求解、特征映射与数值迭代计算流程图，突出步骤演进、算子变换与数据流向。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×626）",
+      "description": "多源空间网格与高维观测矩阵联合潜空间嵌入算法框架（1160×626 科研绘图矢量模板）",
+      "keywords": [
+        "多源空间网格与高维观测矩阵联合潜空间嵌入算法框架",
+        "科研绘图",
+        "算法流程",
+        "计算框架",
+        "数值求解",
+        "算法步骤",
+        "algorithm",
+        "workflow",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s014.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1160,
+      "height_px": 626,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s015",
+      "title": "高维序列语义压缩网络架构与多指标基准对比全景图",
+      "name": "高维序列语义压缩网络架构与多指标基准对比全景图",
+      "category": "评价验证",
+      "section": "validation",
+      "scene": "diagram",
+      "desc": "高维序列语义压缩网络架构与多指标基准对比全景图：多指标基准对比、实验筛选与模型验证评估流程图，涵盖仿真验证、误差检验与综合评价。（顶刊 1:1 科研绘图矢量复刻 · 画幅 992×1280）",
+      "description": "高维序列语义压缩网络架构与多指标基准对比全景图（992×1280 科研绘图矢量模板）",
+      "keywords": [
+        "高维序列语义压缩网络架构与多指标基准对比全景图",
+        "科研绘图",
+        "评价验证",
+        "基准对比",
+        "验证评估",
+        "实验设计",
+        "validation",
+        "benchmark",
+        "多指标评估",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s015.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nat Mach Intell",
+      "width_px": 992,
+      "height_px": 1280,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s016",
+      "title": "可编程多稳态势能地形与物理感知生成模型框架图",
+      "name": "可编程多稳态势能地形与物理感知生成模型框架图",
+      "category": "模型机理",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "可编程多稳态势能地形与物理感知生成模型框架图：物理场、几何结构与演化机制原理示意图，融合矢量立体剖面、能级/势能面与机理标注。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1426×540）",
+      "description": "可编程多稳态势能地形与物理感知生成模型框架图（1426×540 科研绘图矢量模板）",
+      "keywords": [
+        "可编程多稳态势能地形与物理感知生成模型框架图",
+        "科研绘图",
+        "模型机理",
+        "物理机理",
+        "原理示意",
+        "机制演化",
+        "mechanism",
+        "schematic",
+        "势能面",
+        "能量地形",
+        "多稳态",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s016.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Mol Cell",
+      "width_px": 1426,
+      "height_px": 540,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s017",
+      "title": "多帧时空信号提取与端到端周期频率估计神经网络技术路线",
+      "name": "多帧时空信号提取与端到端周期频率估计神经网络技术路线",
+      "category": "研究路线",
+      "section": "problem_analysis",
+      "scene": "diagram",
+      "desc": "多帧时空信号提取与端到端周期频率估计神经网络技术路线：多阶段研究技术路线与端到端建模总览架构，清晰呈现问题拆解、特征建模与综合验证脉络。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1420×808）",
+      "description": "多帧时空信号提取与端到端周期频率估计神经网络技术路线（1420×808 科研绘图矢量模板）",
+      "keywords": [
+        "多帧时空信号提取与端到端周期频率估计神经网络技术路线",
+        "科研绘图",
+        "研究路线",
+        "技术路线",
+        "总体框架",
+        "建模流程",
+        "roadmap",
+        "pipeline",
+        "overview",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s017.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1420,
+      "height_px": 808,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s018",
+      "title": "条件扩散生成与强化学习闭环优化架构",
+      "name": "条件扩散生成与强化学习闭环优化架构",
+      "category": "耦合决策",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "条件扩散生成与强化学习闭环优化架构：多模块协同耦合与闭环反馈优化决策框架图，展现状态感知、策略迭代与闭环控制关系。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1420×550）",
+      "description": "条件扩散生成与强化学习闭环优化架构（1420×550 科研绘图矢量模板）",
+      "keywords": [
+        "条件扩散生成与强化学习闭环优化架构",
+        "科研绘图",
+        "耦合决策",
+        "闭环优化",
+        "协同耦合",
+        "反馈控制",
+        "coupling",
+        "closed-loop",
+        "闭环",
+        "反馈",
+        "迭代优化",
+        "生成模型",
+        "扩散",
+        "强化学习",
+        "策略优化",
+        "控制",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s018.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nat Mach Intell",
+      "width_px": 1420,
+      "height_px": 550,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s019",
+      "title": "原位 XPS 与质谱联用反应腔体三维示意图",
+      "name": "原位 XPS 与质谱联用反应腔体三维示意图",
+      "category": "模型机理",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "原位 XPS 与质谱联用反应腔体三维示意图：物理场、几何结构与演化机制原理示意图，融合矢量立体剖面、能级/势能面与机理标注。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1330）",
+      "description": "原位 XPS 与质谱联用反应腔体三维示意图（1160×1330 科研绘图矢量模板）",
+      "keywords": [
+        "原位 XPS 与质谱联用反应腔体三维示意图",
+        "科研绘图",
+        "模型机理",
+        "物理机理",
+        "原理示意",
+        "机制演化",
+        "mechanism",
+        "schematic",
+        "三维重构",
+        "3D",
+        "空间场",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s019.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1160,
+      "height_px": 1330,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s020",
+      "title": "多层二维切片采样到三维空间场配准重构流程",
+      "name": "多层二维切片采样到三维空间场配准重构流程",
+      "category": "算法流程",
+      "section": "algorithm",
+      "scene": "diagram",
+      "desc": "多层二维切片采样到三维空间场配准重构流程：算法求解、特征映射与数值迭代计算流程图，突出步骤演进、算子变换与数据流向。（顶刊 1:1 科研绘图矢量复刻 · 画幅 920×1280）",
+      "description": "多层二维切片采样到三维空间场配准重构流程（920×1280 科研绘图矢量模板）",
+      "keywords": [
+        "多层二维切片采样到三维空间场配准重构流程",
+        "科研绘图",
+        "算法流程",
+        "计算框架",
+        "数值求解",
+        "算法步骤",
+        "algorithm",
+        "workflow",
+        "三维重构",
+        "3D",
+        "空间场",
+        "配准",
+        "重建",
+        "空间对齐",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s020.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Cell",
+      "width_px": 920,
+      "height_px": 1280,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s021",
+      "title": "多模态图结构与序列特征交叉注意力预测网络架构",
+      "name": "多模态图结构与序列特征交叉注意力预测网络架构",
+      "category": "系统架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "多模态图结构与序列特征交叉注意力预测网络架构：模块化系统与深度学习/数学模型架构图，清晰呈现输入编码、特征交互、核心模块与输出层级。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1014）",
+      "description": "多模态图结构与序列特征交叉注意力预测网络架构（1160×1014 科研绘图矢量模板）",
+      "keywords": [
+        "多模态图结构与序列特征交叉注意力预测网络架构",
+        "科研绘图",
+        "系统架构",
+        "模型架构",
+        "网络结构",
+        "模块耦合",
+        "architecture",
+        "framework",
+        "注意力",
+        "attention",
+        "编码解码",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s021.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nat Mach Intell",
+      "width_px": 1160,
+      "height_px": 1014,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s022",
+      "title": "环形镜与衍射光栅三维光路原理图",
+      "name": "环形镜与衍射光栅三维光路原理图",
+      "category": "模型机理",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "环形镜与衍射光栅三维光路原理图：物理场、几何结构与演化机制原理示意图，融合矢量立体剖面、能级/势能面与机理标注。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×944）",
+      "description": "环形镜与衍射光栅三维光路原理图（1160×944 科研绘图矢量模板）",
+      "keywords": [
+        "环形镜与衍射光栅三维光路原理图",
+        "科研绘图",
+        "模型机理",
+        "物理机理",
+        "原理示意",
+        "机制演化",
+        "mechanism",
+        "schematic",
+        "光路",
+        "三维装置",
+        "光学",
+        "三维重构",
+        "3D",
+        "空间场",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s022.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nat Photonics",
+      "width_px": 1160,
+      "height_px": 944,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s023",
+      "title": "多阶段大语言模型知识检索、决策推理与可信评估总流程",
+      "name": "多阶段大语言模型知识检索、决策推理与可信评估总流程",
+      "category": "评价验证",
+      "section": "validation",
+      "scene": "diagram",
+      "desc": "多阶段大语言模型知识检索、决策推理与可信评估总流程：多指标基准对比、实验筛选与模型验证评估流程图，涵盖仿真验证、误差检验与综合评价。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1420×568）",
+      "description": "多阶段大语言模型知识检索、决策推理与可信评估总流程（1420×568 科研绘图矢量模板）",
+      "keywords": [
+        "多阶段大语言模型知识检索、决策推理与可信评估总流程",
+        "科研绘图",
+        "评价验证",
+        "基准对比",
+        "验证评估",
+        "实验设计",
+        "validation",
+        "benchmark",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s023.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nat Cancer",
+      "width_px": 1420,
+      "height_px": 568,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s024",
+      "title": "算子学习隐空间交叉注意力编解码架构",
+      "name": "算子学习隐空间交叉注意力编解码架构",
+      "category": "系统架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "算子学习隐空间交叉注意力编解码架构：模块化系统与深度学习/数学模型架构图，清晰呈现输入编码、特征交互、核心模块与输出层级。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×548）",
+      "description": "算子学习隐空间交叉注意力编解码架构（1160×548 科研绘图矢量模板）",
+      "keywords": [
+        "算子学习隐空间交叉注意力编解码架构",
+        "科研绘图",
+        "系统架构",
+        "模型架构",
+        "网络结构",
+        "模块耦合",
+        "architecture",
+        "framework",
+        "注意力",
+        "attention",
+        "编码解码",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s024.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "NEURIPS",
+      "width_px": 1160,
+      "height_px": 548,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s025",
+      "title": "三维势能地形演化路径与状态相似度映射机理图",
+      "name": "三维势能地形演化路径与状态相似度映射机理图",
+      "category": "模型机理",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "三维势能地形演化路径与状态相似度映射机理图：物理场、几何结构与演化机制原理示意图，融合矢量立体剖面、能级/势能面与机理标注。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1320×566）",
+      "description": "三维势能地形演化路径与状态相似度映射机理图（1320×566 科研绘图矢量模板）",
+      "keywords": [
+        "三维势能地形演化路径与状态相似度映射机理图",
+        "科研绘图",
+        "模型机理",
+        "物理机理",
+        "原理示意",
+        "机制演化",
+        "mechanism",
+        "schematic",
+        "势能面",
+        "能量地形",
+        "多稳态",
+        "三维重构",
+        "3D",
+        "空间场",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s025.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nat Mach Intell",
+      "width_px": 1320,
+      "height_px": 566,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s026",
+      "title": "量子魔态蒸馏电路与原子排布流程",
+      "name": "量子魔态蒸馏电路与原子排布流程",
+      "category": "算法流程",
+      "section": "algorithm",
+      "scene": "diagram",
+      "desc": "量子魔态蒸馏电路与原子排布流程：算法求解、特征映射与数值迭代计算流程图，突出步骤演进、算子变换与数据流向。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1420×980）",
+      "description": "量子魔态蒸馏电路与原子排布流程（1420×980 科研绘图矢量模板）",
+      "keywords": [
+        "量子魔态蒸馏电路与原子排布流程",
+        "科研绘图",
+        "算法流程",
+        "计算框架",
+        "数值求解",
+        "算法步骤",
+        "algorithm",
+        "workflow",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s026.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1420,
+      "height_px": 980,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s027",
+      "title": "分层联想记忆与情景推理神经网络架构",
+      "name": "分层联想记忆与情景推理神经网络架构",
+      "category": "系统架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "分层联想记忆与情景推理神经网络架构：模块化系统与深度学习/数学模型架构图，清晰呈现输入编码、特征交互、核心模块与输出层级。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1420×910）",
+      "description": "分层联想记忆与情景推理神经网络架构（1420×910 科研绘图矢量模板）",
+      "keywords": [
+        "分层联想记忆与情景推理神经网络架构",
+        "科研绘图",
+        "系统架构",
+        "模型架构",
+        "网络结构",
+        "模块耦合",
+        "architecture",
+        "framework",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s027.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1420,
+      "height_px": 910,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s028",
+      "title": "气体扩散电极表面反应机理 3D 示意图",
+      "name": "气体扩散电极表面反应机理 3D 示意图",
+      "category": "模型机理",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "气体扩散电极表面反应机理 3D 示意图：物理场、几何结构与演化机制原理示意图，融合矢量立体剖面、能级/势能面与机理标注。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1070）",
+      "description": "气体扩散电极表面反应机理 3D 示意图（1160×1070 科研绘图矢量模板）",
+      "keywords": [
+        "气体扩散电极表面反应机理 3D 示意图",
+        "科研绘图",
+        "模型机理",
+        "物理机理",
+        "原理示意",
+        "机制演化",
+        "mechanism",
+        "schematic",
+        "生成模型",
+        "扩散",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s028.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1160,
+      "height_px": 1070,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s029",
+      "title": "强化学习时间折扣与价值函数更新流程图",
+      "name": "强化学习时间折扣与价值函数更新流程图",
+      "category": "算法流程",
+      "section": "algorithm",
+      "scene": "diagram",
+      "desc": "强化学习时间折扣与价值函数更新流程图：算法求解、特征映射与数值迭代计算流程图，突出步骤演进、算子变换与数据流向。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1420×644）",
+      "description": "强化学习时间折扣与价值函数更新流程图（1420×644 科研绘图矢量模板）",
+      "keywords": [
+        "强化学习时间折扣与价值函数更新流程图",
+        "科研绘图",
+        "算法流程",
+        "计算框架",
+        "数值求解",
+        "算法步骤",
+        "algorithm",
+        "workflow",
+        "强化学习",
+        "策略优化",
+        "控制",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s029.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1420,
+      "height_px": 644,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s030",
+      "title": "多模态配对特征演进与条件扩散生成全流程架构",
+      "name": "多模态配对特征演进与条件扩散生成全流程架构",
+      "category": "系统架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "多模态配对特征演进与条件扩散生成全流程架构：模块化系统与深度学习/数学模型架构图，清晰呈现输入编码、特征交互、核心模块与输出层级。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1922×540）",
+      "description": "多模态配对特征演进与条件扩散生成全流程架构（1922×540 科研绘图矢量模板）",
+      "keywords": [
+        "多模态配对特征演进与条件扩散生成全流程架构",
+        "科研绘图",
+        "系统架构",
+        "模型架构",
+        "网络结构",
+        "模块耦合",
+        "architecture",
+        "framework",
+        "生成模型",
+        "扩散",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s030.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1922,
+      "height_px": 540,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s031",
+      "title": "多维度系统演化与适应性调控渐变条带概念图",
+      "name": "多维度系统演化与适应性调控渐变条带概念图",
+      "category": "模型机理",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "多维度系统演化与适应性调控渐变条带概念图：物理场、几何结构与演化机制原理示意图，融合矢量立体剖面、能级/势能面与机理标注。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1420×816）",
+      "description": "多维度系统演化与适应性调控渐变条带概念图（1420×816 科研绘图矢量模板）",
+      "keywords": [
+        "多维度系统演化与适应性调控渐变条带概念图",
+        "科研绘图",
+        "模型机理",
+        "物理机理",
+        "原理示意",
+        "机制演化",
+        "mechanism",
+        "schematic",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s031.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Cell Host Microbe",
+      "width_px": 1420,
+      "height_px": 816,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s032",
+      "title": "闭环自动化参数寻优实验设计流程与多指标评估面板",
+      "name": "闭环自动化参数寻优实验设计流程与多指标评估面板",
+      "category": "评价验证",
+      "section": "validation",
+      "scene": "diagram",
+      "desc": "闭环自动化参数寻优实验设计流程与多指标评估面板：多指标基准对比、实验筛选与模型验证评估流程图，涵盖仿真验证、误差检验与综合评价。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1070）",
+      "description": "闭环自动化参数寻优实验设计流程与多指标评估面板（1160×1070 科研绘图矢量模板）",
+      "keywords": [
+        "闭环自动化参数寻优实验设计流程与多指标评估面板",
+        "科研绘图",
+        "评价验证",
+        "基准对比",
+        "验证评估",
+        "实验设计",
+        "validation",
+        "benchmark",
+        "闭环",
+        "反馈",
+        "迭代优化",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s032.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nat Biomed Eng",
+      "width_px": 1160,
+      "height_px": 1070,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s033",
+      "title": "端到端多模态时序信号转译深度神经网络架构",
+      "name": "端到端多模态时序信号转译深度神经网络架构",
+      "category": "系统架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "端到端多模态时序信号转译深度神经网络架构：模块化系统与深度学习/数学模型架构图，清晰呈现输入编码、特征交互、核心模块与输出层级。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1420×606）",
+      "description": "端到端多模态时序信号转译深度神经网络架构（1420×606 科研绘图矢量模板）",
+      "keywords": [
+        "端到端多模态时序信号转译深度神经网络架构",
+        "科研绘图",
+        "系统架构",
+        "模型架构",
+        "网络结构",
+        "模块耦合",
+        "architecture",
+        "framework",
+        "时序预测",
+        "时间序列",
+        "动态演化",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s033.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1420,
+      "height_px": 606,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s034",
+      "title": "晶格声子振动模态与共振散射矢量机理图",
+      "name": "晶格声子振动模态与共振散射矢量机理图",
+      "category": "模型机理",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "晶格声子振动模态与共振散射矢量机理图：物理场、几何结构与演化机制原理示意图，融合矢量立体剖面、能级/势能面与机理标注。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1420×830）",
+      "description": "晶格声子振动模态与共振散射矢量机理图（1420×830 科研绘图矢量模板）",
+      "keywords": [
+        "晶格声子振动模态与共振散射矢量机理图",
+        "科研绘图",
+        "模型机理",
+        "物理机理",
+        "原理示意",
+        "机制演化",
+        "mechanism",
+        "schematic",
+        "晶格",
+        "超材料",
+        "周期结构",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s034.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nat Phys",
+      "width_px": 1420,
+      "height_px": 830,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s035",
+      "title": "大模型专家检索、知识聚类与多目标寻优闭环总架构",
+      "name": "大模型专家检索、知识聚类与多目标寻优闭环总架构",
+      "category": "耦合决策",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "大模型专家检索、知识聚类与多目标寻优闭环总架构：多模块协同耦合与闭环反馈优化决策框架图，展现状态感知、策略迭代与闭环控制关系。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1128）",
+      "description": "大模型专家检索、知识聚类与多目标寻优闭环总架构（1160×1128 科研绘图矢量模板）",
+      "keywords": [
+        "大模型专家检索、知识聚类与多目标寻优闭环总架构",
+        "科研绘图",
+        "耦合决策",
+        "闭环优化",
+        "协同耦合",
+        "反馈控制",
+        "coupling",
+        "closed-loop",
+        "闭环",
+        "反馈",
+        "迭代优化",
+        "多目标",
+        "寻优",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s035.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1160,
+      "height_px": 1128,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s036",
+      "title": "多模态高维缺失矩阵潜变量插补模型架构",
+      "name": "多模态高维缺失矩阵潜变量插补模型架构",
+      "category": "系统架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "多模态高维缺失矩阵潜变量插补模型架构：模块化系统与深度学习/数学模型架构图，清晰呈现输入编码、特征交互、核心模块与输出层级。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1190）",
+      "description": "多模态高维缺失矩阵潜变量插补模型架构（1160×1190 科研绘图矢量模板）",
+      "keywords": [
+        "多模态高维缺失矩阵潜变量插补模型架构",
+        "科研绘图",
+        "系统架构",
+        "模型架构",
+        "网络结构",
+        "模块耦合",
+        "architecture",
+        "framework",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s036.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nat Comput Sci",
+      "width_px": 1160,
+      "height_px": 1190,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s037",
+      "title": "光学频率梳脉冲序列三维相干演化机理图",
+      "name": "光学频率梳脉冲序列三维相干演化机理图",
+      "category": "模型机理",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "光学频率梳脉冲序列三维相干演化机理图：物理场、几何结构与演化机制原理示意图，融合矢量立体剖面、能级/势能面与机理标注。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×772）",
+      "description": "光学频率梳脉冲序列三维相干演化机理图（1160×772 科研绘图矢量模板）",
+      "keywords": [
+        "光学频率梳脉冲序列三维相干演化机理图",
+        "科研绘图",
+        "模型机理",
+        "物理机理",
+        "原理示意",
+        "机制演化",
+        "mechanism",
+        "schematic",
+        "三维重构",
+        "3D",
+        "空间场",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s037.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nat Photonics",
+      "width_px": 1160,
+      "height_px": 772,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s038",
+      "title": "机器学习主动学习驱动的新材料多目标闭环设计流程",
+      "name": "机器学习主动学习驱动的新材料多目标闭环设计流程",
+      "category": "耦合决策",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "机器学习主动学习驱动的新材料多目标闭环设计流程：多模块协同耦合与闭环反馈优化决策框架图，展现状态感知、策略迭代与闭环控制关系。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1420×770）",
+      "description": "机器学习主动学习驱动的新材料多目标闭环设计流程（1420×770 科研绘图矢量模板）",
+      "keywords": [
+        "机器学习主动学习驱动的新材料多目标闭环设计流程",
+        "科研绘图",
+        "耦合决策",
+        "闭环优化",
+        "协同耦合",
+        "反馈控制",
+        "coupling",
+        "closed-loop",
+        "闭环",
+        "反馈",
+        "迭代优化",
+        "多目标",
+        "寻优",
+        "主动学习",
+        "高通量筛选",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s038.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1420,
+      "height_px": 770,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s039",
+      "title": "图卷积网络（GCN）与双通道交叉注意力预测架构",
+      "name": "图卷积网络（GCN）与双通道交叉注意力预测架构",
+      "category": "系统架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "图卷积网络（GCN）与双通道交叉注意力预测架构：模块化系统与深度学习/数学模型架构图，清晰呈现输入编码、特征交互、核心模块与输出层级。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1472）",
+      "description": "图卷积网络（GCN）与双通道交叉注意力预测架构（1160×1472 科研绘图矢量模板）",
+      "keywords": [
+        "图卷积网络（GCN）与双通道交叉注意力预测架构",
+        "科研绘图",
+        "系统架构",
+        "模型架构",
+        "网络结构",
+        "模块耦合",
+        "architecture",
+        "framework",
+        "注意力",
+        "attention",
+        "编码解码",
+        "图神经网络",
+        "GNN",
+        "拓扑",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s039.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Cell Syst",
+      "width_px": 1160,
+      "height_px": 1472,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s040",
+      "title": "算子矩阵分解与几何状态空间映射机理图",
+      "name": "算子矩阵分解与几何状态空间映射机理图",
+      "category": "模型机理",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "算子矩阵分解与几何状态空间映射机理图：物理场、几何结构与演化机制原理示意图，融合矢量立体剖面、能级/势能面与机理标注。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×932）",
+      "description": "算子矩阵分解与几何状态空间映射机理图（1160×932 科研绘图矢量模板）",
+      "keywords": [
+        "算子矩阵分解与几何状态空间映射机理图",
+        "科研绘图",
+        "模型机理",
+        "物理机理",
+        "原理示意",
+        "机制演化",
+        "mechanism",
+        "schematic",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s040.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1160,
+      "height_px": 932,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s041",
+      "title": "动力学模型重建与仿真验证流程",
+      "name": "动力学模型重建与仿真验证流程",
+      "category": "评价验证",
+      "section": "validation",
+      "scene": "diagram",
+      "desc": "动力学模型重建与仿真验证流程：多指标基准对比、实验筛选与模型验证评估流程图，涵盖仿真验证、误差检验与综合评价。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1352）",
+      "description": "动力学模型重建与仿真验证流程（1160×1352 科研绘图矢量模板）",
+      "keywords": [
+        "动力学模型重建与仿真验证流程",
+        "科研绘图",
+        "评价验证",
+        "基准对比",
+        "验证评估",
+        "实验设计",
+        "validation",
+        "benchmark",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s041.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Cell Syst",
+      "width_px": 1160,
+      "height_px": 1352,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s042",
+      "title": "光学谐振腔纠缠态精密测量网络架构图",
+      "name": "光学谐振腔纠缠态精密测量网络架构图",
+      "category": "模型机理",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "光学谐振腔纠缠态精密测量网络架构图：物理场、几何结构与演化机制原理示意图，融合矢量立体剖面、能级/势能面与机理标注。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1026）",
+      "description": "光学谐振腔纠缠态精密测量网络架构图（1160×1026 科研绘图矢量模板）",
+      "keywords": [
+        "光学谐振腔纠缠态精密测量网络架构图",
+        "科研绘图",
+        "模型机理",
+        "物理机理",
+        "原理示意",
+        "机制演化",
+        "mechanism",
+        "schematic",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s042.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1160,
+      "height_px": 1026,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s043",
+      "title": "三维体素场多角度投影反演重建机理立体示意图",
+      "name": "三维体素场多角度投影反演重建机理立体示意图",
+      "category": "模型机理",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "三维体素场多角度投影反演重建机理立体示意图：物理场、几何结构与演化机制原理示意图，融合矢量立体剖面、能级/势能面与机理标注。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1186）",
+      "description": "三维体素场多角度投影反演重建机理立体示意图（1160×1186 科研绘图矢量模板）",
+      "keywords": [
+        "三维体素场多角度投影反演重建机理立体示意图",
+        "科研绘图",
+        "模型机理",
+        "物理机理",
+        "原理示意",
+        "机制演化",
+        "mechanism",
+        "schematic",
+        "三维重构",
+        "3D",
+        "空间场",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s043.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1160,
+      "height_px": 1186,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s044",
+      "title": "高密空间网格目标分割与区域属性重建算法流程",
+      "name": "高密空间网格目标分割与区域属性重建算法流程",
+      "category": "算法流程",
+      "section": "algorithm",
+      "scene": "diagram",
+      "desc": "高密空间网格目标分割与区域属性重建算法流程：算法求解、特征映射与数值迭代计算流程图，突出步骤演进、算子变换与数据流向。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1120）",
+      "description": "高密空间网格目标分割与区域属性重建算法流程（1160×1120 科研绘图矢量模板）",
+      "keywords": [
+        "高密空间网格目标分割与区域属性重建算法流程",
+        "科研绘图",
+        "算法流程",
+        "计算框架",
+        "数值求解",
+        "算法步骤",
+        "algorithm",
+        "workflow",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s044.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1160,
+      "height_px": 1120,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s045",
+      "title": "CvT-LSTM 时序预测与读出架构",
+      "name": "CvT-LSTM 时序预测与读出架构",
+      "category": "系统架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "CvT-LSTM 时序预测与读出架构：模块化系统与深度学习/数学模型架构图，清晰呈现输入编码、特征交互、核心模块与输出层级。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×542）",
+      "description": "CvT-LSTM 时序预测与读出架构（1160×542 科研绘图矢量模板）",
+      "keywords": [
+        "CvT-LSTM 时序预测与读出架构",
+        "科研绘图",
+        "系统架构",
+        "模型架构",
+        "网络结构",
+        "模块耦合",
+        "architecture",
+        "framework",
+        "时序预测",
+        "时间序列",
+        "动态演化",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s045.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1160,
+      "height_px": 542,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s046",
+      "title": "螺旋波导非线性四波混频光路与能级耦合机理图",
+      "name": "螺旋波导非线性四波混频光路与能级耦合机理图",
+      "category": "模型机理",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "螺旋波导非线性四波混频光路与能级耦合机理图：物理场、几何结构与演化机制原理示意图，融合矢量立体剖面、能级/势能面与机理标注。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1190×604）",
+      "description": "螺旋波导非线性四波混频光路与能级耦合机理图（1190×604 科研绘图矢量模板）",
+      "keywords": [
+        "螺旋波导非线性四波混频光路与能级耦合机理图",
+        "科研绘图",
+        "模型机理",
+        "物理机理",
+        "原理示意",
+        "机制演化",
+        "mechanism",
+        "schematic",
+        "光路",
+        "三维装置",
+        "光学",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s046.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1190,
+      "height_px": 604,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s047",
+      "title": "多智能体标准化作业程序（SOP）协同开发流程",
+      "name": "多智能体标准化作业程序（SOP）协同开发流程",
+      "category": "耦合决策",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "多智能体标准化作业程序（SOP）协同开发流程：多模块协同耦合与闭环反馈优化决策框架图，展现状态感知、策略迭代与闭环控制关系。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1210×714）",
+      "description": "多智能体标准化作业程序（SOP）协同开发流程（1210×714 科研绘图矢量模板）",
+      "keywords": [
+        "多智能体标准化作业程序（SOP）协同开发流程",
+        "科研绘图",
+        "耦合决策",
+        "闭环优化",
+        "协同耦合",
+        "反馈控制",
+        "coupling",
+        "closed-loop",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s047.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "ICLR",
+      "width_px": 1210,
+      "height_px": 714,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s048",
+      "title": "高维特征指纹矩阵与分层贝叶斯后验推理架构",
+      "name": "高维特征指纹矩阵与分层贝叶斯后验推理架构",
+      "category": "算法流程",
+      "section": "algorithm",
+      "scene": "diagram",
+      "desc": "高维特征指纹矩阵与分层贝叶斯后验推理架构：算法求解、特征映射与数值迭代计算流程图，突出步骤演进、算子变换与数据流向。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1420×906）",
+      "description": "高维特征指纹矩阵与分层贝叶斯后验推理架构（1420×906 科研绘图矢量模板）",
+      "keywords": [
+        "高维特征指纹矩阵与分层贝叶斯后验推理架构",
+        "科研绘图",
+        "算法流程",
+        "计算框架",
+        "数值求解",
+        "算法步骤",
+        "algorithm",
+        "workflow",
+        "贝叶斯",
+        "后验推理",
+        "不确定性",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s048.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Cell",
+      "width_px": 1420,
+      "height_px": 906,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s049",
+      "title": "双模块协同耦合计算网络与交互热图总览",
+      "name": "双模块协同耦合计算网络与交互热图总览",
+      "category": "耦合决策",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "双模块协同耦合计算网络与交互热图总览：多模块协同耦合与闭环反馈优化决策框架图，展现状态感知、策略迭代与闭环控制关系。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1150）",
+      "description": "双模块协同耦合计算网络与交互热图总览（1160×1150 科研绘图矢量模板）",
+      "keywords": [
+        "双模块协同耦合计算网络与交互热图总览",
+        "科研绘图",
+        "耦合决策",
+        "闭环优化",
+        "协同耦合",
+        "反馈控制",
+        "coupling",
+        "closed-loop",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s049.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Cell",
+      "width_px": 1160,
+      "height_px": 1150,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s050",
+      "title": "图神经网络候选拓扑生成、多属性筛选与低维流形嵌入总流程",
+      "name": "图神经网络候选拓扑生成、多属性筛选与低维流形嵌入总流程",
+      "category": "研究路线",
+      "section": "problem_analysis",
+      "scene": "diagram",
+      "desc": "图神经网络候选拓扑生成、多属性筛选与低维流形嵌入总流程：多阶段研究技术路线与端到端建模总览架构，清晰呈现问题拆解、特征建模与综合验证脉络。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×890）",
+      "description": "图神经网络候选拓扑生成、多属性筛选与低维流形嵌入总流程（1160×890 科研绘图矢量模板）",
+      "keywords": [
+        "图神经网络候选拓扑生成、多属性筛选与低维流形嵌入总流程",
+        "科研绘图",
+        "研究路线",
+        "技术路线",
+        "总体框架",
+        "建模流程",
+        "roadmap",
+        "pipeline",
+        "overview",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s050.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Cell",
+      "width_px": 1160,
+      "height_px": 890,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s051",
+      "title": "认知启发世界模型与通用人工智能对比架构",
+      "name": "认知启发世界模型与通用人工智能对比架构",
+      "category": "评价验证",
+      "section": "validation",
+      "scene": "diagram",
+      "desc": "认知启发世界模型与通用人工智能对比架构：多指标基准对比、实验筛选与模型验证评估流程图，涵盖仿真验证、误差检验与综合评价。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1160）",
+      "description": "认知启发世界模型与通用人工智能对比架构（1160×1160 科研绘图矢量模板）",
+      "keywords": [
+        "认知启发世界模型与通用人工智能对比架构",
+        "科研绘图",
+        "评价验证",
+        "基准对比",
+        "验证评估",
+        "实验设计",
+        "validation",
+        "benchmark",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s051.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Patterns (N Y)",
+      "width_px": 1160,
+      "height_px": 1160,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s052",
+      "title": "储能系统多模态传感与在线故障诊断预警架构图",
+      "name": "储能系统多模态传感与在线故障诊断预警架构图",
+      "category": "耦合决策",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "储能系统多模态传感与在线故障诊断预警架构图：多模块协同耦合与闭环反馈优化决策框架图，展现状态感知、策略迭代与闭环控制关系。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1420×566）",
+      "description": "储能系统多模态传感与在线故障诊断预警架构图（1420×566 科研绘图矢量模板）",
+      "keywords": [
+        "储能系统多模态传感与在线故障诊断预警架构图",
+        "科研绘图",
+        "耦合决策",
+        "闭环优化",
+        "协同耦合",
+        "反馈控制",
+        "coupling",
+        "closed-loop",
+        "故障诊断",
+        "监测预警",
+        "传感",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s052.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1420,
+      "height_px": 566,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s053",
+      "title": "高维空间拓扑特征提取与图表示学习技术路线图",
+      "name": "高维空间拓扑特征提取与图表示学习技术路线图",
+      "category": "研究路线",
+      "section": "problem_analysis",
+      "scene": "diagram",
+      "desc": "高维空间拓扑特征提取与图表示学习技术路线图：多阶段研究技术路线与端到端建模总览架构，清晰呈现问题拆解、特征建模与综合验证脉络。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1562×540）",
+      "description": "高维空间拓扑特征提取与图表示学习技术路线图（1562×540 科研绘图矢量模板）",
+      "keywords": [
+        "高维空间拓扑特征提取与图表示学习技术路线图",
+        "科研绘图",
+        "研究路线",
+        "技术路线",
+        "总体框架",
+        "建模流程",
+        "roadmap",
+        "pipeline",
+        "overview",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s053.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Cell",
+      "width_px": 1562,
+      "height_px": 540,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s054",
+      "title": "动态时空流场估计与神经点云可微渲染网络架构",
+      "name": "动态时空流场估计与神经点云可微渲染网络架构",
+      "category": "系统架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "动态时空流场估计与神经点云可微渲染网络架构：模块化系统与深度学习/数学模型架构图，清晰呈现输入编码、特征交互、核心模块与输出层级。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1206×540）",
+      "description": "动态时空流场估计与神经点云可微渲染网络架构（1206×540 科研绘图矢量模板）",
+      "keywords": [
+        "动态时空流场估计与神经点云可微渲染网络架构",
+        "科研绘图",
+        "系统架构",
+        "模型架构",
+        "网络结构",
+        "模块耦合",
+        "architecture",
+        "framework",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s054.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "NEURIPS",
+      "width_px": 1206,
+      "height_px": 540,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s055",
+      "title": "可调谐太赫兹微腔耦合与三维场分布实验原理示意图",
+      "name": "可调谐太赫兹微腔耦合与三维场分布实验原理示意图",
+      "category": "模型机理",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "可调谐太赫兹微腔耦合与三维场分布实验原理示意图：物理场、几何结构与演化机制原理示意图，融合矢量立体剖面、能级/势能面与机理标注。（顶刊 1:1 科研绘图矢量复刻 · 画幅 986×1280）",
+      "description": "可调谐太赫兹微腔耦合与三维场分布实验原理示意图（986×1280 科研绘图矢量模板）",
+      "keywords": [
+        "可调谐太赫兹微腔耦合与三维场分布实验原理示意图",
+        "科研绘图",
+        "模型机理",
+        "物理机理",
+        "原理示意",
+        "机制演化",
+        "mechanism",
+        "schematic",
+        "三维重构",
+        "3D",
+        "空间场",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s055.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 986,
+      "height_px": 1280,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s056",
+      "title": "大语言模型鲁棒后缀对齐与四阶段安全优化框架",
+      "name": "大语言模型鲁棒后缀对齐与四阶段安全优化框架",
+      "category": "研究路线",
+      "section": "problem_analysis",
+      "scene": "diagram",
+      "desc": "大语言模型鲁棒后缀对齐与四阶段安全优化框架：多阶段研究技术路线与端到端建模总览架构，清晰呈现问题拆解、特征建模与综合验证脉络。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×678）",
+      "description": "大语言模型鲁棒后缀对齐与四阶段安全优化框架（1160×678 科研绘图矢量模板）",
+      "keywords": [
+        "大语言模型鲁棒后缀对齐与四阶段安全优化框架",
+        "科研绘图",
+        "研究路线",
+        "技术路线",
+        "总体框架",
+        "建模流程",
+        "roadmap",
+        "pipeline",
+        "overview",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s056.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "NEURIPS",
+      "width_px": 1160,
+      "height_px": 678,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s057",
+      "title": "SeqFormer 连续时序基础大模型架构与多下游任务图",
+      "name": "SeqFormer 连续时序基础大模型架构与多下游任务图",
+      "category": "系统架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "SeqFormer 连续时序基础大模型架构与多下游任务图：模块化系统与深度学习/数学模型架构图，清晰呈现输入编码、特征交互、核心模块与输出层级。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1084）",
+      "description": "SeqFormer 连续时序基础大模型架构与多下游任务图（1160×1084 科研绘图矢量模板）",
+      "keywords": [
+        "SeqFormer 连续时序基础大模型架构与多下游任务图",
+        "科研绘图",
+        "系统架构",
+        "模型架构",
+        "网络结构",
+        "模块耦合",
+        "architecture",
+        "framework",
+        "时序预测",
+        "时间序列",
+        "动态演化",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s057.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1160,
+      "height_px": 1084,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s058",
+      "title": "量子计算与经典计算求解范式对比框架图",
+      "name": "量子计算与经典计算求解范式对比框架图",
+      "category": "评价验证",
+      "section": "validation",
+      "scene": "diagram",
+      "desc": "量子计算与经典计算求解范式对比框架图：多指标基准对比、实验筛选与模型验证评估流程图，涵盖仿真验证、误差检验与综合评价。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×952）",
+      "description": "量子计算与经典计算求解范式对比框架图（1160×952 科研绘图矢量模板）",
+      "keywords": [
+        "量子计算与经典计算求解范式对比框架图",
+        "科研绘图",
+        "评价验证",
+        "基准对比",
+        "验证评估",
+        "实验设计",
+        "validation",
+        "benchmark",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s058.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1160,
+      "height_px": 952,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s059",
+      "title": "持续测试时域自适应多阶段协同训练总框架",
+      "name": "持续测试时域自适应多阶段协同训练总框架",
+      "category": "研究路线",
+      "section": "problem_analysis",
+      "scene": "diagram",
+      "desc": "持续测试时域自适应多阶段协同训练总框架：多阶段研究技术路线与端到端建模总览架构，清晰呈现问题拆解、特征建模与综合验证脉络。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1342×540）",
+      "description": "持续测试时域自适应多阶段协同训练总框架（1342×540 科研绘图矢量模板）",
+      "keywords": [
+        "持续测试时域自适应多阶段协同训练总框架",
+        "科研绘图",
+        "研究路线",
+        "技术路线",
+        "总体框架",
+        "建模流程",
+        "roadmap",
+        "pipeline",
+        "overview",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s059.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "ICLR",
+      "width_px": 1342,
+      "height_px": 540,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s060",
+      "title": "RISC-V 与机器学习加速器片上系统架构图",
+      "name": "RISC-V 与机器学习加速器片上系统架构图",
+      "category": "系统架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "RISC-V 与机器学习加速器片上系统架构图：模块化系统与深度学习/数学模型架构图，清晰呈现输入编码、特征交互、核心模块与输出层级。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1410×738）",
+      "description": "RISC-V 与机器学习加速器片上系统架构图（1410×738 科研绘图矢量模板）",
+      "keywords": [
+        "RISC-V 与机器学习加速器片上系统架构图",
+        "科研绘图",
+        "系统架构",
+        "模型架构",
+        "网络结构",
+        "模块耦合",
+        "architecture",
+        "framework",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s060.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1410,
+      "height_px": 738,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s061",
+      "title": "多区域系统均质化与分化演化环形概念机理图",
+      "name": "多区域系统均质化与分化演化环形概念机理图",
+      "category": "模型机理",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "多区域系统均质化与分化演化环形概念机理图：物理场、几何结构与演化机制原理示意图，融合矢量立体剖面、能级/势能面与机理标注。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×542）",
+      "description": "多区域系统均质化与分化演化环形概念机理图（1160×542 科研绘图矢量模板）",
+      "keywords": [
+        "多区域系统均质化与分化演化环形概念机理图",
+        "科研绘图",
+        "模型机理",
+        "物理机理",
+        "原理示意",
+        "机制演化",
+        "mechanism",
+        "schematic",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s061.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Sci Adv",
+      "width_px": 1160,
+      "height_px": 542,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s062",
+      "title": "强化学习与Mamba多目标结构优化闭环架构",
+      "name": "强化学习与Mamba多目标结构优化闭环架构",
+      "category": "耦合决策",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "强化学习与Mamba多目标结构优化闭环架构：多模块协同耦合与闭环反馈优化决策框架图，展现状态感知、策略迭代与闭环控制关系。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1420×1046）",
+      "description": "强化学习与Mamba多目标结构优化闭环架构（1420×1046 科研绘图矢量模板）",
+      "keywords": [
+        "强化学习与Mamba多目标结构优化闭环架构",
+        "科研绘图",
+        "耦合决策",
+        "闭环优化",
+        "协同耦合",
+        "反馈控制",
+        "coupling",
+        "closed-loop",
+        "闭环",
+        "反馈",
+        "迭代优化",
+        "多目标",
+        "寻优",
+        "强化学习",
+        "策略优化",
+        "控制",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s062.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nat Mach Intell",
+      "width_px": 1420,
+      "height_px": 1046,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s063",
+      "title": "结构化程序图注意力编码与序列解码网络架构",
+      "name": "结构化程序图注意力编码与序列解码网络架构",
+      "category": "系统架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "结构化程序图注意力编码与序列解码网络架构：模块化系统与深度学习/数学模型架构图，清晰呈现输入编码、特征交互、核心模块与输出层级。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1170×666）",
+      "description": "结构化程序图注意力编码与序列解码网络架构（1170×666 科研绘图矢量模板）",
+      "keywords": [
+        "结构化程序图注意力编码与序列解码网络架构",
+        "科研绘图",
+        "系统架构",
+        "模型架构",
+        "网络结构",
+        "模块耦合",
+        "architecture",
+        "framework",
+        "注意力",
+        "attention",
+        "编码解码",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s063.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "NEURIPS",
+      "width_px": 1170,
+      "height_px": 666,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s064",
+      "title": "球面流形去偏置重建与超分辨率增强机理图",
+      "name": "球面流形去偏置重建与超分辨率增强机理图",
+      "category": "模型机理",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "球面流形去偏置重建与超分辨率增强机理图：物理场、几何结构与演化机制原理示意图，融合矢量立体剖面、能级/势能面与机理标注。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1480×540）",
+      "description": "球面流形去偏置重建与超分辨率增强机理图（1480×540 科研绘图矢量模板）",
+      "keywords": [
+        "球面流形去偏置重建与超分辨率增强机理图",
+        "科研绘图",
+        "模型机理",
+        "物理机理",
+        "原理示意",
+        "机制演化",
+        "mechanism",
+        "schematic",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s064.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nat Mach Intell",
+      "width_px": 1480,
+      "height_px": 540,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s065",
+      "title": "五种时序信号智能识别计算架构与软硬件协同框图对比",
+      "name": "五种时序信号智能识别计算架构与软硬件协同框图对比",
+      "category": "评价验证",
+      "section": "validation",
+      "scene": "diagram",
+      "desc": "五种时序信号智能识别计算架构与软硬件协同框图对比：多指标基准对比、实验筛选与模型验证评估流程图，涵盖仿真验证、误差检验与综合评价。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1318）",
+      "description": "五种时序信号智能识别计算架构与软硬件协同框图对比（1160×1318 科研绘图矢量模板）",
+      "keywords": [
+        "五种时序信号智能识别计算架构与软硬件协同框图对比",
+        "科研绘图",
+        "评价验证",
+        "基准对比",
+        "验证评估",
+        "实验设计",
+        "validation",
+        "benchmark",
+        "时序预测",
+        "时间序列",
+        "动态演化",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s065.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1160,
+      "height_px": 1318,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s066",
+      "title": "多视角视觉变换器三维体素构建与体渲染端到端架构图",
+      "name": "多视角视觉变换器三维体素构建与体渲染端到端架构图",
+      "category": "系统架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "多视角视觉变换器三维体素构建与体渲染端到端架构图：模块化系统与深度学习/数学模型架构图，清晰呈现输入编码、特征交互、核心模块与输出层级。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1420×600）",
+      "description": "多视角视觉变换器三维体素构建与体渲染端到端架构图（1420×600 科研绘图矢量模板）",
+      "keywords": [
+        "多视角视觉变换器三维体素构建与体渲染端到端架构图",
+        "科研绘图",
+        "系统架构",
+        "模型架构",
+        "网络结构",
+        "模块耦合",
+        "architecture",
+        "framework",
+        "三维重构",
+        "3D",
+        "空间场",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s066.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "ICLR",
+      "width_px": 1420,
+      "height_px": 600,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s067",
+      "title": "拓扑离散晶格算符演化、耦合拓扑回路与参数相图综合机理图",
+      "name": "拓扑离散晶格算符演化、耦合拓扑回路与参数相图综合机理图",
+      "category": "模型机理",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "拓扑离散晶格算符演化、耦合拓扑回路与参数相图综合机理图：物理场、几何结构与演化机制原理示意图，融合矢量立体剖面、能级/势能面与机理标注。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1254）",
+      "description": "拓扑离散晶格算符演化、耦合拓扑回路与参数相图综合机理图（1160×1254 科研绘图矢量模板）",
+      "keywords": [
+        "拓扑离散晶格算符演化、耦合拓扑回路与参数相图综合机理图",
+        "科研绘图",
+        "模型机理",
+        "物理机理",
+        "原理示意",
+        "机制演化",
+        "mechanism",
+        "schematic",
+        "晶格",
+        "超材料",
+        "周期结构",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s067.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1160,
+      "height_px": 1254,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s068",
+      "title": "人机协同装备迭代设计、闭环仿真优化与性能评估技术路线图",
+      "name": "人机协同装备迭代设计、闭环仿真优化与性能评估技术路线图",
+      "category": "研究路线",
+      "section": "problem_analysis",
+      "scene": "diagram",
+      "desc": "人机协同装备迭代设计、闭环仿真优化与性能评估技术路线图：多阶段研究技术路线与端到端建模总览架构，清晰呈现问题拆解、特征建模与综合验证脉络。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1454）",
+      "description": "人机协同装备迭代设计、闭环仿真优化与性能评估技术路线图（1160×1454 科研绘图矢量模板）",
+      "keywords": [
+        "人机协同装备迭代设计、闭环仿真优化与性能评估技术路线图",
+        "科研绘图",
+        "研究路线",
+        "技术路线",
+        "总体框架",
+        "建模流程",
+        "roadmap",
+        "pipeline",
+        "overview",
+        "闭环",
+        "反馈",
+        "迭代优化",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s068.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nat Mach Intell",
+      "width_px": 1160,
+      "height_px": 1454,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s069",
+      "title": "多模态专业决策多工具智能体协同调度系统架构图",
+      "name": "多模态专业决策多工具智能体协同调度系统架构图",
+      "category": "耦合决策",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "多模态专业决策多工具智能体协同调度系统架构图：多模块协同耦合与闭环反馈优化决策框架图，展现状态感知、策略迭代与闭环控制关系。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1420×634）",
+      "description": "多模态专业决策多工具智能体协同调度系统架构图（1420×634 科研绘图矢量模板）",
+      "keywords": [
+        "多模态专业决策多工具智能体协同调度系统架构图",
+        "科研绘图",
+        "耦合决策",
+        "闭环优化",
+        "协同耦合",
+        "反馈控制",
+        "coupling",
+        "closed-loop",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s069.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nat Cancer",
+      "width_px": 1420,
+      "height_px": 634,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s070",
+      "title": "手性折纸超材料三维周期晶格阵列与形变拓扑机理图",
+      "name": "手性折纸超材料三维周期晶格阵列与形变拓扑机理图",
+      "category": "模型机理",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "手性折纸超材料三维周期晶格阵列与形变拓扑机理图：物理场、几何结构与演化机制原理示意图，融合矢量立体剖面、能级/势能面与机理标注。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1420×1018）",
+      "description": "手性折纸超材料三维周期晶格阵列与形变拓扑机理图（1420×1018 科研绘图矢量模板）",
+      "keywords": [
+        "手性折纸超材料三维周期晶格阵列与形变拓扑机理图",
+        "科研绘图",
+        "模型机理",
+        "物理机理",
+        "原理示意",
+        "机制演化",
+        "mechanism",
+        "schematic",
+        "晶格",
+        "超材料",
+        "周期结构",
+        "三维重构",
+        "3D",
+        "空间场",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s070.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1420,
+      "height_px": 1018,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s071",
+      "title": "数据驱动主动学习高通量候选筛选与多目标迭代优化技术路线图",
+      "name": "数据驱动主动学习高通量候选筛选与多目标迭代优化技术路线图",
+      "category": "研究路线",
+      "section": "problem_analysis",
+      "scene": "diagram",
+      "desc": "数据驱动主动学习高通量候选筛选与多目标迭代优化技术路线图：多阶段研究技术路线与端到端建模总览架构，清晰呈现问题拆解、特征建模与综合验证脉络。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×654）",
+      "description": "数据驱动主动学习高通量候选筛选与多目标迭代优化技术路线图（1160×654 科研绘图矢量模板）",
+      "keywords": [
+        "数据驱动主动学习高通量候选筛选与多目标迭代优化技术路线图",
+        "科研绘图",
+        "研究路线",
+        "技术路线",
+        "总体框架",
+        "建模流程",
+        "roadmap",
+        "pipeline",
+        "overview",
+        "多目标",
+        "寻优",
+        "主动学习",
+        "高通量筛选",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s071.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Sci Adv",
+      "width_px": 1160,
+      "height_px": 654,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s072",
+      "title": "几何等变条件流匹配生成式神经网络框架",
+      "name": "几何等变条件流匹配生成式神经网络框架",
+      "category": "系统架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "几何等变条件流匹配生成式神经网络框架：模块化系统与深度学习/数学模型架构图，清晰呈现输入编码、特征交互、核心模块与输出层级。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1420×570）",
+      "description": "几何等变条件流匹配生成式神经网络框架（1420×570 科研绘图矢量模板）",
+      "keywords": [
+        "几何等变条件流匹配生成式神经网络框架",
+        "科研绘图",
+        "系统架构",
+        "模型架构",
+        "网络结构",
+        "模块耦合",
+        "architecture",
+        "framework",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s072.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nat Comput Sci",
+      "width_px": 1420,
+      "height_px": 570,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s073",
+      "title": "超宽幅三阶段多模态数据采集、特征计算与建模评估全流程架构图",
+      "name": "超宽幅三阶段多模态数据采集、特征计算与建模评估全流程架构图",
+      "category": "研究路线",
+      "section": "problem_analysis",
+      "scene": "diagram",
+      "desc": "超宽幅三阶段多模态数据采集、特征计算与建模评估全流程架构图：多阶段研究技术路线与端到端建模总览架构，清晰呈现问题拆解、特征建模与综合验证脉络。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1766×540）",
+      "description": "超宽幅三阶段多模态数据采集、特征计算与建模评估全流程架构图（1766×540 科研绘图矢量模板）",
+      "keywords": [
+        "超宽幅三阶段多模态数据采集、特征计算与建模评估全流程架构图",
+        "科研绘图",
+        "研究路线",
+        "技术路线",
+        "总体框架",
+        "建模流程",
+        "roadmap",
+        "pipeline",
+        "overview",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s073.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Cell",
+      "width_px": 1766,
+      "height_px": 540,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s074",
+      "title": "高维时序状态与空间流形双向对齐映射计算框架图",
+      "name": "高维时序状态与空间流形双向对齐映射计算框架图",
+      "category": "算法流程",
+      "section": "algorithm",
+      "scene": "diagram",
+      "desc": "高维时序状态与空间流形双向对齐映射计算框架图：算法求解、特征映射与数值迭代计算流程图，突出步骤演进、算子变换与数据流向。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1160）",
+      "description": "高维时序状态与空间流形双向对齐映射计算框架图（1160×1160 科研绘图矢量模板）",
+      "keywords": [
+        "高维时序状态与空间流形双向对齐映射计算框架图",
+        "科研绘图",
+        "算法流程",
+        "计算框架",
+        "数值求解",
+        "算法步骤",
+        "algorithm",
+        "workflow",
+        "时序预测",
+        "时间序列",
+        "动态演化",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s074.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Dev Cell",
+      "width_px": 1160,
+      "height_px": 1160,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s075",
+      "title": "多模态特征融合与多任务时序风险预测神经网络架构图",
+      "name": "多模态特征融合与多任务时序风险预测神经网络架构图",
+      "category": "系统架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "多模态特征融合与多任务时序风险预测神经网络架构图：模块化系统与深度学习/数学模型架构图，清晰呈现输入编码、特征交互、核心模块与输出层级。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1420×928）",
+      "description": "多模态特征融合与多任务时序风险预测神经网络架构图（1420×928 科研绘图矢量模板）",
+      "keywords": [
+        "多模态特征融合与多任务时序风险预测神经网络架构图",
+        "科研绘图",
+        "系统架构",
+        "模型架构",
+        "网络结构",
+        "模块耦合",
+        "architecture",
+        "framework",
+        "时序预测",
+        "时间序列",
+        "动态演化",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s075.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nat Genet",
+      "width_px": 1420,
+      "height_px": 928,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s076",
+      "title": "强化学习样本复杂度类层次嵌套包含与理论边界关系图",
+      "name": "强化学习样本复杂度类层次嵌套包含与理论边界关系图",
+      "category": "评价验证",
+      "section": "validation",
+      "scene": "diagram",
+      "desc": "强化学习样本复杂度类层次嵌套包含与理论边界关系图：多指标基准对比、实验筛选与模型验证评估流程图，涵盖仿真验证、误差检验与综合评价。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×598）",
+      "description": "强化学习样本复杂度类层次嵌套包含与理论边界关系图（1160×598 科研绘图矢量模板）",
+      "keywords": [
+        "强化学习样本复杂度类层次嵌套包含与理论边界关系图",
+        "科研绘图",
+        "评价验证",
+        "基准对比",
+        "验证评估",
+        "实验设计",
+        "validation",
+        "benchmark",
+        "强化学习",
+        "策略优化",
+        "控制",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s076.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "ICLR",
+      "width_px": 1160,
+      "height_px": 598,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s077",
+      "title": "多因子扰动实验筛选计算框架与火山散点/效应热图综合分析面板",
+      "name": "多因子扰动实验筛选计算框架与火山散点/效应热图综合分析面板",
+      "category": "评价验证",
+      "section": "validation",
+      "scene": "diagram",
+      "desc": "多因子扰动实验筛选计算框架与火山散点/效应热图综合分析面板：多指标基准对比、实验筛选与模型验证评估流程图，涵盖仿真验证、误差检验与综合评价。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1428）",
+      "description": "多因子扰动实验筛选计算框架与火山散点/效应热图综合分析面板（1160×1428 科研绘图矢量模板）",
+      "keywords": [
+        "多因子扰动实验筛选计算框架与火山散点/效应热图综合分析面板",
+        "科研绘图",
+        "评价验证",
+        "基准对比",
+        "验证评估",
+        "实验设计",
+        "validation",
+        "benchmark",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s077.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Cell",
+      "width_px": 1160,
+      "height_px": 1428,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s078",
+      "title": "三维时空自注意力与互注意力架构图",
+      "name": "三维时空自注意力与互注意力架构图",
+      "category": "系统架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "三维时空自注意力与互注意力架构图：模块化系统与深度学习/数学模型架构图，清晰呈现输入编码、特征交互、核心模块与输出层级。（顶刊 1:1 科研绘图矢量复刻 · 画幅 994×1280）",
+      "description": "三维时空自注意力与互注意力架构图（994×1280 科研绘图矢量模板）",
+      "keywords": [
+        "三维时空自注意力与互注意力架构图",
+        "科研绘图",
+        "系统架构",
+        "模型架构",
+        "网络结构",
+        "模块耦合",
+        "architecture",
+        "framework",
+        "注意力",
+        "attention",
+        "编码解码",
+        "三维重构",
+        "3D",
+        "空间场",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s078.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Structure",
+      "width_px": 994,
+      "height_px": 1280,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s079",
+      "title": "多智能体协同决策流水线与基准性能对比",
+      "name": "多智能体协同决策流水线与基准性能对比",
+      "category": "耦合决策",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "多智能体协同决策流水线与基准性能对比：多模块协同耦合与闭环反馈优化决策框架图，展现状态感知、策略迭代与闭环控制关系。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1420×956）",
+      "description": "多智能体协同决策流水线与基准性能对比（1420×956 科研绘图矢量模板）",
+      "keywords": [
+        "多智能体协同决策流水线与基准性能对比",
+        "科研绘图",
+        "耦合决策",
+        "闭环优化",
+        "协同耦合",
+        "反馈控制",
+        "coupling",
+        "closed-loop",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s079.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nat Comput Sci",
+      "width_px": 1420,
+      "height_px": 956,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s080",
+      "title": "大模型驱动候选方案高通量筛选流程",
+      "name": "大模型驱动候选方案高通量筛选流程",
+      "category": "研究路线",
+      "section": "problem_analysis",
+      "scene": "diagram",
+      "desc": "大模型驱动候选方案高通量筛选流程：多阶段研究技术路线与端到端建模总览架构，清晰呈现问题拆解、特征建模与综合验证脉络。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1946×540）",
+      "description": "大模型驱动候选方案高通量筛选流程（1946×540 科研绘图矢量模板）",
+      "keywords": [
+        "大模型驱动候选方案高通量筛选流程",
+        "科研绘图",
+        "研究路线",
+        "技术路线",
+        "总体框架",
+        "建模流程",
+        "roadmap",
+        "pipeline",
+        "overview",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s080.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Cell",
+      "width_px": 1946,
+      "height_px": 540,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s081",
+      "title": "全光非线性衍射神经网络与强化学习自适应控制闭环代理架构图",
+      "name": "全光非线性衍射神经网络与强化学习自适应控制闭环代理架构图",
+      "category": "耦合决策",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "全光非线性衍射神经网络与强化学习自适应控制闭环代理架构图：多模块协同耦合与闭环反馈优化决策框架图，展现状态感知、策略迭代与闭环控制关系。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1544×540）",
+      "description": "全光非线性衍射神经网络与强化学习自适应控制闭环代理架构图（1544×540 科研绘图矢量模板）",
+      "keywords": [
+        "全光非线性衍射神经网络与强化学习自适应控制闭环代理架构图",
+        "科研绘图",
+        "耦合决策",
+        "闭环优化",
+        "协同耦合",
+        "反馈控制",
+        "coupling",
+        "closed-loop",
+        "闭环",
+        "反馈",
+        "迭代优化",
+        "强化学习",
+        "策略优化",
+        "控制",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s081.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "CVPR",
+      "width_px": 1544,
+      "height_px": 540,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s082",
+      "title": "六边形多维技术生态协同网络与演进趋势全景架构图",
+      "name": "六边形多维技术生态协同网络与演进趋势全景架构图",
+      "category": "研究路线",
+      "section": "problem_analysis",
+      "scene": "diagram",
+      "desc": "六边形多维技术生态协同网络与演进趋势全景架构图：多阶段研究技术路线与端到端建模总览架构，清晰呈现问题拆解、特征建模与综合验证脉络。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1420×694）",
+      "description": "六边形多维技术生态协同网络与演进趋势全景架构图（1420×694 科研绘图矢量模板）",
+      "keywords": [
+        "六边形多维技术生态协同网络与演进趋势全景架构图",
+        "科研绘图",
+        "研究路线",
+        "技术路线",
+        "总体框架",
+        "建模流程",
+        "roadmap",
+        "pipeline",
+        "overview",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s082.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Cell Stem Cell",
+      "width_px": 1420,
+      "height_px": 694,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s083",
+      "title": "智能体隔离容器沙盒环境构建与多步交互轨迹采样流水线架构图",
+      "name": "智能体隔离容器沙盒环境构建与多步交互轨迹采样流水线架构图",
+      "category": "耦合决策",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "智能体隔离容器沙盒环境构建与多步交互轨迹采样流水线架构图：多模块协同耦合与闭环反馈优化决策框架图，展现状态感知、策略迭代与闭环控制关系。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×550）",
+      "description": "智能体隔离容器沙盒环境构建与多步交互轨迹采样流水线架构图（1160×550 科研绘图矢量模板）",
+      "keywords": [
+        "智能体隔离容器沙盒环境构建与多步交互轨迹采样流水线架构图",
+        "科研绘图",
+        "耦合决策",
+        "闭环优化",
+        "协同耦合",
+        "反馈控制",
+        "coupling",
+        "closed-loop",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s083.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "ICML",
+      "width_px": 1160,
+      "height_px": 550,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s084",
+      "title": "三维断层成像重建与对齐神经网络架构",
+      "name": "三维断层成像重建与对齐神经网络架构",
+      "category": "系统架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "三维断层成像重建与对齐神经网络架构：模块化系统与深度学习/数学模型架构图，清晰呈现输入编码、特征交互、核心模块与输出层级。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1020）",
+      "description": "三维断层成像重建与对齐神经网络架构（1160×1020 科研绘图矢量模板）",
+      "keywords": [
+        "三维断层成像重建与对齐神经网络架构",
+        "科研绘图",
+        "系统架构",
+        "模型架构",
+        "网络结构",
+        "模块耦合",
+        "architecture",
+        "framework",
+        "三维重构",
+        "3D",
+        "空间场",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s084.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Patterns (N Y)",
+      "width_px": 1160,
+      "height_px": 1020,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s085",
+      "title": "神经到达时间场路径规划与双向速度场架构",
+      "name": "神经到达时间场路径规划与双向速度场架构",
+      "category": "耦合决策",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "神经到达时间场路径规划与双向速度场架构：多模块协同耦合与闭环反馈优化决策框架图，展现状态感知、策略迭代与闭环控制关系。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×704）",
+      "description": "神经到达时间场路径规划与双向速度场架构（1160×704 科研绘图矢量模板）",
+      "keywords": [
+        "神经到达时间场路径规划与双向速度场架构",
+        "科研绘图",
+        "耦合决策",
+        "闭环优化",
+        "协同耦合",
+        "反馈控制",
+        "coupling",
+        "closed-loop",
+        "路径规划",
+        "速度场",
+        "轨迹",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s085.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "ICLR",
+      "width_px": 1160,
+      "height_px": 704,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s086",
+      "title": "多源数据挖掘、特征工程与主动学习闭环迭代优化技术路线图",
+      "name": "多源数据挖掘、特征工程与主动学习闭环迭代优化技术路线图",
+      "category": "研究路线",
+      "section": "problem_analysis",
+      "scene": "diagram",
+      "desc": "多源数据挖掘、特征工程与主动学习闭环迭代优化技术路线图：多阶段研究技术路线与端到端建模总览架构，清晰呈现问题拆解、特征建模与综合验证脉络。（顶刊 1:1 科研绘图矢量复刻 · 画幅 748×1030）",
+      "description": "多源数据挖掘、特征工程与主动学习闭环迭代优化技术路线图（748×1030 科研绘图矢量模板）",
+      "keywords": [
+        "多源数据挖掘、特征工程与主动学习闭环迭代优化技术路线图",
+        "科研绘图",
+        "研究路线",
+        "技术路线",
+        "总体框架",
+        "建模流程",
+        "roadmap",
+        "pipeline",
+        "overview",
+        "闭环",
+        "反馈",
+        "迭代优化",
+        "主动学习",
+        "高通量筛选",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s086.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Sci Adv",
+      "width_px": 748,
+      "height_px": 1030,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s087",
+      "title": "双模态条件扩散生成模型架构图",
+      "name": "双模态条件扩散生成模型架构图",
+      "category": "系统架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "双模态条件扩散生成模型架构图：模块化系统与深度学习/数学模型架构图，清晰呈现输入编码、特征交互、核心模块与输出层级。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1438×540）",
+      "description": "双模态条件扩散生成模型架构图（1438×540 科研绘图矢量模板）",
+      "keywords": [
+        "双模态条件扩散生成模型架构图",
+        "科研绘图",
+        "系统架构",
+        "模型架构",
+        "网络结构",
+        "模块耦合",
+        "architecture",
+        "framework",
+        "生成模型",
+        "扩散",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s087.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nat Biotechnol",
+      "width_px": 1438,
+      "height_px": 540,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s088",
+      "title": "数据驱动势函数模型多层级同心圆环分类体系",
+      "name": "数据驱动势函数模型多层级同心圆环分类体系",
+      "category": "研究路线",
+      "section": "problem_analysis",
+      "scene": "diagram",
+      "desc": "数据驱动势函数模型多层级同心圆环分类体系：多阶段研究技术路线与端到端建模总览架构，清晰呈现问题拆解、特征建模与综合验证脉络。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1160）",
+      "description": "数据驱动势函数模型多层级同心圆环分类体系（1160×1160 科研绘图矢量模板）",
+      "keywords": [
+        "数据驱动势函数模型多层级同心圆环分类体系",
+        "科研绘图",
+        "研究路线",
+        "技术路线",
+        "总体框架",
+        "建模流程",
+        "roadmap",
+        "pipeline",
+        "overview",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s088.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "iScience",
+      "width_px": 1160,
+      "height_px": 1160,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s089",
+      "title": "多源异构跨域特征整合映射流程与流形降维对齐分析架构图",
+      "name": "多源异构跨域特征整合映射流程与流形降维对齐分析架构图",
+      "category": "算法流程",
+      "section": "algorithm",
+      "scene": "diagram",
+      "desc": "多源异构跨域特征整合映射流程与流形降维对齐分析架构图：算法求解、特征映射与数值迭代计算流程图，突出步骤演进、算子变换与数据流向。（顶刊 1:1 科研绘图矢量复刻 · 画幅 952×1280）",
+      "description": "多源异构跨域特征整合映射流程与流形降维对齐分析架构图（952×1280 科研绘图矢量模板）",
+      "keywords": [
+        "多源异构跨域特征整合映射流程与流形降维对齐分析架构图",
+        "科研绘图",
+        "算法流程",
+        "计算框架",
+        "数值求解",
+        "算法步骤",
+        "algorithm",
+        "workflow",
+        "流形降维",
+        "特征嵌入",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s089.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nat Ecol Evol",
+      "width_px": 952,
+      "height_px": 1280,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s090",
+      "title": "三维湍流槽道流场感知与深度神经网络耦合预测架构图",
+      "name": "三维湍流槽道流场感知与深度神经网络耦合预测架构图",
+      "category": "系统架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "三维湍流槽道流场感知与深度神经网络耦合预测架构图：模块化系统与深度学习/数学模型架构图，清晰呈现输入编码、特征交互、核心模块与输出层级。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1220×786）",
+      "description": "三维湍流槽道流场感知与深度神经网络耦合预测架构图（1220×786 科研绘图矢量模板）",
+      "keywords": [
+        "三维湍流槽道流场感知与深度神经网络耦合预测架构图",
+        "科研绘图",
+        "系统架构",
+        "模型架构",
+        "网络结构",
+        "模块耦合",
+        "architecture",
+        "framework",
+        "三维重构",
+        "3D",
+        "空间场",
+        "模型与神经网络架构"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s090.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1220,
+      "height_px": 786,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s091",
+      "title": "扫描隧道探针三维测量装置与二维双层转角莫尔超晶格机理示意图",
+      "name": "扫描隧道探针三维测量装置与二维双层转角莫尔超晶格机理示意图",
+      "category": "模型机理",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "desc": "扫描隧道探针三维测量装置与二维双层转角莫尔超晶格机理示意图：物理场、几何结构与演化机制原理示意图，融合矢量立体剖面、能级/势能面与机理标注。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1470）",
+      "description": "扫描隧道探针三维测量装置与二维双层转角莫尔超晶格机理示意图（1160×1470 科研绘图矢量模板）",
+      "keywords": [
+        "扫描隧道探针三维测量装置与二维双层转角莫尔超晶格机理示意图",
+        "科研绘图",
+        "模型机理",
+        "物理机理",
+        "原理示意",
+        "机制演化",
+        "mechanism",
+        "schematic",
+        "晶格",
+        "超材料",
+        "周期结构",
+        "三维重构",
+        "3D",
+        "空间场",
+        "系统框架与概念机理"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s091.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nature",
+      "width_px": 1160,
+      "height_px": 1470,
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "flow-s092",
+      "title": "多阶段时序编码建模、特征重要性归因与机制验证全流程技术架构图",
+      "name": "多阶段时序编码建模、特征重要性归因与机制验证全流程技术架构图",
+      "category": "研究路线",
+      "section": "problem_analysis",
+      "scene": "diagram",
+      "desc": "多阶段时序编码建模、特征重要性归因与机制验证全流程技术架构图：多阶段研究技术路线与端到端建模总览架构，清晰呈现问题拆解、特征建模与综合验证脉络。（顶刊 1:1 科研绘图矢量复刻 · 画幅 1160×1478）",
+      "description": "多阶段时序编码建模、特征重要性归因与机制验证全流程技术架构图（1160×1478 科研绘图矢量模板）",
+      "keywords": [
+        "多阶段时序编码建模、特征重要性归因与机制验证全流程技术架构图",
+        "科研绘图",
+        "研究路线",
+        "技术路线",
+        "总体框架",
+        "建模流程",
+        "roadmap",
+        "pipeline",
+        "overview",
+        "时序预测",
+        "时间序列",
+        "动态演化",
+        "算法流程与技术路线"
+      ],
+      "tags": [
+        "科研绘图"
+      ],
+      "file": "html_templates/flow-s092.html",
+      "render_mode": "html",
+      "source_group": "sci_topjournal_1to1",
+      "origin_journal": "Nat Methods",
+      "width_px": 1160,
+      "height_px": 1478,
       "palettes": [
         "ink",
         "blue",

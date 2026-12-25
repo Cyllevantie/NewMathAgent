@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>强化学习与Mamba多目标结构优化闭环架构</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1A2339;
+    --ink-secondary: #545A69;
+    --c1: #1A2339;
+    --c1-tint: #E9ECF2;
+    --c2: #C88050;
+    --c2-tint: #F7ECE3;
+    --c3: #30394E;
+    --c3-tint: #ECEEF2;
+    --c4: #747A88;
+    --c4-tint: #F1F2F4;
+    --c5: #545A69;
+    --c5-tint: #EEEFF1;
+    --c6: #E6E6E6;
+    --c6-tint: #F7F7F7;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Segoe UI", sans-serif;
+    color: var(--ink-primary, #1A2339);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    width: 1420px;
+    height: 1046px;
+    position: relative;
+    overflow: hidden;
+    background: var(--canvas-bg, #ffffff);
+  }
+
+  .scene-svg {
+    position: absolute;
+    inset: 0;
+    width: 1420px;
+    height: 1046px;
+    display: block;
+  }
+
+  /* Overlay HTML text blocks for crisp CJK rendering & math markup */
+  .overlay-text {
+    position: absolute;
+    text-align: center;
+    line-height: 1.28;
+    color: var(--ink-primary, #1A2339);
+    pointer-events: auto;
+  }
+
+  .rl-top-title {
+    left: 476px;
+    top: 20px;
+    width: 120px;
+    font-size: 28px;
+    font-weight: 500;
+    letter-spacing: 0.6px;
+    color: var(--c1, #1A2339);
+  }
+
+  .ga-top-title {
+    left: 1170px;
+    top: 12px;
+    width: 110px;
+    font-size: 28px;
+    font-weight: 500;
+    letter-spacing: 0.6px;
+    color: var(--c1, #1A2339);
+  }
+
+  .ga-mid-label {
+    left: 1218px;
+    top: 142px;
+    width: 140px;
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--c1, #1A2339);
+    text-align: left;
+  }
+
+  .node-label {
+    font-size: 25px;
+    font-weight: 500;
+    color: var(--c1, #1A2339);
+    letter-spacing: 0.5px;
+  }
+
+  .step-tag {
+    font-size: 21px;
+    font-weight: 500;
+    color: var(--c1, #1A2339);
+  }
+
+  .loop-label {
+    position: absolute;
+    left: 232px;
+    top: 292px;
+    width: 124px;
+    text-align: center;
+    font-size: 21px;
+    font-weight: 500;
+    line-height: 1.25;
+    color: #FFFFFF;
+    letter-spacing: 0.3px;
+  }
+
+  /* RL formula block inside node (iii) */
+  .rl-formula {
+    position: absolute;
+    left: 392px;
+    top: 112px;
+    width: 288px;
+    height: 98px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Cambria Math", "STIX Two Math", "Times New Roman", Georgia, serif;
+    font-size: 26px;
+    color: var(--c1, #1A2339);
+    line-height: 1;
+  }
+
+  .rl-formula .expect-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .rl-formula .expect-op {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    margin-right: 4px;
+    transform: translateY(9px);
+  }
+
+  .rl-formula .expect-e {
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 0.9;
+  }
+
+  .rl-formula .expect-sub {
+    font-size: 14.5px;
+    margin-top: 2px;
+    white-space: nowrap;
+  }
+
+  .rl-formula .bracket-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 4px 10px 6px 10px;
+    border-left: 2.6px solid var(--c1, #1A2339);
+    border-right: 2.6px solid var(--c1, #1A2339);
+    position: relative;
+  }
+
+  .rl-formula .bracket-box::before,
+  .rl-formula .bracket-box::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 8px;
+    border-top: 2.6px solid var(--c1, #1A2339);
+    border-bottom: 2.6px solid var(--c1, #1A2339);
+  }
+
+  .rl-formula .bracket-box::before { left: 0; }
+  .rl-formula .bracket-box::after { right: 0; }
+
+  .rl-formula .sum-op {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 0 5px 0 0;
+  }
+
+  .rl-formula .sum-top {
+    font-size: 14.5px;
+    line-height: 1;
+    margin-bottom: -1px;
+  }
+
+  .rl-formula .sum-sym {
+    font-size: 40px;
+    line-height: 0.88;
+  }
+
+  .rl-formula .sum-bot {
+    font-size: 14.5px;
+    line-height: 1;
+    margin-top: 0;
+  }
+
+  .rl-formula .reward-expr {
+    font-size: 24px;
+    white-space: nowrap;
+  }
+
+  .rl-desc {
+    position: absolute;
+    left: 388px;
+    top: 230px;
+    width: 132px;
+    font-size: 17px;
+    line-height: 1.38;
+    color: var(--c1, #1A2339);
+    text-align: center;
+    font-weight: 500;
+  }
+
+  .rl-table {
+    position: absolute;
+    left: 526px;
+    top: 222px;
+    width: 112px;
+    border-collapse: collapse;
+    font-size: 20px;
+    color: var(--c1, #1A2339);
+    background: #FFFFFF;
+  }
+
+  .rl-table td {
+    border: 1.8px solid var(--c1, #1A2339);
+    padding: 4px 8px;
+    text-align: center;
+    line-height: 1.15;
+    font-weight: 500;
+  }
+
+  .rl-table td:first-child {
+    width: 44px;
+    font-family: "Cambria Math", "Times New Roman", serif;
+    font-style: italic;
+  }
+
+  .seq-code {
+    position: absolute;
+    left: 56px;
+    width: 280px;
+    text-align: center;
+    font-family: "Consolas", "SFMono-Regular", "Liberation Mono", "DejaVu Sans Mono", monospace;
+    font-size: 16.5px;
+    font-weight: 600;
+    color: var(--c1, #1A2339);
+    line-height: 1.48;
+    letter-spacing: -0.2px;
+  }
+
+  .score-txt {
+    position: absolute;
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--c1, #1A2339);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cache-score {
+    position: absolute;
+    left: 1298px;
+    width: 82px;
+    text-align: center;
+    font-size: 22px;
+    font-weight: 500;
+    color: #F4F6FA;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cache-cap-title {
+    position: absolute;
+    left: 1114px;
+    top: 376px;
+    width: 288px;
+    text-align: center;
+    font-size: 24px;
+    font-weight: 500;
+    color: var(--c6, #E6E6E6);
+    letter-spacing: 0.8px;
+  }
+
+  .cache-col-hdr {
+    position: absolute;
+    top: 454px;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 1.3;
+    text-align: center;
+    color: #FFFFFF;
+  }
+
+  .arrow-label {
+    position: absolute;
+    font-size: 21px;
+    font-weight: 500;
+    color: var(--c1, #1A2339);
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <svg class="scene-svg" viewBox="0 0 1420 1046" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+    <defs>
+      <!-- Central planet gradients (warm copper / bronze matching original) -->
+      <radialGradient id="planetGrad" cx="35%" cy="32%" r="72%">
+        <stop offset="0%" stop-color="#F7DFBF" />
+        <stop offset="28%" stop-color="#E2A46D" />
+        <stop offset="68%" stop-color="var(--c2, #C88050)" />
+        <stop offset="100%" stop-color="#8E4E29" />
+      </radialGradient>
+
+      <!-- Orbital metallic ring gradient -->
+      <linearGradient id="ringFrontGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#697589" />
+        <stop offset="18%" stop-color="#C8CFD8" />
+        <stop offset="38%" stop-color="#F4F6F8" />
+        <stop offset="62%" stop-color="#8DD1DD" />
+        <stop offset="86%" stop-color="#4FA7B8" />
+        <stop offset="100%" stop-color="#275D70" />
+      </linearGradient>
+
+      <linearGradient id="ringBackGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#243045" />
+        <stop offset="35%" stop-color="#53657B" />
+        <stop offset="72%" stop-color="#9CCED8" />
+        <stop offset="100%" stop-color="#4C8698" />
+      </linearGradient>
+
+      <!-- Small moon sphere gradients -->
+      <radialGradient id="moonCopper" cx="32%" cy="30%" r="70%">
+        <stop offset="0%" stop-color="#FCE3C4" />
+        <stop offset="55%" stop-color="var(--c2, #C88050)" />
+        <stop offset="100%" stop-color="#8B4B27" />
+      </radialGradient>
+
+      <radialGradient id="moonCyan" cx="35%" cy="30%" r="70%">
+        <stop offset="0%" stop-color="#E2FBFF" />
+        <stop offset="55%" stop-color="#76C3D0" />
+        <stop offset="100%" stop-color="#2B6779" />
+      </radialGradient>
+
+      <!-- 3D sphere gradients for topology graph nodes -->
+      <radialGradient id="nodeDark" cx="33%" cy="28%" r="70%">
+        <stop offset="0%" stop-color="#A5AAB4" />
+        <stop offset="38%" stop-color="var(--c5, #545A69)" />
+        <stop offset="100%" stop-color="#232937" />
+      </radialGradient>
+
+      <radialGradient id="nodeWhite" cx="35%" cy="30%" r="70%">
+        <stop offset="0%" stop-color="#FFFFFF" />
+        <stop offset="68%" stop-color="var(--c6, #E6E6E6)" />
+        <stop offset="100%" stop-color="#9FA3AA" />
+      </radialGradient>
+
+      <radialGradient id="nodeCopper" cx="33%" cy="28%" r="70%">
+        <stop offset="0%" stop-color="#F7C79E" />
+        <stop offset="45%" stop-color="var(--c2, #C88050)" />
+        <stop offset="100%" stop-color="#7E3F1C" />
+      </radialGradient>
+
+      <radialGradient id="nodeCrimson" cx="33%" cy="28%" r="70%">
+        <stop offset="0%" stop-color="#F88B86" />
+        <stop offset="50%" stop-color="#D73B35" />
+        <stop offset="100%" stop-color="#7A1815" />
+      </radialGradient>
+
+      <radialGradient id="nodeBlue" cx="33%" cy="28%" r="70%">
+        <stop offset="0%" stop-color="#9CB8FF" />
+        <stop offset="50%" stop-color="#3662D9" />
+        <stop offset="100%" stop-color="#193382" />
+      </radialGradient>
+
+      <radialGradient id="nodeTeal" cx="33%" cy="28%" r="70%">
+        <stop offset="0%" stop-color="#A4F09E" />
+        <stop offset="50%" stop-color="#38B54A" />
+        <stop offset="100%" stop-color="#186026" />
+      </radialGradient>
+
+      <radialGradient id="nodeGold" cx="33%" cy="28%" r="70%">
+        <stop offset="0%" stop-color="#FFF0A8" />
+        <stop offset="50%" stop-color="#E5BE28" />
+        <stop offset="100%" stop-color="#8A6E08" />
+      </radialGradient>
+
+      <!-- Cylinder shading -->
+      <linearGradient id="cylBodyGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#131B2E" />
+        <stop offset="28%" stop-color="var(--c1, #1A2339)" />
+        <stop offset="72%" stop-color="#222D48" />
+        <stop offset="100%" stop-color="#12192A" />
+      </linearGradient>
+
+      <linearGradient id="cylCapGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#727A8D" />
+        <stop offset="55%" stop-color="var(--c3, #30394E)" />
+        <stop offset="100%" stop-color="#4A546B" />
+      </linearGradient>
+
+      <!-- Arrow markers -->
+      <marker id="arrSlate" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M1,1.5 L10.5,6 L1,10.5 L3.2,6 Z" fill="var(--c4, #747A88)" />
+      </marker>
+      <marker id="arrWhite" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M1,1.5 L10.5,6 L1,10.5 L3.2,6 Z" fill="#FFFFFF" />
+      </marker>
+      <marker id="arrNavy" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M1,1.5 L10.5,6 L1,10.5 L3.2,6 Z" fill="var(--c1, #1A2339)" />
+      </marker>
+    </defs>
+
+    <!-- Main Deep Midnight Navy Outer Ring / Disk -->
+    <ellipse cx="536" cy="546" rx="408" ry="394" fill="var(--c1, #1A2339)" data-edit="card" />
+
+    <!-- Subtle inner highlight ring on navy backdrop -->
+    <ellipse cx="536" cy="548" rx="228" ry="214" fill="none" stroke="rgba(255,255,255,0.035)" stroke-width="1.5" />
+
+    <!-- Center cosmic motif: copper planet + metallic orbital ring + moons + stars -->
+    <g id="cosmic-core" transform="translate(536, 548)">
+      <!-- Subtle glow behind planet -->
+      <circle cx="0" cy="-6" r="102" fill="rgba(200,128,80,0.09)" />
+
+      <!-- Four-point stars -->
+      <path d="M44,-94 L46,-85 L55,-83 L46,-81 L44,-72 L42,-81 L33,-83 L42,-85 Z" fill="#E8ECEF" opacity="0.92" />
+      <path d="M-98,2 L-96.5,8 L-90.5,9.5 L-96.5,11 L-98,17 L-99.5,11 L-105.5,9.5 L-99.5,8 Z" fill="#E8ECEF" opacity="0.88" />
+      <path d="M-40,104 L-38.5,109 L-33.5,110.5 L-38.5,112 L-40,117 L-41.5,112 L-46.5,110.5 L-41.5,109 Z" fill="#D4DCE5" opacity="0.72" />
+      <circle cx="-116" cy="-42" r="2.2" fill="#E6ECF2" opacity="0.85" />
+      <circle cx="110" cy="-58" r="2.2" fill="#E6ECF2" opacity="0.8" />
+      <circle cx="74" cy="96" r="2" fill="#E6ECF2" opacity="0.75" />
+      <circle cx="-86" cy="76" r="1.8" fill="#E6ECF2" opacity="0.65" />
+
+      <!-- Small orbiting moons -->
+      <circle cx="-46" cy="-106" r="10.5" fill="url(#moonCopper)" />
+      <circle cx="-18" cy="-118" r="6.5" fill="url(#moonCyan)" opacity="0.95" />
+      <circle cx="12" cy="-98" r="9.5" fill="url(#moonCopper)" opacity="0.92" />
+      <circle cx="-44" cy="72" r="14" fill="url(#moonCyan)" />
+      <circle cx="9" cy="88" r="9" fill="url(#moonCopper)" />
+      <circle cx="88" cy="-22" r="7.5" fill="#F2F6FA" opacity="0.9" />
+
+      <!-- Back arc of tilted orbital ring -->
+      <path d="M -126,64 C -152,18 -92,-64 16,-94 C 98,-116 146,-96 138,-56 L 122,-42 C 122,-68 78,-80 14,-62 C -70,-38 -116,18 -102,52 Z"
+            fill="url(#ringBackGrad)" stroke="#162134" stroke-width="1.2" opacity="0.92" />
+
+      <!-- Main copper-bronze sphere -->
+      <circle cx="0" cy="-6" r="78" fill="url(#planetGrad)" stroke="#723E20" stroke-width="1.5" />
+      <!-- Soft inner rim shadow -->
+      <path d="M -62,40 A 78,78 0 0,0 74,-28 A 72,72 0 0,1 -62,40 Z" fill="rgba(78,34,14,0.28)" />
+
+      <!-- Undirected 5-node branching topology graph inside planet -->
+      <g transform="translate(-2, -6)">
+        <!-- Edges -->
+        <line x1="-8" y1="-4" x2="-12" y2="-36" stroke="#182236" stroke-width="5.5" stroke-linecap="round" />
+        <line x1="-8" y1="-4" x2="-40" y2="10" stroke="#182236" stroke-width="5.5" stroke-linecap="round" />
+        <line x1="-8" y1="-4" x2="26" y2="-22" stroke="#182236" stroke-width="5.5" stroke-linecap="round" />
+        <line x1="-8" y1="-4" x2="18" y2="26" stroke="#182236" stroke-width="5.5" stroke-linecap="round" />
+        <!-- Central node (teal-cyan) -->
+        <circle cx="-8" cy="-4" r="10.5" fill="url(#moonCyan)" stroke="#182236" stroke-width="2" />
+        <!-- Outer nodes -->
+        <circle cx="-12" cy="-36" r="9.5" fill="url(#nodeDark)" stroke="#182236" stroke-width="1.8" />
+        <circle cx="-40" cy="10" r="9" fill="url(#nodeDark)" stroke="#182236" stroke-width="1.8" />
+        <circle cx="26" cy="-22" r="9.5" fill="url(#moonCopper)" stroke="#182236" stroke-width="1.8" />
+        <circle cx="18" cy="26" r="10" fill="url(#moonCopper)" stroke="#182236" stroke-width="1.8" />
+      </g>
+
+      <!-- Front sweeping metallic orbital ribbon -->
+      <path d="M -126,64 C -114,96 -42,84 42,40 C 118,0 158,-44 138,-56 L 116,-52 C 128,-36 92,0 26,34 C -44,70 -96,74 -102,52 Z"
+            fill="url(#ringFrontGrad)" stroke="#1A263A" stroke-width="1.3" />
+      <!-- Fine inner highlight stripe -->
+      <path d="M -112,62 C -94,82 -34,68 38,30 C 98,-2 132,-34 128,-48"
+            fill="none" stroke="rgba(255,255,255,0.62)" stroke-width="1.8" stroke-linecap="round" />
+    </g>
+
+    <!-- Curved Loop Arrow inside upper-left navy ring -->
+    <path d="M 254,344 Q 308,368 354,334" fill="none" stroke="#FFFFFF" stroke-width="2.8" marker-end="url(#arrWhite)" />
+
+    <!-- =========================================================== -->
+    <!-- 4 Large White Circular Nodes                                -->
+    <!-- =========================================================== -->
+    <!-- (iii) Top: RL -->
+    <circle cx="536" cy="242" r="176" fill="#FFFFFF" stroke="var(--c1, #1A2339)" stroke-width="2.5" data-edit="card" />
+
+    <!-- (iv) Left: Sequence Augmentation -->
+    <circle cx="204" cy="548" r="176" fill="#FFFFFF" stroke="var(--c1, #1A2339)" stroke-width="2.5" data-edit="card" />
+
+    <!-- (ii) Right: Compute Rewards -->
+    <circle cx="868" cy="548" r="176" fill="#FFFFFF" stroke="var(--c1, #1A2339)" stroke-width="2.5" data-edit="card" />
+
+    <!-- (i) Bottom: Mamba Generate -->
+    <circle cx="536" cy="852" r="176" fill="#FFFFFF" stroke="var(--c1, #1A2339)" stroke-width="2.5" data-edit="card" />
+
+    <!-- Inside Node (i): Mamba 4-layer neural network box -->
+    <g id="mamba-nn" transform="translate(425, 766)">
+      <rect x="0" y="0" width="212" height="148" rx="2" fill="#FFFFFF" stroke="var(--c1, #1A2339)" stroke-width="2.1" />
+      <!-- Edges: L1 (x=28, 3 nodes) -> L2 (x=78, 4 nodes) -->
+      <g stroke="var(--c1, #1A2339)" stroke-width="1.35" opacity="0.92">
+        <!-- L1 to L2 -->
+        <line x1="28" y1="40" x2="78" y2="24" /><line x1="28" y1="40" x2="78" y2="57" /><line x1="28" y1="40" x2="78" y2="91" /><line x1="28" y1="40" x2="78" y2="124" />
+        <line x1="28" y1="74" x2="78" y2="24" /><line x1="28" y1="74" x2="78" y2="57" /><line x1="28" y1="74" x2="78" y2="91" /><line x1="28" y1="74" x2="78" y2="124" />
+        <line x1="28" y1="108" x2="78" y2="24" /><line x1="28" y1="108" x2="78" y2="57" /><line x1="28" y1="108" x2="78" y2="91" /><line x1="28" y1="108" x2="78" y2="124" />
+        <!-- L2 to L3 (x=134, 4 nodes) -->
+        <line x1="78" y1="24" x2="134" y2="24" /><line x1="78" y1="24" x2="134" y2="57" /><line x1="78" y1="24" x2="134" y2="91" /><line x1="78" y1="24" x2="134" y2="124" />
+        <line x1="78" y1="57" x2="134" y2="24" /><line x1="78" y1="57" x2="134" y2="57" /><line x1="78" y1="57" x2="134" y2="91" /><line x1="78" y1="57" x2="134" y2="124" />
+        <line x1="78" y1="91" x2="134" y2="24" /><line x1="78" y1="91" x2="134" y2="57" /><line x1="78" y1="91" x2="134" y2="91" /><line x1="78" y1="91" x2="134" y2="124" />
+        <line x1="78" y1="124" x2="134" y2="24" /><line x1="78" y1="124" x2="134" y2="57" /><line x1="78" y1="124" x2="134" y2="91" /><line x1="78" y1="124" x2="134" y2="124" />
+        <!-- L3 to L4 (x=184, 3 nodes) -->
+        <line x1="134" y1="24" x2="184" y2="40" /><line x1="134" y1="24" x2="184" y2="74" /><line x1="134" y1="24" x2="184" y2="108" />
+        <line x1="134" y1="57" x2="184" y2="40" /><line x1="134" y1="57" x2="184" y2="74" /><line x1="134" y1="57" x2="184" y2="108" />
+        <line x1="134" y1="91" x2="184" y2="40" /><line x1="134" y1="91" x2="184" y2="74" /><line x1="134" y1="91" x2="184" y2="108" />
+        <line x1="134" y1="124" x2="184" y2="40" /><line x1="134" y1="124" x2="184" y2="74" /><line x1="134" y1="124" x2="184" y2="108" />
+      </g>
+      <!-- Layer 1 nodes (soft sage green) -->
+      <circle cx="28" cy="40" r="10.5" fill="#9ED59F" stroke="var(--c1, #1A2339)" stroke-width="2" />
+      <circle cx="28" cy="74" r="10.5" fill="#95CE98" stroke="var(--c1, #1A2339)" stroke-width="2" />
+      <circle cx="28" cy="108" r="10.5" fill="#A9DCA7" stroke="var(--c1, #1A2339)" stroke-width="2" />
+      <!-- Layer 2 nodes (mint teal) -->
+      <circle cx="78" cy="24" r="10.5" fill="#BCE3C8" stroke="var(--c1, #1A2339)" stroke-width="2" />
+      <circle cx="78" cy="57" r="10.5" fill="#C4E6CE" stroke="var(--c1, #1A2339)" stroke-width="2" />
+      <circle cx="78" cy="91" r="10.5" fill="#B6E0C3" stroke="var(--c1, #1A2339)" stroke-width="2" />
+      <circle cx="78" cy="124" r="10.5" fill="#89C992" stroke="var(--c1, #1A2339)" stroke-width="2" />
+      <!-- Layer 3 nodes (ice blue) -->
+      <circle cx="134" cy="24" r="10.5" fill="#BDD7F0" stroke="var(--c1, #1A2339)" stroke-width="2" />
+      <circle cx="134" cy="57" r="10.5" fill="#B0CEE9" stroke="var(--c1, #1A2339)" stroke-width="2" />
+      <circle cx="134" cy="91" r="10.5" fill="#B3CFEA" stroke="var(--c1, #1A2339)" stroke-width="2" />
+      <circle cx="134" cy="124" r="10.5" fill="#77A3D6" stroke="var(--c1, #1A2339)" stroke-width="2" />
+      <!-- Layer 4 nodes (steel blue) -->
+      <circle cx="184" cy="40" r="10.5" fill="#7AA3DE" stroke="var(--c1, #1A2339)" stroke-width="2" />
+      <circle cx="184" cy="74" r="10.5" fill="#8BB2E3" stroke="var(--c1, #1A2339)" stroke-width="2" />
+      <circle cx="184" cy="108" r="10.5" fill="#6F95D4" stroke="var(--c1, #1A2339)" stroke-width="2" />
+    </g>
+
+    <!-- Inside Node (iv): vertical arrow between canonical sequence and augmented ones -->
+    <line x1="198" y1="518" x2="198" y2="562" stroke="var(--c1, #1A2339)" stroke-width="2.4" marker-end="url(#arrNavy)" />
+
+    <!-- Inside Node (ii): 2 topology graph icons with arrows to scores -->
+    <!-- Graph 1 -->
+    <g transform="translate(792, 540) scale(0.76)">
+      <!-- edges -->
+      <line x1="-22" y1="-28" x2="12" y2="-28" stroke="#525866" stroke-width="5.5" />
+      <line x1="12" y1="-28" x2="28" y2="0" stroke="#525866" stroke-width="5.5" />
+      <line x1="28" y1="0" x2="12" y2="28" stroke="#525866" stroke-width="5.5" />
+      <line x1="12" y1="28" x2="-22" y2="28" stroke="#525866" stroke-width="5.5" />
+      <line x1="-22" y1="28" x2="-38" y2="0" stroke="#525866" stroke-width="5.5" />
+      <line x1="-38" y1="0" x2="-22" y2="-28" stroke="#525866" stroke-width="5.5" />
+      <!-- outer spurs -->
+      <line x1="28" y1="0" x2="58" y2="-6" stroke="#525866" stroke-width="4.5" />
+      <line x1="-38" y1="0" x2="-60" y2="-2" stroke="#525866" stroke-width="4.5" />
+      <line x1="-22" y1="28" x2="-36" y2="50" stroke="#525866" stroke-width="4.5" />
+      <line x1="12" y1="-28" x2="24" y2="-50" stroke="#525866" stroke-width="4.5" />
+      <line x1="12" y1="28" x2="24" y2="49" stroke="#525866" stroke-width="4.5" />
+      <!-- nodes -->
+      <circle cx="-22" cy="-28" r="9.5" fill="url(#nodeDark)" />
+      <circle cx="12" cy="-28" r="9.5" fill="url(#nodeDark)" />
+      <circle cx="28" cy="0" r="9.5" fill="url(#nodeDark)" />
+      <circle cx="12" cy="28" r="9.5" fill="url(#nodeDark)" />
+      <circle cx="-22" cy="28" r="9.5" fill="url(#nodeDark)" />
+      <circle cx="-38" cy="0" r="9.5" fill="url(#nodeDark)" />
+      <circle cx="58" cy="-6" r="9.5" fill="url(#nodeBlue)" />
+      <circle cx="-60" cy="-2" r="7" fill="url(#nodeWhite)" />
+      <circle cx="-36" cy="50" r="7" fill="url(#nodeWhite)" />
+      <circle cx="24" cy="-50" r="7" fill="url(#nodeWhite)" />
+      <circle cx="24" cy="49" r="7" fill="url(#nodeWhite)" />
+    </g>
+    <line x1="854" y1="540" x2="896" y2="540" stroke="var(--c4, #747A88)" stroke-width="2.6" marker-end="url(#arrSlate)" />
+
+    <!-- Graph 2 -->
+    <g transform="translate(792, 628) scale(0.76)">
+      <line x1="-22" y1="-26" x2="12" y2="-26" stroke="#525866" stroke-width="5.5" />
+      <line x1="12" y1="-26" x2="28" y2="2" stroke="#525866" stroke-width="5.5" />
+      <line x1="28" y1="2" x2="12" y2="28" stroke="#525866" stroke-width="5.5" />
+      <line x1="12" y1="28" x2="-22" y2="28" stroke="#525866" stroke-width="5.5" />
+      <line x1="-22" y1="28" x2="-38" y2="2" stroke="#525866" stroke-width="5.5" />
+      <line x1="-38" y1="2" x2="-22" y2="-26" stroke="#525866" stroke-width="5.5" />
+      <line x1="28" y1="2" x2="54" y2="-16" stroke="#525866" stroke-width="4.5" />
+      <line x1="28" y1="2" x2="54" y2="22" stroke="#525866" stroke-width="4.5" />
+      <line x1="-22" y1="-26" x2="-36" y2="-48" stroke="#525866" stroke-width="4.5" />
+      <line x1="-22" y1="28" x2="-36" y2="48" stroke="#525866" stroke-width="4.5" />
+      <circle cx="-22" cy="-26" r="9.5" fill="url(#nodeDark)" />
+      <circle cx="12" cy="-26" r="9.5" fill="url(#nodeDark)" />
+      <circle cx="28" cy="2" r="9.5" fill="url(#nodeDark)" />
+      <circle cx="12" cy="28" r="9.5" fill="url(#nodeBlue)" />
+      <circle cx="-22" cy="28" r="9.5" fill="url(#nodeDark)" />
+      <circle cx="-38" cy="2" r="9.5" fill="url(#nodeDark)" />
+      <circle cx="54" cy="-16" r="9.5" fill="url(#nodeCrimson)" />
+      <circle cx="54" cy="22" r="7" fill="url(#nodeWhite)" />
+      <circle cx="-36" cy="-48" r="7" fill="url(#nodeWhite)" />
+      <circle cx="-36" cy="48" r="7" fill="url(#nodeWhite)" />
+    </g>
+    <line x1="854" y1="628" x2="896" y2="628" stroke="var(--c4, #747A88)" stroke-width="2.6" marker-end="url(#arrSlate)" />
+
+    <!-- =========================================================== -->
+    <!-- Upper-Left Tilted Replay Buffer Cylinder + Topology Graph   -->
+    <!-- =========================================================== -->
+    <g transform="translate(216, 174) rotate(-42)" data-edit="card">
+      <rect x="-56" y="-82" width="112" height="164" fill="url(#cylBodyGrad)" stroke="var(--c1, #1A2339)" stroke-width="1.8" />
+      <ellipse cx="0" cy="82" rx="56" ry="20" fill="url(#cylBodyGrad)" stroke="var(--c1, #1A2339)" stroke-width="1.8" />
+      <ellipse cx="0" cy="-82" rx="56" ry="20" fill="url(#cylCapGrad)" stroke="var(--c1, #1A2339)" stroke-width="1.8" />
+      <text x="0" y="10" text-anchor="middle" fill="#FFFFFF" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="18.5" font-weight="500" letter-spacing="0.4">经验回放池</text>
+    </g>
+
+    <!-- Far-Left Large 3D Topology Graph (desensitized from molecule) -->
+    <g transform="translate(88, 286) rotate(-18) scale(0.84)">
+      <g stroke="#505664" stroke-width="5.2" stroke-linecap="round">
+        <!-- Ring A -->
+        <line x1="-70" y1="16" x2="-46" y2="-10" />
+        <line x1="-46" y1="-10" x2="-12" y2="-2" />
+        <line x1="-12" y1="-2" x2="-12" y2="34" />
+        <line x1="-12" y1="34" x2="-44" y2="48" />
+        <line x1="-44" y1="48" x2="-70" y2="16" />
+        <!-- Bridge -->
+        <line x1="-12" y1="-2" x2="22" y2="-22" />
+        <line x1="22" y1="-22" x2="22" y2="-52" />
+        <line x1="22" y1="-22" x2="54" y2="0" />
+        <!-- Ring B -->
+        <line x1="54" y1="0" x2="86" y2="-18" />
+        <line x1="86" y1="-18" x2="108" y2="12" />
+        <line x1="108" y1="12" x2="90" y2="44" />
+        <line x1="90" y1="44" x2="54" y2="38" />
+        <line x1="54" y1="38" x2="54" y2="0" />
+        <!-- White terminals -->
+        <line x1="-70" y1="16" x2="-92" y2="2" />
+        <line x1="-44" y1="48" x2="-52" y2="74" />
+        <line x1="86" y1="-18" x2="94" y2="-44" />
+        <line x1="108" y1="12" x2="132" y2="14" />
+      </g>
+      <circle cx="-70" cy="16" r="10" fill="url(#nodeDark)" />
+      <circle cx="-46" cy="-10" r="10" fill="url(#nodeDark)" />
+      <circle cx="-12" cy="-2" r="10" fill="url(#nodeDark)" />
+      <circle cx="-12" cy="34" r="10" fill="url(#nodeDark)" />
+      <circle cx="-44" cy="48" r="10" fill="url(#nodeDark)" />
+      <circle cx="22" cy="-22" r="10" fill="url(#nodeDark)" />
+      <circle cx="22" cy="-52" r="10" fill="url(#nodeCrimson)" />
+      <circle cx="54" cy="0" r="10" fill="url(#nodeDark)" />
+      <circle cx="86" cy="-18" r="10" fill="url(#nodeDark)" />
+      <circle cx="108" cy="12" r="10" fill="url(#nodeDark)" />
+      <circle cx="90" cy="44" r="10" fill="url(#nodeBlue)" />
+      <circle cx="54" cy="38" r="10" fill="url(#nodeDark)" />
+      <circle cx="-92" cy="2" r="7" fill="url(#nodeWhite)" />
+      <circle cx="-52" cy="74" r="7" fill="url(#nodeWhite)" />
+      <circle cx="94" cy="-44" r="7" fill="url(#nodeWhite)" />
+      <circle cx="132" cy="14" r="7" fill="url(#nodeWhite)" />
+    </g>
+
+    <!-- =========================================================== -->
+    <!-- Upper-Right Tilted Replay Buffer Cylinder + Bridge Graph    -->
+    <!-- =========================================================== -->
+    <g transform="translate(890, 232) rotate(36)" data-edit="card">
+      <rect x="-56" y="-82" width="112" height="164" fill="url(#cylBodyGrad)" stroke="var(--c1, #1A2339)" stroke-width="1.8" />
+      <ellipse cx="0" cy="82" rx="56" ry="20" fill="url(#cylBodyGrad)" stroke="var(--c1, #1A2339)" stroke-width="1.8" />
+      <ellipse cx="0" cy="-82" rx="56" ry="20" fill="url(#cylCapGrad)" stroke="var(--c1, #1A2339)" stroke-width="1.8" />
+      <text x="0" y="10" text-anchor="middle" fill="#FFFFFF" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="18.5" font-weight="500" letter-spacing="0.4">经验回放池</text>
+    </g>
+
+    <!-- Bridge hexagonal topology graph between (ii)/(iii) and upper-right cylinder -->
+    <g transform="translate(766, 356) rotate(-14) scale(0.95)">
+      <g stroke="#505664" stroke-width="5.8" stroke-linecap="round">
+        <line x1="-28" y1="-26" x2="10" y2="-38" />
+        <line x1="10" y1="-38" x2="40" y2="-10" />
+        <line x1="40" y1="-10" x2="32" y2="28" />
+        <line x1="32" y1="28" x2="-8" y2="38" />
+        <line x1="-8" y1="38" x2="-38" y2="12" />
+        <line x1="-38" y1="12" x2="-28" y2="-26" />
+        <line x1="-28" y1="-26" x2="-46" y2="-50" />
+        <line x1="32" y1="28" x2="54" y2="50" />
+        <line x1="-38" y1="12" x2="-62" y2="26" />
+        <line x1="40" y1="-10" x2="64" y2="-20" />
+      </g>
+      <circle cx="-28" cy="-26" r="11" fill="url(#nodeDark)" />
+      <circle cx="10" cy="-38" r="11" fill="url(#nodeDark)" />
+      <circle cx="40" cy="-10" r="11" fill="url(#nodeBlue)" />
+      <circle cx="32" cy="28" r="11" fill="url(#nodeDark)" />
+      <circle cx="-8" cy="38" r="11" fill="url(#nodeDark)" />
+      <circle cx="-38" cy="12" r="11" fill="url(#nodeDark)" />
+      <circle cx="54" cy="50" r="11" fill="url(#nodeTeal)" />
+      <circle cx="-46" cy="-50" r="7.5" fill="url(#nodeWhite)" />
+      <circle cx="-62" cy="26" r="7.5" fill="url(#nodeWhite)" />
+      <circle cx="64" cy="-20" r="7.5" fill="url(#nodeWhite)" />
+    </g>
+
+    <!-- =========================================================== -->
+    <!-- Top-Right Genetic Algorithm (GA) Graphs + Curved Arrows     -->
+    <!-- =========================================================== -->
+    <!-- GA Parent Graph 1 -->
+    <g transform="translate(1134, 90) scale(0.68)">
+      <g stroke="#505664" stroke-width="5.6" stroke-linecap="round">
+        <line x1="-64" y1="8" x2="-34" y2="-16" /><line x1="-34" y1="-16" x2="0" y2="0" />
+        <line x1="0" y1="0" x2="-6" y2="38" /><line x1="-6" y1="38" x2="-46" y2="44" />
+        <line x1="-46" y1="44" x2="-64" y2="8" />
+        <line x1="0" y1="0" x2="36" y2="-12" /><line x1="36" y1="-12" x2="40" y2="-42" />
+        <line x1="36" y1="-12" x2="66" y2="12" /><line x1="66" y1="12" x2="96" y2="-6" />
+        <line x1="96" y1="-6" x2="112" y2="24" /><line x1="112" y1="24" x2="82" y2="44" />
+        <line x1="82" y1="44" x2="66" y2="12" />
+        <line x1="112" y1="24" x2="136" y2="38" />
+        <line x1="-64" y1="8" x2="-88" y2="-4" />
+      </g>
+      <circle cx="-64" cy="8" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="-34" cy="-16" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="0" cy="0" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="-6" cy="38" r="10.5" fill="url(#nodeBlue)" />
+      <circle cx="-46" cy="44" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="36" cy="-12" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="40" cy="-42" r="10.5" fill="url(#nodeCrimson)" />
+      <circle cx="66" cy="12" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="96" cy="-6" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="112" cy="24" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="82" cy="44" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="136" cy="38" r="10.5" fill="url(#nodeTeal)" />
+      <circle cx="-88" cy="-4" r="7.5" fill="url(#nodeWhite)" />
+    </g>
+
+    <!-- GA Parent Graph 2 -->
+    <g transform="translate(1312, 86) scale(0.68)">
+      <g stroke="#505664" stroke-width="5.6" stroke-linecap="round">
+        <line x1="-58" y1="12" x2="-28" y2="-14" /><line x1="-28" y1="-14" x2="6" y2="2" />
+        <line x1="6" y1="2" x2="-4" y2="38" /><line x1="-4" y1="38" x2="-42" y2="42" />
+        <line x1="-42" y1="42" x2="-58" y2="12" />
+        <line x1="6" y1="2" x2="38" y2="-16" /><line x1="38" y1="-16" x2="72" y2="0" />
+        <line x1="72" y1="0" x2="96" y2="-24" /><line x1="96" y1="-24" x2="120" y2="0" />
+        <line x1="120" y1="0" x2="98" y2="32" /><line x1="98" y1="32" x2="68" y2="24" />
+        <line x1="68" y1="24" x2="72" y2="0" />
+        <line x1="98" y1="32" x2="112" y2="54" />
+        <line x1="-28" y1="-14" x2="-36" y2="-40" />
+      </g>
+      <circle cx="-58" cy="12" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="-28" cy="-14" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="6" cy="2" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="-4" cy="38" r="10.5" fill="url(#nodeGold)" />
+      <circle cx="-42" cy="42" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="38" cy="-16" r="10.5" fill="url(#nodeBlue)" />
+      <circle cx="72" cy="0" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="96" cy="-24" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="120" cy="0" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="98" cy="32" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="68" cy="24" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="112" cy="54" r="7.5" fill="url(#nodeWhite)" />
+      <circle cx="-36" cy="-40" r="7.5" fill="url(#nodeWhite)" />
+    </g>
+
+    <!-- Vertical divider line for cross-over mutate -->
+    <line x1="1204" y1="138" x2="1204" y2="196" stroke="var(--c1, #1A2339)" stroke-width="2.6" />
+
+    <!-- GA Offspring Graph -->
+    <g transform="translate(1198, 256) scale(0.76)">
+      <g stroke="#505664" stroke-width="5.6" stroke-linecap="round">
+        <line x1="-68" y1="14" x2="-40" y2="-16" /><line x1="-40" y1="-16" x2="-4" y2="-6" />
+        <line x1="-4" y1="-6" x2="-4" y2="30" /><line x1="-4" y1="30" x2="-42" y2="42" />
+        <line x1="-42" y1="42" x2="-68" y2="14" />
+        <line x1="-4" y1="-6" x2="28" y2="-24" /><line x1="28" y1="-24" x2="58" y2="-4" />
+        <line x1="58" y1="-4" x2="88" y2="-28" /><line x1="88" y1="-28" x2="112" y2="-2" />
+        <line x1="112" y1="-2" x2="96" y2="32" /><line x1="96" y2="32" x2="62" y2="28" />
+        <line x1="62" y1="28" x2="58" y2="-4" />
+        <line x1="28" y1="-24" x2="32" y2="-54" />
+        <line x1="88" y1="-28" x2="96" y2="-54" />
+        <line x1="-42" y1="42" x2="-52" y2="68" />
+        <line x1="62" y1="28" x2="48" y2="54" />
+      </g>
+      <circle cx="-68" cy="14" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="-40" cy="-16" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="-4" cy="-6" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="-4" cy="30" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="-42" cy="42" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="28" cy="-24" r="10.5" fill="url(#nodeGold)" />
+      <circle cx="32" cy="-54" r="10.5" fill="url(#nodeCrimson)" />
+      <circle cx="58" cy="-4" r="10.5" fill="url(#nodeBlue)" />
+      <circle cx="88" cy="-28" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="112" cy="-2" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="96" cy="32" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="62" cy="28" r="10.5" fill="url(#nodeDark)" />
+      <circle cx="96" cy="-54" r="10.5" fill="url(#nodeTeal)" />
+      <circle cx="-52" cy="68" r="7.5" fill="url(#nodeWhite)" />
+      <circle cx="48" cy="54" r="7.5" fill="url(#nodeWhite)" />
+    </g>
+
+    <!-- Arrows around upper-right Replay Buffer and GA -->
+    <path d="M 944,126 Q 992,84 1044,98" fill="none" stroke="var(--c4, #747A88)" stroke-width="2.7" marker-end="url(#arrSlate)" />
+    <path d="M 1108,290 Q 1046,306 994,254" fill="none" stroke="var(--c4, #747A88)" stroke-width="2.7" marker-end="url(#arrSlate)" />
+    <path d="M 918,376 Q 974,358 986,294" fill="none" stroke="var(--c4, #747A88)" stroke-width="2.7" marker-end="url(#arrSlate)" />
+
+    <!-- =========================================================== -->
+    <!-- Right Tall Cylinder: Oracle Cache                           -->
+    <!-- =========================================================== -->
+    <g id="oracle-cache" data-edit="card">
+      <!-- Body -->
+      <path d="M 1114,392 L 1114,974 A 144,44 0 0,0 1402,974 L 1402,392 Z"
+            fill="url(#cylBodyGrad)" stroke="var(--c1, #1A2339)" stroke-width="2" />
+      <!-- Top cap -->
+      <ellipse cx="1258" cy="392" rx="144" ry="44"
+               fill="url(#cylCapGrad)" stroke="var(--c1, #1A2339)" stroke-width="2" />
+
+      <!-- Row 1 cached topology graph -->
+      <g transform="translate(1204, 588) scale(0.86)">
+        <g stroke="#7C8394" stroke-width="5.6" stroke-linecap="round">
+          <line x1="-26" y1="-26" x2="12" y2="-34" />
+          <line x1="12" y1="-34" x2="36" y2="-4" />
+          <line x1="36" y1="-4" x2="22" y2="30" />
+          <line x1="22" y1="30" x2="-18" y2="36" />
+          <line x1="-18" y1="36" x2="-42" y2="6" />
+          <line x1="-42" y1="6" x2="-26" y2="-26" />
+          <line x1="36" y1="-4" x2="64" y2="-10" />
+          <line x1="-42" y1="6" x2="-66" y2="8" />
+          <line x1="-26" y1="-26" x2="-40" y2="-50" />
+          <line x1="-18" y1="36" x2="-30" y2="60" />
+          <line x1="22" y1="30" x2="38" y2="54" />
+        </g>
+        <circle cx="-26" cy="-26" r="10.5" fill="url(#nodeDark)" />
+        <circle cx="12" cy="-34" r="10.5" fill="url(#nodeDark)" />
+        <circle cx="36" cy="-4" r="10.5" fill="url(#nodeDark)" />
+        <circle cx="22" cy="30" r="10.5" fill="url(#nodeDark)" />
+        <circle cx="-18" cy="36" r="10.5" fill="url(#nodeDark)" />
+        <circle cx="-42" cy="6" r="10.5" fill="url(#nodeDark)" />
+        <circle cx="64" cy="-10" r="10.5" fill="url(#nodeBlue)" />
+        <circle cx="-66" cy="8" r="7.5" fill="url(#nodeWhite)" />
+        <circle cx="-40" cy="-50" r="7.5" fill="url(#nodeWhite)" />
+        <circle cx="-30" cy="60" r="7.5" fill="url(#nodeWhite)" />
+        <circle cx="38" cy="54" r="7.5" fill="url(#nodeWhite)" />
+      </g>
+
+      <!-- Row 2 cached topology graph -->
+      <g transform="translate(1204, 740) scale(0.86)">
+        <g stroke="#7C8394" stroke-width="5.6" stroke-linecap="round">
+          <line x1="-30" y1="-20" x2="8" y2="-32" />
+          <line x1="8" y1="-32" x2="34" y2="-2" />
+          <line x1="34" y1="-2" x2="18" y2="30" />
+          <line x1="18" y1="30" x2="-20" y2="34" />
+          <line x1="-20" y1="34" x2="-44" y2="6" />
+          <line x1="-44" y1="6" x2="-30" y2="-20" />
+          <line x1="34" y1="-2" x2="58" y2="-28" />
+          <line x1="34" y1="-2" x2="62" y2="20" />
+          <line x1="-30" y1="-20" x2="-46" y2="-44" />
+          <line x1="-20" y1="34" x2="-32" y2="58" />
+        </g>
+        <circle cx="-30" cy="-20" r="10.5" fill="url(#nodeDark)" />
+        <circle cx="8" cy="-32" r="10.5" fill="url(#nodeDark)" />
+        <circle cx="34" cy="-2" r="10.5" fill="url(#nodeDark)" />
+        <circle cx="18" cy="30" r="10.5" fill="url(#nodeBlue)" />
+        <circle cx="-20" cy="34" r="10.5" fill="url(#nodeDark)" />
+        <circle cx="-44" cy="6" r="10.5" fill="url(#nodeDark)" />
+        <circle cx="58" cy="-28" r="10.5" fill="url(#nodeCrimson)" />
+        <circle cx="62" cy="20" r="7.5" fill="url(#nodeWhite)" />
+        <circle cx="-46" cy="-44" r="7.5" fill="url(#nodeWhite)" />
+        <circle cx="-32" cy="58" r="7.5" fill="url(#nodeWhite)" />
+      </g>
+
+      <!-- Row 3 cached topology graph -->
+      <g transform="translate(1204, 888) scale(0.86)">
+        <g stroke="#7C8394" stroke-width="5.6" stroke-linecap="round">
+          <line x1="-28" y1="-24" x2="10" y2="-32" />
+          <line x1="10" y1="-32" x2="34" y2="-2" />
+          <line x1="34" y1="-2" x2="18" y2="30" />
+          <line x1="18" y1="30" x2="-20" y2="34" />
+          <line x1="-20" y1="34" x2="-42" y2="6" />
+          <line x1="-42" y1="6" x2="-28" y2="-24" />
+          <line x1="34" y1="-2" x2="62" y2="-18" />
+          <line x1="34" y1="-2" x2="58" y2="26" />
+          <line x1="-28" y1="-24" x2="-42" y2="-52" />
+          <line x1="-42" y1="6" x2="-66" y2="12" />
+          <line x1="-20" y1="34" x2="-28" y2="60" />
+        </g>
+        <circle cx="-28" cy="-24" r="10.5" fill="url(#nodeDark)" />
+        <circle cx="10" cy="-32" r="10.5" fill="url(#nodeDark)" />
+        <circle cx="34" cy="-2" r="10.5" fill="url(#nodeDark)" />
+        <circle cx="18" cy="30" r="10.5" fill="url(#nodeBlue)" />
+        <circle cx="-20" cy="34" r="10.5" fill="url(#nodeDark)" />
+        <circle cx="-42" cy="6" r="10.5" fill="url(#nodeDark)" />
+        <circle cx="62" cy="-18" r="10.5" fill="url(#nodeCrimson)" />
+        <circle cx="58" cy="26" r="10.5" fill="url(#nodeCrimson)" />
+        <circle cx="-42" cy="-52" r="10.5" fill="url(#nodeBlue)" />
+        <circle cx="-66" cy="12" r="7.5" fill="url(#nodeWhite)" />
+        <circle cx="-28" cy="60" r="7.5" fill="url(#nodeWhite)" />
+      </g>
+    </g>
+
+    <!-- Arrows between Loop Nodes and Oracle Cache -->
+    <path d="M 930,720 Q 1012,764 1094,704" fill="none" stroke="var(--c4, #747A88)" stroke-width="3" marker-end="url(#arrSlate)" />
+    <line x1="744" y1="924" x2="1096" y2="924" stroke="var(--c4, #747A88)" stroke-width="3" marker-end="url(#arrSlate)" />
+  </svg>
+
+  <!-- Crisp HTML Labels -->
+  <div class="overlay-text rl-top-title" data-edit="badge">RL</div>
+  <div class="overlay-text ga-top-title" data-edit="badge">GA</div>
+  <div class="overlay-text ga-mid-label" data-edit="badge">交叉变异</div>
+
+  <!-- Loop repeat label -->
+  <div class="loop-label" data-edit="badge">重复 <i>N</i> 次</div>
+
+  <!-- Node (iii): RL Formula + Description + Action Probability Table -->
+  <div class="rl-formula" data-edit="formula">
+    <span class="expect-wrap">
+      <span class="expect-op">
+        <span class="expect-e">&#x1D53C;</span>
+        <span class="expect-sub"><i>a</i><sub><i>t</i></sub> ~ <i>&#x03C0;</i><sub><i>&#x03B8;</i></sub></span>
+      </span>
+      <span class="bracket-box">
+        <span class="sum-op">
+          <span class="sum-top"><i>T</i></span>
+          <span class="sum-sym">&#x2211;</span>
+          <span class="sum-bot"><i>t</i>=0</span>
+        </span>
+        <span class="reward-expr"><i>R</i>(<i>a</i><sub><i>t</i></sub>&#x2009;<span style="margin-right:3px;">,</span><i>s</i><sub><i>t</i></sub>)</span>
+      </span>
+    </span>
+  </div>
+  <div class="rl-desc" data-edit="badge">调整策略动作<br />分布以最大化<br />累积奖励</div>
+  <table class="rl-table" data-edit="card">
+    <tr><td>A</td><td>0.5</td></tr>
+    <tr><td>B</td><td>0.3</td></tr>
+    <tr><td>C</td><td>0.2</td></tr>
+  </table>
+  <div class="overlay-text step-tag" style="left: 646px; top: 212px; width: 42px;" data-edit="badge">(iii)</div>
+
+  <!-- Node (iv): Sequence Augmentation -->
+  <div class="overlay-text node-label" style="left: 112px; top: 416px; width: 184px;" data-edit="badge">序列增强</div>
+  <div class="seq-code" style="top: 486px;" data-edit="formula">S0:[N1-E2-N3-E1-N4-E2-N5]</div>
+  <div class="seq-code" style="top: 574px;" data-edit="formula">P1:[N3-E1-N1-E2-N5-E2-N4]<br />P2:[N4-E2-N5-E1-N3-E2-N1]<br />P3:[N5-E2-N4-E2-N1-E1-N3]</div>
+  <div class="overlay-text step-tag" style="left: 332px; top: 534px; width: 40px;" data-edit="badge">(iv)</div>
+
+  <!-- Node (ii): Compute Rewards -->
+  <div class="overlay-text node-label" style="left: 774px; top: 422px; width: 188px;" data-edit="badge">奖励评估</div>
+  <div class="score-txt" style="left: 904px; top: 525px;" data-edit="badge">0.851</div>
+  <div class="score-txt" style="left: 904px; top: 613px;" data-edit="badge">0.791</div>
+  <div class="overlay-text step-tag" style="left: 988px; top: 530px; width: 40px;" data-edit="badge">(ii)</div>
+
+  <!-- Node (i): Mamba Generate -->
+  <div class="overlay-text node-label" style="left: 446px; top: 722px; width: 180px;" data-edit="badge">Mamba</div>
+  <div class="overlay-text node-label" style="left: 446px; top: 932px; width: 180px;" data-edit="badge">生成采样</div>
+  <div class="overlay-text step-tag" style="left: 646px; top: 826px; width: 38px;" data-edit="badge">(i)</div>
+
+  <!-- Oracle Cache Titles & Scores -->
+  <div class="cache-cap-title" data-edit="badge">评估缓存库</div>
+  <div class="cache-col-hdr" style="left: 1126px; width: 158px;" data-edit="badge">规范化<br />拓扑序列</div>
+  <div class="cache-col-hdr" style="left: 1290px; width: 96px;" data-edit="badge">缓存<br />奖励</div>
+  <div class="cache-score" style="top: 576px;" data-edit="badge">0.851</div>
+  <div class="cache-score" style="top: 726px;" data-edit="badge">0.791</div>
+  <div class="cache-score" style="top: 874px;" data-edit="badge">0.732</div>
+
+  <!-- Connecting arrow labels -->
+  <div class="arrow-label" style="left: 932px; top: 774px; width: 140px;" data-edit="badge">写入缓存</div>
+  <div class="arrow-label" style="left: 836px; top: 888px; width: 176px;" data-edit="badge">检索缓存奖励</div>
+</div>
+</body>
+</html>

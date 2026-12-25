@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>结构化程序图注意力编码与序列解码网络架构</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #1F2937;
+    --ink-muted: #6B7280;
+    --c1: #F59A27;
+    --c1-dark: #D9680E;
+    --c1-tint: #FBE8D6;
+    --c2: #B63013;
+    --c2-dark: #7D0A06;
+    --c2-tint: #F5DFDD;
+    --c3: #4FA9F1;
+    --c3-tint: #DCEEFD;
+    --c4: #39AD8C;
+    --c4-tint: #DFF2EC;
+    --c5: #6E2F9C;
+    --c5-tint: #EAE3F5;
+    --c6: #5768AC;
+    --c6-dark: #283E96;
+    --c6-tint: #C3CAE8;
+    --line-soft: #C7CCD6;
+    --node-soft: #ECEEF2;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg, #FFFFFF);
+    font-family: "Microsoft YaHei", "Noto Sans CJK SC", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink-primary, #1F2937);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1170px;
+    height: 666px;
+    overflow: hidden;
+    background: var(--canvas-bg, #FFFFFF);
+  }
+
+  /* 全图底层 SVG 矢量化层 */
+  .main-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1170px;
+    height: 666px;
+    display: block;
+    pointer-events: none;
+  }
+
+  /* 通用绝对定位文字标签 */
+  .label {
+    position: absolute;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--ink-primary, #1F2937);
+    line-height: 1.25;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .label-sub {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--ink-primary, #1F2937);
+  }
+
+  /* 左侧候选程序代码框 */
+  .code-box {
+    position: absolute;
+    left: 44px;
+    top: 141px;
+    width: 287px;
+    height: 166px;
+    border: 1.8px solid var(--ink-primary, #1F2937);
+    background: var(--canvas-bg, #FFFFFF);
+    padding: 18px 18px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 16.5px;
+    line-height: 1.52;
+    color: var(--ink-primary, #1F2937);
+    white-space: pre;
+    letter-spacing: 0.1px;
+  }
+
+  /* 虚线容器框 */
+  .dash-box {
+    position: absolute;
+    border: 2px dashed var(--ink-primary, #1F2937);
+    border-radius: 14px;
+    background: transparent;
+  }
+
+  /* 模块矩形 */
+  .module-block {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #FFFFFF;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    text-align: center;
+    line-height: 1.18;
+    border-radius: 2px;
+  }
+
+  /* 向量小方块 */
+  .tok {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 1px;
+    font-family: "Times New Roman", "STIXGeneral", Georgia, serif;
+    font-size: 14px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .tok i {
+    font-style: italic;
+  }
+
+  .tok .ss, .eps-tok .ss {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    line-height: 0.92;
+    margin-left: 1px;
+    vertical-align: middle;
+  }
+
+  .tok .ss sup, .eps-tok .ss sup {
+    font-size: 8.8px;
+    font-style: normal;
+    line-height: 0.9;
+    margin: 0;
+  }
+
+  .tok .ss sub, .eps-tok .ss sub {
+    font-size: 8.8px;
+    font-style: normal;
+    line-height: 0.9;
+    margin: 0;
+  }
+
+  .tok .ss sub.it {
+    font-style: italic;
+    font-size: 8.2px;
+  }
+
+  .tok sub {
+    font-size: 10px;
+    vertical-align: -0.26em;
+    font-style: normal;
+    margin-left: 0.5px;
+  }
+
+  .tok-o-out {
+    background: var(--c2-dark, #7D0A06);
+    color: #FFFFFF;
+    font-size: 16.5px;
+  }
+
+  .tok-o-in-1 {
+    background: var(--c1, #F59A27);
+    color: #1F2937;
+    font-size: 13.5px;
+  }
+
+  .tok-o-in-2 {
+    background: var(--c1-dark, #D9680E);
+    color: #111827;
+    font-size: 13.5px;
+  }
+
+  .tok-h-out {
+    background: var(--c6-dark, #283E96);
+    color: #FFFFFF;
+    font-size: 15px;
+  }
+
+  .tok-h-in {
+    background: var(--c6-tint, #C3CAE8);
+    color: var(--ink-primary, #1F2937);
+    font-size: 15px;
+  }
+
+  .lstm-cell {
+    position: absolute;
+    width: 26px;
+    height: 48px;
+    top: 141px;
+    background: var(--c5, #6E2F9C);
+    border-radius: 1px;
+  }
+
+  /* 顶部输出词元公式 */
+  .eps-tok {
+    position: absolute;
+    top: 23px;
+    width: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Times New Roman", "STIXGeneral", Georgia, serif;
+    font-size: 18px;
+    color: var(--ink-primary, #1F2937);
+    line-height: 1;
+  }
+
+  .eps-tok .ss sup, .eps-tok .ss sub {
+    font-size: 10px;
+  }
+
+  /* 面板角标 */
+  .panel-tag {
+    position: absolute;
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--ink-primary, #1F2937);
+    line-height: 1;
+  }
+
+  /* 图节点HTML/SVG文字辅助 */
+  .g-text {
+    font-family: "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif;
+    font-size: 13.5px;
+    font-weight: 500;
+    fill: var(--ink-primary, #1F2937);
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+
+  .math-svg {
+    font-family: "Times New Roman", "STIXGeneral", Georgia, serif;
+    font-style: italic;
+    font-size: 14.5px;
+    fill: var(--ink-primary, #1F2937);
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+
+  .math-svg-white {
+    font-family: "Times New Roman", "STIXGeneral", Georgia, serif;
+    font-style: italic;
+    font-size: 14.5px;
+    fill: #FFFFFF;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- 底层完整矢量图：连线、箭头、左侧候选程序图、底部程序片段、右侧图注意力缩放机制 -->
+  <svg class="main-svg" viewBox="0 0 1170 666" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+    <defs>
+      <marker id="arr-blk" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse">
+        <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#1F2937"/>
+      </marker>
+      <marker id="arr-blk-sm" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#1F2937"/>
+      </marker>
+      <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.6" markerHeight="5.6" orient="auto-start-reverse">
+        <path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="var(--c5, #6E2F9C)"/>
+      </marker>
+      <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto-start-reverse">
+        <path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="var(--c1-dark, #D9680E)"/>
+      </marker>
+      <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto-start-reverse">
+        <path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="var(--c6-dark, #283E96)"/>
+      </marker>
+      <marker id="arr-blue-f1" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto-start-reverse">
+        <path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="#4C5FA9"/>
+      </marker>
+      <marker id="arr-blue-f2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto-start-reverse">
+        <path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="#8C99CC"/>
+      </marker>
+      <marker id="arr-blue-f3" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto-start-reverse">
+        <path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="#CBD2EB"/>
+      </marker>
+      <marker id="arr-brn-f1" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto-start-reverse">
+        <path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="#9E4812"/>
+      </marker>
+      <marker id="arr-brn-f2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto-start-reverse">
+        <path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="#E3BEA6"/>
+      </marker>
+      <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.6" markerHeight="5.6" orient="auto-start-reverse">
+        <path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="#21724E"/>
+      </marker>
+      <marker id="arr-mag" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="4.6" markerHeight="4.6" orient="auto-start-reverse">
+        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#B63098"/>
+      </marker>
+      <marker id="arr-amber-w" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="4.6" markerHeight="4.6" orient="auto-start-reverse">
+        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#F59A27"/>
+      </marker>
+    </defs>
+
+    <!-- 1. 左侧：候选程序 -> 候选程序图 向下箭头 -->
+    <line x1="187" y1="340" x2="187" y2="369" stroke="#1F2937" stroke-width="1.5" marker-end="url(#arr-blk)"/>
+
+    <!-- 1b. 候选程序图 -> 程序片段 向右箭头 -->
+    <line x1="326" y1="538" x2="352" y2="538" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+
+    <!-- 2. 左侧候选程序图内部树结构 -->
+    <g data-edit="illustration">
+      <!-- 连接线 -->
+      <line x1="126" y1="401" x2="165" y2="401" stroke="#374151" stroke-width="1.2"/>
+      <line x1="191" y1="417" x2="191" y2="432" stroke="#374151" stroke-width="1.2"/>
+      <path d="M 183 468 Q 160 478 148 492" fill="none" stroke="#374151" stroke-width="1.2"/>
+      <path d="M 200 468 Q 222 478 232 492" fill="none" stroke="#374151" stroke-width="1.2"/>
+      <path d="M 141 516 Q 130 526 124 538" fill="none" stroke="#374151" stroke-width="1.2"/>
+      <path d="M 237 516 Q 241 526 243 534" fill="none" stroke="#374151" stroke-width="1.2"/>
+      <path d="M 250 568 Q 258 577 265 586" fill="none" stroke="#374151" stroke-width="1.2"/>
+
+      <!-- def & run 菱形 -->
+      <polygon points="101,385 130,401 101,417 72,401" fill="var(--c1-tint, #FBE8D6)" stroke="var(--c1-dark, #D9680E)" stroke-width="1.5"/>
+      <text x="101" y="401" class="g-text">def</text>
+
+      <polygon points="191,385 220,401 191,417 162,401" fill="var(--c1-tint, #FBE8D6)" stroke="var(--c1-dark, #D9680E)" stroke-width="1.5"/>
+      <text x="191" y="401" class="g-text">run</text>
+
+      <!-- ifelse 圆 -->
+      <circle cx="191" cy="451" r="19" fill="var(--c5-tint, #EAE3F5)" stroke="var(--c5, #6E2F9C)" stroke-width="1.5"/>
+      <text x="191" y="451" class="g-text" font-size="11.5">ifelse</text>
+
+      <!-- inTarget 圆角矩形 -->
+      <rect x="105" y="492" width="76" height="24" rx="5" fill="var(--c4-tint, #DFF2EC)" stroke="var(--c4, #39AD8C)" stroke-width="1.5"/>
+      <text x="143" y="504" class="g-text" font-size="12.5">inTarget</text>
+
+      <!-- action 矩形 -->
+      <rect x="200" y="492" width="69" height="24" rx="1.5" fill="var(--c3-tint, #DCEEFD)" stroke="var(--c3, #4FA9F1)" stroke-width="1.5"/>
+      <text x="234.5" y="504" class="g-text" font-size="12.5">action</text>
+
+      <!-- objA 圆角矩形 -->
+      <rect x="86" y="538" width="70" height="24" rx="5" fill="var(--c2-tint, #F5DFDD)" stroke="var(--c2, #B63013)" stroke-width="1.5"/>
+      <text x="121" y="550" class="g-text" font-size="12.5">objA</text>
+
+      <!-- else 圆 -->
+      <circle cx="244" cy="552" r="19" fill="var(--c5-tint, #EAE3F5)" stroke="var(--c5, #6E2F9C)" stroke-width="1.5"/>
+      <text x="244" y="552" class="g-text" font-size="12.5">else</text>
+
+      <!-- moveLeft 矩形 -->
+      <rect x="228" y="586" width="78" height="24" rx="1.5" fill="var(--c3-tint, #DCEEFD)" stroke="var(--c3, #4FA9F1)" stroke-width="1.5"/>
+      <text x="267" y="598" class="g-text" font-size="12">moveLeft</text>
+    </g>
+
+    <!-- 3. 底部：程序片段 S1 与 S2 -->
+    <g data-edit="illustration">
+      <!-- S1 (cx ≈ 415) -->
+      <g transform="translate(362, 498) scale(0.55)">
+        <line x1="56" y1="30" x2="88" y2="30" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5,4"/>
+        <line x1="108" y1="45" x2="108" y2="62" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5,4"/>
+        <path d="M 96 96 Q 74 106 60 120" fill="none" stroke="#1F2937" stroke-width="2.2"/>
+        <path d="M 118 96 Q 134 106 142 120" fill="none" stroke="#1F2937" stroke-width="2.2"/>
+        <path d="M 52 152 Q 42 162 34 176" fill="none" stroke="#1F2937" stroke-width="2.2"/>
+        <path d="M 148 152 Q 152 162 154 170" fill="none" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5,4"/>
+        <path d="M 162 200 Q 170 212 178 220" fill="none" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5,4"/>
+
+        <polygon points="35,14 60,30 35,46 10,30" fill="#ECEEF2" stroke="#C5CAD3" stroke-width="2"/>
+        <polygon points="108,14 133,30 108,46 83,30" fill="#ECEEF2" stroke="#C5CAD3" stroke-width="2"/>
+        <circle cx="108" cy="79" r="21" fill="var(--c5-tint, #EAE3F5)" stroke="var(--c5, #6E2F9C)" stroke-width="2.5"/>
+        <rect x="34" y="121" width="44" height="32" rx="7" fill="var(--c4-tint, #DFF2EC)" stroke="var(--c4, #39AD8C)" stroke-width="2.5"/>
+        <rect x="122" y="121" width="38" height="32" rx="3" fill="var(--c3-tint, #DCEEFD)" stroke="var(--c3, #4FA9F1)" stroke-width="2.5"/>
+        <rect x="10" y="176" width="40" height="32" rx="7" fill="var(--c2-tint, #F5DFDD)" stroke="var(--c2, #B63013)" stroke-width="2.5"/>
+        <circle cx="155" cy="186" r="19" fill="#ECEEF2" stroke="#C5CAD3" stroke-width="2"/>
+        <rect x="160" y="218" width="34" height="28" rx="3" fill="#ECEEF2" stroke="#C5CAD3" stroke-width="2"/>
+      </g>
+      <text x="427" y="611" class="math-svg" font-size="14">S<tspan dy="4" font-size="10">1</tspan></text>
+
+      <!-- S2 (cx ≈ 664) -->
+      <g transform="translate(596, 498) scale(0.55)">
+        <line x1="56" y1="30" x2="88" y2="30" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5,4"/>
+        <line x1="108" y1="45" x2="108" y2="62" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5,4"/>
+        <path d="M 96 96 Q 74 106 60 120" fill="none" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5,4"/>
+        <path d="M 118 96 Q 134 106 142 120" fill="none" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5,4"/>
+        <path d="M 52 152 Q 42 162 34 176" fill="none" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5,4"/>
+        <path d="M 148 152 Q 152 162 154 170" fill="none" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5,4"/>
+        <path d="M 162 200 Q 170 212 178 220" fill="none" stroke="#1F2937" stroke-width="2.2"/>
+
+        <polygon points="35,14 60,30 35,46 10,30" fill="#ECEEF2" stroke="#C5CAD3" stroke-width="2"/>
+        <polygon points="108,14 133,30 108,46 83,30" fill="#ECEEF2" stroke="#C5CAD3" stroke-width="2"/>
+        <circle cx="108" cy="79" r="21" fill="#ECEEF2" stroke="#C5CAD3" stroke-width="2"/>
+        <rect x="34" y="121" width="44" height="32" rx="7" fill="#ECEEF2" stroke="#C5CAD3" stroke-width="2"/>
+        <rect x="122" y="121" width="38" height="32" rx="3" fill="#ECEEF2" stroke="#C5CAD3" stroke-width="2"/>
+        <rect x="10" y="176" width="40" height="32" rx="7" fill="#ECEEF2" stroke="#C5CAD3" stroke-width="2"/>
+        <circle cx="155" cy="186" r="19" fill="var(--c5-tint, #EAE3F5)" stroke="var(--c5, #6E2F9C)" stroke-width="2.5"/>
+        <rect x="160" y="218" width="34" height="28" rx="3" fill="var(--c3-tint, #DCEEFD)" stroke="var(--c3, #4FA9F1)" stroke-width="2.5"/>
+      </g>
+      <text x="664" y="611" class="math-svg" font-size="14">S<tspan dy="4" font-size="10">2</tspan></text>
+
+      <!-- S1/S2 上行彩色曲线箭头 -->
+      <path d="M 412 505 C 414 489, 419 485, 424 470" fill="none" stroke="var(--c1-dark, #D9680E)" stroke-width="1.35" marker-end="url(#arr-orange)"/>
+      <path d="M 632 511 C 555 508, 492 496, 444 470" fill="none" stroke="var(--c1-dark, #D9680E)" stroke-width="1.35" marker-end="url(#arr-orange)"/>
+      <path d="M 443 509 C 520 508, 578 497, 636 470" fill="none" stroke="var(--c6-dark, #283E96)" stroke-width="1.35" marker-end="url(#arr-blue)"/>
+      <path d="M 656 502 C 657 489, 659 482, 661 470" fill="none" stroke="var(--c6-dark, #283E96)" stroke-width="1.35" marker-end="url(#arr-blue)"/>
+
+      <!-- 底部大括号 -->
+      <path d="M 380 618 C 380 626, 388 628, 398 628 L 525 628 C 534 628, 538 632, 540 638 C 542 632, 546 628, 555 628 L 682 628 C 692 628, 700 626, 700 618" fill="none" stroke="#1F2937" stroke-width="1.4"/>
+    </g>
+
+    <!-- 4. (a) 和 (b) 内部竖直虚线分隔线 + 上行短黑箭头 -->
+    <g>
+      <!-- (a) 内部中间分隔线 -->
+      <line x1="448" y1="246" x2="448" y2="416" stroke="#B0B7C3" stroke-width="1.4" stroke-dasharray="4,4"/>
+      <!-- (b) 内部 4|2 分隔线 -->
+      <line x1="704" y1="246" x2="704" y2="416" stroke="#B0B7C3" stroke-width="1.4" stroke-dasharray="4,4"/>
+
+      <!-- (a) 解释器 -> O 块 (4 箭头) -->
+      <line x1="388" y1="418" x2="388" y2="399" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="427" y1="418" x2="427" y2="399" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="469" y1="418" x2="469" y2="399" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="508" y1="418" x2="508" y2="399" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+
+      <!-- (a) O 块 -> 卷积 (4 箭头) -->
+      <line x1="388" y1="368" x2="388" y2="349" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="427" y1="368" x2="427" y2="349" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="469" y1="368" x2="469" y2="349" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="508" y1="368" x2="508" y2="349" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+
+      <!-- (a) 卷积 -> O' 块 (2 箭头) -->
+      <line x1="408" y1="298" x2="408" y2="278" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="489" y1="298" x2="489" y2="278" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+
+      <!-- (b) 节点嵌入 -> h 块 (6 箭头) -->
+      <line x1="566" y1="418" x2="566" y2="399" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="605" y1="418" x2="605" y2="399" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="644" y1="418" x2="644" y2="399" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="683" y1="418" x2="683" y2="399" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="726" y1="418" x2="726" y2="399" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="765" y1="418" x2="765" y2="399" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+
+      <!-- (b) h 块 -> 图注意力 (6 箭头) -->
+      <line x1="566" y1="368" x2="566" y2="349" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="605" y1="368" x2="605" y2="349" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="644" y1="368" x2="644" y2="349" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="683" y1="368" x2="683" y2="349" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="726" y1="368" x2="726" y2="349" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="765" y1="368" x2="765" y2="349" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+
+      <!-- (b) 图注意力 -> h' 块 (6 箭头) -->
+      <line x1="566" y1="298" x2="566" y2="278" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="605" y1="298" x2="605" y2="278" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="644" y1="298" x2="644" y2="278" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="683" y1="298" x2="683" y2="278" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="726" y1="298" x2="726" y2="278" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="765" y1="298" x2="765" y2="278" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+    </g>
+
+    <!-- 5. 编码层 (O', h') -> LSTM 总线路由箭头 -->
+    <g>
+      <!-- S1 状态嵌入 O'1 (cx=408) -> LSTM 1..4 渐变蓝色总线 -->
+      <polyline points="408,248 408,216 423,216" fill="none" stroke="var(--c6-dark, #283E96)" stroke-width="1.5"/>
+      <line x1="423" y1="216" x2="423" y2="192" stroke="var(--c6-dark, #283E96)" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+      <polyline points="423,216 481,216 481,192" fill="none" stroke="#4C5FA9" stroke-width="1.35" marker-end="url(#arr-blue-f1)"/>
+      <polyline points="481,216 539,216 539,192" fill="none" stroke="#8C99CC" stroke-width="1.25" marker-end="url(#arr-blue-f2)"/>
+      <polyline points="539,216 596,216 596,192" fill="none" stroke="#CBD2EB" stroke-width="1.2" marker-end="url(#arr-blue-f3)"/>
+
+      <!-- h'1..h'4 -> LSTM 1..4 渐淡蓝线 -->
+      <polyline points="566,248 566,222 423,222 423,216" fill="none" stroke="var(--c6-dark, #283E96)" stroke-width="1.3"/>
+      <polyline points="605,248 605,222 481,222 481,216" fill="none" stroke="#4C5FA9" stroke-width="1.15"/>
+      <polyline points="644,248 644,222 539,222 539,216" fill="none" stroke="#8C99CC" stroke-width="1.05"/>
+      <polyline points="683,248 683,222 596,222 596,216" fill="none" stroke="#CBD2EB" stroke-width="1.0"/>
+
+      <!-- S2 状态嵌入 O'2 (cx=489) -> LSTM 5..6 渐变棕橙总线 -->
+      <polyline points="489,248 489,209 653,209" fill="none" stroke="#9E4812" stroke-width="1.4"/>
+      <line x1="653" y1="209" x2="653" y2="192" stroke="#9E4812" stroke-width="1.4" marker-end="url(#arr-brn-f1)"/>
+      <polyline points="653,209 711,209 711,192" fill="none" stroke="#E3BEA6" stroke-width="1.25" marker-end="url(#arr-brn-f2)"/>
+
+      <!-- h'5..h'6 -> LSTM 5..6 -->
+      <polyline points="726,248 726,226 653,226 653,209" fill="none" stroke="#9E4812" stroke-width="1.25"/>
+      <polyline points="765,248 765,226 711,226 711,209" fill="none" stroke="#E3BEA6" stroke-width="1.1"/>
+
+      <!-- 汇聚节点圆点 -->
+      <circle cx="423" cy="216" r="2.6" fill="var(--c6-dark, #283E96)"/>
+      <circle cx="653" cy="209" r="2.6" fill="#9E4812"/>
+    </g>
+
+    <!-- 6. LSTM 横向紫箭头 + LSTM->MLP 黑箭头 + MLP->词元 黑箭头 -->
+    <g>
+      <line x1="436" y1="165" x2="465" y2="165" stroke="var(--c5, #6E2F9C)" stroke-width="1.4" marker-end="url(#arr-purple)"/>
+      <line x1="494" y1="165" x2="523" y2="165" stroke="var(--c5, #6E2F9C)" stroke-width="1.4" marker-end="url(#arr-purple)"/>
+      <line x1="552" y1="165" x2="581" y2="165" stroke="var(--c5, #6E2F9C)" stroke-width="1.4" marker-end="url(#arr-purple)"/>
+      <line x1="609" y1="165" x2="637" y2="165" stroke="var(--c5, #6E2F9C)" stroke-width="1.4" marker-end="url(#arr-purple)"/>
+      <line x1="666" y1="165" x2="695" y2="165" stroke="var(--c5, #6E2F9C)" stroke-width="1.4" marker-end="url(#arr-purple)"/>
+
+      <!-- 6 向上到 MLP -->
+      <line x1="423" y1="140" x2="423" y2="119" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="481" y1="140" x2="481" y2="119" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="539" y1="140" x2="539" y2="119" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="596" y1="140" x2="596" y2="119" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="653" y1="140" x2="653" y2="119" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="711" y1="140" x2="711" y2="119" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+
+      <!-- 6 向上到输出词元 -->
+      <line x1="423" y1="71" x2="423" y2="51" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="481" y1="71" x2="481" y2="51" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="539" y1="71" x2="539" y2="51" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="596" y1="71" x2="596" y2="51" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="653" y1="71" x2="653" y2="51" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+      <line x1="711" y1="71" x2="711" y2="51" stroke="#1F2937" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+
+      <!-- 右侧序列解码浅灰括号 -->
+      <path d="M 833 70 L 845 70 L 845 189 L 833 189" fill="none" stroke="#D1D5DB" stroke-width="1.6"/>
+    </g>
+
+    <!-- 7. 右侧：图注意力机制放大子图 -->
+    <g data-edit="illustration" transform="translate(14, 0)">
+      <!-- 从 GAT 模块向右引出的蓝色大括号 -->
+      <path d="M 784 297 C 790 297, 792 302, 792 309 L 792 316 C 792 321, 795 323, 799 324 C 795 325, 792 327, 792 332 L 792 339 C 792 346, 790 351, 784 351" fill="none" stroke="var(--c3, #4FA9F1)" stroke-width="2"/>
+
+      <!-- 淡蓝多边形注意力感受野背景（无虚线边框，贴合原图清透质感） -->
+      <polygon points="894,242 988,278 972,356 894,398 818,370 818,284" fill="var(--c3-tint, #DCEEFD)" fill-opacity="0.72" stroke="none"/>
+
+      <!-- 淡灰非聚焦上下文图结构 -->
+      <line x1="862" y1="224" x2="904" y2="224" stroke="#E0E4EA" stroke-width="1.5"/>
+      <line x1="918" y1="238" x2="918" y2="255" stroke="#D1D5DB" stroke-width="1.4" stroke-dasharray="3,3"/>
+      <path d="M 941 320 Q 954 332 958 346" fill="none" stroke="#D1D5DB" stroke-width="1.4" stroke-dasharray="3,3"/>
+      <path d="M 966 376 Q 974 388 978 398" fill="none" stroke="#D1D5DB" stroke-width="1.4" stroke-dasharray="3,3"/>
+
+      <!-- 灰色背景节点 -->
+      <polygon points="852,208 874,224 852,240 830,224" fill="#ECEEF2" stroke="#D1D5DB" stroke-width="1.2"/>
+      <polygon points="918,208 940,224 918,240 896,224" fill="#ECEEF2" stroke="#D1D5DB" stroke-width="1.2"/>
+      <circle cx="964" cy="364" r="18" fill="#ECEEF2" stroke="#D1D5DB" stroke-width="1.2"/>
+      <rect x="959" y="400" width="32" height="28" rx="1" fill="#ECEEF2" stroke="#D1D5DB" stroke-width="1.2"/>
+
+      <!-- 注意力聚合波浪消息边（紫红 + 琥珀双波纹） -->
+      <path d="M 901 267 Q 893 277 893 283 Q 893 289 885 297 Q 877 305 877 306" fill="none" stroke="#B63098" stroke-width="1.7" marker-end="url(#arr-mag)"/>
+      <path d="M 905 272 Q 899 282 899 289 Q 899 295 890 302 Q 883 308 880 310" fill="none" stroke="var(--c1, #F59A27)" stroke-width="1.7" marker-end="url(#arr-amber-w)"/>
+
+      <path d="M 832 346 Q 832 336 838 334 Q 844 332 844 323 Q 844 316 849 314" fill="none" stroke="#B63098" stroke-width="1.7" marker-end="url(#arr-mag)"/>
+      <path d="M 838 348 Q 839 341 845 339 Q 851 337 851 329 Q 851 322 855 319" fill="none" stroke="var(--c1, #F59A27)" stroke-width="1.7" marker-end="url(#arr-amber-w)"/>
+
+      <path d="M 848 294 C 826 272, 814 300, 829 316 C 836 323, 845 322, 849 317" fill="none" stroke="#B63098" stroke-width="1.6" marker-end="url(#arr-mag)"/>
+      <path d="M 845 298 C 830 282, 822 301, 833 313 C 838 318, 844 318, 847 315" fill="none" stroke="var(--c1, #F59A27)" stroke-width="1.5"/>
+
+      <!-- h2 -> h'2 绿色更新箭头 -->
+      <line x1="876" y1="330" x2="907" y2="387" stroke="#21724E" stroke-width="1.8" marker-end="url(#arr-green)"/>
+
+      <!-- 活跃节点 h1 (紫圆) -->
+      <circle cx="918" cy="264" r="19" fill="#FFFFFF" stroke="var(--c5, #6E2F9C)" stroke-width="2.1"/>
+      <text x="915" y="264" class="math-svg" font-size="14.5" font-weight="bold">h</text>
+      <text x="922" y="259" font-family="Times New Roman, serif" font-size="9.5" fill="#1F2937" text-anchor="middle">1</text>
+      <text x="922" y="270" font-family="Times New Roman, serif" font-size="9.5" fill="#1F2937" text-anchor="middle">1</text>
+
+      <!-- 活跃节点 h2 (绿圆) -->
+      <circle cx="868" cy="312" r="20" fill="#FFFFFF" stroke="#21724E" stroke-width="2.3"/>
+      <text x="865" y="312" class="math-svg" font-size="14.5" font-weight="bold">h</text>
+      <text x="872" y="307" font-family="Times New Roman, serif" font-size="9.5" fill="#1F2937" text-anchor="middle">1</text>
+      <text x="872" y="318" font-family="Times New Roman, serif" font-size="9.5" fill="#1F2937" text-anchor="middle">2</text>
+
+      <!-- 活跃节点 h4 (蓝方框) -->
+      <rect x="916" y="299" width="33" height="27" rx="1.5" fill="#FFFFFF" stroke="var(--c3, #4FA9F1)" stroke-width="1.9"/>
+      <text x="929" y="312.5" class="math-svg" font-size="14" font-weight="bold">h</text>
+      <text x="936" y="307.5" font-family="Times New Roman, serif" font-size="9" fill="#1F2937" text-anchor="middle">1</text>
+      <text x="936" y="318.5" font-family="Times New Roman, serif" font-size="9" fill="#1F2937" text-anchor="middle">4</text>
+
+      <!-- 活跃节点 h3 (红圆角框) -->
+      <rect x="822" y="349" width="35" height="27" rx="6" fill="#FFFFFF" stroke="var(--c2, #B63013)" stroke-width="1.9"/>
+      <text x="836" y="362.5" class="math-svg" font-size="14" font-weight="bold">h</text>
+      <text x="843" y="357.5" font-family="Times New Roman, serif" font-size="9" fill="#1F2937" text-anchor="middle">1</text>
+      <text x="843" y="368.5" font-family="Times New Roman, serif" font-size="9" fill="#1F2937" text-anchor="middle">3</text>
+
+      <!-- 输出节点 h'2 (深钴蓝方框) -->
+      <rect x="899" y="390" width="38" height="31" rx="1.5" fill="var(--c6-dark, #283E96)"/>
+      <text x="914" y="405.5" class="math-svg-white" font-size="14.5" font-weight="bold">h′</text>
+      <text x="924" y="400.5" font-family="Times New Roman, serif" font-size="9.5" fill="#FFFFFF" text-anchor="middle">1</text>
+      <text x="924" y="412" font-family="Times New Roman, serif" font-size="9.5" fill="#FFFFFF" text-anchor="middle">2</text>
+    </g>
+  </svg>
+
+  <!-- 左侧顶部：候选程序代码块 -->
+  <div class="code-box" data-edit="card">def run():
+    ifelse inTarget objA:
+        action()
+    else:
+        moveLeft()</div>
+  <div class="label" style="left: 44px; top: 314px; width: 287px;" data-edit="badge">候选程序</div>
+
+  <!-- 左侧底部：候选程序图虚线框 -->
+  <div class="dash-box" style="left: 60px; top: 374px; width: 261px; height: 246px;" data-edit="card"></div>
+  <div class="label" style="left: 60px; top: 629px; width: 261px;" data-edit="badge">候选程序图</div>
+
+  <!-- 底部中央标签 -->
+  <div class="label" style="left: 420px; top: 639px; width: 240px;" data-edit="badge">程序片段划分</div>
+
+  <!-- 中间左侧：虚线框 (a) -->
+  <div class="dash-box" style="left: 360px; top: 235px; width: 176px; height: 260px;" data-edit="card"></div>
+  <div class="panel-tag" style="left: 363px; top: 472px; font-size: 17px; background: var(--canvas-bg, #FFFFFF); padding: 1px 4px; border-radius: 3px;" data-edit="badge">(a)</div>
+
+  <!-- (a) 内部：状态解释器 -->
+  <div class="module-block" style="left: 372px; top: 420px; width: 153px; height: 47px; background: var(--c1, #F59A27); font-size: 15px; letter-spacing: 0.2px;" data-edit="card">
+    执行状态解释器
+  </div>
+
+  <!-- (a) 内部：O 观测向量 (4个) -->
+  <div class="tok tok-o-in-1" style="left: 369px; top: 370px; width: 37px; height: 27px;" data-edit="formula"><i>O</i><span class="ss"><sup>1</sup><sub class="it">pre</sub></span></div>
+  <div class="tok tok-o-in-1" style="left: 408px; top: 370px; width: 37px; height: 27px;" data-edit="formula"><i>O</i><span class="ss"><sup>1</sup><sub class="it">post</sub></span></div>
+  <div class="tok tok-o-in-2" style="left: 451px; top: 370px; width: 37px; height: 27px;" data-edit="formula"><i>O</i><span class="ss"><sup>2</sup><sub class="it">pre</sub></span></div>
+  <div class="tok tok-o-in-2" style="left: 490px; top: 370px; width: 37px; height: 27px;" data-edit="formula"><i>O</i><span class="ss"><sup>2</sup><sub class="it">post</sub></span></div>
+
+  <!-- (a) 内部：卷积 -->
+  <div class="module-block" style="left: 372px; top: 299px; width: 153px; height: 47px; background: var(--c2, #B63013); font-size: 16.5px;" data-edit="card">
+    卷积编码
+  </div>
+
+  <!-- (a) 内部：O' 输出向量 (2个) -->
+  <div class="tok tok-o-out" style="left: 383px; top: 250px; width: 50px; height: 26px;" data-edit="formula"><i>O</i>′<sub>1</sub></div>
+  <div class="tok tok-o-out" style="left: 465px; top: 250px; width: 50px; height: 26px;" data-edit="formula"><i>O</i>′<sub>2</sub></div>
+
+  <!-- 中间右侧：虚线框 (b) -->
+  <div class="dash-box" style="left: 541px; top: 235px; width: 251px; height: 260px;" data-edit="card"></div>
+  <div class="panel-tag" style="left: 758px; top: 472px; font-size: 17px; background: var(--canvas-bg, #FFFFFF); padding: 1px 4px; border-radius: 3px;" data-edit="badge">(b)</div>
+
+  <!-- (b) 内部：节点特征嵌入 -->
+  <div class="module-block" style="left: 548px; top: 420px; width: 236px; height: 47px; background: var(--c6, #5768AC); font-size: 16.5px;" data-edit="card">
+    节点特征嵌入
+  </div>
+
+  <!-- (b) 内部：h 输入节点向量 (6个) -->
+  <div class="tok tok-h-in" style="left: 549px; top: 370px; width: 34px; height: 27px;" data-edit="formula"><i>h</i><span class="ss"><sup>1</sup><sub>1</sub></span></div>
+  <div class="tok tok-h-in" style="left: 588px; top: 370px; width: 34px; height: 27px;" data-edit="formula"><i>h</i><span class="ss"><sup>1</sup><sub>2</sub></span></div>
+  <div class="tok tok-h-in" style="left: 627px; top: 370px; width: 34px; height: 27px;" data-edit="formula"><i>h</i><span class="ss"><sup>1</sup><sub>3</sub></span></div>
+  <div class="tok tok-h-in" style="left: 666px; top: 370px; width: 34px; height: 27px;" data-edit="formula"><i>h</i><span class="ss"><sup>1</sup><sub>4</sub></span></div>
+  <div class="tok tok-h-in" style="left: 709px; top: 370px; width: 34px; height: 27px;" data-edit="formula"><i>h</i><span class="ss"><sup>2</sup><sub>1</sub></span></div>
+  <div class="tok tok-h-in" style="left: 748px; top: 370px; width: 34px; height: 27px;" data-edit="formula"><i>h</i><span class="ss"><sup>2</sup><sub>2</sub></span></div>
+
+  <!-- (b) 内部：图注意力网络 -->
+  <div class="module-block" style="left: 548px; top: 299px; width: 236px; height: 47px; background: var(--c3, #4FA9F1); font-size: 16.5px;" data-edit="card">
+    图注意力网络
+  </div>
+
+  <!-- (b) 内部：h' 输出节点向量 (6个) -->
+  <div class="tok tok-h-out" style="left: 549px; top: 250px; width: 34px; height: 26px;" data-edit="formula"><i>h</i>′<span class="ss"><sup>1</sup><sub>1</sub></span></div>
+  <div class="tok tok-h-out" style="left: 588px; top: 250px; width: 34px; height: 26px;" data-edit="formula"><i>h</i>′<span class="ss"><sup>1</sup><sub>2</sub></span></div>
+  <div class="tok tok-h-out" style="left: 627px; top: 250px; width: 34px; height: 26px;" data-edit="formula"><i>h</i>′<span class="ss"><sup>1</sup><sub>3</sub></span></div>
+  <div class="tok tok-h-out" style="left: 666px; top: 250px; width: 34px; height: 26px;" data-edit="formula"><i>h</i>′<span class="ss"><sup>1</sup><sub>4</sub></span></div>
+  <div class="tok tok-h-out" style="left: 709px; top: 250px; width: 34px; height: 26px;" data-edit="formula"><i>h</i>′<span class="ss"><sup>2</sup><sub>1</sub></span></div>
+  <div class="tok tok-h-out" style="left: 748px; top: 250px; width: 34px; height: 26px;" data-edit="formula"><i>h</i>′<span class="ss"><sup>2</sup><sub>2</sub></span></div>
+
+  <!-- 顶部解码层：6个 LSTM 单元 -->
+  <div class="lstm-cell" style="left: 410px;" data-edit="card"></div>
+  <div class="lstm-cell" style="left: 468px;" data-edit="card"></div>
+  <div class="lstm-cell" style="left: 526px;" data-edit="card"></div>
+  <div class="lstm-cell" style="left: 583px;" data-edit="card"></div>
+  <div class="lstm-cell" style="left: 640px;" data-edit="card"></div>
+  <div class="lstm-cell" style="left: 698px;" data-edit="card"></div>
+  <div class="label" style="left: 737px; top: 155px; color: var(--c5, #6E2F9C); font-weight: 600; font-size: 16px;" data-edit="badge">LSTM</div>
+
+  <!-- 顶部解码层：MLP + Softmax -->
+  <div class="module-block" style="left: 409px; top: 72px; width: 316px; height: 44px; background: var(--c4, #39AD8C); font-size: 15.5px;" data-edit="card">
+    <div>MLP</div>
+    <div style="font-size: 12.5px; font-weight: 500; margin-top: 1px;">+ Softmax</div>
+  </div>
+
+  <!-- 顶部：优化程序词元 ε' -->
+  <div class="eps-tok" style="left: 401px;" data-edit="formula"><i>ε</i>′<span class="ss"><sup>1</sup><sub>1</sub></span></div>
+  <div class="eps-tok" style="left: 459px;" data-edit="formula"><i>ε</i>′<span class="ss"><sup>1</sup><sub>2</sub></span></div>
+  <div class="eps-tok" style="left: 517px;" data-edit="formula"><i>ε</i>′<span class="ss"><sup>1</sup><sub>3</sub></span></div>
+  <div class="eps-tok" style="left: 574px;" data-edit="formula"><i>ε</i>′<span class="ss"><sup>1</sup><sub>4</sub></span></div>
+  <div class="eps-tok" style="left: 631px;" data-edit="formula"><i>ε</i>′<span class="ss"><sup>2</sup><sub>1</sub></span></div>
+  <div class="eps-tok" style="left: 689px;" data-edit="formula"><i>ε</i>′<span class="ss"><sup>2</sup><sub>2</sub></span></div>
+
+  <div class="label" style="left: 742px; top: 27px; text-align: left; font-size: 16px;" data-edit="badge">优化程序词元</div>
+  <div class="label" style="left: 856px; top: 119px; text-align: left; font-size: 16px; color: var(--ink-muted, #6B7280);" data-edit="badge">序列解码</div>
+
+  <!-- 右侧图注意力缩放标签 -->
+  <div class="label" style="left: 830px; top: 442px; width: 170px; font-size: 16px;" data-edit="badge">程序图注意力机制</div>
+
+</div>
+</body>
+</html>

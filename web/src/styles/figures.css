@@ -637,6 +637,25 @@
   font-weight: 600;
 }
 
+.cat-pill-tag {
+  border-color: var(--brand-border);
+  color: var(--brand);
+  background: var(--brand-soft);
+  font-weight: 600;
+}
+
+.cat-pill-tag:hover {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.cat-pill-tag.active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--brand-contrast);
+}
+
 .minimized-tray {
   display: flex;
   align-items: center;
@@ -861,6 +880,19 @@
   background: var(--brand);
   border-color: var(--brand);
   color: var(--brand-contrast);
+}
+
+.atlas-tag-chip {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 99px;
+  border: 1px solid var(--brand-border);
+  background: var(--brand-soft);
+  color: var(--brand);
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.25;
 }
 
 .scope-chip-inline {

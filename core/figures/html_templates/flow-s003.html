@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1330, initial-scale=1.0">
+<title>视觉 Transformer 潜在空间扩散架构图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #1F2328;
+    --ink-muted: #4A5568;
+    --c1: #CAC1E0;
+    --c1-tint: #E4DFEF;
+    --c2: #23888D;
+    --c2-tint: #D5ECEB;
+    --c3: #F59D61;
+    --c3-tint: #FDE7D7;
+    --c4: #454477;
+    --c4-tint: #E0E0EE;
+    --c5: #6EC162;
+    --c5-tint: #E2F4DF;
+    --c6: #F2E641;
+    --c6-tint: #FFFFBD;
+
+    /* Live-themeable viridis-inspired matrix ramp derived from c4 -> c2 -> c5 -> c6 */
+    --m0: color-mix(in srgb, var(--c4, #454477) 64%, #3B0964);
+    --m1: color-mix(in srgb, var(--c4, #454477) 78%, #481878);
+    --m2: color-mix(in srgb, var(--c4, #454477) 66%, var(--c2, #23888D));
+    --m3: color-mix(in srgb, var(--c4, #454477) 34%, var(--c2, #23888D));
+    --m4: var(--c2, #23888D);
+    --m5: color-mix(in srgb, var(--c2, #23888D) 60%, #24A88B);
+    --m6: color-mix(in srgb, var(--c2, #23888D) 30%, var(--c5, #6EC162));
+    --m7: var(--c5, #6EC162);
+    --m8: color-mix(in srgb, var(--c5, #6EC162) 60%, var(--c6, #F2E641));
+    --m9: color-mix(in srgb, var(--c5, #6EC162) 28%, var(--c6, #F2E641));
+    --m10: color-mix(in srgb, var(--c6, #F2E641) 90%, var(--c5, #6EC162));
+    --m11: color-mix(in srgb, var(--c6, #F2E641) 98%, #FFFFFF);
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: var(--canvas-bg, #FFFFFF);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", Arial, sans-serif;
+    color: var(--ink-primary, #1F2328);
+    -webkit-font-smoothing: antialiased;
+  }
+  .fig {
+    width: 1330px;
+    height: 586px;
+    position: relative;
+    overflow: hidden;
+    background: var(--canvas-bg, #FFFFFF);
+  }
+  svg.scene {
+    width: 1330px;
+    height: 586px;
+    display: block;
+    shape-rendering: geometricPrecision;
+  }
+  .lbl {
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", Arial, sans-serif;
+    fill: var(--ink-primary, #1F2328);
+  }
+  .mono {
+    font-family: "Consolas", "Courier New", "DejaVu Sans Mono", monospace;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <svg class="scene" viewBox="0 0 1330 586" width="1330" height="586" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse">
+        <path d="M 1 1.4 L 9 5 L 1 8.6 L 2.8 5 z" fill="var(--ink-primary, #1F2328)"/>
+      </marker>
+      <marker id="arr-sm" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 9 5 L 1 8.5 L 2.7 5 z" fill="var(--ink-primary, #1F2328)"/>
+      </marker>
+      <marker id="arr-tiny" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto">
+        <path d="M 0.8 1.5 L 9 5 L 0.8 8.5 z" fill="var(--ink-primary, #1F2328)"/>
+      </marker>
+    </defs>
+
+    <!-- Panel label -->
+    <text x="54" y="72" class="lbl" font-size="30" font-weight="800" data-edit="badge">a</text>
+
+    <!-- Top Labels -->
+    <g text-anchor="middle" data-edit="badge">
+      <text x="129" y="85" class="lbl" font-size="22.5">二维</text>
+      <text x="129" y="114" class="lbl" font-size="22.5">高斯随机</text>
+      <text x="129" y="143" class="lbl" font-size="22.5">噪声场</text>
+
+      <text x="387" y="121" class="lbl" font-size="22.5">噪声分块</text>
+
+      <text x="596" y="122" class="lbl" font-size="22">×12 层</text>
+
+      <text x="811" y="121" class="lbl" font-size="22.5">去噪分块</text>
+
+      <text x="1073" y="85" class="lbl" font-size="22.5">去噪后</text>
+      <text x="1073" y="114" class="lbl" font-size="22.5">潜空间</text>
+      <text x="1073" y="143" class="lbl" font-size="22.5">特征图</text>
+
+      <text x="1210" y="121" class="lbl" font-size="22.5">解码器</text>
+    </g>
+
+    <!-- 1. 2D Gaussian noise (populated via crisp inline SVG JS) -->
+    <g id="mat-noise" data-edit="card"></g>
+
+    <!-- Arrow: Noise -> Conv1 -->
+    <line x1="196" y1="244" x2="216" y2="244" stroke="var(--ink-primary, #1F2328)" stroke-width="1.55" marker-end="url(#arr)"/>
+
+    <!-- 2. Convolution 1 stack (3 vertically stacked lavender plates) -->
+    <g data-edit="card">
+      <rect x="220" y="196" width="67" height="67" fill="var(--c1-tint, #E4DFEF)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.1"/>
+      <rect x="220" y="203" width="67" height="67" fill="color-mix(in srgb, var(--c1, #CAC1E0) 65%, #FFFFFF)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.1"/>
+      <rect x="220" y="210" width="67" height="67" fill="var(--c1, #CAC1E0)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.2"/>
+      <text x="253.5" y="305" class="lbl" font-size="20.5" text-anchor="middle" data-edit="badge">卷积层</text>
+    </g>
+
+    <!-- Arrow: Conv1 -> Patches L -->
+    <line x1="291" y1="244" x2="312" y2="244" stroke="var(--ink-primary, #1F2328)" stroke-width="1.55" marker-end="url(#arr)"/>
+
+    <!-- 3. Patches (left, noisy 6x6 grid) -->
+    <g id="mat-patches-l" data-edit="card"></g>
+
+    <!-- 6 parallel arrows: Patches L -> ViT -->
+    <g stroke="var(--ink-primary, #1F2328)" stroke-width="1.45" marker-end="url(#arr-sm)">
+      <line x1="453" y1="193" x2="471" y2="193"/>
+      <line x1="453" y1="214" x2="471" y2="214"/>
+      <line x1="453" y1="235" x2="471" y2="235"/>
+      <line x1="453" y1="256" x2="471" y2="256"/>
+      <line x1="453" y1="277" x2="471" y2="277"/>
+      <line x1="453" y1="298" x2="471" y2="298"/>
+    </g>
+
+    <!-- Positional information curve into bottom arrow -->
+    <path d="M 432 344 C 450 344, 444 313, 464 300" fill="none" stroke="var(--ink-primary, #1F2328)" stroke-width="1.4"/>
+    <g text-anchor="middle" data-edit="badge">
+      <text x="411" y="368" class="lbl" font-size="20.5">位置编码</text>
+      <text x="411" y="395" class="lbl" font-size="20.5">先验信息</text>
+    </g>
+
+    <!-- Oval loop above Vision Transformer -->
+    <g data-edit="illustration">
+      <rect x="480" y="145" width="232" height="18" rx="9" ry="9" fill="none" stroke="var(--ink-primary, #1F2328)" stroke-width="1.15"/>
+      <path d="M 592 141.8 L 598.5 145 L 592 148.2 z" fill="var(--ink-primary, #1F2328)"/>
+      <path d="M 600 159.8 L 593.5 163 L 600 166.2 z" fill="var(--ink-primary, #1F2328)"/>
+    </g>
+
+    <!-- 4. Vision Transformer main block -->
+    <g data-edit="card">
+      <rect x="475" y="180" width="241" height="128" fill="var(--c1, #CAC1E0)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.35"/>
+      <text x="595.5" y="236" class="lbl" font-size="24" font-weight="500" text-anchor="middle">视觉</text>
+      <text x="595.5" y="267" class="lbl" font-size="24" font-weight="500" text-anchor="middle">Transformer</text>
+    </g>
+
+    <!-- 6 parallel arrows: ViT -> Patches R -->
+    <g stroke="var(--ink-primary, #1F2328)" stroke-width="1.45" marker-end="url(#arr-sm)">
+      <line x1="719" y1="193" x2="737" y2="193"/>
+      <line x1="719" y1="214" x2="737" y2="214"/>
+      <line x1="719" y1="235" x2="737" y2="235"/>
+      <line x1="719" y1="256" x2="737" y2="256"/>
+      <line x1="719" y1="277" x2="737" y2="277"/>
+      <line x1="719" y1="298" x2="737" y2="298"/>
+    </g>
+
+    <!-- 5. Patches (right, denoised 6x6 grid) -->
+    <g id="mat-patches-r" data-edit="card"></g>
+
+    <!-- Arrow: Patches R -> Conv2 -->
+    <line x1="878" y1="244" x2="898" y2="244" stroke="var(--ink-primary, #1F2328)" stroke-width="1.55" marker-end="url(#arr)"/>
+
+    <!-- 6. Convolution 2 stack -->
+    <g data-edit="card">
+      <rect x="903" y="196" width="67" height="67" fill="var(--c1-tint, #E4DFEF)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.1"/>
+      <rect x="903" y="203" width="67" height="67" fill="color-mix(in srgb, var(--c1, #CAC1E0) 65%, #FFFFFF)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.1"/>
+      <rect x="903" y="210" width="67" height="67" fill="var(--c1, #CAC1E0)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.2"/>
+      <text x="936.5" y="305" class="lbl" font-size="20.5" text-anchor="middle" data-edit="badge">卷积层</text>
+    </g>
+
+    <!-- Arrow: Conv2 -> Denoised latent space -->
+    <line x1="974" y1="244" x2="995" y2="244" stroke="var(--ink-primary, #1F2328)" stroke-width="1.55" marker-end="url(#arr)"/>
+
+    <!-- 7. Denoised latent space -->
+    <g id="mat-denoised" data-edit="card"></g>
+
+    <!-- 8. Decoder (4 expanding orange bars connected strictly between bars) -->
+    <g data-edit="card">
+      <line x1="1158" y1="249" x2="1262" y2="249" stroke="var(--ink-primary, #1F2328)" stroke-width="1.35"/>
+      <rect x="1151" y="187" width="23" height="124" fill="var(--c3, #F59D61)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.15"/>
+      <rect x="1183" y="174" width="22" height="149" fill="var(--c3, #F59D61)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.15"/>
+      <rect x="1215" y="162" width="22" height="174" fill="var(--c3, #F59D61)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.15"/>
+      <rect x="1247" y="149" width="22" height="200" fill="var(--c3, #F59D61)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.15"/>
+    </g>
+
+    <!-- Conditioning branch below ViT -->
+    <line x1="596" y1="342" x2="596" y2="314" stroke="var(--ink-primary, #1F2328)" stroke-width="1.6" marker-end="url(#arr)"/>
+    <g text-anchor="middle" data-edit="badge">
+      <text x="596" y="366" class="lbl" font-size="22">序列条件</text>
+      <text x="596" y="393" class="lbl" font-size="22">注入引导</text>
+    </g>
+    <line x1="596" y1="401" x2="596" y2="413" stroke="var(--ink-primary, #1F2328)" stroke-width="1.4"/>
+
+    <!-- 6 Horizontal lavender conditioning bars -->
+    <g data-edit="card">
+      <rect x="563" y="416" width="69" height="10" fill="var(--c1, #CAC1E0)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.05"/>
+      <rect x="563" y="436" width="69" height="10" fill="var(--c1, #CAC1E0)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.05"/>
+      <rect x="563" y="456" width="69" height="10" fill="var(--c1, #CAC1E0)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.05"/>
+      <rect x="563" y="476" width="69" height="10" fill="var(--c1, #CAC1E0)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.05"/>
+      <rect x="563" y="496" width="69" height="10" fill="var(--c1, #CAC1E0)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.05"/>
+      <rect x="563" y="516" width="69" height="10" fill="var(--c1, #CAC1E0)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.05"/>
+    </g>
+
+    <!-- 6 short arrows pointing left from teal squares into lavender bars -->
+    <g stroke="var(--ink-primary, #1F2328)" stroke-width="1.25" marker-end="url(#arr-tiny)">
+      <line x1="663" y1="421" x2="637" y2="421"/>
+      <line x1="663" y1="441" x2="637" y2="441"/>
+      <line x1="663" y1="461" x2="637" y2="461"/>
+      <line x1="663" y1="481" x2="637" y2="481"/>
+      <line x1="663" y1="501" x2="637" y2="501"/>
+      <line x1="663" y1="521" x2="637" y2="521"/>
+    </g>
+
+    <!-- 6 connector lines between orange encoder and teal squares -->
+    <g stroke="var(--ink-primary, #1F2328)" stroke-width="1.2">
+      <line x1="698" y1="421" x2="681" y2="421"/>
+      <line x1="698" y1="441" x2="681" y2="441"/>
+      <line x1="698" y1="461" x2="681" y2="461"/>
+      <line x1="698" y1="481" x2="681" y2="481"/>
+      <line x1="698" y1="501" x2="681" y2="501"/>
+      <line x1="698" y1="521" x2="681" y2="521"/>
+    </g>
+
+    <!-- 6 small teal squares -->
+    <g data-edit="card">
+      <rect x="663" y="414.5" width="18" height="13" fill="var(--c2, #23888D)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.05"/>
+      <rect x="663" y="434.5" width="18" height="13" fill="var(--c2, #23888D)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.05"/>
+      <rect x="663" y="454.5" width="18" height="13" fill="var(--c2, #23888D)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.05"/>
+      <rect x="663" y="474.5" width="18" height="13" fill="var(--c2, #23888D)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.05"/>
+      <rect x="663" y="494.5" width="18" height="13" fill="var(--c2, #23888D)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.05"/>
+      <rect x="663" y="514.5" width="18" height="13" fill="var(--c2, #23888D)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.05"/>
+    </g>
+
+    <!-- 3 vertical orange encoder bars (spine strictly between bars) -->
+    <g data-edit="card">
+      <line x1="710" y1="471" x2="752" y2="471" stroke="var(--ink-primary, #1F2328)" stroke-width="1.25"/>
+      <rect x="698" y="415" width="16" height="112" fill="var(--c3, #F59D61)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.1"/>
+      <rect x="721" y="415" width="16" height="112" fill="var(--c3, #F59D61)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.1"/>
+      <rect x="744" y="415" width="16" height="112" fill="var(--c3, #F59D61)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.1"/>
+    </g>
+
+    <!-- Prompt discrete token box (pale yellow) -->
+    <g data-edit="formula">
+      <rect x="774" y="426" width="130" height="91" fill="var(--c6-tint, #FFFFBD)" stroke="var(--ink-primary, #1F2328)" stroke-width="1.15"/>
+      <text x="839" y="454" class="mono" font-size="21" text-anchor="middle" letter-spacing="2">
+        <tspan fill="#2E8B57">E</tspan><tspan fill="#1F2328">3</tspan><tspan fill="#2E8B57">R</tspan><tspan fill="#2E8B57">7</tspan><tspan fill="#2E8B57">Q</tspan><tspan fill="#D93025">2</tspan><tspan fill="#2E8B57">V</tspan><tspan fill="#2E8B57">5</tspan>
+      </text>
+      <text x="839" y="478" class="mono" font-size="19" text-anchor="middle" fill="#2E8B57" letter-spacing="5">···</text>
+      <text x="839" y="505" class="mono" font-size="21" text-anchor="middle" letter-spacing="2">
+        <tspan fill="#2E8B57">K</tspan><tspan fill="#E68A00">8</tspan><tspan fill="#E68A00">M</tspan><tspan fill="#2E8B57">1</tspan><tspan fill="#1F2328">H</tspan><tspan fill="#2E8B57">6</tspan><tspan fill="#2E8B57">D</tspan><tspan fill="#2E8B57">4</tspan>
+      </text>
+    </g>
+
+    <!-- Prompt description -->
+    <g text-anchor="start" data-edit="badge">
+      <text x="918" y="449" class="lbl" font-size="22">条件提示</text>
+      <text x="910" y="477" class="lbl" font-size="21">（离散序列</text>
+      <text x="918" y="505" class="lbl" font-size="21">编码输入）</text>
+    </g>
+  </svg>
+</div>
+
+<script>
+(function() {
+  const NS = document.querySelector("svg.scene").namespaceURI;
+  const pal = [
+    "var(--m0, #461466)", "var(--m1, #481878)", "var(--m2, #3E4A89)", "var(--m3, #31688E)",
+    "var(--m4, #23888D)", "var(--m5, #20A28A)", "var(--m6, #35B779)", "var(--m7, #6EC162)",
+    "var(--m8, #92D744)", "var(--m9, #BDDE28)", "var(--m10, #E0E41C)", "var(--m11, #FDE725)"
+  ];
+  function mk(tag, attrs) {
+    const el = document.createElementNS(NS, tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+  function rng(seed) {
+    let s = seed >>> 0;
+    return function() {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+  function gauss(r) {
+    const u = Math.max(1e-6, r()), v = r();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+  function drawNoise(parent, x0, y0, size, n, op, grid, seed) {
+    const g = mk("g", {});
+    if (op < 1) {
+      g.appendChild(mk("rect", {x: x0, y: y0, width: size, height: size, fill: "#FFFFFF"}));
+    }
+    const inner = mk("g", {opacity: op});
+    const r = rng(seed);
+    const cell = size / n;
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        // Balanced lush teal-blue-green speckle with sparse golden accents
+        let v = 0.41 + 0.19 * gauss(r);
+        v = Math.max(0.0, Math.min(0.99, v));
+        const idx = Math.min(11, Math.floor(v * 12));
+        inner.appendChild(mk("rect", {
+          x: (x0 + j * cell).toFixed(2),
+          y: (y0 + i * cell).toFixed(2),
+          width: (cell + 0.35).toFixed(2),
+          height: (cell + 0.35).toFixed(2),
+          fill: pal[idx]
+        }));
+      }
+    }
+    g.appendChild(inner);
+    if (grid) {
+      for (let k = 1; k < 6; k++) {
+        const px = (x0 + k * size / 6).toFixed(2);
+        const py = (y0 + k * size / 6).toFixed(2);
+        g.appendChild(mk("line", {x1: px, y1: y0, x2: px, y2: y0 + size, stroke: "#FFFFFF", "stroke-width": 1.7}));
+        g.appendChild(mk("line", {x1: x0, y1: py, x2: x0 + size, y2: py, stroke: "#FFFFFF", "stroke-width": 1.7}));
+      }
+    }
+    g.appendChild(mk("rect", {
+      x: x0, y: y0, width: size, height: size,
+      fill: "none", stroke: "var(--ink-primary, #1F2328)", "stroke-width": op < 1 ? 0.85 : 1.15,
+      opacity: op < 1 ? 0.6 : 1
+    }));
+    parent.appendChild(g);
+  }
+  function drawDenoised(parent, x0, y0, size, n, op, grid, seed) {
+    const g = mk("g", {});
+    if (op < 1) {
+      g.appendChild(mk("rect", {x: x0, y: y0, width: size, height: size, fill: "#FFFFFF"}));
+    }
+    const inner = mk("g", {opacity: op});
+    const r = rng(seed);
+    const cell = size / n;
+    for (let i = 0; i < n; i++) {
+      const ii = i / (n - 1);
+      for (let j = 0; j < n; j++) {
+        const jj = j / (n - 1);
+        const d = jj - ii; // + upper-right, - lower-left
+        // Crisp vivid yellow diagonal ridge + deep violet parallel valley below diagonal
+        const ridge = 0.56 * Math.exp(-Math.pow((d - 0.015) / 0.068, 2));
+        const valley = -0.68 * Math.exp(-Math.pow((d + 0.125) / 0.072, 2));
+        const upper = 0.57 / (1 + Math.exp(-14 * (d + 0.01)));
+        const lower = 0.40 / (1 + Math.exp(13 * (d + 0.22)));
+        const bands = 0.048 * Math.sin(2 * Math.PI * (ii * 3.0 + 0.15)) + 0.04 * Math.cos(2 * Math.PI * (jj * 2.5));
+        const cornerTR = 0.22 * Math.exp(-((ii - 0.12) ** 2 + (jj - 0.84) ** 2) / 0.11);
+        const ripple = 0.032 * Math.sin(18 * d + 4 * ii) + 0.025 * gauss(r);
+        let v = (upper + lower + ridge + valley + bands + cornerTR + ripple - 0.03) / 0.98;
+        v = Math.max(0.0, Math.min(0.999, v));
+        const idx = Math.min(11, Math.floor(v * 12));
+        inner.appendChild(mk("rect", {
+          x: (x0 + j * cell).toFixed(2),
+          y: (y0 + i * cell).toFixed(2),
+          width: (cell + 0.35).toFixed(2),
+          height: (cell + 0.35).toFixed(2),
+          fill: pal[idx]
+        }));
+      }
+    }
+    g.appendChild(inner);
+    if (grid) {
+      for (let k = 1; k < 6; k++) {
+        const px = (x0 + k * size / 6).toFixed(2);
+        const py = (y0 + k * size / 6).toFixed(2);
+        g.appendChild(mk("line", {x1: px, y1: y0, x2: px, y2: y0 + size, stroke: "#FFFFFF", "stroke-width": 1.75}));
+        g.appendChild(mk("line", {x1: x0, y1: py, x2: x0 + size, y2: py, stroke: "#FFFFFF", "stroke-width": 1.75}));
+      }
+    }
+    g.appendChild(mk("rect", {
+      x: x0, y: y0, width: size, height: size,
+      fill: "none", stroke: "var(--ink-primary, #1F2328)", "stroke-width": op < 1 ? 0.85 : 1.15,
+      opacity: op < 1 ? 0.6 : 1
+    }));
+    parent.appendChild(g);
+  }
+
+  // 1. 2D Gaussian noise (slight up-left offset)
+  const gN = document.getElementById("mat-noise");
+  drawNoise(gN, 57, 171, 125, 20, 0.50, false, 11);
+  drawNoise(gN, 62, 177, 125, 20, 0.72, false, 22);
+  drawNoise(gN, 67, 183, 125, 20, 1.00, false, 33);
+
+  // 3. Patches left (mostly vertical up offset, white grid cleanly on front layer only)
+  const gPL = document.getElementById("mat-patches-l");
+  drawNoise(gPL, 319, 171, 125, 20, 0.50, false, 44);
+  drawNoise(gPL, 322, 177, 125, 20, 0.72, false, 55);
+  drawNoise(gPL, 325, 183, 125, 20, 1.00, true, 66);
+
+  // 5. Patches right (mostly vertical up offset, white grid cleanly on front layer only)
+  const gPR = document.getElementById("mat-patches-r");
+  drawDenoised(gPR, 745, 172, 125, 30, 0.50, false, 71);
+  drawDenoised(gPR, 747, 178, 125, 30, 0.72, false, 72);
+  drawDenoised(gPR, 749, 184, 125, 30, 1.00, true, 73);
+
+  // 7. Denoised latent space (slight up-left offset)
+  const gD = document.getElementById("mat-denoised");
+  drawDenoised(gD, 1001, 172, 126, 30, 0.50, false, 81);
+  drawDenoised(gD, 1006, 178, 126, 30, 0.72, false, 82);
+  drawDenoised(gD, 1011, 184, 126, 30, 1.00, false, 83);
+})();
+</script>
+</body>
+</html>

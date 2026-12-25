@@ -82,6 +82,11 @@ export function AtlasFloatingPreviews() {
                 <span className={`badge ${win.kind === "flowchart" ? "badge-brand" : "badge-green"}`}>
                   {win.kind === "flowchart" ? "流程图" : "数据图"}
                 </span>
+                {((fc?.tags || ch?.tags) || []).map((tag) => (
+                  <span key={tag} className="atlas-tag-chip">
+                    {tag}
+                  </span>
+                ))}
                 <strong className="truncate" style={{ fontSize: 12.5 }}>
                   {win.title}
                 </strong>

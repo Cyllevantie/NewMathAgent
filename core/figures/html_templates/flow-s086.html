@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>多源数据挖掘、特征工程与主动学习闭环迭代优化技术路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #0f172a;
+    --ink-muted: #475569;
+    --c1: #d99b26;
+    --c1-tint: #fedd96;
+    --c2: #b8b824;
+    --c2-tint: #fffea1;
+    --c3: #45a843;
+    --c3-tint: #caffc6;
+    --c4: #80ffe1;
+    --c4-tint: #d5fefd;
+    --c5: #79826d;
+    --c6: #1e4d6b;
+    --c6-tint: #d8dadd;
+    --src-accent: #7c3a10;
+    --font-sans: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "SimHei", sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 748px;
+    height: 1030px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: var(--font-sans);
+    color: var(--ink-primary, #0f172a);
+    overflow: hidden;
+  }
+
+  .fig {
+    position: relative;
+    width: 748px;
+    height: 1030px;
+    background: var(--canvas-bg, #ffffff);
+    overflow: hidden;
+  }
+
+  /* Left main stage panels */
+  .stage-card {
+    position: absolute;
+    left: 4px;
+    width: 544px;
+    border-radius: 16px;
+    border: none;
+  }
+
+  .stage-top {
+    top: 4px;
+    height: 256px;
+    background: var(--c1-tint, #fedd96);
+  }
+
+  .stage-mid {
+    top: 324px;
+    height: 356px;
+    background: var(--c2-tint, #fffea1);
+  }
+
+  .stage-bot {
+    top: 750px;
+    height: 274px;
+    background: var(--c3-tint, #caffc6);
+  }
+
+  /* Aqua title badges inside each panel */
+  .title-badge {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 24px 0 10px;
+    border-radius: 6px;
+    background: var(--c4, #80ffe1);
+    color: var(--ink-primary, #0f172a);
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  /* Output pale-cyan pills */
+  .out-badge {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 20px 5px 9px;
+    border-radius: 6px;
+    background: var(--c4-tint, #d5fefd);
+    color: var(--ink-primary, #0f172a);
+    font-weight: 800;
+    line-height: 1.22;
+    white-space: nowrap;
+  }
+
+  .out-badge svg {
+    flex-shrink: 0;
+  }
+
+  /* Inline text labels */
+  .lbl {
+    position: absolute;
+    color: var(--ink-primary, #0f172a);
+    line-height: 1.22;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .lbl-center {
+    text-align: center;
+  }
+
+  .lbl-b {
+    font-weight: 800;
+  }
+
+  .dash-big {
+    font-size: 22px;
+    font-weight: 900;
+    margin-right: 1px;
+    vertical-align: -1px;
+  }
+
+  .mini-pill {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #0f172a);
+    white-space: nowrap;
+  }
+
+  .svg-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 748px;
+    height: 1030px;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="fig" data-edit="illustration">
+  <!-- Background Pastel Stage Panels -->
+  <div class="stage-card stage-top" data-edit="card"></div>
+  <div class="stage-card stage-mid" data-edit="card"></div>
+  <div class="stage-card stage-bot" data-edit="card"></div>
+
+  <!-- Master Inline SVG Layer: All Icons, Arrows, Grids, Spine & Connections -->
+  <svg class="svg-layer" viewBox="0 0 748 1030" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+    <defs>
+      <marker id="arr-blk" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M 1 1 L 8 5 L 1 9 z" fill="#0f172a" />
+      </marker>
+      <marker id="arr-blk-sm" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+        <path d="M 1 1.5 L 8 5 L 1 8.5 z" fill="#0f172a" />
+      </marker>
+      <g id="gear-half">
+        <circle cx="0" cy="0" r="10.5" fill="none" stroke="#0f172a" stroke-width="4.2"/>
+        <circle cx="0" cy="0" r="4.5" fill="#0f172a"/>
+        <path d="M-2.2,-17 L2.2,-17 L3,-12 L-3,-12 Z M-2.2,17 L2.2,17 L3,12 L-3,12 Z M-17,-2.2 L-17,2.2 L-12,3 L-12,-3 Z M17,-2.2 L17,2.2 L12,3 L12,-3 Z M-13.5,-10.5 L-10.5,-13.5 L-7.5,-10 L-10,-7.5 Z M13.5,-10.5 L10.5,-13.5 L7.5,-10 L10,-7.5 Z M-13.5,10.5 L-10.5,13.5 L-7.5,10 L-10,7.5 Z M13.5,10.5 L10.5,13.5 L7.5,10 L10,7.5 Z" fill="#0f172a"/>
+      </g>
+      <!-- Tiny 3D lattice block -->
+      <g id="cube3d">
+        <polygon points="0,4 8,0 16,4 8,8" fill="none" stroke="#0f172a" stroke-width="1"/>
+        <polygon points="0,4 8,8 8,16 0,12" fill="none" stroke="#0f172a" stroke-width="1"/>
+        <polygon points="8,8 16,4 16,12 8,16" fill="none" stroke="#0f172a" stroke-width="1"/>
+        <circle cx="0" cy="4" r="1.4" fill="#0f172a"/>
+        <circle cx="8" cy="0" r="1.4" fill="#0f172a"/>
+        <circle cx="16" cy="4" r="1.4" fill="#0f172a"/>
+        <circle cx="8" cy="8" r="1.4" fill="#0f172a"/>
+        <circle cx="0" cy="12" r="1.4" fill="#0f172a"/>
+        <circle cx="16" cy="12" r="1.4" fill="#0f172a"/>
+        <circle cx="8" cy="16" r="1.4" fill="#0f172a"/>
+        <circle cx="8" cy="4" r="1.3" fill="var(--c5, #79826d)"/>
+      </g>
+      <!-- Chevron arrow unit -->
+      <path id="chev" d="M-4,-8 L4,0 L-4,8 L-1,8 L7,0 L-1,-8 Z" fill="var(--c5, #79826d)" opacity="0.82"/>
+      <!-- Enter return arrow -->
+      <g id="enter-ico">
+        <circle cx="12" cy="12" r="10.5" fill="none" stroke="#0f172a" stroke-width="2.1"/>
+        <path d="M16 7 L16 13 L8 13 M11 10 L7.5 13 L11 16" fill="none" stroke="#0f172a" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+    </defs>
+
+    <!-- =========================================================== -->
+    <!-- STAGE 1: DATA MINING (y: 4..260)                            -->
+    <!-- =========================================================== -->
+    <!-- Half gear left of top badge -->
+    <g transform="translate(36,34) scale(0.92)">
+      <use href="#gear-half"/>
+    </g>
+
+    <!-- Domain Knowledge: Open book / screen + molecule/flask box -->
+    <g transform="translate(18,62)">
+      <!-- Monitor/Book frame -->
+      <rect x="0" y="0" width="114" height="72" rx="4" fill="none" stroke="#0f172a" stroke-width="5"/>
+      <line x1="57" y1="0" x2="57" y2="72" stroke="#0f172a" stroke-width="3.5"/>
+      <line x1="11" y1="15" x2="46" y2="15" stroke="#0f172a" stroke-width="3"/>
+      <line x1="11" y1="27" x2="46" y2="27" stroke="#0f172a" stroke-width="3"/>
+      <line x1="11" y1="39" x2="40" y2="39" stroke="#0f172a" stroke-width="3"/>
+      <line x1="11" y1="51" x2="46" y2="51" stroke="#0f172a" stroke-width="3"/>
+      <path d="M74 28 L86 21 L98 28 L98 42 L86 49 L74 42 Z" fill="none" stroke="#0f172a" stroke-width="2.6"/>
+      <circle cx="86" cy="35" r="3" fill="#0f172a"/>
+      <path d="M22 80 L92 80 L96 86 L18 86 Z" fill="#0f172a"/>
+    </g>
+    <!-- Dashed box around molecular/flask cluster -->
+    <rect x="137" y="64" width="60" height="72" fill="none" stroke="#0f172a" stroke-width="1.5" stroke-dasharray="3,2.5"/>
+    <g transform="translate(141,69)">
+      <!-- Hex graph -->
+      <polygon points="10,4 17,8 17,16 10,20 3,16 3,8" fill="none" stroke="#0f172a" stroke-width="1.8"/>
+      <polygon points="17,16 24,20 24,28 17,32 10,28 10,20" fill="none" stroke="#0f172a" stroke-width="1.8"/>
+      <circle cx="10" cy="4" r="2" fill="#0f172a"/>
+      <circle cx="24" cy="20" r="2" fill="#0f172a"/>
+      <circle cx="17" cy="32" r="2" fill="#0f172a"/>
+      <!-- Flask -->
+      <path d="M36 28 L44 28 L44 37 L52 54 L28 54 L36 37 Z" fill="none" stroke="#0f172a" stroke-width="2"/>
+      <path d="M33 46 L47 46 L50 53 L30 53 Z" fill="#0f172a"/>
+      <!-- Cylinder / data vial -->
+      <rect x="11" y="42" width="12" height="17" rx="2" fill="none" stroke="#0f172a" stroke-width="2"/>
+      <line x1="11" y1="48" x2="23" y2="48" stroke="#0f172a" stroke-width="1.6"/>
+      <circle cx="48" cy="14" r="4" fill="none" stroke="#0f172a" stroke-width="1.8"/>
+      <line x1="44" y1="14" x2="36" y2="20" stroke="#0f172a" stroke-width="1.8"/>
+    </g>
+
+    <!-- Dotted branch arrow from Domain Knowledge to Unsupervised / Supervised -->
+    <path d="M202 98 L228 98 L228 70 L248 70" fill="none" stroke="#0f172a" stroke-width="3" stroke-dasharray="3.5,3.5" marker-end="url(#arr-blk-sm)"/>
+    <path d="M228 98 L228 156 L248 156" fill="none" stroke="#0f172a" stroke-width="3" stroke-dasharray="3.5,3.5" marker-end="url(#arr-blk-sm)"/>
+
+    <!-- Unsupervised Data Mining mini icons (top right of Stage 1) -->
+    <g transform="translate(260,18)">
+      <!-- Icon 1: Document + Pickaxe mining -->
+      <rect x="0" y="2" width="34" height="44" rx="2" fill="none" stroke="#0f172a" stroke-width="2.4"/>
+      <line x1="6" y1="11" x2="28" y2="11" stroke="#0f172a" stroke-width="2.2"/>
+      <line x1="6" y1="19" x2="28" y2="19" stroke="#0f172a" stroke-width="2.2"/>
+      <line x1="6" y1="27" x2="21" y2="27" stroke="#0f172a" stroke-width="2.2"/>
+      <line x1="6" y1="35" x2="18" y2="35" stroke="#0f172a" stroke-width="2.2"/>
+      <line x1="21" y1="51" x2="43" y2="29" stroke="#0f172a" stroke-width="3.2"/>
+      <path d="M26 24 Q39 20 48 34" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
+
+      <!-- Icon 2: Monitor with trend + magnifying glass -->
+      <g transform="translate(56,2)">
+        <rect x="0" y="0" width="48" height="36" rx="3" fill="none" stroke="#0f172a" stroke-width="2.4"/>
+        <path d="M6 27 L16 18 L24 23 L38 11" fill="none" stroke="#0f172a" stroke-width="2.2"/>
+        <circle cx="16" cy="18" r="2.2" fill="#0f172a"/>
+        <circle cx="24" cy="23" r="2.2" fill="#0f172a"/>
+        <circle cx="38" cy="11" r="2.2" fill="#0f172a"/>
+        <circle cx="32" cy="22" r="9" fill="var(--c1-tint, #fedd96)" stroke="#0f172a" stroke-width="2.4"/>
+        <line x1="39" y1="29" x2="48" y2="38" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M16 42 L32 42" stroke="#0f172a" stroke-width="3"/>
+        <line x1="24" y1="36" x2="24" y2="42" stroke="#0f172a" stroke-width="3"/>
+      </g>
+
+      <!-- Dashed frame for Clustering & Manifold -->
+      <rect x="112" y="-4" width="128" height="58" fill="none" stroke="#0f172a" stroke-width="1.5" stroke-dasharray="3,2.5"/>
+      <!-- Icon 3: Network graph -->
+      <g transform="translate(120,4)">
+        <line x1="12" y1="16" x2="30" y2="6" stroke="#0f172a" stroke-width="1.8"/>
+        <line x1="12" y1="16" x2="32" y2="26" stroke="#0f172a" stroke-width="1.8"/>
+        <line x1="12" y1="16" x2="10" y2="36" stroke="#0f172a" stroke-width="1.8"/>
+        <line x1="32" y1="26" x2="48" y2="14" stroke="#0f172a" stroke-width="1.8"/>
+        <line x1="32" y1="26" x2="44" y2="38" stroke="#0f172a" stroke-width="1.8"/>
+        <line x1="30" y1="6" x2="48" y2="14" stroke="#0f172a" stroke-width="1.8"/>
+        <circle cx="12" cy="16" r="5" fill="#0f172a"/>
+        <circle cx="30" cy="6" r="4" fill="#0f172a"/>
+        <circle cx="32" cy="26" r="5.5" fill="#0f172a"/>
+        <circle cx="10" cy="36" r="3.5" fill="#0f172a"/>
+        <circle cx="48" cy="14" r="3.5" fill="#0f172a"/>
+        <circle cx="44" cy="38" r="4" fill="#0f172a"/>
+      </g>
+      <!-- Icon 4: SOM Grid -->
+      <g transform="translate(182,4)">
+        <line x1="6" y1="6" x2="46" y2="6" stroke="#0f172a" stroke-width="1.6"/>
+        <line x1="4" y1="22" x2="48" y2="22" stroke="#0f172a" stroke-width="1.6"/>
+        <line x1="6" y1="38" x2="46" y2="38" stroke="#0f172a" stroke-width="1.6"/>
+        <line x1="6" y1="6" x2="4" y2="38" stroke="#0f172a" stroke-width="1.6"/>
+        <line x1="26" y1="4" x2="26" y2="40" stroke="#0f172a" stroke-width="1.6"/>
+        <line x1="46" y1="6" x2="48" y2="38" stroke="#0f172a" stroke-width="1.6"/>
+        <circle cx="6" cy="6" r="3" fill="#0f172a"/>
+        <circle cx="26" cy="4" r="3" fill="#0f172a"/>
+        <circle cx="46" cy="6" r="3" fill="#0f172a"/>
+        <circle cx="4" cy="22" r="3" fill="#0f172a"/>
+        <circle cx="26" cy="22" r="4" fill="#0f172a"/>
+        <circle cx="48" cy="22" r="3" fill="#0f172a"/>
+        <circle cx="6" cy="38" r="3" fill="#0f172a"/>
+        <circle cx="26" cy="40" r="3" fill="#0f172a"/>
+        <circle cx="46" cy="38" r="3" fill="#0f172a"/>
+      </g>
+    </g>
+
+    <!-- Supervised Data Mining mini icons (bottom right of Stage 1) -->
+    <g transform="translate(260,118)">
+      <!-- Icon 1: Cloud -> Box -->
+      <path d="M12 16 Q6 16 6 11 Q6 6 12 6 Q15 1 22 2 Q28 2 30 7 Q36 7 36 12 Q36 16 30 16 Z" fill="none" stroke="#0f172a" stroke-width="2.2"/>
+      <path d="M15 20 L15 26 M22 20 L22 28 M29 20 L29 26" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
+      <polygon points="8,36 22,29 36,36 36,52 22,59 8,52" fill="none" stroke="#0f172a" stroke-width="2.2"/>
+      <polyline points="8,36 22,43 36,36" fill="none" stroke="#0f172a" stroke-width="1.8"/>
+      <line x1="22" y1="43" x2="22" y2="59" stroke="#0f172a" stroke-width="1.8"/>
+
+      <!-- Icon 2: Lightbulb/Feature Extraction -->
+      <g transform="translate(52,2)">
+        <circle cx="24" cy="21" r="14" fill="none" stroke="#0f172a" stroke-width="2.6"/>
+        <path d="M18 35 L30 35 L29 44 L19 44 Z" fill="none" stroke="#0f172a" stroke-width="2.4"/>
+        <path d="M24 12 L24 26 M19 20 L24 26 L29 20" fill="none" stroke="#0f172a" stroke-width="2.2"/>
+        <line x1="24" y1="0" x2="24" y2="4" stroke="#0f172a" stroke-width="2.5"/>
+        <line x1="4" y1="21" x2="8" y2="21" stroke="#0f172a" stroke-width="2.5"/>
+        <line x1="40" y1="21" x2="44" y2="21" stroke="#0f172a" stroke-width="2.5"/>
+        <line x1="9" y1="7" x2="12" y2="10" stroke="#0f172a" stroke-width="2.5"/>
+        <line x1="39" y1="7" x2="36" y2="10" stroke="#0f172a" stroke-width="2.5"/>
+      </g>
+
+      <!-- Dashed frame for SVM / Neural Net -->
+      <rect x="112" y="-2" width="128" height="60" fill="none" stroke="#0f172a" stroke-width="1.5" stroke-dasharray="3,2.5"/>
+      <!-- Icon 3: Linear classifier scatter -->
+      <g transform="translate(120,6)">
+        <line x1="2" y1="42" x2="50" y2="42" stroke="#0f172a" stroke-width="2"/>
+        <line x1="2" y1="2" x2="2" y2="42" stroke="#0f172a" stroke-width="2"/>
+        <line x1="6" y1="36" x2="46" y2="6" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="3,2"/>
+        <circle cx="12" cy="14" r="3" fill="#0f172a"/>
+        <circle cx="22" cy="10" r="3" fill="#0f172a"/>
+        <circle cx="16" cy="24" r="3" fill="#0f172a"/>
+        <rect x="29" y="27" width="6" height="6" fill="#0f172a"/>
+        <rect x="40" y="20" width="6" height="6" fill="#0f172a"/>
+        <rect x="35" y="34" width="5.5" height="5.5" fill="#0f172a"/>
+      </g>
+      <!-- Icon 4: Deep MLP bars -->
+      <g transform="translate(182,5)">
+        <line x1="4" y1="12" x2="4" y2="34" stroke="#0f172a" stroke-width="4.5" stroke-linecap="round"/>
+        <line x1="14" y1="4" x2="14" y2="42" stroke="#0f172a" stroke-width="4.5" stroke-linecap="round"/>
+        <line x1="24" y1="8" x2="24" y2="38" stroke="#0f172a" stroke-width="4.5" stroke-linecap="round"/>
+        <line x1="34" y1="3" x2="34" y2="43" stroke="#0f172a" stroke-width="4.5" stroke-linecap="round"/>
+        <line x1="44" y1="14" x2="44" y2="32" stroke="#0f172a" stroke-width="4.5" stroke-linecap="round"/>
+        <line x1="4" y1="23" x2="44" y2="23" stroke="#0f172a" stroke-width="1.4" stroke-dasharray="2,2"/>
+      </g>
+    </g>
+
+    <!-- F & HQ dataset micro-icons -->
+    <g transform="translate(22,175)">
+      <path d="M2 6 L14 0 L26 6 L26 22 L14 28 L2 22 Z" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+      <text x="14" y="19" text-anchor="middle" font-size="12" font-weight="800" fill="#0f172a">F</text>
+    </g>
+    <g transform="translate(119,175)">
+      <path d="M2 6 L15 0 L28 6 L28 22 L15 28 L2 22 Z" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+      <text x="15" y="19" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0f172a">HQ</text>
+    </g>
+
+    <!-- Dashed vertical connectors between Stage 1 and Stage 2 -->
+    <path d="M20 198 L20 434 L62 434" fill="none" stroke="#0f172a" stroke-width="3.6" stroke-dasharray="4,4.2" marker-end="url(#arr-blk-sm)"/>
+    <path d="M518 214 L518 398" fill="none" stroke="#0f172a" stroke-width="3.6" stroke-dasharray="4,4.2" marker-end="url(#arr-blk-sm)"/>
+
+    <!-- =========================================================== -->
+    <!-- STAGE 2: ACTIVE LEARNING (y: 324..680)                      -->
+    <!-- =========================================================== -->
+    <g transform="translate(36,356) scale(0.92)">
+      <use href="#gear-half"/>
+    </g>
+
+    <!-- D: Growing database cylinders -->
+    <g transform="translate(82,390)">
+      <!-- 4 stacked cylinders growing taller -->
+      <g transform="translate(0,30)">
+        <rect x="0" y="4" width="24" height="14" fill="none" stroke="#0f172a" stroke-width="1.8"/>
+        <ellipse cx="12" cy="4" rx="12" ry="3.5" fill="var(--c2-tint, #fffea1)" stroke="#0f172a" stroke-width="1.8"/>
+        <ellipse cx="12" cy="18" rx="12" ry="3.5" fill="none" stroke="#0f172a" stroke-width="1.8"/>
+      </g>
+      <g transform="translate(34,20)">
+        <rect x="0" y="4" width="24" height="24" fill="none" stroke="#0f172a" stroke-width="1.8"/>
+        <ellipse cx="12" cy="4" rx="12" ry="3.5" fill="var(--c2-tint, #fffea1)" stroke="#0f172a" stroke-width="1.8"/>
+        <ellipse cx="12" cy="14" rx="12" ry="3.2" fill="none" stroke="#0f172a" stroke-width="1.5"/>
+        <ellipse cx="12" cy="28" rx="12" ry="3.5" fill="none" stroke="#0f172a" stroke-width="1.8"/>
+      </g>
+      <g transform="translate(68,10)">
+        <rect x="0" y="4" width="24" height="34" fill="none" stroke="#0f172a" stroke-width="1.8"/>
+        <ellipse cx="12" cy="4" rx="12" ry="3.5" fill="var(--c2-tint, #fffea1)" stroke="#0f172a" stroke-width="1.8"/>
+        <ellipse cx="12" cy="15" rx="12" ry="3.2" fill="none" stroke="#0f172a" stroke-width="1.5"/>
+        <ellipse cx="12" cy="26" rx="12" ry="3.2" fill="none" stroke="#0f172a" stroke-width="1.5"/>
+        <ellipse cx="12" cy="38" rx="12" ry="3.5" fill="none" stroke="#0f172a" stroke-width="1.8"/>
+      </g>
+      <g transform="translate(102,0)">
+        <rect x="0" y="4" width="24" height="44" fill="none" stroke="#0f172a" stroke-width="1.8"/>
+        <ellipse cx="12" cy="4" rx="12" ry="3.5" fill="var(--c2-tint, #fffea1)" stroke="#0f172a" stroke-width="1.8"/>
+        <ellipse cx="12" cy="15" rx="12" ry="3.2" fill="none" stroke="#0f172a" stroke-width="1.5"/>
+        <ellipse cx="12" cy="26" rx="12" ry="3.2" fill="none" stroke="#0f172a" stroke-width="1.5"/>
+        <ellipse cx="12" cy="37" rx="12" ry="3.2" fill="none" stroke="#0f172a" stroke-width="1.5"/>
+        <ellipse cx="12" cy="48" rx="12" ry="3.5" fill="none" stroke="#0f172a" stroke-width="1.8"/>
+      </g>
+      <!-- dashed diagonal trend arrows -->
+      <line x1="8" y1="30" x2="108" y2="-2" stroke="#0f172a" stroke-width="1.4" stroke-dasharray="3,2"/>
+    </g>
+
+    <!-- A: ML committee heads sitting behind table -->
+    <g transform="translate(308,392)">
+      <!-- 5 algorithmic heads/nodes -->
+      <g fill="none" stroke="#0f172a" stroke-width="1.8">
+        <circle cx="24" cy="13" r="10"/><circle cx="24" cy="11" r="4" fill="#0f172a"/>
+        <circle cx="52" cy="13" r="10"/><circle cx="52" cy="11" r="4" fill="#0f172a"/>
+        <circle cx="80" cy="13" r="10"/><circle cx="80" cy="11" r="4" fill="#0f172a"/>
+        <circle cx="108" cy="13" r="10"/><circle cx="108" cy="11" r="4" fill="#0f172a"/>
+        <circle cx="136" cy="13" r="10"/><circle cx="136" cy="11" r="4" fill="#0f172a"/>
+      </g>
+      <!-- Table bar -->
+      <rect x="6" y="26" width="148" height="8" rx="2" fill="#0f172a"/>
+      <rect x="20" y="34" width="10" height="10" fill="#0f172a"/>
+      <rect x="130" y="34" width="10" height="10" fill="#0f172a"/>
+    </g>
+
+    <!-- H: High-throughput curve + bars + gauge -->
+    <g transform="translate(88,568)">
+      <!-- Response curve -->
+      <path d="M2 2 L2 36 L40 36" fill="none" stroke="#0f172a" stroke-width="2.2"/>
+      <path d="M4 34 Q22 33 26 4" fill="none" stroke="#0f172a" stroke-width="2.2"/>
+      <line x1="2" y1="22" x2="22" y2="22" stroke="#0f172a" stroke-width="1.3" stroke-dasharray="2,2"/>
+      <text x="6" y="16" font-size="11" font-weight="700" fill="#0f172a">η</text>
+      <!-- Test tubes / pipeline bars -->
+      <g transform="translate(50,4)">
+        <rect x="0" y="0" width="8" height="32" rx="4" fill="none" stroke="#0f172a" stroke-width="2"/>
+        <rect x="14" y="0" width="8" height="32" rx="4" fill="none" stroke="#0f172a" stroke-width="2"/>
+        <rect x="28" y="0" width="8" height="32" rx="4" fill="none" stroke="#0f172a" stroke-width="2"/>
+        <line x1="0" y1="18" x2="8" y2="18" stroke="#0f172a" stroke-width="2"/>
+        <line x1="14" y1="12" x2="22" y2="12" stroke="#0f172a" stroke-width="2"/>
+        <line x1="28" y1="22" x2="36" y2="22" stroke="#0f172a" stroke-width="2"/>
+      </g>
+      <!-- Node cluster / flask -->
+      <g transform="translate(96,2)">
+        <circle cx="18" cy="20" r="14" fill="none" stroke="#0f172a" stroke-width="2"/>
+        <circle cx="12" cy="18" r="3" fill="#0f172a"/>
+        <circle cx="24" cy="18" r="3" fill="#0f172a"/>
+        <circle cx="18" cy="26" r="3" fill="#0f172a"/>
+        <line x1="12" y1="18" x2="24" y2="18" stroke="#0f172a" stroke-width="1.5"/>
+        <line x1="18" y1="26" x2="12" y2="18" stroke="#0f172a" stroke-width="1.5"/>
+      </g>
+    </g>
+
+    <!-- S: Genetic Search + Balance + Gear optimizer -->
+    <g transform="translate(308,564)">
+      <!-- Question/network -->
+      <circle cx="18" cy="20" r="15" fill="none" stroke="#0f172a" stroke-width="2"/>
+      <text x="18" y="26" text-anchor="middle" font-size="18" font-weight="800" fill="#0f172a">?</text>
+      <!-- Lattice hex -->
+      <polygon points="48,12 60,5 72,12 72,26 60,33 48,26" fill="none" stroke="#0f172a" stroke-width="2"/>
+      <line x1="48" y1="12" x2="72" y2="26" stroke="#0f172a" stroke-width="1.5"/>
+      <line x1="72" y1="12" x2="48" y2="26" stroke="#0f172a" stroke-width="1.5"/>
+      <!-- Balance scale -->
+      <g transform="translate(82,6)">
+        <line x1="18" y1="0" x2="18" y2="30" stroke="#0f172a" stroke-width="2.2"/>
+        <line x1="6" y1="30" x2="30" y2="30" stroke="#0f172a" stroke-width="2.6"/>
+        <line x1="2" y1="8" x2="34" y2="8" stroke="#0f172a" stroke-width="2"/>
+        <path d="M2 8 L-2 20 L6 20 Z M34 8 L30 20 L38 20 Z" fill="none" stroke="#0f172a" stroke-width="1.6"/>
+      </g>
+      <!-- Optimizer gear -->
+      <g transform="translate(142,20) scale(0.75)">
+        <use href="#gear-half"/>
+      </g>
+    </g>
+
+    <!-- DASH Loop Chevrons (4 groups of 5 chevrons) -->
+    <!-- Top: D -> A -->
+    <g transform="translate(238,468)">
+      <use href="#chev" x="0" y="0"/>
+      <use href="#chev" x="11" y="0"/>
+      <use href="#chev" x="22" y="0"/>
+      <use href="#chev" x="33" y="0"/>
+      <use href="#chev" x="44" y="0"/>
+    </g>
+    <!-- Right: A -> S (curving down) -->
+    <g transform="translate(494,474) rotate(72)">
+      <use href="#chev" x="0" y="0"/>
+      <use href="#chev" x="11" y="0"/>
+      <use href="#chev" x="22" y="0"/>
+      <use href="#chev" x="33" y="0"/>
+      <use href="#chev" x="44" y="0"/>
+    </g>
+    <!-- Bottom: S -> H -->
+    <g transform="translate(284,552) rotate(180)">
+      <use href="#chev" x="0" y="0"/>
+      <use href="#chev" x="11" y="0"/>
+      <use href="#chev" x="22" y="0"/>
+      <use href="#chev" x="33" y="0"/>
+      <use href="#chev" x="44" y="0"/>
+    </g>
+    <!-- Left: H -> D (curving up) -->
+    <g transform="translate(36,518) rotate(-72)">
+      <use href="#chev" x="0" y="0"/>
+      <use href="#chev" x="11" y="0"/>
+      <use href="#chev" x="22" y="0"/>
+      <use href="#chev" x="33" y="0"/>
+      <use href="#chev" x="44" y="0"/>
+    </g>
+
+    <!-- =========================================================== -->
+    <!-- GAP 2: VALIDATION STRIP (y: 680..750)                       -->
+    <!-- =========================================================== -->
+    <!-- Icon 1: Toolbox / Performance Check -->
+    <g transform="translate(46,690)">
+      <rect x="6" y="14" width="38" height="30" rx="2" fill="none" stroke="#0f172a" stroke-width="2.2"/>
+      <path d="M16 14 L16 7 L34 7 L34 14" fill="none" stroke="#0f172a" stroke-width="2.2"/>
+      <line x1="6" y1="24" x2="44" y2="24" stroke="#0f172a" stroke-width="2"/>
+      <circle cx="25" cy="24" r="3.5" fill="#0f172a"/>
+      <line x1="15" y1="31" x2="15" y2="41" stroke="#0f172a" stroke-width="1.8"/>
+      <line x1="35" y1="31" x2="35" y2="41" stroke="#0f172a" stroke-width="1.8"/>
+    </g>
+    <!-- Icon 2: Stopwatch / Stability Check -->
+    <g transform="translate(178,690)">
+      <circle cx="24" cy="26" r="19" fill="none" stroke="#0f172a" stroke-width="2.4"/>
+      <rect x="19" y="2" width="10" height="5" fill="#0f172a"/>
+      <line x1="36" y1="10" x2="41" y2="6" stroke="#0f172a" stroke-width="3"/>
+      <line x1="24" y1="26" x2="24" y2="15" stroke="#0f172a" stroke-width="2.6" stroke-linecap="round"/>
+      <line x1="24" y1="26" x2="33" y2="26" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="24" cy="26" r="2.2" fill="#0f172a"/>
+    </g>
+    <!-- Icon 3: Hand + Star + 3D lattice block -->
+    <g transform="translate(316,690)">
+      <polygon points="18,2 21,9 29,9 23,14 25,22 18,17 11,22 13,14 7,9 15,9" fill="none" stroke="#0f172a" stroke-width="1.8"/>
+      <path d="M4 34 L22 34 Q30 34 32 29 L14 29 Q8 29 4 34 Z" fill="none" stroke="#0f172a" stroke-width="2"/>
+      <g transform="translate(38,4) scale(1.85)">
+        <use href="#cube3d"/>
+      </g>
+      <g transform="translate(46,16) scale(1.85)">
+        <use href="#cube3d"/>
+      </g>
+    </g>
+
+    <!-- Solid arrow down: 5th gen product -->
+    <line x1="432" y1="646" x2="432" y2="694" stroke="#0f172a" stroke-width="3.2" marker-end="url(#arr-blk)"/>
+
+    <!-- Dotted return arrow from Stage 3 up to α/β/γ/δ -->
+    <path d="M530 982 L530 715 L498 715" fill="none" stroke="#0f172a" stroke-width="3.4" stroke-dasharray="4,4.2" marker-end="url(#arr-blk-sm)"/>
+
+    <!-- =========================================================== -->
+    <!-- STAGE 3: DOMAIN ADAPTATION (y: 750..1024)                   -->
+    <!-- =========================================================== -->
+    <g transform="translate(36,782) scale(0.92)">
+      <use href="#gear-half"/>
+    </g>
+
+    <!-- First-principles simulation monitor + dashed Atom/Chip box -->
+    <g transform="translate(22,822)">
+      <rect x="0" y="0" width="90" height="68" rx="4" fill="none" stroke="#0f172a" stroke-width="2.6"/>
+      <line x1="0" y1="54" x2="90" y2="54" stroke="#0f172a" stroke-width="2.2"/>
+      <line x1="45" y1="68" x2="45" y2="82" stroke="#0f172a" stroke-width="2.6"/>
+      <line x1="25" y1="82" x2="65" y2="82" stroke="#0f172a" stroke-width="3"/>
+      <!-- 3D cube inside screen -->
+      <g transform="translate(10,12) scale(1.8)">
+        <use href="#cube3d"/>
+      </g>
+      <!-- Slider bars -->
+      <line x1="48" y1="16" x2="80" y2="16" stroke="#0f172a" stroke-width="2"/>
+      <circle cx="62" cy="16" r="3" fill="var(--c3-tint, #caffc6)" stroke="#0f172a" stroke-width="2"/>
+      <line x1="48" y1="29" x2="80" y2="29" stroke="#0f172a" stroke-width="2"/>
+      <circle cx="72" cy="29" r="3" fill="var(--c3-tint, #caffc6)" stroke="#0f172a" stroke-width="2"/>
+      <line x1="48" y1="42" x2="80" y2="42" stroke="#0f172a" stroke-width="2"/>
+      <circle cx="56" cy="42" r="3" fill="var(--c3-tint, #caffc6)" stroke="#0f172a" stroke-width="2"/>
+    </g>
+    <rect x="118" y="808" width="92" height="114" fill="none" stroke="#0f172a" stroke-width="1.5" stroke-dasharray="3,2.5"/>
+    <g transform="translate(125,818)">
+      <!-- Atom orbits -->
+      <ellipse cx="26" cy="28" rx="22" ry="8" fill="none" stroke="#0f172a" stroke-width="1.9" transform="rotate(30 26 28)"/>
+      <ellipse cx="26" cy="28" rx="22" ry="8" fill="none" stroke="#0f172a" stroke-width="1.9" transform="rotate(-30 26 28)"/>
+      <ellipse cx="26" cy="28" rx="22" ry="8" fill="none" stroke="#0f172a" stroke-width="1.9" transform="rotate(90 26 28)"/>
+      <circle cx="26" cy="28" r="3.5" fill="#0f172a"/>
+      <!-- Processor chip -->
+      <g transform="translate(26,56)">
+        <rect x="0" y="0" width="32" height="32" rx="3" fill="none" stroke="#0f172a" stroke-width="2.4"/>
+        <rect x="7" y="7" width="18" height="18" fill="none" stroke="#0f172a" stroke-width="1.8"/>
+        <path d="M8 -6 L8 0 M16 -6 L16 0 M24 -6 L24 0 M8 32 L8 38 M16 32 L16 38 M24 32 L24 38 M-6 8 L0 8 M-6 16 L0 16 M-6 24 L0 24 M32 8 L38 8 M32 16 L38 16 M32 24 L38 24" stroke="#0f172a" stroke-width="2"/>
+      </g>
+    </g>
+
+    <!-- Source Domain 4x2 Lattice Clusters -->
+    <g transform="translate(226,796)">
+      <use href="#cube3d" x="0" y="0"/><use href="#cube3d" x="18" y="0"/><use href="#cube3d" x="36" y="0"/><use href="#cube3d" x="54" y="0"/><use href="#cube3d" x="72" y="0"/><use href="#cube3d" x="90" y="0"/><use href="#cube3d" x="108" y="0"/>
+      <use href="#cube3d" x="6" y="18"/><use href="#cube3d" x="24" y="18"/><use href="#cube3d" x="42" y="18"/><use href="#cube3d" x="60" y="18"/><use href="#cube3d" x="78" y="18"/><use href="#cube3d" x="96" y="18"/><use href="#cube3d" x="114" y="18"/>
+    </g>
+    <!-- Source Domain Matrix Grid -->
+    <g transform="translate(376,776)">
+      <rect x="0" y="0" width="142" height="84" fill="none" stroke="#0f172a" stroke-width="2.2"/>
+      <!-- Atom emblem in empty top-center -->
+      <ellipse cx="64" cy="20" rx="11" ry="4" fill="none" stroke="#0f172a" stroke-width="1.3" transform="rotate(30 64 20)"/>
+      <ellipse cx="64" cy="20" rx="11" ry="4" fill="none" stroke="#0f172a" stroke-width="1.3" transform="rotate(-30 64 20)"/>
+      <circle cx="64" cy="20" r="2" fill="#0f172a"/>
+      <!-- Dense black matrix cells (periodic table style) -->
+      <g fill="#0f172a">
+        <rect x="7" y="8" width="5" height="6"/><rect x="128" y="8" width="5" height="6"/>
+        <rect x="7" y="17" width="5" height="6"/><rect x="14" y="17" width="5" height="6"/><rect x="93" y="17" width="5" height="6"/><rect x="100" y="17" width="5" height="6"/><rect x="107" y="17" width="5" height="6"/><rect x="114" y="17" width="5" height="6"/><rect x="121" y="17" width="5" height="6"/><rect x="128" y="17" width="5" height="6"/>
+        <rect x="7" y="26" width="5" height="6"/><rect x="14" y="26" width="5" height="6"/><rect x="93" y="26" width="5" height="6"/><rect x="100" y="26" width="5" height="6"/><rect x="107" y="26" width="5" height="6"/><rect x="114" y="26" width="5" height="6"/><rect x="121" y="26" width="5" height="6"/><rect x="128" y="26" width="5" height="6"/>
+        <!-- Row 4 & 5 & 6 full -->
+        <rect x="7" y="35" width="5" height="6"/><rect x="14" y="35" width="5" height="6"/><rect x="21" y="35" width="5" height="6"/><rect x="28" y="35" width="5" height="6"/><rect x="35" y="35" width="5" height="6"/><rect x="42" y="35" width="5" height="6"/><rect x="49" y="35" width="5" height="6"/><rect x="56" y="35" width="5" height="6"/><rect x="63" y="35" width="5" height="6"/><rect x="70" y="35" width="5" height="6"/><rect x="77" y="35" width="5" height="6"/><rect x="84" y="35" width="5" height="6"/><rect x="93" y="35" width="5" height="6"/><rect x="100" y="35" width="5" height="6"/><rect x="107" y="35" width="5" height="6"/><rect x="114" y="35" width="5" height="6"/><rect x="121" y="35" width="5" height="6"/><rect x="128" y="35" width="5" height="6"/>
+        <rect x="7" y="44" width="5" height="6"/><rect x="14" y="44" width="5" height="6"/><rect x="21" y="44" width="5" height="6"/><rect x="28" y="44" width="5" height="6"/><rect x="35" y="44" width="5" height="6"/><rect x="42" y="44" width="5" height="6"/><rect x="49" y="44" width="5" height="6"/><rect x="56" y="44" width="5" height="6"/><rect x="63" y="44" width="5" height="6"/><rect x="70" y="44" width="5" height="6"/><rect x="77" y="44" width="5" height="6"/><rect x="84" y="44" width="5" height="6"/><rect x="93" y="44" width="5" height="6"/><rect x="100" y="44" width="5" height="6"/><rect x="107" y="44" width="5" height="6"/><rect x="114" y="44" width="5" height="6"/><rect x="121" y="44" width="5" height="6"/><rect x="128" y="44" width="5" height="6"/>
+        <rect x="7" y="53" width="5" height="6"/><rect x="14" y="53" width="5" height="6"/><rect x="21" y="53" width="5" height="6"/><rect x="28" y="53" width="5" height="6"/><rect x="35" y="53" width="5" height="6"/><rect x="42" y="53" width="5" height="6"/><rect x="49" y="53" width="5" height="6"/><rect x="56" y="53" width="5" height="6"/><rect x="63" y="53" width="5" height="6"/><rect x="70" y="53" width="5" height="6"/><rect x="77" y="53" width="5" height="6"/><rect x="84" y="53" width="5" height="6"/><rect x="93" y="53" width="5" height="6"/><rect x="100" y="53" width="5" height="6"/><rect x="107" y="53" width="5" height="6"/><rect x="114" y="53" width="5" height="6"/><rect x="121" y="53" width="5" height="6"/><rect x="128" y="53" width="5" height="6"/>
+        <rect x="21" y="64" width="5" height="5"/><rect x="28" y="64" width="5" height="5"/><rect x="35" y="64" width="5" height="5"/><rect x="42" y="64" width="5" height="5"/><rect x="49" y="64" width="5" height="5"/><rect x="56" y="64" width="5" height="5"/><rect x="63" y="64" width="5" height="5"/><rect x="70" y="64" width="5" height="5"/><rect x="77" y="64" width="5" height="5"/><rect x="84" y="64" width="5" height="5"/><rect x="93" y="64" width="5" height="5"/><rect x="100" y="64" width="5" height="5"/>
+        <rect x="21" y="72" width="5" height="5"/><rect x="28" y="72" width="5" height="5"/><rect x="35" y="72" width="5" height="5"/><rect x="42" y="72" width="5" height="5"/><rect x="49" y="72" width="5" height="5"/><rect x="56" y="72" width="5" height="5"/><rect x="63" y="72" width="5" height="5"/><rect x="70" y="72" width="5" height="5"/><rect x="77" y="72" width="5" height="5"/><rect x="84" y="72" width="5" height="5"/><rect x="93" y="72" width="5" height="5"/><rect x="100" y="72" width="5" height="5"/>
+      </g>
+      <!-- Highlight box for Source Domain -->
+      <rect x="18" y="33" width="38" height="10" fill="none" stroke="var(--src-accent, #7c3a10)" stroke-width="1.8" stroke-dasharray="2.5,1.8"/>
+    </g>
+
+    <!-- Downward bold arrow between Source & Target -->
+    <path d="M358 860 L358 874 L350 874 L362 886 L374 874 L366 874 L366 860 Z" fill="#0f172a"/>
+
+    <!-- Target Domain 4x2 Lattice Clusters -->
+    <g transform="translate(226,906)">
+      <use href="#cube3d" x="0" y="0"/><use href="#cube3d" x="18" y="0"/><use href="#cube3d" x="36" y="0"/><use href="#cube3d" x="54" y="0"/><use href="#cube3d" x="72" y="0"/><use href="#cube3d" x="90" y="0"/><use href="#cube3d" x="108" y="0"/>
+      <use href="#cube3d" x="6" y="18"/><use href="#cube3d" x="24" y="18"/><use href="#cube3d" x="42" y="18"/><use href="#cube3d" x="60" y="18"/><use href="#cube3d" x="78" y="18"/><use href="#cube3d" x="96" y="18"/><use href="#cube3d" x="114" y="18"/>
+    </g>
+    <!-- Target Domain Matrix Grid -->
+    <g transform="translate(376,884)">
+      <rect x="0" y="0" width="142" height="84" fill="none" stroke="#0f172a" stroke-width="2.2"/>
+      <ellipse cx="64" cy="20" rx="11" ry="4" fill="none" stroke="#0f172a" stroke-width="1.3" transform="rotate(30 64 20)"/>
+      <ellipse cx="64" cy="20" rx="11" ry="4" fill="none" stroke="#0f172a" stroke-width="1.3" transform="rotate(-30 64 20)"/>
+      <circle cx="64" cy="20" r="2" fill="#0f172a"/>
+      <g fill="#0f172a">
+        <rect x="7" y="8" width="5" height="6"/><rect x="128" y="8" width="5" height="6"/>
+        <rect x="7" y="17" width="5" height="6"/><rect x="14" y="17" width="5" height="6"/><rect x="93" y="17" width="5" height="6"/><rect x="100" y="17" width="5" height="6"/><rect x="107" y="17" width="5" height="6"/><rect x="114" y="17" width="5" height="6"/><rect x="121" y="17" width="5" height="6"/><rect x="128" y="17" width="5" height="6"/>
+        <rect x="7" y="26" width="5" height="6"/><rect x="14" y="26" width="5" height="6"/><rect x="93" y="26" width="5" height="6"/><rect x="100" y="26" width="5" height="6"/><rect x="107" y="26" width="5" height="6"/><rect x="114" y="26" width="5" height="6"/><rect x="121" y="26" width="5" height="6"/><rect x="128" y="26" width="5" height="6"/>
+        <rect x="7" y="35" width="5" height="6"/><rect x="14" y="35" width="5" height="6"/><rect x="21" y="35" width="5" height="6"/><rect x="28" y="35" width="5" height="6"/><rect x="35" y="35" width="5" height="6"/><rect x="42" y="35" width="5" height="6"/><rect x="49" y="35" width="5" height="6"/><rect x="56" y="35" width="5" height="6"/><rect x="63" y="35" width="5" height="6"/><rect x="70" y="35" width="5" height="6"/><rect x="77" y="35" width="5" height="6"/><rect x="84" y="35" width="5" height="6"/><rect x="93" y="35" width="5" height="6"/><rect x="100" y="35" width="5" height="6"/><rect x="107" y="35" width="5" height="6"/><rect x="114" y="35" width="5" height="6"/><rect x="121" y="35" width="5" height="6"/><rect x="128" y="35" width="5" height="6"/>
+        <rect x="7" y="44" width="5" height="6"/><rect x="14" y="44" width="5" height="6"/><rect x="21" y="44" width="5" height="6"/><rect x="28" y="44" width="5" height="6"/><rect x="35" y="44" width="5" height="6"/><rect x="42" y="44" width="5" height="6"/><rect x="49" y="44" width="5" height="6"/><rect x="56" y="44" width="5" height="6"/><rect x="63" y="44" width="5" height="6"/><rect x="70" y="44" width="5" height="6"/><rect x="77" y="44" width="5" height="6"/><rect x="84" y="44" width="5" height="6"/><rect x="93" y="44" width="5" height="6"/><rect x="100" y="44" width="5" height="6"/><rect x="107" y="44" width="5" height="6"/><rect x="114" y="44" width="5" height="6"/><rect x="121" y="44" width="5" height="6"/><rect x="128" y="44" width="5" height="6"/>
+        <rect x="7" y="53" width="5" height="6"/><rect x="14" y="53" width="5" height="6"/><rect x="21" y="53" width="5" height="6"/><rect x="28" y="53" width="5" height="6"/><rect x="35" y="53" width="5" height="6"/><rect x="42" y="53" width="5" height="6"/><rect x="49" y="53" width="5" height="6"/><rect x="56" y="53" width="5" height="6"/><rect x="63" y="53" width="5" height="6"/><rect x="70" y="53" width="5" height="6"/><rect x="77" y="53" width="5" height="6"/><rect x="84" y="53" width="5" height="6"/><rect x="93" y="53" width="5" height="6"/><rect x="100" y="53" width="5" height="6"/><rect x="107" y="53" width="5" height="6"/><rect x="114" y="53" width="5" height="6"/><rect x="121" y="53" width="5" height="6"/><rect x="128" y="53" width="5" height="6"/>
+        <rect x="21" y="64" width="5" height="5"/><rect x="28" y="64" width="5" height="5"/><rect x="35" y="64" width="5" height="5"/><rect x="42" y="64" width="5" height="5"/><rect x="49" y="64" width="5" height="5"/><rect x="56" y="64" width="5" height="5"/><rect x="63" y="64" width="5" height="5"/><rect x="70" y="64" width="5" height="5"/><rect x="77" y="64" width="5" height="5"/><rect x="84" y="64" width="5" height="5"/><rect x="93" y="64" width="5" height="5"/><rect x="100" y="64" width="5" height="5"/>
+        <rect x="21" y="72" width="5" height="5"/><rect x="28" y="72" width="5" height="5"/><rect x="35" y="72" width="5" height="5"/><rect x="42" y="72" width="5" height="5"/><rect x="49" y="72" width="5" height="5"/><rect x="56" y="72" width="5" height="5"/><rect x="63" y="72" width="5" height="5"/><rect x="70" y="72" width="5" height="5"/><rect x="77" y="72" width="5" height="5"/><rect x="84" y="72" width="5" height="5"/><rect x="93" y="72" width="5" height="5"/><rect x="100" y="72" width="5" height="5"/>
+      </g>
+      <!-- Highlight box for Target Domain -->
+      <rect x="18" y="33" width="76" height="20" fill="none" stroke="var(--c6, #1e4d6b)" stroke-width="1.8" stroke-dasharray="2.5,1.8"/>
+    </g>
+
+    <!-- =========================================================== -->
+    <!-- RIGHT COLUMN: VERTICAL SPINE + SYSTEM FLOW                  -->
+    <!-- =========================================================== -->
+    <!-- Giant downward light-gray flow arrow behind Multistage ML -->
+    <path d="M652 366 L696 366 L696 738 L722 738 L674 796 L626 738 L652 738 Z" fill="var(--c6-tint, #d8dadd)"/>
+
+    <!-- Connecting Black Spine linking all 3 stages -->
+    <polyline points="551,26 609,26 609,466" fill="none" stroke="#0f172a" stroke-width="3.8"/>
+    <polyline points="609,590 609,998 551,998" fill="none" stroke="#0f172a" stroke-width="3.8"/>
+    <line x1="549" y1="528" x2="564" y2="528" stroke="#0f172a" stroke-width="3.8"/>
+    <!-- Hollow circle terminals -->
+    <circle cx="543" cy="26" r="8" fill="#ffffff" stroke="#0f172a" stroke-width="3.6"/>
+    <circle cx="541" cy="528" r="8" fill="#ffffff" stroke="#0f172a" stroke-width="3.6"/>
+    <circle cx="543" cy="998" r="8" fill="#ffffff" stroke="#0f172a" stroke-width="3.6"/>
+
+    <!-- Top-right Icon: Maze + Gear complexity symbol -->
+    <g transform="translate(618,158)">
+      <!-- Maze square -->
+      <rect x="0" y="0" width="58" height="58" fill="none" stroke="#0f172a" stroke-width="2.6"/>
+      <path d="M0 14.5 L14.5 14.5 L14.5 29 L29 29 L29 14.5 L43.5 14.5 L43.5 43.5 L14.5 43.5 L14.5 58 M29 0 L29 8 M43.5 0 L43.5 8 M0 43.5 L8 43.5 M29 43.5 L29 58 M43.5 29 L58 29" fill="none" stroke="#0f172a" stroke-width="2.4"/>
+      <path d="M8 21 L8 37 M21 8 L21 21 M37 21 L37 37 M51 8 L51 21 M51 37 L51 51" fill="none" stroke="#0f172a" stroke-width="2.4"/>
+      <!-- Gear / molecule beside maze -->
+      <g transform="translate(92,26) scale(1.1)">
+        <use href="#gear-half"/>
+        <circle cx="0" cy="0" r="16" fill="none" stroke="#0f172a" stroke-width="1.6" stroke-dasharray="3,2"/>
+      </g>
+      <circle cx="80" cy="52" r="5.5" fill="none" stroke="#0f172a" stroke-width="2.3"/>
+      <circle cx="104" cy="49" r="7.5" fill="none" stroke="#0f172a" stroke-width="2.3"/>
+      <line x1="85" y1="51" x2="96" y2="50" stroke="#0f172a" stroke-width="2"/>
+    </g>
+
+    <!-- Center-right Icon: Multistage ML (Brain + Chip + 3 Stage Lights) -->
+    <g transform="translate(556,464)">
+      <!-- Left Brain/Neural semicircle -->
+      <path d="M52 12 C24 12 8 30 8 50 C8 60 13 68 16 76 C10 88 20 106 38 108 C44 109 50 112 52 114 L52 12 Z" fill="#ffffff" stroke="#0f172a" stroke-width="4.2" stroke-linejoin="round"/>
+      <path d="M50 34 L34 34 L26 48 M50 64 L30 64 L20 76 M50 88 L36 88" fill="none" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="26" cy="48" r="5" fill="var(--c1, #f7d481)" stroke="#0f172a" stroke-width="2.6"/>
+      <circle cx="20" cy="76" r="5" fill="var(--c2, #eff18e)" stroke="#0f172a" stroke-width="2.6"/>
+      <circle cx="36" cy="88" r="5" fill="var(--c3, #caf8c8)" stroke="#0f172a" stroke-width="2.6"/>
+
+      <!-- Middle Processor Chip -->
+      <rect x="60" y="22" width="38" height="84" rx="4" fill="#ffffff" stroke="#0f172a" stroke-width="4"/>
+      <path d="M52 34 L60 34 M52 50 L60 50 M52 64 L60 64 M52 80 L60 80 M52 94 L60 94 M98 34 L108 34 M98 50 L108 50 M98 64 L108 64 M98 80 L108 80 M98 94 L108 94" stroke="#0f172a" stroke-width="3.2"/>
+      <rect x="70" y="34" width="18" height="60" rx="2" fill="none" stroke="#0f172a" stroke-width="2.6"/>
+
+      <!-- Right 3-light Stage Indicator (centered directly over gray arrow x=674) -->
+      <rect x="108" y="16" width="52" height="98" rx="8" fill="#ffffff" stroke="#0f172a" stroke-width="4.2"/>
+      <circle cx="134" cy="36" r="11" fill="var(--c1, #f7d481)" stroke="#0f172a" stroke-width="2.8"/>
+      <circle cx="134" cy="65" r="11" fill="var(--c2, #eff18e)" stroke="#0f172a" stroke-width="2.8"/>
+      <circle cx="134" cy="94" r="11" fill="var(--c3, #caf8c8)" stroke="#0f172a" stroke-width="2.8"/>
+    </g>
+
+    <!-- Bottom-right Icon: Boosted Discovery (Researcher + Clock + Gear/Rocket) -->
+    <g transform="translate(618,798)">
+      <!-- Researcher & Loupe -->
+      <circle cx="24" cy="14" r="9" fill="none" stroke="#0f172a" stroke-width="2.2"/>
+      <path d="M10 42 Q10 26 24 26 Q38 26 38 42" fill="none" stroke="#0f172a" stroke-width="2.2"/>
+      <rect x="2" y="42" width="44" height="32" rx="3" fill="none" stroke="#0f172a" stroke-width="2.2"/>
+      <path d="M16 50 L24 50 L24 58 L30 70 L10 70 L16 58 Z" fill="none" stroke="#0f172a" stroke-width="1.8"/>
+      <!-- Magnifier -->
+      <circle cx="52" cy="24" r="10" fill="#ffffff" stroke="#0f172a" stroke-width="2.2"/>
+      <line x1="45" y1="31" x2="36" y2="40" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round"/>
+      <!-- Clock badge top right -->
+      <g transform="translate(76,4)">
+        <circle cx="24" cy="24" r="18" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-dasharray="4,2"/>
+        <circle cx="24" cy="24" r="12" fill="none" stroke="#0f172a" stroke-width="2"/>
+        <line x1="24" y1="24" x2="24" y2="16" stroke="#0f172a" stroke-width="2"/>
+        <line x1="24" y1="24" x2="31" y2="24" stroke="#0f172a" stroke-width="2"/>
+      </g>
+      <!-- Down-boost gear bottom right -->
+      <g transform="translate(78,56)">
+        <circle cx="22" cy="18" r="14" fill="none" stroke="#0f172a" stroke-width="2"/>
+        <path d="M22 10 L22 24 M16 19 L22 25 L28 19" fill="none" stroke="#0f172a" stroke-width="2.2"/>
+      </g>
+    </g>
+  </svg>
+
+  <!-- ============================================================= -->
+  <!-- HTML TEXT & EDITABLE BADGES                                   -->
+  <!-- ============================================================= -->
+  <!-- Stage 1 -->
+  <div class="title-badge" style="left: 52px; top: 14px;" data-edit="badge">数据挖掘</div>
+  <div class="lbl lbl-center" style="left: 34px; top: 150px; width: 144px; font-size: 19px; font-weight: 700;">领域知识</div>
+  <div class="mini-pill" style="left: 52px; top: 181px;">全量数据集</div>
+  <div class="mini-pill" style="left: 152px; top: 181px;">高质量数据集</div>
+  <div class="lbl lbl-center" style="left: 274px; top: 82px; width: 220px; font-size: 18px; font-weight: 700;">无监督数据挖掘</div>
+  <div class="lbl lbl-center" style="left: 274px; top: 184px; width: 220px; font-size: 18px; font-weight: 700;">有监督数据挖掘</div>
+  <div class="out-badge" style="left: 22px; top: 212px; font-size: 20px;" data-edit="badge"><svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="none" stroke="#0f172a" stroke-width="2.1"/><path d="M16 7 L16 13 L8 13 M11 10 L7.5 13 L11 16" fill="none" stroke="#0f172a" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>初始探索空间</div>
+
+  <!-- Gap 1 Labels -->
+  <div class="lbl" style="left: 54px; top: 276px; font-size: 15px;">初始<br/>数据集</div>
+  <div class="lbl lbl-center" style="left: 378px; top: 276px; width: 132px; font-size: 15px;">初代集成<br/>模型委员会</div>
+
+  <!-- Stage 2 -->
+  <div class="title-badge" style="left: 56px; top: 336px;" data-edit="badge">主动学习</div>
+
+  <div class="lbl lbl-center" style="left: 62px; top: 446px; width: 148px; font-size: 15px;">
+    <span class="dash-big">D</span>数据集整理与<br/>迭代精炼优化
+  </div>
+  <div class="lbl lbl-center" style="left: 322px; top: 446px; width: 156px; font-size: 15px;">
+    <span class="dash-big">A</span>集成算法模型<br/>训练与评估
+  </div>
+  <div class="lbl lbl-center" style="left: 212px; top: 494px; width: 122px; font-size: 20px; font-weight: 800; color: var(--c5, #79826d);">DASH 闭环</div>
+  <div class="lbl lbl-center" style="left: 64px; top: 522px; width: 144px; font-size: 15px;">
+    <span class="dash-big">H</span>高通量仿真与<br/>闭环性能测试
+  </div>
+  <div class="lbl lbl-center" style="left: 336px; top: 522px; width: 142px; font-size: 15px;">
+    进化算法驱动<br/>候选空间搜索<span class="dash-big" style="margin-left: 3px;">S</span>
+  </div>
+
+  <div class="out-badge" style="left: 22px; top: 618px; font-size: 17px;" data-edit="badge"><svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="none" stroke="#0f172a" stroke-width="2.1"/><path d="M16 7 L16 13 L8 13 M11 10 L7.5 13 L11 16" fill="none" stroke="#0f172a" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg><span>四元参数配比与<br/>策略配置方案</span></div>
+
+  <!-- Gap 2 Labels -->
+  <div class="lbl" style="left: 448px; top: 634px; font-size: 14px; font-weight: 800;">第5代<br/>优选方案</div>
+  <div class="lbl" style="left: 98px; top: 702px; font-size: 15px; font-weight: 800;">有效性 ✓</div>
+  <div class="lbl" style="left: 228px; top: 702px; font-size: 15px; font-weight: 800;">稳定性 ✓</div>
+  <div class="lbl" style="left: 416px; top: 702px; font-size: 15px; font-weight: 800;">α/β/γ/δ</div>
+
+  <!-- Stage 3 -->
+  <div class="title-badge" style="left: 56px; top: 762px;" data-edit="badge">域自适应</div>
+  <div class="lbl lbl-center" style="left: 28px; top: 928px; width: 178px; font-size: 18px; font-weight: 700;">第一性原理仿真</div>
+  <div class="lbl lbl-center" style="left: 234px; top: 838px; width: 120px; font-size: 19px; font-weight: 800; color: var(--src-accent, #7c3a10);">源域</div>
+  <div class="lbl lbl-center" style="left: 234px; top: 948px; width: 120px; font-size: 19px; font-weight: 800; color: var(--c6, #1e4d6b);">目标域</div>
+  <div class="out-badge" style="left: 20px; top: 974px; font-size: 20px;" data-edit="badge"><svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="none" stroke="#0f172a" stroke-width="2.1"/><path d="M16 7 L16 13 L8 13 M11 10 L7.5 13 L11 16" fill="none" stroke="#0f172a" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>拓展理论探索空间</div>
+  <div class="lbl" style="left: 392px; top: 990px; font-size: 14.5px; font-weight: 700;">机理溯源分析</div>
+
+  <!-- Right Spine Labels -->
+  <div class="lbl lbl-center lbl-b" style="left: 616px; top: 234px; width: 122px; font-size: 22px; line-height: 1.24;">复杂目标<br/>多维系统</div>
+  <div class="lbl lbl-center lbl-b" style="left: 617px; top: 586px; width: 116px; font-size: 16px; line-height: 1.26; background: rgba(255,255,255,0.68); border-radius: 4px; padding: 2px 0;">多阶段<br/>机器学习</div>
+  <div class="lbl lbl-center lbl-b" style="left: 616px; top: 892px; width: 122px; font-size: 22px; line-height: 1.24;">加速<br/>发现</div>
+</div>
+</body>
+</html>

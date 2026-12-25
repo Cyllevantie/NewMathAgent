@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多源异构跨域特征整合映射流程与流形降维对齐分析架构图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1f2937;
+    --ink-secondary: #374151;
+    --ink-muted: #6b7280;
+    --axis-color: #2c3440;
+    --line-color: #1f242d;
+
+    /* 忠实原图配色，支持实时换色 */
+    --c1: #389CDA;
+    --c1-soft: #7cb9e4;
+    --c1-tint: #e6effa;
+
+    --c2: #F0A256;
+    --c2-soft: #F3C6A2;
+    --c2-tint: #fdf2e6;
+
+    --c3: #5FB567;
+    --c3-soft: #9ed498;
+    --c3-tint: #edf8ee;
+
+    --c4: #A675CC;
+    --c4-soft: #bc96d9;
+    --c4-tint: #f4eef9;
+
+    --c5: #7B8757;
+    --c5-soft: #b9bdb7;
+    --c5-tint: #f1f3ee;
+
+    --c6: #5C6FC2;
+    --c6-soft: #ADC4E4;
+    --c6-tint: #eef1f9;
+
+    --neutral-bg: #E9E8EA;
+    --neutral-border: #D3D5D3;
+    --neutral-dark: #9C98A6;
+    --accent-teal: #2ec4b6;
+    --accent-red: #e53935;
+    --accent-gold: #e6b83a;
+    --accent-brown: #8c564b;
+    --accent-pink: #d6559a;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg, #ffffff);
+    color: var(--ink-primary, #1f2937);
+    font-family: "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "SimHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 952px;
+    height: 1280px;
+    overflow: hidden;
+    background: var(--canvas-bg, #ffffff);
+    color: var(--ink-primary, #1f2937);
+  }
+
+  .panel-label {
+    position: absolute;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--ink-primary, #1f2937);
+    z-index: 10;
+  }
+
+  .section-title {
+    position: absolute;
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.25;
+    text-align: center;
+    color: var(--ink-primary, #1f2937);
+  }
+
+  .section-title-lg {
+    position: absolute;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.25;
+    text-align: center;
+    color: var(--ink-primary, #1f2937);
+  }
+
+  .axis-label {
+    font-size: 11px;
+    fill: var(--ink-primary, #1f2937);
+    font-weight: 400;
+  }
+
+  .tick-label {
+    font-size: 9.2px;
+    fill: var(--ink-secondary, #374151);
+  }
+
+  .matrix-block {
+    position: absolute;
+  }
+
+  .legend-wrap {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 10.5px;
+    line-height: 1.2;
+    color: var(--ink-primary, #1f2937);
+  }
+
+  .legend-grid-2 {
+    position: absolute;
+    display: grid;
+    grid-template-columns: 76px 76px;
+    column-gap: 4px;
+    row-gap: 7px;
+    font-size: 9.8px;
+    line-height: 1.18;
+    color: var(--ink-primary, #1f2937);
+    align-items: center;
+  }
+
+  .leg-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+
+  .leg-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: inline-block;
+  }
+
+  .scale-label-vert {
+    position: absolute;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    font-size: 10px;
+    color: var(--ink-primary, #1f2937);
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+    height: 76px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .global-arrows {
+    position: absolute;
+    inset: 0;
+    width: 952px;
+    height: 1280px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  .matrix-col-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--neutral-bg, #E9E8EA);
+    border-radius: 2px;
+    color: var(--ink-primary, #1f2937);
+    font-size: 8.5px;
+    padding: 3px 3px;
+    white-space: nowrap;
+  }
+
+  .matrix-grid {
+    position: absolute;
+    display: grid;
+    gap: 3px;
+  }
+
+  .matrix-cell {
+    background: var(--c1-tint, #e6effa);
+    border-radius: 1.5px;
+  }
+
+  .matrix-row-label {
+    font-size: 8.5px;
+    color: var(--ink-secondary, #374151);
+    text-align: right;
+    padding-right: 4px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    white-space: nowrap;
+  }
+
+  .norm-tag {
+    position: absolute;
+    font-size: 12.5px;
+    color: var(--ink-primary, #1f2937);
+    font-weight: 400;
+    z-index: 6;
+  }
+</style>
+</head>
+<body>
+<div class="fig" id="figRoot">
+  <!-- 全局连接箭头 SVG 图层 -->
+  <svg class="global-arrows" viewBox="0 0 952 1280" data-edit="illustration">
+    <defs>
+      <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="var(--line-color, #1f242d)"/>
+      </marker>
+      <marker id="arrSoft" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse">
+        <path d="M 1 1.8 L 8.5 5 L 1 8.2 z" fill="var(--line-color, #1f242d)"/>
+      </marker>
+    </defs>
+
+    <!-- 峰特征矩阵 -> 两个提取支路 -->
+    <line x1="180" y1="102" x2="215" y2="74" stroke="var(--line-color, #1f242d)" stroke-width="1.65" marker-end="url(#arrDark)"/>
+    <line x1="180" y1="114" x2="215" y2="142" stroke="var(--line-color, #1f242d)" stroke-width="1.65" marker-end="url(#arrDark)"/>
+
+    <!-- 提取序列 -> 直方图 -->
+    <line x1="454" y1="108" x2="480" y2="108" stroke="var(--line-color, #1f242d)" stroke-width="1.65" marker-end="url(#arrDark)"/>
+
+    <!-- 直方图 -> k阶编码矩阵 -->
+    <line x1="714" y1="108" x2="739" y2="108" stroke="var(--line-color, #1f242d)" stroke-width="1.65" marker-end="url(#arrDark)"/>
+
+    <!-- k阶编码矩阵 -> 中央跨域嵌入（归一化） -->
+    <line x1="752" y1="205" x2="646" y2="246" stroke="var(--line-color, #1f242d)" stroke-width="1.7" marker-end="url(#arrDark)"/>
+
+    <!-- 中央嵌入 -> 左上聚类分析 -->
+    <line x1="312" y1="362" x2="248" y2="386" stroke="var(--line-color, #1f242d)" stroke-width="1.7" marker-end="url(#arrDark)"/>
+
+    <!-- 中央嵌入 -> 右上类别结构分析 -->
+    <line x1="628" y1="362" x2="676" y2="384" stroke="var(--line-color, #1f242d)" stroke-width="1.7" marker-end="url(#arrDark)"/>
+
+    <!-- 中央嵌入 -> 左下标签迁移 -->
+    <line x1="336" y1="490" x2="294" y2="546" stroke="var(--line-color, #1f242d)" stroke-width="1.7" marker-end="url(#arrDark)"/>
+
+    <!-- 中央嵌入 -> 右下特征得分检验 -->
+    <line x1="598" y1="490" x2="642" y2="546" stroke="var(--line-color, #1f242d)" stroke-width="1.7" marker-end="url(#arrDark)"/>
+
+    <!-- 标签迁移内部弧形箭头 -->
+    <path d="M 122 591 Q 204 538 286 592" fill="none" stroke="var(--line-color, #1f242d)" stroke-width="1.45" marker-start="url(#arrSoft)" marker-end="url(#arrSoft)"/>
+  </svg>
+
+  <!-- ==================== Panel a ==================== -->
+  <div class="panel-label" style="left:10px; top:4px;" data-edit="badge">a</div>
+
+  <!-- Step 1: 峰特征矩阵（标题避让角标 a） -->
+  <div class="matrix-block" style="left:14px; top:10px; width:168px; height:186px;" data-edit="card">
+    <div class="section-title" style="left:26px; top:0; width:132px;">峰特征矩阵</div>
+
+    <!-- 样本微团 SVG -->
+    <svg viewBox="0 0 54 48" style="position:absolute; left:10px; top:25px; width:46px; height:40px;" data-edit="illustration">
+      <circle cx="18" cy="18" r="7.5" fill="var(--neutral-dark, #9C98A6)"/>
+      <circle cx="18" cy="18" r="3" fill="var(--neutral-border, #D3D5D3)"/>
+      <circle cx="32" cy="16" r="8" fill="#a8aab2"/>
+      <circle cx="32" cy="16" r="3.2" fill="#dcdfe4"/>
+      <circle cx="25" cy="30" r="8.2" fill="#8b8e97"/>
+      <circle cx="25" cy="30" r="3.2" fill="#cfd2d8"/>
+      <circle cx="13" cy="31" r="6.8" fill="#b4b6bc"/>
+      <circle cx="13" cy="31" r="2.6" fill="#e2e4e8"/>
+      <circle cx="39" cy="29" r="6.5" fill="#9a9ca4"/>
+      <circle cx="39" cy="29" r="2.4" fill="#d5d8de"/>
+      <circle cx="24" cy="12" r="6" fill="#c1c3c8"/>
+      <circle cx="24" cy="12" r="2.2" fill="#eceef1"/>
+    </svg>
+
+    <!-- 矩阵表头 -->
+    <div style="position:absolute; left:46px; top:66px; display:flex; align-items:center; gap:3px;">
+      <span class="matrix-col-badge" style="width:29px;">特征1</span>
+      <span class="matrix-col-badge" style="width:29px;">特征2</span>
+      <span style="font-size:9px; color:var(--ink-secondary); width:14px; text-align:center;">…</span>
+      <span class="matrix-col-badge" style="width:32px;">特征<i>m</i></span>
+    </div>
+
+    <!-- 矩阵行标与格子 -->
+    <div class="matrix-grid" style="left:6px; top:86px; grid-template-columns: 38px 29px 29px 14px 32px; grid-template-rows: 15px 15px 15px 13px 15px 15px;">
+      <div class="matrix-row-label">样本1</div>
+      <div class="matrix-cell"></div><div class="matrix-cell"></div><div></div><div class="matrix-cell"></div>
+
+      <div class="matrix-row-label">样本2</div>
+      <div class="matrix-cell"></div><div class="matrix-cell"></div><div></div><div class="matrix-cell"></div>
+
+      <div class="matrix-row-label">样本3</div>
+      <div class="matrix-cell"></div><div class="matrix-cell"></div><div></div><div class="matrix-cell"></div>
+
+      <div class="matrix-row-label" style="justify-content:center; padding-right:0;">⋮</div>
+      <div></div><div></div><div style="font-size:9px; text-align:center; color:var(--ink-muted);">…</div><div></div>
+
+      <div class="matrix-row-label">样本<i>n</i>−1</div>
+      <div class="matrix-cell"></div><div class="matrix-cell"></div><div></div><div class="matrix-cell"></div>
+
+      <div class="matrix-row-label">样本<i>n</i></div>
+      <div class="matrix-cell"></div><div class="matrix-cell"></div><div></div><div class="matrix-cell"></div>
+    </div>
+  </div>
+
+  <!-- Step 2: 提取高响应区间核心序列 -->
+  <div style="position:absolute; left:218px; top:8px; width:234px; height:190px;" data-edit="card">
+    <div class="section-title" style="left:0; top:0; width:234px;">提取高响应区间<br>核心序列</div>
+
+    <svg viewBox="0 0 234 150" style="position:absolute; left:0; top:38px; width:234px; height:150px;" data-edit="illustration">
+      <defs>
+        <linearGradient id="conePurple" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="var(--c4, #A675CC)" stop-opacity="0.50"/>
+          <stop offset="100%" stop-color="var(--c4, #A675CC)" stop-opacity="0.08"/>
+        </linearGradient>
+        <linearGradient id="coneGreen" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="var(--c3, #5FB567)" stop-opacity="0.50"/>
+          <stop offset="100%" stop-color="var(--c3, #5FB567)" stop-opacity="0.08"/>
+        </linearGradient>
+        <linearGradient id="nodeCyl" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--c1-soft, #7cb9e4)"/>
+          <stop offset="50%" stop-color="var(--c1, #389CDA)"/>
+          <stop offset="100%" stop-color="#276e9c"/>
+        </linearGradient>
+      </defs>
+
+      <!-- 上支路：域1（紫色） -->
+      <g transform="translate(0, 0)">
+        <ellipse cx="32" cy="30" rx="26" ry="15" transform="rotate(-32 32 30)" fill="var(--c4-soft, #bc96d9)" stroke="var(--c4, #A675CC)" stroke-width="1.2"/>
+        <ellipse cx="31" cy="30" rx="13" ry="7.5" transform="rotate(-32 31 30)" fill="var(--c4, #A675CC)" opacity="0.58"/>
+        <ellipse cx="30" cy="31" rx="7" ry="3.8" transform="rotate(-32 30 31)" fill="var(--c4-tint, #f4eef9)" opacity="0.78"/>
+        <polygon points="56,30 92,18 92,38" fill="url(#conePurple)"/>
+        <line x1="94" y1="28" x2="226" y2="28" stroke="#1b3a57" stroke-width="2"/>
+        <ellipse cx="109" cy="24" rx="11" ry="8" fill="url(#nodeCyl)"/>
+        <path d="M99,22 Q109,28 119,21" fill="none" stroke="#1b3a57" stroke-width="1.8"/>
+        <path d="M99,27 Q109,32 119,26" fill="none" stroke="#1b3a57" stroke-width="1.8"/>
+        <ellipse cx="131" cy="24" rx="11" ry="8" fill="url(#nodeCyl)"/>
+        <path d="M121,22 Q131,28 141,21" fill="none" stroke="#1b3a57" stroke-width="1.8"/>
+        <path d="M121,27 Q131,32 141,26" fill="none" stroke="#1b3a57" stroke-width="1.8"/>
+        <ellipse cx="192" cy="24" rx="11" ry="8" fill="url(#nodeCyl)"/>
+        <path d="M182,22 Q192,28 202,21" fill="none" stroke="#1b3a57" stroke-width="1.8"/>
+        <path d="M182,27 Q192,32 202,26" fill="none" stroke="#1b3a57" stroke-width="1.8"/>
+        <ellipse cx="214" cy="24" rx="11" ry="8" fill="url(#nodeCyl)"/>
+        <path d="M204,22 Q214,28 224,21" fill="none" stroke="#1b3a57" stroke-width="1.8"/>
+        <path d="M204,27 Q214,32 224,26" fill="none" stroke="#1b3a57" stroke-width="1.8"/>
+        <ellipse cx="161" cy="22" rx="15" ry="9.5" fill="var(--c4-soft, #bc96d9)" stroke="var(--c4, #A675CC)" stroke-width="1"/>
+        <text x="161" y="25.5" text-anchor="middle" font-size="8.5" font-weight="600" fill="#ffffff">算子</text>
+        <polygon points="161,32 152,51 170,51" fill="url(#conePurple)"/>
+        <g transform="translate(120, 50)">
+          <rect x="0" y="6" width="84" height="3" fill="#2c3e50"/>
+          <rect x="4" y="0" width="4.5" height="6" rx="0.8" fill="var(--c1, #389CDA)"/>
+          <rect x="10.5" y="0" width="4.5" height="6" rx="0.8" fill="var(--c2, #F0A256)"/>
+          <rect x="17" y="0" width="4.5" height="6" rx="0.8" fill="var(--c3, #5FB567)"/>
+          <rect x="23.5" y="0" width="4.5" height="6" rx="0.8" fill="var(--accent-red, #e53935)"/>
+          <rect x="30" y="0" width="4.5" height="6" rx="0.8" fill="var(--c3, #5FB567)"/>
+          <rect x="36.5" y="0" width="4.5" height="6" rx="0.8" fill="var(--c2, #F0A256)"/>
+          <rect x="43" y="0" width="4.5" height="6" rx="0.8" fill="var(--c1, #389CDA)"/>
+          <rect x="49.5" y="0" width="4.5" height="6" rx="0.8" fill="var(--accent-red, #e53935)"/>
+          <rect x="56" y="0" width="4.5" height="6" rx="0.8" fill="var(--c3, #5FB567)"/>
+          <rect x="62.5" y="0" width="4.5" height="6" rx="0.8" fill="var(--c1, #389CDA)"/>
+          <rect x="69" y="0" width="4.5" height="6" rx="0.8" fill="var(--c2, #F0A256)"/>
+          <rect x="75.5" y="0" width="4.5" height="6" rx="0.8" fill="var(--accent-red, #e53935)"/>
+        </g>
+        <g transform="translate(174, 34)">
+          <circle cx="5" cy="5" r="4.2" fill="#e8f4fc" stroke="#2c3440" stroke-width="1.2"/>
+          <line x1="8" y1="8" x2="12" y2="12" stroke="#2c3440" stroke-width="1.6" stroke-linecap="round"/>
+        </g>
+      </g>
+
+      <!-- 下支路：域2（绿色） -->
+      <g transform="translate(0, 74)">
+        <ellipse cx="32" cy="30" rx="25" ry="15" transform="rotate(-16 32 30)" fill="var(--c3-soft, #9ed498)" stroke="var(--c3, #5FB567)" stroke-width="1.2"/>
+        <ellipse cx="31" cy="30" rx="12" ry="7.2" transform="rotate(-16 31 30)" fill="var(--c3, #5FB567)" opacity="0.56"/>
+        <ellipse cx="30" cy="31" rx="6.5" ry="3.5" transform="rotate(-16 30 31)" fill="var(--c3-tint, #edf8ee)" opacity="0.80"/>
+        <polygon points="56,28 92,18 92,38" fill="url(#coneGreen)"/>
+        <line x1="94" y1="28" x2="226" y2="28" stroke="#1b3a57" stroke-width="2"/>
+        <ellipse cx="109" cy="24" rx="11" ry="8" fill="url(#nodeCyl)"/>
+        <path d="M99,22 Q109,28 119,21" fill="none" stroke="#1b3a57" stroke-width="1.8"/>
+        <path d="M99,27 Q109,32 119,26" fill="none" stroke="#1b3a57" stroke-width="1.8"/>
+        <ellipse cx="131" cy="24" rx="11" ry="8" fill="url(#nodeCyl)"/>
+        <path d="M121,22 Q131,28 141,21" fill="none" stroke="#1b3a57" stroke-width="1.8"/>
+        <path d="M121,27 Q131,32 141,26" fill="none" stroke="#1b3a57" stroke-width="1.8"/>
+        <ellipse cx="192" cy="24" rx="11" ry="8" fill="url(#nodeCyl)"/>
+        <path d="M182,22 Q192,28 202,21" fill="none" stroke="#1b3a57" stroke-width="1.8"/>
+        <path d="M182,27 Q192,32 202,26" fill="none" stroke="#1b3a57" stroke-width="1.8"/>
+        <ellipse cx="214" cy="24" rx="11" ry="8" fill="url(#nodeCyl)"/>
+        <path d="M204,22 Q214,28 224,21" fill="none" stroke="#1b3a57" stroke-width="1.8"/>
+        <path d="M204,27 Q214,32 224,26" fill="none" stroke="#1b3a57" stroke-width="1.8"/>
+        <ellipse cx="161" cy="22" rx="15" ry="9.5" fill="var(--c3-soft, #9ed498)" stroke="var(--c3, #5FB567)" stroke-width="1"/>
+        <text x="161" y="25.5" text-anchor="middle" font-size="8.5" font-weight="600" fill="#184a21">算子</text>
+        <polygon points="161,32 152,51 170,51" fill="url(#coneGreen)"/>
+        <g transform="translate(120, 50)">
+          <rect x="0" y="6" width="84" height="3" fill="#2c3e50"/>
+          <rect x="4" y="0" width="4.5" height="6" rx="0.8" fill="var(--c3, #5FB567)"/>
+          <rect x="10.5" y="0" width="4.5" height="6" rx="0.8" fill="var(--c1, #389CDA)"/>
+          <rect x="17" y="0" width="4.5" height="6" rx="0.8" fill="var(--c2, #F0A256)"/>
+          <rect x="23.5" y="0" width="4.5" height="6" rx="0.8" fill="var(--c3, #5FB567)"/>
+          <rect x="30" y="0" width="4.5" height="6" rx="0.8" fill="var(--accent-red, #e53935)"/>
+          <rect x="36.5" y="0" width="4.5" height="6" rx="0.8" fill="var(--c1, #389CDA)"/>
+          <rect x="43" y="0" width="4.5" height="6" rx="0.8" fill="var(--c3, #5FB567)"/>
+          <rect x="49.5" y="0" width="4.5" height="6" rx="0.8" fill="var(--c2, #F0A256)"/>
+          <rect x="56" y="0" width="4.5" height="6" rx="0.8" fill="var(--accent-red, #e53935)"/>
+          <rect x="62.5" y="0" width="4.5" height="6" rx="0.8" fill="var(--c1, #389CDA)"/>
+          <rect x="69" y="0" width="4.5" height="6" rx="0.8" fill="var(--c3, #5FB567)"/>
+          <rect x="75.5" y="0" width="4.5" height="6" rx="0.8" fill="var(--accent-red, #e53935)"/>
+        </g>
+        <g transform="translate(174, 34)">
+          <circle cx="5" cy="5" r="4.2" fill="#e9f8eb" stroke="#2c3440" stroke-width="1.2"/>
+          <line x1="8" y1="8" x2="12" y2="12" stroke="#2c3440" stroke-width="1.6" stroke-linecap="round"/>
+        </g>
+      </g>
+    </svg>
+  </div>
+
+  <!-- Step 3: 偏置校正与 k 阶频次直方图 -->
+  <div style="position:absolute; left:474px; top:8px; width:238px; height:198px;" data-edit="card">
+    <div class="section-title" style="left:0; top:0; width:238px;">偏置校正与<br><i>k</i> 阶频次直方图</div>
+    <svg id="kmerHistSvg" viewBox="0 0 238 156" style="position:absolute; left:0; top:40px; width:238px; height:156px;" data-edit="illustration"></svg>
+  </div>
+
+  <!-- Step 4: k 阶编码矩阵 -->
+  <div class="matrix-block" style="left:742px; top:10px; width:196px; height:186px;" data-edit="card">
+    <div class="section-title" style="left:0; top:0; width:196px;"><i>k</i> 阶编码矩阵</div>
+
+    <svg viewBox="0 0 54 48" style="position:absolute; left:10px; top:25px; width:46px; height:40px;" data-edit="illustration">
+      <circle cx="18" cy="18" r="7.5" fill="var(--neutral-dark, #9C98A6)"/>
+      <circle cx="18" cy="18" r="3" fill="var(--neutral-border, #D3D5D3)"/>
+      <circle cx="32" cy="16" r="8" fill="#a8aab2"/>
+      <circle cx="32" cy="16" r="3.2" fill="#dcdfe4"/>
+      <circle cx="25" cy="30" r="8.2" fill="#8b8e97"/>
+      <circle cx="25" cy="30" r="3.2" fill="#cfd2d8"/>
+      <circle cx="13" cy="31" r="6.8" fill="#b4b6bc"/>
+      <circle cx="13" cy="31" r="2.6" fill="#e2e4e8"/>
+      <circle cx="39" cy="29" r="6.5" fill="#9a9ca4"/>
+      <circle cx="39" cy="29" r="2.4" fill="#d5d8de"/>
+      <circle cx="24" cy="12" r="6" fill="#c1c3c8"/>
+      <circle cx="24" cy="12" r="2.2" fill="#eceef1"/>
+    </svg>
+
+    <div style="position:absolute; left:46px; top:66px; display:flex; align-items:center; gap:3px;">
+      <span class="matrix-col-badge" style="width:30px;">0000</span>
+      <span class="matrix-col-badge" style="width:30px;">0001</span>
+      <span style="font-size:9px; color:var(--ink-secondary); width:14px; text-align:center;">…</span>
+      <span class="matrix-col-badge" style="width:30px;">1111</span>
+    </div>
+
+    <div class="matrix-grid" style="left:6px; top:86px; grid-template-columns: 38px 30px 30px 14px 30px; grid-template-rows: 15px 15px 15px 13px 15px 15px;">
+      <div class="matrix-row-label">样本1</div>
+      <div class="matrix-cell"></div><div class="matrix-cell"></div><div></div><div class="matrix-cell"></div>
+
+      <div class="matrix-row-label">样本2</div>
+      <div class="matrix-cell"></div><div class="matrix-cell"></div><div></div><div class="matrix-cell"></div>
+
+      <div class="matrix-row-label">样本3</div>
+      <div class="matrix-cell"></div><div class="matrix-cell"></div><div></div><div class="matrix-cell"></div>
+
+      <div class="matrix-row-label" style="justify-content:center; padding-right:0;">⋮</div>
+      <div></div><div></div><div style="font-size:9px; text-align:center; color:var(--ink-muted);">…</div><div></div>
+
+      <div class="matrix-row-label">样本<i>n</i>−1</div>
+      <div class="matrix-cell"></div><div class="matrix-cell"></div><div></div><div class="matrix-cell"></div>
+
+      <div class="matrix-row-label">样本<i>n</i></div>
+      <div class="matrix-cell"></div><div class="matrix-cell"></div><div></div><div class="matrix-cell"></div>
+    </div>
+  </div>
+
+  <!-- 归一化标签 -->
+  <div class="norm-tag" style="left:708px; top:222px;" data-edit="badge">归一化</div>
+
+  <!-- ==================== Panel a 中央辐射区 ==================== -->
+  <!-- 中央：跨域联合嵌入 -->
+  <div style="position:absolute; left:322px; top:242px; width:292px; height:282px;" data-edit="card">
+    <div class="section-title-lg" style="left:0; top:0; width:292px;">跨域联合嵌入</div>
+    <svg id="centerEmbedSvg" viewBox="0 0 292 260" style="position:absolute; left:0; top:20px; width:292px; height:260px;" data-edit="illustration"></svg>
+    <div class="legend-wrap" style="left:214px; top:19px; gap:4px; font-size:11px;">
+      <div class="leg-item"><span class="leg-dot" style="background:var(--c1-soft, #7cb9e4); width:9px; height:9px;"></span><span>源域 1</span></div>
+      <div class="leg-item"><span class="leg-dot" style="background:var(--c2-soft, #F3C6A2); width:9px; height:9px;"></span><span>源域 2</span></div>
+    </div>
+  </div>
+
+  <!-- 左上：聚类分析 -->
+  <div style="position:absolute; left:36px; top:298px; width:202px; height:192px;" data-edit="card">
+    <div class="section-title" style="left:0; top:0; width:202px;">聚类分析</div>
+    <svg id="clusterSvg" viewBox="0 0 202 172" style="position:absolute; left:0; top:18px; width:202px; height:172px;" data-edit="illustration"></svg>
+  </div>
+
+  <!-- 右上：类别结构分析 -->
+  <div style="position:absolute; left:682px; top:298px; width:246px; height:166px;" data-edit="card">
+    <div class="section-title" style="left:16px; top:0; width:214px;">类别结构分析</div>
+    <svg viewBox="0 0 246 142" style="position:absolute; left:0; top:22px; width:246px; height:142px;" data-edit="illustration">
+      <line x1="48" y1="16" x2="48" y2="108" stroke="var(--axis-color, #2c3440)" stroke-width="1.2"/>
+      <line x1="48" y1="108" x2="226" y2="108" stroke="var(--axis-color, #2c3440)" stroke-width="1.2"/>
+      <text x="42" y="42" text-anchor="end" font-size="10.5" fill="var(--ink-primary, #1f2937)">源域 1</text>
+      <text x="42" y="84" text-anchor="end" font-size="10.5" fill="var(--ink-primary, #1f2937)">源域 2</text>
+      <rect x="49" y="25" width="46" height="26" fill="var(--c3, #5FB567)"/>
+      <rect x="95" y="25" width="32" height="26" fill="var(--c3-soft, #9ed498)"/>
+      <rect x="127" y="25" width="58" height="26" fill="var(--c4, #A675CC)"/>
+      <rect x="185" y="25" width="32" height="26" fill="var(--c4-soft, #bc96d9)"/>
+      <rect x="49" y="67" width="24" height="26" fill="var(--c3, #5FB567)"/>
+      <rect x="73" y="67" width="80" height="26" fill="var(--c3-soft, #9ed498)"/>
+      <rect x="153" y="67" width="40" height="26" fill="var(--c4, #A675CC)"/>
+      <rect x="193" y="67" width="24" height="26" fill="var(--c4-soft, #bc96d9)"/>
+      <text x="137" y="130" text-anchor="middle" font-size="10.5" fill="var(--ink-primary, #1f2937)">类别相对占比</text>
+    </svg>
+  </div>
+
+  <!-- 左下：标签迁移 -->
+  <div style="position:absolute; left:36px; top:534px; width:394px; height:190px;" data-edit="card">
+    <div class="section-title" style="left:118px; top:0; width:154px;" data-edit="badge">标签迁移</div>
+    <svg id="transferLeftSvg" viewBox="0 0 180 162" style="position:absolute; left:0; top:24px; width:180px; height:162px;" data-edit="illustration"></svg>
+    <svg id="transferRightSvg" viewBox="0 0 180 162" style="position:absolute; left:196px; top:24px; width:180px; height:162px;" data-edit="illustration"></svg>
+  </div>
+
+  <!-- 右下：特征得分检验 -->
+  <div style="position:absolute; left:618px; top:534px; width:228px; height:190px;" data-edit="card">
+    <div class="section-title" style="left:24px; top:0; width:196px;">特征得分检验</div>
+    <svg id="scoreHistSvg" viewBox="0 0 228 168" style="position:absolute; left:0; top:18px; width:228px; height:168px;" data-edit="illustration"></svg>
+  </div>
+
+  <!-- ==================== Panel b ==================== -->
+  <div class="panel-label" style="left:10px; top:746px;" data-edit="badge">b</div>
+
+  <!-- b 左侧：二叉树与抽象域图标 -->
+  <div style="position:absolute; left:16px; top:760px; width:194px; height:234px;" data-edit="card">
+    <div class="scale-label-vert" style="left:8px; top:104px;">跨度 Δ=1.0</div>
+    <svg viewBox="0 0 194 234" style="position:absolute; left:0; top:0; width:194px; height:234px;" data-edit="illustration">
+      <line x1="28" y1="108" x2="28" y2="176" stroke="var(--axis-color, #2c3440)" stroke-width="1.35"/>
+      <polyline points="68,180 68,26 144,26 144,180" fill="none" stroke="var(--axis-color, #2c3440)" stroke-width="1.45"/>
+
+      <!-- 抽象节点图标 1（天蓝域 A1） -->
+      <g transform="translate(68, 202) scale(1.12)">
+        <polygon points="0,-16 20,-8 22,10 2,18 -20,10 -22,-8" fill="var(--c1, #389CDA)" opacity="0.22"/>
+        <polygon points="0,-12 15,-6 16,7 1,13 -15,7 -16,-6" fill="var(--c1, #389CDA)" opacity="0.90"/>
+        <circle cx="-5" cy="-2" r="2.6" fill="#ffffff" opacity="0.92"/>
+        <circle cx="6" cy="-3" r="2.1" fill="#ffffff" opacity="0.92"/>
+        <circle cx="1" cy="5" r="2.4" fill="#ffffff" opacity="0.92"/>
+        <line x1="-5" y1="-2" x2="6" y2="-3" stroke="#ffffff" stroke-width="1.15" opacity="0.88"/>
+        <line x1="-5" y1="-2" x2="1" y2="5" stroke="#ffffff" stroke-width="1.15" opacity="0.88"/>
+        <line x1="6" y1="-3" x2="1" y2="5" stroke="#ffffff" stroke-width="1.15" opacity="0.88"/>
+        <text x="0" y="25" text-anchor="middle" font-size="8.6" fill="var(--ink-secondary, #374151)">域 A1</text>
+      </g>
+
+      <!-- 抽象节点图标 2（暖杏域 A2） -->
+      <g transform="translate(144, 202) scale(1.12)">
+        <rect x="-20" y="-14" width="40" height="28" rx="9" fill="var(--c2, #F0A256)" opacity="0.24"/>
+        <rect x="-15" y="-10" width="30" height="20" rx="6" fill="var(--c2, #F0A256)" opacity="0.92"/>
+        <rect x="-9" y="-5" width="7" height="10" rx="2" fill="#ffffff" opacity="0.90"/>
+        <rect x="2" y="-5" width="7" height="10" rx="2" fill="#ffffff" opacity="0.90"/>
+        <line x1="-2" y1="0" x2="2" y2="0" stroke="#ffffff" stroke-width="1.2"/>
+        <text x="0" y="25" text-anchor="middle" font-size="8.6" fill="var(--ink-secondary, #374151)">域 A2</text>
+      </g>
+    </svg>
+  </div>
+
+  <!-- b 中图：跨域场景 A 时序演化 -->
+  <div style="position:absolute; left:210px; top:750px; width:310px; height:248px;" data-edit="card">
+    <div class="section-title-lg" style="left:0; top:0; width:280px;">跨域场景 A：时序演化</div>
+    <svg id="panelBDomainSvg" viewBox="0 0 268 228" style="position:absolute; left:0; top:18px; width:268px; height:228px;" data-edit="illustration"></svg>
+    <div class="legend-wrap" style="left:256px; top:102px; gap:6px; font-size:10.5px;">
+      <div class="leg-item"><span class="leg-dot" style="background:var(--c1, #389CDA);"></span><span>域 A1</span></div>
+      <div class="leg-item"><span class="leg-dot" style="background:var(--c2, #F0A256);"></span><span>域 A2</span></div>
+    </div>
+  </div>
+
+  <!-- b 右图：语义簇 A 细粒度类别 -->
+  <div style="position:absolute; left:528px; top:750px; width:416px; height:248px;" data-edit="card">
+    <div class="section-title-lg" style="left:0; top:0; width:268px;">语义簇 A：细粒度类别</div>
+    <svg id="panelBCellSvg" viewBox="0 0 268 228" style="position:absolute; left:0; top:18px; width:268px; height:228px;" data-edit="illustration"></svg>
+    <div class="legend-grid-2" id="panelBLegend" style="left:262px; top:56px; width:154px;"></div>
+  </div>
+
+  <!-- ==================== Panel c ==================== -->
+  <div class="panel-label" style="left:10px; top:1014px;" data-edit="badge">c</div>
+
+  <!-- c 左侧：三叉树与抽象域图标 -->
+  <div style="position:absolute; left:16px; top:1026px; width:194px; height:236px;" data-edit="card">
+    <div class="scale-label-vert" style="left:8px; top:104px;">跨度 Δ=1.0</div>
+    <svg viewBox="0 0 194 236" style="position:absolute; left:0; top:0; width:194px; height:236px;" data-edit="illustration">
+      <line x1="28" y1="108" x2="28" y2="176" stroke="var(--axis-color, #2c3440)" stroke-width="1.35"/>
+      <polyline points="56,180 56,82 128,82 128,128" fill="none" stroke="var(--axis-color, #2c3440)" stroke-width="1.45"/>
+      <line x1="92" y1="82" x2="92" y2="28" stroke="var(--axis-color, #2c3440)" stroke-width="1.45"/>
+      <polyline points="104,180 104,128 152,128 152,180" fill="none" stroke="var(--axis-color, #2c3440)" stroke-width="1.45"/>
+
+      <!-- 域 B3（翠绿） -->
+      <g transform="translate(56, 202) scale(1.1)">
+        <circle cx="0" cy="0" r="17" fill="var(--c3, #5FB567)" opacity="0.22"/>
+        <polygon points="0,-13 12,-4 8,11 -8,11 -12,-4" fill="var(--c3, #5FB567)" opacity="0.92"/>
+        <circle cx="0" cy="0" r="4.2" fill="#ffffff" opacity="0.92"/>
+        <text x="0" y="25" text-anchor="middle" font-size="8.6" fill="var(--ink-secondary, #374151)">域 B3</text>
+      </g>
+
+      <!-- 域 B1（天蓝） -->
+      <g transform="translate(104, 202) scale(1.1)">
+        <polygon points="0,-16 17,0 0,16 -17,0" fill="var(--c1, #389CDA)" opacity="0.22"/>
+        <polygon points="0,-12 13,0 0,12 -13,0" fill="var(--c1, #389CDA)" opacity="0.92"/>
+        <circle cx="0" cy="-3.5" r="2.1" fill="#ffffff" opacity="0.92"/>
+        <circle cx="-4" cy="3" r="2.1" fill="#ffffff" opacity="0.92"/>
+        <circle cx="4" cy="3" r="2.1" fill="#ffffff" opacity="0.92"/>
+        <text x="0" y="25" text-anchor="middle" font-size="8.6" fill="var(--ink-secondary, #374151)">域 B1</text>
+      </g>
+
+      <!-- 域 B2（暖橙） -->
+      <g transform="translate(152, 202) scale(1.1)">
+        <rect x="-16" y="-13" width="32" height="26" rx="10" fill="var(--c2, #F0A256)" opacity="0.24"/>
+        <rect x="-11" y="-9" width="22" height="18" rx="6" fill="var(--c2, #F0A256)" opacity="0.92"/>
+        <polygon points="-5,4 0,-5 5,4" fill="#ffffff" opacity="0.92"/>
+        <text x="0" y="25" text-anchor="middle" font-size="8.6" fill="var(--ink-secondary, #374151)">域 B2</text>
+      </g>
+    </svg>
+  </div>
+
+  <!-- c 中图：跨域场景 B 多态映射 -->
+  <div style="position:absolute; left:210px; top:1018px; width:310px; height:248px;" data-edit="card">
+    <div class="section-title-lg" style="left:0; top:0; width:280px;">跨域场景 B：多态映射</div>
+    <svg id="panelCDomainSvg" viewBox="0 0 268 228" style="position:absolute; left:0; top:18px; width:268px; height:228px;" data-edit="illustration"></svg>
+    <div class="legend-wrap" style="left:256px; top:98px; gap:6px; font-size:10.5px;">
+      <div class="leg-item"><span class="leg-dot" style="background:var(--c1, #389CDA);"></span><span>域 B1</span></div>
+      <div class="leg-item"><span class="leg-dot" style="background:var(--c2, #F0A256);"></span><span>域 B2</span></div>
+      <div class="leg-item"><span class="leg-dot" style="background:var(--c3, #5FB567);"></span><span>域 B3</span></div>
+    </div>
+  </div>
+
+  <!-- c 右图：语义簇 B 状态分区 -->
+  <div style="position:absolute; left:528px; top:1018px; width:416px; height:248px;" data-edit="card">
+    <div class="section-title-lg" style="left:0; top:0; width:268px;">语义簇 B：状态分区</div>
+    <svg id="panelCCellSvg" viewBox="0 0 268 228" style="position:absolute; left:0; top:18px; width:268px; height:228px;" data-edit="illustration"></svg>
+    <div class="legend-grid-2" id="panelCLegend" style="left:262px; top:84px; width:154px;"></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  // 无外部 URL 字面量，直接复用内联 SVG 命名空间
+  const NS = document.querySelector("svg").namespaceURI;
+
+  function el(tag, attrs, parent) {
+    const node = document.createElementNS(NS, tag);
+    if (attrs) {
+      for (const k in attrs) node.setAttribute(k, attrs[k]);
+    }
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+
+  function makeRng(seed) {
+    let a = seed >>> 0;
+    return function() {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  function gauss(rng) {
+    let u = 0, v = 0;
+    while (u === 0) u = rng();
+    while (v === 0) v = rng();
+    return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+  }
+
+  function drawAxes(svg, x0, y0, x1, y1, xlabel, ylabel, opts) {
+    opts = opts || {};
+    el("line", { x1: x0, y1: y1, x2: x0, y2: y0, stroke: "var(--axis-color, #2c3440)", "stroke-width": opts.sw || 1.15 }, svg);
+    el("line", { x1: x0, y1: y0, x2: x1, y2: y0, stroke: "var(--axis-color, #2c3440)", "stroke-width": opts.sw || 1.15 }, svg);
+    if (xlabel) {
+      const tx = el("text", { x: (x0 + x1) / 2, y: y0 + (opts.xOff || 15), "text-anchor": "middle", class: "axis-label" }, svg);
+      tx.textContent = xlabel;
+    }
+    if (ylabel) {
+      const cy = (y0 + y1) / 2;
+      const cx = x0 - (opts.yOff || 11);
+      const ty = el("text", { x: cx, y: cy, "text-anchor": "middle", class: "axis-label", transform: "rotate(-90 " + cx + " " + cy + ")" }, svg);
+      ty.textContent = ylabel;
+    }
+  }
+
+  // ==================== 1. k 阶频次直方图 ====================
+  (function buildKmerHist() {
+    const svg = document.getElementById("kmerHistSvg");
+    const x0 = 56, x1 = 230, y0 = 114, y1 = 8;
+    el("line", { x1: x0, y1: y1, x2: x0, y2: y0, stroke: "var(--axis-color, #2c3440)", "stroke-width": 1.15 }, svg);
+    el("line", { x1: x0, y1: y0, x2: x1, y2: y0, stroke: "var(--axis-color, #2c3440)", "stroke-width": 1.15 }, svg);
+
+    const yTicks = [
+      { v: 60000, label: "60,000" },
+      { v: 40000, label: "40,000" },
+      { v: 20000, label: "20,000" },
+      { v: 0, label: "0" }
+    ];
+    yTicks.forEach(t => {
+      const py = y0 - (t.v / 66000) * (y0 - y1);
+      el("line", { x1: x0 - 4, y1: py, x2: x0, y2: py, stroke: "var(--axis-color, #2c3440)", "stroke-width": 1 }, svg);
+      const txt = el("text", { x: x0 - 6, y: py + 3.2, "text-anchor": "end", class: "tick-label" }, svg);
+      txt.textContent = t.label;
+    });
+
+    const pHeights = [66, 47, 52, 41, 63, 47, 58, 41, 36, 49, 34, 53, 64, 42, 51, 45, 39];
+    const gHeights = [28, 30, 17, 25, 29, 26, 22, 16, 22, 18, 29, 14, 15, 21, 16, 22, 16];
+    const n = pHeights.length;
+    const step = (x1 - x0 - 8) / n;
+    for (let i = 0; i < n; i++) {
+      const bx = x0 + 4 + i * step;
+      const hp = (pHeights[i] / 66) * (y0 - y1);
+      const hg = (gHeights[i] / 66) * (y0 - y1);
+      el("rect", { x: bx, y: y0 - hp, width: 2.5, height: hp, fill: "var(--c4-soft, #bc96d9)" }, svg);
+      el("rect", { x: bx + 2.8, y: y0 - hg, width: 2.5, height: hg, fill: "var(--c3-soft, #9ed498)" }, svg);
+    }
+
+    const xLabels = [
+      { i: 0, t: "0000" },
+      { i: 4, t: "0100" },
+      { i: 8, t: "0110" },
+      { i: 12, t: "1011" },
+      { i: 15, t: "1110" }
+    ];
+    xLabels.forEach(item => {
+      const bx = x0 + 6 + item.i * step;
+      el("line", { x1: bx, y1: y0, x2: bx, y2: y0 + 3.5, stroke: "var(--axis-color, #2c3440)", "stroke-width": 1 }, svg);
+      const tx = el("text", { x: bx + 2, y: y0 + 13, "text-anchor": "end", class: "tick-label", transform: "rotate(-58 " + (bx + 2) + " " + (y0 + 13) + ")" }, svg);
+      tx.textContent = item.t;
+    });
+  })();
+
+  // ==================== 2. 中央跨域联合嵌入（紧致饱满团簇） ====================
+  (function buildCenterEmbed() {
+    const svg = document.getElementById("centerEmbedSvg");
+    drawAxes(svg, 24, 240, 278, 12, "UMAP1", "UMAP2", { xOff: 15, yOff: 10 });
+    const rng = makeRng(202607);
+    const clusters = [
+      { cx: 66, cy: 96, sx: 16, sy: 15, n: 85, b: 0.42 },
+      { cx: 118, cy: 84, sx: 18, sy: 15, n: 100, b: 0.56 },
+      { cx: 146, cy: 138, sx: 21, sy: 22, n: 135, b: 0.50 },
+      { cx: 92, cy: 172, sx: 18, sy: 16, n: 90, b: 0.34 },
+      { cx: 220, cy: 96, sx: 17, sy: 18, n: 98, b: 0.58 },
+      { cx: 212, cy: 168, sx: 19, sy: 18, n: 102, b: 0.45 },
+      { cx: 138, cy: 212, sx: 16, sy: 11, n: 55, b: 0.62 },
+      { cx: 136, cy: 36, sx: 11, sy: 8, n: 32, b: 0.85 },
+      { cx: 70, cy: 212, sx: 14, sy: 11, n: 45, b: 0.25 }
+    ];
+    const pts = [];
+    clusters.forEach(c => {
+      for (let i = 0; i < c.n; i++) {
+        // 截断高斯使团簇边缘紧致漂亮
+        let dx = gauss(rng), dy = gauss(rng);
+        dx = Math.max(-2.1, Math.min(2.1, dx));
+        dy = Math.max(-2.1, Math.min(2.1, dy));
+        const x = Math.max(30, Math.min(272, c.cx + dx * c.sx));
+        const y = Math.max(18, Math.min(234, c.cy + dy * c.sy));
+        const d1 = rng() < c.b;
+        pts.push({ x, y, d1, shade: rng() });
+      }
+    });
+    for (let i = pts.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = pts[i]; pts[i] = pts[j]; pts[j] = tmp;
+    }
+    pts.forEach(p => {
+      const fill = p.d1
+        ? (p.shade > 0.52 ? "var(--c1, #389CDA)" : "var(--c1-soft, #7cb9e4)")
+        : (p.shade > 0.52 ? "var(--c2, #F0A256)" : "var(--c2-soft, #F3C6A2)");
+      el("circle", { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: (2.6 + p.shade * 0.55).toFixed(2), fill: fill, opacity: "0.84", stroke: "#ffffff", "stroke-width": "0.28" }, svg);
+    });
+  })();
+
+  // ==================== 3. 左上聚类分析（紧致分明色块） ====================
+  (function buildCluster() {
+    const svg = document.getElementById("clusterSvg");
+    drawAxes(svg, 24, 152, 186, 12, "UMAP1", "UMAP2", { xOff: 14, yOff: 10 });
+    const rng = makeRng(3095);
+    const groups = [
+      { cx: 52, cy: 48, sx: 10, sy: 10, n: 45, col: "var(--c6, #5C6FC2)" },
+      { cx: 92, cy: 64, sx: 12, sy: 12, n: 58, col: "var(--c1, #389CDA)" },
+      { cx: 146, cy: 52, sx: 11, sy: 9, n: 46, col: "var(--accent-pink, #d6559a)" },
+      { cx: 118, cy: 98, sx: 10, sy: 10, n: 42, col: "#3c5488" },
+      { cx: 152, cy: 100, sx: 8, sy: 8, n: 34, col: "var(--accent-teal, #2ec4b6)" },
+      { cx: 68, cy: 104, sx: 9, sy: 9, n: 38, col: "var(--c4, #A675CC)" },
+      { cx: 74, cy: 136, sx: 9, sy: 6.5, n: 32, col: "var(--accent-gold, #e6b83a)" },
+      { cx: 126, cy: 134, sx: 10, sy: 6, n: 34, col: "var(--accent-brown, #8c564b)" }
+    ];
+    groups.forEach(g => {
+      for (let i = 0; i < g.n; i++) {
+        let dx = Math.max(-2.0, Math.min(2.0, gauss(rng)));
+        let dy = Math.max(-2.0, Math.min(2.0, gauss(rng)));
+        const x = Math.max(29, Math.min(182, g.cx + dx * g.sx));
+        const y = Math.max(16, Math.min(148, g.cy + dy * g.sy));
+        el("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: "1.95", fill: g.col, opacity: "0.90" }, svg);
+      }
+    });
+  })();
+
+  // ==================== 4. 左下标签迁移（左右两图） ====================
+  (function buildTransfer() {
+    const svgL = document.getElementById("transferLeftSvg");
+    const svgR = document.getElementById("transferRightSvg");
+    drawAxes(svgL, 22, 144, 170, 14, "UMAP1", "UMAP2", { xOff: 14, yOff: 9 });
+    drawAxes(svgR, 22, 144, 170, 14, "UMAP1", "UMAP2", { xOff: 14, yOff: 9 });
+    const rng = makeRng(4418);
+    const blobs = [
+      { cx: 45, cy: 48, sx: 8, sy: 9, n: 40, cl: "var(--c3, #5FB567)", cr: "#8e949c" },
+      { cx: 88, cy: 64, sx: 9, sy: 12, n: 64, cl: "var(--c3, #5FB567)", cr: "#686d75" },
+      { cx: 86, cy: 100, sx: 10, sy: 10, n: 52, cl: "var(--c3-soft, #9ed498)", cr: "#686d75" },
+      { cx: 45, cy: 96, sx: 9, sy: 9, n: 40, cl: "var(--c4-soft, #bc96d9)", cr: "#a0a5ab" },
+      { cx: 132, cy: 76, sx: 8.5, sy: 10.5, n: 46, cl: "var(--c4, #A675CC)", cr: "#787d85" },
+      { cx: 134, cy: 122, sx: 8, sy: 7, n: 32, cl: "var(--c3, #5FB567)", cr: "#787d85" },
+      { cx: 64, cy: 128, sx: 9, sy: 6, n: 30, cl: "var(--c4, #A675CC)", cr: "#969ba2" }
+    ];
+    blobs.forEach(b => {
+      for (let i = 0; i < b.n; i++) {
+        let dx = Math.max(-2.0, Math.min(2.0, gauss(rng)));
+        let dy = Math.max(-2.0, Math.min(2.0, gauss(rng)));
+        const x = Math.max(26, Math.min(166, b.cx + dx * b.sx));
+        const y = Math.max(18, Math.min(140, b.cy + dy * b.sy));
+        el("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: "1.75", fill: b.cl, opacity: "0.90" }, svgL);
+        el("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: "1.75", fill: b.cr, opacity: "0.86" }, svgR);
+      }
+    });
+    // 左图黑色椭圆圈
+    el("ellipse", { cx: 88, cy: 82, rx: 22, ry: 48, fill: "none", stroke: "var(--line-color, #1f242d)", "stroke-width": 1.65 }, svgL);
+  })();
+
+  // ==================== 5. 右下特征得分检验直方图 ====================
+  (function buildScoreHist() {
+    const svg = document.getElementById("scoreHistSvg");
+    const x0 = 64, x1 = 212, y0 = 132, y1 = 16;
+    el("line", { x1: x0, y1: y1, x2: x0, y2: y0, stroke: "var(--axis-color, #2c3440)", "stroke-width": 1.15 }, svg);
+    el("line", { x1: x0, y1: y0, x2: x1, y2: y0, stroke: "var(--axis-color, #2c3440)", "stroke-width": 1.15 }, svg);
+
+    const yt = [
+      { v: 5000, label: "5,000" },
+      { v: 3000, label: "3,000" },
+      { v: 1000, label: "1,000" },
+      { v: 0, label: "0" }
+    ];
+    yt.forEach(t => {
+      const py = y0 - (t.v / 5200) * (y0 - y1);
+      el("line", { x1: x0 - 4, y1: py, x2: x0, y2: py, stroke: "var(--axis-color, #2c3440)", "stroke-width": 1 }, svg);
+      const tx = el("text", { x: x0 - 6, y: py + 3.2, "text-anchor": "end", class: "tick-label" }, svg);
+      tx.textContent = t.label;
+    });
+
+    const xt = [
+      { p: 0.14, label: "−0.0004" },
+      { p: 0.50, label: "0.0000" },
+      { p: 0.86, label: "0.0004" }
+    ];
+    xt.forEach(t => {
+      const px = x0 + t.p * (x1 - x0);
+      el("line", { x1: px, y1: y0, x2: px, y2: y0 + 3.5, stroke: "var(--axis-color, #2c3440)", "stroke-width": 1 }, svg);
+      const tx = el("text", { x: px, y: y0 + 14, "text-anchor": "middle", class: "tick-label" }, svg);
+      tx.textContent = t.label;
+    });
+
+    const xl = el("text", { x: (x0 + x1) / 2, y: y0 + 29, "text-anchor": "middle", class: "axis-label" }, svg);
+    xl.textContent = "归一化特征得分";
+    const yl = el("text", { x: 14, y: (y0 + y1) / 2, "text-anchor": "middle", class: "axis-label", transform: "rotate(-90 14 " + ((y0 + y1) / 2) + ")" }, svg);
+    yl.textContent = "频数密度";
+
+    const bins = 28;
+    const bw = (x1 - x0 - 12) / bins;
+    for (let i = 0; i < bins; i++) {
+      const u = (i / (bins - 1)) * 2 - 1;
+      const hO = Math.exp(-Math.pow((u + 0.22) / 0.20, 2)) * 3950;
+      const hB = Math.exp(-Math.pow((u - 0.18) / 0.22, 2)) * 4550;
+      const px = x0 + 6 + i * bw;
+      if (hO > 50) {
+        const hh = (hO / 5200) * (y0 - y1);
+        el("rect", { x: px, y: y0 - hh, width: bw - 0.7, height: hh, fill: "var(--c2, #F0A256)", opacity: "0.78", stroke: "#ffffff", "stroke-width": "0.35" }, svg);
+      }
+      if (hB > 50) {
+        const hh = (hB / 5200) * (y0 - y1);
+        el("rect", { x: px, y: y0 - hh, width: bw - 0.7, height: hh, fill: "var(--c1, #389CDA)", opacity: "0.76", stroke: "#ffffff", "stroke-width": "0.35" }, svg);
+      }
+    }
+
+    el("line", { x1: x0 + 54, y1: 22, x2: x0 + 96, y2: 22, stroke: "var(--line-color, #1f242d)", "stroke-width": 1.3 }, svg);
+    const sig = el("text", { x: x0 + 75, y: 18, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--line-color, #1f242d)" }, svg);
+    sig.textContent = "***";
+  })();
+
+  // ==================== 6. Panel b 流形点云（高密度饱满复刻） ====================
+  (function buildPanelB() {
+    const svgD = document.getElementById("panelBDomainSvg");
+    const svgC = document.getElementById("panelBCellSvg");
+    drawAxes(svgD, 22, 204, 248, 12, "UMAP1", "UMAP2", { xOff: 15, yOff: 10 });
+    drawAxes(svgC, 22, 204, 248, 12, "UMAP1", "UMAP2", { xOff: 15, yOff: 10 });
+
+    const cats = [
+      { name: "基态簇", col: "#8b00ff" },
+      { name: "过渡簇", col: "#2a75ff" },
+      { name: "早期子簇", col: "#00c8c8" },
+      { name: "聚合簇", col: "#4de3b1" },
+      { name: "支撑簇", col: "#c5df73" },
+      { name: "核心簇", col: "#f79646" },
+      { name: "边缘簇", col: "#e61919" },
+      { name: "起始簇", col: "#7a30f2" },
+      { name: "稳态簇", col: "#159cf2" },
+      { name: "后期子簇", col: "#24d38f" },
+      { name: "稀疏簇", col: "#9fe39c" },
+      { name: "离散簇", col: "#ea5b35" }
+    ];
+
+    const legOrder = [0, 7, 1, 8, 2, 9, 3, 10, 4, 11, 5, 6];
+    const legWrap = document.getElementById("panelBLegend");
+    legOrder.forEach(idx => {
+      const div = document.createElement("div");
+      div.className = "leg-item";
+      const dot = document.createElement("span");
+      dot.className = "leg-dot";
+      dot.style.background = cats[idx].col;
+      dot.style.width = "7.5px";
+      dot.style.height = "7.5px";
+      const txt = document.createElement("span");
+      txt.textContent = cats[idx].name;
+      div.appendChild(dot);
+      div.appendChild(txt);
+      legWrap.appendChild(div);
+    });
+
+    const rng = makeRng(88109);
+    const blobs = [
+      // 左侧饱满主团簇
+      { cx: 58, cy: 138, sx: 14, sy: 16, n: 620, c: 8 },
+      { cx: 64, cy: 108, sx: 14, sy: 16, n: 580, c: 1 },
+      { cx: 78, cy: 144, sx: 12, sy: 12, n: 360, c: 2 },
+      { cx: 44, cy: 152, sx: 8, sy: 9, n: 150, c: 8 },
+      // 中部过渡颈
+      { cx: 92, cy: 118, sx: 11, sy: 10, n: 340, c: 8 },
+      // 右上弯折手套状主簇
+      { cx: 118, cy: 96, sx: 11, sy: 9, n: 460, c: 7 },
+      { cx: 138, cy: 84, sx: 12, sy: 8, n: 420, c: 7 },
+      { cx: 152, cy: 96, sx: 7, sy: 8, n: 210, c: 1 },
+      // 左上角尖峰
+      { cx: 70, cy: 62, sx: 7, sy: 10, n: 190, c: 0 },
+      // 底部与右侧离散小岛
+      { cx: 94, cy: 188, sx: 5.5, sy: 4, n: 90, c: 3 },
+      { cx: 88, cy: 170, sx: 6, sy: 3.5, n: 75, c: 10 },
+      { cx: 172, cy: 162, sx: 4.5, sy: 5, n: 65, c: 5 },
+      { cx: 204, cy: 128, sx: 8.5, sy: 4, n: 110, c: 4 },
+      { cx: 216, cy: 122, sx: 4.5, sy: 4, n: 55, c: 0 },
+      { cx: 234, cy: 126, sx: 5, sy: 2.8, n: 45, c: 6 },
+      { cx: 224, cy: 112, sx: 3.8, sy: 3.5, n: 38, c: 11 }
+    ];
+
+    // 极紧柔和底层衬垫，保留锋利散点边缘并增强饱满度
+    const gBaseD = el("g", { opacity: "0.18" }, svgD);
+    const gBaseC = el("g", { opacity: "0.22" }, svgC);
+    blobs.forEach((b, idx) => {
+      el("ellipse", { cx: b.cx, cy: b.cy, rx: b.sx * 1.08, ry: b.sy * 1.08, fill: idx % 2 === 0 ? "var(--c1, #389CDA)" : "var(--c2, #F0A256)" }, gBaseD);
+      el("ellipse", { cx: b.cx, cy: b.cy, rx: b.sx * 1.08, ry: b.sy * 1.08, fill: cats[b.c].col }, gBaseC);
+    });
+
+    const pts = [];
+    blobs.forEach(b => {
+      for (let i = 0; i < b.n; i++) {
+        let dx = Math.max(-2.0, Math.min(2.0, gauss(rng)));
+        let dy = Math.max(-2.0, Math.min(2.0, gauss(rng)));
+        const x = Math.max(26, Math.min(244, b.cx + dx * b.sx));
+        const y = Math.max(16, Math.min(200, b.cy + dy * b.sy));
+        const d1 = rng() > 0.44;
+        pts.push({ x, y, d1, c: cats[b.c].col });
+      }
+    });
+    for (let i = pts.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = pts[i]; pts[i] = pts[j]; pts[j] = tmp;
+    }
+    pts.forEach(p => {
+      el("circle", { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: "1.4", fill: p.d1 ? "var(--c1, #389CDA)" : "var(--c2, #F0A256)", opacity: "0.88" }, svgD);
+      el("circle", { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: "1.4", fill: p.c, opacity: "0.92" }, svgC);
+    });
+  })();
+
+  // ==================== 7. Panel c 流形点云（高密度饱满复刻） ====================
+  (function buildPanelC() {
+    const svgD = document.getElementById("panelCDomainSvg");
+    const svgC = document.getElementById("panelCCellSvg");
+    drawAxes(svgD, 22, 204, 248, 12, "UMAP1", "UMAP2", { xOff: 15, yOff: 10 });
+    drawAxes(svgC, 22, 204, 248, 12, "UMAP1", "UMAP2", { xOff: 15, yOff: 10 });
+
+    const cats = [
+      { name: "边界态", col: "#8b00ff" },
+      { name: "主导态", col: "#1e90ff" },
+      { name: "响应态", col: "#4de3b1" },
+      { name: "演化态", col: "#9ff096" },
+      { name: "基质态", col: "#f79646" },
+      { name: "未分化态", col: "#e61919" }
+    ];
+
+    const legWrap = document.getElementById("panelCLegend");
+    cats.forEach(cat => {
+      const div = document.createElement("div");
+      div.className = "leg-item";
+      const dot = document.createElement("span");
+      dot.className = "leg-dot";
+      dot.style.background = cat.col;
+      dot.style.width = "7.5px";
+      dot.style.height = "7.5px";
+      const txt = document.createElement("span");
+      txt.textContent = cat.name;
+      div.appendChild(dot);
+      div.appendChild(txt);
+      legWrap.appendChild(div);
+    });
+
+    const rng = makeRng(99321);
+    const blobs = [
+      // 主团簇左侧（暖橙：基质态）
+      { cx: 56, cy: 132, sx: 14, sy: 17, n: 640, c: 4 },
+      { cx: 68, cy: 146, sx: 13, sy: 15, n: 420, c: 4 },
+      // 主团簇右侧大片（天蓝：主导态）
+      { cx: 104, cy: 144, sx: 20, sy: 20, n: 1050, c: 1 },
+      { cx: 118, cy: 168, sx: 16, sy: 13, n: 560, c: 1 },
+      { cx: 106, cy: 116, sx: 15, sy: 10, n: 310, c: 1 },
+      // 主团簇左下红边（未分化态）
+      { cx: 74, cy: 176, sx: 11, sy: 11, n: 320, c: 5 },
+      // 正上方孤立岛（紫+薄荷青）
+      { cx: 92, cy: 26, sx: 6, sy: 6.5, n: 145, c: 0 },
+      { cx: 98, cy: 36, sx: 4.5, sy: 4, n: 60, c: 2 },
+      // 右下小三角岛（浅绿+薄荷）
+      { cx: 214, cy: 184, sx: 11, sy: 7, n: 210, c: 3 },
+      { cx: 226, cy: 176, sx: 6, sy: 5, n: 75, c: 1 }
+    ];
+
+    const gBaseD = el("g", { opacity: "0.18" }, svgD);
+    const gBaseC = el("g", { opacity: "0.22" }, svgC);
+    blobs.forEach((b, idx) => {
+      const baseC = idx % 3 === 0 ? "var(--c1, #389CDA)" : (idx % 3 === 1 ? "var(--c2, #F0A256)" : "var(--c3, #5FB567)");
+      el("ellipse", { cx: b.cx, cy: b.cy, rx: b.sx * 1.08, ry: b.sy * 1.08, fill: baseC }, gBaseD);
+      el("ellipse", { cx: b.cx, cy: b.cy, rx: b.sx * 1.08, ry: b.sy * 1.08, fill: cats[b.c].col }, gBaseC);
+    });
+
+    const pts = [];
+    blobs.forEach(b => {
+      for (let i = 0; i < b.n; i++) {
+        let dx = Math.max(-2.0, Math.min(2.0, gauss(rng)));
+        let dy = Math.max(-2.0, Math.min(2.0, gauss(rng)));
+        const x = Math.max(26, Math.min(244, b.cx + dx * b.sx));
+        const y = Math.max(16, Math.min(200, b.cy + dy * b.sy));
+        const r = rng();
+        const dCol = r < 0.36 ? "var(--c1, #389CDA)" : (r < 0.70 ? "var(--c2, #F0A256)" : "var(--c3, #5FB567)");
+        pts.push({ x, y, dCol, c: cats[b.c].col });
+      }
+    });
+    for (let i = pts.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = pts[i]; pts[i] = pts[j]; pts[j] = tmp;
+    }
+    pts.forEach(p => {
+      el("circle", { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: "1.4", fill: p.dCol, opacity: "0.88" }, svgD);
+      el("circle", { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: "1.4", fill: p.c, opacity: "0.92" }, svgC);
+    });
+  })();
+})();
+</script>
+</body>
+</html>

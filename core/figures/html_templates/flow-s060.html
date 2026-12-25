@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>RISC-V 与机器学习加速器片上系统架构图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #0a0a0a;
+    --ink-on-dark: #ffffff;
+    --c1: #181818;
+    --c1-tint: #D9D9D9;
+    --c2: #EBEBEB;
+    --c3: #838383;
+    --c4: #141414;
+    --c5: #050505;
+    --c6: #111111;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg, #ffffff);
+    margin: 0;
+    padding: 0;
+    width: 1410px;
+    height: 738px;
+    overflow: hidden;
+  }
+
+  .fig {
+    position: relative;
+    width: 1410px;
+    height: 738px;
+    background: var(--canvas-bg, #ffffff);
+    overflow: hidden;
+    font-family: "Microsoft YaHei", "Noto Sans CJK SC", "PingFang SC", Arial, sans-serif;
+    color: var(--ink-primary, #111111);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Panel labels a, b */
+  .panel-label {
+    position: absolute;
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--ink-primary, #0a0a0a);
+    letter-spacing: -0.02em;
+    z-index: 5;
+  }
+
+  /* Main SVG layer for borders, buses, arrows, chamfered memory blocks */
+  .wiring-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1410px;
+    height: 738px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Outer rounded chip container */
+  .chip-boundary {
+    position: absolute;
+    border: 1.9px solid var(--c4, #141414);
+    border-radius: 82px;
+    background: transparent;
+    z-index: 1;
+  }
+
+  /* Dashed clock-gated power domain hit container (border rendered in SVG for crisp dashes) */
+  .power-domain {
+    position: absolute;
+    border: none;
+    background: transparent;
+    z-index: 1;
+  }
+
+  /* Generic white architecture block */
+  .blk {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: var(--canvas-bg, #ffffff);
+    border: 1.6px solid var(--c6, #111111);
+    color: var(--ink-primary, #0a0a0a);
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 1.25;
+    z-index: 3;
+    padding: 4px 6px;
+  }
+
+  .blk.cpu {
+    border-radius: 26px;
+    font-size: 23px;
+    line-height: 1.28;
+  }
+
+  .blk.reg {
+    border-radius: 24px;
+    font-size: 21px;
+    line-height: 1.28;
+  }
+
+  .blk.ml {
+    border-radius: 19px;
+    font-size: 21px;
+    line-height: 1.26;
+  }
+
+  .blk.bar {
+    border-radius: 7px;
+    font-size: 20px;
+    line-height: 1.15;
+    padding: 0 6px;
+    white-space: nowrap;
+  }
+
+  .blk.ram {
+    border-radius: 1px;
+    font-size: 21px;
+    line-height: 1.3;
+  }
+
+  /* Shaded blocks in panel b */
+  .blk.shaded {
+    background: var(--c1-tint, #D9D9D9);
+    border: 1.6px solid var(--c1, #181818);
+  }
+
+  /* Text overlaid on chamfered black External Memory block */
+  .mem-text {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--ink-on-dark, #ffffff);
+    font-size: 22px;
+    font-weight: 500;
+    line-height: 1.28;
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  /* Bus / signal text annotations */
+  .sig-label {
+    position: absolute;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 1.22;
+    color: var(--ink-primary, #0a0a0a);
+    white-space: nowrap;
+    z-index: 5;
+  }
+
+  .sig-label.center {
+    text-align: center;
+    transform: translateX(-50%);
+  }
+
+  .sig-label.right {
+    text-align: right;
+    transform: translateX(-100%);
+  }
+
+  .sig-label.sm {
+    font-size: 19px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Panel labels -->
+  <div class="panel-label" data-edit="badge" style="left: 4px; top: 0px;">a</div>
+  <div class="panel-label" data-edit="badge" style="left: 724px; top: 0px;">b</div>
+
+  <!-- Outer chip containers -->
+  <div class="chip-boundary" data-edit="card" style="left: 88px; top: 6px; width: 605px; height: 618px;"></div>
+  <div class="chip-boundary" data-edit="card" style="left: 760px; top: 6px; width: 646px; height: 556px;"></div>
+
+  <!-- Inner clock-gated dashed power domain in panel b -->
+  <div class="power-domain" data-edit="card" style="left: 782px; top: 36px; width: 592px; height: 448px;"></div>
+
+  <!-- SVG wiring, arrows, and chamfered external memory blocks -->
+  <svg class="wiring-svg" data-edit="illustration" viewBox="0 0 1410 738" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-end" viewBox="0 0 10 8" refX="8.5" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M 0 0.5 L 9.4 4 L 0 7.5 L 2.2 4 Z" fill="var(--c6, #111111)" />
+      </marker>
+      <marker id="arr-start" viewBox="0 0 10 8" refX="1.5" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M 10 0.5 L 0.6 4 L 10 7.5 L 7.8 4 Z" fill="var(--c6, #111111)" />
+      </marker>
+    </defs>
+
+    <!-- Crisp Nature-style dashed rectangle for panel b power domain -->
+    <rect x="782" y="36" width="592" height="448" fill="none" stroke="var(--c4, #141414)" stroke-width="2.5" stroke-dasharray="11 8" />
+
+    <!-- ============ PANEL A: CHAMFERED EXTERNAL MEMORY ============ -->
+    <polygon
+      points="420,628 627,628 646,647 646,729 439,729 420,710"
+      fill="var(--c5, #080808)"
+      stroke="var(--c5, #080808)"
+      stroke-width="1" />
+
+    <!-- ============ PANEL A: INTERCONNECTS ============ -->
+    <g fill="none" stroke="var(--c6, #111111)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <!-- CPU <-> Register file -->
+      <line x1="416" y1="89" x2="470" y2="89" marker-start="url(#arr-start)" marker-end="url(#arr-end)" />
+
+      <!-- CPU <-> Debug switch (Dbus) -->
+      <line x1="248" y1="170" x2="248" y2="198" marker-start="url(#arr-start)" marker-end="url(#arr-end)" />
+
+      <!-- CPU <-> Arbiter (Ibus) -->
+      <line x1="382" y1="170" x2="382" y2="354" marker-start="url(#arr-start)" marker-end="url(#arr-end)" />
+
+      <!-- Debug input -> Debug switch -->
+      <line x1="46" y1="217" x2="120" y2="217" marker-end="url(#arr-end)" />
+
+      <!-- Debug switch <-> Mux -->
+      <line x1="246" y1="236" x2="246" y2="275" marker-start="url(#arr-start)" marker-end="url(#arr-end)" />
+
+      <!-- Mux <-> GPIO -->
+      <line x1="178" y1="313" x2="178" y2="398" marker-start="url(#arr-start)" marker-end="url(#arr-end)" />
+
+      <!-- Mux <-> Arbiter -->
+      <line x1="314" y1="313" x2="314" y2="354" marker-start="url(#arr-start)" marker-end="url(#arr-end)" />
+
+      <!-- Arbiter <-> RAM interface -->
+      <line x1="390" y1="392" x2="390" y2="434" marker-start="url(#arr-start)" marker-end="url(#arr-end)" />
+
+      <!-- RAM interface <-> On-chip RAM -->
+      <line x1="386" y1="472" x2="386" y2="508" marker-start="url(#arr-start)" marker-end="url(#arr-end)" />
+
+      <!-- GPIO out -->
+      <polyline points="165,434 165,512 60,512" marker-end="url(#arr-end)" />
+
+      <!-- Wishbone interface bus (Debug switch <-> External memory) -->
+      <polyline points="338,217 532,217 532,626" marker-start="url(#arr-start)" marker-end="url(#arr-end)" />
+
+      <!-- CLK & RST inputs -->
+      <line x1="216" y1="664" x2="216" y2="626" marker-end="url(#arr-end)" />
+      <line x1="294" y1="664" x2="294" y2="626" marker-end="url(#arr-end)" />
+    </g>
+
+    <!-- ============ PANEL B: CHAMFERED EXTERNAL MEMORY ============ -->
+    <polygon
+      points="952,632 1159,632 1178,651 1178,735 971,735 952,716"
+      fill="var(--c5, #080808)"
+      stroke="var(--c5, #080808)"
+      stroke-width="1" />
+
+    <!-- ============ PANEL B: INTERCONNECTS ============ -->
+    <g fill="none" stroke="var(--c6, #111111)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <!-- CPU <-> Register file -->
+      <line x1="1110" y1="104" x2="1174" y2="104" marker-start="url(#arr-start)" marker-end="url(#arr-end)" />
+
+      <!-- CPU <-> ML accelerator (diagonal) -->
+      <line x1="1102" y1="186" x2="1146" y2="223" marker-start="url(#arr-start)" marker-end="url(#arr-end)" />
+
+      <!-- CPU <-> Mux (Dbus) -->
+      <line x1="918" y1="196" x2="918" y2="252" marker-start="url(#arr-start)" marker-end="url(#arr-end)" />
+
+      <!-- CPU <-> Arbiter (Ibus) -->
+      <line x1="1048" y1="196" x2="1048" y2="312" marker-start="url(#arr-start)" marker-end="url(#arr-end)" />
+
+      <!-- Mux <-> GPIO -->
+      <line x1="866" y1="288" x2="866" y2="312" marker-start="url(#arr-start)" marker-end="url(#arr-end)" />
+
+      <!-- Mux <-> Arbiter -->
+      <line x1="974" y1="288" x2="974" y2="312" marker-start="url(#arr-start)" marker-end="url(#arr-end)" />
+
+      <!-- Arbiter <-> RAM interface -->
+      <line x1="1052" y1="348" x2="1052" y2="390" marker-start="url(#arr-start)" marker-end="url(#arr-end)" />
+
+      <!-- RAM interface <-> Custom SPI -->
+      <line x1="1062" y1="426" x2="1062" y2="500" marker-start="url(#arr-start)" marker-end="url(#arr-end)" />
+
+      <!-- Gated CLK (Custom SPI -> RAM domain) -->
+      <line x1="1038" y1="502" x2="1038" y2="438" marker-end="url(#arr-end)" />
+
+      <!-- GPIO out -->
+      <line x1="866" y1="346" x2="866" y2="634" marker-end="url(#arr-end)" />
+
+      <!-- Gated CLK (Custom SPI -> External memory) -->
+      <line x1="1010" y1="536" x2="1010" y2="630" marker-end="url(#arr-end)" />
+
+      <!-- 4 SPI signals (Custom SPI <-> External memory) -->
+      <line x1="1062" y1="538" x2="1062" y2="630" marker-start="url(#arr-start)" marker-end="url(#arr-end)" />
+
+      <!-- CLK input into Custom SPI -->
+      <polyline points="1208,600 1208,519 1158,519" marker-end="url(#arr-end)" />
+
+      <!-- RST input into chip boundary -->
+      <line x1="1286" y1="600" x2="1286" y2="564" marker-end="url(#arr-end)" />
+    </g>
+  </svg>
+
+  <!-- ============ PANEL A: MODULES ============ -->
+  <div class="blk cpu" data-edit="card" style="left: 152px; top: 16px; width: 262px; height: 152px;">
+    <span>Serv 32位</span>
+    <span>RISC-V 处理器</span>
+    <span>(RV32I 指令集)</span>
+  </div>
+
+  <div class="blk reg" data-edit="card" style="left: 472px; top: 31px; width: 174px; height: 133px;">
+    <span>寄存器堆</span>
+    <span>32 通用 +</span>
+    <span>4 状态寄存器</span>
+  </div>
+
+  <div class="blk bar" data-edit="card" style="left: 122px; top: 200px; width: 214px; height: 34px;">调试开关</div>
+  <div class="blk bar" data-edit="card" style="left: 136px; top: 277px; width: 210px; height: 34px;">多路选择器</div>
+  <div class="blk bar" data-edit="card" style="left: 282px; top: 356px; width: 218px; height: 34px;">总线仲裁器</div>
+  <div class="blk bar" data-edit="card" style="left: 112px; top: 400px; width: 106px; height: 34px;">GPIO</div>
+  <div class="blk bar" data-edit="card" style="left: 268px; top: 436px; width: 244px; height: 34px;">RAM 接口</div>
+
+  <div class="blk ram" data-edit="card" style="left: 276px; top: 510px; width: 220px; height: 90px;">
+    <span>片上 RAM</span>
+    <span>(指令 + 数据)</span>
+  </div>
+
+  <div class="mem-text" data-edit="card" style="left: 430px; top: 632px; width: 206px; height: 92px;">
+    <span>片外存储器</span>
+    <span>(指令 + 数据)</span>
+  </div>
+
+  <!-- Panel A Signal Labels -->
+  <div class="sig-label" data-edit="badge" style="left: 186px; top: 172px;">Dbus</div>
+  <div class="sig-label" data-edit="badge" style="left: 332px; top: 172px;">Ibus</div>
+  <div class="sig-label" data-edit="badge" style="left: 4px; top: 180px;">调试信号</div>
+  <div class="sig-label" data-edit="badge" style="left: 4px; top: 499px;">GPIO</div>
+  <div class="sig-label center" data-edit="badge" style="left: 610px; top: 244px;">Wishbone<br>接口总线</div>
+  <div class="sig-label center" data-edit="badge" style="left: 216px; top: 670px;">CLK</div>
+  <div class="sig-label center" data-edit="badge" style="left: 294px; top: 670px;">RST</div>
+
+  <!-- ============ PANEL B: MODULES ============ -->
+  <div class="blk cpu shaded" data-edit="card" style="left: 840px; top: 47px; width: 268px; height: 147px;">
+    <span>Serv 32位</span>
+    <span>RISC-V 处理器</span>
+    <span>(RV32E 指令集)</span>
+  </div>
+
+  <div class="blk reg shaded" data-edit="card" style="left: 1176px; top: 52px; width: 174px; height: 124px;">
+    <span>寄存器堆</span>
+    <span>16 通用 +</span>
+    <span>4 状态寄存器</span>
+  </div>
+
+  <div class="blk ml shaded" data-edit="card" style="left: 1138px; top: 218px; width: 190px; height: 76px;">
+    <span>机器学习</span>
+    <span>加速器</span>
+  </div>
+
+  <div class="blk bar" data-edit="card" style="left: 832px; top: 254px; width: 160px; height: 32px;">多路选择器</div>
+  <div class="blk bar" data-edit="card" style="left: 814px; top: 314px; width: 104px; height: 32px;">GPIO</div>
+  <div class="blk bar" data-edit="card" style="left: 958px; top: 314px; width: 186px; height: 32px;">总线仲裁器</div>
+  <div class="blk bar" data-edit="card" style="left: 942px; top: 392px; width: 240px; height: 32px;">RAM 接口</div>
+  <div class="blk bar shaded" data-edit="card" style="left: 972px; top: 502px; width: 184px; height: 34px;">定制 SPI</div>
+
+  <div class="mem-text" data-edit="card" style="left: 962px; top: 636px; width: 206px; height: 92px;">
+    <span>片外存储器</span>
+    <span>(指令 + 数据)</span>
+  </div>
+
+  <!-- Panel B Signal Labels -->
+  <div class="sig-label" data-edit="badge" style="left: 856px; top: 212px;">Dbus</div>
+  <div class="sig-label" data-edit="badge" style="left: 996px; top: 212px;">Ibus</div>
+  <div class="sig-label sm right" data-edit="badge" style="left: 1024px; top: 446px;">门控时钟</div>
+  <div class="sig-label center" data-edit="badge" style="left: 866px; top: 642px;">GPIO</div>
+  <div class="sig-label sm right" data-edit="badge" style="left: 996px; top: 562px;">门控<br>时钟</div>
+  <div class="sig-label sm" data-edit="badge" style="left: 1076px; top: 562px;">4 路 SPI<br>信号线</div>
+  <div class="sig-label center" data-edit="badge" style="left: 1208px; top: 606px;">CLK</div>
+  <div class="sig-label center" data-edit="badge" style="left: 1286px; top: 606px;">RST</div>
+
+</div>
+</body>
+</html>

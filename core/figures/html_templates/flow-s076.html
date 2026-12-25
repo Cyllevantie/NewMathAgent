@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>强化学习样本复杂度类层次嵌套包含与理论边界关系图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #111820;
+    --c1: #5B8BB4;
+    --c1-tint: #B4DDFD;
+    --c2: #4A95A5;
+    --c2-tint: #A6EEF5;
+    --c3: #457C8E;
+    --c3-tint: #88E8E1;
+    --c4: #CC4F7B;
+    --c4-tint: #E4859A;
+    --c5: #B88762;
+    --c5-tint: #DA9B7B;
+    --c6: #517F93;
+    --c6-tint: #B8DA84;
+    --c-gb: #72C5C4;
+    --c-br: #E3784C;
+    --c-tab: #98486A;
+    --c-lm: #7AD687;
+    --c-knr: #8CD895;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  html, body {
+    width: 1160px;
+    height: 598px;
+    background: var(--canvas-bg, #FFFFFF);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "SimHei", sans-serif;
+    overflow: hidden;
+  }
+  .fig {
+    position: relative;
+    width: 1160px;
+    height: 598px;
+    background: var(--canvas-bg, #FFFFFF);
+    overflow: hidden;
+  }
+  .layers-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1160px;
+    height: 598px;
+    display: block;
+  }
+  .lbl {
+    position: absolute;
+    color: var(--ink-primary, #141A1F);
+    font-weight: 700;
+    line-height: 1.22;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+    user-select: none;
+    pointer-events: none;
+  }
+  .lbl-center {
+    text-align: center;
+    transform: translate(-50%, -50%);
+  }
+  .lbl-dec {
+    left: 52px;
+    top: 46px;
+    font-size: 23px;
+  }
+  .lbl-abc {
+    left: 172px;
+    top: 132px;
+    font-size: 24px;
+    text-align: left;
+  }
+  .lbl-abc .sub {
+    display: block;
+    font-size: 21px;
+    margin-top: 2px;
+  }
+  .lbl-rep {
+    left: 699px;
+    top: 194px;
+    font-size: 24px;
+  }
+  .lbl-be {
+    left: 775px;
+    top: 263px;
+    font-size: 23px;
+  }
+  .lbl-eluder {
+    left: 856px;
+    top: 333px;
+    font-size: 23px;
+  }
+  .lbl-gb {
+    left: 282px;
+    top: 454px;
+    font-size: 23px;
+  }
+  .lbl-witness {
+    left: 1068px;
+    top: 468px;
+    font-size: 22px;
+  }
+  .lbl-br {
+    left: 632px;
+    top: 472px;
+    font-size: 21px;
+  }
+  .lbl-lin {
+    left: 856px;
+    top: 472px;
+    font-size: 22px;
+  }
+  .lbl-tab {
+    left: 856px;
+    top: 540px;
+    font-size: 22px;
+  }
+  .lbl-lm {
+    left: 488px;
+    top: 540px;
+    font-size: 18px;
+    line-height: 1.12;
+  }
+  .lbl-knr {
+    left: 350px;
+    top: 528px;
+    font-size: 20px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <svg class="layers-svg" viewBox="0 0 1160 598" width="1160" height="598" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+    <!-- ========== 填充层（按从外到内 / 从底到顶顺序叠加透明色层） ========== -->
+
+    <!-- 1. DEC* 最外层（天空蓝） -->
+    <rect x="24" y="26" width="1112" height="548" rx="48" ry="48"
+          fill="var(--c1-tint, #B4DDFD)" stroke="var(--c1, #5B8BB4)" stroke-width="3.2"/>
+
+    <!-- 2. ABC 通用类（亮冰青） -->
+    <rect x="97" y="91" width="1039" height="483" rx="48" ry="48"
+          fill="var(--c2-tint, #A6EEF5)" stroke="var(--c2, #4A95A5)" stroke-width="3.0"/>
+
+    <!-- 3. 广义双线性类（柔和湖青） -->
+    <rect x="172" y="368" width="830" height="206" rx="48" ry="48"
+          fill="var(--c-gb, #72C5C4)" fill-opacity="0.72"/>
+
+    <!-- 4. 见证秩类（柔和青绿） -->
+    <rect x="548" y="368" width="588" height="206" rx="48" ry="48"
+          fill="var(--c6-tint, #B8DA84)" fill-opacity="0.86"/>
+
+    <!-- 5. 贝尔曼可表示类（薄荷青） -->
+    <rect x="396" y="154" width="606" height="420" rx="48" ry="48"
+          fill="var(--c3-tint, #88E8E1)" fill-opacity="0.58"/>
+
+    <!-- 6. BE 维度类（暖棕卡其叠层，叠加薄荷得暖灰褐，叠加青绿得暖杏沙） -->
+    <rect x="548" y="225" width="454" height="349" rx="48" ry="48"
+          fill="var(--c5-tint, #DA9B7B)" fill-opacity="0.58"/>
+
+    <!-- 7. 贝尔曼秩类（暖珊瑚橙） -->
+    <rect x="548" y="436" width="454" height="138" rx="46" ry="46"
+          fill="var(--c-br, #E3784C)" fill-opacity="0.74"/>
+
+    <!-- 8. Eluder 维度类（柔和玫粉） -->
+    <rect x="711" y="293" width="291" height="281" rx="46" ry="46"
+          fill="var(--c4-tint, #E4859A)" fill-opacity="0.78"/>
+
+    <!-- 9. 线性混合类（清新草绿胶囊） -->
+    <rect x="414" y="507" width="588" height="67" rx="33.5" ry="33.5"
+          fill="var(--c-lm, #7AD687)" fill-opacity="0.76"/>
+
+    <!-- 10. 线性模型类（玫红） -->
+    <rect x="711" y="436" width="291" height="138" rx="44" ry="44"
+          fill="var(--c4, #CC4F7B)" fill-opacity="0.90"/>
+
+    <!-- 11. 表格型类（深梅紫胶囊） -->
+    <rect x="730" y="507" width="256" height="67" rx="33.5" ry="33.5"
+          fill="var(--c-tab, #98486A)" fill-opacity="0.88"/>
+
+    <!-- 12. KNR 核类（小薄荷绿胶囊） -->
+    <rect x="304" y="495" width="92" height="65" rx="32" ry="32"
+          fill="var(--c-knr, #8CD895)" fill-opacity="0.96"/>
+
+    <!-- ========== 清晰边线重绘层（确保所有透明叠层的边界线锐利可见） ========== -->
+    <g fill="none" stroke="var(--c3, #457C8E)" stroke-width="2.8">
+      <!-- 广义双线性类 -->
+      <rect x="172" y="368" width="830" height="206" rx="48" ry="48" stroke-opacity="0.86"/>
+      <!-- 见证秩类 -->
+      <rect x="548" y="368" width="588" height="206" rx="48" ry="48" stroke="var(--c6, #517F93)" stroke-opacity="0.82"/>
+      <!-- 贝尔曼可表示类 -->
+      <rect x="396" y="154" width="606" height="420" rx="48" ry="48" stroke="var(--c2, #4A95A5)" stroke-width="3.0"/>
+      <!-- BE 维度类 -->
+      <rect x="548" y="225" width="454" height="349" rx="48" ry="48" stroke="var(--c1, #5B8BB4)" stroke-width="2.9"/>
+      <!-- 贝尔曼秩类 -->
+      <rect x="548" y="436" width="454" height="138" rx="46" ry="46" stroke="var(--c1, #5B8BB4)" stroke-width="2.2" stroke-opacity="0.48"/>
+      <!-- Eluder 维度类 -->
+      <rect x="711" y="293" width="291" height="281" rx="46" ry="46" stroke="var(--c1, #5B8BB4)" stroke-width="2.7"/>
+      <!-- 线性混合类 -->
+      <rect x="414" y="507" width="588" height="67" rx="33.5" ry="33.5" stroke="var(--c1, #5B8BB4)" stroke-width="2.6"/>
+      <!-- 线性模型类 -->
+      <rect x="711" y="436" width="291" height="138" rx="44" ry="44" stroke="var(--c1, #5B8BB4)" stroke-width="2.7"/>
+      <!-- 表格型类 -->
+      <rect x="730" y="507" width="256" height="67" rx="33.5" ry="33.5" stroke="var(--c1, #5B8BB4)" stroke-width="2.4" stroke-opacity="0.86"/>
+      <!-- KNR 核类 -->
+      <rect x="304" y="495" width="92" height="65" rx="32" ry="32" stroke="var(--c2, #4A95A5)" stroke-width="2.7"/>
+    </g>
+
+    <!-- 最外两层框线压顶保持清晰 -->
+    <rect x="24" y="26" width="1112" height="548" rx="48" ry="48"
+          fill="none" stroke="var(--c1, #5B8BB4)" stroke-width="3.2"/>
+    <rect x="97" y="91" width="1039" height="483" rx="48" ry="48"
+          fill="none" stroke="var(--c2, #4A95A5)" stroke-width="3.0"/>
+  </svg>
+
+  <!-- 文本标签层（精准定位至各对应区域空白处） -->
+  <div class="lbl lbl-dec" data-edit="badge">DEC* 决策类</div>
+  <div class="lbl lbl-abc" data-edit="badge">ABC 通用类<span class="sub">（本文框架）</span></div>
+  <div class="lbl lbl-center lbl-rep" data-edit="badge">贝尔曼可表示类</div>
+  <div class="lbl lbl-center lbl-be" data-edit="badge">BE 维度类</div>
+  <div class="lbl lbl-center lbl-eluder" data-edit="badge">Eluder 维度类</div>
+  <div class="lbl lbl-center lbl-gb" data-edit="badge">广义双线性<br>复杂度类</div>
+  <div class="lbl lbl-center lbl-witness" data-edit="badge">见证秩<br>边界类</div>
+  <div class="lbl lbl-center lbl-br" data-edit="badge">贝尔曼<br>秩类</div>
+  <div class="lbl lbl-center lbl-lin" data-edit="badge">线性模型类</div>
+  <div class="lbl lbl-center lbl-tab" data-edit="badge">表格型类</div>
+  <div class="lbl lbl-center lbl-lm" data-edit="badge">线性混合<br>模型类</div>
+  <div class="lbl lbl-center lbl-knr" data-edit="badge">KNR</div>
+</div>
+</body>
+</html>

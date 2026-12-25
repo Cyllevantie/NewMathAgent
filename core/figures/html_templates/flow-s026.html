@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>量子魔态蒸馏电路与原子排布流程</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #141820;
+    --ink-muted: #646b75;
+    --line-dark: #1d222b;
+    --line-muted: #a6adb7;
+    --gray-fill: #c6cacf;
+    --gray-badge: #8c9197;
+    --c1: #cf27c0;
+    --c1-tint: #f2a2e2;
+    --c2: #796da9;
+    --c2-tint: #d5c7f2;
+    --c3: #1b8ce6;
+    --c3-tint: #8ed4fa;
+    --c4: #22a874;
+    --c4-tint: #d5f0e5;
+    --c5: #f28d73;
+    --c5-tint: #f8d8ce;
+    --c6: #b8dc7e;
+    --c6-tint: #e8f4d4;
+    --c3-sky: #4db8ee;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink-primary, #141820);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1420px;
+    height: 980px;
+    overflow: hidden;
+    background: var(--canvas-bg, #ffffff);
+    user-select: none;
+  }
+
+  .fig svg {
+    display: block;
+    width: 1420px;
+    height: 980px;
+  }
+
+  .panel-letter {
+    position: absolute;
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--ink-primary, #141820);
+    line-height: 1.25;
+  }
+
+  .title-text {
+    position: absolute;
+    font-size: 19px;
+    font-weight: 500;
+    color: var(--ink-primary, #141820);
+    text-align: center;
+    line-height: 1.24;
+  }
+
+  .sub-label {
+    position: absolute;
+    font-size: 18px;
+    font-weight: 500;
+    color: var(--ink-primary, #141820);
+    text-align: center;
+    line-height: 1.26;
+  }
+
+  .ket-label {
+    position: absolute;
+    font-size: 17px;
+    font-weight: 400;
+    color: var(--ink-primary, #141820);
+    line-height: 1;
+    white-space: nowrap;
+    font-family: "Cambria Math", "STIX Two Math", "Times New Roman", "Microsoft YaHei", serif;
+  }
+
+  .ket-label sub, .code-label sub {
+    font-size: 0.72em;
+    font-style: normal;
+    vertical-align: -0.22em;
+    font-family: "Helvetica Neue", Arial, sans-serif;
+  }
+
+  .code-label {
+    position: absolute;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--ink-primary, #141820);
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .lq-label {
+    position: absolute;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--ink-primary, #141820);
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .axis-num {
+    position: absolute;
+    font-size: 17px;
+    font-weight: 400;
+    color: var(--ink-primary, #141820);
+    line-height: 1;
+  }
+</style>
+</head>
+<body>
+<div class="fig" data-edit="illustration">
+  <svg viewBox="0 0 1420 980" width="1420" height="980" data-edit="illustration">
+    <defs>
+      <linearGradient id="hexPastel" x1="0%" y1="50%" x2="100%" y2="50%">
+        <stop offset="0%" stop-color="var(--c2-tint, #d2bdf2)" />
+        <stop offset="48%" stop-color="var(--c1-tint, #f29fe1)" />
+        <stop offset="100%" stop-color="var(--c3-tint, #7ecbf8)" />
+      </linearGradient>
+
+      <linearGradient id="hexDistilled" x1="0%" y1="50%" x2="100%" y2="50%">
+        <stop offset="0%" stop-color="var(--c1, #d414b8)" />
+        <stop offset="52%" stop-color="var(--c2, #6f4cc4)" />
+        <stop offset="100%" stop-color="var(--c3, #0b8ef0)" />
+      </linearGradient>
+
+      <linearGradient id="funnelGrad" x1="0%" y1="50%" x2="100%" y2="50%">
+        <stop offset="0%" stop-color="var(--canvas-bg, #ffffff)" stop-opacity="0" />
+        <stop offset="18%" stop-color="var(--canvas-bg, #ffffff)" stop-opacity="0.06" />
+        <stop offset="34%" stop-color="var(--c1-tint, #f29fe1)" stop-opacity="0.78" />
+        <stop offset="52%" stop-color="var(--c1, #d414b8)" stop-opacity="0.98" />
+        <stop offset="74%" stop-color="var(--c2, #6e52c2)" stop-opacity="0.98" />
+        <stop offset="100%" stop-color="var(--c3, #0b8ef0)" stop-opacity="1" />
+      </linearGradient>
+
+      <linearGradient id="pentGrad" x1="10%" y1="72%" x2="96%" y2="18%">
+        <stop offset="0%" stop-color="var(--c2-tint, #d6cde8)" stop-opacity="0.96" />
+        <stop offset="40%" stop-color="var(--c1-tint, #eac2e8)" stop-opacity="0.94" />
+        <stop offset="68%" stop-color="var(--c1, #d414b8)" stop-opacity="0.98" />
+        <stop offset="86%" stop-color="var(--c2, #6e52c2)" stop-opacity="0.98" />
+        <stop offset="100%" stop-color="var(--c3, #0b8ef0)" stop-opacity="1" />
+      </linearGradient>
+
+      <radialGradient id="pentGlow" cx="38%" cy="58%" r="56%">
+        <stop offset="0%" stop-color="var(--canvas-bg, #ffffff)" stop-opacity="0.88" />
+        <stop offset="56%" stop-color="var(--c2-tint, #e1d8f1)" stop-opacity="0.55" />
+        <stop offset="100%" stop-color="var(--c1-tint, #f0b2e4)" stop-opacity="0.38" />
+      </radialGradient>
+
+      <radialGradient id="blochCloudLow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="var(--c3, #1b8ce6)" stop-opacity="0.78" />
+        <stop offset="46%" stop-color="var(--c3-tint, #5abcf7)" stop-opacity="0.56" />
+        <stop offset="80%" stop-color="var(--c3-tint, #a9dffa)" stop-opacity="0.22" />
+        <stop offset="100%" stop-color="var(--c3-tint, #b8e3fc)" stop-opacity="0" />
+      </radialGradient>
+
+      <radialGradient id="blochCloudHigh" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="var(--c3, #1b8ce6)" stop-opacity="0.82" />
+        <stop offset="50%" stop-color="var(--c3-tint, #5abcf7)" stop-opacity="0.54" />
+        <stop offset="85%" stop-color="var(--c3-tint, #a9dffa)" stop-opacity="0.16" />
+        <stop offset="100%" stop-color="var(--c3-tint, #b8e3fc)" stop-opacity="0" />
+      </radialGradient>
+
+      <radialGradient id="atomDot" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#3035a2" stop-opacity="0.92" />
+        <stop offset="32%" stop-color="#5b64c7" stop-opacity="0.56" />
+        <stop offset="68%" stop-color="#a0a7e2" stop-opacity="0.20" />
+        <stop offset="100%" stop-color="#d6daf2" stop-opacity="0" />
+      </radialGradient>
+
+      <radialGradient id="atomDotFaint" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#5058b5" stop-opacity="0.52" />
+        <stop offset="42%" stop-color="#8b92d6" stop-opacity="0.22" />
+        <stop offset="100%" stop-color="#d6daf2" stop-opacity="0" />
+      </radialGradient>
+
+      <marker id="arrDark" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="6.4" markerHeight="6.4" orient="auto-start-reverse">
+        <path d="M 1 1.4 L 9 5 L 1 8.6 z" fill="var(--line-dark, #1d222b)" />
+      </marker>
+      <marker id="arrBlue" viewBox="0 0 10 10" refX="8.0" refY="5" markerWidth="6.0" markerHeight="6.0" orient="auto">
+        <path d="M 0.8 1.4 L 9 5 L 0.8 8.6 z" fill="var(--c3, #1b8ce6)" />
+      </marker>
+      <marker id="arrGray" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="6.4" markerHeight="6.4" orient="auto">
+        <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="var(--gray-badge, #8c9197)" />
+      </marker>
+      <marker id="arrSlate" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="6.4" markerHeight="6.4" orient="auto">
+        <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#636973" />
+      </marker>
+    </defs>
+
+    <!-- PANEL a: Left Bloch Sphere -->
+    <g transform="translate(182, 198)">
+      <ellipse cx="41" cy="-29" rx="48" ry="35" transform="rotate(18, 41, -29)" fill="url(#blochCloudLow)" />
+      <circle cx="0" cy="0" r="78" fill="none" stroke="var(--line-dark, #1d222b)" stroke-width="1.35" />
+      <ellipse cx="0" cy="0" rx="78" ry="24" fill="none" stroke="#b6bbc2" stroke-width="1.2" />
+      <line x1="0" y1="0" x2="0" y2="-89" stroke="var(--line-dark, #1d222b)" stroke-width="1.25" marker-end="url(#arrDark)" />
+      <line x1="0" y1="0" x2="70" y2="26" stroke="var(--line-dark, #1d222b)" stroke-width="1.25" marker-end="url(#arrDark)" />
+      <line x1="0" y1="0" x2="89" y2="-16" stroke="var(--line-dark, #1d222b)" stroke-width="1.25" marker-end="url(#arrDark)" />
+      <line x1="0" y1="0" x2="47" y2="-32" stroke="var(--c3, #1b8ce6)" stroke-width="3.2" stroke-linecap="round" marker-end="url(#arrBlue)" />
+      <text x="0" y="-98" text-anchor="middle" font-size="15.5" font-style="italic" fill="var(--ink-primary, #141820)">Z</text>
+      <text x="99" y="-10" text-anchor="start" font-size="15.5" font-style="italic" fill="var(--ink-primary, #141820)">Y</text>
+      <text x="81" y="42" text-anchor="start" font-size="15.5" font-style="italic" fill="var(--ink-primary, #141820)">X</text>
+      <text x="58" y="-48" text-anchor="start" font-size="15.5" fill="var(--ink-primary, #141820)">(1,1,1)</text>
+    </g>
+
+    <!-- PANEL a: Right Bloch Sphere -->
+    <g transform="translate(1254, 198)">
+      <ellipse cx="43" cy="-30" rx="21" ry="16" transform="rotate(18, 43, -30)" fill="url(#blochCloudHigh)" />
+      <circle cx="0" cy="0" r="78" fill="none" stroke="var(--line-dark, #1d222b)" stroke-width="1.35" />
+      <ellipse cx="0" cy="0" rx="78" ry="24" fill="none" stroke="#b6bbc2" stroke-width="1.2" />
+      <line x1="0" y1="0" x2="0" y2="-89" stroke="var(--line-dark, #1d222b)" stroke-width="1.25" marker-end="url(#arrDark)" />
+      <line x1="0" y1="0" x2="70" y2="26" stroke="var(--line-dark, #1d222b)" stroke-width="1.25" marker-end="url(#arrDark)" />
+      <line x1="0" y1="0" x2="89" y2="-16" stroke="var(--line-dark, #1d222b)" stroke-width="1.25" marker-end="url(#arrDark)" />
+      <line x1="0" y1="0" x2="47" y2="-32" stroke="var(--c3, #1b8ce6)" stroke-width="3.2" stroke-linecap="round" marker-end="url(#arrBlue)" />
+      <text x="58" y="-48" text-anchor="start" font-size="15.5" fill="var(--ink-primary, #141820)">(1,1,1)</text>
+    </g>
+
+    <!-- Distillation Funnel Ribbon -->
+    <path d="M 412 38 C 562 38, 624 68, 982 68 L 982 84 C 722 84, 638 172, 560 264 C 520 308, 480 320, 412 320 Z"
+          fill="url(#funnelGrad)" stroke="none" />
+    <path d="M 412 38 C 562 38, 624 68, 982 68" fill="none" stroke="var(--line-dark, #1d222b)" stroke-width="1.55" />
+    <path d="M 412 320 C 480 320, 520 308, 560 264 C 638 172, 722 84, 982 84" fill="none" stroke="var(--line-dark, #1d222b)" stroke-width="1.55" />
+
+    <!-- Discard dashed lines -->
+    <line x1="696" y1="156" x2="982" y2="156" stroke="var(--line-dark, #1d222b)" stroke-width="1.35" stroke-dasharray="4.5,3.5" />
+    <line x1="598" y1="266" x2="982" y2="266" stroke="var(--line-dark, #1d222b)" stroke-width="1.35" stroke-dasharray="4.5,3.5" />
+
+    <!-- Ellipsis dots -->
+    <circle cx="458" cy="197" r="4.0" fill="var(--ink-primary, #141820)" />
+    <circle cx="458" cy="212" r="4.0" fill="var(--ink-primary, #141820)" />
+    <circle cx="458" cy="227" r="4.0" fill="var(--ink-primary, #141820)" />
+    <circle cx="1018" cy="197" r="4.0" fill="var(--gray-badge, #8c9197)" />
+    <circle cx="1018" cy="212" r="4.0" fill="var(--gray-badge, #8c9197)" />
+    <circle cx="1018" cy="227" r="4.0" fill="var(--gray-badge, #8c9197)" />
+
+    <polygon points="488.0,76.0 473.0,102.0 443.0,102.0 428.0,76.0 443.0,50.0 473.0,50.0" fill="url(#hexPastel)" stroke="#1d222b" stroke-width="1.4" stroke-linejoin="round"/>
+    <circle cx="458.0" cy="76.0" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="474.8" cy="76.0" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="466.4" cy="90.5" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="449.6" cy="90.5" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="441.2" cy="76.0" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="449.6" cy="61.5" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="466.4" cy="61.5" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <polygon points="488.0,156.0 473.0,182.0 443.0,182.0 428.0,156.0 443.0,130.0 473.0,130.0" fill="url(#hexPastel)" stroke="#1d222b" stroke-width="1.4" stroke-linejoin="round"/>
+    <circle cx="458.0" cy="156.0" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="474.8" cy="156.0" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="466.4" cy="170.5" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="449.6" cy="170.5" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="441.2" cy="156.0" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="449.6" cy="141.5" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="466.4" cy="141.5" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <polygon points="488.0,266.0 473.0,292.0 443.0,292.0 428.0,266.0 443.0,240.0 473.0,240.0" fill="url(#hexPastel)" stroke="#1d222b" stroke-width="1.4" stroke-linejoin="round"/>
+    <circle cx="458.0" cy="266.0" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="474.8" cy="266.0" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="466.4" cy="280.5" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="449.6" cy="280.5" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="441.2" cy="266.0" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="449.6" cy="251.5" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="466.4" cy="251.5" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <polygon points="1048.0,76.0 1033.0,102.0 1003.0,102.0 988.0,76.0 1003.0,50.0 1033.0,50.0" fill="url(#hexDistilled)" stroke="#1d222b" stroke-width="1.4" stroke-linejoin="round"/>
+    <circle cx="1018.0" cy="76.0" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="1034.8" cy="76.0" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="1026.4" cy="90.5" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="1009.6" cy="90.5" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="1001.2" cy="76.0" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="1009.6" cy="61.5" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <circle cx="1026.4" cy="61.5" r="3.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.15"/>
+    <polygon points="1048.0,156.0 1033.0,182.0 1003.0,182.0 988.0,156.0 1003.0,130.0 1033.0,130.0" fill="#c8ccd2" stroke="#6d727a" stroke-width="1.25" stroke-linejoin="round"/>
+    <circle cx="1018.0" cy="156.0" r="3.6" fill="#ffffff" stroke="#6d727a" stroke-width="1.02"/>
+    <circle cx="1034.8" cy="156.0" r="3.6" fill="#ffffff" stroke="#6d727a" stroke-width="1.02"/>
+    <circle cx="1026.4" cy="170.5" r="3.6" fill="#ffffff" stroke="#6d727a" stroke-width="1.02"/>
+    <circle cx="1009.6" cy="170.5" r="3.6" fill="#ffffff" stroke="#6d727a" stroke-width="1.02"/>
+    <circle cx="1001.2" cy="156.0" r="3.6" fill="#ffffff" stroke="#6d727a" stroke-width="1.02"/>
+    <circle cx="1009.6" cy="141.5" r="3.6" fill="#ffffff" stroke="#6d727a" stroke-width="1.02"/>
+    <circle cx="1026.4" cy="141.5" r="3.6" fill="#ffffff" stroke="#6d727a" stroke-width="1.02"/>
+    <polygon points="1048.0,266.0 1033.0,292.0 1003.0,292.0 988.0,266.0 1003.0,240.0 1033.0,240.0" fill="#c8ccd2" stroke="#6d727a" stroke-width="1.25" stroke-linejoin="round"/>
+    <circle cx="1018.0" cy="266.0" r="3.6" fill="#ffffff" stroke="#6d727a" stroke-width="1.02"/>
+    <circle cx="1034.8" cy="266.0" r="3.6" fill="#ffffff" stroke="#6d727a" stroke-width="1.02"/>
+    <circle cx="1026.4" cy="280.5" r="3.6" fill="#ffffff" stroke="#6d727a" stroke-width="1.02"/>
+    <circle cx="1009.6" cy="280.5" r="3.6" fill="#ffffff" stroke="#6d727a" stroke-width="1.02"/>
+    <circle cx="1001.2" cy="266.0" r="3.6" fill="#ffffff" stroke="#6d727a" stroke-width="1.02"/>
+    <circle cx="1009.6" cy="251.5" r="3.6" fill="#ffffff" stroke="#6d727a" stroke-width="1.02"/>
+    <circle cx="1026.4" cy="251.5" r="3.6" fill="#ffffff" stroke="#6d727a" stroke-width="1.02"/>
+
+    <!-- PANEL b(i): Leader line & dashed callout box -->
+    <line x1="250" y1="394" x2="232" y2="408" stroke="var(--line-dark, #1d222b)" stroke-width="1.15" />
+    <line x1="198" y1="427" x2="82" y2="450" stroke="var(--line-muted, #a6adb7)" stroke-width="1.2" stroke-dasharray="3.5,3" />
+    <line x1="230" y1="427" x2="346" y2="450" stroke="var(--line-muted, #a6adb7)" stroke-width="1.2" stroke-dasharray="3.5,3" />
+
+    <rect x="82" y="450" width="264" height="252" rx="1" fill="var(--canvas-bg, #ffffff)" stroke="var(--line-dark, #1d222b)" stroke-width="1.35" data-edit="card" />
+
+    <!-- Dashed lines down to LQ1 row -->
+    <line x1="82" y1="702" x2="106" y2="786" stroke="var(--line-dark, #1d222b)" stroke-width="1.2" stroke-dasharray="3.5,3" />
+    <line x1="346" y1="702" x2="694" y2="786" stroke="var(--line-dark, #1d222b)" stroke-width="1.2" stroke-dasharray="3.5,3" />
+
+    <!-- d = 3 Triangular Color Code -->
+    <g transform="translate(132, 462) scale(0.84)">
+      <polygon points="0,78 44,50 44,78" fill="var(--c3-sky, #4db8ee)" stroke="var(--line-dark, #1d222b)" stroke-width="1.35" stroke-linejoin="round" />
+      <polygon points="0,78 24,38 44,50" fill="var(--c3-sky, #4db8ee)" stroke="var(--line-dark, #1d222b)" stroke-width="1.35" stroke-linejoin="round" />
+      <polygon points="44,78 44,50 68,26 96,42 114,78" fill="var(--c6, #b8dc7e)" stroke="var(--line-dark, #1d222b)" stroke-width="1.35" stroke-linejoin="round" />
+      <polygon points="40,0 74,0 74,32 40,32" fill="var(--c5, #f28d73)" stroke="var(--line-dark, #1d222b)" stroke-width="1.35" stroke-linejoin="round" />
+      <line x1="24" y1="38" x2="40" y2="32" stroke="var(--line-dark, #1d222b)" stroke-width="1.35" />
+      <line x1="74" y1="32" x2="96" y2="42" stroke="var(--line-dark, #1d222b)" stroke-width="1.35" />
+      <circle cx="40" cy="0" r="4.3" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.4" />
+      <circle cx="74" cy="0" r="4.3" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.4" />
+      <circle cx="40" cy="32" r="4.3" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.4" />
+      <circle cx="74" cy="32" r="4.3" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.4" />
+      <circle cx="24" cy="38" r="4.3" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.4" />
+      <circle cx="0" cy="78" r="4.3" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.4" />
+      <circle cx="57" cy="78" r="4.3" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.4" />
+      <circle cx="114" cy="78" r="4.3" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.4" />
+    </g>
+
+    <!-- d = 5 Triangular Color Code -->
+    <g transform="translate(108, 578) scale(0.92)">
+      <polygon points="0,84 36,68 58,84" fill="var(--c3-sky, #4db8ee)" stroke="var(--line-dark, #1d222b)" stroke-width="1.25" stroke-linejoin="round" />
+      <polygon points="74,84 96,68 134,84" fill="var(--c3-sky, #4db8ee)" stroke="var(--line-dark, #1d222b)" stroke-width="1.25" stroke-linejoin="round" />
+      <polygon points="0,84 18,46 36,68" fill="var(--c3-sky, #4db8ee)" stroke="var(--line-dark, #1d222b)" stroke-width="1.25" stroke-linejoin="round" />
+      <polygon points="36,36 56,16 66,36" fill="var(--c3-sky, #4db8ee)" stroke="var(--line-dark, #1d222b)" stroke-width="1.25" stroke-linejoin="round" />
+      <polygon points="36,68 36,36 66,36 96,36 96,68 74,84 58,84" fill="var(--c6, #b8dc7e)" stroke="var(--line-dark, #1d222b)" stroke-width="1.25" stroke-linejoin="round" />
+      <polygon points="124,46 150,46 174,84 134,84 114,68" fill="var(--c6, #b8dc7e)" stroke="var(--line-dark, #1d222b)" stroke-width="1.25" stroke-linejoin="round" />
+      <rect x="64" y="0" width="28" height="28" fill="var(--c5, #f28d73)" stroke="var(--line-dark, #1d222b)" stroke-width="1.25" />
+      <rect x="18" y="38" width="28" height="28" fill="var(--c5, #f28d73)" stroke="var(--line-dark, #1d222b)" stroke-width="1.25" />
+      <rect x="96" y="38" width="28" height="28" fill="var(--c5, #f28d73)" stroke="var(--line-dark, #1d222b)" stroke-width="1.25" />
+      <line x1="92" y1="28" x2="110" y2="38" stroke="var(--line-dark, #1d222b)" stroke-width="1.25" />
+      <line x1="64" y1="28" x2="46" y2="38" stroke="var(--line-dark, #1d222b)" stroke-width="1.25" />
+      <circle cx="64" cy="0" r="3.8" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" />
+      <circle cx="92" cy="0" r="3.8" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" />
+      <circle cx="64" cy="28" r="3.8" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" />
+      <circle cx="92" cy="28" r="3.8" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" />
+      <circle cx="18" cy="38" r="3.8" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" />
+      <circle cx="46" cy="38" r="3.8" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" />
+      <circle cx="96" cy="38" r="3.8" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" />
+      <circle cx="124" cy="38" r="3.8" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" />
+      <circle cx="18" cy="66" r="3.8" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" />
+      <circle cx="46" cy="66" r="3.8" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" />
+      <circle cx="96" cy="66" r="3.8" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" />
+      <circle cx="124" cy="66" r="3.8" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" />
+      <circle cx="150" cy="46" r="3.8" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" />
+      <circle cx="0" cy="84" r="3.8" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" />
+      <circle cx="58" cy="84" r="3.8" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" />
+      <circle cx="74" cy="84" r="3.8" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" />
+      <circle cx="134" cy="84" r="3.8" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" />
+      <circle cx="174" cy="84" r="3.8" fill="#ffffff" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" />
+    </g>
+
+    <!-- (ii) 5 Encoding rows -->
+    <g>
+      <circle cx="406" cy="474" r="5.5" fill="var(--c2-tint, #d2bdf2)" stroke="var(--line-dark, #1d222b)" stroke-width="1.25" />
+      <line x1="422" y1="474" x2="478" y2="474" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" marker-end="url(#arrDark)" />
+      <line x1="598" y1="474" x2="646" y2="474" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" />
+
+      <circle cx="406" cy="520" r="5.5" fill="var(--c2-tint, #d2bdf2)" stroke="var(--line-dark, #1d222b)" stroke-width="1.25" />
+      <line x1="422" y1="520" x2="478" y2="520" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" marker-end="url(#arrDark)" />
+      <line x1="598" y1="520" x2="646" y2="520" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" />
+
+      <circle cx="406" cy="566" r="5.5" fill="var(--c2-tint, #d2bdf2)" stroke="var(--line-dark, #1d222b)" stroke-width="1.25" />
+      <line x1="422" y1="566" x2="478" y2="566" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" marker-end="url(#arrDark)" />
+      <line x1="598" y1="566" x2="646" y2="566" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" />
+
+      <circle cx="406" cy="612" r="5.5" fill="var(--c2-tint, #d2bdf2)" stroke="var(--line-dark, #1d222b)" stroke-width="1.25" />
+      <line x1="422" y1="612" x2="478" y2="612" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" marker-end="url(#arrDark)" />
+      <line x1="598" y1="612" x2="646" y2="612" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" />
+
+      <circle cx="406" cy="658" r="5.5" fill="var(--c2-tint, #d2bdf2)" stroke="var(--line-dark, #1d222b)" stroke-width="1.25" />
+      <line x1="422" y1="658" x2="478" y2="658" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" marker-end="url(#arrDark)" />
+      <line x1="598" y1="658" x2="646" y2="658" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" />
+    </g>
+
+    <!-- (iii) Un-encode from distillation code container box -->
+    <rect x="646" y="442" width="226" height="252" rx="16" fill="var(--canvas-bg, #ffffff)" stroke="var(--line-dark, #1d222b)" stroke-width="1.45" data-edit="card" />
+
+    <!-- Internal colored dashed routing lines -->
+    <path d="M 756 474 C 794 474, 818 520, 872 520" fill="none" stroke="var(--c1, #cf27c0)" stroke-width="1.2" stroke-dasharray="3,2.5" />
+    <path d="M 796 562 C 826 562, 836 566, 872 566" fill="none" stroke="var(--c3-sky, #4db8ee)" stroke-width="1.2" stroke-dasharray="3,2.5" />
+    <path d="M 780 626 C 822 626, 836 612, 872 612" fill="none" stroke="var(--c2, #796da9)" stroke-width="1.2" stroke-dasharray="3,2.5" />
+    <path d="M 744 658 C 798 666, 830 658, 872 658" fill="none" stroke="var(--c5, #f28d73)" stroke-width="1.2" stroke-dasharray="3,2.5" />
+
+    <!-- Crisp Rounded Pentagonal Distillation Manifold -->
+    <path d="M 730 478
+             Q 742 470, 758 470
+             C 782 470, 808 470, 836 470
+             L 872 470
+             L 872 478
+             C 840 478, 832 496, 824 532
+             L 818 566
+             Q 816 582, 808 602
+             L 794 646
+             Q 788 662, 770 662
+             L 714 662
+             Q 696 662, 690 646
+             L 668 584
+             Q 662 566, 674 550
+             L 720 486 Z"
+          fill="url(#pentGrad)" stroke="var(--line-dark, #1d222b)" stroke-width="1.45" stroke-linejoin="round" />
+    <circle cx="734" cy="574" r="68" fill="url(#pentGlow)" stroke="none" />
+
+    <!-- Subtle internal dashed coupling loops -->
+    <ellipse cx="742" cy="528" rx="44" ry="28" fill="none" stroke="var(--c1, #cf27c0)" stroke-width="1.05" stroke-dasharray="2.5,2.5" opacity="0.72" />
+    <ellipse cx="742" cy="602" rx="52" ry="42" fill="none" stroke="var(--c2, #796da9)" stroke-width="1.05" stroke-dasharray="2.5,2.5" opacity="0.72" />
+    <path d="M 708 560 C 698 598, 714 636, 756 642" fill="none" stroke="var(--c3, #1b8ce6)" stroke-width="1.05" stroke-dasharray="2.5,2.5" opacity="0.72" />
+
+    <!-- Outgoing wires (iii) -> (iv) -->
+    <line x1="872" y1="474" x2="1008" y2="474" stroke="var(--line-dark, #1d222b)" stroke-width="1.35" />
+    <line x1="1050" y1="474" x2="1152" y2="474" stroke="var(--line-dark, #1d222b)" stroke-width="1.45" />
+
+    <!-- 4 Measurement meters -->
+    <g>
+      <line x1="872" y1="520" x2="940" y2="520" stroke="var(--line-dark, #1d222b)" stroke-width="1.35" />
+      <line x1="872" y1="566" x2="940" y2="566" stroke="var(--line-dark, #1d222b)" stroke-width="1.35" />
+      <line x1="872" y1="612" x2="940" y2="612" stroke="var(--line-dark, #1d222b)" stroke-width="1.35" />
+      <line x1="872" y1="658" x2="940" y2="658" stroke="var(--line-dark, #1d222b)" stroke-width="1.35" />
+
+      <g transform="translate(940, 503)">
+        <rect width="34" height="34" rx="2" fill="var(--canvas-bg, #ffffff)" stroke="var(--line-dark, #1d222b)" stroke-width="1.45" data-edit="badge" />
+        <path d="M 6 25 A 11.5 11.5 0 0 1 28 25" fill="none" stroke="var(--line-dark, #1d222b)" stroke-width="1.4" />
+        <line x1="17" y1="25" x2="24.5" y2="9.5" stroke="var(--line-dark, #1d222b)" stroke-width="1.5" marker-end="url(#arrDark)" />
+      </g>
+      <g transform="translate(940, 549)">
+        <rect width="34" height="34" rx="2" fill="var(--canvas-bg, #ffffff)" stroke="var(--line-dark, #1d222b)" stroke-width="1.45" data-edit="badge" />
+        <path d="M 6 25 A 11.5 11.5 0 0 1 28 25" fill="none" stroke="var(--line-dark, #1d222b)" stroke-width="1.4" />
+        <line x1="17" y1="25" x2="24.5" y2="9.5" stroke="var(--line-dark, #1d222b)" stroke-width="1.5" marker-end="url(#arrDark)" />
+      </g>
+      <g transform="translate(940, 595)">
+        <rect width="34" height="34" rx="2" fill="var(--canvas-bg, #ffffff)" stroke="var(--line-dark, #1d222b)" stroke-width="1.45" data-edit="badge" />
+        <path d="M 6 25 A 11.5 11.5 0 0 1 28 25" fill="none" stroke="var(--line-dark, #1d222b)" stroke-width="1.4" />
+        <line x1="17" y1="25" x2="24.5" y2="9.5" stroke="var(--line-dark, #1d222b)" stroke-width="1.5" marker-end="url(#arrDark)" />
+      </g>
+      <g transform="translate(940, 641)">
+        <rect width="34" height="34" rx="2" fill="var(--canvas-bg, #ffffff)" stroke="var(--line-dark, #1d222b)" stroke-width="1.45" data-edit="badge" />
+        <path d="M 6 25 A 11.5 11.5 0 0 1 28 25" fill="none" stroke="var(--line-dark, #1d222b)" stroke-width="1.4" />
+        <line x1="17" y1="25" x2="24.5" y2="9.5" stroke="var(--line-dark, #1d222b)" stroke-width="1.5" marker-end="url(#arrDark)" />
+      </g>
+    </g>
+
+    <!-- Classical post-selection control arrow -->
+    <path d="M 1118 590 L 1185 590 L 1185 518" fill="none" stroke="var(--gray-badge, #8c9197)" stroke-width="1.55" marker-end="url(#arrGray)" />
+
+    <!-- Switch -->
+    <circle cx="1156" cy="474" r="4.2" fill="var(--canvas-bg, #ffffff)" stroke="var(--line-dark, #1d222b)" stroke-width="1.5" />
+    <circle cx="1214" cy="474" r="4.2" fill="var(--canvas-bg, #ffffff)" stroke="var(--line-dark, #1d222b)" stroke-width="1.5" />
+    <circle cx="1214" cy="510" r="4.2" fill="var(--canvas-bg, #ffffff)" stroke="var(--line-dark, #1d222b)" stroke-width="1.5" />
+    <line x1="1160" y1="474" x2="1210" y2="474" stroke="var(--line-dark, #1d222b)" stroke-width="2.1" />
+    <line x1="1160" y1="477" x2="1210" y2="508" stroke="var(--line-dark, #1d222b)" stroke-width="1.45" stroke-dasharray="4,3" />
+
+    <!-- Pass & discard arrows -->
+    <line x1="1218" y1="474" x2="1324" y2="474" stroke="var(--line-dark, #1d222b)" stroke-width="1.65" marker-end="url(#arrDark)" />
+    <path d="M 1218 510 L 1286 510 C 1308 510, 1316 520, 1316 542 L 1316 568" fill="none" stroke="var(--gray-badge, #8c9197)" stroke-width="1.55" marker-end="url(#arrGray)" />
+
+    <!-- Green check badge -->
+    <g transform="translate(1366, 474)" data-edit="badge">
+      <circle cx="0" cy="0" r="33" fill="var(--c4, #22a874)" />
+      <path d="M -14 1 L -4 11 L 16 -10" fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+
+    <!-- Grey trash badge -->
+    <g transform="translate(1316, 612)" data-edit="badge">
+      <circle cx="0" cy="0" r="31" fill="var(--gray-badge, #8c9197)" />
+      <rect x="-12" y="-12" width="24" height="3.2" rx="1.2" fill="#ffffff" />
+      <rect x="-4.5" y="-16" width="9" height="4" rx="1" fill="#ffffff" />
+      <path d="M -10 -7 L 10 -7 L 8.2 14 C 8 15.5, 7 16.5, 5.5 16.5 L -5.5 16.5 C -7 16.5, -8 15.5, -8.2 14 Z" fill="#ffffff" />
+      <line x1="-4.5" y1="-3" x2="-3.6" y2="12" stroke="var(--gray-badge, #8c9197)" stroke-width="1.8" stroke-linecap="round" />
+      <line x1="0" y1="-3" x2="0" y2="12" stroke="var(--gray-badge, #8c9197)" stroke-width="1.8" stroke-linecap="round" />
+      <line x1="4.5" y1="-3" x2="3.6" y2="12" stroke="var(--gray-badge, #8c9197)" stroke-width="1.8" stroke-linecap="round" />
+    </g>
+
+    <!-- PANEL c: Containers -->
+    <rect x="80" y="768" width="640" height="176" fill="#f9fafc" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" data-edit="card" />
+    <rect x="780" y="768" width="630" height="176" fill="#f9fafc" stroke="var(--line-dark, #1d222b)" stroke-width="1.3" data-edit="card" />
+
+    <circle cx="112.0" cy="798" r="6.2" fill="url(#atomDot)"/>
+    <circle cx="148.2" cy="798" r="6.5" fill="url(#atomDot)"/>
+    <circle cx="184.4" cy="798" r="6.9" fill="url(#atomDot)"/>
+    <circle cx="220.6" cy="798" r="7.2" fill="url(#atomDot)"/>
+    <circle cx="256.8" cy="798" r="7.6" fill="url(#atomDot)"/>
+    <circle cx="293.0" cy="798" r="6.2" fill="url(#atomDot)"/>
+    <circle cx="329.2" cy="798" r="6.5" fill="url(#atomDot)"/>
+    <circle cx="365.4" cy="798" r="6.9" fill="url(#atomDot)"/>
+    <circle cx="401.6" cy="798" r="7.2" fill="url(#atomDot)"/>
+    <circle cx="437.8" cy="798" r="7.6" fill="url(#atomDot)"/>
+    <circle cx="474.0" cy="798" r="6.2" fill="url(#atomDot)"/>
+    <circle cx="510.2" cy="798" r="6.5" fill="url(#atomDot)"/>
+    <circle cx="546.4" cy="798" r="6.9" fill="url(#atomDot)"/>
+    <circle cx="582.6" cy="798" r="7.2" fill="url(#atomDot)"/>
+    <circle cx="618.8" cy="798" r="7.6" fill="url(#atomDot)"/>
+    <circle cx="655.0" cy="798" r="6.2" fill="url(#atomDot)"/>
+    <circle cx="691.2" cy="798" r="6.5" fill="url(#atomDot)"/>
+    <circle cx="112.0" cy="829" r="6.9" fill="url(#atomDotFaint)"/>
+    <circle cx="148.2" cy="829" r="7.2" fill="url(#atomDotFaint)"/>
+    <circle cx="184.4" cy="829" r="7.6" fill="url(#atomDot)"/>
+    <circle cx="220.6" cy="829" r="6.2" fill="url(#atomDotFaint)"/>
+    <circle cx="256.8" cy="829" r="6.5" fill="url(#atomDotFaint)"/>
+    <circle cx="293.0" cy="829" r="6.9" fill="url(#atomDot)"/>
+    <circle cx="329.2" cy="829" r="7.2" fill="url(#atomDotFaint)"/>
+    <circle cx="365.4" cy="829" r="7.6" fill="url(#atomDotFaint)"/>
+    <circle cx="401.6" cy="829" r="6.2" fill="url(#atomDot)"/>
+    <circle cx="437.8" cy="829" r="6.5" fill="url(#atomDotFaint)"/>
+    <circle cx="474.0" cy="829" r="6.9" fill="url(#atomDotFaint)"/>
+    <circle cx="510.2" cy="829" r="7.2" fill="url(#atomDot)"/>
+    <circle cx="546.4" cy="829" r="7.6" fill="url(#atomDotFaint)"/>
+    <circle cx="582.6" cy="829" r="6.2" fill="url(#atomDotFaint)"/>
+    <circle cx="618.8" cy="829" r="6.5" fill="url(#atomDot)"/>
+    <circle cx="655.0" cy="829" r="6.9" fill="url(#atomDotFaint)"/>
+    <circle cx="691.2" cy="829" r="7.2" fill="url(#atomDotFaint)"/>
+    <circle cx="112.0" cy="860" r="7.6" fill="url(#atomDotFaint)"/>
+    <circle cx="148.2" cy="860" r="6.2" fill="url(#atomDot)"/>
+    <circle cx="184.4" cy="860" r="6.5" fill="url(#atomDotFaint)"/>
+    <circle cx="220.6" cy="860" r="6.9" fill="url(#atomDotFaint)"/>
+    <circle cx="256.8" cy="860" r="7.2" fill="url(#atomDot)"/>
+    <circle cx="293.0" cy="860" r="7.6" fill="url(#atomDotFaint)"/>
+    <circle cx="329.2" cy="860" r="6.2" fill="url(#atomDotFaint)"/>
+    <circle cx="365.4" cy="860" r="6.5" fill="url(#atomDot)"/>
+    <circle cx="401.6" cy="860" r="6.9" fill="url(#atomDotFaint)"/>
+    <circle cx="437.8" cy="860" r="7.2" fill="url(#atomDotFaint)"/>
+    <circle cx="474.0" cy="860" r="7.6" fill="url(#atomDot)"/>
+    <circle cx="510.2" cy="860" r="6.2" fill="url(#atomDotFaint)"/>
+    <circle cx="546.4" cy="860" r="6.5" fill="url(#atomDotFaint)"/>
+    <circle cx="582.6" cy="860" r="6.9" fill="url(#atomDot)"/>
+    <circle cx="618.8" cy="860" r="7.2" fill="url(#atomDotFaint)"/>
+    <circle cx="655.0" cy="860" r="7.6" fill="url(#atomDotFaint)"/>
+    <circle cx="691.2" cy="860" r="6.2" fill="url(#atomDot)"/>
+    <circle cx="112.0" cy="891" r="6.5" fill="url(#atomDot)"/>
+    <circle cx="148.2" cy="891" r="6.9" fill="url(#atomDotFaint)"/>
+    <circle cx="184.4" cy="891" r="7.2" fill="url(#atomDotFaint)"/>
+    <circle cx="220.6" cy="891" r="7.6" fill="url(#atomDot)"/>
+    <circle cx="256.8" cy="891" r="6.2" fill="url(#atomDotFaint)"/>
+    <circle cx="293.0" cy="891" r="6.5" fill="url(#atomDotFaint)"/>
+    <circle cx="329.2" cy="891" r="6.9" fill="url(#atomDot)"/>
+    <circle cx="365.4" cy="891" r="7.2" fill="url(#atomDotFaint)"/>
+    <circle cx="401.6" cy="891" r="7.6" fill="url(#atomDotFaint)"/>
+    <circle cx="437.8" cy="891" r="6.2" fill="url(#atomDot)"/>
+    <circle cx="474.0" cy="891" r="6.5" fill="url(#atomDotFaint)"/>
+    <circle cx="510.2" cy="891" r="6.9" fill="url(#atomDotFaint)"/>
+    <circle cx="546.4" cy="891" r="7.2" fill="url(#atomDot)"/>
+    <circle cx="582.6" cy="891" r="7.6" fill="url(#atomDotFaint)"/>
+    <circle cx="618.8" cy="891" r="6.2" fill="url(#atomDotFaint)"/>
+    <circle cx="655.0" cy="891" r="6.5" fill="url(#atomDot)"/>
+    <circle cx="691.2" cy="891" r="6.9" fill="url(#atomDotFaint)"/>
+    <circle cx="112.0" cy="922" r="7.2" fill="url(#atomDotFaint)"/>
+    <circle cx="148.2" cy="922" r="7.6" fill="url(#atomDotFaint)"/>
+    <circle cx="184.4" cy="922" r="6.2" fill="url(#atomDot)"/>
+    <circle cx="220.6" cy="922" r="6.5" fill="url(#atomDotFaint)"/>
+    <circle cx="256.8" cy="922" r="6.9" fill="url(#atomDotFaint)"/>
+    <circle cx="293.0" cy="922" r="7.2" fill="url(#atomDot)"/>
+    <circle cx="329.2" cy="922" r="7.6" fill="url(#atomDotFaint)"/>
+    <circle cx="365.4" cy="922" r="6.2" fill="url(#atomDotFaint)"/>
+    <circle cx="401.6" cy="922" r="6.5" fill="url(#atomDot)"/>
+    <circle cx="437.8" cy="922" r="6.9" fill="url(#atomDotFaint)"/>
+    <circle cx="474.0" cy="922" r="7.2" fill="url(#atomDotFaint)"/>
+    <circle cx="510.2" cy="922" r="7.6" fill="url(#atomDot)"/>
+    <circle cx="546.4" cy="922" r="6.2" fill="url(#atomDotFaint)"/>
+    <circle cx="582.6" cy="922" r="6.5" fill="url(#atomDotFaint)"/>
+    <circle cx="618.8" cy="922" r="6.9" fill="url(#atomDot)"/>
+    <circle cx="655.0" cy="922" r="7.2" fill="url(#atomDotFaint)"/>
+    <circle cx="691.2" cy="922" r="7.6" fill="url(#atomDotFaint)"/>
+    <circle cx="812.0" cy="798" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <circle cx="812.0" cy="860" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <rect x="801.8" y="823.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="808.2" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="815.8" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <rect x="801.8" y="885.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="808.2" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="815.8" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="812.0" cy="922" r="5.4" fill="url(#atomDotFaint)"/>
+    <circle cx="847.4" cy="798" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <circle cx="847.4" cy="860" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <rect x="837.2" y="823.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="843.6" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="851.2" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <rect x="837.2" y="885.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="843.6" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="851.2" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="847.4" cy="922" r="5.4" fill="url(#atomDotFaint)"/>
+    <circle cx="882.8" cy="798" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <circle cx="882.8" cy="860" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <rect x="872.6" y="823.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="879.0" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="886.6" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <rect x="872.6" y="885.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="879.0" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="886.6" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="882.8" cy="922" r="5.4" fill="url(#atomDotFaint)"/>
+    <circle cx="918.2" cy="798" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <circle cx="918.2" cy="860" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <rect x="908.0" y="823.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="914.4" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="922.0" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <rect x="908.0" y="885.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="914.4" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="922.0" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="918.2" cy="922" r="5.4" fill="url(#atomDotFaint)"/>
+    <circle cx="953.6" cy="798" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <circle cx="953.6" cy="860" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <rect x="943.4" y="823.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="949.8" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="957.4" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <rect x="943.4" y="885.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="949.8" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="957.4" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="953.6" cy="922" r="5.4" fill="url(#atomDotFaint)"/>
+    <circle cx="989.0" cy="798" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <circle cx="989.0" cy="860" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <rect x="978.8" y="823.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="985.2" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="992.8" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <rect x="978.8" y="885.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="985.2" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="992.8" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="989.0" cy="922" r="5.4" fill="url(#atomDotFaint)"/>
+    <circle cx="1024.4" cy="798" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <circle cx="1024.4" cy="860" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <rect x="1014.2" y="823.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="1020.6" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1028.2" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <rect x="1014.2" y="885.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="1020.6" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1028.2" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1024.4" cy="922" r="5.4" fill="url(#atomDotFaint)"/>
+    <circle cx="1059.8" cy="798" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <circle cx="1059.8" cy="860" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <rect x="1049.6" y="823.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="1056.0" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1063.6" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <rect x="1049.6" y="885.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="1056.0" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1063.6" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1059.8" cy="922" r="5.4" fill="url(#atomDotFaint)"/>
+    <circle cx="1095.2" cy="798" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <circle cx="1095.2" cy="860" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <rect x="1085.0" y="823.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="1091.4" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1099.0" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <rect x="1085.0" y="885.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="1091.4" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1099.0" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1095.2" cy="922" r="5.4" fill="url(#atomDotFaint)"/>
+    <circle cx="1130.6" cy="798" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <circle cx="1130.6" cy="860" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <rect x="1120.4" y="823.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="1126.8" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1134.4" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <rect x="1120.4" y="885.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="1126.8" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1134.4" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1130.6" cy="922" r="5.4" fill="url(#atomDotFaint)"/>
+    <circle cx="1166.0" cy="798" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <circle cx="1166.0" cy="860" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <rect x="1155.8" y="823.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="1162.2" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1169.8" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <rect x="1155.8" y="885.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="1162.2" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1169.8" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1166.0" cy="922" r="5.4" fill="url(#atomDotFaint)"/>
+    <circle cx="1201.4" cy="798" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <circle cx="1201.4" cy="860" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <rect x="1191.2" y="823.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="1197.6" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1205.2" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <rect x="1191.2" y="885.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="1197.6" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1205.2" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1201.4" cy="922" r="5.4" fill="url(#atomDotFaint)"/>
+    <circle cx="1236.8" cy="798" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <circle cx="1236.8" cy="860" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <rect x="1226.6" y="823.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="1233.0" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1240.6" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <rect x="1226.6" y="885.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="1233.0" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1240.6" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1236.8" cy="922" r="5.4" fill="url(#atomDotFaint)"/>
+    <circle cx="1272.2" cy="798" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <circle cx="1272.2" cy="860" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <rect x="1262.0" y="823.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="1268.4" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1276.0" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <rect x="1262.0" y="885.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="1268.4" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1276.0" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1272.2" cy="922" r="5.4" fill="url(#atomDotFaint)"/>
+    <circle cx="1307.6" cy="798" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <circle cx="1307.6" cy="860" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <rect x="1297.4" y="823.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="1303.8" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1311.4" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <rect x="1297.4" y="885.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="1303.8" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1311.4" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1307.6" cy="922" r="5.4" fill="url(#atomDotFaint)"/>
+    <circle cx="1343.0" cy="798" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <circle cx="1343.0" cy="860" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <rect x="1332.8" y="823.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="1339.2" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1346.8" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <rect x="1332.8" y="885.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="1339.2" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1346.8" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1343.0" cy="922" r="5.4" fill="url(#atomDotFaint)"/>
+    <circle cx="1378.4" cy="798" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <circle cx="1378.4" cy="860" r="4.3" fill="none" stroke="#8e949d" stroke-width="1.0" stroke-dasharray="2.1,1.7"/>
+    <rect x="1368.2" y="823.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="1374.6" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1382.2" cy="829" r="4.8" fill="url(#atomDot)"/>
+    <rect x="1368.2" y="885.2" width="20.4" height="11.6" rx="5.8" fill="#ffffff" fill-opacity="0.62" stroke="var(--c5, #de4c42)" stroke-width="1.15"/>
+    <circle cx="1374.6" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1382.2" cy="891" r="4.8" fill="url(#atomDot)"/>
+    <circle cx="1378.4" cy="922" r="5.4" fill="url(#atomDotFaint)"/>
+
+    <!-- Dashed hexagon callout around LQ1 -->
+    <polygon points="94,798 106,786 694,786 706,798 694,810 106,810"
+             fill="none" stroke="var(--line-dark, #1d222b)" stroke-width="1.25" stroke-dasharray="3.5,2.8" />
+
+    <!-- Shuttling connector arrows -->
+    <path d="M 720 828 C 742 828, 742 832, 766 832" fill="none" stroke="#636973" stroke-width="1.65" marker-end="url(#arrSlate)" />
+    <path d="M 720 890 C 742 890, 742 894, 766 894" fill="none" stroke="#636973" stroke-width="1.65" marker-end="url(#arrSlate)" />
+    <line x1="720" y1="798" x2="778" y2="798" stroke="#c3c8cf" stroke-width="1.15" stroke-dasharray="3,3" />
+    <line x1="720" y1="860" x2="778" y2="860" stroke="#c3c8cf" stroke-width="1.15" stroke-dasharray="3,3" />
+    <line x1="720" y1="922" x2="778" y2="922" stroke="#c3c8cf" stroke-width="1.15" stroke-dasharray="3,3" />
+
+    <!-- Row bracket ticks -->
+    <g stroke="var(--line-dark, #1d222b)" stroke-width="1.35" fill="none">
+      <line x1="40" y1="808" x2="76" y2="808" />
+      <line x1="40" y1="840" x2="76" y2="840" />
+      <line x1="40" y1="872" x2="76" y2="872" />
+      <line x1="40" y1="904" x2="76" y2="904" />
+    </g>
+
+    <polygon points="234.0,412.0 224.0,429.3 204.0,429.3 194.0,412.0 204.0,394.7 224.0,394.7" fill="#ffffff" stroke="#1d222b" stroke-width="1.25" stroke-linejoin="round"/>
+    <circle cx="214.0" cy="412.0" r="2.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="225.2" cy="412.0" r="2.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="219.6" cy="421.7" r="2.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="208.4" cy="421.7" r="2.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="202.8" cy="412.0" r="2.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="208.4" cy="402.3" r="2.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="219.6" cy="402.3" r="2.6" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <polygon points="588.0,474.0 578.0,491.3 558.0,491.3 548.0,474.0 558.0,456.7 578.0,456.7" fill="url(#hexPastel)" stroke="#1d222b" stroke-width="1.25" stroke-linejoin="round"/>
+    <circle cx="568.0" cy="474.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="579.2" cy="474.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="573.6" cy="483.7" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="562.4" cy="483.7" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="556.8" cy="474.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="562.4" cy="464.3" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="573.6" cy="464.3" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <polygon points="588.0,520.0 578.0,537.3 558.0,537.3 548.0,520.0 558.0,502.7 578.0,502.7" fill="url(#hexPastel)" stroke="#1d222b" stroke-width="1.25" stroke-linejoin="round"/>
+    <circle cx="568.0" cy="520.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="579.2" cy="520.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="573.6" cy="529.7" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="562.4" cy="529.7" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="556.8" cy="520.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="562.4" cy="510.3" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="573.6" cy="510.3" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <polygon points="588.0,566.0 578.0,583.3 558.0,583.3 548.0,566.0 558.0,548.7 578.0,548.7" fill="url(#hexPastel)" stroke="#1d222b" stroke-width="1.25" stroke-linejoin="round"/>
+    <circle cx="568.0" cy="566.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="579.2" cy="566.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="573.6" cy="575.7" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="562.4" cy="575.7" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="556.8" cy="566.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="562.4" cy="556.3" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="573.6" cy="556.3" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <polygon points="588.0,612.0 578.0,629.3 558.0,629.3 548.0,612.0 558.0,594.7 578.0,594.7" fill="url(#hexPastel)" stroke="#1d222b" stroke-width="1.25" stroke-linejoin="round"/>
+    <circle cx="568.0" cy="612.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="579.2" cy="612.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="573.6" cy="621.7" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="562.4" cy="621.7" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="556.8" cy="612.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="562.4" cy="602.3" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="573.6" cy="602.3" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <polygon points="588.0,658.0 578.0,675.3 558.0,675.3 548.0,658.0 558.0,640.7 578.0,640.7" fill="url(#hexPastel)" stroke="#1d222b" stroke-width="1.25" stroke-linejoin="round"/>
+    <circle cx="568.0" cy="658.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="579.2" cy="658.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="573.6" cy="667.7" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="562.4" cy="667.7" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="556.8" cy="658.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="562.4" cy="648.3" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="573.6" cy="648.3" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <polygon points="763.0,514.0 752.5,532.2 731.5,532.2 721.0,514.0 731.5,495.8 752.5,495.8" fill="#f8f7fc" stroke="#1d222b" stroke-width="1.2" stroke-linejoin="round"/>
+    <circle cx="742.0" cy="514.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="753.8" cy="514.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="747.9" cy="524.2" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="736.1" cy="524.2" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="730.2" cy="514.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="736.1" cy="503.8" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="747.9" cy="503.8" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <polygon points="719.0,568.0 708.5,586.2 687.5,586.2 677.0,568.0 687.5,549.8 708.5,549.8" fill="#f8f7fc" stroke="#1d222b" stroke-width="1.2" stroke-linejoin="round"/>
+    <circle cx="698.0" cy="568.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="709.8" cy="568.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="703.9" cy="578.2" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="692.1" cy="578.2" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="686.2" cy="568.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="692.1" cy="557.8" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="703.9" cy="557.8" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <polygon points="807.0,568.0 796.5,586.2 775.5,586.2 765.0,568.0 775.5,549.8 796.5,549.8" fill="#f8f7fc" stroke="#1d222b" stroke-width="1.2" stroke-linejoin="round"/>
+    <circle cx="786.0" cy="568.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="797.8" cy="568.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="791.9" cy="578.2" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="780.1" cy="578.2" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="774.2" cy="568.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="780.1" cy="557.8" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="791.9" cy="557.8" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <polygon points="735.0,622.0 724.5,640.2 703.5,640.2 693.0,622.0 703.5,603.8 724.5,603.8" fill="#f8f7fc" stroke="#1d222b" stroke-width="1.2" stroke-linejoin="round"/>
+    <circle cx="714.0" cy="622.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="725.8" cy="622.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="719.9" cy="632.2" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="708.1" cy="632.2" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="702.2" cy="622.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="708.1" cy="611.8" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="719.9" cy="611.8" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <polygon points="791.0,622.0 780.5,640.2 759.5,640.2 749.0,622.0 759.5,603.8 780.5,603.8" fill="#f8f7fc" stroke="#1d222b" stroke-width="1.2" stroke-linejoin="round"/>
+    <circle cx="770.0" cy="622.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="781.8" cy="622.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="775.9" cy="632.2" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="764.1" cy="632.2" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="758.2" cy="622.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="764.1" cy="611.8" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <circle cx="775.9" cy="611.8" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="0.98"/>
+    <polygon points="1050.0,474.0 1040.0,491.3 1020.0,491.3 1010.0,474.0 1020.0,456.7 1040.0,456.7" fill="url(#hexDistilled)" stroke="#1d222b" stroke-width="1.25" stroke-linejoin="round"/>
+    <circle cx="1030.0" cy="474.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="1041.2" cy="474.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="1035.6" cy="483.7" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="1024.4" cy="483.7" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="1018.8" cy="474.0" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="1024.4" cy="464.3" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <circle cx="1035.6" cy="464.3" r="2.5" fill="#ffffff" stroke="#1d222b" stroke-width="1.02"/>
+    <polygon points="1062.0,520.0 1052.0,537.3 1032.0,537.3 1022.0,520.0 1032.0,502.7 1052.0,502.7" fill="#c8ccd2" stroke="#6d727a" stroke-width="1.2" stroke-linejoin="round"/>
+    <circle cx="1042.0" cy="520.0" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1053.2" cy="520.0" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1047.6" cy="529.7" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1036.4" cy="529.7" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1030.8" cy="520.0" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1036.4" cy="510.3" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1047.6" cy="510.3" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <polygon points="1062.0,566.0 1052.0,583.3 1032.0,583.3 1022.0,566.0 1032.0,548.7 1052.0,548.7" fill="#c8ccd2" stroke="#6d727a" stroke-width="1.2" stroke-linejoin="round"/>
+    <circle cx="1042.0" cy="566.0" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1053.2" cy="566.0" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1047.6" cy="575.7" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1036.4" cy="575.7" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1030.8" cy="566.0" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1036.4" cy="556.3" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1047.6" cy="556.3" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <polygon points="1062.0,612.0 1052.0,629.3 1032.0,629.3 1022.0,612.0 1032.0,594.7 1052.0,594.7" fill="#c8ccd2" stroke="#6d727a" stroke-width="1.2" stroke-linejoin="round"/>
+    <circle cx="1042.0" cy="612.0" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1053.2" cy="612.0" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1047.6" cy="621.7" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1036.4" cy="621.7" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1030.8" cy="612.0" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1036.4" cy="602.3" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1047.6" cy="602.3" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <polygon points="1062.0,658.0 1052.0,675.3 1032.0,675.3 1022.0,658.0 1032.0,640.7 1052.0,640.7" fill="#c8ccd2" stroke="#6d727a" stroke-width="1.2" stroke-linejoin="round"/>
+    <circle cx="1042.0" cy="658.0" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1053.2" cy="658.0" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1047.6" cy="667.7" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1036.4" cy="667.7" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1030.8" cy="658.0" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1036.4" cy="648.3" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+    <circle cx="1047.6" cy="648.3" r="2.5" fill="#ffffff" stroke="#6d727a" stroke-width="0.98"/>
+  </svg>
+
+  <!-- Crisp HTML Typography Overlays -->
+  <div class="panel-letter" style="left: 12px; top: 10px;">a</div>
+  <div class="panel-letter" style="left: 12px; top: 342px;">b</div>
+  <div class="panel-letter" style="left: 12px; top: 748px;">c</div>
+
+  <!-- Panel a titles -->
+  <div class="title-text" style="left: 98px; top: 12px; width: 168px;">低保真<br/>魔态</div>
+  <div class="title-text" style="left: 590px; top: 14px; width: 160px;">蒸馏过程</div>
+  <div class="title-text" style="left: 1170px; top: 12px; width: 168px;">高保真<br/>魔态</div>
+
+  <!-- Panel a kets -->
+  <div class="ket-label" style="left: 162px; top: 286px;" data-edit="formula">|<i>ψ</i><sub>L</sub>⟩</div>
+  <div class="ket-label" style="left: 1234px; top: 286px;" data-edit="formula">|<i>ψ</i><sub>L</sub>⟩</div>
+  <div class="ket-label" style="left: 392px; top: 68px;" data-edit="formula">|<i>ψ</i><sub>L</sub>⟩</div>
+  <div class="ket-label" style="left: 392px; top: 148px;" data-edit="formula">|<i>ψ</i><sub>L</sub>⟩</div>
+  <div class="ket-label" style="left: 392px; top: 258px;" data-edit="formula">|<i>ψ</i><sub>L</sub>⟩</div>
+  <div class="ket-label" style="left: 1060px; top: 68px;" data-edit="formula">|<i>ψ</i><sub>L</sub>⟩</div>
+
+  <!-- Panel b step labels -->
+  <div class="sub-label" style="left: 72px; top: 382px; width: 118px; text-align: left;">(i) 数据编码</div>
+  <div style="position: absolute; left: 254px; top: 384px; font-size: 16px; color: var(--ink-primary, #141820); white-space: nowrap;">物理量子比特</div>
+  <div class="sub-label" style="left: 416px; top: 374px; width: 196px;">(ii) 魔态编码<br/>至数据码</div>
+  <div class="sub-label" style="left: 662px; top: 374px; width: 196px;">(iii) 蒸馏码<br/>反编码</div>
+  <div class="sub-label" style="left: 980px; top: 374px; width: 210px;">(iv) 成功投影<br/>后选择</div>
+
+  <!-- Panel b(i) code annotations -->
+  <div class="code-label" style="left: 160px; top: 538px;" data-edit="formula"><i>d</i> = 3</div>
+  <div class="ket-label" style="left: 266px; top: 500px;" data-edit="formula">|<i>ψ</i><sub>L</sub>⟩</div>
+  <div style="position: absolute; left: 96px; top: 562px; font-size: 17px; color: var(--ink-primary, #141820);">或</div>
+  <div class="code-label" style="left: 172px; top: 672px;" data-edit="formula"><i>d</i> = 5</div>
+
+  <!-- Panel b(ii) kets -->
+  <div class="ket-label" style="left: 364px; top: 465px;" data-edit="formula">|<i>ψ</i>⟩</div>
+  <div class="ket-label" style="left: 364px; top: 511px;" data-edit="formula">|<i>ψ</i>⟩</div>
+  <div class="ket-label" style="left: 364px; top: 557px;" data-edit="formula">|<i>ψ</i>⟩</div>
+  <div class="ket-label" style="left: 364px; top: 603px;" data-edit="formula">|<i>ψ</i>⟩</div>
+  <div class="ket-label" style="left: 364px; top: 649px;" data-edit="formula">|<i>ψ</i>⟩</div>
+
+  <div class="ket-label" style="left: 496px; top: 465px;" data-edit="formula">|<i>ψ</i><sub>L</sub>⟩</div>
+  <div class="ket-label" style="left: 496px; top: 511px;" data-edit="formula">|<i>ψ</i><sub>L</sub>⟩</div>
+  <div class="ket-label" style="left: 496px; top: 557px;" data-edit="formula">|<i>ψ</i><sub>L</sub>⟩</div>
+  <div class="ket-label" style="left: 496px; top: 603px;" data-edit="formula">|<i>ψ</i><sub>L</sub>⟩</div>
+  <div class="ket-label" style="left: 496px; top: 649px;" data-edit="formula">|<i>ψ</i><sub>L</sub>⟩</div>
+
+  <!-- Panel b(iv) 0_L outcomes -->
+  <div class="code-label" style="left: 1084px; top: 512px;" data-edit="formula">0<sub>L</sub></div>
+  <div class="code-label" style="left: 1084px; top: 558px;" data-edit="formula">0<sub>L</sub></div>
+  <div class="code-label" style="left: 1084px; top: 604px;" data-edit="formula">0<sub>L</sub></div>
+  <div class="code-label" style="left: 1084px; top: 650px;" data-edit="formula">0<sub>L</sub></div>
+
+  <!-- Panel c labels -->
+  <div class="lq-label" style="left: 40px; top: 786px;">LQ1</div>
+  <div class="lq-label" style="left: 40px; top: 817px;">LQ2</div>
+  <div class="lq-label" style="left: 40px; top: 849px;">LQ3</div>
+  <div class="lq-label" style="left: 40px; top: 881px;">LQ4</div>
+  <div class="lq-label" style="left: 40px; top: 913px;">LQ5</div>
+
+  <div class="ket-label" style="left: 4px; top: 798px; font-size: 14.5px;" data-edit="formula">|<i>ψ</i><sub>L</sub>⟩</div>
+  <div class="ket-label" style="left: 4px; top: 830px; font-size: 14.5px;" data-edit="formula">|<i>ψ</i><sub>L</sub>⟩</div>
+  <div class="ket-label" style="left: 4px; top: 862px; font-size: 14.5px;" data-edit="formula">|<i>ψ</i><sub>L</sub>⟩</div>
+  <div class="ket-label" style="left: 4px; top: 894px; font-size: 14.5px;" data-edit="formula">|<i>ψ</i><sub>L</sub>⟩</div>
+  <div class="ket-label" style="left: 4px; top: 926px; font-size: 14.5px;" data-edit="formula">|<i>ψ</i><sub>L</sub>⟩</div>
+
+  <div class="axis-num" style="left: 106px; top: 950px;">0</div>
+  <div class="axis-num" style="left: 678px; top: 950px;">16</div>
+  <div class="sub-label" style="left: 312px; top: 949px; width: 176px;">原子排布</div>
+  <div class="sub-label" style="left: 1004px; top: 949px; width: 182px;">横向门操作</div>
+</div>
+</body>
+</html>

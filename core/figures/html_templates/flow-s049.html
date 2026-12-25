@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>双模块协同耦合计算网络与交互热图总览</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #141414;
+    --ink-secondary: #222222;
+    --edge-muted: #8E9092;
+    --c1: #EAE00C;
+    --c1-tint: #FFF200;
+    --c2: #3E2249;
+    --c2-tint: #E9E2EC;
+    --c3: #70B95A;
+    --c3-tint: #94CE52;
+    --c4: #309881;
+    --c4-tint: #52C2A6;
+    --c5: #B8B0BB;
+    --c5-tint: #D7A6DC;
+    --c6: #E0E2E3;
+    --c6-tint: #BAE0F5;
+    --node-pink: #EA85C2;
+    --node-purple: #B97BF2;
+    --node-orange: #F28B5B;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--canvas-bg, #FFFFFF);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "SimHei", sans-serif;
+    color: var(--ink-primary, #141414);
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  .fig {
+    position: relative;
+    width: 1160px;
+    height: 1150px;
+    background: var(--canvas-bg, #FFFFFF);
+    overflow: hidden;
+  }
+
+  .title-main {
+    position: absolute;
+    left: 0;
+    top: 10px;
+    width: 1160px;
+    text-align: center;
+    font-size: 46px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    line-height: 1.25;
+    color: var(--ink-primary, #141414);
+  }
+
+  .title-sub {
+    position: absolute;
+    left: 0;
+    top: 72px;
+    width: 1160px;
+    text-align: center;
+    font-size: 28px;
+    font-weight: 500;
+    letter-spacing: 1.5px;
+    line-height: 1.3;
+    color: var(--ink-secondary, #222222);
+  }
+
+  .title-bottom {
+    position: absolute;
+    left: 0;
+    top: 1074px;
+    width: 1160px;
+    text-align: center;
+    font-size: 43px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    line-height: 1.25;
+    color: var(--ink-primary, #141414);
+  }
+
+  .tune-box {
+    position: absolute;
+    left: 428px;
+    top: 348px;
+    width: 304px;
+    height: 98px;
+    background: var(--canvas-bg, #FFFFFF);
+    border: 3px solid var(--ink-primary, #141414);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    font-size: 31px;
+    font-weight: 800;
+    line-height: 1.25;
+    letter-spacing: 1px;
+    color: var(--ink-primary, #141414);
+    z-index: 3;
+  }
+
+  .mode-label {
+    position: absolute;
+    top: 326px;
+    width: 240px;
+    text-align: center;
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    line-height: 1.3;
+    color: var(--ink-primary, #141414);
+  }
+
+  .mode-label.left { left: 56px; }
+  .mode-label.right { left: 864px; }
+
+  .input-label {
+    position: absolute;
+    font-size: 26px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--ink-primary, #141414);
+    white-space: nowrap;
+  }
+
+  .output-label {
+    position: absolute;
+    width: 120px;
+    text-align: center;
+    font-size: 26px;
+    font-weight: 600;
+    line-height: 1.22;
+    color: var(--ink-primary, #141414);
+  }
+
+  .axis-label-x {
+    position: absolute;
+    top: 1028px;
+    width: 210px;
+    text-align: center;
+    font-size: 25px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--ink-primary, #141414);
+  }
+
+  .axis-label-y {
+    position: absolute;
+    width: 104px;
+    text-align: center;
+    font-size: 25px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--ink-primary, #141414);
+    transform: rotate(-90deg);
+    transform-origin: center center;
+  }
+
+  .cbar-label {
+    position: absolute;
+    width: 96px;
+    text-align: center;
+    font-size: 25px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--ink-primary, #141414);
+    transform: rotate(-90deg);
+    transform-origin: center center;
+  }
+
+  .dots {
+    position: absolute;
+    top: 210px;
+    width: 90px;
+    height: 60px;
+    line-height: 60px;
+    text-align: center;
+    font-size: 40px;
+    font-weight: 900;
+    letter-spacing: 5px;
+    color: var(--ink-primary, #141414);
+  }
+
+  svg.main-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1160px;
+    height: 1150px;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- 顶部标题 -->
+  <div class="title-main" data-edit="badge">双模块协同耦合计算网络</div>
+  <div class="title-sub" data-edit="badge">结构化设计或随机拓扑</div>
+
+  <!-- 两侧省略号 -->
+  <div class="dots" style="left: 44px;">···</div>
+  <div class="dots" style="left: 1026px;">···</div>
+
+  <!-- 工况标签 -->
+  <div class="mode-label left" data-edit="badge">工况模式 1</div>
+  <div class="mode-label right" data-edit="badge">工况模式 2</div>
+
+  <!-- 中央调控框 -->
+  <div class="tune-box" data-edit="card">
+    <span>调节节点</span>
+    <span>权重参数</span>
+  </div>
+
+  <!-- 左栏标签 -->
+  <div class="input-label" style="left: 24px; top: 534px;" data-edit="badge">输入 1</div>
+  <div class="input-label" style="left: 24px; top: 696px;" data-edit="badge">输入 2</div>
+  <div class="output-label" style="left: 424px; top: 594px;" data-edit="badge">输出<br>耦合对</div>
+
+  <!-- 右栏标签 -->
+  <div class="input-label" style="left: 604px; top: 534px;" data-edit="badge">输入 1</div>
+  <div class="input-label" style="left: 604px; top: 696px;" data-edit="badge">输入 2</div>
+  <div class="output-label" style="left: 1010px; top: 528px;" data-edit="badge">输出<br>耦合对</div>
+
+  <!-- 左热图坐标轴标签 -->
+  <div class="axis-label-y" style="left: 104px; top: 899px;" data-edit="badge">输入 2</div>
+  <div class="axis-label-x" style="left: 178px;" data-edit="badge">输入 1</div>
+  <div class="cbar-label" style="left: 416px; top: 899px;" data-edit="badge">输出</div>
+
+  <!-- 右热图坐标轴标签 -->
+  <div class="axis-label-y" style="left: 690px; top: 899px;" data-edit="badge">输入 2</div>
+  <div class="axis-label-x" style="left: 764px;" data-edit="badge">输入 1</div>
+  <div class="cbar-label" style="left: 1002px; top: 899px;" data-edit="badge">输出</div>
+
+  <!-- 底部大标题 -->
+  <div class="title-bottom" data-edit="badge">多输入与工况自适应计算</div>
+
+  <!-- 主矢量图层 -->
+  <svg class="main-layer" id="scene" viewBox="0 0 1160 1150" data-edit="illustration">
+    <defs>
+      <!-- 箭头标记 -->
+      <marker id="arr-blk" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.0" markerHeight="5.0" orient="auto-start-reverse">
+        <path d="M 0.8 1.6 L 9.2 5 L 0.8 8.4 z" fill="#141414"/>
+      </marker>
+      <marker id="arr-blk-sm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.3" markerHeight="4.3" orient="auto-start-reverse">
+        <path d="M 1 1.8 L 9 5 L 1 8.2 z" fill="#141414"/>
+      </marker>
+      <marker id="arr-gry" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.0" markerHeight="5.0" orient="auto-start-reverse">
+        <path d="M 0.8 1.6 L 9.2 5 L 0.8 8.4 z" fill="#8C8D90"/>
+      </marker>
+      <marker id="arr-gry-bold" viewBox="0 0 10 10" refX="7.8" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto">
+        <path d="M 0.6 1.2 L 9.4 5 L 0.6 8.8 z" fill="#8C8D90"/>
+      </marker>
+      <marker id="arr-blk-bold" viewBox="0 0 10 10" refX="7.6" refY="5" markerWidth="4.0" markerHeight="4.0" orient="auto">
+        <path d="M 0.8 1.2 L 9.2 5 L 0.8 8.8 z" fill="#222222"/>
+      </marker>
+
+      <!-- Viridis 色条线性渐变 -->
+      <linearGradient id="viridis-bar" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0%" style="stop-color: var(--c2, #3E2249);"/>
+        <stop offset="22%" stop-color="#3E4989"/>
+        <stop offset="48%" style="stop-color: var(--c4, #309881);"/>
+        <stop offset="76%" style="stop-color: var(--c3, #70B95A);"/>
+        <stop offset="100%" style="stop-color: var(--c1, #EAE00C);"/>
+      </linearGradient>
+    </defs>
+
+    <!-- 顶部 5 个网络容器 (由内联脚本精确生成几何与连边) -->
+    <g id="top-networks"></g>
+
+    <!-- 中央调控过渡箭头 -->
+    <line x1="580" y1="322" x2="580" y2="348" stroke="#8C8D90" stroke-width="6.5"/>
+    <line x1="528" y1="448" x2="420" y2="488" stroke="#8C8D90" stroke-width="7" marker-end="url(#arr-gry-bold)"/>
+    <line x1="632" y1="448" x2="740" y2="488" stroke="#8C8D90" stroke-width="7" marker-end="url(#arr-gry-bold)"/>
+
+    <!-- 工况模式 1 几何徽章 (横向双层六边晶格模块，柔和紫藕色系，无生物形态) -->
+    <g id="mode1-emblem" transform="translate(176, 422)" data-edit="card">
+      <polygon points="-98,0 -66,-24 66,-24 98,0 66,24 -66,24"
+               fill="#DFB6E3" stroke="#9A65A1" stroke-width="3" stroke-linejoin="round"/>
+      <polygon points="-76,0 -52,-15 52,-15 76,0 52,15 -52,15"
+               fill="#CFA0D4" stroke="#9A65A1" stroke-width="2" stroke-linejoin="round" opacity="0.6"/>
+      <rect x="-34" y="-12" width="68" height="24" rx="12"
+            fill="#B579BD" stroke="#86518F" stroke-width="2.4"/>
+      <circle cx="-14" cy="0" r="4.5" fill="#F4E2F6"/>
+      <circle cx="0" cy="0" r="4.5" fill="#F4E2F6"/>
+      <circle cx="14" cy="0" r="4.5" fill="#F4E2F6"/>
+    </g>
+
+    <!-- 工况模式 2 几何徽章 (正八角双环协同模块，柔和浅青蓝色系，无生物形态) -->
+    <g id="mode2-emblem" transform="translate(984, 426)" data-edit="card">
+      <polygon points="0,-52 16,-38 38,-38 38,-16 52,0 38,16 38,38 16,38 0,52 -16,38 -38,38 -38,16 -52,0 -38,-16 -38,-38 -16,-38"
+               fill="#C3E5F7" stroke="#5EA2C9" stroke-width="3" stroke-linejoin="round"/>
+      <circle cx="0" cy="0" r="30" fill="#9ED0EC" stroke="#5EA2C9" stroke-width="2.2" opacity="0.85"/>
+      <polygon points="0,-19 16.5,-9.5 16.5,9.5 0,19 -16.5,9.5 -16.5,-9.5"
+               fill="#7AB8DC" stroke="#4B8CB2" stroke-width="2.4" stroke-linejoin="round"/>
+      <circle cx="0" cy="0" r="6" fill="#E3F4FC"/>
+    </g>
+
+    <!-- 中缝虚线 -->
+    <line x1="580" y1="490" x2="580" y2="1060" stroke="#141414" stroke-width="3.6" stroke-dasharray="14,11"/>
+
+    <!-- 左栏主网络容器 -->
+    <g id="left-network"></g>
+
+    <!-- 右栏主网络容器 -->
+    <g id="right-network"></g>
+
+    <!-- 输入指向箭头 -->
+    <line x1="112" y1="556" x2="152" y2="578" stroke="#1E1E1E" stroke-width="3.6" marker-end="url(#arr-blk-bold)"/>
+    <line x1="112" y1="710" x2="152" y2="689" stroke="#1E1E1E" stroke-width="3.6" marker-end="url(#arr-blk-bold)"/>
+    <line x1="692" y1="556" x2="732" y2="578" stroke="#1E1E1E" stroke-width="3.6" marker-end="url(#arr-blk-bold)"/>
+    <line x1="692" y1="710" x2="732" y2="689" stroke="#1E1E1E" stroke-width="3.6" marker-end="url(#arr-blk-bold)"/>
+
+    <!-- 左栏：弯曲指向箭头 + 输出耦合星爆徽章 (紫 + 粉) -->
+    <path d="M 326 732 Q 358 764 402 754" fill="none" stroke="#232323" stroke-width="9" marker-end="url(#arr-blk-bold)"/>
+    <g id="burst-left" transform="translate(486, 728)" data-edit="badge">
+      <polygon points="0,-62 16,-34 52,-48 40,-16 74,-8 44,10 64,40 28,32 22,64 0,38 -28,60 -30,28 -64,34 -42,8 -70,-16 -36,-20 -46,-52 -14,-34"
+               fill="var(--c1-tint, #FFF200)" stroke="#141414" stroke-width="3.2" stroke-linejoin="miter"/>
+      <circle cx="-13" cy="2" r="19" fill="var(--node-purple, #B97BF2)" stroke="#141414" stroke-width="2.4"/>
+      <circle cx="13" cy="2" r="19" fill="var(--node-pink, #EA85C2)" stroke="#141414" stroke-width="2.4"/>
+      <path d="M 0 -11.5 A 19 19 0 0 1 0 15.5 A 19 19 0 0 1 0 -11.5 Z" fill="#C46AC2" opacity="0.68" stroke="#141414" stroke-width="1.6"/>
+    </g>
+
+    <!-- 右栏：弯曲指向箭头 + 输出耦合星爆徽章 (粉 + 绿) -->
+    <path d="M 964 622 Q 990 598 1018 606" fill="none" stroke="#232323" stroke-width="9" marker-end="url(#arr-blk-bold)"/>
+    <g id="burst-right" transform="translate(1068, 662)" data-edit="badge">
+      <polygon points="0,-62 16,-34 52,-48 40,-16 74,-8 44,10 64,40 28,32 22,64 0,38 -28,60 -30,28 -64,34 -42,8 -70,-16 -36,-20 -46,-52 -14,-34"
+               fill="var(--c1-tint, #FFF200)" stroke="#141414" stroke-width="3.2" stroke-linejoin="miter"/>
+      <circle cx="-13" cy="2" r="19" fill="var(--node-pink, #EA85C2)" stroke="#141414" stroke-width="2.4"/>
+      <circle cx="13" cy="2" r="19" fill="var(--c3-tint, #94CE52)" stroke="#141414" stroke-width="2.4"/>
+      <path d="M 0 -11.5 A 19 19 0 0 1 0 15.5 A 19 19 0 0 1 0 -11.5 Z" fill="#B5A670" opacity="0.62" stroke="#141414" stroke-width="1.6"/>
+    </g>
+
+    <!-- 左热图与色条 -->
+    <g id="hm-left" transform="translate(178, 810)" data-edit="card">
+      <g id="hm-left-cells"></g>
+      <rect x="0" y="0" width="210" height="210" fill="none" stroke="#2E2E2E" stroke-width="5"/>
+    </g>
+    <g transform="translate(412, 810)">
+      <rect x="0" y="0" width="28" height="210" fill="url(#viridis-bar)" stroke="#2E2E2E" stroke-width="4"/>
+    </g>
+
+    <!-- 右热图与色条 -->
+    <g id="hm-right" transform="translate(764, 810)" data-edit="card">
+      <g id="hm-right-cells"></g>
+      <rect x="0" y="0" width="210" height="210" fill="none" stroke="#2E2E2E" stroke-width="5"/>
+    </g>
+    <g transform="translate(998, 810)">
+      <rect x="0" y="0" width="28" height="210" fill="url(#viridis-bar)" stroke="#2E2E2E" stroke-width="4"/>
+    </g>
+  </svg>
+</div>
+
+<script>
+(function () {
+  var styles = getComputedStyle(document.documentElement);
+  function cssVar(name, fallback) {
+    var v = (styles.getPropertyValue(name) || "").trim();
+    return v || fallback;
+  }
+
+  function hexToRgb(hex) {
+    hex = hex.replace("#", "").trim();
+    if (hex.length === 3) {
+      hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+    }
+    var n = parseInt(hex, 16);
+    if (isNaN(n)) return [62, 34, 73];
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  function rgbToHex(r, g, b) {
+    function h(x) {
+      var s = Math.max(0, Math.min(255, Math.round(x))).toString(16);
+      return s.length === 1 ? "0" + s : s;
+    }
+    return "#" + h(r) + h(g) + h(b);
+  }
+
+  var nodeColors = [
+    cssVar("--c1", "#EAE00C"),          // 0: 顶 (黄)
+    cssVar("--c3-tint", "#94CE52"),     // 1: 右上 (亮绿)
+    cssVar("--node-pink", "#EA85C2"),   // 2: 右下 (粉)
+    cssVar("--node-purple", "#B97BF2"), // 3: 底偏左 (紫)
+    cssVar("--node-orange", "#F28B5B"), // 4: 左下 (橙)
+    cssVar("--c4-tint", "#52C2A6")      // 5: 左上 (青绿)
+  ];
+
+  var basePts = [
+    [ 0.04, -1.00], // 0: 顶 (黄)
+    [ 0.80, -0.36], // 1: 右上 (绿)
+    [ 0.72,  0.50], // 2: 右下 (粉)
+    [-0.12,  0.96], // 3: 底 (紫)
+    [-0.84,  0.46], // 4: 左下 (橙)
+    [-0.84, -0.36]  // 5: 左上 (青绿)
+  ];
+
+  // 自环生成器：从节点边缘出发绕外侧大圆弧 (~260°) 指回节点边缘
+  function selfLoopSvg(x, y, r, angleDeg, color, width, markerId) {
+    var rad = angleDeg * Math.PI / 180;
+    var loopR = Math.max(12, r * 0.45 + 11.5);
+    var dist = r + loopR * 0.72;
+    var cx = x + Math.cos(rad) * dist;
+    var cy = y + Math.sin(rad) * dist;
+    // 朝向节点中心的角度是 rad + PI
+    var gap = 0.62; // 靠近节点端的开口半角
+    var a1 = rad + Math.PI + gap; // 顺时针出发绕外侧
+    var a2 = rad + Math.PI - gap; // 回到节点另一侧
+    var x1 = cx + Math.cos(a1) * loopR;
+    var y1 = cy + Math.sin(a1) * loopR;
+    var x2 = cx + Math.cos(a2) * loopR;
+    var y2 = cy + Math.sin(a2) * loopR;
+    var d = "M " + x1.toFixed(1) + " " + y1.toFixed(1) +
+            " A " + loopR.toFixed(1) + " " + loopR.toFixed(1) + " 0 1 1 " +
+            x2.toFixed(1) + " " + y2.toFixed(1);
+    return '<path d="' + d + '" fill="none" stroke="' + color +
+           '" stroke-width="' + width + '" marker-end="url(#' + markerId + ')"/>';
+  }
+
+  function edgeSvg(pts, radii, i, j, color, width, markerId, pad) {
+    var x1 = pts[i][0], y1 = pts[i][1];
+    var x2 = pts[j][0], y2 = pts[j][1];
+    var dx = x2 - x1, dy = y2 - y1;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 1) return "";
+    var ux = dx / len, uy = dy / len;
+    var p = pad || 5;
+    var sx = x1 + ux * (radii[i] + p);
+    var sy = y1 + uy * (radii[i] + p);
+    var ex = x2 - ux * (radii[j] + p);
+    var ey = y2 - uy * (radii[j] + p);
+    return '<line x1="' + sx.toFixed(1) + '" y1="' + sy.toFixed(1) +
+           '" x2="' + ex.toFixed(1) + '" y2="' + ey.toFixed(1) +
+           '" stroke="' + color + '" stroke-width="' + width +
+           '" marker-start="url(#' + markerId + ')" marker-end="url(#' + markerId + ')"/>';
+  }
+
+  function networkSvg(cx, cy, scale, radii, fills, edges, loops, strokeW) {
+    var out = [];
+    var pts = basePts.map(function (p) {
+      return [cx + p[0] * scale, cy + p[1] * scale];
+    });
+    loops.forEach(function (lp) {
+      out.push(selfLoopSvg(pts[lp.i][0], pts[lp.i][1], radii[lp.i], lp.ang, lp.col, lp.w, lp.m));
+    });
+    edges.forEach(function (e) {
+      out.push(edgeSvg(pts, radii, e.i, e.j, e.col, e.w, e.m, e.pad));
+    });
+    pts.forEach(function (p, idx) {
+      out.push('<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) +
+               '" r="' + radii[idx].toFixed(1) + '" fill="' + fills[idx] +
+               '" stroke="#141414" stroke-width="' + (strokeW || 2.6) + '"/>');
+    });
+    return out.join("");
+  }
+
+  // 1. 顶部 5 个网络 (整体下移至 cy=230，顶部留出舒适呼吸空间)
+  var grayFills = ["#8C8D90", "#8C8D90", "#8C8D90", "#8C8D90", "#8C8D90", "#8C8D90"];
+  var whiteFills = ["#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF"];
+
+  var topParts = [];
+  // 中央彩色主网络
+  topParts.push(networkSvg(582, 224, 72, [11.5, 11.5, 11.5, 11.5, 11.5, 11.5], nodeColors, [
+    { i: 0, j: 4, col: "#141414", w: 3.0, m: "arr-blk", pad: 5 },
+    { i: 5, j: 1, col: "#141414", w: 3.6, m: "arr-blk", pad: 5 },
+    { i: 5, j: 2, col: "#141414", w: 5.2, m: "arr-blk", pad: 5 },
+    { i: 0, j: 2, col: "#141414", w: 2.7, m: "arr-blk", pad: 5 },
+    { i: 1, j: 2, col: "#141414", w: 2.7, m: "arr-blk", pad: 5 },
+    { i: 2, j: 3, col: "#141414", w: 4.3, m: "arr-blk", pad: 5 }
+  ], [
+    { i: 0, ang: -90, col: "#141414", w: 2.9, m: "arr-blk" },
+    { i: 2, ang: 35,  col: "#141414", w: 3.5, m: "arr-blk" }
+  ], 2.4));
+
+  // 左 2 (灰节点)
+  topParts.push(networkSvg(368, 228, 58, [8.5, 8.5, 8.5, 8.5, 8.5, 8.5], grayFills, [
+    { i: 0, j: 5, col: "#141414", w: 2.3, m: "arr-blk-sm", pad: 4 },
+    { i: 0, j: 1, col: "#141414", w: 2.5, m: "arr-blk-sm", pad: 4 },
+    { i: 5, j: 4, col: "#141414", w: 2.5, m: "arr-blk-sm", pad: 4 },
+    { i: 4, j: 1, col: "#141414", w: 4.3, m: "arr-blk-sm", pad: 4 },
+    { i: 1, j: 2, col: "#141414", w: 2.6, m: "arr-blk-sm", pad: 4 },
+    { i: 2, j: 3, col: "#141414", w: 3.4, m: "arr-blk-sm", pad: 4 },
+    { i: 3, j: 4, col: "#141414", w: 2.1, m: "arr-blk-sm", pad: 4 }
+  ], [
+    { i: 0, ang: -90, col: "#141414", w: 2.6, m: "arr-blk-sm" },
+    { i: 1, ang: -10, col: "#141414", w: 2.2, m: "arr-blk-sm" }
+  ], 2.1));
+
+  // 左 1 (小，白节点)
+  topParts.push(networkSvg(204, 234, 42, [6.2, 6.2, 6.2, 6.2, 6.2, 6.2], whiteFills, [
+    { i: 0, j: 3, col: "#141414", w: 1.8, m: "arr-blk-sm", pad: 3 },
+    { i: 5, j: 2, col: "#141414", w: 1.8, m: "arr-blk-sm", pad: 3 },
+    { i: 5, j: 3, col: "#141414", w: 1.8, m: "arr-blk-sm", pad: 3 },
+    { i: 4, j: 1, col: "#141414", w: 2.4, m: "arr-blk-sm", pad: 3 },
+    { i: 1, j: 2, col: "#141414", w: 1.8, m: "arr-blk-sm", pad: 3 },
+    { i: 2, j: 3, col: "#141414", w: 1.9, m: "arr-blk-sm", pad: 3 }
+  ], [
+    { i: 0, ang: -90, col: "#141414", w: 1.9, m: "arr-blk-sm" },
+    { i: 2, ang: 40,  col: "#141414", w: 2.0, m: "arr-blk-sm" }
+  ], 1.7));
+
+  // 右 1 (灰节点)
+  topParts.push(networkSvg(796, 228, 58, [8.5, 8.5, 8.5, 8.5, 8.5, 8.5], grayFills, [
+    { i: 0, j: 5, col: "#141414", w: 2.5, m: "arr-blk-sm", pad: 4 },
+    { i: 0, j: 2, col: "#141414", w: 2.5, m: "arr-blk-sm", pad: 4 },
+    { i: 5, j: 3, col: "#141414", w: 3.3, m: "arr-blk-sm", pad: 4 },
+    { i: 4, j: 1, col: "#141414", w: 4.3, m: "arr-blk-sm", pad: 4 },
+    { i: 4, j: 2, col: "#141414", w: 2.3, m: "arr-blk-sm", pad: 4 },
+    { i: 1, j: 3, col: "#141414", w: 2.2, m: "arr-blk-sm", pad: 4 }
+  ], [
+    { i: 1, ang: -10, col: "#141414", w: 3.0, m: "arr-blk-sm" },
+    { i: 2, ang: 40,  col: "#141414", w: 2.4, m: "arr-blk-sm" }
+  ], 2.1));
+
+  // 右 2 (小，白节点)
+  topParts.push(networkSvg(958, 234, 42, [6.2, 6.2, 6.2, 6.2, 6.2, 6.2], whiteFills, [
+    { i: 0, j: 5, col: "#141414", w: 1.8, m: "arr-blk-sm", pad: 3 },
+    { i: 0, j: 2, col: "#141414", w: 1.8, m: "arr-blk-sm", pad: 3 },
+    { i: 5, j: 1, col: "#141414", w: 1.8, m: "arr-blk-sm", pad: 3 },
+    { i: 5, j: 4, col: "#141414", w: 1.9, m: "arr-blk-sm", pad: 3 },
+    { i: 5, j: 2, col: "#141414", w: 2.1, m: "arr-blk-sm", pad: 3 },
+    { i: 4, j: 2, col: "#141414", w: 1.8, m: "arr-blk-sm", pad: 3 },
+    { i: 1, j: 3, col: "#141414", w: 1.8, m: "arr-blk-sm", pad: 3 },
+    { i: 2, j: 3, col: "#141414", w: 1.9, m: "arr-blk-sm", pad: 3 }
+  ], [
+    { i: 1, ang: -20, col: "#141414", w: 1.9, m: "arr-blk-sm" }
+  ], 1.7));
+
+  document.getElementById("top-networks").innerHTML = topParts.join("");
+
+  // 2. 左栏网络 (工况模式 1: 绿、紫大，紫-粉激活为黑粗边)
+  document.getElementById("left-network").innerHTML = networkSvg(266, 636, 98, [8, 30, 14, 28, 17, 15], nodeColors, [
+    { i: 0, j: 4, col: "#9A9B9E", w: 3.1, m: "arr-gry", pad: 5 },
+    { i: 5, j: 1, col: "#9A9B9E", w: 4.5, m: "arr-gry", pad: 5 },
+    { i: 5, j: 2, col: "#9A9B9E", w: 5.8, m: "arr-gry", pad: 5 },
+    { i: 0, j: 2, col: "#9A9B9E", w: 3.1, m: "arr-gry", pad: 5 },
+    { i: 1, j: 2, col: "#9A9B9E", w: 3.4, m: "arr-gry", pad: 5 },
+    { i: 2, j: 3, col: "#141414", w: 5.2, m: "arr-blk", pad: 5 }
+  ], [
+    { i: 0, ang: -90, col: "#9A9B9E", w: 3.2, m: "arr-gry" },
+    { i: 2, ang: 40,  col: "#9A9B9E", w: 3.8, m: "arr-gry" }
+  ], 2.8);
+
+  // 3. 右栏网络 (工况模式 2: 黄、粉大，绿-粉激活为黑粗边)
+  document.getElementById("right-network").innerHTML = networkSvg(846, 636, 98, [26, 10, 21, 7.5, 16, 14.5], nodeColors, [
+    { i: 0, j: 4, col: "#9A9B9E", w: 3.1, m: "arr-gry", pad: 5 },
+    { i: 5, j: 1, col: "#9A9B9E", w: 4.3, m: "arr-gry", pad: 5 },
+    { i: 5, j: 2, col: "#9A9B9E", w: 5.8, m: "arr-gry", pad: 5 },
+    { i: 0, j: 2, col: "#9A9B9E", w: 3.0, m: "arr-gry", pad: 5 },
+    { i: 1, j: 2, col: "#141414", w: 4.8, m: "arr-blk", pad: 5 },
+    { i: 2, j: 3, col: "#9A9B9E", w: 4.6, m: "arr-gry", pad: 5 }
+  ], [
+    { i: 0, ang: -90, col: "#9A9B9E", w: 3.2, m: "arr-gry" },
+    { i: 2, ang: 40,  col: "#9A9B9E", w: 3.8, m: "arr-gry" }
+  ], 2.8);
+
+  // 4. Viridis 热图绘制
+  var stops = [
+    { t: 0.00, c: hexToRgb(cssVar("--c2", "#3E2249")) },
+    { t: 0.25, c: [58, 82, 139] },
+    { t: 0.50, c: hexToRgb(cssVar("--c4", "#309881")) },
+    { t: 0.78, c: hexToRgb(cssVar("--c3", "#70B95A")) },
+    { t: 1.00, c: hexToRgb(cssVar("--c1", "#EAE00C")) }
+  ];
+
+  function viridis(v) {
+    v = Math.max(0, Math.min(1, v));
+    for (var i = 0; i < stops.length - 1; i++) {
+      if (v >= stops[i].t && v <= stops[i + 1].t) {
+        var f = (v - stops[i].t) / (stops[i + 1].t - stops[i].t);
+        return rgbToHex(
+          stops[i].c[0] + (stops[i + 1].c[0] - stops[i].c[0]) * f,
+          stops[i].c[1] + (stops[i + 1].c[1] - stops[i].c[1]) * f,
+          stops[i].c[2] + (stops[i + 1].c[2] - stops[i].c[2]) * f
+        );
+      }
+    }
+    return rgbToHex(stops[stops.length - 1].c[0], stops[stops.length - 1].c[1], stops[stops.length - 1].c[2]);
+  }
+
+  function sigmoid(z) {
+    return 1 / (1 + Math.exp(-z));
+  }
+
+  function drawHeatmap(targetId, fn) {
+    var N = 32;
+    var size = 210 / N;
+    var rects = [];
+    for (var iy = 0; iy < N; iy++) {
+      var y = 1 - (iy + 0.5) / N;
+      for (var ix = 0; ix < N; ix++) {
+        var x = (ix + 0.5) / N;
+        var val = fn(x, y);
+        rects.push('<rect x="' + (ix * size).toFixed(2) + '" y="' + (iy * size).toFixed(2) +
+                   '" width="' + (size + 0.35).toFixed(2) + '" height="' + (size + 0.35).toFixed(2) +
+                   '" fill="' + viridis(val) + '"/>');
+      }
+    }
+    document.getElementById(targetId).innerHTML = rects.join("");
+  }
+
+  // 左热图：XOR 逻辑门响应 (锐利亮绿块 + 柔化十字过渡)
+  drawHeatmap("hm-left-cells", function (x, y) {
+    var topLeft = sigmoid((y - 0.54) * 30) * sigmoid((0.46 - x) * 30);
+    var botRight = sigmoid((0.46 - y) * 30) * sigmoid((x - 0.54) * 30);
+    var core = Math.max(topLeft, botRight);
+    var cornerBoost = 0.08 * Math.exp(-((x - 0.16) * (x - 0.16) + (y - 0.84) * (y - 0.84)) / 0.16)
+                    + 0.08 * Math.exp(-((x - 0.84) * (x - 0.84) + (y - 0.16) * (y - 0.16)) / 0.16);
+    var v = core * (0.72 + cornerBoost);
+    return Math.min(0.80, Math.max(0.0, v));
+  });
+
+  // 右热图：局域单峰高斯热点 (偏右上中，中心明亮黄绿、外圈锐利衰减至深紫)
+  drawHeatmap("hm-right-cells", function (x, y) {
+    var dx = (x - 0.62) / 0.085;
+    var dy = (y - 0.65) / 0.078;
+    return Math.exp(-0.5 * (dx * dx + dy * dy)) * 0.99;
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>拓扑离散晶格算符演化、耦合拓扑回路与参数相图综合机理图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #141619;
+    --ink-muted: #4b504e;
+    --c1: #5172E7;
+    --c1-tint: #eef2fd;
+    --c2: #1A7717;
+    --c2-tint: #e8f4e7;
+    --c3: #E0754B;
+    --c3-tint: #fceee8;
+    --c4: #704ABA;
+    --c4-tint: #f0ebf8;
+    --c5: #DCDDD8;
+    --c5-tint: #edeeeb;
+    --c6: #7FA983;
+    --c6-tint: #e9f2ea;
+    --flux-gold: #F1B31C;
+    --charge-red: #EA4C46;
+    --charge-stroke: #8A2422;
+    --matter-gray: #D5D6D2;
+    --grid-light: #C6C8C4;
+    --wave-line: #8E908D;
+    --panel-box: #DCDCD1;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", Arial, sans-serif;
+    color: var(--ink-primary, #141619);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1160px;
+    height: 1254px;
+    overflow: hidden;
+    background: var(--canvas-bg, #ffffff);
+  }
+
+  .panel-label {
+    position: absolute;
+    font-size: 36px;
+    font-weight: 800;
+    line-height: 1.25;
+    color: var(--ink-primary, #141619);
+    letter-spacing: -0.5px;
+    user-select: none;
+  }
+
+  .op-title {
+    position: absolute;
+    font-size: 25px;
+    font-weight: 500;
+    line-height: 1.15;
+    color: var(--ink-primary, #141619);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .op-title sub, .axis-label sub {
+    font-size: 0.72em;
+    vertical-align: -0.22em;
+    line-height: 0;
+  }
+
+  .op-title i, .axis-label i {
+    font-style: italic;
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 1.06em;
+  }
+
+  .legend-item {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    font-size: 24px;
+    font-weight: 500;
+    color: var(--ink-primary, #141619);
+    white-space: nowrap;
+  }
+
+  .phase-text {
+    position: absolute;
+    font-size: 25px;
+    font-weight: 500;
+    line-height: 1.24;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .axis-label {
+    position: absolute;
+    font-size: 25px;
+    font-weight: 500;
+    color: var(--ink-primary, #141619);
+    white-space: nowrap;
+  }
+
+  .axis-label-y {
+    transform: translate(-50%, -50%) rotate(-90deg);
+    transform-origin: center center;
+  }
+
+  .state-title {
+    position: absolute;
+    font-size: 25px;
+    font-weight: 500;
+    color: var(--ink-primary, #141619);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .state-box {
+    position: absolute;
+    border-radius: 7px;
+    background: var(--panel-box, #DCDCD1);
+    overflow: hidden;
+  }
+
+  svg {
+    display: block;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ===================== PANEL A ===================== -->
+  <div class="panel-label" style="left: 10px; top: 8px;" data-edit="badge">a</div>
+
+  <!-- Left: Hybrid Square Lattice + Dual Checkerboard Lattice -->
+  <svg data-edit="illustration" viewBox="0 0 650 700" width="650" height="700"
+       style="position: absolute; left: 16px; top: 24px;">
+    <defs>
+      <!-- Clip path for upper-left matter-coupled shaded region -->
+      <clipPath id="matterZoneClip">
+        <path d="M 38,24 L 318,24 C 318,74 316,104 282,126 C 248,148 232,162 212,188 C 194,210 176,222 146,238 C 118,254 88,286 38,312 Z"/>
+      </clipPath>
+    </defs>
+
+    <!-- Upper-left gray shaded matter region -->
+    <g clip-path="url(#matterZoneClip)">
+      <rect x="36" y="22" width="286" height="292" fill="var(--c5, #DCDDD8)" opacity="0.78"/>
+    </g>
+
+    <!-- Upper square lattice grid lines (columns x = 80,196,312,428,544; rows y = 60,174,288) -->
+    <g stroke="var(--grid-light, #C6C8C4)" stroke-width="2.6" stroke-linecap="round">
+      <!-- Vertical gray lines -->
+      <line x1="80"  y1="24" x2="80"  y2="322"/>
+      <line x1="196" y1="24" x2="196" y2="322"/>
+      <line x1="312" y1="24" x2="312" y2="322"/>
+      <line x1="428" y1="24" x2="428" y2="322"/>
+      <line x1="544" y1="24" x2="544" y2="322"/>
+      <!-- Horizontal gray lines -->
+      <line x1="44" y1="60"  x2="588" y2="60"/>
+      <line x1="44" y1="174" x2="588" y2="174"/>
+      <line x1="44" y1="288" x2="588" y2="288"/>
+    </g>
+
+    <!-- Black lattice lines inside upper-left matter region -->
+    <g clip-path="url(#matterZoneClip)" stroke="#1a1c1e" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <line x1="80"  y1="24" x2="80"  y2="290"/>
+      <line x1="196" y1="24" x2="196" y2="174"/>
+      <line x1="44"  y1="60" x2="295" y2="60"/>
+      <line x1="44"  y1="174" x2="196" y2="174"/>
+    </g>
+
+    <!-- Double wavy separator curve cutting off the upper-left matter region -->
+    <path d="M 318,24 C 318,74 316,104 282,126 C 248,148 232,162 212,188 C 194,210 176,222 146,238 C 118,254 88,286 38,312"
+          fill="none" stroke="var(--canvas-bg, #ffffff)" stroke-width="15" stroke-linecap="round"/>
+    <path d="M 311,24 C 311,72 309,100 277,121 C 243,143 226,157 206,183 C 189,204 171,216 141,232 C 113,248 83,279 38,305"
+          fill="none" stroke="var(--wave-line, #8E908D)" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M 326,24 C 326,76 323,108 287,131 C 253,153 237,167 218,193 C 199,216 181,228 151,244 C 122,260 92,293 38,319"
+          fill="none" stroke="var(--wave-line, #8E908D)" stroke-width="3.2" stroke-linecap="round"/>
+
+    <!-- Matter circles in the upper-left shaded region -->
+    <g fill="var(--matter-gray, #D5D6D2)" stroke="#1a1c1e" stroke-width="3.0">
+      <circle cx="80"  cy="60"  r="15"/>
+      <circle cx="196" cy="60"  r="15"/>
+      <circle cx="80"  cy="174" r="15"/>
+    </g>
+
+    <!-- Upper square lattice green diamonds (horizontal on h-edges, vertical on v-edges) -->
+    <defs>
+      <polygon id="dg-h" points="-24,0 0,-13.5 24,0 0,13.5" fill="var(--c2, #1A7717)" stroke="#111a11" stroke-width="2.7" stroke-linejoin="round"/>
+      <polygon id="dg-v" points="0,-24 13.5,0 0,24 -13.5,0" fill="var(--c2, #1A7717)" stroke="#111a11" stroke-width="2.7" stroke-linejoin="round"/>
+    </defs>
+
+    <!-- Row y=60 horizontal diamonds -->
+    <use href="#dg-h" x="138" y="60"/>
+    <use href="#dg-h" x="254" y="60"/>
+    <use href="#dg-h" x="370" y="60"/>
+    <use href="#dg-h" x="486" y="60"/>
+
+    <!-- Row y=117 vertical diamonds -->
+    <use href="#dg-v" x="80"  y="117"/>
+    <use href="#dg-v" x="196" y="117"/>
+    <use href="#dg-v" x="312" y="117"/>
+    <use href="#dg-v" x="428" y="117"/>
+    <use href="#dg-v" x="544" y="117"/>
+
+    <!-- Row y=174 horizontal diamonds -->
+    <use href="#dg-h" x="138" y="174"/>
+    <use href="#dg-h" x="254" y="174"/>
+    <use href="#dg-h" x="370" y="174"/>
+    <use href="#dg-h" x="486" y="174"/>
+
+    <!-- Row y=231 vertical diamonds -->
+    <use href="#dg-v" x="80"  y="231"/>
+    <use href="#dg-v" x="196" y="231"/>
+    <use href="#dg-v" x="312" y="231"/>
+    <use href="#dg-v" x="428" y="231"/>
+    <use href="#dg-v" x="544" y="231"/>
+
+    <!-- Row y=288 horizontal diamonds -->
+    <use href="#dg-h" x="138" y="288"/>
+    <use href="#dg-h" x="254" y="288"/>
+    <use href="#dg-h" x="370" y="288"/>
+    <use href="#dg-h" x="486" y="288"/>
+
+    <!-- Lower checkerboard lattice (45° rotated squares, pitch=116, half=58, inset=4.5 -> half_draw=53.5) -->
+    <!-- Centers: blue row1 y=418 (x=80,196,312,428,544); purple row1 y=476 (x=138,254,370,486);
+                  blue row2 y=534 (x=80,196,312,428,544); purple row2 y=592 (x=138,254,370,486) -->
+
+    <!-- Thin diagonal double-rail grid lines underneath colored tiles -->
+    <g stroke="var(--grid-light, #C6C8C4)" stroke-width="2.4" stroke-linecap="round">
+      <!-- Diagonal "/" lines -->
+      <line x1="22"  y1="418" x2="138" y2="302" opacity="0"/>
+      <line x1="22"  y1="418" x2="80"  y2="360"/>
+      <line x1="22"  y1="534" x2="196" y2="360"/>
+      <line x1="80"  y1="592" x2="312" y2="360"/>
+      <line x1="138" y1="650" x2="428" y2="360"/>
+      <line x1="254" y1="650" x2="544" y2="360"/>
+      <line x1="370" y1="650" x2="602" y2="418"/>
+      <line x1="486" y1="650" x2="602" y2="534"/>
+      <!-- Diagonal "\" lines -->
+      <line x1="544" y1="360" x2="602" y2="418"/>
+      <line x1="428" y1="360" x2="602" y2="534"/>
+      <line x1="312" y1="360" x2="544" y2="592"/>
+      <line x1="196" y1="360" x2="486" y2="650"/>
+      <line x1="80"  y1="360" x2="370" y2="650"/>
+      <line x1="22"  y1="418" x2="254" y2="650"/>
+      <line x1="22"  y1="534" x2="138" y2="650"/>
+    </g>
+
+    <!-- Blue Plaquette Row 1 (y=418) -->
+    <g fill="var(--c1, #5172E7)">
+      <polygon points="80,363 135,418 80,473 25,418"/>
+      <polygon points="196,363 251,418 196,473 141,418"/>
+      <polygon points="312,363 367,418 312,473 257,418"/>
+      <polygon points="428,363 483,418 428,473 373,418"/>
+      <polygon points="544,363 599,418 544,473 489,418"/>
+    </g>
+
+    <!-- Purple/Flux Row 1 (y=476) -->
+    <polygon points="138,421 193,476 138,531 83,476"  fill="var(--c4, #704ABA)"/>
+    <polygon points="254,421 309,476 254,531 199,476" fill="var(--flux-gold, #F1B31C)"/>
+    <polygon points="370,421 425,476 370,531 315,476" fill="var(--c4, #704ABA)"/>
+    <polygon points="486,421 541,476 486,531 431,476" fill="var(--c4, #704ABA)"/>
+
+    <!-- Blue Plaquette Row 2 (y=534) -->
+    <g fill="var(--c1, #5172E7)">
+      <polygon points="80,479 135,534 80,589 25,534"/>
+      <polygon points="196,479 251,534 196,589 141,534"/>
+      <polygon points="312,479 367,534 312,589 257,534"/>
+      <polygon points="428,479 483,534 428,589 373,534"/>
+      <polygon points="544,479 599,534 544,589 489,534"/>
+    </g>
+
+    <!-- Purple/Charge Row 2 (y=592) -->
+    <polygon points="138,537 193,592 138,647 83,592"  fill="var(--c4, #704ABA)"/>
+    <polygon points="254,537 309,592 254,647 199,592" fill="var(--c4, #704ABA)"/>
+    <polygon points="370,537 425,592 370,647 315,592" fill="var(--charge-red, #EA4C46)"/>
+    <polygon points="486,537 541,592 486,647 431,592" fill="var(--c4, #704ABA)"/>
+
+    <!-- Green gauge diamonds on checkerboard vertices -->
+    <!-- Vertical diamonds at y=360 (top of blue row 1) -->
+    <use href="#dg-v" x="80"  y="360"/>
+    <use href="#dg-v" x="196" y="360"/>
+    <use href="#dg-v" x="312" y="360"/>
+    <use href="#dg-v" x="428" y="360"/>
+    <use href="#dg-v" x="544" y="360"/>
+
+    <!-- Horizontal diamonds at y=418 (between blue row 1 tiles) -->
+    <use href="#dg-h" x="138" y="418"/>
+    <use href="#dg-h" x="254" y="418"/>
+    <use href="#dg-h" x="370" y="418"/>
+    <use href="#dg-h" x="486" y="418"/>
+
+    <!-- Vertical diamonds at y=476 (between blue rows / sides of purple row 1) -->
+    <use href="#dg-v" x="80"  y="476"/>
+    <use href="#dg-v" x="196" y="476"/>
+    <use href="#dg-v" x="312" y="476"/>
+    <use href="#dg-v" x="428" y="476"/>
+    <use href="#dg-v" x="544" y="476"/>
+
+    <!-- Horizontal diamonds at y=534 (between blue row 2 tiles) -->
+    <use href="#dg-h" x="138" y="534"/>
+    <use href="#dg-h" x="254" y="534"/>
+    <use href="#dg-h" x="370" y="534"/>
+    <use href="#dg-h" x="486" y="534"/>
+
+    <!-- Vertical diamonds at y=592 (sides of purple row 2) -->
+    <use href="#dg-v" x="80"  y="592"/>
+    <use href="#dg-v" x="196" y="592"/>
+    <use href="#dg-v" x="312" y="592"/>
+    <use href="#dg-v" x="428" y="592"/>
+    <use href="#dg-v" x="544" y="592"/>
+  </svg>
+
+  <!-- Lattice Legend -->
+  <div class="legend-item" style="left: 52px; top: 696px;" data-edit="badge">
+    <svg width="34" height="34" viewBox="0 0 34 34">
+      <circle cx="17" cy="17" r="13.5" fill="var(--matter-gray, #D5D6D2)" stroke="#141619" stroke-width="3.2"/>
+    </svg>
+    <span>物质场</span>
+  </div>
+  <div class="legend-item" style="left: 230px; top: 696px;" data-edit="badge">
+    <svg width="30" height="44" viewBox="0 0 30 44">
+      <polygon points="15,3 26,22 15,41 4,22" fill="var(--c2, #1A7717)" stroke="#111a11" stroke-width="2.8" stroke-linejoin="round"/>
+    </svg>
+    <span>规范场自由度</span>
+  </div>
+
+  <!-- Right Column: Operator Definitions (Panel a) -->
+  <!-- Row 1 Titles -->
+  <div class="op-title" style="left: 668px; top: 38px; width: 230px;" data-edit="badge">电荷激发</div>
+  <div class="op-title" style="left: 912px; top: 38px; width: 220px;" data-edit="badge">顶点算符</div>
+
+  <!-- Row 1-4 Diagrams SVG -->
+  <svg data-edit="illustration" viewBox="0 0 500 790" width="500" height="790"
+       style="position: absolute; left: 650px; top: 76px;">
+    <defs>
+      <polygon id="op-dg-h" points="-26,0 0,-13.5 26,0 0,13.5" fill="var(--c2, #1A7717)" stroke="#111a11" stroke-width="2.8" stroke-linejoin="round"/>
+      <polygon id="op-dg-v" points="0,-26 13.5,0 0,26 -13.5,0" fill="var(--c2, #1A7717)" stroke="#111a11" stroke-width="2.8" stroke-linejoin="round"/>
+    </defs>
+
+    <!-- 1. Electric charge (center 133, 114) -->
+    <g transform="translate(133, 114)">
+      <line x1="-88" y1="0" x2="88" y2="0" stroke="var(--wave-line, #8E908D)" stroke-width="3.2"/>
+      <line x1="0" y1="-88" x2="0" y2="88" stroke="var(--wave-line, #8E908D)" stroke-width="3.2"/>
+      <use href="#op-dg-v" x="0" y="-56"/>
+      <use href="#op-dg-v" x="0" y="56"/>
+      <use href="#op-dg-h" x="-56" y="0"/>
+      <use href="#op-dg-h" x="56" y="0"/>
+      <circle cx="0" cy="0" r="24" fill="var(--charge-red, #EA4C46)" stroke="#1a1c1e" stroke-width="3"/>
+    </g>
+
+    <!-- 2. Vertex operator Av (center 372, 114) -->
+    <g transform="translate(372, 114)">
+      <polygon points="0,-58 58,0 0,58 -58,0" fill="none" stroke="#141619" stroke-width="3.6" stroke-dasharray="10,7" stroke-linejoin="round"/>
+      <use href="#op-dg-v" x="0" y="-58"/>
+      <use href="#op-dg-v" x="0" y="58"/>
+      <use href="#op-dg-h" x="-58" y="0"/>
+      <use href="#op-dg-h" x="58" y="0"/>
+      <text x="0" y="9" text-anchor="middle" font-family="Times New Roman, Georgia, serif" font-size="31" font-style="italic" fill="#141619">A<tspan dy="8" font-size="22">v</tspan></text>
+      <text x="28" y="-50" font-family="Arial, sans-serif" font-size="27" fill="#141619">Z</text>
+      <text x="28" y="76" font-family="Arial, sans-serif" font-size="27" fill="#141619">Z</text>
+      <text x="-108" y="10" font-family="Arial, sans-serif" font-size="27" fill="#141619">Z</text>
+      <text x="90" y="10" font-family="Arial, sans-serif" font-size="27" fill="#141619">Z</text>
+    </g>
+
+    <!-- 3. Magnetic flux (center 133, 386) -->
+    <g transform="translate(133, 386)">
+      <line x1="-88" y1="-58" x2="88" y2="-58" stroke="var(--wave-line, #8E908D)" stroke-width="3.2"/>
+      <line x1="-88" y1="58"  x2="88" y2="58"  stroke="var(--wave-line, #8E908D)" stroke-width="3.2"/>
+      <line x1="-58" y1="-88" x2="-58" y2="88" stroke="var(--wave-line, #8E908D)" stroke-width="3.2"/>
+      <line x1="58"  y1="-88" x2="58"  y2="88" stroke="var(--wave-line, #8E908D)" stroke-width="3.2"/>
+      <circle cx="-58" cy="-58" r="15" fill="var(--matter-gray, #D5D6D2)" stroke="#1a1c1e" stroke-width="3"/>
+      <circle cx="58"  cy="-58" r="15" fill="var(--matter-gray, #D5D6D2)" stroke="#1a1c1e" stroke-width="3"/>
+      <circle cx="-58" cy="58"  r="15" fill="var(--matter-gray, #D5D6D2)" stroke="#1a1c1e" stroke-width="3"/>
+      <circle cx="58"  cy="58"  r="15" fill="var(--matter-gray, #D5D6D2)" stroke="#1a1c1e" stroke-width="3"/>
+      <use href="#op-dg-h" x="0" y="-58"/>
+      <use href="#op-dg-h" x="0" y="58"/>
+      <use href="#op-dg-v" x="-58" y="0"/>
+      <use href="#op-dg-v" x="58" y="0"/>
+      <circle cx="0" cy="0" r="24" fill="var(--flux-gold, #F1B31C)" stroke="#1a1c1e" stroke-width="3"/>
+    </g>
+
+    <!-- 4. Plaquette operator Bp (center 372, 386) -->
+    <g transform="translate(372, 386)">
+      <polygon points="0,-58 58,0 0,58 -58,0" fill="none" stroke="#141619" stroke-width="3.6" stroke-dasharray="10,7" stroke-linejoin="round"/>
+      <use href="#op-dg-h" x="0" y="-58"/>
+      <use href="#op-dg-h" x="0" y="58"/>
+      <use href="#op-dg-v" x="-58" y="0"/>
+      <use href="#op-dg-v" x="58" y="0"/>
+      <text x="0" y="9" text-anchor="middle" font-family="Times New Roman, Georgia, serif" font-size="31" font-style="italic" fill="#141619">B<tspan dy="8" font-size="22">p</tspan></text>
+      <text x="33" y="-58" font-family="Arial, sans-serif" font-size="27" fill="#141619">X</text>
+      <text x="33" y="82" font-family="Arial, sans-serif" font-size="27" fill="#141619">X</text>
+      <text x="-102" y="10" font-family="Arial, sans-serif" font-size="27" fill="#141619">X</text>
+      <text x="80" y="10" font-family="Arial, sans-serif" font-size="27" fill="#141619">X</text>
+    </g>
+
+    <!-- 5. Electric field hE (y=588) -->
+    <g transform="translate(133, 588)">
+      <line x1="-90" y1="0" x2="90" y2="0" stroke="var(--wave-line, #8E908D)" stroke-width="3.2"/>
+      <circle cx="-58" cy="0" r="15.5" fill="var(--matter-gray, #D5D6D2)" stroke="#1a1c1e" stroke-width="3"/>
+      <circle cx="58"  cy="0" r="15.5" fill="var(--matter-gray, #D5D6D2)" stroke="#1a1c1e" stroke-width="3"/>
+      <use href="#op-dg-h" x="0" y="0"/>
+      <text x="16" y="-22" font-family="Arial, sans-serif" font-size="27" fill="#141619">Z</text>
+    </g>
+    <g transform="translate(372, 588)">
+      <line x1="-92" y1="0" x2="92" y2="0" stroke="var(--wave-line, #8E908D)" stroke-width="3.2"/>
+      <use href="#op-dg-h" x="0" y="0"/>
+      <text x="16" y="-22" font-family="Arial, sans-serif" font-size="27" fill="#141619">Z</text>
+    </g>
+
+    <!-- 6. Gauge-matter coupling lambda (y=734) -->
+    <g transform="translate(133, 734)">
+      <line x1="-90" y1="0" x2="90" y2="0" stroke="var(--wave-line, #8E908D)" stroke-width="3.2"/>
+      <circle cx="-58" cy="0" r="15.5" fill="var(--matter-gray, #D5D6D2)" stroke="#1a1c1e" stroke-width="3"/>
+      <circle cx="58"  cy="0" r="15.5" fill="var(--matter-gray, #D5D6D2)" stroke="#1a1c1e" stroke-width="3"/>
+      <use href="#op-dg-h" x="0" y="0"/>
+      <text x="-58" y="-26" text-anchor="middle" font-family="Arial, sans-serif" font-size="27" fill="#141619">X</text>
+      <text x="0"   y="-26" text-anchor="middle" font-family="Arial, sans-serif" font-size="27" fill="#141619">X</text>
+      <text x="58"  y="-26" text-anchor="middle" font-family="Arial, sans-serif" font-size="27" fill="#141619">X</text>
+    </g>
+    <g transform="translate(372, 734)">
+      <line x1="-92" y1="0" x2="92" y2="0" stroke="var(--wave-line, #8E908D)" stroke-width="3.2"/>
+      <use href="#op-dg-h" x="0" y="0"/>
+      <text x="16" y="-22" font-family="Arial, sans-serif" font-size="27" fill="#141619">X</text>
+    </g>
+  </svg>
+
+  <!-- Row 2/3/4 Operator Titles -->
+  <div class="op-title" style="left: 668px; top: 318px; width: 230px;" data-edit="badge">磁通激发</div>
+  <div class="op-title" style="left: 912px; top: 318px; width: 220px;" data-edit="badge">面元算符</div>
+  <div class="op-title" style="left: 710px; top: 578px; width: 390px;" data-edit="formula">电场项, <i>h</i><sub>E</sub></div>
+  <div class="op-title" style="left: 690px; top: 716px; width: 430px;" data-edit="formula">规范–物质耦合, <i>λ</i></div>
+
+  <!-- ===================== PANEL B ===================== -->
+  <div class="panel-label" style="left: 10px; top: 786px;" data-edit="badge">b</div>
+
+  <svg data-edit="illustration" viewBox="0 0 475 435" width="475" height="435"
+       style="position: absolute; left: 22px; top: 800px;">
+    <defs>
+      <!-- Soft glow for phase boundary fork -->
+      <filter id="boundaryGlow" x="-15%" y="-15%" width="130%" height="130%">
+        <feGaussianBlur stdDeviation="2.2" result="blur"/>
+        <feMerge>
+          <feMergeNode in="blur"/>
+          <feMergeNode in="SourceGraphic"/>
+        </feMerge>
+      </filter>
+      <linearGradient id="hornFade" x1="0%" y1="100%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.96"/>
+        <stop offset="65%" stop-color="#ffffff" stop-opacity="0.72"/>
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0.0"/>
+      </linearGradient>
+    </defs>
+
+    <!-- Gray phase diagram background -->
+    <rect x="30" y="54" width="388" height="346" fill="var(--c5, #D8D8D6)"/>
+
+    <!-- Green topological deconfined phase region -->
+    <path d="M 30,400 L 30,192 C 110,190 198,186 244,180 C 254,179 258,184 252,204 C 245,232 246,320 250,400 Z"
+          fill="var(--c6, #7FA983)"/>
+
+    <!-- Thick white smooth phase boundaries + cusp horn -->
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#boundaryGlow)">
+      <!-- Vertical curve slightly bowing left -->
+      <path d="M 251,400 C 247,330 245,244 251,202 C 254,184 260,174 294,142"
+            stroke="#ffffff" stroke-width="6.5"/>
+      <!-- Horizontal curve meeting vertical curve into the diagonal horn -->
+      <path d="M 30,192 C 115,190 212,186 248,176 C 266,170 278,158 296,140"
+            stroke="#ffffff" stroke-width="6.5"/>
+      <!-- Soft fading tail along horn -->
+      <path d="M 272,163 L 314,124" stroke="url(#hornFade)" stroke-width="6"/>
+    </g>
+
+    <!-- Axes -->
+    <g stroke="#141619" stroke-width="2.6" fill="#141619">
+      <!-- Y-axis -->
+      <line x1="30" y1="400" x2="30" y2="24"/>
+      <polygon points="30,14 23,31 30,27 37,31" stroke="none"/>
+      <!-- X-axis -->
+      <line x1="30" y1="400" x2="424" y2="400"/>
+      <polygon points="434,400 417,393 421,400 417,407" stroke="none"/>
+    </g>
+  </svg>
+
+  <!-- Panel b text labels -->
+  <div class="phase-text" style="left: 92px; top: 882px; color: var(--ink-primary, #141619);" data-edit="card">顶点<br>禁闭相</div>
+  <div class="phase-text" style="left: 108px; top: 1068px; color: #ffffff; font-weight: 500;" data-edit="card">拓扑<br>退禁闭相</div>
+  <div class="phase-text" style="left: 314px; top: 1112px; color: var(--ink-primary, #141619);" data-edit="card">电荷<br>禁闭相</div>
+
+  <div class="axis-label axis-label-y" style="left: 24px; top: 1026px;" data-edit="formula">耦合强度, <i>λ</i></div>
+  <div class="axis-label" style="left: 162px; top: 1212px; width: 196px; text-align: center;" data-edit="formula">电场强度, <i>h</i><sub>E</sub></div>
+
+  <!-- ===================== PANEL C ===================== -->
+  <div class="panel-label" style="left: 494px; top: 888px;" data-edit="badge">c</div>
+
+  <!-- State titles -->
+  <div class="state-title" style="left: 516px; top: 904px; width: 294px;" data-edit="badge">退禁闭态</div>
+  <div class="state-title" style="left: 828px; top: 904px; width: 296px;" data-edit="badge">电荷禁闭态</div>
+
+  <!-- Left box: Deconfined -->
+  <div class="state-box" style="left: 516px; top: 952px; width: 294px; height: 214px;" data-edit="card">
+    <svg width="294" height="214" viewBox="0 0 294 214">
+      <!-- Bottom-left charge excitation with concentric diamond ripples -->
+      <g transform="translate(56, 152) rotate(45)">
+        <rect x="-56" y="-56" width="112" height="112" rx="28" fill="var(--charge-red, #EA4C46)" opacity="0.14"/>
+        <rect x="-43" y="-43" width="86"  height="86"  rx="22" fill="var(--charge-red, #EA4C46)" opacity="0.22"/>
+        <rect x="-30" y="-30" width="60"  height="60"  rx="15" fill="var(--charge-red, #EA4C46)" opacity="0.34"/>
+        <rect x="-17" y="-17" width="34"  height="34"  rx="8"  fill="var(--charge-red, #EA4C46)" stroke="var(--charge-stroke, #8A2422)" stroke-width="2.6"/>
+      </g>
+      <!-- Top-right charge excitation with concentric diamond ripples -->
+      <g transform="translate(238, 60) rotate(45)">
+        <rect x="-56" y="-56" width="112" height="112" rx="28" fill="var(--charge-red, #EA4C46)" opacity="0.14"/>
+        <rect x="-43" y="-43" width="86"  height="86"  rx="22" fill="var(--charge-red, #EA4C46)" opacity="0.22"/>
+        <rect x="-30" y="-30" width="60"  height="60"  rx="15" fill="var(--charge-red, #EA4C46)" opacity="0.34"/>
+        <rect x="-17" y="-17" width="34"  height="34"  rx="8"  fill="var(--charge-red, #EA4C46)" stroke="var(--charge-stroke, #8A2422)" stroke-width="2.6"/>
+      </g>
+    </svg>
+  </div>
+
+  <!-- Right box: Confined charges -->
+  <div class="state-box" style="left: 828px; top: 952px; width: 296px; height: 214px;" data-edit="card">
+    <svg width="296" height="214" viewBox="0 0 296 214">
+      <!-- Translucent gray electric flux-tube ellipses connecting the two charges -->
+      <g transform="translate(148, 107) rotate(-25.8)">
+        <ellipse cx="0" cy="0" rx="86" ry="38" fill="#5e615e" opacity="0.20"/>
+        <ellipse cx="0" cy="0" rx="78" ry="26" fill="#4f524f" opacity="0.24"/>
+        <ellipse cx="0" cy="0" rx="68" ry="16" fill="#454845" opacity="0.22"/>
+      </g>
+
+      <!-- Red charge halos -->
+      <g transform="translate(60, 149) rotate(45)">
+        <rect x="-32" y="-32" width="64" height="64" rx="16" fill="var(--charge-red, #EA4C46)" opacity="0.20"/>
+        <rect x="-24" y="-24" width="48" height="48" rx="12" fill="var(--charge-red, #EA4C46)" opacity="0.32"/>
+      </g>
+      <g transform="translate(236, 63) rotate(45)">
+        <rect x="-32" y="-32" width="64" height="64" rx="16" fill="var(--charge-red, #EA4C46)" opacity="0.20"/>
+        <rect x="-24" y="-24" width="48" height="48" rx="12" fill="var(--charge-red, #EA4C46)" opacity="0.32"/>
+      </g>
+
+      <!-- Helical spring coil (8 loops) rotated along axis between (60,149) and (236,63) -->
+      <g transform="translate(148, 106) rotate(-26.0)">
+        <path d="M -86,0
+                 L -78,0
+                 C -73,0 -71,-15 -64,-15
+                 C -55,-15 -53,15 -60,15
+                 C -67,15 -62,-15 -48,-15
+                 C -37,-15 -35,15 -42,15
+                 C -49,15 -44,-15 -30,-15
+                 C -19,-15 -17,15 -24,15
+                 C -31,15 -26,-15 -12,-15
+                 C -1,-15 1,15 -6,15
+                 C -13,15 -8,-15 6,-15
+                 C 17,-15 19,15 12,15
+                 C 5,15 10,-15 24,-15
+                 C 35,-15 37,15 30,15
+                 C 23,15 28,-15 42,-15
+                 C 53,-15 55,15 48,15
+                 C 41,15 46,-15 60,-15
+                 C 69,-15 71,15 65,15
+                 C 59,15 63,-15 74,-15
+                 C 78,-15 79,-4 82,0
+                 L 88,0"
+              fill="none" stroke="#181918" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+
+      <!-- Foreground red charge diamonds -->
+      <g transform="translate(60, 149) rotate(45)">
+        <rect x="-17" y="-17" width="34" height="34" rx="8" fill="var(--charge-red, #EA4C46)" stroke="var(--charge-stroke, #8A2422)" stroke-width="2.6"/>
+      </g>
+      <g transform="translate(236, 63) rotate(45)">
+        <rect x="-17" y="-17" width="34" height="34" rx="8" fill="var(--charge-red, #EA4C46)" stroke="var(--charge-stroke, #8A2422)" stroke-width="2.6"/>
+      </g>
+    </svg>
+  </div>
+
+  <!-- Bottom phase bar + arrow axis for Panel c -->
+  <svg data-edit="illustration" viewBox="0 0 640 40" width="640" height="40"
+       style="position: absolute; left: 514px; top: 1178px;">
+    <rect x="4"   y="0" width="308" height="19" fill="var(--c6, #7FA983)"/>
+    <rect x="317" y="0" width="293" height="19" fill="var(--c5, #D8D8D6)"/>
+    <line x1="2" y1="21" x2="622" y2="21" stroke="#141619" stroke-width="2.6"/>
+    <polygon points="634,21 616,14 620,21 616,28" fill="#141619"/>
+  </svg>
+  <div class="axis-label" style="left: 724px; top: 1212px; width: 200px; text-align: center;" data-edit="formula">电场强度, <i>h</i><sub>E</sub></div>
+
+</div>
+</body>
+</html>

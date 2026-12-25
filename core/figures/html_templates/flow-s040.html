@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>算子矩阵分解与几何状态空间映射机理图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-muted: #52525b;
+    --line-soft: #d3cdd1;
+    --c1: #3f93cf;
+    --c1-tint: #9fc9e8;
+    --c1-mid: #6cb0df;
+    --c2: #ec3a3c;
+    --c2-tint: #f6e4e6;
+    --c2-soft: #f88889;
+    --c2-arrow: #f7c2c5;
+    --c3: #0072bd;
+    --c4: #757679;
+    --c5: #b89ec0;
+    --c6: #efe6e8;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 1160px;
+    height: 932px;
+    overflow: hidden;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink-primary, #111111);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1160px;
+    height: 932px;
+    overflow: hidden;
+    background: var(--canvas-bg, #ffffff);
+  }
+
+  /* 面板角标 */
+  .panel-tag {
+    position: absolute;
+    left: 44px;
+    top: 25px;
+    font-family: "Helvetica Neue", Arial, "Microsoft YaHei", sans-serif;
+    font-size: 40px;
+    font-weight: 800;
+    line-height: 1.25;
+    color: var(--ink-primary, #111111);
+    letter-spacing: -0.02em;
+  }
+
+  /* 矩阵主标题 */
+  .matrix-title {
+    position: absolute;
+    left: 452px;
+    top: 50px;
+    width: 466px;
+    text-align: center;
+    font-size: 27px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    color: var(--ink-primary, #111111);
+  }
+
+  /* 矩阵左侧正立竖排中文标签 */
+  .matrix-ylabel {
+    position: absolute;
+    left: 398px;
+    top: 97px;
+    width: 40px;
+    height: 228px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .matrix-ylabel span {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    white-space: nowrap;
+    font-size: 25px;
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    color: var(--ink-primary, #111111);
+  }
+
+  /* 矩阵下方标签（略右偏给蓝箭头留出充裕呼吸空间） */
+  .matrix-xlabel {
+    position: absolute;
+    left: 520px;
+    top: 339px;
+    width: 398px;
+    text-align: center;
+    font-size: 25px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    color: var(--ink-primary, #111111);
+  }
+
+  /* 矩阵容器 */
+  .matrix-card {
+    position: absolute;
+    left: 452px;
+    top: 97px;
+    width: 466px;
+    height: 228px;
+    border: 2.8px solid var(--ink-primary, #111111);
+    background: var(--canvas-bg, #ffffff);
+    display: grid;
+    grid-template-columns: 1fr 1fr 0.92fr 1.08fr;
+    grid-template-rows: 1fr 1fr 0.90fr 1.10fr;
+    overflow: hidden;
+  }
+
+  .m-cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Times New Roman", "STIXGeneral", Georgia, serif;
+    font-size: 28.5px;
+    line-height: 1;
+    color: var(--ink-primary, #111111);
+    border-right: 1.5px solid var(--line-soft, #d3cdd1);
+    border-bottom: 1.5px solid var(--line-soft, #d3cdd1);
+    background: transparent;
+    white-space: nowrap;
+    user-select: none;
+  }
+
+  .m-cell.no-r {
+    border-right: none;
+  }
+
+  .m-cell.no-b {
+    border-bottom: none;
+  }
+
+  .m-cell.col-hi {
+    background: var(--c1-tint, #9fc9e8);
+  }
+
+  .m-cell.row-hi {
+    background: var(--c2-tint, #f6e4e6);
+  }
+
+  .m-cell.cross-hi {
+    background: var(--c5, #b89ec0);
+  }
+
+  .math-sym {
+    font-family: "Times New Roman", "STIXGeneral", Georgia, serif;
+    font-style: italic;
+    font-weight: 400;
+  }
+
+  .math-sym sub {
+    font-style: normal;
+    font-size: 0.72em;
+    vertical-align: -0.22em;
+    line-height: 0;
+  }
+
+  .math-sym sub.it {
+    font-style: italic;
+  }
+
+  .math-plain {
+    font-family: "Times New Roman", "STIXGeneral", Georgia, serif;
+    font-style: normal;
+    font-size: 0.95em;
+    padding: 0 1px;
+  }
+
+  .math-gap {
+    display: inline-block;
+    width: 3px;
+  }
+
+  .dots {
+    font-family: "Times New Roman", "STIXGeneral", Georgia, serif;
+    font-style: normal;
+    font-size: 28px;
+    line-height: 1;
+    color: var(--ink-primary, #111111);
+  }
+
+  .dots-diag {
+    display: inline-block;
+    transform: rotate(45deg);
+    letter-spacing: 0.08em;
+  }
+
+  /* 主 SVG 矢量层 */
+  .main-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1160px;
+    height: 932px;
+    pointer-events: none;
+  }
+
+  /* SVG 语义配色类（确保实时换色完全联动） */
+  .edge-front {
+    fill: none;
+    stroke: var(--c1, #3f93cf);
+    stroke-width: 3.5px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .edge-back {
+    fill: none;
+    stroke: var(--c1-tint, #9fc9e8);
+    stroke-width: 3.2px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.62;
+  }
+
+  .node-blue {
+    fill: var(--c1-mid, #6cb0df);
+    stroke: var(--c3, #0072bd);
+    stroke-width: 3.3px;
+  }
+
+  .node-blue-back {
+    fill: var(--c1-tint, #9fc9e8);
+    stroke: var(--c1, #3f93cf);
+    stroke-width: 2.8px;
+    opacity: 0.66;
+  }
+
+  .axis-blue {
+    fill: none;
+    stroke: var(--c3, #0072bd);
+    stroke-width: 3.9px;
+    stroke-linecap: round;
+  }
+
+  .axis-blue-soft {
+    fill: none;
+    stroke: var(--c1-mid, #6cb0df);
+    stroke-width: 3.4px;
+    stroke-linecap: round;
+    opacity: 0.56;
+  }
+
+  .axis-red {
+    fill: none;
+    stroke: var(--c2, #ec3a3c);
+    stroke-width: 3.9px;
+    stroke-linecap: round;
+  }
+
+  .axis-red-soft {
+    fill: none;
+    stroke: var(--c2-soft, #f88889);
+    stroke-width: 3.4px;
+    stroke-linecap: round;
+    opacity: 0.64;
+  }
+
+  .node-red {
+    fill: var(--c2-soft, #f88889);
+    stroke: var(--c2, #ec3a3c);
+    stroke-width: 3.1px;
+  }
+
+  .arrow-blue {
+    fill: none;
+    stroke: var(--c1-mid, #6cb0df);
+    stroke-width: 3.5px;
+    stroke-linecap: round;
+  }
+
+  .arrow-blue-head {
+    fill: var(--c1-mid, #6cb0df);
+  }
+
+  .arrow-red {
+    fill: none;
+    stroke: var(--c2-arrow, #f6c9cc);
+    stroke-width: 3.6px;
+    stroke-linecap: round;
+  }
+
+  .arrow-red-head {
+    fill: var(--c2-arrow, #f6c9cc);
+  }
+
+  /* 空间内数学符号标注 */
+  .lbl-math {
+    position: absolute;
+    font-family: "Times New Roman", "STIXGeneral", Georgia, serif;
+    font-size: 32px;
+    line-height: 1;
+    color: var(--ink-primary, #111111);
+    white-space: nowrap;
+  }
+
+  .lbl-math.sm {
+    font-size: 29.5px;
+  }
+
+  /* 底部空间名称 */
+  .space-title {
+    position: absolute;
+    text-align: center;
+    font-size: 26px;
+    font-weight: 500;
+    line-height: 1.28;
+    letter-spacing: 0.06em;
+    color: var(--ink-primary, #111111);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- 左上角面板标 -->
+  <div class="panel-tag" data-edit="badge">a</div>
+
+  <!-- 矩阵标题与轴标签 -->
+  <div class="matrix-title" data-edit="badge">响应矩阵</div>
+  <div class="matrix-ylabel" data-edit="badge"><span>状态节点</span></div>
+  <div class="matrix-xlabel" data-edit="badge">约束条件</div>
+
+  <!-- 响应矩阵网格 -->
+  <div class="matrix-card" data-edit="card">
+    <!-- Row 1 -->
+    <div class="m-cell" data-edit="formula">
+      <span class="math-sym">f<sub>1</sub></span><span class="math-gap"></span><span class="math-plain">(</span><span class="math-sym">C<sub>1</sub></span><span class="math-plain">)</span>
+    </div>
+    <div class="m-cell col-hi" data-edit="formula">
+      <span class="math-sym">f<sub>1</sub></span><span class="math-gap"></span><span class="math-plain">(</span><span class="math-sym">C<sub>2</sub></span><span class="math-plain">)</span>
+    </div>
+    <div class="m-cell"><span class="dots">&ctdot;</span></div>
+    <div class="m-cell no-r" data-edit="formula">
+      <span class="math-sym">f<sub>1</sub></span><span class="math-gap"></span><span class="math-plain">(</span><span class="math-sym">C<sub class="it">M</sub></span><span class="math-plain">)</span>
+    </div>
+
+    <!-- Row 2 -->
+    <div class="m-cell row-hi" data-edit="formula">
+      <span class="math-sym">f<sub>2</sub></span><span class="math-gap"></span><span class="math-plain">(</span><span class="math-sym">C<sub>1</sub></span><span class="math-plain">)</span>
+    </div>
+    <div class="m-cell cross-hi" data-edit="formula">
+      <span class="math-sym">f<sub>2</sub></span><span class="math-gap"></span><span class="math-plain">(</span><span class="math-sym">C<sub>2</sub></span><span class="math-plain">)</span>
+    </div>
+    <div class="m-cell row-hi"><span class="dots">&ctdot;</span></div>
+    <div class="m-cell row-hi no-r" data-edit="formula">
+      <span class="math-sym">f<sub>2</sub></span><span class="math-gap"></span><span class="math-plain">(</span><span class="math-sym">C<sub class="it">M</sub></span><span class="math-plain">)</span>
+    </div>
+
+    <!-- Row 3 -->
+    <div class="m-cell"><span class="dots">&vellip;</span></div>
+    <div class="m-cell col-hi"><span class="dots">&vellip;</span></div>
+    <div class="m-cell"><span class="dots dots-diag">&ctdot;</span></div>
+    <div class="m-cell no-r"><span class="dots">&vellip;</span></div>
+
+    <!-- Row 4 -->
+    <div class="m-cell no-b" data-edit="formula">
+      <span class="math-sym">f<sub class="it">N</sub></span><span class="math-gap"></span><span class="math-plain">(</span><span class="math-sym">C<sub>1</sub></span><span class="math-plain">)</span>
+    </div>
+    <div class="m-cell col-hi no-b" data-edit="formula">
+      <span class="math-sym">f<sub class="it">N</sub></span><span class="math-gap"></span><span class="math-plain">(</span><span class="math-sym">C<sub>2</sub></span><span class="math-plain">)</span>
+    </div>
+    <div class="m-cell no-b"><span class="dots">&ctdot;</span></div>
+    <div class="m-cell no-r no-b" data-edit="formula">
+      <span class="math-sym">f<sub class="it">N</sub></span><span class="math-gap"></span><span class="math-plain">(</span><span class="math-sym">C<sub class="it">M</sub></span><span class="math-plain">)</span>
+    </div>
+  </div>
+
+  <!-- 主矢量图：映射箭头 + 状态空间三维多面体 + 约束空间散点簇 -->
+  <svg class="main-svg" viewBox="0 0 1160 932" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+    <!-- 蓝色映射曲线箭头：矩阵 C2 列 -> 几何体 C2 顶点 -->
+    <path class="arrow-blue" d="M 566 336 C 578 378, 566 408, 534 430" />
+    <polygon class="arrow-blue-head" points="525,436 544,432 534,419" />
+
+    <!-- 浅绯红映射曲线箭头：矩阵 f2 行 -> 散点簇 f1/f2 -->
+    <path class="arrow-red" d="M 936 196 C 986 202, 998 280, 962 406" />
+    <polygon class="arrow-red-head" points="958,420 972,402 955,398" />
+
+    <!-- ==================== 左下：三维几何体（条件流形） ==================== -->
+    <!-- 后侧虚淡棱线 -->
+    <line class="edge-back" x1="351" y1="398" x2="432" y2="502" />
+    <line class="edge-back" x1="432" y1="502" x2="589" y2="538" />
+    <line class="edge-back" x1="432" y1="502" x2="327" y2="636" />
+
+    <!-- 前侧实蓝棱线 -->
+    <line class="edge-front" x1="351" y1="398" x2="509" y2="444" />
+    <line class="edge-front" x1="351" y1="398" x2="255" y2="540" />
+    <line class="edge-front" x1="509" y1="444" x2="589" y2="538" />
+    <line class="edge-front" x1="509" y1="444" x2="446" y2="583" />
+    <line class="edge-front" x1="255" y1="540" x2="446" y2="583" />
+    <line class="edge-front" x1="255" y1="540" x2="327" y2="636" />
+    <line class="edge-front" x1="589" y1="538" x2="518" y2="686" />
+    <line class="edge-front" x1="446" y1="583" x2="518" y2="686" />
+    <line class="edge-front" x1="327" y1="636" x2="518" y2="686" />
+
+    <!-- 后侧内顶点（半透明） -->
+    <circle class="node-blue-back" cx="432" cy="502" r="9.6" />
+
+    <!-- 前侧及轮廓 7 个顶点 -->
+    <circle class="node-blue" cx="351" cy="398" r="10.2" />
+    <circle class="node-blue" cx="509" cy="444" r="10.2" />
+    <circle class="node-blue" cx="255" cy="540" r="10.2" />
+    <circle class="node-blue" cx="589" cy="538" r="10.2" />
+    <circle class="node-blue" cx="446" cy="583" r="10.2" />
+    <circle class="node-blue" cx="327" cy="636" r="10.2" />
+    <circle class="node-blue" cx="518" cy="686" r="10.2" />
+
+    <!-- CM 节点右上方竖排省略号（完全避开蓝线） -->
+    <g>
+      <circle cx="561" cy="656" r="2.2" fill="#111111" />
+      <circle cx="561" cy="667" r="2.2" fill="#111111" />
+      <circle cx="561" cy="678" r="2.2" fill="#111111" />
+    </g>
+
+    <!-- ==================== 左下：状态空间坐标系 ==================== -->
+    <g transform="translate(-14, 24)">
+      <!-- 两根过渡半透明高维轴 -->
+      <line class="axis-blue-soft" x1="234" y1="686" x2="188" y2="730" />
+      <line class="axis-blue-soft" x1="234" y1="686" x2="205" y2="742" />
+      <!-- 三主轴 + fN 轴 -->
+      <line class="axis-blue" x1="234" y1="686" x2="234" y2="574" />
+      <line class="axis-blue" x1="234" y1="686" x2="345" y2="686" />
+      <line class="axis-blue" x1="234" y1="686" x2="176" y2="718" />
+      <line class="axis-blue" x1="234" y1="686" x2="225" y2="754" />
+      <!-- 坐标轴省略号 -->
+      <circle cx="187" cy="744" r="1.9" fill="#111111" />
+      <circle cx="195" cy="749" r="1.9" fill="#111111" />
+      <circle cx="203" cy="754" r="1.9" fill="#111111" />
+    </g>
+
+    <!-- ==================== 右下：约束空间坐标系 ==================== -->
+    <g transform="translate(-10, 18)">
+      <!-- 两根过渡半透明高维轴 -->
+      <line class="axis-red-soft" x1="846" y1="686" x2="800" y2="730" />
+      <line class="axis-red-soft" x1="846" y1="686" x2="818" y2="742" />
+      <!-- 三主轴 + f(CM) 轴 -->
+      <line class="axis-red" x1="846" y1="686" x2="846" y2="574" />
+      <line class="axis-red" x1="846" y1="686" x2="958" y2="686" />
+      <line class="axis-red" x1="846" y1="686" x2="788" y2="718" />
+      <line class="axis-red" x1="846" y1="686" x2="838" y2="754" />
+      <!-- 坐标轴省略号 -->
+      <circle cx="800" cy="745" r="1.9" fill="#111111" />
+      <circle cx="808" cy="750" r="1.9" fill="#111111" />
+      <circle cx="816" cy="755" r="1.9" fill="#111111" />
+    </g>
+
+    <!-- ==================== 右下：三组绯红特征点簇 ==================== -->
+    <!-- 簇 1：f1 / f2 上方簇（5 点） -->
+    <g>
+      <circle class="node-red" cx="959" cy="451" r="10.6" />
+      <circle class="node-red" cx="922" cy="466" r="10.6" />
+      <circle class="node-red" cx="936" cy="482" r="10.6" />
+      <circle class="node-red" cx="921" cy="499" r="10.6" />
+      <circle class="node-red" cx="953" cy="500" r="10.6" />
+    </g>
+
+    <!-- 簇 2：中部簇（7 点） -->
+    <g>
+      <circle class="node-red" cx="918" cy="567" r="10.6" />
+      <circle class="node-red" cx="947" cy="586" r="10.6" />
+      <circle class="node-red" cx="909" cy="596" r="10.6" />
+      <circle class="node-red" cx="931" cy="605" r="10.6" />
+      <circle class="node-red" cx="912" cy="624" r="10.6" />
+      <circle class="node-red" cx="955" cy="620" r="10.6" />
+      <circle class="node-red" cx="932" cy="640" r="10.6" />
+    </g>
+
+    <!-- 簇间斜排省略号 -->
+    <g>
+      <circle cx="984" cy="634" r="2.2" fill="#111111" />
+      <circle cx="994" cy="639" r="2.2" fill="#111111" />
+      <circle cx="1004" cy="644" r="2.2" fill="#111111" />
+    </g>
+
+    <!-- 簇 3：右下 fN 簇（5 点） -->
+    <g>
+      <circle class="node-red" cx="1097" cy="656" r="10.6" />
+      <circle class="node-red" cx="1052" cy="667" r="10.6" />
+      <circle class="node-red" cx="1077" cy="672" r="10.6" />
+      <circle class="node-red" cx="1091" cy="692" r="10.6" />
+      <circle class="node-red" cx="1062" cy="712" r="10.6" />
+    </g>
+  </svg>
+
+  <!-- 几何体顶点数学标注 -->
+  <div class="lbl-math" style="left: 298px; top: 368px;" data-edit="formula">
+    <span class="math-sym">C<sub>1</sub></span>
+  </div>
+  <div class="lbl-math" style="left: 484px; top: 392px;" data-edit="formula">
+    <span class="math-sym">C<sub>2</sub></span>
+  </div>
+  <div class="lbl-math" style="left: 221px; top: 490px;" data-edit="formula">
+    <span class="math-sym">C<sub>3</sub></span>
+  </div>
+  <div class="lbl-math" style="left: 408px; top: 530px;" data-edit="formula">
+    <span class="math-sym">C<sub>4</sub></span>
+  </div>
+  <div class="lbl-math" style="left: 532px; top: 696px;" data-edit="formula">
+    <span class="math-sym">C<sub class="it">M</sub></span>
+  </div>
+
+  <!-- 状态空间坐标轴标注（同步 (-14, +24)） -->
+  <div class="lbl-math sm" style="left: 190px; top: 564px;" data-edit="formula">
+    <span class="math-sym">f<sub>2</sub></span>
+  </div>
+  <div class="lbl-math sm" style="left: 342px; top: 700px;" data-edit="formula">
+    <span class="math-sym">f<sub>1</sub></span>
+  </div>
+  <div class="lbl-math sm" style="left: 132px; top: 740px;" data-edit="formula">
+    <span class="math-sym">f<sub>3</sub></span>
+  </div>
+  <div class="lbl-math sm" style="left: 201px; top: 784px;" data-edit="formula">
+    <span class="math-sym">f<sub class="it">N</sub></span>
+  </div>
+
+  <!-- 约束空间坐标轴标注（同步 (-10, +18)） -->
+  <div class="lbl-math sm" style="left: 784px; top: 549px;" data-edit="formula">
+    <span class="math-sym">f</span><span class="math-plain">(</span><span class="math-sym">C<sub>2</sub></span><span class="math-plain">)</span>
+  </div>
+  <div class="lbl-math sm" style="left: 920px; top: 716px;" data-edit="formula">
+    <span class="math-sym">f</span><span class="math-plain">(</span><span class="math-sym">C<sub>1</sub></span><span class="math-plain">)</span>
+  </div>
+  <div class="lbl-math sm" style="left: 708px; top: 734px;" data-edit="formula">
+    <span class="math-sym">f</span><span class="math-plain">(</span><span class="math-sym">C<sub>3</sub></span><span class="math-plain">)</span>
+  </div>
+  <div class="lbl-math sm" style="left: 812px; top: 780px;" data-edit="formula">
+    <span class="math-sym">f</span><span class="math-plain">(</span><span class="math-sym">C<sub class="it">M</sub></span><span class="math-plain">)</span>
+  </div>
+
+  <!-- 散点簇数学标注 -->
+  <div class="lbl-math sm" style="left: 882px; top: 446px;" data-edit="formula">
+    <span class="math-sym">f<sub>1</sub></span>
+  </div>
+  <div class="lbl-math sm" style="left: 978px; top: 432px;" data-edit="formula">
+    <span class="math-sym">f<sub>2</sub></span>
+  </div>
+  <div class="lbl-math sm" style="left: 1096px; top: 717px;" data-edit="formula">
+    <span class="math-sym">f<sub class="it">N</sub></span>
+  </div>
+
+  <!-- 底部空间名称 -->
+  <div class="space-title" style="left: 148px; top: 842px; width: 200px;" data-edit="badge">状态空间</div>
+  <div class="space-title" style="left: 764px; top: 842px; width: 200px;" data-edit="badge">约束空间</div>
+</div>
+</body>
+</html>

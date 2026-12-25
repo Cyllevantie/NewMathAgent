@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>端到端多模态时序信号转译深度神经网络架构</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #1F2328;
+    --ink-secondary: #4B5158;
+    --c1: #2C3036;
+    --c1-tint: #FFFFFF;
+    --c2: #3A3F46;
+    --c2-tint: #FAFAFB;
+    --c3: #2B2F36;
+    --c3-tint: #FFFFFF;
+    --c4: #6B7078;
+    --c4-tint: #FFFFFF;
+    --c5: #22262B;
+    --c5-tint: #F7F7F8;
+    --c6: #545960;
+    --c6-tint: #FFFFFF;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg, #FFFFFF);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink-primary, #1F2328);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1420px;
+    height: 606px;
+    overflow: hidden;
+    background: var(--canvas-bg, #FFFFFF);
+  }
+
+  /* Full-canvas inline SVG layer for arrows, dividers, dashed frame & waveforms */
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 1420px;
+    height: 606px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Module cards: crisp Nature hairline architecture boxes */
+  .box {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: var(--c1-tint, #FFFFFF);
+    border: 1.15px solid var(--c1, #2C3036);
+    border-radius: 1px;
+    color: var(--ink-primary, #1F2328);
+    line-height: 1.32;
+    padding: 4px 8px;
+  }
+
+  .box.alt {
+    background: var(--c2-tint, #FAFAFB);
+    border-color: var(--c2, #3A3F46);
+  }
+
+  .box.aligner {
+    background: var(--c4-tint, #FFFFFF);
+    border-color: var(--c4, #6B7078);
+    border-width: 1.15px;
+  }
+
+  .box.teacher {
+    background: var(--c5-tint, #F7F7F8);
+    border-color: var(--c5, #22262B);
+  }
+
+  .box .t-main {
+    font-size: 16px;
+    font-weight: 400;
+    letter-spacing: 0.25px;
+    color: var(--ink-primary, #1F2328);
+    white-space: nowrap;
+  }
+
+  .box .t-main-lg {
+    font-size: 16.5px;
+    font-weight: 400;
+    letter-spacing: 0.25px;
+    color: var(--ink-primary, #1F2328);
+    white-space: nowrap;
+  }
+
+  .box .t-sub {
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 0.35px;
+    color: var(--ink-secondary, #4B5158);
+    margin-top: 3px;
+    white-space: nowrap;
+  }
+
+  .box.two-line {
+    line-height: 1.24;
+  }
+
+  .box.compact .t-main {
+    font-size: 15px;
+  }
+
+  .box.narrow .t-main {
+    font-size: 14.5px;
+    line-height: 1.24;
+    white-space: normal;
+  }
+
+  /* Section header & numbered square badges */
+  .sec-head {
+    position: absolute;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--ink-primary, #1F2328);
+    font-size: 17px;
+    font-weight: 400;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+  }
+
+  .badge-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: 1.25px solid var(--c6, #545960);
+    background: var(--c6-tint, #FFFFFF);
+    color: var(--ink-primary, #1F2328);
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1;
+    border-radius: 1px;
+  }
+
+  /* Pure HTML mathematical labels (zero raw ^ or _) */
+  .formula {
+    position: absolute;
+    z-index: 3;
+    text-align: center;
+    color: var(--ink-primary, #1F2328);
+    font-family: "Times New Roman", "STIX Two Text", "Georgia", serif;
+    font-size: 18px;
+    line-height: 1.1;
+    white-space: nowrap;
+    transform: translate(-50%, -50%);
+  }
+
+  .formula i {
+    font-style: italic;
+  }
+
+  .formula sup {
+    font-family: "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    font-size: 11px;
+    font-style: normal;
+    vertical-align: super;
+    line-height: 0;
+    margin-left: 1px;
+  }
+
+  .formula sub {
+    font-family: "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    font-size: 11px;
+    font-style: normal;
+    vertical-align: sub;
+    line-height: 0;
+    margin-left: 0.5px;
+  }
+
+  .formula.small {
+    font-size: 16.5px;
+  }
+
+  .formula.small sup,
+  .formula.small sub {
+    font-size: 10px;
+  }
+
+  /* Free-floating annotation labels */
+  .anno {
+    position: absolute;
+    z-index: 3;
+    text-align: center;
+    color: var(--ink-primary, #1F2328);
+    font-size: 16px;
+    line-height: 1.32;
+    white-space: nowrap;
+    transform: translate(-50%, -50%);
+  }
+
+  .anno.caption {
+    font-size: 15.5px;
+    color: var(--ink-primary, #1F2328);
+  }
+</style>
+</head>
+<body>
+<div class="fig" role="img" aria-label="端到端多模态时序信号转译深度神经网络架构图">
+
+  <!-- Crisp vector dividers, connectors, arrowheads, dashed supervision frame & signal waveforms -->
+  <svg class="wires" viewBox="0 0 1420 606" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+    <defs>
+      <marker id="arr-up" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M 1.2 1.6 L 8.6 5 L 1.2 8.4 L 2.8 5 Z" fill="var(--c3, #2B2F36)" />
+      </marker>
+      <marker id="arr-sm" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.6" markerHeight="5.6" orient="auto">
+        <path d="M 1.2 1.8 L 8.5 5 L 1.2 8.2 L 2.8 5 Z" fill="var(--c4, #6B7078)" />
+      </marker>
+    </defs>
+
+    <!-- Vertical section dividers matching original Fig.1 -->
+    <line x1="238" y1="8" x2="238" y2="598" stroke="var(--c6, #545960)" stroke-width="1.05" />
+    <line x1="1152" y1="8" x2="1152" y2="598" stroke="var(--c6, #545960)" stroke-width="1.05" />
+
+    <!-- Subtle dashed container for Training Supervision -->
+    <rect x="968" y="294" width="166" height="132" fill="none"
+          stroke="var(--c4, #6B7078)" stroke-width="1.15" stroke-dasharray="7 5" />
+
+    <!-- ================================================================= -->
+    <!-- Top output waveform (above Vocoder, centered x=832, y=31)         -->
+    <!-- ================================================================= -->
+    <g stroke="var(--c5, #22262B)" stroke-width="2.1" stroke-linecap="round">
+      <line x1="774" y1="28" x2="774" y2="34" />
+      <line x1="780" y1="22" x2="780" y2="40" />
+      <line x1="786" y1="15" x2="786" y2="47" />
+      <line x1="792" y1="10" x2="792" y2="52" />
+      <line x1="798" y1="24" x2="798" y2="38" />
+      <line x1="804" y1="12" x2="804" y2="50" />
+      <line x1="810" y1="18" x2="810" y2="44" />
+      <line x1="816" y1="7"  x2="816" y2="55" />
+      <line x1="822" y1="22" x2="822" y2="40" />
+      <line x1="828" y1="25" x2="828" y2="37" />
+      <line x1="834" y1="14" x2="834" y2="48" />
+      <line x1="840" y1="19" x2="840" y2="43" />
+      <line x1="846" y1="25" x2="846" y2="37" />
+      <line x1="852" y1="11" x2="852" y2="51" />
+      <line x1="858" y1="20" x2="858" y2="42" />
+      <line x1="864" y1="24" x2="864" y2="38" />
+      <line x1="870" y1="16" x2="870" y2="46" />
+      <line x1="876" y1="26" x2="876" y2="36" />
+      <line x1="882" y1="28" x2="882" y2="34" />
+      <line x1="888" y1="30" x2="888" y2="32" />
+    </g>
+
+    <!-- ================================================================= -->
+    <!-- Bottom input waveform (below Mel-Filterbanks, centered x=578,y=564)-->
+    <!-- ================================================================= -->
+    <g stroke="var(--c5, #22262B)" stroke-width="2.1" stroke-linecap="round">
+      <line x1="518" y1="562" x2="518" y2="566" />
+      <line x1="524" y1="556" x2="524" y2="572" />
+      <line x1="530" y1="549" x2="530" y2="579" />
+      <line x1="536" y1="543" x2="536" y2="585" />
+      <line x1="542" y1="556" x2="542" y2="572" />
+      <line x1="548" y1="546" x2="548" y2="582" />
+      <line x1="554" y1="552" x2="554" y2="576" />
+      <line x1="560" y1="540" x2="560" y2="588" />
+      <line x1="566" y1="557" x2="566" y2="571" />
+      <line x1="572" y1="560" x2="572" y2="568" />
+      <line x1="578" y1="548" x2="578" y2="580" />
+      <line x1="584" y1="552" x2="584" y2="576" />
+      <line x1="590" y1="559" x2="590" y2="569" />
+      <line x1="596" y1="544" x2="596" y2="584" />
+      <line x1="602" y1="554" x2="602" y2="574" />
+      <line x1="608" y1="558" x2="608" y2="570" />
+      <line x1="614" y1="549" x2="614" y2="579" />
+      <line x1="620" y1="559" x2="620" y2="569" />
+      <line x1="626" y1="562" x2="626" y2="566" />
+      <line x1="632" y1="563" x2="632" y2="565" />
+    </g>
+
+    <!-- ================================================================= -->
+    <!-- Arrows in Zone B - Col 1 (Text encoder branch)                    -->
+    <!-- ================================================================= -->
+    <line x1="368" y1="566" x2="368" y2="500" stroke="var(--c3, #2B2F36)" stroke-width="1.15" marker-end="url(#arr-up)" />
+    <!-- Diagonal arrow from Text encoder top center to Text decoder bottom-left -->
+    <line x1="368" y1="422" x2="438" y2="188" stroke="var(--c3, #2B2F36)" stroke-width="1.15" marker-end="url(#arr-up)" />
+
+    <!-- ================================================================= -->
+    <!-- Arrows in Zone B - Col 2 (Signal encoder branch)                  -->
+    <!-- ================================================================= -->
+    <line x1="578" y1="533" x2="578" y2="506" stroke="var(--c3, #2B2F36)" stroke-width="1.15" marker-end="url(#arr-up)" />
+    <!-- Short arrow above x^speech label into Conformer encoder -->
+    <line x1="578" y1="392" x2="578" y2="371" stroke="var(--c3, #2B2F36)" stroke-width="1.15" marker-end="url(#arr-up)" />
+    <!-- Conformer encoder up to Length adaptor -->
+    <line x1="578" y1="292" x2="578" y2="270" stroke="var(--c3, #2B2F36)" stroke-width="1.15" marker-end="url(#arr-up)" />
+    <!-- Diagonal arrow from Length adaptor top-left to Text decoder bottom-center -->
+    <line x1="548" y1="214" x2="458" y2="187" stroke="var(--c3, #2B2F36)" stroke-width="1.15" marker-end="url(#arr-up)" />
+
+    <!-- Output arrow above Text decoder -->
+    <line x1="454" y1="100" x2="454" y2="79" stroke="var(--c3, #2B2F36)" stroke-width="1.15" marker-end="url(#arr-up)" />
+
+    <!-- Long L-shaped continuous decoder output conduit (Text decoder -> Subword T2U encoder) -->
+    <path d="M 552 134 L 680 134 L 680 562 L 832 562 L 832 544"
+          fill="none" stroke="var(--c3, #2B2F36)" stroke-width="1.15" marker-end="url(#arr-up)" />
+
+    <!-- ================================================================= -->
+    <!-- Vertical connectors in Zone B - Col 3 (Unit decoder & vocoder)    -->
+    <!-- ================================================================= -->
+    <line x1="832" y1="474" x2="832" y2="458" stroke="var(--c3, #2B2F36)" stroke-width="1.1" />
+    <line x1="832" y1="396" x2="832" y2="380" stroke="var(--c3, #2B2F36)" stroke-width="1.1" />
+    <line x1="832" y1="346" x2="832" y2="330" stroke="var(--c3, #2B2F36)" stroke-width="1.1" />
+    <line x1="832" y1="268" x2="832" y2="252" stroke="var(--c3, #2B2F36)" stroke-width="1.1" />
+    <!-- Decoder -> u^dup -> Vocoder -->
+    <line x1="832" y1="218" x2="832" y2="209" stroke="var(--c3, #2B2F36)" stroke-width="1.1" />
+    <line x1="832" y1="181" x2="832" y2="158" stroke="var(--c3, #2B2F36)" stroke-width="1.15" marker-end="url(#arr-up)" />
+    <!-- Vocoder -> (l_t) -> top waveform -->
+    <line x1="832" y1="98" x2="832" y2="83" stroke="var(--c3, #2B2F36)" stroke-width="1.15" marker-end="url(#arr-up)" />
+
+    <!-- ================================================================= -->
+    <!-- Supervision dashed box internal & horizontal arrows               -->
+    <!-- ================================================================= -->
+    <line x1="1051" y1="329" x2="1051" y2="345" stroke="var(--c4, #6B7078)" stroke-width="1.1" marker-end="url(#arr-sm)" />
+    <line x1="1051" y1="395" x2="1051" y2="381" stroke="var(--c4, #6B7078)" stroke-width="1.1" marker-end="url(#arr-sm)" />
+    <!-- Left arrow: Aligner -> main Unit duration predictor -->
+    <line x1="990" y1="363" x2="952" y2="363" stroke="var(--c4, #6B7078)" stroke-width="1.15" marker-end="url(#arr-sm)" />
+    <!-- Right arrow: Aligner -> teacher Unit duration predictor (crossing divider cleanly) -->
+    <line x1="1112" y1="363" x2="1170" y2="363" stroke="var(--c4, #6B7078)" stroke-width="1.15" marker-end="url(#arr-sm)" />
+
+    <!-- ================================================================= -->
+    <!-- Vertical connectors in Zone C (Pseudo-labelling teacher branch)   -->
+    <!-- ================================================================= -->
+    <line x1="1285" y1="496" x2="1285" y2="474" stroke="var(--c3, #2B2F36)" stroke-width="1.15" marker-end="url(#arr-up)" />
+    <line x1="1285" y1="406" x2="1285" y2="382" stroke="var(--c3, #2B2F36)" stroke-width="1.15" marker-end="url(#arr-up)" />
+    <line x1="1285" y1="346" x2="1285" y2="330" stroke="var(--c3, #2B2F36)" stroke-width="1.1" />
+    <line x1="1285" y1="268" x2="1285" y2="252" stroke="var(--c3, #2B2F36)" stroke-width="1.1" />
+    <line x1="1285" y1="218" x2="1285" y2="207" stroke="var(--c3, #2B2F36)" stroke-width="1.1" />
+  </svg>
+
+  <!-- ===================================================================== -->
+  <!-- Zone A: Left comparison architectures [1] and [2]                     -->
+  <!-- ===================================================================== -->
+  <div class="sec-head" style="left: 16px; top: 132px;" data-edit="badge">
+    <span class="badge-num">1</span>
+    <span>级联转译框架</span>
+  </div>
+  <div class="box alt compact" style="left: 16px; top: 174px; width: 174px; height: 32px;" data-edit="card">
+    <span class="t-main">非自回归单元转译</span>
+  </div>
+  <div class="box alt compact" style="left: 16px; top: 220px; width: 174px; height: 32px;" data-edit="card">
+    <span class="t-main">文本解码器</span>
+  </div>
+  <div class="box alt compact" style="left: 16px; top: 266px; width: 174px; height: 32px;" data-edit="card">
+    <span class="t-main">时序编码器</span>
+  </div>
+
+  <div class="sec-head" style="left: 16px; top: 416px;" data-edit="badge">
+    <span class="badge-num">2</span>
+    <span>多任务级联框架</span>
+  </div>
+  <div class="box alt compact" style="left: 16px; top: 454px; width: 174px; height: 32px;" data-edit="card">
+    <span class="t-main">非自回归单元转译</span>
+  </div>
+  <div class="box alt compact" style="left: 16px; top: 499px; width: 174px; height: 32px;" data-edit="card">
+    <span class="t-main">文本解码器</span>
+  </div>
+  <div class="box alt narrow" style="left: 16px; top: 544px; width: 82px; height: 52px;" data-edit="card">
+    <span class="t-main">文本<br />编码器</span>
+  </div>
+  <div class="box alt narrow" style="left: 108px; top: 544px; width: 82px; height: 52px;" data-edit="card">
+    <span class="t-main">时序<br />编码器</span>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- Zone B: Header [3]                                                    -->
+  <!-- ===================================================================== -->
+  <div class="sec-head" style="left: 262px; top: 14px;" data-edit="badge">
+    <span class="badge-num">3</span>
+    <span>端到端多模态时序转译架构</span>
+  </div>
+
+  <!-- Col 1: Text input & Transformer text encoder -->
+  <div class="formula" style="left: 368px; top: 583px;" data-edit="formula">
+    <i>x</i><sup>text</sup>(<i>ℓ</i><sub>s</sub>)
+  </div>
+  <div class="box two-line" style="left: 286px; top: 422px; width: 164px; height: 78px;" data-edit="card">
+    <span class="t-main">Transformer</span>
+    <span class="t-main">文本编码器</span>
+    <span class="t-sub">多语种编码骨干</span>
+  </div>
+
+  <!-- Col 2: Signal features, Conformer encoder & length adaptor -->
+  <div class="box two-line" style="left: 496px; top: 428px; width: 164px; height: 76px;" data-edit="card">
+    <span class="t-main">梅尔频谱提取器</span>
+    <span class="t-sub">(频带数 = 80)</span>
+  </div>
+  <div class="formula" style="left: 578px; top: 407px;" data-edit="formula">
+    <i>x</i><sup>speech</sup>(<i>ℓ</i><sub>s</sub>)
+  </div>
+  <div class="box two-line" style="left: 496px; top: 292px; width: 164px; height: 78px;" data-edit="card">
+    <span class="t-main">Conformer</span>
+    <span class="t-main">时序编码器</span>
+    <span class="t-sub">自监督声学骨干</span>
+  </div>
+  <div class="box" style="left: 514px; top: 214px; width: 136px; height: 54px;" data-edit="card">
+    <span class="t-main">长度自适应层</span>
+  </div>
+
+  <!-- Top Shared Decoder -->
+  <div class="formula" style="left: 454px; top: 61px;" data-edit="formula">
+    <i>y</i><sup>text</sup>(<i>ℓ</i><sub>t</sub>)
+  </div>
+  <div class="box two-line" style="left: 360px; top: 100px; width: 192px; height: 84px;" data-edit="card">
+    <span class="t-main-lg">Transformer</span>
+    <span class="t-main-lg">文本解码器</span>
+    <span class="t-sub">多语种解码骨干</span>
+  </div>
+
+  <!-- Continuous decoder output caption below bottom conduit -->
+  <div class="anno caption" style="left: 832px; top: 583px;">
+    连续解码器隐状态输出
+  </div>
+
+  <!-- Col 3: Unit Synthesis Pipeline -->
+  <div class="box" style="left: 734px; top: 474px; width: 196px; height: 66px;" data-edit="card">
+    <span class="t-main">子词级长度</span>
+    <span class="t-main">T2U 编码器</span>
+  </div>
+  <div class="box" style="left: 734px; top: 396px; width: 196px; height: 62px;" data-edit="card">
+    <span class="t-main">子词—字符</span>
+    <span class="t-main">上采样模块</span>
+  </div>
+  <div class="box" style="left: 714px; top: 346px; width: 236px; height: 34px;" data-edit="card">
+    <span class="t-main">单元时长预测器</span>
+  </div>
+  <div class="box" style="left: 734px; top: 268px; width: 196px; height: 62px;" data-edit="card">
+    <span class="t-main">字符—单元</span>
+    <span class="t-main">上采样模块</span>
+  </div>
+  <div class="box compact" style="left: 734px; top: 218px; width: 196px; height: 34px;" data-edit="card">
+    <span class="t-main">非自回归单元解码器</span>
+  </div>
+  <div class="formula small" style="left: 832px; top: 194px;" data-edit="formula">
+    <i>u</i><sup>dup</sup>
+  </div>
+  <div class="box" style="left: 754px; top: 98px; width: 156px; height: 58px;" data-edit="card">
+    <span class="t-main">神经声码器</span>
+    <span class="t-sub">单元波形重构模块</span>
+  </div>
+  <div class="formula" style="left: 832px; top: 69px;" data-edit="formula">
+    (<i>ℓ</i><sub>t</sub>)
+  </div>
+
+  <!-- Training Supervision Box Contents -->
+  <div class="anno caption" style="left: 1051px; top: 279px;">
+    训练监督信号
+  </div>
+  <div class="formula small" style="left: 1051px; top: 316px;" data-edit="formula">
+    <i>u</i><sup>dup</sup>
+  </div>
+  <div class="box aligner compact" style="left: 990px; top: 346px; width: 122px; height: 34px;" data-edit="card">
+    <span class="t-main">对齐器</span>
+  </div>
+  <div class="formula small" style="left: 1051px; top: 408px;" data-edit="formula">
+    <i>y</i><sup>text-char</sup>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- Zone C: Right Pseudo-labelling Teacher T2U Branch                     -->
+  <!-- ===================================================================== -->
+  <div class="formula small" style="left: 1285px; top: 194px;" data-edit="formula">
+    <i>u</i><sup>dup</sup>
+  </div>
+  <div class="box teacher compact" style="left: 1187px; top: 218px; width: 196px; height: 34px;" data-edit="card">
+    <span class="t-main">非自回归单元解码器</span>
+  </div>
+  <div class="box teacher" style="left: 1187px; top: 268px; width: 196px; height: 62px;" data-edit="card">
+    <span class="t-main">字符—单元</span>
+    <span class="t-main">上采样模块</span>
+  </div>
+  <div class="box teacher" style="left: 1172px; top: 346px; width: 226px; height: 34px;" data-edit="card">
+    <span class="t-main">单元时长预测器</span>
+  </div>
+  <div class="box teacher" style="left: 1187px; top: 406px; width: 196px; height: 66px;" data-edit="card">
+    <span class="t-main">字符级长度</span>
+    <span class="t-main">T2U 编码器</span>
+  </div>
+  <div class="formula small" style="left: 1285px; top: 509px;" data-edit="formula">
+    <i>y</i><sup>text-char</sup>
+  </div>
+  <div class="anno caption" style="left: 1285px; top: 558px;">
+    伪标签标注<br />教师 T2U 模型
+  </div>
+
+</div>
+</body>
+</html>

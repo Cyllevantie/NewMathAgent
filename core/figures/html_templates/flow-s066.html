@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多视角视觉变换器三维体素构建与体渲染端到端架构图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #141820;
+    --ink-secondary: #4e5666;
+    --c1: #7cb9f8;
+    --c1-tint: #dcecfb;
+    --c2: #b4d5f5;
+    --c2-tint: #eff6fc;
+    --c3: #f5b7ce;
+    --c3-tint: #fce2ec;
+    --c4: #7b42ad;
+    --c4-tint: #bb95d6;
+    --c5: #c1a8d8;
+    --c5-tint: #e8deee;
+    --c6: #697f6e;
+    --c6-tint: #e9eeea;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", sans-serif;
+    color: var(--ink-primary, #141820);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1420px;
+    height: 600px;
+    background: var(--canvas-bg, #ffffff);
+    overflow: hidden;
+  }
+
+  /* 顶部流程标题 */
+  .stage-title {
+    position: absolute;
+    top: 10px;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.24;
+    letter-spacing: 0.4px;
+    color: var(--ink-primary, #141820);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  /* 垂直模块：视觉变换器 / 上采样器 */
+  .v-block {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    font-weight: 800;
+    color: var(--ink-primary, #141820);
+    user-select: none;
+  }
+
+  .vit-block {
+    left: 266px;
+    top: 162px;
+    width: 96px;
+    height: 332px;
+    border-radius: 12px;
+    background: var(--c1-tint, #dcecfb);
+    font-size: 26px;
+    letter-spacing: 11px;
+    border: 1px solid rgba(124, 185, 248, 0.22);
+  }
+
+  .upsampler-block {
+    left: 382px;
+    top: 196px;
+    width: 46px;
+    height: 274px;
+    border-radius: 8px;
+    background: var(--c3-tint, #fce2ec);
+    font-size: 19px;
+    letter-spacing: 9px;
+    border: 1px solid rgba(245, 183, 206, 0.3);
+  }
+
+  .render-caption {
+    position: absolute;
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--ink-primary, #141820);
+    text-align: center;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+  }
+
+  .head-label {
+    position: absolute;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink-primary, #141820);
+    text-align: center;
+    line-height: 1.24;
+    white-space: nowrap;
+  }
+
+  .ray-label {
+    position: absolute;
+    left: 688px;
+    top: 175px;
+    font-size: 19px;
+    font-weight: 800;
+    color: var(--ink-primary, #141820);
+    transform: rotate(43deg);
+    transform-origin: center center;
+    letter-spacing: 1px;
+  }
+
+  .fig-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1420px;
+    height: 600px;
+    display: block;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <svg id="main-svg" class="fig-svg" viewBox="0 0 1420 600" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+    <defs>
+      <!-- 顶部阶段箭头渐变 -->
+      <linearGradient id="gArr1" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="var(--c1-tint, #dcecfb)" stop-opacity="0.55"/>
+        <stop offset="100%" stop-color="var(--c1, #7cb9f8)" stop-opacity="0.92"/>
+      </linearGradient>
+      <linearGradient id="gArr2" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="var(--c1-tint, #dcecfb)"/>
+        <stop offset="48%" stop-color="#f4e4ef"/>
+        <stop offset="100%" stop-color="var(--c3, #f5b7ce)"/>
+      </linearGradient>
+      <linearGradient id="gArr3" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="var(--c3, #f5b7ce)"/>
+        <stop offset="52%" stop-color="#eadceb"/>
+        <stop offset="100%" stop-color="var(--c1-tint, #dcecfb)"/>
+      </linearGradient>
+      <linearGradient id="gArr4" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="var(--c1-tint, #dcecfb)"/>
+        <stop offset="100%" stop-color="var(--c4-tint, #bb95d6)"/>
+      </linearGradient>
+
+      <!-- 斜线掩码图案 -->
+      <pattern id="maskHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(42)">
+        <rect width="6" height="6" fill="#edf4fb" fill-opacity="0.86"/>
+        <line x1="0" y1="0" x2="0" y2="6" stroke="#8cb2d8" stroke-width="1.65"/>
+      </pattern>
+
+      <!-- 房间/曲盆场景通用渐变 -->
+      <linearGradient id="wallL" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#cdd7e0"/>
+        <stop offset="100%" stop-color="#b1bdc9"/>
+      </linearGradient>
+      <linearGradient id="wallR" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#eef3f8"/>
+        <stop offset="100%" stop-color="#cad4de"/>
+      </linearGradient>
+      <linearGradient id="floorTile" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#bfccd8"/>
+        <stop offset="100%" stop-color="#96a6b6"/>
+      </linearGradient>
+      <linearGradient id="windowGlow" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="48%" stop-color="#d2e6d9"/>
+        <stop offset="100%" stop-color="#a2bfb0"/>
+      </linearGradient>
+      <radialGradient id="wallCornerLight" cx="55%" cy="18%" r="65%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
+        <stop offset="100%" stop-color="#d6dfe8" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="basinOuter" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#f8fafc"/>
+        <stop offset="46%" stop-color="#d9e2eb"/>
+        <stop offset="100%" stop-color="#9aa8b6"/>
+      </linearGradient>
+      <radialGradient id="basinInner" cx="46%" cy="35%" r="64%">
+        <stop offset="0%" stop-color="#f5f9fc"/>
+        <stop offset="58%" stop-color="#cbd5df"/>
+        <stop offset="100%" stop-color="#8d9baa"/>
+      </radialGradient>
+
+      <!-- 深度图渐变 -->
+      <radialGradient id="depthCorner" cx="56%" cy="10%" r="82%">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="22%" stop-color="#d2d2d2"/>
+        <stop offset="48%" stop-color="#767676"/>
+        <stop offset="76%" stop-color="#2c2c2c"/>
+        <stop offset="100%" stop-color="#111111"/>
+      </radialGradient>
+      <linearGradient id="depthBasin" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#606060"/>
+        <stop offset="52%" stop-color="#2a2a2a"/>
+        <stop offset="100%" stop-color="#0d0d0d"/>
+      </linearGradient>
+      <radialGradient id="depthCavity" cx="52%" cy="22%" r="68%">
+        <stop offset="0%" stop-color="#f2f2f2"/>
+        <stop offset="38%" stop-color="#9e9e9e"/>
+        <stop offset="72%" stop-color="#3a3a3a"/>
+        <stop offset="100%" stop-color="#171717"/>
+      </radialGradient>
+
+      <!-- 语义图渐变 -->
+      <linearGradient id="semWall" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#86cf39"/>
+        <stop offset="40%" stop-color="#52b969"/>
+        <stop offset="72%" stop-color="#7ac956"/>
+        <stop offset="100%" stop-color="#e3c22b"/>
+      </linearGradient>
+      <linearGradient id="semFloor" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#25a9c7"/>
+        <stop offset="55%" stop-color="#2a86b3"/>
+        <stop offset="100%" stop-color="#1b5d8f"/>
+      </linearGradient>
+      <linearGradient id="semBasinOuter" x1="0%" y1="0%" x2="100%" y2="85%">
+        <stop offset="0%" stop-color="#f05a46"/>
+        <stop offset="38%" stop-color="#e02e63"/>
+        <stop offset="72%" stop-color="#a82c98"/>
+        <stop offset="100%" stop-color="#5c36a3"/>
+      </linearGradient>
+      <radialGradient id="semBasinInner" cx="44%" cy="30%" r="68%">
+        <stop offset="0%" stop-color="#3470de"/>
+        <stop offset="48%" stop-color="#8d39b8"/>
+        <stop offset="85%" stop-color="#df3060"/>
+        <stop offset="100%" stop-color="#ee5746"/>
+      </radialGradient>
+
+      <!-- 阴影与箭头端标 -->
+      <filter id="cardShadow" x="-10%" y="-10%" width="124%" height="124%">
+        <feDropShadow dx="0" dy="2" stdDeviation="2.6" flood-color="#1e293b" flood-opacity="0.14"/>
+      </filter>
+
+      <marker id="arrPink" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6.0" markerHeight="6.0" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 8.6 5 L 1 8.5 L 2.8 5 Z" fill="var(--c3, #f5b7ce)"/>
+      </marker>
+      <marker id="arrLavSoft" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+        <path d="M 1 2 L 8 5 L 1 8 L 2.8 5 Z" fill="var(--c5, #c1a8d8)" fill-opacity="0.62"/>
+      </marker>
+      <marker id="arrPurple" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto">
+        <path d="M 1 1.5 L 8.6 5 L 1 8.5 L 2.8 5 Z" fill="var(--c4, #7b42ad)"/>
+      </marker>
+
+      <!-- 裁剪框 -->
+      <clipPath id="clipIn1"><rect x="14" y="92" width="186" height="140" rx="10"/></clipPath>
+      <clipPath id="clipIn2"><rect x="14" y="266" width="186" height="140" rx="10"/></clipPath>
+      <clipPath id="clipIn3"><rect x="14" y="440" width="186" height="140" rx="10"/></clipPath>
+
+      <clipPath id="clipOutDepth"><rect x="1224" y="88" width="180" height="118" rx="10"/></clipPath>
+      <clipPath id="clipOutRgb"><rect x="1224" y="258" width="180" height="118" rx="10"/></clipPath>
+      <clipPath id="clipOutSem"><rect x="1224" y="430" width="180" height="118" rx="10"/></clipPath>
+    </defs>
+
+    <!-- ============ 顶部阶段渐变块箭头 ============ -->
+    <g id="top-arrows">
+      <polygon points="184,29 201,29 201,19 218,40 201,61 201,51 184,51" fill="url(#gArr1)"/>
+      <polygon points="326,30 416,30 416,20 436,40 416,60 416,50 326,50" fill="url(#gArr2)"/>
+      <polygon points="602,30 712,30 712,20 732,40 712,60 712,50 602,50" fill="url(#gArr3)"/>
+      <polygon points="996,30 1076,30 1076,20 1096,40 1076,60 1076,50 996,50" fill="url(#gArr4)"/>
+    </g>
+
+    <!-- ============ 列1：多视角输入图像（3视角建筑内景 + 分段斜线掩码） ============ -->
+    <g id="input-views" filter="url(#cardShadow)">
+      <!-- 视角 1：近景左侧低视角 -->
+      <g>
+        <rect x="14" y="92" width="186" height="140" rx="10" fill="#ffffff" stroke="#b9c6d4" stroke-width="1"/>
+        <g clip-path="url(#clipIn1)">
+          <rect x="14" y="92" width="186" height="140" fill="url(#wallR)"/>
+          <polygon points="14,92 86,92 86,192 14,205" fill="url(#wallL)"/>
+          <polygon points="86,92 200,92 200,196 86,192" fill="#e6edf3"/>
+          <rect x="14" y="92" width="186" height="110" fill="url(#wallCornerLight)"/>
+          <polygon points="14,205 86,192 200,196 200,232 14,232" fill="url(#floorTile)"/>
+          <!-- 窗口光 -->
+          <polygon points="134,100 186,100 186,158 134,156" fill="url(#windowGlow)" stroke="#c7d3de" stroke-width="1"/>
+          <line x1="160" y1="100" x2="160" y2="157" stroke="#e4edf4" stroke-width="2"/>
+          <!-- 曲面浴盆主体 -->
+          <path d="M 16,136 Q 108,124 180,144 L 166,190 Q 92,218 16,198 Z" fill="url(#basinOuter)" stroke="#aab7c4" stroke-width="1"/>
+          <ellipse cx="96" cy="144" rx="78" ry="19" fill="url(#basinInner)" stroke="#ced8e2" stroke-width="2.6"/>
+          <ellipse cx="96" cy="148" rx="61" ry="13" fill="#a8b6c3" opacity="0.5"/>
+          <!-- 金属龙头 -->
+          <path d="M 116,128 L 116,144 M 126,130 L 126,146 M 106,136 C 106,124 112,124 112,134" stroke="#758492" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+          <!-- 掩码条带 (匹配原图的长横条与局部块) -->
+          <g stroke="#6c7f92" stroke-width="0.65" opacity="0.93">
+            <rect x="14" y="92" width="62" height="23.3" fill="url(#maskHatch)"/>
+            <rect x="14" y="115.3" width="155" height="23.3" fill="url(#maskHatch)"/>
+            <rect x="14" y="138.6" width="31" height="23.3" fill="url(#maskHatch)"/>
+            <rect x="76" y="138.6" width="93" height="23.3" fill="url(#maskHatch)"/>
+            <rect x="45" y="161.9" width="155" height="23.3" fill="url(#maskHatch)"/>
+            <rect x="45" y="208.5" width="124" height="23.5" fill="url(#maskHatch)"/>
+          </g>
+        </g>
+        <rect x="14" y="92" width="186" height="140" rx="10" fill="none" stroke="#c3ced9" stroke-width="1"/>
+      </g>
+
+      <!-- 视角 2：窗边高位斜视 -->
+      <g>
+        <rect x="14" y="266" width="186" height="140" rx="10" fill="#ffffff" stroke="#b9c6d4" stroke-width="1"/>
+        <g clip-path="url(#clipIn2)">
+          <rect x="14" y="266" width="186" height="140" fill="#dce5ee"/>
+          <polygon points="14,266 118,266 118,365 14,378" fill="#c3ced8"/>
+          <polygon points="118,266 200,266 200,368 118,365" fill="#e9f0f5"/>
+          <rect x="14" y="266" width="186" height="100" fill="url(#wallCornerLight)"/>
+          <polygon points="14,378 118,365 200,368 200,406 14,406" fill="#9badbd"/>
+          <!-- 百叶窗 -->
+          <polygon points="122,276 160,280 160,342 122,339" fill="url(#windowGlow)"/>
+          <line x1="122" y1="292" x2="160" y2="295" stroke="#f1f6ee" stroke-width="1.7"/>
+          <line x1="122" y1="308" x2="160" y2="311" stroke="#f1f6ee" stroke-width="1.7"/>
+          <line x1="122" y1="324" x2="160" y2="327" stroke="#f1f6ee" stroke-width="1.7"/>
+          <!-- 室内台面与灯带 -->
+          <polygon points="62,316 116,320 116,346 62,340" fill="#f3f7fa"/>
+          <line x1="70" y1="312" x2="110" y2="316" stroke="#fff6c9" stroke-width="2.6"/>
+          <!-- 曲面浴盆 -->
+          <path d="M 108,360 Q 158,352 198,370 L 198,406 L 104,406 Z" fill="url(#basinOuter)"/>
+          <ellipse cx="164" cy="368" rx="40" ry="12" fill="url(#basinInner)"/>
+          <path d="M 14,394 L 200,382 M 58,372 L 32,406 M 102,367 L 94,406 M 148,366 L 160,406" stroke="#cbd6e1" stroke-width="0.9" opacity="0.65"/>
+          <!-- 掩码条带 -->
+          <g stroke="#6c7f92" stroke-width="0.65" opacity="0.93">
+            <rect x="14" y="266" width="155" height="23.3" fill="url(#maskHatch)"/>
+            <rect x="14" y="289.3" width="62" height="23.3" fill="url(#maskHatch)"/>
+            <rect x="14" y="312.6" width="62" height="23.3" fill="url(#maskHatch)"/>
+            <rect x="14" y="335.9" width="31" height="23.3" fill="url(#maskHatch)"/>
+            <rect x="107" y="335.9" width="93" height="23.3" fill="url(#maskHatch)"/>
+            <rect x="76" y="359.2" width="124" height="23.3" fill="url(#maskHatch)"/>
+            <rect x="14" y="382.5" width="62" height="23.5" fill="url(#maskHatch)"/>
+          </g>
+        </g>
+        <rect x="14" y="266" width="186" height="140" rx="10" fill="none" stroke="#c3ced9" stroke-width="1"/>
+      </g>
+
+      <!-- 视角 3：正面广角对称视角 -->
+      <g>
+        <rect x="14" y="440" width="186" height="140" rx="10" fill="#ffffff" stroke="#b9c6d4" stroke-width="1"/>
+        <g clip-path="url(#clipIn3)">
+          <rect x="14" y="440" width="186" height="140" fill="#d9e2ea"/>
+          <polygon points="14,440 64,462 64,536 14,552" fill="#bac6d1"/>
+          <polygon points="150,462 200,440 200,552 150,536" fill="#cdd7e0"/>
+          <rect x="64" y="462" width="86" height="74" fill="#eef3f7"/>
+          <rect x="14" y="440" width="186" height="90" fill="url(#wallCornerLight)"/>
+          <polygon points="14,552 64,536 150,536 200,552 200,580 14,580" fill="#9baab7"/>
+          <polygon points="164,458 190,448 190,518 164,515" fill="url(#windowGlow)"/>
+          <path d="M 50,528 Q 108,522 158,530 L 146,568 Q 102,576 58,566 Z" fill="url(#basinOuter)"/>
+          <ellipse cx="104" cy="531" rx="48" ry="11" fill="url(#basinInner)"/>
+          <path d="M 14,568 L 200,568 M 74,536 L 44,580 M 107,536 L 107,580 M 140,536 L 170,580" stroke="#c3ced8" stroke-width="0.9" opacity="0.65"/>
+          <!-- 掩码条带 -->
+          <g stroke="#6c7f92" stroke-width="0.65" opacity="0.93">
+            <rect x="76" y="440" width="93" height="23.3" fill="url(#maskHatch)"/>
+            <rect x="14" y="463.3" width="31" height="23.3" fill="url(#maskHatch)"/>
+            <rect x="14" y="486.6" width="124" height="23.3" fill="url(#maskHatch)"/>
+            <rect x="14" y="509.9" width="155" height="23.3" fill="url(#maskHatch)"/>
+            <rect x="14" y="533.2" width="155" height="23.3" fill="url(#maskHatch)"/>
+            <rect x="14" y="556.5" width="62" height="23.5" fill="url(#maskHatch)"/>
+            <rect x="138" y="556.5" width="62" height="23.5" fill="url(#maskHatch)"/>
+          </g>
+        </g>
+        <rect x="14" y="440" width="186" height="140" rx="10" fill="none" stroke="#c3ced9" stroke-width="1"/>
+      </g>
+    </g>
+
+    <!-- ============ 列2：掩码图像块（3组蓝色圆角 Token 列） ============ -->
+    <g id="patch-tokens"></g>
+
+    <!-- ============ 列5：多视角特征图（3幅10×10柔粉/淡蓝激活热图） ============ -->
+    <g id="feature-maps"></g>
+
+    <!-- ============ 列6：三维体素立方体 + 相机 + 射线 + 反向投影箭头 ============ -->
+    <g id="volume-scene">
+      <!-- 后壁淡色面与边框 -->
+      <polygon points="810,164 1026,164 1026,396 810,396" fill="var(--c2-tint, #eff6fc)" fill-opacity="0.32" stroke="var(--c2, #b4d5f5)" stroke-width="1.3" stroke-opacity="0.72"/>
+      <!-- 顶面 -->
+      <polygon points="686,246 810,164 1026,164 902,246" fill="var(--c1-tint, #dcecfb)" fill-opacity="0.26" stroke="var(--c2, #b4d5f5)" stroke-width="1.6"/>
+      <!-- 底面后棱 -->
+      <line x1="686" y1="514" x2="810" y2="396" stroke="var(--c2, #b4d5f5)" stroke-width="1.35" stroke-opacity="0.72"/>
+      <line x1="902" y1="514" x2="1026" y2="396" stroke="var(--c2, #b4d5f5)" stroke-width="1.8"/>
+      <!-- 前面 -->
+      <rect x="686" y="246" width="216" height="268" fill="var(--c2-tint, #eff6fc)" fill-opacity="0.14" stroke="var(--c2, #b4d5f5)" stroke-width="2.0"/>
+      <!-- 右上与左上连接棱 -->
+      <line x1="902" y1="246" x2="1026" y2="164" stroke="var(--c2, #b4d5f5)" stroke-width="1.8"/>
+      <line x1="686" y1="246" x2="810" y2="164" stroke="var(--c2, #b4d5f5)" stroke-width="1.8"/>
+
+      <!-- 左侧边缘高亮粉色单体素 (3D Voxel) -->
+      <g id="active-voxel">
+        <polygon points="696,334 720,334 720,358 696,358" fill="var(--c3-tint, #fce2ec)" fill-opacity="0.86" stroke="var(--c3, #f5b7ce)" stroke-width="1.5"/>
+        <polygon points="696,334 712,322 736,322 720,334" fill="var(--c3-tint, #fce2ec)" fill-opacity="0.96" stroke="var(--c3, #f5b7ce)" stroke-width="1.5"/>
+        <polygon points="720,334 736,322 736,346 720,358" fill="var(--c3, #f5b7ce)" fill-opacity="0.45" stroke="var(--c3, #f5b7ce)" stroke-width="1.5"/>
+        <line x1="712" y1="322" x2="712" y2="346" stroke="var(--c3, #f5b7ce)" stroke-width="0.9" stroke-dasharray="2,2"/>
+        <line x1="696" y1="358" x2="712" y2="346" stroke="var(--c3, #f5b7ce)" stroke-width="0.9" stroke-dasharray="2,2"/>
+        <line x1="712" y1="346" x2="736" y2="346" stroke="var(--c3, #f5b7ce)" stroke-width="0.9" stroke-dasharray="2,2"/>
+      </g>
+
+      <!-- 体素 -> 3张多视角特征图 粉色弧形投影箭头 -->
+      <path d="M 702,326 C 696,232 648,166 544,142" fill="none" stroke="var(--c3, #f5b7ce)" stroke-width="2.6" marker-end="url(#arrPink)" opacity="0.9"/>
+      <path d="M 696,346 C 626,350 562,364 476,386" fill="none" stroke="var(--c3, #f5b7ce)" stroke-width="2.6" marker-end="url(#arrPink)" opacity="0.9"/>
+      <path d="M 704,358 C 712,428 670,486 588,522" fill="none" stroke="var(--c3, #f5b7ce)" stroke-width="2.6" marker-end="url(#arrPink)" opacity="0.9"/>
+
+      <!-- 紫罗兰线框摄影机图标 -->
+      <g transform="translate(656,158) rotate(43)" fill="none" stroke="var(--c5, #c1a8d8)" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="-18" y="-10" width="28" height="19" rx="3" fill="#ffffff"/>
+        <circle cx="-9" cy="-15" r="5.5" fill="#ffffff"/>
+        <circle cx="4" cy="-14" r="4.5" fill="#ffffff"/>
+        <line x1="-13" y1="-5" x2="-4" y2="-5" stroke-width="1.5"/>
+        <polygon points="10,-5 19,-10 19,10 10,5" fill="var(--c5-tint, #e8deee)"/>
+        <path d="M 23,-4.5 Q 27,0 23,4.5" stroke-width="1.6"/>
+        <path d="M 27,-8 Q 33,0 27,8" stroke-width="1.4" opacity="0.72"/>
+      </g>
+
+      <!-- 射线主轴 -->
+      <line x1="690" y1="192" x2="1062" y2="514" stroke="var(--c5, #c1a8d8)" stroke-width="2.0" opacity="0.76" marker-end="url(#arrLavSoft)"/>
+
+      <!-- 浅紫色辅助分支箭头（上方采样点 p1 = 834, 316 -> 后层浅紫方块） -->
+      <path d="M 834,316 C 884,250 960,164 1112,174" fill="none" stroke="var(--c5, #c1a8d8)" stroke-width="1.8" opacity="0.58" marker-end="url(#arrLavSoft)"/>
+      <path d="M 834,316 C 908,284 994,274 1112,324" fill="none" stroke="var(--c5, #c1a8d8)" stroke-width="1.8" opacity="0.58" marker-end="url(#arrLavSoft)"/>
+      <path d="M 834,316 C 920,340 1002,378 1112,458" fill="none" stroke="var(--c5, #c1a8d8)" stroke-width="1.8" opacity="0.58" marker-end="url(#arrLavSoft)"/>
+
+      <!-- 鲜明深紫色主分支箭头（下方采样点 p2 = 918, 389 -> 前层紫方块） -->
+      <path d="M 918,389 C 986,356 1044,300 1094,224" fill="none" stroke="var(--c4, #7b42ad)" stroke-width="2.15" marker-end="url(#arrPurple)"/>
+      <path d="M 918,389 C 976,396 1036,388 1094,354" fill="none" stroke="var(--c4, #7b42ad)" stroke-width="2.15" marker-end="url(#arrPurple)"/>
+      <path d="M 918,389 C 962,442 1018,478 1094,492" fill="none" stroke="var(--c4, #7b42ad)" stroke-width="2.15" marker-end="url(#arrPurple)"/>
+
+      <!-- 射线采样点序列 -->
+      <g id="ray-samples">
+        <circle cx="754" cy="247" r="5.6" fill="#ffffff" stroke="var(--c5, #c1a8d8)" stroke-width="2.6"/>
+        <circle cx="834" cy="316" r="7.0" fill="#ffffff" stroke="var(--c5, #c1a8d8)" stroke-width="2.8"/>
+        <circle cx="851" cy="331" r="4.6" fill="#ffffff" stroke="var(--c5, #c1a8d8)" stroke-width="2.1"/>
+        <circle cx="868" cy="346" r="5.2" fill="#ffffff" stroke="var(--c5, #c1a8d8)" stroke-width="2.1"/>
+        <circle cx="889" cy="364" r="4.8" fill="#ffffff" stroke="var(--c5, #c1a8d8)" stroke-width="2.1"/>
+        <circle cx="918" cy="389" r="7.4" fill="#ffffff" stroke="var(--c4, #7b42ad)" stroke-width="2.4"/>
+        <circle cx="918" cy="389" r="10.8" fill="none" stroke="var(--c5, #c1a8d8)" stroke-width="1.25" opacity="0.55"/>
+        <circle cx="954" cy="420" r="5.2" fill="#ffffff" stroke="var(--c5, #c1a8d8)" stroke-width="2.1"/>
+      </g>
+    </g>
+
+    <!-- ============ 列7：SDF / 球谐系数 / 语义特征双层方块 ============ -->
+    <g id="render-heads">
+      <g data-edit="card">
+        <rect x="1126" y="176" width="46" height="46" rx="2" fill="var(--c5-tint, #e8deee)" stroke="var(--c5, #c1a8d8)" stroke-width="1.2"/>
+        <rect x="1096" y="198" width="48" height="48" rx="2" fill="var(--c4-tint, #bb95d6)" stroke="var(--c4, #7b42ad)" stroke-width="1.85"/>
+      </g>
+      <g data-edit="card">
+        <rect x="1126" y="308" width="46" height="46" rx="2" fill="var(--c5-tint, #e8deee)" stroke="var(--c5, #c1a8d8)" stroke-width="1.2"/>
+        <rect x="1096" y="330" width="48" height="48" rx="2" fill="var(--c4-tint, #bb95d6)" stroke="var(--c4, #7b42ad)" stroke-width="1.85"/>
+      </g>
+      <g data-edit="card">
+        <rect x="1126" y="446" width="46" height="46" rx="2" fill="var(--c5-tint, #e8deee)" stroke="var(--c5, #c1a8d8)" stroke-width="1.2"/>
+        <rect x="1096" y="468" width="48" height="48" rx="2" fill="var(--c4-tint, #bb95d6)" stroke="var(--c4, #7b42ad)" stroke-width="1.85"/>
+      </g>
+    </g>
+
+    <!-- ============ 列8：体渲染堆叠输出图（深度 / RGB / 语义） ============ -->
+    <g id="output-stacks" filter="url(#cardShadow)">
+      <!-- 1. 深度图堆叠 -->
+      <g>
+        <rect x="1202" y="100" width="180" height="116" rx="10" fill="#171717" stroke="#e2e8f0" stroke-width="1.4"/>
+        <rect x="1213" y="94" width="180" height="116" rx="10" fill="#303030" stroke="#f1f5f9" stroke-width="1.6"/>
+        <g clip-path="url(#clipOutDepth)">
+          <rect x="1224" y="88" width="180" height="118" fill="url(#depthCorner)"/>
+          <!-- 房间右上强光墙角 + 曲面浴盆深度轮廓 -->
+          <polygon points="1224,88 1318,88 1318,128 1224,142" fill="#464646" opacity="0.35"/>
+          <polygon points="1318,88 1404,88 1404,132 1318,128" fill="#ffffff" opacity="0.28"/>
+          <path d="M 1224,122 Q 1304,148 1398,116 L 1404,206 L 1224,206 Z" fill="url(#depthBasin)"/>
+          <ellipse cx="1314" cy="128" rx="76" ry="21" fill="url(#depthCavity)"/>
+          <path d="M 1310,115 L 1310,132 M 1320,118 L 1320,135 M 1296,126 C 1296,112 1303,112 1303,124" stroke="#161616" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </g>
+        <rect x="1224" y="88" width="180" height="118" rx="10" fill="none" stroke="#ffffff" stroke-width="1.8"/>
+      </g>
+
+      <!-- 2. RGB 渲染图堆叠 -->
+      <g>
+        <rect x="1202" y="270" width="180" height="116" rx="10" fill="#9fb0be" stroke="#eef2f6" stroke-width="1.4"/>
+        <rect x="1213" y="264" width="180" height="116" rx="10" fill="#b8c7d4" stroke="#f8fafc" stroke-width="1.6"/>
+        <g clip-path="url(#clipOutRgb)">
+          <rect x="1224" y="258" width="180" height="118" fill="url(#wallR)"/>
+          <polygon points="1224,258 1298,258 1298,340 1224,354" fill="url(#wallL)"/>
+          <rect x="1224" y="258" width="180" height="82" fill="url(#wallCornerLight)"/>
+          <polygon points="1224,354 1298,340 1404,342 1404,376 1224,376" fill="url(#floorTile)"/>
+          <polygon points="1334,262 1392,262 1392,306 1334,304" fill="url(#windowGlow)" opacity="0.88"/>
+          <path d="M 1224,364 L 1404,364 M 1268,346 L 1246,376 M 1320,341 L 1314,376 M 1370,342 L 1386,376" stroke="#dde7f0" stroke-width="0.9" opacity="0.72"/>
+          <path d="M 1236,304 Q 1308,332 1384,302 L 1374,344 Q 1302,370 1234,342 Z" fill="url(#basinOuter)" stroke="#aebccb" stroke-width="1"/>
+          <ellipse cx="1309" cy="304" rx="71" ry="18" fill="url(#basinInner)" stroke="#e4ecf4" stroke-width="2.6"/>
+          <ellipse cx="1309" cy="308" rx="54" ry="11.5" fill="#aec0d0" opacity="0.52"/>
+          <path d="M 1312,292 L 1312,308 M 1322,294 L 1322,310 M 1303,298 C 1303,288 1310,288 1310,296" stroke="#7a8b9a" stroke-width="2.1" fill="none" stroke-linecap="round"/>
+        </g>
+        <rect x="1224" y="258" width="180" height="118" rx="10" fill="none" stroke="#ffffff" stroke-width="1.8"/>
+      </g>
+
+      <!-- 3. 语义分割图堆叠 -->
+      <g>
+        <rect x="1202" y="442" width="180" height="116" rx="10" fill="#2c8a7b" stroke="#eef2f6" stroke-width="1.4"/>
+        <rect x="1213" y="436" width="180" height="116" rx="10" fill="#67b74a" stroke="#f8fafc" stroke-width="1.6"/>
+        <g clip-path="url(#clipOutSem)">
+          <rect x="1224" y="430" width="180" height="118" fill="url(#semWall)"/>
+          <polygon points="1224,430 1308,430 1308,504 1224,518" fill="#e8c825" opacity="0.72"/>
+          <polygon points="1224,518 1308,504 1404,506 1404,548 1224,548" fill="url(#semFloor)"/>
+          <path d="M 1224,532 L 1404,532 M 1264,510 L 1238,548 M 1310,504 L 1304,548 M 1358,505 L 1380,548 M 1384,506 L 1404,536" stroke="#7ef0db" stroke-width="1.2" opacity="0.72"/>
+          <polygon points="1338,432 1396,432 1396,480 1338,476" fill="#43cf8b" opacity="0.62"/>
+          <path d="M 1232,474 Q 1308,504 1388,470 L 1378,510 Q 1302,542 1230,512 Z" fill="url(#semBasinOuter)"/>
+          <ellipse cx="1309" cy="474" rx="75" ry="18" fill="url(#semBasinInner)" stroke="#f55f4a" stroke-width="2.2"/>
+          <ellipse cx="1309" cy="478" rx="54" ry="11" fill="#4374de" opacity="0.56"/>
+          <path d="M 1312,462 L 1312,480 M 1322,464 L 1322,482" stroke="#42e096" stroke-width="2.6" stroke-linecap="round"/>
+          <circle cx="1264" cy="456" r="12" fill="#ef7042" opacity="0.32"/>
+          <circle cx="1364" cy="450" r="15" fill="#d9ee38" opacity="0.32"/>
+        </g>
+        <rect x="1224" y="430" width="180" height="118" rx="10" fill="none" stroke="#ffffff" stroke-width="1.8"/>
+      </g>
+    </g>
+  </svg>
+
+  <!-- 顶部 5 个阶段标题 -->
+  <div class="stage-title" style="left: 16px; width: 162px;" data-edit="badge">多视角<br>输入图像</div>
+  <div class="stage-title" style="left: 218px; width: 106px;" data-edit="badge">掩码<br>图像块</div>
+  <div class="stage-title" style="left: 444px; width: 152px;" data-edit="badge">多视角<br>特征图</div>
+  <div class="stage-title" style="left: 738px; width: 252px; top: 23px; font-size: 23px;" data-edit="badge">三维体素构建</div>
+  <div class="stage-title" style="left: 1110px; width: 284px; top: 23px; font-size: 23px;" data-edit="badge">体渲染输出</div>
+
+  <!-- 视觉变换器 & 上采样器 垂直模块 -->
+  <div class="v-block vit-block" data-edit="card">视觉变换器</div>
+  <div class="v-block upsampler-block" data-edit="card">上采样器</div>
+
+  <!-- 射线文字 -->
+  <div class="ray-label" data-edit="formula">射线</div>
+
+  <!-- SDF / 球谐系数 / 语义特征标签 -->
+  <div class="head-label" style="left: 1076px; top: 254px; width: 108px;" data-edit="badge">SDF 距离值</div>
+  <div class="head-label" style="left: 1076px; top: 386px; width: 108px;" data-edit="badge">球谐系数</div>
+  <div class="head-label" style="left: 1076px; top: 524px; width: 108px;" data-edit="badge">语义特征</div>
+
+  <!-- 右侧 3 张渲染结果标题 -->
+  <div class="render-caption" style="left: 1212px; top: 216px; width: 196px;" data-edit="badge">渲染深度图像</div>
+  <div class="render-caption" style="left: 1212px; top: 386px; width: 196px;" data-edit="badge">渲染 RGB 图像</div>
+  <div class="render-caption" style="left: 1212px; top: 558px; width: 196px;" data-edit="badge">渲染语义分割图</div>
+</div>
+
+<script>
+(function() {
+  const mainSvg = document.getElementById("main-svg");
+  const SVG_NS = mainSvg.namespaceURI;
+  function el(tag, attrs, parent) {
+    const n = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      n.setAttribute(k, String(v));
+    }
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+
+  // 1. 绘制 3 组竖排蓝色掩码图像块 tokens
+  const tokGroup = document.getElementById("patch-tokens");
+  const groupsY = [93, 266, 442];
+  groupsY.forEach((y0) => {
+    for (let i = 0; i < 9; i++) {
+      el("rect", {
+        x: 229,
+        y: y0 + i * 15.1,
+        width: 15.5,
+        height: 12.6,
+        rx: 2.8,
+        fill: "var(--c1, #7cb9f8)",
+        "fill-opacity": 0.8,
+        stroke: "#ffffff",
+        "stroke-width": 0.7
+      }, tokGroup);
+    }
+  });
+
+  // 2. 绘制 3 幅 10×10 柔和淡粉/淡蓝激活特征图
+  const fmGroup = document.getElementById("feature-maps");
+  const patterns = [
+    [
+      "0011111000",
+      "0010001000",
+      "0010001000",
+      "0011111000",
+      "0010001000",
+      "0010001000",
+      "0011111000",
+      "0000000000",
+      "0000000000",
+      "0000000000"
+    ],
+    [
+      "0000000000",
+      "0011111000",
+      "0010001000",
+      "0010001000",
+      "0011111000",
+      "0010000000",
+      "0010000000",
+      "0010000000",
+      "0000000000",
+      "0000000000"
+    ],
+    [
+      "0000100000",
+      "0001010000",
+      "0001010000",
+      "0010001000",
+      "0010001000",
+      "0011111000",
+      "0100000100",
+      "0100000100",
+      "0100000100",
+      "0000000000"
+    ]
+  ];
+
+  function hash(a, b, c) {
+    const x = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453;
+    return x - Math.floor(x);
+  }
+
+  const fmTops = [92, 266, 440];
+  const cell = 13.6;
+  const x0 = 448;
+
+  fmTops.forEach((y0, idx) => {
+    const pat = patterns[idx];
+    const g = el("g", { "data-edit": "card" }, fmGroup);
+    el("rect", {
+      x: x0 - 1, y: y0 - 1,
+      width: cell * 10 + 2, height: cell * 10 + 2,
+      fill: "#f9eef4"
+    }, g);
+    for (let r = 0; r < 10; r++) {
+      for (let c = 0; c < 10; c++) {
+        const isBlue = pat[r][c] === "1";
+        const h = hash(idx + 1, r, c);
+        let fill, op;
+        if (isBlue) {
+          fill = h > 0.45 ? "var(--c1, #7cb9f8)" : "#b2d8fb";
+          op = 0.54 + h * 0.22;
+        } else if (h < 0.18) {
+          fill = "var(--c5-tint, #e8deee)";
+          op = 0.8;
+        } else if (h < 0.62) {
+          fill = "var(--c3-tint, #fce2ec)";
+          op = 0.68 + h * 0.24;
+        } else {
+          fill = "#f8d4e5";
+          op = 0.36 + (h - 0.62) * 0.68;
+        }
+        el("rect", {
+          x: x0 + c * cell,
+          y: y0 + r * cell,
+          width: cell - 0.15,
+          height: cell - 0.15,
+          fill: fill,
+          "fill-opacity": op.toFixed(2)
+        }, g);
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

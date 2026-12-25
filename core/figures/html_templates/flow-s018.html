@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>条件扩散生成与强化学习闭环优化架构</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1a1a1a;
+    --c1: #8f1c94;
+    --c1-tint: #dfa8cf;
+    --c2: #b82f8b;
+    --c2-tint: #f3dce9;
+    --c3: #ce83c0;
+    --c4: #d06568;
+    --c5: #b68042;
+    --c6: #47666e;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg, #ffffff);
+    color: var(--ink-primary, #1a1a1a);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1420px;
+    height: 550px;
+    background: var(--canvas-bg, #ffffff);
+    overflow: hidden;
+  }
+
+  .svg-layer {
+    position: absolute;
+    inset: 0;
+    width: 1420px;
+    height: 550px;
+    pointer-events: none;
+  }
+
+  .panel-label {
+    position: absolute;
+    left: 52px;
+    top: 44px;
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1.25;
+    color: var(--ink-primary, #1a1a1a);
+    font-family: "Helvetica Neue", Arial, "Microsoft YaHei", sans-serif;
+  }
+
+  .section-title {
+    position: absolute;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--ink-primary, #1a1a1a);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .box {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 19px;
+    font-weight: 500;
+    line-height: 1.25;
+    color: var(--ink-primary, #1a1a1a);
+    background: var(--canvas-bg, #ffffff);
+  }
+
+  .box-dashed {
+    position: absolute;
+    border: none;
+    background: transparent;
+  }
+
+  .box-pink {
+    background: var(--c2-tint, #f3dce9);
+    border: 2.0px solid var(--c2, #b82f8b);
+  }
+
+  .box-magenta {
+    background: var(--canvas-bg, #ffffff);
+    border: 2.8px solid var(--c2, #b82f8b);
+  }
+
+  .attr-label {
+    position: absolute;
+    font-size: 17px;
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--ink-primary, #1a1a1a);
+    white-space: nowrap;
+  }
+
+  .edge-label {
+    position: absolute;
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 1.3;
+    color: var(--ink-primary, #1a1a1a);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .edge-label i,
+  .math-var {
+    font-style: italic;
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 1.08em;
+    padding-right: 1px;
+  }
+
+  .note-label {
+    position: absolute;
+    font-size: 16.5px;
+    font-weight: 400;
+    line-height: 1.3;
+    color: var(--ink-primary, #1a1a1a);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .ring-center {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 19px;
+    font-weight: 500;
+    line-height: 1.32;
+    color: var(--ink-primary, #1a1a1a);
+  }
+
+  /* Universal lighting overlay for themeable 3D spheres */
+  .spec-hi { stop-color: #ffffff; stop-opacity: 0.58; }
+  .spec-mid { stop-color: #ffffff; stop-opacity: 0.0; }
+  .spec-lo { stop-color: #000000; stop-opacity: 0.36; }
+</style>
+</head>
+<body>
+<div class="fig" id="fig-root">
+
+  <!-- Main SVG Illustration Layer (arrows, diffusion nodes, 3D graph, evaluation arcs) -->
+  <svg class="svg-layer" viewBox="0 0 1420 550" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+    <defs>
+      <!-- Black arrow markers -->
+      <marker id="arrBlk" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse">
+        <path d="M 0 1.4 L 9 5 L 0 8.6 L 2.2 5 Z" fill="#1a1a1a"/>
+      </marker>
+      <!-- Purple arc arrow markers for diffusion chain -->
+      <marker id="arrPur" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+        <path d="M 0 1.2 L 9 5 L 0 8.8 L 2.4 5 Z" style="fill: var(--c1, #8f1c94);"/>
+      </marker>
+      <!-- 3D sphere lighting overlay (preserves CSS var base color) -->
+      <radialGradient id="sphereShade" cx="33%" cy="29%" r="70%">
+        <stop offset="0%" class="spec-hi"/>
+        <stop offset="48%" class="spec-mid"/>
+        <stop offset="100%" class="spec-lo"/>
+      </radialGradient>
+    </defs>
+
+    <!-- Crisp publication-grade dashed frame for 3D graph structure -->
+    <rect x="382" y="112" width="288" height="136" fill="none" stroke="var(--c2, #b82f8b)" stroke-width="3.6" stroke-dasharray="11, 7.5"/>
+
+    <!-- ========== 1. Diffusion Model (2x3 circles + forward/reverse arcs) ========== -->
+    <g id="diffusion-chain">
+      <!-- Top forward arcs (left -> right) -->
+      <path d="M 105 143 Q 127 115 148 140" fill="none" stroke="var(--c1, #8f1c94)" stroke-width="2.2" marker-end="url(#arrPur)"/>
+      <path d="M 155 143 Q 177 115 198 140" fill="none" stroke="var(--c1, #8f1c94)" stroke-width="2.2" marker-end="url(#arrPur)"/>
+      <!-- Bottom reverse arcs (right -> left) -->
+      <path d="M 199 217 Q 177 245 156 220" fill="none" stroke="var(--c1, #8f1c94)" stroke-width="2.2" marker-end="url(#arrPur)"/>
+      <path d="M 149 217 Q 127 245 106 220" fill="none" stroke="var(--c1, #8f1c94)" stroke-width="2.2" marker-end="url(#arrPur)"/>
+
+      <!-- Row 1 circles -->
+      <circle cx="102" cy="158" r="15" fill="var(--c1-tint, #dfa8cf)" stroke="var(--c1, #8f1c94)" stroke-width="2.5"/>
+      <circle cx="152" cy="158" r="15" fill="var(--c1-tint, #dfa8cf)" stroke="var(--c1, #8f1c94)" stroke-width="2.5"/>
+      <circle cx="202" cy="158" r="15" fill="var(--c1-tint, #dfa8cf)" stroke="var(--c1, #8f1c94)" stroke-width="2.5"/>
+      <!-- Row 2 circles -->
+      <circle cx="102" cy="202" r="15" fill="var(--c1-tint, #dfa8cf)" stroke="var(--c1, #8f1c94)" stroke-width="2.5"/>
+      <circle cx="152" cy="202" r="15" fill="var(--c1-tint, #dfa8cf)" stroke="var(--c1, #8f1c94)" stroke-width="2.5"/>
+      <circle cx="202" cy="202" r="15" fill="var(--c1-tint, #dfa8cf)" stroke="var(--c1, #8f1c94)" stroke-width="2.5"/>
+    </g>
+
+    <!-- ========== 2. Forward arrows ========== -->
+    <!-- Diffusion -> 3D graph structure (with 3-way branch inside dashed box) -->
+    <line x1="228" y1="180" x2="399" y2="180" stroke="var(--ink-primary, #1a1a1a)" stroke-width="1.8"/>
+    <line x1="399" y1="138" x2="399" y2="222" stroke="var(--ink-primary, #1a1a1a)" stroke-width="1.8"/>
+    <line x1="399" y1="138" x2="430" y2="138" stroke="var(--ink-primary, #1a1a1a)" stroke-width="1.8" marker-end="url(#arrBlk)"/>
+    <line x1="399" y1="180" x2="430" y2="180" stroke="var(--ink-primary, #1a1a1a)" stroke-width="1.8" marker-end="url(#arrBlk)"/>
+    <line x1="399" y1="222" x2="430" y2="222" stroke="var(--ink-primary, #1a1a1a)" stroke-width="1.8" marker-end="url(#arrBlk)"/>
+
+    <!-- 3D graph structure -> ML relaxation -->
+    <line x1="678" y1="180" x2="788" y2="180" stroke="var(--ink-primary, #1a1a1a)" stroke-width="1.8" marker-end="url(#arrBlk)"/>
+
+    <!-- ML relaxation -> Reward evaluation ring -->
+    <line x1="958" y1="180" x2="1086" y2="180" stroke="var(--ink-primary, #1a1a1a)" stroke-width="1.8" marker-end="url(#arrBlk)"/>
+
+    <!-- ========== 3. 3D Perspective Graph Structure (generic representation, theme-linked) ========== -->
+    <g id="graph-3d-unit" transform="translate(8, 0)">
+      <circle cx="580.0" cy="202.0" r="6.6" fill="var(--c5, #b68042)"/><circle cx="580.0" cy="202.0" r="6.6" fill="url(#sphereShade)"/>
+      <line x1="580.0" y1="202.0" x2="568.1" y2="142.8" stroke="var(--c5, #b68042)" stroke-width="2.2" stroke-opacity="0.55"/>
+      <line x1="580.0" y1="202.0" x2="638.1" y2="199.4" stroke="var(--c5, #b68042)" stroke-width="2.2" stroke-opacity="0.55"/>
+      <circle cx="568.1" cy="142.8" r="7.2" fill="var(--c5, #b68042)"/><circle cx="568.1" cy="142.8" r="7.2" fill="url(#sphereShade)"/>
+      <line x1="580.0" y1="202.0" x2="550.3" y2="227.0" stroke="var(--c5, #b68042)" stroke-width="2.2" stroke-opacity="0.62"/>
+      <line x1="568.1" y1="142.8" x2="628.0" y2="135.0" stroke="var(--c5, #b68042)" stroke-width="2.2" stroke-opacity="0.62"/>
+      <circle cx="638.1" cy="199.4" r="7.8" fill="var(--c5, #b68042)"/><circle cx="638.1" cy="199.4" r="7.8" fill="url(#sphereShade)"/>
+      <circle cx="598.7" cy="173.4" r="3.6" fill="var(--c6, #47666e)"/>
+      <line x1="569.1" y1="181.5" x2="598.7" y2="173.4" stroke="var(--c6, #47666e)" stroke-width="1.0" stroke-opacity="0.32"/>
+      <line x1="638.1" y1="199.4" x2="628.0" y2="135.0" stroke="var(--c5, #b68042)" stroke-width="2.2" stroke-opacity="0.65"/>
+      <line x1="594.3" y1="202.3" x2="598.7" y2="173.4" stroke="var(--c6, #47666e)" stroke-width="1.0" stroke-opacity="0.32"/>
+      <line x1="590.0" y1="180.0" x2="598.7" y2="173.4" stroke="var(--c6, #47666e)" stroke-width="2.9" stroke-opacity="0.90"/>
+      <circle cx="569.1" cy="181.5" r="3.8" fill="var(--c6, #47666e)"/>
+      <line x1="569.1" y1="181.5" x2="594.3" y2="202.3" stroke="var(--c6, #47666e)" stroke-width="1.0" stroke-opacity="0.32"/>
+      <line x1="585.6" y1="156.9" x2="598.7" y2="173.4" stroke="var(--c6, #47666e)" stroke-width="1.0" stroke-opacity="0.32"/>
+      <line x1="568.1" y1="142.8" x2="534.4" y2="157.6" stroke="var(--c5, #b68042)" stroke-width="2.2" stroke-opacity="0.68"/>
+      <line x1="612.2" y1="178.4" x2="598.7" y2="173.4" stroke="var(--c6, #47666e)" stroke-width="1.0" stroke-opacity="0.32"/>
+      <circle cx="628.0" cy="135.0" r="8.3" fill="var(--c5, #b68042)"/><circle cx="628.0" cy="135.0" r="8.3" fill="url(#sphereShade)"/>
+      <line x1="590.0" y1="180.0" x2="569.1" y2="181.5" stroke="var(--c6, #47666e)" stroke-width="2.9" stroke-opacity="0.90"/>
+      <circle cx="594.3" cy="202.3" r="3.9" fill="var(--c6, #47666e)"/>
+      <line x1="569.1" y1="181.5" x2="585.6" y2="156.9" stroke="var(--c6, #47666e)" stroke-width="1.0" stroke-opacity="0.32"/>
+      <line x1="590.0" y1="180.0" x2="594.3" y2="202.3" stroke="var(--c6, #47666e)" stroke-width="2.9" stroke-opacity="0.90"/>
+      <line x1="612.2" y1="178.4" x2="569.1" y2="181.5" stroke="var(--c6, #47666e)" stroke-width="1.0" stroke-opacity="0.32"/>
+      <line x1="585.6" y1="156.9" x2="594.3" y2="202.3" stroke="var(--c6, #47666e)" stroke-width="1.0" stroke-opacity="0.32"/>
+      <line x1="580.1" y1="187.4" x2="598.7" y2="173.4" stroke="var(--c6, #47666e)" stroke-width="1.0" stroke-opacity="0.32"/>
+      <circle cx="590.0" cy="180.0" r="12.2" fill="var(--c6, #47666e)"/><circle cx="590.0" cy="180.0" r="12.2" fill="url(#sphereShade)"/>
+      <line x1="612.2" y1="178.4" x2="594.3" y2="202.3" stroke="var(--c6, #47666e)" stroke-width="1.0" stroke-opacity="0.32"/>
+      <line x1="590.0" y1="180.0" x2="585.6" y2="156.9" stroke="var(--c6, #47666e)" stroke-width="2.9" stroke-opacity="0.90"/>
+      <line x1="569.1" y1="181.5" x2="580.1" y2="187.4" stroke="var(--c6, #47666e)" stroke-width="1.0" stroke-opacity="0.32"/>
+      <line x1="590.0" y1="180.0" x2="612.2" y2="178.4" stroke="var(--c6, #47666e)" stroke-width="2.9" stroke-opacity="0.90"/>
+      <line x1="638.1" y1="199.4" x2="617.4" y2="226.4" stroke="var(--c5, #b68042)" stroke-width="2.2" stroke-opacity="0.75"/>
+      <circle cx="585.6" cy="156.9" r="4.1" fill="var(--c6, #47666e)"/>
+      <line x1="594.3" y1="202.3" x2="580.1" y2="187.4" stroke="var(--c6, #47666e)" stroke-width="1.0" stroke-opacity="0.32"/>
+      <line x1="612.2" y1="178.4" x2="585.6" y2="156.9" stroke="var(--c6, #47666e)" stroke-width="1.0" stroke-opacity="0.32"/>
+      <circle cx="550.3" cy="227.0" r="8.9" fill="var(--c5, #b68042)"/><circle cx="550.3" cy="227.0" r="8.9" fill="url(#sphereShade)"/>
+      <line x1="590.0" y1="180.0" x2="580.1" y2="187.4" stroke="var(--c6, #47666e)" stroke-width="2.9" stroke-opacity="0.90"/>
+      <circle cx="612.2" cy="178.4" r="4.2" fill="var(--c6, #47666e)"/>
+      <line x1="585.6" y1="156.9" x2="580.1" y2="187.4" stroke="var(--c6, #47666e)" stroke-width="1.0" stroke-opacity="0.32"/>
+      <line x1="612.2" y1="178.4" x2="580.1" y2="187.4" stroke="var(--c6, #47666e)" stroke-width="1.0" stroke-opacity="0.32"/>
+      <line x1="550.3" y1="227.0" x2="534.4" y2="157.6" stroke="var(--c5, #b68042)" stroke-width="2.2" stroke-opacity="0.78"/>
+      <circle cx="580.1" cy="187.4" r="4.4" fill="var(--c6, #47666e)"/>
+      <line x1="550.3" y1="227.0" x2="617.4" y2="226.4" stroke="var(--c5, #b68042)" stroke-width="2.2" stroke-opacity="0.80"/>
+      <line x1="628.0" y1="135.0" x2="603.8" y2="149.6" stroke="var(--c5, #b68042)" stroke-width="2.2" stroke-opacity="0.80"/>
+      <circle cx="534.4" cy="157.6" r="9.5" fill="var(--c5, #b68042)"/><circle cx="534.4" cy="157.6" r="9.5" fill="url(#sphereShade)"/>
+      <line x1="534.4" y1="157.6" x2="603.8" y2="149.6" stroke="var(--c5, #b68042)" stroke-width="2.2" stroke-opacity="0.88"/>
+      <circle cx="617.4" cy="226.4" r="10.0" fill="var(--c5, #b68042)"/><circle cx="617.4" cy="226.4" r="10.0" fill="url(#sphereShade)"/>
+      <line x1="617.4" y1="226.4" x2="603.8" y2="149.6" stroke="var(--c5, #b68042)" stroke-width="2.2" stroke-opacity="0.90"/>
+      <circle cx="603.8" cy="149.6" r="10.7" fill="var(--c5, #b68042)"/><circle cx="603.8" cy="149.6" r="10.7" fill="url(#sphereShade)"/>
+    </g>
+
+    <!-- ========== 4. Three-Arc Reward Evaluation Ring ========== -->
+    <g id="eval-ring" fill="none" stroke-width="5.2" stroke-linecap="round">
+      <!-- Top arc: center (1186, 198), r=80, angle -126 deg to -54 deg -->
+      <path d="M 1139.0 133.3 A 80 80 0 0 1 1233.0 133.3" stroke="var(--c1, #8f1c94)"/>
+      <!-- Bottom-left arc: angle 106 deg to 188 deg -->
+      <path d="M 1106.8 186.9 A 80 80 0 0 0 1163.9 274.9" stroke="var(--c2, #b82f8b)"/>
+      <!-- Bottom-right arc: angle -8 deg to 74 deg -->
+      <path d="M 1265.2 186.9 A 80 80 0 0 1 1208.1 274.9" stroke="var(--c4, #d06568)"/>
+    </g>
+
+    <!-- ========== 5. Goal-directed cyclic arrows on box edges ========== -->
+    <!-- Left vertical edge upward arrowhead at (265, 336) -->
+    <polygon points="265,326 259.2,340 270.8,340" fill="var(--c2, #b82f8b)"/>
+    <!-- Right vertical edge downward arrowhead at (577, 336) -->
+    <polygon points="577,346 571.2,332 582.8,332" fill="var(--c2, #b82f8b)"/>
+
+    <!-- ========== 6. Bottom Reinforcement Learning Feedback Loop ========== -->
+    <!-- Down from ring center -> left to Diversity filter -->
+    <polyline points="1186,294 1186,464 937,464" fill="none" stroke="var(--ink-primary, #1a1a1a)" stroke-width="1.8"/>
+    <!-- Branch up into Replay buffer right side -->
+    <polyline points="1008,464 1008,399 939,399" fill="none" stroke="var(--ink-primary, #1a1a1a)" stroke-width="1.8" marker-end="url(#arrBlk)"/>
+    <!-- Replay buffer left side down merge onto main feedback line -->
+    <polyline points="777,399 712,399 712,462" fill="none" stroke="var(--ink-primary, #1a1a1a)" stroke-width="1.8" marker-end="url(#arrBlk)"/>
+    <!-- Diversity filter left side all the way left then up to Diffusion model -->
+    <polyline points="777,464 152,464 152,265" fill="none" stroke="var(--ink-primary, #1a1a1a)" stroke-width="1.8" marker-end="url(#arrBlk)"/>
+  </svg>
+
+  <!-- Panel label -->
+  <div class="panel-label" data-edit="badge">a</div>
+
+  <!-- Section 1: Diffusion Model -->
+  <div class="section-title" style="left: 72px; top: 82px; width: 160px;" data-edit="badge">条件扩散模型</div>
+  <div class="edge-label" style="left: 242px; top: 122px; width: 122px;" data-edit="badge">从头条件<br/>生成采样</div>
+
+  <!-- Section 2: 3D Graph Structure dashed frame -->
+  <div class="section-title" style="left: 382px; top: 72px; width: 288px;" data-edit="badge">三维图结构表示</div>
+  <div class="box-dashed" style="left: 382px; top: 112px; width: 288px; height: 136px;" data-edit="card"></div>
+  <div class="attr-label" style="left: 440px; top: 127px;">拓扑结构</div>
+  <div class="attr-label" style="left: 440px; top: 169px;">节点类型</div>
+  <div class="attr-label" style="left: 440px; top: 211px;">空间坐标</div>
+
+  <div class="edge-label" style="left: 682px; top: 146px; width: 102px;" data-edit="formula"><i>m</i> 个样本</div>
+
+  <!-- Section 3: ML surrogate relaxation -->
+  <div class="section-title" style="left: 778px; top: 58px; width: 192px;" data-edit="badge">代理模型弛豫<br/>与候选筛选</div>
+  <div class="box box-pink" style="left: 811px; top: 122px; width: 126px; height: 52px;" data-edit="card">结构优化</div>
+  <div class="box box-pink" style="left: 811px; top: 184px; width: 126px; height: 52px;" data-edit="card">约束筛选</div>
+  <div class="note-label" style="left: 790px; top: 250px; width: 168px;">有效性、新颖性等</div>
+
+  <div class="edge-label" style="left: 966px; top: 146px; width: 108px;" data-edit="formula"><i>n</i> 个样本</div>
+
+  <!-- Section 4: Reward Property Evaluation ring -->
+  <div class="section-title" style="left: 1106px; top: 54px; width: 160px;" data-edit="badge">理论数值<br/>仿真</div>
+  <div class="ring-center" style="left: 1120px; top: 142px; width: 132px; height: 110px;" data-edit="card">奖励属性<br/>综合评估</div>
+  <div class="note-label" style="left: 1030px; top: 238px; width: 88px;" data-edit="badge">预测<br/>模型</div>
+  <div class="note-label" style="left: 1254px; top: 238px; width: 92px;" data-edit="badge">经验公式<br/>计算</div>
+
+  <!-- Section 5: Goal-directed generation banner -->
+  <div class="box box-magenta" style="left: 265px; top: 304px; width: 312px; height: 64px;" data-edit="card">目标导向生成</div>
+
+  <!-- Section 6: Replay buffer & Diversity filter -->
+  <div class="box box-magenta" style="left: 777px; top: 372px; width: 158px; height: 54px;" data-edit="card">经验回放池</div>
+  <div class="box box-magenta" style="left: 777px; top: 437px; width: 158px; height: 54px;" data-edit="card">多样性过滤</div>
+
+  <!-- Feedback loop labels -->
+  <div class="edge-label" style="left: 202px; top: 428px; width: 460px;" data-edit="formula">策略梯度与奖励加权 KL 正则化</div>
+  <div class="edge-label" style="left: 342px; top: 478px; width: 176px;" data-edit="badge">强化学习</div>
+
+</div>
+</body>
+</html>

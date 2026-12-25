@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>原行星盘温度与光谱辐射结构截面图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #141820;
+    --ink-muted: #4b5563;
+    --c1: #D84E9E;
+    --c1-tint: #f8dff0;
+    --c2: #E02F33;
+    --c2-tint: #fbdcdc;
+    --c3: #EB8A0F;
+    --c3-tint: #fde9ce;
+    --c4: #F5CE58;
+    --c4-tint: #fef5da;
+    --c5: #559DC6;
+    --c5-tint: #ddeef7;
+    --c6: #802632;
+    --c6-tint: #ead6d9;
+    --env-bg: #B8BEC5;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "SimHei", "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink-primary, #141820);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1420px;
+    height: 870px;
+    overflow: hidden;
+    background: var(--canvas-bg, #ffffff);
+  }
+
+  svg.scene {
+    position: absolute;
+    inset: 0;
+    width: 1420px;
+    height: 870px;
+    display: block;
+  }
+
+  .lbl {
+    position: absolute;
+    color: var(--ink-primary, #141820);
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+    letter-spacing: 0.01em;
+  }
+
+  .lbl-center { text-align: center; }
+
+  .lbl-title {
+    font-size: 23px;
+    font-weight: 500;
+  }
+
+  .lbl-md {
+    font-size: 20.5px;
+    font-weight: 500;
+  }
+
+  .lbl-sm {
+    font-size: 18.5px;
+    font-weight: 500;
+  }
+
+  .lbl-tick {
+    font-size: 22px;
+    font-weight: 400;
+    color: var(--ink-primary, #141820);
+  }
+
+  .lbl-axis {
+    font-size: 23px;
+    font-weight: 500;
+    color: var(--ink-primary, #141820);
+  }
+
+  .lbl-rot {
+    transform-origin: center center;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <svg class="scene" viewBox="0 0 1420 870" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="原行星盘温度与光谱辐射结构截面图">
+    <defs>
+      <!-- 1. 盘体主轮廓裁剪 (精确对齐原图 1:1 外轮廓) -->
+      <clipPath id="diskClip">
+        <path d="M 329,753
+                 C 332,718 336,684 348,655
+                 C 365,612 394,578 409,532
+                 C 425,484 452,442 496,406
+                 C 550,362 626,326 704,282
+                 C 788,234 876,170 964,104
+                 C 1012,68 1044,38 1068,18
+                 L 1152,18
+                 C 1206,18 1244,44 1272,108
+                 C 1300,176 1320,285 1336,415
+                 C 1349,520 1356,645 1361,753
+                 Z" />
+      </clipPath>
+
+      <!-- 2. 蓝白色喷流发射区羽状软云渐变 (收紧并增强层次) -->
+      <radialGradient id="plumeGrad1" cx="50%" cy="56%" r="54%">
+        <stop offset="0%" stop-color="var(--c5, #559DC6)" stop-opacity="0.72" />
+        <stop offset="46%" stop-color="var(--c5, #559DC6)" stop-opacity="0.34" />
+        <stop offset="100%" stop-color="var(--c5, #559DC6)" stop-opacity="0" />
+      </radialGradient>
+      <radialGradient id="plumeGrad2" cx="46%" cy="48%" r="54%">
+        <stop offset="0%" stop-color="var(--c5, #559DC6)" stop-opacity="0.68" />
+        <stop offset="52%" stop-color="var(--c5, #559DC6)" stop-opacity="0.26" />
+        <stop offset="100%" stop-color="var(--c5, #559DC6)" stop-opacity="0" />
+      </radialGradient>
+      <linearGradient id="plumeBand" x1="12%" y1="95%" x2="72%" y2="0%">
+        <stop offset="0%" stop-color="var(--c5, #559DC6)" stop-opacity="0.64" />
+        <stop offset="52%" stop-color="var(--c5, #559DC6)" stop-opacity="0.38" />
+        <stop offset="100%" stop-color="var(--c5, #559DC6)" stop-opacity="0" />
+      </linearGradient>
+
+      <!-- 3. 盘体多区热力学平滑无接缝渐变 -->
+      <linearGradient id="diskBase" x1="2%" y1="92%" x2="96%" y2="12%">
+        <stop offset="0%" stop-color="var(--c4, #F5CE58)" />
+        <stop offset="18%" stop-color="var(--c3, #EB8A0F)" />
+        <stop offset="38%" stop-color="var(--c2, #E02F33)" />
+        <stop offset="62%" stop-color="var(--c1, #D84E9E)" />
+        <stop offset="100%" stop-color="var(--c1, #D84E9E)" />
+      </linearGradient>
+
+      <!-- 左下恒温区明黄亮光 -->
+      <radialGradient id="thermostatGlow" cx="48%" cy="62%" r="52%">
+        <stop offset="0%" stop-color="#FFE84D" stop-opacity="1" />
+        <stop offset="34%" stop-color="var(--c4, #F5CE58)" stop-opacity="0.96" />
+        <stop offset="66%" stop-color="var(--c3, #EB8A0F)" stop-opacity="0.62" />
+        <stop offset="100%" stop-color="var(--c2, #E02F33)" stop-opacity="0" />
+      </radialGradient>
+
+      <!-- 内盘边缘炽热橙红弧带 -->
+      <radialGradient id="innerRimWarm" cx="45%" cy="50%" r="52%">
+        <stop offset="0%" stop-color="var(--c3, #EB8A0F)" stop-opacity="0.96" />
+        <stop offset="46%" stop-color="var(--c2, #E02F33)" stop-opacity="0.86" />
+        <stop offset="82%" stop-color="var(--c1, #D84E9E)" stop-opacity="0.22" />
+        <stop offset="100%" stop-color="var(--c1, #D84E9E)" stop-opacity="0" />
+      </radialGradient>
+
+      <!-- 中右部大面积品红电离/光解区 (柔和无缝) -->
+      <radialGradient id="magentaDome" cx="62%" cy="32%" r="64%">
+        <stop offset="0%" stop-color="#EB48A2" stop-opacity="0.92" />
+        <stop offset="52%" stop-color="var(--c1, #D84E9E)" stop-opacity="0.82" />
+        <stop offset="82%" stop-color="var(--c1, #D84E9E)" stop-opacity="0.32" />
+        <stop offset="100%" stop-color="var(--c1, #D84E9E)" stop-opacity="0" />
+      </radialGradient>
+
+      <!-- 右下冷紫蓝中盘尘埃冷却带 (完全径向/垂直平滑羽化，零硬边！) -->
+      <radialGradient id="midplaneViolet" cx="92%" cy="98%" r="58%">
+        <stop offset="0%" stop-color="#6F56B0" stop-opacity="0.92" />
+        <stop offset="38%" stop-color="#8A5CAC" stop-opacity="0.72" />
+        <stop offset="68%" stop-color="#B054A2" stop-opacity="0.34" />
+        <stop offset="100%" stop-color="var(--c1, #D84E9E)" stop-opacity="0" />
+      </radialGradient>
+
+      <!-- 底部中盘柔和暗紫横带 (垂直羽化) -->
+      <linearGradient id="midplaneBaseFade" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#8C59AA" stop-opacity="0" />
+        <stop offset="55%" stop-color="#8C59AA" stop-opacity="0.26" />
+        <stop offset="100%" stop-color="#7658AA" stop-opacity="0.62" />
+      </linearGradient>
+
+      <!-- 底部横向掩膜: 左侧透明露出暖黄，右侧渐显冷紫 -->
+      <linearGradient id="midplaneXMask" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
+        <stop offset="38%" stop-color="#ffffff" stop-opacity="0" />
+        <stop offset="62%" stop-color="#ffffff" stop-opacity="0.65" />
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="1" />
+      </linearGradient>
+      <mask id="coolMask">
+        <rect x="315" y="560" width="1065" height="205" fill="url(#midplaneXMask)" />
+      </mask>
+
+      <!-- 底部左侧连续亮黄带 -->
+      <radialGradient id="bottomWarmLeft" cx="12%" cy="100%" r="48%">
+        <stop offset="0%" stop-color="#FFF05A" stop-opacity="1" />
+        <stop offset="36%" stop-color="var(--c4, #F5CE58)" stop-opacity="0.94" />
+        <stop offset="64%" stop-color="var(--c3, #EB8A0F)" stop-opacity="0.46" />
+        <stop offset="100%" stop-color="var(--c2, #E02F33)" stop-opacity="0" />
+      </radialGradient>
+
+      <!-- 喷流蓝与盘风红箭头微渐变 -->
+      <linearGradient id="jetGrad" x1="0%" y1="100%" x2="80%" y2="0%">
+        <stop offset="0%" stop-color="var(--c5, #559DC6)" stop-opacity="0.96" />
+        <stop offset="52%" stop-color="#48A2D4" />
+        <stop offset="100%" stop-color="#3D9DD3" />
+      </linearGradient>
+
+      <linearGradient id="windGrad" x1="0%" y1="100%" x2="72%" y2="0%">
+        <stop offset="0%" stop-color="var(--c2, #E02F33)" stop-opacity="0.88" />
+        <stop offset="32%" stop-color="var(--c2, #E02F33)" stop-opacity="0.98" />
+        <stop offset="100%" stop-color="#D92632" />
+      </linearGradient>
+
+      <!-- 原恒星核心与辉光渐变 -->
+      <radialGradient id="starHalo" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#FFF69C" stop-opacity="1" />
+        <stop offset="30%" stop-color="var(--c4, #F5CE58)" stop-opacity="0.98" />
+        <stop offset="50%" stop-color="var(--c3, #EB8A0F)" stop-opacity="0.88" />
+        <stop offset="68%" stop-color="var(--c3, #EB8A0F)" stop-opacity="0.42" />
+        <stop offset="86%" stop-color="var(--c3, #EB8A0F)" stop-opacity="0.12" />
+        <stop offset="100%" stop-color="var(--c3, #EB8A0F)" stop-opacity="0" />
+      </radialGradient>
+
+      <radialGradient id="starCore" cx="48%" cy="46%" r="52%">
+        <stop offset="0%" stop-color="#FFF6A6" />
+        <stop offset="40%" stop-color="var(--c4, #F5CE58)" />
+        <stop offset="74%" stop-color="var(--c3, #EB8A0F)" />
+        <stop offset="94%" stop-color="#C9591A" />
+        <stop offset="100%" stop-color="#B94B18" />
+      </radialGradient>
+
+      <!-- 汇聚卵石陷阱黑渐变箭头 -->
+      <linearGradient id="trapArrowL" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#111111" stop-opacity="0" />
+        <stop offset="28%" stop-color="#111111" stop-opacity="0.62" />
+        <stop offset="100%" stop-color="#080808" stop-opacity="0.98" />
+      </linearGradient>
+      <linearGradient id="trapArrowR" x1="100%" y1="0%" x2="0%" y2="0%">
+        <stop offset="0%" stop-color="#111111" stop-opacity="0" />
+        <stop offset="34%" stop-color="#111111" stop-opacity="0.66" />
+        <stop offset="100%" stop-color="#080808" stop-opacity="0.98" />
+      </linearGradient>
+
+      <filter id="softBlur" x="-25%" y="-25%" width="150%" height="150%">
+        <feGaussianBlur stdDeviation="16" />
+      </filter>
+      <filter id="plumeBlur" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="18" />
+      </filter>
+
+      <marker id="arrowBlack" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse">
+        <path d="M 0,1 L 10,5 L 0,9 L 2.2,5 Z" fill="#141820" />
+      </marker>
+    </defs>
+
+    <!-- 背景 -->
+    <rect x="0" y="0" width="1420" height="870" fill="var(--canvas-bg, #ffffff)" />
+
+    <!-- 层 1：右侧包层灰域 (Envelope) -->
+    <g data-edit="illustration">
+      <path d="M 1068,4 L 1420,4 L 1420,753 L 1358,753
+               C 1344,615 1330,485 1312,375
+               C 1292,250 1266,132 1236,75
+               C 1212,34 1184,18 1142,18
+               L 1068,18 Z"
+            fill="var(--env-bg, #B8BEC5)" />
+    </g>
+
+    <!-- 层 2：内侧蓝白色喷流发射区羽状云 -->
+    <g data-edit="illustration">
+      <g filter="url(#plumeBlur)">
+        <path d="M 294,753 C 290,645 316,522 366,434 C 410,356 468,286 544,234 L 598,324 C 508,398 432,498 380,636 L 348,753 Z"
+              fill="url(#plumeBand)" />
+        <ellipse cx="476" cy="374" rx="76" ry="112" transform="rotate(30 476 374)" fill="url(#plumeGrad2)" />
+        <ellipse cx="366" cy="590" rx="64" ry="120" transform="rotate(16 366 590)" fill="url(#plumeGrad1)" />
+      </g>
+    </g>
+
+    <!-- 层 3：主吸积盘剖面与多层无缝热梯度填充 -->
+    <g clip-path="url(#diskClip)" data-edit="illustration">
+      <!-- 主基底渐变 -->
+      <rect x="315" y="0" width="1060" height="760" fill="url(#diskBase)" />
+
+      <!-- 左下恒温区明黄亮晕 (增强亮黄覆盖与原图一致) -->
+      <ellipse cx="455" cy="760" rx="380" ry="205" fill="url(#thermostatGlow)" />
+
+      <!-- 底部左侧连续亮黄带 -->
+      <rect x="315" y="530" width="660" height="235" fill="url(#bottomWarmLeft)" />
+
+      <!-- 左上方内缘炽热橙红弧带 -->
+      <ellipse cx="520" cy="488" rx="285" ry="220" transform="rotate(-24 520 488)" fill="url(#innerRimWarm)" />
+
+      <!-- 中右部大面积品红电离/光解区 (径向无硬边) -->
+      <ellipse cx="1050" cy="295" rx="520" ry="445" fill="url(#magentaDome)" />
+
+      <!-- 底部右侧冷紫蓝中盘尘埃冷却带 (完全无接缝！) -->
+      <ellipse cx="1310" cy="765" rx="520" ry="240" fill="url(#midplaneViolet)" />
+      <rect x="315" y="560" width="1065" height="205" fill="url(#midplaneBaseFade)" mask="url(#coolMask)" />
+
+      <!-- 内盘边缘柔和暖光增强 -->
+      <path d="M 326,753 C 330,680 356,612 396,548 C 436,482 470,428 532,380 C 600,326 680,295 765,244"
+            fill="none" stroke="var(--c3, #EB8A0F)" stroke-width="26" stroke-opacity="0.34" filter="url(#softBlur)" />
+      <path d="M 332,748 C 344,710 385,680 455,665"
+            fill="none" stroke="var(--c4, #F5CE58)" stroke-width="34" stroke-opacity="0.45" filter="url(#softBlur)" />
+    </g>
+
+    <!-- 层 4：蓝色喷流箭头与红色盘风箭头 (1:1 复刻 Nature 标志性流畅楔形流线箭，清晰分离) -->
+    <g data-edit="illustration">
+      <!-- 蓝色喷流 (Jet): 从盘肩优雅起势，中段宽舒足够居中容纳文字，尖端直指右上 -->
+      <path d="M 488,402
+               C 562,334 628,250 688,154
+               C 722,100 744,64 762,38
+               L 854,10
+               C 858,64 859,118 858,172
+               C 838,158 820,148 802,144
+               C 752,226 686,294 606,346
+               C 562,374 522,394 488,402 Z"
+            fill="url(#jetGrad)" />
+
+      <!-- 红色盘风 (Wind): 与蓝色喷流留出清爽白隙，尖端锐利齐平包层左上角 -->
+      <path d="M 702,292
+               C 790,234 868,158 936,68
+               C 962,34 980,14 996,4
+               L 1068,0
+               C 1054,58 1034,118 1012,174
+               C 992,158 974,146 956,140
+               C 902,216 836,274 756,312
+               C 726,326 708,312 702,292 Z"
+            fill="url(#windGrad)" />
+    </g>
+
+    <!-- 层 5：原恒星、磁偶极场线、宽幅金色磁力环与吸积桥 -->
+    <g data-edit="illustration">
+      <!-- 外部橙色柔光晕 -->
+      <circle cx="101" cy="738" r="96" fill="url(#starHalo)" />
+
+      <!-- 吸积盘至恒星的金色吸积桥 -->
+      <path d="M 268,735 L 336,735 L 336,752 L 268,752 Z"
+            fill="var(--c4, #F5CE58)" stroke="#C67C10" stroke-width="0.9" />
+
+      <!-- 磁力线与磁通管束 -->
+      <g fill="none" stroke-linecap="round">
+        <!-- 宽幅金色连接磁环 (收紧纵向跨度，呈现轻盈空心双环感) -->
+        <path d="M 116,696 C 186,658 268,672 270,743 C 272,812 188,826 116,784" stroke="#B66308" stroke-width="9.5" opacity="0.92" />
+        <path d="M 116,696 C 186,658 268,672 270,743 C 272,812 188,826 116,784" stroke="var(--c4, #F5CE58)" stroke-width="7.0" />
+        <path d="M 116,696 C 186,658 268,672 270,743 C 272,812 188,826 116,784" stroke="#C4740E" stroke-width="3.8" opacity="0.58" />
+        <path d="M 116,696 C 186,658 268,672 270,743 C 272,812 188,826 116,784" stroke="#FCE772" stroke-width="1.8" />
+
+        <!-- 恒星南北极发散细密磁力线 (完全收在画布 862px 内无裁切) -->
+        <g stroke="#B85312" stroke-width="1.15" opacity="0.86">
+          <!-- 北极 -->
+          <path d="M 88,690 C 82,662 68,634 48,618" />
+          <path d="M 92,690 C 88,658 76,628 60,610" />
+          <path d="M 96,689 C 93,656 84,624 72,606" />
+          <path d="M 100,689 C 98,654 94,620 86,602" />
+          <path d="M 103,689 C 103,652 102,618 100,600" />
+          <path d="M 106,689 C 109,654 112,620 115,602" />
+          <path d="M 110,690 C 116,658 125,626 134,608" />
+          <path d="M 114,692 C 122,662 136,634 150,616" />
+          <path d="M 118,694 C 130,666 148,640 164,624" />
+          <path d="M 84,693 C 72,668 54,646 34,632" />
+          <path d="M 80,696 C 62,674 40,656 18,648" />
+          <path d="M 76,701 C 52,684 28,674 8,670" />
+          <!-- 南极 -->
+          <path d="M 88,786 C 82,812 68,838 48,854" />
+          <path d="M 92,786 C 88,816 76,842 60,858" />
+          <path d="M 96,787 C 93,818 84,844 72,860" />
+          <path d="M 100,787 C 98,820 94,846 86,862" />
+          <path d="M 103,787 C 103,820 102,846 100,862" />
+          <path d="M 106,787 C 109,820 112,846 115,862" />
+          <path d="M 110,786 C 116,816 125,842 134,858" />
+          <path d="M 114,784 C 122,812 136,838 150,854" />
+          <path d="M 118,782 C 130,808 148,832 162,848" />
+          <path d="M 84,783 C 72,808 54,828 34,842" />
+          <path d="M 80,780 C 62,802 40,818 18,826" />
+          <path d="M 76,775 C 52,792 28,802 8,806" />
+          <!-- 左侧赤道侧闭合偶极弧 -->
+          <path d="M 72,704 C 30,694 12,718 12,738 C 12,758 30,782 72,772" stroke-opacity="0.58" />
+          <path d="M 68,712 C 36,708 26,724 26,738 C 26,752 36,768 68,764" stroke-opacity="0.42" />
+        </g>
+      </g>
+
+      <!-- 原恒星亮核 (压在磁力线根部上方) -->
+      <circle cx="101" cy="738" r="47" fill="url(#starCore)" />
+
+      <!-- 视线细斜线 (分段避让中间"视线"文字) -->
+      <line x1="126" y1="696" x2="210" y2="578" stroke="#1e293b" stroke-width="1.25" opacity="0.88" />
+      <line x1="256" y1="514" x2="364" y2="454" stroke="#64748b" stroke-width="0.95" opacity="0.52" />
+    </g>
+
+    <!-- 层 6：盘内特征等值线、相变边界与谱线箭头 -->
+    <g data-edit="illustration">
+      <!-- 1. 内盘表面虚线 (CO 2.3 μm 至 12CO) -->
+      <path d="M 382,668 C 402,606 426,520 458,462 C 474,432 486,416 508,402"
+            fill="none" stroke="#141820" stroke-width="3.2" stroke-dasharray="11,9" stroke-linecap="round" />
+
+      <!-- 2. 发射谱线 / 吸收谱线分界点线 -->
+      <path d="M 424,562 C 512,544 620,502 748,448 C 874,394 998,356 1172,356"
+            fill="none" stroke="#141820" stroke-width="3.0" stroke-dasharray="2.5,10" stroke-linecap="round" />
+
+      <!-- 3. 连续谱长虚线 (Continuum) - 置于文字下方干净避让 -->
+      <path d="M 476,626 C 570,618 668,610 790,610 C 910,610 1046,618 1226,664"
+            fill="none" stroke="#141820" stroke-width="3.2" stroke-dasharray="68,14" stroke-linecap="round" />
+
+      <!-- 4. 1,200 K 等温线 (短虚线，在文字处干净断开) -->
+      <path d="M 482,672 C 520,667 568,664 614,666 C 670,668 710,684 744,709 C 766,726 780,740 793,753"
+            fill="none" stroke="#141820" stroke-width="2.6" stroke-dasharray="7,7" stroke-linecap="round" />
+      <path d="M 384,682 L 402,680"
+            fill="none" stroke="#141820" stroke-width="2.6" stroke-dasharray="7,7" stroke-linecap="round" />
+
+      <!-- 5. 发射谱线锯齿上行箭头 -->
+      <polyline points="1078,314 1110,278 1126,288 1158,252 1174,262 1212,220"
+                fill="none" stroke="#141820" stroke-width="2.6" stroke-linejoin="miter"
+                marker-end="url(#arrowBlack)" />
+
+      <!-- 6. 吸收谱线锯齿下行箭头 -->
+      <polyline points="1084,412 1106,432 1084,442 1110,468 1088,476 1064,492"
+                fill="none" stroke="#141820" stroke-width="2.6" stroke-linejoin="miter"
+                marker-end="url(#arrowBlack)" />
+
+      <!-- 7. SiO 对流螺旋上行箭头 -->
+      <path d="M 754,742
+               C 726,734 714,720 732,708
+               C 750,696 774,704 776,684
+               C 778,662 752,652 748,632
+               C 745,616 756,604 758,588"
+            fill="none" stroke="#141820" stroke-width="2.4" stroke-linecap="round"
+            marker-end="url(#arrowBlack)" />
+
+      <!-- 8. 卵石陷阱汇聚暗箭头 (左->右, 右->左) -->
+      <polygon points="790,728 898,728 898,719 926,739 898,759 898,750 790,750"
+               fill="url(#trapArrowL)" />
+      <polygon points="1220,728 1158,728 1158,719 1130,739 1158,759 1158,750 1220,750"
+               fill="url(#trapArrowR)" />
+    </g>
+
+    <!-- 层 7：中盘卵石聚集体、微行星与盘内尘埃微粒 -->
+    <g data-edit="illustration">
+      <!-- 卵石聚集体 (深酒红 var(--c6, #802632)，密集堆叠于中央陷阱) -->
+      <g fill="var(--c6, #802632)">
+        <circle cx="932" cy="744" r="5.0" /><circle cx="944" cy="738" r="5.8" /><circle cx="956" cy="746" r="4.6" />
+        <circle cx="964" cy="726" r="4.4" /><circle cx="974" cy="736" r="6.2" /><circle cx="984" cy="748" r="4.5" />
+        <circle cx="986" cy="720" r="5.2" /><circle cx="998" cy="730" r="6.6" /><circle cx="1010" cy="722" r="5.6" />
+        <circle cx="1016" cy="739" r="6.4" /><circle cx="1024" cy="716" r="5.4" /><circle cx="1030" cy="733" r="6.8" />
+        <circle cx="1040" cy="724" r="5.8" /><circle cx="1044" cy="742" r="6.0" /><circle cx="1050" cy="714" r="4.6" />
+        <circle cx="1058" cy="731" r="6.2" /><circle cx="1064" cy="720" r="5.2" /><circle cx="1068" cy="744" r="5.6" />
+        <circle cx="1076" cy="728" r="5.5" /><circle cx="1084" cy="746" r="4.9" /><circle cx="1088" cy="718" r="4.5" />
+        <circle cx="1096" cy="736" r="5.6" /><circle cx="1104" cy="748" r="4.8" /><circle cx="1110" cy="724" r="4.6" />
+        <circle cx="1118" cy="740" r="5.2" /><circle cx="1126" cy="732" r="4.2" /><circle cx="1132" cy="748" r="4.0" />
+        <circle cx="940" cy="716" r="3.4" /><circle cx="954" cy="712" r="3.8" /><circle cx="970" cy="708" r="3.5" />
+        <circle cx="984" cy="705" r="3.9" /><circle cx="1002" cy="707" r="4.2" /><circle cx="1018" cy="703" r="4.0" />
+        <circle cx="1034" cy="705" r="3.8" /><circle cx="1048" cy="704" r="3.4" /><circle cx="1064" cy="707" r="3.8" />
+        <circle cx="1078" cy="710" r="3.4" /><circle cx="1094" cy="710" r="3.2" /><circle cx="1114" cy="713" r="3.0" />
+        <circle cx="924" cy="730" r="3.4" /><circle cx="946" cy="722" r="4.0" /><circle cx="962" cy="740" r="4.8" />
+        <circle cx="990" cy="738" r="4.6" /><circle cx="1006" cy="748" r="5.0" /><circle cx="1034" cy="747" r="4.6" />
+        <circle cx="1058" cy="748" r="5.0" /><circle cx="1078" cy="742" r="4.4" /><circle cx="1102" cy="728" r="3.8" />
+        <circle cx="1146" cy="738" r="3.2" /><circle cx="1158" cy="746" r="3.0" /><circle cx="1174" cy="734" r="2.8" />
+        <circle cx="1188" cy="744" r="3.4" /><circle cx="1206" cy="738" r="3.0" /><circle cx="1224" cy="746" r="3.2" />
+        <circle cx="1240" cy="734" r="2.8" /><circle cx="1256" cy="744" r="3.4" /><circle cx="1276" cy="736" r="3.0" />
+        <circle cx="1294" cy="745" r="3.2" /><circle cx="1312" cy="734" r="2.8" /><circle cx="1328" cy="746" r="3.4" />
+        <circle cx="1344" cy="738" r="2.8" /><circle cx="1264" cy="726" r="2.3" /><circle cx="1298" cy="724" r="2.3" />
+        <circle cx="1324" cy="722" r="2.3" /><circle cx="1342" cy="720" r="2.3" /><circle cx="1244" cy="720" r="2.1" />
+      </g>
+
+      <!-- 3 个灰褐色微行星 (Planetesimals) -->
+      <g fill="#7F858D" stroke="#141820" stroke-width="1.6">
+        <path d="M 956,753 A 9.5,9 0 0 1 975,753 Z" />
+        <path d="M 984,753 A 15.5,13.5 0 0 1 1015,753 Z" />
+        <path d="M 1018,753 A 9,8 0 0 1 1036,753 Z" />
+      </g>
+
+      <!-- 全盘有机分布细微尘埃颗粒 -->
+      <g fill="#421222" opacity="0.62">
+        <circle cx="430" cy="735" r="1.4" /><circle cx="458" cy="712" r="1.3" /><circle cx="492" cy="738" r="1.5" />
+        <circle cx="516" cy="698" r="1.4" /><circle cx="534" cy="726" r="1.3" /><circle cx="556" cy="680" r="1.5" />
+        <circle cx="578" cy="714" r="1.4" /><circle cx="598" cy="740" r="1.6" /><circle cx="614" cy="662" r="1.3" />
+        <circle cx="636" cy="696" r="1.6" /><circle cx="654" cy="728" r="1.5" /><circle cx="672" cy="656" r="1.4" />
+        <circle cx="694" cy="688" r="1.5" /><circle cx="712" cy="716" r="1.4" /><circle cx="730" cy="642" r="1.5" />
+        <circle cx="748" cy="672" r="1.4" /><circle cx="766" cy="694" r="1.6" /><circle cx="788" cy="648" r="1.4" />
+        <circle cx="808" cy="684" r="1.5" /><circle cx="826" cy="666" r="1.4" /><circle cx="848" cy="702" r="1.6" />
+        <circle cx="868" cy="658" r="1.3" /><circle cx="890" cy="686" r="1.6" /><circle cx="912" cy="708" r="1.5" />
+        <circle cx="938" cy="674" r="1.5" /><circle cx="964" cy="656" r="1.4" /><circle cx="990" cy="682" r="1.6" />
+        <circle cx="1018" cy="664" r="1.5" /><circle cx="1046" cy="684" r="1.4" /><circle cx="1074" cy="658" r="1.6" />
+        <circle cx="1102" cy="686" r="1.4" /><circle cx="1132" cy="668" r="1.5" /><circle cx="1162" cy="692" r="1.6" />
+        <circle cx="1192" cy="672" r="1.4" /><circle cx="1224" cy="694" r="1.6" /><circle cx="1256" cy="668" r="1.5" />
+        <circle cx="1288" cy="692" r="1.5" /><circle cx="1318" cy="674" r="1.6" /><circle cx="1342" cy="696" r="1.5" />
+        <circle cx="468" cy="646" r="1.2" /><circle cx="508" cy="628" r="1.2" /><circle cx="546" cy="596" r="1.3" />
+        <circle cx="586" cy="574" r="1.2" /><circle cx="628" cy="548" r="1.3" /><circle cx="674" cy="524" r="1.2" />
+        <circle cx="718" cy="498" r="1.3" /><circle cx="764" cy="472" r="1.2" /><circle cx="812" cy="448" r="1.3" />
+        <circle cx="860" cy="422" r="1.2" /><circle cx="908" cy="400" r="1.2" /><circle cx="956" cy="380" r="1.2" />
+        <circle cx="1008" cy="366" r="1.2" /><circle cx="1064" cy="350" r="1.3" /><circle cx="1126" cy="336" r="1.2" />
+        <circle cx="1186" cy="316" r="1.2" /><circle cx="1238" cy="296" r="1.3" /><circle cx="1276" cy="338" r="1.2" />
+        <circle cx="642" cy="596" r="1.4" /><circle cx="696" cy="580" r="1.3" /><circle cx="748" cy="560" r="1.4" />
+        <circle cx="806" cy="542" r="1.3" /><circle cx="866" cy="526" r="1.4" /><circle cx="924" cy="512" r="1.3" />
+        <circle cx="984" cy="500" r="1.4" /><circle cx="1044" cy="490" r="1.3" /><circle cx="1104" cy="482" r="1.4" />
+        <circle cx="1164" cy="474" r="1.3" /><circle cx="1224" cy="466" r="1.4" /><circle cx="1284" cy="458" r="1.3" />
+        <circle cx="912" cy="282" r="1.2" /><circle cx="972" cy="244" r="1.2" /><circle cx="1042" cy="204" r="1.2" />
+        <circle cx="1112" cy="168" r="1.2" /><circle cx="1182" cy="134" r="1.2" /><circle cx="1240" cy="176" r="1.2" />
+        <circle cx="1286" cy="528" r="1.4" /><circle cx="1320" cy="558" r="1.4" /><circle cx="1264" cy="588" r="1.4" />
+        <circle cx="1196" cy="564" r="1.3" /><circle cx="1136" cy="550" r="1.3" /><circle cx="1076" cy="566" r="1.3" />
+        <circle cx="1016" cy="574" r="1.3" /><circle cx="956" cy="582" r="1.3" /><circle cx="896" cy="586" r="1.4" />
+        <circle cx="836" cy="588" r="1.4" /><circle cx="776" cy="584" r="1.3" /><circle cx="716" cy="616" r="1.4" />
+        <circle cx="656" cy="628" r="1.4" /><circle cx="596" cy="640" r="1.4" /><circle cx="536" cy="656" r="1.3" />
+        <circle cx="484" cy="672" r="1.3" /><circle cx="436" cy="698" r="1.3" /><circle cx="394" cy="726" r="1.3" />
+      </g>
+    </g>
+
+    <!-- 层 8：横轴刻度线 (对数坐标: 0.1, 1.0, 10.0 AU) -->
+    <g stroke="#141820" stroke-width="1.2" data-edit="illustration">
+      <line x1="355" y1="753" x2="355" y2="773" />
+      <line x1="745" y1="753" x2="745" y2="773" />
+      <line x1="1136" y1="753" x2="1136" y2="773" />
+    </g>
+  </svg>
+
+  <!-- 文字标注层 -->
+  <div class="lbl lbl-title lbl-center" data-edit="badge" style="left: 58px; top: 586px; width: 88px;">原恒星</div>
+  <div class="lbl lbl-sm lbl-rot" data-edit="badge" style="left: 204px; top: 534px; transform: rotate(-52deg);">视线</div>
+  <div class="lbl lbl-title lbl-center" data-edit="badge" style="left: 416px; top: 196px; width: 120px;">喷流<br />发射区？</div>
+  <div class="lbl lbl-md lbl-center" data-edit="formula" style="left: 368px; top: 356px; width: 102px;">CO<br />(2.3 μm)</div>
+
+  <!-- 箭头轴线文字 (精确居中落在蓝/红箭体中央，零越界) -->
+  <div class="lbl lbl-md lbl-rot" data-edit="formula" style="left: 602px; top: 194px; transform: rotate(-55deg); font-size: 18px;">喷流 (1–5 μm H<sub>2</sub>, mm SiO, CO)</div>
+  <div class="lbl lbl-md lbl-rot" data-edit="formula" style="left: 882px; top: 146px; transform: rotate(-55deg); font-size: 19px;">盘风 (5–17 μm H<sub>2</sub>)</div>
+
+  <div class="lbl lbl-title lbl-center" data-edit="badge" style="left: 1068px; top: 52px; width: 92px;">吸积盘</div>
+  <div class="lbl lbl-title lbl-center" data-edit="badge" style="left: 1278px; top: 34px; width: 112px;">包层</div>
+  <div class="lbl lbl-md lbl-center" data-edit="badge" style="left: 1280px; top: 82px; width: 108px;">冰相</div>
+  <div class="lbl lbl-md lbl-center" data-edit="formula" style="left: 1276px; top: 118px; width: 116px;">20–100 K</div>
+
+  <div class="lbl lbl-md lbl-center" data-edit="badge" style="left: 1094px; top: 304px; width: 106px;">发射谱线</div>
+  <div class="lbl lbl-md lbl-center" data-edit="badge" style="left: 1094px; top: 374px; width: 106px;">吸收谱线</div>
+  <div class="lbl lbl-md lbl-rot" data-edit="badge" style="left: 694px; top: 484px; transform: rotate(10deg); font-size: 20px;">晶态硅酸盐</div>
+
+  <!-- 12CO / 13CO / H2O, CO2 (均干净落在虚线之上，零穿字!) -->
+  <div class="lbl lbl-md" data-edit="formula" style="left: 446px; top: 548px;"><sup>12</sup>CO</div>
+  <div class="lbl lbl-md" data-edit="formula" style="left: 446px; top: 590px;"><sup>13</sup>CO</div>
+  <div class="lbl lbl-md lbl-center" data-edit="formula" style="left: 536px; top: 552px; width: 116px;">H<sub>2</sub>O, CO<sub>2</sub><br />(3–6 μm)</div>
+
+  <div class="lbl lbl-md lbl-center" data-edit="formula" style="left: 726px; top: 544px; width: 64px;">SiO</div>
+  <div class="lbl lbl-md lbl-center" data-edit="badge" style="left: 866px; top: 576px; width: 82px;">连续谱</div>
+  <div class="lbl lbl-md lbl-center" data-edit="formula" style="left: 1062px; top: 546px; width: 92px;">H<sub>2</sub>O<br />(17 μm)</div>
+  <div class="lbl lbl-md lbl-center" data-edit="formula" style="left: 1188px; top: 570px; width: 92px;">CO<sub>2</sub><br />(15 μm)</div>
+
+  <!-- 1,200 K 干净嵌在等温线缺口内 -->
+  <div class="lbl lbl-md lbl-center" data-edit="formula" style="left: 402px; top: 660px; width: 78px;">1,200 K</div>
+  <div class="lbl lbl-title lbl-center" data-edit="badge" style="left: 398px; top: 714px; width: 88px;">恒温区</div>
+
+  <div class="lbl lbl-sm lbl-center" data-edit="badge" style="left: 682px; top: 650px; width: 62px;">AOAs</div>
+  <div class="lbl lbl-sm lbl-center" data-edit="badge" style="left: 656px; top: 706px; width: 58px;">CAIs</div>
+  <div class="lbl lbl-md lbl-center" data-edit="badge" style="left: 912px; top: 672px; width: 204px;">卵石陷阱 / 微行星？</div>
+
+  <div class="lbl lbl-tick lbl-center" data-edit="formula" style="left: 325px; top: 778px; width: 60px;">0.1</div>
+  <div class="lbl lbl-tick lbl-center" data-edit="formula" style="left: 715px; top: 778px; width: 60px;">1.0</div>
+  <div class="lbl lbl-tick lbl-center" data-edit="formula" style="left: 1106px; top: 778px; width: 60px;">10.0</div>
+  <div class="lbl lbl-axis lbl-center" data-edit="badge" style="left: 670px; top: 824px; width: 150px;">半径 (AU)</div>
+</div>
+</body>
+</html>

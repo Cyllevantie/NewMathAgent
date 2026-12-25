@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多模态图结构与序列特征交叉注意力预测网络架构</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #26292e;
+    --ink-secondary: #596069;
+    --line-neutral: #c6cacf;
+    --line-dark: #6b7280;
+    --c1: #70ad47;
+    --c1-soft: #bddcad;
+    --c1-mid: #e2f0d9;
+    --c1-tint: #f3f8ef;
+    --c2: #f7c631;
+    --c2-soft: #ffd966;
+    --c2-tint: #ffefc1;
+    --c3: #5b89c4;
+    --c3-soft: #cfdbf6;
+    --c3-tint: #f1f5fa;
+    --c4: #4e8c45;
+    --c4-soft: #8ca252;
+    --c4-tint: #eef1e7;
+    --c5: #e6e7ea;
+    --c5-tint: #f2f3f5;
+    --c6: #e69f56;
+    --c6-tint: #fae5d0;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", Arial, sans-serif;
+    color: var(--ink-primary, #26292e);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1160px;
+    height: 1014px;
+    background: var(--canvas-bg, #ffffff);
+    overflow: hidden;
+  }
+
+  .panel-label {
+    position: absolute;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--ink-primary, #26292e);
+    line-height: 1;
+    z-index: 25;
+  }
+
+  .layer-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1160px;
+    height: 1014px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* ================= PANEL A ================= */
+  .output-title {
+    position: absolute;
+    left: 158px;
+    top: 52px;
+    width: 102px;
+    text-align: right;
+    font-size: 13.5px;
+    line-height: 1.3;
+    color: var(--ink-primary, #26292e);
+    font-weight: 500;
+    z-index: 10;
+  }
+
+  .token-row {
+    position: absolute;
+    left: 271px;
+    top: 55px;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    z-index: 10;
+  }
+  .tok {
+    width: 25px;
+    height: 27px;
+    border: 1px solid var(--line-neutral, #c6cacf);
+    background: var(--canvas-bg, #ffffff);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    color: var(--ink-primary, #26292e);
+    font-family: "Times New Roman", "Cambria Math", "Microsoft YaHei", serif;
+  }
+  .tok i { font-style: italic; margin-right: 0.5px; }
+  .tok sub { font-size: 9px; line-height: 0; vertical-align: -2.5px; }
+  .tok.y-full { background: var(--c2-soft, #ffd966); border-color: var(--c2, #f7c631); }
+  .tok.y-pale { background: var(--c2-tint, #ffefc1); border-color: var(--c2-soft, #ffd966); }
+  .tok.g-full { background: var(--c1-soft, #bddcad); border-color: var(--c1, #70ad47); }
+  .tok.g-pale { background: var(--c1-mid, #e2f0d9); border-color: var(--c1-soft, #bddcad); }
+  .tok.dots { border: none; background: transparent; width: 20px; font-weight: 700; letter-spacing: 1px; }
+
+  .ff-box {
+    position: absolute;
+    left: 292px;
+    top: 112px;
+    width: 202px;
+    height: 36px;
+    background: var(--c5, #e6e7ea);
+    border: 1px solid var(--line-neutral, #c6cacf);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink-primary, #26292e);
+    z-index: 10;
+  }
+
+  .minus-node {
+    position: absolute;
+    left: 376px;
+    top: 158px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--c5, #e6e7ea);
+    border: 1.4px solid #9fa5ad;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--ink-primary, #26292e);
+    z-index: 10;
+    line-height: 1;
+  }
+
+  .grad-bar-left {
+    position: absolute;
+    left: 165px;
+    top: 203px;
+    width: 175px;
+    height: 20px;
+    background: linear-gradient(90deg, var(--c2-tint, #ffefc1) 0%, var(--c2, #f7c631) 100%);
+    border: 1.2px solid #4b5058;
+    z-index: 10;
+  }
+  .grad-bar-right {
+    position: absolute;
+    left: 445px;
+    top: 203px;
+    width: 175px;
+    height: 20px;
+    background: linear-gradient(90deg, var(--c1-mid, #e2f0d9) 0%, var(--c1, #70ad47) 100%);
+    border: 1.2px solid #4b5058;
+    z-index: 10;
+  }
+
+  .asym-label {
+    position: absolute;
+    left: 24px;
+    top: 342px;
+    width: 98px;
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.42;
+    color: var(--ink-primary, #26292e);
+    font-weight: 500;
+    z-index: 10;
+  }
+
+  .branch-frame {
+    position: absolute;
+    top: 242px;
+    width: 244px;
+    height: 240px;
+    border: 1px solid var(--line-neutral, #c6cacf);
+    background: var(--canvas-bg, #ffffff);
+    z-index: 5;
+  }
+  .branch-frame.left { left: 130px; }
+  .branch-frame.right { left: 406px; }
+
+  .branch-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 244px;
+    height: 240px;
+    pointer-events: none;
+    z-index: 8;
+  }
+
+  .attn-box {
+    position: absolute;
+    left: 14px;
+    width: 216px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink-primary, #26292e);
+    z-index: 9;
+  }
+  .attn-box.yellow { background: var(--c2-soft, #ffd966); border: 1px solid var(--c2, #f7c631); }
+  .attn-box.green { background: var(--c1-soft, #bddcad); border: 1px solid var(--c1, #70ad47); }
+  .attn-box.top { top: 14px; }
+  .attn-box.bot { top: 181px; }
+
+  .stack-card {
+    position: absolute;
+    width: 146px;
+    height: 40px;
+    background: var(--c5-tint, #f2f3f5);
+    border: 1px solid #b5bac1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13.5px;
+    color: var(--ink-primary, #26292e);
+  }
+  .stack-card.s4 { left: 26px; top: 82px; z-index: 2; background: #eaeced; }
+  .stack-card.s3 { left: 35px; top: 90px; z-index: 3; background: #eef0f1; }
+  .stack-card.s2 { left: 44px; top: 98px; z-index: 4; background: #f1f2f4; }
+  .stack-card.s1 { left: 53px; top: 106px; z-index: 5; background: var(--c5-tint, #f2f3f5); }
+
+  .stack-xn {
+    position: absolute;
+    left: 205px;
+    top: 104px;
+    font-size: 13px;
+    color: var(--ink-secondary, #596069);
+    font-style: italic;
+    font-family: "Times New Roman", "Microsoft YaHei", serif;
+    z-index: 9;
+  }
+  .stack-xn span { font-style: normal; margin-right: 1px; }
+
+  .elem-sum-label {
+    position: absolute;
+    left: 333px;
+    top: 493px;
+    width: 120px;
+    text-align: center;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-primary, #26292e);
+    background: var(--canvas-bg, #ffffff);
+    padding: 0 5px;
+    z-index: 12;
+  }
+
+  /* Bottom-left sequence input histogram */
+  .seq-left-label {
+    position: absolute;
+    left: 56px;
+    top: 568px;
+    width: 86px;
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.38;
+    color: var(--ink-primary, #26292e);
+    font-weight: 500;
+    z-index: 10;
+  }
+
+  .binned-label {
+    position: absolute;
+    left: 158px;
+    top: 545px;
+    width: 86px;
+    text-align: right;
+    font-size: 12.5px;
+    line-height: 1.32;
+    color: #c29114;
+    font-weight: 500;
+    z-index: 10;
+  }
+
+  .tok-sub-label {
+    position: absolute;
+    left: 158px;
+    top: 604px;
+    width: 86px;
+    text-align: right;
+    font-size: 11.5px;
+    line-height: 1.3;
+    color: var(--ink-secondary, #596069);
+    z-index: 10;
+  }
+
+  .bar-group {
+    position: absolute;
+    left: 266px;
+    top: 534px;
+    width: 304px;
+    height: 94px;
+    z-index: 8;
+  }
+  .hist-bar-wrap {
+    position: absolute;
+    bottom: 28px;
+    width: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .hist-val {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #b5840d;
+    margin-bottom: 2px;
+    line-height: 1.05;
+  }
+  .hist-bar {
+    width: 24px;
+    border-radius: 1px 1px 0 0;
+  }
+  .hist-axis-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 27px;
+    height: 1px;
+    background: #d0d4da;
+  }
+  .hist-tick {
+    position: absolute;
+    bottom: 5px;
+    width: 40px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--ink-primary, #26292e);
+    white-space: nowrap;
+  }
+
+  /* Tokenized condition label */
+  .tok-cond-label {
+    position: absolute;
+    left: 656px;
+    top: 471px;
+    width: 78px;
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.28;
+    color: var(--ink-primary, #26292e);
+    background: var(--canvas-bg, #ffffff);
+    padding: 2px 3px;
+    z-index: 12;
+  }
+
+  /* Condition Input Box (bottom center) */
+  .cond-box {
+    position: absolute;
+    left: 616px;
+    top: 525px;
+    width: 146px;
+    height: 102px;
+    background: var(--c1-mid, #e2f0d9);
+    border: 1px solid #d2e4c7;
+    border-radius: 8px;
+    padding: 10px 9px 8px 9px;
+    z-index: 8;
+  }
+  .cond-title {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--c4, #4e8c45);
+    margin-bottom: 11px;
+    padding-left: 3px;
+    line-height: 1.2;
+  }
+  .cond-prism-svg {
+    position: absolute;
+    right: 9px;
+    top: 6px;
+    width: 44px;
+    height: 36px;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .cond-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .cond-tag {
+    background: rgba(255, 255, 255, 0.88);
+    border-radius: 3px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 500;
+    color: #456e2f;
+    white-space: nowrap;
+  }
+
+  /* Right Green Detail Panel */
+  .right-panel {
+    position: absolute;
+    left: 788px;
+    top: 15px;
+    width: 356px;
+    height: 612px;
+    background: var(--c1-tint, #f3f8ef);
+    border: 1px solid #e0ecd8;
+    border-radius: 14px;
+    padding: 14px 16px 12px 16px;
+    z-index: 6;
+  }
+  .rp-hdr {
+    width: 100%;
+    height: 26px;
+    background: var(--c1-mid, #e2f0d9);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--c4, #4e8c45);
+    letter-spacing: 0.3px;
+  }
+  .rp-hdr.sub {
+    height: 25px;
+    font-size: 12.5px;
+  }
+
+  /* Section 1 inside right panel */
+  .rp-sec1 {
+    position: relative;
+    height: 158px;
+    margin-top: 8px;
+  }
+  .rp-sec1-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 322px;
+    height: 158px;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .encoder-card {
+    position: absolute;
+    left: 162px;
+    top: 28px;
+    width: 144px;
+    height: 54px;
+    background: var(--c1-mid, #e2f0d9);
+    border: 1px solid #c5dfc0;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--c4, #4e8c45);
+    z-index: 3;
+  }
+  .vec-row {
+    position: absolute;
+    left: 168px;
+    top: 112px;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    z-index: 3;
+  }
+  .vec-cell {
+    width: 14px;
+    height: 14px;
+    border: 1px solid #6b9158;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .vec-cell.v-dark { background: #3e7a28; border-color: #2f5e1e; }
+  .vec-cell.v-mid { background: var(--c1, #70ad47); border-color: #5c8a3d; }
+  .vec-cell.v-light { background: var(--c1-soft, #bddcad); border-color: #8ab376; }
+  .vec-cell.v-pale { background: var(--c1-mid, #e2f0d9); border-color: #a9c79b; }
+  .vec-dots {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--c4, #4e8c45);
+    line-height: 1;
+    padding: 0 1px;
+  }
+  .vec-label-l {
+    position: absolute;
+    left: 169px;
+    top: 132px;
+    font-size: 11px;
+    color: var(--ink-primary, #26292e);
+  }
+  .vec-label-r {
+    position: absolute;
+    left: 189px;
+    top: 137px;
+    width: 96px;
+    text-align: center;
+    font-size: 11px;
+    color: var(--ink-primary, #26292e);
+  }
+
+  /* Section 2 inside right panel */
+  .rp-sec2 {
+    position: relative;
+    height: 196px;
+    margin-top: 6px;
+  }
+  .rp-sec2-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 322px;
+    height: 102px;
+    pointer-events: none;
+    z-index: 3;
+  }
+  .rp-graph-legend {
+    position: absolute;
+    left: 224px;
+    top: 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    font-size: 12px;
+    color: var(--ink-primary, #26292e);
+    z-index: 4;
+  }
+  .lg-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .lg-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1.3px solid var(--ink-primary, #26292e);
+  }
+  .lg-dot.blue { background: #9db7e0; }
+  .lg-dot.green { background: var(--c1-soft, #bddcad); }
+
+  .edge-legend-box {
+    position: absolute;
+    left: 0;
+    top: 104px;
+    width: 322px;
+    height: 82px;
+    border: 1px dashed #c4cfc1;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.56);
+    z-index: 3;
+  }
+  .edge-legend-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 322px;
+    height: 82px;
+    pointer-events: none;
+    z-index: 4;
+  }
+  .el-title-l {
+    position: absolute;
+    left: 10px;
+    top: 7px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-primary, #26292e);
+    z-index: 5;
+  }
+  .el-lbl {
+    position: absolute;
+    bottom: 6px;
+    font-size: 10px;
+    color: var(--ink-secondary, #596069);
+    text-align: center;
+    width: 52px;
+    z-index: 5;
+  }
+  .el-title-r1 {
+    position: absolute;
+    left: 174px;
+    top: 10px;
+    font-size: 10.5px;
+    line-height: 1.25;
+    color: var(--ink-primary, #26292e);
+    z-index: 5;
+  }
+  .el-title-r2 {
+    position: absolute;
+    left: 174px;
+    top: 46px;
+    font-size: 10.5px;
+    line-height: 1.25;
+    color: var(--ink-primary, #26292e);
+    z-index: 5;
+  }
+
+  /* Section 3 inside right panel (bottom 2 columns) */
+  .rp-sec3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-top: 6px;
+    height: 142px;
+  }
+  .rp-col {
+    position: relative;
+  }
+  .dose-svg {
+    position: absolute;
+    left: 0;
+    top: 28px;
+    width: 154px;
+    height: 114px;
+    pointer-events: none;
+    z-index: 3;
+  }
+  .dose-vert-l {
+    position: absolute;
+    left: 1px;
+    top: 76px;
+    transform: rotate(-90deg);
+    transform-origin: center center;
+    font-size: 10px;
+    color: var(--ink-primary, #26292e);
+    white-space: nowrap;
+    width: 78px;
+    margin-left: -32px;
+    text-align: center;
+    z-index: 4;
+  }
+  .dose-vert-r {
+    position: absolute;
+    right: 0px;
+    top: 76px;
+    transform: rotate(90deg);
+    transform-origin: center center;
+    font-size: 10px;
+    color: var(--ink-primary, #26292e);
+    white-space: nowrap;
+    width: 70px;
+    margin-right: -28px;
+    text-align: center;
+    z-index: 4;
+  }
+  .dose-ticks {
+    position: absolute;
+    left: 19px;
+    top: 34px;
+    height: 98px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--ink-primary, #26292e);
+    text-align: right;
+    width: 24px;
+    line-height: 1;
+    z-index: 4;
+  }
+  .dose-disc {
+    position: absolute;
+    left: 93px;
+    top: 46px;
+    height: 76px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--ink-primary, #26292e);
+    white-space: nowrap;
+    z-index: 4;
+  }
+
+  .time-table {
+    position: absolute;
+    left: 10px;
+    top: 38px;
+    width: 134px;
+    border-collapse: collapse;
+    font-size: 11.5px;
+    color: var(--ink-primary, #26292e);
+    text-align: center;
+    z-index: 4;
+  }
+  .time-table td {
+    border: 1.2px solid #7fb35f;
+    height: 23.5px;
+    padding: 0 4px;
+  }
+  .time-table tr:nth-child(1) td { background: #edf7e7; }
+  .time-table tr:nth-child(2) td { background: #dff0d5; }
+  .time-table tr:nth-child(3) td { background: #cce5bc; }
+  .time-table tr:nth-child(4) td { background: var(--c1-soft, #bddcad); }
+
+  /* ================= PANEL B ================= */
+  .panel-b-title {
+    position: absolute;
+    left: 44px;
+    top: 660px;
+    width: 356px;
+    text-align: center;
+    font-size: 15.5px;
+    font-weight: 500;
+    color: var(--ink-primary, #26292e);
+    z-index: 10;
+  }
+  .panel-b-frame {
+    position: absolute;
+    left: 18px;
+    top: 686px;
+    width: 402px;
+    height: 312px;
+    border: 1px solid var(--line-neutral, #c6cacf);
+    background: var(--canvas-bg, #ffffff);
+    z-index: 5;
+  }
+  .pb-vert-label {
+    position: absolute;
+    width: 80px;
+    text-align: center;
+    font-size: 13px;
+    color: var(--ink-primary, #26292e);
+    transform: rotate(-90deg);
+    transform-origin: center center;
+    white-space: nowrap;
+  }
+  .pb-vert-label.top { left: -16px; top: 68px; }
+  .pb-vert-label.bot { left: -16px; top: 226px; }
+
+  .pb-metric-row1 {
+    position: absolute;
+    left: 48px;
+    top: 15px;
+    width: 342px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .pb-metric-row2 {
+    position: absolute;
+    left: 48px;
+    top: 82px;
+    width: 342px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 9px;
+  }
+  .metric-tile {
+    height: 55px;
+    background: var(--c3-tint, #f1f5fa);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 13.5px;
+    line-height: 1.3;
+    font-weight: 500;
+    color: var(--ink-primary, #26292e);
+    padding: 4px 6px;
+  }
+  .pb-dashed-sep {
+    position: absolute;
+    left: 16px;
+    top: 154px;
+    width: 370px;
+    border-top: 1.4px dashed #c8cdd4;
+  }
+  .pb-scenarios {
+    position: absolute;
+    left: 48px;
+    top: 166px;
+    width: 342px;
+    height: 134px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 9px;
+  }
+  .scen-card {
+    position: relative;
+    padding-top: 7px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    font-size: 12.5px;
+    line-height: 1.25;
+    font-weight: 500;
+    color: var(--ink-primary, #26292e);
+  }
+  .scen-card.blue { background: var(--c3-tint, #f1f5fa); }
+  .scen-card.green { background: var(--c4-tint, #eef1e7); }
+  .scen-card.plain { background: var(--canvas-bg, #ffffff); }
+  .scen-title {
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 4px;
+  }
+  .scen-svg {
+    width: 96px;
+    height: 82px;
+    display: block;
+  }
+
+  /* ================= PANEL C ================= */
+  .c-box {
+    position: absolute;
+    left: 468px;
+    width: 276px;
+    height: 92px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 6;
+  }
+  .c-box.pre {
+    top: 686px;
+    background: var(--c3-tint, #f1f5fa);
+  }
+  .c-box.fine {
+    top: 862px;
+    background: var(--c4-tint, #eef1e7);
+  }
+  .c-box-left {
+    width: 98px;
+    font-size: 14.5px;
+    line-height: 1.38;
+    font-weight: 500;
+    text-align: center;
+  }
+  .c-box.pre .c-box-left { color: var(--c3, #5b89c4); }
+  .c-box.fine .c-box-left { color: var(--c4, #4e8c45); }
+  .c-box-inner {
+    width: 136px;
+    height: 60px;
+    background: rgba(255, 255, 255, 0.9);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 13.5px;
+    line-height: 1.35;
+    font-weight: 500;
+  }
+  .c-box.pre .c-box-inner { color: #b5c7e0; }
+  .c-box.fine .c-box-inner { color: #bacdb0; }
+
+  .c-stage-caption {
+    position: absolute;
+    left: 468px;
+    width: 276px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink-primary, #26292e);
+    z-index: 10;
+  }
+  .c-stage-caption.pre { top: 787px; }
+  .c-stage-caption.fine { top: 963px; }
+
+  .transfer-label {
+    position: absolute;
+    left: 904px;
+    top: 806px;
+    font-size: 13.5px;
+    line-height: 1.32;
+    font-weight: 500;
+    color: var(--ink-primary, #26292e);
+    z-index: 10;
+  }
+
+  .improved-caption {
+    position: absolute;
+    left: 1020px;
+    top: 948px;
+    width: 112px;
+    text-align: center;
+    font-size: 13.5px;
+    line-height: 1.35;
+    font-weight: 500;
+    color: var(--ink-primary, #26292e);
+    z-index: 10;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Panel Labels -->
+  <div class="panel-label" style="left:8px; top:8px;">a</div>
+  <div class="panel-label" style="left:16px; top:658px;">b</div>
+  <div class="panel-label" style="left:450px; top:658px;">c</div>
+
+  <!-- Master Background/Connector SVG Layer (outside cards) -->
+  <svg class="layer-svg" viewBox="0 0 1160 1014" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+    <defs>
+      <marker id="arrGray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1,1.5 L8.5,5 L1,8.5 Z" fill="#9ea5ad"/>
+      </marker>
+      <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1,1.5 L8.5,5 L1,8.5 Z" style="fill:var(--c1, #70ad47)"/>
+      </marker>
+      <marker id="arrYellow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1,1.5 L8.5,5 L1,8.5 Z" style="fill:var(--c2, #f7c631)"/>
+      </marker>
+      <marker id="arrDarkGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+        <path d="M1,2 L8,5 L1,8 Z" style="fill:var(--c4, #4e8c45)"/>
+      </marker>
+      <linearGradient id="fanGrad" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" style="stop-color:var(--c1-mid, #e2f0d9); stop-opacity:0.88"/>
+        <stop offset="100%" style="stop-color:var(--c1-tint, #f3f8ef); stop-opacity:0.75"/>
+      </linearGradient>
+    </defs>
+
+    <!-- Seamless Green Fan from Condition Box to Right Panel -->
+    <polygon points="758,528 790,26 790,618 758,625" fill="url(#fanGrad)" stroke="none"/>
+
+    <!-- Tiny Trend Arrows above Output Tokens -->
+    <line x1="283.5" y1="29" x2="283.5" y2="49" style="stroke:var(--c2, #f7c631)" stroke-width="2.2" marker-end="url(#arrYellow)"/>
+    <line x1="337.5" y1="50" x2="337.5" y2="30" style="stroke:var(--c1, #70ad47)" stroke-width="2.2" marker-end="url(#arrGreen)"/>
+    <line x1="418.5" y1="29" x2="418.5" y2="49" style="stroke:var(--c2, #f7c631)" stroke-width="2.2" marker-end="url(#arrYellow)"/>
+    <line x1="435" y1="41" x2="454" y2="41" stroke="#c5c9ce" stroke-width="2" marker-end="url(#arrGray)"/>
+    <line x1="494.5" y1="50" x2="494.5" y2="30" stroke="#c5c9ce" stroke-width="2" marker-end="url(#arrGray)"/>
+
+    <!-- Feedforward -> Output Tokens connector -->
+    <line x1="393" y1="112" x2="393" y2="87" stroke="#9ea5ad" stroke-width="1.3" marker-end="url(#arrGray)"/>
+    <!-- Minus -> Feedforward connector -->
+    <line x1="393" y1="158" x2="393" y2="149" stroke="#9ea5ad" stroke-width="1.2"/>
+    <!-- Gradient Bars -> Minus Node connectors -->
+    <polyline points="252.5,203 252.5,175 376,175" fill="none" stroke="#b5bac1" stroke-width="1.2"/>
+    <polyline points="532.5,203 532.5,175 410,175" fill="none" stroke="#b5bac1" stroke-width="1.2"/>
+    <!-- Top Attention -> Gradient Bars connectors -->
+    <line x1="252.5" y1="242" x2="252.5" y2="225" stroke="#b5bac1" stroke-width="1.2" marker-end="url(#arrGray)"/>
+    <line x1="532.5" y1="242" x2="532.5" y2="225" stroke="#b5bac1" stroke-width="1.2" marker-end="url(#arrGray)"/>
+
+    <!-- Bottom Sequence Input -> Both Branches (Element-wise sum) -->
+    <line x1="393" y1="534" x2="393" y2="504" stroke="#b5bac1" stroke-width="1.2"/>
+    <polyline points="252.5,482 252.5,504 532.5,504 532.5,482" fill="none" stroke="#b5bac1" stroke-width="1.2"/>
+
+    <!-- Tokenized Condition Routing to Both Cross-Attention Blocks -->
+    <polyline points="695,525 695,444 652,444" fill="none" stroke="#b5bac1" stroke-width="1.3" marker-end="url(#arrGray)"/>
+    <polyline points="695,465 695,278 652,278" fill="none" stroke="#b5bac1" stroke-width="1.3" marker-end="url(#arrGray)"/>
+
+    <!-- ======== PANEL C: Hollow Arrows, Neural Nets, Transfer Arrow, Bar Chart, Silhouette ======== -->
+    <!-- Hollow Blue Arrow 1 -->
+    <polygon points="758,727 796,727 796,720 818,732 796,744 796,737 758,737" style="fill:var(--c3-tint, #f1f5fa); stroke:var(--c3, #5b89c4)" stroke-width="1.6"/>
+    <!-- Hollow Green Arrow 2 -->
+    <polygon points="758,904 796,904 796,897 818,909 796,921 796,914 758,914" style="fill:var(--c1-tint, #f3f8ef); stroke:var(--c1, #70ad47)" stroke-width="1.5"/>
+    <!-- Hollow Green Arrow 3 -->
+    <polygon points="946,904 984,904 984,897 1006,909 984,921 984,914 946,914" style="fill:var(--c1-tint, #f3f8ef); stroke:var(--c1, #70ad47)" stroke-width="1.5"/>
+
+    <!-- Downward Transfer Arrow (Soft Blue) -->
+    <polygon points="877,788 891,788 891,840 899,840 884,858 869,840 877,840" style="fill:var(--c3-soft, #cfdbf6)"/>
+
+    <!-- Neural Network Icon 1 (Pretraining) -->
+    <g transform="translate(848,691)" stroke="#7f858d" stroke-width="1.8" fill="#ffffff">
+      <line x1="6" y1="8" x2="36" y2="23"/><line x1="6" y1="8" x2="36" y2="41"/>
+      <line x1="6" y1="30" x2="36" y2="23"/><line x1="6" y1="30" x2="36" y2="59"/>
+      <line x1="6" y1="52" x2="36" y2="23"/><line x1="6" y1="52" x2="36" y2="41"/>
+      <line x1="6" y1="74" x2="36" y2="41"/><line x1="6" y1="74" x2="36" y2="59"/>
+      <line x1="36" y1="23" x2="66" y2="8"/><line x1="36" y1="23" x2="66" y2="52"/>
+      <line x1="36" y1="41" x2="66" y2="30"/><line x1="36" y1="41" x2="66" y2="74"/>
+      <line x1="36" y1="59" x2="66" y2="30"/><line x1="36" y1="59" x2="66" y2="52"/>
+      <rect x="2" y="3" width="9" height="9"/><rect x="2" y="25" width="9" height="9"/>
+      <rect x="2" y="47" width="9" height="9"/><rect x="2" y="69" width="9" height="9"/>
+      <circle cx="36" cy="23" r="4.8"/><circle cx="36" cy="41" r="4.8"/><circle cx="36" cy="59" r="4.8"/>
+      <rect x="61.5" y="3" width="9" height="9"/><rect x="61.5" y="25" width="9" height="9"/>
+      <rect x="61.5" y="47" width="9" height="9"/><rect x="61.5" y="69" width="9" height="9"/>
+    </g>
+
+    <!-- Neural Network Icon 2 (Fine-tuning) -->
+    <g transform="translate(848,869)" stroke="#7f858d" stroke-width="1.8" fill="#ffffff">
+      <line x1="6" y1="8" x2="36" y2="23"/><line x1="6" y1="8" x2="36" y2="41"/>
+      <line x1="6" y1="30" x2="36" y2="23"/><line x1="6" y1="30" x2="36" y2="59"/>
+      <line x1="6" y1="52" x2="36" y2="23"/><line x1="6" y1="52" x2="36" y2="41"/>
+      <line x1="6" y1="74" x2="36" y2="41"/><line x1="6" y1="74" x2="36" y2="59"/>
+      <line x1="36" y1="23" x2="66" y2="8"/><line x1="36" y1="23" x2="66" y2="52"/>
+      <line x1="36" y1="41" x2="66" y2="30"/><line x1="36" y1="41" x2="66" y2="74"/>
+      <line x1="36" y1="59" x2="66" y2="30"/><line x1="36" y1="59" x2="66" y2="52"/>
+      <rect x="2" y="3" width="9" height="9"/><rect x="2" y="25" width="9" height="9"/>
+      <rect x="2" y="47" width="9" height="9"/><rect x="2" y="69" width="9" height="9"/>
+      <circle cx="36" cy="23" r="4.8"/><circle cx="36" cy="41" r="4.8"/><circle cx="36" cy="59" r="4.8"/>
+      <rect x="61.5" y="3" width="9" height="9"/><rect x="61.5" y="25" width="9" height="9"/>
+      <rect x="61.5" y="47" width="9" height="9"/><rect x="61.5" y="69" width="9" height="9"/>
+    </g>
+
+    <!-- Improved Prediction Rising Bars + Arrow + Agent Silhouette -->
+    <g transform="translate(1030,852)">
+      <rect x="2" y="54" width="16" height="36" style="fill:var(--c1-tint, #f3f8ef)" stroke="#8a9099" stroke-width="1"/>
+      <rect x="23" y="42" width="16" height="48" style="fill:var(--c1-mid, #e2f0d9)" stroke="#8a9099" stroke-width="1"/>
+      <rect x="44" y="30" width="16" height="60" fill="#d1e7c6" stroke="#8a9099" stroke-width="1"/>
+      <rect x="65" y="16" width="16" height="74" style="fill:var(--c1-soft, #bddcad)" stroke="#8a9099" stroke-width="1"/>
+      <polyline points="2,42 36,24 78,6" fill="none" style="stroke:var(--c4, #4e8c45)" stroke-width="2" marker-end="url(#arrDarkGreen)"/>
+      <g transform="translate(90,10)">
+        <circle cx="17" cy="11" r="10.5" style="fill:var(--c4-soft, #8ca252)"/>
+        <path d="M5,26 Q17,22 29,26 L29,56 Q29,60 25,60 L23,60 L23,80 L11,80 L11,60 L9,60 Q5,60 5,56 Z" style="fill:var(--c4-soft, #8ca252)"/>
+        <text x="17" y="48" font-size="15" font-weight="700" fill="#f5f9f2" text-anchor="middle">?</text>
+      </g>
+    </g>
+  </svg>
+
+  <!-- ======== HTML OVERLAY ELEMENTS: PANEL A ======== -->
+  <div class="output-title">特征状态<br>变化量</div>
+  <div class="token-row" data-edit="formula">
+    <div class="tok y-full"><i>z</i><sub>1</sub></div>
+    <div class="tok g-pale"><i>z</i><sub>2</sub></div>
+    <div class="tok g-full"><i>z</i><sub>3</sub></div>
+    <div class="tok y-pale"><i>z</i><sub>4</sub></div>
+    <div class="tok g-pale"><i>z</i><sub>5</sub></div>
+    <div class="tok y-full"><i>z</i><sub>6</sub></div>
+    <div class="tok"><i>z</i><sub>7</sub></div>
+    <div class="tok dots">...</div>
+    <div class="tok"><i>z</i><sub><i>n</i></sub></div>
+  </div>
+
+  <div class="ff-box" data-edit="card">前馈网络</div>
+  <div class="minus-node" data-edit="formula">−</div>
+  <div class="grad-bar-left" data-edit="badge"></div>
+  <div class="grad-bar-right" data-edit="badge"></div>
+
+  <div class="asym-label">非对称双流<br>网络</div>
+
+  <!-- Left Branch: Self-Attention Stack -->
+  <div class="branch-frame left" data-edit="card">
+    <div class="attn-box yellow top" data-edit="badge">自注意力层</div>
+    <div class="stack-card s4"></div>
+    <div class="stack-card s3"></div>
+    <div class="stack-card s2"></div>
+    <div class="stack-card s1">自注意力层</div>
+    <div class="stack-xn"><span>×</span><i>N</i></div>
+    <div class="attn-box yellow bot" data-edit="badge">自注意力层</div>
+    <svg class="branch-svg" viewBox="0 0 244 240" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arrBranchL" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+          <path d="M1,1.5 L8.5,5 L1,8.5 Z" fill="#8f96a0"/>
+        </marker>
+      </defs>
+      <!-- curved arrows inside branch -->
+      <path d="M122,181 C121,164 114,155 100,151" fill="none" stroke="#8f96a0" stroke-width="1.3" marker-end="url(#arrBranchL)"/>
+      <path d="M122,82 C120,69 114,64 102,61" fill="none" stroke="#8f96a0" stroke-width="1.3" marker-end="url(#arrBranchL)"/>
+      <!-- bracket -->
+      <path d="M188,82 L196,82 L196,146 L188,146" fill="none" stroke="#b0b6be" stroke-width="1.2"/>
+    </svg>
+  </div>
+
+  <!-- Right Branch: Cross-Attention Stack -->
+  <div class="branch-frame right" data-edit="card">
+    <div class="attn-box green top" data-edit="badge">交叉注意力层</div>
+    <div class="stack-card s4"></div>
+    <div class="stack-card s3"></div>
+    <div class="stack-card s2"></div>
+    <div class="stack-card s1">自注意力层</div>
+    <div class="stack-xn"><span>×</span><i>N</i></div>
+    <div class="attn-box green bot" data-edit="badge">交叉注意力层</div>
+    <svg class="branch-svg" viewBox="0 0 244 240" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arrBranchR" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+          <path d="M1,1.5 L8.5,5 L1,8.5 Z" fill="#8f96a0"/>
+        </marker>
+      </defs>
+      <path d="M122,181 C121,164 114,155 100,151" fill="none" stroke="#8f96a0" stroke-width="1.3" marker-end="url(#arrBranchR)"/>
+      <path d="M122,82 C120,69 114,64 102,61" fill="none" stroke="#8f96a0" stroke-width="1.3" marker-end="url(#arrBranchR)"/>
+      <path d="M188,82 L196,82 L196,146 L188,146" fill="none" stroke="#b0b6be" stroke-width="1.2"/>
+    </svg>
+  </div>
+
+  <div class="elem-sum-label">逐元素相加</div>
+
+  <!-- Bottom-left histogram sequence input -->
+  <div class="seq-left-label">基准状态<br>序列</div>
+  <div class="binned-label">离散化<br>特征值</div>
+  <div class="tok-sub-label">图拓扑增强<br>序列令牌</div>
+
+  <div class="bar-group" data-edit="card">
+    <div class="hist-axis-line"></div>
+    <div class="hist-bar-wrap" style="left:6px; width:40px;">
+      <div class="hist-val">2</div>
+      <div class="hist-bar" style="height:26px; background:var(--c2-soft, #ffd966);"></div>
+    </div>
+    <div class="hist-bar-wrap" style="left:58px; width:40px;">
+      <div class="hist-val">4</div>
+      <div class="hist-bar" style="height:50px; background:var(--c2, #f7c631);"></div>
+    </div>
+    <div class="hist-bar-wrap" style="left:110px; width:40px;">
+      <div class="hist-val">1</div>
+      <div class="hist-bar" style="height:14px; background:var(--c2-tint, #ffefc1);"></div>
+    </div>
+    <div class="hist-bar-wrap" style="left:162px; width:40px;">
+      <div class="hist-val">3</div>
+      <div class="hist-bar" style="height:38px; background:#ffcf40;"></div>
+    </div>
+    <div class="hist-bar-wrap" style="left:212px; width:30px; bottom:32px;">
+      <div style="font-size:15px; color:#596069; font-weight:700; letter-spacing:1px;">...</div>
+    </div>
+    <div class="hist-bar-wrap" style="left:254px; width:40px;">
+      <div class="hist-val">2</div>
+      <div class="hist-bar" style="height:26px; background:var(--c2-soft, #ffd966);"></div>
+    </div>
+
+    <div class="hist-tick" style="left:6px;">节点A</div>
+    <div class="hist-tick" style="left:58px;">节点B</div>
+    <div class="hist-tick" style="left:110px;">节点C</div>
+    <div class="hist-tick" style="left:162px;">节点D</div>
+    <div class="hist-tick" style="left:212px; width:30px;">...</div>
+    <div class="hist-tick" style="left:254px;">节点<i>N</i></div>
+  </div>
+
+  <!-- Tokenized Condition label -->
+  <div class="tok-cond-label">令牌化<br>条件特征</div>
+
+  <!-- Condition Input Card with inline visible prism/capsule icon -->
+  <div class="cond-box" data-edit="card">
+    <div class="cond-title">条件信号</div>
+    <svg class="cond-prism-svg" viewBox="0 0 44 36" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="14" cy="20" rx="9" ry="5" transform="rotate(-38 14 20)" style="fill:var(--c1, #70ad47)"/>
+      <ellipse cx="26" cy="12" rx="8.5" ry="4.8" transform="rotate(-38 26 12)" fill="#ffffff" style="stroke:var(--c1, #70ad47)" stroke-width="1.4"/>
+      <circle cx="30" cy="26" r="3.2" style="fill:var(--c1-soft, #bddcad); stroke:var(--c1, #70ad47)" stroke-width="0.6"/>
+      <circle cx="38" cy="22" r="2.2" style="fill:var(--c4-soft, #8ca252)"/>
+      <circle cx="36" cy="30" r="1.9" style="fill:var(--c4, #4e8c45)"/>
+    </svg>
+    <div class="cond-grid">
+      <div class="cond-tag" data-edit="badge">结构特征</div>
+      <div class="cond-tag" data-edit="badge">强弱等级</div>
+      <div class="cond-tag" data-edit="badge">拓扑关联</div>
+      <div class="cond-tag" data-edit="badge">时间步长</div>
+    </div>
+  </div>
+
+  <!-- Right Detail Panel (all SVGs placed inline inside sections for guaranteed layering) -->
+  <div class="right-panel" data-edit="card">
+    <div class="rp-hdr">结构序列编码信息</div>
+
+    <div class="rp-sec1">
+      <svg class="rp-sec1-svg" viewBox="0 0 322 158" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrRP1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+            <path d="M1,1.5 L8.5,5 L1,8.5 Z" style="fill:var(--c4, #4e8c45)"/>
+          </marker>
+        </defs>
+        <!-- Hexagonal Ring Graph Motif -->
+        <g transform="translate(22,22)">
+          <polygon points="36,12 61,27 61,56 36,70 11,56 11,27" fill="none" stroke="#596069" stroke-width="1.5"/>
+          <polygon points="36,19 54,30 54,52 36,63" fill="none" stroke="#9ea5ad" stroke-width="0.9" stroke-dasharray="2.5,2"/>
+          <!-- Attached peripheral edges -->
+          <line x1="36" y1="12" x2="36" y2="-4" stroke="#596069" stroke-width="1.4"/>
+          <line x1="11" y1="56" x2="-4" y2="65" stroke="#596069" stroke-width="1.4"/>
+          <line x1="61" y1="27" x2="76" y2="18" stroke="#596069" stroke-width="1.4"/>
+          <!-- Nodes -->
+          <circle cx="36" cy="12" r="4" fill="#ffffff" style="stroke:var(--c3, #5b89c4)" stroke-width="1.5"/>
+          <circle cx="61" cy="27" r="3.6" style="fill:var(--c1-mid, #e2f0d9); stroke:var(--c1, #70ad47)" stroke-width="1.4"/>
+          <circle cx="61" cy="56" r="3.4" fill="#ffffff" stroke="#596069" stroke-width="1.4"/>
+          <circle cx="36" cy="70" r="3.4" fill="#ffffff" stroke="#596069" stroke-width="1.4"/>
+          <circle cx="11" cy="56" r="4" style="fill:var(--c2-tint, #ffefc1); stroke:var(--c2, #f7c631)" stroke-width="1.5"/>
+          <circle cx="11" cy="27" r="3.4" fill="#ffffff" stroke="#596069" stroke-width="1.4"/>
+          <circle cx="36" cy="-4" r="4.4" style="fill:var(--c1-soft, #bddcad); stroke:var(--c4, #4e8c45)" stroke-width="1.3"/>
+          <circle cx="-4" cy="65" r="4.4" style="fill:var(--c3-tint, #f1f5fa); stroke:var(--c3, #5b89c4)" stroke-width="1.3"/>
+          <circle cx="76" cy="18" r="4.4" style="fill:var(--c2-tint, #ffefc1); stroke:var(--c2, #f7c631)" stroke-width="1.3"/>
+          <text x="44" y="-1" font-size="9.5" style="fill:var(--c4, #4e8c45)" font-weight="600">u<tspan dy="2" font-size="7">1</tspan></text>
+          <text x="83" y="21" font-size="9.5" fill="#b5840d" font-weight="600">u<tspan dy="2" font-size="7">2</tspan></text>
+          <text x="-19" y="79" font-size="9.5" style="fill:var(--c3, #5b89c4)" font-weight="600">v<tspan dy="2" font-size="7">1</tspan></text>
+        </g>
+        <!-- Arrow from ring graph to encoder -->
+        <line x1="118" y1="55" x2="156" y2="55" style="stroke:var(--c4, #4e8c45)" stroke-width="1.4" marker-end="url(#arrRP1)"/>
+        <!-- Down arrow from encoder to vector cells -->
+        <line x1="234" y1="82" x2="234" y2="106" style="stroke:var(--c4, #4e8c45)" stroke-width="1.4" marker-end="url(#arrRP1)"/>
+        <!-- Bracket under Atom/Node feature cells -->
+        <path d="M193,129 L193,133 L281,133 L281,129" fill="none" stroke="#596069" stroke-width="1"/>
+        <line x1="237" y1="133" x2="237" y2="136" stroke="#596069" stroke-width="1"/>
+      </svg>
+
+      <div class="encoder-card" data-edit="badge">
+        <svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <g style="stroke:var(--c4, #4e8c45)" stroke-width="1.5" fill="none" stroke-linecap="round">
+            <line x1="12" y1="2" x2="12" y2="22"/>
+            <line x1="3.2" y1="7" x2="20.8" y2="17"/>
+            <line x1="20.8" y1="7" x2="3.2" y2="17"/>
+            <polyline points="9,4.5 12,7.5 15,4.5"/>
+            <polyline points="9,19.5 12,16.5 15,19.5"/>
+            <circle cx="12" cy="12" r="2.2" style="fill:var(--c4, #4e8c45)"/>
+          </g>
+        </svg>
+        <span>图编码器</span>
+      </div>
+
+      <div class="vec-row">
+        <div class="vec-cell" style="margin-right:8px;"></div>
+        <div class="vec-cell v-dark"></div>
+        <div class="vec-cell v-mid"></div>
+        <div class="vec-cell v-light"></div>
+        <div class="vec-cell v-pale"></div>
+        <div class="vec-dots">...</div>
+        <div class="vec-cell"></div>
+      </div>
+      <div class="vec-label-l">图</div>
+      <div class="vec-label-r">节点特征</div>
+    </div>
+
+    <div class="rp-hdr">跨模态关联拓扑信息</div>
+
+    <div class="rp-sec2">
+      <!-- Bipartite Cross-Modal Knowledge Graph -->
+      <svg class="rp-sec2-svg" viewBox="0 0 322 102" xmlns="http://www.w3.org/2000/svg">
+        <g transform="translate(22,10)">
+          <!-- Warm cluster halos behind left sequence nodes -->
+          <ellipse cx="42" cy="24" rx="20" ry="12" transform="rotate(-14 42 24)" style="fill:var(--c6-tint, #fae5d0); stroke:var(--c6, #e69f56)" stroke-width="1.2"/>
+          <ellipse cx="82" cy="25" rx="19" ry="11" transform="rotate(14 82 25)" style="fill:var(--c6-tint, #fae5d0); stroke:var(--c6, #e69f56)" stroke-width="1.2"/>
+          <ellipse cx="64" cy="60" rx="23" ry="12" transform="rotate(-7 64 60)" style="fill:var(--c6-tint, #fae5d0); stroke:var(--c6, #e69f56)" stroke-width="1.2"/>
+
+          <!-- Cross-modal dashed edges -->
+          <line x1="56" y1="18" x2="132" y2="16" stroke="#8a929c" stroke-width="1.05" stroke-dasharray="3,2.5"/>
+          <line x1="94" y1="26" x2="152" y2="23" stroke="#8a929c" stroke-width="1.05" stroke-dasharray="3,2.5"/>
+          <line x1="92" y1="30" x2="136" y2="48" stroke="#8a929c" stroke-width="1.05" stroke-dasharray="3,2.5"/>
+          <line x1="78" y1="54" x2="148" y2="44" stroke="#8a929c" stroke-width="1.05" stroke-dasharray="3,2.5"/>
+          <line x1="76" y1="62" x2="154" y2="65" stroke="#8a929c" stroke-width="1.05" stroke-dasharray="3,2.5"/>
+
+          <!-- Intra-sequence edges -->
+          <line x1="20" y1="28" x2="36" y2="20" stroke="#c87d1a" stroke-width="1.4"/>
+          <line x1="20" y1="28" x2="26" y2="54" stroke="#c87d1a" stroke-width="1.4"/>
+          <line x1="26" y1="54" x2="54" y2="60" stroke="#26292e" stroke-width="1.2"/>
+          <line x1="48" y1="26" x2="72" y2="22" stroke="#26292e" stroke-width="1.2"/>
+          <line x1="36" y1="20" x2="48" y2="26" stroke="#c87d1a" stroke-width="1.2"/>
+          <line x1="48" y1="26" x2="54" y2="60" stroke="#596069" stroke-width="1.1"/>
+          <line x1="72" y1="22" x2="92" y2="30" stroke="#c87d1a" stroke-width="1.3"/>
+          <line x1="72" y1="22" x2="75" y2="57" stroke="#26292e" stroke-width="1.2"/>
+          <line x1="92" y1="30" x2="75" y2="57" stroke="#26292e" stroke-width="1.2"/>
+          <line x1="54" y1="60" x2="75" y2="57" stroke="#c87d1a" stroke-width="1.3"/>
+
+          <!-- Intra-condition green edges -->
+          <line x1="132" y1="16" x2="154" y2="22" style="stroke:var(--c4, #4e8c45)" stroke-width="1.3"/>
+          <line x1="132" y1="16" x2="136" y2="48" style="stroke:var(--c4, #4e8c45)" stroke-width="1.2"/>
+          <line x1="154" y1="22" x2="168" y2="42" style="stroke:var(--c4, #4e8c45)" stroke-width="1.3"/>
+          <line x1="136" y1="48" x2="168" y2="42" style="stroke:var(--c4, #4e8c45)" stroke-width="1.2"/>
+          <line x1="136" y1="48" x2="154" y2="65" style="stroke:var(--c4, #4e8c45)" stroke-width="1.2"/>
+          <line x1="168" y1="42" x2="154" y2="65" style="stroke:var(--c4, #4e8c45)" stroke-width="1.3"/>
+          <line x1="154" y1="22" x2="148" y2="44" style="stroke:var(--c4, #4e8c45)" stroke-width="1.1"/>
+
+          <!-- Left sequence nodes (blue-lavender) -->
+          <circle cx="20" cy="28" r="4.6" fill="#9db7e0" stroke="#26292e" stroke-width="1.2"/>
+          <circle cx="36" cy="20" r="4.6" fill="#9db7e0" stroke="#26292e" stroke-width="1.2"/>
+          <circle cx="48" cy="26" r="4.6" fill="#9db7e0" stroke="#26292e" stroke-width="1.2"/>
+          <circle cx="72" cy="22" r="4.6" fill="#9db7e0" stroke="#26292e" stroke-width="1.2"/>
+          <circle cx="92" cy="30" r="4.6" fill="#9db7e0" stroke="#26292e" stroke-width="1.2"/>
+          <circle cx="26" cy="54" r="4.6" fill="#9db7e0" stroke="#26292e" stroke-width="1.2"/>
+          <circle cx="54" cy="60" r="4.6" fill="#9db7e0" stroke="#26292e" stroke-width="1.2"/>
+          <circle cx="75" cy="57" r="4.6" fill="#9db7e0" stroke="#26292e" stroke-width="1.2"/>
+
+          <!-- Right condition nodes (sage green) -->
+          <circle cx="132" cy="16" r="4.6" style="fill:var(--c1-soft, #bddcad)" stroke="#26292e" stroke-width="1.2"/>
+          <circle cx="154" cy="22" r="4.6" style="fill:var(--c1-soft, #bddcad)" stroke="#26292e" stroke-width="1.2"/>
+          <circle cx="136" cy="48" r="4.6" style="fill:var(--c1-soft, #bddcad)" stroke="#26292e" stroke-width="1.2"/>
+          <circle cx="148" cy="44" r="4.6" style="fill:var(--c1-soft, #bddcad)" stroke="#26292e" stroke-width="1.2"/>
+          <circle cx="168" cy="42" r="4.6" style="fill:var(--c1-soft, #bddcad)" stroke="#26292e" stroke-width="1.2"/>
+          <circle cx="154" cy="65" r="4.6" style="fill:var(--c1-soft, #bddcad)" stroke="#26292e" stroke-width="1.2"/>
+        </g>
+      </svg>
+
+      <div class="rp-graph-legend">
+        <div class="lg-item"><span class="lg-dot blue"></span><span>序列节点</span></div>
+        <div class="lg-item"><span class="lg-dot green"></span><span>条件节点</span></div>
+      </div>
+
+      <div class="edge-legend-box">
+        <svg class="edge-legend-svg" viewBox="0 0 322 82" xmlns="http://www.w3.org/2000/svg">
+          <!-- Local adjacency dense cluster -->
+          <g transform="translate(20,34)" style="stroke:var(--c2, #f7c631)" stroke-width="1.3">
+            <line x1="0" y1="6" x2="10" y2="0"/><line x1="0" y1="6" x2="22" y2="4"/>
+            <line x1="0" y1="6" x2="6" y2="20"/><line x1="10" y1="0" x2="22" y2="4"/>
+            <line x1="10" y1="0" x2="18" y2="22"/><line x1="22" y1="4" x2="26" y2="16"/>
+            <line x1="6" y1="20" x2="18" y2="22"/><line x1="26" y1="16" x2="18" y2="22"/>
+            <circle cx="0" cy="6" r="3" fill="#9db7e0" stroke="none"/>
+            <circle cx="10" cy="0" r="3" fill="#9db7e0" stroke="none"/>
+            <circle cx="22" cy="4" r="3" fill="#9db7e0" stroke="none"/>
+            <circle cx="6" cy="20" r="3" fill="#9db7e0" stroke="none"/>
+            <circle cx="18" cy="22" r="3" fill="#9db7e0" stroke="none"/>
+            <circle cx="26" cy="16" r="3" fill="#9db7e0" stroke="none"/>
+          </g>
+          <!-- Correlation 3-node chain -->
+          <g transform="translate(72,34)">
+            <line x1="2" y1="18" x2="14" y2="5" stroke="#596069" stroke-width="1.3"/>
+            <line x1="14" y1="5" x2="25" y2="14" stroke="#596069" stroke-width="1.3"/>
+            <circle cx="2" cy="18" r="3.4" fill="#9db7e0"/>
+            <circle cx="14" cy="5" r="3.4" fill="#9db7e0"/>
+            <circle cx="25" cy="14" r="3.4" fill="#9db7e0"/>
+          </g>
+          <!-- Pathway DAG halo motif -->
+          <g transform="translate(122,32)">
+            <ellipse cx="14" cy="14" rx="14" ry="8" transform="rotate(-38 14 14)" style="fill:var(--c6-tint, #fae5d0); stroke:var(--c6, #e69f56)" stroke-width="1.1"/>
+            <line x1="5" y1="21" x2="14" y2="13" stroke="#d48836" stroke-width="1.1"/>
+            <line x1="14" y1="13" x2="23" y2="6" stroke="#d48836" stroke-width="1.1"/>
+            <circle cx="5" cy="21" r="2.8" fill="#9db7e0"/>
+            <circle cx="14" cy="13" r="2.8" fill="#9db7e0"/>
+            <circle cx="23" cy="6" r="2.8" fill="#9db7e0"/>
+          </g>
+          <!-- Divider line -->
+          <line x1="164" y1="10" x2="164" y2="72" stroke="#dce3da" stroke-width="1" stroke-dasharray="2,2"/>
+          <!-- Right side: Cross-modal dashed pair & Condition-condition solid pair -->
+          <line x1="264" y1="24" x2="299" y2="24" stroke="#7c8594" stroke-width="1.5" stroke-dasharray="3.5,2.5"/>
+          <circle cx="262" cy="24" r="4.5" fill="#9db7e0" stroke="#5c769d" stroke-width="1"/>
+          <circle cx="301" cy="24" r="4.5" style="fill:var(--c1-soft, #bddcad); stroke:var(--c4, #4e8c45)" stroke-width="1"/>
+
+          <line x1="264" y1="60" x2="299" y2="60" style="stroke:var(--c4, #4e8c45)" stroke-width="1.7"/>
+          <circle cx="262" cy="60" r="4.5" style="fill:var(--c1-soft, #bddcad); stroke:var(--c4, #4e8c45)" stroke-width="1"/>
+          <circle cx="301" cy="60" r="4.5" style="fill:var(--c1-soft, #bddcad); stroke:var(--c4, #4e8c45)" stroke-width="1"/>
+        </svg>
+
+        <div class="el-title-l">序列—序列边</div>
+        <div class="el-lbl" style="left:8px;">局部邻接</div>
+        <div class="el-lbl" style="left:60px;">相关边</div>
+        <div class="el-lbl" style="left:110px;">路径边</div>
+
+        <div class="el-title-r1">条件—序列边<br>(跨模态)</div>
+        <div class="el-title-r2">条件—条件边<br>(结构相似)</div>
+      </div>
+    </div>
+
+    <div class="rp-sec3">
+      <div class="rp-col">
+        <div class="rp-hdr sub">连续/离散强度</div>
+        <svg class="dose-svg" viewBox="0 0 154 114" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="doseGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" style="stop-color:var(--c1-mid, #e2f0d9)"/>
+              <stop offset="100%" style="stop-color:var(--c1, #70ad47)"/>
+            </linearGradient>
+          </defs>
+          <!-- Tapered wedge bar -->
+          <polygon points="59,8 71,8 82,106 48,106" fill="url(#doseGrad)" stroke="none"/>
+          <!-- Discrete level brackets -->
+          <path d="M76,17 L83,17 L83,38 L76,38" fill="none" stroke="#8ab376" stroke-width="1.1"/>
+          <path d="M79,45 L85,45 L85,66 L79,66" fill="none" stroke="#8ab376" stroke-width="1.1"/>
+          <path d="M82,73 L87,73 L87,94 L82,94" fill="none" stroke="#8ab376" stroke-width="1.1"/>
+        </svg>
+        <div class="dose-vert-l">连续量 (尺度)</div>
+        <div class="dose-ticks">
+          <span>0.1</span>
+          <span>0.4</span>
+          <span>1.1</span>
+          <span>3.4</span>
+          <span>5.2</span>
+          <span>7.5</span>
+          <span>10.1</span>
+        </div>
+        <div class="dose-disc">
+          <span>等级 1</span>
+          <span>等级 2</span>
+          <span>等级 3</span>
+        </div>
+        <div class="dose-vert-r">离散档</div>
+      </div>
+
+      <div class="rp-col">
+        <div class="rp-hdr sub">时间步编码</div>
+        <table class="time-table">
+          <tr><td>3 h</td><td>时段 1</td></tr>
+          <tr><td>6 h</td><td>时段 2</td></tr>
+          <tr><td>24 h</td><td>时段 3</td></tr>
+          <tr><td>...</td><td>...</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======== HTML OVERLAY ELEMENTS: PANEL B ======== -->
+  <div class="panel-b-title">多维评估框架</div>
+  <div class="panel-b-frame" data-edit="card">
+    <div class="pb-vert-label top">评估指标</div>
+    <div class="pb-vert-label bot">泛化场景</div>
+
+    <div class="pb-metric-row1">
+      <div class="metric-tile" data-edit="badge">误差指标</div>
+      <div class="metric-tile" data-edit="badge">拟合优度<br>指标</div>
+    </div>
+    <div class="pb-metric-row2">
+      <div class="metric-tile" data-edit="badge">相关性<br>指标</div>
+      <div class="metric-tile" data-edit="badge">分布匹配<br>指标</div>
+      <div class="metric-tile" data-edit="badge">精度指标</div>
+    </div>
+
+    <div class="pb-dashed-sep"></div>
+
+    <div class="pb-scenarios">
+      <div class="scen-card blue">
+        <div class="scen-title">未见域<br>序列样本</div>
+        <svg class="scen-svg" viewBox="0 0 96 82" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrScen1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+              <path d="M1,1.5 L8.5,5 L1,8.5 Z" fill="#596069"/>
+            </marker>
+          </defs>
+          <circle cx="25" cy="18" r="10.5" fill="#b7c6e3" stroke="#6d82ab" stroke-width="1.1"/>
+          <circle cx="38" cy="27" r="9.5" fill="#e6b097" stroke="#b57458" stroke-width="1.1"/>
+          <circle cx="44" cy="14" r="8.2" style="fill:var(--c1-soft, #bddcad); stroke:var(--c4, #4e8c45)" stroke-width="1"/>
+          <circle cx="32" cy="19" r="5" style="fill:var(--c2-soft, #ffd966); stroke:var(--c2, #f7c631)" stroke-width="0.9"/>
+          <path d="M48,26 Q66,35 63,54" fill="none" stroke="#596069" stroke-width="1.3" stroke-dasharray="3,2.5" marker-end="url(#arrScen1)"/>
+          <circle cx="62" cy="67" r="11.5" fill="#dfe2e6" stroke="#8a9099" stroke-width="1.1"/>
+          <circle cx="58" cy="66" r="3" fill="#ffffff" stroke="#8a9099" stroke-width="0.9"/>
+          <circle cx="66" cy="69" r="2.2" fill="#bfc4cb"/>
+        </svg>
+      </div>
+
+      <div class="scen-card green">
+        <div class="scen-title">未见域<br>条件样本</div>
+        <svg class="scen-svg" viewBox="0 0 96 82" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrScen2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+              <path d="M1,1.5 L8.5,5 L1,8.5 Z" fill="#596069"/>
+            </marker>
+          </defs>
+          <g transform="translate(14,4) rotate(-18 16 12)">
+            <rect x="2" y="6" width="14" height="10" rx="5" fill="#7784ce"/>
+            <rect x="13" y="6" width="14" height="10" rx="5" fill="#e5ecf8" stroke="#7784ce" stroke-width="0.9"/>
+          </g>
+          <g transform="translate(17,22) rotate(8 16 12)">
+            <rect x="2" y="6" width="14" height="10" rx="5" style="fill:var(--c2, #f7c631)"/>
+            <rect x="13" y="6" width="14" height="10" rx="5" style="fill:var(--c2-tint, #ffefc1); stroke:var(--c2, #f7c631)" stroke-width="0.9"/>
+          </g>
+          <path d="M47,26 Q66,34 64,51" fill="none" stroke="#596069" stroke-width="1.3" stroke-dasharray="3,2.5" marker-end="url(#arrScen2)"/>
+          <g transform="translate(46,56) rotate(-14 16 10)">
+            <rect x="2" y="4" width="14" height="10" rx="5" fill="#9da3ab"/>
+            <rect x="13" y="4" width="14" height="10" rx="5" fill="#eceeef" stroke="#9da3ab" stroke-width="0.9"/>
+          </g>
+        </svg>
+      </div>
+
+      <div class="scen-card plain">
+        <div class="scen-title">未见强度—<br>时间组合</div>
+        <svg class="scen-svg" viewBox="0 0 96 82" xmlns="http://www.w3.org/2000/svg">
+          <line x1="20" y1="64" x2="20" y2="8" stroke="#596069" stroke-width="1.3"/>
+          <line x1="20" y1="64" x2="88" y2="64" stroke="#596069" stroke-width="1.3"/>
+          <path d="M20,64 Q40,10 56,28 T85,56" fill="none" stroke="#747b85" stroke-width="1.4" stroke-dasharray="3.5,2.5"/>
+          <circle cx="31" cy="45" r="3.2" style="fill:var(--c3, #5b89c4)"/>
+          <circle cx="52" cy="23" r="3.2" style="fill:var(--c1, #70ad47)"/>
+          <circle cx="74" cy="44" r="3.2" fill="#bfc5ce"/>
+          <text x="-36" y="13" transform="rotate(-90)" font-size="10" fill="#4a5059" text-anchor="middle">强度</text>
+          <text x="54" y="77" font-size="10" fill="#4a5059" text-anchor="middle">时间</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======== HTML OVERLAY ELEMENTS: PANEL C ======== -->
+  <div class="c-box pre" data-edit="card">
+    <div class="c-box-left">大规模<br>源域数据集</div>
+    <div class="c-box-inner">通用基准<br>语料库</div>
+  </div>
+  <div class="c-stage-caption pre">预训练</div>
+
+  <div class="c-box fine" data-edit="card">
+    <div class="c-box-left">小规模<br>目标域数据集</div>
+    <div class="c-box-inner">特定场景<br>实测集</div>
+  </div>
+  <div class="c-stage-caption fine">微调</div>
+
+  <div class="transfer-label">知识<br>迁移</div>
+  <div class="improved-caption">预测性能<br>显著提升</div>
+</div>
+</body>
+</html>

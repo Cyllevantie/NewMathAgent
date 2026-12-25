@@ -129,6 +129,8 @@ export interface FlowchartTemplateItem {
   section: string;
   desc: string;
   keywords: string[];
+  tags?: string[];
+  origin_journal?: string;
   file: string;
   scene_file?: string;
   render_mode?: "html" | "scene";
@@ -150,6 +152,8 @@ export interface SciChartCatalogItem {
   family_key: string;
   scope: ChartColorScope;
   source_group?: string;
+  tags?: string[];
+  origin_journal?: string;
   svg_file?: string;
   script_file?: string;
   preview_kind?: string;
