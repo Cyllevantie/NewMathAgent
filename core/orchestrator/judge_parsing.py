@@ -158,9 +158,11 @@ def verdict_to_repair_ticket(
     findings = verdict.issues
     summary = verdict.summary
     if verdict.track_statuses:
-        # A timed-out reviewer is not evidence of a mathematical defect.
+        # Only an unavailable reviewer is excluded (a timed-out reviewer is not evidence of a
+        # defect). Findings from pass/advisory tracks are real minor/advisory observations and
+        # must reach repair when another track fails, or they silently survive into delivery.
         findings = [i for i in findings if i.track == "upstream_guard"
-                    or verdict.track_statuses.get(i.track) == "verified_failure"]
+                    or verdict.track_statuses.get(i.track) != "unavailable"]
         findings.sort(key=lambda i: ("blocker", "major", "minor", "advisory").index(i.severity))
         if verdict.status == "unavailable":
             summary = "仅处理已完成评审确认的缺陷。未完成的评审由编排器在修订后重新执行。"

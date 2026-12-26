@@ -127,8 +127,8 @@ def test_hidden9_tool_error_resolves_tool_name_via_tool_call_id() -> None:
 def test_p1_48_red_and_yellow_cache_alerts_override_green_lamp(tmp_path: Path) -> None:
     """P1-48: overall >=85% hit rate must not mask red/yellow step alerts in tier1/tier2/badge."""
     store = TelemetryStore(tmp_path / "steps.jsonl", project_id="p_alert")
-    # 10 high-hit steps push weighted hit rate > 90%, followed by 3 consecutive 0-hit steps -> red alert
-    # (the first two steps of a fresh session are exempt as cold start).
+    # 10 high-hit steps push weighted hit rate > 90%, followed by 4 consecutive 0-hit steps -> red alert
+    # (the first two reported steps of a fresh session are exempt as cold start, so two real zeros follow).
     for i in range(10):
         store.append(
             TelemetryStep(
@@ -145,7 +145,7 @@ def test_p1_48_red_and_yellow_cache_alerts_override_green_lamp(tmp_path: Path) -
                 cache_saved_usd=0.25,
             )
         )
-    for j in range(3):
+    for j in range(4):
         store.append(
             TelemetryStep(
                 timestamp=f"2026-12-19T10:{20 + j:02d}:00+00:00",

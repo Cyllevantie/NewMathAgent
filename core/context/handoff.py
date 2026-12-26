@@ -82,10 +82,16 @@ def build_handoff_packet(
             dec_parts.append("### Accepted\n" + "\n".join(accepted_lines[:10]))
         parts.append("## User Decisions\n" + "\n".join(dec_parts))
     if repair_ticket is not None:
-        issue_text = "\n".join(
+        ticket_issues = [
             f"- [{i.severity}] {i.code} {i.location}: {i.description}"
             for i in repair_ticket.issues[:8]
-        )
+        ]
+        if len(repair_ticket.issues) > 8:
+            ticket_issues.append(
+                "- 其余 " + str(len(repair_ticket.issues) - 8) + " 项见评审票据：" +
+                "、".join(i.code for i in repair_ticket.issues[8:])
+            )
+        issue_text = "\n".join(ticket_issues)
         parts.append(
             f"## Active Repair Ticket\n- id: `{repair_ticket.ticket_id}`\n"
             f"- summary: {repair_ticket.summary}\n"

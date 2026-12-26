@@ -764,6 +764,11 @@ class IndependentJudgeRunner:
                 "and figure/table narrative consistency across work/paper/**/*.tex. When mechanism or force/schematic "
                 "figure sources exist in work/figures/ (e.g. *.tex, *.py, *.html), check that their coordinate "
                 "directions and equation/force/flux sign conventions match the body equations.\n"
+                "Ownership boundary: work/figures/** is U4-owned and locked by upstream_guard for U5. U5 can only edit "
+                "work/paper/** (including paper/figures/* copies, captions and body text). Report findings that can "
+                "ONLY be fixed inside work/figures/** as severity advisory with a concrete paper-side mitigation "
+                "(local paper/figures patch, caption/text note); report blocker/major only for defects fixable "
+                "inside work/paper/** or work/reports/**.\n"
                 + schema_hint,
             ),
         ]

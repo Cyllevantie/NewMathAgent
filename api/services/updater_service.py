@@ -21,6 +21,7 @@ import httpx
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ProxyConfig, utc_now_iso
 from core.runner.profile_router import apply_proxy_env, load_model_profile
+from core.runner.subprocess_utils import run_cancellable_subprocess
 from lib.utils.atomic_write import atomic_write_bytes, atomic_write_json
 
 logger = logging.getLogger(__name__)
@@ -117,17 +118,16 @@ def _run_git(
     env["GIT_TERMINAL_PROMPT"] = "0"
     if proxy is not None:
         env = apply_proxy_env(env, proxy)
-    return subprocess.run(
+    # On timeout the whole git process tree must be terminated; plain subprocess.run
+    # leaves git-remote-https children running as orphans long after the check fails.
+    rc, stdout_text, stderr_text = run_cancellable_subprocess(
         [git, *args],
-        cwd=str(cwd),
+        cwd=cwd,
         env=env,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=timeout_s,
-        check=False,
+        timeout_s=timeout_s,
+        cancel_message="更新检查已取消",
     )
+    return subprocess.CompletedProcess([git, *args], rc, stdout_text, stderr_text)
 
 
 def _build_httpx_client(proxy: ProxyConfig | None, timeout_s: float = 15.0) -> httpx.Client:

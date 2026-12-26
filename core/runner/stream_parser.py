@@ -194,6 +194,19 @@ def parse_stream_event(
             decision = decision if isinstance(decision, dict) else {}
             estimate = decision.get("estimateTokens")
             provider = decision.get("providerTokens")
+            # A hard compaction replaces the context mid-turn; the decision for that turn can
+            # still describe the pre-compaction 447k context while this request only carried 21k.
+            # Do not attach a stale skip reason to a step whose actual input is far smaller.
+            actual_input = usage_norm.get("input_tokens") or 0
+            if (
+                actual_input > 0
+                and isinstance(provider, int)
+                and provider > actual_input + 20_000
+                and provider > actual_input * 1.5
+            ):
+                skip_reason = ""
+                estimate = None
+                provider = None
             return ParsedStreamEvent(
                 kind="model_step",
                 raw_type=raw_type,

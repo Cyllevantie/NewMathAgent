@@ -168,7 +168,7 @@ def test_constant_one_uncached_token_warning_preserves_counts_and_is_session_sco
 
 def test_all_three_automated_cache_alerts() -> None:
     """Verify all 3 automated red/yellow cache health alerts fire on exact threshold crossings."""
-    # Alert 1: >=2 consecutive reported zero-read steps with input > 4096.
+    # Alert 1: >=2 consecutive reported zero-read steps AFTER the exempt cold-start first two steps.
     s_no_cache = [
         TelemetryStep(
             timestamp="2026-12-11T10:00:00+00:00",
@@ -203,11 +203,24 @@ def test_all_three_automated_cache_alerts() -> None:
             cache_write_tokens=12_000,
             cache_status="reported",
         ),
+        TelemetryStep(
+            timestamp="2026-12-11T10:03:00+00:00",
+            project_id="p1",
+            unit="U2",
+            session_id="sess_a",
+            step_index=3,
+            input_tokens=14_000,
+            cache_read_tokens=0,
+            cache_write_tokens=13_000,
+            cache_status="reported",
+        ),
     ]
     alerts_1 = evaluate_cache_alerts(s_no_cache)
     assert len(alerts_1) == 1
     assert alerts_1[0].code == "cache_not_effective"
     assert alerts_1[0].severity == "red"
+    # A fresh session with only its three cold-start steps must not raise the red alert.
+    assert evaluate_cache_alerts(s_no_cache[:3]) == []
 
     # Alert 2: >300s gap + >40% drop.
     s_ttl = [

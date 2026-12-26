@@ -239,6 +239,8 @@ export interface BackendCacheTelemetry {
     yellow_alert_count?: number;
     pricing_known?: boolean;
     pricing_estimated?: boolean;
+    priced_step_count?: number;
+    unpriced_step_count?: number;
     input_tokens?: number;
     uncached_input_tokens?: number;
     cache_read_tokens?: number;

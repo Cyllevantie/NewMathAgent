@@ -47,6 +47,16 @@ def _idle_timeout_for_tools(active_tools: Any) -> float:
         return MCP_IDLE_TIMEOUT_S
     return MODEL_IDLE_TIMEOUT_S
 
+
+def _redact_secret(text: str, secret: str) -> str:
+    """Mask only credential-like occurrences; a short or word-like key must not redact prose."""
+    if not text or not secret:
+        return text
+    cleaned = str(secret).strip()
+    if len(cleaned) < 12:
+        return text
+    return text.replace(cleaned, "[REDACTED]")
+
 DEFAULT_DISALLOWED_TOOLS: tuple[str, ...] = ("AskUserQuestion", "EnterPlanMode", "ExitPlanMode")
 READ_ONLY_DISCUSSION_DISALLOWED_TOOLS: tuple[str, ...] = (
     *DEFAULT_DISALLOWED_TOOLS,
@@ -543,12 +553,14 @@ class ZCodeRunner:
         # On Unix a single argument can hit the kernel's per-string limit as well.
         node_entry = len(self.detection.command) == 2 and Path(cmd[1]).suffix.lower() in (".cjs", ".mjs", ".js")
         windows_limit = os.name == "nt" and len(subprocess.list2cmdline(cmd).encode("utf-16-le")) >= 32767 * 2
+        # Always materialize the exact prompt bytes for the external capture/support tooling;
+        # run_l reported prompt_files=0 because prompt.txt existed only for oversized prompts.
+        prompt_path = isolated.provider_config_path.with_name("prompt.txt")
+        prompt_path.write_bytes(prompt.encode("utf-8"))
         if windows_limit or (os.name != "nt" and node_entry and len(prompt.encode("utf-8")) >= 128 * 1024):
             if not node_entry:
                 raise ValueError("完整提示词超过 Windows 命令行上限，请使用内置 ZCode 运行时。")
             # This directory is private to the turn and removed even on cancellation or launch failure.
-            prompt_path = isolated.provider_config_path.with_name("prompt.txt")
-            prompt_path.write_bytes(prompt.encode("utf-8"))
             preload = Path(__file__).with_name("long_prompt.cjs").resolve()
             cmd = [cmd[0], "--require", str(preload), cmd[1], "--nma-prompt-file", str(prompt_path), *cmd[4:]]
 
@@ -804,9 +816,9 @@ class ZCodeRunner:
         exit_code = int(proc.returncode if proc.returncode is not None else -1)
         raw_stderr = "".join(stderr_chunks)
         if api_key:
-            raw_stderr = raw_stderr.replace(api_key, "[REDACTED]")
+            raw_stderr = _redact_secret(raw_stderr, api_key)
             if error_message:
-                error_message = error_message.replace(api_key, "[REDACTED]")
+                error_message = _redact_secret(error_message, api_key)
         if cancelled:
             failed = True
             error_message = "ZCode turn cancelled."
