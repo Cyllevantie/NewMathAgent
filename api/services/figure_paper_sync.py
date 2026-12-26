@@ -240,7 +240,14 @@ def sync_figure_to_paper(ws: Any, fig_id: str) -> dict[str, Any]:
                         "includes": includes,
                         "changed": changed,
                     }
-                if dst.is_file() and dst.read_bytes() != before:
+                if not dst.is_file():
+                    return {
+                        "paper_synced": False,
+                        "note": f"本地修正图生成脚本 {generator.name} 未产出 {dst.name}。",
+                        "includes": includes,
+                        "changed": changed,
+                    }
+                if dst.read_bytes() != before:
                     changed.append(dst.name)
                 continue
             if dst.is_file() and dst.read_bytes() == src.read_bytes():
