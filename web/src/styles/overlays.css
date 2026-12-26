@@ -20,7 +20,6 @@
   min-height: 240px;
   max-width: 92vw;
   max-height: 88vh;
-  resize: both;
 }
 .ps-win.win-flash {
   box-shadow: 0 0 0 3px var(--brand), var(--shadow-lg);
@@ -62,6 +61,27 @@
 }
 .ps-win-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
 .ps-win-btn.close:hover { background: var(--red-soft); border-color: var(--red-border); color: var(--red); }
+.ps-win-resize {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  touch-action: none;
+  z-index: 4;
+  opacity: 0.55;
+  background: linear-gradient(
+    135deg,
+    transparent 50%,
+    var(--text-muted) 50%,
+    var(--text-muted) 62%,
+    transparent 62%,
+    transparent 76%,
+    var(--text-muted) 76%
+  );
+}
+.ps-win-resize:hover { opacity: 0.95; }
 .ps-win-body {
   flex: 1;
   overflow-y: auto;

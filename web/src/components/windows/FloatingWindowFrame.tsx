@@ -40,34 +40,9 @@ export function FloatingWindowFrame({
 }: FloatingWindowFrameProps) {
   const winRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number; curX: number; curY: number } | null>(null);
+  const resizeRef = useRef<{ pointerId: number; startX: number; startY: number; origW: number; origH: number; curW: number; curH: number } | null>(null);
   const onRectCommitRef = useRef(onRectCommit);
   onRectCommitRef.current = onRectCommit;
-  const sizeRef = useRef({ w, h });
-  sizeRef.current = { w, h };
-
-  /* Observe native CSS resize without polling layout on every global click. */
-  useEffect(() => {
-    const el = winRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    let timer: number | null = null;
-    const ro = new ResizeObserver(() => {
-      if (dragRef.current) return;
-      if (timer !== null) window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        timer = null;
-        const curW = el.offsetWidth;
-        const curH = el.offsetHeight;
-        if (Math.abs(curW - sizeRef.current.w) > 2 || Math.abs(curH - sizeRef.current.h) > 2) {
-          onRectCommitRef.current({ w: curW, h: curH });
-        }
-      }, 120);
-    });
-    ro.observe(el);
-    return () => {
-      if (timer !== null) window.clearTimeout(timer);
-      ro.disconnect();
-    };
-  }, []);
 
   const dragCleanupRef = useRef<(() => void) | null>(null);
   useEffect(() => {
@@ -117,6 +92,52 @@ export function FloatingWindowFrame({
     dragCleanupRef.current = cleanup;
   };
 
+  /* Resize only from the explicit bottom-right grip so the header is always move-only. */
+  const startWindowResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onFocus();
+    const el = winRef.current;
+    if (!el) return;
+    const origW = el.offsetWidth;
+    const origH = el.offsetHeight;
+    resizeRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      origW,
+      origH,
+      curW: origW,
+      curH: origH,
+    };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const moveWindowResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = resizeRef.current;
+    const el = winRef.current;
+    if (!d || !el || d.pointerId !== e.pointerId) return;
+    const maxW = Math.min(window.innerWidth * 0.92, Math.max(340, window.innerWidth - x - 8));
+    const maxH = Math.min(window.innerHeight * 0.88, Math.max(240, window.innerHeight - y - 8));
+    const nw = Math.round(Math.max(340, Math.min(maxW, d.origW + (e.clientX - d.startX))));
+    const nh = Math.round(Math.max(240, Math.min(maxH, d.origH + (e.clientY - d.startY))));
+    d.curW = nw;
+    d.curH = nh;
+    el.style.width = `${nw}px`;
+    el.style.height = `${nh}px`;
+  };
+
+  const endWindowResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = resizeRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    resizeRef.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    onRectCommitRef.current({ w: d.curW, h: d.curH });
+  };
+
   return (
     <div
       ref={winRef}
@@ -159,6 +180,14 @@ export function FloatingWindowFrame({
         </div>
       </div>
       <div className="ps-win-body">{children}</div>
+      <div
+        className="ps-win-resize"
+        title="拖拽调整窗口大小"
+        onPointerDown={startWindowResize}
+        onPointerMove={moveWindowResize}
+        onPointerUp={endWindowResize}
+        onPointerCancel={endWindowResize}
+      />
     </div>
   );
 }
