@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 
 from api.app import create_app
 from core.contracts.app_paths import AppPaths
+from core.workspace.manager import UploadedFile
 from core.contracts.schemas import ProxyConfig
 from core.figures.vision_client import VisionEndpointConfig, review_image_with_vision
 from core.mcp_bridge.server import MCPBridgeContext
@@ -53,7 +54,8 @@ def test_run_cancellable_subprocess_drains_large_stdout_without_pipe_deadlock(tm
 def test_delete_workspace_rejects_active_operation_and_allows_when_idle(tmp_path: Path) -> None:
     app, _ = _make_app(tmp_path)
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "Delete Guard", "contest": "mcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "Delete Guard", "contest": "mcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         op = app.state.run_coordinator.begin_operation(pid, "discussion_chat", exclusive=False)
         try:
             blocked = client.delete(f"/api/workspaces/{pid}")
@@ -69,7 +71,8 @@ def test_delete_workspace_rejects_active_operation_and_allows_when_idle(tmp_path
 def test_concurrent_discussion_operation_rejected_with_409(tmp_path: Path) -> None:
     app, _ = _make_app(tmp_path)
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "Disc Lock", "contest": "mcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "Disc Lock", "contest": "mcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         op = app.state.run_coordinator.begin_discussion_operation(pid, "discussion_chat", emit_sse=False)
         assert op is not None
         try:
@@ -101,7 +104,7 @@ def test_mcp_web_read_blocks_loopback_and_private_ips(tmp_path: Path) -> None:
 def test_mcp_render_html_figure_rejects_template_traversal_and_outside_work(tmp_path: Path) -> None:
     app, _ = _make_app(tmp_path)
     ws = app.state.workspace_manager.workspace_paths(
-        app.state.workspace_manager.create_workspace(name="Fig Sec", contest="mcm").project_id
+        app.state.workspace_manager.create_workspace(name="Fig Sec", contest="mcm", uploaded_files=[UploadedFile(relative_path="problem.txt", content=b"Problem statement")]).project_id
     )
     ctx = MCPBridgeContext(unit="U4", workspace_root=ws.root)
     bad_tpl = handle_render_html_figure(ctx, {"out_pdf": "work/figures/a.pdf", "template_id": "../../config/secret"})

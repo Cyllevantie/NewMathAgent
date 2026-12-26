@@ -205,7 +205,8 @@ def test_fastapi_chat_commit_mailbox_countdown_and_operation_cancel(
     monkeypatch.setattr(app.state.workflow_service, "confirm_unit", _spy_confirm)
 
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "Arch Demo", "contest": "cumcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "Arch Demo", "contest": "cumcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         ws = app.state.workspace_manager.workspace_paths(pid)
         DepGraphManager(ws).save(default_problem_dep_graph(2))
         UnitLedger(ws).update("U1", status="paused_confirm")
@@ -356,7 +357,8 @@ def test_discussion_provenance_reset_countdown_endpoints_and_direct_patch(
     monkeypatch.setattr(wh, "DiscussionSubAgent", _DirectPatchSubAgent)
 
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "Prov Demo", "contest": "mcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "Prov Demo", "contest": "mcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         app.state.run_coordinator.start_confirm_countdown(
             pid, "U1", on_expire=lambda _p, _u: None
         )

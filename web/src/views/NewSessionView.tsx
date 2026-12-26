@@ -117,6 +117,10 @@ export function NewSessionView() {
 
   const handleStart = async () => {
     if (starting) return;
+    if (draftUploads.length === 0) {
+      showToast("请先在“上传赛题与数据文件”中上传至少一个题目文件，再开始建模。");
+      return;
+    }
     setStarting(true);
     try {
       const ok = await startNewModeling(
@@ -406,7 +410,8 @@ export function NewSessionView() {
           <button
             type="button"
             className="btn btn-primary"
-            disabled={starting || savingDefault}
+            disabled={starting || savingDefault || draftUploads.length === 0}
+            title={draftUploads.length === 0 ? "请先上传题目附件（PDF/文本/表格或 .zip 赛题包）" : ""}
             onClick={() => void handleStart()}
           >
             {starting ? "创建中…" : <><Icon name="play" size={12} /> 开始建模并进入工作区</>}

@@ -32,7 +32,7 @@ from core.figures.reference_pool import (
     select_artist_references,
 )
 from core.figures.table_studio import render_designed_table
-from core.workspace.manager import WorkspaceManager
+from core.workspace.manager import WorkspaceManager, UploadedFile
 from core.workspace.paths import WorkspacePaths
 
 
@@ -130,7 +130,7 @@ def test_live_dom_audit_catches_svg_micro_font_and_jargon(tmp_path: Path) -> Non
 def test_designed_table_display_planner_recolour_and_rollback(tmp_path: Path) -> None:
     app_paths = AppPaths(root=tmp_path)
     mgr = WorkspaceManager(app_paths)
-    meta = mgr.create_workspace(name="StudioDemo", contest="cumcm")
+    meta = mgr.create_workspace(name="StudioDemo", contest="cumcm", uploaded_files=[UploadedFile(relative_path="problem.txt", content=b"Problem statement")])
     ws = mgr.workspace_paths(meta.project_id)
 
     # 1) Designed table studio
@@ -249,7 +249,7 @@ def test_sandbox_script_adaptation_and_base_artifact_resolution(tmp_path: Path) 
 
     app_paths = AppPaths(root=tmp_path)
     mgr = WorkspaceManager(app_paths)
-    meta = mgr.create_workspace(name="AdaptDemo", contest="cumcm")
+    meta = mgr.create_workspace(name="AdaptDemo", contest="cumcm", uploaded_files=[UploadedFile(relative_path="problem.txt", content=b"Problem statement")])
     ws = mgr.workspace_paths(meta.project_id)
 
     raw_py = "from pathlib import Path\nWORK = Path(__file__).resolve().parents[1]\nprint(WORK)\n"
@@ -282,7 +282,7 @@ def test_append_only_history_and_workbench_version_switching(tmp_path: Path) -> 
 
     app_paths = AppPaths(root=tmp_path)
     mgr = WorkspaceManager(app_paths)
-    meta = mgr.create_workspace(name="HistDemo", contest="cumcm")
+    meta = mgr.create_workspace(name="HistDemo", contest="cumcm", uploaded_files=[UploadedFile(relative_path="problem.txt", content=b"Problem statement")])
     ws = mgr.workspace_paths(meta.project_id)
     png_bytes = _make_png_bytes()
     (ws.figures_dir / "fig_demo.png").write_bytes(png_bytes)
@@ -372,7 +372,7 @@ def test_parallel_regenerate_endpoints_instruction_and_chat_persistence(tmp_path
     paths = AppPaths(root=tmp_path)
     app = create_app(app_paths=paths)
     wm = app.state.workspace_manager
-    meta = wm.create_workspace(name="并行配图测试", contest="cumcm")
+    meta = wm.create_workspace(name="并行配图测试", contest="cumcm", uploaded_files=[UploadedFile(relative_path="problem.txt", content=b"Problem statement")])
     pid = meta.project_id
     ws = wm.workspace_paths(pid)
 

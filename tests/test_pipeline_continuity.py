@@ -388,7 +388,8 @@ def test_cancel_during_engine_setup_preserves_completed_stage(tmp_path, monkeypa
 
     monkeypatch.setattr(hooks, "OrchestratorEngine", WaitForCancel)
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "setup", "contest": "mcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "setup", "contest": "mcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         ledger = UnitLedger(app.state.workspace_manager.workspace_paths(pid))
         original = ledger.update("U1", status=previous, output_hash="saved", input_hash="input")
         res = client.post(f"/api/workspaces/{pid}/run", json={"start_unit": "U1"})
@@ -520,7 +521,8 @@ def test_actual_process_loss_after_wave1_reconciles_without_rewriting_or_rejudgi
     paths = _app_paths(tmp_path)
     app = create_app(paths)
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "recovery", "contest": "mcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "recovery", "contest": "mcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         ws = app.state.workspace_manager.workspace_paths(pid)
     child = """
 import os,sys

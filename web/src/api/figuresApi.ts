@@ -192,7 +192,14 @@ export async function selectFigureCandidate(
   projectId: string,
   figId: string,
   artistId: string,
-): Promise<{ ok: boolean; fig_id: string; selected_candidate: string; patch_id: string }> {
+): Promise<{
+  ok: boolean;
+  fig_id: string;
+  selected_candidate: string;
+  patch_id: string;
+  paper_synced?: boolean;
+  paper_sync_note?: string;
+}> {
   return reqJson(
     `/api/workspaces/${encodeURIComponent(projectId)}/figures/${encodeURIComponent(figId)}/candidates/select`,
     {

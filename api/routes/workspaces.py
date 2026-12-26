@@ -162,6 +162,14 @@ async def create_workspace(request: Request) -> dict[str, Any]:
 
     if u1_mode_raw not in ("manual", "auto"):
         raise HTTPException(status_code=400, detail=f"Invalid u1_confirm_mode: {u1_mode_raw!r}")
+    if not uploads:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "message": "必须上传题目附件才能创建工作区。",
+                "hint": "请在“上传赛题与数据文件”中至少选择一个题目文件（PDF/文本/表格，或单个 .zip 赛题包）。",
+            },
+        )
     u1_mode: ConfirmMode = u1_mode_raw  # type: ignore[assignment]
     category: WorkspaceCategory | None = None
     if cat_raw is not None:

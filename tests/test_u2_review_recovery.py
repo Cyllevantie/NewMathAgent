@@ -412,7 +412,8 @@ def test_api_passes_explicit_restart_flag_to_pipeline(tmp_path, monkeypatch):
 
     monkeypatch.setattr(hooks, "OrchestratorEngine", Engine)
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "rerun", "contest": "mcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "rerun", "contest": "mcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         response = client.post(f"/api/workspaces/{pid}/run", json={"start_unit": "U2", "force_start": True})
         assert response.status_code == 200 and finished.wait(5)
         assert calls[0]["start_unit"] == "U2" and calls[0]["force_start"] is True

@@ -33,7 +33,8 @@ def isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     app_paths = AppPaths(root=tmp_path / "demo")
     app = create_app(app_paths)
     client = TestClient(app)
-    pid = client.post("/api/workspaces", json={"name": "Demo", "contest": "cumcm"}).json()["workspace"]["project_id"]
+    pid = client.post("/api/workspaces", data={"name": "Demo", "contest": "cumcm"},
+    files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
     ws = app.state.workspace_manager.workspace_paths(pid)
     return client, f"/api/workspaces/{pid}", ws, app_paths
 

@@ -173,7 +173,8 @@ def test_single_readonly_request_failure_retries_only_failed_track(chain):
 def test_pdf_preview_is_draft_until_accepted_and_archive_returns_bytes(tmp_path):
     app, _ = _make_app(tmp_path)
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "Capture", "contest": "cumcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "Capture", "contest": "cumcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         ws = app.state.workspace_manager.workspace_paths(pid)
         url = f"/api/workspaces/{pid}"
         with zipfile.ZipFile(ws.deliverable_raw_data_dir / "input.zip", "w") as z:

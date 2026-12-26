@@ -31,7 +31,7 @@ from core.figures.plan_contract import plan_and_prefetch_figures, reconcile_figu
 from core.figures.plot_utils import get_colormap, get_palette
 from core.figures.scene_renderer import extract_scene_from_html, render_scene_to_svg
 from core.figures.workbench_service import load_workbench_figure, save_workbench_figure
-from core.workspace.manager import WorkspaceManager
+from core.workspace.manager import WorkspaceManager, UploadedFile
 
 
 def test_palette_engine_catalog_contrast_and_custom_prefs(tmp_path: Path) -> None:
@@ -108,7 +108,7 @@ def test_flowchart_templates_matplotlib_charts_and_html_extraction() -> None:
 def test_figure_plan_prefetch_and_reconcile(tmp_path: Path) -> None:
     paths = AppPaths(root=tmp_path / "app")
     mgr = WorkspaceManager(paths)
-    meta = mgr.create_workspace(name="PlanTest", contest="cumcm")
+    meta = mgr.create_workspace(name="PlanTest", contest="cumcm", uploaded_files=[UploadedFile(relative_path="problem.txt", content=b"Problem statement")])
     ws = mgr.workspace_paths(meta.project_id)
 
     plan = plan_and_prefetch_figures(
@@ -156,7 +156,8 @@ def test_4_artist_parallel_engine_candidate_switch_and_workbench_api(tmp_path: P
     assert r_put.status_code == 200 and r_put.json()["prefs"]["active_palette_id"] == "aaas"
 
     # 2. Workspace creation + 4-artist parallel studio with deterministic executor
-    ws_resp = client.post("/api/workspaces", json={"name": "FigureStudioE2E", "contest": "cumcm"})
+    ws_resp = client.post("/api/workspaces", data={"name": "FigureStudioE2E", "contest": "cumcm"},
+    files=[("files", ("problem.txt", b"Problem statement", "text/plain"))])
     assert ws_resp.status_code == 200
     pid = ws_resp.json()["workspace"]["project_id"]
     ws = app.state.workspace_manager.workspace_paths(pid)
@@ -294,7 +295,7 @@ def test_workbench_html_live_mode_roundtrip(tmp_path: Path) -> None:
     """Bespoke HTML+SVG figures load as mode='html_live' without flattening and save back with vector PDF export."""
     paths = AppPaths(root=tmp_path / "app")
     mgr = WorkspaceManager(paths)
-    meta = mgr.create_workspace(name="HtmlLiveTest", contest="cumcm")
+    meta = mgr.create_workspace(name="HtmlLiveTest", contest="cumcm", uploaded_files=[UploadedFile(relative_path="problem.txt", content=b"Problem statement")])
     ws = mgr.workspace_paths(meta.project_id)
     ws.figures_dir.mkdir(parents=True, exist_ok=True)
 

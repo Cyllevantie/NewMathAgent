@@ -177,7 +177,8 @@ def test_sandbox_redraw_preview_and_adopt_closed_loop(tmp_path: Path, monkeypatc
     app = create_app(app_paths)
     client = TestClient(app)
 
-    created = client.post("/api/workspaces", json={"name": "Sandbox Demo", "contest": "cumcm", "u1_confirm_mode": "auto"})
+    created = client.post("/api/workspaces", data={"name": "Sandbox Demo", "contest": "cumcm", "u1_confirm_mode": "auto"},
+    files=[("files", ("problem.txt", b"Problem statement", "text/plain"))])
     assert created.status_code == 200
     pid = created.json()["workspace"]["project_id"]
 

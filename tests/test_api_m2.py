@@ -103,8 +103,8 @@ def test_workspaces_lobby_zip_import_artifacts_telemetry_intervene_and_sse(tmp_p
     # 2. Create MCM workspace via JSON (auto mode) -> verify AI使用说明 omitted.
     r_mcm = client.post(
         "/api/workspaces",
-        json={"name": "2026 MCM Problem C", "contest": "mcm", "u1_confirm_mode": "auto"},
-    )
+        data={"name": "2026 MCM Problem C", "contest": "mcm", "u1_confirm_mode": "auto"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))])
     assert r_mcm.status_code == 200
     pid_en = r_mcm.json()["workspace"]["project_id"]
 

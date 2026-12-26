@@ -97,12 +97,12 @@ export function FigureCandidatesModal() {
     setSwitchingVerId(verId);
     setError("");
     try {
-      await selectFigureCandidate(target.workId, target.figId, verId);
+      const res = await selectFigureCandidate(target.workId, target.figId, verId);
       setSelectedId(verId);
       setVersions((prev) => prev.map((v) => ({ ...v, selected: v.artist_id === verId })));
       fs.invalidateWorkbenchFigure(target.workId, target.figId);
       void studio.refreshBackendWorkspace(target.workId);
-      studio.showToast("已切换论文配图版本");
+      studio.showToast(res.paper_synced ? "已切换论文配图版本，并同步重编译成品论文" : `已切换论文配图版本${res.paper_sync_note ? "；" + res.paper_sync_note : ""}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {

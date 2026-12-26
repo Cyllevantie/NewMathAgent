@@ -292,6 +292,8 @@ class WorkspaceManager:
             raise FileExistsError(f"Workspace already exists: {pid}")
 
         files = list(uploaded_files or [])
+        if not files:
+            raise UploadRejected("必须上传题目附件才能创建工作区", "请至少选择一个题目文件（PDF/文本/表格，或单个 .zip 赛题包）")
         kept_map: dict[str, UploadedFile] = {}
         if files:
             rels = [item.relative_path for item in files]

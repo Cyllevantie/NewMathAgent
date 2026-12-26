@@ -295,7 +295,8 @@ def test_p2_11_workspaces_list_and_status_expose_repair_rounds(tmp_path: Path) -
     paths.workspaces_dir.mkdir(parents=True, exist_ok=True)
     app = create_app(paths)
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "Repair Status", "contest": "cumcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "Repair Status", "contest": "cumcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         ws = app.state.workspace_manager.workspace_paths(pid)
         UnitLedger(ws).update("U5", status="running", repair_rounds=3)
 
