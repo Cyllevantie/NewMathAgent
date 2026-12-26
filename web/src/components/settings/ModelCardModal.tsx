@@ -1,6 +1,6 @@
 /* Add/Edit Model Card dialog distinguishing General LLM cards vs Figure/Image-Gen cards. */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { discoverCardModels, testCardConnection, type ModelCardSavePayload } from "../../api/client";
 import { API_TYPE_OPTIONS, IMAGE_GEN_API_TYPE_OPTIONS } from "../../data/constants";
 import type { CardApiType, CardKind, ContextWindowPreset, ModelCardItem } from "../../types/studio";
@@ -32,6 +32,8 @@ export function ModelCardModal({
   const [copyKeyFromCardId, setCopyKeyFromCardId] = useState("");
   const [contextWindow, setContextWindow] = useState<ContextWindowPreset>("500k");
   const [fetchedModels, setFetchedModels] = useState<string[]>([]);
+  const backdropDownRef = useRef(false);
+  const backdropUpRef = useRef(false);
 
   const [discovering, setDiscovering] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -199,8 +201,21 @@ export function ModelCardModal({
       role="dialog"
       aria-modal="true"
       aria-label={editingCard ? "编辑模型卡片" : "添加模型卡片"}
+      onMouseDown={(e) => {
+        backdropDownRef.current = e.target === e.currentTarget;
+        backdropUpRef.current = false;
+      }}
+      onMouseUp={(e) => {
+        backdropUpRef.current = e.target === e.currentTarget;
+      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        // Dragging a text selection out of an input can end with mouseup on the backdrop.
+        // Close only when the press also started on the backdrop, never after a selection drag.
+        const onBackdrop = e.target === e.currentTarget;
+        const startedOnBackdrop = backdropDownRef.current && backdropUpRef.current;
+        backdropDownRef.current = false;
+        backdropUpRef.current = false;
+        if (onBackdrop && startedOnBackdrop) onClose();
       }}
     >
       <div className="modal-card model-card-editor-modal" style={{ maxWidth: 620 }}>

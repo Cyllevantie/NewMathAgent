@@ -130,6 +130,7 @@ export interface WorkCacheMetrics {
   healthLamp?: "green" | "yellow" | "red" | "gray";
   pricingKnown?: boolean;
   pricingEstimated?: boolean;
+  unpricedStepCount?: number;
   redAlertCount?: number;
   yellowAlertCount?: number;
   alerts?: CacheAlertItem[];

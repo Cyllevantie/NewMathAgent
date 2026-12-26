@@ -115,11 +115,18 @@ def _format_dynamic_tail(
             sections.append("## User Decisions\n" + "\n".join(block_parts))
 
     if repair_ticket is not None:
+        # Never drop findings: the first 10 get full descriptions, any remaining items are listed
+        # with compact descriptions so a judge finding cannot silently disappear from repair.
+        shown = repair_ticket.issues
         issue_lines = [
             f"- [{i.severity}] {i.code} ({i.location}): {i.description}"
             + (f" 建议核查：{i.suggestion[:300]}" if i.suggestion else "")
-            for i in repair_ticket.issues[:10]
+            for i in shown[:10]
         ]
+        for i in shown[10:]:
+            issue_lines.append(
+                f"- [{i.severity}] {i.code} ({i.location}): {i.description[:240]}"
+            )
         ticket_block = (
             f"ticket_id: {repair_ticket.ticket_id} (repair round {repair_ticket.round_index})\n"
             f"summary: {repair_ticket.summary}\n"

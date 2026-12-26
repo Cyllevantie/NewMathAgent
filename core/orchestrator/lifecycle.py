@@ -529,9 +529,20 @@ class UnitExecution:
             self.result.repair_rounds = attempt
             seen.add(self._progress_hash())
             e.ledger.update(unit, repair_rounds=attempt)
-            issue_codes = [i.code for i in ticket.issues[:8]]
+            issue_codes = [i.code for i in ticket.issues]
+            summary_parts: list[str] = []
+            seen_codes: dict[str, int] = {}
+            for issue in ticket.issues:
+                seen_codes[issue.code] = seen_codes.get(issue.code, 0) + 1
+                if seen_codes[issue.code] == 1:
+                    summary_parts.append(issue.code)
+                else:
+                    # Repeated gate codes (e.g. upstream_guard) must show which file or row each refers to.
+                    detail = " ".join((issue.description or issue.location or "").split())[:90]
+                    summary_parts.append(f"{issue.code}«{detail}»" if detail else issue.code)
             self._review_log(
-                f"第 {attempt} 轮定向返修：" + "、".join(i.code for i in ticket.issues[:6]),
+                f"第 {attempt} 轮定向返修（{len(ticket.issues)} 项）："
+                + "、".join(summary_parts if len(summary_parts) <= 12 else summary_parts[:12] + [f"…等 {len(summary_parts)} 项"]),
                 repair_rounds=attempt,
                 issue_count=len(ticket.issues),
                 issue_codes=issue_codes,

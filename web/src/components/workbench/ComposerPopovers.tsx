@@ -195,7 +195,11 @@ export function CachePopover({ anchorEl, onClose }: PopoverProps) {
               {cache.suspect ? "待核对" : pricingUnknown ? "价格未配置" : `约 ${cache.savedPct}%`}
             </div>
             <div className="muted" style={{ fontSize: 10, marginTop: 2 }}>
-              {pricingUnknown ? "仅统计真实命中率，无金额估算" : "按参考单价估算，非实际账单"}
+              {pricingUnknown
+                ? "仅统计真实命中率，无金额估算"
+                : (cache.unpricedStepCount || 0) > 0
+                  ? `按参考单价估算，含 ${cache.unpricedStepCount} 步未定价模型未计入金额`
+                  : "按参考单价估算，非实际账单"}
             </div>
           </div>
         </div>

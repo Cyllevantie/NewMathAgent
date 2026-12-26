@@ -1101,6 +1101,7 @@ export function telemetryToWorkMetrics(
       ? t1.pricing_known
       : costUsd + savedUsd > 0 || !t1;
   const pricingEstimated = typeof t1?.pricing_estimated === "boolean" ? t1.pricing_estimated : pricingKnown;
+  const unpricedStepCount = typeof t1?.unpriced_step_count === "number" ? t1.unpriced_step_count : 0;
   const savedPct = !pricingKnown
     ? 0
     : costUsd + savedUsd > 0
@@ -1165,6 +1166,7 @@ export function telemetryToWorkMetrics(
       healthLamp,
       pricingKnown,
       pricingEstimated,
+      unpricedStepCount,
       redAlertCount,
       yellowAlertCount,
       alerts,

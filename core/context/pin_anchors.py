@@ -126,8 +126,12 @@ def _collect_active_ticket(ws: WorkspacePaths, active_ticket: RepairTicket | Non
     ]
     if ticket.target_files:
         items.append(_clip("files=" + ", ".join(ticket.target_files[:6])))
+    # Pin anchors are a short pointer (12-item cap); list every issue code compactly so
+    # truncating details never hides the remaining findings from the prompt.
     for issue in ticket.issues[:6]:
         items.append(_clip(f"[{issue.severity}] {issue.code} {issue.location}: {issue.description}"))
+    if len(ticket.issues) > 6:
+        items.append(_clip("other_codes=" + ",".join(i.code for i in ticket.issues[6:])))
     return items[:MAX_ITEMS_PER_GROUP]
 
 
