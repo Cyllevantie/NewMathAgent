@@ -847,10 +847,6 @@ def post_workspace_figure_regenerate_start(
             )
             if not res.get("ok"):
                 err_txt = str(res.get("error") or "重新生成图件失败。")
-                with _REGEN_JOBS_LOCK:
-                    job_rec["status"] = "error"
-                    job_rec["error"] = err_txt
-                    job_rec["finished_at"] = time.time()
                 if body.record_assistant_chat:
                     try:
                         store.append_chat_event(
@@ -866,6 +862,10 @@ def post_workspace_figure_regenerate_start(
                         )
                     except Exception:
                         pass
+                with _REGEN_JOBS_LOCK:
+                    job_rec["status"] = "error"
+                    job_rec["error"] = err_txt
+                    job_rec["finished_at"] = time.time()
                 hub.publish(project_id, "figure_regenerated", {"fig_id": fig_id, "job_id": job_id, "ok": False, "error": err_txt})
                 return
             paper_synced, paper_note = (False, "")
@@ -876,10 +876,6 @@ def post_workspace_figure_regenerate_start(
             res["paper_synced"] = paper_synced
             res["paper_sync_note"] = paper_note
             merged = {**res, **list_figure_candidates(ws, project_id, fig_id)}
-            with _REGEN_JOBS_LOCK:
-                job_rec["status"] = "done"
-                job_rec["result"] = merged
-                job_rec["finished_at"] = time.time()
             ver_obj = res.get("version") if isinstance(res.get("version"), dict) else {}
             ver_title = str(ver_obj.get("artist_title") or res.get("selected_candidate") or "新版本")
             model_id = str(ver_obj.get("model_id") or "")
@@ -889,6 +885,8 @@ def post_workspace_figure_regenerate_start(
                 f"（共保留 {total_vers} 个历史版本，可在「历史绘图」中随时切换对比，原论文排版尺寸保持不变）。"
                 + (paper_note or "论文成品 PDF 尚未重编译；如需同步请重跑 U5 排版或重新编译。")
             )
+            # Persist the chat result before exposing the terminal job status so pollers
+            # never observe "done" ahead of the corresponding assistant message.
             if body.record_assistant_chat:
                 try:
                     store.append_chat_event(
@@ -906,6 +904,10 @@ def post_workspace_figure_regenerate_start(
                     )
                 except Exception:
                     pass
+            with _REGEN_JOBS_LOCK:
+                job_rec["status"] = "done"
+                job_rec["result"] = merged
+                job_rec["finished_at"] = time.time()
             hub.publish(
                 project_id,
                 "figure_regenerated",
@@ -918,10 +920,6 @@ def post_workspace_figure_regenerate_start(
             )
         except Exception as exc:
             err_txt = str(exc) or "重新生成图件失败。"
-            with _REGEN_JOBS_LOCK:
-                job_rec["status"] = "error"
-                job_rec["error"] = err_txt
-                job_rec["finished_at"] = time.time()
             if body.record_assistant_chat:
                 try:
                     store.append_chat_event(
@@ -937,6 +935,10 @@ def post_workspace_figure_regenerate_start(
                     )
                 except Exception:
                     pass
+            with _REGEN_JOBS_LOCK:
+                job_rec["status"] = "error"
+                job_rec["error"] = err_txt
+                job_rec["finished_at"] = time.time()
             hub.publish(project_id, "figure_regenerated", {"fig_id": fig_id, "job_id": job_id, "ok": False, "error": err_txt})
 
     threading.Thread(target=_worker, name=f"fig-regen-{job_id}", daemon=True).start()
