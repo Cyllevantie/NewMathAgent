@@ -16,7 +16,7 @@ _NON_PROSE_FILES = frozenset({"A1_materials.tex", "materials_list.tex", "ai_stat
 
 QUOTE_RE = re.compile(r"[「」『』]")
 _PAREN_CONTENT_RE = re.compile(r"（([^（）]*)）")
-_ALLOWED_PAREN_UNITS = {"无量纲", "细胞级", "列级", "行级", "记录级", "个体级", "样本级"}
+_ALLOWED_PAREN_UNITS = {"无量纲", "—", "细胞级", "列级", "行级", "记录级", "个体级", "样本级"}
 _NUMERIC_UNIT_RE = re.compile(r"\d+\s*(?:维|个|块|次|组|折|类|种|档|%|％)")
 _BANNED_AUDIT_PARENS = {"主", "主方案", "主答案", "对照", "对照档", "主档", "交付档"}
 _EXPLANATORY_PREFIX_RE = re.compile(

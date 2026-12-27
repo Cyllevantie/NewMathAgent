@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { testCardConnection } from "../../api/client";
 import type { ModelCardItem } from "../../types/studio";
+import { Icon } from "../common/Icon";
 
 interface ModelCardsSectionProps {
   cards: ModelCardItem[];
@@ -10,6 +11,7 @@ interface ModelCardsSectionProps {
   onAdd: () => void;
   onEdit: (card: ModelCardItem) => void;
   onDelete: (card: ModelCardItem) => void;
+  collapsible?: boolean;
 }
 
 const API_SHORT: Record<string, string> = {
@@ -55,10 +57,11 @@ function isFigureCard(card: ModelCardItem): boolean {
   );
 }
 
-export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, onDelete }: ModelCardsSectionProps) {
+export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, onDelete, collapsible = false }: ModelCardsSectionProps) {
   const [testingId, setTestingId] = useState<string | null>(null);
   const [testBadges, setTestBadges] = useState<Record<string, { ok: boolean; text: string }>>({});
   const [filterKind, setFilterKind] = useState<"all" | "general" | "image_gen">("all");
+  const [collapsed, setCollapsed] = useState(false);
 
   const generalCount = cards.filter((c) => !isFigureCard(c)).length;
   const figureCount = cards.filter((c) => isFigureCard(c)).length;
@@ -108,7 +111,7 @@ export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, on
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          {showFilterTabs && (
+          {showFilterTabs && !(collapsible && collapsed) && (
             <div className="card-kind-tabs" role="tablist" aria-label="筛选卡片类型">
               <button
                 type="button"
@@ -136,10 +139,22 @@ export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, on
           <button type="button" className="btn btn-primary btn-sm" onClick={onAdd}>
             + 添加模型和 Key
           </button>
+          {collapsible && (
+            <button
+              type="button"
+              className="section-collapse-btn"
+              aria-expanded={!collapsed}
+              title={collapsed ? "展开我的模型卡片" : "收起我的模型卡片"}
+              onClick={() => setCollapsed((v) => !v)}
+            >
+              {collapsed ? "展开" : "收起"}
+              <Icon name={collapsed ? "chevron-down" : "chevron-up"} size={11} />
+            </button>
+          )}
         </div>
       </div>
 
-      {cards.length === 0 ? (
+      {collapsible && collapsed ? null : cards.length === 0 ? (
         <div
           style={{
             padding: "16px 14px",

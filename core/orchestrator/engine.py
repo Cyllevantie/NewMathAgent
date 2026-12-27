@@ -60,6 +60,7 @@ from core.runner.provider_credentials import (
 from core.runner.task_registry import TaskRegistry, terminate_pid_tree
 from core.runner.zcode_runner import TurnResult, ZCodeRunner
 from core.workspace.citation_versions import accept_intake_version
+from core.workspace.latex_packages import load_selected_latex_packages
 from core.workspace.manager import is_workspace_self_mirror, mirror_deliverables_to_output_dir
 from core.workspace.paths import WorkspacePaths
 from lib.delivery import checks as delivery_checks
@@ -402,16 +403,26 @@ class OrchestratorEngine:
         upstream = load_unit_digest(self.ws, previous, strict=previous == "U2") if previous else None
         skill, files = self._read_skill(unit)
         guide = self._load_contest_guide(unit)
+        runtime_metadata = dict(kwargs.pop("runtime_metadata", None) or {})
+        runtime_metadata.setdefault("workspace_id", self.ws.root.name)
+        if unit == "U5":
+            selected_packages = load_selected_latex_packages(self.ws)
+            runtime_metadata.setdefault(
+                "latex_packages",
+                (", ".join(selected_packages) if selected_packages else "none (base template packages only)")
+                + " | selection means available, not mandatory: use a package only when it genuinely adds value",
+            )
         assembled = assemble_unit_prompt(
             self.ws, unit=unit, unit_skill_text=skill, contest_guide_text=guide,
-            digest_summary=upstream, decisions=self._load_decisions(), **kwargs,
+            digest_summary=upstream, decisions=self._load_decisions(),
+            runtime_metadata=runtime_metadata, **kwargs,
         )
         if files:
             self._log(unit, "skill_loaded", f"已载入 {files[0]} · {len(skill.encode('utf-8')):,} 字节（含引用）")
             if len(files) > 1:
                 self._log(unit, "skill_reference", "已载入参考规则 " + "、".join(files[1:]))
         else:
-            self._log(unit, "skill_fallback", f"未找到 {skill_dir}/SKILL.md，使用内置基础指令。", "warn")
+            self._log(unit, "skill_fallback", f"未找到 {self._skill_dir_for(unit)}/SKILL.md，使用内置基础指令。", "warn")
         if guide:
             self._log(unit, "guide_loaded", "已载入赛题与竞赛配置" if unit == "U1" else "已载入竞赛模板写作指南")
         if upstream:
@@ -869,6 +880,44 @@ class OrchestratorEngine:
             payload = {"ok": False, "error": error, "ai_statement_mode": ai_mode}
             self._emit("deliverables_packaged", payload)
             return payload
+
+    def _sync_stopped_digest(self, unit: UnitId, status: str, message: str) -> None:
+        """Keep an existing U5 digest consistent with a cancelled/failed unit ledger."""
+        if unit != "U5":
+            return
+        target = self.ws.unit_digest_json(unit)
+        if not target.is_file():
+            return
+        try:
+            source = json.loads(target.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            logger.warning("Could not read U5 digest while recording %s status", status, exc_info=True)
+            return
+        if not isinstance(source, dict):
+            return
+        marker = f"运行终止：{status}"
+        notes = str(source.get("notes") or "").strip()
+        detail = str(message or "").strip()[:300]
+        if marker not in notes:
+            notes = (notes + "\n" + marker + (f"（{detail}）" if detail else "")).strip()
+        updated = {**source, "status": status, "updated_at": utc_now_iso(), "notes": notes}
+        try:
+            save_unit_digest(self.ws, unit, updated)
+        except ValueError:
+            compact = build_unit_digest(
+                unit=unit,
+                status=status,
+                methods_by_question=source.get("methods_by_question"),
+                key_metrics=source.get("key_metrics"),
+                artifact_paths=source.get("artifact_paths"),
+                open_risks=source.get("open_risks"),
+                decisions_summary=source.get("decisions_summary"),
+                notes=notes,
+            )
+            save_unit_digest(self.ws, unit, compact)
+        internal = self.ws.deliverable_other_dir / "内部报告" / target.name
+        if internal.is_file():
+            atomic_copy_file(target, internal)
 
     def _finalize_unit(self, unit: UnitId, *, input_hash: str, status: str, gate_state: str, judge_state: str, rounds: int) -> str:
         work_files = sorted(

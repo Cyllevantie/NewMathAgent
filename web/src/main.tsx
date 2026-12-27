@@ -9,6 +9,7 @@ import "./styles/layout.css";
 import "./styles/overlays.css";
 import "./styles/preview.css";
 import "./styles/figures.css";
+import "./styles/latex-showcase.css";
 import "./styles/theme-overrides.css";
 import App from "./App";
 

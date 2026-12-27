@@ -181,16 +181,44 @@ Data processing belongs where the data are first substantively used (filtering/i
 - **E (sustainability/environment)**: justify indicator weights (avoid unexplained AHP/entropy stacking), scenario simulation, quantify policy intervention effects and trade-offs (ecosystem service, carbon/resource budget, cost vs ecology).
 - **F (policy)**: policy indicator system, scenario/game/causal extrapolation boundaries, actionable recommendations for a named decision maker; if a memo is requested, state audience and core recommendation at the end of Summary.
 
-## 10. Final self-check before handoff
+## 10. LaTeX typesetting details (MCM/APMCM XeLaTeX template)
+
+The English template separates **base packages** (always loaded) from **optional packages** selected per workspace in the new-session wizard (all default OFF). Read `work/config/latex_packages.json` and the prompt's `latex_packages` metadata before writing: only use macros/commands from base packages plus the selected optional packages; do not add unselected packages to `main.tex` and do not edit `paper/base/latex_packages.tex`. Selection means *available*, not mandatory: after reading the problem and the whole paper, use an optional package only when it genuinely improves clarity or typography; never force a package or add content to justify it. Base packages always include geometry, Times New Roman body font, `amsmath`/`amssymb`/`amsthm`, `graphicx`, `xcolor`, `fancyhdr`, `booktabs`, `array`, `tabularx`, `longtable`, `enumitem`, `listings` (with line numbers), `caption`, `float`, `lastpage`, `titlesec`, `hyperref` (`hidelinks`, bookmarks), and `\cref`/`\Cref` via hyperref `autoref`. Do not load `newtxtext/newtxmath` or a second math font alongside `unicode-math`, and do not load `cleveref` manually (installed 0.21.4 conflicts with TeX Live 2024+ hooks).
+
+**Optional packages (only when selected in `work/config/latex_packages.json`)**
+
+| Need | When selected | Rules |
+|---|---|---|
+| Micro-typography | `microtype` | Enables spacing/protrusion refinements; no paper-side commands. |
+| Leading | `setspace` | Uses `\setstretch{1.25}` (MCM; APMCM keeps its official override); when off, template falls back to `\linespread{1.25}`. |
+| Math layout | `mathtools`, `unicode-math` (XITS Math), `bm`, `empheq`, `cancel` | `mathtools` adds `dcases`/`mathclap`; `unicode-math` switches to Times-style XITS Math; `\bm` works when `bm` is selected (aliased to `\symbf` with `unicode-math`); box only the one core model with `empheq` when selected; use `cancel`/`bcancel` only to show a genuine cancellation step. Without these, use base `amsmath` commands and default math. |
+| Numbers and units | `siunitx`: `\qty{12.5}{\meter\per\second}`, `\num{12500}`, `S` table columns | Only use `\qty`/`\num`/`S` when `siunitx` is selected; write the unit once in the table header; decimal-align numeric columns with `S`; keep `%`/`\qty{...}{\percent}` consistent between Summary and body. |
+| Tables | `makecell`, `threeparttable`, `multirow`, `gradbars`, `diagbox`, `tabularray`, `rotating` | Base `booktabs`/`tabularx`/`L/C/R/Y` are always available. No vertical rules (`\|` in column specs) or double rules; `	oprule/\midrule/ottomrule` only; use `tabularx` for long headers; use `gradbars` only when inline data bars clearly improve a results table, `diagbox` for confusion/cross tables, `tabularray` for highlighted matrices, `rotating` only when a table/figure is truly too wide; table caption above, notes below. |
+| Figures and subpanels | project Python figure pipeline; base `graphicx`/`\paperfigure`/`\paperfigurepair` | Subpanels `(a)/(b)` are composed in Python during U4, not via a LaTeX package; body floats `\paperfigure[width]{file}{caption}{label}` (`[htbp]`), not `[H]`; `\paperfigurehere` only for appendix anchoring; captions below figures as one sharp noun phrase or one-sentence finding; embedded text ≥8 pt and grayscale-safe. |
+| Callout boxes | `tcolorbox`: `\begin{keyfinding}`, `\begin{limitation}`, `\begin{reproducibility}` | Only available when `tcolorbox` is selected; use at most 2–3 boxes per paper, one sentence or 3 bullets each; no derivations or full paragraphs; colors are the template's restrained blue/teal/amber, no extra accent colors. |
+| Algorithms and code | `algorithm2e` (`\begin{algorithm}`); base `listings` | Base `listings` always provides line-numbered code (`\begin{lstlisting}[language=Python,caption=...,label=...]`); use `algorithm2e` only when selected, with Input/Output, numbered steps, and a short caption; code appendix keeps only key 20–40 lines with a caption stating what it verifies; never use `minted` (requires shell escape; unstable in review). |
+| Domain formulas | `mhchem` | Use `\ce{...}` only for chemistry/environmental problems where chemical formulas/reactions are central; otherwise do not load or use it. |
+| Citations and links | `natbib` (`\cite`/`\citep`, numeric sort&compress), `xurl`; base `hyperref` | Base `\cite` works; use `\citep` only when `natbib` is selected; `xurl` prevents long URL overflow when selected; reference equations/figures/tables/algorithms with base `\cref{...}` rather than hand-typed “Eq. (1)”; do not add colored link boxes. |
+| Typography and spacing | base `titlesec`, `enumitem`, `fancyhdr`, `caption` | Use the template's section hierarchy and bullet spacing; do not shrink fonts below the contest minimum; do not change margins, line spacing, or page-numbering scheme to squeeze pages; avoid `[H]` in body floats. |
+
+**Compile and inspect**
+
+- Compile twice with XeLaTeX so cross-references, `LastPage`, bookmarks, and `\cref` settle; fix every Overfull/Underfull box and Missing character before handoff.
+- Use `\clearpage` only at required page boundaries (front matter, references, appendix, AI report); let body floats move with `[htbp]` instead of forcing `[H]`.
+- If a package is genuinely missing for a needed diagram, add it once in the preamble only with a concrete page-level benefit, then recompile and check page limits; never mix two math-font setups or add `fontawesome`/`animate`/`PSTricks`/3D effects.
+- Visual check: figure/table captions sit with their objects, table numerals line up, no text collides with the header/footer, boxes do not break awkwardly, and the Summary/Contents pages keep their required layout.
+
+## 11. Final self-check before handoff
 
 - [ ] Paper-facing files contain only English; no CJK in figures/tables/captions/code comments; no placeholders/TODO.
 - [ ] Summary fits one page, 380–480 words, method before numbers, each task covered, quantified results with units/baselines, mechanism/reason, sensitivity/validation, boundary; 3–6 keywords; bold ≤3 items/paragraph.
 - [ ] Introduction covers background/restatement/our work with one roadmap figure; each task has a closed model section; data provenance and model selection reasons present.
 - [ ] Every assumption has same/next-sentence justification and is referenced where used; symbol table has units.
-- [ ] Equations transcribed from ledger with lead-in and “where” explanation; no trailing punctuation; no unsupported proof/optimality claims.
+- [ ] Equations transcribed from ledger with lead-in and “where” explanation; no trailing punctuation; no unsupported proof/optimality claims; core equation group boxed once with `empheq` when helpful.
 - [ ] Each figure/table referenced and interpreted with observation + number/trend + implication; captions short noun phrases; appendix referenced.
 - [ ] Sensitivity gives perturbation range + reason + quantified output change + mechanism + decision boundary; errors separated from sensitivity.
 - [ ] Strengths evidence-linked; limitations state mechanism/scope/consequence/mitigation; no apologies or “time-limited”.
 - [ ] Memo/letter (if required) is decision-ready, zero formulas, anonymous, numbers consistent with Summary/body.
 - [ ] References verified and closed with in-text citations; AI use disclosed in-text + References + report when used; no AI tools disguised or science libraries listed as AI.
 - [ ] Page budget, page markers, TOC/Contents, Summary page 1, continuous page numbering, anonymity, 12 pt, and filename rules satisfied for the active contest.
+- [ ] LaTeX hygiene: three-line tables with no vertical rules; `siunitx` units/decimal alignment; no Overfull/Underfull or Missing character; `[htbp]` body floats; vector figures/plots; ≤3 callout boxes; compile twice and visually check.

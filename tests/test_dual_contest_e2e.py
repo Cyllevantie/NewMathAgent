@@ -255,6 +255,10 @@ def test_dual_contest_e2e(tmp_path: Path, contest):
         assert (ws.deliverables_dir / folder).is_dir()
     assert (ws.deliverables_dir / RAW_DATA_DIR / "orders.csv").is_file()
     assert any((ws.deliverables_dir / PAPER_DIR).glob("*.pdf"))
+    delivery_check = ws.work_dir / "reports/DELIVERY_CHECK.json"
+    assert delivery_check.is_file()
+    assert json.loads(delivery_check.read_text(encoding="utf-8"))["status"] == "PASS"
+    assert (ws.deliverable_other_dir / "内部报告/DELIVERY_CHECK.json").is_file()
     with pymupdf.open(ws.paper_dir / "main.pdf") as doc:
         text = "\n".join(page.get_text() for page in doc)
         assert "120" in text

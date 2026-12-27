@@ -259,6 +259,7 @@ export interface StudioContextValue {
       routeApiKeys?: Partial<Record<RouteSlot, string>> & Record<string, string | undefined>;
       extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string };
     } | null,
+    latexPackages?: string[],
   ) => Promise<boolean>;
   confirmDialog: ConfirmDialogSpec | null;
   askConfirm: (spec: ConfirmDialogSpec) => void;
@@ -1106,11 +1107,13 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         routeApiKeys?: Partial<Record<RouteSlot, string>> & Record<string, string | undefined>;
         extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string };
       } | null,
+      latexPackages?: string[],
     ): Promise<boolean> => {
       const workName = newWorkName.trim() || "2026 新建建模任务";
       const realFiles = draftUploads.map((d) => d.file).filter((f): f is File => Boolean(f));
       const chosenOutDir = newOutputDir.trim() || settings.defaultOutputDir;
       const isSingleZip = realFiles.length === 1 && realFiles[0].name.toLowerCase().endsWith(".zip");
+      const selectedLatexPackages = latexPackages || [];
       const customRouteKeys: Record<string, string> = {};
       if (customModelConfig?.routeApiKeys) {
         for (const [k, v] of Object.entries(customModelConfig.routeApiKeys)) {
@@ -1136,6 +1139,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
               name: workName,
               contest: newContest,
               confirmMode: newConfirmMode,
+              latexPackages: selectedLatexPackages,
             })
           : await createWorkspace({
               name: workName,
@@ -1143,6 +1147,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
               confirmMode: newConfirmMode,
               outputDir: chosenOutDir,
               files: realFiles,
+              latexPackages: selectedLatexPackages,
             });
         if (isSingleZip && chosenOutDir) {
           const updated = await updateWorkspaceOutputDir(meta.project_id, chosenOutDir, false).catch(() => null);

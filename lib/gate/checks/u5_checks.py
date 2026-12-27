@@ -153,9 +153,9 @@ def check_citation_ledger(root: Path) -> int:
 
     total = len(by_key)
     if total < 5:
-        advisories.append(f"文献台账共 {total} 篇，低于推荐目标区间 (中文赛 5–10 篇，英文赛 8–12 篇)")
-    elif total > 12:
-        advisories.append(f"文献台账共 {total} 篇，高于常规目标区间 (中文赛 5–10 篇，英文赛 8–12 篇)")
+        advisories.append(f"文献台账共 {total} 篇，低于推荐目标区间 (中文赛 5–15 篇，英文赛 8–12 篇)")
+    elif total > 15:
+        advisories.append(f"文献台账共 {total} 篇，高于常规目标区间 (中文赛 5–15 篇，英文赛 8–12 篇)")
 
     contract = _read_json(root / "reports" / "TASK_CONTRACT.json")
     lang = ""

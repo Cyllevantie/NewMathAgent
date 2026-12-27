@@ -274,3 +274,53 @@ def test_full_u2_prompt_survives_windows_command_limit(tmp_path: Path) -> None:
         text = "\n".join(part["text"] for m in messages if m["role"] == "user"
                          for part in m["content"] if isinstance(part, dict) and part.get("type") == "text")
         assert json.loads(text.split("## Upstream Digest", 1)[1].splitlines()[2]) == digest
+
+
+def test_provider_temp_cleanup_failure_does_not_mask_turn_result(tmp_path: Path, monkeypatch) -> None:
+    """Windows can keep turn_pins.json locked after CLI exit; cleanup must not lose the result or credentials."""
+    import tempfile
+    from types import SimpleNamespace
+
+    from core.runner import zcode_runner
+    from core.runner.zcode_runner import TurnResult
+
+    created: list[Path] = []
+    cleanup_flags: list[bool] = []
+
+    class LockedTemporaryDirectory:
+        def __init__(self, prefix: str, ignore_cleanup_errors: bool = False) -> None:
+            self.name = tempfile.mkdtemp(prefix=prefix)
+            self.ignore_cleanup_errors = ignore_cleanup_errors
+            created.append(Path(self.name))
+            p = Path(self.name)
+            (p / "provider_config.json").write_text('{"apiKey":"secret"}', encoding="utf-8")
+            (p / "turn_pins.json").write_text("{}", encoding="utf-8")
+            (p / "prompt.txt").write_text("prompt", encoding="utf-8")
+
+        def cleanup(self) -> None:
+            cleanup_flags.append(self.ignore_cleanup_errors)
+            if not self.ignore_cleanup_errors:
+                raise PermissionError("turn_pins.json")
+
+    monkeypatch.setattr(zcode_runner.tempfile, "TemporaryDirectory", LockedTemporaryDirectory)
+    monkeypatch.setattr(
+        zcode_runner, "materialize_isolated_home",
+        lambda *args, **kwargs: SimpleNamespace(provider_config_path=Path(kwargs["provider_dir"]) / "provider_config.json"),
+    )
+    sentinel = TurnResult(
+        exit_code=0, session_id="sess", home_dir=tmp_path / "home", engine_mode="custom",
+        response_text="ok", elapsed_s=1.0,
+    )
+    runner = object.__new__(ZCodeRunner)
+    runner.detection = SimpleNamespace(builtin_provider_config=None, engine_mode="custom")
+    runner._run_cli = lambda **kwargs: sentinel
+
+    result = ZCodeRunner._execute(
+        runner, prompt="p", work_dir=tmp_path / "work", route=None, api_key="sk-test",
+        home_dir=tmp_path / "home", session_id=None, mcp_servers=None, disallowed_tools=None,
+        proxy=None, timeout_s=1.0, on_event=None, extra_env=None,
+    )
+
+    assert result is sentinel
+    assert cleanup_flags == [True]
+    assert created and not created[0].exists()

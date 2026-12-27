@@ -162,6 +162,9 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
     runs = max(1, min(int(args.get("runs") or 2), 3))
 
     paper_dir = ctx.ws.paper_dir
+    from core.workspace.latex_packages import ensure_paper_latex_packages_config
+
+    ensure_paper_latex_packages_config(ctx.ws, paper_dir)
     tex_path = ctx.ws.ensure_within_dir(tex_file, paper_dir)
     if not tex_path.is_file():
         return {"ok": False, "error": f"TeX file not found: {tex_file}"}

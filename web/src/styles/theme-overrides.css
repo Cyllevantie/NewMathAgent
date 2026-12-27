@@ -542,3 +542,67 @@ html[data-theme="editorial"] .composer-cache-btn,
 html[data-theme="editorial"] .composer-token-btn {
   border-radius: 2px;
 }
+
+/* Editorial theme: stage run log uses a dark printing plate, so every log child needs light ink. */
+html[data-theme="editorial"] .stage-detail-log-box .step-log-message,
+html[data-theme="editorial"] .stage-detail-log-box .tool-call-summary strong,
+html[data-theme="editorial"] .stage-detail-log-box .tool-call-target {
+  color: #efe6d2;
+}
+html[data-theme="editorial"] .stage-detail-log-box .step-log-line.is-expandable:hover .step-log-message,
+html[data-theme="editorial"] .stage-detail-log-box .step-log-line[data-kind="think"] .step-log-message {
+  color: #fff7e4;
+}
+html[data-theme="editorial"] .stage-detail-log-box .step-log-line:hover {
+  background: rgba(239, 230, 210, 0.08);
+}
+html[data-theme="editorial"] .stage-detail-log-box .step-log-line[data-kind="think"] {
+  border-left-color: #d9a745;
+  background: linear-gradient(90deg, rgba(191, 50, 34, 0.24), transparent 60%);
+}
+html[data-theme="editorial"] .stage-detail-log-box .step-log-tag {
+  color: #f4ead5;
+  background: rgba(239, 230, 210, 0.14);
+}
+html[data-theme="editorial"] .stage-detail-log-box .step-log-tag[data-category="setup"],
+html[data-theme="editorial"] .stage-detail-log-box .step-log-tag[data-category="review"] {
+  color: #ffd9cc;
+  background: rgba(191, 50, 34, 0.28);
+}
+html[data-theme="editorial"] .stage-detail-log-box .step-log-line[data-level="ok"] .step-log-tag {
+  color: #b9f0c9;
+  background: rgba(46, 125, 70, 0.32);
+}
+html[data-theme="editorial"] .stage-detail-log-box .step-log-line[data-level="warn"] .step-log-tag {
+  color: #ffe2a8;
+  background: rgba(168, 106, 18, 0.34);
+}
+html[data-theme="editorial"] .stage-detail-log-box .step-log-line[data-level="error"] .step-log-tag {
+  color: #ffd0c8;
+  background: rgba(191, 50, 34, 0.38);
+}
+html[data-theme="editorial"] .stage-detail-log-box .step-log-chev { color: #c8b99e; }
+html[data-theme="editorial"] .stage-detail-log-box .muted,
+html[data-theme="editorial"] .stage-detail-log-box .stage-log-empty { color: #c8b99e; }
+html[data-theme="editorial"] .stage-detail-log-box .stage-live-phase { color: #ffb9a8; }
+html[data-theme="editorial"] .stage-detail-log-box .log-window-bar {
+  background: rgba(239, 230, 210, 0.08);
+  border-color: rgba(239, 230, 210, 0.3);
+  color: #e6dcc7;
+}
+html[data-theme="editorial"] .stage-detail-log-box .tool-arg-grid,
+html[data-theme="editorial"] .stage-detail-log-box .todo-checklist {
+  background: rgba(239, 230, 210, 0.07);
+  border-color: rgba(239, 230, 210, 0.22);
+}
+html[data-theme="editorial"] .stage-detail-log-box .tool-arg-key,
+html[data-theme="editorial"] .stage-detail-log-box .todo-prio { color: #c8b99e; }
+html[data-theme="editorial"] .stage-detail-log-box .tool-arg-value,
+html[data-theme="editorial"] .stage-detail-log-box .todo-content { color: #efe6d2; }
+html[data-theme="editorial"] .stage-detail-log-box .todo-checklist { border-left-color: #d9a745; }
+html[data-theme="editorial"] .stage-detail-log-box .todo-item.is-done .todo-content { color: #b9ad96; }
+html[data-theme="editorial"] .stage-detail-log-box .todo-item.is-active .todo-content { color: #fff7e4; }
+html[data-theme="editorial"] .stage-detail-log-box .todo-item.is-done .todo-ico { color: #8fd3a4; }
+html[data-theme="editorial"] .stage-detail-log-box .todo-item.is-active .todo-ico { color: #ffb9a8; }
+html[data-theme="editorial"] .stage-detail-log-box .todo-item.is-cancelled .todo-ico { color: #ff9d8c; }
+html[data-theme="editorial"] .stage-detail-log-box .todo-more-hint { color: #ffb9a8; }

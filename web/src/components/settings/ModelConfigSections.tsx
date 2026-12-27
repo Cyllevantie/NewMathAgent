@@ -78,6 +78,7 @@ export interface ModelConfigSectionsProps {
   routingHeaderExtra?: React.ReactNode;
   resetSignal?: number;
   onMutateConfig?: () => void;
+  collapsible?: boolean;
 }
 
 function isFigureCard(card: ModelCardItem): boolean {
@@ -168,7 +169,10 @@ export function ModelConfigSections({
   routingHeaderExtra,
   resetSignal = 0,
   onMutateConfig,
+  collapsible = false,
 }: ModelConfigSectionsProps) {
+  const [collapsedRouting, setCollapsedRouting] = useState(false);
+  const [collapsedGates, setCollapsedGates] = useState(false);
   const [expandedDrawers, setExpandedDrawers] = useState<Record<string, boolean>>({});
   const [artistsSplitOpen, setArtistsSplitOpen] = useState(false);
   const [visionSecondaryOpen, setVisionSecondaryOpen] = useState(Boolean(draft.visionSecondary?.modelId));
@@ -684,6 +688,7 @@ export function ModelConfigSections({
       <ModelCardsSection
         cards={modelCards}
         titlePrefix={sectionNumbers.cards}
+        collapsible={collapsible}
         onAdd={() => {
           setEditingCard(null);
           setCardModalOpen(true);
@@ -720,9 +725,22 @@ export function ModelConfigSections({
             >
               恢复推荐强度
             </button>
+            {collapsible && (
+              <button
+                type="button"
+                className="section-collapse-btn"
+                aria-expanded={!collapsedRouting}
+                title={collapsedRouting ? "展开模型分配与接口配置" : "收起模型分配与接口配置"}
+                onClick={() => setCollapsedRouting((v) => !v)}
+              >
+                {collapsedRouting ? "展开" : "收起"}
+                <Icon name={collapsedRouting ? "chevron-down" : "chevron-up"} size={11} />
+              </button>
+            )}
           </div>
         </div>
 
+        {!(collapsible && collapsedRouting) && (<>
         {/* Primary model row */}
         <div className="stage-cfg-card">
           <div className="stage-cfg-row">
@@ -1651,11 +1669,27 @@ export function ModelConfigSections({
             />
           )}
         </div>
+        </>)}
       </div>
 
       {/* Gate & Sub-role Efforts */}
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 11 }}>
-        <strong style={{ fontSize: 15 }}>{sectionNumbers.gates} 门禁与审校子角色推理复杂度</strong>
+        <div className="section-head-row">
+          <strong style={{ fontSize: 15 }}>{sectionNumbers.gates} 门禁与审校子角色推理复杂度</strong>
+          {collapsible && (
+            <button
+              type="button"
+              className="section-collapse-btn"
+              aria-expanded={!collapsedGates}
+              title={collapsedGates ? "展开门禁与审校子角色推理复杂度" : "收起门禁与审校子角色推理复杂度"}
+              onClick={() => setCollapsedGates((v) => !v)}
+            >
+              {collapsedGates ? "展开" : "收起"}
+              <Icon name={collapsedGates ? "chevron-down" : "chevron-up"} size={11} />
+            </button>
+          )}
+        </div>
+        {!(collapsible && collapsedGates) && (
         <div className="grid-2">
           {GATE_ROLES.map((r) => (
             <div key={r.key} className="gate-cfg-row">
@@ -1678,6 +1712,7 @@ export function ModelConfigSections({
             </div>
           ))}
         </div>
+        )}
       </div>
 
       <ModelCardModal

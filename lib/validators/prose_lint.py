@@ -143,6 +143,40 @@ def _abstract(root: Path) -> tuple[Path | None, str]:
     return None, ""
 
 
+def _abstract_keywords(root: Path) -> list[str]:
+    """Return the second \\abstractcn argument (keywords) split on Chinese/ASCII separators."""
+    for path in (root / "paper" / "blocks" / "abstract.tex", root / "paper" / "main.tex"):
+        if not path.is_file():
+            continue
+        raw = _read(path)
+        m = re.search(r"\\abstractcn\s*\{", raw)
+        if not m:
+            continue
+        depth, pos = 1, m.end()
+        while pos < len(raw) and depth:
+            ch = raw[pos]
+            if ch == "\\":
+                pos += 2
+                continue
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+            pos += 1
+        rest = raw[pos:]
+        nxt = re.search(r"\{", rest)
+        if not nxt:
+            return []
+        kw = _balanced(rest, nxt.end())
+        kw = "\n".join(_strip_comment(line) for line in kw.splitlines())
+        return [k.strip() for k in re.split(r"[;；,，]", _plain(kw)) if k.strip()]
+    return []
+
+
+def _textbf_blocks(para: str) -> list[str]:
+    return [_balanced(para, m.end()) for m in re.finditer(r"\\textbf\s*\{", para)]
+
+
 def _abstract_paragraphs(body: str) -> list[str]:
     return [p.strip() for p in re.split(r"\n\s*\n", body)
             if p.strip() and not p.strip().startswith("%")]
@@ -233,10 +267,17 @@ def _abstract_rules(root: Path, issues: list[str], advisories: list[str]) -> Non
         if n > 0 and 2 <= idx <= n + 1 and not re.match(r"\s*(?:\\textbf\s*\{\s*)?针对问题[一二三四五六七八九十\d]+[，,]", para):
             issues.append(_issue("WRITE-04", path, idx,
                                  f"第 {idx} 段未以“针对问题N，”开头（应逐问一段、顺序对应）"))
+        if n > 0 and 2 <= idx <= n + 1:
+            if not _DIGIT_RE.search(para):
+                issues.append(_issue("WRITE-06", path, idx,
+                                     "逐问段未给出带口径的定量结果；必须写出方法名 + 数值结果 + 单位"))
+            elif not any(_DIGIT_RE.search(block) for block in _textbf_blocks(para)):
+                issues.append(_issue("WRITE-07", path, idx,
+                                     "逐问段未加粗关键数字；核心结果数字需用 \\textbf{} 加粗（段首标签不计）"))
     words = _word_count(body)
-    if words and not 700 <= words <= 1200:
+    if words and not 600 <= words <= 900:
         advisories.append(_issue("WRITE-08", path, 1,
-                                 f"摘要约 {words} 字，中文赛建议 800–1000 字"))
+                                 f"摘要约 {words} 字，中文赛建议 600–900 字且必须以一页为硬上限"))
     for idx, para in enumerate(paragraphs, 1):
         if _word_count(para) == 0:
             continue
@@ -244,14 +285,23 @@ def _abstract_rules(root: Path, issues: list[str], advisories: list[str]) -> Non
         if not lo <= _word_count(para) <= hi:
             advisories.append(_issue("WRITE-08", path, idx,
                                      f"摘要第 {idx} 段约 {_word_count(para)} 字，建议 {lo}–{hi} 字"))
+    keywords = _abstract_keywords(root)
+    if keywords and not 4 <= len(keywords) <= 6:
+        advisories.append(_issue("WRITE-18", path, 1,
+                                 f"关键词 {len(keywords)} 个；中文赛建议 4–6 个，按对象→模型→算法组织"))
+    if any(k in {"数学建模", "优化", "模型"} for k in keywords):
+        advisories.append(_issue("WRITE-18", path, 1,
+                                 "关键词含“数学建模/优化/模型”等泛词；改为具体对象、模型名与算法名"))
 
 
 def _language_rules(root: Path, files: list[Path], lang: str, issues: list[str], advisories: list[str]) -> None:
     if lang == "zh":
+        corpus_parts: list[str] = []
         for path in files:
             text = _clean(_read(path))
             if _is_stub(text):
                 continue
+            corpus_parts.append(_plain(text))
             for lineno, line in enumerate(text.splitlines(), 1):
                 for rx, label in _BANNED_PHRASES:
                     m = rx.search(line)
@@ -277,6 +327,24 @@ def _language_rules(root: Path, files: list[Path], lang: str, issues: list[str],
                         advisories.append(_issue("WRITE-09", path, 0,
                                                  f"判断句含“{word}”但同句无数字/引用，缺少证据：{sent.strip()[:40]}"))
                         break
+        if corpus_parts:
+            corpus = "\n".join(corpus_parts)
+            words = max(1, _word_count(corpus))
+            checks = (
+                (r"由此可见", 2, "每篇 ≤2 次"),
+                (r"值得注意的是", 1, "每篇 ≤1 次"),
+                (r"不仅[^。]{0,60}而且", 1, "每篇 ≤1 次"),
+            )
+            for pattern, limit, rule in checks:
+                count = len(re.findall(pattern, corpus))
+                if count > limit:
+                    advisories.append(_issue("WRITE-09", root / "paper", 0,
+                                             f"AI 腔高频词「{pattern}」出现 {count} 次（{rule}）"))
+            for pattern, rate, rule in ((r"因此", 5, "≤5 次/千字"), (r"此外", 3, "≤3 次/千字")):
+                count = len(re.findall(pattern, corpus))
+                if count / (words / 1000) > rate:
+                    advisories.append(_issue("WRITE-09", root / "paper", 0,
+                                             f"连接词「{pattern}」约 {count} 次 / {words} 字（{rule}），建议改用公式与逻辑衔接"))
     for path in files:
         text = _clean(_read(path))
         if _is_stub(text):
@@ -309,6 +377,12 @@ def _analysis_rules(root: Path, files: list[Path], advisories: list[str]) -> Non
                 advisories.append(_issue("WRITE-14", path, 1,
                                          f"“{title}”含 {len(nums)} 个数字（{', '.join(nums[:5])}）；"
                                          "问题分析只写难点、常规为何失效与路线，结果数字留给正文"))
+            if not re.search(r"相比|相较|对比|候选|若采用|优于|不足|劣势|优势|改用", body):
+                advisories.append(_issue("WRITE-14", path, 1,
+                                         f"“{title}”缺少候选方法对比与选择依据（2–3 个候选的优劣）"))
+            if not re.search(r"问题[零一二三四五六七八九十\d]|递进|基础上|输入|输出|下一问|前问", body):
+                advisories.append(_issue("WRITE-14", path, 1,
+                                         f"“{title}”缺少与下一问的递进/输入输出关系"))
     if len(question_bodies) >= 2 and all("难点" in b and "路线" in b for b in question_bodies):
         advisories.append(_issue("WRITE-14", path, 1,
                                  "各问分析均为“难点……路线……”同构句式；补充“常规做法为何失效”的具体依据"))
@@ -322,13 +396,17 @@ def _assumption_rules(root: Path, files: list[Path], advisories: list[str]) -> N
     if _is_stub(text):
         return
     items = re.findall(r"\\item\b", text)
-    if items and not 3 <= len(items) <= 6:
+    if items and not 4 <= len(items) <= 8:
         advisories.append(_issue("WRITE-15", path, 1,
-                                 f"模型假设 {len(items)} 条，中文赛模板口径为 3–6 条"))
+                                 f"模型假设 {len(items)} 条，中文赛建议 4–8 条（超过 8 条先删未被引用的）"))
     others = "\n".join(_clean(_read(p)) for p in files if p.name != "3_assumptions.tex")
     if items and "假设" not in others and not re.search(r"假设[一二三四五六七八九十\d]", others):
         advisories.append(_issue("WRITE-15", path, 1,
                                  "正文建模处未引用任何假设条目；每条假设应有对应方程或约束的引用"))
+    for idx, item in enumerate(re.split(r"\\item\b", text)[1:], 1):
+        if not re.search(r"理由|依据|因为|由于|使|若|放宽|影响|来源|对应", item):
+            advisories.append(_issue("WRITE-15", path, 1,
+                                     f"假设{idx}未写依据或放宽影响（格式：假设 n（短名）：限制。理由：……）"))
 
 
 def _brace_args(text: str, start: int, count: int) -> list[str]:
@@ -395,6 +473,27 @@ def _figure_rules(root: Path, files: list[Path], advisories: list[str]) -> None:
                                  "图/表引用附近没有数字或结论性解读；引用句应带论点或量级"))
 
 
+def _validation_rules(root: Path, advisories: list[str]) -> None:
+    path = root / "paper" / "sections" / "6_check.tex"
+    if not path.is_file():
+        return
+    text = _clean(_read(path))
+    if _is_stub(text):
+        return
+    if not re.search(r"±|\\pm|%|％|扰动|灵敏度|敏感", text):
+        advisories.append(_issue("WRITE-19", path, 1,
+                                 "模型检验缺少量化扰动幅度（如 ±20%）与情景设定"))
+    elif not re.search(r"±\s*20|20\s*%|20\\%", text):
+        advisories.append(_issue("WRITE-19", path, 1,
+                                 "灵敏度主扰动建议取 ±20%（2–3 个最不确定参数，给表或龙卷风图）"))
+    if not re.search(r"R²|R\^2|RMSE|MAPE|残差|Ljung|收敛|变异系数|蒙特卡洛|误差", text):
+        advisories.append(_issue("WRITE-19", path, 1,
+                                 "检验缺少误差/稳定性量化（R²/RMSE/MAPE+残差，或收敛/10 次 CV/蒙特卡洛 ≥1000）"))
+    if not re.search(r"稳健|稳定|敏感|区间|边界|结论", text):
+        advisories.append(_issue("WRITE-19", path, 1,
+                                 "检验只列表/图而无量化结论；补一句“目标值仅变化 ±x%，说明方案稳健”"))
+
+
 def _reference_rules(root: Path, lang: str, advisories: list[str]) -> None:
     path = root / "paper" / "references.tex"
     if not path.is_file():
@@ -419,12 +518,16 @@ def _reference_rules(root: Path, lang: str, advisories: list[str]) -> None:
                                      "中文赛参考文献未登记 AI 工具条目（工具名称、版本型号、开发机构、使用日期）"))
         zh = sum(1 for line in lines if _CJK_RE.search(line))
         en = len(lines) - zh
-        if not 5 <= len(lines) <= 10:
+        if not 5 <= len(lines) <= 15:
             advisories.append(_issue("WRITE-16", path, 0,
-                                     f"参考文献 {len(lines)} 篇，中文赛建议 5–10 篇（中文优先、英文 2–4 篇）"))
+                                     f"参考文献 {len(lines)} 篇，中文赛建议 5–15 篇（期刊为主、中文优先）"))
         elif not 2 <= en <= 4:
             advisories.append(_issue("WRITE-16", path, 0,
                                      f"英文文献 {en} 篇，中文赛建议 2–4 篇"))
+        journals = sum(1 for line in lines if "[J]" in line)
+        if lines and journals / len(lines) < 0.6:
+            advisories.append(_issue("WRITE-16", path, 0,
+                                     f"期刊文献 {journals}/{len(lines)} 篇，建议 ≥60% 为期刊 [J]"))
     else:
         if not 8 <= len(lines) <= 12:
             advisories.append(_issue("WRITE-16", path, 0,
@@ -600,6 +703,7 @@ def lint(root: str | Path) -> dict:
     if lang == "zh":
         _analysis_rules(root, files, advisories)
         _assumption_rules(root, files, advisories)
+        _validation_rules(root, advisories)
     else:
         _english_rules(root, files, issues, advisories)
     _figure_rules(root, files, advisories)

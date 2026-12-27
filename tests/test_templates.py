@@ -172,3 +172,26 @@ def test_xelatex_compiles_starter_contest_templates(contest_id: str, tmp_path: P
     assert proc.returncode == 0, f"xelatex failed for {contest_id}:\n{proc.stdout[-1200:]}\n{proc.stderr[-600:]}"
     pdf = paper_dir / "main.pdf"
     assert pdf.is_file() and pdf.stat().st_size > 2_000
+
+
+@pytest.mark.parametrize("contest_id", ["mcm", "apmcm"])
+def test_english_latex_typography_stack_is_available(contest_id: str) -> None:
+    """The English templates ship the XeLaTeX-safe typography stack and callout macros."""
+    paths = AppPaths.default()
+    latex = paths.contest_template_dir(contest_id) / "latex"
+    preamble = (latex / "base" / "preamble.tex").read_text(encoding="utf-8")
+    macros = (latex / "base" / "macros.tex").read_text(encoding="utf-8")
+    for token in (
+        "microtype", "setspace", "mathtools", "unicode-math", "siunitx", "empheq",
+        "tabularx", "threeparttable", "makecell", "gradbars", "diagbox", "tabularray",
+        "rotating", "cancel", "mhchem", "algorithm2e", "listings", "tcolorbox", "natbib",
+        "xurl", "hyperref",
+    ):
+        assert token in preamble, f"{contest_id} preamble missing {token}"
+    assert "XITS Math" in preamble
+    assert "forest" not in preamble and "NMAtikz" not in preamble
+    assert "subcaption" not in preamble and "pgfplots" not in preamble
+    assert "numberstyle" in preamble and "numbers=left" in preamble
+    for box in ("newtcolorbox{keyfinding}", "newtcolorbox{limitation}", "newtcolorbox{reproducibility}"):
+        assert box in macros, f"{contest_id} macros missing {box}"
+    assert r"providecommand{\cref}" in preamble

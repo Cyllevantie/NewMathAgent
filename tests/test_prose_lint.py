@@ -312,3 +312,43 @@ We did sensitivity analysis and the model is very robust. Our formula is $\alpha
     advisory_codes = {item.split("]")[0][1:] for item in report["advisories"]}
     assert {"WRITE-E02", "WRITE-E04", "WRITE-E05", "WRITE-E07"} <= issue_codes
     assert {"WRITE-E01", "WRITE-E06", "WRITE-E08", "WRITE-E10"} <= advisory_codes
+
+
+def test_abstract_problem_paragraph_requires_number_bold_and_keywords(tmp_path: Path) -> None:
+    root = _clean_workspace(tmp_path)
+    _write(root, "paper/blocks/abstract.tex", r"""\abstractcn{%
+本文研究两阶段调度问题，在需求与供给约束下建立线性规划模型，依次求解基准调度与需求扰动两个递进问题。
+
+\textbf{针对问题一，}以调度量为决策变量建立线性规划，求得最优费用。该方案满足需求约束。
+
+\textbf{针对问题二，}在需求增加 1 件的条件下重算最优费用，结果较基准增加 10 元。该关系只在供应上限内成立。
+
+在 ±20\% 扰动下结论方向一致，主要结论在供应上限以内成立；模型可用于同类单资源调度。
+}{调度；线性规划}
+""")
+    report = prose_lint.lint(root)
+    issue_codes = {item.split("]")[0][1:] for item in report["issues"]}
+    advisory_codes = {item.split("]")[0][1:] for item in report["advisories"]}
+    assert "WRITE-06" in issue_codes and "WRITE-07" in issue_codes
+    assert "WRITE-18" in advisory_codes
+
+
+def test_assumption_count_and_reason_are_advisory(tmp_path: Path) -> None:
+    root = _clean_workspace(tmp_path)
+    report = prose_lint.lint(root)
+    advisory_codes = {item.split("]")[0][1:] for item in report["advisories"]}
+    assert "WRITE-15" in advisory_codes
+
+
+def test_validation_and_ai_phrase_thresholds_emit_advisories(tmp_path: Path) -> None:
+    root = _clean_workspace(tmp_path)
+    _write(root, "paper/sections/6_check.tex", r"""\section{模型检验与分析}
+\subsection{误差分析}
+由此可见结果稳定。由此可见模型有效。由此可见方案可行。
+\subsection{灵敏度分析}
+只做了 +1\% 的单向扰动，没有给出误差指标。
+""")
+    report = prose_lint.lint(root)
+    advisory_codes = {item.split("]")[0][1:] for item in report["advisories"]}
+    assert "WRITE-19" in advisory_codes
+    assert "WRITE-09" in advisory_codes

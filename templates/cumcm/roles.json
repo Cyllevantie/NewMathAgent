@@ -176,7 +176,7 @@
       "emitted_headings": []
     },
     "ai_statement": {
-      "label": "AI 工具使用说明",
+      "label": "AI工具使用声明",
       "placement": "block",
       "block": "blocks/ai_statement.tex",
       "required": true,
@@ -185,12 +185,12 @@
       "page_kind": "ai_statement",
       "source_headings": [],
       "emitted_headings": [
-        "AI 工具使用说明"
+        "AI工具使用声明"
       ],
       "deliverables": [
         "AI工具使用详情.pdf"
       ],
-      "marker": "\\section{AI 工具使用说明}"
+      "marker": "\\section{AI工具使用声明}"
     },
     "references": {
       "label": "参考文献",

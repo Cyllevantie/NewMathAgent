@@ -75,7 +75,7 @@ def classify(total, mapping, policy):
         if counts[kind] > maximum:
             raise ValueError(f"{kind} 超过 {maximum} 页")
     # 合计上限：有些类别是**一起**受约束的，单独看每类都合格、合起来超页也算超。
-    # 本项目的实例：模板要求「八、AI 工具使用说明」与「九、参考文献」加起来不超过 1 页
+    # 本项目的实例：模板要求「八、AI工具使用声明」与「九、参考文献」加起来不超过 1 页
     # （模板条文「九写在8下面，加起来不超过1页」）—— 用 max_kind_pages 表达不了这层约束。
     # 循环变量**不能**叫 limit/kinds —— 上面 `limit` 是正文页数上限，覆盖它会
     # 静默把 30 页额度改成 1 页（counted_pages=30 却被判超限 29 页）。

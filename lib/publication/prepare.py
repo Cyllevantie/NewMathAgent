@@ -74,6 +74,15 @@ def _normalize(text: str) -> str:
     return " ".join(text.split()).casefold()
 
 
+def _block_heading(block: tuple) -> str:
+    text = str(block[4]).strip()
+    return _normalize(text.splitlines()[0]) if text else ""
+
+
+def _heading_matches(heading: str, titles: list[str]) -> bool:
+    return any(heading == t or (t.endswith("、") and heading.startswith(t)) for t in titles)
+
+
 def _spans(document, structure: dict, policy: dict) -> list[dict]:
     """Only exclude pages starting at a distinct heading in the declared role order."""
     markers = policy.get("kind_start_markers", {})
@@ -87,13 +96,28 @@ def _spans(document, structure: dict, policy: dict) -> list[dict]:
     for number, page in enumerate(document, 1):
         blocks = sorted((b for b in page.get_text("blocks") if b[6] == 0 and str(b[4]).strip()
                          and b[1] >= policy.get("header_band_pt", 0)), key=lambda b: (b[1], b[0]))
-        heading = _normalize(blocks[0][4].strip().splitlines()[0]) if blocks else ""
+        heading = _block_heading(blocks[0]) if blocks else ""
         if number > 1:
             for candidate in order[order.index(kind) + 1:]:
                 titles = [_normalize(t) for t in markers.get(candidate, []) if t.strip()]
-                if any(heading == t or (t.endswith("、") and heading.startswith(t)) for t in titles):
+                if _heading_matches(heading, titles):
                     kind = candidate
                     break
+            # An uncounted role marker (e.g. CUMCM/APMCM appendix) appearing below another
+            # role's content on the same page means its pages were silently counted as body;
+            # counted sections such as the in-paper AI statement may legitimately flow mid-page.
+            counted = set(policy.get("counted_kinds", []))
+            page_headings = {_block_heading(b) for b in blocks}
+            for candidate in order[order.index(kind) + 1:]:
+                if candidate in counted:
+                    continue
+                titles = [_normalize(t) for t in markers.get(candidate, []) if t.strip()]
+                if any(_heading_matches(h, titles) for h in page_headings):
+                    raise ValueError(
+                        f"第 {number} 页在页中出现了 {candidate} 起始标题；"
+                        "请让附录等不计页数的部分从新页开始（在块前加 \\clearpage），"
+                        "或提供经审核的 paper/page-spec.json。"
+                    )
         if spans and spans[-1]["kind"] == kind:
             spans[-1]["last"] = number
         else:

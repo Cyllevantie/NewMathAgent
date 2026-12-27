@@ -21,6 +21,10 @@ from core.context.telemetry import TelemetryStore, build_cache_panel_payload
 from core.contracts.schemas import ConfirmMode, DecisionsLedger, WorkspaceCategory
 from core.contracts.state_io import CorruptStateFileError, load_validated_json
 from core.orchestrator.ledger import UnitLedger
+from core.workspace.latex_packages import (
+    latex_package_options_payload,
+    normalize_latex_packages,
+)
 from core.workspace.manager import (
     UploadedFile,
     WorkspaceManager,
@@ -39,6 +43,12 @@ def _telemetry_badge(manager: WorkspaceManager, project_id: str) -> dict[str, An
     ws = manager.workspace_paths(project_id)
     store = TelemetryStore(ws.telemetry_steps_jsonl, project_id=project_id)
     return store.read_badge_summary()
+
+
+@router.get("/api/latex-packages")
+def latex_packages() -> dict[str, Any]:
+    """Return the selectable optional LaTeX packages (all default off)."""
+    return {"packages": latex_package_options_payload(), "default_selected": []}
 
 
 @router.get("/api/workspaces")
@@ -106,6 +116,7 @@ async def create_workspace(request: Request) -> dict[str, Any]:
     content_type = (request.headers.get("content-type") or "").lower()
 
     uploads: list[UploadedFile] = []
+    latex_packages_raw: Any = None
     if "multipart/form-data" in content_type:
         form = await request.form()
         name = str(form.get("name") or "").strip()
@@ -113,6 +124,7 @@ async def create_workspace(request: Request) -> dict[str, Any]:
         u1_mode_raw = str(form.get("u1_confirm_mode") or "manual").strip()
         cat_raw = str(form.get("category") or "").strip() or None
         output_dir = str(form.get("output_dir") or "").strip()
+        latex_packages_raw = form.get("latex_packages")
         total_bytes = 0
         for file_item in form.getlist("files"):
             if hasattr(file_item, "read") and getattr(file_item, "filename", None):
@@ -159,6 +171,7 @@ async def create_workspace(request: Request) -> dict[str, Any]:
         u1_mode_raw = str(body.get("u1_confirm_mode") or "manual").strip()
         cat_raw = str(body.get("category") or "").strip() or None
         output_dir = str(body.get("output_dir") or "").strip()
+        latex_packages_raw = body.get("latex_packages")
 
     if u1_mode_raw not in ("manual", "auto"):
         raise HTTPException(status_code=400, detail=f"Invalid u1_confirm_mode: {u1_mode_raw!r}")
@@ -178,6 +191,10 @@ async def create_workspace(request: Request) -> dict[str, Any]:
         category = cat_raw  # type: ignore[assignment]
 
     try:
+        selected_packages = normalize_latex_packages(latex_packages_raw)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    try:
         meta = await anyio.to_thread.run_sync(
             lambda: manager.create_workspace(
                 name=name,
@@ -186,6 +203,7 @@ async def create_workspace(request: Request) -> dict[str, Any]:
                 uploaded_files=uploads,
                 category=category,
                 output_dir=output_dir,
+                latex_packages=selected_packages,
             )
         )
     except UploadRejected as exc:
@@ -207,11 +225,16 @@ async def import_workspace_zip(
     contest: str = Form(default="cumcm"),
     u1_confirm_mode: ConfirmMode = Form(default="manual"),
     category: WorkspaceCategory | None = Form(default=None),
+    latex_packages: str = Form(default=""),
 ) -> dict[str, Any]:
     """Import a .zip problem package into a new workspace with streaming size caps and zip-slip validation."""
     manager = _manager(request)
     filename = str(archive.filename or "imported.zip")
     ws_name = name.strip() or Path(filename).stem or "Imported Project"
+    try:
+        selected_packages = normalize_latex_packages(latex_packages)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as tmp:
         tmp_path = Path(tmp.name)
@@ -238,6 +261,7 @@ async def import_workspace_zip(
                 contest=contest,
                 u1_confirm_mode=u1_confirm_mode,
                 category=category,
+                latex_packages=selected_packages,
             )
         )
     except UploadRejected as exc:

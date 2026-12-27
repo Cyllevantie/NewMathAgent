@@ -10,6 +10,7 @@ let adapters;
 let client;
 let workspaceSync;
 let liveThinkingBus;
+let latexPackages;
 
 before(async () => {
   server = await createServer({
@@ -24,6 +25,7 @@ before(async () => {
   client = await server.ssrLoadModule("/src/api/client.ts");
   workspaceSync = await server.ssrLoadModule("/src/state/useWorkspaceSync.ts");
   liveThinkingBus = await server.ssrLoadModule("/src/lib/liveThinkingBus.ts");
+  latexPackages = await server.ssrLoadModule("/src/data/latexPackages.ts");
 });
 
 after(async () => {
@@ -808,5 +810,45 @@ describe("live thinking multiplexing & stale-chunk recovery contracts", () => {
     assert.doesNotMatch(figStudio, /\[studio\.activeWork\?\.id, studio\.activeWork\?\.isDemo, finalizeRegenSuccess, studio\]/);
     assert.match(main, /vite:preloadError/);
     assert.match(html, /boot-fallback/);
+  });
+});
+
+describe("new-session LaTeX package options", () => {
+  test("exposes unique optional package ids grouped into categories", () => {
+    const options = latexPackages.LATEX_PACKAGE_OPTIONS;
+    const ids = options.map((pkg) => pkg.id);
+    assert.equal(new Set(ids).size, ids.length);
+    assert.ok(ids.includes("siunitx"));
+    assert.ok(ids.includes("tcolorbox"));
+    assert.ok(ids.includes("unicode-math"));
+    assert.ok(ids.includes("multirow"));
+    for (const added of ["gradbars", "diagbox", "tabularray", "rotating", "cancel", "mhchem"]) {
+      assert.ok(ids.includes(added), `missing ${added}`);
+    }
+    for (const removed of ["tikz", "forest", "subcaption", "pgfplots"]) {
+      assert.equal(ids.includes(removed), false, `unexpected ${removed}`);
+    }
+    assert.equal(latexPackages.LATEX_PACKAGE_CATEGORIES.length >= 5, true);
+    for (const pkg of options) {
+      assert.ok(pkg.label && pkg.packageName && pkg.description && pkg.category);
+    }
+  });
+
+  test("every option has a showcase preview, in-modal toggle, and no CUMCM option filtering", () => {
+    const options = latexPackages.LATEX_PACKAGE_OPTIONS;
+    const modal = readFileSync(
+      new URL("../src/components/settings/LatexPackageShowcaseModal.tsx", import.meta.url),
+      "utf8",
+    );
+    for (const pkg of options) {
+      assert.ok(modal.includes(`case "${pkg.id}":`), `missing showcase preview for ${pkg.id}`);
+    }
+    assert.match(modal, /role="switch"/);
+    assert.match(modal, /onToggle\(option\.id\)/);
+    const view = readFileSync(new URL("../src/views/NewSessionView.tsx", import.meta.url), "utf8");
+    assert.equal(view.includes("hiddenCumcmPackages"), false);
+    assert.match(view, /LatexPackageShowcaseModal/);
+    assert.match(view, /section-collapse-btn/);
+    assert.ok(view.includes("latex-pkg-preview-btn"));
   });
 });

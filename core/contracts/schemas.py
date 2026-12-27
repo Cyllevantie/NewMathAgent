@@ -150,6 +150,7 @@ class ProjectMeta(BaseModel):
     updated_at: str = Field(default_factory=utc_now_iso)
     raw_data_manifest: list[RawDataFileEntry] = Field(default_factory=list)
     contest_profile: ContestProfile | None = None
+    latex_packages: list[str] = Field(default_factory=list)
 
 
 class ProviderConfig(BaseModel):

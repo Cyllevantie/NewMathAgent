@@ -33,6 +33,14 @@ _FIG_ARGS = {
     "paperfigurepairw": 8,
 }
 _FIG_RE = re.compile(r"\\(" + "|".join(_FIG_ARGS) + r")\b")
+_TABULARX_SPEC_RE = re.compile(r"\\begin\{tabularx\}\s*\{[^{}]*\}\s*\{((?:[^{}]|\{[^{}]*\})*)\}")
+_TABULAR_SPEC_RE = re.compile(r"\\begin\{(?:tabular|longtable)\}\s*\{((?:[^{}]|\{[^{}]*\})*)\}")
+
+
+def _table_specs(text: str) -> list[str]:
+    return [m.group(1) for m in _TABULARX_SPEC_RE.finditer(text)] + [
+        m.group(1) for m in _TABULAR_SPEC_RE.finditer(text)
+    ]
 
 
 def _read_json(path: Path):
@@ -213,6 +221,8 @@ def coverage_issues(root, structure: dict | None = None) -> list[str]:
     for path in files:
         text = _strip_comments(path.read_text(encoding="utf-8", errors="replace"))
         rel = path.relative_to(root).as_posix()
+        if path.name != "title.tex" and any("|" in spec for spec in _table_specs(text)):
+            issues.append(f"{rel}: 表格列格式含竖线；请改用 booktabs 三线表去掉 |")
         for match in _FIG_RE.finditer(text):
             values, _ = _args(text, match.end(), _FIG_ARGS[match.group(1)])
             if not values:

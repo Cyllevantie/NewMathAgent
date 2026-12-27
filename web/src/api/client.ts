@@ -92,6 +92,7 @@ export interface BackendWorkspaceMeta {
   category?: string;
   u1_confirm_mode: ConfirmMode;
   output_dir?: string;
+  latex_packages?: string[];
   status: "created" | "running" | "paused" | "completed" | "failed";
   current_unit: StageId | null;
   created_at?: string;
@@ -325,13 +326,16 @@ export async function createWorkspace(params: {
   confirmMode: ConfirmMode;
   outputDir?: string;
   files: File[];
+  latexPackages?: string[];
 }): Promise<BackendWorkspaceMeta> {
+  const latexPackages = params.latexPackages?.length ? JSON.stringify(params.latexPackages) : "";
   if (params.files.length > 0) {
     const form = new FormData();
     form.set("name", params.name);
     form.set("contest", params.contest);
     form.set("u1_confirm_mode", params.confirmMode);
     if (params.outputDir) form.set("output_dir", params.outputDir);
+    if (latexPackages) form.set("latex_packages", latexPackages);
     const snapshot = params.files.reduce((total, file) => total + file.size, 0) <= 16 * 1024 * 1024;
     for (const f of params.files) {
       form.append("files", await uploadPart(f, snapshot), f.webkitRelativePath || f.name);
@@ -350,6 +354,7 @@ export async function createWorkspace(params: {
       contest: params.contest,
       u1_confirm_mode: params.confirmMode,
       output_dir: params.outputDir || "",
+      latex_packages: params.latexPackages || [],
     }),
   });
   return res.workspace;
@@ -373,12 +378,14 @@ export async function importWorkspaceZip(params: {
   name: string;
   contest: string;
   confirmMode: ConfirmMode;
+  latexPackages?: string[];
 }): Promise<BackendWorkspaceMeta> {
   const form = new FormData();
   form.set("archive", await uploadPart(params.archive, false), params.archive.name);
   form.set("name", params.name);
   form.set("contest", params.contest);
   form.set("u1_confirm_mode", params.confirmMode);
+  if (params.latexPackages?.length) form.set("latex_packages", JSON.stringify(params.latexPackages));
   const res = await requestJson<{ workspace: BackendWorkspaceMeta }>("/api/workspaces/import", {
     method: "POST",
     body: form,

@@ -495,12 +495,16 @@ class ZCodeRunner:
             )
         work_dir.mkdir(parents=True, exist_ok=True)
         # A resume reuses the session database, never the previous turn's credentials.
-        with tempfile.TemporaryDirectory(prefix="nma-provider-") as provider_dir:
+        # On Windows the CLI/provider may still hold turn_pins.json briefly after exit; a failed
+        # TemporaryDirectory cleanup must not mask the actual turn result with PermissionError.
+        provider_ctx = tempfile.TemporaryDirectory(prefix="nma-provider-", ignore_cleanup_errors=True)
+        provider_dir = Path(provider_ctx.name)
+        try:
             isolated = materialize_isolated_home(
                 home_dir,
                 route,
                 api_key,
-                provider_dir=Path(provider_dir),
+                provider_dir=provider_dir,
                 builtin_provider_config=self.detection.builtin_provider_config,
                 mcp_servers=mcp_servers,
                 disallowed_tools=disallowed_tools,
@@ -512,6 +516,19 @@ class ZCodeRunner:
                 on_event=on_event, extra_env=extra_env, cancel_event=cancel_event,
                 on_process_start=on_process_start, on_process_exit=on_process_exit,
             )
+        finally:
+            provider_ctx.cleanup()
+            if provider_dir.exists():
+                # ignore_cleanup_errors keeps the turn result, but never leave credentials behind.
+                for name in ("provider_config.json", "turn_pins.json", "prompt.txt"):
+                    try:
+                        (provider_dir / name).unlink()
+                    except OSError:
+                        pass
+                try:
+                    provider_dir.rmdir()
+                except OSError:
+                    logging.getLogger(__name__).warning("Provider temp dir remained after cleanup: %s", provider_dir)
 
     def _run_cli(
         self,

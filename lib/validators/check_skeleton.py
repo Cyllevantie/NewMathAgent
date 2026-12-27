@@ -34,7 +34,7 @@ r"""骨架与版式对账：正文小节的标题、符号表的列、表的并�
 | 节 | 模板骨架 | 偏离写法 |
 |---|---|---|
 | 二、问题分析 | 问题一/二/三的分析 + **本文主要创新点** | 几何/数据/四问/求解方案，**创新点整节没了** |
-| 三、模型假设 | 3–5 条（最多 5 条）、**每条不长** | 6 条（条数够）但每条 200–400 字 |
+| 三、模型假设 | 4–8 条、**每条不长** | 9 条或每条 200–400 字 |
 | 五、模型建立与求解 | **5.1 = 问题一**（具体分析/模型准备/模型建立/模型求解） | 前面插了"四问共用框架/共用方案"两节，问题一被挤到 5.3 |
 | 六、模型检验与分析 | 误差分析 / 灵敏度分析 | 数值误差与收敛性 / 守恒性与解析校核 / 灵敏度分析 / 前提与稳健性 |
 | 七、模型的评价与推广 | 优点 / 缺点 / 改进与推广 | **结论汇总** / 优点 / 缺点与局限 / 改进与推广 |
@@ -124,7 +124,7 @@ except Exception:
 
 # `3_assumptions.tex` 的每一条：模板说「篇幅上限：一页；条数 3--5 条（最多 5 条），每条不长」。
 ASSUMPTIONS_FILE = "3_assumptions.tex"
-ASSUMPTION_MIN, ASSUMPTION_MAX = 3, 6      # 模型假设 3–6 条（通常 3–5 条）
+ASSUMPTION_MIN, ASSUMPTION_MAX = 4, 8      # 模型假设 4–8 条（每条后文都要引用）
 ASSUMPTION_INTRO = "为了适当地对模型进行合理简化"   # 引入语示例常量（不再强制逐字照抄）
 # 「每条不长」：40~80 字为宜，>120 字提醒（warning），>220 字判超（FAIL）。
 ASSUMPTION_CHARS_WARN, ASSUMPTION_CHARS_FAIL = 120, 220
@@ -612,7 +612,7 @@ def skeleton_issues(root, stage="format"):
 SYMBOLS_FILE_RE = re.compile(r"^\d+_symbols?\.tex$")
 # 单位列该写什么：纯 ASCII/数学的单位串（`kg/m$^3$`、`J/(kg$\cdot$K)`、`m$^{-2}$`）。
 # 允许「无量纲」这个中文特例。含义列里整段括号只有这种内容 = 单位本该另立一列。
-_UNIT_ONLY_RE = re.compile(r"^(?:无量纲|[A-Za-z0-9/^.\-\\{}$\u00b7,; ]+)$")
+_UNIT_ONLY_RE = re.compile(r"^(?:无量纲|—|[A-Za-z0-9/^.\-\\{}$\u00b7,; ]+)$")
 _PAREN_RE = re.compile(r"（([^（）]*)）")
 PROSE_HEAD_MAX = 65
 
@@ -672,7 +672,7 @@ def _symbols_problems(root):
                 continue
             if not cells[2].strip():
                 problems.append(f"{p.name}: 第 {n} 行（{cells[0]}）**单位列为空** ——"
-                                f" 无量纲也要写明「无量纲」")
+                                f" 无量纲写「—」，不留空")
             for inner in _PAREN_RE.findall(cells[1]):
                 if _UNIT_ONLY_RE.match(inner.strip()):
                     problems.append(
@@ -1237,7 +1237,7 @@ def _figure_pairing_problems(root):
 
 
 def _assumption_problems(root):
-    """「篇幅上限：一页；条数 3–6 条（通常 3–5 条），**每条简明扼要**」—— 条数与长度都能机械核。"""
+    """「篇幅上限：一页；条数 4–8 条，**每条简明扼要**」—— 条数与长度都能机械核。"""
     p = Path(root) / PAPER_SECTIONS_REL / ASSUMPTIONS_FILE
     if not p.is_file():
         return []
@@ -1246,7 +1246,7 @@ def _assumption_problems(root):
     if its and not (ASSUMPTION_MIN <= len(its) <= ASSUMPTION_MAX):
         problems.append(f"{ASSUMPTIONS_FILE}: 假设 {len(its)} 条，骨架要求 "
                         f"{ASSUMPTION_MIN}–{ASSUMPTION_MAX} 条"
-                        f"（模型假设 3–6 条；篇幅上限一页）")
+                        f"（模型假设 4–8 条；篇幅上限一页）")
     # 标题下必须先写自然引入语再出列表（不强制逐字照抄同一句）。
     body = "\n".join(_strip_comment(l) for l in
                      p.read_text(encoding="utf-8", errors="replace").splitlines())

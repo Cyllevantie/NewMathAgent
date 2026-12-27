@@ -71,6 +71,38 @@ def _secret_placeholder_issues(work: Path) -> list[str]:
     return issues
 
 
+def _unresolved_risk_issues(work: Path) -> list[str]:
+    """Block delivery when U5 itself records an unresolved core-result contradiction."""
+    path = work / "reports/U5_DIGEST.json"
+    if not path.is_file():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return []
+    risks = data.get("open_risks") if isinstance(data, dict) else None
+    if not isinstance(risks, list):
+        return []
+    issues: list[str] = []
+    for raw in risks:
+        text = str(raw or "")
+        low = text.lower()
+        if (("derivation_ledger" in low or "推导台账" in text)
+                and any(token in text for token in ("不一致", "冲突"))
+                and any(token in text for token in ("focus_patch", "DATA_FREEZE", "冻结", "results/"))):
+            issues.append(
+                "交付前仍有未解决的上游推导台账冲突（U5_DIGEST.open_risks）："
+                "请先对 U2 发起 focus_patch 同步 DERIVATION_LEDGER 与冻结结果后重跑 U5"
+            )
+        if (any(token in text for token in ("不构成可执行", "不可执行", "非可执行"))
+                and any(token in text for token in ("需重新求解", "需重新计算", "需重解", "需重算"))):
+            issues.append(
+                "交付前主结果仍为不可执行或放松口径（U5_DIGEST.open_risks）："
+                "请先在 U3 重新求解并冻结结果后再交付"
+            )
+    return list(dict.fromkeys(issues))
+
+
 def precheck_groups(work_root: Path | str) -> dict[str, list[str]]:
     """Run lightweight precheck groups before final packaging."""
     work = Path(work_root).resolve()
@@ -199,6 +231,7 @@ def check(
                 issues.append("提交清单缺少独立 AI 使用说明条目")
 
     issues.extend(_secret_placeholder_issues(work))
+    issues.extend(_unresolved_risk_issues(work))
     return issues
 
 

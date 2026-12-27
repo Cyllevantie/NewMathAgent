@@ -295,21 +295,22 @@
       "id": "c_cumcm",
       "category": "contests",
       "title": "CUMCM全国大学生数学建模竞赛评分偏好与写作要点",
-      "summary": "国赛摘要结构、160mm版心、正文30页（无目录、不含摘要与附录）、中文代码注释与独立AI使用说明。",
+      "summary": "国赛 11 块骨架、摘要 600–900 字 n+2 段、假设 4–8 条、符号三列、四小节建模、≥2 种检验、AI工具使用声明与 2026 硬规则。",
       "file": "contests/cumcm.md",
       "tags": [
-        "cumcm",
         "国赛",
-        "高教社杯",
         "摘要",
-        "中文",
-        "160mm"
+        "n+2",
+        "假设",
+        "符号",
+        "检验",
+        "AI声明"
       ],
       "contest": [
         "cumcm"
       ],
       "problem_type": [],
-      "size_bytes": 4155
+      "size_bytes": 5445
     },
     {
       "id": "c_mcm_icm",
@@ -398,20 +399,19 @@
       "id": "p_deductions",
       "category": "pitfalls",
       "title": "审稿高频扣分点排查清单",
-      "summary": "空话假设、跨问数值矛盾、仿真冒充证明、防御性话术与孤立图表排查。",
+      "summary": "评审节奏与提分顺序、一票否决、空话假设、数据打架、摘要 30 秒失败、孤立图表与检验薄弱。",
       "file": "pitfalls/review_deductions.md",
       "tags": [
-        "扣分",
         "审稿",
-        "防御性",
-        "跨问",
-        "证明",
-        "空话假设",
-        "孤立图表"
+        "扣分",
+        "摘要",
+        "图表",
+        "假设",
+        "检验"
       ],
       "contest": [],
       "problem_type": [],
-      "size_bytes": 3614
+      "size_bytes": 5507
     },
     {
       "id": "p_latex",
@@ -483,77 +483,73 @@
       "id": "w_abstract",
       "category": "writing",
       "title": "竞赛论文摘要 n+2 段写作规范",
-      "summary": "中文赛摘要段数、每段字数配比、无公式文献、每问 1–2 个带口径结果与加粗上限。",
+      "summary": "中文赛摘要 n+2 段、600–900 字且一页内、逐问方法+带单位数字、关键词 4–6、三遍检查与加粗规则。",
       "file": "writing/abstract.md",
       "tags": [
         "摘要",
         "abstract",
         "n+2",
-        "段数",
-        "加粗",
         "关键词",
+        "加粗",
         "关键结果"
       ],
       "contest": [],
       "problem_type": [],
-      "size_bytes": 3436
+      "size_bytes": 4309
     },
     {
       "id": "w_structure",
       "category": "writing",
       "title": "竞赛论文逐章结构与语言规范",
-      "summary": "问题分析三问、假设引用、符号表三列、建模求解三层解读、检验与评价证据、禁用空话与过程语言。",
+      "summary": "问题重述三步法、分析四段式、假设 4–8 条、符号三列、每问四小节、检验三件套与评价三段式。",
       "file": "writing/structure.md",
       "tags": [
         "结构",
-        "写作",
-        "问题分析",
+        "重述",
+        "分析",
         "假设",
-        "符号表",
-        "评价",
-        "语言",
-        "文风"
+        "符号",
+        "建模",
+        "检验",
+        "评价"
       ],
       "contest": [],
       "problem_type": [],
-      "size_bytes": 3619
+      "size_bytes": 5773
     },
     {
       "id": "w_formula_figure",
       "category": "writing",
       "title": "公式、图表与语言写作规范",
-      "summary": "公式引出/无末尾标点/其中解释段、图表引用带论点、图注短名词、禁用表达与推荐句式。",
+      "summary": "公式引出/无末尾标点/其中解释段、图表一图一主张、图注公式、禁用表达、AI 腔阈值与推荐句式。",
       "file": "writing/formula_figure.md",
       "tags": [
         "公式",
         "图表",
         "图注",
-        "引用",
         "语言",
-        "文风",
-        "禁用表达"
+        "禁用表达",
+        "AI腔"
       ],
       "contest": [],
       "problem_type": [],
-      "size_bytes": 3580
+      "size_bytes": 5145
     },
     {
       "id": "w_references",
       "category": "writing",
       "title": "参考文献、AI 工具说明与验收清单",
-      "summary": "文献数量配比与双向闭环、AI 工具条目格式与说明四项、交付前写作验收清单。",
+      "summary": "文献 5–15 篇期刊 ≥60%、GB/T 7714、AI工具使用声明 100–180 字、附录源程序与交付验收清单。",
       "file": "writing/references.md",
       "tags": [
         "参考文献",
-        "引用",
-        "AI",
-        "验收",
-        "清单",
-        "交付"
+        "AI声明",
+        "附录",
+        "验收"
       ],
       "contest": [],
       "problem_type": [],
-      "size_bytes": 3355
+      "size_bytes": 5702
     }
   ]
 }

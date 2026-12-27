@@ -32,6 +32,7 @@ from core.contracts.schemas import (
     utc_now_iso,
 )
 from core.contracts.state_io import backup_corrupt_file
+from core.workspace.latex_packages import normalize_latex_packages, write_latex_package_config
 from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_copy_file, atomic_write_text
 from lib.utils.safe_walk import walk_files, windows_long_path
@@ -278,6 +279,7 @@ class WorkspaceManager:
         category: WorkspaceCategory | None = None,
         project_id: str | None = None,
         output_dir: str = "",
+        latex_packages: Sequence[str] | str | None = None,
     ) -> ProjectMeta:
         """Create one isolated workspace folder, validate and lock raw uploads, and seed state files."""
         clean_name = name.strip()
@@ -285,6 +287,7 @@ class WorkspaceManager:
             raise ValueError("Workspace name must not be empty.")
 
         contest_profile = self.resolve_contest_profile(contest)
+        selected_packages = normalize_latex_packages(latex_packages)
         cleaned_out = validate_output_dir(output_dir)
         pid = project_id.strip() if project_id else _slugify_project_id(clean_name)
         ws = self.workspace_paths(pid)
@@ -311,6 +314,7 @@ class WorkspaceManager:
         staging_ws = WorkspacePaths(staging)
         try:
             staging_ws.ensure_dirs(ai_statement_mode=contest_profile.ai_statement_mode)
+            write_latex_package_config(staging_ws, selected_packages, contest=contest_profile.contest_id)
             manifest: list[RawDataFileEntry] = []
             for rel_path, item in sorted(kept_map.items()):
                 dest = staging_ws.ensure_within_dir(rel_path, staging_ws.deliverable_raw_data_dir)
@@ -339,6 +343,7 @@ class WorkspaceManager:
                 updated_at=now,
                 raw_data_manifest=manifest,
                 contest_profile=contest_profile,
+                latex_packages=selected_packages,
             )
 
             _atomic_write_text(staging_ws.project_json, meta.model_dump_json(indent=2))
@@ -361,6 +366,7 @@ class WorkspaceManager:
         u1_confirm_mode: ConfirmMode = "manual",
         *,
         category: WorkspaceCategory | None = None,
+        latex_packages: Sequence[str] | str | None = None,
     ) -> ProjectMeta:
         """Safely import a `.zip` archive into a new workspace after zip-slip and size checks."""
         archive = Path(zip_path).resolve()
@@ -411,6 +417,7 @@ class WorkspaceManager:
             u1_confirm_mode=u1_confirm_mode,
             uploaded_files=uploads,
             category=category,
+            latex_packages=latex_packages,
         )
 
     def get_workspace(self, project_id: str) -> ProjectMeta:
