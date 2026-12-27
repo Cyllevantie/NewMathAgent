@@ -339,6 +339,7 @@
   border-bottom: 1px solid rgba(29, 24, 19, 0.12);
   vertical-align: middle;
 }
+.lpk-multirow tbody tr:nth-last-child(2) .lpk-rowgroup { border-bottom: 1.4px solid #1d1813; }
 .lpk-siu-table {
   width: 100%;
   border-collapse: collapse;
@@ -577,7 +578,7 @@
 .lpk-math-sheet { display: flex; flex-direction: column; gap: 13px; }
 .lpk-math-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .lpk-math-row .lpk-tex-display { flex: 1; min-width: 0; }
-.lpk-eq-no { flex: none; align-self: flex-end; font-size: 11px; color: #7d6f59; padding-bottom: 5px; }
+.lpk-eq-no { flex: none; align-self: center; font-size: 11px; color: #7d6f59; }
 .lpk-mathclap-row {
   display: flex;
   align-items: center;
@@ -645,30 +646,34 @@
 
 /* diagbox */
 .lpk-diagbox-table td, .lpk-diagbox-table th { min-width: 62px; }
-.lpk-diag-cell {
+.lpk-paper-table thead th.lpk-diag-cell {
   position: relative;
-  width: 92px;
-  height: 50px;
-  padding: 0 !important;
-  background: linear-gradient(to top right, transparent calc(50% - 0.7px), #1d1813 calc(50% - 0.7px), #1d1813 calc(50% + 0.7px), transparent calc(50% + 0.7px));
+  width: 96px;
+  min-width: 96px;
+  height: 54px;
+  padding: 0;
+  background: transparent;
+  overflow: hidden;
 }
-.lpk-diag-top { position: absolute; top: 4px; right: 6px; font-size: 10px; font-weight: 700; }
-.lpk-diag-bottom { position: absolute; bottom: 4px; left: 6px; font-size: 10px; font-weight: 700; }
+.lpk-diag-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lpk-diag-svg line { stroke: #1d1813; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.lpk-diag-top { position: absolute; top: 5px; right: 7px; font-size: 10px; font-weight: 700; line-height: 1.2; }
+.lpk-diag-bottom { position: absolute; bottom: 5px; left: 7px; font-size: 10px; font-weight: 700; line-height: 1.2; }
 .lpk-best-cell { font-weight: 700; color: #8d2217; }
 
 /* rotating */
-.lpk-rotating { display: grid; grid-template-columns: 1fr 1.35fr; gap: 12px; align-items: stretch; }
+.lpk-rotating { display: grid; grid-template-columns: 1fr 1.5fr; gap: 10px; align-items: stretch; }
 .lpk-rot-panel { border: 1px solid #d7c9ae; border-radius: 2px; padding: 8px; background: rgba(255, 255, 255, 0.5); min-width: 0; }
 .lpk-rot-panel.is-bad { border-color: rgba(191, 50, 34, 0.36); background: rgba(191, 50, 34, 0.04); }
 .lpk-rot-label { font-family: var(--font-sans); font-size: 10px; font-weight: 700; color: #7d6f59; margin-bottom: 6px; }
 .lpk-rot-panel.is-bad .lpk-rot-label { color: #bf3222; }
-.lpk-rot-portrait { width: 68%; margin: 0 auto; border: 1px solid #c9b99b; border-radius: 2px; padding: 6px; background: #fffdf7; min-height: 112px; }
+.lpk-rot-portrait { width: 78%; margin: 0 auto; border: 1px solid #c9b99b; border-radius: 2px; padding: 7px; background: #fffdf7; min-height: 112px; }
 .lpk-rot-mini-head { font-size: 9.5px; font-weight: 700; text-align: center; margin-bottom: 5px; }
-.lpk-rot-cramped { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; font-size: 6.5px; text-align: center; color: #4a4136; }
+.lpk-rot-cramped { display: grid; grid-template-columns: 1.2fr repeat(3, minmax(0, 1fr)); gap: 3px; font-size: 8.5px; text-align: center; color: #4a4136; }
 .lpk-rot-cramped span { border-bottom: 1px solid rgba(29, 24, 19, 0.15); padding-bottom: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lpk-rot-warn { margin-top: 8px; font-family: var(--font-sans); font-size: 9px; color: #bf3222; text-align: center; }
 .lpk-rot-landscape { border: 1px solid #1f5f8b; border-radius: 2px; padding: 8px 9px; background: #fffdf7; }
-.lpk-rot-wide { display: grid; grid-template-columns: 1.1fr repeat(5, minmax(0, 1fr)); gap: 4px; font-size: 8.5px; text-align: center; color: #1d1813; }
+.lpk-rot-wide { display: grid; grid-template-columns: 1.1fr repeat(5, minmax(0, 1fr)); gap: 4px; font-size: 9px; text-align: center; color: #1d1813; }
 .lpk-rot-wide span { padding: 2px 1px; border-bottom: 1px solid rgba(29, 24, 19, 0.12); overflow-wrap: anywhere; white-space: normal; line-height: 1.25; }
 .lpk-rot-wide span:nth-child(-n+6) { font-weight: 700; background: rgba(31, 95, 139, 0.08); border-top: 1px solid #1d1813; }
 
@@ -685,7 +690,7 @@
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.55);
   font-size: 17px;
-  font-style: italic;
+  font-style: normal;
 }
 .lpk-chem-equation sub { font-style: normal; font-size: 0.65em; vertical-align: -0.25em; }
 .lpk-chem-op { color: #7d6f59; }

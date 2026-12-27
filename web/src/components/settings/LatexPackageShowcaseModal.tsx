@@ -370,7 +370,9 @@ function DiagboxPreview() {
           <thead>
             <tr>
               <th className="lpk-diag-cell">
-                <span className="lpk-diag-corner" aria-hidden="true" />
+                <svg className="lpk-diag-svg" viewBox="0 0 100 50" preserveAspectRatio="none" aria-hidden="true">
+                  <line x1="0" y1="0" x2="100" y2="50" />
+                </svg>
                 <span className="lpk-diag-top">预测</span>
                 <span className="lpk-diag-bottom">真实</span>
               </th>
@@ -425,7 +427,8 @@ function RotatingPreview() {
         <div className="lpk-rot-portrait">
           <div className="lpk-rot-mini-head">表 6　多模型多指标对比</div>
           <div className="lpk-rot-cramped">
-            <span>模型</span><span>RMSE</span><span>MAE</span><span>MAPE</span><span>R²</span><span>耗时</span>
+            <span>模型</span><span>RMSE</span><span>MAE</span><span>R²</span>
+            <span>本文</span><span>1.236</span><span>0.874</span><span>0.942</span>
           </div>
           <div className="lpk-rot-warn">列宽不足，表头挤压</div>
         </div>
