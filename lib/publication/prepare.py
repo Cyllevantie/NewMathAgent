@@ -43,17 +43,29 @@ def _policy(profile: dict, structure: dict) -> dict:
     limit = profile.get("page_limit")
     if type(limit) is not int or limit < 1:
         raise ValueError("Contest profile requires a positive page_limit")
-    counted = set(KINDS)
-    if profile["ai_statement_mode"] == "in_paper":
-        counted.remove("ai_statement")
-    if profile["contest_id"] == "apmcm":
-        counted.remove("appendix")
+    contest = profile["contest_id"]
+    if contest == "cumcm":
+        # 2026 CUMCM electronic paper: page 1 is the abstract page (≤1 page), no TOC;
+        # body (including references and the in-paper AI statement) is ≤30 pages;
+        # the appendix has no page limit.
+        counted = {"body", "references", "ai_statement"}
+    elif contest == "apmcm":
+        # APMCM: summary (page 1, ≤1 page) + contents (page 2) precede the main body;
+        # body (including references) is ≤25 pages; the appendix has no page limit.
+        counted = {"body", "references"}
+    else:
+        counted = set(KINDS)
+        if profile["ai_statement_mode"] == "in_paper":
+            counted.discard("ai_statement")
+    max_kind_pages = {"abstract": 1, "summary": 1, "references": 1}
+    if contest == "apmcm":
+        max_kind_pages["contents"] = 1
     return {
-        "schema_version": 1, "profile": profile["contest_id"],
-        "rule_basis": f"templates/{profile['contest_id']}/profile.json",
+        "schema_version": 1, "profile": contest,
+        "rule_basis": f"templates/{contest}/profile.json",
         "max_counted_pages": limit, "target_counted_pages": limit,
         "counted_kinds": sorted(counted), "paper_size_mm": [210, 297],
-        "max_kind_pages": {"abstract": 1, "summary": 1, "references": 1},
+        "max_kind_pages": max_kind_pages,
         "kind_start_markers": structure.get("page_markers", {}), "header_band_pt": 55,
     }
 

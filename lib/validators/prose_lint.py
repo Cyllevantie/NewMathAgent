@@ -46,6 +46,40 @@ _INTERNAL_WORDS = (
 )
 _CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 _DIGIT_RE = re.compile(r"\d|\\ResultValue\s*\{")
+_EN_CHINGLISH = (
+    (re.compile(r"\bdid (?:a |the )?sensitivity analysis\b", re.I),
+     "did sensitivity analysis → performed/conducted a sensitivity analysis"),
+    (re.compile(r"\bbased on this basis\b", re.I), "based on this basis → on this basis / based on this"),
+    (re.compile(r"\bcan be able to\b", re.I), "can be able to → can / are able to"),
+    (re.compile(r"\bmore (?:better|easier|faster|higher|lower|larger|smaller)\b", re.I),
+     "double comparative → better/easier/…"),
+    (re.compile(r"\bpartial people\b", re.I), "partial people → some people"),
+    (re.compile(r"\breflects? the rationality of\b", re.I),
+     "reflects the rationality → supports the validity"),
+    (re.compile(r"\b(?:is|are|was|were) depended on\b", re.I),
+     "is depended on → depends on / is dependent on"),
+    (re.compile(r"\bare\s*=", re.I), "are = → are equal to"),
+    (re.compile(r"\bisolately\b", re.I), "isolately → in isolation / independently"),
+    (re.compile(r"\bdue to the fact that\b", re.I), "wordy → since / because"),
+    (re.compile(r"\ba large number of\b", re.I), "wordy → many"),
+    (re.compile(r"\bcarry out an investigation of\b", re.I), "wordy → investigate"),
+)
+_EN_DEFENSIVE_RE = re.compile(
+    r"\b(?:unfortunately|due to (?:the )?(?:time|time constraints?|limited time)|"
+    r"owing to (?:the )?time constraints?|limited by (?:the )?time|time[- ]limited)\b", re.I)
+_EN_EMPTY_CLAIM_RES = (
+    re.compile(r"\b(?:very|highly) robust\b", re.I),
+    re.compile(r"\bgood (?:accuracy|performance)\b", re.I),
+    re.compile(r"\bexcellent (?:performance|accuracy|results?)\b", re.I),
+    re.compile(r"\bperforms? (?:very )?well\b", re.I),
+    re.compile(r"\b(?:very|highly) accurate\b", re.I),
+    re.compile(r"\bremarkable performance\b", re.I),
+    re.compile(r"\bobviously\b|\bit is obvious\b|\bas we all know\b", re.I),
+)
+_EN_INTERNAL_HARD = re.compile(
+    r"\b(?:workbook|worksheet|template column|repair ticket|solver pipeline|"
+    r"validation script|frozen result)\b", re.I)
+_EN_INTERNAL_SOFT = re.compile(r"\b(?:pipeline|workflow|rubric)\b", re.I)
 
 
 def _read(path: Path) -> str:
@@ -158,11 +192,13 @@ def _formula_rules(root: Path, files: list[Path], issues: list[str], advisories:
                 continue
             before = text[max(0, m.start() - 240):m.start()]
             before_tail = re.split(r"\n\s*\n", before)[-1].strip()
-            if before_tail and not re.search(r"[:：]|定义|满足|给出|表示为|如下|记|设|则|为", before_tail[-120:]):
+            if before_tail and not re.search(
+                    r"[:：]|定义|满足|给出|表示为|如下|记|设|则|为|"
+                    r"\b(?:is|are|given by|satisf\w*|defined as|we define|let|follows)\b", before_tail[-140:], re.I):
                 advisories.append(_issue("WRITE-02", path, _line_of(text, m.start()),
                                          "公式前缺少引出句（应写“将其定义为：/满足/给出”）"))
             after = text[m.end():m.end() + 280]
-            if not re.search(r"其中|式中|这里|此处", after):
+            if not re.search(r"其中|式中|这里|此处|\b(?:where|denotes?|denoting|here)\b", after, re.I):
                 advisories.append(_issue("WRITE-03", path, _line_of(text, m.start()),
                                          "公式后缺少“其中，……”符号解释段"))
 
@@ -349,7 +385,11 @@ def _figure_rules(root: Path, files: list[Path], advisories: list[str]) -> None:
             advisories.append(_issue("WRITE-13", path, 1,
                                      f"图 {label} 未在正文被引用；每张图必须被正文引用并解释"))
     for path, context in contexts:
-        if _DIGIT_RE.search(context) or re.search(r"说明|表明|可见|高于|低于|增加|减少|下降|上升|揭示|反映", context):
+        if _DIGIT_RE.search(context) or re.search(
+                r"说明|表明|可见|高于|低于|增加|减少|下降|上升|揭示|反映|"
+                r"\b(?:show|shows|reveal|reveals|indicate|indicates|increase|increases|decrease|decreases|"
+                r"higher|lower|compare|compared|peak|drop|rise|fall|gain|reduction|decline|outperform|improve|improves)\b",
+                context, re.I):
             continue
         advisories.append(_issue("WRITE-13", path, 0,
                                  "图/表引用附近没有数字或结论性解读；引用句应带论点或量级"))
@@ -427,6 +467,124 @@ def _rhythm_rules(files: list[Path], advisories: list[str]) -> None:
                     break
 
 
+def _english_summary_rules(root: Path, issues: list[str], advisories: list[str]) -> None:
+    path = root / "paper" / "blocks" / "summary.tex"
+    if not path.is_file():
+        return
+    raw = _clean(_read(path))
+    if _is_stub(raw):
+        return
+    plain = _plain(raw)
+    words = len(re.findall(r"[A-Za-z0-9]+(?:['’\-][A-Za-z0-9]+)*", plain))
+    if words < 280 or words > 560:
+        advisories.append(_issue("WRITE-E02", path, 1,
+                                 f"Summary 约 {words} 词；获奖论文常见区间约 380–480 词（须一页内）"))
+    if re.search(r"(?<!\\)\$|\\begin\{(?:equation|align|gather|figure|table|longtable)\}|"
+                 r"\\cite|\\ref\b|\\eqref|\\includegraphics", raw):
+        issues.append(_issue("WRITE-E02", path, 1,
+                             "Summary 出现公式/图表/文献/交叉引用；Summary 只用文字与数字讲清方法、结果与结论"))
+    if not re.search(r"\d", plain) and not re.search(r"\\ResultValue\s*\{", raw):
+        advisories.append(_issue("WRITE-E03", path, 1,
+                                 "Summary 没有任何数字；每个主结果应给出带单位与基线的量化结果"))
+    for idx, para in enumerate([p for p in re.split(r"\n\s*\n", raw) if p.strip()], 1):
+        bolds = len(re.findall(r"\\textbf\s*\{", para))
+        if bolds > 3:
+            advisories.append(_issue("WRITE-E02", path, idx,
+                                     f"Summary 第 {idx} 段有 {bolds} 处加粗；每段最多 3 处（模型名/关键数字/结论词）"))
+    m = re.search(r"Keywords?\s*[:：]\s*(.+)", plain)
+    if m:
+        kws = [k.strip() for k in re.split(r"[;,]", m.group(1)) if k.strip()]
+        if not 3 <= len(kws) <= 6:
+            advisories.append(_issue("WRITE-E02", path, 1,
+                                     f"Keywords 约 {len(kws)} 个；英文赛建议 3–6 个并与正文模型名一致"))
+
+
+def _english_assumption_rules(root: Path, advisories: list[str]) -> None:
+    path = root / "paper" / "sections" / "2_assumptions.tex"
+    if not path.is_file():
+        return
+    text = _clean(_read(path))
+    if _is_stub(text):
+        return
+    items = re.split(r"\\item\b", text)[1:]
+    if items and not 3 <= len(items) <= 7:
+        advisories.append(_issue("WRITE-E08", path, 1,
+                                 f"假设 {len(items)} 条；英文赛建议 4–7 条载荷假设"))
+    cues = re.compile(
+        r"\b(?:justif\w*|because|since|due to|given|evidence|observed|measured|range|"
+        r"test|data|record|sample|physical|estimated|calibrat\w*|assume[sd]?\s+because)\b", re.I)
+    for idx, item in enumerate(items, 1):
+        if not cues.search(item):
+            advisories.append(_issue("WRITE-E08", path, 1,
+                                     f"假设 {idx} 未在同句/下句给出成立理由（数据依据、机理或量级）；O/M 差距最大的指标"))
+
+
+def _english_rhythm_rules(files: list[Path], advisories: list[str]) -> None:
+    for path in files:
+        text = _clean(_read(path))
+        if _is_stub(text):
+            continue
+        prose = _mask_non_prose_rhythm(text)
+        for para, pos in _paragraphs(prose):
+            if para.startswith("\\") and re.match(r"\\(?:sub)*section\b", para):
+                continue
+            plain = _plain(para)
+            words = len(re.findall(r"[A-Za-z0-9]+(?:['’\-][A-Za-z0-9]+)*", plain))
+            if words > 150:
+                advisories.append(_issue("WRITE-E11", path, _line_of(prose, pos),
+                                         f"连续段落约 {words} 词；英文赛建议每段一个论点（约 35–80 词）"))
+            for sent in re.split(r"(?<=[.!?])\s+", plain):
+                sw = len(re.findall(r"[A-Za-z0-9]+(?:['’\-][A-Za-z0-9]+)*", sent))
+                if sw > 65:
+                    advisories.append(_issue("WRITE-E11", path, _line_of(prose, pos),
+                                             f"单句约 {sw} 词，建议拆句"))
+                    break
+
+
+def _english_rules(root: Path, files: list[Path], issues: list[str], advisories: list[str]) -> None:
+    _english_summary_rules(root, issues, advisories)
+    for path in files:
+        raw = _clean(_read(path))
+        if _PLACEHOLDER.search(raw):
+            advisories.append(_issue("WRITE-E01", path, 1,
+                                     "论文仍含未清理的模板占位符 <...>；全部替换为真实内容"))
+        if _is_stub(raw):
+            continue
+        for lineno, line in enumerate(raw.splitlines(), 1):
+            for rx, message in _EN_CHINGLISH:
+                if rx.search(line):
+                    issues.append(_issue("WRITE-E04", path, lineno, f"中式英语/翻译腔：{message}"))
+            if _EN_DEFENSIVE_RE.search(line):
+                issues.append(_issue("WRITE-E05", path, lineno,
+                                     "防御性自白/道歉（unfortunately / due to time constraints）；改写为范围、后果与缓解"))
+            if _EN_INTERNAL_HARD.search(line):
+                issues.append(_issue("WRITE-E07", path, lineno,
+                                     "正文出现内部流程/实现词汇（workbook/ledger/repair ticket/pipeline 等）；删除或改写"))
+            elif _EN_INTERNAL_SOFT.search(line):
+                advisories.append(_issue("WRITE-E07", path, lineno,
+                                         "正文出现流程词汇（workflow/pipeline/gate/ledger 等）；确认是否必要"))
+            if re.match(
+                    r"^\s*(?:Figure|Fig\.?|Table)\s*~?\s*(?:\\ref\{[^}]+\}|\d+)\s*"
+                    r"(?:shows?|presents?|gives?|displays?|illustrates?)?\s*"
+                    r"(?:the\s+)?(?:results?|figure|table|data)?\s*[.]?\s*$", line, re.I):
+                issues.append(_issue("WRITE-E09", path, lineno,
+                                     "整句只在指路（Figure/Table X shows the result）；补上趋势/数值/单位与解读"))
+        for sent in re.split(r"(?<=[.!?])\s+", raw):
+            if not sent.strip():
+                continue
+            if any(rx.search(sent) for rx in _EN_EMPTY_CLAIM_RES) and not _DIGIT_RE.search(sent):
+                advisories.append(_issue("WRITE-E06", path, _line_of(raw, raw.find(sent[:40]) if sent[:40] in raw else 0),
+                                         f"无数字支撑的空泛评价：{sent.strip()[:80]}；改为具体数值/基线"))
+        for m in re.finditer(r"sensitivity", raw, re.I):
+            ctx = raw[max(0, m.start() - 220):m.end() + 320]
+            if not re.search(r"%|±|\\pm|\d", ctx):
+                advisories.append(_issue("WRITE-E10", path, _line_of(raw, m.start()),
+                                         "提到 sensitivity 但附近无扰动幅度/数值变化；写清扰动范围、输出变化与决策边界"))
+            break
+    _english_assumption_rules(root, advisories)
+    _english_rhythm_rules(files, advisories)
+
+
 def lint(root: str | Path) -> dict:
     root = Path(root).resolve()
     files = _paper_prose_files(root)
@@ -439,11 +597,15 @@ def lint(root: str | Path) -> dict:
     if lang == "zh":
         _abstract_rules(root, issues, advisories)
     _language_rules(root, files, lang, issues, advisories)
-    _analysis_rules(root, files, advisories)
-    _assumption_rules(root, files, advisories)
+    if lang == "zh":
+        _analysis_rules(root, files, advisories)
+        _assumption_rules(root, files, advisories)
+    else:
+        _english_rules(root, files, issues, advisories)
     _figure_rules(root, files, advisories)
     _reference_rules(root, lang, advisories)
-    _rhythm_rules(files, advisories)
+    if lang == "zh":
+        _rhythm_rules(files, advisories)
     return {"issues": issues, "advisories": advisories, "checked": len(files), "lang": lang}
 
 

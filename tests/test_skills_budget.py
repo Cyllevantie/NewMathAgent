@@ -278,3 +278,41 @@ def test_synthetic_two_question_e2e_u1_to_u5_and_q2_focus_patch(tmp_path: Path) 
     undo = VersionStore(ws).undo_patch(fp_res.patch_id)
     assert undo.ok is True
     assert (ws.models_dir / "q2.md").read_text(encoding="utf-8") == "# Q2 Heuristic Model\n"
+
+
+def test_u5_english_workspace_loads_english_skill_and_wave2_rubric(tmp_path: Path) -> None:
+    from core.orchestrator.gates import IndependentJudgeRunner
+    from core.workspace.paths import WorkspacePaths
+
+    ws = WorkspacePaths(tmp_path / "ws_english")
+    ws.ensure_dirs("in_paper")
+    ws.project_json.write_text(json.dumps({
+        "contest_profile": {"contest_id": "mcm", "template": "mcm", "lang": "en"},
+    }), encoding="utf-8")
+    engine = object.__new__(OrchestratorEngine)
+    engine.app_paths = AppPaths.default()
+    engine.ws = ws
+    text, files = engine._read_skill("U5")
+    assert "u5_write_en/SKILL.md" in files
+    assert "_references/english_writing_craft.md" in files
+    assert "Direct-English rule" in text
+
+    (ws.paper_dir / "structure.json").write_text(json.dumps({
+        "template": "mcm", "language": "en", "problem_count": 2,
+    }), encoding="utf-8")
+    runner = object.__new__(IndependentJudgeRunner)
+    runner.ws = ws
+    runner.app_paths = AppPaths.default()
+    captured: dict[str, Any] = {}
+
+    def fake_execute(**kwargs: Any) -> str:
+        captured.update(kwargs)
+        return "captured"
+
+    runner._execute_guarded_tracks = fake_execute
+    assert runner.run_u5_judge_wave2() == "captured"
+    prompt = captured["tracks"][0][1]
+    assert "WRITE-E-01" in prompt
+    assert "english_writing_craft.md" in prompt
+    assert "do NOT apply Chinese-contest rules" in prompt
+    assert "n+2 paragraph count" in prompt

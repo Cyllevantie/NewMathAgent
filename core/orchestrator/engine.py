@@ -328,8 +328,45 @@ class OrchestratorEngine:
         # Computing checkpoint fingerprints reads the skill but does not start a turn.
         return self._read_skill(unit)[0]
 
+    def _contest_profile_for_skill(self) -> dict[str, Any]:
+        """Resolve contest language/template from the workspace without requiring paper/structure.json."""
+        ws = getattr(self, "ws", None)
+        if ws is None:
+            return {}
+        for attr in ("task_contract_json", "project_json"):
+            path = getattr(ws, attr, None)
+            if path and Path(path).is_file():
+                try:
+                    data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+                except (OSError, ValueError):
+                    continue
+                profile = data.get("contest_profile") if isinstance(data, dict) else None
+                if isinstance(profile, dict) and profile:
+                    return profile
+        for rel in ("paper/structure.json", "runtime/effective_profile.json"):
+            path = ws.root / rel
+            if path.is_file():
+                try:
+                    data = json.loads(path.read_text(encoding="utf-8-sig"))
+                except (OSError, ValueError):
+                    continue
+                if isinstance(data, dict):
+                    return data
+        return {}
+
+    def _skill_dir_for(self, unit: UnitId) -> str:
+        folder = _SKILL_DIR_BY_UNIT[unit]
+        if unit == "U5":
+            profile = self._contest_profile_for_skill()
+            lang = str(profile.get("lang") or profile.get("language") or "")
+            template = str(profile.get("template") or profile.get("contest_id") or "")
+            if lang == "en" or template in ("mcm", "apmcm"):
+                return "u5_write_en"
+        return folder
+
     def _read_skill(self, unit: UnitId) -> tuple[str, list[str]]:
-        skill_path = self.app_paths.skills_dir / _SKILL_DIR_BY_UNIT[unit] / "SKILL.md"
+        skill_dir = self._skill_dir_for(unit)
+        skill_path = self.app_paths.skills_dir / skill_dir / "SKILL.md"
         if not skill_path.is_file():
             return f"# {unit} Unit Skill\nExecute {unit} deliverables inside work/ strictly following contract rules.", []
         skills_root = self.app_paths.skills_dir.resolve()
@@ -374,7 +411,7 @@ class OrchestratorEngine:
             if len(files) > 1:
                 self._log(unit, "skill_reference", "已载入参考规则 " + "、".join(files[1:]))
         else:
-            self._log(unit, "skill_fallback", f"未找到 {_SKILL_DIR_BY_UNIT[unit]}/SKILL.md，使用内置基础指令。", "warn")
+            self._log(unit, "skill_fallback", f"未找到 {skill_dir}/SKILL.md，使用内置基础指令。", "warn")
         if guide:
             self._log(unit, "guide_loaded", "已载入赛题与竞赛配置" if unit == "U1" else "已载入竞赛模板写作指南")
         if upstream:

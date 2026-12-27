@@ -237,3 +237,78 @@ def test_formula_explanation_and_lead_in_advisories(tmp_path: Path) -> None:
     report = prose_lint.lint(root)
     codes = {item.split("]")[0][1:] for item in report["advisories"]}
     assert {"WRITE-02", "WRITE-03"} <= codes
+
+
+def _clean_english_workspace(tmp_path: Path) -> Path:
+    root = tmp_path / "work_en"
+    _write(root, "paper/structure.json", json.dumps({
+        "template": "mcm", "language": "en", "problem_count": 2,
+    }))
+    _write(root, "paper/blocks/summary.tex", r"""\noindent\textbf{Keywords:} scheduling; linear programming; sensitivity
+
+We formulate a two-stage dispatch problem as a linear program that minimizes total cost under demand and capacity constraints. For Task 1, the baseline model achieves a cost of \ResultValue{q1_cost} with zero residual and satisfies every capacity bound. For Task 2, increasing demand by 10\% raises cost by \ResultValue{q2_delta}, and the same baseline remains feasible. Under a cost perturbation of 5\%, the optimal schedule changes cost by at most 4.2\%, which supports the validity of the recommended plan within the tested range. The model is limited to deterministic demand; the boundary and extension are stated in the evaluation section.
+""")
+    _write(root, "paper/sections/1_introduction.tex", r"""\BodyStart
+\section{Introduction}
+\subsection{Problem Background}
+Dispatch planners face a concrete tension between demand coverage and limited capacity.
+\subsection{Restatement of the Problem}
+For Task 1, we determine the minimum-cost schedule under demand constraints.
+\subsection{Our Work}
+We formulate a linear program and compare it with a baseline on identical constraints.
+""")
+    _write(root, "paper/sections/2_assumptions.tex", r"""\section{Assumptions and Justifications}
+\begin{enumerate}
+  \item Demand is constant within each day because the records are hourly aggregates, so daily totals remain consistent with the data.
+  \item Unit cost is linear over the tested range because the observed cost data show no breakpoint below the capacity limit.
+  \item Capacity is fixed during the horizon because no maintenance record reports a capacity change in the sample.
+\end{enumerate}
+""")
+    _write(root, "paper/sections/4_model.tex", r"""\section{Model Development}
+We define the objective as:
+\begin{equation}
+\min f = c x
+\label{eq:q1:objective}
+\end{equation}
+where $c$ is unit cost in currency units and $x$ is the scheduled quantity.
+For Task 1, the solver reaches zero residual and the cost is \ResultValue{q1_cost}.
+""")
+    _write(root, "paper/sections/5_evaluation.tex", r"""\section{Model Evaluation and Further Discussion}
+\subsection{Strengths}
+The linear program achieves zero residual and a 12\% cost reduction against the baseline.
+\subsection{Limitations}
+The model neglects demand variability, which may underestimate cost by 5\% during peak weeks.
+\subsection{Further Discussion}
+A stochastic extension could add scenario constraints using the observed weekly dispersion.
+""")
+    return root
+
+
+def test_english_clean_paper_passes_hard_rules(tmp_path: Path) -> None:
+    root = _clean_english_workspace(tmp_path)
+    report = prose_lint.lint(root)
+    assert report["lang"] == "en"
+    assert report["issues"] == []
+
+
+def test_english_rules_catch_summary_chinglish_and_assumption_gaps(tmp_path: Path) -> None:
+    root = _clean_english_workspace(tmp_path)
+    _write(root, "paper/blocks/summary.tex", r"""\noindent\textbf{Keywords:} model; method; result
+
+We did sensitivity analysis and the model is very robust. Our formula is $\alpha$. The workbook lists all values. Unfortunately, due to time constraints, we omit details.
+""")
+    _write(root, "paper/sections/2_assumptions.tex", r"""\section{Assumptions and Justifications}
+\begin{enumerate}
+  \item Demand is constant.
+  \item Cost is linear.
+  \item Capacity is fixed.
+\end{enumerate}
+""")
+    _write(root, "paper/sections/4_model.tex", r"""\section{Model Development}
+<TODO: write this section>
+""")
+    report = prose_lint.lint(root)
+    issue_codes = {item.split("]")[0][1:] for item in report["issues"]}
+    advisory_codes = {item.split("]")[0][1:] for item in report["advisories"]}
+    assert {"WRITE-E02", "WRITE-E04", "WRITE-E05", "WRITE-E07"} <= issue_codes
+    assert {"WRITE-E01", "WRITE-E06", "WRITE-E08", "WRITE-E10"} <= advisory_codes

@@ -781,38 +781,126 @@ class IndependentJudgeRunner:
             round_index=round_index, resume=resume,
         )
 
+    def _u5_contest_identity(self) -> tuple[str, str]:
+        """Return (template, language) from paper structure or workspace profile."""
+        template = language = ""
+        paths = [
+            self.ws.paper_dir / "structure.json",
+            self.ws.task_contract_json,
+            self.ws.project_json,
+            self.ws.root / "runtime" / "effective_profile.json",
+        ]
+        for path in paths:
+            try:
+                data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(data, dict):
+                continue
+            profile = data.get("contest_profile") if isinstance(data.get("contest_profile"), dict) else data
+            if not template:
+                template = str(profile.get("template") or profile.get("contest_id") or "").strip()
+            if not language:
+                language = str(profile.get("language") or profile.get("lang") or "").strip()
+            if template and language:
+                break
+        if not language and template in ("mcm", "apmcm"):
+            language = "en"
+        return template, language
+
     def run_u5_judge_wave2(self, *, round_index: int = 1, resume: bool = False) -> JudgeVerdict:
         """Gate 3 Wave 2 (U5, fresh read-only): style, compliance, and presentation bound to subject_digest."""
         subject_files = [p for p in _all_work_files(self.ws) if p.startswith(("paper/", "reports/", "figures/registry.json"))]
-        craft_file = self.app_paths.skills_dir / "_references" / "writing_craft.md"
-        craft_ref = str(craft_file.resolve()).replace("\\", "/") if craft_file.is_file() else "skills/_references/writing_craft.md"
-        prompt = (
-            f"Read-only Wave 2 audit of work/paper/**/*.tex against {craft_ref} "
-            "(read it first). Do not request changes to verified frozen numbers.\n"
-            "Report every defect with code, location, description and suggestion:\n"
-            "- WRITE-04 abstract structure: paragraph count = n+2 (opening paragraph, one paragraph per problem "
-            "starting with 针对问题N, final evaluation/boundary/value paragraph), balanced length, no missing final paragraph.\n"
-            "- WRITE-05/06/07 abstract purity: no formulas, figures, tables, citations or cross-references; each problem "
-            "paragraph keeps 1-2 key quantified results with scope; at most 3 bold items per paragraph (method name, "
-            "key number or conclusion word; never a whole sentence).\n"
-            "- WRITE-01/02/03 formulas: no trailing punctuation, lead-in sentence ending with a colon or definition verb, "
-            "and an immediately following 其中/式中 paragraph defining every new symbol.\n"
-            "- WRITE-09/10/11 language: no empty evaluative adjectives without evidence, no template phrases "
-            "(首先/其次/最后, 众所周知, 综上所述), no workflow or implementation vocabulary (工作簿/模板列/台账/返修), "
-            "every judgment backed by a number or reason.\n"
-            "- WRITE-12/13 figures and tables: each figure/table referenced in text and followed by a sentence stating "
-            "its claim, mechanism or magnitude; captions are short noun phrases; no bare-pointer sentences.\n"
-            "- WRITE-14/15 chapters: each per-problem analysis covers the difficulty, why the usual approach fails and "
-            "the structural choice; assumptions 3-6 items, one sentence each, cited in the body; symbol table three "
-            "columns with units.\n"
-            "- WRITE-16 references: citation closure, real entries with authors/venue/year, AI tool entry present for "
-            "Chinese contests, language and quantity balance per contest.\n"
-            "Do not repeat mechanical prose_lint findings unless still present; do not invent numeric inconsistencies.\n"
-            "Status rule: if any issue has severity blocker or major, status MUST be FAIL (never PASS or ADVISORY)."
-            "\nReturn strict JSON: {\"status\": \"PASS|FAIL|ADVISORY|UNVERIFIED\", \"summary\": \"...\", "
-            "\"issues\": [{\"code\": \"WRITE-xx\", \"location\": \"...\", \"severity\": \"blocker|major|minor|advisory\", "
-            "\"description\": \"...\", \"suggestion\": \"...\"}]}"
-        )
+        template, language = self._u5_contest_identity()
+        if language == "en" or template in ("mcm", "apmcm"):
+            craft_file = self.app_paths.skills_dir / "_references" / "english_writing_craft.md"
+            craft_ref = str(craft_file.resolve()).replace("\\", "/") if craft_file.is_file() else "skills/_references/english_writing_craft.md"
+            guide_file = self.app_paths.contest_template_dir(template or "mcm") / "writing_guide.md"
+            guide_ref = str(guide_file.resolve()).replace("\\", "/") if guide_file.is_file() else "templates/<contest>/writing_guide.md"
+            prompt = (
+                f"Read-only Wave 2 audit of work/paper/**/*.tex for an English {template or 'MCM/ICM'} paper "
+                f"against {craft_ref} and {guide_ref} (read both first). Do not request changes to verified frozen numbers. "
+                "Apply English-contest rules only; do NOT apply Chinese-contest rules (no n+2 paragraph count, no "
+                "针对问题N labels, no Chinese GB/T formatting).\n"
+                "Report every defect with code (WRITE-E-xx), location, description and suggestion:\n"
+                "- WRITE-E-01 direct-English integrity: paper-facing text must be idiomatic academic English written "
+                "directly from equations/numbers, not a Chinese draft translated; flag Chinese residue, placeholder "
+                "text/TODO, translationese or Chinglish (e.g. based on this basis, can be able to, more better, partial "
+                "people, reflects the rationality of our model, did sensitivity analysis, are =), and process vocabulary "
+                "(workbook/ledger/template column/pipeline/gate/repair ticket).\n"
+                "- WRITE-E-02 Summary Sheet: fits on page 1 as a standalone page; target ~380-480 words (flag clearly "
+                "short/long or overflow); concrete problem tension and framework opening (not 'With the rapid "
+                "development...' or 'This paper will solve...'); each top-level task has method before quantified "
+                "results with units/scope/baseline and a judgment; reason/mechanism for model choice; validation or "
+                "sensitivity with actual numbers; closing boundary/limitation and practical value (not outlook); no "
+                "equations/figures/tables/citations; at most 3 bold items per paragraph; 3-6 keywords.\n"
+                "- WRITE-E-03 assumption-evidence adjacency: every assumption gives its reason in the same or next "
+                "sentence (data evidence, mechanism, or magnitude), scope/where used, and is referenced in the body; "
+                "no empty assumptions such as 'data are accurate'.\n"
+                "- WRITE-E-04 model reasoning and task closure: each top-level task is a closed chain (problem "
+                "decomposition, data/parameter provenance, model selection reason, equations+intuition, solution and "
+                "verification, results with baseline, task takeaway); adapted literature models state why chosen, what "
+                "changed, added value, and notation adaptation; baselines compared on identical splits/constraints.\n"
+                "- WRITE-E-05 equations/notations: lead-in sentence ending with a colon, no trailing punctuation on "
+                "display equations, immediate 'where ...' paragraph defining new symbols, equations cited by number; "
+                "symbol table has units; no unsupported proof/optimality claims (feasible vs best found vs proven optimal).\n"
+                "- WRITE-E-06 results, figures and tables: every figure/table cited by number and followed by a readout "
+                "(trend/number + unit + implication), not a bare pointer; captions short noun phrases; appendix cited "
+                "from body; distinguish percent vs percentage points, estimated vs observed; delete empty claims "
+                "('good accuracy', 'very robust', 'excellent performance', 'obviously') unless quantified.\n"
+                "- WRITE-E-07 sensitivity and error analysis: realistic perturbation range with reason -> quantified "
+                "output/decision change -> mechanism/threshold -> decision consequence and validity boundary; separate "
+                "numerical/estimation error analysis; not merely 'we did sensitivity analysis and the model is robust'.\n"
+                "- WRITE-E-08 evaluation: strengths are 3-5 evidence-linked items with count greater than limitations; "
+                "each limitation states neglected mechanism, consequence/scope, and mitigation/extension; no apology "
+                "or 'due to time constraints'; further discussion is a concrete extension.\n"
+                "- WRITE-E-09 memo/letter (when required): zero formulas, decision-ready actions with actor/threshold/"
+                "timeline/costs/KPIs, numbers consistent with Summary/body, anonymous signature Team #...; if required "
+                "and missing, flag blocker.\n"
+                "- WRITE-E-10 structure, references and compliance: 2-3 heading levels; MCM Summary page 1 + required "
+                "Contents page 2 + continuous page numbering + Report on Use of AI after counted pages, or APMCM "
+                "Summary page 1 + Contents page 2 + body <=25 pages + standalone AI statement if required; references "
+                "verified (8-12, consistent style, in-text citations closed); anonymous; calibrated verb strength; "
+                "passive voice and 'we' are allowed; 'Firstly' and scope words ('only/limited') are not banned.\n"
+                "Only flag findings supported by the paper text; cite file and line. Do not invent numeric "
+                "inconsistencies (Wave 1 handles numbers). Use major/blocker for official-rule violations, missing "
+                "required content, unsupported claims, or missing task answers; soft density targets are minor/advisory.\n"
+                "Do not repeat mechanical prose_lint findings unless still present.\n"
+                "Status rule: if any issue has severity blocker or major, status MUST be FAIL (never PASS or ADVISORY)."
+                "\nReturn strict JSON: {\"status\": \"PASS|FAIL|ADVISORY|UNVERIFIED\", \"summary\": \"...\", "
+                "\"issues\": [{\"code\": \"WRITE-E-xx\", \"location\": \"...\", \"severity\": \"blocker|major|minor|advisory\", "
+                "\"description\": \"...\", \"suggestion\": \"...\"}]}"
+            )
+        else:
+            craft_file = self.app_paths.skills_dir / "_references" / "writing_craft.md"
+            craft_ref = str(craft_file.resolve()).replace("\\", "/") if craft_file.is_file() else "skills/_references/writing_craft.md"
+            prompt = (
+                f"Read-only Wave 2 audit of work/paper/**/*.tex against {craft_ref} "
+                "(read it first). Do not request changes to verified frozen numbers.\n"
+                "Report every defect with code, location, description and suggestion:\n"
+                "- WRITE-04 abstract structure: paragraph count = n+2 (opening paragraph, one paragraph per problem "
+                "starting with 针对问题N, final evaluation/boundary/value paragraph), balanced length, no missing final paragraph.\n"
+                "- WRITE-05/06/07 abstract purity: no formulas, figures, tables, citations or cross-references; each problem "
+                "paragraph keeps 1-2 key quantified results with scope; at most 3 bold items per paragraph (method name, "
+                "key number or conclusion word; never a whole sentence).\n"
+                "- WRITE-01/02/03 formulas: no trailing punctuation, lead-in sentence ending with a colon or definition verb, "
+                "and an immediately following 其中/式中 paragraph defining every new symbol.\n"
+                "- WRITE-09/10/11 language: no empty evaluative adjectives without evidence, no template phrases "
+                "(首先/其次/最后, 众所周知, 综上所述), no workflow or implementation vocabulary (工作簿/模板列/台账/返修), "
+                "every judgment backed by a number or reason.\n"
+                "- WRITE-12/13 figures and tables: each figure/table referenced in text and followed by a sentence stating "
+                "its claim, mechanism or magnitude; captions are short noun phrases; no bare-pointer sentences.\n"
+                "- WRITE-14/15 chapters: each per-problem analysis covers the difficulty, why the usual approach fails and "
+                "the structural choice; assumptions 3-6 items, one sentence each, cited in the body; symbol table three "
+                "columns with units.\n"
+                "- WRITE-16 references: citation closure, real entries with authors/venue/year, AI tool entry present for "
+                "Chinese contests, language and quantity balance per contest.\n"
+                "Do not repeat mechanical prose_lint findings unless still present; do not invent numeric inconsistencies.\n"
+                "Status rule: if any issue has severity blocker or major, status MUST be FAIL (never PASS or ADVISORY)."
+                "\nReturn strict JSON: {\"status\": \"PASS|FAIL|ADVISORY|UNVERIFIED\", \"summary\": \"...\", "
+                "\"issues\": [{\"code\": \"WRITE-xx\", \"location\": \"...\", \"severity\": \"blocker|major|minor|advisory\", "
+                "\"description\": \"...\", \"suggestion\": \"...\"}]}"
+            )
         return self._execute_guarded_tracks(
             gate_name="u5_gate3_wave2",
             unit="U5",
