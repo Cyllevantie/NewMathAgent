@@ -41,6 +41,7 @@ export function AsidePanel() {
   } = useStudio();
 
   const tabGroupRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLSpanElement>(null);
   const prevRectRef = useRef<{ l: number; r: number; t: number; h: number } | null>(null);
   const jobRef = useRef<SpringJob | null>(null);
@@ -106,6 +107,11 @@ export function AsidePanel() {
       pill.style.height = `${act.offsetHeight}px`;
     }
   }, [chatPaneWidth, sidebarWidth]);
+
+  useLayoutEffect(() => {
+    // Tabs share one scroll container; a deep scroll in one tab must not carry over to another.
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [activeWork.asideTab, activeWork.id]);
 
   useEffect(() => {
     return () => stopSpringJob(jobRef.current);
@@ -212,7 +218,7 @@ export function AsidePanel() {
         </div>
       )}
 
-      <div className="aside-body" id="aside-body">
+      <div className="aside-body" id="aside-body" ref={bodyRef}>
         {bodyNode}
       </div>
     </section>
