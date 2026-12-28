@@ -1,0 +1,167 @@
+{
+  "schema_version": 1,
+  "template": "cumcm",
+  "shared_base": {
+    "enabled": true,
+    "title": "共用建模基础",
+    "contents": [
+      "订单缺失填补与客户级需求聚合",
+      "分时段车速积分与弧行程时间",
+      "装载修正能耗与碳成本折算"
+    ]
+  },
+  "problems": [
+    {
+      "no": 1,
+      "title": "问题一：基于时变弧流与拆单策略的异构车队路径模型",
+      "type": "optimization",
+      "depends_on": [
+        "shared_base"
+      ],
+      "uses_shared_base": true,
+      "deliverables": [
+        "总配送直接成本（元）",
+        "启用车辆数（辆）",
+        "逐车路径与成本构成",
+        "碳排放总量（kg）"
+      ],
+      "sections": [
+        {
+          "node": "formulation",
+          "title": "拆单弧流混合整数模型"
+        },
+        {
+          "node": "solution",
+          "title": "构造—局部搜索算法"
+        },
+        {
+          "node": "results",
+          "title": "配送方案、成本构成与问题一答案"
+        }
+      ],
+      "validation_owner": "chapter6",
+      "figures": []
+    },
+    {
+      "no": 2,
+      "title": "问题二：限行约束下的路径重排与政策影响模型",
+      "type": "optimization",
+      "depends_on": [
+        1,
+        "shared_base"
+      ],
+      "uses_shared_base": true,
+      "deliverables": [
+        "政策后总成本（元）与成本增量（元）",
+        "碳排放变化量（kg）",
+        "车型使用结构变化"
+      ],
+      "sections": [
+        {
+          "node": "formulation",
+          "title": "绿色配送区判定与禁入析取约束"
+        },
+        {
+          "node": "solution",
+          "title": "热启动限行修复算法"
+        },
+        {
+          "node": "results",
+          "title": "成本、碳排与车型结构变化答案"
+        }
+      ],
+      "validation_owner": "chapter6",
+      "figures": [
+        "fig_spatial",
+        "fig_cost_structure",
+        "fig_fleet_mix"
+      ]
+    },
+    {
+      "no": 3,
+      "title": "问题三：事件驱动的滚动重规划模型",
+      "type": "optimization",
+      "depends_on": [
+        1,
+        "shared_base"
+      ],
+      "uses_shared_base": true,
+      "deliverables": [
+        "四类突发事件的路径调整策略",
+        "相对不调整基准的成本节省（元）",
+        "平均服务完成率"
+      ],
+      "sections": [
+        {
+          "node": "formulation",
+          "title": "在途状态切分与事件更新模型"
+        },
+        {
+          "node": "solution",
+          "title": "滚动重算与邻域修复机制"
+        },
+        {
+          "node": "results",
+          "title": "四类事件响应结果与问题三答案"
+        }
+      ],
+      "validation_owner": "chapter6",
+      "figures": [
+        "fig_q3_replan_flow",
+        "fig_q3_events"
+      ]
+    }
+  ],
+  "global_validation": {
+    "chapter_title": "模型检验与稳健性分析",
+    "sections": [
+      "检验设计与方法选择",
+      "分问题检验结果",
+      "综合稳健性结论与适用边界"
+    ],
+    "checks": [
+      {
+        "type": "feasibility",
+        "covers": [
+          1,
+          2,
+          3
+        ],
+        "method": "逐客户交付量残差、重复停靠、禁入与时域违例逐项核对"
+      },
+      {
+        "type": "cost_reconciliation",
+        "covers": [
+          1,
+          2
+        ],
+        "method": "启动、燃油、电力与时间窗四项分项复算核对登记目标值"
+      },
+      {
+        "type": "baseline_comparison",
+        "covers": [
+          1
+        ],
+        "method": "与节约里程法构造初解 120665.04 元对比局部搜索降幅"
+      },
+      {
+        "type": "sensitivity",
+        "covers": [
+          1,
+          2,
+          3
+        ],
+        "range": "八组参数 ±5%（依据：参数波动记录与稳健区间），晚间车速盲区 ±20%（依据：时段均值延拓不确定范围），改址绕行系数 ±10%",
+        "range_basis": "参数历史波动与晚间车速时段均值延拓的不确定范围",
+        "method": "扰动重解与目标变化率统计"
+      },
+      {
+        "type": "stability",
+        "covers": [
+          1
+        ],
+        "method": "固定种子抽样 8 轮局部搜索的成本区间对照"
+      }
+    ]
+  }
+}

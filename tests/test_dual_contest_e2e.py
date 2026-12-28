@@ -119,37 +119,94 @@ def _paper(ws, contest):
             for x, text in ((21, "Demand"), (141, "Dispatch"), (261, "Cost")):
                 page.insert_text((x, 40), text, fontname="Embedded", fontsize=11)
             chart.save(figures / "fig_roadmap.pdf")
+        # paper-plan.json written BEFORE assemble() per the CUMCM contract
+        _pp = {
+            "schema_version": 1, "template": "cumcm",
+            "shared_base": {"enabled": False, "title": "共用建模基础", "contents": []},
+            "problems": [
+                {"no": 1, "title": "问题一：基于线性规划的单位调度模型", "type": "optimization",
+                 "depends_on": [], "deliverables": ["最低费用（元）", "调度量"],
+                 "sections": [
+                     {"node": "formulation", "title": "线性规划目标与约束方程"},
+                     {"node": "solution", "title": "解析求解与最优性验证"},
+                     {"node": "results", "title": "基准调度费用与问题一答案"},
+                 ], "validation_owner": "chapter6"},
+                {"no": 2, "title": "问题二：需求增量扰动的边际成本模型", "type": "optimization",
+                 "depends_on": [1], "deliverables": ["需求增加后的最低费用（元）"],
+                 "sections": [
+                     {"node": "formulation", "title": "需求增量约束修改"},
+                     {"node": "solution", "title": "重求解与差分计算"},
+                     {"node": "results", "title": "增量成本对比与问题二答案"},
+                 ], "validation_owner": "chapter6"},
+            ],
+            "global_validation": {
+                "chapter_title": "模型检验与稳健性分析",
+                "checks": [
+                    {"type": "feasibility", "covers": [1, 2], "method": "约束残差核算"},
+                    {"type": "sensitivity", "covers": [1, 2], "range": "±5%（订单波动依据）", "range_basis": "需求记录波动"},
+                ],
+            },
+        }
+        (ws.paper_dir / "paper-plan.json").write_text(json.dumps(_pp, ensure_ascii=False, indent=2), encoding="utf-8")
+        plan = assemble(ws.work_dir, template=contest)
+        assert "paper-plan" in plan or plan.get("problem_titles")
         (ws.paper_sections_dir / "1_restatement.tex").write_text(
-            "\\section{问题重述}\n\\subsection{问题背景}\n供需平衡是调度的基本要求。\n"
+            "\\section{问题重述}\\label{sec:restatement}\n\\subsection{问题背景}\n供需平衡是调度的基本要求。\n"
             "\\subsection{问题提出}\n确定最低费用并研究需求变动带来的影响。\n"
-            r"\paperfigure[0.85\textwidth]{fig_roadmap}{分析流程图}{fig_roadmap}", encoding="utf-8")
+            r"\paperfigure[0.85\textwidth]{fig_roadmap}{分析流程图}{fig_roadmap}" + "\n", encoding="utf-8")
         (ws.paper_sections_dir / "2_analysis.tex").write_text(
-            "\\section{问题分析}\n\\subsection{问题一的分析}\n根据需求下界和单位成本确定最优分配。\n"
-            "\\subsection{问题二的分析}\n附加需求改变了最低供给量，从而改变最优成本。\n"
-            "\\subsection{本文主要创新点}\n\\textbf{创新点一：}"
-            "将供给边界附近的需求扰动单独列为检验场景，采用差分法测量新增供给带来的成本。"
-            "当供给能力不足时，运量和成本的线性关系不再适用，此时转入可行性检验并报告缺口。"
-            "这种分段处理同时给出成本预测的适用范围和供给不足的预警条件，可避免对不可行方案直接套用基准费用公式。",
-            encoding="utf-8")
+            "\\section{问题分析}\n\\subsection{问题一的分析}\n问题一要求给出最低费用与调度量，难点在于需求与供给上限同时约束可行域。"
+            "按分档成本线性化的思路，把单位费用与调度量建立线性映射，先确定基准分配，再把成本参数代入目标函数求解。\n"
+            "\\subsection{问题二的分析}\n问题二要求评估需求增加一单位后的成本变化，难点在于可行域下界移动会改变最优解。"
+            "直接沿用基准解会违反新需求约束，因此沿用式 \\ref{eq:q1:obj} 的目标函数修改右端项重新求解并做差分对比。\n"
+            "\\subsection{模型特点与关键处理}\n\\textbf{关键处理一：}把需求扰动写成约束右端变化，使边际成本可由两次最优值相减直接得到，减少重复枚举计算。"
+            "当供给能力不足时同时转入可行性检验，避免对不可行方案直接套用基准费用公式。\n", encoding="utf-8")
+        (ws.paper_sections_dir / "6_check.tex").write_text(
+            "\\section{模型检验与稳健性分析}\n"
+            "\\subsection{检验设计与方法选择}\n采用约束可行性与参数扰动两种检验核对最优方案。\n"
+            "\\subsection{分问题检验结果}\n约束残差为 0，单位费用在 ±5\\% 扰动下成本偏差小于 \\textbf{5.2\\%}，说明结论方向一致。\n"
+            "\\subsection{综合稳健性结论与适用边界}\n上述结论在供应上限以内的区间内成立。\n", encoding="utf-8")
+        (ws.paper_dir / "blocks" / "abstract.tex").write_text(
+            "\\abstractcn{%\n"
+            "本文研究单资源调度问题，建立线性规划模型求解基准费用与需求扰动边际成本。\n\n"
+            "\\textbf{针对问题一，}以线性规划最小化费用，最优费用为 \\textbf{\\ResultValue{q1_cost} 元}，满足全部约束。\n\n"
+            "\\textbf{针对问题二，}修改需求约束右端项后重算最优费用，增加量为 \\textbf{10 元}，费用随需求线性变化。\n\n"
+            "在 ±5\\% 参数扰动下成本偏差小于 5.2\\%，上述结论在供应上限以内成立，可推广至同类调度。\n"
+            "}{调度；线性规划；边际成本}\n", encoding="utf-8")
         symbols = ws.paper_sections_dir / "4_symbols.tex"
         symbols.write_text(symbols.read_text(encoding="utf-8").replace(
             "$<S_1>$ & <含义：只写「是什么」，不写单位> & <单位>", "$x$ & 调度量 & 件"), encoding="utf-8")
-        section = ws.paper_sections_dir / "5_problem1.tex"
-        section.write_text(
-            "调度问题的目标是在满足需求的条件下最小化总费用。" + citations + "\n"
-            "每个调度单元的费用为十元，且在所考察的区间内保持不变。"
-            "因此只要增加一个调度单元，总费用就会相应增加十元。需求约束给出可行调度量的下界，"
-            "供应约束则规定调度量的上界。最优调度量恰好等于需求量。"
-            r"基准情形的费用为 \textbf{\ResultValue{q1_cost} 元}。"
-            "\n\n当需求在基准值附近波动时，若变动后的需求量仍未超过供应上限，调度量就应随需求同步调整。"
-            "把调整前后的两次费用相减，可以消去基准调度量对应的费用，得到变化量与需求增量的线性关系。"
-            "该结论只对当前供应能力所允许的区间有效。若供应上限低于需求，原问题将没有可行解，"
-            "需要引入额外的供应渠道或在目标函数中考虑未满足需求产生的损失。", encoding="utf-8")
+        (ws.paper_sections_dir / "5_problem1.tex").write_text(
+            r"\subsection{问题一：基于线性规划的单位调度模型}" + "\n"
+            r"\subsubsection{线性规划目标与约束方程}" + "\n"
+            "调度问题的目标是在满足需求的条件下最小化总费用" + citations + r"，目标函数与决策变量定义为：" + "\n"
+            r"\begin{equation}" + "\n" + r"\min f = c x" + "\n" + r"\label{eq:q1:obj}" + "\n" + r"\end{equation}" + "\n"
+            r"其中，$c$ 为单位调度费用（元/件），$x$ 为调度量（件），需求约束为 $x \ge d$。" + "\n"
+            r"\subsubsection{解析求解与最优性验证}" + "\n"
+            "线性规划在界约束下直接求得解析最优解 $x = d$，求解精度达到 $10^{-8}$。" + "\n"
+            r"\subsubsection{基准调度费用与问题一答案}" + "\n"
+            r"基准情形的最低费用为 \textbf{\ResultValue{q1_cost} 元}，对应调度量 $x=d$。" + "\n"
+            r"因此问题一的答案是最低费用 \textbf{120 元}、调度量 12 件，满足需求下界与供应上界约束。" + "\n", encoding="utf-8")
+        (ws.paper_sections_dir / "5_problem2.tex").write_text(
+            r"\subsection{问题二：需求增量扰动的边际成本模型}" + "\n"
+            r"\subsubsection{需求增量约束修改}" + "\n"
+            r"将需求下界改为 $d+1$，目标函数仍如式 \ref{eq:q1:obj} 所示，其他约束保持不变。" + "\n"
+            r"\subsubsection{重求解与差分计算}" + "\n"
+            r"对新约束下模型重求解并减去基准费用，比较两次最优值之差得到边际成本。" + "\n"
+            r"\subsubsection{增量成本对比与问题二答案}" + "\n"
+            r"新需求下最优费用为 \textbf{130 元}，较基准增加 \textbf{10 元}。" + "\n"
+            r"因此问题二的答案是需求增加后最低费用为 \textbf{130 元}。" + "\n", encoding="utf-8")
+        (ws.paper_sections_dir / "A1_appendix.tex").write_text(
+            r"\subsection*{A.1\quad 求解源程序}" + "\n"
+            r"对应正文 \ref{sec:restatement} 所属建模部分的核心求解逻辑见随附 Python 源程序 problem\_1.py，"
+            "按目标函数与约束构造模型后调用求解器输出调度成本数值，单文件可独立运行复核。" + "\n", encoding="utf-8")
         for tex in paper.rglob("*.tex"):
             if "_base" not in tex.parts:
                 text, count = normalize_document(tex.read_text(encoding="utf-8"))
                 if count:
                     tex.write_text(text, encoding="utf-8")
+        (paper / "blocks" / "ai_statement.tex").write_text(
+            "\\section{AI工具使用声明}\n本参赛队在竞赛过程中使用了AI工具，主要用于【语言润色与代码调试】，详细使用情况见支撑材料。\n", encoding="utf-8")
         ai = paper / "ai_tools"
         ai.mkdir(exist_ok=True)
         (ai / "usage.tex").write_text(
@@ -159,19 +216,114 @@ def _paper(ws, contest):
                        cwd=ai, check=True, capture_output=True, timeout=90)
         items.append({"source": "paper/ai_tools/usage.pdf", "path": "AI使用说明.pdf", "desc": "AI usage"})
     else:
+        from lib.paper_structure.outline import RECIPES
         write_json(ws.reports_dir / "AI_TOOL_USAGE.json", {"tools": []})
         (paper / "blocks/ai_report.tex").write_text(
             "\\aireport\nNo AI was used in this synthetic offline fixture.\n", encoding="utf-8")
-        with (ws.paper_sections_dir / "4_model.tex").open("a", encoding="utf-8") as f:
-            f.write("\n\\input{result-values.tex}\n"
-                    r"The minimum daily cost is \ResultValue{q1_cost} CNY. "
-                    "A one-unit demand increase raises the cost by ten CNY. " + citations + "\n\n"
-                    "The marginal cost is constant while demand remains below the supply limit. "
-                    "Consequently, the change in the objective can be computed by subtracting the two "
-                    "feasible dispatch costs. Once the demand exceeds the bound, a new calculation "
-                    "must account for unmet orders or obtain additional units elsewhere. The linear "
-                    "sensitivity formula therefore applies only to feasible changes in demand.\n")
+        _ol = {
+            "schema_version": 1, "template": "mcm", "language": "en", "contest_year": 2027, "problem": "A",
+            "title_candidates": [
+                "Dispatch Cost Allocation Under Demand Shifts: A Linear Margin Model",
+                "Marginal Dispatch Costs for Demand Shifts: A Baseline Capacity Model",
+            ],
+            "chosen_title": "Dispatch Cost Allocation Under Demand Shifts: A Linear Margin Model",
+            "requested_documents": [],
+            "page_budget": {"summary": 1, "contents": 1, "body_target": 12, "sensitivity": 2, "evaluation": 1, "memo": 0, "references": 1, "appendix": 0, "total_counted_max": 25},
+            "tasks": [
+                {"id": "T1", "prompt_verb": "design_optimize", "recipe": "design_optimization",
+                 "section_title": "Task 1: Linear Dispatch Optimization Model for Minimum Daily Cost",
+                 "model_name": "Linear Dispatch Optimizer", "data_owner": True,
+                 "subsections": list(RECIPES["design_optimization"]),
+                 "result_keys": ["q1_cost"], "figures": [], "tables": [], "equation_budget": 3},
+                {"id": "T2", "prompt_verb": "predict_classify", "recipe": "prediction",
+                 "section_title": "Task 2: Marginal Cost Estimator for Unit Demand Increases",
+                 "model_name": "Marginal Cost Estimator", "data_owner": False,
+                 "subsections": ["Prediction Target and Constraint Shift", "Model Structure and Baseline", "Out-of-Sample Cost Evaluation"],
+                 "result_keys": ["q1_cost"], "figures": [], "tables": [], "equation_budget": 2},
+            ],
+            "sensitivity": {"placement": "separate_section", "section_title": "Sensitivity, Robustness, and Error Analysis",
+                            "perturbations": ["unit cost +/-5%"], "result_keys": []},
+            "evaluation": {"section_title": "Model Evaluation and Further Discussion",
+                           "required_subsections": ["Strengths", "Limitations", "Further Discussion"]},
+            "summary_plan": {
+                "opening_tension": "Dispatchers must meet fixed demand while keeping unit-cost commitments unchanged.",
+                "task_claims": {"T1": ["q1_cost"], "T2": ["q1_cost"]},
+                "closing_boundary": "Results hold while demand stays below the fixed capacity bound.",
+                "keywords": ["Dispatch Optimization", "Marginal Cost", "Linear Model"],
+            },
+        }
+        (ws.paper_dir / "outline.json").write_text(json.dumps(_ol, ensure_ascii=False, indent=2), encoding="utf-8")
+        # Overwrite INTAKE subquestions to 2 so problem_count aligns with tasks
+        _intake_p = ws.reports_dir / "INTAKE.json"
+        if _intake_p.is_file():
+            _ic = json.loads(_intake_p.read_text(encoding="utf-8"))
+            if isinstance(_ic.get("problem"), dict):
+                _ic["problem"]["subquestions"] = ["Q1", "Q2"]
+            _intake_p.write_text(json.dumps(_ic, ensure_ascii=False), encoding="utf-8")
+        assemble(ws.work_dir, template=contest)
+        # Fill structure title consistent with chosen title for Title check (title.tex \ThePaperTitle or \papertitle)
+        _tp = paper / "blocks/title.tex"
+        _tt = _tp.read_text(encoding="utf-8")
+        import re as _re2
+        _tp.write_text(_re2.sub(r"\\papertitle\{[^}]*\}", lambda _m: r"\papertitle{" + _ol["chosen_title"] + "}", _tt), encoding="utf-8")
+        _ip = ws.paper_sections_dir / "1_introduction.tex"
+        _ip.write_text(
+            "\\BodyStart\n\\section{Introduction}\n\\subsection{Problem Background}\nDispatch planners must allocate units to meet fixed hourly demand at minimum total cost under a rigid capacity ceiling.\n"
+            "\\subsection{Restatement of the Problem}\nWe determine baseline minimum cost and the marginal cost of one extra unit.\n"
+            "\\subsection{Our Work}\nWe build a linear dispatch model for Task 1 and reuse its marginal structure in Task 2.\n", encoding="utf-8")
+        (ws.paper_sections_dir / "2_assumptions.tex").write_text(
+            "\\section{Assumptions and Justifications}\n\\begin{enumerate}\n"
+            "\\item Unit dispatch cost stays constant within the horizon because observed contracts lock daily rates.\n"
+            "\\item Demand is known before scheduling because orders are recorded at midnight.\n"
+            "\\item Capacity remains fixed because maintenance schedules are unchanged during the period.\n"
+            "\\end{enumerate}\n", encoding="utf-8")
+        (ws.paper_sections_dir / "3_notations.tex").write_text(
+            "\\section{Notations}\n\\begin{longtable}{@{}lll@{}}\\toprule Symbol & Description & Unit \\\\ \\midrule $x$ & Dispatched units & units \\\\ $c$ & Unit cost & CNY \\\\ \\bottomrule\\end{longtable}\n", encoding="utf-8")
+
+        def _task_tex(section_title, subs, is_t1):
+            out = [f"\\section{{{section_title}}}"]
+            for sname in subs:
+                out.append(f"\\subsection{{{sname}}}")
+                if is_t1 and sname == subs[2]:
+                    out.append("The cost objective is given by:" + "\n" + "\\begin{equation}\n\\min C = c x\n\\label{eq:obj}\n\\end{equation}\n" + "where $c$ is unit cost in CNY and $x$ is dispatched units, subject to $x \\ge 12$ and $x \\le 12$.")
+                elif is_t1 and sname == subs[4]:
+                    out.append(r"The baseline cost is \ResultValue{q1_cost} CNY, which satisfies all bounds on identical splits.")
+                    out.append("Consequently, for the planner the takeaway is to dispatch 12 units at the baseline rate.")
+                else:
+                    out.append("Using the frozen cost model and identical demand constraints" + (" " + citations if sname == subs[0] else "") + ", we compute dispatch cost values with units of CNY and compare against the baseline rate of ten CNY per unit. This confirms feasibility and margin stability for the tested demand level.")
+            return "\n\n".join(out) + "\n"
+
+        (ws.paper_sections_dir / "4_model.tex").write_text(
+            _task_tex(_ol["tasks"][0]["section_title"], _ol["tasks"][0]["subsections"], True), encoding="utf-8")
+        (ws.paper_sections_dir / "4_model_t2.tex").write_text(
+            _task_tex(_ol["tasks"][1]["section_title"], _ol["tasks"][1]["subsections"], False), encoding="utf-8")
+        (ws.paper_sections_dir / "5_sensitivity.tex").write_text(
+            "\\section{Sensitivity, Robustness, and Error Analysis}\n\\subsection{Unit Cost Perturbation}\n"
+            "We vary unit cost by 5\\% from 10 to 10.5 CNY, because historical price variation stays within 5\\%; the total cost changes by 5\\% accordingly.\n"
+            "\\subsection{Decision Consequence and Numerical Error}\n"
+            "This sensitivity arises linearly without thresholds, so the decision remains unchanged within the tested range. The solver residual is below 1e-10 and estimation error is zero on the synthetic panel.\n", encoding="utf-8")
+        (ws.paper_sections_dir / "5_evaluation.tex").write_text(
+            "\\section{Model Evaluation and Further Discussion}\n\\subsection{Strengths}\n"
+            "The linear model reaches an optimal objective of 120 CNY with zero residual and exact reproducibility.\n"
+            "\\subsection{Limitations}\n"
+            "It neglects random demand shocks, which could raise cost by 5 CNY during peak periods; scenario constraints can mitigate this.\n"
+            "\\subsection{Further Discussion}\n"
+            "Adding stochastic demand scenarios requires a historical covariance matrix and validation on a second week.\n", encoding="utf-8")
+        (paper / "blocks" / "summary.tex").write_text(
+            "\\begin{center}{\\Large\\bfseries \\ThePaperTitle}\\end{center}\n\\begin{center}{\\large\\bfseries Summary}\\end{center}\n\n"
+            "Dispatch planners must meet fixed demand without exceeding capacity. For Task 1, the Linear Dispatch Optimizer achieves a cost of \\textbf{\\ResultValue{q1_cost} CNY} compared with a 120 CNY reference baseline. "
+            "For Task 2, the Marginal Cost Estimator yields a ten CNY marginal rate per added unit, verified on identical constraints. Sensitivity of 5\\% in unit price changes cost linearly, and results hold within capacity bounds.\n\n"
+            "\\textbf{Keywords:} Dispatch Optimization; Marginal Cost; Linear Model\n", encoding="utf-8")
     (paper / "references.tex").write_text("\n".join(references + [r"\end{thebibliography}"]), encoding="utf-8")
+    (paper / "references.tex").write_text("\n".join(references + [r"\end{thebibliography}"]), encoding="utf-8")
+    # Ensure paper title is recorded in structure.json (via sync_title so structure_sha256 is recomputed)
+    _st_p = ws.paper_dir / "structure.json"
+    _st = json.loads(_st_p.read_text(encoding="utf-8"))
+    _st["title"] = "Dispatch"
+    _st["title_source"] = "blocks/title.tex"
+    from lib.paper_structure.core import _semantic_digest
+    _st["structure_sha256"] = _semantic_digest(_st)
+    _st_p.write_text(json.dumps(_st, ensure_ascii=False), encoding="utf-8")
     write_json(ws.reports_dir / "SUBMISSION_MANIFEST.json", {"schema_version": 1, "items": items})
 
 

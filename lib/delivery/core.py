@@ -525,6 +525,10 @@ def package(
 ) -> Path:
     """Materialize deliverables into flat `产物/` while preserving immutable `产物/原始数据/`."""
     work = Path(work_root).resolve()
+    from lib.paper_checks.zh_compliance import zh_compliance_issues
+    zh_issues = zh_compliance_issues(work)
+    if zh_issues and not allow_missing:
+        raise ValueError("国赛官方合规检查未通过，拒绝打包：" + "；".join(zh_issues))
     out = resolve_deliverables_dir(work, output_dir=output_dir, workspace_root=workspace_root)
     if items is None:
         items = load_manifest(work) if (work / MANIFEST_REL).is_file() else provisional_items(

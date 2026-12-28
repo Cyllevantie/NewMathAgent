@@ -176,9 +176,9 @@ def test_cumcm_page_policy_min_floor_and_bundled_skills_vendored() -> None:
     profile = json.loads((paths.contest_template_dir("cumcm") / "profile.json").read_text(encoding="utf-8"))
     structure = json.loads((paths.contest_template_dir("cumcm") / "structure.default.json").read_text(encoding="utf-8"))
     policy = _policy(profile, structure)
-    assert policy["min_counted_pages"] == 28
+    assert "min_counted_pages" not in policy  # 页数是官方上限不是下限 KPI，不设低于 28 页提醒
     craft = (paths.root / "skills" / "_references" / "writing_craft.md").read_text(encoding="utf-8")
-    assert "按 30 页正文写足" in craft and "按 25 页正文" not in craft
+    assert "≤ 30 页" in craft and "28–30 页" not in craft
     pack = paths.root / "runtime" / "zcode-custom" / "packages" / "bundled-skills" / "skills" / "dynamic-workflows"
     for name in ("SKILL.md", "patterns.md", "examples.md"):
         assert (pack / name).is_file(), name

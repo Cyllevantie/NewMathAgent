@@ -2,7 +2,7 @@
   "schema_version": 1,
   "template": "cumcm",
   "label": "国赛（CUMCM 电子版）",
-  "description": "CUMCM 电子版：中文编号、无目录页、正文目标写满28–30页（≤30页，不含摘要专用页与附录）、AI 说明、正文末页支撑材料清单。",
+  "description": "CUMCM 电子版：中文编号、无目录页、正文 ≤30 页（含参考文献与 AI 声明，附录不限；页数是上限不是 KPI）、官方 AI 声明不可禁用、附录含源程序与支撑材料清单；第五节每问按 paper-plan.json 生成 2–5 个内容节点小节。",
   "roles": {
     "title": {
       "label": "论文标题",
@@ -65,7 +65,7 @@
         "问题分析"
       ],
       "source_headings_after": [
-        "本文主要创新点"
+        "模型特点与关键处理"
       ],
       "source_headings_after_choices": [
         "本文主要创新点",
@@ -81,7 +81,8 @@
         "before": "本文主要创新点",
         "in_same_file": true
       },
-      "emitted_headings": []
+      "emitted_headings": [],
+      "source_headings_choices": []
     },
     "assumptions": {
       "label": "模型假设",
@@ -128,22 +129,29 @@
       "repeat": {
         "kind": "problem",
         "count_from": "problem_count",
-        "heading_pattern": "问题{N}的模型的建立和求解",
-        "level": "subsection",
-        "source_subheadings": [
-          "具体分析",
-          "模型准备",
-          "模型建立",
-          "模型求解"
+        "plan_file": "paper/paper-plan.json",
+        "heading_prefix": "问题{N}：",
+        "title_suffix_required": true,
+        "subsections_min": 2,
+        "subsections_max": 5,
+        "content_nodes": [
+          "formulation",
+          "results"
         ],
-        "optional_subheadings": [
-          "结果分析"
-        ]
+        "optional_nodes": [
+          "preprocessing",
+          "solution",
+          "validation"
+        ],
+        "plan_file_rel": "paper/paper-plan.json",
+        "heading_pattern": "问题{N}：",
+        "title_required": true
       },
-      "emitted_headings": []
+      "emitted_headings": [],
+      "plan_file": "paper/paper-plan.json"
     },
     "check": {
-      "label": "模型检验与分析",
+      "label": "模型检验与稳健性分析",
       "placement": "file",
       "file": "sections/6_check.tex",
       "required": true,
@@ -152,11 +160,19 @@
       "numbering": "section",
       "page_kind": "body",
       "source_headings": [
-        "模型检验与分析",
-        "误差分析",
-        "灵敏度分析"
+        "模型检验与稳健性分析"
       ],
-      "emitted_headings": []
+      "emitted_headings": [],
+      "source_headings_choices": [
+        "模型检验与稳健性分析",
+        "模型检验与分析"
+      ],
+      "subsections_from_plan": true,
+      "plan_default_subheadings": [
+        "检验设计与方法选择",
+        "分问题检验结果",
+        "综合稳健性结论与适用边界"
+      ]
     },
     "evaluation": {
       "label": "模型的评价与推广",
@@ -173,14 +189,21 @@
         "模型的缺点",
         "模型的改进与推广"
       ],
-      "emitted_headings": []
+      "emitted_headings": [],
+      "source_headings_choices_map": {
+        "模型的缺点": [
+          "模型的缺点",
+          "模型的不足",
+          "模型的局限与改进"
+        ]
+      }
     },
     "ai_statement": {
       "label": "AI工具使用声明",
       "placement": "block",
       "block": "blocks/ai_statement.tex",
       "required": true,
-      "disablable": true,
+      "disablable": false,
       "numbering": "section",
       "page_kind": "ai_statement",
       "source_headings": [],
@@ -190,7 +213,8 @@
       "deliverables": [
         "AI工具使用详情.pdf"
       ],
-      "marker": "\\section{AI工具使用声明}"
+      "marker": "\\section{AI工具使用声明}",
+      "official_compliance": true
     },
     "references": {
       "label": "参考文献",
@@ -214,13 +238,14 @@
       "block": "blocks/materials_list.tex",
       "file": "sections/A1_materials.tex",
       "required": true,
-      "disablable": true,
+      "disablable": false,
       "numbering": "unnumbered",
       "pinned": "last",
       "page_kind": "appendix",
       "source_headings": [],
       "emitted_headings": [],
-      "marker": "\\input{sections/A1_materials}"
+      "marker": "\\input{sections/A1_materials}",
+      "official_compliance": true
     },
     "appendix": {
       "label": "附录",
@@ -228,14 +253,15 @@
       "block": "blocks/appendix.tex",
       "file": "sections/A1_appendix.tex",
       "required": true,
-      "disablable": true,
+      "disablable": false,
       "numbering": "appendix",
       "page_kind": "appendix",
       "source_headings": [],
       "emitted_headings": [
         "附录"
       ],
-      "marker": "\\appendixAcn[附录]{A1_appendix}"
+      "marker": "\\appendixAcn[附录]{A1_appendix}",
+      "official_compliance": true
     }
   }
 }

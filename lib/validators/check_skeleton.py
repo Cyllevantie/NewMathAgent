@@ -35,8 +35,8 @@ r"""骨架与版式对账：正文小节的标题、符号表的列、表的并�
 |---|---|---|
 | 二、问题分析 | 问题一/二/三的分析 + **本文主要创新点** | 几何/数据/四问/求解方案，**创新点整节没了** |
 | 三、模型假设 | 4–8 条、**每条不长** | 9 条或每条 200–400 字 |
-| 五、模型建立与求解 | **5.1 = 问题一**（具体分析/模型准备/模型建立/模型求解） | 前面插了"四问共用框架/共用方案"两节，问题一被挤到 5.3 |
-| 六、模型检验与分析 | 误差分析 / 灵敏度分析 | 数值误差与收敛性 / 守恒性与解析校核 / 灵敏度分析 / 前提与稳健性 |
+| 五、模型建立与求解 | 顶层固定；每问按 paper-plan.json 的 2–5 个内容节点标题展开 | 泛词标题、旧固定格子或 plan 外私增小节 |
+| 六、模型检验与稳健性分析 | 检验设计 / 分问题检验结果 / 综合稳健性结论（验证矩阵） | 按题型矩阵选方法，不再固定误差+灵敏度 |
 | 七、模型的评价与推广 | 优点 / 缺点 / 改进与推广 | **结论汇总** / 优点 / 缺点与局限 / 改进与推广 |
 
 判据：**实际标题序列与某一族模板骨架完全一致即通过**（不指定用哪族 —— 谁的骨架对得上就是谁）。
@@ -124,24 +124,22 @@ except Exception:
 
 # `3_assumptions.tex` 的每一条：模板说「篇幅上限：一页；条数 3--5 条（最多 5 条），每条不长」。
 ASSUMPTIONS_FILE = "3_assumptions.tex"
-ASSUMPTION_MIN, ASSUMPTION_MAX = 4, 8      # 模型假设 4–8 条（每条后文都要引用）
+ASSUMPTION_MIN, ASSUMPTION_MAX = 3, 8      # 模型假设建议 3–8 条（每条后文都要引用）
 ASSUMPTION_INTRO = "为了适当地对模型进行合理简化"   # 引入语示例常量（不再强制逐字照抄）
-# 「每条不长」：40~80 字为宜，>120 字提醒（warning），>220 字判超（FAIL）。
-ASSUMPTION_CHARS_WARN, ASSUMPTION_CHARS_FAIL = 120, 220
+# 不设每条字数硬上限；>200 字仅作精简提醒（warning）。
+ASSUMPTION_CHARS_WARN, ASSUMPTION_CHARS_FAIL = 200, 300
 
 ANALYSIS_FILE = "2_analysis.tex"
-ANALYSIS_CHARS_PER_PAGE = 989   # 页↔字的换算基准
-ANALYSIS_CHARS_WARN = 1600      # 提醒线（warning，不判 FAIL）
-ANALYSIS_CHARS_FAIL = 2000      # 全节硬上限（>2000 字判 FAIL）
-ANALYSIS_PER_LINE = 38          # 正文一行约几个字
-# 每个「问题N的分析」≤ 5 行（≈190 字），允许少量关键支撑结构事实。
-ANALYSIS_MAX_LINES = 5
-ANALYSIS_SUB_CHARS_FAIL = ANALYSIS_PER_LINE * ANALYSIS_MAX_LINES
-# 每条「创新点X：」/「关键处理X：」≤ 6 行（≈228 字），下限 3 行（114 字）。
-ANALYSIS_INNO_MAX_LINES = 6
-ANALYSIS_INNO_CHARS_FAIL = ANALYSIS_PER_LINE * ANALYSIS_INNO_MAX_LINES
-ANALYSIS_INNO_MIN_LINES = 3
-ANALYSIS_INNO_CHARS_MIN = ANALYSIS_PER_LINE * ANALYSIS_INNO_MIN_LINES
+# 问题分析不设 190 字/行数的硬 FAIL（那是单篇参考件的版式反推）；改为按内容完整度检查、超量给精简提醒。
+ANALYSIS_CHARS_WARN = 1600      # 全节偏长提醒线（warning，不判 FAIL）
+ANALYSIS_CHARS_FAIL = 2400      # 全节超 2400 字判超提醒（非阻断）
+ANALYSIS_PER_LINE = 38          # 仅用于提醒换算展示
+ANALYSIS_MAX_LINES = 12
+ANALYSIS_SUB_CHARS_FAIL = 600   # 单问 >600 字仅提醒（不进 FAIL）
+ANALYSIS_INNO_MAX_LINES = 8
+ANALYSIS_INNO_CHARS_FAIL = 320  # 创新/关键处理每条 >320 字提醒
+ANALYSIS_INNO_MIN_LINES = 0     # 取消 114 字硬下限
+ANALYSIS_INNO_CHARS_MIN = 0
 
 
 def _skeletons(root):
@@ -175,7 +173,7 @@ def _cn_num(n):
 # 模板里标注为「**选加**」的小节（`(选加5.1.5 结果分析)`）—— 骨架的样例文件
 # 未必每个都带它（`5_problem1.tex` 就没有、`5_problem3.tex` 有），所以：
 # 实际里出现它**不算多出**，不出现**也不算缺**。
-OPTIONAL_HEADINGS = {"结果分析"}
+OPTIONAL_HEADINGS = set()
 
 
 def _expand_problem_sections(skel, actual):
@@ -203,11 +201,16 @@ def _expand_problem_sections(skel, actual):
 # 而两边都是三节，逐条比对反而看不出问题。故此处既做归一（形状比对不误报「多出」），
 # 又另设 `_question_count_problems` 按子问题数核**条数**。
 QNUM_RE = re.compile(r"问题[零一二三四五六七八九十百\d]+")
-QHEAD_RE = re.compile(r"^问题[零一二三四五六七八九十百\d]+的")
+QHEAD_RE = re.compile(r"^问题[零一二三四五六七八九十百\d]+(?:的|：|:)")
 
 
 ANALYSIS_25_TITLES = {"本文主要创新点", "模型特点与关键处理",
                       "本文主要创新点与模型特点"}
+
+
+def _en_norm_title(t):
+    s = re.sub('\\s+', ' ', str(t or '').strip())
+    return s.lower() if re.search('[A-Za-z]', s) else _norm_title(s)
 
 
 def _norm_title(t):
@@ -457,13 +460,20 @@ def _role_heading_problems(root: Path, data: dict) -> list[str]:
         path = root / "paper" / rel
         if not path.is_file():
             continue
-        have = {_norm_title(t) for _, t in headings_of(path)}
+        have = {_norm_title(t) for _, t in headings_of(path)} | {_en_norm_title(t) for _, t in headings_of(path)}
         expected = list(spec.get("source_headings") or [])
         expected += list(spec.get("source_headings_after") or [])
+        expected_choices = spec.get("source_headings_choices") or []
+        choices_map = spec.get("source_headings_choices_map") or {}
+        if expected_choices and not any(_norm_title(c) in have or _en_norm_title(c) in have for c in expected_choices if isinstance(c, str)):
+            problems.append(
+                f"角色 {rid} 的 paper/{rel} 缺标题（应为 {expected_choices} 之一）")
+        after_choices = spec.get("source_headings_after_choices") or []
         for title in expected:
             if not isinstance(title, str) or not title:
                 continue
-            if _norm_title(title) not in have:
+            options = choices_map.get(title) or ([title] + after_choices if title in (spec.get("source_headings_after") or []) else [title])
+            if not any(_norm_title(o) in have or _en_norm_title(o) in have for o in options):
                 problems.append(
                     f"角色 {rid} 的 paper/{rel} 缺标题「{_display_title(_norm_title(title))}」"
                     f"（roles.json 的 source_headings 要求）")
@@ -535,7 +545,32 @@ def _role_issues(root, data):
     if not isinstance(pc, int) or isinstance(pc, bool) or pc < 1:
         problems.append("结构配置错误：structure.json.problem_count 不是正整数")
     problems.extend(_role_heading_problems(root, data))
+    _tpl_val = str(data.get("template") or _active_template(root) or "").lower()
+    if _tpl_val in ("mcm", "en/mcm-latex"):
+        from lib.validators.mcm_structure_checks import mcm_role_heading_problems
+        problems.extend(mcm_role_heading_problems(root, data))
+    is_zh_cumcm = "cumcm" in str(data.get("template") or _active_template(root) or "") or data.get("language") == "zh"
+    if is_zh_cumcm:
+        from lib.validators.problem_plan_checks import (
+            _compliance_role_problems,
+            _plan_structure_problems,
+        )
+        plan_probs = _plan_structure_problems(root)
+        extra_comp = _compliance_role_problems(root, data)
+        for item in extra_comp:
+            if item not in plan_probs and item not in problems:
+                problems.append(item)
+        problems.extend(plan_probs)
     return problems
+
+
+def _is_cumcm_plan_context(root: Path, active_template: str) -> bool:
+    if active_template:
+        return "cumcm" in active_template
+    structure, _ = _load_structure(root)
+    if structure:
+        return structure.get("template") == "cumcm" or structure.get("language") == "zh"
+    return False
 
 
 def _active_template(root: Path) -> str:
@@ -567,8 +602,13 @@ def skeleton_issues(root, stage="format"):
         problems = _role_issues(root, structure)
         if problems:
             return problems
-        return (_content_checks(root, stage, structure.get("content_checks"))
-                + _paper_language_problems(root, stage))
+        checks_enabled = structure.get("content_checks")
+        base = _content_checks(root, stage, checks_enabled) + _paper_language_problems(root, stage)
+        if (structure.get("template") == "cumcm" or structure.get("language") == "zh") and (
+            checks_enabled is None or "plan_nodes" not in checks_enabled
+        ):
+            base.extend(_plan_node_content_if_zh(root))
+        return base
 
     skels = _skeletons(root)
     if not skels:
@@ -586,8 +626,12 @@ def skeleton_issues(root, stage="format"):
             # 骨架对得上 → 只报「骨架之外」的版式问题（假设条数/长度、符号表列数），
             # 不套「与骨架对不上」那句标题（否则读起来像骨架又错了）。
             roles_doc = _template_roles(root, {})
-            return (_content_checks(root, stage, roles_doc.get("content_checks"))
-                    + _paper_language_problems(root, stage))
+            base_probs = (_content_checks(root, stage, roles_doc.get("content_checks"))
+                          + _paper_language_problems(root, stage))
+            if active_template in ("cumcm", "zh/cumcm-latex") or _is_cumcm_plan_context(root, active_template):
+                from lib.validators.problem_plan_checks import _plan_structure_problems
+                base_probs = base_probs + _plan_structure_problems(root)
+            return base_probs
     # 都不完全一致 → 报**最接近**那一族的差异（差得最少 = 最可能是它）
     def distance(item):
         _, raw = item
@@ -636,11 +680,10 @@ def _symbols_problems(root):
         _head = re.split(r"\\begin\{|\n\s*\\\\", _after, maxsplit=1)[0]
         _para = [l for l in _head.splitlines() if l.strip()]
         _prose = _prose_chars("".join(_para))
-        if len(_prose) > PROSE_HEAD_MAX:
+        if len(_prose) > 130:
             problems.append(
-                f"{p.name}: 标题下有一段的开头总述（约 {len(_prose)} 字散文）—— "
-                f"**不要开头总结**，标题下直接出表；"
-                f"单位口径若确要交代，写进表注或正文该量出现处")
+                f"{p.name}: 符号表前有一段约 {len(_prose)} 字的背景长段，喧宾夺主；"
+                f"如需交代统一单位口径写一句（≤130 字）即可，直接出三列符号表")
         blocks = _table_blocks(text)
         if not blocks:
             continue                    # 没表格：交给骨架/人工，不在本检查的能力范围
@@ -844,7 +887,10 @@ def _emphasis_problems(root):
                 prose = _strip_float_envs("\n".join(innovation))
         # `5_problemN.tex` 的加粗要落在结果小节，别拿「模型建立」里的常数交差。
         elif p.name.startswith("5_problem"):
-            results = _subsection_bodies(text, ("模型求解", "结果分析"))
+            from lib.validators.problem_plan_checks import results_node_bodies
+            results = results_node_bodies(Path(root), p)
+            if results is None:
+                results = _subsection_bodies(text, ("模型求解", "结果分析"))
             if results:
                 prose = _strip_float_envs("\n".join(results))
         # 方法/骨架小节没有实数值：不要求加粗（否则纯方法节会被误伤）。
@@ -923,82 +969,10 @@ ANALYSIS_ITEM_MARKER_RE = re.compile(r"\\textbf\{(?:创新点|关键处理)")
 _ANALYSIS_ITEM_NAME_RE = re.compile(r"第[一二三四五六七八九十百\d]+条$")
 
 
-def _analysis_pieces(title, body):
-    """一个小节里要**分别**计量哪几段，各段的上限是多少 —— 返回 `(名字, 正文, 上限)`。
-
-    普通小节整段算一条，上限 3 行；`本文主要创新点` 与 `模型特点与关键处理` 里装的是
-    多条，按「创新点X：」/「关键处理X：」逐条算 —— 否则三条各 4~5 行的条目合起来会被
-    当成"这个小节超了"。逐条上限放宽到 5 行，理由见 `ANALYSIS_INNO_CHARS_FAIL` 注释。
-
-    2.5 的两种命名（innovation / contribution）都走这一分支；实测写手会把贡献写成
-    "朴素基线 → 本文处理 → 证据/差值"，一条就要 3~5 行，不能套普通小节的 3 行上限。
-    """
-    if "创新点" in title or "模型特点" in title:
-        starts = list(ANALYSIS_ITEM_MARKER_RE.finditer(body))
-        if starts:
-            out = []
-            for i, m in enumerate(starts):
-                end = starts[i + 1].start() if i + 1 < len(starts) else len(body)
-                out.append((f"{title} 第{_cn_num(i + 1)}条",
-                            body[m.start():end], ANALYSIS_INNO_CHARS_FAIL))
-            return out
-    return [(title, body, ANALYSIS_SUB_CHARS_FAIL)]
-
-
-def _is_analysis_item(name):
-    """逐条计量的小节（名字以「第X条」结尾）；普通小节不套创新点的下限。"""
-    return bool(_ANALYSIS_ITEM_NAME_RE.search(name))
-
-
-def _analysis_detail(cuts):
-    return "、".join(f"{t} {_prose_len(b)} 字" for t, b in cuts if _prose_len(b))
-
-
 def _analysis_length_problems(root):
-    """`2_analysis.tex` 的篇幅：**全节 ≤ 一页半**、**每个问题的分析 ≤ 5 行**。
-
-    两个上限按当前实现（ANALYSIS_MAX_LINES=5）与参考件换算量出（见 `ANALYSIS_CHARS_PER_PAGE` 那段注释）。量不了页数就量
-    字数，换算基准是 989 字/页、38 字/行。
-
-    超了要报**分节明细**：只说"整节太长"，写手不知道该砍哪一段 —— 而超额的通常正是
-    每一问的分析。
-    """
-    p = Path(root) / PAPER_SECTIONS_REL / ANALYSIS_FILE
-    if not p.is_file():
-        return []
-    text = p.read_text(encoding="utf-8", errors="replace")
-    cuts = _analysis_sections(text)
-    problems = []
-
-    n = _prose_len(text)
-    if n > ANALYSIS_CHARS_FAIL:
-        problems.append(
-            f"{ANALYSIS_FILE}: 全节约 {n} 字 ≈ {n / ANALYSIS_CHARS_PER_PAGE:.2f} 页，"
-            f"**超上限**（> {ANALYSIS_CHARS_FAIL} 字判超）。分节：{_analysis_detail(cuts)}")
-
-    for title, body in cuts:
-        for name, piece, limit in _analysis_pieces(title, body):
-            k = _prose_len(piece)
-            # 空占位符（模板里的 `\textbf{创新点一：}` 后面还没写字）不算"写太短" —— 那是没写。
-            # 逐条计量的 contribution（关键处理）也要有下限；普通小节不套这条。
-            if ("创新点" in name or _is_analysis_item(name)) and 0 < k < ANALYSIS_INNO_CHARS_MIN:
-                problems.append(
-                    f"{ANALYSIS_FILE}: {name} 约 {k} 字 ≈ {k / ANALYSIS_PER_LINE:.1f} 行，"
-                    f"**不足 {ANALYSIS_INNO_MIN_LINES} 行**（< {ANALYSIS_INNO_CHARS_MIN} 字判短）。"
-                    f"创新点只写一句撑不起这一节：写清「做了什么 + 带来什么实质改进」，"
-                    f"并引一个关键数字当证据（参考件每条 4~5 行）。")
-            elif k > limit:
-                lines = limit // ANALYSIS_PER_LINE
-                if "创新点" in name:
-                    how = ("创新点写「做了什么 + 带来什么实质改进」，可以引一个关键数字当证据，"
-                           "但别铺开做结果分析 —— 那是第五节与第六节的事。")
-                else:
-                    how = ("这一节只写「这一问要什么、难在哪、走什么路线」—— 数字、倍数、量级、"
-                           "参数明细都是**结果**，归第五节求解与第六节检验，写在这里既超页又与后面重复。")
-                problems.append(
-                    f"{ANALYSIS_FILE}: {name} 约 {k} 字 ≈ {k / ANALYSIS_PER_LINE:.1f} 行，"
-                    f"**超 {lines} 行上限**（> {limit} 字判超）。{how}")
-    return problems
+    """问题分析不做 190 字/5 行硬 FAIL；只拦截明显空壳（<35 字），篇幅按建议区间提醒。"""
+    from lib.validators.problem_plan_checks import analysis_length_problems
+    return analysis_length_problems(root)
 
 
 # 四种图命令的**实参表**（照 `templates/cumcm/latex/_base/macros.tex` 抄，别猜）：
@@ -1246,7 +1220,7 @@ def _assumption_problems(root):
     if its and not (ASSUMPTION_MIN <= len(its) <= ASSUMPTION_MAX):
         problems.append(f"{ASSUMPTIONS_FILE}: 假设 {len(its)} 条，骨架要求 "
                         f"{ASSUMPTION_MIN}–{ASSUMPTION_MAX} 条"
-                        f"（模型假设 4–8 条；篇幅上限一页）")
+                        f"（模型假设建议 3–8 条；篇幅以一页左右为宜）")
     # 标题下必须先写自然引入语再出列表（不强制逐字照抄同一句）。
     body = "\n".join(_strip_comment(l) for l in
                      p.read_text(encoding="utf-8", errors="replace").splitlines())
@@ -1272,13 +1246,6 @@ def _assumption_problems(root):
         elif "\\textbf{假设" not in body:
             problems.append(f"{ASSUMPTIONS_FILE}: 「假设N：」这个标签没有加粗 —— "
                             f"要写 `\\textbf{{假设\\chinese{{enumi}}：}}`（照「优点一：」）")
-    for n, item_body in enumerate(its, 1):
-        words = _prose_len(item_body)
-        if words > ASSUMPTION_CHARS_FAIL:
-            problems.append(f"{ASSUMPTIONS_FILE}: 假设{n} 正文约 {words} 字 —— 骨架要求"
-                            f"「每条不长」（> {ASSUMPTION_CHARS_FAIL} 字判超）。"
-                            f"建议每条 40–80 字：只写「假设什么 + 依据/放宽影响」，"
-                            f"展开的敏感性数字与量级论证移到检验与讨论节。")
     return problems
 
 
@@ -1340,7 +1307,7 @@ def _citation_closure_problems(root):
                 f"references.tex: 正文引用了未在文献表定义的条目（{', '.join(undefined[:5])}）—— "
                 f"请核对 \\bibitem 键名或补全参考文献")
     if real_bibs:
-        from core.ai_usage import is_ai_tool_bibitem
+        from lib.utils.ai_usage import is_ai_tool_bibitem
         bib_texts = {}
         for rf in ref_files:
             for raw in rf.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -1394,19 +1361,8 @@ def _math_exposition_problems(root):
 
 
 def _analysis_length_warnings(root):
-    p = Path(root) / PAPER_SECTIONS_REL / ANALYSIS_FILE
-    if not p.is_file():
-        return []
-    text = p.read_text(encoding="utf-8", errors="replace")
-    n = _prose_len(text)
-    if ANALYSIS_CHARS_WARN < n <= ANALYSIS_CHARS_FAIL:
-        cuts = _analysis_sections(text)
-        return [
-            f"{ANALYSIS_FILE}: 全节约 {n} 字 ≈ {n / ANALYSIS_CHARS_PER_PAGE:.2f} 页，偏长"
-            f"（> {ANALYSIS_CHARS_WARN} 字提醒；> {ANALYSIS_CHARS_FAIL} 判超）。"
-            f"分节：{_analysis_detail(cuts)}"
-        ]
-    return []
+    from lib.validators.problem_plan_checks import analysis_length_warnings_new
+    return analysis_length_warnings_new(root)
 
 
 def _assumption_warnings(root):
@@ -1416,10 +1372,10 @@ def _assumption_warnings(root):
     warnings = []
     for n, item_body in enumerate(items_of(p), 1):
         words = _prose_len(item_body)
-        if ASSUMPTION_CHARS_WARN < words <= ASSUMPTION_CHARS_FAIL:
+        if words > ASSUMPTION_CHARS_WARN:
             warnings.append(
-                f"{ASSUMPTIONS_FILE}: 假设{n} 正文约 {words} 字，偏长"
-                f"（> {ASSUMPTION_CHARS_WARN} 字提醒；> {ASSUMPTION_CHARS_FAIL} 判超）"
+                f"{ASSUMPTIONS_FILE}: 假设{n} 正文约 {words} 字偏长（不设字数硬上限），"
+                "可将展开的敏感性数字移入检验章"
             )
     return warnings
 
@@ -1531,6 +1487,13 @@ def skeleton_warnings(root, stage="format"):
     return warnings
 
 
+def _plan_node_content_if_zh(root):
+    from lib.validators.problem_plan_checks import is_cumcm_root, _node_content_problems
+    if not is_cumcm_root(Path(root)):
+        return []
+    return _node_content_problems(root)
+
+
 def _single(func):
     return lambda root, stage: func(root)
 
@@ -1552,6 +1515,7 @@ _CONTENT_CHECK_FUNCS = {
     "emphasis": _single(_emphasis_problems),
     "question_count": _single(_question_count_problems),
     "analysis_length": _single(_analysis_length_problems),
+    "plan_nodes": lambda root, stage: _plan_node_content_if_zh(root),
     "roadmap_placement": _single(_roadmap_placement_problems),
     "figure_plan": _figure_plan_problems,
     "figure_pairing": _single(_figure_pairing_problems),
@@ -1606,26 +1570,15 @@ def main():
             print(f"\n附加提醒（{len(warnings)} 条，不阻塞）：")
             for i, w in enumerate(warnings, 1):
                 print(f"  - {w}")
-        print("\n修法：模板 `sections/*.tex` 里的 `\\subsection{}`/`\\subsubsection{}` "
-              "**是给定的骨架** ——\n"
-              "  只能往它们里面填正文，不得增、删、改名、换顺序；那些「四问共用…」之类的"
-              "自有结构，\n"
-              "  并进骨架已有的小节里（例如每问的「模型准备/模型建立」），而不是另开一节。\n"
-              "  符号表照模板 `4_symbols.tex` 的**三列**（符号 / 含义 / 单位或类型）排，"
-              "单位/类型单独成列，不塞进含义的括号。\n"
-              "  列结构与行数完全相同的两张表（如两张同构表）并排放进同一个 "
-              "`table`\n"
-              "  （两个 `papertablehalf` 环境 + `\\hfill`），别各占一个浮动体。")
-    else:
-        print(f"骨架对账：{result['status']}：{root}")
-        if warnings:
-            print(f"提醒（{len(warnings)} 条，不阻塞）：")
-            for w in warnings:
-                print(f"  - {w}")
-    # 配置类失败（找不到模板/正文目录）与内容类失败分开：前者该去修路径，后者该去改论文
-    missing = any("找不到模板骨架" in p or "找不到正文小节目录" in p
-                  or p.startswith("结构配置错误") for p in problems)
-    return 0 if result["status"] == "PASS" else (2 if missing or result["status"] == "UNVERIFIED" else 1)
+        print("\n修法：国赛顶层章节顺序固定（不可禁用 ai_statement/appendix/materials_list），"
+              "第五节内部按 `work/paper/paper-plan.json` 声明的内容节点写作：\n"
+              "  1. 先核对/修改 paper-plan.json 的 title 与 sections（标题写具体模型名/算法名，不用通用工序格子名）；\n"
+              "  2. 重跑 `python -m lib.paper_structure assemble` 同步 structure.json（如需），再让 "
+              "`5_problemN.tex` 的 \\subsection 与 \\subsubsection 与 plan 完全一致；\n"
+              "  3. 不要新写旧式流程格子小节，也不要私加 plan 之外的小节。\n"
+              "  符号表照 `4_symbols.tex` 的三列（符号 / 含义 / 单位）排，单位单独成列。\n")
+
+    return 0 if result["status"] == "PASS" else (2 if any(item.get("required") and item.get("status") == "UNVERIFIED" for item in result.get("coverage", [])) or result["status"] == "UNVERIFIED" else 1)
 
 
 if __name__ == "__main__":

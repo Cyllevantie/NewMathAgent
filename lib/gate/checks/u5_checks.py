@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from core.ai_usage import ai_usage_declaration_advisories, is_ai_tool_bibitem
+from lib.utils.ai_usage import ai_usage_declaration_advisories, is_ai_tool_bibitem
 from lib.paper_checks import content_issues
 from lib.publication import layout_review
 from lib.utils.receipt_ledger import receipt_ledger_issues
@@ -391,7 +391,159 @@ def check_references(root: Path) -> int:
     return _emit("latex_references", "FAIL" if error else "PASS", [error] if error else [])
 
 
+def _is_mcm_workspace(root: Path) -> bool:
+    from lib.paper_structure.outline import is_mcm_root
+    return is_mcm_root(root)
+
+
+def check_outline_contract(root: Path) -> int:
+    """Write-phase: validate paper/outline.json schema, recipes, page budget and contract documents."""
+    if not _is_mcm_workspace(root):
+        return _emit("outline_check", "NOT_APPLICABLE", [])
+    from lib.paper_structure.outline import load_outline, validate_outline_data
+    from lib.publication.task_documents import read_task_documents
+    oo = load_outline(root)
+    if oo is None:
+        return _emit("outline_check", "FAIL", [
+            "[MCM-S-00] 缺少或无法读取 work/paper/outline.json —— MCM 写作前必须先冻结写作蓝图（outline 契约），再编写 .tex"
+        ])
+    try:
+        contract_docs = read_task_documents(root)
+    except ValueError as exc:
+        return _emit("outline_check", "FAIL", [f"[MCM-S-00] TASK_CONTRACT paper_document 解析失败：{exc}"])
+    issues = [f"[MCM-S-00] {m}" for m in validate_outline_data(oo, contract_docs=contract_docs)]
+    return _emit("outline_check", "FAIL" if issues else "PASS", issues)
+
+
+def _mcm_model_mentioned(plain_low: str, mname_low: str) -> bool:
+    if mname_low in plain_low:
+        return True
+    words = [w for w in re.findall(r"[a-z]{5,}", mname_low) if w not in ("model", "method", "framework", "using", "based")]
+    return bool(words) and all(w in plain_low for w in words[:3])
+
+
+def check_summary_contract(root: Path) -> int:
+    """Write-phase: Summary covers every task's model/task label and result claim keys."""
+    if not _is_mcm_workspace(root):
+        return _emit("summary_contract_check", "NOT_APPLICABLE", [])
+    from lib.paper_structure.outline import load_outline
+    sp = root / "paper" / "blocks" / "summary.tex"
+    if not sp.is_file():
+        return _emit("summary_contract_check", "NEEDS_INPUT", ["缺 paper/blocks/summary.tex"])
+    import re
+    raw = "\n".join(l.split("%", 1)[0] for l in sp.read_text(encoding="utf-8-sig", errors="replace").splitlines())
+    if re.search(r"<[^<>\n]{3,}>", raw):
+        return _emit("summary_contract_check", "PASS", [])
+    oo = load_outline(root) or {}
+    tasks = oo.get("tasks") or []
+    sp_plan = oo.get("summary_plan") or {}
+    issues: list[str] = []
+    advisories: list[str] = []
+    plain = re.sub(r"\\ResultValue\s*\{[^{}]*\}", " 1 ", raw)
+    plain = re.sub(r"\\[a-zA-Z]+\*?(?:\{[^{}]*\})?", " ", plain)
+    plain = plain.replace("{", " ").replace("}", " ")
+    plain_low = plain.lower()
+
+    if not re.search(r"Keywords?\s*[:：]", raw, re.I):
+        issues.append("[MCM-S-12] Summary 缺少 Keywords 行（3–6 个关键词，与 outline.summary_plan.keywords 一致）")
+
+    for idx, t in enumerate(tasks, 1):
+        mname = str(t.get("model_name") or "").strip()
+        tid = str(t.get("id") or f"T{idx}")
+        has_task_ref = bool(re.search(rf"(?:task|problem)\s*{idx}\b", plain_low)) or (
+            mname and _mcm_model_mentioned(plain_low, mname.lower())
+        )
+        if not has_task_ref:
+            issues.append(f"[MCM-S-12] Summary 未明确提及任务 {idx}（{tid}）或其模型名「{mname}」——每问必须在摘要可识别")
+
+        want_keys = list((sp_plan.get("task_claims") or {}).get(tid) or t.get("result_keys") or [])
+        for k in want_keys:
+            if re.search(r"\\ResultValue\s*\{\s*" + re.escape(k) + r"\s*\}", raw):
+                continue
+            advisories.append(
+                f"[MCM-S-13] Summary 未通过 \\ResultValue{{{k}}} 宏引用 outline 声明的关键指标「{k}」（若直接写数值请与冻结值一致）"
+            )
+    if not re.search(r"boundary|range|limit|holds for|applicab|valid when|validity|scope|within", plain_low):
+        advisories.append("[MCM-C-02] Summary 末段建议明确写出结论成立边界/适用范围（closing_boundary）与实践价值")
+    return _emit("summary_contract_check", "FAIL" if issues else ("ADVISORY" if advisories else "PASS"), issues, advisories)
+
+
+def check_deliverable_documents(root: Path) -> int:
+    """Write-phase: deliverable documents (.tex) presence, order, anchors, zero formulas."""
+    if not _is_mcm_workspace(root):
+        return _emit("deliverable_document_check", "NOT_APPLICABLE", [])
+    from lib.paper_structure.outline import load_outline
+    oo = load_outline(root) or {}
+    docs = oo.get("requested_documents") or []
+    st_path = root / "paper/structure.json"
+    import json
+    st = json.loads(st_path.read_text(encoding="utf-8-sig")) if st_path.is_file() else {}
+    ps_tex = root / "paper/paper-structure.tex"
+    if ps_tex.is_file():
+        _pt = ps_tex.read_text(encoding="utf-8-sig", errors="replace")
+        _pt = "\n".join(l.split("%", 1)[0] for l in _pt.splitlines())
+        inputs = re.findall('\\\\input\\{([^{}]*)\\}', _pt)
+    else:
+        inputs = list(st.get("inputs") or [])
+    issues: list[str] = []
+    advisories: list[str] = []
+    inps_clean = [str(x).replace(".tex", "") for x in inputs]
+    ev_idx = next((i for i, v in enumerate(inps_clean) if v.endswith("5_evaluation")), -1)
+    ref_idx = next((i for i, v in enumerate(inps_clean) if "references" in v), -1)
+
+    if not docs:
+        sec_dir = root / "paper/sections"
+        for p in sorted(sec_dir.glob("*.tex")) if sec_dir.is_dir() else []:
+            if (p.name.startswith("6_doc_") or p.name in ("6_letter.tex", "6_deliverable.tex")) and f"sections/{p.stem}" in inps_clean:
+                issues.append(f"[MCM-S-10] 题面未要求交付文书，但 {p.name} 仍在 paper-structure.tex 中被引用（Memo 残留）")
+        return _emit("deliverable_document_check", "FAIL" if issues else "PASS", issues, advisories)
+
+    for d in docs:
+        did = str(d.get("id") or "").strip()
+        dtype = str(d.get("type") or d.get("role") or "memo")
+        f_rel = f"sections/6_doc_{did}.tex"
+        f_p = root / "paper" / f_rel
+        if not f_p.is_file():
+            issues.append(f"[MCM-S-09] 缺交付文书文件 {f_rel}（type={dtype}）")
+            continue
+        txt = "\n".join(l.split("%", 1)[0] for l in f_p.read_text(encoding="utf-8-sig", errors="replace").splitlines())
+        rel_no_ext = f"sections/6_doc_{did}"
+        d_idx = next((i for i, v in enumerate(inps_clean) if v == rel_no_ext), -1)
+        if d_idx < 0:
+            issues.append(f"[MCM-S-10] 交付文书 {did} 未在 paper-structure.tex 中被 \\input")
+        elif (ev_idx >= 0 and d_idx < ev_idx) or (ref_idx >= 0 and d_idx > ref_idx):
+            issues.append(f"[MCM-S-10] 交付文书 {did} 顺序错误：必须在 Evaluation 之后、References 之前")
+        if f"DocumentStart{{{did}}}" not in txt or f"DocumentEnd{{{did}}}" not in txt:
+            issues.append(f"[MCM-S-09] 交付文书 {did} 首尾缺少 \\DocumentStart{{{did}}} / \\DocumentEnd{{{did}}} 锚点")
+        if re.search(r"\\begin\{(?:equation|align|gather|multline)\*?\}", txt) or "$$" in txt:
+            issues.append(f"[MCM-O-05] 交付文书 {did} 含展示公式环境——决策文档必须零公式")
+        if dtype in ("memo", "letter", "flyer", "guidance", "brief") and re.search(r"\$[^$]+\$", txt):
+            issues.append(f"[MCM-O-05] {dtype} 文书 {did} 含 $...$ 数学公式——请改用文字与单位数字")
+        if not re.search(r"<[^<>\n]{3,}>", txt):
+            if not re.search(r"\\section\*\{[^{}]+\}", txt):
+                issues.append(f"[MCM-S-09] 交付文书 {did} 缺少独立的无编号标题（\\section*{{...}}）")
+            aud = str(d.get("audience") or "").strip()
+            if aud and aud.split()[0].lower() not in txt.lower():
+                advisories.append(f"[MCM-S-09] 交付文书 {did} 中未明显提及指定读者 {aud!r}")
+    return _emit("deliverable_document_check", "FAIL" if issues else ("ADVISORY" if advisories else "PASS"), issues, advisories)
+
+
+def check_mcm_preflight(root: Path) -> int:
+    """Verify-phase: early PDF preflight (Summary 1 page, References<=1 project policy, anchors, anonymity)."""
+    if not _is_mcm_workspace(root):
+        return _emit("mcm_pdf_preflight", "NOT_APPLICABLE", [])
+    from lib.publication.preflight import run_preflight
+    rep = run_preflight(root)
+    if rep["status"] == "NEEDS_INPUT":
+        return _emit("mcm_pdf_preflight", "NEEDS_INPUT", rep["issues"])
+    return _emit("mcm_pdf_preflight", "FAIL" if rep["issues"] else "PASS", rep["issues"], rep.get("warnings") or [])
+
+
 _HANDLERS = {
+    "outline_check": check_outline_contract,
+    "summary_contract_check": check_summary_contract,
+    "deliverable_document_check": check_deliverable_documents,
+    "mcm_pdf_preflight": check_mcm_preflight,
     "latex_references": check_references,
     "en_coverage_ai_report": check_en_coverage_ai_report,
     "impl_contract_mathproof": check_impl_contract_mathproof,

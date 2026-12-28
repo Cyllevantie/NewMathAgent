@@ -61,7 +61,7 @@ def test_contest_page_policy_and_contents_roles_match_official_standards() -> No
     cumcm_policy = _policy(cumcm_profile, load("cumcm", "structure.default.json"))
     assert cumcm_policy["max_counted_pages"] == 30
     assert cumcm_policy["target_counted_pages"] == 30
-    assert cumcm_policy["min_counted_pages"] == 28
+    assert "min_counted_pages" not in cumcm_policy  # page count is a ceiling, never a minimum KPI
     assert cumcm_policy["counted_kinds"] == ["ai_statement", "body", "references"]
     assert "contents" not in load("cumcm", "roles.json")["roles"]
     assert "contents" not in load("cumcm", "structure.default.json")["structure"]["order"]
@@ -109,7 +109,7 @@ def test_page_classification_counts_only_standard_pages() -> None:
     over = classify(41, spans((1, 1, "abstract"), (2, 32, "body"), (33, 41, "appendix")), cumcm)
     assert over["counted_pages"] == 31 and over["over_limit"] == 1
     short = classify(26, spans((1, 1, "abstract"), (2, 22, "body"), (23, 26, "appendix")), cumcm)
-    assert short["counted_pages"] == 21 and short["over_limit"] == 0 and short["below_min"] == 7
+    assert short["counted_pages"] == 21 and short["over_limit"] == 0 and short["below_min"] == 0
 
     mcm = _policy(load("mcm", "profile.json"), load("mcm", "structure.default.json"))
     ok = classify(25, spans((1, 1, "summary"), (2, 2, "contents"), (3, 22, "body"),

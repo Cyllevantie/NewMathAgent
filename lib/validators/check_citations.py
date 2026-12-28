@@ -252,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"没有解析到 \\bibitem: {references}", file=sys.stderr)
         return 2
 
-    from core.ai_usage import is_ai_tool_bibitem
+    from lib.utils.ai_usage import is_ai_tool_bibitem
 
     rows = []
     for key, raw in items:

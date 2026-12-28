@@ -57,21 +57,27 @@ def _policy(profile: dict, structure: dict) -> dict:
         counted = set(KINDS)
         if profile["ai_statement_mode"] == "in_paper":
             counted.discard("ai_statement")
-    max_kind_pages = {"abstract": 1, "summary": 1, "references": 1}
-    if contest == "apmcm":
+    # max_kind_pages: official ceilings are abstract/summary <=1 and contents <=1 when project keeps TOC.
+    # References <=1 page is a PROJECT POLICY (configurable), applied to MCM by default and NOT forced onto APMCM.
+    max_kind_pages = {"abstract": 1, "summary": 1}
+    if contest == "mcm":
+        if profile.get("references_max_pages", 1) is not None:
+            max_kind_pages["references"] = int(profile.get("references_max_pages", 1))
+    elif contest == "apmcm":
         max_kind_pages["contents"] = 1
+        if profile.get("references_max_pages") is not None:
+            max_kind_pages["references"] = int(profile["references_max_pages"])
     policy = {
         "schema_version": 1, "profile": contest,
         "rule_basis": f"templates/{contest}/profile.json",
         "max_counted_pages": limit, "target_counted_pages": limit,
         "counted_kinds": sorted(counted), "paper_size_mm": [210, 297],
         "max_kind_pages": max_kind_pages,
+        "references_policy_source": "project policy" if "references" in max_kind_pages else "contest profile",
         "kind_start_markers": structure.get("page_markers", {}), "header_band_pt": 55,
     }
-    if contest == "cumcm":
-        # Writing policy (not an official hard minimum): warn below 28 pages so a
-        # 30-page contest does not silently ship a 20-page body.
-        policy["min_counted_pages"] = max(1, limit - 2)
+    # Page count is an official ceiling (<=30 for CUMCM), never a minimum KPI:
+    # no min_counted_pages floor (removes the 28-page fill requirement).
     return policy
 
 
@@ -85,7 +91,19 @@ def _block_heading(block: tuple) -> str:
 
 
 def _heading_matches(heading: str, titles: list[str]) -> bool:
-    return any(heading == t or (t.endswith("、") and heading.startswith(t)) for t in titles)
+    if any(heading == t or (t.endswith("、") and heading.startswith(t)) for t in titles):
+        return True
+    # Flexible English heading prefix match (e.g. 'Introduction' also matches 'Introduction: Background and Motivation')
+    for t in titles:
+        tn = str(t or '').strip()
+        if not tn:
+            continue
+        if heading.startswith(tn + ':') or heading.startswith(tn + ' —') or heading.startswith(tn + ' –'):
+            return True
+        # '1 Introduction' matches when outline or markers list Introduction
+        if tn.lower() in ('introduction', 'references', 'appendix', 'contents') and re.match(r'^\d+\s+' + re.escape(tn) + r'(\s|:|$)', heading, re.I):
+            return True
+    return False
 
 
 def _spans(document, structure: dict, policy: dict) -> list[dict]:

@@ -133,8 +133,11 @@ def check(
     out = Path(deliverables_dir).resolve()
     issues: list[str] = []
 
+    # CUMCM official compliance roles and in-paper AI statement gate (runs even before checking directory bytes)
+    issues.extend(_zh_compliance_delivery_issues(work))
+
     if not out.is_dir():
-        return [f"产物目录不存在：{out}"]
+        return [f"产物目录不存在：{out}"] + issues
 
     include_ai = ai_pdf_required(work, workspace_root=workspace_root, explicit_mode=ai_statement_mode)
     allowed = allowed_top_dirs(include_ai)
@@ -176,8 +179,8 @@ def check(
             item_path = str(item.get("path") or "")
             src = str(item.get("source") or resolve_source(work, item_path))
             if src == "paper/main.pdf" or item_path in {body_pdf_name(work), "正文.pdf"}:
-                if item_path not in body_names:
-                    body_names.append(item_path)
+                if body_pdf_name(work) not in body_names:
+                    body_names.append(body_pdf_name(work))
             if src.startswith("paper/ai_tools/") or item_path == ai_pdf_name(work):
                 if item_path not in ai_names:
                     ai_names.append(item_path)
@@ -233,6 +236,14 @@ def check(
     issues.extend(_secret_placeholder_issues(work))
     issues.extend(_unresolved_risk_issues(work))
     return issues
+
+
+def _zh_compliance_delivery_issues(work: Path) -> list[str]:
+    try:
+        from lib.paper_checks.zh_compliance import zh_compliance_issues
+        return zh_compliance_issues(work)
+    except Exception as exc:
+        return [f"读取中文赛合规配置异常：{exc}"]
 
 
 def _manifest_issues(work: Path, out: Path, items: list[dict], include_ai: bool) -> list[str]:

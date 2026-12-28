@@ -1,9 +1,8 @@
-\subsection{问题三的模型的建立和求解}
+\subsection{问题三：事件驱动的滚动重规划模型}
 
-\subsubsection{具体分析}
-订单取消、新增订单、地址变更与时间窗调整会在配送途中改变任务，而已行驶路径、已完成服务与已发生成本均不可回溯。若把问题一整体重解，已执行前缀被改写，事件前后成本失去可比性；若不作调整，取消与改址带来的机会损失无法回收。带时间窗动态路径研究强调实时满意度与可变更集\cite{barkaoui2015customer}，多目标动态重调度亦给出滚动思路\cite{kucharska2019dynamic}。本文按假设六采用事件驱动的滚动重规划：以触发时刻切分已完成与待执行部分，沿用问题一的目标与约束重排剩余任务，并显式平衡取消客户的在车货物。
+\subsubsection{在途状态切分与事件更新模型}
+突发事件发生在配送途中，已执行路径与已发生成本不可回溯，若整体重解将失去可比性。本文按假设六以事件触发时刻切分已完成与待执行部分，沿用式\eqref{eq:q1:objective} 的目标与约束重排剩余任务，动态重调度的滚动思路参见文献\cite{barkaoui2015customer,kucharska2019dynamic}。
 
-\subsubsection{模型准备}
 事件 $e$ 由触发时刻 $\theta_e$、类型、受影响客户集合与变更内容描述，场景给定而不在模型内随机生成。处理流程如图~\ref{fig:fig_q3_replan_flow}所示：先冻结已服务前缀，再按剩余距离重算在途弧，最后对待服务点重定序并校核容量与时间窗。
 
 \begin{figure}[htbp]
@@ -26,7 +25,6 @@ V_i(\theta_e)=V_i-\sum_{k:\,i\in S_k^{\rm done}(\theta_e)}g_i^k
 \par\vspace{18pt}
 其中，$S_k^{\rm done}(\theta_e)$ 为车辆 $k$ 已服务客户集合，剩余需求非负。
 
-\subsubsection{模型建立}
 四类事件对剩余问题的更新满足
 \begin{equation}\label{eq:q3:events}
 \begin{aligned}
@@ -49,10 +47,10 @@ V_i(\theta_e)=V_i-\sum_{k:\,i\in S_k^{\rm done}(\theta_e)}g_i^k
 \par\vspace{18pt}
 其中，$r_k^{w},r_k^{v}$ 经新增回库弧计入重规划成本，$\tilde q_i^k,\tilde g_i^k$ 为改送交付量，二者均受车型容量约束。由式\eqref{eq:q3:replan}的精确重算，在途剩余里程与剩余时间按分段速度重新积分，不对单一行程时间作线性扣减。
 
-\subsubsection{模型求解}
+\subsubsection{滚动重算与邻域修复机制}
 以事件前执行计划为热启动，仅对受影响车辆与客户邻域执行移除与回插，单次事件计算预算固定。在途弧按触发时刻的已行驶里程切分，剩余距离与剩余行程时间按分段速度重算；取消客户仍装在车上的货物由回库或改送显式平衡，不允许静默丢弃。四类事件均在 $\theta_e=10.5$ h 触发于代表路线，输出新的访问顺序、到位时刻、成本变化和完成率。
 
-\subsubsection{结果分析}
+\subsubsection{四类事件响应结果与问题三答案}
 四类事件的作业顺序均发生改变，响应收益与完成率如图~\ref{fig:fig_q3_events}所示。在途弧剩余距离为 5.87565183 km、剩余行程时间为 0.16597887 h，按分段速度重算而非线性扣减。相对不调整基准，取消订单节省 176.30 元，地址变更节省 40.76 元，时间窗调整节省 21.64 元，新增订单为 -3.38 元；合计节省 \textbf{\ResultValue{q3_total_saving_cny} 元}，平均服务完成率 \ResultValue{q3_completion_rate}。新增订单出现负节省，说明该情形下维持原计划更省，滚动重规划并不强行改变路径。取消事件完成率为 0.75，其余三类保持满完成率，四类事件的禁入违例与时域违例均为 0。
 
 \begin{figure}[htbp]
@@ -61,3 +59,5 @@ V_i(\theta_e)=V_i-\sum_{k:\,i\in S_k^{\rm done}(\theta_e)}g_i^k
   \caption{Q3 四类事件响应收益与完成率}
   \label{fig:fig_q3_events}
 \end{figure}
+
+综上，问题三的答案是：对取消、新增、改址与改窗四类事件采用冻结前缀加在途重算的滚动重规划策略，相对不调整基准可分别节省 176.30、-3.38、40.76、21.64 元，四类合计节省 \textbf{\ResultValue{q3_total_saving_cny} 元}，，平均服务完成率达到 \textbf{\ResultValue{q3_completion_rate}}，完整事件响应方案如表与图\ref{fig:fig_q3_events} 所示。

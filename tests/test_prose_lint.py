@@ -64,21 +64,21 @@ $d$ & 需求量 & 件 \\
 \bottomrule
 \end{longtable}
 """)
-    _write(root, "paper/sections/5_problem1.tex", r"""\subsection{问题一的模型的建立和求解}
-\subsubsection{模型建立}
+    _write(root, "paper/sections/5_problem1.tex", r"""\subsection{问题一：基于线性规划的单资源调度模型}
+\subsubsection{目标函数与决策变量约束}
 将单位费用与目标函数定义为：
 \begin{equation}
 \min f = c x
 \label{eq:q1:objective}
 \end{equation}
 其中，$c$ 为单位调度费用（元），$x$ 为调度量（件）。
-\subsubsection{模型求解}
+\subsubsection{最优解复算与答案}
 由假设一与假设二，最优调度量等于需求量，基准费用为 \textbf{120 元}。
 """)
-    _write(root, "paper/sections/5_problem2.tex", r"""\subsection{问题二的模型的建立和求解}
-\subsubsection{模型建立}
+    _write(root, "paper/sections/5_problem2.tex", r"""\subsection{问题二：需求边界扰动的边际成本模型}
+\subsubsection{目标函数与决策变量约束}
 需求约束改为 $x \ge d+1$，目标函数与式\eqref{eq:q1:objective}相同，费用增量为 \textbf{10 元}。
-\subsubsection{模型求解}
+\subsubsection{最优解复算与答案}
 由式\eqref{eq:q1:objective}与约束，新需求下的最优费用为 130 元，较基准增加 10 元。
 """)
     _write(root, "paper/sections/6_check.tex", r"""\section{模型检验与分析}
@@ -115,7 +115,7 @@ def test_clean_paper_passes_all_hard_rules(tmp_path: Path) -> None:
 
 def test_formula_trailing_punctuation_without_explanation_fails(tmp_path: Path) -> None:
     root = _clean_workspace(tmp_path)
-    _write(root, "paper/sections/5_problem1.tex", r"""\subsection{问题一的模型的建立和求解}
+    _write(root, "paper/sections/5_problem1.tex", r"""\subsection{问题一：基于线性规划的单资源调度模型}
 \begin{equation}
 \min f = c x.
 \label{eq:q1:objective}
@@ -141,10 +141,12 @@ def test_abstract_structure_formula_and_bold_rules(tmp_path: Path) -> None:
 """)
     report = prose_lint.lint(root)
     codes = [item.split("]")[0][1:] for item in report["issues"]]
-    assert "WRITE-04" in codes
     assert "WRITE-05" in codes
     assert "WRITE-06" in codes
-    assert "WRITE-07" in codes
+    # 4 paragraphs for n=2 is still within recommended n+2.. relaxed set (n+1..n+2? 4 for n=2 is outside -> advisory)
+    # And non-label bold 4 > 3 is advisory now, not FAIL
+    adv_codes = [item.split("]")[0][1:] for item in report["advisories"]]
+    assert "WRITE-07" in adv_codes
 
 
 def test_language_and_internal_terms_are_rejected(tmp_path: Path) -> None:
@@ -225,7 +227,7 @@ def test_bare_pointer_sentence_fails(tmp_path: Path) -> None:
 def test_formula_explanation_and_lead_in_advisories(tmp_path: Path) -> None:
     root = _clean_workspace(tmp_path)
     lines = [
-        r"\subsection{问题一的模型的建立和求解}",
+        r"\subsection{问题一：基于线性规划的单资源调度模型}",
         "根据上面的讨论得到",
         r"\begin{equation}",
         r"f = c x",
@@ -329,14 +331,22 @@ def test_abstract_problem_paragraph_requires_number_bold_and_keywords(tmp_path: 
     report = prose_lint.lint(root)
     issue_codes = {item.split("]")[0][1:] for item in report["issues"]}
     advisory_codes = {item.split("]")[0][1:] for item in report["advisories"]}
-    assert "WRITE-06" in issue_codes and "WRITE-07" in issue_codes
+    assert "WRITE-06" in issue_codes
+    assert "WRITE-07" not in issue_codes  # missing bold number is no longer a hard FAIL
     assert "WRITE-18" in advisory_codes
 
 
 def test_assumption_count_and_reason_are_advisory(tmp_path: Path) -> None:
     root = _clean_workspace(tmp_path)
+    # 3 assumptions is now within recommended 3-8 (no advisory for count)
     report = prose_lint.lint(root)
-    advisory_codes = {item.split("]")[0][1:] for item in report["advisories"]}
+    codes = [item for item in report["advisories"] if "模型假设" in item]
+    assert codes == []
+    # Adding an assumption without reason triggers WRITE-15 advisory
+    ap = root / "paper" / "sections" / "3_assumptions.tex"
+    ap.write_text(ap.read_text(encoding="utf-8").replace(r"\end{enumerate}", r"\item 额外一条。 \end{enumerate}"), encoding="utf-8")
+    report2 = prose_lint.lint(root)
+    advisory_codes = {item.split("]")[0][1:] for item in report2["advisories"]}
     assert "WRITE-15" in advisory_codes
 
 

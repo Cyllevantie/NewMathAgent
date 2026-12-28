@@ -1,14 +1,27 @@
+% Deliverable document template (used when a document is requested and created without custom outline id file).
+% Placed AFTER Model Evaluation and Further Discussion and BEFORE References, starting on its own page.
+% Anchors \DocumentStart{id} and \DocumentEnd{id} create PDF named destinations fma-doc-<id>-start / -end
+% consumed by publication checks (task_documents / outline requested_documents).
+% Types: memo | letter | article | brief | flyer | guidance. Zero formulas, anonymous Team # signature only.
+% Numbers in this document must match Summary and body (pull via \ResultValue{}).
 \clearpage
-% Use only when the problem asks for a memo or letter. Zero formulas; decision-ready:
-% named audience, recommendation with actor/threshold/timeline/costs/KPIs, and numbers
-% identical to the Summary and body. Anonymous signature only.
-\section*{Memo / Letter to the Decision Maker}
+\DocumentStart{memo1}
+% Heading examples by document type (pick the matching one and delete the rest):
+%   memo:    \section*{Memorandum: <Action-oriented subject>}
+%   letter:  \section*{Letter to the <Audience>}
+%   article: \section*{<Public-facing headline>}
+%   brief:   \section*{Policy Brief: <Topic>}
+%   flyer:   \section*{<Flyer title>}
+%   guidance:\section*{Guidance for <Audience>}
+\section*{<Document heading for the specified audience>}
 \begin{flushleft}
-To: <recipient role>\\
+To: <Named audience office / role>\\
 From: Team \#\TeamNumber\\
 Date: <competition date>\\
-Subject: <specific recommendation topic>
+Subject: <Action-oriented recommendation>
 \end{flushleft}
 
-<4-6 paragraphs: recommendation, evidence, costs/trade-offs, phased implementation, stop/rollback condition. End with
-``Sincerely, Team \#\TeamNumber'' and do not include personal names or school.>
+<4-6 paragraphs (or type-appropriate structure): specific recommendation with actor, trigger threshold, timeline,
+expected cost/benefit, KPI, and rollback/failure boundary; evidence numbers consistent with Summary and body.
+End with an anonymous signature such as Sincerely, Team #\TeamNumber.>
+\DocumentEnd{memo1}

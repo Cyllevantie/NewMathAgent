@@ -295,7 +295,7 @@
       "id": "c_cumcm",
       "category": "contests",
       "title": "CUMCM全国大学生数学建模竞赛评分偏好与写作要点",
-      "summary": "国赛 11 块骨架、摘要 600–900 字 n+2 段、假设 4–8 条、符号三列、四小节建模、≥2 种检验、AI工具使用声明与 2026 硬规则。",
+      "summary": "国赛 2026 官方硬规则、≤30 页上限（非 KPI）、固定顶层骨架 + paper-plan.json 内容节点、验证矩阵、官方 AI 声明与附录不可禁用。",
       "file": "contests/cumcm.md",
       "tags": [
         "国赛",
@@ -310,13 +310,13 @@
         "cumcm"
       ],
       "problem_type": [],
-      "size_bytes": 5461
+      "size_bytes": 6102
     },
     {
       "id": "c_mcm_icm",
       "category": "contests",
       "title": "MCM/ICM美国大学生数学建模竞赛评分偏好与写作规范",
-      "summary": "Summary Sheet写法与O/M实证、直接英文写作、25页全提交限制、159.3mm版心、全英文代码注释与文内AI报告。",
+      "summary": "Summary写法与O/M实证、outline.json任务recipe契约、Canonical章节顺序（Memo在Evaluation后）、去固定格子标题、英文引用格式与References项目策略。",
       "file": "contests/mcm_icm.md",
       "tags": [
         "mcm",
@@ -331,7 +331,7 @@
         "icm"
       ],
       "problem_type": [],
-      "size_bytes": 6117
+      "size_bytes": 6044
     },
     {
       "id": "c_apmcm",
@@ -399,7 +399,7 @@
       "id": "p_deductions",
       "category": "pitfalls",
       "title": "审稿高频扣分点排查清单",
-      "summary": "评审节奏与提分顺序、一票否决、空话假设、数据打架、摘要 30 秒失败、孤立图表与检验薄弱。",
+      "summary": "评审节奏与一票否决、通用格子标题与缺 results 闭环、分析重复、检验生搬硬套、摘要自贬与跨页数字打架等扣分点。",
       "file": "pitfalls/review_deductions.md",
       "tags": [
         "审稿",
@@ -411,7 +411,7 @@
       ],
       "contest": [],
       "problem_type": [],
-      "size_bytes": 5467
+      "size_bytes": 3559
     },
     {
       "id": "p_latex",
@@ -483,7 +483,7 @@
       "id": "w_abstract",
       "category": "writing",
       "title": "竞赛论文摘要 n+2 段写作规范",
-      "summary": "中文赛摘要 n+2 段、600–900 字且一页内、逐问方法+带单位数字、关键词 4–6、三遍检查与加粗规则。",
+      "summary": "CUMCM 摘要推荐 n+2（允许紧凑 n+1）、自然问题标签、方法+带单位数字+结论、末段成立条件、建议 650–950 字且一页硬上限。",
       "file": "writing/abstract.md",
       "tags": [
         "摘要",
@@ -495,13 +495,13 @@
       ],
       "contest": [],
       "problem_type": [],
-      "size_bytes": 4309
+      "size_bytes": 3114
     },
     {
       "id": "w_structure",
       "category": "writing",
       "title": "竞赛论文逐章结构与语言规范",
-      "summary": "问题重述三步法、分析四段式、假设 4–8 条、符号三列、每问四小节、检验三件套与评价三段式。",
+      "summary": "重述三步法、分析四要素（无 190 字硬上限）、假设 3–8 条、符号三列不设行数上限、paper-plan.json 内容节点与验证矩阵。",
       "file": "writing/structure.md",
       "tags": [
         "结构",
@@ -515,7 +515,7 @@
       ],
       "contest": [],
       "problem_type": [],
-      "size_bytes": 5773
+      "size_bytes": 5946
     },
     {
       "id": "w_formula_figure",
@@ -533,13 +533,13 @@
       ],
       "contest": [],
       "problem_type": [],
-      "size_bytes": 6032
+      "size_bytes": 6081
     },
     {
       "id": "w_references",
       "category": "writing",
       "title": "参考文献、AI 工具说明与验收清单",
-      "summary": "文献 5–15 篇期刊 ≥60%、GB/T 7714、AI工具使用声明 100–180 字、附录源程序与交付验收清单。",
+      "summary": "文献 GB/T 7714 与双向闭环、2026 官方 AI 声明句式（参考文献前、不可禁用）、详情 PDF 四项内容与附录源程序清单契约。",
       "file": "writing/references.md",
       "tags": [
         "参考文献",
@@ -549,7 +549,7 @@
       ],
       "contest": [],
       "problem_type": [],
-      "size_bytes": 5738
+      "size_bytes": 3843
     }
   ]
 }

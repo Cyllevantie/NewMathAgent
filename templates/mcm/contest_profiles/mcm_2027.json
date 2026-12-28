@@ -1,0 +1,37 @@
+{
+  "contest_id": "mcm",
+  "contest_year": 2027,
+  "source": "COMAP 2027 template snapshot + project policy separation",
+  "official_rules": {
+    "max_counted_pages": 25,
+    "counted_kinds": [
+      "summary",
+      "contents_if_present",
+      "body",
+      "references",
+      "appendix"
+    ],
+    "ai_report_counted": false,
+    "summary_max_pages": 1,
+    "body_min_font_pt": 12,
+    "toc_optional_official": true,
+    "summary_header_empty_official": true,
+    "ai_policy_mode": "in_paper"
+  },
+  "project_policies": {
+    "keep_contents": true,
+    "toc_mode": "project_policy",
+    "summary_header_mode": "empty",
+    "page_numbering_mode": "continuous_physical",
+    "references_max_pages": 1,
+    "references_policy": "project_policy",
+    "summary_word_target": [
+      380,
+      480
+    ],
+    "summary_word_band_advisory": [
+      280,
+      560
+    ]
+  }
+}

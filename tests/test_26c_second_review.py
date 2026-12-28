@@ -22,6 +22,7 @@ from lib.gate.checks.u1_u2_checks import check_derivation_ledger_schema
 from lib.gate.checks.u5_checks import check_references
 from lib.publication.checks import formula_hints, formula_review_issues
 from lib.visualization.evidence import sha
+from lib.delivery.core import body_pdf_name
 
 
 @pytest.mark.parametrize("bad", [
@@ -109,12 +110,12 @@ def test_stale_pdf_after_latex_failure(ws, msg):
 
 def test_mirror_protects_untracked_and_modified_files_before_any_copy(ws):
     base = ws.root/"outside"
-    local = ws.deliverable_paper_dir/"paper.pdf"
+    local = ws.deliverable_paper_dir / body_pdf_name(ws.work_dir)
     local.write_bytes(b"first")
     dst = mirror_deliverables_to_output_dir(ws,str(base))
     local.write_bytes(b"second")
     mirror_deliverables_to_output_dir(ws,str(base))
-    target = dst/"论文/paper.pdf"
+    target = dst/f"论文/{body_pdf_name(ws.work_dir)}"
     assert target.read_bytes() == b"second"
     target.write_bytes(b"my edits")
     (ws.deliverable_paper_dir/"new.pdf").write_bytes(b"new")
@@ -158,7 +159,7 @@ def test_committed_status_survives_late_cancel(ws, workflow):
     result = engine.run_unit("U5")
     assert engine.cancel_event.is_set()
     assert result.status == engine.ledger.get("U5").status == "passed"
-    assert (ws.deliverable_paper_dir/"paper.pdf").is_file()
+    assert (ws.deliverable_paper_dir / body_pdf_name(ws.work_dir)).is_file()
 
 
 @pytest.fixture
@@ -192,7 +193,7 @@ def test_publish_rolls_back_on_failure(ws,workflow,failure):
     old.write_bytes(b"keep")
     finalize=engine._finalize_unit
     def inject(*args,**kwargs):
-        assert (ws.deliverable_paper_dir/"paper.pdf").exists()
+        assert (ws.deliverable_paper_dir / body_pdf_name(ws.work_dir)).exists()
         if failure=="cancel":
             engine.cancel_event.set()
         if failure=="digest":
@@ -206,7 +207,7 @@ def test_publish_rolls_back_on_failure(ws,workflow,failure):
     with patch.object(engine,"_finalize_unit",inject),patch.object(engine.ledger,"update",ledger):
         result=engine.run_unit("U5")
     assert result.status==("cancelled" if failure=="cancel" else "failed"),result.message
-    assert old.read_bytes()==b"keep" and not (ws.deliverable_paper_dir/"paper.pdf").exists()
+    assert old.read_bytes()==b"keep" and not (ws.deliverable_paper_dir / body_pdf_name(ws.work_dir)).exists()
     assert not engine.ledger.get("U5").output_hash
     engine.cancel_event.clear()
     assert engine.run_unit("U5").status=="passed"

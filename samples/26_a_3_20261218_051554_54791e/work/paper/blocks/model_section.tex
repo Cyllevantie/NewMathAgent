@@ -1,2 +1,59 @@
-% 第五节的包裹标题；sections/5_problem{N}.tex 在其下展开。
+% 第五节的包裹标题；若启用共用建模基础，在这里写 5.1 共用建模基础，后续问题文件自动从 5.2 起编号。
 \section{模型的建立与求解}
+\subsection{共用建模基础}\label{sec:shared_base}
+三问共用订单聚合、时变车速积分与能耗折算口径。为避免在各问中重复推导，本节统一给出基础定义，后续各问通过 \ref{} 引用并只写新增约束与机制。
+
+\subsubsection{订单缺失填补与客户级需求聚合}
+按假设一，先把订单按目标客户分组，缺失项用同客户中位数填补，得到客户级需求。将填补规则定义为：
+\begin{equation}\label{eq:shared:demand}
+\hat w_o=\begin{cases}
+w_o, & \mathrm{obs}\\
+\operatorname{med}\{w_{o'}:o'\in\mathcal O_i,\ w_{o'}\ \text{已观测}\}, & \mathrm{peer}\\
+w^{\rm glob}, & \mathrm{else}
+\end{cases}
+\end{equation}
+其中，$w_o$ 为订单原始重量，$w^{\rm glob}$ 为全表重量中位数；体积填补与重量同构，仅单位不同。客户级需求满足
+\begin{equation}\label{eq:demand-agg}
+W_i=\sum_{o\in\mathcal O_i}\hat w_o,\qquad V_i=\sum_{o\in\mathcal O_i}\hat v_o
+\end{equation}
+其中，无订单客户的空和取零，故其不进入有需求集合 $\mathcal C^{+}$。
+
+\subsubsection{分时段车速与行程时间积分}
+各时段车速满足
+\begin{equation}\label{eq:shared:speed}
+\bar v(t)=\mu_{\phi(t)},\quad \mu_{\text{顺畅}}=55.3,\quad \mu_{\text{一般}}=35.4,\quad \mu_{\text{拥堵}}=9.8
+\end{equation}
+其中，$t$ 为绝对钟点，$\phi(t)$ 将其映射到三个时段；补充说明只覆盖 08:00--17:00，按假设三将 17:00 以后归入一般段、08:00 以前归入拥堵段。弧 $(i,j)$ 自出发时刻 $t_0$ 的行程时间满足
+\begin{equation}\label{eq:shared:traveltime}
+\tau_{ij}(t_0)=\min\Big\{\Delta\ge 0:\int_{t_0}^{t_0+\Delta}\bar v(s)\,ds=d_{ij}\Big\}
+\end{equation}
+其中，$d_{ij}$ 为给定道路距离；因 $\bar v>0$，该方程的解存在且唯一。弧在时段 $p$ 内行驶的里程记为 $\ell_{ij,p}$，满足 $\sum_{p\in\mathcal P}\ell_{ij,p}=d_{ij}$；整段弧落在单一时段时有闭式 $\tau_{ij}=d_{ij}/\mu_p$。
+
+单位里程油耗与电耗满足
+\begin{equation}\label{eq:shared:fpk}
+\mathrm{FPK}(v)=0.0025v^2-0.2554v+31.75
+\end{equation}
+\begin{equation}\label{eq:shared:epk}
+\mathrm{EPK}(v)=0.0014v^2-0.12v+36.19
+\end{equation}
+其中，$\mathrm{FPK}$ 与 $\mathrm{EPK}$ 的单位分别为 L/100km 与 kWh/100km，$v$ 为 km/h；两个二次式二阶导均为正，三档车速均落在其正值与凸性区间内。
+
+\subsubsection{装载修正能耗与碳成本折算}
+装载压缩为单一等效装载率，其定义为
+\begin{equation}\label{eq:shared:loadratio}
+\rho_k=\max\Big(\frac{\sum_i q_i^k}{Q_{t(k)}},\ \frac{\sum_i g_i^k}{\Pi_{t(k)}}\Big)
+\end{equation}
+其中，取更紧的一维作为等效占用，避免重载轻抛货被低估能耗。能耗修正因子满足
+\begin{equation}\label{eq:shared:loadfactor}
+\kappa_k=1+\alpha_k\rho_k,\quad \alpha_F=0.40,\ \alpha_E=0.35
+\end{equation}
+其中，$\alpha_k$ 依车型取值，空车 $\kappa_k=1$，满载分别为 1.40 与 1.35。按假设五，弧能耗按各时段实速逐段累加：
+\begin{equation}\label{eq:shared:energy}
+F_{ij}^k=\frac{\kappa_k}{100}\sum_{p\in\mathcal P}\mathrm{FPK}(\mu_p)\ell_{ij,p},\qquad
+E_{ij}^k=\frac{\kappa_k}{100}\sum_{p\in\mathcal P}\mathrm{EPK}(\mu_p)\ell_{ij,p}
+\end{equation}
+其中，$F_{ij}^k$ 为 L，$E_{ij}^k$ 为 kWh；不以弧平均速度代入二次式，以免把变速弧压缩为单一速度。碳排放折算满足
+\begin{equation}\label{eq:shared:carbon}
+E^{\rm CO_2}_k=\eta F_k+\gamma E_k,\quad \eta=2.547,\ \gamma=0.501
+\end{equation}
+其中，$F_k,E_k$ 为车辆全程油耗与电耗，$\eta$ 与 $\gamma$ 的单位分别为 kg/L 与 kg/kWh。

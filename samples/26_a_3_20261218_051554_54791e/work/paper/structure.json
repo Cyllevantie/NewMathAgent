@@ -1,8 +1,59 @@
 {
+  "check_chapter_plan": {
+    "chapter_title": "模型检验与稳健性分析",
+    "checks": [
+      {
+        "covers": [
+          1,
+          2,
+          3
+        ],
+        "method": "逐客户交付量残差、重复停靠、禁入与时域违例逐项核对",
+        "type": "feasibility"
+      },
+      {
+        "covers": [
+          1,
+          2
+        ],
+        "method": "启动、燃油、电力与时间窗四项分项复算核对登记目标值",
+        "type": "cost_reconciliation"
+      },
+      {
+        "covers": [
+          1
+        ],
+        "method": "与节约里程法构造初解 120665.04 元对比局部搜索降幅",
+        "type": "baseline_comparison"
+      },
+      {
+        "covers": [
+          1,
+          2,
+          3
+        ],
+        "method": "扰动重解与目标变化率统计",
+        "range": "八组参数 ±5%（依据：参数波动记录与稳健区间），晚间车速盲区 ±20%（依据：时段均值延拓不确定范围），改址绕行系数 ±10%",
+        "range_basis": "参数历史波动与晚间车速时段均值延拓的不确定范围",
+        "type": "sensitivity"
+      },
+      {
+        "covers": [
+          1
+        ],
+        "method": "固定种子抽样 8 轮局部搜索的成本区间对照",
+        "type": "stability"
+      }
+    ],
+    "sections": [
+      "检验设计与方法选择",
+      "分问题检验结果",
+      "综合稳健性结论与适用边界"
+    ]
+  },
   "content_checks": null,
   "deliverables": [
-    "AI工具使用详情.pdf",
-    "附录A.pdf"
+    "AI工具使用详情.pdf"
   ],
   "disabled": [],
   "enabled": [
@@ -17,6 +68,7 @@
     "evaluation",
     "ai_statement",
     "references",
+    "appendix",
     "materials_list"
   ],
   "figure_half_width_mm": null,
@@ -37,6 +89,8 @@
     "blocks/ai_statement.tex",
     "blocks/references.tex",
     "references.tex",
+    "blocks/appendix.tex",
+    "sections/A1_appendix.tex",
     "blocks/materials_list.tex",
     "sections/A1_materials.tex"
   ],
@@ -55,6 +109,7 @@
     "sections/7_evaluation",
     "blocks/ai_statement",
     "blocks/references",
+    "blocks/appendix",
     "blocks/materials_list"
   ],
   "intake_subquestion_count": 3,
@@ -64,6 +119,7 @@
     "abstract": "section",
     "ai_statement": "section",
     "analysis": "section",
+    "appendix": "section",
     "assumptions": "section",
     "check": "section",
     "evaluation": "section",
@@ -87,6 +143,7 @@
     "evaluation",
     "ai_statement",
     "references",
+    "appendix",
     "materials_list"
   ],
   "page_kind_aliases": {
@@ -102,6 +159,7 @@
       "references"
     ],
     "appendix": [
+      "appendix",
       "materials_list"
     ],
     "body": [
@@ -128,13 +186,62 @@
       "一、"
     ]
   },
-  "paper_structure_sha256": "8fcdf5750b940aef3ad79820acf340baf04491903a83f0c457eed54361855a09",
+  "paper_structure_sha256": "4856e5224a09cdb9471977162aa01f6ef853cc1432776902c7b3cedbf9065d49",
   "problem_chosen": null,
   "problem_chosen_source": "not_applicable",
   "problem_count": 3,
   "problem_count_source": "task_contract",
+  "problem_sections": {
+    "1": [
+      {
+        "node": "formulation",
+        "title": "拆单弧流混合整数模型"
+      },
+      {
+        "node": "solution",
+        "title": "构造—局部搜索算法"
+      },
+      {
+        "node": "results",
+        "title": "配送方案、成本构成与问题一答案"
+      }
+    ],
+    "2": [
+      {
+        "node": "formulation",
+        "title": "绿色配送区判定与禁入析取约束"
+      },
+      {
+        "node": "solution",
+        "title": "热启动限行修复算法"
+      },
+      {
+        "node": "results",
+        "title": "成本、碳排与车型结构变化答案"
+      }
+    ],
+    "3": [
+      {
+        "node": "formulation",
+        "title": "在途状态切分与事件更新模型"
+      },
+      {
+        "node": "solution",
+        "title": "滚动重算与邻域修复机制"
+      },
+      {
+        "node": "results",
+        "title": "四类事件响应结果与问题三答案"
+      }
+    ]
+  },
+  "problem_titles": {
+    "1": "问题一：基于时变弧流与拆单策略的异构车队路径模型",
+    "2": "问题二：限行约束下的路径重排与政策影响模型",
+    "3": "问题三：事件驱动的滚动重规划模型"
+  },
   "profile": "template_default_cumcm",
-  "profile_source": "template-default",
+  "profile_source": "effective_profile",
   "publication": null,
   "report_language": "zh",
   "roles": {
@@ -160,13 +267,14 @@
       "deliverables": [
         "AI工具使用详情.pdf"
       ],
-      "disablable": true,
+      "disablable": false,
       "emitted_headings": [
-        "AI 工具使用说明"
+        "AI工具使用声明"
       ],
-      "label": "AI 工具使用说明",
-      "marker": "\\section{AI 工具使用说明}",
+      "label": "AI工具使用声明",
+      "marker": "\\section{AI工具使用声明}",
       "numbering": "section",
+      "official_compliance": true,
       "page_kind": "ai_statement",
       "placement": "block",
       "required": true,
@@ -195,13 +303,30 @@
         "问题分析"
       ],
       "source_headings_after": [
-        "本文主要创新点"
+        "模型特点与关键处理"
       ],
       "source_headings_after_choices": [
         "本文主要创新点",
         "模型特点与关键处理",
         "本文主要创新点与模型特点"
-      ]
+      ],
+      "source_headings_choices": []
+    },
+    "appendix": {
+      "block": "blocks/appendix.tex",
+      "disablable": false,
+      "emitted_headings": [
+        "附录"
+      ],
+      "file": "sections/A1_appendix.tex",
+      "label": "附录",
+      "marker": "\\appendixAcn[附录]{A1_appendix}",
+      "numbering": "appendix",
+      "official_compliance": true,
+      "page_kind": "appendix",
+      "placement": "block",
+      "required": true,
+      "source_headings": []
     },
     "assumptions": {
       "disablable": false,
@@ -221,17 +346,25 @@
       "disablable": false,
       "emitted_headings": [],
       "file": "sections/6_check.tex",
-      "label": "模型检验与分析",
+      "label": "模型检验与稳健性分析",
       "mode": "section",
       "numbering": "section",
       "page_kind": "body",
       "placement": "file",
+      "plan_default_subheadings": [
+        "检验设计与方法选择",
+        "分问题检验结果",
+        "综合稳健性结论与适用边界"
+      ],
       "required": true,
       "source_headings": [
-        "模型检验与分析",
-        "误差分析",
-        "灵敏度分析"
-      ]
+        "模型检验与稳健性分析"
+      ],
+      "source_headings_choices": [
+        "模型检验与稳健性分析",
+        "模型检验与分析"
+      ],
+      "subsections_from_plan": true
     },
     "evaluation": {
       "disablable": false,
@@ -248,18 +381,24 @@
         "模型的优点",
         "模型的缺点",
         "模型的改进与推广"
-      ]
+      ],
+      "source_headings_choices_map": {
+        "模型的缺点": [
+          "模型的缺点",
+          "模型的不足",
+          "模型的局限与改进"
+        ]
+      }
     },
     "materials_list": {
       "block": "blocks/materials_list.tex",
-      "disablable": true,
-      "emitted_headings": [
-        "附录"
-      ],
+      "disablable": false,
+      "emitted_headings": [],
       "file": "sections/A1_materials.tex",
       "label": "支撑材料清单",
-      "marker": "\\appendixAcn[支撑材料清单]{A1_materials}",
-      "numbering": "unnumbered-appendix",
+      "marker": "\\input{sections/A1_materials}",
+      "numbering": "unnumbered",
+      "official_compliance": true,
       "page_kind": "appendix",
       "pinned": "last",
       "placement": "block",
@@ -275,20 +414,25 @@
       "numbering": "section",
       "page_kind": "body",
       "placement": "file",
+      "plan_file": "paper/paper-plan.json",
       "repeat": {
-        "count_from": "problem_count",
-        "heading_pattern": "问题{N}的模型的建立和求解",
-        "kind": "problem",
-        "level": "subsection",
-        "optional_subheadings": [
-          "结果分析"
+        "content_nodes": [
+          "formulation",
+          "results"
         ],
-        "source_subheadings": [
-          "具体分析",
-          "模型准备",
-          "模型建立",
-          "模型求解"
-        ]
+        "count_from": "problem_count",
+        "heading_prefix": "问题{N}：",
+        "kind": "problem",
+        "optional_nodes": [
+          "preprocessing",
+          "solution",
+          "validation"
+        ],
+        "plan_file": "paper/paper-plan.json",
+        "plan_file_rel": "paper/paper-plan.json",
+        "subsections_max": 5,
+        "subsections_min": 2,
+        "title_suffix_required": true
       },
       "required": true,
       "wrapper_block": "blocks/model_section.tex",
@@ -371,15 +515,22 @@
     "restatement": "一",
     "symbols": "四"
   },
-  "structure_sha256": "2158d15295ab6d1c4fff05156dc89f295d91afa60d1a0d1c8828e0ce6f4046d5",
+  "shared_base": {
+    "contents": [
+      "订单缺失填补与客户级需求聚合",
+      "分时段车速积分与弧行程时间",
+      "装载修正能耗与碳成本折算"
+    ],
+    "enabled": true,
+    "title": "共用建模基础"
+  },
+  "structure_sha256": "9fe7d203294646e5bfb79d196f781f233b6bd82aae2bbab9ebdfbf3ce88e7440",
   "submission": null,
-  "supplement": [
-    "appendix_pdf"
-  ],
+  "supplement": [],
   "team_number": null,
   "template": "cumcm",
-  "template_roles_sha256": "893893f868c3598573ddd60afc9e96595f0a6b5b10268aabeaeb68674b16661a",
-  "title": "城市绿色物流配送的时变车辆调度与动态重规划研究",
-  "title_source": "blocks/title.tex",
+  "template_roles_sha256": "7cb6dc8532a9ca57247372965d1b2044fb99beecb80f7f071d3c06168832a57f",
+  "title": null,
+  "title_source": "unset",
   "warnings": []
 }

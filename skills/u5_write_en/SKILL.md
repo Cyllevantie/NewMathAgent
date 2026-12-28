@@ -1,55 +1,52 @@
 # U5 English Paper Writing, Review, and Delivery
 
-Write the paper directly in English from verified equations, frozen numbers, figures, and structured evidence for MCM/ICM or APMCM, then pass the two-wave review and typeset/deliver through the active template.
+Write directly in English from verified equations, frozen numbers and figures for MCM/ICM or APMCM, then pass two-wave review and deliver through the active template.
 
-> FOCUS_PATCH_SCOPE: when injected, edit only allowlisted `.tex` paths and recompile the affected document.
-> Never modify locked upstream artifacts or invent/alter frozen equations, data, or numbers; upstream changes require the orchestrator's focus patch.
-> After a local rewrite, recheck every summary/conclusion number and cross-reference against the frozen sources.
+> FOCUS_PATCH_SCOPE: when injected, edit only allowlisted `.tex` paths and recompile affected documents.
+> Never modify locked upstream artifacts or alter frozen equations/data/numbers; upstream changes need a focus patch.
+> After local rewrites, recheck summary/conclusion numbers and cross-references against frozen sources.
 
-## Scope
+## 阶段边界
 
-- Own: English drafting of `work/paper/**`, citation binding, read-only Wave 1/Wave 2 repair, precompile/XeLaTeX layout, page-map delivery packaging.
-- Do not: invent theorems or citations, change frozen results, or rewrite `work/figures/**` (U4-owned and guarded); use `work/paper/figures/` copies or caption/text corrections only.
-- Governing rules: `templates/<contest>/writing_guide.md`, `templates/<contest>/roles.json`, and the English craft reference below. Official contest rules win on conflict.
+- Own: English drafting of `work/paper/**`, the blueprint `work/paper/outline.json` (MCM required), citation binding, Wave 1/2 repair, XeLaTeX layout, and `产物/` packaging.
+- Do not: invent theorems/citations, change frozen numbers, rewrite `work/figures/**` (U4-owned), or apply MCM-only outline rules to APMCM unless its profile enables them.
+- Authority order: official COMAP rules → `paper/outline.json` (structure/tasks) → `english_writing_craft.md`. Never hand-edit `paper-structure.tex` to bypass `assemble`.
 
-## Inputs and Deliverables
+## 输入与产出
 
-- Inputs: `templates/<contest>/writing_guide.md` + `profile.json`, `work/reports/DERIVATION_LEDGER.md`, `DATA_FREEZE.json`, `LITERATURE_LEDGER.json`, `AI_TOOL_USAGE.json` (when AI used), `work/figures/registry.json`, `work/reports/U1..U4_DIGEST.json`, `work/paper/result-values.tex`.
-- Outputs:
-  - `work/paper/` complete LaTeX source and `work/paper/main.pdf` (copied from active template, with fresh `paper/structure.json` and `paper/paper-structure.tex`);
-  - `work/paper/figure_narrative.md` (pre-writing table: `fig_id | placement | section | claim | lead-in sentence | readout points`);
-  - `work/reports/SUBMISSION_MANIFEST.json`, `work/reports/U5_DIGEST.json`, and root `产物/` delivery tree.
+- Inputs: `templates/<contest>/writing_guide.md`, `profile.json`, `roles.json`, `TASK_CONTRACT.json` (incl. `paper_document`), `DERIVATION_LEDGER.md`, `DATA_FREEZE.json`, `LITERATURE_LEDGER.json`, `AI_TOOL_USAGE.json` (if used), `figures/registry.json`, `U1..U4_DIGEST.json`, `result-values.tex`, `work/config/latex_packages.json`.
+- Outputs: `work/paper/` LaTeX + `main.pdf` (with `outline.json` for MCM, `structure.json`, `figure_narrative.md`), `SUBMISSION_MANIFEST.json`, `U5_DIGEST.json`, and flat `产物/`. Optional packages load only when selected in the wizard.
 
-## Workflow
+## 工作流程
 
-1. Read the active contest guide and `skills/_references/english_writing_craft.md` before writing. Read `work/config/latex_packages.json` (and runtime metadata `latex_packages`) for the optional packages selected in the new-session wizard; the template preamble auto-loads only selected optional packages, and base template packages are always available. Inspect `templates/<contest>/structure.default.json`; if the problem requires a memo/letter or an appendix, create `work/config/profile.json` from it with those roles removed from `structure.disabled` (keep `language`/`template`/`problem_chosen`/`team_number` accurate) and pass `--profile <absolute work dir>/config/profile.json` when assembling. Copy the active English template tree into `work/paper/` (preserve `base/latex_packages.tex`, `result-values.*` and existing figures), create any missing problem-section files required by the plan, and from the repository root containing `lib/` run `python -m lib.paper_structure assemble --root <absolute work dir> --template <template>` (or `--profile` above) so `paper/structure.json` and `paper/paper-structure.tex` match `problem_count` and enabled roles. Keep the required Contents page (page 2) and Summary Sheet page 1 structure; never reset page numbering after Contents.
-2. Direct-English composition: draft every sentence directly in English from equations, frozen numbers, and structured reports. **Do not write a Chinese draft and translate it, and do not ask an LLM to translate Chinese prose into English.** Internal reports may be Chinese; read their numbers/claims, then write fresh English. All visible paper text, captions, table cells, figure labels, and code comments must be English; no CJK anywhere.
-3. Fill `work/paper/figure_narrative.md` from `figures/registry.json`: placement `main` vs `appendix` (`\appfigure`), section, one-sentence claim, lead-in sentence, readout points with numbers/units. Only planned figures enter the body; every figure/table must be cited and interpreted (observation/trend + number + implication), not merely pointed to.
-4. Write the body by task closures: Introduction (Background / Restatement / Our Work with roadmap figure) → Assumptions and Notations (each assumption followed in the same or next sentence by its reason and scope; three-column Symbol/Description/Unit table) → per-task model sections (problem decomposition → data/parameter provenance → model selection reason → equations + physical/economic intuition → solution/verification → results with unit/baseline → task takeaway) → Sensitivity/Robustness (perturbation range why → quantified output change → mechanism → decision boundary; separate error analysis) → Evaluation (evidence-linked Strengths with count greater than Limitations; limitations as mechanism/scope/consequence/mitigation, never “time-limited” apologies) → Memo/Letter if the problem asks (zero formulas, decision-ready, anonymous `Team #…`) → References → Appendices (referenced in body) → AI report (MCM, after counted pages).
-5. Equations and numbers: copy verified equations from `DERIVATION_LEDGER.md`; use a complete lead-in sentence ending in a colon, no trailing punctuation on display equations, and an immediate “where …” paragraph defining every new symbol. Use `amssymb`/`amsthm` and only the optional math commands whose packages were selected: `mathtools` for `dcases`/`mathclap`, `\bm` when `bm` is selected (or `\symbf` with `unicode-math`), `empheq` for the one core model box, `siunitx` (`\qty{12.5}{\meter\per\second}`, `\num{12500}`) for units/numbers; cite equations with `\cref{eq:...}` (always provided). Pull numbers with `mcp_lookup_fact` / `\ResultValue{}`; never hand-type a second precision. Keep percent vs percentage points, units, denominators, and sample/window scope exact. If a selected-package command is unavailable, do not edit package flags or force-load unselected packages; use the base LaTeX fallback or tell the user which wizard option to enable.
-6. References and AI disclosure: register only verified entries in `LITERATURE_LEDGER.json` (8–12 for English contests; English primary sources, consistent citation style); every `\cite` (and `\citep` only when `natbib` is selected) closed in `paper/references.tex`; `hyperref` hidelinks/bookmarks are always loaded, `xurl` only when selected — do not add `cleveref` or extra math fonts manually (`\cref` is provided via hyperref autoref). When AI tools are used for any purpose (including polishing, translation, code help, figure code, or discussion), produce honest in-text citations, complete References entries (tool, version/model, developer, date), and the required report (`blocks/ai_report.tex` for MCM after counted pages; standalone `产物/AI使用说明/` for APMCM when required) consistent with `reports/AI_TOOL_USAGE.json`. Never list NumPy/Pandas/SciPy/MATLAB as AI tools; never selectively disclose.
-7. Write the Summary Sheet last, after body/tables/figures are frozen: one standalone page, target ~380–480 words, opening problem + framework, one paragraph per top-level task with method before quantified results (units/scope/baseline), mechanism/validation/sensitivity, closing boundary/limitation/value, 3–6 Keywords, no equations/figures/tables/citations, ≤3 bold items per paragraph, “we” for choices and model/results as subject for findings.
-8. Mechanical gate and review: run the write-phase gate cleanly (`prose_lint` plus U5 checks), then hand back for Wave 1 (formula/numeric fidelity + cross-section consistency) and Wave 2 (English craft/format compliance). Repair every finding at its location and across related occurrences; never delete a rule or fabricate a rebuttal.
-9. Typesetting/delivery: base packages always provide geometry, Times New Roman, `amsmath`/`amssymb`/`amsthm`, `booktabs`/`tabularx`, `caption`, `listings` with line numbers, `hyperref`, `\cref`; optional packages are loaded only when selected in the new-session wizard: `microtype`, `setspace`, `mathtools`, `unicode-math` (XITS Math), `bm`, `siunitx`, `empheq`, `cancel`, `makecell`, `threeparttable`, `multirow`, `gradbars`, `diagbox`, `tabularray`, `rotating`, `algorithm2e`, `tcolorbox` (`keyfinding`/`limitation`/`reproducibility`), `natbib`, `xurl`, `mhchem`. Selection is permission, not obligation: use a package only when it adds real clarity/typography value; never force unnecessary tables, boxes, or plots. Follow `english_writing_craft.md` §10: no vertical table rules; decimal-align with `S` when `siunitx` is selected; table caption above/notes below, figure caption below; body floats `[htbp]` (avoid `[H]`); vector plots/diagrams over screenshots; algorithm Input/Output + numbered steps when `algorithm2e` is selected; code appendix 20–40 key lines; at most 2–3 callout boxes when `tcolorbox` is selected; never shrink fonts or change margins/line spacing; compile twice with XeLaTeX, clear Overfull/Underfull/Missing character, then compile with `mcp_compile_tex(precompile_fix=True)`, check `layout_drift_diff`, sample pages with `mcp_check_pdf_page`, adjust only spacing/floats (never numbers/conclusions), then pass verify and package via `lib.delivery` into `产物/`. Publication page rules and `paper/page-map.json` are bound by the orchestrator; if boundary detection fails, supply `paper/page-spec.json` (`schema_version=1`, non-overlapping full `spans`).
+1. **Write `work/paper/outline.json` first (MCM required before body `.tex`).** Use `TASK_CONTRACT.json` and `DERIVATION_LEDGER.md` to declare:
+   - `title_candidates` (≥2) and `chosen_title` (6–14 words, object + method/insight, no acronym soup);
+   - `tasks`: one per top-level task with `id`, `prompt_verb`, `recipe` (7 type recipes, `generic` with reason, or `mixed(a,b)`), `section_title` (`Task n: <Model> for <Object>`), `model_name`, `data_owner` (true on at most one task), content `subsections` matching the recipe, `result_keys` (referencing `\ResultValue`, not values), `figures`/`tables`/`equation_budget`;
+   - `sensitivity` (`placement`: `separate_section` by default, else `per_task`/`integrated`), `evaluation.required_subsections` (Strengths/Limitations/Further Discussion);
+   - `requested_documents` (only if the statement requires memo/letter/article/brief/flyer/guidance; align IDs with `TASK_CONTRACT.paper_document`; give `id`, `type`, `audience`, page bounds), `page_budget` (`references: 1` = project policy, `total_counted_max: 25`), and `summary_plan` (`opening_tension`, `task_claims`, `closing_boundary`, `keywords` 3–6).
+2. **Assemble via outline.** Copy template `latex/` to `work/paper/` and run `python -m lib.paper_structure assemble --root <abs work dir> --template <template>`. Canonical order: `Summary → Contents (project policy) → Introduction → Assumptions → Notations → Task sections → Sensitivity (if separate) → Evaluation → Deliverable document(s) (if requested) → References → Appendix (if enabled) → AI Report (uncounted)`. Leave no Memo files when `requested_documents` is empty.
+3. **Match outline headings exactly.** Task 1 goes in `sections/4_model.tex`, later tasks in `4_model_t2.tex` etc. Each task is one `\section` with exact `section_title` and `subsection` sequence from outline. Never reuse fixed cells (`Model Development`, `Problem Decomposition and Data Provenance`). Keep depth `section → subsection` (at most short `\subsubsection*`; no 4-level hierarchy).
+4. **Direct-English composition.** Never translate Chinese drafts. Follow recipe logic with claim-evidence adjacency: model reason (vs simpler/heavier alternatives), equation lead-in + `where` definitions, solver/tolerance/residual checks, `value + unit + baseline + scope + mechanism`, task takeaway. Formula-end punctuation is a style advisory (keep one consistent style). Sensitivity follows range+basis → quantified change → mechanism → decision boundary, separating numerical/estimation error. Evaluation gives evidence-linked strengths (NO strength>limitation ratio) and limitations (mechanism→consequence→scope→mitigation).
+5. **Deliverable documents (only if required).** Use generated `sections/6_doc_<id>.tex` with `\clearpage`, `\DocumentStart{id}`…`\DocumentEnd{id}`, a type-specific `\section*{...}` and To/From headers, 4–6 decision paragraphs (actor/threshold/timeline/cost/KPI/rollback), zero formulas, anonymous `Team #…` signature, numbers matching Summary/body.
+6. **Refs, Appendix, AI Report, Summary.** Use one English reference style (IEEE/APA/Chicago, NO GB/T `[J]`); 8–12 refs advisory; respect project policy References ≤1 page. Appendix counts toward 25 pages and may show 20–40 key code lines with caption. AI Report (MCM: `blocks/ai_report.tex`, after counted pages, uncounted) uses six-part skeleton from `AI_TOOL_USAGE.json`. Write Summary last from `summary_plan`: 1 page hard limit, each task named with method before quantified results + unit/scope/baseline, validation and closing boundary/value, no formulas/figures/citations, 3–6 Keywords (~380–480 words advisory only).
+7. **Write gates then review.** Run `python -m lib.gate --root <work> --step U5 --phase write` (`outline_check`, `structure`/`paper_structure` check, `check_skeleton`, `summary_contract_check`, `deliverable_document_check`, `prose_lint`, `en_coverage_ai_report`, etc.), then hand back for Wave 1 (numbers) and Wave 2 (outline rubric).
+8. **Compile, early preflight, verify, package.** Compile twice with `mcp_compile_tex(precompile_fix=True)` (spacing/floats only; check `layout_drift_diff`), run early `lib/publication/preflight.py` (Summary 1 page, References ≤1 project policy, ≤25 counted, no CJK/placeholders/`??`, clean metadata, `fma-doc` anchors) BEFORE final publication, then pass `--phase verify` and `lib.delivery`.
 
-## Criteria and Self-Check
+## 判据与自检
 
-- `prose_lint` 0 FAIL (English Summary, assumptions, figure/table readout, Chinglish/empty claims, formula/notation rules); U5 write checks (`citation_ledger_check`, `en_coverage_ai_report`, `defensive_writing_scan`, `paper_structure`) pass.
-- English coverage: no CJK in paper text, figures, tables, captions, or code comments; all figures/tables English and planned; AI report compliant with `AI_TOOL_USAGE.json`.
-- Each task answered explicitly with quantified results; all numbers consistent across Summary/body/tables/figures/memo; summary length/one-page constraint respected; page budget and page numbering satisfied for active contest.
-- All assumptions justified where stated and used where referenced; every equation has a lead-in and symbol definitions; every figure/table has a readout; limitations have consequences; strengths have metrics.
-- LaTeX hygiene: only use commands from base packages plus packages selected in `work/config/latex_packages.json`; three-line tables with no vertical rules; `siunitx` units/decimal alignment when selected; captions on the correct side; no Overfull/Underfull or Missing character; `[htbp]` body floats; ≤3 callout boxes; compile twice and visually inspect page breaks/floats.
-- Memo/letter (if required) is in the proper role section, decision-ready and anonymous.
+- `outline_check`, `check_skeleton`, `paper_structure`, `summary_contract_check`, `deliverable_document_check` and `prose_lint` have 0 FAIL (advisories justified; MCM-only gates are NOT_APPLICABLE on APMCM/CUMCM).
+- Every task `\section` matches `outline.json`; deliverable docs sit after Evaluation with `fma-doc` anchors; Summary fits 1 page and covers every task; preflight clean.
 
-## Handoff and Failure Handling
+## 交回与失败处理
 
-- Wave 1 finds a derivation/result contradiction: do not change numbers to hide it; report it for an upstream focus patch.
-- `prose_lint` or Wave 2 reports English defects: revise directly in English per ticket; do not translate a Chinese draft or leave Chinese residue.
-- Compilation/layout or vision checks unavailable: report the blocker; do not bypass page/font/delivery gates.
-- Complete the draft and citations, then return to the orchestrator; do not self-approve or loop over all checks.
+- Wave 1 number contradictions: never falsify numbers; request upstream `focus_patch`.
+- Fix lint/Wave 2 tickets at cited locations; never delete rules or invent rebuttals. Change `outline.json` first then re-run `assemble` so `outline_sha` stays synchronized. If compile/vision tools fail, report the blocker; never bypass page/font/delivery gates.
 
-## References
+## 参考
 
-- English writing craft: `skills/_references/english_writing_craft.md`
-- Contest guide: `templates/<contest>/writing_guide.md`, `templates/<contest>/profile.json`, `templates/<contest>/roles.json`
-- Shared process discipline: `skills/_references/stage_discipline.md`
+- Canonical craft: `skills/_references/english_writing_craft.md`
+- Shared discipline: `skills/_references/stage_discipline.md`
+
+## 回合边界
+
+- Hand back after draft and write-gate readiness; do layout only on layout tickets and hand back after typesetting for delivery packaging.
