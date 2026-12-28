@@ -58,6 +58,8 @@ export function NewSessionView() {
     setDraftUploads,
     newWorkName,
     setNewWorkName,
+    newTeamNumber,
+    setNewTeamNumber,
     newContest,
     setNewContest,
     newOutputDir,
@@ -391,12 +393,28 @@ export function NewSessionView() {
                 onToggle={() => toggleSection("3")}
               />
               {!isCollapsed("3") && (
-                <input
-                  className="input"
-                  placeholder="例如：2026 美赛 C 题 · 城市微电网"
-                  value={newWorkName}
-                  onChange={(e) => setNewWorkName(e.target.value)}
-                />
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <input
+                    className="input"
+                    placeholder="例如：2026 美赛 C 题 · 城市微电网"
+                    value={newWorkName}
+                    onChange={(e) => setNewWorkName(e.target.value)}
+                  />
+                  {newContest !== "cumcm" && (
+                    <div>
+                      <input
+                        className="input mono"
+                        placeholder="参赛队号 Team Control Number（可选，美赛建议填写）"
+                        aria-label="参赛队号（可选）"
+                        value={newTeamNumber}
+                        onChange={(e) => setNewTeamNumber(e.target.value)}
+                      />
+                      <div className="muted" style={{ fontSize: 11.5, marginTop: 4 }}>
+                        美赛队号会写入论文抬头 Team Control Number 与交付 PDF 文件名；留空则文件名使用论文标题，不会用 0000000 作文件名。
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
             <div>

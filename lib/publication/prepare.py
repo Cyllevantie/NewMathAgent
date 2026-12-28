@@ -60,7 +60,7 @@ def _policy(profile: dict, structure: dict) -> dict:
     max_kind_pages = {"abstract": 1, "summary": 1, "references": 1}
     if contest == "apmcm":
         max_kind_pages["contents"] = 1
-    return {
+    policy = {
         "schema_version": 1, "profile": contest,
         "rule_basis": f"templates/{contest}/profile.json",
         "max_counted_pages": limit, "target_counted_pages": limit,
@@ -68,6 +68,11 @@ def _policy(profile: dict, structure: dict) -> dict:
         "max_kind_pages": max_kind_pages,
         "kind_start_markers": structure.get("page_markers", {}), "header_band_pt": 55,
     }
+    if contest == "cumcm":
+        # Writing policy (not an official hard minimum): warn below 28 pages so a
+        # 30-page contest does not silently ship a 20-page body.
+        policy["min_counted_pages"] = max(1, limit - 2)
+    return policy
 
 
 def _normalize(text: str) -> str:

@@ -246,6 +246,8 @@ export interface StudioContextValue {
   setDraftUploads: (items: DraftUploadItem[]) => void;
   newWorkName: string;
   setNewWorkName: (v: string) => void;
+  newTeamNumber: string;
+  setNewTeamNumber: (v: string) => void;
   newContest: string;
   setNewContest: (v: string) => void;
   newOutputDir: string;
@@ -392,6 +394,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const [expandedRevIds, setExpandedRevIds] = useState<Record<string, boolean>>({});
   const [draftUploads, setDraftUploads] = useState<DraftUploadItem[]>([]);
   const [newWorkName, setNewWorkName] = useState("");
+  const [newTeamNumber, setNewTeamNumber] = useState("");
   const [newContest, setNewContest] = useState("mcm");
   const [newOutputDir, setNewOutputDir] = useState("");
   const [newConfirmMode, setNewConfirmMode] = useState<ConfirmMode>("manual");
@@ -1148,6 +1151,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
               outputDir: chosenOutDir,
               files: realFiles,
               latexPackages: selectedLatexPackages,
+              teamNumber: newTeamNumber,
             });
         if (isSingleZip && chosenOutDir) {
           const updated = await updateWorkspaceOutputDir(meta.project_id, chosenOutDir, false).catch(() => null);
@@ -1211,6 +1215,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       newContest,
       newOutputDir,
       newWorkName,
+      newTeamNumber,
       settings,
       showToast,
     ],
@@ -1423,6 +1428,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       setDraftUploads,
       newWorkName,
       setNewWorkName,
+      newTeamNumber,
+      setNewTeamNumber,
       newContest,
       setNewContest,
       newOutputDir,
@@ -1487,6 +1494,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       newContest,
       newOutputDir,
       newWorkName,
+      newTeamNumber,
       openFileLocation,
       pickDirectory,
       popStageId,

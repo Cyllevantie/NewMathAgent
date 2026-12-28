@@ -151,6 +151,7 @@ class ProjectMeta(BaseModel):
     raw_data_manifest: list[RawDataFileEntry] = Field(default_factory=list)
     contest_profile: ContestProfile | None = None
     latex_packages: list[str] = Field(default_factory=list)
+    team_number: str = ""
 
 
 class ProviderConfig(BaseModel):

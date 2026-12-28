@@ -327,8 +327,10 @@ export async function createWorkspace(params: {
   outputDir?: string;
   files: File[];
   latexPackages?: string[];
+  teamNumber?: string;
 }): Promise<BackendWorkspaceMeta> {
   const latexPackages = params.latexPackages?.length ? JSON.stringify(params.latexPackages) : "";
+  const teamNumber = params.teamNumber?.trim() || "";
   if (params.files.length > 0) {
     const form = new FormData();
     form.set("name", params.name);
@@ -336,6 +338,7 @@ export async function createWorkspace(params: {
     form.set("u1_confirm_mode", params.confirmMode);
     if (params.outputDir) form.set("output_dir", params.outputDir);
     if (latexPackages) form.set("latex_packages", latexPackages);
+    if (teamNumber) form.set("team_number", teamNumber);
     const snapshot = params.files.reduce((total, file) => total + file.size, 0) <= 16 * 1024 * 1024;
     for (const f of params.files) {
       form.append("files", await uploadPart(f, snapshot), f.webkitRelativePath || f.name);
@@ -355,6 +358,7 @@ export async function createWorkspace(params: {
       u1_confirm_mode: params.confirmMode,
       output_dir: params.outputDir || "",
       latex_packages: params.latexPackages || [],
+      team_number: teamNumber,
     }),
   });
   return res.workspace;

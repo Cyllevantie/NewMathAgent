@@ -42,10 +42,12 @@ const SLOT_LABELS: Record<string, string> = {
 };
 
 function formatContextTag(preset: string, cw?: number): string {
-  if (preset === "1m") return "1M 窗口";
-  if (preset === "500k") return "500K 窗口";
+  if (cw && cw < 480_000 && preset !== "1m") return `${Math.round(cw / 1024)}K 窗口`;
+  if (preset === "1m" && (!cw || cw >= 900_000)) return "1M 窗口";
+  if (preset === "500k" && (!cw || cw >= 480_000)) return "500K 窗口";
   if (cw && cw >= 900_000) return "自动 · 1M";
   if (cw && cw >= 400_000) return "自动 · 500K";
+  if (cw) return `实际 ${Math.round(cw / 1024)}K`;
   return "自动 · 最高可用";
 }
 

@@ -172,42 +172,44 @@ export function SettingsModal() {
             )}
           </div>
 
-          {/* 1. Output & Contest Defaults */}
-          <div className="card" style={{ display: "flex", flexDirection: "column", gap: 13 }}>
-            <strong style={{ fontSize: 15 }}>1. 默认产物路径与赛事偏好</strong>
-            <div>
-              <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>默认产物保存目录</div>
-              <div style={{ display: "flex", gap: 8 }}>
-                <input className="input mono" value={outDir} onChange={(e) => setOutDir(e.target.value)} />
-                <button type="button" className="btn" onClick={() => openDirPicker("settings")}>
-                  浏览
-                </button>
+          {/* 1. Output & Contest Defaults (global-only; avoid showing CUMCM defaults inside an MCM workspace settings dialog) */}
+          {!workspaceScoped && (
+            <div className="card" style={{ display: "flex", flexDirection: "column", gap: 13 }}>
+              <strong style={{ fontSize: 15 }}>1. 默认产物路径与赛事偏好</strong>
+              <div>
+                <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>默认产物保存目录</div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <input className="input mono" value={outDir} onChange={(e) => setOutDir(e.target.value)} />
+                  <button type="button" className="btn" onClick={() => openDirPicker("settings")}>
+                    浏览
+                  </button>
+                </div>
+              </div>
+              <div className="grid-2">
+                <div>
+                  <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>默认赛事模板</div>
+                  <StyledSelect
+                    value={contest}
+                    options={DEFAULT_CONTESTS.map((c) => ({ value: c.id, label: c.name }))}
+                    onChange={setContest}
+                    ariaLabel="默认赛事模板"
+                  />
+                </div>
+                <div>
+                  <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>默认推进方式</div>
+                  <StyledSelect
+                    value={mode}
+                    options={[
+                      { value: "manual", label: "关键节点人工确认" },
+                      { value: "auto", label: "全自动连续完成" },
+                    ]}
+                    onChange={(v) => setMode(v as ConfirmMode)}
+                    ariaLabel="默认推进方式"
+                  />
+                </div>
               </div>
             </div>
-            <div className="grid-2">
-              <div>
-                <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>默认赛事模板</div>
-                <StyledSelect
-                  value={contest}
-                  options={DEFAULT_CONTESTS.map((c) => ({ value: c.id, label: c.name }))}
-                  onChange={setContest}
-                  ariaLabel="默认赛事模板"
-                />
-              </div>
-              <div>
-                <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>默认推进方式</div>
-                <StyledSelect
-                  value={mode}
-                  options={[
-                    { value: "manual", label: "关键节点人工确认" },
-                    { value: "auto", label: "全自动连续完成" },
-                  ]}
-                  onChange={(v) => setMode(v as ConfirmMode)}
-                  ariaLabel="默认推进方式"
-                />
-              </div>
-            </div>
-          </div>
+          )}
 
           {/* 2-4. Shared Model Cards, Routing & Interfaces, Gate Efforts */}
           <ModelConfigSections
@@ -223,7 +225,11 @@ export function SettingsModal() {
             recommendedUnitEfforts={recommendedUnitEfforts}
             recommendedRoleEfforts={recommendedRoleEfforts}
             showToast={showToast}
-            sectionNumbers={{ cards: "2.", routing: "3.", gates: "4." }}
+            sectionNumbers={
+              workspaceScoped
+                ? { cards: "1.", routing: "2.", gates: "3." }
+                : { cards: "2.", routing: "3.", gates: "4." }
+            }
             routingSubtitle={
               workspaceScoped
                 ? "仅作用于当前工作区；其他工作区与全局默认互不干扰"

@@ -280,11 +280,13 @@ class WorkspaceManager:
         project_id: str | None = None,
         output_dir: str = "",
         latex_packages: Sequence[str] | str | None = None,
+        team_number: str = "",
     ) -> ProjectMeta:
         """Create one isolated workspace folder, validate and lock raw uploads, and seed state files."""
         clean_name = name.strip()
         if not clean_name:
             raise ValueError("Workspace name must not be empty.")
+        clean_team = re.sub(r"[^A-Za-z0-9_-]", "", str(team_number or "").strip())[:32]
 
         contest_profile = self.resolve_contest_profile(contest)
         selected_packages = normalize_latex_packages(latex_packages)
@@ -344,6 +346,7 @@ class WorkspaceManager:
                 raw_data_manifest=manifest,
                 contest_profile=contest_profile,
                 latex_packages=selected_packages,
+                team_number=clean_team,
             )
 
             _atomic_write_text(staging_ws.project_json, meta.model_dump_json(indent=2))

@@ -104,8 +104,14 @@ def classify_doc_unit(rel_posix: str) -> str:
     """Infer pipeline stage U1..U5 from a workspace-relative document path."""
     low = rel_posix.lower()
     name = Path(rel_posix).name.lower()
-    if any(k in name for k in ("u1_", "intake", "literature", "task_contract", "problem_brief")) or low.startswith("产物/原始数据/"):
+    # Explicit report stems are authoritative over substring heuristics like "figure".
+    if name in {
+        "task_contract.json", "intake_report.md", "data_profile.json", "figure_manifest.json",
+        "literature_ledger.json", "u1_digest.json", "intake_probes.json", "intake.json",
+    } or any(k in name for k in ("u1_", "intake", "literature", "task_contract", "problem_brief", "data_profile")) or low.startswith("产物/原始数据/"):
         return "U1"
+    if name == "latex_packages.tex":
+        return "U5"
     if any(k in name for k in ("u2_", "model", "derivation", "probe")) or "/models/" in low:
         return "U2"
     if any(k in name for k in ("u3_", "solve", "freeze", "robust", "sensitivity", "result", "fidelity")) or low.startswith("work/code/"):
@@ -119,8 +125,14 @@ def classify_file_kind(name: str, rel_posix: str, source: str = "") -> str:
     """Categorize a workspace file by purpose/directory first, then media type."""
     low = name.lower()
     rel = rel_posix.replace("\\", "/")
-    if rel.startswith("产物/论文/") or source == "paper":
-        return "论文草稿" if source == "paper" else "论文"
+    if low == "latex_packages.tex":
+        return "配置"
+    if rel.startswith("产物/论文/"):
+        return "论文"
+    if source == "paper":
+        if low == "main.tex" or rel.startswith("work/paper/sections/") or rel.startswith("work/paper/blocks/"):
+            return "论文草稿"
+        return "论文素材"
     if rel.startswith("产物/原始数据/") or rel.startswith("request/"):
         return "原始数据"
     if rel.startswith("产物/AI使用说明/"):

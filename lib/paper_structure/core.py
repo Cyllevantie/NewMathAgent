@@ -159,7 +159,52 @@ def load_profile(root: Path, template: str, profile_path: Path | None):
         raise StructureError(f"profile.template={data.get('template')!r} 与 {template!r} 不一致", 2)
     if not isinstance(data.get("structure"), dict):
         raise StructureError("profile.structure 必须是对象", 2)
+    data = _apply_workspace_submission_meta(Path(root), template, dict(data))
     return data, source
+
+
+def _workspace_root_for(root: Path) -> Path:
+    """Map a work/ directory to its workspace root when called from assemble()."""
+    root = Path(root).resolve()
+    return root.parent if root.name == "work" and (root.parent / ".workspace" / "project.json").is_file() else root
+
+
+def _try_load_json(path: Path) -> dict:
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _apply_workspace_submission_meta(work_root: Path, template: str, data: dict) -> dict:
+    """Apply workspace team_number and contest_year from project.json / TASK_CONTRACT.json."""
+    ws_root = _workspace_root_for(work_root)
+    candidates = (
+        ws_root / "runtime" / "effective_profile.json",
+        ws_root / "work" / "runtime" / "effective_profile.json",
+    )
+    for ep in candidates:
+        if ep.is_file():
+            ep_data = _try_load_json(ep)
+            if ep_data.get("template") == template:
+                if ep_data.get("team_number"):
+                    data["team_number"] = str(ep_data["team_number"])
+                if ep_data.get("contest_year"):
+                    data["contest_year"] = str(ep_data["contest_year"])
+                break
+
+    meta = _try_load_json(ws_root / ".workspace" / "project.json")
+    team = str(meta.get("team_number") or "").strip()
+    if team and template in ("mcm", "apmcm"):
+        data["team_number"] = team
+
+    if template in ("mcm", "apmcm"):
+        contract = _try_load_json(work_root / "reports" / "TASK_CONTRACT.json")
+        year = str(((contract.get("contest") or {}).get("year")) or "").strip()
+        if re.fullmatch(r"20\d{2}", year):
+            data["contest_year"] = year
+    return data
 
 
 def _counting_uncertain(intake: dict) -> bool:
@@ -580,6 +625,7 @@ def assemble(root, profile_path=None, template=None, out_dir=None) -> dict:
     template = resolve_template(root, template, profile_path)
     roles_doc, roles_path = load_roles(root, template)
     profile, profile_source = load_profile(root, template, profile_path)
+    profile = _apply_workspace_submission_meta(root, template, dict(profile))
     settings = _template_pkg_dir(root, template) / "profile.json"
     if settings.is_file():
         profile.setdefault("language", _load_json(settings, "contest profile").get("lang"))

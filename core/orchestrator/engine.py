@@ -940,27 +940,61 @@ class OrchestratorEngine:
             digest.setdefault("schema_version", 1)
             digest.setdefault("decisions_summary", choices)
             digest.setdefault("artifact_paths", work_files[:20])
+            if source.get("updated_at") and {**digest, "updated_at": source["updated_at"]} == source:
+                digest = source
+            if reviewed is not None and digest == json.loads(reviewed.decode("utf-8-sig")):
+                digest_path = target
+            else:
+                digest_path = save_unit_digest(self.ws, unit, digest, reviewed=reviewed)
+        elif unit == "U3" and checkpoints.signed_u3_digest(self.ws):
+            # The ledger owns status. Re-serializing a reviewed digest changes its signed bytes.
+            # Check before building a replacement digest so non-standard reviewed fields
+            # (e.g. a dict-shaped artifact_paths) cannot crash finalization.
+            digest_path = self.ws.unit_digest_json(unit)
+            if not digest_path.is_file() or not load_unit_digest(self.ws, unit):
+                raise ValueError("冻结的 U3_DIGEST.json 无法读取，请重新生成并冻结。")
         else:
+            raw_artifacts = source.get("artifact_paths") or []
+            if isinstance(raw_artifacts, dict):
+                merged_artifacts: list[str] = []
+                for value in raw_artifacts.values():
+                    items = value if isinstance(value, list) else str(value).split(",")
+                    merged_artifacts.extend(str(item).strip() for item in items if str(item).strip())
+            elif isinstance(raw_artifacts, list):
+                merged_artifacts = [str(item).strip() for item in raw_artifacts if str(item).strip()]
+            else:
+                merged_artifacts = [str(raw_artifacts).strip()] if str(raw_artifacts).strip() else []
+            all_paths = list(dict.fromkeys(merged_artifacts + work_files))[:20]
+            raw_methods = source.get("methods_by_question")
+            methods = (
+                {str(k): str(v) for k, v in raw_methods.items()}
+                if isinstance(raw_methods, dict)
+                else {}
+            )
+            raw_metrics = source.get("key_metrics")
+            metrics = raw_metrics if isinstance(raw_metrics, list) else []
+            raw_risks = source.get("open_risks")
+            risks = (
+                [str(x) for x in raw_risks]
+                if isinstance(raw_risks, list)
+                else [str(x).strip() for x in str(raw_risks).split("\n") if str(x).strip()]
+                if raw_risks
+                else []
+            )
             digest = build_unit_digest(
-                methods_by_question=source.get("methods_by_question"),
-                key_metrics=source.get("key_metrics"),
-                open_risks=source.get("open_risks"),
-                notes=source.get("notes", ""),
+                methods_by_question=methods,
+                key_metrics=metrics,
+                open_risks=risks,
+                notes=str(source.get("notes") or ""),
                 unit=unit,
                 status=status,
-                artifact_paths=list(dict.fromkeys((source.get("artifact_paths") or []) + work_files))[:20],
+                artifact_paths=all_paths,
                 decisions_summary=choices,
             )
-        # Revalidating identical work must not change every downstream input through a fresh clock value.
-        if source and source.get("updated_at"):
-            if {**digest, "updated_at": source["updated_at"]} == source:
-                digest = source
-        if unit == "U3" and checkpoints.signed_u3_digest(self.ws):
-            # The ledger owns status. Re-serializing a reviewed digest changes its signed bytes.
-            if not source:
-                raise ValueError("冻结的 U3_DIGEST.json 无法读取，请重新生成并冻结。")
-            digest_path = self.ws.unit_digest_json(unit)
-        else:
+            # Revalidating identical work must not change every downstream input through a fresh clock value.
+            if source and source.get("updated_at"):
+                if {**digest, "updated_at": source["updated_at"]} == source:
+                    digest = source
             digest_path = save_unit_digest(self.ws, unit, digest, reviewed=reviewed)
         if unit == "U5":
             # The staged reports were copied before verification. Refresh the internal

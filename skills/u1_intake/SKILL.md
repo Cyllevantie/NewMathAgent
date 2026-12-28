@@ -14,6 +14,7 @@
 
 ## 输入与产出
 
+- 路径基准：工具命令 cwd 是 `work/`。Bash/Python 读写原始文件用 `../产物/原始数据/`，写入报告用 `reports/...`（不要写 `work/reports`）；下文 `work/reports/...` 与 `产物/原始数据/...` 均为工作区根相对路径，用于 `mcp_profile_data`、登记与交付核对。
 - 输入：`产物/原始数据/` 下的题面文本、PDF、图片与数据表；`templates/<contest>/profile.json`；`knowledge/INDEX.json`。
 - 产出：
   - `work/reports/TASK_CONTRACT.json`（含原文 `quote` 锚点、题号序列、`contest_profile` 锁定字段）

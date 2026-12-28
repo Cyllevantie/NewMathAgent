@@ -195,9 +195,15 @@ def body_pdf_name(root: Path | str) -> str:
     structure = _read_json(work / "paper/structure.json")
     sub = structure.get("submission") if isinstance(structure.get("submission"), dict) else {}
     if isinstance(sub.get("paper_name"), str):
-        formatted = _format_submission_name(work, sub["paper_name"], ".pdf")
-        if formatted:
-            return formatted
+        # Default MCM structure declares paper_name="{team}.pdf"; do not ship a
+        # literal placeholder filename "0000000.pdf" when no team number is set.
+        team = str(structure.get("team_number") or "").strip()
+        if "{team}" in sub["paper_name"] and (not team or set(team) == {"0"}):
+            sub = {k: v for k, v in sub.items() if k != "paper_name"}
+        else:
+            formatted = _format_submission_name(work, sub["paper_name"], ".pdf")
+            if formatted and not (set(team) == {"0"} and "{team}" in sub["paper_name"]):
+                return formatted
     title = _clean_title(structure.get("title") or "")
     if title:
         return f"{title}.pdf"

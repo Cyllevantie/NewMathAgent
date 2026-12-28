@@ -117,6 +117,7 @@ async def create_workspace(request: Request) -> dict[str, Any]:
 
     uploads: list[UploadedFile] = []
     latex_packages_raw: Any = None
+    team_number = ""
     if "multipart/form-data" in content_type:
         form = await request.form()
         name = str(form.get("name") or "").strip()
@@ -125,6 +126,7 @@ async def create_workspace(request: Request) -> dict[str, Any]:
         cat_raw = str(form.get("category") or "").strip() or None
         output_dir = str(form.get("output_dir") or "").strip()
         latex_packages_raw = form.get("latex_packages")
+        team_number = str(form.get("team_number") or "").strip()
         total_bytes = 0
         for file_item in form.getlist("files"):
             if hasattr(file_item, "read") and getattr(file_item, "filename", None):
@@ -172,6 +174,7 @@ async def create_workspace(request: Request) -> dict[str, Any]:
         cat_raw = str(body.get("category") or "").strip() or None
         output_dir = str(body.get("output_dir") or "").strip()
         latex_packages_raw = body.get("latex_packages")
+        team_number = str(body.get("team_number") or "").strip()
 
     if u1_mode_raw not in ("manual", "auto"):
         raise HTTPException(status_code=400, detail=f"Invalid u1_confirm_mode: {u1_mode_raw!r}")
@@ -204,6 +207,7 @@ async def create_workspace(request: Request) -> dict[str, Any]:
                 category=category,
                 output_dir=output_dir,
                 latex_packages=selected_packages,
+                team_number=team_number,
             )
         )
     except UploadRejected as exc:
