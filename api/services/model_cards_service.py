@@ -833,7 +833,7 @@ def hydrate_slot_card_capabilities(paths: AppPaths, profile: ModelProfile) -> Mo
         card = by_id.get(str(raw_cid or "").strip())
         if card is None:
             continue
-        _apply_card_endpoint_to_profile_slot(enriched, slot, card, preserve_explicit=True)
+        _apply_card_endpoint_to_profile_slot(enriched, slot, card, preserve_explicit=False)
         if card.api_type in _IMAGE_GEN_PROTOCOLS:
             continue
         if slot == "primary":
