@@ -142,8 +142,9 @@ body.nma-editing-style [data-nma-sel="1"] {
   cursor: text !important;
   user-select: text !important;
 }
-[data-nma-hidden="1"] {
-  opacity: 0.16 !important;
+body:not([data-nma-exporting]) [data-nma-hidden="1"] {
+  visibility: visible !important;
+  opacity: 0.18 !important;
 }
 `;
 
@@ -585,6 +586,10 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
       debounceCommitTimerRef.current = window.setTimeout(() => {
         debounceCommitTimerRef.current = null;
         if (!pendingCommitRef.current) return;
+        if (iframeRef.current?.contentDocument !== doc) {
+          pendingCommitRef.current = false;
+          return;
+        }
         flushSerializedHtml(doc, false);
       }, 650);
     },
@@ -873,9 +878,10 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
         const curDx = Number(el.getAttribute("data-nma-dx") || "0") || 0;
         const curDy = Number(el.getAttribute("data-nma-dy") || "0") || 0;
         const curSc = Number(el.getAttribute("data-nma-scale") || "1") || 1;
+        if (pendingCommitRef.current) flushSerializedHtml(doc, false);
         applyElementTransform(el, curDx + dx, curDy + dy, curSc);
         updateSingleElementMeta(el, win, false);
-        scheduleSerializedHtml(doc);
+        flushSerializedHtml(doc, true);
       }
     });
 
@@ -950,21 +956,30 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
       if (target.getAttribute("data-nma-kind") === "illustration" || target.tagName.toLowerCase() === "svg") return;
       ev.preventDefault();
       const htmlEl = target as HTMLElement;
+      const originalInnerHtml = htmlEl.innerHTML;
       htmlEl.setAttribute("contenteditable", "true");
       htmlEl.setAttribute("data-nma-editing", "1");
       htmlEl.focus();
 
+      let cancelled = false;
       const finishEdit = () => {
         htmlEl.removeAttribute("contenteditable");
         htmlEl.removeAttribute("data-nma-editing");
         htmlEl.removeEventListener("blur", finishEdit);
         htmlEl.removeEventListener("keydown", onKey);
+        if (cancelled) {
+          htmlEl.innerHTML = originalInnerHtml;
+          updateSingleElementMeta(htmlEl, win, true);
+          return;
+        }
         updateSingleElementMeta(htmlEl, win, true);
         commitDocument(doc, win, true, false);
       };
       const onKey = (ke: KeyboardEvent) => {
         if (ke.key === "Escape") {
           ke.preventDefault();
+          ke.stopPropagation();
+          cancelled = true;
           htmlEl.blur();
         }
       };
@@ -989,6 +1004,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
     ref,
     () => ({
       applyPatch(eid, patch, recordUndo = false) {
+        void recordUndo;
         const doc = iframeRef.current?.contentDocument;
         const win = iframeRef.current?.contentWindow;
         if (!doc || !win) return;
@@ -1082,11 +1098,8 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
         }
         const listNeedsSync = patch.text !== undefined || patch.hidden !== undefined;
         updateSingleElementMeta(el, win, listNeedsSync);
-        if (recordUndo) {
-          flushSerializedHtml(doc, true);
-        } else {
-          scheduleSerializedHtml(doc);
-        }
+        // Coalesce slider/typing bursts into one undo entry via updateActiveWbItem's 600ms window.
+        flushSerializedHtml(doc, true);
       },
       applyGlobalOp(op) {
         const doc = iframeRef.current?.contentDocument;
@@ -1119,12 +1132,14 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
         if (!doc || !win) return;
         const el = doc.querySelector(`[data-nma-eid="${CSS.escape(eid)}"]`);
         if (!el) return;
+        // Flush pending baseline into active item before snapshotting (without recording a duplicate step).
+        if (pendingCommitRef.current) flushSerializedHtml(doc, false);
         const curDx = Number(el.getAttribute("data-nma-dx") || "0") || 0;
         const curDy = Number(el.getAttribute("data-nma-dy") || "0") || 0;
         const curSc = Number(el.getAttribute("data-nma-scale") || "1") || 1;
         applyElementTransform(el, curDx + dx, curDy + dy, curSc);
         updateSingleElementMeta(el, win, false);
-        scheduleSerializedHtml(doc);
+        flushSerializedHtml(doc, true);
       },
       resetTransform(eid) {
         const doc = iframeRef.current?.contentDocument;
@@ -1375,18 +1390,25 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
     window.addEventListener("pointerup", onUp);
   };
 
-  const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.09 : 1 / 1.09;
-    onZoomChange(Math.max(0.4, Math.min(2.4, Number((zoom * factor).toFixed(2)))));
-  };
+  const onWheelRef = useRef(onZoomChange);
+  onWheelRef.current = onZoomChange;
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const onNativeWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.09 : 1 / 1.09;
+      onWheelRef.current(Math.max(0.4, Math.min(2.4, Number(((zoomRef.current || 1) * factor).toFixed(2)))));
+    };
+    vp.addEventListener("wheel", onNativeWheel, { passive: false });
+    return () => vp.removeEventListener("wheel", onNativeWheel);
+  }, [viewportRef]);
 
   return (
     <div
       ref={viewportRef}
       id="wb-viewport"
       className="wb-viewport"
-      onWheel={onWheel}
       onPointerEnter={() => onCanvasInteractRef.current?.()}
       onPointerDown={(e) => {
         onCanvasInteractRef.current?.();

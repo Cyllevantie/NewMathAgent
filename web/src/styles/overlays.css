@@ -140,7 +140,7 @@
 .fig-stage img {
   display: block;
   width: 100%;
-  border: none !important;
+  border: none;
   pointer-events: none;
 }
 .fig-stage.fit-contain svg,

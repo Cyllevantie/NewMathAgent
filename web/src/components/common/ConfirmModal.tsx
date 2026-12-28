@@ -1,9 +1,13 @@
 /* Reusable confirmation modal for undo rollback and template redraw confirmations. */
 
+import { useRef } from "react";
 import { useStudio } from "../../state/StudioContext";
+import { useModalA11y } from "../../hooks/useModalA11y";
 
 export function ConfirmModal() {
   const { confirmDialog, closeConfirm } = useStudio();
+  const cardRef = useModalA11y(Boolean(confirmDialog), closeConfirm);
+  const downOnBackdropRef = useRef(false);
   if (!confirmDialog) return null;
 
   return (
@@ -12,11 +16,16 @@ export function ConfirmModal() {
       role="dialog"
       aria-modal="true"
       aria-label={confirmDialog.title}
+      onMouseDown={(e) => {
+        downOnBackdropRef.current = e.target === e.currentTarget;
+      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) closeConfirm();
+        const started = downOnBackdropRef.current;
+        downOnBackdropRef.current = false;
+        if (e.target === e.currentTarget && started) closeConfirm();
       }}
     >
-      <div className="modal-card">
+      <div ref={cardRef} className="modal-card" tabIndex={-1}>
         <strong style={{ fontSize: 15, display: "block", marginBottom: 8 }}>{confirmDialog.title}</strong>
         <div style={{ fontSize: 13, color: "var(--text-secondary)", marginBottom: 16, lineHeight: 1.6 }}>
           <div>{confirmDialog.body}</div>

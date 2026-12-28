@@ -1340,10 +1340,16 @@ def _citation_closure_problems(root):
                 f"references.tex: 正文引用了未在文献表定义的条目（{', '.join(undefined[:5])}）—— "
                 f"请核对 \\bibitem 键名或补全参考文献")
     if real_bibs:
-        if len(real_bibs) == 1 and _AI_TOOL_BIB_RE.search(real_bibs[0]):
-            uncited = []
-        else:
-            uncited = [k for k in real_bibs if k not in cited_keys]
+        from core.ai_usage import is_ai_tool_bibitem
+        bib_texts = {}
+        for rf in ref_files:
+            for raw in rf.read_text(encoding="utf-8", errors="replace").splitlines():
+                for m in _BIBITEM_RE.finditer(_strip_comment(raw)):
+                    bib_texts.setdefault(m.group(1).strip(), _strip_comment(raw))
+        uncited = [
+            k for k in real_bibs
+            if k not in cited_keys and not is_ai_tool_bibitem(bib_texts.get(k, k))
+        ]
         if uncited:
             problems.append(
                 f"references.tex: 参考文献条目在正文从未被 \\cite 引用（{', '.join(uncited[:5])}）—— "

@@ -252,8 +252,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"没有解析到 \\bibitem: {references}", file=sys.stderr)
         return 2
 
+    from core.ai_usage import is_ai_tool_bibitem
+
     rows = []
     for key, raw in items:
+        if is_ai_tool_bibitem(f"\\bibitem{{{key}}} {raw}"):
+            rows.append((key, "VERIFIED", "", "AI 工具条目（非学术文献，免 Crossref 检索）"))
+            print(f"{key}: AI_TOOL", file=sys.stderr)
+            continue
         doi = extract_doi(raw)
         if doi:
             status, found_doi, evidence = check_doi(doi, raw, args.timeout)

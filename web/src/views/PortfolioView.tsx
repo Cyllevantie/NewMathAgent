@@ -9,6 +9,7 @@ const FILTERS = [
   { id: "running", label: "运行中" },
   { id: "paused", label: "已暂停" },
   { id: "completed", label: "已完成" },
+  { id: "failed", label: "异常中止" },
 ];
 
 export function PortfolioContent() {
@@ -48,6 +49,7 @@ export function PortfolioContent() {
         <input
           className="input"
           style={{ width: 220 }}
+          aria-label="搜索作品名称"
           placeholder="搜索作品名称..."
           value={portfolioSearch}
           onChange={(e) => setPortfolioSearch(e.target.value)}
@@ -61,7 +63,16 @@ export function PortfolioContent() {
             <div
               key={w.id}
               className="card portfolio-card"
+              role="button"
+              tabIndex={0}
               onClick={() => selectWork(w.id)}
+              onKeyDown={(e) => {
+                if (e.target !== e.currentTarget) return;
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  selectWork(w.id);
+                }
+              }}
             >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
                 <div style={{ minWidth: 0 }}>
@@ -101,7 +112,7 @@ export function PortfolioContent() {
                 >
                   <Icon name="trash" size={12} />
                 </button>
-                <span className="btnbtn-softbtn-sm">进入工作区 <Icon name="arrow-right" size={12} /> </span>
+                <span className="btn btn-soft btn-sm">进入工作区 <Icon name="arrow-right" size={12} /> </span>
               </div>
             </div>
           );

@@ -93,6 +93,7 @@ export interface BackendWorkspaceMeta {
   u1_confirm_mode: ConfirmMode;
   output_dir?: string;
   latex_packages?: string[];
+  team_number?: string;
   status: "created" | "running" | "paused" | "completed" | "failed";
   current_unit: StageId | null;
   created_at?: string;
@@ -836,6 +837,17 @@ export async function updateWorkspaceOutputDir(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ output_dir: outputDir, sync_now: syncNow }),
+  });
+}
+
+export async function updateWorkspaceTeamNumber(
+  projectId: string,
+  teamNumber: string,
+): Promise<{ workspace: BackendWorkspaceMeta; team_number: string; paper_synced: boolean; pdf_name?: string; note: string }> {
+  return requestJson(`/api/workspaces/${encodeURIComponent(projectId)}/team-number`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ team_number: teamNumber }),
   });
 }
 

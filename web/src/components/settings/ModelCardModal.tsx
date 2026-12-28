@@ -5,6 +5,7 @@ import { discoverCardModels, testCardConnection, type ModelCardSavePayload } fro
 import { API_TYPE_OPTIONS, IMAGE_GEN_API_TYPE_OPTIONS } from "../../data/constants";
 import type { CardApiType, CardKind, ContextWindowPreset, ModelCardItem } from "../../types/studio";
 import { ModelComboBox } from "../common/ModelComboBox";
+import { useModalA11y } from "../../hooks/useModalA11y";
 import { StyledSelect } from "../common/StyledSelect";
 import { Icon } from "../common/Icon";
 
@@ -34,6 +35,11 @@ export function ModelCardModal({
   const [fetchedModels, setFetchedModels] = useState<string[]>([]);
   const backdropDownRef = useRef(false);
   const backdropUpRef = useRef(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const [discovering, setDiscovering] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -69,6 +75,8 @@ export function ModelCardModal({
     }
     setStatusMsg(null);
   }, [editingCard, open]);
+
+  const dialogRef = useModalA11y(open, onClose);
 
   if (!open) return null;
 
@@ -109,6 +117,7 @@ export function ModelCardModal({
         apiType,
         apiKey: apiKey.trim(),
       });
+      if (!mountedRef.current) return;
       if (res.ok && res.models.length > 0) {
         const uniq = Array.from(new Set(res.models));
         setFetchedModels(uniq);
@@ -118,9 +127,9 @@ export function ModelCardModal({
         setStatusMsg({ tone: "warn", text: res.error || "接口未返回可用模型，可手动填写模型 ID" });
       }
     } catch (err) {
-      setStatusMsg({ tone: "err", text: err instanceof Error ? err.message : "获取模型列表失败" });
+      if (mountedRef.current) setStatusMsg({ tone: "err", text: err instanceof Error ? err.message : "获取模型列表失败" });
     } finally {
-      setDiscovering(false);
+      if (mountedRef.current) setDiscovering(false);
     }
   };
 
@@ -141,6 +150,7 @@ export function ModelCardModal({
         apiKey: apiKey.trim(),
       });
       const ms = Math.max(15, Math.round(performance.now() - t0));
+      if (!mountedRef.current) return;
       if (res.ok) {
         const dim = res.width && res.height ? `${res.width}×${res.height}px · ` : "";
         setStatusMsg({ tone: "ok", text: `连通正常（${dim}${ms}ms）` });
@@ -148,9 +158,9 @@ export function ModelCardModal({
         setStatusMsg({ tone: "err", text: res.error || "连通测试失败，请检查模型名、协议与 API Key" });
       }
     } catch (err) {
-      setStatusMsg({ tone: "err", text: err instanceof Error ? err.message : "连通测试失败" });
+      if (mountedRef.current) setStatusMsg({ tone: "err", text: err instanceof Error ? err.message : "连通测试失败" });
     } finally {
-      setTesting(false);
+      if (mountedRef.current) setTesting(false);
     }
   };
 
@@ -218,7 +228,7 @@ export function ModelCardModal({
         if (onBackdrop && startedOnBackdrop) onClose();
       }}
     >
-      <div className="modal-card model-card-editor-modal" style={{ maxWidth: 620 }}>
+      <div ref={dialogRef} className="modal-card model-card-editor-modal" tabIndex={-1} style={{ maxWidth: 620 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
           <div>
             <strong style={{ fontSize: 15.5 }}>
@@ -260,6 +270,7 @@ export function ModelCardModal({
             <div>
               <div className="route-endpoint-label">卡片名称（方便记忆）</div>
               <input
+                aria-label="模型卡片名称"
                 className="input"
                 placeholder={isFigure ? "例如：MixAPI GPT-Image 2.6" : "例如：DeepSeek 官方 / 中转 GPT"}
                 value={name}
@@ -284,6 +295,7 @@ export function ModelCardModal({
           <div>
             <div className="route-endpoint-label">请求地址 (Base URL)</div>
             <input
+              aria-label="请求地址 (Base URL)"
               className="input mono"
               placeholder={
                 isFigure
@@ -309,6 +321,7 @@ export function ModelCardModal({
             </div>
             <input
               type="password"
+              aria-label="API Key"
               className="input mono"
               autoComplete="off"
               placeholder={

@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { makeSpring, runSpringJob, stopSpringJob, type SpringJob } from "../../lib/spring";
 import { useStudio } from "../../state/StudioContext";
+import { minimizedViewersForWork } from "../../state/useWindowsState";
 import type { AsideTabId, DetachablePanelId } from "../../types/studio";
 import { FiguresPanel } from "./FiguresPanel";
 import { FilesPanel } from "./FilesPanel";
@@ -53,7 +54,7 @@ export function AsidePanel() {
     revisions: { id: "revisions", label: `修改记录 (${activeWork.revisions.length})`, icon: "undo", tear: true },
   };
   const tabs = asideTabOrder.map((id) => tabMeta[id]).filter(Boolean);
-  const minimizedWindows = viewerWindows.filter((vw) => vw.minimized);
+  const minimizedWindows = minimizedViewersForWork(viewerWindows, activeWork.id);
 
   useLayoutEffect(() => {
     if (asideCollapsed) return;
@@ -218,7 +219,12 @@ export function AsidePanel() {
         </div>
       )}
 
-      <div className="aside-body" id="aside-body" ref={bodyRef}>
+      <div
+        className="aside-body"
+        id="aside-body"
+        ref={bodyRef}
+        style={minimizedWindows.length > 0 ? { paddingBottom: 64 + Math.min(48, minimizedWindows.length * 4) } : undefined}
+      >
         {bodyNode}
       </div>
     </section>

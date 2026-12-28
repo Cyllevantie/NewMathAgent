@@ -24,7 +24,7 @@
 .md-code-block code { background: transparent; padding: 0; font-size: 12px; }
 .md-table-wrap { overflow: auto; margin: 0.5em 0; }
 .md-preview table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
-.md-preview th, .md-preview td { border: 1px solid var(--border); padding: 5px 8px; vertical-align: top; }
+.md-preview th, .md-preview td { border: 1px solid var(--border); padding: 5px 8px; vertical-align: top; min-width: 5em; word-break: normal; overflow-wrap: anywhere; }
 .md-preview th { background: var(--bg-log); font-weight: 600; }
 
 .file-viewer-hint { font-size: 12.5px; color: var(--text-muted); padding: 10px 2px; }
@@ -54,7 +54,7 @@
 .image-viewport { position: relative; display: flex; align-items: flex-start; padding: 8px; }
 .image-viewport .file-viewer-hint { position: absolute; inset: 35% 0 auto; text-align: center; }
 .file-image-preview { display: block; flex: none; margin: auto; max-width: 100%; max-height: 100%; object-fit: contain; }
-.file-pdf-frame { display: block; height: 100%; width: 100%; border: none; background: #fff; }
+.file-pdf-frame { display: block; height: 100%; width: 100%; border: none; background: var(--bg-surface, #fff); }
 .pdf-page-host { position: relative; }
 .pdf-page-shell { margin: 8px auto; width: fit-content; max-width: 100%; }
 .pdf-page-host .pdf-page-shell .react-pdf__Page { width: fit-content; margin: 0; box-shadow: var(--shadow-sm); }
@@ -69,11 +69,9 @@
 .md-preview .katex-display { overflow-x: auto; overflow-y: hidden; padding: .35em 0; }
 .md-preview .katex { font-size: 1.08em; }
 .md-preview .katex-error { color: var(--text-secondary) !important; white-space: pre-wrap; }
-.md-preview th, .md-preview td { min-width: 5em; word-break: normal; overflow-wrap: anywhere; }
-.file-archive-row { flex-shrink: 0; }
 
 .file-archive-list { display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: auto; }
-.file-archive-row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-log); color: var(--text-primary); cursor: pointer; font-size: 12.5px; }
+.file-archive-row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-log); color: var(--text-primary); cursor: pointer; font-size: 12.5px; flex-shrink: 0; }
 .file-archive-row:hover { border-color: var(--brand-border); background: var(--brand-soft); }
 .file-archive-icon { flex-shrink: 0; }
 .file-list-card { container-type: inline-size; }
@@ -92,3 +90,60 @@
 .file-excel-table { border-collapse: collapse; font-size: 12px; min-width: 100%; }
 .file-excel-table td { border: 1px solid var(--border); padding: 4px 8px; white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
 .file-excel-table tr:first-child td { background: var(--bg-log); font-weight: 600; }
+
+/* Python syntax-highlighted code card inside file preview windows. */
+.py-code-card {
+  display: flex;
+  align-items: stretch;
+  width: max-content;
+  min-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  user-select: text;
+}
+.py-code-gutter { border-top-left-radius: var(--radius-sm); border-bottom-left-radius: var(--radius-sm); }
+.py-code-gutter {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex: none;
+  padding: 12px 9px 12px 12px;
+  border-right: 1px solid var(--border);
+  background: var(--bg-log);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.7;
+  text-align: right;
+  white-space: pre;
+  user-select: none;
+  opacity: 0.85;
+}
+.py-code-pre {
+  margin: 0;
+  padding: 12px 16px 12px 14px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  white-space: pre;
+  tab-size: 4;
+  color: var(--text-primary);
+  background: transparent;
+  flex: 1;
+}
+.py-tok-kw { color: #cf222e; font-weight: 600; }
+.py-tok-builtin { color: #0550ae; }
+.py-tok-str { color: #0a3069; }
+.py-tok-num { color: #0550ae; }
+.py-tok-comment { color: #6e7781; font-style: italic; }
+.py-tok-func { color: #8250df; font-weight: 600; }
+.py-tok-cls { color: #953800; font-weight: 600; }
+.py-tok-decorator { color: #8250df; }
+
+html[data-theme="dark"] .py-tok-kw { color: #ff7b72; }
+html[data-theme="dark"] .py-tok-builtin { color: #79c0ff; }
+html[data-theme="dark"] .py-tok-str { color: #a5d6ff; }
+html[data-theme="dark"] .py-tok-num { color: #79c0ff; }
+html[data-theme="dark"] .py-tok-comment { color: #8b949e; }
+html[data-theme="dark"] .py-tok-func { color: #d2a8ff; }
+html[data-theme="dark"] .py-tok-cls { color: #ffa657; }
+html[data-theme="dark"] .py-tok-decorator { color: #d2a8ff; }

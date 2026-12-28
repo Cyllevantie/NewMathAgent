@@ -182,6 +182,38 @@ export async function saveWorkspaceFigureWorkbench(
   });
 }
 
+/** Render the current live-edited HTML canvas content on the backend into a high-resolution PNG Blob. */
+export async function exportWorkbenchHtmlPng(
+  projectId: string,
+  payload: {
+    html_content: string;
+    width_px: number;
+    height_px: number;
+    palette_id: string;
+    custom_colors?: string[] | null;
+    alpha_pct?: number;
+    cmap_id?: string;
+    custom_cmap_stops?: string[] | null;
+  },
+): Promise<Blob> {
+  const resp = await fetch(`/api/workspaces/${encodeURIComponent(projectId)}/figures/export/png`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!resp.ok) {
+    let msg = `HTTP ${resp.status}`;
+    try {
+      const data = await resp.json();
+      msg = typeof data?.detail === "string" ? data.detail : data?.detail?.message || msg;
+    } catch {
+      /* ignore non-json */
+    }
+    throw new Error(msg);
+  }
+  return resp.blob();
+}
+
 export async function fetchFigureCandidates(projectId: string, figId: string): Promise<FigureCandidatesResponse> {
   return reqJson<FigureCandidatesResponse>(
     `/api/workspaces/${encodeURIComponent(projectId)}/figures/${encodeURIComponent(figId)}/candidates`,

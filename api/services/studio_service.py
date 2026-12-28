@@ -696,7 +696,16 @@ def list_documents_payload(project_id: str, ws: WorkspacePaths) -> dict[str, Any
             if rel in seen:
                 continue
             ext = safe_path.suffix.lower()
-            if source != "deliverable" and ext not in READABLE_TEXT_EXTS and ext not in PREVIEW_MEDIA_EXTS:
+            if ext not in READABLE_TEXT_EXTS and ext not in PREVIEW_MEDIA_EXTS:
+                continue
+            rel_norm = rel
+            # Hide LaTeX preamble/config bundles and duplicated 产物/其他 mirrors from the contestant-facing list.
+            parts_l = [part.lower() for part in safe_path.relative_to(base).parts]
+            if any(part in ("_base", "base", "ai_tools") for part in parts_l) or safe_path.name.lower() == "latex_packages.tex":
+                continue
+            if rel_norm.startswith("产物/其他/正文/") or rel_norm.startswith("产物/其他/内部报告/"):
+                continue
+            if ext in (".aux", ".log", ".out", ".toc") or safe_path.name.endswith((".bak", ".tmp")):
                 continue
             if ext == ".json" and source == "report" and not safe_path.name.endswith(
                 (

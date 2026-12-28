@@ -21,6 +21,7 @@ export function WorkbenchView() {
     chatPaneWidth,
     setChatPaneWidth,
     toggleWorkRun,
+    workRunBusy,
     openFileLocation,
   } = useStudio();
   const splitRef = useRef<HTMLDivElement>(null);
@@ -77,8 +78,18 @@ export function WorkbenchView() {
           <button type="button" className="btn btn-sm" onClick={() => openFileLocation(activeWork.outputDir)}>
             <Icon name="folder-open" size={12} /> 打开文件位置
           </button>
-          <button type="button" className="btn btn-sm" onClick={toggleWorkRun}>
-            {activeWork.status === "running" ? "停止运行" : "继续推进"}
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={workRunBusy}
+            onClick={toggleWorkRun}
+            title={activeWork.status === "running"
+              ? "停止当前正在运行的阶段"
+              : activeWork.status === "failed"
+                ? `当前为失败状态：将从 ${activeWork.currentStage} 继续（若上游哈希变化可能回退）。本阶段生效模型：${activeModelSettings.stageModels?.[activeWork.currentStage] || activeModelSettings.primaryModel}。如遇配额/模型错误请先切换模型。`
+                : `将从 ${activeWork.currentStage} 继续推进`}
+          >
+            {activeWork.status === "running" ? "停止运行" : activeWork.status === "failed" ? `重试推进 (${activeWork.currentStage})` : "继续推进"}
           </button>
         </div>
       </header>

@@ -60,7 +60,7 @@ function isFigureCard(card: ModelCardItem): boolean {
 }
 
 export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, onDelete, collapsible = false }: ModelCardsSectionProps) {
-  const [testingId, setTestingId] = useState<string | null>(null);
+  const [testingIds, setTestingIds] = useState<Set<string>>(() => new Set());
   const [testBadges, setTestBadges] = useState<Record<string, { ok: boolean; text: string }>>({});
   const [filterKind, setFilterKind] = useState<"all" | "general" | "image_gen">("all");
   const [collapsed, setCollapsed] = useState(false);
@@ -74,7 +74,7 @@ export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, on
       : cards.filter((c) => (filterKind === "image_gen" ? isFigureCard(c) : !isFigureCard(c)));
 
   const handleQuickTest = async (card: ModelCardItem) => {
-    setTestingId(card.id);
+    setTestingIds((prev) => new Set(prev).add(card.id));
     const t0 = performance.now();
     try {
       const res = await testCardConnection({
@@ -99,7 +99,11 @@ export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, on
         [card.id]: { ok: false, text: err instanceof Error ? err.message : "测试失败" },
       }));
     } finally {
-      setTestingId(null);
+      setTestingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(card.id);
+        return next;
+      });
     }
   };
 
@@ -117,21 +121,21 @@ export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, on
             <div className="card-kind-tabs" role="tablist" aria-label="筛选卡片类型">
               <button
                 type="button"
-                className={`card-kind-tab${filterKind === "all" ? " active" : ""}`}
+                role="tab" aria-selected={filterKind === "all"} className={`card-kind-tab${filterKind === "all" ? " active" : ""}`}
                 onClick={() => setFilterKind("all")}
               >
                 全部 ({cards.length})
               </button>
               <button
                 type="button"
-                className={`card-kind-tab${filterKind === "general" ? " active" : ""}`}
+                role="tab" aria-selected={filterKind === "general"} className={`card-kind-tab${filterKind === "general" ? " active" : ""}`}
                 onClick={() => setFilterKind("general")}
               >
                 通用 ({generalCount})
               </button>
               <button
                 type="button"
-                className={`card-kind-tab${filterKind === "image_gen" ? " active" : ""}`}
+                role="tab" aria-selected={filterKind === "image_gen"} className={`card-kind-tab${filterKind === "image_gen" ? " active" : ""}`}
                 onClick={() => setFilterKind("image_gen")}
               >
                 绘图 ({figureCount})
@@ -184,11 +188,11 @@ export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, on
                     <button
                       type="button"
                       className="btn btn-xs"
-                      disabled={testingId === card.id}
+                      disabled={testingIds.has(card.id)}
                       title="测试此卡片连通性"
                       onClick={() => void handleQuickTest(card)}
                     >
-                      {testingId === card.id ? "…" : "测连通"}
+                      {testingIds.has(card.id) ? "…" : "测连通"}
                     </button>
                     <button type="button" className="btn btn-xs" onClick={() => onEdit(card)}>
                       编辑

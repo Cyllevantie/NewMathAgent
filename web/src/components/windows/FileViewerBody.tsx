@@ -5,9 +5,10 @@ import {
   fetchWorkspaceExcelPreview, workspaceDocumentRawUrl, type BackendArchiveListing, type BackendExcelPreview,
 } from "../../api/client";
 import { useStudio } from "../../state/StudioContext";
-import type { ViewerWindow } from "../../types/studio";
+import type { FileItem, ViewerWindow } from "../../types/studio";
 import { ImagePreview } from "./ImagePreview";
 import { Icon } from "../common/Icon";
+import { PythonCodeView } from "./PythonCodeView";
 
 const MarkdownPreview = lazy(() => import("./MarkdownPreview").then(m => ({ default: m.MarkdownPreview })));
 const PdfPreview = lazy(() => import("./PdfPreview"));
@@ -41,7 +42,13 @@ function Excel({ data, select }: { data: BackendExcelPreview; select: (sheet: st
   </div>;
 }
 
-function FileContent({ vw, entry, version }: { vw: ViewerWindow; entry: string; version: string }) {
+function FileContent({ vw, entry, version, projectFiles, onOpenFile }: {
+  vw: ViewerWindow;
+  entry: string;
+  version: string;
+  projectFiles: FileItem[];
+  onOpenFile: (f: FileItem) => void;
+}) {
   const project = vw.projectId || "";
   const path = vw.artifactPath || vw.sourcePath;
   const kind = entry ? kindOf(entry) : vw.previewKind || kindOf(path);
@@ -50,7 +57,7 @@ function FileContent({ vw, entry, version }: { vw: ViewerWindow; entry: string; 
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const url = workspaceDocumentRawUrl(project, path, { entry, version });
-  const download = workspaceDocumentRawUrl(project, path, { entry, inline: false });
+  const download = workspaceDocumentRawUrl(project, path, { entry, inline: false, version: version || undefined });
   useEffect(() => {
     if (!project || !vw.artifactPath) return;
     let live = true;
@@ -93,13 +100,64 @@ function FileContent({ vw, entry, version }: { vw: ViewerWindow; entry: string; 
   const text = vw.artifactPath ? data.text : vw.content || "";
   if (text === undefined) return <div className="file-viewer-hint">正在读取文件…</div>;
   return <div className="file-text-scroll">
-    {kind === "markdown" ? <MarkdownPreview content={text} imageUrl={linkedImage} /> : <pre className="mono file-viewer-pre">{text}</pre>}
+    {kind === "markdown" ? (
+        <MarkdownPreview
+          content={text}
+          imageUrl={linkedImage}
+          onFileLink={(rel) => openMarkdownFileLink(rel, path, entry, projectFiles, onOpenFile)}
+        />
+      ) : /\.pyi?$/i.test(entry || path) ? (
+        <PythonCodeView text={text} />
+      ) : <pre className="mono file-viewer-pre">{text}</pre>}
     {data.truncated && <div className="file-viewer-hint">内容较长，仅显示前部分。</div>}
   </div>;
 }
 
+function openMarkdownFileLink(
+  raw: string,
+  docPath: string,
+  entry: string,
+  files: FileItem[],
+  openFile: (f: FileItem) => void,
+) {
+  let clean = raw.replace(/\\/g, "/").replace(/^\.\//, "");
+  try {
+    clean = decodeURIComponent(clean);
+  } catch {
+    /* ignore malformed URI */
+  }
+  const base = clean.split("/").pop() || clean;
+  const matched = files.find((f) => (f.artifactPath || f.name) === clean || f.name === clean)
+    || files.find((f) => (f.artifactPath || f.name).endsWith("/" + clean))
+    || files.find((f) => (f.name || "").split("/").pop() === base);
+  if (matched) {
+    openFile(matched);
+    return;
+  }
+  const baseDir = (entry ? docPath + "/" + entry : docPath).split("/").slice(0, -1);
+  for (const part of clean.split("/")) {
+    if (part === "..") {
+      if (baseDir.length > 1) baseDir.pop();
+    } else if (part && part !== ".") {
+      baseDir.push(part);
+    }
+  }
+  const relPath = baseDir.join("/");
+  if (!relPath) return;
+  openFile({
+    id: "mdlink-" + relPath,
+    name: relPath.split("/").pop() || relPath,
+    kind: "文件",
+    size: "",
+    stage: "",
+    content: "",
+    artifactPath: relPath,
+    ext: "." + (relPath.split(".").pop() || "").toLowerCase(),
+  });
+}
+
 export function FileViewerBody({ vw }: { vw: ViewerWindow }) {
-  const { activeWork, openFileLocation, openTextRevise } = useStudio();
+  const { activeWork, openFileLocation, openTextRevise, openFileViewer } = useStudio();
   const project = vw.projectId || "";
   const path = vw.artifactPath || vw.sourcePath || vw.title;
   const remote = Boolean(vw.artifactPath && project);
@@ -113,7 +171,7 @@ export function FileViewerBody({ vw }: { vw: ViewerWindow }) {
   const file = current && remote ? activeWork.files.find(f => f.artifactPath === path) : undefined;
   const version = file?.version || "";
   const viewName = entry || path;
-  const download = workspaceDocumentRawUrl(project, path, { entry, inline: false });
+  const download = workspaceDocumentRawUrl(project, path, { entry, inline: false, version: version || undefined });
   const images = (listing?.entries || []).filter(f => !f.is_dir && kindOf(f.path) === "image");
   const imageIndex = images.findIndex(f => f.path === entry);
   const step = (n: number) => { if (images[imageIndex+n]) setEntry(images[imageIndex+n].path); };
@@ -141,8 +199,8 @@ export function FileViewerBody({ vw }: { vw: ViewerWindow }) {
       }}>让 Agent 修改此文件</button>}
     </div>
     {archive && <div className="file-archive-toolbar">
-      {entry ? <button className="btnbtn-sm" onClick={() => setEntry("")}><Icon name="arrow-left" size={12} /> 返回压缩包目录</button> :
-        prefix ? <button className="btnbtn-sm" onClick={() => setPrefix(listing?.parent || "")}><Icon name="arrow-left" size={12} /> 上级目录</button> :
+      {entry ? <button className="btn btn-sm" onClick={() => setEntry("")}><Icon name="arrow-left" size={12} /> 返回压缩包目录</button> :
+        prefix ? <button className="btn btn-sm" onClick={() => setPrefix(listing?.parent || "")}><Icon name="arrow-left" size={12} /> 上级目录</button> :
           <span className="badge badge-brand">根目录</span>}
       <span className="mono muted truncate" title={entry || prefix}>{entry || prefix || "/"}</span>
       {imageIndex >= 0 && images.length > 1 && <div className="preview-controls">
@@ -168,7 +226,7 @@ export function FileViewerBody({ vw }: { vw: ViewerWindow }) {
         <div className="file-reader-content" data-selectable-doc={current ? (kindOf(viewName) === "markdown" ? "markdown" : "file") : undefined}
           data-doc-file={entry ? path + " › " + entry : vw.sourceFile} data-doc-file-id={vw.fileId}>
           <Suspense fallback={<div className="file-viewer-hint">正在加载预览…</div>}>
-            <FileContent key={viewName} vw={vw} entry={entry} version={version} />
+            <FileContent key={viewName} vw={vw} entry={entry} version={version} projectFiles={activeWork.files} onOpenFile={(f) => openFileViewer(f, activeWork)} />
           </Suspense>
         </div>}
   </div>;

@@ -217,6 +217,7 @@ def sync_figure_to_paper(ws: Any, fig_id: str) -> dict[str, Any]:
 
     with _SYNC_LOCK:
         changed: list[str] = []
+        backups: list[tuple[Path, bytes | None]] = []
         for include in includes:
             dst = paper_fig_dir / include
             if not dst.suffix:
@@ -224,6 +225,7 @@ def sync_figure_to_paper(ws: Any, fig_id: str) -> dict[str, Any]:
             src = source_png if dst.suffix.lower() == ".png" else source_pdf
             if not src.is_file():
                 continue
+            backups.append((dst, dst.read_bytes() if dst.is_file() else None))
             generator = paper_fig_dir / f"gen_{Path(include).stem}.py"
             if generator.is_file():
                 # Local notation-corrected variants (e.g. fig_mechanism_signal_mu.pdf)
@@ -267,13 +269,21 @@ def sync_figure_to_paper(ws: Any, fig_id: str) -> dict[str, Any]:
             shutil.copy2(main_pdf, backup)
         ok, err = _run_xelatex(paper_dir)
         if not ok:
+            for dst_b, content_b in backups:
+                try:
+                    if content_b is None:
+                        dst_b.unlink(missing_ok=True)
+                    elif not dst_b.is_file() or dst_b.read_bytes() != content_b:
+                        dst_b.write_bytes(content_b)
+                except OSError:
+                    pass
             if backup.is_file():
                 try:
                     shutil.copy2(backup, main_pdf)
                 except OSError:
                     pass
             backup.unlink(missing_ok=True)
-            return {"paper_synced": False, "note": f"论文源图已更新（{', '.join(changed)}），但{err}", "includes": includes, "changed": changed}
+            return {"paper_synced": False, "note": f"已回滚论文源图与成品 PDF（未生效：{', '.join(changed)}）：{err}", "includes": includes, "changed": changed}
         backup.unlink(missing_ok=True)
         new_hash = hashlib.sha256(main_pdf.read_bytes()).hexdigest()
         notes: list[str] = []

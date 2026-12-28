@@ -91,7 +91,7 @@ export function WorkbenchInspector({
   const selAnn =
     selection?.type === "annotation" ? item.annotations.find((a) => a.id === selection.id) : undefined;
 
-  const patchNode = (fn: (n: SceneNode) => void, recordUndo = false, styleEdit = false) => {
+  const patchNode = (fn: (n: SceneNode) => void, recordUndo = true, styleEdit = false) => {
     if (!selNode) return;
     if (styleEdit) onEditingStylePulse();
     fs.updateActiveWbItem((prev) => {
@@ -589,7 +589,7 @@ export function WorkbenchInspector({
                   <input
                     className="input"
                     value={item.caption || ""}
-                    onChange={(e) => fs.updateActiveWbItem((prev) => ({ ...prev, caption: e.target.value }))}
+                    onChange={(e) => fs.updateActiveWbItem((prev) => ({ ...prev, caption: e.target.value }), true)}
                   />
                 </div>
               </div>
@@ -619,7 +619,7 @@ export function WorkbenchInspector({
                           const a = prev.annotations.find((x) => x.id === selAnn.id);
                           if (a) a.x = Number(e.target.value);
                           return prev;
-                        })
+                        }, true)
                       }
                     />
                   </div>
@@ -633,7 +633,7 @@ export function WorkbenchInspector({
                           const a = prev.annotations.find((x) => x.id === selAnn.id);
                           if (a) a.y = Number(e.target.value);
                           return prev;
-                        })
+                        }, true)
                       }
                     />
                   </div>
@@ -647,7 +647,7 @@ export function WorkbenchInspector({
                           const a = prev.annotations.find((x) => x.id === selAnn.id);
                           if (a) a.w = Math.max(60, Number(e.target.value));
                           return prev;
-                        })
+                        }, true)
                       }
                     />
                   </div>
@@ -661,7 +661,7 @@ export function WorkbenchInspector({
                           const a = prev.annotations.find((x) => x.id === selAnn.id);
                           if (a) a.h = Math.max(28, Number(e.target.value));
                           return prev;
-                        })
+                        }, true)
                       }
                     />
                   </div>
@@ -681,7 +681,7 @@ export function WorkbenchInspector({
                         const a = prev.annotations.find((x) => x.id === selAnn.id);
                         if (a) a.text = e.target.value;
                         return prev;
-                      })
+                      }, true)
                     }
                   />
                 </div>
@@ -697,7 +697,7 @@ export function WorkbenchInspector({
                           const a = prev.annotations.find((x) => x.id === selAnn.id);
                           if (a) a.formula = e.target.value;
                           return prev;
-                        })
+                        }, true)
                       }
                     />
                   </div>
@@ -715,7 +715,7 @@ export function WorkbenchInspector({
                           const a = prev.annotations.find((x) => x.id === selAnn.id);
                           if (a) a.fontSize = Number(e.target.value);
                           return prev;
-                        })
+                        }, true)
                       }
                     />
                   </div>
@@ -729,7 +729,7 @@ export function WorkbenchInspector({
                           const a = prev.annotations.find((x) => x.id === selAnn.id);
                           if (a) a.color = e.target.value.toUpperCase();
                           return prev;
-                        });
+                        }, true);
                       }}
                     />
                     <span>{(selAnn.color || "#E64B35").toUpperCase()}</span>
@@ -800,7 +800,7 @@ export function WorkbenchInspector({
                         fs.updateActiveWbItem((prev) => ({
                           ...prev,
                           styleOpts: { ...(prev.styleOpts || {}), fontSize: Number(e.target.value) },
-                        }))
+                        }), true)
                       }
                     />
                   </div>
@@ -816,7 +816,7 @@ export function WorkbenchInspector({
                         fs.updateActiveWbItem((prev) => ({
                           ...prev,
                           styleOpts: { ...(prev.styleOpts || {}), lineWidth: Number(e.target.value) },
-                        }))
+                        }), true)
                       }
                     />
                   </div>
@@ -885,7 +885,7 @@ export function WorkbenchInspector({
                       fs.updateActiveWbItem((prev) => ({
                         ...prev,
                         styleOpts: { ...(prev.styleOpts || {}), xlabel: e.target.value },
-                      }))
+                      }), true)
                     }
                   />
                 </div>
@@ -898,7 +898,7 @@ export function WorkbenchInspector({
                       fs.updateActiveWbItem((prev) => ({
                         ...prev,
                         styleOpts: { ...(prev.styleOpts || {}), ylabel: e.target.value },
-                      }))
+                      }), true)
                     }
                   />
                 </div>
@@ -907,7 +907,7 @@ export function WorkbenchInspector({
                   <input
                     className="input"
                     value={item.caption || ""}
-                    onChange={(e) => fs.updateActiveWbItem((prev) => ({ ...prev, caption: e.target.value }))}
+                    onChange={(e) => fs.updateActiveWbItem((prev) => ({ ...prev, caption: e.target.value }), true)}
                   />
                 </div>
               </div>
@@ -924,8 +924,7 @@ export function WorkbenchInspector({
                         type="button"
                         className={`cmap-pill${(item.cmapId || fs.activeCmapId) === cm.id ? " active" : ""}`}
                         onClick={() => {
-                          fs.selectColormap(cm.id);
-                          fs.updateActiveWbItem((prev) => ({ ...prev, cmapId: cm.id }), true);
+                          fs.updateActiveWbItem((prev) => ({ ...prev, cmapId: cm.id, customCmapStops: cm.stops }), true);
                         }}
                       >
                         <span className="cmap-grad" style={{ background: `linear-gradient(90deg,${cm.stops.join(",")})` }} />
@@ -1050,7 +1049,7 @@ export function WorkbenchInspector({
                         min={20}
                         max={100}
                         value={Math.round(st.alpha ?? 100)}
-                        onChange={(e) => patchNode((n) => { n.style!.alpha = Math.max(20, Math.min(100, Number(e.target.value))); }, false, true)}
+                        onChange={(e) => patchNode((n) => { n.style!.alpha = Math.max(20, Math.min(100, Number(e.target.value))); }, true, true)}
                       />
                     </div>
                   </div>
@@ -1147,7 +1146,7 @@ export function WorkbenchInspector({
                         type="color"
                         value={effText}
                         onPointerDown={() => fs.pushWorkbenchUndo()}
-                        onChange={(e) => patchNode((n) => { n.style!.textColor = e.target.value.toUpperCase(); }, false, true)}
+                        onChange={(e) => patchNode((n) => { n.style!.textColor = e.target.value.toUpperCase(); }, true, true)}
                       />
                       <span>{effText}</span>
                     </label>
@@ -1176,7 +1175,7 @@ export function WorkbenchInspector({
                         type="color"
                         value={effFill}
                         onPointerDown={() => fs.pushWorkbenchUndo()}
-                        onChange={(e) => patchNode((n) => { n.style!.fill = e.target.value.toUpperCase(); }, false, true)}
+                        onChange={(e) => patchNode((n) => { n.style!.fill = e.target.value.toUpperCase(); }, true, true)}
                       />
                       <span>{effFill}</span>
                     </label>
@@ -1185,7 +1184,7 @@ export function WorkbenchInspector({
                         type="color"
                         value={effStroke}
                         onPointerDown={() => fs.pushWorkbenchUndo()}
-                        onChange={(e) => patchNode((n) => { n.style!.stroke = e.target.value.toUpperCase(); }, false, true)}
+                        onChange={(e) => patchNode((n) => { n.style!.stroke = e.target.value.toUpperCase(); }, true, true)}
                       />
                       <span>{effStroke}</span>
                     </label>
@@ -1226,7 +1225,7 @@ export function WorkbenchInspector({
                         min={0.5}
                         max={4.5}
                         value={st.sw ?? 1.5}
-                        onChange={(e) => patchNode((n) => { n.style!.sw = Number(e.target.value); }, false, true)}
+                        onChange={(e) => patchNode((n) => { n.style!.sw = Number(e.target.value); }, true, true)}
                       />
                     </div>
                     <div className="insp-pill-input">
@@ -1236,7 +1235,7 @@ export function WorkbenchInspector({
                         min={0}
                         max={32}
                         value={st.r ?? 9}
-                        onChange={(e) => patchNode((n) => { n.style!.r = Number(e.target.value); }, false, true)}
+                        onChange={(e) => patchNode((n) => { n.style!.r = Number(e.target.value); }, true, true)}
                       />
                     </div>
                   </div>
@@ -1282,7 +1281,7 @@ export function WorkbenchInspector({
                       const edge = prev.scene?.edges.find((x) => x.id === selEdge.id);
                       if (edge) edge.label = e.target.value;
                       return prev;
-                    })
+                    }, true)
                   }
                 />
               </div>
@@ -1338,7 +1337,7 @@ export function WorkbenchInspector({
                         const edge = prev.scene?.edges.find((x) => x.id === selEdge.id);
                         if (edge) edge.sw = Number(e.target.value);
                         return prev;
-                      });
+                      }, true);
                     }}
                   />
                 </div>
@@ -1353,7 +1352,7 @@ export function WorkbenchInspector({
                         const edge = prev.scene?.edges.find((x) => x.id === selEdge.id);
                         if (edge) edge.color = e.target.value.toUpperCase();
                         return prev;
-                      });
+                      }, true);
                     }}
                   />
                   <span>{(selEdge.color || tokens.neutral.wireStroke).toUpperCase()}</span>
@@ -1432,7 +1431,7 @@ export function WorkbenchInspector({
                               const g = prev.scene?.groups.find((x) => x.id === selGroup.id);
                               if (g) g[k] = Number(e.target.value);
                               return prev;
-                            })
+                            }, true)
                           }
                         />
                       </div>
@@ -1448,7 +1447,7 @@ export function WorkbenchInspector({
                           const g = prev.scene?.groups.find((x) => x.id === selGroup.id);
                           if (g) g.label = e.target.value;
                           return prev;
-                        })
+                        }, true)
                       }
                     />
                   </div>
@@ -1524,7 +1523,7 @@ export function WorkbenchInspector({
                       fs.updateActiveWbItem((prev) => {
                         if (prev.scene) prev.scene.canvas.w = Math.max(360, Number(e.target.value) || 960);
                         return prev;
-                      })
+                      }, true)
                     }
                   />
                 </div>
@@ -1539,7 +1538,7 @@ export function WorkbenchInspector({
                       fs.updateActiveWbItem((prev) => {
                         if (prev.scene) prev.scene.canvas.h = Math.max(240, Number(e.target.value) || 560);
                         return prev;
-                      })
+                      }, true)
                     }
                   />
                 </div>
@@ -1582,7 +1581,7 @@ export function WorkbenchInspector({
                       fs.updateActiveWbItem((prev) => {
                         if (prev.scene) prev.scene.canvas.bg = e.target.value.toUpperCase();
                         return prev;
-                      })
+                      }, true)
                     }
                   />
                   <span>{(item.scene?.canvas.bg || "#FFFFFF").toUpperCase()}</span>
@@ -1597,8 +1596,10 @@ export function WorkbenchInspector({
               <div className="insp-field">
                 <span className="insp-label">全局字体</span>
                 <select
+                  key={item.key + "::font"}
                   className="select"
-                  defaultValue="sans"
+                  aria-label="全局字体"
+                  defaultValue={item.styleOpts?.fontFamily || "sans"}
                   onChange={(e) => onApplySmartOp(e.target.value === "serif" ? "serif" : e.target.value === "mono" ? "mono" : "sans")}
                 >
                   {FONTS.map((f) => (
@@ -1643,8 +1644,7 @@ export function WorkbenchInspector({
                         value={hex.length === 7 ? hex : "#1E4E79"}
                         onChange={(e) => {
                           const val = e.target.value.toUpperCase();
-                          fs.setSlotColor(idx, val);
-                          fs.updateActiveWbItem((prev) => {
+                                                    fs.updateActiveWbItem((prev) => {
                             const nextCols = [...(prev.customColors?.length ? prev.customColors : tokens.colors)];
                             while (nextCols.length <= idx) nextCols.push("#1E4E79");
                             nextCols[idx] = val;

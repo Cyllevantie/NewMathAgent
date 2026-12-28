@@ -15,13 +15,38 @@ import { FileViewerBody } from "./FileViewerBody";
 import { FloatingWindowFrame } from "./FloatingWindowFrame";
 import { Icon } from "../common/Icon";
 
-function DetachedPanelBody({ panelId }: { panelId: DetachablePanelId }) {
-  if (panelId === "figures") return <FiguresPanel />;
-  if (panelId === "files") return <FilesPanel />;
-  if (panelId === "revisions") return <RevisionsPanel />;
-  if (panelId === "portfolio") return <PortfolioContent />;
-  if (panelId === "figure-workbench") return <FigureWorkbenchContent />;
-  return <AtlasContent />;
+function DetachedPanelBody({ panelId, workId }: { panelId: DetachablePanelId; workId?: string }) {
+  const { works, activeWorkId, selectWork, viewerWindows, closeViewer } = useStudio();
+  const boundWork = workId && panelId !== "portfolio" && panelId !== "atlas" && panelId !== "figure-workbench"
+    ? works.find((w) => w.id === workId)
+    : undefined;
+  const isBackground = Boolean(boundWork && boundWork.id !== activeWorkId);
+  const switchToBound = () => {
+    if (!boundWork) return;
+    selectWork(boundWork.id);
+  };
+  const banner = isBackground && boundWork ? (
+    <div className="detached-work-banner" role="status">
+      <span className="truncate">本浮窗绑定作品：{boundWork.name}</span>
+      <button type="button" className="btn btn-xs btn-soft" onClick={switchToBound}>切换为当前作品</button>
+    </div>
+  ) : null;
+  let body: React.ReactNode = null;
+  if (panelId === "figures") body = <FiguresPanel targetWork={boundWork} />;
+  else if (panelId === "files") body = <FilesPanel targetWork={boundWork} />;
+  else if (panelId === "revisions") body = <RevisionsPanel targetWork={boundWork} />;
+  else if (panelId === "portfolio") body = <PortfolioContent />;
+  else if (panelId === "figure-workbench") body = <FigureWorkbenchContent />;
+  else body = <AtlasContent />;
+  void viewerWindows;
+  void closeViewer;
+  if (!banner) return body;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
+      {banner}
+      <div style={{ flex: 1, minHeight: 0, overflow: "auto" }}>{body}</div>
+    </div>
+  );
 }
 
 export function FloatingWindowsLayer() {
@@ -51,9 +76,7 @@ export function FloatingWindowsLayer() {
           <Icon name="x" size={12} /> 关闭全部预览 ({visibleViewers.length})
         </button>
       )}
-      {viewerWindows
-        .filter((vw) => !vw.minimized)
-        .map((item) => {
+      {visibleViewers.map((item) => {
           const project = item.kind === "figure" && item.figId ? works.find(w => w.id === item.projectId) : null;
           const live = project?.figures.find(f => f.id === item.figId);
           const missing = project && !project.isDemo && !live;
@@ -111,7 +134,7 @@ export function FloatingWindowsLayer() {
           key={`panel:${panelId}`}
           winType="panel"
           winId={panelId}
-          title={PANEL_LABELS[panelId] || panelId}
+          title={(PANEL_LABELS[panelId] || panelId) + (p.workId && works.find((w) => w.id === p.workId) && panelId !== "portfolio" && panelId !== "atlas" && panelId !== "figure-workbench" ? ` · ${works.find((w) => w.id === p.workId)!.name}` : "")}
           x={p.x}
           y={p.y}
           w={p.w}
@@ -122,7 +145,7 @@ export function FloatingWindowsLayer() {
           onRectCommit={(rect) => updateWindowRect("panel", panelId, rect)}
           onClose={() => closeDetachedPanel(panelId)}
         >
-          <DetachedPanelBody panelId={panelId} />
+          <DetachedPanelBody panelId={panelId} workId={p.workId} />
         </FloatingWindowFrame>
       ))}
 

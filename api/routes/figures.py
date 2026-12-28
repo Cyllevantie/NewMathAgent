@@ -556,6 +556,22 @@ def get_workspace_figure_candidates(project_id: str, fig_id: str, request: Reque
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+
+def _reject_if_workspace_running(ws: Any) -> None:
+    """Prevent concurrent figure rewrites/selection from racing the active main pipeline."""
+    from core.orchestrator.run_lock import inspect_run_lock
+    try:
+        lock = inspect_run_lock(ws)
+    except Exception:
+        return
+    if lock.locked and not lock.stale:
+        unit = str(getattr(lock, "unit", "") or "当前阶段")
+        raise HTTPException(
+            status_code=409,
+            detail=f"当前工作区正在运行（{unit}），为避免与主流程并发写图或触发上游哈希回退，请在阶段结束/停止后再重新生成或切换版本。",
+        )
+
+
 @router.post("/api/workspaces/{project_id}/figures/{fig_id}/candidates/select")
 def post_workspace_figure_candidate_select(
     project_id: str,
@@ -565,6 +581,7 @@ def post_workspace_figure_candidate_select(
 ) -> dict[str, Any]:
     """Switch active workspace figure to one of the preserved artist drafts (creates undoable snapshot)."""
     _, ws, _ = require_workspace(request, project_id)
+    _reject_if_workspace_running(ws)
     paths = app_paths(request)
     try:
         res = switch_figure_candidate(ws, fig_id=fig_id, artist_id=body.artist_id, app_paths=paths)
@@ -583,6 +600,7 @@ async def post_workspace_figure_candidates_generate(
 ) -> dict[str, Any]:
     """Run publication Studio drafting (4-artist first_figure, 1-artist default experiment or 2nd form on demand, appendix)."""
     _, ws, _ = require_workspace(request, project_id)
+    _reject_if_workspace_running(ws)
     paths = app_paths(request)
     profile = load_workspace_model_profile(ws, paths)
     api_key = _safe_profile_key(paths, profile, ws=ws)
@@ -638,6 +656,7 @@ async def post_workspace_figure_regenerate(
 ) -> dict[str, Any]:
     """Generate ONE brand-new redesigned version at identical print size and append it to figure history."""
     _, ws, _ = require_workspace(request, project_id)
+    _reject_if_workspace_running(ws)
     paths = app_paths(request)
     profile = load_workspace_model_profile(ws, paths)
     api_key = _safe_profile_key(paths, profile, ws=ws)
@@ -710,6 +729,7 @@ def post_workspace_figure_regenerate_start(
     _, ws, _ = require_workspace(request, project_id)
     paths = app_paths(request)
     hub = sse_hub(request)
+    _reject_if_workspace_running(ws)
     store = WorkspaceStore(ws)
     profile = load_workspace_model_profile(ws, paths)
     api_key = _safe_profile_key(paths, profile, ws=ws)
@@ -1180,6 +1200,75 @@ async def post_workspace_render_designed_table(
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+class HtmlLiveExportPngRequest(BaseModel):
+    html_content: str = Field(default="", max_length=8_000_000)
+    width_px: int = Field(default=720, ge=100, le=8000)
+    height_px: int = Field(default=480, ge=60, le=8000)
+    palette_id: str = "blue"
+    custom_colors: list[str] | None = None
+    alpha_pct: float = 0.0
+    cmap_id: str = "parula"
+    custom_cmap_stops: list[str] | None = None
+
+
+@router.post("/api/workspaces/{project_id}/figures/export/png")
+async def post_workspace_figure_export_png(
+    project_id: str,
+    body: HtmlLiveExportPngRequest,
+    request: Request,
+) -> Response:
+    """Render the current in-memory HTML canvas content to a high-resolution PNG without touching paper figures."""
+    _, ws, _ = require_workspace(request, project_id)
+    if not body.html_content.strip():
+        raise HTTPException(status_code=400, detail="画布内容为空，无法导出 PNG。")
+    paths = app_paths(request)
+    import tempfile
+
+    from core.figures.html_export import export_html_to_pdf
+
+    width_mm = round(max(32.0, min(420.0, body.width_px * 25.4 / 96.0)), 2)
+    with tempfile.TemporaryDirectory(prefix="nma_fig_png_") as tmp_str:
+        tmp_dir = Path(tmp_str)
+        html_path = tmp_dir / "canvas.html"
+        pdf_path = tmp_dir / "canvas.pdf"
+        png_path = tmp_dir / "canvas.png"
+        html_path.write_text(body.html_content, encoding="utf-8")
+        palette_key = body.palette_id if body.palette_id and not body.palette_id.startswith("__custom") else "blue"
+
+        def _render() -> str:
+            res = export_html_to_pdf(
+                html_path,
+                pdf_path,
+                width_mm=width_mm,
+                height_mm=None,
+                palette=palette_key,
+                custom_colors=body.custom_colors,
+                alpha_pct=body.alpha_pct,
+                cmap_id=body.cmap_id or None,
+                custom_cmap_stops=body.custom_cmap_stops,
+                config_dir=paths.config_dir,
+                out_png=png_path,
+                dpi=220,
+                preserve_html_height=True,
+                run_dom_audit=False,
+            )
+            return "" if (res.ok and png_path.is_file()) else (res.error or "HTML 导出 PNG 失败")
+
+        err = await anyio.to_thread.run_sync(_render)
+        if err or not png_path.is_file():
+            raise HTTPException(status_code=422, detail=err or "导出 PNG 失败")
+        png_bytes = png_path.read_bytes()
+
+    return Response(
+        content=png_bytes,
+        media_type="image/png",
+        headers={
+            "Cache-Control": "no-store",
+            "Content-Disposition": 'attachment; filename="figure_export.png"',
+        },
+    )
 
 
 @router.get("/api/workspaces/{project_id}/figures/{fig_id}/candidates/{artist_id}/preview")

@@ -19,7 +19,7 @@
 
 ## 工作流程
 
-1. 按 `contest_profile.template` 读取 `writing_guide.md` 与 `roles.json`；按 `TASK_CONTRACT.json` 的 `problems` 数装配章节，只复制已启用角色文件。保留 `paper/result-values.tex` 与同名 JSON；英文赛检查图表英文覆盖。`in_paper` 模式在文末用 `blocks/ai_report.tex` 并填真实 `reports/AI_TOOL_USAGE.json`；`standalone_pdf` 模式登记独立 PDF。
+1. 按 `contest_profile.template` 读取 `writing_guide.md` 与 `roles.json`；按 `TASK_CONTRACT.json` 的 `problems` 数装配章节，只复制已启用角色文件。保留 `paper/result-values.tex` 与同名 JSON；英文赛检查图表英文覆盖。对照 `config/AI_USAGE_FACTS.json` 填 `reports/AI_TOOL_USAGE.json`（机构写模型厂商非 ZCode）；`in_paper` 写 `blocks/ai_report.tex`，`standalone_pdf` 登记独立详情 PDF。
 2. 按 `figures/registry.json` 的 `placement` 区分正文主图（`main`）与附录图（`appendix`，`\appfigure` 写入 `sections/A1_appendix.tex`），落盘 `fig_id | 版位 | 章节 | 结论 | 引出句 | 要点` 到 `work/paper/figure_narrative.md`。
 3. 按 `writing_craft.md` 逐章撰写（国赛要点）：
    - 摘要最后写：`n+2` 段，每问段含方法名+带单位数字+结论并加粗关键数字；600–900 字且一页内；关键词 4–6 个；无公式/图表/文献/交叉引用。
@@ -27,7 +27,7 @@
    - 每问按“目标/变量→约束/方程→求解算法→结果分析”展开；公式有引出、编号、无末尾标点、“其中”解释段，求解参数写全；结果用“观察→解释→影响”并回答题意；图表先引出再解释。
    - 检验至少 2 种（±20% 灵敏度、R²/RMSE/MAPE+残差、收敛/10 次 CV/蒙特卡洛 ≥1000）并写量化结论；评价按 3–4 优点（带证据）/2–3 缺点（忽略→偏差→改）/2–3 推广。
    - 结论边界与实测一致；机理图符号与正文同号；定理/证明同行给 `\eqref`。公式数值照抄 `DERIVATION_LEDGER.md`，经 `mcp_lookup_fact` 取值。
-4. 补充文献时调 `mcp_search_papers`/`mcp_register_citation` 入账，`\cite{}` 100% 命中 `LITERATURE_LEDGER.json`（5–15 篇、期刊 ≥60%）；AI 声明置参考文献前，第三人称“本参赛队”，100–180 字，指向《AI工具使用详情.pdf》。
+4. 补充文献时调 `mcp_search_papers`/`mcp_register_citation` 入账，`\cite{}` 100% 命中 `LITERATURE_LEDGER.json`（5–15 篇、期刊 ≥60%）；AI 声明在参考文献前，用官方句式并 \cite ai_tool 条目。
 5. 初稿过写后机械门禁（`--phase write`，含 `prose_lint`）与 Wave 1 并行只读裁判（公式数值照抄 ∥ 跨节一致），修复后过 Wave 2 文风合规裁判（按 `writing_craft.md` rubric）。
 6. 排版切低思考档位：`mcp_compile_tex(precompile_fix=True)` 编译并查 `layout_drift_diff`，`mcp_check_pdf_page` 抽页验收，只调间距与浮体，不改数值结论。可选宏包由新会话写入 `work/config/latex_packages.*`，未选不加载；已选逐项评估，能加分才用，不为用而用。
 7. 过终验（`--phase verify`）并由 `lib.delivery` 打包至 `产物/`。国赛正文按 30 页写足（≤30 页，目标 28–30 页；摘要另计、附录不限），不足先补实质内容；计页规则与 `paper/page-map.json` 由编排器生成，边界识别失败时补写 `paper/page-spec.json`（`schema_version=1` 与无重叠全页 `spans`）。

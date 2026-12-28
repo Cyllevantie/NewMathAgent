@@ -512,22 +512,24 @@ def _reference_rules(root: Path, lang: str, advisories: list[str]) -> None:
                                              f"参考文献条目疑缺作者：{line[:60]}"))
                 break
     if lang == "zh":
-        if not any(re.search(r"deepseek|chatgpt|claude|openai|gemini|AI\s*工具|大模型", line, re.I)
-                   for line in lines):
+        from core.ai_usage import is_ai_tool_bibitem
+        ai_lines = [line for line in lines if is_ai_tool_bibitem(line)]
+        lit_lines = [line for line in lines if not is_ai_tool_bibitem(line)]
+        if not ai_lines:
             advisories.append(_issue("WRITE-16", path, 0,
-                                     "中文赛参考文献未登记 AI 工具条目（工具名称、版本型号、开发机构、使用日期）"))
-        zh = sum(1 for line in lines if _CJK_RE.search(line))
-        en = len(lines) - zh
-        if not 5 <= len(lines) <= 15:
+                                     "中文赛参考文献未登记 AI 工具条目（建议写成 \\bibitem{ai_tool_...} 工具名称，版本型号，开发机构，使用日期）"))
+        zh = sum(1 for line in lit_lines if _CJK_RE.search(line))
+        en = len(lit_lines) - zh
+        if not 5 <= len(lit_lines) <= 15:
             advisories.append(_issue("WRITE-16", path, 0,
-                                     f"参考文献 {len(lines)} 篇，中文赛建议 5–15 篇（期刊为主、中文优先）"))
+                                     f"参考文献 {len(lit_lines)} 篇（不含 AI 工具条目），中文赛建议 5–15 篇（期刊为主、中文优先）"))
         elif not 2 <= en <= 4:
             advisories.append(_issue("WRITE-16", path, 0,
-                                     f"英文文献 {en} 篇，中文赛建议 2–4 篇"))
-        journals = sum(1 for line in lines if "[J]" in line)
-        if lines and journals / len(lines) < 0.6:
+                                     f"英文文献 {en} 篇（不含 AI 工具条目），中文赛建议 2–4 篇"))
+        journals = sum(1 for line in lit_lines if "[J]" in line)
+        if lit_lines and journals / len(lit_lines) < 0.6:
             advisories.append(_issue("WRITE-16", path, 0,
-                                     f"期刊文献 {journals}/{len(lines)} 篇，建议 ≥60% 为期刊 [J]"))
+                                     f"期刊文献 {journals}/{len(lit_lines)} 篇（不含 AI 工具条目），建议 ≥60% 为期刊 [J]"))
     else:
         if not 8 <= len(lines) <= 12:
             advisories.append(_issue("WRITE-16", path, 0,

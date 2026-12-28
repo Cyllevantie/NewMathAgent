@@ -43,9 +43,10 @@ function StudioShell() {
   }, [collapsed]);
   const [atlasEverOpened, setAtlasEverOpened] = useState(() => view === "atlas");
 
-  if (view === "atlas" && !atlasEverOpened) {
-    setAtlasEverOpened(true);
-  }
+  const effectiveAtlasEverOpened = atlasEverOpened || view === "atlas";
+  useEffect(() => {
+    if (view === "atlas" && !atlasEverOpened) setAtlasEverOpened(true);
+  }, [view, atlasEverOpened]);
 
   const sidebarSplitter = useSplitterResize({
     currentWidth: sidebarWidth,
@@ -75,7 +76,7 @@ function StudioShell() {
           onDoubleClick={sidebarSplitter.onDoubleClick}
         />}
         <main className="main-area">
-          {atlasEverOpened && (
+          {effectiveAtlasEverOpened && (
             <div style={{ display: view === "atlas" ? "flex" : "none", flex: 1, minWidth: 0, minHeight: 0, width: "100%", height: "100%" }}>
               <ErrorBoundary label="图集">
                 <AtlasView />

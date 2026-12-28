@@ -969,7 +969,18 @@ export function workspaceMetaToWorkItem(
     },
   ];
 
-  const histMessages = chatHist ? chatHistoryToMessages(chatHist.history || [], chatHist.pending_proposal) : [];
+  const rawHistMessages = chatHist ? chatHistoryToMessages(chatHist.history || [], chatHist.pending_proposal) : [];
+  const histMessages = rawHistMessages.map((m) => {
+    if (m.type !== "repair" || (m.status && m.status !== "active")) return m;
+    const st = normalizedUnitStates[m.stage]?.status;
+    if (st === "passed") return { ...m, status: "passed" as const };
+    if ((m.stage === currentStage || m.roundIndex < (normalizedUnitStates[m.stage]?.repairRounds || m.roundIndex)) && st === "running") {
+      return { ...m, status: "superseded" as const };
+    }
+    if (st === "failed") return { ...m, status: "failed" as const };
+    if (st === "cancelled") return { ...m, status: "cancelled" as const };
+    return m;
+  });
   let messages: ChatMessage[] = [...headerMessages, ...histMessages];
 
   const countdown = statusResp?.confirm_countdown || chatHist?.countdown || null;
@@ -1011,6 +1022,8 @@ export function workspaceMetaToWorkItem(
     asideTab: "stage-detail",
     confirmMode: meta.u1_confirm_mode || "manual",
     outputDir: meta.output_dir || detail?.deliverables_dir || `workspaces\\${meta.project_id}\\产物`,
+    teamNumber: meta.team_number || "",
+    createdAt: meta.created_at || "",
     isDemo: false,
     discussionEpoch: chatHist?.epoch || null,
     discussionMemory: chatHist?.memory || "",
@@ -1065,7 +1078,15 @@ export function mergeHydratedChatMessages(
     }
     return true;
   });
-  return pendingOutbox.length ? [...merged, ...pendingOutbox] : merged;
+  // Preserve locally surfaced failure action cards (not yet part of chat_history.jsonl) so polling does not erase them.
+  const localActionErrors = existing.filter(
+    (m): m is Extract<ChatMessage, { type: "agent" }> => m.type === "agent" && Boolean(m.actionButtons?.length) && Boolean(m.isError),
+  );
+  const dedupedLocalErrors = localActionErrors.filter(
+    (m) => !merged.some((h) => h.type === "agent" && h.isError && h.text.slice(0, 60) === m.text.slice(0, 60)),
+  );
+  const all = [...merged, ...dedupedLocalErrors];
+  return pendingOutbox.length ? [...all, ...pendingOutbox] : all;
 }
 
 export function telemetryToWorkMetrics(

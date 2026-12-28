@@ -308,6 +308,7 @@ export interface RepairChatMessage {
   issueCodes: string[];
   summary?: string;
   timestamp?: string;
+  status?: "active" | "passed" | "failed" | "cancelled" | "superseded";
 }
 
 export interface StepsChatMessage {
@@ -389,6 +390,7 @@ export interface AgentChatMessage {
   directPatchTone?: "ok" | "running" | "queued" | "warn" | "error";
   directPatchJobId?: string;
   directPatchOpId?: string;
+  actionButtons?: Array<{ label: string; kind: "open-settings" | "resume" }>;
   process?: ThoughtEntry[];
   processLive?: boolean;
   regenJobId?: string;
@@ -423,6 +425,8 @@ export interface WorkItem {
   asideTab: AsideTabId;
   confirmMode: ConfirmMode;
   outputDir: string;
+  teamNumber?: string;
+  createdAt?: string;
   isDemo?: boolean;
   chatModelOverride?: string | null;
   chatEffortOverride?: EffortLevel | null;
@@ -506,6 +510,7 @@ export interface ViewerWindow {
 }
 
 export interface DetachedPanel {
+  workId?: string;
   x: number;
   y: number;
   w: number;

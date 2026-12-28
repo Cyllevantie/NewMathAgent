@@ -59,13 +59,12 @@ export function LiveText({
     if (!chunk) return;
     const frames = Math.max(6, Math.round(windowMs / 16));
     const step = Math.max(1, Math.ceil(chunk.length / frames));
+    let shownCount = 0;
     const id = window.setInterval(() => {
-      setShown((current) => {
-        const next = Math.min(chunk.length, current + step);
-        if (next >= chunk.length) window.clearInterval(id);
-        growRef.current?.();
-        return next;
-      });
+      shownCount = Math.min(chunk.length, shownCount + step);
+      setShown(shownCount);
+      growRef.current?.();
+      if (shownCount >= chunk.length) window.clearInterval(id);
     }, 16);
     return () => window.clearInterval(id);
   }, [chunk, windowMs]);

@@ -38,6 +38,15 @@ export function StyledSelect({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
+  const focusOption = (idx: number) => {
+    window.requestAnimationFrame(() => {
+      const opts = menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]');
+      if (!opts || !opts.length) return;
+      const clamped = Math.max(0, Math.min(opts.length - 1, idx));
+      opts[clamped]?.focus();
+    });
+  };
+
   const selected = options.find((o) => o.value === value);
 
   useLayoutEffect(() => {
@@ -94,7 +103,31 @@ export function StyledSelect({
         aria-expanded={open}
         onClick={(e) => {
           e.stopPropagation();
-          setOpen((v) => !v);
+          setOpen((v) => {
+            const next = !v;
+            if (next) {
+              const selIdx = Math.max(0, options.findIndex((o) => o.value === value));
+              focusOption(selIdx);
+            }
+            return next;
+          });
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            e.stopPropagation();
+            const selIdx = Math.max(0, options.findIndex((o) => o.value === value));
+            if (!open) {
+              setOpen(true);
+              focusOption(e.key === "ArrowDown" ? selIdx : Math.max(0, selIdx - 1));
+            } else {
+              focusOption(e.key === "ArrowDown" ? selIdx + 1 : selIdx - 1);
+            }
+          } else if (e.key === "Escape" && open) {
+            e.preventDefault();
+            e.stopPropagation();
+            setOpen(false);
+          }
         }}
       >
         <span className="truncate">{selected?.label || placeholder}</span>
@@ -125,6 +158,28 @@ export function StyledSelect({
                   onClick={() => {
                     onChange(opt.value);
                     setOpen(false);
+                    window.requestAnimationFrame(() => triggerRef.current?.focus());
+                  }}
+                  onKeyDown={(e) => {
+                    const opts = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') || []);
+                    const idx = opts.indexOf(e.currentTarget);
+                    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const next = opts[(idx + (e.key === "ArrowDown" ? 1 : -1) + opts.length) % opts.length];
+                      next?.focus();
+                    } else if (e.key === "Escape") {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setOpen(false);
+                      triggerRef.current?.focus();
+                    } else if (e.key === "Home") {
+                      e.preventDefault();
+                      opts[0]?.focus();
+                    } else if (e.key === "End") {
+                      e.preventDefault();
+                      opts[opts.length - 1]?.focus();
+                    }
                   }}
                 >
                   <span className="styled-select-opt-main">

@@ -11,6 +11,7 @@ let client;
 let workspaceSync;
 let liveThinkingBus;
 let latexPackages;
+let textSelection;
 
 before(async () => {
   server = await createServer({
@@ -26,6 +27,7 @@ before(async () => {
   workspaceSync = await server.ssrLoadModule("/src/state/useWorkspaceSync.ts");
   liveThinkingBus = await server.ssrLoadModule("/src/lib/liveThinkingBus.ts");
   latexPackages = await server.ssrLoadModule("/src/data/latexPackages.ts");
+  textSelection = await server.ssrLoadModule("/src/hooks/useTextSelection.ts");
 });
 
 after(async () => {
@@ -850,5 +852,16 @@ describe("new-session LaTeX package options", () => {
     assert.match(view, /LatexPackageShowcaseModal/);
     assert.match(view, /section-collapse-btn/);
     assert.ok(view.includes("latex-pkg-preview-btn"));
+  });
+});
+
+describe("chat selection pill scroll isolation", () => {
+  test("ignores scrolls from unrelated containers and repositions only for ancestor scrolls", () => {
+    const fakeContainer = { contains: (n) => n === "chat-text-node" };
+    const stageLogBox = { contains: () => false };
+    assert.equal(textSelection.isScrollRelevantToSelection(stageLogBox, "chat-text-node"), false);
+    assert.equal(textSelection.isScrollRelevantToSelection(fakeContainer, "chat-text-node"), true);
+    assert.equal(textSelection.isScrollRelevantToSelection(documentLikeRoot(), "chat-text-node"), true);
+    function documentLikeRoot() { return { contains: () => true }; }
   });
 });

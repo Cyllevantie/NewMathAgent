@@ -21,6 +21,15 @@ import { useStudio } from "../state/StudioContext";
 import type { HtmlDomElementInfo } from "../types/figures";
 import { Icon } from "../components/common/Icon";
 
+let idCounter = 0;
+function nextLocalId(prefix: string): string {
+  idCounter += 1;
+  const rand = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID().replace(/-/g, "").slice(0, 8)
+    : Math.random().toString(36).slice(2, 10);
+  return `${prefix}_${rand}${idCounter.toString(36)}`;
+}
+
 export function FigureWorkbenchContent() {
   const fs = useFigureStudio();
   const studio = useStudio();
@@ -54,7 +63,23 @@ export function FigureWorkbenchContent() {
   const [palPopSearch, setPalPopSearch] = useState("");
 
   const viewportRef = useRef<HTMLDivElement>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
+  const pointerInCanvasRef = useRef(false);
   const styleTimerRef = useRef<number | null>(null);
+
+  // Keep pointer presence over the workbench shell up to date so window-level shortcuts only act when this view owns them.
+  useEffect(() => {
+    const el = shellRef.current;
+    if (!el) return;
+    const onEnter = () => { pointerInCanvasRef.current = true; };
+    const onLeave = () => { pointerInCanvasRef.current = false; };
+    el.addEventListener("pointerenter", onEnter);
+    el.addEventListener("pointerleave", onLeave);
+    return () => {
+      el.removeEventListener("pointerenter", onEnter);
+      el.removeEventListener("pointerleave", onLeave);
+    };
+  }, []);
 
   const pulseEditingStyle = useCallback(() => {
     setEditingStyle(true);
@@ -155,8 +180,14 @@ export function FigureWorkbenchContent() {
   // Keyboard shortcuts: Ctrl+Z / Ctrl+Y / Arrow nudge (Shift x5) / Delete / Escape
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const tag = ((e.target as HTMLElement)?.tagName || "").toUpperCase();
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const targetEl = e.target as HTMLElement | null;
+      const tag = (targetEl?.tagName || "").toUpperCase();
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || targetEl?.isContentEditable) return;
+      // Never intercept keys belonging to an open modal/dialog outside this workbench.
+      if (document.querySelector(".modal-backdrop[role='dialog']")) return;
+      const insideShell = Boolean(shellRef.current && targetEl && shellRef.current.contains(targetEl));
+      const ownsFocus = insideShell || (document.activeElement === document.body && pointerInCanvasRef.current);
+      if (!ownsFocus) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
         e.preventDefault();
         fs.undoWorkbench();
@@ -228,7 +259,7 @@ export function FigureWorkbenchContent() {
       });
       return;
     }
-    const id = `n_${Date.now().toString(36).slice(-4)}`;
+    const id = nextLocalId("n");
     fs.updateActiveWbItem((prev) => {
       if (!prev.scene) return prev;
       const off = (prev.scene.nodes.length % 5) * 24;
@@ -256,7 +287,7 @@ export function FigureWorkbenchContent() {
       htmlLiveRef.current?.insertGroup(dashed);
       return;
     }
-    const id = `g_${Date.now().toString(36).slice(-4)}`;
+    const id = nextLocalId("g");
     fs.updateActiveWbItem((prev) => {
       if (!prev.scene) return prev;
       prev.scene.groups.push({
@@ -275,7 +306,7 @@ export function FigureWorkbenchContent() {
   };
 
   const handleAddOverlay = (kind: "badge" | "formula" | "highlight" | "bracket") => {
-    const id = `ov_${Date.now().toString(36).slice(-4)}`;
+    const id = nextLocalId("ov");
     const primary = fs.activeTokens.slots[0].solid;
     fs.updateActiveWbItem((prev) => {
       prev.annotations.push(
@@ -303,7 +334,7 @@ export function FigureWorkbenchContent() {
   };
 
   const handleAddPresetOverlay = (preset: "peak" | "sig" | "zone") => {
-    const id = `ov_${Date.now().toString(36).slice(-4)}`;
+    const id = nextLocalId("ov");
     const c1 = fs.activeTokens.slots[0].solid;
     const c3 = fs.activeTokens.slots[2].solid;
     fs.updateActiveWbItem((prev) => {
@@ -340,7 +371,7 @@ export function FigureWorkbenchContent() {
       }, true);
     } else if (iconId) {
       const ic = fs.iconMap.get(iconId);
-      const id = `n_${Date.now().toString(36).slice(-4)}`;
+      const id = nextLocalId("n");
       fs.updateActiveWbItem((prev) => {
         if (!prev.scene) return prev;
         const off = (prev.scene.nodes.length % 5) * 24;
@@ -365,7 +396,7 @@ export function FigureWorkbenchContent() {
   };
 
   const createEdge = (from: string, to: string, fp?: "top" | "right" | "bottom" | "left" | null, tp?: "top" | "right" | "bottom" | "left" | null) => {
-    const id = `e_${Date.now().toString(36).slice(-4)}`;
+    const id = nextLocalId("e");
     fs.updateActiveWbItem((prev) => {
       if (!prev.scene) return prev;
       prev.scene.edges.push({
@@ -475,6 +506,11 @@ export function FigureWorkbenchContent() {
     setExportMenuOpen(false);
     const baseName = (item.title || "figure").replace(/[^\w\u4e00-\u9fff-]+/g, "_");
     if (item.mode === "html_live") {
+      if (fmt === "png") {
+        const latestHtml = htmlLiveRef.current?.flushPending() || item.htmlContent || "";
+        void fs.exportActiveWbPng?.(latestHtml);
+        return;
+      }
       if (fmt === "svg") {
         const latestHtml = htmlLiveRef.current?.flushPending() || item.htmlContent || "";
         downloadBlob(`${baseName}.html`, latestHtml, "text/html;charset=utf-8");
@@ -490,15 +526,6 @@ export function FigureWorkbenchContent() {
         studio.showToast("已导出图件配置 JSON");
         return;
       }
-      if (item.previewUrl) {
-        const a = document.createElement("a");
-        a.href = item.previewUrl;
-        a.download = `${baseName}_300dpi.png`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        studio.showToast("已导出高清 PNG 位图（如需包含最新修改请先点击保存回写）");
-      }
       return;
     }
     if (fmt === "svg") {
@@ -512,28 +539,41 @@ export function FigureWorkbenchContent() {
       studio.showToast("已导出可复现结构 JSON");
       return;
     }
-    // 300DPI PNG export from SVG
+    // High-resolution PNG export from SVG: preserve original aspect ratio (short side >= 1600px, target long side ~3200px).
     const svg = buildSvgString();
     if (!svg) return;
+    const outW = cw;
+    const outH = ch;
+    const longSide = Math.max(outW, outH, 1);
+    const scaleFactor = Math.max(2400 / longSide, 3);
+    const canvasW = Math.round(outW * scaleFactor);
+    const canvasH = Math.round(outH * scaleFactor);
     const img = new Image();
     const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     img.onload = () => {
       const canvas = document.createElement("canvas");
-      canvas.width = 1920;
-      canvas.height = 1120;
+      canvas.width = canvasW;
+      canvas.height = canvasH;
       const ctx = canvas.getContext("2d");
       if (ctx) {
         ctx.fillStyle = "#FFFFFF";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        ctx.fillRect(0, 0, canvasW, canvasH);
+        ctx.drawImage(img, 0, 0, canvasW, canvasH);
       }
       URL.revokeObjectURL(url);
       canvas.toBlob((b) => {
-        if (!b) return;
-        downloadBlob(`${baseName}_300dpi.png`, b, "image/png");
-        studio.showToast("已导出高清 PNG 位图");
+        if (!b) {
+          studio.showToast("PNG 编码失败，请重试");
+          return;
+        }
+        downloadBlob(`${baseName}_高清.png`, b, "image/png");
+        studio.showToast("已按原图比例导出高清 PNG 位图");
       }, "image/png");
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      studio.showToast("导出失败：SVG 图像无法加载");
     };
     img.src = url;
   };
@@ -586,7 +626,7 @@ export function FigureWorkbenchContent() {
 
   if (!item) {
     return (
-      <div className="wb-shell" style={{ alignItems: "center", justifyContent: "center" }}>
+      <div ref={shellRef} className="wb-shell" style={{ alignItems: "center", justifyContent: "center" }}>
         <button type="button" className="btn btn-primary" onClick={fs.createBlankFlowchartDraft}>
           <Icon name="plus" size={12} /> 新建流程图草稿
         </button>
@@ -620,7 +660,7 @@ export function FigureWorkbenchContent() {
           : `1 数据底图 · ${item.annotations.length} 批注`;
 
   return (
-    <div className="wb-shell">
+    <div ref={shellRef} className="wb-shell">
       {/* Single-line crisp Topbar matching prototype 1:1 */}
       <header className="wb-topbar">
         <div className="wb-top-left">
@@ -658,8 +698,7 @@ export function FigureWorkbenchContent() {
           >
             {fs.wbItems.map((it) => (
               <option key={it.key} value={it.key}>
-                <Icon name={it.mode === "html_live" ? "palette" : it.mode === "scene" ? "diamond" : "chart"} size={12} />
-                {it.title}
+                {(it.mode === "html_live" ? "[精绘] " : it.mode === "scene" ? "[流程] " : "[数据] ") + it.title}
               </option>
             ))}
           </select>
@@ -699,7 +738,7 @@ export function FigureWorkbenchContent() {
               </button>
               <button type="button" className="wb-menu-btn" onClick={() => exportFile("png")}>
                 <span>高清 PNG</span>
-                <span className="muted">300DPI</span>
+                <span className="muted">等比高清</span>
               </button>
               <button type="button" className="wb-menu-btn" onClick={() => exportFile("json")}>
                 <span>结构 JSON</span>

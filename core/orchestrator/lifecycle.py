@@ -241,6 +241,7 @@ class UnitExecution:
                         gate_verdict="fail" if self._retry_layout else "", judge_verdict=cp.judge_verdict if resume else "",
                         review_id=self._review_id, final_check_hash=cp.final_check_hash if recheck else "",
                         package_hash=cp.package_hash if recheck else "", layout_prepared=recheck and cp.layout_prepared,
+                        reset_elapsed=not (resume or continuation),
                         review_hash=cp.review_hash if resume else "")
         e._emit("unit_status", {"unit": unit, "status": "running"})
         try:
@@ -250,6 +251,13 @@ class UnitExecution:
                 if unit in ("U4", "U5"):
                     # A downstream writer is forbidden to fix an invalid upstream signature.
                     checkpoints.signed_u3_digest(self.ws)
+                if unit == "U5":
+                    # Supply ground-truth model usage facts so AI disclosure matches real telemetry.
+                    from core.ai_usage import write_usage_facts
+                    try:
+                        write_usage_facts(self.ws.root, self.ws.work_dir)
+                    except OSError:
+                        logger.warning("Failed to write AI_USAGE_FACTS.json", exc_info=True)
                 refresh_pin_anchors(self.ws, scope_allowlist=self.scope)
                 e._check_cancelled()
                 if self._retry_layout:
@@ -428,7 +436,9 @@ class UnitExecution:
             raise UnitCancelledError("任务已取消")
         verdict = {"pass": "通过", "advisory": "有建议", "unavailable": "未完成"}.get(
             gate.verdict_state, "通过" if gate.passed else "未通过")
-        count = f" · {len(gate.rows)} 项" if gate.rows else ""
+        failed_n = sum(1 for r in (gate.rows or []) if str((r or {}).get("five_state") or "").lower() == "fail")
+        warn_n = sum(1 for r in (gate.rows or []) if str((r or {}).get("five_state") or "").lower() in ("advisory", "unavailable"))
+        count = f" · 共 {len(gate.rows)} 项，未通过 {failed_n} 项，建议 {warn_n} 项" if gate.rows else ""
         e._log(self.unit, "gate_result", f"{label}机械检查{verdict}{count}",
                "ok" if gate.passed and gate.verdict_state == "pass" else "warn")
         self.result.gate_result = gate
@@ -465,7 +475,7 @@ class UnitExecution:
             if decision.reused_tracks:
                 detail += f" · 复用 {len(decision.reused_tracks)} 路"
             e._log(self.unit, "judge_verdict", f"{label}评审{verdict}{detail}",
-                   "ok" if decision.status == "pass" else "warn")
+                   "ok" if decision.status in ("pass", "advisory") else ("info" if decision.status == "unavailable" else "warn"))
             if decision.reused_tracks:
                 self._review_log(f"{self.unit} 沿用相同材料的评审记录：" + "、".join(decision.reused_tracks))
                 if any(decision.track_statuses.get(k) == "verified_failure" for k in decision.reused_tracks):

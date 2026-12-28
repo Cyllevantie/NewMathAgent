@@ -611,6 +611,11 @@ class OrchestratorEngine:
                         LiveThinkingStore.block(live_key, text)
                         self._log(unit, "think", f"[{role_key or 'primary'}] {text}")
                     return
+                if kind == "tool_error":
+                    tool = str(getattr(ev, "tool_name", "") or "tool")
+                    msg = str(getattr(ev, "text", "") or "").strip()
+                    self._log(unit, "tool_error", f"[{role_key or 'primary'}] 工具失败 {tool}: {msg}", "warn")
+                    return
                 if kind == "tool_detail":
                     tool = str(getattr(ev, "tool_name", "") or "tool")
                     call_id = str(getattr(ev, "tool_call_id", "") or "")

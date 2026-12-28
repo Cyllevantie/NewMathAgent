@@ -13,7 +13,8 @@ export function TextRevisePopover() {
   useEffect(() => {
     if (!textReviseDraft) return;
     setNote("");
-    window.requestAnimationFrame(() => inputRef.current?.focus());
+    const raf = window.requestAnimationFrame(() => inputRef.current?.focus());
+    return () => window.cancelAnimationFrame(raf);
   }, [textReviseDraft]);
 
   useEffect(() => {

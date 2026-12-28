@@ -736,8 +736,21 @@ def delete_model_card(paths: AppPaths, card_id: str) -> dict[str, Any]:
     }
 
 
-def _apply_card_endpoint_to_profile_slot(profile: ModelProfile, slot: str, card: ModelCard) -> None:
-    """Align a referenced profile slot endpoint/model with its saved card (card is the source of truth)."""
+def _apply_card_endpoint_to_profile_slot(profile: ModelProfile, slot: str, card: ModelCard, *, preserve_explicit: bool = False) -> None:
+    """Align a referenced profile slot endpoint/model with its saved card (unless profile explicitly specifies a different model)."""
+    if preserve_explicit and slot != "imageGen":
+        if slot == "vision":
+            cur = profile.vision
+        elif slot == "primary":
+            cur = profile.provider
+        elif slot == "chat":
+            cur = profile.chat_subagent_provider
+        elif slot in ("U1", "U2", "U3", "U4", "U5"):
+            cur = profile.unit_model_overrides.get(slot)  # type: ignore[arg-type]
+        else:
+            cur = profile.figure_artist_overrides.get(slot)
+        if cur is not None and (str(cur.model_id or "").strip() and str(cur.model_id).strip() != card.model_id.strip()):
+            return
     if card.api_type in _IMAGE_GEN_PROTOCOLS:
         if slot == "imageGen":
             profile.image_gen.enabled = True
@@ -820,7 +833,7 @@ def hydrate_slot_card_capabilities(paths: AppPaths, profile: ModelProfile) -> Mo
         card = by_id.get(str(raw_cid or "").strip())
         if card is None:
             continue
-        _apply_card_endpoint_to_profile_slot(enriched, slot, card)
+        _apply_card_endpoint_to_profile_slot(enriched, slot, card, preserve_explicit=True)
         if card.api_type in _IMAGE_GEN_PROTOCOLS:
             continue
         if slot == "primary":
@@ -906,7 +919,7 @@ def resolve_slot_cards_for_profile_save(
         card = by_id[cid]
         card_key, card_bound = read_card_credential(paths, card, required=False)
         valid_refs[slot] = cid
-        _apply_card_endpoint_to_profile_slot(profile, slot, card)
+        _apply_card_endpoint_to_profile_slot(profile, slot, card, preserve_explicit=True)
         card_scope = credential_scope(card.api_type, card.base_url)
 
         if slot == "primary":

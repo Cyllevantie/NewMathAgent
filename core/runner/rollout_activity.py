@@ -109,6 +109,32 @@ def _activity_from_line(line: str) -> list[RolloutActivity]:
                 )
             )
 
+    # Surface failed tool/MCP results (CLI emits tool.call.completed even for MCP isError=true).
+    request = record.get("request")
+    messages = request.get("messages") if isinstance(request, dict) else None
+    if isinstance(messages, list):
+        try:
+            offset = int(request.get("messageOffset") or 0)
+        except (TypeError, ValueError):
+            offset = 0
+        if offset < 0:
+            offset = 0
+        for msg in messages[offset:]:
+            if not isinstance(msg, dict) or msg.get("role") != "tool" or msg.get("isError") is not True:
+                continue
+            err_content = msg.get("content")
+            err_text = err_content if isinstance(err_content, str) else json.dumps(err_content, ensure_ascii=False)
+            err_text = " ".join(str(err_text or "").split()).strip()
+            activities.append(
+                RolloutActivity(
+                    kind="tool_error", ts=ts,
+                    tool=str(msg.get("toolName") or "tool"),
+                    call_id=str(msg.get("toolCallId") or ""),
+                    text=err_text[:600] or "工具返回错误（isError=true）",
+                    request_id=request_id,
+                )
+            )
+
     if output_tokens > 0 and duration_ms > 0:
         activities.append(
             RolloutActivity(

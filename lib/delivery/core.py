@@ -311,7 +311,7 @@ def flat_destination(
     """
     src_norm = str(src or "").replace("\\", "/")
     if src_norm == "paper/main.pdf" or name in {body_pdf_name(work_root), BODY_PDF}:
-        return f"{PAPER_DIR}/{name}"
+        return f"{PAPER_DIR}/{body_pdf_name(work_root)}"
     if name == ai_pdf_name(work_root) or src_norm.startswith("paper/ai_tools/"):
         if not include_ai_dir:
             return None
@@ -464,6 +464,21 @@ def _sync_directory_in_place(
                 pass
 
 
+_LATEX_BUILD_GLOBS = (
+    "__pycache__", "*.pyc", "*.aux", "*.log", "*.out", "*.toc",
+    "*.lof", "*.lot", "*.fls", "*.fdb_latexmk", "*.synctex.gz", ".main.pdf.sync-backup",
+)
+
+
+def _delivery_copy_ignore(directory: str, names: list[str]) -> set[str]:
+    """Ignore LaTeX build artifacts and the ai_tools/ duplicate (published separately under AI使用说明/)."""
+    ignored = set(shutil.ignore_patterns(*_LATEX_BUILD_GLOBS)(directory, names))
+    base = Path(directory).name.lower()
+    if base == "paper" and "ai_tools" in names:
+        ignored.add("ai_tools")
+    return ignored
+
+
 def _copy_entry(src: Path, dst: Path) -> None:
     dst.parent.mkdir(parents=True, exist_ok=True)
     if src.is_dir():
@@ -471,7 +486,7 @@ def _copy_entry(src: Path, dst: Path) -> None:
             src,
             dst,
             dirs_exist_ok=True,
-            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+            ignore=_delivery_copy_ignore,
         )
     else:
         shutil.copy2(src, dst)

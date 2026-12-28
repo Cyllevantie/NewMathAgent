@@ -7,14 +7,15 @@ import type { FigureItem } from "../../types/studio";
 import { DiagramSvg } from "../common/DiagramSvg";
 import { Icon } from "../common/Icon";
 
-export function FiguresPanel() {
+export function FiguresPanel({ targetWork }: { targetWork?: import("../../types/studio").WorkItem } = {}) {
   const {
-    activeWork,
+    activeWork: currentWork,
     atlasPalette,
     openFigureViewer,
     openFileLocation,
     suppressNextClickRef,
   } = useStudio();
+  const activeWork = targetWork || currentWork;
   const figStudio = useFigureStudio();
 
   const handleRegenerateOne = async (f: FigureItem) => {
@@ -23,7 +24,7 @@ export function FiguresPanel() {
         title: f.title,
         section: f.section,
         caption: f.caption,
-        paletteId: figStudio.activePaletteId || f.palette || atlasPalette,
+        paletteId: f.palette || atlasPalette || figStudio.activePaletteId,
         tplId: f.tplId || "",
       });
     } catch {
@@ -63,7 +64,7 @@ export function FiguresPanel() {
             data-drop-figure-id={f.id}
             onClick={() => {
               if (suppressNextClickRef.current) return;
-              openFigureViewer(f);
+              openFigureViewer(f, activeWork);
             }}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, flexShrink: 0 }}>
@@ -80,7 +81,7 @@ export function FiguresPanel() {
                   title="打开文件位置"
                   onClick={(e) => {
                     e.stopPropagation();
-                    openFileLocation(fp);
+                    openFileLocation(fp, activeWork.id);
                   }}
                 >
                   <Icon name="folder-open" size={12} />
@@ -149,8 +150,10 @@ export function FiguresPanel() {
                   <button
                     type="button"
                     className={`btn btn-xs${isRegening ? " btn-regenerating" : ""}`}
-                    disabled={isRegening}
-                    title="基于当前图保持原论文尺寸不变，重新生成 1 份新版本并追加到历史绘图（支持多图并行，上下文同步到左侧对话框）"
+                    disabled={isRegening || activeWork.status === "running"}
+                    title={activeWork.status === "running"
+                      ? "主流程运行中暂不可重新生成配图（避免并发改图与哈希回退）；请等当前阶段结束后再试"
+                      : "基于当前图保持原论文尺寸不变，重新生成 1 份新版本并追加到历史绘图（支持多图并行，上下文同步到左侧对话框）"}
                     onClick={(e) => {
                       e.stopPropagation();
                       void handleRegenerateOne(f);

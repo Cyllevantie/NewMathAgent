@@ -17,6 +17,19 @@ export interface SelectionPillState {
   sourceLabel?: string;
 }
 
+/** Only scrolls of a container holding the selected text should move/dismiss the pill; ignore unrelated stage-log autoscroll. */
+export function isScrollRelevantToSelection(scrolled: unknown, anchorNode: unknown): boolean {
+  if (!scrolled || typeof (scrolled as { contains?: unknown }).contains !== "function") return true;
+  return Boolean(anchorNode && (scrolled as { contains: (n: unknown) => boolean }).contains(anchorNode));
+}
+
+function pillPosition(rect: DOMRect, width = 150): { left: number; top: number } {
+  return {
+    left: Math.min(window.innerWidth - width - 40, Math.max(20, rect.left + rect.width / 2 - width / 2)),
+    top: Math.max(14, rect.top - 38),
+  };
+}
+
 export function useTextSelection() {
   const [selectionPill, setSelectionPill] = useState<SelectionPillState | null>(null);
 
@@ -47,8 +60,7 @@ export function useTextSelection() {
       if (!docSurface && chatSurface) {
         const rect = sel.getRangeAt(0).getBoundingClientRect();
         setSelectionPill({
-          left: Math.min(window.innerWidth - 190, Math.max(20, rect.left + rect.width / 2 - 75)),
-          top: Math.max(14, rect.top - 38),
+          ...pillPosition(rect),
           text: txt.slice(0, 400),
           sourceFile: chatSurface.getAttribute("data-chat-source") || "对话",
           fileId: null,
@@ -94,8 +106,7 @@ export function useTextSelection() {
 
       const rect = sel.getRangeAt(0).getBoundingClientRect();
       setSelectionPill({
-        left: Math.min(window.innerWidth - 190, Math.max(20, rect.left + rect.width / 2 - 75)),
-        top: Math.max(14, rect.top - 38),
+        ...pillPosition(rect),
         text: txt.slice(0, 140),
         sourceFile: docFile,
         fileId,
@@ -107,11 +118,28 @@ export function useTextSelection() {
     };
 
     const dismiss = () => setSelectionPill(null);
+    const onScroll = (e: Event) => {
+      setSelectionPill((current) => {
+        if (!current) return current;
+        const sel = window.getSelection();
+        if (!sel || sel.rangeCount === 0 || !sel.toString().trim()) return null;
+        if (!isScrollRelevantToSelection(e.target, sel.anchorNode)) return current;
+        const rect = sel.getRangeAt(0).getBoundingClientRect();
+        if (rect.bottom < 0 || rect.top > window.innerHeight) return null;
+        const pos = pillPosition(rect);
+        return { ...current, ...pos };
+      });
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") dismiss();
+    };
     document.addEventListener("mouseup", onMouseUp);
-    document.addEventListener("scroll", dismiss, true);
+    document.addEventListener("scroll", onScroll, true);
+    document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("mouseup", onMouseUp);
-      document.removeEventListener("scroll", dismiss, true);
+      document.removeEventListener("scroll", onScroll, true);
+      document.removeEventListener("keydown", onKeyDown);
     };
   }, []);
 

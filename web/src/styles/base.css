@@ -82,6 +82,7 @@ html.theme-switching *::after {
   white-space: nowrap;
 }
 .badge-green { background: var(--green-soft); color: var(--green); border-color: var(--green-border); }
+.badge-red { background: rgba(220, 38, 38, 0.1); color: var(--red, #dc2626); border-color: rgba(220, 38, 38, 0.3); }
 .badge-yellow { background: var(--yellow-soft); color: var(--yellow); border-color: var(--yellow-border); }
 .badge-brand { background: var(--brand-soft); color: var(--brand); border-color: var(--brand-border); }
 .badge-gray { background: var(--gray-soft); color: var(--text-secondary); border-color: var(--border); }

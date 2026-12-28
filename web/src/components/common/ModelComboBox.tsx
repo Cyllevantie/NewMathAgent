@@ -13,6 +13,7 @@ interface ModelComboBoxProps {
   placeholder?: string;
   allowInherit?: boolean;
   inheritLabel?: string;
+  ariaLabel?: string;
 }
 
 export function ModelComboBox({
@@ -23,6 +24,7 @@ export function ModelComboBox({
   placeholder = "输入或选择模型 ID",
   allowInherit = false,
   inheritLabel = "（沿用主模型）",
+  ariaLabel,
 }: ModelComboBoxProps) {
   const [open, setOpen] = useState(false);
   const [menuStyle, setMenuStyle] = useState<React.CSSProperties>({});
@@ -82,7 +84,12 @@ export function ModelComboBox({
         id={id}
         className="input mono model-combo-input"
         value={value}
+        aria-label={ariaLabel || "模型 ID"}
         onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" && !open) { e.preventDefault(); setOpen(true); }
+          else if (e.key === "Escape" && open) { e.preventDefault(); e.stopPropagation(); setOpen(false); }
+        }}
         placeholder={placeholder}
         autoComplete="off"
       />
@@ -90,7 +97,7 @@ export function ModelComboBox({
         type="button"
         className={`model-combo-toggle${open ? " is-open" : ""}`}
         title="选择预设或已获取的模型"
-        aria-label="展开模型列表"
+        aria-label={ariaLabel ? `${ariaLabel}列表` : "展开模型列表"}
         aria-expanded={open}
         onClick={(e) => {
           e.stopPropagation();
@@ -118,6 +125,8 @@ export function ModelComboBox({
             {allowInherit && (
               <button
                 type="button"
+                role="option"
+                aria-selected={trimmed === ""}
                 className={`model-combo-opt is-inherit${trimmed === "" ? " is-selected" : ""}`}
                 onClick={() => {
                   onChange("");
@@ -134,6 +143,8 @@ export function ModelComboBox({
                 <button
                   key={m}
                   type="button"
+                  role="option"
+                  aria-selected={sel}
                   className={`model-combo-opt${sel ? " is-selected" : ""}`}
                   onClick={() => {
                     onChange(m);

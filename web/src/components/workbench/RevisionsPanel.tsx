@@ -1,12 +1,29 @@
 /* Revision history with expandable before/after diffs and confirmed rollback shared between inline and floating views. */
 
+import { memo, useState } from "react";
 import { findAtlasTemplate } from "../../data/atlasCatalog";
 import { useStudio } from "../../state/StudioContext";
 import type { RevisionItem } from "../../types/studio";
 import { DiagramSvg } from "../common/DiagramSvg";
 import { Icon } from "../common/Icon";
 
-function RevisionDiff({ r }: { r: RevisionItem }) {
+function DiffPre({ content }: { content: string }) {
+  const [full, setFull] = useState(false);
+  const LIMIT = 4000;
+  const truncated = !full && content.length > LIMIT;
+  return (
+    <>
+      <pre className="mono rev-diff-pre">{truncated ? content.slice(0, LIMIT) + "\n…（内容较长，已折叠后半部分）" : content}</pre>
+      {content.length > LIMIT && (
+        <button type="button" className="btn btn-xs btn-ghost" onClick={() => setFull((v) => !v)}>
+          {full ? "收起长文本" : `展开完整内容（共 ${content.length} 字）`}
+        </button>
+      )}
+    </>
+  );
+}
+
+const RevisionDiff = memo(function RevisionDiff({ r }: { r: RevisionItem }) {
   const { atlasTemplates } = useStudio();
 
   if (r.beforeTplId && r.afterTplId) {
@@ -31,11 +48,11 @@ function RevisionDiff({ r }: { r: RevisionItem }) {
       <div className="rev-diff-panel">
         <div className="rev-diff-col before">
           <span className="rev-diff-tag">修改前</span>
-          <pre className="mono rev-diff-pre">{r.beforeContent}</pre>
+          <DiffPre content={r.beforeContent || ""} />
         </div>
         <div className="rev-diff-col after">
           <span className="rev-diff-tag">修改后</span>
-          <pre className="mono rev-diff-pre">{r.afterContent}</pre>
+          <DiffPre content={r.afterContent || ""} />
         </div>
       </div>
     );
@@ -68,10 +85,11 @@ function RevisionDiff({ r }: { r: RevisionItem }) {
       </div>
     </div>
   );
-}
+});
 
-export function RevisionsPanel() {
-  const { activeWork, expandedRevIds, toggleRevExpanded, askUndoRevision } = useStudio();
+export function RevisionsPanel({ targetWork }: { targetWork?: import("../../types/studio").WorkItem } = {}) {
+  const { activeWork: currentWork, expandedRevIds, toggleRevExpanded, askUndoRevision } = useStudio();
+  const activeWork = targetWork || currentWork;
 
   return (
     <div style={{ maxWidth: 860, margin: "0 auto", display: "flex", flexDirection: "column", gap: 12 }}>
@@ -90,7 +108,20 @@ export function RevisionsPanel() {
             const isOpen = Boolean(expandedRevIds[r.id]);
             return (
               <div key={r.id} className="rev-card">
-                <div className="rev-card-head" onClick={() => toggleRevExpanded(r.id)}>
+                <div
+                  className="rev-card-head"
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={isOpen}
+                  onClick={() => toggleRevExpanded(r.id)}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      toggleRevExpanded(r.id);
+                    }
+                  }}
+                >
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 4 }}>
                       <span className={`badge ${r.undone ? "badge-gray" : "badge-brand"}`}>{r.stage}</span>
@@ -115,7 +146,7 @@ export function RevisionsPanel() {
                     disabled={r.undone}
                     onClick={(e) => {
                       e.stopPropagation();
-                      askUndoRevision(r.id);
+                      askUndoRevision(r.id, activeWork);
                     }}
                   >
                     {r.undone ? "已撤销" : "撤销"}

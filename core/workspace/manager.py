@@ -499,6 +499,7 @@ class WorkspaceManager:
         output_dir: str | None = None,
         status: str | None = None,
         current_unit: str | None = None,
+        team_number: str | None = None,
     ) -> ProjectMeta:
         """Atomically update mutable metadata fields in `.workspace/project.json`."""
         meta = self.get_workspace(project_id)
@@ -510,6 +511,8 @@ class WorkspaceManager:
             updates["status"] = status
         if current_unit is not None:
             updates["current_unit"] = current_unit
+        if team_number is not None:
+            updates["team_number"] = re.sub(r"[^A-Za-z0-9_-]", "", str(team_number or "").strip())[:32]
         updated = meta.model_copy(update=updates)
         _atomic_write_text(ws.project_json, updated.model_dump_json(indent=2))
         return updated

@@ -21,6 +21,7 @@ export function logCategory({ tag = "" }: StageLogEntry): [Filter, string] {
   if (tag === "heartbeat") return ["wait", "等待"];
   if (tag === "think") return ["think", "思考"];
   if (tag === "tool_detail") return ["tool", "工具"];
+  if (tag === "tool_error") return ["problem", "工具失败"];
   if (tag === "skill_reference") return ["setup", "参考"];
   if (tag.startsWith("skill_")) return ["setup", "技能"];
   if (tag === "guide_loaded") return ["setup", "指南"];

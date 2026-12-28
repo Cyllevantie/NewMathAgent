@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from core.ai_usage import ai_usage_declaration_advisories, is_ai_tool_bibitem
 from lib.paper_checks import content_issues
 from lib.publication import layout_review
 from lib.utils.receipt_ledger import receipt_ledger_issues
@@ -144,26 +145,45 @@ def check_citation_ledger(root: Path) -> int:
                 if k:
                     cited_keys.add(k)
 
+    refs_path = root / "paper" / "references.tex"
+    ai_bib_keys: set[str] = set()
+    if refs_path.is_file():
+        refs_clean = _strip_tex_comments(refs_path.read_text(encoding="utf-8", errors="replace"))
+        for m in re.finditer(r"\\bibitem(?:\[[^\]]*\])?\{([^}]+)\}([^\n]*)", refs_clean):
+            key_m, rest_m = m.group(1).strip(), m.group(2)
+            if is_ai_tool_bibitem(m.group(0)) or key_m.lower().startswith("ai_tool"):
+                ai_bib_keys.add(key_m)
+
+    def _is_ai_ledger_entry(k: str, e: dict[str, Any]) -> bool:
+        return (
+            k in ai_bib_keys
+            or k.lower().startswith("ai_tool")
+            or str(e.get("category") or "").lower() == "ai_tool"
+            or str(e.get("source") or "") == "ai_statement"
+        )
+
     advisories: list[str] = []
     for key in sorted(cited_keys):
         entry = by_key.get(key)
-        if entry is None:
+        if entry is None and key not in ai_bib_keys:
             issues.append(f"论文引用 `\\cite{{{key}}}` 未在 LITERATURE_LEDGER.json 登记")
             continue
 
-    total = len(by_key)
+    lit_entries = [(k, e) for k, e in by_key.items() if not _is_ai_ledger_entry(k, e)]
+    total = len(lit_entries)
     if total < 5:
-        advisories.append(f"文献台账共 {total} 篇，低于推荐目标区间 (中文赛 5–15 篇，英文赛 8–12 篇)")
+        advisories.append(f"文献台账共 {total} 篇（不含 AI 工具条目），低于推荐目标区间 (中文赛 5–15 篇，英文赛 8–12 篇)")
     elif total > 15:
-        advisories.append(f"文献台账共 {total} 篇，高于常规目标区间 (中文赛 5–15 篇，英文赛 8–12 篇)")
+        advisories.append(f"文献台账共 {total} 篇（不含 AI 工具条目），高于常规目标区间 (中文赛 5–15 篇，英文赛 8–12 篇)")
 
     contract = _read_json(root / "reports" / "TASK_CONTRACT.json")
     lang = ""
     if isinstance(contract, dict) and isinstance(contract.get("contest_profile"), dict):
         lang = str(contract["contest_profile"].get("lang") or "")
+    advisories.extend(ai_usage_declaration_advisories(root))
     if lang == "zh" and total >= 6:
         zh_count = sum(
-            1 for e in by_key.values()
+            1 for _, e in lit_entries
             if str(e.get("lang") or "").lower() == "zh" or _CJK_RE.search(str(e.get("title") or ""))
         )
         en_count = total - zh_count

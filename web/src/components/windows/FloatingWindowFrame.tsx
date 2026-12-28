@@ -55,7 +55,21 @@ export function FloatingWindowFrame({
   const startWindowDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
     e.preventDefault();
+    onFocus();
     dragCleanupRef.current?.();
+    const headerEl = e.currentTarget;
+    try {
+      headerEl.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore capture failure */
+    }
+    const releaseHeaderCapture = () => {
+      try {
+        if (headerEl.hasPointerCapture(e.pointerId)) headerEl.releasePointerCapture(e.pointerId);
+      } catch {
+        /* ignore */
+      }
+    };
     dragRef.current = { startX: e.clientX, startY: e.clientY, origX: x, origY: y, curX: x, curY: y };
 
     const onMove = (ev: PointerEvent) => {
@@ -71,6 +85,7 @@ export function FloatingWindowFrame({
     };
 
     const cleanup = () => {
+      releaseHeaderCapture();
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", finish);
       window.removeEventListener("pointercancel", finish);
@@ -145,6 +160,14 @@ export function FloatingWindowFrame({
       data-win-type={winType}
       data-win-id={winId}
       style={{ left: x, top: y, width: w, height: h, zIndex: z }}
+      role="dialog"
+      aria-label={title}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && !document.querySelector(".modal-backdrop[role='dialog']")) {
+          e.stopPropagation();
+          onClose();
+        }
+      }}
       onPointerDown={() => onFocus()}
     >
       <div className="ps-win-head" onPointerDown={startWindowDrag}>
@@ -157,6 +180,7 @@ export function FloatingWindowFrame({
             <button
               type="button"
               className="ps-win-btn"
+              aria-label={`缩小窗口：${title}`}
               title="缩小"
               onClick={(e) => {
                 e.stopPropagation();
@@ -169,6 +193,7 @@ export function FloatingWindowFrame({
           <button
             type="button"
             className="ps-win-btn close"
+            aria-label={`关闭窗口：${title}`}
             title="关闭"
             onClick={(e) => {
               e.stopPropagation();

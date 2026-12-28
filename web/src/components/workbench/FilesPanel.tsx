@@ -5,8 +5,9 @@ import { fullPathOf } from "../../lib/format";
 import { useStudio } from "../../state/StudioContext";
 import { Icon } from "../common/Icon";
 
-export function FilesPanel() {
-  const { activeWork, openFileViewer, openFileLocation } = useStudio();
+export function FilesPanel({ targetWork }: { targetWork?: import("../../types/studio").WorkItem } = {}) {
+  const { activeWork: currentWork, openFileViewer, openFileLocation } = useStudio();
+  const activeWork = targetWork || currentWork;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 860, margin: "0 auto" }}>
@@ -34,7 +35,7 @@ export function FilesPanel() {
           <button
             type="button"
             className="btn btn-primary btn-sm"
-            onClick={() => openFileLocation(activeWork.outputDir)}
+            onClick={() => openFileLocation(activeWork.outputDir, activeWork.id)}
           >
             <Icon name="folder-open" size={12} /> 打开文件位置
           </button>
@@ -69,7 +70,16 @@ export function FilesPanel() {
                     background: "var(--bg-log)",
                     cursor: "pointer",
                   }}
-                  onClick={() => openFileViewer(f)}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => openFileViewer(f, activeWork)}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      openFileViewer(f, activeWork);
+                    }
+                  }}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
                     <span className="badge badge-brand" style={{ fontSize: 10.5 }}>
@@ -104,7 +114,7 @@ export function FilesPanel() {
                       title="打开文件位置"
                       onClick={(e) => {
                         e.stopPropagation();
-                        openFileLocation(fp);
+                        openFileLocation(fp, activeWork.id);
                       }}
                     >
                       <Icon name="folder-open" size={12} />
@@ -114,7 +124,7 @@ export function FilesPanel() {
                       className="btn btn-sm"
                       onClick={(e) => {
                         e.stopPropagation();
-                        openFileViewer(f);
+                        openFileViewer(f, activeWork);
                       }}
                     >
                       查看

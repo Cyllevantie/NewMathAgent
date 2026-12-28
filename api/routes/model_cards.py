@@ -250,8 +250,13 @@ def post_test_card_connection(body: ModelCardProbeRequest, request: Request) -> 
     ok = not turn.failed and turn.exit_code == 0 and bool(turn.response_text.strip())
     if coordinator is not None and op is not None:
         coordinator.end_operation(op, ok=ok, cancelled=bool(getattr(turn, "cancelled", False)), emit_sse=False)
+    raw_detail = str(getattr(turn, "error_message", "") or getattr(turn, "stderr_tail", "") or "").strip()
+    detail_line = " ".join(raw_detail.splitlines())[-260:] if raw_detail else ""
+    err_text = ("所选模型未返回有效回复。" + (f" 上游/运行信息：{detail_line}" if detail_line else " 请检查模型名、协议、权限、配额或网络。"))
     return {
         "ok": ok,
         "model_id": probe_profile.provider.model_id,
-        "error": "" if ok else "所选模型未返回有效回复，请检查模型名、协议、权限或网络。",
+        "error": "" if ok else err_text,
+        "detail": detail_line if not ok else "",
+        "scope": "1-token connectivity probe (does not verify long-context or remaining quota)",
     }

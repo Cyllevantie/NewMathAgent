@@ -52,6 +52,12 @@ class OutputDirRequest(BaseModel):
     sync_now: bool = False
 
 
+class TeamNumberRequest(BaseModel):
+    """Set or clear the contestant team number for an existing workspace."""
+
+    team_number: str = ""
+
+
 @router.get("/api/studio/settings")
 def get_studio_settings(request: Request) -> dict[str, Any]:
     """Return persisted application defaults for output directory, contest, and confirmation mode."""
@@ -215,6 +221,19 @@ def update_workspace_output_dir(
         output_dir=body.output_dir,
         sync_now=body.sync_now,
     )
+
+
+@router.post("/api/workspaces/{project_id}/team-number")
+def update_workspace_team_number(
+    project_id: str,
+    body: TeamNumberRequest,
+    request: Request,
+) -> dict[str, Any]:
+    """Persist team number and optionally recompile/republish the paper with it."""
+    from api.services.team_number_service import sync_team_number_to_paper
+
+    manager, ws, _ = require_workspace(request, project_id)
+    return sync_team_number_to_paper(ws, manager, project_id, body.team_number)
 
 
 @router.get("/api/workspaces/{project_id}/live-thinking")

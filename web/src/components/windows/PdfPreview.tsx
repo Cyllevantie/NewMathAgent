@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/TextLayer.css";
 
@@ -17,7 +17,7 @@ export default function PdfPreview({ url, title }: { url: string; title: string 
 
   const pageHeight = useMemo(() => Math.max(260, Math.round(width * PAGE_RATIO)), [width]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = host.current;
     if (!el) return;
     const update = () => setWidth(Math.max(160, el.clientWidth - 24));
@@ -59,6 +59,9 @@ export default function PdfPreview({ url, title }: { url: string; title: string 
     return () => near.disconnect();
   }, [browserMode, count]);
 
+  const pageRef = useRef(page);
+  pageRef.current = page;
+
   /* Track the page crossing the middle of the viewport for page numbers and text-selection loc. */
   useEffect(() => {
     const root = host.current;
@@ -68,8 +71,7 @@ export default function PdfPreview({ url, title }: { url: string; title: string 
       frame = 0;
       const rootRect = root.getBoundingClientRect();
       const middle = rootRect.top + rootRect.height / 2;
-      let best = page;
-      let bestDistance = Number.POSITIVE_INFINITY;
+      let best = pageRef.current;      let bestDistance = Number.POSITIVE_INFINITY;
       for (const node of Array.from(root.querySelectorAll<HTMLElement>(".pdf-page-shell"))) {
         const rect = node.getBoundingClientRect();
         const distance = Math.abs(rect.top + rect.height / 2 - middle);
@@ -78,7 +80,7 @@ export default function PdfPreview({ url, title }: { url: string; title: string 
           best = Number(node.dataset.docPage || 0) || best;
         }
       }
-      if (best && best !== page) setPage(best);
+      if (best && best !== pageRef.current) setPage(best);
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(measure);
@@ -88,7 +90,7 @@ export default function PdfPreview({ url, title }: { url: string; title: string 
       root.removeEventListener("scroll", onScroll);
       if (frame) cancelAnimationFrame(frame);
     };
-  }, [browserMode, count, page]);
+  }, [browserMode, count]);
 
   const go = useCallback((next: number) => {
     const target = Math.min(Math.max(1, count), Math.max(1, next));
@@ -127,7 +129,7 @@ export default function PdfPreview({ url, title }: { url: string; title: string 
           error="无法打开此 PDF，可下载后查看。">
           {!loadError && pages.map((n) => <div className="pdf-page-shell" key={n} data-doc-page={n}
             style={width > 0 ? { width, height: rendered.has(n) ? undefined : pageHeight } : undefined}>
-            {rendered.has(n)
+            {rendered.has(n) && width > 0
               ? <Page width={width} pageNumber={n} renderAnnotationLayer={false} renderTextLayer
                   loading="正在绘制页面…" onRenderError={() => setBrowserMode(true)} />
               : <div className="pdf-page-placeholder" style={width > 0 ? { height: pageHeight } : undefined}>第 {n} 页</div>}

@@ -7,6 +7,7 @@ import { fmtTokens } from "../../lib/format";
 import { useStudio } from "../../state/StudioContext";
 import type { EffortLevel } from "../../types/studio";
 import { ModelComboBox } from "../common/ModelComboBox";
+import { StyledSelect } from "../common/StyledSelect";
 import { Icon } from "../common/Icon";
 
 interface PopoverProps {
@@ -103,20 +104,15 @@ export function ChatModelPopover({ anchorEl, onClose }: PopoverProps) {
           allowInherit
           inheritLabel={`（沿用默认 · ${cfg.defaultModel}）`}
         />
-        <select
-          className="select"
+        <StyledSelect
+          ariaLabel="对话子代理推理复杂度"
           value={cfg.effort}
-          onChange={(e) => {
-            const val = e.target.value as EffortLevel;
+          options={EFFORT_LEVELS.map((lv) => ({ value: lv.id, label: lv.label }))}
+          onChange={(v) => {
+            const val = v as EffortLevel;
             setWorkChatOverride(undefined, val === cfg.defaultEffort ? null : val);
           }}
-        >
-          {EFFORT_LEVELS.map((lv) => (
-            <option key={lv.id} value={lv.id}>
-              {lv.label}
-            </option>
-          ))}
-        </select>
+        />
       </div>
 
       {showEpochRow && (

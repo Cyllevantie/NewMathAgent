@@ -1,9 +1,10 @@
 /* Interactive local directory picker modal backed by /api/studio/dirs without fake path fallbacks. */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiHttpError, browseLocalDirs, type BackendDirBrowseResponse } from "../../api/client";
 import { useStudio } from "../../state/StudioContext";
 import { Icon } from "./Icon";
+import { useModalA11y } from "../../hooks/useModalA11y";
 
 export function DirPickerModal() {
   const { dirPickerTarget, closeDirPicker, pickDirectory, defaultOutputDir, newOutputDir } = useStudio();
@@ -11,15 +12,23 @@ export function DirPickerModal() {
   const [loading, setLoading] = useState(false);
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const loadSeqRef = useRef(0);
+  const lastRequestedPathRef = useRef("");
+  const lastGoodDirRef = useRef("");
 
   const loadDir = useCallback(async (targetPath = "") => {
+    const seq = ++loadSeqRef.current;
+    lastRequestedPathRef.current = targetPath;
     setLoading(true);
     setError(null);
     try {
       const res = await browseLocalDirs(targetPath);
+      if (seq !== loadSeqRef.current) return;
       setData(res);
+      lastGoodDirRef.current = res.current || "";
       setOffline(false);
     } catch (err) {
+      if (seq !== loadSeqRef.current) return;
       if (err instanceof ApiHttpError) {
         setOffline(false);
         setError(err.message || `无法访问该目录（HTTP ${err.status}）`);
@@ -28,7 +37,7 @@ export function DirPickerModal() {
         setError(err instanceof Error ? err.message : "无法连接到本地目录浏览服务");
       }
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) setLoading(false);
     }
   }, []);
 
@@ -38,6 +47,8 @@ export function DirPickerModal() {
     void loadDir(seedPath || "");
   }, [dirPickerTarget, defaultOutputDir, newOutputDir, loadDir]);
 
+  const modalRef = useModalA11y(Boolean(dirPickerTarget), closeDirPicker);
+
   if (!dirPickerTarget) return null;
 
   return (
@@ -46,11 +57,10 @@ export function DirPickerModal() {
       role="dialog"
       aria-modal="true"
       aria-label="选择本地产物目录"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) closeDirPicker();
-      }}
+      onMouseDown={(e) => { (e.currentTarget as HTMLElement).dataset.mdDown = e.target === e.currentTarget ? "1" : "0"; }}
+      onClick={(e) => { if (e.target === e.currentTarget && e.currentTarget.dataset.mdDown === "1") closeDirPicker(); e.currentTarget.dataset.mdDown = "0"; }}
     >
-      <div className="modal-card" style={{ width: 540, maxWidth: "94vw" }}>
+      <div ref={modalRef} className="modal-card" tabIndex={-1} style={{ width: 540, maxWidth: "94vw" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
           <strong style={{ fontSize: 14.5 }}>选择本地产物目录</strong>
           <button type="button" className="btn btn-sm" onClick={closeDirPicker}>
@@ -93,7 +103,7 @@ export function DirPickerModal() {
                   : "未能读取目录，可点击重试或回到默认目录。"}
             </div>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-              <button type="button" className="btn btn-sm" disabled={loading} onClick={() => void loadDir("")}>
+              <button type="button" className="btn btn-sm" disabled={loading} onClick={() => void loadDir(lastRequestedPathRef.current)}>
                 重试
               </button>
               <button type="button" className="btn btn-sm" onClick={closeDirPicker}>

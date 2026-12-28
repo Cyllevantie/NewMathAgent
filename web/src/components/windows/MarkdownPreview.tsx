@@ -31,7 +31,12 @@ export const MarkdownPreview = memo(function MarkdownPreview({ content, imageUrl
           pre: ({ children }) => <pre className="md-code-block">{children}</pre>,
           a: ({ href, children }) => {
             if (href?.startsWith("nma-file:") && onFileLink) {
-              const path = decodeURIComponent(href.slice("nma-file:".length));
+              let path = href.slice("nma-file:".length);
+              try {
+                path = decodeURIComponent(path);
+              } catch {
+                /* keep raw encoded path */
+              }
               return (
                 <button type="button" className="msg-file-link" title={`预览 ${path}`} onClick={() => onFileLink(path)}>
                   {children}
