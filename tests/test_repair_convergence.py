@@ -227,3 +227,16 @@ def test_primary_turn_retries_once_after_embedded_cli_socket_crash(tmp_path) -> 
     assert not turn.failed and turn.response_text == "done"
     assert len(calls) == 2
     assert calls[1]["resume_session_id"] == "sess_live"
+
+
+def test_rolling_full_replacement_window_stops_oscillating_judge_rounds() -> None:
+    execution = _bare_execution()
+    execution._check_judge_convergence(_ticket(["R1-A"], 1))
+    for round_index, count in ((2, 20), (3, 15), (4, 12), (5, 10)):
+        codes = [f"R{round_index}-{idx}" for idx in range(count)]
+        if round_index < 5:
+            execution._check_judge_convergence(_ticket(codes, round_index))
+        else:
+            with pytest.raises(RuntimeError, match="连续 4 轮评审把上一轮问题全部换新"):
+                execution._check_judge_convergence(_ticket(codes, round_index))
+    assert execution.result.status == "unavailable"

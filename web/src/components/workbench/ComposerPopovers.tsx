@@ -7,6 +7,7 @@ import { fmtTokens } from "../../lib/format";
 import { useStudio } from "../../state/StudioContext";
 import type { EffortLevel } from "../../types/studio";
 import { ModelComboBox } from "../common/ModelComboBox";
+import { StyledSelect } from "../common/StyledSelect";
 import { Icon } from "../common/Icon";
 
 interface PopoverProps {
@@ -103,20 +104,15 @@ export function ChatModelPopover({ anchorEl, onClose }: PopoverProps) {
           allowInherit
           inheritLabel={`（沿用默认 · ${cfg.defaultModel}）`}
         />
-        <select
-          className="select"
+        <StyledSelect
+          ariaLabel="对话子代理推理复杂度"
           value={cfg.effort}
-          onChange={(e) => {
-            const val = e.target.value as EffortLevel;
+          options={EFFORT_LEVELS.map((lv) => ({ value: lv.id, label: lv.label }))}
+          onChange={(v) => {
+            const val = v as EffortLevel;
             setWorkChatOverride(undefined, val === cfg.defaultEffort ? null : val);
           }}
-        >
-          {EFFORT_LEVELS.map((lv) => (
-            <option key={lv.id} value={lv.id}>
-              {lv.label}
-            </option>
-          ))}
-        </select>
+        />
       </div>
 
       {showEpochRow && (
@@ -195,7 +191,11 @@ export function CachePopover({ anchorEl, onClose }: PopoverProps) {
               {cache.suspect ? "待核对" : pricingUnknown ? "价格未配置" : `约 ${cache.savedPct}%`}
             </div>
             <div className="muted" style={{ fontSize: 10, marginTop: 2 }}>
-              {pricingUnknown ? "仅统计真实命中率，无金额估算" : "按参考单价估算，非实际账单"}
+              {pricingUnknown
+                ? "仅统计真实命中率，无金额估算"
+                : (cache.unpricedStepCount || 0) > 0
+                  ? `按参考单价估算，含 ${cache.unpricedStepCount} 步未定价模型未计入金额`
+                  : "按参考单价估算，非实际账单"}
             </div>
           </div>
         </div>

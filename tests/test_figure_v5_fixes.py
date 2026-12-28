@@ -136,13 +136,13 @@ def test_geometry_gate_blocks_line_through_text_and_allows_white_halo(tmp_path: 
     assert "line_through_text" not in good_codes
 
 
-def test_mechanism_single_candidate_and_no_auto_ai_image(tmp_path: Path) -> None:
+def test_mechanism_dual_vector_candidates_and_no_auto_ai_image(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     ws = WorkspacePaths(tmp_path / "ws_mech")
     ws.reports_dir.mkdir(parents=True, exist_ok=True)
     ws.figures_dir.mkdir(parents=True, exist_ok=True)
     app_paths = AppPaths(root=tmp_path)
 
-    # Display planner policy: single fused mechanism vector + spatial field cap
+    # Display planner policy: dual vector mechanism (Python + TikZ, no ai_image) + spatial field diversity
     raw = [
         {"fig_id": "fig_roadmap", "kind": "first_figure", "track": "html_katex", "title": "总路线图"},
         {"fig_id": "fig_mech", "kind": "mechanism", "title": "圆柱径向传热传质机理"},
@@ -159,14 +159,16 @@ def test_mechanism_single_candidate_and_no_auto_ai_image(tmp_path: Path) -> None
     ]
     enriched = _enrich_planned_figures(raw, full_w=160.0)
     mech = next(x for x in enriched if x["fig_id"] == "fig_mech")
-    assert mech["execution_policy"] == "mechanism_single_fused_vector"
+    assert mech["execution_policy"] == "mechanism_dual_vector_scored"
+    assert set(mech["eligible_engines"]) == {"python", "tikz"}
     assert "ai_image" not in mech["eligible_engines"]
 
-    # Running parallel artists for mechanism produces strictly 1 candidate (not 3)
-    seen_roles: list[str] = []
+    # Running parallel artists for mechanism when xelatex is available produces 2 vector candidates (Python + TikZ, no ai_image)
+    monkeypatch.setattr("core.figures.paperdraw_studio.find_xelatex", lambda: "/usr/bin/xelatex")
+    seen_roles: list[tuple[str, str]] = []
 
     def fake_exec(role, _prompt, _wdir):
-        seen_roles.append(role.artist_id)
+        seen_roles.append((role.artist_id, role.title))
         return json.dumps(
             {
                 "canvas": {"w": 640, "h": 360, "paper_width_mm": 150},
@@ -184,9 +186,24 @@ def test_mechanism_single_candidate_and_no_auto_ai_image(tmp_path: Path) -> None
         kind="mechanism",
         artist_executor=fake_exec,
     )
+    assert len(seen_roles) == 2
+    assert len(res["candidates"]) == 2
+    titles = {c["artist_title"] for c in res["candidates"]}
+    assert titles == {"Python 物理机理精绘", "XeLaTeX / TikZ 矢量机理图"}
+
+    # Fallback to 1 Python candidate when xelatex is unavailable
+    monkeypatch.setattr("core.figures.paperdraw_studio.find_xelatex", lambda: None)
+    seen_roles.clear()
+    res_no_tex = run_parallel_artists(
+        ws,
+        app_paths=app_paths,
+        fig_id="fig_mech_notex",
+        topic="圆柱径向传热传质机理",
+        kind="mechanism",
+        artist_executor=fake_exec,
+    )
     assert len(seen_roles) == 1
-    assert len(res["candidates"]) == 1
-    assert res["candidates"][0]["artist_title"] == "物理机理矢量图"
+    assert res_no_tex["candidates"][0]["artist_title"] == "Python 物理机理精绘"
 
 
 def test_plot_utils_shared_colorbar_and_tornado_sensitivity(tmp_path: Path) -> None:

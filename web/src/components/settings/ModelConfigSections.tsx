@@ -7,6 +7,7 @@ import {
   type ModelCardSavePayload,
 } from "../../api/client";
 import { Icon } from "../common/Icon";
+import { useStudio } from "../../state/StudioContext";
 import {
   createEmptyRouteOverride,
   EFFORT_LEVELS,
@@ -78,6 +79,7 @@ export interface ModelConfigSectionsProps {
   routingHeaderExtra?: React.ReactNode;
   resetSignal?: number;
   onMutateConfig?: () => void;
+  collapsible?: boolean;
 }
 
 function isFigureCard(card: ModelCardItem): boolean {
@@ -112,7 +114,10 @@ function findMatchingCardId(
   baseUrl: string,
   modelId: string,
 ): string {
-  if (explicitId && cards.some((c) => c.id === explicitId)) return explicitId;
+  if (explicitId) {
+    const hit = cards.find((c) => c.id === explicitId);
+    if (hit && (!modelId.trim() || hit.modelId.trim() === modelId.trim())) return explicitId;
+  }
   const urlNorm = baseUrl.trim().replace(/\/+$/, "").toLowerCase();
   const mid = modelId.trim();
   if (!urlNorm || !mid) return "";
@@ -168,13 +173,28 @@ export function ModelConfigSections({
   routingHeaderExtra,
   resetSignal = 0,
   onMutateConfig,
+  collapsible = false,
 }: ModelConfigSectionsProps) {
+  const [collapsedRouting, setCollapsedRouting] = useState(false);
+  const [collapsedGates, setCollapsedGates] = useState(false);
   const [expandedDrawers, setExpandedDrawers] = useState<Record<string, boolean>>({});
   const [artistsSplitOpen, setArtistsSplitOpen] = useState(false);
   const [visionSecondaryOpen, setVisionSecondaryOpen] = useState(Boolean(draft.visionSecondary?.modelId));
-  const [testingKey, setTestingKey] = useState<string | null>(null);
-  const [fetchingKey, setFetchingKey] = useState<string | null>(null);
+  const [testingKeys, setTestingKeys] = useState<Set<string>>(() => new Set());
+  const [fetchingKeys, setFetchingKeys] = useState<Set<string>>(() => new Set());
+  const setBusyKey = (kind: "test" | "fetch", key: string, on: boolean) => {
+    const setter = kind === "test" ? setTestingKeys : setFetchingKeys;
+    setter((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  };
+  const isTesting = (k: string) => testingKeys.has(k);
+  const isFetching = (k: string) => fetchingKeys.has(k);
   const [slotProbes, setSlotProbes] = useState<Record<string, LocalSlotProbe>>({});
+  const { askConfirm } = useStudio();
   const [cardModalOpen, setCardModalOpen] = useState(false);
   const [editingCard, setEditingCard] = useState<ModelCardItem | null>(null);
 
@@ -504,8 +524,8 @@ export function ModelConfigSections({
       showToast?.("请先填写请求地址 (Base URL)");
       return;
     }
-    if (params.mode === "test") setTestingKey(params.probeKey);
-    else setFetchingKey(params.probeKey);
+    if (params.mode === "test") setBusyKey("test", params.probeKey, true);
+    else setBusyKey("fetch", params.probeKey, true);
     const t0 = performance.now();
     try {
       if (params.mode === "fetch") {
@@ -535,6 +555,7 @@ export function ModelConfigSections({
         if (!params.modelId.trim()) {
           patchProbe(params.probeKey, { connStatus: { cls: "badge-yellow", text: "请先选择或填写模型 ID" } });
           showToast?.("请先选择或填写模型 ID");
+          setBusyKey("test", params.probeKey, false);
           return;
         }
         const res = await testModelConnection({
@@ -567,8 +588,8 @@ export function ModelConfigSections({
       });
       showToast?.(msg);
     } finally {
-      if (params.mode === "test") setTestingKey(null);
-      else setFetchingKey(null);
+      if (params.mode === "test") setBusyKey("test", params.probeKey, false);
+      else setBusyKey("fetch", params.probeKey, false);
     }
   };
 
@@ -580,25 +601,27 @@ export function ModelConfigSections({
     }
   };
 
-  const handleDeleteCard = async (card: ModelCardItem) => {
-    const usedText =
-      card.usedBySlots.length > 0
-        ? `\n\n当前有 ${card.usedBySlots.length} 处路由正在使用该卡片，删除后对应位置会解除卡片绑定。`
-        : "";
-    if (!window.confirm(`确定删除模型卡片「${card.name}」（${card.modelId}）吗？${usedText}`)) {
-      return;
-    }
-    const ok = await removeModelCard(card.id);
-    if (ok) {
-      markMutated();
-      setDraft((prev) => {
-        const nextRefs = { ...(prev.slotCardIds || {}) };
-        for (const [slot, cid] of Object.entries(nextRefs)) {
-          if (cid === card.id) delete nextRefs[slot];
-        }
-        return { ...prev, slotCardIds: nextRefs };
-      });
-    }
+  const handleDeleteCard = (card: ModelCardItem) => {
+    const usedText = card.usedBySlots.length > 0 ? `（当前有 ${card.usedBySlots.length} 处路由正在使用，删除后会解除绑定）` : "";
+    askConfirm({
+      title: `确认删除模型卡片「${card.name}」？`,
+      body: `将删除模型 ID 为 ${card.modelId} 的模型卡片，已保存到该卡片的接口密钥也会一并解除引用。${usedText}`,
+      highlight: `${card.name} · ${card.modelId}`,
+      okText: "确认删除",
+      onConfirm: () => {
+        void removeModelCard(card.id).then((ok) => {
+          if (!ok) return;
+          markMutated();
+          setDraft((prev) => {
+            const nextRefs = { ...(prev.slotCardIds || {}) };
+            for (const [slot, cid] of Object.entries(nextRefs)) {
+              if (cid === card.id) delete nextRefs[slot];
+            }
+            return { ...prev, slotCardIds: nextRefs };
+          });
+        });
+      },
+    });
   };
 
   const primaryCardId = findMatchingCardId(
@@ -684,6 +707,7 @@ export function ModelConfigSections({
       <ModelCardsSection
         cards={modelCards}
         titlePrefix={sectionNumbers.cards}
+        collapsible={collapsible}
         onAdd={() => {
           setEditingCard(null);
           setCardModalOpen(true);
@@ -720,9 +744,22 @@ export function ModelConfigSections({
             >
               恢复推荐强度
             </button>
+            {collapsible && (
+              <button
+                type="button"
+                className="section-collapse-btn"
+                aria-expanded={!collapsedRouting}
+                title={collapsedRouting ? "展开模型分配与接口配置" : "收起模型分配与接口配置"}
+                onClick={() => setCollapsedRouting((v) => !v)}
+              >
+                {collapsedRouting ? "展开" : "收起"}
+                <Icon name={collapsedRouting ? "chevron-down" : "chevron-up"} size={11} />
+              </button>
+            )}
           </div>
         </div>
 
+        {!(collapsible && collapsedRouting) && (<>
         {/* Primary model row */}
         <div className="stage-cfg-card">
           <div className="stage-cfg-row">
@@ -731,6 +768,36 @@ export function ModelConfigSections({
               <div className="muted" style={{ fontSize: 11 }}>
                 未单独指定的阶段沿用它
               </div>
+              {(() => {
+                const pinned = Object.entries(draft.stageModels || {})
+                  .filter(([, m]) => m && m !== draft.primaryModel)
+                  .map(([k, m]) => `${k}(${String(m).split("/").pop()})`);
+                if (!pinned.length) return null;
+                return (
+                  <div className="muted" style={{ fontSize: 10.5, marginTop: 3, color: "var(--brand, #2563eb)" }}>
+                    仍独立锁定：{pinned.join("、")}
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-xs"
+                      style={{ marginLeft: 6, padding: "0 5px", fontSize: 10.5 }}
+                      title="清除这些阶段的独立模型覆盖，让 U1–U5 全部跟随默认主模型"
+                      onClick={() => {
+                        const nextRefs = { ...(draft.slotCardIds || {}) };
+                        for (const k of Object.keys(draft.stageModels || {}) as StageId[]) {
+                          if (draft.stageModels[k]) delete nextRefs[k];
+                        }
+                        updateDraft((prev) => ({
+                          ...prev,
+                          stageModels: { U1: "", U2: "", U3: "", U4: "", U5: "" },
+                          slotCardIds: nextRefs,
+                        }));
+                      }}
+                    >
+                      一键跟随主模型
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
             <ModelRouteSelect
               cards={generalCards}
@@ -775,8 +842,8 @@ export function ModelConfigSections({
               apiKeyMasked={draft.apiKeyMasked}
               fetchedModels={primaryFetched}
               connStatus={primaryConnStatus}
-              testing={testingKey === "primary"}
-              fetching={fetchingKey === "primary"}
+              testing={isTesting("primary")}
+              fetching={isFetching("primary")}
               onChangeApiType={(val) => {
                 setSlotCardRef("primary", "");
                 updateDraft((p) => ({ ...p, apiType: val as ApiType, fetchedModels: [], connStatus: null }));
@@ -869,8 +936,8 @@ export function ModelConfigSections({
               primaryBaseUrl={draft.baseUrl}
               allowInheritApi
               inheritLabel="恢复沿用主模型"
-              testing={testingKey === "chat"}
-              fetching={fetchingKey === "chat"}
+              testing={isTesting("chat")}
+              fetching={isFetching("chat")}
               onChangeApiType={(val) => {
                 setSlotCardRef("chat", "");
                 updateRouteDraft("chat", { apiType: val as ApiType | "", fetchedModels: [], connStatus: null });
@@ -1004,8 +1071,8 @@ export function ModelConfigSections({
                   primaryBaseUrl={draft.baseUrl}
                   allowInheritApi
                   inheritLabel="恢复沿用主模型"
-                  testing={testingKey === s.id}
-                  fetching={fetchingKey === s.id}
+                  testing={isTesting(s.id)}
+                  fetching={isFetching(s.id)}
                   onChangeApiType={(val) => {
                     setSlotCardRef(s.id, "");
                     updateRouteDraft(s.id, { apiType: val as ApiType | "", fetchedModels: [], connStatus: null });
@@ -1112,15 +1179,20 @@ export function ModelConfigSections({
               apiType={sharedArtist.cur.apiType || ""}
               baseUrl={sharedArtist.cur.baseUrl || ""}
               modelId={sharedArtist.cur.modelId || ""}
-              apiKeyDraft={keys.artistKeys.artist_1 || ""}
+              apiKeyDraft={
+                ARTIST_IDS.every((aid) => (keys.artistKeys[aid] || "") === (keys.artistKeys.artist_1 || ""))
+                  ? keys.artistKeys.artist_1 || ""
+                  : ""
+              }
+              apiKeyHint="输入后同步应用到全部 4 位画手；留空则不改动各自已填的 Key"
               fetchedModels={sharedArtistProbe.fetchedModels}
               connStatus={sharedArtistProbe.connStatus}
               primaryApiType={u4EffectiveApiType}
               primaryBaseUrl={u4EffectiveBaseUrl}
               allowInheritApi
               inheritLabel="恢复沿用 U4"
-              testing={testingKey === "artist_shared"}
-              fetching={fetchingKey === "artist_shared"}
+              testing={isTesting("artist_shared")}
+              fetching={isFetching("artist_shared")}
               onChangeApiType={(val) =>
                 applyArtistsBatch(
                   ARTIST_IDS,
@@ -1223,8 +1295,8 @@ export function ModelConfigSections({
                         primaryBaseUrl={u4EffectiveBaseUrl}
                         allowInheritApi
                         inheritLabel="恢复沿用 U4"
-                        testing={testingKey === aid}
-                        fetching={fetchingKey === aid}
+                        testing={isTesting(aid)}
+                        fetching={isFetching(aid)}
                         onChangeApiType={(val) =>
                           applyArtistsBatch(
                             [aid],
@@ -1339,8 +1411,8 @@ export function ModelConfigSections({
               fetchedModels={visionPrimaryProbe.fetchedModels}
               connStatus={visionPrimaryProbe.connStatus}
               inheritLabel="恢复沿用主模型"
-              testing={testingKey === "vision"}
-              fetching={fetchingKey === "vision"}
+              testing={isTesting("vision")}
+              fetching={isFetching("vision")}
               onChangeApiType={(val) => {
                 setSlotCardRef("vision", "");
                 updateDraft((p) => ({
@@ -1459,8 +1531,8 @@ export function ModelConfigSections({
                     fetchedModels={visionSecondaryProbe.fetchedModels}
                     connStatus={visionSecondaryProbe.connStatus}
                     inheritLabel="恢复复用主视觉"
-                    testing={testingKey === "visionSecondary"}
-                    fetching={fetchingKey === "visionSecondary"}
+                    testing={isTesting("visionSecondary")}
+                    fetching={isFetching("visionSecondary")}
                     onChangeApiType={(val) => {
                       setSlotCardRef("visionSecondary", "");
                       updateDraft((p) => ({
@@ -1584,8 +1656,8 @@ export function ModelConfigSections({
               connStatus={imageGenProbe.connStatus}
               apiTypeOptions={IMAGE_GEN_API_TYPE_OPTIONS}
               inheritLabel="关闭生图接口"
-              testing={testingKey === "imageGen"}
-              fetching={fetchingKey === "imageGen"}
+              testing={isTesting("imageGen")}
+              fetching={isFetching("imageGen")}
               onChangeApiType={(val) => {
                 setSlotCardRef("imageGen", "");
                 updateDraft((p) => ({
@@ -1651,11 +1723,27 @@ export function ModelConfigSections({
             />
           )}
         </div>
+        </>)}
       </div>
 
       {/* Gate & Sub-role Efforts */}
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 11 }}>
-        <strong style={{ fontSize: 15 }}>{sectionNumbers.gates} 门禁与审校子角色推理复杂度</strong>
+        <div className="section-head-row">
+          <strong style={{ fontSize: 15 }}>{sectionNumbers.gates} 门禁与审校子角色推理复杂度</strong>
+          {collapsible && (
+            <button
+              type="button"
+              className="section-collapse-btn"
+              aria-expanded={!collapsedGates}
+              title={collapsedGates ? "展开门禁与审校子角色推理复杂度" : "收起门禁与审校子角色推理复杂度"}
+              onClick={() => setCollapsedGates((v) => !v)}
+            >
+              {collapsedGates ? "展开" : "收起"}
+              <Icon name={collapsedGates ? "chevron-down" : "chevron-up"} size={11} />
+            </button>
+          )}
+        </div>
+        {!(collapsible && collapsedGates) && (
         <div className="grid-2">
           {GATE_ROLES.map((r) => (
             <div key={r.key} className="gate-cfg-row">
@@ -1678,6 +1766,7 @@ export function ModelConfigSections({
             </div>
           ))}
         </div>
+        )}
       </div>
 
       <ModelCardModal

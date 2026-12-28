@@ -1,6 +1,6 @@
 /* Hand-drawn SVG icon set (24x24 stroke grid) replacing emoji and typographic glyph icons. */
 
-import type { CSSProperties } from "react";
+import { memo, type CSSProperties } from "react";
 
 export type IconName =
   | "check"
@@ -310,7 +310,7 @@ const PATHS: Record<IconName, React.ReactNode> = {
   text: <path d="M5 6h14M12 6v12M9 18h6" />,
 };
 
-export function Icon({
+export const Icon = memo(function Icon({
   name,
   size = 14,
   className,
@@ -342,4 +342,4 @@ export function Icon({
       {PATHS[name]}
     </svg>
   );
-}
+});

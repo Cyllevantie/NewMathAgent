@@ -71,6 +71,38 @@ def _secret_placeholder_issues(work: Path) -> list[str]:
     return issues
 
 
+def _unresolved_risk_issues(work: Path) -> list[str]:
+    """Block delivery when U5 itself records an unresolved core-result contradiction."""
+    path = work / "reports/U5_DIGEST.json"
+    if not path.is_file():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return []
+    risks = data.get("open_risks") if isinstance(data, dict) else None
+    if not isinstance(risks, list):
+        return []
+    issues: list[str] = []
+    for raw in risks:
+        text = str(raw or "")
+        low = text.lower()
+        if (("derivation_ledger" in low or "推导台账" in text)
+                and any(token in text for token in ("不一致", "冲突"))
+                and any(token in text for token in ("focus_patch", "DATA_FREEZE", "冻结", "results/"))):
+            issues.append(
+                "交付前仍有未解决的上游推导台账冲突（U5_DIGEST.open_risks）："
+                "请先对 U2 发起 focus_patch 同步 DERIVATION_LEDGER 与冻结结果后重跑 U5"
+            )
+        if (any(token in text for token in ("不构成可执行", "不可执行", "非可执行"))
+                and any(token in text for token in ("需重新求解", "需重新计算", "需重解", "需重算"))):
+            issues.append(
+                "交付前主结果仍为不可执行或放松口径（U5_DIGEST.open_risks）："
+                "请先在 U3 重新求解并冻结结果后再交付"
+            )
+    return list(dict.fromkeys(issues))
+
+
 def precheck_groups(work_root: Path | str) -> dict[str, list[str]]:
     """Run lightweight precheck groups before final packaging."""
     work = Path(work_root).resolve()
@@ -101,8 +133,11 @@ def check(
     out = Path(deliverables_dir).resolve()
     issues: list[str] = []
 
+    # CUMCM official compliance roles and in-paper AI statement gate (runs even before checking directory bytes)
+    issues.extend(_zh_compliance_delivery_issues(work))
+
     if not out.is_dir():
-        return [f"产物目录不存在：{out}"]
+        return [f"产物目录不存在：{out}"] + issues
 
     include_ai = ai_pdf_required(work, workspace_root=workspace_root, explicit_mode=ai_statement_mode)
     allowed = allowed_top_dirs(include_ai)
@@ -144,8 +179,8 @@ def check(
             item_path = str(item.get("path") or "")
             src = str(item.get("source") or resolve_source(work, item_path))
             if src == "paper/main.pdf" or item_path in {body_pdf_name(work), "正文.pdf"}:
-                if item_path not in body_names:
-                    body_names.append(item_path)
+                if body_pdf_name(work) not in body_names:
+                    body_names.append(body_pdf_name(work))
             if src.startswith("paper/ai_tools/") or item_path == ai_pdf_name(work):
                 if item_path not in ai_names:
                     ai_names.append(item_path)
@@ -199,7 +234,16 @@ def check(
                 issues.append("提交清单缺少独立 AI 使用说明条目")
 
     issues.extend(_secret_placeholder_issues(work))
+    issues.extend(_unresolved_risk_issues(work))
     return issues
+
+
+def _zh_compliance_delivery_issues(work: Path) -> list[str]:
+    try:
+        from lib.paper_checks.zh_compliance import zh_compliance_issues
+        return zh_compliance_issues(work)
+    except Exception as exc:
+        return [f"读取中文赛合规配置异常：{exc}"]
 
 
 def _manifest_issues(work: Path, out: Path, items: list[dict], include_ai: bool) -> list[str]:

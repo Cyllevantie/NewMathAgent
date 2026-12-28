@@ -195,9 +195,15 @@ def body_pdf_name(root: Path | str) -> str:
     structure = _read_json(work / "paper/structure.json")
     sub = structure.get("submission") if isinstance(structure.get("submission"), dict) else {}
     if isinstance(sub.get("paper_name"), str):
-        formatted = _format_submission_name(work, sub["paper_name"], ".pdf")
-        if formatted:
-            return formatted
+        # Default MCM structure declares paper_name="{team}.pdf"; do not ship a
+        # literal placeholder filename "0000000.pdf" when no team number is set.
+        team = str(structure.get("team_number") or "").strip()
+        if "{team}" in sub["paper_name"] and (not team or set(team) == {"0"}):
+            sub = {k: v for k, v in sub.items() if k != "paper_name"}
+        else:
+            formatted = _format_submission_name(work, sub["paper_name"], ".pdf")
+            if formatted and not (set(team) == {"0"} and "{team}" in sub["paper_name"]):
+                return formatted
     title = _clean_title(structure.get("title") or "")
     if title:
         return f"{title}.pdf"
@@ -305,7 +311,7 @@ def flat_destination(
     """
     src_norm = str(src or "").replace("\\", "/")
     if src_norm == "paper/main.pdf" or name in {body_pdf_name(work_root), BODY_PDF}:
-        return f"{PAPER_DIR}/{name}"
+        return f"{PAPER_DIR}/{body_pdf_name(work_root)}"
     if name == ai_pdf_name(work_root) or src_norm.startswith("paper/ai_tools/"):
         if not include_ai_dir:
             return None
@@ -458,6 +464,21 @@ def _sync_directory_in_place(
                 pass
 
 
+_LATEX_BUILD_GLOBS = (
+    "__pycache__", "*.pyc", "*.aux", "*.log", "*.out", "*.toc",
+    "*.lof", "*.lot", "*.fls", "*.fdb_latexmk", "*.synctex.gz", ".main.pdf.sync-backup",
+)
+
+
+def _delivery_copy_ignore(directory: str, names: list[str]) -> set[str]:
+    """Ignore LaTeX build artifacts and the ai_tools/ duplicate (published separately under AI使用说明/)."""
+    ignored = set(shutil.ignore_patterns(*_LATEX_BUILD_GLOBS)(directory, names))
+    base = Path(directory).name.lower()
+    if base == "paper" and "ai_tools" in names:
+        ignored.add("ai_tools")
+    return ignored
+
+
 def _copy_entry(src: Path, dst: Path) -> None:
     dst.parent.mkdir(parents=True, exist_ok=True)
     if src.is_dir():
@@ -465,7 +486,7 @@ def _copy_entry(src: Path, dst: Path) -> None:
             src,
             dst,
             dirs_exist_ok=True,
-            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+            ignore=_delivery_copy_ignore,
         )
     else:
         shutil.copy2(src, dst)
@@ -504,6 +525,10 @@ def package(
 ) -> Path:
     """Materialize deliverables into flat `产物/` while preserving immutable `产物/原始数据/`."""
     work = Path(work_root).resolve()
+    from lib.paper_checks.zh_compliance import zh_compliance_issues
+    zh_issues = zh_compliance_issues(work)
+    if zh_issues and not allow_missing:
+        raise ValueError("国赛官方合规检查未通过，拒绝打包：" + "；".join(zh_issues))
     out = resolve_deliverables_dir(work, output_dir=output_dir, workspace_root=workspace_root)
     if items is None:
         items = load_manifest(work) if (work / MANIFEST_REL).is_file() else provisional_items(

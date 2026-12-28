@@ -1,7 +1,11 @@
 /* Floating windows, detached panels, minimized dock, and figure pin annotation state synchronized with composer chips. */
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fullPathOf } from "../lib/format";
+import { playMinimizeAnimation, playRestoreAnimation } from "../lib/windowGenieAnimation";
+import { installOpenOriginTracker, playFocusPulse, playOpenAnimation } from "../lib/windowOpenAnimation";
+
+if (typeof window !== "undefined") installOpenOriginTracker();
 import type {
   AtlasTemplate,
   ComposerRegion,
@@ -28,6 +32,12 @@ interface UseWindowsStateArgs {
   showToast: (msg: string) => void;
 }
 
+/** Minimized chips in the aside dock belong only to the workspace that opened them.
+ *  Windows without a projectId (e.g. global atlas template previews) remain visible in every workspace. */
+export function minimizedViewersForWork(windows: ViewerWindow[], workId: string): ViewerWindow[] {
+  return windows.filter((vw) => vw.minimized && (!vw.projectId || vw.projectId === workId));
+}
+
 export function useWindowsState({
   activeWorkRef,
   atlasPalette,
@@ -42,13 +52,45 @@ export function useWindowsState({
 
   const viewerWindowsRef = useRef(viewerWindows);
   viewerWindowsRef.current = viewerWindows;
+  const pendingOpenIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!pendingOpenIdsRef.current.size) return;
+    const ids: string[] = [];
+    for (const vw of viewerWindows) {
+      if (!vw.minimized && pendingOpenIdsRef.current.has(vw.id)) {
+        pendingOpenIdsRef.current.delete(vw.id);
+        ids.push(vw.id);
+      }
+    }
+    if (!ids.length) return;
+    const raf = requestAnimationFrame(() => {
+      ids.forEach((id) => playOpenAnimation(id));
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [viewerWindows]);
   const nextWinZRef = useRef(90);
   const nextPinSeqRef = useRef(1);
+  const focusTimersRef = useRef<Set<number>>(new Set());
+  useEffect(() => {
+    const timers = focusTimersRef.current;
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+      timers.clear();
+    };
+  }, []);
   const allocateWinZ = useCallback(() => ++nextWinZRef.current, []);
 
   const openViewer = useCallback(
     (spec: OpenViewerSpec) => {
       const z = ++nextWinZRef.current;
+      const existingNow = viewerWindowsRef.current.find((v) => v.id === spec.id);
+      if (existingNow) {
+        if (existingNow.minimized) pendingOpenIdsRef.current.add(spec.id);
+        else playFocusPulse(spec.id);
+      } else {
+        pendingOpenIdsRef.current.add(spec.id);
+      }
       setViewerWindows((prev) => {
         const existing = prev.find((v) => v.id === spec.id);
         if (existing) {
@@ -99,8 +141,8 @@ export function useWindowsState({
   );
 
   const openFileViewer = useCallback(
-    (file: FileItem) => {
-      const w = activeWorkRef.current;
+    (file: FileItem, sourceWork?: WorkItem) => {
+      const w = sourceWork || activeWorkRef.current;
       const winId = `file-${w?.id || "demo"}-${file.id}`;
       const isDemo = Boolean(w?.isDemo);
       openViewer({
@@ -123,8 +165,8 @@ export function useWindowsState({
   );
 
   const openFigureViewer = useCallback(
-    (fig: FigureItem) => {
-      const w = activeWorkRef.current;
+    (fig: FigureItem, sourceWork?: WorkItem) => {
+      const w = sourceWork || activeWorkRef.current;
       const sf = fig.file || `figures/${fig.id}.svg`;
       openViewer({
         id: `fig-${w?.id || "demo"}-${fig.id}`,
@@ -168,12 +210,32 @@ export function useWindowsState({
   );
 
   const minimizeViewer = useCallback((winId: string) => {
+    // Start Genie suction animation using the live DOM element, then remove it from the layout.
+    playMinimizeAnimation(winId);
     setViewerWindows((prev) => prev.map((v) => (v.id === winId ? { ...v, minimized: true } : v)));
   }, []);
 
   const restoreViewer = useCallback((winId: string) => {
+    // Capture minimized chip rect synchronously (before React unmounts the chip), then animate window out.
+    const chipEl = document.querySelector<HTMLElement>(
+      `#minimized-dock .min-tab[data-restore-viewer="${CSS.escape(winId)}"]`,
+    );
+    const chipRect = chipEl
+      ? { left: chipEl.getBoundingClientRect().left, top: chipEl.getBoundingClientRect().top,
+          width: chipEl.getBoundingClientRect().width, height: chipEl.getBoundingClientRect().height }
+      : null;
+    if (chipEl) {
+      // Shrink the chip into place immediately so the visual handoff feels continuous.
+      chipEl.style.transition = "transform 160ms ease, opacity 160ms ease";
+      chipEl.style.transform = "scale(0.6)";
+      chipEl.style.opacity = "0";
+    }
     const z = ++nextWinZRef.current;
     setViewerWindows((prev) => prev.map((v) => (v.id === winId ? { ...v, minimized: false, z } : v)));
+    // Defer one frame so the minimized chip has unmounted and the viewer is mounted at its real rect.
+    requestAnimationFrame(() => {
+      playRestoreAnimation(winId, chipRect);
+    });
   }, []);
 
   const closeViewer = useCallback((winId: string) => {
@@ -203,7 +265,8 @@ export function useWindowsState({
         const h = isWide ? 500 : 440;
         const x = Math.min(window.innerWidth - w - 20, Math.max(30, (startX || 320) - 80));
         const y = Math.min(window.innerHeight - h - 20, Math.max(50, (startY || 120) - 20));
-        return { ...prev, [panelId]: { x, y, w, h, z, flash: false } };
+        const wId = activeWorkRef.current?.id;
+        return { ...prev, [panelId]: { x, y, w, h, z, flash: false, workId: wId } };
       });
       if (panelId === "figures" || panelId === "files" || panelId === "revisions") {
         setWorks((prev) =>
@@ -223,12 +286,14 @@ export function useWindowsState({
       const p = prev[panelId];
       return p ? { ...prev, [panelId]: { ...p, z, flash: true } } : prev;
     });
-    window.setTimeout(() => {
+    const timerId = window.setTimeout(() => {
+      focusTimersRef.current.delete(timerId);
       setDetachedPanels((prev) => {
         const p = prev[panelId];
         return p ? { ...prev, [panelId]: { ...p, flash: false } } : prev;
       });
     }, 650);
+    focusTimersRef.current.add(timerId);
   }, []);
 
   const closeDetachedPanel = useCallback((panelId: DetachablePanelId) => {

@@ -45,7 +45,8 @@ def test_documents_list_includes_data_profile_and_figure_manifest(tmp_path: Path
 def test_mcp_entry_gives_u1_u2_u3_tools_longer_timeout_than_cli_default(tmp_path: Path) -> None:
     for unit in ("U1", "U2", "U3"):
         entry = build_zcode_mcp_entry(unit=unit, workspace_root=tmp_path)[f"nma_{unit.lower()}"]
-        assert entry["timeoutMs"] >= 120_000, (unit, entry.get("timeoutMs"))
+        # mcp_wait_task may wait up to 240s; the MCP envelope must exceed that, not the old 180s.
+        assert entry["timeoutMs"] >= 240_000, (unit, entry.get("timeoutMs"))
     assert build_zcode_mcp_entry(unit="U4", workspace_root=tmp_path)["nma_u4"]["timeoutMs"] >= 720_000
     assert build_zcode_mcp_entry(unit="U5", workspace_root=tmp_path)["nma_u5"]["timeoutMs"] > 360_000
 

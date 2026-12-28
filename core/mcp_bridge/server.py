@@ -291,13 +291,13 @@ def build_zcode_mcp_entry(
             "enabled": True,
             "alwaysLoad": True,
             # Long-running tools need explicit headroom: U4 parallel drafting/vision, U5 multi-pass
-            # XeLaTeX, and U1/U2/U3 tools such as verify_derivation/search_papers that can exceed the
-            # 30s CLI default (observed 30s TOOL_TIMEOUT on a complex U2 derivation check).
+            # XeLaTeX, and U1/U2/U3 tools such as verify_derivation/search_papers/mcp_wait_task that
+            # can exceed the 30s CLI default (mcp_wait_task may wait up to 240s).
             **{
                 "timeoutMs": {
                     "U4": 960_000,
                     "U5": 420_000,
-                }.get(normalized_unit, 180_000)
+                }.get(normalized_unit, 300_000)
             },
         }
     }

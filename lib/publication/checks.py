@@ -53,10 +53,10 @@ def classify(total, mapping, policy):
         max_kind = {}
     elif not isinstance(max_kind, dict):
         raise ValueError("分类页数上限配置无效")
-    if "references" not in max_kind and counts["references"] > 1:
+    if "references" not in max_kind and policy.get("enforce_references_one_page") and counts["references"] > 1:
         raise ValueError(
-            f"References 最多 1 页（当前 {counts['references']} 页）——"
-            "请先收紧条目间距；仍超时删低价值条目后再重绑页面映射")
+            f"project policy: References ≤1 页（当前 {counts['references']} 页，非官方硬规则）——"
+            "写后 PDF 预检（preflight）应已提前发现：请优先删去低价值/重复文献、合并 AI 工具条目并收紧条目间距（严禁缩字号或改行距），再重编论文并更新页码映射")
     forbidden = policy.get("forbidden_kinds", [])
     if not isinstance(forbidden, list) or not set(forbidden) <= KINDS:
         raise ValueError("禁止页面类别配置无效")
@@ -73,9 +73,16 @@ def classify(total, mapping, policy):
         if type(maximum) is not int or maximum < 1:
             raise ValueError("分类页数上限无效")
         if counts[kind] > maximum:
-            raise ValueError(f"{kind} 超过 {maximum} 页")
+            if kind == "references":
+                raise ValueError(
+                    f"project policy: References ≤{maximum} 页（当前 {counts['references']} 页；这是本项目自设排版门槛而非 COMAP 官方规则）——"
+                    f"修复步骤：1) 在写后 PDF 预检（lib/publication/preflight.py）阶段即核对文献页数；"
+                    f"2) 保留高相关度期刊/专著条目，删除低价值、重复或弱相关引用以压缩至 {maximum} 页内；"
+                    f"3) 严禁缩小正文字号、页边距或改行距；调整后在 outline.page_budget.references 与本文同步并重编译"
+                )
+            raise ValueError(f"{kind} 超过 {maximum} 页（当前 {counts[kind]} 页，上限 {maximum} 页）")
     # 合计上限：有些类别是**一起**受约束的，单独看每类都合格、合起来超页也算超。
-    # 本项目的实例：模板要求「八、AI 工具使用说明」与「九、参考文献」加起来不超过 1 页
+    # 本项目的实例：模板要求「八、AI工具使用声明」与「九、参考文献」加起来不超过 1 页
     # （模板条文「九写在8下面，加起来不超过1页」）—— 用 max_kind_pages 表达不了这层约束。
     # 循环变量**不能**叫 limit/kinds —— 上面 `limit` 是正文页数上限，覆盖它会
     # 静默把 30 页额度改成 1 页（counted_pages=30 却被判超限 29 页）。
@@ -336,7 +343,11 @@ def _task_document_page_issues(root, pdf, mapping):
         start = names.get(f"fma-doc-{requirement_id}-start", {}).get("page")
         end = names.get(f"fma-doc-{requirement_id}-end", {}).get("page")
         if type(start) is not int or type(end) is not int or not 0 <= start <= end < len(pdf):
-            issues.append(f"{label} 缺有效的 PDF 起止锚点，核对 TeX 后重编译")
+            issues.append(
+                f"{label} 缺有效的 PDF 起止锚点（fma-doc-{requirement_id}-start/end）——"
+                f"修复：在该文书 .tex 文件首尾调用 \\DocumentStart{{{requirement_id}}} 与 \\DocumentEnd{{{requirement_id}}}（模板 macros.tex 已内置），"
+                f"确保该段以 \\clearpage 独立成页且包含在 \\input 序列中，然后重编译 XeLaTeX 并重新运行页码预检"
+            )
             continue
         first, last = start + 1, end + 1
         pages = set(range(first, last + 1))

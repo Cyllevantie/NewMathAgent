@@ -33,7 +33,7 @@
    - 在 `CONSTRAINT_AUDIT.json` 的 `constraints` 逐项写 `id`、有限 `residual` 和非负 `tolerance`。在 `KNIFE_EDGE_SCREEN.json` 的 `cases` 逐项写 `id` 与小扰动目标降幅百分数 `cliff_drop_pct`，并按需登记 `perturbation_pct`、`scale_factor` 及定性判定翻转字段。
 5. 先执行 1 分钟 ±5% 扰动刀刃解快筛并落盘 `KNIFE_EDGE_SCREEN.json`，排除边界退化或目标骤降 >50% 的纸面极端解。
    - **双向扰动与阈值翻转纪律**：声明双向扰动（如 `±5%`）必须实测正负两侧，且 `-δ%` 必须使用精确乘子 `1 - δ/100`（如 `0.95`，严禁用 `1/1.05` 冒充）。对分类、故障判定、阈值判别或排序任务，即使相对变化 <25%，只要扰动导致跨阈值判定翻转，必须在对应 case 登记 `decision_flipped: true`（及 `baseline_decision`/`perturbed_decision`）并写明 `scope_note` 限缩稳健性结论边界。
-6. 等待独立只读 AI 裁判核验代码与 `eq_id` 保真及跨问数值传递无误后，再运行完整稳健性/敏感性批实验并一次性签署 `DATA_FREEZE.json`。
+6. 等待独立只读 AI 裁判核验代码与 `eq_id` 保真及跨问数值传递无误后，再运行完整稳健性/敏感性批实验并一次性签署 `DATA_FREEZE.json`；稳健性至少覆盖 2 种：灵敏度（2–3 个最不确定参数，±20% 扰动，输出表/龙卷风图与“目标值仅变化 ±x%”的量化结论）、误差（R²/RMSE/MAPE 与残差 Ljung-Box/正态检验）、稳定性（收敛曲线与 10 次运行变异系数；蒙特卡洛 ≥1000 次）。
    - **为高质量可视化预留二维/诊断数组**：若赛题涉及双参数耦合、本构关系、连续相变、物理场或模型闭合校验，主动将高分辨率二维扫参网格、连续场剖面矩阵、相区边界、预测-实测残差或迭代收敛轨迹一并落盘至 `work/results/`（纯离散题不强求），让 U4 具备绘制 3D 响应曲面、高密度二维等值线相图与多联诊断图的数据底座。
    - 在求解阶段只运行 `--phase solve`。裁判通过后写 `work/reports/ROBUSTNESS_REPORT.md` 和 `work/reports/CLAIMS.json`，后者的 `claims` 数组逐项给出唯一 `claim_id` 和相应的 `metric_ids`。
    - 运行 `python -m lib.validators.check_robustness_handoff --root . --write` 签署 `work/reports/DATA_FREEZE.json`。冻结阶段用 `--phase freeze` 校验依赖哈希和实验结果。
@@ -52,6 +52,7 @@
 ## 参考
 
 - 公共纪律：`skills/_references/stage_discipline.md`
+- 写作规范：`skills/_references/writing_craft.md`
 - 公式真源：`work/reports/DERIVATION_INDEX.json`
 
 ## 回合边界

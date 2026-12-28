@@ -250,10 +250,17 @@ def handle_register_result(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[
                 "ok": False,
                 "error": f"Invalid {field}: secret placeholder tokens ({{{{SECRET_*}}}}) are forbidden in registered results.",
             }
-    pattern = r"[a-z][a-z0-9_.-]*" if "artifact" in args else r"[A-Za-z0-9_.-]+"
+    pattern = r"[A-Za-z][A-Za-z0-9_.-]*" if "artifact" in args else r"[A-Za-z0-9_.-]+"
     if not key or not re.fullmatch(pattern, key):
-        return {"ok": False, "error": "Invalid result key. Use a short ASCII identifier such as q3cost_total "
-                                       "(start with a lowercase letter, then lowercase letters, digits, _, . or -)."}
+        bad_chars = ''.join(sorted({ch for ch in key if not (ch.isascii() and (ch.isalnum() or ch in '_.-'))}))
+        hint = f" Disallowed characters: {bad_chars!r}." if bad_chars else ''
+        suggestion = re.sub(r'[^A-Za-z0-9_.-]', '_', key).lstrip('0123456789_.-') or 'q1_result'
+        if not re.match(r'[A-Za-z]', suggestion):
+            suggestion = f"q_{suggestion}"
+        return {"ok": False, "error": (
+            f"Invalid result key {key!r}.{hint} Must start with an ASCII letter (A-Z or a-z) "
+            f"and contain only ASCII letters (uppercase allowed), digits, _, . or -. Suggested key: {suggestion}"
+        )}
     if "value" not in args:
         return {"ok": False, "error": "value is required."}
 

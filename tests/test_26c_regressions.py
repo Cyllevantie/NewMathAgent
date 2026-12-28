@@ -20,6 +20,7 @@ from core.workspace.paths import WorkspacePaths
 from lib.delivery import checks as delivery_checks
 from lib.publication.checks import formula_hints, formula_review_issues
 from lib.visualization.evidence import sha
+from lib.delivery.core import body_pdf_name
 
 
 @pytest.fixture
@@ -119,7 +120,7 @@ def test_u5_recheck_only_missing_formula_review_then_publish_verified_candidate(
             calls["verify"] += 1
             candidate = kwargs["delivery_dir"]
             assert candidate != ws.deliverables_dir and previous.read_bytes() == b"verified"
-            assert sha(candidate / "论文/paper.pdf") == sha(ws.paper_dir / "main.pdf")
+            assert sha(candidate / f"论文/{body_pdf_name(ws.work_dir)}") == sha(ws.paper_dir / "main.pdf")
             assert not delivery_checks.check(ws.work_dir, candidate)
         return _pass_gate(ws, unit)
 
@@ -133,7 +134,7 @@ def test_u5_recheck_only_missing_formula_review_then_publish_verified_candidate(
                      "U5:formula_review": 2, "verify": 1}
     assert not previous.exists() and review_final_formulas(engine, skip_ai=False) == 0
     assert engine.run_unit("U5").status == "skipped"
-    (ws.deliverable_paper_dir / "paper.pdf").write_bytes(b"%PDF-another version")
+    (ws.deliverable_paper_dir / body_pdf_name(ws.work_dir)).write_bytes(b"%PDF-another version")
     assert any("不一致" in i for i in delivery_checks.check(ws.work_dir, ws.deliverables_dir))
 
 
@@ -150,7 +151,7 @@ def test_real_package_swap_is_after_all_gates(ws, monkeypatch, failure):
 
     def gate(ws, unit, **kw):
         if kw["phase"] == "verify":
-            assert (kw["delivery_dir"] / "论文/paper.pdf").is_file()
+            assert (kw["delivery_dir"] / f"论文/{body_pdf_name(ws.work_dir)}").is_file()
             return MechanicalGateResult(unit, False, failure, failure == "unavailable", ["publication"], rows=[
                 {"name": "publication", "five_state": "fail", "stdout": json.dumps({
                     "issues": ["wrong page"], "formula_hints": ["verbose diagnostics"]})}])

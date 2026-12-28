@@ -37,7 +37,7 @@ _SPACING_LENGTH = re.compile(
 _ARRAY_STRETCH = re.compile(r"\\renewcommand\s*\{\\arraystretch\}\s*\{\s*\d+(?:\.\d+)?\s*\}")
 _PAGE_LAYOUT = re.compile(
     r"\\(?:FloatBarrier|clearpage|newpage|makeatletter|makeatother|raggedbottom|flushbottom|"
-    r"smallskip|medskip|bigskip|vfill|samepage|allowdisplaybreaks)(?![A-Za-z])"
+    r"smallskip|medskip|bigskip|vfill|samepage|allowdisplaybreaks|par)(?![A-Za-z])"
     r"|\\(?:pagebreak|nopagebreak)(?:\s*\[[0-4]\])?(?![A-Za-z])"
 )
 _FLOAT_PLACEMENT = re.compile(r"(\\begin\{(?:figure\*?|table\*?)\})\s*\[[!htbpH]+\]")

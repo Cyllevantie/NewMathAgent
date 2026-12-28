@@ -11,6 +11,7 @@ interface RouteEndpointDrawerProps {
   baseUrl: string;
   modelId: string;
   apiKeyDraft: string;
+  apiKeyHint?: string;
   apiKeyBound?: boolean;
   apiKeyMasked?: string;
   fetchedModels: string[];
@@ -37,6 +38,7 @@ export function RouteEndpointDrawer({
   baseUrl,
   modelId,
   apiKeyDraft,
+  apiKeyHint,
   apiKeyBound = false,
   apiKeyMasked = "",
   fetchedModels,
@@ -119,6 +121,7 @@ export function RouteEndpointDrawer({
         <div>
           <div className="route-endpoint-label">请求地址 (Base URL)</div>
           <input
+            aria-label="请求地址 (Base URL)"
             className="input mono"
             placeholder={
               allowInheritApi && primaryBaseUrl
@@ -132,7 +135,7 @@ export function RouteEndpointDrawer({
 
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
-            <span className="route-endpoint-label">API Key</span>
+            <span className="route-endpoint-label">{apiKeyHint ? "API Key（批量）" : "API Key"}</span>
             {apiKeyBound && apiKeyMasked && (
               <span className="muted mono" style={{ fontSize: 10.5 }}>
                 已保存：{apiKeyMasked}
@@ -141,11 +144,13 @@ export function RouteEndpointDrawer({
           </div>
           <input
             type="password"
+            aria-label={apiKeyHint ? "批量 API Key" : "API Key"}
             className="input mono"
             placeholder={
-              apiKeyBound
+              apiKeyHint ||
+              (apiKeyBound
                 ? "留空沿用已保存密钥，输入新值可更新"
-                : "填写该接口的 API Key"
+                : "填写该接口的 API Key")
             }
             value={apiKeyDraft}
             onChange={(e) => onChangeApiKey(e.target.value)}
@@ -190,6 +195,7 @@ export function RouteEndpointDrawer({
         ) : (
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <input
+              aria-label="手动输入模型 ID"
               className="input mono"
               style={{ width: 210, padding: "4px 8px", fontSize: 12 }}
               placeholder="输入模型 ID"

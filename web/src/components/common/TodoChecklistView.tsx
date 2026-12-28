@@ -1,6 +1,6 @@
 /* Shared checklist renderer for TodoWrite tool calls in both stage run logs and chat thought bubbles. */
 
-import { memo } from "react";
+import { memo, useState } from "react";
 import type { TodoChecklistItem } from "../../lib/toolArgs";
 import { Icon, type IconName } from "./Icon";
 
@@ -29,8 +29,10 @@ export const TodoChecklistView = memo(function TodoChecklistView({
   expanded: boolean;
   previewCount?: number;
 }) {
+  const [selfExpanded, setSelfExpanded] = useState(false);
   if (!items.length) return null;
-  const shown = expanded ? items : items.slice(0, previewCount);
+  const showAll = expanded || selfExpanded;
+  const shown = showAll ? items : items.slice(0, previewCount);
   const hidden = items.length - shown.length;
   return (
     <div className="todo-checklist" role="list" aria-label="TodoWrite 待办清单">
@@ -39,7 +41,7 @@ export const TodoChecklistView = memo(function TodoChecklistView({
         const pr = priorityLabel(item.priority);
         return (
           <div key={item.id || `${idx}-${item.content.slice(0, 20)}`} className={`todo-item ${st.cls}`} role="listitem">
-            <span className="todo-ico" title={st.label} aria-label={st.label}>
+            <span className="todo-ico" title={st.label} aria-hidden="true">
               <Icon name={st.icon} size={11} />
             </span>
             <span className="todo-content">{item.content}</span>
@@ -48,9 +50,16 @@ export const TodoChecklistView = memo(function TodoChecklistView({
         );
       })}
       {hidden > 0 && (
-        <div className="todo-more-hint">
+        <button
+          type="button"
+          className="todo-more-hint"
+          onClick={(e) => {
+            e.stopPropagation();
+            setSelfExpanded(true);
+          }}
+        >
           还有 {hidden} 项待办（点击展开全部 {items.length} 项）
-        </div>
+        </button>
       )}
     </div>
   );

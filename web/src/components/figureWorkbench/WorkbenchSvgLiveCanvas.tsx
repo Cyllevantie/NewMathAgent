@@ -71,8 +71,9 @@ const SVG_CHROME_CSS = `
 svg.nma-editing-style [data-nma-sel="1"] {
   outline: none !important;
 }
-[data-nma-hidden="1"] {
-  opacity: 0.14;
+svg:not([data-nma-exporting]) [data-nma-hidden="1"] {
+  visibility: visible !important;
+  opacity: 0.2 !important;
 }
 `;
 
@@ -508,6 +509,10 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
     debounceTimerRef.current = window.setTimeout(() => {
       debounceTimerRef.current = null;
       if (!pendingRef.current) return;
+      if (!svgRef.current) {
+        pendingRef.current = false;
+        return;
+      }
       flushSerialized(false);
     }, 650);
   }, [flushSerialized]);
@@ -944,8 +949,8 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
           }
         }
         refreshSingleMeta(el, patch.text !== undefined || patch.hidden !== undefined);
-        if (recordUndo) flushSerialized(true);
-        else scheduleSerialized();
+        void recordUndo;
+        flushSerialized(true);
       },
       applyGlobalOp(op) {
         const svg = svgRef.current;
@@ -988,12 +993,13 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
         if (!svg) return;
         const el = svg.querySelector(`[data-nma-eid="${CSS.escape(eid)}"]`) as SVGElement | null;
         if (!el) return;
+        if (pendingRef.current) flushSerialized(false);
         const curDx = Number(el.getAttribute("data-nma-dx") || "0") || 0;
         const curDy = Number(el.getAttribute("data-nma-dy") || "0") || 0;
         const curSc = Number(el.getAttribute("data-nma-scale") || "1") || 1;
         applySvgTransform(el, curDx + dx, curDy + dy, curSc);
         refreshSingleMeta(el, false);
-        scheduleSerialized();
+        flushSerialized(true);
       },
       resetTransform(eid) {
         const svg = svgRef.current;
@@ -1089,18 +1095,23 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
     window.addEventListener("pointerup", onUp);
   };
 
-  const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.09 : 1 / 1.09;
-    onZoomChange(Math.max(0.35, Math.min(2.4, Number((zoom * factor).toFixed(2)))));
-  };
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const onNativeWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.09 : 1 / 1.09;
+      onZoomChange(Math.max(0.35, Math.min(2.4, Number(((zoomRef.current || 1) * factor).toFixed(2)))));
+    };
+    vp.addEventListener("wheel", onNativeWheel, { passive: false });
+    return () => vp.removeEventListener("wheel", onNativeWheel);
+  }, [viewportRef, onZoomChange]);
 
   return (
     <div
       ref={viewportRef}
       id="wb-viewport"
       className="wb-viewport"
-      onWheel={onWheel}
       onPointerEnter={() => onCanvasInteractRef.current?.()}
       onPointerDown={(e) => {
         onCanvasInteractRef.current?.();

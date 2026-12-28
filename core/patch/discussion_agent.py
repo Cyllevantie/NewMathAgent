@@ -317,7 +317,9 @@ class DiscussionSubAgent:
                 latest = unit
         return latest, False
 
-    def _is_epoch_reusable(self, epoch: DiscussionEpochState, current_unit: UnitId) -> bool:
+    def _is_epoch_reusable(self, epoch: DiscussionEpochState, current_unit: UnitId, model_id: str = "") -> bool:
+        if model_id and epoch.model_id and epoch.model_id != model_id:
+            return False
         if not epoch.session_id or not epoch.home_dir:
             return False
         if not Path(epoch.home_dir).is_dir():
@@ -507,6 +509,21 @@ class DiscussionSubAgent:
         dep_slice = self._related_dep_slice(request)
         if dep_slice:
             sections.append("## Dependency Impact Slice\n```json\n" + json.dumps(dep_slice, ensure_ascii=False) + "\n```")
+        from core.runner.provider_credentials import effective_slot_provider
+        main_cfg = {
+            "main_primary_model": self.profile.provider.model_id,
+            "chat_subagent_model": str(effective_slot_provider(self.profile, "chat").model_id or ""),
+            "current_unit_effective_model": str(effective_slot_provider(self.profile, current_unit).model_id or ""),
+            "unit_model_overrides": {
+                u: str(p.model_id) for u, p in (self.profile.unit_model_overrides or {}).items() if getattr(p, "model_id", None)
+            },
+        }
+        sections.append(
+            "## Active Model Configuration (authoritative for model questions)\n"
+            "When asked which model the main pipeline or a specific stage is using, answer from this JSON "
+            "(not from your own conversation sub-agent identity or earlier conversation turns):\n```json\n"
+            + json.dumps(main_cfg, ensure_ascii=False, indent=2) + "\n```"
+        )
         if is_running:
             sections.append(
                 "## Live Main-Pipeline Snapshot (Mid-Turn)\n```json\n"
@@ -594,7 +611,9 @@ class DiscussionSubAgent:
 
         current_unit, is_running = self._current_unit_state()
         existing = self.load_epoch()
-        reused = bool(existing is not None and self._is_epoch_reusable(existing, current_unit))
+        from core.runner.provider_credentials import effective_slot_provider
+        chat_model_now = str(effective_slot_provider(self.profile, "chat").model_id or "")
+        reused = bool(existing is not None and self._is_epoch_reusable(existing, current_unit, chat_model_now))
         epoch_id = existing.epoch_id if (reused and existing is not None) else uuid.uuid4().hex[:10]
 
         # Persist user turn immediately before potentially slow session cloning/forking

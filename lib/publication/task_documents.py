@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 TASK_CONTRACT_PATH = Path("reports/TASK_CONTRACT.json")
-DOCUMENT_ROLES = ("letter", "memo", "flyer", "guidance")
+DOCUMENT_ROLES = ("letter", "memo", "flyer", "guidance", "article", "brief")
 _DOCUMENT_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 _PAGE_FIELDS = ("min_pages", "max_pages")
 _DOCUMENT_FIELDS = {"role", "audience", "page_kind", "counted", *_PAGE_FIELDS}
@@ -44,34 +44,55 @@ def parse_task_document(requirement):
 
 
 def read_task_documents(root):
-    """Return opt-in documents keyed by task requirement ID."""
+    """Return task documents from TASK_CONTRACT.json merged with MCM outline.requested_documents."""
     path = Path(root) / TASK_CONTRACT_PATH
+    documents = {}
     try:
         contract = json.loads(path.read_text(encoding="utf-8-sig"))
     except FileNotFoundError:
-        return {}
+        contract = None
     except (OSError, UnicodeError, ValueError) as exc:
         raise ValueError(f"无法读取 {TASK_CONTRACT_PATH}：{exc}") from exc
 
-    requirements = contract.get("requirements") if isinstance(contract, dict) else None
-    if not isinstance(requirements, list):
-        return {}
-    declared = [
-        requirement for requirement in requirements
-        if isinstance(requirement, dict) and "paper_document" in requirement
-    ]
-    if not declared:
-        return {}
-    if contract.get("schema_version") != 1:
-        raise ValueError(f"{TASK_CONTRACT_PATH} 的独立文书声明要求 schema_version 为 1")
-    documents = {}
-    for requirement in declared:
-        try:
-            document = parse_task_document(requirement)
-        except ValueError as exc:
-            raise ValueError(f"{requirement.get('id')!r}：{exc}") from exc
-        requirement_id = requirement["id"]
-        if requirement_id in documents:
-            raise ValueError(f"{TASK_CONTRACT_PATH} 重复登记文书 {requirement_id}")
-        documents[requirement_id] = document
+    if isinstance(contract, dict):
+        requirements = contract.get("requirements")
+        declared = [
+            requirement for requirement in (requirements or [])
+            if isinstance(requirement, dict) and "paper_document" in requirement
+        ] if isinstance(requirements, list) else []
+        if declared:
+            if contract.get("schema_version") != 1:
+                raise ValueError(f"{TASK_CONTRACT_PATH} 的独立文书声明要求 schema_version 为 1")
+            for requirement in declared:
+                try:
+                    document = parse_task_document(requirement)
+                except ValueError as exc:
+                    raise ValueError(f"{requirement.get('id')!r}：{exc}") from exc
+                requirement_id = requirement["id"]
+                if requirement_id in documents:
+                    raise ValueError(f"{TASK_CONTRACT_PATH} 重复登记文书 {requirement_id}")
+                documents[requirement_id] = document
+    # Merge requested_documents from MCM paper/outline.json when not already declared in TASK_CONTRACT.
+    # Explicit TASK_CONTRACT entries win on conflicting IDs (and mismatches are flagged by outline_check).
+    from lib.paper_structure.outline import is_mcm_root, load_outline
+    outline = load_outline(root) if is_mcm_root(root) else None
+    if isinstance(outline, dict) and isinstance(outline.get("requested_documents"), list):
+        for item in outline["requested_documents"]:
+            if not isinstance(item, dict):
+                continue
+            did = str(item.get("id") or "").strip()
+            if not did or did in documents:
+                continue
+            dtype = str(item.get("type") or item.get("role") or "memo").strip()
+            if dtype not in DOCUMENT_ROLES:
+                continue
+            doc_entry = {"role": dtype, "audience": str(item.get("audience") or "").strip()}
+            for k in _PAGE_FIELDS + ("page_kind", "counted"):
+                if k in item and item[k] is not None:
+                    doc_entry[k] = item[k]
+            try:
+                parse_task_document({"id": did, "paper_document": doc_entry})
+            except ValueError:
+                continue
+            documents[did] = doc_entry
     return documents

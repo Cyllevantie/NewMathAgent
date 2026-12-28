@@ -93,16 +93,20 @@ export function FigureCandidatesModal() {
   const regenLabel = regenState && regenState.elapsedSec > 0 ? `生成中 ${regenState.elapsedSec}s` : "生成中...";
   const selectBusy = Boolean(switchingVerId);
 
+  const isPipelineRunning = studio.activeWork.id === target?.workId && studio.activeWork.status === "running";
+
   const handleSelect = async (verId: string) => {
     setSwitchingVerId(verId);
     setError("");
     try {
-      await selectFigureCandidate(target.workId, target.figId, verId);
-      setSelectedId(verId);
-      setVersions((prev) => prev.map((v) => ({ ...v, selected: v.artist_id === verId })));
+      const res = await selectFigureCandidate(target.workId, target.figId, verId);
+      if (res.paper_synced) {
+        setSelectedId(verId);
+        setVersions((prev) => prev.map((v) => ({ ...v, selected: v.artist_id === verId })));
+      }
       fs.invalidateWorkbenchFigure(target.workId, target.figId);
       void studio.refreshBackendWorkspace(target.workId);
-      studio.showToast("已切换论文配图版本");
+      studio.showToast(res.paper_synced ? "已切换论文配图版本，并同步重编译成品论文" : `已切换版本但论文未同步完成：${res.paper_sync_note || "请稍后重试同步"}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -113,12 +117,13 @@ export function FigureCandidatesModal() {
   const handleRegenerateFrom = async (baseArtistId?: string, baseLabel?: string) => {
     setError("");
     try {
-      const workFig = studio.activeWork.figures.find((f) => f.id === target.figId);
+      const targetWorkItem = studio.works.find((w) => w.id === target.workId) || studio.activeWork;
+      const workFig = targetWorkItem.figures.find((f) => f.id === target.figId);
       const res = await fs.regenerateWorkFigure(target.workId, target.figId, {
         title: target.title,
         section: workFig?.section || "",
         caption: workFig?.caption || target.title,
-        paletteId: fs.activePaletteId || target.paletteId,
+        paletteId: workFig?.palette || target.paletteId || fs.activePaletteId,
         tplId: target.tplId || "",
         baseArtistId,
         baseLabel,
@@ -151,11 +156,22 @@ export function FigureCandidatesModal() {
   };
 
   const openVersionInWorkbench = (ver: FigureCandidateItem) => {
-    const workFig = studio.activeWork.figures.find((f) => f.id === target.figId);
+    const targetWorkItem = studio.works.find((w) => w.id === target.workId) || studio.activeWork;
+    const workFig = targetWorkItem.figures.find((f) => f.id === target.figId);
     fs.closeCandidatesModal();
-    if (workFig) {
-      void fs.openWorkFigureInWorkbench(target.workId, workFig, true, ver.artist_id);
-    }
+    const figToOpen = workFig || {
+      id: target.figId,
+      file: `figures/${target.figId}.png`,
+      stage: "论文配图",
+      section: "",
+      format: "PNG",
+      size: "",
+      title: target.title,
+      tplId: target.tplId || "",
+      palette: target.paletteId || "blue",
+      caption: target.title,
+    };
+    void fs.openWorkFigureInWorkbench(target.workId, figToOpen, true, ver.artist_id);
   };
 
   return (
@@ -219,7 +235,7 @@ export function FigureCandidatesModal() {
               <div className="muted" style={{ fontSize: 13 }}>
                 该图件暂无历史记录，可立即基于当前图生成 1 份新版本。
               </div>
-              <button type="button" className="btn btn-primary" disabled={isRegening} onClick={() => void handleRegenerateFrom()}>
+              <button type="button" className="btn btn-primary" disabled={isRegening || isPipelineRunning} title={isPipelineRunning ? "主流程运行中暂不可重新生成" : ""} onClick={() => void handleRegenerateFrom()}>
                 {isRegening ? <><Icon name="hourglass" size={12} /> {regenLabel}</> : <><Icon name="refresh" size={12} /> 重新生成</>}
               </button>
             </div>
@@ -283,8 +299,8 @@ export function FigureCandidatesModal() {
                         <button
                           type="button"
                           className={`btn btn-xs${isCardRegening ? " btn-regenerating" : ""}`}
-                          disabled={isRegening}
-                          title="基于此历史版本重新生成 1 份新版本并追加到历史绘图（同时同步上下文到左侧对话框）"
+                          disabled={isRegening || selectBusy || isPipelineRunning}
+                          title={isPipelineRunning ? "主流程运行中暂不可重新生成" : selectBusy ? "正在切换版本并重编译论文，请稍候" : "基于此历史版本重新生成 1 份新版本并追加到历史绘图（同时同步上下文到左侧对话框）"}
                           onClick={() => void handleRegenerateFrom(ver.artist_id, label)}
                         >
                           {isCardRegening ? <><Icon name="hourglass" size={12} /> {regenLabel}</> : <><Icon name="refresh" size={12} /> 重新生成</>}
@@ -293,10 +309,11 @@ export function FigureCandidatesModal() {
                       <button
                         type="button"
                         className={`btn btn-xs${isCur ? "" : " btn-primary"}`}
-                        disabled={selectBusy || isCur}
+                        disabled={selectBusy || isCur || isPipelineRunning}
+                        title={isPipelineRunning ? "主流程运行中暂不可切换版本" : selectBusy ? "正在切换版本并重编译 LaTeX（约数十秒）…" : "切换为该历史版本并重编译论文"}
                         onClick={() => void handleSelect(ver.artist_id)}
                       >
-                        {switchingVerId === ver.artist_id ? "切换中..." : isCur ? "已采用" : "切换为此版本"}
+                        {switchingVerId === ver.artist_id ? "切换中（含论文重编译）..." : isCur ? "已采用" : "切换为此版本"}
                       </button>
                     </div>
                   </div>

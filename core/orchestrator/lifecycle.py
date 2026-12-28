@@ -27,7 +27,7 @@ from core.runner.zcode_runner import TurnResult
 from lib import publication
 from lib.gate.checks.u4_checks import pending_figure_reviews
 from lib.publication import layout_review
-from lib.utils.atomic_write import atomic_write_bytes
+from lib.utils.atomic_write import atomic_copy_file, atomic_write_bytes
 from lib.validators.latex_references import reference_error
 
 logger = logging.getLogger(__name__)
@@ -37,6 +37,11 @@ logger = logging.getLogger(__name__)
 # stop automatic repair. A persistent code with revised artifacts is legitimate repair and keeps
 # running: review rounds stay uncapped by design.
 REPAIR_CHURN_ROUNDS = 2
+# A judge can replace every code with a fresh batch each round while issue counts bounce up and
+# down (24a U2: 27→24→17→15→25→19→17; 25a U2: 29→13→20→5→19). Two consecutive non-shrinking
+# rounds miss that oscillation; a window of all-new batches that still leaves substantial
+# findings stops the loop earlier while preserving persistent-code repair.
+REPAIR_REPLACEMENT_WINDOW = 4
 
 _SEVERITY_WEIGHT = {"blocker": 3, "major": 2, "minor": 1, "advisory": 0}
 
@@ -177,6 +182,8 @@ class UnitExecution:
         self._committed = False
         self._judge_issue_history: list[tuple[frozenset[str], int, int]] = []
         self._judge_stall_streak = 0
+        self._judge_replacement_streak = 0
+        self._judge_replacement_baseline: tuple[int, int] | None = None
 
     def run(self, force: bool, locked_paths: Iterable[str]) -> UnitExecutionResult:
         """Restore protected inputs on every exit, including interrupted turns."""
@@ -234,6 +241,7 @@ class UnitExecution:
                         gate_verdict="fail" if self._retry_layout else "", judge_verdict=cp.judge_verdict if resume else "",
                         review_id=self._review_id, final_check_hash=cp.final_check_hash if recheck else "",
                         package_hash=cp.package_hash if recheck else "", layout_prepared=recheck and cp.layout_prepared,
+                        reset_elapsed=not (resume or continuation),
                         review_hash=cp.review_hash if resume else "")
         e._emit("unit_status", {"unit": unit, "status": "running"})
         try:
@@ -243,6 +251,13 @@ class UnitExecution:
                 if unit in ("U4", "U5"):
                     # A downstream writer is forbidden to fix an invalid upstream signature.
                     checkpoints.signed_u3_digest(self.ws)
+                if unit == "U5":
+                    # Supply ground-truth model usage facts so AI disclosure matches real telemetry.
+                    from core.ai_usage import write_usage_facts
+                    try:
+                        write_usage_facts(self.ws.root, self.ws.work_dir)
+                    except OSError:
+                        logger.warning("Failed to write AI_USAGE_FACTS.json", exc_info=True)
                 refresh_pin_anchors(self.ws, scope_allowlist=self.scope)
                 e._check_cancelled()
                 if self._retry_layout:
@@ -421,7 +436,9 @@ class UnitExecution:
             raise UnitCancelledError("任务已取消")
         verdict = {"pass": "通过", "advisory": "有建议", "unavailable": "未完成"}.get(
             gate.verdict_state, "通过" if gate.passed else "未通过")
-        count = f" · {len(gate.rows)} 项" if gate.rows else ""
+        failed_n = sum(1 for r in (gate.rows or []) if str((r or {}).get("five_state") or "").lower() == "fail")
+        warn_n = sum(1 for r in (gate.rows or []) if str((r or {}).get("five_state") or "").lower() in ("advisory", "unavailable"))
+        count = f" · 共 {len(gate.rows)} 项，未通过 {failed_n} 项，建议 {warn_n} 项" if gate.rows else ""
         e._log(self.unit, "gate_result", f"{label}机械检查{verdict}{count}",
                "ok" if gate.passed and gate.verdict_state == "pass" else "warn")
         self.result.gate_result = gate
@@ -458,7 +475,7 @@ class UnitExecution:
             if decision.reused_tracks:
                 detail += f" · 复用 {len(decision.reused_tracks)} 路"
             e._log(self.unit, "judge_verdict", f"{label}评审{verdict}{detail}",
-                   "ok" if decision.status == "pass" else "warn")
+                   "ok" if decision.status in ("pass", "advisory") else ("info" if decision.status == "unavailable" else "warn"))
             if decision.reused_tracks:
                 self._review_log(f"{self.unit} 沿用相同材料的评审记录：" + "、".join(decision.reused_tracks))
                 if any(decision.track_statuses.get(k) == "verified_failure" for k in decision.reused_tracks):
@@ -529,9 +546,20 @@ class UnitExecution:
             self.result.repair_rounds = attempt
             seen.add(self._progress_hash())
             e.ledger.update(unit, repair_rounds=attempt)
-            issue_codes = [i.code for i in ticket.issues[:8]]
+            issue_codes = [i.code for i in ticket.issues]
+            summary_parts: list[str] = []
+            seen_codes: dict[str, int] = {}
+            for issue in ticket.issues:
+                seen_codes[issue.code] = seen_codes.get(issue.code, 0) + 1
+                if seen_codes[issue.code] == 1:
+                    summary_parts.append(issue.code)
+                else:
+                    # Repeated gate codes (e.g. upstream_guard) must show which file or row each refers to.
+                    detail = " ".join((issue.description or issue.location or "").split())[:90]
+                    summary_parts.append(f"{issue.code}«{detail}»" if detail else issue.code)
             self._review_log(
-                f"第 {attempt} 轮定向返修：" + "、".join(i.code for i in ticket.issues[:6]),
+                f"第 {attempt} 轮定向返修（{len(ticket.issues)} 项）："
+                + "、".join(summary_parts if len(summary_parts) <= 12 else summary_parts[:12] + [f"…等 {len(summary_parts)} 项"]),
                 repair_rounds=attempt,
                 issue_count=len(ticket.issues),
                 issue_codes=issue_codes,
@@ -577,9 +605,35 @@ class UnitExecution:
         count = len(ticket.issues)
         weight = _issue_weight(ticket.issues)
         previous = self._judge_issue_history
+        prev = previous[-1] if previous else None
         self._judge_stall_streak = repair_churn_streak(
-            self._judge_stall_streak, previous[-1] if previous else None, codes, count, weight,
+            self._judge_stall_streak, prev, codes, count, weight,
         )
+        if prev is not None:
+            replaced_all = bool(prev[0]) and not (prev[0] & codes)
+            # Compare average severity per finding so a smaller batch is not mistaken for a
+            # severity drop; only genuinely milder findings should reset the churn window.
+            severity_dropped = (
+                weight * prev[1] < prev[2] * count if prev[1] > 0 and count > 0 else weight < prev[2]
+            )
+            if replaced_all and not severity_dropped:
+                self._judge_replacement_streak = getattr(self, "_judge_replacement_streak", 0) + 1
+                if self._judge_replacement_streak == 1:
+                    self._judge_replacement_baseline = (max(prev[1], count), max(prev[2], weight))
+                baseline = self._judge_replacement_baseline or (max(prev[1], count), max(prev[2], weight))
+                floor_count = max(4, int(baseline[0] * 0.35))
+                weight_floor = max(1, int(baseline[1] * 0.5))
+                if (self._judge_replacement_streak >= REPAIR_REPLACEMENT_WINDOW
+                        and count >= floor_count and weight >= weight_floor):
+                    self.result.status = "unavailable"
+                    raise RuntimeError(
+                        f"{self.unit} 连续 {self._judge_replacement_streak} 轮评审把上一轮问题全部换新，"
+                        f"本轮仍保留 {count} 项（起始 {baseline[0]} 项），判定为返修震荡而非收敛，"
+                        "已停止自动返修并保留产物。请检查评审模型输出预算或人工确认后继续。"
+                    )
+            else:
+                self._judge_replacement_streak = 0
+                self._judge_replacement_baseline = None
         previous.append((codes, count, weight))
         if self._judge_stall_streak >= REPAIR_CHURN_ROUNDS:
             self.result.status = "unavailable"
@@ -751,13 +805,35 @@ class UnitExecution:
 
     def _commit_delivery(self) -> None:
         """Run inside the directory swap while the prior delivery is still recoverable."""
+        from lib.delivery import checks as delivery_checks
+        from lib.visualization.evidence import write_json
+
         self.engine._check_cancelled()
         report = self.engine.guard.verify_and_restore(self.snapshot)
         if not report.ok:
             raise ValueError(" ".join(report.violations))
+        report_path = self.ws.work_dir / "reports/DELIVERY_CHECK.json"
         previous = {p: p.read_bytes() if p.is_file() else None for p in
-                    (self.ws.unit_digest_json("U5"), self.ws.dep_graph_json, self.ws.unit_ledger_json)}
+                    (self.ws.unit_digest_json("U5"), self.ws.dep_graph_json, self.ws.unit_ledger_json,
+                     report_path)}
         try:
+            try:
+                delivery_checks.load_manifest(self.ws.work_dir)
+                manifest_ready = True
+            except (OSError, ValueError):
+                # Stubbed/legacy packaging paths may reach commit without a real manifest;
+                # production packaging already rejects an invalid manifest before this point.
+                manifest_ready = False
+            if manifest_ready:
+                delivery_report = delivery_checks.report(
+                    self.ws.work_dir, self.ws.deliverables_dir, workspace_root=self.ws.root,
+                )
+                if delivery_report.get("status") != "PASS":
+                    raise ValueError("交付自检未通过：" + "；".join(delivery_report.get("issues") or []))
+                write_json(report_path, delivery_report)
+                internal = self.ws.deliverable_other_dir / "内部报告"
+                if internal.is_dir():
+                    atomic_copy_file(report_path, internal / report_path.name)
             self._complete()
         except BaseException:
             for path, raw in previous.items():
@@ -775,6 +851,7 @@ class UnitExecution:
             result.status = "cancelled"
             result.message = (str(exc) or "任务已取消")[:1000]
             e.ledger.update(self.unit, status="cancelled", repair_rounds=result.repair_rounds, notes=result.message)
+            e._sync_stopped_digest(self.unit, result.status, result.message)
             e._emit("unit_status", {"unit": self.unit, "status": "cancelled", "message": result.message})
             return
         if result.status != "unavailable":
@@ -782,6 +859,7 @@ class UnitExecution:
         message = str(exc) or type(exc).__name__
         result.message = (message.replace(e.api_key, "<REDACTED>") if e.api_key else message)[:1000]
         e.ledger.update(self.unit, status=result.status, repair_rounds=result.repair_rounds, notes=result.message)
+        e._sync_stopped_digest(self.unit, result.status, result.message)
         e._emit("unit_status", {"unit": self.unit, "status": result.status, "error": result.message})
 
     def _complete(self) -> None:

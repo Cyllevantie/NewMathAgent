@@ -2,8 +2,8 @@
   "schema_version": 1,
   "template": "mcm",
   "language": "en",
-  "label": "美赛（MCM/ICM 2026，英文）",
-  "description": "MCM/ICM English paper: Summary Sheet, Contents, 25 counted pages including references and appendices, and a Report on Use of AI after the counted solution.",
+  "label": "美赛（MCM/ICM，英文）",
+  "description": "MCM/ICM English paper: Summary Sheet (page 1), Contents (project policy, enabled by default; official template marks it optional), 25 counted pages including references and appendices, canonical order (Evaluation before deliverable documents and References), structure driven by paper/outline.json, and Report on Use of AI after counted pages.",
   "content_checks": [
     "table_pairing",
     "nested_cell",
@@ -49,8 +49,8 @@
       "label": "Contents",
       "placement": "block",
       "block": "blocks/contents.tex",
-      "required": false,
-      "disablable": true,
+      "required": true,
+      "disablable": false,
       "numbering": "unnumbered",
       "page_kind": "contents",
       "source_headings": [],
@@ -70,7 +70,8 @@
       "page_kind": "body",
       "source_headings": [
         "Introduction"
-      ]
+      ],
+      "heading_policy": "outline_or_default"
     },
     "assumptions": {
       "label": "Assumptions and Justifications",
@@ -83,7 +84,8 @@
       "page_kind": "body",
       "source_headings": [
         "Assumptions and Justifications"
-      ]
+      ],
+      "heading_policy": "outline_or_default"
     },
     "notations": {
       "label": "Notations",
@@ -96,10 +98,11 @@
       "page_kind": "body",
       "source_headings": [
         "Notations"
-      ]
+      ],
+      "heading_policy": "outline_or_default"
     },
     "model": {
-      "label": "Model Development",
+      "label": "Task model sections (one section per top-level task)",
       "placement": "file",
       "file": "sections/4_model.tex",
       "required": true,
@@ -107,18 +110,22 @@
       "mode": "section",
       "numbering": "section",
       "page_kind": "body",
-      "source_headings": []
+      "source_headings": [],
+      "heading_policy": "outline_tasks",
+      "outline_driven": true
     },
-    "letter": {
-      "label": "Problem-specific letter",
+    "sensitivity": {
+      "label": "Sensitivity, Robustness, and Error Analysis",
       "placement": "file",
-      "file": "sections/6_letter.tex",
-      "required": false,
+      "file": "sections/5_sensitivity.tex",
+      "required": true,
       "disablable": true,
       "mode": "section",
-      "numbering": "unnumbered",
+      "numbering": "section",
       "page_kind": "body",
-      "source_headings": []
+      "heading_policy": "outline_sensitivity",
+      "source_headings": [],
+      "emitted_headings": []
     },
     "evaluation": {
       "label": "Model Evaluation and Further Discussion",
@@ -129,9 +136,26 @@
       "mode": "section",
       "numbering": "section",
       "page_kind": "body",
-      "source_headings": [
-        "Model Evaluation and Further Discussion"
+      "source_headings": [],
+      "heading_policy": "outline_evaluation",
+      "source_headings_choices": [
+        "Model Evaluation and Further Discussion",
+        "Model Evaluation and Further Discussion",
+        "Strengths and Limitations"
       ]
+    },
+    "letter": {
+      "label": "Deliverable document (memo/letter/article/brief/flyer/guidance)",
+      "placement": "file",
+      "file": "sections/6_deliverable.tex",
+      "required": false,
+      "disablable": true,
+      "mode": "section",
+      "numbering": "unnumbered",
+      "page_kind": "body",
+      "source_headings": [],
+      "heading_policy": "deliverable",
+      "outline_driven": true
     },
     "references": {
       "label": "References",

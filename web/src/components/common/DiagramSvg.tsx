@@ -47,7 +47,7 @@ export function DiagramSvg({
   if (previewUrl) {
     return (
       <img
-        src={retry && previewUrl.startsWith("/api/")
+        src={retry > 0
           ? previewUrl + (previewUrl.includes("?") ? "&" : "?") + "retry=" + retry : previewUrl}
         alt={alt || tplId || "figure"}
         onError={() => setImgFailed(true)}

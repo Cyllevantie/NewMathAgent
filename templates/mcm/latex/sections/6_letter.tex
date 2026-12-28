@@ -1,11 +1,27 @@
+% Deliverable document template (used when a document is requested and created without custom outline id file).
+% Placed AFTER Model Evaluation and Further Discussion and BEFORE References, starting on its own page.
+% Anchors \DocumentStart{id} and \DocumentEnd{id} create PDF named destinations fma-doc-<id>-start / -end
+% consumed by publication checks (task_documents / outline requested_documents).
+% Types: memo | letter | article | brief | flyer | guidance. Zero formulas, anonymous Team # signature only.
+% Numbers in this document must match Summary and body (pull via \ResultValue{}).
 \clearpage
-\section*{Letter to the Agency}
+\DocumentStart{memo1}
+% Heading examples by document type (pick the matching one and delete the rest):
+%   memo:    \section*{Memorandum: <Action-oriented subject>}
+%   letter:  \section*{Letter to the <Audience>}
+%   article: \section*{<Public-facing headline>}
+%   brief:   \section*{Policy Brief: <Topic>}
+%   flyer:   \section*{<Flyer title>}
+%   guidance:\section*{Guidance for <Audience>}
+\section*{<Document heading for the specified audience>}
 \begin{flushleft}
-To: <recipient>\\
+To: <Named audience office / role>\\
 From: Team \#\TeamNumber\\
-Date: <date>\\
-Subject: <subject>
+Date: <competition date>\\
+Subject: <Action-oriented recommendation>
 \end{flushleft}
 
-<One-page letter, if the problem statement requires one. End with
-``Sincerely, Team \#\TeamNumber'' and do not include personal names.>
+<4-6 paragraphs (or type-appropriate structure): specific recommendation with actor, trigger threshold, timeline,
+expected cost/benefit, KPI, and rollback/failure boundary; evidence numbers consistent with Summary and body.
+End with an anonymous signature such as Sincerely, Team #\TeamNumber.>
+\DocumentEnd{memo1}

@@ -4,10 +4,7 @@ from __future__ import annotations
 
 import base64
 import mimetypes
-import os
 import re
-import shutil
-import subprocess
 import threading
 import time
 import uuid
@@ -65,58 +62,22 @@ _REGEN_JOBS: dict[str, dict[str, Any]] = {}
 
 
 def _sync_regenerated_figure_to_paper(ws: Any, fig_id: str) -> tuple[bool, str]:
-    """Copy a regenerated figure into the paper project and try to rebuild the final PDF.
+    """Sync the active figure version into the paper (resolving renamed local includes) and rebuild."""
+    from api.services.figure_paper_sync import sync_figure_to_paper
 
-    Regeneration updates ``work/figures`` and the figure registry; without this
-    step the compiled ``work/paper/main.pdf`` and ``产物/论文`` PDFs keep the old
-    image. Returns (changed_source, human-readable status note).
-    """
-    src_pdf = Path(ws.figures_dir) / f"{fig_id}.pdf"
-    paper_dir = Path(ws.paper_dir)
-    paper_fig_dir = paper_dir / "figures"
-    if not src_pdf.is_file():
-        return False, "未找到新图 PDF，论文源图未同步。"
-    if not paper_fig_dir.is_dir():
-        return False, "论文缺少 figures/ 目录，未同步新图。"
-    if Path(ws.run_lock_file).exists():
-        return False, "工作区运行中，暂未同步论文源图；阶段结束后请重试。"
-    copied = False
-    for ext in (".pdf", ".png"):
-        src = Path(ws.figures_dir) / f"{fig_id}{ext}"
-        dst = paper_fig_dir / f"{fig_id}{ext}"
-        if src.is_file() and (dst.exists() or ext == ".pdf"):
-            shutil.copy2(src, dst)
-            copied = True
-    if not copied:
-        return False, "未找到可同步的图片文件。"
-    xelatex = shutil.which("xelatex")
-    main_tex = paper_dir / "main.tex"
-    if not xelatex or not main_tex.is_file():
-        return True, "论文源图已更新，但缺少 xelatex/main.tex，成品 PDF 尚未重编译。"
-    env = dict(os.environ)
-    env.update({"openin_any": "p", "openout_any": "p", "shell_escape": "f"})
+    result = sync_figure_to_paper(ws, fig_id)
+    return bool(result.get("paper_synced")), str(result.get("note") or "")
+
+
+def _attach_paper_sync(ws: Any, fig_id: str, res: dict[str, Any]) -> dict[str, Any]:
+    """Run paper sync after any figure mutation and attach its outcome to the API response."""
     try:
-        for _ in range(2):
-            proc = subprocess.run(
-                [xelatex, "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error", "main.tex"],
-                cwd=str(paper_dir), env=env, capture_output=True, text=True, timeout=120,
-            )
-            if proc.returncode != 0:
-                return True, "论文源图已更新，但重新编译失败；请重跑 U5 排版校验，成品 PDF 尚未更新。"
-    except Exception as exc:
-        return True, f"论文源图已更新，但重编译异常：{exc}"
-    main_pdf = paper_dir / "main.pdf"
-    if main_pdf.is_file():
-        deliver = Path(ws.deliverable_paper_dir) if getattr(ws, "deliverable_paper_dir", None) else None
-        if deliver is not None and deliver.is_dir():
-            try:
-                from lib.delivery.core import body_pdf_name
-                body_target = deliver / body_pdf_name(ws.work_dir)
-            except Exception:
-                body_target = deliver / "正文.pdf"
-            if body_target.is_file():
-                shutil.copy2(main_pdf, body_target)
-    return True, "已同步论文源图并重新编译 paper/main.pdf（成品 PDF 已刷新）。"
+        paper_synced, paper_note = _sync_regenerated_figure_to_paper(ws, fig_id)
+    except Exception as exc:  # noqa: BLE001
+        paper_synced, paper_note = False, f"论文源图同步失败：{exc}"
+    res["paper_synced"] = paper_synced
+    res["paper_sync_note"] = paper_note
+    return res
 
 
 class ColorPrefsPayload(BaseModel):
@@ -556,7 +517,7 @@ async def post_workspace_figure_workbench_save(
         respect_env=False,
     )
     try:
-        return await anyio.to_thread.run_sync(
+        res = await anyio.to_thread.run_sync(
             lambda: save_workbench_figure(
                 ws,
                 project_id,
@@ -581,6 +542,8 @@ async def post_workspace_figure_workbench_save(
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    _attach_paper_sync(ws, fig_id, res)
+    return {**res, "paper_synced": res["paper_synced"], "paper_sync_note": res["paper_sync_note"]}
 
 
 @router.get("/api/workspaces/{project_id}/figures/{fig_id}/candidates")
@@ -593,6 +556,22 @@ def get_workspace_figure_candidates(project_id: str, fig_id: str, request: Reque
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+
+def _reject_if_workspace_running(ws: Any) -> None:
+    """Prevent concurrent figure rewrites/selection from racing the active main pipeline."""
+    from core.orchestrator.run_lock import inspect_run_lock
+    try:
+        lock = inspect_run_lock(ws)
+    except Exception:
+        return
+    if lock.locked and not lock.stale:
+        unit = str(getattr(lock, "unit", "") or "当前阶段")
+        raise HTTPException(
+            status_code=409,
+            detail=f"当前工作区正在运行（{unit}），为避免与主流程并发写图或触发上游哈希回退，请在阶段结束/停止后再重新生成或切换版本。",
+        )
+
+
 @router.post("/api/workspaces/{project_id}/figures/{fig_id}/candidates/select")
 def post_workspace_figure_candidate_select(
     project_id: str,
@@ -602,11 +581,14 @@ def post_workspace_figure_candidate_select(
 ) -> dict[str, Any]:
     """Switch active workspace figure to one of the preserved artist drafts (creates undoable snapshot)."""
     _, ws, _ = require_workspace(request, project_id)
+    _reject_if_workspace_running(ws)
     paths = app_paths(request)
     try:
-        return switch_figure_candidate(ws, fig_id=fig_id, artist_id=body.artist_id, app_paths=paths)
+        res = switch_figure_candidate(ws, fig_id=fig_id, artist_id=body.artist_id, app_paths=paths)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    _attach_paper_sync(ws, fig_id, res)
+    return res
 
 
 @router.post("/api/workspaces/{project_id}/figures/{fig_id}/candidates/generate")
@@ -618,6 +600,7 @@ async def post_workspace_figure_candidates_generate(
 ) -> dict[str, Any]:
     """Run publication Studio drafting (4-artist first_figure, 1-artist default experiment or 2nd form on demand, appendix)."""
     _, ws, _ = require_workspace(request, project_id)
+    _reject_if_workspace_running(ws)
     paths = app_paths(request)
     profile = load_workspace_model_profile(ws, paths)
     api_key = _safe_profile_key(paths, profile, ws=ws)
@@ -660,6 +643,7 @@ async def post_workspace_figure_candidates_generate(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     if not res.get("ok"):
         raise HTTPException(status_code=422, detail=res.get("error") or "画手构图失败。")
+    _attach_paper_sync(ws, fig_id, res)
     return {**res, **list_figure_candidates(ws, project_id, fig_id)}
 
 
@@ -672,6 +656,7 @@ async def post_workspace_figure_regenerate(
 ) -> dict[str, Any]:
     """Generate ONE brand-new redesigned version at identical print size and append it to figure history."""
     _, ws, _ = require_workspace(request, project_id)
+    _reject_if_workspace_running(ws)
     paths = app_paths(request)
     profile = load_workspace_model_profile(ws, paths)
     api_key = _safe_profile_key(paths, profile, ws=ws)
@@ -702,13 +687,7 @@ async def post_workspace_figure_regenerate(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     if not res.get("ok"):
         raise HTTPException(status_code=422, detail=res.get("error") or "重新生成图件失败。")
-    try:
-        paper_synced, paper_note = _sync_regenerated_figure_to_paper(ws, fig_id)
-        res["paper_synced"] = paper_synced
-        res["paper_sync_note"] = paper_note
-    except Exception as exc:
-        res["paper_synced"] = False
-        res["paper_sync_note"] = f"论文源图同步失败：{exc}"
+    _attach_paper_sync(ws, fig_id, res)
     return {**res, **list_figure_candidates(ws, project_id, fig_id)}
 
 
@@ -750,6 +729,7 @@ def post_workspace_figure_regenerate_start(
     _, ws, _ = require_workspace(request, project_id)
     paths = app_paths(request)
     hub = sse_hub(request)
+    _reject_if_workspace_running(ws)
     store = WorkspaceStore(ws)
     profile = load_workspace_model_profile(ws, paths)
     api_key = _safe_profile_key(paths, profile, ws=ws)
@@ -847,10 +827,6 @@ def post_workspace_figure_regenerate_start(
             )
             if not res.get("ok"):
                 err_txt = str(res.get("error") or "重新生成图件失败。")
-                with _REGEN_JOBS_LOCK:
-                    job_rec["status"] = "error"
-                    job_rec["error"] = err_txt
-                    job_rec["finished_at"] = time.time()
                 if body.record_assistant_chat:
                     try:
                         store.append_chat_event(
@@ -866,9 +842,13 @@ def post_workspace_figure_regenerate_start(
                         )
                     except Exception:
                         pass
+                with _REGEN_JOBS_LOCK:
+                    job_rec["status"] = "error"
+                    job_rec["error"] = err_txt
+                    job_rec["finished_at"] = time.time()
                 hub.publish(project_id, "figure_regenerated", {"fig_id": fig_id, "job_id": job_id, "ok": False, "error": err_txt})
                 return
-            paper_synced, paper_note = (False, "")
+            paper_synced, paper_note = False, ""
             try:
                 paper_synced, paper_note = _sync_regenerated_figure_to_paper(ws, fig_id)
             except Exception as exc:
@@ -876,10 +856,6 @@ def post_workspace_figure_regenerate_start(
             res["paper_synced"] = paper_synced
             res["paper_sync_note"] = paper_note
             merged = {**res, **list_figure_candidates(ws, project_id, fig_id)}
-            with _REGEN_JOBS_LOCK:
-                job_rec["status"] = "done"
-                job_rec["result"] = merged
-                job_rec["finished_at"] = time.time()
             ver_obj = res.get("version") if isinstance(res.get("version"), dict) else {}
             ver_title = str(ver_obj.get("artist_title") or res.get("selected_candidate") or "新版本")
             model_id = str(ver_obj.get("model_id") or "")
@@ -889,6 +865,8 @@ def post_workspace_figure_regenerate_start(
                 f"（共保留 {total_vers} 个历史版本，可在「历史绘图」中随时切换对比，原论文排版尺寸保持不变）。"
                 + (paper_note or "论文成品 PDF 尚未重编译；如需同步请重跑 U5 排版或重新编译。")
             )
+            # Persist the chat result before exposing the terminal job status so pollers
+            # never observe "done" ahead of the corresponding assistant message.
             if body.record_assistant_chat:
                 try:
                     store.append_chat_event(
@@ -906,6 +884,10 @@ def post_workspace_figure_regenerate_start(
                     )
                 except Exception:
                     pass
+            with _REGEN_JOBS_LOCK:
+                job_rec["status"] = "done"
+                job_rec["result"] = merged
+                job_rec["finished_at"] = time.time()
             hub.publish(
                 project_id,
                 "figure_regenerated",
@@ -918,10 +900,6 @@ def post_workspace_figure_regenerate_start(
             )
         except Exception as exc:
             err_txt = str(exc) or "重新生成图件失败。"
-            with _REGEN_JOBS_LOCK:
-                job_rec["status"] = "error"
-                job_rec["error"] = err_txt
-                job_rec["finished_at"] = time.time()
             if body.record_assistant_chat:
                 try:
                     store.append_chat_event(
@@ -937,6 +915,10 @@ def post_workspace_figure_regenerate_start(
                     )
                 except Exception:
                     pass
+            with _REGEN_JOBS_LOCK:
+                job_rec["status"] = "error"
+                job_rec["error"] = err_txt
+                job_rec["finished_at"] = time.time()
             hub.publish(project_id, "figure_regenerated", {"fig_id": fig_id, "job_id": job_id, "ok": False, "error": err_txt})
 
     threading.Thread(target=_worker, name=f"fig-regen-{job_id}", daemon=True).start()
@@ -1000,6 +982,7 @@ async def post_workspace_figure_studio_say(
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    _attach_paper_sync(ws, fig_id, res)
     return {**res, **list_figure_candidates(ws, project_id, fig_id)}
 
 
@@ -1035,6 +1018,7 @@ async def post_workspace_figure_studio_refine(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     if not res.get("ok"):
         raise HTTPException(status_code=422, detail=res.get("error") or "三维度打磨失败。")
+    _attach_paper_sync(ws, fig_id, res)
     return {**res, **list_figure_candidates(ws, project_id, fig_id)}
 
 
@@ -1064,6 +1048,7 @@ async def post_workspace_figure_studio_recolour(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     if not res.get("ok"):
         raise HTTPException(status_code=422, detail=res.get("error") or "四色板换色失败。")
+    _attach_paper_sync(ws, fig_id, res)
     return {**res, **list_figure_candidates(ws, project_id, fig_id)}
 
 
@@ -1121,6 +1106,7 @@ async def post_workspace_figure_studio_proof(
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    _attach_paper_sync(ws, fig_id, res)
     return {**res, **list_figure_candidates(ws, project_id, fig_id)}
 
 
@@ -1144,6 +1130,7 @@ def post_workspace_figure_studio_rollback(
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    _attach_paper_sync(ws, fig_id, res)
     return {**res, **list_figure_candidates(ws, project_id, fig_id)}
 
 
@@ -1213,6 +1200,75 @@ async def post_workspace_render_designed_table(
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+class HtmlLiveExportPngRequest(BaseModel):
+    html_content: str = Field(default="", max_length=8_000_000)
+    width_px: int = Field(default=720, ge=100, le=8000)
+    height_px: int = Field(default=480, ge=60, le=8000)
+    palette_id: str = "blue"
+    custom_colors: list[str] | None = None
+    alpha_pct: float = 0.0
+    cmap_id: str = "parula"
+    custom_cmap_stops: list[str] | None = None
+
+
+@router.post("/api/workspaces/{project_id}/figures/export/png")
+async def post_workspace_figure_export_png(
+    project_id: str,
+    body: HtmlLiveExportPngRequest,
+    request: Request,
+) -> Response:
+    """Render the current in-memory HTML canvas content to a high-resolution PNG without touching paper figures."""
+    _, ws, _ = require_workspace(request, project_id)
+    if not body.html_content.strip():
+        raise HTTPException(status_code=400, detail="画布内容为空，无法导出 PNG。")
+    paths = app_paths(request)
+    import tempfile
+
+    from core.figures.html_export import export_html_to_pdf
+
+    width_mm = round(max(32.0, min(420.0, body.width_px * 25.4 / 96.0)), 2)
+    with tempfile.TemporaryDirectory(prefix="nma_fig_png_") as tmp_str:
+        tmp_dir = Path(tmp_str)
+        html_path = tmp_dir / "canvas.html"
+        pdf_path = tmp_dir / "canvas.pdf"
+        png_path = tmp_dir / "canvas.png"
+        html_path.write_text(body.html_content, encoding="utf-8")
+        palette_key = body.palette_id if body.palette_id and not body.palette_id.startswith("__custom") else "blue"
+
+        def _render() -> str:
+            res = export_html_to_pdf(
+                html_path,
+                pdf_path,
+                width_mm=width_mm,
+                height_mm=None,
+                palette=palette_key,
+                custom_colors=body.custom_colors,
+                alpha_pct=body.alpha_pct,
+                cmap_id=body.cmap_id or None,
+                custom_cmap_stops=body.custom_cmap_stops,
+                config_dir=paths.config_dir,
+                out_png=png_path,
+                dpi=220,
+                preserve_html_height=True,
+                run_dom_audit=False,
+            )
+            return "" if (res.ok and png_path.is_file()) else (res.error or "HTML 导出 PNG 失败")
+
+        err = await anyio.to_thread.run_sync(_render)
+        if err or not png_path.is_file():
+            raise HTTPException(status_code=422, detail=err or "导出 PNG 失败")
+        png_bytes = png_path.read_bytes()
+
+    return Response(
+        content=png_bytes,
+        media_type="image/png",
+        headers={
+            "Cache-Control": "no-store",
+            "Content-Disposition": 'attachment; filename="figure_export.png"',
+        },
+    )
 
 
 @router.get("/api/workspaces/{project_id}/figures/{fig_id}/candidates/{artist_id}/preview")

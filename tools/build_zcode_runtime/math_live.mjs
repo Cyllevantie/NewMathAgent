@@ -138,7 +138,7 @@ export function createMathPolicy(host) {
     if (context) context.turnRequestState.liveCutDecision = decision;
     const floor = Math.max(1, Math.floor(opts.liveCutMinTokens ?? 24000));
     const hard = opts.hardThresholdTokens;
-    const stop = hard > 0 ? hard - Math.min(30000, Math.ceil(hard * 0.15)) : Infinity;
+    const stop = hard > 0 ? hard - Math.min(8000, Math.ceil(hard * 0.15)) : Infinity;
     const skip = (reason, floorIndex = 0) => ({ applied: false, reason, preTokens, floorIndex, messages });
     let state = states.get(owner);
     if (!state || state.turn !== turn) {

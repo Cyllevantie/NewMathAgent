@@ -176,13 +176,19 @@ export function Sidebar({ collapse }: { collapse: () => void }) {
               type="button"
               className={`recent-item${isCur ? " active" : ""}`}
               data-open-work={w.id}
+              title={`${w.name} · ${w.contestLabel} · ${w.id}`}
               onClick={() => {
                 if (suppressNextClickRef.current) return;
                 selectWork(w.id);
               }}
             >
-              <span className={`lamp ${statusInfo(w.status).lamp}`} />
-              <span className="truncate">{w.name}</span>
+              <span className={`lamp ${statusInfo(w.status).lamp}`} style={{ flexShrink: 0 }} />
+              <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1, gap: 1 }}>
+                <span className="truncate" style={{ lineHeight: 1.35 }}>{w.name}</span>
+                <span className="muted" style={{ fontSize: 10.5, lineHeight: 1.3, fontWeight: 400 }}>
+                  {w.contestLabel}{w.createdAt ? ` · ${w.createdAt.slice(5, 16).replace("T", " ")}` : ""}
+                </span>
+              </div>
             </button>
           );
         })}

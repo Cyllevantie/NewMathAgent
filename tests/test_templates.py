@@ -42,6 +42,92 @@ def test_all_three_contest_packages_profiles_and_writing_guides() -> None:
         assert prof.code_comment_lang == comment_lang
 
 
+def test_contest_page_policy_and_contents_roles_match_official_standards() -> None:
+    """CUMCM body <=30 excluding abstract/appendix; MCM/APMCM both require Contents and keep 25-page rules."""
+    from core.workspace.manager import DEFAULT_CONTEST_PROFILES
+    from lib.publication.prepare import _policy
+
+    paths = AppPaths.default()
+
+    def load(cid: str, name: str) -> dict:
+        return json.loads((paths.contest_template_dir(cid) / name).read_text(encoding="utf-8"))
+
+    assert DEFAULT_CONTEST_PROFILES["cumcm"].page_limit == 30
+    assert DEFAULT_CONTEST_PROFILES["mcm"].page_limit == 25
+    assert DEFAULT_CONTEST_PROFILES["apmcm"].page_limit == 25
+
+    cumcm_profile = load("cumcm", "profile.json")
+    assert cumcm_profile["page_limit"] == 30
+    cumcm_policy = _policy(cumcm_profile, load("cumcm", "structure.default.json"))
+    assert cumcm_policy["max_counted_pages"] == 30
+    assert cumcm_policy["target_counted_pages"] == 30
+    assert "min_counted_pages" not in cumcm_policy  # page count is a ceiling, never a minimum KPI
+    assert cumcm_policy["counted_kinds"] == ["ai_statement", "body", "references"]
+    assert "contents" not in load("cumcm", "roles.json")["roles"]
+    assert "contents" not in load("cumcm", "structure.default.json")["structure"]["order"]
+
+    mcm_profile = load("mcm", "profile.json")
+    assert mcm_profile["page_limit"] == 25
+    mcm_policy = _policy(mcm_profile, load("mcm", "structure.default.json"))
+    assert mcm_policy["max_counted_pages"] == 25
+    assert "ai_statement" not in mcm_policy["counted_kinds"]
+    assert {"summary", "contents", "body", "references", "appendix"} <= set(mcm_policy["counted_kinds"])
+    mcm_contents = load("mcm", "roles.json")["roles"]["contents"]
+    assert mcm_contents["required"] is True and mcm_contents["disablable"] is False
+    assert "contents" in load("mcm", "structure.default.json")["structure"]["order"]
+
+    apmcm_profile = load("apmcm", "profile.json")
+    assert apmcm_profile["page_limit"] == 25
+    apmcm_policy = _policy(apmcm_profile, load("apmcm", "structure.default.json"))
+    assert apmcm_policy["max_counted_pages"] == 25
+    assert apmcm_policy["counted_kinds"] == ["body", "references"]
+    assert apmcm_policy["max_kind_pages"]["contents"] == 1
+    assert apmcm_policy["max_kind_pages"]["summary"] == 1
+    apmcm_contents = load("apmcm", "roles.json")["roles"]["contents"]
+    assert apmcm_contents["required"] is True and apmcm_contents["disablable"] is False
+    assert "contents" in load("apmcm", "structure.default.json")["structure"]["order"]
+
+
+def test_page_classification_counts_only_standard_pages() -> None:
+    """Verify counted page kinds per contest official page rules."""
+    from lib.publication.checks import classify
+    from lib.publication.prepare import _policy
+
+    paths = AppPaths.default()
+
+    def load(cid: str, name: str) -> dict:
+        return json.loads((paths.contest_template_dir(cid) / name).read_text(encoding="utf-8"))
+
+    def spans(*ranges: tuple[int, int, str]) -> dict:
+        return {"schema_version": 1, "spans": [
+            {"first": a, "last": b, "kind": k, "title": k} for a, b, k in ranges
+        ]}
+
+    cumcm = _policy(load("cumcm", "profile.json"), load("cumcm", "structure.default.json"))
+    ok = classify(40, spans((1, 1, "abstract"), (2, 31, "body"), (32, 40, "appendix")), cumcm)
+    assert ok["total_pages"] == 40 and ok["counted_pages"] == 30 and ok["over_limit"] == 0
+    over = classify(41, spans((1, 1, "abstract"), (2, 32, "body"), (33, 41, "appendix")), cumcm)
+    assert over["counted_pages"] == 31 and over["over_limit"] == 1
+    short = classify(26, spans((1, 1, "abstract"), (2, 22, "body"), (23, 26, "appendix")), cumcm)
+    assert short["counted_pages"] == 21 and short["over_limit"] == 0 and short["below_min"] == 0
+
+    mcm = _policy(load("mcm", "profile.json"), load("mcm", "structure.default.json"))
+    ok = classify(25, spans((1, 1, "summary"), (2, 2, "contents"), (3, 22, "body"),
+                            (23, 23, "references"), (24, 25, "appendix")), mcm)
+    assert ok["counted_pages"] == 25 and ok["over_limit"] == 0
+    over = classify(26, spans((1, 1, "summary"), (2, 2, "contents"), (3, 22, "body"),
+                              (23, 23, "references"), (24, 26, "appendix")), mcm)
+    assert over["counted_pages"] == 26 and over["over_limit"] == 1
+
+    apmcm = _policy(load("apmcm", "profile.json"), load("apmcm", "structure.default.json"))
+    ok = classify(37, spans((1, 1, "summary"), (2, 2, "contents"), (3, 27, "body"),
+                            (28, 37, "appendix")), apmcm)
+    assert ok["counted_pages"] == 25 and ok["over_limit"] == 0
+    over = classify(38, spans((1, 1, "summary"), (2, 2, "contents"), (3, 28, "body"),
+                              (29, 38, "appendix")), apmcm)
+    assert over["counted_pages"] == 26 and over["over_limit"] == 1
+
+
 @pytest.mark.parametrize("contest_id", ["cumcm", "mcm", "apmcm"])
 def test_paper_structure_assembles_all_contest_packages(contest_id: str, tmp_path: Path) -> None:
     """Verify lib.paper_structure builds paper-structure.tex and structure.json for each contest."""
@@ -90,3 +176,26 @@ def test_xelatex_compiles_starter_contest_templates(contest_id: str, tmp_path: P
     assert proc.returncode == 0, f"xelatex failed for {contest_id}:\n{proc.stdout[-1200:]}\n{proc.stderr[-600:]}"
     pdf = paper_dir / "main.pdf"
     assert pdf.is_file() and pdf.stat().st_size > 2_000
+
+
+@pytest.mark.parametrize("contest_id", ["mcm", "apmcm"])
+def test_english_latex_typography_stack_is_available(contest_id: str) -> None:
+    """The English templates ship the XeLaTeX-safe typography stack and callout macros."""
+    paths = AppPaths.default()
+    latex = paths.contest_template_dir(contest_id) / "latex"
+    preamble = (latex / "base" / "preamble.tex").read_text(encoding="utf-8")
+    macros = (latex / "base" / "macros.tex").read_text(encoding="utf-8")
+    for token in (
+        "microtype", "setspace", "mathtools", "unicode-math", "siunitx", "empheq",
+        "tabularx", "threeparttable", "makecell", "gradbars", "diagbox", "tabularray",
+        "rotating", "cancel", "mhchem", "algorithm2e", "listings", "tcolorbox", "natbib",
+        "xurl", "hyperref",
+    ):
+        assert token in preamble, f"{contest_id} preamble missing {token}"
+    assert "XITS Math" in preamble
+    assert "forest" not in preamble and "NMAtikz" not in preamble
+    assert "subcaption" not in preamble and "pgfplots" not in preamble
+    assert "numberstyle" in preamble and "numbers=left" in preamble
+    for box in ("newtcolorbox{keyfinding}", "newtcolorbox{limitation}", "newtcolorbox{reproducibility}"):
+        assert box in macros, f"{contest_id} macros missing {box}"
+    assert r"providecommand{\cref}" in preamble

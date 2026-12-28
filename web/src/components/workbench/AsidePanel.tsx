@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { makeSpring, runSpringJob, stopSpringJob, type SpringJob } from "../../lib/spring";
 import { useStudio } from "../../state/StudioContext";
+import { minimizedViewersForWork } from "../../state/useWindowsState";
 import type { AsideTabId, DetachablePanelId } from "../../types/studio";
 import { FiguresPanel } from "./FiguresPanel";
 import { FilesPanel } from "./FilesPanel";
@@ -41,6 +42,7 @@ export function AsidePanel() {
   } = useStudio();
 
   const tabGroupRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLSpanElement>(null);
   const prevRectRef = useRef<{ l: number; r: number; t: number; h: number } | null>(null);
   const jobRef = useRef<SpringJob | null>(null);
@@ -52,7 +54,7 @@ export function AsidePanel() {
     revisions: { id: "revisions", label: `修改记录 (${activeWork.revisions.length})`, icon: "undo", tear: true },
   };
   const tabs = asideTabOrder.map((id) => tabMeta[id]).filter(Boolean);
-  const minimizedWindows = viewerWindows.filter((vw) => vw.minimized);
+  const minimizedWindows = minimizedViewersForWork(viewerWindows, activeWork.id);
 
   useLayoutEffect(() => {
     if (asideCollapsed) return;
@@ -106,6 +108,11 @@ export function AsidePanel() {
       pill.style.height = `${act.offsetHeight}px`;
     }
   }, [chatPaneWidth, sidebarWidth]);
+
+  useLayoutEffect(() => {
+    // Tabs share one scroll container; a deep scroll in one tab must not carry over to another.
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [activeWork.asideTab, activeWork.id]);
 
   useEffect(() => {
     return () => stopSpringJob(jobRef.current);
@@ -212,7 +219,12 @@ export function AsidePanel() {
         </div>
       )}
 
-      <div className="aside-body" id="aside-body">
+      <div
+        className="aside-body"
+        id="aside-body"
+        ref={bodyRef}
+        style={minimizedWindows.length > 0 ? { paddingBottom: 64 + Math.min(48, minimizedWindows.length * 4) } : undefined}
+      >
         {bodyNode}
       </div>
     </section>

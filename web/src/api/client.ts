@@ -92,6 +92,8 @@ export interface BackendWorkspaceMeta {
   category?: string;
   u1_confirm_mode: ConfirmMode;
   output_dir?: string;
+  latex_packages?: string[];
+  team_number?: string;
   status: "created" | "running" | "paused" | "completed" | "failed";
   current_unit: StageId | null;
   created_at?: string;
@@ -239,6 +241,8 @@ export interface BackendCacheTelemetry {
     yellow_alert_count?: number;
     pricing_known?: boolean;
     pricing_estimated?: boolean;
+    priced_step_count?: number;
+    unpriced_step_count?: number;
     input_tokens?: number;
     uncached_input_tokens?: number;
     cache_read_tokens?: number;
@@ -323,13 +327,19 @@ export async function createWorkspace(params: {
   confirmMode: ConfirmMode;
   outputDir?: string;
   files: File[];
+  latexPackages?: string[];
+  teamNumber?: string;
 }): Promise<BackendWorkspaceMeta> {
+  const latexPackages = params.latexPackages?.length ? JSON.stringify(params.latexPackages) : "";
+  const teamNumber = params.teamNumber?.trim() || "";
   if (params.files.length > 0) {
     const form = new FormData();
     form.set("name", params.name);
     form.set("contest", params.contest);
     form.set("u1_confirm_mode", params.confirmMode);
     if (params.outputDir) form.set("output_dir", params.outputDir);
+    if (latexPackages) form.set("latex_packages", latexPackages);
+    if (teamNumber) form.set("team_number", teamNumber);
     const snapshot = params.files.reduce((total, file) => total + file.size, 0) <= 16 * 1024 * 1024;
     for (const f of params.files) {
       form.append("files", await uploadPart(f, snapshot), f.webkitRelativePath || f.name);
@@ -348,6 +358,8 @@ export async function createWorkspace(params: {
       contest: params.contest,
       u1_confirm_mode: params.confirmMode,
       output_dir: params.outputDir || "",
+      latex_packages: params.latexPackages || [],
+      team_number: teamNumber,
     }),
   });
   return res.workspace;
@@ -371,12 +383,14 @@ export async function importWorkspaceZip(params: {
   name: string;
   contest: string;
   confirmMode: ConfirmMode;
+  latexPackages?: string[];
 }): Promise<BackendWorkspaceMeta> {
   const form = new FormData();
   form.set("archive", await uploadPart(params.archive, false), params.archive.name);
   form.set("name", params.name);
   form.set("contest", params.contest);
   form.set("u1_confirm_mode", params.confirmMode);
+  if (params.latexPackages?.length) form.set("latex_packages", JSON.stringify(params.latexPackages));
   const res = await requestJson<{ workspace: BackendWorkspaceMeta }>("/api/workspaces/import", {
     method: "POST",
     body: form,
@@ -823,6 +837,17 @@ export async function updateWorkspaceOutputDir(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ output_dir: outputDir, sync_now: syncNow }),
+  });
+}
+
+export async function updateWorkspaceTeamNumber(
+  projectId: string,
+  teamNumber: string,
+): Promise<{ workspace: BackendWorkspaceMeta; team_number: string; paper_synced: boolean; pdf_name?: string; note: string }> {
+  return requestJson(`/api/workspaces/${encodeURIComponent(projectId)}/team-number`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ team_number: teamNumber }),
   });
 }
 

@@ -52,7 +52,8 @@ def test_telemetry_badge_summary_sidecar_cache_and_single_scan_lobby(tmp_path: P
     paths.workspaces_dir.mkdir(parents=True, exist_ok=True)
     app = create_app(paths)
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "Perf Lobby", "contest": "mcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "Perf Lobby", "contest": "mcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         ws = app.state.workspace_manager.workspace_paths(pid)
         tstore = TelemetryStore(ws.telemetry_steps_jsonl, project_id=pid)
         tstore.append(

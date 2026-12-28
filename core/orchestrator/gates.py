@@ -764,6 +764,11 @@ class IndependentJudgeRunner:
                 "and figure/table narrative consistency across work/paper/**/*.tex. When mechanism or force/schematic "
                 "figure sources exist in work/figures/ (e.g. *.tex, *.py, *.html), check that their coordinate "
                 "directions and equation/force/flux sign conventions match the body equations.\n"
+                "Ownership boundary: work/figures/** is U4-owned and locked by upstream_guard for U5. U5 can only edit "
+                "work/paper/** (including paper/figures/* copies, captions and body text). Report findings that can "
+                "ONLY be fixed inside work/figures/** as severity advisory with a concrete paper-side mitigation "
+                "(local paper/figures patch, caption/text note); report blocker/major only for defects fixable "
+                "inside work/paper/** or work/reports/**.\n"
                 + schema_hint,
             ),
         ]
@@ -776,38 +781,182 @@ class IndependentJudgeRunner:
             round_index=round_index, resume=resume,
         )
 
+    def _u5_contest_identity(self) -> tuple[str, str]:
+        """Return (template, language) from paper structure or workspace profile."""
+        template = language = ""
+        paths = [
+            self.ws.paper_dir / "structure.json",
+            self.ws.task_contract_json,
+            self.ws.project_json,
+            self.ws.root / "runtime" / "effective_profile.json",
+        ]
+        for path in paths:
+            try:
+                data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(data, dict):
+                continue
+            profile = data.get("contest_profile") if isinstance(data.get("contest_profile"), dict) else data
+            if not template:
+                template = str(profile.get("template") or profile.get("contest_id") or "").strip()
+            if not language:
+                language = str(profile.get("language") or profile.get("lang") or "").strip()
+            if template and language:
+                break
+        if not language and template in ("mcm", "apmcm"):
+            language = "en"
+        return template, language
+
     def run_u5_judge_wave2(self, *, round_index: int = 1, resume: bool = False) -> JudgeVerdict:
         """Gate 3 Wave 2 (U5, fresh read-only): style, compliance, and presentation bound to subject_digest."""
         subject_files = [p for p in _all_work_files(self.ws) if p.startswith(("paper/", "reports/", "figures/registry.json"))]
-        craft_file = self.app_paths.skills_dir / "_references" / "writing_craft.md"
-        craft_ref = str(craft_file.resolve()).replace("\\", "/") if craft_file.is_file() else "skills/_references/writing_craft.md"
-        prompt = (
-            f"Read-only Wave 2 audit of work/paper/**/*.tex against {craft_ref} "
-            "(read it first). Do not request changes to verified frozen numbers.\n"
-            "Report every defect with code, location, description and suggestion:\n"
-            "- WRITE-04 abstract structure: paragraph count = n+2 (opening paragraph, one paragraph per problem "
-            "starting with 针对问题N, final evaluation/boundary/value paragraph), balanced length, no missing final paragraph.\n"
-            "- WRITE-05/06/07 abstract purity: no formulas, figures, tables, citations or cross-references; each problem "
-            "paragraph keeps 1-2 key quantified results with scope; at most 3 bold items per paragraph (method name, "
-            "key number or conclusion word; never a whole sentence).\n"
-            "- WRITE-01/02/03 formulas: no trailing punctuation, lead-in sentence ending with a colon or definition verb, "
-            "and an immediately following 其中/式中 paragraph defining every new symbol.\n"
-            "- WRITE-09/10/11 language: no empty evaluative adjectives without evidence, no template phrases "
-            "(首先/其次/最后, 众所周知, 综上所述), no workflow or implementation vocabulary (工作簿/模板列/台账/返修), "
-            "every judgment backed by a number or reason.\n"
-            "- WRITE-12/13 figures and tables: each figure/table referenced in text and followed by a sentence stating "
-            "its claim, mechanism or magnitude; captions are short noun phrases; no bare-pointer sentences.\n"
-            "- WRITE-14/15 chapters: each per-problem analysis covers the difficulty, why the usual approach fails and "
-            "the structural choice; assumptions 3-6 items, one sentence each, cited in the body; symbol table three "
-            "columns with units.\n"
-            "- WRITE-16 references: citation closure, real entries with authors/venue/year, AI tool entry present for "
-            "Chinese contests, language and quantity balance per contest.\n"
-            "Do not repeat mechanical prose_lint findings unless still present; do not invent numeric inconsistencies.\n"
-            "Status rule: if any issue has severity blocker or major, status MUST be FAIL (never PASS or ADVISORY)."
-            "\nReturn strict JSON: {\"status\": \"PASS|FAIL|ADVISORY|UNVERIFIED\", \"summary\": \"...\", "
-            "\"issues\": [{\"code\": \"WRITE-xx\", \"location\": \"...\", \"severity\": \"blocker|major|minor|advisory\", "
-            "\"description\": \"...\", \"suggestion\": \"...\"}]}"
-        )
+        template, language = self._u5_contest_identity()
+        if language == "en" or template in ("mcm", "apmcm"):
+            craft_file = self.app_paths.skills_dir / "_references" / "english_writing_craft.md"
+            craft_ref = str(craft_file.resolve()).replace("\\", "/") if craft_file.is_file() else "skills/_references/english_writing_craft.md"
+            guide_file = self.app_paths.contest_template_dir(template or "mcm") / "writing_guide.md"
+            guide_ref = str(guide_file.resolve()).replace("\\", "/") if guide_file.is_file() else "templates/<contest>/writing_guide.md"
+            outline_block = ""
+            if str(template or "mcm").lower() == "mcm":
+                try:
+                    from lib.paper_structure.outline import load_outline
+                    oo = load_outline(self.ws.root) or load_outline(self.ws.work_dir)
+                except Exception:
+                    oo = None
+                if oo:
+                    outline_block = (
+                        "\nAuthoritative outline.json contract (read work/paper/outline.json for full details): "
+                        + json.dumps(oo, ensure_ascii=False) + "\n"
+                    )
+            prompt = (
+                f"Read-only Wave 2 semantic and craft audit of work/paper/**/*.tex for an English {template or 'MCM/ICM'} paper "
+                f"against {craft_ref} (read it; its english/*.md chapter specs are canonical) and {guide_ref}. "
+                "Do not request changes to verified frozen numbers; do NOT apply Chinese-contest rules "
+                "(no n+2 paragraph count or n+2 labels, no 针对问题N wording, no GB/T [J] reference style — flag [J] tags for fixing, never use them). "
+                "Official compliance: counted pages <=25 (Summary, Contents if present, body, References and Appendices counted; Report on Use of AI after counted pages and uncounted), "
+                "Summary fits on ONE physical page 1, English-only and anonymous (including PDF metadata and Team # signature), zero formulas in deliverable documents. "
+                "Project policies (label as project policy, never COMAP official rules): References <=1 page for MCM, Contents kept by default. "
+                "For MCM, paper/outline.json is the structure contract: task sections, titles, recipe subsections and requested_documents come from it — "
+                "NOT a fixed 7-step chain and NOT fixed boilerplate subsections. Mechanical heading checks are ALREADY enforced by gates; "
+                "do NOT repeat mechanical lint/structure findings — focus on semantics, argument quality and evidence."
+                + outline_block +
+                "Audit dimensions (cite exact file, section name and quote the original sentence or outline field for EVERY issue; never give a verdict without quoted evidence):\n"
+                "1. WRITE-E-01 Direct-English integrity: idiomatic direct English (no translationese like based on this basis, can be able to, more better, reflects the rationality of), "
+                "no placeholders/TODO/Chinese text, no internal workflow words (workbook, ledger, repair ticket). Major ONLY for substantive untranslated or placeholder content.\n"
+                "2. Title & heading semantic fit: Paper Title specific (object + method/insight, matches outline.chosen_title and Summary), no generic A Comprehensive Study of or acronym soup; "
+                "each task \\section title names its model/object (not generic Model Development); subsections carry content meaning matching the task recipe. "
+                "Respect mixed recipes in outline.json; do NOT demand recipe steps a task recipe legitimately omits or merges.\n"
+                "3. WRITE-E-02 Summary quality (semantic): concrete opening tension (not generic rapid-development cliche); each task covered with model/method BEFORE quantified results "
+                "(unit, scope/baseline) and a judgment; validation/sensitivity numbers and closing boundary/practical value; model names consistent with body. "
+                "Missing task claim or no quantified result = major; word count outside ~380-480, extra bolding or phrasing = minor/advisory (never major).\n"
+                "4. WRITE-E-03 assumption-evidence adjacency: each assumption gives reason in same/next sentence (data/mechanism/magnitude) and is used in model equations; no empty data-are-accurate assumptions.\n"
+                "5. WRITE-E-04 recipe-faithful argument chain (NOT fixed 7 steps): judge each task by ITS recipe in outline.json — problem/variables clarity, model choice reason (vs simpler/heavier alternatives), "
+                "equations with intuition and immediate where-symbol definitions, solver/scale/tolerance/residual/feasibility verification adapted to task (analytic/closed-form models need no iterative tolerances), "
+                "results with value+unit+baseline+scope+mechanism, and explicit task takeaway answering the prompt. Missing task answer or core model explanation = major; phrasing or Firstly = minor/advisory.\n"
+                "6. WRITE-E-06 results and figures/tables: readout with number/unit/implication (not bare pointer); distinguish percent vs percentage points and estimated vs observed; "
+                "empty claims (good accuracy, strong robustness, excellent performance) without same-sentence numbers = minor (major only if central conclusion has zero evidence).\n"
+                "7. WRITE-E-07 sensitivity & error analysis: perturbation range with reason, quantified change, mechanism/threshold, decision boundary/consequence; distinguishes numerical error, estimation error and decision robustness (small residual alone != policy robustness); failure regimes reported honestly.\n"
+                "8. WRITE-E-08 evaluation: strengths evidence-linked (NEVER require strengths count > limitations count — explicitly forbidden); limitations mechanism->consequence/scope->mitigation, no due to time constraints; further discussion concrete.\n"
+                "9. WRITE-E-09 deliverable documents (when in outline/TASK_CONTRACT): right document type and audience, actionable actor/threshold/timeline/cost/KPI/rollback, numbers consistent with body, anonymous Team #. Formula presence = blocker; wrong audience = major.\n"
+                "10. WRITE-E-10 references & AI report: consistent English style (note [J] GB/T tags with IEEE/APA example), closed citations, AI disclosure consistent with AI_TOOL_USAGE.json (not NumPy/MATLAB). If References exceed 1 page label as project policy References <=1 page, not official COMAP rule.\n"
+                "11. De-AI evidence rubric (minor/advisory only): repetitive paragraph-end summaries, contrast overuse or dense bolding — NEVER flag words like delve/robust/only on their own.\n"
+                "Severity calibration (STRICT): blocker/major ONLY for high-confidence official-rule violations, missing task answers, falsified/unverified citations or numbers, Summary lacking task/quantified results, "
+                "deliverable document order/anchor/audience errors or unrequested Memo residue, or core equations unexplained. Use minor/advisory for word counts, paragraph length, formula trailing punctuation, Firstly, passive voice, bolding counts, phrasing — style items must NEVER be marked major. "
+                "Every issue MUST include evidence_quote (verbatim sentence or outline field) proving the defect; otherwise omit it.\n"
+                "Return strict JSON: {\"status\": \"PASS|FAIL|ADVISORY|UNVERIFIED\", \"summary\": \"...\", "
+                "\"issues\": [{\"code\": \"WRITE-E-xx\", \"location\": \"file:section/line\", \"severity\": \"blocker|major|minor|advisory\", "
+                "\"evidence_quote\": \"verbatim quote from paper/outline\", \"description\": \"...\", \"suggestion\": \"...\"}]}"
+            )
+        else:
+            craft_file = self.app_paths.skills_dir / "_references" / "writing_craft.md"
+            craft_ref = str(craft_file.resolve()).replace("\\", "/") if craft_file.is_file() else "skills/_references/writing_craft.md"
+            plan_file = self.ws.paper_dir / "paper-plan.json"
+            plan_ref = str(plan_file.resolve()).replace("\\", "/") if plan_file.is_file() else "work/paper/paper-plan.json"
+            plan_summary = ""
+            if plan_file.is_file():
+                try:
+                    _pp = json.loads(plan_file.read_text(encoding="utf-8-sig"))
+                    _compact = [
+                        {
+                            "no": p.get("no"), "title": p.get("title"), "type": p.get("type"),
+                            "deliverables": p.get("deliverables"),
+                            "nodes": [(s.get("node"), s.get("title")) for s in (p.get("sections") or []) if isinstance(s, dict)],
+                            "validation_owner": p.get("validation_owner"),
+                        }
+                        for p in (_pp.get("problems") or []) if isinstance(p, dict)
+                    ]
+                    plan_summary = (
+                        "\nPaper-plan summary (verify against file): \n"
+                        + json.dumps({"shared_base": _pp.get("shared_base"), "problems": _compact, "global_validation": _pp.get("global_validation")}, ensure_ascii=False)
+                        + "\n"
+                    )
+                except Exception:
+                    plan_summary = "\n(Warning: paper-plan.json exists but could not be parsed for inline summary; read it directly.)\n"
+            prompt = (
+                f"Read-only Wave 2 audit of work/paper/**/*.tex against {craft_ref} (read it first, including its inlined "
+                f"writing/*.md chapter specs) and the per-paper contract {plan_ref} (read it too). "
+                "Do not request changes to verified frozen numbers. "
+                "Official CUMCM rules win over everything: abstract <=1 page, body (incl. references and AI statement) <=30 pages, "
+                "appendix unlimited with runnable source code and materials list, AI statement before references using official wording. "
+                "Top-level chapter order is fixed; each problem's internal subsections are governed by paper-plan.json (NOT fixed 4 or 5 subsections). "
+                "Page count is a ceiling, never a KPI: NEVER request adding pages, padding, or reaching 28-30 pages."
+                + plan_summary +
+                "Report every defect with code, location, description and suggestion:\n"
+                "- WRITE-04/05/06/07/18 abstract: recommend n+2 or compact n+1 paragraphs where every problem is clearly identifiable; "
+                "must fit on ONE page (hard rule); each problem has a named method + 1-2 quantified results with unit/scope + conclusion "
+                "(missing quantified result = major/blocker); flexible label (针对/对于问题N, 问题N) accepted; no formulas/figures/tables/ "
+                "citations/cross-references/见正文; ending states validation and validity conditions/scope (允许“在…条件下成立”) without "
+                "self-negating 时间有限/主要局限/笼统不足/失败; bolding key numbers is encouraged but not mandatory per paragraph, no whole-sentence bold; "
+                "keywords 4-6 (soft), no generic 数学建模/优化.\n"
+                "- WRITE-01/02/03 formulas: lead-in sentence ending with colon/definition verb, numbered display equation with NO trailing "
+                "punctuation, immediate 其中/式中 paragraph defining new symbols; state solver/algorithm parameters actually used "
+                "(do NOT demand a random seed or step size for closed-form, analytic or pure evaluation problems).\n"
+                "- WRITE-09/10/11 language: every judgment backed by number/citation/reason; no empty adjectives (效果良好/表现优异); "
+                "no 众所周知/不难发现/显而易见/首先…其次…最后; no workflow or implementation vocabulary (工作簿/模板列/台账/返修/门禁/管线); "
+                "no defensive self-talk (时间有限/受条件限制).\n"
+                "- WRITE-12/13 figures/tables: each cited before readout and supported by one claim with number/mechanism/magnitude "
+                "(not a bare pointer); captions short noun phrases (figure below, table above); three-line tables without vertical rules; "
+                "units/readable axes/grayscale >=8pt.\n"
+                "- WRITE-14 analysis: each problem covers deliverable, difficulty/feature, route choice with reason (compare alternatives "
+                "only when real ones exist; do not invent strawman candidates) and input/output interface with other problems; soft length "
+                "~200-450 chars (no 190-char limit, do NOT penalize 210-350 chars); may cite problem-given data scale but no result numbers "
+                "or derivations; no duplicated '具体分析' inside 5_problemN.tex; roadmap figure appears once and is introduced.\n"
+                "- WRITE-15 assumptions/symbols: assumptions 3-8 load-bearing items with concrete restriction + reason + effect if relaxed, "
+                "cited in body (no char-count quota); symbol table 3 columns (symbol/meaning/unit), dimensionless —, grouped logically "
+                "(no <=15 row limit), unique symbols.\n"
+                "- WRITE-17 modeling/solving (plan-driven): for each problem in paper-plan.json check that 5_problemN.tex subsection title "
+                "equals plan.title ('问题N：<method/model>'), NOT generic 问题N的模型的建立和求解; subsubsection titles match plan.sections "
+                "titles exactly in order, with no extra undeclared subsections and no legacy fixed 具体分析/模型准备/模型建立/模型求解/结果分析 "
+                "template cells. Content nodes follow preprocessing→formulation→solution→results→validation: formulation has equations and "
+                "symbol explanations (MUST exist); solution gives algorithm/params/stopping or computation flow; results gives quantified "
+                "numbers with units + table/figure + interpretation and an explicit closing answer to EVERY item in plan.deliverables "
+                "(missing deliverable answer = major/blocker). Enforce node fit by problem type (optimization: variables/objective/constraints/ "
+                "solver/plan table/feasibility; prediction: features/split/model/out-of-sample error; evaluation: criteria/weights/ranking; "
+                "mechanism: governing equations/discretization/physical interpretation). Never demand word quotas per subsection.\n"
+                "- WRITE-16 references/AI statement: citation closure with LITERATURE_LEDGER.json, GB/T 7714, 5-15 refs soft range; AI tool "
+                "bibitem matches AI_USAGE_FACTS.json developer; AI statement role enabled (cannot be disabled), placed BEFORE references, "
+                "title 'AI工具使用声明', official sentence pattern ('本参赛队在竞赛过程中使用了AI工具，主要用于【简要用途】，详细使用情况见支撑材料' or the "
+                "no-AI sentence) — do NOT demand a 100-180 char padded paragraph; standalone AI工具使用详情.pdf exists for AI use.\n"
+                "- WRITE-19 validation (type-aware verification matrix): check paper-plan.json global_validation.checks coverage and each "
+                "problem's validation_owner ('chapter6' or local 'validation' node); whole paper needs >=2 distinct quantitative validation "
+                "methods (not per problem); judge by problem type: optimization (feasibility check, cost reconciliation, baseline comparison, "
+                "parameter perturbation — R²/MAPE NOT required and should not be forced); prediction (out-of-sample error metrics and/or "
+                "residual diagnostics REQUIRED — missing error metrics = major/blocker); evaluation (weight perturbation, rank stability); "
+                "mechanism/simulation (grid/time-step convergence, conservation/dimensional checks). Perturbation magnitude follows data "
+                "justification (e.g. ±5% with stated basis is fine; ±20% NOT mandatory); qualitative 'model is stable' with zero numbers = major; "
+                "no duplicated identical validation tables in both chapter 6 and local validation nodes.\n"
+                "- WRITE-20 evaluation/appendix/compliance: strengths 2-4 soft count with numeric evidence, weaknesses 1-3 (ignored mechanism→ "
+                "bias direction/scope→fix, never 时间有限), extensions 1-3 concrete scenarios (no forced counts); appendix and materials_list "
+                "roles ENABLED (cannot be disabled), appendix has complete runnable source code and chapter references, materials list "
+                "matches support package; no placeholders/TODO/workflow traces; body <=30 pages, abstract <=1 page.\n"
+                "- OPTIONAL PACKAGES: user selection means available, not mandatory; flag forced/unnecessary package use that adds no clarity.\n"
+                "Do not repeat mechanical prose_lint findings unless still present; do not invent numeric inconsistencies.\n"
+                "Status rule: if any issue has severity blocker or major, status MUST be FAIL (never PASS or ADVISORY)."
+                "\nReturn strict JSON: {\"status\": \"PASS|FAIL|ADVISORY|UNVERIFIED\", \"summary\": \"...\", "
+                "\"issues\": [{\"code\": \"WRITE-xx\", \"location\": \"...\", \"severity\": \"blocker|major|minor|advisory\", "
+                "\"description\": \"...\", \"suggestion\": \"...\"}]}"
+            )
         return self._execute_guarded_tracks(
             gate_name="u5_gate3_wave2",
             unit="U5",

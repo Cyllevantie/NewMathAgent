@@ -149,7 +149,8 @@ def test_p1_47_region_fig_id_overrides_llm_drift_and_records_source_region(
     monkeypatch.setattr(wh, "OrchestratorEngine", _FakeEngine)
 
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "P1-47", "contest": "cumcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "P1-47", "contest": "cumcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         ws = app.state.workspace_manager.workspace_paths(pid)
         _seed_roadmap_figure_workspace(ws)
 
@@ -222,7 +223,8 @@ def test_p1_47_missing_region_figure_never_falls_back_to_unrelated_nodes(
     )
 
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "P1-47 Ghost", "contest": "cumcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "P1-47 Ghost", "contest": "cumcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         ws = app.state.workspace_manager.workspace_paths(pid)
         _seed_roadmap_figure_workspace(ws)
 
@@ -280,7 +282,8 @@ def test_p1_46_chat_returns_immediately_and_updates_history_plus_sse_on_completi
     monkeypatch.setattr(app.state.sse_hub, "publish", _capture_publish)
 
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "P1-46", "contest": "cumcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "P1-46", "contest": "cumcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         ws = app.state.workspace_manager.workspace_paths(pid)
         _seed_roadmap_figure_workspace(ws)
 
@@ -354,7 +357,8 @@ def test_p1_46_async_direct_patch_can_be_cancelled_via_op_id(
     monkeypatch.setattr(wh, "OrchestratorEngine", _CancelableEngine)
 
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "P1-46 Cancel", "contest": "cumcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "P1-46 Cancel", "contest": "cumcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         ws = app.state.workspace_manager.workspace_paths(pid)
         _seed_roadmap_figure_workspace(ws)
 
@@ -415,7 +419,8 @@ def test_p1_41_running_direct_patch_queued_and_auto_drained_after_run_finishes(
     monkeypatch.setattr(wh, "OrchestratorEngine", _PipelineAndPatchEngine)
 
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "P1-41 Queue", "contest": "cumcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "P1-41 Queue", "contest": "cumcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         ws = app.state.workspace_manager.workspace_paths(pid)
         _seed_roadmap_figure_workspace(ws)
 
@@ -506,7 +511,8 @@ def test_p1_41_queued_patch_is_not_auto_drained_when_user_cancels_run(
     monkeypatch.setattr(wh, "OrchestratorEngine", _CancelPipelineEngine)
 
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "P1-41 Cancel", "contest": "cumcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "P1-41 Cancel", "contest": "cumcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         ws = app.state.workspace_manager.workspace_paths(pid)
         _seed_roadmap_figure_workspace(ws)
 

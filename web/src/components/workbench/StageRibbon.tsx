@@ -50,6 +50,7 @@ export function StageRibbon() {
     clearPopStage();
     if (!popped) return;
     stopSpringJob(popJobRef.current);
+    popped.style.transform = "";
     const sc = makeSpring(0.9, 520, 18);
     sc.v = 3.2;
     sc.t = 1;
@@ -79,7 +80,7 @@ export function StageRibbon() {
   });
 
   return (
-    <div className="stage-ribbon" aria-label="五个建模阶段">
+    <div className="stage-ribbon" role="group" aria-label="五个建模阶段">
       <div className="stage-stepper-wrap" ref={wrapRef}>
         <div className="stage-stepper-track">
           <div className="stage-stepper-fill" ref={fillRef} style={{ width: `${targetPct}%` }} />

@@ -270,6 +270,26 @@ def resolve_model_capabilities(
         ):
             supports_pdf = False
 
+    # The builtin generic rule ("modelMatch": ".*") assigns a 1M window and 128K max
+    # output to every model, which overstates smaller gateways/models such as SenseNova
+    # 6.8-flash-lite (~256K input, 32K output observed; 251.8K/254.6K triggers HTTP 400).
+    # Only trust catalog overrides when the rule is model-specific (modelMatch != ".*").
+    matched_specific_window = False
+    if isinstance(mcr, dict) and cleaned_id:
+        for rule in _iter_matching_rules(mcr, model_id=cleaned_id, api_type=api_type, base_url=base_url):
+            if str(rule.get("modelMatch") or "").strip() == ".*":
+                continue
+            cfg = rule.get("config") if isinstance(rule, dict) else None
+            props = cfg.get("properties") if isinstance(cfg, dict) else None
+            if isinstance(props, dict) and isinstance(props.get("contextWindow"), (int, float)):
+                matched_specific_window = True
+    if not matched_specific_window:
+        low_id = (cleaned_id or "").lower()
+        if "sensenova-6.8-flash-lite" in low_id or "sn-sensenova-6-8-flash-lite" in low_id:
+            context_window = 262_144
+            max_output = min(max_output, 32_768)
+            context_window_known = True
+
     return ModelCapabilities(
         model_id=cleaned_id,
         supported_levels=levels,

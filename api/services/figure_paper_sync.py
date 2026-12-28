@@ -1,0 +1,298 @@
+"""Sync a user-selected figure version into the compiled paper, receipts and flat deliverables.
+
+The manuscript can include renamed local copies (e.g. ``fig_roadmap_workflow.pdf``
+for ``fig_roadmap``), so copying ``work/figures/<fig_id>.pdf`` by registry name never
+updates the image XeLaTeX actually embeds. This module resolves the real include names
+from ``work/paper/**/*.tex``, copies the selected figure, recompiles, rebinds the page
+map and formula-review hashes when page positions are unchanged, and republishes ``产物/``.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+from pathlib import Path
+from typing import Any
+
+_PAPERFIGURE_RE = re.compile(r"\\(?:paperfigure|paperfigurehere|appfigure)\s*(?:\[[^\]]*\])?\s*\{([^}]+)\}")
+_INCLUDEGRAPHICS_RE = re.compile(r"\\includegraphics\s*(?:\[[^\]]*\])?\s*\{figures/([^}]+)\}")
+_SYNC_LOCK = threading.Lock()
+
+
+def _strip_comments(text: str) -> str:
+    return re.sub(r"(?<!\\)%.*", "", text)
+
+
+def _paper_includes(ws: Any) -> set[str]:
+    names: set[str] = set()
+    paper_dir = Path(ws.paper_dir)
+    if not paper_dir.is_dir():
+        return names
+    for tex in sorted(paper_dir.rglob("*.tex")):
+        try:
+            text = _strip_comments(tex.read_text(encoding="utf-8", errors="ignore"))
+        except OSError:
+            continue
+        for match in _PAPERFIGURE_RE.finditer(text):
+            names.add(match.group(1).strip())
+        for match in _INCLUDEGRAPHICS_RE.finditer(text):
+            names.add(match.group(1).strip())
+    # Macro definitions contain placeholders such as ``#2.pdf``; they are not figures.
+    return {name for name in names if name and "#" not in name and "\\" not in name}
+
+
+def _tokens(name: str) -> set[str]:
+    return {t for t in Path(name).stem.split("_") if t and t != "fig"}
+
+
+def match_paper_includes(ws: Any, fig_id: str) -> list[str]:
+    """Return paper include names (as written in TeX) for one registry fig_id."""
+    names = sorted(_paper_includes(ws))
+    exact = [n for n in names if Path(n).stem == fig_id]
+    if exact:
+        return exact
+    target = _tokens(fig_id)
+    if not target:
+        return []
+    scored: list[tuple[float, str]] = []
+    for name in names:
+        tokens = _tokens(name)
+        if not tokens:
+            continue
+        score = len(target & tokens) / len(target | tokens)
+        if score >= 0.5:
+            scored.append((score, name))
+    if not scored:
+        return []
+    best = max(score for score, _ in scored)
+    winners = sorted(name for score, name in scored if score == best)
+    return winners if len(winners) == 1 else []
+
+
+def _run_xelatex(paper_dir: Path) -> tuple[bool, str]:
+    xelatex = shutil.which("xelatex")
+    if not xelatex:
+        try:
+            from core.figures.tikz_engine import find_xelatex
+            xelatex = find_xelatex()
+        except Exception:  # noqa: BLE001
+            xelatex = None
+    main_tex = paper_dir / "main.tex"
+    if not xelatex or not main_tex.is_file():
+        return False, "缺少 xelatex 或 paper/main.tex，成品 PDF 未重编译。"
+    env = dict(os.environ)
+    env.update({"openin_any": "p", "openout_any": "p", "shell_escape": "f"})
+    for _ in range(2):
+        try:
+            proc = subprocess.run(
+                [xelatex, "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error", "main.tex"],
+                cwd=str(paper_dir), env=env, capture_output=True, text=True, encoding="utf-8",
+                errors="replace", timeout=240,
+            )
+        except Exception as exc:  # noqa: BLE001
+            return False, f"XeLaTeX 重编译异常：{exc}"
+        if proc.returncode != 0:
+            tail = (proc.stdout or proc.stderr or "").strip().splitlines()[-3:]
+            return False, "XeLaTeX 重编译失败：" + " | ".join(tail)[:300]
+    return (paper_dir / "main.pdf").is_file(), ""
+
+
+def _rebind_receipts(ws: Any, old_hash: str, new_hash: str) -> list[str]:
+    """Refresh page-map/formula-review hashes only when the verified pages stay valid."""
+    notes: list[str] = []
+    work = Path(ws.work_dir)
+    if (work / "paper/page-map.json").is_file():
+        try:
+            from lib.publication.prepare import prepare
+            prepare(work)
+        except Exception as exc:  # noqa: BLE001
+            notes.append(f"页面映射未自动更新：{exc}")
+
+    review_path = work / "paper/formula-review.json"
+    if not review_path.is_file():
+        return notes
+    try:
+        data = json.loads(review_path.read_text(encoding="utf-8-sig"))
+        if not isinstance(data, dict) or not isinstance(data.get("items"), list) or not data["items"]:
+            return notes
+        import pymupdf
+
+        from lib.publication.checks import formula_hints, formula_review_issues
+        from lib.visualization.evidence import sha, write_json
+
+        with pymupdf.open(work / "paper/main.pdf") as doc:
+            pages = len(doc)
+        candidate = dict(data, pdf_sha256=new_hash)
+        issues = formula_review_issues(
+            work, formula_hints(work), new_hash, total_pages=pages, review=candidate
+        )
+        if issues:
+            notes.append("公式复核未自动重绑（" + "；".join(issues)[:180] + "），请重跑 U5 终验公式复核。")
+            return notes
+        write_json(review_path, candidate)
+        receipt = Path(ws.verdicts_dir) / "u5_formula_receipt.json"
+        if receipt.is_file():
+            try:
+                signed = json.loads(receipt.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                signed = None
+            if isinstance(signed, dict) and signed.get("pdf_sha256") == old_hash:
+                signed["pdf_sha256"] = new_hash
+                signed["review_sha256"] = sha(review_path)
+                write_json(receipt, signed)
+    except Exception as exc:  # noqa: BLE001
+        notes.append(f"公式复核记录未自动重绑：{exc}")
+    return notes
+
+
+def _republish_deliverables(ws: Any) -> list[str]:
+    notes: list[str] = []
+    work = Path(ws.work_dir)
+    deliver = Path(ws.deliverable_paper_dir)
+    if not deliver.is_dir() or not any(deliver.glob("*.pdf")):
+        return notes
+    try:
+        from lib.delivery import checks as delivery_checks
+        from lib.delivery import core as delivery_core
+        from lib.visualization.evidence import write_json
+        mode = delivery_core.resolve_ai_statement_mode(work, workspace_root=ws.root)
+        manifest = work / delivery_core.MANIFEST_REL
+        items = (
+            delivery_core.load_manifest(work)
+            if manifest.is_file()
+            else delivery_core.provisional_items(work, workspace_root=ws.root, ai_statement_mode=mode)
+        )
+        delivery_core.package(work, ws.deliverables_dir, items, workspace_root=ws.root, ai_statement_mode=mode)
+        report = delivery_checks.report(work, ws.deliverables_dir, workspace_root=ws.root, ai_statement_mode=mode)
+        report_path = work / "reports/DELIVERY_CHECK.json"
+        write_json(report_path, report)
+        mirror = Path(ws.deliverable_other_dir) / "内部报告" / "DELIVERY_CHECK.json"
+        if mirror.parent.is_dir():
+            shutil.copy2(report_path, mirror)
+        if report.get("status") != "PASS":
+            notes.append("交付目录已重打包，但交付自检有告警。")
+    except Exception as exc:  # noqa: BLE001
+        notes.append(f"产物目录重打包失败：{exc}")
+    try:
+        meta_path = Path(ws.project_json)
+        if meta_path.is_file():
+            meta = json.loads(meta_path.read_text(encoding="utf-8-sig"))
+            output_dir = str(meta.get("output_dir") or "").strip()
+            if output_dir:
+                from core.workspace.manager import is_workspace_self_mirror, mirror_deliverables_to_output_dir
+                if not is_workspace_self_mirror(ws, output_dir):
+                    mirror_deliverables_to_output_dir(ws, output_dir)
+    except Exception as exc:  # noqa: BLE001
+        notes.append(f"外部同步目录更新失败：{exc}")
+    return notes
+
+
+def sync_figure_to_paper(ws: Any, fig_id: str) -> dict[str, Any]:
+    """Copy the active figure version into every paper include, recompile and republish."""
+    source_pdf = Path(ws.figures_dir) / f"{fig_id}.pdf"
+    source_png = Path(ws.figures_dir) / f"{fig_id}.png"
+    paper_dir = Path(ws.paper_dir)
+    paper_fig_dir = paper_dir / "figures"
+    if not source_pdf.is_file():
+        return {"paper_synced": False, "note": "未找到当前图版本 PDF，论文源图未同步。"}
+    if not paper_fig_dir.is_dir():
+        return {"paper_synced": False, "note": "论文缺少 figures/ 目录，未同步新图。"}
+    try:
+        from core.orchestrator.run_lock import inspect_run_lock
+        lock = inspect_run_lock(ws)
+        if lock.locked and not lock.stale:
+            return {"paper_synced": False, "note": "工作区运行中，暂未同步论文源图；阶段结束后请重试。"}
+    except Exception:  # noqa: BLE001
+        if Path(ws.run_lock_file).exists():
+            return {"paper_synced": False, "note": "工作区运行中，暂未同步论文源图；阶段结束后请重试。"}
+    includes = match_paper_includes(ws, fig_id)
+    if not includes:
+        return {"paper_synced": False, "note": f"论文正文未引用图件 {fig_id}，无需同步。"}
+
+    with _SYNC_LOCK:
+        changed: list[str] = []
+        backups: list[tuple[Path, bytes | None]] = []
+        for include in includes:
+            dst = paper_fig_dir / include
+            if not dst.suffix:
+                dst = dst.with_suffix(".pdf")
+            src = source_png if dst.suffix.lower() == ".png" else source_pdf
+            if not src.is_file():
+                continue
+            backups.append((dst, dst.read_bytes() if dst.is_file() else None))
+            generator = paper_fig_dir / f"gen_{Path(include).stem}.py"
+            if generator.is_file():
+                # Local notation-corrected variants (e.g. fig_mechanism_signal_mu.pdf)
+                # are rebuilt from the selected upstream figure by their own generator.
+                before = dst.read_bytes() if dst.is_file() else b""
+                proc = subprocess.run(
+                    [sys.executable, str(generator)], cwd=str(paper_fig_dir),
+                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
+                )
+                if proc.returncode != 0:
+                    return {
+                        "paper_synced": False,
+                        "note": f"本地修正图生成脚本 {generator.name} 执行失败：{(proc.stderr or proc.stdout or '').strip()[-200:]}",
+                        "includes": includes,
+                        "changed": changed,
+                    }
+                if not dst.is_file():
+                    return {
+                        "paper_synced": False,
+                        "note": f"本地修正图生成脚本 {generator.name} 未产出 {dst.name}。",
+                        "includes": includes,
+                        "changed": changed,
+                    }
+                if dst.read_bytes() != before:
+                    changed.append(dst.name)
+                continue
+            if dst.is_file() and dst.read_bytes() == src.read_bytes():
+                continue
+            shutil.copy2(src, dst)
+            changed.append(dst.name)
+        if not changed:
+            # Source bytes already match what XeLaTeX embeds; only recompile if no PDF exists yet.
+            main_pdf = paper_dir / "main.pdf"
+            if main_pdf.is_file() and main_pdf.stat().st_size > 0:
+                return {"paper_synced": True, "note": "论文源图已是最新，无需重编译。", "includes": includes, "changed": []}
+
+        main_pdf = paper_dir / "main.pdf"
+        old_hash = hashlib.sha256(main_pdf.read_bytes()).hexdigest() if main_pdf.is_file() else ""
+        backup = paper_dir / ".main.pdf.sync-backup"
+        if main_pdf.is_file():
+            shutil.copy2(main_pdf, backup)
+        ok, err = _run_xelatex(paper_dir)
+        if not ok:
+            for dst_b, content_b in backups:
+                try:
+                    if content_b is None:
+                        dst_b.unlink(missing_ok=True)
+                    elif not dst_b.is_file() or dst_b.read_bytes() != content_b:
+                        dst_b.write_bytes(content_b)
+                except OSError:
+                    pass
+            if backup.is_file():
+                try:
+                    shutil.copy2(backup, main_pdf)
+                except OSError:
+                    pass
+            backup.unlink(missing_ok=True)
+            return {"paper_synced": False, "note": f"已回滚论文源图与成品 PDF（未生效：{', '.join(changed)}）：{err}", "includes": includes, "changed": changed}
+        backup.unlink(missing_ok=True)
+        new_hash = hashlib.sha256(main_pdf.read_bytes()).hexdigest()
+        notes: list[str] = []
+        if new_hash != old_hash:
+            notes = _rebind_receipts(ws, old_hash, new_hash)
+            notes.extend(_republish_deliverables(ws))
+        note = f"已把当前图版本同步到论文（{', '.join(changed) or '无变化'}）并重编译 paper/main.pdf，成品 PDF 已刷新。"
+        if new_hash == old_hash:
+            note = "论文源图已是最新，成品 PDF 未发生变化。"
+        if notes:
+            note += " " + " ".join(notes)
+        return {"paper_synced": True, "note": note, "includes": includes, "changed": changed}

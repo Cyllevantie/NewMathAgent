@@ -124,7 +124,7 @@ def build_lunar_fields(nlat=460, nlon=920):
         (2.0, -48.0, 14.0, 14.0, 0.22, 10),     # Oceanus Procellarum S
         (33.0, -16.0, 13.0, 15.0, 0.25, -10),   # Mare Imbrium
         (28.0, 17.5, 10.0, 11.0, 0.24, 5),      # Mare Serenitatis
-        (8.5, 31.0, 9.5, 12.0, 0.23, -15),      # Mare Tranquillitatis
+        (8.5, 31.0, 9.5, 12.0, 0.23, -15),      # Sea of Tranquility (east-central basin)
         (17.0, 59.0, 6.0, 7.5, 0.24, 0),        # Mare Crisium
         (-8.0, 51.0, 10.0, 8.5, 0.20, 15),      # Mare Fecunditatis
         (-15.0, 35.0, 5.5, 5.5, 0.16, 0),       # Mare Nectaris

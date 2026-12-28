@@ -201,6 +201,10 @@ export interface StudioContextValue {
   removeSlot: (slotIdx: number) => void;
   removeSlotItem: (slotIdx: number, itemIdx: number) => void;
   composerBusy: boolean;
+  composerBusyWorkId: string;
+  draftText: string;
+  setDraftText: (next: string | ((prev: string) => string)) => void;
+  workRunBusy: boolean;
   composerStatus: { tone: "" | "thinking" | "done"; text: string };
   sendComposerMessage: (text: string) => void;
   retryUserMessage: (clientMsgId: string) => void;
@@ -217,14 +221,14 @@ export interface StudioContextValue {
   toggleConfirmCountdownPause: (pause: boolean) => Promise<void>;
   expandedRevIds: Record<string, boolean>;
   toggleRevExpanded: (revId: string) => void;
-  askUndoRevision: (revId: string) => void;
+  askUndoRevision: (revId: string, sourceWork?: WorkItem) => void;
   askRedrawFigureWithAtlas: (figId: string, atlasItem: DragItem) => void;
   viewerWindows: ViewerWindow[];
   detachedPanels: Partial<Record<DetachablePanelId, DetachedPanel>>;
   allocateWinZ: () => number;
   openViewer: (spec: OpenViewerSpec) => void;
-  openFileViewer: (file: FileItem) => void;
-  openFigureViewer: (fig: FigureItem) => void;
+  openFileViewer: (file: FileItem, sourceWork?: WorkItem) => void;
+  openFigureViewer: (fig: FigureItem, sourceWork?: WorkItem) => void;
   openAtlasViewer: (tpl: AtlasTemplate) => void;
   minimizeViewer: (winId: string) => void;
   restoreViewer: (winId: string) => void;
@@ -246,6 +250,8 @@ export interface StudioContextValue {
   setDraftUploads: (items: DraftUploadItem[]) => void;
   newWorkName: string;
   setNewWorkName: (v: string) => void;
+  newTeamNumber: string;
+  setNewTeamNumber: (v: string) => void;
   newContest: string;
   setNewContest: (v: string) => void;
   newOutputDir: string;
@@ -259,6 +265,7 @@ export interface StudioContextValue {
       routeApiKeys?: Partial<Record<RouteSlot, string>> & Record<string, string | undefined>;
       extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string };
     } | null,
+    latexPackages?: string[],
   ) => Promise<boolean>;
   confirmDialog: ConfirmDialogSpec | null;
   askConfirm: (spec: ConfirmDialogSpec) => void;
@@ -336,34 +343,26 @@ function readStoredNum(key: string, fallback: number): number {
 }
 
 export function StudioProvider({ children }: { children: React.ReactNode }) {
-  const [view, setViewState] = useState<ViewId>(readInitialView);
-  const setView: React.Dispatch<React.SetStateAction<ViewId>> = useCallback((action) => {
-    setViewState((prev) => {
-      const next = typeof action === "function" ? action(prev) : action;
+  const [view, setView] = useState<ViewId>(readInitialView);
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEYS.view, view);
+    } catch {
+      /* ignore */
+    }
+  }, [view]);
+  const [theme, setThemeState] = useState<ThemeId>(readInitialTheme);
+  const [works, setWorks] = useState<WorkItem[]>(() => createSeedWorks());
+  const [activeWorkId, setActiveWorkId] = useState<string>(readInitialActiveWorkId);
+  useEffect(() => {
+    if (activeWorkId && !activeWorkId.startsWith("work-")) {
       try {
-        localStorage.setItem(KEYS.view, next);
+        localStorage.setItem(KEYS.activeWorkId, activeWorkId);
       } catch {
         /* ignore */
       }
-      return next;
-    });
-  }, []);
-  const [theme, setThemeState] = useState<ThemeId>(readInitialTheme);
-  const [works, setWorks] = useState<WorkItem[]>(() => createSeedWorks());
-  const [activeWorkId, setActiveWorkIdState] = useState<string>(readInitialActiveWorkId);
-  const setActiveWorkId: React.Dispatch<React.SetStateAction<string>> = useCallback((action) => {
-    setActiveWorkIdState((prev) => {
-      const next = typeof action === "function" ? action(prev) : action;
-      if (next && !next.startsWith("work-")) {
-        try {
-          localStorage.setItem(KEYS.activeWorkId, next);
-        } catch {
-          /* ignore */
-        }
-      }
-      return next;
-    });
-  }, []);
+    }
+  }, [activeWorkId]);
   const [atlasTemplates, setAtlasTemplates] = useState<AtlasTemplate[]>(BUILTIN_ATLAS_TEMPLATES);
 
   const [portfolioFilter, setPortfolioFilter] = useState("all");
@@ -387,10 +386,22 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const [composerQuotes, setComposerQuotes] = useState<ComposerQuote[]>([]);
   const [composerRegions, setComposerRegions] = useState<ComposerRegion[]>([]);
   const [composerSlots, setComposerSlots] = useState<ComposerSlot[]>([]);
+  const [draftTextState, setDraftTextState] = useState("");
+  const draftTextRef = useRef("");
+  const draftText = draftTextState;
+  const setDraftText = useCallback((next: string | ((prev: string) => string)) => {
+    const value = typeof next === "function" ? next(draftTextRef.current) : next;
+    draftTextRef.current = value;
+    setDraftTextState(value);
+  }, []);
+  const [workRunBusy, setWorkRunBusy] = useState(false);
+  const runToggleInFlightRef = useRef<Set<string>>(new Set());
+  const startingInFlightRef = useRef(false);
 
   const [expandedRevIds, setExpandedRevIds] = useState<Record<string, boolean>>({});
   const [draftUploads, setDraftUploads] = useState<DraftUploadItem[]>([]);
   const [newWorkName, setNewWorkName] = useState("");
+  const [newTeamNumber, setNewTeamNumber] = useState("");
   const [newContest, setNewContest] = useState("mcm");
   const [newOutputDir, setNewOutputDir] = useState("");
   const [newConfirmMode, setNewConfirmMode] = useState<ConfirmMode>("manual");
@@ -404,7 +415,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const suppressNextClickRef = useRef(false);
   const suppressTimerRef = useRef<number | null>(null);
 
-  const activeWork = useMemo(() => works.find((w) => w.id === activeWorkId) || works[0], [works, activeWorkId]);
+  const activeWork = useMemo<WorkItem>(() => works.find((w) => w.id === activeWorkId) || works[0] || createSeedWorks()[0], [works, activeWorkId]);
   const activeWorkRef = useRef(activeWork);
   activeWorkRef.current = activeWork;
   const worksRef = useRef(works);
@@ -415,25 +426,52 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   composerRegionsRef.current = composerRegions;
   const composerSlotsRef = useRef(composerSlots);
   composerSlotsRef.current = composerSlots;
-  const composerDraftsByWorkRef = useRef<
-    Map<string, { quotes: ComposerQuote[]; regions: ComposerRegion[]; slots: ComposerSlot[] }>
-  >(new Map());
+  type WorkspaceDraftBundle = {
+    quotes: ComposerQuote[];
+    regions: ComposerRegion[];
+    slots: ComposerSlot[];
+    text: string;
+  };
+  const composerDraftsByWorkRef = useRef<Map<string, WorkspaceDraftBundle>>(new Map());
   const prevWorkIdRef = useRef<string>(activeWorkId);
-
   useEffect(() => {
+    composerQuotesRef.current = composerQuotes;
+    composerRegionsRef.current = composerRegions;
+    composerSlotsRef.current = composerSlots;
+  }, [composerQuotes, composerRegions, composerSlots]);
+
+  // Switch drafts synchronously during render of the affected provider so consumers never paint
+  // one frame of workspace B with workspace A's quotes/pins/draft text.
+  if (prevWorkIdRef.current !== activeWorkId) {
     const prevId = prevWorkIdRef.current;
-    if (prevId === activeWorkId) return;
+    prevWorkIdRef.current = activeWorkId;
     composerDraftsByWorkRef.current.set(prevId, {
       quotes: composerQuotesRef.current,
       regions: composerRegionsRef.current,
       slots: composerSlotsRef.current,
+      text: draftTextRef.current,
     });
     const nextDraft = composerDraftsByWorkRef.current.get(activeWorkId);
+    const nextText = nextDraft ? nextDraft.text : "";
+    draftTextRef.current = nextText;
     setComposerQuotes(nextDraft ? nextDraft.quotes : []);
     setComposerRegions(nextDraft ? nextDraft.regions : []);
     setComposerSlots(nextDraft ? nextDraft.slots : []);
-    prevWorkIdRef.current = activeWorkId;
-  }, [activeWorkId]);
+    setDraftTextState(nextText);
+  }
+
+  useEffect(() => {
+    const saveDraftOnUnload = () => {
+      composerDraftsByWorkRef.current.set(activeWorkRef.current?.id || "", {
+        quotes: composerQuotesRef.current,
+        regions: composerRegionsRef.current,
+        slots: composerSlotsRef.current,
+        text: draftTextRef.current,
+      });
+    };
+    window.addEventListener("beforeunload", saveDraftOnUnload);
+    return () => window.removeEventListener("beforeunload", saveDraftOnUnload);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -458,15 +496,28 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
 
   const settings = useSettingsState(showToast);
   const updater = useUpdateState(showToast);
+  const newFormTouchedRef = useRef({ dir: false, contest: false, mode: false });
   useEffect(() => {
-    setNewOutputDir(settings.defaultOutputDir);
+    if (!newFormTouchedRef.current.dir) setNewOutputDir(settings.defaultOutputDir);
   }, [settings.defaultOutputDir]);
   useEffect(() => {
-    setNewContest(settings.defaultContest);
+    if (!newFormTouchedRef.current.contest) setNewContest(settings.defaultContest);
   }, [settings.defaultContest]);
   useEffect(() => {
-    setNewConfirmMode(settings.defaultConfirmMode);
+    if (!newFormTouchedRef.current.mode) setNewConfirmMode(settings.defaultConfirmMode);
   }, [settings.defaultConfirmMode]);
+  const setNewOutputDirTracked = useCallback((v: string) => {
+    newFormTouchedRef.current.dir = true;
+    setNewOutputDir(v);
+  }, []);
+  const setNewContestTracked = useCallback((v: string) => {
+    newFormTouchedRef.current.contest = true;
+    setNewContest(v);
+  }, []);
+  const setNewConfirmModeTracked = useCallback((v: ConfirmMode) => {
+    newFormTouchedRef.current.mode = true;
+    setNewConfirmMode(v);
+  }, []);
 
   const winState = useWindowsState({
     activeWorkRef,
@@ -568,7 +619,9 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     refreshBackendWorkspace,
     showToast,
   });
-  handleOpEventRef.current = discussion.handleOperationEvent;
+  useEffect(() => {
+    handleOpEventRef.current = discussion.handleOperationEvent;
+  }, [discussion.handleOperationEvent]);
 
   const mutateActiveWork = useCallback((fn: (w: WorkItem) => WorkItem) => {
     setWorks((prev) => prev.map((w) => (w.id === activeWorkRef.current?.id ? fn(w) : w)));
@@ -612,10 +665,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
           });
           if (!found && patch.text) {
             nextMsgs.push({
+              ...patch,
               type: "agent",
               text: patch.text,
               regenJobId,
-              ...patch,
             });
           }
           return { ...w, messages: nextMsgs };
@@ -652,7 +705,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       const shouldTickDur = cur.status === "running";
       const activeConfirm = cur.messages.find((m) => m.type === "confirm" && !m.paused);
       if (!shouldTickDur && !activeConfirm) return;
-      let timedOut = false;
+      const curConfirm = cur.messages.find((m) => m.type === "confirm" && !m.paused);
+      const timedOut = Boolean(
+        cur.isDemo && curConfirm && curConfirm.type === "confirm" && curConfirm.remainingSec - 1 <= 0,
+      );
 
       setWorks((prev) =>
         prev.map((w) => {
@@ -669,9 +725,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
             const cm = next.messages[cIdx];
             if (cm.type === "confirm" && !cm.paused) {
               const rem = Math.max(0, cm.remainingSec - 1);
-              if (rem <= 0 && w.isDemo) {
-                timedOut = true;
-              } else {
+              if (!(w.isDemo && rem <= 0)) {
                 const msgs = [...next.messages];
                 msgs[cIdx] = { ...cm, remainingSec: rem };
                 next = { ...next, messages: msgs };
@@ -736,14 +790,12 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
           const finalizeRemoval = () => {
             composerDraftsByWorkRef.current.delete(workId);
             winState.closeProjectViewers(workId);
-            setWorks((prev) => {
-              const remaining = prev.filter((w) => w.id !== workId);
-              const nextWorks = remaining.length > 0 ? remaining : createSeedWorks();
-              if (activeWorkRef.current?.id === workId) {
-                setActiveWorkId(nextWorks[0].id);
-              }
-              return nextWorks;
-            });
+            const remaining = worksRef.current.filter((w) => w.id !== workId);
+            const nextWorks = remaining.length > 0 ? remaining : createSeedWorks();
+            setWorks(nextWorks);
+            if (activeWorkRef.current?.id === workId) {
+              setActiveWorkId(nextWorks[0].id);
+            }
             showToast(`已删除工作区：${target.name}`);
           };
 
@@ -840,21 +892,33 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     if (!cur) return;
     const nextStatus = cur.status === "running" ? "paused" : "running";
     if (!cur.isDemo) {
+      if (runToggleInFlightRef.current.has(cur.id)) return;
       if (nextStatus === "running" && cur.messages.some((m) => m.type === "confirm" && m.stage === cur.currentStage)) {
         showToast("当前阶段已完成，请在确认卡中核对并推进。");
         return;
       }
+      runToggleInFlightRef.current.add(cur.id);
+      setWorkRunBusy(true);
       const req =
         nextStatus === "paused"
           ? cancelWorkflow(cur.id, cur.activeRunId)
           : runWorkflow(cur.id, cur.currentStage, cur.confirmMode);
       req
+        .then(() => {
+          setWorks((prev) =>
+            prev.map((w) => (w.id === cur.id ? { ...w, status: nextStatus } : w)),
+          );
+        })
         .catch((err) => showToast(err instanceof Error ? err.message : "切换运行状态失败"))
-        .finally(() => refreshBackendWorkspace(cur.id).catch(() => {}));
+        .finally(() => {
+          runToggleInFlightRef.current.delete(cur.id);
+          setWorkRunBusy(runToggleInFlightRef.current.size > 0);
+          refreshBackendWorkspace(cur.id).catch(() => {});
+        });
       return;
     }
     mutateActiveWork((w) => ({ ...w, status: nextStatus }));
-  }, [mutateActiveWork, refreshBackendWorkspace, showToast]);
+  }, [mutateActiveWork, refreshBackendWorkspace, setWorks, showToast]);
 
   const rerunStage = useCallback(
     (stageId: StageId) => {
@@ -995,8 +1059,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const askUndoRevision = useCallback(
-    (revId: string) => {
-      const w = activeWorkRef.current;
+    (revId: string, sourceWork?: WorkItem) => {
+      const w = sourceWork || activeWorkRef.current;
       const rev = w?.revisions.find((r) => r.id === revId);
       if (!w || !rev || rev.undone) return;
       setConfirmDialog({
@@ -1106,11 +1170,16 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         routeApiKeys?: Partial<Record<RouteSlot, string>> & Record<string, string | undefined>;
         extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string };
       } | null,
+      latexPackages?: string[],
     ): Promise<boolean> => {
+      if (startingInFlightRef.current) return false;
+      startingInFlightRef.current = true;
+      try {
       const workName = newWorkName.trim() || "2026 新建建模任务";
       const realFiles = draftUploads.map((d) => d.file).filter((f): f is File => Boolean(f));
       const chosenOutDir = newOutputDir.trim() || settings.defaultOutputDir;
       const isSingleZip = realFiles.length === 1 && realFiles[0].name.toLowerCase().endsWith(".zip");
+      const selectedLatexPackages = latexPackages || [];
       const customRouteKeys: Record<string, string> = {};
       if (customModelConfig?.routeApiKeys) {
         for (const [k, v] of Object.entries(customModelConfig.routeApiKeys)) {
@@ -1136,6 +1205,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
               name: workName,
               contest: newContest,
               confirmMode: newConfirmMode,
+              latexPackages: selectedLatexPackages,
             })
           : await createWorkspace({
               name: workName,
@@ -1143,6 +1213,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
               confirmMode: newConfirmMode,
               outputDir: chosenOutDir,
               files: realFiles,
+              latexPackages: selectedLatexPackages,
+              teamNumber: newTeamNumber,
             });
         if (isSingleZip && chosenOutDir) {
           const updated = await updateWorkspaceOutputDir(meta.project_id, chosenOutDir, false).catch(() => null);
@@ -1166,6 +1238,9 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         setActiveWorkId(created.id);
         setDraftUploads([]);
         setNewWorkName("");
+        setNewTeamNumber("");
+        newFormTouchedRef.current = { dir: false, contest: false, mode: false };
+        setNewOutputDir(settings.defaultOutputDir);
         setView("workbench");
         const cfgTag = customModelConfig ? "（已应用本次独立模型配置）" : "";
         showToast(
@@ -1197,6 +1272,9 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       setActiveWorkId(localWork.id);
       setView("workbench");
       return true;
+      } finally {
+        startingInFlightRef.current = false;
+      }
     },
     [
       atlasPalette,
@@ -1206,6 +1284,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       newContest,
       newOutputDir,
       newWorkName,
+      newTeamNumber,
       settings,
       showToast,
     ],
@@ -1276,7 +1355,9 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      if ((e.key === "Delete" || e.key === "Backspace") && !inEditable) {
+      if ((e.key === "Delete" || e.key === "Backspace") && !inEditable && !e.repeat) {
+        if (confirmDialog || dirPickerTarget || textReviseDraft || settings.settingsOpen) return;
+        if (document.body.classList.contains("is-dragging-item")) return;
         const selWins = winState.viewerWindowsRef.current
           .filter((v) => !v.minimized && v.selectedPinId)
           .sort((a, b) => b.z - a.z);
@@ -1377,6 +1458,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       removeSlot,
       removeSlotItem,
       composerBusy: discussion.composerBusy,
+      composerBusyWorkId: discussion.composerBusyWorkId,
+      draftText,
+      setDraftText,
+      workRunBusy,
       composerStatus: discussion.composerStatus,
       sendComposerMessage: discussion.sendComposerMessage,
       retryUserMessage: discussion.retryUserMessage,
@@ -1418,12 +1503,14 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       setDraftUploads,
       newWorkName,
       setNewWorkName,
-      newContest,
-      setNewContest,
-      newOutputDir,
-      setNewOutputDir,
-      newConfirmMode,
-      setNewConfirmMode,
+      newTeamNumber,
+      setNewTeamNumber,
+      newContest: newContest,
+      setNewContest: setNewContestTracked,
+      newOutputDir: newOutputDir,
+      setNewOutputDir: setNewOutputDirTracked,
+      newConfirmMode: newConfirmMode,
+      setNewConfirmMode: setNewConfirmModeTracked,
       startNewModeling,
       confirmDialog,
       askConfirm: setConfirmDialog,
@@ -1469,6 +1556,9 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       composerQuotes,
       composerRegions,
       composerSlots,
+      draftText,
+      setDraftText,
+      workRunBusy,
       confirmDialog,
       dirPickerTarget,
       discussion,
@@ -1482,6 +1572,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       newContest,
       newOutputDir,
       newWorkName,
+      newTeamNumber,
       openFileLocation,
       pickDirectory,
       popStageId,

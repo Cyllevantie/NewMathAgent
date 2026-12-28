@@ -53,8 +53,9 @@ export function Composer() {
   } = useStudio();
   const figStudio = useFigureStudio();
 
-  const [text, setText] = useState("");
+  const { draftText: text, setDraftText: setText } = useStudio();
   const [openPop, setOpenPop] = useState<"model" | "cache" | "token" | null>(null);
+  const closePop = () => setOpenPop(null);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const statusBarRef = useRef<HTMLDivElement>(null);
@@ -86,6 +87,10 @@ export function Composer() {
   }, [composerStatus.tone]);
 
   const handleSend = () => {
+    if (composerBusy) {
+      sendComposerMessage("");
+      return;
+    }
     const workFigIds = new Set(activeWork.figures.map((f) => f.id));
     if (
       !activeWork.isDemo &&
@@ -104,10 +109,6 @@ export function Composer() {
         slots: snapSlots,
         regions: snapRegions,
       });
-      return;
-    }
-    if (composerBusy) {
-      sendComposerMessage("");
       return;
     }
     if (!hasDraft) return;
@@ -460,9 +461,9 @@ export function Composer() {
         </div>
       </div>
 
-      {openPop === "model" && <ChatModelPopover anchorEl={modelBtnRef.current} onClose={() => setOpenPop(null)} />}
-      {openPop === "cache" && <CachePopover anchorEl={cacheBtnRef.current} onClose={() => setOpenPop(null)} />}
-      {openPop === "token" && <TokenPopover anchorEl={tokenBtnRef.current} onClose={() => setOpenPop(null)} />}
+      {openPop === "model" && <ChatModelPopover anchorEl={modelBtnRef.current} onClose={closePop} />}
+      {openPop === "cache" && <CachePopover anchorEl={cacheBtnRef.current} onClose={closePop} />}
+      {openPop === "token" && <TokenPopover anchorEl={tokenBtnRef.current} onClose={closePop} />}
     </div>
   );
 }

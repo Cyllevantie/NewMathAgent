@@ -216,7 +216,7 @@ function applyByMode(el: HTMLElement, tokens: DerivedPaletteTokens, mode: Recolo
 }
 
 export function primeAtlasTokens(tokens: DerivedPaletteTokens): void {
-  if (!latestAtlasTokens) latestAtlasTokens = tokens;
+  latestAtlasTokens = tokens;
 }
 
 export function isRecolorGenCurrent(gen: number): boolean {
@@ -913,7 +913,7 @@ export const FlowchartHtmlStage: React.FC<FlowchartHtmlStageProps> = React.memo(
         return;
       }
       return scheduleHeavyMount(doMount, 1);
-    }, [html, cacheKey, templateId, widthPx, heightPx, eager]);
+    }, [html, cacheKey, templateId, widthPx, heightPx, eager, boxW, boxH]);
 
     // Update scale when box resizes
     useEffect(() => {

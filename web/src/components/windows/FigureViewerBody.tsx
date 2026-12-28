@@ -50,6 +50,8 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
   const regenKey = vw.projectId && vw.figId ? `${vw.projectId}:${vw.figId}` : "";
   const regenState = regenKey ? figStudio.regeneratingFigs[regenKey] : undefined;
   const isRegening = Boolean(regenState);
+  const regenOwnerWork = vw.projectId ? works.find((w) => w.id === vw.projectId) : undefined;
+  const isPipelineRunning = regenOwnerWork?.status === "running";
   const regenLabel = regenState && regenState.elapsedSec > 0 ? `生成中 ${regenState.elapsedSec}s` : "生成中...";
   const isDemoWork = Boolean(vw.projectId && works.find((w) => w.id === vw.projectId)?.isDemo);
 
@@ -60,12 +62,17 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
     };
   }, []);
 
+  const draftKey = vw.draftPin
+    ? `${vw.draftPin.mode}:${vw.draftPin.cx}:${vw.draftPin.cy}:${vw.draftPin.x1 ?? ""}:${vw.draftPin.y1 ?? ""}:${vw.draftPin.x2 ?? ""}:${vw.draftPin.y2 ?? ""}`
+    : "";
   useEffect(() => {
     if (vw.draftPin) {
       setDraftNote(vw.draftPin.note || "");
-      window.requestAnimationFrame(() => draftInputRef.current?.focus());
+      const raf = window.requestAnimationFrame(() => draftInputRef.current?.focus());
+      return () => window.cancelAnimationFrame(raf);
     }
-  }, [vw.draftPin]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey]);
 
   const startStagePick = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
@@ -82,6 +89,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
     const stageEl = stageRef.current;
     if (!stageEl) return;
     const rect = stageEl.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const sx = e.clientX;
     const sy = e.clientY;
     let cx = sx;
@@ -175,6 +183,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
     const stageEl = stageRef.current;
     if (!stageEl) return;
     const rect = stageEl.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const startX = e.clientX;
     const startY = e.clientY;
     const orig: BoxBounds =
@@ -231,7 +240,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
       selectViewerPin(vw.id, pin.id);
       if (moved) {
         armSuppressClick();
-        if (pin.mode === "box" || !isPointMarker) {
+        if (pin.mode === "box") {
           updateFigPinGeometry(vw.id, pin.id, {
             mode: "box",
             x1: curBox.x1,
@@ -266,6 +275,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
     const stageEl = stageRef.current;
     if (!stageEl) return;
     const rect = stageEl.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const startX = e.clientX;
     const startY = e.clientY;
     const orig: BoxBounds =
@@ -387,8 +397,8 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
             <button
               type="button"
               className={`btn btn-xs btn-primary${isRegening ? " btn-regenerating" : ""}`}
-              disabled={isRegening}
-              title="基于当前图片重新生成 1 份新版本并追加到历史绘图（同步上下文至左侧对话框）"
+              disabled={isRegening || isPipelineRunning}
+              title={isPipelineRunning ? "主流程运行中暂不可重新生成配图，请等阶段结束后再试" : "基于当前图片重新生成 1 份新版本并追加到历史绘图（同步上下文至左侧对话框）"}
               onClick={() => {
                 void figStudio
                   .regenerateWorkFigure(vw.projectId!, vw.figId!, {
@@ -410,7 +420,13 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
       </div>
 
       <div className="fig-viewer-stage-wrap">
-        <div className="fig-stage fit-contain" ref={stageRef} onPointerDown={startStagePick}>
+        <div
+          className="fig-stage fit-contain"
+          ref={stageRef}
+          tabIndex={0}
+          aria-label="配图标注画布（点击打点，拖拽框选）"
+          onPointerDown={startStagePick}
+        >
           <DiagramSvg
             tplId={vw.tplId}
             paletteId={vw.palette || atlasPalette}
@@ -528,7 +544,27 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
                         key={d}
                         className="fig-pin-handle"
                         data-pin-handle={d}
+                        tabIndex={0}
+                        role="button"
+                        aria-label={`调整标注 ${idx + 1} 大小（方向键微调）`}
                         onPointerDown={(e) => startPinResize(e, p, d)}
+                        onKeyDown={(e) => {
+                          if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          const curBox: BoxBounds = p.mode === "box" && p.x1 !== undefined && p.y1 !== undefined && p.x2 !== undefined && p.y2 !== undefined
+                            ? { x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2 }
+                            : pointFrameBounds(p);
+                          const step = e.shiftKey ? 4 : 1;
+                          const next: Partial<FigurePin> = { ...curBox };
+                          if (d.includes("w")) next.x1 = Math.max(1, curBox.x1 + (e.key === "ArrowLeft" ? -step : step));
+                          if (d.includes("e")) next.x2 = Math.min(99, curBox.x2 + (e.key === "ArrowRight" ? step : -step));
+                          if (d.includes("n")) next.y1 = Math.max(1, curBox.y1 + (e.key === "ArrowUp" ? -step : step));
+                          if (d.includes("s")) next.y2 = Math.min(99, curBox.y2 + (e.key === "ArrowDown" ? step : -step));
+                          if ((next.x1 ?? 0) < (next.x2 ?? 99) - 3 && (next.y1 ?? 0) < (next.y2 ?? 99) - 3) {
+                            updateFigPinGeometry(vw.id, p.id, next);
+                          }
+                        }}
                       />
                     ))}
                   </>

@@ -42,7 +42,7 @@ export function ModelRouteSelect({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const matchedCard = selectedCardId ? cards.find((c) => c.id === selectedCardId) || null : null;
-  const isCustomActive = !isMixed && !matchedCard && (inlineEditing || (!allowInherit && Boolean(modelValue)) || Boolean(modelValue));
+  const isCustomActive = !isMixed && !matchedCard && (inlineEditing || Boolean(modelValue));
 
   useEffect(() => {
     if (matchedCard || isMixed) {

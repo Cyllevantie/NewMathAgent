@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   deleteReferencePoolImage,
+  exportWorkbenchHtmlPng,
   fetchActiveRegenerations,
   fetchFiguresCatalog,
   fetchReferencePool,
@@ -212,7 +213,9 @@ export interface FigureStudioContextValue {
   duplicateWorkbenchItem: (key: string) => void;
   removeWorkbenchDraft: (key: string) => void;
   pushWorkbenchUndo: () => void;
-  updateActiveWbItem: (updater: (prev: WorkbenchItemState) => WorkbenchItemState, recordUndo?: boolean) => void;
+  updateActiveWbItem: (updater: (prev: WorkbenchItemState) => WorkbenchItemState, recordUndo?: boolean, targetKey?: string) => void;
+  pushTargetUndo?: (targetKey: string) => void;
+  exportActiveWbPng?: (overrideHtml?: string | null) => Promise<void>;
   undoWorkbench: () => void;
   redoWorkbench: () => void;
   saveActiveWorkbenchToPaper: (rerunScript?: boolean, overrideHtml?: string | null, overrideSvg?: string | null) => Promise<void>;
@@ -966,66 +969,101 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
     }
   }, [studio.activeWork, effectiveWorkId, effectiveWorkFigures, activeWbKey, setActiveWbKey]);
 
-  const pushWorkbenchUndo = useCallback(() => {
-    if (!activeWbItem) return;
-    const k = activeWbItem.key;
+  // Key-scoped current item resolver so in-flight debounce/drag callbacks never mutate another draft.
+  const wbItemsRef = useRef<WorkbenchItemState[]>([]);
+  wbItemsRef.current = wbItems;
+  const findWbByKey = useCallback(
+    (k: string): WorkbenchItemState | null => wbItemsRef.current.find((it) => it.key === k) || null,
+    [],
+  );
+  const lastUndoCoalesceRef = useRef<{ key: string; ts: number; kind: string }>({ key: "", ts: 0, kind: "" });
+
+  const pushUndoSnapshot = useCallback((k: string, snap: WorkbenchItemState, forceSeparate = true) => {
+    const now = Date.now();
+    if (!forceSeparate && lastUndoCoalesceRef.current.key === k && now - lastUndoCoalesceRef.current.ts < 600) {
+      lastUndoCoalesceRef.current.ts = now;
+      return;
+    }
+    lastUndoCoalesceRef.current = { key: k, ts: now, kind: forceSeparate ? "explicit" : "coalesce" };
     const stack = undoMapRef.current[k] || [];
-    stack.push(cloneWorkbenchItem(activeWbItem));
-    if (stack.length > 40) stack.shift();
+    stack.push(cloneWorkbenchItem(snap));
+    if (stack.length > 50) stack.shift();
     undoMapRef.current[k] = stack;
     redoMapRef.current[k] = [];
     setHistTick((t) => t + 1);
-  }, [activeWbItem]);
+  }, []);
+
+  const pushWorkbenchUndo = useCallback(() => {
+    const k = activeWbKey || activeWbItem?.key;
+    if (!k) return;
+    const snap = findWbByKey(k);
+    if (snap) pushUndoSnapshot(k, snap, true);
+  }, [activeWbKey, activeWbItem, findWbByKey, pushUndoSnapshot]);
 
   const updateActiveWbItem = useCallback(
-    (updater: (prev: WorkbenchItemState) => WorkbenchItemState, recordUndo = false) => {
-      if (!activeWbItem) return;
+    (updater: (prev: WorkbenchItemState) => WorkbenchItemState, recordUndo = false, targetKey?: string) => {
+      const k = targetKey || activeWbItem?.key;
+      if (!k) return;
+      const current = findWbByKey(k);
+      if (!current) return;
       if (recordUndo) {
-        const k = activeWbItem.key;
-        const stack = undoMapRef.current[k] || [];
-        stack.push(cloneWorkbenchItem(activeWbItem));
-        if (stack.length > 40) stack.shift();
-        undoMapRef.current[k] = stack;
-        redoMapRef.current[k] = [];
-        setHistTick((t) => t + 1);
-      }
-      const nextItem = { ...updater(cloneWorkbenchItem(activeWbItem)), dirty: true };
-      if (nextItem.key.startsWith("work:")) {
-        setWbWorkCache((prev) => ({ ...prev, [nextItem.key]: nextItem }));
+        // Coalesce rapid successive edits to the same field (typing / color slider) into one undo step.
+        pushUndoSnapshot(k, current, false);
       } else {
-        setWbDrafts((prev) => prev.map((d) => (d.key === nextItem.key ? nextItem : d)));
+        // Mark that non-recorded edits happened, so a following recorded edit records from current baseline cleanly.
+        lastUndoCoalesceRef.current = { key: "", ts: 0, kind: "" };
+      }
+      const applyFn = (base: WorkbenchItemState): WorkbenchItemState => ({
+        ...updater(cloneWorkbenchItem(base)),
+        dirty: true,
+      });
+      if (k.startsWith("work:")) {
+        setWbWorkCache((prev) => {
+          const base = prev[k] || current;
+          return { ...prev, [k]: applyFn(base) };
+        });
+      } else {
+        setWbDrafts((prev) => prev.map((d) => (d.key === k ? applyFn(d) : d)));
       }
     },
-    [activeWbItem],
+    [activeWbItem, findWbByKey, pushUndoSnapshot],
   );
 
   const undoWorkbench = useCallback(() => {
-    if (!activeWbItem) return;
-    const k = activeWbItem.key;
+    const k = activeWbKey || activeWbItem?.key;
+    if (!k) return;
     const stack = undoMapRef.current[k] || [];
     if (!stack.length) return;
+    const cur = findWbByKey(k);
+    if (!cur) return;
+    lastUndoCoalesceRef.current = { key: "", ts: 0, kind: "" };
     const prevSnap = stack.pop()!;
     const rStack = redoMapRef.current[k] || [];
-    rStack.push(cloneWorkbenchItem(activeWbItem));
+    rStack.push(cloneWorkbenchItem(cur));
     redoMapRef.current[k] = rStack;
-    if (k.startsWith("work:")) setWbWorkCache((p) => ({ ...p, [k]: prevSnap }));
-    else setWbDrafts((p) => p.map((d) => (d.key === k ? prevSnap : d)));
+    const restored = { ...prevSnap, dirty: true };
+    if (k.startsWith("work:")) setWbWorkCache((p) => ({ ...p, [k]: restored }));
+    else setWbDrafts((p) => p.map((d) => (d.key === k ? restored : d)));
     setHistTick((t) => t + 1);
-  }, [activeWbItem]);
+  }, [activeWbKey, activeWbItem, findWbByKey]);
 
   const redoWorkbench = useCallback(() => {
-    if (!activeWbItem) return;
-    const k = activeWbItem.key;
+    const k = activeWbKey || activeWbItem?.key;
+    if (!k) return;
     const rStack = redoMapRef.current[k] || [];
     if (!rStack.length) return;
+    const cur = findWbByKey(k);
+    if (!cur) return;
+    lastUndoCoalesceRef.current = { key: "", ts: 0, kind: "" };
     const nextSnap = rStack.pop()!;
     const stack = undoMapRef.current[k] || [];
-    stack.push(cloneWorkbenchItem(activeWbItem));
+    stack.push(cloneWorkbenchItem(cur));
     undoMapRef.current[k] = stack;
-    if (k.startsWith("work:")) setWbWorkCache((p) => ({ ...p, [k]: nextSnap }));
-    else setWbDrafts((p) => p.map((d) => (d.key === k ? nextSnap : d)));
+    const restored = { ...nextSnap, dirty: true };
+    if (k.startsWith("work:")) setWbWorkCache((p) => ({ ...p, [k]: restored }));
+    else setWbDrafts((p) => p.map((d) => (d.key === k ? restored : d)));
     setHistTick((t) => t + 1);
-  }, [activeWbItem]);
+  }, [activeWbKey, activeWbItem, findWbByKey]);
 
   const openWorkFigureInWorkbench = useCallback(
     async (workId: string, fig: FigureItem, forceReload = false, artistId?: string) => {
@@ -1097,7 +1135,7 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
     (workId: string, figId: string) => {
       const key = `work:${workId}:${figId}`;
       setWbWorkCache((prev) => {
-        if (!(key in prev)) return prev;
+        if (!(key in prev) || prev[key]?.dirty) return prev;
         const next = { ...prev };
         delete next[key];
         return next;
@@ -1139,7 +1177,16 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
       label: string,
       res: FigureCandidatesResponse & { ok: boolean },
     ) => {
-      invalidateWorkbenchFigure(workId, figId);
+      // Preserve unsaved local workbench edits (dirty) when refreshing metadata after regen.
+      setWbWorkCache((prev) => {
+        const k = `work:${workId}:${figId}`;
+        const cur = prev[k];
+        if (cur?.dirty) return prev;
+        if (!(k in prev)) return prev;
+        const next = { ...prev };
+        delete next[k];
+        return next;
+      });
       await studio.refreshBackendWorkspace(workId);
       const sel = (res.candidates || []).find((c) => c.artist_id === res.selected_candidate);
       if (sel?.preview_url) {
@@ -1147,7 +1194,8 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
       }
       bumpFigureHistory(workId, figId);
       const total = (res.candidates || []).length;
-      studio.showToast(`已生成「${label}」新版本（共 ${total} 个历史版本，已自动切换并保留先前版本）`);
+      const syncNote = (res as unknown as { paper_sync_note?: string; paper_synced?: boolean }).paper_sync_note || "";
+      studio.showToast(`已生成「${label}」新版本（共 ${total} 个历史版本，已自动切换并保留先前版本）${syncNote ? "；" + syncNote : ""}`);
     },
     [invalidateWorkbenchFigure, studio, bumpFigureHistory],
   );
@@ -1307,11 +1355,11 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
             record_user_chat: recordUser,
             record_assistant_chat: true,
             chat_stacks: opts?.chatStacks,
-            palette_id: activePaletteId || opts?.paletteId || figObj?.palette || studio.atlasPalette,
-            custom_colors: customColors,
-            alpha_pct: customAlpha,
-            cmap_id: activeCmapId,
-            custom_cmap_stops: customCmapStops,
+            palette_id: opts?.paletteId || figObj?.palette || studio.atlasPalette || activePaletteId,
+            custom_colors: undefined,
+            alpha_pct: undefined,
+            cmap_id: undefined,
+            custom_cmap_stops: undefined,
             reference_template_id: opts?.tplId ?? figObj?.tplId ?? "",
           },
           (elapsedSec) => {
@@ -1695,10 +1743,12 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
           title: activeWbItem.title,
           caption: activeWbItem.caption || activeWbItem.title,
           palette_id: activeWbItem.paletteId || activePaletteId,
-          custom_colors: activeWbItem.customColors || customColors,
-          alpha_pct: activeWbItem.alphaPct || customAlpha,
+          custom_colors: activeWbItem.customColors && activeWbItem.customColors.length ? activeWbItem.customColors : null,
+          alpha_pct: activeWbItem.alphaPct ?? 0,
           cmap_id: activeWbItem.cmapId || activeCmapId,
-          custom_cmap_stops: customCmapStops,
+          custom_cmap_stops: activeWbItem.customCmapStops && activeWbItem.customCmapStops.length >= 2
+            ? activeWbItem.customCmapStops
+            : null,
           scene: activeWbItem.mode === "scene" ? activeWbItem.scene || null : null,
           html_content: activeWbItem.mode === "html_live" ? htmlToSave : null,
           svg_content: activeWbItem.mode === "data" ? svgToSave : null,
@@ -1708,16 +1758,22 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
           summary: `图工作台回写「${activeWbItem.title}」`,
         });
         if (activeWbItem.key.startsWith("work:")) {
-          setWbWorkCache((prev) => ({
-            ...prev,
-            [activeWbItem.key]: {
-              ...activeWbItem,
-              htmlContent: activeWbItem.mode === "html_live" && htmlToSave ? htmlToSave : activeWbItem.htmlContent,
-              svgContent: activeWbItem.mode === "data" && (res.svg_content || svgToSave) ? (res.svg_content || svgToSave || undefined) : activeWbItem.svgContent,
-              previewUrl: res.preview_url || activeWbItem.previewUrl,
-              dirty: false,
-            },
-          }));
+          setWbWorkCache((prev) => {
+            const cur = prev[activeWbItem.key];
+            if (!cur) return prev;
+            const stillSame =
+              cur.htmlContent === activeWbItem.htmlContent && cur.svgContent === activeWbItem.svgContent && cur.scene === activeWbItem.scene;
+            return {
+              ...prev,
+              [activeWbItem.key]: {
+                ...cur,
+                htmlContent: activeWbItem.mode === "html_live" && htmlToSave ? htmlToSave : cur.htmlContent,
+                svgContent: activeWbItem.mode === "data" && (res.svg_content || svgToSave) ? (res.svg_content || svgToSave || undefined) : cur.svgContent,
+                previewUrl: res.preview_url || cur.previewUrl,
+                dirty: stillSame ? false : cur.dirty,
+              },
+            };
+          });
         }
         if (res.preview_url) {
           studio.applyViewerPatches([{ figId, previewUrl: res.preview_url }]);
@@ -1755,8 +1811,50 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
 
   const closeCandidatesModal = useCallback(() => setCandidatesModal(null), []);
 
+  const exportActiveWbPng = useCallback(
+    async (overrideHtml?: string | null) => {
+      if (!activeWbItem) return;
+      const workId = activeWbItem.sourceWorkId || (!studio.activeWork.isDemo ? studio.activeWork.id : "");
+      if (!workId) {
+        studio.showToast("请先打开一个真实工作区的图件后再导出 HTML 高清 PNG");
+        return;
+      }
+      const htmlToRender = overrideHtml ?? activeWbItem.htmlContent ?? "";
+      if (!htmlToRender.trim()) {
+        studio.showToast("画布内容尚未载入完成，请稍后再试");
+        return;
+      }
+      studio.showToast("正在将当前画布实时渲染为高清 PNG…");
+      try {
+        const blob = await exportWorkbenchHtmlPng(workId, {
+          html_content: htmlToRender,
+          width_px: activeWbItem.htmlWidthPx || 720,
+          height_px: activeWbItem.htmlHeightPx || 480,
+          palette_id: activeWbItem.paletteId || activePaletteId,
+          custom_colors: activeWbItem.customColors && activeWbItem.customColors.length ? activeWbItem.customColors : null,
+          alpha_pct: activeWbItem.alphaPct ?? 0,
+          cmap_id: activeWbItem.cmapId || activeCmapId,
+          custom_cmap_stops: activeWbItem.customCmapStops && activeWbItem.customCmapStops.length >= 2 ? activeWbItem.customCmapStops : null,
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${(activeWbItem.title || "figure").replace(/[^\w\u4e00-\u9fff-]+/g, "_")}_高清.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+        studio.showToast("已导出包含当前最新修改的高清 PNG");
+      } catch (err) {
+        studio.showToast(`导出 PNG 失败：${err instanceof Error ? err.message : String(err)}`);
+      }
+    },
+    [activeWbItem, studio, activePaletteId, activeCmapId],
+  );
+
   const value = useMemo<FigureStudioContextValue>(
     () => ({
+      exportActiveWbPng,
       loaded,
       palettes,
       colormaps,
@@ -1953,6 +2051,7 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
       undoWorkbench,
       redoWorkbench,
       saveActiveWorkbenchToPaper,
+      exportActiveWbPng,
       candidatesModal,
       closeCandidatesModal,
     ],

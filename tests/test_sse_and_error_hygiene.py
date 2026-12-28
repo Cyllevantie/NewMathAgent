@@ -150,7 +150,8 @@ def test_api_errors_do_not_leak_internal_exception_class_names(tmp_path: Path, m
     monkeypatch.setattr(wh, "OrchestratorEngine", _ExplodingEngine)
 
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "Error Hygiene", "contest": "mcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "Error Hygiene", "contest": "mcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         assert client.post(f"/api/workspaces/{pid}/run", json={"start_unit": "U1"}).status_code == 200
         assert done.wait(timeout=5.0)
         failed_events = [d for ev, d in published if ev == "unit_status" and d.get("status") == "failed"]

@@ -130,7 +130,8 @@ def test_real_uvicorn_http_run_cancel_and_sse_workflow_done(tmp_path: Path) -> N
                 r_prof = client.post("/api/model_profile", json=profile_payload)
                 assert r_prof.status_code == 200, r_prof.text
 
-                r_ws = client.post("/api/workspaces", json={"name": "HTTP E2E", "contest": "mcm"})
+                r_ws = client.post("/api/workspaces", data={"name": "HTTP E2E", "contest": "mcm"},
+                files=[("files", ("problem.txt", b"Problem statement", "text/plain"))])
                 assert r_ws.status_code == 200, r_ws.text
                 pid = r_ws.json()["workspace"]["project_id"]
 

@@ -111,7 +111,8 @@ def test_env_secret_permissions_are_restricted_and_not_downloadable(tmp_path: Pa
         assert stat.S_IMODE(env_path.stat().st_mode) == 0o600
 
     with TestClient(create_app(paths)) as client:
-        pid = client.post("/api/workspaces", json={"name": "Env Guard", "contest": "mcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "Env Guard", "contest": "mcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         r_spa = client.get("/.env")
         assert "sk-secret-acl-check" not in r_spa.text
         r_dl = client.get(f"/api/workspaces/{pid}/artifacts/download", params={"path": "../../../.env"})

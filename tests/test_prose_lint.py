@@ -64,21 +64,21 @@ $d$ & 需求量 & 件 \\
 \bottomrule
 \end{longtable}
 """)
-    _write(root, "paper/sections/5_problem1.tex", r"""\subsection{问题一的模型的建立和求解}
-\subsubsection{模型建立}
+    _write(root, "paper/sections/5_problem1.tex", r"""\subsection{问题一：基于线性规划的单资源调度模型}
+\subsubsection{目标函数与决策变量约束}
 将单位费用与目标函数定义为：
 \begin{equation}
 \min f = c x
 \label{eq:q1:objective}
 \end{equation}
 其中，$c$ 为单位调度费用（元），$x$ 为调度量（件）。
-\subsubsection{模型求解}
+\subsubsection{最优解复算与答案}
 由假设一与假设二，最优调度量等于需求量，基准费用为 \textbf{120 元}。
 """)
-    _write(root, "paper/sections/5_problem2.tex", r"""\subsection{问题二的模型的建立和求解}
-\subsubsection{模型建立}
+    _write(root, "paper/sections/5_problem2.tex", r"""\subsection{问题二：需求边界扰动的边际成本模型}
+\subsubsection{目标函数与决策变量约束}
 需求约束改为 $x \ge d+1$，目标函数与式\eqref{eq:q1:objective}相同，费用增量为 \textbf{10 元}。
-\subsubsection{模型求解}
+\subsubsection{最优解复算与答案}
 由式\eqref{eq:q1:objective}与约束，新需求下的最优费用为 130 元，较基准增加 10 元。
 """)
     _write(root, "paper/sections/6_check.tex", r"""\section{模型检验与分析}
@@ -115,7 +115,7 @@ def test_clean_paper_passes_all_hard_rules(tmp_path: Path) -> None:
 
 def test_formula_trailing_punctuation_without_explanation_fails(tmp_path: Path) -> None:
     root = _clean_workspace(tmp_path)
-    _write(root, "paper/sections/5_problem1.tex", r"""\subsection{问题一的模型的建立和求解}
+    _write(root, "paper/sections/5_problem1.tex", r"""\subsection{问题一：基于线性规划的单资源调度模型}
 \begin{equation}
 \min f = c x.
 \label{eq:q1:objective}
@@ -141,10 +141,12 @@ def test_abstract_structure_formula_and_bold_rules(tmp_path: Path) -> None:
 """)
     report = prose_lint.lint(root)
     codes = [item.split("]")[0][1:] for item in report["issues"]]
-    assert "WRITE-04" in codes
     assert "WRITE-05" in codes
     assert "WRITE-06" in codes
-    assert "WRITE-07" in codes
+    # 4 paragraphs for n=2 is still within recommended n+2.. relaxed set (n+1..n+2? 4 for n=2 is outside -> advisory)
+    # And non-label bold 4 > 3 is advisory now, not FAIL
+    adv_codes = [item.split("]")[0][1:] for item in report["advisories"]]
+    assert "WRITE-07" in adv_codes
 
 
 def test_language_and_internal_terms_are_rejected(tmp_path: Path) -> None:
@@ -225,7 +227,7 @@ def test_bare_pointer_sentence_fails(tmp_path: Path) -> None:
 def test_formula_explanation_and_lead_in_advisories(tmp_path: Path) -> None:
     root = _clean_workspace(tmp_path)
     lines = [
-        r"\subsection{问题一的模型的建立和求解}",
+        r"\subsection{问题一：基于线性规划的单资源调度模型}",
         "根据上面的讨论得到",
         r"\begin{equation}",
         r"f = c x",
@@ -237,3 +239,126 @@ def test_formula_explanation_and_lead_in_advisories(tmp_path: Path) -> None:
     report = prose_lint.lint(root)
     codes = {item.split("]")[0][1:] for item in report["advisories"]}
     assert {"WRITE-02", "WRITE-03"} <= codes
+
+
+def _clean_english_workspace(tmp_path: Path) -> Path:
+    root = tmp_path / "work_en"
+    _write(root, "paper/structure.json", json.dumps({
+        "template": "mcm", "language": "en", "problem_count": 2,
+    }))
+    _write(root, "paper/blocks/summary.tex", r"""\noindent\textbf{Keywords:} scheduling; linear programming; sensitivity
+
+We formulate a two-stage dispatch problem as a linear program that minimizes total cost under demand and capacity constraints. For Task 1, the baseline model achieves a cost of \ResultValue{q1_cost} with zero residual and satisfies every capacity bound. For Task 2, increasing demand by 10\% raises cost by \ResultValue{q2_delta}, and the same baseline remains feasible. Under a cost perturbation of 5\%, the optimal schedule changes cost by at most 4.2\%, which supports the validity of the recommended plan within the tested range. The model is limited to deterministic demand; the boundary and extension are stated in the evaluation section.
+""")
+    _write(root, "paper/sections/1_introduction.tex", r"""\BodyStart
+\section{Introduction}
+\subsection{Problem Background}
+Dispatch planners face a concrete tension between demand coverage and limited capacity.
+\subsection{Restatement of the Problem}
+For Task 1, we determine the minimum-cost schedule under demand constraints.
+\subsection{Our Work}
+We formulate a linear program and compare it with a baseline on identical constraints.
+""")
+    _write(root, "paper/sections/2_assumptions.tex", r"""\section{Assumptions and Justifications}
+\begin{enumerate}
+  \item Demand is constant within each day because the records are hourly aggregates, so daily totals remain consistent with the data.
+  \item Unit cost is linear over the tested range because the observed cost data show no breakpoint below the capacity limit.
+  \item Capacity is fixed during the horizon because no maintenance record reports a capacity change in the sample.
+\end{enumerate}
+""")
+    _write(root, "paper/sections/4_model.tex", r"""\section{Model Development}
+We define the objective as:
+\begin{equation}
+\min f = c x
+\label{eq:q1:objective}
+\end{equation}
+where $c$ is unit cost in currency units and $x$ is the scheduled quantity.
+For Task 1, the solver reaches zero residual and the cost is \ResultValue{q1_cost}.
+""")
+    _write(root, "paper/sections/5_evaluation.tex", r"""\section{Model Evaluation and Further Discussion}
+\subsection{Strengths}
+The linear program achieves zero residual and a 12\% cost reduction against the baseline.
+\subsection{Limitations}
+The model neglects demand variability, which may underestimate cost by 5\% during peak weeks.
+\subsection{Further Discussion}
+A stochastic extension could add scenario constraints using the observed weekly dispersion.
+""")
+    return root
+
+
+def test_english_clean_paper_passes_hard_rules(tmp_path: Path) -> None:
+    root = _clean_english_workspace(tmp_path)
+    report = prose_lint.lint(root)
+    assert report["lang"] == "en"
+    assert report["issues"] == []
+
+
+def test_english_rules_catch_summary_chinglish_and_assumption_gaps(tmp_path: Path) -> None:
+    root = _clean_english_workspace(tmp_path)
+    _write(root, "paper/blocks/summary.tex", r"""\noindent\textbf{Keywords:} model; method; result
+
+We did sensitivity analysis and the model is very robust. Our formula is $\alpha$. The workbook lists all values. Unfortunately, due to time constraints, we omit details.
+""")
+    _write(root, "paper/sections/2_assumptions.tex", r"""\section{Assumptions and Justifications}
+\begin{enumerate}
+  \item Demand is constant.
+  \item Cost is linear.
+  \item Capacity is fixed.
+\end{enumerate}
+""")
+    _write(root, "paper/sections/4_model.tex", r"""\section{Model Development}
+<TODO: write this section>
+""")
+    report = prose_lint.lint(root)
+    issue_codes = {item.split("]")[0][1:] for item in report["issues"]}
+    advisory_codes = {item.split("]")[0][1:] for item in report["advisories"]}
+    assert {"WRITE-E02", "WRITE-E04", "WRITE-E05", "WRITE-E07"} <= issue_codes
+    assert {"WRITE-E01", "WRITE-E06", "WRITE-E08", "WRITE-E10"} <= advisory_codes
+
+
+def test_abstract_problem_paragraph_requires_number_bold_and_keywords(tmp_path: Path) -> None:
+    root = _clean_workspace(tmp_path)
+    _write(root, "paper/blocks/abstract.tex", r"""\abstractcn{%
+本文研究两阶段调度问题，在需求与供给约束下建立线性规划模型，依次求解基准调度与需求扰动两个递进问题。
+
+\textbf{针对问题一，}以调度量为决策变量建立线性规划，求得最优费用。该方案满足需求约束。
+
+\textbf{针对问题二，}在需求增加 1 件的条件下重算最优费用，结果较基准增加 10 元。该关系只在供应上限内成立。
+
+在 ±20\% 扰动下结论方向一致，主要结论在供应上限以内成立；模型可用于同类单资源调度。
+}{调度；线性规划}
+""")
+    report = prose_lint.lint(root)
+    issue_codes = {item.split("]")[0][1:] for item in report["issues"]}
+    advisory_codes = {item.split("]")[0][1:] for item in report["advisories"]}
+    assert "WRITE-06" in issue_codes
+    assert "WRITE-07" not in issue_codes  # missing bold number is no longer a hard FAIL
+    assert "WRITE-18" in advisory_codes
+
+
+def test_assumption_count_and_reason_are_advisory(tmp_path: Path) -> None:
+    root = _clean_workspace(tmp_path)
+    # 3 assumptions is now within recommended 3-8 (no advisory for count)
+    report = prose_lint.lint(root)
+    codes = [item for item in report["advisories"] if "模型假设" in item]
+    assert codes == []
+    # Adding an assumption without reason triggers WRITE-15 advisory
+    ap = root / "paper" / "sections" / "3_assumptions.tex"
+    ap.write_text(ap.read_text(encoding="utf-8").replace(r"\end{enumerate}", r"\item 额外一条。 \end{enumerate}"), encoding="utf-8")
+    report2 = prose_lint.lint(root)
+    advisory_codes = {item.split("]")[0][1:] for item in report2["advisories"]}
+    assert "WRITE-15" in advisory_codes
+
+
+def test_validation_and_ai_phrase_thresholds_emit_advisories(tmp_path: Path) -> None:
+    root = _clean_workspace(tmp_path)
+    _write(root, "paper/sections/6_check.tex", r"""\section{模型检验与分析}
+\subsection{误差分析}
+由此可见结果稳定。由此可见模型有效。由此可见方案可行。
+\subsection{灵敏度分析}
+只做了 +1\% 的单向扰动，没有给出误差指标。
+""")
+    report = prose_lint.lint(root)
+    advisory_codes = {item.split("]")[0][1:] for item in report["advisories"]}
+    assert "WRITE-19" in advisory_codes
+    assert "WRITE-09" in advisory_codes

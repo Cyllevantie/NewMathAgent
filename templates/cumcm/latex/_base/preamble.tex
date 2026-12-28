@@ -10,6 +10,29 @@
 %  表内压行等），删掉会静默复现。format 阶段独占本文件的所有权，write 不碰。
 % =============================================================================
 
+% Optional packages selected in the new-session wizard (OFF by default).
+\newif\ifNMAmicrotype \NMAmicrotypefalse
+\newif\ifNMAsetspace \NMAsetspacefalse
+\newif\ifNMAmathtools \NMAmathtoolsfalse
+\newif\ifNMAunicodemath \NMAunicodemathfalse
+\newif\ifNMAbm \NMAbmfalse
+\newif\ifNMAsiunitx \NMAsiunitxfalse
+\newif\ifNMAempheq \NMAempheqfalse
+\newif\ifNMAmakecell \NMAmakecellfalse
+\newif\ifNMAthreeparttable \NMAthreeparttablefalse
+\newif\ifNMAmultirow \NMAmultirowfalse
+\newif\ifNMAcancel \NMAcancelfalse
+\newif\ifNMAdiagbox \NMAdiagboxfalse
+\newif\ifNMAtabularray \NMAtabularrayfalse
+\newif\ifNMArotating \NMArotatingfalse
+\newif\ifNMAgradbars \NMAgradbarsfalse
+\newif\ifNMAchem \NMAchemfalse
+\newif\ifNMAalgorithm \NMAalgorithmfalse
+\newif\ifNMAtcolorbox \NMAtcolorboxfalse
+\newif\ifNMAnatbib \NMAnatbibfalse
+\newif\ifNMAxurl \NMAxurlfalse
+\IfFileExists{_base/latex_packages.tex}{\input{_base/latex_packages.tex}}{}
+
 % ---------- 页面：A4，页边距按「框架模板.pdf」对齐 ----------
 % 量测值(33 页完全一致，是硬边界)：左 70.9pt=25.0mm、右 61.6~62.4pt=21.7~22.0mm、
 % 上 68.5pt=24.2mm、下 38.1pt=13.5mm ⇒ 内容宽 163.2mm、内容高 259.3mm。
@@ -18,7 +41,14 @@
 \setlength{\footskip}{23.5pt}
 
 % ---------- 数学 ----------
-\usepackage{amsmath}
+\newif\ifNMAneedmathtools \NMAneedmathtoolsfalse
+\ifNMAmathtools \NMAneedmathtoolstrue\fi
+\ifNMAempheq \NMAneedmathtoolstrue\fi
+\ifNMAneedmathtools
+  \usepackage{mathtools}
+\else
+  \usepackage{amsmath}
+\fi
 % 行间公式的上下文间距按正文紧凑化（不改字号、不改页边距，仅收紧公式前后的空白）
 %
 % 下面几条事实由受控探针（paper/_probe*.tex，用完即删）量出，改这里前先看：
@@ -73,6 +103,20 @@
   \AtBeginEnvironment{multline}{\lineskiplimit=0pt \lineskip=3pt}%
 }
 \input{_base/math-style.tex}
+\ifNMAempheq \usepackage{empheq} \fi
+\ifNMAbm
+  \ifNMAunicodemath
+    \providecommand{\bm}[1]{\symbf{#1}}
+  \else
+    \usepackage{bm}
+  \fi
+\fi
+\ifNMAsiunitx
+  \usepackage{siunitx}
+  \sisetup{per-mode=symbol,group-digits=integer,table-number-alignment=center}
+\fi
+\ifNMAcancel \usepackage{cancel} \fi
+\ifNMAchem \usepackage[version=4]{mhchem} \fi
 
 % ---------- 图表 ----------
 \usepackage{graphicx}
@@ -89,8 +133,6 @@
 % 符号说明表用 longtable 排版：该表高约 20cm，整表不可分割时会被整页推走，
 % 在本节标题后留下半页空白；longtable 允许表体断页并自动重复表头。
 \usepackage{longtable}
-% 数据表的「时间/h」表头跨两行表头竖直居中，使其中心落在 \cmidrule 上
-\usepackage{multirow}
 \usepackage{caption}
 % 图题规格与各表表题一致：同为 10.5pt、黑体加粗（图题默认是 10.95pt 宋体常规，
 % 与表题不统一）。改一处即可，全篇 31 张图统一生效。
@@ -100,6 +142,9 @@
 \DeclareCaptionLabelSeparator{cncolon}{：}
 % 多行图题各居中对齐：默认是两端对齐，短的第一行会贴在左边、看着不像在图正下方
 \captionsetup[figure]{labelsep=cncolon, justification=centering}
+\ifNMAmultirow \usepackage{multirow} \fi
+\ifNMAmakecell \usepackage{makecell} \fi
+\ifNMAthreeparttable \usepackage{threeparttable} \fi
 % 三线表的行距：正文行距为模板给定的 1.43，表格内沿用会明显偏松，故按 0.88 收紧
 \renewcommand{\arraystretch}{1.08}
 \setlength{\tabcolsep}{4pt}
@@ -159,6 +204,7 @@
 % 重印源码时由下方 literate=* 映射到数学字体，避免 PDF 出现空白/豆腐块。
 \IfFontExistsTF{MS Gothic}{\setmonofont{MS Gothic}}{%
   \IfFontExistsTF{Consolas}{\setmonofont{Consolas}}{\IfFontExistsTF{Menlo}{\setmonofont{Menlo}}{}}}
+\ifNMAmicrotype \usepackage{microtype} \fi
 
 % 下列字符不在等宽（MS Gothic）与正文（Times New Roman）的覆盖内，重印源码时会掉字成空白。
 % 用 newunicodechar 做全局字形映射：listings 的 literate 对"字母类"字符（Ṙ/Ṽ/⌊/⌋/𝒥）不生效，故不用它。
@@ -180,6 +226,10 @@
 % LaTeX 的 \linespread 以 1.2 倍字号为基数缩放，故取 1.65/1.2 = 1.375 才得到 19.9pt。
 % 全文统一此值，不再分正文/表格/摘要/附录各设一套。
 \linespread{1.375}
+\ifNMAsetspace
+  \usepackage{setspace}
+  \setstretch{1.375}
+\fi
 \setlength{\parindent}{2em}
 \setlength{\parskip}{0pt}
 % 关键：让每一行的基线距都严格等于 \baselineskip。
@@ -258,6 +308,24 @@
 \setlength{\emergencystretch}{1.5em}
 \tolerance=2500
 
+% Optional vector data plot / algorithm / callout packages.
+% Flowcharts/mechanism diagrams are produced by the project's U4 drawing pipeline.
+% Optional table/data/domain packages (use only when they genuinely add value).
+\ifNMAdiagbox \usepackage{diagbox} \fi
+\ifNMAtabularray \usepackage{tabularray} \UseTblrLibrary{booktabs} \ifNMAsiunitx \UseTblrLibrary{siunitx} \fi \fi
+\ifNMArotating \usepackage{rotating} \fi
+\ifNMAgradbars \usepackage{gradbars} \fi
+\ifNMAalgorithm \usepackage[ruled,vlined,linesnumbered]{algorithm2e} \fi
+\ifNMAtcolorbox
+  \definecolor{mcmblue}{RGB}{31,78,121}
+  \definecolor{mcmteal}{RGB}{0,112,116}
+  \definecolor{mcmamber}{RGB}{160,95,20}
+  \definecolor{mcmgray}{RGB}{90,98,106}
+  \usepackage{tcolorbox}
+  \tcbuselibrary{skins,breakable}
+\fi
+\ifNMAnatbib \usepackage[numbers,sort&compress]{natbib} \fi
+\ifNMAxurl \usepackage{xurl} \fi
 \usepackage[hidelinks,bookmarksnumbered]{hyperref}
 % 表格行距不单独收紧：全文统一使用正文行距
 % run-in 小标题：与其它标题一致用粗体(雅黑 Bold)。

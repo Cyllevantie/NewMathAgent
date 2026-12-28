@@ -36,7 +36,8 @@ def test_corrupt_decisions_fails_closed_with_backup_in_engine_and_api(tmp_path: 
     paths = _paths(tmp_path)
     app = create_app(paths)
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "Corrupt Decisions", "contest": "cumcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "Corrupt Decisions", "contest": "cumcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         ws = app.state.workspace_manager.workspace_paths(pid)
 
         # Write truncated JSON into decisions.json.
@@ -95,7 +96,8 @@ def test_corrupt_model_profile_fails_closed_instead_of_default_fallback(tmp_path
         assert r_profile.json()["detail"]["degraded"] is True
         assert r_profile.json()["detail"]["file"] == "model_profile.json"
 
-        pid = client.post("/api/workspaces", json={"name": "Corrupt Profile", "contest": "mcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "Corrupt Profile", "contest": "mcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         r_run = client.post(f"/api/workspaces/{pid}/run", json={"start_unit": "U1", "u1_confirm_mode": "auto"})
         assert r_run.status_code == 500
         assert r_run.json()["detail"]["file"] == "model_profile.json"
@@ -118,7 +120,8 @@ def test_cancel_recovers_stale_lock_and_confirm_returns_structured_error_on_corr
     paths = _paths(tmp_path)
     app = create_app(paths)
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "Corrupt Cancel", "contest": "mcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "Corrupt Cancel", "contest": "mcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         ws = app.state.workspace_manager.workspace_paths(pid)
         ws.run_lock_file.write_text("{corrupt_lock", encoding="utf-8")
         (ws.meta_dir / "unit_ledger.json").write_text("{broken_ledger", encoding="utf-8")

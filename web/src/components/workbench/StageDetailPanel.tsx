@@ -147,7 +147,7 @@ export function StageDetailPanel() {
           <div className="stage-cfg-cell">
             <div className="stage-cfg-k">上下文 / 协议</div>
             <div className="stage-cfg-v mono" style={{ fontSize: 12 }} title={stageRoute?.baseUrl || activeModelSettings.baseUrl}>
-              {activeModelSettings.contextWindow.toUpperCase()} · {effApiType}
+              {(activeModelSettings.contextWindow || "500k").toUpperCase()} · {effApiType}
               {hasCustomEndpoint && (
                 <span className="badge badge-brand" style={{ marginLeft: 6, fontSize: 10, padding: "1px 5px" }}>
                   独立接口

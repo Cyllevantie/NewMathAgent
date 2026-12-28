@@ -43,23 +43,67 @@ def _policy(profile: dict, structure: dict) -> dict:
     limit = profile.get("page_limit")
     if type(limit) is not int or limit < 1:
         raise ValueError("Contest profile requires a positive page_limit")
-    counted = set(KINDS)
-    if profile["ai_statement_mode"] == "in_paper":
-        counted.remove("ai_statement")
-    if profile["contest_id"] == "apmcm":
-        counted.remove("appendix")
-    return {
-        "schema_version": 1, "profile": profile["contest_id"],
-        "rule_basis": f"templates/{profile['contest_id']}/profile.json",
+    contest = profile["contest_id"]
+    if contest == "cumcm":
+        # 2026 CUMCM electronic paper: page 1 is the abstract page (≤1 page), no TOC;
+        # body (including references and the in-paper AI statement) is ≤30 pages;
+        # the appendix has no page limit.
+        counted = {"body", "references", "ai_statement"}
+    elif contest == "apmcm":
+        # APMCM: summary (page 1, ≤1 page) + contents (page 2) precede the main body;
+        # body (including references) is ≤25 pages; the appendix has no page limit.
+        counted = {"body", "references"}
+    else:
+        counted = set(KINDS)
+        if profile["ai_statement_mode"] == "in_paper":
+            counted.discard("ai_statement")
+    # max_kind_pages: official ceilings are abstract/summary <=1 and contents <=1 when project keeps TOC.
+    # References <=1 page is a PROJECT POLICY (configurable), applied to MCM by default and NOT forced onto APMCM.
+    max_kind_pages = {"abstract": 1, "summary": 1}
+    if contest == "mcm":
+        if profile.get("references_max_pages", 1) is not None:
+            max_kind_pages["references"] = int(profile.get("references_max_pages", 1))
+    elif contest == "apmcm":
+        max_kind_pages["contents"] = 1
+        if profile.get("references_max_pages") is not None:
+            max_kind_pages["references"] = int(profile["references_max_pages"])
+    policy = {
+        "schema_version": 1, "profile": contest,
+        "rule_basis": f"templates/{contest}/profile.json",
         "max_counted_pages": limit, "target_counted_pages": limit,
         "counted_kinds": sorted(counted), "paper_size_mm": [210, 297],
-        "max_kind_pages": {"abstract": 1, "summary": 1, "references": 1},
+        "max_kind_pages": max_kind_pages,
+        "references_policy_source": "project policy" if "references" in max_kind_pages else "contest profile",
         "kind_start_markers": structure.get("page_markers", {}), "header_band_pt": 55,
     }
+    # Page count is an official ceiling (<=30 for CUMCM), never a minimum KPI:
+    # no min_counted_pages floor (removes the 28-page fill requirement).
+    return policy
 
 
 def _normalize(text: str) -> str:
     return " ".join(text.split()).casefold()
+
+
+def _block_heading(block: tuple) -> str:
+    text = str(block[4]).strip()
+    return _normalize(text.splitlines()[0]) if text else ""
+
+
+def _heading_matches(heading: str, titles: list[str]) -> bool:
+    if any(heading == t or (t.endswith("、") and heading.startswith(t)) for t in titles):
+        return True
+    # Flexible English heading prefix match (e.g. 'Introduction' also matches 'Introduction: Background and Motivation')
+    for t in titles:
+        tn = str(t or '').strip()
+        if not tn:
+            continue
+        if heading.startswith(tn + ':') or heading.startswith(tn + ' —') or heading.startswith(tn + ' –'):
+            return True
+        # '1 Introduction' matches when outline or markers list Introduction
+        if tn.lower() in ('introduction', 'references', 'appendix', 'contents') and re.match(r'^\d+\s+' + re.escape(tn) + r'(\s|:|$)', heading, re.I):
+            return True
+    return False
 
 
 def _spans(document, structure: dict, policy: dict) -> list[dict]:
@@ -75,13 +119,28 @@ def _spans(document, structure: dict, policy: dict) -> list[dict]:
     for number, page in enumerate(document, 1):
         blocks = sorted((b for b in page.get_text("blocks") if b[6] == 0 and str(b[4]).strip()
                          and b[1] >= policy.get("header_band_pt", 0)), key=lambda b: (b[1], b[0]))
-        heading = _normalize(blocks[0][4].strip().splitlines()[0]) if blocks else ""
+        heading = _block_heading(blocks[0]) if blocks else ""
         if number > 1:
             for candidate in order[order.index(kind) + 1:]:
                 titles = [_normalize(t) for t in markers.get(candidate, []) if t.strip()]
-                if any(heading == t or (t.endswith("、") and heading.startswith(t)) for t in titles):
+                if _heading_matches(heading, titles):
                     kind = candidate
                     break
+            # An uncounted role marker (e.g. CUMCM/APMCM appendix) appearing below another
+            # role's content on the same page means its pages were silently counted as body;
+            # counted sections such as the in-paper AI statement may legitimately flow mid-page.
+            counted = set(policy.get("counted_kinds", []))
+            page_headings = {_block_heading(b) for b in blocks}
+            for candidate in order[order.index(kind) + 1:]:
+                if candidate in counted:
+                    continue
+                titles = [_normalize(t) for t in markers.get(candidate, []) if t.strip()]
+                if any(_heading_matches(h, titles) for h in page_headings):
+                    raise ValueError(
+                        f"第 {number} 页在页中出现了 {candidate} 起始标题；"
+                        "请让附录等不计页数的部分从新页开始（在块前加 \\clearpage），"
+                        "或提供经审核的 paper/page-spec.json。"
+                    )
         if spans and spans[-1]["kind"] == kind:
             spans[-1]["last"] = number
         else:

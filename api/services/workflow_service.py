@@ -757,6 +757,16 @@ class WorkflowService:
         if result["accepted"]:
             event = "figure_adopted" if payload.get("adopt") else "figure_sandbox_created"
             self.sse_hub.publish(project_id, event, {"fig_id": payload.get("fig_id"), "mode": result.get("mode")})
+            if payload.get("adopt") and payload.get("fig_id"):
+                try:
+                    from api.services.figure_paper_sync import sync_figure_to_paper
+
+                    sync = sync_figure_to_paper(ws, str(payload["fig_id"]))
+                    result["paper_synced"] = bool(sync.get("paper_synced"))
+                    result["paper_sync_note"] = str(sync.get("note") or "")
+                except Exception as exc:  # noqa: BLE001
+                    result["paper_synced"] = False
+                    result["paper_sync_note"] = f"论文源图同步失败：{exc}"
         return {**result, "op_id": op.op_id}
 
     def figure_redo(self, project_id: str, payload: dict[str, Any]) -> dict[str, Any]:

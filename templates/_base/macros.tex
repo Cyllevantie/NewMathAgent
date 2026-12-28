@@ -207,3 +207,27 @@
 }{%
   \end{minipage}%
 }
+
+% Optional callout boxes (only when tcolorbox is selected in the new-session wizard).
+\ifNMAtcolorbox
+\tcbset{
+  mcmbox/.style={
+    enhanced, breakable, boxrule=0.6pt, arc=1.5pt,
+    left=6pt, right=6pt, top=4pt, bottom=4pt,
+    fonttitle=\bfseries\small, toptitle=2pt, bottomtitle=2pt,
+    colback=white, colframe=mcmblue!55,
+    colbacktitle=mcmblue!8, coltitle=mcmblue!80!black,
+  },
+  mcmriskbox/.style={
+    mcmbox, colframe=mcmamber!65,
+    colbacktitle=mcmamber!8, coltitle=mcmamber!80!black,
+  },
+  mcmreprobox/.style={
+    mcmbox, colframe=mcmteal!60,
+    colbacktitle=mcmteal!8, coltitle=mcmteal!80!black,
+  },
+}
+\newtcolorbox{keyfinding}[1][Key finding]{mcmbox, title={#1}}
+\newtcolorbox{limitation}[1][Model limitation]{mcmriskbox, title={#1}}
+\newtcolorbox{reproducibility}[1][Reproducibility]{mcmreprobox, title={#1}}
+\fi

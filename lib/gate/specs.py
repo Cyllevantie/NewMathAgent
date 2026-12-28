@@ -248,6 +248,9 @@ CHECKER_SPECS: tuple[Spec, ...] = (
         status_meaning=_JSON_STATUS,
     ),
     _v2_check("en_coverage_ai_report", "U5", "lib.gate.checks.u5_checks", "en_coverage_ai_report", phase="write"),
+    _v2_check("outline_check", "U5", "lib.gate.checks.u5_checks", "outline_check", phase="write"),
+    _v2_check("summary_contract_check", "U5", "lib.gate.checks.u5_checks", "summary_contract_check", phase="write"),
+    _v2_check("deliverable_document_check", "U5", "lib.gate.checks.u5_checks", "deliverable_document_check", phase="write"),
     _s(
         "result_contract_rendered",
         "U5",
@@ -311,6 +314,7 @@ CHECKER_SPECS: tuple[Spec, ...] = (
 
     # ---- U5 phase=verify: Tail typesetting verification and delivery packaging ----
     _v2_check("latex_references", "U5", "lib.gate.checks.u5_checks", "latex_references", phase="verify"),
+    _v2_check("mcm_pdf_preflight", "U5", "lib.gate.checks.u5_checks", "mcm_pdf_preflight", phase="verify"),
     _s(
         "cjk_quotes",
         "U5",

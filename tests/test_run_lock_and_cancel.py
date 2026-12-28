@@ -145,7 +145,8 @@ def test_cancel_terminates_live_subprocess_marks_ledger_and_is_idempotent(tmp_pa
     monkeypatch.setattr(wh, "OrchestratorEngine", _BlockingEngine)
 
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "Cancel Demo", "contest": "mcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "Cancel Demo", "contest": "mcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         ws = app.state.workspace_manager.workspace_paths(pid)
 
         r_run = client.post(f"/api/workspaces/{pid}/run", json={"start_unit": "U1", "u1_confirm_mode": "auto"})
@@ -211,7 +212,8 @@ def test_cancel_blocks_restart_until_cleanup_finishes(tmp_path: Path, monkeypatc
 
     monkeypatch.setattr(coordinator, "terminate_active_run", terminate_then_wait)
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "race", "contest": "mcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "race", "contest": "mcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         url = f"/api/workspaces/{pid}"
         assert client.post(url + "/run", json={"start_unit": "U1"}).status_code == 200
         assert started.wait(5)
@@ -234,7 +236,8 @@ def test_crashed_server_restart_blocks_run_with_409_until_cancelled(tmp_path: Pa
     paths = _app_paths(tmp_path)
     app1 = create_app(paths)
     with TestClient(app1) as client1:
-        pid = client1.post("/api/workspaces", json={"name": "Crash Recovery", "contest": "cumcm"}).json()["workspace"]["project_id"]
+        pid = client1.post("/api/workspaces", data={"name": "Crash Recovery", "contest": "cumcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         ws = app1.state.workspace_manager.workspace_paths(pid)
 
     # Simulate an exited server process leaving .run.lock + surviving orphan child + running ledger.
@@ -310,7 +313,8 @@ def test_lifespan_shutdown_terminates_active_child_processes(tmp_path: Path, mon
 
     ws_ref: dict[str, WorkspacePaths] = {}
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "Lifespan Demo", "contest": "mcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "Lifespan Demo", "contest": "mcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         ws_ref["ws"] = app.state.workspace_manager.workspace_paths(pid)
         r = client.post(f"/api/workspaces/{pid}/run", json={"start_unit": "U1", "u1_confirm_mode": "auto"})
         assert r.status_code == 200
@@ -432,7 +436,8 @@ def test_cancel_does_not_unlink_live_lock_during_exclusive_edit(tmp_path: Path, 
     monkeypatch.setattr(wh, "FocusPatchEngine", _BlockingFocusPatch)
 
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "Edit Guard", "contest": "mcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "Edit Guard", "contest": "mcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         ws = app.state.workspace_manager.workspace_paths(pid)
         t = threading.Thread(
             target=lambda: client.post(

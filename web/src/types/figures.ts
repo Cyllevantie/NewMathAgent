@@ -328,6 +328,8 @@ export interface WorkbenchItemState {
   customColors?: string[] | null;
   alphaPct?: number;
   cmapId: string;
+  customCmapStops?: string[] | null;
+  customCmapKind?: "sequential" | "diverging";
   scene?: DiagramScene;
   htmlContent?: string;
   htmlWidthPx?: number;

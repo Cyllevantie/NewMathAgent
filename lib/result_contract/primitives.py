@@ -12,7 +12,7 @@ from pathlib import Path
 from lib.visualization.evidence import path_in, sha, write_json
 from .validators import linear
 
-ID = re.compile(r"[a-z][a-z0-9_.-]*\Z")
+ID = re.compile(r"[A-Za-z][A-Za-z0-9_.-]*\Z")
 
 
 def read(root, path):

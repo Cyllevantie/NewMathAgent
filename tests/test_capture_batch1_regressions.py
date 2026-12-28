@@ -104,7 +104,8 @@ def test_hidden2_figure_preview_falls_back_to_valid_png_when_sibling_pdf_corrupt
     app = create_app(paths)
     png_bytes = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "prev", "contest": "mcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "prev", "contest": "mcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         ws = app.state.workspace_manager.workspace_paths(pid)
         png = ws.figures_dir / "fig_demo.png"
         pdf = ws.figures_dir / "fig_demo.pdf"

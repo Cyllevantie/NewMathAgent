@@ -1,9 +1,19 @@
+% Organize the body by the top-level tasks. Each task section is a closed chain:
+% problem decomposition -> data/parameter provenance -> model selection reason ->
+% equations + intuition (lead-in sentence ending in a colon, no trailing punctuation,
+% immediate "where ..." paragraph defining every symbol) -> solution and verification
+% -> results (value + unit + baseline) -> task takeaway. Duplicate the Task subsection
+% for each task; cite equations by number; never hand-type a second precision.
 \section{Model Development}
-\subsection{Model Formulation}
-<Define the model, equations, constraints, and solution procedure.>
+\subsection{Task 1: <Model or Task Name>}
+\subsubsection{Problem Decomposition and Data Provenance}
+<Inputs, assumptions used, data source/window/sample size/preprocessing, and parameters.>
 
-\subsection{Solution and Results}
-<Report the numerical results and interpret them.>
+\subsubsection{Model Selection and Formulation}
+<Why this model fits; equations and physical/economic intuition.>
+
+\subsubsection{Solution, Verification, and Results}
+<Solver, scale, convergence/optimality gap, residual/feasibility checks, and quantified results.>
 
 \subsection{Sensitivity and Robustness}
-<Report sensitivity, convergence, or robustness checks.>
+<Perturbation range with reason -> quantified output change -> mechanism/threshold -> decision boundary.>

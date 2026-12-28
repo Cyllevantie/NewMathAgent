@@ -52,7 +52,7 @@ def test_create_workspace_locks_raw_data_and_respects_ai_statement_mode(tmp_path
     assert check_bad.tampered == ["problem.md"]
 
     # MCM workspace must NOT create standalone AI使用说明/ directory.
-    mcm_meta = mgr.create_workspace(name="MCM Case", contest="mcm")
+    mcm_meta = mgr.create_workspace(name="MCM Case", contest="mcm", uploaded_files=[UploadedFile(relative_path="problem.txt", content=b"Problem statement")])
     mcm_ws = mgr.workspace_paths(mcm_meta.project_id)
     assert not mcm_ws.deliverable_ai_statement_dir.exists()
 
@@ -84,8 +84,8 @@ def test_upload_guard_blocks_traversal_and_unc_paths(tmp_path: Path) -> None:
 
 def test_list_search_delete_and_zip_import(tmp_path: Path) -> None:
     mgr = _manager(tmp_path)
-    m1 = mgr.create_workspace(name="Thermal Optimization", contest="cumcm", category="competition")
-    m2 = mgr.create_workspace(name="Paper Draft", contest="mcm", category="academic")
+    m1 = mgr.create_workspace(name="Thermal Optimization", contest="cumcm", category="competition", uploaded_files=[UploadedFile(relative_path="problem.txt", content=b"Problem statement")])
+    m2 = mgr.create_workspace(name="Paper Draft", contest="mcm", category="academic", uploaded_files=[UploadedFile(relative_path="problem.txt", content=b"Problem statement")])
 
     all_ws = mgr.list_workspaces()
     assert {m.project_id for m in all_ws} == {m1.project_id, m2.project_id}

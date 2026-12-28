@@ -1,6 +1,6 @@
 /* Unified pointer drag controller for figure/atlas cards, reorderable/tearable tabs, nav items, and minimized chips. */
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useFigureStudio } from "../state/FigureStudioContext";
 import { useStudio } from "../state/StudioContext";
 import type { AsideTabId, DetachablePanelId, DragItem, NavItemId, PaletteId } from "../types/studio";
@@ -49,8 +49,14 @@ export function useDragController(): DragGhostState {
   const figStudioRef = useRef(figStudio);
   figStudioRef.current = figStudio;
   const [ghost, setGhost] = useState<DragGhostState>({ visible: false, tag: "", x: 0, y: 0, item: null });
+  const mountedRef = useRef(true);
+  const safeSetGhost = useCallback((updater: React.SetStateAction<DragGhostState>) => {
+    if (mountedRef.current) setGhost(updater);
+  }, []);
+  const lastReorderTargetRef = useRef<Record<string, string>>({});
 
   useEffect(() => {
+    mountedRef.current = true;
     let minTabDrag: { winId: string; label: string; sx: number; sy: number; active: boolean; timer: number } | null = null;
     let tabDrag: {
       tabId: AsideTabId;
@@ -92,8 +98,13 @@ export function useDragController(): DragGhostState {
     };
 
     const startAutoScroll = () => {
+      if (autoScrollRaf) cancelAnimationFrame(autoScrollRaf);
+      autoScrollRaf = null;
       const step = () => {
-        if (!imgDrag || !imgDrag.active) return;
+        if (!imgDrag || !imgDrag.active) {
+          autoScrollRaf = null;
+          return;
+        }
         const under = document.elementFromPoint(lastPointer.x, lastPointer.y);
         const scrollables: Element[] = [];
         const asideBody = document.getElementById("aside-body");
@@ -120,7 +131,7 @@ export function useDragController(): DragGhostState {
       imgDrag.active = true;
       document.body.classList.add("is-dragging-item");
       const pos = clampGhostPos(cx, cy, 130);
-      setGhost({ visible: true, tag: item.title.slice(0, 18), x: pos.x, y: pos.y, item });
+      safeSetGhost({ visible: true, tag: item.title.slice(0, 18), x: pos.x, y: pos.y, item });
       startAutoScroll();
     };
 
@@ -129,7 +140,7 @@ export function useDragController(): DragGhostState {
       document.body.classList.add("is-dragging-item");
       document.querySelector(`[data-aside-tab="${td.tabId}"]`)?.classList.add("tab-dragging");
       const pos = clampGhostPos(cx, cy, 60);
-      setGhost({ visible: true, tag: `${td.label}`, x: pos.x, y: pos.y, item: null });
+      safeSetGhost({ visible: true, tag: `${td.label}`, x: pos.x, y: pos.y, item: null });
     };
 
     const activateNav = (nd: NonNullable<typeof navDrag>, cx: number, cy: number) => {
@@ -137,7 +148,7 @@ export function useDragController(): DragGhostState {
       document.body.classList.add("is-dragging-item");
       document.querySelector(`[data-nav-drag="${nd.navId}"]`)?.classList.add("nav-dragging");
       const pos = clampGhostPos(cx, cy, 60);
-      setGhost({ visible: true, tag: `${nd.label}`, x: pos.x, y: pos.y, item: null });
+      safeSetGhost({ visible: true, tag: `${nd.label}`, x: pos.x, y: pos.y, item: null });
     };
 
     const activateMinTab = (md: NonNullable<typeof minTabDrag>, cx: number, cy: number) => {
@@ -145,11 +156,17 @@ export function useDragController(): DragGhostState {
       document.body.classList.add("is-dragging-item");
       document.querySelector(`.min-tab[data-restore-viewer="${CSS.escape(md.winId)}"]`)?.classList.add("min-dragging");
       const pos = clampGhostPos(cx, cy, 60);
-      setGhost({ visible: true, tag: `${md.label.slice(0, 20)}`, x: pos.x, y: pos.y, item: null });
+      safeSetGhost({ visible: true, tag: `${md.label.slice(0, 20)}`, x: pos.x, y: pos.y, item: null });
     };
 
     const onPointerDown = (e: PointerEvent) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || !e.isPrimary) return;
+      if (document.querySelector(".modal-backdrop[role='dialog']")) return;
+      if (minTabDrag) { window.clearTimeout(minTabDrag.timer); minTabDrag = null; }
+      if (tabDrag) { window.clearTimeout(tabDrag.timer); tabDrag = null; }
+      if (navDrag) { window.clearTimeout(navDrag.timer); navDrag = null; }
+      if (imgDrag) { window.clearTimeout(imgDrag.timer); imgDrag = null; }
+      lastReorderTargetRef.current = {};
       const target = e.target as HTMLElement | null;
       if (!target) return;
 
@@ -253,13 +270,14 @@ export function useDragController(): DragGhostState {
           return;
         }
         const pos = clampGhostPos(e.clientX, e.clientY, 60);
-        setGhost((g) => ({ ...g, x: pos.x, y: pos.y }));
+        safeSetGhost((g) => ({ ...g, x: pos.x, y: pos.y }));
         document.querySelectorAll(".min-swap-over").forEach((el) => el.classList.remove("min-swap-over"));
         const under = document.elementFromPoint(e.clientX, e.clientY);
         const overMin = under?.closest(".min-tab[data-restore-viewer]") as HTMLElement | null;
         if (overMin) {
           const targetId = overMin.getAttribute("data-restore-viewer");
-          if (targetId && targetId !== minTabDrag.winId) {
+          if (targetId && targetId !== minTabDrag.winId && lastReorderTargetRef.current.min !== targetId) {
+            lastReorderTargetRef.current.min = targetId;
             studioRef.current.reorderMinimizedViewer(minTabDrag.winId, targetId);
           }
           overMin.classList.add("min-swap-over");
@@ -283,15 +301,16 @@ export function useDragController(): DragGhostState {
 
         if (pulledOut && tabDrag.tearable) {
           tabDrag.mode = "detach";
-          setGhost((g) => ({ ...g, x: pos.x, y: pos.y, tag: `松手弹出浮窗：${tabDrag!.label}` }));
+          safeSetGhost((g) => ({ ...g, x: pos.x, y: pos.y, tag: `松手弹出浮窗：${tabDrag!.label}` }));
         } else {
           tabDrag.mode = "reorder";
-          setGhost((g) => ({ ...g, x: pos.x, y: pos.y, tag: `${tabDrag!.label}` }));
+          safeSetGhost((g) => ({ ...g, x: pos.x, y: pos.y, tag: `${tabDrag!.label}` }));
           const under = document.elementFromPoint(e.clientX, e.clientY);
           const overTab = under?.closest("[data-aside-tab]") as HTMLElement | null;
           if (overTab) {
             const targetId = overTab.getAttribute("data-aside-tab") as AsideTabId;
-            if (targetId && targetId !== tabDrag.tabId) {
+            if (targetId && targetId !== tabDrag.tabId && lastReorderTargetRef.current.tab !== targetId) {
+              lastReorderTargetRef.current.tab = targetId;
               studioRef.current.reorderAsideTab(tabDrag.tabId, targetId);
             }
             overTab.classList.add("tab-swap-over");
@@ -315,15 +334,16 @@ export function useDragController(): DragGhostState {
 
         if (pulledRight && navDrag.tearable) {
           navDrag.mode = "detach";
-          setGhost((g) => ({ ...g, x: pos.x, y: pos.y, tag: `松手弹出浮窗：${navDrag!.label}` }));
+          safeSetGhost((g) => ({ ...g, x: pos.x, y: pos.y, tag: `松手弹出浮窗：${navDrag!.label}` }));
         } else {
           navDrag.mode = "reorder";
-          setGhost((g) => ({ ...g, x: pos.x, y: pos.y, tag: `${navDrag!.label}` }));
+          safeSetGhost((g) => ({ ...g, x: pos.x, y: pos.y, tag: `${navDrag!.label}` }));
           const under = document.elementFromPoint(e.clientX, e.clientY);
           const overNav = under?.closest("[data-nav-drag]") as HTMLElement | null;
           if (overNav) {
             const targetId = overNav.getAttribute("data-nav-drag") as NavItemId;
-            if (targetId && targetId !== navDrag.navId) {
+            if (targetId && targetId !== navDrag.navId && lastReorderTargetRef.current.nav !== targetId) {
+              lastReorderTargetRef.current.nav = targetId;
               studioRef.current.reorderNav(navDrag.navId, targetId);
             }
             overNav.classList.add("nav-swap-over");
@@ -342,7 +362,7 @@ export function useDragController(): DragGhostState {
       }
 
       const pos = clampGhostPos(e.clientX, e.clientY, 130);
-      setGhost((g) => ({ ...g, x: pos.x, y: pos.y }));
+      safeSetGhost((g) => ({ ...g, x: pos.x, y: pos.y }));
 
       document.querySelectorAll(".spring-hover-target, .drop-redraw-over, .stack-drop-over, .drop-active").forEach((el) => {
         el.classList.remove("spring-hover-target", "drop-redraw-over", "stack-drop-over", "drop-active");
@@ -413,7 +433,7 @@ export function useDragController(): DragGhostState {
         if (md.active) {
           studioRef.current.armSuppressClick();
           clearHighlights();
-          setGhost((g) => ({ ...g, visible: false, item: null }));
+          safeSetGhost((g) => ({ ...g, visible: false, item: null }));
         }
         return;
       }
@@ -425,7 +445,7 @@ export function useDragController(): DragGhostState {
         if (td.active) {
           studioRef.current.armSuppressClick();
           clearHighlights();
-          setGhost((g) => ({ ...g, visible: false, item: null }));
+          safeSetGhost((g) => ({ ...g, visible: false, item: null }));
           if (td.mode === "detach" && td.tearable) {
             studioRef.current.detachPanel(td.tabId as DetachablePanelId, e.clientX, e.clientY);
           }
@@ -440,7 +460,7 @@ export function useDragController(): DragGhostState {
         if (nd.active) {
           studioRef.current.armSuppressClick();
           clearHighlights();
-          setGhost((g) => ({ ...g, visible: false, item: null }));
+          safeSetGhost((g) => ({ ...g, visible: false, item: null }));
           if (nd.mode === "detach" && nd.tearable) {
             studioRef.current.detachPanel(nd.navId as DetachablePanelId, e.clientX, e.clientY);
           }
@@ -455,7 +475,7 @@ export function useDragController(): DragGhostState {
       imgDrag = null;
       stopAsyncDragHelpers();
       clearHighlights();
-      setGhost((g) => ({ ...g, visible: false, item: null }));
+      safeSetGhost((g) => ({ ...g, visible: false, item: null }));
 
       if (!wasActive) return;
       studioRef.current.armSuppressClick();
@@ -468,7 +488,7 @@ export function useDragController(): DragGhostState {
         if (item.kind === "figure") {
           const aw = studioRef.current.activeWork;
           const fig = aw.figures.find((f) => f.id === item.id);
-          if (fig) void figStudioRef.current.openWorkFigureInWorkbench(aw.id, fig);
+          if (fig) void figStudioRef.current.openWorkFigureInWorkbench(aw.id, fig).catch(() => {});
         } else if (item.kind === "atlas") {
           if (item.atlasKind === "chart") {
             const ch = figStudioRef.current.charts.find((c) => c.id === item.id);
@@ -511,18 +531,28 @@ export function useDragController(): DragGhostState {
       tabDrag = null;
       navDrag = null;
       imgDrag = null;
+      lastReorderTargetRef.current = {};
       stopAsyncDragHelpers();
       clearHighlights();
-      setGhost((g) => (g.visible ? { ...g, visible: false, item: null } : g));
+      safeSetGhost((g) => (g.visible ? { ...g, visible: false, item: null } : g));
     };
 
+    const onNativeDragStart = (e: DragEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && t.closest("[data-drag-kind]")) {
+        e.preventDefault();
+      }
+    };
+    document.addEventListener("dragstart", onNativeDragStart);
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("pointermove", onPointerMove);
     document.addEventListener("pointerup", onPointerUp);
     document.addEventListener("pointercancel", abortAllDrags);
     window.addEventListener("blur", abortAllDrags);
     return () => {
+      mountedRef.current = false;
       abortAllDrags();
+      document.removeEventListener("dragstart", onNativeDragStart);
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("pointerup", onPointerUp);

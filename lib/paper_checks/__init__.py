@@ -28,6 +28,9 @@ def content_issues(root: Path | str, structure: dict | None = None, stage: str =
             if "ai_statement" not in structure.get("enabled", []) or "ai_statement" not in structure.get("roles", {}):
                 issues.append("当前赛事要求在论文中启用 ai_statement")
             issues.extend(ai_report_issues(root, structure=structure))
+    elif profile["lang"] == "zh" or structure.get("template") == "cumcm":
+        from lib.paper_checks.zh_compliance import zh_compliance_issues
+        issues.extend(zh_compliance_issues(root, structure=structure))
     return issues
 
 

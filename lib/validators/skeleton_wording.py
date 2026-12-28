@@ -16,7 +16,7 @@ _NON_PROSE_FILES = frozenset({"A1_materials.tex", "materials_list.tex", "ai_stat
 
 QUOTE_RE = re.compile(r"[「」『』]")
 _PAREN_CONTENT_RE = re.compile(r"（([^（）]*)）")
-_ALLOWED_PAREN_UNITS = {"无量纲", "细胞级", "列级", "行级", "记录级", "个体级", "样本级"}
+_ALLOWED_PAREN_UNITS = {"无量纲", "—", "细胞级", "列级", "行级", "记录级", "个体级", "样本级"}
 _NUMERIC_UNIT_RE = re.compile(r"\d+\s*(?:维|个|块|次|组|折|类|种|档|%|％)")
 _BANNED_AUDIT_PARENS = {"主", "主方案", "主答案", "对照", "对照档", "主档", "交付档"}
 _EXPLANATORY_PREFIX_RE = re.compile(
@@ -27,8 +27,8 @@ _CROSS_REF_PAREN_RE = re.compile(
 )
 
 ABSTRACT_LIMIT_RE = re.compile(
-    r"主要局限|局限是|局限在于|局限性|缺点|不足之处|不足是|不足在于|"
-    r"样本量不足|数据量不足|数据不足|证据不足|未能完成|"
+    r"时间有限|受条件限制|主要局限|局限是|局限在于|局限性|缺点|不足之处|不足是|不足在于|"
+    r"样本量不足|数据量不足|证据不足|未能完成|"
     r"负面结果|负结果|失败"
 )
 _ABSTRACT_ABSENCE_RE = re.compile(
@@ -311,8 +311,7 @@ def _abstract_limit_problems(root: Path | str) -> list[str]:
     return [
         f"{path.relative_to(base).as_posix()}: 摘要里出现局限/负面表述 "
         f"{'；'.join(found[:6])} —— 摘要只写方法、结果、结论；"
-        f"笼统不足与内部流程问题移至第七节；影响主结果含义的条件须保留并核实，"
-        f"不能将未证明的无失败写成已验证成功"
+        f"笼统不足与内部流程问题移至第七节；但“在……条件下成立/适用范围/结论边界”等客观限定允许且鼓励保留"
     ]
 
 

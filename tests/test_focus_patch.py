@@ -160,8 +160,8 @@ def test_fastapi_focus_patch_and_status_hooks(tmp_path: Path) -> None:
 
     create_resp = client.post(
         "/api/workspaces",
-        json={"name": "Hook Test", "contest": "cumcm", "u1_confirm_mode": "manual"},
-    )
+        data={"name": "Hook Test", "contest": "cumcm", "u1_confirm_mode": "manual"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))])
     assert create_resp.status_code == 200
     body = create_resp.json()
     pid = (body.get("workspace") or body)["project_id"]

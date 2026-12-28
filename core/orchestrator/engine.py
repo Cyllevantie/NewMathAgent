@@ -60,6 +60,7 @@ from core.runner.provider_credentials import (
 from core.runner.task_registry import TaskRegistry, terminate_pid_tree
 from core.runner.zcode_runner import TurnResult, ZCodeRunner
 from core.workspace.citation_versions import accept_intake_version
+from core.workspace.latex_packages import load_selected_latex_packages
 from core.workspace.manager import is_workspace_self_mirror, mirror_deliverables_to_output_dir
 from core.workspace.paths import WorkspacePaths
 from lib.delivery import checks as delivery_checks
@@ -328,8 +329,45 @@ class OrchestratorEngine:
         # Computing checkpoint fingerprints reads the skill but does not start a turn.
         return self._read_skill(unit)[0]
 
+    def _contest_profile_for_skill(self) -> dict[str, Any]:
+        """Resolve contest language/template from the workspace without requiring paper/structure.json."""
+        ws = getattr(self, "ws", None)
+        if ws is None:
+            return {}
+        for attr in ("task_contract_json", "project_json"):
+            path = getattr(ws, attr, None)
+            if path and Path(path).is_file():
+                try:
+                    data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+                except (OSError, ValueError):
+                    continue
+                profile = data.get("contest_profile") if isinstance(data, dict) else None
+                if isinstance(profile, dict) and profile:
+                    return profile
+        for rel in ("paper/structure.json", "runtime/effective_profile.json"):
+            path = ws.root / rel
+            if path.is_file():
+                try:
+                    data = json.loads(path.read_text(encoding="utf-8-sig"))
+                except (OSError, ValueError):
+                    continue
+                if isinstance(data, dict):
+                    return data
+        return {}
+
+    def _skill_dir_for(self, unit: UnitId) -> str:
+        folder = _SKILL_DIR_BY_UNIT[unit]
+        if unit == "U5":
+            profile = self._contest_profile_for_skill()
+            lang = str(profile.get("lang") or profile.get("language") or "")
+            template = str(profile.get("template") or profile.get("contest_id") or "")
+            if lang == "en" or template in ("mcm", "apmcm"):
+                return "u5_write_en"
+        return folder
+
     def _read_skill(self, unit: UnitId) -> tuple[str, list[str]]:
-        skill_path = self.app_paths.skills_dir / _SKILL_DIR_BY_UNIT[unit] / "SKILL.md"
+        skill_dir = self._skill_dir_for(unit)
+        skill_path = self.app_paths.skills_dir / skill_dir / "SKILL.md"
         if not skill_path.is_file():
             return f"# {unit} Unit Skill\nExecute {unit} deliverables inside work/ strictly following contract rules.", []
         skills_root = self.app_paths.skills_dir.resolve()
@@ -365,16 +403,26 @@ class OrchestratorEngine:
         upstream = load_unit_digest(self.ws, previous, strict=previous == "U2") if previous else None
         skill, files = self._read_skill(unit)
         guide = self._load_contest_guide(unit)
+        runtime_metadata = dict(kwargs.pop("runtime_metadata", None) or {})
+        runtime_metadata.setdefault("workspace_id", self.ws.root.name)
+        if unit == "U5":
+            selected_packages = load_selected_latex_packages(self.ws)
+            runtime_metadata.setdefault(
+                "latex_packages",
+                (", ".join(selected_packages) if selected_packages else "none (base template packages only)")
+                + " | selection means available, not mandatory: use a package only when it genuinely adds value",
+            )
         assembled = assemble_unit_prompt(
             self.ws, unit=unit, unit_skill_text=skill, contest_guide_text=guide,
-            digest_summary=upstream, decisions=self._load_decisions(), **kwargs,
+            digest_summary=upstream, decisions=self._load_decisions(),
+            runtime_metadata=runtime_metadata, **kwargs,
         )
         if files:
             self._log(unit, "skill_loaded", f"已载入 {files[0]} · {len(skill.encode('utf-8')):,} 字节（含引用）")
             if len(files) > 1:
                 self._log(unit, "skill_reference", "已载入参考规则 " + "、".join(files[1:]))
         else:
-            self._log(unit, "skill_fallback", f"未找到 {_SKILL_DIR_BY_UNIT[unit]}/SKILL.md，使用内置基础指令。", "warn")
+            self._log(unit, "skill_fallback", f"未找到 {self._skill_dir_for(unit)}/SKILL.md，使用内置基础指令。", "warn")
         if guide:
             self._log(unit, "guide_loaded", "已载入赛题与竞赛配置" if unit == "U1" else "已载入竞赛模板写作指南")
         if upstream:
@@ -562,6 +610,11 @@ class OrchestratorEngine:
                     if text:
                         LiveThinkingStore.block(live_key, text)
                         self._log(unit, "think", f"[{role_key or 'primary'}] {text}")
+                    return
+                if kind == "tool_error":
+                    tool = str(getattr(ev, "tool_name", "") or "tool")
+                    msg = str(getattr(ev, "text", "") or "").strip()
+                    self._log(unit, "tool_error", f"[{role_key or 'primary'}] 工具失败 {tool}: {msg}", "warn")
                     return
                 if kind == "tool_detail":
                     tool = str(getattr(ev, "tool_name", "") or "tool")
@@ -833,6 +886,44 @@ class OrchestratorEngine:
             self._emit("deliverables_packaged", payload)
             return payload
 
+    def _sync_stopped_digest(self, unit: UnitId, status: str, message: str) -> None:
+        """Keep an existing U5 digest consistent with a cancelled/failed unit ledger."""
+        if unit != "U5":
+            return
+        target = self.ws.unit_digest_json(unit)
+        if not target.is_file():
+            return
+        try:
+            source = json.loads(target.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            logger.warning("Could not read U5 digest while recording %s status", status, exc_info=True)
+            return
+        if not isinstance(source, dict):
+            return
+        marker = f"运行终止：{status}"
+        notes = str(source.get("notes") or "").strip()
+        detail = str(message or "").strip()[:300]
+        if marker not in notes:
+            notes = (notes + "\n" + marker + (f"（{detail}）" if detail else "")).strip()
+        updated = {**source, "status": status, "updated_at": utc_now_iso(), "notes": notes}
+        try:
+            save_unit_digest(self.ws, unit, updated)
+        except ValueError:
+            compact = build_unit_digest(
+                unit=unit,
+                status=status,
+                methods_by_question=source.get("methods_by_question"),
+                key_metrics=source.get("key_metrics"),
+                artifact_paths=source.get("artifact_paths"),
+                open_risks=source.get("open_risks"),
+                decisions_summary=source.get("decisions_summary"),
+                notes=notes,
+            )
+            save_unit_digest(self.ws, unit, compact)
+        internal = self.ws.deliverable_other_dir / "内部报告" / target.name
+        if internal.is_file():
+            atomic_copy_file(target, internal)
+
     def _finalize_unit(self, unit: UnitId, *, input_hash: str, status: str, gate_state: str, judge_state: str, rounds: int) -> str:
         work_files = sorted(
             p.relative_to(self.ws.work_dir).as_posix()
@@ -854,27 +945,61 @@ class OrchestratorEngine:
             digest.setdefault("schema_version", 1)
             digest.setdefault("decisions_summary", choices)
             digest.setdefault("artifact_paths", work_files[:20])
+            if source.get("updated_at") and {**digest, "updated_at": source["updated_at"]} == source:
+                digest = source
+            if reviewed is not None and digest == json.loads(reviewed.decode("utf-8-sig")):
+                digest_path = target
+            else:
+                digest_path = save_unit_digest(self.ws, unit, digest, reviewed=reviewed)
+        elif unit == "U3" and checkpoints.signed_u3_digest(self.ws):
+            # The ledger owns status. Re-serializing a reviewed digest changes its signed bytes.
+            # Check before building a replacement digest so non-standard reviewed fields
+            # (e.g. a dict-shaped artifact_paths) cannot crash finalization.
+            digest_path = self.ws.unit_digest_json(unit)
+            if not digest_path.is_file() or not load_unit_digest(self.ws, unit):
+                raise ValueError("冻结的 U3_DIGEST.json 无法读取，请重新生成并冻结。")
         else:
+            raw_artifacts = source.get("artifact_paths") or []
+            if isinstance(raw_artifacts, dict):
+                merged_artifacts: list[str] = []
+                for value in raw_artifacts.values():
+                    items = value if isinstance(value, list) else str(value).split(",")
+                    merged_artifacts.extend(str(item).strip() for item in items if str(item).strip())
+            elif isinstance(raw_artifacts, list):
+                merged_artifacts = [str(item).strip() for item in raw_artifacts if str(item).strip()]
+            else:
+                merged_artifacts = [str(raw_artifacts).strip()] if str(raw_artifacts).strip() else []
+            all_paths = list(dict.fromkeys(merged_artifacts + work_files))[:20]
+            raw_methods = source.get("methods_by_question")
+            methods = (
+                {str(k): str(v) for k, v in raw_methods.items()}
+                if isinstance(raw_methods, dict)
+                else {}
+            )
+            raw_metrics = source.get("key_metrics")
+            metrics = raw_metrics if isinstance(raw_metrics, list) else []
+            raw_risks = source.get("open_risks")
+            risks = (
+                [str(x) for x in raw_risks]
+                if isinstance(raw_risks, list)
+                else [str(x).strip() for x in str(raw_risks).split("\n") if str(x).strip()]
+                if raw_risks
+                else []
+            )
             digest = build_unit_digest(
-                methods_by_question=source.get("methods_by_question"),
-                key_metrics=source.get("key_metrics"),
-                open_risks=source.get("open_risks"),
-                notes=source.get("notes", ""),
+                methods_by_question=methods,
+                key_metrics=metrics,
+                open_risks=risks,
+                notes=str(source.get("notes") or ""),
                 unit=unit,
                 status=status,
-                artifact_paths=list(dict.fromkeys((source.get("artifact_paths") or []) + work_files))[:20],
+                artifact_paths=all_paths,
                 decisions_summary=choices,
             )
-        # Revalidating identical work must not change every downstream input through a fresh clock value.
-        if source and source.get("updated_at"):
-            if {**digest, "updated_at": source["updated_at"]} == source:
-                digest = source
-        if unit == "U3" and checkpoints.signed_u3_digest(self.ws):
-            # The ledger owns status. Re-serializing a reviewed digest changes its signed bytes.
-            if not source:
-                raise ValueError("冻结的 U3_DIGEST.json 无法读取，请重新生成并冻结。")
-            digest_path = self.ws.unit_digest_json(unit)
-        else:
+            # Revalidating identical work must not change every downstream input through a fresh clock value.
+            if source and source.get("updated_at"):
+                if {**digest, "updated_at": source["updated_at"]} == source:
+                    digest = source
             digest_path = save_unit_digest(self.ws, unit, digest, reviewed=reviewed)
         if unit == "U5":
             # The staged reports were copied before verification. Refresh the internal

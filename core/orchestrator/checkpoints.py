@@ -132,6 +132,24 @@ def files_under(roots: Iterable[Path]) -> Iterable[Path]:
                     yield path
 
 
+def _is_figure_history_state(rel_posix: str) -> bool:
+    """Read-only history listing may lazily persist v1 metadata; it is not an output change."""
+    parts = Path(rel_posix).parts
+    return (
+        len(parts) == 4
+        and parts[0] == "figures"
+        and parts[1] in ("candidates", "studios")
+        and parts[3] in ("manifest.json", "studio.json")
+    )
+
+
+def _upstream_unit_files(ws: WorkspacePaths, unit: str) -> list[Path]:
+    return [
+        p for p in unit_files(ws, unit)
+        if not _is_figure_history_state(p.relative_to(ws.work_dir).as_posix())
+    ]
+
+
 def hash_files(ws: WorkspacePaths, paths: Iterable[Path], parameters: dict, *, intake_view: bool = False) -> str:
     """Include relative filenames and per-file digests so renames invalidate the checkpoint."""
     return _fingerprints(ws, paths, [parameters], intake_view=intake_view)[0]
@@ -162,13 +180,12 @@ def unit_files(ws: WorkspacePaths, unit: str) -> list[Path]:
     roots.append(ws.unit_digest_json(unit))
     return list(files_under(roots))
 
-
 def upstream_paths(ws: WorkspacePaths, unit: str) -> list[str]:
     """Protect every upstream artifact; verified U5 citation appends are allowed by the guard."""
     return [
         path.relative_to(ws.work_dir).as_posix()
         for previous in UNIT_ORDER[:UNIT_ORDER.index(unit)]
-        for path in unit_files(ws, previous)
+        for path in _upstream_unit_files(ws, previous)
         # An absent shared ledger is not an upstream artifact; U5 may create it via a verified append.
         if not (unit == "U5" and path == ws.literature_ledger_json and not path.is_file())
     ]
@@ -189,7 +206,7 @@ def package_snapshot(ws: WorkspacePaths) -> str:
 
 def output_hash(ws: WorkspacePaths, unit: str) -> str:
     """Include final deliverables when deciding if a delivery may be reused."""
-    files = unit_files(ws, unit)
+    files = _upstream_unit_files(ws, unit)
     if unit == "U5":
         files.extend(files_under([ws.deliverable_paper_dir, ws.deliverable_ai_statement_dir,
                                   ws.deliverable_support_dir, ws.deliverable_other_dir]))
@@ -213,7 +230,7 @@ def input_fingerprints(ws: WorkspacePaths, unit: str, decisions: DecisionsLedger
     prior = UNIT_ORDER[:UNIT_ORDER.index(unit)]
     paths = list(files_under([ws.deliverable_raw_data_dir]))
     for prev in prior:
-        paths.extend(unit_files(ws, prev))
+        paths.extend(_upstream_unit_files(ws, prev))
     if ws.project_json.is_file():
         meta = json.loads(ws.project_json.read_text(encoding="utf-8"))
         parameters["contest"] = meta.get("contest_profile")

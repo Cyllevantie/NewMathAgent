@@ -150,8 +150,8 @@ def test_bilingual_chinese_matching_and_niche_domain_guard() -> None:
     cat_path = Path(__file__).resolve().parents[1] / "core" / "figures" / "chart_catalog.json"
     cat_raw = json.loads(cat_path.read_text(encoding="utf-8-sig"))
     charts = load_chart_catalog()
-    assert cat_raw["count"] == len(charts) == 249
-    assert all(is_standalone_chart_script(c) for c in charts), "All 249 chart templates must be standalone runnable Matplotlib"
+    assert cat_raw["count"] == len(charts) == 883
+    assert all(is_standalone_chart_script(c) for c in charts), "All 883 chart templates must be standalone runnable Matplotlib"
     assert all("richness_tier" in c and "panel_count" in c for c in charts), "All charts must carry structural richness metadata"
 
     cost_hits = rank_chart_catalog(keywords="成本结构 固定成本 碳排放 堆叠对比", top_k=3)
@@ -510,7 +510,7 @@ def test_figure_redesign_v5_mechanism_tikz_serif_contour_density_and_vision_cred
     assert dp["ok"] is True
     figs = {f["fig_id"]: f for f in dp["plan"]["figures"]}
     assert figs["fig_mech_cyl"]["kind"] == "mechanism"
-    assert figs["fig_mech_cyl"]["execution_policy"] == "mechanism_single_fused_vector"
+    assert figs["fig_mech_cyl"]["execution_policy"] == "mechanism_dual_vector_scored"
     assert set(figs["fig_mech_cyl"]["eligible_engines"]) == {"python", "tikz"}
     assert figs["fig_sparse_bar"]["width_mm"] < 140.0  # Single-hero density gate shrunk sparse single bar
     assert figs["fig_m3"]["panel_spec"] != "2x2"  # Broke 3-in-a-row 2x2 monotony
@@ -573,6 +573,125 @@ def test_figure_redesign_v5_mechanism_tikz_serif_contour_density_and_vision_cred
         )
         assert tk.ok is True, tk.error
         assert Path(tk.pdf_path).is_file() and Path(tk.png_path).is_file()
+
+
+def test_migrated_sci_topjournal_726_templates_and_flowchart_formula_restraint() -> None:
+    """Verify all 726 migrated 1:1 scientific templates (92 flow + 634 data) and flowchart formula-restraint upgrades."""
+    import re
+
+    from core.figures.figure_match import is_standalone_chart_script, load_chart_catalog, load_templates, rank_chart_catalog, rank_templates
+    from core.figures.studio_prompts import build_first_figure_prompt
+    from core.figures.vision_client import select_vision_prompt
+
+    repo_root = Path(__file__).resolve().parents[1]
+    fig_dir = repo_root / "core" / "figures"
+
+    # 1) 92 migrated top-journal flowcharts (flow-s001..flow-s092)
+    tpls = load_templates(fig_dir)
+    assert len(tpls) == 385
+    sci_flows = [t for t in tpls if t.get("source_group") == "sci_topjournal_1to1"]
+    assert len(sci_flows) == 92
+    valid_flow_cats = {"研究路线", "系统架构", "算法流程", "模型机理", "耦合决策", "评价验证"}
+    for t in sci_flows:
+        assert str(t["id"]).startswith("flow-s")
+        assert t["category"] in valid_flow_cats
+        assert "科研绘图" in (t.get("tags") or [])
+        assert not re.match(r"^f\d{5}\b", str(t.get("title") or ""), flags=re.I)
+        hp = fig_dir / str(t["file"])
+        assert hp.is_file(), f"Missing migrated flowchart HTML: {hp}"
+
+    # 2) 634 migrated top-journal data charts (sci_001_*..sci_634_*)
+    charts = load_chart_catalog(fig_dir)
+    assert len(charts) == 883
+    sci_charts = [c for c in charts if c.get("source_group") == "sci_topjournal_1to1"]
+    assert len(sci_charts) == 634
+    valid_chart_fams = {"折线趋势", "统计分布", "分类对比", "矩阵关系", "空间与3D场", "环形与网络", "物理机理"}
+    for c in sci_charts:
+        assert str(c["id"]).startswith("sci_")
+        assert c["family"] in valid_chart_fams
+        assert "科研绘图" in (c.get("tags") or [])
+        assert is_standalone_chart_script(c, fig_dir)
+        assert (fig_dir / str(c["svg_file"])).is_file(), f"Missing migrated SVG: {c['svg_file']}"
+        assert (fig_dir / str(c["script_file"])).is_file(), f"Missing migrated PY: {c['script_file']}"
+
+    # 3) Matcher finds migrated templates cleanly on domain queries
+    phase_hits = rank_chart_catalog(family="空间与3D场", keywords="高压多区相态演化 二维相图 相界", top_k=5)
+    assert any(str(h["id"]).startswith("sci_") for h in phase_hits)
+    flow_hits = rank_templates(scene="diagram", section="algorithm", keywords="滤波 FFT 频域重建 流程图", top_k=5)
+    assert any(str(h.id).startswith("flow-s") for h in flow_hits)
+
+    # 4) Flowchart skill & prompts enforce summary boxes + labeled arrows + strict formula restraint
+    u4_skill = (repo_root / "skills" / "u4_figure" / "SKILL.md").read_text(encoding="utf-8")
+    assert "严控公式密度" in u4_skill and "小方框" in u4_skill
+    craft_md = (repo_root / "skills" / "_references" / "figure_craft.md").read_text(encoding="utf-8")
+    assert "公式墙" in craft_md and "小方框" in craft_md
+
+    color_ctx = resolve_effective_color_context(palette_id="cur_npg", cmap_id="parula", respect_env=False)
+    role = ArtistRoleSpec("artist_1", "机理叙事与直觉图示", "mechanistic_narrative", "Clean summary-box flowchart")
+    fp = build_first_figure_prompt(
+        role=role,
+        topic="总体技术路线图",
+        section="problem_analysis",
+        caption="总体技术路线",
+        context_text="测试建模上下文",
+        width_mm=160.0,
+        color_ctx=color_ctx,
+    )
+    assert "STRICT FORMULA RESTRAINT" in fp and "1–3" in fp and "summary boxes" in fp.lower()
+
+    regen_p = build_regenerate_diagram_prompt(
+        role=role,
+        topic="总体技术路线图",
+        section="problem_analysis",
+        caption="总体技术路线",
+        context_text="测试建模上下文",
+        width_mm=160.0,
+        height_mm=104.0,
+        color_ctx=color_ctx,
+        ver_num=2,
+        house_style=get_house_style("editorial_dashed_serif"),
+    )
+    assert "Prune Formula Bloat" in regen_p and "1–3" in regen_p
+
+    diag_review = select_vision_prompt("diagram_figure")
+    assert "formula_overload" in diag_review
+
+    # 5) Flowchart craft preserves rich visual details (anti-ugly-PPT) & mechanism prompts forbid bottom formula walls
+    assert "ZERO Ugly Bare PPT Boxes" in fp and "<svg>" in fp
+    from core.figures.studio_prompts import build_mechanism_python_prompt, build_mechanism_tikz_prompt
+    mech_py_p = build_mechanism_python_prompt(
+        topic="圆柱径向控制体机理", section="model", caption="机理图", context_text="PDE", width_mm=160.0, color_ctx=color_ctx
+    )
+    mech_tk_p = build_mechanism_tikz_prompt(
+        topic="圆柱径向控制体机理", section="model", caption="机理图", context_text="PDE", width_mm=160.0, color_ctx=color_ctx
+    )
+    assert "formula walls" in mech_py_p.lower() and "formula walls" in mech_tk_p.lower()
+
+    # 6) AST recipe extractor keeps build_figure/main layout code on long sci_* scripts
+    from core.figures.plan_contract import _extract_recipe_code_for_bundle
+    sci001_code = (fig_dir / "chart_templates" / "sci_001_heatmap_line_curve.py").read_text(encoding="utf-8-sig")
+    compacted, was_compacted = _extract_recipe_code_for_bundle(sci001_code)
+    assert was_compacted is True
+    assert "def build_figure" in compacted and "fig.add_axes" in compacted and "def main" in compacted
+
+    # 7) Geographic map niche guard + sub-archetype & second_chart_id deduplication
+    from core.figures.display_planner import _enrich_planned_figures
+    from core.figures.figure_match import chart_sub_archetype
+    pde_hits = rank_chart_catalog(family="空间与3D场", keywords="温度 含水率 时空场 径向剖面 干燥", top_k=5)
+    assert all("spatial_map" not in str(h["id"]) for h in pde_hits[:3])
+    assert chart_sub_archetype("sci_001_heatmap_line_curve") == chart_sub_archetype("sci_007_heatmap_line_curve") == "heatmap_line_curve"
+
+    dedup_raw = [
+        {"fig_id": "fig_q1", "kind": "experiment", "family": "空间与3D场", "matched_chart_id": "sci_001_heatmap_line_curve", "title": "预热温度场", "keywords": "时空场 温度 含水率 径向剖面"},
+        {"fig_id": "fig_q2", "kind": "experiment", "family": "空间与3D场", "matched_chart_id": "sci_007_heatmap_line_curve", "title": "三小时变物性场", "keywords": "时空场 温度 含水率 变物性"},
+        {"fig_id": "fig_q3", "kind": "experiment", "family": "空间与3D场", "title": "干燥全过程含水率场与首达前沿", "keywords": "含水率 连续场 前沿 干壳"},
+    ]
+    dedup_res = _enrich_planned_figures(dedup_raw, full_w=160.0)
+    assert dedup_res[0]["matched_chart_id"] == "sci_001_heatmap_line_curve"
+    assert dedup_res[1]["matched_chart_id"] != "sci_007_heatmap_line_curve"
+    assert len({r["matched_sub_archetype"] for r in dedup_res}) == 3
+    assert len({r["second_chart_id"] for r in dedup_res}) == 3
+
 
 
 

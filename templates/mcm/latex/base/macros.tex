@@ -3,6 +3,31 @@
 \newcommand{\papertitle}[1]{\gdef\ThePaperTitle{#1}}
 \newcommand{\ThePaperTitle}{}
 
+% Optional, restrained callout boxes (only when the tcolorbox package is selected).
+% Use at most 2-3 in a paper; never put a derivation or a full paragraph inside one.
+\ifNMAtcolorbox
+\tcbset{
+  mcmbox/.style={
+    enhanced, breakable, boxrule=0.6pt, arc=1.5pt,
+    left=6pt, right=6pt, top=4pt, bottom=4pt,
+    fonttitle=\bfseries\small, toptitle=2pt, bottomtitle=2pt,
+    colback=white, colframe=mcmblue!55,
+    colbacktitle=mcmblue!8, coltitle=mcmblue!80!black,
+  },
+  mcmriskbox/.style={
+    mcmbox, colframe=mcmamber!65,
+    colbacktitle=mcmamber!8, coltitle=mcmamber!80!black,
+  },
+  mcmreprobox/.style={
+    mcmbox, colframe=mcmteal!60,
+    colbacktitle=mcmteal!8, coltitle=mcmteal!80!black,
+  },
+}
+\newtcolorbox{keyfinding}[1][Key finding]{mcmbox, title={#1}}
+\newtcolorbox{limitation}[1][Model limitation]{mcmriskbox, title={#1}}
+\newtcolorbox{reproducibility}[1][Reproducibility]{mcmreprobox, title={#1}}
+\fi
+
 \newenvironment{tableblock}%
   {\begin{center}\begin{minipage}{\textwidth}\centering}%
   {\end{minipage}\end{center}}
@@ -103,3 +128,8 @@
   \pagestyle{empty}%
   \section*{Report on Use of AI}%
 }
+
+% Named PDF destinations for deliverable documents (memo/letter/article/brief/flyer/guidance).
+% Consumed by publication checks via pymupdf resolve_names().
+\providecommand{\DocumentStart}[1]{\phantomsection\hypertarget{fma-doc-#1-start}{}}
+\providecommand{\DocumentEnd}[1]{\phantomsection\hypertarget{fma-doc-#1-end}{}}

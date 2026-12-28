@@ -26,8 +26,13 @@ export function useSplitterResize({
 
   const onPointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || !e.isPrimary) return;
       e.preventDefault();
+      try {
+        (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
+      } catch {
+        /* ignore */
+      }
       dragRef.current = { startX: e.clientX, startW: currentWidth, latestW: currentWidth };
       setDragging(true);
       document.body.classList.add("is-resizing-split");
@@ -58,8 +63,11 @@ export function useSplitterResize({
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    const onWindowBlur = () => { if (dragRef.current) onUp(); };
     window.addEventListener("pointercancel", onUp);
+    window.addEventListener("blur", onWindowBlur);
     return () => {
+      window.removeEventListener("blur", onWindowBlur);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);

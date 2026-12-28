@@ -139,6 +139,7 @@ class UnitLedger:
         confirmation_input_hash: str | None = None,
         repair_rounds: int | None = None,
         notes: str | None = None,
+        reset_elapsed: bool = False,
     ) -> UnitCheckpoint:
         """Update fields of one unit checkpoint and save atomically under workspace lock."""
         with workspace_lock_for(self.ws.root):
@@ -149,6 +150,8 @@ class UnitLedger:
             if status is not None:
                 prev_status = cp.status
                 if status == "running" and prev_status != "running":
+                    if reset_elapsed:
+                        cp.elapsed_seconds = 0.0
                     cp.started_at = now_iso
                 elif prev_status == "running" and status != "running" and cp.started_at:
                     try:

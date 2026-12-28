@@ -46,6 +46,20 @@ function stageLogWindow(rows: StageLogEntry[]): StageLogEntry[] {
   return rows.slice(-STAGE_LOG_CLIENT_LIMIT);
 }
 
+const seqIndexByArray = new WeakMap<StageLogEntry[], Set<number>>();
+function stageArrayHasSeq(rows: StageLogEntry[] | undefined, seq: number): boolean {
+  if (!rows || rows.length === 0) return false;
+  let index = seqIndexByArray.get(rows);
+  if (!index) {
+    index = new Set<number>();
+    for (const row of rows) {
+      if (typeof row.seq === "number") index.add(row.seq);
+    }
+    seqIndexByArray.set(rows, index);
+  }
+  return index.has(seq);
+}
+
 export function mergeStageLogs(
   current: WorkItem["stageLogs"],
   byUnit: Record<string, StageLogEntry[]> | undefined,
@@ -67,15 +81,34 @@ export function mergeStageLogs(
       ]);
       continue;
     }
-    const seen = new Set<string>();
+    const seenSeq = new Set<number>();
+    const seenText = new Set<string>();
     const combined: typeof existing = [];
     for (const item of [...existing, ...incoming]) {
-      const key = `${item.ts}|${item.text}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
+      if (typeof item.seq === "number") {
+        if (seenSeq.has(item.seq)) continue;
+        seenSeq.add(item.seq);
+        const key = `${item.ts}|${item.text}`;
+        seenText.add(key);
+      } else {
+        const key = `${item.ts}|${item.text}`;
+        if (seenText.has(key)) continue;
+        seenText.add(key);
+      }
       combined.push(item);
     }
-    merged[unit.id] = stageLogWindow(combined);
+    // Keep sequenced rows in strict seq order; place unsequenced rows by their timestamp rather than
+    // appending them at the end (appending stale unsequenced rows pulls auto-scroll to old content).
+    const tsMs = (v: unknown) => { const t = Date.parse(String(v || "")); return Number.isFinite(t) ? t : 0; };
+    const seqRows = combined.filter((l) => typeof l.seq === "number").sort((a, b) => (a.seq || 0) - (b.seq || 0));
+    const noSeqRows = combined.filter((l) => typeof l.seq !== "number").sort((a, b) => tsMs(a.ts) - tsMs(b.ts));
+    const lastSeqTime = seqRows.length ? tsMs(seqRows[seqRows.length - 1].ts) : 0;
+    const ordered: typeof existing = [
+      ...noSeqRows.filter((l) => !lastSeqTime || tsMs(l.ts) <= lastSeqTime),
+      ...seqRows,
+      ...noSeqRows.filter((l) => Boolean(lastSeqTime) && tsMs(l.ts) > lastSeqTime),
+    ];
+    merged[unit.id] = stageLogWindow(ordered);
   }
   return merged;
 }
@@ -151,10 +184,16 @@ export function applyWorkspaceSseEvent(
     const alreadyHasCard = item.messages.some(
       (m) => m.type === "repair" && m.stage === unit && m.roundIndex === roundIndex,
     );
+    // A newer repair round supersedes earlier active cards for the same stage.
+    const supersededMessages = item.messages.map((m) =>
+      m.type === "repair" && m.stage === unit && m.roundIndex < roundIndex && (!m.status || m.status === "active")
+        ? { ...m, status: "superseded" as const }
+        : m,
+    );
     const nextMessages = alreadyHasCard
-      ? item.messages
+      ? supersededMessages
       : [
-          ...item.messages,
+          ...supersededMessages,
           {
             type: "repair" as const,
             stage: unit,
@@ -164,6 +203,7 @@ export function applyWorkspaceSseEvent(
             issueCodes,
             summary: typeof data.summary === "string" ? data.summary : undefined,
             timestamp: typeof data.timestamp === "string" ? fmtLocalClock(data.timestamp) : nowHms(),
+            status: "active" as const,
           },
         ];
     return {
@@ -247,11 +287,15 @@ export function applyWorkspaceSseEvent(
       return {
         ...item,
         stagesDone: doneSet,
-        messages: item.messages.map((m) =>
-          m.type === "steps" && m.stage === unit && (m.live || /^(当前阶段|正在运行)/.test(m.title))
-            ? { ...m, live: false, open: false, title: "已完成" + stageLabel(unit) }
-            : m,
-        ),
+        messages: item.messages.map((m) => {
+          if (m.type === "steps" && m.stage === unit && (m.live || /^(当前阶段|正在运行)/.test(m.title))) {
+            return { ...m, live: false, open: false, title: "已完成" + stageLabel(unit) };
+          }
+          if (m.type === "repair" && m.stage === unit && (!m.status || m.status === "active")) {
+            return { ...m, status: "passed" as const };
+          }
+          return m;
+        }),
       };
     }
 
@@ -265,26 +309,51 @@ export function applyWorkspaceSseEvent(
     }
 
     if (uStatus === "cancelled" || uStatus === "failed" || uStatus === "unavailable") {
-      const logEntry = noteText ? { ts: nowHms(), text: noteText } : null;
+      const logEntry = noteText ? { ts: nowHms(), text: noteText, tag: "unit_status" } : null;
+      const repairState = uStatus === "failed" ? "failed" as const : uStatus === "cancelled" ? "cancelled" as const : "active" as const;
+      const isModelFailure = Boolean(noteText) && /(配额|allowance|频率限制|HTTP 4\d\d|HTTP 5\d\d|empty completion|timed? ?out|超时|HarmonyOS|I cannot answer|inference request is invalid)/i.test(noteText);
+      // Backend already writes a sequenced run.log entry for failures; do not push unsequenced rows into stageLogs.
+      // Instead surface a persistent visible error card in the chat panel so model failures never look silent.
+      const lastMsg = item.messages[item.messages.length - 1];
+      const alreadySurfaced = lastMsg && lastMsg.type === "agent" && lastMsg.isError && noteText && lastMsg.text.includes(noteText.slice(0, 80));
+      const errorMsg = (uStatus === "failed" || uStatus === "unavailable") && noteText && !alreadySurfaced
+        ? [{
+            type: "agent" as const,
+            isError: true,
+            text: `**${stageLabel(unit)}${uStatus === "unavailable" ? "未完成" : "执行失败"}**\n\n${noteText}\n\n${
+              isModelFailure
+                ? "这属于模型/提供方异常（配额、限流、拒答、超时或窗口超限）。反复点击“继续推进”使用同一模型大概率仍会失败，建议先切换模型再继续。"
+                : "请先查看失败原因：若为代码或配置问题可直接点“继续推进”重试，或前往阶段详情调整模型后重跑。"
+            }`,
+            actionButtons: [
+              { label: isModelFailure ? "切换模型配置" : "调整模型与复杂度", kind: "open-settings" as const },
+              { label: "用当前配置继续推进", kind: "resume" as const },
+            ],
+          }]
+        : [];
       return {
         ...item,
         currentStage: unit,
         status: uStatus === "failed" ? "failed" : "paused",
         activeRunId: null,
         stagesDone: item.stagesDone.filter(id => id !== unit),
-        stageLogs: logEntry
-          ? { ...item.stageLogs, [unit]: stageLogWindow([...(item.stageLogs[unit] || []), logEntry]) }
-          : item.stageLogs,
-        messages: item.messages.map((m) =>
-          m.type === "steps" && m.live
-            ? {
+        messages: [
+          ...errorMsg,
+          ...item.messages.map((m) => {
+            if (m.type === "steps" && m.live) {
+              return {
                 ...m, live: false,
                 title: stageLabel(unit) + (uStatus === "unavailable" ? "检查未完成，可继续推进" :
                   uStatus === "cancelled" ? "已停止" : "执行失败"),
                 logs: logEntry ? [...m.logs, logEntry].slice(-40) : m.logs,
-              }
-            : m,
-        ),
+              };
+            }
+            if (m.type === "repair" && m.stage === unit && (!m.status || m.status === "active") && repairState !== "active") {
+              return { ...m, status: repairState };
+            }
+            return m;
+          }),
+        ],
       };
     }
   }
@@ -377,7 +446,7 @@ export function applyWorkspaceSseEvent(
     const tsRaw = typeof data.timestamp === "string" ? data.timestamp : "";
     const ts = tsRaw ? fmtLocalClock(tsRaw) : nowHms();
     const seq = typeof data.seq === "number" ? data.seq : undefined;
-    if (seq && item.stageLogs[targetUnit]?.some(l => l.seq === seq)) return item;
+    if (seq && stageArrayHasSeq(item.stageLogs[targetUnit], seq)) return item;
     const entry: StageLogEntry = {
       ts, text: data.message, seq,
       tag: typeof data.tag === "string" ? data.tag : undefined,
@@ -457,6 +526,14 @@ export function useWorkspaceSync({
         const current = worksRef.current;
         // Discard an old list if the user added/deleted a project while it was in flight.
         if (initialIds.size !== current.length || current.some(item => !initialIds.has(item.id))) return;
+        const liveIds = new Set(metas.map((m) => m.project_id));
+        for (const key of Array.from(refreshSeqRef.current.keys())) {
+          if (!liveIds.has(key)) {
+            refreshSeqRef.current.delete(key);
+            logSeqRef.current.delete(key);
+            incompleteRef.current.delete(key);
+          }
+        }
         if (!metas.length) {
           if (current.some(w => !w.isDemo)) {
             const demos = createSeedWorks();
@@ -734,10 +811,17 @@ export function useWorkspaceSync({
     // Files are often written by child processes without an SSE event. Only request
     // changed panels, even while paused, without replacing a user's current draft or tab.
     let lastIdleSyncAt = 0;
+    let lastSeenOpId: string | null | undefined = undefined;
+    let lastOpChangedAt = Date.now();
     const sync = async (force = false) => {
       if (cancelled || (document.hidden && versions.workflow)) return;
       const active = activeWorkRef.current;
-      const busy = active?.status === "running" || Boolean(active?.activeOpId);
+      if ((active?.activeOpId || null) !== (lastSeenOpId || null)) {
+        lastSeenOpId = active?.activeOpId || null;
+        lastOpChangedAt = Date.now();
+      }
+      const staleOpOnly = Boolean(active?.activeOpId) && active?.status !== "running" && Date.now() - lastOpChangedAt > 10 * 60_000;
+      const busy = active?.status === "running" || (Boolean(active?.activeOpId) && !staleOpOnly);
       if (!force && !busy && versions.workflow && Date.now() - lastIdleSyncAt < IDLE_POLL_INTERVAL_MS) return;
       if (polling) { reschedule = true; return; }
       polling = true;

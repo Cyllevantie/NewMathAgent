@@ -23,6 +23,13 @@ DEFAULT_STATIC_CONSTITUTION = (
     "4. Respect FOCUS_PATCH_SCOPE when present and never modify locked upstream artifacts.\n"
     "5. Edit one file at a time: read, edit, then re-read before the next edit to the same file. "
     "Never batch several Edit/Write calls for one file in a single tool round.\n"
+    "6. All relative tool paths are resolved against work/ (cwd): read/write reports as reports/..., "
+    "paper as paper/..., code as code/..., results as results/..., raw uploads as ../产物/原始数据/... "
+    "(never write work/reports or work/paper, which creates work/work/...).\n"
+    "7. Grep uses JavaScript regular expressions: use [\\u4e00-\\u9fff] (not \\x{4e00}) and do not use (?i) inline flags "
+    "(use Bash grep -inE for case-insensitive searches).\n"
+    "8. Never call Read without offset/limit on JSON/CSV files larger than 200 KB; inspect keys or summary stats "
+    "via a short python -c script or Grep first.\n"
 )
 
 
@@ -115,11 +122,18 @@ def _format_dynamic_tail(
             sections.append("## User Decisions\n" + "\n".join(block_parts))
 
     if repair_ticket is not None:
+        # Never drop findings: the first 10 get full descriptions, any remaining items are listed
+        # with compact descriptions so a judge finding cannot silently disappear from repair.
+        shown = repair_ticket.issues
         issue_lines = [
             f"- [{i.severity}] {i.code} ({i.location}): {i.description}"
             + (f" 建议核查：{i.suggestion[:300]}" if i.suggestion else "")
-            for i in repair_ticket.issues[:10]
+            for i in shown[:10]
         ]
+        for i in shown[10:]:
+            issue_lines.append(
+                f"- [{i.severity}] {i.code} ({i.location}): {i.description[:240]}"
+            )
         ticket_block = (
             f"ticket_id: {repair_ticket.ticket_id} (repair round {repair_ticket.round_index})\n"
             f"summary: {repair_ticket.summary}\n"

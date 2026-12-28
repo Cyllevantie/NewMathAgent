@@ -1,7 +1,7 @@
 /* Interactive Mode A vector DiagramScene & Mode B Data Chart canvas matching prototype 1:1. */
 
 import katex from "katex";
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChartSvgStage } from "../atlas/TemplateVectorStage";
 import { renderChartSvg } from "../../lib/figures/chartSvg";
 import { computeEdgePath, renderIconSvg } from "../../lib/figures/flowchartSvg";
@@ -94,28 +94,42 @@ export function WorkbenchCanvas({
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === "Space" && !/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement)?.tagName || "")) {
+      const targetEl = e.target as HTMLElement | null;
+      if (e.code === "Space" && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(targetEl?.tagName || "") && !targetEl?.isContentEditable) {
         spaceHeldRef.current = true;
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.code === "Space") spaceHeldRef.current = false;
     };
+    const onBlur = () => { spaceHeldRef.current = false; };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
     };
   }, []);
 
-  // Classic smooth 60fps mouse-wheel zoom
-  const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.09 : 1 / 1.09;
-    const next = Math.max(0.3, Math.min(2.2, Number((zoom * factor).toFixed(2))));
-    onZoomChange(next);
-  };
+  // Non-passive wheel zoom: React synthetic onWheel is passive, so attach native { passive: false } to prevent scroll chaining.
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const onZoomRef = useRef(onZoomChange);
+  onZoomRef.current = onZoomChange;
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const onNativeWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.09 : 1 / 1.09;
+      const next = Math.max(0.3, Math.min(2.2, Number(((zoomRef.current || 1) * factor).toFixed(2))));
+      onZoomRef.current(next);
+    };
+    vp.addEventListener("wheel", onNativeWheel, { passive: false });
+    return () => vp.removeEventListener("wheel", onNativeWheel);
+  }, [viewportRef]);
 
   // Middle-drag or Space+drag viewport pan
   const onViewportPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -231,7 +245,7 @@ export function WorkbenchCanvas({
           }
         }
         return prev;
-      });
+      }, false, item.key);
     };
 
     const onUp = () => {
@@ -286,7 +300,7 @@ export function WorkbenchCanvas({
           if (a) Object.assign(a, { x, y, w, h });
         }
         return prev;
-      });
+      }, false, item.key);
     };
     const onUp = () => {
       window.removeEventListener("pointermove", onMove);
@@ -320,7 +334,7 @@ export function WorkbenchCanvas({
   );
 
   return (
-    <div className="wb-viewport" id="wb-viewport" ref={viewportRef} onWheel={onWheel} onPointerDown={onViewportPointerDown}>
+    <div className="wb-viewport" id="wb-viewport" ref={viewportRef} onPointerDown={onViewportPointerDown}>
       <div
         className={`wb-artboard-wrap${grayscale ? " grayscale-preview" : ""}`}
         id="wb-artboard-wrap"
@@ -605,7 +619,7 @@ export function WorkbenchCanvas({
                               const target = prev.scene?.nodes.find((x) => x.id === n.id);
                               if (target) target.label = ev.target.value;
                               return prev;
-                            })
+                            }, true, item.key)
                           }
                           onBlur={() => setEditingNodeId(null)}
                           onKeyDown={(ev) => {

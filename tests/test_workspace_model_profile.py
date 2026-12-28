@@ -114,12 +114,12 @@ def test_workspace_model_profile_api_isolation_and_concurrent_cards(tmp_path: Pa
 
     ws_a_id = client.post(
         "/api/workspaces",
-        json={"name": "Paper A", "contest": "mcm", "u1_confirm_mode": "manual"},
-    ).json()["workspace"]["project_id"]
+        data={"name": "Paper A", "contest": "mcm", "u1_confirm_mode": "manual"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
     ws_b_id = client.post(
         "/api/workspaces",
-        json={"name": "Paper B", "contest": "cumcm", "u1_confirm_mode": "auto"},
-    ).json()["workspace"]["project_id"]
+        data={"name": "Paper B", "contest": "cumcm", "u1_confirm_mode": "auto"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
 
     # 1. Dry-run validate rejects custom endpoint without API key and creates no files.
     bad_validate = client.post(
@@ -314,11 +314,11 @@ def test_workspace_override_ignores_ambient_vision_env_but_global_keeps_it(tmp_p
         },
     ).json()["card"]
     ws_a_id = client.post(
-        "/api/workspaces", json={"name": "Paper A", "contest": "mcm", "u1_confirm_mode": "manual"},
-    ).json()["workspace"]["project_id"]
+        "/api/workspaces", data={"name": "Paper A", "contest": "mcm", "u1_confirm_mode": "manual"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
     ws_b_id = client.post(
-        "/api/workspaces", json={"name": "Paper B", "contest": "mcm", "u1_confirm_mode": "manual"},
-    ).json()["workspace"]["project_id"]
+        "/api/workspaces", data={"name": "Paper B", "contest": "mcm", "u1_confirm_mode": "manual"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
     save = client.post(
         f"/api/workspaces/{ws_a_id}/model_profile",
         json={
@@ -375,11 +375,11 @@ def test_two_workspaces_start_concurrently_with_distinct_profiles(tmp_path: Path
         },
     ).json()["card"]
     ws_a_id = client.post(
-        "/api/workspaces", json={"name": "Concurrent A", "contest": "mcm", "u1_confirm_mode": "auto"},
-    ).json()["workspace"]["project_id"]
+        "/api/workspaces", data={"name": "Concurrent A", "contest": "mcm", "u1_confirm_mode": "auto"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
     ws_b_id = client.post(
-        "/api/workspaces", json={"name": "Concurrent B", "contest": "mcm", "u1_confirm_mode": "auto"},
-    ).json()["workspace"]["project_id"]
+        "/api/workspaces", data={"name": "Concurrent B", "contest": "mcm", "u1_confirm_mode": "auto"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
     save = client.post(
         f"/api/workspaces/{ws_a_id}/model_profile",
         json={
@@ -459,8 +459,8 @@ def test_card_update_and_delete_sync_workspace_profiles(tmp_path: Path, monkeypa
         },
     ).json()["card"]
     ws_id = client.post(
-        "/api/workspaces", json={"name": "Card Sync Workspace", "contest": "mcm", "u1_confirm_mode": "manual"},
-    ).json()["workspace"]["project_id"]
+        "/api/workspaces", data={"name": "Card Sync Workspace", "contest": "mcm", "u1_confirm_mode": "manual"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
     save = client.post(
         f"/api/workspaces/{ws_id}/model_profile",
         json={

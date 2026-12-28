@@ -93,6 +93,18 @@ def evaluate_cache_alerts(steps: Iterable[TelemetryStep]) -> list[CacheAlert]:
     warned_sessions: set[str] = set()
     last_reported_step_by_session: dict[str, TelemetryStep] = {}
     pending_live_cut_baseline: dict[str, tuple[float, int, int]] = {}
+    # Condition-style alerts stay active only while the session's latest reported usage still
+    # matches them, so a recovered cache no longer pins the health lamp red for the rest of the run.
+    active: dict[tuple[str, str], CacheAlert] = {}
+    order: list[tuple[str, str]] = []
+
+    def put(key: tuple[str, str], alert: CacheAlert) -> None:
+        if key not in active:
+            order.append(key)
+        active[key] = alert
+
+    def clear_session(code: str, sid: str) -> None:
+        active.pop((sid, code), None)
 
     for step in ordered:
         sid = step.session_id or "__default__"
@@ -113,6 +125,8 @@ def evaluate_cache_alerts(steps: Iterable[TelemetryStep]) -> list[CacheAlert]:
             last_reported_step_by_session.pop(sid, None)
             zero_streak_by_session.pop(sid, None)
             reported_steps_by_session.pop(sid, None)
+            clear_session("cache_not_effective", sid)
+            clear_session("live_cut_prefix_regression", sid)
         if step.event_kind != "model_step":
             continue
 
@@ -121,6 +135,7 @@ def evaluate_cache_alerts(steps: Iterable[TelemetryStep]) -> list[CacheAlert]:
             zero_streak_by_session.pop(sid, None)
             last_reported_step_by_session.pop(sid, None)
             pending_live_cut_baseline.pop(sid, None)
+            clear_session("cache_not_effective", sid)
             continue
 
         reported_step_no = reported_steps_by_session.get(sid, 0) + 1
@@ -133,34 +148,44 @@ def evaluate_cache_alerts(steps: Iterable[TelemetryStep]) -> list[CacheAlert]:
             one_token_streak[sid] = (count + 1, first_input)
             if count >= 4 and step.input_tokens != first_input and sid not in warned_sessions:
                 warned_sessions.add(sid)
-                alerts.append(CacheAlert(
-                    code="cache_counter_pattern", severity="yellow", unit=step.unit, timestamp=step.timestamp,
-                    session_id=step.session_id, step_index=step.step_index,
-                    message="连续多步输入长度变化，但未命中缓存的输入始终只有 1 token。请核对服务商回报，节省金额仅供估算。",
-                    details={"consecutive_steps": count + 1, "uncached_tokens": 1},
-                ))
+                put(
+                    (sid, f"cache_counter_pattern@{step.step_index}"),
+                    CacheAlert(
+                        code="cache_counter_pattern", severity="yellow", unit=step.unit, timestamp=step.timestamp,
+                        session_id=step.session_id, step_index=step.step_index,
+                        message="连续多步输入长度变化，但未命中缓存的输入始终只有 1 token。请核对服务商回报，节省金额仅供估算。",
+                        details={"consecutive_steps": count + 1, "uncached_tokens": 1},
+                    ),
+                )
         else:
             one_token_streak.pop(sid, None)
 
-        # Alert 1 (red): >= 2 consecutive reported steps with cache_read==0 and input>4096 in same session.
+        # Alert 1 (red): >= 2 consecutive reported zero-read steps AFTER the cold-start first two
+        # reported steps. Step 1-2 are exempt; a later non-zero cache read clears the alert.
         if step.cache_status == "reported" and step.cache_read_tokens == 0 and step.input_tokens > 4096:
-            streak = zero_streak_by_session.get(sid, 0) + 1
-            zero_streak_by_session[sid] = streak
-            if streak >= 2 and reported_step_no > 2 and (streak == 2 or reported_step_no == 3):
-                alerts.append(
-                    CacheAlert(
-                        code="cache_not_effective",
-                        severity="red",
-                        message="同会话连续两步以上缓存命中为 0（已排除冷启动前两步），请检查中转站是否透传 cache_control 或提示词前缀是否漂移。",
-                        step_index=step.step_index,
-                        session_id=step.session_id,
-                        unit=step.unit,
-                        timestamp=step.timestamp,
-                        details={"consecutive_zero_steps": streak, "input_tokens": step.input_tokens},
+            if reported_step_no <= 2:
+                zero_streak_by_session[sid] = 0
+            else:
+                streak = zero_streak_by_session.get(sid, 0) + 1
+                zero_streak_by_session[sid] = streak
+                if streak >= 2:
+                    put(
+                        (sid, "cache_not_effective"),
+                        CacheAlert(
+                            code="cache_not_effective",
+                            severity="red",
+                            message="同会话连续两步以上缓存命中为 0（已排除冷启动前两步），请检查中转站是否透传 cache_control 或提示词前缀是否漂移。",
+                            step_index=step.step_index,
+                            session_id=step.session_id,
+                            unit=step.unit,
+                            timestamp=step.timestamp,
+                            details={"consecutive_zero_steps": streak, "input_tokens": step.input_tokens},
+                        ),
                     )
-                )
         elif step.cache_status == "reported":
             zero_streak_by_session[sid] = 0
+            if step.cache_read_tokens > 0:
+                clear_session("cache_not_effective", sid)
 
         # Alert 2 (yellow): >300s gap between adjacent steps followed by >40% hit-rate drop.
         prev_step = last_reported_step_by_session.get(sid)
@@ -175,7 +200,8 @@ def evaluate_cache_alerts(steps: Iterable[TelemetryStep]) -> list[CacheAlert]:
             gap_s = (t_curr - t_prev) if (t_prev is not None and t_curr is not None) else step.elapsed_s
             drop = prev_step.cache_hit_rate - step.cache_hit_rate
             if gap_s > 300.0 and drop > 0.40:
-                alerts.append(
+                put(
+                    (sid, f"ttl_expired_drop@{step.step_index}"),
                     CacheAlert(
                         code="ttl_expired_drop",
                         severity="yellow",
@@ -189,7 +215,7 @@ def evaluate_cache_alerts(steps: Iterable[TelemetryStep]) -> list[CacheAlert]:
                             "previous_hit_rate": round(prev_step.cache_hit_rate, 4),
                             "current_hit_rate": round(step.cache_hit_rate, 4),
                         },
-                    )
+                    ),
                 )
 
         # Alert 3 (red): live_cut followed immediately by >25% hit-rate drop in same session.
@@ -205,7 +231,8 @@ def evaluate_cache_alerts(steps: Iterable[TelemetryStep]) -> list[CacheAlert]:
                     if negative_roi
                     else f"（本次省 {cut_tokens_saved:,} vs 冷重算 {cold_recompute_tokens:,}）"
                 )
-                alerts.append(
+                put(
+                    (sid, "live_cut_prefix_regression"),
                     CacheAlert(
                         code="live_cut_prefix_regression",
                         severity="red",
@@ -223,13 +250,16 @@ def evaluate_cache_alerts(steps: Iterable[TelemetryStep]) -> list[CacheAlert]:
                             "net_tokens": net_tokens,
                             "negative_roi": negative_roi,
                         },
-                    )
+                    ),
                 )
+            else:
+                # The next normal step after a healthy cut clears any earlier regression alert.
+                clear_session("live_cut_prefix_regression", sid)
 
         if step.cache_status == "reported" and step.cache_hit_rate is not None:
             last_reported_step_by_session[sid] = step
 
-    return alerts
+    return [active[key] for key in order if key in active]
 
 
 def _health_lamp(cache_status: CacheStatus, hit_rate: float | None) -> str:
@@ -326,7 +356,9 @@ def _aggregate_bucket(steps: list[TelemetryStep]) -> dict[str, Any]:
         if cache_status == "reported" and reported_input > 0
         else None
     )
-    pricing_known = unknown_pricing_steps == 0 and known_pricing_steps > 0
+    # A single unpriced model must not erase the cost of priced steps. Keep the priced subtotal
+    # and disclose the unpriced count separately instead of reporting a global 0.
+    pricing_known = known_pricing_steps > 0
     return {
         "cache_status": cache_status,
         "weighted_hit_rate": weighted_rate,
@@ -336,6 +368,8 @@ def _aggregate_bucket(steps: list[TelemetryStep]) -> dict[str, Any]:
         "yellow_alert_count": 0,
         "pricing_known": pricing_known,
         "pricing_estimated": pricing_known,
+        "priced_step_count": known_pricing_steps,
+        "unpriced_step_count": unknown_pricing_steps,
         "step_count": model_steps,
         "input_tokens": total_input,
         "uncached_input_tokens": total_uncached,
@@ -505,6 +539,8 @@ class TelemetryStore:
             "health_lamp": t1["health_lamp"],
             "cache_saved_usd": t1["cache_saved_usd"],
             "pricing_known": t1.get("pricing_known", False),
+            "priced_step_count": t1.get("priced_step_count", 0),
+            "unpriced_step_count": t1.get("unpriced_step_count", 0),
             "live_cut_count": t1["live_cut_count"],
             "alert_count": len(panel["alerts"]),
             "red_alert_count": t1.get("red_alert_count", 0),

@@ -751,7 +751,10 @@
 }
 .todo-prio.is-high { background: var(--red-soft, rgba(220, 38, 38, 0.12)); color: var(--red, #dc2626); }
 .todo-prio.is-medium { background: var(--yellow-soft); color: var(--yellow); }
-.todo-more-hint { font-size: 10.5px; color: var(--brand); padding-left: 19px; margin-top: 1px; }
+.todo-more-hint { display: block; width: 100%; font-size: 10.5px; font-family: inherit; color: var(--brand); background: transparent; border: none; padding: 2px 0 2px 19px; margin-top: 1px; cursor: pointer; text-align: left; border-radius: 3px; }
+.todo-more-hint:hover { background: var(--brand-soft); }
+.todo-more-hint:focus-visible { outline: 1px solid var(--brand-border); outline-offset: 1px; }
+.detached-work-banner { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; margin-bottom: 8px; border: 1px solid var(--brand-border); border-radius: var(--radius-sm); background: var(--brand-soft); font-size: 11.5px; color: var(--text-primary); flex-shrink: 0; }
 .log-window-bar {
   display: flex;
   align-items: center;
@@ -1647,6 +1650,7 @@
   flex-direction: column;
   min-width: 300px;
   min-height: 0;
+  position: relative;
   background-color: var(--bg-canvas);
   background-image: var(--bg-canvas-pattern);
   background-size: var(--bg-canvas-size, auto);
@@ -1735,17 +1739,24 @@
   font-weight: 600;
 }
 
+/* Floating dock for minimized previews: overlays bottom edge without pushing .aside-body down. */
 .minimized-dock {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 10px;
+  z-index: 12;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 6px 16px;
-  background: var(--bg-subtle);
-  border-bottom: 1px solid var(--border);
-  max-height: 78px;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  max-height: 84px;
   overflow-y: auto;
-  flex-shrink: 0;
 }
 .min-tab {
   display: inline-flex;
@@ -1914,7 +1925,7 @@
   position: fixed;
   right: 16px;
   bottom: 16px;
-  z-index: 9999;
+  z-index: var(--z-floating);
   pointer-events: auto;
   display: inline-flex;
   align-items: center;

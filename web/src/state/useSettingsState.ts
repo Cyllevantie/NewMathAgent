@@ -533,31 +533,24 @@ export function useSettingsState(showToast: (msg: string) => void) {
       const existingProfile = cachedWorkspaceProfile?.hasOverride
         ? cachedWorkspaceProfile.rawProfile
         : backendProfileRef.current;
-      const [studioResult, profileResult] = await Promise.allSettled([
-        saveStudioSettings({
-          default_output_dir: payload.defaultOutputDir || defaultOutputDir,
-          default_contest: payload.defaultContest,
-          default_confirm_mode: payload.defaultConfirmMode,
-        }),
-        (async () => {
-          const backendPayload = settingsToBackendProfile(payload.modelSettings, existingProfile);
-          return saveWorkspaceModelProfile(
+      // Workspace-scoped save only persists the workspace model profile. It must never
+      // rewrite the global studio defaults (output dir / contest / confirm mode).
+      let profileResult: PromiseSettledResult<BackendModelProfileResponse & { has_override: boolean; project_id: string }>;
+      try {
+        const backendPayload = settingsToBackendProfile(payload.modelSettings, existingProfile);
+        profileResult = {
+          status: "fulfilled",
+          value: await saveWorkspaceModelProfile(
             projectId,
             backendPayload,
             payload.apiKey,
             payload.routeApiKeys as Record<string, string> | undefined,
             payload.extraSecrets,
-          );
-        })(),
-      ]);
-      if (studioResult.status === "rejected") {
-        const errText = studioResult.reason instanceof Error ? studioResult.reason.message : "";
-        showToast(`保存目录/赛事默认配置失败：${errText || "请检查输出目录路径"}`);
-        return false;
+          ),
+        };
+      } catch (reason) {
+        profileResult = { status: "rejected", reason };
       }
-      setDefaultOutputDir(payload.defaultOutputDir || defaultOutputDir);
-      setDefaultContest(payload.defaultContest);
-      setDefaultConfirmMode(payload.defaultConfirmMode);
       if (profileResult.status === "rejected") {
         const errText = profileResult.reason instanceof Error ? profileResult.reason.message : "";
         const msg = formatProviderError(errText, "保存当前工作区模型配置失败");

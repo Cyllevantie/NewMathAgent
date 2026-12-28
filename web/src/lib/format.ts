@@ -44,7 +44,7 @@ export function fmtBytes(bytes?: number): string {
 }
 
 export function effortShort(id?: EffortLevel | string | null): string {
-  if (id === "enabled") return "开启";
+  if (id === "enabled") return "标准";
   const lv = EFFORT_LEVELS.find((e) => e.id === id);
   return lv ? lv.short : id || "中";
 }

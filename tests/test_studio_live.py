@@ -24,7 +24,8 @@ PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4
 def studio(tmp_path):
     app, _ = _make_app(tmp_path)
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "Live", "contest": "cumcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "Live", "contest": "cumcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         yield client, "/api/workspaces/" + pid, app.state.workspace_manager.workspace_paths(pid)
 
 

@@ -70,8 +70,8 @@ def test_studio_settings_and_dir_browser_and_open_location_guard(tmp_path: Path)
         # 3. Create workspace with custom output_dir and verify open-location boundary guard.
         ws_resp = client.post(
             "/api/workspaces",
-            json={"name": "Studio Parity", "contest": "mcm", "output_dir": str(out_dir)},
-        )
+            data={"name": "Studio Parity", "contest": "mcm", "output_dir": str(out_dir)},
+            files=[("files", ("problem.txt", b"Problem statement", "text/plain"))])
         assert ws_resp.status_code == 200
         pid = ws_resp.json()["workspace"]["project_id"]
         ws = app.state.workspace_manager.workspace_paths(pid)
@@ -130,7 +130,8 @@ def test_studio_logs_documents_revisions_undo_durations_and_mirror(tmp_path: Pat
     mirror_dir.mkdir()
 
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "Full Flow", "contest": "cumcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "Full Flow", "contest": "cumcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         ws = app.state.workspace_manager.workspace_paths(pid)
 
         # 1. Stage durations tracked via UnitLedger.

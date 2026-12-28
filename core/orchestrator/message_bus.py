@@ -179,6 +179,10 @@ def format_repair_delta_prompt(msg: BusMessage) -> str:
                     lines.append("    建议核查：" + str(iss["suggestion"])[:300])
             else:
                 lines.append(f"  - {iss}")
+        if len(issues) > 10:
+            lines.append("  - 其余问题（详见完整票据）：" + "、".join(
+                str(i.get("code", "")) if isinstance(i, dict) else str(i)[:80] for i in issues[10:]
+            ))
     if msg.unit == "U2" and msg.kind == "repair_ticket":
         lines.append(
             "复核要求：若改动、移动或重写任何 `eq:<scope>:<name>` 推导块，必须重新调用 "

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { testCardConnection } from "../../api/client";
 import type { ModelCardItem } from "../../types/studio";
+import { Icon } from "../common/Icon";
 
 interface ModelCardsSectionProps {
   cards: ModelCardItem[];
@@ -10,6 +11,7 @@ interface ModelCardsSectionProps {
   onAdd: () => void;
   onEdit: (card: ModelCardItem) => void;
   onDelete: (card: ModelCardItem) => void;
+  collapsible?: boolean;
 }
 
 const API_SHORT: Record<string, string> = {
@@ -40,10 +42,12 @@ const SLOT_LABELS: Record<string, string> = {
 };
 
 function formatContextTag(preset: string, cw?: number): string {
-  if (preset === "1m") return "1M 窗口";
-  if (preset === "500k") return "500K 窗口";
+  if (cw && cw < 480_000 && preset !== "1m") return `${Math.round(cw / 1024)}K 窗口`;
+  if (preset === "1m" && (!cw || cw >= 900_000)) return "1M 窗口";
+  if (preset === "500k" && (!cw || cw >= 480_000)) return "500K 窗口";
   if (cw && cw >= 900_000) return "自动 · 1M";
   if (cw && cw >= 400_000) return "自动 · 500K";
+  if (cw) return `实际 ${Math.round(cw / 1024)}K`;
   return "自动 · 最高可用";
 }
 
@@ -55,10 +59,11 @@ function isFigureCard(card: ModelCardItem): boolean {
   );
 }
 
-export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, onDelete }: ModelCardsSectionProps) {
-  const [testingId, setTestingId] = useState<string | null>(null);
+export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, onDelete, collapsible = false }: ModelCardsSectionProps) {
+  const [testingIds, setTestingIds] = useState<Set<string>>(() => new Set());
   const [testBadges, setTestBadges] = useState<Record<string, { ok: boolean; text: string }>>({});
   const [filterKind, setFilterKind] = useState<"all" | "general" | "image_gen">("all");
+  const [collapsed, setCollapsed] = useState(false);
 
   const generalCount = cards.filter((c) => !isFigureCard(c)).length;
   const figureCount = cards.filter((c) => isFigureCard(c)).length;
@@ -69,7 +74,7 @@ export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, on
       : cards.filter((c) => (filterKind === "image_gen" ? isFigureCard(c) : !isFigureCard(c)));
 
   const handleQuickTest = async (card: ModelCardItem) => {
-    setTestingId(card.id);
+    setTestingIds((prev) => new Set(prev).add(card.id));
     const t0 = performance.now();
     try {
       const res = await testCardConnection({
@@ -94,7 +99,11 @@ export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, on
         [card.id]: { ok: false, text: err instanceof Error ? err.message : "测试失败" },
       }));
     } finally {
-      setTestingId(null);
+      setTestingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(card.id);
+        return next;
+      });
     }
   };
 
@@ -108,25 +117,25 @@ export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, on
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          {showFilterTabs && (
+          {showFilterTabs && !(collapsible && collapsed) && (
             <div className="card-kind-tabs" role="tablist" aria-label="筛选卡片类型">
               <button
                 type="button"
-                className={`card-kind-tab${filterKind === "all" ? " active" : ""}`}
+                role="tab" aria-selected={filterKind === "all"} className={`card-kind-tab${filterKind === "all" ? " active" : ""}`}
                 onClick={() => setFilterKind("all")}
               >
                 全部 ({cards.length})
               </button>
               <button
                 type="button"
-                className={`card-kind-tab${filterKind === "general" ? " active" : ""}`}
+                role="tab" aria-selected={filterKind === "general"} className={`card-kind-tab${filterKind === "general" ? " active" : ""}`}
                 onClick={() => setFilterKind("general")}
               >
                 通用 ({generalCount})
               </button>
               <button
                 type="button"
-                className={`card-kind-tab${filterKind === "image_gen" ? " active" : ""}`}
+                role="tab" aria-selected={filterKind === "image_gen"} className={`card-kind-tab${filterKind === "image_gen" ? " active" : ""}`}
                 onClick={() => setFilterKind("image_gen")}
               >
                 绘图 ({figureCount})
@@ -136,10 +145,22 @@ export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, on
           <button type="button" className="btn btn-primary btn-sm" onClick={onAdd}>
             + 添加模型和 Key
           </button>
+          {collapsible && (
+            <button
+              type="button"
+              className="section-collapse-btn"
+              aria-expanded={!collapsed}
+              title={collapsed ? "展开我的模型卡片" : "收起我的模型卡片"}
+              onClick={() => setCollapsed((v) => !v)}
+            >
+              {collapsed ? "展开" : "收起"}
+              <Icon name={collapsed ? "chevron-down" : "chevron-up"} size={11} />
+            </button>
+          )}
         </div>
       </div>
 
-      {cards.length === 0 ? (
+      {collapsible && collapsed ? null : cards.length === 0 ? (
         <div
           style={{
             padding: "16px 14px",
@@ -167,11 +188,11 @@ export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, on
                     <button
                       type="button"
                       className="btn btn-xs"
-                      disabled={testingId === card.id}
+                      disabled={testingIds.has(card.id)}
                       title="测试此卡片连通性"
                       onClick={() => void handleQuickTest(card)}
                     >
-                      {testingId === card.id ? "…" : "测连通"}
+                      {testingIds.has(card.id) ? "…" : "测连通"}
                     </button>
                     <button type="button" className="btn btn-xs" onClick={() => onEdit(card)}>
                       编辑

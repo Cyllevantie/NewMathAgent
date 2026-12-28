@@ -1,6 +1,6 @@
 /* Discussion sub-agent controller handling front-desk chat, proposals, cancellation, epoch resets, and countdown sync. */
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   applyCountdownToMessages,
   buildDiscussionPayload,
@@ -68,7 +68,26 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
     showToast,
   } = params;
 
-  const [composerBusy, setComposerBusy] = useState(false);
+  const [composerBusyState, setComposerBusyState] = useState(false);
+  const composerBusyWorkIdRef = useRef("");
+  const [composerBusyWorkId, setComposerBusyWorkId] = useState("");
+  const composerBusyRef = useRef(false);
+  const pendingPostsRef = useRef<Set<string>>(new Set());
+  const setComposerBusy = useCallback((next: boolean, forWorkId?: string) => {
+    if (next) {
+      const targetId = forWorkId || composerBusyWorkIdRef.current || activeWorkRef.current?.id || "";
+      composerBusyWorkIdRef.current = targetId;
+      setComposerBusyWorkId(targetId);
+      setComposerBusyState(true);
+      composerBusyRef.current = true;
+    } else {
+      if (forWorkId && composerBusyWorkIdRef.current && composerBusyWorkIdRef.current !== forWorkId) return;
+      composerBusyWorkIdRef.current = "";
+      setComposerBusyWorkId("");
+      setComposerBusyState(false);
+      composerBusyRef.current = false;
+    }
+  }, []);
   const [composerStatus, setComposerStatus] = useState<{ tone: "" | "thinking" | "done"; text: string }>({
     tone: "",
     text: "",
@@ -83,6 +102,13 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
   });
   const cancelledCurrentRef = useRef(false);
   const liveThoughtRef = useRef<{ workId: string; entries: ThoughtEntry[] }>({ workId: "", entries: [] });
+
+  useEffect(() => {
+    return () => {
+      if (pendingSendTimerRef.current) window.clearTimeout(pendingSendTimerRef.current);
+      if (statusCollapseTimerRef.current) window.clearTimeout(statusCollapseTimerRef.current);
+    };
+  }, []);
 
   const scheduleClearStatus = useCallback((delayMs = 1500) => {
     if (statusCollapseTimerRef.current) window.clearTimeout(statusCollapseTimerRef.current);
@@ -101,7 +127,7 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
             prev.map((w) => (w.id === workId ? { ...w, activeOpId: opId, activeOpKind: kind } : w)),
           );
           if (activeWorkRef.current?.id === workId && kind === "discussion_chat") {
-            setComposerBusy(true);
+            setComposerBusy(true, workId);
           }
         }
         return;
@@ -136,15 +162,38 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
           activeOpRef.current = { workId: "", opId: null, kind: null };
         }
         setWorks((prev) =>
-          prev.map((w) => (w.id === workId && w.activeOpId === opId ? { ...w, activeOpId: null, activeOpKind: null } : w)),
+          prev.map((w) => {
+            if (w.id !== workId) return w;
+            const byId = Boolean(opId && w.activeOpId === opId);
+            const byKind = Boolean(w.activeOpId && kind && w.activeOpKind === kind);
+            if (byId || byKind || (kind === "discussion_chat" && w.activeOpKind === "discussion_chat")) {
+              return { ...w, activeOpId: null, activeOpKind: null };
+            }
+            return w;
+          }),
         );
+        if (kind === "discussion_chat" && !pendingPostsRef.current.has(workId) && composerBusyWorkIdRef.current === workId) {
+          setComposerBusy(false, workId);
+          setComposerStatus({ tone: "done", text: "已停止生成" });
+          scheduleClearStatus(1300);
+        }
       }
     },
     [activeWorkRef, setWorks],
   );
 
-  const stopComposerGeneration = useCallback(async () => {
+  const stopComposerGeneration = useCallback(async (targetWorkId?: string) => {
     const curWork = activeWorkRef.current;
+    if (targetWorkId && (!curWork || curWork.id !== targetWorkId)) {
+      try {
+        const st = await fetchWorkspaceStatus(targetWorkId);
+        const found = (st.active_operations || []).find((o) => !o.cancelled);
+        if (found?.op_id) await cancelOperation(targetWorkId, found.op_id);
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
     if (pendingSendTimerRef.current) {
       window.clearTimeout(pendingSendTimerRef.current);
       pendingSendTimerRef.current = null;
@@ -185,9 +234,11 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
       }
     }
 
-    activeOpRef.current = { workId: "", opId: null, kind: null };
+    if (activeOpRef.current.workId === curWork.id) {
+      activeOpRef.current = { workId: "", opId: null, kind: null };
+    }
     setWorks((prev) => prev.map((w) => (w.id === curWork.id ? { ...w, activeOpId: null, activeOpKind: null } : w)));
-    setComposerBusy(false);
+    setComposerBusy(false, curWork.id);
     setComposerStatus({ tone: "done", text: "已停止生成" });
     scheduleClearStatus(1300);
   }, [activeWorkRef, scheduleClearStatus, setWorks, showToast]);
@@ -264,7 +315,7 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
         setComposerRegions([]);
         setComposerSlots([]);
       }
-      setComposerBusy(true);
+      setComposerBusy(true, workId);
       cancelledCurrentRef.current = false;
       if (statusCollapseTimerRef.current) window.clearTimeout(statusCollapseTimerRef.current);
       const chatCfg = getChatSubagentConfig(curWork);
@@ -311,6 +362,7 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
       }
 
       /* Real backend workspace: invoke the front-desk ephemeral fork discussion sub-agent. */
+      pendingPostsRef.current.add(workId);
       try {
         const payload = buildDiscussionPayload({
           text,
@@ -497,10 +549,12 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
           ),
         );
         activeOpRef.current = { workId: "", opId: null, kind: null };
-        setComposerBusy(false);
+        setComposerBusy(false, workId);
         setComposerStatus({ tone: "done", text: "请求失败" });
         scheduleClearStatus(1800);
         showToast(msg);
+      } finally {
+        pendingPostsRef.current.delete(workId);
       }
     },
     [
@@ -520,7 +574,12 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
 
   const sendComposerMessage = useCallback(
     async (rawText: string) => {
-      if (composerBusy) {
+      if (composerBusyRef.current) {
+        const busyWid = composerBusyWorkIdRef.current || undefined;
+        await stopComposerGeneration(busyWid);
+        return;
+      }
+      if (composerBusyState) {
         await stopComposerGeneration();
         return;
       }
@@ -533,12 +592,12 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
       );
       await submitDiscussionTurn({ text, quotes, regions, slots });
     },
-    [composerBusy, composerQuotes, composerRegions, composerSlots, stopComposerGeneration, submitDiscussionTurn],
+    [composerBusyState, composerQuotes, composerRegions, composerSlots, stopComposerGeneration, submitDiscussionTurn],
   );
 
   const retryUserMessage = useCallback(
     async (clientMsgId: string) => {
-      if (composerBusy) {
+      if (composerBusyState) {
         showToast("当前有消息正在处理中，请稍候再重试");
         return;
       }
@@ -560,7 +619,7 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
         retryClientMsgId: clientMsgId,
       });
     },
-    [activeWorkRef, composerBusy, showToast, submitDiscussionTurn],
+    [activeWorkRef, composerBusyState, showToast, submitDiscussionTurn],
   );
 
   const commitProposal = useCallback(
@@ -720,7 +779,8 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
 
   return useMemo(
     () => ({
-      composerBusy,
+      composerBusy: composerBusyState,
+      composerBusyWorkId,
       composerStatus,
       sendComposerMessage,
       retryUserMessage,
@@ -732,7 +792,8 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
     }),
     [
       commitProposal,
-      composerBusy,
+      composerBusyState,
+      composerBusyWorkId,
       composerStatus,
       handleOperationEvent,
       resetDiscussion,

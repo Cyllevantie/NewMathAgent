@@ -2,17 +2,12 @@
   "schema_version": 1,
   "profile": "cumcm",
   "rule_basis": "templates/cumcm/profile.json",
-  "max_counted_pages": 25,
-  "target_counted_pages": 25,
+  "max_counted_pages": 30,
+  "target_counted_pages": 30,
   "counted_kinds": [
-    "abstract",
     "ai_statement",
-    "appendix",
     "body",
-    "contents",
-    "cover",
-    "references",
-    "summary"
+    "references"
   ],
   "paper_size_mm": [
     210,

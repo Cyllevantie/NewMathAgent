@@ -8,7 +8,7 @@ import pytest
 
 from core.contracts.app_paths import AppPaths
 from core.templates.template_ingest import ingest_custom_template
-from core.workspace.manager import WorkspaceManager
+from core.workspace.manager import WorkspaceManager, UploadedFile
 from lib.paper_structure import assemble
 
 
@@ -37,7 +37,7 @@ def test_custom_template_compiles_and_loads_as_workspace_package(tmp_path: Path)
     profile = mgr.resolve_contest_profile("trial")
     assert profile.contest_id == "trial" and profile.lang == "en"
     assert "AI使用说明" not in profile.delivery_allowlist
-    assert mgr.create_workspace("Demo", contest="trial").contest_profile == profile
+    assert mgr.create_workspace("Demo", contest="trial", uploaded_files=[UploadedFile(relative_path="problem.txt", content=b"Problem statement")]).contest_profile == profile
     plan = assemble(app.root, template="trial")
     assert plan["template"] == "trial" and plan["inputs"]
     with pytest.raises(FileExistsError):

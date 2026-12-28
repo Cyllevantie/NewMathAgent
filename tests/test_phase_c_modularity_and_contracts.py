@@ -63,7 +63,8 @@ def test_workflow_service_delegates_to_discussion_service(tmp_path: Path) -> Non
     svc = app.state.workflow_service
     assert isinstance(svc.discussion_service, DiscussionService)
     with TestClient(app) as client:
-        pid = client.post("/api/workspaces", json={"name": "Disc Delegate", "contest": "mcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "Disc Delegate", "contest": "mcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         hist = client.get(f"/api/workspaces/{pid}/chat/history")
         assert hist.status_code == 200
         assert hist.json()["project_id"] == pid

@@ -68,7 +68,8 @@ def test_api_refuses_out_of_order_confirmation(tmp_path):
     from core.contracts.app_paths import AppPaths
 
     with TestClient(create_app(AppPaths(root=tmp_path))) as client:
-        pid = client.post("/api/workspaces", json={"name": "Q", "contest":"mcm"}).json()["workspace"]["project_id"]
+        pid = client.post("/api/workspaces", data={"name": "Q", "contest":"mcm"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))]).json()["workspace"]["project_id"]
         url = f"/api/workspaces/{pid}"
         for unit in ("U5", "U1"):
             assert client.post(url + "/confirm", json={"unit":unit}).status_code == 409

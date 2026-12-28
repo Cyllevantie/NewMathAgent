@@ -1,6 +1,6 @@
 /* Left chat stream: user provenance instructions, agent replies, proposals, confirmations, and collapsible thought bubbles. */
 
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ThoughtEntry } from "../../types/studio";
 import { useLiveThinking } from "../../hooks/useLiveThinking";
 import { formatExecutionModeHint, formatForkBaseLabel, stageLabel } from "../../api/adapters";
@@ -10,7 +10,7 @@ import { glideToBottom } from "../../lib/scrollGlide";
 import { parseToolCall } from "../../lib/toolArgs";
 import { useFigureStudio } from "../../state/FigureStudioContext";
 import { useStudio } from "../../state/StudioContext";
-import { MarkdownPreview } from "../windows/MarkdownPreview";
+const MarkdownPreview = lazy(() => import("../windows/MarkdownPreview").then((m) => ({ default: m.MarkdownPreview })));
 import { Icon } from "../common/Icon";
 import { LiveText } from "../common/LiveText";
 import { TodoChecklistView } from "../common/TodoChecklistView";
@@ -75,7 +75,11 @@ function useOpenMention() {
 const ChatMarkdown = memo(function ChatMarkdown({ text }: { text: string }) {
   const openMention = useOpenMention();
   const content = useMemo(() => linkifyMarkdown(text), [text]);
-  return <MarkdownPreview className="chat-md" content={content} onFileLink={openMention} />;
+  return (
+    <Suspense fallback={<div className="chat-md">{text}</div>}>
+      <MarkdownPreview className="chat-md" content={content} onFileLink={openMention} />
+    </Suspense>
+  );
 });
 
 const ThoughtBubble = memo(function ThoughtBubble({ entries, live, onGrow }: { entries?: ThoughtEntry[]; live?: boolean; onGrow?: () => void }) {
@@ -188,6 +192,8 @@ export function ChatStream() {
     retryUserMessage,
     toggleConfirmCountdownPause,
     showToast,
+    openSettings,
+    toggleWorkRun,
   } = useStudio();
   const figStudio = useFigureStudio();
   const [chatWindowLimit, setChatWindowLimit] = useState(DEFAULT_CHAT_WINDOW);
@@ -333,12 +339,22 @@ export function ChatStream() {
         if (m.type === "repair") {
           const visibleCodes = m.issueCodes.slice(0, 6);
           const totalIssueCount = Math.max(m.issueCount || 0, m.issueCodes.length);
+          const rStatus = m.status || "active";
+          const statusBadge = rStatus === "passed"
+            ? <span className="badge badge-green">{stageLabel(m.stage)} · 第 {m.roundIndex} 轮 · 已通过</span>
+            : rStatus === "failed"
+              ? <span className="badge badge-yellow" style={{ color: "var(--red, #dc2626)" }}>{stageLabel(m.stage)} · 第 {m.roundIndex} 轮 · 未通过</span>
+              : rStatus === "cancelled"
+                ? <span className="badge badge-gray">{stageLabel(m.stage)} · 第 {m.roundIndex} 轮 · 已终止</span>
+                : rStatus === "superseded"
+                  ? <span className="badge badge-gray">{stageLabel(m.stage)} · 第 {m.roundIndex} 轮 · 已被下一轮接续</span>
+                  : <span className="badge badge-yellow">{stageLabel(m.stage)} · 第 {m.roundIndex} 轮</span>;
           return (
-            <div key={`r-${m.stage}-${m.roundIndex}-${idx}`} className="repair-card" data-repair-round={m.roundIndex} data-selectable-chat="repair" data-chat-source={`对话 · 自动返修卡 · 第 ${m.roundIndex} 轮`}>
+            <div key={`r-${m.stage}-${m.roundIndex}-${idx}`} className={`repair-card is-${rStatus}`} data-repair-round={m.roundIndex} data-repair-status={rStatus} data-selectable-chat="repair" data-chat-source={`对话 · 自动返修卡 · 第 ${m.roundIndex} 轮`}>
               <div className="repair-card-head">
                 <div className="repair-card-title">
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><Icon name="wrench" size={13} /> 自动定向返修</span>
-                  <span className="badge badge-yellow">{stageLabel(m.stage)} · 第 {m.roundIndex} 轮</span>
+                  {statusBadge}
                 </div>
                 {m.timestamp && <span className="muted mono" style={{ fontSize: 10.5 }}>{m.timestamp}</span>}
               </div>
@@ -587,6 +603,24 @@ export function ChatStream() {
             <div className="msg-agent-text">
               <ChatMarkdown text={m.text} />
             </div>
+            {m.actionButtons && m.actionButtons.length > 0 && (
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+                {m.actionButtons.map((btn, bIdx) => (
+                  <button
+                    key={`${btn.kind}-${bIdx}`}
+                    type="button"
+                    className={`btn btn-sm${btn.kind === "open-settings" ? " btn-primary" : ""}`}
+                    disabled={btn.kind === "resume" && activeWork.status === "running"}
+                    onClick={() => {
+                      if (btn.kind === "open-settings") openSettings();
+                      else toggleWorkRun();
+                    }}
+                  >
+                    {btn.label}
+                  </button>
+                ))}
+              </div>
+            )}
             {m.directPatchStatus && (
               <div className={`msg-direct-patch-badge is-${m.directPatchTone || "ok"}`}>
                 {m.directPatchTone === "running" && <span className="thought-lamp is-live" />}
