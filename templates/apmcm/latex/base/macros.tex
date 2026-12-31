@@ -29,8 +29,8 @@
 \fi
 
 \newenvironment{tableblock}%
-  {\begin{center}\begin{minipage}{\textwidth}\centering}%
-  {\end{minipage}\end{center}}
+  {\par\addvspace{0.6\baselineskip}\nointerlineskip\noindent\begin{minipage}[b]{\textwidth}\centering\setlength{\lineskiplimit}{0pt}\setlength{\lineskip}{2pt}}%
+  {\par\kern0pt\end{minipage}\par\addvspace{0.6\baselineskip}\nointerlineskip}
 
 % #1 optional width, #2 figure file without .pdf, #3 caption, #4 label
 \newcommand{\paperfigure}[4][\textwidth]{%

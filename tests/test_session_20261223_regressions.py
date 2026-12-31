@@ -23,6 +23,7 @@ from core.runner.zcode_runner import (
     MODEL_IDLE_TIMEOUT_S,
     TurnResult,
     _idle_timeout_for_tools,
+    _update_active_tool_calls,
 )
 from core.workspace.paths import WorkspacePaths
 from lib.publication.layout_review import _tex_normal_form
@@ -165,8 +166,55 @@ def test_socket_crash_is_classified_as_retryable_transport_failure() -> None:
 def test_runner_idle_timeout_is_tool_aware() -> None:
     assert _idle_timeout_for_tools(["Bash"]) == BASH_IDLE_TIMEOUT_S
     assert _idle_timeout_for_tools(["mcp_nma_U4_paperdraw_parallel"]) == MCP_IDLE_TIMEOUT_S
+    assert _idle_timeout_for_tools(["Bash", "mcp_nma_U4_paperdraw_parallel"]) == MCP_IDLE_TIMEOUT_S
     assert _idle_timeout_for_tools([]) == MODEL_IDLE_TIMEOUT_S
     assert BASH_IDLE_TIMEOUT_S < MCP_IDLE_TIMEOUT_S < MODEL_IDLE_TIMEOUT_S
+
+
+def test_active_tool_calls_clears_completed_batches_and_prevents_stale_bash_downgrade() -> None:
+    """Prior-step Bash must be cleared on model_step/status=completed so a later MCP tool keeps 1500s budget."""
+    active: dict[str, str] = {}
+    names: dict[str, str] = {}
+
+    ev_bash = parse_stream_event(
+        {"type": "tool.updated", "payload": {"kind": "started", "toolCallId": "c1", "toolName": "Bash"}},
+        tool_call_names=names,
+    )
+    assert ev_bash is not None
+    _update_active_tool_calls(active, names, ev_bash)
+    assert _idle_timeout_for_tools(active.values()) == BASH_IDLE_TIMEOUT_S
+
+    # Next LLM model step begins -> prior Bash batch has completed even without a tool completed payload.
+    ev_step = parse_stream_event(
+        {"type": "session.updated", "payload": {"type": "model_request_started", "attempt": 1}},
+        tool_call_names=names,
+    )
+    assert ev_step is not None
+    _update_active_tool_calls(active, names, ev_step)
+    assert active == {}
+    assert _idle_timeout_for_tools(active.values()) == MODEL_IDLE_TIMEOUT_S
+
+    # Later MCP mechanism draw runs -> must get MCP_IDLE_TIMEOUT_S (1500s), never downgraded to 600s.
+    ev_mcp = parse_stream_event(
+        {
+            "type": "tool.updated",
+            "payload": {"kind": "started", "toolCallId": "c2", "toolName": "mcp__nma_u4__mcp_paperdraw_parallel"},
+        },
+        tool_call_names=names,
+    )
+    assert ev_mcp is not None
+    _update_active_tool_calls(active, names, ev_mcp)
+    assert list(active.values()) == ["mcp_nma_U4_paperdraw_parallel"]
+    assert _idle_timeout_for_tools(active.values()) == MCP_IDLE_TIMEOUT_S
+
+    # Terminal status payload pops only that call_id.
+    ev_done = parse_stream_event(
+        {"type": "tool.updated", "payload": {"status": "completed", "toolCallId": "c2"}},
+        tool_call_names=names,
+    )
+    assert ev_done is not None
+    _update_active_tool_calls(active, names, ev_done)
+    assert active == {}
 
 
 def test_unit_payloads_reports_live_elapsed_seconds_while_running(tmp_path: Path) -> None:
@@ -217,7 +265,7 @@ def test_citation_language_schema_accepts_other_iso_languages() -> None:
 def test_artist_stops_retrying_after_first_turn_timeout_without_source(tmp_path, monkeypatch) -> None:
     from types import SimpleNamespace
 
-    from core.figures import paperdraw_studio
+    from core.figures import mechanism_studio
     from core.runner.zcode_runner import TurnResult
 
     calls: list[dict] = []
@@ -236,16 +284,16 @@ def test_artist_stops_retrying_after_first_turn_timeout_without_source(tmp_path,
                 error_message="ZCode turn timed out after 300.0s awake time.",
             )
 
-    monkeypatch.setattr(paperdraw_studio, "ZCodeRunner", FakeRunner)
+    monkeypatch.setattr(mechanism_studio, "ZCodeRunner", FakeRunner)
     monkeypatch.setattr(
-        paperdraw_studio, "_resolve_artist_route_and_key",
+        mechanism_studio, "_resolve_artist_route_and_key",
         lambda *a, **kw: (SimpleNamespace(provider=SimpleNamespace(model_id="mock-artist")), "sk-test"),
     )
     wdir, hdir = tmp_path / "wdir", tmp_path / "hdir"
     wdir.mkdir(); hdir.mkdir()
     ws = WorkspacePaths(tmp_path / "ws")
     ws.ensure_dirs("in_paper")
-    result = paperdraw_studio._run_persistent_artist_turn(
+    result = mechanism_studio._run_persistent_artist_turn(
         artist_id="artist_1", prompt="draw", wdir=wdir, hdir=hdir, ws=ws,
         ref_texts=[], width_mm=160.0, color_ctx=SimpleNamespace(to_env_dict=lambda: {}),
         render_engine="html", kind="mechanism", profile=SimpleNamespace(proxy=None), app_paths=None, api_key="sk-test",
@@ -258,7 +306,7 @@ def test_artist_stops_retrying_after_first_turn_timeout_without_source(tmp_path,
 def test_regenerated_figure_refreshes_vision_review(tmp_path, monkeypatch) -> None:
     from types import SimpleNamespace
 
-    from core.figures import paperdraw_studio
+    from core.figures import figure_regen
 
     ws = WorkspacePaths(tmp_path / "ws")
     ws.ensure_dirs("in_paper")
@@ -276,10 +324,10 @@ def test_regenerated_figure_refreshes_vision_review(tmp_path, monkeypatch) -> No
         captured.update(kwargs)
         return SimpleNamespace(to_dict=lambda: {"vision_status": "passed", "exit_code": 0})
 
-    monkeypatch.setattr(paperdraw_studio, "inspect_figure", fake_inspect)
-    monkeypatch.setattr(paperdraw_studio, "make_vision_callback", lambda **kw: (lambda *a: (0, [])))
+    monkeypatch.setattr(figure_regen, "inspect_figure", fake_inspect)
+    monkeypatch.setattr(figure_regen, "make_vision_callback", lambda **kw: (lambda *a: (0, [])))
     installed = {"check": {"vision_status": "not_requested"}}
-    out = paperdraw_studio._refresh_regenerated_figure_vision(ws, object(), "fig_x", installed)
+    out = figure_regen._refresh_regenerated_figure_vision(ws, object(), "fig_x", installed)
     assert out["check"]["vision_status"] == "passed"
     assert callable(captured["vision_fn"])
     assert captured["update_registry"] is True

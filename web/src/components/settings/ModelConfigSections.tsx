@@ -12,7 +12,6 @@ import {
   createEmptyRouteOverride,
   EFFORT_LEVELS,
   GATE_ROLES,
-  IMAGE_GEN_API_TYPE_OPTIONS,
   STAGES,
 } from "../../data/constants";
 import type {
@@ -20,7 +19,6 @@ import type {
   ConnStatusBadge,
   ContextWindowPreset,
   EffortLevel,
-  ImageGenApiType,
   ModelCardItem,
   ModelSettings,
   RouteProviderOverride,
@@ -45,7 +43,6 @@ export interface ModelConfigDraftKeys {
   apiKey: string;
   routeApiKeys: Partial<Record<RouteSlot, string>>;
   artistKeys: Record<string, string>;
-  imageGenApiKey: string;
   visionApiKey: string;
   visionSecondaryApiKey: string;
 }
@@ -55,7 +52,6 @@ export function createEmptyModelConfigKeys(): ModelConfigDraftKeys {
     apiKey: "",
     routeApiKeys: {},
     artistKeys: {},
-    imageGenApiKey: "",
     visionApiKey: "",
     visionSecondaryApiKey: "",
   };
@@ -80,14 +76,6 @@ export interface ModelConfigSectionsProps {
   resetSignal?: number;
   onMutateConfig?: () => void;
   collapsible?: boolean;
-}
-
-function isFigureCard(card: ModelCardItem): boolean {
-  return (
-    card.cardKind === "image_gen" ||
-    card.apiType === "openai-images" ||
-    card.apiType === "google-gemini-image"
-  );
 }
 
 function isSlotCustomized(
@@ -235,13 +223,7 @@ export function ModelConfigSections({
     setKeys((prev) => ({ ...prev, visionSecondaryApiKey: val }));
   };
 
-  const setImageGenApiKey = (val: string) => {
-    markMutated();
-    setKeys((prev) => ({ ...prev, imageGenApiKey: val }));
-  };
-
-  const generalCards = modelCards.filter((c) => !isFigureCard(c));
-  const figureCards = modelCards.filter((c) => isFigureCard(c));
+  const generalCards = modelCards;
 
   const inheritPrimaryLabel = `沿用主模型（${draft.primaryModel || fallbackPrimaryModel}）`;
   const u4EffectiveModel = draft.stageModels.U4 || draft.primaryModel || fallbackPrimaryModel;
@@ -475,43 +457,10 @@ export function ModelConfigSections({
     }));
   };
 
-  const applyCardToImageGen = (val: string) => {
-    setKeys((prev) => ({ ...prev, imageGenApiKey: "" }));
-    if (!val) {
-      updateDraft((prev) => {
-        const nextRefs = { ...(prev.slotCardIds || {}) };
-        delete nextRefs.imageGen;
-        return {
-          ...prev,
-          imageGen: {
-            enabled: false,
-            apiType: prev.imageGen?.apiType || "openai-images",
-            baseUrl: prev.imageGen?.baseUrl || "",
-            modelId: prev.imageGen?.modelId || "",
-          },
-          slotCardIds: nextRefs,
-        };
-      });
-      return;
-    }
-    const card = figureCards.find((c) => c.id === val);
-    if (!card) return;
-    updateDraft((prev) => ({
-      ...prev,
-      imageGen: {
-        enabled: true,
-        apiType: (card.apiType === "google-gemini-image" ? "google-gemini-image" : "openai-images") as ImageGenApiType,
-        baseUrl: card.baseUrl,
-        modelId: card.modelId,
-      },
-      slotCardIds: { ...(prev.slotCardIds || {}), imageGen: card.id },
-    }));
-  };
-
   const handleProbeSlot = async (params: {
     probeKey: string;
     mode: "test" | "fetch";
-    apiType: ApiType | ImageGenApiType;
+    apiType: ApiType;
     baseUrl: string;
     modelId: string;
     apiKey?: string;
@@ -689,21 +638,9 @@ export function ModelConfigSections({
   );
   const visionSecondaryProbe = slotProbes.visionSecondary || { fetchedModels: [], connStatus: null };
 
-  const imageGenEnabled = Boolean(draft.imageGen?.enabled);
-  const imageGenCardId = imageGenEnabled
-    ? findMatchingCardId(
-        figureCards,
-        draft.slotCardIds?.imageGen,
-        draft.imageGen?.apiType || "openai-images",
-        draft.imageGen?.baseUrl || "",
-        draft.imageGen?.modelId || "",
-      )
-    : "";
-  const imageGenProbe = slotProbes.imageGen || { fetchedModels: [], connStatus: null };
-
   return (
     <>
-      {/* Reusable Model Cards Library (distinguishes General vs Figure/ImageGen) */}
+      {/* Reusable Model Cards Library */}
       <ModelCardsSection
         cards={modelCards}
         titlePrefix={sectionNumbers.cards}
@@ -719,7 +656,7 @@ export function ModelConfigSections({
         onDelete={(card) => void handleDeleteCard(card)}
       />
 
-      {/* Merged Model Routing & Custom Interfaces (Primary + Chat + U1-U5 + Artists + Vision + ImageGen) */}
+      {/* Merged Model Routing & Custom Interfaces (Primary + Chat + U1-U5 + Artists + Vision) */}
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 9 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           <div>
@@ -1596,131 +1533,6 @@ export function ModelConfigSections({
                 )}
               </div>
             </div>
-          )}
-        </div>
-
-        {/* Optional AI Image Generation Row */}
-        <div className="stage-cfg-card">
-          <div className="stage-cfg-row">
-            <div>
-              <strong style={{ fontSize: 13 }}>AI 生图接口</strong>
-              <div className="muted" style={{ fontSize: 11 }}>
-                微插画 / 机理生图（可选）
-              </div>
-            </div>
-            <ModelRouteSelect
-              cards={figureCards}
-              cardsGroupLabel="绘图卡片"
-              selectedCardId={imageGenCardId}
-              modelValue={imageGenEnabled ? draft.imageGen?.modelId || "" : ""}
-              allowInherit
-              inheritLabel="不启用（纯矢量 SVG）"
-              placeholder="输入生图模型 ID，例如 gpt-image-1"
-              onSelectCard={(card) => applyCardToImageGen(card.id)}
-              onSelectInherit={() => applyCardToImageGen("")}
-              onChangeCustomModel={(m) => {
-                setSlotCardRef("imageGen", "");
-                updateDraft((p) => ({
-                  ...p,
-                  imageGen: {
-                    enabled: Boolean(m.trim()),
-                    apiType: p.imageGen?.apiType || "openai-images",
-                    baseUrl: p.imageGen?.baseUrl || "",
-                    modelId: m,
-                  },
-                }));
-              }}
-            />
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <span className={`badge ${imageGenEnabled ? "badge-figure" : "badge-gray"}`}>
-                {imageGenEnabled ? "已启用生图" : "纯矢量模式"}
-              </span>
-            </div>
-            <button
-              type="button"
-              className={`btn route-toggle-btn${expandedDrawers.imageGen || (imageGenEnabled && !imageGenCardId) ? " btn-soft" : ""}`}
-              onClick={() => toggleDrawer("imageGen")}
-            >
-              <span>{imageGenEnabled && !imageGenCardId ? "自定义接口 " : "自定义接口"}</span>
-              <span>{expandedDrawers.imageGen ? <Icon name="chevron-up" size={11} /> : <Icon name="chevron-down" size={11} />}</span>
-            </button>
-          </div>
-          {expandedDrawers.imageGen && (
-            <RouteEndpointDrawer
-              slot="imageGen"
-              apiType={draft.imageGen?.apiType || "openai-images"}
-              baseUrl={draft.imageGen?.baseUrl || ""}
-              modelId={draft.imageGen?.modelId || ""}
-              apiKeyDraft={keys.imageGenApiKey}
-              fetchedModels={imageGenProbe.fetchedModels}
-              connStatus={imageGenProbe.connStatus}
-              apiTypeOptions={IMAGE_GEN_API_TYPE_OPTIONS}
-              inheritLabel="关闭生图接口"
-              testing={isTesting("imageGen")}
-              fetching={isFetching("imageGen")}
-              onChangeApiType={(val) => {
-                setSlotCardRef("imageGen", "");
-                updateDraft((p) => ({
-                  ...p,
-                  imageGen: {
-                    enabled: true,
-                    apiType: (val === "google-gemini-image" ? "google-gemini-image" : "openai-images") as ImageGenApiType,
-                    baseUrl: p.imageGen?.baseUrl || "",
-                    modelId: p.imageGen?.modelId || "",
-                  },
-                }));
-              }}
-              onChangeBaseUrl={(val) => {
-                setSlotCardRef("imageGen", "");
-                updateDraft((p) => ({
-                  ...p,
-                  imageGen: {
-                    enabled: true,
-                    apiType: p.imageGen?.apiType || "openai-images",
-                    baseUrl: val,
-                    modelId: p.imageGen?.modelId || "",
-                  },
-                }));
-              }}
-              onChangeApiKey={setImageGenApiKey}
-              onSelectModel={(m) => {
-                setSlotCardRef("imageGen", "");
-                updateDraft((p) => ({
-                  ...p,
-                  imageGen: {
-                    enabled: true,
-                    apiType: p.imageGen?.apiType || "openai-images",
-                    baseUrl: p.imageGen?.baseUrl || "",
-                    modelId: m,
-                  },
-                }));
-              }}
-              onResetInherit={() => applyCardToImageGen("")}
-              onTest={() =>
-                void handleProbeSlot({
-                  probeKey: "imageGen",
-                  mode: "test",
-                  apiType: (draft.imageGen?.apiType || "openai-images") as ImageGenApiType,
-                  baseUrl: draft.imageGen?.baseUrl || "",
-                  modelId: draft.imageGen?.modelId || "",
-                  apiKey: keys.imageGenApiKey,
-                  routeSlot: "imageGen",
-                  cardId: imageGenCardId || undefined,
-                })
-              }
-              onFetchModels={() =>
-                void handleProbeSlot({
-                  probeKey: "imageGen",
-                  mode: "fetch",
-                  apiType: (draft.imageGen?.apiType || "openai-images") as ImageGenApiType,
-                  baseUrl: draft.imageGen?.baseUrl || "",
-                  modelId: draft.imageGen?.modelId || "",
-                  apiKey: keys.imageGenApiKey,
-                  routeSlot: "imageGen",
-                  cardId: imageGenCardId || undefined,
-                })
-              }
-            />
           )}
         </div>
         </>)}

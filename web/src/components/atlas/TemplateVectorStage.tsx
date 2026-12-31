@@ -12,6 +12,7 @@ import {
   applyDiscretePaletteVars,
   applyPaletteCssVars,
   buildPaletteCssText,
+  toDiagramPaletteTokens,
 } from "../../lib/figures/paletteEngine";
 import type { DerivedPaletteTokens } from "../../types/figures";
 
@@ -54,7 +55,7 @@ class LruCache<V> {
 }
 
 // Large enough to hold active working set smoothly across 1,200+ templates
-const TEMPLATE_ASSET_VER = "v5";
+const TEMPLATE_ASSET_VER = "v8";
 const htmlCache = new LruCache<string>(420);
 const svgCache = new LruCache<string>(450);
 
@@ -97,6 +98,15 @@ function releaseBlobUrl(url: string): void {
 const chartBlobCache = new LruCache<ChartBlobEntry>(320, (_k, entry) => {
   releaseBlobUrl(entry.url);
 });
+
+function storeInChartBlobCache(chartId: string, entry: ChartBlobEntry): void {
+  const cur = chartBlobCache.get(chartId);
+  if (cur && cur.url === entry.url) return;
+  retainBlobUrl(entry.url);
+  chartBlobCache.set(chartId, entry);
+}
+
+const inflightChartBakes = new Map<string, { entry: ChartBlobEntry; promise: Promise<void> }>();
 
 interface ParsedSvgMeta {
   normalizedSvg: string;
@@ -564,7 +574,7 @@ function scheduleHeavyMount(run: () => void, priority = 1): () => void {
 
 // ---------------- HTML Style Extraction (cached by templateId) ----------------
 const PALETTE_VAR_RE =
-  /^--(c[1-6](?:-(?:tint|soft|ink|solid|light|mid|dark))?|cmap-[a-z0-9_-]+|canvas-bg|ink-[a-z0-9_-]+|wire-stroke|grid-line)$/i;
+  /^--(c[1-8](?:-(?:tint|soft|ink|solid|light|mid|dark))?|cmap-[a-z0-9_-]+|canvas-bg|ink-[a-z0-9_-]+|wire-stroke|grid-line)$/i;
 const parsedHtmlCache = new LruCache<{ styles: string; body: string; usesDiscrete: boolean; usesCmap: boolean }>(420);
 
 const MATH_DELIM_RE = /\\\(([\s\S]*?)\\\)|\$\$([\s\S]*?)\$\$|\\\[([\s\S]*?)\\\]/g;
@@ -734,17 +744,19 @@ export const FlowchartHtmlStage: React.FC<FlowchartHtmlStageProps> = React.memo(
 
     const boxW = stageWidth && stageWidth > 10 ? stageWidth : measuredBox.w;
     const boxH = stageHeight && stageHeight > 10 ? stageHeight : measuredBox.h;
+    const boxSizeRef = useRef<{ w: number; h: number }>({ w: boxW, h: boxH });
+    boxSizeRef.current = { w: boxW, h: boxH };
 
-    // Register isolated stage in outward-recolor registry
+    // Register isolated stage in outward-recolor registry (uses calm-first diagram slot order)
     useEffect(() => {
       const el = hostWrapRef.current;
       if (!el) return;
       if (tokens) {
-        applyPaletteCssVars(el, tokens);
+        applyPaletteCssVars(el, toDiagramPaletteTokens(tokens));
         return;
       }
       if (latestAtlasTokens) {
-        applyPaletteCssVars(el, latestAtlasTokens);
+        applyPaletteCssVars(el, toDiagramPaletteTokens(latestAtlasTokens));
       }
       const target: AtlasColorTarget = {
         el,
@@ -752,6 +764,9 @@ export const FlowchartHtmlStage: React.FC<FlowchartHtmlStageProps> = React.memo(
         usesCmap: pooledOnInit ? pooledOnInit.usesCmap : false,
         heavy: false,
         priorityBias: eager ? 0 : 1,
+        onRecolor: (nextTokens, mode) => {
+          applyByMode(el, toDiagramPaletteTokens(nextTokens), mode);
+        },
       };
       colorTargetRef.current = target;
       atlasColorTargets.add(target);
@@ -827,10 +842,10 @@ export const FlowchartHtmlStage: React.FC<FlowchartHtmlStageProps> = React.memo(
             colorTargetRef.current.usesCmap = pooled.usesCmap;
           }
           if (!tokens && latestAtlasTokens && hostWrapRef.current) {
-            applyPaletteCssVars(hostWrapRef.current, latestAtlasTokens);
+            applyPaletteCssVars(hostWrapRef.current, toDiagramPaletteTokens(latestAtlasTokens));
           }
-          const bw = boxW || hostWrapRef.current?.clientWidth || 320;
-          const bh = boxH || hostWrapRef.current?.clientHeight || 200;
+          const bw = boxSizeRef.current.w || hostWrapRef.current?.clientWidth || 320;
+          const bh = boxSizeRef.current.h || hostWrapRef.current?.clientHeight || 200;
           positionFlowchartWrap(pooled.wrapEl, bw, bh, pooled.naturalW, pooled.naturalH);
           hideSkeleton();
           return () => {
@@ -867,13 +882,13 @@ export const FlowchartHtmlStage: React.FC<FlowchartHtmlStageProps> = React.memo(
           colorTargetRef.current.heavy = html.length > 80_000;
         }
         if (!tokens && latestAtlasTokens && hostWrapRef.current) {
-          applyPaletteCssVars(hostWrapRef.current, latestAtlasTokens);
+          applyPaletteCssVars(hostWrapRef.current, toDiagramPaletteTokens(latestAtlasTokens));
         }
 
         root.innerHTML = `${styles}<div class="nma-tpl-wrap">${body}</div>`;
         const wrapEl = root.querySelector(".nma-tpl-wrap") as HTMLDivElement;
-        const bw = boxW || hostWrapRef.current?.clientWidth || 320;
-        const bh = boxH || hostWrapRef.current?.clientHeight || 200;
+        const bw = boxSizeRef.current.w || hostWrapRef.current?.clientWidth || 320;
+        const bh = boxSizeRef.current.h || hostWrapRef.current?.clientHeight || 200;
         if (wrapEl) {
           positionFlowchartWrap(wrapEl, bw, bh, initW, initH);
           activeWrapRef.current = wrapEl;
@@ -882,24 +897,30 @@ export const FlowchartHtmlStage: React.FC<FlowchartHtmlStageProps> = React.memo(
         slotRef.current.replaceChildren(hostEl);
         hideSkeleton();
 
+        let pooledEntry: CachedFlowchartHost | null = null;
         if (!eager && wrapEl) {
-          flowchartHostPool.set(templateId, {
+          pooledEntry = {
             hostEl,
             wrapEl,
             usesDiscrete,
             usesCmap,
             naturalW: initW,
             naturalH: initH,
-          });
+          };
+          flowchartHostPool.set(templateId, pooledEntry);
         }
 
-        if (eager && wrapEl) {
+        if (wrapEl) {
           requestAnimationFrame(() => {
             const inner = (root.querySelector(".fig") || wrapEl.firstElementChild) as HTMLElement | null;
             const iw = inner ? Math.max(inner.offsetWidth || 0, inner.scrollWidth || 0) || initW : initW;
             const ih = inner ? Math.max(inner.offsetHeight || 0, inner.scrollHeight || 0) || initH : initH;
-            if (iw >= 200 && ih >= 120) {
+            if (iw >= 200 && ih >= 120 && (Math.abs(iw - natRef.current.w) > 4 || Math.abs(ih - natRef.current.h) > 4)) {
               natRef.current = { w: iw, h: ih };
+              if (pooledEntry) {
+                pooledEntry.naturalW = iw;
+                pooledEntry.naturalH = ih;
+              }
               const cw = hostWrapRef.current?.clientWidth || bw;
               const ch = hostWrapRef.current?.clientHeight || bh;
               positionFlowchartWrap(wrapEl, cw, ch, iw, ih);
@@ -913,7 +934,7 @@ export const FlowchartHtmlStage: React.FC<FlowchartHtmlStageProps> = React.memo(
         return;
       }
       return scheduleHeavyMount(doMount, 1);
-    }, [html, cacheKey, templateId, widthPx, heightPx, eager, boxW, boxH]);
+    }, [html, cacheKey, templateId, widthPx, heightPx, eager]);
 
     // Update scale when box resizes
     useEffect(() => {
@@ -968,7 +989,7 @@ export const ChartSvgStage: React.FC<ChartSvgStageProps> = React.memo(
     const imgRef = useRef<HTMLImageElement>(null);
     const skelRef = useRef<HTMLDivElement>(null);
     const colorTargetRef = useRef<AtlasColorTarget | null>(null);
-    const ownBlobUrlRef = useRef<string>("");
+    const displayedBlobUrlRef = useRef<string>("");
     const cacheKey = `svg:${chartId}`;
 
     const initialBlob = !tokens ? chartBlobCache.get(chartId) : undefined;
@@ -976,66 +997,103 @@ export const ChartSvgStage: React.FC<ChartSvgStageProps> = React.memo(
     const [imgSrc, setImgSrc] = useState<string>(() => initialBlob?.url || "");
     const [ready, setReady] = useState<boolean>(() => Boolean(initialBlob?.url));
 
+    // Keep an explicit ref-count hold on whichever Blob URL this mounted <img> displays
+    // so LRU eviction or concurrent floating-preview/card recolors can NEVER revoke a live image!
+    const commitDisplayedBlob = (url: string) => {
+      if (displayedBlobUrlRef.current !== url) {
+        const prev = displayedBlobUrlRef.current;
+        if (url) retainBlobUrl(url);
+        displayedBlobUrlRef.current = url;
+        if (prev) releaseBlobUrl(prev);
+      }
+      if (imgRef.current && imgRef.current.src !== url) {
+        imgRef.current.src = url;
+      }
+      setImgSrc(url);
+      setReady(Boolean(url));
+      if (url && skelRef.current) skelRef.current.style.display = "none";
+    };
+
+    // Retain initial cached blob on mount and release on unmount
+    useEffect(() => {
+      if (initialBlob?.url && displayedBlobUrlRef.current !== initialBlob.url) {
+        const prev = displayedBlobUrlRef.current;
+        retainBlobUrl(initialBlob.url);
+        displayedBlobUrlRef.current = initialBlob.url;
+        if (prev) releaseBlobUrl(prev);
+      }
+      return () => {
+        if (displayedBlobUrlRef.current) {
+          releaseBlobUrl(displayedBlobUrlRef.current);
+          displayedBlobUrlRef.current = "";
+        }
+      };
+    }, []);
+
     // Synchronously swap blob URL with off-thread decode (zero blank flicker, zero main-thread SVG recalc!)
     const applyColoredBlob = (svgText: string, effTokens: DerivedPaletteTokens, genCheck?: number) => {
       const existing = !tokens ? chartBlobCache.get(chartId) : undefined;
       if (existing && isBlobEntryFresh(existing, effTokens)) {
-        if (imgRef.current && imgRef.current.src !== existing.url) {
-          imgRef.current.src = existing.url;
-        }
-        setImgSrc(existing.url);
-        setReady(true);
-        if (skelRef.current) skelRef.current.style.display = "none";
         if (colorTargetRef.current) {
           colorTargetRef.current.usesDiscrete = existing.usesDiscrete;
           colorTargetRef.current.usesCmap = existing.usesCmap;
         }
+        commitDisplayedBlob(existing.url);
         return;
       }
 
-      const entry = bakeChartBlob(chartId, svgText, effTokens);
+      const { discreteKey, cmapKey } = tokenKeys(effTokens);
+      const bakeKey = !tokens ? `${chartId}|${discreteKey}|${cmapKey}` : "";
+      let shared = bakeKey ? inflightChartBakes.get(bakeKey) : undefined;
+      let entry: ChartBlobEntry;
+      let decodePromise: Promise<void>;
+
+      if (shared) {
+        entry = shared.entry;
+        decodePromise = shared.promise;
+      } else {
+        entry = bakeChartBlob(chartId, svgText, effTokens);
+        decodePromise = decodeImageOffThread(entry.url);
+        if (bakeKey) {
+          const created = { entry, promise: decodePromise };
+          shared = created;
+          inflightChartBakes.set(bakeKey, created);
+          // Transfer the bake's initial ref to the shared in-flight entry and release once settled
+          void decodePromise.finally(() => {
+            if (inflightChartBakes.get(bakeKey) === created) {
+              inflightChartBakes.delete(bakeKey);
+            }
+            releaseBlobUrl(entry.url);
+          });
+        }
+      }
+
+      // Hold a transient reference until this caller finishes decoding/committing
+      retainBlobUrl(entry.url);
       if (colorTargetRef.current) {
         colorTargetRef.current.usesDiscrete = entry.usesDiscrete;
         colorTargetRef.current.usesCmap = entry.usesCmap;
       }
 
-      void decodeImageOffThread(entry.url).then(() => {
-        if (genCheck !== undefined && !isRecolorGenCurrent(genCheck)) {
-          releaseBlobUrl(entry.url);
-          return;
-        }
-        if (!wrapRef.current?.isConnected) {
-          if (!tokens) {
-            chartBlobCache.set(chartId, entry);
-          } else {
-            releaseBlobUrl(entry.url);
+      void decodePromise.then(() => {
+        try {
+          if (genCheck !== undefined && !isRecolorGenCurrent(genCheck)) {
+            return;
           }
-          return;
+          if (!tokens) {
+            storeInChartBlobCache(chartId, entry);
+          }
+          if (!wrapRef.current?.isConnected) {
+            return;
+          }
+          commitDisplayedBlob(entry.url);
+        } finally {
+          releaseBlobUrl(entry.url);
+          // Private bake (no bakeKey) has no shared .finally(), so drop its initial bake ref here
+          if (!bakeKey) releaseBlobUrl(entry.url);
         }
-        if (!tokens) {
-          chartBlobCache.set(chartId, entry);
-        } else {
-          if (ownBlobUrlRef.current) releaseBlobUrl(ownBlobUrlRef.current);
-          ownBlobUrlRef.current = entry.url;
-        }
-        if (imgRef.current) {
-          imgRef.current.src = entry.url;
-        }
-        setImgSrc(entry.url);
-        setReady(true);
-        if (skelRef.current) skelRef.current.style.display = "none";
       });
     };
-
-    // Cleanup explicit-token private blob URL on unmount
-    useEffect(() => {
-      return () => {
-        if (ownBlobUrlRef.current) {
-          releaseBlobUrl(ownBlobUrlRef.current);
-          ownBlobUrlRef.current = "";
-        }
-      };
-    }, []);
 
     // Register target in viewport-center-outward progressive recolor engine
     useEffect(() => {

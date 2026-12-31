@@ -151,16 +151,9 @@ def post_discover_card_models(body: ModelCardProbeRequest, request: Request) -> 
             key = read_card_credential_for_request(paths, body.card_id.strip(), body.api_type, body.base_url, "")
         else:
             raise CredentialScopeError("请先填写该接口的 API Key。")
-        discovery_api_type = (
-            "openai-chat-completions"
-            if body.api_type == "openai-images"
-            else "google-generative-ai"
-            if body.api_type == "google-gemini-image"
-            else body.api_type
-        )
         return discover_models(
             base_url=body.base_url,
-            api_type=discovery_api_type,
+            api_type=body.api_type,
             api_key=key,
             proxy=profile.proxy,
         ).to_dict()
@@ -190,19 +183,6 @@ def post_test_card_connection(body: ModelCardProbeRequest, request: Request) -> 
             raise CredentialScopeError("请先填写该接口的 API Key。")
     except CredentialScopeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-
-    if body.api_type in ("openai-images", "google-gemini-image"):
-        from core.figures.illustrate import ImageGenEndpoint, probe_image_gen_connection
-
-        ep = ImageGenEndpoint(
-            api_type=body.api_type,
-            base_url=body.base_url.strip().rstrip("/"),
-            model_id=body.model_id.strip(),
-            api_key=key,
-            timeout_s=45.0,
-            proxy=profile.proxy,
-        )
-        return probe_image_gen_connection(ep)
 
     probe_profile = profile.model_copy(deep=True)
     probe_profile.provider.base_url = body.base_url.strip()

@@ -299,9 +299,9 @@ def test_extra_subsection_rejected(tmp_path: Path) -> None:
 
 
 def test_analysis_length_not_hard_fail_at_190(tmp_path: Path) -> None:
-    # 210-char analysis MUST pass (no 190-char hard fail)
+    # ~210-char analysis MUST pass (no 190-char hard fail, within <=240 clean range)
     text210 = "问题一要求给出基准配送方案并核算最低费用，难点在于多时段需求波动与车辆容量约束相互耦合，单纯按历史均值分配容易在峰值时段突破载重边界，导致违约罚金上升。" * 2
-    assert 120 < len(text210) <= 260
+    assert 120 < len(text210) <= 230
     work = _make_clean_paper(tmp_path, n=2)
     an_path = work / "paper/sections/2_analysis.tex"
     orig = an_path.read_text(encoding="utf-8")
@@ -318,30 +318,55 @@ def test_analysis_length_not_hard_fail_at_190(tmp_path: Path) -> None:
     rep = check_skeleton.report(work, stage="write")
     assert rep["status"] == "PASS", [i for i in rep["issues"] if "analysis" in i or "2_analysis" in i]
 
-    # 600 chars -> warning (skeleton_warnings) or advisory, not hard FAIL in _analysis_length_problems
-    text600 = "本问需要给出完整的车辆调度计划并核对成本变化" * 45  # ~ 990 chars? measure via check
-    assert len(text600) >= 600
-    long_txt = text600[:610]
-    out2 = []
-    replaced2 = False
-    for l in out:
-        if l.startswith("问题一要求给出基准配送方案并核算") and not replaced2:
-            out2.append(long_txt)
-            replaced2 = True
-        else:
-            out2.append(l)
-    an_path.write_text("\n".join(out2), encoding="utf-8")
+    # ~270 chars -> warning only (240 < n <= 320), not hard FAIL
+    text270 = ("本问需要给出完整的车辆调度计划并核对成本变化与约束可行域边界。" * 9)[:270]
+    out_warn = [text270 if l.startswith("问题一要求给出基准配送方案并核算") else l for l in out]
+    an_path.write_text("\n".join(out_warn), encoding="utf-8")
     from lib.validators.problem_plan_checks import analysis_length_warnings_new
-    warnings = analysis_length_warnings_new(work)
-    assert warnings, "expected >450 char advisory warning for long analysis"
-    assert check_skeleton._analysis_length_problems(work) == []  # not a hard FAIL
+    assert analysis_length_warnings_new(work), "expected >240 char advisory warning"
+    assert check_skeleton._analysis_length_problems(work) == []
+
+    # >320 chars -> hard FAIL (catches verbose 400+ char problem analysis)
+    text360 = ("本问需要给出完整的车辆调度计划并核对成本变化与约束可行域边界。" * 13)[:360]
+    out_fail = [text360 if l.startswith("问题一要求给出基准配送方案并核算") else l for l in out]
+    an_path.write_text("\n".join(out_fail), encoding="utf-8")
+    assert check_skeleton._analysis_length_problems(work), ">320 char bloated analysis must FAIL"
 
     # Near-empty hollow analysis (<35 chars) -> flagged
-    an_path.write_text(orig.replace("问题一要求给出基准配送方案并核算最低费用，难点在于需求下界与容量上限同时约束可行域", "问题一是优化问题") if "问题一要求给出基准配送方案并核算最低费用，难点在于需求下界与容量上限同时约束可行域" in orig
-                       else "\n".join(l for l in orig.splitlines()), encoding="utf-8")
-    # Direct overwrite with short hollow body
     an_path.write_text("\\section{问题分析}\n\\subsection{问题一的分析}\n问题一是优化问题。\n\\subsection{问题二的分析}\n" + text210, encoding="utf-8")
     assert check_skeleton._analysis_length_problems(work), "hollow 10-char analysis must be flagged"
+
+
+def test_assumptions_tightened_count_and_length_and_ai_clearpage(tmp_path: Path) -> None:
+    work = _make_clean_paper(tmp_path, n=2)
+    asmp = work / "paper/sections/3_assumptions.tex"
+    # 7 items exceeds 3-6 cap -> FAIL
+    seven_items = "\n".join(f"  \\item 简化约定第{i}条。依据：基于题面口径设定，影响边界评估。" for i in range(1, 8))
+    asmp.write_text(
+        "\\section{模型假设}\n\\noindent 为保证模型适定，作如下简化：\n"
+        "\\begin{enumerate}[label=\\textbf{假设\\chinese{enumi}：}]\n"
+        + seven_items + "\n\\end{enumerate}\n",
+        encoding="utf-8",
+    )
+    assert check_skeleton._assumption_problems(work), "7 assumptions must exceed 3-6 ceiling"
+
+    # Single assumption >200 chars -> FAIL
+    long_item = "本条假设将环境与系统参数固定为稳态均值并忽略高阶非线性扰动项，依据是历史观测数据显示该项波动量级远低于主控因子。" * 4
+    assert len(long_item) > 200
+    asmp.write_text(
+        "\\section{模型假设}\n\\noindent 为保证模型适定，作如下简化：\n"
+        "\\begin{enumerate}[label=\\textbf{假设\\chinese{enumi}：}]\n"
+        f"  \\item {long_item}\n"
+        "  \\item 需求确定。依据：订单锁定，放宽需引入缺口变量。\n"
+        "  \\item 载重不超上限。依据：安全规程，使容量约束成立。\n"
+        "\\end{enumerate}\n",
+        encoding="utf-8",
+    )
+    assert any("200" in i for i in check_skeleton._assumption_problems(work))
+
+    # Template ai_statement.tex begins with \clearpage before \section{AI工具使用声明}
+    ai_tpl = (TPL_LATEX / "blocks/ai_statement.tex").read_text(encoding="utf-8")
+    assert ai_tpl.index(r"\clearpage") < ai_tpl.index(r"\section{AI工具使用声明}")
 
 
 def test_validation_by_problem_type(tmp_path: Path) -> None:

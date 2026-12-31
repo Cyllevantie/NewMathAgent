@@ -307,11 +307,12 @@ def redraw_figure(
             src,
             pdf,
             width_mm=width,
-            height_mm=72.0,
+            height_mm=None,
             palette=palette,
             custom_colors=custom_colors,
             alpha_pct=alpha_pct,
             out_png=png,
+            preserve_html_height=True,
         )
         if not result.ok:
             raise ValueError(result.error or "HTML 渲染失败。")

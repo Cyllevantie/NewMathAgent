@@ -124,7 +124,6 @@ export function FigureCandidatesModal() {
         section: workFig?.section || "",
         caption: workFig?.caption || target.title,
         paletteId: workFig?.palette || target.paletteId || fs.activePaletteId,
-        tplId: target.tplId || "",
         baseArtistId,
         baseLabel,
       });

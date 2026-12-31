@@ -19,8 +19,8 @@
 允许的 `type` 全集（脚本按此校验）：`feasibility`, `cost_reconciliation`, `baseline_comparison`, `optimality_gap`, `sensitivity`, `stability`, `convergence`, `residual`, `error_metrics`, `out_of_sample`, `cross_validation`, `interval_coverage`, `weight_perturbation`, `rank_stability`, `conservation`, `dimensional_check`, `calibration`, `ablation`, `literature_comparison`, `missing_data_sensitivity`, `coverage`, `holdout`。
 
 ### 7.3 验证规则（门禁与裁判统一口径）
+- **篇幅上限（≤ 2 页）与防重复**：第六章严格控制在 **≤ 2 页**内——① **禁止**在第六章再放一张重复汇总第五章各问结果的汇总表；② **禁止**把同一组参数扰动/收敛数据既画成大图又原样列成完整长表（图与表择优留一，以图+精炼量化读数或紧凑简表呈现）；③ 每问核心结论只在一处做主要检验（`chapter6` 或本问 `validation` 节点），不两边重复。
 - 全篇合计至少 2 种不同检验（不是每问各 2 种），每种给出量化结论（数值、偏差百分比、区间、残差值或名次变动数）；验证矩阵 `covers` 必须覆盖每一问，除非该问在 `problems[].validation_owner` 中设为 `"problem"` 并在本问 `validation` 小节完成。
-- 归属唯一不重复：每问核心结论只在一处做主要检验（`chapter6` 或本问 `validation` 节点），不要两处放同一张重复表格。
 - 扰动范围灵活：按数据波动、文献不确定度或工程裕度选取（如 ±5%、±10% 并说明依据即可通过）；**不强求 ±20%**——若写 ±20% 而无依据会被要求补 `range_basis`；单向扰动不得写成双向 ±。
 - 统计指标按题型：优化题不做 R²/MAPE 不扣分、写了反而提示题型不适配；**预测/统计题必须有误差或残差指标**（`prose_lint` 对缺误差指标的预测题判 FAIL）。
 - 完全无量化的检验判 FAIL：若检验章只有“结果稳定、模型可靠”而没有任何数字、阈值、误差或扰动幅度，`prose_lint` 直接判 `WRITE-19` FAIL。

@@ -122,23 +122,23 @@ try:
 except Exception:
     pass
 
-# `3_assumptions.tex` 的每一条：模板说「篇幅上限：一页；条数 3--5 条（最多 5 条），每条不长」。
+# `3_assumptions.tex` 的每一条：篇幅上限 ≤1 页；条数 3–6 条，每条 2–3 行（约 60–110 字），简明扼要。
 ASSUMPTIONS_FILE = "3_assumptions.tex"
-ASSUMPTION_MIN, ASSUMPTION_MAX = 3, 8      # 模型假设建议 3–8 条（每条后文都要引用）
+ASSUMPTION_MIN, ASSUMPTION_MAX = 3, 6      # 模型假设 3–6 条（每条后文都要引用，控制 ≤1 页）
 ASSUMPTION_INTRO = "为了适当地对模型进行合理简化"   # 引入语示例常量（不再强制逐字照抄）
-# 不设每条字数硬上限；>200 字仅作精简提醒（warning）。
-ASSUMPTION_CHARS_WARN, ASSUMPTION_CHARS_FAIL = 200, 300
+# 每条 >140 字作精简提醒（warning），>200 字判超长 FAIL。
+ASSUMPTION_CHARS_WARN, ASSUMPTION_CHARS_FAIL = 140, 200
 
 ANALYSIS_FILE = "2_analysis.tex"
-# 问题分析不设 190 字/行数的硬 FAIL（那是单篇参考件的版式反推）；改为按内容完整度检查、超量给精简提醒。
-ANALYSIS_CHARS_WARN = 1600      # 全节偏长提醒线（warning，不判 FAIL）
-ANALYSIS_CHARS_FAIL = 2400      # 全节超 2400 字判超提醒（非阻断）
+# 问题分析目标每问 ≤4–5 行（约 140–200 字），全节 ≤1.5 页；>240 字提醒，>320 字判 FAIL。
+ANALYSIS_CHARS_WARN = 1100      # 全节偏长提醒线（warning）
+ANALYSIS_CHARS_FAIL = 1600      # 全节上限参考
 ANALYSIS_PER_LINE = 38          # 仅用于提醒换算展示
-ANALYSIS_MAX_LINES = 12
-ANALYSIS_SUB_CHARS_FAIL = 600   # 单问 >600 字仅提醒（不进 FAIL）
-ANALYSIS_INNO_MAX_LINES = 8
-ANALYSIS_INNO_CHARS_FAIL = 320  # 创新/关键处理每条 >320 字提醒
-ANALYSIS_INNO_MIN_LINES = 0     # 取消 114 字硬下限
+ANALYSIS_MAX_LINES = 5
+ANALYSIS_SUB_CHARS_FAIL = 320   # 单问 >320 字判 FAIL
+ANALYSIS_INNO_MAX_LINES = 6
+ANALYSIS_INNO_CHARS_FAIL = 260  # 创新/关键处理每条 >260 字提醒
+ANALYSIS_INNO_MIN_LINES = 0     # 取消硬下限
 ANALYSIS_INNO_CHARS_MIN = 0
 
 
@@ -1220,7 +1220,14 @@ def _assumption_problems(root):
     if its and not (ASSUMPTION_MIN <= len(its) <= ASSUMPTION_MAX):
         problems.append(f"{ASSUMPTIONS_FILE}: 假设 {len(its)} 条，骨架要求 "
                         f"{ASSUMPTION_MIN}–{ASSUMPTION_MAX} 条"
-                        f"（模型假设建议 3–8 条；篇幅以一页左右为宜）")
+                        f"（模型假设须控制在 3–6 条、全节 ≤1 页）")
+    for n, item_body in enumerate(its, 1):
+        words = _prose_len(item_body)
+        if words > ASSUMPTION_CHARS_FAIL:
+            problems.append(
+                f"{ASSUMPTIONS_FILE}: 假设{n} 正文约 {words} 字，超过 {ASSUMPTION_CHARS_FAIL} 字硬上限"
+                "（每条建议 2–3 行、约 60–110 字，把展开的敏感性数字或推导移入第五/六章）"
+            )
     # 标题下必须先写自然引入语再出列表（不强制逐字照抄同一句）。
     body = "\n".join(_strip_comment(l) for l in
                      p.read_text(encoding="utf-8", errors="replace").splitlines())
@@ -1372,10 +1379,10 @@ def _assumption_warnings(root):
     warnings = []
     for n, item_body in enumerate(items_of(p), 1):
         words = _prose_len(item_body)
-        if words > ASSUMPTION_CHARS_WARN:
+        if ASSUMPTION_CHARS_WARN < words <= ASSUMPTION_CHARS_FAIL:
             warnings.append(
-                f"{ASSUMPTIONS_FILE}: 假设{n} 正文约 {words} 字偏长（不设字数硬上限），"
-                "可将展开的敏感性数字移入检验章"
+                f"{ASSUMPTIONS_FILE}: 假设{n} 正文约 {words} 字偏长（建议 2–3 行、约 60–110 字），"
+                "可将展开的敏感性数字或长说明移入第五/六章"
             )
     return warnings
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import colorsys
 import json
 import re
 from functools import lru_cache
@@ -133,6 +134,38 @@ def load_icons_catalog(figures_dir: Path | None = None) -> dict[str, Any]:
     if not path.is_file():
         return {"schema_version": 1, "categories": [], "icons": []}
     return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def render_icons_catalog_markdown(figures_dir: Path | None = None) -> str:
+    """Render a compact, copy-paste-ready Markdown reference of all bundled vector SVG icons for U4 HTML flowcharts."""
+    cat = load_icons_catalog(figures_dir)
+    icons = [it for it in (cat.get("icons") or []) if isinstance(it, dict) and it.get("id") and it.get("d")]
+    by_cat: dict[str, list[dict[str, Any]]] = {}
+    for ic in icons:
+        cname = str(ic.get("cat") or "通用")
+        by_cat.setdefault(cname, []).append(ic)
+    lines = [
+        f"# 科研流程图内置矢量图标速查库（共 {len(icons)} 枚 · 100% 支持 `--c1..--c6` 实时换色）",
+        "",
+        "## 使用方式",
+        "将下方任一图标的 `SVG 图元` 嵌入外层 `<svg>` 即可（尺寸按卡片需要选 `16px–26px`，颜色务必用 `var(--c1)`..`var(--c6)` 或 `currentColor`，禁止写死无关硬编码色）：",
+        "```html",
+        '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--c1)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">',
+        "  <!-- 粘贴下方对应图标的图元 -->",
+        "</svg>",
+        "```",
+        "若需要本篇论文专属微型示意（如小型趋势曲线、小网格、简单几何/物理示意），也可直接在卡片中编写 10–30 行简洁内联 `<svg>`，沿用 `--c1..--c6` 色板变量。",
+        "",
+    ]
+    for cname, rows in by_cat.items():
+        lines.append(f"## {cname}（{len(rows)}）")
+        lines.append("")
+        lines.append("| ID | 含义 | SVG 图元 (`viewBox=\"0 0 24 24\"`) |")
+        lines.append("| --- | --- | --- |")
+        for ic in rows:
+            lines.append(f"| `{ic['id']}` | {ic.get('name', ic['id'])} | `{ic['d']}` |")
+        lines.append("")
+    return "\n".join(lines).strip() + "\n"
 
 
 def default_color_prefs(figures_dir: Path | None = None) -> dict[str, Any]:
@@ -379,6 +412,68 @@ def sample_colormap(stops: Sequence[str], t: float) -> str:
     return mix_hex(stops[idx], stops[idx + 1], frac)
 
 
+def _is_harsh_warm_red(hex_color: str) -> bool:
+    """Return True for high-saturation red/coral/crimson hues that overwhelm structural flowchart frames."""
+    r, g, b = hex_to_rgb(hex_color)
+    h, s, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+    h_deg = h * 360.0
+    return s >= 0.48 and v >= 0.45 and (h_deg <= 24.0 or h_deg >= 332.0)
+
+
+def _is_calm_cool_anchor(hex_color: str) -> bool:
+    """Return True for calm blue/navy/indigo/teal hues suited to primary structural flowchart frames (--c1)."""
+    r, g, b = hex_to_rgb(hex_color)
+    h, s, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+    h_deg = h * 360.0
+    return 155.0 <= h_deg <= 265.0 and 0.15 <= s <= 0.92 and 0.20 <= v <= 0.88
+
+
+def _anchor_rank(hex_color: str) -> tuple[int, float]:
+    """Rank cool structural anchor candidates: prefer deeper navy/cobalt/steel blues over very bright cyan."""
+    r, g, b = hex_to_rgb(hex_color)
+    h, s, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+    h_deg = h * 360.0
+    is_deep_blue = 0 if (195.0 <= h_deg <= 250.0 and v <= 0.72) else (1 if 185.0 <= h_deg <= 255.0 else 2)
+    return (is_deep_blue, abs(v - 0.52) + abs(s - 0.58) * 0.4)
+
+
+def order_colors_for_diagram(colors: Sequence[str]) -> list[str]:
+    """Semantically order a discrete palette for HTML/SVG flowcharts so `--c1` is a calm cool structural color.
+
+    Data charts (Matplotlib `get_palette()`) keep their exact original order. For structural flowcharts,
+    only palettes whose first two slots contain a high-chroma red/coral (e.g., `cur_npg`, `cur_nejm`,
+    `cur_science`, `cur_lancet`, `cur_cobalt_coral`) are reordered so deep navy/blue anchors `--c1`,
+    secondary calm colors follow, and vivid red/coral moves to accent slots (`--c5`/`--c6`).
+    """
+    norm = [normalize_hex(c) for c in colors if str(c).strip()]
+    if len(norm) < 3:
+        return norm
+    head_has_harsh_red = _is_harsh_warm_red(norm[0]) or _is_harsh_warm_red(norm[1])
+    if not head_has_harsh_red:
+        return norm
+
+    calm = [c for c in norm if not _is_harsh_warm_red(c)]
+    harsh = [c for c in norm if _is_harsh_warm_red(c)]
+    if not calm:
+        return norm
+
+    if _is_harsh_warm_red(norm[0]):
+        cool_cands = [c for c in calm if _is_calm_cool_anchor(c)]
+        if cool_cands:
+            best_anchor = min(cool_cands, key=_anchor_rank)
+            calm_rest = [c for c in calm if c != best_anchor]
+            # Keep cool/teal/slate tones ahead of pale warm tones when promoting anchor
+            cool_rest = [c for c in calm_rest if _is_calm_cool_anchor(c)]
+            other_rest = [c for c in calm_rest if not _is_calm_cool_anchor(c)]
+            ordered_calm = [best_anchor, *cool_rest, *other_rest]
+        else:
+            ordered_calm = calm
+    else:
+        ordered_calm = calm
+
+    return [*ordered_calm, *harsh]
+
+
 def derive_palette_tokens(
     palette_id: str = "qinglan",
     *,
@@ -388,6 +483,7 @@ def derive_palette_tokens(
     alpha_pct: float = 0.0,
     config_dir: Path | None = None,
     figures_dir: Path | None = None,
+    diagram_role_order: bool = False,
 ) -> dict[str, Any]:
     """Derive 6 semantic color role slots, neutral printing colors, colormap stops, and CSS variables."""
     pal = resolve_palette(
@@ -404,7 +500,8 @@ def derive_palette_tokens(
         figures_dir=figures_dir,
     )
     colors = list(pal.get("colors") or ["#1D4E89", "#2A9D8F", "#D97706", "#B91C1C"])
-    slots = [derive_role_slot(colors[i % len(colors)]) for i in range(6)]
+    slot_colors = order_colors_for_diagram(colors) if diagram_role_order else colors
+    slots = [derive_role_slot(slot_colors[i % len(slot_colors)]) for i in range(6)]
     is_print = str(palette_id or "").strip().lower() == "print"
     neutral = {
         "canvasBg": "#FFFFFF",
@@ -418,6 +515,7 @@ def derive_palette_tokens(
         "--canvas-bg": neutral["canvasBg"],
         "--wire-stroke": neutral["wireStroke"],
         "--ink-primary": neutral["inkPrimary"],
+        "--ink-secondary": "#374151" if is_print else "#334155",
         "--ink-muted": neutral["inkMuted"],
         "--grid-line": neutral["gridLine"],
         # Compatibility tokens for existing HTML templates using themes.css variables
@@ -437,9 +535,12 @@ def derive_palette_tokens(
         css_vars[f"--c{idx}-solid"] = sl["solid"]
         css_vars[f"--c{idx}-tint"] = sl["tint"]
         css_vars[f"--c{idx}-soft"] = sl["soft"]
+        css_vars[f"--c{idx}-light"] = mix_hex(sl["solid"], "#FFFFFF", 0.62)
+        css_vars[f"--c{idx}-mid"] = mix_hex(sl["solid"], "#FFFFFF", 0.34)
+        css_vars[f"--c{idx}-dark"] = mix_hex(sl["solid"], "#0F172A", 0.28)
         css_vars[f"--c{idx}-ink"] = sl["ink"]
     for idx in range(6, 8):
-        css_vars[f"--c{idx + 1}"] = normalize_hex(colors[idx % len(colors)])
+        css_vars[f"--c{idx + 1}"] = normalize_hex(slot_colors[idx % len(slot_colors)])
 
     cmap_stops = [normalize_hex(s) for s in (cmap.get("stops") or ["#352A87", "#38B99E", "#F9FB0E"]) if str(s).strip()]
     if len(cmap_stops) < 2:

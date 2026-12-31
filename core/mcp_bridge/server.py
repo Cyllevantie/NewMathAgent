@@ -295,7 +295,7 @@ def build_zcode_mcp_entry(
             # can exceed the 30s CLI default (mcp_wait_task may wait up to 240s).
             **{
                 "timeoutMs": {
-                    "U4": 960_000,
+                    "U4": 1_800_000,
                     "U5": 420_000,
                 }.get(normalized_unit, 300_000)
             },

@@ -18,7 +18,7 @@ from core.figures.checker import contest_page_width, inspect_figure
 from core.figures.color_context import resolve_effective_color_context
 from core.figures.figure_match import load_template_scene
 from core.figures.html_export import _extract_declared_page_height_mm, export_html_to_pdf
-from core.figures.paperdraw_studio import (
+from core.figures.figure_history import (
     candidates_root,
     ensure_initial_history_snapshot,
     list_figure_candidates,

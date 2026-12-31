@@ -25,7 +25,6 @@ export function FiguresPanel({ targetWork }: { targetWork?: import("../../types/
         section: f.section,
         caption: f.caption,
         paletteId: f.palette || atlasPalette || figStudio.activePaletteId,
-        tplId: f.tplId || "",
       });
     } catch {
       /* toast already shown in regenerateWorkFigure */

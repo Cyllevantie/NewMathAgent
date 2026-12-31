@@ -45,7 +45,6 @@ logger = logging.getLogger(__name__)
 _CARDS_LOCK = threading.RLock()
 
 _VALID_EFFORTS: set[str] = {"disabled", "enabled", "low", "medium", "high", "xhigh", "max"}
-_IMAGE_GEN_PROTOCOLS: set[str] = {"openai-images", "google-gemini-image"}
 _ALL_PROFILE_SLOTS: tuple[str, ...] = (
     "primary",
     "chat",
@@ -60,15 +59,10 @@ _ALL_PROFILE_SLOTS: tuple[str, ...] = (
     "artist_4",
     "vision",
     "visionSecondary",
-    "imageGen",
 )
 
 
-def _normalize_card_kind(card_kind: str | None, api_type: str) -> CardKind:
-    if str(api_type or "").strip() in _IMAGE_GEN_PROTOCOLS:
-        return "image_gen"
-    if str(card_kind or "").strip().lower() == "image_gen":
-        return "image_gen"
+def _normalize_card_kind(_card_kind: str | None = None, _api_type: str = "") -> CardKind:
     return "general"
 
 
@@ -107,10 +101,24 @@ def _sanitize_supported_levels(raw: list[str] | None) -> list[str]:
 
 
 def load_model_cards_store(paths: AppPaths) -> ModelCardStore:
-    """Load config/model_cards.json (returns empty store if file does not yet exist)."""
+    """Load config/model_cards.json (silently skipping any legacy removed image_gen cards)."""
     if not paths.model_cards_file.is_file():
         return ModelCardStore()
-    return load_validated_json(paths.model_cards_file, ModelCardStore, default_factory=ModelCardStore)
+    try:
+        return load_validated_json(paths.model_cards_file, ModelCardStore, default_factory=ModelCardStore)
+    except Exception:
+        # Backward compatibility: gracefully drop any legacy openai-images / google-gemini-image cards on disk
+        import json
+
+        raw = json.loads(paths.model_cards_file.read_text(encoding="utf-8-sig"))
+        kept = [
+            c
+            for c in (raw.get("cards") or [])
+            if isinstance(c, dict)
+            and str(c.get("apiType") or c.get("api_type") or "") not in ("openai-images", "google-gemini-image")
+            and str(c.get("cardKind") or c.get("card_kind") or "general") != "image_gen"
+        ]
+        return ModelCardStore.model_validate({"schemaVersion": raw.get("schemaVersion", 1), "cards": kept})
 
 
 def save_model_cards_store(store: ModelCardStore, paths: AppPaths) -> None:
@@ -267,21 +275,6 @@ def _bootstrap_cards_from_profile_if_absent(paths: AppPaths, profile: ModelProfi
                 )
                 _ = host_tag
 
-        # Optional image generation endpoint (e.g. gpt-image-2.6 / gemini-image)
-        ig = getattr(profile, "image_gen", None)
-        if ig is not None and ig.base_url.strip() and ig.model_id.strip():
-            ig_key = read_env_value("IMAGE_GEN_API_KEY", paths.env_file, fallback_environ=False)
-            if ig_key:
-                _try_add(
-                    f"{ig.model_id.strip()}（绘图）",
-                    ig.api_type,
-                    ig.base_url,
-                    ig.model_id,
-                    32_768,
-                    ig_key,
-                    card_kind="image_gen",
-                )
-
         store = ModelCardStore(cards=cards)
         if env_batch:
             write_secrets(env_batch, paths)
@@ -337,15 +330,6 @@ def _compute_slot_usage(cards: list[ModelCard], profile: ModelProfile) -> dict[s
                 _norm_url(profile.vision.secondary_base_url).lower(),
                 profile.vision.secondary_model_id.strip(),
             )
-        if slot == "imageGen":
-            ig = getattr(profile, "image_gen", None)
-            if ig is None or not ig.enabled or not ig.base_url.strip() or not ig.model_id.strip():
-                return None
-            return (
-                str(ig.api_type or "openai-images").strip(),
-                _norm_url(ig.base_url).lower(),
-                ig.model_id.strip(),
-            )
         if slot == "primary":
             p = profile.provider
             return (p.api_type, _norm_url(p.base_url).lower(), p.model_id.strip())
@@ -382,32 +366,22 @@ def _compute_slot_usage(cards: list[ModelCard], profile: ModelProfile) -> dict[s
 def enrich_card(paths: AppPaths, card: ModelCard, used_slots: list[str]) -> dict[str, Any]:
     """Serialize one card with masked key status and resolved model capabilities."""
     key, bound = read_card_credential(paths, card, required=False)
-    is_image_gen = _normalize_card_kind(card.card_kind, card.api_type) == "image_gen"
-    if is_image_gen:
-        caps_dict = {
-            "supportedLevels": [],
-            "contextWindow": 0,
-            "maxOutputTokens": 0,
-            "supportsImage": True,
-            "supportsPdf": False,
-        }
-    else:
-        caps = resolve_model_capabilities(
-            card.model_id,
-            api_type=card.api_type,
-            base_url=card.base_url,
-            builtin_path=paths.builtin_provider_config,
-            supported_levels_override=card.supported_levels_override,
-        )
-        caps_dict = {
-            "supportedLevels": list(caps.supported_levels),
-            "contextWindow": caps.context_window,
-            "maxOutputTokens": caps.max_output_tokens,
-            "supportsImage": caps.supports_image,
-            "supportsPdf": caps.supports_pdf,
-        }
+    caps = resolve_model_capabilities(
+        card.model_id,
+        api_type=card.api_type,
+        base_url=card.base_url,
+        builtin_path=paths.builtin_provider_config,
+        supported_levels_override=card.supported_levels_override,
+    )
+    caps_dict = {
+        "supportedLevels": list(caps.supported_levels),
+        "contextWindow": caps.context_window,
+        "maxOutputTokens": caps.max_output_tokens,
+        "supportsImage": caps.supports_image,
+        "supportsPdf": caps.supports_pdf,
+    }
     payload = card.model_dump(by_alias=True, mode="json")
-    payload["cardKind"] = "image_gen" if is_image_gen else "general"
+    payload["cardKind"] = "general"
     payload.update(
         {
             "apiKeyBound": bound,
@@ -509,18 +483,6 @@ def _apply_card_to_profile_slot(
     primary_key_holder: list[str],
 ) -> None:
     """Update a slot's endpoint/capabilities from a card and inject its key when not overridden."""
-    if slot == "imageGen":
-        profile.image_gen.enabled = True
-        profile.image_gen.api_type = (
-            "google-gemini-image" if card.api_type == "google-gemini-image" else "openai-images"
-        )
-        profile.image_gen.base_url = card.base_url
-        profile.image_gen.model_id = card.model_id
-        if card_key and not extra_secrets.get("IMAGE_GEN_API_KEY"):
-            extra_secrets["IMAGE_GEN_API_KEY"] = card_key
-        return
-    if card.api_type in _IMAGE_GEN_PROTOCOLS:
-        return
     prov_cfg = ProviderConfig(
         id=slot.lower() if slot != "primary" else "primary",
         api_type=card.api_type,  # type: ignore[arg-type]
@@ -738,7 +700,7 @@ def delete_model_card(paths: AppPaths, card_id: str) -> dict[str, Any]:
 
 def _apply_card_endpoint_to_profile_slot(profile: ModelProfile, slot: str, card: ModelCard, *, preserve_explicit: bool = False) -> None:
     """Align a referenced profile slot endpoint/model with its saved card (unless profile explicitly specifies a different model)."""
-    if preserve_explicit and slot != "imageGen":
+    if preserve_explicit:
         if slot == "vision":
             cur = profile.vision
         elif slot == "primary":
@@ -751,13 +713,6 @@ def _apply_card_endpoint_to_profile_slot(profile: ModelProfile, slot: str, card:
             cur = profile.figure_artist_overrides.get(slot)
         if cur is not None and (str(cur.model_id or "").strip() and str(cur.model_id).strip() != card.model_id.strip()):
             return
-    if card.api_type in _IMAGE_GEN_PROTOCOLS:
-        if slot == "imageGen":
-            profile.image_gen.enabled = True
-            profile.image_gen.api_type = card.api_type
-            profile.image_gen.base_url = card.base_url
-            profile.image_gen.model_id = card.model_id
-        return
     if slot == "primary":
         profile.provider.api_type = card.api_type
         profile.provider.base_url = card.base_url
@@ -834,8 +789,6 @@ def hydrate_slot_card_capabilities(paths: AppPaths, profile: ModelProfile) -> Mo
         if card is None:
             continue
         _apply_card_endpoint_to_profile_slot(enriched, slot, card, preserve_explicit=False)
-        if card.api_type in _IMAGE_GEN_PROTOCOLS:
-            continue
         if slot == "primary":
             if card.supported_levels_override and not enriched.provider.supported_levels_override:
                 enriched.provider.supported_levels_override = list(card.supported_levels_override)
@@ -979,16 +932,6 @@ def resolve_slot_cards_for_profile_save(
                 == card_scope
             ):
                 next_extra["VISION_SECONDARY_API_KEY"] = card_key
-
-        elif slot == "imageGen":
-            if (
-                profile.image_gen.enabled
-                and not next_extra.get("IMAGE_GEN_API_KEY")
-                and card_bound
-                and profile.image_gen.base_url.strip()
-                and credential_scope(profile.image_gen.api_type, profile.image_gen.base_url) == card_scope
-            ):
-                next_extra["IMAGE_GEN_API_KEY"] = card_key
 
     profile.slot_card_ids = valid_refs
     # Keep vision key readable if already saved

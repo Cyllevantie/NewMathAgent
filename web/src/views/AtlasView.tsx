@@ -36,8 +36,6 @@ export function AtlasContent() {
   const prevColorKeysRef = useRef<{ discrete: string; cmap: string }>({ discrete: "", cmap: "" });
   const dragMinRef = useRef<string | null>(null);
   const [dragOverMinId, setDragOverMinId] = useState<string | null>(null);
-  const [showRefPool, setShowRefPool] = useState(false);
-  const [uploadingRef, setUploadingRef] = useState(false);
   const [sciOnly, setSciOnly] = useState(false);
 
   // Virtualization viewport state
@@ -97,7 +95,7 @@ export function AtlasContent() {
     const ro = new ResizeObserver(measure);
     ro.observe(sc);
     return () => ro.disconnect();
-  }, [showRefPool, fs.atlasTab, fs.floatingPreviews.length]);
+  }, [fs.atlasTab, fs.floatingPreviews.length]);
 
   // Passive rAF-throttled scroll tracker + scroll-idle deferral for uncached fetches
   useEffect(() => {
@@ -176,7 +174,7 @@ export function AtlasContent() {
       setScrollTop(0);
       setIsScrolling(false);
     }
-  }, [fs.atlasTab, fs.flowCat, fs.chartFam, sciOnly, q, showRefPool]);
+  }, [fs.atlasTab, fs.flowCat, fs.chartFam, sciOnly, q]);
 
   const minimized = useMemo(
     () => fs.floatingPreviews.filter((w) => w.minimized),
@@ -222,7 +220,6 @@ export function AtlasContent() {
 
   // Background idle prefetch: warm the next ~18 cards ahead (and ~6 behind) so scrolling feels instantaneous
   useEffect(() => {
-    if (showRefPool) return;
     if (fs.atlasTab === "charts") {
       const ahead = filteredCharts.slice(sliceEnd, sliceEnd + 18).map((c) => c.id);
       const behind = filteredCharts.slice(Math.max(0, sliceStart - 6), sliceStart).map((c) => c.id);
@@ -232,7 +229,7 @@ export function AtlasContent() {
       const behind = filteredFlowcharts.slice(Math.max(0, sliceStart - 6), sliceStart).map((t) => t.id);
       prefetchFlowchartTemplates([...ahead, ...behind]);
     }
-  }, [showRefPool, fs.atlasTab, filteredCharts, filteredFlowcharts, sliceStart, sliceEnd]);
+  }, [fs.atlasTab, filteredCharts, filteredFlowcharts, sliceStart, sliceEnd]);
 
   return (
     <div className="atlas-page" ref={rootRef}>
@@ -245,33 +242,19 @@ export function AtlasContent() {
               <div className="atlas-mode-tabs">
                 <button
                   type="button"
-                  className={`atlas-mode-tab${!showRefPool && fs.atlasTab === "flowcharts" ? " active" : ""}`}
-                  onClick={() => {
-                    setShowRefPool(false);
-                    fs.setAtlasTab("flowcharts");
-                  }}
+                  className={`atlas-mode-tab${fs.atlasTab === "flowcharts" ? " active" : ""}`}
+                  onClick={() => fs.setAtlasTab("flowcharts")}
                 >
                   <span>流程图 / 架构图</span>
                   <span className="tab-count">{fs.flowcharts.length}</span>
                 </button>
                 <button
                   type="button"
-                  className={`atlas-mode-tab${!showRefPool && fs.atlasTab === "charts" ? " active" : ""}`}
-                  onClick={() => {
-                    setShowRefPool(false);
-                    fs.setAtlasTab("charts");
-                  }}
+                  className={`atlas-mode-tab${fs.atlasTab === "charts" ? " active" : ""}`}
+                  onClick={() => fs.setAtlasTab("charts")}
                 >
                   <span>科研数据 / 机理图</span>
                   <span className="tab-count">{fs.charts.length}</span>
-                </button>
-                <button
-                  type="button"
-                  className={`atlas-mode-tab${showRefPool ? " active" : ""}`}
-                  onClick={() => setShowRefPool(true)}
-                >
-                  <span>风格参考图池</span>
-                  <span className="tab-count">{fs.referencePool.length}</span>
                 </button>
               </div>
             </div>
@@ -279,39 +262,37 @@ export function AtlasContent() {
 
           <AtlasPaletteDock
             filterBar={
-              !showRefPool ? (
-                <div className="atlas-filter-bar">
-                  <div className="cat-pills">
-                    {cats.map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        className={`cat-pill${activeCat === c ? " active" : ""}`}
-                        onClick={() => (fs.atlasTab === "flowcharts" ? fs.setFlowCat(c) : fs.setChartFam(c))}
-                      >
-                        {c}
-                      </button>
-                    ))}
-                    {activeSciCount > 0 && (
-                      <button
-                        type="button"
-                        className={`cat-pill cat-pill-tag${sciOnly ? " active" : ""}`}
-                        title="仅筛选标有“科研绘图”标签的模板"
-                        onClick={() => setSciOnly((v) => !v)}
-                      >
-                        科研绘图 ({activeSciCount})
-                      </button>
-                    )}
-                  </div>
-                  <input
-                    type="text"
-                    className="input"
-                    placeholder="筛选模板名称、方法或用途..."
-                    value={studio.atlasSearch}
-                    onChange={(e) => studio.setAtlasSearch(e.target.value)}
-                  />
+              <div className="atlas-filter-bar">
+                <div className="cat-pills">
+                  {cats.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      className={`cat-pill${activeCat === c ? " active" : ""}`}
+                      onClick={() => (fs.atlasTab === "flowcharts" ? fs.setFlowCat(c) : fs.setChartFam(c))}
+                    >
+                      {c}
+                    </button>
+                  ))}
+                  {activeSciCount > 0 && (
+                    <button
+                      type="button"
+                      className={`cat-pill cat-pill-tag${sciOnly ? " active" : ""}`}
+                      title="仅筛选标有“科研绘图”标签的模板"
+                      onClick={() => setSciOnly((v) => !v)}
+                    >
+                      科研绘图 ({activeSciCount})
+                    </button>
+                  )}
                 </div>
-              ) : undefined
+                <input
+                  type="text"
+                  className="input"
+                  placeholder="筛选模板名称、方法或用途..."
+                  value={studio.atlasSearch}
+                  onChange={(e) => studio.setAtlasSearch(e.target.value)}
+                />
+              </div>
             }
           />
 
@@ -367,81 +348,7 @@ export function AtlasContent() {
       <div className="atlas-scroll" id="atlas-scroll" ref={scrollRef}>
         <div className="atlas-inner">
 
-          {showRefPool ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <div
-                className="card"
-                style={{
-                  padding: "12px 16px",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 12,
-                  flexWrap: "wrap",
-                }}
-              >
-                <div>
-                  <strong style={{ fontSize: 13.5 }}>顶刊视觉工艺参考图池（CC-BY-4.0 + 自定义）</strong>
-                  <div className="muted" style={{ fontSize: 11.5, marginTop: 2 }}>
-                    4 画手自由原创时会自动轮换不同构图范式的参考图以对齐出版级工艺深度（绝不抄文字或锁死框数）。你也可以上传自己喜欢的顶刊图参与轮换。
-                  </div>
-                </div>
-                <label className="btn btn-sm btn-primary" style={{ cursor: "pointer" }}>
-                  {uploadingRef ? "上传中..." : "+ 上传参考 PNG"}
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    style={{ display: "none" }}
-                    disabled={uploadingRef}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      setUploadingRef(true);
-                      void fs
-                        .uploadReferenceImage(file)
-                        .finally(() => {
-                          setUploadingRef(false);
-                          e.target.value = "";
-                        });
-                    }}
-                  />
-                </label>
-              </div>
-              <div className="atlas-grid">
-                {fs.referencePool.map((ref) => (
-                  <div key={ref.id} className="atlas-card">
-                    <div className="atlas-card-head">
-                      <div className="atlas-card-title truncate">{ref.name}</div>
-                      <span className="badge badge-gray">{ref.grammar}</span>
-                    </div>
-                    <div className="atlas-stage" style={{ padding: 6 }}>
-                      <img
-                        src={ref.image_url}
-                        alt={ref.name}
-                        loading="lazy"
-                        decoding="async"
-                        style={{ width: "100%", height: "100%", objectFit: "contain", borderRadius: 4 }}
-                      />
-                    </div>
-                    <div className="atlas-card-foot" style={{ justifyContent: "space-between" }}>
-                      <div className="atlas-card-desc truncate" title={ref.notes}>
-                        {ref.builtin ? "内置 CC-BY-4.0" : "用户自定义"} · {ref.width}×{ref.height}
-                      </div>
-                      {!ref.builtin && (
-                        <button
-                          type="button"
-                          className="btn btn-xs"
-                          onClick={() => void fs.removeReferenceImage(ref.id)}
-                        >
-                          删除
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : fs.atlasTab === "flowcharts" ? (
+          {fs.atlasTab === "flowcharts" ? (
             <div
               ref={gridRef}
               className="atlas-grid"

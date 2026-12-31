@@ -10,13 +10,19 @@ from typing import Any, Sequence
 
 from core.figures.color_context import resolve_effective_color_context
 from core.figures.figure_match import (
+    ChartSelectionState,
     chart_sub_archetype,
     get_chart_by_id,
     get_template_by_id,
     is_standalone_chart_script,
     rank_chart_catalog,
-    rank_recipes,
     rank_templates,
+    select_data_chart_for_slot,
+)
+from core.figures.template_ast import (
+    PRIMITIVE_LABELS_ZH,
+    detect_ast_primitives,
+    extract_template_panel_outline,
 )
 from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_json, atomic_write_text
@@ -44,11 +50,74 @@ _SYNTH_FUNC_PREFIXES: tuple[str, ...] = (
 )
 
 
-def _extract_recipe_code_for_bundle(code_text: str, max_chars: int = _MAX_EMBEDDED_SCRIPT_CHARS) -> tuple[str, bool]:
-    """Keep imports, palette/style setup, and full plotting/layout code while collapsing bulky demo-data generators."""
+def _collapse_inline_world_basemap(code_text: str) -> tuple[str, bool]:
+    """Replace bulky inline _WORLD_B85 payloads with a 1-line core.figures.geo_basemap import."""
+    if "_WORLD_B85" not in code_text:
+        return code_text, False
+    lines = code_text.splitlines()
+    try:
+        tree = ast.parse(code_text)
+    except SyntaxError:
+        return code_text, False
+
+    drop_ranges: list[tuple[int, int]] = []
+    anchor_line: int | None = None
+    basemap_vars = {"_WORLD_B85", "_ROB_LATS", "_ROB_X", "_ROB_Y", "_CS_X", "_CS_Y"}
+    basemap_funcs = {"load_world_lonlat", "project_robinson", "_load_world_lonlat"}
+
+    for node in tree.body:
+        start = getattr(node, "lineno", 0)
+        end = getattr(node, "end_lineno", 0)
+        if not start or not end:
+            continue
+        if isinstance(node, ast.Assign):
+            names = {t.id for t in node.targets if isinstance(t, ast.Name)}
+            if names & basemap_vars:
+                if "_WORLD_B85" in names and anchor_line is None:
+                    anchor_line = start
+                drop_ranges.append((start, end))
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in basemap_funcs:
+            drop_ranges.append((start, end))
+
+    if not drop_ranges:
+        return code_text, False
+
+    drop_ranges.sort()
+    out_lines: list[str] = []
+    idx = 1
+    n_lines = len(lines)
+    inserted = False
+    for d_start, d_end in drop_ranges:
+        while idx < d_start and idx <= n_lines:
+            out_lines.append(lines[idx - 1])
+            idx += 1
+        if not inserted and (anchor_line is None or d_start >= anchor_line):
+            out_lines.append(
+                "# [离线 Natural Earth 110m 矢量世界底图已封装至公共模块 — 直接导入使用，零硬编码多边形、免触发 figure_sources_check]"
+            )
+            out_lines.append(
+                "from core.figures.geo_basemap import draw_world_basemap, draw_region_inset, load_world_lonlat, project_robinson"
+            )
+            inserted = True
+        idx = max(idx, d_end + 1)
+    while idx <= n_lines:
+        out_lines.append(lines[idx - 1])
+        idx += 1
+    return "\n".join(out_lines), True
+
+
+def _extract_recipe_code_for_bundle(
+    code_text: str,
+    max_chars: int = _MAX_EMBEDDED_SCRIPT_CHARS,
+    *,
+    query_hint: str = "",
+    staged_work_path: str = "",
+) -> tuple[str, bool]:
+    """Keep imports, palette/style setup, and most relevant plotting/layout functions intact while collapsing demo data and secondary panels."""
     text = (code_text or "").strip()
+    text, collapsed_basemap = _collapse_inline_world_basemap(text)
     if len(text) <= max_chars:
-        return text, False
+        return text, collapsed_basemap
 
     lines = text.splitlines()
     try:
@@ -111,13 +180,88 @@ def _extract_recipe_code_for_bundle(code_text: str, max_chars: int = _MAX_EMBEDD
     if len(compacted) <= max_chars:
         return compacted, True
 
-    # Still longer than budget (e.g. giant 8-panel script): preserve top style header + tail build_figure/main layout
+    # Smart Function-Boundary Excerpting for large multi-panel composites:
+    # collapse lower-relevance secondary panel functions cleanly at function boundaries
+    # so the highest-relevance sub-panels remain 100% complete instead of getting chopped mid-body.
+    ref_hint = f"`{staged_work_path}`" if staged_work_path else "上方 work 内参考文件"
+    try:
+        c_lines = compacted.splitlines()
+        c_tree = ast.parse(compacted)
+        outline_fns = [
+            it
+            for it in extract_template_panel_outline(compacted, query_hint=query_hint)
+            if it.get("kind") == "function"
+        ]
+        if len(outline_fns) >= 2:
+            # Greedily keep highest-relevance panel functions while dropping lowest-relevance ones first
+            drop_order = sorted(
+                outline_fns,
+                key=lambda it: (float(it.get("relevance") or 0.0), -int(it.get("lines") or 0), -int(it.get("start_line") or 0)),
+            )
+            cur_len = len(compacted)
+            dropped_fn_map: dict[str, dict[str, Any]] = {}
+            for cand in drop_order:
+                if cur_len <= max_chars:
+                    break
+                # Always keep at least 1 panel function intact
+                if len(dropped_fn_map) >= len(outline_fns) - 1:
+                    break
+                s_ln = int(cand["start_line"])
+                e_ln = int(cand["end_line"])
+                fn_chars = sum(len(c_lines[i]) + 1 for i in range(s_ln - 1, min(e_ln, len(c_lines))))
+                if fn_chars <= 220:
+                    continue
+                dropped_fn_map[str(cand["name"])] = cand
+                cur_len -= max(0, fn_chars - 160)
+
+            if dropped_fn_map:
+                fn_ranges: list[tuple[int, int, str, dict[str, Any]]] = []
+                for node in c_tree.body:
+                    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in dropped_fn_map:
+                        s_ln = getattr(node, "lineno", 0)
+                        e_ln = getattr(node, "end_lineno", 0)
+                        if s_ln and e_ln:
+                            sig_end = s_ln
+                            for ln_i in range(s_ln, min(e_ln, s_ln + 6)):
+                                if c_lines[ln_i - 1].rstrip().endswith(":"):
+                                    sig_end = ln_i
+                                    break
+                            fn_ranges.append((sig_end + 1, e_ln, node.name, dropped_fn_map[node.name]))
+                if fn_ranges:
+                    rebuilt: list[str] = []
+                    idx = 1
+                    n_c = len(c_lines)
+                    for d_start, d_end, fn_name, meta in sorted(fn_ranges):
+                        while idx < d_start and idx <= n_c:
+                            rebuilt.append(c_lines[idx - 1])
+                            idx += 1
+                        prims_tag = "、".join(meta.get("primitives_zh") or []) or "通用子图"
+                        rebuilt.append(
+                            f"    # [次要子面板 `{fn_name}` 已按函数边界折叠 ({d_end - d_start + 1} 行 · 图元: {prims_tag}) — 如需复用请按行号读取 {ref_hint}]"
+                        )
+                        rebuilt.append("    raise NotImplementedError('按需拆用：可舍弃无关子面板，或按行号读取参考源码')")
+                        idx = d_end + 1
+                    while idx <= n_c:
+                        rebuilt.append(c_lines[idx - 1])
+                        idx += 1
+                    compacted = "\n".join(rebuilt)
+                    if len(compacted) <= max_chars:
+                        return compacted, True
+    except SyntaxError:
+        pass
+
+    # Still longer than budget (e.g. giant monolithic build_figure): preserve top style header + tail layout on clean line breaks
     head_keep = min(3200, max_chars // 4)
-    tail_keep = max_chars - head_keep - 140
+    tail_keep = max_chars - head_keep - 160
+    head_cut = compacted.rfind("\n", 0, head_keep)
+    head_chunk = compacted[: head_cut if head_cut > 1200 else head_keep].rstrip()
+    tail_start = max(0, len(compacted) - tail_keep)
+    tail_nl = compacted.find("\n", tail_start)
+    tail_chunk = compacted[(tail_nl + 1) if (tail_nl != -1 and tail_nl - tail_start < 400) else tail_start :].lstrip()
     sliced = (
-        compacted[:head_keep].rstrip()
-        + "\n\n# ... [部分辅助函数省略，保留核心绘图/布局主函数；完整源码请读取上方 work 内参考文件] ...\n\n"
-        + compacted[-tail_keep:].lstrip()
+        head_chunk
+        + f"\n\n# ... [超长模板中间段已折叠，请按上方「子面板模块导航」行号按需读取 {ref_hint}] ...\n\n"
+        + tail_chunk
     )
     return sliced, True
 
@@ -130,6 +274,216 @@ def figure_plan_path(ws: WorkspacePaths) -> Path:
 def template_refs_dir(ws: WorkspacePaths) -> Path:
     """Return canonical directory for staged figure template reference scripts/HTML inside work/."""
     return ws.figures_dir / "_template_refs"
+
+
+def template_read_ledger_path(ws: WorkspacePaths) -> Path:
+    """Return canonical JSON ledger recording which staged templates U4 has actually read."""
+    return template_refs_dir(ws) / ".read_ledger.json"
+
+
+def _load_template_read_ledger(ws: WorkspacePaths) -> dict[str, Any]:
+    path = template_read_ledger_path(ws)
+    if not path.is_file():
+        return {"read_charts": [], "read_templates": [], "by_fig_id": {}}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8-sig"))
+        if isinstance(raw, dict):
+            return {
+                "read_charts": list(raw.get("read_charts") or []),
+                "read_templates": list(raw.get("read_templates") or []),
+                "by_fig_id": dict(raw.get("by_fig_id") or {}),
+            }
+    except (OSError, ValueError):
+        pass
+    return {"read_charts": [], "read_templates": [], "by_fig_id": {}}
+
+
+def record_template_read(
+    ws: WorkspacePaths,
+    *,
+    fig_id: str = "",
+    chart_id: str = "",
+    template_id: str = "",
+) -> dict[str, Any]:
+    """Record that U4 explicitly read a chart or flowchart template before drafting."""
+    ledger = _load_template_read_ledger(ws)
+    charts = set(str(x) for x in ledger["read_charts"] if str(x).strip())
+    tpls = set(str(x) for x in ledger["read_templates"] if str(x).strip())
+    by_fig: dict[str, list[str]] = {
+        str(k): list(dict.fromkeys(str(v) for v in (vals or []) if str(v).strip()))
+        for k, vals in ledger["by_fig_id"].items()
+    }
+    cid = str(chart_id or "").strip()
+    tid = str(template_id or "").strip()
+    fid = str(fig_id or "").strip()
+    if cid:
+        charts.add(cid)
+    if tid:
+        tpls.add(tid)
+    if fid:
+        existing = by_fig.get(fid, [])
+        for tok in (cid, tid):
+            if tok and tok not in existing:
+                existing.append(tok)
+        by_fig[fid] = existing
+    out = {
+        "schema_version": 1,
+        "read_charts": sorted(charts),
+        "read_templates": sorted(tpls),
+        "by_fig_id": by_fig,
+    }
+    path = template_read_ledger_path(ws)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write_json(path, out)
+    return out
+
+
+def has_template_been_read(
+    ws: WorkspacePaths,
+    *,
+    fig_id: str = "",
+    chart_id: str = "",
+    template_id: str = "",
+) -> bool:
+    """Return True if the specified chart/template (or fig_id's planned template) was read via read_template/fetch."""
+    ledger = _load_template_read_ledger(ws)
+    cid = str(chart_id or "").strip()
+    tid = str(template_id or "").strip()
+    fid = str(fig_id or "").strip()
+    if cid and cid in set(ledger["read_charts"]):
+        return True
+    if tid and tid in set(ledger["read_templates"]):
+        return True
+    if fid:
+        recorded = set(ledger["by_fig_id"].get(fid) or [])
+        if cid and cid in recorded:
+            return True
+        if tid and tid in recorded:
+            return True
+        if not cid and not tid and recorded:
+            return True
+    return False
+
+
+def read_template_for_figure(
+    ws: WorkspacePaths,
+    *,
+    fig_id: str = "",
+    chart_id: str = "",
+    template_id: str = "",
+    figures_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Read and return a single figure's staged scientific chart or flowchart template and mark it in the read ledger."""
+    fid = str(fig_id or "").strip()
+    cid = str(chart_id or "").strip()
+    tid = str(template_id or "").strip()
+    planned_item: dict[str, Any] = {}
+    if fid:
+        plan = load_figure_plan(ws)
+        for item in plan.get("figures") or []:
+            if isinstance(item, dict) and str(item.get("fig_id") or "").strip() == fid:
+                planned_item = item
+                break
+        if not cid and not tid:
+            cid = str(planned_item.get("matched_chart_id") or "").strip()
+            if cid.lower() in ("custom", "bespoke", "none"):
+                cid = ""
+            if not cid:
+                tid = str(
+                    planned_item.get("matched_template_id")
+                    or planned_item.get("reference_template_id")
+                    or ""
+                ).strip()
+
+    if cid:
+        info = stage_single_chart_script(ws, cid, figures_dir=figures_dir)
+        if not info:
+            return {"ok": False, "mode": "read_template", "error": f"Chart template not found: {cid!r}"}
+        raw_code = str(info.get("code") or "")
+        query_hint = " ".join(
+            part
+            for part in (
+                str(planned_item.get("keywords") or "").strip(),
+                str(planned_item.get("title") or "").strip(),
+                str(planned_item.get("claim") or "").strip(),
+            )
+            if part
+        )
+        compacted_code, was_compacted = _extract_recipe_code_for_bundle(
+            raw_code,
+            query_hint=query_hint,
+            staged_work_path=info["work_rel_path"],
+            max_chars=24_000,
+        )
+        prims = list(info.get("ast_primitives") or []) or detect_ast_primitives(raw_code)
+        prims_zh = [PRIMITIVE_LABELS_ZH.get(p, p) for p in prims if p != "colorbar_continuous"]
+        eff_panels = int(info.get("panel_count") or 1)
+        outline = (
+            extract_template_panel_outline(raw_code, query_hint=query_hint)
+            if (eff_panels >= 4 or len(raw_code.splitlines()) >= 180)
+            else []
+        )
+        record_template_read(ws, fig_id=fid, chart_id=cid)
+        return {
+            "ok": True,
+            "mode": "read_template",
+            "read_recorded": True,
+            "fig_id": fid,
+            "chart_id": cid,
+            "name": info["name"],
+            "family": info["family"],
+            "scope": info["scope"],
+            "panel_count": eff_panels,
+            "planned_panel_spec": str(planned_item.get("panel_spec") or "auto"),
+            "staged_script_work_path": info["work_rel_path"],
+            "required_visual_primitives": prims,
+            "required_visual_primitives_zh": prims_zh,
+            "subpanel_outline": outline[:12],
+            "code_compacted": was_compacted,
+            "total_lines": len(raw_code.splitlines()),
+            "inheritance_guidance": (
+                f"已登记本图模板 `{cid}` 已读。请直接以此模板的图层结构、色彩与视觉编码"
+                f"（核心图元：{'、'.join(prims_zh[:6]) or '按模板编码'}）为主体骨架改写 `figures/gen_{fid or cid}.py`："
+                "仅替换示例合成数据为 `results/` / `DATA_FREEZE.json` 冻结真值，并结合 `get_palette('auto')` / "
+                "`add_clean_callout` / `reserve_headroom` / `save_academic_figure` 落盘；"
+                "严禁丢弃模板视觉编码退化为裸 `ax.plot`/`ax.bar`（`mcp_check_figure` 将校验 AST 视觉保真度）。"
+            ),
+            "code": compacted_code,
+        }
+
+    if tid:
+        tinfo = stage_single_html_template(ws, tid, figures_dir=figures_dir)
+        if not tinfo:
+            return {"ok": False, "mode": "read_template", "error": f"HTML template not found: {tid!r}"}
+        record_template_read(ws, fig_id=fid, template_id=tid)
+        html_path = ws.root / tinfo["staged_html_path"]
+        html_text = html_path.read_text(encoding="utf-8-sig", errors="replace") if html_path.is_file() else ""
+        return {
+            "ok": True,
+            "mode": "read_template",
+            "read_recorded": True,
+            "fig_id": fid,
+            "template_id": tid,
+            "title": tinfo["title"],
+            "layout_pattern": tinfo.get("layout_pattern") or "",
+            "visual_style": tinfo.get("visual_style") or "",
+            "shell_note": tinfo.get("shell_note") or "",
+            "staged_html_work_path": tinfo["work_rel_path"],
+            "icons_guide_work_path": "figures/_template_refs/ICONS_GUIDE.md",
+            "inheritance_guidance": (
+                f"已登记流程图模板 `{tid}` 已读。请继承其 CSS 视觉画风，按论文真实 Q1–Qn 主线自由增删子框（总路线图保底印高 ≥80mm、"
+                "全图保底 ≥10 个独立内容框且每问/阶段至少拆 2–3 个递进子框，不设上限；若原模板偏小请按同画风拉高画布并展开子步骤）、"
+                "剥离无关装饰外壳并结合 `ICONS_GUIDE.md` 配图；箭旁说明优先水平胶囊，若用竖排文字须留列间隙 ≥52px 且设 dominant-baseline='central'，"
+                "严禁竖字压框线、CSS `.badge { fill:#fff }` 覆盖属性导致白底白字、以及裸下划线 `T_c`/`max_r`；最后调 `mcp_render_html_figure` 导出。"
+            ),
+            "html": html_text[:28_000],
+        }
+
+    return {
+        "ok": False,
+        "mode": "read_template",
+        "error": f"No planned chart_id or template_id found for fig_id={fid!r}. Pass chart_id or template_id explicitly.",
+    }
 
 
 def stage_single_chart_script(
@@ -164,6 +518,9 @@ def stage_single_chart_script(
         "scope": str(ch.get("scope") or "live"),
         "when": str(ch.get("when") or ch.get("desc") or ""),
         "data_shape": str(ch.get("data_shape") or ""),
+        "panel_count": max(int(ch.get("panel_count") or 1), int(ch.get("panel_count_ast") or 1)),
+        "layout_shape": str(ch.get("layout_shape") or ""),
+        "ast_primitives": list(ch.get("ast_primitives") or []),
         "standalone_matplotlib": standalone,
         "staged_script_path": dst.resolve().relative_to(ws.root.resolve()).as_posix(),
         "work_rel_path": dst.resolve().relative_to(ws.work_dir.resolve()).as_posix(),
@@ -197,6 +554,12 @@ def stage_single_html_template(
         "title": str(tpl.get("title") or tpl["id"]),
         "section": str(tpl.get("section") or ""),
         "category": str(tpl.get("category") or ""),
+        "layout_type": str(tpl.get("layout_type") or ""),
+        "layout_pattern": str(tpl.get("layout_pattern") or ""),
+        "visual_style": str(tpl.get("visual_style") or ""),
+        "removable_shell": bool(tpl.get("removable_shell")),
+        "shell_note": str(tpl.get("shell_note") or ""),
+        "source_group": str(tpl.get("source_group") or ""),
         "desc": str(tpl.get("desc") or tpl.get("description") or ""),
         "staged_html_path": dst.resolve().relative_to(ws.root.resolve()).as_posix(),
         "work_rel_path": dst.resolve().relative_to(ws.work_dir.resolve()).as_posix(),
@@ -220,7 +583,7 @@ def stage_plan_template_references(
     for fig in figures:
         track = str(fig.get("track") or "").strip().lower()
         kind = str(fig.get("kind") or "").strip().lower()
-        is_data_explicit = track in ("matplotlib", "python", "data_chart", "data", "chart", "mechanism", "tikz", "ai_image") or bool(fig.get("matched_chart_id"))
+        is_data_explicit = track in ("matplotlib", "python", "data_chart", "data", "chart", "mechanism", "tikz") or bool(fig.get("matched_chart_id"))
         is_diagram = (not is_data_explicit) and (
             kind in ("first_figure", "appendix", "conceptual_flow", "flowchart", "diagram", "architecture", "roadmap", "framework")
             or track in ("diagram", "flowchart", "html_katex", "html", "architecture", "conceptual_flow")
@@ -228,24 +591,36 @@ def stage_plan_template_references(
 
         if is_diagram:
             tpl_ids: list[str] = []
-            explicit_ref = str(fig.get("reference_template_id") or "").strip()
-            if explicit_ref:
-                tpl_ids.append(explicit_ref)
-            for ref in (fig.get("reference_templates") or [])[:2]:
+            for key_name in ("matched_template_id", "reference_template_id", "second_template_id"):
+                val = str(fig.get(key_name) or "").strip()
+                if val and val not in tpl_ids:
+                    tpl_ids.append(val)
+            for ref in (fig.get("reference_templates") or [])[:3]:
                 if not isinstance(ref, dict):
                     continue
                 rid = str(ref.get("id") or "").strip()
-                sem_hits = int(ref.get("semantic_hits") or 0)
-                score = float(ref.get("score") or 0.0)
-                if rid and rid not in tpl_ids and (sem_hits >= 1 and score >= 3.8):
+                if rid and rid not in tpl_ids:
                     tpl_ids.append(rid)
             staged_paths: list[str] = []
+            staged_infos: list[dict[str, Any]] = []
             for tid in tpl_ids[:2]:
                 info = staged_templates_by_id.get(tid) or stage_single_html_template(ws, tid, figures_dir=figures_dir)
                 if info:
                     staged_templates_by_id[tid] = info
                     staged_paths.append(info["staged_html_path"])
+                    staged_infos.append(info)
             fig["staged_template_paths"] = staged_paths
+            if staged_infos:
+                primary_t = staged_infos[0]
+                fig["matched_template_id"] = primary_t["template_id"]
+                fig["reference_template_id"] = primary_t["template_id"]
+                fig["matched_template_title"] = primary_t["title"]
+                fig["staged_template_path"] = primary_t["staged_html_path"]
+                fig["staged_template_work_path"] = primary_t["work_rel_path"]
+            if len(staged_infos) >= 2:
+                fig["second_template_id"] = staged_infos[1]["template_id"]
+                fig["staged_second_template_path"] = staged_infos[1]["staged_html_path"]
+                fig["staged_second_template_work_path"] = staged_infos[1]["work_rel_path"]
         else:
             primary_id = str(fig.get("matched_chart_id") or "").strip()
             is_custom_chart = primary_id.lower() in ("custom", "bespoke", "none")
@@ -293,10 +668,20 @@ def stage_plan_template_references(
         f"- **全局离散色板**：`{palette_id}`（{palette_name}）`[{palette_colors}]` → Python 中调用 `from core.figures.plot_utils import get_palette; PALETTE = get_palette('auto')`",
         f"- **连续/发散渐变色带**：`{cmap_id}` `[{cmap_stops}]` → Python 中调用 `from core.figures.plot_utils import get_colormap; CMAP = get_colormap()`",
         "- **四条硬性改造规则**：",
-        "  1. **照模板骨架起步或 `subplot_grid` 自由拼图**：沿用对应 `figures/_template_refs/<chart_id>.py` 的视觉编码与字号层级；可用 `subplot_grid('single'|'1x2'|'1+2'|'2x2'|'1+3'|'3+2'|'2x3')` 按数据形态自由编排 1–6 联或自定义高分辨率连续场大图，禁止退回极简默认 `plt.bar()`/`plt.plot()`。",
-        "  2. **100% 替换为冻结真值**：删除模板中的示例演示数组，全部改为从 `results/` 或 `reports/DATA_FREEZE.json` 动态加载（深入挖掘明细数组而非仅画 4 柱汇总；严禁 ≥6 元素的硬编码数值数组）。",
-        "  3. **严守出版红线与鲜明防泛白**：单图禁用 `plt.title()`、多联图禁用 `fig.suptitle()`（完整图题交给 `\\caption{}`）；禁用彩色 KPI 胶囊与仪表盘卡片框；纯白底 `#FFFFFF`；多联图子图角标用 `label_panels(axes, panel_titles=[...])`；**主柱/甘特条/核心曲线直接使用高对比纯主色或 `lighten_hex(c, <=0.18)`，严禁大面积冲淡发灰（高透/浅底仅用于置信带与背景区）**；无边框紧致图例；使用 `save_academic_figure(fig, out_pdf, placed_width_mm=...)` 导出（自动附带可编辑 `.svg`）。",
-        "  4. **正文 / 附录分层归位**：按 `placement` 字段将 `figures/latex_includes.tex` 分为「正文主图 (`main`)」与「附录补充图 (`appendix`，使用 `\\appfigure`)」两段，兼顾高信息密度与 25/30 页版面预算。",
+        "  1. **逐图强制先读再改写（门禁硬校验）**：本索引保持精干（不在此处堆砌上百 KB 全量源码）；**画每张数据图前必须先调用 `mcp_pick_figure_template(mode=\"read_template\", fig_id=\"<fig_id>\")`** 完整阅读该图对应的单文件科研模板源码并记入已读台账。**必须以该模板的图层架构、复合编码（误差棒/散点/显著性/内嵌放大/双轴/3D/云雨等）为主体骨架改写，仅替换合成数据为冻结真值**——`mcp_check_figure` 将强校验「已读台账 + AST 视觉原语保真度」，未读或退化为极简裸 `ax.plot`/`ax.bar` 将直接退码 1 打回！当原模板为 ≥5 联大复合图而本图规划面板较少时，按下方「子面板模块导航」抽取 1–4 个契合子面板重组、舍弃无关面板。",
+        "  2. **100% 替换为冻结真值**：删除模板中的示例演示数组，全部改为从 `results/` 或 `reports/DATA_FREEZE.json` 动态加载（深入挖掘明细数组而非仅画 4 柱汇总；严禁 ≥6 元素的硬编码数值数组；绘制地理地图底图时直接 `from core.figures.geo_basemap import draw_world_basemap, draw_region_inset, load_world_lonlat, project_robinson`，点位经纬度与区域指标仍从 `results/` 读取）。",
+        "  3. **严守出版红线、无白框标注与多联网格对称**：单图禁用 `plt.title()`、多联图禁用 `fig.suptitle()`；禁用彩色 KPI 胶囊与无边框白矩形压图挖洞（`opaque_label_patch` 硬拦截），标注用 `add_clean_callout` 放留白+细引线（极短 1–4 字符用 `mode='outline'` 贴字描边）；任意多联图（`1×2`/`1×3`/`2×2`/`2×3`/`3×2` 等）禁单子图向轴外挂字或挂图例撑歪网格，密集子图调 `reserve_headroom(ax, top=0.18)` 轴内留顶；主柱/主曲线用高对比色（`lighten_hex(c, <=0.18)`）；用 `save_academic_figure(fig, out_pdf, placed_width_mm=...)` 导出（自动附带 `.svg`）。",
+        "  4. **正文优先·动态分层归位**：取消静态附录配额——各问核心结果图与机理图（`P1`）必须标为 `placement=\"main\"`，重要分析/诊断图（`P2`）默认 `main`，仅纯辅助补充图（`P3`，0–2 张）预先标为 `appendix`；按 `placement` 写入 `figures/latex_includes.tex` 的「正文主图 (`main`)」与「附录补充图 (`appendix`，`\\appfigure`)」两段，后续由 U5 依实际编译页数动态升降（正文未满则把高价值图提回正文，仅逼近 25/30 页上限才下放 `P2` 图）。",
+        "",
+        "```python",
+        "# 统一配色、无白框标注、轴内留顶与落盘辅助（嵌入各模板骨架中使用，勿用它替代模板自身的顶刊视觉编码）",
+        "from core.figures.plot_utils import (",
+        "    get_palette, get_colormap, add_clean_callout, reserve_headroom,",
+        "    consolidate_shared_legends, shared_colorbar, label_panels, save_academic_figure,",
+        ")",
+        "PALETTE = get_palette('auto')",
+        "CMAP = get_colormap()",
+        "```",
         "",
         "## 全篇图件模板分配总表",
         "",
@@ -323,15 +708,64 @@ def stage_plan_template_references(
                 str(p).removeprefix("work/") for p in (fig.get("staged_template_paths") or []) if str(p).strip()
             ]
             ref_ids = [Path(p).stem for p in ref_paths]
-            is_primary_flow = str(fig.get("execution_policy") or "") == "parallel_4_artists_default" or str(fig.get("kind") or "") == "first_figure"
-            mode_desc = "总技术路线图（4 画手并行）" if is_primary_flow else "轻量 HTML 架构示意（不走多画手）"
-            id_col = ", ".join(f"`{r}`" for r in ref_ids) if ref_ids else ("4 画手自由原创" if is_primary_flow else "本地 HTML 直出")
-            path_col = ", ".join(f"`{p}`" for p in ref_paths) if ref_paths else ("（无强匹配模板，由 4 画手按论文原创）" if is_primary_flow else "（直接用 `mcp_render_html_figure` 导出）")
+            primary_tid = str(fig.get("matched_template_id") or fig.get("reference_template_id") or (ref_ids[0] if ref_ids else ""))
+            primary_title = str(fig.get("matched_template_title") or "总技术路线图")
+            mode_desc = f"{primary_title}（HTML 模板直改直出）"
+            id_col = ", ".join(f"`{r}`" for r in ref_ids) if ref_ids else (f"`{primary_tid}`" if primary_tid else "本地 HTML 直出")
+            path_col = ", ".join(f"`{p}`" for p in ref_paths) if ref_paths else "（直接用 `mcp_render_html_figure` 导出）"
             md_lines.append(f"| `{fid}` | {place_tag} | `{panel_tag}` | `{track}` | {id_col} | {mode_desc} | {path_col} |")
 
     md_lines.append("")
 
-    # Embed full runnable Python code for each planned data figure
+    # Dedicated section for staged HTML flowchart templates (unified template-direct workflow, style-first adaptation)
+    flow_entries = [
+        f for f in figures
+        if f.get("staged_template_work_path") or f.get("staged_template_paths")
+    ]
+    if flow_entries:
+        from core.figures.palette_engine import render_icons_catalog_markdown
+
+        icons_guide_path = dst_dir / "ICONS_GUIDE.md"
+        icons_guide_path.write_text(render_icons_catalog_markdown(figures_dir=figures_dir), encoding="utf-8")
+        icons_work_rel = icons_guide_path.resolve().relative_to(ws.work_dir.resolve()).as_posix()
+        md_lines.extend(
+            [
+                "## 预取流程图 HTML 模板参考（画风继承 · 结构按论文自由重构，不走 PaperDraw）",
+                "",
+                "- **五条「画风优先、内容驱动」流程图改写铁律**：",
+                "  1. **模板充当画风与排版语言，而非死板填空表格**：先读取对应 `figures/_template_refs/<template_id>.html`，**严格继承其视觉画风基因**（`:root` 配色层级、卡片圆角、边框粗细/虚实线、标题栏/徽章样式、微阴影、箭头风格与字体留白节奏；严禁调 `mcp_paperdraw_parallel` 推倒重写，也严禁退化成丑陋纯白虚线框）。",
+                "  2. **框数与分区严格服从论文真实逻辑（双保底 · 不封顶 · 自由增删重构）**：总技术路线图承载全篇主线，打印高度**保底 ≥80mm**（`<75mm` 扁条将被拦截），**全图保底 ≥10 个独立内容框且每个核心问题/阶段至少拆出 2–3 个递进子框**，**不设上限**，按 `MODEL_DESIGN.md` 真实脉络自由扩展——**框多了直接删、模板偏小偏扁时按同款 CSS 画风自然拉高画布并补充子步骤**，绝不为凑框硬编废话（英文赛 100% 英文，中文赛中文；全图限 1–3 处短核心公式、禁公式墙）。",
+                "  3. **果断剥离无关外壳与原题装饰 + SVG/箭旁零压线红线**：拆掉无关拟物外壳（桌面窗口/货架）与原题无关图案；箭旁说明优先用**水平小胶囊**置箭头上/下方，若用竖排文字（`rotate(-90)`/`vertical-rl`）**列间隙必须 ≥52px（≥2.2×字号）且设 `dominant-baseline=\"central\"`**，严禁竖字压到相邻卡片边线；SVG 徽章禁在 CSS 类里写死 `fill:#fff` 覆盖标签 `fill` 属性（防止白底白字）；下标用 HTML `<sub>`/KaTeX/SVG `<tspan>` 或 Unicode（禁裸 `T_c`/`C_s`/`max_r`/`ρc_p`）；卡片 `<g>` 勿滥用 `filter=\"url(#dropShadow)\"` 防止 PDF 栅格化文字。",
+                f"  4. **矢量小图标按论文主题重配**：通用学术小图标直接选用已落盘的 `{icons_work_rel}`（120 枚标准 `24×24` 矢量 SVG，全用 `var(--c1)..var(--c6)` 实时换色）；若需赛题专属微示意（小折线/小网格/物理简图），直接在对应卡片内写 10–30 行简洁内联 `<svg>`，不要照抄原模板的无关图案。",
+                "  5. **导出、语义护色与登记**：保存为 `figures/<fig_id>.html`，调用 `mcp_render_html_figure(html_path=\"figures/<fig_id>.html\", out_pdf=\"figures/<fig_id>.pdf\", width_mm=...)` 导出矢量 PDF/PNG 并检查 `dom_audit`（0 溢框、0 重叠；传论文色板时引擎自动语义护色，若想保留模板原配色彩可传 `palette=\"native\"`）；随后立即 `mcp_check_figure(..., track=\"html_katex\", template_id=\"<template_id>\")` 验收登记。",
+                "",
+            ]
+        )
+        for fig in flow_entries:
+            fid = str(fig.get("fig_id") or "")
+            tid = str(fig.get("matched_template_id") or fig.get("reference_template_id") or "")
+            tinfo = staged_templates_by_id.get(tid) or {}
+            t_work = str(fig.get("staged_template_work_path") or tinfo.get("work_rel_path") or "")
+            alt_tid = str(fig.get("second_template_id") or "")
+            alt_work = str(fig.get("staged_second_template_work_path") or (staged_templates_by_id.get(alt_tid) or {}).get("work_rel_path") or "")
+            pat_lbl = str(tinfo.get("layout_pattern") or tinfo.get("layout_type") or "flowchart")
+            sty_lbl = str(tinfo.get("visual_style") or tinfo.get("category") or "研究路线")
+            shell_note = str(tinfo.get("shell_note") or "").strip()
+            md_lines.extend(
+                [
+                    f"### `{fid}` → 画风与排版模板 `{tid}`：{tinfo.get('title') or fig.get('matched_template_title') or tid}（`{pat_lbl}` · `{sty_lbl}`）",
+                    f"- **核心主线**：{fig.get('claim') or fig.get('title') or ''}",
+                    f"- **首选 HTML 画风模板**：`{t_work}`（继承其 CSS 视觉语言，按本篇论文真实模块自由增删框体并保存为 `figures/{fid}.html`）",
+                    *( [f"- **可剥离装饰外壳提示**：{shell_note}"] if shell_note else [] ),
+                    *( [f"- **备选画风模板**：`{alt_tid}` → `{alt_work}`"] if alt_tid and alt_work else [] ),
+                    f"- **内置矢量图标库**：`{icons_work_rel}`（按论文内容挑选图标或内联画简洁 `<svg>` 微示意）",
+                    f"- **登记溯源**：验收时传 `mcp_check_figure(..., track=\"html_katex\", template_id=\"{tid}\")`。",
+                    "",
+                ]
+            )
+
+    # Emit compact, scannable per-figure Recipe Cards (keeping RECIPES_FOR_THIS_PAPER.md < 15KB so U4 reads it in full
+    # and fetches each figure's exact template just-in-time via mcp_pick_figure_template(mode="read_template", fig_id=...)).
     embedded_any = False
     for fig in figures:
         cid = str(fig.get("matched_chart_id") or "").strip()
@@ -339,29 +773,65 @@ def stage_plan_template_references(
         if not info:
             continue
         if not embedded_any:
-            md_lines.extend(["## 预取数据图模板完整参考源码", ""])
+            md_lines.extend(["## 预取数据图模板索引与必读卡片（按图随画随读 · 门禁强制核验）", ""])
             embedded_any = True
         fid = str(fig.get("fig_id") or "")
         claim = str(fig.get("claim") or fig.get("title") or "")
-        code_text, was_compacted = _extract_recipe_code_for_bundle(str(info.get("code") or ""))
-        truncated_note = "（已折叠演示数据函数并完整保留版式/绘图主逻辑；完整版见参考文件）" if was_compacted else ""
+        panel_spec_str = str(fig.get("panel_spec") or "auto")
+        query_hint = " ".join(
+            part
+            for part in (
+                str(fig.get("keywords") or "").strip(),
+                str(fig.get("title") or "").strip(),
+                claim,
+                str((fig.get("first") or {}).get("chart_type") or "").strip() if isinstance(fig.get("first"), dict) else "",
+            )
+            if part
+        )
+        raw_code = str(info.get("code") or "")
+        eff_panels = int(info.get("panel_count") or 1)
+        is_large_composite = eff_panels >= 5 or bool(fig.get("excerpt_recommended")) or len(raw_code) > _MAX_EMBEDDED_SCRIPT_CHARS
+        panel_outline = extract_template_panel_outline(raw_code, query_hint=query_hint) if is_large_composite else []
+        prims = list(info.get("ast_primitives") or []) or detect_ast_primitives(raw_code)
+        prims_zh = [PRIMITIVE_LABELS_ZH.get(p, p) for p in prims if p != "colorbar_continuous"]
+        prims_line = "、".join(prims_zh[:8]) if prims_zh else "按模板完整视觉风格改写"
         standalone_note = (
             ""
             if info.get("standalone_matplotlib", True)
-            else "- **注意**：此图鉴条目含外部辅助包装调用，切勿直接 import `atlas_runtime`，仅参考其版式参数与风格并用标准 `matplotlib` + `core.figures.plot_utils` 实现。\n"
+            else "- **注意**：此图鉴条目含外部辅助包装调用，切勿直接 import `atlas_runtime`，仅参考其版式参数与风格并用标准 `matplotlib` + `core.figures.plot_utils` 实现。"
+        )
+        excerpt_lines: list[str] = []
+        if is_large_composite:
+            excerpt_lines.append(
+                f"- **大模板按需现拆模式**：原模板含 `{eff_panels}` 联（{len(raw_code.splitlines())} 行），本图规划为 `{panel_spec_str}` — **请仅抽取最契合本题数据的 1–4 个子面板样式与绘制逻辑重组，直接舍弃无关面板**。"
+            )
+            if panel_outline:
+                max_rel = max((float(it.get("relevance") or 0.0) for it in panel_outline), default=0.0)
+                excerpt_lines.append("- **子面板模块导航（按需按行号读取 `work/` 内完整源码）**：")
+                for it in panel_outline[:10]:
+                    rel_val = float(it.get("relevance") or 0.0)
+                    star = " ★ 推荐抽取" if (max_rel > 0.0 and rel_val >= max_rel * 0.55) else ""
+                    prims_zh_item = "、".join(it.get("primitives_zh") or []) or "自定义绘图"
+                    titles_hint = f" · 标题: {' / '.join(it.get('panel_titles') or [])}" if it.get("panel_titles") else ""
+                    excerpt_lines.append(
+                        f"  - `{it['name']}` (`L{it['start_line']}-L{it['end_line']}`, {it['lines']}行): {prims_zh_item}{titles_hint}{star}"
+                    )
+        is_mech = str(fig.get("kind") or "").lower() == "mechanism"
+        read_cmd_line = (
+            f"- **机理图调用**：走 `mcp_paperdraw_parallel(action=\"draw\", kind=\"mechanism\", fig_id=\"{fid}\", ...)`（沙盒自动预取此参考模板）。"
+            if is_mech
+            else f"- **必先读取（门禁强校验）**：画本图前必须先调用 `mcp_pick_figure_template(mode=\"read_template\", fig_id=\"{fid}\")` 完整阅读 `{info['work_rel_path']}`（{len(raw_code.splitlines())} 行）并记入已读台账；未读直接 `mcp_check_figure` 将被拦截。"
         )
         md_lines.extend(
             [
-                f"### `{fid}` → 模板 `{cid}`：{info['name']}（{info['family']} · `{info['scope']}`）",
+                f"### `{fid}` → 模板 `{cid}`：{info['name']}（{info['family']} · `{info['scope']}` · {eff_panels}联）",
                 f"- **核心结论**：{claim}",
+                f"- **必继承视觉编码**：{prims_line}",
                 f"- **适用场景**：{info['when'] or info['data_shape']}",
-                f"- **工作区内脚本路径**：`{info['work_rel_path']}` {truncated_note}",
+                read_cmd_line,
                 f"- **登记溯源**：验收时传 `mcp_check_figure(..., template_id=\"{cid}\")`。",
-                *([] if not standalone_note else [standalone_note.rstrip()]),
-                "",
-                "```python",
-                code_text,
-                "```",
+                *excerpt_lines,
+                *([] if not standalone_note else [standalone_note]),
                 "",
             ]
         )
@@ -453,7 +923,7 @@ def lookup_planned_template_id(ws: WorkspacePaths, fig_id: str) -> str:
     plan = load_figure_plan(ws)
     for item in plan.get("figures") or []:
         if isinstance(item, dict) and str(item.get("fig_id") or "") == fig_id:
-            for key in ("matched_chart_id", "reference_template_id"):
+            for key in ("matched_chart_id", "matched_template_id", "reference_template_id"):
                 val = str(item.get(key) or "").strip()
                 if val:
                     return val
@@ -485,18 +955,15 @@ def plan_and_prefetch_figures(
         respect_env=True,
     )
 
-    used_chart_ids: set[str] = set()
-    used_second_chart_ids: set[str] = set()
-    used_sub_archetypes: dict[str, int] = {}
-    last_sub_archetype: str = ""
-    family_counts: dict[str, int] = {}
+    est_data_count = sum(
+        1
+        for it in items
+        if isinstance(it, dict)
+        and str(it.get("track") or "data_chart").strip().lower() not in ("diagram", "flowchart", "html_katex", "architecture", "mechanism", "tikz")
+        and str(it.get("kind") or "").strip().lower() != "mechanism"
+    )
+    sel_state = ChartSelectionState.create(est_data_count)
     seen_flow = False
-    single_use_subs = frozenset({
-        "heatmap_line_curve", "contour_phase_field", "surface3d", "polar_field",
-        "corr_heatmap", "heatmap", "spatial_map", "tornado_sensitivity",
-        "convergence_curve", "radar_polar", "sankey", "chord", "volcano",
-        "manhattan", "dumbbell", "gantt", "route_map",
-    })
     enriched: list[dict[str, Any]] = []
     for idx, raw in enumerate(items):
         if not isinstance(raw, dict):
@@ -509,7 +976,24 @@ def plan_and_prefetch_figures(
         width_mm = float(raw.get("width_mm") or 160.0)
         panel_spec = str(raw.get("panel_spec") or "single")
         raw_placement = str(raw.get("placement") or "").strip().lower()
-        placement = raw_placement if raw_placement in ("main", "appendix") else ("appendix" if "appendix" in section.lower() else "main")
+        raw_priority = str(raw.get("priority") or "").strip().upper()
+        kind_low = str(raw.get("kind") or "").strip().lower()
+        # Main-first discipline: roadmap and mechanism figures default to main (P1);
+        # only explicit P3 or appendix-section auxiliary figures default to appendix.
+        if raw_placement in ("main", "appendix"):
+            placement = raw_placement
+        elif raw_priority == "P3" or "appendix" in section.lower():
+            placement = "appendix"
+        else:
+            placement = "main"
+        if raw_priority in ("P1", "P2", "P3"):
+            priority = raw_priority
+        elif track in ("diagram", "flowchart", "html_katex", "architecture") or kind_low in ("first_figure", "roadmap", "mechanism"):
+            priority = "P1"
+        elif placement == "appendix":
+            priority = "P3"
+        else:
+            priority = "P1" if "result" in section.lower() else "P2"
         caption_draft = str(raw.get("caption_draft") or raw.get("caption") or "").strip()
 
         entry: dict[str, Any] = {
@@ -517,6 +1001,7 @@ def plan_and_prefetch_figures(
             "fig_id": fig_id,
             "track": track,
             "placement": placement,
+            "priority": priority,
             "section": section,
             "claim": claim,
             "width_mm": width_mm,
@@ -524,30 +1009,44 @@ def plan_and_prefetch_figures(
             "caption_draft": caption_draft,
         }
         if track in ("diagram", "flowchart", "html_katex", "architecture"):
-            refs = rank_templates(scene="diagram", section=section, keywords=keywords, top_k=2)
-            if not seen_flow:
-                seen_flow = True
-                entry["execution_policy"] = "parallel_4_artists_default"
-                entry["reference_note"] = (
-                    "Overall roadmap uses 4-artist parallel drafting once (top qualified matched templates inspire up to 2 artists "
-                    "while remaining artists compose freely; explicit template replacement stays user-controlled)."
-                )
-            else:
-                entry["execution_policy"] = "lightweight_html_render"
-                entry["reference_note"] = (
-                    "Secondary conceptual schematic uses lightweight HTML rendering (mcp_render_html_figure) rather than multi-artist drafting."
-                )
-            entry["reference_templates"] = [r.to_dict() for r in refs]
-        elif track in ("mechanism", "tikz", "ai_image") or str(raw.get("kind") or "").strip().lower() == "mechanism":
+            refs = rank_templates(
+                scene="diagram",
+                section=section,
+                keywords=keywords,
+                seed=f"{ws.root.name}:{fig_id}",
+                top_k=6,
+            )
+            seen_flow = True
+            entry["execution_policy"] = "template_direct_html"
+            entry["reference_note"] = (
+                "Flowchart follows the unified template-direct workflow (same as data charts): adapt the staged HTML "
+                "template in work/figures/_template_refs/ directly and export via mcp_render_html_figure (no PaperDraw)."
+            )
+            entry["reference_templates"] = [r.to_dict() for r in refs[:3]]
+            explicit_tpl_id = str(raw.get("matched_template_id") or raw.get("reference_template_id") or "").strip()
+            primary_ref = next((r for r in refs if r.id == explicit_tpl_id), None) if explicit_tpl_id else (refs[0] if refs else None)
+            primary_tid = explicit_tpl_id or (primary_ref.id if primary_ref else "")
+            if primary_tid:
+                entry["matched_template_id"] = primary_tid
+                entry["reference_template_id"] = primary_tid
+                if primary_ref is not None:
+                    entry["matched_template_title"] = primary_ref.title
+            alt_ref = next((r for r in refs if r.id != primary_tid), None)
+            if alt_ref is not None:
+                entry["second_template_id"] = alt_ref.id
+            rec_ids = [tid for tid in (primary_tid, alt_ref.id if alt_ref else "") if tid]
+            if rec_ids:
+                entry["recommended_template_ids"] = rec_ids
+        elif track in ("mechanism", "tikz") or str(raw.get("kind") or "").strip().lower() == "mechanism":
             mech_matches = rank_chart_catalog(family="物理机理", keywords=f"{keywords} 物理机理 剖面 几何 示意图", top_k=5)
             explicit_cid = str(raw.get("matched_chart_id") or raw.get("chart_id") or "").strip()
             chosen_m = get_chart_by_id(explicit_cid) if explicit_cid else None
             if chosen_m is None and mech_matches:
-                unused_m = [c for c in mech_matches if c.get("id") not in used_chart_ids]
+                unused_m = [c for c in mech_matches if c.get("id") not in sel_state.used_chart_ids]
                 chosen_m = (unused_m or mech_matches)[0]
             if chosen_m:
                 mcid = str(chosen_m.get("id") or "")
-                used_chart_ids.add(mcid)
+                sel_state.used_chart_ids.add(mcid)
                 entry["matched_chart_id"] = mcid
                 entry["matched_chart_name"] = chosen_m.get("name")
                 entry["matched_chart_family"] = str(chosen_m.get("family") or "物理机理")
@@ -560,92 +1059,41 @@ def plan_and_prefetch_figures(
             ]
         else:
             req_family = str(raw.get("family") or "").strip()
-            cat_matches = rank_chart_catalog(family=req_family, keywords=keywords, top_k=24)
-            rec_matches = rank_recipes(category=section, keywords=keywords, top_k=2)
+            slot_seed = f"{ws.root.name}:{fig_id}"
             explicit_chart_id = str(raw.get("matched_chart_id") or raw.get("chart_id") or "").strip()
-            chosen_primary = get_chart_by_id(explicit_chart_id) if explicit_chart_id else None
-            if chosen_primary is not None:
-                exp_cid = str(chosen_primary.get("id") or "")
-                exp_sub = chart_sub_archetype(chosen_primary)
-                exp_cap = 1 if exp_sub in single_use_subs else 2
-                if exp_cid in used_chart_ids or (exp_sub and (used_sub_archetypes.get(exp_sub, 0) >= exp_cap or exp_sub == last_sub_archetype)):
-                    chosen_primary = None
-            if chosen_primary is None and cat_matches:
-                unused = [c for c in cat_matches if c.get("id") not in used_chart_ids]
-                pool = unused or cat_matches
-                sub_fresh = [
-                    c
-                    for c in pool
-                    if (
-                        used_sub_archetypes.get(chart_sub_archetype(c), 0) < (1 if chart_sub_archetype(c) in single_use_subs else 2)
-                        and chart_sub_archetype(c) != last_sub_archetype
-                    )
-                ]
-                if sub_fresh:
-                    pool = sub_fresh
-                top_score = float(pool[0].get("score") or 0.0)
-                total_data = max(1, len(items) - 1)
-                saturated = set()
-                if family_counts.get("分类对比", 0) >= 3 and "分类" not in req_family:
-                    saturated.add("分类对比")
-                if total_data >= 6 and family_counts.get("折线趋势", 0) >= max(3, int((total_data * 0.42) + 0.999)) and "折线" not in req_family:
-                    saturated.add("折线趋势")
-                if str(pool[0].get("family") or "") in saturated:
-                    diverse = [
-                        c
-                        for c in pool
-                        if str(c.get("family") or "") not in saturated
-                        and (int(c.get("semantic_hits") or 0) >= 1 or float(c.get("score") or 0.0) >= top_score * 0.62)
-                    ]
-                    chosen_primary = diverse[0] if diverse else pool[0]
-                else:
-                    chosen_primary = pool[0]
-            primary_sub = ""
+            sel = select_data_chart_for_slot(
+                sel_state,
+                family=req_family,
+                keywords=keywords,
+                panel_spec=panel_spec,
+                seed=slot_seed,
+                explicit_chart_id=explicit_chart_id,
+                top_k=24,
+            )
+            chosen_primary = sel["primary"]
+            primary_sub = str(sel["primary_sub"] or "")
+            chosen_alt = sel["secondary"]
+            cat_matches = list(sel["candidates"] or [])
             if chosen_primary:
                 cid = str(chosen_primary.get("id") or "")
                 cfam = str(chosen_primary.get("family") or "")
-                primary_sub = chart_sub_archetype(chosen_primary)
-                used_chart_ids.add(cid)
-                if primary_sub:
-                    used_sub_archetypes[primary_sub] = used_sub_archetypes.get(primary_sub, 0) + 1
-                    last_sub_archetype = primary_sub
-                if cfam:
-                    family_counts[cfam] = family_counts.get(cfam, 0) + 1
                 entry["matched_chart_id"] = cid
                 entry["matched_chart_name"] = chosen_primary.get("name")
                 entry["matched_chart_family"] = cfam
                 entry["matched_chart_scope"] = chosen_primary.get("scope")
                 entry["matched_sub_archetype"] = primary_sub
-            primary_id = str((chosen_primary or {}).get("id") or "")
-            primary_fam = str((chosen_primary or {}).get("family") or "")
-            chosen_alt = (
-                next(
-                    (
-                        c
-                        for c in cat_matches
-                        if str(c.get("id") or "") not in used_chart_ids
-                        and str(c.get("id") or "") not in used_second_chart_ids
-                        and c.get("family") != primary_fam
-                        and chart_sub_archetype(c) != primary_sub
-                    ),
-                    None,
-                )
-                or next(
-                    (
-                        c
-                        for c in cat_matches
-                        if str(c.get("id") or "") != primary_id
-                        and str(c.get("id") or "") not in used_second_chart_ids
-                        and chart_sub_archetype(c) != primary_sub
-                    ),
-                    None,
-                )
-                or next((c for c in cat_matches if str(c.get("id") or "") != primary_id), None)
-            )
+                entry["excerpt_recommended"] = bool(chosen_primary.get("excerpt_recommended"))
+                if sel.get("upgraded_from_legacy"):
+                    entry["upgraded_from_legacy_chart_id"] = sel["upgraded_from_legacy"]
+                if chosen_primary.get("ast_matched_primitives"):
+                    entry["ast_matched_primitives"] = list(chosen_primary.get("ast_matched_primitives") or [])
+            elif sel["is_custom_chart"]:
+                entry["matched_chart_id"] = "custom"
+                entry["matched_chart_name"] = str(raw.get("title") or "自定义精绘大图")
+                entry["matched_chart_family"] = req_family or "空间与3D场"
+                entry["matched_chart_scope"] = "cmap" if entry.get("cmap_id") else "live"
             if chosen_alt:
-                alt_id = str(chosen_alt.get("id") or "")
-                used_second_chart_ids.add(alt_id)
-                entry["second_chart_id"] = alt_id
+                entry["second_chart_id"] = str(chosen_alt.get("id") or "")
             entry["execution_policy"] = "frozen_data_python"
             entry["studio_policy"] = "experiment_single_with_polish"
             entry["recommended_charts"] = [
@@ -660,10 +1108,6 @@ def plan_and_prefetch_figures(
                     "data_shape": c.get("data_shape"),
                 }
                 for c in cat_matches[:3]
-            ]
-            entry["recommended_recipes"] = [
-                {"id": r.get("id"), "title": r.get("title"), "highlights": r.get("highlights") or []}
-                for r in rec_matches
             ]
         enriched.append(entry)
 

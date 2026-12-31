@@ -406,7 +406,6 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
                     section: vw.section,
                     caption: vw.caption,
                     paletteId: vw.palette || atlasPalette,
-                    tplId: vw.tplId,
                     baseArtistId: vw.artistId,
                     baseLabel: vw.artistId ? vw.caption : undefined,
                   })

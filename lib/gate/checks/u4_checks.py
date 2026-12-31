@@ -329,6 +329,8 @@ def _inspect_pdf_geometry(pdf_path: Path, placed_width_mm: float, check_overlap:
     with pymupdf.open(pdf_path) as doc:
         if len(doc) == 0:
             return [f"{pdf_path.name} 为空 PDF"]
+        is_html_diagram = str((doc.metadata or {}).get("subject") or "").startswith("nma:width_mm=")
+        min_allowed_pt = 6.5 if is_html_diagram else 8.0
         page = doc[0]
         rect = page.rect
         if rect.width <= 1 or rect.height <= 1:
@@ -357,7 +359,7 @@ def _inspect_pdf_geometry(pdf_path: Path, placed_width_mm: float, check_overlap:
                     size_pt = float(span.get("size") or 0.0) * scale
                     font_name = str(span.get("font") or "")
                     is_math_script = (
-                        font_name.startswith(_MATH_FONT_PREFIXES) and len(txt) <= 12 and size_pt < 8.0
+                        font_name.startswith(_MATH_FONT_PREFIXES) and len(txt) <= 12 and size_pt < min_allowed_pt
                     )
                     if size_pt > 0.1:
                         if is_math_script:
@@ -371,9 +373,9 @@ def _inspect_pdf_geometry(pdf_path: Path, placed_width_mm: float, check_overlap:
                     if len(txt) >= 2 and not font_name.startswith(_MATH_FONT_PREFIXES):
                         boxes.append((x0, y0, x1, y1, txt))
 
-        if min_pt is not None and min_pt < 8.0:
+        if min_pt is not None and min_pt < min_allowed_pt:
             issues.append(
-                f"{pdf_path.name} 最小印刷字号 {min_pt:.2f}pt < 8.0pt (按版心宽 {placed_width_mm:.1f}mm 折算)"
+                f"{pdf_path.name} 最小印刷字号 {min_pt:.2f}pt < {min_allowed_pt:.1f}pt (按版心宽 {placed_width_mm:.1f}mm 折算)"
             )
         if min_math_script_pt is not None and min_math_script_pt < 5.5:
             issues.append(

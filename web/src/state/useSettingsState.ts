@@ -463,7 +463,7 @@ export function useSettingsState(showToast: (msg: string) => void) {
         modelSettings: ModelSettings;
         apiKey?: string;
         routeApiKeys?: Partial<Record<RouteSlot, string>> & Record<string, string | undefined>;
-        extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string };
+        extraSecrets?: { visionApiKey?: string; visionSecondaryApiKey?: string };
       },
       options?: { closeModal?: boolean; successToast?: string },
     ): Promise<boolean> => {
@@ -525,7 +525,7 @@ export function useSettingsState(showToast: (msg: string) => void) {
         modelSettings: ModelSettings;
         apiKey?: string;
         routeApiKeys?: Partial<Record<RouteSlot, string>> & Record<string, string | undefined>;
-        extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string };
+        extraSecrets?: { visionApiKey?: string; visionSecondaryApiKey?: string };
       },
       options?: { closeModal?: boolean; successToast?: string },
     ): Promise<boolean> => {

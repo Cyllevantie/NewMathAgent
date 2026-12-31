@@ -415,6 +415,11 @@ def _language_rules(root: Path, files: list[Path], lang: str, issues: list[str],
             if re.fullmatch(r"(?:如图|见表|由图|由表)[^，；。]{0,40}所示[。.]?", stripped):
                 issues.append(_issue("WRITE-12", path, lineno,
                                      "整句只在指路（如图/见表 X 所示）；补上该图支撑的结论、机制或量级"))
+            if re.search(r"(?:\\caption\s*\{|\\threelinetable\s*\{|表\s*\d+\s*\\quad)[^\n]*[（(]\s*表\s*\d+\s*格式\s*[）)]", stripped):
+                advisories.append(_issue(
+                    "WRITE-12", path, lineno,
+                    "表题机械附带了“（表 N 格式）”题面交付字样；表题请用简洁名词短语，在表前引出句说明对应题面表格式即可",
+                ))
 
 
 def _analysis_rules(root: Path, files: list[Path], advisories: list[str]) -> None:
@@ -455,9 +460,9 @@ def _assumption_rules(root: Path, files: list[Path], advisories: list[str]) -> N
     if _is_stub(text):
         return
     items = re.findall(r"\\item\b", text)
-    if items and not 3 <= len(items) <= 8:
+    if items and not 3 <= len(items) <= 6:
         advisories.append(_issue("WRITE-15", path, 1,
-                                 f"模型假设 {len(items)} 条，建议 3–8 条载荷假设（删未被正文引用的空泛假设）"))
+                                 f"模型假设 {len(items)} 条，应精简为 3–6 条载荷假设（每条 2–3 行、全节 ≤1 页，删未被正文引用的次要假设）"))
     others = "\n".join(_clean(_read(p)) for p in files if p.name != "3_assumptions.tex")
     if items and "假设" not in others and not re.search(r"假设[一二三四五六七八九十\d]", others):
         advisories.append(_issue("WRITE-15", path, 1,
@@ -589,6 +594,16 @@ def _validation_rules(root: Path, issues: list[str], advisories: list[str]) -> N
     if not re.search(r"结论|边界|区间|范围|适用|稳健|成立|敏感|可信", corpus):
         advisories.append(_issue("WRITE-19", path, 1,
                                  "检验未写明量化结论的适用边界或成立条件（阈值、适用区间、失效范围）"))
+    if text:
+        ch6_cjk = len(_CJK_RE.findall(_plain(text)))
+        ch6_tables = len(re.findall(r"\\begin\{(?:tableblock|table\*?|longtable)\}|\\threelinetable\b", text))
+        ch6_figs = len(re.findall(r"\\paperfigure(?:pairw|pair|stack|here)?\b|\\begin\{figure\*?\}", text))
+        if ch6_cjk > 2200 or (ch6_tables >= 4 and ch6_figs >= 1):
+            advisories.append(_issue(
+                "WRITE-19", path, 1,
+                f"第六章偏长（正文约 {ch6_cjk} 字，含 {ch6_tables} 表 {ch6_figs} 图，建议控制在 ≤2 页内）；"
+                "请删除与第五章重复的结果汇总表，并避免同一组敏感性数据既画大图又列全表",
+            ))
 
 
 def _problem_title_and_closure_rules(root: Path, issues: list[str], advisories: list[str]) -> None:
@@ -974,6 +989,77 @@ def _english_rules(root: Path, files: list[Path], issues: list[str], advisories:
     _english_precision_and_deai_rules(files, advisories)
 
 
+_CODE_ENV_RE = re.compile(
+    r"\\begin\{(verbatim\*?|lstlisting|minted)\}[\s\S]*?\\end\{\1\}",
+    re.S,
+)
+_PERCENT_BEFORE_RE = re.compile(r"(?:\d|\\ResultValue\s*\{[^{}]*\})$")
+_PERCENT_PROSE_AFTER_RE = re.compile(
+    r"^(?:[，。；、：,.;:）)】\]\u4e00-\u9fff]|"
+    r"\s*(?:[，。；、：,.;:）)】\]\u4e00-\u9fff]|"
+    r"(?:and|or|of|to|in|for|with|which|that|while|from|by|at|as|higher|lower|more|less)\b))",
+    re.I,
+)
+_ESCAPED_SLASH_TYPO_RE = re.compile(r"(?<!\\)\\/(?=\s*[\(\[\$%A-Za-z\u4e00-\u9fff])")
+
+
+def _mask_code_envs(text: str) -> str:
+    return _CODE_ENV_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+
+
+def _raw_tex_typo_rules(files: list[Path], issues: list[str]) -> None:
+    """Catch unescaped inline `%` that silently truncates prose and accidental `\\/` unit typos."""
+    for path in files:
+        raw = _read(path)
+        if _is_stub(raw):
+            continue
+        masked = _mask_code_envs(raw)
+        for lineno, line in enumerate(masked.splitlines(), 1):
+            # Find first unescaped `%` (even count of preceding backslashes)
+            pos = 0
+            comment_pos = -1
+            while pos < len(line):
+                idx = line.find("%", pos)
+                if idx < 0:
+                    break
+                bs = 0
+                j = idx - 1
+                while j >= 0 and line[j] == "\\":
+                    bs += 1
+                    j -= 1
+                if bs % 2 == 0:
+                    comment_pos = idx
+                    break
+                pos = idx + 1
+            if comment_pos > 0:
+                before = line[:comment_pos]
+                after = line[comment_pos + 1:]
+                if _PERCENT_BEFORE_RE.search(before):
+                    # Case 1: unescaped `%` directly after number/\ResultValue with trailing prose eaten
+                    if after.strip() and (_PERCENT_PROSE_AFTER_RE.match(after) or not after.startswith(" ")):
+                        snippet = (before[-18:] + "%" + after[:24]).strip()
+                        issues.append(_issue(
+                            "WRITE-22", path, lineno,
+                            f"句中数字后出现未转义 `%`，导致同行后续正文被 LaTeX 注释吞没（「{snippet}」）；请改为 `\\%`",
+                        ))
+                    # Case 2: unescaped `%` at end of Chinese prose line (e.g. `提升0.0819%` drops `%` in PDF)
+                    elif not after.strip() and _CJK_RE.search(before):
+                        snippet = (before[-18:] + "%").strip()
+                        issues.append(_issue(
+                            "WRITE-22", path, lineno,
+                            f"行尾数字后出现未转义 `%`（「{snippet}」），编译后会丢失百分号并与下一行粘连；请改为 `\\%`",
+                        ))
+            clean_line = line[:comment_pos] if comment_pos >= 0 else line
+            m_slash = _ESCAPED_SLASH_TYPO_RE.search(clean_line)
+            if m_slash:
+                start = max(0, m_slash.start() - 10)
+                end = min(len(clean_line), m_slash.end() + 14)
+                issues.append(_issue(
+                    "WRITE-22", path, lineno,
+                    f"出现误转义斜杠 `\\/`（「{clean_line[start:end].strip()}」），TeX 会吞掉斜杠（`\\/` 为斜体修正）；请直接写 `/`",
+                ))
+
+
 def lint(root: str | Path) -> dict:
     root = Path(root).resolve()
     files = _paper_prose_files(root)
@@ -982,6 +1068,7 @@ def lint(root: str | Path) -> dict:
     if not files:
         return {"issues": [], "advisories": [], "checked": 0, "lang": ""}
     lang = active_language(root, default="zh")
+    _raw_tex_typo_rules(files, issues)
     _formula_rules(root, files, issues, advisories, lang=lang)
     if lang == "zh":
         _abstract_rules(root, issues, advisories)

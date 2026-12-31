@@ -2,17 +2,14 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
-  deleteReferencePoolImage,
   exportWorkbenchHtmlPng,
   fetchActiveRegenerations,
   fetchFiguresCatalog,
-  fetchReferencePool,
   loadWorkspaceFigureWorkbench,
   pollFigureRegenerationJob,
   regenerateFigureVersion,
   saveFigureColorPrefs,
   saveWorkspaceFigureWorkbench,
-  uploadReferencePoolImage,
   type FigureCandidatesResponse,
 } from "../api/figuresApi";
 import { fetchFlowchartTemplateHtml } from "../components/atlas/TemplateVectorStage";
@@ -31,7 +28,6 @@ import type {
   DiagramScene,
   FigureColorPrefs,
   FlowchartTemplateItem,
-  ReferencePoolItem,
   SciChartCatalogItem,
   SciIconDef,
   ScientificColormap,
@@ -99,10 +95,6 @@ export interface FigureStudioContextValue {
   iconMap: Map<string, SciIconDef>;
   flowcharts: FlowchartTemplateItem[];
   charts: SciChartCatalogItem[];
-  referencePool: ReferencePoolItem[];
-  refreshReferencePool: () => Promise<void>;
-  uploadReferenceImage: (file: File, name?: string) => Promise<void>;
-  removeReferenceImage: (refId: string) => Promise<void>;
 
   // Color state
   activePaletteId: string;
@@ -285,7 +277,6 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
   const [iconCategories, setIconCategories] = useState<string[]>([]);
   const [flowcharts, setFlowcharts] = useState<FlowchartTemplateItem[]>([]);
   const [charts, setCharts] = useState<SciChartCatalogItem[]>([]);
-  const [referencePool, setReferencePool] = useState<ReferencePoolItem[]>([]);
 
   const initPrefs = useMemo(() => readLocalPrefs(), []);
   const [activePaletteId, setActivePaletteId] = useState<string>(canonicalPaletteId(initPrefs.active_palette_id || "cur_slate_teal"));
@@ -389,7 +380,6 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
         if (res.icon_categories?.length) setIconCategories(res.icon_categories);
         if (res.flowcharts?.length) setFlowcharts(res.flowcharts);
         if (res.charts?.length) setCharts(res.charts);
-        if (res.reference_pool?.length) setReferencePool(res.reference_pool);
         if (res.prefs) {
           const pr = res.prefs;
           if (pr.custom_palettes) setCustomPalettes(pr.custom_palettes);
@@ -741,43 +731,6 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
       });
     },
     [persistPrefs],
-  );
-
-  const refreshReferencePool = useCallback(async () => {
-    try {
-      const list = await fetchReferencePool();
-      setReferencePool(list);
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
-  const uploadReferenceImage = useCallback(
-    async (file: File, name?: string) => {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ""));
-        reader.onerror = () => reject(new Error("读取图片失败"));
-        reader.readAsDataURL(file);
-      });
-      const added = await uploadReferencePoolImage({
-        filename: file.name,
-        data_base64: dataUrl,
-        name: name || file.name.replace(/\.[^.]+$/, ""),
-      });
-      setReferencePool((prev) => [added, ...prev.filter((r) => r.id !== added.id)]);
-      studio.showToast(`已添加到参考图池：${added.name}`);
-    },
-    [studio],
-  );
-
-  const removeReferenceImage = useCallback(
-    async (refId: string) => {
-      await deleteReferencePoolImage(refId);
-      setReferencePool((prev) => prev.filter((r) => r.id !== refId));
-      studio.showToast("已删除自定义参考图");
-    },
-    [studio],
   );
 
   const renamePalette = useCallback(
@@ -1360,7 +1313,7 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
             alpha_pct: undefined,
             cmap_id: undefined,
             custom_cmap_stops: undefined,
-            reference_template_id: opts?.tplId ?? figObj?.tplId ?? "",
+            reference_template_id: opts?.tplId ? opts.tplId : "",
           },
           (elapsedSec) => {
             const cur = regeneratingRef.current[rk];
@@ -1436,7 +1389,7 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
           targetMap.set(it.id, {
             figId: it.id,
             title: figObj.title || it.title,
-            tplId: atlasInSlot?.tplId || prev?.tplId || figObj.tplId,
+            tplId: atlasInSlot?.tplId || prev?.tplId || "",
             paletteId: atlasInSlot?.palette || it.palette || prev?.paletteId || figObj.palette,
             baseArtistId: it.artistId || prev?.baseArtistId,
             baseLabel: it.artistLabel || prev?.baseLabel,
@@ -1457,7 +1410,7 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
           targetMap.set(fid, {
             figId: fid,
             title: figObj.title,
-            tplId: figObj.tplId,
+            tplId: "",
             paletteId: figObj.palette,
             regions: [rg],
           });
@@ -1865,10 +1818,6 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
       iconMap,
       flowcharts,
       charts,
-      referencePool,
-      refreshReferencePool,
-      uploadReferenceImage,
-      removeReferenceImage,
       activePaletteId,
       lastRealPaletteId,
       customColors,
@@ -1968,10 +1917,6 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
       iconMap,
       flowcharts,
       charts,
-      referencePool,
-      refreshReferencePool,
-      uploadReferenceImage,
-      removeReferenceImage,
       activePaletteId,
       lastRealPaletteId,
       customColors,

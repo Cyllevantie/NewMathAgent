@@ -164,7 +164,7 @@ def test_mechanism_dual_vector_candidates_and_no_auto_ai_image(tmp_path: Path, m
     assert "ai_image" not in mech["eligible_engines"]
 
     # Running parallel artists for mechanism when xelatex is available produces 2 vector candidates (Python + TikZ, no ai_image)
-    monkeypatch.setattr("core.figures.paperdraw_studio.find_xelatex", lambda: "/usr/bin/xelatex")
+    monkeypatch.setattr("core.figures.mechanism_studio.find_xelatex", lambda: "/usr/bin/xelatex")
     seen_roles: list[tuple[str, str]] = []
 
     def fake_exec(role, _prompt, _wdir):
@@ -192,7 +192,7 @@ def test_mechanism_dual_vector_candidates_and_no_auto_ai_image(tmp_path: Path, m
     assert titles == {"Python 物理机理精绘", "XeLaTeX / TikZ 矢量机理图"}
 
     # Fallback to 1 Python candidate when xelatex is unavailable
-    monkeypatch.setattr("core.figures.paperdraw_studio.find_xelatex", lambda: None)
+    monkeypatch.setattr("core.figures.mechanism_studio.find_xelatex", lambda: None)
     seen_roles.clear()
     res_no_tex = run_parallel_artists(
         ws,
@@ -356,3 +356,75 @@ def test_workbench_history_version_preserves_editable_svg(tmp_path: Path) -> Non
     assert loaded["mode"] == "data"
     assert "已修改表面加密网格" in loaded["svg_content"]
     assert "<text " in loaded["svg_content"]
+
+
+def test_geometry_gate_blocks_opaque_white_cutout_patches_and_allows_clean_callouts(tmp_path: Path) -> None:
+    from core.figures.plot_utils import add_clean_callout, reserve_headroom
+    from core.figures.tikz_engine import wrap_tikz_document
+    from core.figures.color_context import resolve_effective_color_context
+
+    # 1. Multi-line borderless white rectangle punching a cutout through underlying rays -> MUST fail as opaque_label_patch
+    bad_patch_pdf = tmp_path / "bad_white_patch.pdf"
+    doc = pymupdf.open()
+    pg = doc.new_page(width=420, height=220)
+    pg.draw_line((40, 80), (360, 120), color=(0.75, 0.25, 0.2), width=1.6)
+    pg.draw_line((40, 92), (360, 132), color=(0.75, 0.25, 0.2), width=1.6)
+    pg.draw_rect(pymupdf.Rect(140, 82, 235, 118), fill=(1.0, 1.0, 1.0), color=None)
+    pg.insert_text((148, 96), "Solar Cone", fontsize=10, color=(0.1, 0.1, 0.1))
+    pg.insert_text((148, 110), "sigma = 4.65 mrad", fontsize=9.5, color=(0.1, 0.1, 0.1))
+    doc.save(str(bad_patch_pdf))
+    doc.close()
+
+    res_patch = check_pdf_geometry(bad_patch_pdf, expected_width_mm=150.0)
+    patch_codes = [i["code"] for i in res_patch["issues"] if i["severity"] != "info"]
+    assert res_patch["ok"] is False
+    assert "opaque_label_patch" in patch_codes
+
+    # 2. Clean Matplotlib leader callout + contour-outline short symbol -> MUST pass with zero white-box cutouts
+    fig, (ax,) = subplot_grid("single", width_mm=140.0, palette="cur_npg")
+    x = np.linspace(0.0, 10.0, 80)
+    ax.plot(x, np.sin(x) + 2.0, color="#1f4e79", lw=1.8, label="Flux")
+    reserve_headroom(ax, top=0.25)
+    add_clean_callout(ax, "Peak flux", xy=(1.57, 3.0), xytext=(3.6, 3.45), mode="leader")
+    add_clean_callout(ax, r"$\theta$", xy=(5.0, np.sin(5.0) + 2.0), mode="outline")
+    clean_pdf, _ = save_academic_figure(fig, tmp_path / "clean_callouts.pdf", check_layout=True)
+    res_clean = check_pdf_geometry(clean_pdf, expected_width_mm=140.0)
+    clean_codes = [i["code"] for i in res_clean["issues"] if i["severity"] != "info"]
+    assert "opaque_label_patch" not in clean_codes
+    assert "line_through_text" not in clean_codes
+
+    # 3. TikZ shared styles keep `lbl` transparent (no white cutout box) and provide tight `symlbl`
+    wrapped = wrap_tikz_document(r"\begin{tikzpicture}\node[lbl] {A};\end{tikzpicture}", color_ctx=resolve_effective_color_context())
+    lbl_line = next(ln for ln in wrapped.splitlines() if "lbl/.style=" in ln and "symlbl" not in ln)
+    assert "fill=white" not in lbl_line
+    assert "symlbl/.style=" in wrapped
+
+
+def test_multipanel_grid_symmetry_and_headroom_decoupled_across_layouts() -> None:
+    from core.figures.plot_utils import add_clean_callout, auto_legend, reserve_headroom
+    from lib.visualization.quality import multipanel_outer_stretch
+
+    # Verify decoupled support across arbitrary multi-panel grids (e.g., 3x2, 2x2, 1x3)
+    for layout in ("3x2", "2x2", "1x3"):
+        fig, axes = subplot_grid(layout, width_mm=160.0, palette="cur_npg")
+        x = np.linspace(0, 6, 40)
+        for idx, ax in enumerate(axes):
+            y = np.linspace(0.1, 1.0, 40) + 0.08 * idx
+            ax.plot(x, y, label="Series A")
+            ax.plot(x, 1.1 - 0.8 * y, label="Series B")
+            ax.set_title(f"({chr(97 + idx)}) Panel {idx + 1}", loc="left", fontsize=9.0, fontweight="bold")
+            reserve_headroom(ax, top=0.22)
+            auto_legend(ax)
+            add_clean_callout(ax, "Opt", xy=(3.0, float(y[20])), xytext=(4.2, float(y.max()) * 1.08), mode="leader")
+        issues = multipanel_outer_stretch(fig)
+        plt.close(fig)
+        assert issues == [], f"Unexpected stretch/asymmetry in {layout}: {issues}"
+
+    # Runaway unclipped text outside a 3x2 grid panel MUST be caught by multipanel_outer_stretch
+    fig_bad, axes_bad = subplot_grid("3x2", width_mm=160.0, palette="cur_npg")
+    for ax in axes_bad:
+        ax.plot([0, 1], [0, 1])
+    axes_bad[1].text(1.55, 0.5, "Runaway outside annotation stretching grid", transform=axes_bad[1].transAxes, clip_on=False)
+    bad_issues = multipanel_outer_stretch(fig_bad)
+    plt.close(fig_bad)
+    assert any("外溢文字" in msg for msg in bad_issues)

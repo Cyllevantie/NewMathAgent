@@ -45,7 +45,7 @@ def test_u4_gates_accept_real_html_katex_pdfs_and_reject_tiny_text(tmp_path: Pat
 
     tpl_dir = AppPaths.default().root / "core" / "figures" / "html_templates"
     entries = []
-    for tpl_name in ("flow-c013", "flow-c015"):
+    for tpl_name in ("flow-t001", "flow-t005"):
         out_pdf = ws.figures_dir / f"{tpl_name}.pdf"
         res = export_html_to_pdf(
             tpl_dir / f"{tpl_name}.html",

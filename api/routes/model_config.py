@@ -74,19 +74,6 @@ class DiscoverModelsRequest(BaseModel):
     card_id: str = Field(default="", alias="cardId")
 
 
-class TestImageGenRequest(BaseModel):
-    """Request body for testing an optional micro-illustration (image-gen) API endpoint."""
-
-    model_config = ConfigDict(populate_by_name=True)
-
-    api_type: str = Field(default="openai-images", alias="apiType")
-    base_url: str = Field(default="", alias="baseUrl")
-    model_id: str = Field(default="", alias="modelId")
-    api_key: str = Field(default="", alias="apiKey")
-    card_id: str = Field(default="", alias="cardId")
-    proxy: ProxyConfig | None = None
-
-
 def _engine_info(paths: AppPaths) -> tuple[EngineMode, str]:
     try:
         resolved = detect_zcode_runtime(paths)
@@ -202,13 +189,12 @@ def _request_key(body: DiscoverModelsRequest, profile: ModelProfile, paths: AppP
                 "",
             )
         slot_raw = str(body.route_slot or "").strip()
-        if slot_raw in ("vision", "visionSecondary", "imageGen"):
+        if slot_raw in ("vision", "visionSecondary"):
             if body.api_key.strip():
                 return body.api_key.strip()
             env_name = {
                 "vision": "VISION_API_KEY",
                 "visionSecondary": "VISION_SECONDARY_API_KEY",
-                "imageGen": "IMAGE_GEN_API_KEY",
             }[slot_raw]
             stored = read_env_value(env_name, paths.env_file, fallback_environ=False)
             if stored:
@@ -241,15 +227,8 @@ def post_discover_models(body: DiscoverModelsRequest, request: Request) -> dict[
     key = _request_key(body, profile, paths)
     proxy = body.proxy or profile.proxy
     try:
-        discovery_api_type = (
-            "openai-chat-completions"
-            if body.api_type == "openai-images"
-            else "google-generative-ai"
-            if body.api_type == "google-gemini-image"
-            else body.api_type
-        )
         return discover_models(
-            base_url=body.provider_base_url, api_type=discovery_api_type, api_key=key, proxy=proxy,
+            base_url=body.provider_base_url, api_type=body.api_type, api_key=key, proxy=proxy,
         ).to_dict()
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -264,18 +243,6 @@ def post_test_model_connection(body: DiscoverModelsRequest, request: Request) ->
         raise HTTPException(status_code=400, detail="请填写模型 ID 后再测试。")
     profile = _load_profile_or_500(paths).model_copy(deep=True)
     key = _request_key(body, profile, paths)
-    if body.api_type in ("openai-images", "google-gemini-image"):
-        from core.figures.illustrate import ImageGenEndpoint, probe_image_gen_connection
-
-        ep = ImageGenEndpoint(
-            api_type=body.api_type,
-            base_url=body.provider_base_url.strip().rstrip("/"),
-            model_id=body.model_id.strip(),
-            api_key=key,
-            timeout_s=45.0,
-            proxy=body.proxy or profile.proxy,
-        )
-        return probe_image_gen_connection(ep)
     profile.provider.base_url = body.provider_base_url
     profile.provider.api_type = body.api_type  # type: ignore[assignment]
     profile.provider.model_id = body.model_id.strip()
@@ -318,51 +285,6 @@ def post_test_model_connection(body: DiscoverModelsRequest, request: Request) ->
     }
 
 
-@router.post("/api/model_config/test_image_gen")
-def post_test_image_gen_connection(body: TestImageGenRequest, request: Request) -> dict[str, Any]:
-    """Verify optional spot-illustration (OpenAI Images / Gemini Image) endpoint end-to-end without persisting secrets."""
-    from core.figures.illustrate import ImageGenEndpoint, probe_image_gen_connection
-    from lib.utils.env_file import read_env_value
-
-    paths = _app_paths(request)
-    profile = _load_profile_or_500(paths)
-    base_url = (body.base_url or profile.image_gen.base_url or "").strip().rstrip("/")
-    model_id = (body.model_id or profile.image_gen.model_id or "").strip()
-    api_type = (body.api_type or profile.image_gen.api_type or "openai-images").strip()
-    if not base_url:
-        raise HTTPException(status_code=400, detail="请先填写图像接口 Base URL。")
-    if not model_id:
-        raise HTTPException(status_code=400, detail="请先填写图像模型 ID。")
-    try:
-        validate_provider_url(base_url)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-    key = body.api_key.strip()
-    if not key and body.card_id.strip():
-        try:
-            key = read_card_credential_for_request(paths, body.card_id.strip(), api_type, base_url, "")
-        except CredentialScopeError as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
-    if not key:
-        key = (
-            os.environ.get("IMAGE_GEN_API_KEY", "").strip()
-            or read_env_value("IMAGE_GEN_API_KEY", paths.env_file, fallback_environ=False)
-        )
-    if not key:
-        raise HTTPException(status_code=400, detail="请填写图像接口 API Key（或先保存配置后再测）。")
-
-    ep = ImageGenEndpoint(
-        api_type=api_type,
-        base_url=base_url,
-        model_id=model_id,
-        api_key=key,
-        timeout_s=45.0,
-        proxy=body.proxy or profile.proxy,
-    )
-    return probe_image_gen_connection(ep)
-
-
 @router.get("/api/model_profile")
 def get_model_profile(request: Request) -> dict[str, Any]:
     paths = _app_paths(request)
@@ -386,11 +308,11 @@ def _parse_profile_save_payload(
     for req_k, env_k in (
         ("visionApiKey", "VISION_API_KEY"),
         ("visionSecondaryApiKey", "VISION_SECONDARY_API_KEY"),
-        ("imageGenApiKey", "IMAGE_GEN_API_KEY"),
     ):
         val = raw.pop(req_k, None)
         if isinstance(val, str) and val.strip():
             extra_secrets[env_k] = val.strip()
+    raw.pop("imageGenApiKey", None)
     route_api_keys: dict[str, str] = {}
     if isinstance(raw_route_keys, dict):
         for k, v in raw_route_keys.items():

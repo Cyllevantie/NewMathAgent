@@ -14,6 +14,7 @@ import matplotlib
 import numpy as np
 
 matplotlib.use("Agg")
+import matplotlib.patheffects as patheffects  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 from cycler import cycler  # noqa: E402
 from matplotlib.axes import Axes  # noqa: E402
@@ -364,6 +365,8 @@ def set_paper_placement(
     )
     setattr(fig, "_nma_placed_width_mm", round(placed_mm, 2))
     setattr(fig, "_nma_palette", pal_name)
+    setattr(fig, "_nma_panel_rows", [int(ncols)] * int(nrows))
+    setattr(fig, "_nma_main_axes", list(np.ravel(axes)))
     return fig, axes
 
 
@@ -481,7 +484,184 @@ def subplot_grid(
 
     setattr(fig, "_nma_placed_width_mm", round(placed_mm, 2))
     setattr(fig, "_nma_palette", pal_name)
+    setattr(fig, "_nma_panel_rows", list(rows))
+    setattr(fig, "_nma_main_axes", list(axes))
     return fig, axes
+
+
+def _count_main_axes(fig: Figure) -> int:
+    """Count primary layout subplot axes in a figure, ignoring colorbars, twin axes, and inset zooms."""
+    recorded = getattr(fig, "_nma_main_axes", None)
+    if isinstance(recorded, list) and recorded:
+        return len(recorded)
+    seen_slots: set[tuple[int, int, int, int]] = set()
+    count = 0
+    for ax in fig.axes:
+        if getattr(ax, "_colorbar", None) is not None or ax.get_label() == "<colorbar>":
+            continue
+        if getattr(ax, "_axes_locator", None) is not None and ax.get_subplotspec() is None:
+            continue
+        ss = ax.get_subplotspec()
+        if ss is None:
+            continue
+        slot = (int(ss.rowspan.start), int(ss.rowspan.stop), int(ss.colspan.start), int(ss.colspan.stop))
+        if slot in seen_slots:
+            continue
+        seen_slots.add(slot)
+        count += 1
+    return count
+
+
+def _is_full_bleed_field_axes(ax: Axes) -> bool:
+    """Return True if axes renders a full-bleed continuous field (imshow / pcolormesh / contourf) that must stay flush without a white top strip."""
+    if getattr(ax, "images", None):
+        return True
+    for coll in getattr(ax, "collections", []) or []:
+        cname = type(coll).__name__
+        if cname in ("QuadMesh", "PolyQuadMesh", "QuadContourSet", "TriMesh"):
+            return True
+    return False
+
+
+def reserve_headroom(
+    ax: Axes,
+    *,
+    top: float = 0.18,
+    bottom: float = 0.0,
+    left: float = 0.0,
+    right: float = 0.0,
+) -> tuple[tuple[float, float], tuple[float, float]]:
+    """Expand internal axis limits (headroom/margins) for line/bar/scatter subplots without distorting multi-panel grids.
+
+    Do NOT call on full-bleed ``contourf`` / ``pcolormesh`` / ``imshow`` continuous fields (keep continuous fields flush to the frame).
+    """
+    def _expand_pair(lo: float, hi: float, scale: str, pad_lo: float, pad_hi: float) -> tuple[float, float]:
+        if pad_lo <= 0.0 and pad_hi <= 0.0:
+            return lo, hi
+        inverted = hi < lo
+        a, b = (hi, lo) if inverted else (lo, hi)
+        if scale == "log" and a > 0.0 and b > a:
+            log_a, log_b = math.log10(a), math.log10(b)
+            span = max(1e-6, log_b - log_a)
+            na = 10.0 ** (log_a - span * max(0.0, pad_lo))
+            nb = 10.0 ** (log_b + span * max(0.0, pad_hi))
+        else:
+            span = max(1e-9, b - a)
+            na = a - span * max(0.0, pad_lo)
+            nb = b + span * max(0.0, pad_hi)
+        return (nb, na) if inverted else (na, nb)
+
+    y0, y1 = ax.get_ylim()
+    x0, x1 = ax.get_xlim()
+    # Respect inverted axes so `top` always expands the visually upper margin of the subplot.
+    if y1 < y0:
+        ny0, ny1 = _expand_pair(y0, y1, ax.get_yscale(), top, bottom)
+    else:
+        ny0, ny1 = _expand_pair(y0, y1, ax.get_yscale(), bottom, top)
+    if x1 < x0:
+        nx0, nx1 = _expand_pair(x0, x1, ax.get_xscale(), right, left)
+    else:
+        nx0, nx1 = _expand_pair(x0, x1, ax.get_xscale(), left, right)
+    if (ny0, ny1) != (y0, y1):
+        ax.set_ylim(ny0, ny1)
+    if (nx0, nx1) != (x0, x1):
+        ax.set_xlim(nx0, nx1)
+    return (nx0, nx1), (ny0, ny1)
+
+
+def add_clean_callout(
+    ax: Axes,
+    text: str,
+    xy: tuple[float, float],
+    xytext: tuple[float, float] | None = None,
+    *,
+    mode: str = "auto",
+    color: str = "#1e293b",
+    leader_color: str = "#64748b",
+    fontsize: float = 8.5,
+    fontweight: str = "normal",
+    halo_width: float = 2.6,
+    arrowstyle: str = "-",
+    dot_anchor: bool = True,
+    ha: str | None = None,
+    va: str | None = None,
+    xycoords: str = "data",
+    textcoords: str | None = None,
+    clip_on: bool | None = None,
+    zorder: int = 7,
+) -> Any:
+    """Place a clean publication callout WITHOUT opaque white rectangular patches.
+
+    - ``mode='leader'`` (default when ``xytext`` is given): transparent text in open whitespace with a thin
+      ``0.7pt`` leader line (plus optional dot anchor at ``xy``).
+    - ``mode='outline'`` (default for short inline symbols when ``xytext is None``): contour-tight white text
+      outline via ``patheffects.withStroke`` that keeps background lines/beams visually intact.
+    - On multi-panel figures (any R×C / GridSpec layout), ``clip_on`` defaults to ``True`` so a single dense
+      panel never juts text outside its box and stretches the shared grid.
+    """
+    eff_mode = str(mode or "auto").strip().lower()
+    if eff_mode == "auto":
+        eff_mode = "leader" if xytext is not None else "outline"
+    is_multipanel = _count_main_axes(ax.figure) >= 2
+    eff_clip = is_multipanel if clip_on is None else bool(clip_on)
+    eff_tcoords = textcoords or xycoords
+
+    if eff_mode == "outline" or xytext is None:
+        pos = xytext if xytext is not None else xy
+        t = ax.annotate(
+            text,
+            xy=pos,
+            xycoords=eff_tcoords,
+            ha=ha or "center",
+            va=va or "center",
+            fontsize=fontsize,
+            fontweight=fontweight,
+            color=color,
+            clip_on=eff_clip,
+            zorder=zorder,
+        )
+        t.set_path_effects([patheffects.withStroke(linewidth=halo_width, foreground="#ffffff"), patheffects.Normal()])
+        return t
+
+    eff_ha = ha
+    if eff_ha is None and eff_tcoords == xycoords:
+        dx = float(xytext[0]) - float(xy[0])
+        eff_ha = "left" if dx > 0 else ("right" if dx < 0 else "center")
+    eff_va = va or "center"
+
+    ann = ax.annotate(
+        text,
+        xy=xy,
+        xytext=xytext,
+        xycoords=xycoords,
+        textcoords=eff_tcoords,
+        ha=eff_ha or "left",
+        va=eff_va,
+        fontsize=fontsize,
+        fontweight=fontweight,
+        color=color,
+        clip_on=eff_clip,
+        arrowprops={
+            "arrowstyle": arrowstyle,
+            "color": leader_color,
+            "lw": 0.72,
+            "shrinkA": 2.0,
+            "shrinkB": 2.5 if dot_anchor else 1.5,
+        },
+        zorder=zorder,
+    )
+    if dot_anchor and xycoords == "data":
+        ax.scatter(
+            [xy[0]],
+            [xy[1]],
+            s=12.0,
+            color=leader_color,
+            edgecolors="#ffffff",
+            linewidths=0.45,
+            clip_on=eff_clip,
+            zorder=zorder + 1,
+        )
+    return ann
 
 
 def declutter_axes(ax: Axes, *, grid_axis: str | None = "y") -> Axes:
@@ -909,6 +1089,35 @@ def auto_legend(
         return ax.legend(handles, labels, loc="best" if preferred == "auto" else preferred, **style_kw)
 
     if best_score > 0.0 and outside_fallback:
+        is_multipanel = _count_main_axes(fig) >= 2
+        if is_multipanel:
+            # In multi-panel layouts (1x2, 1x3, 2x2, 2x3, 3x2, ...), NEVER hang a per-panel legend off the
+            # right margin (x > 1.0) where it stretches one column and breaks sibling grid symmetry.
+            # Instead, expand internal top headroom slightly and retry upper interior slots.
+            try:
+                if not _is_full_bleed_field_axes(ax):
+                    reserve_headroom(ax, top=0.22)
+                best_in_loc = "upper right"
+                best_in_score = float("inf")
+                for cand in ("upper right", "upper left", "upper center"):
+                    leg = ax.legend(handles, labels, loc=cand, **{**style_kw, "ncol": min(len(handles), max(ncol, 2)) if cand == "upper center" else ncol})
+                    fig.canvas.draw()
+                    renderer = fig.canvas.get_renderer()
+                    occ = measure_legend_occlusion(ax, leg, renderer)
+                    if occ < best_in_score:
+                        best_in_score = occ
+                        best_in_loc = cand
+                    if occ == 0.0:
+                        return leg
+                return ax.legend(
+                    handles,
+                    labels,
+                    loc=best_in_loc,
+                    **{**style_kw, "ncol": min(len(handles), max(ncol, 2)) if best_in_loc == "upper center" else ncol},
+                )
+            except Exception:
+                return ax.legend(handles, labels, loc=best_loc, **style_kw)
+
         has_title = bool(ax.get_title().strip())
         if not has_title and len(handles) <= 4:
             out_kw = {**style_kw, "ncol": min(len(handles), 4), "frameon": False}
@@ -958,13 +1167,23 @@ def consolidate_shared_legends(
 
     labels_list = list(merged.keys())
     handles_list = [merged[lbl] for lbl in labels_list]
-    eff_ncol = ncol or (min(len(labels_list), 4) if loc == "top" else 1)
-    fig_loc = "outside upper center" if loc == "top" else "outside center right"
+    loc_key = str(loc or "top").strip().lower()
+    eff_ncol = ncol or (min(len(labels_list), 4) if loc_key in ("top", "bottom") else 1)
+    if loc_key == "bottom":
+        fig_loc = "outside lower center"
+    elif loc_key == "right":
+        fig_loc = "outside center right"
+    else:
+        fig_loc = "outside upper center"
     try:
         return fig.legend(handles_list, labels_list, loc=fig_loc, ncol=eff_ncol, frameon=frameon, fontsize=8.5)
     except ValueError:
-        anchor = (0.5, 1.02) if loc == "top" else (1.01, 0.5)
-        fallback_loc = "lower center" if loc == "top" else "center left"
+        if loc_key == "bottom":
+            anchor, fallback_loc = (0.5, -0.02), "upper center"
+        elif loc_key == "right":
+            anchor, fallback_loc = (1.01, 0.5), "center left"
+        else:
+            anchor, fallback_loc = (0.5, 1.02), "lower center"
         return fig.legend(
             handles_list,
             labels_list,

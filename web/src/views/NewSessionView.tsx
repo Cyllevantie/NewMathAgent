@@ -160,7 +160,6 @@ export function NewSessionView() {
           apiKey: modelKeys.apiKey,
           routeApiKeys: { ...modelKeys.routeApiKeys, ...modelKeys.artistKeys },
           extraSecrets: {
-            imageGenApiKey: modelKeys.imageGenApiKey,
             visionApiKey: modelKeys.visionApiKey,
             visionSecondaryApiKey: modelKeys.visionSecondaryApiKey,
           },
@@ -191,8 +190,7 @@ export function NewSessionView() {
               apiKey: modelKeys.apiKey,
               routeApiKeys: { ...modelKeys.routeApiKeys, ...modelKeys.artistKeys },
               extraSecrets: {
-                imageGenApiKey: modelKeys.imageGenApiKey,
-                visionApiKey: modelKeys.visionApiKey,
+                    visionApiKey: modelKeys.visionApiKey,
                 visionSecondaryApiKey: modelKeys.visionSecondaryApiKey,
               },
             }

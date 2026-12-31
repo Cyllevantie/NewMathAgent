@@ -14,8 +14,9 @@ from typing import Any, Callable, Sequence
 import pymupdf
 
 from core.contracts.schemas import FigureRecord, utc_now_iso
-from core.figures.html_export import check_pdf_geometry
+from core.figures.html_export import audit_html_dom_and_norms, check_pdf_geometry
 from core.figures.spec_figures import run_physical3d_qa
+from core.figures.template_ast import PRIMITIVE_LABELS_ZH, detect_ast_primitives
 from core.figures.vision_ledger import VisionLedger, sha256_file, vision_digest
 from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_json
@@ -296,6 +297,165 @@ def update_figure_registry(
         atomic_write_json(reg_path, data)
 
 
+_VISUAL_PRIM_GROUP: dict[str, str] = {
+    "contour_field": "field_2d",
+    "heatmap_matrix": "field_2d",
+    "violin": "dist_shape",
+    "boxplot": "dist_shape",
+    "raincloud": "dist_shape",
+    "ridgeline": "dist_shape",
+    "histogram_kde": "dist_shape",
+    "grouped_bar": "bar_family",
+    "stacked_bar": "bar_family",
+    "barh": "bar_family",
+    "waterfall": "bar_family",
+    "scatter": "scatter_family",
+    "scatter_reg": "scatter_family",
+    "hexbin": "scatter_family",
+    "errorbar": "uncertainty",
+    "ci_band": "uncertainty",
+    "forest_ci": "uncertainty",
+    "world_map": "world_map",
+    "surface3d": "surface3d",
+    "twinx_dual_axis": "twinx_dual_axis",
+    "inset_zoom": "inset_zoom",
+    "polar_radar": "polar_radar",
+    "quiver_stream": "quiver_stream",
+    "dendrogram": "dendrogram",
+    "sig_bracket": "sig_bracket",
+    "survival_km": "survival_km",
+    "roc_auc": "roc_auc",
+    "sankey_flow": "sankey_flow",
+    "gantt_timeline": "gantt_timeline",
+    "network_graph": "network_graph",
+    "broken_axis": "broken_axis",
+    "pie_donut": "pie_donut",
+    "step_curve": "step_curve",
+}
+
+
+def check_template_fidelity(
+    ws: WorkspacePaths,
+    *,
+    fig_id: str,
+    src_path: Path | None,
+    track: str = "",
+    template_id: str = "",
+    planned_meta: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Enforce read-before-draft and AST visual-primitive fidelity when a scientific chart template was staged."""
+    if src_path is None or not src_path.is_file() or src_path.suffix.lower() != ".py":
+        return []
+    track_low = str(track or "").strip().lower()
+    if track_low not in ("", "matplotlib", "data_chart", "data"):
+        return []
+    if "studios/" in src_path.as_posix().lower():
+        return []
+    meta = planned_meta or {}
+    if str(meta.get("kind") or "").strip().lower() in ("mechanism", "first_figure", "flowchart"):
+        return []
+
+    eff_cid = str(template_id or "").strip()
+    if not eff_cid or eff_cid.lower() in ("custom", "bespoke", "none") or eff_cid.lower().startswith("flow-"):
+        eff_cid = str(meta.get("matched_chart_id") or "").strip()
+    if not eff_cid or eff_cid.lower() in ("custom", "bespoke", "none") or eff_cid.lower().startswith("flow-"):
+        return []
+
+    staged_tpl = ws.figures_dir / "_template_refs" / f"{eff_cid}.py"
+    if not staged_tpl.is_file():
+        return []
+
+    issues: list[dict[str, Any]] = []
+    # Gate 1: Verify U4 actually called read_template/fetch on this figure's staged scientific template.
+    ledger_path = ws.figures_dir / "_template_refs" / ".read_ledger.json"
+    read_ok = False
+    if ledger_path.is_file():
+        try:
+            raw_ledger = json.loads(ledger_path.read_text(encoding="utf-8-sig"))
+            if isinstance(raw_ledger, dict):
+                read_charts = {str(x) for x in (raw_ledger.get("read_charts") or [])}
+                by_fig = raw_ledger.get("by_fig_id") or {}
+                fig_reads = {str(x) for x in (by_fig.get(fig_id) or [])} if isinstance(by_fig, dict) else set()
+                if eff_cid in read_charts or eff_cid in fig_reads:
+                    read_ok = True
+        except (OSError, ValueError):
+            read_ok = False
+    if not read_ok:
+        issues.append(
+            {
+                "code": "template_not_read",
+                "severity": "major",
+                "description": (
+                    f"尚未读取本图预取的科研模板 `{eff_cid}`！"
+                    f"画图前必须先调用 `mcp_pick_figure_template(mode='read_template', fig_id='{fig_id}')`"
+                    f"（或 `chart_id='{eff_cid}'`）完整阅读模板源码与视觉编码并登记已读，严禁绕开模板裸写默认素图。"
+                ),
+            }
+        )
+
+    # Gate 2: AST visual-primitive fidelity check against the staged template.
+    try:
+        tpl_code = staged_tpl.read_text(encoding="utf-8-sig", errors="replace")
+        gen_code = src_path.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return issues
+
+    tpl_prims = detect_ast_primitives(tpl_code)
+    gen_prims = detect_ast_primitives(gen_code)
+    tpl_groups = {_VISUAL_PRIM_GROUP[p] for p in tpl_prims if p in _VISUAL_PRIM_GROUP}
+    gen_groups = {_VISUAL_PRIM_GROUP[p] for p in gen_prims if p in _VISUAL_PRIM_GROUP}
+    if not tpl_groups:
+        return issues
+
+    matched_groups = tpl_groups & gen_groups
+    missing_zh = list(
+        dict.fromkeys(
+            PRIMITIVE_LABELS_ZH.get(p, p)
+            for p in tpl_prims
+            if p in _VISUAL_PRIM_GROUP and _VISUAL_PRIM_GROUP[p] not in gen_groups
+        )
+    )
+    is_large_excerpt = bool(meta.get("excerpt_recommended")) or int(meta.get("effective_panel_count") or 1) >= 5
+
+    if len(matched_groups) == 0:
+        issues.append(
+            {
+                "code": "template_visual_drift",
+                "severity": "major",
+                "description": (
+                    f"脚本 `{src_path.name}` 未继承所匹配科研模板 `{eff_cid}` 的任何核心视觉编码"
+                    f"（模板核心图元：{'、'.join(missing_zh[:6])}），已退化为通用素图。"
+                    f"请按 `mcp_pick_figure_template(mode='read_template', fig_id='{fig_id}')` 的视觉编码重构该图，"
+                    "或先检索并 read_template 切换至真正契合本题的模板。"
+                ),
+            }
+        )
+    elif not is_large_excerpt and len(tpl_groups) >= 3 and len(matched_groups) < 2:
+        issues.append(
+            {
+                "code": "template_visual_drift",
+                "severity": "major",
+                "description": (
+                    f"脚本 `{src_path.name}` 仅保留了科研模板 `{eff_cid}` 的单一基础图层，遗失了多项顶刊复合视觉编码"
+                    f"（缺失：{'、'.join(missing_zh[:5])}）。请补充模板标志性视觉层次（如误差/散点/显著性/内嵌窗/分布等），"
+                    "或切换并读取更契合本题数据形态的模板。"
+                ),
+            }
+        )
+    elif not is_large_excerpt and len(tpl_groups) == 2 and len(matched_groups) < 2:
+        issues.append(
+            {
+                "code": "template_visual_drift_advisory",
+                "severity": "info",
+                "description": (
+                    f"脚本 `{src_path.name}` 尚未复用模板 `{eff_cid}` 的第二项复合视觉编码（{'、'.join(missing_zh[:4])}），"
+                    "如本题数据支持建议补充以提升顶刊视觉丰富度。"
+                ),
+            }
+        )
+    return issues
+
+
 def inspect_figure(
     ws: WorkspacePaths,
     *,
@@ -402,6 +562,57 @@ def inspect_figure(
     if src_path is not None and src_path.is_file():
         issues.extend(scan_script_text_budget(src_path))
         issues.extend(scan_script_for_hardcoded_arrays(src_path))
+        issues.extend(
+            check_template_fidelity(
+                ws,
+                fig_id=fig_id,
+                src_path=src_path,
+                track=track,
+                template_id=template_id,
+                planned_meta=planned_meta,
+            )
+        )
+        if src_path.suffix.lower() in (".html", ".htm"):
+            dom_res = audit_html_dom_and_norms(
+                src_path,
+                width_mm=width_mm,
+                height_mm=None,
+                preserve_html_height=True,
+                config_dir=None,
+            )
+            for ditem in dom_res.get("issues") or []:
+                if isinstance(ditem, dict) and ditem.get("code"):
+                    issues.append(ditem)
+            pdf_h_mm = float(geom.get("height_mm") or dom_res.get("height_mm") or 0.0)
+            if (
+                "roadmap" in fig_id.lower()
+                and width_mm >= 130.0
+                and 0.0 < pdf_h_mm < 75.0
+                and (width_mm / max(1.0, pdf_h_mm)) > 2.0
+            ):
+                issues.append(
+                    {
+                        "code": "roadmap_too_shallow",
+                        "severity": "major",
+                        "description": (
+                            f"总技术路线图 `{fig_id}` 高度仅 {pdf_h_mm:.1f}mm（宽 {width_mm:.1f}mm，宽高比 "
+                            f"{width_mm / pdf_h_mm:.2f}），低于 75mm 硬底线。请将印高保底扩展至 ≥80mm（不设上限），"
+                            "全图保底 ≥10 个独立内容框且每个核心问题/阶段至少拆出 2–3 个递进子框。"
+                        ),
+                    }
+                )
+            box_cnt = int(dom_res.get("content_box_count") or 0)
+            if "roadmap" in fig_id.lower() and 0 < box_cnt < 8:
+                issues.append(
+                    {
+                        "code": "roadmap_too_sparse",
+                        "severity": "info",
+                        "description": (
+                            f"总技术路线图 `{fig_id}` 仅检测到 {box_cnt} 个独立内容框（建议全图保底 ≥10 框、"
+                            "每问至少拆出 2–3 个递进子框，不设上限），避免把整篇思路压成寥寥几个大框。"
+                        ),
+                    }
+                )
 
     if caption:
         issues.extend(check_caption_hygiene(caption))

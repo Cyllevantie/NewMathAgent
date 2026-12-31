@@ -21,7 +21,6 @@ from api.services.provider_credentials import (
 )
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile, ProviderConfig
-from core.figures.illustrate import resolve_image_gen_config
 from core.figures.vision_client import resolve_secondary_vision_config, resolve_vision_config
 from core.runner.profile_router import (
     has_workspace_model_profile,
@@ -70,7 +69,6 @@ def test_workspace_model_profile_api_isolation_and_concurrent_cards(tmp_path: Pa
     monkeypatch.delenv("VISION_DISABLE", raising=False)
     monkeypatch.delenv("VISION_API_KEY", raising=False)
     monkeypatch.delenv("VISION_SECONDARY_API_KEY", raising=False)
-    monkeypatch.delenv("IMAGE_GEN_API_KEY", raising=False)
 
     paths = _make_paths(tmp_path)
     _seed_global_default(paths)
@@ -98,17 +96,6 @@ def test_workspace_model_profile_api_isolation_and_concurrent_cards(tmp_path: Pa
             "baseUrl": "https://beta.example.com/v1",
             "modelId": "beta-opus",
             "apiKey": "sk-beta-card-2222",
-        },
-    ).json()["card"]
-    card_img = client.post(
-        "/api/model_cards",
-        json={
-            "name": "Card Img",
-            "cardKind": "image_gen",
-            "apiType": "openai-images",
-            "baseUrl": "https://img.example.com/v1",
-            "modelId": "img-gen-v2",
-            "apiKey": "sk-img-card-3333",
         },
     ).json()["card"]
 
@@ -145,7 +132,7 @@ def test_workspace_model_profile_api_isolation_and_concurrent_cards(tmp_path: Pa
     )
     assert bad_validate.status_code == 409
 
-    # 2. Save workspace A override using Card Alpha for primary/U3, Card Img for imageGen,
+    # 2. Save workspace A override using Card Alpha for primary/vision, Card Beta for U3/visionSecondary,
     #    and an ad-hoc custom endpoint + custom key for U2 (never touching global config).
     profile_a_payload = {
         "profile": {
@@ -160,7 +147,6 @@ def test_workspace_model_profile_api_isolation_and_concurrent_cards(tmp_path: Pa
                 "U3": card_b["id"],
                 "vision": card_a["id"],
                 "visionSecondary": card_b["id"],
-                "imageGen": card_img["id"],
             },
             "effortByUnit": {"U1": "low", "U2": "max", "U3": "xhigh", "U4": "high", "U5": "max"},
             "effortOverridesByRole": {"judge_math": "max"},
@@ -188,6 +174,7 @@ def test_workspace_model_profile_api_isolation_and_concurrent_cards(tmp_path: Pa
                 "secondaryBaseUrl": "https://beta.example.com/v1",
                 "secondaryModelId": "beta-opus",
             },
+            # Legacy imageGen field from older saved profiles must be silently ignored (backward compatibility)
             "imageGen": {
                 "enabled": True,
                 "apiType": "openai-images",
@@ -254,18 +241,14 @@ def test_workspace_model_profile_api_isolation_and_concurrent_cards(tmp_path: Pa
     assert read_profile_slot_credential(paths, prof_b, "primary", ws=ws_b) == "sk-global-primary-0001"
     assert read_profile_slot_credential(paths, prof_b, "U2", ws=ws_b) == "sk-global-primary-0001"
 
-    # Vision & ImageGen resolution strictly respects per-workspace profile & bound cards.
+    # Vision resolution strictly respects per-workspace profile & bound cards.
     vis_a = resolve_vision_config(paths, ws=ws_a)
     vis_sec_a = resolve_secondary_vision_config(paths, ws=ws_a)
-    img_a = resolve_image_gen_config(paths, ws=ws_a)
     assert vis_a is not None and vis_a.model_id == "alpha-pro" and vis_a.api_key == "sk-alpha-card-1111"
     assert vis_sec_a is not None and vis_sec_a.model_id == "beta-opus" and vis_sec_a.api_key == "sk-beta-card-2222"
-    assert img_a is not None and img_a.model_id == "img-gen-v2" and img_a.api_key == "sk-img-card-3333"
 
     vis_b = resolve_vision_config(paths, ws=ws_b)
-    img_b = resolve_image_gen_config(paths, ws=ws_b)
     assert vis_b is not None and vis_b.model_id == "global-default-model" and vis_b.api_key == "sk-global-primary-0001"
-    assert img_b is None
 
     # 5. WorkflowService builds distinct OrchestratorEngines per workspace.
     wf = app.state.workflow_service
@@ -296,7 +279,6 @@ def test_workspace_override_ignores_ambient_vision_env_but_global_keeps_it(tmp_p
     """Ambient host VISION_* vars must not redirect a workspace override's own provider/model."""
     monkeypatch.delenv("VISION_DISABLE", raising=False)
     monkeypatch.delenv("VISION_API_KEY", raising=False)
-    monkeypatch.delenv("IMAGE_GEN_API_KEY", raising=False)
 
     paths = _make_paths(tmp_path)
     _seed_global_default(paths)

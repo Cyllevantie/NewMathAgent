@@ -362,3 +362,34 @@ def test_validation_and_ai_phrase_thresholds_emit_advisories(tmp_path: Path) -> 
     advisory_codes = {item.split("]")[0][1:] for item in report["advisories"]}
     assert "WRITE-19" in advisory_codes
     assert "WRITE-09" in advisory_codes
+
+
+def test_unescaped_percent_and_escaped_slash_and_format_caption(tmp_path: Path) -> None:
+    root = _clean_workspace(tmp_path)
+    # 1) Unescaped inline % truncating abstract prose -> WRITE-22 FAIL
+    ab = root / "paper/blocks/abstract.tex"
+    ab.write_text(
+        ab.read_text(encoding="utf-8").replace(r"±5\% 扰动", "0.8642%；后续整句被注释吞掉。"),
+        encoding="utf-8",
+    )
+    # 2) Escaped slash \/ in table unit header -> WRITE-22 FAIL, plus (表1 格式) caption -> WRITE-12 advisory
+    _write(root, "paper/sections/5_problem2.tex", r"""\subsection{问题二：需求边界扰动的边际成本模型}
+\subsubsection{目标函数与决策变量约束}
+\begin{tableblock}
+{\bfseries 表 4\quad 指标汇总（表 1 格式）\par}
+\begin{tabular}{cc}\toprule 指标 & 单位面积功率\/(kW/m$^2$) \\ \midrule A & 0.50 \\ \bottomrule\end{tabular}
+\end{tableblock}
+% 合法的整行注释 100% 不应误报
+\begin{lstlisting}[language=Python]
+print("ratio=%.2f" % 0.5)
+\end{lstlisting}
+\subsubsection{最优解复算与答案}
+由式\eqref{eq:q1:objective}与约束，新需求下的最优费用为 130 元，较基准增加 10 元。
+""")
+    report = prose_lint.lint(root)
+    w22 = [i for i in report["issues"] if i.startswith("[WRITE-22]")]
+    assert len(w22) == 2, w22
+    assert any("abstract.tex" in i and "未转义 `%`" in i for i in w22)
+    assert any("5_problem2.tex" in i and r"`\/`" in i for i in w22)
+    assert any(a.startswith("[WRITE-12]") and "表 N 格式" in a for a in report["advisories"])
+

@@ -141,7 +141,6 @@ export function SettingsModal() {
       apiKey: keys.apiKey,
       routeApiKeys: { ...keys.routeApiKeys, ...keys.artistKeys },
       extraSecrets: {
-        imageGenApiKey: keys.imageGenApiKey,
         visionApiKey: keys.visionApiKey,
         visionSecondaryApiKey: keys.visionSecondaryApiKey,
       },

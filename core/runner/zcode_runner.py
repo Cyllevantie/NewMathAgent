@@ -29,23 +29,75 @@ DEFAULT_TURN_TIMEOUT_S = 14_400.0
 PROGRESS_INTERVAL_S = 60.0
 # A stuck shell command (observed: `find /` ran 20+ minutes with only heartbeats) must not hold a
 # unit open until DEFAULT_TURN_TIMEOUT_S. Legitimate observed Bash calls stay under 5 minutes,
-# U4 paperdraw calls up to ~12 minutes, and model/judge waits up to ~10 minutes.
+# U4 paperdraw calls up to ~25 minutes (20m artist + repair/scoring), and model/judge waits up to ~40 minutes.
 BASH_IDLE_TIMEOUT_S = 600.0
-MCP_IDLE_TIMEOUT_S = 1_500.0
-MODEL_IDLE_TIMEOUT_S = 1_800.0
+MCP_IDLE_TIMEOUT_S = 1_920.0
+MODEL_IDLE_TIMEOUT_S = 2_400.0
 
 
 def _idle_timeout_for_tools(active_tools: Any) -> float:
     names = []
     try:
-        names = [str(name or "").strip().lower() for name in active_tools]
+        names = [str(name or "").strip().lower() for name in active_tools if str(name or "").strip()]
     except RuntimeError:
         names = []
-    if any(name == "bash" for name in names):
-        return BASH_IDLE_TIMEOUT_S
-    if any(names):
+    if not names:
+        return MODEL_IDLE_TIMEOUT_S
+    # When a long-running MCP/non-Bash tool runs (alone or alongside Bash), never downgrade its
+    # idle budget to BASH_IDLE_TIMEOUT_S; apply BASH_IDLE_TIMEOUT_S only when Bash is the sole active tool.
+    if any(name != "bash" for name in names):
         return MCP_IDLE_TIMEOUT_S
-    return MODEL_IDLE_TIMEOUT_S
+    return BASH_IDLE_TIMEOUT_S
+
+
+_TERMINAL_TOOL_STATES = frozenset(
+    {"completed", "finished", "failed", "error", "result", "succeeded", "cancelled", "canceled"}
+)
+_POST_TOOL_EVENT_KINDS = frozenset(
+    {"model_request_started", "model_step", "thinking_start", "text_delta", "text", "result", "turn_completed"}
+)
+
+
+def _update_active_tool_calls(
+    active_tool_calls: dict[str, str],
+    tool_call_names: dict[str, str],
+    parsed: ParsedStreamEvent,
+) -> None:
+    """Track in-flight tool calls accurately and clear completed tool batches on the next model step."""
+    if parsed.kind == "tool":
+        payload_obj = parsed.raw.get("payload") if isinstance(parsed.raw, dict) else None
+        payload = payload_obj if isinstance(payload_obj, dict) else {}
+        payload_kind = str(payload.get("kind") or "").strip().lower()
+        payload_status = str(payload.get("status") or "").strip().lower()
+        cid = parsed.tool_call_id
+        is_terminal = bool(
+            parsed.error_message
+            or payload_kind in _TERMINAL_TOOL_STATES
+            or payload_status in _TERMINAL_TOOL_STATES
+            or "result" in payload
+            or "output" in payload
+        )
+        if parsed.tool_name:
+            if cid:
+                tool_call_names[cid] = parsed.tool_name
+                if not is_terminal and payload_kind in ("scheduled", "started", "running", ""):
+                    active_tool_calls[cid] = parsed.tool_name
+            if is_terminal and cid:
+                active_tool_calls.pop(cid, None)
+        elif parsed.error_message:
+            if cid and cid in tool_call_names:
+                parsed.tool_name = tool_call_names[cid]
+                active_tool_calls.pop(cid, None)
+            elif len(active_tool_calls) == 1:
+                only_cid, only_name = next(iter(active_tool_calls.items()))
+                parsed.tool_name = only_name
+                parsed.tool_call_id = parsed.tool_call_id or only_cid
+                active_tool_calls.pop(only_cid, None)
+        elif is_terminal and cid:
+            active_tool_calls.pop(cid, None)
+    elif parsed.kind in _POST_TOOL_EVENT_KINDS:
+        # Once the model starts the next request or streams assistant output, the prior tool batch has finished.
+        active_tool_calls.clear()
 
 
 def _redact_secret(text: str, secret: str) -> str:
@@ -636,6 +688,7 @@ class ZCodeRunner:
         last_kind = "startup"
         tool_call_names: dict[str, str] = {}
         active_tool_calls: dict[str, str] = {}
+        tool_state_lock = threading.Lock()
 
         def _publish_activity(activity: Any) -> None:
             """Expose real reasoning/tool/timing captured from this turn's rollout files."""
@@ -689,10 +742,8 @@ class ZCodeRunner:
                     timed_out = True
                     terminate_pid_tree(proc.pid)
                     return
-                try:
+                with tool_state_lock:
                     active_names = list(active_tool_calls.values())
-                except RuntimeError:
-                    active_names = []
                 idle_limit = _idle_timeout_for_tools(active_names)
                 if now - last_activity >= idle_limit:
                     timed_out = True
@@ -751,26 +802,8 @@ class ZCodeRunner:
                 parsed = parse_stream_event(obj, tool_call_names=tool_call_names)
                 if parsed is None:
                     continue
-                if parsed.kind == "tool":
-                    payload_kind = str((parsed.raw.get("payload") or {}).get("kind") or "")
-                    cid = parsed.tool_call_id
-                    if parsed.tool_name:
-                        if cid:
-                            tool_call_names[cid] = parsed.tool_name
-                            if payload_kind in ("scheduled", "started", "running", ""):
-                                active_tool_calls[cid] = parsed.tool_name
-                        if parsed.error_message or payload_kind in ("completed", "finished", "failed", "error"):
-                            if cid:
-                                active_tool_calls.pop(cid, None)
-                    elif parsed.error_message:
-                        if cid and cid in tool_call_names:
-                            parsed.tool_name = tool_call_names[cid]
-                            active_tool_calls.pop(cid, None)
-                        elif len(active_tool_calls) == 1:
-                            only_cid, only_name = next(iter(active_tool_calls.items()))
-                            parsed.tool_name = only_name
-                            parsed.tool_call_id = parsed.tool_call_id or only_cid
-                            active_tool_calls.pop(only_cid, None)
+                with tool_state_lock:
+                    _update_active_tool_calls(active_tool_calls, tool_call_names, parsed)
                 last_activity = clock.elapsed()
                 last_kind = parsed.kind
                 if parsed.kind == "model_step" and parsed.usage:

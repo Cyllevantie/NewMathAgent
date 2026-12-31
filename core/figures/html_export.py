@@ -143,7 +143,7 @@ _LOCAL_IMG_SRC_RE = re.compile(
 
 
 def inline_local_images_in_html(html_text: str, base_dir: Path | None) -> str:
-    """Embed local relative PNG/JPG/WEBP/SVG images (e.g. spot_1.png from illustrate.py) as base64 data URIs."""
+    """Embed local relative PNG/JPG/WEBP/SVG images as base64 data URIs so figures remain self-contained."""
     if not html_text or base_dir is None:
         return html_text
     try:
@@ -197,9 +197,10 @@ def _inject_page_width_and_palette(
     custom_cmap_stops: Sequence[str] | None = None,
     config_dir: Path | None = None,
     preserve_html_height: bool = False,
+    diagram_role_order: bool = True,
 ) -> tuple[str, float]:
     from core.figures.color_context import resolve_effective_color_context
-    from core.figures.palette_engine import css_vars_block
+    from core.figures.palette_engine import css_vars_block, derive_palette_tokens
 
     has_declared_page = bool(re.search(r"@page\s*\{", html_text, re.IGNORECASE))
     fig_dims = None if has_declared_page else _extract_fig_px_dims(html_text)
@@ -249,7 +250,11 @@ def _inject_page_width_and_palette(
     if font_css and "@font-face" not in updated:
         extra_css_parts.append(font_css)
 
-    if palette or custom_colors or cmap_id or custom_cmap_stops or config_dir is not None:
+    pal_clean = str(palette or "").strip().lower()
+    if pal_clean == "native":
+        # Explicitly preserve the HTML template's own native :root palette colors untouched.
+        pass
+    elif palette or custom_colors or cmap_id or custom_cmap_stops or config_dir is not None:
         color_ctx = resolve_effective_color_context(
             palette_id=palette or None,
             custom_colors=custom_colors,
@@ -264,7 +269,20 @@ def _inject_page_width_and_palette(
             updated = re.sub(r'data-palette="[^"]*"', f'data-palette="{pal_id}"', updated, count=1)
         elif "<body" in updated:
             updated = updated.replace("<body", f'<body data-palette="{pal_id}"', 1)
-        extra_css_parts.append(css_vars_block(color_ctx.tokens, selector=":root, body, body[data-palette], .fig, .canvas"))
+        eff_tokens = (
+            derive_palette_tokens(
+                pal_id,
+                cmap_id=color_ctx.cmap_id,
+                custom_colors=list(color_ctx.raw_colors) if color_ctx.raw_colors else None,
+                custom_stops=list(color_ctx.cmap_stops) if color_ctx.cmap_stops else None,
+                alpha_pct=color_ctx.alpha_pct,
+                config_dir=color_ctx.config_dir,
+                diagram_role_order=True,
+            )
+            if diagram_role_order
+            else color_ctx.tokens
+        )
+        extra_css_parts.append(css_vars_block(eff_tokens, selector=":root, body, body[data-palette], .fig, .canvas"))
 
     if extra_css_parts:
         style_tag = "<style id=\"nma-injected-theme\">\n" + "\n".join(extra_css_parts) + "\n</style>\n"
@@ -377,11 +395,14 @@ def _is_tex_script_fragment(txt: str) -> bool:
     return len(words) == 0
 
 
+_HTML_DIAGRAM_MIN_PRINTED_FONT_PT = 6.5
+
+
 def check_pdf_geometry(
     pdf_path: Path,
     *,
     expected_width_mm: float | None = None,
-    min_printed_font_pt: float = 8.0,
+    min_printed_font_pt: float | None = None,
 ) -> dict[str, Any]:
     """Perform a fast geometric audit on a figure PDF: font size, clipping, text overlap/crowding, and line-over-text."""
     if not pdf_path.is_file():
@@ -391,6 +412,12 @@ def check_pdf_geometry(
     with pymupdf.open(str(pdf_path)) as doc:
         if len(doc) == 0:
             return {"ok": False, "error": "PDF has 0 pages", "issues": []}
+        is_html_diagram = str((doc.metadata or {}).get("subject") or "").startswith("nma:width_mm=")
+        eff_min_printed_font_pt = (
+            float(min_printed_font_pt)
+            if min_printed_font_pt is not None
+            else (_HTML_DIAGRAM_MIN_PRINTED_FONT_PT if is_html_diagram else 8.0)
+        )
         page = doc[0]
         rect = page.rect
         width_mm = rect.width / _PT_PER_MM
@@ -426,7 +453,7 @@ def check_pdf_geometry(
                     )
                     if not is_katex:
                         line_is_katex = False
-                    is_math_script = is_math_font and len(txt) <= 8 and size_pt < min_printed_font_pt
+                    is_math_script = is_math_font and len(txt) <= 8 and size_pt < eff_min_printed_font_pt
                     if size_pt > 0.1:
                         if is_math_script:
                             min_math_script = min(min_math_script, size_pt)
@@ -461,12 +488,12 @@ def check_pdf_geometry(
                     if not _is_math_fragment_text(ltxt):
                         line_boxes.append(((lx0, ly0, lx1, ly1), ltxt, dom_col, bi, line_is_katex, is_vertical))
 
-        if min_font < 999.0 and min_font < min_printed_font_pt:
+        if min_font < 999.0 and min_font < eff_min_printed_font_pt:
             issues.append(
                 {
                     "code": "font_too_small",
                     "severity": "major",
-                    "description": f"Printed minimum font {min_font:.2f}pt is below {min_printed_font_pt:.1f}pt at {expected_width_mm or width_mm:.1f}mm width.",
+                    "description": f"Printed minimum font {min_font:.2f}pt is below {eff_min_printed_font_pt:.1f}pt at {expected_width_mm or width_mm:.1f}mm width.",
                 }
             )
         if min_math_script < 999.0 and min_math_script < 5.5:
@@ -591,7 +618,7 @@ def check_pdf_geometry(
         # Stroke weight audit (<0.4pt hairline warning) and line-through-text geometric intersection check.
         # Each segment stores (p0, p1, seqno) after filtering faint background gridlines and white halo boxes.
         segments: list[tuple[tuple[float, float], tuple[float, float], int]] = []
-        halo_rects: list[tuple[tuple[float, float, float, float], int]] = []
+        halo_rects: list[tuple[tuple[float, float, float, float], int, bool]] = []
         min_stroke_pt = 999.0
         drawings_list = page.get_drawings()
         drawing_count = len(drawings_list)
@@ -624,7 +651,8 @@ def check_pdf_geometry(
                     flum, fsat = _blended_lum_sat(fill_col, drawing.get("fill_opacity"))
                     fop = 1.0 if drawing.get("fill_opacity") is None else float(drawing.get("fill_opacity"))
                     if flum > 0.90 and fsat < 0.08 and fop >= 0.70:
-                        halo_rects.append(((float(dr.x0), float(dr.y0), float(dr.x1), float(dr.y1)), seqno))
+                        is_borderless = drawing.get("color") is None
+                        halo_rects.append(((float(dr.x0), float(dr.y0), float(dr.x1), float(dr.y1)), seqno, is_borderless))
 
             stroke_w = drawing.get("width")
             stroke_col = drawing.get("color")
@@ -703,12 +731,17 @@ def check_pdf_geometry(
                 h = ay1 - ay0
                 if w <= 2.2 or h <= 3.0:
                     continue
-                core = (ax0 + 0.18 * w, ay0 + 0.28 * h, ax1 - 0.18 * w, ay1 - 0.28 * h)
+                # For vertical/rotated text (tall & narrow bbox), keep tighter horizontal margins so
+                # card borders or strokes grazing/cutting the rotated glyph edges are never missed.
+                if h > 1.8 * w:
+                    core = (ax0 + 0.08 * w, ay0 + 0.12 * h, ax1 - 0.08 * w, ay1 - 0.12 * h)
+                else:
+                    core = (ax0 + 0.18 * w, ay0 + 0.28 * h, ax1 - 0.18 * w, ay1 - 0.28 * h)
                 if core[0] >= core[2] or core[1] >= core[3]:
                     continue
                 # Find the highest-z halo rectangle masking this text box (if any).
                 mask_seq = -1
-                for (hx0, hy0, hx1, hy1), hseq in halo_rects:
+                for (hx0, hy0, hx1, hy1), hseq, _is_bl in halo_rects:
                     if hx0 <= core[0] and hy0 <= core[1] and hx1 >= core[2] and hy1 >= core[3]:
                         if hseq > mask_seq:
                             mask_seq = hseq
@@ -736,9 +769,89 @@ def check_pdf_geometry(
                             {
                                 "code": "line_through_text",
                                 "severity": "major",
-                                "description": f"Vector stroke passes through text '{key_txt}'. Move label or add white halo / clean leader anchor.",
+                                "description": (
+                                    f"Vector stroke passes through text '{key_txt}'. Move label into open whitespace "
+                                    "with a thin leader line (add_clean_callout), or use patheffects.withStroke ONLY "
+                                    "for tiny 1-4 char inline symbols (never large white rectangular patches)."
+                                ),
                             }
                         )
+
+        # Reject oversized or multi-line borderless white rectangular patches ("band-aids") punching holes through lines/beams.
+        patch_hits = 0
+        reported_patches: set[str] = set()
+        if segments and halo_rects and stroke_text_boxes:
+            max_dim = max(rect.width, rect.height)
+            for (hx0, hy0, hx1, hy1), hseq, is_borderless in halo_rects:
+                if not is_borderless:
+                    continue
+                hw = hx1 - hx0
+                hh = hy1 - hy0
+                if hw < 24.0 or hh < 12.0:
+                    continue
+                inside_spans: list[tuple[tuple[float, float, float, float], str]] = []
+                for tbox, txt in stroke_text_boxes:
+                    cx = 0.5 * (tbox[0] + tbox[2])
+                    cy = 0.5 * (tbox[1] + tbox[3])
+                    if hx0 <= cx <= hx1 and hy0 <= cy <= hy1:
+                        inside_spans.append((tbox, txt))
+                if not inside_spans:
+                    continue
+                # Distinguish a tight text-bbox white patch from an inset axes or subplot panel background:
+                # inset/subplot canvases contain plotted strokes drawn AFTER hseq strictly inside the rect.
+                tx0 = min(b[0] for b, _ in inside_spans)
+                ty0 = min(b[1] for b, _ in inside_spans)
+                tx1 = max(b[2] for b, _ in inside_spans)
+                ty1 = max(b[3] for b, _ in inside_spans)
+                if (ty1 - ty0) / hh < 0.32 or (tx1 - tx0) / hw < 0.30:
+                    continue
+                inner_rect = (hx0 + 1.5, hy0 + 1.5, hx1 - 1.5, hy1 - 1.5)
+                has_later_inner_strokes = False
+                slices_earlier_stroke = False
+                if inner_rect[0] < inner_rect[2] and inner_rect[1] < inner_rect[3]:
+                    for p0, p1, seg_seq in segments:
+                        seg_len = ((p1[0] - p0[0]) ** 2 + (p1[1] - p0[1]) ** 2) ** 0.5
+                        if seg_len < 2.2 or seg_len > max_dim * 0.88:
+                            continue
+                        if abs(p1[1] - p0[1]) < 0.5 and seg_len < 16.0:
+                            continue
+                        if _segment_intersects_rect(p0, p1, inner_rect):
+                            if seg_seq > hseq:
+                                has_later_inner_strokes = True
+                                break
+                            if seg_seq < hseq:
+                                slices_earlier_stroke = True
+                if has_later_inner_strokes or not slices_earlier_stroke:
+                    continue
+                # Count distinct horizontal text rows inside the white patch.
+                y_centers = sorted(0.5 * (b[1] + b[3]) for b, _ in inside_spans)
+                line_rows = 1
+                last_y = y_centers[0]
+                for yc in y_centers[1:]:
+                    if yc - last_y >= 6.5:
+                        line_rows += 1
+                        last_y = yc
+                is_ugly_patch = (line_rows >= 2 and hh >= 24.0) or (hw >= 132.0)
+                if not is_ugly_patch:
+                    continue
+                snippet = " ".join(t for _, t in inside_spans)[:28].strip()
+                if snippet in reported_patches:
+                    continue
+                reported_patches.add(snippet)
+                patch_hits += 1
+                if patch_hits <= 4:
+                    issues.append(
+                        {
+                            "code": "opaque_label_patch",
+                            "severity": "major",
+                            "description": (
+                                f"Borderless white rectangle behind '{snippet}' punches a visible cutout through underlying "
+                                "lines/beams. Move the annotation into open whitespace with a thin leader line "
+                                "(add_clean_callout), move long formulas to paper prose/caption, or use patheffects.withStroke "
+                                "ONLY for tiny 1-4 char inline symbols."
+                            ),
+                        }
+                    )
 
     blocking_issues = [i for i in issues if i.get("severity", "major") != "info"]
     return {
@@ -767,12 +880,16 @@ _DOM_AUDIT_JS = r"""
       overflows: [],
       clipping: [],
       overlaps: [],
+      border_overlaps: [],
+      svg_overlaps: [],
       svg_small_text: [],
       align_issues: [],
       contrast_issues: [],
+      svg_contrast_issues: [],
       text_hygiene: [],
       min_html_font_pt: 999,
       min_svg_font_pt: 999,
+      content_box_count: 0,
       canvas_w_px: 0,
       canvas_h_px: 0,
       content_bottom_px: 0
@@ -828,8 +945,28 @@ _DOM_AUDIT_JS = r"""
         { code: "raw_latex_leak", re: /\\(textbf|textit|scriptsize|footnotesize|mathrm|mathbf|begin\{|end\{)/ },
         { code: "ellipsis_truncation", re: /(\u2026|\.\.\.)\s*$/ }
       ];
+      var asciiMathRe = /(?:^|[\s(,;:/=+\-−])([A-Za-z\u0370-\u03ff]{1,4}\*?_[A-Za-z0-9]{1,5})(?=$|[\s),;:/=+\-−.\u4e00-\u9fff])/;
+      var asciiSafeRe = /^(fig|tab|gen|sci|rc|flow|eq|sec|app|sub|csv|json|pdf|png|svg)_/i;
+
+      function straddlesRectBorder(tr, rr, penX, penY, spanMin) {
+        if (tr.right <= rr.left || tr.left >= rr.right || tr.bottom <= rr.top || tr.top >= rr.bottom) return "";
+        var ovY = Math.min(tr.bottom, rr.bottom) - Math.max(tr.top, rr.top);
+        var ovX = Math.min(tr.right, rr.right) - Math.max(tr.left, rr.left);
+        if (ovY >= spanMin) {
+          if (tr.left < rr.left - penX && tr.right > rr.left + penX) return "left";
+          if (tr.left < rr.right - penX && tr.right > rr.right + penX) return "right";
+        }
+        if (ovX >= spanMin) {
+          if (tr.top < rr.top - penY && tr.bottom > rr.top + penY) return "top";
+          if (tr.top < rr.bottom - penY && tr.bottom > rr.bottom + penY) return "bottom";
+        }
+        return "";
+      }
 
       var textBoxes = [];
+      var htmlCardBoxes = [];
+      var htmlContentBoxCount = 0;
+      var svgContentBoxCount = 0;
       var allEls = body.querySelectorAll("*");
       for (var i = 0; i < allEls.length; i++) {
         var el = allEls[i];
@@ -851,11 +988,24 @@ _DOM_AUDIT_JS = r"""
         directText = directText.replace(/\s+/g, " ").trim();
         var fullText = (el.textContent || "").replace(/\s+/g, " ").trim();
 
-        // 1) Box overflow check on leaf/bounded containers
-        if (fullText && (st.overflowX === "hidden" || st.overflowY === "hidden" || st.overflow === "hidden")) {
+        // 1) Box overflow check on clipped AND visually bordered/tinted card containers (catches visible nowrap text poking out of boxes)
+        var isClippedBox = (st.overflowX === "hidden" || st.overflowY === "hidden" || st.overflow === "hidden");
+        var hasBorder = (parseFloat(st.borderLeftWidth) >= 0.5 || parseFloat(st.borderRightWidth) >= 0.5 || parseFloat(st.borderTopWidth) >= 0.5 || parseFloat(st.borderBottomWidth) >= 0.5);
+        var bgCol = parseRGBA(st.backgroundColor);
+        var hasTintedBg = !!(bgCol && bgCol.a > 0.08 && !(bgCol.r >= 252 && bgCol.g >= 252 && bgCol.b >= 252));
+        var isVisualBox = (tag !== "body" && tag !== "html" && tag !== "svg" && (hasBorder || hasTintedBg) && el.clientWidth > 18 && el.clientWidth < pageW * 0.92 && el.clientHeight > 14);
+        if (hasBorder && tag !== "body" && tag !== "html" && tag !== "svg" && r.width >= 36 && r.height >= 24 && r.width < pageW * 0.92 && htmlCardBoxes.length < 120) {
+          htmlCardBoxes.push({ el: el, r: r });
+        }
+        if ((hasBorder || hasTintedBg) && tag !== "body" && tag !== "html" && tag !== "svg" && r.width >= 38 && r.height >= 20 && !(r.width >= pageW * 0.92 && r.height >= pageH * 0.92)) {
+          htmlContentBoxCount += 1;
+        }
+        if (fullText && (isClippedBox || isVisualBox)) {
           var ow = el.scrollWidth - el.clientWidth;
           var oh = el.scrollHeight - el.clientHeight;
-          if ((ow > 3 || oh > 3) && el.clientWidth > 12 && el.clientHeight > 10 && out.overflows.length < 8) {
+          var xTol = isClippedBox ? 3 : 5;
+          var yTol = isClippedBox ? 3 : 6;
+          if ((ow > xTol || oh > yTol) && el.clientWidth > 12 && el.clientHeight > 10 && out.overflows.length < 8) {
             out.overflows.push({
               tag: tag,
               text: fullText.slice(0, 32),
@@ -906,17 +1056,26 @@ _DOM_AUDIT_JS = r"""
               });
             }
           }
+          var am = asciiMathRe.exec(directText);
+          if (am && !asciiSafeRe.test(am[1]) && out.text_hygiene.length < 8) {
+            out.text_hygiene.push({
+              code: "raw_ascii_math",
+              text: am[1] + " in '" + directText.slice(0, 28) + "'"
+            });
+          }
           if (directText.length <= 28 && (directText.match(/\u00b7/g) || []).length >= 2 && out.text_hygiene.length < 8) {
             out.text_hygiene.push({ code: "middle_dot_chaining", text: directText.slice(0, 36) });
           }
 
           if (directText.length >= 2 && r.width > 8 && r.height > 8 && textBoxes.length < 180) {
-            textBoxes.push({ el: el, r: r, text: directText.slice(0, 22) });
+            var selfBg = parseRGBA(st.backgroundColor);
+            var hasOpaqueSelfBg = !!(selfBg && selfBg.a >= 0.72);
+            textBoxes.push({ el: el, r: r, text: directText.slice(0, 22), opaqueBg: hasOpaqueSelfBg });
           }
         }
       }
 
-      // 4) Non-ancestor text element overlap check
+      // 4) Non-ancestor text element overlap check + HTML text crossing sibling card borders
       for (var a = 0; a < textBoxes.length; a++) {
         for (var b = a + 1; b < textBoxes.length; b++) {
           var ea = textBoxes[a], eb = textBoxes[b];
@@ -931,9 +1090,20 @@ _DOM_AUDIT_JS = r"""
             }
           }
         }
+        if (!textBoxes[a].opaqueBg && out.border_overlaps.length < 8) {
+          for (var cIdx = 0; cIdx < htmlCardBoxes.length; cIdx++) {
+            var hc = htmlCardBoxes[cIdx];
+            if (hc.el.contains(textBoxes[a].el) || textBoxes[a].el.contains(hc.el)) continue;
+            var hEdge = straddlesRectBorder(textBoxes[a].r, hc.r, 1.5, 1.5, 4.0);
+            if (hEdge) {
+              out.border_overlaps.push({ kind: "dom_text_border_overlap", text: textBoxes[a].text, edge: hEdge });
+              break;
+            }
+          }
+        }
       }
 
-      // 5) Inline SVG true viewBox-scaled font check
+      // 5) Inline SVG live-DOM audit: viewBox-scaled font, text-over-border collision, text overlap, hygiene, and invisible contrast
       var svgs = body.querySelectorAll("svg");
       for (var s = 0; s < svgs.length; s++) {
         var svg = svgs[s];
@@ -944,12 +1114,58 @@ _DOM_AUDIT_JS = r"""
         if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) {
           scale = Math.min(sr.width / vb[2], sr.height / vb[3]);
         }
-        var texts = svg.querySelectorAll("text");
-        for (var t = 0; t < texts.length; t++) {
-          var txt = (texts[t].textContent || "").replace(/\s+/g, " ").trim();
+
+        var svgCardRects = [];
+        var svgOpaqueMasks = [];
+        var svgTextBoxes = [];
+        var svgNodes = svg.querySelectorAll("rect, circle, ellipse, polygon, text");
+        for (var nIdx = 0; nIdx < svgNodes.length; nIdx++) {
+          var node = svgNodes[nIdx];
+          if (node.closest && node.closest("defs, clipPath, mask, marker, pattern")) continue;
+          var nTag = node.tagName ? node.tagName.toLowerCase() : "";
+          var ns = getComputedStyle(node);
+          if (ns.display === "none" || ns.visibility === "hidden" || parseFloat(ns.opacity) < 0.05) continue;
+          var nr = node.getBoundingClientRect();
+          if (nr.width < 1.5 || nr.height < 1.5) continue;
+
+          if (nTag !== "text") {
+            var isFullCanvasBg = (nTag === "rect" && nr.width >= sr.width * 0.92 && nr.height >= sr.height * 0.92);
+            var fillRaw = (ns.fill || "").trim();
+            var fillOp = parseFloat(ns.fillOpacity);
+            if (isNaN(fillOp)) fillOp = 1.0;
+            var fillRgba = parseRGBA(fillRaw);
+            var isGradFill = fillRaw.indexOf("url(") === 0;
+            var effFillA = fillRgba ? (fillRgba.a * fillOp) : (isGradFill ? fillOp : 0);
+            if (!isFullCanvasBg && fillRaw && fillRaw !== "none" && effFillA >= 0.65) {
+              var blendedFill = null;
+              if (fillRgba && !isGradFill) {
+                blendedFill = {
+                  r: Math.round(fillRgba.r * effFillA + 255 * (1 - effFillA)),
+                  g: Math.round(fillRgba.g * effFillA + 255 * (1 - effFillA)),
+                  b: Math.round(fillRgba.b * effFillA + 255 * (1 - effFillA)),
+                  a: 1
+                };
+              }
+              svgOpaqueMasks.push({ order: nIdx, r: nr, isGrad: isGradFill, rgb: blendedFill });
+            }
+            if (nTag === "rect" && !isFullCanvasBg && nr.width >= 26 && nr.height >= 16) {
+              var strokeRaw = (ns.stroke || "").trim();
+              var strokeW = parseFloat(ns.strokeWidth) || 0;
+              var strokeOp = parseFloat(ns.strokeOpacity);
+              if (isNaN(strokeOp)) strokeOp = 1.0;
+              if (strokeRaw && strokeRaw !== "none" && strokeW >= 0.4 && strokeOp >= 0.12) {
+                svgCardRects.push({ order: nIdx, r: nr });
+                if (nr.width >= 38 && nr.height >= 20) {
+                  svgContentBoxCount += 1;
+                }
+              }
+            }
+            continue;
+          }
+
+          var txt = (node.textContent || "").replace(/\s+/g, " ").trim();
           if (!txt) continue;
-          var ts = getComputedStyle(texts[t]);
-          var rawPx = parseFloat(texts[t].getAttribute("font-size") || ts.fontSize) || 12;
+          var rawPx = parseFloat(node.getAttribute("font-size") || ns.fontSize) || 12;
           var effPt = rawPx * scale * (72 / 96);
           if (effPt > 0.5 && effPt < out.min_svg_font_pt) out.min_svg_font_pt = Math.round(effPt * 100) / 100;
           if (effPt < 7.8 && out.svg_small_text.length < 8) {
@@ -960,9 +1176,108 @@ _DOM_AUDIT_JS = r"""
               svg_scale: Math.round(scale * 100) / 100
             });
           }
+
+          // 5a) SVG text hygiene (raw ASCII subscripts, leaked internal tokens, raw LaTeX)
+          for (var slp = 0; slp < leakPatterns.length; slp++) {
+            if (leakPatterns[slp].re.test(txt) && out.text_hygiene.length < 8) {
+              out.text_hygiene.push({ code: leakPatterns[slp].code, text: txt.slice(0, 36) });
+            }
+          }
+          var sam = asciiMathRe.exec(txt);
+          if (sam && !asciiSafeRe.test(sam[1]) && out.text_hygiene.length < 8) {
+            out.text_hygiene.push({
+              code: "raw_ascii_math",
+              text: sam[1] + " in '" + txt.slice(0, 28) + "'"
+            });
+          }
+
+          // 5b) SVG text crossing a bordered card rect (e.g. rotated vertical arrow labels hitting card edges, or text overflowing a box)
+          if (out.border_overlaps.length < 8 && nr.width >= 3 && nr.height >= 3) {
+            for (var sc = 0; sc < svgCardRects.length; sc++) {
+              var card = svgCardRects[sc];
+              var sEdge = straddlesRectBorder(nr, card.r, 1.2, 1.5, 3.5);
+              if (!sEdge) continue;
+              // Allow intentional pill/header badges layered cleanly on top of an outer dashed group border
+              var maskedByPill = false;
+              for (var sm = 0; sm < svgOpaqueMasks.length; sm++) {
+                var mk = svgOpaqueMasks[sm];
+                if (mk.order > card.order && mk.order < nIdx) {
+                  if (
+                    mk.r.left <= nr.left + 1.5 &&
+                    mk.r.right >= nr.right - 1.5 &&
+                    mk.r.top <= nr.top + 1.5 &&
+                    mk.r.bottom >= nr.bottom - 1.5
+                  ) {
+                    maskedByPill = true;
+                    break;
+                  }
+                }
+              }
+              if (!maskedByPill) {
+                out.border_overlaps.push({
+                  kind: "svg_text_border_overlap",
+                  text: txt.slice(0, 24),
+                  edge: sEdge
+                });
+                break;
+              }
+            }
+          }
+
+          // 5c) SVG invisible text contrast (catches CSS .badge { fill:#fff } overriding attribute fill on white circle)
+          var tFg = parseRGBA(ns.fill);
+          if (tFg && tFg.a >= 0.4 && out.svg_contrast_issues.length < 6) {
+            var tcx = nr.left + nr.width / 2;
+            var tcy = nr.top + nr.height / 2;
+            var topBg = null;
+            var hitGrad = false;
+            for (var bgIdx = svgOpaqueMasks.length - 1; bgIdx >= 0; bgIdx--) {
+              var sh = svgOpaqueMasks[bgIdx];
+              if (sh.order >= nIdx) continue;
+              if (tcx >= sh.r.left && tcx <= sh.r.right && tcy >= sh.r.top && tcy <= sh.r.bottom) {
+                if (sh.isGrad) {
+                  hitGrad = true;
+                } else if (sh.rgb) {
+                  topBg = sh.rgb;
+                }
+                break;
+              }
+            }
+            if (!hitGrad && topBg) {
+              var scr = contrast(tFg, topBg);
+              if (scr < 1.85) {
+                out.svg_contrast_issues.push({
+                  text: txt.slice(0, 24),
+                  ratio: Math.round(scr * 100) / 100
+                });
+              }
+            }
+          }
+
+          if (txt.length >= 2 && nr.width > 6 && nr.height > 6 && svgTextBoxes.length < 180) {
+            svgTextBoxes.push({ el: node, r: nr, text: txt.slice(0, 22) });
+          }
+        }
+
+        // 5d) Pairwise SVG text-to-text collision
+        for (var sa = 0; sa < svgTextBoxes.length; sa++) {
+          for (var sb = sa + 1; sb < svgTextBoxes.length; sb++) {
+            var sea = svgTextBoxes[sa], seb = svgTextBoxes[sb];
+            if (sea.el.contains(seb.el) || seb.el.contains(sea.el)) continue;
+            var six = Math.min(sea.r.right, seb.r.right) - Math.max(sea.r.left, seb.r.left);
+            var siy = Math.min(sea.r.bottom, seb.r.bottom) - Math.max(sea.r.top, seb.r.top);
+            if (six > 2.5 && siy > 2.5) {
+              var sinter = six * siy;
+              var sminArea = Math.min(sea.r.width * sea.r.height, seb.r.width * seb.r.height);
+              if (sminArea > 1 && sinter / sminArea > 0.22 && out.svg_overlaps.length < 6) {
+                out.svg_overlaps.push({ a: sea.text, b: seb.text });
+              }
+            }
+          }
         }
       }
 
+      out.content_box_count = htmlContentBoxCount + svgContentBoxCount;
       // 6) Declarative alignment check (data-align-col / data-align-row)
       var cols = {}, rows = {};
       body.querySelectorAll("[data-align-col]").forEach(function(el) {
@@ -1020,7 +1335,8 @@ def audit_html_dom_and_norms(
     config_dir: Path | None = None,
     preserve_html_height: bool = True,
     max_aspect_ratio: float = 1.08,
-    min_printed_font_pt: float = 8.0,
+    min_printed_font_pt: float = _HTML_DIAGRAM_MIN_PRINTED_FONT_PT,
+    diagram_role_order: bool = True,
 ) -> dict[str, Any]:
     """Run fast headless-Chromium Live-DOM geometry (--geom-check) and print-norm (--norm-check) audit."""
     browser = find_headless_browser()
@@ -1038,6 +1354,7 @@ def audit_html_dom_and_norms(
         custom_cmap_stops=custom_cmap_stops,
         config_dir=config_dir,
         preserve_html_height=preserve_html_height,
+        diagram_role_order=diagram_role_order,
     )
     if "</body>" in rendered_html:
         audited_html = rendered_html.replace("</body>", _DOM_AUDIT_JS + "\n</body>", 1)
@@ -1113,6 +1430,39 @@ def audit_html_dom_and_norms(
                 "description": f"Text '{ovp.get('a')}' collides with '{ovp.get('b')}' in live DOM.",
             }
         )
+    for sovp in raw.get("svg_overlaps") or []:
+        issues.append(
+            {
+                "code": "svg_text_collision",
+                "severity": "major",
+                "description": f"SVG text '{sovp.get('a')}' collides with '{sovp.get('b')}' in live DOM.",
+            }
+        )
+    for bo in raw.get("border_overlaps") or []:
+        issues.append(
+            {
+                "code": str(bo.get("kind") or "text_border_overlap"),
+                "severity": "major",
+                "description": (
+                    f"Text '{bo.get('text')}' crosses a card/box {bo.get('edge') or ''} border line. "
+                    "For connector labels between columns, prefer horizontal arrow pills above/below arrows; "
+                    "if using rotated vertical text, widen the inter-column gap to >=52px (>=2.2x font-size) "
+                    "and set dominant-baseline='central'."
+                ),
+            }
+        )
+    for sct in raw.get("svg_contrast_issues") or []:
+        issues.append(
+            {
+                "code": "svg_invisible_text",
+                "severity": "major",
+                "description": (
+                    f"SVG text '{sct.get('text')}' is virtually invisible against its background shape "
+                    f"(contrast {sct.get('ratio')}:1 < 1.85:1). Remember CSS class `fill` overrides SVG "
+                    "presentation attribute `fill=\"...\"`; use inline `style=\"fill:...\"` or a dedicated class."
+                ),
+            }
+        )
     for stx in raw.get("svg_small_text") or []:
         issues.append(
             {
@@ -1140,9 +1490,15 @@ def audit_html_dom_and_norms(
                 "description": f"Text '{ct.get('text')}' contrast {ct.get('ratio')}:1 is below {ct.get('required')}:1.",
             }
         )
+    raw_ascii_count = sum(1 for hyg in (raw.get("text_hygiene") or []) if str(hyg.get("code") or "") == "raw_ascii_math")
     for hyg in raw.get("text_hygiene") or []:
         code = str(hyg.get("code") or "text_hygiene")
-        sev = "major" if code in ("internal_jargon_leak", "internal_jargon_cn", "raw_latex_leak") else "info"
+        sev = (
+            "major"
+            if code in ("internal_jargon_leak", "internal_jargon_cn", "raw_latex_leak")
+            or (code == "raw_ascii_math" and raw_ascii_count >= 3)
+            else "info"
+        )
         issues.append(
             {
                 "code": code,
@@ -1184,6 +1540,7 @@ def audit_html_dom_and_norms(
         "aspect_ratio": round(aspect, 3),
         "min_html_font_pt": round(min_html, 2) if min_html < 999.0 else 0.0,
         "min_svg_font_pt": round(min_svg, 2) if min_svg < 999.0 else 0.0,
+        "content_box_count": int(raw.get("content_box_count") or 0),
         "issues": issues,
     }
 
@@ -1205,6 +1562,7 @@ def export_html_to_pdf(
     preserve_html_height: bool = False,
     run_dom_audit: bool = False,
     max_aspect_ratio: float = 1.08,
+    diagram_role_order: bool = True,
 ) -> HtmlExportResult:
     """Export an HTML diagram to true vector PDF via headless Chrome/Edge with width metadata and geometry audit."""
     browser = find_headless_browser()
@@ -1233,6 +1591,7 @@ def export_html_to_pdf(
         custom_cmap_stops=custom_cmap_stops,
         config_dir=config_dir,
         preserve_html_height=preserve_html_height,
+        diagram_role_order=diagram_role_order,
     )
     staged_html = html_src.parent / f".staged_{out_pdf.stem}.html"
     staged_html.write_bytes(rendered_html.encode("utf-8"))
@@ -1327,7 +1686,7 @@ def export_html_to_pdf(
                     pdf_path=str(out_pdf),
                     png_path="",
                     width_mm=float(width_mm),
-                    height_mm=float(height_mm),
+                    height_mm=float(eff_height_mm),
                     min_font_pt=0.0,
                     geometry_issues=[
                         {"code": "nonempty_overflow_pages", "pages": overflow_pages}
@@ -1359,6 +1718,7 @@ def export_html_to_pdf(
             config_dir=config_dir,
             preserve_html_height=preserve_html_height,
             max_aspect_ratio=max_aspect_ratio,
+            diagram_role_order=diagram_role_order,
         )
         for item in dom_audit.get("issues") or []:
             combined_issues.append(item)

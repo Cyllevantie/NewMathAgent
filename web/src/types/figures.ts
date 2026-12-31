@@ -182,21 +182,6 @@ export interface FigureColorPrefs {
   colormap_renames: Record<string, string>;
 }
 
-export interface ReferencePoolItem {
-  id: string;
-  name: string;
-  filename: string;
-  grammar: string;
-  style_tags: string[];
-  width: number;
-  height: number;
-  aspect: number;
-  notes: string;
-  license: string;
-  builtin: boolean;
-  image_url: string;
-}
-
 export interface StudioProposalItem {
   id: string;
   region: string;

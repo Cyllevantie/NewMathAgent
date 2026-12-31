@@ -1,9 +1,9 @@
-/* Add/Edit Model Card dialog distinguishing General LLM cards vs Figure/Image-Gen cards. */
+/* Add/Edit Model Card dialog for reusable LLM endpoint cards. */
 
 import { useEffect, useRef, useState } from "react";
 import { discoverCardModels, testCardConnection, type ModelCardSavePayload } from "../../api/client";
-import { API_TYPE_OPTIONS, IMAGE_GEN_API_TYPE_OPTIONS } from "../../data/constants";
-import type { CardApiType, CardKind, ContextWindowPreset, ModelCardItem } from "../../types/studio";
+import { API_TYPE_OPTIONS } from "../../data/constants";
+import type { CardApiType, ContextWindowPreset, ModelCardItem } from "../../types/studio";
 import { ModelComboBox } from "../common/ModelComboBox";
 import { useModalA11y } from "../../hooks/useModalA11y";
 import { StyledSelect } from "../common/StyledSelect";
@@ -25,7 +25,6 @@ export function ModelCardModal({
   onSave,
 }: ModelCardModalProps) {
   const [name, setName] = useState("");
-  const [cardKind, setCardKind] = useState<CardKind>("general");
   const [apiType, setApiType] = useState<CardApiType>("openai-chat-completions");
   const [baseUrl, setBaseUrl] = useState("");
   const [modelId, setModelId] = useState("");
@@ -49,12 +48,7 @@ export function ModelCardModal({
   useEffect(() => {
     if (!open) return;
     if (editingCard) {
-      const isFig =
-        editingCard.cardKind === "image_gen" ||
-        editingCard.apiType === "openai-images" ||
-        editingCard.apiType === "google-gemini-image";
       setName(editingCard.name);
-      setCardKind(isFig ? "image_gen" : "general");
       setApiType(editingCard.apiType);
       setBaseUrl(editingCard.baseUrl);
       setModelId(editingCard.modelId);
@@ -64,7 +58,6 @@ export function ModelCardModal({
       setFetchedModels(editingCard.fetchedModels || []);
     } else {
       setName("");
-      setCardKind("general");
       setApiType("openai-chat-completions");
       setBaseUrl("");
       setModelId("");
@@ -80,17 +73,7 @@ export function ModelCardModal({
 
   if (!open) return null;
 
-  const isFigure = cardKind === "image_gen";
-  const protocolOptions = isFigure ? IMAGE_GEN_API_TYPE_OPTIONS : API_TYPE_OPTIONS;
-
-  const handleSwitchKind = (nextKind: CardKind) => {
-    if (nextKind === cardKind) return;
-    setCardKind(nextKind);
-    setApiType(nextKind === "image_gen" ? "openai-images" : "openai-chat-completions");
-    setFetchedModels([]);
-    setCopyKeyFromCardId("");
-    setStatusMsg(null);
-  };
+  const protocolOptions = API_TYPE_OPTIONS;
 
   const normUrl = baseUrl.trim().replace(/\/+$/, "").toLowerCase();
   const matchingKeyCards = existingCards.filter(
@@ -184,7 +167,7 @@ export function ModelCardModal({
       await onSave(
         {
           name: finalName,
-          cardKind,
+          cardKind: "general",
           apiType,
           baseUrl: baseUrl.trim(),
           modelId: modelId.trim(),
@@ -235,7 +218,7 @@ export function ModelCardModal({
               {editingCard ? `编辑模型卡片 · ${editingCard.name}` : "+ 添加模型和 Key"}
             </strong>
             <div className="muted" style={{ fontSize: 11.5, marginTop: 2 }}>
-              一次保存接口地址、密钥与模型 ID，后续各阶段、画手或 AI 生图接口直接下拉选用
+              一次保存接口地址、密钥与模型 ID，后续各阶段、机理图画手或视觉审核直接下拉选用
             </div>
           </div>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="关闭">
@@ -244,35 +227,13 @@ export function ModelCardModal({
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 11 }}>
-          <div>
-            <div className="route-endpoint-label">卡片用途</div>
-            <div className="card-kind-tabs" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", width: "100%" }}>
-              <button
-                type="button"
-                className={`card-kind-tab${!isFigure ? " active" : ""}`}
-                style={{ padding: "7px 10px" }}
-                onClick={() => handleSwitchKind("general")}
-              >
-                通用模型（主模型 / 各阶段 / 画手 / 视觉）
-              </button>
-              <button
-                type="button"
-                className={`card-kind-tab${isFigure ? " active" : ""}`}
-                style={{ padding: "7px 10px" }}
-                onClick={() => handleSwitchKind("image_gen")}
-              >
-                绘图模型（AI 生图 API）
-              </button>
-            </div>
-          </div>
-
           <div className="grid-2">
             <div>
               <div className="route-endpoint-label">卡片名称（方便记忆）</div>
               <input
                 aria-label="模型卡片名称"
                 className="input"
-                placeholder={isFigure ? "例如：MixAPI GPT-Image 2.6" : "例如：DeepSeek 官方 / 中转 GPT"}
+                placeholder="例如：DeepSeek 官方 / 中转 GPT"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
@@ -297,11 +258,7 @@ export function ModelCardModal({
             <input
               aria-label="请求地址 (Base URL)"
               className="input mono"
-              placeholder={
-                isFigure
-                  ? "例如：https://mixapi.io/v1 或 https://generativelanguage.googleapis.com"
-                  : "例如：https://api.deepseek.com/anthropic 或 https://your-relay.com/v1"
-              }
+              placeholder="例如：https://api.deepseek.com/anthropic 或 https://your-relay.com/v1"
               value={baseUrl}
               onChange={(e) => {
                 setBaseUrl(e.target.value);
@@ -353,7 +310,7 @@ export function ModelCardModal({
             )}
           </div>
 
-          <div className={isFigure ? "" : "grid-2"}>
+          <div className="grid-2">
             <div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
                 <span className="route-endpoint-label" style={{ marginBottom: 0 }}>
@@ -375,24 +332,22 @@ export function ModelCardModal({
                   if (!name.trim() && v) setName(v);
                 }}
                 fetchedModels={fetchedModels}
-                placeholder={isFigure ? "如 gpt-image-2.6 / gemini-2.5-flash-image" : "输入或从拉取列表中选择模型 ID"}
+                placeholder="输入或从拉取列表中选择模型 ID"
               />
             </div>
-            {!isFigure && (
-              <div>
-                <div className="route-endpoint-label">上下文档位</div>
-                <StyledSelect
-                  value={contextWindow}
-                  ariaLabel="上下文档位"
-                  options={[
-                    { value: "500k", label: "500K（推荐）" },
-                    { value: "1m", label: "1M（超长任务）" },
-                    { value: "model_default", label: "自动 · 模型默认" },
-                  ]}
-                  onChange={(v) => setContextWindow(v as ContextWindowPreset)}
-                />
-              </div>
-            )}
+            <div>
+              <div className="route-endpoint-label">上下文档位</div>
+              <StyledSelect
+                value={contextWindow}
+                ariaLabel="上下文档位"
+                options={[
+                  { value: "500k", label: "500K（推荐）" },
+                  { value: "1m", label: "1M（超长任务）" },
+                  { value: "model_default", label: "自动 · 模型默认" },
+                ]}
+                onChange={(v) => setContextWindow(v as ContextWindowPreset)}
+              />
+            </div>
           </div>
 
           {fetchedModels.length > 0 && (

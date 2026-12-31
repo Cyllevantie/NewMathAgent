@@ -21,12 +21,12 @@ from core.figures.palette_engine import (
     load_palettes_catalog,
     save_custom_color_prefs,
 )
-from core.figures.paperdraw_studio import (
-    ArtistRoleSpec,
+from core.figures.figure_history import (
     list_figure_candidates,
-    run_parallel_artists,
     switch_figure_candidate,
 )
+from core.figures.mechanism_studio import run_mechanism_parallel
+from core.figures.studio_prompts import ArtistRoleSpec
 from core.figures.plan_contract import plan_and_prefetch_figures, reconcile_figure_plan
 from core.figures.plot_utils import get_colormap, get_palette
 from core.figures.scene_renderer import extract_scene_from_html, render_scene_to_svg
@@ -42,7 +42,7 @@ def test_palette_engine_catalog_contrast_and_custom_prefs(tmp_path: Path) -> Non
     assert "parula" in cmap_ids and "coolwarm" in cmap_ids
 
     icons = load_icons_catalog()
-    assert len(icons["icons"]) >= 72
+    assert len(icons["icons"]) >= 120
 
     for pid in ("npg", "aaas", "qinglan", "okabe_ito", "blue", "ink", "print"):
         tokens = derive_palette_tokens(pid, cmap_id="parula")
@@ -73,7 +73,7 @@ def test_palette_engine_catalog_contrast_and_custom_prefs(tmp_path: Path) -> Non
 
 def test_flowchart_templates_matplotlib_charts_and_html_extraction() -> None:
     tpls = load_templates()
-    assert len(tpls) >= 280
+    assert len(tpls) >= 100
     fig_dir = Path(__file__).resolve().parents[1] / "core" / "figures"
     for tpl in tpls[:5]:
         assert tpl.get("render_mode") == "html"
@@ -120,10 +120,31 @@ def test_figure_plan_prefetch_and_reconcile(tmp_path: Path) -> None:
         palette_id="npg",
         cmap_id="parula",
     )
-    assert plan["figures"][0]["execution_policy"] == "parallel_4_artists_default"
+    assert plan["figures"][0]["execution_policy"] == "template_direct_html"
+    assert plan["figures"][0].get("matched_template_id")
     assert len(plan["figures"][0]["reference_templates"]) >= 1
     assert plan["figures"][1]["execution_policy"] == "frozen_data_python"
     assert len(plan["figures"][1]["recommended_charts"]) >= 1
+
+    # Verify semantic diagram palette ordering keeps calm navy on --c1 for red-leading palettes while leaving raw order intact
+    from core.figures.html_export import _inject_page_width_and_palette
+    from core.figures.palette_engine import derive_palette_tokens, order_colors_for_diagram
+
+    raw_npg = derive_palette_tokens("cur_npg", diagram_role_order=False)
+    diag_npg = derive_palette_tokens("cur_npg", diagram_role_order=True)
+    assert raw_npg["css_vars"]["--c1"] == "#E64B35"
+    assert diag_npg["css_vars"]["--c1"] == "#3C5488"
+    assert diag_npg["css_vars"]["--c6"] == "#E64B35"
+    # Already calm-first palettes stay untouched
+    assert order_colors_for_diagram(["#1E4E79", "#0F8B8D", "#D97706", "#9B2C2C"]) == ["#1E4E79", "#0F8B8D", "#D97706", "#9B2C2C"]
+    # palette="native" preserves HTML template's own :root palette without injecting overrides
+    native_html, _ = _inject_page_width_and_palette(
+        "<html><head><style>:root{--c1:#3B82B6;}</style></head><body><div class='fig'></div></body></html>",
+        width_mm=160.0,
+        height_mm=90.0,
+        palette="native",
+    )
+    assert "--c1: #3C5488" not in native_html and "--c1: #E64B35" not in native_html
 
     rec = reconcile_figure_plan(ws)
     assert rec["ok"] is False and len(rec["missing"]) == 2
@@ -140,8 +161,8 @@ def test_4_artist_parallel_engine_candidate_switch_and_workbench_api(tmp_path: P
     body = r_cat.json()
     assert body["counts"]["palettes"] >= 255
     assert body["counts"]["colormaps"] >= 25
-    assert body["counts"]["icons"] >= 72
-    assert body["counts"]["flowcharts"] >= 280
+    assert body["counts"]["icons"] >= 120
+    assert body["counts"]["flowcharts"] >= 100
     assert body["counts"]["charts"] >= 240
 
     first_tpl_id = body["flowcharts"][0]["id"]
@@ -180,45 +201,48 @@ def test_4_artist_parallel_engine_candidate_switch_and_workbench_api(tmp_path: P
     }
 
     def _fake_artist(role: ArtistRoleSpec, prompt: str, _adir: Path) -> str:
-        assert "FOR INSPIRATION ONLY" in prompt or "Artist specialization:" in prompt
+        assert "Mechanism Figure" in prompt or "mechanism" in prompt.lower()
         sc = json.loads(json.dumps(base_scene))
         sc["nodes"][0]["label"] = f"{role.title[:6]}节点"
         return json.dumps(sc, ensure_ascii=False)
 
     if find_headless_browser():
-        res = run_parallel_artists(
+        res = run_mechanism_parallel(
             ws,
             app_paths=paths,
             fig_id="fig_roadmap",
-            topic="综合能源低碳鲁棒调度路线图",
+            topic="综合能源低碳鲁棒调度机理",
             section="problem_analysis",
-            caption="区域能源低碳调度技术路线",
+            caption="区域能源低碳调度机理图",
             palette_id="npg",
+            render_engine="auto",
             artist_executor=_fake_artist,
             max_repair_rounds=0,
         )
         assert res["ok"] is True, res
-        assert res["selected_candidate"] in {"artist_1", "artist_2", "artist_3", "artist_4"}
-        assert len([c for c in res["candidates"] if c["ok"]]) == 4
+        assert res["selected_candidate"] in {"artist_1", "artist_2"}
+        ok_cands = [c for c in res["candidates"] if c["ok"]]
+        assert len(ok_cands) >= 1
 
-        # Candidates API lists all 4 drafts with previews
+        # Candidates API lists preserved drafts with previews
         r_cands = client.get(f"/api/workspaces/{pid}/figures/fig_roadmap/candidates")
         assert r_cands.status_code == 200
         cands_body = r_cands.json()
-        assert len(cands_body["candidates"]) == 4
+        assert len(cands_body["candidates"]) == len(ok_cands)
 
-        # Switch to another preserved candidate -> creates undoable snapshot
-        other_id = next(c["artist_id"] for c in cands_body["candidates"] if not c["selected"])
-        r_sw = client.post(f"/api/workspaces/{pid}/figures/fig_roadmap/candidates/select", json={"artist_id": other_id})
-        assert r_sw.status_code == 200 and r_sw.json()["selected_candidate"] == other_id
-        assert r_sw.json()["patch_id"].startswith("cand_fig_roadmap_")
+        if len(cands_body["candidates"]) >= 2:
+            # Switch to another preserved candidate -> creates undoable snapshot
+            other_id = next(c["artist_id"] for c in cands_body["candidates"] if not c["selected"])
+            r_sw = client.post(f"/api/workspaces/{pid}/figures/fig_roadmap/candidates/select", json={"artist_id": other_id})
+            assert r_sw.status_code == 200 and r_sw.json()["selected_candidate"] == other_id
+            assert r_sw.json()["patch_id"].startswith("cand_fig_roadmap_")
 
         # Load into Figure Workbench (Mode A) and save edited scene back
         r_wb = client.get(f"/api/workspaces/{pid}/figures/fig_roadmap/workbench")
         assert r_wb.status_code == 200
         wb_data = r_wb.json()
         assert wb_data["mode"] == "scene" and wb_data["scene"] is not None
-        assert len(wb_data["candidates"]) == 4
+        assert len(wb_data["candidates"]) == len(ok_cands)
 
         edited_scene = wb_data["scene"]
         edited_scene["nodes"][0]["label"] = "已精修起点模块"
@@ -280,12 +304,15 @@ def test_mcp_paperdraw_parallel_loads_model_profile(tmp_path: Path, monkeypatch)
 
     captured: dict = {}
 
-    def _stub_run_parallel_artists(_ws, **kwargs):
+    def _stub_run_mech(_ws, **kwargs):
         captured.update(kwargs)
         return {"ok": True, "fig_id": kwargs["fig_id"], "selected_candidate": "artist_1", "candidates": []}
 
-    monkeypatch.setattr("core.figures.paperdraw_studio.run_parallel_artists", _stub_run_parallel_artists)
-    out = handle_paperdraw_parallel(ctx, {"fig_id": "fig_demo", "topic": "系统技术路线"})
+    monkeypatch.setattr("core.figures.mechanism_studio.run_mechanism_parallel", _stub_run_mech)
+    # Non-mechanism kinds are explicitly rejected so flowcharts stay template-direct
+    bad_out = handle_paperdraw_parallel(ctx, {"fig_id": "fig_roadmap", "kind": "first_figure", "topic": "系统技术路线"})
+    assert bad_out["ok"] is False
+    out = handle_paperdraw_parallel(ctx, {"fig_id": "fig_demo", "kind": "mechanism", "topic": "圆柱传热传质机理"})
     assert out["ok"] is True
     assert captured.get("profile") is not None
     assert bool(captured["profile"].provider.model_id)

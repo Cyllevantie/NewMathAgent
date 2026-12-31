@@ -1,17 +1,11 @@
-"""Verification tests for vivid color defaults, 1-6 panel asymmetric grids, PaperDraw hardening, SVG Workbench splitting, and illustrate.py E2E."""
+"""Verification tests for vivid color defaults, 1-6 panel asymmetric grids, mechanism drafting hardening, SVG Workbench splitting, and HTML image inlining."""
 
 from __future__ import annotations
 
-import base64
 import io
 import json
-import os
-import subprocess
-import sys
 from pathlib import Path
 
-import httpx
-import matplotlib.pyplot as plt
 import pytest
 from PIL import Image
 
@@ -19,21 +13,13 @@ from core.contracts.app_paths import AppPaths
 from core.figures.color_context import CURATED_AGENT_CMAPS, CURATED_AGENT_PALETTES, DEFAULT_PALETTE_ID
 from core.figures.display_planner import _enrich_planned_figures
 from core.figures.html_export import export_html_to_pdf, inline_local_images_in_html
-from core.figures.illustrate import (
-    ImageGenEndpoint,
-    generate_spot_illustration,
-    probe_image_gen_connection,
-    resolve_image_gen_config,
-)
-from core.figures.paperdraw_studio import (
-    _ILLUSTRATE_WRAPPER,
+from core.figures.mechanism_studio import (
     _model_id_has_strong_vision,
-    run_parallel_artists,
+    run_mechanism_parallel,
 )
 from core.figures.plot_utils import lighten_hex, save_academic_figure, subplot_grid
 from core.figures.svg_live_utils import (
     normalize_html_hardcoded_svg_colors,
-    parameterize_svg_palette,
     parse_svg_pixel_dimensions,
 )
 from core.figures.workbench_service import load_workbench_figure, save_workbench_figure
@@ -146,20 +132,19 @@ def test_weak_vision_detection_and_broken_draft_filtering(tmp_path: Path) -> Non
             "<body><div style='position:absolute;left:580px;top:330px;width:200px;'>Overflowing tiny text</div></body></html>"
         )
 
-    res = run_parallel_artists(
+    res = run_mechanism_parallel(
         ws,
         app_paths=app_paths,
-        fig_id="fig_roadmap",
-        topic="测试总流程图",
-        kind="first_figure",
-        artist_count=2,
+        fig_id="fig_mech_test",
+        topic="测试机理图",
+        render_engine="auto",
         artist_executor=_mock_artist,
         max_repair_rounds=0,
     )
     assert res["ok"] is True
     assert res["selected_candidate"] == "artist_1"
     # Installed HTML should have normalized hardcoded SVG hex #E64B35 -> var(--c...)
-    installed_html = (ws.figures_dir / "fig_roadmap.html").read_text(encoding="utf-8")
+    installed_html = (ws.figures_dir / "fig_mech_test.html").read_text(encoding="utf-8")
     assert "var(--c" in installed_html
 
 
@@ -229,83 +214,15 @@ def test_svg_workbench_parameterize_load_and_live_save(tmp_path: Path) -> None:
     assert "var(--c1" in norm_html and "var(--c3" in norm_html
 
 
-def test_illustrate_end_to_end_openai_gpt_image_fallback_gemini_and_html_inlining(tmp_path: Path) -> None:
-    png_b64 = base64.b64encode(_make_sample_png_bytes((22, 110, 185))).decode("ascii")
-
-    # 1. Test OpenAI gpt-image-1 retry without response_format on HTTP 400
-    seen_payloads: list[dict] = []
-
-    def _openai_handler(req: httpx.Request) -> httpx.Response:
-        body = json.loads(req.content.decode("utf-8"))
-        seen_payloads.append(body)
-        if "response_format" in body:
-            return httpx.Response(400, json={"error": {"message": "Unknown parameter: 'response_format'"}})
-        return httpx.Response(200, json={"data": [{"b64_json": png_b64}]})
-
-    ep_openai = ImageGenEndpoint(
-        api_type="openai-images",
-        base_url="https://api.example.com/v1",
-        model_id="gpt-image-1",
-        api_key="sk-test-dummy",
-    )
-    with httpx.Client(transport=httpx.MockTransport(_openai_handler)) as client:
-        out_spot = tmp_path / "artist_1" / "spot_1.png"
-        res = generate_spot_illustration("delivery truck icon", out_spot, endpoint=ep_openai, http_client=client)
-        assert res.ok is True and out_spot.is_file() and res.width == 96
-        assert len(seen_payloads) == 2 and "response_format" not in seen_payloads[1]
-
-        probe = probe_image_gen_connection(ep_openai, http_client=client)
-        assert probe["ok"] is True and probe["width"] == 96
-
-    # 2. Test Google Gemini Image generateContent protocol
-    def _gemini_handler(_req: httpx.Request) -> httpx.Response:
-        return httpx.Response(
-            200,
-            json={
-                "candidates": [
-                    {"content": {"parts": [{"inlineData": {"mimeType": "image/png", "data": png_b64}}]}}
-                ]
-            },
-        )
-
-    ep_gemini = ImageGenEndpoint(
-        api_type="google-gemini-image",
-        base_url="https://generativelanguage.googleapis.com",
-        model_id="gemini-2.5-flash-image",
-        api_key="gm-test-dummy",
-    )
-    with httpx.Client(transport=httpx.MockTransport(_gemini_handler)) as client:
-        out_gem = tmp_path / "artist_1" / "spot_gemini.png"
-        res_g = generate_spot_illustration("city map pin", out_gem, endpoint=ep_gemini, http_client=client)
-        assert res_g.ok is True and out_gem.is_file()
-
-    # 3. Test wrapper script launched from isolated artist subdir finds repo_root + config/.env cleanly
+def test_local_image_html_inlining_and_pdf_export(tmp_path: Path) -> None:
     artist_dir = tmp_path / "artist_1"
-    repo_root = Path(__file__).resolve().parents[1]
-    (artist_dir / "printpage_cfg.json").write_text(
-        json.dumps({"repo_root": str(repo_root), "config_dir": str(tmp_path / "empty_cfg")}),
-        encoding="utf-8",
-    )
-    (artist_dir / "illustrate.py").write_text(_ILLUSTRATE_WRAPPER, encoding="utf-8")
-    clean_env = {k: v for k, v in os.environ.items() if not k.startswith("IMAGE_GEN_")}
-    proc = subprocess.run(
-        [sys.executable, "illustrate.py", "minimal icon", "spot_sub.png"],
-        cwd=str(artist_dir),
-        env=clean_env,
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=False,
-    )
-    # Without configured key it exits cleanly (0) with IMAGE_GEN_UNAVAILABLE instead of ModuleNotFoundError!
-    assert proc.returncode == 0
-    assert "ModuleNotFoundError" not in (proc.stderr or "")
+    artist_dir.mkdir(parents=True, exist_ok=True)
+    (artist_dir / "spot_1.png").write_bytes(_make_sample_png_bytes((22, 110, 185)))
 
-    # 4. Test local <img src="spot_1.png"> auto-inlining into base64 data URI + Chromium PDF export
     raw_html = (
         "<!doctype html><html><head><style>@page{size:160mm 80mm;margin:0;}"
         "body{width:160mm;height:80mm;margin:0;padding:8px;box-sizing:border-box;}</style></head>"
-        "<body><img src='spot_1.png' width='64' height='64' /><div>微插画内联测试</div></body></html>"
+        "<body><img src='spot_1.png' width='64' height='64' /><div>本地图片内联测试</div></body></html>"
     )
     inlined = inline_local_images_in_html(raw_html, artist_dir)
     assert "data:image/png;base64," in inlined

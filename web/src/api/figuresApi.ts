@@ -7,13 +7,10 @@ import type {
   FigureCandidateItem,
   FigureColorPrefs,
   FlowchartTemplateItem,
-  ReferencePoolItem,
   SciChartCatalogItem,
   SciIconDef,
   ScientificColormap,
   ScientificPalette,
-  StudioProofReport,
-  StudioProposalItem,
   StudioStateEntry,
 } from "../types/figures";
 
@@ -26,7 +23,6 @@ export interface FiguresCatalogResponse {
   icon_categories: string[];
   flowcharts: FlowchartTemplateItem[];
   charts: SciChartCatalogItem[];
-  reference_pool?: ReferencePoolItem[];
   prefs: FigureColorPrefs;
   counts: {
     palettes: number;
@@ -35,7 +31,6 @@ export interface FiguresCatalogResponse {
     flowcharts: number;
     charts: number;
     recipes: number;
-    references?: number;
   };
 }
 
@@ -76,10 +71,6 @@ export interface FigureCandidatesResponse {
   cmap_id?: string;
   candidates: FigureCandidateItem[];
   states_by_artist?: Record<string, StudioStateEntry[]>;
-  last_proposals?: StudioProposalItem[];
-  last_proposals_summary?: string;
-  last_proof?: StudioProofReport;
-  before_after_url?: string;
   sheet_url?: string;
 }
 
@@ -106,34 +97,6 @@ async function reqJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 export async function fetchFiguresCatalog(includeScenes = true): Promise<FiguresCatalogResponse> {
   return reqJson<FiguresCatalogResponse>(`/api/figures/catalog?include_scenes=${includeScenes ? "true" : "false"}`);
-}
-
-export async function fetchReferencePool(): Promise<ReferencePoolItem[]> {
-  const data = await reqJson<{ references: ReferencePoolItem[] }>("/api/figures/reference-pool");
-  return data.references || [];
-}
-
-export async function uploadReferencePoolImage(payload: {
-  filename: string;
-  data_base64: string;
-  name?: string;
-  grammar?: string;
-  notes?: string;
-}): Promise<ReferencePoolItem> {
-  const data = await reqJson<{ ok: boolean; reference: ReferencePoolItem }>("/api/figures/reference-pool/upload", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
-  return data.reference;
-}
-
-export async function deleteReferencePoolImage(refId: string): Promise<void> {
-  await reqJson(`/api/figures/reference-pool/${encodeURIComponent(refId)}`, { method: "DELETE" });
-}
-
-export async function fetchFlowchartScene(templateId: string): Promise<DiagramScene> {
-  const data = await reqJson<{ id: string; scene: DiagramScene }>(`/api/figures/scenes/${encodeURIComponent(templateId)}`);
-  return data.scene;
 }
 
 export async function saveFigureColorPrefs(prefs: Partial<FigureColorPrefs>): Promise<FigureColorPrefs> {
@@ -241,36 +204,6 @@ export async function selectFigureCandidate(
   );
 }
 
-export async function generateFigureCandidates(
-  projectId: string,
-  figId: string,
-  payload: {
-    topic?: string;
-    section?: string;
-    caption?: string;
-    kind?: "first_figure" | "experiment" | "appendix";
-    render_engine?: "auto" | "python" | "html";
-    form_variant?: "first" | "second";
-    artist_count?: number;
-    palette_id?: string;
-    custom_colors?: string[] | null;
-    alpha_pct?: number;
-    cmap_id?: string;
-    custom_cmap_stops?: string[] | null;
-    reference_template_id?: string;
-    template_mode?: "auto" | "reference" | "beautify_base";
-    preferred_ref_ids?: string[];
-  },
-): Promise<FigureCandidatesResponse & { ok: boolean }> {
-  return reqJson(
-    `/api/workspaces/${encodeURIComponent(projectId)}/figures/${encodeURIComponent(figId)}/candidates/generate`,
-    {
-      method: "POST",
-      body: JSON.stringify(payload),
-    },
-  );
-}
-
 export interface ActiveRegenJobInfo {
   job_id: string;
   fig_id: string;
@@ -360,109 +293,4 @@ export async function regenerateFigureVersion(
   const started = await startFigureRegeneration(projectId, figId, payload);
   if (onStarted) onStarted(started.job_id);
   return pollFigureRegenerationJob(projectId, figId, started.job_id, onProgress);
-}
-
-export async function studioSay(
-  projectId: string,
-  figId: string,
-  payload: {
-    instruction: string;
-    artist_id?: string;
-    given_images?: Array<{ name: string; data_base64: string }>;
-    palette_id?: string;
-    custom_colors?: string[] | null;
-    alpha_pct?: number;
-    cmap_id?: string;
-    custom_cmap_stops?: string[] | null;
-  },
-): Promise<FigureCandidatesResponse & { ok: boolean }> {
-  return reqJson(
-    `/api/workspaces/${encodeURIComponent(projectId)}/figures/${encodeURIComponent(figId)}/studio/say`,
-    {
-      method: "POST",
-      body: JSON.stringify(payload),
-    },
-  );
-}
-
-export async function studioRefine(
-  projectId: string,
-  figId: string,
-  payload: {
-    artist_id?: string;
-    palette_id?: string;
-    custom_colors?: string[] | null;
-    alpha_pct?: number;
-    cmap_id?: string;
-    custom_cmap_stops?: string[] | null;
-  },
-): Promise<FigureCandidatesResponse & { ok: boolean }> {
-  return reqJson(
-    `/api/workspaces/${encodeURIComponent(projectId)}/figures/${encodeURIComponent(figId)}/studio/refine`,
-    {
-      method: "POST",
-      body: JSON.stringify(payload),
-    },
-  );
-}
-
-export async function studioRecolour(
-  projectId: string,
-  figId: string,
-  payload: {
-    artist_id?: string;
-    palette_ids?: string[];
-    cmap_id?: string;
-    alpha_pct?: number;
-  },
-): Promise<FigureCandidatesResponse & { ok: boolean }> {
-  return reqJson(
-    `/api/workspaces/${encodeURIComponent(projectId)}/figures/${encodeURIComponent(figId)}/studio/recolour`,
-    {
-      method: "POST",
-      body: JSON.stringify(payload),
-    },
-  );
-}
-
-export async function studioPropose(
-  projectId: string,
-  figId: string,
-  payload: { artist_id?: string },
-): Promise<{ ok: boolean; summary: string; proposals: StudioProposalItem[] }> {
-  return reqJson(
-    `/api/workspaces/${encodeURIComponent(projectId)}/figures/${encodeURIComponent(figId)}/studio/propose`,
-    {
-      method: "POST",
-      body: JSON.stringify(payload),
-    },
-  );
-}
-
-export async function studioProof(
-  projectId: string,
-  figId: string,
-  payload: { artist_id?: string; auto_correct?: boolean },
-): Promise<FigureCandidatesResponse & StudioProofReport & { ok: boolean }> {
-  return reqJson(
-    `/api/workspaces/${encodeURIComponent(projectId)}/figures/${encodeURIComponent(figId)}/studio/proof`,
-    {
-      method: "POST",
-      body: JSON.stringify(payload),
-    },
-  );
-}
-
-export async function studioRollback(
-  projectId: string,
-  figId: string,
-  payload: { artist_id: string; state_num: number },
-): Promise<FigureCandidatesResponse & { ok: boolean; restored_state: number }> {
-  return reqJson(
-    `/api/workspaces/${encodeURIComponent(projectId)}/figures/${encodeURIComponent(figId)}/studio/rollback`,
-    {
-      method: "POST",
-      body: JSON.stringify(payload),
-    },
-  );
 }

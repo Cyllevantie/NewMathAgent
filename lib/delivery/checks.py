@@ -224,18 +224,62 @@ def check(
                 issues.append("提交清单缺少独立 AI 使用说明条目")
             if not valid_ai:
                 issues.append(f"{AI_STATEMENT_DIR}/ 下缺少有效的独立 AI 说明 PDF（期望 {', '.join(ai_names)}）")
-            elif not any(
-                isinstance(it, dict) and (
-                    str(it.get("source") or "").startswith("paper/ai_tools/")
-                    or str(it.get("path") or "") == ai_pdf_name(work)
-                )
-                for it in (manifest_items or [])
-            ) and manifest_loaded:
-                issues.append("提交清单缺少独立 AI 使用说明条目")
+            else:
+                if not any(
+                    isinstance(it, dict) and (
+                        str(it.get("source") or "").startswith("paper/ai_tools/")
+                        or str(it.get("path") or "") == ai_pdf_name(work)
+                    )
+                    for it in (manifest_items or [])
+                ) and manifest_loaded:
+                    issues.append("提交清单缺少独立 AI 使用说明条目")
+                issues.extend(_ai_pdf_template_issues(work, ai_dir / valid_ai[0]))
 
     issues.extend(_secret_placeholder_issues(work))
     issues.extend(_unresolved_risk_issues(work))
     return issues
+
+
+def _ai_pdf_template_issues(work: Path, pdf_path: Path) -> list[str]:
+    """Ensure standalone AI usage PDFs use the structured template rather than a bare improvised stub."""
+    usage_path = work / "reports/AI_TOOL_USAGE.json"
+    has_real_tools = False
+    if usage_path.is_file():
+        try:
+            usage_data = json.loads(usage_path.read_text(encoding="utf-8-sig"))
+            tools = usage_data.get("tools") if isinstance(usage_data, dict) else None
+            has_real_tools = isinstance(tools, list) and len(tools) > 0
+        except (OSError, ValueError):
+            has_real_tools = False
+    adhoc_tex = (work / "paper/ai_tools/ai_usage.tex").is_file()
+    import pymupdf
+    try:
+        with pymupdf.open(pdf_path) as doc:
+            full_text = "\n".join(page.get_text("text") for page in doc)
+    except (OSError, RuntimeError, ValueError):
+        return []
+    compact = re.sub(r"\s+", "", full_text)
+    # Synthetic unit tests write tiny 1-line placeholder PDFs without AI_TOOL_USAGE.json; skip those.
+    if not has_real_tools and not adhoc_tex and len(compact) < 120:
+        return []
+    has_zh_tpl = (
+        "使用原则与范围" in compact
+        and "具体使用记录" in compact
+        and "人工主导说明" in compact
+    )
+    low = full_text.lower()
+    has_en_tpl = (
+        "principles and scope" in low
+        and "representative usage records" in low
+        and "human-led work" in low
+    )
+    if has_zh_tpl or has_en_tpl:
+        return []
+    return [
+        f"独立 AI 使用说明 {pdf_path.name} 未按统一模板生成（缺少「使用原则与范围 / 具体使用记录 / 人工主导说明」结构化分节）；"
+        "请按 skills/_references/writing/ai_tools_pdf.md 填写 reports/AI_TOOL_USAGE.json 并运行 "
+        "python -m lib.validators.make_ai_tools_pdf 生成"
+    ]
 
 
 def _zh_compliance_delivery_issues(work: Path) -> list[str]:

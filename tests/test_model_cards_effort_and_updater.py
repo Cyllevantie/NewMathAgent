@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -194,33 +195,22 @@ def test_model_cards_crud_slot_reuse_and_auto_sync(tmp_path: Path) -> None:
     )
     assert read_env_value("VISION_API_KEY", paths.env_file, fallback_environ=False) == "sk-relay-card-9999"
 
-    # 4. Create an image_gen ("绘图模型") card and bind it to imageGen slot without re-entering key
-    r_fig = client.post(
-        "/api/model_cards",
-        json={
-            "name": "MixAPI GPT-Image",
+    # 4. Legacy image_gen cards persisted in older model_cards.json files are gracefully skipped on load
+    raw_cards = json.loads(paths.model_cards_file.read_text(encoding="utf-8"))
+    raw_cards["cards"].append(
+        {
+            "id": "card_legacy_img",
+            "name": "Legacy GPT-Image",
             "cardKind": "image_gen",
             "apiType": "openai-images",
             "baseUrl": "https://mixapi.example.com/v1",
             "modelId": "gpt-image-2.6",
-            "apiKey": "sk-imggen-card-7777",
-        },
+        }
     )
-    assert r_fig.status_code == 200, r_fig.text
-    card_fig = r_fig.json()["card"]
-    assert card_fig["cardKind"] == "image_gen"
-    assert card_fig["apiKeyBound"] is True
-
-    profile_payload["slotCardIds"]["imageGen"] = card_fig["id"]
-    profile_payload["imageGen"] = {
-        "enabled": True,
-        "apiType": "openai-images",
-        "baseUrl": "https://mixapi.example.com/v1",
-        "modelId": "gpt-image-2.6",
-    }
-    saved_fig = client.post("/api/model_profile", json={"profile": profile_payload})
-    assert saved_fig.status_code == 200, saved_fig.text
-    assert read_env_value("IMAGE_GEN_API_KEY", paths.env_file, fallback_environ=False) == "sk-imggen-card-7777"
+    paths.model_cards_file.write_text(json.dumps(raw_cards, ensure_ascii=False, indent=2), encoding="utf-8")
+    r_list = client.get("/api/model_cards")
+    assert r_list.status_code == 200
+    assert all(c["id"] != "card_legacy_img" for c in r_list.json()["cards"])
 
     # 5. Deleting card purges its .env key and clears slotCardIds references
     deleted = client.delete(f"/api/model_cards/{card_relay['id']}")

@@ -117,6 +117,89 @@ export function sampleColormap(stops: string[], t: number): string {
   return mixHex(stops[i], stops[i + 1], scaled - i);
 }
 
+function rgbToHsv(hex: string): [number, number, number] {
+  const [r0, g0, b0] = hexToRgb(hex);
+  const r = r0 / 255;
+  const g = g0 / 255;
+  const b = b0 / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  let h = 0;
+  if (d > 0) {
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  const s = max === 0 ? 0 : d / max;
+  return [h, s, max];
+}
+
+function isHarshWarmRed(hex: string): boolean {
+  const [h, s, v] = rgbToHsv(hex);
+  return s >= 0.48 && v >= 0.45 && (h <= 24 || h >= 332);
+}
+
+function isCalmCoolAnchor(hex: string): boolean {
+  const [h, s, v] = rgbToHsv(hex);
+  return h >= 155 && h <= 265 && s >= 0.15 && s <= 0.92 && v >= 0.20 && v <= 0.88;
+}
+
+function anchorRank(hex: string): number {
+  const [h, s, v] = rgbToHsv(hex);
+  const tier = h >= 195 && h <= 250 && v <= 0.72 ? 0 : h >= 185 && h <= 255 ? 1 : 2;
+  return tier * 10 + Math.abs(v - 0.52) + Math.abs(s - 0.58) * 0.4;
+}
+
+/** Reorder a discrete palette for HTML flowcharts so `--c1` gets a calm cool primary color
+ *  and vivid coral/red hues move to accent slots (`--c5`/`--c6`). Leaves data-chart tokens unchanged. */
+export function orderColorsForDiagram(colors: string[]): string[] {
+  const norm = (colors || []).map((c) => normalizeHex(c));
+  if (norm.length < 3) return norm;
+  if (!isHarshWarmRed(norm[0]) && !isHarshWarmRed(norm[1])) return norm;
+  const calm = norm.filter((c) => !isHarshWarmRed(c));
+  const harsh = norm.filter((c) => isHarshWarmRed(c));
+  if (calm.length === 0) return norm;
+  let orderedCalm = calm;
+  if (isHarshWarmRed(norm[0])) {
+    const coolCands = calm.filter(isCalmCoolAnchor);
+    if (coolCands.length > 0) {
+      let best = coolCands[0];
+      let bestScore = anchorRank(best);
+      for (const c of coolCands.slice(1)) {
+        const sc = anchorRank(c);
+        if (sc < bestScore) {
+          best = c;
+          bestScore = sc;
+        }
+      }
+      const rest = calm.filter((c) => c !== best);
+      orderedCalm = [best, ...rest.filter(isCalmCoolAnchor), ...rest.filter((c) => !isCalmCoolAnchor(c))];
+    }
+  }
+  return [...orderedCalm, ...harsh];
+}
+
+const diagramTokensCache = new WeakMap<DerivedPaletteTokens, DerivedPaletteTokens>();
+
+export function toDiagramPaletteTokens(tokens: DerivedPaletteTokens): DerivedPaletteTokens {
+  const cached = diagramTokensCache.get(tokens);
+  if (cached) return cached;
+  const ordered = orderColorsForDiagram(tokens.colors);
+  const same = ordered.length === tokens.colors.length && ordered.every((c, i) => c === tokens.colors[i]);
+  const out: DerivedPaletteTokens = same
+    ? tokens
+    : {
+        ...tokens,
+        colors: ordered,
+        slots: Array.from({ length: 6 }, (_, i) => deriveRoleSlot(ordered[i % ordered.length])),
+      };
+  diagramTokensCache.set(tokens, out);
+  return out;
+}
+
 export function derivePaletteTokens(
   colors: string[],
   cmap: ScientificColormap,
@@ -146,6 +229,7 @@ export function applyDiscretePaletteVars(el: HTMLElement | null, tokens: Derived
   st.setProperty("--canvas-bg", tokens.neutral.canvasBg);
   st.setProperty("--wire-stroke", tokens.neutral.wireStroke);
   st.setProperty("--ink-primary", tokens.neutral.inkPrimary);
+  st.setProperty("--ink-secondary", "#334155");
   st.setProperty("--ink-muted", tokens.neutral.inkMuted);
   st.setProperty("--grid-line", tokens.neutral.gridLine);
   // Semantic compatibility tokens for HTML templates
@@ -168,8 +252,16 @@ export function applyDiscretePaletteVars(el: HTMLElement | null, tokens: Derived
     st.setProperty(`--c${k}-solid`, sl.solid);
     st.setProperty(`--c${k}-tint`, sl.tint);
     st.setProperty(`--c${k}-soft`, sl.soft);
+    st.setProperty(`--c${k}-light`, mixHex(sl.solid, "#FFFFFF", 0.62));
+    st.setProperty(`--c${k}-mid`, mixHex(sl.solid, "#FFFFFF", 0.34));
+    st.setProperty(`--c${k}-dark`, mixHex(sl.solid, "#0F172A", 0.28));
     st.setProperty(`--c${k}-ink`, sl.ink);
   });
+  for (let k = 7; k <= 8; k++) {
+    const fallbackSlot = tokens.slots[(k - 1) % tokens.slots.length];
+    const extraColor = tokens.colors[k - 1] ? normalizeHex(tokens.colors[k - 1]) : fallbackSlot.solid;
+    st.setProperty(`--c${k}`, extraColor);
+  }
 }
 
 export function applyColormapVars(el: HTMLElement | null, tokens: DerivedPaletteTokens): void {
@@ -207,6 +299,7 @@ export function buildPaletteCssText(tokens: DerivedPaletteTokens): string {
     `--canvas-bg:${tokens.neutral.canvasBg}`,
     `--wire-stroke:${tokens.neutral.wireStroke}`,
     `--ink-primary:${tokens.neutral.inkPrimary}`,
+    `--ink-secondary:#334155`,
     `--ink-muted:${tokens.neutral.inkMuted}`,
     `--grid-line:${tokens.neutral.gridLine}`,
     `--bg:${tokens.neutral.canvasBg}`,
@@ -222,8 +315,22 @@ export function buildPaletteCssText(tokens: DerivedPaletteTokens): string {
   ];
   tokens.slots.forEach((sl, idx) => {
     const k = idx + 1;
-    parts.push(`--c${k}:${sl.solid}`, `--c${k}-solid:${sl.solid}`, `--c${k}-tint:${sl.tint}`, `--c${k}-soft:${sl.soft}`, `--c${k}-ink:${sl.ink}`);
+    parts.push(
+      `--c${k}:${sl.solid}`,
+      `--c${k}-solid:${sl.solid}`,
+      `--c${k}-tint:${sl.tint}`,
+      `--c${k}-soft:${sl.soft}`,
+      `--c${k}-light:${mixHex(sl.solid, "#FFFFFF", 0.62)}`,
+      `--c${k}-mid:${mixHex(sl.solid, "#FFFFFF", 0.34)}`,
+      `--c${k}-dark:${mixHex(sl.solid, "#0F172A", 0.28)}`,
+      `--c${k}-ink:${sl.ink}`,
+    );
   });
+  for (let k = 7; k <= 8; k++) {
+    const fallbackSlot = tokens.slots[(k - 1) % tokens.slots.length];
+    const extraColor = tokens.colors[k - 1] ? normalizeHex(tokens.colors[k - 1]) : fallbackSlot.solid;
+    parts.push(`--c${k}:${extraColor}`);
+  }
   const stops = tokens.cmap?.stops?.length >= 2 ? tokens.cmap.stops : FALLBACK_COLORMAPS[0].stops;
   for (let i = 0; i < 8; i++) {
     parts.push(`--cmap-${i + 1}:${sampleColormap(stops, i / 7)}`);

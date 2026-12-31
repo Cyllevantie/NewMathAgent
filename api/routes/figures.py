@@ -20,33 +20,20 @@ from api.deps import app_paths, require_workspace, sse_hub
 from api.services.provider_credentials import read_profile_credential
 from core.workspace.store import WorkspaceStore
 from core.figures.color_context import resolve_effective_color_context
-from core.figures.display_planner import get_planned_form_spec, run_display_planner
+from core.figures.display_planner import run_display_planner
+from core.figures.figure_history import (
+    candidates_root,
+    list_figure_candidates,
+    studio_root,
+    switch_figure_candidate,
+)
 from core.figures.figure_match import load_chart_catalog, load_recipes, load_template_scene, load_templates
+from core.figures.figure_regen import regenerate_single_figure_version
 from core.figures.palette_engine import (
     load_custom_color_prefs,
     load_icons_catalog,
     load_palettes_catalog,
     save_custom_color_prefs,
-)
-from core.figures.paperdraw_studio import (
-    candidates_root,
-    list_figure_candidates,
-    regenerate_single_figure_version,
-    rollback_studio_state,
-    run_parallel_artists,
-    run_studio_proof,
-    run_studio_propose,
-    run_studio_recolour,
-    run_studio_refine,
-    run_studio_say,
-    studio_root,
-    switch_figure_candidate,
-)
-from core.figures.reference_pool import (
-    add_user_reference,
-    delete_user_reference,
-    get_reference_image_path,
-    list_reference_pool,
 )
 from core.figures.scene_renderer import render_scene_to_svg
 from core.figures.table_studio import render_designed_table
@@ -123,7 +110,7 @@ class CandidateSelectRequest(BaseModel):
 
 
 class CandidateGenerateRequest(BaseModel):
-    """Trigger Studio drafting (4-artist first_figure, 1-artist default experiment or 2nd form on demand, appendix)."""
+    """Trigger single-figure regeneration (appends one new redesigned version to history at identical print size)."""
 
     topic: str = ""
     section: str = "model_formulation"
@@ -131,11 +118,6 @@ class CandidateGenerateRequest(BaseModel):
     context: str = ""
     instruction: str = ""
     regions: list[dict[str, Any]] = Field(default_factory=list)
-    kind: str = "first_figure"
-    render_engine: str = "auto"
-    form_variant: str = "first"
-    artist_count: int | None = None
-    target_artist_id: str | None = None
     base_artist_id: str | None = None
     base_label: str = ""
     record_user_chat: bool = True
@@ -148,61 +130,6 @@ class CandidateGenerateRequest(BaseModel):
     custom_cmap_stops: list[str] | None = None
     width_mm: float | None = None
     reference_template_id: str = ""
-    template_mode: str = "auto"
-    preferred_ref_ids: list[str] | None = None
-
-
-class StudioSayRequest(BaseModel):
-    """Natural-language targeted revision (`say`) with optional attached reference images."""
-
-    instruction: str
-    artist_id: str | None = None
-    given_images: list[dict[str, str]] = Field(default_factory=list)
-    palette_id: str | None = None
-    custom_colors: list[str] | None = None
-    alpha_pct: float | None = None
-    cmap_id: str | None = None
-    custom_cmap_stops: list[str] | None = None
-
-
-class StudioRefineRequest(BaseModel):
-    """Run 1+3 parallel refinement around the selected draft."""
-
-    artist_id: str | None = None
-    palette_id: str | None = None
-    custom_colors: list[str] | None = None
-    alpha_pct: float | None = None
-    cmap_id: str | None = None
-    custom_cmap_stops: list[str] | None = None
-
-
-class StudioRecolourRequest(BaseModel):
-    """Lock composition & text and produce 4 coordinated scientific palette variations."""
-
-    artist_id: str | None = None
-    palette_ids: list[str] | None = None
-    cmap_id: str | None = None
-    alpha_pct: float | None = None
-
-
-class StudioProposeRequest(BaseModel):
-    """Critically inspect the active draft without editing it and return <= 6 checkable improvements."""
-
-    artist_id: str | None = None
-
-
-class StudioProofRequest(BaseModel):
-    """Run independent dual proofread + mechanical/DOM audit with optional surgical correction."""
-
-    artist_id: str | None = None
-    auto_correct: bool = True
-
-
-class StudioRollbackRequest(BaseModel):
-    """Restore an artist to a previous state snapshot #N."""
-
-    artist_id: str
-    state_num: int
 
 
 class DisplayPlanRequest(BaseModel):
@@ -230,17 +157,6 @@ class DesignedTableRequest(BaseModel):
     cmap_id: str | None = None
 
 
-class ReferenceUploadRequest(BaseModel):
-    """Upload a user PNG/JPEG/WEBP reference image (base64 encoded) to the persistent reference pool."""
-
-    filename: str
-    data_base64: str
-    name: str = ""
-    grammar: str = "custom"
-    style_tags: list[str] = Field(default_factory=list)
-    notes: str = ""
-
-
 def _figures_dir(request: Request) -> Path:
     paths = app_paths(request)
     candidate = paths.root / "core" / "figures"
@@ -258,7 +174,7 @@ def _safe_profile_key(paths: Any, profile: Any, *, ws: Any = None) -> str:
 
 @router.get("/api/figures/catalog")
 def get_figures_catalog(request: Request, include_scenes: bool = True) -> dict[str, Any]:
-    """Return full scientific figure catalog: palettes, colormaps, icons, HTML flowcharts, Matplotlib SVG charts, ref pool, and prefs."""
+    """Return full scientific figure catalog: palettes, colormaps, icons, HTML flowcharts, Matplotlib SVG charts, and prefs."""
     paths = app_paths(request)
     fig_dir = _figures_dir(request)
     pal_cat = load_palettes_catalog(fig_dir)
@@ -267,7 +183,6 @@ def get_figures_catalog(request: Request, include_scenes: bool = True) -> dict[s
     charts = load_chart_catalog(fig_dir)
     recipes = load_recipes(fig_dir)
     prefs = load_custom_color_prefs(paths.config_dir, fig_dir)
-    refs = list_reference_pool(paths.config_dir, figures_dir=fig_dir)
 
     flowcharts: list[dict[str, Any]] = []
     for tpl in templates:
@@ -289,10 +204,6 @@ def get_figures_catalog(request: Request, include_scenes: bool = True) -> dict[s
         "flowcharts": flowcharts,
         "charts": charts,
         "recipes": recipes,
-        "reference_pool": [
-            {**r, "image_url": f"/api/figures/reference-pool/{r['id']}/image"}
-            for r in refs
-        ],
         "prefs": prefs,
         "counts": {
             "palettes": len(pal_cat.get("palettes") or []),
@@ -301,65 +212,8 @@ def get_figures_catalog(request: Request, include_scenes: bool = True) -> dict[s
             "flowcharts": len(flowcharts),
             "charts": len(charts),
             "recipes": len(recipes),
-            "references": len(refs),
         },
     }
-
-
-@router.get("/api/figures/reference-pool")
-def get_reference_pool_list(request: Request) -> dict[str, Any]:
-    """List bundled CC-BY-4.0 reference seeds and user-uploaded reference PNGs."""
-    paths = app_paths(request)
-    refs = list_reference_pool(paths.config_dir, figures_dir=_figures_dir(request))
-    return {
-        "references": [
-            {**r, "image_url": f"/api/figures/reference-pool/{r['id']}/image"}
-            for r in refs
-        ]
-    }
-
-
-@router.get("/api/figures/reference-pool/{ref_id}/image")
-def get_reference_pool_image(ref_id: str, request: Request) -> FileResponse:
-    """Serve one reference pool image."""
-    paths = app_paths(request)
-    img_path = get_reference_image_path(ref_id, config_dir=paths.config_dir, figures_dir=_figures_dir(request))
-    if img_path is None:
-        raise HTTPException(status_code=404, detail="Reference image not found.")
-    return FileResponse(path=img_path, media_type="image/png", content_disposition_type="inline")
-
-
-@router.post("/api/figures/reference-pool/upload")
-def upload_reference_pool_image(body: ReferenceUploadRequest, request: Request) -> dict[str, Any]:
-    """Store a user-uploaded reference PNG/JPEG/WEBP into config/figure_reference_pool/."""
-    paths = app_paths(request)
-    b64 = str(body.data_base64 or "").strip()
-    if "," in b64:
-        b64 = b64.split(",", 1)[1]
-    try:
-        raw = base64.b64decode(b64)
-        entry = add_user_reference(
-            paths.config_dir,
-            image_bytes=raw,
-            filename=body.filename,
-            name=body.name,
-            grammar=body.grammar,
-            style_tags=body.style_tags,
-            notes=body.notes,
-        )
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"ok": True, "reference": {**entry, "image_url": f"/api/figures/reference-pool/{entry['id']}/image"}}
-
-
-@router.delete("/api/figures/reference-pool/{ref_id}")
-def delete_reference_pool_image(ref_id: str, request: Request) -> dict[str, Any]:
-    """Delete a user-uploaded reference image (bundled CC-BY-4.0 seeds cannot be deleted)."""
-    paths = app_paths(request)
-    removed = delete_user_reference(paths.config_dir, ref_id)
-    if not removed:
-        raise HTTPException(status_code=404, detail="未找到可删除的自定义参考图。")
-    return {"ok": True, "deleted_id": ref_id}
 
 
 @router.get("/api/figures/scenes/{template_id}")
@@ -589,62 +443,6 @@ def post_workspace_figure_candidate_select(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     _attach_paper_sync(ws, fig_id, res)
     return res
-
-
-@router.post("/api/workspaces/{project_id}/figures/{fig_id}/candidates/generate")
-async def post_workspace_figure_candidates_generate(
-    project_id: str,
-    fig_id: str,
-    body: CandidateGenerateRequest,
-    request: Request,
-) -> dict[str, Any]:
-    """Run publication Studio drafting (4-artist first_figure, 1-artist default experiment or 2nd form on demand, appendix)."""
-    _, ws, _ = require_workspace(request, project_id)
-    _reject_if_workspace_running(ws)
-    paths = app_paths(request)
-    profile = load_workspace_model_profile(ws, paths)
-    api_key = _safe_profile_key(paths, profile, ws=ws)
-    topic = body.topic.strip() or fig_id
-
-    eff_kind = str(body.kind or "first_figure").strip().lower()
-    form_variant = str(body.form_variant or "first").strip().lower()
-    form_spec = get_planned_form_spec(ws, fig_id, variant=form_variant) if eff_kind == "experiment" else None
-    target_aid = body.target_artist_id or ("artist_2" if (eff_kind == "experiment" and form_variant == "second") else None)
-
-    try:
-        res = await anyio.to_thread.run_sync(
-            lambda: run_parallel_artists(
-                ws,
-                app_paths=paths,
-                fig_id=fig_id,
-                topic=topic,
-                section=body.section,
-                caption=body.caption or topic,
-                context_text=body.context,
-                palette_id=body.palette_id,
-                custom_colors=body.custom_colors,
-                alpha_pct=body.alpha_pct,
-                cmap_id=body.cmap_id,
-                custom_cmap_stops=body.custom_cmap_stops,
-                width_mm=body.width_mm,
-                reference_template_id=body.reference_template_id,
-                template_mode=body.template_mode,
-                kind=eff_kind,
-                render_engine=body.render_engine,
-                form_spec=form_spec,
-                artist_count=body.artist_count,
-                target_artist_id=target_aid,
-                preferred_ref_ids=body.preferred_ref_ids,
-                profile=profile,
-                api_key=api_key,
-            )
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    if not res.get("ok"):
-        raise HTTPException(status_code=422, detail=res.get("error") or "画手构图失败。")
-    _attach_paper_sync(ws, fig_id, res)
-    return {**res, **list_figure_candidates(ws, project_id, fig_id)}
 
 
 @router.post("/api/workspaces/{project_id}/figures/{fig_id}/regenerate")
@@ -948,190 +746,6 @@ def get_workspace_figure_regenerate_status(
             "error": str(job.get("error") or ""),
             "result": job.get("result") if status == "done" else None,
         }
-
-
-@router.post("/api/workspaces/{project_id}/figures/{fig_id}/studio/say")
-async def post_workspace_figure_studio_say(
-    project_id: str,
-    fig_id: str,
-    body: StudioSayRequest,
-    request: Request,
-) -> dict[str, Any]:
-    """Run targeted natural-language revision (`say`) on the selected artist draft."""
-    _, ws, _ = require_workspace(request, project_id)
-    paths = app_paths(request)
-    profile = load_workspace_model_profile(ws, paths)
-    api_key = _safe_profile_key(paths, profile, ws=ws)
-    try:
-        res = await anyio.to_thread.run_sync(
-            lambda: run_studio_say(
-                ws,
-                app_paths=paths,
-                fig_id=fig_id,
-                instruction=body.instruction,
-                artist_id=body.artist_id,
-                given_images=body.given_images,
-                palette_id=body.palette_id,
-                custom_colors=body.custom_colors,
-                alpha_pct=body.alpha_pct,
-                cmap_id=body.cmap_id,
-                custom_cmap_stops=body.custom_cmap_stops,
-                profile=profile,
-                api_key=api_key,
-            )
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    _attach_paper_sync(ws, fig_id, res)
-    return {**res, **list_figure_candidates(ws, project_id, fig_id)}
-
-
-@router.post("/api/workspaces/{project_id}/figures/{fig_id}/studio/refine")
-async def post_workspace_figure_studio_refine(
-    project_id: str,
-    fig_id: str,
-    body: StudioRefineRequest,
-    request: Request,
-) -> dict[str, Any]:
-    """Run 1+3 parallel refinement (original + colour / structure / density emphases)."""
-    _, ws, _ = require_workspace(request, project_id)
-    paths = app_paths(request)
-    profile = load_workspace_model_profile(ws, paths)
-    api_key = _safe_profile_key(paths, profile, ws=ws)
-    try:
-        res = await anyio.to_thread.run_sync(
-            lambda: run_studio_refine(
-                ws,
-                app_paths=paths,
-                fig_id=fig_id,
-                artist_id=body.artist_id,
-                palette_id=body.palette_id,
-                custom_colors=body.custom_colors,
-                alpha_pct=body.alpha_pct,
-                cmap_id=body.cmap_id,
-                custom_cmap_stops=body.custom_cmap_stops,
-                profile=profile,
-                api_key=api_key,
-            )
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    if not res.get("ok"):
-        raise HTTPException(status_code=422, detail=res.get("error") or "三维度打磨失败。")
-    _attach_paper_sync(ws, fig_id, res)
-    return {**res, **list_figure_candidates(ws, project_id, fig_id)}
-
-
-@router.post("/api/workspaces/{project_id}/figures/{fig_id}/studio/recolour")
-async def post_workspace_figure_studio_recolour(
-    project_id: str,
-    fig_id: str,
-    body: StudioRecolourRequest,
-    request: Request,
-) -> dict[str, Any]:
-    """Lock composition & text and produce 4 coordinated scientific palette variations."""
-    _, ws, _ = require_workspace(request, project_id)
-    paths = app_paths(request)
-    try:
-        res = await anyio.to_thread.run_sync(
-            lambda: run_studio_recolour(
-                ws,
-                app_paths=paths,
-                fig_id=fig_id,
-                artist_id=body.artist_id,
-                palette_ids=body.palette_ids,
-                cmap_id=body.cmap_id,
-                alpha_pct=body.alpha_pct,
-            )
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    if not res.get("ok"):
-        raise HTTPException(status_code=422, detail=res.get("error") or "四色板换色失败。")
-    _attach_paper_sync(ws, fig_id, res)
-    return {**res, **list_figure_candidates(ws, project_id, fig_id)}
-
-
-@router.post("/api/workspaces/{project_id}/figures/{fig_id}/studio/propose")
-async def post_workspace_figure_studio_propose(
-    project_id: str,
-    fig_id: str,
-    body: StudioProposeRequest,
-    request: Request,
-) -> dict[str, Any]:
-    """Critically inspect the active draft without editing it and return <= 6 checkable improvement proposals."""
-    _, ws, _ = require_workspace(request, project_id)
-    paths = app_paths(request)
-    profile = load_workspace_model_profile(ws, paths)
-    api_key = _safe_profile_key(paths, profile, ws=ws)
-    try:
-        res = await anyio.to_thread.run_sync(
-            lambda: run_studio_propose(
-                ws,
-                app_paths=paths,
-                fig_id=fig_id,
-                artist_id=body.artist_id,
-                profile=profile,
-                api_key=api_key,
-            )
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return res
-
-
-@router.post("/api/workspaces/{project_id}/figures/{fig_id}/studio/proof")
-async def post_workspace_figure_studio_proof(
-    project_id: str,
-    fig_id: str,
-    body: StudioProofRequest,
-    request: Request,
-) -> dict[str, Any]:
-    """Run independent dual proofread + mechanical/DOM audit -> optional surgical correction + before-after sheet."""
-    _, ws, _ = require_workspace(request, project_id)
-    paths = app_paths(request)
-    profile = load_workspace_model_profile(ws, paths)
-    api_key = _safe_profile_key(paths, profile, ws=ws)
-    try:
-        res = await anyio.to_thread.run_sync(
-            lambda: run_studio_proof(
-                ws,
-                app_paths=paths,
-                fig_id=fig_id,
-                artist_id=body.artist_id,
-                auto_correct=body.auto_correct,
-                profile=profile,
-                api_key=api_key,
-            )
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    _attach_paper_sync(ws, fig_id, res)
-    return {**res, **list_figure_candidates(ws, project_id, fig_id)}
-
-
-@router.post("/api/workspaces/{project_id}/figures/{fig_id}/studio/rollback")
-def post_workspace_figure_studio_rollback(
-    project_id: str,
-    fig_id: str,
-    body: StudioRollbackRequest,
-    request: Request,
-) -> dict[str, Any]:
-    """Restore an artist to a previous state snapshot #N and reinstall into work/figures/."""
-    _, ws, _ = require_workspace(request, project_id)
-    paths = app_paths(request)
-    try:
-        res = rollback_studio_state(
-            ws,
-            fig_id=fig_id,
-            artist_id=body.artist_id,
-            state_num=body.state_num,
-            app_paths=paths,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    _attach_paper_sync(ws, fig_id, res)
-    return {**res, **list_figure_candidates(ws, project_id, fig_id)}
 
 
 @router.get("/api/workspaces/{project_id}/figures/{fig_id}/studio/asset/{filename}")

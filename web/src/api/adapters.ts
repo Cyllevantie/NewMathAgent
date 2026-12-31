@@ -147,7 +147,6 @@ export function profileResponseToSettings(
       };
     }
   }
-  const rawImg = p.imageGen || {};
   const rawVis = (p.vision || {}) as Record<string, unknown>;
 
   return {
@@ -168,12 +167,6 @@ export function profileResponseToSettings(
     effortMappingStrategy: p.effortMappingStrategy === "cost_first" ? "cost_first" : "quality_first",
     effortMapping: { ...(p.effortMapping || {}) },
     figureArtistModels,
-    imageGen: {
-      enabled: Boolean(rawImg.enabled),
-      apiType: rawImg.apiType === "google-gemini-image" ? "google-gemini-image" : "openai-images",
-      baseUrl: String(rawImg.baseUrl || ""),
-      modelId: String(rawImg.modelId || ""),
-    },
     visionPrimary: {
       enabled: rawVis.enabled !== false,
       usePrimaryProvider: rawVis.usePrimaryProvider !== false,
@@ -298,14 +291,6 @@ export function settingsToBackendProfile(
     chatSubagentEffort: settings.chatSubagentEffort,
     chatSubagentProvider,
     vision: mergedVision,
-    imageGen: settings.imageGen
-      ? {
-          enabled: Boolean(settings.imageGen.enabled),
-          apiType: settings.imageGen.apiType,
-          baseUrl: settings.imageGen.baseUrl.trim(),
-          modelId: settings.imageGen.modelId.trim(),
-        }
-      : baseProfile?.imageGen,
   };
 }
 

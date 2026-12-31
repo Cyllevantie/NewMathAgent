@@ -327,33 +327,32 @@ def results_node_bodies(root: Path, p_path: Path) -> list[str] | None:
 
 
 def analysis_length_problems(root: Path) -> list[str]:
-    """Replace the 190-char hard FAIL: only catch near-empty hollow question analysis.
+    """Enforce concise per-question analysis: hollow (<35 chars) or bloated (>320 chars) -> FAIL.
 
-    Soft range (120–450 chars per question; >600 chars or total >2000 chars triggers warnings only).
+    Target per question: ~140–200 chars (<= 4–5 lines), warn >240 chars, FAIL >320 chars.
     """
     from lib.validators.skeleton_tex import _prose_len as plen
-    from lib.paper_structure.plan import parse_cn_int
 
     p = Path(root) / "paper" / "sections" / "2_analysis.tex"
     if not p.is_file():
         return []
     text = _read_clean(p)
-    if re.search(r"<[^>{}]{2,40}>", text):
-        # Allow unfilled template stubs
-        pass
     subs = _subsection_blocks(text)
     problems = []
-    q_bodies = []
     for title, body in subs:
         m = re.match(r"^\s*问题\s*([零一二三四五六七八九十\d]+)\s*(?:的|：|:)", title)
         if not m:
             continue
         cleaned = re.sub(r"\\[a-zA-Z]+\*?(?:\[[^\]]*\])?(?:\{[^{}]*\})?", " ", body)
         n = plen(cleaned)
-        q_bodies.append((title, n, body))
         if 0 < n < 35:
             problems.append(
                 f"2_analysis.tex: 「{title}」正文仅约 {n} 字，内容空壳（至少写清要交的交付物、难点特征与路线理由）"
+            )
+        elif n > 320:
+            problems.append(
+                f"2_analysis.tex: 「{title}」正文约 {n} 字，超过 320 字硬上限（目标约 140–200 字、≤4–5 行，全节 ≤1.5 页）；"
+                "请精简为「交付物→难点→路线理由→接口」，把算法细节与公式留给第五章"
             )
     return problems
 
@@ -365,14 +364,24 @@ def analysis_length_warnings_new(root: Path) -> list[str]:
         return []
     text = _read_clean(p)
     warnings = []
+    total_chars = 0
     for title, body in _subsection_blocks(text):
         m = re.match(r"^\s*问题\s*([零一二三四五六七八九十\d]+)\s*(?:的|：|:)", title)
         if not m:
             continue
         cleaned = re.sub(r"\\[a-zA-Z]+\*?(?:\[[^\]]*\])?(?:\{[^{}]*\})?", " ", body)
         n = plen(cleaned)
-        if n > 450:
-            warnings.append(f"2_analysis.tex: 「{title}」约 {n} 字（建议 200–450 字），可适当精简，把公式与结果留给第五章")
-        elif 0 < n < 120:
-            warnings.append(f"2_analysis.tex: 「{title}」约 {n} 字偏短（建议 200–450 字），确认已写清交付物/难点/路线理由/接口")
+        total_chars += n
+        if 240 < n <= 320:
+            warnings.append(
+                f"2_analysis.tex: 「{title}」约 {n} 字偏长（目标约 140–200 字、≤4–5 行），建议压缩冗余阐述，把求解细节留给第五章"
+            )
+        elif 0 < n < 100:
+            warnings.append(
+                f"2_analysis.tex: 「{title}」约 {n} 字偏短（目标约 140–200 字），确认已写清交付物/难点/路线理由/接口"
+            )
+    if total_chars > 1100:
+        warnings.append(
+            f"2_analysis.tex: 各问分析合计约 {total_chars} 字，全节可能超过 1.5 页，建议精炼表述"
+        )
     return warnings

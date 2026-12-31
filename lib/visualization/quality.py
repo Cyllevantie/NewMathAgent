@@ -543,14 +543,126 @@ def text_curve_occlusion(fig, *, min_hits=8):
     return issues
 
 
+def multipanel_outer_stretch(fig):
+    """Detect out-of-box annotations or asymmetric sibling panel distortion in ANY multi-panel grid (1x2, 1x3, 2x2, 2x3, 3x2, mixed GridSpec)."""
+    issues = []
+    main_entries = []
+    seen_slots = set()
+    for ax in fig.axes:
+        if getattr(ax, "_colorbar", None) is not None or ax.get_label() == "<colorbar>":
+            continue
+        ss = ax.get_subplotspec()
+        if ss is None:
+            continue
+        slot = (int(ss.rowspan.start), int(ss.rowspan.stop), int(ss.colspan.start), int(ss.colspan.stop))
+        if slot in seen_slots:
+            continue
+        seen_slots.add(slot)
+        main_entries.append((ax, slot))
+
+    if len(main_entries) < 2:
+        return issues
+
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    dpi = float(getattr(fig, "dpi", 100.0) or 100.0)
+    pt_to_px = dpi / 72.0
+
+    ax_boxes = []
+    for ax, slot in main_entries:
+        try:
+            box = ax.get_window_extent(renderer)
+        except Exception:
+            continue
+        if box.width <= 4 or box.height <= 4:
+            continue
+        ax_boxes.append((ax, slot, box))
+    if len(ax_boxes) < 2:
+        return issues
+
+    grid_x0 = min(b.x0 for _, _, b in ax_boxes)
+    grid_y0 = min(b.y0 for _, _, b in ax_boxes)
+    grid_x1 = max(b.x1 for _, _, b in ax_boxes)
+    grid_y1 = max(b.y1 for _, _, b in ax_boxes)
+    outer_pad_px = 32.0 * pt_to_px
+
+    # 1. Check for runaway unclipped annotations shooting outside a panel and stretching or colliding with the grid.
+    for idx, (ax, _slot, own_box) in enumerate(ax_boxes):
+        for txt in getattr(ax, "texts", []) or []:
+            if not txt.get_visible() or not str(txt.get_text() or "").strip():
+                continue
+            try:
+                tbox = txt.get_window_extent(renderer)
+            except Exception:
+                continue
+            if tbox.width <= 2 or tbox.height <= 2:
+                continue
+            label_snip = " ".join(str(txt.get_text()).split())[:22]
+            # Spilling far beyond the outer envelope of the multi-panel grid distorts bbox_inches='tight'.
+            if (
+                tbox.x0 < grid_x0 - outer_pad_px
+                or tbox.x1 > grid_x1 + outer_pad_px
+                or tbox.y0 < grid_y0 - outer_pad_px
+                or tbox.y1 > grid_y1 + outer_pad_px
+            ):
+                issues.append(
+                    f"多联图子图外溢文字『{label_snip}』撑大外框网格 —— 请用 reserve_headroom(ax) 在轴内留白或移至公共图注/图例"
+                )
+                break
+            # Intruding into a sibling subplot's plotting frame.
+            for jdx, (_other_ax, _oslot, other_box) in enumerate(ax_boxes):
+                if jdx == idx:
+                    continue
+                iw = min(tbox.x1, other_box.x1) - max(tbox.x0, other_box.x0)
+                ih = min(tbox.y1, other_box.y1) - max(tbox.y0, other_box.y0)
+                if iw > 4.0 and ih > 4.0 and (iw * ih) >= 28.0:
+                    issues.append(
+                        f"多联图子图标注『{label_snip}』侵入相邻子图 —— 请收紧至本轴内部（clip_on=True + reserve_headroom）"
+                    )
+                    break
+
+    # 2. Check equal-span sibling symmetry within each GridSpec row (width) and column (height),
+    # skipping axes with explicit fixed aspect ratio (e.g. maps/equal-aspect circles).
+    by_row = {}
+    by_col = {}
+    for ax, (r0, r1, c0, c1), box in ax_boxes:
+        if str(ax.get_aspect()).lower() != "auto":
+            continue
+        by_row.setdefault((r0, r1, c1 - c0), []).append((ax, box))
+        by_col.setdefault((c0, c1, r1 - r0), []).append((ax, box))
+
+    for siblings in by_row.values():
+        if len(siblings) < 2:
+            continue
+        widths = [float(b.width) for _, b in siblings]
+        if min(widths) > 0 and (max(widths) - min(widths)) / max(widths) > 0.22:
+            issues.append(
+                "多联图同行等宽子图宽度失衡（>22%），疑似某子图外挂图例/色条/文字撑歪网格 —— 请统一用 consolidate_shared_legends / shared_colorbar 或 reserve_headroom(ax)"
+            )
+            break
+
+    for siblings in by_col.values():
+        if len(siblings) < 2:
+            continue
+        heights = [float(b.height) for _, b in siblings]
+        if min(heights) > 0 and (max(heights) - min(heights)) / max(heights) > 0.22:
+            issues.append(
+                "多联图同列等高子图高度失衡（>22%），疑似某子图外挂图例/文字撑歪网格 —— 请统一用 consolidate_shared_legends 或 reserve_headroom(ax)"
+            )
+            break
+
+    return issues
+
+
 def audit_figure_canvas(fig) -> list[str]:
-    """Run live-canvas occlusion checks on a Matplotlib figure before saving/closing."""
+    """Run live-canvas occlusion and multi-panel symmetry checks on a Matplotlib figure before saving/closing."""
     issues: list[str] = []
     try:
         issues.extend(legend_data_overlap(fig))
         issues.extend(legend_patch_overlap(fig))
         issues.extend(legend_scatter_overlap(fig))
         issues.extend(text_curve_occlusion(fig))
+        issues.extend(multipanel_outer_stretch(fig))
         text_errors, _ = texts_overlap(fig)
         issues.extend(text_errors)
     except Exception:

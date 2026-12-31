@@ -34,7 +34,7 @@
 5. 先执行 1 分钟 ±5% 扰动刀刃解快筛并落盘 `KNIFE_EDGE_SCREEN.json`，排除边界退化或目标骤降 >50% 的纸面极端解。
    - **双向扰动与阈值翻转纪律**：声明双向扰动（如 `±5%`）必须实测正负两侧，且 `-δ%` 必须使用精确乘子 `1 - δ/100`（如 `0.95`，严禁用 `1/1.05` 冒充）。对分类、故障判定、阈值判别或排序任务，即使相对变化 <25%，只要扰动导致跨阈值判定翻转，必须在对应 case 登记 `decision_flipped: true`（及 `baseline_decision`/`perturbed_decision`）并写明 `scope_note` 限缩稳健性结论边界。
 6. 等待独立只读 AI 裁判核验代码与 `eq_id` 保真及跨问数值传递无误后，再运行完整稳健性/敏感性批实验并一次性签署 `DATA_FREEZE.json`；稳健性至少覆盖 2 种：灵敏度（2–3 个最不确定参数，±20% 扰动，输出表/龙卷风图与“目标值仅变化 ±x%”的量化结论）、误差（R²/RMSE/MAPE 与残差 Ljung-Box/正态检验）、稳定性（收敛曲线与 10 次运行变异系数；蒙特卡洛 ≥1000 次）。
-   - **为高质量可视化预留二维/诊断数组**：若赛题涉及双参数耦合、本构关系、连续相变、物理场或模型闭合校验，主动将高分辨率二维扫参网格、连续场剖面矩阵、相区边界、预测-实测残差或迭代收敛轨迹一并落盘至 `work/results/`（纯离散题不强求），让 U4 具备绘制 3D 响应曲面、高密度二维等值线相图与多联诊断图的数据底座。
+   - **按题型预留可视化底座（落盘至 `work/results/`，详表见 `skills/_references/u3_viz_data_contract.md`）**：地理/跨洲/地标题存真实 `lon, lat`、ISO-3 与区域/时空指标（供 `core.figures.geo_basemap`）；网络/分配题存边表与流矩阵；优化/调度存 `pareto_front`/路径/甘特/收敛/消融增量；评价/政策存排名矩阵/效应 CI/前后及事件研究系数；预测/ML/统计存逐样本残差/ROC/校准/SHAP/PDP/STL/生存表及 MC 原始抽样；耦合/物理场存 2D/3D 网格与相平面场。
    - 在求解阶段只运行 `--phase solve`。裁判通过后写 `work/reports/ROBUSTNESS_REPORT.md` 和 `work/reports/CLAIMS.json`，后者的 `claims` 数组逐项给出唯一 `claim_id` 和相应的 `metric_ids`。
    - 运行 `python -m lib.validators.check_robustness_handoff --root . --write` 签署 `work/reports/DATA_FREEZE.json`。冻结阶段用 `--phase freeze` 校验依赖哈希和实验结果。
 
@@ -52,6 +52,7 @@
 ## 参考
 
 - 公共纪律：`skills/_references/stage_discipline.md`
+- 可视化数据底座：`skills/_references/u3_viz_data_contract.md`
 - 写作规范：`skills/_references/writing_craft.md`
 - 公式真源：`work/reports/DERIVATION_INDEX.json`
 

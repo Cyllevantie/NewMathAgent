@@ -136,7 +136,7 @@ def save_profile_transaction(
         clean_extra = {
             str(k).strip(): str(v).strip()
             for k, v in (extra_secrets or {}).items()
-            if str(k).strip() in ("VISION_API_KEY", "VISION_SECONDARY_API_KEY", "IMAGE_GEN_API_KEY") and str(v).strip()
+            if str(k).strip() in ("VISION_API_KEY", "VISION_SECONDARY_API_KEY") and str(v).strip()
         }
 
         profile_snapshot = _snapshot(paths.model_profile_file)
@@ -254,7 +254,7 @@ def save_workspace_profile_transaction(
         for k, v in (extra_secrets or {}).items():
             ck = str(k).strip()
             cv = str(v).strip()
-            if ck in ("VISION_API_KEY", "VISION_SECONDARY_API_KEY", "IMAGE_GEN_API_KEY") and cv:
+            if ck in ("VISION_API_KEY", "VISION_SECONDARY_API_KEY") and cv:
                 ws_env_updates[ck] = cv
 
         if dry_run:

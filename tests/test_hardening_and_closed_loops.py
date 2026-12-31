@@ -185,7 +185,7 @@ def test_sandbox_redraw_preview_and_adopt_closed_loop(tmp_path: Path, monkeypatc
     # Generate sandbox redraw from real HTML+KaTeX template.
     redo = client.post(
         f"/api/workspaces/{pid}/figures/fig_roadmap/redo",
-        json={"template_id": "flow-c015", "palette": "mist", "adopt": False},
+        json={"template_id": "flow-t001", "palette": "mist", "adopt": False},
     )
     assert redo.status_code == 200
     data = redo.json()

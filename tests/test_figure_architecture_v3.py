@@ -109,9 +109,7 @@ def test_palettes_expanded_and_64_stop_cmap_tokens_and_publication_prompts() -> 
         assert str(css_vars[f"--cmap-s{idx}"]).startswith("#")
 
     color_ctx = resolve_effective_color_context(palette_id="cur_npg", cmap_id="parula", respect_env=False)
-    role = ArtistRoleSpec("artist_1", "结构逻辑构图", "清晰分层", "突出因果与层次")
     diag_prompt = build_regenerate_diagram_prompt(
-        role=role,
         topic="异质车队滚动重规划总体路线",
         caption="总体技术路线",
         section="model_formulation",
@@ -120,12 +118,17 @@ def test_palettes_expanded_and_64_stop_cmap_tokens_and_publication_prompts() -> 
         height_mm=104.0,
         color_ctx=color_ctx,
         ver_num=2,
-        house_style=get_house_style("editorial_dashed_serif"),
-        preferred_grammar={"id": "multi_track_parallel", "label": "多轨并行结构"},
-        has_semantic_outline=True,
+        template_meta={
+            "id": "flow-t001",
+            "title": "横向三区虚线分栏总览 · 淡彩学术衬线风",
+            "layout_pattern": "多区虚线分栏",
+            "visual_style": "淡彩虚线卡片风",
+        },
+        has_template_base_html=True,
+        has_icons_guide=True,
     )
-    assert "白纸虚线编辑部风" in diag_prompt
-    assert "current_semantic_outline.md" in diag_prompt
+    assert "STYLE LOCKED, BOX COUNT FREE" in diag_prompt
+    assert "template_base.html" in diag_prompt and "ICONS_GUIDE.md" in diag_prompt
 
     mpl_prompt = build_regenerate_matplotlib_prompt(
         topic="Q1 与 Q2 成本构成对比",
@@ -150,8 +153,8 @@ def test_bilingual_chinese_matching_and_niche_domain_guard() -> None:
     cat_path = Path(__file__).resolve().parents[1] / "core" / "figures" / "chart_catalog.json"
     cat_raw = json.loads(cat_path.read_text(encoding="utf-8-sig"))
     charts = load_chart_catalog()
-    assert cat_raw["count"] == len(charts) == 883
-    assert all(is_standalone_chart_script(c) for c in charts), "All 883 chart templates must be standalone runnable Matplotlib"
+    assert cat_raw["count"] == len(charts) == 1965
+    assert all(is_standalone_chart_script(c) for c in charts), "All 1931 chart templates must be standalone runnable Matplotlib"
     assert all("richness_tier" in c and "panel_count" in c for c in charts), "All charts must carry structural richness metadata"
 
     cost_hits = rank_chart_catalog(keywords="成本结构 固定成本 碳排放 堆叠对比", top_k=3)
@@ -247,7 +250,7 @@ def test_workspace_template_code_prefetch_fetch_and_provenance(tmp_path: Path) -
     assert matched["chart_catalog"][0].get("staged_script_path")
     assert (ws.root / matched["chart_catalog"][0]["staged_script_path"]).is_file()
 
-    # Display Planner also stages RECIPES_FOR_THIS_PAPER.md without forcing single template override
+    # Display Planner stages RECIPES_FOR_THIS_PAPER.md with matched flowchart HTML template (same workflow as data charts)
     dp = run_display_planner(
         ws,
         app_paths=app_paths,
@@ -259,7 +262,9 @@ def test_workspace_template_code_prefetch_fetch_and_provenance(tmp_path: Path) -
     assert dp["ok"] is True
     assert dp["recipes_bundle_md"]
     assert (ws.root / dp["recipes_bundle_md"]).is_file()
-    assert not dp["plan"]["figures"][0].get("reference_template_id")
+    assert dp["plan"]["figures"][0].get("matched_template_id")
+    assert dp["plan"]["figures"][0].get("staged_template_work_path")
+    assert lookup_planned_template_id(ws, "fig_arch") == dp["plan"]["figures"][0]["matched_template_id"]
     assert lookup_planned_template_id(ws, "fig_exp_cost") == dp["plan"]["figures"][1]["matched_chart_id"]
 
     # Provenance recorded in registry.json when inspect_figure receives template_id
@@ -285,19 +290,19 @@ def test_workspace_template_code_prefetch_fetch_and_provenance(tmp_path: Path) -
     assert reg["figures"]["fig_exp_cost"]["template_id"] == "stacked_composition"
 
 
-def test_4_artist_auto_template_split_and_experiment_chart_staging(tmp_path: Path) -> None:
-    """Verify 4-artist auto-match gives Top-1->artist_1, Top-2->artist_2, original->artist_3&4, and experiment stages chart_template_ref.py."""
+def test_mechanism_sandbox_staging_and_dual_vector_selection(tmp_path: Path) -> None:
+    """Verify sandbox staging (template_base.html + ICONS_GUIDE.md + chart_template_ref.py) and mechanism dual-vector execution."""
     from core.contracts.app_paths import AppPaths
     from core.figures.html_export import find_headless_browser
-    from core.figures.paperdraw_studio import _stage_sandbox_files, run_parallel_artists
-    from core.figures.studio_prompts import build_experiment_prompt
+    from core.figures.mechanism_studio import _stage_sandbox_files, run_mechanism_parallel
+    from core.figures.studio_prompts import build_mechanism_python_prompt
 
     app_paths = AppPaths(root=tmp_path / "app")
     ws = WorkspacePaths(tmp_path / "ws_split")
     ws.ensure_dirs("standalone_pdf")
     color_ctx = resolve_effective_color_context(palette_id="cur_npg", cmap_id="parula", respect_env=False)
 
-    # 1) Direct unit check of experiment chart_template_ref.py staging & prompt wiring
+    # 1) Direct unit check of chart_template_ref.py + template_base.html + ICONS_GUIDE.md staging
     chart_py = Path(__file__).resolve().parents[1] / "core" / "figures" / "chart_templates" / "rc_101_stacked_bar.py"
     sdir = tmp_path / "exp_sandbox"
     sdir.mkdir(parents=True)
@@ -308,63 +313,49 @@ def test_4_artist_auto_template_split_and_experiment_chart_staging(tmp_path: Pat
         ref_texts=[],
         width_mm=160.0,
         color_ctx=color_ctx,
-        kind="experiment",
+        kind="mechanism",
+        template_id="flow-t001",
         chart_template_script=chart_py,
+        include_icons_guide=True,
     )
-    assert flags["has_chart_template_ref"] is True
-    assert (sdir / "chart_template_ref.py").is_file()
-    exp_prompt = build_experiment_prompt(
-        topic="成本结构堆叠对比",
-        section="validation",
-        caption="成本结构堆叠对比",
+    assert flags["has_chart_template_ref"] is True and (sdir / "chart_template_ref.py").is_file()
+    assert flags["has_template_base"] is True and (sdir / "template_base.html").is_file()
+    assert flags["has_icons_guide"] is True and (sdir / "ICONS_GUIDE.md").is_file()
+    mech_prompt = build_mechanism_python_prompt(
+        topic="圆柱径向传热传质机理",
+        section="model_formulation",
+        caption="圆柱径向传热传质机理",
         context_text="测试上下文",
         width_mm=160.0,
         color_ctx=color_ctx,
         has_chart_template_ref=True,
-        matched_chart_recipe={"id": "stacked_composition", "name": "堆叠组成", "family": "分类对比", "scope": "live"},
+        matched_chart_recipe={"id": "radial_cutaway", "name": "径向剖面"},
     )
-    assert "chart_template_ref.py" in exp_prompt
+    assert "chart_template_ref.py" in mech_prompt
 
-    # 2) Full 4-artist auto-match template distribution check
+    # 2) Mechanism parallel runner with deterministic executor
     if not find_headless_browser():
         return
-    observed: dict[str, dict[str, object]] = {}
     sample_html = (
         "<!doctype html><html><head><meta charset='utf-8'/><style>"
         "@page { size: 160mm 96mm; margin: 0; }"
         "body { width: 160mm; height: 96mm; margin: 0; padding: 10px; box-sizing: border-box; font-family: sans-serif; background: #fff; }"
         ".box { border: 1.5px solid var(--c1, #1d4e89); background: var(--c1-soft, #eff6ff); padding: 12px; font-size: 13px; color: var(--c1-ink, #0f172a); }"
-        "</style></head><body><div class='box' data-edit='card'>异质车队拆单配送总体架构</div></body></html>"
+        "</style></head><body><div class='box' data-edit='card'>物理机理双矢量测试</div></body></html>"
     )
-
-    def _capture_executor(role: ArtistRoleSpec, prompt: str, adir: Path) -> str:
-        observed[role.artist_id] = {
-            "has_tpl_file": (adir / "template_base.html").is_file(),
-            "mentions_tpl": "template_base.html" in prompt,
-        }
-        return sample_html
-
-    res = run_parallel_artists(
+    res = run_mechanism_parallel(
         ws,
         app_paths=app_paths,
-        fig_id="fig_vrp_arch",
-        topic="异质车队拆单配送与滚动重规划总体技术路线",
+        fig_id="fig_mech_demo",
+        topic="物理机理双矢量剖面图",
         section="model_formulation",
-        caption="异质车队配送技术路线",
-        artist_count=4,
-        artist_executor=_capture_executor,
+        caption="物理机理剖面图",
+        artist_executor=lambda _role, _prompt, _adir: sample_html,
         max_repair_rounds=0,
     )
     assert res["ok"] is True
-    assert observed["artist_1"]["has_tpl_file"] is True
-    assert observed["artist_2"]["has_tpl_file"] is False
-    assert observed["artist_3"]["has_tpl_file"] is False
-    assert observed["artist_4"]["has_tpl_file"] is False
-    cands_by_id = {c["artist_id"]: c for c in res["candidates"]}
-    assert cands_by_id["artist_1"]["template_id"]
-    assert cands_by_id["artist_2"]["template_id"] == ""
-    assert cands_by_id["artist_3"]["template_id"] == ""
-    assert cands_by_id["artist_4"]["template_id"] == ""
+    assert res["kind"] == "mechanism"
+    assert res["selected_candidate"] in {"artist_1", "artist_2"}
 
 
 def test_display_planner_honors_keywords_diversity_single_roadmap_and_registry_titles(tmp_path: Path) -> None:
@@ -419,8 +410,13 @@ def test_display_planner_honors_keywords_diversity_single_roadmap_and_registry_t
     )
     assert dp["ok"] is True
     figs = {f["fig_id"]: f for f in dp["plan"]["figures"]}
-    assert figs["fig_roadmap"]["execution_policy"] == "parallel_4_artists_default"
-    assert figs["fig_extra_flow"]["execution_policy"] == "lightweight_html_render"
+    assert figs["fig_roadmap"]["execution_policy"] == "template_direct_html"
+    assert figs["fig_roadmap"].get("matched_template_id")
+    assert figs["fig_roadmap"].get("staged_template_work_path")
+    assert figs["fig_extra_flow"]["execution_policy"] == "template_direct_html"
+    bundle_txt = (ws.figures_dir / "_template_refs" / "RECIPES_FOR_THIS_PAPER.md").read_text(encoding="utf-8")
+    assert "预取流程图 HTML 模板参考" in bundle_txt
+    assert figs["fig_roadmap"]["matched_template_id"] in bundle_txt
     assert figs["fig_routes"]["matched_chart_id"] in {"rc_085_route", "route_map"}
     assert figs["fig_fleet"]["matched_chart_id"] == "rc_043_dumbbell"
     assert figs["fig_conv"]["placement"] == "appendix"
@@ -580,18 +576,25 @@ def test_migrated_sci_topjournal_726_templates_and_flowchart_formula_restraint()
     import re
 
     from core.figures.figure_match import is_standalone_chart_script, load_chart_catalog, load_templates, rank_chart_catalog, rank_templates
-    from core.figures.studio_prompts import build_first_figure_prompt
     from core.figures.vision_client import select_vision_prompt
 
     repo_root = Path(__file__).resolve().parents[1]
     fig_dir = repo_root / "core" / "figures"
 
-    # 1) 92 migrated top-journal flowcharts (flow-s001..flow-s092)
+    # 1) 35 curated top-journal + 43 curated_1to1 + 26 MCM-upgraded topological_original + 154 MCM Our Work 1:1 = 258
     tpls = load_templates(fig_dir)
-    assert len(tpls) == 385
+    assert len(tpls) == 258
+    mcm_flows = [t for t in tpls if t.get("source_group") == "mcm_ourwork_1to1"]
+    assert len(mcm_flows) == 154
     sci_flows = [t for t in tpls if t.get("source_group") == "sci_topjournal_1to1"]
-    assert len(sci_flows) == 92
+    assert len(sci_flows) == 35
     valid_flow_cats = {"研究路线", "系统架构", "算法流程", "模型机理", "耦合决策", "评价验证"}
+    for t in mcm_flows:
+        assert str(t["id"]).startswith("flow-m")
+        assert t["category"] in valid_flow_cats
+        assert "美赛O奖" in (t.get("tags") or [])
+        hp = fig_dir / str(t["file"])
+        assert hp.is_file(), f"Missing MCM Our Work flowchart HTML: {hp}"
     for t in sci_flows:
         assert str(t["id"]).startswith("flow-s")
         assert t["category"] in valid_flow_cats
@@ -600,11 +603,11 @@ def test_migrated_sci_topjournal_726_templates_and_flowchart_formula_restraint()
         hp = fig_dir / str(t["file"])
         assert hp.is_file(), f"Missing migrated flowchart HTML: {hp}"
 
-    # 2) 634 migrated top-journal data charts (sci_001_*..sci_634_*)
+    # 2) 1716 migrated top-journal data charts (sci_001_*..sci_1716_*)
     charts = load_chart_catalog(fig_dir)
-    assert len(charts) == 883
+    assert len(charts) == 1965
     sci_charts = [c for c in charts if c.get("source_group") == "sci_topjournal_1to1"]
-    assert len(sci_charts) == 634
+    assert len(sci_charts) == 1716
     valid_chart_fams = {"折线趋势", "统计分布", "分类对比", "矩阵关系", "空间与3D场", "环形与网络", "物理机理"}
     for c in sci_charts:
         assert str(c["id"]).startswith("sci_")
@@ -620,27 +623,14 @@ def test_migrated_sci_topjournal_726_templates_and_flowchart_formula_restraint()
     flow_hits = rank_templates(scene="diagram", section="algorithm", keywords="滤波 FFT 频域重建 流程图", top_k=5)
     assert any(str(h.id).startswith("flow-s") for h in flow_hits)
 
-    # 4) Flowchart skill & prompts enforce summary boxes + labeled arrows + strict formula restraint
+    # 4) Flowchart skill & prompts enforce style-first template-direct workflow + free box adaptation + icons + formula restraint
     u4_skill = (repo_root / "skills" / "u4_figure" / "SKILL.md").read_text(encoding="utf-8")
-    assert "严控公式密度" in u4_skill and "小方框" in u4_skill
+    assert "模板充当画风与排版语言" in u4_skill and "ICONS_GUIDE.md" in u4_skill and "mcp_render_html_figure" in u4_skill and "禁公式墙" in u4_skill
     craft_md = (repo_root / "skills" / "_references" / "figure_craft.md").read_text(encoding="utf-8")
-    assert "公式墙" in craft_md and "小方框" in craft_md
+    assert "公式墙" in craft_md and "小方框" in craft_md and "不调" in craft_md and "ICONS_GUIDE.md" in craft_md
 
     color_ctx = resolve_effective_color_context(palette_id="cur_npg", cmap_id="parula", respect_env=False)
-    role = ArtistRoleSpec("artist_1", "机理叙事与直觉图示", "mechanistic_narrative", "Clean summary-box flowchart")
-    fp = build_first_figure_prompt(
-        role=role,
-        topic="总体技术路线图",
-        section="problem_analysis",
-        caption="总体技术路线",
-        context_text="测试建模上下文",
-        width_mm=160.0,
-        color_ctx=color_ctx,
-    )
-    assert "STRICT FORMULA RESTRAINT" in fp and "1–3" in fp and "summary boxes" in fp.lower()
-
     regen_p = build_regenerate_diagram_prompt(
-        role=role,
         topic="总体技术路线图",
         section="problem_analysis",
         caption="总体技术路线",
@@ -649,15 +639,21 @@ def test_migrated_sci_topjournal_726_templates_and_flowchart_formula_restraint()
         height_mm=104.0,
         color_ctx=color_ctx,
         ver_num=2,
-        house_style=get_house_style("editorial_dashed_serif"),
+        template_meta={
+            "id": "flow-t001",
+            "title": "横向三区虚线分栏总览 · 淡彩学术衬线风",
+            "layout_pattern": "多区虚线分栏",
+            "visual_style": "淡彩虚线卡片风",
+        },
+        has_template_base_html=True,
+        has_icons_guide=True,
     )
-    assert "Prune Formula Bloat" in regen_p and "1–3" in regen_p
+    assert "STYLE LOCKED, BOX COUNT FREE" in regen_p and "1–3" in regen_p and "<svg>" in regen_p
 
     diag_review = select_vision_prompt("diagram_figure")
     assert "formula_overload" in diag_review
 
-    # 5) Flowchart craft preserves rich visual details (anti-ugly-PPT) & mechanism prompts forbid bottom formula walls
-    assert "ZERO Ugly Bare PPT Boxes" in fp and "<svg>" in fp
+    # 5) Mechanism prompts forbid bottom formula walls
     from core.figures.studio_prompts import build_mechanism_python_prompt, build_mechanism_tikz_prompt
     mech_py_p = build_mechanism_python_prompt(
         topic="圆柱径向控制体机理", section="model", caption="机理图", context_text="PDE", width_mm=160.0, color_ctx=color_ctx

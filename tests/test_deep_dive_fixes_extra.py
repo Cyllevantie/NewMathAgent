@@ -121,6 +121,62 @@ def test_rollout_activity_reports_is_error_tool_results() -> None:
     assert errs[0].tool == "mcp_register_result" and "Invalid result key" in errs[0].text
 
 
+def test_rollout_activity_sliding_window_never_replays_old_tool_error() -> None:
+    """Real ZCode sliding-window rollouts must emit each tool error once and still catch errors when messageOffset >= 64."""
+    from core.runner.rollout_activity import _activity_from_line
+
+    seen: set[str] = set()
+    # Step 1: old assistant + failed Bash at the tail of the sliding window
+    step1 = {
+        "completedAt": "2026-12-31T06:36:56Z",
+        "requestId": "req1",
+        "request": {
+            "messageOffset": 3,
+            "messages": [
+                {"role": "assistant", "content": "check palettes"},
+                {"role": "tool", "toolName": "Bash", "toolCallId": "call_err_1", "isError": True, "content": "Exit code 1 AttributeError"},
+            ],
+        },
+        "response": {"toolCalls": [], "usage": {}},
+    }
+    errs1 = [a for a in _activity_from_line(json.dumps(step1), seen_error_ids=seen) if a.kind == "tool_error"]
+    assert len(errs1) == 1 and errs1[0].call_id == "call_err_1"
+
+    # Step 2: later turn still carries call_err_1 earlier in the rolling window, followed by a newer assistant + healthy tool
+    step2 = {
+        "completedAt": "2026-12-31T06:37:32Z",
+        "requestId": "req2",
+        "request": {
+            "messageOffset": 6,
+            "messages": [
+                {"role": "assistant", "content": "check palettes"},
+                {"role": "tool", "toolName": "Bash", "toolCallId": "call_err_1", "isError": True, "content": "Exit code 1 AttributeError"},
+                {"role": "assistant", "content": "read plan_contract"},
+                {"role": "tool", "toolName": "Bash", "toolCallId": "call_ok_2", "isError": False, "content": "ok"},
+            ],
+        },
+        "response": {"toolCalls": [], "usage": {}},
+    }
+    errs2 = [a for a in _activity_from_line(json.dumps(step2), seen_error_ids=seen) if a.kind == "tool_error"]
+    assert errs2 == []
+
+    # Step 3: long turn with messageOffset=90 (> len(messages)) must STILL catch a genuinely new trailing tool error
+    step3 = {
+        "completedAt": "2026-12-31T06:45:00Z",
+        "requestId": "req3",
+        "request": {
+            "messageOffset": 90,
+            "messages": [
+                {"role": "assistant", "content": "run check"},
+                {"role": "tool", "toolName": "mcp_check_figure", "toolCallId": "call_err_new", "isError": True, "content": "missing pdf"},
+            ],
+        },
+        "response": {"toolCalls": [], "usage": {}},
+    }
+    errs3 = [a for a in _activity_from_line(json.dumps(step3), seen_error_ids=seen) if a.kind == "tool_error"]
+    assert len(errs3) == 1 and errs3[0].call_id == "call_err_new"
+
+
 def test_figure_mutation_endpoints_reject_active_workspace_run() -> None:
     from api.routes.figures import _reject_if_workspace_running
     from fastapi import HTTPException

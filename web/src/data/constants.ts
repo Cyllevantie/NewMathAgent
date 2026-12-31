@@ -6,7 +6,6 @@ import type {
   DetachablePanelId,
   EffortOption,
   GateRoleMeta,
-  ImageGenApiType,
   ModelSettings,
   PaletteMeta,
   RouteProviderOverride,
@@ -21,11 +20,6 @@ export const API_TYPE_OPTIONS: Array<{ id: ApiType; label: string }> = [
   { id: "openai-responses", label: "OpenAI Responses" },
   { id: "google-generative-ai", label: "Google Generative AI" },
   { id: "google-interactions", label: "Google Interactions" },
-];
-
-export const IMAGE_GEN_API_TYPE_OPTIONS: Array<{ id: ImageGenApiType; label: string }> = [
-  { id: "openai-images", label: "OpenAI Images 兼容协议" },
-  { id: "google-gemini-image", label: "Google Gemini Image 协议" },
 ];
 
 export const ROUTE_SLOTS: RouteSlot[] = ["chat", "U1", "U2", "U3", "U4", "U5"];

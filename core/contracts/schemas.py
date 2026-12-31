@@ -18,17 +18,8 @@ ApiType = Literal[
     "google-generative-ai",
     "google-interactions",
 ]
-ImageGenApiType = Literal["openai-images", "google-gemini-image"]
-CardApiType = Literal[
-    "anthropic-messages",
-    "openai-chat-completions",
-    "openai-responses",
-    "google-generative-ai",
-    "google-interactions",
-    "openai-images",
-    "google-gemini-image",
-]
-CardKind = Literal["general", "image_gen"]
+CardApiType = ApiType
+CardKind = Literal["general"]
 ContextWindowPreset = Literal["500k", "1m", "model_default"]
 CompactMode = Literal["live_plus_hard", "native", "off"]
 AIStatementMode = Literal["in_paper", "standalone_pdf", "both"]
@@ -169,9 +160,9 @@ class ProviderConfig(BaseModel):
 
 
 class ModelCard(BaseModel):
-    """Reusable saved model card binding endpoint, model ID, and card kind (API key stored only in .env)."""
+    """Reusable saved model card binding endpoint and model ID (API key stored only in .env)."""
 
-    model_config = ConfigDict(populate_by_name=True)
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
 
     id: str
     name: str
@@ -273,17 +264,6 @@ class VisionConfig(BaseModel):
     secondary_model_id: str = Field(default="", alias="secondaryModelId")
 
 
-class ImageGenConfig(BaseModel):
-    """Optional micro-illustration image generation endpoint settings."""
-
-    model_config = ConfigDict(populate_by_name=True)
-
-    enabled: bool = False
-    api_type: Literal["openai-images", "google-gemini-image"] = Field(default="openai-images", alias="apiType")
-    base_url: str = Field(default="", alias="baseUrl")
-    model_id: str = Field(default="", alias="modelId")
-
-
 class ProxyConfig(BaseModel):
     """Outbound HTTP proxy policy settings."""
 
@@ -298,7 +278,7 @@ class ProxyConfig(BaseModel):
 class ModelProfile(BaseModel):
     """Application model routing, effort, compaction, vision, and proxy profile."""
 
-    model_config = ConfigDict(populate_by_name=True)
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
 
     schema_version: int = Field(default=1, alias="schemaVersion")
     provider: ProviderConfig = Field(default_factory=ProviderConfig)
@@ -331,7 +311,6 @@ class ModelProfile(BaseModel):
     chat_subagent_provider: ProviderConfig | None = Field(default=None, alias="chatSubagentProvider")
     compact: CompactUserSettings = Field(default_factory=CompactUserSettings)
     vision: VisionConfig = Field(default_factory=VisionConfig)
-    image_gen: ImageGenConfig = Field(default_factory=ImageGenConfig, alias="imageGen")
     proxy: ProxyConfig = Field(default_factory=ProxyConfig)
 
 

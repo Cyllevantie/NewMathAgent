@@ -15,14 +15,15 @@ def handle_pick_figure_template(ctx: MCPBridgeContext, args: dict[str, Any]) -> 
     """Run whole-paper Display Planner, fetch/stage template code into work/figures/_template_refs/, or rank templates & charts."""
     from core.figures.color_context import resolve_effective_color_context
     from core.figures.display_planner import run_display_planner
-    from core.figures.figure_match import rank_chart_catalog, rank_recipes, rank_templates
+    from core.figures.figure_match import rank_chart_catalog, rank_templates
     from core.figures.plan_contract import (
         plan_and_prefetch_figures,
+        read_template_for_figure,
+        record_template_read,
         stage_single_chart_script,
         stage_single_html_template,
         template_refs_dir,
     )
-    from core.figures.reference_pool import list_reference_pool
     from core.runner.profile_router import load_workspace_model_profile
 
     req_palette = str(args.get("palette") or "").strip() or None
@@ -36,8 +37,19 @@ def handle_pick_figure_template(ctx: MCPBridgeContext, args: dict[str, Any]) -> 
     )
 
     mode = str(args.get("mode") or "").strip().lower()
+    req_fig_id = str(args.get("fig_id") or "").strip()
     req_chart_id = str(args.get("chart_id") or "").strip()
     req_template_id = str(args.get("template_id") or "").strip()
+    if mode in ("read_template", "read"):
+        res = read_template_for_figure(
+            ctx.ws,
+            fig_id=req_fig_id,
+            chart_id=req_chart_id,
+            template_id=req_template_id,
+        )
+        if res.get("ok"):
+            res["active_color_context"] = color_ctx.to_dict()
+        return res
     if mode == "fetch" or req_chart_id or req_template_id:
         fetched_chart = stage_single_chart_script(ctx.ws, req_chart_id) if req_chart_id else None
         fetched_tpl = stage_single_html_template(ctx.ws, req_template_id) if req_template_id else None
@@ -47,9 +59,16 @@ def handle_pick_figure_template(ctx: MCPBridgeContext, args: dict[str, Any]) -> 
                 "mode": "fetch_template",
                 "error": f"Template or chart ID not found: chart_id={req_chart_id!r}, template_id={req_template_id!r}",
             }
+        record_template_read(
+            ctx.ws,
+            fig_id=req_fig_id,
+            chart_id=req_chart_id if fetched_chart else "",
+            template_id=req_template_id if fetched_tpl else "",
+        )
         return {
             "ok": True,
             "mode": "fetch_template",
+            "read_recorded": True,
             "active_color_context": color_ctx.to_dict(),
             "chart": fetched_chart,
             "template": fetched_tpl,
@@ -102,11 +121,6 @@ def handle_pick_figure_template(ctx: MCPBridgeContext, args: dict[str, Any]) -> 
         keywords=keywords,
         top_k=top_k,
     )
-    recipe_matches = rank_recipes(
-        category=section if scene == "chart" else "",
-        keywords=f"{scene} {section} {keywords}",
-        top_k=top_k,
-    )
     chart_matches = rank_chart_catalog(
         family=str(args.get("family") or ""),
         keywords=f"{scene} {section} {keywords}",
@@ -134,7 +148,6 @@ def handle_pick_figure_template(ctx: MCPBridgeContext, args: dict[str, Any]) -> 
                 row["staged_html_work_path"] = st["work_rel_path"]
         staged_match_rows.append(row)
 
-    ref_pool = list_reference_pool(color_ctx.config_dir)
     refs_dir = template_refs_dir(ctx.ws)
     return {
         "ok": True,
@@ -142,18 +155,19 @@ def handle_pick_figure_template(ctx: MCPBridgeContext, args: dict[str, Any]) -> 
         "palettes": list(color_ctx.favorite_palettes) or [color_ctx.palette_id],
         "featured_palettes": list(color_ctx.favorite_palettes),
         "featured_colormaps": list(color_ctx.favorite_colormaps),
-        "reference_pool_count": len(ref_pool),
         "template_refs_dir": refs_dir.resolve().relative_to(ctx.ws.root.resolve()).as_posix() if refs_dir.is_dir() else "",
         "diagram_policy": (
-            "Reserve mcp_paperdraw_parallel(kind='first_figure', 4 parallel artists) strictly for the paper's SINGLE overall "
-            "technical roadmap (fig_roadmap). Do not draw repetitive per-problem box flowcharts: visualize sub-problem algorithms "
-            "and dynamic processes with real-data Matplotlib figures (or lightweight mcp_render_html_figure if a pure schematic is needed). "
-            "Plan 10-14 high-density multi-panel figures split into placement='main' (fitting the 25/30-page body budget) and "
-            "placement='appendix' (detailed diagnostics/convergence/schedules), starting every data script from staged "
+            "Flowcharts (fig_roadmap) use Style-First, Content-Driven adaptation: read the staged "
+            "work/figures/_template_refs/<template_id>.html template + ICONS_GUIDE.md (120 bundled vector SVG icons), "
+            "strictly inherit the template's CSS visual style while freely adding/removing boxes to fit this paper's true logic, "
+            "strip irrelevant decorative outer shells (e.g. desktop windows/shelves/unrelated motifs), export via mcp_render_html_figure "
+            "(pass palette='native' to keep original colors or let the engine semantically order the paper palette), and inspect via mcp_check_figure. "
+            "Do NOT call mcp_paperdraw_parallel for flowcharts; reserve mcp_paperdraw_parallel(kind='mechanism') strictly for "
+            "custom physical/geometric mechanism figures (Python + TikZ dual-vector selection). Plan 10-14 high-density multi-panel "
+            "figures split into placement='main' and placement='appendix', starting every data script from staged "
             "work/figures/_template_refs/<chart_id>.py skeletons with <=3 categorical bar charts across the whole paper."
         ),
         "matches": staged_match_rows,
-        "recipes": recipe_matches,
         "chart_catalog": staged_chart_rows,
     }
 
@@ -189,8 +203,10 @@ def handle_render_html_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> di
     custom_stops = args.get("custom_cmap_stops")
     stops_list = [str(c) for c in custom_stops] if isinstance(custom_stops, list) and custom_stops else None
 
+    req_palette_raw = str(args.get("palette") or "").strip()
+    is_native_palette = req_palette_raw.lower() == "native"
     color_ctx = resolve_effective_color_context(
-        palette_id=str(args.get("palette") or "") or None,
+        palette_id=(None if is_native_palette else (req_palette_raw or None)),
         custom_colors=colors_list,
         alpha_pct=float(args["alpha_pct"]) if isinstance(args.get("alpha_pct"), (int, float)) else None,
         cmap_id=str(args.get("cmap") or "") or None,
@@ -279,15 +295,54 @@ def handle_render_html_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> di
         out_pdf,
         width_mm=width_mm,
         height_mm=height_mm,
-        palette=color_ctx.palette_id,
-        custom_colors=list(color_ctx.raw_colors),
-        alpha_pct=color_ctx.alpha_pct,
-        cmap_id=color_ctx.cmap_id,
-        custom_cmap_stops=list(color_ctx.cmap_stops),
-        config_dir=color_ctx.config_dir,
+        palette=("native" if is_native_palette else color_ctx.palette_id),
+        custom_colors=(None if is_native_palette else list(color_ctx.raw_colors)),
+        alpha_pct=(0.0 if is_native_palette else color_ctx.alpha_pct),
+        cmap_id=(None if is_native_palette else color_ctx.cmap_id),
+        custom_cmap_stops=(None if is_native_palette else list(color_ctx.cmap_stops)),
+        config_dir=(None if is_native_palette else color_ctx.config_dir),
         preserve_html_height=(height_mm is None),
         run_dom_audit=True,
+        diagram_role_order=True,
     )
+    combined_geom = list(res.geometry_issues)
+    dom_audit = dict(res.dom_audit) if isinstance(res.dom_audit, dict) else {}
+    if (
+        html_rel
+        and "roadmap" in out_pdf.stem.lower()
+        and res.width_mm >= 130.0
+        and 0.0 < res.height_mm < 75.0
+        and (res.width_mm / max(1.0, res.height_mm)) > 2.0
+    ):
+        shallow_issue = {
+            "code": "roadmap_too_shallow",
+            "severity": "major",
+            "description": (
+                f"Full-paper roadmap `{out_pdf.stem}` rendered too flat/small ({res.width_mm:.1f}x{res.height_mm:.1f}mm, "
+                f"w/h={res.width_mm / res.height_mm:.2f}, below 75mm floor). Expand `.fig` canvas height to >=80mm printed "
+                "(no upper cap) with >=10 distinct content boxes (>=2–3 progressive sub-boxes per core question/stage)."
+            ),
+        }
+        combined_geom.append(shallow_issue)
+        dom_issues = list(dom_audit.get("issues") or [])
+        dom_issues.append(shallow_issue)
+        dom_audit["issues"] = dom_issues
+        dom_audit["ok"] = False
+    box_cnt = int(dom_audit.get("content_box_count") or 0)
+    if html_rel and "roadmap" in out_pdf.stem.lower() and 0 < box_cnt < 8:
+        sparse_issue = {
+            "code": "roadmap_too_sparse",
+            "severity": "info",
+            "description": (
+                f"Full-paper roadmap `{out_pdf.stem}` detected only {box_cnt} distinct content boxes "
+                "(recommend >=10 boxes total and >=2–3 progressive sub-boxes per core question/stage, uncapped)."
+            ),
+        }
+        combined_geom.append(sparse_issue)
+        dom_issues = list(dom_audit.get("issues") or [])
+        dom_issues.append(sparse_issue)
+        dom_audit["issues"] = dom_issues
+
     return {
         "ok": res.ok,
         "pdf_path": res.pdf_path,
@@ -295,24 +350,15 @@ def handle_render_html_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> di
         "width_mm": res.width_mm,
         "height_mm": res.height_mm,
         "min_font_pt": res.min_font_pt,
-        "geometry_issues": res.geometry_issues,
-        "dom_audit": res.dom_audit,
+        "geometry_issues": combined_geom,
+        "dom_audit": dom_audit,
         "error": res.error,
     }
 
 
 def handle_paperdraw_parallel(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
-    """Run full Studio engine: draw (first_figure/experiment/appendix), say, refine, recolour, propose, proof, rollback, or table."""
-    from core.figures.display_planner import get_planned_form_spec
-    from core.figures.paperdraw_studio import (
-        rollback_studio_state,
-        run_parallel_artists,
-        run_studio_proof,
-        run_studio_propose,
-        run_studio_recolour,
-        run_studio_refine,
-        run_studio_say,
-    )
+    """Run dedicated dual-vector physical/geometric mechanism drafting (Python + XeLaTeX/TikZ) or designed table rendering."""
+    from core.figures.mechanism_studio import run_mechanism_parallel
     from core.figures.table_studio import render_designed_table
     from core.runner.profile_router import load_workspace_model_profile
 
@@ -322,8 +368,6 @@ def handle_paperdraw_parallel(ctx: MCPBridgeContext, args: dict[str, Any]) -> di
         return {"ok": False, "error": "fig_id (or table_id) is required."}
 
     profile = load_workspace_model_profile(ctx.ws, ctx.app_paths)
-    # Studio engines resolve the workspace/artist credential from this workspace's profile;
-    # an ambient ZCODE_API_KEY would leak one project's provider key into another project.
     api_key = ""
     palette_arg = str(args.get("palette") or "") or None
     cmap_arg = str(args.get("cmap") or "") or None
@@ -345,75 +389,28 @@ def handle_paperdraw_parallel(ctx: MCPBridgeContext, args: dict[str, Any]) -> di
                 cmap_id=cmap_arg,
                 app_paths=ctx.app_paths,
             )
-        if action == "say":
-            return run_studio_say(
-                ctx.ws,
-                app_paths=ctx.app_paths,
-                fig_id=fig_id,
-                instruction=str(args.get("instruction") or ""),
-                artist_id=str(args.get("artist_id") or "") or None,
-                palette_id=palette_arg,
-                cmap_id=cmap_arg,
-                profile=profile,
-                api_key=api_key,
-            )
-        if action == "refine":
-            return run_studio_refine(
-                ctx.ws,
-                app_paths=ctx.app_paths,
-                fig_id=fig_id,
-                artist_id=str(args.get("artist_id") or "") or None,
-                palette_id=palette_arg,
-                cmap_id=cmap_arg,
-                profile=profile,
-                api_key=api_key,
-            )
-        if action == "recolour":
-            return run_studio_recolour(
-                ctx.ws,
-                app_paths=ctx.app_paths,
-                fig_id=fig_id,
-                artist_id=str(args.get("artist_id") or "") or None,
-                palette_ids=args.get("palette_ids") if isinstance(args.get("palette_ids"), list) else None,
-                cmap_id=cmap_arg,
-            )
-        if action == "propose":
-            return run_studio_propose(
-                ctx.ws,
-                app_paths=ctx.app_paths,
-                fig_id=fig_id,
-                artist_id=str(args.get("artist_id") or "") or None,
-                profile=profile,
-                api_key=api_key,
-            )
-        if action == "proof":
-            return run_studio_proof(
-                ctx.ws,
-                app_paths=ctx.app_paths,
-                fig_id=fig_id,
-                artist_id=str(args.get("artist_id") or "") or None,
-                auto_correct=bool(args.get("auto_correct", True)),
-                profile=profile,
-                api_key=api_key,
-            )
-        if action == "rollback":
-            return rollback_studio_state(
-                ctx.ws,
-                fig_id=fig_id,
-                artist_id=str(args.get("artist_id") or "artist_1"),
-                state_num=int(args.get("state_num") or 1),
-                app_paths=ctx.app_paths,
-            )
+        if action != "draw":
+            return {
+                "ok": False,
+                "fig_id": fig_id,
+                "error": f"Unsupported action={action!r}; mcp_paperdraw_parallel supports only 'draw' (kind='mechanism') and 'table'.",
+            }
 
         topic = str(args.get("topic") or args.get("title") or "").strip()
         if not topic:
             return {"ok": False, "error": "topic is required for draw action."}
-        kind = str(args.get("kind") or "first_figure").strip().lower()
-        form_variant = str(args.get("form_variant") or "first").strip().lower()
-        form_spec = get_planned_form_spec(ctx.ws, fig_id, variant=form_variant) if kind == "experiment" else None
-        target_artist_id = "artist_2" if (kind == "experiment" and form_variant == "second") else None
+        kind = str(args.get("kind") or "mechanism").strip().lower()
+        if kind != "mechanism":
+            return {
+                "ok": False,
+                "fig_id": fig_id,
+                "error": (
+                    "mcp_paperdraw_parallel 仅用于物理/几何机理图 (kind='mechanism')；"
+                    "总路线图/流程图请直接改写预取 HTML 模板并调 mcp_render_html_figure，数据图请直接编写 Matplotlib 脚本。"
+                ),
+            }
 
-        return run_parallel_artists(
+        return run_mechanism_parallel(
             ctx.ws,
             app_paths=ctx.app_paths,
             fig_id=fig_id,
@@ -425,11 +422,7 @@ def handle_paperdraw_parallel(ctx: MCPBridgeContext, args: dict[str, Any]) -> di
             cmap_id=cmap_arg,
             width_mm=float(args["width_mm"]) if isinstance(args.get("width_mm"), (int, float)) else None,
             reference_template_id=str(args.get("reference_template_id") or ""),
-            template_mode=str(args.get("template_mode") or "auto"),
-            kind=kind,
             render_engine=str(args.get("render_engine") or "auto"),
-            form_spec=form_spec,
-            target_artist_id=target_artist_id,
             profile=profile,
             api_key=api_key,
         )
@@ -549,13 +542,15 @@ def get_tool_specs() -> list[ToolSpec]:
         ToolSpec(
             name="mcp_pick_figure_template",
             description=(
-                "Run whole-paper Display Planner (mode='plan_displays'), prefetch FIGURE_PLAN + RECIPES_FOR_THIS_PAPER.md, "
-                "fetch a specific chart_id/template_id script (mode='fetch'), or rank & stage matching templates and charts into work/figures/_template_refs/."
+                "Run whole-paper Display Planner (mode='plan_displays'), read a single figure's staged template source & record it in the read ledger "
+                "(mode='read_template', fig_id=... — MANDATORY before drafting each data figure), fetch a specific chart_id/template_id (mode='fetch'), "
+                "or rank & stage matching templates and charts into work/figures/_template_refs/."
             ),
             input_schema={
                 "type": "object",
                 "properties": {
-                    "mode": {"type": "string", "enum": ["match", "plan_displays", "fetch"]},
+                    "mode": {"type": "string", "enum": ["match", "plan_displays", "read_template", "fetch"]},
+                    "fig_id": {"type": "string"},
                     "scene": {"type": "string"},
                     "section": {"type": "string"},
                     "family": {"type": "string"},
@@ -602,33 +597,26 @@ def get_tool_specs() -> list[ToolSpec]:
         ),
         ToolSpec(
             name="mcp_paperdraw_parallel",
-            description="Publication Figure Studio: draw (first_figure 4-artist / mechanism Python+TikZ+AI scored / experiment 1-artist / appendix), say, refine, recolour, propose, proof, rollback, or designed table.",
+            description="Dual-vector physical/geometric mechanism figure engine (kind='mechanism', Python Matplotlib + XeLaTeX/TikZ auto-scored) and designed table renderer (action='table'). Do NOT use for flowcharts (adapt staged HTML templates directly with mcp_render_html_figure instead).",
             input_schema={
                 "type": "object",
                 "properties": {
                     "action": {
                         "type": "string",
-                        "enum": ["draw", "say", "refine", "recolour", "propose", "proof", "rollback", "table"],
+                        "enum": ["draw", "table"],
                         "default": "draw",
                     },
                     "fig_id": {"type": "string"},
-                    "kind": {"type": "string", "enum": ["first_figure", "mechanism", "experiment", "appendix"], "default": "first_figure"},
+                    "kind": {"type": "string", "enum": ["mechanism"], "default": "mechanism"},
                     "topic": {"type": "string"},
                     "section": {"type": "string", "default": "model_formulation"},
                     "caption": {"type": "string"},
                     "context": {"type": "string"},
                     "reference_template_id": {"type": "string"},
-                    "template_mode": {"type": "string", "enum": ["auto", "reference", "beautify_base"], "default": "auto"},
-                    "render_engine": {"type": "string", "enum": ["auto", "python", "html", "tikz", "ai_image"], "default": "auto"},
-                    "form_variant": {"type": "string", "enum": ["first", "second"], "default": "first"},
+                    "render_engine": {"type": "string", "enum": ["auto", "python", "tikz"], "default": "auto"},
                     "palette": {"type": "string"},
                     "cmap": {"type": "string"},
                     "width_mm": {"type": "number"},
-                    "artist_id": {"type": "string"},
-                    "instruction": {"type": "string"},
-                    "palette_ids": {"type": "array", "items": {"type": "string"}},
-                    "auto_correct": {"type": "boolean", "default": True},
-                    "state_num": {"type": "integer"},
                     "columns": {"type": "array", "items": {"type": "string"}},
                     "rows": {"type": "array", "items": {"type": "array"}},
                     "higher_is_better": {"type": "array"},

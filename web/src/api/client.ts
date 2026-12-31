@@ -46,7 +46,6 @@ export interface BackendModelProfile {
   chatSubagentProvider?: BackendProviderConfig | null;
   compact?: Record<string, unknown>;
   vision?: Record<string, unknown>;
-  imageGen?: { enabled?: boolean; apiType?: string; baseUrl?: string; modelId?: string };
   proxy?: Record<string, unknown>;
 }
 
@@ -964,7 +963,7 @@ function buildProfileSaveBody(
   profile: BackendModelProfile,
   apiKey?: string,
   routeApiKeys?: Record<string, string>,
-  extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string },
+  extraSecrets?: { visionApiKey?: string; visionSecondaryApiKey?: string },
 ): Record<string, unknown> {
   const payload: Record<string, unknown> = { profile };
   if (apiKey && apiKey.trim()) payload.apiKey = apiKey.trim();
@@ -975,7 +974,6 @@ function buildProfileSaveBody(
     }
     if (Object.keys(cleaned).length > 0) payload.routeApiKeys = cleaned;
   }
-  if (extraSecrets?.imageGenApiKey?.trim()) payload.imageGenApiKey = extraSecrets.imageGenApiKey.trim();
   if (extraSecrets?.visionApiKey?.trim()) payload.visionApiKey = extraSecrets.visionApiKey.trim();
   if (extraSecrets?.visionSecondaryApiKey?.trim()) payload.visionSecondaryApiKey = extraSecrets.visionSecondaryApiKey.trim();
   return payload;
@@ -985,7 +983,7 @@ export async function saveModelProfile(
   profile: BackendModelProfile,
   apiKey?: string,
   routeApiKeys?: Record<string, string>,
-  extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string },
+  extraSecrets?: { visionApiKey?: string; visionSecondaryApiKey?: string },
 ): Promise<BackendModelProfileResponse> {
   return requestJson<BackendModelProfileResponse>("/api/model_profile", {
     method: "POST",
@@ -998,7 +996,7 @@ export async function validateModelProfile(
   profile: BackendModelProfile,
   apiKey?: string,
   routeApiKeys?: Record<string, string>,
-  extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string },
+  extraSecrets?: { visionApiKey?: string; visionSecondaryApiKey?: string },
 ): Promise<{ ok: boolean }> {
   return requestJson<{ ok: boolean }>("/api/model_profile/validate", {
     method: "POST",
@@ -1020,7 +1018,7 @@ export async function saveWorkspaceModelProfile(
   profile: BackendModelProfile,
   apiKey?: string,
   routeApiKeys?: Record<string, string>,
-  extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string },
+  extraSecrets?: { visionApiKey?: string; visionSecondaryApiKey?: string },
 ): Promise<BackendModelProfileResponse & { has_override: boolean; project_id: string }> {
   return requestJson<BackendModelProfileResponse & { has_override: boolean; project_id: string }>(
     `/api/workspaces/${encodeURIComponent(projectId)}/model_profile`,

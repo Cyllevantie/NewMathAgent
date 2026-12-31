@@ -111,7 +111,7 @@ export interface StudioContextValue {
       modelSettings: ModelSettings;
       apiKey?: string;
       routeApiKeys?: Partial<Record<RouteSlot, string>> & Record<string, string | undefined>;
-      extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string };
+      extraSecrets?: { visionApiKey?: string; visionSecondaryApiKey?: string };
     },
     options?: { closeModal?: boolean; successToast?: string },
   ) => Promise<boolean>;
@@ -133,7 +133,7 @@ export interface StudioContextValue {
       modelSettings: ModelSettings;
       apiKey?: string;
       routeApiKeys?: Partial<Record<RouteSlot, string>> & Record<string, string | undefined>;
-      extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string };
+      extraSecrets?: { visionApiKey?: string; visionSecondaryApiKey?: string };
     },
     options?: { closeModal?: boolean; successToast?: string },
   ) => Promise<boolean>;
@@ -263,7 +263,7 @@ export interface StudioContextValue {
       modelSettings: ModelSettings;
       apiKey?: string;
       routeApiKeys?: Partial<Record<RouteSlot, string>> & Record<string, string | undefined>;
-      extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string };
+      extraSecrets?: { visionApiKey?: string; visionSecondaryApiKey?: string };
     } | null,
     latexPackages?: string[],
   ) => Promise<boolean>;
@@ -1168,7 +1168,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         modelSettings: ModelSettings;
         apiKey?: string;
         routeApiKeys?: Partial<Record<RouteSlot, string>> & Record<string, string | undefined>;
-        extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string };
+        extraSecrets?: { visionApiKey?: string; visionSecondaryApiKey?: string };
       } | null,
       latexPackages?: string[],
     ): Promise<boolean> => {

@@ -12,7 +12,18 @@ from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile, utc_now_iso
 from core.figures.checker import contest_page_limit, contest_page_width
 from core.figures.color_context import EffectiveColorContext, resolve_effective_color_context
-from core.figures.figure_match import chart_sub_archetype, get_chart_by_id, rank_chart_catalog, rank_templates
+from core.figures.figure_match import (
+    CATEGORICAL_FAMILY_MAX,
+    SINGLE_USE_SUB_ARCHETYPES,
+    ChartSelectionState,
+    chart_sub_archetype,
+    compute_family_caps,
+    get_chart_by_id,
+    rank_chart_catalog,
+    rank_templates,
+    select_data_chart_for_slot,
+    sub_archetype_cap,
+)
 from core.figures.plan_contract import load_figure_plan, save_figure_plan, stage_plan_template_references
 from core.runner.profile_router import resolve_unit_route
 from core.runner.provider_credentials import resolve_route_credential
@@ -28,18 +39,23 @@ Read the paper context, frozen results, and (if present) `look.png` (Figure 1, w
 Plan the paper's visual displays (1 overall roadmap + high-information-density multi-panel data figures + designed tables) as ONE coherent publication program calibrated to the contest page budget ({page_limit} pages):
 1. **Whole-paper density & Main vs Appendix placement**:
    - Target **{total_min}-{total_max} total figures** combining:
-     - **Strictly ONE overall technical roadmap (`fig_roadmap`, `kind="first_figure"`, `track="html_katex"`)** designed as a refined, publication-grade summary-box-and-arrow flowchart (lightweight polished method-summary nodes, smooth labeled transition arrows, preserved inline `<svg>` micro-illustrations/mini-curves/icons & layered zones — NEVER ugly bare PPT boxes — with strictly restrained formulas: at most 1-3 short anchor formulas, never a formula wall),
+     - **Strictly ONE overall technical roadmap (`fig_roadmap`, `kind="first_figure"`, `track="html_katex"`)** built via **style-first template-direct HTML adaptation** (identical workflow to data charts — soft-matched by broad layout & rotated across our 258 MCM/ICM O-award & top-journal HTML visual-style templates, staged into `figures/_template_refs/` alongside `ICONS_GUIDE.md`, where U4 inherits the template's CSS visual style while freely adding/removing boxes, stripping optional decorative shells, and drawing paper-faithful vector icons into `figures/fig_roadmap.html`, exported via `mcp_render_html_figure` — NO PaperDraw call; formulas strictly restrained to at most 1-3 short anchors),
      - **1-2 dedicated physical/geometric/system mechanism figures (`kind="mechanism"`, `family="物理机理"`, `track="mechanism"`) whenever the problem involves physical processes, PDEs/ODEs, heat/mass transport, fluid/thermal fields, mechanics, geometry, or multi-stage control mechanisms** (rendered and auto-scored in parallel across standalone Python physics schematics and XeLaTeX/TikZ vector diagrams, NO AI bitmap image API and NO bulky bottom formula-wall boxes),
      - plus **{data_min}-{data_max} high-information-density Matplotlib data figures**.
    - Tag every figure with `"placement": "main"` or `"placement": "appendix"`:
      - **`main` ({main_min}-{main_max} hero figures)**: essential problem/mechanism/result/sensitivity exhibits that fit cleanly within the {page_limit}-page body budget without cramping.
      - **`appendix` ({app_min}-{app_max} supplemental figures)**: rich diagnostic/convergence/full-schedule/extended-robustness multi-panel figures placed in Appendix (`\\appfigure`) so deep evidence is preserved without exceeding the page limit.
-   - **Single roadmap policy**: Plan **strictly ONE** multi-artist PaperDraw conceptual roadmap (`fig_roadmap`, `kind="first_figure"`). Do NOT create repetitive per-problem box flowcharts; visualize physical/geometric mechanisms via `kind="mechanism"` and sub-problem quantitative dynamics via **real-data Matplotlib charts**.
+   - **Single roadmap policy**: Plan **strictly ONE** overall technical roadmap (`fig_roadmap`, `kind="first_figure"`, template-matched HTML). Do NOT create repetitive per-problem box flowcharts; visualize physical/geometric mechanisms via `kind="mechanism"` and sub-problem quantitative dynamics via **real-data Matplotlib charts**.
 2. **Domain-specific signature charts & cross-family diversity (anti-monoculture)**:
-   - First ask what signature visualizations domain reviewers expect for this problem (e.g., PDE/physics/drying -> cylinder/radial control-volume mechanism schematic, high-resolution 2D continuous contour/phase field with labeled iso-lines, 3D parameter response surface with projection, multi-stage residual/closure diagnostic, sensitivity tornado/sweep; routing/scheduling -> coordinate route map with actual paths & constraint zones, vehicle Gantt + onboard load step curve, uncertainty ribbons, solver convergence trace, raincloud distributions, dumbbell/waterfall decomposition).
-   - **Zero repeated primary chart forms & family balance**: No two figures may share the same chart template; **categorical bar charts (`分类对比`) ≤ 25% (at most 2-3)** AND **plain line charts (`折线趋势`) ≤ 40%** of data figures. Deliberately span families (`物理机理`, `空间与3D场`, `折线趋势`, `统计分布`, `矩阵关系`, `环形与网络`, `分类对比`).
+   - First ask what signature visualizations domain reviewers expect for this problem across ALL modeling archetypes:
+     - **Geographic / regional / cross-continent / climate / disaster / urban / ecology / landmark**: offline vector world/regional basemap (`family="空间与3D场"`, keywords including `地图 spatial_map global region`, using `core.figures.geo_basemap`) — for 2–5 study regions/landmarks, build a world locator + magnified regional insets + embedded model-result comparison; for multi-region spatial data, build choropleth/bubble/flow/spacetime/Moran maps (never fabricate values for unmodeled countries);
+     - **PDE / physics / mechanics / engineering**: physical mechanism schematic (`kind="mechanism"`), high-resolution 2D continuous contour/phase field with labeled iso-lines, 3D parameter response surface with projection, stream/vector field, residual/closure diagnostic, tornado sensitivity;
+     - **Optimization / VRP / scheduling / allocation / multi-objective**: coordinate route or coverage-radius map, 2D/3D Pareto front, Gantt + onboard load step curve, waterfall/ablation contribution decomposition, solver convergence trace;
+     - **Evaluation / AHP / TOPSIS / policy / economics / causal**: slopegraph/bump rank evolution, radar/parallel coordinates, Sankey/chord allocation flow, forest CI/dumbbell before-after, DID/event-study/placebo check, ternary composition;
+     - **Prediction / ML / statistics / classification / survival / time-series**: SHAP beeswarm/PDP/feature importance, ROC+CI/calibration/confusion matrix, Taylor diagram, STL decomposition/IRF/variance decomposition, Kaplan-Meier survival, raincloud/ridgeline/violin distributions, residual/prediction-marginal diagnostics, UMAP/PCA/cluster dendrogram.
+   - **Zero repeated primary chart forms & family balance**: No two figures may share the same chart template; **categorical bar charts (`分类对比`) ≤ 25% (at most 2-3)**, **2D/3D spatial fields (`空间与3D场`) ≤ 3**, AND **plain line charts (`折线趋势`) ≤ 40%** of data figures. Deliberately span families (`物理机理`, `空间与3D场`, `折线趋势`, `统计分布`, `矩阵关系`, `环形与网络`, `分类对比`). For regular data figures, **leave `matched_chart_id` unset** (provide `family`, rich bilingual `keywords`, and `panel_spec`) so the planner auto-selects across the 1,716 top-journal `sci_*` templates instead of hardcoding old short built-in names; only set `"matched_chart_id": "custom"` for genuinely bespoke hero continuous fields.
 3. **Free 1-to-6-panel orchestration, Single-Hero Density Gate & Layout Variety**:
-   - Mine granular arrays inside `work/results/` (2D constitutive/response grids, spatial fields, full vehicle routes, per-stop arrival/wait/load schedules, solver `checkpoint.jsonl` convergence traces, time-window distributions, stochastic perturbation intervals) — never reduce rich results to 4-bar totals!
+   - Mine granular arrays inside `work/results/` (geographic `lon/lat` & regional/spacetime panels, node-edge/flow matrices, 2D/3D Pareto fronts & constitutive/response grids, full routes & per-stop Gantt schedules, solver convergence traces, multi-scheme rank matrices, per-sample predictions/SHAP/ROC/residuals, raw Monte Carlo/bootstrap draws) — never reduce rich results to 4-bar totals!
    - **Single-Hero Density Gate**: Reserve full-width `{full_w:.1f}mm` `panel_spec="single"` STRICTLY for genuinely high-density visuals (high-resolution 2D continuous contour/phase fields, 3D response surfaces, complex spatial route maps, physical mechanism schematics, or correlation/network matrices — you may set `"matched_chart_id": "custom"` for bespoke hero visuals). NEVER let a sparse 4-8 bar plot or simple 2-curve line chart occupy a full-width `single` slot — either pair it into a contrasting `1x2`/`1+2` multi-panel figure or set a compact width (`{mid_w:.1f}mm`).
    - **Anti-monotony layout rhythm**: Vary `panel_spec` naturally across consecutive figures — avoid repeating `1x3, 1x3, 1x3` or `2x2, 2x2, 2x2` back-to-back. Choose freely from `single`, `1x2`, `2x1`, `1x3`, `1+2`, `2+1`, `2x2`, `1+3`, `3+2`, `2x3`, `custom` (e.g. main + inset zoom) strictly according to data shape and readability.
 4. **Two contrasting forms per experiment figure (`first` and `second`)**:
@@ -172,7 +188,13 @@ def _render_display_plan_markdown(plan: dict[str, Any]) -> str:
             lines.append(f"- **备选第二形态 (`second`)**：{second.get('chart_type') or ''} — {second.get('design_note') or ''}")
         if fig.get("matched_chart_id"):
             staged_hint = f" → 源码 `{fig['staged_script_work_path']}`" if fig.get("staged_script_work_path") else ""
-            lines.append(f"- **匹配图鉴模板**：`{fig['matched_chart_id']}`{staged_hint}")
+            excerpt_hint = "（大模板按需现拆：仅抽取核心子面板重组）" if fig.get("excerpt_recommended") else ""
+            lines.append(f"- **匹配图鉴模板**：`{fig['matched_chart_id']}`{staged_hint}{excerpt_hint}")
+        elif fig.get("matched_template_id") or fig.get("reference_template_id"):
+            tid = str(fig.get("matched_template_id") or fig.get("reference_template_id") or "")
+            staged_hint = f" → HTML 模板 `{fig['staged_template_work_path']}`" if fig.get("staged_template_work_path") else ""
+            alt_hint = f"（备选 `{fig['second_template_id']}`）" if fig.get("second_template_id") else ""
+            lines.append(f"- **匹配流程图模板**：`{tid}`{staged_hint}{alt_hint}")
         lines.append("")
     if plan.get("tables"):
         lines.extend(["## 出版级设计表格清单", ""])
@@ -196,47 +218,15 @@ _FLOW_KINDS = frozenset({
 })
 _MECHANISM_KINDS = frozenset({"mechanism", "schematic", "physical_mechanism", "geometry_schematic", "tikz_mechanism"})
 _FLOW_TRACKS = frozenset({"html_katex", "html", "diagram", "flowchart", "architecture", "conceptual_flow"})
-_MECHANISM_TRACKS = frozenset({"mechanism", "tikz", "ai_image", "physical_mechanism"})
+_MECHANISM_TRACKS = frozenset({"mechanism", "tikz", "physical_mechanism"})
 _DATA_TRACKS = frozenset({"matplotlib", "python", "data_chart", "data", "chart", "seaborn", "plotly"})
 _HIGH_DENSITY_SINGLE_FAMILIES = frozenset({"空间与3D场", "物理机理", "矩阵关系", "环形与网络"})
 
 
-_CATEGORICAL_FAMILY_MAX = 3
-_SINGLE_USE_SUB_ARCHETYPES = frozenset({
-    "heatmap_line_curve",
-    "contour_phase_field",
-    "surface3d",
-    "polar_field",
-    "corr_heatmap",
-    "heatmap",
-    "spatial_map",
-    "tornado_sensitivity",
-    "convergence_curve",
-    "radar_polar",
-    "sankey",
-    "chord",
-    "volcano",
-    "manhattan",
-    "dumbbell",
-    "gantt",
-    "route_map",
-})
-
-
-def _sub_archetype_cap(sub: str) -> int:
-    if not sub:
-        return 99
-    return 1 if sub in _SINGLE_USE_SUB_ARCHETYPES else 2
-
-
-def _family_caps(total_data_figs: int) -> dict[str, int]:
-    """Compute anti-collapse family ceilings calibrated to the paper's data-figure count."""
-    n = max(1, int(total_data_figs))
-    return {
-        "分类对比": min(_CATEGORICAL_FAMILY_MAX, max(2, int(math.floor(n * 0.28)))) if n >= 5 else _CATEGORICAL_FAMILY_MAX,
-        "折线趋势": max(3, int(math.ceil(n * 0.42))) if n >= 6 else max(4, n),
-        "空间与3D场": min(3, max(2, int(math.ceil(n * 0.28)))) if n >= 5 else 2,
-    }
+_CATEGORICAL_FAMILY_MAX = CATEGORICAL_FAMILY_MAX
+_SINGLE_USE_SUB_ARCHETYPES = SINGLE_USE_SUB_ARCHETYPES
+_sub_archetype_cap = sub_archetype_cap
+_family_caps = compute_family_caps
 
 
 def _enforce_layout_and_width_discipline(enriched: list[dict[str, Any]], *, full_w: float) -> None:
@@ -284,13 +274,9 @@ def _enrich_planned_figures(
     raw_figures: Sequence[dict[str, Any]],
     *,
     full_w: float,
+    seed_prefix: str = "",
 ) -> list[dict[str, Any]]:
     """Attach matched diagram/mechanism templates or non-repeating, cross-family & sub-archetype diverse scientific chart IDs."""
-    used_chart_ids: set[str] = set()
-    used_second_chart_ids: set[str] = set()
-    used_sub_archetypes: dict[str, int] = {}
-    last_sub_archetype: str = ""
-    family_counts: dict[str, int] = {}
     enriched: list[dict[str, Any]] = []
     seen_flow = False
     est_data_count = sum(
@@ -302,7 +288,7 @@ def _enrich_planned_figures(
         and str(it.get("track") or "").strip().lower() not in _FLOW_TRACKS
         and str(it.get("track") or "").strip().lower() not in _MECHANISM_TRACKS
     )
-    caps = _family_caps(est_data_count)
+    sel_state = ChartSelectionState.create(est_data_count)
 
     for idx, item in enumerate(raw_figures):
         if not isinstance(item, dict):
@@ -334,7 +320,7 @@ def _enrich_planned_figures(
         is_flow = (not is_mechanism) and (not is_data_explicit) and (kind in _FLOW_KINDS or track in _FLOW_TRACKS)
         if is_mechanism:
             kind = "mechanism"
-            if track not in ("mechanism", "tikz", "ai_image", "matplotlib", "python"):
+            if track not in ("mechanism", "tikz", "matplotlib", "python"):
                 track = "mechanism"
         elif is_flow:
             if not seen_flow:
@@ -379,11 +365,11 @@ def _enrich_planned_figures(
             explicit_cid = str(item.get("matched_chart_id") or item.get("chart_id") or "").strip()
             chosen_mech = get_chart_by_id(explicit_cid) if explicit_cid else None
             if chosen_mech is None and mech_matches:
-                unused_m = [c for c in mech_matches if str(c.get("id") or "") not in used_chart_ids]
+                unused_m = [c for c in mech_matches if str(c.get("id") or "") not in sel_state.used_chart_ids]
                 chosen_mech = (unused_m or mech_matches)[0]
             if chosen_mech:
                 mcid = str(chosen_mech.get("id") or "")
-                used_chart_ids.add(mcid)
+                sel_state.used_chart_ids.add(mcid)
                 entry["matched_chart_id"] = mcid
                 entry["matched_chart_name"] = chosen_mech.get("name")
                 entry["matched_chart_family"] = str(chosen_mech.get("family") or "物理机理")
@@ -393,20 +379,41 @@ def _enrich_planned_figures(
                 for c in mech_matches[:4]
             ]
         elif is_flow:
-            # Reserve heavy 4-artist PaperDraw exclusively for the single overall roadmap (`first_figure`).
-            entry["execution_policy"] = "parallel_4_artists_default" if kind == "first_figure" else "lightweight_html_render"
-            refs = rank_templates(scene="diagram", section=section, keywords=f"{item.get('keywords', '')} {title} {claim}", top_k=2)
-            entry["reference_templates"] = [r.to_dict() for r in refs]
-            qualified = [r.id for r in refs if r.semantic_hits >= 1 and r.score >= 3.8]
-            if qualified:
-                entry["recommended_template_ids"] = qualified
+            # Unified template-direct HTML workflow (same logic as data charts): match top MCM/top-journal HTML
+            # templates, stage them into _template_refs/, adapt directly, export via mcp_render_html_figure.
+            entry["execution_policy"] = "template_direct_html"
+            slot_seed = f"{seed_prefix}:{fid}" if seed_prefix else ""
+            refs = rank_templates(
+                scene="diagram",
+                section=section,
+                keywords=f"{item.get('keywords', '')} {title} {claim}",
+                seed=slot_seed,
+                top_k=6,
+            )
+            entry["reference_templates"] = [r.to_dict() for r in refs[:3]]
+            explicit_tpl_id = str(item.get("matched_template_id") or item.get("reference_template_id") or "").strip()
+            chosen_primary_tpl = next((r for r in refs if r.id == explicit_tpl_id), None) if explicit_tpl_id else (refs[0] if refs else None)
+            primary_tid = explicit_tpl_id or (chosen_primary_tpl.id if chosen_primary_tpl else "")
+            if primary_tid:
+                entry["matched_template_id"] = primary_tid
+                entry["reference_template_id"] = primary_tid
+                if chosen_primary_tpl is not None:
+                    entry["matched_template_title"] = chosen_primary_tpl.title
+            alt_tpl = next(
+                (r for r in refs if r.id != primary_tid),
+                None,
+            )
+            if alt_tpl is not None:
+                entry["second_template_id"] = alt_tpl.id
+            rec_ids = [tid for tid in (primary_tid, alt_tpl.id if alt_tpl else "") if tid]
+            if rec_ids:
+                entry["recommended_template_ids"] = rec_ids
         else:
             entry["execution_policy"] = "experiment_single_with_polish"
             first_obj = item.get("first") if isinstance(item.get("first"), dict) else {}
             second_obj = item.get("second") if isinstance(item.get("second"), dict) else {}
             req_family = str(item.get("family") or "").strip()
             explicit_chart_id = str(item.get("matched_chart_id") or item.get("chart_id") or "").strip()
-            is_custom_chart = explicit_chart_id.lower() in ("custom", "bespoke", "none")
             kw = " ".join(
                 part
                 for part in (
@@ -419,63 +426,35 @@ def _enrich_planned_figures(
                 )
                 if part
             )
-            cat_matches = rank_chart_catalog(family=req_family, keywords=kw, top_k=24)
-            chosen_primary = None if is_custom_chart else (get_chart_by_id(explicit_chart_id) if explicit_chart_id else None)
-            # Reject duplicate ID or colliding single-use sub-archetype (e.g., two heatmap_line_curve back-to-back)
-            if chosen_primary is not None:
-                exp_cid = str(chosen_primary.get("id") or "")
-                exp_sub = chart_sub_archetype(chosen_primary)
-                if exp_cid in used_chart_ids or (
-                    exp_sub and (used_sub_archetypes.get(exp_sub, 0) >= _sub_archetype_cap(exp_sub) or exp_sub == last_sub_archetype)
-                ):
-                    chosen_primary = None
-            if chosen_primary is None and not is_custom_chart and cat_matches:
-                unused = [c for c in cat_matches if str(c.get("id") or "") not in used_chart_ids]
-                pool = unused or cat_matches
-                sub_fresh = [
-                    c
-                    for c in pool
-                    if (
-                        used_sub_archetypes.get(chart_sub_archetype(c), 0) < _sub_archetype_cap(chart_sub_archetype(c))
-                        and chart_sub_archetype(c) != last_sub_archetype
-                    )
-                ]
-                if sub_fresh:
-                    pool = sub_fresh
-                top_score = float(pool[0].get("score") or 0.0)
-                top_fam = str(pool[0].get("family") or "")
-                saturated_fams = {
-                    fam_k
-                    for fam_k, cap_v in caps.items()
-                    if family_counts.get(fam_k, 0) >= cap_v and fam_k not in req_family
-                }
-                if top_fam in saturated_fams:
-                    diverse = [
-                        c
-                        for c in pool
-                        if str(c.get("family") or "") not in saturated_fams
-                        and (int(c.get("semantic_hits") or 0) >= 1 or float(c.get("score") or 0.0) >= top_score * 0.62)
-                    ]
-                    chosen_primary = diverse[0] if diverse else pool[0]
-                else:
-                    chosen_primary = pool[0]
+            slot_seed = f"{seed_prefix}:{fid}" if seed_prefix else ""
+            sel = select_data_chart_for_slot(
+                sel_state,
+                family=req_family,
+                keywords=kw,
+                panel_spec=panel_spec,
+                seed=slot_seed,
+                explicit_chart_id=explicit_chart_id,
+                top_k=24,
+            )
+            is_custom_chart = bool(sel["is_custom_chart"])
+            chosen_primary = sel["primary"]
+            primary_sub = str(sel["primary_sub"] or "")
+            chosen_alt = sel["secondary"]
+            cat_matches = list(sel["candidates"] or [])
 
-            primary_sub = ""
             if chosen_primary:
                 cid = str(chosen_primary.get("id") or "")
                 cfam = str(chosen_primary.get("family") or "")
-                primary_sub = chart_sub_archetype(chosen_primary)
-                used_chart_ids.add(cid)
-                if primary_sub:
-                    used_sub_archetypes[primary_sub] = used_sub_archetypes.get(primary_sub, 0) + 1
-                    last_sub_archetype = primary_sub
-                if cfam:
-                    family_counts[cfam] = family_counts.get(cfam, 0) + 1
                 entry["matched_chart_id"] = cid
                 entry["matched_chart_name"] = chosen_primary.get("name")
                 entry["matched_chart_family"] = cfam
                 entry["matched_chart_scope"] = chosen_primary.get("scope")
                 entry["matched_sub_archetype"] = primary_sub
+                entry["excerpt_recommended"] = bool(chosen_primary.get("excerpt_recommended"))
+                if sel.get("upgraded_from_legacy"):
+                    entry["upgraded_from_legacy_chart_id"] = sel["upgraded_from_legacy"]
+                if chosen_primary.get("ast_matched_primitives"):
+                    entry["ast_matched_primitives"] = list(chosen_primary.get("ast_matched_primitives") or [])
                 if not first_obj.get("chart_type"):
                     first_obj = {**first_obj, "chart_type": chosen_primary.get("name"), "render_engine": "python"}
             elif is_custom_chart:
@@ -483,36 +462,8 @@ def _enrich_planned_figures(
                 entry["matched_chart_name"] = str(first_obj.get("chart_type") or "自定义精绘大图")
                 entry["matched_chart_family"] = req_family or "空间与3D场"
                 entry["matched_chart_scope"] = "cmap" if entry.get("cmap_id") else "live"
-            primary_id = str((chosen_primary or {}).get("id") or "")
-            primary_fam = str((chosen_primary or {}).get("family") or "")
-            chosen_alt = (
-                next(
-                    (
-                        c
-                        for c in cat_matches
-                        if str(c.get("id") or "") not in used_chart_ids
-                        and str(c.get("id") or "") not in used_second_chart_ids
-                        and c.get("family") != primary_fam
-                        and chart_sub_archetype(c) != primary_sub
-                    ),
-                    None,
-                )
-                or next(
-                    (
-                        c
-                        for c in cat_matches
-                        if str(c.get("id") or "") != primary_id
-                        and str(c.get("id") or "") not in used_second_chart_ids
-                        and chart_sub_archetype(c) != primary_sub
-                    ),
-                    None,
-                )
-                or next((c for c in cat_matches if str(c.get("id") or "") != primary_id), None)
-            )
             if chosen_alt:
-                alt_id = str(chosen_alt.get("id") or "")
-                used_second_chart_ids.add(alt_id)
-                entry["second_chart_id"] = alt_id
+                entry["second_chart_id"] = str(chosen_alt.get("id") or "")
             if chosen_alt and not second_obj.get("chart_type"):
                 second_obj = {
                     **second_obj,
@@ -642,7 +593,7 @@ def run_display_planner(
 
     if not planned_figs:
         planned_figs = list(existing.get("figures") or [])
-    enriched_figs = _enrich_planned_figures(planned_figs, full_w=full_w)
+    enriched_figs = _enrich_planned_figures(planned_figs, full_w=full_w, seed_prefix=ws.root.name)
 
     plan_payload = {
         "schema_version": 1,

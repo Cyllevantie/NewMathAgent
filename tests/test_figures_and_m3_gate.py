@@ -49,7 +49,7 @@ from core.workspace.paths import WorkspacePaths
 
 def test_template_matching_palettes_and_html_vector_export_roadmap(tmp_path: Path) -> None:
     """Verify expanded HTML flowchart templates, 30 recipes, ranking reasons, and real headless PDF export >= 8.2pt."""
-    assert len(load_templates()) >= 280
+    assert len(load_templates()) >= 100
     assert len(load_recipes()) == 30
     assert len(ACADEMIC_PALETTES) == 29
     with pytest.raises(ValueError):
@@ -73,7 +73,7 @@ def test_template_matching_palettes_and_html_vector_export_roadmap(tmp_path: Pat
     rendered = handle_render_html_figure(
         ctx,
         {
-            "template_id": "flow-c015",
+            "template_id": "flow-t023",
             "out_pdf": "work/figures/fig_roadmap.pdf",
             "width_mm": 160.0,
             "palette": "blue",

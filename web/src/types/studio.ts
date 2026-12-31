@@ -17,11 +17,9 @@ export type ApiType =
   | "google-generative-ai"
   | "google-interactions";
 
-export type ImageGenApiType = "openai-images" | "google-gemini-image";
+export type CardApiType = ApiType;
 
-export type CardApiType = ApiType | ImageGenApiType;
-
-export type CardKind = "general" | "image_gen";
+export type CardKind = "general";
 
 export type ContextWindowPreset = "500k" | "1m" | "model_default";
 
@@ -642,7 +640,6 @@ export interface ModelSettings {
   effortMappingStrategy?: EffortMappingStrategy;
   effortMapping?: Partial<Record<EffortLevel, EffortLevel>>;
   figureArtistModels?: Record<string, { modelId: string; baseUrl?: string; apiType?: ApiType }>;
-  imageGen?: { enabled: boolean; apiType: "openai-images" | "google-gemini-image"; baseUrl: string; modelId: string };
   visionPrimary?: { enabled: boolean; usePrimaryProvider: boolean; apiType: string; baseUrl: string; modelId: string };
   visionSecondary?: { apiType: string; baseUrl: string; modelId: string };
   effortResolutions?: Record<string, EffortResolutionInfo>;

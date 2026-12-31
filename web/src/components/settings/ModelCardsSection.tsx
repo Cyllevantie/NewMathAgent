@@ -1,4 +1,4 @@
-/* Reusable Model Cards library grid distinguishing General LLM cards vs Figure/Image-Gen cards. */
+/* Reusable Model Cards library grid. */
 
 import { useState } from "react";
 import { testCardConnection } from "../../api/client";
@@ -20,8 +20,6 @@ const API_SHORT: Record<string, string> = {
   "openai-responses": "Responses",
   "google-generative-ai": "Gemini",
   "google-interactions": "Gemini Int.",
-  "openai-images": "OpenAI Images",
-  "google-gemini-image": "Gemini Image",
 };
 
 const SLOT_LABELS: Record<string, string> = {
@@ -38,7 +36,6 @@ const SLOT_LABELS: Record<string, string> = {
   artist_4: "画手4",
   vision: "视觉主审",
   visionSecondary: "视觉双盲",
-  imageGen: "AI 生图",
 };
 
 function formatContextTag(preset: string, cw?: number): string {
@@ -51,27 +48,12 @@ function formatContextTag(preset: string, cw?: number): string {
   return "自动 · 最高可用";
 }
 
-function isFigureCard(card: ModelCardItem): boolean {
-  return (
-    card.cardKind === "image_gen" ||
-    card.apiType === "openai-images" ||
-    card.apiType === "google-gemini-image"
-  );
-}
-
 export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, onDelete, collapsible = false }: ModelCardsSectionProps) {
   const [testingIds, setTestingIds] = useState<Set<string>>(() => new Set());
   const [testBadges, setTestBadges] = useState<Record<string, { ok: boolean; text: string }>>({});
-  const [filterKind, setFilterKind] = useState<"all" | "general" | "image_gen">("all");
   const [collapsed, setCollapsed] = useState(false);
 
-  const generalCount = cards.filter((c) => !isFigureCard(c)).length;
-  const figureCount = cards.filter((c) => isFigureCard(c)).length;
-  const showFilterTabs = generalCount > 0 && figureCount > 0;
-  const visibleCards =
-    filterKind === "all"
-      ? cards
-      : cards.filter((c) => (filterKind === "image_gen" ? isFigureCard(c) : !isFigureCard(c)));
+  const visibleCards = cards;
 
   const handleQuickTest = async (card: ModelCardItem) => {
     setTestingIds((prev) => new Set(prev).add(card.id));
@@ -113,35 +95,10 @@ export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, on
         <div>
           <strong style={{ fontSize: 15 }}>{titlePrefix} 我的模型卡片（一个模型 + 它的 Key）</strong>
           <div className="muted" style={{ fontSize: 11.5, marginTop: 2 }}>
-            将常用通用模型或绘图生图 API 存为卡片，下方各阶段与画手可直接下拉选用，无需重复填写地址和 Key
+            将常用模型存为卡片，下方各阶段、机理图画手与视觉审核可直接下拉选用，无需重复填写地址和 Key
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          {showFilterTabs && !(collapsible && collapsed) && (
-            <div className="card-kind-tabs" role="tablist" aria-label="筛选卡片类型">
-              <button
-                type="button"
-                role="tab" aria-selected={filterKind === "all"} className={`card-kind-tab${filterKind === "all" ? " active" : ""}`}
-                onClick={() => setFilterKind("all")}
-              >
-                全部 ({cards.length})
-              </button>
-              <button
-                type="button"
-                role="tab" aria-selected={filterKind === "general"} className={`card-kind-tab${filterKind === "general" ? " active" : ""}`}
-                onClick={() => setFilterKind("general")}
-              >
-                通用 ({generalCount})
-              </button>
-              <button
-                type="button"
-                role="tab" aria-selected={filterKind === "image_gen"} className={`card-kind-tab${filterKind === "image_gen" ? " active" : ""}`}
-                onClick={() => setFilterKind("image_gen")}
-              >
-                绘图 ({figureCount})
-              </button>
-            </div>
-          )}
           <button type="button" className="btn btn-primary btn-sm" onClick={onAdd}>
             + 添加模型和 Key
           </button>
@@ -171,13 +128,12 @@ export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, on
             fontSize: 12.5,
           }}
         >
-          还没有保存任何模型卡片，点击右上角「+ 添加模型和 Key」即可保存常用通用模型或绘图模型随时切换。
+          还没有保存任何模型卡片，点击右上角「+ 添加模型和 Key」即可保存常用模型随时切换。
         </div>
       ) : (
         <div className="model-cards-grid">
           {visibleCards.map((card) => {
             const badge = testBadges[card.id];
-            const isFig = isFigureCard(card);
             return (
               <div key={card.id} className="model-preset-card">
                 <div className="model-preset-head">
@@ -213,17 +169,12 @@ export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, on
                 </div>
 
                 <div className="model-preset-meta">
-                  <span
-                    className={`badge ${isFig ? "badge-figure" : "badge-brand"}`}
-                    style={{ fontSize: 10.5 }}
-                  >
-                    {isFig ? "绘图模型" : "通用模型"}
+                  <span className="badge badge-brand" style={{ fontSize: 10.5 }}>
+                    通用模型
                   </span>
-                  {!isFig && (
-                    <span className="badge badge-gray" style={{ fontSize: 10.5 }}>
-                      {formatContextTag(card.contextWindowPreset, card.capabilities?.contextWindow)}
-                    </span>
-                  )}
+                  <span className="badge badge-gray" style={{ fontSize: 10.5 }}>
+                    {formatContextTag(card.contextWindowPreset, card.capabilities?.contextWindow)}
+                  </span>
                   <span className={`badge ${card.apiKeyBound ? "badge-green" : "badge-yellow"}`} style={{ fontSize: 10.5 }}>
                     {card.apiKeyBound ? "Key 已配置" : "需补填 Key"}
                   </span>
