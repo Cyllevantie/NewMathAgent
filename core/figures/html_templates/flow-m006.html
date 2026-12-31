@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>三阶段几何仿真与多目标优化框架</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #141414;
+    --ink-secondary: #343b44;
+    --ink-muted: #7d828a;
+    --grid-line: #d4dce6;
+
+    /* C1: Deep Academic Navy (Step 2 core 4 boxes, Step 1/2 pale bg & sub-boxes) */
+    --c1: #376092;
+    --c1-soft: #f0f4fa;
+    --c1-tint: #e4eaf4;
+    --c1-ink: #16263b;
+
+    /* C2: Powder Periwinkle Blue (Step 3 boxes/bg, double chevrons, 4-Node flare) */
+    --c2: #8eaad2;
+    --c2-soft: #eef3fa;
+    --c2-tint: #d4e2f0;
+    --c2-ink: #1b3150;
+
+    /* C3: Muted Slate Teal (Data Preparation, Model Establishment banner, Step 1 strips) */
+    --c3: #5d7d8e;
+    --c3-soft: #e6eef2;
+    --c3-tint: #c6d5dc;
+    --c3-ink: #18252d;
+
+    /* C4: Butter Yellow / Warm Gold (Step 2 block arrows, solar rays, curves) */
+    --c4: #d8a629;
+    --c4-soft: #fcf8e1;
+    --c4-tint: #f6ee9d;
+    --c4-ink: #63490a;
+
+    /* C5: Dusty Rose Pink (Col 2 & Col 4 dotted borders, blocked-ray markers) */
+    --c5: #d6aebc;
+    --c5-soft: #f8eef1;
+    --c5-tint: #e4c4cf;
+    --c5-ink: #a6343a;
+
+    /* C6: Cool Slate / Charcoal (RC Network box, Col 1 & Col 3 dotted borders, Voronoi) */
+    --c6: #50606a;
+    --c6-soft: #ecece9;
+    --c6-tint: #a8abb1;
+    --c6-ink: #2a333a;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STZhongsong", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 616px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Step Headers: italic serif, muted cool gray, crisp & minimal (matching original) */
+  .step-tag {
+    position: absolute;
+    font-family: "Georgia", "Times New Roman", "Noto Serif SC", serif;
+    font-style: italic;
+    font-weight: 500;
+    font-size: 21.5px;
+    line-height: 1;
+    color: var(--ink-muted);
+    letter-spacing: 0px;
+  }
+
+  /* Outer dashed zone containers (sharp 90 deg, crisp black long-dash frame drawn via SVG) */
+  .zone-box {
+    position: absolute;
+    border-radius: 0px;
+  }
+  .zone-step1 {
+    left: 16px;
+    top: 34px;
+    width: 408px;
+    height: 120px;
+    background: var(--c1-soft);
+  }
+  .zone-step3 {
+    left: 446px;
+    top: 34px;
+    width: 338px;
+    height: 120px;
+    background: var(--c2-tint);
+  }
+  .zone-step2 {
+    left: 16px;
+    top: 196px;
+    width: 768px;
+    height: 406px;
+    background: var(--c1-soft);
+  }
+
+  /* Step 1 internal elements (all sharp 90 deg, flat, zero shadows) */
+  .s1-main {
+    position: absolute;
+    left: 14px;
+    top: 37px;
+    width: 90px;
+    height: 46px;
+    background: var(--c3);
+    color: #ffffff;
+    font-size: 14.4px;
+    font-weight: 600;
+    font-style: italic;
+    line-height: 1.24;
+    border-radius: 0px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  .s1-strip {
+    position: absolute;
+    left: 126px;
+    width: 144px;
+    height: 27px;
+    background: var(--c3-tint);
+    border-radius: 0px;
+    color: var(--ink-primary);
+    font-size: 14.4px;
+    font-weight: 700;
+    font-style: italic;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  /* Original Step 1 right-side labels have NO boxes/borders */
+  .s1-leaf {
+    position: absolute;
+    left: 294px;
+    width: 108px;
+    color: var(--ink-primary);
+    font-size: 14.4px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.24;
+    text-align: center;
+  }
+
+  /* Step 3 internal elements (all sharp 90 deg, borderless, flat) */
+  .s3-node {
+    position: absolute;
+    height: 39px;
+    border-radius: 0px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.4px;
+    line-height: 1.18;
+    font-style: italic;
+  }
+  .s3-dark {
+    background: var(--c2);
+    color: #ffffff;
+    font-weight: 600;
+  }
+  .s3-light {
+    background: var(--c2-soft);
+    color: var(--ink-primary);
+    font-weight: 700;
+  }
+  .s3-letter {
+    left: 44px;
+    top: 68px;
+    width: 100px;
+    padding-left: 24px;
+  }
+
+  /* Step 2 top banner: muted slate-teal sharp rectangle, italic white serif */
+  .step2-banner {
+    position: absolute;
+    left: 186px;
+    top: 10px;
+    width: 396px;
+    height: 30px;
+    background: var(--c3);
+    color: #ffffff;
+    font-size: 15.2px;
+    font-weight: 600;
+    font-style: italic;
+    letter-spacing: 1px;
+    border-radius: 0px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Step 2 four rounded dotted sub-panels (transparent bg showing Step 2 pale fill) */
+  .sub-panel {
+    position: absolute;
+    top: 48px;
+    height: 348px;
+    border-radius: 32px;
+    background: transparent;
+    border-style: dotted;
+    border-width: 3px;
+    z-index: 2;
+  }
+  .sp1 {
+    left: 10px;
+    width: 230px;
+    border-color: var(--c6-tint);
+  }
+  .sp2 {
+    left: 248px;
+    width: 242px;
+    border-color: var(--c5);
+  }
+  .sp3 {
+    left: 498px;
+    width: 120px;
+    border-color: var(--c6-tint);
+  }
+  .sp4 {
+    left: 626px;
+    width: 132px;
+    border-color: var(--c5);
+  }
+
+  /* Shared dark navy sharp core box inside Step 2 */
+  .core-box {
+    position: absolute;
+    background: var(--c1);
+    color: #ffffff;
+    border-radius: 0px;
+    font-size: 14.4px;
+    font-weight: 600;
+    font-style: italic;
+    line-height: 1.24;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 4px;
+  }
+
+  /* Flat borderless sharp sub-boxes inside Step 2 */
+  .flat-box {
+    position: absolute;
+    background: var(--c1-tint);
+    border: none;
+    border-radius: 0px;
+    color: var(--ink-primary);
+    font-size: 14.3px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 2px;
+  }
+
+  /* Two-tone stacked formula box (Col 1 Continuous Surface & Voronoi Tessellation) */
+  .stack-box {
+    position: absolute;
+    border-radius: 0px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .stack-head {
+    background: var(--c1-tint);
+    color: var(--ink-primary);
+    font-size: 14.3px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.15;
+    height: 23px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  .stack-body {
+    background: var(--canvas-bg);
+    color: var(--ink-primary);
+    font-family: "Times New Roman", "Noto Serif SC", Georgia, serif;
+    font-size: 14.3px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.1;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    white-space: nowrap;
+    letter-spacing: -0.35px;
+  }
+  .math-sigma {
+    font-style: normal;
+    font-size: 14.8px;
+    font-weight: 700;
+    margin: 0 1px;
+  }
+
+  /* Col 2 RC Network dark charcoal sharp box */
+  .rc-box {
+    position: absolute;
+    left: 11px;
+    top: 277px;
+    width: 58px;
+    height: 46px;
+    background: var(--c6);
+    color: #ffffff;
+    border-radius: 0px;
+    font-size: 14.3px;
+    font-weight: 600;
+    font-style: italic;
+    line-height: 1.18;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  /* Rotated "4-Node" label inside blue flared trapezoid (reads cleanly bottom-to-top) */
+  .trapezoid-label {
+    position: absolute;
+    left: 70px;
+    top: 224px;
+    width: 26px;
+    height: 108px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 3;
+  }
+  .trapezoid-label span {
+    display: inline-block;
+    transform: rotate(-90deg);
+    font-family: "Times New Roman", "Noto Serif SC", Georgia, serif;
+    font-size: 14.3px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+  }
+
+  /* 2x2 4-Node Checkerboard Grid: sharp 90 deg dashed outer border, NO inner lines */
+  .node-grid {
+    position: absolute;
+    left: 96px;
+    top: 224px;
+    width: 136px;
+    height: 108px;
+    border: 1.3px dashed var(--ink-secondary);
+    border-radius: 0px;
+    background: var(--canvas-bg);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+  }
+  .node-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.3px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.2;
+    color: var(--ink-primary);
+    padding: 1px;
+  }
+  .node-cell.tint {
+    background: var(--c2-soft);
+  }
+  .node-sym {
+    font-family: "Times New Roman", Georgia, serif;
+    font-style: italic;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  /* Overlay SVG layers */
+  .overlay-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .front-svg {
+    z-index: 6;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Step Headers (clean, authentic to original) -->
+  <div class="step-tag" style="left: 16px; top: 8px;" data-edit="1">Step 1</div>
+  <div class="step-tag" style="left: 446px; top: 8px;" data-edit="1">Step 3</div>
+  <div class="step-tag" style="left: 16px; top: 168px;" data-edit="1">Step 2</div>
+
+  <!-- ==================== STEP 1 ==================== -->
+  <div class="zone-box zone-step1">
+    <svg class="overlay-svg" viewBox="0 0 408 120" xmlns="http://www.w3.org/2000/svg">
+      <!-- Crisp sharp black long-dash outer border -->
+      <rect x="1.25" y="1.25" width="405.5" height="117.5" fill="none" stroke="var(--ink-primary)" stroke-width="2.4" stroke-dasharray="10,6.5"/>
+      <!-- Thin smooth left curly brace { -->
+      <path d="M 119,14 C 111,14 112,18 112,28 L 112,50 C 112,56 109,60 104,60 C 109,60 112,64 112,70 L 112,92 C 112,102 111,106 119,106" fill="none" stroke="var(--c6-tint)" stroke-width="1.35" stroke-linecap="round"/>
+      <!-- Right twin slanted branch segments (matching original exact geometry) -->
+      <line x1="275" y1="53" x2="295" y2="33" stroke="var(--ink-primary)" stroke-width="1.25"/>
+      <line x1="275" y1="68" x2="295" y2="90" stroke="var(--ink-primary)" stroke-width="1.25"/>
+    </svg>
+
+    <div class="s1-main" data-edit="1">数据<br>准备</div>
+
+    <div class="s1-strip" style="top: 12px;" data-edit="1">气象环境数据</div>
+    <div class="s1-strip" style="top: 46px;" data-edit="1">材料属性库</div>
+    <div class="s1-strip" style="top: 80px;" data-edit="1">建筑边界约束</div>
+
+    <div class="s1-leaf" style="top: 19px;" data-edit="1">几何特征</div>
+    <div class="s1-leaf" style="top: 68px;" data-edit="1">空间方位与<br>开窗参数</div>
+  </div>
+
+  <!-- ==================== STEP 3 ==================== -->
+  <div class="zone-box zone-step3">
+    <div class="s3-node s3-dark" style="left: 20px; top: 13px; width: 124px;" data-edit="1">模型<br>泛化拓展</div>
+    <div class="s3-node s3-light" style="left: 176px; top: 13px; width: 142px;" data-edit="1">灵敏度分析</div>
+    <div class="s3-node s3-dark" style="left: 176px; top: 68px; width: 142px;" data-edit="1">研究结论</div>
+    <div class="s3-node s3-light s3-letter" data-edit="1">建议信</div>
+
+    <svg class="overlay-svg" viewBox="0 0 338 120" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr-s3" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto">
+          <path d="M0,1.2 L7,4 L0,6.8 Z" fill="var(--ink-secondary)"/>
+        </marker>
+      </defs>
+      <!-- Crisp sharp black long-dash outer border -->
+      <rect x="1.25" y="1.25" width="335.5" height="117.5" fill="none" stroke="var(--ink-primary)" stroke-width="2.4" stroke-dasharray="10,6.5"/>
+
+      <!-- Dashed cycle arrows -->
+      <line x1="147" y1="32" x2="172" y2="32" stroke="var(--ink-secondary)" stroke-width="1.25" stroke-dasharray="4,3" marker-end="url(#arr-s3)"/>
+      <line x1="247" y1="53" x2="247" y2="65" stroke="var(--ink-secondary)" stroke-width="1.25" stroke-dasharray="4,3" marker-end="url(#arr-s3)"/>
+      <line x1="173" y1="88" x2="147" y2="88" stroke="var(--ink-secondary)" stroke-width="1.25" stroke-dasharray="4,3" marker-end="url(#arr-s3)"/>
+
+      <!-- Crisp Black-Line Open Envelope + Letter Icon (exact original proportions & clean linework) -->
+      <g transform="translate(22, 50)">
+        <!-- Back open triangular flap -->
+        <polygon points="1,22 27,2 53,22" fill="var(--c2-soft)" stroke="var(--ink-primary)" stroke-width="1.45" stroke-linejoin="round"/>
+        <!-- White letter sheet peeking out -->
+        <rect x="10" y="14" width="34" height="22" fill="var(--canvas-bg)" stroke="var(--ink-primary)" stroke-width="1.35"/>
+        <!-- Horizontal text lines on letter -->
+        <line x1="16" y1="19" x2="34" y2="19" stroke="var(--ink-primary)" stroke-width="1.2"/>
+        <line x1="16" y1="23.5" x2="38" y2="23.5" stroke="var(--ink-primary)" stroke-width="1.2"/>
+        <line x1="16" y1="28" x2="38" y2="28" stroke="var(--ink-primary)" stroke-width="1.2"/>
+        <!-- Envelope front body & side folds -->
+        <polygon points="1,22 27,39 53,22 53,57 1,57" fill="var(--c2-soft)" stroke="var(--ink-primary)" stroke-width="1.45" stroke-linejoin="round"/>
+        <!-- Inner bottom fold crease -->
+        <polyline points="1,57 22,36" fill="none" stroke="var(--ink-primary)" stroke-width="1.3"/>
+        <polyline points="53,57 32,36" fill="none" stroke="var(--ink-primary)" stroke-width="1.3"/>
+      </g>
+    </svg>
+  </div>
+
+  <!-- Double Chevrons between Step 1/3 and Step 2 (TOP layer) -->
+  <svg class="overlay-svg front-svg" viewBox="0 0 800 616" xmlns="http://www.w3.org/2000/svg">
+    <!-- Down Double Chevron under Step 1 -->
+    <g transform="translate(158, 156)">
+      <polygon points="0,0 14,11 28,0 28,10 14,21 0,10" fill="var(--c2)"/>
+      <polygon points="0,15 14,26 28,15 28,25 14,36 0,25" fill="var(--c2)"/>
+    </g>
+    <!-- Up Double Chevron under Step 3 -->
+    <g transform="translate(604, 156)">
+      <polygon points="0,21 14,10 28,21 28,11 14,0 0,11" fill="var(--c2)"/>
+      <polygon points="0,36 14,25 28,36 28,26 14,15 0,26" fill="var(--c2)"/>
+    </g>
+  </svg>
+
+  <!-- ==================== STEP 2 ==================== -->
+  <div class="zone-box zone-step2">
+    <!-- Crisp sharp black long-dash outer border for Step 2 -->
+    <svg class="overlay-svg" viewBox="0 0 768 406" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1.25" y="1.25" width="765.5" height="403.5" fill="none" stroke="var(--ink-primary)" stroke-width="2.4" stroke-dasharray="10,6.5"/>
+    </svg>
+
+    <div class="step2-banner" data-edit="1">核心模型建立</div>
+
+    <!-- === COL 1: Geometric Modeling === -->
+    <div class="sub-panel sp1">
+      <svg class="overlay-svg" viewBox="0 0 230 348" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr-c1" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0,1.2 L7,4 L0,6.8 Z" fill="var(--ink-secondary)"/>
+          </marker>
+        </defs>
+        <!-- Vertical dashed arrows from Geometric Modeling -->
+        <line x1="34" y1="152" x2="34" y2="96" stroke="var(--ink-secondary)" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arr-c1)"/>
+        <line x1="34" y1="208" x2="34" y2="262" stroke="var(--ink-secondary)" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arr-c1)"/>
+
+        <!-- Square Bracket —[ for Shading Device -->
+        <path d="M 59,64 L 64,64 M 69,19 L 64,19 L 64,109 L 69,109" fill="none" stroke="var(--ink-primary)" stroke-width="1.35"/>
+
+        <!-- Square Bracket —[ for Building -->
+        <path d="M 59,292 L 64,292 M 69,262 L 64,262 L 64,322 L 69,322" fill="none" stroke="var(--ink-primary)" stroke-width="1.35"/>
+
+        <!-- 3D Curved Organic Voronoi Facade Micro-Illustration (sculptural Rhino/Grasshopper wave wall with varied irregular cellular packing!) -->
+        <g transform="translate(100, 126)">
+          <!-- Ground contact shadow -->
+          <path d="M 8,97 Q 34,105 62,96 T 112,96 L 108,101 Q 76,105 46,103 T 4,100 Z" fill="#b4b4b0" opacity="0.38"/>
+          <!-- Extruded 3D thickness backing (visible on wave trough & top rim) -->
+          <path d="M 8,16 Q 28,2 49,15 T 92,19 Q 103,20 112,17 L 114,91 Q 103,95 90,92 T 47,89 Q 26,96 6,93 Z" fill="#b0afab" stroke="#858480" stroke-width="0.85"/>
+          <!-- Top wavy thickness rim -->
+          <path d="M 4,18 Q 25,4 46,17 T 89,21 Q 100,22 109,19 L 112,17 Q 103,20 92,19 T 49,15 Q 28,2 8,16 Z" fill="#d4d3cf" stroke="#878682" stroke-width="0.65"/>
+          <!-- Front curved S-wave shell -->
+          <path d="M 4,18 Q 25,4 46,17 T 89,21 Q 100,22 109,19 L 109,92 Q 98,96 87,93 T 44,90 Q 24,97 3,94 Z" fill="#e5e4e0" stroke="#92918c" stroke-width="0.95"/>
+          <!-- Sculptural wave light/shadow contour shading -->
+          <path d="M 28,10 Q 43,15 54,19 L 53,91 Q 41,89 27,92 Z" fill="#c3c2be" opacity="0.58"/>
+          <path d="M 79,21 Q 91,22 102,20 L 102,93 Q 90,94 79,92 Z" fill="#cccac6" opacity="0.45"/>
+
+          <!-- Dense Irregular Organic Voronoi Cells (varied sizes, tight lacy ribs, inner 3D recessed shadow wall + bright void) -->
+          <!-- Column A (left forward crest: taller organic cells) -->
+          <path d="M 8,23 Q 14,16 19,21 Q 20,33 15,38 Q 8,37 7,29 Z" fill="#979692" stroke="#82817d" stroke-width="0.55"/>
+          <path d="M 10,24 Q 14,18 18,22 Q 19,32 14,36 Q 10,35 9,29 Z" fill="#f3f3f1"/>
+
+          <path d="M 7,42 Q 14,40 18,45 Q 17,53 11,55 Q 6,51 7,42 Z" fill="#979692" stroke="#82817d" stroke-width="0.55"/>
+          <path d="M 9,43 Q 14,42 16.5,46 Q 15.5,52 11,53.5 Q 8,50 9,43 Z" fill="#f4f4f2"/>
+
+          <path d="M 7,59 Q 15,57 20,64 Q 19,75 12,77 Q 6,71 7,59 Z" fill="#989793" stroke="#82817d" stroke-width="0.55"/>
+          <path d="M 9,60 Q 15,59 18,65 Q 17,73 12,75 Q 8,70 9,60 Z" fill="#f2f2f0"/>
+
+          <path d="M 7,80 Q 14,79 18,84 Q 17,91 10,92 Q 6,88 7,80 Z" fill="#989793" stroke="#82817d" stroke-width="0.55"/>
+          <path d="M 9,81 Q 14,80 16.5,84.5 Q 15.5,89.5 10.5,90.5 Q 8,87 9,81 Z" fill="#f2f2f0"/>
+
+          <!-- Column B (descending slope: irregular mid/small polygons) -->
+          <path d="M 22,16 Q 30,13 35,19 Q 34,29 27,31 Q 21,26 22,16 Z" fill="#94938f" stroke="#807f7b" stroke-width="0.55"/>
+          <path d="M 24,17 Q 30,15 33,20 Q 32,27.5 27,29.5 Q 23,25.5 24,17 Z" fill="#ebebea"/>
+
+          <path d="M 21,35 Q 29,33 34,40 Q 35,51 27,54 Q 20,49 21,35 Z" fill="#91908c" stroke="#7d7c78" stroke-width="0.55"/>
+          <path d="M 23,36 Q 29,35 32.5,41 Q 33,49.5 27,52 Q 22,48 23,36 Z" fill="#e6e6e3"/>
+
+          <path d="M 23,58 Q 31,56 36,62 Q 35,70 28,72 Q 22,67 23,58 Z" fill="#91908c" stroke="#7d7c78" stroke-width="0.55"/>
+          <path d="M 25,59 Q 31,58 34.5,63 Q 33.5,68.5 28,70.5 Q 24,66.5 25,59 Z" fill="#e7e7e4"/>
+
+          <path d="M 21,76 Q 30,74 35,80 Q 34,89 26,91 Q 20,86 21,76 Z" fill="#93928e" stroke="#7e7d79" stroke-width="0.55"/>
+          <path d="M 23,77 Q 30,76 33.5,81 Q 32.5,87.5 26.5,89.5 Q 22,85.5 23,77 Z" fill="#eaeae7"/>
+
+          <!-- Column C (inner trough: shadowed varied Voronoi pockets) -->
+          <path d="M 38,21 Q 45,19 50,25 Q 49,36 42,39 Q 37,33 38,21 Z" fill="#8d8c88" stroke="#7a7975" stroke-width="0.55"/>
+          <path d="M 40,22 Q 45,21 48.5,26 Q 47.5,34.5 42,37 Q 39,32 40,22 Z" fill="#e2e2df"/>
+
+          <path d="M 39,43 Q 46,41 51,46 Q 50,54 44,56 Q 38,51 39,43 Z" fill="#8c8b87" stroke="#797874" stroke-width="0.55"/>
+          <path d="M 41,44 Q 46,43 49.5,47 Q 48.5,52.5 44,54.5 Q 40,50.5 41,44 Z" fill="#e1e1de"/>
+
+          <path d="M 39,60 Q 48,58 53,66 Q 52,79 44,82 Q 38,75 39,60 Z" fill="#8d8c88" stroke="#7a7975" stroke-width="0.55"/>
+          <path d="M 41,61 Q 48,60 51.5,67 Q 50.5,77 44,80 Q 40,74 41,61 Z" fill="#e4e4e1"/>
+
+          <path d="M 40,84 Q 47,83 52,87 Q 50,91 43,91 Q 39,89 40,84 Z" fill="#8e8d89" stroke="#7b7a76" stroke-width="0.55"/>
+          <path d="M 42,85 Q 47,84.5 50,87.5 Q 48.5,89.8 43.5,89.8 Z" fill="#e5e5e2"/>
+
+          <!-- Column D (rising bright crest: open lacy polygons) -->
+          <path d="M 54,23 Q 63,20 70,25 Q 70,35 62,38 Q 54,35 54,23 Z" fill="#9a9995" stroke="#858480" stroke-width="0.55"/>
+          <path d="M 56,24 Q 63,22 68,26 Q 68,33.5 62,36 Q 56,33.5 56,24 Z" fill="#f4f4f2"/>
+
+          <path d="M 55,42 Q 64,40 71,47 Q 70,60 61,63 Q 54,57 55,42 Z" fill="#9a9995" stroke="#858480" stroke-width="0.55"/>
+          <path d="M 57,43 Q 64,42 69,48 Q 68,58 61,61 Q 56,56 57,43 Z" fill="#f5f5f3"/>
+
+          <path d="M 56,67 Q 65,65 71,71 Q 70,82 62,86 Q 55,81 56,67 Z" fill="#999894" stroke="#84837f" stroke-width="0.55"/>
+          <path d="M 58,68 Q 65,67 69,72 Q 68,80 62,84 Q 57,80 58,68 Z" fill="#f2f2f0"/>
+
+          <!-- Column E (far right curve: compact vertical organic cells) -->
+          <path d="M 74,24 Q 82,22 87,28 Q 86,38 79,41 Q 73,36 74,24 Z" fill="#959490" stroke="#807f7b" stroke-width="0.55"/>
+          <path d="M 76,25 Q 82,24 85.5,29 Q 84.5,36.5 79,39 Q 75,35 76,25 Z" fill="#ededeb"/>
+
+          <path d="M 74,45 Q 82,43 87,49 Q 87,58 80,61 Q 73,56 74,45 Z" fill="#959490" stroke="#807f7b" stroke-width="0.55"/>
+          <path d="M 76,46 Q 82,45 85.5,50 Q 85.5,56.5 80,59 Q 75,55 76,46 Z" fill="#ecece9"/>
+
+          <path d="M 74,65 Q 83,63 88,70 Q 87,83 79,86 Q 73,80 74,65 Z" fill="#959490" stroke="#807f7b" stroke-width="0.55"/>
+          <path d="M 76,66 Q 83,65 86.5,71 Q 85.5,81 79,84 Q 75,79 76,66 Z" fill="#ededeb"/>
+
+          <!-- Column F (right edge cells) -->
+          <path d="M 91,24 Q 99,22 104,28 Q 104,39 97,42 Q 90,38 91,24 Z" fill="#94938f" stroke="#7f7e7a" stroke-width="0.55"/>
+          <path d="M 93,25 Q 99,24 102.5,29 Q 102.5,37.5 97,40 Q 92,37 93,25 Z" fill="#ebebea"/>
+
+          <path d="M 91,46 Q 99,44 104,51 Q 104,63 96,66 Q 90,61 91,46 Z" fill="#94938f" stroke="#7f7e7a" stroke-width="0.55"/>
+          <path d="M 93,47 Q 99,46 102.5,52 Q 102.5,61 96,64 Q 92,60 93,47 Z" fill="#e9e9e6"/>
+
+          <path d="M 91,70 Q 99,68 104,75 Q 104,86 96,89 Q 90,85 91,70 Z" fill="#94938f" stroke="#7f7e7a" stroke-width="0.55"/>
+          <path d="M 93,71 Q 99,70 102.5,76 Q 102.5,84 96,87 Q 92,84 93,71 Z" fill="#eaeae7"/>
+        </g>
+      </svg>
+
+      <div class="flat-box" style="left: 9px; top: 41px; width: 50px; height: 48px;" data-edit="1">遮阳<br>装置</div>
+
+      <div class="stack-box" style="left: 71px; top: 12px; width: 149px; height: 49px;">
+        <div class="stack-head" data-edit="1">连续曲面表征</div>
+        <div class="stack-body" data-edit="1">S(u,v)=<span class="math-sigma">∑</span>PijNi(u)Mj(v)</div>
+      </div>
+
+      <div class="stack-box" style="left: 71px; top: 67px; width: 149px; height: 49px;">
+        <div class="stack-head" data-edit="1">Voronoi 剖分</div>
+        <div class="stack-body" data-edit="1">Vars: n_cells, w_edge</div>
+      </div>
+
+      <div class="core-box" style="left: 9px; top: 155px; width: 84px; height: 50px;" data-edit="1">几何<br>建模</div>
+
+      <div class="flat-box" style="left: 9px; top: 268px; width: 50px; height: 48px;" data-edit="1">建筑<br>主体</div>
+
+      <div class="flat-box" style="left: 71px; top: 254px; width: 149px; height: 28px;" data-edit="1">长宽比 (L/W)</div>
+      <div class="flat-box" style="left: 71px; top: 296px; width: 149px; height: 28px;" data-edit="1">方位角 (φ)</div>
+    </div>
+
+    <!-- === COL 2: Physical Simulation === -->
+    <div class="sub-panel sp2">
+      <svg class="overlay-svg" viewBox="0 0 242 348" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr-c2" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0,1.2 L7,4 L0,6.8 Z" fill="var(--ink-secondary)"/>
+          </marker>
+          <marker id="arr-ray" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto">
+            <path d="M0,0.6 L5.5,3 L0,5.4 Z" fill="var(--c4)"/>
+          </marker>
+        </defs>
+        <!-- Vertical connectors (dashed up/down from Physical Simulation, SOLID down Thermal -> RC) -->
+        <line x1="40" y1="150" x2="40" y2="85" stroke="var(--ink-secondary)" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arr-c2)"/>
+        <line x1="40" y1="208" x2="40" y2="229" stroke="var(--ink-secondary)" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arr-c2)"/>
+        <line x1="40" y1="259" x2="40" y2="275" stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr-c2)"/>
+
+        <!-- Square Bracket —[ for Optical -->
+        <path d="M 67,60 L 73,60 M 78,20 L 73,20 L 73,100 L 78,100" fill="none" stroke="var(--ink-primary)" stroke-width="1.35"/>
+
+        <!-- Ray Tracing Optical Physics Micro-Diagram -->
+        <g transform="translate(101, 118)">
+          <!-- Fine graph-paper background (no outer card border) -->
+          <rect x="0" y="0" width="122" height="88" fill="var(--canvas-bg)" fill-opacity="0.85"/>
+          <g stroke="var(--grid-line)" stroke-width="0.5" opacity="0.8">
+            <line x1="0" y1="15" x2="122" y2="15"/>
+            <line x1="0" y1="30" x2="122" y2="30"/>
+            <line x1="0" y1="45" x2="122" y2="45"/>
+            <line x1="0" y1="60" x2="122" y2="60"/>
+            <line x1="0" y1="75" x2="122" y2="75"/>
+            <line x1="20" y1="0" x2="20" y2="88"/>
+            <line x1="40" y1="0" x2="40" y2="88"/>
+            <line x1="60" y1="0" x2="60" y2="88"/>
+            <line x1="80" y1="0" x2="80" y2="88"/>
+            <line x1="100" y1="0" x2="100" y2="88"/>
+          </g>
+
+          <!-- Sun with soft halo -->
+          <circle cx="15" cy="18" r="9.5" fill="var(--c4-tint)" opacity="0.72"/>
+          <circle cx="15" cy="18" r="6" fill="var(--c4)"/>
+          <g stroke="var(--c4)" stroke-width="1.1" stroke-linecap="round">
+            <line x1="15" y1="8" x2="15" y2="10"/>
+            <line x1="15" y1="26" x2="15" y2="28"/>
+            <line x1="5" y1="18" x2="7" y2="18"/>
+            <line x1="8" y1="11" x2="9.5" y2="12.5"/>
+            <line x1="8" y1="25" x2="9.5" y2="23.5"/>
+          </g>
+
+          <!-- Shading louver segments -->
+          <rect x="70" y="12" width="5" height="17" fill="#9fb2c4" stroke="#62788d" stroke-width="0.9"/>
+          <rect x="70" y="40" width="5" height="18" fill="#9fb2c4" stroke="#62788d" stroke-width="0.9"/>
+          <rect x="70" y="68" width="5" height="11" fill="#9fb2c4" stroke="#62788d" stroke-width="0.9"/>
+
+          <!-- Vertical Window glass pane -->
+          <rect x="89" y="9" width="4.5" height="71" fill="#cde8f7" stroke="#538bb8" stroke-width="1"/>
+          <line x1="89" y1="80" x2="117" y2="80" stroke="var(--ink-secondary)" stroke-width="1.4"/>
+
+          <!-- Fanning Solar Rays -->
+          <line x1="22" y1="17" x2="68" y2="20" stroke="var(--c4)" stroke-width="1.25" marker-end="url(#arr-ray)"/>
+          <line x1="22" y1="19" x2="110" y2="38" stroke="var(--c4)" stroke-width="1.25" marker-end="url(#arr-ray)"/>
+          <line x1="21" y1="21" x2="68" y2="48" stroke="var(--c4)" stroke-width="1.25" marker-end="url(#arr-ray)"/>
+          <line x1="20" y1="23" x2="111" y2="66" stroke="var(--c4)" stroke-width="1.25" marker-end="url(#arr-ray)"/>
+          <line x1="18" y1="25" x2="68" y2="72" stroke="var(--c4)" stroke-width="1.25" marker-end="url(#arr-ray)"/>
+          <line x1="17" y1="26" x2="108" y2="78" stroke="var(--c4)" stroke-width="1.2" opacity="0.85" marker-end="url(#arr-ray)"/>
+
+          <!-- Blocked Ray Red X Marks -->
+          <g stroke="var(--c5-ink)" stroke-width="1.7" stroke-linecap="round">
+            <line x1="70" y1="17" x2="75" y2="22"/>
+            <line x1="75" y1="17" x2="70" y2="22"/>
+            <line x1="70" y1="45" x2="75" y2="50"/>
+            <line x1="75" y1="45" x2="70" y2="50"/>
+            <line x1="70" y1="70" x2="75" y2="75"/>
+            <line x1="75" y1="70" x2="70" y2="75"/>
+          </g>
+
+          <!-- Passed Ray Green Checkmarks -->
+          <g fill="none" stroke="#538f48" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="79,33 81.5,36 86,30"/>
+            <polyline points="79,59 81.5,62 86,56"/>
+          </g>
+
+          <!-- Compact symbolic legend marks bottom-left -->
+          <g stroke="var(--c5-ink)" stroke-width="1.5" stroke-linecap="round">
+            <line x1="8" y1="66" x2="12.5" y2="70.5"/>
+            <line x1="12.5" y1="66" x2="8" y2="70.5"/>
+          </g>
+          <line x1="17" y1="68.2" x2="39" y2="68.2" stroke="var(--c5-ink)" stroke-width="1.3" stroke-dasharray="3,2"/>
+          <polyline points="7.5,78.5 10,81 13.5,76" fill="none" stroke="#538f48" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <line x1="17" y1="78.5" x2="39" y2="78.5" stroke="#538f48" stroke-width="1.3"/>
+        </g>
+
+        <!-- Blue Flared Trapezoid Connector (RC Network -> 4-Node Grid) -->
+        <polygon points="71,277 96,224 96,332 71,323" fill="var(--c2)" opacity="0.88"/>
+      </svg>
+
+      <!-- Rotated "4-Node" label inside blue trapezoid -->
+      <div class="trapezoid-label"><span data-edit="1">4-Node</span></div>
+
+      <div class="flat-box" style="left: 13px; top: 44px; width: 54px; height: 34px;" data-edit="1">光学</div>
+      <div class="flat-box" style="left: 81px; top: 12px; width: 148px; height: 26px;" data-edit="1">太阳位置</div>
+      <div class="flat-box" style="left: 81px; top: 46px; width: 148px; height: 26px;" data-edit="1">光线追踪</div>
+      <div class="flat-box" style="left: 81px; top: 80px; width: 148px; height: 26px;" data-edit="1">视觉舒适度</div>
+
+      <div class="core-box" style="left: 15px; top: 154px; width: 78px; height: 52px;" data-edit="1">物理<br>仿真</div>
+
+      <div class="flat-box" style="left: 13px; top: 232px; width: 54px; height: 27px;" data-edit="1">热学</div>
+      <div class="rc-box" data-edit="1">RC<br>网络</div>
+
+      <div class="node-grid">
+        <div class="node-cell" data-edit="1"><span>室内空气</span><span class="node-sym">(Ta)</span></div>
+        <div class="node-cell tint" data-edit="1"><span>向阳地面</span><span class="node-sym">(Ts)</span></div>
+        <div class="node-cell tint" data-edit="1"><span>背阴地面</span><span class="node-sym">(Tf)</span></div>
+        <div class="node-cell" data-edit="1"><span>室内墙体</span><span class="node-sym">(Tw)</span></div>
+      </div>
+    </div>
+
+    <!-- === COL 3: Optimization Framework === -->
+    <div class="sub-panel sp3">
+      <svg class="overlay-svg" viewBox="0 0 120 348" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr-c3" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0,1.2 L7,4 L0,6.8 Z" fill="var(--ink-secondary)"/>
+          </marker>
+        </defs>
+        <line x1="60" y1="146" x2="60" y2="96" stroke="var(--ink-secondary)" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arr-c3)"/>
+        <line x1="60" y1="214" x2="60" y2="233" stroke="var(--ink-secondary)" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arr-c3)"/>
+
+        <!-- 3D Isometric Stepped Pareto Front Micro-Plot -->
+        <g transform="translate(8, 267)">
+          <!-- Isometric gray back panes -->
+          <polygon points="52,4 97,20 97,56 52,40" fill="#eceef2" stroke="#c4cad4" stroke-width="0.7"/>
+          <polygon points="52,4 7,20 7,56 52,40" fill="#e5e8ee" stroke="#c4cad4" stroke-width="0.7"/>
+          <polygon points="52,40 97,56 52,71 7,56" fill="#f1f3f7" stroke="#c4cad4" stroke-width="0.7"/>
+
+          <!-- Subtle 3D gridlines on back panes -->
+          <g stroke="#d0d6e0" stroke-width="0.5">
+            <line x1="52" y1="16" x2="97" y2="32"/>
+            <line x1="52" y1="28" x2="97" y2="44"/>
+            <line x1="52" y1="16" x2="7" y2="32"/>
+            <line x1="52" y1="28" x2="7" y2="44"/>
+            <line x1="29.5" y1="12" x2="29.5" y2="48"/>
+            <line x1="74.5" y1="12" x2="74.5" y2="48"/>
+            <line x1="29.5" y1="48" x2="74.5" y2="63.5"/>
+            <line x1="74.5" y1="48" x2="29.5" y2="63.5"/>
+          </g>
+
+          <!-- Front 3D axes -->
+          <polyline points="7,56 52,71 97,56" fill="none" stroke="#6c7482" stroke-width="0.9"/>
+          <line x1="7" y1="20" x2="7" y2="56" stroke="#6c7482" stroke-width="0.8"/>
+
+          <!-- Stepped Cyan-Blue 3D Pareto Frontier Terraces & Wireframe -->
+          <path d="M 27,51 L 36,36 L 56,29 L 75,23 L 82,38 L 65,50 L 43,57 Z" fill="#9bc7e6" fill-opacity="0.58" stroke="#3c82b8" stroke-width="0.9" stroke-linejoin="round"/>
+          <polyline points="30,48 44,45 44,38 58,35 58,29 74,26" fill="none" stroke="#2c6fa4" stroke-width="1.4" stroke-linejoin="round"/>
+          <polyline points="37,53 53,51 53,43 67,41 67,33 79,31" fill="none" stroke="#4790c5" stroke-width="1.15" stroke-linejoin="round"/>
+          <polyline points="43,57 60,53 60,46 77,42" fill="none" stroke="#68a7d6" stroke-width="1" stroke-linejoin="round"/>
+          <!-- Vertical step connectors -->
+          <g stroke="#2c6fa4" stroke-width="0.85">
+            <line x1="36" y1="36" x2="36" y2="51"/>
+            <line x1="50" y1="31" x2="50" y2="48"/>
+            <line x1="64" y1="26" x2="64" y2="44"/>
+            <line x1="75" y1="23" x2="75" y2="40"/>
+          </g>
+          <!-- Fine scatter markers along Pareto ridge -->
+          <g fill="#235c8c">
+            <circle cx="30" cy="48" r="1.5"/>
+            <circle cx="44" cy="38" r="1.5"/>
+            <circle cx="58" cy="29" r="1.5"/>
+            <circle cx="74" cy="26" r="1.5"/>
+            <circle cx="53" cy="43" r="1.4"/>
+            <circle cx="67" cy="33" r="1.4"/>
+          </g>
+        </g>
+      </svg>
+
+      <div class="flat-box" style="left: 11px; top: 28px; width: 98px; height: 62px;" data-edit="1">可微渲染<br>代理建模</div>
+      <div class="core-box" style="left: 11px; top: 150px; width: 98px; height: 60px;" data-edit="1">多目标<br>优化框架</div>
+      <div class="flat-box" style="left: 11px; top: 237px; width: 98px; height: 28px;" data-edit="1">Pareto 前沿</div>
+    </div>
+
+    <!-- === COL 4: Cost & Performance Evaluation === -->
+    <div class="sub-panel sp4">
+      <svg class="overlay-svg" viewBox="0 0 132 348" xmlns="http://www.w3.org/2000/svg">
+        <!-- Top Multi-Curve Time-Series Plot with Zoomed Inset -->
+        <g transform="translate(11, 28)">
+          <rect x="0" y="0" width="110" height="92" fill="var(--canvas-bg)" fill-opacity="0.9"/>
+          <!-- Plot frame & subtle grid -->
+          <rect x="10" y="9" width="95" height="72" fill="var(--canvas-bg)" stroke="#6a717a" stroke-width="0.9"/>
+          <g stroke="#e0e4ea" stroke-width="0.55">
+            <line x1="10" y1="27" x2="105" y2="27"/>
+            <line x1="10" y1="45" x2="105" y2="45"/>
+            <line x1="10" y1="63" x2="105" y2="63"/>
+            <line x1="34" y1="9" x2="34" y2="81"/>
+            <line x1="58" y1="9" x2="58" y2="81"/>
+            <line x1="82" y1="9" x2="82" y2="81"/>
+          </g>
+          <!-- Tiny axis ticks -->
+          <g stroke="#6a717a" stroke-width="0.7">
+            <line x1="8" y1="27" x2="10" y2="27"/>
+            <line x1="8" y1="45" x2="10" y2="45"/>
+            <line x1="8" y1="63" x2="10" y2="63"/>
+            <line x1="34" y1="81" x2="34" y2="83.5"/>
+            <line x1="58" y1="81" x2="58" y2="83.5"/>
+            <line x1="82" y1="81" x2="82" y2="83.5"/>
+          </g>
+          <!-- Difference shaded envelope -->
+          <path d="M 11,69 Q 35,51 58,41 T 104,61 L 104,73 Q 80,60 58,56 T 11,75 Z" fill="var(--c2-tint)" opacity="0.52"/>
+          <!-- Upper amber-orange fluctuating curve -->
+          <path d="M 11,69 L 17,65 L 23,60 L 29,56 L 35,54 L 41,48 L 47,45 L 53,42 L 59,40 L 65,42 L 71,44 L 77,49 L 83,52 L 89,56 L 96,59 L 104,61" fill="none" stroke="#cf8438" stroke-width="1.35" stroke-linejoin="round"/>
+          <!-- Lower smooth steel-blue baseline curve -->
+          <path d="M 11,75 Q 35,61 58,56 T 104,73" fill="none" stroke="var(--c1)" stroke-width="1.3"/>
+          <!-- Fine scatter highlights along upper curve -->
+          <g fill="#cf8438" opacity="0.75">
+            <circle cx="23" cy="60" r="1.1"/>
+            <circle cx="41" cy="48" r="1.1"/>
+            <circle cx="59" cy="40" r="1.1"/>
+            <circle cx="77" cy="49" r="1.1"/>
+            <circle cx="96" cy="59" r="1.1"/>
+          </g>
+          <!-- Zoomed-in Inset Box -->
+          <rect x="15" y="13" width="36" height="26" fill="var(--canvas-bg)" stroke="#626973" stroke-width="0.8"/>
+          <path d="M 18,36 Q 33,16 48,36" fill="none" stroke="var(--c1)" stroke-width="1.15"/>
+          <path d="M 18,36 Q 33,23 48,36" fill="none" stroke="#cf8438" stroke-width="1" stroke-dasharray="2,1.5"/>
+          <line x1="51" y1="34" x2="61" y2="40" stroke="#8a929e" stroke-width="0.6" stroke-dasharray="2,1.5"/>
+        </g>
+
+        <!-- Bottom Circular Polar / Radar Comparison Chart -->
+        <g transform="translate(66, 282)">
+          <rect x="-53" y="-48" width="106" height="96" fill="var(--canvas-bg)" fill-opacity="0.9"/>
+          <!-- Concentric circular gridlines -->
+          <circle cx="0" cy="0" r="41" fill="#fafbfc" stroke="#9aa2ad" stroke-width="0.85"/>
+          <circle cx="0" cy="0" r="30.8" fill="none" stroke="#d0d6df" stroke-width="0.65"/>
+          <circle cx="0" cy="0" r="20.5" fill="none" stroke="#d0d6df" stroke-width="0.65"/>
+          <circle cx="0" cy="0" r="10.2" fill="none" stroke="#d0d6df" stroke-width="0.65"/>
+
+          <!-- 5 Radial Spokes -->
+          <g stroke="#c6cdd6" stroke-width="0.7">
+            <line x1="0" y1="0" x2="41" y2="0"/>
+            <line x1="0" y1="0" x2="12.7" y2="-39"/>
+            <line x1="0" y1="0" x2="-33.2" y2="-24.1"/>
+            <line x1="0" y1="0" x2="-33.2" y2="24.1"/>
+            <line x1="0" y1="0" x2="12.7" y2="39"/>
+          </g>
+
+          <!-- Layer 1: Warm Golden-Yellow outer polygon -->
+          <polygon points="10,0 10,-32 -29,-21 -25,20 11,35" fill="#e8c860" fill-opacity="0.28" stroke="#c89b2b" stroke-width="1.2" stroke-linejoin="round"/>
+          <!-- Layer 2: Muted Sage-Olive Green middle polygon -->
+          <polygon points="19,0 7,-24 -21,-15 -21,15 8,25" fill="#82a874" fill-opacity="0.34" stroke="#4d7b43" stroke-width="1.2" stroke-linejoin="round"/>
+          <!-- Layer 3: Steel-Blue polygon with crisp right-pointing spike -->
+          <polygon points="38,0 4,-13 -15,-11 -17,12 5,15" fill="#6b96c0" fill-opacity="0.26" stroke="#376092" stroke-width="1.25" stroke-linejoin="round"/>
+
+          <!-- Tiny legend swatches top-right -->
+          <line x1="31" y1="-42" x2="41" y2="-42" stroke="#c89b2b" stroke-width="1.6"/>
+          <line x1="31" y1="-37" x2="41" y2="-37" stroke="#4d7b43" stroke-width="1.6"/>
+          <line x1="31" y1="-32" x2="41" y2="-32" stroke="#376092" stroke-width="1.6"/>
+        </g>
+      </svg>
+
+      <div class="core-box" style="left: 16px; top: 145px; width: 100px; height: 70px;" data-edit="1">成本与<br>综合性能<br>评估</div>
+    </div>
+
+    <!-- Three Wide Pastel Butter-Yellow Block Arrows ON TOP of Step 2 Column Gaps (exact original shape & soft shadow) -->
+    <svg class="overlay-svg front-svg" viewBox="0 0 768 406" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <filter id="arrow-shadow" x="-15%" y="-20%" width="140%" height="160%">
+          <feDropShadow dx="0.8" dy="1.8" stdDeviation="1.4" flood-color="#4a5568" flood-opacity="0.28"/>
+        </filter>
+      </defs>
+      <!-- Col 1 -> Col 2 -->
+      <polygon points="225,220 247,220 247,211 262,229 247,247 247,238 225,238" fill="var(--c4-tint)" filter="url(#arrow-shadow)"/>
+      <!-- Col 2 -> Col 3 -->
+      <polygon points="472,220 494,220 494,211 509,229 494,247 494,238 472,238" fill="var(--c4-tint)" filter="url(#arrow-shadow)"/>
+      <!-- Col 3 -> Col 4 -->
+      <polygon points="606,220 627,220 627,211 642,229 627,247 627,238 606,238" fill="var(--c4-tint)" filter="url(#arrow-shadow)"/>
+    </svg>
+
+  </div><!-- end zone-step2 -->
+
+</div>
+</body>
+</html>

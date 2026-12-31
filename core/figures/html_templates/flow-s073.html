@@ -19,7 +19,7 @@
     --c2-dark: #49334f;
     --c3: #bc936f;
     --c3-tint: #f1e6db;
-    --c3-gold: #d4b06a;
+    --c3-gold: color-mix(in srgb, var(--c3) 84%, #ffffff);
     --c4: #4d7091;
     --c4-tint: #dfeaf3;
     --c5: #648f77;
@@ -212,15 +212,15 @@
 
       <!-- 细密矢量箭标 -->
       <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-        <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" style="fill:var(--line-color, #2c2733)"/>
+        <path d="M1 1.5L8.5 5L1 8.5z" style="fill:var(--line-color, #2c2733)"/>
       </marker>
 
       <!-- ROI 多边形裁剪路径（通用空间域轮廓，去生物形态） -->
       <clipPath id="roiClipLeft">
-        <path d="M 110 182 C 138 164, 184 156, 200 178 C 216 200, 206 232, 212 256 C 218 280, 198 308, 162 312 C 126 316, 86 300, 82 268 C 78 236, 84 198, 110 182 Z"/>
+        <path d="M110 182C138 164, 184 156, 200 178C216 200, 206 232, 212 256C218 280, 198 308, 162 312C126 316, 86 300, 82 268C78 236, 84 198, 110 182Z"/>
       </clipPath>
       <clipPath id="roiClipRight">
-        <path d="M 738 182 C 766 164, 812 156, 828 178 C 844 200, 834 232, 840 256 C 846 280, 826 308, 790 312 C 754 316, 714 300, 710 268 C 706 236, 712 198, 738 182 Z"/>
+        <path d="M738 182C766 164, 812 156, 828 178C844 200, 834 232, 840 256C846 280, 826 308, 790 312C754 316, 714 300, 710 268C706 236, 712 198, 738 182Z"/>
       </clipPath>
 
       <!-- 四个子块裁剪路径 -->
@@ -241,9 +241,9 @@
     <rect x="108" y="13" width="84" height="84" style="fill:var(--c2-dark, #49334f);stroke:var(--line-color, #2c2733);stroke-width:1.25"/>
     <g clip-path="url(#thumbClip)" id="thumbTex">
       <rect x="108" y="13" width="84" height="84" style="fill:var(--c2, #6d5472)"/>
-      <path d="M 108 18 L 192 92 L 192 97 L 108 97 Z" style="fill:var(--c2-dark, #49334f);opacity:0.65"/>
-      <path d="M 108 32 Q 135 18 158 55 T 192 72" fill="none" style="stroke:var(--c2-tint, #e8e1ea);stroke-width:3;opacity:0.75"/>
-      <path d="M 108 56 Q 140 34 166 74 T 192 88" fill="none" style="stroke:var(--c3-tint, #f1e6db);stroke-width:2;opacity:0.55"/>
+      <path d="M108 18L192 92L192 97L108 97Z" style="fill:var(--c2-dark, #49334f);opacity:0.65"/>
+      <path d="M108 32Q135 18 158 55T192 72" fill="none" style="stroke:var(--c2-tint, #e8e1ea);stroke-width:3;opacity:0.75"/>
+      <path d="M108 56Q140 34 166 74T192 88" fill="none" style="stroke:var(--c3-tint, #f1e6db);stroke-width:2;opacity:0.55"/>
     </g>
     <line x1="150" y1="101" x2="150" y2="129" style="stroke:var(--line-color, #2c2733);stroke-width:1.4" marker-end="url(#arrDark)"/>
 
@@ -260,7 +260,7 @@
     <g clip-path="url(#roiClipLeft)" id="roiLeftGroup">
       <rect x="74" y="156" width="152" height="162" fill="url(#fieldGrad)"/>
     </g>
-    <path d="M 110 182 C 138 164, 184 156, 200 178 C 216 200, 206 232, 212 256 C 218 280, 198 308, 162 312 C 126 316, 86 300, 82 268 C 78 236, 84 198, 110 182 Z"
+    <path d="M110 182C138 164, 184 156, 200 178C216 200, 206 232, 212 256C218 280, 198 308, 162 312C126 316, 86 300, 82 268C78 236, 84 198, 110 182Z"
           fill="none" style="stroke:var(--line-color, #2c2733);stroke-width:1.35"/>
     <!-- 5 个采样小灰窗 -->
     <rect x="130" y="216" width="17" height="17" style="fill:var(--c1-mid, #d0cecf);stroke:var(--line-color, #2c2733);stroke-width:1.2"/>
@@ -287,8 +287,8 @@
     <!-- 缩放正方形窗口 -->
     <g clip-path="url(#zoomBoxClip)" id="zoomField">
       <rect x="278" y="164" width="134" height="134" style="fill:var(--c2-tint, #e8e1ea);opacity:0.92"/>
-      <path d="M 278 214 Q 320 180 356 238 T 412 212 L 412 298 L 278 298 Z" style="fill:var(--c2-soft, #967b9c);opacity:0.35"/>
-      <path d="M 278 164 L 352 164 Q 334 218 278 242 Z" style="fill:var(--c2, #6d5472);opacity:0.22"/>
+      <path d="M278 214Q320 180 356 238T412 212L412 298L278 298Z" style="fill:var(--c2-soft, #967b9c);opacity:0.35"/>
+      <path d="M278 164L352 164Q334 218 278 242Z" style="fill:var(--c2, #6d5472);opacity:0.22"/>
     </g>
     <!-- 辐射连线和中心点由脚本精确绘制在 zoomNetwork -->
     <g id="zoomNetwork"></g>
@@ -351,7 +351,7 @@
     <g clip-path="url(#roiClipRight)" id="roiRightGroup">
       <rect x="702" y="156" width="152" height="162" fill="url(#fieldGrad)"/>
     </g>
-    <path d="M 738 182 C 766 164, 812 156, 828 178 C 844 200, 834 232, 840 256 C 846 280, 826 308, 790 312 C 754 316, 714 300, 710 268 C 706 236, 712 198, 738 182 Z"
+    <path d="M738 182C766 164, 812 156, 828 178C844 200, 834 232, 840 256C846 280, 826 308, 790 312C754 316, 714 300, 710 268C706 236, 712 198, 738 182Z"
           fill="none" style="stroke:var(--line-color, #2c2733);stroke-width:1.35"/>
     <!-- 5 个彩色推断状态贴片 -->
     <rect x="752" y="218" width="18" height="18" style="fill:var(--c3-gold, #d4b06a);stroke:var(--line-color, #2c2733);stroke-width:1.2"/>
@@ -469,7 +469,7 @@
 
     <!-- ========== 阶段 3D：特征筛选、评分模型、策略响应评估 ========== -->
     <!-- 空间特征轮廓块 + 6节点拓扑图 -->
-    <path d="M 1482 32 C 1502 18, 1528 10, 1538 26 C 1546 40, 1538 66, 1516 74 C 1492 82, 1462 72, 1464 52 C 1466 38, 1472 38, 1482 32 Z"
+    <path d="M1482 32C1502 18, 1528 10, 1538 26C1546 40, 1538 66, 1516 74C1492 82, 1462 72, 1464 52C1466 38, 1472 38, 1482 32Z"
           style="fill:var(--c3-tint, #f1e6db);stroke:var(--line-color, #2c2733);stroke-width:1.25"/>
     <circle cx="1490" cy="40" r="4.5" style="fill:var(--c4, #4d7091);stroke:var(--line-color, #2c2733);stroke-width:0.9"/>
     <circle cx="1518" cy="30" r="4.5" style="fill:var(--c3-gold, #d4b06a);stroke:var(--line-color, #2c2733);stroke-width:0.9"/>
@@ -534,39 +534,39 @@
     <g transform="translate(1456, 286)">
       <!-- 头部 -->
       <circle cx="28" cy="18" r="14" style="fill:var(--c4-tint, #dfeaf3);stroke:var(--c4, #4d7091);stroke-width:1.8"/>
-      <path d="M 14 18 A 14 14 0 0 1 42 18" fill="none" style="stroke:var(--c4, #4d7091);stroke-width:3"/>
+      <path d="M14 18A14 14 0 0 1 42 18" fill="none" style="stroke:var(--c4, #4d7091);stroke-width:3"/>
       <rect x="11" y="16" width="5" height="9" rx="2" style="fill:var(--c4, #4d7091)"/>
       <!-- 躯干 -->
-      <path d="M 4 64 C 4 42, 16 36, 28 36 C 40 36, 52 42, 52 64 Z" style="fill:var(--c4, #4d7091)"/>
-      <path d="M 18 36 L 28 54 L 38 36" fill="none" style="stroke:var(--canvas-bg, #ffffff);stroke-width:2.5"/>
+      <path d="M4 64C4 42, 16 36, 28 36C40 36, 52 42, 52 64Z" style="fill:var(--c4, #4d7091)"/>
+      <path d="M18 36L28 54L38 36" fill="none" style="stroke:var(--canvas-bg, #ffffff);stroke-width:2.5"/>
       <circle cx="28" cy="56" r="4.5" style="fill:var(--canvas-bg, #ffffff);stroke:var(--c2-dark, #49334f);stroke-width:1.3"/>
     </g>
 
     <!-- 分支括号箭头 -->
-    <path d="M 1518 318 L 1532 318 Q 1538 318 1538 310 L 1538 299 Q 1538 293 1546 293 L 1554 293"
+    <path d="M1518 318L1532 318Q1538 318 1538 310L1538 299Q1538 293 1546 293L1554 293"
           fill="none" style="stroke:var(--line-color, #2c2733);stroke-width:1.35" marker-end="url(#arrDark)"/>
-    <path d="M 1518 318 L 1532 318 Q 1538 318 1538 326 L 1538 337 Q 1538 343 1546 343 L 1554 343"
+    <path d="M1518 318L1532 318Q1538 318 1538 326L1538 337Q1538 343 1546 343L1554 343"
           fill="none" style="stroke:var(--line-color, #2c2733);stroke-width:1.35" marker-end="url(#arrDark)"/>
 
     <!-- 上方最优策略胶囊与上升符号 -->
     <g transform="translate(1564, 280) rotate(-30)">
       <rect x="0" y="0" width="22" height="11" rx="5.5" style="fill:var(--canvas-bg, #ffffff);stroke:var(--c4, #4d7091);stroke-width:1.35"/>
-      <path d="M 0 5.5 A 5.5 5.5 0 0 1 5.5 0 L 11 0 L 11 11 L 5.5 11 A 5.5 5.5 0 0 1 0 5.5 Z" style="fill:var(--c4, #4d7091)"/>
+      <path d="M0 5.5A5.5 5.5 0 0 1 5.5 0L11 0L11 11L5.5 11A5.5 5.5 0 0 1 0 5.5Z" style="fill:var(--c4, #4d7091)"/>
     </g>
     <g transform="translate(1598, 266)">
       <circle cx="15" cy="9" r="5" style="fill:var(--c4, #4d7091)"/>
-      <path d="M 4 4 L 15 17 L 26 4 M 15 17 L 15 30 M 15 30 L 8 44 M 15 30 L 22 44"
+      <path d="M4 4L15 17L26 4M15 17L15 30M15 30L8 44M15 30L22 44"
             fill="none" style="stroke:var(--c4, #4d7091);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round"/>
     </g>
 
     <!-- 下方弱响应策略胶囊与下降符号 -->
     <g transform="translate(1564, 336) rotate(-30)">
       <rect x="0" y="0" width="22" height="11" rx="5.5" style="fill:var(--canvas-bg, #ffffff);stroke:var(--c6, #944b5e);stroke-width:1.35"/>
-      <path d="M 0 5.5 A 5.5 5.5 0 0 1 5.5 0 L 11 0 L 11 11 L 5.5 11 A 5.5 5.5 0 0 1 0 5.5 Z" style="fill:var(--c6, #944b5e)"/>
+      <path d="M0 5.5A5.5 5.5 0 0 1 5.5 0L11 0L11 11L5.5 11A5.5 5.5 0 0 1 0 5.5Z" style="fill:var(--c6, #944b5e)"/>
     </g>
     <g transform="translate(1598, 322)">
       <circle cx="15" cy="10" r="5" style="fill:var(--c6, #944b5e)"/>
-      <path d="M 10 18 Q 22 18 20 30 L 10 42 M 18 28 L 26 38 M 10 20 L 4 30"
+      <path d="M10 18Q22 18 20 30L10 42M18 28L26 38M10 20L4 30"
             fill="none" style="stroke:var(--c6, #944b5e);stroke-width:3;stroke-linecap:round;stroke-linejoin:round"/>
     </g>
 
@@ -579,9 +579,9 @@
 
   <!-- 底部双大括号 -->
   <svg class="brace-svg" viewBox="0 0 1766 22" width="1766" height="22" data-edit="illustration">
-    <path d="M 42 2 Q 42 10 56 10 L 444 10 Q 458 10 460 19 Q 462 10 476 10 L 864 10 Q 878 10 878 2"
+    <path d="M42 2Q42 10 56 10L444 10Q458 10 460 19Q462 10 476 10L864 10Q878 10 878 2"
           fill="none" style="stroke:var(--line-color, #2c2733);stroke-width:1.4"/>
-    <path d="M 896 2 Q 896 10 910 10 L 1294 10 Q 1308 10 1310 19 Q 1312 10 1326 10 L 1710 10 Q 1724 10 1724 2"
+    <path d="M896 2Q896 10 910 10L1294 10Q1308 10 1310 19Q1312 10 1326 10L1710 10Q1724 10 1724 2"
           fill="none" style="stroke:var(--line-color, #2c2733);stroke-width:1.4"/>
   </svg>
 

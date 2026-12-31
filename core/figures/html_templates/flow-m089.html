@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>文献综述多维对比与方法权衡框架</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1a1a1a;
+    --ink-secondary: #3b3b3b;
+    --ink-muted: #555555;
+    --grid-line: #555555;
+
+    /* Pillar 1: Sage Green */
+    --c1: #b2cec3;
+    --c1-soft: #d2e0da;
+    --c1-tint: #c1d7ce;
+    --c1-ink: #1f4a3d;
+
+    /* Pillar 2: Sky Blue */
+    --c2: #82c3e0;
+    --c2-soft: #9ccde5;
+    --c2-tint: #93c2d8;
+    --c2-ink: #1b4f6e;
+
+    /* Pillar 3: Lavender / Periwinkle */
+    --c3: #a5a5df;
+    --c3-soft: #c9c3df;
+    --c3-tint: #babae5;
+    --c3-ink: #3c3673;
+
+    /* Top-left Circle Badge: Terracotta Coral */
+    --c4: #de886d;
+    --c4-soft: #faede8;
+    --c4-tint: #f2cdc0;
+    --c4-ink: #d54214;
+
+    /* Weaknesses Band: Warm Pastel Gold */
+    --c5: #f6d491;
+    --c5-soft: #fdf4e1;
+    --c5-tint: #fae4b8;
+    --c5-ink: #6e4e12;
+
+    /* Strengths Band & Pillar 1B Mint Aqua */
+    --c6: #83c4e0;
+    --c6-soft: #c1e5dc;
+    --c6-tint: #a7ddcf;
+    --c6-ink: #1d574b;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 442px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* SVG layers */
+  .svg-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .svg-frames {
+    z-index: 1;
+  }
+
+  .svg-arrows {
+    z-index: 2;
+  }
+
+  /* Top-left Circular Badge (clean single coral ring, bold sans terracotta text, no shadow) */
+  .circle-badge {
+    position: absolute;
+    left: 13px;
+    top: 20px;
+    width: 162px;
+    height: 162px;
+    border-radius: 50%;
+    background: var(--canvas-bg);
+    border: 3.6px solid var(--c4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 12px;
+    z-index: 4;
+  }
+
+  .circle-badge .badge-title {
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.28;
+    color: var(--c4-ink);
+    letter-spacing: 1px;
+  }
+
+  /* Top-center Root Title (plain bold black serif, NO box, NO icon) */
+  .root-title {
+    position: absolute;
+    left: 416px;
+    top: 40px;
+    width: 164px;
+    text-align: center;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.32;
+    color: var(--ink-primary);
+    z-index: 4;
+  }
+
+  /* Left Horizontal Band Labels (solid black triangle + bold charcoal sans-serif) */
+  .band-label {
+    position: absolute;
+    left: 28px;
+    width: 82px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 3px;
+    z-index: 4;
+  }
+
+  .band-label-strength {
+    top: 299px;
+  }
+
+  .band-label-weakness {
+    top: 383px;
+  }
+
+  .band-label-text {
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink-secondary);
+    letter-spacing: 0.1px;
+    white-space: nowrap;
+  }
+
+  /* Shared Academic Box Style: thin dark border, subtle 6px radius, no shadow, regular black serif */
+  .box {
+    position: absolute;
+    border: 1px solid var(--ink-secondary);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 3px 5px;
+    color: var(--ink-primary);
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.22;
+    z-index: 3;
+  }
+
+  /* Pillar Header Boxes (Row 0, floating cleanly above dashed pillar frames) */
+  .head-1 {
+    left: 179px;
+    top: 142px;
+    width: 132px;
+    height: 54px;
+    background: var(--c1);
+  }
+
+  .head-2 {
+    left: 438px;
+    top: 143px;
+    width: 130px;
+    height: 53px;
+    background: var(--c2);
+  }
+
+  .head-3 {
+    left: 658px;
+    top: 140px;
+    width: 132px;
+    height: 60px;
+    background: linear-gradient(0deg, color-mix(in srgb, var(--c3) 8%, transparent), color-mix(in srgb, var(--c3) 8%, transparent)), var(--c3-soft);
+    line-height: 1.18;
+  }
+
+  /* Column Fill Tones (exact 2-tone pastel fills per pillar, matching original PNG) */
+  .fill-1a { background: var(--c1-tint); }
+  .fill-1b { background: var(--c6-tint); }
+  .fill-2a { background: var(--c2-tint); }
+  .fill-2b { background: var(--c2-soft); }
+  .fill-3a { background: var(--c3-tint); }
+  .fill-3b { background: var(--c3-soft); }
+
+  /* Row 1: 6 Compact Sub-Branch Boxes (single line) */
+  .sub-1a { left: 128px; top: 218px; width: 94px; height: 39px; }
+  .sub-1b { left: 263px; top: 218px; width: 84px; height: 39px; }
+  .sub-2a { left: 420px; top: 218px; width: 68px; height: 39px; font-size: 15.5px; }
+  .sub-2b { left: 519px; top: 218px; width: 68px; height: 39px; font-size: 15.5px; }
+  .sub-3a { left: 632px; top: 218px; width: 84px; height: 39px; }
+  .sub-3b { left: 732px; top: 218px; width: 84px; height: 39px; }
+
+  /* Row 2: 6 Strengths Boxes (snugly inside cyan dash-dot band y=285..338) */
+  .s-1a { left: 116px; top: 288.5px; width: 115px; height: 46px; }
+  .s-1b { left: 236px; top: 288.5px; width: 137px; height: 46px; }
+  .s-2a { left: 415px; top: 289.5px; width: 78px;  height: 44px; }
+  .s-2b { left: 511px; top: 289.5px; width: 84px;  height: 44px; }
+  .s-3a { left: 636px; top: 289.5px; width: 76px;  height: 44px; }
+  .s-3b { left: 732px; top: 289.5px; width: 84px;  height: 44px; }
+
+  /* Row 3: 6 Weaknesses Boxes (authentic varied heights inside gold dash-dot band y=358..433) */
+  .w-1a { left: 116px; top: 363px; width: 120px; height: 66px; line-height: 1.24; }
+  .w-1b { left: 245px; top: 363px; width: 122px; height: 66px; line-height: 1.30; }
+  .w-2a { left: 406px; top: 366px; width: 96px;  height: 61px; line-height: 1.18; }
+  .w-2b { left: 508px; top: 376px; width: 94px;  height: 40px; }
+  .w-3a { left: 635px; top: 374px; width: 78px;  height: 44px; }
+  .w-3b { left: 736px; top: 377px; width: 76px;  height: 38px; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Layer 1: Sharp-cornered Vertical Dashed Pillar Frames + Horizontal Dash-Dot Evaluation Bands -->
+  <svg class="svg-layer svg-frames" viewBox="0 0 840 442" width="840" height="442" xmlns="http://www.w3.org/2000/svg">
+    <!-- Three sharp-cornered dark-gray dashed vertical containers (no background fill) -->
+    <rect x="111" y="210" width="267" height="225" rx="0" ry="0"
+          fill="none" stroke="var(--grid-line)" stroke-width="1.2" stroke-dasharray="7 4"/>
+    <rect x="396" y="210" width="213" height="225" rx="0" ry="0"
+          fill="none" stroke="var(--grid-line)" stroke-width="1.2" stroke-dasharray="7 4"/>
+    <rect x="621" y="210" width="206" height="225" rx="0" ry="0"
+          fill="none" stroke="var(--grid-line)" stroke-width="1.2" stroke-dasharray="7 4"/>
+
+    <!-- Horizontal dash-dot Strengths band (sky blue, sharp corners, no wash) -->
+    <rect x="24" y="285" width="798" height="53" rx="0" ry="0"
+          fill="none" stroke="var(--c6)" stroke-width="2.4" stroke-dasharray="18 6 3 6"/>
+
+    <!-- Horizontal dash-dot Weaknesses band (pastel gold, sharp corners, no wash) -->
+    <rect x="24" y="358" width="798" height="75" rx="0" ry="0"
+          fill="none" stroke="var(--c5)" stroke-width="2.4" stroke-dasharray="18 6 3 6"/>
+  </svg>
+
+  <!-- Layer 2: 3 Top Diagonal/Straight Ribbon Arrows + 6 Downward Pastel Chevrons -->
+  <svg class="svg-layer svg-arrows" viewBox="0 0 840 442" width="840" height="442" xmlns="http://www.w3.org/2000/svg">
+    <!-- Left diagonal-elbow thick arrow (Root -> Head 1) -->
+    <path d="M 364 78.5 L 312 78.5 Q 302 78.5 295 86 L 265 121.5"
+          fill="none" stroke="var(--c1)" stroke-width="11.5" stroke-linecap="butt"/>
+    <polygon points="256.5,131.3 257.4,113.5 274.0,127.9" fill="var(--c1)"/>
+
+    <!-- Center straight thick downward arrow (Root -> Head 2) -->
+    <rect x="493" y="92" width="10.5" height="31" fill="var(--c2-tint)"/>
+    <polygon points="486,122 510.5,122 498.25,135" fill="var(--c2-tint)"/>
+
+    <!-- Right diagonal-elbow thick arrow (Root -> Head 3) -->
+    <path d="M 603 78.5 L 655 78.5 Q 665 78.5 672 86 L 702 121.5"
+          fill="none" stroke="var(--c3)" stroke-width="11.5" stroke-linecap="butt"/>
+    <polygon points="710.5,131.3 709.6,113.5 693.0,127.9" fill="var(--c3)"/>
+
+    <!-- 6 Wide Downward Pastel Chevrons between Row 1 and Row 2 -->
+    <polygon points="158,262 175,273 192,262 192,272 175,283 158,272" fill="var(--c1-soft)"/>
+    <polygon points="288,262 305,273 322,262 322,272 305,283 288,272" fill="var(--c6-soft)"/>
+    <polygon points="437,262 454,273 471,262 471,272 454,283 437,272" fill="var(--c2-soft)" opacity="0.72"/>
+    <polygon points="536,262 553,273 570,262 570,272 553,283 536,272" fill="var(--c2-soft)" opacity="0.72"/>
+    <polygon points="657,262 674,273 691,262 691,272 674,283 657,272" fill="var(--c3-soft)"/>
+    <polygon points="757,262 774,273 791,262 791,272 774,283 757,272" fill="var(--c3-soft)"/>
+  </svg>
+
+  <!-- Top-left Circular Badge -->
+  <div class="circle-badge">
+    <div class="badge-title" data-edit="1">文献综述<br>分析框架</div>
+  </div>
+
+  <!-- Top-center Plain Bold Serif Root Title -->
+  <div class="root-title" data-edit="1">目标问题多维<br>研究框架</div>
+
+  <!-- Left Horizontal Band Labels -->
+  <div class="band-label band-label-strength">
+    <svg width="9" height="10" viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="1,1 9,5 1,9" fill="var(--ink-primary)"/>
+    </svg>
+    <span class="band-label-text" data-edit="1">主要优势</span>
+  </div>
+
+  <div class="band-label band-label-weakness">
+    <svg width="9" height="10" viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="1,1 9,5 1,9" fill="var(--ink-primary)"/>
+    </svg>
+    <span class="band-label-text" data-edit="1">存在局限</span>
+  </div>
+
+  <!-- Row 0: Three Pillar Headers -->
+  <div class="box head-1" data-edit="1">研究要素与<br>观测时段构成</div>
+  <div class="box head-2" data-edit="1">建模数据空间<br>与维度界定</div>
+  <div class="box head-3" data-edit="1">核心影响机理<br>与系统作用<br>尺度划分</div>
+
+  <!-- Row 1: Six Compact Sub-Branch Cards -->
+  <div class="box fill-1a sub-1a" data-edit="1">全天候观测</div>
+  <div class="box fill-1b sub-1b" data-edit="1">特定时段</div>
+  <div class="box fill-2a sub-2a" data-edit="1">2-D</div>
+  <div class="box fill-2b sub-2b" data-edit="1">3-D</div>
+  <div class="box fill-3a sub-3a" data-edit="1">微观视角</div>
+  <div class="box fill-3b sub-3b" data-edit="1">宏观视角</div>
+
+  <!-- Row 2: Six Strengths Cards -->
+  <div class="box fill-1a s-1a" data-edit="1">观测数据完整<br>且客观准确</div>
+  <div class="box fill-1b s-1b" data-edit="1">充分凸显核心<br>目标因素影响</div>
+  <div class="box fill-2a s-2a" data-edit="1">结构简洁</div>
+  <div class="box fill-2b s-2b" data-edit="1">变量独立</div>
+  <div class="box fill-3a s-3a" data-edit="1">刻画精确</div>
+  <div class="box fill-3b s-3b" data-edit="1">简洁清晰<br>易于推广</div>
+
+  <!-- Row 3: Six Weaknesses Cards -->
+  <div class="box fill-1a w-1a" data-edit="1">难以彻底剥离<br>背景噪声与<br>自然干扰影响</div>
+  <div class="box fill-1b w-1b" data-edit="1">缺失非窗口期<br>关键观测数据</div>
+  <div class="box fill-2a w-2a" data-edit="1">高度依赖<br>采集设备<br>测量性能</div>
+  <div class="box fill-2b w-2b" data-edit="1">综合开销大</div>
+  <div class="box fill-3a w-3a" data-edit="1">范围受限<br>结构复杂</div>
+  <div class="box fill-3b w-3b" data-edit="1">粒度较粗</div>
+
+</div>
+</body>
+</html>

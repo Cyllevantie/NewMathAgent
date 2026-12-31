@@ -14,9 +14,9 @@
     --c5: #BAC9CF;
     --c6: #2B643D;
     --c1-tint: #E2EBE4;
-    --c3-band: #A4C2E9;
-    --c4-band: #F5F288;
-    --accent-alert: #dc2626;
+    --c3-band: color-mix(in srgb, var(--c3) 44%, #ffffff);
+    --c4-band: color-mix(in srgb, var(--c4) 28%, #ffffff);
+    --accent-alert: color-mix(in srgb, var(--c4) 84%, #0f172a);
     --muted: #64748b;
   }
   * {
@@ -87,13 +87,13 @@
     <defs>
       <!-- Arrow markers -->
       <marker id="arrDark" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse">
-        <path d="M 0 1.4 L 9 5 L 0 8.6 L 2.2 5 Z" fill="#111827"/>
+        <path d="M0 1.4L9 5L0 8.6L2.2 5Z" fill="#111827"/>
       </marker>
       <marker id="arrThin" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
-        <path d="M 0.5 1.5 L 8.8 5 L 0.5 8.5 L 2.4 5 Z" fill="#111827"/>
+        <path d="M0.5 1.5L8.8 5L0.5 8.5L2.4 5Z" fill="#111827"/>
       </marker>
       <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
-        <path d="M 0.5 1.5 L 8.8 5 L 0.5 8.5 Z" fill="#dc2626"/>
+        <path d="M0.5 1.5L8.8 5L0.5 8.5Z" fill="#dc2626"/>
       </marker>
 
       <!-- Diagonal hatch patterns for augmented samples -->
@@ -169,10 +169,10 @@
 
       <!-- Performance curves -->
       <!-- Existing method (dashed) -->
-      <path d="M 114 40 C 148 54, 166 78, 168 112 C 170 150, 174 182, 164 218 C 156 244, 132 256, 122 284 C 112 312, 122 338, 142 362 C 158 380, 174 408, 168 438 C 164 458, 148 474, 156 508"
+      <path d="M114 40C148 54, 166 78, 168 112C170 150, 174 182, 164 218C156 244, 132 256, 122 284C112 312, 122 338, 142 362C158 380, 174 408, 168 438C164 458, 148 474, 156 508"
             fill="none" stroke="#111827" stroke-width="1.45" stroke-dasharray="5 3.5"/>
       <!-- Proposed method (solid) -->
-      <path d="M 114 40 C 152 50, 178 72, 182 110 C 186 150, 184 196, 180 232 C 176 254, 166 268, 172 286 C 178 304, 180 330, 176 356 C 172 384, 182 414, 178 446 C 175 468, 176 488, 174 510"
+      <path d="M114 40C152 50, 178 72, 182 110C186 150, 184 196, 180 232C176 254, 166 268, 172 286C178 304, 180 330, 176 356C172 384, 182 414, 178 446C175 468, 176 488, 174 510"
             fill="none" stroke="#111827" stroke-width="1.65"/>
 
       <!-- Axes -->
@@ -195,23 +195,23 @@
       <g transform="translate(232, 60)">
         <rect x="0" y="0" width="80" height="80" fill="#cbd5e1" stroke="var(--c3, #506C99)" stroke-width="4"/>
         <rect x="4" y="4" width="72" height="72" fill="#475569"/>
-        <path d="M4,54 L26,28 L48,48 L76,22 L76,76 L4,76 Z" fill="#334155"/>
+        <path d="M4,54L26,28L48,48L76,22L76,76L4,76Z" fill="#334155"/>
       </g>
       <!-- Middle card -->
       <g transform="translate(243, 71)">
         <rect x="0" y="0" width="80" height="80" fill="#e2e8f0" stroke="var(--c3, #506C99)" stroke-width="4"/>
         <rect x="4" y="4" width="72" height="72" fill="#64748b"/>
-        <path d="M4,56 L30,24 L54,50 L76,30 L76,76 L4,76 Z" fill="#4f6d4a"/>
+        <path d="M4,56L30,24L54,50L76,30L76,76L4,76Z" fill="#4f6d4a"/>
       </g>
       <!-- Front card (detailed natural geometric landscape) -->
       <rect x="254" y="82" width="80" height="80" fill="#ffffff" stroke="var(--c3, #506C99)" stroke-width="4.2"/>
       <g clip-path="url(#clipSrcCard)">
         <rect x="256" y="84" width="76" height="76" fill="url(#srcSky)"/>
         <circle cx="312" cy="103" r="9" fill="#f5e6a3"/>
-        <path d="M256,128 Q276,104 298,124 T332,116 L332,160 L256,160 Z" fill="#6d8f5e"/>
-        <path d="M256,138 Q278,124 300,138 T332,132 L332,160 L256,160 Z" fill="#4c6b3d"/>
-        <path d="M256,148 L272,114 L288,148 Z" fill="#7c5d3b" opacity="0.72"/>
-        <path d="M286,152 L308,118 L328,152 Z" fill="#9a7538" opacity="0.68"/>
+        <path d="M256,128Q276,104 298,124T332,116L332,160L256,160Z" fill="#6d8f5e"/>
+        <path d="M256,138Q278,124 300,138T332,132L332,160L256,160Z" fill="#4c6b3d"/>
+        <path d="M256,148L272,114L288,148Z" fill="#7c5d3b" opacity="0.72"/>
+        <path d="M286,152L308,118L328,152Z" fill="#9a7538" opacity="0.68"/>
         <rect x="256" y="146" width="76" height="14" fill="#3b5330" opacity="0.85"/>
         <g stroke="#d8e3cd" stroke-width="1" opacity="0.35">
           <line x1="256" y1="98" x2="332" y2="98"/>
@@ -286,7 +286,7 @@
         </g>
       </g>
       <!-- Curly brace } -->
-      <path d="M 544 63 C 554 63, 550 111, 560 123 C 550 135, 554 183, 544 183" fill="none" stroke="#111827" stroke-width="1.3"/>
+      <path d="M544 63C554 63, 550 111, 560 123C550 135, 554 183, 544 183" fill="none" stroke="#111827" stroke-width="1.3"/>
       <text class="lbl-zh" x="512" y="206" data-edit="badge">随机混合</text>
       <text class="lbl-sub" x="512" y="222">RandMix</text>
     </g>
@@ -367,9 +367,9 @@
     <g id="srcPCA" data-edit="illustration">
       <circle cx="944" cy="124" r="66" fill="none" stroke="var(--c3, #506C99)" stroke-width="2" stroke-dasharray="6 3"/>
       <!-- Decision boundaries -->
-      <path d="M 946 118 C 942 98, 956 76, 974 66" fill="none" stroke="var(--c3, #506C99)" stroke-width="1.35"/>
-      <path d="M 946 118 C 966 124, 988 134, 1004 148" fill="none" stroke="var(--c3, #506C99)" stroke-width="1.35"/>
-      <path d="M 946 118 C 928 130, 902 134, 886 146" fill="none" stroke="var(--c3, #506C99)" stroke-width="1.35"/>
+      <path d="M946 118C942 98, 956 76, 974 66" fill="none" stroke="var(--c3, #506C99)" stroke-width="1.35"/>
+      <path d="M946 118C966 124, 988 134, 1004 148" fill="none" stroke="var(--c3, #506C99)" stroke-width="1.35"/>
+      <path d="M946 118C928 130, 902 134, 886 146" fill="none" stroke="var(--c3, #506C99)" stroke-width="1.35"/>
       <!-- Top-left circles + prototype -->
       <circle cx="916" cy="84" r="5.5" fill="var(--c3, #506C99)"/>
       <circle cx="934" cy="78" r="5.5" fill="url(#hatchBlue)" stroke="var(--c3, #506C99)" stroke-width="0.9"/>
@@ -396,16 +396,16 @@
 
     <!-- Loss Flows (Source) -->
     <g id="srcLosses" data-edit="formula">
-      <path d="M 832 88 C 884 32, 996 34, 1052 104" fill="none" stroke="#111827" stroke-width="1.6" marker-end="url(#arrThin)"/>
+      <path d="M832 88C884 32, 996 34, 1052 104" fill="none" stroke="#111827" stroke-width="1.6" marker-end="url(#arrThin)"/>
       <line x1="1012" y1="126" x2="1050" y2="140" stroke="#111827" stroke-width="1.6" marker-end="url(#arrThin)"/>
       <text class="lbl-math" x="1056" y="116">&#x2112;<tspan class="lbl-math-sub" dy="4">CE</tspan></text>
       <text class="lbl-math" x="1056" y="152">&#x2112;<tspan class="lbl-math-sub" dy="4">PCA</tspan></text>
-      <path d="M 1098 96 C 1109 96, 1106 122, 1117 130 C 1106 138, 1109 162, 1098 162" fill="none" stroke="#111827" stroke-width="1.3"/>
+      <path d="M1098 96C1109 96, 1106 122, 1117 130C1106 138, 1109 162, 1098 162" fill="none" stroke="#111827" stroke-width="1.3"/>
       <text class="lbl-math" x="1124" y="137" font-size="25">&#x2112;&#8242;</text>
     </g>
 
     <!-- ==================== CROSS-DOMAIN TRANSFER ARROW ==================== -->
-    <path d="M 844 156 C 854 202, 874 238, 924 250 C 974 261, 1020 272, 1037 318"
+    <path d="M844 156C854 202, 874 238, 924 250C974 261, 1020 272, 1037 318"
           fill="none" stroke="#111827" stroke-width="1.65" marker-end="url(#arrThin)"/>
 
     <!-- ==================== 4. BOTTOM STAGE: 1st TARGET DOMAIN ==================== -->
@@ -427,7 +427,7 @@
       <g transform="translate(232, 286)">
         <rect x="0" y="0" width="80" height="80" fill="#dbeafe" stroke="var(--c2, #2EAB66)" stroke-width="4"/>
         <rect x="4" y="4" width="72" height="72" fill="#2c7a7b"/>
-        <path d="M4,20 L76,60 L76,76 L4,76 Z" fill="#68d391" opacity="0.7"/>
+        <path d="M4,20L76,60L76,76L4,76Z" fill="#68d391" opacity="0.7"/>
       </g>
       <g transform="translate(243, 297)">
         <rect x="0" y="0" width="80" height="80" fill="#fef3c7" stroke="var(--c2, #2EAB66)" stroke-width="4"/>
@@ -440,9 +440,9 @@
         <rect x="256" y="310" width="76" height="76" fill="url(#tgtCanvas)"/>
         <polygon points="256,310 310,310 278,386 256,386" fill="var(--c2, #2EAB66)" opacity="0.28"/>
         <polygon points="300,310 332,310 332,368 286,348" fill="#f59e0b" opacity="0.35"/>
-        <path d="M256,348 Q282,318 302,344 T332,326 L332,386 L256,386 Z" fill="url(#tgtRibbon)" opacity="0.62"/>
+        <path d="M256,348Q282,318 302,344T332,326L332,386L256,386Z" fill="url(#tgtRibbon)" opacity="0.62"/>
         <circle cx="294" cy="340" r="14" fill="#ef4444" opacity="0.28"/>
-        <path d="M266,386 L292,332 L318,386 Z" fill="var(--c6, #2B643D)" opacity="0.52"/>
+        <path d="M266,386L292,332L318,386Z" fill="var(--c6, #2B643D)" opacity="0.52"/>
         <g stroke="#ffffff" stroke-width="1.2" opacity="0.5">
           <line x1="256" y1="330" x2="332" y2="314"/>
           <line x1="256" y1="366" x2="332" y2="352"/>
@@ -471,8 +471,8 @@
 
     <!-- T2PL Top-Set Pseudo-Labeling -->
     <g id="tgtT2PL" data-edit="illustration">
-      <path d="M 480 330 Q 524 344 558 318" fill="none" stroke="var(--c2, #2EAB66)" stroke-width="1.8" stroke-dasharray="5 3"/>
-      <path d="M 492 384 Q 524 346 562 372" fill="none" stroke="var(--c2, #2EAB66)" stroke-width="1.8" stroke-dasharray="5 3"/>
+      <path d="M480 330Q524 344 558 318" fill="none" stroke="var(--c2, #2EAB66)" stroke-width="1.8" stroke-dasharray="5 3"/>
+      <path d="M492 384Q524 346 562 372" fill="none" stroke="var(--c2, #2EAB66)" stroke-width="1.8" stroke-dasharray="5 3"/>
       <!-- Top Set red dashed ellipse -->
       <ellipse cx="496" cy="328" rx="18" ry="9" transform="rotate(20 496 328)" fill="none" stroke="var(--accent-alert, #dc2626)" stroke-width="1.35" stroke-dasharray="3 2"/>
       <text class="lbl-zh" x="498" y="308" font-size="11" fill="#b91c1c" data-edit="badge">高置信集</text>
@@ -550,7 +550,7 @@
           <polygon points="8,5 13,0 13,33 8,38" fill="color-mix(in srgb, var(--c4, #967B39) 84%, #111827)" stroke="#111827" stroke-width="0.9"/>
         </g>
       </g>
-      <path d="M 776 292 C 786 292, 782 340, 792 352 C 782 364, 786 412, 776 412" fill="none" stroke="#111827" stroke-width="1.3"/>
+      <path d="M776 292C786 292, 782 340, 792 352C782 364, 786 412, 776 412" fill="none" stroke="#111827" stroke-width="1.3"/>
       <text class="lbl-zh" x="744" y="434" data-edit="badge">随机混合</text>
       <text class="lbl-sub" x="744" y="450">RandMix</text>
     </g>
@@ -624,9 +624,9 @@
     <g id="tgtPCA" data-edit="illustration">
       <circle cx="1142" cy="354" r="60" fill="none" stroke="var(--c2, #2EAB66)" stroke-width="2" stroke-dasharray="6 3"/>
       <!-- Decision boundaries -->
-      <path d="M 1144 350 C 1140 332, 1152 312, 1168 302" fill="none" stroke="var(--c2, #2EAB66)" stroke-width="1.35"/>
-      <path d="M 1144 350 C 1162 356, 1182 364, 1196 376" fill="none" stroke="var(--c2, #2EAB66)" stroke-width="1.35"/>
-      <path d="M 1144 350 C 1126 360, 1104 364, 1088 374" fill="none" stroke="var(--c2, #2EAB66)" stroke-width="1.35"/>
+      <path d="M1144 350C1140 332, 1152 312, 1168 302" fill="none" stroke="var(--c2, #2EAB66)" stroke-width="1.35"/>
+      <path d="M1144 350C1162 356, 1182 364, 1196 376" fill="none" stroke="var(--c2, #2EAB66)" stroke-width="1.35"/>
+      <path d="M1144 350C1126 360, 1104 364, 1088 374" fill="none" stroke="var(--c2, #2EAB66)" stroke-width="1.35"/>
       <!-- Top-left circles + prototype -->
       <circle cx="1116" cy="316" r="5" fill="var(--c2, #2EAB66)"/>
       <circle cx="1134" cy="310" r="5" fill="url(#hatchGreen)" stroke="var(--c2, #2EAB66)" stroke-width="0.9"/>
@@ -654,13 +654,13 @@
     <!-- Loss Flows (Target) -->
     <g id="tgtLosses" data-edit="formula">
       <!-- Unified curved path branching smoothly to L_CE and L_DIS -->
-      <path d="M 1044 318 C 1090 272, 1170 270, 1226 312" fill="none" stroke="#111827" stroke-width="1.55" marker-end="url(#arrThin)"/>
-      <path d="M 1166 282 C 1192 287, 1208 316, 1226 346" fill="none" stroke="#111827" stroke-width="1.5" marker-end="url(#arrThin)"/>
+      <path d="M1044 318C1090 272, 1170 270, 1226 312" fill="none" stroke="#111827" stroke-width="1.55" marker-end="url(#arrThin)"/>
+      <path d="M1166 282C1192 287, 1208 316, 1226 346" fill="none" stroke="#111827" stroke-width="1.5" marker-end="url(#arrThin)"/>
       <line x1="1202" y1="360" x2="1226" y2="380" stroke="#111827" stroke-width="1.55" marker-end="url(#arrThin)"/>
       <text class="lbl-math" x="1232" y="320">&#x2112;<tspan class="lbl-math-sub" dy="4">CE</tspan></text>
       <text class="lbl-math" x="1232" y="356">&#x2112;<tspan class="lbl-math-sub" dy="4">DIS</tspan></text>
       <text class="lbl-math" x="1232" y="392">&#x2112;<tspan class="lbl-math-sub" dy="4">PCA</tspan></text>
-      <path d="M 1272 304 C 1283 304, 1280 340, 1291 352 C 1280 364, 1283 400, 1272 400" fill="none" stroke="#111827" stroke-width="1.3"/>
+      <path d="M1272 304C1283 304, 1280 340, 1291 352C1280 364, 1283 400, 1272 400" fill="none" stroke="#111827" stroke-width="1.3"/>
       <text class="lbl-math" x="1296" y="360" font-size="25">&#x2112;</text>
     </g>
   </svg>

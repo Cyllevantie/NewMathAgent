@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m118 四阶段递进式综合评价与因子分解研究路线</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #111111;
+    --ink-secondary: #262626;
+    --ink-muted: #595959;
+    --grid-line: #D9D9D9;
+
+    /* Col 2: Light periwinkle blue (#DAE3F3) */
+    --c1: #4472C4;
+    --c1-soft: #EDF2FA;
+    --c1-tint: #DAE3F3;
+    --c1-ink: #111111;
+
+    /* Col 3: Light sage green (#E2F0D9) */
+    --c2: #70AD47;
+    --c2-soft: #F1F8EC;
+    --c2-tint: #E2F0D9;
+    --c2-ink: #111111;
+
+    /* Col 4: Light cream yellow (#FFF2CC) */
+    --c3: #BF9000;
+    --c3-soft: #FFF9E6;
+    --c3-tint: #FFF2CC;
+    --c3-ink: #111111;
+
+    /* Dashed input group border: Crimson red (#C00000) */
+    --c4: #C00000;
+    --c4-soft: #FDF2F2;
+    --c4-tint: #F8DADA;
+    --c4-ink: #8C0000;
+
+    /* Connectors: Slate blue-gray (#44546A) */
+    --c5: #44546A;
+    --c5-soft: #EFF2F6;
+    --c5-tint: #D6DCE5;
+    --c5-ink: #222A35;
+
+    /* Col 1: Light neutral gray (#F2F2F2) */
+    --c6: #7F7F7F;
+    --c6-soft: #F2F2F2;
+    --c6-tint: #E7E6E6;
+    --c6-ink: #111111;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 340px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 340px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Phase numbered circles (white fill, crisp black outline, serif numeral) */
+  .step-circle {
+    position: absolute;
+    left: 12px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--canvas-bg);
+    border: 1.05px solid var(--ink-primary);
+    color: var(--ink-primary);
+    font-family: "Times New Roman", "Noto Serif SC", "SimSun", Georgia, serif;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 3;
+  }
+
+  /* Diagram nodes: crisp thin black/charcoal border, subtle PowerPoint rounded corners, regular black text */
+  .node {
+    position: absolute;
+    border-radius: 5.5px;
+    border: 1.1px solid var(--ink-secondary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 1px 4px;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.15;
+    color: var(--ink-primary);
+    z-index: 3;
+  }
+
+  .node-input  { background: var(--c6-soft); }
+  .node-model  { background: var(--c1-tint); }
+  .node-metric { background: var(--c2-tint); }
+  .node-output { background: var(--c3-tint); }
+
+  .node-line {
+    display: block;
+    white-space: nowrap;
+  }
+
+  .roman {
+    font-family: "Times New Roman", "SimSun", "Noto Serif SC", serif;
+  }
+
+  /* Edge labels above/below horizontal arrows */
+  .edge-tag {
+    position: absolute;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.08;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    z-index: 4;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- SVG Layer: Red Dashed Input Group Boxes + Crisp Slate Arrows -->
+  <svg class="wires" viewBox="0 0 840 340" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 8" refX="8.6" refY="4" markerWidth="5.8" markerHeight="5" orient="auto">
+        <path d="M0,0.8 L9.2,4 L0,7.2 L1.8,4 Z" fill="var(--c5)"/>
+      </marker>
+    </defs>
+
+    <!-- Red dashed wrappers around Column 1 (transparent interior, bold #C00000 dashes) -->
+    <rect x="49" y="18"  width="155" height="115" rx="11" ry="11" fill="none" stroke="var(--c4)" stroke-width="1.9" stroke-dasharray="7.5 4.5"/>
+    <rect x="49" y="139" width="155" height="54"  rx="9"  ry="9"  fill="none" stroke="var(--c4)" stroke-width="1.9" stroke-dasharray="7.5 4.5"/>
+    <rect x="49" y="201" width="155" height="50"  rx="8"  ry="8"  fill="none" stroke="var(--c4)" stroke-width="1.9" stroke-dasharray="7.5 4.5"/>
+    <rect x="49" y="259" width="155" height="62"  rx="9"  ry="9"  fill="none" stroke="var(--c4)" stroke-width="1.9" stroke-dasharray="7.5 4.5"/>
+
+    <!-- Row 1a arrows (ends at Resource Equity (RE)) -->
+    <line x1="189" y1="46" x2="312.5" y2="46" stroke="var(--c5)" stroke-width="1.15" marker-end="url(#arr)"/>
+    <line x1="444" y1="46" x2="482.5" y2="46" stroke="var(--c5)" stroke-width="1.15" marker-end="url(#arr)"/>
+
+    <!-- Row 1b arrows (straight horizontal into Global Equity (GE)) -->
+    <line x1="189" y1="105" x2="312.5" y2="105" stroke="var(--c5)" stroke-width="1.15" marker-end="url(#arr)"/>
+    <line x1="444" y1="105" x2="482.5" y2="105" stroke="var(--c5)" stroke-width="1.15" marker-end="url(#arr)"/>
+    <line x1="615" y1="105" x2="667.5" y2="105" stroke="var(--c5)" stroke-width="1.15" marker-end="url(#arr)"/>
+
+    <!-- Row 2 arrows -->
+    <line x1="189" y1="166" x2="312.5" y2="166" stroke="var(--c5)" stroke-width="1.15" marker-end="url(#arr)"/>
+    <line x1="444" y1="166" x2="535.5" y2="166" stroke="var(--c5)" stroke-width="1.15" marker-end="url(#arr)"/>
+
+    <!-- Row 3 horizontal arrows -->
+    <line x1="189" y1="226" x2="312.5" y2="226" stroke="var(--c5)" stroke-width="1.15" marker-end="url(#arr)"/>
+    <line x1="444" y1="226" x2="523.5" y2="226" stroke="var(--c5)" stroke-width="1.15" marker-end="url(#arr)"/>
+
+    <!-- Row 3 right-side sharp orthogonal bracket pointing LEFT into Common Factor -->
+    <path d="M 695 193 H 675.5 V 245 H 695" fill="none" stroke="var(--c5)" stroke-width="1.15"/>
+    <line x1="675.5" y1="226" x2="657.5" y2="226" stroke="var(--c5)" stroke-width="1.15" marker-end="url(#arr)"/>
+
+    <!-- Row 3 -> Row 4 vertical arrow: Common Factor -> FA -->
+    <line x1="590.5" y1="246" x2="590.5" y2="276.5" stroke="var(--c5)" stroke-width="1.15" marker-end="url(#arr)"/>
+
+    <!-- Row 4 policy chain arrows -->
+    <line x1="189" y1="290" x2="224.5" y2="290" stroke="var(--c5)" stroke-width="1.15" marker-end="url(#arr)"/>
+    <line x1="299" y1="290" x2="320.5" y2="290" stroke="var(--c5)" stroke-width="1.15" marker-end="url(#arr)"/>
+    <line x1="402" y1="290" x2="423.5" y2="290" stroke="var(--c5)" stroke-width="1.15" marker-end="url(#arr)"/>
+
+    <!-- Row 4 bottom output arrow: FA -> Global Equity (GE) -->
+    <line x1="624" y1="298" x2="693.5" y2="298" stroke="var(--c5)" stroke-width="1.15" marker-end="url(#arr)"/>
+  </svg>
+
+  <!-- Phase Number Circles -->
+  <div class="step-circle" style="top: 52px;" data-edit="1">1</div>
+  <div class="step-circle" style="top: 154px;" data-edit="1">2</div>
+  <div class="step-circle" style="top: 214px;" data-edit="1">3</div>
+  <div class="step-circle" style="top: 278px;" data-edit="1">4</div>
+
+  <!-- Row 1a: Current Situation Dataset I -> Resource Equity Model -> Resource Equity (RE) -->
+  <div class="node node-input" style="left: 66px; top: 26px; width: 123px; height: 40px;" data-edit="1">
+    <span class="node-line">现状评估</span>
+    <span class="node-line">数据集 <span class="roman">Ⅰ</span></span>
+  </div>
+
+  <div class="edge-tag" style="left: 210px; top: 24px; width: 90px;" data-edit="1">EWM</div>
+  <div class="edge-tag" style="left: 210px; top: 51px; width: 90px;" data-edit="1">AHP</div>
+
+  <div class="node node-model" style="left: 314px; top: 26px; width: 130px; height: 40px;" data-edit="1">
+    <span class="node-line">资源公平</span>
+    <span class="node-line">评价模型</span>
+  </div>
+
+  <div class="node node-metric" style="left: 484px; top: 26px; width: 131px; height: 40px;" data-edit="1">
+    <span class="node-line">资源均衡度</span>
+    <span class="node-line">(RE)</span>
+  </div>
+
+  <!-- Row 1b: Opportunity Dataset II -> Opportunity Equity Model -> Opportunity Equity Score (FA) -> Global Equity (GE) -->
+  <div class="node node-input" style="left: 66px; top: 85px; width: 123px; height: 40px;" data-edit="1">
+    <span class="node-line">机会评估</span>
+    <span class="node-line">数据集 <span class="roman">Ⅱ</span></span>
+  </div>
+
+  <div class="edge-tag" style="left: 210px; top: 83px; width: 90px;" data-edit="1">EWM</div>
+  <div class="edge-tag" style="left: 210px; top: 110px; width: 90px;" data-edit="1">AHP</div>
+
+  <div class="node node-model" style="left: 314px; top: 85px; width: 130px; height: 40px;" data-edit="1">
+    <span class="node-line">机会公平</span>
+    <span class="node-line">评价模型</span>
+  </div>
+
+  <div class="node node-metric" style="left: 484px; top: 85px; width: 131px; height: 40px;" data-edit="1">
+    <span class="node-line">机会均衡</span>
+    <span class="node-line">得分 (FA)</span>
+  </div>
+
+  <div class="node node-output" style="left: 669px; top: 85px; width: 131px; height: 40px;" data-edit="1">全局均衡 (GE)</div>
+
+  <!-- Row 2: Extended Scenario -> Market Landscape -> Global Equity (GE) -->
+  <div class="node node-input" style="left: 66px; top: 146px; width: 123px; height: 40px;" data-edit="1">新兴拓展场景</div>
+
+  <div class="edge-tag" style="left: 207px; top: 145px; width: 98px;" data-edit="1">类比分析</div>
+  <div class="edge-tag" style="left: 207px; top: 171px; width: 98px;" data-edit="1">分类判别</div>
+
+  <div class="node node-model" style="left: 314px; top: 146px; width: 130px; height: 40px;" data-edit="1">多维市场格局</div>
+
+  <div class="edge-tag" style="left: 446px; top: 145px; width: 89px;" data-edit="1">OE 模型</div>
+
+  <div class="node node-metric" style="left: 537px; top: 146px; width: 131px; height: 40px;" data-edit="1">全局均衡 (GE)</div>
+
+  <!-- Row 3: OE Model -> Factor Analysis -> Common Factor <- (Market Conditions Assumptions / Factors of Production) -->
+  <div class="node node-input" style="left: 66px; top: 206px; width: 123px; height: 40px;" data-edit="1">OE 模型</div>
+
+  <div class="node node-model" style="left: 314px; top: 206px; width: 130px; height: 40px;" data-edit="1">因子分析</div>
+
+  <div class="node node-metric" style="left: 525px; top: 206px; width: 131px; height: 40px;" data-edit="1">公共因子</div>
+
+  <div class="node node-output" style="left: 695px; top: 173px; width: 132px; height: 40px;" data-edit="1">
+    <span class="node-line">市场条件</span>
+    <span class="node-line">与基本假设</span>
+  </div>
+
+  <div class="node node-output" style="left: 695px; top: 225px; width: 132px; height: 40px;" data-edit="1">
+    <span class="node-line">核心生产</span>
+    <span class="node-line">要素投入</span>
+  </div>
+
+  <!-- Row 4: Policy Recommendation -> Policy -> Resources -> Future | FA -> Global Equity (GE) -->
+  <div class="node node-input" style="left: 66px; top: 265px; width: 123px; height: 50px;" data-edit="1">
+    <span class="node-line">政策优化</span>
+    <span class="node-line">调控建议</span>
+  </div>
+
+  <div class="node node-model"  style="left: 226px; top: 276px; width: 73px; height: 28px;" data-edit="1">政策</div>
+  <div class="node node-metric" style="left: 322px; top: 276px; width: 80px; height: 28px;" data-edit="1">资源</div>
+  <div class="node node-output" style="left: 425px; top: 276px; width: 73px; height: 28px;" data-edit="1">未来</div>
+
+  <div class="node node-metric" style="left: 557px; top: 278px; width: 67px; height: 40px;" data-edit="1">FA</div>
+  <div class="node node-output" style="left: 695px; top: 278px; width: 132px; height: 40px;" data-edit="1">全局均衡 (GE)</div>
+
+</div>
+</body>
+</html>

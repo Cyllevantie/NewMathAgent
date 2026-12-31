@@ -97,9 +97,9 @@ def draw_ribbon(ax, theta1_a, theta2_a, theta1_b, theta2_b, r_inner, color, alph
 
 
 def draw_grouped_chord_with_bars():
-    fig = plt.figure(figsize=(16.5, 8.6), dpi=200, facecolor='#FFFFFF')
-    gs = fig.add_gridspec(1, 2, width_ratios=[1.55, 0.65], wspace=0.05,
-                          left=0.04, right=0.96, top=0.92, bottom=0.06)
+    fig = plt.figure(figsize=(10.2, 7.2), dpi=200, facecolor='#FFFFFF')
+    gs = fig.add_gridspec(1, 2, width_ratios=[1.85, 0.55], wspace=0.02,
+                          left=0.02, right=0.98, top=0.96, bottom=0.04)
     ax = fig.add_subplot(gs[0, 0])
     ax_leg = fig.add_subplot(gs[0, 1])
 
@@ -120,7 +120,7 @@ def draw_grouped_chord_with_bars():
     group_colors = [PALETTE[0], PALETTE[1], PALETTE[2]]
 
     region_names = ['华北区段', '华东区段', '华中区段', '华南区段']
-    region_colors = [PALETTE[3], PALETTE[4], PALETTE[5], PALETTE[6]]
+    region_colors = [PALETTE[3], PALETTE[4], PALETTE[5], PALETTE[1]]
 
     n_outer = 20
     rng = np.random.RandomState(42)
@@ -322,14 +322,14 @@ def draw_grouped_chord_with_bars():
         legend_handles.append(mpatches.Patch(color=region_colors[i], label=rname))
 
     ax_leg.legend(handles=legend_handles, loc='center left',
-                  frameon=False, fontsize=10, title='分组与区段',
-                  title_fontsize=11, handlelength=1.6, labelspacing=1.0)
+                  frameon=False, fontsize=10.5, title='分组与区段',
+                  title_fontsize=11.5, handlelength=1.6, labelspacing=0.95)
 
-    # 轴范围
-    ax.set_xlim(-1.55, 1.55)
-    ax.set_ylim(-1.55, 1.55)
+    # 轴范围（紧凑贴合外圈节点标签，消除多余大白边）
+    ax.set_xlim(-1.32, 1.32)
+    ax.set_ylim(-1.32, 1.32)
 
-    plt.savefig('rc_020_chord_r1.png', dpi=200, bbox_inches='tight',
+    plt.savefig('rc_020_chord_r1.png', dpi=200, bbox_inches='tight', pad_inches=0.14,
                 facecolor='#FFFFFF')
     plt.close(fig)
 

@@ -2,375 +2,398 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>动力电池热失控多物理场耦合预警机制 · 章节逻辑结构图</title>
+<title>四任务耦合预测与因果推断研究框架图</title>
 <style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #0d0d0d;
+    --ink-secondary: #2b2b2b;
+    --ink-muted: #7d7c77;
+    --grid-line: #8aa3b7;
+
+    /* Exact eyedropped native palette — fully live-recolorable */
+    --c1: #2e75b5;
+    --c1-soft: #edf4fa;
+    --c1-tint: #bdd7ee;
+    --c1-ink: #1f4e78;
+
+    --c2: #c35a11;
+    --c2-soft: #fff9e5;
+    --c2-tint: #f4d8b8;
+    --c2-ink: #8a3d08;
+
+    --c3: #538234;
+    --c3-soft: #eff6eb;
+    --c3-tint: #c5e0b3;
+    --c3-mid: #a8d18d;
+    --c3-ink: #385a22;
+
+    --c4: #fda1a5;
+    --c4-soft: #fdecec;
+    --c4-tint: #fecfd1;
+    --c4-ink: #e86b5e;
+
+    --c5: #7d7c77;
+    --c5-soft: #f2f1ef;
+    --c5-tint: #d6d5d1;
+    --c5-ink: #4a4945;
+
+    --c6: #223089;
+    --c6-soft: #eef2fb;
+    --c6-tint: #c1d3f1;
+    --c6-ink: #1a2468;
+  }
+
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
-  body {
-    display: flex; justify-content: center; align-items: center;
-    min-height: 100vh;
-    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
     -webkit-font-smoothing: antialiased;
   }
-  .fig {
-    width: 720px; height: 580px;
-    position: relative; overflow: hidden; box-sizing: border-box;
-    background: var(--canvas-bg, #ffffff);
-    padding: 12px;
-    display: flex; flex-direction: column; gap: 8px;
-    color: var(--ink-primary, #1e293b);
-    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  }
-
-  /* ---------- Zone bands ---------- */
-  .zone {
-    display: grid;
-    grid-template-columns: 44px 1fr;
-    gap: 8px;
-    padding: 8px 10px;
-    border-radius: 4px;
-    position: relative;
-  }
-  .zone-a { background: var(--c1-soft, #f0f5fa); border: 0.9px solid var(--grid-line, #e2e8f0); }
-  .zone-b { background: var(--canvas-bg, #ffffff); border: 0.9px dashed var(--c1, #1e4e79); }
-  .zone-c { background: var(--c2-soft, #fef7ec); border: 0.9px solid var(--grid-line, #e2e8f0); }
-  .zone-d { background: var(--c3-soft, #f2f9f4); border: 0.9px solid var(--grid-line, #e2e8f0); }
-
-  .zone-tag {
-    display: flex; flex-direction: column;
-    align-items: center; justify-content: center;
-    writing-mode: vertical-rl;
-    letter-spacing: 2px;
-    font-size: 11px; font-weight: 600;
-    color: var(--ink-muted, #64748b);
-    border-right: 0.9px solid var(--grid-line, #e2e8f0);
-    padding-right: 4px;
-  }
-  .zone-b .zone-tag { color: var(--c1, #1e4e79); border-right-color: var(--c1-tint, #dbe8f4); }
-
-  .zone-body { display: flex; flex-direction: column; gap: 8px; }
-
-  /* ---------- Row helpers ---------- */
-  .row { display: flex; align-items: stretch; gap: 8px; }
-  .arrow-row { display: flex; justify-content: center; align-items: center; height: 14px; }
-  .arrow-cell { display: flex; align-items: center; justify-content: center; width: 22px; flex: 0 0 22px; }
-
-  /* ---------- Card ---------- */
-  .card {
-    flex: 1 1 0;
-    background: var(--canvas-bg, #ffffff);
-    border: 0.9px solid var(--wire-stroke, #475569);
-    border-radius: 3px;
-    padding: 7px 10px;
+  body {
     display: flex;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 0;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
   }
-  .card.hl {
-    border-color: var(--c1, #1e4e79);
-    border-width: 1.6px;
-    background: var(--c1-soft, #f0f5fa);
-  }
-  .card.tone-c2 { border-left: 2.5px solid var(--c2, #b45309); }
-  .card.tone-c3 { border-left: 2.5px solid var(--c3, #15803d); }
-  .card.tone-c4 { border-left: 2.5px solid var(--c4, #6d28d9); }
 
-  .card-head {
-    display: flex; align-items: center; gap: 6px;
-    font-size: 12px; font-weight: 700; color: var(--ink-primary, #1e293b);
-    letter-spacing: 0.2px;
-  }
-  .badge {
-    font-size: 9.5px; font-weight: 700; letter-spacing: 0.3px;
-    padding: 1px 5px; border-radius: 2px;
-    background: var(--c1-tint, #dbe8f4);
-    color: var(--c1-ink, #122d47);
-    flex: 0 0 auto;
-  }
-  .badge.b2 { background: var(--c2-tint, #fbe8c8); color: var(--c2-ink, #7a3703); }
-  .badge.b3 { background: var(--c3-tint, #d3efdb); color: var(--c3-ink, #0c4a1e); }
-  .badge.b4 { background: var(--c4-tint, #e6dff7); color: var(--c4-ink, #3b1a7a); }
-
-  .card-sub {
-    font-size: 10.5px; line-height: 1.35;
-    color: var(--ink-muted, #64748b);
-  }
-  .formula {
-    font-size: 10.5px; color: var(--c1-ink, #122d47);
-    font-family: 'Cambria Math', 'Times New Roman', serif;
-    white-space: nowrap;
+  .fig {
+    width: 800px;
+    height: 463px;
+    background: var(--canvas-bg);
+    color: var(--ink-primary);
+    position: relative;
     overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .formula i { font-style: italic; }
-
-  /* ---------- svg arrow ---------- */
-  .arrow-row svg, .arrow-cell svg { display: block; }
-  .arrow-down { transform: rotate(90deg); }
-
-  /* ---------- mini chart slot ---------- */
-  .mini {
-    display: block;
-    background: var(--canvas-bg, #ffffff);
-    border-radius: 2px;
   }
 
-  /* ---------- bottom loop ---------- */
-  .loop {
-    height: 26px;
-    display: flex; align-items: center; justify-content: center; gap: 6px;
-    font-size: 10px; color: var(--ink-muted, #64748b);
-    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
-    padding-top: 4px;
+  /* Full-canvas background frames & overlay connectors */
+  .bg-svg, .fg-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 463px;
+    pointer-events: none;
   }
-  .loop b { color: var(--c1, #1e4e79); font-weight: 700; }
+  .bg-svg { z-index: 1; }
+  .nodes-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 463px;
+    z-index: 2;
+  }
+  .fg-svg { z-index: 3; }
 
-  /* ---------- caption ---------- */
-  .cap {
-    font-size: 9.5px; color: var(--ink-muted, #64748b);
-    display: flex; justify-content: space-between;
+  /* Common typography: authentic bold italic academic serif */
+  .t-base {
+    position: absolute;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--ink-primary);
+    line-height: 1.18;
+  }
+
+  /* Outer task titles */
+  .task-title {
+    font-size: 14.2px;
+    line-height: 1.24;
+    letter-spacing: 0.1px;
+    color: var(--ink-primary);
+  }
+
+  /* Sharp 90-degree flat solid boxes (zero border-radius, zero border, zero shadow) */
+  .box {
+    position: absolute;
+    border-radius: 0px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-weight: 700;
+    font-style: italic;
+    font-size: 12.2px;
+    line-height: 1.15;
     padding: 0 2px;
+    white-space: nowrap;
+  }
+  .box.multiline {
+    white-space: normal;
+    line-height: 1.14;
+    padding: 1px 3px;
+  }
+
+  /* Color classes mapped directly to native palette tokens */
+  .b-navy { background: var(--c1-ink); color: #ffffff; }
+  .b-grey { background: var(--c5); color: #ffffff; }
+  .b-green-mid { background: var(--c3-mid); color: var(--ink-primary); }
+  .b-green-mid-w { background: var(--c3-mid); color: #ffffff; }
+  .b-orange { background: var(--c2); color: #ffffff; font-size: 12.5px; }
+
+  .b-sky { background: var(--c1-tint); color: var(--ink-primary); }
+  .b-peri { background: var(--c6-tint); color: var(--ink-primary); }
+  .b-cerulean { background: var(--c1); color: #ffffff; font-size: 12.4px; }
+
+  .b-forest { background: var(--c3); color: #ffffff; }
+  .b-sage { background: var(--c3-tint); color: var(--ink-primary); }
+
+  .b-pink { background: var(--c4-tint); color: var(--ink-primary); }
+  .b-pink-w { background: var(--c4-tint); color: #ffffff; }
+  .b-coral { background: var(--c4); color: var(--ink-primary); font-size: 12.4px; }
+
+  /* Plain text labels inside panels */
+  .lbl {
+    font-size: 12.2px;
+    text-align: center;
+    line-height: 1.2;
+  }
+  .lbl-left {
+    font-size: 12.2px;
+    text-align: left;
+    line-height: 1.18;
+    white-space: nowrap;
+  }
+  .lbl-green {
+    color: var(--c3);
+  }
+  .lbl-coral {
+    font-size: 12.2px;
+    color: var(--c4-ink);
+    text-align: left;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+  .lbl-indigo {
+    color: var(--c6);
+    font-size: 13.6px;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .lbl-subhead {
+    font-size: 12.5px;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .lbl-right-out {
+    font-size: 12.2px;
+    text-align: left;
+    line-height: 1.32;
   }
 </style>
 </head>
 <body>
 <div class="fig">
 
-  <!-- ================= ZONE A : 机理层 ================= -->
-  <div class="zone zone-a" style="height:136px;">
-    <div class="zone-tag">机理层</div>
-    <div class="zone-body">
+  <!-- ==================== LAYER 1: PANEL BACKGROUNDS & DASHED FRAMES ==================== -->
+  <svg class="bg-svg" viewBox="0 0 800 463" xmlns="http://www.w3.org/2000/svg">
+    <!-- Task 1 Top-Left Panel (Warm Cream) -->
+    <rect x="14" y="44" width="362" height="161" fill="var(--c2-soft)" stroke="var(--ink-primary)" stroke-width="2.4" stroke-dasharray="9 7.5"/>
+    <!-- Task 1 Inner Dashed Green Box (Basic Models) -->
+    <rect x="36" y="135" width="148" height="64" fill="var(--c3-soft)" stroke="var(--c3)" stroke-width="1.2" stroke-dasharray="5 3"/>
 
-      <div class="row" style="flex:0 0 auto;">
-        <div class="card hl" data-edit="card">
-          <div class="card-head">
-            <span class="badge" data-edit="badge">第 2 章</span>
-            多物理场耦合机理建模
-          </div>
-          <div class="card-sub">电–热–力–气四场控制方程与弱耦合界面</div>
-          <div class="formula" data-edit="formula">
-            <i>C</i><sub>th</sub> ∂<i>T</i>/∂<i>t</i> = ∇·(<i>k</i>∇<i>T</i>) + <i>q</i><sub>irr</sub>(<i>T</i>, <i>η</i>) + <i>q</i><sub>tr</sub>
-          </div>
-        </div>
+    <!-- Task 2 Bottom-Left Panel (Ice Blue) -->
+    <rect x="14" y="224" width="362" height="183" fill="var(--c1-soft)" stroke="var(--ink-primary)" stroke-width="2.4" stroke-dasharray="9 7.5"/>
 
-        <div class="arrow-cell">
-          <svg width="22" height="14" viewBox="0 0 22 14" data-edit="illustration">
-            <line x1="0" y1="7" x2="15" y2="7" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
-            <polygon points="15,4 21,7 15,10" fill="var(--wire-stroke, #475569)"/>
-          </svg>
-        </div>
+    <!-- Task 3 Top-Right Panel (Pale Mint Green) -->
+    <rect x="432" y="44" width="354" height="161" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="2.4" stroke-dasharray="9 7.5"/>
 
-        <div class="card" data-edit="card">
-          <div class="card-head">
-            <span class="badge" data-edit="badge">第 3 章</span>
-            SEI 分解–内短路演化判据
-          </div>
-          <div class="card-sub">副反应速率与临界放热起始阈值辨识</div>
-          <svg class="mini" width="100%" height="30" viewBox="0 0 220 30" data-edit="illustration">
-            <line x1="2" y1="26" x2="216" y2="26" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
-            <line x1="2" y1="4" x2="2" y2="26" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
-            <path d="M4,25 C55,24 85,22 110,17 C135,12 152,7 176,5 L214,4" fill="none" stroke="var(--c2, #b45309)" stroke-width="1.4"/>
-            <rect x="176" y="4" width="38" height="22" fill="var(--c2-tint, #fbe8c8)" opacity="0.55"/>
-            <line x1="176" y1="3" x2="176" y2="27" stroke="var(--c2, #b45309)" stroke-width="0.8" stroke-dasharray="2 2"/>
-            <text x="150" y="12" font-size="7" fill="var(--c2-ink, #7a3703)">自加速</text>
-          </svg>
-        </div>
-      </div>
+    <!-- Task 4 Bottom-Right Panel (Blush Pink) -->
+    <rect x="432" y="224" width="354" height="183" fill="var(--c4-soft)" stroke="var(--ink-primary)" stroke-width="2.4" stroke-dasharray="9 7.5"/>
+    <!-- Task 4 Inner Rounded Dashed Box (Causal Inference Model) -->
+    <rect x="568" y="246" width="122" height="148" rx="22" ry="22" fill="none" stroke="var(--ink-primary)" stroke-width="1" stroke-dasharray="2.5 1.8"/>
+  </svg>
 
-      <div class="arrow-row">
-        <svg width="16" height="14" viewBox="0 0 16 14" class="arrow-down" data-edit="illustration">
-          <line x1="0" y1="8" x2="10" y2="8" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
-          <polygon points="10,5 16,8 10,11" fill="var(--wire-stroke, #475569)"/>
-        </svg>
-      </div>
+  <!-- ==================== LAYER 2: HTML TEXT & BOX NODES ==================== -->
+  <div class="nodes-layer">
 
-      <div class="row" style="flex:1 1 auto;">
-        <div class="card" data-edit="card">
-          <div class="card-head"><span class="badge b4" data-edit="badge">第 4 章</span>传感网络与多场特征提取</div>
-          <div class="card-sub">电压 / 温度 / 膨胀力 / 产气多源阵列同步采集</div>
-          <svg class="mini" width="100%" height="26" viewBox="0 0 220 26" data-edit="illustration">
-            <g stroke="var(--c4, #6d28d9)" stroke-width="0.8" fill="none">
-              <polyline points="3,20 20,18 38,19 55,12 73,14 90,7 108,10 126,5 144,8 162,4 180,6 198,3 216,4"/>
-            </g>
-            <g fill="var(--c4, #6d28d9)">
-              <circle cx="55" cy="12" r="1.6"/><circle cx="108" cy="10" r="1.6"/><circle cx="180" cy="6" r="1.6"/>
-            </g>
-            <line x1="3" y1="24" x2="216" y2="24" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
-          </svg>
-        </div>
+    <!-- ===== OUTER TASK TITLES ===== -->
+    <div class="t-base task-title" style="left:16px; top:16px; width:358px; text-align:left;" data-edit="1">任务 1：目标期综合指标集成预测模型</div>
+    <div class="t-base task-title" style="left:432px; top:4px; width:354px; text-align:center;" data-edit="1">任务 3：细分项目结构与核心绩效<br>产出关系的探索性分析</div>
+    <div class="t-base task-title" style="left:14px; top:414px; width:362px; text-align:center;" data-edit="1">任务 2：面向“零突破”潜在对象的<br>多维特征分析与预测模型</div>
+    <div class="t-base task-title" style="left:432px; top:414px; width:354px; text-align:center;" data-edit="1">任务 4：“核心干预因子”效应及其对<br>综合绩效影响的因果推断分析</div>
 
-        <div class="arrow-cell">
-          <svg width="22" height="14" viewBox="0 0 22 14" data-edit="illustration">
-            <line x1="0" y1="7" x2="15" y2="7" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
-            <polygon points="15,4 21,7 15,10" fill="var(--wire-stroke, #475569)"/>
-          </svg>
-        </div>
+    <!-- ===== TASK 1 NODES ===== -->
+    <!-- Left 3 navy boxes -->
+    <div class="box b-navy" style="left:25px; top:54px; width:66px; height:18px;" data-edit="1">对象组 A</div>
+    <div class="box b-navy" style="left:25px; top:76px; width:66px; height:18px;" data-edit="1">对象组 B</div>
+    <div class="box b-navy" style="left:25px; top:98px; width:66px; height:18px;" data-edit="1">对象组 C</div>
 
-        <div class="card" data-edit="card">
-          <div class="card-head"><span class="badge b4" data-edit="badge">状态量</span>多场耦合特征矩阵</div>
-          <div class="card-sub">时空对齐与无量纲化特征张量 <i>X</i> ∈ ℝ<sup><i>N</i>×<i>F</i>×<i>L</i></sup></div>
-          <svg class="mini" width="100%" height="26" viewBox="0 0 220 26" data-edit="illustration">
-            <g>
-              <rect x="4"   y="4" width="12" height="18" fill="var(--c1-tint, #dbe8f4)"/>
-              <rect x="20"  y="9" width="12" height="13" fill="var(--c1, #1e4e79)" opacity="0.35"/>
-              <rect x="36"  y="2" width="12" height="20" fill="var(--c2-tint, #fbe8c8)"/>
-              <rect x="52"  y="12" width="12" height="10" fill="var(--c3-tint, #d3efdb)"/>
-              <rect x="68"  y="6" width="12" height="16" fill="var(--c4-tint, #e6dff7)"/>
-              <rect x="84"  y="11" width="12" height="11" fill="var(--c1, #1e4e79)" opacity="0.55"/>
-              <rect x="100" y="3" width="12" height="19" fill="var(--c2, #b45309)" opacity="0.45"/>
-              <rect x="116" y="8" width="12" height="14" fill="var(--c3, #15803d)" opacity="0.45"/>
-              <rect x="132" y="13" width="12" height="9" fill="var(--c4, #6d28d9)" opacity="0.45"/>
-              <rect x="148" y="5" width="12" height="17" fill="var(--c1-tint, #dbe8f4)"/>
-              <rect x="164" y="10" width="12" height="12" fill="var(--c2-tint, #fbe8c8)"/>
-              <rect x="180" y="7" width="12" height="15" fill="var(--c3-tint, #d3efdb)"/>
-              <rect x="196" y="14" width="12" height="8" fill="var(--c4-tint, #e6dff7)"/>
-            </g>
-          </svg>
-        </div>
-      </div>
-    </div>
+    <!-- Right 3 navy boxes -->
+    <div class="box b-navy" style="left:298px; top:54px; width:66px; height:18px;" data-edit="1">对象组 D</div>
+    <div class="box b-navy" style="left:298px; top:76px; width:66px; height:18px;" data-edit="1">对象组 E</div>
+    <div class="box b-navy" style="left:298px; top:98px; width:66px; height:18px;" data-edit="1">对象组 F</div>
+
+    <!-- Center Prediction Interval -->
+    <div class="t-base lbl-subhead" style="left:124px; top:48px; width:140px;" data-edit="1">预测置信区间</div>
+    <div class="box b-grey" style="left:124px; top:66px; width:140px; height:19px;" data-edit="1">潜在上升趋势群体</div>
+    <div class="box b-grey" style="left:124px; top:91px; width:140px; height:19px;" data-edit="1">潜在回落趋势群体</div>
+
+    <!-- Bottom-left Basic Models -->
+    <div class="t-base lbl-subhead" style="left:36px; top:119px; width:148px;" data-edit="1">基学习器集合</div>
+    <div class="box b-green-mid" style="left:43px; top:140px; width:76px; height:16px;" data-edit="1">LightGBM</div>
+    <div class="box b-green-mid" style="left:126px; top:140px; width:48px; height:16px;" data-edit="1">SVM</div>
+    <div class="box b-green-mid" style="left:74px; top:160px; width:72px; height:16px;" data-edit="1">XGBoost</div>
+    <div class="box b-green-mid" style="left:64px; top:180px; width:92px; height:16px;" data-edit="1">RandomForest</div>
+
+    <!-- Stacking label above horizontal arrow -->
+    <div class="t-base lbl" style="left:159px; top:169px; width:54px;" data-edit="1">Stacking</div>
+
+    <!-- Right 2 burnt-orange boxes -->
+    <div class="box b-orange" style="left:214px; top:135px; width:150px; height:23px;" data-edit="1">Bootstrap 抽样法</div>
+    <div class="box b-orange" style="left:214px; top:173px; width:150px; height:23px;" data-edit="1">目标期指标预测</div>
+
+    <!-- ===== TASK 2 NODES ===== -->
+    <!-- Left 4 stacked boxes -->
+    <div class="box b-sky multiline" style="left:35px; top:245px; width:99px; height:32px;" data-edit="1">参与规模<br>动态变化特征</div>
+    <div class="box b-sky" style="left:35px; top:290px; width:99px; height:25px;" data-edit="1">易突破细分维度</div>
+    <div class="box b-peri" style="left:35px; top:329px; width:99px; height:25px;" data-edit="1">衍生构造特征</div>
+    <div class="box b-peri" style="left:35px; top:364px; width:99px; height:25px;" data-edit="1">加权融合特征</div>
+
+    <!-- Middle-top sky box -->
+    <div class="box b-sky multiline" style="left:169px; top:264px; width:99px; height:34px;" data-edit="1">有望实现首次<br>突破的目标群体</div>
+
+    <!-- Right numbered list (5 items) -->
+    <div class="t-base lbl-left" style="left:301px; top:242px; width:71px;" data-edit="1">1 潜力对象A</div>
+    <div class="t-base lbl-left" style="left:301px; top:259px; width:71px;" data-edit="1">2 潜力对象B</div>
+    <div class="t-base lbl-left" style="left:301px; top:276px; width:71px;" data-edit="1">3 潜力对象C</div>
+    <div class="t-base lbl-left" style="left:301px; top:293px; width:71px;" data-edit="1">4 潜力对象D</div>
+    <div class="t-base lbl-left" style="left:301px; top:310px; width:71px;" data-edit="1">5 潜力对象E</div>
+
+    <!-- Bottom-center Stacking model text -->
+    <div class="t-base lbl-indigo" style="left:161px; top:351px; width:114px;" data-edit="1">Stacking 集成模型</div>
+
+    <!-- Bottom-right Prediction box -->
+    <div class="box b-cerulean" style="left:271px; top:374px; width:98px; height:22px;" data-edit="1">预测结果输出</div>
+
+    <!-- ===== TASK 3 NODES ===== -->
+    <!-- Top half -->
+    <div class="t-base lbl" style="left:438px; top:53px; width:93px;" data-edit="1">细分维度配置与<br>核心绩效产出的<br>关联机制分析</div>
+    <div class="box b-forest multiline" style="left:547px; top:61px; width:66px; height:32px;" data-edit="1">相关性<br>定量分析</div>
+    <div class="t-base lbl-left" style="left:624px; top:56px; width:38px;" data-edit="1">r &gt; 0.6</div>
+    <div class="t-base lbl-left" style="left:624px; top:80px; width:38px;" data-edit="1">r &lt; 0.2</div>
+    <div class="box b-sage" style="left:664px; top:55px; width:56px; height:19px;" data-edit="1">主导维度</div>
+    <div class="box b-sage" style="left:724px; top:55px; width:56px; height:19px;" data-edit="1">协同维度</div>
+    <div class="box b-sage" style="left:664px; top:79px; width:116px; height:19px;" data-edit="1">低敏边缘维度</div>
+
+    <!-- Middle-right important label -->
+    <div class="t-base lbl" style="left:633px; top:101px; width:54px;" data-edit="1">关键因子</div>
+
+    <!-- Bottom half -->
+    <div class="t-base lbl lbl-green" style="left:438px; top:133px; width:93px;" data-edit="1">不同类别主体的<br>最核心驱动<br>特征识别</div>
+    <div class="box b-green-mid-w" style="left:556px; top:118px; width:82px; height:18px;" data-edit="1">SHAP (类别A)</div>
+    <div class="box b-green-mid-w" style="left:556px; top:146px; width:82px; height:18px;" data-edit="1">SHAP (类别B)</div>
+    <div class="box b-green-mid-w" style="left:556px; top:174px; width:82px; height:18px;" data-edit="1">SHAP (类别C)</div>
+
+    <div class="box b-sage" style="left:673px; top:118px; width:103px; height:18px;" data-edit="1">主导维度 A</div>
+    <div class="box b-sage" style="left:673px; top:146px; width:103px; height:18px;" data-edit="1">主导维度 B</div>
+    <div class="box b-sage" style="left:673px; top:174px; width:50px; height:18px;" data-edit="1">维度 C</div>
+    <div class="box b-sage" style="left:728px; top:174px; width:48px; height:18px;" data-edit="1">维度 D</div>
+
+    <!-- ===== TASK 4 NODES ===== -->
+    <!-- Left 3 variable groups -->
+    <div class="t-base lbl-coral" style="left:444px; top:240px; width:99px;" data-edit="1">因变量 (Y)</div>
+    <div class="box b-pink" style="left:444px; top:257px; width:99px; height:24px;" data-edit="1">综合绩效指标</div>
+
+    <div class="t-base lbl-coral" style="left:444px; top:290px; width:99px;" data-edit="1">核心自变量 (X)</div>
+    <div class="box b-pink multiline" style="left:444px; top:307px; width:99px; height:31px;" data-edit="1">核心干预因子<br>作用强度</div>
+
+    <div class="t-base lbl-coral" style="left:444px; top:346px; width:99px;" data-edit="1">控制变量 (Z)</div>
+    <div class="box b-pink multiline" style="left:444px; top:363px; width:99px; height:31px;" data-edit="1">基础规模与<br>情景协变量</div>
+
+    <!-- Center Causal Inference Model contents -->
+    <div class="t-base lbl-subhead" style="left:572px; top:255px; width:114px;" data-edit="1">因果推断模型</div>
+    <div class="box b-coral" style="left:592px; top:276px; width:74px; height:22px;" data-edit="1">PSM-DID</div>
+    <div class="box b-pink-w" style="left:574px; top:324px; width:110px; height:21px;" data-edit="1">倾向得分匹配</div>
+    <div class="box b-pink-w" style="left:574px; top:354px; width:110px; height:21px;" data-edit="1">双重差分估计</div>
+
+    <!-- Far-right output text -->
+    <div class="t-base lbl-right-out" style="left:714px; top:276px; width:68px;" data-edit="1">定量评估<br>“核心干预”<br>效应对综合<br>绩效指标的<br>净影响幅度</div>
+
   </div>
 
-  <!-- ================= ZONE B : 预警层（核心）================= -->
-  <div class="zone zone-b" style="height:118px;">
-    <div class="zone-tag">预警层</div>
-    <div class="zone-body">
-      <div class="row" style="flex:1 1 0;">
-        <div class="card hl" data-edit="card">
-          <div class="card-head">
-            <span class="badge" data-edit="badge">第 5 章 A</span>
-            多时间尺度耦合状态估计
-          </div>
-          <div class="formula" data-edit="formula">
-            <i>x̂</i><sub><i>k</i>+1</sub> = <i>f</i>(<i>x̂</i><sub><i>k</i></sub>, <i>u</i><sub><i>k</i></sub>) + <i>K</i><sub><i>k</i></sub>(<i>y</i><sub><i>k</i></sub> − <i>h</i>(<i>x̂</i><sub><i>k</i></sub>))
-          </div>
-          <div class="card-sub">快场电化学 × 慢场热–力漂移联合观测</div>
-        </div>
+  <!-- ==================== LAYER 3: ARROWS, BRACKETS & CONNECTORS ==================== -->
+  <svg class="fg-svg" viewBox="0 0 800 463" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-k" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M0.5,1 L7.2,4 L0.5,7 L2,4 Z" fill="var(--ink-primary)"/>
+      </marker>
+      <marker id="arr-g" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M0.5,1 L7.2,4 L0.5,7 L2,4 Z" fill="var(--c3)"/>
+      </marker>
+    </defs>
 
-        <div class="arrow-cell">
-          <svg width="22" height="14" viewBox="0 0 22 14" data-edit="illustration">
-            <line x1="0" y1="7" x2="15" y2="7" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
-            <polygon points="15,4 21,7 15,10" fill="var(--c1, #1e4e79)"/>
-          </svg>
-        </div>
+    <!-- ===== CENTRAL CROSS-PANEL DIVERGING ARROWS ===== -->
+    <line x1="378" y1="189" x2="425" y2="152" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arr-k)"/>
+    <line x1="378" y1="189" x2="422" y2="240" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arr-k)"/>
 
-        <div class="card hl" data-edit="card">
-          <div class="card-head">
-            <span class="badge" data-edit="badge">第 5 章 B</span>
-            热失控预兆概率预警模型
-          </div>
-          <div class="formula" data-edit="formula">
-            <i>p</i><sub>tr</sub>(<i>t</i>) = σ(<i>w</i><sup>⊤</sup>·φ(<i>x̂</i><sub><i>k</i></sub>) + <i>b</i>), &nbsp; <i>τ</i> = inf{<i>t</i> : <i>p</i><sub>tr</sub> &gt; <i>θ</i>}
-          </div>
-          <div class="card-sub">提前预警时长 <i>τ</i> 与误报率联合约束</div>
-        </div>
+    <!-- ===== TASK 1 CONNECTORS ===== -->
+    <!-- Left dashed bracket ] & upward-right arrow to Possible Improve -->
+    <path d="M93,63 L99,63 L99,107 L93,107" fill="none" stroke="var(--ink-primary)" stroke-width="1.15" stroke-dasharray="4 2.5"/>
+    <line x1="99" y1="85" x2="122" y2="75" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-k)"/>
 
-        <div class="arrow-cell">
-          <svg width="22" height="14" viewBox="0 0 22 14" data-edit="illustration">
-            <line x1="0" y1="7" x2="15" y2="7" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
-            <polygon points="15,4 21,7 15,10" fill="var(--c1, #1e4e79)"/>
-          </svg>
-        </div>
+    <!-- Right dashed bracket [ & downward-left arrow to Possible Decline -->
+    <path d="M296,63 L290,63 L290,107 L296,107" fill="none" stroke="var(--ink-primary)" stroke-width="1.15" stroke-dasharray="4 2.5"/>
+    <line x1="290" y1="85" x2="266" y2="100" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-k)"/>
 
-        <div class="card tone-c2" data-edit="card">
-          <div class="card-head"><span class="badge b2" data-edit="badge">决策输出</span>分级响应与处置触发</div>
-          <div class="card-sub">三级阈值 → 报警 / 限流 / 断电 / 隔离</div>
-          <svg class="mini" width="100%" height="26" viewBox="0 0 180 26" data-edit="illustration">
-            <rect x="2"   y="4" width="56" height="18" rx="2" fill="var(--c3-tint, #d3efdb)"/>
-            <rect x="62"  y="4" width="56" height="18" rx="2" fill="var(--c2-tint, #fbe8c8)"/>
-            <rect x="122" y="4" width="56" height="18" rx="2" fill="var(--c2, #b45309)" opacity="0.55"/>
-            <text x="30"  y="16" font-size="7.5" text-anchor="middle" fill="var(--c3-ink, #0c4a1e)">正常</text>
-            <text x="90"  y="16" font-size="7.5" text-anchor="middle" fill="var(--c2-ink, #7a3703)">预警</text>
-            <text x="150" y="16" font-size="7.5" text-anchor="middle" fill="var(--canvas-bg, #ffffff)">熔断</text>
-          </svg>
-        </div>
-      </div>
-    </div>
-  </div>
+    <!-- Horizontal Stacking arrow from Basic Models to 2028 Prediction -->
+    <line x1="160" y1="188" x2="212" y2="188" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-k)"/>
 
-  <!-- ================= ZONE C : 验证层 ================= -->
-  <div class="zone zone-c" style="height:108px;">
-    <div class="zone-tag">验证层</div>
-    <div class="zone-body">
-      <div class="row" style="flex:1 1 0;">
+    <!-- Hollow white upward block arrow #1 (Prediction -> Bootstrap) -->
+    <polygon points="289,161 280,167 285.5,167 285.5,171.5 292.5,171.5 292.5,167 298,167" fill="#ffffff" stroke="var(--ink-primary)" stroke-width="1.2" stroke-linejoin="miter"/>
 
-        <div class="card tone-c2" data-edit="card">
-          <div class="card-head"><span class="badge b2" data-edit="badge">第 6 章 A</span>多尺度仿真校验</div>
-          <div class="card-sub">电–热–力耦合有限元与实验台架对比</div>
-          <svg class="mini" width="100%" height="28" viewBox="0 0 200 28" data-edit="illustration">
-            <line x1="2" y1="25" x2="196" y2="25" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
-            <path d="M4,23 C40,22 66,17 92,11 C118,6 150,4 194,3" fill="none" stroke="var(--c2, #b45309)" stroke-width="1.3"/>
-            <path d="M4,23 C40,21 66,18 92,13 C118,9 150,7 194,5" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1" stroke-dasharray="3 2"/>
-            <circle cx="92" cy="11" r="2" fill="var(--c2, #b45309)"/>
-          </svg>
-        </div>
+    <!-- Hollow white upward block arrow #2 (Bootstrap -> Prediction Interval) -->
+    <polygon points="289,117 280,124 285.5,124 285.5,131 292.5,131 292.5,124 298,124" fill="#ffffff" stroke="var(--ink-primary)" stroke-width="1.2" stroke-linejoin="miter"/>
 
-        <div class="arrow-cell">
-          <svg width="22" height="14" viewBox="0 0 22 14" data-edit="illustration">
-            <line x1="0" y1="7" x2="15" y2="7" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
-            <polygon points="15,4 21,7 15,10" fill="var(--wire-stroke, #475569)"/>
-          </svg>
-        </div>
+    <!-- ===== TASK 2 CONNECTORS ===== -->
+    <!-- Converging solid lines from top 2 left boxes to middle box -->
+    <line x1="134" y1="261" x2="169" y2="281" stroke="var(--ink-primary)" stroke-width="1.2"/>
+    <line x1="134" y1="302.5" x2="169" y2="281" stroke="var(--ink-primary)" stroke-width="1.2"/>
 
-        <div class="card tone-c2" data-edit="card">
-          <div class="card-head"><span class="badge b2" data-edit="badge">第 6 章 B</span>工况敏感性与鲁棒性</div>
-          <div class="card-sub">倍率 / 环境温度 / 老化程度正交扫描</div>
-          <svg class="mini" width="100%" height="28" viewBox="0 0 200 28" data-edit="illustration">
-            <line x1="2" y1="25" x2="196" y2="25" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
-            <g fill="var(--c2, #b45309)" opacity="0.75">
-              <rect x="12" y="9"  width="14" height="16"/>
-              <rect x="42" y="6"  width="14" height="19"/>
-              <rect x="72" y="13" width="14" height="12"/>
-              <rect x="102" y="4" width="14" height="21"/>
-              <rect x="132" y="11" width="14" height="14"/>
-              <rect x="162" y="8" width="14" height="17"/>
-            </g>
-            <polyline points="19,8 49,5 79,12 109,3 139,10 169,7" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
-          </svg>
-        </div>
+    <!-- Soft grey-blue stem + concave-right arc to 5-item list -->
+    <line x1="268" y1="281" x2="290" y2="281" stroke="var(--grid-line)" stroke-width="1.4"/>
+    <path d="M298,244 Q279,281 298,321" fill="none" stroke="var(--grid-line)" stroke-width="1.5" stroke-linecap="round"/>
 
-        <div class="arrow-cell">
-          <svg width="22" height="14" viewBox="0 0 22 14" data-edit="illustration">
-            <line x1="0" y1="7" x2="15" y2="7" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
-            <polygon points="15,4 21,7 15,10" fill="var(--wire-stroke, #475569)"/>
-          </svg>
-        </div>
+    <!-- Bottom-left dashed bracket ] & horizontal arrow to Stacking model -->
+    <path d="M137,341 L144,341 L144,376 L137,376" fill="none" stroke="var(--ink-primary)" stroke-width="1.15" stroke-dasharray="4 2.5"/>
+    <line x1="147" y1="359" x2="160" y2="359" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-k)"/>
 
-        <div class="card tone-c2" data-edit="card">
-          <div class="card-head"><span class="badge b2" data-edit="badge">第 6 章 C</span>在线部署与误报抑制</div>
-          <div class="card-sub">边缘端轻量化推理与阈值自适应修正</div>
-        </div>
-      </div>
-    </div>
-  </div>
+    <!-- Upward solid arrow from Stacking model to middle box -->
+    <line x1="218" y1="346" x2="218" y2="302" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-k)"/>
 
-  <!-- ================= ZONE D : 总结 ================= -->
-  <div class="zone zone-d" style="height:60px;">
-    <div class="zone-tag">总结层</div>
-    <div class="zone-body">
-      <div class="row" style="flex:1 1 0;">
-        <div class="card tone-c3" data-edit="card">
-          <div class="card-head"><span class="badge b3" data-edit="badge">第 7 章</span>结论、创新点与工程展望</div>
-          <div class="card-sub">耦合机理—概率预警—分级决策闭环；面向电池管理系统的可迁移框架</div>
-        </div>
-      </div>
-    </div>
-  </div>
+    <!-- ===== TASK 3 CONNECTORS ===== -->
+    <!-- Short horizontal arrow to Correlation Analysis -->
+    <line x1="533" y1="77" x2="545" y2="77" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-k)"/>
 
-  <!-- ================= Feedback loop ================= -->
-  <div class="loop">
-    <svg width="120" height="14" viewBox="0 0 120 14" data-edit="illustration">
-      <path d="M4,3 L4,10 L112,10 L112,3" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9" stroke-dasharray="4 2"/>
-      <polygon points="110,3 114,3 112,0" fill="var(--c1, #1e4e79)"/>
-    </svg>
-    <span>闭环：预警结果回注 <b>第 4 章</b> 特征权重，动态修正 <b>第 5 章</b> 判据参数</span>
-  </div>
+    <!-- Green dashed left-facing bracket [ for r>0.6 / r<0.2 -->
+    <path d="M621,63 L617,63 L617,90 L621,90" fill="none" stroke="var(--c3)" stroke-width="1.1" stroke-dasharray="3.5 2.5"/>
 
-  <div class="cap">
-    <span>图 1&nbsp;&nbsp;动力电池热失控多物理场耦合预警机制 · 章节逻辑结构</span>
-    <span>实线箭头 = 数据/模型流向 &nbsp;·&nbsp; 虚线回路 = 参数反馈</span>
-  </div>
+    <!-- 3 diverging green dashed arrows to SHAP boxes -->
+    <line x1="533" y1="155" x2="553" y2="127" stroke="var(--c3)" stroke-width="1.2" stroke-dasharray="4 2.5" marker-end="url(#arr-g)"/>
+    <line x1="533" y1="155" x2="553" y2="155" stroke="var(--c3)" stroke-width="1.2" stroke-dasharray="4 2.5" marker-end="url(#arr-g)"/>
+    <line x1="533" y1="155" x2="553" y2="183" stroke="var(--c3)" stroke-width="1.2" stroke-dasharray="4 2.5" marker-end="url(#arr-g)"/>
+
+    <!-- 3 hollow white right-pointing block arrows (SHAP -> outputs) -->
+    <polygon points="647,124.5 656.5,124.5 656.5,121.5 664,127 656.5,132.5 656.5,129.5 647,129.5" fill="#ffffff" stroke="var(--ink-primary)" stroke-width="1.2" stroke-linejoin="miter"/>
+    <polygon points="647,152.5 656.5,152.5 656.5,149.5 664,155 656.5,160.5 656.5,157.5 647,157.5" fill="#ffffff" stroke="var(--ink-primary)" stroke-width="1.2" stroke-linejoin="miter"/>
+    <polygon points="647,180.5 656.5,180.5 656.5,177.5 664,183 656.5,188.5 656.5,185.5 647,185.5" fill="#ffffff" stroke="var(--ink-primary)" stroke-width="1.2" stroke-linejoin="miter"/>
+
+    <!-- ===== TASK 4 CONNECTORS ===== -->
+    <!-- 3 converging coral-pink lines from variable boxes to rounded dashed container -->
+    <line x1="543" y1="269" x2="568" y2="322" stroke="var(--c4)" stroke-width="1.4"/>
+    <line x1="543" y1="322.5" x2="568" y2="322" stroke="var(--c4)" stroke-width="1.4"/>
+    <line x1="543" y1="378.5" x2="568" y2="322" stroke="var(--c4)" stroke-width="1.4"/>
+
+    <!-- Hollow white downward block arrow (PSM-DID -> PSM / DID) -->
+    <polygon points="626,303 632,303 632,311 636,311 629,318.5 622,311 626,311" fill="#ffffff" stroke="var(--ink-primary)" stroke-width="1.2" stroke-linejoin="miter"/>
+
+    <!-- Solid coral-pink right-pointing block arrow (Causal container -> output text) -->
+    <polygon points="695,319.5 704,319.5 704,315 711.5,323 704,331 704,326.5 695,326.5" fill="var(--c4)"/>
+  </svg>
 
 </div>
 </body>

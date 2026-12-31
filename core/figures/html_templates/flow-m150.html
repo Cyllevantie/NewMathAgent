@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m150 云核辐射式多任务建模总览思维导图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #141b22;
+    --ink-secondary: #2d4669;
+    --ink-muted: #5a6a78;
+    --grid-line: #dce6ea;
+
+    /* Primary sage-green ovals & branch lines (eyedropped #c0dcb0) */
+    --c1: #bedbb0;
+    --c1-soft: #eef6ea;
+    --c1-tint: #c0dcb0;
+    --c1-ink: #274421;
+
+    /* Secondary pale ice-blue boxes & sub-connectors (eyedropped #d8ecf0) */
+    --c2: #bedde5;
+    --c2-soft: #ecf6f8;
+    --c2-tint: #d8ecf0;
+    --c2-ink: #1d3c4d;
+
+    /* Accent soft teal (reserved harmonious palette slot) */
+    --c3: #7fb5b5;
+    --c3-soft: #eef7f7;
+    --c3-tint: #d2eae9;
+    --c3-ink: #1c4748;
+
+    /* Tertiary warm peach-blush ovals (eyedropped #fce8d8) */
+    --c4: #f0cbb0;
+    --c4-soft: #fef5ee;
+    --c4-tint: #fce8d8;
+    --c4-ink: #5a341b;
+
+    /* Central butter-yellow cloud & dashed radial spokes (eyedropped #fce494) */
+    --c5: #f4dc80;
+    --c5-soft: #fef8e2;
+    --c5-tint: #fce494;
+    --c5-ink: #2d476c;
+
+    /* Accent muted lavender (reserved harmonious palette slot) */
+    --c6: #9a90bf;
+    --c6-soft: #f3f1fa;
+    --c6-tint: #e1dcf2;
+    --c6-ink: #362e59;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 374px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  .bg-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 374px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Central Cloud Text Overlay */
+  .cloud-text {
+    position: absolute;
+    left: 266px;
+    top: 171px;
+    width: 226px;
+    height: 70px;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .cloud-title {
+    font-size: 16.5px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--c5-ink);
+    letter-spacing: 0.1px;
+    white-space: nowrap;
+  }
+
+  .cloud-sub {
+    margin-top: 2px;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--c5-ink);
+    letter-spacing: 0.1px;
+    white-space: nowrap;
+  }
+
+  /* Primary Borderless Sage-Green Ellipses */
+  .hub-oval {
+    position: absolute;
+    z-index: 3;
+    border-radius: 50%;
+    background: var(--c1);
+    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0 10px;
+  }
+
+  .hub-title {
+    font-size: 15.2px;
+    font-weight: 700;
+    line-height: 1.18;
+    color: #ffffff;
+    white-space: nowrap;
+  }
+
+  .hub-task {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: #ffffff;
+    white-space: nowrap;
+    margin-top: 1px;
+  }
+
+  /* Level-2 Borderless Pale Ice-Blue Rectangles */
+  .blue-box {
+    position: absolute;
+    z-index: 3;
+    height: 19.5px;
+    border-radius: 2px;
+    background: var(--c2-tint);
+    color: var(--ink-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15.2px;
+    font-weight: 400;
+    line-height: 1;
+    padding: 0 6px;
+    white-space: nowrap;
+  }
+
+  /* Level-3 Borderless Warm Peach Ellipses */
+  .peach-oval {
+    position: absolute;
+    z-index: 3;
+    height: 21px;
+    border-radius: 50%;
+    background: var(--c4-tint);
+    color: var(--ink-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1;
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig" id="fig-root">
+
+  <!-- Full-canvas SVG Layer: dashed butter-yellow spokes, thin branch connectors & borderless central cloud -->
+  <svg class="bg-svg" viewBox="0 0 840 374" xmlns="http://www.w3.org/2000/svg">
+
+    <!-- 7 Sweeping Dashed Radial Spokes from Cloud to Primary Green Ovals -->
+    <g fill="none" stroke="var(--c5)" stroke-width="1.55" stroke-dasharray="4.5 3" stroke-linecap="round">
+      <!-- Cloud -> L1 (建模方法) -->
+      <path d="M 362 162 C 338 98, 296 61, 240 61" />
+      <!-- Cloud -> L2 (模型应用) -->
+      <path d="M 264 210 C 248 208, 238 207, 226 206.5" />
+      <!-- Cloud -> L3 (模型检验) -->
+      <path d="M 364 251 C 334 304, 286 329, 226 329" />
+
+      <!-- Cloud -> R1 (成本收益分析) -->
+      <path d="M 392 158 C 406 94, 460 60, 532 60" />
+      <!-- Cloud -> R2 (多主体策略选择) -->
+      <path d="M 454 171 C 476 164, 496 162, 518 162" />
+      <!-- Cloud -> R3 (协同调控机制) -->
+      <path d="M 468 232 C 490 244, 510 255.5, 532 255.5" />
+      <!-- Cloud -> R4 (长期影响评估) -->
+      <path d="M 398 249 C 424 304, 464 337.5, 524 337.5" />
+    </g>
+
+    <!-- Primary Green Oval -> Level-2 Ice-Blue Box Connectors (solid sage-green thin lines) -->
+    <g fill="none" stroke="var(--c1)" stroke-width="1.2" stroke-linecap="round">
+      <!-- L1 (建模方法, left tip 152,61 -> 5 blue boxes at right edge 142) -->
+      <path d="M 153 61 L 142 18.25" />
+      <path d="M 153 61 L 142 39.75" />
+      <path d="M 153 61 L 142 61.25" />
+      <path d="M 153 61 L 142 82.75" />
+      <path d="M 153 61 L 142 104.25" />
+
+      <!-- L2 (模型应用, left tip 136,206.5 -> 3 blue boxes at right edge 126) -->
+      <path d="M 137 206.5 L 126 184.25" />
+      <path d="M 137 206.5 L 126 206.25" />
+      <path d="M 137 206.5 L 126 228.25" />
+
+      <!-- L3 (模型检验, left tip 136,329 -> 2 blue boxes at right edge 126) -->
+      <path d="M 137 329 L 126 317.75" />
+      <path d="M 137 329 L 126 340.25" />
+
+      <!-- R1 (成本收益分析, right tip 660,60 -> 收益 & 成本 at left edge 670) -->
+      <path d="M 659 60 L 670 38" />
+      <path d="M 659 60 L 670 94.25" />
+
+      <!-- R2 (多主体策略选择, right tip 660,162 -> 主体规模 & 退出/维持原有体制 at left edge 670) -->
+      <path d="M 659 162 L 670 153" />
+      <path d="M 659 162 L 670 189.75" />
+
+      <!-- R3 (协同调控机制, right tip 660,255.5 -> 3 blue boxes at left edge 670) -->
+      <path d="M 659 255.5 L 670 233.75" />
+      <path d="M 659 255.5 L 670 255.25" />
+      <path d="M 659 255.5 L 670 276.75" />
+
+      <!-- R4 (长期影响评估, right tip 660,337.5 -> 3 blue boxes at left edge 670) -->
+      <path d="M 659 337.5 L 670 315.75" />
+      <path d="M 659 337.5 L 670 337.25" />
+      <path d="M 659 337.5 L 670 358.75" />
+    </g>
+
+    <!-- Level-2 Ice-Blue Box -> Level-3 Warm Peach Oval Connectors (solid pale sky-blue thin lines) -->
+    <g fill="none" stroke="var(--c2)" stroke-width="1.15" stroke-linecap="round">
+      <!-- 收益 (716, 38) -> 3 peach ovals -->
+      <path d="M 716 38 L 728 15.5" />
+      <path d="M 716 38 L 726 38" />
+      <path d="M 716 38 L 726 60.5" />
+
+      <!-- 成本 (716, 94.25) -> 2 peach ovals -->
+      <path d="M 716 94.25 L 726 83" />
+      <path d="M 716 94.25 L 726 105.5" />
+
+      <!-- 主体规模 (740, 153) -> 2 peach ovals -->
+      <path d="M 740 153 L 750 141.5" />
+      <path d="M 740 153 L 750 164.5" />
+    </g>
+
+    <!-- Exact 7-Lobe Flat Borderless Horizontal Butter-Yellow Cloud (246x102, centered at 379,206) -->
+    <path
+      d="M 344 169
+         C 358 152, 410 152, 426 169
+         C 457 166, 487 177, 483 196
+         C 507 205, 507 228, 477 233
+         C 456 236, 448 248, 417 251
+         C 401 252, 392 250, 385 248
+         C 370 258, 320 259, 305 239
+         C 299 234, 289 234, 280 232
+         C 254 226, 254 203, 281 195
+         C 282 175, 313 166, 344 169 Z"
+      fill="var(--c5-tint)" />
+  </svg>
+
+  <!-- Central Cloud 2-Line Academic Serif Title -->
+  <div class="cloud-text">
+    <div class="cloud-title" data-edit="1">多主体综合决策建模体系</div>
+    <div class="cloud-sub" data-edit="1">任务 1、2、3、4、5</div>
+  </div>
+
+  <!-- ================= LEFT BRANCH 1: 建模方法 ================= -->
+  <div class="hub-oval" style="left: 152px; top: 45px; width: 92px; height: 32px;">
+    <div class="hub-title" data-edit="1">建模方法</div>
+  </div>
+
+  <div class="blue-box" style="left: 38px; top: 8.5px; width: 104px;" data-edit="1">经济机理模型</div>
+  <div class="blue-box" style="left: 10px; top: 30px; width: 132px;" data-edit="1">层次分析法 (AHP)</div>
+  <div class="blue-box" style="left: 6px; top: 51.5px; width: 136px;" data-edit="1">模糊综合评价模型</div>
+  <div class="blue-box" style="left: 54px; top: 73px; width: 88px;" data-edit="1">博弈论模型</div>
+  <div class="blue-box" style="left: 38px; top: 94.5px; width: 104px;" data-edit="1">逻辑回归分析</div>
+
+  <!-- ================= LEFT BRANCH 2: 模型应用 ================= -->
+  <div class="hub-oval" style="left: 136px; top: 190.5px; width: 92px; height: 32px;">
+    <div class="hub-title" data-edit="1">模型应用</div>
+  </div>
+
+  <div class="blue-box" style="left: 54px; top: 174.5px; width: 72px;" data-edit="1">微观个体</div>
+  <div class="blue-box" style="left: 54px; top: 196.5px; width: 72px;" data-edit="1">中观区域</div>
+  <div class="blue-box" style="left: 54px; top: 218.5px; width: 72px;" data-edit="1">宏观全局</div>
+
+  <!-- ================= LEFT BRANCH 3: 模型检验 ================= -->
+  <div class="hub-oval" style="left: 136px; top: 313px; width: 92px; height: 32px;">
+    <div class="hub-title" data-edit="1">模型检验</div>
+  </div>
+
+  <div class="blue-box" style="left: 38px; top: 308px; width: 88px;" data-edit="1">灵敏度分析</div>
+  <div class="blue-box" style="left: 38px; top: 330.5px; width: 88px;" data-edit="1">稳健性检验</div>
+
+  <!-- ================= RIGHT BRANCH 1: 成本收益分析 (任务 1) ================= -->
+  <div class="hub-oval" style="left: 530px; top: 35px; width: 130px; height: 50px;">
+    <div class="hub-title" data-edit="1">成本收益分析</div>
+    <div class="hub-task" data-edit="1">任务 1</div>
+  </div>
+
+  <div class="blue-box" style="left: 670px; top: 28.25px; width: 46px;" data-edit="1">收益</div>
+  <div class="blue-box" style="left: 670px; top: 84.5px; width: 46px;" data-edit="1">成本</div>
+
+  <div class="peach-oval" style="left: 728px; top: 5px; width: 104px;" data-edit="1">系统稳定性</div>
+  <div class="peach-oval" style="left: 726px; top: 27.5px; width: 106px;" data-edit="1">总产出增长</div>
+  <div class="peach-oval" style="left: 726px; top: 50px; width: 104px;" data-edit="1">资本可得性</div>
+  <div class="peach-oval" style="left: 726px; top: 72.5px; width: 94px;" data-edit="1">基础成本</div>
+  <div class="peach-oval" style="left: 726px; top: 95px; width: 88px;" data-edit="1">风险成本</div>
+
+  <!-- ================= RIGHT BRANCH 2: 多主体策略选择 (任务 2、3) ================= -->
+  <div class="hub-oval" style="left: 516px; top: 137px; width: 144px; height: 50px;">
+    <div class="hub-title" data-edit="1">多主体策略选择</div>
+    <div class="hub-task" data-edit="1">任务 2、3</div>
+  </div>
+
+  <div class="blue-box" style="left: 670px; top: 143.25px; width: 70px;" data-edit="1">主体规模</div>
+  <div class="peach-oval" style="left: 750px; top: 131px; width: 80px;" data-edit="1">大规模</div>
+  <div class="peach-oval" style="left: 750px; top: 154px; width: 80px;" data-edit="1">小规模</div>
+
+  <div class="blue-box" style="left: 670px; top: 180px; width: 152px;" data-edit="1">退出 / 维持原有体制</div>
+
+  <!-- ================= RIGHT BRANCH 3: 协同调控机制 (任务 4) ================= -->
+  <div class="hub-oval" style="left: 530px; top: 230.5px; width: 130px; height: 50px;">
+    <div class="hub-title" data-edit="1">协同调控机制</div>
+    <div class="hub-task" data-edit="1">任务 4</div>
+  </div>
+
+  <div class="blue-box" style="left: 670px; top: 224px; width: 72px;" data-edit="1">个体约束</div>
+  <div class="blue-box" style="left: 670px; top: 245.5px; width: 72px;" data-edit="1">区域治理</div>
+  <div class="blue-box" style="left: 670px; top: 267px; width: 72px;" data-edit="1">全局监管</div>
+
+  <!-- ================= RIGHT BRANCH 4: 长期影响评估 (任务 5) ================= -->
+  <div class="hub-oval" style="left: 522px; top: 312.5px; width: 138px; height: 50px;">
+    <div class="hub-title" data-edit="1">长期影响评估</div>
+    <div class="hub-task" data-edit="1">任务 5</div>
+  </div>
+
+  <div class="blue-box" style="left: 670px; top: 306px; width: 118px;" data-edit="1">对核心支撑系统</div>
+  <div class="blue-box" style="left: 670px; top: 327.5px; width: 148px;" data-edit="1">对局部、区域、全局</div>
+  <div class="blue-box" style="left: 670px; top: 349px; width: 132px;" data-edit="1">对跨主体协同关系</div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>离散事件优先级匹配与循环仿真流程图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #141414;
+    --ink-secondary: #141414;
+    --ink-muted: #262626;
+    --grid-line: #FFFFFF;
+
+    --c1: #141414;
+    --c1-soft: #FFFFFF;
+    --c1-tint: #FFFFFF;
+    --c1-ink: #141414;
+
+    --c2: #141414;
+    --c2-soft: #FFFFFF;
+    --c2-tint: #FFFFFF;
+    --c2-ink: #141414;
+
+    --c3: #141414;
+    --c3-soft: #FFFFFF;
+    --c3-tint: #FFFFFF;
+    --c3-ink: #141414;
+
+    --c4: #141414;
+    --c4-soft: #FFFFFF;
+    --c4-tint: #FFFFFF;
+    --c4-ink: #141414;
+
+    --c5: #141414;
+    --c5-soft: #FFFFFF;
+    --c5-tint: #FFFFFF;
+    --c5-ink: #141414;
+
+    --c6: #141414;
+    --c6-soft: #FFFFFF;
+    --c6-tint: #FFFFFF;
+    --c6-ink: #141414;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 624px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* Phase 3 Enclosing Solid Box */
+  .phase3-box {
+    position: absolute;
+    left: 354px;
+    top: 208px;
+    width: 242px;
+    height: 284px;
+    border-radius: 0px;
+    background: var(--c3-soft);
+    border: 2px solid var(--c3);
+    z-index: 1;
+  }
+
+  .phase3-footer {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 5px;
+    height: 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 2px;
+  }
+
+  .phase3-footer-line {
+    font-size: 14.5px;
+    font-weight: 700;
+    line-height: 1.26;
+    color: var(--ink-primary);
+    letter-spacing: 0.2px;
+  }
+
+  /* SVG Connector Layer */
+  .wires-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 624px;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  /* Base Flowchart Nodes */
+  .node {
+    position: absolute;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: var(--canvas-bg);
+  }
+
+  .node-text {
+    font-size: 16.5px;
+    font-weight: 700;
+    line-height: 1.24;
+    color: var(--ink-primary);
+    letter-spacing: 0.3px;
+  }
+
+  /* Left Column Ovals */
+  .oval {
+    left: 120px;
+    width: 148px;
+    height: 56px;
+    border-radius: 50%;
+    padding: 2px 10px;
+  }
+  .oval-p1 {
+    top: 22px;
+    border: 2px solid var(--c1);
+    background: var(--c1-soft);
+  }
+  .oval-p2 {
+    top: 128px;
+    border: 2px solid var(--c2);
+    background: var(--c2-soft);
+  }
+
+  /* Sharp Academic Rectangles (Uniform 148x56 / 148x54) */
+  .rect-box {
+    width: 148px;
+    height: 56px;
+    border-radius: 0px;
+    padding: 4px 8px;
+  }
+
+  .rect-p1 {
+    left: 404px;
+    top: 22px;
+    border: 2px solid var(--c1);
+    background: var(--c1-soft);
+  }
+  .rect-p2 {
+    left: 404px;
+    top: 128px;
+    border: 2px solid var(--c2);
+    background: var(--c2-soft);
+  }
+
+  .rect-prio {
+    left: 404px;
+    width: 148px;
+    height: 54px;
+    border-radius: 0px;
+    border: 2px solid var(--c3);
+    background: var(--canvas-bg);
+    padding: 4px 8px;
+  }
+  .prio-1 { top: 220px; }
+  .prio-2 { top: 302px; }
+  .prio-k { top: 384px; }
+
+  .rect-success {
+    left: 120px;
+    top: 400px;
+    border: 2px solid var(--c4);
+    background: var(--c4-soft);
+    justify-content: flex-start;
+    padding-top: 11px;
+  }
+
+  .rect-death {
+    left: 120px;
+    top: 516px;
+    border: 2px solid var(--c5);
+    background: var(--c5-soft);
+    justify-content: flex-start;
+    padding-top: 11px;
+  }
+
+  .rect-update {
+    left: 404px;
+    top: 516px;
+    border: 2px solid var(--c6);
+    background: var(--c6-soft);
+  }
+
+  /* Diamond Decision Node (Operation) */
+  .diamond-wrap {
+    position: absolute;
+    left: 120px;
+    top: 234px;
+    width: 148px;
+    height: 108px;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  .diamond-svg {
+    position: absolute;
+    inset: 0;
+    width: 148px;
+    height: 108px;
+    z-index: 0;
+  }
+  .diamond-label {
+    position: relative;
+    z-index: 1;
+    font-size: 16.5px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--ink-primary);
+    letter-spacing: 0.3px;
+  }
+
+  /* Plain Borderless Academic Text Annotations */
+  .edge-label {
+    position: absolute;
+    z-index: 4;
+    font-size: 14.3px;
+    font-weight: 700;
+    line-height: 1.24;
+    color: var(--ink-primary);
+    text-align: center;
+    background: transparent;
+    border: none;
+    padding: 0;
+  }
+
+  .lbl-poisson-1-top { left: 274px; top: 26px; width: 124px; }
+  .lbl-poisson-1-bot { left: 274px; top: 54px; width: 124px; }
+
+  .lbl-poisson-2-top { left: 274px; top: 132px; width: 124px; }
+  .lbl-poisson-2-bot { left: 274px; top: 160px; width: 124px; }
+
+  .lbl-phase-1 { left: 598px; top: 26px; width: 76px; }
+  .lbl-round-start { left: 555px; top: 55px; width: 120px; }
+  .lbl-phase-2 { left: 598px; top: 146px; width: 76px; }
+  .lbl-phase-3 { left: 598px; top: 237px; width: 76px; }
+  .lbl-inc-time { left: 598px; top: 310px; width: 76px; line-height: 1.3; }
+
+  .lbl-failure { left: 204px; top: 342px; width: 98px; }
+  .lbl-rejoin { left: 316px; top: 505px; width: 84px; text-align: left; padding-left: 3px; }
+  .lbl-linear-death { left: 272px; top: 551px; width: 128px; line-height: 1.25; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Phase 3 Enclosing Solid Box -->
+  <div class="phase3-box">
+    <div class="phase3-footer">
+      <div class="phase3-footer-line" data-edit="1">执行递归规则：</div>
+      <div class="phase3-footer-line" data-edit="1">自底向上优先级</div>
+    </div>
+  </div>
+
+  <!-- SVG Connectors & Arrows -->
+  <svg class="wires-svg" viewBox="0 0 800 624" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-c1" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="6.8" markerHeight="6.8" orient="auto">
+        <path d="M 1 1.6 L 9.2 5 L 1 8.4 L 2.6 5 Z" style="fill: var(--c1);" />
+      </marker>
+      <marker id="arr-c2" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="6.8" markerHeight="6.8" orient="auto">
+        <path d="M 1 1.6 L 9.2 5 L 1 8.4 L 2.6 5 Z" style="fill: var(--c2);" />
+      </marker>
+      <marker id="arr-c3" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="6.8" markerHeight="6.8" orient="auto">
+        <path d="M 1 1.6 L 9.2 5 L 1 8.4 L 2.6 5 Z" style="fill: var(--c3);" />
+      </marker>
+      <marker id="arr-c4" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="6.8" markerHeight="6.8" orient="auto">
+        <path d="M 1 1.6 L 9.2 5 L 1 8.4 L 2.6 5 Z" style="fill: var(--c4);" />
+      </marker>
+      <marker id="arr-c5" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="6.8" markerHeight="6.8" orient="auto">
+        <path d="M 1 1.6 L 9.2 5 L 1 8.4 L 2.6 5 Z" style="fill: var(--c5);" />
+      </marker>
+      <marker id="arr-c5-start" viewBox="0 0 10 10" refX="1.2" refY="5" markerWidth="6.8" markerHeight="6.8" orient="auto">
+        <path d="M 9 1.6 L 0.8 5 L 9 8.4 L 7.4 5 Z" style="fill: var(--c5);" />
+      </marker>
+      <marker id="arr-c6" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="6.8" markerHeight="6.8" orient="auto">
+        <path d="M 1 1.6 L 9.2 5 L 1 8.4 L 2.6 5 Z" style="fill: var(--c6);" />
+      </marker>
+      <marker id="arr-ink" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="6.8" markerHeight="6.8" orient="auto">
+        <path d="M 1 1.6 L 9.2 5 L 1 8.4 L 2.6 5 Z" style="fill: var(--ink-primary);" />
+      </marker>
+    </defs>
+
+    <!-- Phase 1: Patients oval -> Receive New Patients -->
+    <line x1="268" y1="50" x2="403" y2="50" style="stroke: var(--c1); stroke-width: 1.65;" marker-end="url(#arr-c1)" />
+
+    <!-- Phase 1 -> Phase 2 -->
+    <line x1="478" y1="78" x2="478" y2="127" style="stroke: var(--ink-primary); stroke-width: 1.65;" marker-end="url(#arr-ink)" />
+
+    <!-- Phase 2: Organs oval -> Receive New Organs -->
+    <line x1="268" y1="156" x2="403" y2="156" style="stroke: var(--c2); stroke-width: 1.65;" marker-end="url(#arr-c2)" />
+
+    <!-- Phase 2 -> Phase 3 outer box -->
+    <line x1="478" y1="184" x2="478" y2="207" style="stroke: var(--ink-primary); stroke-width: 1.65;" marker-end="url(#arr-ink)" />
+
+    <!-- Inside Phase 3: Priority 1 -> Priority 2 -->
+    <line x1="478" y1="274" x2="478" y2="301" style="stroke: var(--c3); stroke-width: 1.65;" marker-end="url(#arr-c3)" />
+
+    <!-- Inside Phase 3: Priority 2 -> Last Priority (dotted vertical progression + arrowhead) -->
+    <circle cx="478" cy="360.5" r="1.45" style="fill: var(--c3);" />
+    <circle cx="478" cy="365.5" r="1.45" style="fill: var(--c3);" />
+    <circle cx="478" cy="370.5" r="1.45" style="fill: var(--c3);" />
+    <circle cx="478" cy="375.5" r="1.45" style="fill: var(--c3);" />
+    <polygon points="474.2,377.2 478,383.6 481.8,377.2 478,378.6" style="fill: var(--c3);" />
+
+    <!-- Converging arrows: Priority 1, 2, Last -> Operation diamond right vertex -->
+    <line x1="404" y1="247" x2="269.5" y2="287" style="stroke: var(--c3); stroke-width: 1.65;" marker-end="url(#arr-c3)" />
+    <line x1="404" y1="329" x2="269.5" y2="288.5" style="stroke: var(--c3); stroke-width: 1.65;" marker-end="url(#arr-c3)" />
+    <line x1="404" y1="411" x2="268.5" y2="290" style="stroke: var(--c3); stroke-width: 1.65;" marker-end="url(#arr-c3)" />
+
+    <!-- Operation diamond bottom vertex -> Success -->
+    <line x1="194" y1="342" x2="194" y2="399" style="stroke: var(--c4); stroke-width: 1.65;" marker-end="url(#arr-c4)" />
+
+    <!-- Failure sharp orthogonal branch: horizontal right -> vertical down to upper Death/Update line -->
+    <polyline points="194,364 312,364 312,529" fill="none" style="stroke: var(--c5); stroke-width: 1.65; stroke-linejoin: miter;" />
+
+    <!-- Upper bidirectional solid arrow: Death <-> Simulate Death Update Data -->
+    <line x1="269.5" y1="529" x2="402.5" y2="529" style="stroke: var(--c5); stroke-width: 1.65;" marker-start="url(#arr-c5-start)" marker-end="url(#arr-c5)" />
+
+    <!-- Lower leftward solid arrow: Simulate Death Update Data -> Death -->
+    <line x1="404" y1="545" x2="269.5" y2="545" style="stroke: var(--c5); stroke-width: 1.65;" marker-end="url(#arr-c5)" />
+
+    <!-- Phase 3 outer box bottom -> Simulate Death Update Data -->
+    <line x1="478" y1="492" x2="478" y2="515" style="stroke: var(--ink-primary); stroke-width: 1.65;" marker-end="url(#arr-ink)" />
+
+    <!-- Far-right sharp 90-degree outer time-round return loop -->
+    <polyline points="478,572 478,598 678,598 678,50 553.5,50" fill="none" style="stroke: var(--c6); stroke-width: 1.65; stroke-linejoin: miter;" marker-end="url(#arr-c6)" />
+  </svg>
+
+  <!-- Left Input Ovals -->
+  <div class="node oval oval-p1">
+    <div class="node-text" data-edit="1">待服务对象</div>
+  </div>
+
+  <div class="node oval oval-p2">
+    <div class="node-text" data-edit="1">可分配资源</div>
+  </div>
+
+  <!-- Right Column Core Process Rectangles -->
+  <div class="node rect-box rect-p1">
+    <div class="node-text" data-edit="1">接收新增<br>服务对象</div>
+  </div>
+
+  <div class="node rect-box rect-p2">
+    <div class="node-text" data-edit="1">接收新增<br>可用资源</div>
+  </div>
+
+  <!-- Priority Matching Rectangles inside Phase 3 -->
+  <div class="node rect-prio prio-1">
+    <div class="node-text" data-edit="1">优先级 1 匹配</div>
+  </div>
+
+  <div class="node rect-prio prio-2">
+    <div class="node-text" data-edit="1">优先级 2 匹配</div>
+  </div>
+
+  <div class="node rect-prio prio-k">
+    <div class="node-text" data-edit="1">末级优先级<br>匹配</div>
+  </div>
+
+  <!-- Operation Diamond Node -->
+  <div class="diamond-wrap">
+    <svg class="diamond-svg" viewBox="0 0 148 108" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="74,1.5 146.5,54 74,106.5 1.5,54" style="fill: var(--c4-soft); stroke: var(--c4); stroke-width: 1.65; stroke-linejoin: miter;" />
+    </svg>
+    <div class="diamond-label" data-edit="1">执行调度</div>
+  </div>
+
+  <!-- Bottom-Left Outcome Rectangles -->
+  <div class="node rect-box rect-success">
+    <div class="node-text" data-edit="1">分配成功</div>
+  </div>
+
+  <div class="node rect-box rect-death">
+    <div class="node-text" data-edit="1">流失淘汰</div>
+  </div>
+
+  <!-- Bottom-Right State Update Rectangle -->
+  <div class="node rect-box rect-update">
+    <div class="node-text" data-edit="1">模拟流失<br>更新数据</div>
+  </div>
+
+  <!-- Plain Edge & Phase Annotations -->
+  <div class="edge-label lbl-poisson-1-top" data-edit="1">泊松过程</div>
+  <div class="edge-label lbl-poisson-1-bot" data-edit="1">输入</div>
+
+  <div class="edge-label lbl-poisson-2-top" data-edit="1">泊松过程</div>
+  <div class="edge-label lbl-poisson-2-bot" data-edit="1">输入</div>
+
+  <div class="edge-label lbl-phase-1" data-edit="1">阶段 1</div>
+  <div class="edge-label lbl-round-start" data-edit="1">新一轮周期开始</div>
+  <div class="edge-label lbl-phase-2" data-edit="1">阶段 2</div>
+  <div class="edge-label lbl-phase-3" data-edit="1">阶段 3</div>
+  <div class="edge-label lbl-inc-time" data-edit="1">时间步<br>递增</div>
+
+  <div class="edge-label lbl-failure" data-edit="1">失败</div>
+  <div class="edge-label lbl-rejoin" data-edit="1">重入系统</div>
+  <div class="edge-label lbl-linear-death" data-edit="1">失效率与<br>等待时间<br>呈线性关系</div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>动态指标—目标优先级网络系统动力学流程图</title>
+<style>
+:root {
+  --canvas-bg: #ffffff;
+  --ink-primary: #222222;
+  --ink-secondary: #333333;
+  --ink-muted: #999999;
+  --grid-line: #333333;
+
+  --c1: #ffb366;
+  --c1-soft: #ffe0b2;
+  --c1-tint: #fff3e0;
+  --c1-ink: #ff9e2c;
+
+  --c2: #ff9999;
+  --c2-soft: #ffcccc;
+  --c2-tint: #ffcdd2;
+  --c2-ink: #e57373;
+
+  --c3: #99ff99;
+  --c3-soft: #c8e6c9;
+  --c3-tint: #e8f5e9;
+  --c3-ink: #66bb6a;
+
+  --c4: #99ffff;
+  --c4-soft: #b2ebf2;
+  --c4-tint: #e0f7fa;
+  --c4-ink: #26c6da;
+
+  --c5: #99ccff;
+  --c5-soft: #bbdefb;
+  --c5-tint: #c9e7ff;
+  --c5-ink: #4da6ff;
+
+  --c6: #333333;
+  --c6-soft: #ffffff;
+  --c6-tint: #f5f5f5;
+  --c6-ink: #222222;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--canvas-bg);
+  font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+  color: var(--ink-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+.fig {
+  position: relative;
+  width: 760px;
+  height: 788px;
+  background: var(--canvas-bg);
+  overflow: hidden;
+}
+
+.layer-svg {
+  position: absolute;
+  inset: 0;
+  width: 760px;
+  height: 788px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.layer-frame-svg {
+  position: absolute;
+  inset: 0;
+  width: 760px;
+  height: 788px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.node {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.22;
+}
+
+.label-top {
+  z-index: 4;
+}
+
+/* Main System Dynamics Title */
+.sd-title {
+  left: 170px;
+  top: 15px;
+  width: 420px;
+  height: 44px;
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--c6-ink);
+  letter-spacing: 0.6px;
+}
+
+/* Task 1 Flat Orange Inputs */
+.input-orange {
+  height: 40px;
+  border-radius: 5px;
+  background: var(--c1);
+  color: var(--ink-primary);
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+.norm-label {
+  left: 332px;
+  top: 115px;
+  width: 96px;
+  height: 22px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  background: transparent;
+}
+
+/* Flat Coral-Pink SDG Container */
+.sdg-box {
+  position: absolute;
+  left: 177px;
+  top: 146px;
+  width: 406px;
+  height: 86px;
+  border-radius: 5px;
+  background: var(--c2);
+  z-index: 2;
+}
+
+.sdg-title {
+  position: absolute;
+  left: 0;
+  top: 11px;
+  width: 100%;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.sub-ind {
+  position: absolute;
+  top: 46px;
+  height: 27px;
+  border-radius: 4px;
+  background: var(--c2-soft);
+  color: var(--ink-secondary);
+  font-size: 13.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Full-Inner-Width Flat Network Bars (Strictly Inside Dashed Frame) */
+.net-bar {
+  position: absolute;
+  left: 177px;
+  width: 406px;
+  border-radius: 5px;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+.net-bar-green {
+  top: 316px;
+  height: 40px;
+  background: var(--c3);
+}
+
+.net-bar-cyan {
+  top: 450px;
+  height: 42px;
+  background: var(--c4);
+}
+
+/* Flat Auxiliary Boxes */
+.aux-box {
+  border-radius: 4px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  flex-direction: column;
+  padding: 2px 4px;
+}
+
+.aux-green {
+  background: var(--c3-soft);
+}
+
+.aux-cyan {
+  background: var(--c4-soft);
+}
+
+.aux-blue {
+  background: var(--c5-tint);
+}
+
+/* Flat Sky-Blue Core Boxes (Priority of Goals & Development Prediction) */
+.core-blue {
+  border-radius: 5px;
+  background: var(--c5);
+  color: var(--ink-primary);
+  font-size: 15px;
+  font-weight: 700;
+  flex-direction: column;
+}
+
+/* Right 5 Compact Cyan Metric Boxes */
+.metric-box {
+  left: 513px;
+  width: 70px;
+  height: 25px;
+  border-radius: 4px;
+  background: var(--c4-soft);
+  color: var(--ink-primary);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+/* Text Overlaid on Wide Block Arrows */
+.block-text {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+/* White Vertical Side Cards with Crisp Colored Outline */
+.side-card {
+  position: absolute;
+  width: 50px;
+  border-radius: 5px;
+  background: var(--canvas-bg);
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: var(--ink-primary);
+  z-index: 2;
+}
+
+.side-left-blue {
+  left: 42px;
+  top: 284px;
+  height: 218px;
+  border: 2px solid var(--c5-ink);
+}
+
+.side-right-red {
+  left: 668px;
+  top: 60px;
+  height: 196px;
+  border: 2px solid var(--c2-ink);
+}
+
+.side-right-green {
+  left: 668px;
+  top: 284px;
+  height: 218px;
+  border: 2px solid var(--c3-ink);
+}
+
+/* Plain Gray Task Labels (No Box, No Border) */
+.task-text {
+  position: absolute;
+  color: var(--ink-muted);
+  font-size: 13.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 4;
+}
+
+.task-vert {
+  width: 20px;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing: 2px;
+}
+
+/* Small Side Arrow Labels (Plain Text, No Box) */
+.side-label {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+/* Bottom DIG-NP Title (Inside Sharp Dashed Box Drawn in SVG) */
+.gen-title {
+  left: 42px;
+  top: 730px;
+  width: 676px;
+  height: 44px;
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--c6-ink);
+  letter-spacing: 0.4px;
+}
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Background Vector Layer: All Flat Borderless Block Arrows & Thin Connectors -->
+  <svg class="layer-svg" viewBox="0 0 760 788" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M1,1.5 L9,5 L1,8.5 Z" fill="var(--c1-ink)"/>
+      </marker>
+      <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1,1.5 L9,5 L1,8.5 Z" fill="var(--c3-soft)"/>
+      </marker>
+      <marker id="arr-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1,1.5 L9,5 L1,8.5 Z" fill="var(--c4-soft)"/>
+      </marker>
+      <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1,1.5 L9,5 L1,8.5 Z" fill="var(--c5-soft)"/>
+      </marker>
+      <marker id="arr-black" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1,1.5 L9,5 L1,8.5 Z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- Task 1 Orange Normalization Bracket & Down Arrow (continuous line through label, like original) -->
+    <path d="M 277,112 L 277,128 L 483,128 L 483,112" fill="none" stroke="var(--c1-ink)" stroke-width="1.6" stroke-linejoin="round"/>
+    <line x1="380" y1="128" x2="380" y2="144" stroke="var(--c1-ink)" stroke-width="1.6" marker-end="url(#arr-orange)"/>
+
+    <!-- Wide Flat Block Arrow 1: SDG -> Indicator Network -->
+    <polygon points="365,233 395,233 395,280 418,280 380,315 342,280 365,280" fill="var(--c2-tint)"/>
+
+    <!-- Wide Flat Block Arrow 2: Indicator Network -> Goal Network -->
+    <polygon points="365,357 395,357 395,406 426,406 380,449 334,406 365,406" fill="var(--c3-soft)"/>
+
+    <!-- Thin Pale-Green Side Arrows into Arrow 2 -->
+    <line x1="283" y1="399" x2="335" y2="399" stroke="var(--c3-soft)" stroke-width="2.2" marker-end="url(#arr-green)"/>
+    <line x1="477" y1="399" x2="425" y2="399" stroke="var(--c3-soft)" stroke-width="2.2" marker-end="url(#arr-green)"/>
+
+    <!-- Wide Flat Block Arrow 3: Goal Network -> Priority of Goals -->
+    <polygon points="366,493 394,493 394,524 422,524 380,555 338,524 366,524" fill="var(--c4-soft)"/>
+
+    <!-- Thin Pale-Cyan Arrow: Entropy Weight -> Arrow 3 -->
+    <line x1="277" y1="527" x2="335" y2="527" stroke="var(--c4-soft)" stroke-width="2.2" marker-end="url(#arr-cyan)"/>
+
+    <!-- Wide Flat Block Arrow 4: Priority of Goals -> Development Prediction -->
+    <polygon points="370,601 390,601 390,618 400,618 380,630 360,618 370,618" fill="var(--c5-soft)"/>
+
+    <!-- Wide Flat Block Arrow 5: Development Prediction -> DIG-NP -->
+    <polygon points="368,689 392,689 392,711 411,711 380,729 349,711 368,711" fill="var(--c5-soft)"/>
+
+    <!-- Left Pale-Blue Orthogonal Bus: Max Network Flow & ARIMA -> Development Prediction -->
+    <path d="M 277,615 L 285,615 L 285,663 L 277,663" fill="none" stroke="var(--c5-soft)" stroke-width="1.8" stroke-linejoin="round"/>
+    <line x1="285" y1="654" x2="294" y2="654" stroke="var(--c5-soft)" stroke-width="1.8" marker-end="url(#arr-blue)"/>
+
+    <!-- Right Crisp Black Orthogonal Bus: 5 Metric Boxes -> Priority of Goals -->
+    <path d="M 513,514.5 L 489,514.5 L 489,642.5 L 513,642.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.6" stroke-linejoin="round"/>
+    <line x1="513" y1="546.5" x2="489" y2="546.5" stroke="var(--ink-primary)" stroke-width="1.6"/>
+    <line x1="513" y1="578.5" x2="489" y2="578.5" stroke="var(--ink-primary)" stroke-width="1.6"/>
+    <line x1="513" y1="610.5" x2="489" y2="610.5" stroke="var(--ink-primary)" stroke-width="1.6"/>
+    <line x1="489" y1="578.5" x2="466" y2="578.5" stroke="var(--ink-primary)" stroke-width="1.6" marker-end="url(#arr-black)"/>
+
+    <!-- Left Wide Block Arrows (Goal Inclusion -> Indicator Network & Goal Network) -->
+    <polygon points="93,328 161,328 161,322 176,336 161,350 161,344 93,344" fill="var(--c3-soft)"/>
+    <polygon points="93,463 161,463 161,457 176,471 161,485 161,479 93,479" fill="var(--c4-soft)"/>
+
+    <!-- Right Wide Block Arrows (Goal Achievement -> Indicator Network & Goal Network) -->
+    <polygon points="667,328 599,328 599,322 584,336 599,350 599,344 667,344" fill="var(--c3-soft)"/>
+    <polygon points="667,463 599,463 599,457 584,471 599,485 599,479 667,479" fill="var(--c4-soft)"/>
+
+    <!-- Right Upper Wide Pink Arrow (Impact of Global Crises -> SDG Box) -->
+    <polygon points="667,185 601,185 601,179 585,190 601,201 601,195 667,195" fill="var(--c2-tint)"/>
+
+    <!-- Feedback L-Shaped Flat Pink Block Arrow (Goal Achievement -> SDG Box Bottom-Right) -->
+    <polygon points="667,298 528,298 528,248 536,248 524,233 512,248 520,248 520,306 667,306" fill="var(--c2-tint)"/>
+  </svg>
+
+  <!-- Foreground Dashed Frames Overlay (Sharp 90° Corners, Matching Original Z-Order) -->
+  <svg class="layer-frame-svg" viewBox="0 0 760 788" xmlns="http://www.w3.org/2000/svg">
+    <!-- Main System Dynamics Sharp Dashed Frame -->
+    <rect x="168" y="14" width="424" height="674" fill="none" stroke="var(--c6)" stroke-width="1.6" stroke-dasharray="7 4"/>
+    <!-- Horizontal Dashed Header Divider -->
+    <line x1="168" y1="60" x2="592" y2="60" stroke="var(--c6)" stroke-width="1.6" stroke-dasharray="7 4"/>
+    <!-- Bottom DIG-NP Sharp Dashed Frame -->
+    <rect x="42" y="730" width="676" height="44" fill="none" stroke="var(--c6)" stroke-width="1.6" stroke-dasharray="7 4"/>
+  </svg>
+
+  <!-- System Dynamics Main Header -->
+  <div class="node sd-title label-top" data-edit="1">系统动力学</div>
+
+  <!-- Task 1 Orange Input Blocks -->
+  <div class="node input-orange" style="left:177px; top:72px; width:199px;" data-edit="1">目标基准值</div>
+  <div class="node input-orange" style="left:384px; top:72px; width:199px;" data-edit="1">多年份数据</div>
+  <div class="node norm-label label-top" data-edit="1">数据标准化</div>
+
+  <!-- Coral-Pink SDG Container & 4 Flat Sub-Indicators -->
+  <div class="sdg-box">
+    <div class="sdg-title" data-edit="1">多维发展目标体系</div>
+    <div class="sub-ind" style="left:16px; width:94px;" data-edit="1">指标 1</div>
+    <div class="sub-ind" style="left:126px; width:94px;" data-edit="1">指标 2</div>
+    <div class="sub-ind" style="left:236px; width:44px;" data-edit="1">…</div>
+    <div class="sub-ind" style="left:296px; width:94px;" data-edit="1">指标 n</div>
+  </div>
+
+  <!-- Block Arrow 1 Label -->
+  <div class="node block-text label-top" style="left:344px; top:250px; width:72px; height:40px;" data-edit="1">
+    <span>指标间</span>
+    <span>相关性</span>
+  </div>
+
+  <!-- Green Bar: Indicator Network (Strictly Inside Main Dashed Frame) -->
+  <div class="net-bar net-bar-green" data-edit="1">指标关联网络</div>
+
+  <!-- Middle Interaction Row -->
+  <div class="node aux-box aux-green" style="left:177px; top:373px; width:106px; height:52px;" data-edit="1">相关系数</div>
+  <div class="node block-text label-top" style="left:340px; top:374px; width:80px; height:50px;" data-edit="1">
+    <span>目标间</span>
+    <span>交互作用</span>
+  </div>
+  <div class="node aux-box aux-green" style="left:477px; top:373px; width:106px; height:52px;" data-edit="1">变异系数</div>
+
+  <!-- Cyan Bar: Goal Network (Strictly Inside Main Dashed Frame) -->
+  <div class="net-bar net-bar-cyan" data-edit="1">目标关联网络</div>
+
+  <!-- Entropy Weight & Priority Score -->
+  <div class="node aux-box aux-cyan" style="left:177px; top:506px; width:100px; height:42px;" data-edit="1">熵权法</div>
+  <div class="node block-text label-top" style="left:342px; top:502px; width:76px; height:38px;" data-edit="1">
+    <span>优先级</span>
+    <span>得分</span>
+  </div>
+
+  <!-- Priority of Goals -->
+  <div class="node core-blue" style="left:296px; top:556px; width:168px; height:44px;" data-edit="1">目标优先级排序</div>
+
+  <!-- Right 5 Compact Cyan Metric Boxes -->
+  <div class="node metric-box" style="top:502px;" data-edit="1">NE</div>
+  <div class="node metric-box" style="top:534px;" data-edit="1">WEC</div>
+  <div class="node metric-box" style="top:566px;" data-edit="1">BC</div>
+  <div class="node metric-box" style="top:598px;" data-edit="1">SRI</div>
+  <div class="node metric-box" style="top:630px;" data-edit="1">SMNF</div>
+
+  <!-- Initiate Priority Label -->
+  <div class="node block-text label-top" style="left:334px; top:604px; width:92px; height:20px; font-size:13.5px;" data-edit="1">初始优先级</div>
+
+  <!-- Left Prediction Methods Stack -->
+  <div class="node aux-box aux-blue" style="left:177px; top:589px; width:100px; height:52px;" data-edit="1">
+    <span>最大</span>
+    <span>网络流</span>
+  </div>
+  <div class="node aux-box aux-blue" style="left:177px; top:649px; width:100px; height:28px;" data-edit="1">ARIMA</div>
+
+  <!-- Development Prediction -->
+  <div class="node core-blue" style="left:296px; top:631px; width:168px; height:47px;" data-edit="1">
+    <span>发展趋势</span>
+    <span>动态预测</span>
+  </div>
+
+  <!-- Left Vertical Card: Goal Inclusion (Task 3) -->
+  <div class="task-text task-vert" style="left:15px; top:361px; height:64px;" data-edit="1">任务三</div>
+  <div class="side-card side-left-blue" data-edit="1">新目标动态纳入</div>
+  <div class="node side-label label-top" style="left:94px; top:319px; width:72px; height:34px;" data-edit="1">
+    <span>新增指标</span>
+    <span>节点</span>
+  </div>
+  <div class="node side-label label-top" style="left:94px; top:454px; width:72px; height:34px;" data-edit="1">
+    <span>新增目标</span>
+    <span>节点</span>
+  </div>
+
+  <!-- Right Upper Vertical Card: Impact of Global Crises (Task 4) -->
+  <div class="task-text task-vert" style="left:725px; top:126px; height:64px;" data-edit="1">任务四</div>
+  <div class="side-card side-right-red" data-edit="1">外部危机冲击</div>
+  <div class="node side-label label-top" style="left:593px; top:142px; width:74px; height:36px;" data-edit="1">
+    <span>改变指标值</span>
+    <span>与相关性</span>
+  </div>
+
+  <!-- Feedback Loop Label (Indicators Reach Target Value) -->
+  <div class="node side-label label-top" style="left:594px; top:261px; width:72px; height:34px;" data-edit="1">
+    <span>指标达到</span>
+    <span>目标值</span>
+  </div>
+
+  <!-- Right Lower Vertical Card: Goal Achievement (Task 3) -->
+  <div class="task-text task-vert" style="left:725px; top:361px; height:64px;" data-edit="1">任务三</div>
+  <div class="side-card side-right-green" data-edit="1">阶段目标达成</div>
+  <div class="node side-label label-top" style="left:594px; top:319px; width:72px; height:34px;" data-edit="1">
+    <span>移除指标</span>
+    <span>节点</span>
+  </div>
+  <div class="node side-label label-top" style="left:594px; top:454px; width:72px; height:34px;" data-edit="1">
+    <span>移除目标</span>
+    <span>节点</span>
+  </div>
+
+  <!-- Task 1 & Task 2 Plain Gray Vertical Labels -->
+  <div class="task-text task-vert" style="left:141px; top:76px; height:64px;" data-edit="1">任务一</div>
+  <div class="task-text task-vert" style="left:141px; top:576px; height:64px;" data-edit="1">任务二</div>
+
+  <!-- Task 5 Bottom Generalization Section -->
+  <div class="task-text" style="left:46px; top:706px; width:50px; height:22px;" data-edit="1">任务五</div>
+  <div class="node side-label label-top" style="left:408px; top:698px; width:68px; height:24px; font-size:14px;" data-edit="1">模型泛化</div>
+  <div class="node gen-title label-top" data-edit="1">动态指标—目标优先级网络框架 (DIG-NP)</div>
+</div>
+</body>
+</html>

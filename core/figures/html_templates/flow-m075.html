@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多利益主体协同与可持续发展综合建模框架</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #1F262E;
+    --ink-secondary: #2B333D;
+    --ink-muted: #525B66;
+    --grid-line: #CBD2D9;
+
+    --c1: #5A9EC0;
+    --c1-tint: #ADD5E9;
+    --c1-soft: #E3F1F8;
+    --c1-ink: #1B3B4B;
+
+    --c2: #FF9676;
+    --c2-tint: #F4CEAC;
+    --c2-soft: #FBE9D9;
+    --c2-ink: #5A2815;
+
+    --c3: #92CEB5;
+    --c3-tint: #B1C6B6;
+    --c3-soft: #DDECE5;
+    --c3-ink: #1C4535;
+
+    --c4: #DDD38C;
+    --c4-tint: #F9FAD7;
+    --c4-soft: #FCFCE8;
+    --c4-ink: #4A4416;
+
+    --c5: #C9A6BD;
+    --c5-tint: #F8E8F2;
+    --c5-soft: #FCF4F9;
+    --c5-ink: #4A2B3F;
+
+    --c6: #C88376;
+    --c6-tint: #DCA297;
+    --c6-soft: #F2DBD6;
+    --c6-ink: #52241D;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 692px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* Full-canvas SVG layer for dashed frames and crisp connectors */
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 692px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Base academic outlined box */
+  .box {
+    position: absolute;
+    border: 1.45px solid var(--ink-secondary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--ink-primary);
+    font-weight: 400;
+    line-height: 1.2;
+    z-index: 3;
+  }
+
+  /* Top overall title banner */
+  .master-banner {
+    left: 18px;
+    top: 12px;
+    width: 742px;
+    height: 43px;
+    border-radius: 9px;
+    background: var(--c5-tint);
+    font-size: 19px;
+    letter-spacing: 0.4px;
+  }
+
+  /* Phase headers (Part I & Part II) */
+  .part-box {
+    top: 69px;
+    height: 29px;
+    border-radius: 9px;
+    font-size: 15px;
+    letter-spacing: 0.2px;
+  }
+
+  .part-1 {
+    left: 18px;
+    width: 260px;
+    background: var(--c1-tint);
+  }
+
+  .part-2 {
+    left: 284px;
+    width: 466px;
+    background: var(--c2);
+  }
+
+  /* Part I: 5 mint-green data processing blocks */
+  .data-box {
+    left: 44px;
+    width: 202px;
+    height: 39px;
+    border-radius: 9px;
+    background: var(--c3);
+    font-size: 16px;
+    letter-spacing: 0.3px;
+  }
+
+  /* Part II: Task I / II / III cream banners */
+  .task-box {
+    height: 29px;
+    border-radius: 9px;
+    background: var(--c4-tint);
+    font-size: 15.2px;
+    letter-spacing: 0.2px;
+    padding: 0 10px;
+  }
+
+  /* Part II: Pro 1 - Pro 5 apricot-peach blocks */
+  .pro-box {
+    left: 284px;
+    border-radius: 9px;
+    background: var(--c2-tint);
+    font-size: 14.5px;
+    padding: 0 8px;
+  }
+
+  .pro-box-2line {
+    font-size: 14.2px;
+    line-height: 1.18;
+  }
+
+  /* Part II: Olive-khaki method blocks — signature top-right single-corner rounded rectangle */
+  .method-box {
+    background: var(--c4);
+    border-radius: 0 15px 0 0;
+    font-size: 14.5px;
+    padding: 0 10px;
+  }
+
+  .method-box-slim {
+    border-radius: 0 11px 0 0;
+    font-size: 14.2px;
+  }
+
+  .method-box-tall {
+    border-radius: 0 18px 0 0;
+    font-size: 14.2px;
+    line-height: 1.18;
+  }
+
+  /* Unboxed right-side plain serif outputs */
+  .plain-out {
+    position: absolute;
+    color: var(--ink-primary);
+    font-size: 14.2px;
+    font-weight: 400;
+    line-height: 1.18;
+    text-align: left;
+    white-space: nowrap;
+    z-index: 3;
+  }
+
+  /* Part III bottom banner */
+  .part-3 {
+    left: 18px;
+    top: 616px;
+    width: 742px;
+    height: 29px;
+    border-radius: 9px;
+    background: var(--c6-tint);
+    font-size: 15.2px;
+    letter-spacing: 0.3px;
+  }
+
+  /* Bottom row 3 blocks */
+  .bottom-box {
+    top: 652px;
+    height: 29px;
+    border-radius: 9px;
+    font-size: 14.4px;
+    padding: 0 8px;
+  }
+
+  .p3-pro6 {
+    left: 18px;
+    width: 335px;
+    background: var(--c2-tint);
+  }
+
+  .p3-sens {
+    left: 376px;
+    width: 155px;
+    background: var(--c3-tint);
+  }
+
+  .p3-adv {
+    left: 548px;
+    width: 212px;
+    background: var(--c3-tint);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Inline SVG Layer: Long-Dashed Containers + Crisp Dark Arrows & Orthogonal Brackets -->
+  <svg class="wires" viewBox="0 0 800 692" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- Small crisp dark triangle arrowhead matching original Visio/PPT style -->
+      <marker id="arr-dark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto">
+        <path d="M 0 1.2 L 9.5 5 L 0 8.8 Z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- Left long-dashed container (white interior, starts lower & ends higher than right container) -->
+    <rect x="35" y="151" width="220" height="431" rx="9" ry="9"
+          fill="none" stroke="var(--ink-secondary)" stroke-width="1.8" stroke-dasharray="15 8"/>
+
+    <!-- Right long-dashed container (white interior, creates double vertical dashed divider || with left container) -->
+    <rect x="267" y="108" width="515" height="495" rx="9" ry="9"
+          fill="none" stroke="var(--ink-secondary)" stroke-width="1.8" stroke-dasharray="15 8"/>
+
+    <!-- Part I: 4 thin dark vertical flow arrows between 5 green data blocks (center x=145) -->
+    <line x1="145" y1="214" x2="145" y2="256" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-dark)"/>
+    <line x1="145" y1="297" x2="145" y2="342" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-dark)"/>
+    <line x1="145" y1="383" x2="145" y2="428" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-dark)"/>
+    <line x1="145" y1="469" x2="145" y2="513" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-dark)"/>
+
+    <!-- Task I: Pro 1 thick dark orthogonal bracket (NO arrowheads) -->
+    <path d="M 494 197.5 L 503.5 197.5 M 513 174 L 503.5 174 L 503.5 215.5 L 513 215.5"
+          fill="none" stroke="var(--ink-primary)" stroke-width="2.4" stroke-linejoin="miter"/>
+
+    <!-- Task I: Dual-Goal Planning V-fork diagonal arrows to unboxed benefits -->
+    <line x1="645" y1="215.5" x2="674" y2="205" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-dark)"/>
+    <line x1="645" y1="215.5" x2="674" y2="226.5" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-dark)"/>
+
+    <!-- Task II: Pro 2 thick dark orthogonal bracket (NO arrowheads) -->
+    <path d="M 524 322.5 L 543.5 322.5 M 563 299 L 543.5 299 L 543.5 346 L 563 346"
+          fill="none" stroke="var(--ink-primary)" stroke-width="2.4" stroke-linejoin="miter"/>
+
+    <!-- Task II: Pro 3 thick dark orthogonal bracket (NO arrowheads) -->
+    <path d="M 442 425.5 L 451.5 425.5 M 461 397 L 451.5 397 L 451.5 443 L 461 443"
+          fill="none" stroke="var(--ink-primary)" stroke-width="2.4" stroke-linejoin="miter"/>
+
+    <!-- Task II: Industry Structure short horizontal arrow to unboxed Economic benefits -->
+    <line x1="645" y1="397" x2="670" y2="397" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-dark)"/>
+
+    <!-- Task III: Pro 4 & Pro 5 short thick dark horizontal bars (NO arrowheads) -->
+    <line x1="519" y1="528.5" x2="537" y2="528.5" stroke="var(--ink-primary)" stroke-width="2.4"/>
+    <line x1="522" y1="569.5" x2="537" y2="569.5" stroke="var(--ink-primary)" stroke-width="2.4"/>
+
+    <!-- Part III: 2 thin crisp dark horizontal arrows between bottom 3 blocks -->
+    <line x1="353" y1="666.5" x2="374" y2="666.5" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-dark)"/>
+    <line x1="531" y1="666.5" x2="546" y2="666.5" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-dark)"/>
+  </svg>
+
+  <!-- Top overall title banner -->
+  <div class="box master-banner" data-edit="1">多利益主体协同与可持续发展综合建模框架</div>
+
+  <!-- Phase headers -->
+  <div class="box part-box part-1" data-edit="1">Part I：数据处理与分析</div>
+  <div class="box part-box part-2" data-edit="1">Part II：核心模型构建与求解</div>
+
+  <!-- Part I: 5 Vertical Mint-Green Data Processing Blocks -->
+  <div class="box data-box" style="top: 175px;" data-edit="1">多源数据采集</div>
+  <div class="box data-box" style="top: 258px;" data-edit="1">数据清洗预处理</div>
+  <div class="box data-box" style="top: 344px;" data-edit="1">指标体系构建</div>
+  <div class="box data-box" style="top: 430px;" data-edit="1">数据可视化</div>
+  <div class="box data-box" style="top: 515px;" data-edit="1">数据统计分析</div>
+
+  <!-- Part II — Task I -->
+  <div class="box task-box" style="left: 337px; top: 126px; width: 360px;" data-edit="1">Task I：多利益主体均衡与空间分区</div>
+
+  <div class="box pro-box" style="top: 180px; width: 210px; height: 35px;" data-edit="1">Pro 1：政策与策略设计</div>
+
+  <div class="box method-box method-box-slim" style="left: 513px; top: 162px; width: 218px; height: 24px;" data-edit="1">网格划分法→区域划定</div>
+  <div class="box method-box method-box-tall" style="left: 513px; top: 196px; width: 132px; height: 39px;">
+    <span data-edit="1">双目标规划</span>
+    <span data-edit="1">优化模型</span>
+  </div>
+
+  <div class="plain-out" style="left: 681px; top: 194px;" data-edit="1">生态效益</div>
+  <div class="plain-out" style="left: 681px; top: 218px;" data-edit="1">经济效益</div>
+
+  <!-- Part II — Task II -->
+  <div class="box task-box" style="left: 361px; top: 247px; width: 320px;" data-edit="1">Task II：政策与策略综合评价</div>
+
+  <div class="box pro-box" style="top: 308px; width: 240px; height: 29px;" data-edit="1">Pro 2：最优政策与策略遴选</div>
+  <div class="box method-box" style="left: 563px; top: 283px; width: 196px; height: 32px;" data-edit="1">邻域空间权重分配法</div>
+  <div class="box method-box" style="left: 563px; top: 330px; width: 196px; height: 32px;" data-edit="1">距离综合评价方法</div>
+
+  <div class="box pro-box" style="top: 411px; width: 158px; height: 29px;" data-edit="1">Pro 3：演化趋势预测</div>
+  <div class="box method-box" style="left: 461px; top: 382px; width: 184px; height: 30px;" data-edit="1">产业结构演化模型</div>
+  <div class="box method-box" style="left: 461px; top: 428px; width: 184px; height: 30px;" data-edit="1">Dijkstra 算法</div>
+
+  <div class="plain-out" style="left: 676px; top: 388px;" data-edit="1">经济效益</div>
+  <div class="plain-out" style="left: 651px; top: 434px;" data-edit="1">→空间交互</div>
+
+  <!-- Part II — Task III -->
+  <div class="box task-box" style="left: 370px; top: 472px; width: 320px;" data-edit="1">Task III：模型推广与应用拓展</div>
+
+  <div class="box pro-box pro-box-2line" style="top: 508px; width: 235px; height: 41px;">
+    <span data-edit="1">Pro 4：长期趋势预测</span>
+    <span data-edit="1">与演化规律分析</span>
+  </div>
+  <div class="box method-box" style="left: 537px; top: 514px; width: 185px; height: 29px;" data-edit="1">回归预测模型</div>
+
+  <div class="box pro-box" style="top: 555px; width: 238px; height: 29px;" data-edit="1">Pro 5：模型推广与应用</div>
+  <div class="box method-box" style="left: 537px; top: 555px; width: 216px; height: 29px;" data-edit="1">典型相似区域迁移验证</div>
+
+  <!-- Part III: Result Analysis -->
+  <div class="box part-3" data-edit="1">Part III：结果分析与总结</div>
+
+  <div class="box bottom-box p3-pro6" data-edit="1">Pro 6：非技术性决策建议报告</div>
+  <div class="box bottom-box p3-sens" data-edit="1">敏感性分析</div>
+  <div class="box bottom-box p3-adv" data-edit="1">模型优缺点与改进</div>
+
+</div>
+</body>
+</html>

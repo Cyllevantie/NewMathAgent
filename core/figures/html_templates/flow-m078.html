@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>四象限 U 型枢纽式多阶段建模研究路线图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #111111;
+    --ink-secondary: #1D4E7A;
+    --ink-muted: #4A4A4A;
+    --grid-line: #3F7023;
+
+    /* Exact native TikZ 25% pastel + 75% cyan palette */
+    --c1: #5B6BC0;
+    --c1-soft: #BFBFFF;
+    --c1-tint: #BFBFFF;
+    --c1-ink: #111111;
+
+    --c2: #3F7023;
+    --c2-soft: #BFFFBF;
+    --c2-tint: #BFFFBF;
+    --c2-ink: #111111;
+
+    --c3: #C95B5B;
+    --c3-soft: #FFBFBF;
+    --c3-tint: #FFBFBF;
+    --c3-ink: #111111;
+
+    --c4: #40FFFF;
+    --c4-soft: #BFFFFF;
+    --c4-tint: #BFFFFF;
+    --c4-ink: #111111;
+
+    --c5: #B59F2B;
+    --c5-soft: #FFFFBF;
+    --c5-tint: #FFFFBF;
+    --c5-ink: #111111;
+
+    --c6: #B055B0;
+    --c6-soft: #FFBFFF;
+    --c6-tint: #FFBFFF;
+    --c6-ink: #111111;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 700px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  svg.bg-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 700px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  svg.edges {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 700px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Plain quadrant corner labels (Step 1..4) — NO pill badges */
+  .step-label {
+    position: absolute;
+    font-size: 21px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--ink-primary);
+    line-height: 1.1;
+    letter-spacing: 0.2px;
+    z-index: 3;
+    white-space: nowrap;
+  }
+
+  /* Plain bold-serif highlight text in Step 4 (Surprising Findings) — NO box */
+  .finding-label {
+    position: absolute;
+    left: 444px;
+    top: 146px;
+    width: 112px;
+    text-align: center;
+    font-size: 19.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.28;
+    z-index: 3;
+  }
+
+  /* Shared academic box node: crisp thin black border, zero shadow */
+  .node {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 9px;
+    border: 1.25px solid var(--ink-primary);
+    color: var(--ink-primary);
+    padding: 3px 6px;
+    line-height: 1.22;
+    z-index: 3;
+  }
+
+  .circle-node {
+    border-radius: 50%;
+    padding: 2px;
+  }
+
+  /* Theme fill classes (live recolorable via :root CSS variables) */
+  .f-c1 { background: var(--c1-tint); }
+  .f-c2 { background: var(--c2-tint); }
+  .f-c3 { background: var(--c3-tint); }
+  .f-c4 { background: var(--c4-tint); }
+  .f-c4-hi { background: var(--c4); }
+  .f-c5 { background: var(--c5-tint); }
+
+  /* Typography inside nodes (all >= 14.5px => >= 8.2pt at 160mm print width) */
+  .t-main {
+    font-size: 14.8px;
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+
+  .t-sm {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+
+  .lat {
+    font-style: italic;
+  }
+
+  .lat-bold {
+    font-style: italic;
+    font-weight: 700;
+  }
+
+  /* Central vertical yellow hub */
+  .hub {
+    left: 336.5px;
+    top: 306px;
+    width: 127px;
+    height: 171px;
+    border-radius: 10px;
+    padding: 10px 8px;
+  }
+
+  .hub-text {
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.38;
+    color: var(--ink-primary);
+    letter-spacing: 0.4px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Background Layer: Outer green frame + 4 pastel dashed quadrants -->
+  <svg class="bg-layer" viewBox="0 0 800 700" xmlns="http://www.w3.org/2000/svg">
+    <!-- Outer solid dark olive-green rounded frame -->
+    <rect x="16" y="99" width="768" height="586" rx="10" ry="10"
+          fill="none" stroke="var(--c2)" stroke-width="1.4"/>
+
+    <!-- 4 pastel quadrant fills (each rounded rect rx=11 matching original T-junction notches) -->
+    <rect x="35" y="112" width="365" height="279.5" rx="11" ry="11"
+          fill="var(--c6-soft)" stroke="var(--ink-secondary)" stroke-width="1.5" stroke-dasharray="5 5"/>
+    <rect x="400" y="112" width="365" height="279.5" rx="11" ry="11"
+          fill="var(--c2-soft)" stroke="var(--ink-secondary)" stroke-width="1.5" stroke-dasharray="5 5"/>
+    <rect x="35" y="391.5" width="365" height="278.5" rx="11" ry="11"
+          fill="var(--c1-soft)" stroke="var(--ink-secondary)" stroke-width="1.5" stroke-dasharray="5 5"/>
+    <rect x="400" y="391.5" width="365" height="278.5" rx="11" ry="11"
+          fill="var(--c3-soft)" stroke="var(--ink-secondary)" stroke-width="1.5" stroke-dasharray="5 5"/>
+  </svg>
+
+  <!-- Foreground Connector Layer: crisp solid & dashed black arrows with classic sharp arrowheads -->
+  <svg class="edges" viewBox="0 0 800 700" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 8" refX="9.2" refY="4" markerWidth="8.5" markerHeight="7.5" orient="auto-start-reverse">
+        <path d="M 0.4 0.5 L 9.6 4 L 0.4 7.5 z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- 1. Get problem -> top border of outer green frame -->
+    <line x1="218" y1="65" x2="218" y2="97.5"
+          stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr)"/>
+
+    <!-- 2. Top border of outer green frame -> Solve problem -->
+    <line x1="584" y1="99" x2="584" y2="66.5"
+          stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr)"/>
+
+    <!-- 3. Step 1: Data preprocessing -> Explain variation -->
+    <line x1="218" y1="187" x2="218" y2="210.5"
+          stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr)"/>
+
+    <!-- 4. Step 1: Explain variation -> Correlation analysis -->
+    <line x1="218" y1="263" x2="218" y2="288.5"
+          stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr)"/>
+
+    <!-- 5. Step 1: SIRS & Prophet orthogonal merge bracket -> Explain variation -->
+    <polyline points="118,211 138,211 138,263 118,263"
+              fill="none" stroke="var(--ink-primary)" stroke-width="1.2"/>
+    <line x1="138" y1="237.5" x2="156.5" y2="237.5"
+          stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr)"/>
+
+    <!-- 6. Step 1: Data preprocessing -> Central Hub (sharp 90° orthogonal along Q1/Q4 vertical seam) -->
+    <polyline points="278,161.5 400,161.5 400,304.5"
+              fill="none" stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr)"/>
+
+    <!-- 7. Central Hub -> Prophet feedback loop (sharp 90° orthogonal along Q1/Q2 horizontal seam) -->
+    <polyline points="336.5,391.5 89,391.5 89,292.5"
+              fill="none" stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr)"/>
+
+    <!-- 8. Central Hub -> BP neural networks (sharp 90° orthogonal down Q2/Q3 seam then left) -->
+    <polyline points="400,477 400,576 262.5,576"
+              fill="none" stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr)"/>
+
+    <!-- 9. Step 2: BP neural networks -> Distribution estimation -->
+    <line x1="218" y1="533" x2="218" y2="478.5"
+          stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr)"/>
+
+    <!-- 10. Dashed diagonal: Distribution estimation -> K-means++ -->
+    <line x1="278" y1="468" x2="560.5" y2="550.5"
+          stroke="var(--ink-primary)" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arr)"/>
+
+    <!-- 11. Dashed diagonal: PCA -> BP neural networks -->
+    <line x1="382" y1="614" x2="262" y2="586"
+          stroke="var(--ink-primary)" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arr)"/>
+
+    <!-- 12. Dashed diagonal: PCA -> K-means++ -->
+    <line x1="440" y1="613" x2="560.5" y2="580"
+          stroke="var(--ink-primary)" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arr)"/>
+
+    <!-- 13. Bottom U-shaped solid arrow: BP -> K-means++ (sharp 90° corners below PCA) -->
+    <polyline points="218,619 218,648 613,648 613,620.5"
+              fill="none" stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr)"/>
+
+    <!-- 14. Single continuous bidirectional diagonal arrow: Central Hub <-> K-means++ -->
+    <line x1="464.5" y1="444.5" x2="570.5" y2="531"
+          stroke="var(--ink-primary)" stroke-width="1.25" marker-start="url(#arr)" marker-end="url(#arr)"/>
+
+    <!-- 15. Straight vertical main climb: K-means++ -> Difficulty level -->
+    <line x1="613" y1="513" x2="613" y2="264.5"
+          stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr)"/>
+
+    <!-- 16. Smooth curved sweep: Central Hub -> Difficulty level (beneath Surprising Findings) -->
+    <path d="M 408 306 C 428 220, 488 212, 551.5 220"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr)"/>
+  </svg>
+
+  <!-- Top Entry & Exit Rounded Boxes -->
+  <div class="node f-c2" style="left:158px; top:15px; width:120px; height:50px;" data-edit="1">
+    <span class="t-main" style="font-size:15.5px;">问题提出</span>
+  </div>
+
+  <div class="node f-c1" style="left:524px; top:15px; width:120px; height:50px;" data-edit="1">
+    <span class="t-main" style="font-size:15.5px;">问题求解</span>
+  </div>
+
+  <!-- Quadrant Corner Plain Step Labels -->
+  <div class="step-label" style="left:66px; top:134px;" data-edit="1">Step1</div>
+  <div class="step-label" style="left:676px; top:134px;" data-edit="1">Step4</div>
+  <div class="step-label" style="left:62px; top:632px;" data-edit="1">Step2</div>
+  <div class="step-label" style="left:676px; top:618px;" data-edit="1">Step3</div>
+
+  <!-- Step 1 Nodes -->
+  <div class="node circle-node f-c4" style="left:60px; top:182px; width:58px; height:58px;" data-edit="1">
+    <span class="t-sm lat">SIRS</span>
+  </div>
+
+  <div class="node circle-node f-c4" style="left:60px; top:233px; width:58px; height:58px;" data-edit="1">
+    <span class="t-sm lat" style="line-height:1.05;">Prop-<br>het</span>
+  </div>
+
+  <div class="node f-c1" style="left:158px; top:136px; width:120px; height:51px;" data-edit="1">
+    <span class="t-main">数据预处理</span>
+  </div>
+
+  <div class="node f-c2" style="left:158px; top:212px; width:120px; height:51px;" data-edit="1">
+    <span class="t-main">时序波动解释</span>
+  </div>
+
+  <div class="node f-c3" style="left:158px; top:290px; width:120px; height:51px;" data-edit="1">
+    <span class="t-main">相关性分析</span>
+  </div>
+
+  <!-- Central Tall Yellow Hub (Word attributes) -->
+  <div class="node f-c5 hub" data-edit="1">
+    <div class="hub-text">核心特征<br>属性集</div>
+  </div>
+
+  <!-- Step 2 Nodes -->
+  <div class="node f-c3" style="left:158px; top:426px; width:120px; height:51px;" data-edit="1">
+    <span class="t-main">目标响应<br>分布估计</span>
+  </div>
+
+  <div class="node circle-node f-c4" style="left:175px; top:533px; width:86px; height:86px;" data-edit="1">
+    <span class="t-main"><span class="lat-bold">BP</span><br>神经网络</span>
+  </div>
+
+  <!-- Bottom Seam Bright Cyan Node: PCA -->
+  <div class="node f-c4-hi" style="left:382px; top:598px; width:58px; height:37px; border-radius:8px;" data-edit="1">
+    <span class="t-main lat-bold">PCA</span>
+  </div>
+
+  <!-- Step 3 Nodes -->
+  <div class="node f-c1" style="left:492px; top:422px; width:104px; height:45px;" data-edit="1">
+    <span class="t-main">相关性分析</span>
+  </div>
+
+  <div class="node circle-node f-c4" style="left:560px; top:513px; width:106px; height:106px;" data-edit="1">
+    <span class="t-main" style="font-size:16px;"><span class="lat-bold">K-means</span><br><span class="lat-bold">++</span></span>
+  </div>
+
+  <!-- Step 4 Nodes -->
+  <div class="finding-label" data-edit="1">关键发现<br>与拓展</div>
+
+  <div class="node f-c3" style="left:553px; top:212px; width:120px; height:51px;" data-edit="1">
+    <span class="t-main">综合难度<br>等级评估</span>
+  </div>
+
+  <div class="node f-c1" style="left:482px; top:288px; width:122px; height:48px;" data-edit="1">
+    <span class="t-sm">孤立森林<br><span class="lat">Isolation Forest</span></span>
+  </div>
+
+  <!-- Right Seam Bright Cyan Node: Sensitivity Analysis -->
+  <div class="node f-c4-hi" style="left:638px; top:366px; width:120px; height:51px;" data-edit="1">
+    <span class="t-main">灵敏度分析</span>
+  </div>
+</div>
+</body>
+</html>

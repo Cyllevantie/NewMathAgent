@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>四象限多问题协同建模研究路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #2b2b2b;
+    --ink-muted: #555555;
+    --grid-line: #cccccc;
+
+    /* c1: 深海军蓝 (ARIMA/LSTM 实心条 & 线性/树模型浅蓝 & Stacking 深靛文字) */
+    --c1: #1f4e78;
+    --c1-soft: #eef3f8;
+    --c1-tint: #c0d2f1;
+    --c1-ink: #262574;
+
+    /* c2: 暖焦橙与奶油浅黄 (问题一面板底色 & 高难度/分布占比橙条) */
+    --c2: #c35a11;
+    --c2-soft: #fff9e5;
+    --c2-tint: #f8e4c8;
+    --c2-ink: #7f3909;
+
+    /* c3: 经典宝蓝与淡冰蓝 (问题二面板底色 & 分布预测浅蓝块 & 案例预测蓝条) */
+    --c3: #2e75b5;
+    --c3-soft: #edf4fa;
+    --c3-tint: #bdd7ee;
+    --c3-ink: #1b4b78;
+
+    /* c4: 森林绿与鼠尾草绿 (问题三面板底色 & PCA/GMM 绿块 & 特征绿框 & 判定深绿条) */
+    --c4: #548235;
+    --c4-soft: #eff6eb;
+    --c4-tint: #c5e0b3;
+    --c4-mid: #a8d18d;
+    --c4-ink: #397826;
+
+    /* c5: 珊瑚粉与浅腮红粉 (问题四面板底色 & 四条粉红横条 & 洞察珊瑚粉字) */
+    --c5: #f2747e;
+    --c5-soft: #fdecec;
+    --c5-tint: #fecacc;
+    --c5-ink: #e8626e;
+
+    /* c6: 暖石板灰 (问题一预测区间估计灰块) */
+    --c6: #7d7c77;
+    --c6-soft: #f2f2f0;
+    --c6-tint: #d9d8d4;
+    --c6-ink: #4a4946;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: #eef1f5;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 512px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+  }
+
+  /* 底层 SVG：四象限长虚线黑框 + 问题一绿色特征虚线框 */
+  .panels-svg {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 512px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* 顶层 SVG：所有连接线、括号与箭头 */
+  .connectors {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 512px;
+    pointer-events: none;
+    z-index: 6;
+  }
+
+  /* 四象限标题：纯黑粗斜衬线体，无胶囊标签、无装饰图标 */
+  .quad-title {
+    position: absolute;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    font-size: 16.5px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    letter-spacing: 0.1px;
+    white-space: nowrap;
+    z-index: 5;
+  }
+
+  /* 通用直角扁平矩形节点（零圆角、零阴影、零多余边框） */
+  .box {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 0px;
+    border: none;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.22;
+    padding: 0 4px;
+    z-index: 4;
+  }
+
+  /* 浮动无框文字节点 */
+  .float-txt {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.28;
+    z-index: 5;
+  }
+
+  /* 问题一配色块 */
+  .b-navy {
+    background: var(--c1);
+    color: #ffffff;
+  }
+  .b-grey {
+    background: var(--c6);
+    color: #ffffff;
+  }
+  .b-orange {
+    background: var(--c2);
+    color: #ffffff;
+  }
+  .b-green-mid {
+    background: var(--c4-mid);
+    color: var(--ink-primary);
+  }
+
+  /* 问题二配色块 */
+  .b-sky {
+    background: var(--c3-tint);
+    color: var(--ink-primary);
+  }
+  .b-periwinkle {
+    background: var(--c1-tint);
+    color: var(--ink-primary);
+  }
+  .b-royal {
+    background: var(--c3);
+    color: #ffffff;
+  }
+
+  /* 问题二右侧结果列表 */
+  .outcome-list {
+    position: absolute;
+    left: 315px;
+    top: 268px;
+    width: 58px;
+    height: 122px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: flex-start;
+    font-size: 13px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--ink-primary);
+    line-height: 1.15;
+    z-index: 5;
+  }
+  .outcome-list .dots {
+    padding-left: 11px;
+    font-style: normal;
+    font-size: 13.5px;
+    line-height: 0.9;
+  }
+
+  /* 问题三配色块 */
+  .b-sage-white {
+    background: var(--c4-mid);
+    color: #ffffff;
+  }
+  .b-mint-dark {
+    background: var(--c4-tint);
+    color: var(--ink-primary);
+  }
+  .b-forest-white {
+    background: var(--c4);
+    color: #ffffff;
+  }
+
+  /* 问题四粉红扁平长条 */
+  .b-pink {
+    background: var(--c5-tint);
+    color: var(--ink-primary);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- 底层 SVG：四象限浅色填充 + 黑色长虚线直角框 + 问题一绿色特征虚线框 -->
+  <svg class="panels-svg" viewBox="0 0 800 512" xmlns="http://www.w3.org/2000/svg">
+    <!-- 问题一面板 -->
+    <rect x="14" y="36" width="361" height="194" fill="var(--c2-soft)" stroke="var(--ink-primary)" stroke-width="1.9" stroke-dasharray="14 6"/>
+    <!-- 问题二面板 -->
+    <rect x="14" y="260" width="361" height="214" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1.9" stroke-dasharray="14 6"/>
+    <!-- 问题三面板 -->
+    <rect x="432" y="36" width="354" height="194" fill="var(--c4-soft)" stroke="var(--ink-primary)" stroke-width="1.9" stroke-dasharray="14 6"/>
+    <!-- 问题四面板 -->
+    <rect x="432" y="260" width="354" height="214" fill="var(--c5-soft)" stroke="var(--ink-primary)" stroke-width="1.9" stroke-dasharray="14 6"/>
+
+    <!-- 问题一内部：样本属性绿色长虚线框（透明底色，露出暖黄面板背景） -->
+    <rect x="24" y="136" width="162" height="84" fill="none" stroke="var(--c4)" stroke-width="1.5" stroke-dasharray="9 4"/>
+  </svg>
+
+  <!-- 四象限标题 -->
+  <div class="quad-title" style="left:20px; top:8px;" data-edit="1">问题1：预测报告结果总量与关键特征关联</div>
+  <div class="quad-title" style="left:438px; top:8px;" data-edit="1">问题3：按难度等级对样本对象分类</div>
+  <div class="quad-title" style="left:16px; top:482px;" data-edit="1">问题2：预测报告结果的概率分布</div>
+  <div class="quad-title" style="left:438px; top:482px;" data-edit="1">问题4：数据演化规律与显著特征分析</div>
+
+  <!-- ========== 问题一：内部节点 ========== -->
+  <div class="box b-navy" style="left:27px; top:49px; width:118px; height:26px; font-size:13.5px;" data-edit="1">ARIMA 模型</div>
+  <div class="box b-navy" style="left:27px; top:84px; width:118px; height:26px; font-size:13.5px;" data-edit="1">LSTM 模型</div>
+  <div class="box b-grey" style="left:202px; top:58px; width:160px; height:44px; font-size:13.2px;" data-edit="1">报告结果总量的<br>预测区间估计</div>
+
+  <div class="float-txt" style="left:24px; top:116px; width:162px; height:18px; font-size:13px; color:var(--ink-primary);" data-edit="1">样本核心属性特征</div>
+  <div class="box b-green-mid" style="left:30px; top:142px; width:88px; height:21px; font-size:12.6px;" data-edit="1">常见度评分</div>
+  <div class="box b-green-mid" style="left:123px; top:142px; width:57px; height:21px; font-size:12.6px;" data-edit="1">信息熵</div>
+  <div class="box b-green-mid" style="left:30px; top:168px; width:66px; height:21px; font-size:12.6px;" data-edit="1">出现频次</div>
+  <div class="box b-green-mid" style="left:101px; top:168px; width:79px; height:21px; font-size:12.6px;" data-edit="1">结构长度</div>
+  <div class="box b-green-mid" style="left:30px; top:194px; width:150px; height:20px; font-size:12.6px;" data-edit="1">关键构成比例</div>
+
+  <div class="box b-orange" style="left:209px; top:141px; width:155px; height:29px; font-size:13px;" data-edit="1">高难度模式占比</div>
+  <div class="box b-orange" style="left:209px; top:184px; width:155px; height:29px; font-size:12.6px;" data-edit="1">分布占比 (1,2,3,4,5,6,X)</div>
+
+  <!-- ========== 问题二：内部节点 ========== -->
+  <div class="box b-sky" style="left:36px; top:286px; width:108px; height:32px; font-size:13.5px;" data-edit="1">未来目标对象</div>
+  <div class="box b-sky" style="left:36px; top:336px; width:108px; height:32px; font-size:13.5px;" data-edit="1">未来预测日期</div>
+
+  <div class="box b-sky" style="left:164px; top:306px; width:112px; height:46px; font-size:13.2px;" data-edit="1">报告结果的<br>概率分布预测</div>
+
+  <div class="outcome-list">
+    <span data-edit="1">1 级结果</span>
+    <span data-edit="1">2 级结果</span>
+    <span class="dots">⋮</span>
+    <span data-edit="1">6 级结果</span>
+    <span data-edit="1">X 级结果</span>
+  </div>
+
+  <div class="box b-periwinkle" style="left:35px; top:386px; width:96px; height:30px; font-size:13.5px;" data-edit="1">线性模型</div>
+  <div class="box b-periwinkle" style="left:35px; top:424px; width:96px; height:30px; font-size:13.5px;" data-edit="1">树模型集成</div>
+
+  <div class="float-txt" style="left:174px; top:408px; width:92px; height:24px; font-size:13.5px; color:var(--c1-ink);" data-edit="1">Stacking 模型</div>
+  <div class="box b-royal" style="left:271px; top:432px; width:97px; height:28px; font-size:13.2px;" data-edit="1">典型案例预测</div>
+
+  <!-- ========== 问题三：内部节点 ========== -->
+  <div class="float-txt" style="left:438px; top:53px; width:92px; height:38px; font-size:13px; color:var(--ink-primary);" data-edit="1">样本历史与<br>新增多维特征</div>
+  <div class="box b-sage-white" style="left:556px; top:58px; width:68px; height:28px; font-size:14.2px;" data-edit="1">PCA</div>
+
+  <div class="box b-mint-dark" style="left:647px; top:47px; width:58px; height:24px; font-size:12.6px;" data-edit="1">本体特征</div>
+  <div class="box b-mint-dark" style="left:711px; top:47px; width:63px; height:24px; font-size:12.6px;" data-edit="1">语义特征</div>
+  <div class="box b-mint-dark" style="left:647px; top:77px; width:127px; height:24px; font-size:12.6px;" data-edit="1">语音与结构特征</div>
+
+  <div class="box b-sage-white" style="left:556px; top:125px; width:68px; height:28px; font-size:14.2px;" data-edit="1">GMM</div>
+  <div class="box b-mint-dark" style="left:672px; top:124px; width:102px; height:31px; font-size:13.5px;" data-edit="1">样本难度分级</div>
+
+  <div class="float-txt" style="left:436px; top:152px; width:88px; height:36px; font-size:12.8px; color:var(--c4-ink);" data-edit="1">三级划分：<br>易 · 中 · 难</div>
+  <div class="box b-mint-dark" style="left:543px; top:189px; width:100px; height:29px; font-size:13.5px;" data-edit="1">识别关键特征</div>
+  <div class="box b-forest-white" style="left:672px; top:189px; width:102px; height:29px; font-size:13.5px;" data-edit="1">典型样本判定</div>
+
+  <!-- ========== 问题四：内部节点 ========== -->
+  <div class="box b-pink" style="left:444px; top:284px; width:224px; height:27px; font-size:13px;" data-edit="1">报告结果总量随时间的变化趋势</div>
+  <div class="box b-pink" style="left:444px; top:325px; width:224px; height:27px; font-size:13px;" data-edit="1">高难度模式占比随时间的演变</div>
+  <div class="box b-pink" style="left:444px; top:366px; width:224px; height:27px; font-size:12.8px;" data-edit="1">多等级结果分布 (1,2,3,4,5,6,X)</div>
+  <div class="box b-pink" style="left:444px; top:407px; width:224px; height:38px; font-size:12.8px;" data-edit="1">关键构成元素在样本各位置上的<br>出现比例特征</div>
+
+  <div class="float-txt" style="left:722px; top:331px; width:60px; height:60px; font-size:13px; color:var(--c5-ink); line-height:1.35;" data-edit="1">发掘数据<br>潜在的<br>显著规律</div>
+
+  <!-- ========== 顶层 SVG：全部连接线、箭头与曲线括号 ========== -->
+  <svg class="connectors" viewBox="0 0 800 512" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- 细黑实心尖箭头 -->
+      <marker id="arr-blk" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M 1 2 L 9 5 L 1 8 z" fill="var(--ink-primary)"/>
+      </marker>
+      <!-- 中心 V 型分叉黑色箭头 -->
+      <marker id="arr-vfork" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+        <path d="M 1 2 L 9 5 L 1 8 z" fill="var(--ink-primary)"/>
+      </marker>
+      <!-- 问题三绿色虚线小箭头 -->
+      <marker id="arr-grn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto">
+        <path d="M 1 2 L 9 5 L 1 8 z" fill="var(--c4)"/>
+      </marker>
+    </defs>
+
+    <!-- P1: ARIMA + LSTM 右侧黑色虚线括号 + 水平细黑箭头 -->
+    <path d="M 152 57 L 160 57 L 160 102 L 152 102" fill="none" stroke="var(--ink-primary)" stroke-width="1.3" stroke-dasharray="5 3.5"/>
+    <line x1="164" y1="79.5" x2="196" y2="79.5" stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#arr-blk)"/>
+
+    <!-- P1: 绿色特征虚线框右缘 -> 两个橙色占比条（无箭头细黑 < 折线） -->
+    <line x1="186" y1="178" x2="209" y2="155.5" stroke="var(--ink-primary)" stroke-width="1.1"/>
+    <line x1="186" y1="178" x2="209" y2="198.5" stroke="var(--ink-primary)" stroke-width="1.1"/>
+
+    <!-- 跨象限垂直细黑箭头：P1 特征虚线框 -> P2 未来目标对象 -->
+    <line x1="90" y1="220" x2="90" y2="282" stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#arr-blk)"/>
+
+    <!-- 经典中心 V 型分叉黑色箭头：左列 -> P3 & P4（尖顶点无圆点） -->
+    <line x1="381" y1="214" x2="425" y2="178" stroke="var(--ink-primary)" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arr-vfork)"/>
+    <line x1="381" y1="214" x2="423" y2="269" stroke="var(--ink-primary)" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arr-vfork)"/>
+
+    <!-- P2: 未来对象/日期 -> 概率分布预测（无箭头细黑 > 折线） -->
+    <line x1="144" y1="302" x2="164" y2="329" stroke="var(--ink-primary)" stroke-width="1.1"/>
+    <line x1="144" y1="352" x2="164" y2="329" stroke="var(--ink-primary)" stroke-width="1.1"/>
+
+    <!-- P2: 概率分布预测 -> 右侧弧形蓝灰大括号 ( -->
+    <line x1="276" y1="329" x2="298" y2="329" stroke="var(--c3)" stroke-width="1.05" stroke-opacity="0.85"/>
+    <path d="M 314 278 Q 282 329 314 380" fill="none" stroke="var(--c3)" stroke-width="1.05" stroke-opacity="0.85"/>
+
+    <!-- P2: 线性/树模型右侧黑色虚线括号 + 水平细黑箭头 -> Stacking 浮动文字 -->
+    <path d="M 136 396 L 145 396 L 145 444 L 136 444" fill="none" stroke="var(--ink-primary)" stroke-width="1.3" stroke-dasharray="5 3.5"/>
+    <line x1="150" y1="420" x2="171" y2="420" stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#arr-blk)"/>
+
+    <!-- P2: Stacking 向上细黑箭头 -> 概率分布预测 -->
+    <line x1="220" y1="404" x2="220" y2="356" stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#arr-blk)"/>
+
+    <!-- P3: 历史与新增特征 -> PCA（细黑箭头） -->
+    <line x1="534" y1="72" x2="552" y2="72" stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#arr-blk)"/>
+
+    <!-- P3: PCA 右侧绿色虚线 [ 括号 -->
+    <path d="M 642 49 L 633 49 L 633 98 L 642 98" fill="none" stroke="var(--c4)" stroke-width="1.3" stroke-dasharray="5 3.5"/>
+
+    <!-- P3: PCA -> GMM -> 样本难度分级 -> 典型样本判定（三段细黑箭头） -->
+    <line x1="590" y1="88" x2="590" y2="121" stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#arr-blk)"/>
+    <line x1="632" y1="139" x2="665" y2="139" stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#arr-blk)"/>
+    <line x1="723" y1="157" x2="723" y2="185" stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#arr-blk)"/>
+
+    <!-- P3: GMM -> 三级划分 -> 识别关键特征（两段绿色虚线斜箭头） -->
+    <line x1="552" y1="141" x2="524" y2="158" stroke="var(--c4)" stroke-width="1.1" stroke-dasharray="4 3" marker-end="url(#arr-grn)"/>
+    <line x1="518" y1="187" x2="540" y2="202" stroke="var(--c4)" stroke-width="1.1" stroke-dasharray="4 3" marker-end="url(#arr-grn)"/>
+
+    <!-- P4: 右侧纤细珊瑚粉汇聚弧线 ) + 水平引线（无箭头） -->
+    <path d="M 681 297 Q 724 361 681 425" fill="none" stroke="var(--c5)" stroke-width="1.15"/>
+    <line x1="702.5" y1="361" x2="721" y2="361" stroke="var(--c5)" stroke-width="1.15"/>
+  </svg>
+</div>
+</body>
+</html>

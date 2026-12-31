@@ -160,11 +160,11 @@
     <defs>
       <!-- Black arrow markers -->
       <marker id="arrBlk" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse">
-        <path d="M 0 1.4 L 9 5 L 0 8.6 L 2.2 5 Z" fill="#1a1a1a"/>
+        <path d="M0 1.4L9 5L0 8.6L2.2 5Z" fill="#1a1a1a"/>
       </marker>
       <!-- Purple arc arrow markers for diffusion chain -->
       <marker id="arrPur" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
-        <path d="M 0 1.2 L 9 5 L 0 8.8 L 2.4 5 Z" style="fill: var(--c1, #8f1c94);"/>
+        <path d="M0 1.2L9 5L0 8.8L2.4 5Z" style="fill: var(--c1, #8f1c94);"/>
       </marker>
       <!-- 3D sphere lighting overlay (preserves CSS var base color) -->
       <radialGradient id="sphereShade" cx="33%" cy="29%" r="70%">
@@ -180,11 +180,11 @@
     <!-- ========== 1. Diffusion Model (2x3 circles + forward/reverse arcs) ========== -->
     <g id="diffusion-chain">
       <!-- Top forward arcs (left -> right) -->
-      <path d="M 105 143 Q 127 115 148 140" fill="none" stroke="var(--c1, #8f1c94)" stroke-width="2.2" marker-end="url(#arrPur)"/>
-      <path d="M 155 143 Q 177 115 198 140" fill="none" stroke="var(--c1, #8f1c94)" stroke-width="2.2" marker-end="url(#arrPur)"/>
+      <path d="M105 143Q127 115 148 140" fill="none" stroke="var(--c1, #8f1c94)" stroke-width="2.2" marker-end="url(#arrPur)"/>
+      <path d="M155 143Q177 115 198 140" fill="none" stroke="var(--c1, #8f1c94)" stroke-width="2.2" marker-end="url(#arrPur)"/>
       <!-- Bottom reverse arcs (right -> left) -->
-      <path d="M 199 217 Q 177 245 156 220" fill="none" stroke="var(--c1, #8f1c94)" stroke-width="2.2" marker-end="url(#arrPur)"/>
-      <path d="M 149 217 Q 127 245 106 220" fill="none" stroke="var(--c1, #8f1c94)" stroke-width="2.2" marker-end="url(#arrPur)"/>
+      <path d="M199 217Q177 245 156 220" fill="none" stroke="var(--c1, #8f1c94)" stroke-width="2.2" marker-end="url(#arrPur)"/>
+      <path d="M149 217Q127 245 106 220" fill="none" stroke="var(--c1, #8f1c94)" stroke-width="2.2" marker-end="url(#arrPur)"/>
 
       <!-- Row 1 circles -->
       <circle cx="102" cy="158" r="15" fill="var(--c1-tint, #dfa8cf)" stroke="var(--c1, #8f1c94)" stroke-width="2.5"/>
@@ -265,11 +265,11 @@
     <!-- ========== 4. Three-Arc Reward Evaluation Ring ========== -->
     <g id="eval-ring" fill="none" stroke-width="5.2" stroke-linecap="round">
       <!-- Top arc: center (1186, 198), r=80, angle -126 deg to -54 deg -->
-      <path d="M 1139.0 133.3 A 80 80 0 0 1 1233.0 133.3" stroke="var(--c1, #8f1c94)"/>
+      <path d="M1139.0 133.3A80 80 0 0 1 1233.0 133.3" stroke="var(--c1, #8f1c94)"/>
       <!-- Bottom-left arc: angle 106 deg to 188 deg -->
-      <path d="M 1106.8 186.9 A 80 80 0 0 0 1163.9 274.9" stroke="var(--c2, #b82f8b)"/>
+      <path d="M1106.8 186.9A80 80 0 0 0 1163.9 274.9" stroke="var(--c2, #b82f8b)"/>
       <!-- Bottom-right arc: angle -8 deg to 74 deg -->
-      <path d="M 1265.2 186.9 A 80 80 0 0 1 1208.1 274.9" stroke="var(--c4, #d06568)"/>
+      <path d="M1265.2 186.9A80 80 0 0 1 1208.1 274.9" stroke="var(--c4, #d06568)"/>
     </g>
 
     <!-- ========== 5. Goal-directed cyclic arrows on box edges ========== -->

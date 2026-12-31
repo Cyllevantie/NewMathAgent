@@ -129,14 +129,14 @@
     background: var(--c4-tint, #edf4e6);
     color: var(--c4, #527e2f);
     box-shadow: 0 5px 14px rgba(108, 146, 72, 0.22), 0 1px 3px rgba(108, 146, 72, 0.14);
-    border: 1px solid rgba(114, 152, 78, 0.18);
+    border: 1px solid color-mix(in srgb, var(--c4) 18%, transparent);
   }
 
   .pill-avoid {
     background: var(--c2-tint, #f9eae6);
     color: var(--c2, #b8321e);
     box-shadow: 0 5px 14px rgba(214, 69, 41, 0.18), 0 1px 3px rgba(214, 69, 41, 0.12);
-    border: 1px solid rgba(214, 69, 41, 0.15);
+    border: 1px solid color-mix(in srgb, var(--c2) 15%, transparent);
   }
 
   /* Stage 3: Top-right property prediction */
@@ -275,37 +275,37 @@
 
     <!-- Arrow 1 -> 2: Pool to ML Screening -->
     <g filter="url(#arrow-shadow)">
-      <path d="M 272,135 C 306,133 336,140 359,149 L 358,136 L 392,163 L 348,167 L 354,157 C 327,149 298,144 272,135 Z"
+      <path d="M272,135C306,133 336,140 359,149L358,136L392,163L348,167L354,157C327,149 298,144 272,135Z"
             fill="var(--c2, #d64529)"/>
     </g>
 
     <!-- Arrow 2 -> 3: ML Screening to Property Prediction -->
     <g filter="url(#arrow-shadow)">
-      <path d="M 716,196 C 749,197 780,206 802,216 L 802,203 L 832,230 L 790,234 L 796,224 C 770,214 744,207 716,196 Z"
+      <path d="M716,196C749,197 780,206 802,216L802,203L832,230L790,234L796,224C770,214 744,207 716,196Z"
             fill="var(--c2, #d64529)"/>
     </g>
 
     <!-- Arrow 3 -> 4: Property Prediction down-left to Evaluation -->
     <g filter="url(#arrow-shadow)">
-      <path d="M 1054,302 C 1039,341 1018,371 994,394 L 1005,400 L 966,419 L 983,379 L 988,388 C 1011,364 1032,334 1054,302 Z"
+      <path d="M1054,302C1039,341 1018,371 994,394L1005,400L966,419L983,379L988,388C1011,364 1032,334 1054,302Z"
             fill="var(--c2, #d64529)"/>
     </g>
 
     <!-- Arrow 4 -> 5: Evaluation down-left to Validation & Testing -->
     <g filter="url(#arrow-shadow)">
-      <path d="M 552,553 C 530,569 508,581 486,588 L 491,599 L 451,597 L 480,570 L 482,580 C 503,573 525,564 552,553 Z"
+      <path d="M552,553C530,569 508,581 486,588L491,599L451,597L480,570L482,580C503,573 525,564 552,553Z"
             fill="var(--c2, #d64529)"/>
     </g>
 
     <!-- Arrow 5 -> 6: Validation & Testing up-right to Stochastic / Solver -->
     <g filter="url(#arrow-shadow)">
-      <path d="M 78,487 C 89,465 103,448 119,436 L 111,426 L 149,422 L 128,454 L 125,444 C 108,456 94,471 78,487 Z"
+      <path d="M78,487C89,465 103,448 119,436L111,426L149,422L128,454L125,444C108,456 94,471 78,487Z"
             fill="var(--c2, #d64529)"/>
     </g>
 
     <!-- Arrow 6 -> 4: Stochastic / Solver down-right to Evaluation -->
     <g filter="url(#arrow-shadow)">
-      <path d="M 520,382 C 550,391 578,402 597,414 L 601,403 L 619,432 L 582,427 L 590,420 C 570,407 544,395 520,382 Z"
+      <path d="M520,382C550,391 578,402 597,414L601,403L619,432L582,427L590,420C570,407 544,395 520,382Z"
             fill="var(--c2, #d64529)"/>
     </g>
   </svg>
@@ -457,10 +457,10 @@
               transform="rotate(-90 13 62)">响应值 y</text>
         <text x="120" y="149" text-anchor="middle" font-size="13.5" font-weight="800" fill="#1c2024">参数 u (%)</text>
         <!-- Uncertainty confidence band -->
-        <path d="M 42,107 C 45,82 47,57 51,48 C 59,43 82,39 111,36 C 141,33 172,33 198,34 L 198,40 C 172,39 141,39 111,42 C 82,45 59,49 51,54 C 47,63 45,87 42,108 Z"
+        <path d="M42,107C45,82 47,57 51,48C59,43 82,39 111,36C141,33 172,33 198,34L198,40C172,39 141,39 111,42C82,45 59,49 51,54C47,63 45,87 42,108Z"
               fill="color-mix(in srgb, var(--c2, #d64529) 52%, #2c0b08)" opacity="0.22"/>
         <!-- Main response curve (deep burgundy matching original) -->
-        <path d="M 42,108 C 45,81 48,57 52,50 C 61,45 84,41 113,38 C 143,35 171,35 198,36"
+        <path d="M42,108C45,81 48,57 52,50C61,45 84,41 113,38C143,35 171,35 198,36"
               fill="none" stroke="color-mix(in srgb, var(--c2, #d64529) 52%, #2c0b08)" stroke-width="2.7" stroke-linecap="round"/>
       </svg>
       <div class="pred-blue-label" style="left:224px; top:56px;" data-edit="formula">
@@ -490,11 +490,11 @@
         <rect x="33" y="19" width="24" height="3" rx="1" fill="var(--c6, #7a828a)" opacity="0.45"/>
         <rect x="33" y="25" width="42" height="2.2" rx="1" fill="var(--c6, #7a828a)" opacity="0.32"/>
         <rect x="33" y="30" width="32" height="2.2" rx="1" fill="var(--c6, #7a828a)" opacity="0.32"/>
-        <path d="M 33,44 L 44,39 L 55,41 L 66,34 L 78,35" fill="none" stroke="var(--c5, #496792)" stroke-width="1.8" opacity="0.65"/>
+        <path d="M33,44L44,39L55,41L66,34L78,35" fill="none" stroke="var(--c5, #496792)" stroke-width="1.8" opacity="0.65"/>
         <!-- Monitor neck & stand -->
         <rect x="46" y="56" width="20" height="5" fill="var(--c6, #8d9399)"/>
         <!-- Keyboard trapezoid base -->
-        <path d="M 14,61 L 98,61 L 106,74 L 6,74 Z" fill="#eceef0" stroke="var(--c6, #7a7f85)" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M14,61L98,61L106,74L6,74Z" fill="#eceef0" stroke="var(--c6, #7a7f85)" stroke-width="1.8" stroke-linejoin="round"/>
         <!-- Key rows -->
         <line x1="18" y1="65" x2="94" y2="65" stroke="var(--c6, #8f959b)" stroke-width="2" stroke-dasharray="5 3"/>
         <line x1="15" y1="69" x2="97" y2="69" stroke="var(--c6, #8f959b)" stroke-width="2" stroke-dasharray="5.5 3"/>
@@ -517,11 +517,11 @@
         <!-- Back soft glow -->
         <rect x="6" y="6" width="68" height="68" rx="8" fill="#dce5ec" opacity="0.45"/>
         <!-- Top face -->
-        <path d="M 40,12 L 66,26 L 40,40 L 14,26 Z" fill="#edf2f6" stroke="#22323d" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M40,12L66,26L40,40L14,26Z" fill="#edf2f6" stroke="#22323d" stroke-width="2.6" stroke-linejoin="round"/>
         <!-- Left face -->
-        <path d="M 14,26 L 40,40 L 40,68 L 14,54 Z" fill="var(--c5, #69869c)" stroke="#22323d" stroke-width="2.6" stroke-linejoin="round" opacity="0.72"/>
+        <path d="M14,26L40,40L40,68L14,54Z" fill="var(--c5, #69869c)" stroke="#22323d" stroke-width="2.6" stroke-linejoin="round" opacity="0.72"/>
         <!-- Right face -->
-        <path d="M 40,40 L 66,26 L 66,54 L 40,68 Z" fill="var(--c6, #96a4af)" stroke="#22323d" stroke-width="2.6" stroke-linejoin="round" opacity="0.62"/>
+        <path d="M40,40L66,26L66,54L40,68Z" fill="var(--c6, #96a4af)" stroke="#22323d" stroke-width="2.6" stroke-linejoin="round" opacity="0.62"/>
         <!-- Top face pips (5) -->
         <ellipse cx="40" cy="26" rx="3.4" ry="2.2" fill="#1e2a34"/>
         <ellipse cx="28" cy="26" rx="3.2" ry="2.1" fill="#1e2a34"/>
@@ -562,15 +562,15 @@
     <!-- 3 Star Bullets -->
     <div class="sim-bullets">
       <div class="sim-bullet">
-        <svg class="star-glyph" viewBox="0 0 24 24"><path d="M12,1 C13.3,8.2 15.8,10.7 23,12 C15.8,13.3 13.3,15.8 12,23 C10.7,15.8 8.2,13.3 1,12 C8.2,10.7 10.7,8.2 12,1 Z" fill="#181c20"/></svg>
+        <svg class="star-glyph" viewBox="0 0 24 24"><path d="M12,1C13.3,8.2 15.8,10.7 23,12C15.8,13.3 13.3,15.8 12,23C10.7,15.8 8.2,13.3 1,12C8.2,10.7 10.7,8.2 12,1Z" fill="#181c20"/></svg>
         <span>蒙特卡洛随机采样</span>
       </div>
       <div class="sim-bullet">
-        <svg class="star-glyph" viewBox="0 0 24 24"><path d="M12,1 C13.3,8.2 15.8,10.7 23,12 C15.8,13.3 13.3,15.8 12,23 C10.7,15.8 8.2,13.3 1,12 C8.2,10.7 10.7,8.2 12,1 Z" fill="#181c20"/></svg>
+        <svg class="star-glyph" viewBox="0 0 24 24"><path d="M12,1C13.3,8.2 15.8,10.7 23,12C15.8,13.3 13.3,15.8 12,23C10.7,15.8 8.2,13.3 1,12C8.2,10.7 10.7,8.2 12,1Z" fill="#181c20"/></svg>
         <span>敏感度谷值寻优</span>
       </div>
       <div class="sim-bullet">
-        <svg class="star-glyph" viewBox="0 0 24 24"><path d="M12,1 C13.3,8.2 15.8,10.7 23,12 C15.8,13.3 13.3,15.8 12,23 C10.7,15.8 8.2,13.3 1,12 C8.2,10.7 10.7,8.2 12,1 Z" fill="#181c20"/></svg>
+        <svg class="star-glyph" viewBox="0 0 24 24"><path d="M12,1C13.3,8.2 15.8,10.7 23,12C15.8,13.3 13.3,15.8 12,23C10.7,15.8 8.2,13.3 1,12C8.2,10.7 10.7,8.2 12,1Z" fill="#181c20"/></svg>
         <span>机理模型精确求解</span>
       </div>
     </div>
@@ -602,7 +602,7 @@
           <line x1="36" y1="103" x2="68" y2="103"/>
         </g>
         <!-- Crisp corner accent check -->
-        <path d="M 76,97 L 81,102 L 89,91" fill="none" stroke="var(--c4, #5a8536)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M76,97L81,102L89,91" fill="none" stroke="var(--c4, #5a8536)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
 
       <!-- Two magnifying glass bullets -->
@@ -610,7 +610,7 @@
         <svg width="23" height="23" viewBox="0 0 24 24">
           <circle cx="10" cy="10" r="6.8" fill="#e8eef3" stroke="var(--c6, #5e666e)" stroke-width="2.2"/>
           <line x1="15.2" y1="15.2" x2="21.5" y2="21.5" stroke="var(--c6, #5e666e)" stroke-width="2.8" stroke-linecap="round"/>
-          <path d="M 7.5,8.2 A 3.4,3.4 0 0 1 11.4,6.4" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M7.5,8.2A3.4,3.4 0 0 1 11.4,6.4" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
         </svg>
         <span>评估综合目标表现</span>
       </div>
@@ -619,7 +619,7 @@
         <svg width="23" height="23" viewBox="0 0 24 24">
           <circle cx="10" cy="10" r="6.8" fill="#e8eef3" stroke="var(--c6, #5e666e)" stroke-width="2.2"/>
           <line x1="15.2" y1="15.2" x2="21.5" y2="21.5" stroke="var(--c6, #5e666e)" stroke-width="2.8" stroke-linecap="round"/>
-          <path d="M 7.5,8.2 A 3.4,3.4 0 0 1 11.4,6.4" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M7.5,8.2A3.4,3.4 0 0 1 11.4,6.4" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
         </svg>
         <span>遴选帕累托最优解</span>
       </div>
@@ -633,20 +633,20 @@
     <!-- Crisp ink-style stylized injection/calibration apparatus silhouette matching original visual weight -->
     <svg width="116" height="134" viewBox="0 0 116 134" style="position:absolute; left:0; top:2px;" data-edit="illustration">
       <!-- Top pouring vessel rim & body -->
-      <path d="M 22,15 C 22,5 94,5 94,15 L 89,37 C 87,48 69,53 59,55 L 55,55 C 46,53 28,48 26,37 Z"
+      <path d="M22,15C22,5 94,5 94,15L89,37C87,48 69,53 59,55L55,55C46,53 28,48 26,37Z"
             fill="#14181b"/>
       <ellipse cx="58" cy="14.5" rx="30" ry="6.5" fill="var(--canvas-bg, #fcfaf3)"/>
       <ellipse cx="58" cy="16.2" rx="23" ry="4" fill="#14181b"/>
       <!-- Pouring spout highlight -->
-      <path d="M 31,25 C 33,38 42,44 53,47 L 53,50 C 40,47 30,40 28,25 Z" fill="var(--canvas-bg, #fcfaf3)"/>
+      <path d="M31,25C33,38 42,44 53,47L53,50C40,47 30,40 28,25Z" fill="var(--canvas-bg, #fcfaf3)"/>
       <!-- Stream flowing vertically into calibration chamber -->
-      <path d="M 54,48 C 54,56 60,57 61,66 L 61,100 L 55,100 L 55,66 C 55,59 51,55 51,48 Z" fill="#14181b"/>
+      <path d="M54,48C54,56 60,57 61,66L61,100L55,100L55,66C55,59 51,55 51,48Z" fill="#14181b"/>
       <line x1="58" y1="54" x2="58" y2="92" stroke="var(--canvas-bg, #fcfaf3)" stroke-width="1.6" stroke-linecap="round"/>
       <!-- Chamber outer cradle (wider sturdy base matching original) -->
-      <path d="M 15,69 L 27,69 L 31,113 L 85,113 L 89,69 L 101,69 L 99,77 L 95,77 L 90,115 L 106,120 L 106,128 L 10,128 L 10,120 L 26,115 L 21,77 L 17,77 Z"
+      <path d="M15,69L27,69L31,113L85,113L89,69L101,69L99,77L95,77L90,115L106,120L106,128L10,128L10,120L26,115L21,77L17,77Z"
             fill="#14181b"/>
       <!-- Inner white vessel cavity -->
-      <path d="M 33,74 L 51,74 L 51,98 L 65,98 L 65,74 L 83,74 L 80,109 L 36,109 Z"
+      <path d="M33,74L51,74L51,98L65,98L65,74L83,74L80,109L36,109Z"
             fill="var(--canvas-bg, #fcfaf3)"/>
       <!-- Bottom calibration bar -->
       <rect x="20" y="120.5" width="76" height="3.5" rx="1.5" fill="var(--canvas-bg, #fcfaf3)"/>

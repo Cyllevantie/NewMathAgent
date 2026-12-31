@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>三栏并行建模与综合验证路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1a1a1a;
+    --ink-secondary: #4a4a4a;
+    --ink-muted: #6e6e6e;
+    --grid-line: #d4d4d4;
+
+    /* Part I: Golden Orange (eyedropped from original) */
+    --c1: #e88a00;
+    --c1-soft: #fff9f0;
+    --c1-tint: #fde7c3;
+    --c1-ink: #e48400;
+
+    /* Part II: Sky Blue (eyedropped from original) */
+    --c2: #7aadde;
+    --c2-soft: #f2f8fd;
+    --c2-tint: #d8ebfa;
+    --c2-ink: #72a6d8;
+
+    /* Part III: Steel / Navy Blue (eyedropped from original) */
+    --c3: #3e6c9e;
+    --c3-soft: #f1f5fa;
+    --c3-tint: #d5e2f2;
+    --c3-ink: #386697;
+
+    /* Part IV: Academic Olive Green (eyedropped from original) */
+    --c4: #70ad47;
+    --c4-soft: #f3f9ef;
+    --c4-tint: #daf0cc;
+    --c4-ink: #6ba842;
+
+    /* Part Headers: Warm Brick-Brown (eyedropped from original) */
+    --c5: #98574c;
+    --c5-soft: #faf4f3;
+    --c5-tint: #eedcd9;
+    --c5-ink: #84625d;
+
+    /* Reserve accent */
+    --c6: #5b8c85;
+    --c6-soft: #f0f7f6;
+    --c6-tint: #d2e8e5;
+    --c6-ink: #3b6962;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: #eef2f6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 414px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    color: var(--ink-primary);
+  }
+
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 414px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Base crisp sharp-cornered white academic block */
+  .box {
+    position: absolute;
+    background: var(--canvas-bg);
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 6px;
+    z-index: 2;
+    line-height: 1.24;
+  }
+
+  /* Brown section headers */
+  .hdr {
+    border: 1.8px solid var(--c5);
+    color: var(--c5-ink);
+    font-size: 14.9px;
+    font-weight: 700;
+    line-height: 1.22;
+    padding: 2px 4px;
+  }
+  .hdr-p4 {
+    font-size: 15.6px;
+    letter-spacing: 0.2px;
+  }
+
+  /* Part I: Orange boxes */
+  .p1-box {
+    border: 1.8px solid var(--c1);
+    color: var(--c1-ink);
+    font-size: 15.4px;
+    font-weight: 700;
+  }
+  .p1-box-sub {
+    font-size: 14.9px;
+  }
+  .p1-frame {
+    position: absolute;
+    background: var(--canvas-bg);
+    border: 1.8px solid var(--c1);
+    border-radius: 0;
+    z-index: 1;
+  }
+  /* Dashed inner text slots (dashed outlines rendered crisply in SVG overlay) */
+  .p1-dashed {
+    position: absolute;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 4px 6px;
+    color: var(--c1-ink);
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.28;
+    z-index: 3;
+  }
+
+  /* Part II: Sky blue boxes */
+  .p2-box {
+    border: 1.8px solid var(--c2);
+    color: var(--c2-ink);
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .p2-tall {
+    font-size: 14.9px;
+    line-height: 1.26;
+    padding: 4px 3px;
+  }
+
+  /* Part III: Steel / Navy blue boxes */
+  .p3-box {
+    border: 1.8px solid var(--c3);
+    color: var(--c3-ink);
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .p3-tall {
+    font-size: 14.9px;
+    line-height: 1.22;
+    padding: 3px 2px;
+  }
+
+  /* Part IV: Green evaluation boxes */
+  .p4-box {
+    border: 1.8px solid var(--c4);
+    color: var(--c4-ink);
+    font-size: 15.6px;
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ========== PART I: Real-Time Momentum Quantification ========== -->
+  <div class="box hdr" style="left:7px; top:3px; width:326px; height:40px;" data-edit="1">
+    Part I (第5节)：实时势能<br>动态量化 (RTMQ) 模型
+  </div>
+
+  <div class="box p1-box" style="left:7px; top:51px; width:326px; height:31px;" data-edit="1">
+    先验基准状态与胜率预测计算
+  </div>
+
+  <div class="box p1-box p1-box-sub" style="left:7px; top:92px; width:326px; height:32px;" data-edit="1">
+    反演推导初始关键节点获胜概率
+  </div>
+
+  <!-- Left Solid Container + 2 Dashed Inner Boxes -->
+  <div class="p1-frame" style="left:7px; top:139px; width:156px; height:175px;"></div>
+  <div class="p1-dashed" style="left:12px; top:145px; width:146px; height:80px;" data-edit="1">
+    动态实时状态<br>获胜概率
+  </div>
+  <div class="p1-dashed" style="left:12px; top:229px; width:146px; height:80px;" data-edit="1">
+    仍受初始先手<br>固有优势项的<br>耦合影响
+  </div>
+
+  <!-- Right Solid Container + 2 Dashed Inner Boxes -->
+  <div class="p1-frame" style="left:176px; top:139px; width:157px; height:175px;"></div>
+  <div class="p1-dashed" style="left:182px; top:150px; width:145px; height:67px;" data-edit="1">
+    系统势能指标量化<br>(MMT)
+  </div>
+  <div class="p1-dashed" style="left:182px; top:231px; width:145px; height:77px;" data-edit="1">
+    傅里叶级数拟合<br>MMT = MMTTV
+  </div>
+
+  <!-- ========== PART II: Swing Prediction ========== -->
+  <div class="box hdr" style="left:372px; top:3px; width:194px; height:40px;" data-edit="1">
+    Part II (第6节)：状态突变<br>预测 (SP) 模型
+  </div>
+
+  <div class="box p2-box" style="left:376px; top:51px; width:186px; height:31px;" data-edit="1">
+    多源数据预处理
+  </div>
+
+  <div class="box p2-box" style="left:376px; top:95px; width:186px; height:36px;" data-edit="1">
+    计算多维特征指标
+  </div>
+
+  <div class="box p2-box" style="left:376px; top:141px; width:186px; height:30px;" data-edit="1">
+    因子分析与降维
+  </div>
+
+  <div class="box p2-box p2-tall" style="left:376px; top:186px; width:89px; height:128px;" data-edit="1">
+    基于多元<br>线性回归<br>模型的<br>状态突变<br>预测
+  </div>
+
+  <div class="box p2-box p2-tall" style="left:484px; top:186px; width:78px; height:128px;" data-edit="1">
+    预测趋势<br>MMTTV
+  </div>
+
+  <!-- ========== PART III: Mixed-Strategy Nash Equilibrium ========== -->
+  <div class="box hdr" style="left:589px; top:3px; width:244px; height:40px;" data-edit="1">
+    Part III (第7节)：混合策略<br>纳什均衡博弈模型
+  </div>
+
+  <div class="box p3-box" style="left:609px; top:51px; width:202px; height:31px;" data-edit="1">
+    策略收益矩阵计算
+  </div>
+
+  <div class="box p3-box" style="left:616px; top:92px; width:187px; height:32px;" data-edit="1">
+    期望收益函数求解
+  </div>
+
+  <div class="box p3-box" style="left:616px; top:136px; width:187px; height:36px;" data-edit="1">
+    最优反应策略推导
+  </div>
+
+  <div class="box p3-box" style="left:616px; top:183px; width:187px; height:29px;" data-edit="1">
+    纳什均衡解集求解
+  </div>
+
+  <div class="box p3-box p3-tall" style="left:617px; top:226px; width:86px; height:88px;" data-edit="1">
+    最优混合<br>策略组合<br>方案
+  </div>
+
+  <div class="box p3-box p3-tall" style="left:725px; top:226px; width:78px; height:88px;" data-edit="1">
+    动态采纳<br>策略开展<br>对抗博弈<br>响应
+  </div>
+
+  <!-- ========== PART IV: Result Analysis ========== -->
+  <div class="box hdr hdr-p4" style="left:7px; top:322px; width:800px; height:32px;" data-edit="1">
+    Part IV : 综合结果分析
+  </div>
+
+  <div class="box p4-box" style="left:7px; top:361px; width:256px; height:49px;" data-edit="1">
+    模型性能评估
+  </div>
+
+  <div class="box p4-box" style="left:286px; top:361px; width:271px; height:49px;" data-edit="1">
+    模型泛化检验
+  </div>
+
+  <div class="box p4-box" style="left:579px; top:361px; width:228px; height:49px;" data-edit="1">
+    参数灵敏度分析
+  </div>
+
+  <!-- ========== SVG DASHED INNER FRAMES & CRISP CONNECTORS ========== -->
+  <svg class="wires" viewBox="0 0 840 414" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <marker id="arr-c1" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto">
+        <path d="M 0.5 1.2 L 9.2 5 L 0.5 8.8 z" fill="var(--c1)"/>
+      </marker>
+      <marker id="arr-c2" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto">
+        <path d="M 0.5 1.2 L 9.2 5 L 0.5 8.8 z" fill="var(--c2)"/>
+      </marker>
+      <marker id="arr-c3" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto">
+        <path d="M 0.5 1.2 L 9.2 5 L 0.5 8.8 z" fill="var(--c3)"/>
+      </marker>
+    </defs>
+
+    <!-- Part I: Exact long-dash inner rectangles -->
+    <rect x="12.5" y="145.5" width="145" height="79" fill="none" stroke="var(--c1)" stroke-width="1.65" stroke-dasharray="7.5 4.2"/>
+    <rect x="12.5" y="229.5" width="145" height="79" fill="none" stroke="var(--c1)" stroke-width="1.65" stroke-dasharray="7.5 4.2"/>
+    <rect x="182" y="150.5" width="145" height="66.5" fill="none" stroke="var(--c1)" stroke-width="1.65" stroke-dasharray="7.5 4.2"/>
+    <rect x="182" y="231" width="145" height="77" fill="none" stroke="var(--c1)" stroke-width="1.65" stroke-dasharray="7.5 4.2"/>
+
+    <!-- Part I connectors -->
+    <path d="M170,82 L170,91" fill="none" stroke="var(--c1)" stroke-width="1.15" marker-end="url(#arr-c1)"/>
+    <path d="M170,124 L170,131.5 L85,131.5 L85,138" fill="none" stroke="var(--c1)" stroke-width="1.15" marker-end="url(#arr-c1)"/>
+    <path d="M163,227 L175,227" fill="none" stroke="var(--c1)" stroke-width="1.15" marker-end="url(#arr-c1)"/>
+    <path d="M254.5,217.5 L254.5,230" fill="none" stroke="var(--c1)" stroke-width="1.15" marker-end="url(#arr-c1)"/>
+
+    <!-- Part II connectors -->
+    <path d="M469,82 L469,94" fill="none" stroke="var(--c2)" stroke-width="1.15" marker-end="url(#arr-c2)"/>
+    <path d="M469,131 L469,140" fill="none" stroke="var(--c2)" stroke-width="1.15" marker-end="url(#arr-c2)"/>
+    <path d="M469,171 L469,178" fill="none" stroke="var(--c2)" stroke-width="1.15"/>
+    <path d="M420.5,178 L523,178" fill="none" stroke="var(--c2)" stroke-width="1.15"/>
+    <path d="M420.5,178 L420.5,185" fill="none" stroke="var(--c2)" stroke-width="1.15" marker-end="url(#arr-c2)"/>
+    <path d="M523,178 L523,185" fill="none" stroke="var(--c2)" stroke-width="1.15" marker-end="url(#arr-c2)"/>
+    <path d="M465,250 L483,250" fill="none" stroke="var(--c2)" stroke-width="1.15" marker-end="url(#arr-c2)"/>
+
+    <!-- Part III connectors -->
+    <path d="M710,82 L710,91" fill="none" stroke="var(--c3)" stroke-width="1.15" marker-end="url(#arr-c3)"/>
+    <path d="M710,124 L710,135" fill="none" stroke="var(--c3)" stroke-width="1.15" marker-end="url(#arr-c3)"/>
+    <path d="M710,172 L710,182" fill="none" stroke="var(--c3)" stroke-width="1.15" marker-end="url(#arr-c3)"/>
+    <path d="M710,212 L710,219" fill="none" stroke="var(--c3)" stroke-width="1.15"/>
+    <path d="M660,219 L764,219" fill="none" stroke="var(--c3)" stroke-width="1.15"/>
+    <path d="M660,219 L660,225" fill="none" stroke="var(--c3)" stroke-width="1.15" marker-end="url(#arr-c3)"/>
+    <path d="M764,219 L764,225" fill="none" stroke="var(--c3)" stroke-width="1.15" marker-end="url(#arr-c3)"/>
+    <path d="M703,270 L724,270" fill="none" stroke="var(--c3)" stroke-width="1.15" marker-end="url(#arr-c3)"/>
+    <!-- Right feedback loop back to Strategy Payoff Calculation -->
+    <path d="M803,270 L824,270 L824,66.5 L811.5,66.5" fill="none" stroke="var(--c3)" stroke-width="1.15" marker-end="url(#arr-c3)"/>
+  </svg>
+
+</div>
+</body>
+</html>

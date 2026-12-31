@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>双源三主线多任务建模与演化研究路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #000000;
+    --ink-secondary: #1a1a1a;
+    --ink-muted: #555555;
+    --grid-line: #d4d4d4;
+
+    --c1: #a4ab43;
+    --c1-soft: #f2f3d6;
+    --c1-tint: #dee098;
+    --c1-ink: #000000;
+
+    --c2: #d99b66;
+    --c2-soft: #fdf5ed;
+    --c2-tint: #fae9d8;
+    --c2-ink: #000000;
+
+    --c3: #7fb26c;
+    --c3-soft: #f1f7ec;
+    --c3-tint: #e2f0d6;
+    --c3-ink: #000000;
+
+    --c4: #5b7fa6;
+    --c4-soft: #f0f5fa;
+    --c4-tint: #dce8f4;
+    --c4-ink: #000000;
+
+    --c5: #8e7aa8;
+    --c5-soft: #f5f2f9;
+    --c5-tint: #e7dff0;
+    --c5-ink: #000000;
+
+    --c6: #b8944f;
+    --c6-soft: #faf6ec;
+    --c6-tint: #f1e6cc;
+    --c6-ink: #000000;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 458px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* SVG arrow connector layer */
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 458px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Top bold-italic data source titles (no borders, pure serif typography) */
+  .source-title {
+    position: absolute;
+    top: 10px;
+    font-size: 20px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.2;
+    color: var(--ink-primary);
+    text-align: center;
+    white-space: nowrap;
+    transform: translateX(-50%);
+    z-index: 3;
+  }
+
+  .src-left {
+    left: 82.5px;
+  }
+
+  .src-right {
+    left: 514.5px;
+  }
+
+  /* Diagonal split branch labels (plain serif text, no pill frame) */
+  .branch-label {
+    position: absolute;
+    top: 44px;
+    font-size: 15.5px;
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    z-index: 3;
+  }
+
+  .bl-left {
+    left: 374px;
+    text-align: right;
+  }
+
+  .bl-right {
+    left: 575px;
+    text-align: left;
+  }
+
+  /* Borderless flat rounded-rectangle nodes matching original PowerPoint/Visio aesthetic */
+  .node {
+    position: absolute;
+    height: 74px;
+    border-radius: 11px;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 6px 8px;
+    z-index: 3;
+  }
+
+  .node-model {
+    background: var(--c1-tint);
+    color: var(--c1-ink);
+  }
+
+  .node-task1 {
+    background: var(--c2-tint);
+    color: var(--c2-ink);
+  }
+
+  .node-taskn {
+    background: var(--c3-tint);
+    color: var(--c3-ink);
+  }
+
+  .node-text {
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.38;
+    color: var(--ink-primary);
+    letter-spacing: 0.2px;
+  }
+
+  .node-text em {
+    font-style: italic;
+  }
+
+  /* Exact 5-column coordinates matching original 1514x826 proportions */
+  .col1 { left: 13px;  width: 139px; }
+  .col2 { left: 202px; width: 137px; }
+  .col3 { left: 360px; width: 139px; }
+  .col4 { left: 530px; width: 139px; }
+  .col5 { left: 690px; width: 137px; }
+
+  /* Exact 4-row coordinates */
+  .row1 { top: 72px;  }
+  .row2 { top: 166px; }
+  .row3 { top: 260px; }
+  .row4 { top: 353px; }
+
+  /* Bottom-right borderless 3-row pill legend */
+  .legend {
+    position: absolute;
+    left: 530px;
+    top: 353px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    z-index: 3;
+  }
+
+  .leg-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 25px;
+  }
+
+  .leg-pill {
+    width: 84px;
+    height: 25px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
+
+  .pill-model { background: var(--c1-tint); }
+  .pill-task1 { background: var(--c2-tint); }
+  .pill-taskn { background: var(--c3-tint); }
+
+  .leg-label {
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Crisp thin black connectors with solid triangular arrowheads -->
+  <svg class="wires" viewBox="0 0 840 458" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="9.3" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M 2.4 0.5 L 9.5 5 L 2.4 9.5 Z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- Col 1 vertical flow (Influence_data spine) -->
+    <line x1="82.5" y1="36" x2="82.5" y2="71.5" stroke="var(--ink-primary)" stroke-width="1" marker-end="url(#arr)"/>
+    <line x1="82.5" y1="146" x2="82.5" y2="165.5" stroke="var(--ink-primary)" stroke-width="1" marker-end="url(#arr)"/>
+    <line x1="82.5" y1="240" x2="82.5" y2="259.5" stroke="var(--ink-primary)" stroke-width="1" marker-end="url(#arr)"/>
+
+    <!-- Top-right straight diagonal split from Full_music_data -->
+    <line x1="514.5" y1="36" x2="430" y2="71.5" stroke="var(--ink-primary)" stroke-width="1" marker-end="url(#arr)"/>
+    <line x1="514.5" y1="36" x2="599" y2="71.5" stroke="var(--ink-primary)" stroke-width="1" marker-end="url(#arr)"/>
+
+    <!-- Col 3 vertical spine (By artist / By subject) -->
+    <line x1="429.5" y1="146" x2="429.5" y2="165.5" stroke="var(--ink-primary)" stroke-width="1" marker-end="url(#arr)"/>
+    <line x1="429.5" y1="240" x2="429.5" y2="259.5" stroke="var(--ink-primary)" stroke-width="1" marker-end="url(#arr)"/>
+    <line x1="429.5" y1="334" x2="429.5" y2="352.5" stroke="var(--ink-primary)" stroke-width="1" marker-end="url(#arr)"/>
+
+    <!-- Col 3 -> Col 2 horizontal left-pointing output arrows -->
+    <line x1="360" y1="203" x2="339.5" y2="203" stroke="var(--ink-primary)" stroke-width="1" marker-end="url(#arr)"/>
+    <line x1="360" y1="297" x2="339.5" y2="297" stroke="var(--ink-primary)" stroke-width="1" marker-end="url(#arr)"/>
+    <line x1="360" y1="390" x2="339.5" y2="390" stroke="var(--ink-primary)" stroke-width="1" marker-end="url(#arr)"/>
+
+    <!-- Col 4 vertical spine (By year / By time) -->
+    <line x1="599.5" y1="146" x2="599.5" y2="165.5" stroke="var(--ink-primary)" stroke-width="1" marker-end="url(#arr)"/>
+    <line x1="599.5" y1="240" x2="599.5" y2="259.5" stroke="var(--ink-primary)" stroke-width="1" marker-end="url(#arr)"/>
+
+    <!-- Col 4 -> Col 5 horizontal right-pointing output arrows -->
+    <line x1="669" y1="109" x2="689.5" y2="109" stroke="var(--ink-primary)" stroke-width="1" marker-end="url(#arr)"/>
+    <line x1="669" y1="203" x2="689.5" y2="203" stroke="var(--ink-primary)" stroke-width="1" marker-end="url(#arr)"/>
+    <line x1="669" y1="297" x2="689.5" y2="297" stroke="var(--ink-primary)" stroke-width="1" marker-end="url(#arr)"/>
+  </svg>
+
+  <!-- Data source headings -->
+  <div class="source-title src-left" data-edit="1">关系影响数据</div>
+  <div class="source-title src-right" data-edit="1">全量特征数据集</div>
+
+  <!-- Split dimension labels -->
+  <div class="branch-label bl-left" data-edit="1">按主体维度</div>
+  <div class="branch-label bl-right" data-edit="1">按时间维度</div>
+
+  <!-- Column 1: Network Influence Branch -->
+  <div class="node node-model col1 row1">
+    <div class="node-text" data-edit="1">构建有向<br>影响网络</div>
+  </div>
+  <div class="node node-task1 col1 row2">
+    <div class="node-text" data-edit="1">测度网络<br><em>影响强度</em></div>
+  </div>
+  <div class="node node-model col1 row3">
+    <div class="node-text" data-edit="1">挖掘局部<br>子网结构</div>
+  </div>
+
+  <!-- Column 2: Left Result Branch (Tasks 2~N) -->
+  <div class="node node-taskn col2 row2">
+    <div class="node-text" data-edit="1">获取个体间<br>相似性度量</div>
+  </div>
+  <div class="node node-taskn col2 row3">
+    <div class="node-text" data-edit="1">获取类别间<br>相似性度量</div>
+  </div>
+  <div class="node node-taskn col2 row4">
+    <div class="node-text" data-edit="1">识别真实<br>追随关系</div>
+  </div>
+
+  <!-- Column 3: By-Subject Model Construction Spine -->
+  <div class="node node-model col3 row1">
+    <div class="node-text" data-edit="1">测度样本间<br>特征距离</div>
+  </div>
+  <div class="node node-model col3 row2">
+    <div class="node-text" data-edit="1">测度个体间<br>聚合距离</div>
+  </div>
+  <div class="node node-model col3 row3">
+    <div class="node-text" data-edit="1">测度类别间<br>群体距离</div>
+  </div>
+  <div class="node node-model col3 row4">
+    <div class="node-text" data-edit="1">构建贝叶斯<br>网络模型</div>
+  </div>
+
+  <!-- Column 4: By-Time Model Construction Spine -->
+  <div class="node node-model col4 row1">
+    <div class="node-text" data-edit="1">检测特征时序<br>结构变点</div>
+  </div>
+  <div class="node node-model col4 row2">
+    <div class="node-text" data-edit="1">构建指标识别<br>动态影响节点</div>
+  </div>
+  <div class="node node-model col4 row3">
+    <div class="node-text" data-edit="1">评估系统的<br>综合影响力</div>
+  </div>
+
+  <!-- Column 5: Right Result Branch (Tasks 2~N) -->
+  <div class="node node-taskn col5 row1">
+    <div class="node-text" data-edit="1">基于贝叶斯网络<br>定位变革节点</div>
+  </div>
+  <div class="node node-taskn col5 row2">
+    <div class="node-text" data-edit="1">阐释系统动态<br>演化过程</div>
+  </div>
+  <div class="node node-taskn col5 row3">
+    <div class="node-text" data-edit="1">识别网络内的<br>外部冲击事件</div>
+  </div>
+
+  <!-- Bottom-Right Pill Legend -->
+  <div class="legend">
+    <div class="leg-row">
+      <span class="leg-pill pill-model"></span>
+      <span class="leg-label" data-edit="1">模型构建</span>
+    </div>
+    <div class="leg-row">
+      <span class="leg-pill pill-task1"></span>
+      <span class="leg-label" data-edit="1">任务 1 结果</span>
+    </div>
+    <div class="leg-row">
+      <span class="leg-pill pill-taskn"></span>
+      <span class="leg-label" data-edit="1">任务 2~N 结果</span>
+    </div>
+  </div>
+</div>
+</body>
+</html>

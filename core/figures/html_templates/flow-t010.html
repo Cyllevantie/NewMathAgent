@@ -2,468 +2,1186 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<title>五分区多模型协同数据处理与政策推断总图</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body {
-    margin: 0; padding: 0;
-    background: var(--canvas-bg, #ffffff);
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #1f242c;
+    --ink-muted: #383e46;
+    --grid-line: #8f9bb0;
+
+    /* c1: Academic Ice Blue — Zone (c) DRD-CE causal inference */
+    --c1: #2b6ca3;
+    --c1-soft: #deeaf6;
+    --c1-tint: #bdd7ee;
+    --c1-ink: #13467b;
+
+    /* c2: Soft Sage Green — Zone (e) Sensitivity & Checkmarks */
+    --c2: #60a51c;
+    --c2-soft: #e4f0d8;
+    --c2-tint: #c6dfb8;
+    --c2-ink: #1b3b18;
+
+    /* c3: Rose Pink / Crimson — Zone (b) Main Multi-Model Fusion Pipeline */
+    --c3: #ec7775;
+    --c3-soft: #f5dad9;
+    --c3-tint: #f4c6c9;
+    --c3-ink: #9a0000;
+
+    /* c4: Warm Cream / Gold — Zone (a) Data Preprocessing */
+    --c4: #bf9100;
+    --c4-soft: #fff3cd;
+    --c4-tint: #f9d266;
+    --c4-ink: #5f4200;
+
+    /* c5: Deep Navy — Strong Connectors & Primary Framing */
+    --c5: #1f4e7a;
+    --c5-soft: #d7e4f2;
+    --c5-tint: #b8cfe6;
+    --c5-ink: #102e4a;
+
+    /* c6: Periwinkle / Lavender Blue — Zone (d) Stratification & Suggestions */
+    --c6: #9a9af5;
+    --c6-soft: #c7d2eb;
+    --c6-tint: #bccae6;
+    --c6-ink: #2b386b;
   }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
   .fig {
-    width: 720px;
-    height: 301px;
+    width: 800px;
+    height: 835px;
     position: relative;
     overflow: hidden;
-    box-sizing: border-box;
-    background: var(--canvas-bg, #ffffff);
-    padding: 12px;
+    background: var(--canvas-bg);
+    padding: 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  /* ==================== Shared Zone Styling ==================== */
+  .zone {
+    position: relative;
+    border-radius: 0px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .zone-caption {
+    position: absolute;
+    bottom: 4px;
+    left: 6px;
+    right: 6px;
+    text-align: center;
+    font-size: 14.5px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--ink-primary);
+    letter-spacing: 0.1px;
+  }
+
+  /* ==================== ZONE (b) TOP FULL-WIDTH ==================== */
+  .zone-b {
+    flex: 0 0 304px;
+    background: var(--c3-soft);
+    border: 2px dashed var(--c3-ink);
+    padding: 7px 10px 25px 10px;
+  }
+
+  /* Col 1: ARIMA & SARIMAX dashed frame */
+  .zb-col1 {
+    border: 1.5px dashed var(--ink-primary);
+    border-radius: 0px;
+    background: transparent;
+    padding: 5px 4px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .zb-box {
+    width: 100%;
+    border: 1.2px solid var(--ink-primary);
+    border-radius: 0px;
+    background: var(--c3-tint);
+    text-align: center;
+    color: var(--ink-primary);
+  }
+
+  .zb-col1-top {
+    padding: 6px 2px;
+    font-size: 14.5px;
+    font-weight: 700;
+    line-height: 1.24;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  }
+
+  .zb-down-mini {
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 28px;
+  }
+
+  .zb-col1-bot {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 4px 3px;
+    font-size: 14.5px;
+    font-weight: 700;
+    line-height: 1.28;
+  }
+
+  /* Bridge 1 -> 2 */
+  .zb-bridge1 {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding-bottom: 18px;
+  }
+
+  .zb-use-pill {
+    width: 40px;
+    border: 1.2px solid var(--ink-primary);
+    border-radius: 0px;
+    background: var(--c3-tint);
+    padding: 3px 2px;
+    font-size: 14.5px;
+    font-weight: 700;
+    line-height: 1.15;
+    text-align: center;
+    color: var(--ink-primary);
+  }
+
+  .zb-right-frame {
+    flex: 1;
+    border: 1.5px dashed var(--ink-primary);
+    border-radius: 0px;
+    padding: 5px 8px;
+    display: grid;
+    grid-template-columns: 186px 44px 164px 44px 1fr;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .zb-top-row {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 92px 44px 1fr;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  /* Col 2: Solid bordered TMP-OMP Model box */
+  .zb-col2 {
+    border: 1.5px solid var(--ink-primary);
+    border-radius: 0px;
+    background: var(--c3-tint);
+    padding: 4px 7px 6px 7px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .zb-col2-title {
+    text-align: center;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    padding: 1px 0 4px 0;
+    line-height: 1.18;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  }
+
+  .zb-model-card {
+    border: 1.2px solid var(--ink-primary);
+    border-radius: 0px;
+    background: var(--c3-tint);
+    padding: 4px 3px;
+    text-align: center;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .zb-model-card .m-name {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.18;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  }
+
+  .zb-model-card .m-desc {
+    font-size: 14.2px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    line-height: 1.18;
+    margin-top: 2px;
+  }
+
+  .zb-plus {
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 20px;
+  }
+
+  /* Bridge 2 -> 3: two thick solid arrows (top dark crimson, bottom coral pink) */
+  .zb-bridge2 {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 54px 1px 20px 1px;
+    align-items: center;
+  }
+
+  /* Col 3: Two [求解] boxes */
+  .zb-col3 {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .zb-solve-top {
+    flex: 0 0 156px;
+    border: 1.5px solid var(--ink-primary);
+    border-radius: 0px;
+    background: var(--c3-tint);
+    padding: 5px 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+    gap: 3px;
+    text-align: left;
+  }
+
+  .zb-solve-bot {
+    flex: 0 0 70px;
+    border: 1.5px solid var(--ink-primary);
+    border-radius: 0px;
+    background: var(--c3-tint);
+    padding: 5px 6px;
+    display: flex;
+    align-items: center;
+    text-align: left;
+  }
+
+  .zb-bullet {
+    font-size: 14.2px;
+    font-weight: 600;
+    line-height: 1.24;
+    color: var(--ink-primary);
+    display: flex;
+    gap: 4px;
+    align-items: flex-start;
+  }
+
+  .zb-bullet .dot {
+    color: var(--ink-primary);
+    font-weight: 700;
+    flex: 0 0 auto;
+    line-height: 1.22;
+  }
+
+  .zb-tag {
+    color: var(--ink-primary);
+    font-weight: 700;
+  }
+
+  .zb-up-mid {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Bridge 3 -> 4: double-headed coral arrow */
+  .zb-bridge3 {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-top: 2px;
+  }
+
+  /* Col 4: Single outer solid frame with two inner boxes and vertical connector */
+  .zb-col4 {
+    border: 1.5px solid var(--ink-primary);
+    border-radius: 0px;
+    background: var(--c3-tint);
+    padding: 5px 6px 5px 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .zb-col4-top {
+    flex: 0 0 80px;
+    border: 1.2px solid var(--ink-primary);
+    border-radius: 0px;
+    background: var(--c3-tint);
+    padding: 4px 4px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    gap: 2px;
+  }
+
+  .zb-col4-top .t-head {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.18;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  }
+
+  .zb-col4-top .t-sub {
+    font-size: 14.2px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    line-height: 1.18;
+  }
+
+  .zb-col4-stem {
+    height: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 16px;
+  }
+
+  .zb-col4-bot {
+    flex: 1;
+    border: 1.2px solid var(--ink-primary);
+    border-radius: 0px;
+    background: var(--c3-tint);
+    padding: 5px 5px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+    gap: 2px;
+    text-align: left;
+  }
+
+  .zb-col4-bot .zb-bullet {
+    font-size: 14.2px;
+    line-height: 1.22;
+  }
+
+  /* ==================== BOTTOM TWO-COLUMN GRID ==================== */
+  .bottom-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 248px 1fr;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  .left-stack, .right-stack {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
-    color: var(--ink-primary, #1e293b);
-  }
-
-  /* ---------- Header ---------- */
-  .hdr {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    height: 20px;
-    flex: 0 0 20px;
-  }
-  .hdr-title {
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: .2px;
-    color: var(--c1-ink, #122d47);
-  }
-  .hdr-tag {
-    font-size: 10.5px;
-    color: var(--ink-muted, #64748b);
-    font-weight: 500;
-  }
-
-  /* ---------- Row 1: ingestion pipeline ---------- */
-  .row1 {
-    display: grid;
-    grid-template-columns: 1fr 18px 1fr 18px 1fr 18px 1fr;
-    align-items: stretch;
-    gap: 0;
-    flex: 0 0 76px;
-  }
-  .card {
-    border: 0.9px solid var(--c1, #1e4e79);
-    border-radius: 4px;
-    background: var(--c1-soft, #f0f5fa);
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: 6px 9px;
-    gap: 3px;
-    position: relative;
-  }
-  .card.alt {
-    border-color: var(--c2, #0f766e);
-    background: var(--c2-soft, #ecfdf5);
-  }
-  .card-head {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-  }
-  .badge {
-    font-size: 9.5px;
-    font-weight: 700;
-    line-height: 1;
-    padding: 2px 5px;
-    border-radius: 3px;
-    background: var(--c1, #1e4e79);
-    color: #ffffff;
-    letter-spacing: .3px;
-    flex: 0 0 auto;
-  }
-  .card.alt .badge { background: var(--c2, #0f766e); }
-  .card-title {
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--ink-primary, #1e293b);
-  }
-  .card-sub {
-    font-size: 10.5px;
-    line-height: 1.35;
-    color: var(--ink-muted, #64748b);
-  }
-  .card-sub b { color: var(--c1-ink, #122d47); font-weight: 600; }
-
-  .arrow-col {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  /* ---------- Row 2: feature/target blocks ---------- */
-  .row2 {
-    display: grid;
-    grid-template-columns: 1fr 18px 1fr 18px 1fr;
-    align-items: stretch;
-    gap: 0;
-    flex: 1 1 auto;
     min-height: 0;
   }
-  .panel {
-    border: 0.9px solid var(--grid-line, #e2e8f0);
-    border-radius: 4px;
-    background: var(--canvas-bg, #ffffff);
-    padding: 7px 9px 6px;
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    overflow: hidden;
+
+  /* ==================== ZONE (a) LEFT TOP: DATA PREPROCESSING ==================== */
+  .zone-a {
+    flex: 0 0 296px;
+    background: var(--c4-soft);
+    border: 2px dashed var(--ink-primary);
+    padding: 9px 8px 25px 8px;
+    align-items: center;
+    justify-content: space-between;
   }
-  .panel-head {
+
+  .za-emblem {
+    width: 204px;
+    background: var(--canvas-bg);
+    padding: 5px 8px;
     display: flex;
     align-items: center;
+    justify-content: center;
+    gap: 7px;
+  }
+
+  .za-emblem-text {
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.15;
+    text-align: center;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  }
+
+  .za-banner {
+    width: 194px;
+    background: var(--c4-tint);
+    border: 1.2px solid var(--c4);
+    border-radius: 0px;
+    padding: 8px 6px;
+    text-align: center;
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  }
+
+  .za-arrow {
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: -5px;
+  }
+
+  .za-checks {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-left: 28px;
+    padding-right: 2px;
+  }
+
+  .za-check-row {
+    position: relative;
+    border: 1.2px dashed var(--c4-ink);
+    border-radius: 5px;
+    background: var(--c4-tint);
+    background: color-mix(in srgb, var(--c4-tint) 65%, var(--c4-soft) 35%);
+    padding: 6px 4px;
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    text-align: center;
+    line-height: 1.18;
+  }
+
+  .za-check-icon {
+    position: absolute;
+    left: -30px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 28px;
+    height: 28px;
+  }
+
+  /* ==================== ZONE (e) LEFT BOTTOM: SENSITIVITY ==================== */
+  .zone-e {
+    flex: 1;
+    background: var(--c2-soft);
+    border: 2px dashed var(--ink-primary);
+    padding: 6px 18px 25px 18px;
+    justify-content: space-between;
+  }
+
+  .ze-head {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 28px;
+  }
+
+  .ze-bulb {
+    position: absolute;
+    left: -10px;
+    top: 0px;
+  }
+
+  .ze-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    line-height: 1.2;
+  }
+
+  .ze-stack {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 5px;
+    margin-top: 3px;
+    margin-bottom: 3px;
+  }
+
+  .ze-card {
+    flex: 1;
+    border: 1.2px solid var(--ink-primary);
+    border-radius: 0px;
+    background: var(--c2-tint);
+    padding: 3px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    line-height: 1.15;
+  }
+
+  /* ==================== ZONE (c) RIGHT TOP: DRD-CE ==================== */
+  .zone-c {
+    flex: 0 0 232px;
+    background: var(--c1-soft);
+    border: 2px dashed var(--c1-ink);
+    padding: 6px 12px 25px 12px;
     justify-content: space-between;
     gap: 6px;
   }
-  .panel-title {
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--c1-ink, #122d47);
-  }
-  .chip {
-    font-size: 9.5px;
-    font-weight: 600;
-    color: var(--c3-ink, #7c2d12);
-    background: var(--c3-tint, #ffe6d5);
-    border-radius: 3px;
-    padding: 1.5px 5px;
-    white-space: nowrap;
-  }
-  .chip.c2 {
-    color: var(--c2-ink, #0b403a);
-    background: var(--c2-tint, #ccfbf1);
-  }
 
-  /* formula strip */
-  .formula {
-    font-family: 'Lexend', 'Cambria Math', serif;
-    font-size: 11.5px;
-    color: var(--ink-primary, #1e293b);
-    background: var(--c1-tint, #dbe8f4);
-    border-radius: 3px;
-    padding: 4px 7px;
-    line-height: 1.3;
-    letter-spacing: .2px;
-  }
-  .formula i { font-style: italic; }
-  .formula sub, .formula sup { font-size: 8.5px; }
-
-  /* mini matrix / features */
-  .feat-grid {
+  .zc-top-row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 3px 8px;
-    font-size: 10px;
-    color: var(--ink-muted, #64748b);
+    grid-template-columns: 152px 58px 1fr;
+    align-items: stretch;
+    flex: 0 0 42px;
   }
-  .feat-grid span { display: flex; align-items: center; gap: 4px; }
-  .dot {
-    width: 5px; height: 5px; border-radius: 50%;
-    background: var(--c1, #1e4e79);
-    flex: 0 0 auto;
-  }
-  .dot.c2 { background: var(--c2, #0f766e); }
-  .dot.c3 { background: var(--c3, #c2410c); }
 
-  /* ---------- Row 3: outputs ---------- */
-  .row3 {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 8px;
-    flex: 0 0 54px;
+  .zc-top-box {
+    border: 1.2px solid var(--ink-primary);
+    border-radius: 0px;
+    background: var(--c1-tint);
+    padding: 2px 5px;
+    font-size: 14.3px;
+    font-weight: 700;
+    line-height: 1.18;
+    color: var(--ink-primary);
+    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
-  .outbox {
-    border: 0.9px solid var(--c2, #0f766e);
-    border-left: 3px solid var(--c2, #0f766e);
-    border-radius: 3px;
-    background: var(--c2-soft, #ecfdf5);
+
+  .zc-top-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .zc-main-row {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 260px 46px 1fr;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  /* Left solid blue framed box containing dashed DRD-CE + dashed bottom target */
+  .zc-left-frame {
+    border: 2px solid var(--c1-ink);
+    border-radius: 0px;
+    background: var(--c1-tint);
+    padding: 5px 7px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 5px;
+  }
+
+  .zc-drd-box {
+    flex: 1;
+    border: 1.2px dashed var(--ink-primary);
+    border-radius: 0px;
+    background: transparent;
+    padding: 3px 4px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    gap: 1px;
+  }
+
+  .zc-drd-title {
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.16;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  }
+
+  .zc-drd-list {
+    font-size: 14.3px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.22;
+  }
+
+  .zc-target-box {
+    flex: 0 0 36px;
+    border: 1.2px dashed var(--ink-primary);
+    border-radius: 0px;
+    background: transparent;
+    padding: 2px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.3px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.16;
+  }
+
+  .zc-mid-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .zc-solve-box {
+    border: 2px solid var(--c1-ink);
+    border-radius: 0px;
+    background: var(--c1-tint);
     padding: 5px 8px;
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    gap: 2px;
-  }
-  .outbox.acc {
-    border-color: var(--c3, #c2410c);
-    border-left-color: var(--c3, #c2410c);
-    background: var(--c3-soft, #fff7ed);
-  }
-  .outbox.pr {
-    border-color: var(--c1, #1e4e79);
-    border-left-color: var(--c1, #1e4e79);
-    background: var(--c1-soft, #f0f5fa);
-  }
-  .out-title {
-    font-size: 10.5px;
-    font-weight: 600;
-    color: var(--ink-primary, #1e293b);
-  }
-  .out-sub {
-    font-size: 10px;
-    color: var(--ink-muted, #64748b);
+    justify-content: space-evenly;
   }
 
-  /* ---------- Feedback row ---------- */
-  .row-fb {
+  .zc-solve-head {
+    text-align: center;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.12;
+  }
+
+  .zc-solve-item {
+    font-size: 14.2px;
+    line-height: 1.2;
+    color: var(--ink-primary);
+    font-weight: 600;
+  }
+
+  /* ==================== ZONE (d) RIGHT BOTTOM: MECHANISM & SUGGESTIONS ==================== */
+  .zone-d {
+    flex: 1;
+    background: var(--c6-soft);
+    border: 2px dashed var(--c6-ink);
+    padding: 6px 12px 25px 12px;
+    justify-content: space-between;
+    gap: 7px;
+  }
+
+  /* Upper dashed enclosure holding both mechanism blocks with diagonal dashed divider */
+  .zd-top-enclosure {
+    position: relative;
+    flex: 1;
+    border: 1.5px dashed var(--ink-primary);
+    border-radius: 0px;
+    padding: 5px 7px;
+    display: grid;
+    grid-template-columns: 184px 1fr;
+    gap: 24px;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .zd-diag-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  /* Left mechanism: Pre/Post host + 2 tilted arrows + 2 sub boxes */
+  .zd-left {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0;
+    z-index: 1;
+  }
+
+  .zd-left-head {
+    border: 1.2px solid var(--ink-primary);
+    border-radius: 0px;
+    background: var(--c6-tint);
+    padding: 4px 5px;
+    text-align: center;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.18;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  }
+
+  .zd-left-arrows {
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    padding: 0 18px;
     flex: 0 0 22px;
+  }
+
+  .zd-left-subs {
+    display: grid;
+    grid-template-columns: 1fr 1.12fr;
+    gap: 5px;
+    flex: 1;
+  }
+
+  .zd-sub-card {
+    border: 1.2px solid var(--ink-primary);
+    border-radius: 0px;
+    background: var(--c6-tint);
+    padding: 4px 3px;
+    text-align: center;
+    font-size: 14.3px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    line-height: 1.18;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
   }
-  .fb-line {
+
+  /* Right mechanism: Four groups + Curved L arrow + Based on... */
+  .zd-right {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 5px;
+    z-index: 1;
+  }
+
+  .zd-right-head {
+    border: 1.2px solid var(--ink-primary);
+    border-radius: 0px;
+    background: var(--c6-tint);
+    padding: 4px 5px;
+    text-align: center;
+    font-size: 14.3px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.18;
+  }
+
+  .zd-right-bot {
     flex: 1;
-    height: 0;
-    border-top: 0.9px dashed var(--wire-stroke, #475569);
+    display: grid;
+    grid-template-columns: 64px 1fr;
+    align-items: stretch;
+    gap: 3px;
   }
-  .fb-label {
-    font-size: 10px;
-    color: var(--ink-muted, #64748b);
-    white-space: nowrap;
+
+  .zd-curve-wrap {
     display: flex;
     align-items: center;
-    gap: 4px;
+    justify-content: flex-end;
+    padding-right: 0px;
   }
-  .fb-label .ret {
-    color: var(--c2, #0f766e);
+
+  .zd-right-sub {
+    border: 1.2px solid var(--ink-primary);
+    border-radius: 0px;
+    background: var(--c6-tint);
+    padding: 4px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.3px;
     font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.2;
+  }
+
+  /* Bottom suggestion box */
+  .zd-suggest {
+    border: 1.6px dashed var(--ink-primary);
+    border-radius: 0px;
+    background: var(--c6-tint);
+    padding: 5px 8px 3px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5px;
+    text-align: center;
+  }
+
+  .zd-sug-line {
+    font-size: 14.2px;
+    line-height: 1.22;
+    color: var(--c6-ink);
+    font-weight: 700;
+  }
+
+  .zd-sug-sub {
+    font-size: 14.2px;
+    line-height: 1.2;
+    color: var(--c6-ink);
+    font-weight: 600;
+  }
+
+  .zd-sug-head {
+    text-align: center;
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    margin-top: 1px;
+    letter-spacing: 0.4px;
   }
 </style>
 </head>
 <body>
 <div class="fig">
 
-  <!-- ================= HEADER ================= -->
-  <div class="hdr">
-    <div class="hdr-title">城市共享出行 · 时空需求预测与动态定价 · 数据处理流程</div>
-    <div class="hdr-tag">DATA PIPELINE · v2.1</div>
-  </div>
+  <!-- ==================== ZONE (b) TOP FULL-WIDTH ==================== -->
+  <section class="zone zone-b">
+    <div class="zb-top-row">
 
-  <!-- ================= ROW 1 ================= -->
-  <div class="row1">
+      <!-- Col 1: Time Series Baseline (dashed enclosure) -->
+      <div class="zb-col1">
+        <div class="zb-box zb-col1-top" data-edit="1">
+          ARIMA<br>&amp;<br>SARIMAX
+        </div>
 
-    <!-- Card 1 -->
-    <div class="card" data-edit="card">
-      <div class="card-head">
-        <span class="badge" data-edit="badge">S1</span>
-        <span class="card-title">多源原始采集</span>
-      </div>
-      <div class="card-sub">订单流水 · 轨迹点<br>气象与路况 <b>6 类源</b></div>
-    </div>
+        <div class="zb-down-mini">
+          <svg width="20" height="28" viewBox="0 0 20 28" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <line x1="10" y1="2" x2="10" y2="21" stroke="var(--c3-ink)" stroke-width="2"/>
+            <polyline points="5,16 10,23 15,16" fill="none" stroke="var(--c3-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
 
-    <div class="arrow-col">
-      <svg width="18" height="18" viewBox="0 0 24 24" data-edit="illustration" aria-hidden="true">
-        <defs>
-          <marker id="ah1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
-            <path d="M0,1 L9,5 L0,9 Z" fill="var(--wire-stroke, #475569)"/>
-          </marker>
-        </defs>
-        <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" marker-end="url(#ah1)"/>
-      </svg>
-    </div>
-
-    <!-- Card 2 -->
-    <div class="card alt" data-edit="card">
-      <div class="card-head">
-        <span class="badge" data-edit="badge">S2</span>
-        <span class="card-title">时空对齐与清洗</span>
-      </div>
-      <div class="card-sub">网格重索引 · 异常剔除<br>缺失插补 <b>置信度 ≥ 0.95</b></div>
-    </div>
-
-    <div class="arrow-col">
-      <svg width="18" height="18" viewBox="0 0 24 24" data-edit="illustration" aria-hidden="true">
-        <defs>
-          <marker id="ah2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
-            <path d="M0,1 L9,5 L0,9 Z" fill="var(--wire-stroke, #475569)"/>
-          </marker>
-        </defs>
-        <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" marker-end="url(#ah2)"/>
-      </svg>
-    </div>
-
-    <!-- Card 3 -->
-    <div class="card" data-edit="card">
-      <div class="card-head">
-        <span class="badge" data-edit="badge">S3</span>
-        <span class="card-title">时空特征构造</span>
-      </div>
-      <div class="card-sub">滞后需求 · 邻域溢出<br>出行热力 <b>128 维</b></div>
-    </div>
-
-    <div class="arrow-col">
-      <svg width="18" height="18" viewBox="0 0 24 24" data-edit="illustration" aria-hidden="true">
-        <defs>
-          <marker id="ah3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
-            <path d="M0,1 L9,5 L0,9 Z" fill="var(--wire-stroke, #475569)"/>
-          </marker>
-        </defs>
-        <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" marker-end="url(#ah3)"/>
-      </svg>
-    </div>
-
-    <!-- Card 4 -->
-    <div class="card alt" data-edit="card">
-      <div class="card-head">
-        <span class="badge" data-edit="badge">S4</span>
-        <span class="card-title">滚动窗口切分</span>
-      </div>
-      <div class="card-sub">按时间滑动 <b>7:2:1</b><br>避免未来信息泄漏</div>
-    </div>
-
-  </div>
-
-  <!-- ================= ROW 2 ================= -->
-  <div class="row2">
-
-    <!-- Panel A: 特征张量 -->
-    <div class="panel" data-edit="card">
-      <div class="panel-head">
-        <span class="panel-title">时空特征张量 <i>𝒳</i></span>
-        <span class="chip" data-edit="badge">T × G × F</span>
+        <div class="zb-box zb-col1-bot" data-edit="1">
+          预测未来<br>两期核心<br>项目与事<br>件规模
+        </div>
       </div>
 
-      <svg width="100%" height="34" viewBox="0 0 190 34" preserveAspectRatio="none" data-edit="illustration" aria-hidden="true">
-        <defs>
-          <linearGradient id="featG" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="var(--c1-tint, #dbe8f4)"/>
-            <stop offset="100%" stop-color="var(--c1, #1e4e79)"/>
-          </linearGradient>
-        </defs>
-        <!-- mini heat map cells -->
-        <rect x="0" y="2" width="26" height="14" rx="1.5" fill="var(--c1-soft, #f0f5fa)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
-        <rect x="28" y="2" width="26" height="14" rx="1.5" fill="url(#featG)" opacity="0.9"/>
-        <rect x="56" y="2" width="26" height="14" rx="1.5" fill="var(--c1, #1e4e79)" opacity="0.55"/>
-        <rect x="84" y="2" width="26" height="14" rx="1.5" fill="var(--c1, #1e4e79)" opacity="0.8"/>
-        <rect x="112" y="2" width="26" height="14" rx="1.5" fill="var(--c1-tint, #dbe8f4)"/>
-        <rect x="140" y="2" width="26" height="14" rx="1.5" fill="var(--c1, #1e4e79)" opacity="0.35"/>
-        <rect x="168" y="2" width="22" height="14" rx="1.5" fill="var(--c1, #1e4e79)" opacity="0.65"/>
-
-        <!-- time axis -->
-        <line x1="0" y1="26" x2="190" y2="26" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
-        <path d="M186,23 L190,26 L186,29" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
-        <text x="2" y="33" font-size="6.5" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif">t−6h</text>
-        <text x="82" y="33" font-size="6.5" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif">t</text>
-        <text x="160" y="33" font-size="6.5" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif">t+2h</text>
-      </svg>
-
-      <div class="feat-grid">
-        <span><i class="dot"></i>需求滞后 <i>d</i><sub>t−k</sub></span>
-        <span><i class="dot c2"></i>邻域溢出 <i>n</i><sub>g</sub></span>
-        <span><i class="dot c3"></i>天气冲击 <i>w</i><sub>t</sub></span>
-        <span><i class="dot c2"></i>定价弹性 <i>ε</i></span>
-      </div>
-    </div>
-
-    <div class="arrow-col">
-      <svg width="18" height="18" viewBox="0 0 24 24" data-edit="illustration" aria-hidden="true">
-        <defs>
-          <marker id="ah4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
-            <path d="M0,1 L9,5 L0,9 Z" fill="var(--wire-stroke, #475569)"/>
-          </marker>
-        </defs>
-        <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" marker-end="url(#ah4)"/>
-      </svg>
-    </div>
-
-    <!-- Panel B: 模型 -->
-    <div class="panel" data-edit="card">
-      <div class="panel-head">
-        <span class="panel-title">时空预测主干网络</span>
-        <span class="chip c2" data-edit="badge">ST-GAT</span>
+      <!-- Bridge 1 -> 2 -->
+      <div class="zb-bridge1">
+        <div class="zb-use-pill" data-edit="1">输入<br>驱动</div>
+        <svg width="42" height="22" viewBox="0 0 42 22" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <polygon points="2,7 26,7 26,2 40,11 26,20 26,15 2,15" fill="var(--c3)"/>
+        </svg>
       </div>
 
-      <div class="formula" data-edit="formula">
-        ŷ<sub>i,t</sub> = <i>g</i>( Σ<sub>j∈𝒩(i)</sub> α<sub>ij</sub> <i>W</i> x<sub>j,t−1</sub> + <i>U</i> h<sub>i</sub> )
+      <!-- Right dashed frame wrapping Col 2 + Col 3 + Col 4 -->
+      <div class="zb-right-frame">
+
+        <!-- Col 2: TMP-OMP Fusion Model Stack -->
+        <div class="zb-col2">
+          <div class="zb-col2-title" data-edit="1">TMP-OMP 融合模型</div>
+
+          <div class="zb-model-card">
+            <div class="m-name" data-edit="1">Mundlak 效应修正</div>
+            <div class="m-desc" data-edit="1">（引入固定个体效应项）</div>
+          </div>
+
+          <div class="zb-plus">
+            <svg width="22" height="20" viewBox="0 0 22 20" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <polygon points="9,2 13,2 13,8 20,8 20,12 13,12 13,18 9,18 9,12 2,12 2,8 9,8" fill="var(--c3-ink)" stroke="var(--ink-primary)" stroke-width="1.2"/>
+            </svg>
+          </div>
+
+          <div class="zb-model-card">
+            <div class="m-name" data-edit="1">Tobit 截尾回归</div>
+            <div class="m-desc" data-edit="1">（处理零值与下界截断）</div>
+          </div>
+
+          <div class="zb-plus">
+            <svg width="22" height="20" viewBox="0 0 22 20" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <polygon points="9,2 13,2 13,8 20,8 20,12 13,12 13,18 9,18 9,12 2,12 2,8 9,8" fill="var(--c3-ink)" stroke="var(--ink-primary)" stroke-width="1.2"/>
+            </svg>
+          </div>
+
+          <div class="zb-model-card">
+            <div class="m-name" data-edit="1">Hurdle 跨栏模型</div>
+            <div class="m-desc" data-edit="1">（二元选择 &amp; 泊松回归）</div>
+          </div>
+        </div>
+
+        <!-- Bridge 2 -> 3: top dark crimson solid block arrow, bottom coral solid block arrow -->
+        <div class="zb-bridge2">
+          <svg width="42" height="34" viewBox="0 0 46 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <polygon points="2,10 24,10 24,2 44,18 24,34 24,26 2,26" fill="var(--c3-ink)"/>
+          </svg>
+          <svg width="42" height="32" viewBox="0 0 46 34" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <polygon points="2,10 24,10 24,2 44,17 24,32 24,24 2,24" fill="var(--c3)"/>
+          </svg>
+        </div>
+
+        <!-- Col 3: Two [求解] boxes -->
+        <div class="zb-col3">
+          <div class="zb-solve-top">
+            <div class="zb-bullet" data-edit="1">
+              <span class="dot">•</span>
+              <span><span class="zb-tag">[求解]</span> 预测各主体排名与波动区间</span>
+            </div>
+            <div class="zb-bullet" data-edit="1">
+              <span class="dot">•</span>
+              <span><span class="zb-tag">[求解]</span> 识别提升与回落的主体</span>
+            </div>
+          </div>
+
+          <div class="zb-up-mid">
+            <svg width="18" height="24" viewBox="0 0 18 28" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <line x1="9" y1="26" x2="9" y2="8" stroke="var(--c3-ink)" stroke-width="1.8"/>
+              <polygon points="4,10 14,10 9,2" fill="var(--c3-ink)"/>
+            </svg>
+          </div>
+
+          <div class="zb-solve-bot">
+            <div class="zb-bullet" data-edit="1">
+              <span class="dot">•</span>
+              <span><span class="zb-tag">[求解]</span> 首次突破主体数与概率</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bridge 3 -> 4: double-headed coral solid arrow -->
+        <div class="zb-bridge3">
+          <svg width="40" height="30" viewBox="0 0 46 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <polygon points="2,16 14,4 14,10 32,10 32,4 44,16 32,28 32,22 14,22 14,28" fill="var(--c3)"/>
+          </svg>
+        </div>
+
+        <!-- Col 4: Participation Rate & Decomposition inside single outer solid box -->
+        <div class="zb-col4">
+          <div class="zb-col4-top">
+            <div class="t-head" data-edit="1">引入项目参与率：</div>
+            <div class="t-sub" data-edit="1">（模型 Pearson<br>相关系数分析）</div>
+          </div>
+
+          <div class="zb-col4-stem">
+            <svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <line x1="8" y1="0" x2="8" y2="16" stroke="var(--c3-ink)" stroke-width="1.8"/>
+            </svg>
+          </div>
+
+          <div class="zb-col4-bot">
+            <div class="zb-bullet" data-edit="1">
+              <span class="dot">•</span>
+              <span><span class="zb-tag">[求解]</span> 子项与总体指标关系</span>
+            </div>
+            <div class="zb-bullet" data-edit="1">
+              <span class="dot">•</span>
+              <span><span class="zb-tag">[求解]</span> 关键驱动项及原因</span>
+            </div>
+            <div class="zb-bullet" data-edit="1">
+              <span class="dot">•</span>
+              <span><span class="zb-tag">[求解]</span> 东道主效应影响</span>
+            </div>
+          </div>
+        </div>
+
       </div>
+    </div>
+    <div class="zone-caption" data-edit="1">(b) 构建多主体指标预测模型并求解核心问题</div>
+  </section>
 
-      <svg width="100%" height="26" viewBox="0 0 190 26" preserveAspectRatio="none" data-edit="illustration" aria-hidden="true">
-        <line x1="4" y1="18" x2="186" y2="18" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
-        <!-- mini bar sequence -->
-        <rect x="10" y="14" width="10" height="4" fill="var(--c2, #0f766e)" opacity="0.55"/>
-        <rect x="26" y="9" width="10" height="9" fill="var(--c2, #0f766e)" opacity="0.7"/>
-        <rect x="42" y="4" width="10" height="14" fill="var(--c2, #0f766e)"/>
-        <rect x="58" y="11" width="10" height="7" fill="var(--c2, #0f766e)" opacity="0.65"/>
-        <rect x="74" y="6" width="10" height="12" fill="var(--c2, #0f766e)" opacity="0.85"/>
-        <!-- path / forecast curve -->
-        <path d="M96,16 C112,16 118,6 132,6 C146,6 156,12 186,4"
-              fill="none" stroke="var(--c3, #c2410c)" stroke-width="1.4"/>
-        <circle cx="132" cy="6" r="2" fill="var(--c3, #c2410c)"/>
-        <circle cx="186" cy="4" r="2" fill="var(--c3, #c2410c)"/>
-        <text x="100" y="24" font-size="6.5" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif">历史需求</text>
-        <text x="150" y="24" font-size="6.5" fill="var(--c3-ink, #7c2d12)" font-family="Lexend, sans-serif">预测需求</text>
-      </svg>
+  <!-- ==================== BOTTOM TWO-COLUMN GRID ==================== -->
+  <div class="bottom-grid">
+
+    <!-- LEFT STACK: (a) + (e) -->
+    <div class="left-stack">
+
+      <!-- ZONE (a): Data Preprocessing -->
+      <section class="zone zone-a">
+        <div class="za-emblem">
+          <svg width="84" height="40" viewBox="0 0 88 44" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <circle cx="17" cy="17" r="10.5" fill="none" stroke="var(--c1)" stroke-width="2.2"/>
+            <circle cx="42" cy="17" r="10.5" fill="none" stroke="var(--ink-primary)" stroke-width="2.2"/>
+            <circle cx="67" cy="17" r="10.5" fill="none" stroke="var(--c3-ink)" stroke-width="2.2"/>
+            <circle cx="29.5" cy="27" r="10.5" fill="none" stroke="var(--c4)" stroke-width="2.2"/>
+            <circle cx="54.5" cy="27" r="10.5" fill="none" stroke="var(--c2)" stroke-width="2.2"/>
+          </svg>
+          <div class="za-emblem-text" data-edit="1">多源数据<br>基准体系</div>
+        </div>
+
+        <div class="za-banner" data-edit="1">官方统计数据集</div>
+
+        <div class="za-arrow">
+          <svg width="52" height="34" viewBox="0 0 52 34" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <polygon points="18,1 34,1 34,17 48,17 26,33 4,17 18,17" fill="var(--c4)"/>
+          </svg>
+        </div>
+
+        <div class="za-checks">
+          <div class="za-check-row" data-edit="1">
+            <svg class="za-check-icon" viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M3,15 L10,23 L25,5" fill="none" stroke="var(--c2)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            依据现实约束整理对齐
+          </div>
+          <div class="za-check-row" data-edit="1">
+            <svg class="za-check-icon" viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M3,15 L10,23 L25,5" fill="none" stroke="var(--c2)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            依据模型假设筛选剔除
+          </div>
+          <div class="za-check-row" data-edit="1">
+            <svg class="za-check-icon" viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M3,15 L10,23 L25,5" fill="none" stroke="var(--c2)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            异常值检测与修正处理
+          </div>
+        </div>
+
+        <div class="zone-caption" data-edit="1">(a) 数据预处理</div>
+      </section>
+
+      <!-- ZONE (e): Sensitivity Analysis -->
+      <section class="zone zone-e">
+        <div class="ze-head">
+          <svg class="ze-bulb" width="24" height="26" viewBox="0 0 28 30" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M14,3 C8.5,3 5,7.2 5,12.2 C5,15.8 7.2,18.2 8.8,20.2 C9.6,21.2 9.8,22.2 9.8,23.2 L18.2,23.2 C18.2,22.2 18.4,21.2 19.2,20.2 C20.8,18.2 23,15.8 23,12.2 C23,7.2 19.5,3 14,3 Z" fill="var(--c4-tint)" stroke="var(--c4)" stroke-width="1.2"/>
+            <path d="M11.2,13.5 C11.2,11.8 12.6,10.5 14,12.2 C15.4,10.5 16.8,11.8 16.8,13.5 C16.8,15.2 14,16.5 14,22.8" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
+            <rect x="10.2" y="23.2" width="7.6" height="3" rx="1" fill="var(--c1)" stroke="var(--c5)" stroke-width="0.9"/>
+            <rect x="11.5" y="26.2" width="5" height="2.2" rx="1" fill="var(--c5)"/>
+          </svg>
+          <div class="ze-title" data-edit="1">面向核心模型</div>
+        </div>
+
+        <div class="ze-stack">
+          <div class="ze-card" data-edit="1">变更部分结构参数设计</div>
+          <div class="ze-card" data-edit="1">重估核心指标总量与预测值</div>
+          <div class="ze-card" data-edit="1">分析十组典型对照样本</div>
+          <div class="ze-card" data-edit="1">与基准预测结果比对验证</div>
+        </div>
+
+        <div class="zone-caption" data-edit="1">(e) 灵敏度检验</div>
+      </section>
+
     </div>
 
-    <div class="arrow-col">
-      <svg width="18" height="18" viewBox="0 0 24 24" data-edit="illustration" aria-hidden="true">
-        <defs>
-          <marker id="ah5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
-            <path d="M0,1 L9,5 L0,9 Z" fill="var(--wire-stroke, #475569)"/>
-          </marker>
-        </defs>
-        <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" marker-end="url(#ah5)"/>
-      </svg>
+    <!-- RIGHT STACK: (c) + (d) -->
+    <div class="right-stack">
+
+      <!-- ZONE (c): DRD-CE Causal Model -->
+      <section class="zone zone-c">
+        <div class="zc-top-row">
+          <div class="zc-top-box" data-edit="1">数据可视化与<br>特征探索</div>
+          <div class="zc-top-arrow">
+            <svg width="54" height="18" viewBox="0 0 54 18" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <line x1="2" y1="9" x2="43" y2="9" stroke="var(--c1)" stroke-width="2.2"/>
+              <polygon points="41,4 52,9 41,14" fill="var(--c1)"/>
+            </svg>
+          </div>
+          <div class="zc-top-box" data-edit="1">由核心指标变化推断潜在<br>“关键驱动效应”</div>
+        </div>
+
+        <div class="zc-main-row">
+          <div class="zc-left-frame">
+            <div class="zc-drd-box">
+              <div class="zc-drd-title" data-edit="1">DRD-CE 因果模型</div>
+              <div class="zc-drd-list" data-edit="1">
+                动态双重差分 (DID)<br>
+                逆概率加权 (IPW)<br>
+                双重稳健估计 (DR)
+              </div>
+            </div>
+            <div class="zc-target-box" data-edit="1">识别并论证三类重点对象</div>
+          </div>
+
+          <div class="zc-mid-arrow">
+            <svg width="40" height="36" viewBox="0 0 46 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <polygon points="2,11 22,11 22,2 44,20 22,38 22,29 2,29" fill="var(--c5)"/>
+            </svg>
+          </div>
+
+          <div class="zc-solve-box">
+            <div class="zc-solve-head" data-edit="1">【求解】</div>
+            <div class="zc-solve-item" data-edit="1">1. 检验驱动效应是否显著</div>
+            <div class="zc-solve-item" data-edit="1">2. 量化效应对指标贡献度</div>
+            <div class="zc-solve-item" data-edit="1">3. 给出三类对象具体影响</div>
+          </div>
+        </div>
+
+        <div class="zone-caption" data-edit="1">(c) 关键效应推断、DRD-CE 因果模型与求解</div>
+      </section>
+
+      <!-- ZONE (d): Stratification Mechanism & Suggestions -->
+      <section class="zone zone-d">
+        <div class="zd-top-enclosure">
+          <!-- Diagonal dashed separator matching original -->
+          <svg class="zd-diag-svg" viewBox="0 0 510 140" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <line x1="196" y1="0" x2="213" y2="140" stroke="var(--ink-primary)" stroke-width="1.5" stroke-dasharray="5,4"/>
+          </svg>
+
+          <!-- Left mechanism block -->
+          <div class="zd-left">
+            <div class="zd-left-head" data-edit="1">前置效应与<br>滞后衰减效应</div>
+            <div class="zd-left-arrows">
+              <svg width="34" height="22" viewBox="0 0 34 22" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <polygon points="6,20 15,9 10,6 25,2 24,15 19,12 11,21" fill="var(--c6)" stroke="var(--ink-primary)" stroke-width="1.1" stroke-linejoin="round"/>
+              </svg>
+              <svg width="34" height="22" viewBox="0 0 34 22" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <polygon points="28,20 19,9 24,6 9,2 10,15 15,12 23,21" fill="var(--c6)" stroke="var(--ink-primary)" stroke-width="1.1" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <div class="zd-left-subs">
+              <div class="zd-sub-card" data-edit="1">构建拓展<br>新模型</div>
+              <div class="zd-sub-card" data-edit="1">引入时间<br>衰减因子</div>
+            </div>
+          </div>
+
+          <!-- Right mechanism block -->
+          <div class="zd-right">
+            <div class="zd-right-head" data-edit="1">划分为四类主体层级（强、弱与新兴）<br>反映系统结构实力</div>
+            <div class="zd-right-bot">
+              <div class="zd-curve-wrap">
+                <svg width="56" height="54" viewBox="0 0 56 54" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                  <path d="M55,45 L30,45 Q17,45 17,32 L17,19 L8,19 L22,4 L36,19 L27,19 L27,30 Q27,35 32,35 L55,35 Z" fill="var(--c6)" stroke="var(--ink-primary)" stroke-width="1.2" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <div class="zd-right-sub" data-edit="1">依据各参与主体<br>历史核心指标分布</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="zd-suggest">
+          <div class="zd-sug-line" data-edit="1">1. 保护薄弱主体的优势领域，适度增设新型项目；</div>
+          <div class="zd-sug-line" data-edit="1">2. 扩大新兴与薄弱主体的参与规模，提升整体均衡度。</div>
+          <div class="zd-sug-sub" data-edit="1">上述举措可激励更多主体参与，推动系统稳健发展。</div>
+          <div class="zd-sug-head" data-edit="1">【决策建议】</div>
+        </div>
+
+        <div class="zone-caption" data-edit="1">(d) 核心指标分布洞见与政策决策建议</div>
+      </section>
+
     </div>
 
-    <!-- Panel C: 定价 -->
-    <div class="panel" data-edit="card">
-      <div class="panel-head">
-        <span class="panel-title">动态定价决策</span>
-        <span class="chip" data-edit="badge">MPC</span>
-      </div>
-
-      <div class="formula" data-edit="formula">
-        p<sup>*</sup><sub>t</sub> = argmax<sub>p</sub> [ <i>p</i>·ŷ(p) − <i>λ</i>·(ŷ(p)−<i>S</i><sub>t</sub>)<sup>+</sup> ]
-      </div>
-
-      <svg width="100%" height="26" viewBox="0 0 190 26" preserveAspectRatio="none" data-edit="illustration" aria-hidden="true">
-        <!-- revenue curve with peak -->
-        <path d="M4,22 C40,22 62,10 92,6 C118,3 140,8 186,20"
-              fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.4"/>
-        <line x1="92" y1="6" x2="92" y2="22" stroke="var(--c1, #1e4e79)" stroke-width="0.8" stroke-dasharray="3,2"/>
-        <circle cx="92" cy="6" r="2.2" fill="var(--c1-ink, #122d47)"/>
-        <text x="96" y="13" font-size="6.5" fill="var(--c1-ink, #122d47)" font-family="Lexend, sans-serif">峰值</text>
-        <line x1="4" y1="22" x2="186" y2="22" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
-      </svg>
-    </div>
-
-  </div>
-
-  <!-- ================= ROW 3 ================= -->
-  <div class="row3">
-    <div class="outbox pr" data-edit="card">
-      <div class="out-title">需求预测输出</div>
-      <div class="out-sub">网格 × 时段 需求矩阵</div>
-    </div>
-    <div class="outbox" data-edit="card">
-      <div class="out-title">动态价格策略</div>
-      <div class="out-sub">实时调价系数 <i>κ</i><sub>t</sub></div>
-    </div>
-    <div class="outbox acc" data-edit="card">
-      <div class="out-title">仿真回测</div>
-      <div class="out-sub">收益 / 空驶率 双目标</div>
-    </div>
-  </div>
-
-  <!-- ================= FEEDBACK ROW ================= -->
-  <div class="row-fb">
-    <div class="fb-line"></div>
-    <div class="fb-label">
-      <span class="ret">↺</span> 误差回流 · 滚动重训练
-    </div>
-    <div class="fb-line"></div>
   </div>
 
 </div>

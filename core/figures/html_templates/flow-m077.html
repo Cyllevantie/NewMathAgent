@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>flow-m077 五区多维特征筛选与融合时序预测分类框架</title>
+<style>
+:root {
+  --canvas-bg: #ffffff;
+  --ink-primary: #141414;
+  --ink-secondary: #2e2e2e;
+  --ink-muted: #555555;
+  --grid-line: #0b690b;
+
+  /* c1: Forest & Sage Green (dashed frames, GRU core, K-Means++ boxes, iso stack, checkmarks) */
+  --c1: #0b690b;
+  --c1-soft: #edf5ea;
+  --c1-tint: #aad097;
+  --c1-ink: #141414;
+
+  /* c2: Soft Blush Pink & Rejection Red (Zone 2 analysis) */
+  --c2: #d62828;
+  --c2-soft: #faeaea;
+  --c2-tint: #f3b3b3;
+  --c2-ink: #141414;
+
+  /* c3: Ice Blue & Royal Blue (Zone 4 RF prediction) */
+  --c3: #2a75b5;
+  --c3-soft: #ebf2f8;
+  --c3-tint: #c2d9ec;
+  --c3-ink: #141414;
+
+  /* c4: Lavender & Deep Purple (Zone 3 insights) */
+  --c4: #702b9f;
+  --c4-soft: #f1ebf7;
+  --c4-tint: #dcc6ec;
+  --c4-ink: #141414;
+
+  /* c5: Warm Cream & Mustard Gold (Zone 1 GRU backbone & iso highlight layer) */
+  --c5: #ccb056;
+  --c5-soft: #fdf7e4;
+  --c5-tint: #ccb056;
+  --c5-ink: #141414;
+
+  /* c6: Terracotta Orange (target date highlight) */
+  --c6: #df8859;
+  --c6-soft: #fdf3ed;
+  --c6-tint: #df8859;
+  --c6-ink: #ffffff;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--canvas-bg);
+  font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+  color: var(--ink-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+.fig {
+  position: relative;
+  width: 840px;
+  height: 424px;
+  background: var(--canvas-bg);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* Zone pastel background fills (sharp 90-degree corners, borders drawn crisp in SVG) */
+.zone-bg {
+  position: absolute;
+  border-radius: 0;
+  z-index: 1;
+}
+
+.z-gru     { left: 16px;  top: 30px;  width: 183px; height: 382px; background: var(--c5-soft); }
+.z-attr    { left: 217px; top: 30px;  width: 312px; height: 154px; background: var(--c2-soft); }
+.z-insight { left: 550px; top: 30px;  width: 274px; height: 154px; background: var(--c4-soft); }
+.z-rf      { left: 217px; top: 247px; width: 312px; height: 165px; background: var(--c3-soft); }
+.z-kmeans  { left: 550px; top: 247px; width: 274px; height: 165px; background: var(--c1-soft); }
+
+/* Crisp long-dash zone borders SVG */
+.zone-frames {
+  position: absolute;
+  inset: 0;
+  width: 840px;
+  height: 424px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* Global connector arrows overlay */
+.wires {
+  position: absolute;
+  inset: 0;
+  width: 840px;
+  height: 424px;
+  pointer-events: none;
+  z-index: 6;
+}
+
+/* Floating academic serif zone titles (no bullet dots, directly above each dashed box) */
+.zone-title {
+  position: absolute;
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  z-index: 7;
+}
+
+/* Flat borderless sharp-corner diagram boxes (true 1:1 original style) */
+.box {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--ink-primary);
+  z-index: 5;
+}
+
+/* Zone 1: GRU Vertical Backbone */
+.gru-gold {
+  background: var(--c5-tint);
+  color: var(--c5-ink);
+}
+
+.gru-core {
+  left: 61.5px;
+  top: 106px;
+  width: 92px;
+  height: 74px;
+  background: var(--c1-tint);
+  color: var(--c1-ink);
+  font-size: 15.5px;
+  font-weight: 500;
+}
+
+.gru-target {
+  left: 47px;
+  top: 372px;
+  width: 121px;
+  height: 28px;
+  background: var(--c6);
+  color: var(--c6-ink);
+  font-size: 14px;
+}
+
+.gate-lbl {
+  position: absolute;
+  top: 126px;
+  width: 28px;
+  font-size: 13px;
+  line-height: 1.15;
+  text-align: center;
+  color: var(--ink-primary);
+  z-index: 7;
+}
+
+/* Zone 2: Attribute & Score Analysis */
+.formula-float {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13.5px;
+  line-height: 1.1;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  z-index: 5;
+}
+
+.math-it {
+  font-style: italic;
+  font-family: "Times New Roman", Georgia, serif;
+}
+
+.sum-sym {
+  font-size: 16px;
+  line-height: 1;
+  font-style: normal;
+  margin: 0 1px;
+}
+
+.z2-sub {
+  position: absolute;
+  top: 59px;
+  font-size: 13.5px;
+  font-weight: 400;
+  color: var(--ink-primary);
+  text-align: center;
+  z-index: 5;
+}
+
+.z2-var-lbl {
+  position: absolute;
+  top: 76px;
+  font-size: 13px;
+  color: var(--ink-secondary);
+  text-align: center;
+  white-space: nowrap;
+  z-index: 5;
+}
+
+.z2-pink {
+  background: var(--c2-tint);
+  color: var(--c2-ink);
+}
+
+.z2-sym {
+  font-size: 17px;
+  font-style: italic;
+  font-family: "Times New Roman", Georgia, serif;
+}
+
+.z2-box-sm {
+  top: 141px;
+  height: 34px;
+  font-size: 13px;
+  line-height: 1.15;
+}
+
+/* Small plain floating label beside the similar bracket arrow */
+.sim-lbl {
+  position: absolute;
+  left: 511px;
+  top: 190px;
+  width: 28px;
+  font-size: 13px;
+  line-height: 1.1;
+  text-align: center;
+  color: var(--ink-primary);
+  z-index: 7;
+}
+
+/* Zone 3: Insights */
+.ins-light {
+  background: var(--c4-tint);
+  color: var(--c4-ink);
+  font-size: 13.5px;
+}
+
+.ins-dark {
+  background: var(--c4);
+  color: #ffffff;
+  font-size: 13.5px;
+}
+
+/* Zone 4: Ensemble / RF Prediction */
+.rf-light {
+  background: var(--c3-tint);
+  color: var(--c3-ink);
+  font-size: 14px;
+}
+
+.rf-main {
+  left: 226px;
+  top: 361px;
+  width: 112px;
+  height: 42px;
+  background: var(--c3);
+  color: #ffffff;
+  font-size: 15px;
+}
+
+.rf-date {
+  left: 332px;
+  top: 296px;
+  width: 112px;
+  height: 27px;
+  background: var(--c6);
+  color: var(--c6-ink);
+  font-size: 14px;
+}
+
+.rf-sample {
+  left: 332px;
+  top: 323px;
+  width: 112px;
+  height: 27px;
+  background: var(--c1-tint);
+  color: var(--c1-ink);
+  font-size: 14px;
+}
+
+/* Zone 5: K-Means++ Classification */
+.km-green {
+  background: var(--c1-tint);
+  color: var(--c1-ink);
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.iso-stack {
+  position: absolute;
+  left: 668px;
+  top: 271px;
+  width: 82px;
+  height: 80px;
+  z-index: 5;
+}
+</style>
+</head>
+<body>
+<div class="fig" id="fig-root">
+
+  <!-- ============ FLOATING ACADEMIC SERIF ZONE TITLES ============ -->
+  <div class="zone-title" style="left: 16px; top: 8px;" data-edit="1">GRU 预测模型</div>
+  <div class="zone-title" style="left: 217px; top: 8px;" data-edit="1">属性特征与综合评分的关联分析</div>
+  <div class="zone-title" style="left: 550px; top: 8px;" data-edit="1">数据关键特征洞察</div>
+
+  <!-- Zone 4 title split naturally across the 2 vertical straight arrows (exact 1:1 original rhythm, zero line-over-text) -->
+  <div class="zone-title" style="left: 217px; top: 223px;" data-edit="1">多维</div>
+  <div class="zone-title" style="left: 265px; top: 223px;" data-edit="1">融合预测</div>
+  <div class="zone-title" style="left: 342px; top: 223px;" data-edit="1">模型</div>
+
+  <div class="zone-title" style="left: 550px; top: 223px;" data-edit="1">基于 K-Means++ 的难度分级模型</div>
+
+  <!-- ============ FIVE SHARP-CORNER PASTEL ZONES ============ -->
+  <div class="zone-bg z-gru"></div>
+  <div class="zone-bg z-attr"></div>
+  <div class="zone-bg z-insight"></div>
+  <div class="zone-bg z-rf"></div>
+  <div class="zone-bg z-kmeans"></div>
+
+  <!-- Crisp dark forest-green long-dash zone borders + subtle pink Zone 2 internal dividers -->
+  <svg class="zone-frames" viewBox="0 0 840 424" xmlns="http://www.w3.org/2000/svg">
+    <rect x="16"  y="30"  width="183" height="382" fill="none" stroke="var(--grid-line)" stroke-width="1.7" stroke-dasharray="8,4.5"/>
+    <rect x="217" y="30"  width="312" height="154" fill="none" stroke="var(--grid-line)" stroke-width="1.7" stroke-dasharray="8,4.5"/>
+    <rect x="550" y="30"  width="274" height="154" fill="none" stroke="var(--grid-line)" stroke-width="1.7" stroke-dasharray="8,4.5"/>
+    <rect x="217" y="247" width="312" height="165" fill="none" stroke="var(--grid-line)" stroke-width="1.7" stroke-dasharray="8,4.5"/>
+    <rect x="550" y="247" width="274" height="165" fill="none" stroke="var(--grid-line)" stroke-width="1.7" stroke-dasharray="8,4.5"/>
+
+    <!-- Zone 2 delicate internal pink dashed dividers -->
+    <line x1="220" y1="58" x2="526" y2="58" stroke="#eab9b9" stroke-width="1" stroke-dasharray="5,3"/>
+    <line x1="373" y1="61" x2="373" y2="180" stroke="#eab9b9" stroke-width="1" stroke-dasharray="5,3"/>
+  </svg>
+
+  <!-- ============ ZONE 1: GRU PREDICTION MODEL ============ -->
+  <div class="box gru-gold" style="left: 72px; top: 48px; width: 71px; height: 28px;" data-edit="1">特征输入</div>
+
+  <div class="gate-lbl" style="left: 19.5px;" data-edit="1">重置<br/>门控</div>
+  <div class="gate-lbl" style="left: 167.5px;" data-edit="1">更新<br/>门控</div>
+
+  <div class="box gru-core" data-edit="1">GRU 模型</div>
+
+  <div class="box gru-gold" style="left: 72px; top: 214px; width: 71px; height: 28px;" data-edit="1">隐层输出</div>
+  <div class="box gru-gold" style="left: 65px; top: 294px; width: 85px; height: 28px;" data-edit="1">时序预测</div>
+  <div class="box gru-target" data-edit="1">目标期预测结果</div>
+
+  <!-- ============ ZONE 2: ATTRIBUTE & SCORE ANALYSIS ============ -->
+  <div class="formula-float" style="left: 222px; top: 34px; width: 302px; height: 22px;" data-edit="1">
+    <span class="math-it">score</span>&nbsp;=&nbsp;<span class="math-it">ω</span>₁·<span class="sum-sym">∑</span>&thinsp;<span class="math-it">i</span>·<span class="math-it">p</span>ᵢ&nbsp;+&nbsp;<span class="math-it">ω</span>₂·<span class="math-it">p</span>ₓ
+  </div>
+
+  <!-- Left sub-panel: Regression Analysis -->
+  <div class="z2-sub" style="left: 220px; width: 150px;" data-edit="1">回归分析</div>
+  <div class="z2-var-lbl" style="left: 224px; width: 60px;" data-edit="1">特征主频</div>
+  <div class="z2-var-lbl" style="left: 302px; width: 60px;" data-edit="1">分布频度</div>
+
+  <div class="box z2-pink z2-sym" style="left: 234px; top: 97px; width: 40px; height: 26px;" data-edit="1">f₁</div>
+  <div class="box z2-pink z2-sym" style="left: 312px; top: 97px; width: 40px; height: 26px;" data-edit="1">f₂</div>
+  <div class="box z2-pink" style="left: 234px; top: 144px; width: 118px; height: 28px; font-size: 13.5px;" data-edit="1">回归相关性检验</div>
+
+  <!-- Right sub-panel: Box Plot Analysis -->
+  <div class="z2-sub" style="left: 376px; width: 150px;" data-edit="1">箱线图分析</div>
+  <div class="z2-var-lbl" style="left: 386px; width: 52px;" data-edit="1">重复度</div>
+  <div class="z2-var-lbl" style="left: 462px; width: 60px;" data-edit="1">属性类别</div>
+
+  <div class="box z2-pink z2-sym" style="left: 392px; top: 97px; width: 40px; height: 26px;" data-edit="1">rep</div>
+  <div class="box z2-pink z2-sym" style="left: 472px; top: 97px; width: 40px; height: 26px;" data-edit="1">pos</div>
+
+  <div class="box z2-pink z2-box-sm" style="left: 380px; width: 44px;" data-edit="1">箱长<br/>差异</div>
+  <div class="box z2-pink z2-box-sm" style="left: 428px; width: 46px;" data-edit="1">异常值<br/>差异</div>
+  <div class="box z2-pink z2-box-sm" style="left: 478px; width: 46px;" data-edit="1">中位数<br/>差异</div>
+
+  <!-- Floating 'similar' label inside the right-hand return hook -->
+  <div class="sim-lbl" data-edit="1">相似</div>
+
+  <!-- ============ ZONE 3: INTERESTING FEATURES OF DATA ============ -->
+  <div class="box ins-light" style="left: 564px; top: 56px; width: 64px; height: 44px;" data-edit="1">属性特征</div>
+  <div class="box ins-dark"  style="left: 648px; top: 47px; width: 82px; height: 26px;" data-edit="1">非线性相关</div>
+  <div class="box ins-dark"  style="left: 648px; top: 82px; width: 82px; height: 26px;" data-edit="1">无显著差异</div>
+  <div class="box ins-light" style="left: 750px; top: 56px; width: 60px; height: 44px;" data-edit="1">高难模式<br/>占比</div>
+
+  <div class="box ins-light" style="left: 564px; top: 128px; width: 146px; height: 34px;" data-edit="1">极端高难组合样本</div>
+  <div class="box ins-dark"  style="left: 734px; top: 128px; width: 76px; height: 34px;" data-edit="1">难以预测</div>
+
+  <!-- ============ ZONE 4: RF / ENSEMBLE PREDICTION MODEL ============ -->
+  <div class="box rf-light" style="left: 226px; top: 255px; width: 292px; height: 26px;" data-edit="1">有效特征输入</div>
+
+  <div class="box rf-light" style="left: 226px; top: 291px; width: 64px; height: 60px; font-size: 13.5px; gap: 5px;" data-edit="1">
+    <span>网格搜索</span>
+    <span>最优超参</span>
+  </div>
+  <div class="box rf-main" data-edit="1">随机森林 RF</div>
+
+  <div class="box rf-date" data-edit="1">目标预测期</div>
+  <div class="box rf-sample" data-edit="1">待评估样本</div>
+
+  <div class="box rf-light" style="left: 454px; top: 306px; width: 64px; height: 38px;" data-edit="1">预测分布</div>
+  <div class="box rf-light" style="left: 454px; top: 367px; width: 64px; height: 30px;" data-edit="1">模型输出</div>
+
+  <!-- ============ ZONE 5: K-MEANS++ DIFFICULTY CLASSIFICATION ============ -->
+  <div class="formula-float" style="left: 558px; top: 252px; width: 174px; height: 22px; justify-content: flex-start; font-size: 13px;" data-edit="1">
+    <span class="math-it">δ</span>&nbsp;=&nbsp;<span class="math-it">σω</span>₁·<span class="sum-sym" style="font-size: 15px;">∑</span>&thinsp;<span class="math-it">i</span>·<span class="math-it">p</span>ᵢ&nbsp;+&nbsp;<span class="math-it">σω</span>₂·<span class="math-it">p</span>ₓ
+  </div>
+
+  <div class="box km-green" style="left: 566px; top: 282px; width: 86px; height: 32px; flex-direction: row;" data-edit="1"><span>难度指数：<span class="math-it">δ</span></span></div>
+  <div class="box km-green" style="left: 566px; top: 365px; width: 86px; height: 36px;" data-edit="1"><span>K-Means++</span><span>聚类分析</span></div>
+  <div class="box km-green" style="left: 678px; top: 365px; width: 68px; height: 36px;" data-edit="1">难度等级<br/>划分</div>
+  <div class="box km-green" style="left: 758px; top: 295px; width: 58px; height: 25px; font-size: 13.5px;" data-edit="1">样本等级</div>
+
+  <!-- 5-Layer Oblique Slanted Parallelogram Stack (exact 1:1 original geometry & shading; 15px labels -> 8.1pt >= 8pt) -->
+  <svg class="iso-stack" width="82" height="80" viewBox="0 0 82 80" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="iso-g" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="var(--c1-tint)" stop-opacity="1"/>
+        <stop offset="100%" stop-color="#87b878" stop-opacity="1"/>
+      </linearGradient>
+      <linearGradient id="iso-gold" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#d7c974" stop-opacity="1"/>
+        <stop offset="100%" stop-color="var(--c5)" stop-opacity="1"/>
+      </linearGradient>
+    </defs>
+    <!-- Layer 1 (bottom) -->
+    <polygon points="31,54 78,54 64,69 17,69" fill="url(#iso-g)" stroke="#4c6b43" stroke-width="0.9"/>
+    <text x="3" y="68" font-size="15" font-family="Times New Roman, serif" fill="var(--ink-primary)">1</text>
+    <!-- Layer 2 -->
+    <polygon points="31,41.5 78,41.5 64,56.5 17,56.5" fill="url(#iso-g)" stroke="#4c6b43" stroke-width="0.9"/>
+    <text x="3" y="55.5" font-size="15" font-family="Times New Roman, serif" fill="var(--ink-primary)">2</text>
+    <!-- Layer 3 (highlighted amber-gold layer) -->
+    <polygon points="31,29 78,29 64,44 17,44" fill="url(#iso-gold)" stroke="#685d2d" stroke-width="1"/>
+    <text x="3" y="43" font-size="15" font-family="Times New Roman, serif" fill="var(--ink-primary)">3</text>
+    <!-- Layer 4 -->
+    <polygon points="31,16.5 78,16.5 64,31.5 17,31.5" fill="url(#iso-g)" stroke="#4c6b43" stroke-width="0.9"/>
+    <text x="3" y="30.5" font-size="15" font-family="Times New Roman, serif" fill="var(--ink-primary)">4</text>
+    <!-- Layer 5 (top) -->
+    <polygon points="31,4 78,4 64,19 17,19" fill="url(#iso-g)" stroke="#4c6b43" stroke-width="0.9"/>
+    <text x="3" y="18" font-size="15" font-family="Times New Roman, serif" fill="var(--ink-primary)">5</text>
+  </svg>
+
+  <!-- ============ ALL SOLID BLACK ARROWS & BARE CHECK/CROSS MARKERS ============ -->
+  <svg class="wires" viewBox="0 0 840 424" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- Sharp academic black arrowhead -->
+      <marker id="arr-blk" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M0,1.2 L9,5 L0,8.8 L2.2,5 Z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- Zone 1: Vertical GRU backbone & gate self-loops -->
+    <line x1="107.5" y1="76"  x2="107.5" y2="104" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+    <path d="M61.5,121 C45.5,124 45.5,158 59.5,162" fill="none" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+    <path d="M153.5,121 C169.5,124 169.5,158 155.5,162" fill="none" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+    <line x1="107.5" y1="180" x2="107.5" y2="212" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+    <line x1="107.5" y1="242" x2="107.5" y2="292" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+    <line x1="107.5" y1="322" x2="107.5" y2="370" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+
+    <!-- Zone 2: Regression vertical black arrows -->
+    <line x1="254" y1="123" x2="254" y2="142" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+    <line x1="332" y1="123" x2="332" y2="142" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+
+    <!-- Zone 2: Box Plot thin pink dashed fan lines + solid black stem from pos -->
+    <line x1="412" y1="123" x2="402" y2="141" stroke="#eb9d9d" stroke-width="1" stroke-dasharray="3,2"/>
+    <line x1="412" y1="123" x2="451" y2="141" stroke="#eb9d9d" stroke-width="1" stroke-dasharray="3,2"/>
+    <line x1="412" y1="123" x2="496" y2="141" stroke="#eb9d9d" stroke-width="1" stroke-dasharray="3,2"/>
+    <line x1="496" y1="123" x2="496" y2="141" stroke="var(--ink-primary)" stroke-width="1.4"/>
+
+    <!-- Cross-zone straight vertical black arrows: Zone 2 -> bare checkmarks/cross -> Zone 4 input -->
+    <!-- Column 1 (x=254) -->
+    <line x1="254" y1="172" x2="254" y2="198" stroke="var(--ink-primary)" stroke-width="1.4" marker-end="url(#arr-blk)"/>
+    <path d="M249,207.5 L252.5,211 L259.5,202.5" fill="none" stroke="#689859" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="254" y1="216" x2="254" y2="253" stroke="var(--ink-primary)" stroke-width="1.4" marker-end="url(#arr-blk)"/>
+
+    <!-- Column 2 (x=332) -->
+    <line x1="332" y1="172" x2="332" y2="198" stroke="var(--ink-primary)" stroke-width="1.4" marker-end="url(#arr-blk)"/>
+    <path d="M327,207.5 L330.5,211 L337.5,202.5" fill="none" stroke="#689859" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="332" y1="216" x2="332" y2="253" stroke="var(--ink-primary)" stroke-width="1.4" marker-end="url(#arr-blk)"/>
+
+    <!-- Column 3 (x=402) -->
+    <line x1="402" y1="175" x2="402" y2="198" stroke="var(--ink-primary)" stroke-width="1.4" marker-end="url(#arr-blk)"/>
+    <path d="M397,207.5 L400.5,211 L407.5,202.5" fill="none" stroke="#689859" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="402" y1="216" x2="402" y2="253" stroke="var(--ink-primary)" stroke-width="1.4" marker-end="url(#arr-blk)"/>
+
+    <!-- Column 4 (x=496, rejected -> bare red cross) -->
+    <line x1="496" y1="175" x2="496" y2="198" stroke="var(--ink-primary)" stroke-width="1.4" marker-end="url(#arr-blk)"/>
+    <path d="M492.5,204.5 L499.5,211.5 M499.5,204.5 L492.5,211.5" fill="none" stroke="var(--c2)" stroke-width="2.1" stroke-linecap="round"/>
+
+    <!-- Orthogonal U-hook arrow from Zone 3 left edge down and up to bottom-right of Zone 2 ('similar') -->
+    <path d="M550,78 L541,78 L541,215 L508,215 L508,186" fill="none" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arr-blk)"/>
+
+    <!-- Zone 3: Horizontal solid black arrows -->
+    <line x1="628" y1="78"  x2="646" y2="78"  stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+    <line x1="750" y1="78"  x2="732" y2="78"  stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+    <line x1="710" y1="145" x2="732" y2="145" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+
+    <!-- Zone 4: RF Prediction solid black arrows -->
+    <line x1="310" y1="281" x2="310" y2="359" stroke="var(--ink-primary)" stroke-width="1.8" marker-end="url(#arr-blk)"/>
+    <path d="M290,326 Q310,326 310,346" fill="none" stroke="var(--ink-primary)" stroke-width="1.65"/>
+    <line x1="338" y1="382" x2="452" y2="382" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+    <line x1="486" y1="367" x2="486" y2="346" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+
+    <!-- Cross-zone arrow: Zone 4 prediction -> Zone 5 left edge -->
+    <line x1="518" y1="325" x2="548" y2="325" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+
+    <!-- Zone 5: K-Means++ solid black arrows -->
+    <line x1="609" y1="314" x2="609" y2="363" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+    <line x1="652" y1="383" x2="676" y2="383" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+    <line x1="712" y1="365" x2="712" y2="342" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+    <line x1="739" y1="307.5" x2="757" y2="307.5" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+  </svg>
+
+</div>
+</body>
+</html>

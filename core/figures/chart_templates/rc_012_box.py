@@ -106,7 +106,7 @@ panels = [
 # Figure
 # ----------------------------------------------------------------------------
 fig, axes = plt.subplots(1, 3, figsize=(9.6, 4.3), dpi=160)
-plt.subplots_adjust(wspace=0.30, top=0.86, bottom=0.20, left=0.075, right=0.985)
+plt.subplots_adjust(wspace=0.30, top=0.78, bottom=0.19, left=0.075, right=0.985)
 
 xlim = (0.34, 2.66)
 ref_face = '#c7cbd2'
@@ -207,7 +207,7 @@ handles = [
 ]
 fig.legend(
     handles, ['基线阵列 (无偏航)', '优化偏航控制'],
-    loc='upper center', bbox_to_anchor=(0.53, 0.965),
+    loc='upper center', bbox_to_anchor=(0.53, 0.985),
     ncol=2, frameon=False, fontsize=8.8, handlelength=1.4,
     columnspacing=1.8, handletextpad=0.6
 )

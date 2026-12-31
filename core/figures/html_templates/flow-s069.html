@@ -373,13 +373,13 @@
   <svg width="1420" height="634" viewBox="0 0 1420 634" style="position:absolute;left:0;top:0;z-index:2;pointer-events:none;" data-edit="illustration">
     <defs>
       <marker id="arrGray" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto">
-        <path d="M1,1 L7,4 L1,7 L2.4,4 Z" fill="#9a9d9e" />
+        <path d="M1,1L7,4L1,7L2.4,4Z" fill="#9a9d9e" />
       </marker>
       <marker id="arrDark" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto">
-        <path d="M1,1 L7,4 L1,7 L2.4,4 Z" fill="#707475" />
+        <path d="M1,1L7,4L1,7L2.4,4Z" fill="#707475" />
       </marker>
       <marker id="arrC3" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto">
-        <path d="M1,1 L7,4 L1,7 L2.4,4 Z" fill="var(--c4, #6D6C6B)" />
+        <path d="M1,1L7,4L1,7L2.4,4Z" fill="var(--c4, #6D6C6B)" />
       </marker>
       <linearGradient id="gradDown" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#dedfe1" />
@@ -392,7 +392,7 @@
     </defs>
 
     <!-- ① 知识库内部：规范文档 -> 关键词筛选 曲线 -->
-    <path d="M 162,114 Q 128,150 120,206" fill="none" stroke="url(#gradDown)" stroke-width="2.6" marker-end="url(#arrGray)" />
+    <path d="M162,114Q128,150 120,206" fill="none" stroke="url(#gradDown)" stroke-width="2.6" marker-end="url(#arrGray)" />
     <!-- ~6800 -> 文本嵌入模型 -->
     <line x1="110" y1="276" x2="110" y2="368" stroke="url(#gradDown)" stroke-width="2.8" marker-end="url(#arrGray)" />
     <!-- 文本嵌入模型倒梯形 -->
@@ -400,7 +400,7 @@
     <!-- 倒梯形 -> 特征向量 -->
     <line x1="110" y1="450" x2="110" y2="532" stroke="url(#gradDown)" stroke-width="2.8" marker-end="url(#arrGray)" />
     <!-- 特征向量 -> 数据库 写入曲线 -->
-    <path d="M 206,522 Q 238,442 254,366" fill="none" stroke="url(#gradCurve)" stroke-width="2.4" marker-end="url(#arrGray)" />
+    <path d="M206,522Q238,442 254,366" fill="none" stroke="url(#gradCurve)" stroke-width="2.4" marker-end="url(#arrGray)" />
 
     <!-- 中央核心纵向流程箭头 -->
     <line x1="464" y1="120" x2="464" y2="138" stroke="var(--c4, #6D6C6B)" stroke-width="1.8" marker-end="url(#arrDark)" />
@@ -408,47 +408,47 @@
     <line x1="464" y1="458" x2="464" y2="528" stroke="url(#gradDown)" stroke-width="2.6" marker-end="url(#arrGray)" />
 
     <!-- 决策策略 自循环箭头 -->
-    <path d="M 548,255 C 588,232 590,284 549,280" fill="none" stroke="var(--c4, #6D6C6B)" stroke-width="1.8" marker-end="url(#arrDark)" />
+    <path d="M548,255C588,232 590,284 549,280" fill="none" stroke="var(--c4, #6D6C6B)" stroke-width="1.8" marker-end="url(#arrDark)" />
 
     <!-- 决策策略 -> 数据库 发送查询 -->
-    <path d="M 380,266 Q 332,248 292,282" fill="none" stroke="url(#gradCurve)" stroke-width="2.4" marker-end="url(#arrGray)" />
+    <path d="M380,266Q332,248 292,282" fill="none" stroke="url(#gradCurve)" stroke-width="2.4" marker-end="url(#arrGray)" />
     <!-- 数据库 -> LLM2 检索上下文 -->
-    <path d="M 290,348 Q 312,394 366,408" fill="none" stroke="url(#gradCurve)" stroke-width="2.4" marker-end="url(#arrGray)" />
+    <path d="M290,348Q312,394 366,408" fill="none" stroke="url(#gradCurve)" stroke-width="2.4" marker-end="url(#arrGray)" />
 
     <!-- 决策策略 -> 工具选择 -->
     <line x1="550" y1="286" x2="668" y2="286" stroke="url(#gradCurve)" stroke-width="2.8" marker-end="url(#arrDark)" />
 
     <!-- ④ 执行面板 -> 回传结果 -> 汇聚双分支（回 决策策略 与 高拱弧线回 下方 LLM2） -->
-    <path d="M 674,562 Q 618,562 606,496 Q 594,404 590,346 Q 586,304 552,294" fill="none" stroke="url(#gradCurve)" stroke-width="2.6" marker-end="url(#arrDark)" />
-    <path d="M 590,368 C 564,316 492,318 468,392" fill="none" stroke="var(--c4, #6D6C6B)" stroke-width="2.6" marker-end="url(#arrDark)" />
+    <path d="M674,562Q618,562 606,496Q594,404 590,346Q586,304 552,294" fill="none" stroke="url(#gradCurve)" stroke-width="2.6" marker-end="url(#arrDark)" />
+    <path d="M590,368C564,316 492,318 468,392" fill="none" stroke="var(--c4, #6D6C6B)" stroke-width="2.6" marker-end="url(#arrDark)" />
 
     <!-- 串行栏竖箭头（分割缩略图 -> 终端图标） -->
     <line x1="1118" y1="472" x2="1118" y2="494" stroke="var(--c4, #6D6C6B)" stroke-width="2.2" marker-end="url(#arrGray)" />
 
     <!-- 知识库左侧：规范文档精细 SVG 图标 -->
     <g transform="translate(26, 134)">
-      <path d="M 8,6 L 54,6 L 68,20 L 68,84 Q 68,88 64,88 L 8,88 Q 4,88 4,84 L 4,10 Q 4,6 8,6 Z" fill="#f7f7f7" stroke="#5b5f62" stroke-width="3.2" stroke-linejoin="round" />
-      <path d="M 54,6 L 54,20 L 68,20" fill="none" stroke="#5b5f62" stroke-width="3" stroke-linejoin="round" />
+      <path d="M8,6L54,6L68,20L68,84Q68,88 64,88L8,88Q4,88 4,84L4,10Q4,6 8,6Z" fill="#f7f7f7" stroke="#5b5f62" stroke-width="3.2" stroke-linejoin="round" />
+      <path d="M54,6L54,20L68,20" fill="none" stroke="#5b5f62" stroke-width="3" stroke-linejoin="round" />
       <rect x="14" y="21" width="22" height="22" rx="3" fill="none" stroke="#5b5f62" stroke-width="2.8" />
       <circle cx="25" cy="30" r="3" fill="#5b5f62" />
-      <path d="M 19,38 Q 25,33 31,38" fill="none" stroke="#5b5f62" stroke-width="2.2" />
+      <path d="M19,38Q25,33 31,38" fill="none" stroke="#5b5f62" stroke-width="2.2" />
       <line x1="43" y1="28" x2="59" y2="28" stroke="#5b5f62" stroke-width="3" stroke-linecap="round" />
       <line x1="43" y1="38" x2="59" y2="38" stroke="#5b5f62" stroke-width="3" stroke-linecap="round" />
       <line x1="14" y1="53" x2="46" y2="53" stroke="#5b5f62" stroke-width="3" stroke-linecap="round" />
       <line x1="14" y1="64" x2="40" y2="64" stroke="#5b5f62" stroke-width="3" stroke-linecap="round" />
       <line x1="14" y1="75" x2="36" y2="75" stroke="#5b5f62" stroke-width="3" stroke-linecap="round" />
       <circle cx="62" cy="70" r="14" fill="#f1f1f1" stroke="#5b5f62" stroke-width="3" />
-      <path d="M 55,70 L 60,75 L 69,65" fill="none" stroke="#5b5f62" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M55,70L60,75L69,65" fill="none" stroke="#5b5f62" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
     </g>
 
     <!-- 知识库右侧边界：向量数据库圆柱图标 -->
     <g transform="translate(230, 286)">
-      <path d="M 4,14 L 4,58 C 4,67 52,67 52,58 L 52,14" fill="#f4f5f6" stroke="#1f2326" stroke-width="2.6" />
+      <path d="M4,14L4,58C4,67 52,67 52,58L52,14" fill="#f4f5f6" stroke="#1f2326" stroke-width="2.6" />
       <ellipse cx="28" cy="14" rx="24" ry="9" fill="#ffffff" stroke="#1f2326" stroke-width="2.6" />
-      <path d="M 4,29 C 4,38 52,38 52,29" fill="none" stroke="#1f2326" stroke-width="2.5" />
-      <path d="M 4,44 C 4,53 52,53 52,44" fill="none" stroke="#1f2326" stroke-width="2.5" />
+      <path d="M4,29C4,38 52,38 52,29" fill="none" stroke="#1f2326" stroke-width="2.5" />
+      <path d="M4,44C4,53 52,53 52,44" fill="none" stroke="#1f2326" stroke-width="2.5" />
       <circle cx="48" cy="56" r="14" fill="#ffffff" stroke="#1f2326" stroke-width="2.5" />
-      <path d="M 41,56 L 46,61 L 55,51" fill="none" stroke="#1f2326" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M41,56L46,61L55,51" fill="none" stroke="#1f2326" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
     </g>
   </svg>
 
@@ -505,7 +505,7 @@
         <circle cx="29" cy="13" r="2.6" fill="#27c93f" />
         <rect x="37" y="9.5" width="41" height="7" rx="3.5" fill="#ffffff" />
         <text x="53" y="15" font-size="5.5" fill="#222" text-anchor="middle" font-family="Arial">www.</text>
-        <path d="M 69,13 L 74,13 M 72,11 L 74,13 L 72,15" fill="none" stroke="#222" stroke-width="1" />
+        <path d="M69,13L74,13M72,11L74,13L72,15" fill="none" stroke="#222" stroke-width="1" />
         <text x="44" y="47" font-size="16" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif">
           <tspan fill="#4285F4">S</tspan><tspan fill="#EA4335">e</tspan><tspan fill="#FBBC05">a</tspan><tspan fill="#4285F4">r</tspan><tspan fill="#34A853">c</tspan><tspan fill="#EA4335">h</tspan>
         </text>
@@ -529,7 +529,7 @@
         <circle cx="24" cy="27" r="2.2" fill="#ff5f56" />
         <circle cx="32" cy="27" r="2.2" fill="#ffbd2e" />
         <circle cx="40" cy="27" r="2.2" fill="#27c93f" />
-        <path d="M 22,38 L 32,45 L 22,52" fill="none" stroke="#ffffff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M22,38L32,45L22,52" fill="none" stroke="#ffffff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" />
         <line x1="36" y1="53" x2="50" y2="53" stroke="#ffffff" stroke-width="4" stroke-linecap="round" />
       </svg>
     </div>
@@ -573,7 +573,7 @@
       <svg width="82" height="82" viewBox="0 0 82 82">
         <!-- 精密光学显微镜 SVG -->
         <rect x="20" y="69" width="44" height="7" rx="2.5" fill="#d6d8db" stroke="#7b7e82" stroke-width="1.4" />
-        <path d="M 48,69 C 60,60 64,42 54,28 L 46,32 C 54,42 51,56 41,65 Z" fill="#e5e7ea" stroke="#7b7e82" stroke-width="1.4" />
+        <path d="M48,69C60,60 64,42 54,28L46,32C54,42 51,56 41,65Z" fill="#e5e7ea" stroke="#7b7e82" stroke-width="1.4" />
         <rect x="22" y="54" width="32" height="4" rx="1.5" fill="#8b9094" />
         <rect x="33" y="45" width="12" height="9" fill="#9ea3a7" />
         <rect x="29" y="18" width="13" height="27" rx="2" transform="rotate(-22 35 31)" fill="#f0f2f4" stroke="#7b7e82" stroke-width="1.4" />
@@ -601,12 +601,12 @@
         <ellipse cx="32" cy="37" rx="15" ry="18" fill="#5d6166" />
         <ellipse cx="56" cy="40" rx="12" ry="15" fill="#55595e" />
         <!-- 彩色语义分割掩膜 -->
-        <path d="M 15,34 C 13,44 16,56 23,58 C 27,56 26,42 23,33 Z" fill="#e63946" opacity="0.9" />
-        <path d="M 27,20 C 38,16 52,18 58,25 C 52,32 39,30 28,28 Z" fill="#2a9d8f" opacity="0.88" />
+        <path d="M15,34C13,44 16,56 23,58C27,56 26,42 23,33Z" fill="#e63946" opacity="0.9" />
+        <path d="M27,20C38,16 52,18 58,25C52,32 39,30 28,28Z" fill="#2a9d8f" opacity="0.88" />
         <ellipse cx="34" cy="38" rx="6" ry="4" fill="#f4d35e" opacity="0.9" />
         <ellipse cx="44" cy="34" rx="5" ry="6" fill="#4ea8de" opacity="0.9" />
         <ellipse cx="50" cy="44" rx="7" ry="4" fill="#80ed99" opacity="0.85" />
-        <path d="M 55,48 C 63,46 68,54 61,60 C 55,61 52,55 55,48 Z" fill="#72efdd" opacity="0.85" />
+        <path d="M55,48C63,46 68,54 61,60C55,61 52,55 55,48Z" fill="#72efdd" opacity="0.85" />
         <circle cx="40" cy="54" r="5" fill="#e9c46a" opacity="0.85" />
         <circle cx="62" cy="33" r="4" fill="#f4a261" opacity="0.85" />
         <circle cx="29" cy="52" r="3.5" fill="#a8dadc" opacity="0.85" />
@@ -657,7 +657,7 @@
     <div class="p-icon">
       <svg width="44" height="44" viewBox="0 0 82 82">
         <rect x="20" y="69" width="44" height="7" rx="2.5" fill="#bfc3c7" stroke="#5b5f62" stroke-width="2" />
-        <path d="M 48,69 C 60,60 64,42 54,28 L 46,32 C 54,42 51,56 41,65 Z" fill="#d7dbdf" stroke="#5b5f62" stroke-width="2" />
+        <path d="M48,69C60,60 64,42 54,28L46,32C54,42 51,56 41,65Z" fill="#d7dbdf" stroke="#5b5f62" stroke-width="2" />
         <rect x="22" y="54" width="32" height="4" rx="1.5" fill="#6f7479" />
         <rect x="29" y="18" width="13" height="27" rx="2" transform="rotate(-22 35 31)" fill="#eceff1" stroke="#5b5f62" stroke-width="2" />
         <rect x="24" y="8" width="11" height="14" rx="1.5" transform="rotate(-22 29 15)" fill="#6f7479" />
@@ -677,8 +677,8 @@
     <svg width="44" height="42" viewBox="0 0 86 82">
       <ellipse cx="43" cy="41" rx="38" ry="33" fill="#232528" stroke="#16181a" stroke-width="1.6" />
       <ellipse cx="43" cy="41" rx="31" ry="26" fill="#464a4f" />
-      <path d="M 15,34 C 13,44 16,56 23,58 C 27,56 26,42 23,33 Z" fill="#e63946" />
-      <path d="M 27,20 C 38,16 52,18 58,25 C 52,32 39,30 28,28 Z" fill="#2a9d8f" />
+      <path d="M15,34C13,44 16,56 23,58C27,56 26,42 23,33Z" fill="#e63946" />
+      <path d="M27,20C38,16 52,18 58,25C52,32 39,30 28,28Z" fill="#2a9d8f" />
       <ellipse cx="34" cy="38" rx="6" ry="4" fill="#f4d35e" />
       <ellipse cx="44" cy="34" rx="5" ry="6" fill="#4ea8de" />
       <ellipse cx="50" cy="44" rx="7" ry="4" fill="#80ed99" />
@@ -690,7 +690,7 @@
       <circle cx="24" cy="24" r="2.6" fill="#ff5f56" />
       <circle cx="33" cy="24" r="2.6" fill="#ffbd2e" />
       <circle cx="42" cy="24" r="2.6" fill="#27c93f" />
-      <path d="M 22,36 L 34,44 L 22,52" fill="none" stroke="#ffffff" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M22,36L34,44L22,52" fill="none" stroke="#ffffff" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round" />
       <line x1="38" y1="53" x2="54" y2="53" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" />
     </svg>
   </div>
@@ -718,11 +718,11 @@
       </defs>
       <rect width="116" height="108" fill="#141618" />
       <g filter="url(#ctNoise1)">
-        <path d="M 6,62 C 12,24 44,4 86,10 C 106,14 114,38 110,70 C 106,94 82,106 46,104 C 20,102 4,84 6,62 Z" fill="url(#s1g1)" />
-        <path d="M 20,66 C 24,38 46,24 74,28 C 90,32 98,48 92,72 C 86,90 62,96 38,94 C 22,90 18,80 20,66 Z" fill="#b4b8bc" opacity="0.48" />
-        <path d="M 38,38 C 46,32 58,36 62,46 C 58,56 46,60 36,54 Z" fill="#63676b" opacity="0.45" />
-        <path d="M 70,56 C 78,52 88,58 88,68 C 82,78 72,80 64,72 Z" fill="#52565a" opacity="0.45" />
-        <path d="M 18,22 C 26,18 36,24 38,32 C 30,36 20,34 18,22 Z" fill="#2a2d30" opacity="0.65" />
+        <path d="M6,62C12,24 44,4 86,10C106,14 114,38 110,70C106,94 82,106 46,104C20,102 4,84 6,62Z" fill="url(#s1g1)" />
+        <path d="M20,66C24,38 46,24 74,28C90,32 98,48 92,72C86,90 62,96 38,94C22,90 18,80 20,66Z" fill="#b4b8bc" opacity="0.48" />
+        <path d="M38,38C46,32 58,36 62,46C58,56 46,60 36,54Z" fill="#63676b" opacity="0.45" />
+        <path d="M70,56C78,52 88,58 88,68C82,78 72,80 64,72Z" fill="#52565a" opacity="0.45" />
+        <path d="M18,22C26,18 36,24 38,32C30,36 20,34 18,22Z" fill="#2a2d30" opacity="0.65" />
         <ellipse cx="48" cy="48" rx="9" ry="5" fill="#707478" opacity="0.5" transform="rotate(-18 48 48)" />
         <ellipse cx="76" cy="44" rx="7" ry="4" fill="#d0d4d8" opacity="0.35" transform="rotate(24 76 44)" />
       </g>
@@ -753,11 +753,11 @@
       </defs>
       <rect width="116" height="108" fill="#141618" />
       <g filter="url(#ctNoise2)">
-        <path d="M 4,60 C 10,20 40,8 84,16 C 106,22 114,44 108,74 C 100,98 72,106 38,100 C 16,96 2,82 4,60 Z" fill="url(#s2g1)" />
-        <path d="M 14,62 C 18,36 44,24 72,30 C 90,34 98,52 90,74 C 82,90 58,96 32,90 C 18,86 12,74 14,62 Z" fill="#adb1b5" opacity="0.46" />
-        <path d="M 32,34 C 42,28 54,32 58,42 C 52,52 40,56 30,48 Z" fill="#5e6266" opacity="0.45" />
-        <path d="M 66,52 C 74,48 86,54 86,66 C 80,76 68,80 60,70 Z" fill="#4b4f53" opacity="0.45" />
-        <path d="M 16,20 C 26,16 36,20 38,28 C 28,32 18,30 16,20 Z" fill="#26292c" opacity="0.6" />
+        <path d="M4,60C10,20 40,8 84,16C106,22 114,44 108,74C100,98 72,106 38,100C16,96 2,82 4,60Z" fill="url(#s2g1)" />
+        <path d="M14,62C18,36 44,24 72,30C90,34 98,52 90,74C82,90 58,96 32,90C18,86 12,74 14,62Z" fill="#adb1b5" opacity="0.46" />
+        <path d="M32,34C42,28 54,32 58,42C52,52 40,56 30,48Z" fill="#5e6266" opacity="0.45" />
+        <path d="M66,52C74,48 86,54 86,66C80,76 68,80 60,70Z" fill="#4b4f53" opacity="0.45" />
+        <path d="M16,20C26,16 36,20 38,28C28,32 18,30 16,20Z" fill="#26292c" opacity="0.6" />
       </g>
       <circle cx="52" cy="52" r="7.2" fill="url(#s1spot1)" />
       <circle cx="76" cy="46" r="6.8" fill="url(#s1spot1)" />

@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>混合预测优化与S型多阶段求解路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #222222;
+    --ink-muted: #4c627a;
+    --grid-line: #c7d6e6;
+
+    --c1: #2f5580; --c1-soft: #eef7fd; --c1-tint: #c9e3fc; --c1-ink: #1e3b5c;
+    --c2: #5581c7; --c2-soft: #edf4fc; --c2-tint: #6690d4; --c2-ink: #2c4c80;
+    --c3: #5b87d6; --c3-soft: #eef4fd; --c3-tint: #6c96e0; --c3-ink: #355ba1;
+    --c4: #769adb; --c4-soft: #f0f5fd; --c4-tint: #87a9e4; --c4-ink: #4b6eb0;
+    --c5: #8aaae1; --c5-soft: #f2f6fd; --c5-tint: #9ab6e8; --c5-ink: #5d7cb5;
+    --c6: #a2bae6; --c6-soft: #f4f8fe; --c6-tint: #b2c7ed; --c6-ink: #708ac0;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 454px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 454px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Plain academic serif section & question headings */
+  .plain-heading {
+    position: absolute;
+    text-align: center;
+    font-size: 17.5px;
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--ink-primary);
+    letter-spacing: 0.3px;
+    z-index: 4;
+    white-space: nowrap;
+  }
+
+  /* Rounded white grouping containers with crisp thin dark steel-blue border */
+  .group-zone {
+    position: absolute;
+    background: var(--canvas-bg);
+    border: 1.3px solid var(--c1);
+    z-index: 1;
+  }
+  .zone-pred {
+    left: 164px;
+    top: 35px;
+    width: 232px;
+    height: 143px;
+    border-radius: 22px;
+  }
+  .zone-opt {
+    left: 162px;
+    top: 196px;
+    width: 234px;
+    height: 80px;
+    border-radius: 14px;
+  }
+
+  /* Sharp 90-deg 3D beveled rectangles (classic Visio/Office Bevel) */
+  .bevel-box {
+    position: absolute;
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 4px 6px;
+    color: var(--ink-primary);
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.22;
+    z-index: 3;
+  }
+  .bevel-box::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-width: 3.8px;
+    border-style: solid;
+    border-top-color: rgba(255, 255, 255, 0.46);
+    border-left-color: rgba(255, 255, 255, 0.42);
+    border-right-color: color-mix(in srgb, var(--c3) 22%, transparent);
+    border-bottom-color: color-mix(in srgb, var(--c2) 28%, transparent);
+    pointer-events: none;
+  }
+
+  .box-combo {
+    left: 14px;
+    top: 67px;
+    width: 132px;
+    height: 54px;
+    background: linear-gradient(180deg, var(--c2-tint) 0%, var(--c2) 100%);
+    border: 1.3px solid var(--c1-ink);
+    line-height: 1.2;
+  }
+  .box-combo::after {
+    border-width: 3.5px;
+    border-right-color: color-mix(in srgb, var(--c3) 30%, transparent);
+    border-bottom-color: color-mix(in srgb, var(--c2) 34%, transparent);
+  }
+
+  .box-arima {
+    left: 173px;
+    top: 46px;
+    width: 97px;
+    height: 55px;
+    background: linear-gradient(180deg, var(--c3-tint) 0%, var(--c3) 100%);
+    border: 1px solid var(--c3-ink);
+  }
+  .box-linear {
+    left: 290px;
+    top: 46px;
+    width: 97px;
+    height: 55px;
+    background: linear-gradient(180deg, var(--c4-tint) 0%, var(--c4) 100%);
+    border: 1px solid var(--c4-ink);
+  }
+  .box-lstm {
+    left: 173px;
+    top: 108px;
+    width: 97px;
+    height: 55px;
+    background: linear-gradient(180deg, var(--c5-tint) 0%, var(--c5) 100%);
+    border: 1px solid var(--c5-ink);
+  }
+  .box-nonlinear {
+    left: 290px;
+    top: 108px;
+    width: 97px;
+    height: 55px;
+    background: linear-gradient(180deg, var(--c6-tint) 0%, var(--c6) 100%);
+    border: 1px solid var(--c6-ink);
+  }
+  .box-dp {
+    left: 170px;
+    top: 209px;
+    width: 102px;
+    height: 55px;
+    background: linear-gradient(180deg, var(--c3-tint) 0%, var(--c3) 100%);
+    border: 1px solid var(--c3-ink);
+  }
+  .box-ga {
+    left: 291px;
+    top: 209px;
+    width: 96px;
+    height: 55px;
+    background: linear-gradient(180deg, var(--c6-tint) 0%, var(--c6) 100%);
+    border: 1px solid var(--c6-ink);
+  }
+
+  /* Sharp 90-deg double-framed recessed light-blue rectangles */
+  .frame-box {
+    position: absolute;
+    border-radius: 0;
+    background: var(--c1-tint);
+    border: 1px solid var(--c1);
+    box-shadow:
+      inset 0 0 0 2px var(--c1-soft),
+      inset 0 0 0 2.9px var(--c1);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 4px 8px;
+    color: var(--ink-primary);
+    font-size: 16.5px;
+    font-weight: 400;
+    line-height: 1.24;
+    z-index: 3;
+  }
+
+  .box-forecast {
+    left: 416px;
+    top: 75px;
+    width: 184px;
+    height: 42px;
+  }
+  .box-choose {
+    left: 416px;
+    top: 216px;
+    width: 184px;
+    height: 42px;
+  }
+  .box-policy {
+    left: 686px;
+    top: 306px;
+    width: 144px;
+    height: 54px;
+    font-size: 16px;
+  }
+  .box-market {
+    left: 686px;
+    top: 380px;
+    width: 144px;
+    height: 54px;
+    font-size: 16px;
+  }
+
+  /* True 3D soft-embossed elliptical stage nodes */
+  .oval-node {
+    position: absolute;
+    border-radius: 50%;
+    background: linear-gradient(180deg, #fcfdff 0%, var(--c1-soft) 72%, color-mix(in srgb, var(--c1) 12%, #ffffff) 100%);
+    border: 1.2px solid var(--c1);
+    box-shadow:
+      inset 0 2px 4px rgba(255, 255, 255, 0.96),
+      inset 0 -4px 7px color-mix(in srgb, var(--c5) 28%, transparent),
+      0 1.2px 2.5px color-mix(in srgb, var(--c1) 16%, transparent);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 5px 16px;
+    color: var(--ink-primary);
+    font-size: 16.5px;
+    font-weight: 400;
+    line-height: 1.26;
+    z-index: 3;
+  }
+
+  .oval-q1 {
+    left: 626px;
+    top: 142px;
+    width: 198px;
+    height: 56px;
+    font-size: 16px;
+    line-height: 1.22;
+  }
+  .oval-q2 {
+    left: 458px;
+    top: 342px;
+    width: 184px;
+    height: 76px;
+  }
+  .oval-q3 {
+    left: 244px;
+    top: 342px;
+    width: 186px;
+    height: 76px;
+  }
+  .oval-q4 {
+    left: 34px;
+    top: 342px;
+    width: 184px;
+    height: 76px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Vector Connectors Layer -->
+  <svg class="wires" viewBox="0 0 840 454" xmlns="http://www.w3.org/2000/svg">
+    <!-- Left block arrow: Prediction zone -> ARIMA-LSTM combo box -->
+    <path d="M 163 90.5 L 154 90.5 L 154 86.5 L 147 94 L 154 101.5 L 154 97.5 L 163 97.5 Z"
+          fill="var(--c1)" stroke="var(--c1-ink)" stroke-width="0.7" stroke-linejoin="miter"/>
+
+    <!-- Inner block arrow row 1: ARIMA -> Linear -->
+    <path d="M 272 70 L 281 70 L 281 66 L 288 73.5 L 281 81 L 281 77 L 272 77 Z"
+          fill="var(--c1)" stroke="var(--c1-ink)" stroke-width="0.7" stroke-linejoin="miter"/>
+
+    <!-- Inner block arrow row 2: LSTM -> Nonlinear -->
+    <path d="M 272 132 L 281 132 L 281 128 L 288 135.5 L 281 143 L 281 139 L 272 139 Z"
+          fill="var(--c1)" stroke="var(--c1-ink)" stroke-width="0.7" stroke-linejoin="miter"/>
+
+    <!-- Inner block arrow row 3: DP -> GA -->
+    <path d="M 274 233 L 282 233 L 282 229 L 289 236.5 L 282 244 L 282 240 L 274 240 Z"
+          fill="var(--c1)" stroke="var(--c1-ink)" stroke-width="0.7" stroke-linejoin="miter"/>
+
+    <!-- Right block arrow: Prediction zone -> Forecast asset price -->
+    <path d="M 397 92.5 L 407 92.5 L 407 88.5 L 415 96 L 407 103.5 L 407 99.5 L 397 99.5 Z"
+          fill="var(--c1)" stroke="var(--c1-ink)" stroke-width="0.7" stroke-linejoin="miter"/>
+
+    <!-- Right block arrow: Optimization zone -> Choose trading strategy -->
+    <path d="M 397 233.5 L 407 233.5 L 407 229.5 L 415 237 L 407 244.5 L 407 240.5 L 397 240.5 Z"
+          fill="var(--c1)" stroke="var(--c1-ink)" stroke-width="0.7" stroke-linejoin="miter"/>
+
+    <!-- Crisp Office-style right curly brace uniting upper and lower branches into Q1 -->
+    <path d="M 604 92 Q 613 92, 613 96 L 613 166 Q 613 170, 622 170 Q 613 170, 613 174 L 613 244 Q 613 248, 604 248"
+          fill="none" stroke="var(--c1)" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Graceful tapered curved swoosh arrow: Q1 bottom -> Q2 upper-right rim -->
+    <path d="M 727 202
+             C 723 255, 684 300, 624 334.5
+             L 629.5 343
+             L 595 345
+             L 612.5 314.5
+             L 617.5 323
+             C 675 291, 717 251, 727 202 Z"
+          fill="var(--c1)"/>
+
+    <!-- Left block arrow: Q2 -> Q3 -->
+    <path d="M 455 376.5 L 441 376.5 L 441 372.5 L 432 380 L 441 387.5 L 441 383.5 L 455 383.5 Z"
+          fill="var(--c1)" stroke="var(--c1-ink)" stroke-width="0.7" stroke-linejoin="miter"/>
+
+    <!-- Left block arrow: Q3 -> Q4 -->
+    <path d="M 242 376.5 L 228 376.5 L 228 372.5 L 219 380 L 228 387.5 L 228 383.5 L 242 383.5 Z"
+          fill="var(--c1)" stroke="var(--c1-ink)" stroke-width="0.7" stroke-linejoin="miter"/>
+
+    <!-- Tapered curved branching arrow: Q2 right -> upper scenario (Changing policy parameters) -->
+    <path d="M 643 377
+             C 651 356, 661 342.5, 673.5 339.2
+             L 673 333.2
+             L 684.5 341
+             L 674.3 350.2
+             L 674 344.5
+             C 662 347.5, 653.5 359.5, 643 377 Z"
+          fill="var(--c1)"/>
+
+    <!-- Tapered curved branching arrow: Q2 right -> lower scenario (Changing market environment) -->
+    <path d="M 643 381
+             C 653.5 395.5, 662 403.5, 674 405.5
+             L 674.3 399.8
+             L 684.5 409
+             L 673 416.8
+             L 673.5 410.8
+             C 661 407.5, 651 398, 643 381 Z"
+          fill="var(--c1)"/>
+  </svg>
+
+  <!-- Far-left combined model box -->
+  <div class="bevel-box box-combo">
+    <div data-edit="1">ARIMA-LSTM</div>
+    <div data-edit="1">组合预测模型</div>
+  </div>
+
+  <!-- Upper container: Prediction method -->
+  <div class="plain-heading" style="left: 164px; width: 232px; top: 8px;" data-edit="1">时序预测方法</div>
+  <div class="group-zone zone-pred"></div>
+
+  <!-- Upper container inner 3D beveled boxes -->
+  <div class="bevel-box box-arima" data-edit="1">ARIMA<br>模型</div>
+  <div class="bevel-box box-linear" data-edit="1">线性<br>预测</div>
+  <div class="bevel-box box-lstm" data-edit="1">LSTM<br>模型</div>
+  <div class="bevel-box box-nonlinear" data-edit="1">非线性<br>预测</div>
+
+  <!-- Lower container (no heading above it, matching original 1:1) -->
+  <div class="group-zone zone-opt"></div>
+  <div class="bevel-box box-dp" data-edit="1">动态规划<br>求解</div>
+  <div class="bevel-box box-ga" data-edit="1">遗传算法<br>优化</div>
+
+  <!-- Middle double-framed outcome boxes -->
+  <div class="frame-box box-forecast" data-edit="1">预测资产价格</div>
+  <div class="frame-box box-choose" data-edit="1">选择交易策略</div>
+
+  <!-- Question 1 -->
+  <div class="plain-heading" style="left: 626px; width: 198px; top: 112px;" data-edit="1">问题一</div>
+  <div class="oval-node oval-q1" data-edit="1">确定最优<br>交易策略</div>
+
+  <!-- Question 2 -->
+  <div class="plain-heading" style="left: 458px; width: 184px; top: 312px;" data-edit="1">问题二</div>
+  <div class="oval-node oval-q2" data-edit="1">交易策略<br>有效性评估</div>
+
+  <!-- Question 3 -->
+  <div class="plain-heading" style="left: 244px; width: 186px; top: 312px;" data-edit="1">问题三</div>
+  <div class="oval-node oval-q3" data-edit="1">交易成本<br>灵敏度分析</div>
+
+  <!-- Question 4 -->
+  <div class="plain-heading" style="left: 34px; width: 184px; top: 312px;" data-edit="1">问题四</div>
+  <div class="oval-node oval-q4" data-edit="1">致投资者的<br>决策备忘录</div>
+
+  <!-- Rightmost scenario perturbation double-framed boxes -->
+  <div class="frame-box box-policy" data-edit="1">改变政策<br>与参数</div>
+  <div class="frame-box box-market" data-edit="1">改变外部<br>市场环境</div>
+</div>
+</body>
+</html>

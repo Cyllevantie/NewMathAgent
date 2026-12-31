@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>外环闭环与四模块汇聚演化研究路线图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #30528F;
+    --ink-secondary: #4672C5;
+    --ink-muted: #6E91D4;
+    --grid-line: #D9E2F3;
+
+    /* Outer dash-dot loop, solid connectors, data box & sub-box text */
+    --c1: #4672C5;
+    --c1-soft: #F2F6FC;
+    --c1-tint: #DCE6F7;
+    --c1-ink: #30528F;
+
+    /* Unified dashed module borders & titles (steel navy) */
+    --c2: #49679D;
+    --c2-soft: #F4F7FB;
+    --c2-tint: #E1E8F4;
+    --c2-ink: #30528F;
+
+    /* Inner sub-box sharp borders (cornflower blue) */
+    --c3: #6E91D4;
+    --c3-soft: #F5F8FD;
+    --c3-tint: #E3ECFA;
+    --c3-ink: #4672C5;
+
+    /* Outer milestone ovals (Office orange) */
+    --c4: #EF8136;
+    --c4-soft: #FFF7F0;
+    --c4-tint: #FDE5D1;
+    --c4-ink: #EF8136;
+
+    /* Task pills (golden yellow border/text + ultra-faint cream fill) */
+    --c5: #E1A900;
+    --c5-soft: #FFFBF5;
+    --c5-tint: #FDF2CE;
+    --c5-ink: #E1A900;
+
+    /* Accent alias for full 6-slot palette compatibility */
+    --c6: #4672C5;
+    --c6-soft: #F2F6FC;
+    --c6-tint: #DCE6F7;
+    --c6-ink: #30528F;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 428px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Module dashed frames layer (SVG below HTML text/sub-boxes) */
+  .frames-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 428px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Arrows & outer dash-dot lifecycle loop layer (above frames & boxes so arrowheads stay razor sharp) */
+  .wires-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 428px;
+    pointer-events: none;
+    z-index: 6;
+  }
+
+  /* Outer milestone true ellipses (pure white fill, thin orange border, orange text) */
+  .milestone {
+    position: absolute;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 50%;
+    background: var(--canvas-bg);
+    border: 1.15px solid var(--c4);
+    color: var(--c4-ink);
+    font-size: 13.5px;
+    font-weight: 400;
+    line-height: 1.24;
+  }
+
+  /* Left-aligned module titles directly inside dashed frames (no header bar, no icons) */
+  .mod-title {
+    position: absolute;
+    z-index: 3;
+    text-align: left;
+    color: var(--c2-ink);
+    font-size: 14.5px;
+    font-weight: 400;
+    line-height: 1.28;
+  }
+
+  /* Sharp 90-degree inner rectangular sub-boxes */
+  .sub-box {
+    position: absolute;
+    z-index: 4;
+    background: var(--canvas-bg);
+    border: 1.1px solid var(--c3);
+    border-radius: 0px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 2px;
+    color: var(--c3-ink);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.2;
+  }
+
+  /* Sharp 90-degree data sets rectangle (bottom-left) */
+  .data-box {
+    position: absolute;
+    z-index: 4;
+    background: var(--canvas-bg);
+    border: 1.1px solid var(--c1);
+    border-radius: 0px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 4px 6px;
+    color: var(--c1);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.32;
+  }
+
+  /* Golden capsule task pills (ultra-faint cream fill, crisp yellow outline, large clean yellow label) */
+  .task-pill {
+    position: absolute;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 999px;
+    background: var(--c5-soft);
+    border: 1.15px solid var(--c5);
+    color: var(--c5-ink);
+    font-size: 17.5px;
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: 0.3px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Layer 1: Four Unified Steel-Navy Dashed Rounded Module Frames -->
+  <svg class="frames-svg" viewBox="0 0 840 428" xmlns="http://www.w3.org/2000/svg">
+    <!-- Module 1 (Top Left) -->
+    <rect x="86" y="67" width="200" height="123" rx="16" ry="16"
+          fill="var(--canvas-bg)" stroke="var(--c2)" stroke-width="1.35" stroke-dasharray="7 3"/>
+    <!-- Module 3 (Top Center) -->
+    <rect x="321" y="67" width="202" height="123" rx="16" ry="16"
+          fill="var(--canvas-bg)" stroke="var(--c2)" stroke-width="1.35" stroke-dasharray="7 3"/>
+    <!-- Module 2 (Top Right) -->
+    <rect x="558" y="67" width="200" height="123" rx="16" ry="16"
+          fill="var(--canvas-bg)" stroke="var(--c2)" stroke-width="1.35" stroke-dasharray="7 3"/>
+    <!-- Module 4 (Bottom Center) -->
+    <rect x="323" y="259" width="200" height="128" rx="16" ry="16"
+          fill="var(--canvas-bg)" stroke="var(--c2)" stroke-width="1.35" stroke-dasharray="7 3"/>
+  </svg>
+
+  <!-- Layer 6: Outer Dash-Dot Lifecycle Loop & Crisp Solid Connectors -->
+  <svg class="wires-svg" viewBox="0 0 840 428" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6.8" markerHeight="6.8" orient="auto-start-reverse">
+        <path d="M 1 1.4 L 9.2 5 L 1 8.6 z" fill="var(--c1)"/>
+      </marker>
+    </defs>
+
+    <!-- Outer Dash-Dot Lifecycle Loop -->
+    <!-- 1. Data Box -> Left Oval -->
+    <path d="M 115 301 L 64 301 Q 40.5 301 40.5 277.5 L 40.5 216.5"
+          fill="none" stroke="var(--c1)" stroke-width="1.35" stroke-dasharray="9 4 1.6 4" marker-end="url(#arr)"/>
+    <!-- 2. Left Oval -> Top Oval -->
+    <path d="M 40.5 157 L 40.5 51 Q 40.5 27 64.5 27 L 371.5 27"
+          fill="none" stroke="var(--c1)" stroke-width="1.35" stroke-dasharray="9 4 1.6 4" marker-end="url(#arr)"/>
+    <!-- 3. Top Oval -> Right Oval -->
+    <path d="M 467 27 L 775.5 27 Q 799.5 27 799.5 51 L 799.5 191.5"
+          fill="none" stroke="var(--c1)" stroke-width="1.35" stroke-dasharray="9 4 1.6 4" marker-end="url(#arr)"/>
+    <!-- 4. Right Oval -> Bottom Oval -->
+    <path d="M 799.5 251 L 799.5 376 Q 799.5 400 775.5 400 L 266.5 400"
+          fill="none" stroke="var(--c1)" stroke-width="1.35" stroke-dasharray="9 4 1.6 4" marker-end="url(#arr)"/>
+
+    <!-- Internal & Converging Horizontal Arrows (y = 144) -->
+    <!-- Sub 1a -> Sub 1b -->
+    <line x1="178" y1="144" x2="191.5" y2="144" stroke="var(--c1)" stroke-width="1.35" marker-end="url(#arr)"/>
+    <!-- Sub 1b -> Sub 3 (crosses Module 1 & Module 3 dashed edges) -->
+    <line x1="277" y1="144" x2="376.5" y2="144" stroke="var(--c1)" stroke-width="1.35" marker-end="url(#arr)"/>
+    <!-- Sub 2b -> Sub 2a (right-to-left) -->
+    <line x1="666" y1="144" x2="652.5" y2="144" stroke="var(--c1)" stroke-width="1.35" marker-end="url(#arr)"/>
+    <!-- Sub 2a -> Sub 3 (right-to-left, crosses Module 2 & Module 3 dashed edges) -->
+    <line x1="567" y1="144" x2="467.5" y2="144" stroke="var(--c1)" stroke-width="1.35" marker-end="url(#arr)"/>
+
+    <!-- Downward Arrows from Module 1 & Module 2 to Task 1 & Task 2 -->
+    <line x1="186" y1="190" x2="186" y2="202.5" stroke="var(--c1)" stroke-width="1.35" marker-end="url(#arr)"/>
+    <line x1="658" y1="190" x2="658" y2="202.5" stroke="var(--c1)" stroke-width="1.35" marker-end="url(#arr)"/>
+
+    <!-- Split Arrows from Module 3 Bottom Dashed Border to Task 3, Module 4, and Task 4 -->
+    <path d="M 374 190 L 374 196 L 346 196 L 346 202.5"
+          fill="none" stroke="var(--c1)" stroke-width="1.35" stroke-linejoin="miter" marker-end="url(#arr)"/>
+    <line x1="422" y1="190" x2="422" y2="257.5" stroke="var(--c1)" stroke-width="1.35" marker-end="url(#arr)"/>
+    <path d="M 470 190 L 470 196 L 500 196 L 500 202.5"
+          fill="none" stroke="var(--c1)" stroke-width="1.35" stroke-linejoin="miter" marker-end="url(#arr)"/>
+
+    <!-- Horizontal Arrows from Module 4 Right Dashed Border to Task 5, Task 6, Task 7 -->
+    <line x1="523" y1="290.5" x2="572.5" y2="290.5" stroke="var(--c1)" stroke-width="1.35" marker-end="url(#arr)"/>
+    <line x1="523" y1="325.5" x2="618.5" y2="325.5" stroke="var(--c1)" stroke-width="1.35" marker-end="url(#arr)"/>
+    <line x1="523" y1="360.5" x2="670.5" y2="360.5" stroke="var(--c1)" stroke-width="1.35" marker-end="url(#arr)"/>
+  </svg>
+
+  <!-- Outer Milestone Ovals -->
+  <div class="milestone" style="left: 2px; top: 157px; width: 77px; height: 58px;" data-edit="1">问题<br>导入</div>
+  <div class="milestone" style="left: 373px; top: 2px; width: 94px; height: 50px;" data-edit="1">问题<br>分析</div>
+  <div class="milestone" style="left: 761px; top: 193px; width: 77px; height: 58px;" data-edit="1">模型<br>求解</div>
+  <div class="milestone" style="left: 183px; top: 374px; width: 82px; height: 52px;" data-edit="1">结论<br>输出</div>
+
+  <!-- Module 1 Content (Top Left) -->
+  <div class="mod-title" style="left: 95px; top: 73px; width: 186px;" data-edit="1">1. 基于PageRank算法的<br>影响力评价模型</div>
+  <div class="sub-box" style="left: 94px; top: 117px; width: 84px; height: 54px;" data-edit="1">测度网络中<br>各节点综合<br>影响权重</div>
+  <div class="sub-box" style="left: 193px; top: 117px; width: 84px; height: 54px;" data-edit="1">将个体影响<br>拓展至所属<br>群组类别</div>
+
+  <!-- Module 3 Content (Top Center) -->
+  <div class="mod-title" style="left: 330px; top: 73px; width: 188px;" data-edit="1">3. 影响力与相似性<br>混合耦合模型</div>
+  <div class="sub-box" style="left: 378px; top: 115px; width: 88px; height: 58px;" data-edit="1">分析具有影响<br>关系的节点间<br>相似性规律</div>
+
+  <!-- Module 2 Content (Top Right) -->
+  <div class="mod-title" style="left: 567px; top: 73px; width: 186px;" data-edit="1">2. 基于向量距离的<br>相似度度量模型</div>
+  <div class="sub-box" style="left: 567px; top: 117px; width: 84px; height: 54px;" data-edit="1">测度个体与<br>所属类别间<br>相似程度</div>
+  <div class="sub-box" style="left: 666px; top: 117px; width: 84px; height: 54px;" data-edit="1">为网络节点<br>构建高维<br>特征向量</div>
+
+  <!-- Task Pills Row (Task 1, 3, 4, 2) -->
+  <div class="task-pill" style="left: 147px; top: 204px; width: 78px; height: 33px;" data-edit="1">任务 1</div>
+  <div class="task-pill" style="left: 307px; top: 204px; width: 78px; height: 33px;" data-edit="1">任务 3</div>
+  <div class="task-pill" style="left: 461px; top: 204px; width: 78px; height: 33px;" data-edit="1">任务 4</div>
+  <div class="task-pill" style="left: 619px; top: 204px; width: 78px; height: 33px;" data-edit="1">任务 2</div>
+
+  <!-- Bottom-Left Data Sets Sharp Box -->
+  <div class="data-box" style="left: 115px; top: 254px; width: 132px; height: 95px;">
+    <div data-edit="1">多源数据集：</div>
+    <div data-edit="1">1. 关系网络数据</div>
+    <div data-edit="1">2. 全量属性数据</div>
+    <div data-edit="1">3. 个体统计数据</div>
+    <div data-edit="1">4. 时序演化数据</div>
+  </div>
+
+  <!-- Module 4 Content (Bottom Center) -->
+  <div class="mod-title" style="left: 333px; top: 266px; width: 186px;" data-edit="1">4. 时序动态演化过程<br>综合分析模型</div>
+  <div class="sub-box" style="left: 333px; top: 312px; width: 84px; height: 54px;" data-edit="1">分析个体与<br>类别随时间<br>演变趋势</div>
+  <div class="sub-box" style="left: 431px; top: 312px; width: 84px; height: 54px;" data-edit="1">分析关键<br>事件对系统<br>演化影响</div>
+
+  <!-- Staggered Task Pills Stack (Task 5, 6, 7) -->
+  <div class="task-pill" style="left: 574px; top: 274px; width: 84px; height: 33px;" data-edit="1">任务 5</div>
+  <div class="task-pill" style="left: 620px; top: 309px; width: 84px; height: 33px;" data-edit="1">任务 6</div>
+  <div class="task-pill" style="left: 672px; top: 344px; width: 82px; height: 33px;" data-edit="1">任务 7</div>
+
+</div>
+</body>
+</html>

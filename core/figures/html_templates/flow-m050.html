@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>四段式动态预测、多目标配置与贝叶斯更新框架</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #000000;
+    --ink-secondary: #2B2B2B;
+    --ink-muted: #9C9592;
+    --grid-line: #9EA4AE;
+
+    /* c1: Periwinkle / Cornflower Blue (Roadmap #1/#4/#5, Band 3 & 4 headers & frames) */
+    --c1: #7884EF;
+    --c1-soft: #EEF1FC;
+    --c1-tint: #C5CEEE;
+    --c1-ink: #1D2D66;
+
+    /* c2: Coral Rose-Red (Roadmap #2, Equipment box, thick optimization & seam arrows) */
+    --c2: #E85E69;
+    --c2-soft: #FDF1F2;
+    --c2-tint: #F6C1C6;
+    --c2-ink: #8C232B;
+
+    /* c3: Leaf / Sage Green (Our Works tag, Current fork arrow, Next Center grid) */
+    --c3: #6ABA6B;
+    --c3-soft: #F1F9F1;
+    --c3-tint: #CBE8CB;
+    --c3-ink: #356642;
+
+    /* c4: Warm Amber / Gold (Uncertainty & Continuity pills, '+' circle, Center pointer) */
+    --c4: #E3A038;
+    --c4-soft: #FCF6E8;
+    --c4-tint: #E8CC9E;
+    --c4-ink: #804E0B;
+
+    /* c5: Sky / Cyan Blue (Roadmap #7, Curved current flow arrow, Probability curve) */
+    --c5: #7EC0EE;
+    --c5-soft: #EEF8FE;
+    --c5-tint: #CBE6F8;
+    --c5-ink: #2768C4;
+
+    /* c6: Dusty Orchid Pink (Roadmap #3, Band 2 header, frame & speech bubble) */
+    --c6: #C889AE;
+    --c6-soft: #FAF1F6;
+    --c6-tint: #DFACC9;
+    --c6-ink: #6A2E50;
+
+    /* Derived harmonious palette tokens (100% live-recolorable) */
+    --c1-mid: color-mix(in srgb, var(--c1) 70%, var(--c3) 30%);
+    --c2-arrow: color-mix(in srgb, var(--c2) 86%, var(--c4) 14%);
+    --c3-olive: color-mix(in srgb, var(--c3) 55%, var(--grid-line) 45%);
+    --terra: color-mix(in srgb, var(--c6) 50%, var(--c4-tint) 50%);
+    --grey-arrow: #C2C2C2;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: #FFFFFF;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 492px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  .overlay-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 492px;
+    pointer-events: none;
+    z-index: 7;
+  }
+
+  .mini-svg {
+    position: absolute;
+    z-index: 3;
+  }
+
+  /* ===== Band Outer Dotted Frames (Pure White Interior) ===== */
+  .band-frame {
+    position: absolute;
+    left: 8px;
+    width: 784px;
+    border-radius: 15px;
+    background: var(--canvas-bg);
+    z-index: 1;
+  }
+
+  .band-header {
+    position: absolute;
+    height: 22px;
+    line-height: 22px;
+    padding: 0 11px;
+    border-radius: 0;
+    border: none;
+    font-size: 14.4px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    text-align: center;
+    white-space: nowrap;
+    z-index: 4;
+  }
+
+  /* ===== Band 1: Roadmap ===== */
+  .b1-frame {
+    position: absolute;
+    left: 126px;
+    top: 6px;
+    width: 598px;
+    height: 63px;
+    border: 1.8px dotted var(--grid-line);
+    border-radius: 15px;
+    background: var(--canvas-bg);
+    z-index: 1;
+  }
+
+  .our-works-tag {
+    position: absolute;
+    left: 50px;
+    top: 23px;
+    width: 71px;
+    height: 30px;
+    background: var(--c3);
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    z-index: 4;
+  }
+
+  .roadmap-pill {
+    position: absolute;
+    top: 13px;
+    width: 74px;
+    height: 49px;
+    border-radius: 7px;
+    border: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.3px;
+    font-weight: 700;
+    line-height: 1.18;
+    color: var(--ink-primary);
+    z-index: 3;
+  }
+
+  /* ===== Band 2: Model I ===== */
+  .b2-frame {
+    top: 76px;
+    height: 132px;
+    border: 1.8px dotted var(--c6);
+  }
+  .b2-header {
+    top: 77px;
+    left: 244px;
+    background: var(--c6-tint);
+  }
+
+  .b2-dotted-box {
+    position: absolute;
+    left: 151px;
+    width: 186px;
+    border: 2.2px dotted var(--c3-olive);
+    border-radius: 0;
+    background: var(--canvas-bg);
+    padding: 2px 6px;
+    z-index: 3;
+  }
+  .b2-box-title {
+    font-size: 14.3px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+  .b2-box-item {
+    font-size: 14.3px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    line-height: 1.15;
+    padding-left: 2px;
+    white-space: nowrap;
+  }
+
+  .amber-pill {
+    position: absolute;
+    left: 361px;
+    width: 86px;
+    height: 28px;
+    border-radius: 8px;
+    border: none;
+    background: var(--c4);
+    color: var(--ink-primary);
+    font-size: 14.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 4;
+  }
+
+  .plus-circle {
+    position: absolute;
+    left: 392px;
+    top: 140px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--c4);
+    color: #FFFFFF;
+    font-family: Arial, sans-serif;
+    font-size: 19px;
+    font-weight: 800;
+    line-height: 24px;
+    text-align: center;
+    z-index: 5;
+  }
+
+  /* ===== Band 3: Model II ===== */
+  .b3-frame {
+    top: 213px;
+    height: 134px;
+    border: 1.8px dotted color-mix(in srgb, var(--c1) 65%, var(--canvas-bg) 35%);
+  }
+  .b3-header {
+    top: 214px;
+    left: 280px;
+    height: 21px;
+    line-height: 21px;
+    background: var(--c1-tint);
+  }
+
+  .coral-box {
+    position: absolute;
+    left: 16px;
+    top: 218px;
+    width: 140px;
+    height: 109px;
+    border-radius: 10px;
+    background: var(--c2);
+    border: 2.4px dotted var(--canvas-bg);
+    padding: 2px 5px;
+    z-index: 3;
+  }
+  .coral-title {
+    font-size: 14.3px;
+    font-weight: 700;
+    font-style: italic;
+    color: #FCE9EB;
+    line-height: 1.12;
+    margin-bottom: 1px;
+    padding-left: 2px;
+  }
+  .coral-item {
+    font-size: 14.3px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.16;
+    white-space: nowrap;
+  }
+
+  .rot-vert {
+    position: absolute;
+    font-size: 14.3px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    letter-spacing: 0.4px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 4;
+  }
+
+  .ind-list {
+    position: absolute;
+    left: 224px;
+    top: 237px;
+    width: 92px;
+    height: 92px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    text-align: left;
+    z-index: 4;
+  }
+  .ind-item {
+    font-size: 14.3px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.08;
+    white-space: nowrap;
+  }
+
+  .opt-list {
+    position: absolute;
+    left: 390px;
+    top: 237px;
+    width: 120px;
+    height: 102px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    text-align: center;
+    z-index: 4;
+  }
+  .opt-item {
+    font-size: 14.3px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.10;
+    white-space: nowrap;
+  }
+
+  .math-i {
+    font-style: italic;
+    font-weight: 700;
+  }
+
+  .seam-label {
+    position: absolute;
+    left: 100px;
+    top: 330px;
+    font-size: 14.3px;
+    font-weight: 700;
+    color: var(--c2-arrow);
+    line-height: 1.05;
+    z-index: 8;
+    white-space: nowrap;
+  }
+
+  /* ===== Band 4: Model III ===== */
+  .b4-frame {
+    top: 355px;
+    height: 132px;
+    border: 1.8px dotted var(--c1-mid);
+  }
+  .b4-header {
+    top: 355px;
+    left: 288px;
+    height: 20px;
+    line-height: 20px;
+    background: var(--c1-mid);
+  }
+
+  .sec-title {
+    position: absolute;
+    font-size: 14.3px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    text-align: center;
+    line-height: 1.14;
+    z-index: 5;
+  }
+
+  .extrap-banner {
+    position: absolute;
+    left: 432px;
+    top: 461px;
+    width: 334px;
+    height: 22px;
+    border-radius: 0;
+    border: none;
+    background: var(--terra);
+    color: var(--ink-primary);
+    font-size: 14.3px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 5;
+  }
+
+  .prob-lbl {
+    position: absolute;
+    font-family: "Times New Roman", "Noto Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 14.4px;
+    font-weight: 700;
+    color: var(--ink-muted);
+    letter-spacing: 0.4px;
+    z-index: 5;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ==================== BAND 1: ROADMAP ==================== -->
+  <div class="b1-frame"></div>
+
+  <div class="our-works-tag" data-edit="1">研究路线</div>
+  <svg class="mini-svg" style="left:120px; top:31px; width:8px; height:14px; z-index:4;" viewBox="0 0 8 14">
+    <polygon points="0,2 6,7 0,12" fill="var(--c3)"/>
+  </svg>
+
+  <div class="roadmap-pill" style="left:137px; background:var(--c1);" data-edit="1">问题<br>分析</div>
+  <div class="roadmap-pill" style="left:220px; background:var(--c2);" data-edit="1">模型<br>准备</div>
+  <div class="roadmap-pill" style="left:303px; background:var(--c6-tint);" data-edit="1">模型 I<br>轨迹预测</div>
+  <div class="roadmap-pill" style="left:386px; background:var(--c1-tint);" data-edit="1">模型 II<br>资源配置</div>
+  <div class="roadmap-pill" style="left:469px; background:var(--c1-mid);" data-edit="1">模型 III<br>概率估计</div>
+  <div class="roadmap-pill" style="left:552px; background:var(--terra);" data-edit="1">模型<br>外推</div>
+  <div class="roadmap-pill" style="left:635px; background:var(--c5);" data-edit="1">灵敏度<br>分析</div>
+
+  <!-- ==================== BAND 2: MODEL I ==================== -->
+  <div class="b2-frame band-frame"></div>
+  <div class="b2-header band-header" data-edit="1">定位：基于动力学分析的轨迹预测模型</div>
+
+  <!-- 2.1 Geographic Ocean Current Map -->
+  <div class="sec-title" style="left:22px; top:80px; width:110px;" data-edit="1">目标海域<br>时空流场</div>
+  <svg class="mini-svg" style="left:26px; top:118px; width:100px; height:76px;" viewBox="0 0 100 76">
+    <!-- Ocean backdrop (sharp corners) -->
+    <rect x="0.5" y="0.5" width="99" height="75" fill="#C4D9F7" stroke="#6E7887" stroke-width="0.9"/>
+    <!-- Pale yellow-cream landmasses resembling Ionian/Aegean coastline -->
+    <path d="M1,1 L16,1 L18,11 L24,19 L33,23 L37,31 L29,38 L21,34 L14,21 L1,14 Z" fill="#EAE9BE" stroke="#B6B58B" stroke-width="0.6"/>
+    <path d="M36,1 L99,1 L99,48 L90,46 L82,36 L76,22 L68,26 L63,17 L53,21 L47,13 L38,9 Z" fill="#EAE9BE" stroke="#B6B58B" stroke-width="0.6"/>
+    <path d="M51,30 L62,27 L67,34 L57,39 Z" fill="#EAE9BE" stroke="#B6B58B" stroke-width="0.5"/>
+    <path d="M72,38 L82,35 L85,42 L74,44 Z" fill="#EAE9BE" stroke="#B6B58B" stroke-width="0.5"/>
+    <path d="M40,65 L73,64 L77,69 L61,71 L42,70 Z" fill="#EAE9BE" stroke="#B6B58B" stroke-width="0.6"/>
+    <!-- Subtle ocean current vector ticks (kept clear of tilted label zone) -->
+    <g stroke="#3F66AD" stroke-width="0.85" fill="none" opacity="0.8">
+      <path d="M10,27 L15,33 M15,33 L12,33"/>
+      <path d="M21,38 L26,43 M26,43 L23,43"/>
+      <path d="M42,24 L48,31 M48,31 L45,30"/>
+      <path d="M84,54 L91,60 M91,60 L88,60"/>
+      <path d="M19,62 L27,66 M27,66 L24,67"/>
+    </g>
+    <!-- Crimson dashed ROI ellipse -->
+    <ellipse cx="15" cy="52" rx="6.5" ry="13" transform="rotate(-30 15 52)" fill="none" stroke="#B83B4A" stroke-width="1.2" stroke-dasharray="2.4,1.6"/>
+    <!-- Tiny scale bar bottom right -->
+    <line x1="74" y1="72" x2="94" y2="72" stroke="#333" stroke-width="1"/>
+  </svg>
+  <!-- Tilted '流场数据' label riding cleanly ABOVE the diagonal olive-green shaft (zero stroke overlap) -->
+  <div style="position:absolute; left:47px; top:155px; transform:rotate(-24deg); font-size:14.3px; font-weight:700; color:var(--ink-primary); z-index:8; white-space:nowrap;" data-edit="1">流场数据</div>
+
+  <!-- 2.2 Two Sharp Dotted Model Boxes -->
+  <div class="b2-dotted-box" style="top:102px; height:54px;">
+    <div class="b2-box-title" data-edit="1">（1）时间序列分析：</div>
+    <div class="b2-box-item" data-edit="1">- ARIMA</div>
+    <div class="b2-box-item" data-edit="1">- Monte Carlo</div>
+  </div>
+  <div class="b2-dotted-box" style="top:161px; height:42px;">
+    <div class="b2-box-title" data-edit="1">（2）回归拟合模型：</div>
+    <div class="b2-box-item" data-edit="1">- Ridge 岭回归</div>
+  </div>
+
+  <!-- 2.3 Amber Pills & Solid Amber '+' Circle -->
+  <div class="amber-pill" style="top:109px;" data-edit="1">不确定性</div>
+  <div class="plus-circle">+</div>
+  <div class="amber-pill" style="top:169px;" data-edit="1">连续性</div>
+
+  <!-- 2.4 Curved Sky-Blue Current Flow & Dotted Streamlines -->
+  <svg class="mini-svg" style="left:418px; top:142px; width:82px; height:60px;" viewBox="0 0 82 60">
+    <!-- Smooth tapered curved sky-blue arrow -->
+    <path d="M4,8 C22,6 36,13 43,28" fill="none" stroke="var(--c5)" stroke-width="5.2" stroke-linecap="butt"/>
+    <polygon points="36,27 50,23 47,37" fill="var(--c5)"/>
+    <!-- Dotted upward-right current streamlines with tiny arrowheads -->
+    <g fill="none" stroke="var(--c5)" stroke-width="1.3" stroke-dasharray="1.8,2.4">
+      <path d="M36,44 Q52,39 68,24"/>
+      <path d="M40,49 Q57,44 73,29"/>
+      <path d="M44,54 Q62,49 77,35"/>
+    </g>
+    <polygon points="65,22 72,20 70,27" fill="var(--c5)"/>
+    <polygon points="71,28 77,26 75,33" fill="var(--c5)"/>
+  </svg>
+  <div style="position:absolute; left:466px; top:188px; font-size:14.3px; font-weight:700; font-style:italic; color:var(--c5); z-index:5;" data-edit="1">流场</div>
+
+  <!-- 2.5 Translucent Submersible / AUV + Dark Navy Force Axes -->
+  <svg class="mini-svg" style="left:470px; top:96px; width:162px; height:104px;" viewBox="0 0 162 104">
+    <!-- Dotted velocity vector upper left -->
+    <line x1="21" y1="31" x2="6" y2="31" stroke="#A8AEB6" stroke-width="1.2" stroke-dasharray="2,1.8"/>
+    <polygon points="8,28 2,31 8,34" fill="#A8AEB6"/>
+    <text x="10" y="25" font-size="14.5" font-style="italic" font-weight="700" fill="#9AA0A8">v</text>
+
+    <!-- Realistic low-contrast cylindrical submersible silhouette -->
+    <g opacity="0.82">
+      <!-- Main body fairing -->
+      <path d="M29,50 C29,38 39,33 53,33 L98,33 C110,33 118,39 123,46 L134,44 L134,58 L123,56 C118,63 110,69 98,69 L53,69 C39,69 29,63 29,50 Z"
+            fill="#E3E7EE" stroke="#BCC4D0" stroke-width="1.2"/>
+      <!-- Forward dome viewport -->
+      <path d="M29,50 C29,41 36,36 45,36 L45,66 C36,66 29,61 29,50 Z" fill="#D5DCE7" stroke="#AEBAC9" stroke-width="1"/>
+      <ellipse cx="35" cy="50" rx="3.2" ry="6.5" fill="#C4CEDD"/>
+      <!-- Internal cutaway pressure hull details -->
+      <rect x="49" y="38" width="18" height="24" rx="2.5" fill="#F2F5F9" stroke="#B7C1CE" stroke-width="0.9"/>
+      <rect x="70" y="38" width="22" height="24" rx="2.5" fill="#ECEFF5" stroke="#B7C1CE" stroke-width="0.9"/>
+      <rect x="95" y="41" width="14" height="18" rx="2" fill="#DCE3EE" stroke="#AEBAC9" stroke-width="0.9"/>
+      <!-- Top handrail & conning ridge -->
+      <rect x="46" y="29" width="10" height="4" rx="1" fill="#C8D0DC"/>
+      <rect x="64" y="30" width="32" height="3" rx="1" fill="#C8D0DC"/>
+      <!-- Bottom landing skids -->
+      <line x1="42" y1="75" x2="104" y2="75" stroke="#BCC4D0" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="50" y1="69" x2="50" y2="75" stroke="#BCC4D0" stroke-width="2"/>
+      <line x1="94" y1="69" x2="94" y2="75" stroke="#BCC4D0" stroke-width="2"/>
+      <!-- Rear tail stabilizer -->
+      <path d="M126,43 L138,36 L138,65 L126,58 Z" fill="#CFD7E3" stroke="#B5BFCC" stroke-width="0.8"/>
+      <!-- Subtle central horizontal band -->
+      <line x1="47" y1="50" x2="112" y2="50" stroke="#C5CEDB" stroke-width="1"/>
+    </g>
+
+    <!-- Dark Navy Perpendicular Force Axes (centered at x=71, y=51) -->
+    <g stroke="var(--c1-ink)" stroke-width="2.1">
+      <line x1="71" y1="51" x2="71" y2="9"/>
+      <line x1="71" y1="51" x2="71" y2="92"/>
+      <line x1="71" y1="51" x2="132" y2="51"/>
+    </g>
+    <polygon points="67,12 71,3 75,12" fill="var(--c1-ink)"/>
+    <polygon points="67,89 71,98 75,89" fill="var(--c1-ink)"/>
+    <polygon points="129,47 138,51 129,55" fill="var(--c1-ink)"/>
+  </svg>
+  <!-- Force labels in crisp italic serif -->
+  <div style="position:absolute; left:546px; top:88px; font-size:14.3px; font-weight:700; font-style:italic; color:var(--ink-primary); z-index:5;" data-edit="1">浮力</div>
+  <div style="position:absolute; left:545px; top:187px; font-size:14.3px; font-weight:700; font-style:italic; color:var(--ink-primary); z-index:5;" data-edit="1">重力</div>
+  <div style="position:absolute; left:598px; top:150px; font-size:14.3px; font-weight:700; font-style:italic; color:var(--ink-primary); z-index:5;" data-edit="1">阻力</div>
+
+  <!-- Pink-outlined True Oval Speech Callout Bubble -->
+  <svg class="mini-svg" style="left:572px; top:78px; width:138px; height:54px; z-index:5;" viewBox="0 0 138 54">
+    <path d="M72,2 C108,2 136,11 136,22 C136,33 108,42 72,42 C58,42 46,41 36,39 L6,51 L24,35 C12,31 7,27 7,22 C7,11 36,2 72,2 Z"
+          fill="var(--canvas-bg)" stroke="var(--c6)" stroke-width="1.35"/>
+  </svg>
+  <div style="position:absolute; left:584px; top:84px; width:118px; text-align:center; font-size:14.3px; font-weight:700; line-height:1.12; color:var(--ink-primary); z-index:6;" data-edit="1">牛顿力学<br>动力学方程</div>
+
+  <!-- 2.6 Borderless MATLAB-Style 3D Trajectory Prediction Plot -->
+  <div class="sec-title" style="left:708px; top:108px; width:74px;" data-edit="1">轨迹预测</div>
+  <svg class="mini-svg" style="left:640px; top:127px; width:146px; height:78px;" viewBox="0 0 146 78">
+    <!-- Subtle isometric 3D wireframe box (no outer card border) -->
+    <g stroke="#DFE4EC" stroke-width="0.7">
+      <line x1="24" y1="8" x2="120" y2="8"/>
+      <line x1="24" y1="20" x2="120" y2="20"/>
+      <line x1="24" y1="32" x2="120" y2="32"/>
+      <line x1="24" y1="44" x2="120" y2="44"/>
+      <line x1="48" y1="8" x2="48" y2="50"/>
+      <line x1="72" y1="8" x2="72" y2="50"/>
+      <line x1="96" y1="8" x2="96" y2="50"/>
+      <line x1="48" y1="50" x2="38" y2="62"/>
+      <line x1="72" y1="50" x2="62" y2="62"/>
+      <line x1="96" y1="50" x2="86" y2="62"/>
+      <line x1="19" y1="56" x2="115" y2="56"/>
+    </g>
+    <!-- Crisp thin grey axes -->
+    <polyline points="24,8 24,50 14,62 110,62 120,50" fill="none" stroke="#8C95A2" stroke-width="0.9"/>
+    <line x1="24" y1="50" x2="120" y2="50" stroke="#C4CBD6" stroke-width="0.7"/>
+    <!-- Royal-blue smooth 3D trajectory path -->
+    <path d="M38,26 C60,19 88,19 100,30 C106,36 108,42 105,46" fill="none" stroke="var(--c5-ink)" stroke-width="1.6" stroke-linecap="round"/>
+    <!-- Tiny top-right legend box -->
+    <rect x="84" y="3" width="38" height="9" fill="var(--canvas-bg)" stroke="#C5CBD4" stroke-width="0.6"/>
+    <line x1="87" y1="7.5" x2="97" y2="7.5" stroke="var(--c5-ink)" stroke-width="1.4"/>
+    <line x1="100" y1="7.5" x2="118" y2="7.5" stroke="#7A828E" stroke-width="1.1"/>
+    <!-- Readable italic axis letters >= 14.5px -->
+    <text x="5" y="21" font-size="14.5" font-style="italic" font-weight="700" fill="#4A525E">Z</text>
+    <text x="55" y="76" font-size="14.5" font-style="italic" font-weight="700" fill="#4A525E">Y</text>
+    <text x="123" y="64" font-size="14.5" font-style="italic" font-weight="700" fill="#4A525E">X</text>
+  </svg>
+
+  <!-- ==================== BAND 3: MODEL II ==================== -->
+  <div class="b3-frame band-frame"></div>
+  <div class="b3-header band-header" data-edit="1">准备：探测装备配置与多目标优化</div>
+
+  <!-- 3.1 Vivid Solid Coral Dotted Equipment Box -->
+  <div class="coral-box">
+    <div class="coral-title" data-edit="1">候选探测装备</div>
+    <div class="coral-item" data-edit="1">• 声学测深</div>
+    <div class="coral-item" data-edit="1">• 侧扫声呐</div>
+    <div class="coral-item" data-edit="1">• 信标定位</div>
+    <div class="coral-item" data-edit="1">• 磁力探测</div>
+    <div class="coral-item" data-edit="1">• 光学成像</div>
+  </div>
+
+  <!-- Realistic Technical Equipment Vector Silhouettes (overlapping right edge of coral box) -->
+  <svg class="mini-svg" style="left:113px; top:224px; width:44px; height:100px; z-index:5;" viewBox="0 0 44 104">
+    <!-- 1. Echo Sounder Display Console -->
+    <g transform="translate(10, 1)">
+      <path d="M5,2 L24,0 L28,20 L10,23 Z" fill="#2A303C" stroke="#111" stroke-width="0.6"/>
+      <polygon points="8,4 22,2.5 25,17 11,19" fill="#3B68B8"/>
+      <path d="M10,13 Q15,7 23,11" fill="none" stroke="#F0C946" stroke-width="1.3"/>
+      <path d="M11,16 Q17,12 24,14" fill="none" stroke="#EA5E4A" stroke-width="1"/>
+      <rect x="13" y="21" width="9" height="3" rx="0.8" fill="#1F242D"/>
+    </g>
+    <!-- 2. Yellow/Black Side-Scan Sonar Towfish -->
+    <g transform="translate(2, 27)">
+      <path d="M3,11 C4,5 12,4 22,5 L32,8 C36,9 36,14 31,15 L12,15 C6,15 2,14 3,11 Z" fill="#E8B92E" stroke="#443812" stroke-width="0.7"/>
+      <polygon points="7,5 14,0 18,5" fill="#1F232A"/>
+      <rect x="6" y="13" width="24" height="3" rx="1" fill="#232830"/>
+      <polygon points="31,7 37,4 37,15 31,13" fill="#2A2F38"/>
+    </g>
+    <!-- 3. Yellow Winged Pinger / Magnetometer -->
+    <g transform="translate(1, 50)">
+      <polygon points="2,10 14,3 34,8 30,13 10,14" fill="#E4B536" stroke="#5A4512" stroke-width="0.6"/>
+      <rect x="6" y="14" width="15" height="9" rx="1" fill="#DADCE0" stroke="#444" stroke-width="0.6"/>
+      <rect x="21" y="15" width="7" height="7" fill="#2C323C"/>
+      <line x1="8" y1="17" x2="19" y2="17" stroke="#555" stroke-width="0.7"/>
+      <line x1="8" y1="20" x2="19" y2="20" stroke="#555" stroke-width="0.7"/>
+    </g>
+    <!-- 4. Dual Optical Imaging Camera Rig -->
+    <g transform="translate(3, 77)">
+      <rect x="9" y="10" width="21" height="4" rx="1" fill="#5D6470"/>
+      <rect x="5" y="4" width="11" height="14" rx="2" fill="#8C95A4" stroke="#2D333C" stroke-width="0.7"/>
+      <circle cx="10.5" cy="11" r="4" fill="#2B323E"/>
+      <circle cx="10.5" cy="11" r="2" fill="#7CA8D6"/>
+      <rect x="23" y="4" width="11" height="14" rx="2" fill="#8C95A4" stroke="#2D333C" stroke-width="0.7"/>
+      <circle cx="28.5" cy="11" r="4" fill="#2B323E"/>
+      <circle cx="28.5" cy="11" r="2" fill="#7CA8D6"/>
+      <rect x="14" y="16" width="11" height="6" rx="1" fill="#464E5B"/>
+    </g>
+  </svg>
+
+  <!-- 3.2 Indicators Curly Brace Group -->
+  <div class="rot-vert" style="left:190px; top:242px; width:18px; height:78px;" data-edit="1">评价指标</div>
+  <div class="ind-list">
+    <div class="ind-item" data-edit="1">购置成本(<span class="math-i">C</span>)</div>
+    <div class="ind-item" data-edit="1">维护成本(<span class="math-i">M</span>)</div>
+    <div class="ind-item" data-edit="1">可用度(<span class="math-i">A</span>)</div>
+    <div class="ind-item" data-edit="1">使用率(<span class="math-i">U</span>)</div>
+    <div class="ind-item" data-edit="1">就绪率(<span class="math-i">R</span>)</div>
+  </div>
+
+  <!-- 3.3 Multi-Objective Optimization Curly Brace Group -->
+  <div class="rot-vert" style="left:357px; top:241px; width:18px; height:80px;" data-edit="1">多目标优化</div>
+  <div class="opt-list">
+    <div class="opt-item" data-edit="1">成本最小化<br>(<span class="math-i">min(C+M/U)</span>)</div>
+    <div class="opt-item" data-edit="1">可用度最大<br>(<span class="math-i">max A</span>)</div>
+    <div class="opt-item" data-edit="1">准备时间最小<br>(<span class="math-i">max R</span>)</div>
+  </div>
+
+  <!-- 3.4 GA Multi-Objective Pareto 3D Scatter Plot (borderless MATLAB style) -->
+  <div class="rot-vert" style="left:552px; top:246px; width:18px; height:86px;" data-edit="1">最优解集</div>
+  <div class="sec-title" style="left:554px; top:219px; width:116px;" data-edit="1">遗传算法 (GA)<br>多目标优化</div>
+  <svg class="mini-svg" style="left:574px; top:250px; width:136px; height:92px;" viewBox="0 0 136 92">
+    <!-- Subtle 3D cube back gridlines (no card box) -->
+    <g stroke="#DFE4EC" stroke-width="0.7">
+      <line x1="22" y1="10" x2="72" y2="2" />
+      <line x1="22" y1="24" x2="72" y2="16"/>
+      <line x1="22" y1="38" x2="72" y2="30"/>
+      <line x1="22" y1="52" x2="72" y2="44"/>
+      <line x1="72" y1="2" x2="118" y2="16"/>
+      <line x1="72" y1="16" x2="118" y2="30"/>
+      <line x1="72" y1="30" x2="118" y2="44"/>
+      <line x1="72" y1="44" x2="118" y2="58"/>
+      <line x1="39" y1="8" x2="39" y2="62"/>
+      <line x1="56" y1="5" x2="56" y2="59"/>
+      <line x1="88" y1="7" x2="88" y2="61"/>
+      <line x1="103" y1="11" x2="103" y2="65"/>
+      <line x1="39" y1="62" x2="85" y2="76"/>
+      <line x1="56" y1="59" x2="102" y2="73"/>
+      <line x1="44" y1="71" x2="94" y2="61"/>
+    </g>
+    <!-- Crisp outer 3D axes -->
+    <polyline points="22,10 22,64 68,78 118,68" fill="none" stroke="#7E8896" stroke-width="0.9"/>
+    <polyline points="22,64 72,54 118,68" fill="none" stroke="#C8CFD9" stroke-width="0.7"/>
+    <!-- Royal-blue Pareto Front open-ring scatter points -->
+    <g fill="#7EAEE8" fill-opacity="0.35" stroke="var(--c5-ink)" stroke-width="1">
+      <circle cx="65" cy="73" r="1.7"/>
+      <circle cx="65.5" cy="68" r="1.7"/>
+      <circle cx="66" cy="63" r="1.7"/>
+      <circle cx="66.6" cy="57" r="1.7"/>
+      <circle cx="67.2" cy="51" r="1.7"/>
+      <circle cx="67.8" cy="46" r="1.7"/>
+      <circle cx="68.2" cy="42" r="1.7"/>
+      <circle cx="68.7" cy="38" r="1.7"/>
+      <circle cx="69.1" cy="34" r="1.7"/>
+      <circle cx="69.6" cy="30" r="1.7"/>
+      <circle cx="70" cy="26" r="1.7"/>
+      <circle cx="70.5" cy="22" r="1.7"/>
+      <circle cx="71" cy="18" r="1.7"/>
+      <circle cx="71.4" cy="14" r="1.7"/>
+      <circle cx="71.8" cy="10" r="1.7"/>
+      <circle cx="72.2" cy="7" r="1.7"/>
+      <circle cx="69.4" cy="36" r="1.5"/>
+      <circle cx="67.5" cy="49" r="1.5"/>
+      <circle cx="70.8" cy="20" r="1.5"/>
+    </g>
+    <!-- Readable italic axis labels >= 14.5px -->
+    <text x="3" y="34" font-size="14.5" font-style="italic" font-weight="700" fill="#444C58">f₃</text>
+    <text x="24" y="88" font-size="14.5" font-style="italic" font-weight="700" fill="#444C58">f₂</text>
+    <text x="98" y="88" font-size="14.5" font-style="italic" font-weight="700" fill="#444C58">f₁</text>
+  </svg>
+
+  <!-- 3.5 Far Right: 3 Borderless Selected Equipment Illustrations -->
+  <svg class="mini-svg" style="left:726px; top:252px; width:48px; height:86px;" viewBox="0 0 48 86">
+    <!-- Selected 1: Yellow/Black Towfish -->
+    <g transform="translate(4, 2)">
+      <path d="M3,12 C4,6 13,5 24,6 L35,9 C39,10 39,15 34,16 L13,16 C6,16 2,15 3,12 Z" fill="#E8B92E" stroke="#443812" stroke-width="0.7"/>
+      <polygon points="8,6 15,0 19,6" fill="#1F232A"/>
+      <rect x="6" y="14" width="26" height="3.2" rx="1" fill="#232830"/>
+      <polygon points="34,8 40,5 40,16 34,14" fill="#2A2F38"/>
+    </g>
+    <!-- Selected 2: Yellow Winged Pinger -->
+    <g transform="translate(4, 30)">
+      <polygon points="2,13 15,4 37,10 32,16 11,17" fill="#E4B536" stroke="#5A4512" stroke-width="0.7"/>
+      <line x1="12" y1="11" x2="29" y2="12" stroke="#5A4512" stroke-width="0.6"/>
+      <polygon points="34,9 41,7 39,14 33,14" fill="#464E59"/>
+    </g>
+    <!-- Selected 3: Silver-Grey Dual Camera Rig -->
+    <g transform="translate(5, 57)">
+      <rect x="9" y="10" width="22" height="4.5" rx="1" fill="#5D6470"/>
+      <rect x="4" y="3" width="12" height="15" rx="2" fill="#8C95A4" stroke="#2D333C" stroke-width="0.7"/>
+      <circle cx="10" cy="10.5" r="4.2" fill="#2B323E"/>
+      <circle cx="10" cy="10.5" r="2.1" fill="#7CA8D6"/>
+      <rect x="24" y="3" width="12" height="15" rx="2" fill="#8C95A4" stroke="#2D333C" stroke-width="0.7"/>
+      <circle cx="30" cy="10.5" r="4.2" fill="#2B323E"/>
+      <circle cx="30" cy="10.5" r="2.1" fill="#7CA8D6"/>
+      <rect x="14" y="16" width="12" height="7" rx="1" fill="#464E5B"/>
+    </g>
+  </svg>
+
+  <!-- Cross-Seam Label (NO pill box, pure coral bold serif in clear whitespace above horizontal line) -->
+  <div class="seam-label" data-edit="1">二元决策变量</div>
+
+  <!-- ==================== BAND 4: MODEL III ==================== -->
+  <div class="b4-frame band-frame"></div>
+  <div class="b4-header band-header" data-edit="1">搜索：空间概率估计与贝叶斯更新</div>
+
+  <!-- 4.1 Far Left: Parallel Grid Search Pattern -->
+  <div class="sec-title" style="left:29px; top:375px; width:108px;" data-edit="1">搜索路径模式</div>
+  <svg class="mini-svg" style="left:19px; top:394px; width:144px; height:68px;" viewBox="0 0 144 68">
+    <!-- Light grey inner coverage block -->
+    <rect x="25" y="2" width="94" height="64" fill="#E6E8EC"/>
+    <line x1="25" y1="2" x2="25" y2="66" stroke="#9EA4AE" stroke-width="0.8" stroke-dasharray="2,2"/>
+    <line x1="119" y1="2" x2="119" y2="66" stroke="#9EA4AE" stroke-width="0.8" stroke-dasharray="2,2"/>
+    <!-- Thin crisp black parallel serpentine scan tracks -->
+    <g fill="none" stroke="#333333" stroke-width="0.85">
+      <path d="M4,8 L136,8 C141,8 141,21 136,21 L10,21 C4,21 4,34 10,34 L136,34 C141,34 141,47 136,47 L10,47 C4,47 4,60 10,60 L140,60"/>
+    </g>
+    <!-- Crisp tiny arrowheads alternating direction -->
+    <polygon points="40,6 45,8 40,10" fill="#222"/>
+    <polygon points="45,19 40,21 45,23" fill="#222"/>
+    <polygon points="40,32 45,34 40,36" fill="#222"/>
+    <polygon points="45,45 40,47 45,49" fill="#222"/>
+    <polygon points="40,58 45,60 40,62" fill="#222"/>
+  </svg>
+  <div class="sec-title" style="left:28px; top:465px; width:124px;" data-edit="1">平行网格搜索</div>
+
+  <!-- Step duration text (NO pill) + subtle grey pointer arrow -->
+  <div style="position:absolute; left:130px; top:358px; font-size:14.3px; font-weight:700; color:var(--ink-primary); z-index:5; white-space:nowrap;" data-edit="1">30 min</div>
+  <svg class="mini-svg" style="left:139px; top:376px; width:43px; height:12px;" viewBox="0 0 43 12">
+    <polygon points="2,4 32,4 32,1 42,6 32,11 32,8 2,8" fill="#DEDEDE"/>
+  </svg>
+
+  <!-- 4.2 Unit Cell + Regional Rasterization + Bathymetry Map -->
+  <div style="position:absolute; left:186px; top:358px; width:64px; text-align:center; font-size:14.3px; font-weight:700; color:var(--ink-primary); z-index:5;" data-edit="1">单元栅格</div>
+  <svg class="mini-svg" style="left:184px; top:374px; width:60px; height:46px;" viewBox="0 0 60 46">
+    <!-- Sharp yellow-ochre square -->
+    <rect x="17" y="2" width="34" height="24" fill="#E6D48A"/>
+    <!-- Serpentine scan track inside -->
+    <path d="M20,5 L47,5 L47,9.5 L20,9.5 L20,14 L47,14 L47,18.5 L20,18.5 L20,23 L47,23" fill="none" stroke="#4D4118" stroke-width="1"/>
+    <!-- Thin dimension brackets -->
+    <line x1="14" y1="2" x2="14" y2="26" stroke="#222" stroke-width="0.8"/>
+    <line x1="17" y1="29" x2="51" y2="29" stroke="#222" stroke-width="0.8"/>
+    <text x="1" y="19" font-size="14.5" font-style="italic" font-weight="700" fill="#111">L</text>
+    <text x="29" y="44" font-size="14.5" font-style="italic" font-weight="700" fill="#111">L</text>
+  </svg>
+
+  <!-- Filled light-grey curved rasterization arrow (filled polygon so zero stroke-through-text) -->
+  <svg class="mini-svg" style="left:244px; top:385px; width:48px; height:34px;" viewBox="0 0 48 34">
+    <path d="M2,11 Q21,5 32,20 L37,16 L36,31 L22,25 L27,22 Q18,12 2,17 Z" fill="#D4D4D4"/>
+  </svg>
+  <div style="position:absolute; left:241px; top:369px; width:54px; text-align:center; font-size:14.3px; font-weight:700; line-height:1.12; color:var(--ink-primary); z-index:5;" data-edit="1">区域<br>栅格化</div>
+
+  <!-- Sharp-cornered Bathymetric Ocean Terrain Map -->
+  <svg class="mini-svg" style="left:192px; top:421px; width:100px; height:59px;" viewBox="0 0 100 59">
+    <rect x="0" y="0" width="100" height="59" fill="#5295C7"/>
+    <!-- Deep sea trenches & bathymetric relief contours -->
+    <path d="M0,16 Q26,8 50,26 Q66,39 84,59 L0,59 Z" fill="#3B79B0"/>
+    <path d="M0,32 Q20,24 38,40 Q50,50 58,59 L0,59 Z" fill="#2F669A"/>
+    <path d="M0,45 Q15,40 28,51 Q34,55 38,59 L0,59 Z" fill="#255484"/>
+    <path d="M12,9 Q28,16 42,10 Q50,18 44,24 Q30,19 16,22 Z" fill="#6AA8D4" opacity="0.55"/>
+    <!-- Shallow aqua continental shelf -->
+    <path d="M44,0 L100,0 L100,59 L78,59 Q66,37 54,24 Q44,14 44,0 Z" fill="#8CCAC2"/>
+    <path d="M51,0 L100,0 L100,59 L84,59 Q75,40 65,26 Q57,13 51,0 Z" fill="#A0D0B6" opacity="0.7"/>
+    <!-- Landmass topography right side -->
+    <path d="M58,0 L100,0 L100,59 L90,59 Q84,42 76,30 Q68,16 58,0 Z" fill="#B2CE98"/>
+    <path d="M74,0 L100,0 L100,42 Q88,31 82,17 Z" fill="#D2CFA2"/>
+    <path d="M84,0 L100,0 L100,26 Q92,18 89,8 Z" fill="#C4B688" opacity="0.7"/>
+    <!-- Red dashed ROI square bottom right -->
+    <rect x="67" y="42" width="14" height="12" fill="none" stroke="#D63A48" stroke-width="1.3" stroke-dasharray="2.4,1.6"/>
+  </svg>
+
+  <!-- 4.3 Poisson Distribution 6x6 Heatmap Grid -->
+  <div style="position:absolute; left:314px; top:377px; width:110px; text-align:center; font-size:14.3px; font-weight:700; color:var(--ink-primary); z-index:5;" data-edit="1">泊松分布先验</div>
+  <div class="rot-vert" style="left:299px; top:412px; width:18px; height:68px;" data-edit="1">已搜栅格</div>
+
+  <svg class="mini-svg" style="left:322px; top:394px; width:94px; height:87px;" viewBox="0 0 94 88">
+    <!-- Subtle bathymetric backdrop tint -->
+    <rect x="0" y="0" width="94" height="88" fill="#8EAAB8"/>
+    <!-- 6x6 Diagonal Probability Heatmap (cell 15.66 x 14.66) -->
+    <!-- Row 0 -->
+    <rect x="0" y="0" width="15.7" height="14.7" fill="#B03A42"/>
+    <rect x="15.7" y="0" width="15.7" height="14.7" fill="#B6424A"/>
+    <rect x="31.4" y="0" width="15.7" height="14.7" fill="#B03D45"/>
+    <rect x="47.1" y="0" width="15.7" height="14.7" fill="#A8BD78"/>
+    <rect x="62.8" y="0" width="15.7" height="14.7" fill="#B2424A"/>
+    <rect x="78.5" y="0" width="15.5" height="14.7" fill="#A6353E"/>
+    <!-- Row 1 -->
+    <rect x="0" y="14.7" width="15.7" height="14.7" fill="#B23F47"/>
+    <rect x="15.7" y="14.7" width="15.7" height="14.7" fill="#AB3A42"/>
+    <rect x="31.4" y="14.7" width="15.7" height="14.7" fill="#AE3D45"/>
+    <rect x="47.1" y="14.7" width="15.7" height="14.7" fill="#C4C062"/>
+    <rect x="62.8" y="14.7" width="15.7" height="14.7" fill="#6F94A8"/>
+    <rect x="78.5" y="14.7" width="15.5" height="14.7" fill="#B4424A"/>
+    <!-- Row 2 -->
+    <rect x="0" y="29.4" width="15.7" height="14.7" fill="#AD3B43"/>
+    <rect x="15.7" y="29.4" width="15.7" height="14.7" fill="#B4424A"/>
+    <rect x="31.4" y="29.4" width="15.7" height="14.7" fill="#B03E46"/>
+    <rect x="47.1" y="29.4" width="15.7" height="14.7" fill="#CECA63"/>
+    <rect x="62.8" y="29.4" width="15.7" height="14.7" fill="#A8B872"/>
+    <rect x="78.5" y="29.4" width="15.5" height="14.7" fill="#8EA6B4"/>
+    <!-- Row 3 (Cell 3,3 is Current Centre Searching Grid) -->
+    <rect x="0" y="44.1" width="15.7" height="14.7" fill="#A93840"/>
+    <rect x="15.7" y="44.1" width="15.7" height="14.7" fill="#B8BA6A"/>
+    <rect x="31.4" y="44.1" width="15.7" height="14.7" fill="#CEC760"/>
+    <rect x="47.1" y="44.1" width="15.7" height="14.7" fill="#D5C856"/>
+    <rect x="62.8" y="44.1" width="15.7" height="14.7" fill="#B8BC6B"/>
+    <rect x="78.5" y="44.1" width="15.5" height="14.7" fill="#7E9AA8"/>
+    <!-- Row 4 (Cell 4,4 is Next Centre Grid) -->
+    <rect x="0" y="58.8" width="15.7" height="14.7" fill="#829EAD"/>
+    <rect x="15.7" y="58.8" width="15.7" height="14.7" fill="#7D98A6"/>
+    <rect x="31.4" y="58.8" width="15.7" height="14.7" fill="#8CA6B2"/>
+    <rect x="47.1" y="58.8" width="15.7" height="14.7" fill="#B6BC6C"/>
+    <rect x="62.8" y="58.8" width="15.7" height="14.7" fill="#7F9EA4"/>
+    <rect x="78.5" y="58.8" width="15.5" height="14.7" fill="#7E9AA8"/>
+    <!-- Row 5 -->
+    <rect x="0" y="73.5" width="15.7" height="14.5" fill="#7693A4"/>
+    <rect x="15.7" y="73.5" width="15.7" height="14.5" fill="#86A1AE"/>
+    <rect x="31.4" y="73.5" width="15.7" height="14.5" fill="#7B97A6"/>
+    <rect x="47.1" y="73.5" width="15.7" height="14.5" fill="#9EB080"/>
+    <rect x="62.8" y="73.5" width="15.7" height="14.5" fill="#849FA9"/>
+    <rect x="78.5" y="73.5" width="15.5" height="14.5" fill="#7591A2"/>
+
+    <!-- Subtle dashed white gridlines -->
+    <g stroke="#FFFFFF" stroke-width="0.7" stroke-dasharray="2,1.5" opacity="0.75">
+      <line x1="15.7" y1="0" x2="15.7" y2="88"/>
+      <line x1="31.4" y1="0" x2="31.4" y2="88"/>
+      <line x1="47.1" y1="0" x2="47.1" y2="88"/>
+      <line x1="62.8" y1="0" x2="62.8" y2="88"/>
+      <line x1="78.5" y1="0" x2="78.5" y2="88"/>
+      <line x1="0" y1="14.7" x2="94" y2="14.7"/>
+      <line x1="0" y1="29.4" x2="94" y2="29.4"/>
+      <line x1="0" y1="44.1" x2="94" y2="44.1"/>
+      <line x1="0" y1="58.8" x2="94" y2="58.8"/>
+      <line x1="0" y1="73.5" x2="94" y2="73.5"/>
+    </g>
+
+    <!-- Current Centre Grid (row 3, col 3): crimson-brown serpentine path -->
+    <path d="M49.5,46.8 L60.2,46.8 L60.2,49.9 L49.5,49.9 L49.5,53 L60.2,53 L60.2,56.1 L49.5,56.1"
+          fill="none" stroke="#7A2218" stroke-width="1.35"/>
+    <!-- Next Centre Grid (row 4, col 4): forest-green serpentine path -->
+    <path d="M65.2,61.5 L75.9,61.5 L75.9,64.6 L65.2,64.6 L65.2,67.7 L75.9,67.7 L75.9,70.8 L65.2,70.8"
+          fill="none" stroke="#1E4D2B" stroke-width="1.35"/>
+  </svg>
+
+  <!-- 4.4 Pointer Labels & Bayesian Theory (zero collision, crisp vertical hierarchy) -->
+  <div style="position:absolute; left:430px; top:380px; width:82px; text-align:center; font-size:14.3px; font-weight:700; line-height:1.1; color:var(--ink-primary); z-index:5; white-space:nowrap;" data-edit="1">当前中心</div>
+  <div style="position:absolute; left:425px; top:421px; width:96px; text-align:center; font-size:14.3px; font-weight:700; line-height:1.1; color:var(--ink-primary); z-index:5; white-space:nowrap;" data-edit="1">贝叶斯理论</div>
+  <div style="position:absolute; left:430px; top:441px; width:82px; text-align:center; font-size:14.3px; font-weight:700; line-height:1.1; color:var(--ink-primary); z-index:5; white-space:nowrap;" data-edit="1">下一中心</div>
+
+  <!-- 4.5 Bayesian Curly Brace Contents -->
+  <div style="position:absolute; left:535px; top:380px; width:64px; height:68px; display:flex; flex-direction:column; justify-content:space-between; align-items:center; text-align:center; z-index:5;">
+    <div style="font-size:14.3px; font-weight:700; color:var(--ink-primary); line-height:1.14; white-space:nowrap;" data-edit="1">时间演化</div>
+    <div style="font-size:14.3px; font-weight:700; color:var(--ink-primary); line-height:1.14;" data-edit="1">累计观测<br>结果</div>
+  </div>
+
+  <!-- 4.6 Minimalist Probability vs Time Curve -->
+  <div class="prob-lbl" style="left:620px; top:358px; width:82px; text-align:center;" data-edit="1">累积概率</div>
+  <svg class="mini-svg" style="left:650px; top:376px; width:120px; height:80px;" viewBox="0 0 120 80">
+    <!-- Clean minimalist L-axes (no box, no grid clutter) -->
+    <line x1="6" y1="6" x2="6" y2="76" stroke="var(--c1-mid)" stroke-width="1.6"/>
+    <line x1="6" y1="76" x2="115" y2="76" stroke="#C5B9B4" stroke-width="1.4"/>
+    <!-- Upper smooth royal-blue saturating curve -->
+    <path d="M6,76 C10,27 28,18 94,17" fill="none" stroke="var(--c5-ink)" stroke-width="2.1" stroke-linecap="round"/>
+    <!-- Lower smooth dusty-terracotta saturating curve -->
+    <path d="M6,76 C13,43 34,32 94,31" fill="none" stroke="var(--terra)" stroke-width="2.7" stroke-linecap="round"/>
+  </svg>
+  <div class="prob-lbl" style="left:725px; top:432px; width:36px; text-align:center;" data-edit="1">时间</div>
+
+  <!-- 4.7 Sharp Terracotta Extrapolation Banner -->
+  <div class="extrap-banner" data-edit="1">外推推广：多区域场景与多智能体协同</div>
+
+  <!-- ==================== MASTER SVG OVERLAY (ARROWS, BRACES, ZOOM LINES) ==================== -->
+  <svg class="overlay-svg" viewBox="0 0 800 492">
+    <defs>
+      <marker id="arr-olive" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+        <polygon points="0,1 10,5 0,9" fill="var(--c3-olive)"/>
+      </marker>
+      <marker id="arr-coral-sm" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto" markerUnits="userSpaceOnUse">
+        <polygon points="0,1 12,6 0,11" fill="var(--c2-arrow)"/>
+      </marker>
+      <marker id="arr-crimson" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+        <polygon points="0,1 8,4 0,7" fill="#B83B4A"/>
+      </marker>
+      <marker id="arr-amber-sm" markerWidth="9" markerHeight="9" refX="6.5" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
+        <polygon points="0,1 9,4.5 0,8" fill="var(--c4)"/>
+      </marker>
+      <marker id="arr-green-sm" markerWidth="9" markerHeight="9" refX="6.5" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
+        <polygon points="0,1 9,4.5 0,8" fill="var(--c3-ink)"/>
+      </marker>
+      <marker id="arr-terra" markerWidth="13" markerHeight="13" refX="9" refY="6.5" orient="auto" markerUnits="userSpaceOnUse">
+        <polygon points="0,1 13,6.5 0,12" fill="var(--terra)"/>
+      </marker>
+    </defs>
+
+    <!-- Band 2: Curved olive-green arrow sweeping cleanly BELOW '流场数据' and forking to two dotted boxes -->
+    <path d="M34,174 C21,196 31,206 60,194 L135,160" fill="none" stroke="var(--c3-olive)" stroke-width="3.2" stroke-linecap="round" marker-end="url(#arr-olive)"/>
+    <polyline points="151,128 139,128 139,185 151,185" fill="none" stroke="var(--c3-olive)" stroke-width="2.4"/>
+
+    <!-- Band 2: Two small amber triangles pointing into Uncertainty & Continuity pills -->
+    <polygon points="343,118 354,123 343,128" fill="var(--c4)"/>
+    <polygon points="343,176 354,181 343,186" fill="var(--c4)"/>
+
+    <!-- Band 3: 3 Thick Solid Coral-Red Block Arrows -->
+    <polygon points="159,280 173,280 173,273 187,283 173,293 173,286 159,286" fill="var(--c2-arrow)"/>
+    <polygon points="329,280 341,280 341,273 355,283 341,293 341,286 329,286" fill="var(--c2-arrow)"/>
+    <polygon points="523,280 536,280 536,273 550,283 536,293 536,286 523,286" fill="var(--c2-arrow)"/>
+
+    <!-- Band 3: Calligraphic Black Serif Curly Braces for Indicators { ... } -->
+    <path d="M222,237 C215,237 212,243 212,251 L212,271 C212,278 210,282 207,283 C210,284 212,288 212,295 L212,316 C212,324 215,330 222,330 L222,328 C218,327 215.5,323 215.5,316 L215.5,295 C215.5,288 213,284.5 210,283 C213,281.5 215.5,278 215.5,271 L215.5,251 C215.5,244 218,240 222,239 Z"
+          fill="var(--ink-primary)"/>
+    <path d="M314,237 C321,237 324,243 324,251 L324,271 C324,278 326,282 329,283 C326,284 324,288 324,295 L324,316 C324,324 321,330 314,330 L314,328 C318,327 320.5,323 320.5,316 L320.5,295 C320.5,288 323,284.5 326,283 C323,281.5 320.5,278 320.5,271 L320.5,251 C320.5,244 318,240 314,239 Z"
+          fill="var(--ink-primary)"/>
+
+    <!-- Band 3: Calligraphic Black Serif Curly Braces for Optimization { ... } -->
+    <path d="M390,237 C383,237 380,243 380,252 L380,274 C380,282 378,286 375,287 C378,288 380,292 380,300 L380,324 C380,333 383,339 390,339 L390,337 C386,336 383.5,332 383.5,324 L383.5,300 C383.5,292 381,288.5 378,287 C381,285.5 383.5,282 383.5,274 L383.5,252 C383.5,244 386,240 390,239 Z"
+          fill="var(--ink-primary)"/>
+    <path d="M509,237 C516,237 519,243 519,252 L519,274 C519,282 521,286 524,287 C521,288 519,292 519,300 L519,324 C519,333 516,339 509,339 L509,337 C513,336 515.5,332 515.5,324 L515.5,300 C515.5,292 518,288.5 521,287 C518,285.5 515.5,282 515.5,274 L515.5,252 C515.5,244 513,240 509,239 Z"
+          fill="var(--ink-primary)"/>
+
+    <!-- Band 3: Curved Coral Arch Arrow from GA title over to Selected Equipment -->
+    <path d="M674,237 Q708,204 740,247" fill="none" stroke="var(--c2-arrow)" stroke-width="3.6" stroke-linecap="round" marker-end="url(#arr-coral-sm)"/>
+
+    <!-- Band 3 Cross-Seam Orthogonal Arrow: Binary Decision Variable -->
+    <path d="M88,327 L88,351 L366,351 L366,329" fill="none" stroke="var(--c2-arrow)" stroke-width="3.2" stroke-linejoin="miter" marker-end="url(#arr-coral-sm)"/>
+
+    <!-- Band 4: Pink dashed zoom-out projection lines from Bathymetry ROI box to Poisson Grid -->
+    <line x1="273" y1="463" x2="322" y2="394" stroke="#DF8FA8" stroke-width="1" stroke-dasharray="2.5,2"/>
+    <line x1="273" y1="475" x2="322" y2="481" stroke="#DF8FA8" stroke-width="1" stroke-dasharray="2.5,2"/>
+
+    <!-- Band 4: Small crimson pointer arrow from Searched Grid to upper-left red cells -->
+    <line x1="309" y1="409" x2="320" y2="398" stroke="#B83B4A" stroke-width="1.6" marker-end="url(#arr-crimson)"/>
+
+    <!-- Band 4: Curved amber arrow (Current Centre) & straight forest-green arrow (Next Centre) -->
+    <path d="M430,393 C418,418 404,439 382,443" fill="none" stroke="var(--c4)" stroke-width="2" marker-end="url(#arr-amber-sm)"/>
+    <line x1="428" y1="452" x2="397" y2="458" stroke="var(--c3-ink)" stroke-width="2" marker-end="url(#arr-green-sm)"/>
+
+    <!-- Band 4: Wide flat Light-Grey Block Arrow -> Bayesian Brace -->
+    <polygon points="419,408 506,408 506,401 521,411 506,421 506,414 419,414" fill="var(--grey-arrow)"/>
+
+    <!-- Band 4: Left Black Calligraphic Curly Brace { for Bayesian Inputs -->
+    <path d="M536,381 C530,381 528,385 528,392 L528,405 C528,410 526,413 523,414 C526,415 528,418 528,423 L528,437 C528,444 530,448 536,448 L536,446 C533,445 531,442 531,437 L531,423 C531,418 529,415 526,414 C529,413 531,410 531,405 L531,392 C531,387 533,384 536,383 Z"
+          fill="var(--ink-primary)"/>
+
+    <!-- Band 4: Right Thick Flat Light-Grey Closing Bracket ] -->
+    <polyline points="598,384 607,384 607,445 598,445" fill="none" stroke="var(--grey-arrow)" stroke-width="4.5" stroke-linejoin="miter"/>
+
+    <!-- Band 4: Wide flat Light-Grey Block Arrow -> Probability Curve -->
+    <polygon points="612,411 632,411 632,404 648,414 632,424 632,417 612,417" fill="var(--grey-arrow)"/>
+
+    <!-- Band 4: Curved Dusty-Terracotta Feedback Arrow from Extrapolate Banner up to Lower Curve -->
+    <path d="M766,472 C795,467 796,442 758,416" fill="none" stroke="var(--terra)" stroke-width="3.4" stroke-linecap="round" marker-end="url(#arr-terra)"/>
+  </svg>
+
+</div>
+</body>
+</html>

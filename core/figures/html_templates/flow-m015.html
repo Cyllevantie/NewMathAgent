@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m015 七阶段全流程建模框架与底部产出条</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #1F2428;
+    --ink-secondary: #495259;
+    --ink-muted: #98A1A8;
+    --grid-line: #C7C8C6;
+
+    /* Col 1: Muted Slate Teal (Data Sources) */
+    --c1: #6D939B;
+    --c1-soft: #ACCAD0;
+    --c1-tint: #DAE8E9;
+    --c1-ink: #1F3E44;
+
+    /* Col 3: Seafoam Aqua Teal (Inverse Inference) */
+    --c2: #6C9A9A;
+    --c2-soft: #A6CCCD;
+    --c2-tint: #DCEAEA;
+    --c2-ink: #1D4343;
+
+    /* Col 5: Soft Sage Mint (Impact Analysis) */
+    --c3: #7EB3A8;
+    --c3-soft: #B8E0D6;
+    --c3-tint: #E1F0EA;
+    --c3-ink: #1E463D;
+
+    /* Col 2: Soft Muted Lavender (Preprocessing) */
+    --c4: #9A85A7;
+    --c4-soft: #D3C5DC;
+    --c4-tint: #ECE8F0;
+    --c4-ink: #3E2F4C;
+
+    /* Col 4: Soft Sky Ice Blue (Rule Comparison) */
+    --c5: #7EA5C4;
+    --c5-soft: #C3DCEB;
+    --c5-tint: #E6EFF4;
+    --c5-ink: #23405A;
+
+    /* Col 7: Soft Blush Coral Rose (Validation & Outputs) */
+    --c6: #BD948E;
+    --c6-soft: #EDCAC4;
+    --c6-tint: #F6E6E1;
+    --c6-ink: #572D27;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 460px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Overlay SVG for inter-column arrows & top-right feedback loop */
+  .connectors {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 460px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Feedback loop label sits cleanly ABOVE the horizontal feedback line */
+  .feedback-tag {
+    position: absolute;
+    top: 4px;
+    left: 632px;
+    width: 156px;
+    text-align: center;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 16px;
+    letter-spacing: 0.2px;
+    z-index: 6;
+  }
+
+  /* Main 7-column horizontal row */
+  .cols-row {
+    position: absolute;
+    top: 38px;
+    left: 12px;
+    width: 764px;
+    height: 344px;
+    display: flex;
+    align-items: stretch;
+    gap: 9px;
+    z-index: 2;
+  }
+
+  .col {
+    position: relative;
+    border-radius: 12px;
+    border: 1.4px solid var(--col-border, var(--grid-line));
+    background: var(--col-bg, var(--c1-soft));
+    padding: 7px 5px 6px 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    box-shadow: 0 3px 8px rgba(30, 38, 44, 0.13);
+  }
+
+  .col-1 {
+    width: 176px;
+    --col-bg: var(--c1-soft);
+    --col-border: var(--c1);
+    --col-tint: var(--c1-tint);
+  }
+  .col-2 {
+    width: 89px;
+    --col-bg: var(--c4-soft);
+    --col-border: var(--c4);
+    --col-tint: var(--c4-tint);
+  }
+  .col-3 {
+    width: 89px;
+    --col-bg: var(--c2-soft);
+    --col-border: var(--c2);
+    --col-tint: var(--c2-tint);
+  }
+  .col-4 {
+    width: 89px;
+    --col-bg: var(--c5-soft);
+    --col-border: var(--c5);
+    --col-tint: var(--c5-tint);
+  }
+  .col-5 {
+    width: 89px;
+    --col-bg: var(--c3-soft);
+    --col-border: var(--c3);
+    --col-tint: var(--c3-tint);
+  }
+  .col-6 {
+    width: 89px;
+    --col-bg: color-mix(in srgb, var(--c5) 12%, color-mix(in srgb, var(--c4-soft) 50%, var(--c5-soft) 50%));
+    --col-border: color-mix(in srgb, var(--c4) 48%, var(--c5) 52%);
+    --col-tint: color-mix(in srgb, var(--c4-tint) 48%, var(--c5-tint) 52%);
+  }
+  .col-7 {
+    width: 89px;
+    --col-bg: var(--c6-soft);
+    --col-border: var(--c6);
+    --col-tint: var(--c6-tint);
+  }
+
+  .col-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    text-align: center;
+    line-height: 1.18;
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 4px;
+    padding: 0 1px;
+  }
+
+  .col-1 .col-title {
+    min-height: 26px;
+    margin-bottom: 6px;
+  }
+
+  .col-body {
+    width: 100%;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* Soft raised pastel-tinted inner pill card (matches original borderless raised pills) */
+  .pill {
+    width: 100%;
+    background: var(--col-tint);
+    border: 0.7px solid rgba(255, 255, 255, 0.55);
+    border-radius: 8px;
+    padding: 3.5px 2px;
+    text-align: center;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.15;
+    box-shadow: 0 2px 4px rgba(31, 36, 40, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  }
+
+  /* Col 1 2x2 grid */
+  .ds-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 6px;
+    row-gap: 8px;
+    padding: 0 1px;
+  }
+
+  .ds-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .ds-item .pill {
+    min-height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 2px;
+  }
+
+  .ds-icon {
+    width: 76px;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ds-bottom {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    margin-top: 2px;
+  }
+
+  .ds-bottom .pill {
+    width: 108px;
+    padding: 3.5px 4px;
+  }
+
+  .ds-id-icon {
+    width: 76px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Inline illustration containers */
+  .illo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .illo-caption {
+    font-size: 12.4px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.12;
+    text-align: center;
+  }
+
+  /* Col 6 clean geometric sans formulas matching original */
+  .formula-log {
+    font-family: "Calibri", "Arial", "Noto Sans SC", sans-serif;
+    font-size: 20px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .formula-sqrt {
+    font-family: "Calibri", "Arial", "Noto Sans SC", sans-serif;
+    font-size: 14.5px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1;
+    height: 21px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sqrt-rad {
+    display: inline-flex;
+    align-items: flex-start;
+  }
+
+  .sqrt-body {
+    border-top: 1.5px solid var(--ink-primary);
+    padding: 2px 2px 0 1.5px;
+    margin-left: -0.5px;
+    letter-spacing: 0.2px;
+    line-height: 1.05;
+  }
+
+  /* Mini label pair under bell curve (aligned under dashed CI bounds) */
+  .ci-bounds {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 4px 0 11px;
+    font-size: 12.4px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.05;
+  }
+
+  /* Col 5 TreeSHAP diverging chart */
+  .shap-wrap {
+    position: relative;
+    width: 100%;
+    height: 54px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .shap-lbl-top {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    font-size: 12.4px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1;
+  }
+
+  .shap-lbl-bot {
+    position: absolute;
+    bottom: 6px;
+    right: 6px;
+    font-size: 12.4px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1;
+  }
+
+  /* Bottom Output Strip */
+  .strip-heading {
+    position: absolute;
+    top: 391px;
+    left: 12px;
+    width: 775px;
+    text-align: center;
+    font-size: 12.8px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    letter-spacing: 0.8px;
+    line-height: 16px;
+    z-index: 3;
+  }
+
+  .output-strip {
+    position: absolute;
+    top: 410px;
+    left: 12px;
+    width: 775px;
+    height: 41px;
+    background: #F4F3EF;
+    border: 1.2px solid var(--grid-line);
+    border-radius: 10px;
+    box-shadow: 0 2px 7px rgba(31, 36, 40, 0.11);
+    padding: 5px 7px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    z-index: 3;
+  }
+
+  .out-chip {
+    height: 29px;
+    border-radius: 7px;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 0 10px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    flex: 1 1 auto;
+  }
+
+  .out-1 { background: var(--c2-soft); }
+  .out-2 { background: var(--c4-soft); }
+  .out-3 { background: var(--c3-soft); }
+  .out-4 { background: var(--c5-soft); flex: 1.35 1 auto; }
+  .out-5 { background: var(--c6-soft); }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- SVG Inter-column Connectors & Feedback Loop -->
+  <svg class="connectors" viewBox="0 0 800 460" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-col" viewBox="0 0 8 8" refX="6.8" refY="4" markerWidth="5.2" markerHeight="5.2" orient="auto">
+        <path d="M1,1.4 L7.2,4 L1,6.6 Z" fill="var(--ink-muted)"/>
+      </marker>
+      <marker id="arr-loop" viewBox="0 0 8 8" refX="6.2" refY="4" markerWidth="5.6" markerHeight="5.6" orient="auto">
+        <path d="M1.2,1.4 L6.8,4 L1.2,6.6" fill="none" stroke="var(--ink-muted)" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+    </defs>
+
+    <!-- Horizontal arrows between the 7 columns (centered vertically at y=210) -->
+    <!-- Col 1 right=188 -> Col 2 left=197 -->
+    <line x1="188" y1="210" x2="195.8" y2="210" stroke="var(--ink-muted)" stroke-width="1.5" marker-end="url(#arr-col)"/>
+    <!-- Col 2 right=286 -> Col 3 left=295 -->
+    <line x1="286" y1="210" x2="293.8" y2="210" stroke="var(--ink-muted)" stroke-width="1.5" marker-end="url(#arr-col)"/>
+    <!-- Col 3 right=384 -> Col 4 left=393 -->
+    <line x1="384" y1="210" x2="391.8" y2="210" stroke="var(--ink-muted)" stroke-width="1.5" marker-end="url(#arr-col)"/>
+    <!-- Col 4 right=482 -> Col 5 left=491 -->
+    <line x1="482" y1="210" x2="489.8" y2="210" stroke="var(--ink-muted)" stroke-width="1.5" marker-end="url(#arr-col)"/>
+    <!-- Col 5 right=580 -> Col 6 left=589 -->
+    <line x1="580" y1="210" x2="587.8" y2="210" stroke="var(--ink-muted)" stroke-width="1.5" marker-end="url(#arr-col)"/>
+    <!-- Col 6 right=678 -> Col 7 left=687 -->
+    <line x1="678" y1="210" x2="685.8" y2="210" stroke="var(--ink-muted)" stroke-width="1.5" marker-end="url(#arr-col)"/>
+
+    <!-- Feedback loop: Col 7 right (776, 210) -> right track (787) -> top line (23) -> Col 6 top center (633.5, 36.5) -->
+    <path d="M 776,210 L 781,210 Q 787,210 787,204 L 787,29 Q 787,23 781,23 L 639.5,23 Q 633.5,23 633.5,29 L 633.5,36"
+          fill="none" stroke="var(--ink-muted)" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arr-loop)"/>
+  </svg>
+
+  <div class="feedback-tag" data-edit="1">反馈迭代回路</div>
+
+  <!-- 7 Stage Columns -->
+  <div class="cols-row">
+
+    <!-- COLUMN 1: Data Sources -->
+    <div class="col col-1">
+      <div class="col-title" data-edit="1">数据来源</div>
+      <div class="col-body" style="justify-content: space-between; padding-bottom: 2px;">
+        <div class="ds-grid">
+          <!-- Judge scores -->
+          <div class="ds-item">
+            <div class="pill" data-edit="1">专家评分</div>
+            <div class="ds-icon">
+              <svg width="74" height="50" viewBox="0 0 74 50" xmlns="http://www.w3.org/2000/svg">
+                <!-- 3 charcoal judge silhouettes behind clean outline desk -->
+                <circle cx="17" cy="11" r="4.5" fill="#4E585E"/>
+                <path d="M9.5,26 Q9.5,17 17,17 Q24.5,17 24.5,26 Z" fill="#4E585E"/>
+                <circle cx="37" cy="10.5" r="4.7" fill="#4E585E"/>
+                <path d="M29,26 Q29,16.5 37,16.5 Q45,16.5 45,26 Z" fill="#4E585E"/>
+                <circle cx="57" cy="11" r="4.5" fill="#4E585E"/>
+                <path d="M49.5,26 Q49.5,17 57,17 Q64.5,17 64.5,26 Z" fill="#4E585E"/>
+                <!-- Small white score paddles centered neatly in front of each judge -->
+                <rect x="13" y="19.8" width="8" height="6.8" rx="1" fill="#F6FAFA" stroke="#22282C" stroke-width="1"/>
+                <line x1="15.3" y1="23.2" x2="18.7" y2="23.2" stroke="#22282C" stroke-width="1.2" stroke-linecap="round"/>
+                <rect x="33" y="19.5" width="8" height="7.1" rx="1" fill="#F6FAFA" stroke="#22282C" stroke-width="1"/>
+                <line x1="35.3" y1="23" x2="38.7" y2="23" stroke="#22282C" stroke-width="1.2" stroke-linecap="round"/>
+                <rect x="53" y="19.8" width="8" height="6.8" rx="1" fill="#F6FAFA" stroke="#22282C" stroke-width="1"/>
+                <line x1="55.3" y1="23.2" x2="58.7" y2="23.2" stroke="#22282C" stroke-width="1.2" stroke-linecap="round"/>
+                <!-- Clean outlined judge desk -->
+                <rect x="5" y="26.5" width="64" height="3.2" rx="0.8" fill="rgba(255,255,255,0.28)" stroke="#22282C" stroke-width="1.2"/>
+                <rect x="7.5" y="29.7" width="59" height="16.5" fill="rgba(255,255,255,0.16)" stroke="#22282C" stroke-width="1.2"/>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Eliminations / Bottom-2 -->
+          <div class="ds-item">
+            <div class="pill" data-edit="1">淘汰记录 /<br>末位区</div>
+            <div class="ds-icon">
+              <svg width="74" height="50" viewBox="0 0 74 50" xmlns="http://www.w3.org/2000/svg">
+                <!-- Back row black silhouettes -->
+                <circle cx="14" cy="21" r="3.4" fill="#181D20"/>
+                <path d="M9.5,33 Q9.5,25.5 14,25.5 Q18.5,25.5 18.5,33 Z" fill="#181D20"/>
+                <circle cx="24" cy="18.5" r="3.8" fill="#181D20"/>
+                <path d="M18.5,34 Q18.5,23.5 24,23.5 Q29.5,23.5 29.5,34 Z" fill="#181D20"/>
+                <circle cx="50" cy="18.5" r="3.8" fill="#181D20"/>
+                <path d="M44.5,34 Q44.5,23.5 50,23.5 Q55.5,23.5 55.5,34 Z" fill="#181D20"/>
+                <circle cx="60" cy="21" r="3.4" fill="#181D20"/>
+                <path d="M55.5,33 Q55.5,25.5 60,25.5 Q64.5,25.5 64.5,33 Z" fill="#181D20"/>
+                <!-- Front row black silhouettes -->
+                <circle cx="11" cy="31" r="3.6" fill="#111518"/>
+                <path d="M5.5,46 Q5.5,35.5 11,35.5 Q16.5,35.5 16.5,46 Z" fill="#111518"/>
+                <circle cx="21" cy="30" r="3.8" fill="#111518"/>
+                <path d="M15,46 Q15,35 21,35 Q27,35 27,46 Z" fill="#111518"/>
+                <circle cx="53" cy="30" r="3.8" fill="#111518"/>
+                <path d="M47,46 Q47,35 53,35 Q59,35 59,46 Z" fill="#111518"/>
+                <circle cx="63" cy="31" r="3.6" fill="#111518"/>
+                <path d="M57.5,46 Q57.5,35.5 63,35.5 Q68.5,35.5 68.5,46 Z" fill="#111518"/>
+                <!-- Prominent crimson-red highlighted center figure -->
+                <circle cx="37" cy="12" r="4.8" fill="color-mix(in srgb, var(--c6) 20%, #CF2020 80%)"/>
+                <path d="M29,46 L30.2,23 Q30.5,18.2 37,18.2 Q43.5,18.2 43.8,23 L45,46 Z" fill="color-mix(in srgb, var(--c6) 20%, #CF2020 80%)"/>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Viewership -->
+          <div class="ds-item">
+            <div class="pill" data-edit="1">收视热度</div>
+            <div class="ds-icon">
+              <svg width="74" height="50" viewBox="0 0 74 50" xmlns="http://www.w3.org/2000/svg">
+                <!-- Center TV monitor with subtle antenna -->
+                <line x1="33" y1="7" x2="29" y2="3" stroke="#181D20" stroke-width="1.3" stroke-linecap="round"/>
+                <line x1="41" y1="7" x2="45" y2="3" stroke="#181D20" stroke-width="1.3" stroke-linecap="round"/>
+                <rect x="22" y="7" width="30" height="20" rx="2.5" fill="#181D20"/>
+                <rect x="24.5" y="9.5" width="25" height="15" rx="1.2" fill="#E8F2F3"/>
+                <!-- Simple crisp stage/bar symbol inside monitor -->
+                <rect x="30" y="16" width="3.5" height="6.5" rx="0.6" fill="#22282C"/>
+                <rect x="35.3" y="13" width="3.5" height="9.5" rx="0.6" fill="#22282C"/>
+                <rect x="40.6" y="14.8" width="3.5" height="7.7" rx="0.6" fill="#22282C"/>
+                <!-- Monitor stand -->
+                <line x1="37" y1="27" x2="37" y2="30.5" stroke="#181D20" stroke-width="2.2"/>
+                <line x1="30" y1="30.5" x2="44" y2="30.5" stroke="#181D20" stroke-width="2" stroke-linecap="round"/>
+                <!-- Left tripod video camera -->
+                <circle cx="7.5" cy="14" r="2.2" fill="#181D20"/>
+                <circle cx="12" cy="14" r="2.2" fill="#181D20"/>
+                <rect x="5" y="16.5" width="9.5" height="6.2" rx="1" fill="#181D20"/>
+                <polygon points="14.5,17.5 18.8,15.2 18.8,24 14.5,21.7" fill="#181D20"/>
+                <line x1="9.8" y1="22.7" x2="5.2" y2="36.5" stroke="#181D20" stroke-width="1.4" stroke-linecap="round"/>
+                <line x1="9.8" y1="22.7" x2="9.8" y2="37" stroke="#181D20" stroke-width="1.3" stroke-linecap="round"/>
+                <line x1="9.8" y1="22.7" x2="14.2" y2="36.5" stroke="#181D20" stroke-width="1.4" stroke-linecap="round"/>
+                <!-- Right tripod video camera -->
+                <circle cx="62" cy="14" r="2.2" fill="#181D20"/>
+                <circle cx="66.5" cy="14" r="2.2" fill="#181D20"/>
+                <rect x="59.5" y="16.5" width="9.5" height="6.2" rx="1" fill="#181D20"/>
+                <polygon points="59.5,17.5 55.2,15.2 55.2,24 59.5,21.7" fill="#181D20"/>
+                <line x1="64.2" y1="22.7" x2="59.8" y2="36.5" stroke="#181D20" stroke-width="1.4" stroke-linecap="round"/>
+                <line x1="64.2" y1="22.7" x2="64.2" y2="37" stroke="#181D20" stroke-width="1.3" stroke-linecap="round"/>
+                <line x1="64.2" y1="22.7" x2="68.8" y2="36.5" stroke="#181D20" stroke-width="1.4" stroke-linecap="round"/>
+                <!-- 4 black audience silhouettes underneath -->
+                <circle cx="22.5" cy="38.5" r="2.7" fill="#181D20"/>
+                <path d="M18.2,47.5 Q18.2,42 22.5,42 Q26.8,42 26.8,47.5 Z" fill="#181D20"/>
+                <circle cx="32" cy="37.5" r="2.8" fill="#181D20"/>
+                <path d="M27.5,47.5 Q27.5,41.2 32,41.2 Q36.5,41.2 36.5,47.5 Z" fill="#181D20"/>
+                <circle cx="42" cy="37.5" r="2.8" fill="#181D20"/>
+                <path d="M37.5,47.5 Q37.5,41.2 42,41.2 Q46.5,41.2 46.5,47.5 Z" fill="#181D20"/>
+                <circle cx="51.5" cy="38.5" r="2.7" fill="#181D20"/>
+                <path d="M47.2,47.5 Q47.2,42 51.5,42 Q55.8,42 55.8,47.5 Z" fill="#181D20"/>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Search Trends (Open L-axis + bold rising black zigzag arrow) -->
+          <div class="ds-item">
+            <div class="pill" data-edit="1">搜索趋势</div>
+            <div class="ds-icon">
+              <svg width="74" height="50" viewBox="0 0 74 50" xmlns="http://www.w3.org/2000/svg">
+                <!-- Open L-shaped black axes -->
+                <polyline points="11,6 11,44 65,44" fill="none" stroke="#181D20" stroke-width="2.6" stroke-linecap="square" stroke-linejoin="miter"/>
+                <!-- Subtle mini top-left signal glyph (echoing original top-left visual weight without tiny SVG text) -->
+                <rect x="17" y="10" width="2.4" height="5.5" rx="0.6" fill="#2B3438"/>
+                <rect x="21" y="8.2" width="2.4" height="7.3" rx="0.6" fill="#2B3438"/>
+                <rect x="25" y="11" width="2.4" height="4.5" rx="0.6" fill="#2B3438"/>
+                <line x1="30" y1="13" x2="41" y2="13" stroke="#2B3438" stroke-width="1.6" stroke-linecap="round"/>
+                <!-- Bold rising zigzag black trend arrow -->
+                <polyline points="18,37 31,24.5 39.5,31.5 57.5,12.5" fill="none" stroke="#181D20" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+                <polygon points="62,7.5 51.5,10.8 58.8,17.8" fill="#181D20"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom centered pill + minimalist black-outlined ID card -->
+        <div class="ds-bottom">
+          <div class="pill" data-edit="1">评价对象<br>特征属性</div>
+          <div class="ds-id-icon">
+            <svg width="72" height="42" viewBox="0 0 72 42" xmlns="http://www.w3.org/2000/svg">
+              <rect x="5" y="3" width="62" height="36" rx="4.5" fill="rgba(255,255,255,0.28)" stroke="#1D2226" stroke-width="1.7"/>
+              <!-- Avatar inner square -->
+              <rect x="11" y="9" width="20" height="24" rx="2" fill="rgba(255,255,255,0.38)" stroke="#1D2226" stroke-width="1.4"/>
+              <circle cx="21" cy="17" r="4" fill="#1D2226"/>
+              <path d="M14,31.5 Q14,23.2 21,23.2 Q28,23.2 28,31.5 Z" fill="#1D2226"/>
+              <!-- Clean horizontal info lines -->
+              <line x1="36.5" y1="12.5" x2="60.5" y2="12.5" stroke="#1D2226" stroke-width="2.1" stroke-linecap="round"/>
+              <line x1="36.5" y1="18.5" x2="57" y2="18.5" stroke="#1D2226" stroke-width="1.7" stroke-linecap="round"/>
+              <line x1="36.5" y1="24.2" x2="60.5" y2="24.2" stroke="#1D2226" stroke-width="1.7" stroke-linecap="round"/>
+              <line x1="36.5" y1="29.8" x2="51.5" y2="29.8" stroke="#1D2226" stroke-width="1.7" stroke-linecap="round"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COLUMN 2: Pre-processing -->
+    <div class="col col-2">
+      <div class="col-title" data-edit="1">数据<br>预处理</div>
+      <div class="col-body">
+        <div class="pill" data-edit="1">名称 / 格式<br>清洗</div>
+        <div class="pill" data-edit="1">缺失值填补</div>
+        <div class="pill" data-edit="1">指标得分<br>归一化</div>
+        <div class="pill" data-edit="1">按期时间<br>对齐</div>
+        <!-- Filter Funnel with blue droplets + angled Broom -->
+        <div class="illo" style="height: 86px;">
+          <svg width="74" height="84" viewBox="0 0 74 84" xmlns="http://www.w3.org/2000/svg">
+            <!-- Blue water droplets & curved splash streaks entering funnel -->
+            <circle cx="19" cy="8" r="2.3" fill="#527AC4"/>
+            <circle cx="31" cy="5.5" r="2" fill="#527AC4"/>
+            <circle cx="40" cy="11.5" r="2.2" fill="#527AC4"/>
+            <circle cx="25" cy="15" r="1.8" fill="#527AC4"/>
+            <path d="M13,16 Q17,19 20,24" fill="none" stroke="#527AC4" stroke-width="1.3" stroke-linecap="round"/>
+            <path d="M35,14 Q32,18 31,24" fill="none" stroke="#527AC4" stroke-width="1.3" stroke-linecap="round"/>
+            <!-- Funnel -->
+            <polygon points="8,26 46,26 31.5,48 31.5,64 23,59 23,48" fill="rgba(255,255,255,0.48)" stroke="#1E2428" stroke-width="1.7" stroke-linejoin="round"/>
+            <ellipse cx="27" cy="26" rx="19" ry="4.2" fill="#EFEBF4" stroke="#1E2428" stroke-width="1.7"/>
+            <path d="M14,26 Q27,30.5 40,26" fill="none" stroke="#527AC4" stroke-width="1.2"/>
+            <!-- Filtered blue drops below spout -->
+            <path d="M27,67 Q29.5,71.5 27,73.5 Q24.5,71.5 27,67 Z" fill="#527AC4"/>
+            <circle cx="27" cy="78.5" r="1.7" fill="#527AC4"/>
+            <!-- Angled Broom sweeping bottom-right -->
+            <line x1="68" y1="27" x2="54" y2="57" stroke="#1E2428" stroke-width="2.7" stroke-linecap="round"/>
+            <path d="M48.5,56 L58.5,60 L56.8,64.2 L46.5,60.2 Z" fill="#5F5470" stroke="#1E2428" stroke-width="1.2"/>
+            <path d="M46.5,60.2 L56.8,64.2 L61.5,80.5 Q51,83.5 41.5,76.8 Z" fill="rgba(255,255,255,0.52)" stroke="#1E2428" stroke-width="1.5" stroke-linejoin="round"/>
+            <line x1="49" y1="62.5" x2="46" y2="77.2" stroke="#1E2428" stroke-width="1.1"/>
+            <line x1="52.5" y1="63.5" x2="51.2" y2="79.2" stroke="#1E2428" stroke-width="1.1"/>
+            <line x1="55.5" y1="64.5" x2="56.5" y2="79.8" stroke="#1E2428" stroke-width="1.1"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- COLUMN 3: Fan Vote Inference -->
+    <div class="col col-3">
+      <div class="col-title" data-edit="1">隐变量<br>反演估计</div>
+      <div class="col-body">
+        <div class="pill" data-edit="1">先验估计<br>(几何均值)</div>
+        <div class="pill" data-edit="1">规则<br>约束条件</div>
+
+        <!-- Crisp vector { ! } with flanking curved branch arrows matching original -->
+        <div class="illo" style="height: 29px;">
+          <svg width="78" height="28" viewBox="0 0 78 28" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="mini-arr" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4.2" markerHeight="4.2" orient="auto">
+                <path d="M1,1 L5.2,3 L1,5" fill="none" stroke="#364044" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+              </marker>
+            </defs>
+            <!-- Curved branch indicators echoing original's two side arrows -->
+            <path d="M72,2.5 Q75,11 65,15.5" fill="none" stroke="#364044" stroke-width="1.05" marker-end="url(#mini-arr)"/>
+            <path d="M6,25.5 Q3,17 13,12.5" fill="none" stroke="#364044" stroke-width="1.05" marker-end="url(#mini-arr)"/>
+            <!-- Left curly brace { -->
+            <path d="M31,4 C27.5,4 27,6.2 27,9.5 C27,12.2 25.6,13.6 23.2,14 C25.6,14.4 27,15.8 27,18.5 C27,21.8 27.5,24 31,24"
+                  fill="none" stroke="#181D20" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Bold exclamation ! -->
+            <rect x="37.2" y="5.5" width="3.6" height="11" rx="1.6" fill="#181D20"/>
+            <circle cx="39" cy="21" r="2.1" fill="#181D20"/>
+            <!-- Right curly brace } -->
+            <path d="M47,4 C50.5,4 51,6.2 51,9.5 C51,12.2 52.4,13.6 54.8,14 C52.4,14.4 51,15.8 51,18.5 C51,21.8 50.5,24 47,24"
+                  fill="none" stroke="#181D20" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <div class="pill" data-edit="1">QP / MILP<br>优化求解</div>
+
+        <!-- Two solid black interlocking gears -->
+        <div class="illo" style="height: 36px;">
+          <svg width="74" height="35" viewBox="0 0 74 35" xmlns="http://www.w3.org/2000/svg">
+            <!-- Larger lower-left solid black gear -->
+            <g transform="translate(29,21)">
+              <circle r="9.5" fill="#181D20"/>
+              <rect x="-2.3" y="-12.8" width="4.6" height="4.2" rx="0.8" fill="#181D20"/>
+              <rect x="-2.3" y="-12.8" width="4.6" height="4.2" rx="0.8" fill="#181D20" transform="rotate(45)"/>
+              <rect x="-2.3" y="-12.8" width="4.6" height="4.2" rx="0.8" fill="#181D20" transform="rotate(90)"/>
+              <rect x="-2.3" y="-12.8" width="4.6" height="4.2" rx="0.8" fill="#181D20" transform="rotate(135)"/>
+              <rect x="-2.3" y="-12.8" width="4.6" height="4.2" rx="0.8" fill="#181D20" transform="rotate(180)"/>
+              <rect x="-2.3" y="-12.8" width="4.6" height="4.2" rx="0.8" fill="#181D20" transform="rotate(225)"/>
+              <rect x="-2.3" y="-12.8" width="4.6" height="4.2" rx="0.8" fill="#181D20" transform="rotate(270)"/>
+              <rect x="-2.3" y="-12.8" width="4.6" height="4.2" rx="0.8" fill="#181D20" transform="rotate(315)"/>
+              <circle r="4.1" fill="var(--c2-soft)"/>
+            </g>
+            <!-- Smaller upper-right solid black gear -->
+            <g transform="translate(47.5,11.5)">
+              <circle r="6.4" fill="#181D20"/>
+              <rect x="-1.8" y="-9.1" width="3.6" height="3.4" rx="0.6" fill="#181D20"/>
+              <rect x="-1.8" y="-9.1" width="3.6" height="3.4" rx="0.6" fill="#181D20" transform="rotate(51.4)"/>
+              <rect x="-1.8" y="-9.1" width="3.6" height="3.4" rx="0.6" fill="#181D20" transform="rotate(102.8)"/>
+              <rect x="-1.8" y="-9.1" width="3.6" height="3.4" rx="0.6" fill="#181D20" transform="rotate(154.3)"/>
+              <rect x="-1.8" y="-9.1" width="3.6" height="3.4" rx="0.6" fill="#181D20" transform="rotate(205.7)"/>
+              <rect x="-1.8" y="-9.1" width="3.6" height="3.4" rx="0.6" fill="#181D20" transform="rotate(257.1)"/>
+              <rect x="-1.8" y="-9.1" width="3.6" height="3.4" rx="0.6" fill="#181D20" transform="rotate(308.6)"/>
+              <circle r="2.7" fill="var(--c2-soft)"/>
+            </g>
+          </svg>
+        </div>
+
+        <div class="pill" data-edit="1">Bootstrap CI</div>
+
+        <!-- Bell curve inside L-shaped axes with sky-blue central CI fill -->
+        <div style="width:100%; display:flex; flex-direction:column; align-items:center; gap:2px;">
+          <svg width="78" height="36" viewBox="0 0 78 36" xmlns="http://www.w3.org/2000/svg">
+            <!-- L-shaped axis -->
+            <polyline points="11,4 11,31 74,31" fill="none" stroke="#22282C" stroke-width="1.3"/>
+            <!-- Soft sky-blue shaded CI region -->
+            <path d="M27,31 C31,27 34,10 42.5,6 C51,10 54,27 58,31 Z" fill="#9AB8DD" opacity="0.88"/>
+            <!-- Smooth bell curve -->
+            <path d="M13,31 Q24,31 29.5,22 Q36,7.5 42.5,6 Q49,7.5 55.5,22 Q61,31 72,31" fill="none" stroke="#1E2428" stroke-width="1.4" stroke-linecap="round"/>
+            <!-- Dashed lower & upper CI bound lines -->
+            <line x1="27" y1="22" x2="27" y2="33" stroke="#22282C" stroke-width="1.1" stroke-dasharray="2.2,1.6"/>
+            <line x1="58" y1="22" x2="58" y2="33" stroke="#22282C" stroke-width="1.1" stroke-dasharray="2.2,1.6"/>
+          </svg>
+          <div class="ci-bounds">
+            <span data-edit="1">下界</span>
+            <span data-edit="1">上界</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COLUMN 4: Rule Comparison -->
+    <div class="col col-4">
+      <div class="col-title" data-edit="1">规则<br>对比分析</div>
+      <div class="col-body">
+        <div class="pill" data-edit="1">名次制 vs<br>比例制</div>
+
+        <!-- Borderless 2x2 comparison crosshair matching original -->
+        <div class="illo" style="height: 50px;">
+          <svg width="72" height="48" viewBox="0 0 72 48" xmlns="http://www.w3.org/2000/svg">
+            <!-- Clean crosshair directly on sky-blue column -->
+            <line x1="36" y1="3" x2="36" y2="45" stroke="#262F35" stroke-width="1.6"/>
+            <line x1="9" y1="24" x2="63" y2="24" stroke="#262F35" stroke-width="1.6"/>
+            <!-- Q1: italic serif i (teal) -->
+            <circle cx="24" cy="9.5" r="1.7" fill="#2A6D72"/>
+            <path d="M21,14.2 L24.2,13.6 L22.2,20.8 L24.8,20.3" fill="none" stroke="#2A6D72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Q2: crisp green checkmark -->
+            <polyline points="43,15.5 47,19.5 55.5,9.5" fill="none" stroke="#2E8B57" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Q3: crisp steel-blue checkmark -->
+            <polyline points="17.5,35.5 21.5,39.5 30,29.5" fill="none" stroke="#39668E" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Q4: crisp charcoal cross -->
+            <line x1="44.5" y1="30.5" x2="53.5" y2="39.5" stroke="#2C353C" stroke-width="2.2" stroke-linecap="round"/>
+            <line x1="53.5" y1="30.5" x2="44.5" y2="39.5" stroke="#2C353C" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </div>
+
+        <div class="pill" data-edit="1">反事实<br>淘汰推演</div>
+        <div class="pill" data-edit="1">偏差指标</div>
+        <div class="pill" data-edit="1">蒙特卡洛<br>风险评估</div>
+
+        <!-- Twin 3D isometric dice matching original -->
+        <div class="illo" style="height: 54px;">
+          <svg width="76" height="52" viewBox="0 0 76 52" xmlns="http://www.w3.org/2000/svg">
+            <!-- Left 3D isometric die -->
+            <g transform="translate(5,4)">
+              <!-- Top face -->
+              <polygon points="16,2 30,9 16,16 2,9" fill="#F2F7FA" stroke="#1E2428" stroke-width="1.4" stroke-linejoin="round"/>
+              <circle cx="16" cy="9" r="1.7" fill="#1E2428"/>
+              <!-- Left face -->
+              <polygon points="2,9 16,16 16,32 2,25" fill="#DCE8F0" stroke="#1E2428" stroke-width="1.4" stroke-linejoin="round"/>
+              <circle cx="6.2" cy="15.5" r="1.5" fill="#1E2428"/>
+              <circle cx="11.8" cy="18.2" r="1.5" fill="#1E2428"/>
+              <circle cx="9" cy="20.5" r="1.5" fill="#1E2428"/>
+              <circle cx="6.2" cy="22.8" r="1.5" fill="#1E2428"/>
+              <circle cx="11.8" cy="25.5" r="1.5" fill="#1E2428"/>
+              <!-- Right face -->
+              <polygon points="16,16 30,9 30,25 16,32" fill="#E8F1F6" stroke="#1E2428" stroke-width="1.4" stroke-linejoin="round"/>
+              <circle cx="20.5" cy="18" r="1.5" fill="#1E2428"/>
+              <circle cx="25.8" cy="22.5" r="1.5" fill="#1E2428"/>
+            </g>
+            <!-- Right 3D isometric die -->
+            <g transform="translate(38,16)">
+              <!-- Top face -->
+              <polygon points="16,2 30,9 16,16 2,9" fill="#F4F8FB" stroke="#1E2428" stroke-width="1.4" stroke-linejoin="round"/>
+              <circle cx="11" cy="9" r="1.5" fill="#1E2428"/>
+              <circle cx="16" cy="9" r="1.5" fill="#1E2428"/>
+              <circle cx="21" cy="9" r="1.5" fill="#1E2428"/>
+              <!-- Left face -->
+              <polygon points="2,9 16,16 16,32 2,25" fill="#D5E3EE" stroke="#1E2428" stroke-width="1.4" stroke-linejoin="round"/>
+              <circle cx="6.5" cy="16" r="1.5" fill="#1E2428"/>
+              <circle cx="11.5" cy="25" r="1.5" fill="#1E2428"/>
+              <!-- Right face -->
+              <polygon points="16,16 30,9 30,25 16,32" fill="#E7F0F6" stroke="#1E2428" stroke-width="1.4" stroke-linejoin="round"/>
+              <circle cx="20.2" cy="17.2" r="1.4" fill="#1E2428"/>
+              <circle cx="26" cy="14.2" r="1.4" fill="#1E2428"/>
+              <circle cx="23.1" cy="20.4" r="1.4" fill="#1E2428"/>
+              <circle cx="20.2" cy="26.2" r="1.4" fill="#1E2428"/>
+              <circle cx="26" cy="23.2" r="1.4" fill="#1E2428"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- COLUMN 5: Impact Analysis -->
+    <div class="col col-5">
+      <div class="col-title" data-edit="1">影响因素<br>归因分析</div>
+      <div class="col-body">
+        <div class="pill" data-edit="1">特征工程</div>
+        <div class="pill" data-edit="1">OLS / Ridge<br>基线模型</div>
+        <div class="pill" data-edit="1">XGBoost<br>(5折CV)</div>
+
+        <!-- Delicate 3-level decision tree matching original -->
+        <div class="illo" style="height: 44px;">
+          <svg width="74" height="42" viewBox="0 0 74 42" xmlns="http://www.w3.org/2000/svg">
+            <!-- Thin delicate branches -->
+            <line x1="37" y1="8" x2="22" y2="21" stroke="#4D6363" stroke-width="1.2"/>
+            <line x1="37" y1="8" x2="52" y2="21" stroke="#4D6363" stroke-width="1.2"/>
+            <line x1="22" y1="21" x2="12" y2="34" stroke="#4D6363" stroke-width="1.1"/>
+            <line x1="22" y1="21" x2="31" y2="34" stroke="#4D6363" stroke-width="1.1"/>
+            <line x1="52" y1="21" x2="43" y2="34" stroke="#4D6363" stroke-width="1.1"/>
+            <line x1="52" y1="21" x2="62" y2="34" stroke="#4D6363" stroke-width="1.1"/>
+            <!-- Root node -->
+            <circle cx="37" cy="8" r="4.8" fill="#527477" stroke="#364E50" stroke-width="0.9"/>
+            <!-- Middle nodes -->
+            <circle cx="22" cy="21" r="4.4" fill="#82A7AA" stroke="#3F595B" stroke-width="0.9"/>
+            <circle cx="52" cy="21" r="4.4" fill="#92BEB6" stroke="#3F595B" stroke-width="0.9"/>
+            <!-- Leaf nodes -->
+            <circle cx="12" cy="34" r="3.8" fill="#95B9C4" stroke="#4A656B" stroke-width="0.8"/>
+            <circle cx="31" cy="34" r="3.8" fill="#8AB7B1" stroke="#4A656B" stroke-width="0.8"/>
+            <circle cx="43" cy="34" r="3.8" fill="#77A3A8" stroke="#4A656B" stroke-width="0.8"/>
+            <circle cx="62" cy="34" r="3.8" fill="#B5D8CF" stroke="#4A656B" stroke-width="0.8"/>
+          </svg>
+        </div>
+
+        <div class="pill" data-edit="1">TreeSHAP:<br>专家 vs 大众</div>
+
+        <!-- Clean 2-bar diverging SHAP chart (blue positive top-right, coral negative bottom-left) -->
+        <div class="shap-wrap">
+          <span class="shap-lbl-top" data-edit="1">专家</span>
+          <svg width="78" height="52" viewBox="0 0 78 52" xmlns="http://www.w3.org/2000/svg">
+            <!-- Center zero axis -->
+            <line x1="39" y1="3" x2="39" y2="49" stroke="#3B474B" stroke-width="1.3"/>
+            <!-- Positive steel-blue bar (top right) -->
+            <rect x="39" y="13" width="24" height="12" rx="1" fill="color-mix(in srgb, var(--c5) 55%, #2D79B2 45%)"/>
+            <!-- Plus glyph to right of positive bar -->
+            <line x1="68" y1="19" x2="74" y2="19" stroke="#22282C" stroke-width="1.4" stroke-linecap="round"/>
+            <line x1="71" y1="16" x2="71" y2="22" stroke="#22282C" stroke-width="1.4" stroke-linecap="round"/>
+            <!-- Negative coral-crimson bar (bottom left) -->
+            <rect x="15" y="27" width="24" height="12" rx="1" fill="color-mix(in srgb, var(--c6) 30%, #DC5362 70%)"/>
+            <!-- Minus glyph to left of negative bar -->
+            <line x1="5" y1="33" x2="11" y2="33" stroke="#22282C" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+          <span class="shap-lbl-bot" data-edit="1">大众</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- COLUMN 6: LBG-Runoff Design -->
+    <div class="col col-6">
+      <div class="col-title" data-edit="1">LBG 融合<br>机制设计</div>
+      <div class="col-body">
+        <div class="pill" data-edit="1">对数压缩<br>投票权重</div>
+        <div class="formula-log">log</div>
+
+        <div class="pill" data-edit="1">几何融合分</div>
+        <div class="formula-sqrt">
+          <span class="sqrt-rad">
+            <svg width="13" height="17" viewBox="0 0 13 17" xmlns="http://www.w3.org/2000/svg" style="display:block;">
+              <polyline points="1,9.5 3.4,9.5 6.1,15.2 11.4,0.75 13,0.75" fill="none" stroke="#1F2428" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg><span class="sqrt-body">a·b·…</span>
+          </span>
+        </div>
+
+        <div class="pill" data-edit="1">危险区<br>+ 加赛机制</div>
+        <!-- Original double square-bracketed runoff diagram [ ] -->
+        <div class="illo" style="height: 33px;">
+          <svg width="74" height="32" viewBox="0 0 74 32" xmlns="http://www.w3.org/2000/svg">
+            <!-- Left outer bracket [ -->
+            <polyline points="19,3 12,3 12,29 19,29" fill="none" stroke="#1E2428" stroke-width="2" stroke-linejoin="miter"/>
+            <!-- Left inner mini runoff fork -->
+            <polyline points="17,10 24,10 24,22 17,22" fill="none" stroke="#1E2428" stroke-width="1.6"/>
+            <line x1="24" y1="16" x2="31" y2="16" stroke="#1E2428" stroke-width="1.6"/>
+            <!-- Right inner mini runoff fork -->
+            <polyline points="57,10 50,10 50,22 57,22" fill="none" stroke="#1E2428" stroke-width="1.6"/>
+            <line x1="50" y1="16" x2="43" y2="16" stroke="#1E2428" stroke-width="1.6"/>
+            <!-- Right outer bracket ] -->
+            <polyline points="55,3 62,3 62,29 55,29" fill="none" stroke="#1E2428" stroke-width="2" stroke-linejoin="miter"/>
+          </svg>
+        </div>
+
+        <div class="pill" data-edit="1">权重 α 调优</div>
+        <!-- Two blue-gray range sliders + 2-line caption -->
+        <div style="width:100%; display:flex; flex-direction:column; align-items:center; gap:2px;">
+          <svg width="72" height="25" viewBox="0 0 72 25" xmlns="http://www.w3.org/2000/svg">
+            <!-- Top slider -->
+            <line x1="8" y1="7" x2="64" y2="7" stroke="#96A3BC" stroke-width="2.6" stroke-linecap="round"/>
+            <line x1="8" y1="7" x2="27" y2="7" stroke="#6483B5" stroke-width="2.6" stroke-linecap="round"/>
+            <circle cx="27" cy="7" r="4.3" fill="#6483B5" stroke="#DCE3F2" stroke-width="1.1"/>
+            <!-- Bottom slider -->
+            <line x1="8" y1="18" x2="64" y2="18" stroke="#96A3BC" stroke-width="2.6" stroke-linecap="round"/>
+            <line x1="8" y1="18" x2="47" y2="18" stroke="#6483B5" stroke-width="2.6" stroke-linecap="round"/>
+            <circle cx="47" cy="18" r="4.3" fill="#6483B5" stroke="#DCE3F2" stroke-width="1.1"/>
+          </svg>
+          <div class="illo-caption" data-edit="1">网格寻优 →<br>均衡评分</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COLUMN 7: Validation & Outputs -->
+    <div class="col col-7">
+      <div class="col-title" data-edit="1">验证与<br>决策输出</div>
+      <div class="col-body">
+        <div class="pill" data-edit="1">历史回测</div>
+        <div class="pill" data-edit="1">灵敏度 /<br>稳健性检验</div>
+        <div class="pill" data-edit="1">公平性:<br>CI, ERP</div>
+
+        <!-- Crisp monochrome black balance scale matching original -->
+        <div class="illo" style="height: 50px;">
+          <svg width="72" height="48" viewBox="0 0 72 48" xmlns="http://www.w3.org/2000/svg">
+            <!-- Pedestal base & pillar -->
+            <path d="M23,44 L49,44 L45.5,39.5 L26.5,39.5 Z" fill="#181D20"/>
+            <line x1="36" y1="8.5" x2="36" y2="40" stroke="#181D20" stroke-width="2.4" stroke-linecap="round"/>
+            <circle cx="36" cy="8.2" r="2.6" fill="#181D20"/>
+            <!-- Crossbar beam -->
+            <path d="M13,12.5 Q36,10.5 59,12.5" fill="none" stroke="#181D20" stroke-width="2.2" stroke-linecap="round"/>
+            <!-- Left pan -->
+            <line x1="15" y1="12.5" x2="9" y2="28" stroke="#181D20" stroke-width="1.2"/>
+            <line x1="15" y1="12.5" x2="21" y2="28" stroke="#181D20" stroke-width="1.2"/>
+            <path d="M6.5,28 Q15,35.5 23.5,28 Z" fill="rgba(255,255,255,0.32)" stroke="#181D20" stroke-width="1.6" stroke-linejoin="round"/>
+            <!-- Right pan -->
+            <line x1="57" y1="12.5" x2="51" y2="28" stroke="#181D20" stroke-width="1.2"/>
+            <line x1="57" y1="12.5" x2="63" y2="28" stroke="#181D20" stroke-width="1.2"/>
+            <path d="M48.5,28 Q57,35.5 65.5,28 Z" fill="rgba(255,255,255,0.32)" stroke="#181D20" stroke-width="1.6" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <div class="pill" data-edit="1">决策建议</div>
+
+        <!-- Crisp monochrome black Clipboard + Bullseye Target with Dart -->
+        <div class="illo" style="height: 54px;">
+          <svg width="72" height="52" viewBox="0 0 72 52" xmlns="http://www.w3.org/2000/svg">
+            <!-- Clipboard -->
+            <rect x="13" y="7" width="34" height="40" rx="3.2" fill="rgba(255,255,255,0.45)" stroke="#181D20" stroke-width="1.7"/>
+            <rect x="23" y="3.5" width="14" height="6.5" rx="1.8" fill="var(--c6-soft)" stroke="#181D20" stroke-width="1.5"/>
+            <!-- Checkmarks & horizontal bars -->
+            <polyline points="18,18.5 20.5,21 25,16" fill="none" stroke="#181D20" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="28" y1="18.5" x2="41.5" y2="18.5" stroke="#181D20" stroke-width="1.7" stroke-linecap="round"/>
+            <polyline points="18,28 20.5,30.5 25,25.5" fill="none" stroke="#181D20" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="28" y1="28" x2="41.5" y2="28" stroke="#181D20" stroke-width="1.7" stroke-linecap="round"/>
+            <polyline points="18,37.5 20.5,40 25,35" fill="none" stroke="#181D20" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="28" y1="37.5" x2="36" y2="37.5" stroke="#181D20" stroke-width="1.7" stroke-linecap="round"/>
+            <!-- Monochrome bullseye target overlapping bottom-right -->
+            <circle cx="48.5" cy="37.5" r="10.8" fill="#F6E9E5" stroke="#181D20" stroke-width="1.7"/>
+            <circle cx="48.5" cy="37.5" r="6.6" fill="none" stroke="#181D20" stroke-width="1.4"/>
+            <circle cx="48.5" cy="37.5" r="2.6" fill="#181D20"/>
+            <!-- Diagonal dart arrow piercing INTO bullseye center with fletching tail -->
+            <line x1="50.5" y1="35.5" x2="62.5" y2="23.5" stroke="#181D20" stroke-width="1.7" stroke-linecap="round"/>
+            <!-- Arrowhead pointing into bullseye center -->
+            <polygon points="48.8,37.2 50.6,32.5 53.5,35.4" fill="#181D20"/>
+            <!-- Tail fletching fins -->
+            <polyline points="59.5,22.2 62.5,23.5 63.8,26.5" fill="none" stroke="#181D20" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <polyline points="57.2,24.5 60.2,25.8 61.5,28.8" fill="none" stroke="#181D20" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bottom Output Strip -->
+  <div class="strip-heading" data-edit="1">核心研究产出条</div>
+  <div class="output-strip">
+    <div class="out-chip out-1">
+      <svg width="16" height="16" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="9" cy="9" r="7.2" fill="#181D20"/>
+        <path d="M9,9 L9,1.8 A7.2,7.2 0 0,1 16.2,9 Z" fill="var(--c2-soft)" stroke="#181D20" stroke-width="1.1"/>
+      </svg>
+      <span data-edit="1">周期隐含份额</span>
+    </div>
+
+    <div class="out-chip out-2">
+      <svg width="16" height="16" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+        <line x1="9" y1="3" x2="9" y2="15" stroke="#181D20" stroke-width="1.5"/>
+        <line x1="5" y1="15" x2="13" y2="15" stroke="#181D20" stroke-width="1.6" stroke-linecap="round"/>
+        <line x1="3" y1="5.5" x2="15" y2="5.5" stroke="#181D20" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M1.5,11 Q3.5,13.5 5.5,11 L3.5,5.5 Z" fill="none" stroke="#181D20" stroke-width="1.2"/>
+        <path d="M12.5,11 Q14.5,13.5 16.5,11 L14.5,5.5 Z" fill="none" stroke="#181D20" stroke-width="1.2"/>
+      </svg>
+      <span data-edit="1">规则权衡评估</span>
+    </div>
+
+    <div class="out-chip out-3">
+      <svg width="16" height="16" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+        <line x1="2" y1="5" x2="16" y2="5" stroke="#181D20" stroke-width="1.4" stroke-linecap="round"/>
+        <circle cx="6" cy="5" r="2.1" fill="var(--c3-soft)" stroke="#181D20" stroke-width="1.3"/>
+        <line x1="2" y1="9.5" x2="16" y2="9.5" stroke="#181D20" stroke-width="1.4" stroke-linecap="round"/>
+        <circle cx="12" cy="9.5" r="2.1" fill="var(--c3-soft)" stroke="#181D20" stroke-width="1.3"/>
+        <line x1="2" y1="14" x2="16" y2="14" stroke="#181D20" stroke-width="1.4" stroke-linecap="round"/>
+        <circle cx="8" cy="14" r="2.1" fill="var(--c3-soft)" stroke="#181D20" stroke-width="1.3"/>
+      </svg>
+      <span data-edit="1">核心驱动因子 (SHAP)</span>
+    </div>
+
+    <!-- Chip 4: Clean borderless pastel sky-blue chip with NO icon, 1:1 with original -->
+    <div class="out-chip out-4">
+      <span data-edit="1">推荐融合评分框架</span>
+    </div>
+
+    <div class="out-chip out-5">
+      <svg width="16" height="16" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+        <line x1="2" y1="5" x2="16" y2="5" stroke="#181D20" stroke-width="1.4" stroke-linecap="round"/>
+        <circle cx="11.5" cy="5" r="2.1" fill="var(--c6-soft)" stroke="#181D20" stroke-width="1.3"/>
+        <line x1="2" y1="9.5" x2="16" y2="9.5" stroke="#181D20" stroke-width="1.4" stroke-linecap="round"/>
+        <circle cx="6.5" cy="9.5" r="2.1" fill="var(--c6-soft)" stroke="#181D20" stroke-width="1.3"/>
+        <line x1="2" y1="14" x2="16" y2="14" stroke="#181D20" stroke-width="1.4" stroke-linecap="round"/>
+        <circle cx="11" cy="14" r="2.1" fill="var(--c6-soft)" stroke="#181D20" stroke-width="1.3"/>
+      </svg>
+      <span data-edit="1">最优调优参数</span>
+    </div>
+  </div>
+</div>
+</body>
+</html>

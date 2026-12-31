@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m027 三阶段状态重构、归因诊断与自适应优化研究路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #141414;
+    --ink-secondary: #272636;
+    --ink-muted: #6e7b85;
+    --grid-line: #cbd5e1;
+
+    --c1: #1c546e;
+    --c1-soft: #dde4f3;
+    --c1-tint: #c0d7ee;
+    --c1-ink: #164c64;
+
+    --c2: #56a43e;
+    --c2-soft: #c5e0b3;
+    --c2-tint: #9de47f;
+    --c2-ink: #265316;
+
+    --c3: #e3d324;
+    --c3-soft: #fff3cd;
+    --c3-tint: #f9f871;
+    --c3-ink: #eb9f00;
+
+    --c4: #83caeb;
+    --c4-soft: #e7f4fb;
+    --c4-tint: #8bd6f6;
+    --c4-ink: #174e66;
+
+    --c5: #a970d3;
+    --c5-soft: #d7b8ee;
+    --c5-tint: #b680df;
+    --c5-ink: #6a3d91;
+
+    --c6: #ee8e9a;
+    --c6-soft: #ffcbd0;
+    --c6-tint: #ffa6ae;
+    --c6-ink: #9c6b72;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 484px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* Back SVG layer: exact outer rounded frame, sharp 90-deg phase containers & nested dashed boxes */
+  .frames-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 484px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Front SVG layer: sky-blue block arrows, purple glow arrow, luminous yellow star & trophy silhouette */
+  .wires-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 484px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Shared node positioning */
+  .node {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 3;
+  }
+
+  /* Phase headers (pure text, no invented icons) */
+  .p1-header {
+    left: 48px;
+    top: 70px;
+    width: 190px;
+    height: 24px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--c2-ink);
+    letter-spacing: 0.2px;
+  }
+
+  .p1-mid-label {
+    left: 48px;
+    top: 196px;
+    width: 190px;
+    height: 24px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--c2-ink);
+  }
+
+  .p2-header {
+    left: 290px;
+    top: 52px;
+    width: 228px;
+    height: 20px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--c3-ink);
+    letter-spacing: 0.2px;
+  }
+
+  .p2-mid-label {
+    left: 294px;
+    top: 196px;
+    width: 220px;
+    height: 34px;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.24;
+    color: var(--c3-ink);
+  }
+
+  .p3-header {
+    left: 635px;
+    top: 60px;
+    width: 133px;
+    height: 34px;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.22;
+    color: var(--c1-ink);
+  }
+
+  /* Phase I lime-green capsule pills */
+  .pill-p1 {
+    border-radius: 999px;
+    background: var(--c2-tint);
+    border: 1px solid color-mix(in srgb, var(--c2) 80%, #ffffff);
+    color: var(--ink-primary);
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.18;
+    padding: 2px 8px;
+  }
+
+  .p1-n1 { left: 72px; top: 114px; width: 142px; height: 31px; }
+  .p1-n2 { left: 72px; top: 152px; width: 142px; height: 31px; }
+  .p1-n3 { left: 74px; top: 233px; width: 138px; height: 29px; }
+  .p1-n4 { left: 74px; top: 269px; width: 138px; height: 29px; }
+
+  /* Phase I -> II transition text */
+  .trans-label {
+    left: 238px;
+    top: 162px;
+    width: 52px;
+    height: 34px;
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--ink-primary);
+    z-index: 6;
+  }
+
+  /* Phase II upper rounded-rectangle nodes (subtle rounded corners, NOT full ovals) */
+  .rect-p2 {
+    border-radius: 9px;
+    background: var(--c3-tint);
+    border: 1px solid color-mix(in srgb, var(--c2) 72%, #ffffff);
+    color: var(--ink-primary);
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.18;
+    padding: 2px 6px;
+  }
+
+  .p2-rank   { left: 312px; top: 103px; width: 76px; height: 29px; }
+  .p2-div    { left: 406px; top: 85px;  width: 90px; height: 31px; }
+  .p2-rescue { left: 406px; top: 120px; width: 90px; height: 31px; }
+  .p2-pct    { left: 356px; top: 161px; width: 88px; height: 27px; }
+
+  /* Phase II lower full capsule pills */
+  .pill-p2 {
+    border-radius: 999px;
+    background: var(--c3-tint);
+    border: 1px solid color-mix(in srgb, var(--c2) 72%, #ffffff);
+    color: var(--ink-primary);
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.18;
+    padding: 2px 10px;
+  }
+
+  .p2-partner { left: 319px; top: 240px; width: 170px; height: 32px; }
+  .p2-traits  { left: 319px; top: 279px; width: 170px; height: 32px; }
+
+  /* Floating borderless gradient bridge ovals */
+  .oval-node {
+    border-radius: 50%;
+    background: linear-gradient(180deg, var(--c4-soft) 0%, color-mix(in srgb, var(--c4) 48%, #ffffff) 36%, var(--c4) 84%, color-mix(in srgb, var(--c4) 92%, #0f172a) 100%);
+    border: none;
+    color: var(--c4-ink);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.24;
+    padding: 4px 6px;
+    z-index: 3;
+  }
+
+  .oval-top { left: 520px; top: 151px; width: 92px; height: 52px; }
+  .oval-bot { left: 518px; top: 243px; width: 98px; height: 58px; }
+
+  /* Phase III full-width sharp-corner cream banner */
+  .p3-banner {
+    left: 633.5px;
+    top: 99px;
+    width: 136px;
+    height: 36px;
+    border-radius: 0;
+    background: var(--c3-soft);
+    border: 1px solid color-mix(in srgb, var(--c1) 60%, #ffffff);
+    color: var(--ink-primary);
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.2;
+    padding: 2px 4px;
+    z-index: 3;
+  }
+
+  /* Phase III borderless flat sky-cyan rounded rectangles */
+  .p3-box {
+    left: 650px;
+    width: 103px;
+    border-radius: 7px;
+    background: var(--c4);
+    border: none;
+    color: var(--ink-primary);
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.2;
+    padding: 2px 4px;
+    z-index: 3;
+  }
+
+  .p3-top { top: 141px; height: 35px; }
+  .p3-bot { top: 266px; height: 34px; }
+
+  /* Raw text over purple arrowhead (no pill/chip background!) */
+  .p3-threshold {
+    left: 660px;
+    top: 223px;
+    width: 83px;
+    height: 22px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    z-index: 6;
+  }
+
+  /* Bottom bar coral-pink pills */
+  .pill-bot {
+    border-radius: 999px;
+    background: var(--c6-tint);
+    border: 1px solid var(--c6-ink);
+    color: var(--ink-primary);
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.2;
+    padding: 2px 10px;
+  }
+
+  .bot-p1 { left: 72px; top: 361px; width: 182px; height: 32px; }
+  .bot-p2 { left: 72px; top: 407px; width: 182px; height: 32px; }
+
+  /* Top-level text centered on luminous yellow star */
+  .star-text {
+    left: 289px;
+    top: 382px;
+    width: 60px;
+    height: 34px;
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1.2;
+    color: var(--ink-primary);
+    z-index: 6;
+  }
+
+  /* Right large coral-pink stadium pill (single-line, no invented subtitle) */
+  .bot-memo {
+    left: 468px;
+    top: 370px;
+    width: 276px;
+    height: 59px;
+    border-radius: 999px;
+    background: var(--c6-tint);
+    border: 1px solid var(--c6-ink);
+    color: var(--ink-primary);
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.25;
+    padding: 4px 16px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Back SVG layer: outer rounded dashed frame + all sharp 90-deg phase & nested dashed boxes -->
+  <svg class="frames-svg" viewBox="0 0 800 484" xmlns="http://www.w3.org/2000/svg">
+    <!-- Outer periwinkle-lavender rounded frame with long dark-teal dashes -->
+    <rect x="11" y="11" width="778" height="462" rx="84" ry="84"
+          fill="var(--c1-soft)" stroke="var(--c1)" stroke-width="2.4" stroke-dasharray="16 8"/>
+
+    <!-- PHASE I: sharp 90-deg green dashed container + 2 sharp nested dashed boxes -->
+    <rect x="48" y="47" width="190" height="284"
+          fill="var(--c2-soft)" stroke="var(--c2)" stroke-width="1.6" stroke-dasharray="7 4"/>
+    <rect x="64" y="106" width="158" height="86"
+          fill="none" stroke="var(--c2)" stroke-width="1.4" stroke-dasharray="9 5"/>
+    <rect x="64" y="224" width="158" height="82"
+          fill="none" stroke="var(--c2)" stroke-width="1.4" stroke-dasharray="9 5"/>
+
+    <!-- PHASE II: sharp 90-deg cream dashed container + double-nested upper dashed boxes + lower dashed box -->
+    <rect x="290" y="46" width="228" height="285"
+          fill="var(--c3-soft)" stroke="var(--c3)" stroke-width="1.6" stroke-dasharray="7 4"/>
+    <rect x="300" y="76" width="208" height="117"
+          fill="none" stroke="var(--c3)" stroke-width="1.4" stroke-dasharray="8 4"/>
+    <rect x="305" y="80" width="196" height="76"
+          fill="none" stroke="var(--c3)" stroke-width="1.3" stroke-dasharray="8 4"/>
+    <rect x="311" y="233" width="186" height="87"
+          fill="none" stroke="var(--c3)" stroke-width="1.4" stroke-dasharray="9 5"/>
+
+    <!-- PHASE III: sharp 90-deg powder-blue dashed container (starts slightly lower than Phase I & II) -->
+    <rect x="633" y="54" width="137" height="277"
+          fill="var(--c1-tint)" stroke="var(--c1)" stroke-width="1.5" stroke-dasharray="9 5"/>
+
+    <!-- BOTTOM BAR: sharp 90-deg soft-pink dashed container -->
+    <rect x="34" y="348" width="732" height="104"
+          fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.6" stroke-dasharray="8 4"/>
+  </svg>
+
+  <!-- Front SVG layer: borderless sky-blue block arrows, glowing purple arrow, luminous star & trophy silhouette -->
+  <svg class="wires-svg" viewBox="0 0 800 484" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="purpleGlow" x="-30%" y="-15%" width="160%" height="135%">
+        <feDropShadow dx="0" dy="1" stdDeviation="2.8" flood-color="var(--c5)" flood-opacity="0.52"/>
+      </filter>
+      <radialGradient id="starLuminous" cx="50%" cy="50%" r="55%">
+        <stop offset="0%" stop-color="#fffc9e"/>
+        <stop offset="55%" stop-color="var(--c3-tint)"/>
+        <stop offset="100%" stop-color="#f7f460"/>
+      </radialGradient>
+      <filter id="starGlow" x="-20%" y="-20%" width="140%" height="140%">
+        <feDropShadow dx="0" dy="0" stdDeviation="2.6" flood-color="var(--c3-tint)" flood-opacity="0.72"/>
+      </filter>
+    </defs>
+
+    <!-- Borderless sky-blue block arrow: Phase I -> Phase II -->
+    <path d="M 228 209.5 L 268 209.5 L 268 200.5 L 295 213 L 268 225.5 L 268 216.5 L 228 216.5 Z"
+          fill="var(--c4-tint)" stroke="var(--c4-tint)" stroke-width="1.6" stroke-linejoin="round"/>
+
+    <!-- Two short chubby sky-blue block arrows inside Phase II: Rank -> Divergence & Rescue -->
+    <path d="M 383 111.5 L 396 103.5 L 393.5 99.5 L 408.5 99 L 400.5 111 L 398.2 107.2 L 385.5 115 Z"
+          fill="var(--c4-tint)" stroke="var(--c4-tint)" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M 385.5 120 L 398.2 127.8 L 400.5 124 L 408.5 136 L 393.5 135.5 L 396 131.5 L 383 123.5 Z"
+          fill="var(--c4-tint)" stroke="var(--c4-tint)" stroke-width="1.2" stroke-linejoin="round"/>
+
+    <!-- Borderless sky-blue block arrow: Percentage Rule -> Upper Oval -->
+    <path d="M 454 172 L 493 172 L 493 165 L 514 175 L 493 185 L 493 178 L 454 178 Z"
+          fill="var(--c4-tint)" stroke="var(--c4-tint)" stroke-width="1.5" stroke-linejoin="round"/>
+
+    <!-- Borderless sky-blue block arrow: Lower Attribution Box -> Lower Oval -->
+    <path d="M 476 269.5 L 499 269.5 L 499 261 L 520 273 L 499 285 L 499 276.5 L 476 276.5 Z"
+          fill="var(--c4-tint)" stroke="var(--c4-tint)" stroke-width="1.5" stroke-linejoin="round"/>
+
+    <!-- Vertical glowing purple arrow inside Phase III -->
+    <g filter="url(#purpleGlow)">
+      <path d="M 697.5 181 L 705.5 181 L 705.5 227 L 721.5 227 L 701.5 260 L 681.5 227 L 697.5 227 Z"
+            fill="var(--c5)" stroke="var(--c5)" stroke-width="1.6" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Huge borderless luminous yellow 5-point star (top point pokes slightly above bottom bar border) -->
+    <g filter="url(#starGlow)">
+      <polygon points="319,341 332.5,379.4 373.2,380.4 340.9,405.1 352.5,444.1 319,421 285.5,444.1 297.1,405.1 264.8,380.4 305.5,379.4"
+               fill="url(#starLuminous)" stroke="none"/>
+    </g>
+
+    <!-- Monochrome dark charcoal-navy silhouette trophy with pink circle cutout & dark star -->
+    <g transform="translate(384, 358)">
+      <!-- Top rim -->
+      <rect x="7" y="3" width="54" height="4.5" rx="1.2" fill="var(--ink-secondary)"/>
+      <!-- Left hollow handle -->
+      <path d="M 16 14 L 4 14 L 4 21 C 4 30.5 9.5 36.5 19 37.5 L 20 32.2 C 13.5 31.2 9.8 27.2 9.8 21 L 9.8 19 L 16 19 Z"
+            fill="var(--ink-secondary)"/>
+      <!-- Right hollow handle -->
+      <path d="M 52 14 L 64 14 L 64 21 C 64 30.5 58.5 36.5 49 37.5 L 48 32.2 C 54.5 31.2 58.2 27.2 58.2 21 L 58.2 19 L 52 19 Z"
+            fill="var(--ink-secondary)"/>
+      <!-- Cup goblet body -->
+      <path d="M 13.5 6.5 L 54.5 6.5 L 51.5 28 C 49.5 41.5 42.5 48.5 34 49.5 C 25.5 48.5 18.5 41.5 16.5 28 Z"
+            fill="var(--ink-secondary)"/>
+      <!-- Circular pink cutout inside cup -->
+      <circle cx="34" cy="23.5" r="10.2" fill="var(--c6-soft)"/>
+      <!-- Dark 5-point star centered inside circle -->
+      <polygon points="34,16.2 35.8,21.1 40.9,21.3 36.9,24.4 38.3,29.3 34,26.4 29.7,29.3 31.1,24.4 27.1,21.3 32.2,21.1"
+               fill="var(--ink-secondary)"/>
+      <!-- Slender stem, collar & stepped trapezoidal pedestal -->
+      <rect x="31.2" y="47" width="5.6" height="17" fill="var(--ink-secondary)"/>
+      <path d="M 27 63 L 41 63 L 42.5 68 L 25.5 68 Z" fill="var(--ink-secondary)"/>
+      <path d="M 20.5 68 L 47.5 68 L 51 80 L 17 80 Z" fill="var(--ink-secondary)"/>
+    </g>
+  </svg>
+
+  <!-- PHASE I: RECONSTRUCTION -->
+  <div class="node p1-header" data-edit="1">阶段一：状态重构</div>
+  <div class="node pill-p1 p1-n1" data-edit="1">贝叶斯状态空间建模</div>
+  <div class="node pill-p1 p1-n2" data-edit="1">潜在偏好轨迹估计</div>
+  <div class="node p1-mid-label" data-edit="1">统计推断引擎</div>
+  <div class="node pill-p1 p1-n3" data-edit="1">历史淘汰数据</div>
+  <div class="node pill-p1 p1-n4" data-edit="1">专家评分序列</div>
+
+  <!-- Transition label between Phase I & II -->
+  <div class="node trans-label" data-edit="1">重构演化<br>轨迹</div>
+
+  <!-- PHASE II: DIAGNOSIS & ATTRIBUTION -->
+  <div class="node p2-header" data-edit="1">阶段二：诊断与归因</div>
+  <div class="node rect-p2 p2-rank" data-edit="1">排名规则</div>
+  <div class="node rect-p2 p2-div" data-edit="1">结果分歧度</div>
+  <div class="node rect-p2 p2-rescue" data-edit="1">逆转挽救率</div>
+  <div class="node rect-p2 p2-pct" data-edit="1">比例规则</div>
+  <div class="node p2-mid-label" data-edit="1">双轨归因分析：<br>混合效应与 SHAP</div>
+  <div class="node pill-p2 p2-partner" data-edit="1">协同匹配效应（随机项）</div>
+  <div class="node pill-p2 p2-traits" data-edit="1">个体特征属性（协变量）</div>
+
+  <!-- Floating Borderless Gradient Bridge Ovals -->
+  <div class="node oval-node oval-top" data-edit="1">公平性差距<br>分析</div>
+  <div class="node oval-node oval-bot" data-edit="1">结构分歧<br>(专家 vs 大众)</div>
+
+  <!-- PHASE III: OPTIMIZATION -->
+  <div class="node p3-header" data-edit="1">阶段三：<br>自适应优化</div>
+  <div class="node p3-banner" data-edit="1">自适应择优<br>稳健协议</div>
+  <div class="node p3-box p3-top" data-edit="1">动态 Z-Score<br>熔断机制</div>
+  <div class="node p3-threshold" data-edit="1">&lt; -1.0 SD</div>
+  <div class="node p3-box p3-bot" data-edit="1">自适应权重调节</div>
+
+  <!-- BOTTOM OUTCOME & IMPLEMENTATION BAR -->
+  <div class="node pill-bot bot-p1" data-edit="1">公平性与竞争公信力</div>
+  <div class="node pill-bot bot-p2" data-edit="1">悬念感与参与活跃度</div>
+  <div class="node star-text" data-edit="1">均衡<br>产出</div>
+  <div class="node bot-memo" data-edit="1">机制优化策略实施备忘录</div>
+</div>
+</body>
+</html>

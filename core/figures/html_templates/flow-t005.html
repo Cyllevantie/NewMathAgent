@@ -2,604 +2,436 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<title>多目标优化与模型适应性研究框架</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body {
-    margin: 0; padding: 0;
-    background: var(--canvas-bg, #ffffff);
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    min-height: 100vh;
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #101843;
+    --ink-secondary: #1e254d;
+    --ink-muted: #696969;
+    --grid-line: #d4dce6;
+
+    /* c1: Task 1 Mint Panel + Teal Result/Dimension Boxes & Fork */
+    --c1: #379e90;
+    --c1-soft: #e9f8f5;
+    --c1-tint: #8ce0d2;
+    --c1-ink: #101843;
+
+    /* c2: Model Construction Blue Dashed Border + Stepped Periwinkle Boxes */
+    --c2: #3d6de0;
+    --c2-soft: #e9ecff;
+    --c2-tint: #cfd7ff;
+    --c2-ink: #101843;
+
+    /* c3: NSGA-II Stepped Lemon-Yellow Boxes */
+    --c3: #d9c236;
+    --c3-soft: #fffde2;
+    --c3-tint: #faf282;
+    --c3-ink: #101843;
+
+    /* c4: Task 2 Warm Cream Panel + Coral-Peach Regional Case Boxes */
+    --c4: #d88d8b;
+    --c4-soft: #fff6e9;
+    --c4-tint: #ffd8d7;
+    --c4-ink: #101843;
+
+    /* c5: Task 3 Sky-Blue Panel + Bright Ice-Cyan Memo Cards */
+    --c5: #5ba4e5;
+    --c5-soft: #cbe3f8;
+    --c5-tint: #a5efff;
+    --c5-ink: #101843;
+
+    /* c6: Top Orchid-Pink Process Boxes + Bottom Rose Sensitivity Box */
+    --c6: #c77da8;
+    --c6-soft: #ffeafc;
+    --c6-tint: #f5cfcf;
+    --c6-ink: #101843;
   }
-  .fig {
-    width: 720px;
-    height: 305px;
-    position: relative;
-    overflow: hidden;
+
+  * {
     box-sizing: border-box;
-    background: var(--canvas-bg, #ffffff);
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
-    color: var(--ink-primary, #1e293b);
-    user-select: none;
-  }
-  .math {
-    font-family: 'Times New Roman', Georgia, 'Songti SC', serif;
-    font-style: italic;
-  }
-  .math-rom {
-    font-family: 'Times New Roman', Georgia, serif;
-    font-style: normal;
+    margin: 0;
+    padding: 0;
   }
 
-  /* ---------- TOP ROW: IO -> STAGE 1 -> STAGE 2 -> STAGE 3 -> IO ---------- */
-  .top-row {
-    display: flex;
-    flex-direction: row;
-    align-items: stretch;
-    gap: 8px;
-    height: 202px;
-    flex: 0 0 auto;
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
   }
 
-  /* Input / Output blocks */
-  .io-block {
-    width: 92px;
-    flex: 0 0 92px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 4px;
-    padding-top: 2px;
+  .fig {
+    width: 800px;
+    height: 470px;
+    position: relative;
+    background: var(--canvas-bg);
+    overflow: hidden;
   }
-  .io-title {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--ink-primary, #1e293b);
-    letter-spacing: 0.2px;
-  }
-  .io-sub {
-    font-size: 10.5px;
-    color: var(--ink-muted, #64748b);
-    letter-spacing: 0.1px;
-  }
-  .io-graphic {
-    margin-top: 6px;
+
+  .svg-layer {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 470px;
+    pointer-events: none;
     display: block;
   }
 
-  /* Arrow columns */
-  .arrow-col {
-    width: 20px;
-    flex: 0 0 20px;
+  .svg-bg {
+    z-index: 1;
+  }
+
+  .svg-fg {
+    z-index: 20;
+  }
+
+  /* ==================== SECTION & ZONE TITLES ==================== */
+  .task-title {
+    position: absolute;
+    z-index: 10;
     display: flex;
     align-items: center;
     justify-content: center;
+    text-align: center;
+    font-size: 14.8px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.2;
+    color: var(--ink-primary);
+    letter-spacing: 0.15px;
   }
 
-  /* Stage panels */
-  .stage {
-    flex: 1 1 0;
-    border-radius: 9px;
-    padding: 8px 9px;
+  .zone-title {
+    position: absolute;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.4px;
+    font-weight: 700;
+    font-style: normal;
+    line-height: 1.1;
+    color: var(--ink-primary);
+    letter-spacing: 0.2px;
+  }
+
+  /* ==================== BOX BASE STYLES ==================== */
+  .box {
+    position: absolute;
+    z-index: 10;
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    min-width: 0;
-  }
-  .stage-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 4px;
-  }
-  .stage-title {
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.2px;
-  }
-  .stage-badge {
-    font-size: 9.5px;
-    font-weight: 600;
-    padding: 1px 5px;
-    border-radius: 7px;
-    letter-spacing: 0.2px;
-    white-space: nowrap;
-  }
-  .stage-note {
-    font-size: 10px;
-    color: var(--ink-muted, #64748b);
-    white-space: nowrap;
-  }
-
-  .stage-slot {
-    background: var(--canvas-bg, #ffffff);
-    border-radius: 6px;
-    border: 0.9px solid var(--grid-line, #e2e8f0);
-    padding: 4px 6px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 5px;
-    flex: 1 1 0;
-    min-height: 0;
-    overflow: visible;
-  }
-  .slot-label {
-    font-size: 10.5px;
-    font-weight: 500;
-    color: var(--ink-primary, #1e293b);
-    white-space: nowrap;
-  }
-  .slot-sub {
-    font-size: 9.5px;
-    line-height: 1.25;
-    color: var(--ink-muted, #64748b);
-    white-space: normal;
-    word-break: break-word;
-    overflow-wrap: anywhere;
-  }
-  .stage-slot > div {
-    min-width: 0;
-    flex: 1 1 auto;
-  }
-
-  /* ---------- BOTTOM ROW: FEEDBACK ---------- */
-  .bottom-row {
-    height: 24px;
-    flex: 0 0 24px;
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-  }
-  .fb-spacer { flex: 0 0 92px; }
-  .fb-spacer-sm { flex: 0 0 20px; }
-  .feedback-bar {
-    flex: 1 1 0;
-    height: 24px;
-    border-radius: 6px;
-    border: 0.9px dashed var(--c3, #b45309);
-    background: var(--c3-soft, #fdf6ee);
-    display: flex;
     align-items: center;
     justify-content: center;
-    gap: 7px;
-    padding: 0 10px;
-  }
-  .fb-text {
-    font-size: 10.5px;
-    color: var(--c3-ink, #6b3410);
-    font-weight: 500;
-    white-space: nowrap;
-  }
-  .fb-chip {
-    font-size: 9.5px;
-    padding: 1px 6px;
-    border-radius: 6px;
-    background: var(--canvas-bg, #ffffff);
-    border: 0.9px solid var(--c3, #b45309);
-    color: var(--c3-ink, #6b3410);
-    font-weight: 600;
-    white-space: nowrap;
+    text-align: center;
+    border: 1.5px solid var(--ink-primary);
+    color: var(--ink-primary);
+    font-size: 14.4px;
+    font-weight: 700;
+    line-height: 1.2;
+    padding: 1px 4px;
+    letter-spacing: 0.15px;
   }
 
-  /* ---------- PALETTE SLOTS ---------- */
-  .stage-1 {
-    background: var(--c1-soft, #f0f5fa);
-    border: 0.9px solid var(--c1-tint, #dbe8f4);
+  .sharp {
+    border-radius: 0px;
   }
-  .stage-1 .stage-title { color: var(--c1-ink, #122d47); }
-  .stage-1 .stage-badge {
-    background: var(--c1, #1e4e79);
-    color: var(--canvas-bg, #ffffff);
+
+  .rounded {
+    border-radius: 8px;
   }
-  .stage-2 {
-    background: var(--c2-soft, #eef7f3);
-    border: 0.9px solid var(--c2-tint, #cfe8dd);
+
+  /* ==================== EXACT ORIGINAL COLOR PROGRESSION ==================== */
+  /* Task 1 top orchid-pink rectangles */
+  .fill-pink-top {
+    background: var(--c6-soft);
   }
-  .stage-2 .stage-title { color: var(--c2-ink, #0e4032); }
-  .stage-2 .stage-badge {
-    background: var(--c2, #1f7a5c);
-    color: var(--canvas-bg, #ffffff);
+
+  /* Task 1 Model Construction 3-step periwinkle progression */
+  .fill-mc-1 {
+    background: var(--c2-soft);
   }
-  .stage-3 {
-    background: var(--c4-soft, #f5f1fa);
-    border: 0.9px solid var(--c4-tint, #e0d5f0);
+  .fill-mc-2 {
+    background: var(--c2-tint);
   }
-  .stage-3 .stage-title { color: var(--c4-ink, #3b1e5e); }
-  .stage-3 .stage-badge {
-    background: var(--c4, #6d3fa3);
-    color: var(--canvas-bg, #ffffff);
+  .fill-mc-3 {
+    background: color-mix(in srgb, var(--c2) 40%, #ffffff);
+    background: color-mix(in srgb, var(--c2-tint) 76%, var(--c2));
   }
-  .stage-3 .stage-slot { border-color: var(--c4-tint, #e0d5f0); }
-  .stage-1 .stage-slot { border-color: var(--c1-tint, #dbe8f4); }
-  .stage-2 .stage-slot { border-color: var(--c2-tint, #cfe8dd); }
+
+  /* Task 1 NSGA-II 6-step serpentine lemon-yellow progression */
+  .fill-nsga-1 {
+    background: var(--c3-soft);
+  }
+  .fill-nsga-2 {
+    background: color-mix(in srgb, var(--c3) 20%, #ffffff);
+    background: color-mix(in srgb, var(--c3-soft) 82%, var(--c3-tint));
+  }
+  .fill-nsga-3 {
+    background: color-mix(in srgb, var(--c3) 24%, #ffffff);
+    background: color-mix(in srgb, var(--c3-soft) 66%, var(--c3-tint));
+  }
+  .fill-nsga-4 {
+    background: color-mix(in srgb, var(--c3) 36%, #ffffff);
+    background: color-mix(in srgb, var(--c3-soft) 48%, var(--c3-tint));
+  }
+  .fill-nsga-5 {
+    background: color-mix(in srgb, var(--c3) 40%, #ffffff);
+    background: color-mix(in srgb, var(--c3-soft) 24%, var(--c3-tint));
+  }
+  .fill-nsga-6 {
+    background: var(--c3-tint);
+  }
+
+  /* Task 1 Bottom row */
+  .fill-eval {
+    background: color-mix(in srgb, var(--c5) 36%, #ffffff);
+    background: color-mix(in srgb, var(--c2-tint) 72%, var(--c5-tint));
+  }
+  .fill-sens {
+    background: var(--c6-tint);
+  }
+  .fill-teal {
+    background: var(--c1-tint);
+  }
+
+  /* Task 2 boxes */
+  .fill-t2-top {
+    background: var(--c1-soft);
+  }
+  .fill-t2-case {
+    background: var(--c4-tint);
+  }
+  .fill-t2-adj {
+    background: var(--c2-tint);
+  }
+  .fill-t2-conc {
+    background: color-mix(in srgb, var(--c5) 48%, #ffffff);
+    background: color-mix(in srgb, var(--c2-tint) 68%, var(--c5));
+  }
+
+  /* Task 3 cards */
+  .fill-t3-card {
+    background: var(--c5-tint);
+  }
+
+  .box-slim {
+    font-size: 14.3px;
+    line-height: 1.08;
+    padding: 0 3px;
+  }
+
+  .box-narrow {
+    font-size: 14.3px;
+    line-height: 1.16;
+    padding: 1px 2px;
+  }
+
+  .acro {
+    font-family: "Times New Roman", Georgia, serif;
+    font-weight: 700;
+    letter-spacing: 0.15px;
+  }
 </style>
 </head>
 <body>
 <div class="fig">
 
-  <!-- ==================== TOP ROW ==================== -->
-  <div class="top-row">
+  <!-- ==================== BACKGROUND LAYER: OUTER FRAME, 3 TASK PANELS & INNER DASHED ZONES ==================== -->
+  <svg class="svg-layer svg-bg" viewBox="0 0 800 470" xmlns="http://www.w3.org/2000/svg">
+    <!-- Outer sharp dark-navy dashed frame -->
+    <rect x="7" y="7" width="786" height="456" rx="0" ry="0"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.5"
+          stroke-dasharray="4.5 3"/>
 
-    <!-- INPUT -->
-    <div class="io-block">
-      <div class="io-title" data-edit="card">输入 <span class="math">\u0398</span></div>
-      <div class="io-sub" data-edit="badge">
-        <span class="math">V</span> · <span class="math">B</span> · <span class="math">J</span>
-      </div>
-      <svg class="io-graphic" width="86" height="98" viewBox="0 0 86 98"
-           xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
-        <!-- Bay / quay stack matrix -->
-        <g fill="var(--c1-tint, #dbe8f4)">
-          <rect x="6"  y="6"  width="8" height="8" rx="1"/>
-          <rect x="17" y="6"  width="8" height="8" rx="1"/>
-          <rect x="28" y="6"  width="8" height="8" rx="1"/>
-          <rect x="39" y="6"  width="8" height="8" rx="1"/>
-          <rect x="50" y="6"  width="8" height="8" rx="1"/>
-          <rect x="61" y="6"  width="8" height="8" rx="1"/>
-          <rect x="72" y="6"  width="8" height="8" rx="1"/>
-          <rect x="6"  y="17" width="8" height="8" rx="1"/>
-          <rect x="17" y="17" width="8" height="8" rx="1"/>
-          <rect x="28" y="17" width="8" height="8" rx="1"/>
-          <rect x="39" y="17" width="8" height="8" rx="1"/>
-          <rect x="50" y="17" width="8" height="8" rx="1"/>
-          <rect x="61" y="17" width="8" height="8" rx="1"/>
-          <rect x="72" y="17" width="8" height="8" rx="1"/>
-          <rect x="6"  y="28" width="8" height="8" rx="1"/>
-          <rect x="17" y="28" width="8" height="8" rx="1"/>
-          <rect x="28" y="28" width="8" height="8" rx="1"/>
-          <rect x="39" y="28" width="8" height="8" rx="1"/>
-          <rect x="50" y="28" width="8" height="8" rx="1"/>
-          <rect x="61" y="28" width="8" height="8" rx="1"/>
-          <rect x="72" y="28" width="8" height="8" rx="1"/>
-        </g>
-        <g fill="var(--c1, #1e4e79)" opacity="0.85">
-          <rect x="6"  y="39" width="8" height="8" rx="1"/>
-          <rect x="28" y="39" width="8" height="8" rx="1"/>
-          <rect x="50" y="39" width="8" height="8" rx="1"/>
-          <rect x="72" y="39" width="8" height="8" rx="1"/>
-        </g>
-        <!-- axis caption -->
-        <text x="43" y="62" text-anchor="middle"
-              font-size="9" fill="var(--ink-muted, #64748b)">贝位 × 箱型</text>
-        <!-- quay line -->
-        <line x1="4" y1="70" x2="82" y2="70"
-              stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
-        <!-- small gantries -->
-        <g stroke="var(--c1, #1e4e79)" stroke-width="1.2" fill="none">
-          <path d="M12 70 L12 62 L20 62 L20 70 M12 63 L20 63"/>
-          <path d="M34 70 L34 62 L42 62 L42 70 M34 63 L42 63"/>
-          <path d="M56 70 L56 62 L64 62 L64 70 M56 63 L64 63"/>
-        </g>
-        <!-- trucks -->
-        <g fill="var(--c2, #1f7a5c)">
-          <rect x="10" y="76" width="10" height="5" rx="1"/>
-          <rect x="34" y="76" width="10" height="5" rx="1"/>
-          <rect x="58" y="76" width="10" height="5" rx="1"/>
-        </g>
-        <line x1="4" y1="84" x2="82" y2="84"
-              stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
-        <line x1="4" y1="91" x2="82" y2="91"
-              stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
-      </svg>
-    </div>
+    <!-- Task 1 rounded long-dashed panel (mint) -->
+    <rect x="18" y="15" width="440" height="438" rx="11" ry="11"
+          fill="var(--c1-soft)" stroke="var(--ink-muted)" stroke-width="1.5"
+          stroke-dasharray="10 4"/>
 
-    <!-- Arrow 1 -->
-    <div class="arrow-col">
-      <svg viewBox="0 0 24 24" width="20" height="20"
-           xmlns="http://www.w3.org/2000/svg">
-        <line x1="2" y1="12" x2="16" y2="12"
-              stroke="var(--wire-stroke, #475569)" stroke-width="1.2"/>
-        <polygon points="15,8.8 21.5,12 15,15.2"
-                 fill="var(--wire-stroke, #475569)"/>
-      </svg>
-    </div>
+    <!-- Task 2 rounded long-dashed panel (warm cream) -->
+    <rect x="481" y="15" width="302" height="294" rx="11" ry="11"
+          fill="var(--c4-soft)" stroke="var(--ink-muted)" stroke-width="1.5"
+          stroke-dasharray="10 4"/>
 
-    <!-- STAGE 1 -->
-    <div class="stage stage-1" data-edit="card">
-      <div class="stage-head">
-        <span class="stage-title">作业状态建模</span>
-        <span class="stage-badge" data-edit="badge">S1</span>
-      </div>
+    <!-- Task 3 rounded long-dashed panel (soft sky blue) -->
+    <rect x="481" y="326" width="302" height="127" rx="11" ry="11"
+          fill="var(--c5-soft)" stroke="var(--ink-muted)" stroke-width="1.5"
+          stroke-dasharray="10 4"/>
 
-      <div class="stage-slot">
-        <div>
-          <div class="slot-label">岸桥作业链</div>
-          <div class="slot-sub">抓箱 · 平移 · 放箱</div>
-        </div>
-        <svg width="46" height="24" viewBox="0 0 46 24"
-             xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
-          <path d="M2 18 L12 18 L12 6 L22 6 L22 18 L32 18 L32 10 L44 10"
-                fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.3"/>
-          <circle cx="12" cy="6" r="2.2" fill="var(--c1, #1e4e79)"/>
-          <circle cx="32" cy="10" r="2.2" fill="var(--c1-tint, #dbe8f4)"
-                  stroke="var(--c1, #1e4e79)" stroke-width="1"/>
-        </svg>
-      </div>
+    <!-- Task 1: Model Construction royal-blue dashed box (sharp corners) -->
+    <rect x="33" y="102" width="411" height="100" rx="0" ry="0"
+          fill="none" stroke="var(--c2)" stroke-width="1.4"
+          stroke-dasharray="8 4"/>
 
-      <div class="stage-slot">
-        <div>
-          <div class="slot-label">集卡到达分布</div>
-          <div class="slot-sub" data-edit="formula">
-            <span class="math">t</span><sub>arr</sub> ~ <span class="math">G</span>(<span class="math">\u03b1</span>,<span class="math">\u03b2</span>)
-          </div>
-        </div>
-        <svg width="46" height="24" viewBox="0 0 46 24"
-             xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
-          <line x1="2" y1="20" x2="44" y2="20"
-                stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
-          <path d="M3 20 C10 20 12 4 20 4 C28 4 30 20 43 20"
-                fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.3"/>
-          <line x1="20" y1="4" x2="20" y2="20"
-                stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.9"
-                stroke-dasharray="2 2"/>
-        </svg>
-      </div>
+    <!-- Task 1: NSGA-II dark-navy dashed box (sharp corners) -->
+    <rect x="33" y="218" width="411" height="137" rx="0" ry="0"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.4"
+          stroke-dasharray="8 4"/>
 
-      <div class="stage-slot">
-        <div>
-          <div class="slot-label">堆场容量约束</div>
-          <div class="slot-sub" data-edit="formula">
-            <span class="math">\u03a3</span> <span class="math">q</span><sub>ij</sub> \u2264 <span class="math">C</span><sub>j</sub>
-          </div>
-        </div>
-        <svg width="46" height="24" viewBox="0 0 46 24"
-             xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
-          <g fill="var(--c1-tint, #dbe8f4)">
-            <rect x="6" y="14" width="8" height="6" rx="1"/>
-            <rect x="18" y="10" width="8" height="10" rx="1"/>
-            <rect x="30" y="6"  width="8" height="14" rx="1"/>
-          </g>
-        </svg>
-      </div>
-    </div>
+    <!-- Task 2: Regional cases dark-navy short-dashed box (sharp corners) -->
+    <rect x="497" y="98" width="266" height="134" rx="0" ry="0"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.4"
+          stroke-dasharray="4.5 3"/>
+  </svg>
 
-    <!-- Arrow 2 -->
-    <div class="arrow-col">
-      <svg viewBox="0 0 24 24" width="20" height="20"
-           xmlns="http://www.w3.org/2000/svg">
-        <line x1="2" y1="12" x2="16" y2="12"
-              stroke="var(--wire-stroke, #475569)" stroke-width="1.2"/>
-        <polygon points="15,8.8 21.5,12 15,15.2"
-                 fill="var(--wire-stroke, #475569)"/>
-      </svg>
-    </div>
-
-    <!-- STAGE 2 -->
-    <div class="stage stage-2" data-edit="card">
-      <div class="stage-head">
-        <span class="stage-title">协同调度优化</span>
-        <span class="stage-badge" data-edit="badge">S2</span>
-      </div>
-
-      <div class="stage-slot">
-        <div>
-          <div class="slot-label">作业窗口分配</div>
-          <div class="slot-sub" data-edit="formula">
-            <span class="math">w</span><sub>k</sub> \u2208 [<span class="math">e</span><sub>k</sub>, <span class="math">l</span><sub>k</sub>]
-          </div>
-        </div>
-        <svg width="46" height="24" viewBox="0 0 46 24"
-             xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
-          <line x1="2" y1="12" x2="44" y2="12"
-                stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
-          <rect x="8" y="7" width="14" height="10" rx="2"
-                fill="var(--c2-tint, #cfe8dd)" stroke="var(--c2, #1f7a5c)"
-                stroke-width="1"/>
-          <rect x="26" y="7" width="14" height="10" rx="2"
-                fill="var(--c2-tint, #cfe8dd)" stroke="var(--c2, #1f7a5c)"
-                stroke-width="1"/>
-          <circle cx="15" cy="12" r="1.6" fill="var(--c2, #1f7a5c)"/>
-          <circle cx="33" cy="12" r="1.6" fill="var(--c2, #1f7a5c)"/>
-        </svg>
-      </div>
-
-      <div class="stage-slot">
-        <div>
-          <div class="slot-label">冲突消解</div>
-          <div class="slot-sub">岸桥互锁 · 路径避让</div>
-        </div>
-        <svg width="46" height="24" viewBox="0 0 46 24"
-             xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
-          <path d="M3 18 L18 6" stroke="var(--c2, #1f7a5c)"
-                stroke-width="1.3" fill="none"/>
-          <path d="M3 6 L18 18" stroke="var(--c2-tint, #cfe8dd)"
-                stroke-width="1.3" fill="none"/>
-          <circle cx="10.5" cy="12" r="2" fill="var(--c2, #1f7a5c)"/>
-          <path d="M28 12 L44 12" stroke="var(--c2, #1f7a5c)"
-                stroke-width="1.3" fill="none"/>
-          <polygon points="40,9 45,12 40,15" fill="var(--c2, #1f7a5c)"/>
-        </svg>
-      </div>
-
-      <div class="stage-slot">
-        <div>
-          <div class="slot-label">目标函数</div>
-          <div class="slot-sub" data-edit="formula">
-            min <span class="math">\u03a3</span> <span class="math">c</span><sub>t</sub><span class="math">\u00b7T</span><sub>k</sub> + <span class="math">\u03bb E</span>
-          </div>
-        </div>
-        <svg width="46" height="24" viewBox="0 0 46 24"
-             xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
-          <path d="M3 20 C12 20 14 6 22 6 C30 6 34 15 43 18"
-                fill="none" stroke="var(--c2, #1f7a5c)" stroke-width="1.3"/>
-          <circle cx="22" cy="6" r="2" fill="var(--c2, #1f7a5c)"/>
-        </svg>
-      </div>
-    </div>
-
-    <!-- Arrow 3 -->
-    <div class="arrow-col">
-      <svg viewBox="0 0 24 24" width="20" height="20"
-           xmlns="http://www.w3.org/2000/svg">
-        <line x1="2" y1="12" x2="16" y2="12"
-              stroke="var(--wire-stroke, #475569)" stroke-width="1.2"/>
-        <polygon points="15,8.8 21.5,12 15,15.2"
-                 fill="var(--wire-stroke, #475569)"/>
-      </svg>
-    </div>
-
-    <!-- STAGE 3 -->
-    <div class="stage stage-3" data-edit="card">
-      <div class="stage-head">
-        <span class="stage-title">方案评估与输出</span>
-        <span class="stage-badge" data-edit="badge">S3</span>
-      </div>
-
-      <div class="stage-slot">
-        <div>
-          <div class="slot-label">鲁棒性校验</div>
-          <div class="slot-sub" data-edit="formula">
-            <span class="math">P</span>(<span class="math">\u03be</span>) \u2265 1\u2212<span class="math">\u03b5</span>
-          </div>
-        </div>
-        <svg width="46" height="24" viewBox="0 0 46 24"
-             xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
-          <path d="M4 8 L12 18 L20 10 L28 18 L36 12 L44 16"
-                fill="none" stroke="var(--c4, #6d3fa3)" stroke-width="1.3"/>
-        </svg>
-      </div>
-
-      <div class="stage-slot">
-        <div>
-          <div class="slot-label">情景回放仿真</div>
-          <div class="slot-sub">多扰动采样</div>
-        </div>
-        <svg width="46" height="24" viewBox="0 0 46 24"
-             xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
-          <rect x="4" y="6" width="38" height="13" rx="2"
-                fill="var(--c4-tint, #e0d5f0)" stroke="var(--c4, #6d3fa3)"
-                stroke-width="0.9"/>
-          <line x1="14" y1="6" x2="14" y2="19"
-                stroke="var(--c4, #6d3fa3)" stroke-width="0.8"/>
-          <line x1="24" y1="6" x2="24" y2="19"
-                stroke="var(--c4, #6d3fa3)" stroke-width="0.8"/>
-          <line x1="34" y1="6" x2="34" y2="19"
-                stroke="var(--c4, #6d3fa3)" stroke-width="0.8"/>
-        </svg>
-      </div>
-
-      <div class="stage-slot">
-        <div>
-          <div class="slot-label">调度指令表</div>
-          <div class="slot-sub" data-edit="formula">
-            <span class="math">\u03c0</span><sup>*</sup> = argmin <span class="math">J</span>
-          </div>
-        </div>
-        <svg width="46" height="24" viewBox="0 0 46 24"
-             xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
-          <g fill="var(--c4-tint, #e0d5f0)">
-            <rect x="4" y="5"  width="10" height="4" rx="1"/>
-            <rect x="17" y="5"  width="10" height="4" rx="1"/>
-            <rect x="30" y="5"  width="10" height="4" rx="1"/>
-            <rect x="4" y="11" width="10" height="4" rx="1"/>
-            <rect x="17" y="11" width="10" height="4" rx="1"/>
-            <rect x="30" y="11" width="10" height="4" rx="1"/>
-          </g>
-          <rect x="4" y="17" width="36" height="2.6" rx="1"
-                fill="var(--c4, #6d3fa3)"/>
-        </svg>
-      </div>
-    </div>
-
-    <!-- Arrow 4 -->
-    <div class="arrow-col">
-      <svg viewBox="0 0 24 24" width="20" height="20"
-           xmlns="http://www.w3.org/2000/svg">
-        <line x1="2" y1="12" x2="16" y2="12"
-              stroke="var(--wire-stroke, #475569)" stroke-width="1.2"/>
-        <polygon points="15,8.8 21.5,12 15,15.2"
-                 fill="var(--wire-stroke, #475569)"/>
-      </svg>
-    </div>
-
-    <!-- OUTPUT -->
-    <div class="io-block">
-      <div class="io-title" data-edit="card">输出 <span class="math">\u03c0</span></div>
-      <div class="io-sub" data-edit="badge">
-        <span class="math">Q</span> × <span class="math">K</span>
-      </div>
-      <svg class="io-graphic" width="86" height="98" viewBox="0 0 86 98"
-           xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
-        <!-- Gantt-style schedule -->
-        <line x1="4" y1="10" x2="82" y2="10"
-              stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
-        <rect x="8"  y="16" width="26" height="8" rx="2"
-              fill="var(--c4, #6d3fa3)" opacity="0.85"/>
-        <rect x="38" y="16" width="18" height="8" rx="2"
-              fill="var(--c4-tint, #e0d5f0)" stroke="var(--c4, #6d3fa3)"
-              stroke-width="0.9"/>
-        <rect x="60" y="16" width="18" height="8" rx="2"
-              fill="var(--c4, #6d3fa3)" opacity="0.55"/>
-
-        <rect x="8"  y="30" width="14" height="8" rx="2"
-              fill="var(--c1, #1e4e79)" opacity="0.85"/>
-        <rect x="26" y="30" width="30" height="8" rx="2"
-              fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)"
-              stroke-width="0.9"/>
-        <rect x="60" y="30" width="16" height="8" rx="2"
-              fill="var(--c1, #1e4e79)" opacity="0.55"/>
-
-        <rect x="8"  y="44" width="20" height="8" rx="2"
-              fill="var(--c2, #1f7a5c)" opacity="0.85"/>
-        <rect x="32" y="44" width="22" height="8" rx="2"
-              fill="var(--c2-tint, #cfe8dd)" stroke="var(--c2, #1f7a5c)"
-              stroke-width="0.9"/>
-        <rect x="58" y="44" width="18" height="8" rx="2"
-              fill="var(--c2, #1f7a5c)" opacity="0.55"/>
-
-        <!-- axis ticks -->
-        <line x1="8" y1="58" x2="76" y2="58"
-              stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
-        <g stroke="var(--wire-stroke, #475569)" stroke-width="0.8">
-          <line x1="8"  y1="58" x2="8"  y2="62"/>
-          <line x1="26" y1="58" x2="26" y2="62"/>
-          <line x1="44" y1="58" x2="44" y2="62"/>
-          <line x1="62" y1="58" x2="62" y2="62"/>
-          <line x1="76" y1="58" x2="76" y2="62"/>
-        </g>
-        <text x="43" y="74" text-anchor="middle"
-              font-size="9" fill="var(--ink-muted, #64748b)">时间轴</text>
-
-        <!-- KPI micro bars -->
-        <g>
-          <rect x="8"  y="80" width="18" height="6" rx="1.5"
-                fill="var(--c1-tint, #dbe8f4)"/>
-          <rect x="8"  y="80" width="12" height="6" rx="1.5"
-                fill="var(--c1, #1e4e79)"/>
-          <rect x="32" y="80" width="18" height="6" rx="1.5"
-                fill="var(--c2-tint, #cfe8dd)"/>
-          <rect x="32" y="80" width="14" height="6" rx="1.5"
-                fill="var(--c2, #1f7a5c)"/>
-          <rect x="56" y="80" width="18" height="6" rx="1.5"
-                fill="var(--c4-tint, #e0d5f0)"/>
-          <rect x="56" y="80" width="9"  height="6" rx="1.5"
-                fill="var(--c4, #6d3fa3)"/>
-        </g>
-      </svg>
-    </div>
-
+  <!-- ==================== TASK 1: MULTI-OBJECTIVE OPTIMIZATION MODEL ==================== -->
+  <div class="task-title" style="left:22px; top:19px; width:222px; height:38px;" data-edit="1">
+    任务一：建立目标区域<br>可持续发展优化模型
   </div>
 
-  <!-- ==================== BOTTOM ROW: FEEDBACK ==================== -->
-  <div class="bottom-row">
-    <div class="fb-spacer"></div>
-    <div class="fb-spacer-sm"></div>
-    <div class="feedback-bar">
-      <span class="fb-text">滚动时域反馈 · 实时扰动重调度</span>
-      <span class="fb-chip" data-edit="badge">Δt = 60 s</span>
-      <span class="fb-chip" data-edit="badge">重解耦 S2 → S1</span>
-    </div>
-    <div class="fb-spacer-sm"></div>
-    <div class="fb-spacer"></div>
+  <!-- Top two sharp pink boxes -->
+  <div class="box sharp fill-pink-top box-slim" style="left:34px; top:61px; width:171px; height:25px;" data-edit="1">问题分析</div>
+  <div class="box sharp fill-pink-top box-slim" style="left:239px; top:61px; width:205px; height:25px;" data-edit="1">多目标优化模型</div>
+
+  <!-- Model Construction sub-zone -->
+  <div class="zone-title" style="left:33px; top:105px; width:411px; height:19px;" data-edit="1">模型构建</div>
+  <div class="box rounded fill-mc-1" style="left:40px; top:128px; width:86px; height:57px;" data-edit="1">优化目标<br>设定</div>
+  <div class="box rounded fill-mc-2" style="left:186px; top:128px; width:86px; height:57px;" data-edit="1">决策变量<br>定义</div>
+  <div class="box rounded fill-mc-3" style="left:335px; top:128px; width:88px; height:57px;" data-edit="1">目标函数<br>构建</div>
+
+  <!-- NSGA-II sub-zone -->
+  <div class="zone-title" style="left:33px; top:221px; width:411px; height:19px;" data-edit="1">
+    <span>基于 <span class="acro">NSGA-II</span> 的模型求解</span>
   </div>
+  <!-- Row 1: left to right -->
+  <div class="box rounded fill-nsga-1" style="left:51px; top:244px; width:90px; height:43px;" data-edit="1">种群<br>初始化</div>
+  <div class="box rounded fill-nsga-2" style="left:193px; top:244px; width:90px; height:43px;" data-edit="1">适应度<br>计算</div>
+  <div class="box rounded fill-nsga-3" style="left:331px; top:244px; width:93px; height:43px;" data-edit="1">非支配<br>排序</div>
+  <!-- Row 2: right to left -->
+  <div class="box rounded fill-nsga-6" style="left:51px; top:302px; width:90px; height:44px;" data-edit="1">种群<br>更新</div>
+  <div class="box rounded fill-nsga-5" style="left:193px; top:302px; width:90px; height:44px;" data-edit="1">遗传算子<br>操作</div>
+  <div class="box rounded fill-nsga-4" style="left:331px; top:302px; width:93px; height:44px;" data-edit="1">拥挤度<br>距离计算</div>
+
+  <!-- Bottom evaluation / sensitivity / solution result / 3 dimensions -->
+  <div class="box sharp fill-eval" style="left:40px; top:370px; width:93px; height:70px;" data-edit="1">模型评价<br>与进一步<br>讨论</div>
+  <div class="box sharp fill-sens" style="left:168px; top:370px; width:80px; height:70px;" data-edit="1">灵敏度<br>分析</div>
+  <div class="box sharp fill-teal box-narrow" style="left:265px; top:370px; width:60px; height:70px;" data-edit="1">求解<br>结果<br>分析</div>
+
+  <div class="box sharp fill-teal box-slim" style="left:353px; top:366px; width:90px; height:22px;" data-edit="1">经济维度</div>
+  <div class="box sharp fill-teal box-slim" style="left:353px; top:394px; width:90px; height:22px;" data-edit="1">社会维度</div>
+  <div class="box sharp fill-teal box-slim" style="left:353px; top:422px; width:90px; height:22px;" data-edit="1">环境维度</div>
+
+  <!-- ==================== TASK 2: ANALYZE MODEL ADAPTABILITY ==================== -->
+  <div class="task-title" style="left:492px; top:24px; width:280px; height:24px;" data-edit="1">任务二：模型适应性分析</div>
+
+  <div class="box sharp fill-t2-top box-slim" style="left:502px; top:59px; width:256px; height:29px;" data-edit="1">模型在其他区域的推广应用</div>
+
+  <!-- 4 rounded peach regional case boxes -->
+  <div class="box rounded fill-t2-case" style="left:506px; top:108px; width:112px; height:45px;" data-edit="1">典型案例<br>区域一</div>
+  <div class="box rounded fill-t2-case" style="left:642px; top:108px; width:112px; height:45px;" data-edit="1">典型案例<br>区域二</div>
+  <div class="box rounded fill-t2-case" style="left:506px; top:173px; width:112px; height:45px;" data-edit="1">典型案例<br>区域三</div>
+  <div class="box rounded fill-t2-case" style="left:642px; top:173px; width:112px; height:45px;" data-edit="1">典型案例<br>区域四</div>
+
+  <!-- Model Adjustment & Conclusion -->
+  <div class="box sharp fill-t2-adj box-slim" style="left:513px; top:248px; width:234px; height:23px;" data-edit="1">模型参数调整</div>
+  <div class="box sharp fill-t2-conc box-slim" style="left:513px; top:281px; width:234px; height:23px;" data-edit="1">研究结论</div>
+
+  <!-- ==================== TASK 3: POLICY MEMO ==================== -->
+  <div class="task-title" style="left:488px; top:328px; width:288px; height:36px;" data-edit="1">
+    任务三：撰写面向管理部门的<br>决策建议备忘录
+  </div>
+
+  <!-- 4 sharp cyan cards -->
+  <div class="box sharp fill-t3-card box-slim" style="left:510px; top:369px; width:107px; height:30px;" data-edit="1">主要研究发现</div>
+  <div class="box sharp fill-t3-card box-slim" style="left:647px; top:369px; width:107px; height:30px;" data-edit="1">关键量化结果</div>
+  <div class="box sharp fill-t3-card box-slim" style="left:510px; top:410px; width:107px; height:30px;" data-edit="1">措施实施效果</div>
+  <div class="box sharp fill-t3-card box-slim" style="left:647px; top:410px; width:107px; height:30px;" data-edit="1">政策优化建议</div>
+
+  <!-- ==================== FOREGROUND LAYER: ALL ARROWS & CONNECTORS ==================== -->
+  <svg class="svg-layer svg-fg" viewBox="0 0 800 470" xmlns="http://www.w3.org/2000/svg">
+    <!-- Standard dark-ink filled-head arrows -->
+    <g stroke="var(--ink-primary)" stroke-width="1.6" stroke-linecap="butt" fill="none">
+      <!-- Task 1: Problem Analysis -> Multi-objective Optimization Model -->
+      <line x1="205" y1="73.5" x2="233" y2="73.5"/>
+      <!-- Task 1: Multi-objective Optimization Model -> Model Construction -->
+      <line x1="341.5" y1="86" x2="341.5" y2="96"/>
+
+      <!-- Model Construction: Box 1 -> Box 2 -> Box 3 -->
+      <line x1="126" y1="156.5" x2="180" y2="156.5"/>
+      <line x1="272" y1="156.5" x2="329" y2="156.5"/>
+
+      <!-- Model Construction -> NSGA-II -->
+      <line x1="238.5" y1="202" x2="238.5" y2="212"/>
+
+      <!-- NSGA-II serpentine flow -->
+      <line x1="141" y1="265.5" x2="187" y2="265.5"/>
+      <line x1="283" y1="265.5" x2="325" y2="265.5"/>
+      <line x1="377.5" y1="287" x2="377.5" y2="296"/>
+      <line x1="331" y1="324" x2="289" y2="324"/>
+      <line x1="193" y1="324" x2="147" y2="324"/>
+
+      <!-- NSGA-II bottom -> Sensitivity Analysis & Solution Result Analysis (plain diagonal stems, no arrowheads) -->
+      <line x1="248" y1="355" x2="208" y2="370"/>
+      <line x1="254" y1="355" x2="295" y2="370"/>
+
+      <!-- Sensitivity Analysis -> Model Evaluation (points LEFT) -->
+      <line x1="168" y1="405" x2="139" y2="405"/>
+
+      <!-- Task 2: Cases dashed box -> Model Adjustment -> Conclusion -->
+      <line x1="630" y1="232" x2="630" y2="242"/>
+      <line x1="630" y1="271" x2="630" y2="275.5"/>
+    </g>
+
+    <!-- Filled crisp triangular arrowheads -->
+    <g fill="var(--ink-primary)">
+      <!-- Problem Analysis -> Multi-obj -->
+      <polygon points="231.5,69.7 239,73.5 231.5,77.3"/>
+      <!-- Multi-obj -> Model Construction -->
+      <polygon points="337.7,94.5 341.5,102 345.3,94.5"/>
+      <!-- MC 1 -> 2 -->
+      <polygon points="178.5,152.7 186,156.5 178.5,160.3"/>
+      <!-- MC 2 -> 3 -->
+      <polygon points="327.5,152.7 335,156.5 327.5,160.3"/>
+      <!-- MC -> NSGA-II -->
+      <polygon points="234.7,210.5 238.5,218 242.3,210.5"/>
+      <!-- NSGA R1C1 -> R1C2 -->
+      <polygon points="185.5,261.7 193,265.5 185.5,269.3"/>
+      <!-- NSGA R1C2 -> R1C3 -->
+      <polygon points="323.5,261.7 331,265.5 323.5,269.3"/>
+      <!-- NSGA R1C3 -> R2C3 -->
+      <polygon points="373.7,294.5 377.5,302 381.3,294.5"/>
+      <!-- NSGA R2C3 -> R2C2 (LEFT) -->
+      <polygon points="290.5,320.2 283,324 290.5,327.8"/>
+      <!-- NSGA R2C2 -> R2C1 (LEFT) -->
+      <polygon points="148.5,320.2 141,324 148.5,327.8"/>
+      <!-- Sensitivity -> Evaluation (LEFT) -->
+      <polygon points="140.5,401.2 133,405 140.5,408.8"/>
+      <!-- Task 2: Cases -> Adjustment -->
+      <polygon points="626.2,240.5 630,248 633.8,240.5"/>
+      <!-- Task 2: Adjustment -> Conclusion -->
+      <polygon points="626.2,274 630,281 633.8,274"/>
+    </g>
+
+    <!-- Task 2: Top box -> Cases dashed box (distinctive open V-chevron arrow as in original) -->
+    <g stroke="var(--ink-primary)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <line x1="630" y1="88" x2="630" y2="96.5"/>
+      <polyline points="626.5,92 630,97 633.5,92"/>
+    </g>
+
+    <!-- Task 1 bottom: Teal 3-branch orthogonal fork (Solution Result -> Economy / Society / Environment) -->
+    <g stroke="var(--c1)" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" fill="none">
+      <line x1="325" y1="405" x2="338" y2="405"/>
+      <line x1="338" y1="377" x2="338" y2="433"/>
+      <line x1="338" y1="377" x2="352.5" y2="377"/>
+      <line x1="338" y1="405" x2="352.5" y2="405"/>
+      <line x1="338" y1="433" x2="352.5" y2="433"/>
+    </g>
+
+    <!-- Inter-panel thick gray open-chevron arrows: Task 1 -> Task 2 & Task 1 -> Task 3 -->
+    <g stroke="var(--ink-muted)" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <!-- Task 1 -> Task 2 -->
+      <line x1="460" y1="164" x2="478" y2="164"/>
+      <polyline points="471,158.2 479,164 471,169.8"/>
+      <!-- Task 1 -> Task 3 -->
+      <line x1="460" y1="390" x2="478" y2="390"/>
+      <polyline points="471,384.2 479,390 471,395.8"/>
+    </g>
+  </svg>
 
 </div>
 </body>

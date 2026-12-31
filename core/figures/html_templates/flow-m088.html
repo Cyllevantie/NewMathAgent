@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m088 双链建模与多情景修正研究路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #666261;
+    --ink-secondary: #595959;
+    --ink-muted: #767171;
+    --grid-line: #d9d9d9;
+
+    /* Exact Office theme colors sampled from original MCM O-award figure */
+    --c1: #2e75b6;
+    --c1-soft: #9dc3e6;
+    --c1-tint: #ddebf7;
+    --c1-ink: #1f4e79;
+
+    --c2: #c55a11;
+    --c2-soft: #f4b183;
+    --c2-tint: #f8cbad;
+    --c2-ink: #833c0c;
+
+    --c3: #548235;
+    --c3-soft: #a9d18e;
+    --c3-tint: #e2f0d9;
+    --c3-ink: #385723;
+
+    --c4: #d4b04a;
+    --c4-soft: #fee599;
+    --c4-tint: #fff2cc;
+    --c4-ink: #7f6000;
+
+    --c5: #8faadc;
+    --c5-soft: #b4c7e7;
+    --c5-tint: #d9e1f2;
+    --c5-ink: #2f5597;
+
+    --c6: #a6a6a6;
+    --c6-soft: #d9d9d9;
+    --c6-tint: #ededed;
+    --c6-ink: #595959;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 536px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Crisp 90-degree long-dashed zone borders matching original Office frames */
+  .zone-frames {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 536px;
+    pointer-events: none;
+  }
+
+  /* Base flat block styling */
+  .blk {
+    position: absolute;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-weight: 700;
+    color: #ffffff;
+    line-height: 1.25;
+    padding: 0 6px;
+  }
+
+  /* Left Zone banners */
+  .blk-data {
+    left: 34px;
+    top: 29px;
+    width: 316px;
+    height: 40px;
+    background: var(--c4-soft);
+    border: 0.9px solid color-mix(in srgb, var(--c4) 36%, transparent);
+    font-size: 16px;
+    letter-spacing: 0.3px;
+  }
+
+  .blk-model {
+    left: 34px;
+    top: 93px;
+    width: 316px;
+    height: 40px;
+    background: var(--c1);
+    border: 0.8px solid rgba(0, 0, 0, 0.12);
+    font-size: 16px;
+    letter-spacing: 0.3px;
+  }
+
+  /* Left Zone dual-column stacked blocks */
+  .blk-step {
+    width: 135px;
+    height: 40px;
+    font-size: 15.5px;
+  }
+
+  .blk-net {
+    left: 34px;
+    background: var(--c1-soft);
+    border: 0.7px solid color-mix(in srgb, var(--c1) 22%, transparent);
+  }
+
+  .blk-prio {
+    left: 215px;
+    background: var(--c5);
+    border: 0.7px solid color-mix(in srgb, var(--c1) 22%, transparent);
+  }
+
+  /* Top-Right Orange Zone */
+  .blk-app {
+    left: 389px;
+    top: 29px;
+    width: 387px;
+    height: 40px;
+    background: var(--c2-soft);
+    border: 0.9px solid color-mix(in srgb, var(--c2) 34%, transparent);
+    font-size: 16px;
+    letter-spacing: 0.3px;
+  }
+
+  .blk-peach {
+    top: 89px;
+    width: 168px;
+    height: 42px;
+    background: var(--c2-tint);
+    border: 0.9px solid color-mix(in srgb, var(--c4) 30%, transparent);
+    font-size: 15.5px;
+  }
+
+  /* Bottom-Right Green Zone: 4-tier graduated green hierarchy */
+  .blk-corr {
+    left: 389px;
+    top: 169px;
+    width: 387px;
+    height: 40px;
+    background: var(--c3);
+    border: 0.7px solid rgba(0, 0, 0, 0.12);
+    font-size: 16px;
+    letter-spacing: 0.3px;
+  }
+
+  .blk-sub {
+    top: 224px;
+    height: 40px;
+    background: var(--c3-soft);
+    border: 0.7px solid color-mix(in srgb, var(--c3) 18%, transparent);
+    font-size: 15.5px;
+  }
+
+  /* Tier 3: tall rounded sage cards (exact midpoint of --c3-soft and --c3-tint -> #c5e0b4) */
+  .blk-sage {
+    top: 283px;
+    width: 82px;
+    height: 72px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--c3-soft) 50%, var(--c3-tint) 50%);
+    border: 0.6px solid color-mix(in srgb, var(--c3) 14%, transparent);
+    font-size: 15.5px;
+    line-height: 1.32;
+    padding: 4px 4px;
+  }
+
+  /* Tier 4: taller rounded pale-green outcome cards with dark grey bold text */
+  .blk-pale {
+    top: 371px;
+    width: 82px;
+    height: 85px;
+    border-radius: 10px;
+    background: var(--c3-tint);
+    border: none;
+    color: var(--ink-primary);
+    font-size: 15.5px;
+    line-height: 1.32;
+    padding: 4px 3px;
+  }
+
+  .blk-formula {
+    font-size: 15.5px;
+    letter-spacing: -0.2px;
+    white-space: nowrap;
+  }
+
+  /* Bottom full-width neutral grey bar */
+  .blk-promote {
+    left: 16px;
+    top: 482px;
+    width: 768px;
+    height: 40px;
+    background: var(--c6);
+    border: 0.7px solid rgba(0, 0, 0, 0.12);
+    font-size: 16px;
+    letter-spacing: 0.3px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Three Sharp-Cornered Long-Dashed Outer Zone Frames -->
+  <svg class="zone-frames" viewBox="0 0 800 536" width="800" height="536" xmlns="http://www.w3.org/2000/svg">
+    <rect x="16" y="14" width="352" height="455" rx="0" ry="0" fill="none" stroke="var(--c1)" stroke-width="2.2" stroke-dasharray="21 7"></rect>
+    <rect x="381" y="14" width="403" height="131" rx="0" ry="0" fill="none" stroke="var(--c2)" stroke-width="2.2" stroke-dasharray="21 7"></rect>
+    <rect x="381" y="157" width="403" height="312" rx="0" ry="0" fill="none" stroke="var(--c3)" stroke-width="2.2" stroke-dasharray="21 7"></rect>
+  </svg>
+
+  <!-- Left Zone: Data Preparation & Model Construction -->
+  <div class="blk blk-data" data-edit="1">数据准备与预处理</div>
+  <div class="blk blk-model" data-edit="1">模型构建</div>
+
+  <!-- Left Column: Network Modeling Chain (5 uniform sky-blue blocks) -->
+  <div class="blk blk-step blk-net" style="top:162px;" data-edit="1">网络结构</div>
+  <div class="blk blk-step blk-net" style="top:225px;" data-edit="1">单层演化解析</div>
+  <div class="blk blk-step blk-net" style="top:288px;" data-edit="1">数据相关性</div>
+  <div class="blk blk-step blk-net" style="top:351px;" data-edit="1">邻接矩阵</div>
+  <div class="blk blk-step blk-net" style="top:414px;" data-edit="1">有向图 G</div>
+
+  <!-- Right Column: Priority Selection Chain (5 uniform periwinkle blocks) -->
+  <div class="blk blk-step blk-prio" style="top:162px;" data-edit="1">优先级筛选</div>
+  <div class="blk blk-step blk-prio" style="top:225px;" data-edit="1">系统动力学</div>
+  <div class="blk blk-step blk-prio" style="top:288px;" data-edit="1">行参数提取</div>
+  <div class="blk blk-step blk-prio" style="top:351px;" data-edit="1">综合评分</div>
+  <div class="blk blk-step blk-prio" style="top:414px;" data-edit="1">排序方法</div>
+
+  <!-- Top-Right Zone: Model Application -->
+  <div class="blk blk-app" data-edit="1">模型应用</div>
+  <div class="blk blk-peach" style="left:389px;" data-edit="1">分区域网络建模</div>
+  <div class="blk blk-peach" style="left:608px;" data-edit="1">分区域优先级筛选</div>
+
+  <!-- Bottom-Right Zone: Model Correction in Different Cases -->
+  <div class="blk blk-corr" data-edit="1">不同情景下的模型修正</div>
+
+  <div class="blk blk-sub" style="left:391px; width:182px;" data-edit="1">可持续发展目标</div>
+  <div class="blk blk-sub" style="left:592px; width:184px;" data-edit="1">外部机遇与危机</div>
+
+  <div class="blk blk-sage" style="left:393px;" data-edit="1">网络<br>结构</div>
+  <div class="blk blk-sage" style="left:489px;" data-edit="1">优先级<br>筛选</div>
+  <div class="blk blk-sage" style="left:595px;" data-edit="1">网络<br>结构</div>
+  <div class="blk blk-sage" style="left:691px;" data-edit="1">优先级<br>筛选</div>
+
+  <div class="blk blk-pale" style="left:393px;" data-edit="1">单向<br>影响</div>
+  <div class="blk blk-pale" style="left:489px;" data-edit="1">目标<br>可实现</div>
+  <div class="blk blk-pale blk-formula" style="left:595px;" data-edit="1">G'=G+cΔ</div>
+  <div class="blk blk-pale" style="left:691px;" data-edit="1">系统全局<br>影响</div>
+
+  <!-- Bottom Full-Width Promotion Bar -->
+  <div class="blk blk-promote" data-edit="1">推广至其他组织与应用场景</div>
+
+</div>
+</body>
+</html>

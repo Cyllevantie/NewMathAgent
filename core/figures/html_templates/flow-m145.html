@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>生态服务价值评估分层框架图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #1A1A1A;
+    --ink-secondary: #525252;
+    --ink-muted: #7F7F7F;
+    --grid-line: #C8C8C8;
+
+    --c1: #4672C4;
+    --c1-soft: #EBF2FA;
+    --c1-tint: #9CC3E5;
+    --c1-ink: #3D64AC;
+
+    --c2: #7030A0;
+    --c2-soft: #F3EBF9;
+    --c2-tint: #DEC9EE;
+    --c2-ink: #4A1E6B;
+
+    --c3: #525252;
+    --c3-soft: #F0F0F0;
+    --c3-tint: #D9D9D9;
+    --c3-ink: #262626;
+
+    --c4: #375623;
+    --c4-soft: #EDF3EA;
+    --c4-tint: #CFE0C6;
+    --c4-ink: #223815;
+
+    --c5: #538135;
+    --c5-soft: #EFF5EC;
+    --c5-tint: #D5E5CC;
+    --c5-ink: #32501F;
+
+    --c6: #A8D08D;
+    --c6-soft: #F4F9F0;
+    --c6-tint: #D9ECCD;
+    --c6-ink: #436B2A;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 488px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  .svg-layer {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 488px;
+    pointer-events: none;
+  }
+
+  /* Top double-headed axis arrow label */
+  .axis-top-label {
+    position: absolute;
+    left: 80px;
+    top: 18px;
+    width: 686px;
+    height: 25px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14.5px;
+    font-weight: 400;
+    letter-spacing: 0.8px;
+    line-height: 1;
+    color: var(--c1-ink);
+    white-space: nowrap;
+  }
+
+  /* Left downward axis arrow label */
+  .axis-left-label {
+    position: absolute;
+    left: 16.5px;
+    top: 56px;
+    width: 24px;
+    height: 396px;
+    padding-top: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    font-size: 14.5px;
+    font-weight: 400;
+    letter-spacing: 7px;
+    line-height: 1;
+    color: var(--c1-ink);
+    white-space: nowrap;
+  }
+
+  /* Sharp 90-degree solid-filled Visio/Office rectangles */
+  .node {
+    position: absolute;
+    width: 176px;
+    height: 44px;
+    border-radius: 0px;
+    border: 0.55px solid var(--grid-line);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15.5px;
+    font-weight: 400;
+    letter-spacing: 0.5px;
+    line-height: 1.15;
+    color: #FFFFFF;
+    white-space: nowrap;
+  }
+
+  .t1 { background: var(--c2); }
+  .t2 { background: var(--c3); }
+  .t3 { background: var(--c4); }
+  .t4 { background: var(--c5); }
+  .t5 { background: var(--c6); }
+</style>
+</head>
+<body>
+<div class="fig" id="fig">
+  <svg class="svg-layer" viewBox="0 0 800 488" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" viewBox="0 0 11 11" refX="10.5" refY="5.5" markerWidth="10.5" markerHeight="10.5" markerUnits="userSpaceOnUse" orient="auto">
+        <path d="M 0.5 0.5 L 10.5 5.5 L 0.5 10.5 Z" fill="var(--c1)"/>
+      </marker>
+    </defs>
+
+    <!-- Top horizontal double-headed block arrow (Time & Space Scale) -->
+    <polygon points="59,30.5 77,12.5 77,21 770,21 770,12.5 788,30.5 770,48.5 770,40 77,40 77,48.5"
+             fill="var(--c1-tint)" stroke="var(--c1-ink)" stroke-width="1.2" stroke-linejoin="miter"/>
+
+    <!-- Left vertical downward block arrow (Assessment Process) -->
+    <polygon points="19,52.5 38,52.5 38,456 46.5,456 28.5,474 10.5,456 19,456"
+             fill="var(--c1-tint)" stroke="var(--c1-ink)" stroke-width="1.2" stroke-linejoin="miter"/>
+
+    <!-- Tier 1 -> Tier 2 -->
+    <line x1="422" y1="130" x2="422" y2="152.5" stroke="var(--c1)" stroke-width="1.5" marker-end="url(#arr)"/>
+
+    <!-- Tier 2 -> Tier 3 (3-way sharp orthogonal distribution) -->
+    <line x1="422" y1="197" x2="422" y2="240.5" stroke="var(--c1)" stroke-width="1.5" marker-end="url(#arr)"/>
+    <path d="M 422 213 L 165 213 L 165 240.5" fill="none" stroke="var(--c1)" stroke-width="1.5" stroke-linejoin="miter" marker-end="url(#arr)"/>
+    <path d="M 422 213 L 700 213 L 700 240.5" fill="none" stroke="var(--c1)" stroke-width="1.5" stroke-linejoin="miter" marker-end="url(#arr)"/>
+
+    <!-- Tier 3 -> Tier 4: Direct vertical connectors -->
+    <!-- Supply -> Direct -->
+    <line x1="129.5" y1="285" x2="129.5" y2="350.5" stroke="var(--c1)" stroke-width="1.5" marker-end="url(#arr)"/>
+    <!-- Adjustment -> Indirect -->
+    <line x1="422" y1="285" x2="422" y2="350.5" stroke="var(--c1)" stroke-width="1.5" marker-end="url(#arr)"/>
+    <!-- Cultural -> Existing -->
+    <line x1="700" y1="285" x2="700" y2="350.5" stroke="var(--c1)" stroke-width="1.5" marker-end="url(#arr)"/>
+
+    <!-- Tier 3 -> Tier 4: Cross connectors with sharp 90-degree corners and semicircular jump arcs -->
+    <!-- Adjustment -> Existing -->
+    <path d="M 448 285 L 448 330 L 650.5 330 L 650.5 350.5"
+          fill="none" stroke="var(--c1)" stroke-width="1.5" stroke-linejoin="miter" marker-end="url(#arr)"/>
+
+    <!-- Cultural -> Direct (hops over x=448 and x=422 at y=302.5) -->
+    <path d="M 662 285 L 662 302.5 L 451.8 302.5 A 3.8 3.8 0 0 0 444.2 302.5 L 425.8 302.5 A 3.8 3.8 0 0 0 418.2 302.5 L 194 302.5 L 194 350.5"
+          fill="none" stroke="var(--c1)" stroke-width="1.5" stroke-linejoin="miter" marker-end="url(#arr)"/>
+
+    <!-- Supply -> Indirect (hops over x=194 at y=326) -->
+    <path d="M 165 285 L 165 326 L 190.2 326 A 3.8 3.8 0 0 1 197.8 326 L 368.5 326 L 368.5 350.5"
+          fill="none" stroke="var(--c1)" stroke-width="1.5" stroke-linejoin="miter" marker-end="url(#arr)"/>
+
+    <!-- Tier 4 -> Tier 5 (3-way orthogonal collector) -->
+    <path d="M 165 395 L 165 411 L 700 411 L 700 395"
+          fill="none" stroke="var(--c1)" stroke-width="1.5" stroke-linejoin="miter"/>
+    <line x1="422" y1="395" x2="422" y2="432.5" stroke="var(--c1)" stroke-width="1.5" marker-end="url(#arr)"/>
+  </svg>
+
+  <!-- Axis labels -->
+  <div class="axis-top-label">
+    <span data-edit="1">时间</span><span>与</span><span data-edit="1">空间尺度</span>
+  </div>
+  <div class="axis-left-label">
+    <span data-edit="1">生态服务价值</span><span data-edit="1">评估流程</span>
+  </div>
+
+  <!-- Tier 1: Ecosystem -->
+  <div class="node t1" style="left: 334px; top: 86px;">
+    <span data-edit="1">生态系统</span>
+  </div>
+
+  <!-- Tier 2: Support Service -->
+  <div class="node t2" style="left: 334px; top: 153px;">
+    <span data-edit="1">支撑</span><span data-edit="1">服务</span>
+  </div>
+
+  <!-- Tier 3: Supply / Adjustment / Cultural Service -->
+  <div class="node t3" style="left: 77px; top: 241px;">
+    <span data-edit="1">供给</span><span data-edit="1">服务</span>
+  </div>
+  <div class="node t3" style="left: 334px; top: 241px;">
+    <span data-edit="1">调节</span><span data-edit="1">服务</span>
+  </div>
+  <div class="node t3" style="left: 612px; top: 241px;">
+    <span data-edit="1">文化</span><span data-edit="1">服务</span>
+  </div>
+
+  <!-- Tier 4: Direct / Indirect / Existing Value -->
+  <div class="node t4" style="left: 77px; top: 351px;">
+    <span data-edit="1">直接</span><span data-edit="1">价值</span>
+  </div>
+  <div class="node t4" style="left: 334px; top: 351px;">
+    <span data-edit="1">间接</span><span data-edit="1">价值</span>
+  </div>
+  <div class="node t4" style="left: 612px; top: 351px;">
+    <span data-edit="1">存在</span><span data-edit="1">价值</span>
+  </div>
+
+  <!-- Tier 5: Total Value -->
+  <div class="node t5" style="left: 334px; top: 433px;">
+    <span data-edit="1">总价值</span>
+  </div>
+</div>
+</body>
+</html>

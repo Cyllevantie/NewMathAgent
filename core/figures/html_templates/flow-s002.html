@@ -255,10 +255,10 @@
   <svg class="svg-defs">
     <defs>
       <marker id="arr-solid" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M 0.5 0.8 L 7.2 4 L 0.5 7.2 Z" fill="#000000"/>
+        <path d="M0.5 0.8L7.2 4L0.5 7.2Z" fill="#000000"/>
       </marker>
       <marker id="arr-sm" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="4.8" markerHeight="4.8" orient="auto-start-reverse">
-        <path d="M 0.5 1.0 L 7.2 4 L 0.5 7.0 Z" fill="#000000"/>
+        <path d="M0.5 1.0L7.2 4L0.5 7.0Z" fill="#000000"/>
       </marker>
       <pattern id="noise-c1" width="24" height="24" patternUnits="userSpaceOnUse">
         <rect width="24" height="24" fill="#ffffff"/>
@@ -1195,7 +1195,7 @@
       <div class="stage-title" data-edit="badge">阶段一：全局结构生成</div>
       <svg class="stage-svg" viewBox="0 0 494 284" width="494" height="284" data-edit="illustration">
         <!-- Curly brace -->
-        <path d="M 22.0 76.0 Q 22.0 70.5 28.1 70.5 L 240.9 70.5 Q 247.0 70.5 247.0 65.0 Q 247.0 70.5 253.1 70.5 L 465.9 70.5 Q 472.0 70.5 472.0 76.0" fill="none" stroke="#000000" stroke-width="1.65" stroke-linecap="round"/>
+        <path d="M22.0 76.0Q22.0 70.5 28.1 70.5L240.9 70.5Q247.0 70.5 247.0 65.0Q247.0 70.5 253.1 70.5L465.9 70.5Q472.0 70.5 472.0 76.0" fill="none" stroke="#000000" stroke-width="1.65" stroke-linecap="round"/>
         <text x="247" y="56" text-anchor="middle" font-size="16.5" font-weight="500" fill="var(--ink-primary, #111827)">最长 256 个单元</text>
         <!-- Top Gaussian noise bar (blue) -->
         <rect x="20" y="84" width="454" height="39" fill="url(#noise-c1)" stroke="#000000" stroke-width="1.6"/>
@@ -1218,7 +1218,7 @@
     <div class="stage stage-2">
       <div class="stage-title" data-edit="badge">阶段二：粗粒度骨架生成</div>
       <svg class="stage-svg" viewBox="0 0 494 284" width="494" height="284" data-edit="illustration">
-  <path d="M 230.0 36.0 Q 230.0 31.0 235.5 31.0 L 300.5 31.0 Q 306.0 31.0 306.0 26.0 Q 306.0 31.0 311.5 31.0 L 376.5 31.0 Q 382.0 31.0 382.0 36.0" fill="none" stroke="#000000" stroke-width="1.65" stroke-linecap="round"/>
+  <path d="M230.0 36.0Q230.0 31.0 235.5 31.0L300.5 31.0Q306.0 31.0 306.0 26.0Q306.0 31.0 311.5 31.0L376.5 31.0Q382.0 31.0 382.0 36.0" fill="none" stroke="#000000" stroke-width="1.65" stroke-linecap="round"/>
   <text x="306.0" y="22" text-anchor="middle" font-size="14.5" font-weight="500" fill="var(--ink-primary, #111827)">128 拍窗口</text>
   <rect x="20" y="42" width="436" height="33" fill="var(--c1-tint, #DAE3F4)" stroke="#000000" stroke-width="1.6"/>
   <line x1="76" y1="42" x2="76" y2="75" stroke="#000000" stroke-width="1.5" stroke-dasharray="2.5,3"/>
@@ -1258,7 +1258,7 @@
   <line x1="118" y1="224" x2="118" y2="258" stroke="#000000" stroke-width="1.5" stroke-dasharray="2.5,3"/>
   <line x1="174" y1="224" x2="174" y2="258" stroke="#000000" stroke-width="1.5" stroke-dasharray="2.5,3"/>
   <rect x="228" y="224" width="156" height="34" fill="var(--c2, #F4B184)" stroke="#000000" stroke-width="1.6"/>
-  <path d="M 384 224 L 456 224 L 456 258 L 384 258" fill="#ffffff" stroke="#000000" stroke-width="1.6" stroke-dasharray="6,4"/>
+  <path d="M384 224L456 224L456 258L384 258" fill="#ffffff" stroke="#000000" stroke-width="1.6" stroke-dasharray="6,4"/>
   <line x1="48" y1="224" x2="48" y2="182" stroke="#000000" stroke-width="1.55" marker-end="url(#arr-solid)"/>
   <line x1="146" y1="224" x2="146" y2="182" stroke="#000000" stroke-width="1.55" marker-end="url(#arr-solid)"/>
 </svg>
@@ -1268,8 +1268,8 @@
     <div class="stage stage-3">
       <div class="stage-title" data-edit="badge">阶段三：细粒度主干序列生成</div>
       <svg class="stage-svg" viewBox="0 0 494 300" width="494" height="300" data-edit="illustration">
-  <path d="M 233.0 38.5 Q 233.0 34.0 237.9 34.0 L 303.1 34.0 Q 308.0 34.0 308.0 29.5 Q 308.0 34.0 312.9 34.0 L 378.1 34.0 Q 383.0 34.0 383.0 38.5" fill="none" stroke="#000000" stroke-width="1.35" stroke-linecap="round"/>
-  <path d="M 226.0 45.0 Q 226.0 40.5 230.9 40.5 L 296.1 40.5 Q 301.0 40.5 301.0 36.0 Q 301.0 40.5 305.9 40.5 L 371.1 40.5 Q 376.0 40.5 376.0 45.0" fill="none" stroke="#000000" stroke-width="1.55" stroke-linecap="round"/>
+  <path d="M233.0 38.5Q233.0 34.0 237.9 34.0L303.1 34.0Q308.0 34.0 308.0 29.5Q308.0 34.0 312.9 34.0L378.1 34.0Q383.0 34.0 383.0 38.5" fill="none" stroke="#000000" stroke-width="1.35" stroke-linecap="round"/>
+  <path d="M226.0 45.0Q226.0 40.5 230.9 40.5L296.1 40.5Q301.0 40.5 301.0 36.0Q301.0 40.5 305.9 40.5L371.1 40.5Q376.0 40.5 376.0 45.0" fill="none" stroke="#000000" stroke-width="1.55" stroke-linecap="round"/>
   <text x="304.5" y="25.5" text-anchor="middle" font-size="14.5" font-weight="500" fill="var(--ink-primary, #111827)">128 步窗口</text>
   <rect x="27" y="43.5" width="432" height="31" fill="var(--c1-tint, #DAE3F4)" stroke="#000000" stroke-width="1.4"/>
   <rect x="20" y="50" width="432" height="31" fill="var(--c2-tint, #FBE5D7)" stroke="#000000" stroke-width="1.6"/>
@@ -1316,7 +1316,7 @@
   <line x1="116" y1="240" x2="116" y2="274" stroke="#000000" stroke-width="1.5" stroke-dasharray="2.5,3"/>
   <line x1="170" y1="240" x2="170" y2="274" stroke="#000000" stroke-width="1.5" stroke-dasharray="2.5,3"/>
   <rect x="224" y="240" width="154" height="34" fill="var(--c3, #FDD967)" stroke="#000000" stroke-width="1.6"/>
-  <path d="M 378 240 L 452 240 L 452 274 L 378 274" fill="#ffffff" stroke="#000000" stroke-width="1.6" stroke-dasharray="6,4"/>
+  <path d="M378 240L452 240L452 274L378 274" fill="#ffffff" stroke="#000000" stroke-width="1.6" stroke-dasharray="6,4"/>
   <line x1="47" y1="240" x2="47" y2="192" stroke="#000000" stroke-width="1.55" marker-end="url(#arr-solid)"/>
   <line x1="143" y1="240" x2="143" y2="192" stroke="#000000" stroke-width="1.55" marker-end="url(#arr-solid)"/>
 </svg>
@@ -1326,9 +1326,9 @@
     <div class="stage stage-4">
       <div class="stage-title" data-edit="badge">阶段四：多通道协同细化生成</div>
       <svg class="stage-svg" viewBox="0 0 494 300" width="494" height="300" data-edit="illustration">
-  <path d="M 237.0 42.0 Q 237.0 37.8 241.7 37.8 L 306.3 37.8 Q 311.0 37.8 311.0 33.5 Q 311.0 37.8 315.7 37.8 L 380.3 37.8 Q 385.0 37.8 385.0 42.0" fill="none" stroke="#000000" stroke-width="1.25" stroke-linecap="round"/>
-  <path d="M 230.5 48.0 Q 230.5 43.8 235.2 43.8 L 299.8 43.8 Q 304.5 43.8 304.5 39.5 Q 304.5 43.8 309.2 43.8 L 373.8 43.8 Q 378.5 43.8 378.5 48.0" fill="none" stroke="#000000" stroke-width="1.35" stroke-linecap="round"/>
-  <path d="M 224.0 54.0 Q 224.0 49.8 228.7 49.8 L 293.3 49.8 Q 298.0 49.8 298.0 45.5 Q 298.0 49.8 302.7 49.8 L 367.3 49.8 Q 372.0 49.8 372.0 54.0" fill="none" stroke="#000000" stroke-width="1.55" stroke-linecap="round"/>
+  <path d="M237.0 42.0Q237.0 37.8 241.7 37.8L306.3 37.8Q311.0 37.8 311.0 33.5Q311.0 37.8 315.7 37.8L380.3 37.8Q385.0 37.8 385.0 42.0" fill="none" stroke="#000000" stroke-width="1.25" stroke-linecap="round"/>
+  <path d="M230.5 48.0Q230.5 43.8 235.2 43.8L299.8 43.8Q304.5 43.8 304.5 39.5Q304.5 43.8 309.2 43.8L373.8 43.8Q378.5 43.8 378.5 48.0" fill="none" stroke="#000000" stroke-width="1.35" stroke-linecap="round"/>
+  <path d="M224.0 54.0Q224.0 49.8 228.7 49.8L293.3 49.8Q298.0 49.8 298.0 45.5Q298.0 49.8 302.7 49.8L367.3 49.8Q372.0 49.8 372.0 54.0" fill="none" stroke="#000000" stroke-width="1.55" stroke-linecap="round"/>
   <text x="304.5" y="29" text-anchor="middle" font-size="14.5" font-weight="500" fill="var(--ink-primary, #111827)">128 步窗口</text>
   <rect x="33.0" y="46" width="428" height="29" fill="var(--c1-tint, #DAE3F4)" stroke="#000000" stroke-width="1.35"/>
   <rect x="26.5" y="52" width="428" height="29" fill="var(--c2-tint, #FBE5D7)" stroke="#000000" stroke-width="1.35"/>
@@ -1382,7 +1382,7 @@
   <line x1="112" y1="240" x2="112" y2="274" stroke="#000000" stroke-width="1.5" stroke-dasharray="2.5,3"/>
   <line x1="168" y1="240" x2="168" y2="274" stroke="#000000" stroke-width="1.5" stroke-dasharray="2.5,3"/>
   <rect x="222" y="240" width="152" height="34" fill="var(--c4, #A8D18D)" stroke="#000000" stroke-width="1.6"/>
-  <path d="M 374 240 L 448 240 L 448 274 L 374 274" fill="#ffffff" stroke="#000000" stroke-width="1.6" stroke-dasharray="6,4"/>
+  <path d="M374 240L448 240L448 274L374 274" fill="#ffffff" stroke="#000000" stroke-width="1.6" stroke-dasharray="6,4"/>
   <line x1="46" y1="240" x2="46" y2="197" stroke="#000000" stroke-width="1.55" marker-end="url(#arr-solid)"/>
   <line x1="138" y1="240" x2="138" y2="197" stroke="#000000" stroke-width="1.55" marker-end="url(#arr-solid)"/>
 </svg>

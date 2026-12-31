@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>flow-m021 四任务潜变量重构与机制优化研究路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #4d5d69;
+    --ink-muted: #7f7f7f;
+    --grid-line: #d8dce0;
+
+    /* Task 1: Academic Steel Blue */
+    --c1: #4a75aa;
+    --c1-soft: #e3f0f8;
+    --c1-tint: #c0d5ea;
+    --c1-ink: #556573;
+    --c1-frame: color-mix(in srgb, var(--c1) 44%, #ffffff);
+
+    /* Task 2: Soft Sage Green */
+    --c2: #93bb7d;
+    --c2-soft: #def2d9;
+    --c2-tint: #c8ddb4;
+    --c2-ink: #4d5d69;
+    --c2-frame: color-mix(in srgb, var(--c2) 60%, #ffffff);
+
+    /* Task 3: Warm Lemon Yellow */
+    --c3: #fde860;
+    --c3-soft: #fef1c9;
+    --c3-tint: #fde8a0;
+    --c3-ink: #f3c63a;
+    --c3-frame: color-mix(in srgb, var(--c3) 84%, #ffffff);
+
+    /* Task 4: Warm Apricot Peach & Amber Dashed Frame */
+    --c4: #f0b60d;
+    --c4-soft: #f9e7db;
+    --c4-tint: #ecbe9c;
+    --c4-ink: #a65d2a;
+    --c4-frame: color-mix(in srgb, var(--c4) 44%, #ffffff);
+
+    /* Connectors: Neutral Medium Gray */
+    --c5: #7f7f7f;
+    --c5-soft: #f3f4f6;
+    --c5-tint: #d4d7dc;
+    --c5-ink: #4b5563;
+
+    /* Top Input Bar: Blush Rose */
+    --c6: #e69aa3;
+    --c6-soft: #f9dade;
+    --c6-tint: #f2c0c7;
+    --c6-ink: #8a3a46;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 512px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Overlay Block Arrows Layer */
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 512px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Top Full-Width Input Data Bar */
+  .input-bar {
+    position: absolute;
+    left: 14px;
+    top: 9px;
+    width: 772px;
+    height: 33px;
+    background: var(--c6-soft);
+    border: 1.5px dashed var(--c6);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    letter-spacing: 0.2px;
+    z-index: 2;
+  }
+
+  /* Dashed Rounded Task Containers */
+  .zone {
+    position: absolute;
+    border-radius: 17px;
+    border-style: dashed;
+    z-index: 1;
+  }
+
+  .zone-t1 {
+    left: 14px;
+    top: 68px;
+    width: 592px;
+    height: 118px;
+    background: var(--c1-soft);
+    border-width: 1.6px;
+    border-color: var(--c1-ink);
+  }
+
+  .zone-t2 {
+    left: 14px;
+    top: 198px;
+    width: 412px;
+    height: 141px;
+    background: var(--c2-soft);
+    border-width: 1.6px;
+    border-color: var(--c2-ink);
+  }
+
+  .zone-t3 {
+    left: 438px;
+    top: 198px;
+    width: 348px;
+    height: 145px;
+    background: var(--c3-soft);
+    border-width: 1.6px;
+    border-color: var(--c3-ink);
+  }
+
+  .zone-t4 {
+    left: 14px;
+    top: 355px;
+    width: 772px;
+    height: 148px;
+    background: var(--c4-soft);
+    border-width: 1.8px;
+    border-color: var(--c4);
+  }
+
+  .zone-title {
+    position: absolute;
+    left: 14px;
+    top: 7px;
+    font-size: 14.5px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--ink-primary);
+    line-height: 1.25;
+    letter-spacing: 0.1px;
+  }
+
+  /* Flat Borderless Step Nodes (True 1:1 Academic Style) */
+  .node {
+    position: absolute;
+    border-radius: 5px;
+    border: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 10px;
+    line-height: 1.2;
+    font-size: 14px;
+    font-weight: 700;
+    z-index: 3;
+  }
+
+  .node-c1-dark {
+    background: var(--c1);
+    color: #ffffff;
+  }
+  .node-c1-light {
+    background: var(--c1-tint);
+    color: var(--ink-primary);
+  }
+
+  .node-c2-mid {
+    background: var(--c2);
+    color: var(--ink-primary);
+  }
+  .node-c2-light {
+    background: var(--c2-tint);
+    color: var(--ink-primary);
+  }
+
+  .node-c3-bright {
+    background: var(--c3);
+    color: var(--ink-primary);
+  }
+  .node-c3-light {
+    background: var(--c3-tint);
+    color: var(--ink-primary);
+    line-height: 1.24;
+  }
+
+  .node-c4-peach {
+    background: var(--c4-tint);
+    color: var(--ink-primary);
+  }
+
+  .node-line {
+    font-size: 13.8px;
+    font-weight: 700;
+    line-height: 1.24;
+  }
+
+  /* Regular-Weight Serif Arrow Labels */
+  .tag {
+    position: absolute;
+    font-size: 13.2px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    z-index: 5;
+    white-space: nowrap;
+  }
+  .tag-center {
+    text-align: center;
+    white-space: normal;
+  }
+  .tag-right {
+    text-align: right;
+  }
+  .tag-left {
+    text-align: left;
+  }
+
+  /* Crisp Colored-Frame Mini-Plot Thumbnails */
+  .plot-card {
+    position: absolute;
+    background: #ffffff;
+    border-radius: 2px;
+    z-index: 2;
+    overflow: hidden;
+  }
+  .plot-t1 { border: 2px solid var(--c1-frame); }
+  .plot-t2 { border: 2px solid var(--c2-frame); }
+  .plot-t3 { border: 2px solid var(--c3-frame); }
+  .plot-t4 { border: 2px solid var(--c4-frame); }
+
+  .plot-card svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Top Input Data Bar -->
+  <div class="input-bar" data-edit="1">输入数据：专家评分、淘汰结果与对象属性特征</div>
+
+  <!-- Task 1 Container -->
+  <div class="zone zone-t1">
+    <div class="zone-title" data-edit="1">任务一：潜变量重构与估计</div>
+  </div>
+
+  <!-- Task 1 Mini-Plot (Cyan Histogram + Mint Boxplots with Outliers) -->
+  <div class="plot-card plot-t1" style="left:25px; top:99px; width:200px; height:70px;">
+    <svg viewBox="0 0 196 66" xmlns="http://www.w3.org/2000/svg">
+      <rect width="196" height="66" fill="#ffffff"/>
+      <!-- Micro subplot title strips -->
+      <rect x="36" y="3.5" width="36" height="1.8" rx="0.6" fill="#555555"/>
+      <rect x="132" y="3.5" width="32" height="1.8" rx="0.6" fill="#555555"/>
+
+      <!-- LEFT SUBPLOT: Overall CI width distribution -->
+      <rect x="13" y="8" width="82" height="47" fill="#ffffff" stroke="#555555" stroke-width="0.6"/>
+      <!-- Micro legend lines top-right -->
+      <rect x="74" y="10.5" width="18" height="1.2" fill="#666666"/>
+      <rect x="72" y="13" width="20" height="1.2" fill="#666666"/>
+      <!-- Y ticks & label bar -->
+      <rect x="4" y="26" width="1.6" height="12" fill="#777777"/>
+      <g stroke="#666666" stroke-width="0.5">
+        <line x1="11.5" y1="12" x2="13" y2="12"/><line x1="11.5" y1="21" x2="13" y2="21"/>
+        <line x1="11.5" y1="30" x2="13" y2="30"/><line x1="11.5" y1="39" x2="13" y2="39"/>
+        <line x1="11.5" y1="47" x2="13" y2="47"/><line x1="11.5" y1="55" x2="13" y2="55"/>
+        <line x1="17" y1="55" x2="17" y2="56.5"/><line x1="30" y1="55" x2="30" y2="56.5"/>
+        <line x1="43" y1="55" x2="43" y2="56.5"/><line x1="56" y1="55" x2="56" y2="56.5"/>
+        <line x1="69" y1="55" x2="69" y2="56.5"/><line x1="82" y1="55" x2="82" y2="56.5"/>
+      </g>
+      <rect x="44" y="60.5" width="20" height="1.5" fill="#777777"/>
+      <!-- Dense cyan histogram bars (with far-left spike at 0.00) -->
+      <g fill="#7ad8d8" stroke="#459e9e" stroke-width="0.35">
+        <rect x="16.5" y="50" width="2.4" height="5"/>
+        <rect x="28.5" y="53.2" width="2.3" height="1.8"/>
+        <rect x="30.8" y="50.5" width="2.3" height="4.5"/>
+        <rect x="33.1" y="47.2" width="2.3" height="7.8"/>
+        <rect x="35.4" y="45.2" width="2.3" height="9.8"/>
+        <rect x="37.7" y="47.8" width="2.3" height="7.2"/>
+        <rect x="40.0" y="46.2" width="2.3" height="8.8"/>
+        <rect x="42.3" y="44.2" width="2.3" height="10.8"/>
+        <rect x="44.6" y="38.5" width="2.3" height="16.5"/>
+        <rect x="46.9" y="29.5" width="2.3" height="25.5"/>
+        <rect x="49.2" y="22.8" width="2.3" height="32.2"/>
+        <rect x="51.5" y="15.5" width="2.3" height="39.5"/>
+        <rect x="53.8" y="10.2" width="2.3" height="44.8"/>
+        <rect x="56.1" y="14.2" width="2.3" height="40.8"/>
+        <rect x="58.4" y="21.5" width="2.3" height="33.5"/>
+        <rect x="60.7" y="29.0" width="2.3" height="26.0"/>
+        <rect x="63.0" y="32.5" width="2.3" height="22.5"/>
+        <rect x="65.3" y="40.0" width="2.3" height="15.0"/>
+        <rect x="67.6" y="45.2" width="2.3" height="9.8"/>
+        <rect x="69.9" y="47.8" width="2.3" height="7.2"/>
+        <rect x="72.2" y="49.8" width="2.3" height="5.2"/>
+        <rect x="74.5" y="50.5" width="2.3" height="4.5"/>
+        <rect x="76.8" y="52.4" width="2.3" height="2.6"/>
+        <rect x="79.1" y="51.2" width="2.3" height="3.8"/>
+        <rect x="81.4" y="53.0" width="2.3" height="2.0"/>
+        <rect x="83.7" y="52.5" width="2.3" height="2.5"/>
+        <rect x="86.0" y="53.4" width="2.3" height="1.6"/>
+        <rect x="88.3" y="54.0" width="2.3" height="1.0"/>
+      </g>
+      <!-- Vertical dashed mean line -->
+      <line x1="54.5" y1="8" x2="54.5" y2="55" stroke="#22829c" stroke-width="0.9" stroke-dasharray="2.4,1.6"/>
+
+      <!-- RIGHT SUBPLOT: CI width by mechanism -->
+      <rect x="108" y="8" width="82" height="47" fill="#ffffff" stroke="#555555" stroke-width="0.6"/>
+      <rect x="99" y="23" width="1.4" height="16" fill="#777777"/>
+      <g stroke="#666666" stroke-width="0.5">
+        <line x1="106.5" y1="12" x2="108" y2="12"/><line x1="106.5" y1="20" x2="108" y2="20"/>
+        <line x1="106.5" y1="28" x2="108" y2="28"/><line x1="106.5" y1="36" x2="108" y2="36"/>
+        <line x1="106.5" y1="44" x2="108" y2="44"/><line x1="106.5" y1="52" x2="108" y2="52"/>
+      </g>
+      <!-- Angled x-label micro bars -->
+      <g stroke="#555555" stroke-width="1.1">
+        <line x1="118" y1="62" x2="125" y2="57.5"/>
+        <line x1="145" y1="62" x2="152" y2="57.5"/>
+        <line x1="168" y1="64" x2="181" y2="57.5"/>
+      </g>
+
+      <!-- Boxplot 1 (percent) with dense stacked outlier circles -->
+      <g>
+        <line x1="123" y1="22" x2="123" y2="44" stroke="#333333" stroke-width="0.65"/>
+        <line x1="119" y1="22" x2="127" y2="22" stroke="#333333" stroke-width="0.65"/>
+        <line x1="119" y1="44" x2="127" y2="44" stroke="#333333" stroke-width="0.65"/>
+        <rect x="118" y="28" width="10" height="8" fill="#a8edc6" stroke="#5da882" stroke-width="0.65"/>
+        <line x1="118" y1="32.2" x2="128" y2="32.2" stroke="#d89b28" stroke-width="0.9"/>
+        <polygon points="123,30.7 121.6,33.2 124.4,33.2" fill="#2c9b46"/>
+        <!-- Upper & lower outlier stacks -->
+        <g fill="none" stroke="#222222" stroke-width="0.55">
+          <circle cx="123" cy="11.2" r="0.9"/><circle cx="123" cy="13.4" r="0.9"/>
+          <circle cx="123" cy="15.0" r="0.9"/><circle cx="123" cy="16.4" r="0.9"/>
+          <circle cx="123" cy="17.8" r="0.9"/><circle cx="123" cy="19.2" r="0.9"/>
+          <circle cx="123" cy="20.6" r="0.9"/>
+          <circle cx="123" cy="45.4" r="0.9"/><circle cx="123" cy="46.8" r="0.9"/>
+          <circle cx="123" cy="48.1" r="0.9"/>
+        </g>
+      </g>
+
+      <!-- Boxplot 2 (rank_only) -->
+      <g>
+        <line x1="150" y1="13.5" x2="150" y2="45" stroke="#333333" stroke-width="0.65"/>
+        <line x1="146" y1="13.5" x2="154" y2="13.5" stroke="#333333" stroke-width="0.65"/>
+        <line x1="146" y1="45" x2="154" y2="45" stroke="#333333" stroke-width="0.65"/>
+        <rect x="145" y="22.5" width="10" height="10" fill="#a8edc6" stroke="#5da882" stroke-width="0.65"/>
+        <line x1="145" y1="26.8" x2="155" y2="26.8" stroke="#d89b28" stroke-width="0.9"/>
+        <polygon points="150,26.2 148.6,28.7 151.4,28.7" fill="#2c9b46"/>
+      </g>
+
+      <!-- Boxplot 3 (rank_save) -->
+      <g>
+        <line x1="176" y1="22.5" x2="176" y2="45" stroke="#333333" stroke-width="0.65"/>
+        <line x1="172" y1="22.5" x2="180" y2="22.5" stroke="#333333" stroke-width="0.65"/>
+        <line x1="172" y1="45" x2="180" y2="45" stroke="#333333" stroke-width="0.65"/>
+        <rect x="171" y="29.5" width="10" height="7.5" fill="#a8edc6" stroke="#5da882" stroke-width="0.65"/>
+        <line x1="171" y1="33.8" x2="181" y2="33.8" stroke="#d89b28" stroke-width="0.9"/>
+        <polygon points="176,32.5 174.6,35.0 177.4,35.0" fill="#2c9b46"/>
+        <g fill="none" stroke="#222222" stroke-width="0.55">
+          <circle cx="176" cy="18.2" r="0.9"/><circle cx="176" cy="19.8" r="0.9"/>
+          <circle cx="176" cy="21.2" r="0.9"/><circle cx="176" cy="46.6" r="0.9"/>
+          <circle cx="176" cy="52.6" r="0.9"/>
+        </g>
+      </g>
+    </svg>
+  </div>
+
+  <!-- Task 1 Nodes -->
+  <div class="node node-c1-dark" style="left:288px; top:99px; width:230px; height:26px;" data-edit="1">贝叶斯潜变量估计模型</div>
+  <div class="node node-c1-light" style="left:235px; top:152px; width:334px; height:26px;" data-edit="1">潜变量估计与不确定性量化</div>
+
+  <!-- Arrow 1 & Arrow 3 Labels -->
+  <div class="tag tag-left" style="left:432px; top:46px;" data-edit="1">数据清洗与异常值剔除</div>
+  <div class="tag tag-left" style="left:403px; top:129px;" data-edit="1">MH-MCMC 与滤波</div>
+
+  <!-- Task 2 Container -->
+  <div class="zone zone-t2">
+    <div class="zone-title" data-edit="1">任务二：聚合机制分析</div>
+  </div>
+
+  <!-- Task 2 Mini-Plot (2x2 Dense Blue + Lower-Edge Coral Diagonal Scatter Grid) -->
+  <div class="plot-card plot-t2" style="left:28px; top:229px; width:108px; height:102px;">
+    <svg viewBox="0 0 104 98" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <g id="t2-panel">
+          <!-- Frame & faint grid -->
+          <rect x="0" y="0" width="38" height="36" fill="#ffffff" stroke="#777777" stroke-width="0.5"/>
+          <g stroke="#e9ecef" stroke-width="0.35">
+            <line x1="9.5" y1="0" x2="9.5" y2="36"/><line x1="19" y1="0" x2="19" y2="36"/><line x1="28.5" y1="0" x2="28.5" y2="36"/>
+            <line x1="0" y1="9" x2="38" y2="9"/><line x1="0" y1="18" x2="38" y2="18"/><line x1="0" y1="27" x2="38" y2="27"/>
+          </g>
+          <!-- Diagonal y=x reference line -->
+          <line x1="0.5" y1="35.5" x2="37.5" y2="0.5" stroke="#b8bec4" stroke-width="0.5"/>
+          <!-- Mini top-left legend box -->
+          <rect x="2.2" y="1.8" width="12.5" height="5.4" fill="#ffffff" stroke="#a6a6a6" stroke-width="0.35"/>
+          <circle cx="4.2" cy="3.6" r="0.65" fill="#1e74b8"/>
+          <rect x="6" y="3.2" width="7.2" height="0.8" fill="#666666"/>
+          <circle cx="4.2" cy="5.6" r="0.65" fill="#d96c56"/>
+          <rect x="6" y="5.2" width="6.2" height="0.8" fill="#666666"/>
+          <!-- Dense blue diagonal scatter cloud -->
+          <g fill="#1c72b8" opacity="0.45">
+            <circle cx="5.2" cy="31.2" r="1.1"/><circle cx="6.8" cy="29.6" r="1.2"/><circle cx="7.4" cy="28.0" r="1.1"/>
+            <circle cx="8.6" cy="28.8" r="1.3"/><circle cx="9.2" cy="26.5" r="1.2"/><circle cx="10.4" cy="27.4" r="1.2"/>
+            <circle cx="11.0" cy="25.2" r="1.3"/><circle cx="12.2" cy="26.0" r="1.2"/><circle cx="12.8" cy="23.8" r="1.2"/>
+            <circle cx="14.0" cy="24.2" r="1.3"/><circle cx="14.8" cy="22.4" r="1.2"/><circle cx="15.8" cy="21.6" r="1.2"/>
+            <circle cx="16.8" cy="20.4" r="1.3"/><circle cx="18.0" cy="19.6" r="1.2"/><circle cx="19.2" cy="18.0" r="1.2"/>
+            <circle cx="20.6" cy="16.8" r="1.2"/><circle cx="22.0" cy="15.2" r="1.1"/><circle cx="23.6" cy="13.8" r="1.1"/>
+            <circle cx="25.0" cy="12.2" r="1.0"/><circle cx="8.0" cy="25.0" r="0.9"/><circle cx="11.8" cy="21.6" r="0.9"/>
+            <circle cx="15.4" cy="18.2" r="0.9"/><circle cx="19.4" cy="15.6" r="0.9"/><circle cx="22.8" cy="11.8" r="0.9"/>
+            <circle cx="13.6" cy="27.2" r="0.9"/><circle cx="17.2" cy="24.5" r="0.9"/><circle cx="21.2" cy="22.0" r="0.8"/>
+          </g>
+          <!-- Core high-density blue spine -->
+          <g fill="#1660a0" opacity="0.68">
+            <circle cx="6.2" cy="30.5" r="0.9"/><circle cx="8.2" cy="28.6" r="1.0"/><circle cx="10.0" cy="27.0" r="1.0"/>
+            <circle cx="11.8" cy="25.4" r="1.0"/><circle cx="13.6" cy="23.9" r="1.0"/><circle cx="15.2" cy="22.2" r="1.0"/>
+            <circle cx="17.0" cy="20.6" r="1.0"/><circle cx="18.8" cy="18.8" r="0.9"/><circle cx="20.8" cy="16.9" r="0.9"/>
+            <circle cx="22.8" cy="14.8" r="0.8"/>
+          </g>
+          <!-- Coral/salmon lower-edge scatter cluster -->
+          <g fill="#d96b56" opacity="0.62">
+            <circle cx="5.4" cy="33.4" r="1.0"/><circle cx="7.0" cy="33.0" r="1.0"/><circle cx="8.6" cy="31.8" r="1.0"/>
+            <circle cx="10.2" cy="30.6" r="1.0"/><circle cx="11.6" cy="29.4" r="0.9"/><circle cx="13.2" cy="28.6" r="0.9"/>
+            <circle cx="15.4" cy="27.2" r="0.8"/><circle cx="18.2" cy="24.6" r="0.8"/><circle cx="21.6" cy="22.2" r="0.7"/>
+            <circle cx="6.5" cy="32.2" r="0.9"/><circle cx="9.2" cy="31.2" r="0.9"/>
+          </g>
+        </g>
+      </defs>
+      <rect width="104" height="98" fill="#ffffff"/>
+      <!-- Main micro title strip -->
+      <rect x="20" y="3.2" width="64" height="1.8" rx="0.5" fill="#333333"/>
+      <!-- Subplot titles -->
+      <rect x="20" y="7.5" width="18" height="1.3" fill="#555555"/>
+      <rect x="68" y="7.5" width="18" height="1.3" fill="#555555"/>
+      <rect x="19" y="51.5" width="20" height="1.3" fill="#555555"/>
+      <rect x="67" y="51.5" width="20" height="1.3" fill="#555555"/>
+      <!-- 4 Panels -->
+      <use href="#t2-panel" x="10" y="10.5"/>
+      <use href="#t2-panel" x="58" y="10.5"/>
+      <use href="#t2-panel" x="10" y="54.5"/>
+      <use href="#t2-panel" x="58" y="54.5"/>
+      <!-- Micro axis label bars -->
+      <rect x="4" y="21" width="1.2" height="15" fill="#777777"/>
+      <rect x="4" y="65" width="1.2" height="15" fill="#777777"/>
+      <rect x="20" y="93.5" width="18" height="1.2" fill="#777777"/>
+      <rect x="68" y="93.5" width="18" height="1.2" fill="#777777"/>
+    </svg>
+  </div>
+
+  <!-- Task 2 Nodes -->
+  <div class="node node-c2-mid" style="left:180px; top:241px; width:235px; height:26px;" data-edit="1">SCM 反事实仿真</div>
+  <div class="node node-c2-light" style="left:148px; top:304px; width:267px; height:26px;" data-edit="1">量化偏差与专家干预效应</div>
+
+  <!-- Task 2 Arrow 5 Two-Line Label -->
+  <div class="tag tag-center" style="left:286px; top:269px; width:126px;">
+    <div data-edit="1">机制方案对比</div>
+    <div data-edit="1">(排名 vs 占比)</div>
+  </div>
+
+  <!-- Task 3 Container -->
+  <div class="zone zone-t3">
+    <div class="zone-title" data-edit="1">任务三：驱动因素影响分析</div>
+  </div>
+
+  <!-- Task 3 Mini-Plot Top: SHAP Gray Bars + Viridis Beeswarm + Colorbar -->
+  <div class="plot-card plot-t3" style="left:448px; top:226px; width:84px; height:50px;">
+    <svg viewBox="0 0 80 46" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="cbViridis" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#f6e238"/>
+          <stop offset="28%" stop-color="#76cf72"/>
+          <stop offset="60%" stop-color="#2894c8"/>
+          <stop offset="100%" stop-color="#4830a0"/>
+        </linearGradient>
+      </defs>
+      <rect width="80" height="46" fill="#ffffff"/>
+      <rect x="20" y="2.2" width="38" height="1.3" fill="#444444"/>
+      <rect x="28" y="4.2" width="22" height="0.9" fill="#888888"/>
+      <!-- Axes frame -->
+      <rect x="11" y="7" width="58" height="34" fill="#ffffff" stroke="#b0b4b8" stroke-width="0.45"/>
+      <line x1="11" y1="41" x2="69" y2="41" stroke="#666666" stroke-width="0.5"/>
+      <line x1="11" y1="7" x2="11" y2="41" stroke="#666666" stroke-width="0.5"/>
+      <!-- Vertical zero reference line -->
+      <line x1="48" y1="7" x2="48" y2="41" stroke="#666666" stroke-width="0.45"/>
+      <!-- Feature tick bars on left -->
+      <g fill="#999999">
+        <rect x="4" y="8.8" width="5.5" height="1"/><rect x="3" y="11.6" width="6.5" height="1"/>
+        <rect x="4.5" y="14.4" width="5" height="1"/><rect x="3.5" y="17.2" width="6" height="1"/>
+        <rect x="4" y="20.0" width="5.5" height="1"/><rect x="3" y="22.8" width="6.5" height="1"/>
+        <rect x="4.5" y="25.6" width="5" height="1"/><rect x="3.5" y="28.4" width="6" height="1"/>
+        <rect x="4" y="31.2" width="5.5" height="1"/><rect x="3.5" y="34.0" width="6" height="1"/>
+        <rect x="4.5" y="36.8" width="5" height="1"/><rect x="4" y="39.2" width="5.5" height="1"/>
+      </g>
+      <!-- Gray horizontal importance bars -->
+      <g fill="#dcdedf">
+        <rect x="11.3" y="8.3" width="54" height="2.0"/>
+        <rect x="11.3" y="11.1" width="26" height="2.0"/>
+        <rect x="11.3" y="13.9" width="15" height="2.0"/>
+        <rect x="11.3" y="16.7" width="11" height="2.0"/>
+        <rect x="11.3" y="19.5" width="10" height="2.0"/>
+        <rect x="11.3" y="22.3" width="8" height="2.0"/>
+        <rect x="11.3" y="25.1" width="6" height="2.0"/>
+        <rect x="11.3" y="27.9" width="4" height="2.0"/>
+        <rect x="11.3" y="30.7" width="3" height="2.0"/>
+        <rect x="11.3" y="33.5" width="2.2" height="2.0"/>
+        <rect x="11.3" y="36.3" width="1.6" height="2.0"/>
+        <rect x="11.3" y="38.8" width="1.2" height="1.8"/>
+      </g>
+      <!-- Row 1 Viridis beeswarm ribbon -->
+      <g opacity="0.82">
+        <circle cx="22" cy="9.3" r="0.9" fill="#eed640"/><circle cx="28" cy="9.3" r="0.9" fill="#d8cf48"/>
+        <circle cx="34" cy="9.3" r="1.0" fill="#7ec972"/><circle cx="39" cy="9.3" r="1.1" fill="#44b898"/>
+        <circle cx="43" cy="9.3" r="1.1" fill="#32a4c0"/><circle cx="46" cy="9.3" r="1.1" fill="#2e96cb"/>
+        <circle cx="49" cy="9.3" r="1.1" fill="#3284d2"/><circle cx="53" cy="9.3" r="1.1" fill="#3f6cd0"/>
+        <circle cx="57" cy="9.3" r="1.1" fill="#4f56c6"/><circle cx="61" cy="9.3" r="1.0" fill="#5e4ab8"/>
+        <circle cx="64" cy="9.3" r="0.9" fill="#7a64c8"/>
+      </g>
+      <!-- Row 6 tight multi-color beeswarm cluster -->
+      <g opacity="0.88">
+        <circle cx="43.5" cy="23.3" r="0.9" fill="#5698dc"/><circle cx="45.2" cy="23.3" r="1.0" fill="#3cb49c"/>
+        <circle cx="47.0" cy="23.3" r="1.0" fill="#6ac472"/><circle cx="48.8" cy="23.3" r="1.0" fill="#e6b834"/>
+        <circle cx="50.5" cy="23.3" r="0.9" fill="#f6de3c"/>
+      </g>
+      <!-- Other rows paired dots around zero line -->
+      <g>
+        <circle cx="45.0" cy="12.1" r="0.85" fill="#5444b2"/><circle cx="54.2" cy="12.1" r="0.85" fill="#f0d836"/>
+        <circle cx="41.0" cy="14.9" r="0.85" fill="#f0d836"/><circle cx="49.2" cy="14.9" r="0.85" fill="#5444b2"/>
+        <circle cx="47.0" cy="17.7" r="0.85" fill="#5444b2"/><circle cx="53.4" cy="17.7" r="0.85" fill="#f0d836"/>
+        <circle cx="47.2" cy="20.5" r="0.85" fill="#5444b2"/><circle cx="51.5" cy="20.5" r="0.85" fill="#f0d836"/>
+        <circle cx="44.2" cy="26.1" r="0.85" fill="#f0d836"/><circle cx="48.8" cy="26.1" r="0.85" fill="#5444b2"/>
+        <circle cx="47.8" cy="28.9" r="0.85" fill="#5444b2"/><circle cx="56.2" cy="28.9" r="0.85" fill="#f0d836"/>
+        <circle cx="45.8" cy="31.7" r="0.85" fill="#f0d836"/><circle cx="48.6" cy="31.7" r="0.85" fill="#5444b2"/>
+        <circle cx="47.2" cy="34.5" r="0.85" fill="#5444b2"/><circle cx="48.6" cy="34.5" r="0.85" fill="#f0d836"/>
+        <circle cx="45.2" cy="37.3" r="0.85" fill="#f0d836"/><circle cx="48.2" cy="37.3" r="0.85" fill="#5444b2"/>
+        <circle cx="48.0" cy="39.7" r="0.8" fill="#5444b2"/><circle cx="51.2" cy="39.7" r="0.8" fill="#f0d836"/>
+      </g>
+      <!-- Right Colorbar -->
+      <rect x="72" y="7" width="3.2" height="34" fill="url(#cbViridis)"/>
+      <rect x="33" y="43.3" width="16" height="1.0" fill="#888888"/>
+    </svg>
+  </div>
+
+  <!-- Task 3 Mini-Plot Bottom: SHAP Pink Bars + Coolwarm Beeswarm + Colorbar -->
+  <div class="plot-card plot-t3" style="left:448px; top:282px; width:84px; height:53px;">
+    <svg viewBox="0 0 80 49" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="cbCoolwarm" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#c95032"/>
+          <stop offset="35%" stop-color="#e3a894"/>
+          <stop offset="55%" stop-color="#e4e8ec"/>
+          <stop offset="80%" stop-color="#5c9ed0"/>
+          <stop offset="100%" stop-color="#226db0"/>
+        </linearGradient>
+      </defs>
+      <rect width="80" height="49" fill="#ffffff"/>
+      <rect x="19" y="2.2" width="40" height="1.3" fill="#444444"/>
+      <rect x="29" y="4.2" width="20" height="0.9" fill="#888888"/>
+      <!-- Axes frame -->
+      <rect x="11" y="7" width="58" height="36" fill="#ffffff" stroke="#b0b4b8" stroke-width="0.45"/>
+      <line x1="11" y1="43" x2="69" y2="43" stroke="#666666" stroke-width="0.5"/>
+      <line x1="11" y1="7" x2="11" y2="43" stroke="#666666" stroke-width="0.5"/>
+      <!-- Vertical zero reference line -->
+      <line x1="51" y1="7" x2="51" y2="43" stroke="#666666" stroke-width="0.45"/>
+      <!-- Left feature tick bars -->
+      <g fill="#999999">
+        <rect x="3.5" y="9.0" width="6" height="1"/><rect x="4.5" y="12.0" width="5" height="1"/>
+        <rect x="3" y="15.0" width="6.5" height="1"/><rect x="4" y="18.0" width="5.5" height="1"/>
+        <rect x="4" y="21.0" width="5.5" height="1"/><rect x="3.5" y="24.0" width="6" height="1"/>
+        <rect x="3.5" y="27.0" width="6" height="1"/><rect x="4" y="30.0" width="5.5" height="1"/>
+        <rect x="4.5" y="33.0" width="5" height="1"/><rect x="3.5" y="36.0" width="6" height="1"/>
+        <rect x="4" y="39.0" width="5.5" height="1"/><rect x="4" y="41.4" width="5.5" height="1"/>
+      </g>
+      <!-- Soft rose-pink horizontal bars -->
+      <g fill="#f7dae4">
+        <rect x="11.3" y="8.4" width="56" height="2.2"/>
+        <rect x="11.3" y="11.4" width="32" height="2.2"/>
+        <rect x="11.3" y="14.4" width="17" height="2.2"/>
+        <rect x="11.3" y="17.4" width="10" height="2.2"/>
+        <rect x="11.3" y="20.4" width="8" height="2.2"/>
+        <rect x="11.3" y="23.4" width="7" height="2.2"/>
+        <rect x="11.3" y="26.4" width="5.5" height="2.2"/>
+        <rect x="11.3" y="29.4" width="4" height="2.2"/>
+        <rect x="11.3" y="32.4" width="3" height="2.2"/>
+        <rect x="11.3" y="35.4" width="2.4" height="2.2"/>
+        <rect x="11.3" y="38.4" width="1.8" height="2.2"/>
+        <rect x="11.3" y="41.0" width="1.2" height="1.8"/>
+      </g>
+      <!-- Row 1 coolwarm ribbon (sparse blue left, dense coral/red right) -->
+      <g opacity="0.82">
+        <circle cx="15.5" cy="9.5" r="0.8" fill="#3a7eb8"/><circle cx="24" cy="9.5" r="0.8" fill="#82acd2"/>
+        <circle cx="34" cy="9.5" r="0.8" fill="#c6a298"/><circle cx="44" cy="9.5" r="1.0" fill="#de947c"/>
+        <circle cx="49" cy="9.5" r="1.1" fill="#d47256"/><circle cx="53" cy="9.5" r="1.1" fill="#ce6244"/>
+        <circle cx="58" cy="9.5" r="1.1" fill="#ca583a"/><circle cx="62" cy="9.5" r="1.0" fill="#c85234"/>
+        <circle cx="66" cy="9.5" r="0.95" fill="#c64e30"/>
+      </g>
+      <!-- Row 2 coolwarm ribbon (coral left, dense steel-blue right) -->
+      <g opacity="0.86">
+        <circle cx="35" cy="12.5" r="0.95" fill="#d87e62"/><circle cx="40" cy="12.5" r="0.95" fill="#dfa08a"/>
+        <circle cx="47" cy="12.5" r="1.0" fill="#92bcd8"/><circle cx="51" cy="12.5" r="1.1" fill="#4e94c8"/>
+        <circle cx="55" cy="12.5" r="1.1" fill="#3280be"/><circle cx="59" cy="12.5" r="1.1" fill="#2876b6"/>
+        <circle cx="61.8" cy="12.5" r="1.0" fill="#246eb0"/>
+      </g>
+      <!-- Remaining rows paired blue & terracotta dots -->
+      <g>
+        <circle cx="49.8" cy="15.5" r="0.85" fill="#3280be"/><circle cx="55.2" cy="15.5" r="0.85" fill="#ce6042"/>
+        <circle cx="47.2" cy="18.5" r="0.85" fill="#ce6042"/><circle cx="52.0" cy="18.5" r="0.85" fill="#3280be"/>
+        <circle cx="46.4" cy="21.5" r="0.85" fill="#ce6042"/><circle cx="51.8" cy="21.5" r="0.85" fill="#3280be"/>
+        <circle cx="50.8" cy="24.5" r="0.85" fill="#3280be"/><circle cx="66.5" cy="24.5" r="0.85" fill="#ce6042"/>
+        <circle cx="50.8" cy="27.5" r="0.85" fill="#3280be"/><circle cx="53.2" cy="27.5" r="0.85" fill="#ce6042"/>
+        <circle cx="51.0" cy="30.5" r="0.85" fill="#3280be"/><circle cx="53.4" cy="30.5" r="0.85" fill="#ce6042"/>
+        <circle cx="48.5" cy="33.5" r="0.85" fill="#ce6042"/><circle cx="51.6" cy="33.5" r="0.85" fill="#3280be"/>
+        <circle cx="51.2" cy="36.5" r="0.85" fill="#3280be"/><circle cx="58.6" cy="36.5" r="0.85" fill="#ce6042"/>
+        <circle cx="49.8" cy="39.5" r="0.85" fill="#3280be"/><circle cx="52.0" cy="39.5" r="0.85" fill="#ce6042"/>
+        <circle cx="50.2" cy="41.8" r="0.8" fill="#ce6042"/><circle cx="51.5" cy="41.8" r="0.8" fill="#3280be"/>
+      </g>
+      <!-- Right Colorbar -->
+      <rect x="72" y="7" width="3.2" height="36" fill="url(#cbCoolwarm)"/>
+      <rect x="33" y="45.6" width="16" height="1.0" fill="#888888"/>
+    </svg>
+  </div>
+
+  <!-- Task 3 Nodes -->
+  <div class="node node-c3-bright" style="left:542px; top:241px; width:232px; height:26px;" data-edit="1">XGBoost 预测建模</div>
+  <div class="node node-c3-light" style="left:540px; top:296px; width:236px; height:42px;">
+    <div class="node-line" data-edit="1">外生因素影响评估</div>
+    <div class="node-line" data-edit="1">(个体属性、协同特征)</div>
+  </div>
+
+  <!-- Task 3 Arrow 7 Label -->
+  <div class="tag tag-left" style="left:633px; top:273px;" data-edit="1">SHAP 归因解释</div>
+
+  <!-- Task 4 Container -->
+  <div class="zone zone-t4">
+    <div class="zone-title" data-edit="1">任务四：系统优化与决策建议</div>
+  </div>
+
+  <!-- Task 4 Nodes -->
+  <div class="node node-c4-peach" style="left:158px; top:394px; width:382px; height:26px;" data-edit="1">构建稳健归一化评分 (RNS) 体系</div>
+  <div class="node node-c4-peach" style="left:134px; top:465px; width:430px; height:26px;" data-edit="1">优化评分框架与决策策略备忘录</div>
+
+  <!-- Task 4 Arrow 9 Left & Right Labels -->
+  <div class="tag tag-right" style="left:42px; top:433px; width:295px;" data-edit="1">对数阻尼 Z-Score 标准化</div>
+  <div class="tag tag-left" style="left:374px; top:433px;" data-edit="1">公平性分析</div>
+
+  <!-- Task 4 Mini-Plot: 3-Panel Evolution of Fairness Scatter Plot -->
+  <div class="plot-card plot-t4" style="left:578px; top:376px; width:196px; height:112px;">
+    <svg viewBox="0 0 192 108" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <!-- Shared subtle pale-gray full-population background scatter cloud -->
+        <g id="t4-bgcloud" fill="#dfdfdf" opacity="0.72">
+          <circle cx="14" cy="78" r="0.9"/><circle cx="19" cy="74" r="1.0"/><circle cx="24" cy="70" r="1.0"/>
+          <circle cx="28" cy="64" r="1.0"/><circle cx="32" cy="56" r="1.0"/><circle cx="34" cy="48" r="1.0"/>
+          <circle cx="36" cy="40" r="1.0"/><circle cx="38" cy="32" r="0.9"/><circle cx="39" cy="24" r="0.8"/>
+          <circle cx="42" cy="68" r="1.0"/><circle cx="44" cy="62" r="1.0"/><circle cx="46" cy="54" r="1.0"/>
+          <circle cx="48" cy="46" r="0.9"/><circle cx="40" cy="74" r="1.0"/><circle cx="45" cy="72" r="1.0"/>
+          <circle cx="30" cy="74" r="1.0"/><circle cx="35" cy="68" r="1.0"/><circle cx="37" cy="60" r="1.0"/>
+          <circle cx="22" cy="78" r="1.0"/><circle cx="26" cy="76" r="1.0"/><circle cx="33" cy="76" r="1.0"/>
+          <circle cx="38" cy="70" r="1.0"/><circle cx="43" cy="58" r="0.9"/><circle cx="26" cy="58" r="0.9"/>
+          <circle cx="31" cy="44" r="0.9"/><circle cx="47" cy="66" r="0.9"/><circle cx="49" cy="60" r="0.8"/>
+          <circle cx="35" cy="34" r="0.8"/><circle cx="37" cy="28" r="0.8"/><circle cx="33" cy="52" r="1.0"/>
+        </g>
+        <!-- Shared base grid + axes for a 52x84 panel -->
+        <g id="t4-axes">
+          <g stroke="#f0f1f3" stroke-width="0.4">
+            <line x1="13" y1="0" x2="13" y2="84"/><line x1="26" y1="0" x2="26" y2="84"/><line x1="39" y1="0" x2="39" y2="84"/>
+            <line x1="0" y1="16" x2="52" y2="16"/><line x1="0" y1="33" x2="52" y2="33"/>
+            <line x1="0" y1="50" x2="52" y2="50"/><line x1="0" y1="67" x2="52" y2="67"/>
+          </g>
+          <line x1="0" y1="84" x2="52" y2="84" stroke="#999999" stroke-width="0.55"/>
+          <line x1="0" y1="0" x2="0" y2="84" stroke="#999999" stroke-width="0.55"/>
+        </g>
+      </defs>
+
+      <rect width="192" height="108" fill="#ffffff"/>
+      <!-- Main micro title -->
+      <rect x="55" y="3.2" width="82" height="1.9" rx="0.5" fill="#2d2d2d"/>
+      <!-- Panel subtitles -->
+      <rect x="24" y="8.2" width="24" height="1.2" fill="#555555"/>
+      <rect x="84" y="8.2" width="26" height="1.2" fill="#555555"/>
+      <rect x="142" y="8.2" width="30" height="1.2" fill="#288878"/>
+
+      <!-- PANEL A: Left (Golden Yellow Scatter) -->
+      <g transform="translate(11,12)">
+        <use href="#t4-axes"/>
+        <use href="#t4-bgcloud"/>
+        <!-- Top-right legend box -->
+        <rect x="33" y="2" width="17.5" height="6.2" fill="#ffffff" stroke="#b5b5b5" stroke-width="0.4"/>
+        <circle cx="35.5" cy="4.0" r="0.7" fill="#cccccc"/><rect x="37.5" y="3.6" width="8" height="0.8" fill="#777777"/>
+        <circle cx="35.5" cy="6.2" r="0.8" fill="#e6c02e"/><rect x="37.5" y="5.8" width="11" height="0.8" fill="#777777"/>
+        <!-- Subtle annotation strip -->
+        <rect x="6" y="24" width="18" height="1.1" fill="#c99c38" opacity="0.65"/>
+        <!-- Golden yellow dots -->
+        <g fill="#e8c330" opacity="0.82">
+          <circle cx="4" cy="79" r="1.1"/><circle cx="7" cy="77" r="1.2"/><circle cx="9" cy="80" r="1.1"/>
+          <circle cx="11" cy="74" r="1.2"/><circle cx="13" cy="78" r="1.2"/><circle cx="15" cy="75" r="1.1"/>
+          <circle cx="17" cy="79" r="1.2"/><circle cx="19" cy="72" r="1.2"/><circle cx="21" cy="76" r="1.2"/>
+          <circle cx="23" cy="68" r="1.2"/><circle cx="25" cy="73" r="1.2"/><circle cx="26" cy="64" r="1.1"/>
+          <circle cx="28" cy="70" r="1.2"/><circle cx="29" cy="58" r="1.2"/><circle cx="31" cy="65" r="1.1"/>
+          <circle cx="32" cy="52" r="1.2"/><circle cx="34" cy="60" r="1.2"/><circle cx="35" cy="46" r="1.2"/>
+          <circle cx="37" cy="54" r="1.1"/><circle cx="38" cy="43" r="1.1"/><circle cx="40" cy="68" r="1.0"/>
+          <circle cx="42" cy="71" r="1.0"/><circle cx="44" cy="61" r="1.0"/><circle cx="46" cy="48" r="1.0"/>
+          <circle cx="27" cy="48" r="1.1"/><circle cx="31" cy="44" r="1.1"/><circle cx="36" cy="18" r="1.1"/>
+          <circle cx="16" cy="70" r="1.1"/><circle cx="22" cy="62" r="1.1"/><circle cx="12" cy="80" r="1.1"/>
+          <circle cx="20" cy="80" r="1.1"/><circle cx="26" cy="78" r="1.1"/><circle cx="32" cy="74" r="1.0"/>
+        </g>
+      </g>
+
+      <!-- PANEL B: Middle (Rose-Coral Scatter + Linear Diagonal Line) -->
+      <g transform="translate(71,12)">
+        <use href="#t4-axes"/>
+        <use href="#t4-bgcloud"/>
+        <!-- Top-right legend box -->
+        <rect x="31.5" y="2" width="19" height="8" fill="#ffffff" stroke="#b5b5b5" stroke-width="0.4"/>
+        <circle cx="34" cy="4.0" r="0.7" fill="#cccccc"/><rect x="36" y="3.6" width="8" height="0.8" fill="#777777"/>
+        <circle cx="34" cy="6.0" r="0.8" fill="#dc6a6a"/><rect x="36" y="5.6" width="12" height="0.8" fill="#777777"/>
+        <line x1="33" y1="8.0" x2="35.5" y2="8.0" stroke="#d46868" stroke-width="0.7" stroke-dasharray="1.2,0.8"/>
+        <rect x="36.5" y="7.6" width="9" height="0.8" fill="#777777"/>
+        <!-- Linear bias diagonal dashed red line -->
+        <line x1="0.8" y1="1.5" x2="39.5" y2="83.5" stroke="#d66c6c" stroke-width="0.75" stroke-dasharray="2,1.2" opacity="0.82"/>
+        <rect x="16" y="22" width="19" height="1.1" fill="#c25858" opacity="0.65"/>
+        <!-- Rose-coral dots -->
+        <g fill="#dc6868" opacity="0.8">
+          <circle cx="5" cy="79" r="1.1"/><circle cx="8" cy="77" r="1.2"/><circle cx="10" cy="80" r="1.1"/>
+          <circle cx="12" cy="74" r="1.2"/><circle cx="14" cy="78" r="1.2"/><circle cx="16" cy="75" r="1.1"/>
+          <circle cx="18" cy="79" r="1.2"/><circle cx="20" cy="72" r="1.2"/><circle cx="22" cy="76" r="1.2"/>
+          <circle cx="24" cy="68" r="1.2"/><circle cx="26" cy="73" r="1.2"/><circle cx="27" cy="63" r="1.1"/>
+          <circle cx="29" cy="70" r="1.2"/><circle cx="30" cy="58" r="1.2"/><circle cx="32" cy="65" r="1.1"/>
+          <circle cx="33" cy="52" r="1.2"/><circle cx="35" cy="60" r="1.2"/><circle cx="36" cy="46" r="1.2"/>
+          <circle cx="38" cy="54" r="1.1"/><circle cx="39" cy="43" r="1.1"/><circle cx="41" cy="68" r="1.0"/>
+          <circle cx="43" cy="71" r="1.0"/><circle cx="45" cy="61" r="1.0"/><circle cx="47" cy="48" r="1.0"/>
+          <circle cx="28" cy="48" r="1.1"/><circle cx="32" cy="44" r="1.1"/><circle cx="36" cy="18" r="1.1"/>
+          <circle cx="17" cy="70" r="1.1"/><circle cx="23" cy="62" r="1.1"/><circle cx="13" cy="80" r="1.1"/>
+          <circle cx="21" cy="80" r="1.1"/><circle cx="27" cy="78" r="1.1"/>
+        </g>
+      </g>
+
+      <!-- PANEL C: Right (Teal + Dark-Teal Highlights + Convex Log-Damping Curve) -->
+      <g transform="translate(131,12)">
+        <use href="#t4-axes"/>
+        <use href="#t4-bgcloud"/>
+        <!-- Top-right legend box -->
+        <rect x="31.5" y="2" width="19" height="9.8" fill="#ffffff" stroke="#b5b5b5" stroke-width="0.4"/>
+        <circle cx="34" cy="3.8" r="0.7" fill="#cccccc"/><rect x="36" y="3.4" width="8" height="0.8" fill="#777777"/>
+        <circle cx="34" cy="5.8" r="0.8" fill="#2a9c8a"/><rect x="36" y="5.4" width="12" height="0.8" fill="#777777"/>
+        <circle cx="34" cy="7.8" r="0.9" fill="#1d5b50"/><rect x="36" y="7.4" width="10" height="0.8" fill="#777777"/>
+        <line x1="32.8" y1="9.8" x2="35.6" y2="9.8" stroke="#229684" stroke-width="0.9"/>
+        <rect x="36.5" y="9.4" width="10" height="0.8" fill="#777777"/>
+        <!-- Convex decaying log-damping curve -->
+        <path d="M0.8,44 Q11,76 32,81.5 T51,83.5" fill="none" stroke="#229684" stroke-width="0.95"/>
+        <rect x="31" y="61.5" width="19" height="1.1" fill="#228c7b" opacity="0.75"/>
+        <!-- Teal scatter cloud -->
+        <g fill="#2b9d8b" opacity="0.82">
+          <circle cx="4" cy="79" r="1.1"/><circle cx="7" cy="77" r="1.2"/><circle cx="9" cy="80" r="1.1"/>
+          <circle cx="11" cy="74" r="1.2"/><circle cx="13" cy="78" r="1.2"/><circle cx="15" cy="75" r="1.1"/>
+          <circle cx="17" cy="79" r="1.2"/><circle cx="19" cy="72" r="1.2"/><circle cx="21" cy="76" r="1.2"/>
+          <circle cx="23" cy="68" r="1.2"/><circle cx="25" cy="73" r="1.2"/><circle cx="26" cy="64" r="1.1"/>
+          <circle cx="28" cy="70" r="1.2"/><circle cx="29" cy="58" r="1.2"/><circle cx="31" cy="65" r="1.1"/>
+          <circle cx="32" cy="52" r="1.2"/><circle cx="34" cy="60" r="1.2"/><circle cx="35" cy="46" r="1.2"/>
+          <circle cx="37" cy="54" r="1.1"/><circle cx="40" cy="68" r="1.0"/><circle cx="42" cy="71" r="1.0"/>
+          <circle cx="45" cy="61" r="1.0"/><circle cx="20" cy="80" r="1.1"/><circle cx="12" cy="80" r="1.1"/>
+        </g>
+        <!-- Highlighted larger dark forest-teal circles -->
+        <g fill="#1c5c50" stroke="#ffffff" stroke-width="0.35">
+          <circle cx="36" cy="14" r="1.5"/><circle cx="36" cy="30" r="1.4"/><circle cx="33" cy="45" r="1.4"/>
+          <circle cx="29" cy="48" r="1.4"/><circle cx="31" cy="55" r="1.4"/><circle cx="24" cy="59" r="1.4"/>
+          <circle cx="27" cy="64" r="1.4"/><circle cx="44" cy="48" r="1.4"/><circle cx="47" cy="51" r="1.4"/>
+          <circle cx="29" cy="70" r="1.4"/><circle cx="23" cy="71" r="1.4"/><circle cx="15" cy="72" r="1.4"/>
+        </g>
+      </g>
+
+      <!-- Micro bottom axis labels -->
+      <rect x="30" y="101.5" width="14" height="1.2" fill="#777777"/>
+      <rect x="90" y="101.5" width="14" height="1.2" fill="#777777"/>
+      <rect x="150" y="101.5" width="14" height="1.2" fill="#777777"/>
+      <rect x="4" y="47" width="1.2" height="14" fill="#777777"/>
+    </svg>
+  </div>
+
+  <!-- Solid Neutral-Gray Flat-Head Block Arrows (True 1:1 Original Routing) -->
+  <svg class="wires" viewBox="0 0 800 512" xmlns="http://www.w3.org/2000/svg">
+    <!-- 1. Input Bar -> Top border of Task 1 zone (cx=414, y=42..68) -->
+    <polygon points="409,42 419,42 419,58 424,58 414,68 404,58 409,58" fill="var(--c5)"/>
+
+    <!-- 2. Input Bar -> Task 3 node 1 (long vertical shaft, cx=697, y=42..241) -->
+    <polygon points="692,42 702,42 702,230 707,230 697,241 687,230 692,230" fill="var(--c5)"/>
+
+    <!-- 3. Task 1 node 1 -> Task 1 node 2 (cx=385, y=125..152) -->
+    <polygon points="380,125 390,125 390,142 395,142 385,152 375,142 380,142" fill="var(--c5)"/>
+
+    <!-- 4. Task 1 node 2 -> Task 2 node 1 (cx=384, y=178..241) -->
+    <polygon points="379,178 389,178 389,230 394,230 384,241 374,230 379,230" fill="var(--c5)"/>
+
+    <!-- 5. Task 2 node 1 -> Task 2 node 2 (left-of-center, cx=266, y=267..304) -->
+    <polygon points="261,267 271,267 271,293 276,293 266,304 256,293 261,293" fill="var(--c5)"/>
+
+    <!-- 6. Task 2 node 2 -> Task 4 node 1 (right side of T2, cx=399, y=330..394) -->
+    <polygon points="394,330 404,330 404,383 409,383 399,394 389,383 394,383" fill="var(--c5)"/>
+
+    <!-- 7. Task 3 node 1 -> Task 3 node 2 (left-of-center, cx=615, y=267..296) -->
+    <polygon points="610,267 620,267 620,286 625,286 615,296 605,286 610,286" fill="var(--c5)"/>
+
+    <!-- 8. Task 3 -> Task 4 node 1 (STRAIGHT VERTICAL, cx=524, y=335..394) -->
+    <polygon points="519,335 529,335 529,383 534,383 524,394 514,383 519,383" fill="var(--c5)"/>
+
+    <!-- 9. Task 4 node 1 -> Task 4 node 2 (cx=355, y=420..465) -->
+    <polygon points="350,420 360,420 360,454 365,454 355,465 345,454 350,454" fill="var(--c5)"/>
+  </svg>
+
+</div>
+</body>
+</html>

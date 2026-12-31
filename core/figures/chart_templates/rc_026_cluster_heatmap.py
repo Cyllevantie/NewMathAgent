@@ -179,8 +179,8 @@ fig = plt.figure(figsize=(15.5, 9.2), facecolor='#FFFFFF')
 gs_outer = gridspec.GridSpec(
     3, 5,
     height_ratios=[0.85, 0.22, 4.8],
-    width_ratios=[1.15, 1.0, 0.16, 3.6, 1.42],
-    wspace=0.08,
+    width_ratios=[1.15, 1.0, 0.16, 3.6, 1.55],
+    wspace=0.14,
     hspace=0.06,
     left=0.045, right=0.955, top=0.91, bottom=0.12
 )
@@ -202,13 +202,16 @@ ax_sil = fig.add_subplot(gs_outer[2, 4])
 ax_heatmap.set_xlim(0, n_cols)
 ax_heatmap.set_ylim(n_rows, 0)
 
-# 为了模块1(cols 0..4)与模块2(cols 4..12)之间有清晰双白线分隔，采用 imshow 直接渲染
-im = ax_heatmap.imshow(
+# 为了模块1(cols 0..4)与模块2(cols 4..12)之间有清晰双白线分隔，采用矢量 pcolormesh 精确对齐单元格边界
+im = ax_heatmap.pcolormesh(
+    np.arange(n_cols + 1),
+    np.arange(n_rows + 1),
     Z_plot,
     cmap=cmap,
     vmin=-2, vmax=2,
-    aspect='auto',
-    interpolation='nearest'
+    shading='flat',
+    edgecolors='none',
+    rasterized=False
 )
 
 # 模块间留白分隔线（白色宽缝）
@@ -328,10 +331,15 @@ ax_left_info.text(
     transform=ax_left_info.transAxes,
     ha='left', va='bottom', fontsize=10.5, fontweight='bold', color='#111111'
 )
+src_c1 = PALETTE[0] if len(PALETTE) >= 1 else '#5b9bd5'
+src_c2 = PALETTE[1] if len(PALETTE) >= 2 else '#ed7d31'
+src_c3 = PALETTE[2] if len(PALETTE) >= 3 else '#56b49a'
+src_c4 = PALETTE[3] if len(PALETTE) >= 4 else '#9e7b66'
+
 legend_handles = [
-    Patch(facecolor='#5b9bd5', edgecolor='none', label='来源甲'),
-    Patch(facecolor='#ed7d31', edgecolor='none', label='来源乙'),
-    Patch(facecolor='#56b49a', edgecolor='none', label='来源丙'),
+    Patch(facecolor=src_c1, edgecolor='none', label='来源甲'),
+    Patch(facecolor=src_c2, edgecolor='none', label='来源乙'),
+    Patch(facecolor=src_c3, edgecolor='none', label='来源丙'),
 ]
 ax_left_info.legend(
     handles=legend_handles,
@@ -414,8 +422,8 @@ ax_source_bar.set_xlim(0, 1)
 ax_source_bar.set_ylim(n_rows, 0)
 ax_source_bar.axis('off')
 
-# 簇对应来源色彩（簇1=来源乙橙，簇2=来源甲蓝，簇3=来源丙绿）
-source_colors = ['#ed7d31'] * 5 + ['#5b9bd5'] * 5 + ['#56b49a'] * 6
+# 簇对应来源色彩（与动态调色板绑定：簇1=来源乙，簇2=来源甲，簇3=来源丙）
+source_colors = [src_c2] * 5 + [src_c1] * 5 + [src_c3] * 6
 for r_idx in range(n_rows):
     rect = Rectangle(
         (0.15, r_idx + 0.08), 0.70, 0.84,
@@ -442,7 +450,7 @@ for c_idx, col_name in enumerate(cols_plot):
 # ==========================================
 # 7. 右侧行样本名称 + 轮廓宽度水平条形图 (ax_sil)
 # ==========================================
-bar_colors = ['#7f7f7f' if s >= 0 else '#9e7b66' for s in sil_plot]
+bar_colors = ['#7f7f7f' if s >= 0 else src_c4 for s in sil_plot]
 y_positions = np.arange(n_rows) + 0.5
 
 ax_sil.barh(
@@ -472,20 +480,20 @@ ax_sil.tick_params(axis='x', length=3.5, pad=3)
 # 垂直虚线基准线 x=0
 ax_sil.axvline(0.0, color='#333333', linestyle='--', linewidth=0.9, zorder=3)
 
-# 右侧水平条形图纵轴标签（行工况名称）置于条形图左侧安全偏移处
+# 右侧轮廓宽度条形图列标题（使用 axes 归一化坐标，避免数据坐标越界撑大画布）
 ax_sil.text(
-    0.50 * (n_rows), -0.75,
+    0.50, 1.02,
     '轮廓宽度 s',
+    transform=ax_sil.transAxes,
     ha='center', va='bottom', fontsize=9.8, fontweight='bold', color='#111111'
 )
 
-# 在每个条形左侧标注工况名称（利用负坐标与留白安全区避免与主热图重叠）
-# 由于 ax_sil 与 ax_heatmap 间已有显式 wspace，使用平移坐标绘制右侧行标签
+# 在每个条形左侧标注工况名称（预留与主热图之间的安全间隔）
 for r_idx, row_name in enumerate(all_rows):
     ax_sil.text(
-        -0.01, r_idx + 0.5, row_name,
+        -0.05, r_idx + 0.5, row_name,
         ha='right', va='center',
-        fontsize=8.8, color='#222222',
+        fontsize=8.6, color='#222222',
         transform=ax_sil.get_yaxis_transform(),
         clip_on=False
     )
@@ -502,7 +510,11 @@ for r_idx, val in annot_y_list:
 # ==========================================
 # 8. 微调标签与安全边距，保证输出整洁无重叠
 # ==========================================
-# 增加底部边距并在保存时使用 bbox_inches='tight'
-fig.subplots_adjust(left=0.045, right=0.955, top=0.91, bottom=0.14)
+# 微调右侧轮廓图轴位，为行标签留出舒适的左侧间隔
+pos_hm = ax_heatmap.get_position()
+pos_sil = ax_sil.get_position()
+shift_x = max(0.0, (pos_hm.x1 + 0.058) - pos_sil.x0)
+if shift_x > 0:
+    ax_sil.set_position([pos_sil.x0 + shift_x, pos_sil.y0, max(0.10, pos_sil.width - shift_x * 0.4), pos_sil.height])
 
-fig.savefig("out.png", dpi=200, bbox_inches="tight", facecolor="white")
+fig.savefig("out.png", dpi=200, bbox_inches="tight", pad_inches=0.14, facecolor="white")

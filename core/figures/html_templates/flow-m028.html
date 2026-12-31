@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m028</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1a1a1a;
+    --ink-secondary: #2e2e2e;
+    --ink-muted: #5c5c5c;
+    --grid-line: #d5e3e0;
+
+    /* Phase I: Soft Sky Blue (exact native palette) */
+    --c1: #9eb6e1;
+    --c1-soft: #ecf3fa;
+    --c1-tint: #b8cfe9;
+    --c1-ink: #1a1a1a;
+
+    /* Phase II: Soft Blush Pink */
+    --c2: #e5aec8;
+    --c2-soft: #f4dfe3;
+    --c2-tint: #eac2d3;
+    --c2-ink: #1a1a1a;
+
+    /* Phase III: Soft Botanical Sage Green */
+    --c3: #84ba62;
+    --c3-soft: #edf6e8;
+    --c3-tint: #b6d4a2;
+    --c3-ink: #1a1a1a;
+
+    /* Phase IV: Soft Warm Cream & Butter Gold */
+    --c4: #edd9a6;
+    --c4-soft: #fcf6e7;
+    --c4-tint: #f9e6a3;
+    --c4-ink: #1a1a1a;
+
+    /* Bridges, Brackets & Phase III Arrows: Muted Lavender */
+    --c5: #aaa1c4;
+    --c5-soft: #ece9f4;
+    --c5-tint: #d5cfe4;
+    --c5-ink: #4a4164;
+
+    /* Apricot Specificity Card & Warm Champagne-Gold Centerpiece */
+    --c6: #b5955a;
+    --c6-soft: #f7e8be;
+    --c6-tint: #f7d9bf;
+    --c6-ink: #8a6c3a;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 800px;
+    height: 552px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 552px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Connector SVG overlay */
+  .conn-svg {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 552px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Four outer Phase zone containers — soft rounded corners, solid pastel border, subtle print lift */
+  .zone {
+    position: absolute;
+    border-radius: 14px;
+    border: 2.3px solid var(--grid-line);
+    box-shadow: 0 2px 5px rgba(30, 35, 45, 0.055);
+    z-index: 2;
+  }
+
+  .z1 {
+    left: 14px;
+    top: 14px;
+    width: 276px;
+    height: 256px;
+    background: var(--c1-soft);
+    border-color: var(--c1);
+  }
+
+  .z2 {
+    left: 14px;
+    top: 320px;
+    width: 432px;
+    height: 218px;
+    background: var(--c2-soft);
+    border-color: var(--c2);
+  }
+
+  .z3 {
+    left: 464px;
+    top: 334px;
+    width: 322px;
+    height: 204px;
+    background: var(--c3-soft);
+    border-color: var(--c3);
+  }
+
+  .z4 {
+    left: 304px;
+    top: 14px;
+    width: 482px;
+    height: 170px;
+    background: var(--c4-soft);
+    border-color: var(--c4);
+  }
+
+  /* Flat borderless academic pastel boxes (subtle 4px corners, zero shadows/borders) */
+  .node {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 4px;
+    border: none;
+    z-index: 5;
+    font-size: 14.2px;
+    font-weight: 400;
+    line-height: 1.24;
+    color: var(--ink-primary);
+    padding: 3px 4px;
+  }
+
+  /* Bold serif phase titles directly on zone background (no pills) */
+  .phase-title {
+    position: absolute;
+    z-index: 5;
+    font-size: 14.2px;
+    font-weight: 700;
+    line-height: 1.22;
+    color: var(--ink-primary);
+    text-align: center;
+  }
+
+  /* ========== PHASE I ========== */
+  .z1-title {
+    left: 17px;
+    top: 30px;
+    width: 68px;
+    line-height: 1.28;
+  }
+
+  .n1-raw {
+    left: 88px;
+    top: 22px;
+    width: 136px;
+    height: 52px;
+    background: color-mix(in srgb, var(--c1-tint) 68%, var(--c1-soft) 32%);
+    line-height: 1.18;
+  }
+
+  .n1-prep {
+    left: 106px;
+    top: 88px;
+    width: 100px;
+    height: 24px;
+    background: var(--c1-tint);
+  }
+
+  .n1-task1 {
+    left: 28px;
+    top: 126px;
+    width: 248px;
+    height: 32px;
+    background: color-mix(in srgb, var(--c1-tint) 28%, var(--c1-soft) 72%);
+  }
+
+  .n1-opt {
+    left: 86px;
+    top: 172px;
+    width: 140px;
+    height: 36px;
+    background: color-mix(in srgb, var(--c1) 42%, var(--c1-soft) 58%);
+    line-height: 1.18;
+  }
+
+  .n1-out {
+    left: 76px;
+    top: 222px;
+    width: 160px;
+    height: 36px;
+    background: color-mix(in srgb, var(--c1-tint) 62%, var(--c1-soft) 38%);
+    line-height: 1.18;
+  }
+
+  /* ========== PHASE II ========== */
+  .n2-col {
+    width: 124px;
+    line-height: 1.2;
+  }
+
+  .c2-x1 { left: 28px; }
+  .c2-x2 { left: 168px; }
+  .c2-x3 { left: 308px; }
+
+  .n2-top {
+    top: 336px;
+    height: 42px;
+    background: var(--c2);
+  }
+
+  .n2-mid {
+    top: 396px;
+    height: 42px;
+    background: var(--c2-tint);
+  }
+
+  .n2-bot {
+    top: 456px;
+    height: 46px;
+    background: color-mix(in srgb, var(--c2-tint) 86%, var(--c6) 14%);
+  }
+
+  .z2-title {
+    left: 28px;
+    top: 511px;
+    width: 404px;
+    font-size: 14.8px;
+    letter-spacing: 0.3px;
+  }
+
+  /* ========== PHASE III ========== */
+  .z3-title {
+    left: 468px;
+    top: 342px;
+    width: 82px;
+    line-height: 1.16;
+  }
+
+  .n3-task5 {
+    left: 554px;
+    top: 354px;
+    width: 150px;
+    height: 42px;
+    background: var(--c3-tint);
+    line-height: 1.2;
+  }
+
+  .n3-card {
+    top: 410px;
+    width: 69px;
+    height: 112px;
+    line-height: 1.24;
+    padding: 4px 2px;
+  }
+
+  .c3-x1 {
+    left: 473px;
+    background: color-mix(in srgb, var(--c3-tint) 24%, var(--c3-soft) 76%);
+  }
+
+  .c3-x2 {
+    left: 551px;
+    background: color-mix(in srgb, var(--c3-tint) 76%, var(--grid-line) 24%);
+  }
+
+  .c3-x3 {
+    left: 629px;
+    background: color-mix(in srgb, var(--c3) 56%, var(--c5-tint) 44%);
+  }
+
+  .c3-x4 {
+    left: 707px;
+    background: color-mix(in srgb, var(--c3-tint) 40%, var(--c3-soft) 60%);
+  }
+
+  /* ========== PHASE IV ========== */
+  .z4-title {
+    left: 312px;
+    top: 22px;
+    width: 126px;
+    line-height: 1.22;
+  }
+
+  .n4-final {
+    left: 316px;
+    top: 72px;
+    width: 118px;
+    height: 54px;
+    background: color-mix(in srgb, var(--c4-tint) 42%, var(--c4-soft) 58%);
+    line-height: 1.22;
+  }
+
+  .n4-spec-top {
+    left: 486px;
+    top: 29px;
+    width: 158px;
+    height: 50px;
+    background: color-mix(in srgb, var(--c4-tint) 82%, var(--c4-soft) 18%);
+    line-height: 1.24;
+  }
+
+  .n4-spec-bot {
+    left: 486px;
+    top: 119px;
+    width: 158px;
+    height: 50px;
+    background: var(--c6-tint);
+    line-height: 1.24;
+  }
+
+  .n4-hist {
+    left: 684px;
+    top: 67px;
+    width: 88px;
+    height: 64px;
+    background: var(--c4-tint);
+    line-height: 1.2;
+  }
+
+  /* ========== BORDERLESS WARM-GOLD CENTERPIECE WORDMARK ========== */
+  .center-mark {
+    position: absolute;
+    left: 372px;
+    top: 200px;
+    width: 318px;
+    height: 120px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  .center-bg-svg {
+    position: absolute;
+    inset: 0;
+    width: 318px;
+    height: 120px;
+    z-index: 1;
+  }
+
+  .center-word-top {
+    position: relative;
+    z-index: 2;
+    font-family: "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", sans-serif;
+    font-size: 32px;
+    font-weight: 900;
+    letter-spacing: 3.5px;
+    line-height: 1.36;
+    color: var(--c6-ink);
+    padding-left: 3.5px;
+  }
+
+  .center-row-bot {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 1px;
+  }
+
+  .center-sub {
+    font-family: "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", sans-serif;
+    font-size: 14.2px;
+    font-weight: 700;
+    line-height: 1.34;
+    text-align: right;
+    color: var(--c6);
+    letter-spacing: 0.8px;
+    margin-top: 0;
+  }
+
+  .center-word-bot {
+    font-family: "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", sans-serif;
+    font-size: 32px;
+    font-weight: 900;
+    letter-spacing: 3.5px;
+    line-height: 1.34;
+    color: var(--c6-ink);
+    margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- 4 Zone Containers -->
+  <div class="zone z1"></div>
+  <div class="zone z2"></div>
+  <div class="zone z3"></div>
+  <div class="zone z4"></div>
+
+  <!-- Connectors SVG Layer (1:1 flat block arrows & rounded pipes) -->
+  <svg class="conn-svg" viewBox="0 0 800 552" xmlns="http://www.w3.org/2000/svg">
+    <!-- Phase I internal downward flat block arrows (cx = 156, fill = #d5e3e0) -->
+    <polygon points="153,74 159,74 159,81 163,81 156,88 149,81 153,81" fill="var(--grid-line)"/>
+    <polygon points="153,112 159,112 159,119 163,119 156,126 149,119 153,119" fill="var(--grid-line)"/>
+    <polygon points="153,158 159,158 159,165 163,165 156,172 149,165 153,165" fill="var(--grid-line)"/>
+    <polygon points="153,208 159,208 159,215 163,215 156,222 149,215 153,215" fill="var(--grid-line)"/>
+
+    <!-- Phase I -> Phase II 3-prong rounded tree pipe (soft sage #d5e3e0, exact S-bend to Col 2 cx=230) -->
+    <path d="M156 258 L156 262 Q156 268 164 268 L220 268 Q230 268 230 278 L230 328"
+          fill="none" stroke="var(--grid-line)" stroke-width="6.8" stroke-linecap="butt" stroke-linejoin="round"/>
+    <path d="M230 294 L104 294 Q90 294 90 308 L90 328"
+          fill="none" stroke="var(--grid-line)" stroke-width="6.8" stroke-linecap="butt" stroke-linejoin="round"/>
+    <path d="M230 294 L356 294 Q370 294 370 308 L370 328"
+          fill="none" stroke="var(--grid-line)" stroke-width="6.8" stroke-linecap="butt" stroke-linejoin="round"/>
+    <!-- 3 crisp arrowheads touching Phase II Row 1 top edge (y=336) -->
+    <polygon points="82.5,327 97.5,327 90,336" fill="var(--grid-line)"/>
+    <polygon points="222.5,327 237.5,327 230,336" fill="var(--grid-line)"/>
+    <polygon points="362.5,327 377.5,327 370,336" fill="var(--grid-line)"/>
+
+    <!-- Phase II internal downward flat block arrows (3 columns x 2, soft sage #d5e3e0) -->
+    <!-- Col 1 (cx=90) -->
+    <polygon points="87,378 93,378 93,388 97,388 90,396 83,388 87,388" fill="var(--grid-line)"/>
+    <polygon points="87,438 93,438 93,448 97,448 90,456 83,448 87,448" fill="var(--grid-line)"/>
+    <!-- Col 2 (cx=230) -->
+    <polygon points="227,378 233,378 233,388 237,388 230,396 223,388 227,388" fill="var(--grid-line)"/>
+    <polygon points="227,438 233,438 233,448 237,448 230,456 223,448 227,448" fill="var(--grid-line)"/>
+    <!-- Col 3 (cx=370) -->
+    <polygon points="367,378 373,378 373,388 377,388 370,396 363,388 367,388" fill="var(--grid-line)"/>
+    <polygon points="367,438 373,438 373,448 377,448 370,456 363,448 367,448" fill="var(--grid-line)"/>
+
+    <!-- Phase II -> Phase III horizontal muted-lavender bridge block arrow -->
+    <polygon points="446,431 457,431 457,427 464,434 457,441 457,437 446,437" fill="var(--c5)"/>
+
+    <!-- Phase III internal horizontal small lavender block arrows (9px gaps: 542..551, 620..629, 698..707) -->
+    <polygon points="542.5,463.5 546.5,463.5 546.5,460.8 551,466 546.5,471.2 546.5,468.5 542.5,468.5" fill="var(--c5)"/>
+    <polygon points="620.5,463.5 624.5,463.5 624.5,460.8 629,466 624.5,471.2 624.5,468.5 620.5,468.5" fill="var(--c5)"/>
+    <polygon points="698.5,463.5 702.5,463.5 702.5,460.8 707,466 702.5,471.2 702.5,468.5 698.5,468.5" fill="var(--c5)"/>
+
+    <!-- Phase III -> Phase IV clean vertical upward lavender block arrow (unobstructed) -->
+    <polygon points="723,334 723,197 717,197 728,184 739,197 733,197 733,334" fill="var(--c5)"/>
+
+    <!-- Phase IV right-to-left split bracket (Hist -> Spec1 & Spec2, symmetric around y=99) -->
+    <path d="M684 99 L666 99" fill="none" stroke="var(--c5)" stroke-width="4.4" stroke-linecap="butt"/>
+    <path d="M666 99 L666 62 Q666 54 658 54 L652 54" fill="none" stroke="var(--c5)" stroke-width="4.4" stroke-linejoin="round"/>
+    <path d="M666 99 L666 136 Q666 144 658 144 L652 144" fill="none" stroke="var(--c5)" stroke-width="4.4" stroke-linejoin="round"/>
+    <polygon points="653,48.5 653,59.5 644,54" fill="var(--c5)"/>
+    <polygon points="653,138.5 653,149.5 644,144" fill="var(--c5)"/>
+
+    <!-- Phase IV right-to-left curly-brace merge bracket (Spec1 & Spec2 -> Final, symmetric around y=99) -->
+    <path d="M486 54 L471 54 Q462 54 462 64 L462 89 Q462 99 452 99 L442 99" fill="none" stroke="var(--c5)" stroke-width="4.4" stroke-linejoin="round"/>
+    <path d="M486 144 L471 144 Q462 144 462 134 L462 109 Q462 99 452 99" fill="none" stroke="var(--c5)" stroke-width="4.4" stroke-linejoin="round"/>
+    <polygon points="444,93.5 444,104.5 434,99" fill="var(--c5)"/>
+  </svg>
+
+  <!-- ========== BORDERLESS WARM-GOLD CENTERPIECE ========== -->
+  <div class="center-mark">
+    <svg class="center-bg-svg" viewBox="0 0 318 116" xmlns="http://www.w3.org/2000/svg">
+      <!-- Subtle diamond-glint gold shimmer accents cleanly flanking text area (borderless on white canvas) -->
+      <path d="M18 18 L20.5 23.5 L26 26 L20.5 28.5 L18 34 L15.5 28.5 L10 26 L15.5 23.5 Z" fill="var(--c6)" opacity="0.52"/>
+      <path d="M300 16 L302.5 22 L308.5 24.5 L302.5 27 L300 33 L297.5 27 L291.5 24.5 L297.5 22 Z" fill="var(--c6)" opacity="0.55"/>
+      <path d="M298 84 L300 88 L304 90 L300 92 L298 96 L296 92 L292 90 L296 88 Z" fill="var(--c6)" opacity="0.46"/>
+      <path d="M14 82 L15.5 86 L19.5 87.5 L15.5 89 L14 93 L12.5 89 L8.5 87.5 L12.5 86 Z" fill="var(--c6)" opacity="0.42"/>
+      <polygon points="34,14 36.5,17 34,20 31.5,17" fill="var(--c6-soft)"/>
+      <polygon points="284,13 286.5,16 284,19 281.5,16" fill="var(--c6-soft)"/>
+      <polygon points="284,99 286.5,102 284,105 281.5,102" fill="var(--c6-soft)"/>
+      <polygon points="28,100 30.5,103 28,106 25.5,103" fill="var(--c6-soft)"/>
+    </svg>
+    <div class="center-word-top" data-edit="1">综合建模体系</div>
+    <div class="center-row-bot">
+      <div class="center-sub" data-edit="1">四阶段<br>闭环式</div>
+      <div class="center-word-bot" data-edit="1">评估与验证</div>
+    </div>
+  </div>
+
+  <!-- ========== PHASE I CONTENT ========== -->
+  <div class="phase-title z1-title" data-edit="1">阶段一：<br>数据基础<br>与<br>重构</div>
+  <div class="node n1-raw" data-edit="1">原始观测数据：<br>多周期评分<br>+ 淘汰记录</div>
+  <div class="node n1-prep" data-edit="1">数据预处理</div>
+  <div class="node n1-task1" data-edit="1">任务 1：隐式投票与偏好重构</div>
+  <div class="node n1-opt" data-edit="1">全局约束<br>优化模型</div>
+  <div class="node n1-out" data-edit="1">重构偏好得分矩阵<br>与分布规律</div>
+
+  <!-- ========== PHASE II CONTENT ========== -->
+  <!-- Column 1 -->
+  <div class="node n2-col c2-x1 n2-top" data-edit="1">任务 2：反事实<br>历史规则推演</div>
+  <div class="node n2-col c2-x1 n2-mid" data-edit="1">排名—比例规则<br>双轨仿真</div>
+  <div class="node n2-col c2-x1 n2-bot" data-edit="1">结论：规则引发<br>差距压缩效应</div>
+
+  <!-- Column 2 -->
+  <div class="node n2-col c2-x2 n2-top" data-edit="1">任务 3：裁决挽救<br>政策偏差分析</div>
+  <div class="node n2-col c2-x2 n2-mid" data-edit="1">Logistic 回归<br>与偏差检验</div>
+  <div class="node n2-col c2-x2 n2-bot" data-edit="1">结论：评分正交<br>与结构性偏差</div>
+
+  <!-- Column 3 -->
+  <div class="node n2-col c2-x3 n2-top" data-edit="1">任务 4：存留周期<br>与驱动因子</div>
+  <div class="node n2-col c2-x3 n2-mid" data-edit="1">LMM 与 Cox<br>比例风险模型</div>
+  <div class="node n2-col c2-x3 n2-bot" data-edit="1">结论：实力核心<br>与随机扰动效应</div>
+
+  <div class="phase-title z2-title" data-edit="1">阶段二：多维机理诊断</div>
+
+  <!-- ========== PHASE III CONTENT ========== -->
+  <div class="phase-title z3-title" data-edit="1">阶段三：<br>自适应<br>择优系统<br>设计</div>
+  <div class="node n3-task5" data-edit="1">任务 5：闭环控制<br>系统构建</div>
+
+  <div class="node n3-card c3-x1" data-edit="1">反馈<br>控制<br>核心<br>模型</div>
+  <div class="node n3-card c3-x2" data-edit="1">一致性<br>指标：<br>Spearman<br>ρ</div>
+  <div class="node n3-card c3-x3" data-edit="1">动态<br>评委<br>权重<br>调节</div>
+  <div class="node n3-card c3-x4" data-edit="1">自适应<br>规则<br>+<br>择优<br>豁免</div>
+
+  <!-- ========== PHASE IV CONTENT ========== -->
+  <div class="phase-title z4-title" data-edit="1">阶段四：<br>仿真验证与输出</div>
+  <div class="node n4-final" data-edit="1">最终建模结论<br>与政策建议</div>
+  <div class="node n4-spec-top" data-edit="1">特异性检验：<br>拦截异常失真结果</div>
+  <div class="node n4-spec-bot" data-edit="1">特异性检验：<br>保留正常公平结果</div>
+  <div class="node n4-hist" data-edit="1">历史周期<br>仿真回测<br>验证</div>
+</div>
+</body>
+</html>

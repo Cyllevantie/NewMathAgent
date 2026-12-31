@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>三栏四部研究路线与验证框架图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1a1a1a;
+    --ink-secondary: #4a4a4a;
+    --ink-muted: #6e6e6e;
+    --grid-line: #d4d4d4;
+
+    /* Part I: 暖琥珀橙（层次化建模与扩展） */
+    --c1: #e78b04;
+    --c1-soft: #fff8ed;
+    --c1-tint: #fde8c8;
+    --c1-ink: #e78b04;
+
+    /* Part II: 天空蓝（数值求解与验证） */
+    --c2: #80b0dd;
+    --c2-soft: #f4f9fd;
+    --c2-tint: #dcebf8;
+    --c2-ink: #79acdc;
+
+    /* Part III: 钢靛蓝（灵敏度分析） */
+    --c3: #4c75a1;
+    --c3-soft: #f3f6fa;
+    --c3-tint: #dce5f0;
+    --c3-ink: #436e9e;
+
+    /* Part IV: 鲜草绿（结果评价与推广） */
+    --c4: #70ad48;
+    --c4-soft: #f4faf0;
+    --c4-tint: #dff0d4;
+    --c4-ink: #70ad48;
+
+    /* Part I–IV 统一标题框：玫瑰褐棕 */
+    --c5: #a56c63;
+    --c5-soft: #fbf5f4;
+    --c5-tint: #efe0dd;
+    --c5-ink: #8d6c67;
+
+    /* 辅助中性色 */
+    --c6: #6b7280;
+    --c6-soft: #f9fafb;
+    --c6-tint: #e5e7eb;
+    --c6-ink: #374151;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Cambria Math", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 340px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* 通用锐角矩形框（严格 0px 圆角、无阴影、纯白底） */
+  .box {
+    position: absolute;
+    background: var(--canvas-bg);
+    border-radius: 0px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-weight: 700;
+    z-index: 2;
+  }
+
+  /* 统一四部标题栏（Part I–IV） */
+  .part-hdr {
+    border: 1.5px solid var(--c5);
+    color: var(--c5-ink);
+    font-size: 14.3px;
+    line-height: 1.22;
+    padding: 1px 6px;
+  }
+
+  /* Part I 琥珀橙实线框与内嵌虚线框 */
+  .p1-solid {
+    border: 1.5px solid var(--c1);
+    color: var(--c1-ink);
+    font-size: 14.4px;
+    line-height: 1.2;
+    padding: 1px 6px;
+  }
+
+  .p1-outer {
+    position: absolute;
+    background: var(--canvas-bg);
+    border: 1.5px solid var(--c1);
+    border-radius: 0px;
+    z-index: 2;
+  }
+
+  .p1-dash {
+    position: absolute;
+    background: var(--canvas-bg);
+    border: 1.35px dashed var(--c1);
+    border-radius: 0px;
+    color: var(--c1-ink);
+    font-weight: 700;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 3;
+  }
+
+  /* 左侧公式块：大求和号布局（复现原图三层数学排版） */
+  .formula-left {
+    padding: 3px 4px;
+    gap: 1px;
+  }
+  .f-line {
+    font-size: 14.2px;
+    line-height: 1.18;
+    letter-spacing: -0.1px;
+    white-space: nowrap;
+  }
+  .f-sum-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    margin-top: 1px;
+  }
+  .f-sum-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.0;
+  }
+  .f-sigma {
+    font-family: "Times New Roman", "Cambria Math", Georgia, serif;
+    font-size: 24px;
+    font-weight: 400;
+    line-height: 0.9;
+  }
+  .f-idx {
+    font-size: 14.2px;
+    line-height: 1.12;
+    margin-top: 2px;
+    letter-spacing: -0.35px;
+    white-space: nowrap;
+  }
+  .f-term {
+    font-size: 14.2px;
+    line-height: 1.18;
+    margin-bottom: 10px;
+    white-space: nowrap;
+  }
+
+  /* 右侧双公式块（中间水平虚线分隔，每行独立块元素防止 inline span 被 flex 竖排） */
+  .formula-right {
+    padding: 0;
+    justify-content: stretch;
+  }
+  .f-half {
+    flex: 1;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 1px 3px;
+  }
+  .f-half + .f-half {
+    border-top: 1.35px dashed var(--c1);
+  }
+  .f-row {
+    display: block;
+    font-size: 14.2px;
+    line-height: 1.2;
+    letter-spacing: -0.15px;
+    white-space: nowrap;
+  }
+  .m-it {
+    font-style: italic;
+  }
+
+  .p1-ext-2line {
+    font-size: 14.2px;
+    line-height: 1.32;
+    padding: 2px 5px;
+  }
+  .p1-ext-3line {
+    font-size: 14.2px;
+    line-height: 1.21;
+    padding: 2px 5px;
+  }
+
+  /* Part II 天蓝实线框 */
+  .p2-solid {
+    border: 1.5px solid var(--c2);
+    color: var(--c2-ink);
+    font-size: 14.4px;
+    line-height: 1.2;
+    padding: 1px 6px;
+  }
+
+  .p2-split {
+    position: absolute;
+    display: flex;
+    background: var(--canvas-bg);
+    border: 1.5px solid var(--c2);
+    border-radius: 0px;
+    z-index: 2;
+  }
+  .p2-split-cell {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--c2-ink);
+    font-size: 14.2px;
+    font-weight: 700;
+    line-height: 1.18;
+    padding: 1px 4px;
+  }
+  .p2-split-cell + .p2-split-cell {
+    border-left: 1.5px solid var(--c2);
+  }
+
+  .p2-tall {
+    border: 1.5px solid var(--c2);
+    color: var(--c2-ink);
+    justify-content: space-between;
+    padding: 20px 3px 20px;
+  }
+  .p2-tall-top {
+    font-size: 14.2px;
+    line-height: 1.22;
+  }
+  .p2-tall-bot {
+    font-size: 14.2px;
+    line-height: 1.18;
+    letter-spacing: -0.25px;
+    white-space: nowrap;
+  }
+
+  /* Part III 钢蓝双格框 */
+  .p3-split {
+    position: absolute;
+    display: flex;
+    background: var(--canvas-bg);
+    border: 1.5px solid var(--c3);
+    border-radius: 0px;
+    z-index: 2;
+  }
+  .p3-split-cell {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--c3-ink);
+    font-size: 14.4px;
+    font-weight: 700;
+    line-height: 1.28;
+    padding: 2px 4px;
+  }
+  .p3-split-cell + .p3-split-cell {
+    border-left: 1.5px solid var(--c3);
+  }
+
+  /* Part IV 草绿单行框 */
+  .p4-solid {
+    border: 1.5px solid var(--c4);
+    color: var(--c4-ink);
+    font-size: 14.4px;
+    line-height: 1.22;
+    padding: 2px 6px;
+  }
+
+  /* 精确 SVG 箭头叠加层 */
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 340px;
+    pointer-events: none;
+    z-index: 5;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ Column 1: Part I (x: 12..328, w=316) ============ -->
+  <div class="box part-hdr" style="left: 12px; top: 12px; width: 316px; height: 42px;" data-edit="1">
+    Part I (Section 4) : 层次化连续动态<br>系统状态建模框架构建
+  </div>
+
+  <!-- Step 1 -->
+  <div class="box p1-solid" style="left: 12px; top: 63px; width: 316px; height: 30px;" data-edit="1">
+    建立理想假设与边界条件
+  </div>
+
+  <!-- Step 2 -->
+  <div class="box p1-solid" style="left: 12px; top: 105px; width: 316px; height: 30px;" data-edit="1">
+    常值负荷线性基准状态模型
+  </div>
+
+  <!-- Sub-column 1A Outer Solid Box (x: 12..162, w=150, y: 152..328, h=176) -->
+  <div class="p1-outer" style="left: 12px; top: 152px; width: 150px; height: 176px;"></div>
+
+  <!-- Sub-column 1A Upper Dashed Formula Box (x: 17..157, w=140, y: 157..244, h=87) -->
+  <div class="p1-dash formula-left" style="left: 17px; top: 157px; width: 140px; height: 87px;">
+    <div class="f-line" data-edit="1">P(t) = P₀ +</div>
+    <div class="f-sum-row">
+      <div class="f-sum-col">
+        <span class="f-sigma">∑</span>
+        <span class="f-idx" data-edit="1">k∈{1,2,…,m}</span>
+      </div>
+      <div class="f-term" data-edit="1">Pₖ(t)</div>
+    </div>
+  </div>
+
+  <!-- Sub-column 1A Lower Dashed Box (x: 17..157, w=140, y: 261..323, h=62) -->
+  <div class="p1-dash p1-ext-2line" style="left: 17px; top: 261px; width: 140px; height: 62px;" data-edit="1">
+    多分量分项叠加<br>动态负荷扩展模型
+  </div>
+
+  <!-- Sub-column 1B Outer Solid Box (x: 178..328, w=150, y: 152..328, h=176) -->
+  <div class="p1-outer" style="left: 178px; top: 152px; width: 150px; height: 176px;"></div>
+
+  <!-- Sub-column 1B Upper Dashed Dual-Formula Box (x: 183..323, w=140, y: 157..244, h=87) -->
+  <div class="p1-dash formula-right" style="left: 183px; top: 157px; width: 140px; height: 87px;">
+    <div class="f-half">
+      <div class="f-row" data-edit="1">V(Sₜ) = V₀ +</div>
+      <div class="f-row" data-edit="1">(V₁ − V₀) · S(t)ⁿ</div>
+    </div>
+    <div class="f-half">
+      <div class="f-row" data-edit="1">Q(<span class="m-it">t</span>) = Q₀ ·</div>
+      <div class="f-row" data-edit="1"><span class="m-it">γ</span>₁ · <span class="m-it">γ</span>₂ · <span class="m-it">γ</span>₃</div>
+    </div>
+  </div>
+
+  <!-- Sub-column 1B Lower Dashed Box (x: 183..323, w=140, y: 261..323, h=62) -->
+  <div class="p1-dash p1-ext-3line" style="left: 183px; top: 261px; width: 140px; height: 62px;" data-edit="1">
+    多维机理约束<br>耦合融合完整<br>状态模型
+  </div>
+
+  <!-- ============ Column 2: Part II (x: 358..566, w=208) ============ -->
+  <div class="box part-hdr" style="left: 358px; top: 12px; width: 208px; height: 42px;" data-edit="1">
+    Part II (Section 5) : 数值<br>验证与仿真分析
+  </div>
+
+  <!-- Step 1 -->
+  <div class="box p2-solid" style="left: 358px; top: 63px; width: 208px; height: 30px;" data-edit="1">
+    模型参数标定与识别
+  </div>
+
+  <!-- Split 2-cell row -->
+  <div class="p2-split" style="left: 358px; top: 107px; width: 208px; height: 40px;">
+    <div class="p2-split-cell" data-edit="1">多初始状态<br>参数水平</div>
+    <div class="p2-split-cell" data-edit="1">多工况情景</div>
+  </div>
+
+  <!-- Step 3 -->
+  <div class="box p2-solid" style="left: 358px; top: 160px; width: 208px; height: 30px;" data-edit="1">
+    数值仿真预测 (RK45)
+  </div>
+
+  <!-- Left Tall Box (x: 358..448, w=90, y: 206..328, h=122) -->
+  <div class="box p2-tall" style="left: 358px; top: 206px; width: 90px; height: 122px;">
+    <div class="p2-tall-top" data-edit="1">不确定性<br>量化分析</div>
+    <div class="p2-tall-bot" data-edit="1">Monte Carlo</div>
+  </div>
+
+  <!-- Right Tall Box (x: 476..566, w=90, y: 206..328, h=122) -->
+  <div class="box p2-tall" style="left: 476px; top: 206px; width: 90px; height: 122px;">
+    <div class="p2-tall-top" data-edit="1">模型精度<br>评估检验</div>
+    <div class="p2-tall-bot" data-edit="1">RMSE</div>
+  </div>
+
+  <!-- ============ Column 3: Part III & Part IV (x: 596..788, w=192) ============ -->
+  <div class="box part-hdr" style="left: 596px; top: 12px; width: 192px; height: 42px;" data-edit="1">
+    Part III (Section 6) :<br>灵敏度与扰动分析
+  </div>
+
+  <div class="p3-split" style="left: 596px; top: 63px; width: 192px; height: 72px;">
+    <div class="p3-split-cell" data-edit="1">建模假设<br>扰动检验</div>
+    <div class="p3-split-cell" data-edit="1">工况模式<br>波动影响<br>分析</div>
+  </div>
+
+  <div class="box part-hdr" style="left: 596px; top: 149px; width: 192px; height: 44px;" data-edit="1">
+    Part IV : 结果分析与评价
+  </div>
+
+  <div class="box p4-solid" style="left: 596px; top: 208px; width: 192px; height: 57px;" data-edit="1">
+    决策建议与实践启示
+  </div>
+
+  <div class="box p4-solid" style="left: 596px; top: 269px; width: 192px; height: 59px;" data-edit="1">
+    模型优缺点与拓展
+  </div>
+
+  <!-- ============ 精确 SVG 箭头叠加层 ============ -->
+  <svg class="wires" viewBox="0 0 800 340" width="800" height="340" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-c1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5.2" markerHeight="5.2" orient="auto">
+        <path d="M0,1 L7.5,4 L0,7 Z" fill="var(--c1)"/>
+      </marker>
+      <marker id="arr-c2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5.2" markerHeight="5.2" orient="auto">
+        <path d="M0,1 L7.5,4 L0,7 Z" fill="var(--c2)"/>
+      </marker>
+    </defs>
+
+    <!-- ===== Part I 内部箭头（橙色） ===== -->
+    <!-- Step 1 -> Step 2 -->
+    <line x1="170" y1="93" x2="170" y2="104" stroke="var(--c1)" stroke-width="1.5" marker-end="url(#arr-c1)"/>
+
+    <!-- Step 2 -> 1A Outer Top (正交折线左移至 1A 中心 x=87) -->
+    <path d="M 170 135 L 170 143 L 87 143 L 87 151" fill="none" stroke="var(--c1)" stroke-width="1.5" stroke-linejoin="miter" marker-end="url(#arr-c1)"/>
+
+    <!-- 1A Outer -> 1B Outer (水平向右箭头，位于外框中线 y=240) -->
+    <line x1="162" y1="240" x2="177" y2="240" stroke="var(--c1)" stroke-width="1.5" marker-end="url(#arr-c1)"/>
+
+    <!-- 1A Upper Dashed -> 1A Lower Dashed (框内向下箭头) -->
+    <line x1="87" y1="244" x2="87" y2="260" stroke="var(--c1)" stroke-width="1.5" marker-end="url(#arr-c1)"/>
+
+    <!-- 1B Upper Dashed -> 1B Lower Dashed (框内向下箭头) -->
+    <line x1="253" y1="244" x2="253" y2="260" stroke="var(--c1)" stroke-width="1.5" marker-end="url(#arr-c1)"/>
+
+    <!-- ===== Part II 内部箭头（天蓝色） ===== -->
+    <!-- 参数标定 -> 分裂双格（扇出双斜箭头） -->
+    <line x1="462" y1="93" x2="410" y2="106" stroke="var(--c2)" stroke-width="1.5" marker-end="url(#arr-c2)"/>
+    <line x1="462" y1="93" x2="514" y2="106" stroke="var(--c2)" stroke-width="1.5" marker-end="url(#arr-c2)"/>
+
+    <!-- 分裂双格 -> RK45（汇聚双斜箭头） -->
+    <line x1="410" y1="147" x2="460" y2="159" stroke="var(--c2)" stroke-width="1.5" marker-end="url(#arr-c2)"/>
+    <line x1="514" y1="147" x2="464" y2="159" stroke="var(--c2)" stroke-width="1.5" marker-end="url(#arr-c2)"/>
+
+    <!-- RK45 -> T型分叉至底部双竖框 -->
+    <path d="M 462 190 L 462 198 L 403 198 L 403 205" fill="none" stroke="var(--c2)" stroke-width="1.5" stroke-linejoin="miter" marker-end="url(#arr-c2)"/>
+    <path d="M 462 190 L 462 198 L 521 198 L 521 205" fill="none" stroke="var(--c2)" stroke-width="1.5" stroke-linejoin="miter" marker-end="url(#arr-c2)"/>
+
+    <!-- 左竖框 -> 右竖框（水平向右箭头，位于中线 y=267） -->
+    <line x1="448" y1="267" x2="475" y2="267" stroke="var(--c2)" stroke-width="1.5" marker-end="url(#arr-c2)"/>
+
+    <!-- 左竖框内部箭头（不确定性量化 -> Monte Carlo） -->
+    <line x1="403" y1="266" x2="403" y2="286" stroke="var(--c2)" stroke-width="1.5" marker-end="url(#arr-c2)"/>
+
+    <!-- 右竖框内部箭头（模型精度评估 -> RMSE） -->
+    <line x1="521" y1="266" x2="521" y2="286" stroke="var(--c2)" stroke-width="1.5" marker-end="url(#arr-c2)"/>
+  </svg>
+</div>
+</body>
+</html>

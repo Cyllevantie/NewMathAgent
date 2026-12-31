@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多源数据字段映射与特征建模关系图</title>
+<style>
+  :root {
+    --canvas-bg: #c7c6c5;
+    --wire-stroke: #8faadc;
+    --ink-primary: #1a1a1a;
+    --ink-secondary: #4a4a4a;
+    --ink-muted: #8b8b8a;
+    --grid-line: #b4b3b1;
+
+    --c1: #6c84b0;
+    --c1-soft: #eef2f8;
+    --c1-tint: #dce5f2;
+    --c1-ink: #4472c4;
+
+    --c2: #d3af43;
+    --c2-soft: #fbf6e8;
+    --c2-tint: #f4e6be;
+    --c2-ink: #7a5f14;
+
+    --c3: #46a670;
+    --c3-soft: #eaf7f0;
+    --c3-tint: #ccebd9;
+    --c3-ink: #1e5c39;
+
+    --c4: #84609c;
+    --c4-soft: #f4eef8;
+    --c4-tint: #e3d6ec;
+    --c4-ink: #4a2f5c;
+
+    --c5: #84a46c;
+    --c5-soft: #f1f6ee;
+    --c5-tint: #dce9d3;
+    --c5-ink: #3c542b;
+
+    --c6: #46a6c8;
+    --c6-soft: #ebf6fa;
+    --c6-tint: #cde9f3;
+    --c6-ink: #1b5a70;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 464px;
+    background: var(--canvas-bg);
+    border: 1.5px solid var(--ink-primary);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* 连接线 SVG 层 (位于色条下方，避免线条穿过文本) */
+  svg.wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 840px;
+    height: 464px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* 统一锐角纯色特征条 (还原原图柔和边缘实心色条与居中白字) */
+  .bar {
+    position: absolute;
+    height: 22.5px;
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 4px;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1;
+    color: #ffffff;
+    white-space: nowrap;
+    letter-spacing: 0.2px;
+    z-index: 3;
+  }
+
+  /* 位置列宽 */
+  .col1-meta { left: 28.5px; width: 151.5px; }
+  .col1-act  { left: 41.5px; width: 151.5px; }
+  .col2      { left: 234px;  width: 152px; }
+  .col3      { left: 428.5px; width: 151.5px; }
+  .col4      { left: 622px;  width: 92px; }
+  .col5      { left: 747px;  width: 82px; justify-content: flex-start; padding-left: 7px; }
+
+  /* 语义色组（原生 1:1 精准取色 + 柔和边缘光晕，支持动态换色） */
+  .b-gray {
+    background: var(--ink-muted);
+    box-shadow: 0 0 2.4px 0.6px var(--ink-muted);
+  }
+  .b-c1 {
+    background: var(--c1);
+    box-shadow: 0 0 2.4px 0.6px var(--c1);
+  }
+  .b-c2 {
+    background: var(--c2);
+    box-shadow: 0 0 2.4px 0.6px var(--c2);
+  }
+  .b-c3 {
+    background: var(--c3);
+    box-shadow: 0 0 2.4px 0.6px var(--c3);
+  }
+  .b-c4 {
+    background: var(--c4);
+    box-shadow: 0 0 2.4px 0.6px var(--c4);
+  }
+  .b-c5 {
+    background: var(--c5);
+    box-shadow: 0 0 2.4px 0.6px var(--c5);
+  }
+  .b-c5-lime {
+    background: color-mix(in srgb, var(--c5) 78%, #d6ff7e);
+    box-shadow: 0 0 2.4px 0.6px color-mix(in srgb, var(--c5) 78%, #d6ff7e);
+  }
+  .b-c5-deep {
+    background: color-mix(in srgb, var(--c5) 86%, #12001d);
+    box-shadow: 0 0 2.4px 0.6px color-mix(in srgb, var(--c5) 86%, #12001d);
+  }
+  .b-c6 {
+    background: var(--c6);
+    box-shadow: 0 0 2.4px 0.6px var(--c6);
+  }
+
+  /* 跨层联动标签 2d / 2e (纯蓝色裸字，无外框胶囊) */
+  .edge-label {
+    position: absolute;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--c1-ink);
+    z-index: 4;
+    white-space: nowrap;
+  }
+  .lbl-2e {
+    left: 212px;
+    top: 191.5px;
+  }
+  .lbl-2d {
+    left: 8px;
+    top: 325px;
+    transform: rotate(-90deg);
+    transform-origin: center center;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- 全部正交双向开口箭头连线 (精确对应原图 8 组连线拓扑) -->
+  <svg class="wires" viewBox="0 0 840 464" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="open-arrow" viewBox="0 0 10 10" refX="7.6" refY="5"
+              markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse"
+              orient="auto-start-reverse">
+        <path d="M 1.8 1.5 L 7.6 5 L 1.8 8.5" fill="none"
+              stroke="var(--wire-stroke)" stroke-width="1.35"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+    </defs>
+
+    <!-- 1. 第一列 (R4/R5/R6) <-> 第二列 (对象归类特征) -->
+    <line x1="213.5" y1="104.25" x2="213.5" y2="162.75" stroke="var(--wire-stroke)" stroke-width="1.35"/>
+    <line x1="213.5" y1="104.25" x2="196"   y2="104.25" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+    <line x1="213.5" y1="133.25" x2="196"   y2="133.25" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+    <line x1="213.5" y1="162.75" x2="196"   y2="162.75" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+    <line x1="213.5" y1="133.25" x2="231"   y2="133.25" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+
+    <!-- 2. 第一列 (R9/R10) <-> 第二列 (有效认可度) -->
+    <line x1="213.5" y1="261.25" x2="213.5" y2="290.25" stroke="var(--wire-stroke)" stroke-width="1.35"/>
+    <line x1="213.5" y1="261.25" x2="196"   y2="261.25" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+    <line x1="213.5" y1="290.25" x2="196"   y2="290.25" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+    <line x1="213.5" y1="274.25" x2="231"   y2="274.25" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+
+    <!-- 3. 第一列 (R13/R14) <-> 第二列 (文本情感度量) -->
+    <line x1="213.5" y1="378.25" x2="213.5" y2="407.75" stroke="var(--wire-stroke)" stroke-width="1.35"/>
+    <line x1="213.5" y1="378.25" x2="196"   y2="378.25" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+    <line x1="213.5" y1="407.75" x2="196"   y2="407.75" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+    <line x1="213.5" y1="392.25" x2="231"   y2="392.25" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+
+    <!-- 4. 跨层联动 2e：核心评分 <-> 文本情感度量 (在有效认可度上下边缘处断开，避免向量线穿过文字) -->
+    <path d="M 117.25 219.5 L 117.25 209 L 310 209 L 310 263"
+          fill="none" stroke="var(--wire-stroke)" stroke-width="1.35"
+          stroke-linejoin="miter"
+          marker-start="url(#open-arrow)"/>
+    <line x1="310" y1="285.5" x2="310" y2="379.5"
+          stroke="var(--wire-stroke)" stroke-width="1.35"
+          marker-end="url(#open-arrow)"/>
+
+    <!-- 5. 跨层联动 2d：左侧纵向核心评分 <-> 观测日期 -->
+    <path d="M 39.5 232.25 L 26 232.25 L 26 436.75 L 39.5 436.75"
+          fill="none" stroke="var(--wire-stroke)" stroke-width="1.35"
+          stroke-linejoin="miter"
+          marker-start="url(#open-arrow)" marker-end="url(#open-arrow)"/>
+
+    <!-- 6. 五路输入 <-> 第三列 (2a. 综合信息价值) -->
+    <line x1="403.5" y1="232.25" x2="403.5" y2="392.25" stroke="var(--wire-stroke)" stroke-width="1.35"/>
+    <line x1="403.5" y1="232.25" x2="196"   y2="232.25" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+    <line x1="403.5" y1="274.25" x2="389"   y2="274.25" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+    <line x1="403.5" y1="320.25" x2="196"   y2="320.25" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+    <line x1="403.5" y1="349.25" x2="196"   y2="349.25" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+    <line x1="403.5" y1="392.25" x2="389"   y2="392.25" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+    <line x1="403.5" y1="308.75" x2="425.5" y2="308.75" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+
+    <!-- 7. 右侧主总线：对象归类特征 / 2a / 观测日期 <-> 2b / 2c -->
+    <line x1="602" y1="133.25" x2="602"   y2="436.75" stroke="var(--wire-stroke)" stroke-width="1.35"/>
+    <line x1="602" y1="133.25" x2="389"   y2="133.25" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+    <line x1="602" y1="308.75" x2="583"   y2="308.75" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+    <line x1="602" y1="436.75" x2="196"   y2="436.75" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+    <line x1="602" y1="344.25" x2="619"   y2="344.25" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+    <line x1="602" y1="410.25" x2="619"   y2="410.25" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+
+    <!-- 8. 第四列 (2c. 趋势预测) <-> 第五列 (三类目标对象) -->
+    <line x1="730" y1="375.25" x2="730" y2="445.25" stroke="var(--wire-stroke)" stroke-width="1.35"/>
+    <line x1="730" y1="410.25" x2="717" y2="410.25" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+    <line x1="730" y1="375.25" x2="744" y2="375.25" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+    <line x1="730" y1="410.25" x2="744" y2="410.25" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+    <line x1="730" y1="445.25" x2="744" y2="445.25" stroke="var(--wire-stroke)" stroke-width="1.35" marker-end="url(#open-arrow)"/>
+  </svg>
+
+  <!-- 跨层联动标签 -->
+  <div class="edge-label lbl-2e" data-edit="1">2e</div>
+  <div class="edge-label lbl-2d" data-edit="1">2d</div>
+
+  <!-- 第一列：15 个原始数据字段 (元数据微左移、建模字段微右缩进) -->
+  <div class="bar col1-meta b-gray"    style="top: 5.5px;"   data-edit="1">市场渠道</div>
+  <div class="bar col1-act  b-c1"      style="top: 34.5px;"  data-edit="1">主体编号</div>
+  <div class="bar col1-meta b-gray"    style="top: 63.5px;"  data-edit="1">记录编号</div>
+
+  <div class="bar col1-act  b-c2"      style="top: 93px;"    data-edit="1">对象编码</div>
+  <div class="bar col1-act  b-c2"      style="top: 122px;"   data-edit="1">父级类别</div>
+  <div class="bar col1-act  b-c2"      style="top: 151.5px;" data-edit="1">对象名称</div>
+
+  <div class="bar col1-meta b-gray"    style="top: 181px;"   data-edit="1">品类标签</div>
+
+  <div class="bar col1-act  b-c3"      style="top: 221px;"   data-edit="1">核心评分</div>
+  <div class="bar col1-act  b-c5"      style="top: 250px;"   data-edit="1">有效反馈数</div>
+  <div class="bar col1-act  b-c5"      style="top: 279px;"   data-edit="1">总反馈数</div>
+
+  <div class="bar col1-act  b-c4"      style="top: 309px;"   data-edit="1">权威标识</div>
+  <div class="bar col1-act  b-c4"      style="top: 338px;"   data-edit="1">真实性核验</div>
+
+  <div class="bar col1-act  b-c5-lime" style="top: 367px;"   data-edit="1">文本标题</div>
+  <div class="bar col1-act  b-c5-lime" style="top: 396.5px;" data-edit="1">文本正文</div>
+
+  <div class="bar col1-act  b-c6"      style="top: 425.5px;" data-edit="1">观测日期</div>
+
+  <!-- 第二列：3 个聚合中间特征 -->
+  <div class="bar col2 b-c2"      style="top: 122px;" data-edit="1">对象归类特征</div>
+  <div class="bar col2 b-c5"      style="top: 263px;" data-edit="1">有效认可度</div>
+  <div class="bar col2 b-c5-lime" style="top: 381px;" data-edit="1">文本情感度量</div>
+
+  <!-- 第三列：2a 综合指标 -->
+  <div class="bar col3 b-c5-deep" style="top: 297.5px;" data-edit="1">2a. 综合信息价值</div>
+
+  <!-- 第四列：2b / 2c 建模任务 -->
+  <div class="bar col4 b-c6" style="top: 333px;" data-edit="1">2b. 模式识别</div>
+  <div class="bar col4 b-c6" style="top: 399px;" data-edit="1">2c. 趋势预测</div>
+
+  <!-- 第五列：三类细分目标输出 -->
+  <div class="bar col5 b-c6" style="top: 364px;" data-edit="1">对象类 A</div>
+  <div class="bar col5 b-c6" style="top: 399px; width: 68px;" data-edit="1">对象类 B</div>
+  <div class="bar col5 b-c6" style="top: 434px;" data-edit="1">对象类 C</div>
+
+</div>
+</body>
+</html>

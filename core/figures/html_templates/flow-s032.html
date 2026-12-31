@@ -18,8 +18,8 @@
     --c4-tint: #f3f6fb;
     --c5: #92C5CD;
     --c6: #A684AA;
-    --border-blue: #9cb0cc;
-    --border-olive: #999771;
+    --border-blue: var(--c3);
+    --border-olive: color-mix(in srgb, var(--c2) 56%, #0f172a);
     --border-dark: #1d2024;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -98,7 +98,7 @@
   }
   .avatar-bot {
     background: var(--c1-tint, #e1f4f1);
-    border: 1px solid #bfe6e0;
+    border: 1px solid color-mix(in srgb, var(--c1) 56%, #ffffff);
   }
 
   /* Agent output box */
@@ -323,7 +323,7 @@
   <svg class="svg-layer" viewBox="0 0 1160 1070" data-edit="illustration">
     <defs>
       <marker id="arr-black" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-        <path d="M 1 1.5 L 8.5 5 L 1 8.5 L 2.8 5 z" fill="#181c20"/>
+        <path d="M1 1.5L8.5 5L1 8.5L2.8 5z" fill="#181c20"/>
       </marker>
     </defs>
 

@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m053</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #000000;
+    --ink-secondary: #1d354d;
+    --ink-muted: #8496af;
+    --grid-line: #acb8c8;
+
+    /* Primary cobalt blue: rail arrows, rounded box borders, internal connectors, dotted divider */
+    --c1: #2f5597;
+    --c1-soft: #e4ecf7;
+    --c1-tint: #b4c4e8;
+    --c1-ink: #1b3668;
+
+    /* Muted slate blue: 6 stage titles & Prepare hourglass disc */
+    --c2: #8496af;
+    --c2-soft: #eef2f7;
+    --c2-tint: #d8e0ec;
+    --c2-ink: #5a6c85;
+
+    /* Soft silver-slate: Task 2, Task 3, Final standalone icons */
+    --c3: #a6b3c4;
+    --c3-soft: #f1f4f8;
+    --c3-tint: #dce3ec;
+    --c3-ink: #64748b;
+
+    /* Clipboard icon accent: dark navy body + bright blue checkmark */
+    --c4: #2278cf;
+    --c4-soft: #edf1f6;
+    --c4-tint: #d2e7f9;
+    --c4-ink: #1d354d;
+
+    /* Task 4 plus-card icon accent: mint-emerald plus + pale sky diagonal shading */
+    --c5: #2cc498;
+    --c5-soft: #def2f8;
+    --c5-tint: #ccefe5;
+    --c5-ink: #14181f;
+
+    /* Secondary royal blue harmonizer */
+    --c6: #4b6cb7;
+    --c6-soft: #edf2fa;
+    --c6-tint: #d5e0f5;
+    --c6-ink: #243b6b;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Palatino Linotype", "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 472px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  .wire-layer {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 472px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Standalone authentic stage icons */
+  .stage-icon {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 6 Muted Slate-Blue Bold Serif Stage Titles */
+  .stage-title {
+    position: absolute;
+    z-index: 2;
+    font-size: 17.5px;
+    font-weight: 700;
+    color: var(--c2);
+    text-align: center;
+    line-height: 1.2;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+  }
+
+  /* Plain black serif text lines on white canvas */
+  .plain-text {
+    position: absolute;
+    z-index: 2;
+    font-size: 15.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    text-align: center;
+    line-height: 1.32;
+  }
+
+  .plain-text-sm {
+    position: absolute;
+    z-index: 2;
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    text-align: center;
+    line-height: 1.28;
+  }
+
+  /* Unified Classic Soft-Blue Rounded Content Boxes */
+  .pill-box {
+    position: absolute;
+    z-index: 2;
+    background: var(--c1-soft);
+    border: 1.8px solid var(--c1);
+    border-radius: 7px;
+    color: var(--ink-primary);
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.22;
+    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 5px;
+  }
+
+  /* Periwinkle '&' Badge in Task 1 */
+  .amp-badge {
+    position: absolute;
+    z-index: 2;
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    background: var(--c1-tint);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .amp-badge svg {
+    width: 32px;
+    height: 32px;
+    display: block;
+  }
+
+  /* Bold ampersand inside PCA & XGBoost */
+  .amp-bold {
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- SVG Connectors: Row 1 & Row 2 Horizontal Rail Arrows, Task 1 Chain Arrows, Task 2 Dotted Divider, Task 4 3-Branch Convergence Arrows -->
+  <svg class="wire-layer" viewBox="0 0 840 472" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="rail-arr" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+        <path d="M 1 1.8 L 8.6 5 L 1 8.2 z" fill="var(--c1)"/>
+      </marker>
+      <marker id="sub-arr" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="4.8" markerHeight="4.8" orient="auto">
+        <path d="M 1 1.8 L 8.6 5 L 1 8.2 z" fill="var(--c1)"/>
+      </marker>
+    </defs>
+
+    <!-- Row 1 horizontal arrows: Prepare -> Task 1 -> Task 2 -->
+    <line x1="136" y1="27" x2="386" y2="27" stroke="var(--c1)" stroke-width="1.8" marker-end="url(#rail-arr)"/>
+    <line x1="446" y1="27" x2="696" y2="27" stroke="var(--c1)" stroke-width="1.8" marker-end="url(#rail-arr)"/>
+
+    <!-- Task 1 internal horizontal arrows between 3 boxes -->
+    <line x1="319" y1="122" x2="355" y2="122" stroke="var(--c1)" stroke-width="1.6" marker-end="url(#sub-arr)"/>
+    <line x1="473" y1="122" x2="504" y2="122" stroke="var(--c1)" stroke-width="1.6" marker-end="url(#sub-arr)"/>
+
+    <!-- Task 2 wide blue dotted horizontal divider -->
+    <line x1="620" y1="157" x2="830" y2="157" stroke="var(--c1)" stroke-width="2" stroke-dasharray="2.2 3.2"/>
+
+    <!-- Row 2 horizontal arrows: Task 3 -> Task 4 -> Final -->
+    <line x1="142" y1="271" x2="388" y2="271" stroke="var(--c1)" stroke-width="1.8" marker-end="url(#rail-arr)"/>
+    <line x1="452" y1="271" x2="698" y2="271" stroke="var(--c1)" stroke-width="1.8" marker-end="url(#rail-arr)"/>
+
+    <!-- Task 4 three-branch upward convergence arrows into "模型性能检验与测试" -->
+    <!-- Left box (cx=306) -> up to y=329 -> right to x=343 -->
+    <path d="M 306 356 L 306 329 L 343 329" fill="none" stroke="var(--c1)" stroke-width="1.6" marker-end="url(#sub-arr)"/>
+    <!-- Center box (cx=420) -> straight up to y=342 -->
+    <line x1="420" y1="356" x2="420" y2="342" stroke="var(--c1)" stroke-width="1.6" marker-end="url(#sub-arr)"/>
+    <!-- Right box (cx=536) -> up to y=329 -> left to x=497 -->
+    <path d="M 536 356 L 536 329 L 497 329" fill="none" stroke="var(--c1)" stroke-width="1.6" marker-end="url(#sub-arr)"/>
+  </svg>
+
+  <!-- ==================== ROW 1: PREPARE ==================== -->
+  <!-- Icon 1: Solid slate-blue circle with white outlined hourglass -->
+  <div class="stage-icon" style="left: 65px; top: 5px; width: 44px; height: 44px;">
+    <svg width="44" height="44" viewBox="0 0 44 44" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="22" cy="22" r="20.5" fill="var(--c2)"/>
+      <line x1="14.5" y1="12" x2="29.5" y2="12" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round"/>
+      <line x1="14.5" y1="32" x2="29.5" y2="32" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round"/>
+      <path d="M16.4 12 V15.4 C16.4 18.8 20.4 20.8 20.4 22 C20.4 23.2 16.4 25.2 16.4 28.6 V32 M27.6 12 V15.4 C27.6 18.8 23.6 20.8 23.6 22 C23.6 23.2 27.6 25.2 27.6 28.6 V32"
+            fill="none" stroke="#ffffff" stroke-width="1.75" stroke-linejoin="round"/>
+      <path d="M19 16.4 L25 16.4 L22 19.6 Z" fill="#ffffff" opacity="0.92"/>
+      <path d="M18.4 30.8 L22 26.8 L25.6 30.8 Z" fill="#ffffff" opacity="0.92"/>
+    </svg>
+  </div>
+  <div class="stage-title" style="left: 27px; top: 51px; width: 120px;" data-edit="1">准备阶段</div>
+  <div class="plain-text" style="left: 14px; top: 80px; width: 146px;" data-edit="1">数据收集</div>
+  <div class="plain-text" style="left: 14px; top: 104px; width: 146px;" data-edit="1">数据预处理</div>
+
+  <!-- ==================== ROW 1: TASK 1 ==================== -->
+  <!-- Icon 2: Dark navy clipboard with 4 lines + overlapping white circle & bright blue checkmark -->
+  <div class="stage-icon" style="left: 394px; top: 5px; width: 46px; height: 44px;">
+    <svg width="46" height="44" viewBox="0 0 46 44" xmlns="http://www.w3.org/2000/svg">
+      <rect x="6" y="5" width="25" height="35" rx="2.4" fill="var(--c4-soft)" stroke="var(--c4-ink)" stroke-width="1.8"/>
+      <rect x="13" y="2.2" width="11" height="5.4" rx="1.2" fill="#ffffff" stroke="var(--c4-ink)" stroke-width="1.7"/>
+      <circle cx="16.2" cy="4.9" r="0.85" fill="var(--c4-ink)"/>
+      <circle cx="18.5" cy="4.9" r="0.85" fill="var(--c4-ink)"/>
+      <circle cx="20.8" cy="4.9" r="0.85" fill="var(--c4-ink)"/>
+      <line x1="10.8" y1="13" x2="26.2" y2="13" stroke="var(--c4-ink)" stroke-width="1.7" stroke-linecap="round"/>
+      <line x1="10.8" y1="18.3" x2="26.2" y2="18.3" stroke="var(--c4-ink)" stroke-width="1.7" stroke-linecap="round"/>
+      <line x1="10.8" y1="23.6" x2="22.8" y2="23.6" stroke="var(--c4-ink)" stroke-width="1.7" stroke-linecap="round"/>
+      <line x1="10.8" y1="28.9" x2="19.5" y2="28.9" stroke="var(--c4-ink)" stroke-width="1.7" stroke-linecap="round"/>
+      <circle cx="30" cy="30.5" r="9.8" fill="#ffffff" stroke="var(--c4-ink)" stroke-width="1.8"/>
+      <path d="M25.6 30.8 L28.8 34.1 L35.1 26.6" fill="none" stroke="var(--c4)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+  <div class="stage-title" style="left: 356px; top: 51px; width: 120px;" data-edit="1">任务一</div>
+  <div class="plain-text" style="left: 250px; top: 75px; width: 320px;" data-edit="1">核心态势动量指标量化</div>
+
+  <!-- 3-Box Horizontal Chain -->
+  <div class="pill-box" style="left: 201px; top: 100px; width: 118px; height: 45px;" data-edit="1">设定滑动窗口<br>尺寸参数</div>
+  <div class="pill-box" style="left: 357px; top: 99px; width: 116px; height: 47px;" data-edit="1">关键关联指标<br>因子筛选</div>
+  <div class="pill-box" style="left: 506px; top: 100px; width: 97px; height: 43px;" data-edit="1">评价指标<br>权重赋权</div>
+
+  <div class="plain-text" style="left: 250px; top: 150px; width: 320px;" data-edit="1">演化过程关键转折点识别</div>
+
+  <!-- 2-Box + Periwinkle '&' Badge -->
+  <div class="pill-box" style="left: 288px; top: 174px; width: 106px; height: 42px;" data-edit="1">关键节点判定</div>
+  <div class="amp-badge" style="left: 400px; top: 179px;">
+    <svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+      <text x="16" y="23.5" text-anchor="middle"
+            font-family="'Palatino Linotype', 'Times New Roman', Georgia, serif"
+            font-size="23" font-weight="700"
+            fill="#ffffff" stroke="#6c7e9e" stroke-width="1.3" paint-order="stroke">&amp;</text>
+    </svg>
+  </div>
+  <div class="pill-box" style="left: 438px; top: 174px; width: 165px; height: 42px;" data-edit="1">动量转折点检测<br>(CUSUM 检验)</div>
+
+  <div class="plain-text" style="left: 250px; top: 221px; width: 320px;" data-edit="1">演化动态流程可视化分析</div>
+
+  <!-- ==================== ROW 1: TASK 2 ==================== -->
+  <!-- Icon 3: Silver-slate checklist clipboard + solid bottom-right square block -->
+  <div class="stage-icon" style="left: 705px; top: 5px; width: 42px; height: 44px;">
+    <svg width="42" height="44" viewBox="0 0 42 44" xmlns="http://www.w3.org/2000/svg">
+      <path d="M12.5 6.2 H8.8 A3.2 3.2 0 0 0 5.6 9.4 V35.2 A3.2 3.2 0 0 0 8.8 38.4 H20.8"
+            fill="none" stroke="var(--c3)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M25.2 6.2 H28.8 A3.2 3.2 0 0 1 32 9.4 V22.5"
+            fill="none" stroke="var(--c3)" stroke-width="3.2" stroke-linecap="round"/>
+      <rect x="11.2" y="2.2" width="15.2" height="6.6" rx="2.4" fill="var(--c3)"/>
+      <rect x="10.4" y="13.2" width="3" height="3" rx="0.6" fill="var(--c3)"/>
+      <rect x="15.6" y="13.5" width="11.4" height="2.4" rx="1.1" fill="var(--c3)"/>
+      <rect x="10.4" y="19.1" width="3" height="3" rx="0.6" fill="var(--c3)"/>
+      <rect x="15.6" y="19.4" width="11.4" height="2.4" rx="1.1" fill="var(--c3)"/>
+      <rect x="10.4" y="25" width="3" height="3" rx="0.6" fill="var(--c3)"/>
+      <rect x="15.6" y="25.3" width="8.6" height="2.4" rx="1.1" fill="var(--c3)"/>
+      <rect x="10.4" y="30.9" width="3" height="3" rx="0.6" fill="var(--c3)"/>
+      <rect x="15.6" y="31.2" width="5.8" height="2.4" rx="1.1" fill="var(--c3)"/>
+      <rect x="22.8" y="26.2" width="15" height="15" rx="2.6" fill="var(--c3)" stroke="#ffffff" stroke-width="1.8"/>
+    </svg>
+  </div>
+  <div class="stage-title" style="left: 666px; top: 51px; width: 120px;" data-edit="1">任务二</div>
+  <div class="pill-box" style="left: 658px; top: 75px; width: 136px; height: 32px;" data-edit="1">游程检验 (Runs)</div>
+  <div class="plain-text-sm" style="left: 626px; top: 112px; width: 200px;" data-edit="1">态势波动特征与个体<br>连续性得分随机性分析</div>
+  <div class="plain-text-sm" style="left: 626px; top: 162px; width: 200px;" data-edit="1">动量指标相关性分析</div>
+  <div class="pill-box" style="left: 658px; top: 187px; width: 136px; height: 32px;" data-edit="1">卡方检验 (χ²)</div>
+
+  <!-- ==================== ROW 2: TASK 3 ==================== -->
+  <!-- Icon 4: Light silver-slate document page + overlapping circular checkmark -->
+  <div class="stage-icon" style="left: 71px; top: 248px; width: 46px; height: 47px;">
+    <svg width="46" height="47" viewBox="0 0 46 47" xmlns="http://www.w3.org/2000/svg">
+      <rect x="5.5" y="4" width="25.5" height="35" rx="2.4" fill="#ffffff" stroke="var(--c3)" stroke-width="2.4"/>
+      <line x1="11.2" y1="12.8" x2="25.4" y2="12.8" stroke="var(--c3)" stroke-width="2.3" stroke-linecap="round"/>
+      <line x1="11.2" y1="20.4" x2="25.4" y2="20.4" stroke="var(--c3)" stroke-width="2.3" stroke-linecap="round"/>
+      <line x1="11.2" y1="28" x2="19.5" y2="28" stroke="var(--c3)" stroke-width="2.3" stroke-linecap="round"/>
+      <circle cx="31.5" cy="33.5" r="9.8" fill="#ffffff" stroke="var(--c3)" stroke-width="2.4"/>
+      <path d="M27.3 33.8 L30.3 36.8 L36.1 30.3" fill="none" stroke="var(--c3)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+  <div class="stage-title" style="left: 34px; top: 296px; width: 120px;" data-edit="1">任务三</div>
+  <div class="pill-box" style="left: 18px; top: 318px; width: 152px; height: 42px;" data-edit="1">演化过程波动转折<br>趋势预测</div>
+  <div class="plain-text" style="left: 14px; top: 363px; width: 160px;" data-edit="1">PCA <span class="amp-bold">&amp;</span> XGBoost</div>
+  <div class="plain-text" style="left: 14px; top: 386px; width: 160px; line-height: 1.24;" data-edit="1">关键影响因素<br>重要性提取</div>
+  <div class="plain-text" style="left: 14px; top: 426px; width: 160px; line-height: 1.24;" data-edit="1">动态博弈与调控<br>策略建议</div>
+
+  <!-- ==================== ROW 2: TASK 4 ==================== -->
+  <!-- Icon 5: Black-bordered rounded square + pale-blue diagonal triangle + bold mint-emerald '+' -->
+  <div class="stage-icon" style="left: 396px; top: 248px; width: 48px; height: 47px;">
+    <svg width="48" height="47" viewBox="0 0 48 47" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <clipPath id="plus-clip">
+          <rect x="4" y="3.5" width="40" height="40" rx="6.2"/>
+        </clipPath>
+      </defs>
+      <rect x="4" y="3.5" width="40" height="40" rx="6.2" fill="#ffffff"/>
+      <polygon points="44,5 44,44 5,44" fill="var(--c5-soft)" clip-path="url(#plus-clip)"/>
+      <line x1="24" y1="13.5" x2="24" y2="33.5" stroke="var(--c5)" stroke-width="3.6" stroke-linecap="butt"/>
+      <line x1="14" y1="23.5" x2="34" y2="23.5" stroke="var(--c5)" stroke-width="3.6" stroke-linecap="butt"/>
+      <rect x="4" y="3.5" width="40" height="40" rx="6.2" fill="none" stroke="var(--c5-ink)" stroke-width="2.6"/>
+    </svg>
+  </div>
+  <div class="stage-title" style="left: 360px; top: 296px; width: 120px;" data-edit="1">任务四</div>
+  <div class="plain-text" style="left: 342px; top: 319px; width: 156px;" data-edit="1">模型性能检验与测试</div>
+
+  <!-- 3 Metric Rounded Boxes -->
+  <div class="pill-box" style="left: 260px; top: 356px; width: 92px; height: 39px;" data-edit="1">混淆矩阵</div>
+  <div class="pill-box" style="left: 374px; top: 356px; width: 92px; height: 39px;" data-edit="1">分类报告</div>
+  <div class="pill-box" style="left: 485px; top: 356px; width: 102px; height: 39px;" data-edit="1">ROC 曲线</div>
+
+  <div class="plain-text" style="left: 310px; top: 400px; width: 220px;" data-edit="1">模型泛化与应用能力</div>
+  <div class="plain-text" style="left: 300px; top: 423px; width: 240px; line-height: 1.26;" data-edit="1">模型优化与改进<br>（未来研究展望）</div>
+
+  <!-- ==================== ROW 2: FINAL ==================== -->
+  <!-- Icon 6: Solid silver-slate celebrating human silhouette -->
+  <div class="stage-icon" style="left: 710px; top: 248px; width: 44px; height: 47px;">
+    <svg width="44" height="47" viewBox="0 0 44 47" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="20.5" cy="9.4" r="4.6" fill="var(--c3)"/>
+      <path d="M9.4 13.8 C8.1 13.4 7.4 14.6 8.3 15.9 C10.4 18.7 13.6 20.6 16.4 21.8 L18.3 31.2 L15.2 42.3 C14.8 43.8 16 45 17.5 44.8 C18.7 44.6 19.5 43.8 19.9 42.5 L22 34.8 L25.8 42.8 C26.4 44.1 27.9 44.6 29.1 43.9 C30.2 43.3 30.6 41.8 29.9 40.5 L25.6 30.6 L25 20.4 L32.6 8.5 C33.3 7.3 32.8 5.8 31.5 5.3 C30.3 4.8 29 5.4 28.3 6.5 L22.9 15.6 C21.2 16.4 18.9 16.4 17 15.7 Z"
+            fill="var(--c3)"/>
+    </svg>
+  </div>
+  <div class="stage-title" style="left: 672px; top: 296px; width: 120px;" data-edit="1">最终结论</div>
+  <div class="plain-text" style="left: 642px; top: 324px; width: 180px; line-height: 1.36;" data-edit="1">面向决策与执行方的<br>综合优化建议</div>
+</div>
+</body>
+</html>

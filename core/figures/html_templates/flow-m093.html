@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>四任务蛇形研究路线与策略评估框图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #595959;
+    --ink-muted: #7f7f7f;
+    --grid-line: #bfbfbf;
+
+    /* Task badges & outer sharp dashed frames (exact slate blue #3b6291) */
+    --c1: #3b6291;
+    --c1-soft: #f4f7fb;
+    --c1-tint: #dce6f2;
+    --c1-ink: #ffffff;
+
+    /* 5 core vertical rounded cards (exact leaf green #92d050) */
+    --c2: #92d050;
+    --c2-soft: #f2f9e9;
+    --c2-tint: #dff1c9;
+    --c2-ink: #111111;
+
+    /* Task 1 indicator bars (exact warm yellow #ffecb2) */
+    --c3: #e8b931;
+    --c3-soft: #fff9e6;
+    --c3-tint: #ffecb2;
+    --c3-ink: #111111;
+
+    /* Task 2 application rectangles (exact soft peach #fceade) */
+    --c4: #e09c72;
+    --c4-soft: #fef7f2;
+    --c4-tint: #fceade;
+    --c4-ink: #111111;
+
+    /* Task 3 baseline/vision rectangles (exact periwinkle blue #a5bbe3) */
+    --c5: #6488c7;
+    --c5-soft: #f0f4fb;
+    --c5-tint: #a5bbe3;
+    --c5-ink: #111111;
+
+    /* Task 4 chamfered community polygons (exact sky blue #cee1f2) */
+    --c6: #7baad4;
+    --c6-soft: #f1f7fc;
+    --c6-tint: #cee1f2;
+    --c6-ink: #111111;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 574px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Global SVG layer for sharp dashed zone borders, inner gray rounded dashed box, chamfered polygons, lines & arrows */
+  .svg-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 840px;
+    height: 574px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Task header rounded-rectangle badges overlapping top dashed lines */
+  .task-badge {
+    position: absolute;
+    width: 90px;
+    height: 33px;
+    border-radius: 9px;
+    background: var(--c1);
+    color: var(--c1-ink);
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: 0.4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 6;
+  }
+  .badge-t1 { left: 39px; top: 12px; }
+  .badge-t2 { left: 531px; top: 12px; }
+  .badge-t3 { left: 433px; top: 325px; height: 32px; }
+  .badge-t4 { left: 31px; top: 359px; }
+
+  /* Task 1: Superior Indicators header inside gray dashed box */
+  .sub-title {
+    position: absolute;
+    left: 34px;
+    top: 63px;
+    width: 160px;
+    height: 44px;
+    font-size: 15.5px;
+    font-weight: 400;
+    line-height: 1.32;
+    color: var(--ink-primary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 4;
+  }
+
+  /* Task 1: 4 sharp borderless warm-yellow indicator bars */
+  .ind-bar {
+    position: absolute;
+    left: 51px;
+    width: 127px;
+    height: 34.5px;
+    border-radius: 0px;
+    background: var(--c3-tint);
+    color: var(--c3-ink);
+    font-size: 15.5px;
+    font-weight: 400;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 4;
+  }
+  .ind-1 { top: 116px; }
+  .ind-2 { top: 157px; }
+  .ind-3 { top: 198px; }
+  .ind-4 { top: 239.5px; }
+
+  /* 5 Core vertical rounded green cards (flat, borderless) */
+  .green-card {
+    position: absolute;
+    border-radius: 10px;
+    background: var(--c2);
+    color: var(--c2-ink);
+    font-size: 15.5px;
+    font-weight: 400;
+    line-height: 1.38;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 8px 6px;
+    z-index: 4;
+  }
+  .g-t1-a { left: 209px; top: 67px; width: 105.5px; height: 205px; }
+  .g-t1-b { left: 373px; top: 67px; width: 105.5px; height: 205px; }
+  .g-t3-a { left: 424px; top: 388px; width: 92px; height: 132px; }
+  .g-t3-b { left: 564px; top: 388px; width: 80px; height: 132px; }
+  .g-t4-a { left: 31px; top: 410px; width: 105px; height: 132px; }
+
+  /* Borderless medium-gray method ovals (EWM, K-Means) */
+  .gray-oval {
+    position: absolute;
+    border-radius: 50%;
+    background: var(--grid-line);
+    color: var(--ink-primary);
+    font-size: 15px;
+    font-weight: 400;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 5;
+  }
+  .oval-ewm { left: 316px; top: 126px; width: 55.5px; height: 34px; }
+  .oval-kmeans { left: 522px; top: 130px; width: 78px; height: 33px; }
+
+  /* Task 2: 4 sharp borderless peach application boxes */
+  .t2-box {
+    position: absolute;
+    left: 654px;
+    width: 154px;
+    border-radius: 0px;
+    background: var(--c4-tint);
+    color: var(--c4-ink);
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.32;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 4px 8px;
+    z-index: 4;
+  }
+  .t2-1 { top: 38px; height: 63px; }
+  .t2-2 { top: 108px; height: 49px; }
+  .t2-3 { top: 164px; height: 49px; }
+  .t2-4 { top: 220px; height: 63px; }
+
+  /* Task 3: 2 sharp borderless periwinkle-blue boxes */
+  .t3-box {
+    position: absolute;
+    left: 658px;
+    width: 152px;
+    height: 74px;
+    border-radius: 0px;
+    background: var(--c5-tint);
+    color: var(--c5-ink);
+    font-size: 15.5px;
+    font-weight: 400;
+    line-height: 1.35;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 6px 8px;
+    z-index: 4;
+  }
+  .t3-1 { top: 358px; }
+  .t3-2 { top: 475px; }
+
+  /* Task 4: Text overlay inside the 2 borderless top-chamfered sky-blue polygons */
+  .t4-case {
+    position: absolute;
+    left: 241px;
+    width: 117px;
+    height: 60px;
+    padding-top: 3px;
+    color: var(--c6-ink);
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.32;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 4;
+  }
+  .t4-c1 { top: 403px; }
+  .t4-c2 { top: 482px; }
+
+  /* Task 4: Plain borderless centered text labels on the dual left-pointing arrows */
+  .t4-arrow-label {
+    position: absolute;
+    left: 155px;
+    width: 68px;
+    background: var(--canvas-bg);
+    color: var(--ink-primary);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.24;
+    padding: 1px 3px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 5;
+  }
+  .lbl-1 { top: 414px; height: 38px; }
+  .lbl-2 { top: 493px; height: 38px; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- SVG Layer: sharp dashed zone boxes, inner gray rounded dashed box, chamfered boxes, crisp black connectors & hollow white block arrows -->
+  <svg class="svg-layer" viewBox="0 0 840 574" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-black" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto">
+        <path d="M 0.5 1.2 L 9.2 5 L 0.5 8.8 Z" fill="var(--ink-primary)" />
+      </marker>
+    </defs>
+
+    <!-- 4 Outer sharp-cornered long-dashed slate-blue zone frames -->
+    <rect x="14" y="29" width="474" height="263" rx="0" ry="0"
+          fill="none" stroke="var(--c1)" stroke-width="1.45" stroke-dasharray="20 10" />
+    <rect x="509" y="29" width="317" height="263" rx="0" ry="0"
+          fill="none" stroke="var(--c1)" stroke-width="1.45" stroke-dasharray="20 10" />
+    <rect x="411" y="338" width="415" height="223" rx="0" ry="0"
+          fill="none" stroke="var(--c1)" stroke-width="1.45" stroke-dasharray="20 10" />
+    <rect x="14" y="376" width="357" height="187" rx="0" ry="0"
+          fill="none" stroke="var(--c1)" stroke-width="1.45" stroke-dasharray="20 10" />
+
+    <!-- Task 1: Inner gray rounded dashed frame around Superior Indicators -->
+    <rect x="25" y="54" width="178" height="229" rx="17" ry="17"
+          fill="none" stroke="var(--ink-secondary)" stroke-width="1.25" stroke-dasharray="7 4" />
+
+    <!-- Task 1: Hollow white block arrow pointing RIGHT (below EWM oval) -->
+    <polygon points="323,170.5 350,170.5 350,163.5 365,177.5 350,191.5 350,184.5 323,184.5"
+             fill="var(--canvas-bg)" stroke="var(--ink-primary)" stroke-width="1.25" stroke-linejoin="miter" />
+
+    <!-- Task 1 -> Task 2: Straight black horizontal line (under K-Means oval) & sharp 90-deg 1->4 orthogonal split -->
+    <line x1="478.5" y1="169.5" x2="610" y2="169.5" stroke="var(--ink-primary)" stroke-width="1.2" />
+    <line x1="610" y1="69.5" x2="610" y2="251.5" stroke="var(--ink-primary)" stroke-width="1.2" />
+    <line x1="610" y1="69.5" x2="652.5" y2="69.5" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-black)" />
+    <line x1="610" y1="132.5" x2="652.5" y2="132.5" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-black)" />
+    <line x1="610" y1="188.5" x2="652.5" y2="188.5" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-black)" />
+    <line x1="610" y1="251.5" x2="652.5" y2="251.5" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-black)" />
+
+    <!-- Task 2 -> Task 3: Hollow white block arrow pointing DOWN -->
+    <polygon points="732.5,300 749.5,300 749.5,318 759,318 741,332 723,318 732.5,318"
+             fill="var(--canvas-bg)" stroke="var(--ink-primary)" stroke-width="1.25" stroke-linejoin="miter" />
+
+    <!-- Task 3: Sideways-T crisp black connector from center of top & bottom periwinkle boxes leftward to Green T3-B -->
+    <line x1="734" y1="432" x2="734" y2="475" stroke="var(--ink-primary)" stroke-width="1.2" />
+    <line x1="734" y1="453.5" x2="645.5" y2="453.5" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-black)" />
+
+    <!-- Task 3: Hollow white block arrow pointing LEFT between Green T3-B and Green T3-A -->
+    <polygon points="557,447.5 535,447.5 535,440.5 521,454 535,467.5 535,460.5 557,460.5"
+             fill="var(--canvas-bg)" stroke="var(--ink-primary)" stroke-width="1.25" stroke-linejoin="miter" />
+
+    <!-- Task 3 -> Task 4: Hollow white block arrow pointing LEFT -->
+    <polygon points="406,457.5 388,457.5 388,450 375,464.5 388,479 388,471.5 406,471.5"
+             fill="var(--canvas-bg)" stroke="var(--ink-primary)" stroke-width="1.25" stroke-linejoin="miter" />
+
+    <!-- Task 4: 2 borderless top-chamfered sky-blue community polygons -->
+    <polygon points="253,403 346,403 358,415 358,463 241,463 241,415"
+             fill="var(--c6-tint)" stroke="none" />
+    <polygon points="253,482 346,482 358,494 358,542 241,542 241,494"
+             fill="var(--c6-tint)" stroke="none" />
+
+    <!-- Task 4: Dual crisp black left-pointing arrows into Green T4-A -->
+    <line x1="241" y1="433" x2="137.5" y2="433" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-black)" />
+    <line x1="241" y1="512" x2="137.5" y2="512" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-black)" />
+  </svg>
+
+  <!-- 4 Slate-blue rounded-rect Task badges -->
+  <div class="task-badge badge-t1" data-edit="1">任务一</div>
+  <div class="task-badge badge-t2" data-edit="1">任务二</div>
+  <div class="task-badge badge-t3" data-edit="1">任务三</div>
+  <div class="task-badge badge-t4" data-edit="1">任务四</div>
+
+  <!-- TASK 1 CONTENT -->
+  <div class="sub-title" data-edit="1">上级核心<br/>指标体系</div>
+  <div class="ind-bar ind-1" data-edit="1">社会经济</div>
+  <div class="ind-bar ind-2" data-edit="1">生态环境</div>
+  <div class="ind-bar ind-3" data-edit="1">交通出行</div>
+  <div class="ind-bar ind-4" data-edit="1">能源消耗</div>
+
+  <div class="green-card g-t1-a" data-edit="1">指标体系<br/>筛选识别</div>
+  <div class="gray-oval oval-ewm" data-edit="1">EWM</div>
+  <div class="green-card g-t1-b" data-edit="1">多层因子<br/>风险等级<br/>综合测度<br/>模型</div>
+
+  <!-- TASK 2 CONTENT -->
+  <div class="gray-oval oval-kmeans" data-edit="1">K-Means</div>
+  <div class="t2-box t2-1" data-edit="1">自然保护区<br/>典型场景应用</div>
+  <div class="t2-box t2-2" data-edit="1">乡村社区<br/>场景应用</div>
+  <div class="t2-box t2-3" data-edit="1">城市社区<br/>场景应用</div>
+  <div class="t2-box t2-4" data-edit="1">近郊社区<br/>典型场景应用</div>
+
+  <!-- TASK 3 CONTENT -->
+  <div class="green-card g-t3-a" data-edit="1">影响等级<br/>演化预测</div>
+  <div class="green-card g-t3-b" data-edit="1">三类<br/>干预策略</div>
+  <div class="t3-box t3-1" data-edit="1">四类区域<br/>平均现状水平</div>
+  <div class="t3-box t3-2" data-edit="1">四类区域<br/>理想发展愿景</div>
+
+  <!-- TASK 4 CONTENT -->
+  <div class="green-card g-t4-a" data-edit="1">综合效应<br/>评估分析</div>
+  <div class="t4-arrow-label lbl-1" data-edit="1">能源调控<br/>策略</div>
+  <div class="t4-arrow-label lbl-2" data-edit="1">城市规划<br/>策略</div>
+  <div class="t4-case t4-c1" data-edit="1">近郊社区<br/>典型案例</div>
+  <div class="t4-case t4-c2" data-edit="1">城市社区<br/>典型案例</div>
+
+</div>
+</body>
+</html>

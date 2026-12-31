@@ -98,28 +98,51 @@ right_p10 = np.maximum(0.0, z_10 * se_grid)
 # 3) 0.01 < P <= 0.05 中灰区: z_05*SE < |ES| <= z_01*SE
 # 4) P <= 0.01 深灰区: |ES| > z_01*SE
 
-# 整体背景设为深灰 P <= 0.01
-ax.set_facecolor('#D4D4D4')
+# 动态获取离散主色（确保 RCT、观测性研究、Egger 检验线及 4 层显著性背景扇区全部随调色板联动变色）
+color_rct = PALETTE[0] if len(PALETTE) >= 1 else '#5B9BD5'
+color_obs = PALETTE[1] if len(PALETTE) >= 2 else '#E6914B'
+color_egger = PALETTE[2] if len(PALETTE) >= 3 else '#4FA889'
+color_band = PALETTE[3] if len(PALETTE) >= 4 else color_rct
 
-# 中灰区: |ES| <= z_01 * SE (P > 0.01)
+
+def _mix_white(hex_col: str, white_ratio: float) -> str:
+    h = hex_col.lstrip('#')
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    mr = int(round(r * (1.0 - white_ratio) + 255 * white_ratio))
+    mg = int(round(g * (1.0 - white_ratio) + 255 * white_ratio))
+    mb = int(round(b * (1.0 - white_ratio) + 255 * white_ratio))
+    return f'#{mr:02X}{mg:02X}{mb:02X}'
+
+
+# 4 档显著性分层色（随 PALETTE[3] 联动淡化，确保散点与参考线清晰突出）
+col_p_gt10 = _mix_white(color_band, 0.94)   # P > 0.10 (极淡核心区)
+col_p_05_10 = _mix_white(color_band, 0.88)  # 0.05 < P <= 0.10
+col_p_01_05 = _mix_white(color_band, 0.78)  # 0.01 < P <= 0.05
+col_p_le01 = _mix_white(color_band, 0.62)   # P <= 0.01 (最深外区)
+col_band_edge = _mix_white(color_band, 0.34)
+
+# 整体背景设为最深档 P <= 0.01
+ax.set_facecolor(col_p_le01)
+
+# 中档区: |ES| <= z_01 * SE (P > 0.01)
 left_p01 = np.minimum(0.0, -z_01 * se_grid)
 right_p01 = np.maximum(0.0, z_01 * se_grid)
-ax.fill_betweenx(se_grid, left_p01, right_p01, color='#E2E2E2', zorder=1)
+ax.fill_betweenx(se_grid, left_p01, right_p01, color=col_p_01_05, zorder=1)
 
-# 次浅灰区: |ES| <= z_05 * SE (P > 0.05)
+# 次浅区: |ES| <= z_05 * SE (P > 0.05)
 left_p05 = np.minimum(0.0, -z_05 * se_grid)
 right_p05 = np.maximum(0.0, z_05 * se_grid)
-ax.fill_betweenx(se_grid, left_p05, right_p05, color='#EDEDED', zorder=2)
+ax.fill_betweenx(se_grid, left_p05, right_p05, color=col_p_05_10, zorder=2)
 
-# 最浅灰区: |ES| <= z_10 * SE (P > 0.10)
-ax.fill_betweenx(se_grid, left_p10, right_p10, color='#F7F7F7', zorder=3)
+# 最浅核心区: |ES| <= z_10 * SE (P > 0.10)
+ax.fill_betweenx(se_grid, left_p10, right_p10, color=col_p_gt10, zorder=3)
 
-# 同时绘制漏斗较宽的外围淡灰过渡（还原参考图合并效应周边的放射浅色带）
+# 同时绘制合并效应周边的淡色过渡带
 ax.fill_betweenx(
     se_grid,
     pooled_effect - z_95 * se_grid,
     pooled_effect + z_95 * se_grid,
-    color='#F7F7F7', alpha=0.45, edgecolor='none', zorder=3.5
+    color=col_p_gt10, alpha=0.45, edgecolor='none', zorder=3.5
 )
 
 # ==========================================
@@ -137,23 +160,17 @@ ax.axvline(pooled_effect, color='#111111', linestyle='-', linewidth=1.6, zorder=
 
 # Egger 检验回归线及半透明置信阴影带
 egger_line_es = pooled_effect + 0.08 + (0.42 - se_grid / 0.46) * 0.35
-ax.plot(egger_line_es, se_grid, color='#4FA889', linestyle='-', linewidth=1.6, zorder=6)
+ax.plot(egger_line_es, se_grid, color=color_egger, linestyle='-', linewidth=1.6, zorder=6)
 ax.fill_betweenx(
     se_grid,
     egger_line_es - 0.14,
     egger_line_es + 0.14,
-    color='#4FA889', alpha=0.18, edgecolor='none', zorder=4.5
+    color=color_egger, alpha=0.18, edgecolor='none', zorder=4.5
 )
 
 # ==========================================
 # 5. 散点绘制：RCT 与 观测性研究
 # ==========================================
-# 动态获取离散主色
-color_rct = '#5B9BD5'      # 取 PALETTE[0] 蓝灰调
-color_obs = '#E6914B'      # 取 PALETTE[1] 橙棕调
-if len(PALETTE) >= 3:
-    color_rct = PALETTE[0]
-    color_obs = PALETTE[1]
 
 # 观测性研究散点 (橙棕色)
 ax.scatter(
@@ -173,8 +190,8 @@ ax.scatter(
 # 6. 散点文本标注 (防止与点重叠)
 # ==========================================
 annotations = [
-    ("S15", 0.04, 0.075, (-8, -14)),
-    ("S24", 0.93, 0.235, (-14, -16)),
+    ("S15", 0.04, 0.075, (-16, -12)),
+    ("S24", 0.93, 0.235, (14, -12)),
     ("S22", 1.50, 0.345, (-24, -4)),
 ]
 for txt, x_pos, y_pos, offset in annotations:
@@ -220,11 +237,11 @@ ax.set_ylabel('标准误 SE', fontsize=12.5, color='#111111', labelpad=10)
 # ==========================================
 # 构建图例句柄：色块、散点、参考线
 legend_handles = [
-    # 显著性色块
-    Patch(facecolor='#F7F7F7', edgecolor='#BDBDBD', linewidth=0.7, label='P > 0.10'),
-    Patch(facecolor='#EDEDED', edgecolor='#BDBDBD', linewidth=0.7, label='0.05 < P ≤ 0.10'),
-    Patch(facecolor='#E2E2E2', edgecolor='#BDBDBD', linewidth=0.7, label='0.01 < P ≤ 0.05'),
-    Patch(facecolor='#D4D4D4', edgecolor='#BDBDBD', linewidth=0.7, label='P ≤ 0.01'),
+    # 显著性色块（随调色板第4色阶梯度联动变色）
+    Patch(facecolor=col_p_gt10, edgecolor=col_band_edge, linewidth=0.7, label='P > 0.10'),
+    Patch(facecolor=col_p_05_10, edgecolor=col_band_edge, linewidth=0.7, label='0.05 < P ≤ 0.10'),
+    Patch(facecolor=col_p_01_05, edgecolor=col_band_edge, linewidth=0.7, label='0.01 < P ≤ 0.05'),
+    Patch(facecolor=col_p_le01, edgecolor=col_band_edge, linewidth=0.7, label='P ≤ 0.01'),
     # 分组散点
     Line2D([0], [0], marker='o', color='none', markerfacecolor=color_rct,
            markeredgecolor='#333333', markersize=7.5, markeredgewidth=0.8, label='RCT'),
@@ -233,7 +250,7 @@ legend_handles = [
     # 线条
     Line2D([0], [0], color='#111111', linestyle='-', linewidth=1.6, label='合并效应'),
     Line2D([0], [0], color='#1A1A1A', linestyle='--', linewidth=1.2, label='伪 95% CI'),
-    Line2D([0], [0], color='#4FA889', linestyle='-', linewidth=1.6, label='Egger (P = 0.003)'),
+    Line2D([0], [0], color=color_egger, linestyle='-', linewidth=1.6, label='Egger (P = 0.003)'),
 ]
 
 # 在右侧空白区域绘制图例

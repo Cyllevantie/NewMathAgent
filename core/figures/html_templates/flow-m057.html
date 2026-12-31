@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>三列耦合决策与分级评估技术路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #212930;
+    --ink-secondary: #323232;
+    --ink-muted: #5d6165;
+    --grid-line: #cbd5e1;
+
+    /* c1: mint-seafoam green — decision & protection outputs (exact #a0dbc0) */
+    --c1: #489d79;
+    --c1-soft: #eef8f3;
+    --c1-tint: #a0dbc0;
+    --c1-ink: #212930;
+
+    /* c2: warm creamy peach — central core model ovals (exact #fbeada) */
+    --c2: #d89b6a;
+    --c2-soft: #fdf5ee;
+    --c2-tint: #fbeada;
+    --c2-ink: #212930;
+
+    /* c3: pale sage-lime green — input factors & regional test cases (exact #e5f6da) */
+    --c3: #7cb368;
+    --c3-soft: #f4fbf0;
+    --c3-tint: #e5f6da;
+    --c3-ink: #212930;
+
+    /* c4..c6: harmonized structural slots for live recoloring compatibility */
+    --c4: #489d79;
+    --c4-soft: #eef8f3;
+    --c4-tint: #a0dbc0;
+    --c4-ink: #212930;
+
+    --c5: #323232;
+    --c5-soft: #f5f6f7;
+    --c5-tint: #e5e7eb;
+    --c5-ink: #212930;
+
+    --c6: #489d79;
+    --c6-soft: #eef8f3;
+    --c6-tint: #a0dbc0;
+    --c6-ink: #212930;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 398px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Background SVG: crisp dashed containers + sharp-outlined core ovals */
+  .svg-bg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 398px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Foreground SVG: all arrows & connectors cleanly on top of container edges */
+  .svg-arrows {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 398px;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  /* Sharp 90-degree pale-green input boxes */
+  .box-input {
+    position: absolute;
+    z-index: 2;
+    background: var(--c3-tint);
+    border: 1.3px solid var(--ink-primary);
+    border-radius: 0px;
+    color: var(--c3-ink);
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.18;
+    text-align: center;
+    padding: 2px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Bottom-left terminator capsules */
+  .pill-input {
+    position: absolute;
+    z-index: 2;
+    background: var(--c3-tint);
+    border: 1.3px solid var(--ink-primary);
+    border-radius: 7px / 50%;
+    color: var(--c3-ink);
+    font-size: 13.4px;
+    font-weight: 700;
+    line-height: 1;
+    text-align: center;
+    padding: 1px 6px 0 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Sharp 90-degree mint-green output/application rectangles */
+  .box-output {
+    position: absolute;
+    z-index: 2;
+    background: var(--c1-tint);
+    border: 1.3px solid var(--ink-primary);
+    border-radius: 0px;
+    color: var(--c1-ink);
+    font-size: 13.8px;
+    font-weight: 700;
+    line-height: 1.22;
+    text-align: center;
+    padding: 2px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Sharp 90-degree right-top regional test sub-boxes */
+  .box-region {
+    position: absolute;
+    z-index: 2;
+    background: var(--c3-tint);
+    border: 1.3px solid var(--ink-primary);
+    border-radius: 0px;
+    color: var(--c3-ink);
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.1;
+    text-align: center;
+    padding: 0 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Center core model oval text overlays */
+  .oval-label {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--c2-ink);
+  }
+
+  .oval-title {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.24;
+  }
+
+  .oval-sub {
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.18;
+    color: var(--c2-ink);
+  }
+
+  /* Arrow bridge method labels */
+  .bridge-tag {
+    position: absolute;
+    z-index: 4;
+    text-align: center;
+    font-size: 13.4px;
+    font-weight: 700;
+    line-height: 1.18;
+    color: var(--ink-secondary);
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig" role="img" aria-label="三列耦合决策与分级评估技术路线图">
+
+  <!-- Background SVG: crisp dashed boxes/stadiums + single-stroke peach model ovals -->
+  <svg class="svg-bg" viewBox="0 0 840 398" xmlns="http://www.w3.org/2000/svg">
+    <!-- Left 3 sharp-cornered dashed input containers (transparent interior) -->
+    <rect x="10" y="11" width="154" height="101" rx="0" ry="0"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.35" stroke-dasharray="8.5 5" />
+    <rect x="10" y="145" width="164" height="99" rx="0" ry="0"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.35" stroke-dasharray="8.5 5" />
+    <rect x="25" y="271" width="139" height="117" rx="0" ry="0"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.35" stroke-dasharray="8.5 5" />
+
+    <!-- Right 2 large-radius dashed stadium containers (transparent interior) -->
+    <rect x="565" y="10" width="237" height="106" rx="43" ry="53"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.38" stroke-dasharray="8.5 5" stroke-dashoffset="4" />
+    <rect x="580" y="265" width="203" height="117" rx="47" ry="58"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.38" stroke-dasharray="8.5 5" />
+
+    <!-- Center 3 Core Model Ovals (single crisp dark outline, exact #fbeada fill, no shadow) -->
+    <ellipse cx="367" cy="61.5" rx="102" ry="29"
+             fill="var(--c2-tint)" stroke="var(--ink-primary)" stroke-width="1.3" />
+    <ellipse cx="367" cy="194.5" rx="102" ry="29"
+             fill="var(--c2-tint)" stroke="var(--ink-primary)" stroke-width="1.3" />
+    <ellipse cx="367" cy="329.5" rx="102" ry="29"
+             fill="var(--c2-tint)" stroke="var(--ink-primary)" stroke-width="1.3" />
+  </svg>
+
+  <!-- Foreground SVG: ALL uniform dark charcoal connectors & classic solid triangular arrowheads -->
+  <svg class="svg-arrows" viewBox="0 0 840 398" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 8" refX="9.2" refY="4"
+              markerWidth="9.8" markerHeight="7.8" orient="auto" markerUnits="userSpaceOnUse">
+        <path d="M 0 0.7 L 9.5 4 L 0 7.3 Z" fill="var(--ink-secondary)" />
+      </marker>
+    </defs>
+
+    <!-- Left dashed containers -> Center ovals (3 horizontal arrows) -->
+    <line x1="164" y1="61.5" x2="264" y2="61.5"
+          stroke="var(--ink-secondary)" stroke-width="1.35" marker-end="url(#arr)" />
+    <line x1="174" y1="194.5" x2="264" y2="194.5"
+          stroke="var(--ink-secondary)" stroke-width="1.35" marker-end="url(#arr)" />
+    <line x1="164" y1="329.5" x2="264" y2="329.5"
+          stroke="var(--ink-secondary)" stroke-width="1.35" marker-end="url(#arr)" />
+
+    <!-- Center vertical flow arrows -->
+    <line x1="367" y1="90.5" x2="367" y2="164.5"
+          stroke="var(--ink-secondary)" stroke-width="1.35" marker-end="url(#arr)" />
+    <line x1="367" y1="223.5" x2="367" y2="243"
+          stroke="var(--ink-secondary)" stroke-width="1.35" marker-end="url(#arr)" />
+
+    <!-- Right-side orthogonal merging bracket (Oval 1 + Oval 3 -> Case Study, sharp 90deg corners, no dot) -->
+    <path d="M 469 61.5 L 515.5 61.5 L 515.5 329.5 L 469 329.5"
+          fill="none" stroke="var(--ink-secondary)" stroke-width="1.35" stroke-linejoin="miter" />
+    <line x1="515.5" y1="194.5" x2="561" y2="194.5"
+          stroke="var(--ink-secondary)" stroke-width="1.35" marker-end="url(#arr)" />
+
+    <!-- Top S-curve arrow: Oval 1 upper-right edge -> Top-right dashed stadium -->
+    <path d="M 438 40.7 C 445 19, 456 17, 474 23.5 C 498 32.5, 528 59, 564 62.5"
+          fill="none" stroke="var(--ink-secondary)" stroke-width="1.35" marker-end="url(#arr)" />
+
+    <!-- Bottom S-curve arrow: Oval 3 lower-right edge -> Bottom-right dashed stadium -->
+    <path d="M 438 350.3 C 445 373, 457 377, 475 370 C 505 357, 540 329, 579 323.5"
+          fill="none" stroke="var(--ink-secondary)" stroke-width="1.35" marker-end="url(#arr)" />
+
+    <!-- Inside Top-right stadium: crisp T-fork tree -->
+    <line x1="685" y1="48" x2="685" y2="62.5"
+          stroke="var(--ink-secondary)" stroke-width="1.35" />
+    <line x1="630.5" y1="62.5" x2="739.5" y2="62.5"
+          stroke="var(--ink-secondary)" stroke-width="1.35" stroke-linecap="square" />
+    <line x1="630.5" y1="62.5" x2="630.5" y2="79"
+          stroke="var(--ink-secondary)" stroke-width="1.35" marker-end="url(#arr)" />
+    <line x1="739.5" y1="62.5" x2="739.5" y2="79"
+          stroke="var(--ink-secondary)" stroke-width="1.35" marker-end="url(#arr)" />
+
+    <!-- Middle-right horizontal arrow: Case Study -> Policy Memo -->
+    <line x1="682" y1="194.5" x2="709" y2="194.5"
+          stroke="var(--ink-secondary)" stroke-width="1.35" marker-end="url(#arr)" />
+
+    <!-- Inside Bottom-right stadium: Classification -> Protective Measures -->
+    <line x1="681.5" y1="312" x2="681.5" y2="334"
+          stroke="var(--ink-secondary)" stroke-width="1.35" marker-end="url(#arr)" />
+  </svg>
+
+  <!-- LEFT COLUMN: Input Boxes & Terminator Pills -->
+  <!-- Top-left 2 sharp pale-green rectangles -->
+  <div class="box-input" style="left: 25px; top: 20px; width: 120px; height: 34px;" data-edit="1">风险损失评估</div>
+  <div class="box-input" style="left: 25px; top: 64px; width: 120px; height: 38px;" data-edit="1">决策准则：<br>期望收益 &gt; 0</div>
+
+  <!-- Middle-left 2 sharp pale-green rectangles -->
+  <div class="box-input" style="left: 22px; top: 157px; width: 138px; height: 33px;" data-edit="1">系统安全性指标</div>
+  <div class="box-input" style="left: 22px; top: 200px; width: 138px; height: 33px;" data-edit="1">功能便利性指标</div>
+
+  <!-- Bottom-left 4 centered terminator pills -->
+  <div class="pill-input" style="left: 47px; top: 278px; width: 95px; height: 21px;" data-edit="1">文化价值</div>
+  <div class="pill-input" style="left: 47px; top: 305px; width: 95px; height: 21px;" data-edit="1">历史价值</div>
+  <div class="pill-input" style="left: 47px; top: 332px; width: 95px; height: 21px;" data-edit="1">经济价值</div>
+  <div class="pill-input" style="left: 47px; top: 359px; width: 95px; height: 21px;" data-edit="1">社会韧性</div>
+
+  <!-- LEFT -> CENTER ARROW BRIDGE LABELS -->
+  <div class="bridge-tag" style="left: 168px; top: 24px; width: 92px;" data-edit="1">蒙特卡洛<br>模拟</div>
+  <div class="bridge-tag" style="left: 176px; top: 172px; width: 86px;" data-edit="1">目标规划</div>
+  <div class="bridge-tag" style="left: 166px; top: 307px; width: 96px;" data-edit="1">EWM-TOPSIS</div>
+
+  <!-- CENTER COLUMN: 3 Core Model Oval Labels + 1 Mint Output Box -->
+  <div class="oval-label" style="left: 275px; top: 35px; width: 184px; height: 53px;">
+    <div class="oval-title" data-edit="1">风险决策模型</div>
+    <div class="oval-sub" data-edit="1">(RDM)</div>
+  </div>
+
+  <div class="oval-label" style="left: 275px; top: 168px; width: 184px; height: 53px;">
+    <div class="oval-title" data-edit="1">决策-目标规划模型</div>
+    <div class="oval-sub" data-edit="1">(RD-GPM)</div>
+  </div>
+
+  <div class="box-output" style="left: 266px; top: 244px; width: 202px; height: 33px;" data-edit="1">最优建设与配置方案</div>
+
+  <div class="oval-label" style="left: 275px; top: 303px; width: 184px; height: 53px;">
+    <div class="oval-title" data-edit="1">综合价值评估模型</div>
+    <div class="oval-sub" data-edit="1">(CVAM)</div>
+  </div>
+
+  <!-- RIGHT COLUMN: Top Validation Stadium, Middle Case/Memo, Bottom Protection Stadium -->
+  <!-- Top-right -->
+  <div class="box-output" style="left: 615px; top: 22px; width: 140px; height: 26px;" data-edit="1">多区域模型验证</div>
+  <div class="box-region" style="left: 588px; top: 80px; width: 85px; height: 24px;" data-edit="1">典型区域 A</div>
+  <div class="box-region" style="left: 697px; top: 80px; width: 85px; height: 24px;" data-edit="1">典型区域 B</div>
+
+  <!-- Middle-right -->
+  <div class="box-output" style="left: 562px; top: 172.5px; width: 120px; height: 44px;" data-edit="1">典型案例<br>综合分析</div>
+  <div class="box-output" style="left: 710px; top: 172.5px; width: 120px; height: 44px;" data-edit="1">决策建议备忘录</div>
+
+  <!-- Bottom-right -->
+  <div class="box-output" style="left: 605px; top: 286px; width: 153px; height: 26px;" data-edit="1">价值分级与分类</div>
+  <div class="box-output" style="left: 605px; top: 335px; width: 153px; height: 26px;" data-edit="1">差异化保护策略</div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>双阶段量化预测与分层决策耦合框架</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #000000;
+    --ink-secondary: #222222;
+    --ink-muted: #6E6E6E;
+    --grid-line: #D8D8D8;
+
+    /* c1: Sweeping curved ribbon arrows (darker plum underside + lighter lilac front) */
+    --c1: #B093B2;
+    --c1-soft: #F3EBF4;
+    --c1-tint: #DBB7DD;
+    --c1-ink: #4A334C;
+
+    /* c2: Crisp Office steel-blue borders for rounded boxes and notched hollow arrows */
+    --c2: #41719C;
+    --c2-soft: #EEF4F9;
+    --c2-tint: #D6E4F0;
+    --c2-ink: #1F4464;
+
+    /* c3: Tier-1 lightest cream-peach fill & top inner olive-gold dashed divider */
+    --c3: #B09C62;
+    --c3-soft: #FBE5D6;
+    --c3-tint: #F8D6BF;
+    --c3-ink: #5A351E;
+
+    /* c4: Tier-2 warm apricot fill */
+    --c4: #D48D5E;
+    --c4-soft: #FCEEE4;
+    --c4-tint: #F8CBAD;
+    --c4-ink: #643314;
+
+    /* c5: Tier-3 medium salmon-orange fill */
+    --c5: #E68A49;
+    --c5-soft: #FDECE0;
+    --c5-tint: #F4B183;
+    --c5-ink: #6A320C;
+
+    /* c6: Bottom blue dashed frame & cyan-blue inner divider */
+    --c6: #5B84C4;
+    --c6-soft: #EDF3FB;
+    --c6-tint: #D4E3F6;
+    --c6-ink: #274A7E;
+    --c6-divider: var(--c6);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 760px;
+    height: 724px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* Full-canvas SVG layer for curved ribbons, dashed zones, dividers, and notched hollow arrows */
+  .diagram-svg {
+    position: absolute;
+    inset: 0;
+    width: 760px;
+    height: 724px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* ========== LEFT: Bare Bold Serif Title (NO box, NO border) ========== */
+  .hub-title {
+    position: absolute;
+    left: 2px;
+    top: 207px;
+    width: 132px;
+    height: 54px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 18.5px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--ink-primary);
+    letter-spacing: 0.4px;
+    z-index: 3;
+  }
+
+  /* ========== Common Rounded Node Style ========== */
+  .node {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border: 1.6px solid var(--c2);
+    color: var(--ink-primary);
+    z-index: 3;
+    padding: 4px 8px;
+  }
+
+  /* Fill tiers matching exact original Office peach/apricot/salmon shading */
+  .fill-t1 { background: var(--c3-soft); }
+  .fill-t2 { background: var(--c4-tint); }
+  .fill-t3 { background: var(--c5-tint); }
+
+  /* ========== MIDDLE: Prediction & Decision ========== */
+  .box-pred {
+    left: 198px;
+    top: 57px;
+    width: 151px;
+    height: 52px;
+    border-radius: 9px;
+    font-size: 18.5px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: 0.6px;
+  }
+
+  .box-dec {
+    left: 205px;
+    top: 449px;
+    width: 148px;
+    height: 52px;
+    border-radius: 9px;
+    font-size: 18.5px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: 0.6px;
+  }
+
+  /* ========== RIGHT TOP ZONE: Prediction Models ========== */
+  .box-series-a {
+    left: 377px;
+    top: 66px;
+    width: 103px;
+    height: 44px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.25;
+  }
+
+  .box-arima {
+    left: 512px;
+    top: 18px;
+    width: 160px;
+    height: 38px;
+    border-radius: 7px;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.25;
+  }
+
+  .box-nn {
+    left: 512px;
+    top: 64px;
+    width: 160px;
+    height: 49px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.3;
+  }
+
+  .box-lstm {
+    left: 512px;
+    top: 120px;
+    width: 160px;
+    height: 38px;
+    border-radius: 7px;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.25;
+  }
+
+  .box-series-b {
+    left: 378px;
+    top: 233px;
+    width: 102px;
+    height: 42px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.25;
+  }
+
+  .box-ts {
+    left: 510px;
+    top: 182px;
+    width: 158px;
+    height: 37px;
+    border-radius: 7px;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.25;
+  }
+
+  .box-ar-ens {
+    left: 510px;
+    top: 230px;
+    width: 158px;
+    height: 48px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.3;
+  }
+
+  .box-dl {
+    left: 510px;
+    top: 287px;
+    width: 158px;
+    height: 41px;
+    border-radius: 7px;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.25;
+  }
+
+  /* ========== RIGHT BOTTOM ZONE: Decision Methods ========== */
+  .box-trad {
+    left: 373px;
+    top: 397px;
+    width: 144px;
+    height: 76px;
+    border-radius: 13px;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.36;
+  }
+
+  .box-quant {
+    left: 370px;
+    top: 564px;
+    width: 144px;
+    height: 50px;
+    border-radius: 8px;
+    font-size: 14.5px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .box-stat {
+    left: 533px;
+    top: 500px;
+    width: 200px;
+    height: 86px;
+    border-radius: 16px;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.4;
+  }
+
+  .box-ai {
+    left: 533px;
+    top: 591px;
+    width: 201px;
+    height: 110px;
+    border-radius: 18px;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.42;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <svg class="diagram-svg" viewBox="0 0 760 724" xmlns="http://www.w3.org/2000/svg">
+    <!-- ========== UPPER 3D FOLDED CURVED RIBBON ARROW (Hub -> Prediction) ========== -->
+    <!-- Darker mauve-plum underside curving up-left from above Hub to fold pinch -->
+    <path d="M 48 205
+             C 30 180, 34 142, 70 98
+             C 48 134, 43 172, 62 195 Z"
+          style="fill: var(--c1);" />
+    <!-- Bright lilac-lavender front face sweeping clockwise from fold pinch to arrowhead -->
+    <path d="M 70 98
+             C 96 63, 138 43, 185 52
+             L 193 46
+             L 195 69
+             L 170 71
+             L 175 62
+             C 134 54, 96 69, 70 98 Z"
+          style="fill: var(--c1-tint);" />
+
+    <!-- ========== LOWER 3D FOLDED CURVED RIBBON ARROW (Hub -> Decision) ========== -->
+    <!-- Darker mauve-plum underside curving down-left from below Hub to fold pinch -->
+    <path d="M 65 264
+             C 35 296, 33 348, 66 391
+             C 45 352, 49 306, 76 278 Z"
+          style="fill: var(--c1);" />
+    <!-- Bright lilac-lavender front face sweeping counter-clockwise from fold pinch to arrowhead -->
+    <path d="M 66 391
+             C 94 432, 134 457, 179 452
+             L 186 458
+             L 193 439
+             L 169 431
+             L 172 440
+             C 132 442, 95 424, 66 391 Z"
+          style="fill: var(--c1-tint);" />
+
+    <!-- ========== TOP RIGHT DASHED OUTER FRAME (Sharp 90° corners, gray long dashes) ========== -->
+    <rect x="366" y="4" width="317" height="337"
+          fill="none"
+          style="stroke: var(--ink-muted); stroke-width: 1.8; stroke-dasharray: 10 5;" />
+    <!-- Top zone horizontal inner divider (olive-gold short dashes) -->
+    <line x1="366" y1="169" x2="683" y2="169"
+          style="stroke: var(--c3); stroke-width: 1.4; stroke-dasharray: 4 3;" />
+
+    <!-- ========== BOTTOM RIGHT DASHED OUTER FRAME (Sharp 90° corners, blue long dashes) ========== -->
+    <rect x="366" y="377" width="387" height="340"
+          fill="none"
+          style="stroke: var(--c6); stroke-width: 1.8; stroke-dasharray: 10 5;" />
+    <!-- Bottom zone horizontal inner divider (cyan-blue short dashes) -->
+    <line x1="366" y1="494" x2="753" y2="494"
+          style="stroke: var(--c6-divider); stroke-width: 1.4; stroke-dasharray: 4 3;" />
+
+    <!-- ========== THREE HOLLOW NOTCHED-TAIL BLOCK ARROWS (White fill, steel-blue stroke) ========== -->
+    <!-- Arrow 1: Series A -> 3 Prediction Models -->
+    <path d="M 482 81 L 497 81 L 497 74 L 510 88 L 497 102 L 497 95 L 482 95 L 488 88 Z"
+          style="fill: var(--canvas-bg); stroke: var(--c2); stroke-width: 1.6;"
+          stroke-linejoin="miter" />
+
+    <!-- Arrow 2: Series B -> 3 Prediction Models -->
+    <path d="M 482 247 L 496 247 L 496 240 L 508 254 L 496 268 L 496 261 L 482 261 L 488 254 Z"
+          style="fill: var(--canvas-bg); stroke: var(--c2); stroke-width: 1.6;"
+          stroke-linejoin="miter" />
+
+    <!-- Arrow 3: Quantitative Model -> 2 Decision Models (tucks cleanly into rounded cleft) -->
+    <path d="M 516 582 L 530 582 L 530 576 L 543 589 L 530 602 L 530 596 L 516 596 L 522 589 Z"
+          style="fill: var(--canvas-bg); stroke: var(--c2); stroke-width: 1.6;"
+          stroke-linejoin="miter" />
+  </svg>
+
+  <!-- ========== 1. LEFT BARE TITLE ========== -->
+  <div class="hub-title" data-edit="1">量化预测<br>决策模型</div>
+
+  <!-- ========== 2-3. MIDDLE BRANCH BOXES ========== -->
+  <div class="node fill-t1 box-pred" data-edit="1">趋势预测</div>
+  <div class="node fill-t3 box-dec" data-edit="1">策略决策</div>
+
+  <!-- ========== 4-11. RIGHT TOP ZONE: PREDICTION MODELS ========== -->
+  <div class="node fill-t1 box-series-a" data-edit="1">稳健型序列</div>
+  <div class="node fill-t1 box-arima" data-edit="1">ARIMA 模型</div>
+  <div class="node fill-t1 box-nn" data-edit="1">神经网络<br>预测模型</div>
+  <div class="node fill-t1 box-lstm" data-edit="1">LSTM 模型</div>
+
+  <div class="node fill-t2 box-series-b" data-edit="1">高波型序列</div>
+  <div class="node fill-t2 box-ts" data-edit="1">时间序列模型</div>
+  <div class="node fill-t2 box-ar-ens" data-edit="1">自回归集成<br>预测模型</div>
+  <div class="node fill-t2 box-dl" data-edit="1">深度学习模型</div>
+
+  <!-- ========== 12-15. RIGHT BOTTOM ZONE: DECISION METHODS ========== -->
+  <div class="node fill-t1 box-trad" data-edit="1">基于专家经验的<br>传统定性<br>决策方法</div>
+  <div class="node fill-t2 box-quant" data-edit="1">定量优化<br>决策模型</div>
+  <div class="node fill-t2 box-stat" data-edit="1">统计分析理论：<br>均值−方差<br>优化模型</div>
+  <div class="node fill-t3 box-ai" data-edit="1">人工智能理论：<br>强化学习<br>决策模型</div>
+</div>
+</body>
+</html>

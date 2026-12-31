@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>四步闭环假设检验与多维评价路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1a1a1a;
+    --ink-secondary: #333333;
+    --ink-muted: #595959;
+    --grid-line: #222222;
+
+    /* Native MCM O-award palette (1:1 sampled from 2024_2409961_p04_fig1.png) */
+    --c1: #4472c4;
+    --c1-soft: #e0e7fa;
+    --c1-tint: #a8bbf0;
+    --c1-ink: #2f528f;
+
+    --c2: #5b9bd5;
+    --c2-soft: #eaf3fb;
+    --c2-tint: #8faadc;
+    --c2-ink: #41719c;
+
+    --c3: #70ad47;
+    --c3-soft: #eef3e3;
+    --c3-tint: #c1d6ad;
+    --c3-ink: #507e32;
+
+    --c4: #ed7d31;
+    --c4-soft: #fff5e6;
+    --c4-tint: #ffc000;
+    --c4-ink: #ae5a21;
+
+    --c5: #f4b183;
+    --c5-soft: #fef2e9;
+    --c5-tint: #f6b397;
+    --c5-ink: #b97a57;
+
+    --c6: #a5a5a5;
+    --c6-soft: #f2f2f2;
+    --c6-tint: #d9d9d9;
+    --c6-ink: #6e6e6e;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 424px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* ===================== 4 WHITE DASHED ZONES ===================== */
+  .zone {
+    position: absolute;
+    background: var(--canvas-bg);
+    border: 1.15px dashed var(--grid-line);
+  }
+
+  .zone-1 {
+    left: 8px;
+    top: 6px;
+    width: 470px;
+    height: 154px;
+    border-radius: 26px;
+  }
+
+  .zone-4 {
+    left: 488px;
+    top: 6px;
+    width: 344px;
+    height: 154px;
+    border-radius: 26px;
+  }
+
+  .zone-2 {
+    left: 8px;
+    top: 174px;
+    width: 278px;
+    height: 244px;
+    border-radius: 36px;
+  }
+
+  .zone-3 {
+    left: 300px;
+    top: 174px;
+    width: 532px;
+    height: 244px;
+    border-radius: 36px;
+  }
+
+  /* ===================== SERIF STEP TITLES ===================== */
+  .step-title {
+    position: absolute;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.24;
+    z-index: 4;
+  }
+
+  .z1-title {
+    left: 52px;
+    top: 11px;
+    width: 404px;
+    font-size: 14px;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .z1-title .sub-ink {
+    color: var(--ink-secondary);
+  }
+
+  .z4-title {
+    left: 16px;
+    top: 8px;
+    width: 274px;
+    font-size: 13.5px;
+    text-align: center;
+  }
+
+  .z2-title {
+    left: 18px;
+    top: 13px;
+    width: 242px;
+    font-size: 13.5px;
+    text-align: center;
+  }
+
+  .z3-title {
+    left: 14px;
+    top: 6px;
+    width: 472px;
+    font-size: 13.5px;
+    line-height: 1.2;
+    text-align: center;
+  }
+
+  /* ===================== SOLID COLORED NODES ===================== */
+  .node {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.22;
+    padding: 2px 4px;
+    color: #ffffff;
+    border-radius: 6px;
+    z-index: 2;
+  }
+
+  .node.c1 {
+    background: var(--c1);
+    border: 1px solid var(--c1-ink);
+  }
+
+  .node.c2 {
+    background: var(--c2);
+    border: 1px solid var(--c2-ink);
+  }
+
+  .node.c2-soft {
+    background: var(--c2-tint);
+    border: 1px solid var(--c1-ink);
+  }
+
+  .node.c3 {
+    background: var(--c3);
+    border: 1px solid var(--c3-ink);
+  }
+
+  .node.c4 {
+    background: var(--c4);
+    border: 1px solid var(--c4-ink);
+  }
+
+  .node.c4-gold {
+    background: var(--c4-tint);
+    border: 1px solid var(--c4-ink);
+    color: #ffffff;
+  }
+
+  .node.c6 {
+    background: var(--c6);
+    border: 1px solid var(--c6-ink);
+  }
+
+  /* Sharp-corner lavender gradient dashed method badges */
+  .method-box {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 0px;
+    border: 1px dashed var(--ink-primary);
+    background: linear-gradient(180deg, var(--c1-tint) 0%, var(--c1-soft) 100%);
+    color: var(--ink-primary);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.18;
+    padding: 2px 4px;
+    z-index: 3;
+  }
+
+  /* Step 2 borderless peach oval & solid royal-blue verdict circles */
+  .oval-test {
+    position: absolute;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: var(--c5-tint);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.1;
+    z-index: 3;
+  }
+
+  .verdict-circle {
+    position: absolute;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: var(--c1);
+    border: 1px solid var(--c1-ink);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.1;
+    z-index: 2;
+  }
+
+  /* Step 3 6-pill dashed group */
+  .pill-group {
+    position: absolute;
+    left: 120px;
+    top: 120px;
+    width: 152px;
+    height: 114px;
+    border-radius: 14px;
+    border: 1px dashed var(--grid-line);
+    background: var(--canvas-bg);
+    padding: 7px 7px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: repeat(3, 1fr);
+    gap: 7px 8px;
+    z-index: 2;
+  }
+
+  .pill {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1;
+    color: #ffffff;
+    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.22);
+  }
+
+  .pill.p-blue   { background: var(--c1); }
+  .pill.p-gold   { background: var(--c4-tint); }
+  .pill.p-orange { background: var(--c4); }
+  .pill.p-sky    { background: var(--c2); }
+  .pill.p-gray   { background: var(--c6); }
+  .pill.p-green  { background: var(--c3); }
+
+  /* Step 3 bottom-right sage-green portrait + radar cards */
+  .eval-card {
+    position: absolute;
+    top: 183px;
+    width: 112px;
+    height: 51px;
+    border-radius: 8px;
+    border: 1px solid color-mix(in srgb, var(--c6) 80%, #0f172a);
+    background: linear-gradient(180deg, #f4f7ee 0%, var(--c3-tint) 100%);
+    box-shadow: 0 1.5px 3px rgba(0, 0, 0, 0.16);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 5px 3px 5px;
+    z-index: 2;
+  }
+
+  .eval-left {
+    width: 48px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+
+  .avatar-svg {
+    width: 26px;
+    height: 26px;
+    display: block;
+    flex-shrink: 0;
+  }
+
+  .eval-name {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+
+  .radar-svg {
+    width: 48px;
+    height: 44px;
+    display: block;
+    flex-shrink: 0;
+  }
+
+  /* Icons & overlays */
+  .zone-icon {
+    position: absolute;
+    z-index: 4;
+    display: block;
+  }
+
+  .overlay-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .fig-arrows {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 840px;
+    height: 424px;
+    pointer-events: none;
+    z-index: 6;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ===================== STEP 1 (Top-Left) ===================== -->
+  <div class="zone zone-1">
+    <!-- Gray wireframe 3D cube icon -->
+    <svg class="zone-icon" style="left:12px; top:8px; width:32px; height:32px;" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+      <!-- Outer isometric cube -->
+      <polygon points="18,3 31,10 31,26 18,33 5,26 5,10" fill="#ffffff" stroke="var(--ink-muted)" stroke-width="2.2" stroke-linejoin="round"/>
+      <!-- Top inner bevel diamond -->
+      <polygon points="18,6.5 27.5,11.6 18,16.8 8.5,11.6" fill="none" stroke="var(--ink-muted)" stroke-width="1.3" stroke-linejoin="round"/>
+      <!-- Center Y edges -->
+      <path d="M5,10 L18,17.2 L31,10 M18,17.2 L18,33" fill="none" stroke="var(--ink-muted)" stroke-width="2.1" stroke-linejoin="round"/>
+      <!-- Inner vertical face cutouts for wireframe 3D depth -->
+      <polygon points="8.2,14.8 14.8,18.4 14.8,28.2 8.2,24.6" fill="none" stroke="var(--ink-muted)" stroke-width="1.2" stroke-linejoin="round"/>
+      <polygon points="27.8,14.8 21.2,18.4 21.2,28.2 27.8,24.6" fill="none" stroke="var(--ink-muted)" stroke-width="1.2" stroke-linejoin="round"/>
+    </svg>
+
+    <div class="step-title z1-title">
+      <span data-edit="1">STEP 1：</span><span class="sub-ink" data-edit="1">构建瞬时态势速率模型 (ISR)</span>
+    </div>
+
+    <svg class="overlay-svg" viewBox="0 0 470 154" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr-blk-s1" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M1 2L9 5L1 8Z" fill="var(--ink-primary)"/>
+        </marker>
+      </defs>
+      <!-- Thin crisp black arrow: Node 1 -> Node 2 -->
+      <line x1="92" y1="91" x2="196" y2="91" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-blk-s1)"/>
+
+      <!-- Upper thick curved tapered charcoal block arrow -->
+      <path d="M311,83 C313,65 322,55 335,53 L335,46 L350,59 L335,72 L335,65 C324,66 317,73 311,83 Z" fill="#3f3f3f"/>
+
+      <!-- Lower thick curved tapered charcoal block arrow -->
+      <path d="M311,99 C313,117 322,127 335,129 L335,136 L350,123 L335,110 L335,117 C324,116 317,109 311,99 Z" fill="#3f3f3f"/>
+    </svg>
+
+    <div class="node c1" style="left:10px; top:70px; width:82px; height:42px;" data-edit="1">离散数据<br>预处理</div>
+    <div class="method-box" style="left:96px; top:43px; width:96px; height:38px;" data-edit="1">采用三次样条<br>插值法</div>
+    <div class="node c4" style="left:199px; top:66px; width:108px; height:50px; border-radius:7px;" data-edit="1">平滑估计<br>瞬时态势速率</div>
+    <div class="node c6" style="left:353px; top:36px; width:108px; height:48px; border-radius:7px;" data-edit="1">识别关键时刻<br>优异表现主体</div>
+    <div class="node c6" style="left:353px; top:96px; width:108px; height:48px; border-radius:7px;" data-edit="1">验证先发优势<br>效应的存在性</div>
+  </div>
+
+  <!-- ===================== STEP 4 (Top-Right) ===================== -->
+  <div class="zone zone-4">
+    <div class="step-title z4-title" data-edit="1">STEP 4 检验模型泛化能力<br>并提出决策优化建议</div>
+
+    <!-- Flat-illustration Coach / Decision-maker bust + ? icon -->
+    <svg class="zone-icon" style="right:10px; top:4px; width:42px; height:44px;" viewBox="0 0 46 48" xmlns="http://www.w3.org/2000/svg">
+      <!-- Teal polo shirt shoulders -->
+      <path d="M5,45 C5,35.5 11,31.5 20.5,31.5 C30,31.5 36,35.5 36,45 Z" fill="#0fccc1"/>
+      <!-- Shirt subtle lower shadow & collar -->
+      <path d="M15,31.5 L20.5,38 L26,31.5 L24,30.5 L20.5,34.5 L17,30.5 Z" fill="#ffffff"/>
+      <!-- Neck -->
+      <rect x="17.5" y="25.5" width="6" height="7" rx="2" fill="#e8b896"/>
+      <!-- Ears -->
+      <circle cx="13.2" cy="19.5" r="2.1" fill="#f3c6a5"/>
+      <circle cx="27.8" cy="19.5" r="2.1" fill="#f3c6a5"/>
+      <!-- Head -->
+      <ellipse cx="20.5" cy="19" rx="7.2" ry="8.4" fill="#f5ccb0"/>
+      <!-- Dark brown hair -->
+      <path d="M13,17.5 C12.6,11.2 16,8.2 21,8.5 C25.8,8.7 28.4,11.5 28,17.5 C26.6,14.5 24.4,13.4 20.5,13.6 C16.8,13.8 14.5,14.8 13,17.5 Z" fill="#3a281d"/>
+      <!-- Subtle eyes & mouth -->
+      <circle cx="18" cy="19.2" r="0.85" fill="#2b211b"/>
+      <circle cx="23" cy="19.2" r="0.85" fill="#2b211b"/>
+      <path d="M18.6,23.2 Q20.5,24.4 22.4,23.2" fill="none" stroke="#9e6d53" stroke-width="1" stroke-linecap="round"/>
+      <!-- Question mark ? (drawn as path + dot so no tiny SVG text) -->
+      <path d="M35.5,10.2 C35.8,7.8 38.2,6.5 40.6,7.1 C42.8,7.6 43.8,9.6 43.1,11.5 C42.5,13.1 40.5,13.6 39.7,15.0 L39.4,16.4" fill="none" stroke="var(--ink-primary)" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="39.2" cy="19.3" r="1.35" fill="var(--ink-primary)"/>
+    </svg>
+
+    <svg class="overlay-svg" viewBox="0 0 344 154" xmlns="http://www.w3.org/2000/svg">
+      <!-- Bold black double chevron >> 1 -->
+      <path d="M107,84 L114,92 L107,100 M114,84 L121,92 L114,100" fill="none" stroke="var(--ink-primary)" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Bold black double chevron >> 2 -->
+      <path d="M223,84 L230,92 L223,100 M230,84 L237,92 L230,100" fill="none" stroke="var(--ink-primary)" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+
+    <!-- 3 stepped-height progressive-blue nodes matching original -->
+    <div class="node c1" style="left:10px; top:50px; width:92px; height:84px; border-radius:13px;" data-edit="1">检索跨领域<br>与多场景<br>检验数据</div>
+    <div class="node c2" style="left:126px; top:56px; width:92px; height:72px; border-radius:11px;" data-edit="1">开展模型<br>泛化性能<br>迁移研究</div>
+    <div class="node c2-soft" style="left:242px; top:60px; width:92px; height:64px; border-radius:9px;" data-edit="1">面向决策者<br>提出优化<br>干预建议</div>
+  </div>
+
+  <!-- ===================== STEP 2 (Bottom-Left) ===================== -->
+  <div class="zone zone-2">
+    <div class="step-title z2-title" data-edit="1">STEP 2：构建态势独立模型<br>与非独立关联模型</div>
+
+    <!-- Crisp black silhouette racket + ball icon (faithful 1:1 visual anchor) -->
+    <svg class="zone-icon" style="left:14px; top:45px; width:34px; height:34px;" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+      <g transform="rotate(42 20 20)">
+        <!-- Racket head rim -->
+        <ellipse cx="20" cy="12.5" rx="7.5" ry="9.8" fill="none" stroke="#111111" stroke-width="2.8"/>
+        <!-- Mesh strings -->
+        <path d="M16.5,4.2 V20.8 M20,3 V22 M23.5,4.2 V20.8 M13.4,9 H26.6 M12.8,12.5 H27.2 M13.4,16 H26.6" stroke="#111111" stroke-width="1"/>
+        <!-- Throat V -->
+        <path d="M16.2,21.5 L19,27.5 M23.8,21.5 L21,27.5" stroke="#111111" stroke-width="2.2" stroke-linecap="round"/>
+        <!-- Handle -->
+        <rect x="18.2" y="27" width="3.6" height="10.5" rx="1.2" fill="#111111"/>
+      </g>
+      <!-- Small dark ball with white seam -->
+      <circle cx="29" cy="24" r="5.6" fill="#111111" stroke="#ffffff" stroke-width="1.3"/>
+      <path d="M25.5,20.5 C27.2,22.5 27.2,25.5 25.5,27.5 M32.5,20.5 C30.8,22.5 30.8,25.5 32.5,27.5" fill="none" stroke="#ffffff" stroke-width="1.1"/>
+    </svg>
+
+    <svg class="overlay-svg" viewBox="0 0 278 244" xmlns="http://www.w3.org/2000/svg">
+      <!-- Crisp black left curly brace { -->
+      <path d="M90,94 C84,94 86,104 86,133 C86,144 84,148 80,150 C84,152 86,156 86,167 C86,196 84,206 90,206" fill="none" stroke="var(--ink-primary)" stroke-width="1.8" stroke-linecap="round"/>
+
+      <!-- Black open-V arrow -> top verdict circle -->
+      <line x1="181" y1="95" x2="207" y2="95" stroke="var(--ink-primary)" stroke-width="2.1" stroke-linecap="round"/>
+      <path d="M201,89 L208,95 L201,101" fill="none" stroke="var(--ink-primary)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+
+      <!-- Black open-V arrow -> bottom verdict circle -->
+      <line x1="181" y1="205" x2="207" y2="205" stroke="var(--ink-primary)" stroke-width="2.1" stroke-linecap="round"/>
+      <path d="M201,199 L208,205 L201,211" fill="none" stroke="var(--ink-primary)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+
+    <div class="node c1" style="left:10px; top:108px; width:68px; height:84px; border-radius:10px;" data-edit="1">评估系统<br>随机性<br>基本假设</div>
+    <div class="node c2" style="left:94px; top:71px; width:84px; height:48px; border-radius:8px;" data-edit="1">状态独立<br>假设模型</div>
+    <div class="oval-test" style="left:110px; top:131px; width:108px; height:38px;" data-edit="1">独立性检验</div>
+    <div class="node c3" style="left:94px; top:181px; width:84px; height:48px; border-radius:8px;" data-edit="1">非独立<br>关联模型</div>
+
+    <!-- Both verdict circles are solid Royal Blue matching original 1:1 -->
+    <div class="verdict-circle" style="left:212px; top:69px;" data-edit="1">拒绝</div>
+    <div class="verdict-circle" style="left:212px; top:179px;" data-edit="1">采纳</div>
+  </div>
+
+  <!-- ===================== STEP 3 (Bottom-Right) ===================== -->
+  <div class="zone zone-3">
+    <div class="step-title z3-title" data-edit="1">STEP 3：预测系统态势波动并识别影响<br>演化过程的最显著关联评价指标</div>
+
+    <!-- Soft pastel sage-green ball emblem (top-right, 1:1 with original) -->
+    <svg class="zone-icon" style="right:12px; top:15px; width:34px; height:34px;" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="20" cy="20" r="17.5" fill="var(--c3-tint)"/>
+      <path d="M9.5,5.5 C15.2,13.5 24.8,16.2 35.5,11.5" fill="none" stroke="#ffffff" stroke-width="1.8"/>
+      <path d="M4.5,28.5 C15.2,23.8 24.8,26.5 30.5,34.5" fill="none" stroke="#ffffff" stroke-width="1.8"/>
+    </svg>
+
+    <svg class="overlay-svg" viewBox="0 0 532 244" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr-blk-s3" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M1 2L9 5L1 8Z" fill="var(--ink-primary)"/>
+        </marker>
+      </defs>
+      <!-- Thin black vertical arrow: Dim reduction -> GRU -->
+      <line x1="62" y1="162" x2="62" y2="115" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-blk-s3)"/>
+      <!-- Thin black horizontal arrow: GRU -> Analyzing Magnitude -->
+      <line x1="98" y1="92" x2="220" y2="92" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-blk-s3)"/>
+      <!-- Thin black horizontal arrow: Analyzing Magnitude -> Selecting 12 Key -->
+      <line x1="350" y1="92" x2="399" y2="92" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-blk-s3)"/>
+
+      <!-- Crisp black left curly brace { between Dim Reduction & 6-pill group -->
+      <path d="M117,125 C110,125 112,136 112,165 C112,175 110,179 106,181 C110,183 112,187 112,197 C112,223 110,231 117,231" fill="none" stroke="var(--ink-primary)" stroke-width="1.7" stroke-linecap="round"/>
+
+      <!-- Crisp black downward curly brace } under upper-right boxes -> Evaluation System -->
+      <path d="M326,115 C326,121 336,120 369,120 C378,120 383,122 386,127 C389,122 394,120 403,120 C436,120 446,121 446,115" fill="none" stroke="var(--ink-primary)" stroke-width="2.1" stroke-linecap="round"/>
+    </svg>
+
+    <!-- Upper row -->
+    <div class="node c4-gold" style="left:26px; top:71px; width:72px; height:42px; border-radius:7px;" data-edit="1">GRU 模型</div>
+    <div class="method-box" style="left:102px; top:45px; width:114px; height:40px;" data-edit="1">采用积分梯度<br>反向传播算法</div>
+    <div class="node c3" style="left:222px; top:71px; width:128px; height:42px; border-radius:7px;" data-edit="1">分析各维度影响<br>程度的大小</div>
+    <div class="node c1" style="left:401px; top:71px; width:86px; height:42px; border-radius:7px;" data-edit="1">筛选12项<br>关键指标</div>
+
+    <!-- Lower-left: Dim reduction + 6 solid shadowed pills -->
+    <div class="node c1" style="left:22px; top:162px; width:80px; height:52px; border-radius:10px;" data-edit="1">数据特征<br>降维聚类</div>
+    <div class="pill-group">
+      <div class="pill p-blue" data-edit="1">心理韧性</div>
+      <div class="pill p-gold" data-edit="1">主动进攻</div>
+      <div class="pill p-orange" data-edit="1">续航耐力</div>
+      <div class="pill p-sky" data-edit="1">技术精度</div>
+      <div class="pill p-gray" data-edit="1">失误控制</div>
+      <div class="pill p-green" data-edit="1">关键节点</div>
+    </div>
+
+    <!-- Lower-right: Orange evaluation system box + 2 sage-green portrait/radar plaques -->
+    <div class="node c4" style="left:330px; top:129px; width:112px; height:46px; border-radius:8px;" data-edit="1">构建综合能力<br>评价体系</div>
+
+    <!-- Plaque A -->
+    <div class="eval-card" style="left:284px;">
+      <div class="eval-left">
+        <svg class="avatar-svg" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="16" cy="16" r="14.5" fill="#d9dfd1" stroke="#6d7860" stroke-width="1.2"/>
+          <!-- Stylized vector bust A -->
+          <path d="M7.5,28 C8.5,23 11.8,21 16,21 C20.2,21 23.5,23 24.5,28" fill="#3a4538"/>
+          <ellipse cx="16" cy="14" rx="4.6" ry="5.5" fill="#e8be9e"/>
+          <path d="M11.3,13 C11.4,8.6 13.5,7.2 16.2,7.3 C19.2,7.4 20.8,9 20.7,13 C19.5,10.8 18,10.2 16,10.3 C14,10.4 12.4,11.1 11.3,13 Z" fill="#2c241e"/>
+        </svg>
+        <span class="eval-name" data-edit="1">主体 A</span>
+      </div>
+      <svg class="radar-svg" viewBox="0 0 54 50" xmlns="http://www.w3.org/2000/svg">
+        <!-- Concentric 6-axis spider web -->
+        <polygon points="27,4 45.2,14.5 45.2,35.5 27,46 8.8,35.5 8.8,14.5" fill="none" stroke="#627350" stroke-width="0.8"/>
+        <polygon points="27,11 39.1,18 39.1,32 27,39 14.9,32 14.9,18" fill="none" stroke="#627350" stroke-width="0.65"/>
+        <polygon points="27,18 33.1,21.5 33.1,28.5 27,32 20.9,28.5 20.9,21.5" fill="none" stroke="#627350" stroke-width="0.55"/>
+        <line x1="27" y1="25" x2="27" y2="4" stroke="#627350" stroke-width="0.6"/>
+        <line x1="27" y1="25" x2="45.2" y2="14.5" stroke="#627350" stroke-width="0.6"/>
+        <line x1="27" y1="25" x2="45.2" y2="35.5" stroke="#627350" stroke-width="0.6"/>
+        <line x1="27" y1="25" x2="27" y2="46" stroke="#627350" stroke-width="0.6"/>
+        <line x1="27" y1="25" x2="8.8" y2="35.5" stroke="#627350" stroke-width="0.6"/>
+        <line x1="27" y1="25" x2="8.8" y2="14.5" stroke="#627350" stroke-width="0.6"/>
+        <!-- Olive-green filled profile A -->
+        <polygon points="27,8 41,17 42.5,34 27,42 13,33 12,16" fill="var(--c3)" fill-opacity="0.58" stroke="var(--c3-ink)" stroke-width="1.2"/>
+        <circle cx="27" cy="4" r="1.2" fill="#4f5e41"/>
+        <circle cx="45.2" cy="14.5" r="1.2" fill="#4f5e41"/>
+        <circle cx="45.2" cy="35.5" r="1.2" fill="#4f5e41"/>
+        <circle cx="27" cy="46" r="1.2" fill="#4f5e41"/>
+        <circle cx="8.8" cy="35.5" r="1.2" fill="#4f5e41"/>
+        <circle cx="8.8" cy="14.5" r="1.2" fill="#4f5e41"/>
+      </svg>
+    </div>
+
+    <!-- Plaque B -->
+    <div class="eval-card" style="left:406px;">
+      <div class="eval-left">
+        <svg class="avatar-svg" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="16" cy="16" r="14.5" fill="#d9dfd1" stroke="#6d7860" stroke-width="1.2"/>
+          <!-- Stylized vector bust B -->
+          <path d="M7.5,28 C8.5,23 11.8,21 16,21 C20.2,21 23.5,23 24.5,28" fill="#4f5d4c"/>
+          <ellipse cx="16" cy="14.2" rx="4.5" ry="5.4" fill="#f1cbb0"/>
+          <path d="M10.8,14.5 C10.6,8.8 13,6.8 16.2,7 C19.8,7.2 21.5,9.4 21.2,14.5 C20.2,11.6 18.6,10.5 16,10.5 C13.6,10.5 11.8,11.8 10.8,14.5 Z" fill="#6d4f33"/>
+        </svg>
+        <span class="eval-name" data-edit="1">主体 B</span>
+      </div>
+      <svg class="radar-svg" viewBox="0 0 54 50" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="27,4 45.2,14.5 45.2,35.5 27,46 8.8,35.5 8.8,14.5" fill="none" stroke="#627350" stroke-width="0.8"/>
+        <polygon points="27,11 39.1,18 39.1,32 27,39 14.9,32 14.9,18" fill="none" stroke="#627350" stroke-width="0.65"/>
+        <polygon points="27,18 33.1,21.5 33.1,28.5 27,32 20.9,28.5 20.9,21.5" fill="none" stroke="#627350" stroke-width="0.55"/>
+        <line x1="27" y1="25" x2="27" y2="4" stroke="#627350" stroke-width="0.6"/>
+        <line x1="27" y1="25" x2="45.2" y2="14.5" stroke="#627350" stroke-width="0.6"/>
+        <line x1="27" y1="25" x2="45.2" y2="35.5" stroke="#627350" stroke-width="0.6"/>
+        <line x1="27" y1="25" x2="27" y2="46" stroke="#627350" stroke-width="0.6"/>
+        <line x1="27" y1="25" x2="8.8" y2="35.5" stroke="#627350" stroke-width="0.6"/>
+        <line x1="27" y1="25" x2="8.8" y2="14.5" stroke="#627350" stroke-width="0.6"/>
+        <!-- Olive-green filled profile B -->
+        <polygon points="27,10 38.5,18.5 41.5,33 27,39 12.5,34 15.5,18" fill="var(--c3)" fill-opacity="0.58" stroke="var(--c3-ink)" stroke-width="1.2"/>
+        <circle cx="27" cy="4" r="1.2" fill="#4f5e41"/>
+        <circle cx="45.2" cy="14.5" r="1.2" fill="#4f5e41"/>
+        <circle cx="45.2" cy="35.5" r="1.2" fill="#4f5e41"/>
+        <circle cx="27" cy="46" r="1.2" fill="#4f5e41"/>
+        <circle cx="8.8" cy="35.5" r="1.2" fill="#4f5e41"/>
+        <circle cx="8.8" cy="14.5" r="1.2" fill="#4f5e41"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- ===================== 3 INTER-STEP SOLID BLACK BLOCK ARROWS ===================== -->
+  <svg class="fig-arrows" viewBox="0 0 840 424" xmlns="http://www.w3.org/2000/svg">
+    <!-- STEP 1 -> STEP 2 (downward solid black block arrow) -->
+    <path d="M158.5,145 H173.5 V165 H182 L166,180 L150,165 H158.5 Z" fill="var(--ink-primary)"/>
+    <!-- STEP 2 -> STEP 3 (rightward solid black block arrow) -->
+    <path d="M273,288.5 V303.5 H299 V312 L314,296 L299,280 V288.5 Z" fill="var(--ink-primary)"/>
+    <!-- STEP 3 -> STEP 4 (upward solid black block arrow) -->
+    <path d="M652.5,177 H667.5 V159 H676 L660,144 L644,159 H652.5 Z" fill="var(--ink-primary)"/>
+  </svg>
+
+</div>
+</body>
+</html>

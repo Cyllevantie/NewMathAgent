@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m002 四象限多阶段建模与稳健评估总路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #222222;
+    --ink-muted: #555555;
+    --grid-line: #9eb3c4;
+
+    /* C1: 问题一 暖奶油底与焦橙输出 */
+    --c1: #c25910;
+    --c1-soft: #fef8e4;
+    --c1-tint: #f3e2c2;
+    --c1-ink: #6e3108;
+
+    /* C2: 问题一 深海蓝主建模条 */
+    --c2: #1e4d77;
+    --c2-soft: #eef4fa;
+    --c2-tint: #bcd6ed;
+    --c2-ink: #112d47;
+
+    /* C3: 问题二 冰蓝风险底与宝蓝指标 */
+    --c3: #2d74b4;
+    --c3-soft: #ecf3f9;
+    --c3-tint: #bcd6ed;
+    --c3-tint-alt: color-mix(in srgb, var(--c3) 28%, #ffffff);
+    --c3-ink: #163b5e;
+
+    /* C4: 问题三 浅豆绿底与多阶生态绿 */
+    --c4: #528133;
+    --c4-soft: #eef5ea;
+    --c4-mid: #a7d08c;
+    --c4-tint: #c4dfb2;
+    --c4-box-bg: #f3f9ef;
+    --c4-border: color-mix(in srgb, var(--c4) 64%, #ffffff);
+    --c4-ink: #274316;
+
+    /* C5: 问题四五 浅樱粉底与柔粉条 */
+    --c5: #fca6aa;
+    --c5-soft: #fcebeb;
+    --c5-tint: #fdced0;
+    --c5-ink: #6e262c;
+
+    /* C6: 协同策略暖中灰 */
+    --c6: #7c7b76;
+    --c6-soft: #f2f2f0;
+    --c6-tint: #dcdbd7;
+    --c6-ink: #2b2b28;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 480px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* 象限标题：纯黑粗斜体，无多余图标（严格 1:1 复原原图） */
+  .zone-title {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.5px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--ink-primary);
+    letter-spacing: 0.2px;
+    line-height: 1.2;
+    z-index: 4;
+  }
+
+  /* 四个直角虚线主象限容器（336×184px，无圆角、无阴影、纯黑虚线边框由 SVG 精确绘制） */
+  .panel {
+    position: absolute;
+    border-radius: 0;
+    z-index: 1;
+  }
+  .panel-p1 {
+    left: 16px; top: 32px; width: 336px; height: 184px;
+    background: var(--c1-soft);
+  }
+  .panel-p2 {
+    left: 16px; top: 264px; width: 336px; height: 184px;
+    background: var(--c3-soft);
+  }
+  .panel-p3 {
+    left: 448px; top: 32px; width: 336px; height: 184px;
+    background: var(--c4-soft);
+  }
+  .panel-p4 {
+    left: 448px; top: 264px; width: 336px; height: 184px;
+    background: var(--c5-soft);
+  }
+
+  /* 通用扁平直角节点（严格无圆角、无描边、无投影） */
+  .node {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 0;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.2;
+    padding: 2px 4px;
+    z-index: 3;
+  }
+
+  /* ==================== P1 内部元素 ==================== */
+  .p1-navy {
+    background: var(--c2);
+    color: #ffffff;
+  }
+  .p1-hybrid {
+    background: var(--c6);
+    color: #ffffff;
+  }
+  .p1-orange {
+    background: var(--c1);
+    color: #ffffff;
+  }
+  .p1-sub-label {
+    position: absolute;
+    left: 14px; top: 75px; width: 154px;
+    text-align: center;
+    font-size: 12.5px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    z-index: 3;
+  }
+  .p1-constraint-box {
+    position: absolute;
+    left: 14px; top: 94px; width: 154px; height: 78px;
+    background: var(--c4-box-bg);
+    border: 1.4px dashed var(--c4-border);
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+    padding: 3px 4px;
+    z-index: 2;
+  }
+  .pill-row {
+    display: flex;
+    justify-content: center;
+    gap: 5px;
+  }
+  .mini-tag {
+    background: var(--c4-mid);
+    color: var(--ink-primary);
+    border: none;
+    border-radius: 0;
+    padding: 2px 6px;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.15;
+    text-align: center;
+  }
+
+  /* ==================== P2 内部元素 ==================== */
+  .p2-sky {
+    background: var(--c3-tint);
+    color: var(--ink-primary);
+  }
+  .p2-peri {
+    background: var(--c3-tint-alt);
+    color: var(--ink-primary);
+  }
+  .p2-hub {
+    background: var(--c3-tint);
+    color: var(--ink-primary);
+    font-size: 13.5px;
+    line-height: 1.24;
+  }
+  .p2-mc-plain {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    z-index: 3;
+  }
+  .p2-badge {
+    background: var(--c3);
+    color: #ffffff;
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.18;
+  }
+
+  /* ==================== P3 内部元素 ==================== */
+  .p3-plain {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.24;
+    z-index: 3;
+  }
+  .p3-mid {
+    background: var(--c4-mid);
+    color: #ffffff;
+  }
+  .p3-light {
+    background: var(--c4-tint);
+    color: var(--ink-primary);
+  }
+  .p3-sub {
+    background: var(--c4-tint);
+    color: var(--ink-primary);
+    font-size: 12.5px;
+    font-weight: 500;
+  }
+  .p3-final {
+    background: var(--c4);
+    color: #ffffff;
+  }
+
+  /* ==================== P4&5 内部元素 ==================== */
+  .p4-bar {
+    background: var(--c5-tint);
+    color: var(--ink-primary);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .p4-memo-plain {
+    position: absolute;
+    left: 260px; top: 62px; width: 68px; height: 60px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    text-align: left;
+    color: var(--ink-primary);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.3;
+    z-index: 3;
+  }
+
+  /* ==================== 中央跨象限无框粗斜体标签 ==================== */
+  .bridge-label {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--ink-primary);
+    line-height: 1.18;
+    z-index: 6;
+  }
+
+  /* 内联 SVG 图层 */
+  svg.wire-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 2;
+  }
+  svg.border-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 4;
+  }
+  svg.bridge-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 5;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ==================== 象限标题（上两区置顶，下两区置底，纯黑粗斜体） ==================== -->
+  <div class="zone-title" style="left:16px; top:6px; width:336px; height:22px;" data-edit="1">问题一：多目标物流优化模型</div>
+  <div class="zone-title" style="left:448px; top:6px; width:336px; height:22px;" data-edit="1">问题三：资源循环与供应链模型</div>
+  <div class="zone-title" style="left:16px; top:453px; width:336px; height:22px;" data-edit="1">问题二：风险扰动与不确定性仿真</div>
+  <div class="zone-title" style="left:448px; top:453px; width:336px; height:22px;" data-edit="1">问题四与五：环境影响与政策评估</div>
+
+  <!-- ==================== 象限 1：多目标物流优化模型 ==================== -->
+  <div class="panel panel-p1">
+    <svg class="border-layer" viewBox="0 0 336 184" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1.1" y="1.1" width="333.8" height="181.8" fill="none" stroke="var(--ink-primary)" stroke-width="2.1" stroke-dasharray="10 6"/>
+    </svg>
+    <svg class="wire-layer" viewBox="0 0 336 184" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr-p1" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+          <path d="M0 1.2 L9 5 L0 8.8 z" fill="var(--ink-primary)"/>
+        </marker>
+      </defs>
+      <!-- 上部纯黑虚线收集括弧 -> 实线黑色箭头 -> 混合协同策略 -->
+      <path d="M174 24 L184 24 L184 56 L174 56" fill="none" stroke="var(--ink-primary)" stroke-width="1.35" stroke-dasharray="4 3"/>
+      <line x1="184" y1="40" x2="221" y2="40" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arr-p1)"/>
+      <!-- 下部约束虚线框 -> 双焦橙输出 V 型纯黑实线分叉（无箭头，1:1 复原） -->
+      <line x1="168" y1="133" x2="204" y2="110.5" stroke="var(--ink-primary)" stroke-width="1.45"/>
+      <line x1="168" y1="133" x2="204" y2="149.5" stroke="var(--ink-primary)" stroke-width="1.45"/>
+    </svg>
+
+    <div class="node p1-navy" style="left:16px; top:11px; width:157px; height:26px;" data-edit="1">双目标优化建模</div>
+    <div class="node p1-navy" style="left:16px; top:43px; width:157px; height:26px;" data-edit="1">规模效应修正</div>
+    <div class="node p1-hybrid" style="left:224px; top:21px; width:100px; height:38px;" data-edit="1">混合协同策略</div>
+
+    <div class="p1-sub-label" data-edit="1">约束条件与参数输入</div>
+    <div class="p1-constraint-box">
+      <div class="pill-row">
+        <span class="mini-tag" data-edit="1">需求总量</span>
+        <span class="mini-tag" data-edit="1">节点容量</span>
+      </div>
+      <div class="pill-row">
+        <span class="mini-tag" data-edit="1">通道吞吐</span>
+        <span class="mini-tag" data-edit="1">运力上限</span>
+      </div>
+      <div class="pill-row">
+        <span class="mini-tag" style="padding:2px 9px;" data-edit="1">学习率与成本衰减</span>
+      </div>
+    </div>
+
+    <div class="node p1-orange" style="left:204px; top:96px; width:122px; height:29px;" data-edit="1">最优方案筛选</div>
+    <div class="node p1-orange" style="left:204px; top:135px; width:122px; height:29px;" data-edit="1">成本工期最小化</div>
+  </div>
+
+  <!-- ==================== 象限 2：风险扰动与不确定性仿真 ==================== -->
+  <div class="panel panel-p2">
+    <svg class="border-layer" viewBox="0 0 336 184" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1.1" y="1.1" width="333.8" height="181.8" fill="none" stroke="var(--ink-primary)" stroke-width="2.1" stroke-dasharray="10 6"/>
+    </svg>
+    <svg class="wire-layer" viewBox="0 0 336 184" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr-p2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+          <path d="M0 1.2 L9 5 L0 8.8 z" fill="var(--ink-primary)"/>
+        </marker>
+      </defs>
+      <!-- 上左风险 -> 鲁棒优化决策模型 V 型纯黑实线汇聚 -->
+      <line x1="94" y1="31.5" x2="119" y2="51" stroke="var(--ink-primary)" stroke-width="1.35"/>
+      <line x1="94" y1="66.5" x2="119" y2="51" stroke="var(--ink-primary)" stroke-width="1.35"/>
+      <!-- 下左失效 -> 蒙特卡洛纯黑虚线括弧 + 虚线箭头 -->
+      <path d="M94 111 L101 111 L101 153 L94 153" fill="none" stroke="var(--ink-primary)" stroke-width="1.3" stroke-dasharray="4 3"/>
+      <line x1="101" y1="132" x2="114" y2="132" stroke="var(--ink-primary)" stroke-width="1.3" stroke-dasharray="3.5 2.5" marker-end="url(#arr-p2)"/>
+      <!-- 蒙特卡洛 -> 鲁棒优化模型 垂直向上纯黑箭头 -->
+      <line x1="166" y1="119" x2="166" y2="80" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arr-p2)"/>
+      <!-- 鲁棒模型右侧灰蓝连接横线 + 三阶宝蓝指标间弧形串联段（严格位于卡片间隙，不触碰文字 bbox） -->
+      <line x1="213" y1="53" x2="233" y2="53" stroke="var(--grid-line)" stroke-width="1.5"/>
+      <path d="M312 46 Q310 49.5 309 53" fill="none" stroke="var(--grid-line)" stroke-width="2.4" stroke-linecap="butt"/>
+      <path d="M309 87 Q310 90.5 312 94" fill="none" stroke="var(--grid-line)" stroke-width="2.4" stroke-linecap="butt"/>
+    </svg>
+
+    <div class="node p2-sky" style="left:16px; top:18px; width:78px; height:27px;" data-edit="1">外部扰动</div>
+    <div class="node p2-sky" style="left:16px; top:53px; width:78px; height:27px;" data-edit="1">系统故障</div>
+
+    <div class="node p2-hub" style="left:120px; top:24px; width:92px; height:54px;" data-edit="1">鲁棒优化<br>决策模型</div>
+
+    <div class="node p2-peri" style="left:16px; top:96px; width:78px; height:29px;" data-edit="1">设备失效</div>
+    <div class="node p2-peri" style="left:16px; top:138px; width:78px; height:29px;" data-edit="1">修复成本</div>
+
+    <div class="p2-mc-plain" style="left:115px; top:120px; width:116px; height:24px;" data-edit="1">蒙特卡洛随机仿真</div>
+
+    <div class="node p2-badge" style="left:246px; top:12px; width:76px; height:34px;" data-edit="1">成本膨胀<br>工期延误</div>
+    <div class="node p2-badge" style="left:246px; top:53px; width:76px; height:34px;" data-edit="1">延期风险<br>发生概率</div>
+    <div class="node p2-badge" style="left:246px; top:94px; width:76px; height:34px;" data-edit="1">额外预算</div>
+  </div>
+
+  <!-- ==================== 象限 3：资源循环与供应链模型 ==================== -->
+  <div class="panel panel-p3">
+    <svg class="border-layer" viewBox="0 0 336 184" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1.1" y="1.1" width="333.8" height="181.8" fill="none" stroke="var(--ink-primary)" stroke-width="2.1" stroke-dasharray="10 6"/>
+    </svg>
+    <svg class="wire-layer" viewBox="0 0 336 184" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr-p3-blk" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+          <path d="M0 1.2 L9 5 L0 8.8 z" fill="var(--ink-primary)"/>
+        </marker>
+        <marker id="arr-p3-grn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+          <path d="M0 1.2 L9 5 L0 8.8 z" fill="var(--c4)"/>
+        </marker>
+      </defs>
+      <!-- 终端需求 -> 资源循环动态模型 -->
+      <line x1="81" y1="36" x2="99" y2="36" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arr-p3-blk)"/>
+      <!-- 资源循环 -> 右侧三分需求绿色虚线左括弧 -->
+      <path d="M189 22 L179 22 L179 52 L189 52" fill="none" stroke="var(--c4-border)" stroke-width="1.35" stroke-dasharray="4 3"/>
+      <!-- 资源循环 -> 效率仿真 -->
+      <line x1="139" y1="57" x2="139" y2="78" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arr-p3-blk)"/>
+      <!-- 效率仿真 -> 年度缺口 -->
+      <line x1="178" y1="99" x2="215" y2="99" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arr-p3-blk)"/>
+      <!-- 年度缺口 -> 最终供给策略 -->
+      <line x1="270" y1="118" x2="270" y2="134" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arr-p3-blk)"/>
+      <!-- 绿色虚线双斜向箭头（严格按原图方向：上支左下指向技术增长，下支右下指向补给缺口） -->
+      <line x1="99" y1="94" x2="73" y2="107" stroke="var(--c4)" stroke-width="1.35" stroke-dasharray="4.5 3.5" marker-end="url(#arr-p3-grn)"/>
+      <line x1="74" y1="143" x2="96" y2="155" stroke="var(--c4)" stroke-width="1.35" stroke-dasharray="4.5 3.5" marker-end="url(#arr-p3-grn)"/>
+    </svg>
+
+    <div class="p3-plain" style="left:6px; top:18px; width:74px; height:36px;" data-edit="1">终端规模<br>总需求</div>
+    <div class="node p3-mid" style="left:102px; top:15px; width:74px; height:42px;" data-edit="1">资源循环<br>动态模型</div>
+
+    <div class="node p3-sub" style="left:192px; top:10px; width:64px; height:24px;" data-edit="1">生活需求</div>
+    <div class="node p3-sub" style="left:260px; top:10px; width:66px; height:24px;" data-edit="1">工业需求</div>
+    <div class="node p3-sub" style="left:192px; top:40px; width:82px; height:24px;" data-edit="1">生态需求</div>
+
+    <div class="p3-plain" style="left:3px; top:105px; width:88px; height:38px;" data-edit="1">技术增长<br>(Sigmoid函数)</div>
+
+    <div class="node p3-mid" style="left:102px; top:80px; width:74px; height:40px;" data-edit="1">效率动态<br>仿真评估</div>
+    <div class="node p3-light" style="left:218px; top:80px; width:104px; height:38px;" data-edit="1">年度缺口<br>动态测算</div>
+
+    <div class="node p3-light" style="left:98px; top:136px; width:92px; height:36px;" data-edit="1">补给缺口<br>精准识别</div>
+    <div class="node p3-final" style="left:218px; top:136px; width:104px; height:36px;" data-edit="1">最终供给<br>协同策略</div>
+  </div>
+
+  <!-- ==================== 象限 4&5：环境影响与政策评估 ==================== -->
+  <div class="panel panel-p4">
+    <svg class="border-layer" viewBox="0 0 336 184" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1.1" y="1.1" width="333.8" height="181.8" fill="none" stroke="var(--ink-primary)" stroke-width="2.1" stroke-dasharray="10 6"/>
+    </svg>
+    <svg class="wire-layer" viewBox="0 0 336 184" xmlns="http://www.w3.org/2000/svg">
+      <!-- 柔粉弧形右侧汇聚弧 + 水平短柄（严格 1:1 复原原图） -->
+      <path d="M227 48 Q245 92 227 136" fill="none" stroke="var(--c5)" stroke-width="2.3" stroke-linecap="round"/>
+      <line x1="236" y1="92" x2="255" y2="92" stroke="var(--c5)" stroke-width="2.2" stroke-linecap="round"/>
+    </svg>
+
+    <div class="node p4-bar" style="left:22px; top:21px; width:196px; height:27px;" data-edit="1">关键污染物排放评估</div>
+    <div class="node p4-bar" style="left:22px; top:59px; width:196px; height:27px;" data-edit="1">碳当量核算与转换</div>
+    <div class="node p4-bar" style="left:22px; top:97px; width:196px; height:27px;" data-edit="1">碳税政策敏感性分析</div>
+    <div class="node p4-bar" style="left:22px; top:135px; width:196px; height:27px;" data-edit="1">多情景环境影响对比</div>
+
+    <div class="p4-memo-plain" data-edit="1">战略决策<br>与政策<br>备忘录</div>
+  </div>
+
+  <!-- ==================== 中央跨象限纯黑渐变粗细弧带箭头（严格 1:1 复原原图） ==================== -->
+  <svg class="bridge-layer" viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">
+    <!-- 1. 模型拓展：问题一 -> 问题三（粗实心纯黑水平直箭头） -->
+    <polygon points="352,110.5 439,110.5 439,105 448,114 439,123 439,117.5 352,117.5" fill="var(--ink-primary)"/>
+
+    <!-- 2. 稳健性检验：问题一右中 -> 问题二右中（右凸渐细月牙实心纯黑弧箭头） -->
+    <path d="M352 124
+             C402 133, 412 292, 365 336
+             L366 342 L352 332 L363 319 L363 325
+             C408 287, 400 144, 352 135 Z"
+          fill="var(--ink-primary)"/>
+
+    <!-- 3. 综合评估上支：问题三左下 -> 问题四左下（左凸渐细长月牙实心纯黑弧箭头） -->
+    <path d="M448 158
+             C394 176, 392 368, 437 424
+             L434 431 L448 422 L439 406 L438 413
+             C395 365, 397 188, 448 169 Z"
+          fill="var(--ink-primary)"/>
+
+    <!-- 4. 综合评估下支：问题二右下 -> 问题四左下（上拱渐细短月牙弧，汇入上支箭头） -->
+    <path d="M352 403
+             Q392 381, 439 415
+             L436 421
+             Q392 378, 352 411 Z"
+          fill="var(--ink-primary)"/>
+  </svg>
+
+  <!-- 中央通道无框粗斜体标签 -->
+  <div class="bridge-label" style="left:360px; top:84px; width:80px; height:22px;" data-edit="1">模型拓展</div>
+  <div class="bridge-label" style="left:332px; top:222px; width:56px; height:34px;" data-edit="1">稳健性<br>检验</div>
+  <div class="bridge-label" style="left:354px; top:369px; width:60px; height:20px;" data-edit="1">综合评估</div>
+
+</div>
+</body>
+</html>

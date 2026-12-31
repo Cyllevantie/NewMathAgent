@@ -170,8 +170,9 @@ scenarios = [
 # ---------------------------------------------------------------------------
 # 4. Figure (white background, no figure-level suptitle)
 # ---------------------------------------------------------------------------
-fig = plt.figure(figsize=(7.4, 4.6), facecolor='#FFFFFF')
-cmap_flow = plt.get_cmap('Blues')
+fig = plt.figure(figsize=(8.4, 4.7), facecolor='#FFFFFF')
+fig.subplots_adjust(left=0.02, right=0.92, top=0.92, bottom=0.10, wspace=0.18)
+cmap_flow = CMAP if CMAP is not None else plt.get_cmap('Blues')
 cmap_delay = plt.get_cmap('YlOrRd')
 
 for i, sc in enumerate(scenarios):
@@ -193,9 +194,9 @@ for i, sc in enumerate(scenarios):
     ax.plot([112, 123], [37, 37], [1.15, 1.15], color='#94A3B8', lw=0.6, ls=':')
     ax.plot([123.3, 123.3], [37.4, 37.4], [0.10, 1.14], color='#64748B', lw=0.8)
 
-    ax.text(123.7, 37.9, 1.12, '客流强度', fontsize=8.5, color='#334155',
+    ax.text(123.4, 37.6, 1.12, '客流强度', fontsize=8.5, color='#334155',
             ha='left', va='center')
-    ax.text(123.7, 37.9, 0.18, '晚点指数', fontsize=8.5, color='#334155',
+    ax.text(123.4, 37.6, 0.18, '晚点指数', fontsize=8.5, color='#334155',
             ha='left', va='center')
 
     ax.set_xlim(112, 123.5)
@@ -225,14 +226,13 @@ for i, sc in enumerate(scenarios):
 
 # Frameless legend (no colored KPI pills)
 from matplotlib.lines import Line2D
-proxy_flow = Line2D([0], [0], color=PL['accent'] if isinstance(PALETTE, dict) else PALETTE[0],
-                    lw=2.2)
-proxy_delay = Line2D([0], [0], color='#B45309', lw=2.2)
+proxy_flow = Line2D([0], [0], color=PALETTE[0] if len(PALETTE) >= 1 else '#1E4E79', lw=2.2)
+proxy_delay = Line2D([0], [0], color=PALETTE[2] if len(PALETTE) >= 3 else '#D97706', lw=2.2)
 fig.legend(
     handles=[proxy_flow, proxy_delay],
     labels=['上层：归一化客流强度', '下层：归一化晚点指数'],
     loc='lower center', ncol=2, frameon=False, fontsize=8.5,
-    bbox_to_anchor=(0.5, -0.01)
+    bbox_to_anchor=(0.48, 0.01)
 )
 
-fig.savefig('out.svg', bbox_inches='tight', facecolor='white')
+fig.savefig('out.svg', bbox_inches='tight', pad_inches=0.28, facecolor='white')

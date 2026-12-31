@@ -2,567 +2,857 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>高速铁路网动态列车开行与车底周转 · 研究框架图</title>
+<title>四色分任务全流程数学建模框架图</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #141414;
+    --ink-secondary: #222222;
+    --ink-muted: #555555;
+    --grid-line: #b22424;
+
+    /* c1: Teal / Mint Green — 数据预处理 */
+    --c1: #02c799;
+    --c1-soft: #d0f1ea;
+    --c1-tint: #ebebeb;
+    --c1-ink: #1d7368;
+
+    /* c2: Golden Yellow — 任务一 */
+    --c2: #f5c816;
+    --c2-soft: #ffecd1;
+    --c2-tint: #ffcb3a;
+    --c2-ink: #d49200;
+
+    /* c3: Cerulean Blue — 任务二 */
+    --c3: #0199e5;
+    --c3-soft: #e9ecff;
+    --c3-tint: #9ed4f7;
+    --c3-ink: #0077c2;
+
+    /* c4: Coral / Rose Pink — 任务三 */
+    --c4: #ef4d7a;
+    --c4-soft: #ffeded;
+    --c4-tint: #f8b3c3;
+    --c4-ink: #d9386a;
+
+    /* c5, c6: Reserved for complete palette compatibility */
+    --c5: #6d5cd6;
+    --c5-soft: #ede9fc;
+    --c5-tint: #c8bef4;
+    --c5-ink: #2f2373;
+
+    --c6: #0ea5a4;
+    --c6-soft: #daf6f5;
+    --c6-tint: #9ae4e2;
+    --c6-ink: #0e4a49;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
 
   html, body {
     margin: 0;
     padding: 0;
-    background: var(--canvas-bg, #ffffff);
-  }
-
-  body {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    min-height: 100vh;
-  }
-
-  .fig {
-    width: 720px;
-    height: 502px;
-    position: relative;
+    width: 800px;
+    height: 568px;
     overflow: hidden;
-    box-sizing: border-box;
-    background: var(--canvas-bg, #ffffff);
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
-    color: var(--ink-primary, #1e293b);
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
     -webkit-font-smoothing: antialiased;
   }
 
-  /* ---------- Zone dividers ---------- */
-  .zone-divider {
-    height: 0;
-    border-top: 0.9px dashed var(--c1-tint, #dbe8f4);
-    width: 100%;
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 568px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    color: var(--ink-primary);
   }
 
-  /* ---------- Top context band ---------- */
-  .context-band {
-    display: grid;
-    grid-template-columns: 74px 1fr 1fr 150px;
-    gap: 8px;
-    align-items: stretch;
-    height: 58px;
+  /* Subtle outer grey dashed bounding frame */
+  .outer-page-frame {
+    position: absolute;
+    left: 4px;
+    top: 4px;
+    width: 792px;
+    height: 558px;
+    border: 1px dashed color-mix(in srgb, var(--c5) 44%, #ffffff);
+    border-radius: 0;
+    pointer-events: none;
+    z-index: 0;
   }
 
-  .row-tag {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--c1-soft, #f0f5fa);
-    border-left: 2.5px solid var(--c1, #1e4e79);
-    border-radius: 2px;
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--c1-ink, #122d47);
-    letter-spacing: 0.3px;
-    line-height: 1.2;
-    text-align: center;
+  /* Crimson dashed frame enclosing ONLY upper two zones (Data Processing + Task 1) */
+  .upper-dashed-frame {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    width: 781px;
+    height: 410px;
+    border: 1.15px dashed var(--grid-line);
+    border-radius: 0;
+    background: transparent;
+    pointer-events: none;
+    z-index: 1;
   }
 
-  .ctx-card {
-    background: var(--c1-soft, #f0f5fa);
-    border: 0.9px solid var(--c1-tint, #dbe8f4);
-    border-radius: 4px;
-    padding: 7px 10px;
+  /* Colored Zone Panels — sharp 90° corners as in original */
+  .zone {
+    position: absolute;
+    border-radius: 0;
+    border-style: solid;
+    z-index: 1;
+  }
+
+  .zone-c1 {
+    left: 85px;
+    top: 17px;
+    width: 468px;
+    height: 115px;
+    background: var(--c1-soft);
+    border-color: var(--c1-ink);
+    border-width: 1.6px;
+  }
+
+  .zone-c2 {
+    left: 18px;
+    top: 140px;
+    width: 767px;
+    height: 274px;
+    background: var(--c2-soft);
+    border-color: var(--c2);
+    border-width: 1.5px;
+  }
+
+  .zone-c3 {
+    left: 11px;
+    top: 425px;
+    width: 529px;
+    height: 123px;
+    background: var(--c3-soft);
+    border-color: var(--c3);
+    border-width: 1.5px;
+  }
+
+  .zone-c4 {
+    left: 550px;
+    top: 425px;
+    width: 241px;
+    height: 123px;
+    background: var(--c4-soft);
+    border-color: var(--c4);
+    border-width: 1.5px;
+  }
+
+  /* Nodes — authentic geometry per original (sharp 0px vs subtle 5px vs pill 999px) */
+  .node {
+    position: absolute;
+    background: var(--canvas-bg);
+    border-style: solid;
+    border-width: 1.5px;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 3px;
+    align-items: center;
+    text-align: center;
+    padding: 1px 4px;
+    line-height: 1.22;
+    font-size: 12.2px;
+    color: var(--ink-primary);
+    z-index: 3;
   }
-  .ctx-card .t {
+
+  .node.c1 {
+    background: var(--c1-tint);
+    border-color: var(--c1);
+    border-radius: 5px;
+  }
+  .node.c2 {
+    background: var(--canvas-bg);
+    border-color: var(--c2);
+    border-radius: 5px;
+  }
+  .node.c3 {
+    background: var(--canvas-bg);
+    border-color: var(--c3);
+    border-radius: 5px;
+  }
+
+  .node.sharp { border-radius: 0; }
+  .node.pill { border-radius: 999px; }
+
+  .node b {
+    font-weight: 700;
+    color: var(--ink-primary);
+  }
+
+  .node-tag {
+    position: absolute;
+    background: var(--canvas-bg);
+    border: 1.2px solid var(--c2);
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
     font-size: 12px;
-    font-weight: 600;
-    color: var(--c1-ink, #122d47);
-    letter-spacing: 0.2px;
-  }
-  .ctx-card .s {
-    font-size: 10.5px;
-    color: var(--ink-muted, #64748b);
-    line-height: 1.3;
+    font-weight: 500;
+    color: var(--ink-primary);
+    z-index: 3;
+    line-height: 1;
   }
 
-  .data-slot {
-    border: 0.9px solid var(--c1-tint, #dbe8f4);
-    border-radius: 4px;
-    background: var(--c1-soft, #f0f5fa);
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    padding: 4px 6px;
-    gap: 2px;
+  /* Top-Right 2x2 Legend */
+  .legend-pill {
+    position: absolute;
+    width: 48px;
+    height: 18px;
+    border-radius: 999px;
+    z-index: 3;
+  }
+  .legend-label {
+    position: absolute;
+    width: 68px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.15;
+    z-index: 3;
   }
 
-  /* ---------- Question band ---------- */
-  .question-band {
-    display: grid;
-    grid-template-columns: 74px 1fr;
-    gap: 8px;
-    align-items: stretch;
-    height: 46px;
+  /* Decision rule inside Yellow zone */
+  .decision-lines {
+    position: absolute;
+    left: 382px;
+    top: 287px;
+    width: 130px;
+    font-size: 12px;
+    line-height: 1.38;
+    color: var(--ink-primary);
+    z-index: 3;
+  }
+  .decision-lines .rule {
+    display: block;
+    white-space: nowrap;
+  }
+  .decision-lines .rule-sub {
+    display: block;
+    padding-left: 10px;
   }
 
-  .question-card {
-    background: var(--c1-soft, #f0f5fa);
-    border: 1.4px solid var(--c1, #1e4e79);
-    border-radius: 4px;
+  /* Zone 2 Bottom-Left Title */
+  .zone2-title {
+    position: absolute;
+    left: 19px;
+    top: 344px;
+    width: 175px;
+    height: 64px;
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
     text-align: center;
-    padding: 0 12px;
-    gap: 2px;
-  }
-  .question-card .q1 {
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--c1-ink, #122d47);
-    letter-spacing: 0.2px;
-  }
-  .question-card .q2 {
-    font-size: 10.5px;
-    color: var(--ink-muted, #64748b);
-  }
-
-  /* ---------- Main three-column grid ---------- */
-  .main-grid {
-    display: grid;
-    grid-template-columns: 1fr 20px 1fr 20px 1fr;
-    gap: 0 6px;
-    align-items: stretch;
-    flex: 1 1 auto;
-    min-height: 0;
-  }
-
-  .col-panel {
-    background: var(--c1-soft, #f0f5fa);
-    border: 0.9px solid var(--c1-tint, #dbe8f4);
-    border-radius: 6px;
-    padding: 7px 7px 6px 7px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-height: 0;
-  }
-
-  .col-head {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 11px;
+    font-size: 14.5px;
     font-weight: 700;
-    color: var(--c1, #1e4e79);
-    letter-spacing: 0.3px;
+    line-height: 1.28;
+    color: var(--ink-primary);
+    z-index: 3;
   }
-  .col-head .idx {
-    display: inline-flex;
+
+  .whole-label {
+    position: absolute;
+    left: 198px;
+    top: 358px;
+    width: 38px;
+    height: 36px;
+    display: flex;
     align-items: center;
     justify-content: center;
-    width: 15px;
-    height: 15px;
-    border-radius: 50%;
-    background: var(--c1, #1e4e79);
-    color: #ffffff;
-    font-size: 9.5px;
+    text-align: center;
+    font-size: 12.6px;
     font-weight: 700;
+    line-height: 1.2;
+    color: var(--ink-primary);
+    z-index: 3;
+  }
+
+  /* Whole Model Equations — italic academic serif exactly like original */
+  .eq-block {
+    position: absolute;
+    left: 253px;
+    top: 342px;
+    width: 392px;
+    height: 68px;
+    font-family: "Times New Roman", "Cambria Math", "Noto Serif SC", "STSong", Georgia, serif;
+    font-style: italic;
+    font-size: 12.4px;
+    color: var(--ink-primary);
+    z-index: 3;
+  }
+
+  .eq-piecewise {
+    display: flex;
+    align-items: center;
+    height: 49px;
+  }
+  .eq-lhs {
+    white-space: nowrap;
+    margin-right: 4px;
+    font-size: 12.4px;
+  }
+  .eq-inner-brace {
+    width: 9px;
+    height: 46px;
+    flex: 0 0 9px;
+    margin-right: 3px;
+  }
+  .eq-cases {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 48px;
+  }
+  .eq-case-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    line-height: 1.15;
+  }
+  .eq-case-row .expr {
+    white-space: nowrap;
+  }
+  .eq-case-row .cond {
+    width: 118px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .eq-prob-row {
+    margin-top: 2px;
+    line-height: 1.18;
+    white-space: nowrap;
+    font-size: 12.4px;
+  }
+
+  /* Fisher card internal layout — clean serif formulas, no divider line */
+  .fisher-inner {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 6px;
+    gap: 6px;
+  }
+  .fisher-name {
+    font-size: 12.6px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    text-align: left;
+    white-space: nowrap;
     flex: 0 0 auto;
   }
-
-  .cell-card {
-    background: var(--c1-tint, #dbe8f4);
-    border: 0.9px solid var(--c1, #1e4e79);
-    border-radius: 4px;
-    padding: 5px 7px;
+  .fisher-eqs {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    align-items: flex-start;
     justify-content: center;
-  }
-  .cell-card .ct {
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--ink-primary, #1e293b);
-    line-height: 1.25;
-  }
-  .cell-card .cs {
-    font-size: 10px;
-    color: var(--ink-muted, #64748b);
-    line-height: 1.3;
-  }
-
-  .cell-card.alt {
-    background: var(--c1-soft, #f0f5fa);
-    border-style: dashed;
-  }
-
-  .formula-chip {
-    font-family: 'Cambria Math', 'Times New Roman', serif;
+    gap: 4px;
+    flex: 1;
+    font-family: "Times New Roman", "Cambria Math", "Noto Serif SC", "STSong", Georgia, serif;
     font-style: italic;
-    font-size: 10.5px;
-    color: var(--c1-ink, #122d47);
-    background: var(--c1-tint, #dbe8f4);
-    border-radius: 3px;
-    padding: 1.5px 5px;
-    display: inline-block;
-    align-self: flex-start;
-    margin-top: 1px;
+    font-size: 12px;
+    color: var(--ink-primary);
   }
-
-  .arrow-col {
-    display: flex;
+  .frac-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    white-space: nowrap;
+    line-height: 1.1;
+  }
+  .frac {
+    display: inline-flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: 2px;
+    vertical-align: middle;
+    font-size: 12px;
+    line-height: 1.2;
+    padding: 0 2px;
+  }
+  .frac .num {
+    border-bottom: 1px solid var(--ink-primary);
+    padding: 0 2px 2px 2px;
+  }
+  .frac .den {
+    padding: 2px 2px 0 2px;
+  }
+  .fisher-conf {
+    font-size: 12px;
+    line-height: 1.2;
+    white-space: nowrap;
   }
 
-  /* ---------- Bottom band: innovation + feedback ---------- */
-  .bottom-band {
-    display: grid;
-    grid-template-columns: 74px 1fr 1fr 1fr;
-    gap: 8px;
-    align-items: stretch;
-    height: 76px;
-  }
-
-  .innov-card {
-    background: var(--c2-soft, #fdf3e7);
-    border: 0.9px solid var(--c2-tint, #f5d9b8);
-    border-left: 2.5px solid var(--c2, #b45309);
-    border-radius: 3px;
-    padding: 6px 8px;
+  /* Zone 3 left title */
+  .zone3-title {
+    position: absolute;
+    left: 15px;
+    top: 448px;
+    width: 72px;
+    height: 54px;
     display: flex;
     flex-direction: column;
-    gap: 2px;
     justify-content: center;
-  }
-  .innov-card .it {
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--c2, #b45309);
-    line-height: 1.25;
-  }
-  .innov-card .is {
-    font-size: 10px;
-    color: var(--ink-muted, #64748b);
-    line-height: 1.35;
-  }
-
-  /* ---------- Feedback row ---------- */
-  .feedback-row {
-    height: 24px;
-    display: grid;
-    grid-template-columns: 74px 1fr;
-    gap: 8px;
     align-items: center;
-  }
-  .feedback-label {
-    font-size: 10px;
-    font-weight: 600;
-    color: var(--ink-muted, #64748b);
     text-align: center;
-    letter-spacing: 0.2px;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.24;
+    color: var(--ink-primary);
+    z-index: 3;
   }
-  .feedback-track {
-    position: relative;
+
+  /* Zone 4 Insights */
+  .zone4-title {
+    position: absolute;
+    left: 554px;
+    top: 430px;
+    width: 233px;
     height: 24px;
-    display: flex;
-    align-items: center;
+    text-align: center;
+    font-size: 16.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    z-index: 3;
+  }
+  .insights-list {
+    position: absolute;
+    left: 554px;
+    top: 456px;
+    width: 233px;
+    text-align: center;
+    list-style: none;
+    font-size: 12px;
+    line-height: 1.38;
+    color: var(--ink-primary);
+    z-index: 3;
+  }
+  .insights-list li {
+    margin: 0;
+    padding: 0;
   }
 
-  /* ---------- Legend ---------- */
-  .legend-row {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 12px;
-    height: 14px;
-    font-size: 9.5px;
-    color: var(--ink-muted, #64748b);
-  }
-  .legend-item { display: inline-flex; align-items: center; gap: 4px; }
-  .legend-swatch {
-    width: 9px; height: 9px; border-radius: 2px; display: inline-block;
+  /* Decorative vector silhouettes & trophy */
+  .deco-svg {
+    position: absolute;
+    pointer-events: none;
+    z-index: 2;
   }
 
-  sub, sup { font-size: 0.72em; line-height: 0; }
+  /* Main SVG connector overlay */
+  .connector-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 568px;
+    pointer-events: none;
+    z-index: 4;
+  }
 
-  /* semantic palette bindings */
-  .main-grid > .col-panel:nth-of-type(1) { background: var(--c1-soft, #f0f5fa); border-color: var(--c1-tint, #dbe8f4); }
-.main-grid > .col-panel:nth-of-type(1) .col-head { color: var(--c1, #1e4e79); }
-.main-grid > .col-panel:nth-of-type(1) .col-head .idx { background: var(--c1, #1e4e79); }
-.main-grid > .col-panel:nth-of-type(1) .cell-card { background: var(--c1-tint, #dbe8f4); border-color: var(--c1, #1e4e79); }
-.main-grid > .col-panel:nth-of-type(1) .cell-card .ct { color: var(--c1-ink, #122d47); }
-.main-grid > .col-panel:nth-of-type(1) .cell-card.alt { background: var(--c1-soft, #f0f5fa); border-color: var(--c1, #1e4e79); }
-.main-grid > .col-panel:nth-of-type(1) .formula-chip { color: var(--c1-ink, #122d47); background: var(--c1-tint, #dbe8f4); }
-
-.main-grid > .col-panel:nth-of-type(2) { background: var(--c2-soft, #fdf3e7); border-color: var(--c2-tint, #f5d9b8); }
-.main-grid > .col-panel:nth-of-type(2) .col-head { color: var(--c2, #b45309); }
-.main-grid > .col-panel:nth-of-type(2) .col-head .idx { background: var(--c2, #b45309); }
-.main-grid > .col-panel:nth-of-type(2) .cell-card { background: var(--c2-tint, #f5d9b8); border-color: var(--c2, #b45309); }
-.main-grid > .col-panel:nth-of-type(2) .cell-card .ct { color: var(--c2-ink, #6b3206); }
-.main-grid > .col-panel:nth-of-type(2) .cell-card.alt { background: var(--c2-soft, #fdf3e7); border-color: var(--c2, #b45309); }
-.main-grid > .col-panel:nth-of-type(2) .formula-chip { color: var(--c2-ink, #6b3206); background: var(--c2-tint, #f5d9b8); }
-
-.main-grid > .col-panel:nth-of-type(3) { background: var(--c3-soft, #eef7f2); border-color: var(--c3-tint, #cfe8da); }
-.main-grid > .col-panel:nth-of-type(3) .col-head { color: var(--c3, #1f7a5a); }
-.main-grid > .col-panel:nth-of-type(3) .col-head .idx { background: var(--c3, #1f7a5a); }
-.main-grid > .col-panel:nth-of-type(3) .cell-card { background: var(--c3-tint, #cfe8da); border-color: var(--c3, #1f7a5a); }
-.main-grid > .col-panel:nth-of-type(3) .cell-card .ct { color: var(--c3-ink, #0f3d2d); }
-.main-grid > .col-panel:nth-of-type(3) .cell-card.alt { background: var(--c3-soft, #eef7f2); border-color: var(--c3, #1f7a5a); }
-.main-grid > .col-panel:nth-of-type(3) .formula-chip { color: var(--c3-ink, #0f3d2d); background: var(--c3-tint, #cfe8da); }
-
-.main-grid > .arrow-col:nth-of-type(2) svg path,
-.main-grid > .arrow-col:nth-of-type(2) svg line { stroke: var(--c1, #1e4e79); }
-.main-grid > .arrow-col:nth-of-type(4) svg path,
-.main-grid > .arrow-col:nth-of-type(4) svg line { stroke: var(--c2, #b45309); }
-
-.bottom-band .innov-card { background: var(--c2-soft, #fdf3e7); border-color: var(--c2-tint, #f5d9b8); border-left-color: var(--c2, #b45309); }
-.bottom-band .innov-card .it { color: var(--c2-ink, #6b3206); }
-.feedback-row .feedback-label { color: var(--c4-ink, #3b2a6b); }
-.feedback-row svg path,
-.feedback-row svg text { stroke: var(--c4, #6d4fc2); fill: var(--c4, #6d4fc2); }
-.feedback-row svg marker path { fill: var(--c4, #6d4fc2); }
-.legend-swatch:nth-of-type(1) { background: var(--c1, #1e4e79); }
-.legend-swatch:nth-of-type(2) { background: var(--c2, #b45309); }
-.legend-swatch:nth-of-type(3) { background: var(--c3, #1f7a5a); }
-.legend-swatch:nth-of-type(4) { background: var(--c4, #6d4fc2); }
+  sub {
+    font-size: 12px;
+    vertical-align: -0.15em;
+    line-height: 0;
+  }
 </style>
 </head>
 <body>
 <div class="fig">
+  <!-- Outer subtle grey frame + Crimson dashed frame around upper two zones -->
+  <div class="outer-page-frame"></div>
+  <div class="upper-dashed-frame"></div>
 
-  <!-- ================= TOP: CONTEXT BAND ================= -->
-  <div class="context-band">
-    <div class="row-tag" data-edit="badge">研究<br>背景</div>
+  <!-- =========================================================
+       ZONE BACKGROUNDS (Sharp 90° Rectangles)
+       ========================================================= -->
+  <div class="zone zone-c1"></div>
+  <div class="zone zone-c2"></div>
+  <div class="zone zone-c3"></div>
+  <div class="zone zone-c4"></div>
 
-    <div class="ctx-card" data-edit="card">
-      <div class="t">路网运能紧张</div>
-      <div class="s">高峰时段区间能力受限，跨线车流交织</div>
-    </div>
+  <!-- =========================================================
+       TROPHY & TRACED ATHLETE SILHOUETTES (EXACT ORIGINAL STYLE)
+       ========================================================= -->
+  <!-- Golden Trophy with 9 pastel rays & coral-pink rectangular pedestal -->
+  <svg class="deco-svg" style="left:16px; top:51px; width:64px; height:84px;" viewBox="0 0 80 105" xmlns="http://www.w3.org/2000/svg">
+    <!-- 9 glowing pastel yellow rays -->
+    <g stroke="#fae38a" stroke-width="3.2" stroke-linecap="round">
+      <line x1="40" y1="7" x2="40" y2="25"/>
+      <line x1="25" y1="11" x2="31" y2="26"/>
+      <line x1="55" y1="11" x2="49" y2="26"/>
+      <line x1="14" y1="19" x2="25" y2="30"/>
+      <line x1="66" y1="19" x2="55" y2="30"/>
+      <line x1="6" y1="31" x2="18" y2="36"/>
+      <line x1="74" y1="31" x2="62" y2="36"/>
+      <line x1="3" y1="45" x2="14" y2="45"/>
+      <line x1="77" y1="45" x2="66" y2="45"/>
+    </g>
+    <!-- Handles (orange left, warm amber right) -->
+    <path d="M23 47 H14 V60 C14 68 20 73 28 73" fill="none" stroke="#ff9900" stroke-width="5.2" stroke-linejoin="miter"/>
+    <path d="M57 47 H66 V60 C66 68 60 73 52 73" fill="none" stroke="#ffa800" stroke-width="5.2" stroke-linejoin="miter"/>
+    <!-- Stem -->
+    <path d="M35 76 H45 C45 83 47 89 51 94 H29 C33 89 35 83 35 76 Z" fill="#ffab02"/>
+    <!-- Cup body: left shadow slice + main bright gold -->
+    <path d="M22 41 H58 V56 C58 70 50 79 40 79 C30 79 22 70 22 56 Z" fill="#ffcc03"/>
+    <path d="M22 41 H31 V57 C31 68 35 76 41 79 C30 79 22 70 22 56 Z" fill="#ffa800"/>
+    <!-- Coral-pink rectangular base -->
+    <rect x="21" y="94" width="38" height="8" fill="#fd5864"/>
+  </svg>
 
-    <div class="ctx-card" data-edit="card">
-      <div class="t">车底周转衔接失衡</div>
-      <div class="s">交路接续与检修窗口约束强耦合</div>
-    </div>
+  <!-- Zone 1: Basketball / Runner silhouette -->
+  <svg class="deco-svg" style="left:510px; top:88px; width:40px; height:43px;" viewBox="0 0 120 129" xmlns="http://www.w3.org/2000/svg">
+    <path fill="var(--c1)" fill-rule="evenodd" d="M59.0,13.5 L64.0,13.5 L67.5,17.0 L68.0,29.5 L88.0,41.5 L99.0,52.5 L104.0,49.5 L105.0,52.5 L108.5,53.0 L108.5,56.0 L107.0,59.5 L98.0,62.5 L92.0,54.5 L78.0,47.5 L75.5,70.0 L65.5,87.0 L71.0,88.5 L76.0,84.5 L82.5,86.0 L82.5,105.0 L78.0,106.5 L72.0,95.5 L63.0,95.5 L56.0,98.5 L47.5,117.0 L48.5,125.0 L46.0,127.5 L37.0,127.5 L34.5,124.0 L42.5,113.0 L45.5,105.0 L48.5,85.0 L47.5,66.0 L49.5,60.0 L44.0,49.5 L30.5,59.0 L31.5,68.0 L24.0,74.5 L16.0,72.5 L11.5,63.0 L17.0,55.5 L29.0,53.5 L36.0,44.5 L39.5,44.0 L42.5,32.0 L55.5,26.0 L53.5,22.0 L59.0,13.5 Z"/>
+  </svg>
 
-    <div class="data-slot" data-edit="illustration">
-      <svg width="136" height="44" viewBox="0 0 136 44">
-        <!-- mini demand-heat matrix -->
-        <g fill="var(--c1-tint, #dbe8f4)">
-          <rect x="0" y="2" width="16" height="8" rx="1"/>
-          <rect x="18" y="2" width="16" height="8" rx="1"/>
-          <rect x="36" y="2" width="16" height="8" rx="1"/>
-          <rect x="54" y="2" width="16" height="8" rx="1"/>
-          <rect x="72" y="2" width="16" height="8" rx="1"/>
-          <rect x="90" y="2" width="16" height="8" rx="1"/>
-        </g>
-        <g fill="var(--c1, #1e4e79)" opacity="0.85">
-          <rect x="0" y="12" width="16" height="8" rx="1"/>
-          <rect x="18" y="12" width="16" height="8" rx="1"/>
-          <rect x="54" y="12" width="16" height="8" rx="1"/>
-          <rect x="72" y="12" width="16" height="8" rx="1"/>
-          <rect x="108" y="12" width="16" height="8" rx="1"/>
-        </g>
-        <g fill="var(--c1-tint, #dbe8f4)">
-          <rect x="0" y="22" width="16" height="8" rx="1"/>
-          <rect x="36" y="22" width="16" height="8" rx="1"/>
-          <rect x="90" y="22" width="16" height="8" rx="1"/>
-        </g>
-        <line x1="0" y1="34" x2="126" y2="34" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
-        <text x="0" y="42" font-size="8.5" fill="var(--ink-muted, #64748b)" font-family="inherit">断面客流·时段</text>
+  <!-- Zone 2 Top-Right: Fencing duo silhouette -->
+  <svg class="deco-svg" style="left:670px; top:142px; width:112px; height:63px;" viewBox="0 0 336 189" xmlns="http://www.w3.org/2000/svg">
+    <path fill="var(--c2-tint)" fill-rule="evenodd" d="M288.0,15.5 L300.5,28.0 L299.0,31.5 L293.5,32.0 L303.5,54.0 L302.5,70.0 L297.5,75.0 L302.5,90.0 L299.5,121.0 L300.5,127.0 L308.5,137.0 L311.5,151.0 L314.5,152.0 L316.5,165.0 L314.0,168.5 L309.0,168.5 L299.5,161.0 L303.5,153.0 L287.5,128.0 L284.0,111.5 L260.5,128.0 L263.5,136.0 L263.5,166.0 L239.0,165.5 L237.5,162.0 L247.0,158.5 L252.5,150.0 L247.5,122.0 L271.5,95.0 L273.5,81.0 L243.0,78.5 L236.5,75.0 L234.0,68.5 L192.0,57.5 L147.0,81.5 L136.5,101.0 L135.0,110.5 L155.0,114.5 L160.5,119.0 L151.5,152.0 L166.5,163.0 L164.0,166.5 L140.0,165.5 L137.5,163.0 L142.5,152.0 L144.5,131.0 L138.0,127.5 L110.0,127.5 L73.0,145.5 L67.0,145.5 L53.0,154.5 L51.0,150.5 L45.5,150.0 L55.0,139.5 L75.0,128.5 L88.0,116.5 L102.5,94.0 L103.0,89.5 L97.0,90.5 L78.0,102.5 L73.0,113.5 L64.5,109.0 L67.5,103.0 L64.5,97.0 L73.0,96.5 L106.0,64.5 L121.0,62.5 L126.0,41.5 L142.0,42.5 L146.5,46.0 L147.0,64.5 L173.5,55.0 L157.0,51.5 L155.0,48.5 L180.0,52.5 L195.0,42.5 L206.0,44.5 L233.0,37.5 L253.0,40.5 L271.0,54.5 L276.5,43.0 L269.5,34.0 L270.5,23.0 L278.0,16.5 L288.0,15.5 Z M228.0,40.5 L204.0,47.5 L201.0,57.5 L236.0,66.5 L244.0,63.5 L252.0,70.5 L266.5,70.0 L270.5,59.0 L260.0,47.5 L246.0,40.5 L228.0,40.5 Z"/>
+  </svg>
+
+  <!-- Zone 2 Bottom-Right: Tennis player silhouette -->
+  <svg class="deco-svg" style="left:655px; top:312px; width:120px; height:98px;" viewBox="0 0 375 306" xmlns="http://www.w3.org/2000/svg">
+    <path fill="var(--c2-tint)" fill-rule="evenodd" d="M76.0,15.5 L82.0,15.5 L87.5,22.0 L83.0,31.5 L75.0,31.5 L70.5,25.0 L76.0,15.5 Z M183.0,35.5 L193.0,35.5 L201.5,43.0 L202.5,56.0 L199.5,64.0 L204.5,66.0 L203.5,69.0 L227.5,101.0 L232.5,132.0 L241.5,148.0 L245.5,171.0 L264.5,212.0 L289.0,222.5 L316.0,246.5 L330.0,249.5 L341.5,264.0 L341.5,273.0 L336.0,281.5 L332.0,282.5 L300.0,250.5 L270.0,232.5 L256.0,230.5 L233.0,201.5 L219.0,203.5 L209.0,183.5 L201.0,186.5 L194.0,194.5 L187.0,191.5 L165.5,203.0 L173.5,274.0 L134.0,277.5 L128.5,273.0 L131.0,267.5 L146.0,262.5 L153.5,252.0 L143.5,192.0 L167.0,167.5 L191.5,151.0 L191.5,143.0 L179.5,111.0 L177.0,109.5 L153.0,122.5 L104.0,127.5 L93.5,119.0 L92.5,112.0 L82.0,102.5 L43.0,90.5 L31.5,76.0 L30.5,65.0 L39.0,52.5 L45.0,49.5 L58.0,50.5 L72.5,61.0 L84.5,94.0 L97.0,108.5 L102.0,112.5 L128.0,112.5 L156.0,104.5 L172.5,91.0 L149.0,92.5 L114.0,68.5 L97.0,63.5 L92.5,59.0 L96.5,55.0 L93.5,52.0 L102.5,52.0 L96.5,46.0 L100.0,44.5 L113.0,53.5 L119.0,46.5 L122.0,58.5 L132.0,66.5 L157.0,77.5 L174.5,73.0 L170.5,62.0 L170.5,44.0 L183.0,35.5 Z M47.0,53.5 L35.5,63.0 L34.5,71.0 L38.5,80.0 L54.0,91.5 L68.0,91.5 L74.5,84.0 L72.5,69.0 L59.0,55.5 L47.0,53.5 Z"/>
+  </svg>
+
+  <!-- Zone 3 Left: Running coach/athlete silhouette -->
+  <svg class="deco-svg" style="left:50px; top:505px; width:33px; height:40px;" viewBox="0 0 99 120" xmlns="http://www.w3.org/2000/svg">
+    <path fill="var(--c3)" fill-rule="evenodd" d="M35.0,24.5 L40.0,24.5 L43.5,28.0 L42.5,37.0 L44.0,38.5 L55.0,40.5 L63.0,47.5 L73.0,51.5 L83.5,59.0 L84.5,62.0 L81.0,64.5 L78.5,63.0 L78.0,59.5 L57.5,52.0 L64.5,61.0 L67.5,84.0 L75.5,96.0 L74.0,100.5 L71.0,100.5 L67.5,94.0 L59.5,88.0 L56.5,78.0 L50.0,73.5 L37.5,78.0 L35.5,88.0 L30.5,97.0 L31.5,103.0 L26.0,107.5 L21.5,107.0 L21.5,103.0 L26.5,96.0 L30.5,76.0 L41.5,59.0 L38.0,56.5 L20.0,67.5 L17.0,67.5 L14.5,63.0 L19.0,59.5 L27.0,58.5 L33.5,52.0 L32.5,44.0 L34.5,42.0 L30.5,37.0 L30.5,29.0 L35.0,24.5 Z"/>
+  </svg>
+
+  <!-- Zone 3 Right: Ice hockey player silhouette -->
+  <svg class="deco-svg" style="left:438px; top:488px; width:74px; height:58px;" viewBox="0 0 222 174" xmlns="http://www.w3.org/2000/svg">
+    <path fill="var(--c3)" fill-rule="evenodd" d="M117.0,9.5 L131.0,9.5 L136.5,16.0 L135.5,26.0 L121.5,38.0 L126.5,49.0 L126.5,69.0 L123.5,79.0 L124.5,108.0 L168.0,151.5 L203.0,152.5 L204.0,160.5 L197.0,163.5 L190.0,163.5 L188.0,160.5 L170.0,160.5 L119.0,109.5 L113.0,107.5 L90.5,139.0 L102.5,148.0 L100.5,155.0 L95.0,156.5 L76.0,151.5 L73.5,148.0 L74.5,140.0 L81.5,129.0 L84.5,117.0 L89.5,112.0 L81.0,103.5 L67.0,120.5 L39.0,129.5 L31.0,148.5 L23.5,146.0 L26.5,122.0 L56.0,104.5 L63.5,87.0 L63.5,76.0 L70.5,66.0 L65.5,36.0 L76.0,24.5 L108.0,25.5 L117.0,9.5 Z M109.0,70.5 L99.5,82.0 L109.0,92.5 L109.0,70.5 Z"/>
+  </svg>
+
+  <!-- Zone 4 Bottom-Left: High-jump / vault athlete silhouette -->
+  <svg class="deco-svg" style="left:550px; top:505px; width:42px; height:40px;" viewBox="0 0 126 120" xmlns="http://www.w3.org/2000/svg">
+    <path fill="var(--c4)" fill-rule="evenodd" opacity="0.88" d="M56.0,24.5 L58.5,25.0 L58.0,27.5 L63.5,28.0 L58.5,33.0 L59.0,35.5 L66.0,35.5 L90.0,26.5 L95.5,31.0 L95.0,33.5 L84.0,33.5 L79.0,37.5 L62.0,42.5 L60.5,47.0 L66.0,47.5 L70.5,52.0 L54.0,53.5 L52.5,55.0 L56.0,61.5 L103.5,62.0 L102.0,65.5 L57.5,66.0 L68.5,98.0 L76.5,110.0 L73.0,112.5 L64.5,106.0 L64.5,102.0 L55.5,84.0 L46.0,69.5 L45.5,87.0 L52.5,96.0 L52.5,101.0 L50.0,102.5 L43.5,97.0 L31.0,64.5 L7.5,64.0 L8.0,61.5 L32.0,61.5 L35.5,55.0 L36.5,46.0 L45.0,38.5 L52.5,36.0 L50.5,29.0 L56.0,24.5 Z"/>
+  </svg>
+
+  <!-- Zone 4 Bottom-Right: Curling / bowling athlete silhouette -->
+  <svg class="deco-svg" style="left:738px; top:505px; width:52px; height:40px;" viewBox="0 0 156 120" xmlns="http://www.w3.org/2000/svg">
+    <path fill="var(--c4)" fill-rule="evenodd" opacity="0.88" d="M78.0,24.5 L91.5,27.0 L93.5,30.0 L90.5,41.0 L85.5,48.0 L113.0,76.5 L122.0,77.5 L121.5,81.0 L125.5,85.0 L123.0,87.5 L114.0,85.5 L79.0,57.5 L72.5,65.0 L80.0,67.5 L82.5,71.0 L88.5,93.0 L83.5,98.0 L83.5,102.0 L92.5,107.0 L91.0,110.5 L69.5,109.0 L70.5,85.0 L68.0,79.5 L62.0,78.5 L51.0,103.5 L34.0,107.5 L20.0,106.5 L14.5,96.0 L16.0,92.5 L44.5,90.0 L45.5,80.0 L39.5,71.0 L40.0,64.5 L32.0,79.5 L27.5,76.0 L27.5,71.0 L37.5,55.0 L59.0,38.5 L71.0,38.5 L73.5,29.0 L78.0,24.5 Z M128.0,91.5 L137.0,93.5 L140.5,99.0 L139.5,106.0 L132.0,111.5 L125.0,109.5 L120.5,102.0 L121.5,97.0 L128.0,91.5 Z"/>
+  </svg>
+
+  <!-- =========================================================
+       TOP-RIGHT 2×2 COLOR-CODED LEGEND CAPSULES
+       ========================================================= -->
+  <div class="legend-pill" style="left:662px; top:18px; background:var(--c1);"></div>
+  <div class="legend-label" style="left:652px; top:39px;" data-edit="1">数据预处理</div>
+
+  <div class="legend-pill" style="left:727px; top:18px; background:var(--c3);"></div>
+  <div class="legend-label" style="left:717px; top:39px;" data-edit="1">任务二</div>
+
+  <div class="legend-pill" style="left:662px; top:54px; background:var(--c2-tint);"></div>
+  <div class="legend-label" style="left:652px; top:75px;" data-edit="1">任务一</div>
+
+  <div class="legend-pill" style="left:727px; top:54px; background:var(--c4);"></div>
+  <div class="legend-label" style="left:717px; top:75px;" data-edit="1">任务三</div>
+
+  <!-- =========================================================
+       ZONE 1: 数据预处理与样本分类 (GREEN, #ebebeb grey-filled nodes)
+       ========================================================= -->
+  <div class="node c1" style="left:90px; top:23px; width:135px; height:33px;" data-edit="1">
+    <div><b>归并</b>团体与复合观测</div>
+  </div>
+  <div class="node c1" style="left:240px; top:21px; width:156px; height:43px;" data-edit="1">
+    <div>按变更前基准占比<b>折算</b></div>
+    <div>跨期拆分主体的历史指标</div>
+  </div>
+  <div class="node c1" style="left:410px; top:23px; width:141px; height:36px;" data-edit="1">
+    <div>清洗后历史基准表</div>
+    <div><b>剔除非当期入选项目</b></div>
+  </div>
+
+  <div class="node c1 pill" style="left:122px; top:70px; width:69px; height:31px;" data-edit="1">
+    <div>有记录<br>样本</div>
+  </div>
+  <div class="node c1 pill" style="left:87px; top:104px; width:59px; height:26px;" data-edit="1">
+    东道组
+  </div>
+  <div class="node c1 pill" style="left:165px; top:104px; width:60px; height:26px;" data-edit="1">
+    非东道
+  </div>
+
+  <div class="node c1" style="left:242px; top:67px; width:121px; height:36px; font-size:13px;" data-edit="1">
+    <b>样本分类归并</b>
+  </div>
+
+  <div class="node c1 pill" style="left:436px; top:71px; width:87px; height:31px;" data-edit="1">
+    <div>零记录<br>样本</div>
+  </div>
+
+  <!-- =========================================================
+       ZONE 2: 任务一 多分支仿真/回归/蒙特卡洛预测 (YELLOW)
+       ========================================================= -->
+  <!-- Column A: 主效应修正 (sharp top, rounded middle, pill bottom) -->
+  <div class="node c2 sharp" style="left:54px; top:154px; width:52px; height:31px;" data-edit="1">
+    主效应<br>修正
+  </div>
+  <div class="node c2" style="left:47px; top:196px; width:65px; height:39px;" data-edit="1">
+    存量项目<br>边际增量
+  </div>
+  <div class="node c2" style="left:47px; top:242px; width:65px; height:39px;" data-edit="1">
+    筛选新增<br>优势项目
+  </div>
+  <div class="node c2 pill" style="left:33px; top:294px; width:159px; height:27px;" data-edit="1">
+    <div><b>获奖概率与期望</b>预测</div>
+  </div>
+
+  <!-- Column B: 新增项目 (sharp boxes!) -->
+  <div class="node c2 sharp" style="left:147px; top:154px; width:52px; height:31px;" data-edit="1">
+    新增<br>项目
+  </div>
+  <div class="node c2 sharp" style="left:118px; top:192px; width:109px; height:45px;" data-edit="1">
+    <div>采用<b>蒙特卡洛</b></div>
+    <div>仿真模拟分布排序</div>
+  </div>
+
+  <!-- Column C: 存量项目 (sharp top, rounded middle & bottom) -->
+  <div class="node c2 sharp" style="left:240px; top:154px; width:52px; height:31px;" data-edit="1">
+    存量<br>项目
+  </div>
+  <div class="node c2" style="left:236px; top:192px; width:94px; height:55px;" data-edit="1">
+    <div>按属性划分为</div>
+    <div>6 大类数据</div>
+    <div>(历史样本期)</div>
+  </div>
+  <div class="node c2" style="left:212px; top:255px; width:141px; height:65px;" data-edit="1">
+    <div>样本在<b>不同情境</b>下</div>
+    <div>目标期的表现趋势</div>
+    <div><b>(线性回归)</b></div>
+  </div>
+
+  <!-- Column D: 参与规模预测 (sharp) + 阈值判据 -->
+  <div class="node c2 sharp" style="left:366px; top:147px; width:97px; height:55px;" data-edit="1">
+    <div>预测目标期</div>
+    <div>参与规模</div>
+    <div><b>(线性回归)</b></div>
+  </div>
+
+  <div class="decision-lines" data-edit="1">
+    <span class="rule">|<i>r</i>|&lt;0.5 取近期均值</span>
+    <span class="rule">|<i>r</i>|≥0.5 取<b>线性回归</b></span>
+    <span class="rule-sub">拟合预测值</span>
+  </div>
+
+  <!-- Column E: 零记录突破预测 (sharp top, pills below) -->
+  <div class="node c2 sharp" style="left:557px; top:144px; width:87px; height:38px;" data-edit="1">
+    <div>零记录突破</div>
+    <div>样本数量</div>
+  </div>
+
+  <div class="node-tag" style="left:530px; top:193px; width:69px; height:18px;" data-edit="1">存在变更</div>
+  <div class="node-tag" style="left:609px; top:193px; width:74px; height:18px;" data-edit="1">无变更</div>
+
+  <div class="node c2 pill" style="left:437px; top:220px; width:162px; height:34px;" data-edit="1">
+    <div><b>ARIMA 与随机森林</b></div>
+    <div>估计置信区间</div>
+  </div>
+  <div class="node c2 pill" style="left:609px; top:220px; width:166px; height:34px;" data-edit="1">
+    <div><b>指数回归模型</b></div>
+    <div>估计置信区间</div>
+  </div>
+
+  <div class="node c2 pill" style="left:514px; top:267px; width:159px; height:36px;" data-edit="1">
+    <div><b>首次突破概率与期望</b></div>
+    <div>综合分布估计</div>
+  </div>
+
+  <!-- Yellow Zone Bottom: Whole Model Piecewise Summary -->
+  <div class="zone2-title" data-edit="1">
+    <div>核心指标数量</div>
+    <div>与</div>
+    <div>首次突破样本预测</div>
+  </div>
+  <div class="whole-label" data-edit="1">综合<br>模型</div>
+
+  <div class="eq-block" data-edit="1">
+    <div class="eq-piecewise">
+      <span class="eq-lhs">总指标 =</span>
+      <svg class="eq-inner-brace" viewBox="0 0 10 50" xmlns="http://www.w3.org/2000/svg">
+        <path d="M9,2 C5,2 5,6 5,11 L5,20 C5,23 2,25 1,25 C2,25 5,27 5,30 L5,39 C5,44 5,48 9,48"
+              stroke="var(--ink-primary)" stroke-width="1.05" fill="none"/>
       </svg>
+      <div class="eq-cases">
+        <div class="eq-case-row">
+          <span class="expr">N<sub>新</sub> + E<sub>旧均值</sub> × γ<sub>主</sub></span>
+          <span class="cond">若 东道组</span>
+        </div>
+        <div class="eq-case-row">
+          <span class="expr">N<sub>新</sub> + E<sub>旧</sub></span>
+          <span class="cond">若 其他有记录组</span>
+        </div>
+        <div class="eq-case-row">
+          <span class="expr">N<sub>新</sub> + E<sub>旧期望</sub></span>
+          <span class="cond">若 零记录突破组</span>
+        </div>
+      </div>
+    </div>
+    <div class="eq-prob-row">
+      P(零记录样本首次突破) = 1 − (1 − P<sub>旧</sub>)(1 − P<sub>新</sub>)
     </div>
   </div>
 
-  <div class="zone-divider"></div>
-
-  <!-- ================= QUESTION BAND ================= -->
-  <div class="question-band">
-    <div class="row-tag" data-edit="badge">科学<br>问题</div>
-    <div class="question-card" data-edit="card">
-      <div class="q1">动态列车开行与车底周转如何协同优化？</div>
-      <div class="q2">时变客流扰动下，开行方案、交路接续与运用指标如何耦合传导</div>
-    </div>
+  <!-- =========================================================
+       ZONE 3: 任务二 关键干预效应检验 (BLUE)
+       ========================================================= -->
+  <div class="zone3-title" data-edit="1">
+    <div>关键</div>
+    <div>干预</div>
   </div>
 
-  <!-- ================= MAIN THREE-COLUMN GRID ================= -->
-  <div class="main-grid">
+  <div class="node c3" style="left:91px; top:430px; width:139px; height:61px;" data-edit="1">
+    <div><b>干预前：</b>连续 <i>n</i> 期</div>
+    <div>未出现目标突破</div>
+  </div>
+  <div class="node c3" style="left:91px; top:495px; width:139px; height:48px;" data-edit="1">
+    <div><b>干预后：</b>高/中/低</div>
+    <div>等级成果显著跃升</div>
+  </div>
 
-    <!-- ========== COLUMN 1 ========== -->
-    <div class="col-panel">
-      <div class="col-head" data-edit="badge"><span class="idx">1</span>动态客流刻画</div>
-
-      <div class="cell-card" data-edit="card">
-        <div class="ct">时变 OD 需求重构</div>
-        <div class="cs">分时段出行矩阵推演与校正</div>
-      </div>
-
-      <div class="cell-card" data-edit="card">
-        <div class="ct">区间断面能力测算</div>
-        <div class="cs">席位·通过能力双约束</div>
-        <div class="formula-chip" data-edit="formula"><i>f</i><sub>k,t</sub> ≤ <i>C</i><sub>k,t</sub></div>
-      </div>
-
-      <div class="cell-card alt" data-edit="card">
-        <div class="ct">客流—运能匹配诊断</div>
-        <div class="cs">饱和度时空图谱</div>
-        <svg width="150" height="30" viewBox="0 0 150 30" data-edit="illustration">
-          <line x1="2" y1="26" x2="148" y2="26" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.9"/>
-          <path d="M2,22 C28,22 36,6 62,8 C88,10 100,24 124,20 L148,18" fill="none"
-                stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round"/>
-          <circle cx="62" cy="8" r="2.2" fill="var(--c2, #b45309)"/>
-          <circle cx="124" cy="20" r="2.2" fill="var(--c2, #b45309)"/>
-        </svg>
-      </div>
-    </div>
-
-    <!-- ARROW COL 1 -->
-    <div class="arrow-col">
-      <svg width="20" height="20" viewBox="0 0 24 24" data-edit="illustration">
-        <path d="M4 12 H18" stroke="var(--c1, #1e4e79)" stroke-width="1.4"/>
-        <path d="M15 8.5 L19 12 L15 15.5" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.4" stroke-linejoin="round"/>
-      </svg>
-    </div>
-
-    <!-- ========== COLUMN 2 ========== -->
-    <div class="col-panel">
-      <div class="col-head" data-edit="badge"><span class="idx">2</span>开行—周转协同建模</div>
-
-      <div class="cell-card" data-edit="card">
-        <div class="ct">动态开行方案生成</div>
-        <div class="cs">停站模式与发车频次决策</div>
-      </div>
-
-      <div class="cell-card" data-edit="card">
-        <div class="ct">车底交路接续建模</div>
-        <div class="cs">接续弧与检修窗口约束</div>
-        <div class="formula-chip" data-edit="formula"><i>z</i><sub>ij</sub> ∈ {0,1}</div>
-      </div>
-
-      <div class="cell-card alt" data-edit="card">
-        <div class="ct">时空网络双层分解</div>
-        <div class="cs">拉格朗日松弛与列生成</div>
-        <svg width="150" height="32" viewBox="0 0 150 32" data-edit="illustration">
-          <!-- two-layer network schematic -->
-          <line x1="4" y1="8" x2="146" y2="8" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.9"/>
-          <line x1="4" y1="24" x2="146" y2="24" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.9"/>
-          <g fill="var(--c1, #1e4e79)">
-            <circle cx="20" cy="8" r="2.4"/><circle cx="58" cy="8" r="2.4"/>
-            <circle cx="96" cy="8" r="2.4"/><circle cx="132" cy="8" r="2.4"/>
-          </g>
-          <g fill="var(--c2, #b45309)">
-            <circle cx="20" cy="24" r="2.4"/><circle cx="58" cy="24" r="2.4"/>
-            <circle cx="96" cy="24" r="2.4"/><circle cx="132" cy="24" r="2.4"/>
-          </g>
-          <line x1="20" y1="8" x2="58" y2="24" stroke="var(--c1, #1e4e79)" stroke-width="0.9" stroke-dasharray="2 2"/>
-          <line x1="58" y1="8" x2="96" y2="24" stroke="var(--c1, #1e4e79)" stroke-width="0.9" stroke-dasharray="2 2"/>
-          <line x1="96" y1="8" x2="132" y2="24" stroke="var(--c1, #1e4e79)" stroke-width="0.9" stroke-dasharray="2 2"/>
-        </svg>
-      </div>
-    </div>
-
-    <!-- ARROW COL 2 -->
-    <div class="arrow-col">
-      <svg width="20" height="20" viewBox="0 0 24 24" data-edit="illustration">
-        <path d="M4 12 H18" stroke="var(--c1, #1e4e79)" stroke-width="1.4"/>
-        <path d="M15 8.5 L19 12 L15 15.5" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.4" stroke-linejoin="round"/>
-      </svg>
-    </div>
-
-    <!-- ========== COLUMN 3 ========== -->
-    <div class="col-panel">
-      <div class="col-head" data-edit="badge"><span class="idx">3</span>方案评估与周转优化</div>
-
-      <div class="cell-card" data-edit="card">
-        <div class="ct">车底运用指标评价</div>
-        <div class="cs">周转时间·运用效率·均衡度</div>
-      </div>
-
-      <div class="cell-card" data-edit="card">
-        <div class="ct">鲁棒性情景仿真</div>
-        <div class="cs">扰动情景下方案稳健性检验</div>
-        <div class="formula-chip" data-edit="formula">min <i>T</i><sub>turn</sub></div>
-      </div>
-
-      <div class="cell-card alt" data-edit="card">
-        <div class="ct">多目标方案排序优选</div>
-        <div class="cs">Pareto 前沿与权重敏感性</div>
-        <svg width="150" height="30" viewBox="0 0 150 30" data-edit="illustration">
-          <line x1="6" y1="26" x2="146" y2="26" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.9"/>
-          <line x1="6" y1="26" x2="6" y2="4" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.9"/>
-          <path d="M10,22 C40,22 60,10 96,6" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.5" stroke-linecap="round"/>
-          <g fill="var(--c2, #b45309)">
-            <circle cx="22" cy="19" r="2"/><circle cx="48" cy="15" r="2"/>
-            <circle cx="72" cy="10" r="2"/><circle cx="96" cy="6" r="2"/>
-          </g>
-        </svg>
+  <div class="node c3 sharp" style="left:264px; top:431px; width:269px; height:60px; padding:1px;" data-edit="1">
+    <div class="fisher-inner">
+      <div class="fisher-name">Fisher精确检验</div>
+      <div class="fisher-eqs">
+        <div class="frac-wrap">
+          <span>显著性 α=</span>
+          <span class="frac">
+            <span class="num">(n+m)!(m+t)!</span>
+            <span class="den">m!(m+n+t)!</span>
+          </span>
+          <span>∈(0,1)</span>
+        </div>
+        <div class="fisher-conf">置信水平 P = 1 − α</div>
       </div>
     </div>
   </div>
 
-  <div class="zone-divider"></div>
-
-  <!-- ================= BOTTOM: INNOVATION ================= -->
-  <div class="bottom-band">
-    <div class="row-tag" data-edit="badge">创新<br>贡献</div>
-
-    <div class="innov-card" data-edit="card">
-      <div class="it">开行—周转耦合建模</div>
-      <div class="is">将时变客流、开行方案与交路接续纳入统一优化框架</div>
-    </div>
-
-    <div class="innov-card" data-edit="card">
-      <div class="it">双层分解求解</div>
-      <div class="is">松弛与列生成结合，提升大规模路网可解性</div>
-    </div>
-
-    <div class="innov-card" data-edit="card">
-      <div class="it">鲁棒评价体系</div>
-      <div class="is">构建多指标稳健优选方法支撑开行决策</div>
-    </div>
+  <div class="node c3 sharp" style="left:266px; top:500px; width:148px; height:41px;" data-edit="1">
+    <div>代入典型关键干预案例</div>
+    <div><b>测算置信水平</b></div>
   </div>
 
-  <!-- ================= FEEDBACK ROW ================= -->
-  <div class="feedback-row">
-    <div class="feedback-label">闭环反馈</div>
-    <div class="feedback-track">
-      <svg width="100%" height="24" viewBox="0 0 600 24" preserveAspectRatio="none" data-edit="illustration">
-        <defs>
-          <marker id="fb-arrow" viewBox="0 0 8 8" refX="7" refY="4"
-                  markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M0,0.8 L7,4 L0,7.2 Z" fill="var(--c4, #6d4fc2)"/>
-          </marker>
-        </defs>
-        <path d="M580 4 H80 V16 H584"
-              fill="none" stroke="var(--c4, #6d4fc2)" stroke-width="1.2"
-              stroke-dasharray="4 3" marker-end="url(#fb-arrow)"/>
-        <text x="300" y="20" font-size="9.5" fill="var(--c4, #6d4fc2)" text-anchor="middle" font-family="inherit">
-          评估结果反馈修正开行方案与交路接续
-        </text>
-      </svg>
-    </div>
-  </div>
+  <!-- =========================================================
+       ZONE 4: 任务三 核心发现与洞察 (ROSE)
+       ========================================================= -->
+  <div class="zone4-title" data-edit="1">核心发现与洞察</div>
+  <ul class="insights-list">
+    <li data-edit="1">指标分布特征与相关性分析</li>
+    <li data-edit="1">关键领域识别（6大类/40+子类）</li>
+    <li data-edit="1">小样本主体效益最大化策略</li>
+    <li data-edit="1">核心产出与经济体量关联度</li>
+    <li data-edit="1">人均指标与资源效率评估</li>
+  </ul>
 
-  <!-- ================= LEGEND ================= -->
-  <div class="legend-row">
-    <span class="legend-item">
-      <span class="legend-swatch" style="background: var(--c1, #1e4e79);"></span>优化建模
-    </span>
-    <span class="legend-item">
-      <span class="legend-swatch" style="background: var(--c2, #b45309);"></span>评价/反馈
-    </span>
-    <span class="legend-item">
-      <span class="legend-swatch" style="background: var(--c1-tint, #dbe8f4);"></span>数据与情景
-    </span>
-  </div>
+  <!-- =========================================================
+       CRISP BLACK 0.9px VECTOR CONNECTORS & CURLY BRACES
+       ========================================================= -->
+  <svg class="connector-svg" viewBox="0 0 800 568" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" viewBox="0 0 8 8" refX="7.2" refY="4" markerWidth="5.2" markerHeight="5.2" orient="auto">
+        <path d="M0,1 L7.2,4 L0,7 L1.6,4 Z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
 
+    <!-- Inside Zone 1 (Green) — black crisp arrows -->
+    <g stroke="var(--ink-primary)" stroke-width="0.95" fill="none" stroke-linejoin="miter">
+      <!-- New historical medal table -> None-medal -->
+      <line x1="480" y1="59" x2="480" y2="70" marker-end="url(#arr)"/>
+      <!-- Country classification -> Medal country & None-medal -->
+      <line x1="242" y1="85" x2="192" y2="85" marker-end="url(#arr)"/>
+      <line x1="363" y1="85" x2="435" y2="85" marker-end="url(#arr)"/>
+      <!-- Medal country -> Host & Not-host -->
+      <path d="M156.5 101 V102.5 H116.5 V103.5" marker-end="url(#arr)"/>
+      <path d="M156.5 102.5 H195 V103.5" marker-end="url(#arr)"/>
+    </g>
+
+    <!-- Inter-zone: Zone 1 -> Zone 2 (faithful black orthogonal bridge with jump arcs!) -->
+    <g stroke="var(--ink-primary)" stroke-width="0.95" fill="none" stroke-linejoin="miter">
+      <!-- Host -> Host buff & New event & Old event -->
+      <path d="M116.5 130 V146 H80 V153" marker-end="url(#arr)"/>
+      <path d="M116.5 146 H173 V153" marker-end="url(#arr)"/>
+      <path d="M173 146 H266 V153" marker-end="url(#arr)"/>
+
+      <!-- Not-host -> New event & Old event (with bridge hops) -->
+      <path d="M195 130 V143 H173 V153" marker-end="url(#arr)"/>
+      <path d="M195 143 H262 A4,4 0 0 1 270,143 H410 A4,4 0 0 1 418,143 H480 V102"/>
+      <!-- Clean downward arrows to Predict participants & feedback line -->
+      <path d="M480 132 H414 V146" marker-end="url(#arr)"/>
+      <path d="M402 141 V136 H318 V133" marker-end="url(#arr)"/>
+
+      <!-- None-medal country -> Number of first medal country (right side exit) -->
+      <path d="M523 86 H600.5 V143" marker-end="url(#arr)"/>
+    </g>
+
+    <!-- Inside Zone 2 (Yellow) — faithful black crisp arrows -->
+    <g stroke="var(--ink-primary)" stroke-width="0.95" fill="none" stroke-linejoin="miter">
+      <!-- Col A: Host buff -> Increment -> Choose new -> Probability -->
+      <line x1="80" y1="185" x2="80" y2="195" marker-end="url(#arr)"/>
+      <path d="M54 170 H28 V261 H46" marker-end="url(#arr)"/>
+      <path d="M80 281 V288 H112 V293" marker-end="url(#arr)"/>
+
+      <!-- Col B: New event -> Monte Carlo -> down to bottom bus -> up to First medal pill -->
+      <line x1="173" y1="185" x2="173" y2="191" marker-end="url(#arr)"/>
+      <line x1="173" y1="237" x2="173" y2="293"/>
+      <path d="M173 321 V338 H593.5 V304" marker-end="url(#arr)"/>
+
+      <!-- Col C: Old event -> 6 categories -> Performance -->
+      <line x1="266" y1="185" x2="266" y2="191" marker-end="url(#arr)"/>
+      <line x1="283" y1="247" x2="283" y2="254" marker-end="url(#arr)"/>
+      <!-- Performance -> left back to Probability pill (hops over Col B line at x=173) -->
+      <path d="M212 287 H177 A4,4 0 0 0 169,287 H112 V293" marker-end="url(#arr)"/>
+      <!-- Performance -> bottom up to |r| decision rule -->
+      <path d="M283 320 V333 H373 V323" marker-end="url(#arr)"/>
+
+      <!-- Col D: Predict participants -> down to |r| & down-right to First medal pill -->
+      <line x1="414" y1="202" x2="414" y2="282" marker-end="url(#arr)"/>
+      <path d="M433 202 V284 H513" marker-end="url(#arr)"/>
+
+      <!-- Col E: Number of first medal -> Disintegration / No disintegration -> ARIMA / Exponential -> First medal pill -->
+      <path d="M600.5 182 V187 H564.5 V192" marker-end="url(#arr)"/>
+      <path d="M600.5 187 H646 V192" marker-end="url(#arr)"/>
+      <path d="M564.5 211 V215 H518 V219" marker-end="url(#arr)"/>
+      <path d="M646 211 V215 H692 V219" marker-end="url(#arr)"/>
+      <path d="M518 254 V260 H593.5 V266" marker-end="url(#arr)"/>
+      <path d="M692 254 V260 H593.5 V266" marker-end="url(#arr)"/>
+    </g>
+
+    <!-- Curly Brace for |r| decision rule -->
+    <path d="M379 290 C374 290 374 294 374 298 L374 303 C374 306 371 308 368 308 C371 308 374 310 374 313 L374 318 C374 322 374 326 379 326"
+          stroke="var(--ink-primary)" stroke-width="0.95" fill="none" stroke-linecap="round"/>
+
+    <!-- Outer Large Curly Brace for Whole Model -->
+    <path d="M250 342 C242 342 242 349 242 356 L242 368 C242 373 238 376 234 376 C238 376 242 379 242 384 L242 396 C242 403 242 410 250 410"
+          stroke="var(--ink-primary)" stroke-width="1.05" fill="none" stroke-linecap="round"/>
+
+    <!-- Inside Zone 3 (Blue) — black crisp arrows matching original -->
+    <g stroke="var(--ink-primary)" stroke-width="0.95" fill="none" stroke-linejoin="miter">
+      <line x1="230" y1="460" x2="263" y2="460" marker-end="url(#arr)"/>
+      <path d="M230 519 H249 V460"/>
+      <path d="M398 491 V495 H340 V499" marker-end="url(#arr)"/>
+    </g>
+  </svg>
 </div>
 </body>
 </html>

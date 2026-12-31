@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m127 多模态并行建模与概率融合流程图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #000000;
+    --ink-secondary: #1A1A1A;
+    --ink-muted: #4A5568;
+    --grid-line: #CBD5E1;
+
+    --c1: #4472C4;
+    --c1-soft: #DAE3F5;
+    --c1-tint: #DAE3F5;
+    --c1-ink: #000000;
+
+    --c2: #70AD47;
+    --c2-soft: #C5E0B6;
+    --c2-tint: #C5E0B6;
+    --c2-ink: #000000;
+
+    --c3: #ED7D31;
+    --c3-soft: #F8CBAD;
+    --c3-tint: #F8CBAD;
+    --c3-ink: #000000;
+
+    --c4: #FFC000;
+    --c4-soft: #FFF2CD;
+    --c4-tint: #FFF2CD;
+    --c4-ink: #000000;
+
+    --c5: #2C4D68;
+    --c5-soft: #E8EEF3;
+    --c5-tint: #D4E0EA;
+    --c5-ink: #1B3347;
+
+    --c6: #5B6B7C;
+    --c6-soft: #F1F4F8;
+    --c6-tint: #E2E8F0;
+    --c6-ink: #1F2937;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 589px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* Contiguous borderless flat pastel zones matching original 3-column + bottom-band layout */
+  .zone {
+    position: absolute;
+    border: none;
+    border-radius: 0;
+    z-index: 1;
+  }
+  .zone-c1 {
+    left: 10px;
+    top: 77px;
+    width: 284px;
+    height: 403px;
+    background: var(--c1-soft);
+  }
+  .zone-c2 {
+    left: 294px;
+    top: 77px;
+    width: 238px;
+    height: 403px;
+    background: var(--c2-soft);
+  }
+  .zone-c3 {
+    left: 532px;
+    top: 77px;
+    width: 258px;
+    height: 403px;
+    background: var(--c3-soft);
+  }
+  .zone-c4 {
+    left: 10px;
+    top: 480px;
+    width: 780px;
+    height: 96px;
+    background: var(--c4-soft);
+  }
+
+  /* Orthogonal SVG connector layer */
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 589px;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  /* Crisp sharp-cornered black-bordered academic boxes */
+  .box {
+    position: absolute;
+    border: 2.2px solid var(--ink-primary);
+    border-radius: 0;
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 4px 8px;
+    z-index: 5;
+  }
+
+  .box-root {
+    left: 298px;
+    top: 10px;
+    width: 226px;
+    height: 61px;
+    background: var(--canvas-bg);
+  }
+
+  /* Row 2: Modality input boxes (middle box authentically narrow) */
+  .box-r2-c1 {
+    left: 34px;
+    top: 100px;
+    width: 250px;
+    height: 74px;
+  }
+  .box-r2-c2 {
+    left: 355px;
+    top: 100px;
+    width: 112px;
+    height: 74px;
+  }
+  .box-r2-c3 {
+    left: 547px;
+    top: 100px;
+    width: 222px;
+    height: 74px;
+  }
+
+  /* Row 3: Parallel modality model boxes */
+  .box-r3-c1 {
+    left: 34px;
+    top: 209px;
+    width: 250px;
+    height: 106px;
+  }
+  .box-r3-c2 {
+    left: 304px;
+    top: 209px;
+    width: 214px;
+    height: 106px;
+  }
+  .box-r3-c3 {
+    left: 548px;
+    top: 209px;
+    width: 220px;
+    height: 106px;
+  }
+
+  /* Row 4: Modality probability boxes */
+  .box-r4-c1 {
+    left: 34px;
+    top: 344px;
+    width: 250px;
+    height: 125px;
+  }
+  .box-r4-c2 {
+    left: 304px;
+    top: 344px;
+    width: 214px;
+    height: 125px;
+  }
+  .box-r4-c3 {
+    left: 548px;
+    top: 344px;
+    width: 220px;
+    height: 125px;
+  }
+
+  /* Row 5: Bottom fusion output box */
+  .box-r5 {
+    left: 159px;
+    top: 498px;
+    width: 504px;
+    height: 63px;
+  }
+
+  /* Classic regular-weight serif typography matching original */
+  .txt {
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 24px;
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--ink-primary);
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+  }
+  .box-root .txt {
+    font-size: 25px;
+    letter-spacing: 0.8px;
+  }
+  .box-r2-c2 .txt {
+    font-size: 22px;
+    letter-spacing: 0.2px;
+  }
+  .box-r5 .txt {
+    font-size: 25px;
+    letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Flat borderless pastel zone blocks -->
+  <div class="zone zone-c1"></div>
+  <div class="zone zone-c2"></div>
+  <div class="zone zone-c3"></div>
+  <div class="zone zone-c4"></div>
+
+  <!-- Crisp orthogonal steel-blue connectors -->
+  <svg class="wires" viewBox="0 0 800 589" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto">
+        <path d="M 0 1.6 L 9.5 5 L 0 8.4 Z" fill="var(--c5)" />
+      </marker>
+    </defs>
+
+    <!-- Row 1 to Row 2 sharp 90-degree fan-out -->
+    <line x1="411" y1="71" x2="411" y2="99" stroke="var(--c5)" stroke-width="1.8" marker-end="url(#arr)" />
+    <path d="M 411 85 L 159 85 L 159 99" fill="none" stroke="var(--c5)" stroke-width="1.8" stroke-linejoin="miter" marker-end="url(#arr)" />
+    <path d="M 411 85 L 658 85 L 658 99" fill="none" stroke="var(--c5)" stroke-width="1.8" stroke-linejoin="miter" marker-end="url(#arr)" />
+
+    <!-- Row 2 to Row 3 vertical arrows -->
+    <line x1="159" y1="174" x2="159" y2="208" stroke="var(--c5)" stroke-width="1.8" marker-end="url(#arr)" />
+    <line x1="411" y1="174" x2="411" y2="208" stroke="var(--c5)" stroke-width="1.8" marker-end="url(#arr)" />
+    <line x1="658" y1="174" x2="658" y2="208" stroke="var(--c5)" stroke-width="1.8" marker-end="url(#arr)" />
+
+    <!-- Row 3 to Row 4 vertical arrows -->
+    <line x1="159" y1="315" x2="159" y2="343" stroke="var(--c5)" stroke-width="1.8" marker-end="url(#arr)" />
+    <line x1="411" y1="315" x2="411" y2="343" stroke="var(--c5)" stroke-width="1.8" marker-end="url(#arr)" />
+    <line x1="658" y1="315" x2="658" y2="343" stroke="var(--c5)" stroke-width="1.8" marker-end="url(#arr)" />
+
+    <!-- Row 4 to Row 5 sharp 90-degree fan-in -->
+    <path d="M 159 469 L 159 484 L 658 484 L 658 469" fill="none" stroke="var(--c5)" stroke-width="1.8" stroke-linejoin="miter" />
+    <line x1="411" y1="469" x2="411" y2="497" stroke="var(--c5)" stroke-width="1.8" marker-end="url(#arr)" />
+  </svg>
+
+  <!-- Row 1: Top Report Hub -->
+  <div class="box box-root">
+    <div class="txt" data-edit="1">多源观测报告</div>
+  </div>
+
+  <!-- Row 2: Three Modality Data Inputs -->
+  <div class="box box-r2-c1">
+    <div class="txt" data-edit="1">观测日期、时间</div>
+    <div class="txt" data-edit="1">经度、纬度坐标</div>
+  </div>
+
+  <div class="box box-r2-c2">
+    <div class="txt" data-edit="1">文本备注</div>
+  </div>
+
+  <div class="box box-r2-c3">
+    <div class="txt" data-edit="1">现场图像</div>
+  </div>
+
+  <!-- Row 3: Three Parallel Modality Models -->
+  <div class="box box-r3-c1">
+    <div class="txt" data-edit="1">时空扩散迁移</div>
+    <div class="txt" data-edit="1">模型</div>
+  </div>
+
+  <div class="box box-r3-c2">
+    <div class="txt" data-edit="1">文本语义分类</div>
+    <div class="txt" data-edit="1">模型</div>
+  </div>
+
+  <div class="box box-r3-c3">
+    <div class="txt" data-edit="1">图像视觉识别</div>
+    <div class="txt" data-edit="1">模型</div>
+  </div>
+
+  <!-- Row 4: Three Modality Probability Outputs -->
+  <div class="box box-r4-c1">
+    <div class="txt" data-edit="1">时空分布</div>
+    <div class="txt" data-edit="1">先验似然</div>
+    <div class="txt" data-edit="1">概率</div>
+  </div>
+
+  <div class="box box-r4-c2">
+    <div class="txt" data-edit="1">文本特征描述</div>
+    <div class="txt" data-edit="1">概率</div>
+  </div>
+
+  <div class="box box-r4-c3">
+    <div class="txt" data-edit="1">图像视觉识别</div>
+    <div class="txt" data-edit="1">概率</div>
+  </div>
+
+  <!-- Row 5: Bottom Fused Classification Accuracy Probability -->
+  <div class="box box-r5">
+    <div class="txt" data-edit="1">多模态综合分类准确概率</div>
+  </div>
+
+</div>
+</body>
+</html>

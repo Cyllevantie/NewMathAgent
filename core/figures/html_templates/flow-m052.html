@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m052 四任务耦合风险评估与优化决策总路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #0f0f0f;
+    --ink-secondary: #2b2b2b;
+    --ink-muted: #555555;
+    --grid-line: #6f839c;
+
+    /* Task 1: Sky Blue */
+    --c1: #7a92f3;
+    --c1-soft: #edf3ff;
+    --c1-tint: #c7dbfe;
+    --c1-ink: #364d9c;
+
+    /* Task 3: Mint / Turquoise */
+    --c2: #4ed5c3;
+    --c2-soft: #e8f8f5;
+    --c2-tint: #b3e8e0;
+    --c2-ink: #166e62;
+
+    /* Task 2: Warm Apricot / Peach */
+    --c3: #feb580;
+    --c3-soft: #fff5e8;
+    --c3-tint: #fee2b3;
+    --c3-ink: #8a4814;
+
+    /* Task 4: Coral Pink */
+    --c4: #ffa3a2;
+    --c4-soft: #ffebec;
+    --c4-tint: #ffc0be;
+    --c4-ink: #992e2d;
+
+    /* Cross-Task Block Arrows: Vibrant Orange */
+    --c5: #ed7d31;
+    --c5-soft: #fef1e6;
+    --c5-tint: #fbd4b8;
+    --c5-ink: #222222;
+
+    /* Top Dusty Rose, Indigo Arrows & Pale Blue Notched Chevrons */
+    --c6: #5b73b5;
+    --c6-soft: #f3dedd;
+    --c6-tint: #deeaf6;
+    --c6-ink: #2f4380;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: #ffffff;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 522px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* ── Shared borderless flat sharp-cornered content card (authentic PPT style, >= 14.2px ≈ 8.05pt) ── */
+  .card {
+    background: rgba(255, 255, 255, 0.68);
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 14.2px;
+    font-weight: 400;
+    line-height: 1.26;
+    color: var(--ink-primary);
+    padding: 2px 3px;
+    z-index: 3;
+  }
+
+  /* ── Top Banner: Our works ── */
+  .top-banner {
+    position: absolute;
+    left: 6px;
+    top: 3px;
+    width: 766px;
+    height: 70px;
+    background: var(--c6-soft);
+    border: none;
+    border-radius: 0;
+  }
+
+  .banner-label {
+    position: absolute;
+    left: 5px;
+    top: 1px;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 14.2px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.15;
+    letter-spacing: 0.2px;
+    z-index: 4;
+  }
+
+  .works-row {
+    position: absolute;
+    left: 42px;
+    top: 19px;
+    right: 11px;
+    height: 46px;
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .work-item {
+    background: rgba(255, 255, 255, 0.68);
+    border: none;
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 14.2px;
+    font-weight: 400;
+    line-height: 1.25;
+    color: var(--ink-primary);
+    padding: 2px 3px;
+  }
+
+  .w-1 { flex: 1.28; }
+  .w-2 { flex: 1.14; }
+  .w-3 { flex: 0.93; }
+  .w-4 { flex: 0.93; }
+  .w-5 { flex: 0.96; }
+  .w-6 { flex: 1.09; }
+  .w-7 { flex: 1.04; }
+
+  /* ── Flat Sharp-Cornered Pastel Task Zones ── */
+  .zone {
+    position: absolute;
+    border: none;
+    border-radius: 0;
+    overflow: hidden;
+  }
+
+  .zone-t1 {
+    left: 6px;
+    top: 79px;
+    width: 600px;
+    height: 142px;
+    background: var(--c1-tint);
+  }
+
+  .zone-t2 {
+    left: 632px;
+    top: 79px;
+    width: 140px;
+    height: 311px;
+    background: var(--c3-tint);
+  }
+
+  .zone-t3 {
+    left: 6px;
+    top: 245px;
+    width: 600px;
+    height: 141px;
+    background: var(--c2-tint);
+  }
+
+  .zone-t4 {
+    left: 6px;
+    top: 410px;
+    width: 766px;
+    height: 106px;
+    background: var(--c4-tint);
+  }
+
+  .zone-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* ══════════════════════════════════════════════════
+     TASK 1: Extreme Weather Distribution & POR Model
+     ══════════════════════════════════════════════════ */
+  .t1-dist {
+    position: absolute;
+    left: 6px;
+    top: 7px;
+    width: 106px;
+    height: 110px;
+  }
+
+  .t1-int {
+    position: absolute;
+    left: 142px;
+    top: 16px;
+    width: 74px;
+    height: 34px;
+  }
+
+  .t1-freq {
+    position: absolute;
+    left: 142px;
+    top: 83px;
+    width: 74px;
+    height: 34px;
+  }
+
+  .t1-por {
+    position: absolute;
+    left: 250px;
+    top: 42px;
+    width: 88px;
+    height: 50px;
+  }
+
+  .t1-pred {
+    position: absolute;
+    left: 346px;
+    top: 6px;
+    width: 74px;
+    height: 55px;
+  }
+
+  .t1-trend-chart {
+    position: absolute;
+    left: 346px;
+    top: 71px;
+    width: 74px;
+    height: 66px;
+    background: #ffffff;
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 3;
+  }
+
+  .t1-case-tag {
+    position: absolute;
+    left: 422px;
+    top: 22px;
+    width: 38px;
+    text-align: center;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 14.2px;
+    font-weight: 400;
+    line-height: 1.22;
+    color: var(--ink-primary);
+    z-index: 3;
+  }
+
+  .t1-region-a {
+    position: absolute;
+    left: 492px;
+    top: 7px;
+    width: 92px;
+    height: 25px;
+    white-space: nowrap;
+  }
+
+  .t1-risk-chart {
+    position: absolute;
+    left: 468px;
+    top: 35px;
+    width: 125px;
+    height: 72px;
+    background: #ffffff;
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 3;
+  }
+
+  .t1-region-b {
+    position: absolute;
+    left: 492px;
+    top: 111px;
+    width: 92px;
+    height: 25px;
+    white-space: nowrap;
+  }
+
+  /* ══════════════════════════════════════════════════
+     TASK 2: Vertical Apricot Column
+     ══════════════════════════════════════════════════ */
+  .t2-card {
+    position: absolute;
+    left: 8px;
+    width: 108px;
+  }
+
+  .t2-c1 { top: 7px; height: 29px; white-space: nowrap; }
+  .t2-c2 { top: 55px; height: 42px; }
+  .t2-c3 { top: 116px; height: 42px; }
+  .t2-c4 { top: 177px; height: 45px; }
+
+  .t2-radar-box {
+    position: absolute;
+    left: 14px;
+    top: 226px;
+    width: 96px;
+    height: 79px;
+    background: #ffffff;
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 3;
+  }
+
+  /* ══════════════════════════════════════════════════
+     TASK 3: Mint Zone + GE 3x3 Matrix
+     ══════════════════════════════════════════════════ */
+  .t3-sel {
+    position: absolute;
+    left: 12px;
+    top: 9px;
+    width: 84px;
+    height: 122px;
+  }
+
+  .t3-ahp {
+    position: absolute;
+    left: 136px;
+    top: 37px;
+    width: 100px;
+    height: 68px;
+  }
+
+  .t3-vol {
+    position: absolute;
+    left: 244px;
+    top: 20px;
+    width: 50px;
+    height: 26px;
+  }
+
+  .t3-rol {
+    position: absolute;
+    left: 244px;
+    top: 95px;
+    width: 50px;
+    height: 26px;
+  }
+
+  .t3-ge-title {
+    position: absolute;
+    left: 304px;
+    top: 6px;
+    width: 112px;
+    height: 36px;
+    white-space: nowrap;
+  }
+
+  .t3-ge-plot {
+    position: absolute;
+    left: 308px;
+    top: 44px;
+    width: 106px;
+    height: 95px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 3;
+  }
+
+  .t3-eval {
+    position: absolute;
+    left: 482px;
+    top: 13px;
+    width: 96px;
+    height: 80px;
+  }
+
+  /* ══════════════════════════════════════════════════
+     TASK 4: Coral Full-Width Zone + Roadmap
+     ══════════════════════════════════════════════════ */
+  .t4-eval {
+    position: absolute;
+    left: 7px;
+    top: 7px;
+    width: 94px;
+    height: 92px;
+  }
+
+  .t4-ins {
+    position: absolute;
+    left: 164px;
+    top: 10px;
+    width: 78px;
+    height: 38px;
+  }
+
+  .t4-prot {
+    position: absolute;
+    left: 164px;
+    top: 58px;
+    width: 78px;
+    height: 38px;
+  }
+
+  .t4-oval {
+    position: absolute;
+    left: 302px;
+    top: 9px;
+    width: 100px;
+    height: 88px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.68);
+    border: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 14.5px;
+    font-weight: 400;
+    line-height: 1.28;
+    color: var(--ink-primary);
+    z-index: 3;
+  }
+
+  .t4-action {
+    position: absolute;
+    left: 452px;
+    top: 8px;
+    width: 94px;
+    height: 90px;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.68);
+    border: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 14.5px;
+    font-weight: 400;
+    line-height: 1.3;
+    color: var(--ink-primary);
+    padding: 4px;
+    z-index: 3;
+  }
+
+  .t4-action strong {
+    font-weight: 700;
+  }
+
+  /* Task 4 Crisp White 4-Stage Roadmap Infographic */
+  .t4-roadmap {
+    position: absolute;
+    left: 552px;
+    top: 8px;
+    width: 184px;
+    height: 69px;
+    background: #ffffff;
+    border: none;
+    border-radius: 0;
+    padding: 2px 3px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    z-index: 3;
+  }
+
+  .rm-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 21px;
+    gap: 2px;
+  }
+
+  .rm-chip {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 20px;
+    padding: 0 2px;
+    border-bottom: 1.3px solid transparent;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 14.2px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .rm-c1 { border-bottom-color: color-mix(in srgb, var(--c2) 92%, #0f172a); color: var(--c2-ink); }
+  .rm-c2 { border-bottom-color: color-mix(in srgb, var(--c1) 92%, #0f172a); color: var(--c6-ink); }
+  .rm-c3 { border-bottom-color: color-mix(in srgb, var(--c1) 64%, #0f172a); color: var(--c1-ink); }
+  .rm-c4 { border-bottom-color: color-mix(in srgb, var(--c5) 88%, #ffffff); color: var(--c5-ink); }
+
+  .rm-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .rm-track {
+    position: relative;
+    width: 178px;
+    height: 20px;
+  }
+
+  .rm-track-labels {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    align-items: center;
+  }
+
+  .rm-t-label {
+    text-align: center;
+    font-family: "Calibri", "Arial", "Noto Sans SC", sans-serif;
+    font-size: 14.2px;
+    font-weight: 700;
+    color: #ffffff;
+    line-height: 1;
+    padding-left: 2px;
+  }
+
+  /* ══════════════════════════════════════════════════
+     PROTRUDING TASK BADGES (Direct children of .fig)
+     ══════════════════════════════════════════════════ */
+  /* Task 1: flush with bottom of blue zone, shield circle protrudes bottom-left */
+  .badge-t1-tab {
+    position: absolute;
+    left: 38px;
+    top: 196px;
+    width: 80px;
+    height: 25px;
+    background: var(--c1);
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-left: 8px;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 14.2px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    z-index: 6;
+  }
+
+  .badge-t1-circ {
+    position: absolute;
+    left: 1px;
+    top: 185px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--c1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 7;
+  }
+
+  /* Task 2: protruding right vertical peach tab + seamlessly fused house medallion */
+  .badge-t2-tab {
+    position: absolute;
+    left: 758px;
+    top: 128px;
+    width: 28px;
+    height: 108px;
+    background: var(--c3);
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 14.2px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    writing-mode: vertical-rl;
+    letter-spacing: 3px;
+    padding-top: 14px;
+    z-index: 6;
+  }
+
+  .badge-t2-circ {
+    position: absolute;
+    left: 750px;
+    top: 97px;
+    width: 45px;
+    height: 45px;
+    border-radius: 50%;
+    background: var(--c3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 7;
+  }
+
+  /* Task 3: organic turquoise ribbon badge + historic cupola hall silhouette */
+  .badge-t3-wrap {
+    position: absolute;
+    left: 508px;
+    top: 342px;
+    width: 104px;
+    height: 55px;
+    z-index: 7;
+  }
+
+  .badge-t3-text {
+    position: absolute;
+    left: 4px;
+    top: 18px;
+    width: 54px;
+    text-align: center;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 14.2px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    z-index: 8;
+  }
+
+  /* Task 4: clean black label directly on coral zone + protruding coral envelope medallion */
+  .badge-t4-text {
+    position: absolute;
+    left: 668px;
+    top: 490px;
+    width: 68px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 14.2px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    z-index: 6;
+  }
+
+  .badge-t4-circ {
+    position: absolute;
+    left: 744px;
+    top: 465px;
+    width: 49px;
+    height: 49px;
+    border-radius: 50%;
+    background: var(--c4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 7;
+  }
+
+  /* ── Overlay Cross-Zone Orange Block Arrows ── */
+  .overlay-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 9;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ══════ TOP BANNER: Our works ══════ -->
+  <div class="top-banner">
+    <div class="banner-label" data-edit="1">核心工作：</div>
+    <div class="works-row">
+      <div class="work-item w-1" data-edit="1">数据采集<br>数据预处理</div>
+      <div class="work-item w-2" data-edit="1">数据<br>可视化</div>
+      <div class="work-item w-3" data-edit="1">风险保障<br>模型</div>
+      <div class="work-item w-4" data-edit="1">防护决策<br>模型</div>
+      <div class="work-item w-5" data-edit="1">案例分析</div>
+      <div class="work-item w-6" data-edit="1">稳健性<br>分析</div>
+      <div class="work-item w-7" data-edit="1">灵敏度<br>分析</div>
+    </div>
+  </div>
+
+  <!-- ══════ TASK 1 ZONE (Sky Blue) ══════ -->
+  <div class="zone zone-t1">
+    <svg class="zone-svg" viewBox="0 0 600 142" xmlns="http://www.w3.org/2000/svg">
+      <!-- Fork bracket: dist -> int / freq (crisp black lines, NO arrowheads on fork) -->
+      <path d="M112 66 H128 V33 H142 M128 66 V100 H142"
+            fill="none" stroke="var(--ink-primary)" stroke-width="1.35" stroke-linejoin="miter"/>
+      <!-- Merge bracket: int / freq -> por (WITH crisp black arrowhead) -->
+      <path d="M216 33 H231 V66 H245 M216 100 H231 V66"
+            fill="none" stroke="var(--ink-primary)" stroke-width="1.35" stroke-linejoin="miter"/>
+      <polygon points="250,66 243,62.8 243,69.2" fill="var(--ink-primary)"/>
+      <!-- Straight spine: por -> between pred & trend chart -> under Case study -> vertical split to A & B -->
+      <path d="M338 66 H463 M463 66 V19 H487 M463 66 V123 H487"
+            fill="none" stroke="var(--ink-primary)" stroke-width="1.35" stroke-linejoin="miter"/>
+      <polygon points="492,19 485,15.8 485,22.2" fill="var(--ink-primary)"/>
+      <polygon points="492,123 485,119.8 485,126.2" fill="var(--ink-primary)"/>
+    </svg>
+
+    <div class="card t1-dist" data-edit="1">极端天气<br>分布拟合</div>
+    <div class="card t1-int" data-edit="1">强度特征</div>
+    <div class="card t1-freq" data-edit="1">频次特征</div>
+    <div class="card t1-por" data-edit="1">构建 POR<br>概率模型</div>
+    <div class="card t1-pred" data-edit="1">极端天气<br>预测</div>
+
+    <!-- Micro-Chart 1: Standalone White Trend Plot (below horizontal spine) -->
+    <div class="t1-trend-chart">
+      <svg width="70" height="62" viewBox="0 0 70 62" xmlns="http://www.w3.org/2000/svg">
+        <line x1="20" y1="5" x2="52" y2="5" stroke="#8a96a8" stroke-width="1.1"/>
+        <line x1="10" y1="14" x2="65" y2="14" stroke="#e4e8ef" stroke-width="0.6"/>
+        <line x1="10" y1="26" x2="65" y2="26" stroke="#e4e8ef" stroke-width="0.6"/>
+        <line x1="10" y1="38" x2="65" y2="38" stroke="#e4e8ef" stroke-width="0.6"/>
+        <line x1="10" y1="50" x2="65" y2="50" stroke="#e4e8ef" stroke-width="0.6"/>
+        <polyline points="10,10 10,55 66,55" fill="none" stroke="#8892a0" stroke-width="0.9"/>
+        <line x1="8" y1="14" x2="10" y2="14" stroke="#8892a0" stroke-width="0.7"/>
+        <line x1="8" y1="26" x2="10" y2="26" stroke="#8892a0" stroke-width="0.7"/>
+        <line x1="8" y1="38" x2="10" y2="38" stroke="#8892a0" stroke-width="0.7"/>
+        <line x1="8" y1="50" x2="10" y2="50" stroke="#8892a0" stroke-width="0.7"/>
+        <line x1="22" y1="55" x2="22" y2="57" stroke="#8892a0" stroke-width="0.7"/>
+        <line x1="38" y1="55" x2="38" y2="57" stroke="#8892a0" stroke-width="0.7"/>
+        <line x1="54" y1="55" x2="54" y2="57" stroke="#8892a0" stroke-width="0.7"/>
+        <path d="M12 49 Q34 45 50 30 T64 11" fill="none" stroke="#5b73b5" stroke-width="1.1" stroke-dasharray="2.5,1.5"/>
+        <polyline points="12,48 16,52 19,43 23,51 27,45 31,49 35,41 39,43 43,36 47,39 51,29 55,34 58,21 62,15 64,12"
+                  fill="none" stroke="#4267b2" stroke-width="1.05" stroke-linejoin="round"/>
+        <circle cx="35" cy="41" r="1.2" fill="#2b4a8f"/>
+        <circle cx="51" cy="29" r="1.2" fill="#2b4a8f"/>
+        <circle cx="58" cy="21" r="1.3" fill="#2b4a8f"/>
+        <circle cx="64" cy="12" r="1.4" fill="#c0392b"/>
+      </svg>
+    </div>
+
+    <div class="t1-case-tag" data-edit="1">案例<br>分析</div>
+
+    <div class="card t1-region-a" data-edit="1">典型案例 A</div>
+
+    <!-- Micro-Chart 2: Standalone White 4-Band Risk Level Chart -->
+    <div class="t1-risk-chart">
+      <svg width="121" height="68" viewBox="0 0 121 68" xmlns="http://www.w3.org/2000/svg">
+        <rect x="8" y="3" width="110" height="17" fill="#f5b8b4"/>
+        <rect x="8" y="20" width="110" height="18" fill="#fbd7c7"/>
+        <rect x="8" y="38" width="110" height="14" fill="#bed9f7"/>
+        <rect x="8" y="52" width="110" height="11" fill="#cce8c8"/>
+        <line x1="8" y1="20" x2="118" y2="20" stroke="#d98c86" stroke-width="0.6" stroke-dasharray="2,2"/>
+        <line x1="8" y1="38" x2="118" y2="38" stroke="#7da6d6" stroke-width="0.6" stroke-dasharray="2,2"/>
+        <line x1="8" y1="52" x2="118" y2="52" stroke="#78b878" stroke-width="0.6" stroke-dasharray="2,2"/>
+        <rect x="11" y="6" width="18" height="4" rx="2" fill="#d9534f" fill-opacity="0.72"/>
+        <rect x="11" y="23" width="15" height="4" rx="2" fill="#e67e22" fill-opacity="0.68"/>
+        <rect x="11" y="42" width="17" height="4" rx="2" fill="#4a89dc" fill-opacity="0.65"/>
+        <rect x="11" y="55" width="18" height="4" rx="2" fill="#5cb85c" fill-opacity="0.72"/>
+        <rect x="96" y="5" width="20" height="10" rx="1" fill="#ffffff" fill-opacity="0.88" stroke="#cccccc" stroke-width="0.5"/>
+        <line x1="98" y1="8.5" x2="104" y2="8.5" stroke="#d65a47" stroke-width="1.3"/>
+        <line x1="106" y1="8.5" x2="114" y2="8.5" stroke="#777777" stroke-width="0.9"/>
+        <line x1="98" y1="12.5" x2="104" y2="12.5" stroke="#4682b4" stroke-width="1.2" stroke-dasharray="1.8,1"/>
+        <line x1="106" y1="12.5" x2="114" y2="12.5" stroke="#777777" stroke-width="0.9"/>
+        <path d="M9 56 Q35 50, 58 32 T95 14 L117 11" fill="none" stroke="#d95c4a" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M9 58 Q40 55, 70 47 T117 39" fill="none" stroke="#477cc2" stroke-width="1.4" stroke-dasharray="3,2" stroke-linecap="round"/>
+        <polyline points="8,3 8,63 118,63" fill="none" stroke="#444444" stroke-width="0.9"/>
+        <line x1="30" y1="63" x2="30" y2="65" stroke="#444444" stroke-width="0.7"/>
+        <line x1="58" y1="63" x2="58" y2="65" stroke="#444444" stroke-width="0.7"/>
+        <line x1="86" y1="63" x2="86" y2="65" stroke="#444444" stroke-width="0.7"/>
+        <line x1="114" y1="63" x2="114" y2="65" stroke="#444444" stroke-width="0.7"/>
+      </svg>
+    </div>
+
+    <div class="card t1-region-b" data-edit="1">典型案例 B</div>
+  </div>
+
+  <!-- ══════ TASK 2 ZONE (Vertical Apricot Column) ══════ -->
+  <div class="zone zone-t2">
+    <svg class="zone-svg" viewBox="0 0 140 311" xmlns="http://www.w3.org/2000/svg">
+      <!-- 3 Vertical Slate-Blue Arrows between the 4 cards -->
+      <line x1="62" y1="38" x2="62" y2="50" stroke="var(--c6)" stroke-width="2.2"/>
+      <polygon points="62,54 58.2,47.5 65.8,47.5" fill="var(--c6)"/>
+
+      <line x1="62" y1="99" x2="62" y2="111" stroke="var(--c6)" stroke-width="2.2"/>
+      <polygon points="62,115 58.2,108.5 65.8,108.5" fill="var(--c6)"/>
+
+      <line x1="62" y1="160" x2="62" y2="172" stroke="var(--c6)" stroke-width="2.2"/>
+      <polygon points="62,176 58.2,169.5 65.8,169.5" fill="var(--c6)"/>
+    </svg>
+
+    <div class="card t2-card t2-c1" data-edit="1">POR 概率模型</div>
+    <div class="card t2-card t2-c2" data-edit="1">候选指标<br>筛选</div>
+    <div class="card t2-card t2-c3" data-edit="1">DPI 指数<br>计算</div>
+    <div class="card t2-card t2-c4" data-edit="1">最优区位<br>综合优选</div>
+
+    <!-- Standalone White 7-Axis Radar Chart -->
+    <div class="t2-radar-box">
+      <svg width="92" height="75" viewBox="0 0 92 75" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="44,8 69,20 75,47 58,69 30,69 13,47 19,20" fill="none" stroke="#cfd5de" stroke-width="0.7"/>
+        <polygon points="44,16 63,25 67,45 54,62 34,62 21,45 25,25" fill="none" stroke="#cfd5de" stroke-width="0.7"/>
+        <polygon points="44,24 56,30 59,43 51,54 37,54 29,43 32,30" fill="none" stroke="#cfd5de" stroke-width="0.7"/>
+        <polygon points="44,32 50,35 51,42 47,47 41,47 37,42 38,35" fill="none" stroke="#cfd5de" stroke-width="0.6"/>
+        <line x1="44" y1="40" x2="44" y2="8" stroke="#d4dae2" stroke-width="0.6"/>
+        <line x1="44" y1="40" x2="69" y2="20" stroke="#d4dae2" stroke-width="0.6"/>
+        <line x1="44" y1="40" x2="75" y2="47" stroke="#d4dae2" stroke-width="0.6"/>
+        <line x1="44" y1="40" x2="58" y2="69" stroke="#d4dae2" stroke-width="0.6"/>
+        <line x1="44" y1="40" x2="30" y2="69" stroke="#d4dae2" stroke-width="0.6"/>
+        <line x1="44" y1="40" x2="13" y2="47" stroke="#d4dae2" stroke-width="0.6"/>
+        <line x1="44" y1="40" x2="19" y2="20" stroke="#d4dae2" stroke-width="0.6"/>
+        <polygon points="44,15 62,27 70,45 53,61 32,63 23,44 26,25"
+                 fill="#d97b72" fill-opacity="0.34" stroke="#c85c52" stroke-width="1.15"/>
+        <polygon points="44,21 59,29 63,43 50,58 35,59 27,43 29,28"
+                 fill="#b86b66" fill-opacity="0.28" stroke="#994b47" stroke-width="1.0"/>
+        <polygon points="44,26 55,32 58,42 49,52 38,53 31,42 33,31"
+                 fill="#6f839c" fill-opacity="0.22" stroke="#5b73b5" stroke-width="0.9"/>
+        <rect x="65" y="4" width="23" height="15" rx="1" fill="#ffffff" fill-opacity="0.9" stroke="#d0d5dd" stroke-width="0.5"/>
+        <rect x="67.5" y="6.5" width="5" height="2.4" fill="#c85c52"/>
+        <line x1="74" y1="7.7" x2="85.5" y2="7.7" stroke="#666666" stroke-width="0.9"/>
+        <rect x="67.5" y="10.8" width="5" height="2.4" fill="#994b47"/>
+        <line x1="74" y1="12" x2="85.5" y2="12" stroke="#666666" stroke-width="0.9"/>
+        <rect x="67.5" y="15.1" width="5" height="2.4" fill="#5b73b5"/>
+        <line x1="74" y1="16.3" x2="85.5" y2="16.3" stroke="#666666" stroke-width="0.9"/>
+        <circle cx="44" cy="8" r="1.2" fill="#9aa5b4"/>
+        <circle cx="75" cy="47" r="1.2" fill="#9aa5b4"/>
+        <circle cx="58" cy="69" r="1.2" fill="#9aa5b4"/>
+        <circle cx="30" cy="69" r="1.2" fill="#9aa5b4"/>
+        <circle cx="13" cy="47" r="1.2" fill="#9aa5b4"/>
+        <circle cx="19" cy="20" r="1.2" fill="#9aa5b4"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- ══════ TASK 3 ZONE (Mint / Teal) ══════ -->
+  <div class="zone zone-t3">
+    <svg class="zone-svg" viewBox="0 0 600 141" xmlns="http://www.w3.org/2000/svg">
+      <!-- V-Notched Light-Blue Block Arrow 1: sel -> ahp -->
+      <polygon points="99,60 118,60 118,51 134,70 118,89 118,80 99,80 107,70"
+               fill="var(--c6-tint)" stroke="var(--grid-line)" stroke-width="1.0" stroke-linejoin="miter"/>
+      <!-- V-Notched Light-Blue Block Arrow 2: ahp -> GE matrix -->
+      <polygon points="241,60 278,60 278,51 298,70 278,89 278,80 241,80 250,70"
+               fill="var(--c6-tint)" stroke="var(--grid-line)" stroke-width="1.0" stroke-linejoin="miter"/>
+      <!-- V-Notched Light-Blue Block Arrow 3: GE matrix -> eval -->
+      <polygon points="421,57 458,57 458,48 477,67 458,86 458,77 421,77 430,67"
+               fill="var(--c6-tint)" stroke="var(--grid-line)" stroke-width="1.0" stroke-linejoin="miter"/>
+    </svg>
+
+    <div class="card t3-sel" data-edit="1">影响因素<br>筛选与<br>预处理</div>
+    <div class="card t3-ahp" data-edit="1">AHP-EWM<br>组合权重<br>确定</div>
+
+    <div class="card t3-vol" data-edit="1">VOL</div>
+    <div class="card t3-rol" data-edit="1">ROL</div>
+
+    <!-- Standalone GE Matrix Title Box -->
+    <div class="card t3-ge-title" data-edit="1">构建 GE 矩阵</div>
+
+    <!-- Standalone 3x3 GE Matrix Heatmap Plot (directly on mint zone, 1:1 SVG with 14.3px axis text >= 8.1pt!) -->
+    <div class="t3-ge-plot">
+      <svg width="106" height="95" viewBox="0 0 106 95" xmlns="http://www.w3.org/2000/svg">
+        <!-- Row 0 (Top): VI Pale Yellow, II Orange-Red, I Vivid Red -->
+        <rect x="24" y="3" width="25" height="22" fill="#f3f2b6" stroke="#ffffff" stroke-width="0.9"/>
+        <rect x="49" y="3" width="25" height="22" fill="#f46d43" stroke="#ffffff" stroke-width="0.9"/>
+        <rect x="74" y="3" width="25" height="22" fill="#e61e1e" stroke="#ffffff" stroke-width="0.9"/>
+        <!-- Row 1 (Mid): VII Soft Teal, V Pale Cream, III Warm Orange-Red -->
+        <rect x="24" y="25" width="25" height="22" fill="#9bd8cf" stroke="#ffffff" stroke-width="0.9"/>
+        <rect x="49" y="25" width="25" height="22" fill="#f9f7ce" stroke="#ffffff" stroke-width="0.9"/>
+        <rect x="74" y="25" width="25" height="22" fill="#ee5c35" stroke="#ffffff" stroke-width="0.9"/>
+        <!-- Row 2 (Bot): IX Deep Emerald, VIII Soft Mint, IV Pale Yellow -->
+        <rect x="24" y="47" width="25" height="22" fill="#2ea377" stroke="#ffffff" stroke-width="0.9"/>
+        <rect x="49" y="47" width="25" height="22" fill="#8bd7bc" stroke="#ffffff" stroke-width="0.9"/>
+        <rect x="74" y="47" width="25" height="22" fill="#f3f2be" stroke="#ffffff" stroke-width="0.9"/>
+        <!-- Subtle inner horizontal guides -->
+        <line x1="24" y1="14" x2="99" y2="14" stroke="#ffffff" stroke-width="0.4" stroke-dasharray="1.5,1.5" stroke-opacity="0.7"/>
+        <line x1="24" y1="36" x2="99" y2="36" stroke="#ffffff" stroke-width="0.4" stroke-dasharray="1.5,1.5" stroke-opacity="0.7"/>
+        <line x1="24" y1="58" x2="99" y2="58" stroke="#ffffff" stroke-width="0.4" stroke-dasharray="1.5,1.5" stroke-opacity="0.7"/>
+        <!-- Scatter blue target points inside cells -->
+        <circle cx="86" cy="11" r="2.2" fill="#2b4c9b" stroke="#ffffff" stroke-width="0.6"/>
+        <circle cx="65" cy="15" r="2.0" fill="#2b4c9b" stroke="#ffffff" stroke-width="0.5"/>
+        <circle cx="82" cy="34" r="2.0" fill="#2b4c9b" stroke="#ffffff" stroke-width="0.5"/>
+        <circle cx="60" cy="37" r="2.0" fill="#2b4c9b" stroke="#ffffff" stroke-width="0.5"/>
+        <circle cx="38" cy="36" r="1.9" fill="#1e5c53" stroke="#ffffff" stroke-width="0.5"/>
+        <circle cx="35" cy="58" r="1.9" fill="#174d3a" stroke="#ffffff" stroke-width="0.5"/>
+        <circle cx="62" cy="59" r="1.9" fill="#2b4c9b" stroke="#ffffff" stroke-width="0.5"/>
+        <circle cx="87" cy="56" r="1.9" fill="#2b4c9b" stroke="#ffffff" stroke-width="0.5"/>
+        <!-- Axes & Tick marks -->
+        <polyline points="24,3 24,69 99,69" fill="none" stroke="#222222" stroke-width="1.0"/>
+        <line x1="22" y1="14" x2="24" y2="14" stroke="#222222" stroke-width="0.8"/>
+        <line x1="22" y1="36" x2="24" y2="36" stroke="#222222" stroke-width="0.8"/>
+        <line x1="22" y1="58" x2="24" y2="58" stroke="#222222" stroke-width="0.8"/>
+        <line x1="36.5" y1="69" x2="36.5" y2="71.5" stroke="#222222" stroke-width="0.8"/>
+        <line x1="61.5" y1="69" x2="61.5" y2="71.5" stroke="#222222" stroke-width="0.8"/>
+        <line x1="86.5" y1="69" x2="86.5" y2="71.5" stroke="#222222" stroke-width="0.8"/>
+        <!-- Crisp 14.3px (>= 8.1pt print) Axis Labels -->
+        <text x="61.5" y="88" text-anchor="middle" font-family="Times New Roman, serif" font-size="14.3" font-weight="700" fill="#111111">VOL</text>
+        <text x="13" y="37" text-anchor="middle" font-family="Times New Roman, serif" font-size="14.3" font-weight="700" fill="#111111" transform="rotate(-90 13 37)">ROL</text>
+      </svg>
+    </div>
+
+    <div class="card t3-eval" data-edit="1">核心对象<br>综合评价</div>
+  </div>
+
+  <!-- ══════ TASK 4 ZONE (Coral Pink Full-Width) ══════ -->
+  <div class="zone zone-t4">
+    <svg class="zone-svg" viewBox="0 0 766 106" xmlns="http://www.w3.org/2000/svg">
+      <!-- Two separate parallel horizontal black arrows: eval -> ins & eval -> prot -->
+      <line x1="101" y1="29" x2="159" y2="29" stroke="var(--ink-primary)" stroke-width="1.35"/>
+      <polygon points="164,29 157,25.8 157,32.2" fill="var(--ink-primary)"/>
+      <line x1="101" y1="77" x2="159" y2="77" stroke="var(--ink-primary)" stroke-width="1.35"/>
+      <polygon points="164,77 157,73.8 157,80.2" fill="var(--ink-primary)"/>
+      <!-- Black merge bracket: ins / prot -> oval -->
+      <path d="M242 29 H262 V77 H242 M262 53 H297"
+            fill="none" stroke="var(--ink-primary)" stroke-width="1.35" stroke-linejoin="miter"/>
+      <polygon points="302,53 295,49.8 295,56.2" fill="var(--ink-primary)"/>
+      <!-- V-Notched Light-Blue Block Arrow 4: oval -> action -->
+      <polygon points="405,43 431,43 431,34 449,53 431,72 431,63 405,63 414,53"
+               fill="var(--c6-tint)" stroke="var(--grid-line)" stroke-width="1.0" stroke-linejoin="miter"/>
+    </svg>
+
+    <div class="card t4-eval" data-edit="1">核心对象<br>综合评价</div>
+    <div class="card t4-ins" data-edit="1">风险保障<br>模型</div>
+    <div class="card t4-prot" data-edit="1">防护决策<br>模型</div>
+
+    <div class="t4-oval" data-edit="1">高价值<br>高风险</div>
+    <div class="t4-action" data-edit="1">制定干预<br><strong>行动方案！</strong></div>
+
+    <!-- Crisp White 4-Stage Roadmap Infographic Panel (NO border, matching original) -->
+    <div class="t4-roadmap">
+      <!-- Top Alternating Milestones Row -->
+      <div class="rm-row">
+        <div class="rm-chip rm-c1">
+          <span class="rm-dot" style="background:#3ec6b8;">
+            <svg width="7" height="7" viewBox="0 0 10 10"><circle cx="5" cy="5" r="3" fill="none" stroke="#fff" stroke-width="1.4"/></svg>
+          </span>
+          <span data-edit="1">风险排查</span>
+        </div>
+        <div class="rm-chip rm-c3">
+          <span class="rm-dot" style="background:#4456c7;">
+            <svg width="7" height="7" viewBox="0 0 10 10"><rect x="2.5" y="2.5" width="5" height="5" fill="none" stroke="#fff" stroke-width="1.3"/></svg>
+          </span>
+          <span data-edit="1">工程实施</span>
+        </div>
+      </div>
+
+      <!-- Center 4 Colorful Stage Chevrons -->
+      <div class="rm-track">
+        <svg width="178" height="20" viewBox="0 0 178 20" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="0,1 38,1 44,10 38,19 0,19 6,10" fill="#3ec6b8"/>
+          <polygon points="44,1 83,1 89,10 83,19 44,19 50,10" fill="#4693f5"/>
+          <polygon points="89,1 128,1 134,10 128,19 89,19 95,10" fill="#4456c7"/>
+          <polygon points="134,1 172,1 178,10 172,19 134,19 140,10" fill="#f46b68"/>
+        </svg>
+        <div class="rm-track-labels">
+          <span class="rm-t-label">T1</span>
+          <span class="rm-t-label">T2</span>
+          <span class="rm-t-label">T3</span>
+          <span class="rm-t-label">T4</span>
+        </div>
+      </div>
+
+      <!-- Bottom Alternating Milestones Row -->
+      <div class="rm-row">
+        <div class="rm-chip rm-c2" style="margin-left:14px;">
+          <span class="rm-dot" style="background:#4693f5;">
+            <svg width="7" height="7" viewBox="0 0 10 10"><polygon points="5,1.8 8.5,8 1.5,8" fill="#fff"/></svg>
+          </span>
+          <span data-edit="1">方案设计</span>
+        </div>
+        <div class="rm-chip rm-c4">
+          <span class="rm-dot" style="background:#f46b68;">
+            <svg width="7" height="7" viewBox="0 0 10 10"><path d="M2,5.5 L4.2,7.8 L8.2,2.5" fill="none" stroke="#fff" stroke-width="1.5"/></svg>
+          </span>
+          <span data-edit="1">长效运维</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════ PROTRUDING TASK BADGES (Direct children of .fig — zero zone scroll overflow) ══════ -->
+  <!-- Task 1 Badge: protruding shield-padlock medallion + flush blue tab -->
+  <div class="badge-t1-tab" data-edit="1">任务一</div>
+  <div class="badge-t1-circ">
+    <svg width="32" height="32" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+      <path d="M18 2.5 L30.5 7.5 V17.5 C30.5 25.2 25.2 31.2 18 34 C10.8 31.2 5.5 25.2 5.5 17.5 V7.5 Z"
+            fill="#5eecbd" stroke="#111111" stroke-width="1.7" stroke-linejoin="round"/>
+      <path d="M18 6 L27 9.6 V17.2 C27 23.1 23.1 27.6 18 29.8 C12.9 27.6 9 23.1 9 17.2 V9.6 Z"
+            fill="#9ff7d8" stroke="#111111" stroke-width="1.2" stroke-linejoin="round"/>
+      <path d="M14 21 V16.5 A4 4 0 0 1 22 16.5 V21" fill="none" stroke="#111111" stroke-width="2.1" stroke-linecap="round"/>
+      <rect x="12" y="20.5" width="12" height="10" rx="1.6" fill="#ffd95a" stroke="#111111" stroke-width="1.5"/>
+      <circle cx="18" cy="24.8" r="1.4" fill="#111111"/>
+      <rect x="17.3" y="25.2" width="1.4" height="3" fill="#111111"/>
+    </svg>
+  </div>
+
+  <!-- Task 2 Badge: seamlessly fused vertical peach tab + house medallion -->
+  <div class="badge-t2-tab" data-edit="1">任务二</div>
+  <div class="badge-t2-circ">
+    <svg width="31" height="31" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="18,4.5 32,16.5 28.5,16.5 28.5,18 7.5,18 7.5,16.5 4,16.5"
+               fill="#e66c5c" stroke="#111111" stroke-width="1.6" stroke-linejoin="round"/>
+      <rect x="8.5" y="15" width="19" height="10" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
+      <polygon points="18,5.5 30.5,16 5.5,16" fill="#e66c5c" stroke="#111111" stroke-width="1.5" stroke-linejoin="round"/>
+      <polygon points="18,9.5 26.5,16 9.5,16" fill="#ffffff" stroke="#111111" stroke-width="1.2"/>
+      <rect x="14.5" y="17.5" width="7" height="6.5" fill="#d9eefc" stroke="#111111" stroke-width="1.2"/>
+      <line x1="18" y1="17.5" x2="18" y2="24" stroke="#111111" stroke-width="1.1"/>
+      <line x1="14.5" y1="20.7" x2="21.5" y2="20.7" stroke="#111111" stroke-width="1.1"/>
+      <rect x="6.5" y="25" width="23" height="6.5" fill="#b8443c" stroke="#111111" stroke-width="1.5"/>
+      <line x1="11" y1="25" x2="11" y2="31.5" stroke="#111111" stroke-width="1.1"/>
+      <line x1="15.5" y1="25" x2="15.5" y2="31.5" stroke="#111111" stroke-width="1.1"/>
+      <line x1="20.5" y1="25" x2="20.5" y2="31.5" stroke="#111111" stroke-width="1.1"/>
+      <line x1="25" y1="25" x2="25" y2="31.5" stroke="#111111" stroke-width="1.1"/>
+    </svg>
+  </div>
+
+  <!-- Task 3 Badge: organic turquoise ribbon + historic cupola hall silhouette -->
+  <div class="badge-t3-wrap">
+    <svg width="104" height="55" viewBox="0 0 104 55" xmlns="http://www.w3.org/2000/svg">
+      <path d="M4,11 C22,22 45,12 65,6 C83,1 100,5 100,20 V43 C100,51 83,45 65,49 C45,53 20,56 4,48 Z"
+            fill="var(--c2)"/>
+      <g transform="translate(61, 8)">
+        <line x1="17" y1="1" x2="17" y2="5" stroke="#111111" stroke-width="1.4"/>
+        <path d="M12.5,9 A4.5,4.2 0 0 1 21.5,9 Z" fill="#111111"/>
+        <rect x="13" y="9" width="8" height="3.5" fill="none" stroke="#111111" stroke-width="1.3"/>
+        <line x1="15.7" y1="9" x2="15.7" y2="12.5" stroke="#111111" stroke-width="1"/>
+        <line x1="18.3" y1="9" x2="18.3" y2="12.5" stroke="#111111" stroke-width="1"/>
+        <polygon points="17,12 32,19 2,19" fill="#111111"/>
+        <polygon points="17,14 27,18.2 7,18.2" fill="var(--c2)"/>
+        <rect x="3" y="19" width="28" height="15" fill="none" stroke="#111111" stroke-width="1.6"/>
+        <rect x="5.5" y="21.5" width="3.5" height="4" rx="1.5" fill="#111111"/>
+        <rect x="11.2" y="21.5" width="3.5" height="4" rx="1.5" fill="#111111"/>
+        <rect x="15.3" y="21.5" width="3.4" height="4" rx="1.5" fill="#111111"/>
+        <rect x="19.3" y="21.5" width="3.5" height="4" rx="1.5" fill="#111111"/>
+        <rect x="25" y="21.5" width="3.5" height="4" rx="1.5" fill="#111111"/>
+        <rect x="5.5" y="28" width="3.5" height="6" rx="1.5" fill="#111111"/>
+        <rect x="11.2" y="28" width="3.5" height="6" rx="1.5" fill="#111111"/>
+        <rect x="15.3" y="28" width="3.4" height="6" rx="1.5" fill="#111111"/>
+        <rect x="19.3" y="28" width="3.5" height="6" rx="1.5" fill="#111111"/>
+        <rect x="25" y="28" width="3.5" height="6" rx="1.5" fill="#111111"/>
+        <line x1="1" y1="34.5" x2="33" y2="34.5" stroke="#111111" stroke-width="1.8"/>
+      </g>
+    </svg>
+    <div class="badge-t3-text" data-edit="1">任务三</div>
+  </div>
+
+  <!-- Task 4 Badge: clean black label on coral + protruding coral envelope medallion -->
+  <div class="badge-t4-text" data-edit="1">任务四</div>
+  <div class="badge-t4-circ">
+    <svg width="33" height="28" viewBox="0 0 36 28" xmlns="http://www.w3.org/2000/svg">
+      <rect x="2" y="3" width="32" height="22" rx="1.5" fill="#fef7bf" stroke="#111111" stroke-width="1.8" stroke-linejoin="round"/>
+      <polyline points="2.5,24.5 13.5,14" fill="none" stroke="#111111" stroke-width="1.4"/>
+      <polyline points="33.5,24.5 22.5,14" fill="none" stroke="#111111" stroke-width="1.4"/>
+      <polyline points="2.5,3.5 18,16.5 33.5,3.5" fill="#fff9cf" stroke="#111111" stroke-width="1.7" stroke-linejoin="round"/>
+    </svg>
+  </div>
+
+  <!-- ══════ 4 CROSS-TASK VIBRANT ORANGE BLOCK ARROWS (Overlay) ══════ -->
+  <svg class="overlay-svg" viewBox="0 0 800 522" xmlns="http://www.w3.org/2000/svg">
+    <!-- Arrow 1: Task 1 (right) -> Task 2 (left) -->
+    <polygon points="608,139 620,139 620,127 632,149 620,171 620,159 608,159"
+             fill="var(--c5)" stroke="var(--c5-ink)" stroke-width="1.05" stroke-linejoin="miter"/>
+    <!-- Arrow 2: Task 1 (bottom) -> Task 3 (top) -->
+    <polygon points="300,221 324,221 324,234 336,234 312,246 288,234 300,234"
+             fill="var(--c5)" stroke="var(--c5-ink)" stroke-width="1.05" stroke-linejoin="miter"/>
+    <!-- Arrow 3: Task 2 (bottom-left) -> Task 3 (right) -->
+    <polygon points="630,298 618,298 618,286 606,308 618,330 618,318 630,318"
+             fill="var(--c5)" stroke="var(--c5-ink)" stroke-width="1.05" stroke-linejoin="miter"/>
+    <!-- Arrow 4: Task 3 (bottom) -> Task 4 (top) -->
+    <polygon points="300,386 324,386 324,399 336,399 312,411 288,399 300,399"
+             fill="var(--c5)" stroke="var(--c5-ink)" stroke-width="1.05" stroke-linejoin="miter"/>
+  </svg>
+
+</div>
+</body>
+</html>

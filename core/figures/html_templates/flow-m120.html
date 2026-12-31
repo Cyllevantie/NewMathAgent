@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m120</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #222222;
+    --ink-muted: #7c7c7c;
+    --grid-line: #aeabab;
+
+    /* c1: 左侧主线阶段卡 (Rose) */
+    --c1: #d7798b;
+    --c1-soft: #f7e4e8;
+    --c1-tint: #d7798b;
+    --c1-ink: #111111;
+
+    /* c2: 子步骤模块 (Sage Green) */
+    --c2: #9bbd84;
+    --c2-soft: #eef5e7;
+    --c2-tint: #cadfb8;
+    --c2-ink: #111111;
+
+    /* c3: 方法与理论支撑框 (Warm Amber) */
+    --c3: #f6c142;
+    --c3-soft: #fef6dc;
+    --c3-tint: #f6c142;
+    --c3-ink: #111111;
+
+    /* c4: 外环椭圆与内部流程箭头 (Sky Blue) */
+    --c4: #4cafea;
+    --c4-soft: #e8f4fc;
+    --c4-tint: #c4daf0;
+    --c4-ink: #111111;
+
+    /* c5: 外环虚线与左下核心主题岩体色调 (Slate Gray / Charcoal) */
+    --c5: #7c7c7c;
+    --c5-soft: #aeabab;
+    --c5-tint: #d8d6d6;
+    --c5-ink: #252b3b;
+
+    /* c6: 右下角灵敏度与结论卡片 (Pale Warm Yellow) */
+    --c6: #e6c667;
+    --c6-soft: #fef9e5;
+    --c6-tint: #fbe6a3;
+    --c6-ink: #111111;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Cambria", "Georgia", "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STZhongsong", "STSong", "SimSun", serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 456px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* 底层 SVG：外环闭环虚线、三组点划线圆角框、左下角精细陨石岩体 */
+  .layer-bg-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 456px;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* 顶层 SVG：所有内部天蓝色流程连接箭头 */
+  .layer-arrow-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 456px;
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  /* 外环四个无边框浅蓝正椭圆 */
+  .loop-oval {
+    position: absolute;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: var(--c4-tint);
+    border: none;
+    border-radius: 50%;
+    color: var(--ink-primary);
+    font-weight: 600;
+    font-size: 14px;
+    line-height: 1.18;
+    padding: 2px 6px;
+  }
+
+  .loop-oval.top {
+    left: 338px;
+    top: 4px;
+    width: 88px;
+    height: 41px;
+  }
+
+  .loop-oval.left {
+    left: 4px;
+    top: 189px;
+    width: 84px;
+    height: 41px;
+  }
+
+  .loop-oval.right {
+    left: 752px;
+    top: 180px;
+    width: 84px;
+    height: 41px;
+  }
+
+  .loop-oval.bottom {
+    left: 349px;
+    top: 411px;
+    width: 85px;
+    height: 41px;
+  }
+
+  /* 左下角岩体核心主题文字（纯白粗体衬线，高对比度无重影） */
+  .hub-text {
+    position: absolute;
+    z-index: 5;
+    left: 26px;
+    top: 329px;
+    width: 158px;
+    height: 76px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #ffffff;
+  }
+
+  .hub-line {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.22;
+    letter-spacing: 1px;
+  }
+
+  /* 左侧主线三大无边框玫瑰红圆角矩形 */
+  .spine-card {
+    position: absolute;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: var(--c1-tint);
+    border: none;
+    color: var(--ink-primary);
+    font-size: 14.5px;
+    font-weight: 700;
+    line-height: 1.26;
+    padding: 4px 6px;
+  }
+
+  .spine-l1 {
+    left: 108px;
+    top: 74px;
+    width: 117px;
+    height: 43px;
+    border-radius: 9px;
+  }
+
+  .spine-l2 {
+    left: 108px;
+    top: 156px;
+    width: 117px;
+    height: 76px;
+    border-radius: 13px;
+  }
+
+  .spine-l3 {
+    left: 207px;
+    top: 337px;
+    width: 74px;
+    height: 53px;
+    border-radius: 9px;
+  }
+
+  /* 点划线容器内无边框鼠尾草绿子步骤卡片 */
+  .step-card {
+    position: absolute;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: var(--c2-tint);
+    border: none;
+    border-radius: 10px;
+    color: var(--ink-primary);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.26;
+    padding: 4px 6px;
+  }
+
+  /* 方法与理论支撑卡片：无边框锐直角亮琥珀黄矩形 */
+  .method-card {
+    position: absolute;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: var(--c3-tint);
+    border: none;
+    border-radius: 0px;
+    color: var(--ink-primary);
+    padding: 3px 4px;
+  }
+
+  .method-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.24;
+    color: var(--ink-primary);
+  }
+
+  .method-body {
+    font-size: 13.2px;
+    font-weight: 600;
+    line-height: 1.24;
+    color: var(--ink-primary);
+  }
+
+  /* 右下角灵敏度与结论卡片：无边框锐直角浅暖黄矩形 */
+  .note-card {
+    position: absolute;
+    z-index: 3;
+    left: 588px;
+    top: 335px;
+    width: 117px;
+    height: 55px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: var(--c6-tint);
+    border: none;
+    border-radius: 0px;
+    padding: 4px 6px;
+    color: var(--ink-primary);
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.38;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- 底层 SVG：外环顺时针虚线、三组灰色点划线圆角容器、左下角精细陨石岩体 -->
+  <svg class="layer-bg-svg" viewBox="0 0 840 456" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- 外环中灰虚线箭头 -->
+      <marker id="arrGray" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5" orient="auto">
+        <path d="M1,1.2 L8,4.5 L1,7.8 L2.6,4.5 Z" fill="var(--c5)"/>
+      </marker>
+
+      <!-- 陨石主体立体径向渐变（左上暖赭受光 -> 中部蓝灰岩体 -> 右下深靛暗部） -->
+      <radialGradient id="rockBase" cx="32%" cy="24%" r="74%" fx="28%" fy="20%">
+        <stop offset="0%" stop-color="#b89c72"/>
+        <stop offset="22%" stop-color="#7c7366"/>
+        <stop offset="52%" stop-color="#475068"/>
+        <stop offset="80%" stop-color="#2e3548"/>
+        <stop offset="100%" stop-color="#1a1d28"/>
+      </radialGradient>
+
+      <!-- 左上受光脊线暖色渐变 -->
+      <radialGradient id="rockSunRim" cx="25%" cy="18%" r="55%">
+        <stop offset="0%" stop-color="#e5c88e" stop-opacity="0.88"/>
+        <stop offset="45%" stop-color="#b9935a" stop-opacity="0.38"/>
+        <stop offset="100%" stop-color="#475068" stop-opacity="0"/>
+      </radialGradient>
+
+      <!-- 右上大陨击坑凹陷渐变 -->
+      <radialGradient id="craterMain" cx="55%" cy="42%" r="58%">
+        <stop offset="0%" stop-color="#1e273d"/>
+        <stop offset="58%" stop-color="#313d59"/>
+        <stop offset="86%" stop-color="#5a657d"/>
+        <stop offset="100%" stop-color="#9e9584"/>
+      </radialGradient>
+
+      <!-- 中小陨石坑渐变 -->
+      <radialGradient id="craterSmall" cx="42%" cy="38%" r="58%">
+        <stop offset="0%" stop-color="#1e2331"/>
+        <stop offset="68%" stop-color="#394154"/>
+        <stop offset="100%" stop-color="#8b8373"/>
+      </radialGradient>
+
+      <!-- 陨石深阴影覆盖 -->
+      <linearGradient id="rockShadow" x1="15%" y1="12%" x2="86%" y2="90%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+        <stop offset="48%" stop-color="#1b2234" stop-opacity="0.16"/>
+        <stop offset="100%" stop-color="#11131d" stop-opacity="0.72"/>
+      </linearGradient>
+
+      <!-- 陨石不规则岩体轮廓裁剪路径（自然凹凸粗犷轮廓） -->
+      <clipPath id="asteroidClip">
+        <path d="M97,285
+                 L112,286 L128,284 L145,290 L161,299 L174,312
+                 L184,328 L189,346 L191,363 L187,381 L179,396
+                 L167,411 L150,422 L132,431 L113,437 L96,439
+                 L79,435 L62,427 L47,416 L34,402 L24,386
+                 L19,368 L17,349 L22,331 L31,315 L45,302
+                 L63,292 L80,287 Z"/>
+      </clipPath>
+    </defs>
+
+    <!-- ===================== 外环顺时针虚线闭环 ===================== -->
+    <!-- 陨石顶 -> 获取问题（向上） -->
+    <line x1="46" y1="296" x2="46" y2="232" stroke="var(--c5)" stroke-width="2.1" stroke-dasharray="8.5,4.8" marker-end="url(#arrGray)"/>
+    <!-- 获取问题 -> 左上拐角 -> 分析问题 -->
+    <path d="M46,188 L46,25 L336,25" fill="none" stroke="var(--c5)" stroke-width="2.1" stroke-dasharray="8.5,4.8" marker-end="url(#arrGray)"/>
+    <!-- 分析问题 -> 右上拐角 -> 求解问题 -->
+    <path d="M427,25 L794,25 L794,178" fill="none" stroke="var(--c5)" stroke-width="2.1" stroke-dasharray="8.5,4.8" marker-end="url(#arrGray)"/>
+    <!-- 求解问题 -> 右下拐角 -> 问题解决 -->
+    <path d="M794,222 L794,432 L436,432" fill="none" stroke="var(--c5)" stroke-width="2.1" stroke-dasharray="8.5,4.8" marker-end="url(#arrGray)"/>
+    <!-- 问题解决 -> 左下陨石右侧 -->
+    <line x1="348" y1="432" x2="149" y2="432" stroke="var(--c5)" stroke-width="2.1" stroke-dasharray="8.5,4.8" marker-end="url(#arrGray)"/>
+
+    <!-- ===================== 三组灰色点划线圆角容器（- · - ·） ===================== -->
+    <rect x="238" y="54" width="495" height="84" rx="16" ry="16"
+          fill="none" stroke="var(--grid-line)" stroke-width="2.3" stroke-dasharray="10,5,2.2,5"/>
+    <rect x="238" y="144" width="495" height="174" rx="20" ry="20"
+          fill="none" stroke="var(--grid-line)" stroke-width="2.3" stroke-dasharray="10,5,2.2,5"/>
+    <rect x="298" y="326" width="263" height="75" rx="16" ry="16"
+          fill="none" stroke="var(--grid-line)" stroke-width="2.3" stroke-dasharray="10,5,2.2,5"/>
+
+    <!-- ===================== 左下角精细岩石陨石插画（全填充层叠，无描边穿越文字） ===================== -->
+    <g id="asteroid-art">
+      <!-- 外缘暗色底影微轮廓 -->
+      <path d="M97,284.5
+               L112,285.5 L128,283.5 L145.5,289.5 L161.5,298.5 L174.5,311.5
+               L184.5,328 L189.5,346 L191.5,363 L187.5,381.5 L179.5,396.5
+               L167.5,411.5 L150.5,422.5 L132.5,431.5 L113,437.5 L96,439.5
+               L78.5,435.5 L61.5,427.5 L46.5,416.5 L33.5,402.5 L23.5,386.5
+               L18.5,368 L16.5,349 L21.5,330.5 L30.5,314.5 L44.5,301.5
+               L62.5,291.5 L80,286.5 Z"
+            fill="#343b4d" opacity="0.5"/>
+
+      <!-- 岩体不规则主轮廓 -->
+      <path d="M97,285
+               L112,286 L128,284 L145,290 L161,299 L174,312
+               L184,328 L189,346 L191,363 L187,381 L179,396
+               L167,411 L150,422 L132,431 L113,437 L96,439
+               L79,435 L62,427 L47,416 L34,402 L24,386
+               L19,368 L17,349 L22,331 L31,315 L45,302
+               L63,292 L80,287 Z"
+            fill="url(#rockBase)"/>
+
+      <g clip-path="url(#asteroidClip)">
+        <!-- 左上暖赭阳光面 -->
+        <ellipse cx="64" cy="312" rx="70" ry="46" transform="rotate(-18 64 312)" fill="url(#rockSunRim)"/>
+
+        <!-- 粗犷矿物岩层切面多边形 -->
+        <polygon points="18,334 56,315 84,335 66,366 30,368" fill="#7c756c" opacity="0.34"/>
+        <polygon points="82,292 118,284 146,302 112,320 74,312" fill="#d3b682" opacity="0.38"/>
+        <polygon points="22,318 48,298 76,292 60,318 32,336" fill="#d9be8b" opacity="0.42"/>
+        <polygon points="34,372 82,358 134,370 154,406 96,428 42,404" fill="#323b52" opacity="0.46"/>
+        <polygon points="142,316 186,332 190,378 158,394 134,356" fill="#2b334a" opacity="0.5"/>
+        <polygon points="50,330 98,338 148,334 164,364 142,396 88,400 50,382" fill="#2c344a" opacity="0.5"/>
+        <!-- 顶部亮岩棱块 -->
+        <polygon points="44,303 68,292 96,287 104,295 76,304 52,314" fill="#e6cb94" opacity="0.5"/>
+        <polygon points="25,342 36,318 54,309 44,328 34,350" fill="#c2a97d" opacity="0.38"/>
+        <polygon points="116,286 142,291 160,303 142,308 118,298" fill="#cbb182" opacity="0.32"/>
+
+        <!-- 右上大陨击盆地 + 填充式放射槽（无 stroke，避免干扰几何检测） -->
+        <g transform="translate(125, 323) rotate(12)">
+          <!-- 坑缘亮环 -->
+          <ellipse cx="-1" cy="-1" rx="29" ry="22.5" fill="#9c9079" opacity="0.58"/>
+          <!-- 坑缘高光新月 -->
+          <path d="M-24,-10 A26,20 0 0,1 18,-15 L14,-11 A22,16 0 0,0 -20,-7 Z" fill="#dfc99c" opacity="0.62"/>
+          <!-- 盆地凹面 -->
+          <ellipse cx="1" cy="1" rx="25" ry="18.8" fill="url(#craterMain)"/>
+          <!-- 填充式辐射坑壁槽纹 -->
+          <polygon points="-22,-4 -7,-2 -7,0 -22,-1" fill="#8996b0" opacity="0.38"/>
+          <polygon points="-18,-12 -6,-5 -7,-3 -20,-9" fill="#8996b0" opacity="0.35"/>
+          <polygon points="-10,-17 -2,-6 -4,-5 -13,-15" fill="#99a4bc" opacity="0.36"/>
+          <polygon points="2,-18 3,-6 0,-6 -1,-18" fill="#99a4bc" opacity="0.36"/>
+          <polygon points="13,-15 6,-5 4,-6 10,-16" fill="#8996b0" opacity="0.36"/>
+          <polygon points="21,-8 9,-2 8,-4 19,-10" fill="#8996b0" opacity="0.34"/>
+          <polygon points="23,2 10,2 10,0 23,-1" fill="#77849e" opacity="0.32"/>
+          <polygon points="18,11 8,5 9,3 20,9" fill="#77849e" opacity="0.3"/>
+          <polygon points="8,16 3,6 5,5 11,15" fill="#77849e" opacity="0.3"/>
+          <polygon points="-5,17 -2,6 0,6 -2,17" fill="#77849e" opacity="0.3"/>
+          <polygon points="-15,12 -5,4 -4,6 -13,14" fill="#77849e" opacity="0.3"/>
+          <!-- 盆底深影 -->
+          <ellipse cx="-2" cy="1" rx="10" ry="7.5" fill="#1a2236" opacity="0.68"/>
+        </g>
+
+        <!-- 中小型撞击坑（全填充立体明暗） -->
+        <!-- 左下明显陨坑 -->
+        <circle cx="52" cy="392" r="14.5" fill="#8e826e" opacity="0.44"/>
+        <circle cx="53.5" cy="393" r="13" fill="url(#craterSmall)" opacity="0.88"/>
+        <ellipse cx="51" cy="391" rx="6" ry="5" fill="#1a2030" opacity="0.58"/>
+
+        <!-- 左中陨坑 -->
+        <circle cx="34" cy="357" r="9.5" fill="#a8987b" opacity="0.45"/>
+        <circle cx="35" cy="358" r="8.2" fill="url(#craterSmall)" opacity="0.84"/>
+
+        <!-- 底部偏左小陨坑群 -->
+        <circle cx="77" cy="416" r="8.8" fill="#7f786c" opacity="0.42"/>
+        <circle cx="78" cy="417" r="7.5" fill="url(#craterSmall)" opacity="0.82"/>
+        <circle cx="101" cy="423" r="5.8" fill="url(#craterSmall)" opacity="0.72"/>
+        <circle cx="43" cy="409" r="5.2" fill="#202636" opacity="0.72"/>
+        <circle cx="63" cy="425" r="4.5" fill="#23293a" opacity="0.68"/>
+
+        <!-- 右侧中小坑 -->
+        <circle cx="169" cy="356" r="9.2" fill="url(#craterSmall)" opacity="0.76"/>
+        <circle cx="164" cy="388" r="7.2" fill="#1a2030" opacity="0.74"/>
+        <circle cx="144" cy="409" r="6.2" fill="#1a2030" opacity="0.68"/>
+        <circle cx="176" cy="336" r="5.2" fill="#283044" opacity="0.68"/>
+
+        <!-- 左上与顶缘小岩坑斑点 -->
+        <circle cx="66" cy="316" r="5.8" fill="url(#craterSmall)" opacity="0.72"/>
+        <circle cx="88" cy="306" r="4.5" fill="#3a4152" opacity="0.68"/>
+        <circle cx="46" cy="331" r="4.4" fill="#383e4d" opacity="0.64"/>
+        <circle cx="152" cy="309" r="4.8" fill="#464d61" opacity="0.64"/>
+        <circle cx="30" cy="378" r="4.2" fill="#2c3345" opacity="0.68"/>
+        <circle cx="122" cy="421" r="4.6" fill="#1c2130" opacity="0.66"/>
+
+        <!-- 整体球面明暗阴影 + 居中稳重深色文字衬底 -->
+        <ellipse cx="105" cy="365" rx="68" ry="44" fill="#262e42" opacity="0.34"/>
+        <rect x="14" y="282" width="182" height="160" fill="url(#rockShadow)"/>
+      </g>
+    </g>
+  </svg>
+
+  <!-- 外环四个无边框浅蓝正椭圆 -->
+  <div class="loop-oval top" data-edit="1">分析<br>问题</div>
+  <div class="loop-oval right" data-edit="1">求解<br>问题</div>
+  <div class="loop-oval bottom" data-edit="1">问题<br>解决</div>
+  <div class="loop-oval left" data-edit="1">获取<br>问题</div>
+
+  <!-- 左下角岩石核心主题文字 -->
+  <div class="hub-text">
+    <div class="hub-line" data-edit="1">核心议题</div>
+    <div class="hub-line" data-edit="1">建模研究</div>
+  </div>
+
+  <!-- 左侧主线三大玫瑰红阶段卡 -->
+  <div class="spine-card spine-l1" data-edit="1">构建评价<br>指标体系</div>
+  <div class="spine-card spine-l2" data-edit="1">行业市场与<br>影响分析<br>模型</div>
+  <div class="spine-card spine-l3" data-edit="1">政策<br>制定</div>
+
+  <!-- ===================== Zone 1：指标构建与赋权 ===================== -->
+  <div class="step-card" style="left: 251px; top: 64px; width: 98px; height: 63px;" data-edit="1">界定全局<br>公平维度</div>
+  <div class="step-card" style="left: 375px; top: 64px; width: 98px; height: 63px;" data-edit="1">数据采集<br>与预处理</div>
+  <div class="step-card" style="left: 500px; top: 64px; width: 98px; height: 63px;" data-edit="1">确定指标<br>权重</div>
+  <div class="method-card" style="left: 620px; top: 68px; width: 98px; height: 55px;">
+    <div class="method-title" data-edit="1">核心方法：</div>
+    <div class="method-body" data-edit="1">· AHP &amp; EWM</div>
+  </div>
+
+  <!-- ===================== Zone 2：演化分析与蛇形验证 ===================== -->
+  <!-- 上行 4 步（左 → 右） -->
+  <div class="step-card" style="left: 251px; top: 152px; width: 98px; height: 63px;" data-edit="1">提出行业<br>发展愿景</div>
+  <div class="step-card" style="left: 375px; top: 152px; width: 98px; height: 63px;" data-edit="1">全局公平<br>影响评估</div>
+  <div class="step-card" style="left: 500px; top: 152px; width: 98px; height: 63px;" data-edit="1">变动条件<br>情景分析</div>
+  <div class="step-card" style="left: 620px; top: 152px; width: 98px; height: 63px;" data-edit="1">模型参数<br>修正</div>
+
+  <!-- 下行左：宽幅锐直角琥珀黄方法与理论框 -->
+  <div class="method-card" style="left: 252px; top: 234px; width: 226px; height: 70px;">
+    <div class="method-title" data-edit="1">方法与理论：</div>
+    <div class="method-body" data-edit="1">· 聚类 &nbsp;· PCA &nbsp;· SEM<br>· 回归 &nbsp;· 生产理论<br>· 幼稚产业理论</div>
+  </div>
+
+  <!-- 下行右 2 步（右 → 左） -->
+  <div class="step-card" style="left: 500px; top: 241px; width: 98px; height: 63px;" data-edit="1">模型综合<br>评价</div>
+  <div class="step-card" style="left: 620px; top: 241px; width: 98px; height: 63px;" data-edit="1">模型有效性<br>检验</div>
+
+  <!-- ===================== Zone 3：政策建议 + 灵敏度结论 ===================== -->
+  <div class="step-card" style="left: 310px; top: 337px; width: 112px; height: 53px;" data-edit="1">汇总各类<br>分析结果</div>
+  <div class="step-card" style="left: 441px; top: 337px; width: 112px; height: 53px;" data-edit="1">提出政策<br>建议</div>
+
+  <!-- 右下角锐直角浅暖黄卡片 -->
+  <div class="note-card">
+    <div data-edit="1">· 灵敏度分析</div>
+    <div data-edit="1">· 核心结论</div>
+  </div>
+
+  <!-- 顶层 SVG：全部 10 条内部亮天蓝色粗干三角箭头 -->
+  <svg class="layer-arrow-svg" viewBox="0 0 840 456" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrBlue" markerUnits="userSpaceOnUse" markerWidth="11.5" markerHeight="12.5" refX="9.2" refY="6.25" orient="auto">
+        <path d="M0,0.8 L10.6,6.25 L0,11.7 Z" fill="var(--c4)"/>
+      </marker>
+    </defs>
+
+    <!-- 左侧主线 Stage 1 -> Stage 2 -->
+    <line x1="167" y1="117" x2="167" y2="154" stroke="var(--c4)" stroke-width="3.9" marker-end="url(#arrBlue)"/>
+
+    <!-- 左侧主线 Stage 2 -> Stage 3（原图精确 90° 直角折线） -->
+    <path d="M189,232 L189,247 L225,247 L225,335" fill="none" stroke="var(--c4)" stroke-width="3.9" stroke-linejoin="miter" marker-end="url(#arrBlue)"/>
+
+    <!-- Zone 1 内部向右箭头 -->
+    <line x1="349" y1="95.5" x2="373" y2="95.5" stroke="var(--c4)" stroke-width="3.9" marker-end="url(#arrBlue)"/>
+    <line x1="473" y1="95.5" x2="498" y2="95.5" stroke="var(--c4)" stroke-width="3.9" marker-end="url(#arrBlue)"/>
+
+    <!-- Zone 2 内部蛇形箭头（上行左→右，右端向下，下行右→左） -->
+    <line x1="349" y1="183.5" x2="373" y2="183.5" stroke="var(--c4)" stroke-width="3.9" marker-end="url(#arrBlue)"/>
+    <line x1="473" y1="183.5" x2="498" y2="183.5" stroke="var(--c4)" stroke-width="3.9" marker-end="url(#arrBlue)"/>
+    <line x1="598" y1="183.5" x2="618" y2="183.5" stroke="var(--c4)" stroke-width="3.9" marker-end="url(#arrBlue)"/>
+    <line x1="669" y1="215" x2="669" y2="239" stroke="var(--c4)" stroke-width="3.9" marker-end="url(#arrBlue)"/>
+    <line x1="620" y1="272.5" x2="600" y2="272.5" stroke="var(--c4)" stroke-width="3.9" marker-end="url(#arrBlue)"/>
+
+    <!-- Zone 3 内部向右箭头 -->
+    <line x1="422" y1="363.5" x2="439" y2="363.5" stroke="var(--c4)" stroke-width="3.9" marker-end="url(#arrBlue)"/>
+  </svg>
+
+</div>
+</body>
+</html>

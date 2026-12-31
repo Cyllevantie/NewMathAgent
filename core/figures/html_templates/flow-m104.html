@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多资产时序预测与组合优化决策流程图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #555555;
+    --ink-secondary: #626262;
+    --ink-muted: #787878;
+    --grid-line: #ADA58D;
+
+    /* c1: Warm Gold / Cream (Task 1 zones #F8EECE & card borders #FBC02D) */
+    --c1: #FBC02D;
+    --c1-soft: #F8EECE;
+    --c1-tint: #FFE082;
+    --c1-ink: #665528;
+
+    /* c2: Pastel Cyan (Task 2 Strategy Evaluation zone & pill #B2EBF2) */
+    --c2: #4DD0E1;
+    --c2-soft: #B2EBF2;
+    --c2-tint: #80DEEA;
+    --c2-ink: #1E6B75;
+
+    /* c3: Crimson Red / Soft Rose (Task 3 zone & pill #FFCDD2, cards #D32F2F, outer dashed #B71C1C) */
+    --c3: #D32F2F;
+    --c3-soft: #FFCDD2;
+    --c3-tint: #EF9A9A;
+    --c3-ink: #B71C1C;
+
+    /* c4: Material Emerald Green (Data Source Badges: fill #C8E6C9, border #4CAF50) */
+    --c4: #4CAF50;
+    --c4-soft: #C8E6C9;
+    --c4-tint: #A5D6A7;
+    --c4-ink: #4E5E4F;
+
+    /* c5: Slate Steel Gray-Teal (Orthogonal Connectors & Arrows: #6C7A7A) */
+    --c5: #6C7A7A;
+    --c5-soft: #F5F5F5;
+    --c5-tint: #CFD8DC;
+    --c5-ink: #263238;
+
+    /* c6: Material Royal Blue (Task 2 inner card borders: #1976D2) */
+    --c6: #1976D2;
+    --c6-soft: #E3F2FD;
+    --c6-tint: #90CAF9;
+    --c6-ink: #0D47A1;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Arial", "Calibri", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 432px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* Global SVG layer: sharp outer dashed border + orthogonal 90-deg wires */
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 840px;
+    height: 432px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Zone containers: uniform warm taupe-gray border (#ADA58D), crisp 3px corners, flat */
+  .zone {
+    position: absolute;
+    border: 2.6px solid var(--grid-line);
+    border-radius: 3px;
+    z-index: 3;
+  }
+
+  .zone-t1 { background: var(--c1-soft); }
+  .zone-t2 { background: var(--c2-soft); }
+  .zone-t3 { background: var(--c3-soft); }
+
+  .zone-header {
+    padding: 9px 8px 0 10px;
+    font-size: 13.8px;
+    font-weight: 400;
+    line-height: 1.25;
+    color: var(--ink-primary);
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  /* Inner cards: subtle light gray #F5F5F5 fill, crisp 3px corners, vivid colored borders, flat */
+  .card {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    background: var(--c5-soft);
+    border-radius: 3px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 4px;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.28;
+    color: var(--ink-secondary);
+  }
+
+  .zone-t1 .card { border: 2.5px solid var(--c1); }
+  .zone-t2 .card { border: 2.5px solid var(--c6); }
+  .zone-t3 .card { border: 2.5px solid var(--c3); }
+
+  .card-twin {
+    position: absolute;
+    top: 76px;
+    height: 46px;
+    background: var(--c5-soft);
+    border: 2.5px solid var(--c3);
+    border-radius: 3px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 2px;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.26;
+    color: var(--ink-secondary);
+  }
+
+  /* Data source icons & green badges */
+  .source-wrap {
+    position: absolute;
+    left: 44px;
+    width: 86px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    z-index: 3;
+  }
+
+  .source-badge {
+    margin-top: 3px;
+    width: 80px;
+    height: 35px;
+    background: var(--c4-soft);
+    border: 2.4px solid var(--c4);
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 1px 2px;
+    color: var(--c4-ink);
+  }
+
+  .source-badge .sb-main {
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+
+  .source-badge .sb-file {
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.12;
+    letter-spacing: -0.3px;
+    white-space: nowrap;
+  }
+
+  /* Legend column: borderless rounded rectangle swatches matching original Task 1/2/3 */
+  .legend {
+    position: absolute;
+    left: 713px;
+    top: 47px;
+    width: 87px;
+    z-index: 3;
+  }
+
+  .legend-item {
+    position: absolute;
+    left: 0;
+    width: 87px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .legend-pill {
+    width: 87px;
+    height: 27px;
+    border-radius: 11px;
+    border: none;
+  }
+
+  .pill-t1 { background: var(--c1-soft); }
+  .pill-t2 { background: var(--c2-soft); }
+  .pill-t3 { background: var(--c3-soft); }
+
+  .legend-label {
+    font-size: 13.2px;
+    font-weight: 400;
+    color: var(--ink-secondary);
+    text-align: center;
+    line-height: 1.2;
+  }
+
+  /* Intra-zone SVG arrow layer */
+  .inner-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Global SVG Layer: Sharp 90-deg Outer Crimson Dashed Frame + Crisp Orthogonal Routing -->
+  <svg class="wires" viewBox="0 0 840 432" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" viewBox="0 0 11 8.5" refX="10.5" refY="4.25" markerWidth="11" markerHeight="8.5" markerUnits="userSpaceOnUse" orient="auto">
+        <path d="M 0 0.7 L 10.5 4.25 L 0 7.8 Z" fill="var(--c5)" />
+      </marker>
+    </defs>
+
+    <!-- Sharp 90-degree Outer Crimson Dashed Boundary Frame -->
+    <rect x="15" y="15" width="810" height="402"
+          fill="none" stroke="var(--c3-ink)" stroke-width="3" stroke-dasharray="15 5.5" />
+
+    <!-- 1. Top Asset Icon -> Data Preprocessing top (sharp 90-deg corners) -->
+    <path d="M 87 68 L 87 45 L 219 45 L 219 67"
+          fill="none" stroke="var(--c5)" stroke-width="2.6" stroke-linejoin="miter" marker-end="url(#arr)" />
+
+    <!-- 2. Data Preprocessing bottom -> Price Prediction top -->
+    <path d="M 219 162 L 219 204"
+          fill="none" stroke="var(--c5)" stroke-width="2.6" marker-end="url(#arr)" />
+
+    <!-- 3. Bottom Asset Icon -> sharp 90-deg T-merge into Wire 2 (no dot) -->
+    <path d="M 87 234 L 87 179 L 219 179"
+          fill="none" stroke="var(--c5)" stroke-width="2.6" stroke-linejoin="miter" />
+
+    <!-- 4. Price Prediction bottom -> Riser -> Portfolio Strategy top (sharp 90-deg) -->
+    <path d="M 219 363 L 219 384 L 302.5 384 L 302.5 45 L 386 45 L 386 67"
+          fill="none" stroke="var(--c5)" stroke-width="2.6" stroke-linejoin="miter" marker-end="url(#arr)" />
+
+    <!-- 5. Portfolio Strategy bottom -> Riser -> Strategy Evaluation top (sharp 90-deg) -->
+    <path d="M 386 363 L 386 384 L 475 384 L 475 45 L 590 45 L 590 67"
+          fill="none" stroke="var(--c5)" stroke-width="2.6" stroke-linejoin="miter" marker-end="url(#arr)" />
+
+    <!-- 6. Sharp 90-deg T-branch from Riser -> Cost Sensitivity top (no dot) -->
+    <path d="M 475 207 L 590 207 L 590 233"
+          fill="none" stroke="var(--c5)" stroke-width="2.6" stroke-linejoin="miter" marker-end="url(#arr)" />
+  </svg>
+
+  <!-- Column 1 Top: Gold Bars Pyramid Icon + Green Badge -->
+  <div class="source-wrap" style="top: 71px;">
+    <svg width="68" height="60" viewBox="0 0 88 78" xmlns="http://www.w3.org/2000/svg" aria-label="稳健资产图标">
+      <!-- Vertical-elongated cross sparkles (#6E6E96 matching original) -->
+      <path d="M 11 30 L 11 45 M 6.5 35 L 15.5 35" stroke="#6E6E96" stroke-width="2.4" stroke-linecap="round" />
+      <path d="M 73 7 L 73 26 M 67.5 13.5 L 78.5 13.5" stroke="#6E6E96" stroke-width="2.5" stroke-linecap="round" />
+
+      <!-- Top ingot (1) -->
+      <polygon points="34.5,11 53.5,11 56.5,31 31.5,31" fill="#FFD54F" stroke="#6E6E96" stroke-width="2.2" stroke-linejoin="round" />
+      <polygon points="37,14.5 51,14.5 53,27.5 35,27.5" fill="#FFF3C4" />
+      <polygon points="44,14.5 51,14.5 53,27.5 37,27.5" fill="#FFD147" />
+      <polygon points="37,14.5 46,14.5 39,27.5 35,27.5" fill="#FFFFFF" opacity="0.65" />
+
+      <!-- Middle row (2 ingots) -->
+      <polygon points="22,31 41,31 44,51 19,51" fill="#FFD54F" stroke="#6E6E96" stroke-width="2.2" stroke-linejoin="round" />
+      <polygon points="24.5,34.5 38.5,34.5 40.5,47.5 22.5,47.5" fill="#FFF3C4" />
+      <polygon points="31.5,34.5 38.5,34.5 40.5,47.5 24.5,47.5" fill="#FFD147" />
+      <polygon points="24.5,34.5 33.5,34.5 26.5,47.5 22.5,47.5" fill="#FFFFFF" opacity="0.65" />
+
+      <polygon points="47,31 66,31 69,51 44,51" fill="#FFD54F" stroke="#6E6E96" stroke-width="2.2" stroke-linejoin="round" />
+      <polygon points="49.5,34.5 63.5,34.5 65.5,47.5 47.5,47.5" fill="#FFF3C4" />
+      <polygon points="56.5,34.5 63.5,34.5 65.5,47.5 49.5,47.5" fill="#FFD147" />
+      <polygon points="49.5,34.5 58.5,34.5 51.5,47.5 47.5,47.5" fill="#FFFFFF" opacity="0.65" />
+
+      <!-- Bottom row (3 ingots) -->
+      <polygon points="9.5,51 28.5,51 31.5,71 6.5,71" fill="#FFD54F" stroke="#6E6E96" stroke-width="2.2" stroke-linejoin="round" />
+      <polygon points="12,54.5 26,54.5 28,67.5 10,67.5" fill="#FFF3C4" />
+      <polygon points="19,54.5 26,54.5 28,67.5 12,67.5" fill="#FFD147" />
+      <polygon points="12,54.5 21,54.5 14,67.5 10,67.5" fill="#FFFFFF" opacity="0.65" />
+
+      <polygon points="34.5,51 53.5,51 56.5,71 31.5,71" fill="#FFD54F" stroke="#6E6E96" stroke-width="2.2" stroke-linejoin="round" />
+      <polygon points="37,54.5 51,54.5 53,67.5 35,67.5" fill="#FFF3C4" />
+      <polygon points="44,54.5 51,54.5 53,67.5 37,67.5" fill="#FFD147" />
+      <polygon points="37,54.5 46,54.5 39,67.5 35,67.5" fill="#FFFFFF" opacity="0.65" />
+
+      <polygon points="59.5,51 78.5,51 81.5,71 56.5,71" fill="#FFD54F" stroke="#6E6E96" stroke-width="2.2" stroke-linejoin="round" />
+      <polygon points="62,54.5 76,54.5 78,67.5 60,67.5" fill="#FFF3C4" />
+      <polygon points="69,54.5 76,54.5 78,67.5 62,67.5" fill="#FFD147" />
+      <polygon points="62,54.5 71,54.5 64,67.5 60,67.5" fill="#FFFFFF" opacity="0.65" />
+    </svg>
+    <div class="source-badge">
+      <span class="sb-main" data-edit="1">稳健资产</span>
+      <span class="sb-file" data-edit="1">Asset-A.csv</span>
+    </div>
+  </div>
+
+  <!-- Column 1 Bottom: Gold Coin Icon + Green Badge -->
+  <div class="source-wrap" style="top: 237px;">
+    <svg width="66" height="70" viewBox="0 0 84 88" xmlns="http://www.w3.org/2000/svg" aria-label="波动资产图标">
+      <!-- Two crisp + sparkles at upper right -->
+      <path d="M 66 13 L 66 22 M 61.5 17.5 L 70.5 17.5" stroke="var(--c5-ink)" stroke-width="1.8" stroke-linecap="round" />
+      <path d="M 75 23 L 75 29.5 M 71.8 26.25 L 78.2 26.25" stroke="var(--c5-ink)" stroke-width="1.6" stroke-linecap="round" />
+
+      <!-- Outer decorative circular arcs -->
+      <path d="M 8 44 A 32.5 32.5 0 0 1 50.5 16" fill="none" stroke="var(--c5-ink)" stroke-width="1.7" stroke-linecap="round" />
+      <path d="M 72.5 51 A 32.5 32.5 0 0 1 54.5 76" fill="none" stroke="var(--c5-ink)" stroke-width="1.7" stroke-linecap="round" />
+
+      <!-- Coin outer body -->
+      <circle cx="40" cy="47" r="27" fill="#FFD740" stroke="var(--c5-ink)" stroke-width="1.8" />
+      <!-- Subtle warm gold crescent shading on right rim -->
+      <path d="M 46 21 A 26.2 26.2 0 0 1 46 73 A 22 26 0 0 0 46 21 Z" fill="#F5BC1C" opacity="0.55" />
+      <!-- Coin inner recessed ring -->
+      <circle cx="40" cy="47" r="21.5" fill="#FFD740" stroke="var(--c5-ink)" stroke-width="1.6" />
+      <!-- Subtle inner crescent highlight -->
+      <path d="M 24 38 A 19 19 0 0 1 48 29" fill="none" stroke="#FFF6CC" stroke-width="1.6" stroke-linecap="round" opacity="0.7" />
+
+      <!-- Crisp white stylized Bitcoin emblem with dark #263238 outline -->
+      <path d="M 35 29 L 38.5 29 L 38.5 33.5 L 42 33.5 L 42 29 L 45.5 29 L 45.5 33.8
+               C 49.8 34.4 52.2 36.8 52.2 40.3 C 52.2 43.1 50.6 45 48.2 45.9
+               C 51.3 46.8 53.2 49.1 53.2 52.5 C 53.2 56.8 50.1 59.5 45.5 60.1
+               L 45.5 64.8 L 42 64.8 L 42 60.4 L 38.5 60.4 L 38.5 64.8 L 35 64.8
+               L 35 60.4 L 30 60.4 L 30 56.6 L 32.8 56.6 L 32.8 37.4 L 30 37.4 L 30 33.6 L 35 33.6 Z
+               M 38.2 38 L 38.2 44.5 L 43.6 44.5 C 45.8 44.5 47.2 43.2 47.2 41.2 C 47.2 39.2 45.8 38 43.6 38 Z
+               M 38.2 48.8 L 38.2 56 L 44.3 56 C 46.8 56 48.2 54.6 48.2 52.4 C 48.2 50.2 46.8 48.8 44.3 48.8 Z"
+            fill="#FFFFFF" fill-rule="evenodd" stroke="var(--c5-ink)" stroke-width="1.65" stroke-linejoin="round" />
+    </svg>
+    <div class="source-badge">
+      <span class="sb-main" data-edit="1">波动资产</span>
+      <span class="sb-file" data-edit="1">Asset-B.csv</span>
+    </div>
+  </div>
+
+  <!-- Column 2 Top: Data Preprocessing (Task 1) -->
+  <div class="zone zone-t1" style="left: 145px; top: 67px; width: 148px; height: 95px;">
+    <div class="zone-header" data-edit="1">数据预处理</div>
+    <div class="card" style="top: 38px; height: 42px;" data-edit="1">缺失值处理</div>
+  </div>
+
+  <!-- Column 2 Bottom: Price Prediction Model (Task 1) -->
+  <div class="zone zone-t1" style="left: 145px; top: 204px; width: 148px; height: 159px;">
+    <div class="zone-header" data-edit="1">时序预测模型</div>
+    <svg class="inner-svg" viewBox="0 0 143 154" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr-c2" viewBox="0 0 11 8.5" refX="10.5" refY="4.25" markerWidth="10.5" markerHeight="8.2" markerUnits="userSpaceOnUse" orient="auto">
+          <path d="M 0 0.7 L 10.5 4.25 L 0 7.8 Z" fill="var(--c5)" />
+        </marker>
+      </defs>
+      <line x1="71.5" y1="83" x2="71.5" y2="107" stroke="var(--c5)" stroke-width="2.5" marker-end="url(#arr-c2)" />
+    </svg>
+    <div class="card" style="top: 43px; height: 40px;" data-edit="1">LSTM 预测模型</div>
+    <div class="card" style="top: 107px; height: 40px;" data-edit="1">选择最优参数</div>
+  </div>
+
+  <!-- Column 3: Portfolio Strategy Model (Task 1) -->
+  <div class="zone zone-t1" style="left: 312px; top: 67px; width: 148px; height: 296px;">
+    <div class="zone-header" data-edit="1">组合优化策略模型</div>
+    <svg class="inner-svg" viewBox="0 0 143 291" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr-c3" viewBox="0 0 11 8.5" refX="10.5" refY="4.25" markerWidth="10.5" markerHeight="8.2" markerUnits="userSpaceOnUse" orient="auto">
+          <path d="M 0 0.7 L 10.5 4.25 L 0 7.8 Z" fill="var(--c5)" />
+        </marker>
+      </defs>
+      <line x1="71.5" y1="78" x2="71.5" y2="99" stroke="var(--c5)" stroke-width="2.5" marker-end="url(#arr-c3)" />
+      <line x1="71.5" y1="159" x2="71.5" y2="180" stroke="var(--c5)" stroke-width="2.5" marker-end="url(#arr-c3)" />
+      <line x1="71.5" y1="220" x2="71.5" y2="244" stroke="var(--c5)" stroke-width="2.5" marker-end="url(#arr-c3)" />
+    </svg>
+    <div class="card" style="top: 38px; height: 40px;" data-edit="1">量化收益与风险</div>
+    <div class="card" style="top: 99px; height: 60px;">
+      <span data-edit="1">多目标线性规划</span>
+      <span data-edit="1">（划分 6 类情景）</span>
+    </div>
+    <div class="card" style="top: 180px; height: 40px;" data-edit="1">采用理想点法求解</div>
+    <div class="card" style="top: 244px; height: 40px;" data-edit="1">交易成本约束限制</div>
+  </div>
+
+  <!-- Column 4 Top: Strategy Evaluation (Task 2) -->
+  <div class="zone zone-t2" style="left: 490px; top: 67px; width: 200px; height: 124px;">
+    <div class="zone-header" data-edit="1">策略综合评价</div>
+    <svg class="inner-svg" viewBox="0 0 195 119" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr-c4t" viewBox="0 0 11 8.5" refX="10.5" refY="4.25" markerWidth="10" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
+          <path d="M 0 0.7 L 10.5 4.25 L 0 7.8 Z" fill="var(--c5)" />
+        </marker>
+      </defs>
+      <line x1="97.5" y1="68" x2="97.5" y2="85" stroke="var(--c5)" stroke-width="2.5" marker-end="url(#arr-c4t)" />
+    </svg>
+    <div class="card" style="top: 38px; height: 30px;" data-edit="1">建立 10 项综合评价指标</div>
+    <div class="card" style="top: 85px; height: 31px;" data-edit="1">对比 4 类基准对照策略</div>
+  </div>
+
+  <!-- Column 4 Bottom: Cost Sensitivity Analysis (Task 3) -->
+  <div class="zone zone-t3" style="left: 490px; top: 233px; width: 200px; height: 130px;">
+    <div class="zone-header" data-edit="1">交易成本灵敏度分析</div>
+    <svg class="inner-svg" viewBox="0 0 195 125" xmlns="http://www.w3.org/2000/svg">
+      <!-- Crisp sharp 90-deg inverted-T bracket connector (NO arrowheads, matching original) -->
+      <path d="M 97.5 60 L 97.5 68" fill="none" stroke="var(--c5)" stroke-width="2.6" />
+      <path d="M 50.5 76 L 50.5 68 L 144.5 68 L 144.5 76"
+            fill="none" stroke="var(--c5)" stroke-width="2.6" stroke-linejoin="miter" />
+    </svg>
+    <div class="card" style="top: 31px; height: 29px;" data-edit="1">分别考量两类资产交易成本</div>
+    <div class="card-twin" style="left: 6px; width: 89px;">
+      <span data-edit="1">2 项指标评估</span>
+      <span data-edit="1">收益结果影响</span>
+    </div>
+    <div class="card-twin" style="left: 100px; width: 89px;">
+      <span data-edit="1">5 项指标评估</span>
+      <span data-edit="1">策略结构影响</span>
+    </div>
+  </div>
+
+  <!-- Column 5: Borderless Rounded-Rect Task Legend -->
+  <div class="legend">
+    <div class="legend-item" style="top: 0px;">
+      <div class="legend-pill pill-t1"></div>
+      <div class="legend-label" data-edit="1">任务 1</div>
+    </div>
+    <div class="legend-item" style="top: 60px;">
+      <div class="legend-pill pill-t2"></div>
+      <div class="legend-label" data-edit="1">任务 2</div>
+    </div>
+    <div class="legend-item" style="top: 123px;">
+      <div class="legend-pill pill-t3"></div>
+      <div class="legend-label" data-edit="1">任务 3</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

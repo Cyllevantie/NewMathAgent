@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>U型四象限多目标与双层随机研究路线图</title>
+<style>
+  :root {
+    --canvas-bg: #f6f8f9;
+    --ink-primary: #111111;
+    --ink-secondary: #1f334a;
+    --ink-muted: #517099;
+    --grid-line: #5d7894;
+
+    /* c1: steel slate-blue (Q1/Q3/Q4 solid boxes, Q1 panel bg, slate cards) */
+    --c1: #63809b;
+    --c1-soft: #eff2f5;
+    --c1-tint: #d5dde5;
+    --c1-ink: #032261;
+
+    /* c2: sky-steel blue (Q3 panel bg, ice-blue boxes, connectors & brackets, Q2 navy boxes) */
+    --c2: #7295c2;
+    --c2-soft: #ccdae9;
+    --c2-tint: #e3eaf3;
+    --c2-ink: #3e608f;
+
+    /* c3: academic sage & forest green (Q4 panel bg, 3-obj box, Pareto/Optimal labels) */
+    --c3: #256932;
+    --c3-soft: #e6eeee;
+    --c3-tint: #bbd7c3;
+    --c3-ink: #256932;
+
+    /* c4: academic crimson & Q2 cool lavender-slate panel + periwinkle Monte Carlo cards */
+    --c4: #c00001;
+    --c4-soft: #f1f4f9;
+    --c4-tint: #d5dfed;
+    --c4-ink: #800606;
+
+    /* c5: warm neutral gray (Q2 routine risk boxes, gray swoosh arrows, cream note, purple DLSM) */
+    --c5: #767171;
+    --c5-soft: #f7f6ed;
+    --c5-tint: #a6aeb0;
+    --c5-ink: #7030a0;
+
+    /* c6: deep charcoal-teal (Q2 extreme disruption box, reclaimed water card, Q3 swoosh) */
+    --c6: #1d3037;
+    --c6-soft: #e2e9f2;
+    --c6-tint: #93a0ad;
+    --c6-ink: #1d3037;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: #eef1f5;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 16px;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 468px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    color: var(--ink-primary);
+  }
+
+  /* Underlay SVG for exact long-dashed quadrant frames and inner dashed boxes */
+  .frames {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 468px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Overlay SVG for connectors, brackets, block arrows, and inter-zone arrows */
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 468px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Quadrant container positioning (borderless; frames rendered cleanly in .frames SVG) */
+  .quad {
+    position: absolute;
+    z-index: 2;
+  }
+  .quad.q1 { left: 14px; top: 32px; width: 382px; height: 176px; }
+  .quad.q4 { left: 446px; top: 32px; width: 380px; height: 176px; }
+  .quad.q2 { left: 14px; top: 236px; width: 382px; height: 200px; }
+  .quad.q3 { left: 446px; top: 236px; width: 380px; height: 200px; }
+
+  /* Outer quadrant titles: crisp academic black bold italic serif, zero badges */
+  .q-title {
+    position: absolute;
+    font-size: 16.5px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 22px;
+    color: var(--ink-primary);
+    z-index: 5;
+    white-space: nowrap;
+  }
+  .q-title.q1 { left: 16px; top: 5px; }
+  .q-title.q4 { left: 448px; top: 5px; }
+  .q-title.q2 { left: 16px; top: 440px; }
+  .q-title.q3 { left: 448px; top: 440px; }
+
+  /* Sharp 90-degree flat solid-fill boxes (zero border, zero shadow, zero radius) */
+  .box {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 13.5px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.16;
+    border-radius: 0px;
+    padding: 2px 4px;
+    z-index: 3;
+  }
+
+  .box-slate-light {
+    background: var(--c1-tint);
+    color: var(--ink-primary);
+  }
+  .box-steel {
+    background: var(--c1);
+    color: #ffffff;
+  }
+  .box-ice {
+    background: var(--c2-tint);
+    color: var(--ink-primary);
+  }
+  .box-ice-alt {
+    background: var(--c6-soft);
+    color: var(--ink-primary);
+  }
+  .box-periwinkle {
+    background: var(--c4-tint);
+    color: var(--ink-primary);
+  }
+  .box-navy {
+    background: var(--c2-ink);
+    color: #ffffff;
+  }
+  .box-gray {
+    background: var(--c5);
+    color: #ffffff;
+  }
+  .box-charcoal {
+    background: var(--c6);
+    color: #ffffff;
+  }
+  .box-sage {
+    background: var(--c3-tint);
+    color: var(--ink-primary);
+  }
+
+  /* Borderless academic bold-italic text labels */
+  .lbl {
+    position: absolute;
+    font-size: 13.5px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.18;
+    text-align: center;
+    z-index: 5;
+  }
+  .lbl-sim {
+    position: absolute;
+    font-size: 13.5px;
+    font-weight: 500;
+    font-style: italic;
+    line-height: 1.15;
+    text-align: center;
+    color: var(--ink-muted);
+    z-index: 5;
+  }
+
+  .illus {
+    position: absolute;
+    z-index: 3;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ===================================================== -->
+  <!-- Background SVG: Exact Quadrant Fills & Crisp Dashes    -->
+  <!-- ===================================================== -->
+  <svg class="frames" viewBox="0 0 840 468" xmlns="http://www.w3.org/2000/svg">
+    <!-- Q1 top-left -->
+    <rect x="14" y="32" width="382" height="176" style="fill:var(--c1-soft); stroke:var(--ink-primary); stroke-width:2.5; stroke-dasharray:10.5 6.5;"/>
+    <!-- Q1 inner dashed sub-box -->
+    <rect x="28" y="61" width="114" height="136" style="fill:none; stroke:var(--grid-line); stroke-width:1.4; stroke-dasharray:5.5 3.5;"/>
+
+    <!-- Q4 top-right -->
+    <rect x="446" y="32" width="380" height="176" style="fill:var(--c3-soft); stroke:var(--ink-primary); stroke-width:2.5; stroke-dasharray:10.5 6.5;"/>
+
+    <!-- Q2 bottom-left -->
+    <rect x="14" y="236" width="382" height="200" style="fill:var(--c4-soft); stroke:var(--ink-primary); stroke-width:2.5; stroke-dasharray:10.5 6.5;"/>
+
+    <!-- Q3 bottom-right -->
+    <rect x="446" y="236" width="380" height="200" style="fill:var(--c2-soft); stroke:var(--ink-primary); stroke-width:2.5; stroke-dasharray:10.5 6.5;"/>
+    <!-- Q3 inner dashed sub-box -->
+    <rect x="460" y="268" width="108" height="114" style="fill:none; stroke:var(--grid-line); stroke-width:1.4; stroke-dasharray:5.5 3.5;"/>
+  </svg>
+
+  <!-- Outer Quadrant Section Titles (1:1 density, zero badges) -->
+  <div class="q-title q1" data-edit="1">问题一：</div>
+  <div class="q-title q4" data-edit="1">问题四与模型分析：</div>
+  <div class="q-title q2" data-edit="1">问题二：</div>
+  <div class="q-title q3" data-edit="1">问题三：</div>
+
+  <!-- ===================================================== -->
+  <!-- Q1: Top-Left (x:14, y:32, w:382, h:176)               -->
+  <!-- ===================================================== -->
+  <div class="quad q1">
+    <div class="lbl" style="left:16px; top:8px; width:110px; font-size:14px; color:var(--c1-ink);" data-edit="1">理论依据</div>
+    <div class="lbl" style="left:192px; top:8px; width:156px; font-size:14px; color:var(--ink-primary);" data-edit="1">优化目标</div>
+
+    <!-- Left 3 stacked flat slate-light rectangles -->
+    <div class="box box-slate-light" style="left:22px; top:37px; width:98px; height:36px;" data-edit="1">物理动力<br>方程建模</div>
+    <div class="box box-slate-light" style="left:22px; top:79px; width:98px; height:36px;" data-edit="1">学习曲线<br>成本演化</div>
+    <div class="box box-slate-light" style="left:22px; top:121px; width:98px; height:36px;" data-edit="1">S 型增长<br>演化曲线</div>
+
+    <!-- Dual objectives (flat sharp steel-blue boxes) -->
+    <div class="box box-steel" style="left:152px; top:45px; width:84px; height:36px;" data-edit="1">总成本<br>最小化</div>
+    <div class="box box-steel" style="left:256px; top:45px; width:112px; height:36px;" data-edit="1">运输时间<br>最小化</div>
+
+    <!-- Middle ε-Constraint & borderless Time Constraint / Logistics Allocation -->
+    <div class="lbl" style="left:148px; top:97px; width:78px; font-size:14px; color:var(--c1-ink);" data-edit="1">ε-约束法</div>
+    <div class="lbl" style="left:270px; top:85px; width:96px; color:var(--c1-ink);" data-edit="1">时间约束</div>
+    <div class="lbl" style="left:268px; top:115px; width:100px; color:var(--c1-ink);" data-edit="1">物流资源分配</div>
+
+    <!-- Bottom borderless green Pareto Frontier -> Minimax Regret -> Optimal Solution -->
+    <div class="lbl" style="left:140px; top:136px; width:62px; color:var(--c3-ink);" data-edit="1">Pareto<br>前沿</div>
+    <div class="lbl" style="left:203px; top:139px; width:106px; color:var(--ink-primary);" data-edit="1">最小最大后悔值</div>
+    <div class="lbl" style="left:312px; top:136px; width:58px; color:var(--c3-ink);" data-edit="1">最优<br>方案</div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- Q2: Bottom-Left (x:14, y:236, w:382, h:200)           -->
+  <!-- ===================================================== -->
+  <div class="quad q2">
+    <!-- Left risk events (sharp flat boxes, zero border) -->
+    <div class="box box-gray" style="left:12px; top:10px; width:96px; height:34px;" data-edit="1">系绳摆动<br>系统扰动</div>
+    <div class="box box-gray" style="left:12px; top:49px; width:96px; height:32px;" data-edit="1">运载故障失效</div>
+    <div class="box box-charcoal" style="left:12px; top:88px; width:96px; height:32px;" data-edit="1">极端中断失效</div>
+
+    <!-- Intermediate classifications (flat ice-blue boxes) -->
+    <div class="box box-ice" style="left:134px; top:28px; width:94px; height:34px;" data-edit="1">灰犀牛事件</div>
+    <div class="box box-ice" style="left:134px; top:87px; width:94px; height:34px;" data-edit="1">黑天鹅事件</div>
+
+    <!-- Right-top icons: Realistic Flat Gray Rhino + Black Swan (NO circular frames) -->
+    <svg class="illus" style="left:262px; top:6px; width:112px; height:48px;" viewBox="0 0 112 48" xmlns="http://www.w3.org/2000/svg">
+      <!-- Cute Gray Rhino facing left -->
+      <g transform="translate(2, 3)">
+        <!-- Back legs -->
+        <rect x="29" y="29" width="6" height="10" rx="1.5" fill="#8b8e91" stroke="#45484c" stroke-width="1"/>
+        <rect x="37" y="29" width="6" height="10" rx="1.5" fill="#9a9da0" stroke="#45484c" stroke-width="1"/>
+        <!-- Front back leg -->
+        <rect x="13" y="29" width="6" height="10" rx="1.5" fill="#8b8e91" stroke="#45484c" stroke-width="1"/>
+        <!-- Tail -->
+        <path d="M44 21 Q48 25 47 30" fill="none" stroke="#45484c" stroke-width="1.3" stroke-linecap="round"/>
+        <!-- Main torso -->
+        <path d="M12 20 Q15 11 27 11 Q41 11 45 20 Q46 28 41 31 L16 31 Q10 29 12 20 Z" fill="#b1b4b7" stroke="#45484c" stroke-width="1.1"/>
+        <!-- Body fold lines -->
+        <path d="M25 14 Q23 22 25 29" fill="none" stroke="#6c7074" stroke-width="1"/>
+        <path d="M35 15 Q37 22 35 28" fill="none" stroke="#6c7074" stroke-width="1"/>
+        <!-- Front leg -->
+        <rect x="18" y="28" width="6.5" height="11" rx="1.5" fill="#b1b4b7" stroke="#45484c" stroke-width="1"/>
+        <!-- Ears -->
+        <ellipse cx="13" cy="8.5" rx="2.4" ry="4" transform="rotate(-15 13 8.5)" fill="#9a9da0" stroke="#45484c" stroke-width="1"/>
+        <ellipse cx="19" cy="9" rx="2.4" ry="4" transform="rotate(15 19 9)" fill="#b1b4b7" stroke="#45484c" stroke-width="1"/>
+        <!-- Head -->
+        <path d="M4 19 Q5 11 14 11 Q21 11 22 19 Q21 26 14 27 Q5 27 4 19 Z" fill="#b9bcbf" stroke="#45484c" stroke-width="1.1"/>
+        <!-- Big & small horns -->
+        <path d="M5 17 Q1 12 3 7 Q7 11 9 16 Z" fill="#e5e2dc" stroke="#45484c" stroke-width="1"/>
+        <path d="M9 15 Q8 12 10 10 Q12 12 12 15 Z" fill="#dcd8d0" stroke="#45484c" stroke-width="0.9"/>
+        <!-- Eye & nostril -->
+        <circle cx="15" cy="17.5" r="1.4" fill="#1e2226"/>
+        <circle cx="8" cy="21" r="0.9" fill="#45484c"/>
+        <!-- Hooves -->
+        <rect x="13" y="37" width="6" height="2" fill="#5e6266"/>
+        <rect x="18" y="37.5" width="6.5" height="2" fill="#5e6266"/>
+        <rect x="29" y="37" width="6" height="2" fill="#5e6266"/>
+        <rect x="37" y="37" width="6" height="2" fill="#5e6266"/>
+      </g>
+
+      <!-- Sleek Black Swan facing left -->
+      <g transform="translate(57, 3)">
+        <!-- Red-orange beak -->
+        <path d="M9 11 L2 14 L5 15.8 L11 13.8 Z" fill="#e2432a" stroke="#7d1f12" stroke-width="0.6"/>
+        <path d="M5.5 12.8 L7 13.5" stroke="#ffffff" stroke-width="0.8"/>
+        <!-- S-curved neck and head -->
+        <path d="M9 11 Q10 4 17 5 Q23 6 22 14 Q21 20 18 25 Q16 28 20 30 L27 29 Q24 25 25 20 Q27 11 23 5 Q19 1 13 3 Q8 5 9 11 Z" fill="#1e1e1e"/>
+        <!-- Body & raised wing feathers -->
+        <path d="M12 31 Q13 24 22 24 Q28 19 37 19 Q44 19 46 25 Q49 23 51 24 Q49 29 45 33 Q40 38 26 38 Q13 38 12 31 Z" fill="#1c1c1c"/>
+        <!-- Subtle feather contour highlights -->
+        <path d="M24 26 Q32 22 41 24" fill="none" stroke="#444444" stroke-width="1.1" stroke-linecap="round"/>
+        <path d="M26 30 Q35 27 44 28" fill="none" stroke="#3c3c3c" stroke-width="1.1" stroke-linecap="round"/>
+        <path d="M22 34 Q33 34 42 32" fill="none" stroke="#363636" stroke-width="1" stroke-linecap="round"/>
+        <!-- Head & eye -->
+        <circle cx="14.5" cy="9" r="4.3" fill="#1e1e1e"/>
+        <circle cx="13.3" cy="8.5" r="0.9" fill="#d9a577"/>
+        <circle cx="13.2" cy="8.5" r="0.45" fill="#111111"/>
+      </g>
+    </svg>
+
+    <div class="lbl" style="left:258px; top:56px; width:116px; color:var(--c4-ink);" data-edit="1">双层随机<br>扰动因子</div>
+    <div class="box box-slate-light" style="left:266px; top:94px; width:100px; height:24px; color:var(--c5-ink);" data-edit="1">“RE-DLSM”</div>
+
+    <!-- Bottom Monte Carlo row (NO horizontal divider line!) -->
+    <div class="box box-periwinkle" style="left:12px; top:140px; width:92px; height:42px;" data-edit="1">蒙特卡洛<br>仿真模拟</div>
+
+    <div class="lbl-sim" style="left:114px; top:129px; width:66px;" data-edit="1">仿真 1</div>
+    <div class="lbl-sim" style="left:114px; top:146px; width:66px;" data-edit="1">仿真 2</div>
+    <div class="lbl-sim" style="left:114px; top:160px; width:66px; line-height:1;">⋮</div>
+    <div class="lbl-sim" style="left:114px; top:175px; width:66px;" data-edit="1">仿真 200</div>
+
+    <!-- Labels straddling horizontal connector stem -->
+    <div class="lbl" style="left:190px; top:141px; width:84px; color:var(--ink-primary);" data-edit="1">ε-约束</div>
+    <div class="lbl" style="left:184px; top:165px; width:98px; color:var(--ink-primary);" data-edit="1">最小最大后悔值</div>
+
+    <!-- Both right output boxes identical navy blue -->
+    <div class="box box-navy" style="left:296px; top:126px; width:74px; height:32px;" data-edit="1">置信区间</div>
+    <div class="box box-navy" style="left:296px; top:164px; width:74px; height:30px;" data-edit="1">风险溢价</div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- Q3: Bottom-Right (x:446, y:236, w:380, h:200)         -->
+  <!-- ===================================================== -->
+  <div class="quad q3">
+    <!-- Top header row -->
+    <div class="lbl" style="left:14px; top:8px; width:108px; font-size:14px; color:var(--ink-primary);" data-edit="1">水资源需求</div>
+    <div class="lbl" style="left:202px; top:8px; width:166px; font-size:14.5px; color:var(--c4);" data-edit="1">附加成本与工期</div>
+
+    <!-- Organic flat-cartoon domestic water usage illustrations inside left dashed box (NO circle badges!) -->
+    <svg class="illus" style="left:16px; top:34px; width:104px; height:110px;" viewBox="0 0 104 110" xmlns="http://www.w3.org/2000/svg">
+      <!-- 1. Top-left: Girl drinking glass of water -->
+      <g transform="translate(4, 10)">
+        <path d="M5 18 Q4 5 14 4 Q23 4 24 14 Q24 22 18 22 L10 22 Z" fill="#1e1e1e"/>
+        <circle cx="15" cy="14" r="7.5" fill="#ffd9bc" stroke="#222" stroke-width="0.9"/>
+        <path d="M8 12 Q12 6 20 8 Q23 11 22 14 Q17 11 12 13 Z" fill="#1e1e1e"/>
+        <circle cx="13" cy="13.5" r="0.9" fill="#111"/>
+        <circle cx="17.5" cy="13.5" r="0.9" fill="#111"/>
+        <!-- Shirt -->
+        <path d="M8 22 L22 22 L24 31 L6 31 Z" fill="#6cc3eb" stroke="#222" stroke-width="0.9"/>
+        <!-- Glass of water -->
+        <polygon points="18,17 25,17 24,27 19,27" fill="#d9f2ff" stroke="#222" stroke-width="0.9"/>
+        <polygon points="18.6,21 24.4,21 23.8,26.6 19.2,26.6" fill="#59b8e6"/>
+      </g>
+
+      <!-- 2. Top-center: Silver faucet + washing hands -->
+      <g transform="translate(38, 2)">
+        <rect x="11" y="2" width="12" height="3" rx="1.2" fill="#b7c1c9" stroke="#2b343d" stroke-width="0.9"/>
+        <rect x="15.5" y="4.5" width="3" height="5" fill="#9ea8b0" stroke="#2b343d" stroke-width="0.8"/>
+        <path d="M10 12 Q10 8 17 8 Q24 8 24 12 L24 16 L20 16 L20 12.5 L14 12.5 L14 23 L10 23 Z" fill="#cfd7de" stroke="#2b343d" stroke-width="0.9"/>
+        <!-- Blue splashing water -->
+        <path d="M21 16 L20 24 M23 16 L24 23" stroke="#3aa8e0" stroke-width="1.3" stroke-linecap="round"/>
+        <circle cx="18" cy="20" r="1.4" fill="#70c8f2"/>
+        <circle cx="26" cy="21" r="1.3" fill="#70c8f2"/>
+        <!-- Hands -->
+        <path d="M17 24 Q22 21 28 24 L27 29 Q21 28 16 27 Z" fill="#f7c5a1" stroke="#2b343d" stroke-width="0.8"/>
+      </g>
+
+      <!-- 3. Top-right: Yellow watering can + potted flower -->
+      <g transform="translate(72, 10)">
+        <!-- Watering can -->
+        <path d="M14 4 L25 8 L22 18 L11 14 Z" fill="#f0c330" stroke="#2b343d" stroke-width="0.9"/>
+        <path d="M24 9 Q30 9 28 15 Q26 17 22 16" fill="none" stroke="#f0c330" stroke-width="2"/>
+        <path d="M24 9 Q30 9 28 15 Q26 17 22 16" fill="none" stroke="#2b343d" stroke-width="0.8"/>
+        <path d="M12 12 L5 17 L6.5 19 L13 14.5 Z" fill="#e0b220" stroke="#2b343d" stroke-width="0.8"/>
+        <!-- Water drops -->
+        <line x1="4" y1="19" x2="3" y2="23" stroke="#45a8dc" stroke-width="1" stroke-dasharray="2 1.5"/>
+        <line x1="6" y1="20" x2="6" y2="24" stroke="#45a8dc" stroke-width="1" stroke-dasharray="2 1.5"/>
+        <!-- Flower pot -->
+        <polygon points="3,36 13,36 12,46 4,46" fill="#c96b4b" stroke="#2b343d" stroke-width="0.9"/>
+        <rect x="2" y="34" width="12" height="3" fill="#d97b59" stroke="#2b343d" stroke-width="0.8"/>
+        <!-- Stem & leaves -->
+        <line x1="8" y1="34" x2="8" y2="27" stroke="#3c9c4d" stroke-width="1.5"/>
+        <ellipse cx="5" cy="31" rx="2.5" ry="1.3" transform="rotate(-25 5 31)" fill="#4cb55e"/>
+        <ellipse cx="11" cy="31" rx="2.5" ry="1.3" transform="rotate(25 11 31)" fill="#4cb55e"/>
+        <!-- Pink blossom -->
+        <circle cx="8" cy="25" r="3.4" fill="#ee6b88" stroke="#2b343d" stroke-width="0.7"/>
+        <circle cx="8" cy="25" r="1.3" fill="#ffd94a"/>
+      </g>
+
+      <!-- 4. Center: Boy portrait -->
+      <g transform="translate(39, 34)">
+        <circle cx="14" cy="14" r="10" fill="#ffd9bc" stroke="#222" stroke-width="0.9"/>
+        <path d="M4 13 Q5 2 14 3 Q23 2 24 13 Q20 8 15 11 Q11 8 4 13 Z" fill="#1e1e1e"/>
+        <circle cx="10.5" cy="14" r="1.1" fill="#111"/>
+        <circle cx="17.5" cy="14" r="1.1" fill="#111"/>
+        <path d="M11.5 18 Q14 20.5 16.5 18" fill="none" stroke="#222" stroke-width="1" stroke-linecap="round"/>
+        <path d="M4 25 Q14 21 24 25 L25 34 L3 34 Z" fill="#52b2e0" stroke="#222" stroke-width="0.9"/>
+      </g>
+
+      <!-- 5. Bottom-left: Front-load washing machine + crisp white shirt -->
+      <g transform="translate(6, 62)">
+        <rect x="2" y="2" width="28" height="36" rx="2" fill="#f7f9fb" stroke="#2b343d" stroke-width="1"/>
+        <line x1="2" y1="10" x2="30" y2="10" stroke="#2b343d" stroke-width="0.9"/>
+        <rect x="5" y="4.5" width="8" height="3" rx="0.8" fill="#cbd5df" stroke="#2b343d" stroke-width="0.7"/>
+        <circle cx="24" cy="6" r="1.6" fill="#8ea4b8"/>
+        <circle cx="16" cy="24" r="9.5" fill="#d9e5f0" stroke="#2b343d" stroke-width="1"/>
+        <circle cx="16" cy="24" r="6.8" fill="#5fb4df" stroke="#2b343d" stroke-width="0.8"/>
+        <path d="M11 23 Q16 19 21 24" fill="none" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round"/>
+        <!-- White clean t-shirt overlapping bottom-right -->
+        <path d="M22 25 L28 21 L31 23 L34 21 L40 25 L38 30 L35 28 L35 40 L27 40 L27 28 L24 30 Z" fill="#ffffff" stroke="#2b343d" stroke-width="0.9"/>
+      </g>
+
+      <!-- 6. Bottom-right: Chrome shower head spraying streams into basin -->
+      <g transform="translate(62, 60)">
+        <path d="M28 38 L28 10 Q28 3 21 3 Q15 3 15 9" fill="none" stroke="#b0bbc4" stroke-width="2.6"/>
+        <path d="M28 38 L28 10 Q28 3 21 3 Q15 3 15 9" fill="none" stroke="#2b343d" stroke-width="0.9"/>
+        <path d="M9 14 Q15 7 21 14 Z" fill="#cfd8e0" stroke="#2b343d" stroke-width="0.9"/>
+        <!-- Water spray lines -->
+        <line x1="11" y1="16" x2="9" y2="35" stroke="#48aae0" stroke-width="1.1" stroke-dasharray="2.5 2"/>
+        <line x1="15" y1="16" x2="15" y2="36" stroke="#48aae0" stroke-width="1.1" stroke-dasharray="2.5 2"/>
+        <line x1="19" y1="16" x2="21" y2="35" stroke="#48aae0" stroke-width="1.1" stroke-dasharray="2.5 2"/>
+        <!-- Basin -->
+        <rect x="4" y="36" width="30" height="5" rx="1" fill="#e5edf4" stroke="#2b343d" stroke-width="0.9"/>
+        <ellipse cx="15" cy="36" rx="7" ry="1.8" fill="#70c6ee"/>
+      </g>
+    </svg>
+
+    <!-- Middle-top Recyclable (TOP) & Non-recyclable (BOTTOM) matching exact original order! -->
+    <div class="box box-ice" style="left:162px; top:36px; width:114px; height:26px;" data-edit="1">可回用水资源</div>
+    <div class="box box-ice" style="left:162px; top:70px; width:114px; height:26px;" data-edit="1">不可回用水资源</div>
+
+    <!-- Detailed Isometric 3D Multi-Layer Filtration Tank -->
+    <svg class="illus" style="left:166px; top:99px; width:74px; height:68px;" viewBox="0 0 74 68" xmlns="http://www.w3.org/2000/svg">
+      <!-- Outer transparent glass box back faces -->
+      <polygon points="8,16 32,9 66,18 42,25" fill="#f5f8fa" fill-opacity="0.7" stroke="#36414d" stroke-width="1"/>
+      <!-- Bottom chamber (transparent white glass) -->
+      <polygon points="8,41 42,50 42,61 8,52" fill="#f4f7fa" stroke="#36414d" stroke-width="1"/>
+      <polygon points="42,50 66,42 66,53 42,61" fill="#e6edf3" stroke="#36414d" stroke-width="1"/>
+      <!-- Layer 4: Pebble / gravel bed -->
+      <polygon points="8,36 42,45 42,50 8,41" fill="#c3ccd4" stroke="#36414d" stroke-width="0.9"/>
+      <polygon points="42,45 66,37 66,42 42,50" fill="#aeb8c2" stroke="#36414d" stroke-width="0.9"/>
+      <!-- Pebbles dots -->
+      <circle cx="14" cy="40" r="1.6" fill="#8b959e" stroke="#454d54" stroke-width="0.5"/>
+      <circle cx="20" cy="41.8" r="1.8" fill="#dfe5ea" stroke="#454d54" stroke-width="0.5"/>
+      <circle cx="27" cy="43.5" r="1.6" fill="#8b959e" stroke="#454d54" stroke-width="0.5"/>
+      <circle cx="34" cy="45.2" r="1.8" fill="#cbd3da" stroke="#454d54" stroke-width="0.5"/>
+      <circle cx="48" cy="45.2" r="1.7" fill="#8b959e" stroke="#454d54" stroke-width="0.5"/>
+      <circle cx="55" cy="43" r="1.7" fill="#dfe5ea" stroke="#454d54" stroke-width="0.5"/>
+      <circle cx="61" cy="40.8" r="1.5" fill="#8b959e" stroke="#454d54" stroke-width="0.5"/>
+      <!-- Layer 3: Filtered bright sky-blue water -->
+      <polygon points="8,29 42,38 42,45 8,36" fill="#70c6ee" stroke="#36414d" stroke-width="0.9"/>
+      <polygon points="42,38 66,30 66,37 42,45" fill="#52b4e2" stroke="#36414d" stroke-width="0.9"/>
+      <!-- Layer 2: Dark activated carbon / charcoal -->
+      <polygon points="8,23 42,32 42,38 8,29" fill="#323538" stroke="#222" stroke-width="0.9"/>
+      <polygon points="42,32 66,24 66,30 42,38" fill="#25282b" stroke="#222" stroke-width="0.9"/>
+      <!-- Layer 1: Tan sand top surface + front edges -->
+      <polygon points="8,18 32,12 66,20 42,27" fill="#eed6a8" stroke="#6b5634" stroke-width="0.8"/>
+      <polygon points="8,18 42,27 42,32 8,23" fill="#e5c891" stroke="#36414d" stroke-width="0.9"/>
+      <polygon points="42,27 66,20 66,24 42,32" fill="#d4b47a" stroke="#36414d" stroke-width="0.9"/>
+      <!-- Glass front vertical edges -->
+      <line x1="8" y1="16" x2="8" y2="52" stroke="#36414d" stroke-width="1"/>
+      <line x1="42" y1="25" x2="42" y2="61" stroke="#36414d" stroke-width="1"/>
+      <line x1="66" y1="18" x2="66" y2="53" stroke="#36414d" stroke-width="1"/>
+      <!-- Top inflow white pipe + pouring water -->
+      <path d="M51 3 L38 7 Q34 8 34 12 L38 13 Q38 10 41 9 L53 6 Z" fill="#f2f5f7" stroke="#36414d" stroke-width="0.9"/>
+      <path d="M34 10 Q32 15 33 21 L39 21 Q38 15 39 10 Z" fill="#57b9e8" stroke="#246e96" stroke-width="0.7"/>
+      <ellipse cx="36" cy="21" rx="6" ry="2" fill="#82d2f5"/>
+      <!-- Bottom-left outlet pipe + reclaimed water stream -->
+      <path d="M26 48 L19 52 L22 56 L29 52 Z" fill="#e8eef3" stroke="#36414d" stroke-width="0.9"/>
+      <path d="M21 53 Q16 57 16 66 L22 66 Q22 59 25 55 Z" fill="#57b9e8" stroke="#246e96" stroke-width="0.7"/>
+    </svg>
+
+    <!-- Borderless Net Earth-Supplied Water Requirement -->
+    <div class="lbl" style="left:272px; top:119px; width:100px; color:var(--ink-secondary);" data-edit="1">净外部供给<br>水资源需求</div>
+
+    <!-- Bottom-left Reclaimed Water flat box -->
+    <div class="box box-ice-alt" style="left:78px; top:169px; width:92px; height:24px;" data-edit="1">再生回用水</div>
+
+    <!-- Bottom-right Recycling Efficiency wide steel-blue bar -->
+    <div class="box box-steel" style="left:228px; top:165px; width:140px; height:26px;" data-edit="1">循环利用效率</div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- Q4: Top-Right (x:446, y:32, w:380, h:176)             -->
+  <!-- ===================================================== -->
+  <div class="quad q4">
+    <!-- Top row -->
+    <div class="box box-steel" style="left:12px; top:10px; width:132px; height:34px;" data-edit="1">环境污染<br>最小化</div>
+    <div class="lbl" style="left:148px; top:9px; width:82px; color:var(--ink-primary);" data-edit="1">纳入</div>
+    <div class="lbl" style="left:236px; top:17px; width:124px; font-size:14px; color:var(--ink-primary);" data-edit="1">优化目标集</div>
+
+    <!-- Middle row -->
+    <div class="box box-periwinkle" style="left:144px; top:52px; width:88px; height:38px;" data-edit="1">蒙特卡洛<br>仿真验证</div>
+    <div class="box box-sage" style="left:256px; top:52px; width:96px; height:38px;" data-edit="1">三目标联合<br>优化模型</div>
+
+    <!-- Left visual comparison: Twin Rockets + Sad Earth vs Twin Space Elevators + Happy Earth -->
+    <svg class="illus" style="left:8px; top:48px; width:136px; height:122px;" viewBox="0 0 136 122" xmlns="http://www.w3.org/2000/svg">
+      <!-- Left Pair: Twin Launching Rockets + Smoke -->
+      <g>
+        <!-- Smoke cloud under left rocket -->
+        <circle cx="28" cy="51" r="6" fill="#928e91" opacity="0.85"/>
+        <circle cx="34" cy="50" r="5.5" fill="#a8a3a6" opacity="0.85"/>
+        <circle cx="23" cy="53" r="4.8" fill="#7d787b" opacity="0.85"/>
+        <circle cx="31" cy="54" r="4.8" fill="#888386" opacity="0.85"/>
+        <!-- Left Rocket tilted left-up -->
+        <g transform="translate(17, 26) rotate(-25)">
+          <path d="M-3.5 12 L0 25 L3.5 12 Z" fill="#f58a24"/>
+          <path d="M-1.8 12 L0 21 L1.8 12 Z" fill="#ffe14d"/>
+          <polygon points="-5,7 -9,14 -4,12" fill="#c93a2b"/>
+          <polygon points="5,7 9,14 4,12" fill="#c93a2b"/>
+          <path d="M0 -14 C4 -8 5 0 5 11 L-5 11 C-5 0 -4 -8 0 -14 Z" fill="#e5e9ed" stroke="#454c54" stroke-width="0.9"/>
+          <path d="M0 -14 C2.8 -9.5 3.8 -5.5 4.2 -3 L-4.2 -3 C-3.8 -5.5 -2.8 -9.5 0 -14 Z" fill="#cf3c2d"/>
+          <circle cx="0" cy="2" r="2.2" fill="#5e97c4" stroke="#454c54" stroke-width="0.7"/>
+        </g>
+
+        <!-- Smoke cloud under right rocket -->
+        <circle cx="47" cy="40" r="4.8" fill="#928e91" opacity="0.85"/>
+        <circle cx="52" cy="41" r="4.2" fill="#a8a3a6" opacity="0.85"/>
+        <circle cx="44" cy="42" r="3.8" fill="#7d787b" opacity="0.85"/>
+        <!-- Right Rocket tilted right-up -->
+        <g transform="translate(55, 22) rotate(22) scale(0.84)">
+          <path d="M-3.5 12 L0 24 L3.5 12 Z" fill="#f58a24"/>
+          <path d="M-1.8 12 L0 20 L1.8 12 Z" fill="#ffe14d"/>
+          <polygon points="-5,7 -9,14 -4,12" fill="#c93a2b"/>
+          <polygon points="5,7 9,14 4,12" fill="#c93a2b"/>
+          <path d="M0 -14 C4 -8 5 0 5 11 L-5 11 C-5 0 -4 -8 0 -14 Z" fill="#e5e9ed" stroke="#454c54" stroke-width="0.9"/>
+          <path d="M0 -14 C2.8 -9.5 3.8 -5.5 4.2 -3 L-4.2 -3 C-3.8 -5.5 -2.8 -9.5 0 -14 Z" fill="#cf3c2d"/>
+          <circle cx="0" cy="2" r="2.2" fill="#5e97c4" stroke="#454c54" stroke-width="0.7"/>
+        </g>
+      </g>
+
+      <!-- Right Pair: Twin Clean Space Elevators / Orbital Towers -->
+      <g>
+        <!-- Taller left tower -->
+        <g transform="translate(88, 30)">
+          <!-- Base platform -->
+          <ellipse cx="0" cy="27" rx="8" ry="2.2" fill="#b4c4d4" stroke="#53687e" stroke-width="0.7"/>
+          <!-- Vertical tether column -->
+          <rect x="-2.4" y="-12" width="4.8" height="39" fill="#d9e4ee" stroke="#587394" stroke-width="0.8"/>
+          <line x1="0" y1="-12" x2="0" y2="27" stroke="#7d9cc2" stroke-width="1"/>
+          <rect x="-3.4" y="6" width="6.8" height="4" fill="#d9b45b" stroke="#587394" stroke-width="0.6"/>
+          <!-- Top orbital halo ring & solar wings -->
+          <rect x="-15" y="-15" width="7" height="3.2" fill="#4f74a8" stroke="#364f73" stroke-width="0.6"/>
+          <rect x="8" y="-15" width="7" height="3.2" fill="#4f74a8" stroke="#364f73" stroke-width="0.6"/>
+          <ellipse cx="0" cy="-12" rx="10" ry="3.2" fill="#dce7f2" stroke="#587394" stroke-width="0.8"/>
+          <path d="M-5 -13 A5 5 0 0 1 5 -13 Z" fill="#82c9eb" stroke="#4c7399" stroke-width="0.7"/>
+          <line x1="0" y1="-21" x2="0" y2="-18" stroke="#6c8299" stroke-width="0.9"/>
+        </g>
+        <!-- Shorter tilted right tower -->
+        <g transform="translate(115, 38) rotate(14) scale(0.84)">
+          <ellipse cx="0" cy="24" rx="7" ry="2" fill="#b4c4d4" stroke="#53687e" stroke-width="0.7"/>
+          <rect x="-2.2" y="-12" width="4.4" height="36" fill="#d9e4ee" stroke="#587394" stroke-width="0.8"/>
+          <rect x="-3.2" y="4" width="6.4" height="3.8" fill="#d9b45b" stroke="#587394" stroke-width="0.6"/>
+          <rect x="-14" y="-15" width="6.5" height="3" fill="#4f74a8" stroke="#364f73" stroke-width="0.6"/>
+          <rect x="7.5" y="-15" width="6.5" height="3" fill="#4f74a8" stroke="#364f73" stroke-width="0.6"/>
+          <ellipse cx="0" cy="-12" rx="9.5" ry="3" fill="#dce7f2" stroke="#587394" stroke-width="0.8"/>
+          <path d="M-4.5 -13 A4.5 4.5 0 0 1 4.5 -13 Z" fill="#82c9eb" stroke="#4c7399" stroke-width="0.7"/>
+        </g>
+      </g>
+
+      <!-- Bottom-Left: SAD EARTH (vibrant sky-blue ocean + green continents + black outline) -->
+      <g transform="translate(33, 91)">
+        <circle cx="0" cy="0" r="24" fill="#2db4e8"/>
+        <!-- Lush green continents clipped visually inside r=24 -->
+        <path d="M-19 -14 Q-11 -22 -2 -20 Q3 -15 -3 -9 Q-8 -6 -14 -2 Q-21 -4 -19 -14 Z" fill="#73c456"/>
+        <path d="M8 -18 Q18 -14 21 -3 Q15 4 11 -2 Q6 -8 8 -18 Z" fill="#73c456"/>
+        <path d="M-15 6 Q-6 2 -3 11 Q-5 20 -14 17 Q-20 13 -15 6 Z" fill="#73c456"/>
+        <path d="M7 9 Q15 7 18 15 Q12 22 4 19 Q3 13 7 9 Z" fill="#73c456"/>
+        <circle cx="0" cy="0" r="24" fill="none" stroke="#18231a" stroke-width="1.8"/>
+        <!-- Sad eyebrows -->
+        <path d="M-13 -7 L-6 -9.5" stroke="#18231a" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M13 -7 L6 -9.5" stroke="#18231a" stroke-width="1.8" stroke-linecap="round"/>
+        <!-- Eyes -->
+        <circle cx="-8.5" cy="-2" r="2.7" fill="#18231a"/>
+        <circle cx="8.5" cy="-2" r="2.7" fill="#18231a"/>
+        <!-- Two teardrops -->
+        <path d="M-13.5 1 Q-16 5.5 -13.5 7.5 Q-11 5.5 -13.5 1 Z" fill="#b3ecff"/>
+        <path d="M13.5 1 Q16 5.5 13.5 7.5 Q11 5.5 13.5 1 Z" fill="#b3ecff"/>
+        <!-- Sad frown -->
+        <path d="M-6 9 Q0 3 6 9" fill="none" stroke="#18231a" stroke-width="2" stroke-linecap="round"/>
+      </g>
+
+      <!-- Bottom-Right: HAPPY EARTH -->
+      <g transform="translate(97, 91)">
+        <circle cx="0" cy="0" r="24" fill="#2db4e8"/>
+        <path d="M-19 -14 Q-11 -22 -2 -20 Q3 -15 -3 -9 Q-8 -6 -14 -2 Q-21 -4 -19 -14 Z" fill="#73c456"/>
+        <path d="M8 -18 Q18 -14 21 -3 Q15 4 11 -2 Q6 -8 8 -18 Z" fill="#73c456"/>
+        <path d="M-15 6 Q-6 2 -3 11 Q-5 20 -14 17 Q-20 13 -15 6 Z" fill="#73c456"/>
+        <path d="M7 9 Q15 7 18 15 Q12 22 4 19 Q3 13 7 9 Z" fill="#73c456"/>
+        <circle cx="0" cy="0" r="24" fill="none" stroke="#18231a" stroke-width="1.8"/>
+        <!-- Happy eyebrows -->
+        <path d="M-12 -8 Q-8.5 -11 -5 -8" fill="none" stroke="#18231a" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M5 -8 Q8.5 -11 12 -8" fill="none" stroke="#18231a" stroke-width="1.8" stroke-linecap="round"/>
+        <!-- Eyes -->
+        <circle cx="-8.5" cy="-2" r="2.7" fill="#18231a"/>
+        <circle cx="8.5" cy="-2" r="2.7" fill="#18231a"/>
+        <!-- Cheerful smile -->
+        <path d="M-6.5 5.5 Q0 12 6.5 5.5" fill="none" stroke="#18231a" stroke-width="2" stroke-linecap="round"/>
+      </g>
+    </svg>
+
+    <!-- Analysis trio list -->
+    <div class="lbl" style="left:170px; top:102px; width:114px; color:var(--ink-secondary);" data-edit="1">有效性检验</div>
+    <div class="lbl" style="left:170px; top:126px; width:114px; color:var(--ink-secondary);" data-edit="1">灵敏度分析</div>
+    <div class="lbl" style="left:170px; top:150px; width:114px; color:var(--ink-secondary);" data-edit="1">鲁棒性分析</div>
+
+    <!-- Cream folded-corner Letter / Policy Note (bottom-right fold, subtle shadow, zero green border) -->
+    <svg class="illus" style="left:298px; top:100px; width:64px; height:72px;" viewBox="0 0 64 72" xmlns="http://www.w3.org/2000/svg">
+      <!-- Soft subtle drop shadow -->
+      <polygon points="8,7 58,7 58,53 43,68 8,68" fill="#1a242b" opacity="0.14"/>
+      <!-- Main cream paper sheet -->
+      <polygon points="4,4 54,4 54,50 39,65 4,65" style="fill:var(--c5-soft);"/>
+      <!-- Folded-up bottom-right corner triangle -->
+      <polygon points="39,65 39,50 54,50" fill="#cfd3d4"/>
+      <polyline points="39,65 39,50 54,50" fill="none" stroke="#bfc4c6" stroke-width="0.7"/>
+    </svg>
+    <div class="lbl" style="left:296px; top:117px; width:62px; font-size:14px; color:#333a42;" data-edit="1">建议信</div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- Global SVG Overlay for ALL Wires, Brackets & Arrows    -->
+  <!-- ===================================================== -->
+  <svg class="wires" viewBox="0 0 840 468" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-black" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 9 5 L 1 8.5 z" style="fill:var(--ink-primary);"/>
+      </marker>
+      <marker id="arr-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#3c5064"/>
+      </marker>
+      <marker id="arr-c2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 9 5 L 1 8.5 z" style="fill:var(--c2);"/>
+      </marker>
+      <marker id="arr-open-c2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 2 1.8 L 8.5 5 L 2 8.2" fill="none" style="stroke:var(--c2); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;"/>
+      </marker>
+    </defs>
+
+    <!-- === Inter-Quadrant U-Flow Connectors === -->
+    <!-- Q1 -> Q2 down -->
+    <line x1="205" y1="208" x2="205" y2="233" style="stroke:var(--ink-primary); stroke-width:1.9;" marker-end="url(#arr-black)"/>
+    <!-- Q2 -> Q3 right -->
+    <line x1="396" y1="336" x2="443" y2="336" style="stroke:var(--ink-primary); stroke-width:1.9;" marker-end="url(#arr-black)"/>
+    <!-- Q3 -> Q4 up -->
+    <line x1="636" y1="236" x2="636" y2="211" style="stroke:var(--ink-primary); stroke-width:1.9;" marker-end="url(#arr-black)"/>
+
+    <!-- === Q1 Internal Connectors (origin: 14, 32) === -->
+    <!-- Theoretical Basis -> Optimization Objectives -->
+    <line x1="142" y1="49" x2="198" y2="49" style="stroke:var(--ink-primary); stroke-width:1.4;" marker-end="url(#arr-black)"/>
+    <!-- Optimization Objectives -> diagonal arrows to Dual Objectives -->
+    <line x1="284" y1="59" x2="212" y2="75" stroke="#455566" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+    <line x1="284" y1="59" x2="326" y2="75" stroke="#455566" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+    <!-- ε-Constraint sharp black V-fork to Time Constraint & Logistics Allocation (NO arrowheads) -->
+    <polyline points="280,125 243,138 280,152" fill="none" style="stroke:var(--ink-primary); stroke-width:1.5; stroke-linejoin:miter;"/>
+    <!-- Short solid steel-blue downward block arrow between Time Constraint and Logistics Allocation -->
+    <polygon points="330,134 336,134 336,141 339.5,141 333,147 326.5,141 330,141" fill="#95abbe"/>
+    <!-- Pareto Frontier -> Optimal Solution crisp black arrow beneath Minimax Regret -->
+    <line x1="217" y1="191" x2="321" y2="191" style="stroke:var(--ink-primary); stroke-width:1.5;" marker-end="url(#arr-black)"/>
+
+    <!-- === Q2 Internal Connectors (origin: 14, 236) === -->
+    <!-- Risk boxes -> Gray Rhinos / Black Swans (steel-blue solid lines, NO arrowheads) -->
+    <polyline points="122,263 148,281 122,301" fill="none" style="stroke:var(--c2); stroke-width:1.7; stroke-linejoin:miter;"/>
+    <line x1="122" y1="340" x2="148" y2="340" style="stroke:var(--c2); stroke-width:1.7;"/>
+    <!-- Gray Rhinos + Black Swans -> dashed collector bracket -> dashed arrow -->
+    <polyline points="244,281 255,281 255,340 244,340" fill="none" style="stroke:var(--c2); stroke-width:1.5; stroke-dasharray:4.5 3;"/>
+    <line x1="255" y1="310" x2="275" y2="310" style="stroke:var(--c2); stroke-width:1.5; stroke-dasharray:4.5 3;" marker-end="url(#arr-c2)"/>
+    <!-- Curved steel-blue left parenthesis next to Monte Carlo -->
+    <path d="M 127 366 Q 112 398 127 429" fill="none" style="stroke:var(--c2); stroke-width:2.3; stroke-linecap:round;"/>
+    <!-- Horizontal stem + open-V Y-fork to Confidence Interval & Risk Premium -->
+    <line x1="201" y1="398" x2="288" y2="398" style="stroke:var(--c2); stroke-width:1.7;"/>
+    <line x1="288" y1="398" x2="309" y2="379" style="stroke:var(--c2); stroke-width:1.7;" marker-end="url(#arr-open-c2)"/>
+    <line x1="288" y1="398" x2="309" y2="416" style="stroke:var(--c2); stroke-width:1.7;" marker-end="url(#arr-open-c2)"/>
+
+    <!-- === Q3 Internal Connectors (origin: 446, 236) === -->
+    <!-- Tapered curved gray-blue swoosh block arrow from Water Demand -> Additional Cost & Timeline -->
+    <path d="M 573 251 Q 604 252 622 250 L 621 245 L 642 253 L 621 261 L 622 256 Q 599 258 573 251 Z" style="fill:var(--c6-tint);"/>
+    <!-- Fork arrows from dashed Water Demand box -> Recyclable (top) & Non-recyclable (bottom) -->
+    <line x1="568" y1="302" x2="605" y2="285" stroke="#3c5064" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+    <line x1="568" y1="302" x2="605" y2="319" stroke="#3c5064" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+    <!-- Non-recyclable -> right then down to Net Earth-Supplied Water Requirement -->
+    <polyline points="722,319 760,319 760,352" fill="none" stroke="#3c5064" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+    <!-- Filtration tank -> right to Net Earth-Supplied Water Requirement -->
+    <line x1="684" y1="372" x2="715" y2="372" stroke="#3c5064" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+    <!-- Net Earth-Supplied Water Requirement -> straight UP to Additional Cost & Timeline -->
+    <line x1="798" y1="352" x2="798" y2="269" stroke="#3c5064" stroke-width="1.6" marker-end="url(#arr-slate)"/>
+    <!-- Filtration tank outlet -> Reclaimed Water -> loop up into Water Demand dashed box -->
+    <polyline points="631,401 631,417 616,417" fill="none" stroke="#3c5064" stroke-width="1.5"/>
+    <polyline points="524,417 513,417 513,385" fill="none" stroke="#3c5064" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+
+    <!-- === Q4 Internal Connectors (origin: 446, 32) === -->
+    <!-- Environmental pollution min -> Incorporate -> Optimization Objectives -->
+    <line x1="590" y1="59" x2="679" y2="59" style="stroke:var(--ink-primary); stroke-width:1.5;" marker-end="url(#arr-black)"/>
+    <!-- Thick solid gray curved swoosh arrow from Optimization Objectives -> 3-objective opt -->
+    <path d="M 819 63 Q 819 77 812 85 L 816 88 L 802 95 L 802 80 L 806 83 Q 813 75 819 63 Z" style="fill:var(--c5-tint);"/>
+    <!-- Short thick solid gray left-pointing block arrow: 3-objective opt -> Monte Carlo -->
+    <polygon points="700,99 690,99 690,95 681,102 690,109 690,105 700,105" style="fill:var(--c5-tint);"/>
+    <!-- Curved steel-blue left parenthesis grouping Validity / Sensitivity / Robustness -->
+    <path d="M 616 132 Q 598 166 616 200" fill="none" style="stroke:var(--c2); stroke-width:2.4; stroke-linecap:round;"/>
+  </svg>
+
+</div>
+</body>
+</html>

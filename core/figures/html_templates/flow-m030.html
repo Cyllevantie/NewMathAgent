@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>四象限多问题递进研究路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e232a;
+    --ink-secondary: #374151;
+    --ink-muted: #646b75;
+    --grid-line: #d4dbe6;
+
+    --c1: #434a68;
+    --c1-soft: #eff5fb;
+    --c1-tint: #86a1c9;
+    --c1-ink: #1e273d;
+
+    --c2: #2c6930;
+    --c2-soft: #f0fdf2;
+    --c2-tint: #cde0ce;
+    --c2-ink: #1e4b22;
+
+    --c3: #9f5500;
+    --c3-soft: #fef6ee;
+    --c3-tint: #ebcdab;
+    --c3-ink: #7d4200;
+
+    --c4: #ae2121;
+    --c4-soft: #ffeeec;
+    --c4-tint: #edc9c9;
+    --c4-ink: #8f1818;
+
+    --c5: #1d6f7a;
+    --c5-soft: #eff7f8;
+    --c5-tint: #d2e8eb;
+    --c5-ink: #124a52;
+
+    --c6: #4e4e50;
+    --c6-soft: #f3f5f8;
+    --c6-tint: #dfe4ec;
+    --c6-ink: #2f3338;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 480px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    padding: 6px 8px;
+  }
+
+  .quad-grid {
+    display: grid;
+    grid-template-columns: 376px 376px;
+    grid-template-rows: 220px 220px;
+    column-gap: 32px;
+    row-gap: 28px;
+    width: 784px;
+    height: 468px;
+    position: relative;
+    z-index: 2;
+  }
+
+  .quad {
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .quad-1 { border: 1.6px solid var(--c1); background: var(--c1-soft); }
+  .quad-2 { border: 1.6px solid var(--c2); background: var(--c2-soft); }
+  .quad-3 { border: 1.6px solid var(--c3); background: var(--c3-soft); }
+  .quad-4 { border: 1.6px solid var(--c4); background: var(--c4-soft); }
+
+  .q-head {
+    height: 29px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 8px;
+    color: var(--canvas-bg);
+    font-size: 15.6px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    flex-shrink: 0;
+  }
+
+  .quad-1 .q-head { background: var(--c1); }
+  .quad-2 .q-head { background: var(--c2); }
+  .quad-3 .q-head { background: var(--c3); }
+  .quad-4 .q-head { background: var(--c4); }
+
+  .q-head .sep {
+    margin: 0 5px;
+    font-weight: 400;
+    opacity: 0.88;
+  }
+
+  .q-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Problem 1: 4 progressive steel-blue step cards + white dark-bordered Output card */
+  .q1-body {
+    justify-content: space-between;
+    padding: 7px 11px 9px 11px;
+  }
+
+  .step-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 109px;
+  }
+
+  .step-card {
+    width: 78px;
+    height: 109px;
+    border-radius: 10px;
+    border: 1.2px solid color-mix(in srgb, var(--ink-muted) 65%, #b4bac2);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 1px;
+    text-align: center;
+    box-shadow: 0 3px 4.5px rgba(25, 35, 55, 0.2);
+    flex-shrink: 0;
+  }
+
+  .step-card.s1 { background: color-mix(in srgb, var(--c1-tint) 11%, var(--canvas-bg)); }
+  .step-card.s2 { background: color-mix(in srgb, var(--c1-tint) 38%, var(--canvas-bg)); }
+  .step-card.s3 { background: color-mix(in srgb, var(--c1-tint) 68%, var(--canvas-bg)); }
+  .step-card.s4 { background: var(--c1-tint); }
+
+  .step-title {
+    font-size: 14.3px;
+    font-weight: 700;
+    line-height: 1.12;
+    color: var(--ink-primary);
+    margin-bottom: 4px;
+  }
+
+  .step-list {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5px;
+    font-size: 14.2px;
+    line-height: 1.12;
+    color: var(--ink-primary);
+    font-weight: 400;
+  }
+
+  .step-arrow {
+    width: 13px;
+    height: 12px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .output-card {
+    height: 49px;
+    border-radius: 10px;
+    border: 1.5px solid var(--ink-primary);
+    background: var(--canvas-bg);
+    box-shadow: 0 3px 5px rgba(20, 30, 45, 0.2);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 8px;
+    text-align: center;
+  }
+
+  .output-title {
+    font-size: 15.2px;
+    font-weight: 700;
+    color: var(--c1-ink);
+    line-height: 1.16;
+  }
+
+  .output-desc {
+    font-size: 14.3px;
+    color: var(--ink-primary);
+    line-height: 1.18;
+    margin-top: 2px;
+  }
+
+  /* Problem 2, 3, 4: 3 stacked soft-bordered tinted cards with downward shadows */
+  .stack-body {
+    justify-content: space-between;
+    padding: 10px 17px 11px 17px;
+  }
+
+  .stage-card {
+    height: 48px;
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 10px;
+    box-shadow: 0 2.5px 4px rgba(30, 30, 30, 0.16);
+    flex-shrink: 0;
+  }
+
+  .quad-2 .stage-card {
+    background: var(--c2-tint);
+    border: 1px solid color-mix(in srgb, var(--c2) 55%, var(--canvas-bg));
+  }
+  .quad-3 .stage-card {
+    background: var(--c3-tint);
+    border: 1px solid color-mix(in srgb, var(--c3) 58%, var(--canvas-bg));
+  }
+  .quad-4 .stage-card {
+    background: var(--c4-tint);
+    border: 1px solid color-mix(in srgb, var(--c4) 60%, var(--canvas-bg));
+  }
+
+  .stage-title {
+    font-size: 15.2px;
+    font-weight: 700;
+    line-height: 1.16;
+  }
+
+  .quad-2 .stage-title { color: var(--c2-ink); }
+  .quad-3 .stage-title { color: var(--c3-ink); }
+  .quad-4 .stage-title { color: var(--c4-ink); }
+
+  .stage-sub {
+    font-size: 14.3px;
+    line-height: 1.18;
+    color: var(--ink-primary);
+    margin-top: 2px;
+  }
+
+  .stage-sub .dot {
+    margin: 0 3.5px;
+    font-weight: 700;
+    color: var(--ink-secondary);
+  }
+
+  .math-var {
+    font-size: 15.4px;
+    font-style: italic;
+    font-weight: 400;
+  }
+
+  sub, sup {
+    font-size: 14.2px;
+    line-height: 0;
+    vertical-align: -0.18em;
+    font-style: normal;
+  }
+
+  .v-arrow {
+    height: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  /* Overlay SVG for full-span bold inter-quadrant block arrows */
+  .overlay-svg {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 480px;
+    pointer-events: none;
+    z-index: 4;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <div class="quad-grid">
+
+    <!-- Top-Left: Problem 1 -->
+    <section class="quad quad-1">
+      <div class="q-head">
+        <span data-edit="1">问题一</span><span class="sep">|</span><span data-edit="1">潜变量重构与置信度评估 (MREM)</span>
+      </div>
+      <div class="q-body q1-body">
+        <div class="step-row">
+
+          <div class="step-card s1">
+            <div class="step-title" data-edit="1">数据合并<br>与清洗</div>
+            <div class="step-list" data-edit="1">
+              <span>专家评分</span>
+              <span>观测流量</span>
+              <span>检索热度</span>
+              <span>周期属性</span>
+            </div>
+          </div>
+
+          <div class="step-arrow">
+            <svg width="13" height="12" viewBox="0 0 13 12">
+              <line x1="0.5" y1="6" x2="8.5" y2="6" stroke="var(--ink-primary)" stroke-width="1.35"/>
+              <polygon points="7.5,2.8 12.8,6 7.5,9.2" fill="var(--ink-primary)"/>
+            </svg>
+          </div>
+
+          <div class="step-card s2">
+            <div class="step-title" data-edit="1">特征筛选<br>与降维</div>
+            <div class="step-list" data-edit="1">
+              <span>正态检验</span>
+              <span>Spearman</span>
+              <span>PCA/CCA</span>
+              <span>正则筛选</span>
+            </div>
+          </div>
+
+          <div class="step-arrow">
+            <svg width="13" height="12" viewBox="0 0 13 12">
+              <line x1="0.5" y1="6" x2="8.5" y2="6" stroke="var(--ink-primary)" stroke-width="1.35"/>
+              <polygon points="7.5,2.8 12.8,6 7.5,9.2" fill="var(--ink-primary)"/>
+            </svg>
+          </div>
+
+          <div class="step-card s3">
+            <div class="step-title" data-edit="1">MREM<br>机理重构</div>
+            <div class="step-list" data-edit="1">
+              <span>RSR权重φ</span>
+              <span>受迫ODE</span>
+              <span>轨迹V(t)</span>
+              <span>对数归一</span>
+            </div>
+          </div>
+
+          <div class="step-arrow">
+            <svg width="13" height="12" viewBox="0 0 13 12">
+              <line x1="0.5" y1="6" x2="8.5" y2="6" stroke="var(--ink-primary)" stroke-width="1.35"/>
+              <polygon points="7.5,2.8 12.8,6 7.5,9.2" fill="var(--ink-primary)"/>
+            </svg>
+          </div>
+
+          <div class="step-card s4">
+            <div class="step-title" data-edit="1">不确定性<br>与验证</div>
+            <div class="step-list" data-edit="1">
+              <span>MC 1万次</span>
+              <span>胜率估计</span>
+              <span>置信区间</span>
+              <span>软命中率</span>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="output-card">
+          <div class="output-title" data-edit="1">核心输出</div>
+          <div class="output-desc" data-edit="1">周度潜变量代理值 <span class="math-var">v</span><sub>i,t</sub> + 置信度 (胜率 / CI)</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Top-Right: Problem 2 -->
+    <section class="quad quad-2">
+      <div class="q-head">
+        <span data-edit="1">问题二</span><span class="sep">|</span><span data-edit="1">多规则对比与争议归因</span>
+      </div>
+      <div class="q-body stack-body">
+
+        <div class="stage-card">
+          <div class="stage-title" data-edit="1">多机制规则映射</div>
+          <div class="stage-sub" data-edit="1">排序法<span class="dot">•</span>占比法<span class="dot">•</span>专家保护机制</div>
+        </div>
+
+        <div class="v-arrow">
+          <svg width="16" height="12" viewBox="0 0 16 12">
+            <path d="M5.4 0 H10.6 V6.2 H14.4 L8 11.8 L1.6 6.2 H5.4 Z" fill="var(--c2)"/>
+          </svg>
+        </div>
+
+        <div class="stage-card">
+          <div class="stage-title" data-edit="1">评价结果量化对比</div>
+          <div class="stage-sub" data-edit="1">分歧度 <span class="math-var">d</span><sub>u</sub><span class="dot">•</span>准确率<span class="dot">•</span>主导度 FD(λ)</div>
+        </div>
+
+        <div class="v-arrow">
+          <svg width="16" height="12" viewBox="0 0 16 12">
+            <path d="M5.4 0 H10.6 V6.2 H14.4 L8 11.8 L1.6 6.2 H5.4 Z" fill="var(--c2)"/>
+          </svg>
+        </div>
+
+        <div class="stage-card">
+          <div class="stage-title" data-edit="1">争议样本与机理归因</div>
+          <div class="stage-sub" data-edit="1">结果反转识别<span class="dot">•</span>案例剖析<span class="dot">•</span>重构启示</div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Bottom-Left: Problem 3 -->
+    <section class="quad quad-3">
+      <div class="q-head">
+        <span data-edit="1">问题三</span><span class="sep">|</span><span data-edit="1">关键驱动因素 (大众 vs 专家)</span>
+      </div>
+      <div class="q-body stack-body">
+
+        <div class="stage-card">
+          <div class="stage-title" data-edit="1">多维特征体系构建</div>
+          <div class="stage-sub" data-edit="1">主体属性<span class="dot">•</span>协作搭档<span class="dot">•</span>热度趋势与周期结构</div>
+        </div>
+
+        <div class="v-arrow">
+          <svg width="16" height="12" viewBox="0 0 16 12">
+            <path d="M5.4 0 H10.6 V6.2 H14.4 L8 11.8 L1.6 6.2 H5.4 Z" fill="var(--c3)"/>
+          </svg>
+        </div>
+
+        <div class="stage-card">
+          <div class="stage-title" data-edit="1">双目标回归建模</div>
+          <div class="stage-sub" data-edit="1">OLS + VIF 检验<span class="dot">•</span>Ridge / Lasso 回归模型</div>
+        </div>
+
+        <div class="v-arrow">
+          <svg width="16" height="12" viewBox="0 0 16 12">
+            <path d="M5.4 0 H10.6 V6.2 H14.4 L8 11.8 L1.6 6.2 H5.4 Z" fill="var(--c3)"/>
+          </svg>
+        </div>
+
+        <div class="stage-card">
+          <div class="stage-title" data-edit="1">偏好差异量化分析</div>
+          <div class="stage-sub" data-edit="1">Δ = <span class="math-var">β</span><sub>F</sub> − <span class="math-var">β</span><sub>J</sub><span class="dot">•</span>协作效应与关键驱动因子</div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Bottom-Right: Problem 4 -->
+    <section class="quad quad-4">
+      <div class="q-head">
+        <span data-edit="1">问题四</span><span class="sep">|</span><span data-edit="1">公平融合机制重构与寻优</span>
+      </div>
+      <div class="q-body stack-body">
+
+        <div class="stage-card">
+          <div class="stage-title" data-edit="1">优化目标函数设计</div>
+          <div class="stage-sub" data-edit="1">协同均衡专业技术水平与大众偏好热度</div>
+        </div>
+
+        <div class="v-arrow">
+          <svg width="16" height="12" viewBox="0 0 16 12">
+            <path d="M5.4 0 H10.6 V6.2 H14.4 L8 11.8 L1.6 6.2 H5.4 Z" fill="var(--c4)"/>
+          </svg>
+        </div>
+
+        <div class="stage-card">
+          <div class="stage-title" data-edit="1">聚合算子与权重调优</div>
+          <div class="stage-sub" data-edit="1">对数占比转换<span class="dot">•</span>调节专家权重系数 λ</div>
+        </div>
+
+        <div class="v-arrow">
+          <svg width="16" height="12" viewBox="0 0 16 12">
+            <path d="M5.4 0 H10.6 V6.2 H14.4 L8 11.8 L1.6 6.2 H5.4 Z" fill="var(--c4)"/>
+          </svg>
+        </div>
+
+        <div class="stage-card">
+          <div class="stage-title" data-edit="1">综合评估与方案推荐</div>
+          <div class="stage-sub" data-edit="1">敏感性 / 压力测试<span class="dot">•</span>推荐最优 λ ≈ 0.55</div>
+        </div>
+
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Inter-quadrant full-span bold directional block arrows -->
+  <svg class="overlay-svg" viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">
+    <!-- Top-Left -> Top-Right (gap x: 384..416, center y: 116) -->
+    <path d="M 384 110.6 L 402.5 110.6 L 402.5 105.2 L 415.2 116 L 402.5 126.8 L 402.5 121.4 L 384 121.4 Z" fill="var(--c6)"/>
+    <!-- Bottom-Left -> Bottom-Right (gap x: 384..416, center y: 364) -->
+    <path d="M 384 358.6 L 402.5 358.6 L 402.5 353.2 L 415.2 364 L 402.5 374.8 L 402.5 369.4 L 384 369.4 Z" fill="var(--c6)"/>
+    <!-- Top-Left -> Bottom-Left (gap y: 226..254, center x: 196) -->
+    <path d="M 190.6 226 L 201.4 226 L 201.4 241.5 L 206.8 241.5 L 196 253.2 L 185.2 241.5 L 190.6 241.5 Z" fill="var(--c6)"/>
+    <!-- Top-Right -> Bottom-Right (gap y: 226..254, center x: 604) -->
+    <path d="M 598.6 226 L 609.4 226 L 609.4 241.5 L 614.8 241.5 L 604 253.2 L 593.2 241.5 L 598.6 241.5 Z" fill="var(--c6)"/>
+  </svg>
+</div>
+</body>
+</html>

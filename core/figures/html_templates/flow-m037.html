@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>KDMF 多任务协同框架图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #3f434a;
+    --ink-muted: #6e7380;
+    --grid-line: #d4daf0;
+
+    --c1: #b2b6dc;
+    --c1-soft: #edf0fc;
+    --c1-tint: #e3e8f8;
+    --c1-ink: #2c3168;
+
+    --c2: #3a469e;
+    --c2-soft: #edf1fc;
+    --c2-tint: #d7ddf2;
+    --c2-ink: #202766;
+
+    --c3: #88add9;
+    --c3-soft: #edf1fd;
+    --c3-tint: #d5e4f5;
+    --c3-ink: #254a78;
+
+    --c4: #4d98b0;
+    --c4-soft: #e9f4f8;
+    --c4-tint: #cce6ee;
+    --c4-ink: #2d6f85;
+
+    --c5: #faf464;
+    --c5-soft: #fffef0;
+    --c5-tint: #f4ec84;
+    --c5-ink: #7d7412;
+
+    --c6: #1992db;
+    --c6-soft: #e6f4fc;
+    --c6-tint: #bce1f7;
+    --c6-ink: #5a5a5a;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: #eef2f7;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "SimSun", "STSong", Georgia, serif;
+    color: var(--ink-primary);
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 544px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  .svg-bg {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 544px;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .svg-front {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 544px;
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  /* Unified pale lavender-blue academic pill bars */
+  .pill {
+    position: absolute;
+    background: var(--c1-soft);
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-primary);
+    z-index: 2;
+    letter-spacing: 0.2px;
+  }
+
+  .pill.hairline {
+    border: 1px solid var(--grid-line);
+  }
+
+  .pill.soft-edge {
+    border: none;
+  }
+
+  /* Top full-width pills */
+  .top-row1 {
+    left: 12px;
+    top: 19px;
+    width: 776px;
+    height: 35px;
+    font-size: 16.5px;
+    font-weight: 400;
+  }
+
+  .top-row2 {
+    left: 10px;
+    top: 81px;
+    width: 770px;
+    height: 35px;
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  /* Left column Task 2 pills */
+  .l-pill1 {
+    left: 12px;
+    top: 144px;
+    width: 294px;
+    height: 35px;
+    padding: 0 14px 0 9px;
+    justify-content: flex-start;
+    gap: 14px;
+    font-size: 15.5px;
+    font-weight: 400;
+  }
+
+  .l-pill2 {
+    left: 12px;
+    top: 211px;
+    width: 268px;
+    height: 36px;
+    font-size: 16px;
+    font-weight: 400;
+  }
+
+  .l-pill3 {
+    left: 11px;
+    top: 291px;
+    width: 277px;
+    height: 36px;
+    font-size: 16px;
+    font-weight: 400;
+  }
+
+  .l-pill4 {
+    left: 10px;
+    top: 368px;
+    width: 308px;
+    height: 37px;
+    font-size: 16px;
+    font-weight: 400;
+  }
+
+  /* Right column Task 3 pills & card */
+  .r-pill1 {
+    left: 488px;
+    top: 144px;
+    width: 294px;
+    height: 35px;
+    font-size: 16px;
+    font-weight: 400;
+  }
+
+  .r-card {
+    position: absolute;
+    left: 528px;
+    top: 218px;
+    width: 250px;
+    height: 104px;
+    border-radius: 6px;
+    background: var(--c1-soft);
+    border: none;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    text-align: center;
+    font-size: 15.5px;
+    font-weight: 400;
+    line-height: 1.3;
+    color: var(--ink-primary);
+  }
+
+  .r-card .amp {
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.1;
+  }
+
+  .r-pill3 {
+    left: 485px;
+    top: 368px;
+    width: 302px;
+    height: 37px;
+    padding: 0 16px 0 11px;
+    justify-content: flex-start;
+    gap: 14px;
+    font-size: 15.5px;
+    font-weight: 400;
+  }
+
+  /* Expressive calligraphic italic task markers (no boxes, directly on pill left end) */
+  .task-script {
+    font-family: "KaiTi", "Kaiti SC", "BiauKai", "Noto Serif SC", "Times New Roman", serif;
+    font-style: italic;
+    font-weight: 700;
+    font-size: 19px;
+    color: var(--ink-primary);
+    line-height: 1;
+    letter-spacing: 0.4px;
+    flex-shrink: 0;
+  }
+
+  .task-script.abs-left {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+
+  /* Cyan-teal bold italic serif initials for K, D, M, F (inline, no box) */
+  .kdmf-init {
+    font-family: "Times New Roman", Georgia, serif;
+    font-style: italic;
+    font-weight: 700;
+    font-size: 19px;
+    color: var(--c4);
+    margin-right: 1px;
+    text-shadow: 0 0.5px 0.8px rgba(45, 111, 133, 0.2);
+  }
+
+  /* Center mini shield crest label */
+  .crest-text {
+    position: absolute;
+    left: 370px;
+    top: 253px;
+    width: 53px;
+    height: 53px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 3;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 14.3px;
+    font-weight: 800;
+    line-height: 1.07;
+    color: var(--ink-primary);
+    letter-spacing: 0.2px;
+  }
+
+  /* Bottom-left KDMF Model signature lockup */
+  .sig-box {
+    position: absolute;
+    left: 78px;
+    top: 426px;
+    width: 185px;
+    z-index: 3;
+    font-family: "Arial Narrow", "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  }
+
+  .sig-title {
+    font-size: 24px;
+    font-weight: 800;
+    font-style: italic;
+    color: var(--ink-primary);
+    letter-spacing: 0.3px;
+    line-height: 1.12;
+    white-space: nowrap;
+  }
+
+  .sig-sub {
+    margin-top: 5px;
+    padding-left: 52px;
+    font-size: 15px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--ink-primary);
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Background SVG: Outer Yellow Shield, 3-Sector Flush Donut, Inner Heraldic Crest, Bottom U-Loop & Hollow Chevrons -->
+  <svg class="svg-bg" viewBox="0 0 800 544" xmlns="http://www.w3.org/2000/svg">
+    <!-- Outer Bright Lemon-Yellow Shield -->
+    <path d="M 396.5,137.5 L 293.0,189.0 L 293.0,254.0 C 293.0,324.0 326.0,388.0 396.5,421.5 C 467.0,388.0 500.0,324.0 500.0,254.0 L 500.0,189.0 Z"
+          style="fill: #ffffff; stroke: var(--c5); stroke-width: 7.6; stroke-linejoin: round;" />
+
+    <!-- 3-Sector Flush Donut Ring (cx=396.5, cy=279.5, r_out=80.5, r_in=37.5) -->
+    <!-- Top Sector: Task 1 (210° -> 330°) -->
+    <path d="M 326.78,239.25 A 80.5,80.5 0 0 1 466.22,239.25 L 428.98,260.75 A 37.5,37.5 0 0 0 364.02,260.75 Z"
+          style="fill: var(--c1); stroke: none;" />
+    <!-- Bottom-Left Sector: Task 2 (90° -> 210°) -->
+    <path d="M 396.5,360.0 A 80.5,80.5 0 0 1 326.78,239.25 L 364.02,260.75 A 37.5,37.5 0 0 0 396.5,317.0 Z"
+          style="fill: var(--c2); stroke: none;" />
+    <!-- Bottom-Right Sector: Task 3 (330° -> 90°) -->
+    <path d="M 466.22,239.25 A 80.5,80.5 0 0 1 396.5,360.0 L 396.5,317.0 A 37.5,37.5 0 0 0 428.98,260.75 Z"
+          style="fill: var(--c3); stroke: none;" />
+
+    <!-- Inner White Circle -->
+    <circle cx="396.5" cy="279.5" r="37.5" style="fill: #ffffff;" />
+
+    <!-- Inner Black-Outlined Heraldic Mini Shield Crest (notched top corners matching original) -->
+    <path d="M 396.5,247.2 Q 387.5,250.5 377.2,250.5 Q 375.6,255.8 369.5,257.2 L 369.5,280.2 C 369.5,296.0 380.8,307.2 396.5,313.5 C 412.2,307.2 423.5,296.0 423.5,280.2 L 423.5,257.2 Q 417.4,255.8 415.8,250.5 Q 405.5,250.5 396.5,247.2 Z"
+          style="fill: #ffffff; stroke: var(--ink-primary); stroke-width: 1.35; stroke-linejoin: round;" />
+
+    <!-- Tangentially Oriented Labels Inside the 3 Donut Wedges -->
+    <text x="396.5" y="220.5" text-anchor="middle" dominant-baseline="central" font-size="15.5" font-weight="700" fill="#ffffff" letter-spacing="2"
+          font-family="Times New Roman, Noto Serif SC, Source Han Serif SC, SimSun, serif" data-edit="1">任务一</text>
+    <text x="345.4" y="309.0" text-anchor="middle" dominant-baseline="central" transform="rotate(-120, 345.4, 309.0)" font-size="15.5" font-weight="700" fill="#ffffff" letter-spacing="2"
+          font-family="Times New Roman, Noto Serif SC, Source Han Serif SC, SimSun, serif" data-edit="1">任务二</text>
+    <text x="447.6" y="309.0" text-anchor="middle" dominant-baseline="central" transform="rotate(120, 447.6, 309.0)" font-size="15.5" font-weight="700" fill="#ffffff" letter-spacing="2"
+          font-family="Times New Roman, Noto Serif SC, Source Han Serif SC, SimSun, serif" data-edit="1">任务三</text>
+
+    <!-- Bottom Sweeping U-Shaped Loop Arrows (Task 2 -> Center -> Task 3) -->
+    <path d="M 244.0,404.3 L 244.4,410.8 L 245.1,417.1 L 246.0,423.2 L 247.2,429.2 L 248.6,435.0 L 250.2,440.6 L 252.2,446.1 L 254.3,451.4 L 256.7,456.5 L 259.4,461.4 L 262.3,466.1 L 265.5,470.7 L 268.9,475.0 L 272.6,479.2 L 276.5,483.1 L 280.6,486.9 L 285.0,490.4 L 289.6,493.8 L 294.5,497.0 L 299.6,499.9 L 304.9,502.7 L 310.4,505.2 L 316.2,507.6 L 322.2,509.8 L 328.4,511.8 L 334.9,513.5 L 341.6,515.1 L 348.5,516.5 L 355.6,517.7 L 362.9,518.8 L 370.5,519.6 L 378.3,520.2 L 377.7,528.7 L 395.0,515.0 L 379.7,499.8 L 379.1,508.3 L 371.6,507.7 L 364.4,506.9 L 357.4,505.9 L 350.7,504.7 L 344.1,503.4 L 337.9,501.9 L 331.9,500.2 L 326.1,498.4 L 320.5,496.4 L 315.2,494.2 L 310.2,491.9 L 305.4,489.4 L 300.8,486.7 L 296.4,483.9 L 292.3,480.9 L 288.4,477.8 L 284.8,474.5 L 281.3,471.0 L 278.1,467.3 L 275.1,463.5 L 272.3,459.5 L 269.8,455.4 L 267.4,451.1 L 265.3,446.5 L 263.4,441.8 L 261.7,437.0 L 260.2,431.9 L 258.9,426.7 L 257.8,421.2 L 257.0,415.6 L 256.4,409.7 L 256.0,403.7 Z"
+          style="fill: var(--c1-tint); stroke: var(--ink-secondary); stroke-width: 0.95; stroke-linejoin: round;" />
+    <path d="M 397.1,521.0 L 405.0,520.7 L 412.7,520.3 L 420.2,519.7 L 427.5,518.9 L 434.5,517.9 L 441.3,516.7 L 448.0,515.4 L 454.4,513.9 L 460.6,512.2 L 466.5,510.3 L 472.3,508.2 L 477.8,505.9 L 483.2,503.5 L 488.3,500.8 L 493.2,498.0 L 497.9,495.0 L 502.3,491.8 L 506.5,488.3 L 510.5,484.7 L 514.3,480.9 L 517.8,477.0 L 521.1,472.8 L 524.2,468.4 L 527.0,463.9 L 529.5,459.2 L 531.9,454.3 L 534.0,449.2 L 535.8,444.0 L 537.4,438.6 L 538.8,433.0 L 539.9,427.3 L 540.8,421.4 L 549.2,422.5 L 536.0,404.0 L 520.4,418.8 L 528.9,419.8 L 528.1,425.2 L 527.0,430.4 L 525.8,435.4 L 524.4,440.3 L 522.7,444.9 L 520.9,449.4 L 518.8,453.7 L 516.6,457.9 L 514.1,461.8 L 511.5,465.6 L 508.6,469.3 L 505.5,472.7 L 502.2,476.1 L 498.7,479.2 L 495.0,482.2 L 491.1,485.1 L 486.9,487.8 L 482.5,490.3 L 477.9,492.7 L 473.1,494.9 L 468.0,497.0 L 462.7,498.9 L 457.2,500.7 L 451.4,502.3 L 445.4,503.7 L 439.2,504.9 L 432.7,506.0 L 426.0,507.0 L 419.1,507.7 L 411.9,508.3 L 404.5,508.7 L 396.9,509.0 Z"
+          style="fill: var(--c1-tint); stroke: var(--ink-secondary); stroke-width: 0.95; stroke-linejoin: round;" />
+
+    <!-- Bottom-left 3 Hollow Outline Chevrons (>>>) -->
+    <g>
+      <path d="M 16,428 L 24,428 L 33,441 L 24,454 L 16,454 L 25,441 Z"
+            style="fill: #ffffff; stroke: var(--ink-muted); stroke-width: 0.95; stroke-linejoin: miter;" />
+      <path d="M 35,428 L 43,428 L 52,441 L 43,454 L 35,454 L 44,441 Z"
+            style="fill: #ffffff; stroke: var(--ink-muted); stroke-width: 0.95; stroke-linejoin: miter;" />
+      <path d="M 54,428 L 62,428 L 71,441 L 62,454 L 54,454 L 63,441 Z"
+            style="fill: #ffffff; stroke: var(--ink-muted); stroke-width: 0.95; stroke-linejoin: miter;" />
+    </g>
+  </svg>
+
+  <!-- Foreground SVG: Diagonal Block Arrows, Left/Right Curved Ribbon Arrows & Standalone Blue Padlock -->
+  <svg class="svg-front" viewBox="0 0 800 544" xmlns="http://www.w3.org/2000/svg">
+    <!-- Row 1 -> Row 2 Diverging Block Arrows (white fill, solid black left / dashed-dot grey right) -->
+    <path d="M 380.0,46.0 L 315.8,68.2 L 313.3,61.0 L 304.5,79.2 L 323.0,86.8 L 320.5,79.6 L 384.7,57.4 Z"
+          style="fill: #ffffff; stroke: var(--ink-primary); stroke-width: 1.05; stroke-linejoin: miter;" />
+    <path d="M 407.3,57.4 L 471.5,79.6 L 469.0,86.8 L 487.5,79.2 L 478.7,61.0 L 476.2,68.2 L 412.0,46.0 Z"
+          style="fill: #ffffff; stroke: var(--ink-muted); stroke-width: 1.0; stroke-dasharray: 7,3,1.5,3; stroke-linejoin: miter;" />
+
+    <!-- Row 2 -> Task 2 (solid black) & Task 3 (dashed-dot grey) Branching Block Arrows -->
+    <path d="M 242.0,104.5 L 189.2,129.2 L 186.0,122.3 L 177.5,141.0 L 197.8,147.6 L 194.6,140.7 L 247.4,116.0 Z"
+          style="fill: #ffffff; stroke: var(--ink-primary); stroke-width: 1.05; stroke-linejoin: miter;" />
+    <path d="M 547.6,116.0 L 603.4,140.7 L 600.2,147.6 L 620.5,141.0 L 612.0,122.3 L 608.8,129.2 L 553.0,104.5 Z"
+          style="fill: #ffffff; stroke: var(--ink-muted); stroke-width: 1.0; stroke-dasharray: 7,3,1.5,3; stroke-linejoin: miter;" />
+
+    <!-- Task 2 Descending Curved Ribbon Arrows (pale lavender fill, crisp thin charcoal outline) -->
+    <path d="M 147.8,177.0 L 147.8,179.4 L 147.9,181.7 L 148.0,183.9 L 148.3,186.1 L 148.5,188.2 L 148.8,190.2 L 149.2,192.2 L 149.6,194.1 L 150.1,196.0 L 150.7,197.8 L 151.3,199.5 L 151.9,201.2 L 152.7,202.8 L 153.5,204.4 L 154.3,205.9 L 155.3,207.3 L 156.3,208.6 L 157.3,209.9 L 158.5,211.1 L 159.7,212.2 L 161.0,213.2 L 162.3,214.1 L 163.7,215.0 L 165.1,215.7 L 162.8,220.4 L 179.0,214.0 L 171.7,202.6 L 169.4,207.3 L 168.5,206.7 L 167.6,206.2 L 166.8,205.6 L 166.1,204.9 L 165.4,204.2 L 164.7,203.5 L 164.0,202.6 L 163.4,201.7 L 162.8,200.8 L 162.2,199.7 L 161.7,198.6 L 161.2,197.4 L 160.7,196.1 L 160.3,194.8 L 159.9,193.4 L 159.5,191.9 L 159.2,190.3 L 159.0,188.6 L 158.7,186.9 L 158.5,185.1 L 158.4,183.2 L 158.3,181.2 L 158.3,179.1 L 158.2,177.0 Z"
+          style="fill: var(--c1-tint); stroke: var(--ink-secondary); stroke-width: 0.9; stroke-linejoin: round;" />
+    <path transform="translate(0, -2.5)" d="M 166.8,246.0 L 166.8,249.4 L 167.0,252.6 L 167.2,255.8 L 167.5,258.8 L 167.9,261.8 L 168.3,264.6 L 168.9,267.4 L 169.5,270.0 L 170.2,272.6 L 171.1,275.0 L 172.0,277.4 L 173.0,279.6 L 174.1,281.8 L 175.3,283.8 L 176.6,285.7 L 178.0,287.6 L 179.5,289.3 L 181.0,290.8 L 182.7,292.3 L 184.5,293.6 L 186.4,294.8 L 188.3,295.9 L 190.4,296.8 L 192.5,297.6 L 190.7,302.6 L 206.0,295.0 L 197.3,283.7 L 195.6,288.7 L 194.1,288.1 L 192.7,287.4 L 191.4,286.6 L 190.1,285.7 L 188.9,284.8 L 187.7,283.8 L 186.7,282.6 L 185.6,281.4 L 184.6,280.1 L 183.7,278.6 L 182.9,277.1 L 182.0,275.4 L 181.3,273.6 L 180.6,271.7 L 179.9,269.7 L 179.4,267.5 L 178.9,265.2 L 178.4,262.9 L 178.1,260.3 L 177.7,257.7 L 177.5,255.0 L 177.4,252.1 L 177.3,249.1 L 177.2,246.0 Z"
+          style="fill: var(--c1-tint); stroke: var(--ink-secondary); stroke-width: 0.9; stroke-linejoin: round;" />
+    <path d="M 209.8,326.0 L 209.8,328.8 L 209.9,331.4 L 210.0,334.0 L 210.2,336.6 L 210.4,339.0 L 210.6,341.4 L 210.9,343.7 L 211.3,345.9 L 211.6,348.1 L 212.1,350.1 L 212.6,352.1 L 213.1,354.1 L 213.6,355.9 L 214.3,357.7 L 214.9,359.4 L 215.7,361.0 L 216.5,362.6 L 217.3,364.1 L 218.2,365.5 L 219.2,366.8 L 220.2,368.1 L 221.3,369.3 L 222.4,370.4 L 223.7,371.3 L 220.4,375.5 L 237.0,371.0 L 232.7,359.7 L 229.5,363.8 L 228.8,363.3 L 228.2,362.6 L 227.5,361.9 L 226.9,361.1 L 226.3,360.2 L 225.7,359.2 L 225.2,358.1 L 224.6,356.9 L 224.1,355.7 L 223.6,354.3 L 223.1,352.9 L 222.7,351.4 L 222.3,349.8 L 221.9,348.0 L 221.6,346.2 L 221.3,344.3 L 221.0,342.4 L 220.8,340.3 L 220.6,338.1 L 220.5,335.9 L 220.4,333.5 L 220.3,331.1 L 220.2,328.6 L 220.2,326.0 Z"
+          style="fill: var(--c1-tint); stroke: var(--ink-secondary); stroke-width: 0.9; stroke-linejoin: round;" />
+
+    <!-- Task 3 Ascending Curved Ribbon Arrows -->
+    <path transform="translate(0, -1)" d="M 562.0,371.8 L 564.6,371.7 L 567.1,371.5 L 569.5,371.2 L 571.9,370.8 L 574.2,370.3 L 576.4,369.6 L 578.6,368.7 L 580.7,367.7 L 582.7,366.6 L 584.6,365.4 L 586.4,364.0 L 588.1,362.5 L 589.7,360.8 L 591.2,359.0 L 592.5,357.1 L 593.8,355.1 L 595.0,353.0 L 596.0,350.8 L 597.0,348.5 L 597.9,346.0 L 598.6,343.5 L 599.3,340.8 L 599.9,338.1 L 600.3,335.3 L 609.0,336.5 L 596.0,321.0 L 581.3,332.6 L 589.9,333.8 L 589.6,336.3 L 589.1,338.6 L 588.6,340.8 L 588.0,342.9 L 587.4,344.9 L 586.6,346.7 L 585.9,348.4 L 585.0,350.0 L 584.1,351.5 L 583.2,352.9 L 582.1,354.1 L 581.1,355.3 L 579.9,356.4 L 578.7,357.4 L 577.4,358.2 L 576.1,359.0 L 574.7,359.8 L 573.1,360.4 L 571.5,360.9 L 569.8,361.4 L 568.0,361.7 L 566.1,362.0 L 564.1,362.2 L 562.0,362.2 Z"
+          style="fill: var(--c1-tint); stroke: var(--ink-secondary); stroke-width: 0.9; stroke-linejoin: round;" />
+    <path transform="translate(0, 1)" d="M 636.0,220.0 L 636.6,218.8 L 637.2,217.5 L 637.8,216.3 L 638.4,215.0 L 638.9,213.8 L 639.4,212.5 L 639.9,211.3 L 640.3,210.0 L 640.8,208.8 L 641.2,207.5 L 641.6,206.3 L 641.9,205.0 L 642.3,203.7 L 642.6,202.5 L 642.9,201.2 L 643.1,199.9 L 643.4,198.7 L 643.6,197.4 L 643.8,196.1 L 644.0,194.9 L 644.1,193.6 L 644.2,192.3 L 644.3,191.1 L 644.4,189.8 L 650.1,190.0 L 639.0,178.0 L 629.2,189.2 L 634.9,189.4 L 634.9,190.5 L 634.8,191.6 L 634.7,192.7 L 634.6,193.8 L 634.5,194.9 L 634.3,196.0 L 634.2,197.1 L 634.0,198.2 L 633.8,199.3 L 633.5,200.4 L 633.3,201.5 L 633.0,202.6 L 632.7,203.7 L 632.4,204.8 L 632.0,205.9 L 631.7,207.0 L 631.3,208.1 L 630.9,209.3 L 630.5,210.4 L 630.0,211.5 L 629.5,212.6 L 629.0,213.7 L 628.5,214.9 L 628.0,216.0 Z"
+          style="fill: var(--c1-tint); stroke: var(--ink-secondary); stroke-width: 0.9; stroke-linejoin: round;" />
+
+    <!-- Standalone Flat Blue Padlock (perched directly on lower-right yellow shield wall, no halo) -->
+    <g>
+      <path d="M 443.2,392.0 L 443.2,381.0 A 11.5,11.5 0 0 1 466.2,381.0 L 466.2,392.0"
+            fill="none" style="stroke: var(--c6-ink); stroke-width: 4.4; stroke-linecap: butt;" />
+      <rect x="436.2" y="391.2" width="37.0" height="27.2" rx="3.8" style="fill: var(--c6);" />
+      <circle cx="454.7" cy="402.0" r="3.3" fill="#ffffff" />
+      <path d="M 453.0,404.0 L 456.4,404.0 L 456.0,412.2 L 453.4,412.2 Z" fill="#ffffff" />
+    </g>
+  </svg>
+
+  <!-- TOP ROW 1: Task 1 Data Prep -->
+  <div class="pill hairline top-row1">
+    <span class="task-script abs-left" data-edit="1">任务一</span>
+    <span data-edit="1">多源数据采集、预处理与可视化分析</span>
+  </div>
+
+  <!-- TOP ROW 2: K-Means Clustering -->
+  <div class="pill hairline top-row2">
+    <span><span class="kdmf-init" data-edit="1">K</span><span data-edit="1">-Means 聚类分析</span></span>
+  </div>
+
+  <!-- LEFT COLUMN: TASK 2 (Top-Down) -->
+  <div class="pill soft-edge l-pill1">
+    <span class="task-script" data-edit="1">任务二</span>
+    <span data-edit="1">政策与文本信息采集</span>
+  </div>
+
+  <div class="pill soft-edge l-pill2" data-edit="1">
+    基于 LDA 的主题演化分析
+  </div>
+
+  <div class="pill soft-edge l-pill3">
+    <span><span class="kdmf-init" data-edit="1">D</span><span data-edit="1">ID 双重差分评估</span></span>
+  </div>
+
+  <div class="pill hairline l-pill4" data-edit="1">
+    多维度对比分析
+  </div>
+
+  <!-- CENTER MINI SHIELD CREST LABEL -->
+  <div class="crest-text">
+    <div data-edit="1">综合</div>
+    <div data-edit="1">协同</div>
+    <div data-edit="1">体系</div>
+  </div>
+
+  <!-- RIGHT COLUMN: TASK 3 (Bottom-Up) -->
+  <div class="pill soft-edge r-pill1" data-edit="1">
+    综合测算结果分析
+  </div>
+
+  <div class="r-card">
+    <div><span class="kdmf-init" data-edit="1">M</span><span data-edit="1">IC 互信息相关性</span></div>
+    <div data-edit="1">系数分析</div>
+    <div class="amp" data-edit="1">&amp;</div>
+    <div><span class="kdmf-init" data-edit="1">F</span><span data-edit="1">actor 因子分析</span></div>
+  </div>
+
+  <div class="pill hairline r-pill3">
+    <span class="task-script" data-edit="1">任务三</span>
+    <span data-edit="1">特征与社会数据采集</span>
+  </div>
+
+  <!-- BOTTOM-LEFT SIGNATURE LOCKUP -->
+  <div class="sig-box">
+    <div class="sig-title" data-edit="1">KDMF 综合模型</div>
+    <div class="sig-sub" data-edit="1">多任务协同分析</div>
+  </div>
+</div>
+</body>
+</html>

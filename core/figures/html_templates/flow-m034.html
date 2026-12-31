@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>双列S形建模研究路线与多任务求解流程图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #000000;
+    --ink-secondary: #111111;
+    --ink-muted: #333333;
+    --grid-line: #000000;
+
+    --c1: #000000; --c1-soft: #ffffff; --c1-tint: #f5f5f5; --c1-ink: #000000;
+    --c2: #000000; --c2-soft: #ffffff; --c2-tint: #f5f5f5; --c2-ink: #000000;
+    --c3: #000000; --c3-soft: #ffffff; --c3-tint: #f5f5f5; --c3-ink: #000000;
+    --c4: #000000; --c4-soft: #ffffff; --c4-tint: #f5f5f5; --c4-ink: #000000;
+    --c5: #000000; --c5-soft: #ffffff; --c5-tint: #f5f5f5; --c5-ink: #000000;
+    --c6: #000000; --c6-soft: #ffffff; --c6-tint: #f5f5f5; --c6-ink: #000000;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: #eef1f5;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    font-family: "Arial", "Calibri", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 492px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Right outer thin solid frame enclosing Task 1 - Task 4 */
+  .task-group-frame {
+    position: absolute;
+    left: 404px;
+    top: 14px;
+    width: 263px;
+    height: 386px;
+    border: 1.1px solid var(--c2);
+    border-radius: 0;
+    background: transparent;
+    z-index: 1;
+  }
+
+  /* Crisp sharp-cornered flowchart boxes */
+  .node-box {
+    position: absolute;
+    z-index: 2;
+    border-radius: 0;
+    border: 2px solid var(--c1);
+    background: var(--c1-soft);
+    color: var(--ink-primary);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 3px 8px;
+  }
+
+  .node-left {
+    left: 132px;
+    width: 206px;
+    border-color: var(--c1);
+    background: var(--c1-soft);
+  }
+
+  .node-l1 { top: 34px; height: 65px; }
+  .node-l2 { top: 131px; height: 76px; }
+  .node-l3 { top: 238px; height: 70px; }
+  .node-l4 { top: 343px; height: 80px; }
+
+  .node-task {
+    left: 417px;
+    width: 237px;
+    border-color: var(--c2);
+    background: var(--c2-soft);
+  }
+
+  .node-t1 { top: 33px; height: 61px; }
+  .node-t2 { top: 127px; height: 65px; }
+  .node-t3 { top: 217px; height: 76px; }
+  .node-t4 { top: 317px; height: 70px; }
+
+  .node-concl {
+    left: 417px;
+    top: 416px;
+    width: 237px;
+    height: 62px;
+    border-color: var(--c3);
+    background: var(--c3-soft);
+  }
+
+  .node-line {
+    font-size: 12.4px;
+    font-weight: 400;
+    line-height: 1.36;
+    color: var(--ink-primary);
+    letter-spacing: 0.1px;
+  }
+
+  /* Inline SVG Connector Layer */
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 492px;
+    z-index: 3;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Right outer grouping frame (encloses Task 1 - Task 4 only) -->
+  <div class="task-group-frame"></div>
+
+  <!-- LEFT COLUMN BOXES -->
+  <!-- L1: Define Core Problem -->
+  <div class="node-box node-left node-l1">
+    <div class="node-line" data-edit="1">核心问题界定</div>
+    <div class="node-line" data-edit="1">- 预测多主体未来目标产出</div>
+    <div class="node-line" data-edit="1">- 分析关键影响因素与机制</div>
+  </div>
+
+  <!-- L2: Establish Context -->
+  <div class="node-box node-left node-l2">
+    <div class="node-line" data-edit="1">数据背景梳理</div>
+    <div class="node-line" data-edit="1">- 梳理多周期历史观测数据</div>
+    <div class="node-line" data-edit="1">- 识别外部环境与结构因素影响</div>
+  </div>
+
+  <!-- L3: Make Assumptions -->
+  <div class="node-box node-left node-l3">
+    <div class="node-line" data-edit="1">模型基本假设</div>
+    <div class="node-line" data-edit="1">- 主体表现稳态演化假设</div>
+    <div class="node-line" data-edit="1">- Monte Carlo 量化不确定性</div>
+  </div>
+
+  <!-- L4: Build Models -->
+  <div class="node-box node-left node-l4">
+    <div class="node-line" data-edit="1">核心模型构建</div>
+    <div class="node-line" data-edit="1">- 随机森林用于目标回归预测</div>
+    <div class="node-line" data-edit="1">- Poisson 回归刻画因子效应</div>
+  </div>
+
+  <!-- RIGHT COLUMN TASK BOXES (inside outer frame) -->
+  <!-- T1: Task 1 -->
+  <div class="node-box node-task node-t1">
+    <div class="node-line" data-edit="1">任务一：目标趋势预测</div>
+    <div class="node-line" data-edit="1">- 预测各主体未来周期目标值</div>
+    <div class="node-line" data-edit="1">- 基于 Monte Carlo 构建置信区间</div>
+  </div>
+
+  <!-- T2: Task 2 -->
+  <div class="node-box node-task node-t2">
+    <div class="node-line" data-edit="1">任务二：突破样本预测</div>
+    <div class="node-line" data-edit="1">- 识别零基础与临界主体对象</div>
+    <div class="node-line" data-edit="1">- 估计首次实现突破的发生概率</div>
+  </div>
+
+  <!-- T3: Task 3 -->
+  <div class="node-box node-task node-t3">
+    <div class="node-line" data-edit="1">任务三：关键因子分析</div>
+    <div class="node-line" data-edit="1">- 分析要素配置与产出的相关性</div>
+    <div class="node-line" data-edit="1">- 典型案例对比与敏感性剖析</div>
+  </div>
+
+  <!-- T4: Task 4 -->
+  <div class="node-box node-task node-t4">
+    <div class="node-line" data-edit="1">任务四：外部赋能评估模型</div>
+    <div class="node-line" data-edit="1">- 量化关键外部赋能边际贡献</div>
+    <div class="node-line" data-edit="1">- 提出最优资源配置投入建议</div>
+  </div>
+
+  <!-- BOTTOM CONCLUSIONS BOX (outside outer frame) -->
+  <div class="node-box node-concl">
+    <div class="node-line" data-edit="1">研究结论</div>
+    <div class="node-line" data-edit="1">- 汇总目标预测与突破主体清单</div>
+    <div class="node-line" data-edit="1">- 提炼要素配置与资源策略建议</div>
+  </div>
+
+  <!-- INLINE SVG CONNECTORS -->
+  <svg class="wires" viewBox="0 0 800 492" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- Crisp solid triangular arrowhead matching vertical arrows -->
+      <marker id="arr-tri" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9.2" refY="5" orient="auto">
+        <polygon points="0,0.4 10,5 0,9.6" fill="var(--ink-primary)"/>
+      </marker>
+      <!-- Sharp barbed classic arrowhead matching S-bridge horizontal entry -->
+      <marker id="arr-barb" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" refX="10.0" refY="5.5" orient="auto">
+        <polygon points="0,0.5 11,5.5 0,10.5 2.8,5.5" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- Left column downward arrows (x = 235) -->
+    <line x1="235" y1="99" x2="235" y2="130.2" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-tri)"/>
+    <line x1="235" y1="207" x2="235" y2="237.2" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-tri)"/>
+    <line x1="235" y1="308" x2="235" y2="342.2" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-tri)"/>
+
+    <!-- Sharp 90-degree orthogonal S-bridge from bottom of L4 to left edge of T1 -->
+    <path d="M 235 423 L 235 459 L 363 459 L 363 63.5 L 416.0 63.5"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.15" stroke-linejoin="miter" marker-end="url(#arr-barb)"/>
+
+    <!-- Right column downward arrows (x = 535.5) -->
+    <line x1="535.5" y1="94" x2="535.5" y2="126.2" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-tri)"/>
+    <line x1="535.5" y1="192" x2="535.5" y2="216.2" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-tri)"/>
+    <line x1="535.5" y1="293" x2="535.5" y2="316.2" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-tri)"/>
+    <line x1="535.5" y1="387" x2="535.5" y2="415.2" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-tri)"/>
+  </svg>
+
+</div>
+</body>
+</html>

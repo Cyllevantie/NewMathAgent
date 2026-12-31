@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>递进式模型体系与多问题映射导图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #1D2D2E;
+    --ink-secondary: #333333;
+    --ink-muted: #5A9694;
+    --grid-line: #E5E7EB;
+
+    --c1: #046562;
+    --c1-soft: #E6F8F9;
+    --c1-tint: #9BE9EE;
+    --c1-ink: #1D2D2E;
+
+    --c2: #00897B;
+    --c2-soft: #E0F2F1;
+    --c2-tint: #B2DFDB;
+    --c2-ink: #044E4A;
+
+    --c3: #A8C5E7;
+    --c3-soft: #EEF4FB;
+    --c3-tint: #DEEBF7;
+    --c3-ink: #3B4045;
+
+    --c4: #A9D18E;
+    --c4-soft: #F2F9EC;
+    --c4-tint: #E2F0D9;
+    --c4-ink: #385723;
+
+    --c5: #5A9694;
+    --c5-soft: #EDEDED;
+    --c5-tint: #E2E2E2;
+    --c5-ink: #333333;
+
+    --c6: #333333;
+    --c6-soft: #F5F5F5;
+    --c6-tint: #E5E5E5;
+    --c6-ink: #1F2937;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 444px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* Full-canvas inline SVG connector layer */
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 840px;
+    height: 444px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Far-left plain text labels beside dashed foundation arcs */
+  .found-label {
+    position: absolute;
+    left: 22px;
+    width: 60px;
+    font-size: 13.5px;
+    font-weight: 400;
+    color: var(--ink-secondary);
+    line-height: 1.2;
+    text-align: left;
+    white-space: nowrap;
+    z-index: 5;
+  }
+
+  /* Left aqua-cyan model nodes (flat, borderless, crisp subtle radius) */
+  .model-card {
+    position: absolute;
+    left: 49px;
+    width: 222px;
+    height: 48px;
+    border-radius: 4px;
+    background: var(--c1-tint);
+    padding: 4px 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    z-index: 4;
+  }
+  .model-title {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--c1-ink);
+    line-height: 1.28;
+    letter-spacing: 0.2px;
+  }
+
+  /* Narrow gray sub-factor boxes beneath each model node */
+  .model-sub {
+    position: absolute;
+    left: 108px;
+    width: 104px;
+    border-radius: 4px;
+    background: var(--c5-soft);
+    padding: 5px 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    z-index: 3;
+  }
+  .model-sub.tall {
+    height: 70px;
+  }
+  .model-sub.short {
+    height: 42px;
+  }
+  .sub-line {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--c5);
+    line-height: 1.22;
+    white-space: nowrap;
+  }
+
+  /* Plain rotated / horizontal branch labels between left models and center hub */
+  .wire-label {
+    position: absolute;
+    font-size: 13.5px;
+    font-weight: 400;
+    color: var(--ink-secondary);
+    line-height: 1.15;
+    white-space: nowrap;
+    z-index: 5;
+  }
+  .wire-label.m1 {
+    left: 312px;
+    top: 96px;
+    transform: rotate(75deg);
+    transform-origin: center center;
+  }
+  .wire-label.m2 {
+    left: 280px;
+    top: 177px;
+  }
+  .wire-label.m3 {
+    left: 282px;
+    top: 266px;
+    transform: rotate(-75deg);
+    transform-origin: center center;
+  }
+
+  /* Center dual hubs (flat solid teal, borderless, crisp white bold text) */
+  .hub {
+    position: absolute;
+    left: 337px;
+    width: 102px;
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 5;
+  }
+  .hub-models {
+    top: 173px;
+    height: 48px;
+    background: var(--c1);
+    color: var(--canvas-bg);
+  }
+  .hub-models .hub-label {
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    line-height: 1.1;
+  }
+  .hub-problems {
+    top: 250px;
+    height: 39px;
+    background: var(--c2);
+    color: var(--canvas-bg);
+  }
+  .hub-problems .hub-label {
+    font-size: 16.5px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    line-height: 1.1;
+  }
+
+  /* Right 6 problem rows: flat light-gray strip + flush sky-blue green-bordered badge */
+  .prob-row {
+    position: absolute;
+    left: 496px;
+    height: 27px;
+    display: inline-flex;
+    align-items: center;
+    z-index: 4;
+  }
+  .prob-strip {
+    height: 27px;
+    padding: 0 11px 0 10px;
+    border-radius: 4px 0 0 4px;
+    background: var(--c5-soft);
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .prob-text {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink-secondary);
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+  .prob-badge {
+    height: 25px;
+    width: 94px;
+    padding: 0 8px;
+    margin-left: -1px;
+    border-radius: 4px;
+    background: var(--c3-tint);
+    border: 1.4px solid var(--c4);
+    color: var(--c3-ink);
+    font-size: 13.5px;
+    font-weight: 400;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .prob-badge.overall {
+    width: 104px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Inline SVG Connector Layer -->
+  <svg class="wires" viewBox="0 0 840 444" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrowFound" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto">
+        <path d="M 0 1.5 L 8.5 5 L 0 8.5 L 2 5 Z" fill="var(--c1)"/>
+      </marker>
+    </defs>
+
+    <!-- Far-left dashed foundation arcs (dark teal, pointing right into Model II & III) -->
+    <path d="M 49 42 C 4 42, 4 190, 45 190"
+          fill="none" stroke="var(--c1)" stroke-width="1.5" stroke-dasharray="5 3.2"
+          marker-end="url(#arrowFound)"/>
+    <path d="M 49 203 C 4 203, 4 352, 45 352"
+          fill="none" stroke="var(--c1)" stroke-width="1.5" stroke-dasharray="5 3.2"
+          marker-end="url(#arrowFound)"/>
+
+    <!-- Left-to-center converging aqua-cyan branches (no arrowheads, converging directly at hub left center) -->
+    <path d="M 271 42 L 284 42 Q 297 42, 301 58 L 337 197"
+          fill="none" stroke="var(--c1-tint)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="271" y1="197" x2="337" y2="197"
+          stroke="var(--c1-tint)" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M 271 352 L 284 352 Q 297 352, 301 336 L 337 197"
+          fill="none" stroke="var(--c1-tint)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Center solid pastel-blue downward block arrow (borderless) -->
+    <path d="M 382 224.5 L 394 224.5 L 394 236 L 400 236 L 388 246.5 L 376 236 L 382 236 Z"
+          fill="var(--c3)"/>
+
+    <!-- Right 6-branch mind-map fan exiting Problems hub midpoint (439, 269.5) -->
+    <line x1="439" y1="269.5" x2="447" y2="269.5"
+          stroke="var(--ink-secondary)" stroke-width="1.45" stroke-linecap="round"/>
+    <path d="M 447 269.5 C 457 208, 463 152, 496 152"
+          fill="none" stroke="var(--ink-secondary)" stroke-width="1.45"/>
+    <path d="M 447 269.5 C 458 236, 466 199, 496 199"
+          fill="none" stroke="var(--ink-secondary)" stroke-width="1.45"/>
+    <path d="M 447 269.5 C 457 259, 467 246, 496 246"
+          fill="none" stroke="var(--ink-secondary)" stroke-width="1.45"/>
+    <path d="M 447 269.5 C 457 280, 467 293, 496 293"
+          fill="none" stroke="var(--ink-secondary)" stroke-width="1.45"/>
+    <path d="M 447 269.5 C 458 303, 466 340, 496 340"
+          fill="none" stroke="var(--ink-secondary)" stroke-width="1.45"/>
+    <path d="M 447 269.5 C 457 331, 463 387, 496 387"
+          fill="none" stroke="var(--ink-secondary)" stroke-width="1.45"/>
+  </svg>
+
+  <!-- Far-left Foundation Plain Labels -->
+  <div class="found-label" style="top: 108px;" data-edit="1">基础支撑</div>
+  <div class="found-label" style="top: 269px;" data-edit="1">基础支撑</div>
+
+  <!-- Left Model Cards + Gray Sub-Factor Boxes -->
+  <div class="model-card" style="top: 18px;">
+    <div class="model-title" data-edit="1">单主体在外部胁迫下的<br>基础增长演化模型</div>
+  </div>
+  <div class="model-sub tall" style="top: 73px;">
+    <div class="sub-line" data-edit="1">自然增长率</div>
+    <div class="sub-line" data-edit="1">随机扰动输入</div>
+    <div class="sub-line" data-edit="1">状态资源含量</div>
+    <div class="sub-line" data-edit="1">动态演化规律</div>
+  </div>
+
+  <div class="model-card" style="top: 173px;">
+    <div class="model-title" data-edit="1">多主体相互作用下的<br>动态竞争演化模型</div>
+  </div>
+  <div class="model-sub short" style="top: 229px;">
+    <div class="sub-line" data-edit="1">种间竞争系数</div>
+    <div class="sub-line" data-edit="1">个体生长规律</div>
+  </div>
+
+  <div class="model-card" style="top: 328px;">
+    <div class="model-title" data-edit="1">优势群体对从属群体的<br>协同促进耦合模型</div>
+  </div>
+  <div class="model-sub short" style="top: 384px;">
+    <div class="sub-line" data-edit="1">资源提升能力</div>
+    <div class="sub-line" data-edit="1">环境胁迫效应</div>
+  </div>
+
+  <!-- Plain Converging Wire Labels -->
+  <div class="wire-label m1" data-edit="1">模型 I</div>
+  <div class="wire-label m2" data-edit="1">模型 II</div>
+  <div class="wire-label m3" data-edit="1">模型 III</div>
+
+  <!-- Center Dual Hubs -->
+  <div class="hub hub-models">
+    <div class="hub-label" data-edit="1">核心模型</div>
+  </div>
+  <div class="hub hub-problems">
+    <div class="hub-label" data-edit="1">研究问题</div>
+  </div>
+
+  <!-- Right 6 Problem Mapping Rows (centers: 152, 199, 246, 293, 340, 387) -->
+  <div class="prob-row" style="top: 138.5px;">
+    <div class="prob-strip"><span class="prob-text" data-edit="1">系统群落状态的动态演变</span></div>
+    <div class="prob-badge" data-edit="1">模型 II &amp; III</div>
+  </div>
+  <div class="prob-row" style="top: 185.5px;">
+    <div class="prob-strip"><span class="prob-text" data-edit="1">维持稳态的最小主体数量</span></div>
+    <div class="prob-badge" data-edit="1">模型 II</div>
+  </div>
+  <div class="prob-row" style="top: 232.5px;">
+    <div class="prob-strip"><span class="prob-text" data-edit="1">不同异质类型组合的差异化效应</span></div>
+    <div class="prob-badge" data-edit="1">模型 II &amp; III</div>
+  </div>
+  <div class="prob-row" style="top: 279.5px;">
+    <div class="prob-strip"><span class="prob-text" data-edit="1">外部胁迫波动频率对系统的动态影响</span></div>
+    <div class="prob-badge" data-edit="1">模型 II</div>
+  </div>
+  <div class="prob-row" style="top: 326.5px;">
+    <div class="prob-strip"><span class="prob-text" data-edit="1">环境扰动与承载空间缩减的综合冲击</span></div>
+    <div class="prob-badge" data-edit="1">模型 II</div>
+  </div>
+  <div class="prob-row" style="top: 373.5px;">
+    <div class="prob-strip"><span class="prob-text" data-edit="1">系统综合调控与应对策略</span></div>
+    <div class="prob-badge overall" data-edit="1">综合分析</div>
+  </div>
+</div>
+</body>
+</html>

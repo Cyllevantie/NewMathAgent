@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>双子模型机理仿真与迭代耦合流程图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #1A1A1A;
+    --ink-secondary: #585858;
+    --ink-muted: #767676;
+    --grid-line: #E6E6E6;
+
+    /* Exact eyedropped native palette — fully live-recolorable */
+    --c1: #6998C1;
+    --c1-soft: #EEF4FA;
+    --c1-tint: #C0D6F7;
+    --c1-ink: #325C82;
+
+    --c2: #65398D;
+    --c2-soft: #F3EEF8;
+    --c2-tint: #DED2EC;
+    --c2-ink: #432263;
+
+    --c3: #9CC769;
+    --c3-soft: #F4F9EE;
+    --c3-tint: #DCECC8;
+    --c3-ink: #4F7226;
+
+    --c4: #AACBF6;
+    --c4-soft: #DBE8FB;
+    --c4-tint: #CCE0FA;
+    --c4-ink: #3B6094;
+
+    --c5: #585858;
+    --c5-soft: #FAFAFA;
+    --c5-tint: #EFEFEF;
+    --c5-ink: #1A1A1A;
+
+    --c6: #7A7A7A;
+    --c6-soft: #F7F7F7;
+    --c6-tint: #EBEBEB;
+    --c6-ink: #333333;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Palatino Linotype", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 760px;
+    height: 752px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Layer 1: Borderless soft-blue T-shaped merging block arrow */
+  .bridge-layer {
+    position: absolute;
+    inset: 0;
+    width: 760px;
+    height: 752px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Layer 2: Crisp SVG long-dash rounded zone borders (no tinted fill) */
+  .zone-layer {
+    position: absolute;
+    inset: 0;
+    width: 760px;
+    height: 752px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Layer 3: Sharp-cornered classic academic Visio-style boxes */
+  .box {
+    position: absolute;
+    z-index: 3;
+    background: linear-gradient(180deg, #FFFFFF 0%, #FDFDFD 52%, #F2F2F2 100%);
+    border: 1.25px solid var(--ink-secondary);
+    border-radius: 0px;
+    box-shadow: 0 1.5px 2px rgba(0, 0, 0, 0.09);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 3px 6px;
+    color: var(--ink-primary);
+    font-weight: 400;
+    line-height: 1.26;
+  }
+
+  .box-sm1 {
+    font-size: 15px;
+    letter-spacing: 0.2px;
+  }
+
+  .box-sm2 {
+    font-size: 14.5px;
+    letter-spacing: 0.15px;
+  }
+
+  .box-bottom {
+    font-size: 20px;
+    letter-spacing: 0.4px;
+  }
+
+  /* Layer 4: Thin orthogonal dark-gray connector arrows */
+  .wire-layer {
+    position: absolute;
+    inset: 0;
+    width: 760px;
+    height: 752px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Layer 5: Plain serif titles and free edge labels (no pills/badges) */
+  .zone-title {
+    position: absolute;
+    z-index: 5;
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--ink-primary);
+    text-align: center;
+    letter-spacing: 0.3px;
+  }
+
+  .correction-label {
+    position: absolute;
+    z-index: 5;
+    left: 222px;
+    top: 465px;
+    width: 142px;
+    text-align: right;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--ink-primary);
+    letter-spacing: 0.3px;
+  }
+
+  .cfd-label {
+    position: absolute;
+    z-index: 5;
+    left: 281px;
+    top: 319px;
+    font-family: "Calibri", "Arial", "Times New Roman", sans-serif;
+    font-size: 13.5px;
+    font-weight: 400;
+    line-height: 1.1;
+    color: var(--ink-primary);
+    letter-spacing: 0.2px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Layer 1: Wide T-shaped soft-blue gradient merging arrow (borderless, exact shape) -->
+  <svg class="bridge-layer" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 752">
+    <defs>
+      <linearGradient id="tArrowGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="var(--c4-soft)"/>
+        <stop offset="28%" stop-color="var(--c4)"/>
+        <stop offset="72%" stop-color="var(--c1-tint)"/>
+        <stop offset="100%" stop-color="var(--c4-soft)"/>
+      </linearGradient>
+    </defs>
+    <path d="M 346 356 L 427 356 L 427 395 L 400 395 L 400 490 L 413 490 L 386 520 L 359 490 L 372 490 L 372 395 L 346 395 Z"
+          fill="url(#tArrowGrad)"/>
+  </svg>
+
+  <!-- Layer 2: Three thick long-dash rounded zone borders (pure white interior) -->
+  <svg class="zone-layer" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 752">
+    <!-- Sub-Model I Blue Dashed Zone -->
+    <rect x="32" y="52" width="321" height="398" rx="52" ry="52"
+          fill="none" stroke="var(--c1)" stroke-width="3.8"
+          stroke-dasharray="31 11.5" stroke-dashoffset="6"/>
+
+    <!-- Sub-Model II Purple Dashed Zone -->
+    <rect x="419" y="52" width="310" height="399" rx="52" ry="52"
+          fill="none" stroke="var(--c2)" stroke-width="3.8"
+          stroke-dasharray="31 11.5" stroke-dashoffset="6"/>
+
+    <!-- Bottom Green Dashed Zone -->
+    <rect x="227" y="524" width="318" height="213" rx="24" ry="24"
+          fill="none" stroke="var(--c3)" stroke-width="3.8"
+          stroke-dasharray="31 11.5" stroke-dashoffset="12"/>
+  </svg>
+
+  <!-- Zone Titles (plain bold serif directly above top two zones) -->
+  <div class="zone-title" style="left: 32px; top: 15px; width: 321px;" data-edit="1">子模型 I</div>
+  <div class="zone-title" style="left: 419px; top: 15px; width: 310px;" data-edit="1">子模型 II</div>
+
+  <!-- ================= SUB-MODEL I BOXES (left) ================= -->
+  <div class="box box-sm1" style="left: 71px; top: 89px; width: 243px; height: 49px;" data-edit="1">引入对流传热控制方程</div>
+  <div class="box box-sm1" style="left: 71px; top: 165px; width: 243px; height: 50px;" data-edit="1">定义系统平均温度</div>
+  <div class="box box-sm1" style="left: 71px; top: 242px; width: 243px; height: 49px;" data-edit="1">确定系统传热能力</div>
+
+  <div class="box box-sm1" style="left: 38px; top: 346px; width: 147px; height: 49px;" data-edit="1">解析计算结果</div>
+  <div class="box box-sm1" style="left: 200px; top: 346px; width: 147px; height: 49px;" data-edit="1">数值仿真结果</div>
+
+  <!-- ================= SUB-MODEL II BOXES (right) ================= -->
+  <div class="box box-sm2" style="left: 508px; top: 89px; width: 132px; height: 49px;" data-edit="1">定义迭代过程</div>
+
+  <div class="box box-sm2" style="left: 426px; top: 166px; width: 134px; height: 45px;" data-edit="1">加热过程</div>
+  <div class="box box-sm2" style="left: 588px; top: 166px; width: 134px; height: 45px;" data-edit="1">待机过程</div>
+
+  <div class="box box-sm2" style="left: 426px; top: 237px; width: 134px; height: 49px;" data-edit="1">引入控制方程</div>
+  <div class="box box-sm2" style="left: 588px; top: 237px; width: 134px; height: 49px;" data-edit="1">能量守恒</div>
+
+  <div class="box box-sm2" style="left: 426px; top: 350px; width: 134px; height: 45px;" data-edit="1">解析计算结果</div>
+  <div class="box box-sm2" style="left: 588px; top: 350px; width: 134px; height: 45px;" data-edit="1">数值仿真结果</div>
+
+  <!-- ================= BOTTOM ZONE BOXES ================= -->
+  <div class="box box-bottom" style="left: 276px; top: 541px; width: 220px; height: 59px;" data-edit="1">对比验证</div>
+  <div class="box box-bottom" style="left: 276px; top: 659px; width: 220px; height: 59px;" data-edit="1">最优调控策略</div>
+
+  <!-- Layer 4: Thin crisp orthogonal connector arrows -->
+  <svg class="wire-layer" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 752">
+    <defs>
+      <marker id="arr-gray" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M 0 1.3 L 9.2 5 L 0 8.7 L 1.8 5 Z" fill="var(--ink-secondary)"/>
+      </marker>
+    </defs>
+
+    <!-- Sub-Model I vertical chain -->
+    <line x1="192.5" y1="138" x2="192.5" y2="164" stroke="var(--ink-secondary)" stroke-width="1.15" marker-end="url(#arr-gray)"/>
+    <line x1="192.5" y1="215" x2="192.5" y2="241" stroke="var(--ink-secondary)" stroke-width="1.15" marker-end="url(#arr-gray)"/>
+
+    <!-- Sub-Model I orthogonal fork to leaves -->
+    <line x1="192.5" y1="291" x2="192.5" y2="313" stroke="var(--ink-secondary)" stroke-width="1.15"/>
+    <path d="M 192.5 313 L 111.5 313 L 111.5 345" fill="none" stroke="var(--ink-secondary)" stroke-width="1.15" stroke-linejoin="miter" marker-end="url(#arr-gray)"/>
+    <path d="M 192.5 313 L 273.5 313 L 273.5 345" fill="none" stroke="var(--ink-secondary)" stroke-width="1.15" stroke-linejoin="miter" marker-end="url(#arr-gray)"/>
+
+    <!-- Sub-Model II fork from top iteration box -->
+    <line x1="574" y1="138" x2="574" y2="148" stroke="var(--ink-secondary)" stroke-width="1.15"/>
+    <path d="M 574 148 L 493 148 L 493 165" fill="none" stroke="var(--ink-secondary)" stroke-width="1.15" stroke-linejoin="miter" marker-end="url(#arr-gray)"/>
+    <path d="M 574 148 L 655 148 L 655 165" fill="none" stroke="var(--ink-secondary)" stroke-width="1.15" stroke-linejoin="miter" marker-end="url(#arr-gray)"/>
+
+    <!-- Sub-Model II parallel drops -->
+    <line x1="493" y1="211" x2="493" y2="236" stroke="var(--ink-secondary)" stroke-width="1.15" marker-end="url(#arr-gray)"/>
+    <line x1="655" y1="211" x2="655" y2="236" stroke="var(--ink-secondary)" stroke-width="1.15" marker-end="url(#arr-gray)"/>
+
+    <!-- Sub-Model II horizontal coupling bridge + vertical drop + orthogonal fork -->
+    <line x1="560" y1="261.5" x2="588" y2="261.5" stroke="var(--ink-secondary)" stroke-width="1.15"/>
+    <line x1="574" y1="261.5" x2="574" y2="318" stroke="var(--ink-secondary)" stroke-width="1.15"/>
+    <path d="M 574 318 L 493 318 L 493 349" fill="none" stroke="var(--ink-secondary)" stroke-width="1.15" stroke-linejoin="miter" marker-end="url(#arr-gray)"/>
+    <path d="M 574 318 L 655 318 L 655 349" fill="none" stroke="var(--ink-secondary)" stroke-width="1.15" stroke-linejoin="miter" marker-end="url(#arr-gray)"/>
+
+    <!-- Bottom zone vertical arrow -->
+    <line x1="386" y1="600" x2="386" y2="658" stroke="var(--ink-secondary)" stroke-width="1.2" marker-end="url(#arr-gray)"/>
+  </svg>
+
+  <!-- Free Labels (exact original placement) -->
+  <div class="cfd-label" data-edit="1">CFD</div>
+  <div class="correction-label" data-edit="1">模型修正</div>
+</div>
+</body>
+</html>

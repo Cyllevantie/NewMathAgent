@@ -422,23 +422,20 @@
       <radialGradient id="wmSky" cx="50%" cy="38%" r="60%">
         <stop offset="0%" stop-color="#EAF5FC"/>
         <stop offset="68%" stop-color="var(--c3-tint, #CBE4F4)"/>
-        <stop offset="100%" stop-color="#B9DCF0"/>
+        <stop offset="100%" stop-color="var(--c3-tint)"/>
       </radialGradient>
       <clipPath id="innerDiscClip">
         <circle cx="580" cy="452" r="144"/>
       </clipPath>
       <marker id="arrDarkSm" markerWidth="8" markerHeight="8" refX="5" refY="4" orient="auto">
-        <path d="M0,1 L7,4 L0,7 Z" fill="var(--c5, #3F3D3E)"/>
+        <path d="M0,1L7,4L0,7Z" fill="var(--c5, #3F3D3E)"/>
       </marker>
     </defs>
 
     <!-- 1. Unified Mint-Green Container + Neck + Outer Halo of Center World Model -->
     <circle cx="580" cy="452" r="174" fill="var(--c1-tint, #B1DCC6)"/>
     <!-- Smooth flared neck bridging center circle and bottom panel -->
-    <path d="M 468 574
-             C 446 616, 404 636, 338 638
-             L 822 638
-             C 756 636, 714 616, 692 574 Z"
+    <path d="M468 574C446 616, 404 636, 338 638L822 638C756 636, 714 616, 692 574Z"
           fill="var(--c1-tint, #B1DCC6)"/>
     <!-- Bottom large rounded mint panel -->
     <rect x="14" y="636" width="1132" height="344" rx="54" ry="54" fill="var(--c1-tint, #B1DCC6)"/>
@@ -451,47 +448,36 @@
       <ellipse cx="508" cy="356" rx="22" ry="10" fill="#FFFFFF" opacity="0.88"/>
       <ellipse cx="634" cy="348" rx="30" ry="9" fill="#FFFFFF" opacity="0.72"/>
       <!-- Soft distant hills -->
-      <path d="M 432 456 Q 505 408 584 446 Q 656 410 730 456 L 730 598 L 432 598 Z" fill="#DDEEF5"/>
-      <path d="M 432 492 Q 520 454 605 486 Q 674 460 730 490 L 730 598 L 432 598 Z" fill="var(--c1-tint, #B1DCC6)" opacity="0.65"/>
+      <path d="M432 456Q505 408 584 446Q656 410 730 456L730 598L432 598Z" fill="var(--c3-soft)"/>
+      <path d="M432 492Q520 454 605 486Q674 460 730 490L730 598L432 598Z" fill="var(--c1-tint, #B1DCC6)" opacity="0.65"/>
       <!-- Left geometric wind-node / sensor tower -->
       <line x1="518" y1="366" x2="518" y2="418" stroke="#FFFFFF" stroke-width="3.5"/>
-      <path d="M 518 366 L 500 356 M 518 366 L 535 358 M 518 366 L 518 386" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+      <path d="M518 366L500 356M518 366L535 358M518 366L518 386" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
       <circle cx="518" cy="366" r="3.5" fill="var(--c3, #1070B8)"/>
       <line x1="550" y1="378" x2="550" y2="414" stroke="#FFFFFF" stroke-width="2.6"/>
-      <path d="M 550 378 L 538 370 M 550 378 L 562 372 M 550 378 L 550 392" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M550 378L538 370M550 378L562 372M550 378L550 392" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
       <!-- Central stylized agent silhouette (geometric) -->
       <circle cx="586" cy="356" r="7" fill="var(--c3, #1070B8)"/>
-      <path d="M 580 366 L 592 366 L 596 388 L 590 409 L 585 409 L 585 391 L 580 409 L 575 409 L 578 386 Z" fill="var(--c4, #687E80)" opacity="0.82"/>
+      <path d="M580 366L592 366L596 388L590 409L585 409L585 391L580 409L575 409L578 386Z" fill="var(--c4, #687E80)" opacity="0.82"/>
       <!-- Right geometric tree / branching node -->
       <rect x="650" y="388" width="6" height="28" rx="2" fill="var(--c6, #96A8A2)"/>
       <circle cx="653" cy="378" r="15" fill="var(--c6, #96A8A2)" opacity="0.65"/>
       <circle cx="640" cy="382" r="10" fill="var(--c1-tint, #B1DCC6)" opacity="0.85"/>
       <circle cx="666" cy="381" r="10" fill="var(--c1-tint, #B1DCC6)" opacity="0.85"/>
       <!-- Geometric orbital dashed arc -->
-      <path d="M 468 410 A 118 76 0 0 1 692 410" fill="none" stroke="var(--c3, #1070B8)" stroke-width="1.6" stroke-dasharray="5 5" opacity="0.45"/>
+      <path d="M468 410A118 76 0 0 1 692 410" fill="none" stroke="var(--c3, #1070B8)" stroke-width="1.6" stroke-dasharray="5 5" opacity="0.45"/>
     </g>
 
     <!-- 3. Left geometric hierarchical cognitive network (replacing biological brain) -->
     <g id="cog-network">
       <!-- Outer soft geometric hexagon-rounded envelope (upper predictive module) -->
-      <path d="M 40 342
-               Q 42 292, 118 286
-               L 250 286
-               Q 318 292, 324 358
-               L 322 442
-               Q 314 486, 256 492
-               L 92 492
-               Q 38 484, 38 424 Z"
+      <path d="M40 342Q42 292, 118 286L250 286Q318 292, 324 358L322 442Q314 486, 256 492L92 492Q38 484, 38 424Z"
             fill="var(--c2-tint, #F5DCE2)" stroke="var(--c6, #96A8A2)" stroke-width="2" opacity="0.88"/>
       <!-- Lower geometric internal-model module (soft rounded trapezoid) -->
-      <path d="M 192 492
-               L 304 492
-               Q 314 532, 276 558
-               Q 234 576, 198 552
-               Q 182 528, 192 492 Z"
+      <path d="M192 492L304 492Q314 532, 276 558Q234 576, 198 552Q182 528, 192 492Z"
             fill="var(--c3-tint, #CBE4F4)" stroke="var(--c6, #96A8A2)" stroke-width="2" opacity="0.88"/>
       <!-- Subtle vertical stem representing information integration -->
-      <path d="M 124 492 L 178 492 L 176 574 L 136 574 Z"
+      <path d="M124 492L178 492L176 574L136 574Z"
             fill="var(--c2-tint, #F5DCE2)" stroke="var(--c6, #96A8A2)" stroke-width="1.6" opacity="0.72"/>
 
       <!-- Geometric layered network lines & nodes inside upper envelope -->
@@ -569,13 +555,13 @@
 
     <!-- 7. Three bold green curved arrows down into white function cards -->
     <!-- Left curved arrow -> Prediction -->
-    <path d="M 480 578 C 446 626, 336 626, 224 654" fill="none" stroke="var(--c1, #4EB857)" stroke-width="7.5" stroke-linecap="round"/>
+    <path d="M480 578C446 626, 336 626, 224 654" fill="none" stroke="var(--c1, #4EB857)" stroke-width="7.5" stroke-linecap="round"/>
     <polygon points="205,660 227,642 232,664" fill="var(--c1, #4EB857)"/>
     <!-- Center straight arrow -> Perception -->
     <line x1="580" y1="594" x2="580" y2="652" stroke="var(--c1, #4EB857)" stroke-width="7.5" stroke-linecap="round"/>
     <polygon points="580,670 568,646 592,646" fill="var(--c1, #4EB857)"/>
     <!-- Right curved arrow -> Action output -->
-    <path d="M 680 578 C 714 626, 824 626, 936 654" fill="none" stroke="var(--c1, #4EB857)" stroke-width="7.5" stroke-linecap="round"/>
+    <path d="M680 578C714 626, 824 626, 936 654" fill="none" stroke="var(--c1, #4EB857)" stroke-width="7.5" stroke-linecap="round"/>
     <polygon points="955,660 928,664 933,642" fill="var(--c1, #4EB857)"/>
   </svg>
 
@@ -620,7 +606,7 @@
     <div class="card-head">预测</div>
     <div class="example-row">
       <svg style="position:absolute; left:106px; top:-11px; width:96px; height:28px; overflow:visible;" viewBox="0 0 96 28" xmlns="http://www.w3.org/2000/svg">
-        <path d="M 4 21 Q 44 -4 80 16" fill="none" stroke="var(--c5, #3F3D3E)" stroke-width="2.1"/>
+        <path d="M4 21Q44-4 80 16" fill="none" stroke="var(--c5, #3F3D3E)" stroke-width="2.1"/>
         <polygon points="86,19 74,19 79,9" fill="var(--c5, #3F3D3E)"/>
       </svg>
       <span>智能体将读取</span>
@@ -640,7 +626,7 @@
     <div class="card-head">动作输出生成</div>
     <div class="example-row">
       <svg style="position:absolute; left:106px; top:-11px; width:96px; height:28px; overflow:visible;" viewBox="0 0 96 28" xmlns="http://www.w3.org/2000/svg">
-        <path d="M 4 21 Q 44 -4 80 16" fill="none" stroke="var(--c5, #3F3D3E)" stroke-width="2.1"/>
+        <path d="M4 21Q44-4 80 16" fill="none" stroke="var(--c5, #3F3D3E)" stroke-width="2.1"/>
         <polygon points="86,19 74,19 79,9" fill="var(--c5, #3F3D3E)"/>
       </svg>
       <span>智能体将读取</span>

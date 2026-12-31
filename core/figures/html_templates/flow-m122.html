@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>生态多物种耦合动力学与聚类分析流程图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #222222;
+    --ink-muted: #555555;
+    --grid-line: #111111;
+
+    --c1: #111111;
+    --c1-soft: #ffffff;
+    --c1-tint: #ffffff;
+    --c1-ink: #111111;
+
+    --c2: #111111;
+    --c2-soft: #ffffff;
+    --c2-tint: #ffffff;
+    --c2-ink: #111111;
+
+    --c3: #111111;
+    --c3-soft: #ffffff;
+    --c3-tint: #ffffff;
+    --c3-ink: #111111;
+
+    --c4: #111111;
+    --c4-soft: #ffffff;
+    --c4-tint: #ffffff;
+    --c4-ink: #111111;
+
+    --c5: #111111;
+    --c5-soft: #ffffff;
+    --c5-tint: #ffffff;
+    --c5-ink: #111111;
+
+    --c6: #111111;
+    --c6-soft: #ffffff;
+    --c6-tint: #ffffff;
+    --c6-ink: #111111;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 480px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Base Academic Flowchart Node */
+  .node {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.2px;
+    font-weight: 700;
+    line-height: 1.24;
+    letter-spacing: 0px;
+    padding: 2px 5px;
+  }
+
+  /* Shape Primitives */
+  .rect {
+    border-radius: 0px;
+  }
+  .oval {
+    border-radius: 50%;
+  }
+  .rrect {
+    border-radius: 7px;
+  }
+  .rrect-lg {
+    border-radius: 9px;
+  }
+
+  /* Column 1: Left Input Sharp Rectangles */
+  .col1 {
+    background: var(--c1-soft);
+    border: 1.1px solid var(--c1);
+    color: var(--c1-ink);
+  }
+  .n1 { left: 10px; top: 7.5px; width: 142.5px; height: 45px; }
+  .n2 { left: 40px; top: 90px; width: 112.5px; height: 45px; }
+  .n3 { left: 43.75px; top: 157.5px; width: 90px; height: 45px; padding: 2px 3px; }
+  .n4 { left: 43.75px; top: 225px; width: 90px; height: 45px; line-height: 1.2; }
+
+  /* Column 2: Mechanism Ellipses & Parameter Calibration Rounded Box */
+  .col2-oval {
+    background: var(--c2-soft);
+    border: 1.1px solid var(--c2);
+    color: var(--c2-ink);
+    padding: 6px 8px;
+  }
+  .col2-round {
+    background: var(--c2-tint);
+    border: 1.1px solid var(--c2);
+    color: var(--c2-ink);
+  }
+  .n5 { left: 205px; top: 22.5px; width: 127.5px; height: 82.5px; line-height: 1.24; }
+  .n6 { left: 205px; top: 172.5px; width: 127.5px; height: 82.5px; line-height: 1.28; }
+  .n7 { left: 197.5px; top: 300px; width: 142.5px; height: 45px; line-height: 1.22; }
+
+  /* Column 3: Scenario Ellipse, Sharp Analysis Rect & Rounded Assessment Box */
+  .col3-oval {
+    background: var(--c3-soft);
+    border: 1.1px solid var(--c3);
+    color: var(--c3-ink);
+    padding: 4px 8px;
+  }
+  .col3-rect {
+    background: var(--c3-soft);
+    border: 1.1px solid var(--c3);
+    color: var(--c3-ink);
+    line-height: 1.2;
+  }
+  .col3-round {
+    background: var(--c3-tint);
+    border: 1.1px solid var(--c3);
+    color: var(--c3-ink);
+    line-height: 1.22;
+  }
+  .n8  { left: 385px; top: 186px; width: 112.5px; height: 55.5px; line-height: 1.22; }
+  .n9  { left: 355px; top: 270px; width: 172.5px; height: 60px; }
+  .n10 { left: 370px; top: 375px; width: 142.5px; height: 45px; }
+
+  /* Column 4: Clustering, Trait Ellipse, Comparative Rects & Synthesis Box */
+  .col4-round {
+    background: var(--c4-tint);
+    border: 1.1px solid var(--c4);
+    color: var(--c4-ink);
+  }
+  .col4-oval {
+    background: var(--c4-soft);
+    border: 1.1px solid var(--c4);
+    color: var(--c4-ink);
+    padding: 6px 16px;
+    line-height: 1.24;
+  }
+  .col4-rect {
+    background: var(--c4-soft);
+    border: 1.1px solid var(--c4);
+    color: var(--c4-ink);
+    line-height: 1.25;
+  }
+  .n11 { left: 565px; top: 90px; width: 210px; height: 60px; line-height: 1.28; }
+  .n12 { left: 550px; top: 172.5px; width: 240px; height: 82.5px; }
+  .n13 { left: 550px; top: 277.5px; width: 225px; height: 52.5px; }
+  .n14 { left: 576.25px; top: 345px; width: 187.5px; height: 52.5px; }
+  .n15 { left: 598.75px; top: 427.5px; width: 142.5px; height: 45px; line-height: 1.22; }
+
+  /* Connector Overlay SVG */
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 480px;
+    z-index: 3;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Column 1: Base Input Rectangles -->
+  <div class="node rect col1 n1"><span data-edit="1">Logistic 增长模型</span></div>
+  <div class="node rect col1 n2"><span data-edit="1">物种间交互<br />作用机制</span></div>
+  <div class="node rect col1 n3"><span data-edit="1">种群增长率</span></div>
+  <div class="node rect col1 n4"><span data-edit="1">相对环境<br />耐受度</span></div>
+
+  <!-- Column 2: Coupled Model Ellipses & Parameter Calibration -->
+  <div class="node oval col2-oval n5"><span data-edit="1">基于交互的<br />Logistic 增长<br />动力学模型</span></div>
+  <div class="node oval col2-oval n6"><span data-edit="1">物质分解演化<br />耦合模型</span></div>
+  <div class="node rrect col2-round n7"><span data-edit="1">求解分解耦合模型<br />中的未知参数</span></div>
+
+  <!-- Column 3: Species Combination & Environmental Perturbation -->
+  <div class="node oval col3-oval n8"><span data-edit="1">三类物种的<br />特定组合</span></div>
+  <div class="node rect col3-rect n9"><span data-edit="1">研究环境变化对三类<br />物种的影响及其短期<br />与长期演化趋势</span></div>
+  <div class="node rrect col3-round n10"><span data-edit="1">评估气候与环境<br />模式波动的影响</span></div>
+
+  <!-- Column 4: Clustering, Trait Extraction & Diversity Conclusion -->
+  <div class="node rrect-lg col4-round n11"><span data-edit="1">采用 K-means 算法对采集的<br />物种特征数据集进行聚类</span></div>
+  <div class="node oval col4-oval n12"><span data-edit="1">获得具有特定性状的群落<br />（如高增长率及对环境变化<br />耐受稳健性较弱等特征）</span></div>
+  <div class="node rect col4-rect n13"><span data-edit="1">分析不同物种及物种组合<br />在不同环境下的优劣势</span></div>
+  <div class="node rect col4-rect n14"><span data-edit="1">刻画群落多样性对系统<br />分解速率的影响规律</span></div>
+  <div class="node rrect col4-round n15"><span data-edit="1">生物多样性对物质<br />循环的关键作用</span></div>
+
+  <!-- Crisp Black Vector Connectors & Arrowheads -->
+  <svg class="wires" viewBox="0 0 800 480" width="800" height="480" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" viewBox="0 0 9 9" refX="8.4" refY="4.5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M0,1 L8.5,4.5 L0,8 L2.1,4.5 Z" fill="var(--ink-primary)" />
+      </marker>
+    </defs>
+
+    <!-- Bracket Merge 1: (N1, N2) -> N5 -->
+    <path d="M152.5,30 L178.75,30 L178.75,112.5 L152.5,112.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.05" />
+    <line x1="178.75" y1="63.75" x2="204.5" y2="63.75" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr)" />
+
+    <!-- Bracket Merge 2: (N3, N4) -> N6 -->
+    <path d="M133.75,180 L169,180 L169,247.5 L133.75,247.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.05" />
+    <line x1="169" y1="213.75" x2="204.5" y2="213.75" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr)" />
+
+    <!-- Column 2 vertical connectors -->
+    <!-- N5 -> N6 (down) -->
+    <line x1="268.75" y1="105" x2="268.75" y2="172" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr)" />
+    <!-- N7 -> N6 (up) -->
+    <line x1="268.75" y1="300" x2="268.75" y2="255.5" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr)" />
+
+    <!-- Horizontal main spine: N6 -> N8 -> N12 -->
+    <line x1="332.5" y1="213.75" x2="384.5" y2="213.75" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr)" />
+    <line x1="497.5" y1="213.75" x2="549.5" y2="213.75" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr)" />
+
+    <!-- Column 3 vertical connectors -->
+    <line x1="441.25" y1="241.5" x2="441.25" y2="269.5" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr)" />
+    <line x1="441.25" y1="330" x2="441.25" y2="374.5" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr)" />
+
+    <!-- Column 4 vertical connectors -->
+    <!-- N11 -> N12 (down) -->
+    <line x1="670" y1="150" x2="670" y2="172" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr)" />
+    <!-- N12 -> N13 (plain vertical line, faithful to original) -->
+    <line x1="670" y1="255" x2="670" y2="277.5" stroke="var(--ink-primary)" stroke-width="1.05" />
+    <!-- N13 -> N14 (down) -->
+    <line x1="670" y1="330" x2="670" y2="344.5" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr)" />
+    <!-- N14 -> N15 (down) -->
+    <line x1="670" y1="397.5" x2="670" y2="427" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr)" />
+  </svg>
+</div>
+</body>
+</html>

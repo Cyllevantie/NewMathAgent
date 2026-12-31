@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>三层水平树状研究框架与敏感性分析总览图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #364157;
+    --ink-secondary: #4a5770;
+    --ink-muted: #7c8aa2;
+    --grid-line: #e2e8f0;
+    --wire-stroke: #364157;
+
+    --c1: #964072;
+    --c1-soft: #f5ebf1;
+    --c1-tint: #e8d2df;
+    --c1-ink: #6b2950;
+
+    --c2: #879ec7;
+    --c2-soft: #eef2f8;
+    --c2-tint: #e2e8f0;
+    --c2-ink: #4b618a;
+
+    --c3: #5b729c;
+    --c3-soft: #edf1f7;
+    --c3-tint: #dbe3ef;
+    --c3-ink: #344769;
+
+    --c4: #364157;
+    --c4-soft: #eceff4;
+    --c4-tint: #d5dce6;
+    --c4-ink: #222a3a;
+
+    --c5: #b56594;
+    --c5-soft: #f8eff4;
+    --c5-tint: #efdbe7;
+    --c5-ink: #7d3a62;
+
+    --c6: #7c8da8;
+    --c6-soft: #f1f4f8;
+    --c6-tint: #e1e6ee;
+    --c6-ink: #4a586e;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 448px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Crisp uniform rounded-elbow connector wires */
+  .wires-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 448px;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* Level 0: Root focal node */
+  .root-node {
+    position: absolute;
+    left: 5px;
+    top: 199px;
+    width: 154px;
+    height: 53px;
+    background: var(--c1);
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 10px;
+    z-index: 2;
+    text-align: center;
+  }
+  .root-title {
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--canvas-bg);
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+  }
+
+  /* Level 1: Middle branch nodes (borderless flat steel-blue pills) */
+  .branch-node {
+    position: absolute;
+    left: 238px;
+    width: 321px;
+    background: var(--c2);
+    border-radius: 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0 14px;
+    z-index: 2;
+    text-align: center;
+  }
+  .branch-1 {
+    top: 26px;
+    height: 54px;
+  }
+  .branch-2 {
+    top: 214px;
+    height: 35px;
+  }
+  .branch-3 {
+    top: 381px;
+    height: 35px;
+  }
+  .branch-line {
+    font-size: 15.6px;
+    font-weight: 700;
+    line-height: 1.36;
+    color: var(--canvas-bg);
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+  }
+
+  /* Level 2: Leaf sub-nodes (borderless flat pale cool gray-blue pills) */
+  .leaf-node {
+    position: absolute;
+    left: 601px;
+    width: 234px;
+    background: var(--c2-tint);
+    border-radius: 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0 10px;
+    z-index: 2;
+    text-align: center;
+  }
+  .leaf-1line {
+    height: 29px;
+  }
+  .leaf-2line {
+    height: 48px;
+  }
+  .leaf-line {
+    font-size: 14.9px;
+    font-weight: 500;
+    line-height: 1.32;
+    color: var(--ink-primary);
+    letter-spacing: 0.1px;
+    white-space: nowrap;
+  }
+
+  /* Group 1 vertical slots (yc: 19.5, 53.0, 86.5) */
+  .l-1a { top: 5px; }
+  .l-1b { top: 38.5px; }
+  .l-1c { top: 72px; }
+
+  /* Group 2 vertical slots (yc: 152.5, 205.0, 257.5, 310.0) */
+  .l-2a { top: 128.5px; }
+  .l-2b { top: 181px; }
+  .l-2c { top: 233.5px; }
+  .l-2d { top: 286px; }
+
+  /* Group 3 vertical slots (yc: 377.0, 420.0) */
+  .l-3a { top: 362.5px; }
+  .l-3b { top: 396px; }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Authentic XMind diagonal + rounded-elbow connectors -->
+  <svg class="wires-svg" viewBox="0 0 840 448" xmlns="http://www.w3.org/2000/svg">
+    <!-- Primary root -> 3 branches (stroke-width 2.1) -->
+    <g fill="none" stroke="var(--ink-primary)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 159 225.5 L 169 225.5" />
+      <path d="M 169 225.5 L 197.5 84 Q 203.8 53, 221 53 L 238 53" />
+      <path d="M 169 225.5 L 200 230.6 Q 204.5 231.5, 213 231.5 L 238 231.5" />
+      <path d="M 169 225.5 L 197.5 367 Q 203.8 398.5, 221 398.5 L 238 398.5" />
+    </g>
+
+    <!-- Secondary branches -> 9 leaves (stroke-width 1.55) -->
+    <g fill="none" stroke="var(--ink-primary)" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Branch 1 -> Group 1 -->
+      <path d="M 559 53 L 569.5 53" />
+      <path d="M 569.5 53 L 579.5 29.9 Q 584 19.5, 592.5 19.5 L 601 19.5" />
+      <path d="M 569.5 53 L 601 53" />
+      <path d="M 569.5 53 L 579.5 76.1 Q 584 86.5, 592.5 86.5 L 601 86.5" />
+
+      <!-- Branch 2 -> Group 2 -->
+      <path d="M 559 231.5 L 569.5 231.5" />
+      <path d="M 569.5 231.5 L 582.5 166.1 Q 585.2 152.5, 593.5 152.5 L 601 152.5" />
+      <path d="M 569.5 231.5 L 580.2 213.4 Q 585.2 205.0, 593.5 205.0 L 601 205.0" />
+      <path d="M 569.5 231.5 L 580.2 249.6 Q 585.2 257.5, 593.5 257.5 L 601 257.5" />
+      <path d="M 569.5 231.5 L 582.5 296.4 Q 585.2 310.0, 593.5 310.0 L 601 310.0" />
+
+      <!-- Branch 3 -> Group 3 -->
+      <path d="M 559 398.5 L 569.5 398.5" />
+      <path d="M 569.5 398.5 L 580.0 384.1 Q 585.2 377.0, 593.5 377.0 L 601 377.0" />
+      <path d="M 569.5 398.5 L 580.0 412.9 Q 585.2 420.0, 593.5 420.0 L 601 420.0" />
+    </g>
+  </svg>
+
+  <!-- Root node -->
+  <div class="root-node">
+    <div class="root-title" data-edit="1">研究工作总览</div>
+  </div>
+
+  <!-- Middle branches -->
+  <div class="branch-node branch-1">
+    <div class="branch-line" data-edit="1">构建基于年龄结构分组的离散种群</div>
+    <div class="branch-line" data-edit="1">多阶段动力学演化模型</div>
+  </div>
+
+  <div class="branch-node branch-2">
+    <div class="branch-line" data-edit="1">模型多情景应用与系统结构分析</div>
+  </div>
+
+  <div class="branch-node branch-3">
+    <div class="branch-line" data-edit="1">模型敏感性分析</div>
+  </div>
+
+  <!-- Group 1 leaves -->
+  <div class="leaf-node leaf-1line l-1a">
+    <div class="leaf-line" data-edit="1">年龄阶段划分</div>
+  </div>
+  <div class="leaf-node leaf-1line l-1b">
+    <div class="leaf-line" data-edit="1">幼年群体生长动力学建模</div>
+  </div>
+  <div class="leaf-node leaf-1line l-1c">
+    <div class="leaf-line" data-edit="1">成年群体繁殖演化建模</div>
+  </div>
+
+  <!-- Group 2 leaves -->
+  <div class="leaf-node leaf-2line l-2a">
+    <div class="leaf-line" data-edit="1">种群结构比例变化</div>
+    <div class="leaf-line" data-edit="1">对生态系统的影响</div>
+  </div>
+  <div class="leaf-node leaf-2line l-2b">
+    <div class="leaf-line" data-edit="1">结构比例演化对种群</div>
+    <div class="leaf-line" data-edit="1">发展的利弊权衡分析</div>
+  </div>
+  <div class="leaf-node leaf-2line l-2c">
+    <div class="leaf-line" data-edit="1">种群结构比例变化对</div>
+    <div class="leaf-line" data-edit="1">生态系统稳定性的影响</div>
+  </div>
+  <div class="leaf-node leaf-2line l-2d">
+    <div class="leaf-line" data-edit="1">种群结构比例变化对</div>
+    <div class="leaf-line" data-edit="1">关联共生种群的耦合效应</div>
+  </div>
+
+  <!-- Group 3 leaves -->
+  <div class="leaf-node leaf-1line l-3a">
+    <div class="leaf-line" data-edit="1">核心模型参数扰动分析</div>
+  </div>
+  <div class="leaf-node leaf-2line l-3b">
+    <div class="leaf-line" data-edit="1">引入人工干预策略与</div>
+    <div class="leaf-line" data-edit="1">关联种群耦合情景仿真</div>
+  </div>
+</div>
+</body>
+</html>

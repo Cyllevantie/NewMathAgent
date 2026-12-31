@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>五阶段递进式评价调控与检验研究路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1a1a1a;
+    --ink-secondary: #333333;
+    --ink-muted: #858585;
+    --grid-line: #d7e0ea;
+
+    /* Exact native MCM O-award palette eyedropped from original PNG */
+    --c1: #089395;
+    --c1-soft: #d7f1f1;
+    --c1-tint: #006072;
+    --c1-ink: #001219;
+
+    --c2: #ee9b00;
+    --c2-soft: #fdf0d5;
+    --c2-tint: #d97c00;
+    --c2-ink: #cc6600;
+
+    --c3: #dd4b07;
+    --c3-soft: #fbe3d7;
+    --c3-tint: #ac1e11;
+    --c3-ink: #811d20;
+
+    --c4: #e9d6a4;
+    --c4-soft: #f7f0dc;
+    --c4-tint: #cbbd98;
+    --c4-ink: #b4a783;
+
+    --c5: #91d3c0;
+    --c5-soft: #e3f4ef;
+    --c5-tint: #68bfa6;
+    --c5-ink: #1b2824;
+
+    --c6: #3a3a3a;
+    --c6-soft: #ededed;
+    --c6-tint: #c4c4c4;
+    --c6-ink: #222222;
+
+    /* Semantic dark border & icon accents */
+    --inner-border: rgba(15, 15, 15, 0.58);
+    --plus-accent: color-mix(in srgb, var(--c3) 92%, #ffffff);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 326px;
+    padding: 10px 10px 10px 10px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .stage-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  .col-1 { width: 226px; }
+  .col-2 { width: 120px; }
+  .col-3 { width: 197px; }
+  .col-4 { width: 124px; }
+  .col-5 { width: 81px; }
+
+  .stage-icon {
+    width: 38px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .stage-icon svg {
+    width: 36px;
+    height: 36px;
+    display: block;
+  }
+
+  .stage-label {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 20px;
+    height: 20px;
+    margin-top: 3px;
+    letter-spacing: 0.3px;
+    text-align: center;
+    color: var(--ink-primary);
+  }
+
+  .stage-brace {
+    width: 100%;
+    height: 11px;
+    margin-top: 1px;
+    flex-shrink: 0;
+  }
+
+  .stage-brace svg {
+    width: 100%;
+    height: 11px;
+    display: block;
+  }
+
+  .stage-box {
+    width: 100%;
+    height: 228px;
+    margin-top: 7px;
+    border-radius: 0px;
+    border: 1.75px dashed var(--ink-primary);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  .col-1 .stage-box {
+    background: var(--c1);
+    padding: 10px 7px;
+    justify-content: space-between;
+  }
+
+  .col-2 .stage-box {
+    background: var(--c2);
+    padding: 15px 9px 22px 9px;
+    align-items: center;
+    justify-content: flex-start;
+  }
+
+  .col-3 .stage-box {
+    background: var(--c3);
+    padding: 4px 7px 6px 7px;
+    align-items: center;
+    justify-content: flex-start;
+  }
+
+  .col-4 .stage-box {
+    background: var(--c4);
+    padding: 4px 9px 18px 9px;
+    align-items: center;
+    justify-content: flex-start;
+  }
+
+  .col-5 .stage-box {
+    background: var(--c5);
+    padding: 10px 5px;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Inter-column arrow gap */
+  .arrow-gap {
+    width: 18px;
+    flex-shrink: 0;
+    margin-top: 78px;
+    height: 228px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .arrow-gap svg {
+    width: 18px;
+    height: 16px;
+    display: block;
+  }
+
+  /* Column 1 nested dark-teal groups & near-black cards */
+  .c1-group {
+    background: var(--c1-tint);
+    border: 1px solid var(--inner-border);
+    border-radius: 0px;
+    padding: 5px 7px 7px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .c1-group.bottom-group {
+    padding: 5px 7px 8px 7px;
+  }
+
+  .group-title {
+    font-size: 14.5px;
+    font-weight: 700;
+    text-align: center;
+    line-height: 19px;
+    color: #ffffff;
+    letter-spacing: 0.3px;
+  }
+
+  .c1-grid-2x2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 8px;
+  }
+
+  .c1-grid-2x1 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .c1-card {
+    background: var(--c1-ink);
+    border: 1px solid color-mix(in srgb, var(--c1) 90%, transparent);
+    border-radius: 0px;
+    height: 34px;
+    padding: 2px 3px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.18;
+    color: #ffffff;
+  }
+
+  .c1-card.model-card {
+    height: 40px;
+    line-height: 1.2;
+  }
+
+  /* Column headers inside stage boxes (Cols 2, 3, 4) */
+  .box-title {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 20px;
+    text-align: center;
+    color: var(--ink-primary);
+    letter-spacing: 0.2px;
+    flex-shrink: 0;
+  }
+
+  .col-2 .box-title {
+    margin-bottom: 14px;
+  }
+
+  .col-3 .box-title {
+    margin-bottom: 5px;
+  }
+
+  .col-4 .box-title {
+    margin-bottom: 8px;
+  }
+
+  /* Column 2 cards */
+  .c2-card {
+    width: 100%;
+    background: var(--c2-ink);
+    border: 1px solid var(--inner-border);
+    border-radius: 0px;
+    height: 47px;
+    padding: 4px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.28;
+    color: #ffffff;
+  }
+
+  .v-arrow {
+    width: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .v-arrow svg {
+    width: 12px;
+    height: 100%;
+    display: block;
+  }
+
+  .col-2 .v-arrow {
+    height: 36px;
+  }
+
+  /* Column 3 nested crimson group, 3 dark maroon bars, & ODE box */
+  .c3-body {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .c3-group {
+    width: 100%;
+    background: var(--c3-tint);
+    border: 1px solid var(--inner-border);
+    border-radius: 0px;
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .c3-bar {
+    width: 100%;
+    background: var(--c3-ink);
+    border: 1px solid var(--inner-border);
+    border-radius: 0px;
+    height: 32px;
+    padding: 2px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.18;
+    color: #ffffff;
+  }
+
+  .col-3 .v-arrow {
+    height: 12px;
+  }
+
+  .c3-model-box {
+    width: 100%;
+    background: var(--c3-tint);
+    border: 1px solid var(--inner-border);
+    border-radius: 0px;
+    height: 55px;
+    padding: 4px 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.32;
+    color: #ffffff;
+  }
+
+  /* Column 4 cards */
+  .c4-card {
+    width: 100%;
+    background: var(--c4-ink);
+    border: 1px solid var(--inner-border);
+    border-radius: 0px;
+    height: 45px;
+    padding: 4px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.28;
+    color: #ffffff;
+  }
+
+  .c4-card.tall {
+    height: 82px;
+    padding: 6px 4px;
+    line-height: 1.36;
+  }
+
+  .col-4 .v-arrow {
+    height: 29px;
+  }
+
+  /* Column 5 clean direct text on mint fill */
+  .c5-text {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.5;
+    color: var(--c5-ink);
+    text-align: center;
+    letter-spacing: 0.2px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Column 1: Question 1 -->
+  <div class="stage-col col-1">
+    <div class="stage-icon">
+      <!-- Solid dark easel chart with white rising trend arrow -->
+      <svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect x="16.4" y="4.5" width="3.2" height="3.2" rx="0.6" fill="var(--c6-ink)"/>
+        <rect x="5" y="7.5" width="26" height="17.5" rx="1.2" fill="var(--c6-ink)"/>
+        <rect x="4" y="24" width="28" height="2" rx="0.5" fill="var(--c6-ink)"/>
+        <line x1="14" y1="25.5" x2="9" y2="32.5" stroke="var(--c6-ink)" stroke-width="2.4" stroke-linecap="square"/>
+        <line x1="22" y1="25.5" x2="27" y2="32.5" stroke="var(--c6-ink)" stroke-width="2.4" stroke-linecap="square"/>
+        <polyline points="9.5,20.5 15.2,14.8 18.2,17.8 25.2,11.2" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+        <polyline points="21.4,11.2 25.4,11.2 25.4,15.2" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="stage-label" data-edit="1">问题一</div>
+    <div class="stage-brace">
+      <svg viewBox="0 0 226 11" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M 6 10 Q 6 6.2 12 6.2 L 107 6.2 Q 113 6.2 113 1.8 Q 113 6.2 119 6.2 L 214 6.2 Q 220 6.2 220 10" fill="none" stroke="var(--ink-secondary)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="stage-box">
+      <div class="c1-group">
+        <div class="group-title" data-edit="1">评价指标体系</div>
+        <div class="c1-grid-2x2">
+          <div class="c1-card" data-edit="1">环境生态风险</div>
+          <div class="c1-card" data-edit="1">生物种群风险</div>
+          <div class="c1-card" data-edit="1">社会人文风险</div>
+          <div class="c1-card" data-edit="1">能源消耗风险</div>
+        </div>
+      </div>
+      <div class="c1-group bottom-group">
+        <div class="group-title" data-edit="1">综合评价模型</div>
+        <div class="c1-grid-2x1">
+          <div class="c1-card model-card" data-edit="1">熵权法<br>EWM</div>
+          <div class="c1-card model-card" data-edit="1">综合排序<br>TOPSIS</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Arrow 1 -> 2 -->
+  <div class="arrow-gap">
+    <svg viewBox="0 0 18 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <line x1="0.5" y1="8" x2="12.5" y2="8" stroke="var(--c6)" stroke-width="1.4"/>
+      <polygon points="11.2,4.8 17.5,8 11.2,11.2" fill="var(--c6)"/>
+    </svg>
+  </div>
+
+  <!-- Column 2: Question 2 -->
+  <div class="stage-col col-2">
+    <div class="stage-icon">
+      <!-- Dark-outlined white clipboard with dark A and red + -->
+      <svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect x="7.5" y="6.2" width="21" height="26.5" rx="2.4" fill="#ffffff" stroke="var(--c6)" stroke-width="2"/>
+        <rect x="13" y="3.5" width="10" height="4.8" rx="1.8" fill="#ffffff" stroke="var(--c6)" stroke-width="1.9"/>
+        <line x1="15.5" y1="5.9" x2="20.5" y2="5.9" stroke="var(--c6)" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M11.8 23.8 L15.2 14.4 L18.6 23.8 M13 21 L17.4 21" fill="none" stroke="var(--c6)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M20.4 19 H25.4 M22.9 16.5 V21.5" fill="none" stroke="var(--plus-accent)" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="stage-label" data-edit="1">问题二</div>
+    <div class="stage-brace">
+      <svg viewBox="0 0 120 11" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M 4 10 Q 4 6.2 10 6.2 L 54 6.2 Q 60 6.2 60 1.8 Q 60 6.2 66 6.2 L 110 6.2 Q 116 6.2 116 10" fill="none" stroke="var(--ink-secondary)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="stage-box">
+      <div class="box-title" data-edit="1">案例分析</div>
+      <div class="c2-card" data-edit="1">选取四类<br>典型区域</div>
+      <div class="v-arrow">
+        <svg viewBox="0 0 12 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <line x1="6" y1="0" x2="6" y2="29.5" stroke="var(--ink-secondary)" stroke-width="1.3"/>
+          <polygon points="2.8,28.5 6,35.5 9.2,28.5" fill="var(--ink-secondary)"/>
+        </svg>
+      </div>
+      <div class="c2-card" data-edit="1">应用综合<br>评价模型</div>
+    </div>
+  </div>
+
+  <!-- Arrow 2 -> 3 -->
+  <div class="arrow-gap">
+    <svg viewBox="0 0 18 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <line x1="0.5" y1="8" x2="12.5" y2="8" stroke="var(--c6)" stroke-width="1.4"/>
+      <polygon points="11.2,4.8 17.5,8 11.2,11.2" fill="var(--c6)"/>
+    </svg>
+  </div>
+
+  <!-- Column 3: Question 3 -->
+  <div class="stage-col col-3">
+    <div class="stage-icon">
+      <!-- Solid medium-gray report sheet with stacked side page, white text lines & white trend line -->
+      <svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect x="6.5" y="5" width="20.5" height="26" rx="0.8" fill="var(--ink-muted)"/>
+        <line x1="29.2" y1="7.5" x2="29.2" y2="29" stroke="var(--ink-muted)" stroke-width="1.8" stroke-linecap="round"/>
+        <line x1="10.2" y1="10" x2="23.2" y2="10" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+        <line x1="10.2" y1="14" x2="23.2" y2="14" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+        <line x1="10.2" y1="18" x2="18.2" y2="18" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+        <polyline points="10.2,26.8 14.5,22.8 17.8,25.2 23.4,20.2" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="stage-label" data-edit="1">问题三</div>
+    <div class="stage-brace">
+      <svg viewBox="0 0 197 11" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M 5 10 Q 5 6.2 11 6.2 L 92.5 6.2 Q 98.5 6.2 98.5 1.8 Q 98.5 6.2 104.5 6.2 L 186 6.2 Q 192 6.2 192 10" fill="none" stroke="var(--ink-secondary)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="stage-box">
+      <div class="box-title" data-edit="1">调控策略</div>
+      <div class="c3-body">
+        <div class="c3-group">
+          <div class="c3-bar" data-edit="1">优化核心要素品质</div>
+          <div class="c3-bar" data-edit="1">重构区域空间布局</div>
+          <div class="c3-bar" data-edit="1">降低系统扰动强度</div>
+        </div>
+        <div class="v-arrow">
+          <svg viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <line x1="6" y1="0" x2="6" y2="7" stroke="var(--ink-secondary)" stroke-width="1.3"/>
+            <polygon points="3.2,6 6,11.6 8.8,6" fill="var(--ink-secondary)"/>
+          </svg>
+        </div>
+        <div class="c3-model-box" data-edit="1">构建微分方程模型<br>探讨策略干预影响</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Arrow 3 -> 4 -->
+  <div class="arrow-gap">
+    <svg viewBox="0 0 18 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <line x1="0.5" y1="8" x2="12.5" y2="8" stroke="var(--c6)" stroke-width="1.4"/>
+      <polygon points="11.2,4.8 17.5,8 11.2,11.2" fill="var(--c6)"/>
+    </svg>
+  </div>
+
+  <!-- Column 4: Question 4 -->
+  <div class="stage-col col-4">
+    <div class="stage-icon">
+      <!-- Solid medium-gray descending bars + magnifying glass + bottom baseline -->
+      <svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect x="4" y="5.5" width="5.6" height="21.5" rx="1.4" fill="var(--ink-muted)"/>
+        <rect x="12.4" y="12" width="5.6" height="15" rx="1.4" fill="var(--ink-muted)"/>
+        <rect x="20.8" y="21.5" width="4.6" height="5.5" rx="1" fill="var(--ink-muted)"/>
+        <rect x="2.5" y="29" width="25.5" height="2.4" rx="1.1" fill="var(--ink-muted)"/>
+        <circle cx="25.2" cy="15.8" r="5" fill="#ffffff" stroke="var(--ink-muted)" stroke-width="2.4"/>
+        <line x1="28.8" y1="19.6" x2="33" y2="24.5" stroke="var(--ink-muted)" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="stage-label" data-edit="1">问题四</div>
+    <div class="stage-brace">
+      <svg viewBox="0 0 124 11" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M 4 10 Q 4 6.2 10 6.2 L 56 6.2 Q 62 6.2 62 1.8 Q 62 6.2 68 6.2 L 114 6.2 Q 120 6.2 120 10" fill="none" stroke="var(--ink-secondary)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="stage-box">
+      <div class="box-title" data-edit="1">策略检验</div>
+      <div class="c4-card" data-edit="1">选取两处<br>对比区域</div>
+      <div class="v-arrow">
+        <svg viewBox="0 0 12 29" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <line x1="6" y1="0" x2="6" y2="22.5" stroke="var(--ink-secondary)" stroke-width="1.3"/>
+          <polygon points="2.8,21.5 6,28.5 9.2,21.5" fill="var(--ink-secondary)"/>
+        </svg>
+      </div>
+      <div class="c4-card tall" data-edit="1">评估并辨识<br>最为有效的<br>干预调控策略</div>
+    </div>
+  </div>
+
+  <!-- Arrow 4 -> 5 -->
+  <div class="arrow-gap">
+    <svg viewBox="0 0 18 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <line x1="0.5" y1="8" x2="12.5" y2="8" stroke="var(--c6)" stroke-width="1.4"/>
+      <polygon points="11.2,4.8 17.5,8 11.2,11.2" fill="var(--c6)"/>
+    </svg>
+  </div>
+
+  <!-- Column 5: Question 5 -->
+  <div class="stage-col col-5">
+    <div class="stage-icon">
+      <!-- Dark-outlined white spiral notepad with 4 top rings & subtle bottom-right corner mark -->
+      <svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect x="7.5" y="7.2" width="21" height="25.2" rx="2.8" fill="#ffffff" stroke="var(--c6-ink)" stroke-width="2.1"/>
+        <line x1="11.6" y1="3.8" x2="11.6" y2="10" stroke="var(--c6-ink)" stroke-width="2.3" stroke-linecap="round"/>
+        <line x1="15.8" y1="3.8" x2="15.8" y2="10" stroke="var(--c6-ink)" stroke-width="2.3" stroke-linecap="round"/>
+        <line x1="20.2" y1="3.8" x2="20.2" y2="10" stroke="var(--c6-ink)" stroke-width="2.3" stroke-linecap="round"/>
+        <line x1="24.4" y1="3.8" x2="24.4" y2="10" stroke="var(--c6-ink)" stroke-width="2.3" stroke-linecap="round"/>
+        <path d="M 21.8 28.4 L 24.4 28.4 Q 25.4 28.4 25.4 27.2 L 25.4 25.2" fill="none" stroke="var(--c6-ink)" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="stage-label" data-edit="1">问题五</div>
+    <div class="stage-brace">
+      <svg viewBox="0 0 81 11" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M 3 10 Q 3 6.2 8 6.2 L 35.5 6.2 Q 40.5 6.2 40.5 1.8 Q 40.5 6.2 45.5 6.2 L 73 6.2 Q 78 6.2 78 10" fill="none" stroke="var(--ink-secondary)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="stage-box">
+      <div class="c5-text" data-edit="1">编制科普<br>宣传简报<br>推广最优<br>调控策略</div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

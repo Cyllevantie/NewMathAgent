@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m099 多模型耦合资源分配与拍卖博弈研究框架</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #1A1A1A;
+    --ink-secondary: #333333;
+    --ink-muted: #7F7F7F;
+    --grid-line: #D6D6D6;
+
+    /* c1: Model 1 — Steel Blue */
+    --c1: #3F689E;
+    --c1-soft: #EEF3F9;
+    --c1-tint: #A1B8E1;
+    --c1-ink: #155183;
+
+    /* c2: Model 3 — Forest Teal */
+    --c2: #44766A;
+    --c2-soft: #EEF5F3;
+    --c2-tint: #94BFAC;
+    --c2-ink: #2C534A;
+
+    /* c3: Model 2 — Dusty Rose */
+    --c3: #CD7792;
+    --c3-soft: #FBF1F4;
+    --c3-tint: #E5B2C2;
+    --c3-ink: #884F82;
+
+    /* c4: Deep Violet & Micro Accents */
+    --c4: #684D90;
+    --c4-soft: #F3EFF9;
+    --c4-tint: #A6BEFD;
+    --c4-ink: #6600FF;
+
+    /* c5: Bottom — Golden Yellow & Vibrant Orange */
+    --c5: #FFC000;
+    --c5-soft: #FFF9E6;
+    --c5-tint: #FF9900;
+    --c5-ink: #ED7D31;
+
+    /* c6: Bottom Arrows — Warm Maroon */
+    --c6: #8E4B42;
+    --c6-soft: #F7ECEA;
+    --c6-tint: #D6D6D6;
+    --c6-ink: #63312A;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: #FFFFFF;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 560px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Outer Thick Dashed Zone Frames (exact 1:1 SVG layer) */
+  .frame-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 560px;
+    pointer-events: none;
+  }
+
+  /* Zone Titles — plain bold sans-serif, NO pill, NO border, NO icon */
+  .z-title {
+    position: absolute;
+    text-align: center;
+    font-weight: 700;
+    line-height: 1.18;
+    letter-spacing: 0.2px;
+  }
+
+  .z-title.m1 {
+    left: 16px;
+    top: 11px;
+    width: 404px;
+    color: var(--c1);
+    font-size: 21.5px;
+  }
+
+  .z-title.m2 {
+    left: 16px;
+    top: 344px;
+    width: 404px;
+    color: var(--c3);
+    font-size: 21px;
+  }
+
+  .z-title.m3 {
+    left: 462px;
+    top: 11px;
+    width: 326px;
+    color: var(--c2);
+    font-size: 21.5px;
+  }
+
+  /* Sharp 90-degree Academic Boxes — pure white fill, crisp thin solid border */
+  .rect-box {
+    position: absolute;
+    background: #FFFFFF;
+    border-radius: 0px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-weight: 700;
+    line-height: 1.26;
+    padding: 2px 6px;
+  }
+
+  .box-m1 {
+    border: 1.25px solid var(--c1);
+    color: var(--c1);
+    font-size: 19px;
+  }
+
+  .box-m2 {
+    border: 1.2px solid var(--c3);
+    color: var(--c3);
+    font-size: 18px;
+  }
+
+  .box-m3 {
+    border: 1.2px solid var(--c2);
+    color: var(--c2);
+    font-size: 18.5px;
+  }
+
+  .box-bot {
+    border: 1.2px solid var(--c5);
+    color: var(--c5-ink);
+    font-size: 18.5px;
+    line-height: 1.25;
+  }
+
+  /* Embedded Two-Dam Series Schematic (NO wrapper box) */
+  .dam-layer {
+    position: absolute;
+    left: 6px;
+    top: 204px;
+    width: 212px;
+    height: 102px;
+  }
+
+  /* Embedded Auction Theory Feedback Diagram (NO wrapper box) */
+  .micro-layer {
+    position: absolute;
+    left: 460px;
+    top: 104px;
+    width: 332px;
+    height: 186px;
+  }
+
+  .micro-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 332px;
+    height: 186px;
+    pointer-events: none;
+  }
+
+  /* Auction Micro-Diagram Chips — Bold Serif, distinct original fills & borders */
+  .chip {
+    position: absolute;
+    border-radius: 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 14.3px;
+    font-weight: 700;
+    line-height: 1.06;
+    padding: 1px 2px;
+  }
+
+  .chip-shortage {
+    background: var(--c2-tint);
+    border: 1.3px solid var(--ink-primary);
+    color: var(--ink-primary);
+  }
+
+  .chip-waste {
+    background: var(--c4-tint);
+    border: 1.3px solid var(--ink-primary);
+    color: var(--ink-primary);
+  }
+
+  .chip-fine {
+    background: #FFFFFF;
+    border: 1.3px solid var(--c3);
+    color: var(--c3);
+  }
+
+  .chip-water {
+    background: color-mix(in srgb, var(--c1-tint) 45%, #9AD0F2);
+    border: 1.3px solid var(--ink-primary);
+    color: var(--ink-primary);
+  }
+
+  .chip-renew {
+    background: var(--c4);
+    border: 1.3px solid var(--ink-primary);
+    color: #FFFFFF;
+  }
+
+  .chip-funds {
+    background: #FFFFFF;
+    border: 1.4px solid var(--c5-tint);
+    color: var(--c5-tint);
+  }
+
+  .chip-auction {
+    background: var(--c2-tint);
+    border: 1.3px solid var(--ink-primary);
+    color: #FFFFFF;
+  }
+
+  .chip-invest {
+    background: var(--grid-line);
+    border: 1.4px solid var(--c5-tint);
+    color: var(--c5-tint);
+  }
+
+  /* Auction Edge Labels — crisp italic sans-serif directly on white */
+  .m-lbl {
+    position: absolute;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 14.3px;
+    font-weight: 600;
+    font-style: italic;
+    line-height: 1.04;
+    color: var(--ink-primary);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .m-lbl.rose {
+    color: var(--c3);
+  }
+
+  /* Main Thick Open-Chevron Connectors Layer */
+  .arrows-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 560px;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- 1. Four Thick Chunky Dashed Outer Frames (exact sharp 90deg corners, pure white interior) -->
+  <svg class="frame-svg" width="800" height="560" viewBox="0 0 800 560" xmlns="http://www.w3.org/2000/svg">
+    <!-- Model 1 Top-Left Blue Dashed Box -->
+    <rect x="2.5" y="2.5" width="431" height="311" fill="none"
+          stroke="color-mix(in srgb, var(--c1) 82%, #FFFFFF)" stroke-width="5"
+          stroke-dasharray="19 13.5" stroke-dashoffset="6"/>
+    <!-- Model 2 Mid-Left Dusty Rose Dashed Box -->
+    <rect x="2.5" y="331.5" width="431" height="115" fill="none"
+          stroke="var(--c3)" stroke-width="5"
+          stroke-dasharray="19 13.5" stroke-dashoffset="6"/>
+    <!-- Model 3 Right Forest Teal Dashed Box -->
+    <rect x="452.5" y="2.5" width="345" height="444" fill="none"
+          stroke="var(--c2)" stroke-width="5"
+          stroke-dasharray="19 13.5" stroke-dashoffset="6"/>
+    <!-- Bottom Full-Width Golden Yellow Dashed Box -->
+    <rect x="2.5" y="466.5" width="795" height="91" fill="none"
+          stroke="var(--c5)" stroke-width="5"
+          stroke-dasharray="19 13.5" stroke-dashoffset="6"/>
+  </svg>
+
+  <!-- 2. Main Open-Chevron Thick Arrows (exact PowerPoint style across all 4 zones) -->
+  <svg class="arrows-svg" width="800" height="560" viewBox="0 0 800 560" xmlns="http://www.w3.org/2000/svg">
+    <!-- M1 Box 1 -> M1 Box 2 (Dark Navy Down Arrow) -->
+    <g stroke="var(--c1-ink)" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="224" y1="158" x2="224" y2="174"/>
+      <polyline points="217,166 224,175 231,166"/>
+    </g>
+    <!-- M1 Box 2 -> M1 Box 3 (Dark Navy Down Arrow) -->
+    <g stroke="var(--c1-ink)" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="322" y1="218" x2="322" y2="236"/>
+      <polyline points="315,228 322,237 329,228"/>
+    </g>
+
+    <!-- M2 Box 1 -> M2 Box 2 (Plum Purple Right Arrow) -->
+    <g stroke="var(--c3-ink)" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="251" y1="404" x2="269" y2="404"/>
+      <polyline points="261,397 270,404 261,411"/>
+    </g>
+
+    <!-- M3 Micro -> M3 Box 2 (Forest Teal Down Arrow) -->
+    <g stroke="var(--c2)" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="628" y1="274" x2="628" y2="303"/>
+      <polyline points="620,294 628,304 636,294"/>
+    </g>
+    <!-- M3 Box 2 -> M3 Box 3 (Forest Teal Down Arrow) -->
+    <g stroke="var(--c2)" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="628" y1="364" x2="628" y2="383"/>
+      <polyline points="620,374 628,384 636,374"/>
+    </g>
+
+    <!-- Bottom Row 3 Maroon Right Arrows -->
+    <g stroke="var(--c6)" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <!-- 1 -> 2 -->
+      <line x1="220" y1="512" x2="239" y2="512"/>
+      <polyline points="231,505 240,512 231,519"/>
+      <!-- 2 -> 3 -->
+      <line x1="436" y1="512" x2="455" y2="512"/>
+      <polyline points="447,505 456,512 447,519"/>
+      <!-- 3 -> 4 -->
+      <line x1="617" y1="512" x2="635" y2="512"/>
+      <polyline points="627,505 636,512 627,519"/>
+    </g>
+  </svg>
+
+  <!-- ==================== MODEL 1: RAN (TOP-LEFT) ==================== -->
+  <div class="z-title m1" data-edit="1">模型一：RAN<br>（资源分配网络）</div>
+
+  <div class="rect-box box-m1" style="left:44px; top:69px; width:360px; height:86px;" data-edit="1">
+    水资源可用性与电力需求<br>综合资源分配网络
+  </div>
+
+  <div class="rect-box box-m1" style="left:120px; top:178px; width:304px; height:36px;" data-edit="1">
+    双水坝串联耦合配置
+  </div>
+
+  <div class="rect-box box-m1" style="left:222px; top:240px; width:202px; height:62px;" data-edit="1">
+    时变线性规划<br>动态优化求解
+  </div>
+
+  <!-- Embedded Two-Dam Series Schematic (NO outer wrapper box, exact block arrows & dashed frames) -->
+  <div class="dam-layer">
+    <svg width="212" height="102" viewBox="0 0 212 102" xmlns="http://www.w3.org/2000/svg">
+      <!-- Dam 1 Grey Dashed Box -->
+      <rect x="26" y="2" width="70" height="82" fill="none" stroke="#888888" stroke-width="1.3" stroke-dasharray="8 4"/>
+      <text x="61" y="16" text-anchor="middle" font-family="Times New Roman, Georgia, serif" font-style="italic" font-weight="700" font-size="14.3" fill="var(--ink-primary)">V₁⁽ᵗ⁾</text>
+      <!-- Dam 1 Upper Blue & Lower Grey Flush Sharp Rectangles -->
+      <rect x="31" y="21" width="60" height="21" fill="var(--c1-tint)"/>
+      <text x="61" y="36" text-anchor="middle" font-family="Calibri, Arial, Noto Sans SC, Microsoft YaHei, sans-serif" font-size="14.3" fill="#FFFFFF">上游水库</text>
+      <rect x="31" y="42" width="60" height="21" fill="var(--ink-muted)"/>
+      <text x="61" y="57" text-anchor="middle" font-family="Calibri, Arial, Noto Sans SC, Microsoft YaHei, sans-serif" font-size="14.3" fill="#FFFFFF">大坝 A</text>
+
+      <!-- Inlet Vivid Violet Block Arrow + v0 -->
+      <text x="8" y="36" text-anchor="middle" font-family="Times New Roman, Georgia, serif" font-style="italic" font-weight="700" font-size="14.3" fill="var(--ink-primary)">v₀</text>
+      <polygon points="15,28 24,28 24,24 31,31 24,38 24,34 15,34" fill="var(--c4-ink)"/>
+
+      <!-- Dam 1 Downflow Violet Block Arrow + v1 -->
+      <polygon points="65,64 71,64 71,74 75,74 68,81 61,74 65,74" fill="var(--c4-ink)"/>
+      <text x="45" y="79" text-anchor="middle" font-family="Times New Roman, Georgia, serif" font-style="italic" font-weight="700" font-size="14.3" fill="var(--ink-primary)">v₁⁽ᵗ⁾</text>
+
+      <!-- Inter-Dam Transfer Sage-Green Block Arrow + u1 -->
+      <polygon points="91,50 110,50 110,45 118,53 110,61 110,56 91,56" fill="color-mix(in srgb, var(--c2-tint) 65%, #FFFFFF)"/>
+      <text x="105" y="43" text-anchor="middle" font-family="Times New Roman, Georgia, serif" font-style="italic" font-weight="700" font-size="14.3" fill="var(--ink-primary)">u₁⁽ᵗ⁾</text>
+
+      <!-- Dam 2 Black Dashed Box (stepped down) -->
+      <rect x="114" y="17" width="70" height="83" fill="none" stroke="var(--ink-primary)" stroke-width="1.3" stroke-dasharray="8 4"/>
+      <text x="149" y="31" text-anchor="middle" font-family="Times New Roman, Georgia, serif" font-style="italic" font-weight="700" font-size="14.3" fill="var(--ink-primary)">V₂⁽ᵗ⁾</text>
+      <!-- Dam 2 Upper Blue & Lower Grey Flush Sharp Rectangles -->
+      <rect x="119" y="36" width="60" height="21" fill="var(--c1-tint)"/>
+      <text x="149" y="51" text-anchor="middle" font-family="Calibri, Arial, Noto Sans SC, Microsoft YaHei, sans-serif" font-size="14.3" fill="#FFFFFF">下游水库</text>
+      <rect x="119" y="57" width="60" height="21" fill="var(--ink-muted)"/>
+      <text x="149" y="72" text-anchor="middle" font-family="Calibri, Arial, Noto Sans SC, Microsoft YaHei, sans-serif" font-size="14.3" fill="#FFFFFF">大坝 B</text>
+
+      <!-- Dam 2 Downflow Violet Block Arrow + v2 -->
+      <polygon points="153,79 159,79 159,90 163,90 156,97 149,90 153,90" fill="var(--c4-ink)"/>
+      <text x="133" y="94" text-anchor="middle" font-family="Times New Roman, Georgia, serif" font-style="italic" font-weight="700" font-size="14.3" fill="var(--ink-primary)">v₂⁽ᵗ⁾</text>
+
+      <!-- Outlet Sage-Green Block Arrow + u2 -->
+      <polygon points="179,66 193,66 193,62 201,69 193,76 193,72 179,72" fill="color-mix(in srgb, var(--c2-tint) 65%, #FFFFFF)"/>
+      <text x="197" y="58" text-anchor="middle" font-family="Times New Roman, Georgia, serif" font-style="italic" font-weight="700" font-size="14.3" fill="var(--ink-primary)">u₂⁽ᵗ⁾</text>
+    </svg>
+  </div>
+
+  <!-- ==================== MODEL 2: MARGINAL UTILITY (MID-LEFT) ==================== -->
+  <div class="z-title m2" data-edit="1">模型二：边际效用模型</div>
+
+  <div class="rect-box box-m2" style="left:18px; top:386px; width:230px; height:36px;" data-edit="1">
+    核心概念与指标引入
+  </div>
+
+  <div class="rect-box box-m2" style="left:274px; top:386px; width:146px; height:36px;" data-edit="1">
+    效用函数构建
+  </div>
+
+  <!-- ==================== MODEL 3: IPV (RIGHT COLUMN) ==================== -->
+  <div class="z-title m3" data-edit="1">模型三：IPV<br>（独立私人价值模型）</div>
+
+  <div class="rect-box box-m3" style="left:520px; top:68px; width:210px; height:33px;" data-edit="1">
+    拍卖博弈理论
+  </div>
+
+  <!-- Embedded Auction Theory Mechanism Feedback Diagram (NO outer wrapper box) -->
+  <div class="micro-layer">
+    <svg class="micro-svg" width="332" height="186" viewBox="0 0 332 186" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr-blk" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+          <path d="M0.5 1L7.5 4L0.5 7Z" fill="var(--ink-primary)"/>
+        </marker>
+        <marker id="arr-rose" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+          <path d="M0.5 1L7.5 4L0.5 7Z" fill="var(--c3)"/>
+        </marker>
+      </defs>
+
+      <!-- Top black compensation orthogonal loop: Water -> Shortage -->
+      <polyline points="299,51 299,18 40,18 40,49" fill="none" stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr-blk)"/>
+
+      <!-- Inner rose loop: The fine -> Waste -->
+      <polyline points="231,57 231,37 135,37 135,49" fill="none" stroke="var(--c3)" stroke-width="1.25" marker-end="url(#arr-rose)"/>
+
+      <!-- Two short opposing block arrows between Shortage & Waste -->
+      <!-- Upper: Rose block arrow LEFT (Waste -> Shortage) -->
+      <polygon points="97,58 84,58 84,54 77,61 84,68 84,64 97,64" fill="var(--c3)"/>
+      <!-- Lower: Violet block arrow RIGHT (Shortage -> Waste) -->
+      <polygon points="77,73 90,73 90,69 97,76 90,83 90,79 77,79" fill="var(--c4-ink)"/>
+
+      <!-- Waste -> The fine (Levy) -->
+      <line x1="168" y1="71" x2="202" y2="71" stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr-blk)"/>
+
+      <!-- The fine -> Auction (down) with tiny dotted side-branch -->
+      <line x1="231" y1="84" x2="231" y2="110" stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr-blk)"/>
+      <line x1="231" y1="96" x2="252" y2="96" stroke="var(--ink-primary)" stroke-width="1.1"/>
+      <line x1="254" y1="96" x2="266" y2="96" stroke="var(--ink-primary)" stroke-width="1.2" stroke-dasharray="1.6 1.8"/>
+
+      <!-- Auction RIGHT -> Water BOTTOM (Funds spent — exact original upward direction!) -->
+      <polyline points="256,126 299,126 299,88" fill="none" stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr-blk)"/>
+
+      <!-- Auction LEFT -> Funds for construction (Rest of fund) -->
+      <line x1="206" y1="126" x2="174" y2="126" stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr-blk)"/>
+
+      <!-- Funds -> Renewable (WIDE SOLID ORANGE BLOCK ARROW pointing LEFT) -->
+      <polygon points="120,122 112,122 112,118 105,126 112,134 112,130 120,130" fill="var(--c5-tint)"/>
+
+      <!-- Renewable TOP -> Shortage BOTTOM (Help alleviate, pointing UP) -->
+      <line x1="60" y1="108" x2="60" y2="88" stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr-blk)"/>
+
+      <!-- Auction BOTTOM -> Investment fund TOP -->
+      <line x1="231" y1="140" x2="231" y2="149" stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr-blk)"/>
+
+      <!-- Investment fund LEFT -> Renewable BOTTOM (To states that lost auction) -->
+      <polyline points="200,170 46,170 46,145" fill="none" stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr-blk)"/>
+    </svg>
+
+    <!-- Edge Labels -->
+    <div class="m-lbl" style="left:128px; top:1px;" data-edit="1">作为补偿调剂</div>
+    <div class="m-lbl rose" style="left:156px; top:20px;" data-edit="1">抑制浪费</div>
+    <div class="m-lbl rose" style="left:72px; top:35px;" data-edit="1">缓解</div>
+    <div class="m-lbl" style="left:171px; top:53px;" data-edit="1">征收</div>
+    <div class="m-lbl" style="left:1px; top:90px;" data-edit="1">助力缓解</div>
+    <div class="m-lbl" style="left:73px; top:90px;" data-edit="1">主要诱因</div>
+    <div class="m-lbl" style="left:176px; top:109px;" data-edit="1">剩余</div>
+    <div class="m-lbl" style="left:176px; top:129px;" data-edit="1">资金</div>
+    <div class="m-lbl" style="left:266px; top:130px;" data-edit="1">竞拍支出</div>
+    <div class="m-lbl" style="left:66px; top:152px;" data-edit="1">流向未中标方</div>
+
+    <!-- Row 1 Chips -->
+    <div class="chip chip-shortage" style="left:4px; top:51px; width:72px; height:35px;" data-edit="1">水电资源<br>短缺</div>
+    <div class="chip chip-waste" style="left:98px; top:51px; width:70px; height:35px;" data-edit="1">水电资源<br>浪费</div>
+    <div class="chip chip-fine" style="left:204px; top:57px; width:54px; height:27px;" data-edit="1">违约金</div>
+    <div class="chip chip-water" style="left:270px; top:51px; width:58px; height:35px;" data-edit="1">水资源<br>与水电</div>
+
+    <!-- Row 2 Chips -->
+    <div class="chip chip-renew" style="left:4px; top:108px; width:99px; height:35px;" data-edit="1">可再生能源<br>开发与利用</div>
+    <div class="chip chip-funds" style="left:121px; top:108px; width:51px; height:35px;" data-edit="1">建设<br>资金</div>
+    <div class="chip chip-auction" style="left:206px; top:112px; width:50px; height:28px;" data-edit="1">拍卖</div>
+
+    <!-- Row 3 Chip -->
+    <div class="chip chip-invest" style="left:200px; top:151px; width:62px; height:34px;" data-edit="1">投资<br>基金</div>
+  </div>
+
+  <div class="rect-box box-m3" style="left:488px; top:306px; width:280px; height:56px;" data-edit="1">
+    广义反向打靶<br>(BS) 算法求解
+  </div>
+
+  <div class="rect-box box-m3" style="left:488px; top:386px; width:280px; height:52px;" data-edit="1">
+    泰勒级数展开<br>数值计算
+  </div>
+
+  <!-- ==================== BOTTOM FULL-WIDTH EVALUATION ROW (NO HEADER!) ==================== -->
+  <!-- Tall -> Short -> Tall -> Short rhythm exact 1:1 with original! -->
+  <div class="rect-box box-bot" style="left:22px; top:482px; width:194px; height:60px;" data-edit="1">
+    复杂情景下的<br>模型拓展研究
+  </div>
+
+  <div class="rect-box box-bot" style="left:244px; top:494px; width:188px; height:36px;" data-edit="1">
+    模型敏感性分析
+  </div>
+
+  <div class="rect-box box-bot" style="left:460px; top:482px; width:153px; height:60px;" data-edit="1">
+    模型优缺点<br>综合评估
+  </div>
+
+  <div class="rect-box box-bot" style="left:640px; top:494px; width:142px; height:36px;" data-edit="1">
+    未来工作展望
+  </div>
+</div>
+</body>
+</html>

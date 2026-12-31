@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m146</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #000000;
+    --ink-secondary: #1A1A1A;
+    --ink-muted: #4A4A4A;
+    --grid-line: #D9E2F3;
+
+    --c1: #0070C0;
+    --c1-soft: #EBF4FB;
+    --c1-tint: #CCE3F5;
+    --c1-ink: #004E87;
+
+    --c2: #4672C4;
+    --c2-soft: #EEF2FA;
+    --c2-tint: #D5E0F5;
+    --c2-ink: #2C4B8A;
+
+    --c3: #3D64AC;
+    --c3-soft: #EAEFF8;
+    --c3-tint: #CBD7ED;
+    --c3-ink: #31528F;
+
+    --c4: #FF0000;
+    --c4-soft: #FFF0F0;
+    --c4-tint: #FFD6D6;
+    --c4-ink: #B80000;
+
+    --c5: #0070C0;
+    --c5-soft: #EBF4FB;
+    --c5-tint: #CCE3F5;
+    --c5-ink: #004E87;
+
+    --c6: #4672C4;
+    --c6-soft: #EEF2FA;
+    --c6-tint: #D5E0F5;
+    --c6-ink: #2C4B8A;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 476px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    color: var(--ink-primary);
+  }
+
+  .wire-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 840px;
+    height: 476px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .arrow-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 840px;
+    height: 476px;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .node {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: var(--canvas-bg);
+    color: var(--ink-primary);
+    border: 2.8px solid var(--c1);
+    font-size: 15.2px;
+    font-weight: 400;
+    line-height: 1.22;
+    padding: 2px 4px;
+    z-index: 2;
+  }
+
+  .node-red {
+    border-color: var(--c4);
+  }
+
+  .rect {
+    border-radius: 0px;
+  }
+
+  .pill {
+    border-radius: 999px;
+  }
+
+  .stadium {
+    border-radius: 28px;
+  }
+
+  .stadium-sm {
+    border-radius: 26px;
+  }
+
+  .node-tight {
+    font-size: 15px;
+    padding: 2px 2px;
+    white-space: nowrap;
+  }
+
+  .node-slim {
+    line-height: 1.1;
+    padding: 0 6px;
+  }
+</style>
+</head>
+<body>
+<div class="fig" id="fig-root">
+
+  <!-- Background Orthogonal Connector Wires (tuck cleanly behind box borders) -->
+  <svg class="wire-layer" viewBox="0 0 840 476" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none" stroke="var(--c2)" stroke-width="2.4" stroke-linejoin="miter" stroke-linecap="square">
+      <!-- Main 3-way spine from Core Model triangle tip (120,299) -->
+      <line x1="118" y1="299" x2="246" y2="299" />
+      <line x1="125" y1="153.5" x2="125" y2="409.5" />
+      <line x1="125" y1="153.5" x2="154" y2="153.5" />
+      <line x1="125" y1="409.5" x2="154" y2="409.5" />
+
+      <!-- Branch 1: vertical bracket into 4 stacked sharp rectangles -->
+      <line x1="264" y1="72.5" x2="264" y2="233" />
+      <line x1="264" y1="72.5" x2="277" y2="72.5" />
+      <line x1="264" y1="125.5" x2="277" y2="125.5" />
+      <line x1="264" y1="180" x2="277" y2="180" />
+      <line x1="264" y1="233" x2="277" y2="233" />
+
+      <!-- Branch 1: 4 sharp rectangles merge -> 2 objective pills -->
+      <line x1="410" y1="72.5" x2="425" y2="72.5" />
+      <line x1="410" y1="125.5" x2="425" y2="125.5" />
+      <line x1="410" y1="180" x2="425" y2="180" />
+      <line x1="410" y1="233" x2="425" y2="233" />
+      <line x1="425" y1="72.5" x2="425" y2="233" />
+      <line x1="425" y1="153" x2="454" y2="153" />
+      <line x1="454" y1="121.5" x2="454" y2="189.5" />
+      <line x1="454" y1="121.5" x2="466" y2="121.5" />
+      <line x1="454" y1="189.5" x2="466" y2="189.5" />
+
+      <!-- Top 2 dynamic scheduling rectangles -> inverted-T -> Least congestion -->
+      <polyline points="474,78 474,90.5 561,90.5 561,78" />
+      <line x1="512" y1="90.5" x2="512" y2="104" />
+
+      <!-- 2 objective pills merge -> Red hub upper port -->
+      <polyline points="559,121.5 577,121.5 577,189.5 561,189.5" />
+      <line x1="577" y1="153" x2="597" y2="153" />
+
+      <!-- Branch 2: Emergency hub -> 2 algorithm rectangles -> Red hub lower port -->
+      <line x1="378" y1="299" x2="407" y2="299" />
+      <polyline points="427,274 407,274 407,324.5 427,324.5" />
+      <polyline points="561,274 578,274 578,324.5 561,324.5" />
+      <line x1="578" y1="281" x2="597" y2="281" />
+
+      <!-- Branch 3: Model optimization -> 2 wide generalization pills -->
+      <line x1="240" y1="409.5" x2="260" y2="409.5" />
+      <polyline points="292,379 260,379 260,444 292,444" />
+
+      <!-- Red hub top -> Upper 3 output pills -->
+      <polyline points="632,107 632,86.5 703,86.5" />
+      <polyline points="703,47.5 681.5,47.5 681.5,124.5 703,124.5" />
+
+      <!-- Red hub bottom -> Lower 3 output pills -->
+      <polyline points="632,310 632,353.5 703,353.5" />
+      <polyline points="703,314.5 681.5,314.5 681.5,408.5 703,408.5" />
+
+      <!-- Right middle strategy box upward arrow stem (tips drawn on arrow-layer) -->
+      <line x1="755" y1="172" x2="755" y2="148" />
+
+      <!-- Right middle strategy box downward stepped arrow stem -->
+      <polyline points="755,264 755,278.5 768.5,278.5 768.5,291" />
+    </g>
+  </svg>
+
+  <!-- Foreground Block Arrows & Arrowheads -->
+  <svg class="arrow-layer" viewBox="0 0 840 476" xmlns="http://www.w3.org/2000/svg">
+    <!-- Big solid downward block arrow: Building network G -> Core model -->
+    <polygon points="50.5,159 67,159 67,237 75.5,237 58.75,254.5 42,237 50.5,237"
+             fill="var(--c3)" stroke="var(--c3-ink)" stroke-width="1.6" stroke-linejoin="miter" />
+
+    <!-- Large solid right-pointing junction triangle on Core Model right border -->
+    <polygon points="107,283 121,299 107,315"
+             fill="var(--c3)" stroke="var(--c3-ink)" stroke-width="1.5" stroke-linejoin="miter" />
+
+    <!-- Small solid left-pointing triangle touching Branch 1 hub right border -->
+    <polygon points="264.5,147 253,153.5 264.5,160"
+             fill="var(--c2)" />
+
+    <!-- Hollow upward block arrow: Improved Dijkstra -> Shortest path -->
+    <polygon points="502.5,248 513.5,248 513.5,226.5 520.5,226.5 508,212 495.5,226.5 502.5,226.5"
+             fill="var(--canvas-bg)" stroke="var(--c3-ink)" stroke-width="2.2" stroke-linejoin="miter" />
+
+    <!-- Upward arrowhead: Strategy box -> Weakness pill -->
+    <polygon points="755,140.5 749,150.5 761,150.5"
+             fill="var(--c2)" />
+
+    <!-- Downward arrowhead: Strategy box -> Lower Optimal path pill -->
+    <polygon points="768.5,298.5 762.5,288.5 774.5,288.5"
+             fill="var(--c2)" />
+  </svg>
+
+  <!-- COL 1: Constructing building network G & Core Model -->
+  <div class="node pill" style="left:4px; top:82px; width:112px; height:65px;">
+    <span data-edit="1">构建建筑<br>网络图 G</span>
+  </div>
+
+  <div class="node rect" style="left:4px; top:261px; width:103px; height:76px;">
+    <span data-edit="1">最短疏散<br>时间优化<br>模型</span>
+  </div>
+
+  <!-- COL 2: Three Branch Hubs -->
+  <div class="node stadium" style="left:150px; top:89px; width:103px; height:129px;">
+    <span data-edit="1">最短<br>疏散时间<br>目标</span>
+  </div>
+
+  <div class="node stadium" style="left:242px; top:261px; width:139px; height:76px;">
+    <span data-edit="1">应急人员入场<br>调度与安排</span>
+  </div>
+
+  <div class="node stadium-sm" style="left:150px; top:372px; width:93px; height:75px;">
+    <span data-edit="1">模型泛化<br>与优化</span>
+  </div>
+
+  <!-- COL 3: Branch 1 Four Stacked Sharp Rectangles -->
+  <div class="node rect" style="left:274px; top:51px; width:139px; height:43px;">
+    <span data-edit="1">上下楼梯最优耗时</span>
+  </div>
+  <div class="node rect" style="left:274px; top:104px; width:139px; height:43px;">
+    <span data-edit="1">室内通道最优通行</span>
+  </div>
+  <div class="node rect" style="left:274px; top:159px; width:139px; height:42px;">
+    <span data-edit="1">出入口最优耗时</span>
+  </div>
+  <div class="node rect" style="left:274px; top:212px; width:139px; height:42px;">
+    <span data-edit="1">事故风险最小</span>
+  </div>
+
+  <!-- COL 3: Branch 3 Two Wide Pills -->
+  <div class="node pill" style="left:288px; top:353px; width:212px; height:52px;">
+    <span data-edit="1">其他建筑与人群结构</span>
+  </div>
+  <div class="node pill" style="left:288px; top:418px; width:212px; height:52px;">
+    <span data-edit="1">不同灾害场景</span>
+  </div>
+
+  <!-- COL 4: Top Two Sharp Rectangles (Dynamic Scheduling) -->
+  <div class="node rect" style="left:434px; top:5px; width:80px; height:76px;">
+    <span data-edit="1">同楼层<br>动态调度</span>
+  </div>
+  <div class="node rect" style="left:521px; top:5px; width:80px; height:76px;">
+    <span data-edit="1">跨楼层<br>动态调度</span>
+  </div>
+
+  <!-- COL 4: Two Objective Pills -->
+  <div class="node pill" style="left:462px; top:101px; width:100px; height:41px;">
+    <span data-edit="1">拥堵度最小</span>
+  </div>
+  <div class="node pill" style="left:462px; top:169px; width:102px; height:41px;">
+    <span data-edit="1">最短路径</span>
+  </div>
+
+  <!-- COL 4: Branch 2 Two Sharp Algorithm Rectangles -->
+  <div class="node rect node-tight" style="left:424px; top:253px; width:140px; height:42px;">
+    <span data-edit="1">改进Dijkstra算法</span>
+  </div>
+  <div class="node rect node-tight" style="left:424px; top:303px; width:140px; height:43px;">
+    <span data-edit="1">Tdmax-TD 约束</span>
+  </div>
+
+  <!-- COL 5: Tall Red Validation Hub -->
+  <div class="node stadium node-red" style="left:594px; top:104px; width:76px; height:209px;">
+    <span data-edit="1">典型场景<br>实证<br>检验</span>
+  </div>
+
+  <!-- COL 6: Upper Three Output Pills -->
+  <div class="node pill node-slim" style="left:699px; top:32px; width:112px; height:31px;">
+    <span data-edit="1">最优路径</span>
+  </div>
+  <div class="node pill node-slim" style="left:699px; top:71px; width:112px; height:31px;">
+    <span data-edit="1">疏散时间</span>
+  </div>
+  <div class="node pill node-slim" style="left:699px; top:109px; width:112px; height:31px;">
+    <span data-edit="1">薄弱环节</span>
+  </div>
+
+  <!-- COL 6: Middle Strategy Recommendation Box -->
+  <div class="node stadium" style="left:685px; top:170px; width:140px; height:96px;">
+    <span data-edit="1">其他出入口<br>启用建议与<br>调度安排</span>
+  </div>
+
+  <!-- COL 6: Lower Three Output Pills -->
+  <div class="node pill node-slim" style="left:699px; top:299px; width:136px; height:31px;">
+    <span data-edit="1">最优路径</span>
+  </div>
+  <div class="node pill node-slim" style="left:699px; top:338px; width:136px; height:31px;">
+    <span data-edit="1">最快到达时间</span>
+  </div>
+  <div class="node pill" style="left:699px; top:376px; width:136px; height:65px;">
+    <span data-edit="1">最大应急<br>入场人数</span>
+  </div>
+
+</div>
+</body>
+</html>

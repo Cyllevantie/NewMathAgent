@@ -9,10 +9,10 @@
     --canvas-bg: #fbf4e4;
     --panel-bg: #ffffff;
     --ink-primary: #715e22;
-    --ink-strong: #4e4016;
-    --border-frame: #846f2c;
+    --ink-strong: var(--c2-ink);
+    --border-frame: color-mix(in srgb, var(--c2) 76%, #0f172a);
     --c1: #d4d358;
-    --c1-deep: #b5b133;
+    --c1-deep: color-mix(in srgb, var(--c1) 80%, #0f172a);
     --c1-tint: #eae7ac;
     --c2: #a98e2b;
     --c2-tint: #f5ebd9;
@@ -356,19 +356,19 @@
   <svg class="layer-svg" viewBox="0 0 1420 570" data-edit="illustration">
     <defs>
       <marker id="arr-lav" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto">
-        <path d="M 1 1.4 L 8.5 5 L 1 8.6 L 2.7 5 Z" fill="var(--c4, #dfc4f3)" />
+        <path d="M1 1.4L8.5 5L1 8.6L2.7 5Z" fill="var(--c4, #dfc4f3)" />
       </marker>
       <marker id="arr-lim" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto">
-        <path d="M 1 1.4 L 8.5 5 L 1 8.6 L 2.7 5 Z" fill="var(--c1, #d4d358)" />
+        <path d="M1 1.4L8.5 5L1 8.6L2.7 5Z" fill="var(--c1, #d4d358)" />
       </marker>
       <marker id="arr-lim-deep" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
-        <path d="M 1 1.4 L 8.5 5 L 1 8.6 L 2.7 5 Z" fill="var(--c1-deep, #b8b337)" />
+        <path d="M1 1.4L8.5 5L1 8.6L2.7 5Z" fill="var(--c1-deep, #b8b337)" />
       </marker>
       <marker id="arr-gold" viewBox="0 0 10 10" refX="7.2" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto">
-        <path d="M 0.8 1.2 L 8.8 5 L 0.8 8.8 L 2.8 5 Z" fill="var(--c2, #a98e2b)" />
+        <path d="M0.8 1.2L8.8 5L0.8 8.8L2.8 5Z" fill="var(--c2, #a98e2b)" />
       </marker>
       <marker id="arr-orange" viewBox="0 0 10 10" refX="7.2" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto">
-        <path d="M 0.8 1.2 L 8.8 5 L 0.8 8.8 L 2.8 5 Z" fill="var(--c3, #e86522)" />
+        <path d="M0.8 1.2L8.8 5L0.8 8.8L2.8 5Z" fill="var(--c3, #e86522)" />
       </marker>
     </defs>
 
@@ -377,7 +377,7 @@
 
     <!-- 编码器下方与特征矩阵下方汇合 -> 解码器交叉注意力 -->
     <line x1="628" y1="180" x2="628" y2="210" stroke="var(--c4, #dfc4f3)" stroke-width="5" />
-    <path d="M 900 162 L 900 210 L 582 210 L 582 246" fill="none" stroke="var(--c4, #dfc4f3)" stroke-width="5" stroke-linejoin="miter" marker-end="url(#arr-lav)" />
+    <path d="M900 162L900 210L582 210L582 246" fill="none" stroke="var(--c4, #dfc4f3)" stroke-width="5" stroke-linejoin="miter" marker-end="url(#arr-lav)" />
 
     <!-- 下排主流程箭头 -->
     <!-- t=0 -> x_t (虚线) -->
@@ -394,11 +394,11 @@
     <line x1="1232" y1="376" x2="1261" y2="376" stroke="var(--c1, #d4d358)" stroke-width="3.2" stroke-dasharray="10,7" marker-end="url(#arr-lim)" />
 
     <!-- 底部推理路径（橄榄金） -->
-    <path d="M 304 452 L 304 494 Q 304 502 312 502 L 1152 502 Q 1160 502 1160 494 L 1160 462"
+    <path d="M304 452L304 494Q304 502 312 502L1152 502Q1160 502 1160 494L1160 462"
           fill="none" stroke="var(--c2, #a98e2b)" stroke-width="4.4" stroke-linejoin="round" marker-end="url(#arr-gold)" />
 
     <!-- 底部训练路径（亮橙红） -->
-    <path d="M 294 452 L 294 538 Q 294 546 302 546 L 1326 546 Q 1334 546 1334 538 L 1334 462"
+    <path d="M294 452L294 538Q294 546 302 546L1326 546Q1334 546 1334 538L1334 462"
           fill="none" stroke="var(--c3, #e86220)" stroke-width="4.4" stroke-linejoin="round" marker-end="url(#arr-orange)" />
   </svg>
 
@@ -440,41 +440,41 @@
       </defs>
 
       <!-- 有机不规则 3D 表面主轮廓（贴近 PyMOL 等值面雕塑感） -->
-      <path d="M 88 18 L 106 24 L 116 14 L 138 22 L 146 38 L 160 44 L 154 58 L 166 64 L 180 60 L 194 74 L 188 90 L 196 106 L 190 120 L 204 134 L 198 152 L 182 162 L 186 176 L 170 186 L 152 178 L 142 192 L 122 198 L 106 188 L 96 198 L 80 194 L 68 180 L 52 182 L 42 168 L 46 150 L 32 140 L 24 122 L 32 106 L 26 90 L 38 74 L 46 60 L 44 46 L 58 34 L 74 36 Z"
+      <path d="M88 18L106 24L116 14L138 22L146 38L160 44L154 58L166 64L180 60L194 74L188 90L196 106L190 120L204 134L198 152L182 162L186 176L170 186L152 178L142 192L122 198L106 188L96 198L80 194L68 180L52 182L42 168L46 150L32 140L24 122L32 106L26 90L38 74L46 60L44 46L58 34L74 36Z"
             fill="url(#mf-base)" filter="url(#mf-drop)" stroke="#a994c2" stroke-width="0.6" stroke-linejoin="round" />
 
       <!-- 不规则雕塑块面起伏（制造有机凹凸光影） -->
-      <path d="M 60 36 Q 86 18 112 30 Q 100 54 78 68 Q 56 64 50 48 Z" fill="url(#mf-facet-w)" filter="url(#mf-blur-sm)" />
-      <path d="M 114 20 Q 140 24 148 48 Q 140 72 120 68 Q 106 50 114 20 Z" fill="url(#mf-facet-r)" filter="url(#mf-blur-sm)" />
-      <path d="M 46 58 Q 74 52 84 78 Q 72 108 42 112 Q 26 94 46 58 Z" fill="url(#mf-facet-w)" filter="url(#mf-blur-sm)" />
-      <path d="M 134 62 Q 168 56 188 78 Q 186 106 164 114 Q 144 96 134 62 Z" fill="url(#mf-facet-r)" filter="url(#mf-blur-sm)" />
-      <path d="M 162 112 Q 192 114 200 144 Q 182 172 152 162 Q 142 138 162 112 Z" fill="url(#mf-facet-r)" filter="url(#mf-blur-sm)" />
-      <path d="M 34 114 Q 62 108 76 134 Q 72 164 46 166 Q 28 148 34 114 Z" fill="url(#mf-facet-w)" filter="url(#mf-blur-sm)" />
-      <path d="M 62 152 Q 92 142 116 158 Q 124 186 92 194 Q 66 186 62 152 Z" fill="url(#mf-facet-w)" filter="url(#mf-blur-sm)" />
-      <path d="M 112 150 Q 142 142 166 162 Q 162 190 132 194 Q 106 180 112 150 Z" fill="url(#mf-facet-r)" filter="url(#mf-blur-sm)" />
+      <path d="M60 36Q86 18 112 30Q100 54 78 68Q56 64 50 48Z" fill="url(#mf-facet-w)" filter="url(#mf-blur-sm)" />
+      <path d="M114 20Q140 24 148 48Q140 72 120 68Q106 50 114 20Z" fill="url(#mf-facet-r)" filter="url(#mf-blur-sm)" />
+      <path d="M46 58Q74 52 84 78Q72 108 42 112Q26 94 46 58Z" fill="url(#mf-facet-w)" filter="url(#mf-blur-sm)" />
+      <path d="M134 62Q168 56 188 78Q186 106 164 114Q144 96 134 62Z" fill="url(#mf-facet-r)" filter="url(#mf-blur-sm)" />
+      <path d="M162 112Q192 114 200 144Q182 172 152 162Q142 138 162 112Z" fill="url(#mf-facet-r)" filter="url(#mf-blur-sm)" />
+      <path d="M34 114Q62 108 76 134Q72 164 46 166Q28 148 34 114Z" fill="url(#mf-facet-w)" filter="url(#mf-blur-sm)" />
+      <path d="M62 152Q92 142 116 158Q124 186 92 194Q66 186 62 152Z" fill="url(#mf-facet-w)" filter="url(#mf-blur-sm)" />
+      <path d="M112 150Q142 142 166 162Q162 190 132 194Q106 180 112 150Z" fill="url(#mf-facet-r)" filter="url(#mf-blur-sm)" />
 
       <!-- 内部不规则深折腔体（核心特征：左斜下凹的暗紫隧道槽） -->
-      <path d="M 86 78 C 98 66 122 72 134 86 C 144 98 156 106 148 124 C 140 142 114 148 96 138 C 80 128 72 112 76 96 C 78 88 80 84 86 78 Z"
+      <path d="M86 78C98 66 122 72 134 86C144 98 156 106 148 124C140 142 114 148 96 138C80 128 72 112 76 96C78 88 80 84 86 78Z"
             fill="url(#mf-cave-grad)" filter="url(#mf-blur-sm)" />
       <!-- 深层阴影槽 -->
-      <path d="M 90 92 C 106 86 124 94 128 108 C 132 120 118 128 104 122 C 92 118 82 104 90 92 Z"
+      <path d="M90 92C106 86 124 94 128 108C132 120 118 128 104 122C92 118 82 104 90 92Z"
             fill="#66537d" opacity="0.52" filter="url(#mf-blur-md)" />
-      <path d="M 118 76 C 132 72 146 82 148 94 C 136 98 122 90 118 76 Z"
+      <path d="M118 76C132 72 146 82 148 94C136 98 122 90 118 76Z"
             fill="#816b9c" opacity="0.45" filter="url(#mf-blur-sm)" />
-      <path d="M 74 114 C 86 108 104 118 112 134 C 98 142 78 136 74 114 Z"
+      <path d="M74 114C86 108 104 118 112 134C98 142 78 136 74 114Z"
             fill="#7b6594" opacity="0.44" filter="url(#mf-blur-sm)" />
 
       <!-- 立体雕塑亮脊与切面高光 -->
-      <path d="M 78 72 Q 104 58 130 72" fill="none" stroke="#ffffff" stroke-width="4.2" stroke-linecap="round" opacity="0.82" filter="url(#mf-blur-sm)" />
-      <path d="M 48 96 Q 58 76 76 68" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" opacity="0.76" filter="url(#mf-blur-sm)" />
-      <path d="M 68 146 Q 94 156 124 150" fill="none" stroke="#fdfaff" stroke-width="3.5" stroke-linecap="round" opacity="0.75" filter="url(#mf-blur-sm)" />
-      <path d="M 150 74 Q 168 82 174 104" fill="none" stroke="#f7efff" stroke-width="3" stroke-linecap="round" opacity="0.72" filter="url(#mf-blur-sm)" />
-      <path d="M 158 136 Q 174 142 182 126" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" opacity="0.68" filter="url(#mf-blur-sm)" />
-      <path d="M 88 182 Q 106 188 122 176" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" opacity="0.68" filter="url(#mf-blur-sm)" />
-      <path d="M 80 34 Q 98 26 112 36" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" opacity="0.8" filter="url(#mf-blur-sm)" />
+      <path d="M78 72Q104 58 130 72" fill="none" stroke="#ffffff" stroke-width="4.2" stroke-linecap="round" opacity="0.82" filter="url(#mf-blur-sm)" />
+      <path d="M48 96Q58 76 76 68" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" opacity="0.76" filter="url(#mf-blur-sm)" />
+      <path d="M68 146Q94 156 124 150" fill="none" stroke="#fdfaff" stroke-width="3.5" stroke-linecap="round" opacity="0.75" filter="url(#mf-blur-sm)" />
+      <path d="M150 74Q168 82 174 104" fill="none" stroke="#f7efff" stroke-width="3" stroke-linecap="round" opacity="0.72" filter="url(#mf-blur-sm)" />
+      <path d="M158 136Q174 142 182 126" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" opacity="0.68" filter="url(#mf-blur-sm)" />
+      <path d="M88 182Q106 188 122 176" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" opacity="0.68" filter="url(#mf-blur-sm)" />
+      <path d="M80 34Q98 26 112 36" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" opacity="0.8" filter="url(#mf-blur-sm)" />
       <!-- 右上凸起暗折阴影 -->
-      <path d="M 122 36 Q 134 54 144 68" fill="none" stroke="#856ea3" stroke-width="2.2" stroke-linecap="round" opacity="0.34" filter="url(#mf-blur-sm)" />
-      <path d="M 42 126 Q 56 140 72 146" fill="none" stroke="#8a74a8" stroke-width="2.0" stroke-linecap="round" opacity="0.3" filter="url(#mf-blur-sm)" />
+      <path d="M122 36Q134 54 144 68" fill="none" stroke="#856ea3" stroke-width="2.2" stroke-linecap="round" opacity="0.34" filter="url(#mf-blur-sm)" />
+      <path d="M42 126Q56 140 72 146" fill="none" stroke="#8a74a8" stroke-width="2.0" stroke-linecap="round" opacity="0.3" filter="url(#mf-blur-sm)" />
     </svg>
   </div>
 
@@ -509,8 +509,8 @@
 
     <!-- 内部弯折连接箭 -->
     <svg viewBox="0 0 356 242" width="356" height="242" style="position:absolute;left:0;top:0;pointer-events:none;">
-      <path d="M 60 112 L 60 58 Q 60 50 68 50 L 95 50" fill="none" stroke="var(--c1-deep, #b8b337)" stroke-width="2.4" marker-end="url(#arr-lim-deep)" />
-      <path d="M 256 50 L 288 50 Q 296 50 296 58 L 296 107" fill="none" stroke="var(--c1-deep, #b8b337)" stroke-width="2.4" marker-end="url(#arr-lim-deep)" />
+      <path d="M60 112L60 58Q60 50 68 50L95 50" fill="none" stroke="var(--c1-deep, #b8b337)" stroke-width="2.4" marker-end="url(#arr-lim-deep)" />
+      <path d="M256 50L288 50Q296 50 296 58L296 107" fill="none" stroke="var(--c1-deep, #b8b337)" stroke-width="2.4" marker-end="url(#arr-lim-deep)" />
     </svg>
   </div>
 
@@ -583,7 +583,7 @@
       <g stroke-linecap="round" stroke-linejoin="round">
         <!-- 阴影底座 -->
         <g opacity="0.16" transform="translate(2,3)" stroke="#3e3924" fill="none">
-          <path d="M 38 118 L 62 110 L 80 124 L 106 108 L 88 86 L 62 82 L 74 58 L 96 52 L 108 32 L 86 22 L 66 36 L 78 58" stroke-width="6.5" />
+          <path d="M38 118L62 110L80 124L106 108L88 86L62 82L74 58L96 52L108 32L86 22L66 36L78 58" stroke-width="6.5" />
         </g>
         <!-- 后层深灰/灰绿交叉骨架 -->
         <line x1="68" y1="36" x2="54" y2="60" stroke="#7d7d76" stroke-width="5.6" />

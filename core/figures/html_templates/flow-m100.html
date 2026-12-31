@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m100 整体研究框架树状思维导图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #181d25;
+    --ink-secondary: #374151;
+    --ink-muted: #64748b;
+    --grid-line: #d9e2ec;
+
+    --c1: #2896e2;
+    --c1-soft: #f0f7fd;
+    --c1-tint: #d6eaf9;
+    --c1-ink: #11629b;
+
+    --c2: #1a987a;
+    --c2-soft: #effaf7;
+    --c2-tint: #d2f0e8;
+    --c2-ink: #116954;
+
+    --c3: #1b7ec2;
+    --c3-soft: #f2f8fc;
+    --c3-tint: #d9ebf8;
+    --c3-ink: #0d5082;
+
+    --c4: #2a7aa8;
+    --c4-soft: #f2f7fa;
+    --c4-tint: #d8e8f2;
+    --c4-ink: #184f70;
+
+    --c5: #178579;
+    --c5-soft: #f0f9f8;
+    --c5-tint: #d4ece9;
+    --c5-ink: #0e5951;
+
+    --c6: #2696df;
+    --c6-soft: #f1f8fe;
+    --c6-tint: #d7ecfa;
+    --c6-ink: #136099;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 420px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Full-canvas SVG for curved teal trunk branches, arrows, and blue rounded brackets */
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 840px;
+    height: 420px;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* Left Root Oval ("Our Work" -> 研究框架) */
+  .root-oval {
+    position: absolute;
+    left: 3px;
+    top: 113px;
+    width: 196px;
+    height: 90px;
+    border-radius: 50%;
+    background: linear-gradient(180deg, var(--c1) 0%, var(--c1-ink) 100%);
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .root-title {
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: 1px;
+    color: #ffffff;
+  }
+
+  /* Classic underlined branch node: clean text sitting directly above a thick crisp blue bar */
+  .u-node {
+    position: absolute;
+    z-index: 2;
+    border-bottom: 4px solid var(--c1-ink);
+    padding-bottom: 3px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    text-align: center;
+    color: var(--ink-primary);
+  }
+
+  .t-main {
+    font-size: 16.5px;
+    font-weight: 400;
+    line-height: 1.22;
+    letter-spacing: 0.2px;
+  }
+
+  .t-sub {
+    font-size: 15.5px;
+    font-weight: 400;
+    line-height: 1.2;
+    letter-spacing: 0.1px;
+  }
+
+  .t-compact {
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.2;
+    letter-spacing: 0.1px;
+  }
+
+  .rm {
+    font-family: "Times New Roman", "SimSun", Georgia, serif;
+    font-size: 16.5px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Vector curves, straight arrows, and rounded blue brackets -->
+  <svg class="wires" viewBox="0 0 840 420" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-teal" viewBox="0 0 10 8" refX="8.8" refY="4" markerWidth="9" markerHeight="7.5" markerUnits="userSpaceOnUse" orient="auto">
+        <path d="M 0 0.4 L 9.4 4 L 0 7.6 Z" fill="var(--c2)"/>
+      </marker>
+    </defs>
+
+    <!-- Five teal mind-map branches diverging from right apex of root oval (199, 158) -->
+    <!-- Branch 1 -> Model I (y=46, bar starts x=268) -->
+    <path d="M 199 158 C 205 158, 206 146, 206 132 L 206 90 C 206 58, 224 46, 267 46"
+          fill="none" stroke="var(--c2)" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arr-teal)"/>
+
+    <!-- Branch 2 -> Model II (y=141, bar starts x=270) -->
+    <path d="M 199 158 C 216 158, 222 141, 269 141"
+          fill="none" stroke="var(--c2)" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arr-teal)"/>
+
+    <!-- Branch 3 -> Sensitivity Analysis (y=245, bar starts x=270) -->
+    <path d="M 199 158 C 209 158, 208 245, 269 245"
+          fill="none" stroke="var(--c2)" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arr-teal)"/>
+
+    <!-- Branch 4 -> Model Extension (y=330, bar starts x=268) -->
+    <path d="M 199 158 C 205 158, 206 180, 206 210 L 206 274 C 206 314, 222 330, 267 330"
+          fill="none" stroke="var(--c2)" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arr-teal)"/>
+
+    <!-- Branch 5 -> Guidance (y=412, bar starts x=270) -->
+    <path d="M 199 158 C 205 158, 206 180, 206 210 L 206 340 C 206 388, 224 412, 269 412"
+          fill="none" stroke="var(--c2)" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arr-teal)"/>
+
+    <!-- Row 1 horizontal teal arrows (y=46) -->
+    <line x1="388" y1="46" x2="442" y2="46" stroke="var(--c2)" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+    <line x1="563" y1="46" x2="615" y2="46" stroke="var(--c2)" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+
+    <!-- Row 2: blue stem from Model II bar into left rounded bracket -->
+    <line x1="344" y1="141" x2="359" y2="141" stroke="var(--c1-ink)" stroke-width="2"/>
+    <!-- Row 2 Left Rounded Bracket (y=75..207, midpoint 141) -->
+    <path d="M 374 75 Q 359 80, 359 93 L 359 189 Q 359 202, 374 207"
+          fill="none" stroke="var(--c1-ink)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Row 2 Right Rounded Bracket (y=75..207, midpoint 141) -->
+    <path d="M 496 75 Q 511 80, 511 93 L 511 189 Q 511 202, 496 207"
+          fill="none" stroke="var(--c1-ink)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Row 2 forward teal arrows after right bracket (y=141) -->
+    <line x1="511" y1="141" x2="544" y2="141" stroke="var(--c2)" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+    <line x1="666" y1="141" x2="716" y2="141" stroke="var(--c2)" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+
+    <!-- Row 3: long straight teal arrow into left rounded bracket (y=245) -->
+    <line x1="389" y1="245" x2="587" y2="245" stroke="var(--c2)" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+    <!-- Row 3 Left Rounded Bracket (y=207..283) -->
+    <path d="M 599 207 Q 588 211, 588 220 L 588 270 Q 588 279, 599 283"
+          fill="none" stroke="var(--c1-ink)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Row 4: straight teal arrow into staggered left rounded bracket (y=330) -->
+    <line x1="389" y1="330" x2="440" y2="330" stroke="var(--c2)" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+    <!-- Row 4 Left Rounded Bracket (y=292..368) -->
+    <path d="M 452 292 Q 441 296, 441 305 L 441 355 Q 441 364, 452 368"
+          fill="none" stroke="var(--c1-ink)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+
+  <!-- Left Root Oval -->
+  <div class="root-oval">
+    <div class="root-title" data-edit="1">研究框架</div>
+  </div>
+
+  <!-- ================= ROW 1: MODEL I ================= -->
+  <div class="u-node" style="left:268px; top:14px; width:120px; height:34px;">
+    <span class="t-main" data-edit="1">模型 <span class="rm">I</span></span>
+  </div>
+
+  <div class="u-node" style="left:443px; top:14px; width:120px; height:34px;">
+    <span class="t-main" data-edit="1">核心响应曲线</span>
+  </div>
+
+  <div class="u-node" style="left:616px; top:4px; width:118px; height:44px;">
+    <span class="t-compact" data-edit="1">多主体特征<br>响应画像</span>
+  </div>
+
+  <!-- ================= ROW 2: MODEL II ================= -->
+  <div class="u-node" style="left:270px; top:109px; width:74px; height:34px;">
+    <span class="t-main" data-edit="1">模型 <span class="rm">II</span></span>
+  </div>
+
+  <!-- 3 stacked parallel analyses inside brackets -->
+  <div class="u-node" style="left:375px; top:74px; width:115px; height:32px;">
+    <span class="t-sub" data-edit="1">供给能力分析</span>
+  </div>
+
+  <div class="u-node" style="left:375px; top:111px; width:115px; height:32px;">
+    <span class="t-sub" data-edit="1">外部环境分析</span>
+  </div>
+
+  <div class="u-node" style="left:375px; top:149px; width:115px; height:32px;">
+    <span class="t-sub" data-edit="1">系统动态分析</span>
+  </div>
+
+  <div class="u-node" style="left:545px; top:82px; width:121px; height:61px;">
+    <span class="t-compact" data-edit="1">模拟退火<br>全局优化<br>求解算法</span>
+  </div>
+
+  <div class="u-node" style="left:717px; top:99px; width:119px; height:44px;">
+    <span class="t-compact" data-edit="1">多典型场景<br>实证应用</span>
+  </div>
+
+  <!-- ================= ROW 3: SENSITIVITY ANALYSIS ================= -->
+  <div class="u-node" style="left:270px; top:201px; width:119px; height:46px;">
+    <span class="t-main" data-edit="1">灵敏度<br>分析</span>
+  </div>
+
+  <div class="u-node" style="left:603px; top:183px; width:116px; height:44px;">
+    <span class="t-compact" data-edit="1">外部环境<br>波动条件</span>
+  </div>
+
+  <div class="u-node" style="left:603px; top:236px; width:116px; height:44px;">
+    <span class="t-compact" data-edit="1">目标分布<br>偏差检验</span>
+  </div>
+
+  <!-- ================= ROW 4: MODEL EXTENSION ================= -->
+  <div class="u-node" style="left:268px; top:286px; width:121px; height:46px;">
+    <span class="t-main" data-edit="1">研究模型<br>拓展推广</span>
+  </div>
+
+  <div class="u-node" style="left:455px; top:269px; width:117px; height:44px;">
+    <span class="t-compact" data-edit="1">简化情境<br>推广分析</span>
+  </div>
+
+  <div class="u-node" style="left:455px; top:322px; width:117px; height:44px;">
+    <span class="t-compact" data-edit="1">复杂情境<br>拓展分析</span>
+  </div>
+
+  <!-- ================= ROW 5: GUIDANCE ================= -->
+  <div class="u-node" style="left:270px; top:380px; width:118px; height:34px;">
+    <span class="t-main" data-edit="1">决策指导</span>
+  </div>
+</div>
+</body>
+</html>

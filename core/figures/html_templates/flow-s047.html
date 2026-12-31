@@ -9,7 +9,7 @@
     --ink-primary: #1A1F2C;
     --ink-secondary: #475569;
     --c1: #165DFE;
-    --c1-deep: #114CE0;
+    --c1-deep: color-mix(in srgb, var(--c1) 84%, #0f172a);
     --c2: #437DF5;
     --c2-mid: #5E94FA;
     --c3: #7FA5F8;
@@ -21,11 +21,11 @@
     --c5-tint: #F4F7FC;
     --c6: #52B17E;
     --c6-tint: #E6F6ED;
-    --accent-pdf: #E04B44;
-    --accent-img: #4C7CF3;
-    --accent-py-b: #3B73A5;
-    --accent-py-y: #F5C73B;
-    --accent-gold: #C8A552;
+    --accent-pdf: color-mix(in srgb, var(--c4) 40%, #0f172a);
+    --accent-img: var(--c2);
+    --accent-py-b: color-mix(in srgb, var(--c3) 60%, #0f172a);
+    --accent-py-y: color-mix(in srgb, var(--c6) 52%, #ffffff);
+    --accent-gold: color-mix(in srgb, var(--c6) 76%, #ffffff);
   }
 
   * {
@@ -284,19 +284,19 @@
   <div class="step-box" data-edit="card" style="left:50px; top:127px; width:99px; background:var(--c4-pale);"></div>
   <div class="step-label" style="left:45px; top:166px; width:109px;">规划阶段</div>
 
-  <div class="step-box" data-edit="card" style="left:105px; top:198px; width:99px; background:#E2ECFE;"></div>
+  <div class="step-box" data-edit="card" style="left:105px; top:198px; width:99px; background:color-mix(in srgb, var(--c1) 12%, #ffffff);"></div>
   <div class="step-label" style="left:100px; top:237px; width:109px;">需求分析</div>
 
-  <div class="step-box" data-edit="card" style="left:162px; top:269px; width:99px; background:#CBE0FD;"></div>
+  <div class="step-box" data-edit="card" style="left:162px; top:269px; width:99px; background:color-mix(in srgb, var(--c1) 20%, #ffffff);"></div>
   <div class="step-label" style="left:157px; top:308px; width:109px;">架构设计</div>
 
-  <div class="step-box" data-edit="card" style="left:239px; top:340px; width:99px; background:#A8CBFD;"></div>
+  <div class="step-box" data-edit="card" style="left:239px; top:340px; width:99px; background:color-mix(in srgb, var(--c1) 36%, #ffffff);"></div>
   <div class="step-label" style="left:234px; top:379px; width:109px;">系统设计</div>
 
-  <div class="step-box" data-edit="card" style="left:296px; top:437px; width:99px; background:#71A3FC;"></div>
+  <div class="step-box" data-edit="card" style="left:296px; top:437px; width:99px; background:color-mix(in srgb, var(--c1) 60%, #ffffff);"></div>
   <div class="step-label" style="left:291px; top:476px; width:109px;">编码实现</div>
 
-  <div class="step-box" data-edit="card" style="left:344px; top:525px; width:99px; background:#3A7DFB;"></div>
+  <div class="step-box" data-edit="card" style="left:344px; top:525px; width:99px; background:color-mix(in srgb, var(--c1) 84%, #ffffff);"></div>
   <div class="step-label" style="left:339px; top:564px; width:109px;">测试验证</div>
 
   <div class="step-final" data-edit="card">验收交付</div>
@@ -407,56 +407,56 @@
     <!-- Staircase elbow connector arrows (black crisp lines) -->
     <g fill="none" stroke="#1E293B" stroke-width="1.35" stroke-linejoin="round">
       <!-- 1 -> 2 -->
-      <path d="M149,144 L177,144 Q187,144 187,154 L187,194"/>
+      <path d="M149,144L177,144Q187,144 187,154L187,194"/>
       <polygon points="187,198 182.5,191 191.5,191" fill="#1E293B" stroke="none"/>
       <!-- 2 -> 3 -->
-      <path d="M204,215 L234,215 Q244,215 244,225 L244,265"/>
+      <path d="M204,215L234,215Q244,215 244,225L244,265"/>
       <polygon points="244,269 239.5,262 248.5,262" fill="#1E293B" stroke="none"/>
       <!-- 3 -> 4 -->
-      <path d="M261,286 L288,286 Q298,286 298,296 L298,336"/>
+      <path d="M261,286L288,286Q298,286 298,296L298,336"/>
       <polygon points="298,340 293.5,333 302.5,333" fill="#1E293B" stroke="none"/>
       <!-- 4 -> 5 -->
-      <path d="M338,357 L366,357 Q376,357 376,367 L376,433"/>
+      <path d="M338,357L366,357Q376,357 376,367L376,433"/>
       <polygon points="376,437 371.5,430 380.5,430" fill="#1E293B" stroke="none"/>
       <!-- 5 -> 6 -->
-      <path d="M395,454 L424,454 Q434,454 434,464 L434,521"/>
+      <path d="M395,454L424,454Q434,454 434,464L434,521"/>
       <polygon points="434,525 429.5,518 438.5,518" fill="#1E293B" stroke="none"/>
       <!-- 6 -> 7 -->
-      <path d="M443,542 L463,542 Q473,542 473,552 L473,607"/>
+      <path d="M443,542L463,542Q473,542 473,552L473,607"/>
       <polygon points="473,611 468.5,604 477.5,604" fill="#1E293B" stroke="none"/>
     </g>
 
     <!-- Agent-to-Agent elbow connector arrows -->
     <g fill="none" stroke="#1E293B" stroke-width="1.35" stroke-linejoin="round">
       <!-- PM -> Architect -->
-      <path d="M449,158 L586,158 Q600,158 600,172 L600,247 Q600,256 590,256 L526,256"/>
+      <path d="M449,158L586,158Q600,158 600,172L600,247Q600,256 590,256L526,256"/>
       <polygon points="522,256 529,251.5 529,260.5" fill="#1E293B" stroke="none"/>
       <!-- Architect -> Project Manager -->
-      <path d="M522,256 L661,256 Q675,256 675,270 L675,346 Q675,355 665,355 L600,355"/>
+      <path d="M522,256L661,256Q675,256 675,270L675,346Q675,355 665,355L600,355"/>
       <polygon points="596,355 603,350.5 603,359.5" fill="#1E293B" stroke="none"/>
       <!-- Project Manager -> Engineer -->
-      <path d="M594,355 L726,355 Q740,355 740,369 L740,443 Q740,452 730,452 L676,452"/>
+      <path d="M594,355L726,355Q740,355 740,369L740,443Q740,452 730,452L676,452"/>
       <polygon points="672,452 679,447.5 679,456.5" fill="#1E293B" stroke="none"/>
       <!-- Engineer -> QA Engineer -->
-      <path d="M671,452 L755,452 Q768,452 768,465 L768,541 Q768,550 758,550 L751,550"/>
+      <path d="M671,452L755,452Q768,452 768,465L768,541Q768,550 758,550L751,550"/>
       <polygon points="747,550 754,545.5 754,554.5" fill="#1E293B" stroke="none"/>
       <!-- QA Engineer -> Acceptance Check -->
-      <path d="M687,580 L687,618 Q687,631 673,631 L615,631"/>
+      <path d="M687,580L687,618Q687,631 673,631L615,631"/>
       <polygon points="611,631 618,626.5 618,635.5" fill="#1E293B" stroke="none"/>
     </g>
 
     <!-- Bidirectional tiny arrows between LLM icon and avatar -->
     <g stroke="#475569" stroke-width="1.35" stroke-linecap="round">
       <!-- Row 1 -->
-      <path d="M366,155 L383,155 M380,152 L383,155 M383,161 L366,161 M369,164 L366,161"/>
+      <path d="M366,155L383,155M380,152L383,155M383,161L366,161M369,164L366,161"/>
       <!-- Row 2 -->
-      <path d="M441,253 L458,253 M455,250 L458,253 M458,259 L441,259 M444,262 L441,259"/>
+      <path d="M441,253L458,253M455,250L458,253M458,259L441,259M444,262L441,259"/>
       <!-- Row 3 -->
-      <path d="M515,351 L532,351 M529,348 L532,351 M532,357 L515,357 M518,360 L515,357"/>
+      <path d="M515,351L532,351M529,348L532,351M532,357L515,357M518,360L515,357"/>
       <!-- Row 4 -->
-      <path d="M590,449 L607,449 M604,446 L607,449 M607,455 L590,455 M593,458 L590,455"/>
+      <path d="M590,449L607,449M604,446L607,449M607,455L590,455M593,458L590,455"/>
       <!-- Row 5 -->
-      <path d="M663,547 L680,547 M677,544 L680,547 M680,553 L663,553 M666,556 L663,553"/>
+      <path d="M663,547L680,547M677,544L680,547M680,553L663,553M666,556L663,553"/>
     </g>
 
     <!-- 5 LLM Hex-Knot Green Circles -->
@@ -473,16 +473,16 @@
       <clipPath id="avClip1"><circle r="29"/></clipPath>
       <g clip-path="url(#avClip1)">
         <!-- Back hair -->
-        <path d="M-16,-6 C-16,-20 16,-20 16,-6 L17,12 L-17,12 Z" fill="#6D3426"/>
+        <path d="M-16,-6C-16,-20 16,-20 16,-6L17,12L-17,12Z" fill="#6D3426"/>
         <!-- Shoulders/Blouse -->
-        <path d="M-19,30 C-17,15 -9,11 0,11 C9,11 17,15 19,30 Z" fill="#F6E6E2"/>
-        <path d="M-6,12 L0,18 L6,12 Z" fill="#D97378"/>
+        <path d="M-19,30C-17,15-9,11 0,11C9,11 17,15 19,30Z" fill="#F6E6E2"/>
+        <path d="M-6,12L0,18L6,12Z" fill="#D97378"/>
         <!-- Neck -->
         <rect x="-4" y="6" width="8" height="7" rx="3" fill="#F7CFAF"/>
         <!-- Face -->
         <ellipse cx="0" cy="-2" rx="11.5" ry="12" fill="#FBE0C6"/>
         <!-- Front hair bangs -->
-        <path d="M-12,-4 C-11,-15 11,-15 12,-4 C8,-8 2,-10 -2,-7 C-6,-10 -10,-8 -12,-4 Z" fill="#7D3E2D"/>
+        <path d="M-12,-4C-11,-15 11,-15 12,-4C8,-8 2,-10-2,-7C-6,-10-10,-8-12,-4Z" fill="#7D3E2D"/>
         <!-- Eyes & mouth -->
         <circle cx="-4.3" cy="-1.5" r="1.7" fill="#2B1B17"/>
         <circle cx="4.3" cy="-1.5" r="1.7" fill="#2B1B17"/>
@@ -490,7 +490,7 @@
         <circle cx="4.9" cy="-2.1" r="0.6" fill="#FFFFFF"/>
         <circle cx="-6.8" cy="1.8" r="2.1" fill="#F3A6A0" opacity="0.5"/>
         <circle cx="6.8" cy="1.8" r="2.1" fill="#F3A6A0" opacity="0.5"/>
-        <path d="M-3,3.8 Q0,6.2 3,3.8" fill="none" stroke="#C7615C" stroke-width="1.3" stroke-linecap="round"/>
+        <path d="M-3,3.8Q0,6.2 3,3.8" fill="none" stroke="#C7615C" stroke-width="1.3" stroke-linecap="round"/>
       </g>
     </g>
 
@@ -500,8 +500,8 @@
       <clipPath id="avClip2"><circle r="29"/></clipPath>
       <g clip-path="url(#avClip2)">
         <!-- Shoulders/Suit -->
-        <path d="M-20,30 C-18,14 -10,11 0,11 C10,11 18,14 20,30 Z" fill="#1F2A3C"/>
-        <path d="M-6,11 L0,21 L6,11 Z" fill="#FFFFFF"/>
+        <path d="M-20,30C-18,14-10,11 0,11C10,11 18,14 20,30Z" fill="#1F2A3C"/>
+        <path d="M-6,11L0,21L6,11Z" fill="#FFFFFF"/>
         <polygon points="0,12 -2.2,23 0,26 2.2,23" fill="#3B7DF5"/>
         <!-- Neck -->
         <rect x="-4" y="6" width="8" height="7" rx="3" fill="#F5CAAB"/>
@@ -511,14 +511,14 @@
         <!-- Face -->
         <ellipse cx="0" cy="-2" rx="11.2" ry="11.5" fill="#F9DBC2"/>
         <!-- Spiky hair -->
-        <path d="M-12,-4 C-13,-14 -7,-18 -2,-17 C3,-20 9,-17 11,-13 C14,-11 13,-6 12,-4 C8,-9 4,-8 1,-10 C-3,-7 -7,-9 -12,-4 Z" fill="#2B2726"/>
+        <path d="M-12,-4C-13,-14-7,-18-2,-17C3,-20 9,-17 11,-13C14,-11 13,-6 12,-4C8,-9 4,-8 1,-10C-3,-7-7,-9-12,-4Z" fill="#2B2726"/>
         <!-- Eyes & glasses -->
         <circle cx="-4.3" cy="-1.5" r="1.7" fill="#1E242B"/>
         <circle cx="4.3" cy="-1.5" r="1.7" fill="#1E242B"/>
         <rect x="-8" y="-4.5" width="7" height="5.5" rx="1.6" fill="none" stroke="#334155" stroke-width="1"/>
         <rect x="1" y="-4.5" width="7" height="5.5" rx="1.6" fill="none" stroke="#334155" stroke-width="1"/>
         <line x1="-1" y1="-2" x2="1" y2="-2" stroke="#334155" stroke-width="1"/>
-        <path d="M-2.8,4.2 Q0,6 2.8,4.2" fill="none" stroke="#B46E5A" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M-2.8,4.2Q0,6 2.8,4.2" fill="none" stroke="#B46E5A" stroke-width="1.2" stroke-linecap="round"/>
       </g>
     </g>
 
@@ -533,14 +533,14 @@
         <circle cx="-12.5" cy="-5.5" r="2.2" fill="#E86A8C"/>
         <circle cx="12.5" cy="-5.5" r="2.2" fill="#E86A8C"/>
         <!-- Shoulders/Pink shirt -->
-        <path d="M-19,30 C-17,15 -9,11 0,11 C9,11 17,15 19,30 Z" fill="#E87DA0"/>
-        <path d="M-5.5,11 Q0,17 5.5,11 Z" fill="#FFFFFF"/>
+        <path d="M-19,30C-17,15-9,11 0,11C9,11 17,15 19,30Z" fill="#E87DA0"/>
+        <path d="M-5.5,11Q0,17 5.5,11Z" fill="#FFFFFF"/>
         <!-- Neck -->
         <rect x="-4" y="6" width="8" height="7" rx="3" fill="#F8D2B7"/>
         <!-- Face -->
         <ellipse cx="0" cy="-2" rx="11.2" ry="11.5" fill="#FBE3CE"/>
         <!-- Hair -->
-        <path d="M-12,-4 C-11,-16 11,-16 12,-4 C7,-10 3,-8 0,-11 C-4,-8 -8,-10 -12,-4 Z" fill="#372826"/>
+        <path d="M-12,-4C-11,-16 11,-16 12,-4C7,-10 3,-8 0,-11C-4,-8-8,-10-12,-4Z" fill="#372826"/>
         <!-- Eyes & blush -->
         <circle cx="-4.3" cy="-1.2" r="1.8" fill="#2B1B17"/>
         <circle cx="4.3" cy="-1.2" r="1.8" fill="#2B1B17"/>
@@ -548,7 +548,7 @@
         <circle cx="5" cy="-1.9" r="0.65" fill="#FFFFFF"/>
         <circle cx="-6.8" cy="2.1" r="2.2" fill="#F59AB0" opacity="0.55"/>
         <circle cx="6.8" cy="2.1" r="2.2" fill="#F59AB0" opacity="0.55"/>
-        <path d="M-3,3.8 Q0,6.5 3,3.8" fill="none" stroke="#CC5A6B" stroke-width="1.3" stroke-linecap="round"/>
+        <path d="M-3,3.8Q0,6.5 3,3.8" fill="none" stroke="#CC5A6B" stroke-width="1.3" stroke-linecap="round"/>
       </g>
     </g>
 
@@ -564,22 +564,22 @@
         <circle cx="13" cy="-1" r="6" fill="#281C1A"/>
         <circle cx="0" cy="-13" r="8" fill="#281C1A"/>
         <!-- Shoulders -->
-        <path d="M-19,30 C-17,15 -9,11 0,11 C9,11 17,15 19,30 Z" fill="#9A5B3E"/>
+        <path d="M-19,30C-17,15-9,11 0,11C9,11 17,15 19,30Z" fill="#9A5B3E"/>
         <!-- Red top with dark trim -->
-        <path d="M-11,13 L-7,30 L7,30 L11,13 Q0,20 -11,13 Z" fill="#D93D41"/>
-        <path d="M-11,13 Q0,20 11,13" fill="none" stroke="#1E293B" stroke-width="1.8"/>
+        <path d="M-11,13L-7,30L7,30L11,13Q0,20-11,13Z" fill="#D93D41"/>
+        <path d="M-11,13Q0,20 11,13" fill="none" stroke="#1E293B" stroke-width="1.8"/>
         <!-- Neck -->
         <rect x="-4" y="6" width="8" height="7" rx="3" fill="#9A5B3E"/>
         <!-- Face -->
         <ellipse cx="0" cy="-2" rx="11.2" ry="11.4" fill="#AE6B49"/>
         <!-- Hair front curl -->
-        <path d="M-12,-4 C-10,-15 10,-15 12,-4 C7,-9 -7,-9 -12,-4 Z" fill="#241816"/>
+        <path d="M-12,-4C-10,-15 10,-15 12,-4C7,-9-7,-9-12,-4Z" fill="#241816"/>
         <!-- Eyes & smile -->
         <circle cx="-4.3" cy="-1.2" r="1.8" fill="#1C1412"/>
         <circle cx="4.3" cy="-1.2" r="1.8" fill="#1C1412"/>
         <circle cx="-3.6" cy="-1.8" r="0.6" fill="#FFFFFF"/>
         <circle cx="5" cy="-1.8" r="0.6" fill="#FFFFFF"/>
-        <path d="M-3.5,3.8 Q0,7 3.5,3.8 Z" fill="#FFFFFF"/>
+        <path d="M-3.5,3.8Q0,7 3.5,3.8Z" fill="#FFFFFF"/>
       </g>
     </g>
 
@@ -589,16 +589,16 @@
       <clipPath id="avClip5"><circle r="29"/></clipPath>
       <g clip-path="url(#avClip5)">
         <!-- Back blonde hair -->
-        <path d="M-15,-5 C-15,-20 15,-20 15,-5 L16,13 L-16,13 Z" fill="#E8C67D"/>
+        <path d="M-15,-5C-15,-20 15,-20 15,-5L16,13L-16,13Z" fill="#E8C67D"/>
         <!-- Shoulders/Blazer -->
-        <path d="M-20,30 C-18,15 -9,11 0,11 C9,11 18,15 20,30 Z" fill="#273245"/>
-        <path d="M-7,11 L0,21 L7,11 Z" fill="#E8EFFD"/>
+        <path d="M-20,30C-18,15-9,11 0,11C9,11 18,15 20,30Z" fill="#273245"/>
+        <path d="M-7,11L0,21L7,11Z" fill="#E8EFFD"/>
         <!-- Neck -->
         <rect x="-4" y="6" width="8" height="7" rx="3" fill="#F8D2B7"/>
         <!-- Face -->
         <ellipse cx="0" cy="-2" rx="11.2" ry="11.5" fill="#FBE3CE"/>
         <!-- Blonde bangs -->
-        <path d="M-12,-4 C-11,-15 11,-15 12,-4 C8,-9 2,-10 -2,-7 C-6,-10 -10,-8 -12,-4 Z" fill="#F1D48F"/>
+        <path d="M-12,-4C-11,-15 11,-15 12,-4C8,-9 2,-10-2,-7C-6,-10-10,-8-12,-4Z" fill="#F1D48F"/>
         <!-- Eyes & mouth -->
         <circle cx="-4.3" cy="-1.5" r="1.7" fill="#3B4D6B"/>
         <circle cx="4.3" cy="-1.5" r="1.7" fill="#3B4D6B"/>
@@ -606,7 +606,7 @@
         <circle cx="4.9" cy="-2.1" r="0.6" fill="#FFFFFF"/>
         <circle cx="-6.8" cy="1.8" r="2" fill="#F5A3A6" opacity="0.45"/>
         <circle cx="6.8" cy="1.8" r="2" fill="#F5A3A6" opacity="0.45"/>
-        <path d="M-2.8,4 Q0,6 2.8,4" fill="none" stroke="#C76A69" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M-2.8,4Q0,6 2.8,4" fill="none" stroke="#C76A69" stroke-width="1.2" stroke-linecap="round"/>
       </g>
     </g>
 
@@ -614,14 +614,14 @@
     <!-- 1. Red PDF Icon -->
     <g transform="translate(556,174)">
       <rect x="0" y="0" width="27" height="33" rx="3" fill="var(--accent-pdf, #E04B44)"/>
-      <path d="M18,0 L27,9 L18,9 Z" fill="#F7A7A3"/>
-      <path d="M8,22 C11,14 14,11 16,13 C18,15 10,24 8,22 M10,19 C14,19 18,21 19,23 C20,25 14,23 10,19" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round"/>
+      <path d="M18,0L27,9L18,9Z" fill="#F7A7A3"/>
+      <path d="M8,22C11,14 14,11 16,13C18,15 10,24 8,22M10,19C14,19 18,21 19,23C20,25 14,23 10,19" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round"/>
     </g>
 
     <!-- 2. Blue Blueprint/Image Icon -->
     <g transform="translate(632,272)">
       <rect x="0" y="0" width="27" height="33" rx="3" fill="var(--accent-img, #4C7CF3)"/>
-      <path d="M18,0 L27,9 L18,9 Z" fill="#B5CEFC"/>
+      <path d="M18,0L27,9L18,9Z" fill="#B5CEFC"/>
       <polygon points="4,25 10,16 15,22 18,19 23,25" fill="#FFFFFF"/>
       <circle cx="9.5" cy="12" r="2.2" fill="#FFFFFF"/>
     </g>
@@ -636,22 +636,22 @@
       <rect x="4" y="21" width="4" height="4" fill="#1E293B"/>
       <line x1="11" y1="23" x2="15" y2="23" stroke="#1E293B" stroke-width="2"/>
       <circle cx="24" cy="24" r="7.5" fill="#FFFFFF" stroke="#1E293B" stroke-width="2"/>
-      <path d="M24,19.5 L24,24 L27.5,25.5" fill="none" stroke="#1E293B" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M24,19.5L24,24L27.5,25.5" fill="none" stroke="#1E293B" stroke-width="1.8" stroke-linecap="round"/>
     </g>
 
     <!-- 4. Dual-snake Code Icon (Python-inspired vector) -->
     <g transform="translate(734,468) scale(0.92)">
-      <path d="M16,2 C9.5,2 10,4.8 10,4.8 L10,9 L17,9 L17,11 L7,11 C7,11 2.5,10.5 2.5,17 C2.5,23.5 6.4,23.2 6.4,23.2 L9,23.2 L9,19.5 C9,19.5 8.8,15.6 12.8,15.6 L19.4,15.6 C19.4,15.6 22.8,15.7 22.8,12.3 L22.8,6.2 C22.8,6.2 23.4,2 16,2 Z" fill="var(--accent-py-b, #3B73A5)"/>
+      <path d="M16,2C9.5,2 10,4.8 10,4.8L10,9L17,9L17,11L7,11C7,11 2.5,10.5 2.5,17C2.5,23.5 6.4,23.2 6.4,23.2L9,23.2L9,19.5C9,19.5 8.8,15.6 12.8,15.6L19.4,15.6C19.4,15.6 22.8,15.7 22.8,12.3L22.8,6.2C22.8,6.2 23.4,2 16,2Z" fill="var(--accent-py-b, #3B73A5)"/>
       <circle cx="13" cy="5.5" r="1.2" fill="#FFFFFF"/>
-      <path d="M16.5,31 C23,31 22.5,28.2 22.5,28.2 L22.5,24 L15.5,24 L15.5,22 L25.5,22 C25.5,22 30,22.5 30,16 C30,9.5 26.1,9.8 26.1,9.8 L23.5,9.8 L23.5,13.5 C23.5,13.5 23.7,17.4 19.7,17.4 L13.1,17.4 C13.1,17.4 9.7,17.3 9.7,20.7 L9.7,26.8 C9.7,26.8 9.1,31 16.5,31 Z" fill="var(--accent-py-y, #F5C73B)"/>
+      <path d="M16.5,31C23,31 22.5,28.2 22.5,28.2L22.5,24L15.5,24L15.5,22L25.5,22C25.5,22 30,22.5 30,16C30,9.5 26.1,9.8 26.1,9.8L23.5,9.8L23.5,13.5C23.5,13.5 23.7,17.4 19.7,17.4L13.1,17.4C13.1,17.4 9.7,17.3 9.7,20.7L9.7,26.8C9.7,26.8 9.1,31 16.5,31Z" fill="var(--accent-py-y, #F5C73B)"/>
       <circle cx="19.5" cy="27.5" r="1.2" fill="#FFFFFF"/>
     </g>
 
     <!-- Right Panel: Top Human User Avatar (Blonde boy bust) -->
     <g transform="translate(1147,298)">
       <!-- Shoulders/Dark Shirt -->
-      <path d="M-21,36 C-19,17 -10,12 0,12 C10,12 19,17 21,36 Z" fill="#232833"/>
-      <path d="M-8,12 L0,21 L8,12 Z" fill="#4A5568"/>
+      <path d="M-21,36C-19,17-10,12 0,12C10,12 19,17 21,36Z" fill="#232833"/>
+      <path d="M-8,12L0,21L8,12Z" fill="#4A5568"/>
       <!-- Neck -->
       <rect x="-5" y="5" width="10" height="9" rx="4" fill="#F2C8A5"/>
       <!-- Ears -->
@@ -660,15 +660,15 @@
       <!-- Head -->
       <ellipse cx="0" cy="-6" rx="13.5" ry="14" fill="#F8DAC0"/>
       <!-- Blonde fluffy hair -->
-      <path d="M-15,-9 C-16,-22 -6,-26 2,-24 C10,-26 17,-20 15,-8 C11,-13 5,-14 0,-11 C-5,-15 -11,-13 -15,-9 Z" fill="#D9BD82"/>
+      <path d="M-15,-9C-16,-22-6,-26 2,-24C10,-26 17,-20 15,-8C11,-13 5,-14 0,-11C-5,-15-11,-13-15,-9Z" fill="#D9BD82"/>
       <!-- Eyes, eyebrows, smile -->
-      <path d="M-8.5,-9.5 Q-5,-11.5 -2,-9.5" fill="none" stroke="#9C7A46" stroke-width="1.3" stroke-linecap="round"/>
-      <path d="M2,-9.5 Q5,-11.5 8.5,-9.5" fill="none" stroke="#9C7A46" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M-8.5,-9.5Q-5,-11.5-2,-9.5" fill="none" stroke="#9C7A46" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M2,-9.5Q5,-11.5 8.5,-9.5" fill="none" stroke="#9C7A46" stroke-width="1.3" stroke-linecap="round"/>
       <ellipse cx="-5.2" cy="-5.2" rx="2" ry="2.2" fill="#231D1A"/>
       <ellipse cx="5.2" cy="-5.2" rx="2" ry="2.2" fill="#231D1A"/>
       <circle cx="-4.5" cy="-6" r="0.7" fill="#FFFFFF"/>
       <circle cx="5.9" cy="-6" r="0.7" fill="#FFFFFF"/>
-      <path d="M-3.5,2 Q0,5 3.5,2" fill="none" stroke="#B4725F" stroke-width="1.4" stroke-linecap="round"/>
+      <path d="M-3.5,2Q0,5 3.5,2" fill="none" stroke="#B4725F" stroke-width="1.4" stroke-linecap="round"/>
     </g>
 
     <!-- Right Panel: Bottom Human User Avatar + Gold Coin -->
@@ -680,27 +680,27 @@
     </g>
     <!-- Bottom User Avatar -->
     <g transform="translate(1147,620)">
-      <path d="M-21,36 C-19,17 -10,12 0,12 C10,12 19,17 21,36 Z" fill="#232833"/>
-      <path d="M-8,12 L0,21 L8,12 Z" fill="#4A5568"/>
+      <path d="M-21,36C-19,17-10,12 0,12C10,12 19,17 21,36Z" fill="#232833"/>
+      <path d="M-8,12L0,21L8,12Z" fill="#4A5568"/>
       <rect x="-5" y="5" width="10" height="9" rx="4" fill="#F2C8A5"/>
       <circle cx="-13.5" cy="-4" r="3.4" fill="#F2C8A5"/>
       <circle cx="13.5" cy="-4" r="3.4" fill="#F2C8A5"/>
       <ellipse cx="0" cy="-6" rx="13.5" ry="14" fill="#F8DAC0"/>
-      <path d="M-15,-9 C-16,-22 -6,-26 2,-24 C10,-26 17,-20 15,-8 C11,-13 5,-14 0,-11 C-5,-15 -11,-13 -15,-9 Z" fill="#D9BD82"/>
-      <path d="M-8.5,-9.5 Q-5,-11.5 -2,-9.5" fill="none" stroke="#9C7A46" stroke-width="1.3" stroke-linecap="round"/>
-      <path d="M2,-9.5 Q5,-11.5 8.5,-9.5" fill="none" stroke="#9C7A46" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M-15,-9C-16,-22-6,-26 2,-24C10,-26 17,-20 15,-8C11,-13 5,-14 0,-11C-5,-15-11,-13-15,-9Z" fill="#D9BD82"/>
+      <path d="M-8.5,-9.5Q-5,-11.5-2,-9.5" fill="none" stroke="#9C7A46" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M2,-9.5Q5,-11.5 8.5,-9.5" fill="none" stroke="#9C7A46" stroke-width="1.3" stroke-linecap="round"/>
       <ellipse cx="-5.2" cy="-5.2" rx="2" ry="2.2" fill="#231D1A"/>
       <ellipse cx="5.2" cy="-5.2" rx="2" ry="2.2" fill="#231D1A"/>
       <circle cx="-4.5" cy="-6" r="0.7" fill="#FFFFFF"/>
       <circle cx="5.9" cy="-6" r="0.7" fill="#FFFFFF"/>
-      <path d="M-3.5,2 Q0,5 3.5,2" fill="none" stroke="#B4725F" stroke-width="1.4" stroke-linecap="round"/>
+      <path d="M-3.5,2Q0,5 3.5,2" fill="none" stroke="#B4725F" stroke-width="1.4" stroke-linecap="round"/>
     </g>
 
     <!-- Curved black interaction arrows crossing panel gap -->
     <!-- Top: Right panel -> Left panel (at 1/5) -->
-    <path d="M991,202 C978,192 967,192 956,198 L953,189 L939,205 L959,209 L957,203 C967,199 978,199 987,206 Z" fill="#0F172A"/>
+    <path d="M991,202C978,192 967,192 956,198L953,189L939,205L959,209L957,203C967,199 978,199 987,206Z" fill="#0F172A"/>
     <!-- Bottom: Left panel -> Right panel (at 5/5) -->
-    <path d="M947,634 C960,625 971,625 982,631 L984,622 L999,638 L978,642 L981,636 C970,632 959,632 951,639 Z" fill="#0F172A"/>
+    <path d="M947,634C960,625 971,625 982,631L984,622L999,638L978,642L981,636C970,632 959,632 951,639Z" fill="#0F172A"/>
   </svg>
 </div>
 </body>

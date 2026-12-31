@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m039 — 耦合网络-干预恢复与多级综合评价总览图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #000000;
+    --ink-secondary: #1A1A1A;
+    --ink-muted: #4A4A4A;
+    --grid-line: #CBD5E1;
+
+    /* c1: 右上蓝色分区 — 干预恢复与竞合模型 (HRP) */
+    --c1: #2E54A1;
+    --c1-soft: #DAE3F5;
+    --c1-tint: #B6C7EA;
+    --c1-ink: #0070C0;
+
+    /* c2: 左上黄色分区 — Petri-LV 耦合网络模型 */
+    --c2: #FED961;
+    --c2-soft: #FFF2CA;
+    --c2-tint: #FEE695;
+    --c2-ink: #B58B02;
+
+    /* c3: 底部桃粉色分区 — 多级综合评价模型 */
+    --c3: #EF949E;
+    --c3-soft: #FBDFCE;
+    --c3-tint: #FADBDF;
+    --c3-ink: #D97E93;
+
+    /* c4-c6: 预留扩展调色板令牌 */
+    --c4: #2A9D8F;
+    --c4-soft: #EAF6F4;
+    --c4-tint: #BFE5DF;
+    --c4-ink: #165B53;
+
+    --c5: #6D597A;
+    --c5-soft: #F3EFF6;
+    --c5-tint: #DDD3E5;
+    --c5-ink: #42334C;
+
+    --c6: #E76F51;
+    --c6-soft: #FDF1ED;
+    --c6-tint: #F9D2C7;
+    --c6-ink: #7C3320;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 564px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* 底层 SVG：三大分区底色与精准虚线边框 */
+  .bg-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 564px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* 顶层 SVG：块状燕尾箭头、直角折线箭头、矢量插画 */
+  .fg-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 564px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* 三大主模型无衬线圆角标题块 */
+  .model-pill {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    font-weight: 400;
+    color: var(--ink-primary);
+    z-index: 5;
+  }
+
+  .pill-left {
+    left: 98px;
+    top: 12px;
+    width: 245px;
+    height: 40px;
+    border-radius: 6px;
+    background: var(--c2);
+    border: 1.1px solid var(--c2-ink);
+    font-size: 17px;
+    letter-spacing: 0.2px;
+  }
+
+  .pill-right {
+    left: 489px;
+    top: 12px;
+    width: 201px;
+    height: 41px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--c1) 28%, var(--c1-tint));
+    border: 1.1px solid var(--c1-ink);
+    font-size: 17px;
+    letter-spacing: 0.2px;
+  }
+
+  .pill-bottom {
+    left: 28px;
+    top: 413px;
+    width: 81px;
+    height: 116px;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--c3) 56%, var(--c3-tint));
+    border: 1px solid var(--c3);
+    font-size: 16px;
+    line-height: 1.38;
+  }
+
+  /* 阶段标题与箭头两侧文字：学术衬线体、常规字重、纯黑墨色 */
+  .sec-title {
+    position: absolute;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 15.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    display: flex;
+    align-items: center;
+    z-index: 3;
+    white-space: nowrap;
+  }
+
+  .sec-center {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .sec-right {
+    justify-content: flex-end;
+    text-align: right;
+  }
+
+  .sec-left {
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  /* 通用内部矩形框：90度直角、1px纯黑实线边框、无阴影、衬线常规黑字 */
+  .node-box {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 0px;
+    border: 1px solid var(--ink-primary);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.26;
+    z-index: 3;
+    padding: 2px 5px;
+  }
+
+  .box-y {
+    background: var(--c2-tint);
+    font-size: 15px;
+  }
+
+  .box-b {
+    background: var(--c1-tint);
+    font-size: 15px;
+    line-height: 1.28;
+  }
+
+  .box-p {
+    background: var(--c3-tint);
+    font-size: 15px;
+    line-height: 1.26;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- 底层 SVG：三大直角虚线主分区 + 内部圆角虚线分组框（透明内底） -->
+  <svg class="bg-svg" viewBox="0 0 800 564" xmlns="http://www.w3.org/2000/svg">
+    <!-- 左上主分区（直角虚线） -->
+    <rect x="12" y="24" width="419" height="357" rx="0" ry="0"
+          fill="var(--c2-soft)"
+          stroke="color-mix(in srgb, var(--c2) 82%, var(--c2-ink))"
+          stroke-width="2" stroke-dasharray="10 5"/>
+
+    <!-- 右上主分区（直角虚线） -->
+    <rect x="445" y="24" width="337" height="357" rx="0" ry="0"
+          fill="var(--c1-soft)"
+          stroke="color-mix(in srgb, var(--c1) 28%, var(--c1-tint))"
+          stroke-width="2" stroke-dasharray="10 5"/>
+
+    <!-- 底部主分区（直角虚线） -->
+    <rect x="12" y="391" width="776" height="160" rx="0" ry="0"
+          fill="var(--c3-soft)"
+          stroke="var(--c3)"
+          stroke-width="1.3" stroke-dasharray="6 4"/>
+
+    <!-- 左侧 3 个子阶段圆角虚线框（内底透明） -->
+    <rect x="38" y="68" width="374" height="68" rx="11" ry="11"
+          fill="none" stroke="var(--c2)" stroke-width="1.8" stroke-dasharray="8 5"/>
+    <rect x="38" y="146" width="374" height="111" rx="11" ry="11"
+          fill="none" stroke="var(--c2)" stroke-width="1.8" stroke-dasharray="8 5"/>
+    <rect x="38" y="265" width="374" height="110" rx="11" ry="11"
+          fill="none" stroke="var(--c2)" stroke-width="1.8" stroke-dasharray="8 5"/>
+
+    <!-- 右侧大圆角虚线胶囊（内底透明） -->
+    <rect x="454" y="69" width="272" height="298" rx="46" ry="46"
+          fill="none" stroke="var(--c1)" stroke-width="2" stroke-dasharray="9 6"/>
+
+    <!-- 底部 2 个圆角虚线评价分组框（内底透明） -->
+    <rect x="285" y="395" width="234" height="151" rx="22" ry="22"
+          fill="none" stroke="var(--c3)" stroke-width="1.9" stroke-dasharray="8 5"/>
+    <rect x="531" y="404" width="194" height="137" rx="25" ry="25"
+          fill="none" stroke="var(--c3)" stroke-width="1.9" stroke-dasharray="8 5"/>
+  </svg>
+
+  <!-- 顶部双无衬线模型标题胶囊 -->
+  <div class="model-pill pill-left" data-edit="1">Petri-LV 耦合网络模型</div>
+  <div class="model-pill pill-right" data-edit="1">干预恢复模型 (HRP)</div>
+
+  <!-- ================= 左上分区：耦合网络模型 ================= -->
+  <!-- 阶段 1 -->
+  <div class="sec-title sec-center" style="left: 38px; top: 71px; width: 374px; height: 22px;" data-edit="1">基础架构构建</div>
+  <div class="node-box box-y" style="left: 52px; top: 97px; width: 121px; height: 34px;" data-edit="1">Petri 网构建</div>
+  <div class="node-box box-y" style="left: 182px; top: 97px; width: 218px; height: 34px;" data-edit="1">改进 Lotka-Volterra</div>
+
+  <!-- 阶段 2（箭头左右分置标题） -->
+  <div class="sec-title sec-right" style="left: 98px; top: 148px; width: 106px; height: 22px;" data-edit="1">参数动态</div>
+  <div class="sec-title sec-left" style="left: 246px; top: 148px; width: 106px; height: 22px;" data-edit="1">调整修正</div>
+  <div class="node-box box-y" style="left: 52px; top: 173px; width: 348px; height: 35px;" data-edit="1">种群繁殖与迁徙动态机制</div>
+  <div class="node-box box-y" style="left: 52px; top: 215px; width: 108px; height: 34px;" data-edit="1">周期性节律</div>
+  <div class="node-box box-y" style="left: 165px; top: 215px; width: 235px; height: 34px;" data-edit="1">外部扰动与管控策略</div>
+
+  <!-- 阶段 3（箭头左右分置标题） -->
+  <div class="sec-title sec-right" style="left: 98px; top: 267px; width: 106px; height: 22px;" data-edit="1">模型结构</div>
+  <div class="sec-title sec-left" style="left: 246px; top: 267px; width: 106px; height: 22px;" data-edit="1">拓展演化</div>
+  <div class="node-box box-y" style="left: 48px; top: 290px; width: 238px; height: 34px;" data-edit="1">引入高阶捕食与协同节点</div>
+  <div class="node-box box-y" style="left: 48px; top: 331px; width: 238px; height: 34px;" data-edit="1">定义综合均衡指数 (EMI)</div>
+  <div class="node-box box-y" style="left: 294px; top: 289px; width: 97px; height: 77px;" data-edit="1">动态演化<br>效应仿真</div>
+
+  <!-- ================= 右上分区：干预恢复模型 (HRP) ================= -->
+  <div class="sec-title sec-center" style="left: 454px; top: 75px; width: 272px; height: 24px;" data-edit="1">外部干扰削减</div>
+
+  <div class="node-box box-b" style="left: 478px; top: 103px; width: 219px; height: 79px; padding-bottom: 6px;" data-edit="1">
+    基于改进 Lotka-Volterra<br>构建双主体竞争<br>动力学模型
+  </div>
+
+  <!-- 蓝色箭头 1 左右分置纯文字 -->
+  <div class="sec-title sec-right" style="left: 478px; top: 187px; width: 92px; height: 22px;" data-edit="1">群体生态</div>
+  <div class="sec-title sec-left" style="left: 610px; top: 187px; width: 88px; height: 22px;" data-edit="1">回归演化</div>
+
+  <div class="node-box box-b" style="left: 478px; top: 214px; width: 219px; height: 48px; padding-bottom: 4px;" data-edit="1">
+    关键协同主体的<br>增益与调控量化
+  </div>
+
+  <div class="node-box box-b" style="left: 478px; top: 279px; width: 219px; height: 72px; padding-top: 4px;" data-edit="1">
+    不同替代协同主体的<br>生态稳态与效能<br>对比分析
+  </div>
+
+  <!-- ================= 底部横向分区：综合评价模型 ================= -->
+  <div class="model-pill pill-bottom" data-edit="1">综合评价<br>模型</div>
+
+  <div class="node-box box-p" style="left: 126px; top: 413px; width: 133px; height: 119px; line-height: 1.4;" data-edit="1">
+    数据采集与<br>关键评价指标<br>体系识别
+  </div>
+
+  <!-- 分组 1：三层紧密堆叠评价盒 -->
+  <div class="node-box box-p" style="left: 295px; top: 402px; width: 215px; height: 49px;" data-edit="1">
+    构建多级模糊<br>综合评价体系
+  </div>
+  <div class="node-box box-p" style="left: 295px; top: 456px; width: 215px; height: 47px;" data-edit="1">
+    基于熵权法 (EWM)<br>计算指标权重
+  </div>
+  <div class="node-box box-p" style="left: 295px; top: 509px; width: 215px; height: 26px; font-size: 14.5px; padding: 0 4px;" data-edit="1">
+    综合评价结果展示
+  </div>
+
+  <!-- 分组 2：敏感性与政策输出盒 -->
+  <div class="node-box box-p" style="left: 541px; top: 415px; width: 173px; height: 53px;" data-edit="1">
+    参数敏感性<br>与稳健性分析
+  </div>
+  <div class="node-box box-p" style="left: 541px; top: 475px; width: 173px; height: 53px;" data-edit="1">
+    撰写政策建议<br>与决策备忘录
+  </div>
+
+  <!-- 顶层 SVG：精准块状燕尾箭头 + 直角折线箭头 + 飞鸟/麦穗/樱花矢量插画 -->
+  <svg class="fg-svg" viewBox="0 0 800 564" xmlns="http://www.w3.org/2000/svg">
+
+    <!-- 左侧橄榄金燕尾向下箭头 1 (x=210..240, y=132..165) -->
+    <path d="M 217,132 L 225,139 L 233,132 L 233,150 L 240,150 L 225,165 L 210,150 L 217,150 Z"
+          fill="var(--c2-ink)"/>
+
+    <!-- 左侧橄榄金燕尾向下箭头 2 (x=210..240, y=249..281) -->
+    <path d="M 217,249 L 225,256 L 233,249 L 233,266 L 240,266 L 225,281 L 210,266 L 217,266 Z"
+          fill="var(--c2-ink)"/>
+
+    <!-- 右侧深钴蓝燕尾向下箭头 1 (x=575..605, y=177..217) -->
+    <path d="M 582,177 L 590,185 L 598,177 L 598,202 L 605,202 L 590,217 L 575,202 L 582,202 Z"
+          fill="var(--c1)"/>
+
+    <!-- 右侧深钴蓝燕尾向下箭头 2 (x=579..605, y=258..282) -->
+    <path d="M 585,258 L 592,264 L 599,258 L 599,270 L 605,270 L 592,282 L 579,270 L 585,270 Z"
+          fill="var(--c1)"/>
+
+    <!-- 底部直角折线连接箭头 1 (从数据采集右侧中点折向分组 1 顶盒) -->
+    <polyline points="259,472 276,472 276,426 287,426"
+              fill="none" stroke="var(--c3)" stroke-width="2.6" stroke-linejoin="miter"/>
+    <polygon points="286,420.5 294.5,426 286,431.5" fill="var(--c3)"/>
+
+    <!-- 底部横向燕尾粉红块状箭头 2 (x=511..538, y=453..477) -->
+    <path d="M 511,458 L 516,465 L 511,472 L 525,472 L 525,477 L 538,465 L 525,453 L 525,458 Z"
+          fill="var(--c3)"/>
+
+    <!-- 右上角飞鸽精致细线稿 (x=727..771, y=35..89) -->
+    <g transform="translate(725, 34) scale(0.76)">
+      <!-- 远侧高扬右翼 -->
+      <path d="M 28,31 C 32,20 37,11 43,3 C 42,13 38,23 34,33"
+            fill="color-mix(in srgb, var(--canvas-bg) 35%, transparent)"
+            stroke="var(--c1)" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- 远侧翼羽细纹 -->
+      <path d="M 38,11 C 36,18 33,24 30,29"
+            fill="none" stroke="var(--c1)" stroke-width="0.9" stroke-linecap="round"/>
+      <!-- 鸽身、头部、喙与下摆尾羽 -->
+      <path d="M 34,33 C 38,31 43,31 47,34 C 50,35.5 53.5,37.5 56,38.5 C 53,39.5 50,40 48,41 C 45,45 39,50 31,52 C 24,54 19,56 13,64 C 9,67.5 6.5,67 5,64.5 C 8,60 12,56 17,51 C 19,48 21,45 22,42"
+            fill="color-mix(in srgb, var(--canvas-bg) 42%, transparent)"
+            stroke="var(--c1)" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- 尾羽内分叉细线 -->
+      <path d="M 23,51 C 18,55 13,59 9,63"
+            fill="none" stroke="var(--c1)" stroke-width="0.9" stroke-linecap="round"/>
+      <!-- 近侧舒展左翼（覆盖于躯干前） -->
+      <path d="M 33,35 C 24,25 14,16 4,10 C 6,19 9,26 14,32 C 11,30 8,28 6,26 C 9,33 14,38 20,42 C 24,44 29,43 33,39"
+            fill="color-mix(in srgb, var(--canvas-bg) 45%, transparent)"
+            stroke="var(--c1)" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- 近侧翼羽柔线 -->
+      <path d="M 10,16 C 15,23 21,29 27,34"
+            fill="none" stroke="var(--c1)" stroke-width="0.85" stroke-linecap="round"/>
+    </g>
+
+    <!-- 右下角深蓝麦穗剪影 (x=736..775, y=260..369) -->
+    <g transform="translate(734, 259) scale(0.90)" fill="var(--c1)">
+      <!-- 挺拔渐细主茎 -->
+      <path d="M 19.5,121 L 22.8,121 L 20.4,66 L 18.4,66 Z"/>
+      <!-- 右侧单枚修长弧形麦叶 -->
+      <path d="M 20.6,108 C 25,96 31,82 43.5,67 C 37,79 31,91 21.8,101 Z"/>
+      <!-- 4 对饱满水滴状麦粒（微向左倾，紧密交错排列） -->
+      <!-- 第 1 对（最下） -->
+      <path d="M 17.5,66 C 11,64 5.5,58 5,49 C 11.5,51.5 16.5,57.5 18.2,64.5 Z"/>
+      <path d="M 21.2,68 C 27.5,66 33,60 33.8,51.5 C 27.5,54 22.2,59.5 20.6,66.5 Z"/>
+      <!-- 第 2 对 -->
+      <path d="M 16.8,52.5 C 10.2,50.5 4.8,44.5 4.5,35.5 C 11,38.2 16,44 17.6,51 Z"/>
+      <path d="M 20.6,54.5 C 27,52.5 32.2,46.5 33,38 C 26.8,40.5 21.6,46 20,53 Z"/>
+      <!-- 第 3 对 -->
+      <path d="M 16,39.5 C 9.8,37.5 4.8,31.5 4.8,22.8 C 11,25.5 15.6,31 17,38 Z"/>
+      <path d="M 19.6,41.2 C 25.8,39.2 30.8,33.5 31.6,25 C 25.6,27.5 20.6,33 19,39.8 Z"/>
+      <!-- 第 4 对 -->
+      <path d="M 15.4,27 C 10,24.8 6,19.2 6.5,11.2 C 11.8,14 15.6,19.2 16.4,25.8 Z"/>
+      <path d="M 18.5,28.2 C 24,26 28.4,20.8 29,13 C 23.8,15.5 19.5,20.5 18,27 Z"/>
+      <!-- 顶端单枚直立麦粒 -->
+      <path d="M 16.6,17 C 12.2,13 12.4,6.2 16.2,1.2 C 20.4,5.8 21.2,12.5 17.6,17 Z"/>
+    </g>
+
+    <!-- 底部右侧五瓣缺口樱花 (x=737..783, y=442..488) -->
+    <g transform="translate(736, 441) scale(0.78)">
+      <path d="M 26.34,21.78 C 23.33,11.68 25.4,3.9 30.45,4.5 L 34.32,9.65 L 39.96,6.53 C 44.82,8.03 43.55,15.97 36.69,23.98 C 45.37,17.99 53.4,17.56 54.39,22.54 L 50.69,27.83 L 55.4,32.22 C 55.47,37.3 47.53,38.55 37.79,34.5 C 46.17,40.9 49.06,48.41 44.63,50.89 L 38.46,49.0 L 35.74,54.85 C 30.92,56.48 27.29,49.31 28.13,38.8 C 24.63,48.74 18.38,53.82 14.65,50.37 L 14.54,43.92 L 8.14,43.13 C 5.1,39.06 10.8,33.39 21.05,30.94 C 10.51,30.68 3.76,26.31 5.89,21.7 L 11.99,19.6 L 10.75,13.27 C 13.68,9.12 20.85,12.78 26.34,21.78 Z"
+            fill="color-mix(in srgb, var(--c3-tint) 68%, var(--c3-soft))"
+            stroke="var(--c3-ink)" stroke-width="1.55" stroke-linejoin="round"/>
+      <!-- 中心六芒花蕊星形 -->
+      <g stroke="var(--c3-ink)" stroke-width="1.9" stroke-linecap="round">
+        <line x1="30" y1="24.4" x2="30" y2="35.6"/>
+        <line x1="25.15" y1="27.2" x2="34.85" y2="32.8"/>
+        <line x1="34.85" y1="27.2" x2="25.15" y2="32.8"/>
+      </g>
+      <circle cx="30" cy="30" r="1.4" fill="var(--c3-ink)"/>
+    </g>
+
+  </svg>
+
+</div>
+</body>
+</html>

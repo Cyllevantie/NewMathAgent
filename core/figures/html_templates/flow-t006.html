@@ -2,373 +2,859 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<title>flow-t006 · 三层递进混合机理与参数反演迭代框架</title>
 <style>
-  * { box-sizing: border-box; }
-  html, body {
-    margin: 0; padding: 0;
-    background: var(--canvas-bg, #ffffff);
-  }
-  .fig {
-    width: 720px; height: 560px;
-    position: relative; overflow: hidden;
-    box-sizing: border-box;
-    background: var(--canvas-bg, #ffffff);
-    padding: 12px;
-    display: flex; flex-direction: column; gap: 8px;
-    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
-    color: var(--ink-primary, #1e293b);
-  }
-  .row { display: flex; gap: 8px; min-height: 0; }
-  .panel {
-    border: 0.9px solid var(--c1, #1e4e79);
-    border-radius: 4px;
-    background: var(--canvas-bg, #ffffff);
-    padding: 6px 8px;
-    display: flex; flex-direction: column; gap: 4px;
-    min-width: 0;
-  }
-  .panel-title {
-    font-size: 10.5px; letter-spacing: .04em;
-    color: var(--ink-muted, #64748b);
-    text-transform: none;
-    display: flex; align-items: center; gap: 5px;
-  }
-  .panel-title .tag {
-    display: inline-block; width: 6px; height: 6px; border-radius: 1px;
-    background: var(--c1, #1e4e79);
-  }
-  .card {
-    border: 1px solid var(--c1, #1e4e79);
-    border-radius: 4px;
-    background: var(--canvas-bg, #ffffff);
-    padding: 5px 7px;
-    display: flex; flex-direction: column; gap: 2px;
-    position: relative;
-    min-width: 0;
-  }
-  .card.auto { flex: 1 1 0; }
-  .card .head {
-    font-size: 11.5px; font-weight: 600;
-    color: var(--ink-primary, #1e293b);
-    display: flex; align-items: baseline; gap: 6px;
-  }
-  .card .head .idx {
-    font-size: 10px; font-weight: 700;
-    color: var(--c1, #1e4e79);
-    background: var(--c1-tint, #dbe8f4);
-    border-radius: 3px;
-    padding: 0 4px;
-    line-height: 14px;
-  }
-  .card .sub {
-    font-size: 10.5px; color: var(--ink-muted, #64748b);
-    line-height: 1.3;
-    white-space: normal; word-break: break-word;
-  }
-  .math { font-family: "Times New Roman", "Cambria Math", serif; font-style: italic; }
-  .mtext { font-family: "Times New Roman", "Cambria Math", serif; }
-  .formula {
-    font-size: 10.5px;
-    background: var(--c1-soft, #f0f5fa);
-    border-left: 2px solid var(--c1, #1e4e79);
-    padding: 2px 5px;
-    color: var(--c1-ink, #122d47);
-    line-height: 1.3;
-    margin-top: 2px;
-    border-radius: 0 3px 3px 0;
-    white-space: normal; word-break: break-word;
-  }
-  .arrow-col {
-    width: 22px;
-    display: flex; align-items: center; justify-content: center;
-    flex: 0 0 22px;
-  }
-  .zone-divider {
-    width: 1px; align-self: stretch;
-    background: repeating-linear-gradient(
-      to bottom,
-      var(--c2, #0f766e) 0 3px,
-      transparent 3px 6px
-    );
-    opacity: .55;
-    flex: 0 0 1px;
-    margin: 0 1px;
-  }
-  .badge {
-    font-size: 10px;
-    padding: 1px 6px;
-    border-radius: 999px;
-    border: 0.9px solid var(--c2, #0f766e);
-    color: var(--c2, #0f766e);
-    background: var(--c2-tint, #d7eeeb);
-    line-height: 1.35;
-    white-space: nowrap;
-  }
-  .badge.alt {
-    border-color: var(--c3, #b45309);
-    color: var(--c3, #b45309);
-    background: var(--c3-tint, #fbe9d0);
-  }
-  .badge.c1 {
-    border-color: var(--c1, #1e4e79);
-    color: var(--c1, #1e4e79);
-    background: var(--c1-tint, #dbe8f4);
-  }
-  .caption {
-    font-size: 11px;
-    color: var(--ink-muted, #64748b);
-    text-align: center;
-  }
-  svg { display: block; }
-  .legend-item {
-    display: inline-flex; align-items: center; gap: 4px;
-    font-size: 10px;
-    color: var(--ink-muted, #64748b);
-  }
-  .legend-swatch {
-    width: 9px; height: 9px; border-radius: 1.5px;
-  }
+:root {
+  --canvas-bg: #ffffff;
+  --ink-primary: #111111;
+  --ink-secondary: #2e3352;
+  --ink-muted: #8a8d94;
+  --grid-line: #b8b8b8;
 
-  /* semantic palette bindings */
-  .panel:nth-of-type(1) { border-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); }
-.panel:nth-of-type(2) { border-color: var(--c2, #0f766e); background: var(--c2-soft, #eef7f5); }
-.panel:nth-of-type(3) { border-color: var(--c3, #b45309); background: var(--c3-soft, #fdf5ea); }
-.panel:nth-of-type(4) { border-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); }
-.panel:nth-of-type(5) { border-color: var(--c4, #6d28d9); background: var(--c4-soft, #f3effc); }
-.panel:nth-of-type(1) .card { border-color: var(--c1, #1e4e79); background: var(--c1-tint, #dbe8f4); }
-.panel:nth-of-type(2) .card { border-color: var(--c2, #0f766e); background: var(--c2-tint, #d7eeeb); }
-.panel:nth-of-type(3) .card { border-color: var(--c3, #b45309); background: var(--c3-tint, #fbe9d0); }
-.panel:nth-of-type(4) .card { border-color: var(--c1, #1e4e79); background: var(--c1-tint, #dbe8f4); }
-.panel:nth-of-type(5) .card { border-color: var(--c4, #6d28d9); background: var(--c4-tint, #e9e2fb); }
-.panel:nth-of-type(1) .panel-title { color: var(--c1-ink, #122d47); }
-.panel:nth-of-type(2) .panel-title { color: var(--c2-ink, #083c38); }
-.panel:nth-of-type(3) .panel-title { color: var(--c3-ink, #5c2a05); }
-.panel:nth-of-type(4) .panel-title { color: var(--c1-ink, #122d47); }
-.panel:nth-of-type(5) .panel-title { color: var(--c4-ink, #3b1a7a); }
-.panel:nth-of-type(1) .card .head { color: var(--c1-ink, #122d47); }
-.panel:nth-of-type(2) .card .head { color: var(--c2-ink, #083c38); }
-.panel:nth-of-type(3) .card .head { color: var(--c3-ink, #5c2a05); }
-.panel:nth-of-type(4) .card .head { color: var(--c1-ink, #122d47); }
-.panel:nth-of-type(5) .card .head { color: var(--c4-ink, #3b1a7a); }
-.panel:nth-of-type(1) .card .idx { color: var(--c1, #1e4e79); background: var(--c1-tint, #dbe8f4); }
-.panel:nth-of-type(2) .card .idx { color: var(--c2, #0f766e); background: var(--c2-tint, #d7eeeb); }
-.panel:nth-of-type(3) .card .idx { color: var(--c3, #b45309); background: var(--c3-tint, #fbe9d0); }
-.panel:nth-of-type(4) .card .idx { color: var(--c1, #1e4e79); background: var(--c1-tint, #dbe8f4); }
-.panel:nth-of-type(5) .card .idx { color: var(--c4, #6d28d9); background: var(--c4-tint, #e9e2fb); }
-.panel:nth-of-type(1) .formula { border-left-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); color: var(--c1-ink, #122d47); }
-.panel:nth-of-type(2) .formula { border-left-color: var(--c2, #0f766e); background: var(--c2-soft, #eef7f5); color: var(--c2-ink, #083c38); }
-.panel:nth-of-type(3) .formula { border-left-color: var(--c3, #b45309); background: var(--c3-soft, #fdf5ea); color: var(--c3-ink, #5c2a05); }
-.panel:nth-of-type(4) .formula { border-left-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); color: var(--c1-ink, #122d47); }
-.panel:nth-of-type(5) .formula { border-left-color: var(--c4, #6d28d9); background: var(--c4-soft, #f3effc); color: var(--c4-ink, #3b1a7a); }
-.panel:nth-of-type(5) .badge { border-color: var(--c4, #6d28d9); color: var(--c4, #6d28d9); background: var(--c4-tint, #e9e2fb); }
-.panel:nth-of-type(5) .badge.alt { border-color: var(--c3, #b45309); color: var(--c3, #b45309); background: var(--c3-tint, #fbe9d0); }
-.panel:nth-of-type(5) .badge.c1 { border-color: var(--c1, #1e4e79); color: var(--c1, #1e4e79); background: var(--c1-tint, #dbe8f4); }
-.arrow-col svg path { stroke: var(--c2, #0f766e); }
-.zone-divider { background: repeating-linear-gradient(to bottom, var(--c2, #0f766e) 0 3px, transparent 3px 6px); }
-.caption { color: var(--c4-ink, #3b1a7a); }
-.legend-swatch { background: var(--c4, #6d28d9); }
+  /* c1: Deep Indigo-Purple (Model 1 Submodel 1, inter-layer coupling, curved ribbon) */
+  --c1: #62569f;
+  --c1-soft: #e5eaf8;
+  --c1-tint: #b1bfeb;
+  --c1-ink: #342d5d;
+
+  /* c2: Steel Cerulean Blue (Model 2 Parameter Inversion Pipeline) */
+  --c2: #85afd6;
+  --c2-soft: #d6e4f1;
+  --c2-tint: #aecae2;
+  --c2-ink: #1f3d59;
+
+  /* c3: Periwinkle Lavender (Model 1 Submodels 2 & 3, Right Extension Cards) */
+  --c3: #445493;
+  --c3-soft: #e1dff0;
+  --c3-tint: #c5c0e1;
+  --c3-ink: #363a74;
+  --c3-mid: #a3aed5;
+  --c3-bar: color-mix(in srgb, var(--c3) 32%, #ffffff);
+  --c3-panel: #e0e4f1;
+
+  /* c4: Aqua Turquoise (Layer 3 Mat, Dual Parameter Rectangles, Bottom Maintenance Cloud) */
+  --c4: #69c2d7;
+  --c4-soft: #cdebf2;
+  --c4-tint: #9cd7e4;
+  --c4-ink: #1e6373;
+
+  /* c5: Deep Petroleum Teal (Spine Rail, Dark Clouds, Hardness Sub-branch) */
+  --c5: #1e6373;
+  --c5-soft: #e6f2f5;
+  --c5-tint: #3d7584;
+  --c5-ink: #13424d;
+
+  /* c6: Icy Sky Blue (Top-left Cloud, Block Arrow & Walking Icon) */
+  --c6: #bbd7e6;
+  --c6-soft: #edf6fa;
+  --c6-tint: #9cd7e4;
+  --c6-ink: #5ea9c4;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 800px;
+  height: 791px;
+  background: var(--canvas-bg);
+  overflow: hidden;
+  font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+  color: var(--ink-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+.fig {
+  position: relative;
+  width: 800px;
+  height: 791px;
+  background: var(--canvas-bg);
+  overflow: hidden;
+}
+
+.frames-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 800px;
+  height: 791px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.overlay-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 800px;
+  height: 791px;
+  pointer-events: none;
+  z-index: 25;
+}
+
+.layer-title {
+  position: absolute;
+  font-size: 15.5px;
+  font-weight: 700;
+  font-style: italic;
+  color: var(--ink-primary);
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  z-index: 5;
+}
+
+/* ==================== LAYER 1: SUBMODELS ==================== */
+.sub-box {
+  position: absolute;
+  top: 44px;
+  height: 154px;
+  z-index: 4;
+}
+
+.sub-box.s1 {
+  left: 91px;
+  width: 221px;
+  background: var(--c1-soft);
+}
+
+.sub-box.s2 {
+  left: 325px;
+  width: 201px;
+  background: var(--c3-panel);
+}
+
+.sub-box.s3 {
+  left: 539px;
+  width: 231px;
+  background: var(--c3-soft);
+}
+
+.dashed-frame-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.sub-ribbon {
+  position: absolute;
+  top: 10px;
+  height: 23px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14.4px;
+  font-weight: 700;
+  font-style: italic;
+  color: var(--ink-primary);
+  z-index: 5;
+}
+
+.s1 .sub-ribbon { left: 15px; width: 191px; background: var(--c1-tint); }
+.s2 .sub-ribbon { left: 17px; width: 167px; background: var(--c3-bar); }
+.s3 .sub-ribbon { left: 16px; width: 199px; background: var(--c3-bar); }
+
+/* Submodel 1 boxes */
+.s1-card {
+  position: absolute;
+  left: 16px;
+  width: 78px;
+  background: var(--c1);
+  color: #ffffff;
+  font-size: 14.4px;
+  font-weight: 700;
+  font-style: italic;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.24;
+  padding: 2px 3px;
+  z-index: 5;
+}
+.s1-card.top { top: 40px; height: 49px; }
+.s1-card.bot { top: 103px; height: 40px; }
+
+.s1-right {
+  position: absolute;
+  left: 120px;
+  top: 64px;
+  width: 86px;
+  height: 57px;
+  background: var(--c1-ink);
+  color: #ffffff;
+  font-size: 14.4px;
+  font-weight: 700;
+  font-style: italic;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.28;
+  padding: 2px 4px;
+  z-index: 5;
+}
+
+.sub-internal-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 6;
+}
+
+/* Submodel 2 boxes */
+.s2-top {
+  position: absolute;
+  left: 17px;
+  top: 40px;
+  width: 167px;
+  height: 39px;
+  background: var(--c3-mid);
+  color: #ffffff;
+  font-size: 14.4px;
+  font-weight: 700;
+  font-style: italic;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.22;
+  padding: 2px 6px;
+  z-index: 5;
+}
+
+.s2-lbl {
+  position: absolute;
+  left: 14px;
+  top: 83px;
+  width: 112px;
+  text-align: right;
+  font-size: 14.4px;
+  font-weight: 700;
+  font-style: italic;
+  color: var(--c3-ink);
+  line-height: 1.15;
+  z-index: 7;
+}
+
+.s2-bot {
+  position: absolute;
+  left: 17px;
+  top: 104px;
+  width: 167px;
+  height: 39px;
+  background: var(--c3);
+  color: #ffffff;
+  font-size: 14.4px;
+  font-weight: 700;
+  font-style: italic;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.22;
+  padding: 2px 6px;
+  z-index: 5;
+}
+
+/* Submodel 3 boxes */
+.s3-top {
+  position: absolute;
+  left: 16px;
+  top: 40px;
+  width: 199px;
+  height: 41px;
+  background: var(--c3-tint);
+  color: var(--ink-primary);
+  font-size: 14.4px;
+  font-weight: 700;
+  font-style: italic;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.2;
+  padding: 2px 6px;
+  z-index: 5;
+}
+
+.s3-tag {
+  position: absolute;
+  top: 84px;
+  font-size: 14.4px;
+  font-weight: 700;
+  font-style: italic;
+  color: var(--c3-ink);
+  line-height: 1.15;
+  z-index: 7;
+}
+.s3-tag.left { left: 16px; width: 92px; text-align: right; }
+.s3-tag.right { left: 124px; width: 92px; text-align: left; }
+
+.s3-bot {
+  position: absolute;
+  left: 16px;
+  top: 105px;
+  width: 199px;
+  height: 38px;
+  background: var(--c3-tint);
+  color: var(--ink-primary);
+  font-size: 14.4px;
+  font-weight: 700;
+  font-style: italic;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.2;
+  padding: 2px 6px;
+  z-index: 5;
+}
+
+/* ==================== LAYER 2: PARAMETER INVERSION ==================== */
+.m2-dashed {
+  position: absolute;
+  left: 91px;
+  top: 264px;
+  width: 688px;
+  height: 129px;
+  background: var(--c2-soft);
+  z-index: 4;
+}
+
+.m2-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.m2-note {
+  position: absolute;
+  left: 152px;
+  top: 6px;
+  width: 166px;
+  text-align: center;
+  font-size: 14.4px;
+  font-weight: 700;
+  font-style: italic;
+  color: var(--c3-ink);
+  line-height: 1.15;
+  z-index: 7;
+}
+
+.m2-node {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 14.4px;
+  font-weight: 700;
+  font-style: italic;
+  line-height: 1.2;
+  padding: 2px 4px;
+  z-index: 5;
+}
+
+.m2-node.light {
+  background: var(--c2-tint);
+  color: var(--ink-primary);
+}
+
+.m2-node.mid {
+  background: var(--c2);
+  color: var(--ink-primary);
+}
+
+.m2-node.final {
+  background: var(--c2-ink);
+  color: #ffffff;
+}
+
+/* ==================== LAYER 3: APPLICATION OF MODELS ==================== */
+.l3-mat {
+  position: absolute;
+  left: 83px;
+  top: 440px;
+  width: 361px;
+  height: 314px;
+  background: var(--c4-soft);
+  z-index: 4;
+}
+
+.l3-white-canvas {
+  position: absolute;
+  left: 7px;
+  top: 19px;
+  width: 347px;
+  height: 281px;
+  background: var(--canvas-bg);
+  overflow: hidden;
+  z-index: 5;
+}
+
+.l3-white-canvas svg {
+  display: block;
+}
+
+.l3-param-box {
+  position: absolute;
+  left: 461px;
+  width: 114px;
+  background: var(--c4-tint);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 8px 6px;
+  z-index: 4;
+}
+
+.l3-param-box.top {
+  top: 440px;
+  height: 155px;
+}
+
+.l3-param-box.bot {
+  top: 607px;
+  height: 147px;
+}
+
+.l3-param-title {
+  font-size: 15.5px;
+  font-weight: 700;
+  font-style: italic;
+  color: var(--ink-primary);
+  line-height: 1.38;
+}
+
+/* ==================== RIGHT COLUMN: EXTENSION CARDS ==================== */
+.ext-card {
+  position: absolute;
+  left: 610px;
+  width: 178px;
+  border: 1.5px solid var(--ink-primary);
+  display: flex;
+  flex-direction: column;
+  z-index: 4;
+}
+
+.ext-card.top {
+  top: 408px;
+  height: 149px;
+  background: var(--c1-soft);
+}
+
+.ext-card.bot {
+  top: 579px;
+  height: 206px;
+  background: var(--c3-panel);
+}
+
+.ext-head {
+  background: var(--c3-mid);
+  border-bottom: 1.5px solid var(--ink-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+  font-style: italic;
+  color: var(--ink-primary);
+  padding: 4px 6px;
+}
+
+.ext-card.top .ext-head { height: 52px; }
+.ext-card.bot .ext-head { height: 57px; }
+
+.ext-body {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 6px 8px;
+}
+
+.ext-title {
+  font-size: 15px;
+  font-weight: 700;
+  font-style: italic;
+  color: var(--ink-primary);
+  line-height: 1.38;
+}
+
+/* SVG serif label helper */
+.svg-serif {
+  font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+  font-weight: 700;
+  font-style: italic;
+}
 </style>
 </head>
 <body>
 <div class="fig">
 
-  <!-- ============ TOP: Input & Data Assimilation ============ -->
-  <div class="row" style="flex: 0 0 104px;">
-    <div class="panel" style="flex: 1.15;" data-edit="card">
-      <div class="panel-title"><span class="tag"></span>观测数据同化</div>
-      <div class="card auto">
-        <div class="head"><span class="idx">A</span>多源病例与移动性数据</div>
-        <div class="sub">网格化病例计数 <span class="mtext">y<sub>i,t</sub></span> · 区域人流矩阵 <span class="mtext">M<sub>ij</sub></span></div>
-      </div>
-      <div class="formula" data-edit="formula">
-        <i>W</i><sub>t</sub> = diag(1/<i>&sigma;</i><sub>i</sub><sup>2</sup>),&nbsp; <i>&sigma;</i><sub>i</sub> ∝ √<i>y</i><sub>i</sub>
-      </div>
-    </div>
+  <!-- ==================== SUBTLE SKETCHED GRAY OUTER FRAMES ==================== -->
+  <svg class="frames-svg" viewBox="0 0 800 791" xmlns="http://www.w3.org/2000/svg">
+    <!-- Layer 1 outer frame (x:69..788, y:10..207) -->
+    <path d="M69,10.5 C260,8.8 540,12.2 788,10.2 C789.3,76 786.8,142 788.2,207 C560,205.5 280,208.5 69.2,207.2 C67.8,140 70.4,74 69,10.5 Z"
+          fill="var(--canvas-bg)" stroke="var(--grid-line)" stroke-width="2" stroke-linejoin="miter"/>
 
-    <div class="arrow-col">
-      <svg width="20" height="20" viewBox="0 0 24 24" data-edit="illustration">
-        <path d="M4 12 H17" stroke="var(--c2,#0f766e)" stroke-width="1.3" fill="none"/>
-        <path d="M14 8 L20 12 L14 16" stroke="var(--c2,#0f766e)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-    </div>
+    <!-- Layer 2 outer frame (x:69..788, y:219..398) -->
+    <path d="M69.2,219.2 C295,217.6 555,220.8 788,219.2 C789.2,278 786.9,338 788.1,398 C548,396.6 290,399.4 69,398.1 C67.9,338 70.3,279 69.2,219.2 Z"
+          fill="var(--canvas-bg)" stroke="var(--grid-line)" stroke-width="2" stroke-linejoin="miter"/>
 
-    <div class="panel" style="flex: 1;" data-edit="card">
-      <div class="panel-title"><span class="tag" style="background:var(--c2,#0f766e);"></span>初始状态</div>
-      <div class="card auto">
-        <div class="head"><span class="idx" style="color:var(--c2,#0f766e); background:var(--c2-tint,#d7eeeb);">B</span>多尺度初值场</div>
-        <div class="sub">县级 / 市级双层感染率 <span class="mtext">I<sup>(1)</sup><sub>i</sub>, I<sup>(2)</sup><sub>k</sub></span></div>
-      </div>
-      <div class="formula" style="border-left-color:var(--c2,#0f766e); background:var(--c2-soft,#eef7f5); color:var(--c2-ink,#083c38);" data-edit="formula">
-        <i>I</i><sub>i</sub>(0) = <i>y</i><sub>i,0</sub> / <i>N</i><sub>i</sub>,&nbsp; <i>S</i>+<i>E</i>+<i>I</i>+<i>R</i>=1
-      </div>
-    </div>
+    <!-- Layer 3 main outer frame (x:69..591, y:406..786) -->
+    <path d="M69.2,406.2 C240,404.6 420,407.8 590.8,406.2 C592.2,532 589.4,660 591,785.8 C416,784.2 242,787.4 69,785.9 C67.6,658 70.4,532 69.2,406.2 Z"
+          fill="var(--canvas-bg)" stroke="var(--grid-line)" stroke-width="2" stroke-linejoin="miter"/>
+  </svg>
 
-    <div class="arrow-col">
-      <svg width="20" height="20" viewBox="0 0 24 24" data-edit="illustration">
-        <path d="M4 12 H17" stroke="var(--c2,#0f766e)" stroke-width="1.3" fill="none"/>
-        <path d="M14 8 L20 12 L14 16" stroke="var(--c2,#0f766e)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-    </div>
+  <!-- ==================== LAYER 1: 混合机理模型 ==================== -->
+  <div class="layer-title" style="left: 91px; top: 21px;" data-edit="1">模型 1：混合机理模型</div>
 
-    <div class="panel" style="flex: 1.05;" data-edit="card">
-      <div class="panel-title"><span class="tag" style="background:var(--c3,#b45309);"></span>参数先验</div>
-      <div class="card auto">
-        <div class="head"><span class="idx" style="color:var(--c3,#b45309); background:var(--c3-tint,#fbe9d0);">C</span>传播与干预参数</div>
-        <div class="sub"><span class="mtext">&beta;</span> 传播率 · <span class="mtext">&kappa;</span> 潜伏比 · <span class="mtext">&eta;</span> 干预强度</div>
-      </div>
-      <div class="formula" style="border-left-color:var(--c3,#b45309); background:var(--c3-soft,#fdf5ea); color:var(--c3-ink,#5c2a05);" data-edit="formula">
-        <i>&theta;</i> ~ <i>N</i>(<i>&mu;</i><sub>0</sub>, <i>&Sigma;</i><sub>0</sub>),&nbsp; <i>&theta;</i> = (<i>&beta;</i>,<i>&eta;</i>,<i>&kappa;</i>)
-      </div>
-    </div>
+  <!-- Submodel 1 -->
+  <div class="sub-box s1">
+    <svg class="dashed-frame-svg" viewBox="0 0 221 154" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1.2" y="1.2" width="218.6" height="151.6" fill="none" stroke="var(--ink-primary)" stroke-width="2.1" stroke-dasharray="9 5.5"/>
+    </svg>
+    <div class="sub-ribbon" data-edit="1">子模型 1</div>
+    <div class="s1-card top" data-edit="1">经典机理<br>演化方程</div>
+    <div class="s1-card bot" data-edit="1">偏微分方程<br>PDE</div>
+    <div class="s1-right" data-edit="1">概率化<br>演化公式</div>
+    <svg class="sub-internal-svg" viewBox="0 0 221 154" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="ar-s1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+          <path d="M0,1.2 L7,4 L0,6.8 Z" fill="var(--ink-primary)"/>
+        </marker>
+      </defs>
+      <path d="M101,64.5 L104.5,64.5 L104.5,123 L101,123" fill="none" stroke="var(--ink-primary)" stroke-width="1.2"/>
+      <line x1="104.5" y1="93.5" x2="118.5" y2="93.5" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#ar-s1)"/>
+    </svg>
   </div>
 
-  <!-- ============ MIDDLE: Iterative Ensemble Filter ============ -->
-  <div class="row" style="flex: 1 1 0; min-height: 300px;">
+  <!-- Submodel 2 -->
+  <div class="sub-box s2">
+    <svg class="dashed-frame-svg" viewBox="0 0 201 154" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1.2" y="1.2" width="198.6" height="151.6" fill="none" stroke="var(--ink-primary)" stroke-width="2.1" stroke-dasharray="9 5.5"/>
+    </svg>
+    <div class="sub-ribbon" data-edit="1">子模型 2</div>
+    <div class="s2-top" data-edit="1">单双并行混合方程</div>
+    <div class="s2-lbl" data-edit="1">Logistic 函数</div>
+    <div class="s2-bot" data-edit="1">状态频次演化方程</div>
+    <svg class="sub-internal-svg" viewBox="0 0 201 154" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="ar-s2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+          <path d="M0,1.2 L7,4 L0,6.8 Z" fill="var(--c1)"/>
+        </marker>
+      </defs>
+      <line x1="136" y1="79" x2="136" y2="102.5" stroke="var(--c1)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar-s2)"/>
+    </svg>
+  </div>
 
-    <!-- Left iterative column -->
-    <div class="panel" style="flex: 1.45;" data-edit="card">
-      <div class="panel-title">
-        <span class="tag"></span>集合卡尔曼迭代滤波
-        <span class="badge c1" data-edit="badge">主循环</span>
-      </div>
+  <!-- Submodel 3 -->
+  <div class="sub-box s3">
+    <svg class="dashed-frame-svg" viewBox="0 0 231 154" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1.2" y="1.2" width="228.6" height="151.6" fill="none" stroke="var(--ink-primary)" stroke-width="2.1" stroke-dasharray="9 5.5"/>
+    </svg>
+    <div class="sub-ribbon" data-edit="1">子模型 3</div>
+    <div class="s3-top" data-edit="1">上下游空间载荷<br>分布仿真</div>
+    <div class="s3-tag left" data-edit="1">高斯模糊</div>
+    <div class="s3-tag right" data-edit="1">概率偏移</div>
+    <div class="s3-bot" data-edit="1">三维演化深度方程</div>
+    <svg class="sub-internal-svg" viewBox="0 0 231 154" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="ar-s3" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+          <path d="M0,1.2 L7,4 L0,6.8 Z" fill="var(--c1)"/>
+        </marker>
+      </defs>
+      <line x1="115.5" y1="81" x2="115.5" y2="103.5" stroke="var(--c1)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar-s3)"/>
+    </svg>
+  </div>
 
-      <!-- Step 1 -->
-      <div class="card">
-        <div class="head"><span class="idx">1</span>集合预报步</div>
-        <div class="sub">在每个空间尺度上并行推进 <span class="mtext">j = 1…<i>N</i><sub>e</sub></span></div>
-        <div class="formula" data-edit="formula">
-          <i>x</i><sub>t</sub><sup>(j)</sup> = <i>F</i>(<i>x</i><sub>t−1</sub><sup>(j)</sup>; <i>&theta;</i><sup>(j)</sup>)
-        </div>
-      </div>
+  <!-- ==================== LAYER 2: 参数反演与迭代求解模型 ==================== -->
+  <div class="layer-title" style="right: 22px; top: 243px; text-align: right;" data-edit="1">模型 2：参数反演与迭代求解模型</div>
 
-      <div style="display:flex; justify-content:center;">
-        <svg width="14" height="14" viewBox="0 0 14 14" data-edit="illustration">
-          <path d="M7 1 V10" stroke="var(--c2,#0f766e)" stroke-width="1.2"/>
-          <path d="M3.5 8 L7 12 L10.5 8" stroke="var(--c2,#0f766e)" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </div>
+  <div class="m2-dashed">
+    <svg class="dashed-frame-svg" viewBox="0 0 688 129" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1.2" y="1.2" width="685.6" height="126.6" fill="none" stroke="var(--ink-primary)" stroke-width="2.1" stroke-dasharray="9 5.5"/>
+    </svg>
 
-      <!-- Step 2 -->
-      <div class="card">
-        <div class="head"><span class="idx">2</span>多尺度观测更新</div>
-        <div class="sub">跨层耦合权重 <span class="mtext">&rho;</span> 同化县级与市级观测</div>
-        <div class="formula" data-edit="formula">
-          <i>&Delta;x</i> = <i>K</i>(<i>y</i> − <i>H x</i><sup>f</sup>),&nbsp;
-          <i>K</i> = <i>P</i><sup>f</sup><i>H</i><sup>T</sup>(<i>HP</i><sup>f</sup><i>H</i><sup>T</sup>+<i>R</i>)<sup>−1</sup>
-        </div>
-      </div>
+    <svg class="m2-svg" viewBox="0 0 688 129" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="ar-m2-k" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+          <path d="M0,1.2 L7,4 L0,6.8 Z" fill="var(--ink-primary)"/>
+        </marker>
+        <marker id="ar-m2-t" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+          <path d="M0,1.2 L7,4 L0,6.8 Z" fill="var(--c5-tint)"/>
+        </marker>
+        <marker id="ar-m2-p" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+          <path d="M0,1.2 L7,4 L0,6.8 Z" fill="var(--c1)"/>
+        </marker>
+      </defs>
 
-      <div style="display:flex; justify-content:center;">
-        <svg width="14" height="14" viewBox="0 0 14 14" data-edit="illustration">
-          <path d="M7 1 V10" stroke="var(--c2,#0f766e)" stroke-width="1.2"/>
-          <path d="M3.5 8 L7 12 L10.5 8" stroke="var(--c2,#0f766e)" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </div>
+      <!-- Forward + Measurement dashed bracket -> Similarity Function -->
+      <path d="M148,28 H156.5 V71 H148" fill="none" stroke="var(--ink-primary)" stroke-width="1.2" stroke-dasharray="4 3"/>
+      <line x1="156.5" y1="50.5" x2="168.5" y2="50.5" stroke="var(--ink-primary)" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#ar-m2-k)"/>
 
-      <!-- Step 3 -->
-      <div class="card">
-        <div class="head"><span class="idx">3</span>参数自适应校正</div>
-        <div class="sub">依据新息 <span class="mtext">y − Hx<sup>f</sup></span> 更新 <span class="mtext"><i>&theta;</i></span> 的后验分布</div>
-        <div class="formula" data-edit="formula">
-          <i>&theta;</i><sup>(j)</sup> ← <i>&theta;</i><sup>(j)</sup> + <i>&Gamma;</i>(<i>y</i> − <i>H x</i><sup>(j)</sup>)
-        </div>
-      </div>
-    </div>
+      <!-- Measurement bottom -> Prior Distribution (dashed teal-blue) -->
+      <polyline points="84,86 84,94 168.5,94" fill="none" stroke="var(--c5-tint)" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#ar-m2-t)"/>
 
-    <!-- Divider -->
-    <div class="zone-divider"></div>
+      <!-- Regularization note -> Similarity Function -->
+      <line x1="234" y1="24" x2="234" y2="33.5" stroke="var(--c1)" stroke-width="1.2" marker-end="url(#ar-m2-p)"/>
 
-    <!-- Right: diagnostics panel -->
-    <div class="panel" style="flex: 1.12; justify-content: space-between;" data-edit="card">
-      <div class="panel-title">
-        <span class="tag" style="background:var(--c2,#0f766e);"></span>迭代诊断
-        <span class="badge" data-edit="badge"><span class="mtext"><i>t</i> ← <i>t</i>+1</span></span>
-      </div>
+      <!-- Similarity -> PSO -->
+      <line x1="298" y1="50.5" x2="316.5" y2="50.5" stroke="var(--c1)" stroke-width="1.3" marker-end="url(#ar-m2-p)"/>
 
-      <!-- Mini-map / spread schematic -->
-      <div class="card" style="padding:5px; gap:0;">
-        <div class="sub" style="font-size:10px;">集合离散度沿时间收敛</div>
-        <svg width="100%" height="72" viewBox="0 0 190 72" preserveAspectRatio="none" data-edit="illustration">
-          <!-- grid -->
-          <g stroke="var(--c1,#1e4e79)" stroke-width="0.7">
-            <line x1="14" y1="12" x2="184" y2="12"/>
-            <line x1="14" y1="30" x2="184" y2="30"/>
-            <line x1="14" y1="48" x2="184" y2="48"/>
-            <line x1="14" y1="64" x2="184" y2="64"/>
+      <!-- PSO -> MCMC -->
+      <line x1="367" y1="66" x2="367" y2="74.5" stroke="var(--c1)" stroke-width="1.3" marker-end="url(#ar-m2-p)"/>
+
+      <!-- MCMC -> stepped orthogonal -> Posterior Distribution -->
+      <polyline points="416,91.5 437,91.5 437,65 456.5,65" fill="none" stroke="var(--c1)" stroke-width="1.3" marker-end="url(#ar-m2-p)"/>
+
+      <!-- Posterior -> Final Results -->
+      <line x1="552" y1="65" x2="574.5" y2="65" stroke="var(--c1)" stroke-width="1.3" marker-end="url(#ar-m2-p)"/>
+    </svg>
+
+    <div class="m2-note" data-edit="1">引入平滑正则化项</div>
+
+    <div class="m2-node light" style="left: 20px; top: 13px; width: 128px; height: 30px;" data-edit="1">正演仿真数据</div>
+    <div class="m2-node light" style="left: 20px; top: 56px; width: 128px; height: 30px;" data-edit="1">实测观测数据</div>
+
+    <div class="m2-node mid" style="left: 170px; top: 35px; width: 128px; height: 31px;" data-edit="1">相似度函数</div>
+    <div class="m2-node mid" style="left: 170px; top: 76px; width: 128px; height: 31px;" data-edit="1">先验分布</div>
+
+    <div class="m2-node light" style="left: 318px; top: 35px; width: 98px; height: 31px;" data-edit="1">PSO 寻优</div>
+    <div class="m2-node light" style="left: 318px; top: 76px; width: 98px; height: 31px;" data-edit="1">MCMC 采样</div>
+
+    <div class="m2-node mid" style="left: 458px; top: 47px; width: 94px; height: 36px;" data-edit="1">后验分布</div>
+    <div class="m2-node final" style="left: 576px; top: 47px; width: 88px; height: 36px;" data-edit="1">最优解输出</div>
+  </div>
+
+  <!-- ==================== LAYER 3: 模型应用与机理分析 ==================== -->
+  <div class="layer-title" style="left: 88px; top: 418px;" data-edit="1">模型应用与机理分析</div>
+
+  <!-- Outer dashed border wrapping aqua mat -> inset white canvas -->
+  <div class="l3-mat">
+    <svg class="dashed-frame-svg" viewBox="0 0 361 314" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1.2" y="1.2" width="358.6" height="311.6" fill="none" stroke="var(--ink-primary)" stroke-width="2.1" stroke-dasharray="9 6"/>
+    </svg>
+
+    <div class="l3-white-canvas">
+      <svg width="347" height="281" viewBox="0 0 347 281" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="ar-bi" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M0.5,1.2 L9,5 L0.5,8.8 Z" fill="var(--c1-ink)"/>
+          </marker>
+          <linearGradient id="stair-fade" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#dedbd7" stop-opacity="0.32"/>
+            <stop offset="55%" stop-color="#cfc9c2" stop-opacity="0.44"/>
+            <stop offset="100%" stop-color="#e5e2de" stop-opacity="0.18"/>
+          </linearGradient>
+        </defs>
+
+        <!-- Atmospheric recessed stone staircase backdrop (matches original faded stairs photo) -->
+        <g opacity="0.72">
+          <!-- Distant upper arch / landing -->
+          <rect x="74" y="64" width="188" height="128" rx="4" fill="url(#stair-fade)"/>
+          <!-- Perspective stone steps with subtle concave wear -->
+          <path d="M88,82 L248,82 L242,96 C195,101 142,101 94,96 Z" fill="#eceae7" opacity="0.85"/>
+          <path d="M82,98 L254,98 L248,116 C198,122 138,122 88,116 Z" fill="#dfdcd8" opacity="0.82"/>
+          <path d="M74,119 L262,119 L255,140 C200,147 136,147 81,140 Z" fill="#e9e6e3" opacity="0.85"/>
+          <path d="M68,142 L268,142 L260,167 C202,174 134,174 76,167 Z" fill="#dbd7d2" opacity="0.82"/>
+          <path d="M64,169 L272,169 L266,196 C204,202 132,202 70,196 Z" fill="#e8e5e2" opacity="0.75"/>
+          <!-- Side stone walls -->
+          <path d="M72,72 L96,82 L76,192 L58,184 Z" fill="#d4d0cb" opacity="0.45"/>
+          <path d="M264,72 L240,82 L260,192 L278,184 Z" fill="#d4d0cb" opacity="0.45"/>
+        </g>
+
+        <!-- Center semi-transparent gray magnifying glass -->
+        <g transform="translate(158,132)" opacity="0.52">
+          <circle cx="0" cy="0" r="24" fill="#ffffff" fill-opacity="0.28" stroke="#85878b" stroke-width="5.8"/>
+          <line x1="17.5" y1="17.5" x2="39" y2="39" stroke="#85878b" stroke-width="8.5" stroke-linecap="round"/>
+        </g>
+
+        <!-- Paired Bidirectional Dashed Circular Connectors (5 gaps, 2 opposing arcs each) -->
+        <!-- Gap 1: Top (between Cloud 1 & Cloud 2) -->
+        <path d="M202,25 Q165,14 132,28" fill="none" stroke="var(--c1-ink)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar-bi)"/>
+        <path d="M129,39 Q164,28 191,37" fill="none" stroke="var(--c1-ink)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar-bi)"/>
+
+        <!-- Gap 2: Upper-right (between Cloud 2 & Cloud 3) -->
+        <path d="M276,118 Q276,94 261,78" fill="none" stroke="var(--c1-ink)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar-bi)"/>
+        <path d="M250,82 Q262,96 263,115" fill="none" stroke="var(--c1-ink)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar-bi)"/>
+
+        <!-- Gap 3: Lower-right (between Cloud 3 & Cloud 4) -->
+        <path d="M218,214 Q238,203 249,184" fill="none" stroke="var(--c1-ink)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar-bi)"/>
+        <path d="M236,181 Q226,196 211,206" fill="none" stroke="var(--c1-ink)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar-bi)"/>
+
+        <!-- Gap 4: Lower-left (between Cloud 4 & Cloud 5) -->
+        <path d="M77,192 Q89,211 113,221" fill="none" stroke="var(--c1-ink)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar-bi)"/>
+        <path d="M115,209 Q98,200 87,185" fill="none" stroke="var(--c1-ink)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar-bi)"/>
+
+        <!-- Gap 5: Left (between Cloud 5 & Cloud 1) -->
+        <path d="M62,91 Q53,109 53,125" fill="none" stroke="var(--c1-ink)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar-bi)"/>
+        <path d="M66,126 Q66,110 73,96" fill="none" stroke="var(--c1-ink)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar-bi)"/>
+
+        <!-- ===== Cloud 1: Top-left (特定演化方向) ===== -->
+        <g transform="translate(88,58)">
+          <path d="M-49,17 C-65,15 -68,-4 -52,-12 C-48,-29 -22,-35 -5,-24 C10,-39 40,-32 43,-13 C62,-9 64,14 45,19 C41,33 14,35 -3,27 C-20,35 -45,30 -49,17 Z"
+                fill="var(--c6)"/>
+          <!-- Staircase + directional arrow icon -->
+          <g transform="translate(0,-17)" stroke="#ffffff" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M-11,-5 L-5,-5 L-5,0 L1,0 L1,5 L7,5 L7,10 L12,10" stroke-width="2"/>
+            <line x1="-1" y1="-9" x2="10" y2="2" stroke-width="1.8"/>
+            <polyline points="5,2 10,2 10,-3" stroke-width="1.8"/>
           </g>
-          <!-- axis -->
-          <line x1="14" y1="8" x2="14" y2="64" stroke="var(--c2,#0f766e)" stroke-width="0.9"/>
-          <line x1="14" y1="64" x2="186" y2="64" stroke="var(--c2,#0f766e)" stroke-width="0.9"/>
-          <!-- envelope band -->
-          <path d="M18,16 C48,22 80,38 116,48 C140,54 164,58 182,60 L182,66 C164,64 140,60 116,54 C80,44 48,30 18,24 Z"
-                fill="var(--c1-tint,#dbe8f4)" opacity="0.85"/>
-          <!-- mean line -->
-          <path d="M18,20 C48,26 80,40 116,50 C140,55 164,59 182,61"
-                fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.5" stroke-linecap="round"/>
-          <!-- intervention marker -->
-          <line x1="96" y1="9" x2="96" y2="64" stroke="var(--c3,#b45309)" stroke-width="0.9" stroke-dasharray="2 2"/>
-          <circle cx="96" cy="45" r="2.2" fill="var(--c3,#b45309)"/>
-          <text x="100" y="15" font-size="8" fill="var(--c3,#b45309)" font-family="Lexend, sans-serif">干预点</text>
-          <text x="16" y="70" font-size="8" fill="var(--ink-muted,#64748b)" font-family="Lexend, sans-serif">t=0</text>
-          <text x="170" y="70" font-size="8" fill="var(--ink-muted,#64748b)" font-family="Lexend, sans-serif">t=T</text>
-        </svg>
-      </div>
+          <text x="0" y="6" text-anchor="middle" fill="#ffffff" font-size="14.4" class="svg-serif" data-edit="1">
+            <tspan x="0" dy="0">特定演化</tspan>
+            <tspan x="0" dy="15.5">方向</tspan>
+          </text>
+        </g>
 
-      <!-- Convergence / criterion check -->
-      <div class="card" style="padding:5px 7px; gap:2px;">
-        <div class="sub" style="font-size:10px;">收敛判据</div>
-        <div class="formula" style="margin-top:0; font-size:10.5px;" data-edit="formula">
-          <i>&epsilon;</i><sub>t</sub> = ‖<i>x</i><sub>t</sub> − <i>x</i><sub>t−1</sub>‖ / ‖<i>x</i><sub>t−1</sub>‖ &lt; <i>&delta;</i>
-        </div>
-        <div style="display:flex; gap:5px; margin-top:1px;">
-          <span class="badge" data-edit="badge">未收敛 → 返回 1</span>
-          <span class="badge alt" data-edit="badge">收敛 → 输出</span>
-        </div>
-      </div>
-    </div>
+        <!-- ===== Cloud 2: Top-right (历史演进周期) ===== -->
+        <g transform="translate(226,53)">
+          <path d="M-43,15 C-56,13 -59,-4 -45,-11 C-42,-26 -18,-31 -4,-21 C10,-34 36,-28 38,-12 C55,-8 56,13 39,17 C35,30 12,32 -3,24 C-17,31 -39,26 -43,15 Z"
+                fill="var(--c5-ink)"/>
+          <!-- Hourglass icon -->
+          <g transform="translate(0,-16)">
+            <line x1="-7" y1="-7.5" x2="7" y2="-7.5" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round"/>
+            <line x1="-7" y1="7.5" x2="7" y2="7.5" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round"/>
+            <path d="M-5.5,-6.5 L5.5,-6.5 L1,0 L5.5,6.5 L-5.5,6.5 L-1,0 Z" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M-3.5,5.8 L3.5,5.8 L0,2 Z" fill="#ffffff"/>
+          </g>
+          <text x="0" y="6" text-anchor="middle" fill="#ffffff" font-size="14.4" class="svg-serif" data-edit="1">
+            <tspan x="0" dy="0">历史演进</tspan>
+            <tspan x="0" dy="15.5">周期</tspan>
+          </text>
+        </g>
 
-  </div>
+        <!-- ===== Cloud 3: Middle-right (介质刚度) ===== -->
+        <g transform="translate(264,151)">
+          <path d="M-44,16 C-59,14 -62,-4 -47,-11 C-43,-29 -19,-34 -3,-23 C11,-37 39,-30 42,-12 C59,-8 60,14 43,19 C39,33 13,34 -3,27 C-19,34 -40,29 -44,16 Z"
+                fill="var(--c5)"/>
+          <!-- 3 stacked cairn stones icon -->
+          <g transform="translate(0,-12)">
+            <ellipse cx="0" cy="-7" rx="6.5" ry="3.4" fill="#ffffff"/>
+            <ellipse cx="0" cy="-0.5" rx="9.5" ry="3.8" fill="#ffffff"/>
+            <ellipse cx="0" cy="6.5" rx="13" ry="4.1" fill="#ffffff"/>
+          </g>
+          <text x="0" y="15.5" text-anchor="middle" fill="#ffffff" font-size="14.4" class="svg-serif" data-edit="1">介质刚度</text>
+        </g>
 
-  <!-- ============ BOTTOM: Feedback & Output ============ -->
-  <div class="row" style="flex: 0 0 74px;">
+        <!-- Sub-branch under Cloud 3: Downward arrow to 材料, curved input from 压力 -->
+        <g>
+          <line x1="268" y1="181" x2="268" y2="233" stroke="var(--c5)" stroke-width="2.5" stroke-linecap="round"/>
+          <polyline points="262.5,227 268,234.5 273.5,227" fill="none" stroke="var(--c5)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M292,206 Q273,206 268,221" fill="none" stroke="var(--c5)" stroke-width="2.3" stroke-linecap="round"/>
+          <text x="315" y="211" text-anchor="middle" fill="var(--c5)" font-size="14.4" class="svg-serif" data-edit="1">压力</text>
+          <text x="268" y="254" text-anchor="middle" fill="var(--c5)" font-size="14.4" class="svg-serif" data-edit="1">材料</text>
+        </g>
 
-    <!-- Feedback loop arrow strip -->
-    <div class="panel" style="flex: 0 0 214px; justify-content:center; padding:5px 8px;" data-edit="card">
-      <div class="panel-title" style="font-size:10px;">反馈回路</div>
-      <svg width="100%" height="26" viewBox="0 0 198 26" data-edit="illustration">
-        <path d="M4 20 H176" stroke="var(--c1,#1e4e79)" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-        <path d="M170 15 L178 20 L170 25" stroke="var(--c1,#1e4e79)" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-        <text x="6" y="12" font-size="9.5" fill="var(--c1,#1e4e79)" font-family="Lexend, sans-serif">t ← t + 1，进入下一轮同化</text>
+        <!-- ===== Cloud 4: Bottom-center (维护与修复) ===== -->
+        <g transform="translate(166,222)">
+          <path d="M-47,16 C-62,14 -65,-4 -50,-11 C-46,-29 -20,-34 -4,-23 C10,-37 39,-30 42,-12 C60,-8 61,14 44,18 C40,32 13,34 -3,26 C-19,34 -43,29 -47,16 Z"
+                fill="var(--c4)"/>
+          <!-- Mallet / repair icon -->
+          <g transform="translate(0,-13)">
+            <line x1="-10" y1="-9" x2="3" y2="3" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M1,-2 L10,5 L5,10 L-3,3 Z" fill="#ffffff"/>
+            <line x1="8" y1="-4" x2="12" y2="-7" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/>
+            <line x1="11" y1="1" x2="15" y2="1" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/>
+          </g>
+          <text x="0" y="15.5" text-anchor="middle" fill="#ffffff" font-size="14.4" class="svg-serif" data-edit="1">维护与修复</text>
+        </g>
+
+        <!-- ===== Cloud 5: Middle-left (并行协同概率) ===== -->
+        <g transform="translate(62,158)">
+          <path d="M-44,16 C-59,14 -62,-4 -46,-12 C-43,-29 -19,-34 -3,-23 C10,-37 39,-30 41,-12 C58,-8 59,14 42,19 C38,32 12,33 -3,26 C-19,33 -41,28 -44,16 Z"
+                fill="var(--c4-tint)"/>
+          <!-- Two standing people silhouettes icon -->
+          <g transform="translate(0,-15)" fill="#ffffff">
+            <circle cx="-6" cy="-7" r="3"/>
+            <path d="M-10,-2.5 C-10,-4 -2,-4 -2,-2.5 L-2,3.5 L-3.6,3.5 L-3.6,9 L-5.6,9 L-5.6,4 L-6.4,4 L-6.4,9 L-8.4,9 L-8.4,3.5 L-10,3.5 Z"/>
+            <circle cx="6" cy="-7" r="3"/>
+            <path d="M2,-2.5 C2,-4 10,-4 10,-2.5 L10,3.5 L8.4,3.5 L8.4,9 L6.4,9 L6.4,4 L5.6,4 L5.6,9 L3.6,9 L3.6,3.5 L2,3.5 Z"/>
+          </g>
+          <text x="0" y="6.5" text-anchor="middle" fill="#ffffff" font-size="14.4" class="svg-serif" data-edit="1">
+            <tspan x="0" dy="0">并行协同</tspan>
+            <tspan x="0" dy="15.5">概率</tspan>
+          </text>
+        </g>
+
+        <!-- Sub-element under Cloud 5: Solid sky-blue block arrow -> walking person -> 使用频次 -->
+        <g>
+          <path d="M46,189 L54,189 L54,210 L59,210 L50,220 L41,210 L46,210 Z" fill="var(--c6-tint)"/>
+          <!-- Walking person silhouette -->
+          <g transform="translate(50,235)" stroke="var(--c6-ink)" fill="var(--c6-ink)" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="1" cy="-9.5" r="3.2" stroke="none"/>
+            <path d="M0.5,-5.5 L-1,2.5" stroke-width="2.7" fill="none"/>
+            <path d="M0,-4 L-5.5,0.5 M0.5,-4 L6,-0.5" stroke-width="2.1" fill="none"/>
+            <path d="M-1,2.5 L-5.5,11.5 M-1,2.5 L4.5,7 L6.5,12" stroke-width="2.3" fill="none"/>
+          </g>
+          <text x="50" y="268" text-anchor="middle" fill="var(--c6-ink)" font-size="14.4" class="svg-serif" data-edit="1">使用频次</text>
+        </g>
       </svg>
     </div>
+  </div>
 
-    <div class="arrow-col">
-      <svg width="20" height="20" viewBox="0 0 24 24" data-edit="illustration">
-        <path d="M4 12 H17" stroke="var(--c2,#0f766e)" stroke-width="1.3" fill="none"/>
-        <path d="M14 8 L20 12 L14 16" stroke="var(--c2,#0f766e)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-    </div>
+  <!-- Middle Dual Flat Borderless Aqua Parameter Rectangles -->
+  <div class="l3-param-box top">
+    <div class="l3-param-title" data-edit="1">最优参数<br>估计</div>
+  </div>
+  <div class="l3-param-box bot">
+    <div class="l3-param-title" data-edit="1">参数<br>不确定性</div>
+  </div>
 
-    <!-- Output panel -->
-    <div class="panel" style="flex: 1; border-color:var(--c2,#0f766e); background:var(--c2-soft,#eef7f5);" data-edit="card">
-      <div class="panel-title" style="color:var(--c2,#0f766e);">
-        <span class="tag" style="background:var(--c2,#0f766e);"></span>传播监测与干预输出
-      </div>
-      <div style="display:flex; gap:8px; align-items:center;">
-        <div class="card" style="flex:1; border:none; background:transparent; padding:0;">
-          <div class="sub" style="color:var(--c2-ink,#083c38); font-size:10.5px;">
-            滑动窗口 <span class="mtext"><i>R<sub>t</sub></i></span> 估计 · 跨区溢出风险 <span class="mtext"><i>S<sub>ij</sub></i></span> · 干预情景增减量
-          </div>
-        </div>
-        <span class="badge" style="background:var(--canvas-bg,#ffffff);" data-edit="badge">已评估</span>
-      </div>
+  <!-- ==================== RIGHT COLUMN: 拓展场景卡片 ==================== -->
+  <div class="ext-card top">
+    <div class="ext-head" data-edit="1">维护与修复</div>
+    <div class="ext-body">
+      <div class="ext-title" data-edit="1">多层 PDE 模型</div>
     </div>
   </div>
 
-  <!-- ============ CAPTION ============ -->
-  <div class="caption" style="flex:0 0 12px; font-size:10px;">
-    图 1 &nbsp;传染病多尺度空间传播的集合迭代同化与干预评估流程（示意）
+  <div class="ext-card bot">
+    <div class="ext-head" data-edit="1">典型单日运行</div>
+    <div class="ext-body">
+      <div class="ext-title" data-edit="1">随机事件<br>仿真模型</div>
+    </div>
   </div>
+
+  <!-- ==================== GLOBAL OVERLAY CONNECTORS ==================== -->
+  <svg class="overlay-svg" viewBox="0 0 800 791" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="ar-spine" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M0.5,1.5 L9,5 L0.5,8.5 Z" fill="var(--c5-tint)"/>
+      </marker>
+    </defs>
+
+    <!-- Left vertical spine connecting Layer 1 & Layer 2 down into Layer 3 -->
+    <polyline points="69,107.5 11,107.5 11,595.3 66.5,595.3"
+              fill="none" stroke="var(--c5-tint)" stroke-width="1.8" marker-end="url(#ar-spine)"/>
+    <line x1="11" y1="307.7" x2="69" y2="307.7" stroke="var(--c5-tint)" stroke-width="1.8"/>
+
+    <!-- Purple dashed coupling arrow: Submodel 3 bottom -> Layer 2 top -> Forward Simulated Data -->
+    <polyline points="654.5,198 654.5,236 97,236 97,292 109.5,292"
+              fill="none" stroke="var(--c1)" stroke-width="1.7" stroke-dasharray="7 5"/>
+    <!-- Open V chevron arrowhead into Forward Simulated Data -->
+    <polyline points="103.5,287.5 110,292 103.5,296.5"
+              fill="none" stroke="var(--c1)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Bold dark-indigo curved transition arrow: Layer 2 bottom-right -> Layer 3 / Right extension junction -->
+    <path d="M635,405 C627,393 606,390 595,400 C591,403.5 588.5,407 587,411 L598,412 L577.5,424 L559,409 L569,410 C573,395 587,386 605,385.5 C620,385 631,393 635,405 Z"
+          fill="var(--c1-ink)"/>
+  </svg>
 
 </div>
 </body>

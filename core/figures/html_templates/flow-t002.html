@@ -2,310 +2,533 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<title>flow-t002</title>
 <style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #0d0d0e;
+    --ink-secondary: #333333;
+    --ink-muted: #666563;
+    --grid-line: #ebebeb;
+    --wire-stroke: #111111;
+
+    --c1: #054294;
+    --c1-soft: #e6f2ff;
+    --c1-tint: #9ad0ff;
+    --c1-ink: #0e1542;
+
+    --c2: #3da9ae;
+    --c2-soft: #e5f5f5;
+    --c2-tint: #72b7b4;
+    --c2-ink: #188c8b;
+
+    --c3: #bc0000;
+    --c3-soft: #f9e6e8;
+    --c3-tint: #d27e87;
+    --c3-ink: #8a0000;
+
+    --c4: #f8c118;
+    --c4-soft: #fef8e1;
+    --c4-tint: #fbe088;
+    --c4-ink: #946d00;
+
+    --c5: #727272;
+    --c5-soft: #f0f0f0;
+    --c5-tint: #d4d4d4;
+    --c5-ink: #404040;
+
+    --c6: #0e1542;
+    --c6-soft: #eaecf4;
+    --c6-tint: #b8c0dc;
+    --c6-ink: #090e2b;
+  }
+
   * { box-sizing: border-box; margin: 0; padding: 0; }
+
   html, body {
-    margin: 0; padding: 0;
-    background: var(--canvas-bg, #ffffff);
-    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    margin: 0;
+    padding: 0;
+    width: 800px;
+    height: 455px;
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
   }
+
   .fig {
-    width: 720px;
-    height: 460px;
     position: relative;
+    width: 800px;
+    height: 455px;
     overflow: hidden;
-    box-sizing: border-box;
-    background: var(--canvas-bg, #ffffff);
-    padding: 12px;
+    background: var(--canvas-bg);
+  }
+
+  /* Full-canvas connector & dashed-container SVG layer */
+  svg.backdrop {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 455px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Column headers above dashed containers: italic bold, matching original */
+  .col-title {
+    position: absolute;
+    top: 1px;
+    height: 38px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    color: var(--ink-primary, #1e293b);
-  }
-  .hdr-row {
-    display: grid;
-    grid-template-columns: 46px 1fr 20px 1fr 20px 152px;
-    gap: 0;
-    align-items: center;
-    padding-bottom: 4px;
-    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
-    flex: 0 0 auto;
-  }
-  .hdr-cell {
-    font-size: 10.5px;
-    letter-spacing: 0.12em;
-    color: var(--ink-muted, #64748b);
-    text-transform: uppercase;
-    font-weight: 600;
-  }
-  .hdr-cell.center { text-align: center; }
-  .body-row {
-    display: grid;
-    grid-template-columns: 46px 1fr 20px 1fr 20px 152px;
-    gap: 0;
-    align-items: stretch;
-    flex: 1 1 0;
-  }
-  .stage-cell {
-    display: flex;
     align-items: center;
     justify-content: center;
-  }
-  .badge {
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 11px;
+    text-align: center;
+    font-size: 14.8px;
     font-weight: 700;
-    background: var(--c1-tint, #dbe8f4);
-    color: var(--c1-ink, #122d47);
-    border: 0.9px solid var(--c1, #1e4e79);
-    flex: 0 0 auto;
-  }
-  .badge.alt {
-    background: var(--c2-tint, #e7f0e8);
-    border-color: var(--c2, #2f6b3f);
-    color: var(--c2-ink, #173d22);
-  }
-  .badge.third {
-    background: var(--c3-tint, #f6e9dc);
-    border-color: var(--c3, #a05a2c);
-    color: var(--c3-ink, #5c3016);
-  }
-  .card {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 2px;
-    padding: 6px 8px;
-    border: 0.9px solid var(--wire-stroke, #475569);
-    border-radius: 3px;
-    background: var(--canvas-bg, #ffffff);
-    margin: 2px 0;
-    min-width: 0;
-  }
-  .card.highlight {
-    border-color: var(--c1, #1e4e79);
-    background: var(--c1-soft, #f0f5fa);
-    border-width: 1.2px;
-  }
-  .card.warm {
-    border-color: var(--c3, #a05a2c);
-    background: var(--c3-soft, #fbf3ea);
-  }
-  .card-title {
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--ink-primary, #1e293b);
-    line-height: 1.25;
-  }
-  .card-sub {
-    font-size: 10px;
-    color: var(--ink-muted, #64748b);
-    line-height: 1.3;
-  }
-  .arrow-col {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .arrow-col svg { display: block; }
-  .method-cell {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: 2px 4px;
-    border-left: 0.9px dashed var(--grid-line, #e2e8f0);
-  }
-  .method-item {
-    font-size: 10px;
-    color: var(--ink-muted, #64748b);
-    padding: 2px 6px;
-    margin: 1px 0;
-    border-left: 2px solid var(--c1, #1e4e79);
-    line-height: 1.3;
-  }
-  .method-item.c2 { border-left-color: var(--c2, #2f6b3f); }
-  .method-item.c3 { border-left-color: var(--c3, #a05a2c); }
-  .formula {
-    font-family: Georgia, 'Times New Roman', serif;
     font-style: italic;
-    font-size: 10px;
-    color: var(--c1-ink, #122d47);
-    background: var(--c1-tint, #dbe8f4);
-    padding: 1px 5px;
-    border-radius: 2px;
-    display: inline-block;
-    margin-top: 2px;
-    line-height: 1.4;
+    line-height: 1.18;
+    color: var(--ink-primary);
+    z-index: 3;
   }
-  .formula.c3 { color: var(--c3-ink, #5c3016); background: var(--c3-tint, #f6e9dc); }
-  .formula.c2 { color: var(--c2-ink, #173d22); background: var(--c2-tint, #e7f0e8); }
-  .mini-svg {
-    display: block;
-    margin-top: 3px;
+  .col-title.bottom-align {
+    justify-content: flex-end;
+    padding-bottom: 3px;
   }
-  .loop-row {
-    height: 24px;
+  .col-title .task-tag {
+    color: var(--c1);
+    font-style: italic;
+    font-weight: 700;
+    margin-right: 4px;
+  }
+
+  /* Sharp 90-degree white boxes with crisp deep-navy outline (zero shadow, zero radius) */
+  .node-box {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 4px;
+    background: var(--canvas-bg);
+    border: 1.6px solid var(--c1-ink);
+    border-radius: 0;
+    font-size: 14.2px;
+    font-weight: 700;
+    line-height: 1.18;
+    color: var(--ink-primary);
+    z-index: 3;
+  }
+
+  /* Borderless flat sky-blue rounded highlight boxes (exact match to original) */
+  .node-pill {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 4px;
+    background: var(--c1-tint);
+    border: none;
+    border-radius: 7px;
+    font-size: 14.2px;
+    font-weight: 700;
+    line-height: 1.18;
+    color: var(--ink-primary);
+    z-index: 3;
+  }
+
+  /* Floating plain bold labels */
+  .side-label {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.2px;
+    font-weight: 700;
+    line-height: 1.22;
+    color: var(--ink-primary);
+    z-index: 3;
+  }
+
+  /* Inline transition labels sitting directly on black connector lines */
+  .edge-label {
+    position: absolute;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
-    flex: 0 0 auto;
-    margin-top: 2px;
+    text-align: center;
+    padding: 0 3px;
+    background: var(--canvas-bg);
+    font-size: 14.2px;
+    font-weight: 700;
+    line-height: 1.18;
+    color: var(--ink-primary);
+    z-index: 4;
   }
-  .loop-label {
-    font-size: 9.5px;
-    color: var(--ink-muted, #64748b);
-    letter-spacing: 0.05em;
-    display: flex;
-    align-items: center;
-    gap: 5px;
+  .edge-label.stack {
+    flex-direction: column;
+    padding: 2px 3px;
+    line-height: 1.22;
   }
-  .grid-divider {
-    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
-    margin: 0 0 2px 0;
-    flex: 0 0 auto;
+  .nowrap-tok {
+    white-space: nowrap;
+  }
+  .italic-var {
+    font-style: italic;
+    margin-left: 2px;
+  }
+
+  /* Borderless embedded mini charts */
+  .mini-chart {
+    position: absolute;
+    background: transparent;
+    border: none;
+    z-index: 3;
+    overflow: visible;
+  }
+  .mini-chart svg {
+    display: block;
+    width: 100%;
+    height: 100%;
   }
 </style>
 </head>
 <body>
 <div class="fig">
-  <!-- header -->
-  <div class="hdr-row">
-    <div class="hdr-cell">阶段</div>
-    <div class="hdr-cell center">建模模块 A</div>
-    <div></div>
-    <div class="hdr-cell center">建模模块 B</div>
-    <div></div>
-    <div class="hdr-cell">求解 / 工具</div>
+
+  <!-- ===================================================================== -->
+  <!-- FULL-CANVAS SVG: SHARP DASHED FRAMES & CRISP BLACK CONNECTORS         -->
+  <!-- ===================================================================== -->
+  <svg class="backdrop" viewBox="0 0 800 455" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" viewBox="0 0 8 8" refX="7.2" refY="4" markerWidth="5.4" markerHeight="5.4" orient="auto">
+        <path d="M 0.5 1.1 L 7.5 4 L 0.5 6.9 Z" fill="var(--wire-stroke)"/>
+      </marker>
+    </defs>
+
+    <!-- Column 1: Task 1 sharp blue dashed container -->
+    <rect x="4" y="41" width="379" height="410" rx="0"
+          fill="none" stroke="var(--c1)" stroke-width="1.45" stroke-dasharray="8,4.5"/>
+
+    <!-- Column 2: Task 2 sharp blue dashed container -->
+    <rect x="391" y="41" width="269" height="410" rx="0"
+          fill="none" stroke="var(--c1)" stroke-width="1.45" stroke-dasharray="8,4.5"/>
+
+    <!-- Column 3: Task 3 sharp gray dashed container -->
+    <rect x="668" y="41" width="128" height="410" rx="0"
+          fill="none" stroke="var(--c5)" stroke-width="1.4" stroke-dasharray="8,4.5"/>
+
+    <!-- ================= TASK 1 CONNECTORS ================= -->
+    <!-- Vertical main chain (cx = 116) -->
+    <!-- MiniChart1 (y=49..123) -> Feature Engineering (y=161) -->
+    <line x1="116" y1="125" x2="116" y2="159" stroke="var(--wire-stroke)" stroke-width="0.95" marker-end="url(#arr)"/>
+    <!-- Feature Engineering (y=203) -> Potential Ability (y=240) -->
+    <line x1="116" y1="203" x2="116" y2="238" stroke="var(--wire-stroke)" stroke-width="0.95" marker-end="url(#arr)"/>
+    <!-- Potential Ability (y=284) -> Tobit-Hurdle (y=344) -->
+    <line x1="116" y1="284" x2="116" y2="342" stroke="var(--wire-stroke)" stroke-width="0.95" marker-end="url(#arr)"/>
+    <!-- Tobit-Hurdle (y=386) -> Forecast (y=403) -->
+    <line x1="116" y1="386" x2="116" y2="401" stroke="var(--wire-stroke)" stroke-width="0.95" marker-end="url(#arr)"/>
+
+    <!-- Single right stem out of MiniChart1 (x=154, y=85) splitting into 3 faithful orthogonal branches -->
+    <!-- Branch 1 (top straight): (154, 85) -> Events box (274, 85) -->
+    <line x1="154" y1="85" x2="272" y2="85" stroke="var(--wire-stroke)" stroke-width="0.95" marker-end="url(#arr)"/>
+
+    <!-- Vertical tap spine from junction (164, 85) down to (164, 148) -->
+    <line x1="164" y1="85" x2="164" y2="148" stroke="var(--wire-stroke)" stroke-width="0.95"/>
+
+    <!-- Branch 2 (middle tap): (164, 118) -> (265, 118) -> (265, 163) -> Sports box (274, 163) -->
+    <polyline points="164,118 265,118 265,163 272,163" fill="none" stroke="var(--wire-stroke)" stroke-width="0.95" marker-end="url(#arr)"/>
+
+    <!-- Branch 3 (double-stepped elbow): (164, 148) -> (220, 148) -> (220, 196) -> (316, 196) -> Host box (316, 403) -->
+    <polyline points="164,148 220,148 220,196 316,196 316,401" fill="none" stroke="var(--wire-stroke)" stroke-width="0.95" marker-end="url(#arr)"/>
+
+    <!-- ================= TASK 2 CONNECTORS ================= -->
+    <!-- Step right-up: Original Time Series (503, 109) -> (525, 109) -> (525, 96) -> 2SLS (543, 96) -->
+    <polyline points="503,109 525,109 525,96 541,96" fill="none" stroke="var(--wire-stroke)" stroke-width="0.95" marker-end="url(#arr)"/>
+
+    <!-- Original Time Series (454, 143) -> Suitability Test (454, 198) -->
+    <line x1="454" y1="143" x2="454" y2="196" stroke="var(--wire-stroke)" stroke-width="0.95" marker-end="url(#arr)"/>
+
+    <!-- Suitability Test (454, 255) -> Bayesian Change Detection (454, 306) -->
+    <line x1="454" y1="255" x2="454" y2="304" stroke="var(--wire-stroke)" stroke-width="0.95" marker-end="url(#arr)"/>
+
+    <!-- Horizontal arrow: right side of Bayesian Change Detection -> Mini Change-Point Chart -->
+    <line x1="508" y1="360" x2="544" y2="360" stroke="var(--wire-stroke)" stroke-width="0.95" marker-end="url(#arr)"/>
+
+    <!-- 2SLS (595, 119) -> Beta1 Estimation (595, 168) -->
+    <line x1="595" y1="119" x2="595" y2="166" stroke="var(--wire-stroke)" stroke-width="0.95" marker-end="url(#arr)"/>
+
+    <!-- Beta1 Estimation (595, 228) -> Investment Decision (595, 243) -->
+    <line x1="595" y1="228" x2="595" y2="241" stroke="var(--wire-stroke)" stroke-width="0.95" marker-end="url(#arr)"/>
+
+    <!-- Up arrow: Mini Change-Point Chart (595, 336) -> UP to Investment Decision (595, 301) -->
+    <line x1="595" y1="336" x2="595" y2="303" stroke="var(--wire-stroke)" stroke-width="0.95" marker-end="url(#arr)"/>
+
+    <!-- ================= TASK 3 CONNECTORS ================= -->
+    <line x1="732" y1="119" x2="732" y2="147" stroke="var(--wire-stroke)" stroke-width="0.95" marker-end="url(#arr)"/>
+    <line x1="732" y1="205" x2="732" y2="231" stroke="var(--wire-stroke)" stroke-width="0.95" marker-end="url(#arr)"/>
+    <line x1="732" y1="292" x2="732" y2="320" stroke="var(--wire-stroke)" stroke-width="0.95" marker-end="url(#arr)"/>
+    <line x1="732" y1="363" x2="732" y2="389" stroke="var(--wire-stroke)" stroke-width="0.95" marker-end="url(#arr)"/>
+  </svg>
+
+  <!-- ===================================================================== -->
+  <!-- COLUMN HEADERS (ITALIC BOLD, ABOVE DASHED BOXES)                      -->
+  <!-- ===================================================================== -->
+  <div class="col-title" style="left: 4px; width: 379px;" data-edit="1">
+    <div><span class="task-tag">任务一</span>多维指标预测与</div>
+    <div>关联因素影响分析</div>
   </div>
 
-  <!-- ROW 1 -->
-  <div class="body-row">
-    <div class="stage-cell"><div class="badge" data-edit="badge">Ⅰ</div></div>
-    <div class="card highlight" data-edit="card">
-      <div class="card-title">水文-生态耦合机理</div>
-      <div class="card-sub">梯级蓄泄节律 → 生境脉冲响应</div>
-      <div class="formula" data-edit="formula"><i>R</i><sub>eco</sub> = <i>f</i>(<i>Q</i><sub>t</sub>, <i>T</i>, <i>S</i><sub>0</sub>)</div>
-      <svg class="mini-svg" width="118" height="20" viewBox="0 0 118 20" data-edit="illustration">
-        <polyline points="2,16 18,13 34,8 50,10 66,4 82,9 98,6 116,3" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.3"/>
-        <polyline points="2,18 18,17 34,15 50,16 66,14 82,15 98,13 116,12" fill="none" stroke="var(--c2, #2f6b3f)" stroke-width="1" stroke-dasharray="2,2"/>
-      </svg>
-    </div>
-    <div class="arrow-col">
-      <svg width="18" height="14" viewBox="0 0 18 14"><path d="M2 7h10M10 3l4 4-4 4" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-linecap="round"/></svg>
-    </div>
-    <div class="card" data-edit="card">
-      <div class="card-title">水库群调控空间识别</div>
-      <div class="card-sub">逐库削峰-补枯能力分级</div>
-      <div class="formula c2" data-edit="formula"><i>η</i><sub>i</sub> = Δ<i>Q</i><sub>i</sub> / <i>Q</i><sub>in</sub></div>
-      <svg class="mini-svg" width="118" height="20" viewBox="0 0 118 20" data-edit="illustration">
-        <rect x="2" y="4" width="16" height="12" fill="var(--c2-tint, #e7f0e8)" stroke="var(--c2, #2f6b3f)" stroke-width="0.8"/>
-        <rect x="22" y="7" width="16" height="9" fill="var(--c2-tint, #e7f0e8)" stroke="var(--c2, #2f6b3f)" stroke-width="0.8"/>
-        <rect x="42" y="3" width="16" height="13" fill="var(--c2-tint, #e7f0e8)" stroke="var(--c2, #2f6b3f)" stroke-width="0.8"/>
-        <rect x="62" y="9" width="16" height="7" fill="var(--c2-tint, #e7f0e8)" stroke="var(--c2, #2f6b3f)" stroke-width="0.8"/>
-        <rect x="82" y="6" width="16" height="10" fill="var(--c2-tint, #e7f0e8)" stroke="var(--c2, #2f6b3f)" stroke-width="0.8"/>
-        <rect x="102" y="5" width="14" height="11" fill="var(--c2-tint, #e7f0e8)" stroke="var(--c2, #2f6b3f)" stroke-width="0.8"/>
-      </svg>
-    </div>
-    <div class="arrow-col">
-      <svg width="18" height="14" viewBox="0 0 18 14"><path d="M2 7h10M10 3l4 4-4 4" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-linecap="round"/></svg>
-    </div>
-    <div class="method-cell">
-      <div class="method-item c2">SWAT 分布式水文</div>
-      <div class="method-item c2">生境模拟 IHA</div>
-    </div>
+  <div class="col-title" style="left: 391px; width: 269px;" data-edit="1">
+    <div><span class="task-tag">任务二</span>关键干预效应</div>
+    <div>检测与量化评估</div>
   </div>
 
-  <!-- Divider -->
-  <div class="grid-divider"></div>
-
-  <!-- ROW 2 -->
-  <div class="body-row">
-    <div class="stage-cell"><div class="badge alt" data-edit="badge">Ⅱ</div></div>
-    <div class="card" data-edit="card">
-      <div class="card-title">多目标优化模型</div>
-      <div class="card-sub">防洪-生态-发电权衡前沿</div>
-      <div class="formula c2" data-edit="formula">min <i>F</i> = [<i>f</i><sub>flood</sub>, <i>f</i><sub>eco</sub>, <i>f</i><sub>power</sub>]</div>
-      <svg class="mini-svg" width="118" height="20" viewBox="0 0 118 20" data-edit="illustration">
-        <path d="M4 18 C 20 4, 40 2, 60 8 C 80 14, 100 16, 116 17" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.3"/>
-        <circle cx="44" cy="6" r="2" fill="var(--c3, #a05a2c)"/>
-        <circle cx="70" cy="11" r="2" fill="var(--c3, #a05a2c)"/>
-        <circle cx="92" cy="15" r="2" fill="var(--c3, #a05a2c)"/>
-      </svg>
-    </div>
-    <div class="arrow-col">
-      <svg width="18" height="14" viewBox="0 0 18 14"><path d="M2 7h10M10 3l4 4-4 4" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-linecap="round"/></svg>
-    </div>
-    <div class="card warm" data-edit="card">
-      <div class="card-title">梯级联合调度算法</div>
-      <div class="card-sub">滚动修正 + 生态流量约束</div>
-      <div class="formula c3" data-edit="formula"><i>Q</i><sub>eco,min</sub> ≤ <i>R</i><sub>t</sub> ≤ <i>Q</i><sub>cap</sub></div>
-      <svg class="mini-svg" width="118" height="20" viewBox="0 0 118 20" data-edit="illustration">
-        <line x1="2" y1="12" x2="116" y2="12" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
-        <polyline points="2,14 20,4 36,10 54,6 72,13 90,7 116,9" fill="none" stroke="var(--c3, #a05a2c)" stroke-width="1.3"/>
-        <line x1="2" y1="17" x2="116" y2="17" stroke="var(--c3, #a05a2c)" stroke-width="0.7" stroke-dasharray="2,2"/>
-      </svg>
-    </div>
-    <div class="arrow-col">
-      <svg width="18" height="14" viewBox="0 0 18 14"><path d="M2 7h10M10 3l4 4-4 4" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-linecap="round"/></svg>
-    </div>
-    <div class="method-cell">
-      <div class="method-item c3">NSGA-III 多目标</div>
-      <div class="method-item c3">动态规划 DP</div>
-    </div>
+  <div class="col-title bottom-align" style="left: 668px; width: 128px;" data-edit="1">
+    <div><span class="task-tag">任务三</span>综合启示</div>
   </div>
 
-  <!-- Divider -->
-  <div class="grid-divider"></div>
-
-  <!-- ROW 3 -->
-  <div class="body-row">
-    <div class="stage-cell"><div class="badge third" data-edit="badge">Ⅲ</div></div>
-    <div class="card" data-edit="card">
-      <div class="card-title">情景模拟与压力测试</div>
-      <div class="card-sub">丰枯极值 · 生态脉冲情景</div>
-      <div class="formula c3" data-edit="formula"><i>S</i><sub>j</sub> ∈ {<i>P</i><sub>10</sub>, <i>P</i><sub>50</sub>, <i>P</i><sub>90</sub>}</div>
-      <svg class="mini-svg" width="118" height="20" viewBox="0 0 118 20" data-edit="illustration">
-        <path d="M2 15 C 15 15, 22 3, 34 3 C 46 3, 52 16, 64 16 C 76 16, 84 8, 96 8 C 106 8, 112 14, 116 15" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2"/>
-        <path d="M2 17 C 15 17, 22 10, 34 10 C 46 10, 52 18, 64 18 C 76 18, 84 13, 96 13 C 106 13, 112 16, 116 17" fill="none" stroke="var(--c2, #2f6b3f)" stroke-width="1" stroke-dasharray="2,2"/>
-      </svg>
-    </div>
-    <div class="arrow-col">
-      <svg width="18" height="14" viewBox="0 0 18 14"><path d="M2 7h10M10 3l4 4-4 4" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-linecap="round"/></svg>
-    </div>
-    <div class="card" data-edit="card">
-      <div class="card-title">联调效果综合评估</div>
-      <div class="card-sub">防洪安全 · 生态达标率 · 效益</div>
-      <div class="formula" data-edit="formula"><i>E</i> = <i>w</i><sub>1</sub><i>E</i><sub>f</sub> + <i>w</i><sub>2</sub><i>E</i><sub>e</sub></div>
-      <svg class="mini-svg" width="118" height="20" viewBox="0 0 118 20" data-edit="illustration">
-        <polygon points="14,18 14,4 56,10" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
-        <polygon points="14,18 56,10 14,10" fill="var(--c2-tint, #e7f0e8)" fill-opacity="0.7" stroke="var(--c2, #2f6b3f)" stroke-width="0.9"/>
-        <polygon points="14,18 14,10 56,10" fill="var(--c3-tint, #f6e9dc)" fill-opacity="0.7" stroke="var(--c3, #a05a2c)" stroke-width="0.9"/>
-      </svg>
-    </div>
-    <div class="arrow-col">
-      <svg width="18" height="14" viewBox="0 0 18 14"><path d="M2 7h10M10 3l4 4-4 4" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-linecap="round"/></svg>
-    </div>
-    <div class="method-cell">
-      <div class="method-item">情景分析</div>
-      <div class="method-item">Topsis 评价</div>
-    </div>
+  <!-- ===================================================================== -->
+  <!-- TASK 1: DATA ENGINEERING, MULTI-BRANCH ANALYSIS & FORECAST            -->
+  <!-- ===================================================================== -->
+  <div class="side-label" style="left: 10px; top: 53px; width: 64px; height: 66px;" data-edit="1">
+    <div>预处理</div>
+    <div>多源</div>
+    <div>数据</div>
   </div>
 
-  <!-- Bottom feedback loop -->
-  <div class="loop-row">
-    <div class="loop-label">
-      <svg width="160" height="14" viewBox="0 0 160 14">
-        <path d="M150 7 H10 M10 3 L4 7 L10 11" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1" stroke-linecap="round" stroke-dasharray="3,2"/>
-      </svg>
-      <span>参数反馈与滚动修正环路</span>
-    </div>
+  <!-- MiniChart 1: ggplot2-style gray panel with white grid, layered translucent area fills & 3 cumulative curves -->
+  <div class="mini-chart" style="left: 78px; top: 49px; width: 76px; height: 74px;">
+    <svg viewBox="0 0 76 74" xmlns="http://www.w3.org/2000/svg">
+      <!-- Borderless ggplot2 gray panel background -->
+      <rect x="2" y="1" width="72" height="68" fill="var(--grid-line)"/>
+      <!-- Crisp white horizontal & vertical inner gridlines -->
+      <g stroke="var(--canvas-bg)" stroke-width="0.85">
+        <line x1="2" y1="12" x2="74" y2="12"/>
+        <line x1="2" y1="24" x2="74" y2="24"/>
+        <line x1="2" y1="36" x2="74" y2="36"/>
+        <line x1="2" y1="48" x2="74" y2="48"/>
+        <line x1="2" y1="60" x2="74" y2="60"/>
+        <line x1="12" y1="1" x2="12" y2="69"/>
+        <line x1="24" y1="1" x2="24" y2="69"/>
+        <line x1="36" y1="1" x2="36" y2="69"/>
+        <line x1="48" y1="1" x2="48" y2="69"/>
+        <line x1="60" y1="1" x2="60" y2="69"/>
+        <line x1="70" y1="1" x2="70" y2="69"/>
+      </g>
+      <!-- Translucent area ribbons originating from bottom-left corner -->
+      <polygon points="4,67 16,38 26,42 36,28 45,30 56,14 65,17 72,7 72,67"
+               fill="var(--c3-tint)" opacity="0.22"/>
+      <polygon points="4,67 16,49 26,51 36,44 45,39 56,42 65,31 72,38 72,67"
+               fill="var(--ink-muted)" opacity="0.20"/>
+      <polygon points="4,67 16,58 26,60 36,56 45,51 56,53 65,45 72,49 72,67"
+               fill="var(--c2-tint)" opacity="0.25"/>
+
+      <!-- Top series: coral/salmon red -->
+      <polyline points="4,67 16,38 26,42 36,28 45,30 56,14 65,17 72,7"
+                fill="none" stroke="var(--c3-tint)" stroke-width="1.45" stroke-linejoin="round"/>
+      <g fill="var(--c3-soft)" stroke="var(--c3-tint)" stroke-width="1.15">
+        <circle cx="16" cy="38" r="2.0"/>
+        <circle cx="26" cy="42" r="2.0"/>
+        <circle cx="36" cy="28" r="2.0"/>
+        <circle cx="45" cy="30" r="2.0"/>
+        <circle cx="56" cy="14" r="2.0"/>
+        <circle cx="65" cy="17" r="2.0"/>
+        <circle cx="72" cy="7" r="2.0"/>
+      </g>
+
+      <!-- Middle series: charcoal gray -->
+      <polyline points="4,67 16,49 26,51 36,44 45,39 56,42 65,31 72,38"
+                fill="none" stroke="var(--ink-secondary)" stroke-width="1.35" stroke-linejoin="round"/>
+      <g fill="var(--c5-soft)" stroke="var(--ink-secondary)" stroke-width="1.1">
+        <circle cx="16" cy="49" r="1.9"/>
+        <circle cx="26" cy="51" r="1.9"/>
+        <circle cx="36" cy="44" r="1.9"/>
+        <circle cx="45" cy="39" r="1.9"/>
+        <circle cx="56" cy="42" r="1.9"/>
+        <circle cx="65" cy="31" r="1.9"/>
+        <circle cx="72" cy="38" r="1.9"/>
+      </g>
+
+      <!-- Bottom series: muted teal -->
+      <polyline points="4,67 16,58 26,60 36,56 45,51 56,53 65,45 72,49"
+                fill="none" stroke="var(--c2-tint)" stroke-width="1.35" stroke-linejoin="round"/>
+      <g fill="var(--c2-soft)" stroke="var(--c2-tint)" stroke-width="1.1">
+        <circle cx="16" cy="58" r="1.9"/>
+        <circle cx="26" cy="60" r="1.9"/>
+        <circle cx="36" cy="56" r="1.9"/>
+        <circle cx="45" cy="51" r="1.9"/>
+        <circle cx="56" cy="53" r="1.9"/>
+        <circle cx="65" cy="45" r="1.9"/>
+        <circle cx="72" cy="49" r="1.9"/>
+      </g>
+
+      <!-- Subtle bottom x-axis ticks -->
+      <g stroke="var(--c5)" stroke-width="0.85" opacity="0.65">
+        <line x1="8" y1="69" x2="8" y2="70.8"/>
+        <line x1="18" y1="69" x2="18" y2="70.8"/>
+        <line x1="28" y1="69" x2="28" y2="70.8"/>
+        <line x1="38" y1="69" x2="38" y2="70.8"/>
+        <line x1="48" y1="69" x2="48" y2="70.8"/>
+        <line x1="58" y1="69" x2="58" y2="70.8"/>
+        <line x1="68" y1="69" x2="68" y2="70.8"/>
+      </g>
+    </svg>
   </div>
+
+  <!-- Task 1 Left sub-column boxes (cx = 116) -->
+  <div class="node-box" style="left: 66px; top: 161px; width: 100px; height: 42px;" data-edit="1">
+    <div>特征工程</div>
+  </div>
+
+  <div class="node-box" style="left: 46px; top: 240px; width: 140px; height: 44px;" data-edit="1">
+    <div>潜在目标</div>
+    <div>综合能力</div>
+  </div>
+
+  <div class="edge-label nowrap-tok" style="left: 80px; top: 302px; width: 72px; height: 22px;" data-edit="1">
+    模型对比
+  </div>
+
+  <div class="node-pill nowrap-tok" style="left: 69px; top: 344px; width: 94px; height: 42px;" data-edit="1">
+    <div>Tobit-Hurdle</div>
+  </div>
+
+  <div class="node-box" style="left: 60px; top: 403px; width: 112px; height: 38px;" data-edit="1">
+    <div>目标指标预测</div>
+  </div>
+
+  <!-- Task 1 Right sub-column boxes (cx = 316) -->
+  <div class="edge-label nowrap-tok" style="left: 178px; top: 74px; width: 76px; height: 22px;" data-edit="1">
+    皮尔逊回归
+  </div>
+
+  <div class="node-box" style="left: 274px; top: 66px; width: 84px; height: 38px;" data-edit="1">
+    <div>细分事件</div>
+  </div>
+
+  <div class="edge-label nowrap-tok" style="left: 174px; top: 107px; width: 82px; height: 22px;" data-edit="1">
+    Tobit-Hurdle
+  </div>
+
+  <div class="node-box" style="left: 274px; top: 144px; width: 84px; height: 38px;" data-edit="1">
+    <div>大类项目</div>
+  </div>
+
+  <div class="edge-label stack" style="left: 264px; top: 264px; width: 104px; height: 46px;" data-edit="1">
+    <div>模型互补性与</div>
+    <div>变量重构</div>
+  </div>
+
+  <div class="node-box" style="left: 274px; top: 403px; width: 84px; height: 38px;" data-edit="1">
+    <div>外生情景</div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TASK 2: 2SLS REGRESSION, BAYESIAN CHANGE-POINT & EFFECT QUANTIFICATION -->
+  <!-- ===================================================================== -->
+  <!-- Left sub-column (cx = 454) -->
+  <div class="node-box" style="left: 405px; top: 73px; width: 98px; height: 70px;" data-edit="1">
+    <div>原始时间</div>
+    <div>序列数据</div>
+  </div>
+
+  <div class="edge-label nowrap-tok" style="left: 404px; top: 160px; width: 100px; height: 22px;" data-edit="1">
+    <span>计算</span><span class="italic-var">Score</span>
+  </div>
+
+  <div class="node-box" style="left: 410px; top: 198px; width: 88px; height: 57px;" data-edit="1">
+    <div>变点检测</div>
+    <div>适用性检验</div>
+  </div>
+
+  <div class="node-pill" style="left: 405px; top: 306px; width: 98px; height: 56px;" data-edit="1">
+    <div>贝叶斯</div>
+    <div>变点检测</div>
+  </div>
+
+  <!-- Right sub-column (cx = 595) -->
+  <div class="node-pill" style="left: 543px; top: 74px; width: 104px; height: 45px;" data-edit="1">
+    <div>2SLS 方法</div>
+    <div>回归模型</div>
+  </div>
+
+  <div class="edge-label nowrap-tok" style="left: 553px; top: 132px; width: 84px; height: 22px;" data-edit="1">
+    消除内生性
+  </div>
+
+  <div class="node-box" style="left: 543px; top: 168px; width: 104px; height: 60px;" data-edit="1">
+    <div>β₁</div>
+    <div>核心干预</div>
+    <div>效应量化</div>
+  </div>
+
+  <div class="node-box" style="left: 543px; top: 243px; width: 104px; height: 58px;" data-edit="1">
+    <div>优先投入对象</div>
+    <div>与配置决策</div>
+  </div>
+
+  <!-- MiniChart 2: Clean white multi-series change-point plot with L-axes & 3 crimson bars -->
+  <div class="mini-chart" style="left: 540px; top: 336px; width: 112px; height: 50px;">
+    <svg viewBox="0 0 112 50" xmlns="http://www.w3.org/2000/svg">
+      <!-- Crisp black L-axes (no gridlines, matching original) -->
+      <line x1="7" y1="3" x2="7" y2="45" stroke="var(--ink-primary)" stroke-width="0.9"/>
+      <line x1="7" y1="45" x2="99" y2="45" stroke="var(--ink-primary)" stroke-width="0.9"/>
+      <!-- Top wavy series: teal-cyan -->
+      <polyline points="8,14 14,10 19,16 25,11 31,13 37,8 43,15 49,9 55,14 61,11 67,16 73,9 79,13 85,10 91,14 96,11"
+                fill="none" stroke="var(--c2)" stroke-width="1.05" stroke-linejoin="round"/>
+      <!-- Middle wavy series: dark teal -->
+      <polyline points="8,26 14,23 19,29 25,22 31,27 37,24 43,21 49,28 55,23 61,26 67,22 73,27 79,23 85,26 91,21 96,24"
+                fill="none" stroke="var(--c2-ink)" stroke-width="1.05" stroke-linejoin="round"/>
+      <!-- Bottom wavy series: golden yellow -->
+      <polyline points="8,39 14,37 19,41 25,36 31,40 37,35 43,41 49,37 55,34 61,39 67,36 73,40 79,35 85,39 91,37 96,40"
+                fill="none" stroke="var(--c4)" stroke-width="1.15" stroke-linejoin="round"/>
+      <!-- 3 bold vertical crimson change-point markers -->
+      <line x1="28" y1="4" x2="28" y2="45" stroke="var(--c3)" stroke-width="1.75"/>
+      <line x1="51" y1="4" x2="51" y2="45" stroke="var(--c3)" stroke-width="1.75"/>
+      <line x1="74" y1="4" x2="74" y2="45" stroke="var(--c3)" stroke-width="1.75"/>
+      <!-- Time axis label (kept >= 14.2px for print legibility norm) -->
+      <text x="106" y="47" text-anchor="middle" font-size="14.2" font-weight="700" font-style="italic" fill="var(--ink-primary)">t</text>
+    </svg>
+  </div>
+
+  <div class="side-label" style="left: 536px; top: 394px; width: 118px; height: 42px;" data-edit="1">
+    <div>变点识别：</div>
+    <div>干预引入时刻</div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TASK 3: SYNTHESIS & INSIGHTS                                          -->
+  <!-- ===================================================================== -->
+  <div class="node-box" style="left: 682px; top: 49px; width: 100px; height: 70px;" data-edit="1">
+    <div>原始时间</div>
+    <div>序列数据</div>
+  </div>
+
+  <div class="node-pill" style="left: 684px; top: 149px; width: 96px; height: 56px;" data-edit="1">
+    <div>贝叶斯</div>
+    <div>变点检测</div>
+  </div>
+
+  <div class="node-box" style="left: 682px; top: 233px; width: 100px; height: 59px;" data-edit="1">
+    <div>干预效应</div>
+    <div>生效时刻</div>
+  </div>
+
+  <div class="node-pill nowrap-tok" style="left: 688px; top: 322px; width: 88px; height: 41px;" data-edit="1">
+    <div>Tobit-Hurdle</div>
+  </div>
+
+  <div class="node-box" style="left: 682px; top: 391px; width: 100px; height: 43px;" data-edit="1">
+    <div>核心启示</div>
+  </div>
+
 </div>
 </body>
 </html>

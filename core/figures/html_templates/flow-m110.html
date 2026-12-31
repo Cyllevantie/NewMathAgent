@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>三部分多主体机理建模、模型评价与协同拓展流程图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #323232;
+    --ink-secondary: #4a4a4a;
+    --ink-muted: #666666;
+    --grid-line: #d0d0d0;
+
+    /* Part I: Sky Blue (outer #bbdefb, inner #64b5f6) */
+    --c1: #64b5f6;
+    --c1-soft: #bbdefb;
+    --c1-tint: #64b5f6;
+    --c1-ink: #323232;
+
+    /* Part III: Leaf Green (outer #c8e6c9, inner #81c784) */
+    --c2: #81c784;
+    --c2-soft: #c8e6c9;
+    --c2-tint: #81c784;
+    --c2-ink: #323232;
+
+    /* Part II: Warm Amber-Orange (outer #ffe0b2, inner #ffb74d) */
+    --c3: #ffb74d;
+    --c3-soft: #ffe0b2;
+    --c3-tint: #ffb74d;
+    --c3-ink: #323232;
+
+    /* Additional palette slots for full live-recoloring compatibility */
+    --c4: #64b5f6;
+    --c4-soft: #bbdefb;
+    --c4-tint: #64b5f6;
+    --c4-ink: #323232;
+
+    --c5: #4dd0e1;
+    --c5-soft: #b2ebf2;
+    --c5-tint: #80deea;
+    --c5-ink: #323232;
+
+    --c6: #e57373;
+    --c6-soft: #ffcdd2;
+    --c6-tint: #ef9a9a;
+    --c6-ink: #323232;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 538px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* Overlay SVG connector & curly brace layer */
+  .wire-layer {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 538px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Outer sharp rectangular banners & bottom-right evaluation box */
+  .rect-panel {
+    position: absolute;
+    border: 1.9px solid var(--ink-primary);
+    border-radius: 0px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 4px 6px;
+    z-index: 2;
+  }
+
+  /* Outer grouping zones with very subtle ProcessOn 4px corner rounding */
+  .zone {
+    position: absolute;
+    border: 1.9px solid var(--ink-primary);
+    border-radius: 4px;
+    z-index: 1;
+  }
+
+  .zone-header {
+    position: absolute;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 14.3px;
+    font-weight: 400;
+    line-height: 1.25;
+    color: var(--ink-primary);
+    letter-spacing: 0.01em;
+  }
+
+  /* Inner sharp rectangular model nodes */
+  .box {
+    position: absolute;
+    border: 1.9px solid var(--ink-primary);
+    border-radius: 0px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 3px 5px;
+    z-index: 3;
+  }
+
+  /* Semantic color classes (live-recolorable via CSS vars) */
+  .fill-c1-outer { background: var(--c1-soft); color: var(--ink-primary); }
+  .fill-c1-inner { background: var(--c1-tint); color: var(--ink-primary); }
+
+  .fill-c2-outer { background: var(--c2-soft); color: var(--ink-primary); }
+  .fill-c2-inner { background: var(--c2-tint); color: var(--ink-primary); }
+
+  .fill-c3-outer { background: var(--c3-soft); color: var(--ink-primary); }
+  .fill-c3-inner { background: var(--c3-tint); color: var(--ink-primary); }
+
+  .label {
+    font-size: 14.3px;
+    font-weight: 400;
+    line-height: 1.32;
+    color: var(--ink-primary);
+  }
+
+  .label-tight {
+    font-size: 14.3px;
+    font-weight: 400;
+    line-height: 1.28;
+    color: var(--ink-primary);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= PART I: TOP BANNER ================= -->
+  <div class="rect-panel fill-c1-outer" style="left:20px; top:20px; width:598px; height:51px;">
+    <span class="label" data-edit="1">第一部分：模型构建</span>
+  </div>
+
+  <!-- ================= PART II: TOP BANNER ================= -->
+  <div class="rect-panel fill-c3-outer" style="left:632px; top:20px; width:147px; height:58px;">
+    <span class="label" data-edit="1">第二部分<br/>模型评价</span>
+  </div>
+
+  <!-- ================= PART I: SUB-PANEL 1 ================= -->
+  <div class="zone fill-c1-outer" style="left:20px; top:77px; width:598px; height:113px;">
+    <div class="zone-header" style="top:5px;" data-edit="1">主体状态演化与疲劳机理模型</div>
+  </div>
+
+  <!-- Sub-panel 1 Inner Boxes -->
+  <div class="box fill-c1-inner" style="left:46px; top:90px; width:147px; height:41px;">
+    <span class="label" data-edit="1">稳态驱动衰减模型</span>
+  </div>
+  <div class="box fill-c1-inner" style="left:46px; top:143px; width:147px; height:41px;">
+    <span class="label" data-edit="1">瞬态负荷疲劳模型</span>
+  </div>
+  <div class="box fill-c1-inner" style="left:257px; top:108px; width:88px; height:58px;">
+    <span class="label" data-edit="1">拟合特征<br/>功率曲线</span>
+  </div>
+  <div class="box fill-c1-inner" style="left:393px; top:113px; width:123px; height:48px;">
+    <span class="label-tight" data-edit="1">依据特征曲线<br/>划分主体类型</span>
+  </div>
+
+  <!-- ================= PART I: SUB-PANEL 2 ================= -->
+  <div class="zone fill-c1-outer" style="left:20px; top:201px; width:598px; height:188px;">
+    <div class="zone-header" style="top:9px;" data-edit="1">个体最优资源与功率分配模型</div>
+  </div>
+
+  <!-- Sub-panel 2 Left Column -->
+  <div class="box fill-c1-inner" style="left:46px; top:238px; width:179px; height:33px;">
+    <span class="label" data-edit="1">系统阻力机理模型</span>
+  </div>
+  <div class="box fill-c1-inner" style="left:46px; top:287px; width:179px; height:33px;">
+    <span class="label" data-edit="1">宏观空间抽象模型</span>
+  </div>
+  <div class="box fill-c1-inner" style="left:46px; top:336px; width:179px; height:33px;">
+    <span class="label" data-edit="1">局部边界约束模型</span>
+  </div>
+
+  <!-- Sub-panel 2 Middle Column -->
+  <div class="box fill-c1-inner" style="left:257px; top:238px; width:183px; height:33px;">
+    <span class="label" data-edit="1">环境扰动修正阻力模型</span>
+  </div>
+  <div class="box fill-c1-inner" style="left:257px; top:287px; width:183px; height:33px;">
+    <span class="label" data-edit="1">提取空间高程剖面特征</span>
+  </div>
+  <div class="box fill-c1-inner" style="left:257px; top:336px; width:183px; height:33px;">
+    <span class="label" data-edit="1">提取路径曲率剖面特征</span>
+  </div>
+
+  <!-- Sub-panel 2 Right DP Box -->
+  <div class="box fill-c1-inner" style="left:491px; top:254px; width:104px; height:99px;">
+    <span class="label-tight" data-edit="1">基于动态规划<br/>求解最优<br/>功率与资源<br/>分配方案</span>
+  </div>
+
+  <!-- ================= PART II: SENSITIVITY PANEL ================= -->
+  <div class="zone fill-c3-outer" style="left:632px; top:88px; width:147px; height:210px;">
+    <div class="zone-header" style="top:13px;" data-edit="1">敏感性分析</div>
+  </div>
+
+  <!-- Sensitivity Inner Boxes -->
+  <div class="box fill-c3-inner" style="left:651px; top:134px; width:109px; height:63px;">
+    <span class="label" data-edit="1">外部环境参数<br/>波动敏感性</span>
+  </div>
+  <div class="box fill-c3-inner" style="left:651px; top:212px; width:109px; height:63px;">
+    <span class="label" data-edit="1">目标控制偏差<br/>敏感性分析</span>
+  </div>
+
+  <!-- Part II Bottom Box (aligned with Part I bottom y=389) -->
+  <div class="rect-panel fill-c3-outer" style="left:632px; top:315px; width:147px; height:74px;">
+    <span class="label" data-edit="1">模型优缺点<br/>分析</span>
+  </div>
+
+  <!-- ================= PART III: LEFT BANNER ================= -->
+  <div class="rect-panel fill-c2-outer" style="left:20px; top:406px; width:90px; height:109px;">
+    <span class="label" data-edit="1">第三部分<br/>模型拓展</span>
+  </div>
+
+  <!-- ================= PART III: WIDE STRATEGY PANEL ================= -->
+  <div class="zone fill-c2-outer" style="left:123px; top:404px; width:656px; height:114px;">
+    <div class="zone-header" style="top:3px;" data-edit="1">多主体协同策略决策模型</div>
+  </div>
+
+  <!-- Part III Inner Boxes -->
+  <div class="box fill-c2-inner" style="left:141px; top:440px; width:124px; height:63px;">
+    <span class="label" data-edit="1">群体协同降阻<br/>与增益模型</span>
+  </div>
+  <div class="box fill-c2-inner" style="left:300px; top:428px; width:253px; height:31px;">
+    <span class="label" data-edit="1">队列轮换协同策略</span>
+  </div>
+  <div class="box fill-c2-inner" style="left:300px; top:472px; width:253px; height:31px;">
+    <span class="label" data-edit="1">阶段退出优化策略</span>
+  </div>
+  <div class="box fill-c2-inner" style="left:598px; top:440px; width:134px; height:57px;">
+    <span class="label" data-edit="1">最优分配方案<br/>与全局协同策略</span>
+  </div>
+
+  <!-- ================= INLINE SVG CONNECTORS & CURLY BRACE ================= -->
+  <svg class="wire-layer" viewBox="0 0 800 538" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" viewBox="0 0 12 10" refX="11" refY="5" markerWidth="11.5" markerHeight="9.5" markerUnits="userSpaceOnUse" orient="auto">
+        <path d="M0 0.5 L11.5 5 L0 9.5 Z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- Sub-panel 1: 2-way sharp bracket merge -> Fit Models -->
+    <path d="M193 110.5 H225 V163.5 H193" stroke="var(--ink-primary)" stroke-width="1.9" stroke-linejoin="miter"/>
+    <line x1="225" y1="137" x2="256" y2="137" stroke="var(--ink-primary)" stroke-width="1.9" marker-end="url(#arr)"/>
+
+    <!-- Sub-panel 1: Fit Models -> Define Types -->
+    <line x1="345" y1="137" x2="392" y2="137" stroke="var(--ink-primary)" stroke-width="1.9" marker-end="url(#arr)"/>
+
+    <!-- Cross-panel sharp 90-deg connector: Define Types -> DP Box top center -->
+    <path d="M516 137 H543 V253" stroke="var(--ink-primary)" stroke-width="1.9" stroke-linejoin="miter" marker-end="url(#arr)"/>
+
+    <!-- Sub-panel 2: Left -> Mid row arrows -->
+    <line x1="225" y1="254.5" x2="256" y2="254.5" stroke="var(--ink-primary)" stroke-width="1.9" marker-end="url(#arr)"/>
+    <line x1="225" y1="303.5" x2="256" y2="303.5" stroke="var(--ink-primary)" stroke-width="1.9" marker-end="url(#arr)"/>
+    <line x1="225" y1="352.5" x2="256" y2="352.5" stroke="var(--ink-primary)" stroke-width="1.9" marker-end="url(#arr)"/>
+
+    <!-- Sub-panel 2: 3-way sharp collector -> DP Box left center -->
+    <path d="M440 254.5 H466 V352.5 H440" stroke="var(--ink-primary)" stroke-width="1.9" stroke-linejoin="miter"/>
+    <line x1="440" y1="303.5" x2="490" y2="303.5" stroke="var(--ink-primary)" stroke-width="1.9" marker-end="url(#arr)"/>
+
+    <!-- Part II: Sensitivity Analysis -> Strengths & Weaknesses -->
+    <line x1="705.5" y1="298" x2="705.5" y2="314.2" stroke="var(--ink-primary)" stroke-width="1.9" marker-end="url(#arr)"/>
+
+    <!-- Part III: Team Reduction -> Sharp 90-deg fork to Draft & Drop Strategies -->
+    <line x1="265" y1="471.5" x2="282" y2="471.5" stroke="var(--ink-primary)" stroke-width="1.9"/>
+    <path d="M282 471.5 V443.5 H299" stroke="var(--ink-primary)" stroke-width="1.9" stroke-linejoin="miter" marker-end="url(#arr)"/>
+    <path d="M282 471.5 V487.5 H299" stroke="var(--ink-primary)" stroke-width="1.9" stroke-linejoin="miter" marker-end="url(#arr)"/>
+
+    <!-- Part III: Crisp geometric curly brace '}' -->
+    <path d="M560 430 C566.5 430 568.5 433.5 568.5 439 V458 C568.5 463 572.5 466 581 466 C572.5 466 568.5 469 568.5 474 V493 C568.5 498.5 566.5 502 560 502"
+          stroke="var(--ink-primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </svg>
+
+</div>
+</body>
+</html>

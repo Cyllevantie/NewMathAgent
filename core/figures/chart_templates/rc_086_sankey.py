@@ -5,6 +5,9 @@ import numpy as np
 
 from core.figures.plot_utils import get_palette
 
+plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "Noto Sans CJK SC", "DejaVu Sans"]
+plt.rcParams["axes.unicode_minus"] = False
+
 PALETTE = get_palette('auto')
 np.random.seed(20240517)
 

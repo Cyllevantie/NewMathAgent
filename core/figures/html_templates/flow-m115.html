@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m115</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #323232;
+    --ink-secondary: #4a4a4a;
+    --ink-muted: #666666;
+    --grid-line: #d4d4d4;
+
+    --c1: #1976d2;
+    --c1-soft: #eef5fc;
+    --c1-tint: #cfe3f7;
+    --c1-ink: #125aa3;
+
+    --c2: #1976d2;
+    --c2-soft: #eef5fc;
+    --c2-tint: #cfe3f7;
+    --c2-ink: #125aa3;
+
+    --c3: #1976d2;
+    --c3-soft: #eef5fc;
+    --c3-tint: #cfe3f7;
+    --c3-ink: #125aa3;
+
+    --c4: #323232;
+    --c4-soft: #f5f5f5;
+    --c4-tint: #e5e5e5;
+    --c4-ink: #1f1f1f;
+
+    --c5: #1976d2;
+    --c5-soft: #eef5fc;
+    --c5-tint: #cfe3f7;
+    --c5-ink: #125aa3;
+
+    --c6: #323232;
+    --c6-soft: #f5f5f5;
+    --c6-tint: #e5e5e5;
+    --c6-ink: #1f1f1f;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Microsoft YaHei", "Arial", "Noto Sans SC", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 328px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Dashed zone outlines & straight arrow connectors */
+  .svg-layer {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 328px;
+    pointer-events: none;
+  }
+  .frames-layer {
+    z-index: 1;
+  }
+  .arrows-layer {
+    z-index: 3;
+  }
+
+  /* Plain bold section titles centered directly above each dashed zone */
+  .zone-title {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    text-align: center;
+    color: var(--ink-primary);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: 0.2px;
+    transform: translateX(-50%);
+    z-index: 4;
+    white-space: nowrap;
+  }
+  .zt-1 {
+    left: 169.5px;
+    bottom: 288px;
+  }
+  .zt-2 {
+    left: 485.75px;
+    bottom: 218px;
+  }
+  .zt-3 {
+    left: 715.5px;
+    bottom: 218px;
+  }
+
+  /* True mathematical ellipses for methods & algorithms */
+  .oval-node {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 50%;
+    background: var(--canvas-bg);
+    border: 1.7px solid var(--ink-primary);
+    color: var(--ink-primary);
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.22;
+    padding: 2px 4px;
+    z-index: 2;
+  }
+  .ov-1 { left: 29px; top: 68px; width: 114px; height: 62px; }
+  .ov-2 { left: 29px; top: 149px; width: 114px; height: 62px; }
+  .ov-3 { left: 29px; top: 230px; width: 114px; height: 62px; }
+  .ov-z2 { left: 386px; top: 153px; width: 92px; height: 54px; }
+  .ov-z3 { left: 615px; top: 153px; width: 92px; height: 54px; }
+
+  /* Blue rectangular output / indicator nodes */
+  .blue-box {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: var(--canvas-bg);
+    border: 1.7px solid var(--c1);
+    color: var(--c1);
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.15;
+    padding: 1px 3px;
+    z-index: 2;
+  }
+  /* Stage 1 boxes: crisp 90-degree sharp corners */
+  .bx-sharp {
+    left: 187px;
+    width: 116px;
+    height: 58px;
+    border-radius: 0px;
+  }
+  .bx-1 { top: 70px; }
+  .bx-2 { top: 151px; }
+  .bx-3 { top: 232px; }
+
+  /* Stage 2 & 3 boxes: subtle 3px rounded corners matching original */
+  .bx-soft {
+    top: 153px;
+    height: 54px;
+    border-radius: 3px;
+    line-height: 1.25;
+  }
+  .bx-z2 { left: 499px; width: 84px; }
+  .bx-z3 { left: 728px; width: 84px; }
+
+  /* Bold italic variable symbols inside Stage 1 blue boxes */
+  .math-var {
+    font-family: "Calibri", "Arial", "Segoe UI", sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.12;
+    letter-spacing: 0.2px;
+  }
+  .bx-2 .math-var,
+  .bx-3 .math-var {
+    margin-top: 2px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Sharp-cornered dashed zone frames -->
+  <svg class="svg-layer frames-layer" viewBox="0 0 840 328" xmlns="http://www.w3.org/2000/svg">
+    <rect x="13.5" y="44" width="312" height="272" fill="none" stroke="var(--ink-primary)" stroke-width="1.2" stroke-dasharray="9.5 4.8"/>
+    <rect x="373" y="115" width="225.5" height="130" fill="none" stroke="var(--ink-primary)" stroke-width="1.2" stroke-dasharray="9.5 4.8"/>
+    <rect x="605" y="115" width="221" height="130" fill="none" stroke="var(--ink-primary)" stroke-width="1.2" stroke-dasharray="9.5 4.8"/>
+  </svg>
+
+  <!-- Plain bold zone titles -->
+  <div class="zone-title zt-1">
+    <div data-edit="1">重要指标</div>
+    <div data-edit="1">量化测度</div>
+  </div>
+  <div class="zone-title zt-2">
+    <div data-edit="1">动态规划的</div>
+    <div data-edit="1">多目标优化</div>
+  </div>
+  <div class="zone-title zt-3">
+    <div data-edit="1">决策策略</div>
+    <div data-edit="1">制定过程</div>
+  </div>
+
+  <!-- Stage 1: Three parallel method ovals & indicator boxes -->
+  <div class="oval-node ov-1">
+    <div data-edit="1">移动平均</div>
+    <div data-edit="1">多头排列法</div>
+  </div>
+  <div class="blue-box bx-sharp bx-1">
+    <div data-edit="1">趋势态势</div>
+    <div data-edit="1">(上行或下行)</div>
+    <div class="math-var" data-edit="1">Mt&ensp;Nt</div>
+  </div>
+
+  <div class="oval-node ov-2">
+    <div data-edit="1">ARIMA</div>
+    <div data-edit="1">模型</div>
+  </div>
+  <div class="blue-box bx-sharp bx-2">
+    <div data-edit="1">动态预测值</div>
+    <div class="math-var" data-edit="1">Gt&ensp;Bt</div>
+  </div>
+
+  <div class="oval-node ov-3">
+    <div data-edit="1">条件风险价值</div>
+    <div data-edit="1">(CVaR)</div>
+  </div>
+  <div class="blue-box bx-sharp bx-3">
+    <div data-edit="1">交易风险</div>
+    <div class="math-var" data-edit="1">CVaR</div>
+  </div>
+
+  <!-- Stage 2: Multi-objective dynamic programming optimization -->
+  <div class="oval-node ov-z2">
+    <div data-edit="1">NSGA-Ⅱ</div>
+    <div data-edit="1">算法</div>
+  </div>
+  <div class="blue-box bx-soft bx-z2">
+    <div data-edit="1">可行解集</div>
+  </div>
+
+  <!-- Stage 3: Strategy selection process -->
+  <div class="oval-node ov-z3">
+    <div data-edit="1">下行</div>
+    <div data-edit="1">半方差</div>
+  </div>
+  <div class="blue-box bx-soft bx-z3">
+    <div data-edit="1">最优策略</div>
+  </div>
+
+  <!-- Straight dark charcoal arrows with crisp triangular arrowheads -->
+  <svg class="svg-layer arrows-layer" viewBox="0 0 840 328" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="7.8" refY="5" orient="auto">
+        <path d="M 0,0.4 L 9.2,5 L 0,9.6 Z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- Stage 1 internal arrows -->
+    <line x1="143" y1="99" x2="185.6" y2="99" stroke="var(--ink-primary)" stroke-width="1.65" marker-end="url(#arr)"/>
+    <line x1="143" y1="180" x2="185.6" y2="180" stroke="var(--ink-primary)" stroke-width="1.65" marker-end="url(#arr)"/>
+    <line x1="143" y1="261" x2="185.6" y2="261" stroke="var(--ink-primary)" stroke-width="1.65" marker-end="url(#arr)"/>
+
+    <!-- Three converging straight arrows into NSGA-II ellipse -->
+    <line x1="303" y1="99" x2="385" y2="178.2" stroke="var(--ink-primary)" stroke-width="1.65" marker-end="url(#arr)"/>
+    <line x1="303" y1="180" x2="384.6" y2="180" stroke="var(--ink-primary)" stroke-width="1.65" marker-end="url(#arr)"/>
+    <line x1="303" y1="261" x2="385" y2="181.8" stroke="var(--ink-primary)" stroke-width="1.65" marker-end="url(#arr)"/>
+
+    <!-- Stage 2 internal arrow -->
+    <line x1="478" y1="180" x2="497.6" y2="180" stroke="var(--ink-primary)" stroke-width="1.65" marker-end="url(#arr)"/>
+
+    <!-- Stage 2 to Stage 3 arrow -->
+    <line x1="583" y1="180" x2="613.6" y2="180" stroke="var(--ink-primary)" stroke-width="1.65" marker-end="url(#arr)"/>
+
+    <!-- Stage 3 internal arrow -->
+    <line x1="707" y1="180" x2="726.6" y2="180" stroke="var(--ink-primary)" stroke-width="1.65" marker-end="url(#arr)"/>
+  </svg>
+</div>
+</body>
+</html>

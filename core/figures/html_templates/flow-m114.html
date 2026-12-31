@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m114</title>
+<style>
+  :root {
+    --canvas-bg: #ececec;
+    --ink-primary: #000000;
+    --ink-secondary: #1f2937;
+    --ink-muted: #4b5563;
+    --grid-line: #a4a4a4;
+
+    /* Zone 1 Purple & Highlight Total Box */
+    --c1: #9530bd;
+    --c1-soft: #ded0ea;
+    --c1-tint: #d2bee3;
+    --c1-ink: #6b1f8a;
+
+    /* Zone 2 Blue & CEE Model Box */
+    --c2: #3375b3;
+    --c2-soft: #d4e0ec;
+    --c2-tint: #c3d5e8;
+    --c2-ink: #1e4a75;
+
+    /* Zone 3 Outer Green, Zone 2 Inner Green, Final Strategy Green */
+    --c3: #548235;
+    --c3-soft: #e2efda;
+    --c3-tint: #c5e0b4;
+    --c3-ink: #375623;
+
+    /* Zone 3 Warm Beige Fill & Orange Inner Boxes */
+    --c4: #c55a11;
+    --c4-soft: #f2e8df;
+    --c4-tint: #ebd9c8;
+    --c4-ink: #833c0c;
+
+    /* Zone 1 Dark Navy Inner Boxes & Conversion Labels */
+    --c5: #2f5597;
+    --c5-soft: #d9e2f3;
+    --c5-tint: #b4c6e7;
+    --c5-ink: #1f3864;
+
+    /* Connector Arrows & Right-side Cross-Tier Bus */
+    --c6: #4472c4;
+    --c6-soft: #e8effa;
+    --c6-tint: #d0dff5;
+    --c6-ink: #2c4e8a;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: #ffffff;
+    font-family: "Arial", "Calibri", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 760px;
+    height: 776px;
+    background: #ffffff;
+    overflow: hidden;
+  }
+
+  /* SVG Layer 1: Outer Frame, Zone Fills & All Long-Dashed Rectangles */
+  svg.boxes-bg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 760px;
+    height: 776px;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* SVG Layer 2: Arrows, Brackets & Right Cross-Tier Bus */
+  svg.wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 760px;
+    height: 776px;
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  /* Zone Titles (Directly on zone fill, bold black, NO banner box) */
+  .zone-title {
+    position: absolute;
+    left: 40px;
+    width: 675px;
+    text-align: center;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--ink-primary);
+    letter-spacing: 0.2px;
+    z-index: 3;
+  }
+
+  /* Transparent Text Nodes aligned to SVG dashed boxes */
+  .node {
+    position: absolute;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 6px;
+    color: var(--ink-primary);
+  }
+
+  .node-left {
+    align-items: flex-start;
+    text-align: left;
+    padding: 2px 8px;
+  }
+
+  .txt-reg {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.26;
+    color: var(--ink-primary);
+  }
+
+  .txt-bold {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.28;
+    color: var(--ink-primary);
+  }
+
+  .txt-bold-lg {
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--ink-primary);
+  }
+
+  /* Bullet Lists inside 1A and 1E (crisp black solid dots, no invented headers) */
+  .blist {
+    list-style: none;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+  }
+
+  .blist li {
+    position: relative;
+    padding-left: 13px;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--ink-primary);
+  }
+
+  .blist li::before {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: 7px;
+    width: 4.5px;
+    height: 4.5px;
+    border-radius: 50%;
+    background: var(--ink-primary);
+  }
+
+  .hwp-hdr {
+    width: 100%;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.3;
+    color: var(--ink-primary);
+    margin-bottom: 1px;
+  }
+
+  /* Floating Conversion Wire Labels (dark navy, NO box/pill) */
+  .wire-lbl {
+    position: absolute;
+    z-index: 5;
+    font-size: 13.5px;
+    font-weight: 400;
+    line-height: 1.15;
+    color: var(--c5-ink);
+    text-align: center;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ==================== SVG LAYER 1: FRAMES & LONG-DASHED BOXES ==================== -->
+  <svg class="boxes-bg" viewBox="0 0 760 776" xmlns="http://www.w3.org/2000/svg">
+    <!-- Outer gray dashed frame with light-gray background -->
+    <rect x="2" y="2" width="756" height="772" fill="var(--canvas-bg)" stroke="var(--grid-line)" stroke-width="2" stroke-dasharray="14 7"/>
+
+    <!-- Zone 1: Lavender fill, purple long-dashed border -->
+    <rect x="40" y="15" width="675" height="304" fill="var(--c1-soft)" stroke="var(--c1)" stroke-width="2" stroke-dasharray="13 6"/>
+
+    <!-- Zone 2: Light blue fill, steel-blue long-dashed border -->
+    <rect x="40" y="328" width="675" height="182" fill="var(--c2-soft)" stroke="var(--c2)" stroke-width="2" stroke-dasharray="13 6"/>
+
+    <!-- Zone 3: Warm beige fill, olive-green long-dashed border -->
+    <rect x="40" y="521" width="675" height="238" fill="var(--c4-soft)" stroke="var(--c3)" stroke-width="2" stroke-dasharray="13 6"/>
+
+    <!-- ===== Zone 1 Inner Dashed Boxes (Transparent fill) ===== -->
+    <!-- 1A: Primary Stock Components -->
+    <rect x="49" y="45" width="172" height="61" fill="none" stroke="var(--c5)" stroke-width="1.5" stroke-dasharray="10 4.5"/>
+    <!-- 1B: Area & Density -->
+    <rect x="49" y="124" width="172" height="61" fill="none" stroke="var(--c5)" stroke-width="1.5" stroke-dasharray="10 4.5"/>
+    <!-- 1E: Derived Products (HWP) -->
+    <rect x="49" y="203" width="199" height="105" fill="none" stroke="var(--c5)" stroke-width="1.5" stroke-dasharray="10 4.5"/>
+    <!-- 1C: Primary System Stock -->
+    <rect x="351" y="82" width="177" height="61" fill="none" stroke="var(--c5)" stroke-width="1.5" stroke-dasharray="10 4.5"/>
+    <!-- 1D: Total System Stock (Purple Highlight Border) -->
+    <rect x="569" y="82" width="127" height="65" fill="none" stroke="var(--c1)" stroke-width="1.7" stroke-dasharray="10 4.5"/>
+    <!-- 1F: Retained Stock in HWP -->
+    <rect x="267" y="203" width="178" height="47" fill="none" stroke="var(--c5)" stroke-width="1.5" stroke-dasharray="10 4.5"/>
+    <!-- 1G: Newly Entered HWP Flow -->
+    <rect x="267" y="261" width="178" height="47" fill="none" stroke="var(--c5)" stroke-width="1.5" stroke-dasharray="10 4.5"/>
+    <!-- 1H: HWP Cumulative Stock -->
+    <rect x="537" y="224" width="171" height="66" fill="none" stroke="var(--c5)" stroke-width="1.5" stroke-dasharray="10 4.5"/>
+
+    <!-- ===== Zone 2 Inner Dashed Boxes (Transparent fill) ===== -->
+    <!-- 2A, 2B, 2C: 3 Evaluation Indicators (Green) -->
+    <rect x="46" y="356" width="186" height="41" fill="none" stroke="var(--c3)" stroke-width="1.5" stroke-dasharray="10 4.5"/>
+    <rect x="46" y="408" width="186" height="41" fill="none" stroke="var(--c3)" stroke-width="1.5" stroke-dasharray="10 4.5"/>
+    <rect x="46" y="460" width="186" height="41" fill="none" stroke="var(--c3)" stroke-width="1.5" stroke-dasharray="10 4.5"/>
+    <!-- 2D: Data Normalization (Green) -->
+    <rect x="259" y="408" width="140" height="41" fill="none" stroke="var(--c3)" stroke-width="1.5" stroke-dasharray="10 4.5"/>
+    <!-- 2E: Entropy Weight Method (Green) -->
+    <rect x="426" y="408" width="143" height="41" fill="none" stroke="var(--c3)" stroke-width="1.5" stroke-dasharray="10 4.5"/>
+    <!-- 2F: CEE Model Output (Blue) -->
+    <rect x="594" y="408" width="112" height="41" fill="none" stroke="var(--c2)" stroke-width="1.5" stroke-dasharray="10 4.5"/>
+
+    <!-- ===== Zone 3 Inner Dashed Boxes (Transparent fill) ===== -->
+    <!-- 3_FHWP & 3_CEE Left Model Hubs (Orange) -->
+    <rect x="45" y="570" width="79" height="59" fill="none" stroke="var(--c4)" stroke-width="1.6" stroke-dasharray="10 4.5"/>
+    <rect x="45" y="674" width="79" height="59" fill="none" stroke="var(--c4)" stroke-width="1.6" stroke-dasharray="10 4.5"/>
+    <!-- 3_R1: Long-term Prediction (Orange) -->
+    <rect x="143" y="550" width="411" height="41" fill="none" stroke="var(--c4)" stroke-width="1.5" stroke-dasharray="10 4.5"/>
+    <!-- 3_R2a & 3_R2b: Peak Target -> Optimal Rates (Orange) -->
+    <rect x="143" y="601" width="195" height="41" fill="none" stroke="var(--c4)" stroke-width="1.5" stroke-dasharray="10 4.5"/>
+    <rect x="358" y="601" width="196" height="41" fill="none" stroke="var(--c4)" stroke-width="1.5" stroke-dasharray="10 4.5"/>
+    <!-- 3_R3: Historical Evaluation (Orange) -->
+    <rect x="143" y="653" width="411" height="41" fill="none" stroke="var(--c4)" stroke-width="1.5" stroke-dasharray="10 4.5"/>
+    <!-- 3_R4: Score Improvement (Orange) -->
+    <rect x="143" y="704" width="411" height="41" fill="none" stroke="var(--c4)" stroke-width="1.5" stroke-dasharray="10 4.5"/>
+    <!-- 3_Final: Better Management Strategies (Green) -->
+    <rect x="580" y="630" width="126" height="94" fill="none" stroke="var(--c3)" stroke-width="1.6" stroke-dasharray="10 4.5"/>
+  </svg>
+
+  <!-- ==================== ZONE TITLES ==================== -->
+  <div class="zone-title" style="top: 19px;" data-edit="1">FHWP 模型：系统核心存量核算</div>
+  <div class="zone-title" style="top: 332px;" data-edit="1">CEE 模型：多维管理策略综合评价</div>
+  <div class="zone-title" style="top: 525px;" data-edit="1">实证分析：优选可持续综合管理策略</div>
+
+  <!-- ==================== ZONE 1 TEXT NODES ==================== -->
+  <!-- 1A: 3 bullets, NO heading -->
+  <div class="node node-left" style="left: 49px; top: 45px; width: 172px; height: 61px;">
+    <ul class="blist">
+      <li data-edit="1">主体核心生物量</li>
+      <li data-edit="1">伴生要素组分层</li>
+      <li data-edit="1">载体介质基准库</li>
+    </ul>
+  </div>
+
+  <!-- 1B: 2 lines, left-aligned, NO bullets -->
+  <div class="node node-left" style="left: 49px; top: 124px; width: 172px; height: 61px; gap: 4px;">
+    <div class="txt-reg" data-edit="1">系统有效覆盖面积</div>
+    <div class="txt-reg" data-edit="1">单位基准存量密度</div>
+  </div>
+
+  <!-- Wire label 1: conversion coefficients (floating, no box) -->
+  <div class="wire-lbl" style="left: 226px; top: 57px; width: 70px;" data-edit="1">折算系数</div>
+
+  <!-- 1C: Primary System Stock (bold, 1 line) -->
+  <div class="node" style="left: 351px; top: 82px; width: 177px; height: 61px;">
+    <div class="txt-bold" data-edit="1">主系统基础存量</div>
+  </div>
+
+  <!-- 1D: Total System Stock (bold, 2 lines) -->
+  <div class="node" style="left: 569px; top: 82px; width: 127px; height: 65px;">
+    <div class="txt-bold-lg" data-edit="1">系统综合<br>核心总量</div>
+  </div>
+
+  <!-- 1E: HWP centered heading + 4 bullets -->
+  <div class="node node-left" style="left: 49px; top: 203px; width: 199px; height: 105px;">
+    <div class="hwp-hdr" data-edit="1">衍生产品库 (HWP)</div>
+    <ul class="blist">
+      <li data-edit="1">原始加工原料类</li>
+      <li data-edit="1">能源消耗转化类</li>
+      <li data-edit="1">结构复合板材类</li>
+      <li data-edit="1">周期循环制品类</li>
+    </ul>
+  </div>
+
+  <!-- 1F: Retained stock (2 lines) -->
+  <div class="node" style="left: 267px; top: 203px; width: 178px; height: 47px;">
+    <div class="txt-reg" data-edit="1">衍生产品库内<br>既有留存存量</div>
+  </div>
+
+  <!-- 1G: Newly entered stock (2 lines) -->
+  <div class="node" style="left: 267px; top: 261px; width: 178px; height: 47px;">
+    <div class="txt-reg" data-edit="1">周期新增流入<br>HWP 转化存量</div>
+  </div>
+
+  <!-- Wire label 2: conversion factors (floating, no box) -->
+  <div class="wire-lbl" style="left: 465px; top: 237px; width: 66px;" data-edit="1">转化因子</div>
+
+  <!-- 1H: HWP Cumulative Stock (bold, 1 line) -->
+  <div class="node" style="left: 537px; top: 224px; width: 171px; height: 66px;">
+    <div class="txt-bold" data-edit="1">HWP 衍生库存量</div>
+  </div>
+
+  <!-- ==================== ZONE 2 TEXT NODES ==================== -->
+  <div class="node" style="left: 46px; top: 356px; width: 186px; height: 41px;">
+    <div class="txt-reg" data-edit="1">核心效益指标<br>(CS)</div>
+  </div>
+  <div class="node" style="left: 46px; top: 408px; width: 186px; height: 41px;">
+    <div class="txt-reg" data-edit="1">经济价值指标<br>(EV)</div>
+  </div>
+  <div class="node" style="left: 46px; top: 460px; width: 186px; height: 41px;">
+    <div class="txt-reg" data-edit="1">生态约束指标<br>(EP)</div>
+  </div>
+
+  <div class="node" style="left: 259px; top: 408px; width: 140px; height: 41px;">
+    <div class="txt-reg" data-edit="1">指标数据<br>归一化处理</div>
+  </div>
+
+  <div class="node" style="left: 426px; top: 408px; width: 143px; height: 41px;">
+    <div class="txt-reg" data-edit="1">熵权法赋权<br>(EWM)</div>
+  </div>
+
+  <div class="node" style="left: 594px; top: 408px; width: 112px; height: 41px;">
+    <div class="txt-bold" data-edit="1">CEE 模型</div>
+  </div>
+
+  <!-- ==================== ZONE 3 TEXT NODES ==================== -->
+  <div class="node" style="left: 45px; top: 570px; width: 79px; height: 59px;">
+    <div class="txt-bold-lg" data-edit="1">FHWP<br>模型</div>
+  </div>
+  <div class="node" style="left: 45px; top: 674px; width: 79px; height: 59px;">
+    <div class="txt-bold-lg" data-edit="1">CEE<br>模型</div>
+  </div>
+
+  <div class="node" style="left: 143px; top: 550px; width: 411px; height: 41px;">
+    <div class="txt-reg" data-edit="1">目标区域百年尺度情景演进预测<br>系统长期核心总量变化趋势外推</div>
+  </div>
+
+  <div class="node" style="left: 143px; top: 601px; width: 195px; height: 41px;">
+    <div class="txt-reg" data-edit="1">阶段目标最大总量<br>关键节点峰值测算</div>
+  </div>
+
+  <div class="node" style="left: 358px; top: 601px; width: 196px; height: 41px;">
+    <div class="txt-reg" data-edit="1">最优系统调控速率<br>与资源配置方案</div>
+  </div>
+
+  <div class="node" style="left: 143px; top: 653px; width: 411px; height: 41px;">
+    <div class="txt-reg" data-edit="1">多期历史运行状态综合评价<br>十年尺度时序回溯与动态诊断</div>
+  </div>
+
+  <div class="node" style="left: 143px; top: 704px; width: 411px; height: 41px;">
+    <div class="txt-reg" data-edit="1">策略介入前后管理状态对比<br>综合评价得分增益量化分析</div>
+  </div>
+
+  <div class="node" style="left: 580px; top: 630px; width: 126px; height: 94px;">
+    <div class="txt-bold-lg" data-edit="1">优选综合<br>系统管理<br>调控策略</div>
+  </div>
+
+  <!-- ==================== SVG LAYER 2: ARROWS & CONNECTORS ==================== -->
+  <svg class="wires" viewBox="0 0 760 776" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- Classic crisp solid triangular arrowhead (exact Visio/Office style) -->
+      <marker id="arr-blue" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7.5" markerHeight="6" orient="auto">
+        <path d="M 0 0 L 10 4 L 0 8 Z" fill="var(--c6)"/>
+      </marker>
+      <marker id="arr-bus" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="6.5" orient="auto">
+        <path d="M 0 0 L 10 4 L 0 8 Z" fill="var(--c6)"/>
+      </marker>
+    </defs>
+
+    <!-- ===== Zone 1 Arrows ===== -->
+    <!-- 1A + 1B merge bracket -> 1C -->
+    <path d="M 221 76 L 302 76 L 302 155 L 221 155" fill="none" stroke="var(--c6)" stroke-width="1.5" stroke-linejoin="miter"/>
+    <line x1="302" y1="113" x2="350" y2="113" stroke="var(--c6)" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+
+    <!-- 1C -> 1D -->
+    <line x1="528" y1="113" x2="568" y2="113" stroke="var(--c6)" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+
+    <!-- 1E -> 1F, 1G pure orthogonal fork (NO arrowheads, matching original 1:1) -->
+    <line x1="248" y1="256" x2="258" y2="256" stroke="var(--c6)" stroke-width="1.5"/>
+    <path d="M 267 227 L 258 227 L 258 285 L 267 285" fill="none" stroke="var(--c6)" stroke-width="1.5" stroke-linejoin="miter"/>
+
+    <!-- 1F + 1G merge bracket -> 1H -->
+    <path d="M 445 227 L 462 227 L 462 285 L 445 285" fill="none" stroke="var(--c6)" stroke-width="1.5" stroke-linejoin="miter"/>
+    <line x1="462" y1="256" x2="536" y2="256" stroke="var(--c6)" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+
+    <!-- 1H -> 1D vertical arrow straight up -->
+    <line x1="632" y1="224" x2="632" y2="148" stroke="var(--c6)" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+
+    <!-- ===== Zone 2 Arrows ===== -->
+    <!-- 2A, 2B, 2C all 3 arrows converge with arrowheads into 2D left midpoint -->
+    <line x1="232" y1="376.5" x2="258" y2="425" stroke="var(--c6)" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+    <line x1="232" y1="428.5" x2="258" y2="428.5" stroke="var(--c6)" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+    <line x1="232" y1="480.5" x2="258" y2="432" stroke="var(--c6)" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+
+    <!-- 2D -> 2E -> 2F -->
+    <line x1="399" y1="428.5" x2="425" y2="428.5" stroke="var(--c6)" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+    <line x1="569" y1="428.5" x2="593" y2="428.5" stroke="var(--c6)" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+
+    <!-- ===== Zone 3 Arrows ===== -->
+    <!-- 3_FHWP -> 3_R1, 3_R2a -->
+    <line x1="124" y1="599.5" x2="142" y2="571" stroke="var(--c6)" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+    <line x1="124" y1="599.5" x2="142" y2="621" stroke="var(--c6)" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+
+    <!-- 3_CEE -> 3_R3, 3_R4 -->
+    <line x1="124" y1="703.5" x2="142" y2="674" stroke="var(--c6)" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+    <line x1="124" y1="703.5" x2="142" y2="724" stroke="var(--c6)" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+
+    <!-- 3_R2a -> 3_R2b -->
+    <line x1="338" y1="621.5" x2="357" y2="621.5" stroke="var(--c6)" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+
+    <!-- Zone 3 right merge bracket (R2b & R4 -> 3_Final; no line from R1 matching original 1:1) -->
+    <path d="M 554 621.5 L 566 621.5 L 566 724.5 L 554 724.5" fill="none" stroke="var(--c6)" stroke-width="1.5" stroke-linejoin="miter"/>
+    <line x1="566" y1="673.5" x2="579" y2="673.5" stroke="var(--c6)" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+
+    <!-- ===== Right-Side Cross-Tier Bus (Sharp 90deg corners, terminates at Zone 3 right border) ===== -->
+    <path d="M 715 154.5 L 743 154.5 L 743 652.5 L 716.5 652.5" fill="none" stroke="var(--c6)" stroke-width="2" stroke-linejoin="miter" marker-end="url(#arr-bus)"/>
+    <line x1="715" y1="423" x2="743" y2="423" stroke="var(--c6)" stroke-width="2"/>
+  </svg>
+
+</div>
+</body>
+</html>

@@ -142,10 +142,10 @@ def main():
     r_ring3_in, r_ring3_out = 0.82, 0.90
 
     # ---------------------------------------------------------
-    # Figure
+    # Figure (explicit left tree canvas + right legend/colorbar zone, zero overlap)
     # ---------------------------------------------------------
-    fig, ax = plt.subplots(figsize=(7.2, 4.6), dpi=150)
-    fig.patch.set_facecolor('#FFFFFF')
+    fig = plt.figure(figsize=(8.6, 5.4), dpi=150, facecolor='#FFFFFF')
+    ax = fig.add_axes([0.02, 0.04, 0.62, 0.92])
     ax.set_facecolor('#FFFFFF')
     ax.set_aspect('equal')
     ax.axis('off')
@@ -316,44 +316,43 @@ def main():
     legend_handles.append(Patch(facecolor=tr_cmap(tr_norm(0.85)),
                                 edgecolor='#FFFFFF', label='多目标权衡得分 (连续)'))
 
-    leg = ax.legend(handles=legend_handles, loc='lower right',
-                    bbox_to_anchor=(1.18, -0.02),
-                    frameon=False, fontsize=7.5,
-                    handlelength=1.2, handleheight=0.9,
-                    labelspacing=0.55, borderaxespad=0.0)
+    leg = ax.legend(handles=legend_handles, loc='upper left',
+                    bbox_to_anchor=(1.04, 0.95),
+                    frameon=False, fontsize=8.0,
+                    handlelength=1.3, handleheight=0.95,
+                    labelspacing=0.60, borderaxespad=0.0)
 
     # ---------------------------------------------------------
-    # Small colorbar for Rings 2 & 3 (frameless, below legend)
+    # Small colorbar for Rings 2 & 3 (frameless, cleanly below legend)
     # ---------------------------------------------------------
-    # Use an inset axis for compact colorbars
-    cax2 = fig.add_axes([0.87, 0.14, 0.012, 0.16])
+    cax2 = fig.add_axes([0.70, 0.14, 0.016, 0.24])
     cb2 = plt.colorbar(cm.ScalarMappable(norm=eco_norm, cmap=eco_cmap),
                        cax=cax2, orientation='vertical')
     cb2.set_ticks([0.0, 0.5, 1.0])
     cb2.set_ticklabels(['0', '0.5', '1.0'])
-    cb2.ax.tick_params(labelsize=6.5, length=2, width=0.5,
+    cb2.ax.tick_params(labelsize=7.0, length=2, width=0.5,
                        colors='#334155')
     cb2.outline.set_linewidth(0.5)
     cb2.outline.set_edgecolor('#334155')
-    cax2.set_ylabel('生态流量满足度', fontsize=7, color='#334155',
-                    labelpad=3)
+    cax2.set_ylabel('生态流量满足度', fontsize=7.5, color='#334155',
+                    labelpad=4)
 
-    cax3 = fig.add_axes([0.93, 0.14, 0.012, 0.16])
+    cax3 = fig.add_axes([0.84, 0.14, 0.016, 0.24])
     cb3 = plt.colorbar(cm.ScalarMappable(norm=tr_norm, cmap=tr_cmap),
                        cax=cax3, orientation='vertical')
     cb3.set_ticks([0.0, 0.5, 1.0])
     cb3.set_ticklabels(['0', '0.5', '1.0'])
-    cb3.ax.tick_params(labelsize=6.5, length=2, width=0.5,
+    cb3.ax.tick_params(labelsize=7.0, length=2, width=0.5,
                        colors='#334155')
     cb3.outline.set_linewidth(0.5)
     cb3.outline.set_edgecolor('#334155')
-    cax3.set_ylabel('多目标权衡得分', fontsize=7, color='#334155',
-                    labelpad=3)
+    cax3.set_ylabel('多目标权衡得分', fontsize=7.5, color='#334155',
+                    labelpad=4)
 
-    ax.set_xlim(-1.15, 1.15)
-    ax.set_ylim(-1.15, 1.15)
+    ax.set_xlim(-1.18, 1.18)
+    ax.set_ylim(-1.18, 1.18)
 
-    fig.savefig('out.svg', bbox_inches='tight', facecolor='white')
+    fig.savefig('out.svg', bbox_inches='tight', pad_inches=0.14, facecolor='white')
 
 
 if __name__ == '__main__':

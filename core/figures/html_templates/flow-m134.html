@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>生产运输销售三阶段耦合与多目标优化框架</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #000000;
+    --ink-secondary: #1A1A1A;
+    --ink-muted: #555555;
+    --grid-line: #B8C4D4;
+
+    /* Core model Visio blue vertical gradient */
+    --c1: #5383BF;
+    --c1-soft: #87A2CC;
+    --c1-tint: #6D90C4;
+    --c1-ink: #000000;
+
+    /* Metric node matte olive-sage green */
+    --c2: #C5D1AD;
+    --c2-soft: #CED9B5;
+    --c2-tint: #D3DDBB;
+    --c2-ink: #000000;
+
+    /* Crimson objective wires + terracotta algorithm circles */
+    --c3: #B50E0C;
+    --c3-soft: #BD4E4D;
+    --c3-tint: #AE4644;
+    --c3-ink: #000000;
+
+    /* Canary yellow objective ovals */
+    --c4: #F5F300;
+    --c4-soft: #FFFE03;
+    --c4-tint: #FFF918;
+    --c4-ink: #000000;
+
+    /* Thick medium-grey orthogonal structural connectors */
+    --c5: #6D6C6E;
+    --c5-soft: #8A898B;
+    --c5-tint: #D8D8D8;
+    --c5-ink: #000000;
+
+    --c6: #5383BF;
+    --c6-soft: #CED9B5;
+    --c6-tint: #E4EAD4;
+    --c6-ink: #000000;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 452px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 452px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Core Model sharp blue gradient rectangles */
+  .model-box {
+    position: absolute;
+    z-index: 3;
+    border-radius: 0px;
+    background: linear-gradient(180deg, var(--c1-soft) 0%, var(--c1-tint) 50%, var(--c1) 100%);
+    border: 1px solid var(--c1-soft);
+    box-shadow: 0 0 1.5px rgba(83, 131, 191, 0.32);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--c1-ink);
+    line-height: 1.15;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+  }
+
+  /* Metric / variable sharp olive-sage rectangles */
+  .metric-box {
+    position: absolute;
+    z-index: 3;
+    border-radius: 0px;
+    background: linear-gradient(180deg, var(--c2-tint) 0%, var(--c2-soft) 100%);
+    border: 1px solid var(--c2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0 2px;
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--c2-ink);
+    line-height: 1.15;
+  }
+
+  .metric-box.nowrap {
+    white-space: nowrap;
+  }
+
+  /* Solid terracotta-red algorithm selection circles */
+  .algo-circle {
+    position: absolute;
+    z-index: 4;
+    border-radius: 50%;
+    background: linear-gradient(180deg, var(--c3-soft) 0%, var(--c3-tint) 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--c3-ink);
+    line-height: 1.18;
+  }
+
+  /* Pure canary-yellow objective ellipses */
+  .goal-oval {
+    position: absolute;
+    z-index: 3;
+    border-radius: 50%;
+    background: var(--c4-soft);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--c4-ink);
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  /* Borderless edge text label over curved crimson arrow */
+  .edge-label {
+    position: absolute;
+    z-index: 4;
+    background: var(--canvas-bg);
+    padding: 0 3px;
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.1;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- SVG Connectors & Arrows Layer -->
+  <svg class="wires" viewBox="0 0 840 452" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-grey" markerUnits="userSpaceOnUse" viewBox="0 0 11 11" refX="9" refY="5.5" markerWidth="11" markerHeight="11" orient="auto">
+        <path d="M 1 1 L 10.2 5.5 L 1 10 L 3 5.5 Z" fill="var(--c5)" />
+      </marker>
+      <marker id="arr-grey-dash" markerUnits="userSpaceOnUse" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="9.5" markerHeight="9.5" orient="auto">
+        <path d="M 1 1.2 L 9 5 L 1 8.8 L 2.8 5 Z" fill="var(--c5)" />
+      </marker>
+      <marker id="arr-red" markerUnits="userSpaceOnUse" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="10" markerHeight="10" orient="auto">
+        <path d="M 1 1.2 L 9.2 5 L 1 8.8 L 2.8 5 Z" fill="var(--c3)" />
+      </marker>
+    </defs>
+
+    <!-- 1. Left 3 supply sources -> sharp 90deg merge -> Product Model -->
+    <polyline points="180,76 200,76 200,180 180,180"
+              fill="none" stroke="var(--c5)" stroke-width="4" stroke-linejoin="miter" />
+    <line x1="180" y1="128" x2="216" y2="128"
+          stroke="var(--c5)" stroke-width="4" marker-end="url(#arr-grey)" />
+
+    <!-- 2. Product Model -> sharp 90deg 3-way split -> middle-top 3 outputs -->
+    <line x1="330" y1="74" x2="330" y2="182"
+          stroke="var(--c5)" stroke-width="4" />
+    <line x1="330" y1="76" x2="344" y2="76"
+          stroke="var(--c5)" stroke-width="4" marker-end="url(#arr-grey)" />
+    <line x1="314" y1="128" x2="344" y2="128"
+          stroke="var(--c5)" stroke-width="4" marker-end="url(#arr-grey)" />
+    <line x1="330" y1="180" x2="344" y2="180"
+          stroke="var(--c5)" stroke-width="4" marker-end="url(#arr-grey)" />
+
+    <!-- 3. Food Production -> straight thick grey arrow -> Transport Model -->
+    <line x1="415" y1="128" x2="454" y2="128"
+          stroke="var(--c5)" stroke-width="4" marker-end="url(#arr-grey)" />
+
+    <!-- 4. Transport Model -> sharp 90deg 2-way split -> right-top 2 outputs -->
+    <line x1="552" y1="128" x2="565" y2="128"
+          stroke="var(--c5)" stroke-width="4" />
+    <line x1="565" y1="96" x2="565" y2="160"
+          stroke="var(--c5)" stroke-width="4" />
+    <line x1="565" y1="98" x2="579" y2="98"
+          stroke="var(--c5)" stroke-width="4" marker-end="url(#arr-grey)" />
+    <line x1="565" y1="158" x2="579" y2="158"
+          stroke="var(--c5)" stroke-width="4" marker-end="url(#arr-grey)" />
+
+    <!-- 5. Top Red Algorithm Circle -> vertical dashed grey arrow -> Transport Model -->
+    <line x1="504" y1="77" x2="504" y2="107"
+          stroke="var(--c5)" stroke-width="3.5" stroke-dasharray="6.5 6" marker-end="url(#arr-grey-dash)" />
+
+    <!-- 6. Expenditure, Demand, Supply -> sharp 90deg merge -> Sale Model -->
+    <polyline points="361,246 361,270 615,270 615,175"
+              fill="none" stroke="var(--c5)" stroke-width="4" stroke-linejoin="miter" />
+    <line x1="484" y1="246" x2="484" y2="287"
+          stroke="var(--c5)" stroke-width="4" marker-end="url(#arr-grey)" />
+
+    <!-- 7. Left-Mid Red Algorithm Circle -> horizontal dashed grey arrow -> Sale Model -->
+    <line x1="388" y1="304" x2="434" y2="304"
+          stroke="var(--c5)" stroke-width="2.8" stroke-dasharray="6.5 5.5" marker-end="url(#arr-grey-dash)" />
+
+    <!-- 8. Sale Model -> sharp 90deg 2-way split -> bottom-right 2 outputs -->
+    <line x1="484" y1="323" x2="484" y2="334"
+          stroke="var(--c5)" stroke-width="4" />
+    <line x1="423" y1="334" x2="536" y2="334"
+          stroke="var(--c5)" stroke-width="4" />
+    <line x1="425" y1="334" x2="425" y2="343"
+          stroke="var(--c5)" stroke-width="4" marker-end="url(#arr-grey)" />
+    <line x1="534" y1="334" x2="534" y2="343"
+          stroke="var(--c5)" stroke-width="4" marker-end="url(#arr-grey)" />
+
+    <!-- 9. Equity -> sharp 90deg orthogonal bus -> Sustainability (UP) & Optimized Model (DOWN) -->
+    <polyline points="315,428 275,428 275,310 48,310 48,257"
+              fill="none" stroke="var(--c5)" stroke-width="4" stroke-linejoin="miter" marker-end="url(#arr-grey)" />
+    <line x1="163" y1="310" x2="163" y2="326"
+          stroke="var(--c5)" stroke-width="4" marker-end="url(#arr-grey)" />
+
+    <!-- 10. Optimized Model -> sharp 90deg 3-way split -> Differ, Benefit, Cost -->
+    <line x1="94" y1="377" x2="232" y2="377"
+          stroke="var(--c5)" stroke-width="4" />
+    <line x1="96" y1="377" x2="96" y2="387"
+          stroke="var(--c5)" stroke-width="4" marker-end="url(#arr-grey)" />
+    <line x1="163" y1="366" x2="163" y2="387"
+          stroke="var(--c5)" stroke-width="4" marker-end="url(#arr-grey)" />
+    <line x1="230" y1="377" x2="230" y2="387"
+          stroke="var(--c5)" stroke-width="4" marker-end="url(#arr-grey)" />
+
+    <!-- 11. Crimson Red Curve: Product Model -> Sustainability (with EWM label) -->
+    <path d="M 266 147 C 266 218, 208 234, 94 234"
+          fill="none" stroke="var(--c3)" stroke-width="2.8" marker-end="url(#arr-red)" />
+
+    <!-- 12. Crimson Red Top Rail: Product Profitability -> broken cleanly at top red circle edges -> Profitability -->
+    <polyline points="380,59 380,27 468,27"
+              fill="none" stroke="var(--c3)" stroke-width="2.8" stroke-linejoin="miter" />
+    <polyline points="540,27 790,27 790,199"
+              fill="none" stroke="var(--c3)" stroke-width="2.8" stroke-linejoin="miter" marker-end="url(#arr-red)" />
+
+    <!-- 13. Crimson Red S-Curve: Transport Profitability -> Profitability -->
+    <path d="M 650 98 C 722 98, 731 124, 731 162 C 731 198, 733 222, 745 222"
+          fill="none" stroke="var(--c3)" stroke-width="2.8" marker-end="url(#arr-red)" />
+
+    <!-- 14. Crimson Red Wide Arc: Sale Profitability -> Profitability -->
+    <path d="M 569 361 C 718 361, 790 342, 790 245"
+          fill="none" stroke="var(--c3)" stroke-width="2.8" marker-end="url(#arr-red)" />
+
+    <!-- 15. Crimson Red S-Curve: Unmet Demand -> TOP of Equity -->
+    <path d="M 425 378 C 425 393, 352 385, 352 405"
+          fill="none" stroke="var(--c3)" stroke-width="2.8" marker-end="url(#arr-red)" />
+  </svg>
+
+  <!-- Three Pure Canary-Yellow Objective Ellipses -->
+  <div class="goal-oval" style="left:4px; top:213px; width:88px; height:42px;" data-edit="1">可持续性</div>
+  <div class="goal-oval" style="left:746px; top:201px; width:88px; height:42px;" data-edit="1">盈利能力</div>
+  <div class="goal-oval" style="left:315px; top:407px; width:74px; height:42px;" data-edit="1">公平性</div>
+
+  <!-- Col 1: Three Supply Source Boxes -->
+  <div class="metric-box" style="left:118px; top:56px; width:62px; height:40px;" data-edit="1">主产区<br/>供给</div>
+  <div class="metric-box" style="left:118px; top:106px; width:62px; height:44px;" data-edit="1">协同区<br/>供给</div>
+  <div class="metric-box" style="left:118px; top:160px; width:62px; height:40px;" data-edit="1">补充性<br/>供给</div>
+
+  <!-- Col 2: Product Model -->
+  <div class="model-box" style="left:218px; top:109px; width:96px; height:38px;" data-edit="1">生产模型</div>
+
+  <!-- Col 3: Product Output Boxes -->
+  <div class="metric-box nowrap" style="left:345px; top:59px; width:70px; height:34px;" data-edit="1">生产收益</div>
+  <div class="metric-box nowrap" style="left:345px; top:111px; width:70px; height:34px;" data-edit="1">产品产量</div>
+  <div class="metric-box nowrap" style="left:345px; top:163px; width:70px; height:34px;" data-edit="1">有效热值</div>
+
+  <!-- Top Terracotta Algorithm Circle -->
+  <div class="algo-circle" style="left:466px; top:1px; width:76px; height:76px;" data-edit="1">路径选择<br/>算法</div>
+
+  <!-- Col 4: Transport Model -->
+  <div class="model-box" style="left:456px; top:109px; width:96px; height:38px;" data-edit="1">运输模型</div>
+
+  <!-- Col 5: Transport Output Boxes -->
+  <div class="metric-box nowrap" style="left:580px; top:81px; width:70px; height:34px;" data-edit="1">运输收益</div>
+  <div class="metric-box nowrap" style="left:580px; top:141px; width:70px; height:34px;" data-edit="1">有效供给</div>
+
+  <!-- Mid-Row Inputs to Sale Model -->
+  <div class="metric-box nowrap" style="left:326px; top:212px; width:70px; height:34px;" data-edit="1">消费支出</div>
+  <div class="metric-box nowrap" style="left:449px; top:212px; width:70px; height:34px;" data-edit="1">市场需求</div>
+
+  <!-- Left-Mid Terracotta Algorithm Circle -->
+  <div class="algo-circle" style="left:312px; top:266px; width:76px; height:76px;" data-edit="1">消费选择<br/>算法</div>
+
+  <!-- Sale Model -->
+  <div class="model-box" style="left:436px; top:289px; width:96px; height:34px;" data-edit="1">销售模型</div>
+
+  <!-- Sale Output Boxes -->
+  <div class="metric-box nowrap" style="left:390px; top:344px; width:70px; height:34px;" data-edit="1">需求缺口</div>
+  <div class="metric-box nowrap" style="left:499px; top:344px; width:70px; height:34px;" data-edit="1">销售收益</div>
+
+  <!-- Optimized Model & 3 Evaluation Boxes -->
+  <div class="model-box" style="left:115px; top:328px; width:96px; height:38px;" data-edit="1">优化模型</div>
+  <div class="metric-box nowrap" style="left:69px; top:388px; width:54px; height:33px;" data-edit="1">偏差</div>
+  <div class="metric-box nowrap" style="left:136px; top:388px; width:54px; height:33px;" data-edit="1">收益</div>
+  <div class="metric-box nowrap" style="left:203px; top:388px; width:54px; height:33px;" data-edit="1">成本</div>
+
+  <!-- Floating EWM Curve Label (borderless white knockout over red curve) -->
+  <div class="edge-label" style="left:195px; top:212px;" data-edit="1">EWM</div>
+</div>
+</body>
+</html>

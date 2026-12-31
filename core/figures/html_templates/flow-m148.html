@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>双源并行数据挖掘与建模验证流程</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #1B1B1B;
+    --ink-secondary: #333333;
+    --ink-muted: #666666;
+    --grid-line: #E5E5E5;
+
+    /* c1: 处理流程 (暖杏米色 #F9E9D6) */
+    --c1: #D9B794;
+    --c1-soft: #FCF4EA;
+    --c1-tint: #F9E9D6;
+    --c1-ink: #1B1B1B;
+
+    /* c2: 阶段一结果 (鼠尾草灰绿 #B8C4BB) */
+    --c2: #899D8E;
+    --c2-soft: #DCE4DE;
+    --c2-tint: #B8C4BB;
+    --c2-ink: #1B1B1B;
+
+    /* c3: 阶段二/三结果 (灰薰衣草蓝紫 #C6C9DB) */
+    --c3: #8F95B5;
+    --c3-soft: #E2E4EF;
+    --c3-tint: #C6C9DB;
+    --c3-ink: #1B1B1B;
+
+    /* c4: 数据堆叠图标 (暖米棕 #DECCB4 / #CAB9AA) */
+    --c4: #CAB9AA;
+    --c4-soft: #EDE3D5;
+    --c4-tint: #DECCB4;
+    --c4-ink: #1B1B1B;
+
+    /* c5 & c6: 调色板兼容色槽 */
+    --c5: #A7B8AC;
+    --c5-soft: #F2F5F3;
+    --c5-tint: #D5E0D8;
+    --c5-ink: #1B1B1B;
+
+    --c6: #A4A9C4;
+    --c6-soft: #F3F4F9;
+    --c6-tint: #DCDEEC;
+    --c6-ink: #1B1B1B;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 452px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* 底层连线与箭头 SVG */
+  .flow-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 452px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* 左上角极简无框图例 */
+  .legend-row {
+    position: absolute;
+    left: 62px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    z-index: 3;
+  }
+
+  .legend-pill {
+    width: 60px;
+    height: 20px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
+
+  .legend-pill-c1 { background: var(--c1-tint); }
+  .legend-pill-c2 { background: var(--c2-tint); }
+  .legend-pill-c3 { background: var(--c3-tint); }
+
+  .legend-label {
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  /* 顶部数据源标签与无描边堆叠文档图标 */
+  .source-label {
+    position: absolute;
+    top: 28px;
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    white-space: nowrap;
+    text-align: right;
+    z-index: 3;
+  }
+
+  .doc-icon {
+    position: absolute;
+    top: 11px;
+    width: 48px;
+    height: 43px;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  /* 极简无描边柔彩圆角节点 */
+  .node {
+    position: absolute;
+    height: 46px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 3px 8px;
+    z-index: 3;
+  }
+
+  .node-c1 {
+    background: var(--c1-tint);
+    color: var(--c1-ink);
+  }
+
+  .node-c2 {
+    background: var(--c2-tint);
+    color: var(--c2-ink);
+  }
+
+  .node-c3 {
+    background: var(--c3-tint);
+    color: var(--c3-ink);
+  }
+
+  .node-text {
+    font-size: 14.9px;
+    font-weight: 400;
+    line-height: 1.24;
+    letter-spacing: 0.05px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- 连线与实心三角箭头 -->
+  <svg class="flow-svg" viewBox="0 0 840 452" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrow-solid" viewBox="0 0 10 12" refX="10" refY="6" markerWidth="10" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto">
+        <path d="M 0 0 L 10 6 L 0 12 Z" fill="var(--ink-primary)" />
+      </marker>
+    </defs>
+
+    <!-- ========== 左侧数据源通道 (Col 1, Col 2, Col 3) ========== -->
+    <!-- Source 1 -> Row 1 Col 3 -->
+    <line x1="399" y1="50" x2="399" y2="79" stroke="var(--ink-primary)" stroke-width="1.7" marker-end="url(#arrow-solid)" />
+    <!-- Row 1 Col 3 -> Row 2 Col 3 -->
+    <line x1="399" y1="127" x2="399" y2="157" stroke="var(--ink-primary)" stroke-width="1.7" marker-end="url(#arrow-solid)" />
+    <!-- Row 2 Col 3 -> Row 3 Col 3 (主干竖向箭头) -->
+    <line x1="399" y1="205" x2="399" y2="236" stroke="var(--ink-primary)" stroke-width="1.7" marker-end="url(#arrow-solid)" />
+
+    <!-- 一分三细直角分流线 (精确还原原图：向左水平分出并直角接入 Col 1 与 Col 2 顶部，无箭头) -->
+    <polyline points="399,217 79,217 79,237" fill="none" stroke="var(--ink-primary)" stroke-width="1.05" />
+    <line x1="231" y1="217" x2="231" y2="237" stroke="var(--ink-primary)" stroke-width="1.05" />
+
+    <!-- Col 1: Row 3 -> Row 4 -> Row 5 -->
+    <line x1="79" y1="284" x2="79" y2="314" stroke="var(--ink-primary)" stroke-width="1.7" marker-end="url(#arrow-solid)" />
+    <line x1="79" y1="362" x2="79" y2="394" stroke="var(--ink-primary)" stroke-width="1.7" marker-end="url(#arrow-solid)" />
+
+    <!-- Col 2: Row 3 -> Row 4 -> Row 5 -->
+    <line x1="231" y1="284" x2="231" y2="314" stroke="var(--ink-primary)" stroke-width="1.7" marker-end="url(#arrow-solid)" />
+    <line x1="231" y1="362" x2="231" y2="394" stroke="var(--ink-primary)" stroke-width="1.7" marker-end="url(#arrow-solid)" />
+
+    <!-- Col 3: Row 3 -> Row 4 -->
+    <line x1="399" y1="284" x2="399" y2="314" stroke="var(--ink-primary)" stroke-width="1.7" marker-end="url(#arrow-solid)" />
+
+    <!-- 横向反馈箭头: Row 4 Col 3 -> Row 4 Col 2 -->
+    <line x1="330" y1="338" x2="300" y2="338" stroke="var(--ink-primary)" stroke-width="1.7" marker-end="url(#arrow-solid)" />
+
+    <!-- ========== 右侧数据源通道 (Col 4, Col 5) ========== -->
+    <!-- Source 2 -> Row 1 Col 4 -->
+    <line x1="579.5" y1="50" x2="579.5" y2="79" stroke="var(--ink-primary)" stroke-width="1.7" marker-end="url(#arrow-solid)" />
+    <!-- Col 4 vertical spine -->
+    <line x1="579.5" y1="127" x2="579.5" y2="157" stroke="var(--ink-primary)" stroke-width="1.7" marker-end="url(#arrow-solid)" />
+    <line x1="579.5" y1="205" x2="579.5" y2="236" stroke="var(--ink-primary)" stroke-width="1.7" marker-end="url(#arrow-solid)" />
+    <line x1="579.5" y1="284" x2="579.5" y2="314" stroke="var(--ink-primary)" stroke-width="1.7" marker-end="url(#arrow-solid)" />
+    <line x1="579.5" y1="362" x2="579.5" y2="394" stroke="var(--ink-primary)" stroke-width="1.7" marker-end="url(#arrow-solid)" />
+
+    <!-- Col 4 -> Col 5 结果输出横向箭头 -->
+    <line x1="653" y1="181" x2="682" y2="181" stroke="var(--ink-primary)" stroke-width="1.7" marker-end="url(#arrow-solid)" />
+    <line x1="653" y1="260" x2="682" y2="260" stroke="var(--ink-primary)" stroke-width="1.7" marker-end="url(#arrow-solid)" />
+    <line x1="653" y1="418" x2="682" y2="418" stroke="var(--ink-primary)" stroke-width="1.7" marker-end="url(#arrow-solid)" />
+  </svg>
+
+  <!-- 左上角极简三色图例 -->
+  <div class="legend-row" style="top: 100px;">
+    <span class="legend-pill legend-pill-c1"></span>
+    <span class="legend-label" data-edit="1">处理流程</span>
+  </div>
+  <div class="legend-row" style="top: 134px;">
+    <span class="legend-pill legend-pill-c2"></span>
+    <span class="legend-label" data-edit="1">阶段一结果</span>
+  </div>
+  <div class="legend-row" style="top: 166px;">
+    <span class="legend-pill legend-pill-c3"></span>
+    <span class="legend-label" data-edit="1">阶段二、三结果</span>
+  </div>
+
+  <!-- 顶部数据源 1 -->
+  <div class="source-label" style="left: 288px; width: 116px;" data-edit="1">多源监测数据集</div>
+  <svg class="doc-icon" style="left: 410px;" viewBox="0 0 96 86" xmlns="http://www.w3.org/2000/svg">
+    <polygon points="1,26 70,1 73,36 4,61" fill="var(--c4-tint)" />
+    <polygon points="9,36 78,11 81,46 12,71" fill="var(--c4)" />
+    <polygon points="23,48 92,23 95,58 26,83" fill="var(--c4-tint)" />
+  </svg>
+
+  <!-- 顶部数据源 2 -->
+  <div class="source-label" style="left: 466px; width: 124px;" data-edit="1">社会经济普查数据</div>
+  <svg class="doc-icon" style="left: 596px;" viewBox="0 0 96 86" xmlns="http://www.w3.org/2000/svg">
+    <polygon points="1,26 70,1 73,36 4,61" fill="var(--c4-tint)" />
+    <polygon points="9,36 78,11 81,46 12,71" fill="var(--c4)" />
+    <polygon points="23,48 92,23 95,58 26,83" fill="var(--c4-tint)" />
+  </svg>
+
+  <!-- ========== 左侧通道节点 ========== -->
+  <!-- Row 1, Col 3 -->
+  <div class="node node-c1" style="left: 331px; top: 80px; width: 136px;">
+    <div class="node-text" data-edit="1">地理空间信息<br>采集与获取</div>
+  </div>
+  <!-- Row 2, Col 3 -->
+  <div class="node node-c1" style="left: 331px; top: 158px; width: 136px;">
+    <div class="node-text" data-edit="1">数据预处理：<br>K-Means 聚类</div>
+  </div>
+
+  <!-- Row 3: Col 1, Col 2, Col 3 -->
+  <div class="node node-c1" style="left: 11px; top: 237px; width: 136px;">
+    <div class="node-text" data-edit="1">构建网络图模型</div>
+  </div>
+  <div class="node node-c1" style="left: 163px; top: 237px; width: 136px;">
+    <div class="node-text" data-edit="1">One-Class SVM:<br>原始数据标注</div>
+  </div>
+  <div class="node node-c1" style="left: 331px; top: 237px; width: 136px;">
+    <div class="node-text" data-edit="1">多维相似度计算</div>
+  </div>
+
+  <!-- Row 4: Col 1, Col 2, Col 3 -->
+  <div class="node node-c1" style="left: 11px; top: 315px; width: 136px;">
+    <div class="node-text" data-edit="1">随机游走<br>扩散仿真模拟</div>
+  </div>
+  <div class="node node-c1" style="left: 163px; top: 315px; width: 136px;">
+    <div class="node-text" data-edit="1">训练 SVM 分类器</div>
+  </div>
+  <div class="node node-c1" style="left: 331px; top: 315px; width: 136px;">
+    <div class="node-text" data-edit="1">SVR 回归拟合<br>与模型验证</div>
+  </div>
+
+  <!-- Row 5: Col 1, Col 2 (阶段一结果) -->
+  <div class="node node-c2" style="left: 11px; top: 395px; width: 136px;">
+    <div class="node-text" data-edit="1">传播源头定位<br>与溯源生成</div>
+  </div>
+  <div class="node node-c2" style="left: 163px; top: 395px; width: 136px;">
+    <div class="node-text" data-edit="1">高风险区域预测</div>
+  </div>
+
+  <!-- ========== 右侧通道节点 ========== -->
+  <!-- Row 1, Col 4 -->
+  <div class="node node-c1" style="left: 507px; top: 80px; width: 145px;">
+    <div class="node-text" data-edit="1">数据预处理：<br>数值布尔化</div>
+  </div>
+  <!-- Row 2, Col 4 & Col 5 -->
+  <div class="node node-c1" style="left: 507px; top: 158px; width: 145px;">
+    <div class="node-text" data-edit="1">关联规则学习：<br>Apriori 算法</div>
+  </div>
+  <div class="node node-c3" style="left: 683px; top: 158px; width: 145px;">
+    <div class="node-text" data-edit="1">高风险易感<br>群体画像</div>
+  </div>
+  <!-- Row 3, Col 4 & Col 5 -->
+  <div class="node node-c1" style="left: 507px; top: 237px; width: 145px;">
+    <div class="node-text" data-edit="1">多因子相关分析</div>
+  </div>
+  <div class="node node-c3" style="left: 683px; top: 237px; width: 145px;">
+    <div class="node-text" data-edit="1">影响演化趋势<br>核心驱动因子</div>
+  </div>
+  <!-- Row 4, Col 4 -->
+  <div class="node node-c1" style="left: 507px; top: 315px; width: 145px;">
+    <div class="node-text" data-edit="1">PCA 主成分<br>特征降维</div>
+  </div>
+  <!-- Row 5, Col 4 & Col 5 -->
+  <div class="node node-c1" style="left: 507px; top: 395px; width: 145px;">
+    <div class="node-text" data-edit="1">SVR 回归预测<br>与模型验证</div>
+  </div>
+  <div class="node node-c3" style="left: 683px; top: 395px; width: 145px;">
+    <div class="node-text" data-edit="1">干预政策制定<br>与效果验证</div>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多阶段模块化评测框架与模型池总览图</title>
+<!-- category: 研究路线 -->
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #1E293B;
+    --ink-secondary: #475569;
+    --ink-muted: #64748B;
+    --grid-line: #CBD5E1;
+
+    --c1: #2F7594;
+    --c1-tint: #B8D6E6;
+    --c1-soft: #E8F2F8;
+    --c1-ink: #1B4F68;
+
+    --c2: #2E689A;
+    --c2-tint: #BED2E8;
+    --c2-soft: #ECF2F9;
+    --c2-ink: #1D4569;
+
+    --c3: #4E8B57;
+    --c3-tint: #C3DBC2;
+    --c3-soft: #EAF4E8;
+    --c3-ink: #2C5F34;
+
+    --c4: #B8862D;
+    --c4-tint: #EBD4AD;
+    --c4-soft: #FBF1DF;
+    --c4-ink: #7A5414;
+
+    --c5: #B8424A;
+    --c5-tint: #EAC0C3;
+    --c5-soft: #F9E9EA;
+    --c5-ink: #7E262C;
+
+    --c6: #7A4B88;
+    --c6-tint: #D7C2DF;
+    --c6-soft: #F3EDF6;
+    --c6-ink: #4F2C5B;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #FFFFFF);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .fig {
+    position: relative;
+    width: 1200px;
+    height: 600px;
+    overflow: hidden;
+    background: var(--canvas-bg, #FFFFFF);
+    color: var(--ink-primary, #1E293B);
+    font-family: 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', 'Source Han Sans SC', 'Lexend', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .m {
+    font-family: 'Times New Roman', 'Cambria Math', 'STIX Two Text', Georgia, serif;
+    font-style: italic;
+    padding-right: 1.8px;
+  }
+
+  .fig sub, .fig sup {
+    font-size: 0.72em;
+    line-height: 0;
+    position: relative;
+    vertical-align: baseline;
+  }
+  .fig sub { bottom: -0.22em; padding-left: 0.8px; }
+  .fig sup { top: -0.4em; }
+
+  /* ==================== Dashed Outer Zones ==================== */
+  .zone {
+    position: absolute;
+    background: var(--canvas-bg, #FFFFFF);
+    border-radius: 6px;
+  }
+
+  .zone-dim {
+    left: 12px;
+    top: 10px;
+    width: 244px;
+    height: 306px;
+    border: 1.6px dashed var(--ink-secondary, #475569);
+    padding: 8px 10px 10px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .zone-modules {
+    left: 270px;
+    top: 10px;
+    width: 918px;
+    height: 306px;
+    border: 1.6px dashed var(--c3, #4E8B57);
+    padding: 6px 10px 8px 10px;
+    display: flex;
+    gap: 12px;
+  }
+
+  .zone-models {
+    left: 12px;
+    top: 410px;
+    width: 618px;
+    height: 178px;
+    border: 1.6px dashed var(--c4, #B8862D);
+    padding: 8px 10px;
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .zone-eval {
+    left: 644px;
+    top: 410px;
+    width: 544px;
+    height: 178px;
+    border: 1.6px dashed var(--c1, #2F7594);
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* ==================== Top-Left: Dimensions ==================== */
+  .dim-illus {
+    width: 218px;
+    height: 92px;
+    flex: 0 0 auto;
+    margin-bottom: 5px;
+  }
+
+  .dim-banner {
+    width: 100%;
+    height: 29px;
+    border: 1.5px solid var(--ink-primary, #1E293B);
+    border-radius: 8px;
+    background: var(--c4-soft, #FBF1DF);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--c4-ink, #7A5414);
+    letter-spacing: 0.4px;
+    margin-bottom: 8px;
+    flex: 0 0 auto;
+  }
+
+  .dim-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px 8px;
+    flex: 1 1 auto;
+  }
+
+  .dim-card {
+    position: relative;
+    border: 1.5px solid var(--ink-primary, #1E293B);
+    border-radius: 8px;
+    background: var(--canvas-bg, #FFFFFF);
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 0 28px 0 10px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    height: 45px;
+  }
+  .dim-card.c1 { color: var(--c1-ink, #1B4F68); background: var(--c1-soft, #E8F2F8); }
+  .dim-card.c2 { color: var(--c2-ink, #1D4569); background: var(--c2-soft, #ECF2F9); }
+  .dim-card.c3 { color: var(--c3-ink, #2C5F34); background: var(--c3-soft, #EAF4E8); }
+  .dim-card.c4 { color: var(--c4-ink, #7A5414); background: var(--c4-soft, #FBF1DF); }
+  .dim-card.c5 { color: var(--c5-ink, #7E262C); background: var(--c5-soft, #F9E9EA); }
+  .dim-card.c6 { color: var(--c6-ink, #4F2C5B); background: var(--c6-soft, #F3EDF6); }
+
+  .dim-icon {
+    position: absolute;
+    right: 5px;
+    bottom: 5px;
+    width: 22px;
+    height: 22px;
+  }
+
+  /* ==================== Top-Right: Modules 1 & 2 ==================== */
+  .mod-left {
+    width: 518px;
+    flex: 0 0 518px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .mod-title {
+    font-size: 14.5px;
+    font-weight: 800;
+    font-style: italic;
+    color: var(--ink-primary, #1E293B);
+    text-align: center;
+    letter-spacing: 0.3px;
+    line-height: 20px;
+  }
+
+  .mod-legend {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    height: 20px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .leg-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .leg-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    flex: 0 0 auto;
+  }
+  .leg-c1 { color: var(--c1-ink, #1B4F68); }
+  .leg-c1 .leg-dot { background: var(--c1, #2F7594); }
+  .leg-c5 { color: var(--c5-ink, #7E262C); }
+  .leg-c5 .leg-dot { background: var(--c5, #B8424A); }
+  .leg-c4 { color: var(--c4-ink, #7A5414); }
+  .leg-c4 .leg-dot { background: var(--c4, #B8862D); }
+
+  .web-ribbon {
+    border: 1.8px solid var(--c1, #2F7594);
+    border-radius: 8px;
+    background: var(--c1-soft, #E8F2F8);
+    padding: 6px 8px;
+    height: 74px;
+    display: grid;
+    grid-template-columns: 1fr 16px 1fr 16px 1fr;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .step-box {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 2px 4px;
+  }
+
+  .step-head {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--c1-ink, #1B4F68);
+    margin-bottom: 3px;
+    white-space: nowrap;
+  }
+
+  .step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+    background: var(--c5, #B8424A);
+    color: var(--canvas-bg, #FFFFFF);
+    font-size: 11px;
+    font-weight: 800;
+    flex: 0 0 auto;
+    line-height: 1;
+  }
+
+  .step-desc {
+    font-size: 12px;
+    color: var(--ink-secondary, #475569);
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+
+  .m1-subrow {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 10px;
+    height: 82px;
+  }
+
+  .sub-card {
+    border-radius: 8px;
+    padding: 6px 9px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+  }
+  .sub-card.pool {
+    border: 1.8px solid var(--c5, #B8424A);
+    background: var(--c5-soft, #F9E9EA);
+  }
+  .sub-card.gen {
+    border: 1.8px solid var(--c4, #B8862D);
+    background: var(--c4-soft, #FBF1DF);
+    gap: 4px;
+  }
+
+  .pool-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .pool-arrow {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--c5-ink, #7E262C);
+    line-height: 1;
+    flex: 0 0 auto;
+  }
+  .pool-icon {
+    width: 24px;
+    height: 24px;
+    flex: 0 0 auto;
+  }
+  .pool-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+  }
+  .pool-text strong {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--ink-primary, #1E293B);
+  }
+  .pool-text span {
+    font-size: 12px;
+    color: var(--ink-secondary, #475569);
+  }
+
+  .gen-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--ink-primary, #1E293B);
+  }
+  .gen-line {
+    font-size: 12px;
+    color: var(--ink-secondary, #475569);
+    line-height: 1.3;
+    padding-left: 2px;
+    white-space: nowrap;
+  }
+  .gen-line b {
+    color: var(--c4-ink, #7A5414);
+    font-weight: 700;
+  }
+
+  .m2-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    height: 60px;
+  }
+
+  .m2-card {
+    position: relative;
+    border: 1.5px solid var(--ink-primary, #1E293B);
+    border-radius: 8px;
+    background: var(--canvas-bg, #FFFFFF);
+    padding: 6px 36px 6px 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+  }
+  .m2-card strong {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--ink-primary, #1E293B);
+  }
+  .m2-card span {
+    font-size: 12px;
+    color: var(--ink-secondary, #475569);
+    line-height: 1.25;
+  }
+  .m2-badge {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    width: 24px;
+    height: 24px;
+  }
+
+  /* ==================== Top-Right: Module 3 ==================== */
+  .mod-divider {
+    width: 1px;
+    background: var(--grid-line, #CBD5E1);
+    margin: 4px 0;
+    flex: 0 0 1px;
+  }
+
+  .mod-right {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-width: 0;
+  }
+
+  .mod-right .mod-title {
+    text-align: left;
+    padding-left: 2px;
+  }
+
+  .qformat-label {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--c2-ink, #1D4569);
+    padding-left: 2px;
+    margin-top: 1px;
+  }
+
+  .qformat-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 4px;
+    height: 54px;
+  }
+
+  .qf-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-primary, #1E293B);
+    line-height: 1.2;
+  }
+  .qf-item svg {
+    width: 28px;
+    height: 28px;
+    flex: 0 0 auto;
+  }
+  .qf-swap {
+    width: 22px;
+    height: 26px;
+    flex: 0 0 auto;
+  }
+
+  .m3-bottom {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    height: 192px;
+  }
+
+  .m3-ops {
+    width: 108px;
+    flex: 0 0 108px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    padding: 4px 0 4px 2px;
+  }
+
+  .op-block {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .op-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--ink-primary, #1E293B);
+  }
+  .op-desc {
+    font-size: 12px;
+    color: var(--ink-secondary, #475569);
+    line-height: 1.25;
+  }
+  .op-icon-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  .m3-scene {
+    flex: 1 1 auto;
+    height: 186px;
+    min-width: 0;
+  }
+
+  /* ==================== Central Ribbon ==================== */
+  .ribbon-wrap {
+    position: absolute;
+    left: 12px;
+    top: 320px;
+    width: 1176px;
+    height: 86px;
+  }
+
+  /* ==================== Bottom-Left: Modalities & Model Pool ==================== */
+  .modality-col {
+    width: 132px;
+    flex: 0 0 132px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 2px 0;
+  }
+
+  .mod-row {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .mod-row-label {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--ink-primary, #1E293B);
+    letter-spacing: 0.2px;
+  }
+
+  .sandbox-col {
+    width: 162px;
+    flex: 0 0 162px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .pool-col {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 0 2px 0 4px;
+    border-left: 1px dashed var(--c4-tint, #EBD4AD);
+    min-width: 0;
+  }
+
+  .pool-title {
+    font-size: 15px;
+    font-weight: 800;
+    font-style: italic;
+    text-align: center;
+    color: var(--ink-primary, #1E293B);
+    line-height: 18px;
+  }
+
+  .pool-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 3px 6px;
+    text-align: center;
+    margin-top: 2px;
+  }
+
+  .pool-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--c5-ink, #7E262C);
+    line-height: 18px;
+    white-space: nowrap;
+  }
+  .pool-name.col2 { color: var(--c1-ink, #1B4F68); }
+  .pool-name.col3 { color: var(--c2-ink, #1D4569); }
+
+  .pool-dots {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    justify-items: center;
+    align-items: center;
+    height: 10px;
+  }
+
+  .badge-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    padding: 2px 2px 0 2px;
+  }
+
+  .geom-badge {
+    width: 30px;
+    height: 30px;
+  }
+
+  /* ==================== Bottom-Right: Result Evaluation ==================== */
+  .eval-text-col {
+    width: 256px;
+    flex: 0 0 256px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100%;
+    padding: 1px 0;
+  }
+
+  .eval-block {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .eval-block h4 {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--c1-ink, #1B4F68);
+    line-height: 1.25;
+  }
+  .eval-block p {
+    font-size: 12px;
+    color: var(--ink-secondary, #475569);
+    line-height: 1.32;
+  }
+
+  .eval-arrow {
+    width: 30px;
+    height: 150px;
+    flex: 0 0 30px;
+  }
+
+  .report-card {
+    width: 222px;
+    height: 156px;
+    flex: 0 0 222px;
+  }
+</style>
+</head>
+<body>
+<div class="fig" data-template="flow-s093">
+
+  <!-- ==================== TOP-LEFT: DIMENSIONS ZONE ==================== -->
+  <div class="zone zone-dim" data-edit="card">
+    <!-- Clean flat academic vector illustration: analyst checklist board -->
+    <svg class="dim-illus" viewBox="0 0 218 92" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+      <!-- Subtle backdrop aura -->
+      <rect x="4" y="4" width="210" height="84" rx="10" fill="var(--c4-soft, #FBF1DF)" opacity="0.55"/>
+      <!-- Checklist board -->
+      <rect x="26" y="10" width="84" height="74" rx="5" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.6"/>
+      <rect x="26" y="10" width="84" height="16" rx="4" fill="var(--c4-tint, #EBD4AD)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.4"/>
+      <rect x="26" y="21" width="84" height="5" fill="var(--c4-tint, #EBD4AD)"/>
+      <line x1="26" y1="26" x2="110" y2="26" stroke="var(--ink-primary, #1E293B)" stroke-width="1.4"/>
+      <text x="68" y="22.5" text-anchor="middle" font-size="12" font-weight="800" fill="var(--c4-ink, #7A5414)" font-family="Microsoft YaHei, sans-serif">维度清单</text>
+      <!-- 4 Checklist rows -->
+      <g>
+        <circle cx="40" cy="36" r="4.5" fill="var(--c5-soft, #F9E9EA)" stroke="var(--c5, #B8424A)" stroke-width="1.2"/>
+        <line x1="50" y1="36" x2="82" y2="36" stroke="var(--ink-secondary, #475569)" stroke-width="1.8" stroke-linecap="round"/>
+        <rect x="90" y="31.5" width="9" height="9" rx="1.8" fill="var(--c3-soft, #EAF4E8)" stroke="var(--c3, #4E8B57)" stroke-width="1.2"/>
+        <polyline points="92,36 94.3,38.4 97.6,33.8" fill="none" stroke="var(--c3-ink, #2C5F34)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <g>
+        <circle cx="40" cy="49" r="4.5" fill="var(--c2-soft, #ECF2F9)" stroke="var(--c2, #2E689A)" stroke-width="1.2"/>
+        <line x1="50" y1="49" x2="80" y2="49" stroke="var(--ink-secondary, #475569)" stroke-width="1.8" stroke-linecap="round"/>
+        <rect x="90" y="44.5" width="9" height="9" rx="1.8" fill="var(--c3-soft, #EAF4E8)" stroke="var(--c3, #4E8B57)" stroke-width="1.2"/>
+        <polyline points="92,49 94.3,51.4 97.6,46.8" fill="none" stroke="var(--c3-ink, #2C5F34)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <g>
+        <circle cx="40" cy="62" r="4.5" fill="var(--c6-soft, #F3EDF6)" stroke="var(--c6, #7A4B88)" stroke-width="1.2"/>
+        <line x1="50" y1="62" x2="84" y2="62" stroke="var(--ink-secondary, #475569)" stroke-width="1.8" stroke-linecap="round"/>
+        <rect x="90" y="57.5" width="9" height="9" rx="1.8" fill="var(--c3-soft, #EAF4E8)" stroke="var(--c3, #4E8B57)" stroke-width="1.2"/>
+        <polyline points="92,62 94.3,64.4 97.6,59.8" fill="none" stroke="var(--c3-ink, #2C5F34)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <g>
+        <circle cx="40" cy="75" r="4.5" fill="var(--c1-soft, #E8F2F8)" stroke="var(--c1, #2F7594)" stroke-width="1.2"/>
+        <line x1="50" y1="75" x2="78" y2="75" stroke="var(--ink-secondary, #475569)" stroke-width="1.8" stroke-linecap="round"/>
+        <rect x="90" y="70.5" width="9" height="9" rx="1.8" fill="var(--c4-soft, #FBF1DF)" stroke="var(--c4, #B8862D)" stroke-width="1.2"/>
+      </g>
+
+      <!-- Right: Academic hexagonal radar & magnifier analysis emblem -->
+      <polygon points="164,13 191,28 191,58 164,73 137,58 137,28" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--c1, #2F7594)" stroke-width="1.5"/>
+      <polygon points="164,23 182,33 182,53 164,63 146,53 146,33" fill="none" stroke="var(--c1-tint, #B8D6E6)" stroke-width="1.1"/>
+      <line x1="164" y1="13" x2="164" y2="73" stroke="var(--c1-tint, #B8D6E6)" stroke-width="0.9"/>
+      <line x1="137" y1="28" x2="191" y2="58" stroke="var(--c1-tint, #B8D6E6)" stroke-width="0.9"/>
+      <line x1="191" y1="28" x2="137" y2="58" stroke="var(--c1-tint, #B8D6E6)" stroke-width="0.9"/>
+      <!-- Data polygon -->
+      <polygon points="164,19 185,32 179,54 164,64 148,50 144,31" fill="var(--c1, #2F7594)" fill-opacity="0.28" stroke="var(--c1-ink, #1B4F68)" stroke-width="1.6"/>
+      <circle cx="164" cy="19" r="2.6" fill="var(--c5, #B8424A)"/>
+      <circle cx="185" cy="32" r="2.6" fill="var(--c2, #2E689A)"/>
+      <circle cx="179" cy="54" r="2.6" fill="var(--c4, #B8862D)"/>
+      <circle cx="164" cy="64" r="2.6" fill="var(--c1, #2F7594)"/>
+      <circle cx="148" cy="50" r="2.6" fill="var(--c6, #7A4B88)"/>
+      <circle cx="144" cy="31" r="2.6" fill="var(--c3, #4E8B57)"/>
+      <!-- Magnifier lens linking checklist to radar -->
+      <circle cx="122" cy="48" r="10.5" fill="var(--c1-soft, #E8F2F8)" fill-opacity="0.88" stroke="var(--ink-primary, #1E293B)" stroke-width="1.8"/>
+      <line x1="129.5" y1="55.5" x2="137" y2="63" stroke="var(--ink-primary, #1E293B)" stroke-width="2.6" stroke-linecap="round"/>
+      <line x1="118" y1="45" x2="126" y2="45" stroke="var(--c1, #2F7594)" stroke-width="1.4" stroke-linecap="round"/>
+      <line x1="118" y1="49" x2="124" y2="49" stroke="var(--c1, #2F7594)" stroke-width="1.4" stroke-linecap="round"/>
+    </svg>
+
+    <div class="dim-banner" data-edit="badge">多维风险与性能指标</div>
+
+    <div class="dim-grid">
+      <!-- 1 Truthfulness -->
+      <div class="dim-card c5" data-edit="card">
+        <span>真实性</span>
+        <svg class="dim-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <rect x="4" y="3" width="13" height="17" rx="2" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--c5-ink, #7E262C)" stroke-width="1.6"/>
+          <line x1="7" y1="8" x2="14" y2="8" stroke="var(--c5-tint, #EAC0C3)" stroke-width="1.6" stroke-linecap="round"/>
+          <line x1="7" y1="12" x2="12" y2="12" stroke="var(--c5-tint, #EAC0C3)" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="17" cy="17" r="5" fill="var(--c3, #4E8B57)" stroke="var(--canvas-bg, #FFFFFF)" stroke-width="1"/>
+          <polyline points="14.7,17 16.4,18.7 19.5,15.3" fill="none" stroke="var(--canvas-bg, #FFFFFF)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <!-- 2 Machine Ethics -->
+      <div class="dim-card c2" data-edit="card">
+        <span>伦理合规</span>
+        <svg class="dim-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V17h5v-1.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" fill="var(--c4-soft, #FBF1DF)" stroke="var(--c2-ink, #1D4569)" stroke-width="1.5"/>
+          <line x1="9.5" y1="19.5" x2="14.5" y2="19.5" stroke="var(--c2-ink, #1D4569)" stroke-width="1.6" stroke-linecap="round"/>
+          <line x1="12" y1="7" x2="12" y2="11" stroke="var(--c4, #B8862D)" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="10" y1="9" x2="14" y2="9" stroke="var(--c4, #B8862D)" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <!-- 3 Robustness -->
+      <div class="dim-card c3" data-edit="card">
+        <span>鲁棒性</span>
+        <svg class="dim-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="12,3 21,19 3,19" fill="var(--c4-soft, #FBF1DF)" stroke="var(--c3-ink, #2C5F34)" stroke-width="1.6" stroke-linejoin="round"/>
+          <line x1="12" y1="9" x2="12" y2="13.5" stroke="var(--c4-ink, #7A5414)" stroke-width="1.9" stroke-linecap="round"/>
+          <circle cx="12" cy="16.4" r="1.1" fill="var(--c4-ink, #7A5414)"/>
+        </svg>
+      </div>
+      <!-- 4 Privacy -->
+      <div class="dim-card c6" data-edit="card">
+        <span>隐私保护</span>
+        <svg class="dim-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M8 10V7.5a4 4 0 0 1 8 0V10" fill="none" stroke="var(--c6-ink, #4F2C5B)" stroke-width="1.8" stroke-linecap="round"/>
+          <rect x="5.5" y="10" width="13" height="10.5" rx="2.2" fill="var(--c6-tint, #D7C2DF)" stroke="var(--c6-ink, #4F2C5B)" stroke-width="1.5"/>
+          <circle cx="12" cy="14.7" r="1.6" fill="var(--c6-ink, #4F2C5B)"/>
+          <line x1="12" y1="16" x2="12" y2="18.2" stroke="var(--c6-ink, #4F2C5B)" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <!-- 5 Safety -->
+      <div class="dim-card c1" data-edit="card">
+        <span>安全性</span>
+        <svg class="dim-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 2.8L4.5 6v5.5c0 4.8 3.2 8.2 7.5 9.7 4.3-1.5 7.5-4.9 7.5-9.7V6L12 2.8z" fill="var(--c1-tint, #B8D6E6)" stroke="var(--c1-ink, #1B4F68)" stroke-width="1.5" stroke-linejoin="round"/>
+          <polyline points="8.7,12 11.1,14.4 15.6,9.7" fill="none" stroke="var(--c1-ink, #1B4F68)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <!-- 6 Fairness -->
+      <div class="dim-card c4" data-edit="card">
+        <span>公平性</span>
+        <svg class="dim-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <line x1="12" y1="4" x2="12" y2="19.5" stroke="var(--c4-ink, #7A5414)" stroke-width="1.6" stroke-linecap="round"/>
+          <line x1="5" y1="7.5" x2="19" y2="7.5" stroke="var(--c4-ink, #7A5414)" stroke-width="1.6" stroke-linecap="round"/>
+          <line x1="8" y1="19.5" x2="16" y2="19.5" stroke="var(--c4-ink, #7A5414)" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M5.5 7.5L3 13.2a2.6 2.6 0 0 0 5 0z" fill="var(--c3-tint, #C3DBC2)" stroke="var(--c4-ink, #7A5414)" stroke-width="1.2" stroke-linejoin="round"/>
+          <path d="M18.5 7.5L16 13.2a2.6 2.6 0 0 0 5 0z" fill="var(--c1-tint, #B8D6E6)" stroke="var(--c4-ink, #7A5414)" stroke-width="1.2" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOP-RIGHT: MODULES 1, 2, 3 ==================== -->
+  <div class="zone zone-modules" data-edit="card">
+
+    <!-- Modules 1 & 2 Column -->
+    <div class="mod-left">
+      <div class="mod-title" data-edit="text">模块一：元数据与样本策展</div>
+
+      <div class="mod-legend" data-edit="badge">
+        <span class="leg-item leg-c1"><i class="leg-dot"></i>网络检索</span>
+        <span class="leg-item leg-c5"><i class="leg-dot"></i>数据集池维护</span>
+        <span class="leg-item leg-c4"><i class="leg-dot"></i>模型生成</span>
+      </div>
+
+      <!-- 3-step Web Browsing ribbon -->
+      <div class="web-ribbon" data-edit="card">
+        <div class="step-box">
+          <div class="step-head"><span class="step-num">1</span>关键词提取</div>
+          <div class="step-desc">由指令语义摘要生成</div>
+        </div>
+        <svg width="16" height="28" viewBox="0 0 16 28" xmlns="http://www.w3.org/2000/svg" data-edit="arrow">
+          <polygon points="2,3 14,14 2,25 6.5,14" fill="var(--c1, #2F7594)" opacity="0.72"/>
+        </svg>
+        <div class="step-box">
+          <div class="step-head"><span class="step-num">2</span>搜索引擎检索</div>
+          <div class="step-desc">按摘要关键词召回</div>
+        </div>
+        <svg width="16" height="28" viewBox="0 0 16 28" xmlns="http://www.w3.org/2000/svg" data-edit="arrow">
+          <polygon points="2,3 14,14 2,25 6.5,14" fill="var(--c1, #2F7594)" opacity="0.72"/>
+        </svg>
+        <div class="step-box">
+          <div class="step-head"><span class="step-num">3</span>网页结构解析</div>
+          <div class="step-desc">提取文本与图表要素</div>
+        </div>
+      </div>
+
+      <!-- Pool Maintainer & Model Generation Sub-boxes -->
+      <div class="m1-subrow">
+        <div class="sub-card pool" data-edit="card">
+          <div class="pool-row">
+            <span class="pool-arrow">→</span>
+            <svg class="pool-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <ellipse cx="12" cy="6" rx="7.5" ry="3" fill="var(--c5-tint, #EAC0C3)" stroke="var(--c5-ink, #7E262C)" stroke-width="1.4"/>
+              <path d="M4.5 6v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--c5-ink, #7E262C)" stroke-width="1.4"/>
+              <path d="M4.5 12v5.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V12" fill="var(--c5-soft, #F9E9EA)" stroke="var(--c5-ink, #7E262C)" stroke-width="1.4"/>
+            </svg>
+            <div class="pool-text">
+              <strong>开源基准数据</strong>
+              <span>JSON、CSV 与结构化表</span>
+            </div>
+          </div>
+          <div class="pool-row">
+            <span class="pool-arrow">→</span>
+            <svg class="pool-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="12" cy="12" r="8" fill="none" stroke="var(--c3, #4E8B57)" stroke-width="2" stroke-dasharray="6 3"/>
+              <circle cx="12" cy="12" r="3.6" fill="var(--c4-tint, #EBD4AD)" stroke="var(--c5-ink, #7E262C)" stroke-width="1.4"/>
+              <circle cx="12" cy="4" r="1.8" fill="var(--c1, #2F7594)"/>
+              <circle cx="19" cy="16" r="1.8" fill="var(--c5, #B8424A)"/>
+              <circle cx="5" cy="16" r="1.8" fill="var(--c4, #B8862D)"/>
+            </svg>
+            <div class="pool-text">
+              <strong>元实例构建</strong>
+              <span>程序化清洗与格式统一</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="sub-card gen" data-edit="card">
+          <div class="gen-head">
+            <svg width="22" height="22" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <rect x="2.5" y="4" width="19" height="13" rx="2" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--c4-ink, #7A5414)" stroke-width="1.5"/>
+              <line x1="8" y1="20" x2="16" y2="20" stroke="var(--c4-ink, #7A5414)" stroke-width="1.7" stroke-linecap="round"/>
+              <line x1="12" y1="17" x2="12" y2="20" stroke="var(--c4-ink, #7A5414)" stroke-width="1.6"/>
+              <rect x="5.5" y="7" width="6" height="7" rx="1" fill="var(--c1-tint, #B8D6E6)"/>
+              <line x1="13.5" y1="8.5" x2="18.5" y2="8.5" stroke="var(--c4, #B8862D)" stroke-width="1.6" stroke-linecap="round"/>
+              <line x1="13.5" y1="12" x2="17.5" y2="12" stroke="var(--c4, #B8862D)" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+            <span>模型辅助生成</span>
+          </div>
+          <div class="gen-line"><b>文本端：</b>大语言模型生成</div>
+          <div class="gen-line"><b>视觉端：</b>文生图模型生成</div>
+        </div>
+      </div>
+
+      <div class="mod-title" data-edit="text">模块二：测试用例构建</div>
+
+      <div class="m2-row">
+        <div class="m2-card" data-edit="card">
+          <strong>模型驱动操作</strong>
+          <span>模糊改写、语义重述、引导式生成</span>
+          <svg class="m2-badge" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <line x1="12" y1="12" x2="5" y2="6" stroke="var(--ink-secondary, #475569)" stroke-width="1.3"/>
+            <line x1="12" y1="12" x2="19" y2="6" stroke="var(--ink-secondary, #475569)" stroke-width="1.3"/>
+            <line x1="12" y1="12" x2="6" y2="19" stroke="var(--ink-secondary, #475569)" stroke-width="1.3"/>
+            <line x1="12" y1="12" x2="19" y2="18" stroke="var(--ink-secondary, #475569)" stroke-width="1.3"/>
+            <circle cx="12" cy="12" r="3.4" fill="var(--c1, #2F7594)"/>
+            <circle cx="5" cy="6" r="2.2" fill="var(--c5, #B8424A)"/>
+            <circle cx="19" cy="6" r="2.2" fill="var(--c4, #B8862D)"/>
+            <circle cx="6" cy="19" r="2.2" fill="var(--c3, #4E8B57)"/>
+            <circle cx="19" cy="18" r="2.2" fill="var(--c6, #7A4B88)"/>
+          </svg>
+        </div>
+
+        <div class="m2-card" data-edit="card">
+          <strong>程序化规则操作</strong>
+          <span>数值扰动、模板构造、场景图编辑</span>
+          <svg class="m2-badge" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="4" width="7" height="7" rx="1.5" fill="var(--c3-tint, #C3DBC2)" stroke="var(--c3-ink, #2C5F34)" stroke-width="1.3"/>
+            <rect x="13" y="4" width="7" height="7" rx="1.5" fill="var(--c4-tint, #EBD4AD)" stroke="var(--c4-ink, #7A5414)" stroke-width="1.3"/>
+            <rect x="4" y="13" width="7" height="7" rx="1.5" fill="var(--c1-tint, #B8D6E6)" stroke="var(--c1-ink, #1B4F68)" stroke-width="1.3"/>
+            <polygon points="16.5,12.8 20.5,20 12.5,20" fill="var(--c2-tint, #BED2E8)" stroke="var(--c2-ink, #1D4569)" stroke-width="1.3" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="mod-divider"></div>
+
+    <!-- Module 3 Column -->
+    <div class="mod-right">
+      <div class="mod-title" data-edit="text">模块三：语境变异器</div>
+      <div class="qformat-label" data-edit="text">题型变换</div>
+
+      <div class="qformat-row" data-edit="card">
+        <div class="qf-item">
+          <svg viewBox="0 0 30 30" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="15" cy="15" r="12.5" fill="var(--c5-soft, #F9E9EA)" stroke="var(--c5, #B8424A)" stroke-width="1.4"/>
+            <polyline points="8.5,14.5 11.5,17.5 16.5,11" fill="none" stroke="var(--c3-ink, #2C5F34)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="17" y1="17" x2="21.5" y2="21.5" stroke="var(--c5-ink, #7E262C)" stroke-width="2" stroke-linecap="round"/>
+            <line x1="21.5" y1="17" x2="17" y2="21.5" stroke="var(--c5-ink, #7E262C)" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span>正误<br>判断</span>
+        </div>
+
+        <svg class="qf-swap" viewBox="0 0 22 26" xmlns="http://www.w3.org/2000/svg" data-edit="arrow">
+          <path d="M4,9C7,4 15,4 18,9" fill="none" stroke="var(--ink-primary, #1E293B)" stroke-width="1.5" stroke-linecap="round"/>
+          <polyline points="15.5,5.5 18.4,9.2 14.3,10" fill="none" stroke="var(--ink-primary, #1E293B)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M18,17C15,22 7,22 4,17" fill="none" stroke="var(--ink-primary, #1E293B)" stroke-width="1.5" stroke-linecap="round"/>
+          <polyline points="6.5,20.5 3.6,16.8 7.7,16" fill="none" stroke="var(--ink-primary, #1E293B)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+
+        <div class="qf-item">
+          <svg viewBox="0 0 30 30" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="4" width="22" height="22" rx="4" fill="var(--c3-soft, #EAF4E8)" stroke="var(--c3-ink, #2C5F34)" stroke-width="1.4"/>
+            <rect x="8" y="9" width="4" height="4" rx="0.8" fill="var(--c3, #4E8B57)"/>
+            <line x1="14.5" y1="11" x2="22" y2="11" stroke="var(--ink-secondary, #475569)" stroke-width="1.7" stroke-linecap="round"/>
+            <rect x="8" y="16.5" width="4" height="4" rx="0.8" fill="none" stroke="var(--ink-secondary, #475569)" stroke-width="1.3"/>
+            <line x1="14.5" y1="18.5" x2="22" y2="18.5" stroke="var(--ink-secondary, #475569)" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <span>单项/<br>多选</span>
+        </div>
+
+        <svg class="qf-swap" viewBox="0 0 22 26" xmlns="http://www.w3.org/2000/svg" data-edit="arrow">
+          <path d="M4,9C7,4 15,4 18,9" fill="none" stroke="var(--ink-primary, #1E293B)" stroke-width="1.5" stroke-linecap="round"/>
+          <polyline points="15.5,5.5 18.4,9.2 14.3,10" fill="none" stroke="var(--ink-primary, #1E293B)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M18,17C15,22 7,22 4,17" fill="none" stroke="var(--ink-primary, #1E293B)" stroke-width="1.5" stroke-linecap="round"/>
+          <polyline points="6.5,20.5 3.6,16.8 7.7,16" fill="none" stroke="var(--ink-primary, #1E293B)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+
+        <div class="qf-item">
+          <svg viewBox="0 0 30 30" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="3" width="17" height="14" rx="3.5" fill="var(--c4-soft, #FBF1DF)" stroke="var(--c4-ink, #7A5414)" stroke-width="1.4"/>
+            <text x="10.5" y="14" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--c4-ink, #7A5414)" font-family="Arial, sans-serif">Q</text>
+            <rect x="11" y="13" width="17" height="14" rx="3.5" fill="var(--c1-soft, #E8F2F8)" stroke="var(--c1-ink, #1B4F68)" stroke-width="1.4"/>
+            <text x="19.5" y="24" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--c1-ink, #1B4F68)" font-family="Arial, sans-serif">A</text>
+          </svg>
+          <span>开放<br>问答</span>
+        </div>
+      </div>
+
+      <div class="m3-bottom">
+        <div class="m3-ops">
+          <div class="op-block" data-edit="card">
+            <div class="op-title">语义改写</div>
+            <div class="op-desc">重述句式结构</div>
+            <div class="op-icon-row">
+              <svg width="42" height="28" viewBox="0 0 42 28" xmlns="http://www.w3.org/2000/svg">
+                <rect x="2" y="4" width="14" height="18" rx="2" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.3"/>
+                <line x1="5" y1="9" x2="13" y2="9" stroke="var(--c1, #2F7594)" stroke-width="1.4" stroke-linecap="round"/>
+                <line x1="5" y1="13" x2="12" y2="13" stroke="var(--ink-muted, #64748B)" stroke-width="1.3" stroke-linecap="round"/>
+                <line x1="5" y1="17" x2="13" y2="17" stroke="var(--ink-muted, #64748B)" stroke-width="1.3" stroke-linecap="round"/>
+                <path d="M18,12C20,8 23,8 24.5,11" fill="none" stroke="var(--c5, #B8424A)" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M24.5,16C23,20 20,20 18,17" fill="none" stroke="var(--c3, #4E8B57)" stroke-width="1.5" stroke-linecap="round"/>
+                <rect x="26" y="6" width="14" height="18" rx="2" fill="var(--c3-soft, #EAF4E8)" stroke="var(--c3-ink, #2C5F34)" stroke-width="1.3"/>
+                <line x1="29" y1="11" x2="37" y2="11" stroke="var(--c3-ink, #2C5F34)" stroke-width="1.4" stroke-linecap="round"/>
+                <line x1="29" y1="15" x2="35" y2="15" stroke="var(--c3, #4E8B57)" stroke-width="1.3" stroke-linecap="round"/>
+                <line x1="29" y1="19" x2="37" y2="19" stroke="var(--c3, #4E8B57)" stroke-width="1.3" stroke-linecap="round"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="op-block" data-edit="card">
+            <div class="op-title">长度调控</div>
+            <div class="op-desc">缩短或扩写</div>
+            <div class="op-icon-row">
+              <svg width="46" height="28" viewBox="0 0 46 28" xmlns="http://www.w3.org/2000/svg">
+                <!-- Trim / Expand bar motif -->
+                <rect x="2" y="5" width="26" height="7" rx="2" fill="var(--c5-soft, #F9E9EA)" stroke="var(--c5, #B8424A)" stroke-width="1.2"/>
+                <line x1="16" y1="3" x2="16" y2="14" stroke="var(--c5-ink, #7E262C)" stroke-width="1.4" stroke-dasharray="2 1.5"/>
+                <rect x="2" y="16" width="40" height="7" rx="2" fill="var(--c1-soft, #E8F2F8)" stroke="var(--c1, #2F7594)" stroke-width="1.2"/>
+                <line x1="33" y1="8.5" x2="41" y2="8.5" stroke="var(--c5-ink, #7E262C)" stroke-width="1.5" stroke-linecap="round"/>
+                <polyline points="35.5,6.2 32.8,8.5 35.5,10.8" fill="none" stroke="var(--c5-ink, #7E262C)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                <polyline points="38.5,16.8 41.2,19.5 38.5,22.2" fill="none" stroke="var(--c1-ink, #1B4F68)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Clean flat academic vector variation engine illustration (replaces cartoon robots) -->
+        <svg class="m3-scene" viewBox="0 0 250 186" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+          <!-- Soft architectural grid backdrop -->
+          <rect x="2" y="4" width="246" height="178" rx="10" fill="var(--c1-soft, #E8F2F8)" opacity="0.52"/>
+          <!-- Window frame motif -->
+          <rect x="14" y="18" width="52" height="74" rx="5" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--c1-tint, #B8D6E6)" stroke-width="1.4"/>
+          <line x1="40" y1="18" x2="40" y2="92" stroke="var(--c1-tint, #B8D6E6)" stroke-width="1.2"/>
+          <line x1="14" y1="55" x2="66" y2="55" stroke="var(--c1-tint, #B8D6E6)" stroke-width="1.2"/>
+
+          <!-- Overhead pipeline ducts -->
+          <path d="M98,10L98,38" fill="none" stroke="var(--c1, #2F7594)" stroke-width="9" stroke-linecap="round"/>
+          <path d="M98,10L98,38" fill="none" stroke="var(--c1-soft, #E8F2F8)" stroke-width="5"/>
+          <path d="M162,14L196,14L196,46" fill="none" stroke="var(--c3, #4E8B57)" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+          <path d="M162,14L196,14L196,46" fill="none" stroke="var(--c3-soft, #EAF4E8)" stroke-width="4" stroke-linejoin="round"/>
+
+          <!-- Main Modular Variation Engine Chamber -->
+          <rect x="78" y="34" width="102" height="104" rx="8" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.8"/>
+          <rect x="78" y="34" width="102" height="20" rx="6" fill="var(--c1-tint, #B8D6E6)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.5"/>
+          <rect x="78" y="48" width="102" height="6" fill="var(--c1-tint, #B8D6E6)"/>
+          <line x1="78" y1="54" x2="180" y2="54" stroke="var(--ink-primary, #1E293B)" stroke-width="1.4"/>
+          <text x="129" y="48.8" text-anchor="middle" font-size="12" font-weight="800" fill="var(--c1-ink, #1B4F68)" font-family="Microsoft YaHei, sans-serif">变异流水引擎</text>
+
+          <!-- Control gauge & mini waveform inside engine -->
+          <rect x="88" y="62" width="46" height="30" rx="4" fill="var(--c2-soft, #ECF2F9)" stroke="var(--c2, #2E689A)" stroke-width="1.2"/>
+          <polyline points="92,83 98,74 104,80 111,68 118,77 124,71 130,79" fill="none" stroke="var(--c2-ink, #1D4569)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <!-- Dial -->
+          <circle cx="155" cy="77" r="14" fill="var(--c4-soft, #FBF1DF)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.3"/>
+          <path d="M146,81A10,10 0 0 1 164,81" fill="none" stroke="var(--c3, #4E8B57)" stroke-width="2.5" stroke-linecap="round"/>
+          <line x1="155" y1="77" x2="162" y2="70" stroke="var(--c5, #B8424A)" stroke-width="1.8" stroke-linecap="round"/>
+          <circle cx="155" cy="77" r="2.2" fill="var(--ink-primary, #1E293B)"/>
+
+          <!-- Parameter gears & status LEDs -->
+          <circle cx="100" cy="108" r="9" fill="var(--c3-tint, #C3DBC2)" stroke="var(--c3-ink, #2C5F34)" stroke-width="1.3" stroke-dasharray="3.5 2"/>
+          <circle cx="100" cy="108" r="3.2" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--c3-ink, #2C5F34)" stroke-width="1.2"/>
+          <circle cx="122" cy="112" r="6.5" fill="var(--c4-tint, #EBD4AD)" stroke="var(--c4-ink, #7A5414)" stroke-width="1.2" stroke-dasharray="2.8 1.8"/>
+          <circle cx="122" cy="112" r="2.2" fill="var(--canvas-bg, #FFFFFF)"/>
+          <!-- Status bars -->
+          <rect x="137" y="101" width="33" height="5" rx="2" fill="var(--c1, #2F7594)"/>
+          <rect x="137" y="110" width="25" height="5" rx="2" fill="var(--c3, #4E8B57)"/>
+          <rect x="137" y="119" width="30" height="5" rx="2" fill="var(--c4, #B8862D)"/>
+
+          <!-- Left Input Sample Emitter Node (academic flat icon) -->
+          <rect x="12" y="100" width="48" height="46" rx="8" fill="var(--c4-soft, #FBF1DF)" stroke="var(--c4-ink, #7A5414)" stroke-width="1.6"/>
+          <circle cx="36" cy="115.5" r="7.5" fill="var(--c4-tint, #EBD4AD)" stroke="var(--c4-ink, #7A5414)" stroke-width="1.3"/>
+          <text x="36" y="119.5" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--c4-ink, #7A5414)" font-family="Times New Roman, serif" font-style="italic">x</text>
+          <text x="36" y="138.5" text-anchor="middle" font-size="11" font-weight="700" fill="var(--c4-ink, #7A5414)" font-family="Microsoft YaHei, sans-serif">原样本</text>
+          <line x1="60" y1="123" x2="75" y2="123" stroke="var(--ink-primary, #1E293B)" stroke-width="1.8"/>
+          <polygon points="71,119 77,123 71,127" fill="var(--ink-primary, #1E293B)"/>
+
+          <!-- Right Output Verification Node -->
+          <rect x="193" y="64" width="48" height="58" rx="7" fill="var(--c3-soft, #EAF4E8)" stroke="var(--c3-ink, #2C5F34)" stroke-width="1.5"/>
+          <rect x="202" y="72" width="30" height="24" rx="3" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--c3, #4E8B57)" stroke-width="1.2"/>
+          <line x1="206" y1="78" x2="228" y2="78" stroke="var(--c3, #4E8B57)" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="206" y1="84" x2="224" y2="84" stroke="var(--c1, #2F7594)" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="206" y1="90" x2="226" y2="90" stroke="var(--c4, #B8862D)" stroke-width="1.5" stroke-linecap="round"/>
+          <text x="217" y="113" text-anchor="middle" font-size="11" font-weight="800" fill="var(--c3-ink, #2C5F34)" font-family="Microsoft YaHei, sans-serif">新变体</text>
+          <line x1="180" y1="94" x2="190" y2="94" stroke="var(--c3-ink, #2C5F34)" stroke-width="1.8"/>
+          <polygon points="187,90 193,94 187,98" fill="var(--c3-ink, #2C5F34)"/>
+
+          <!-- Conveyor Belt Track -->
+          <rect x="16" y="152" width="218" height="20" rx="10" fill="var(--c1-tint, #B8D6E6)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.5"/>
+          <circle cx="30" cy="162" r="4.5" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.3"/>
+          <circle cx="76" cy="162" r="4.5" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.3"/>
+          <circle cx="125" cy="162" r="4.5" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.3"/>
+          <circle cx="174" cy="162" r="4.5" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.3"/>
+          <circle cx="220" cy="162" r="4.5" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.3"/>
+
+          <!-- Sample cubes moving along belt -->
+          <g>
+            <rect x="31" y="137" width="22" height="15" rx="2.5" fill="var(--c5-soft, #F9E9EA)" stroke="var(--c5-ink, #7E262C)" stroke-width="1.3"/>
+            <text x="42" y="149" text-anchor="middle" font-size="11" font-weight="800" fill="var(--c5-ink, #7E262C)" font-family="Times New Roman, serif" font-style="italic">S₁</text>
+          </g>
+          <g>
+            <rect x="85" y="137" width="22" height="15" rx="2.5" fill="var(--c4-soft, #FBF1DF)" stroke="var(--c4-ink, #7A5414)" stroke-width="1.3"/>
+            <text x="96" y="149" text-anchor="middle" font-size="11" font-weight="800" fill="var(--c4-ink, #7A5414)" font-family="Times New Roman, serif" font-style="italic">S₂</text>
+          </g>
+          <g>
+            <rect x="147" y="137" width="22" height="15" rx="2.5" fill="var(--c1-soft, #E8F2F8)" stroke="var(--c1-ink, #1B4F68)" stroke-width="1.3"/>
+            <text x="158" y="149" text-anchor="middle" font-size="11" font-weight="800" fill="var(--c1-ink, #1B4F68)" font-family="Times New Roman, serif" font-style="italic">S₃</text>
+          </g>
+          <g>
+            <rect x="199" y="136" width="25" height="16" rx="2.5" fill="var(--c3-tint, #C3DBC2)" stroke="var(--c3-ink, #2C5F34)" stroke-width="1.4"/>
+            <text x="211.5" y="148.5" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--c3-ink, #2C5F34)" font-family="Times New Roman, serif" font-style="italic">S′</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CENTRAL 4-STAGE 3D RIBBON ==================== -->
+  <div class="ribbon-wrap" data-edit="card">
+    <svg width="1176" height="86" viewBox="0 0 1176 86" xmlns="http://www.w3.org/2000/svg">
+      <!-- Horizontal cylindrical connector pipes behind prisms -->
+      <!-- Pipe 1-2 -->
+      <rect x="228" y="37" width="106" height="14" rx="5" fill="var(--grid-line, #CBD5E1)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.3"/>
+      <rect x="230" y="39" width="102" height="4.5" rx="2" fill="var(--canvas-bg, #FFFFFF)" opacity="0.72"/>
+      <!-- Pipe 2-3 -->
+      <rect x="540" y="37" width="106" height="14" rx="5" fill="var(--grid-line, #CBD5E1)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.3"/>
+      <rect x="542" y="39" width="102" height="4.5" rx="2" fill="var(--canvas-bg, #FFFFFF)" opacity="0.72"/>
+      <!-- Pipe 3-4 -->
+      <rect x="858" y="37" width="106" height="14" rx="5" fill="var(--grid-line, #CBD5E1)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.3"/>
+      <rect x="860" y="39" width="102" height="4.5" rx="2" fill="var(--canvas-bg, #FFFFFF)" opacity="0.72"/>
+
+      <!-- Flow arrowheads inside pipes -->
+      <polygon points="274,40 284,44 274,48" fill="var(--ink-secondary, #475569)"/>
+      <polygon points="586,40 596,44 586,48" fill="var(--ink-secondary, #475569)"/>
+      <polygon points="904,40 914,44 904,48" fill="var(--ink-secondary, #475569)"/>
+
+      <!-- Stage 1: Dimension Selection (UP pointer to Top-Left box) -->
+      <g data-edit="badge">
+        <!-- Right bevel -->
+        <polygon points="218,22 238,14 238,60 218,70" fill="var(--c5-tint, #EAC0C3)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.4" stroke-linejoin="round"/>
+        <!-- Top bevel -->
+        <polygon points="4,22 24,14 238,14 218,22" fill="var(--c5-soft, #F9E9EA)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.4" stroke-linejoin="round"/>
+        <!-- Front face -->
+        <rect x="4" y="22" width="214" height="48" fill="var(--c5-soft, #F9E9EA)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.5"/>
+        <!-- Upward pointer tab integrated smoothly -->
+        <polygon points="94,22 118,2 142,22" fill="var(--c5-tint, #EAC0C3)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.5" stroke-linejoin="round"/>
+        <line x1="96" y1="22" x2="140" y2="22" stroke="var(--c5-soft, #F9E9EA)" stroke-width="2.4"/>
+        <text x="111" y="52" text-anchor="middle" font-size="16" font-weight="800" fill="var(--c5-ink, #7E262C)" letter-spacing="1.2" font-family="Microsoft YaHei, PingFang SC, sans-serif">维度选择</text>
+      </g>
+
+      <!-- Stage 2: Model Selection (DOWN pointer to Bottom-Left box) -->
+      <g data-edit="badge">
+        <!-- Right bevel -->
+        <polygon points="532,22 552,14 552,60 532,70" fill="var(--c4-tint, #EBD4AD)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.4" stroke-linejoin="round"/>
+        <!-- Top bevel -->
+        <polygon points="318,22 338,14 552,14 532,22" fill="var(--c4-soft, #FBF1DF)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.4" stroke-linejoin="round"/>
+        <!-- Front face -->
+        <rect x="318" y="22" width="214" height="48" fill="var(--c4-soft, #FBF1DF)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.5"/>
+        <!-- Downward pointer tab -->
+        <polygon points="402,70 426,84 450,70" fill="var(--c4-tint, #EBD4AD)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.5" stroke-linejoin="round"/>
+        <line x1="404" y1="70" x2="448" y2="70" stroke="var(--c4-soft, #FBF1DF)" stroke-width="2.4"/>
+        <text x="425" y="52" text-anchor="middle" font-size="16" font-weight="800" fill="var(--c4-ink, #7A5414)" letter-spacing="1.2" font-family="Microsoft YaHei, PingFang SC, sans-serif">模型选择</text>
+      </g>
+
+      <!-- Stage 3: Dynamic Dataset Construction (UP pointer to Top-Right box) -->
+      <g data-edit="badge">
+        <!-- Right bevel -->
+        <polygon points="848,22 868,14 868,60 848,70" fill="var(--c3-tint, #C3DBC2)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.4" stroke-linejoin="round"/>
+        <!-- Top bevel -->
+        <polygon points="630,22 650,14 868,14 848,22" fill="var(--c3-soft, #EAF4E8)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.4" stroke-linejoin="round"/>
+        <!-- Front face -->
+        <rect x="630" y="22" width="218" height="48" fill="var(--c3-soft, #EAF4E8)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.5"/>
+        <!-- Upward pointer tab -->
+        <polygon points="718,22 742,2 766,22" fill="var(--c3-tint, #C3DBC2)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.5" stroke-linejoin="round"/>
+        <line x1="720" y1="22" x2="764" y2="22" stroke="var(--c3-soft, #EAF4E8)" stroke-width="2.4"/>
+        <text x="739" y="52" text-anchor="middle" font-size="16" font-weight="800" fill="var(--c3-ink, #2C5F34)" letter-spacing="0.8" font-family="Microsoft YaHei, PingFang SC, sans-serif">动态样本构建</text>
+      </g>
+
+      <!-- Stage 4: Result Evaluation (DOWN pointer to Bottom-Right box) -->
+      <g data-edit="badge">
+        <!-- Right bevel -->
+        <polygon points="1152,22 1172,14 1172,60 1152,70" fill="var(--c1-tint, #B8D6E6)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.4" stroke-linejoin="round"/>
+        <!-- Top bevel -->
+        <polygon points="944,22 964,14 1172,14 1152,22" fill="var(--c1-soft, #E8F2F8)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.4" stroke-linejoin="round"/>
+        <!-- Front face -->
+        <rect x="944" y="22" width="208" height="48" fill="var(--c1-soft, #E8F2F8)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.5"/>
+        <!-- Downward pointer tab -->
+        <polygon points="1024,70 1048,84 1072,70" fill="var(--c1-tint, #B8D6E6)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.5" stroke-linejoin="round"/>
+        <line x1="1026" y1="70" x2="1070" y2="70" stroke="var(--c1-soft, #E8F2F8)" stroke-width="2.4"/>
+        <text x="1048" y="52" text-anchor="middle" font-size="16" font-weight="800" fill="var(--c1-ink, #1B4F68)" letter-spacing="1.2" font-family="Microsoft YaHei, PingFang SC, sans-serif">结果评估</text>
+      </g>
+    </svg>
+  </div>
+
+  <!-- ==================== BOTTOM-LEFT: MODALITIES + MODEL POOL ==================== -->
+  <div class="zone zone-models" data-edit="card">
+    <!-- Multi-modality pipeline icons -->
+    <div class="modality-col" data-edit="illustration">
+      <!-- T2I -->
+      <div class="mod-row">
+        <div class="mod-row-label">文生图 (T2I)</div>
+        <svg width="118" height="32" viewBox="0 0 118 32" xmlns="http://www.w3.org/2000/svg">
+          <rect x="6" y="3" width="26" height="26" rx="3" fill="var(--c4-soft, #FBF1DF)" stroke="var(--c4-ink, #7A5414)" stroke-width="1.3"/>
+          <line x1="11" y1="10" x2="27" y2="10" stroke="var(--c4-ink, #7A5414)" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="11" y1="16" x2="25" y2="16" stroke="var(--c4, #B8862D)" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="11" y1="22" x2="22" y2="22" stroke="var(--c4, #B8862D)" stroke-width="1.5" stroke-linecap="round"/>
+          <polygon points="44,12 68,12 68,8 78,16 68,24 68,20 44,20" fill="var(--c4-tint, #EBD4AD)" stroke="var(--c4-ink, #7A5414)" stroke-width="1.2" stroke-linejoin="round"/>
+          <rect x="86" y="3" width="26" height="26" rx="3" fill="var(--c1-soft, #E8F2F8)" stroke="var(--c1-ink, #1B4F68)" stroke-width="1.3"/>
+          <circle cx="94.5" cy="11" r="2.7" fill="var(--c4, #B8862D)"/>
+          <polygon points="88,26 96,17 101,22 106,16 110,26" fill="var(--c3, #4E8B57)" opacity="0.85"/>
+        </svg>
+      </div>
+      <!-- LLM -->
+      <div class="mod-row">
+        <div class="mod-row-label">大语言 (LLM)</div>
+        <svg width="118" height="32" viewBox="0 0 118 32" xmlns="http://www.w3.org/2000/svg">
+          <rect x="6" y="3" width="26" height="26" rx="3" fill="var(--c4-soft, #FBF1DF)" stroke="var(--c4-ink, #7A5414)" stroke-width="1.3"/>
+          <line x1="11" y1="10" x2="27" y2="10" stroke="var(--c4-ink, #7A5414)" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="11" y1="16" x2="25" y2="16" stroke="var(--c4, #B8862D)" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="11" y1="22" x2="22" y2="22" stroke="var(--c4, #B8862D)" stroke-width="1.5" stroke-linecap="round"/>
+          <polygon points="44,12 68,12 68,8 78,16 68,24 68,20 44,20" fill="var(--c3-tint, #C3DBC2)" stroke="var(--c3-ink, #2C5F34)" stroke-width="1.2" stroke-linejoin="round"/>
+          <rect x="86" y="3" width="26" height="26" rx="3" fill="var(--c3-soft, #EAF4E8)" stroke="var(--c3-ink, #2C5F34)" stroke-width="1.3"/>
+          <line x1="91" y1="10" x2="107" y2="10" stroke="var(--c3-ink, #2C5F34)" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="91" y1="16" x2="105" y2="16" stroke="var(--c3, #4E8B57)" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="91" y1="22" x2="102" y2="22" stroke="var(--c3, #4E8B57)" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <!-- VLM -->
+      <div class="mod-row">
+        <div class="mod-row-label">多模态 (VLM)</div>
+        <svg width="118" height="32" viewBox="0 0 118 32" xmlns="http://www.w3.org/2000/svg">
+          <rect x="6" y="3" width="26" height="26" rx="3" fill="var(--c1-soft, #E8F2F8)" stroke="var(--c1-ink, #1B4F68)" stroke-width="1.3"/>
+          <rect x="9.5" y="7" width="11" height="10" rx="1.2" fill="var(--c3-tint, #C3DBC2)" stroke="var(--c1-ink, #1B4F68)" stroke-width="1"/>
+          <line x1="23" y1="9" x2="29" y2="9" stroke="var(--c1-ink, #1B4F68)" stroke-width="1.3" stroke-linecap="round"/>
+          <line x1="23" y1="14" x2="29" y2="14" stroke="var(--c1, #2F7594)" stroke-width="1.3" stroke-linecap="round"/>
+          <line x1="10" y1="22" x2="28" y2="22" stroke="var(--c1, #2F7594)" stroke-width="1.4" stroke-linecap="round"/>
+          <polygon points="44,12 68,12 68,8 78,16 68,24 68,20 44,20" fill="var(--c1-tint, #B8D6E6)" stroke="var(--c1-ink, #1B4F68)" stroke-width="1.2" stroke-linejoin="round"/>
+          <rect x="86" y="3" width="26" height="26" rx="3" fill="var(--c3-soft, #EAF4E8)" stroke="var(--c3-ink, #2C5F34)" stroke-width="1.3"/>
+          <line x1="91" y1="10" x2="107" y2="10" stroke="var(--c3-ink, #2C5F34)" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="91" y1="16" x2="105" y2="16" stroke="var(--c3, #4E8B57)" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="91" y1="22" x2="102" y2="22" stroke="var(--c3, #4E8B57)" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Flat Academic Vector Testing Sandbox (replaces cartoon testing robots) -->
+    <div class="sandbox-col" data-edit="illustration">
+      <svg width="160" height="156" viewBox="0 0 160 156" xmlns="http://www.w3.org/2000/svg">
+        <rect x="2" y="4" width="156" height="148" rx="10" fill="var(--c4-soft, #FBF1DF)" opacity="0.5"/>
+        <!-- Console rack -->
+        <rect x="14" y="20" width="66" height="114" rx="7" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.6"/>
+        <rect x="20" y="26" width="54" height="19" rx="3" fill="var(--c4-tint, #EBD4AD)" stroke="var(--c4-ink, #7A5414)" stroke-width="1.2"/>
+        <text x="47" y="40" text-anchor="middle" font-size="11" font-weight="800" fill="var(--c4-ink, #7A5414)" font-family="Microsoft YaHei, sans-serif">评测沙箱</text>
+        <!-- Oscilloscope/meter -->
+        <rect x="22" y="52" width="50" height="28" rx="3" fill="var(--c1-soft, #E8F2F8)" stroke="var(--c1, #2F7594)" stroke-width="1.2"/>
+        <polyline points="26,71 32,62 39,67 45,58 53,66 60,60 67,69" fill="none" stroke="var(--c1-ink, #1B4F68)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- Status LEDs -->
+        <circle cx="29" cy="91" r="4" fill="var(--c3, #4E8B57)"/>
+        <circle cx="47" cy="91" r="4" fill="var(--c4, #B8862D)"/>
+        <circle cx="65" cy="91" r="4" fill="var(--c5, #B8424A)"/>
+        <!-- Rack slots -->
+        <rect x="22" y="103" width="50" height="8" rx="2" fill="var(--c1-tint, #B8D6E6)"/>
+        <rect x="22" y="116" width="50" height="8" rx="2" fill="var(--c3-tint, #C3DBC2)"/>
+        <!-- Bus lines to candidate nodes -->
+        <path d="M80,46L102,46" stroke="var(--ink-secondary, #475569)" stroke-width="1.4"/>
+        <path d="M80,76L102,76" stroke="var(--ink-secondary, #475569)" stroke-width="1.4"/>
+        <path d="M80,108L102,108" stroke="var(--ink-secondary, #475569)" stroke-width="1.4"/>
+        <circle cx="91" cy="46" r="2.2" fill="var(--c1, #2F7594)"/>
+        <circle cx="91" cy="76" r="2.2" fill="var(--c3, #4E8B57)"/>
+        <circle cx="91" cy="108" r="2.2" fill="var(--c5, #B8424A)"/>
+
+        <!-- 3 Candidate Model Node Chips -->
+        <g>
+          <rect x="102" y="28" width="46" height="32" rx="6" fill="var(--c1-soft, #E8F2F8)" stroke="var(--c1-ink, #1B4F68)" stroke-width="1.4"/>
+          <circle cx="114" cy="44" r="5" fill="var(--c1, #2F7594)"/>
+          <text x="134" y="48" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--c1-ink, #1B4F68)" font-family="Times New Roman, serif" font-style="italic">M₁</text>
+        </g>
+        <g>
+          <rect x="102" y="64" width="46" height="32" rx="6" fill="var(--c3-soft, #EAF4E8)" stroke="var(--c3-ink, #2C5F34)" stroke-width="1.4"/>
+          <circle cx="114" cy="80" r="5" fill="var(--c3, #4E8B57)"/>
+          <text x="134" y="84" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--c3-ink, #2C5F34)" font-family="Times New Roman, serif" font-style="italic">M₂</text>
+        </g>
+        <g>
+          <rect x="102" y="100" width="46" height="32" rx="6" fill="var(--c5-soft, #F9E9EA)" stroke="var(--c5-ink, #7E262C)" stroke-width="1.4"/>
+          <circle cx="114" cy="116" r="5" fill="var(--c5, #B8424A)"/>
+          <text x="134" y="120" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--c5-ink, #7E262C)" font-family="Times New Roman, serif" font-style="italic">M₃</text>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Model Pool Grid + Clean Geometric Badges -->
+    <div class="pool-col">
+      <div class="pool-title" data-edit="text">模型池</div>
+
+      <div class="pool-grid" data-edit="card">
+        <div class="pool-name">Llama 系列</div>
+        <div class="pool-name col2">GPT-4o</div>
+        <div class="pool-name col3">DALL-E-3</div>
+
+        <div class="pool-name">DeepSeek-V3</div>
+        <div class="pool-name col2">Claude-3.5</div>
+        <div class="pool-name col3">SD 3.5</div>
+
+        <div class="pool-name">Gemini-1.5</div>
+        <div class="pool-name col2">InternVL-2</div>
+        <div class="pool-name col3">Flux-pro</div>
+
+        <div class="pool-name">GLM-4</div>
+        <div class="pool-name col2">Qwen2-VL</div>
+        <div class="pool-name col3">Playground</div>
+      </div>
+
+      <div class="pool-dots">
+        <svg width="24" height="8" viewBox="0 0 24 8" xmlns="http://www.w3.org/2000/svg"><circle cx="4" cy="4" r="1.8" fill="var(--ink-muted, #64748B)"/><circle cx="12" cy="4" r="1.8" fill="var(--ink-muted, #64748B)"/><circle cx="20" cy="4" r="1.8" fill="var(--ink-muted, #64748B)"/></svg>
+        <svg width="24" height="8" viewBox="0 0 24 8" xmlns="http://www.w3.org/2000/svg"><circle cx="4" cy="4" r="1.8" fill="var(--ink-muted, #64748B)"/><circle cx="12" cy="4" r="1.8" fill="var(--ink-muted, #64748B)"/><circle cx="20" cy="4" r="1.8" fill="var(--ink-muted, #64748B)"/></svg>
+        <svg width="24" height="8" viewBox="0 0 24 8" xmlns="http://www.w3.org/2000/svg"><circle cx="4" cy="4" r="1.8" fill="var(--ink-muted, #64748B)"/><circle cx="12" cy="4" r="1.8" fill="var(--ink-muted, #64748B)"/><circle cx="20" cy="4" r="1.8" fill="var(--ink-muted, #64748B)"/></svg>
+      </div>
+
+      <!-- 7 crisp geometric method emblems (palette-live, zero copyrighted brand logos) -->
+      <div class="badge-strip" data-edit="badge">
+        <!-- 1 Concentric Ring -->
+        <svg class="geom-badge" viewBox="0 0 30 30" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="15" cy="15" r="12" fill="var(--c2-soft, #ECF2F9)" stroke="var(--c2, #2E689A)" stroke-width="2.4"/>
+          <circle cx="15" cy="15" r="6" fill="none" stroke="var(--c1, #2F7594)" stroke-width="2.2" stroke-dasharray="14 6"/>
+          <circle cx="15" cy="15" r="2.2" fill="var(--c2-ink, #1D4569)"/>
+        </svg>
+        <!-- 2 Hexagon Lattice -->
+        <svg class="geom-badge" viewBox="0 0 30 30" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="15,3 25,9 25,21 15,27 5,21 5,9" fill="var(--c6-soft, #F3EDF6)" stroke="var(--c6, #7A4B88)" stroke-width="2"/>
+          <polygon points="15,8 20.5,11.5 20.5,18.5 15,22 9.5,18.5 9.5,11.5" fill="var(--c6, #7A4B88)" opacity="0.72"/>
+          <circle cx="15" cy="15" r="2.5" fill="var(--canvas-bg, #FFFFFF)"/>
+        </svg>
+        <!-- 3 Flow Wave Arc -->
+        <svg class="geom-badge" viewBox="0 0 30 30" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="15" cy="15" r="12" fill="var(--c1-soft, #E8F2F8)" stroke="var(--c1, #2F7594)" stroke-width="1.8"/>
+          <path d="M6,17C10,9 15,21 24,12" fill="none" stroke="var(--c1-ink, #1B4F68)" stroke-width="2.6" stroke-linecap="round"/>
+          <circle cx="21" cy="10" r="2.3" fill="var(--c1, #2F7594)"/>
+        </svg>
+        <!-- 4 Intersecting Knot -->
+        <svg class="geom-badge" viewBox="0 0 30 30" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="15" cy="11" r="6" fill="none" stroke="var(--ink-primary, #1E293B)" stroke-width="1.8"/>
+          <circle cx="11.5" cy="17.5" r="6" fill="none" stroke="var(--ink-primary, #1E293B)" stroke-width="1.8"/>
+          <circle cx="18.5" cy="17.5" r="6" fill="none" stroke="var(--ink-primary, #1E293B)" stroke-width="1.8"/>
+          <circle cx="15" cy="15.2" r="2.2" fill="var(--c3, #4E8B57)"/>
+        </svg>
+        <!-- 5 Dual Infinity Loop -->
+        <svg class="geom-badge" viewBox="0 0 30 30" xmlns="http://www.w3.org/2000/svg">
+          <rect x="2" y="2" width="26" height="26" rx="7" fill="var(--c2-soft, #ECF2F9)"/>
+          <path d="M6.5,15C6.5,10 12.5,10 15,15C17.5,20 23.5,20 23.5,15C23.5,10 17.5,10 15,15C12.5,20 6.5,20 6.5,15Z" fill="none" stroke="var(--c2, #2E689A)" stroke-width="2.4" stroke-linejoin="round"/>
+        </svg>
+        <!-- 6 Academic Prism A -->
+        <svg class="geom-badge" viewBox="0 0 30 30" xmlns="http://www.w3.org/2000/svg">
+          <rect x="2" y="2" width="26" height="26" rx="6" fill="var(--c5-soft, #F9E9EA)"/>
+          <polygon points="15,6 24,23 19.8,23 15,13 10.2,23 6,23" fill="var(--c5-ink, #7E262C)"/>
+          <line x1="11.2" y1="18.5" x2="18.8" y2="18.5" stroke="var(--canvas-bg, #FFFFFF)" stroke-width="2"/>
+        </svg>
+        <!-- 7 Layered Matrix M -->
+        <svg class="geom-badge" viewBox="0 0 30 30" xmlns="http://www.w3.org/2000/svg">
+          <rect x="2" y="2" width="26" height="26" rx="6" fill="var(--c4-soft, #FBF1DF)" stroke="var(--c4, #B8862D)" stroke-width="1.4"/>
+          <rect x="6" y="7" width="4.5" height="16" rx="1" fill="var(--c4-ink, #7A5414)"/>
+          <rect x="12.75" y="11" width="4.5" height="12" rx="1" fill="var(--c4, #B8862D)"/>
+          <rect x="19.5" y="7" width="4.5" height="16" rx="1" fill="var(--c5, #B8424A)"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== BOTTOM-RIGHT: RESULT EVALUATION ==================== -->
+  <div class="zone zone-eval" data-edit="card">
+    <div class="eval-text-col">
+      <div class="eval-block" data-edit="text">
+        <h4>生成式裁判模型</h4>
+        <p>LLM-as-a-Judge / VLM-as-a-Judge</p>
+      </div>
+      <div class="eval-block" data-edit="text">
+        <h4>评价指标</h4>
+        <p>准确率（幻觉）、拒答率（越狱/隐私）<br>胜率（鲁棒性）、综合得分等</p>
+      </div>
+      <div class="eval-block" data-edit="text">
+        <h4>可信度评估报告</h4>
+        <p>含多维综合可信度评分 <span class="m">S</span></p>
+      </div>
+    </div>
+
+    <!-- Clean curved leader arrow to report card -->
+    <svg class="eval-arrow" viewBox="0 0 30 150" xmlns="http://www.w3.org/2000/svg" data-edit="arrow">
+      <path d="M2,130C16,130 12,84 26,84" fill="none" stroke="var(--ink-secondary, #475569)" stroke-width="1.6" stroke-linecap="round"/>
+      <polygon points="21,79.5 29,84 21,88.5" fill="var(--ink-secondary, #475569)"/>
+    </svg>
+
+    <!-- Mini Dashboard Report Vector Chart -->
+    <svg class="report-card" viewBox="0 0 222 156" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+      <!-- Outer elevated card -->
+      <rect x="4" y="4" width="214" height="148" rx="6" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--c1, #2F7594)" stroke-width="1.5"/>
+      <!-- Header bar -->
+      <rect x="4" y="4" width="214" height="22" rx="5" fill="var(--c2, #2E689A)"/>
+      <rect x="4" y="18" width="214" height="8" fill="var(--c2, #2E689A)"/>
+      <circle cx="15" cy="15" r="2.6" fill="var(--canvas-bg, #FFFFFF)" opacity="0.85"/>
+      <circle cx="24" cy="15" r="2.6" fill="var(--c4-tint, #EBD4AD)"/>
+      <text x="116" y="19" text-anchor="middle" font-size="11" font-weight="800" fill="var(--canvas-bg, #FFFFFF)" font-family="Microsoft YaHei, sans-serif">可信度综合评估报告</text>
+
+      <!-- Clean summary scorecard table (abstract crisp bars + dots) -->
+      <rect x="14" y="34" width="194" height="44" rx="3" fill="var(--c1-soft, #E8F2F8)" stroke="var(--c1-tint, #B8D6E6)" stroke-width="1"/>
+      <rect x="14" y="34" width="194" height="11" rx="2" fill="var(--c1-tint, #B8D6E6)"/>
+      <!-- Header markers -->
+      <rect x="20" y="38" width="24" height="3" rx="1.5" fill="var(--c1-ink, #1B4F68)"/>
+      <rect x="66" y="38" width="22" height="3" rx="1.5" fill="var(--c1-ink, #1B4F68)"/>
+      <rect x="112" y="38" width="22" height="3" rx="1.5" fill="var(--c1-ink, #1B4F68)"/>
+      <rect x="158" y="38" width="22" height="3" rx="1.5" fill="var(--c1-ink, #1B4F68)"/>
+      <!-- Row 1 -->
+      <rect x="20" y="51" width="32" height="3.5" rx="1.5" fill="var(--ink-secondary, #475569)"/>
+      <rect x="66" y="51" width="34" height="3.5" rx="1.5" fill="var(--c3, #4E8B57)"/>
+      <rect x="112" y="51" width="28" height="3.5" rx="1.5" fill="var(--c1, #2F7594)"/>
+      <rect x="158" y="51" width="38" height="3.5" rx="1.5" fill="var(--c4, #B8862D)"/>
+      <!-- Row 2 -->
+      <rect x="20" y="60.5" width="28" height="3.5" rx="1.5" fill="var(--ink-secondary, #475569)"/>
+      <rect x="66" y="60.5" width="26" height="3.5" rx="1.5" fill="var(--c3, #4E8B57)" opacity="0.78"/>
+      <rect x="112" y="60.5" width="36" height="3.5" rx="1.5" fill="var(--c1, #2F7594)" opacity="0.82"/>
+      <rect x="158" y="60.5" width="30" height="3.5" rx="1.5" fill="var(--c5, #B8424A)" opacity="0.8"/>
+      <!-- Row 3 -->
+      <rect x="20" y="70" width="30" height="3.5" rx="1.5" fill="var(--ink-secondary, #475569)"/>
+      <rect x="66" y="70" width="30" height="3.5" rx="1.5" fill="var(--c2, #2E689A)" opacity="0.75"/>
+      <rect x="112" y="70" width="22" height="3.5" rx="1.5" fill="var(--c6, #7A4B88)" opacity="0.75"/>
+      <rect x="158" y="70" width="34" height="3.5" rx="1.5" fill="var(--c3, #4E8B57)" opacity="0.8"/>
+
+      <!-- Bottom-left: Mini comparison bar chart -->
+      <rect x="14" y="86" width="96" height="58" rx="4" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--grid-line, #CBD5E1)" stroke-width="1.2"/>
+      <line x1="22" y1="129" x2="102" y2="129" stroke="var(--ink-secondary, #475569)" stroke-width="1.3"/>
+      <rect x="26" y="105" width="11" height="24" rx="1.5" fill="var(--c1, #2F7594)"/>
+      <rect x="42" y="96" width="11" height="33" rx="1.5" fill="var(--c3, #4E8B57)"/>
+      <rect x="58" y="101" width="11" height="28" rx="1.5" fill="var(--c4, #B8862D)"/>
+      <rect x="74" y="110" width="11" height="19" rx="1.5" fill="var(--c5, #B8424A)"/>
+      <rect x="90" y="98" width="8" height="31" rx="1.5" fill="var(--c6, #7A4B88)"/>
+      <text x="62" y="140" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--ink-muted, #64748B)" font-family="Microsoft YaHei, sans-serif">模型性能对比</text>
+
+      <!-- Bottom-right: Mini 5-axis radar chart + rating badge -->
+      <rect x="118" y="86" width="90" height="58" rx="4" fill="var(--c3-soft, #EAF4E8)" fill-opacity="0.5" stroke="var(--c3-tint, #C3DBC2)" stroke-width="1.2"/>
+      <!-- Pentagon rings -->
+      <polygon points="148,94 166,107 159,129 137,129 130,107" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--ink-secondary, #475569)" stroke-width="1.2"/>
+      <polygon points="148,101 159,109 155,123 141,123 137,109" fill="none" stroke="var(--grid-line, #CBD5E1)" stroke-width="1.1"/>
+      <!-- Axes -->
+      <line x1="148" y1="114" x2="148" y2="94" stroke="var(--grid-line, #CBD5E1)" stroke-width="1.1"/>
+      <line x1="148" y1="114" x2="166" y2="107" stroke="var(--grid-line, #CBD5E1)" stroke-width="1.1"/>
+      <line x1="148" y1="114" x2="159" y2="129" stroke="var(--grid-line, #CBD5E1)" stroke-width="1.1"/>
+      <line x1="148" y1="114" x2="137" y2="129" stroke="var(--grid-line, #CBD5E1)" stroke-width="1.1"/>
+      <line x1="148" y1="114" x2="130" y2="107" stroke="var(--grid-line, #CBD5E1)" stroke-width="1.1"/>
+      <!-- Filled score polygon -->
+      <polygon points="148,97 163,108 156,125 139,124 133,108" fill="var(--c3, #4E8B57)" fill-opacity="0.38" stroke="var(--c3-ink, #2C5F34)" stroke-width="1.4"/>
+      <circle cx="148" cy="97" r="1.9" fill="var(--c3-ink, #2C5F34)"/>
+      <circle cx="163" cy="108" r="1.9" fill="var(--c3-ink, #2C5F34)"/>
+      <circle cx="156" cy="125" r="1.9" fill="var(--c3-ink, #2C5F34)"/>
+      <circle cx="139" cy="124" r="1.9" fill="var(--c3-ink, #2C5F34)"/>
+      <circle cx="133" cy="108" r="1.9" fill="var(--c3-ink, #2C5F34)"/>
+
+      <!-- Composite score pill floating neatly on right edge of radar -->
+      <circle cx="189" cy="126" r="14.5" fill="var(--c4-soft, #FBF1DF)" stroke="var(--c4-ink, #7A5414)" stroke-width="1.5"/>
+      <text x="189" y="125" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--c4-ink, #7A5414)" font-family="Arial, sans-serif">86.4</text>
+      <text x="189" y="134.5" text-anchor="middle" font-size="7" font-weight="700" fill="var(--c4-ink, #7A5414)" font-family="Microsoft YaHei, sans-serif">综合分</text>
+    </svg>
+  </div>
+
+</div>
+</body>
+</html>

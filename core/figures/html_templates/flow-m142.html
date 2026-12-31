@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>四阶段闭环情感分析与多维评价流程图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1a1a1a;
+    --ink-secondary: #4a4a4a;
+    --ink-muted: #7f7f7f;
+    --grid-line: #c8c8c8;
+
+    /* Classic Office / MCM 2020-2010638 native palette */
+    --c1: #4f81bd;
+    --c1-soft: #eef3f9;
+    --c1-tint: #95b3d7;
+    --c1-ink: #1f3864;
+
+    --c2: #4bacc6;
+    --c2-soft: #ebf6f9;
+    --c2-tint: #93c5d9;
+    --c2-ink: #245c6b;
+
+    --c3: #9bbb59;
+    --c3-soft: #f2f6ea;
+    --c3-tint: #abb74d;
+    --c3-ink: #4f6228;
+
+    --c4: #c0504d;
+    --c4-soft: #f9ecec;
+    --c4-tint: #bf6b4a;
+    --c4-ink: #7a2927;
+
+    --c5: #8064a2;
+    --c5-soft: #f2eef6;
+    --c5-tint: #b9a5cf;
+    --c5-ink: #4d3966;
+
+    --c6: #f79646;
+    --c6-soft: #fef4eb;
+    --c6-tint: #c6b33a;
+    --c6-ink: #847620;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 440px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  .svg-layer {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 440px;
+    pointer-events: none;
+  }
+
+  /* Outer title: bold italic plain text inside top-left of outer frame */
+  .outer-title {
+    position: absolute;
+    left: 65px;
+    top: 13px;
+    font-size: 16px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.15;
+    color: var(--ink-primary);
+    letter-spacing: 0.3px;
+    z-index: 6;
+  }
+
+  /* Step plain labels inside top-left of each sharp dash-dot zone */
+  .step-label {
+    position: absolute;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.15;
+    color: var(--ink-primary);
+    z-index: 6;
+  }
+  .lbl-s1 { left: 101px; top: 43px; }
+  .lbl-s2 { left: 427px; top: 27px; }
+  .lbl-s3 { left: 427px; top: 320px; }
+  .lbl-s4 { left: 101px; top: 320px; }
+
+  /* Left & right metallic silver horizontal ovals straddling outer frame */
+  .endpoint-oval {
+    position: absolute;
+    top: 195px;
+    width: 92px;
+    height: 52px;
+    border-radius: 50%;
+    background: linear-gradient(160deg, #eaeaea 0%, #d2d2d2 55%, #b2b2b2 100%);
+    border: 1px solid #333333;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.18;
+    color: var(--ink-primary);
+    z-index: 8;
+  }
+  .endpoint-left { left: 5px; }
+  .endpoint-right { left: 743px; }
+
+  /* Step 1 dark-navy round method circles */
+  .navy-circle {
+    position: absolute;
+    width: 56px;
+    height: 42px;
+    border-radius: 50%;
+    background: var(--c1-ink);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.1;
+    z-index: 5;
+  }
+  .nc-nltk { left: 209px; top: 53px; }
+  .nc-range { left: 304px; top: 45px; }
+
+  /* Step 2 solid aqua-teal tall ovals */
+  .aqua-oval {
+    position: absolute;
+    width: 78px;
+    height: 57px;
+    border-radius: 50%;
+    background: var(--c2);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.22;
+    z-index: 5;
+  }
+  .ao-desc { left: 461px; top: 29px; }
+  .ao-reg { left: 567px; top: 27px; }
+
+  /* Classic PowerPoint SmartArt solid filled workflow cards with white bevel & shadow */
+  .flow-card {
+    position: absolute;
+    width: 84px;
+    height: 48px;
+    border-radius: 4px;
+    border: 2.5px solid #ffffff;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.28);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 3px;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.16;
+    color: #ffffff;
+    z-index: 5;
+  }
+
+  /* Top row (Step 1 & Step 2, L -> R) */
+  .s1-c1 { left: 104px; top: 122px; background: var(--c4); }
+  .s1-c2 { left: 208px; top: 122px; background: var(--c3); }
+  .s1-c3 { left: 312px; top: 122px; background: var(--c5); }
+
+  .s2-c1 { left: 432px; top: 122px; background: var(--c2); }
+  .s2-c2 { left: 540px; top: 122px; background: var(--c6); }
+  .s2-c3 { left: 648px; top: 122px; background: var(--c4); }
+
+  /* Bottom row (Step 4 & Step 3, R -> L smooth SmartArt color ramp) */
+  .s4-c1 { left: 104px; top: 348px; background: var(--c4); }
+  .s4-c2 { left: 208px; top: 348px; background: var(--c4-tint); }
+  .s4-c3 {
+    left: 312px; top: 348px;
+    background: color-mix(in srgb, var(--c6) 80%, #0f172a);
+    background: color-mix(in srgb, var(--c4-tint) 67%, var(--c3-tint) 33%);
+  }
+  .s3-c1 {
+    left: 432px; top: 348px;
+    background: color-mix(in srgb, var(--c6) 84%, #0f172a);
+    background: color-mix(in srgb, var(--c4-tint) 33%, var(--c3-tint) 67%);
+  }
+  .s3-c2 { left: 540px; top: 348px; background: var(--c3-tint); }
+  .s3-c3 { left: 648px; top: 348px; background: var(--c3); }
+
+  /* Step 1 predefined-process solid gold boxes with double vertical inner bars */
+  .gold-box {
+    position: absolute;
+    top: 217px;
+    height: 44px;
+    background: var(--c6-tint);
+    border: 2.2px solid var(--c6-ink);
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.14;
+    color: var(--ink-primary);
+    z-index: 5;
+  }
+  .gold-box::before,
+  .gold-box::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 0;
+    border-left: 1.8px solid var(--c6-ink);
+  }
+  .gold-box::before { left: 5px; }
+  .gold-box::after { right: 5px; }
+
+  .gb-1 { left: 116px; width: 64px; }
+  .gb-2 { left: 217px; width: 68px; }
+  .gb-3 { left: 322px; width: 64px; }
+
+  /* Step 2 solid olive-green FIVE INDEXES box */
+  .index-hub {
+    position: absolute;
+    left: 432px;
+    top: 230px;
+    width: 82px;
+    height: 35px;
+    border-radius: 5px;
+    background: var(--c3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    z-index: 5;
+  }
+
+  /* Step 2 five identical solid olive-green vertical dimension bars */
+  .dim-strip {
+    position: absolute;
+    top: 213px;
+    width: 23px;
+    height: 91px;
+    border-radius: 4px;
+    background: var(--c3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: 3px;
+    color: var(--ink-primary);
+    z-index: 5;
+  }
+  .ds-1 { left: 544px; }
+  .ds-2 { left: 568.5px; }
+  .ds-3 { left: 593px; }
+  .ds-4 { left: 617.5px; }
+  .ds-5 { left: 642px; }
+
+  /* Plain bold-italic weight label along AHP -> FIVE INDEXES dashed connector */
+  .weight-label {
+    position: absolute;
+    left: 486px;
+    top: 280px;
+    font-size: 15px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.1;
+    color: var(--ink-primary);
+    background: rgba(255, 255, 255, 0.85);
+    padding: 0 2px;
+    z-index: 7;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Background SVG: sharp 90-deg dash-dot frames + Step 1 cycle ribbons + big downward arrow -->
+  <svg class="svg-layer" viewBox="0 0 840 440" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="z-index:1;">
+    <defs>
+      <filter id="arr-shadow" x="-25%" y="-25%" width="160%" height="160%">
+        <feDropShadow dx="0" dy="1.4" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.28" />
+      </filter>
+      <marker id="blue-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto">
+        <path d="M 1 1.6 L 8.8 5 L 1 8.4 z" fill="var(--c1)" />
+      </marker>
+    </defs>
+
+    <!-- Outer sharp dash-dot frame -->
+    <rect x="54" y="8" width="732" height="424" rx="0" ry="0"
+          fill="var(--canvas-bg)" stroke="var(--ink-primary)" stroke-width="1.8" stroke-dasharray="10,4,2,4" />
+
+    <!-- Step 1 sharp dash-dot frame (top-left) -->
+    <rect x="95" y="38" width="310" height="271" rx="0" ry="0"
+          fill="none" stroke="var(--ink-secondary)" stroke-width="1.35" stroke-dasharray="8,4,1.5,4" />
+
+    <!-- Step 2 sharp dash-dot frame (top-right, taller top matching original) -->
+    <rect x="420" y="21" width="324" height="288" rx="0" ry="0"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.5" stroke-dasharray="9,4,2,4" />
+
+    <!-- Step 4 sharp dash-dot frame (bottom-left) -->
+    <rect x="95" y="316" width="310" height="100" rx="0" ry="0"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.6" stroke-dasharray="9,4,2,4" />
+
+    <!-- Step 3 sharp dash-dot frame (bottom-right) -->
+    <rect x="420" y="316" width="324" height="100" rx="0" ry="0"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.6" stroke-dasharray="9,4,2,4" />
+
+    <!-- Step 1 upper sweeping sky-blue curved block arrow (Gold 1 -> Gold 3) -->
+    <path d="M 145 216 C 158 170, 320 169, 342 203 L 348 200 L 341 215 L 328 207 L 334 205 C 313 176, 166 177, 155 216 Z"
+          fill="var(--c2-tint)" />
+
+    <!-- Step 1 lower sweeping sky-blue curved block arrow (Gold 3 -> Gold 1) -->
+    <path d="M 361 262 C 348 308, 186 309, 164 275 L 158 278 L 165 263 L 178 271 L 172 273 C 193 302, 340 301, 351 262 Z"
+          fill="var(--c2-tint)" />
+
+    <!-- Step 1 two horizontal light steel-blue block arrows between the 3 gold boxes -->
+    <polygon points="184,235.5 204,235.5 204,232 213,239 204,246 204,242.5 184,242.5" fill="var(--c1-tint)" />
+    <polygon points="289,235.5 309,235.5 309,232 318,239 309,246 309,242.5 289,242.5" fill="var(--c1-tint)" />
+
+    <!-- Big solid steel-blue downward block arrow: LDA model -> 主题特征得分 -->
+    <polygon points="691,172 705,172 705,330 712,330 698,345 684,330 691,330" fill="var(--c1-tint)" />
+  </svg>
+
+  <!-- Outer title & Step labels -->
+  <div class="outer-title" data-edit="1">研究流程图</div>
+  <div class="step-label lbl-s1" data-edit="1">Step1</div>
+  <div class="step-label lbl-s2" data-edit="1">Step2</div>
+  <div class="step-label lbl-s3" data-edit="1">Step3</div>
+  <div class="step-label lbl-s4" data-edit="1">Step4</div>
+
+  <!-- Left & Right metallic silver endpoint ovals -->
+  <div class="endpoint-oval endpoint-left" data-edit="1">问题<br>输入</div>
+  <div class="endpoint-oval endpoint-right" data-edit="1">问题<br>求解</div>
+
+  <!-- Step 1 top floating dark-navy method circles -->
+  <div class="navy-circle nc-nltk" data-edit="1">NLTK</div>
+  <div class="navy-circle nc-range" data-edit="1">[-1,1]</div>
+
+  <!-- Step 2 top floating aqua-teal statistical ovals -->
+  <div class="aqua-oval ao-desc" data-edit="1">描述性<br>统计</div>
+  <div class="aqua-oval ao-reg" data-edit="1">回归<br>分析</div>
+
+  <!-- Step 1 main row cards -->
+  <div class="flow-card s1-c1" data-edit="1">数据<br>预处理</div>
+  <div class="flow-card s1-c2" data-edit="1">初步情感<br>分析</div>
+  <div class="flow-card s1-c3" data-edit="1">情感<br>得分</div>
+
+  <!-- Step 1 three gold predefined-process indicator boxes -->
+  <div class="gold-box gb-1" data-edit="1">评分<br>指标</div>
+  <div class="gold-box gb-2" data-edit="1">效用<br>评分</div>
+  <div class="gold-box gb-3" data-edit="1">频次<br>统计</div>
+
+  <!-- Step 2 main row cards -->
+  <div class="flow-card s2-c1" data-edit="1">数据<br>可视化</div>
+  <div class="flow-card s2-c2" data-edit="1">相关性<br>分析</div>
+  <div class="flow-card s2-c3" data-edit="1">LDA 模型</div>
+
+  <!-- Step 2 FIVE INDEXES solid green box + 5 vertical olive-green strips -->
+  <div class="index-hub" data-edit="1">五维指标</div>
+  <div class="dim-strip ds-1" data-edit="1">规模</div>
+  <div class="dim-strip ds-2" data-edit="1">质量</div>
+  <div class="dim-strip ds-3" data-edit="1">服务</div>
+  <div class="dim-strip ds-4" data-edit="1">价格</div>
+  <div class="dim-strip ds-5" data-edit="1">外观</div>
+
+  <!-- Italic weight annotation along dashed line -->
+  <div class="weight-label" data-edit="1">权重</div>
+
+  <!-- Step 4 main row cards (Right -> Left) -->
+  <div class="flow-card s4-c1" data-edit="1">决策<br>建议</div>
+  <div class="flow-card s4-c2" data-edit="1">分布滞后<br>模型</div>
+  <div class="flow-card s4-c3" data-edit="1">时间序列<br>分析</div>
+
+  <!-- Step 3 main row cards (Right -> Left) -->
+  <div class="flow-card s3-c1" data-edit="1">系统<br>聚类</div>
+  <div class="flow-card s3-c2" data-edit="1">AHP</div>
+  <div class="flow-card s3-c3" data-edit="1">主题特征<br>得分</div>
+
+  <!-- Foreground SVG: short SmartArt block arrows between cards + crisp diagonal steel-blue dashed connectors -->
+  <svg class="svg-layer" viewBox="0 0 840 440" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="z-index:6;">
+    <!-- Top row short colored block arrows (L -> R), each matching source card color -->
+    <g filter="url(#arr-shadow)">
+      <polygon points="192,142 198,142 198,138.5 204.5,146 198,153.5 198,150 192,150" fill="var(--c4)" />
+      <polygon points="296,142 302,142 302,138.5 308.5,146 302,153.5 302,150 296,150" fill="var(--c3)" />
+      <polygon points="407,142 413,142 413,138.5 419.5,146 413,153.5 413,150 407,150" fill="var(--c5)" />
+      <polygon points="522,142 528,142 528,138.5 534.5,146 528,153.5 528,150 522,150" fill="var(--c2)" />
+      <polygon points="630,142 636,142 636,138.5 642.5,146 636,153.5 636,150 630,150" fill="var(--c6)" />
+
+      <!-- Bottom row short colored block arrows (R -> L), each matching source card color -->
+      <polygon points="642.5,369 636.5,369 636.5,365.5 630,373 636.5,380.5 636.5,377 642.5,377" fill="var(--c3)" />
+      <polygon points="534.5,369 528.5,369 528.5,365.5 522,373 528.5,380.5 528.5,377 534.5,377" fill="var(--c3-tint)" />
+      <polygon points="419.5,369 413.5,369 413.5,365.5 407,373 413.5,380.5 413.5,377 419.5,377"
+               style="fill: #b99f4c; fill: color-mix(in srgb, var(--c4-tint) 33%, var(--c3-tint) 67%);" />
+      <polygon points="308.5,369 302.5,369 302.5,365.5 296,373 302.5,380.5 302.5,377 308.5,377"
+               style="fill: #bd864b; fill: color-mix(in srgb, var(--c4-tint) 67%, var(--c3-tint) 33%);" />
+      <polygon points="204.5,369 198.5,369 198.5,365.5 192,373 198.5,380.5 198.5,377 204.5,377" fill="var(--c4-tint)" />
+    </g>
+
+    <!-- Steel-blue dashed arrows from top floating circles/ovals into main row -->
+    <line x1="239" y1="95" x2="262" y2="119" stroke="var(--c1)" stroke-width="1.5" stroke-dasharray="5,3.5" marker-end="url(#blue-arr)" />
+    <line x1="334" y1="87" x2="348" y2="119" stroke="var(--c1)" stroke-width="1.5" stroke-dasharray="5,3.5" marker-end="url(#blue-arr)" />
+    <line x1="495" y1="87" x2="476" y2="119" stroke="var(--c1)" stroke-width="1.5" stroke-dasharray="5,3.5" marker-end="url(#blue-arr)" />
+    <line x1="600" y1="85" x2="582" y2="119" stroke="var(--c1)" stroke-width="1.5" stroke-dasharray="5,3.5" marker-end="url(#blue-arr)" />
+
+    <!-- Fan of 3 straight dashed arrows from Emotional score (情感得分) down to the 3 gold boxes -->
+    <line x1="354" y1="172" x2="183" y2="225" stroke="var(--c1)" stroke-width="1.45" stroke-dasharray="6,4" marker-end="url(#blue-arr)" />
+    <line x1="354" y1="172" x2="256" y2="215" stroke="var(--c1)" stroke-width="1.45" stroke-dasharray="6,4" marker-end="url(#blue-arr)" />
+    <line x1="354" y1="172" x2="354" y2="215" stroke="var(--c1)" stroke-width="1.45" stroke-dasharray="6,4" marker-end="url(#blue-arr)" />
+
+    <!-- V-shaped converging dashed connectors from Gold 1 & Gold 3 down to 分布滞后模型 -->
+    <line x1="146" y1="263" x2="248" y2="345" stroke="var(--c1)" stroke-width="1.45" stroke-dasharray="6,4" marker-end="url(#blue-arr)" />
+    <line x1="354" y1="263" x2="252" y2="345" stroke="var(--c1)" stroke-width="1.45" stroke-dasharray="6,4" marker-end="url(#blue-arr)" />
+
+    <!-- Straight diagonal dashed arrow: LDA model -> 五维指标 (cleanly clears all 5 vertical bars) -->
+    <line x1="678" y1="172" x2="476" y2="227" stroke="var(--c1)" stroke-width="1.45" stroke-dasharray="6,4" marker-end="url(#blue-arr)" />
+
+    <!-- Solid thin steel-blue arrow: 五维指标 -> 5 vertical strips -->
+    <line x1="515" y1="248" x2="541" y2="248" stroke="var(--c1)" stroke-width="1.45" marker-end="url(#blue-arr)" />
+
+    <!-- Straight diagonal dashed arrow: AHP -> 五维指标 (labeled 权重, matching original direction & layout) -->
+    <line x1="576" y1="346" x2="476" y2="268" stroke="var(--c1)" stroke-width="1.45" stroke-dasharray="6,4" marker-end="url(#blue-arr)" />
+  </svg>
+</div>
+</body>
+</html>

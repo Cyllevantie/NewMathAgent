@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m109 生态三E综合评价与管理决策框架</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --on-accent: #FFFFFF;
+    --ink-primary: #000000;
+    --ink-secondary: #262626;
+    --ink-muted: #595959;
+    --grid-line: #D9D9D9;
+
+    /* c1: Center Hub Blue, Outer Dashed Frame Blue, Bottom Spine Light Blue */
+    --c1: #2E75B6;
+    --c1-soft: #5B9BD5;
+    --c1-tint: #D9E8F7;
+    --c1-ink: #1F4E79;
+
+    /* c2: Bottom 2x2 Deep Navy-Royal Blue & Inner Sub-Zone Dashed Blue */
+    --c2: #2F5597;
+    --c2-soft: #E8EEF7;
+    --c2-tint: #CFDDF1;
+    --c2-ink: #1B3664;
+
+    /* c3: Third E Vivid Green, Second E Forest Green, Chips & Lungs Sage Green */
+    --c3: #70AD47;
+    --c3-ink: #548235;
+    --c3-soft: #A9D18E;
+    --c3-tint: #C5E0B4;
+
+    /* c4: First E Bright Red Header & Coral-Red Child Boxes */
+    --c4: #FF0000;
+    --c4-soft: #FF4343;
+    --c4-tint: #FFD6D6;
+    --c4-ink: #B30000;
+
+    /* c5: Top Governance Gold, Pale Lemon Yellow, Arrow Gold & Head Icon */
+    --c5: #FFD966;
+    --c5-soft: #FFFF99;
+    --c5-tint: #FFE699;
+    --c5-ink: #E0B224;
+
+    /* c6: Dark Charcoal Inward Block Arrows */
+    --c6: #262626;
+    --c6-soft: #EFEFEF;
+    --c6-tint: #D9D9D9;
+    --c6-ink: #000000;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 468px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  .bg-svg,
+  .frame-svg,
+  .wire-svg {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 468px;
+    pointer-events: none;
+  }
+
+  .bg-svg { z-index: 1; }
+  .frame-svg { z-index: 2; }
+  .wire-svg { z-index: 3; }
+
+  /* Top governance row */
+  .top-box {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--ink-primary);
+    font-weight: 600;
+    z-index: 4;
+  }
+
+  .top-box.side {
+    top: 13px;
+    width: 144px;
+    height: 56px;
+    border-radius: 9px;
+    background: var(--c5-soft);
+    border: 0.9px solid color-mix(in srgb, var(--c5-ink) 42%, transparent);
+    box-shadow: 0 2px 7px rgba(0, 0, 0, 0.22);
+    font-size: 16px;
+    line-height: 1.24;
+    padding: 4px 8px;
+  }
+
+  .top-box.left { left: 158px; }
+  .top-box.right { left: 498px; }
+
+  .top-box.center {
+    left: 334px;
+    top: 14px;
+    width: 132px;
+    height: 46px;
+    border-radius: 8px;
+    background: var(--c5);
+    border: 0.9px solid color-mix(in srgb, var(--c5-ink) 48%, transparent);
+    box-shadow: 0 2px 7px rgba(0, 0, 0, 0.24);
+    font-size: 16px;
+    line-height: 1.15;
+    padding: 4px 6px;
+  }
+
+  /* Top-right head with gears vector */
+  .head-icon {
+    position: absolute;
+    left: 676px;
+    top: 13px;
+    width: 69px;
+    height: 82px;
+    z-index: 4;
+  }
+
+  /* Third E Evaluation banner straddling top dashed border */
+  .banner-3e {
+    position: absolute;
+    left: 297px;
+    top: 105px;
+    width: 206px;
+    height: 56px;
+    border-radius: 8px;
+    background: var(--c3);
+    color: var(--on-accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 19.5px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    z-index: 5;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  }
+
+  /* Straddling headers for First E & Second E */
+  .e-hdr {
+    position: absolute;
+    height: 27px;
+    border-radius: 5px;
+    color: var(--on-accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    z-index: 5;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.26);
+  }
+
+  .e-hdr.e1 {
+    left: 76px;
+    top: 165px;
+    width: 156px;
+    background: var(--c4);
+  }
+
+  .e-hdr.e2 {
+    left: 568px;
+    top: 184px;
+    width: 166px;
+    background: var(--c3-ink);
+  }
+
+  /* First E child red boxes */
+  .e1-box {
+    position: absolute;
+    top: 210px;
+    width: 113px;
+    height: 60px;
+    border-radius: 9px;
+    background: var(--c4-soft);
+    border: 1.2px solid var(--c4);
+    color: var(--ink-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.5px;
+    font-weight: 500;
+    line-height: 1.22;
+    padding: 2px 5px;
+    z-index: 4;
+  }
+
+  .e1-box.left { left: 39px; }
+  .e1-box.right { left: 156px; }
+
+  /* Second E driver chips */
+  .e2-chip {
+    position: absolute;
+    top: 240px;
+    height: 25px;
+    border-radius: 4px;
+    background: var(--c3-soft);
+    border: 1.1px solid var(--c3-ink);
+    color: var(--ink-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.5px;
+    font-weight: 500;
+    line-height: 1;
+    padding: 0 3px;
+    z-index: 4;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.20);
+  }
+
+  .e2-chip.c1 { left: 532px; width: 67px; }
+  .e2-chip.c2 { left: 607px; width: 88px; }
+  .e2-chip.c3 { left: 703px; width: 57px; }
+
+  /* Central Hub Box */
+  .hub-box {
+    position: absolute;
+    left: 314px;
+    top: 210px;
+    width: 172px;
+    height: 50px;
+    border-radius: 8px;
+    background: var(--c1);
+    color: var(--on-accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    z-index: 5;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  }
+
+  /* Bottom 2x2 Deep Blue Synergy Boxes */
+  .bot-box {
+    position: absolute;
+    width: 120px;
+    border-radius: 9px;
+    background: var(--c2);
+    color: var(--on-accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-weight: 600;
+    padding: 4px 8px;
+    z-index: 4;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.28);
+  }
+
+  .bot-box.top-row {
+    top: 300px;
+    height: 46px;
+    font-size: 15px;
+    line-height: 1.15;
+  }
+
+  .bot-box.bot-row {
+    top: 363px;
+    height: 63px;
+    font-size: 14.5px;
+    line-height: 1.22;
+  }
+
+  .bot-box.left { left: 174px; }
+  .bot-box.right { left: 506px; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Layer 1: Pure-fill sage-green Lungs silhouette with crisp white bronchial tree cutout (zero strokes to prevent PDF stroke-through-text) -->
+  <svg class="bg-svg" viewBox="0 0 800 468" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <path id="left-lobe"
+            d="M 366 168
+               C 365 135, 355 102, 336 95
+               C 316 88, 275 108, 240 137
+               C 202 168, 174 210, 158 258
+               C 145 297, 143 345, 152 385
+               C 160 422, 178 449, 195 456
+               C 212 463, 248 450, 282 434
+               C 318 416, 342 392, 350 356
+               C 356 328, 358 286, 359 246
+               C 360 218, 366 196, 366 168 Z"/>
+      <path id="right-lobe"
+            d="M 434 168
+               C 435 135, 445 102, 464 95
+               C 484 88, 525 108, 560 137
+               C 598 168, 626 210, 642 258
+               C 655 297, 657 345, 648 385
+               C 640 422, 622 449, 605 456
+               C 588 463, 552 450, 518 434
+               C 482 416, 458 392, 450 356
+               C 444 328, 442 286, 441 246
+               C 440 218, 434 196, 434 168 Z"/>
+    </defs>
+
+    <!-- Trachea vertical stem rising behind Management & Third E (outer rim stops at Third E; seamless sage join below) -->
+    <rect x="373.5" y="60.5" width="53" height="52" fill="var(--c3-soft)"/>
+    <rect x="374.7" y="61.5" width="50.6" height="52" fill="var(--c3-tint)"/>
+    <!-- Seamless sage-green bridge from trachea into upper lungs & carina (hidden behind Third E & Hub Box) -->
+    <rect x="358" y="156" width="84" height="58" fill="var(--c3-tint)"/>
+
+    <!-- Trachea horizontal white lumen cutouts (behind upward arrow) -->
+    <rect x="386" y="69" width="28" height="11.5" rx="2.4" fill="var(--c3-soft)"/>
+    <rect x="387" y="70" width="26" height="9.5" rx="2" fill="var(--canvas-bg)"/>
+    <rect x="386" y="87" width="28" height="12.5" rx="2.4" fill="var(--c3-soft)"/>
+    <rect x="387" y="88" width="26" height="10.5" rx="2" fill="var(--canvas-bg)"/>
+
+    <!-- Left & Right Lung Lobes: subtle 1.1px soft-green rim via scaled underlay + crisp sage-green fill -->
+    <use href="#left-lobe" fill="var(--c3-soft)" transform="translate(255, 275) scale(1.011, 1.007) translate(-255, -275)"/>
+    <use href="#left-lobe" fill="var(--c3-tint)"/>
+    <use href="#right-lobe" fill="var(--c3-soft)" transform="translate(545, 275) scale(1.011, 1.007) translate(-545, -275)"/>
+    <use href="#right-lobe" fill="var(--c3-tint)"/>
+
+    <!-- Seamless sage-green hilum/carina fill above Center Hub (covers lobe inner rim seams seamlessly) -->
+    <path d="M 358 158 L 442 158 L 442 214 L 358 214 Z" fill="var(--c3-tint)"/>
+
+    <!-- Small white notches between trachea & upper inner lung apices peeking just below Third E -->
+    <path d="M 353 158 L 374.5 158 L 374.5 162 C 371 172, 358 172, 353 161 Z" fill="var(--c3-soft)"/>
+    <path d="M 354.2 157 L 373.4 157 L 373.4 161.5 C 370 170.5, 359 170.5, 354.2 160.5 Z" fill="var(--canvas-bg)"/>
+    <path d="M 447 158 L 425.5 158 L 425.5 162 C 429 172, 442 172, 447 161 Z" fill="var(--c3-soft)"/>
+    <path d="M 445.8 157 L 426.6 157 L 426.6 161.5 C 430 170.5, 441 170.5, 445.8 160.5 Z" fill="var(--canvas-bg)"/>
+
+    <!-- Symmetric pure-fill white bronchial tree cutout (exact horizontal mirror across x=400, zero strokes) -->
+    <path d="M 388 152
+             L 388 174
+             C 388 186, 366 193, 336 203
+             C 316 193, 303 175, 293 156
+             C 288 147, 274 150, 272 160
+             C 271 174, 286 197, 309 216
+             C 289 229, 264 252, 240 282
+             C 226 300, 217 320, 211 338
+             C 208 345, 218 349, 224 342
+             C 234 326, 248 304, 266 284
+             C 282 266, 297 254, 309 245
+             C 306 260, 306 274, 309 282
+             C 312 289, 323 289, 326 281
+             C 330 269, 335 247, 347 229
+             C 363 207, 384 196, 400 196
+             C 416 196, 437 207, 453 229
+             C 465 247, 470 269, 474 281
+             C 477 289, 488 289, 491 282
+             C 494 274, 494 260, 491 245
+             C 503 254, 518 266, 534 284
+             C 552 304, 566 326, 576 342
+             C 582 349, 592 345, 589 338
+             C 583 320, 574 300, 560 282
+             C 536 252, 511 229, 491 216
+             C 514 197, 529 174, 528 160
+             C 526 150, 512 147, 507 156
+             C 497 175, 484 193, 464 203
+             C 434 193, 412 186, 412 174
+             L 412 152 Z"
+          fill="var(--canvas-bg)"/>
+  </svg>
+
+  <!-- Layer 2: Crisp blue dashed outer & inner sub-zone frames (open paths stopping flush at straddling headers) -->
+  <svg class="frame-svg" viewBox="0 0 800 468" xmlns="http://www.w3.org/2000/svg">
+    <!-- Outer blue dashed container (stops flush at Third E banner edges x=297 & x=503) -->
+    <path d="M 503 129
+             L 743.5 129
+             A 54 54 0 0 1 797.5 183
+             L 797.5 388
+             A 54 54 0 0 1 743.5 442
+             L 56.5 442
+             A 54 54 0 0 1 2.5 388
+             L 2.5 183
+             A 54 54 0 0 1 56.5 129
+             L 297 129"
+          fill="none" stroke="var(--c1)" stroke-width="2.7" stroke-dasharray="8 3.5"/>
+
+    <!-- Left sub-zone dashed frame (stops flush at First E header edges x=76 & x=232) -->
+    <path d="M 232 178
+             L 254 178
+             A 22 22 0 0 1 276 200
+             L 276 264
+             A 22 22 0 0 1 254 286
+             L 54 286
+             A 22 22 0 0 1 32 264
+             L 32 200
+             A 22 22 0 0 1 54 178
+             L 76 178"
+          fill="none" stroke="var(--c2)" stroke-width="2.3" stroke-dasharray="7.5 3"/>
+
+    <!-- Right sub-zone dashed frame (stops flush at Second E header edges x=568 & x=734) -->
+    <path d="M 734 197
+             L 750 197
+             A 18 18 0 0 1 768 215
+             L 768 258
+             A 18 18 0 0 1 750 276
+             L 542 276
+             A 18 18 0 0 1 524 258
+             L 524 215
+             A 18 18 0 0 1 542 197
+             L 568 197"
+          fill="none" stroke="var(--c2)" stroke-width="2.3" stroke-dasharray="7.5 3"/>
+  </svg>
+
+  <!-- Layer 3: Arrows, black orthogonal tree brackets, and light-blue spine -->
+  <svg class="wire-svg" viewBox="0 0 800 468" xmlns="http://www.w3.org/2000/svg">
+    <!-- Top outward light-gold block arrow: Center -> Left (with thin black outline) -->
+    <polygon points="332,35 315,35 315,30 304,40 315,50 315,45 332,45"
+             fill="var(--c5-tint)" stroke="var(--ink-primary)" stroke-width="1" stroke-linejoin="miter"/>
+
+    <!-- Top outward light-gold block arrow: Center -> Right (with thin black outline) -->
+    <polygon points="468,35 485,35 485,30 496,40 485,50 485,45 468,45"
+             fill="var(--c5-tint)" stroke="var(--ink-primary)" stroke-width="1" stroke-linejoin="miter"/>
+
+    <!-- Bold pure-black upward block arrow: Third E -> Management -->
+    <polygon points="393,105 393,84 383.5,84 400,62 416.5,84 407,84 407,105"
+             fill="var(--ink-primary)"/>
+
+    <!-- First E pure-black orthogonal 2-way bracket (NO arrowheads) -->
+    <path d="M 154 192 L 154 201 M 95.5 210 L 95.5 201 L 212.5 201 L 212.5 210"
+          fill="none" stroke="var(--ink-primary)" stroke-width="2.2" stroke-linejoin="miter"/>
+
+    <!-- Second E pure-black orthogonal 3-way bracket (NO arrowheads, centered on each chip) -->
+    <path d="M 651 211 L 651 240 M 565.5 240 L 565.5 225 L 731.5 225 L 731.5 240"
+          fill="none" stroke="var(--ink-primary)" stroke-width="2.2" stroke-linejoin="miter"/>
+
+    <!-- Left inward dark-charcoal block arrow: First E sub-zone -> Center Hub -->
+    <polygon points="278,230 301,230 301,224.5 312.5,235 301,245.5 301,240 278,240"
+             fill="var(--c6)"/>
+
+    <!-- Right inward dark-charcoal block arrow: Second E sub-zone -> Center Hub -->
+    <polygon points="522,230 499,230 499,224.5 487.5,235 499,245.5 499,240 522,240"
+             fill="var(--c6)"/>
+
+    <!-- Bottom clean light-blue orthogonal spine (Center Hub -> 2x2 Matrix, NO dots or pills) -->
+    <path d="M 400 260 L 400 395 M 294 323 L 506 323 M 294 395 L 506 395"
+          fill="none" stroke="var(--c1-soft)" stroke-width="3.6" stroke-linecap="butt" stroke-linejoin="miter"/>
+  </svg>
+
+  <!-- Layer 4: Top Governance Row -->
+  <div class="top-box side left" data-edit="1">生态结构转型</div>
+  <div class="top-box center" data-edit="1">统筹管理决策</div>
+  <div class="top-box side right" data-edit="1">资源商品<br>价值转化</div>
+
+  <!-- Layer 4: Top-Right Gold Head Profile with Two Crisp Symmetric White Meshing Gears -->
+  <div class="head-icon">
+    <svg width="69" height="82" viewBox="0 0 69 82" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <path id="gear8"
+              d="M 8.04,-2.08 L 11.31,-2.10 L 11.31,2.10 L 8.04,2.08
+                 L 7.15,4.21 L 9.48,6.51 L 6.51,9.48 L 4.21,7.15
+                 L 2.08,8.04 L 2.10,11.31 L -2.10,11.31 L -2.08,8.04
+                 L -4.21,7.15 L -6.51,9.48 L -9.48,6.51 L -7.15,4.21
+                 L -8.04,2.08 L -11.31,2.10 L -11.31,-2.10 L -8.04,-2.08
+                 L -7.15,-4.21 L -9.48,-6.51 L -6.51,-9.48 L -4.21,-7.15
+                 L -2.08,-8.04 L -2.10,-11.31 L 2.10,-11.31 L 2.08,-8.04
+                 L 4.21,-7.15 L 6.51,-9.48 L 9.48,-6.51 L 7.15,-4.21 Z"/>
+      </defs>
+      <!-- Left-facing human head & neck silhouette -->
+      <path d="M 38 2
+               C 55 2, 67 14, 67 31
+               C 67 43, 62 52, 55 58
+               L 55 79 L 25 79 L 25 69
+               C 16 69, 11 66, 11 60
+               L 11 55
+               C 10 53, 9 52, 9 50
+               C 9 49, 10 48, 10 47
+               L 4 45
+               C 2.2 44.3, 2 42.5, 3.2 40.6
+               L 10.5 29.5
+               C 11 13.5, 22.5 2, 38 2 Z"
+            fill="var(--c5)" stroke="var(--c5-ink)" stroke-width="0.9" stroke-linejoin="round"/>
+      <!-- Upper-left 8-tooth white gear -->
+      <g transform="translate(33, 21.5)">
+        <use href="#gear8" transform="scale(0.92)" fill="var(--canvas-bg)" stroke="var(--c5-ink)" stroke-width="0.85" stroke-linejoin="round"/>
+        <circle cx="0" cy="0" r="3.9" fill="var(--c5)" stroke="var(--c5-ink)" stroke-width="0.8"/>
+      </g>
+      <!-- Lower-right 8-tooth white gear -->
+      <g transform="translate(47, 39.5)">
+        <use href="#gear8" transform="scale(0.98) rotate(22.5)" fill="var(--canvas-bg)" stroke="var(--c5-ink)" stroke-width="0.85" stroke-linejoin="round"/>
+        <circle cx="0" cy="0" r="4.2" fill="var(--c5)" stroke="var(--c5-ink)" stroke-width="0.8"/>
+      </g>
+    </svg>
+  </div>
+
+  <!-- Layer 5: Third E Evaluation Hero Banner -->
+  <div class="banner-3e" data-edit="1">第三 E：综合评价</div>
+
+  <!-- First E Header & Two Red Child Boxes -->
+  <div class="e-hdr e1" data-edit="1">第一 E：效率测度</div>
+  <div class="e1-box left" data-edit="1">系统本体<br>直接固碳<br>效率测度</div>
+  <div class="e1-box right" data-edit="1">衍生产品<br>间接固碳<br>效率测度</div>
+
+  <!-- Central Core Hub -->
+  <div class="hub-box" data-edit="1">系统固碳综合效能</div>
+
+  <!-- Second E Header & Three Light-Green Driver Chips -->
+  <div class="e-hdr e2" data-edit="1">第二 E：驱动估计</div>
+  <div class="e2-chip c1" data-edit="1">空间纬度</div>
+  <div class="e2-chip c2" data-edit="1">退化损耗率</div>
+  <div class="e2-chip c3" data-edit="1">GDP</div>
+
+  <!-- Bottom 2x2 Deep Blue Synergy Boxes -->
+  <div class="bot-box top-row left" data-edit="1">生态基质肥力</div>
+  <div class="bot-box top-row right" data-edit="1">生物多样性</div>
+  <div class="bot-box bot-row left" data-edit="1">经济综合<br>收益产出</div>
+  <div class="bot-box bot-row right" data-edit="1">社会文化<br>与公共<br>休闲价值</div>
+
+</div>
+</body>
+</html>

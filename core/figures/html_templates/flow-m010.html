@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m010 二阶电-热耦合机理建模与调控框架</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #222222;
+    --ink-muted: #555555;
+    --grid-line: #d0d7de;
+
+    /* Blue — 细粒度功率建模 */
+    --c1: #6c8ebf;
+    --c1-soft: #dae7f9;
+    --c1-tint: #c8dcf7;
+    --c1-ink: #111111;
+
+    /* Peach/Orange — 二阶电-热耦合建模 */
+    --c2: #d79b00;
+    --c2-soft: #fee3c8;
+    --c2-tint: #fcd4ad;
+    --c2-ink: #111111;
+
+    /* Lilac/Purple — 代数耦合求解与仿真 */
+    --c3: #9673a6;
+    --c3-soft: #e0d1e3;
+    --c3-tint: #d3bed7;
+    --c3-ink: #111111;
+
+    /* Butter Yellow — 外部数据与环境温度 */
+    --c4: #d6b656;
+    --c4-soft: #fef0c6;
+    --c4-tint: #fde7a8;
+    --c4-ink: #111111;
+
+    /* Mint/Sage Green — 模型应用 */
+    --c5: #82b366;
+    --c5-soft: #d3e8d3;
+    --c5-tint: #bfe0bf;
+    --c5-ink: #111111;
+
+    /* Slate — 辅助备用 */
+    --c6: #5c7c8a;
+    --c6-soft: #e4eef2;
+    --c6-tint: #cfe0e8;
+    --c6-ink: #111111;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: #ffffff;
+    font-family: "Arial", "Helvetica Neue", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 780px;
+    height: 760px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* Crisp vector connectors layer */
+  .wire-layer {
+    position: absolute;
+    inset: 0;
+    width: 780px;
+    height: 760px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Top Input 1: Database Cylinder */
+  .cylinder-wrap {
+    position: absolute;
+    left: 50px;
+    top: 19px;
+    width: 90px;
+    height: 89px;
+    z-index: 3;
+  }
+
+  .cylinder-label {
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    top: 31px;
+    bottom: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.2px;
+    font-weight: 700;
+    line-height: 1.26;
+    color: var(--ink-primary);
+    pointer-events: none;
+  }
+
+  /* Top Input 2: Ambient Temperature */
+  .ambient-box {
+    position: absolute;
+    left: 220px;
+    top: 49px;
+    width: 183px;
+    height: 37px;
+    background: var(--c4-soft);
+    border: 1.25px solid var(--ink-primary);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    z-index: 3;
+  }
+
+  /* Main rounded zone containers */
+  .zone {
+    position: absolute;
+    border: 1.35px solid var(--ink-primary);
+    z-index: 2;
+  }
+
+  .zone-blue {
+    left: 22px;
+    top: 129px;
+    width: 396px;
+    height: 290px;
+    background: var(--c1-soft);
+    border-radius: 42px;
+  }
+
+  .zone-orange {
+    left: 497px;
+    top: 37px;
+    width: 227px;
+    height: 409px;
+    background: var(--c2-soft);
+    border-radius: 34px;
+  }
+
+  .zone-purple {
+    left: 419px;
+    top: 485px;
+    width: 340px;
+    height: 256px;
+    background: var(--c3-soft);
+    border-radius: 36px;
+  }
+
+  .zone-green {
+    left: 20px;
+    top: 440px;
+    width: 336px;
+    height: 301px;
+    background: var(--c5-soft);
+    border-radius: 44px;
+  }
+
+  /* Bold black zone titles */
+  .zone-title {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--ink-primary);
+  }
+
+  /* Standard inner node box (inherits zone fill, crisp black border, regular weight) */
+  .node-box {
+    border: 1.1px solid var(--ink-primary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.2px;
+    font-weight: 400;
+    line-height: 1.32;
+    color: var(--ink-primary);
+  }
+
+  /* Blue zone internals */
+  .blue-sub {
+    position: absolute;
+    left: 21px;
+    top: 38px;
+    width: 159px;
+    height: 232px;
+    border: 1.1px solid var(--ink-primary);
+    border-radius: 24px;
+    background: var(--c1-soft);
+    padding: 18px 13px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .blue-item {
+    height: 40px;
+    border-radius: 8px;
+    background: var(--c1-soft);
+    padding: 0 6px;
+  }
+
+  .blue-r1 {
+    position: absolute;
+    left: 218px;
+    top: 52px;
+    width: 160px;
+    height: 80px;
+    border-radius: 14px;
+    background: var(--c1-soft);
+    padding: 6px 8px;
+  }
+
+  .blue-r2 {
+    position: absolute;
+    left: 218px;
+    top: 170px;
+    width: 160px;
+    height: 80px;
+    border-radius: 14px;
+    background: var(--c1-soft);
+    padding: 6px 8px;
+  }
+
+  /* Orange zone internals */
+  .orange-node {
+    position: absolute;
+    left: 38px;
+    width: 164px;
+    height: 80px;
+    border-radius: 13px;
+    background: var(--c2-soft);
+    padding: 6px 8px;
+  }
+
+  .orange-n1 { top: 57px; }
+  .orange-n2 { top: 183px; }
+  .orange-n3 { top: 303px; }
+
+  .arrow-label {
+    position: absolute;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--ink-primary);
+    z-index: 5;
+  }
+
+  /* Purple zone internals */
+  .purple-top {
+    position: absolute;
+    left: 36px;
+    top: 81px;
+    width: 268px;
+    height: 67px;
+    border-radius: 10px;
+    background: var(--c3-soft);
+    padding: 6px 10px;
+  }
+
+  .purple-brace {
+    position: absolute;
+    left: 32px;
+    top: 148px;
+    width: 276px;
+    height: 43px;
+    pointer-events: none;
+  }
+
+  .purple-vars {
+    position: absolute;
+    left: 32px;
+    top: 191px;
+    width: 276px;
+    height: 38px;
+    display: flex;
+    justify-content: space-between;
+    align-items: stretch;
+  }
+
+  .var-box {
+    width: 50px;
+    border-radius: 6px;
+    background: var(--c3-soft);
+    font-size: 14.5px;
+    font-weight: 400;
+  }
+
+  /* Green zone internals */
+  .green-node {
+    position: absolute;
+    left: 20px;
+    width: 296px;
+    border-radius: 8px;
+    background: var(--c5-soft);
+    padding: 4px 10px;
+  }
+
+  .green-n1 { top: 81px; height: 52px; }
+  .green-n2 { top: 147px; height: 59px; }
+  .green-n3 { top: 219px; height: 59px; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- External Input 1: Database Cylinder -->
+  <div class="cylinder-wrap">
+    <svg width="90" height="89" viewBox="0 0 90 89" xmlns="http://www.w3.org/2000/svg">
+      <path d="M 3,16 L 3,73 A 42,13.5 0 0 0 87,73 L 87,16 Z"
+            fill="var(--c4-soft)" stroke="var(--ink-primary)" stroke-width="2.1" stroke-linejoin="round"/>
+      <ellipse cx="45" cy="16" rx="42" ry="13.5"
+               fill="var(--c4-soft)" stroke="var(--ink-primary)" stroke-width="2.1"/>
+    </svg>
+    <div class="cylinder-label">
+      <div data-edit="1">多源实测</div>
+      <div data-edit="1">数据集</div>
+    </div>
+  </div>
+
+  <!-- External Input 2: Ambient Temperature -->
+  <div class="ambient-box" data-edit="1">外部环境温度</div>
+
+  <!-- Zone 1: Granular Power Modeling (Blue) -->
+  <div class="zone zone-blue">
+    <div class="zone-title" style="top: 11px;" data-edit="1">细粒度功率建模</div>
+
+    <div class="blue-sub">
+      <div class="node-box blue-item" data-edit="1">屏幕活动功耗</div>
+      <div class="node-box blue-item" data-edit="1">CPU 负载 / 频率</div>
+      <div class="node-box blue-item" data-edit="1">网络通信流量</div>
+      <div class="node-box blue-item" data-edit="1">电压 / 电流日志</div>
+    </div>
+
+    <div class="node-box blue-r1">
+      <div data-edit="1">组件级功率分解</div>
+      <div data-edit="1">与时间同步</div>
+    </div>
+
+    <div class="node-box blue-r2" data-edit="1">总功率需求</div>
+  </div>
+
+  <!-- Zone 2: Second-order Electro-thermal Modeling (Orange) -->
+  <div class="zone zone-orange">
+    <div class="zone-title" style="top: 10px;">
+      <div data-edit="1">二阶电-热</div>
+      <div data-edit="1">耦合建模</div>
+    </div>
+
+    <div class="node-box orange-node orange-n1">
+      <div data-edit="1">二阶戴维南 ECM</div>
+      <div data-edit="1">（电学模型）</div>
+    </div>
+
+    <div class="node-box orange-node orange-n2">
+      <div data-edit="1">热力学反馈回路</div>
+      <div data-edit="1">（热学模型）</div>
+    </div>
+
+    <div class="node-box orange-node orange-n3">
+      <div data-edit="1">Arrhenius 律更新</div>
+      <div data-edit="1">（动态容量）</div>
+    </div>
+  </div>
+
+  <!-- Unboxed floating arrow labels in Orange zone -->
+  <div class="arrow-label" style="left: 626px; top: 188px;" data-edit="1">焦耳热</div>
+  <div class="arrow-label" style="left: 626px; top: 311px;" data-edit="1">温度</div>
+
+  <!-- Zone 3: Algebraic Coupling Solver & Simulation (Purple) -->
+  <div class="zone zone-purple">
+    <div class="zone-title" style="top: 22px;">
+      <div data-edit="1">代数耦合求解与仿真</div>
+      <div data-edit="1">（连续时间）</div>
+    </div>
+
+    <div class="node-box purple-top">
+      <div data-edit="1">状态空间积分求解</div>
+      <div data-edit="1">（耦合微分方程组）</div>
+    </div>
+
+    <svg class="purple-brace" viewBox="0 0 276 43" xmlns="http://www.w3.org/2000/svg">
+      <path d="M 25,39 L 25,32 Q 25,21 39,21 L 124,21 Q 138,21 138,3 Q 138,21 152,21 L 237,21 Q 251,21 251,32 L 251,39"
+            fill="none" stroke="var(--ink-primary)" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+
+    <div class="purple-vars">
+      <div class="node-box var-box" data-edit="1">V</div>
+      <div class="node-box var-box" data-edit="1">I</div>
+      <div class="node-box var-box" data-edit="1">T</div>
+      <div class="node-box var-box" data-edit="1">SOC</div>
+    </div>
+  </div>
+
+  <!-- Zone 4: Model Application (Green) -->
+  <div class="zone zone-green">
+    <div class="zone-title" style="top: 21px;">
+      <div data-edit="1">模型应用</div>
+      <div data-edit="1">（分析与控制）</div>
+    </div>
+
+    <div class="node-box green-node green-n1">
+      <div data-edit="1">高精度 TTE 预测</div>
+      <div data-edit="1">（实时续航预报）</div>
+    </div>
+
+    <div class="node-box green-node green-n2">
+      <div data-edit="1">功能耗竭失效分析</div>
+      <div data-edit="1">（如低温高载下的电压塌缩）</div>
+    </div>
+
+    <div class="node-box green-node green-n3">
+      <div data-edit="1">阻抗感知动态调度</div>
+      <div data-edit="1">（主动物理控制，如智能限频）</div>
+    </div>
+  </div>
+
+  <!-- Crisp Black Orthogonal Arrow Connectors -->
+  <svg class="wire-layer" viewBox="0 0 780 760" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="8.2" markerHeight="8.2" orient="auto">
+        <path d="M 0.5,0.8 L 9.5,5 L 0.5,9.2 L 2.8,5 Z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- 1. Cylinder -> Blue Zone -->
+    <path d="M 137,63 L 192,63 L 192,128" fill="none"
+          stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arr)"/>
+
+    <!-- 2. Ambient Temperature -> Orange Zone -->
+    <path d="M 403,67.5 L 450,67.5 L 450,97 L 496,97" fill="none"
+          stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arr)"/>
+
+    <!-- 3. Inside Blue Zone: Sub-container -> Decomposition Box -->
+    <path d="M 202,264 L 221,264 L 221,221 L 239,221" fill="none"
+          stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr)"/>
+
+    <!-- 4. Inside Blue Zone: Decomposition Box -> Total Power Demand -->
+    <path d="M 320,261 L 320,298" fill="none"
+          stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr)"/>
+
+    <!-- 5. Blue Zone -> Orange Zone -->
+    <path d="M 418,274 L 457,274 L 457,241.5 L 496,241.5" fill="none"
+          stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arr)"/>
+
+    <!-- 6. Inside Orange Zone: Box 1 -> Box 2 -->
+    <path d="M 617,174 L 617,219" fill="none"
+          stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr)"/>
+
+    <!-- 7. Inside Orange Zone: Box 2 -> Box 3 -->
+    <path d="M 617,300 L 617,339" fill="none"
+          stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr)"/>
+
+    <!-- 8. Inside Orange Zone: Solid Feedback Loop Box 3 -> Box 1 -->
+    <path d="M 535,380 L 509,380 L 509,134 L 534,134" fill="none"
+          stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr)"/>
+
+    <!-- 9. Orange Zone -> Purple Zone -->
+    <path d="M 610.5,446 L 610.5,484" fill="none"
+          stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arr)"/>
+
+    <!-- 10. Purple Zone -> Green Zone -->
+    <path d="M 419,613 L 388,613 L 388,590.5 L 357,590.5" fill="none"
+          stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arr)"/>
+  </svg>
+
+</div>
+</body>
+</html>

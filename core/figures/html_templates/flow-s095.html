@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>纵向时间演进脊柱与分组对照试验流程图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #1E293B;
+    --ink-secondary: #475569;
+
+    --c1: #0072B2;
+    --c1-tint: #DDE6F4;
+    --c1-soft: #B4C9E4;
+    --c1-ink: #0B4F7C;
+
+    --c2: #D57128;
+    --c2-tint: #FCEADB;
+    --c2-soft: #F3CAA8;
+    --c2-ink: #9A4910;
+
+    --c3: #DF5353;
+    --c3-tint: #FCE7E7;
+    --c3-soft: #F4BEBE;
+    --c3-ink: #A32626;
+
+    --c4: #F0C646;
+    --c4-tint: #FDF6DB;
+    --c4-soft: #F5E094;
+    --c4-ink: #8C6806;
+
+    --c5: #2A7B76;
+    --c5-tint: #E4F2F1;
+    --c5-soft: #B9DCD9;
+    --c5-ink: #1B5450;
+
+    --c6: #64748B;
+    --c6-tint: #ECEFF3;
+    --c6-soft: #D6DCE5;
+    --c6-ink: #334155;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 1200px;
+    height: 540px;
+    background: var(--canvas-bg, #FFFFFF);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", sans-serif;
+    color: var(--ink-primary, #1E293B);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1200px;
+    height: 540px;
+    background: var(--canvas-bg, #FFFFFF);
+    overflow: hidden;
+  }
+
+  .m {
+    font-family: "Times New Roman", "Cambria Math", "STIXGeneral", Georgia, serif;
+    font-style: italic;
+  }
+
+  svg.stage-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1200px;
+    height: 540px;
+    pointer-events: none;
+  }
+
+  /* Legend texts */
+  .legend-text {
+    position: absolute;
+    left: 268px;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  .legend-c1 {
+    top: 10px;
+    color: var(--c1-ink, #0B4F7C);
+  }
+  .legend-c2 {
+    top: 37px;
+    color: var(--c2-ink, #9A4910);
+  }
+  .legend-monitor {
+    top: 72px;
+    color: var(--ink-primary, #1E293B);
+  }
+
+  /* Outer boundary annotations */
+  .sample-count {
+    position: absolute;
+    left: 12px;
+    top: 168px;
+    width: 128px;
+    text-align: center;
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--ink-primary, #1E293B);
+    white-space: nowrap;
+  }
+
+  .study-title {
+    position: absolute;
+    left: 1018px;
+    top: 168px;
+    width: 174px;
+    text-align: right;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: 0.3px;
+    color: var(--ink-primary, #1E293B);
+    white-space: nowrap;
+  }
+
+  /* Left baseline sample block */
+  .baseline-label {
+    position: absolute;
+    left: 12px;
+    top: 214px;
+    width: 128px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.32;
+    color: var(--ink-primary, #1E293B);
+  }
+  .baseline-sub {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 400;
+    color: var(--ink-secondary, #475569);
+    margin-top: 2px;
+  }
+
+  /* Subgroup panel */
+  .strata-header {
+    position: absolute;
+    left: 152px;
+    top: 117px;
+    width: 198px;
+    text-align: center;
+    font-size: 15.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--ink-primary, #1E293B);
+  }
+
+  .strata-panel {
+    position: absolute;
+    left: 162px;
+    top: 170px;
+    width: 178px;
+    height: 328px;
+    border-radius: 10px;
+    background: var(--c6-tint, #ECEFF3);
+    border: 1px solid var(--c6-soft, #D6DCE5);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 18px 14px;
+  }
+
+  .strata-card {
+    width: 100%;
+    height: 88px;
+    border-radius: 7px;
+    background: var(--canvas-bg, #FFFFFF);
+    border: 1.45px solid var(--ink-secondary, #475569);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 6px 8px;
+    line-height: 1.35;
+  }
+  .strata-card .sc-title {
+    font-size: 15.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1E293B);
+  }
+  .strata-card .sc-sub {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--ink-secondary, #475569);
+    margin-top: 2px;
+  }
+
+  /* Core screening / detection node */
+  .core-node {
+    position: absolute;
+    left: 368px;
+    top: 238px;
+    width: 92px;
+    height: 68px;
+    border-radius: 2px;
+    background: var(--canvas-bg, #FFFFFF);
+    border: 1.7px solid var(--ink-primary, #1E293B);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--ink-primary, #1E293B);
+  }
+
+  /* Timeline milestone captions */
+  .milestone-label {
+    position: absolute;
+    top: 288px;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.25;
+    color: var(--ink-primary, #1E293B);
+    white-space: nowrap;
+  }
+  .ml-1m {
+    left: 486px;
+    width: 80px;
+  }
+  .ml-3m {
+    left: 606px;
+    width: 80px;
+  }
+  .ml-24m {
+    left: 802px;
+    width: 180px;
+  }
+
+  /* Right terminal follow-up box */
+  .followup-node {
+    position: absolute;
+    left: 1076px;
+    top: 228px;
+    width: 106px;
+    height: 88px;
+    border-radius: 2px;
+    background: var(--canvas-bg, #FFFFFF);
+    border: 1.7px solid var(--ink-primary, #1E293B);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15.5px;
+    font-weight: 600;
+    line-height: 1.38;
+    color: var(--ink-primary, #1E293B);
+  }
+
+  /* Symmetric upper & lower trial branch arms */
+  .branch-box {
+    position: absolute;
+    border-radius: 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 10px 12px;
+  }
+
+  .branch-upper {
+    background: var(--c1-tint, #DDE6F4);
+    border: 1px solid var(--c1-soft, #B4C9E4);
+  }
+  .branch-upper .br-title {
+    color: var(--c1-ink, #0B4F7C);
+  }
+
+  .branch-lower {
+    background: var(--c2-tint, #FCEADB);
+    border: 1px solid var(--c2-soft, #F3CAA8);
+  }
+  .branch-lower .br-title {
+    color: var(--c2-ink, #9A4910);
+  }
+
+  .br-status {
+    left: 454px;
+    width: 144px;
+    height: 124px;
+  }
+  .br-trial {
+    left: 642px;
+    width: 224px;
+    height: 124px;
+  }
+
+  .br-upper-row {
+    top: 16px;
+  }
+  .br-lower-row {
+    top: 402px;
+  }
+
+  .br-title {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.32;
+  }
+  .br-trial .br-title {
+    font-size: 17.5px;
+  }
+  .br-n {
+    font-size: 15.5px;
+    font-weight: 500;
+    color: var(--ink-primary, #1E293B);
+    margin-top: 3px;
+    line-height: 1.25;
+  }
+  .br-note {
+    font-size: 13.5px;
+    font-weight: 400;
+    color: var(--ink-secondary, #475569);
+    margin-top: 5px;
+    line-height: 1.25;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Full-canvas crisp vector layer: enclosure, arrows, and monitoring vials -->
+  <svg class="stage-svg" viewBox="0 0 1200 540" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- Arrowheads -->
+      <marker id="arr-ink" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M0 1.2L9.5 5L0 8.8L2.2 5Z" fill="var(--ink-secondary, #475569)"/>
+      </marker>
+      <marker id="arr-c1" viewBox="0 0 10 10" refX="8.0" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M0 1.0L9.5 5L0 9.0L2.0 5Z" fill="var(--c1, #0072B2)"/>
+      </marker>
+      <marker id="arr-c2" viewBox="0 0 10 10" refX="8.0" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M0 1.0L9.5 5L0 9.0L2.0 5Z" fill="var(--c2, #D57128)"/>
+      </marker>
+
+      <!-- Clean flat academic monitoring sample tube icon -->
+      <symbol id="vial-icon" viewBox="0 0 20 52">
+        <!-- Screw cap -->
+        <rect x="4" y="1" width="12" height="5.5" rx="1.6"
+              fill="var(--c6-soft, #D6DCE5)" stroke="var(--ink-secondary, #475569)" stroke-width="1.35"/>
+        <line x1="6.5" y1="3.8" x2="13.5" y2="3.8"
+              stroke="var(--ink-secondary, #475569)" stroke-width="1.15" opacity="0.7"/>
+        <!-- Upper glass neck collar -->
+        <rect x="3" y="6.2" width="14" height="2.4" rx="0.8"
+              fill="var(--c6-tint, #ECEFF3)" stroke="var(--ink-secondary, #475569)" stroke-width="1.2"/>
+        <!-- Tube body backdrop -->
+        <path d="M4.5 8.6H15.5V43C15.5 47.4 13.0 50.5 10 50.5C7.0 50.5 4.5 47.4 4.5 43Z"
+              fill="var(--canvas-bg, #FFFFFF)" stroke="var(--ink-secondary, #475569)" stroke-width="1.35"/>
+        <!-- Mid-layer amber indicator band -->
+        <rect x="5.3" y="19.5" width="9.4" height="8.2"
+              fill="var(--c4, #F0C646)"/>
+        <!-- Lower core crimson indicator liquid -->
+        <path d="M5.3 27.7H14.7V42.8C14.7 46.7 12.6 49.4 10 49.4C7.4 49.4 5.3 46.7 5.3 42.8Z"
+              fill="var(--c3, #DF5353)"/>
+        <!-- Subtle separation line -->
+        <line x1="5.3" y1="27.7" x2="14.7" y2="27.7"
+              stroke="var(--canvas-bg, #FFFFFF)" stroke-width="1.1" opacity="0.75"/>
+        <!-- Crisp vertical glass reflection highlight -->
+        <rect x="6.5" y="11" width="1.7" height="33" rx="0.85"
+              fill="var(--canvas-bg, #FFFFFF)" opacity="0.45"/>
+        <!-- Outer tube outline crisp pass -->
+        <path d="M4.5 8.6H15.5V43C15.5 47.4 13.0 50.5 10 50.5C7.0 50.5 4.5 47.4 4.5 43Z"
+              fill="none" stroke="var(--ink-secondary, #475569)" stroke-width="1.35"/>
+      </symbol>
+    </defs>
+
+    <!-- Cruciform dashed outer stage enclosure -->
+    <g data-edit="arrow">
+      <path d="M6 200H146V108H356V200H1194V344H356V516H146V344H6Z"
+            fill="none" stroke="var(--ink-secondary, #475569)" stroke-width="1.65"
+            stroke-dasharray="7.5 5" stroke-linejoin="miter"/>
+    </g>
+
+    <!-- Top-left legend arrows & icon -->
+    <g data-edit="arrow">
+      <line x1="176" y1="19" x2="255" y2="19"
+            stroke="var(--c1, #0072B2)" stroke-width="2.2" marker-end="url(#arr-c1)"/>
+      <line x1="176" y1="46" x2="255" y2="46"
+            stroke="var(--c2, #D57128)" stroke-width="2.2" marker-end="url(#arr-c2)"/>
+    </g>
+    <g data-edit="illustration">
+      <use href="#vial-icon" x="236" y="64" width="15" height="36"/>
+    </g>
+
+    <!-- Baseline sample tube icon -->
+    <g data-edit="illustration">
+      <use href="#vial-icon" x="64" y="270" width="21" height="52"/>
+    </g>
+
+    <!-- Main horizontal temporal spine lines -->
+    <g data-edit="arrow">
+      <!-- Baseline sample to subgroup panel -->
+      <line x1="98" y1="272" x2="162" y2="272"
+            stroke="var(--ink-secondary, #475569)" stroke-width="1.95"/>
+      <!-- Subgroup panel to core detection node -->
+      <line x1="340" y1="272" x2="368" y2="272"
+            stroke="var(--ink-secondary, #475569)" stroke-width="1.95"/>
+      <!-- Core detection node to 5-year follow-up box -->
+      <line x1="460" y1="272" x2="1064" y2="272"
+            stroke="var(--ink-secondary, #475569)" stroke-width="2.05" marker-end="url(#arr-ink)"/>
+    </g>
+
+    <!-- Timeline milestone monitoring tube icons -->
+    <g data-edit="illustration">
+      <!-- 1 month -->
+      <use href="#vial-icon" x="517" y="216" width="18" height="46"/>
+      <!-- 3 months -->
+      <use href="#vial-icon" x="637" y="216" width="18" height="46"/>
+      <!-- Up to 24 months (5 evenly spaced recurring points) -->
+      <use href="#vial-icon" x="807" y="216" width="18" height="46"/>
+      <use href="#vial-icon" x="845" y="216" width="18" height="46"/>
+      <use href="#vial-icon" x="883" y="216" width="18" height="46"/>
+      <use href="#vial-icon" x="921" y="216" width="18" height="46"/>
+      <use href="#vial-icon" x="959" y="216" width="18" height="46"/>
+    </g>
+
+    <!-- Upper branching arrows (negative / low-risk arm) -->
+    <g data-edit="arrow">
+      <line x1="526" y1="191" x2="526" y2="152"
+            stroke="var(--c1, #0072B2)" stroke-width="2.2" marker-end="url(#arr-c1)"/>
+      <line x1="606" y1="78" x2="632" y2="78"
+            stroke="var(--c1, #0072B2)" stroke-width="2.2" marker-end="url(#arr-c1)"/>
+    </g>
+
+    <!-- Lower branching arrows (positive / high-risk arm) -->
+    <g data-edit="arrow">
+      <line x1="526" y1="353" x2="526" y2="391"
+            stroke="var(--c2, #D57128)" stroke-width="2.2" marker-end="url(#arr-c2)"/>
+      <line x1="606" y1="464" x2="632" y2="464"
+            stroke="var(--c2, #D57128)" stroke-width="2.2" marker-end="url(#arr-c2)"/>
+    </g>
+  </svg>
+
+  <!-- Legend labels -->
+  <div class="legend-text legend-c1" data-edit="text">阴性 / 低风险分支</div>
+  <div class="legend-text legend-c2" data-edit="text">阳性 / 高风险分支</div>
+  <div class="legend-text legend-monitor" data-edit="text">周期性状态监测采样</div>
+
+  <!-- Outer dashed boundary annotations -->
+  <div class="sample-count" data-edit="text"><span class="m">n</span> = 5,200</div>
+  <div class="study-title" data-edit="text">纵向队列主研究</div>
+
+  <!-- Baseline initial sample label -->
+  <div class="baseline-label" data-edit="text">
+    基线初始样本
+    <span class="baseline-sub">（干预前采集）</span>
+  </div>
+
+  <!-- Subgroup stratification header & stacked cards -->
+  <div class="strata-header" data-edit="text">队列筛选与<br>分层纳入</div>
+  <div class="strata-panel" data-edit="card">
+    <div class="strata-card" data-edit="card">
+      <div class="sc-title">Ⅰ / Ⅱ 型</div>
+      <div class="sc-sub">标准演进亚组</div>
+    </div>
+    <div class="strata-card" data-edit="card">
+      <div class="sc-title">Ⅲ 型</div>
+      <div class="sc-sub">复杂特征亚组</div>
+    </div>
+    <div class="strata-card" data-edit="card">
+      <div class="sc-title">边界型</div>
+      <div class="sc-sub">可干预扩展组</div>
+    </div>
+  </div>
+
+  <!-- Core baseline screening / detection node -->
+  <div class="core-node" data-edit="card">
+    基准检测<br>特征筛查
+  </div>
+
+  <!-- Milestone captions under timeline spine -->
+  <div class="milestone-label ml-1m" data-edit="text">1月</div>
+  <div class="milestone-label ml-3m" data-edit="text">3月</div>
+  <div class="milestone-label ml-24m" data-edit="text">持续至 24月</div>
+
+  <!-- Right terminal long-term follow-up node -->
+  <div class="followup-node" data-edit="card">
+    5年长期<br>追踪验证
+  </div>
+
+  <!-- Upper arm: Negative / low-risk control trial A -->
+  <div class="branch-box branch-upper br-status br-upper-row" data-edit="card">
+    <div class="br-title">阴性 / 低风险<br>状态分组</div>
+    <div class="br-note">（评估后稳定）</div>
+  </div>
+  <div class="branch-box branch-upper br-trial br-upper-row" data-edit="card">
+    <div class="br-title">对照试验 A</div>
+    <div class="br-n">（<span class="m">n</span> = 1,240）</div>
+    <div class="br-note">低强度常规随访对照</div>
+  </div>
+
+  <!-- Lower arm: Positive / high-risk intervention trial B -->
+  <div class="branch-box branch-lower br-status br-lower-row" data-edit="card">
+    <div class="br-title">阳性 / 高风险<br>状态分组</div>
+    <div class="br-note">（评估后预警）</div>
+  </div>
+  <div class="branch-box branch-lower br-trial br-lower-row" data-edit="card">
+    <div class="br-title">干预试验 B</div>
+    <div class="br-n">（<span class="m">n</span> = 240）</div>
+    <div class="br-note">强化干预与效果验证</div>
+  </div>
+
+</div>
+</body>
+</html>

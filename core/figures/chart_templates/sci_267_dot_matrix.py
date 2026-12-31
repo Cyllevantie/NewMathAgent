@@ -14,7 +14,7 @@ import numpy as np
 _NMA_ROOT = str(Path(__file__).resolve().parents[3]) if len(Path(__file__).resolve().parents) >= 4 and (Path(__file__).resolve().parents[3] / "core" / "figures").is_dir() else r"C:\Users\Cyl\Downloads\NewMathAgent"
 if _NMA_ROOT not in sys.path and Path(_NMA_ROOT).is_dir():
     sys.path.insert(0, _NMA_ROOT)
-from core.figures.plot_utils import get_palette  # noqa: E402
+from core.figures.plot_utils import get_colormap, get_palette  # noqa: E402
 
 plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "Noto Sans CJK SC", "DejaVu Sans"]
 plt.rcParams["axes.unicode_minus"] = False
@@ -29,7 +29,7 @@ def _resolve_colormap():
     custom_env = os.environ.get("NMA_FIG_CUSTOM_COLORS", "").strip()
 
     if cmap_env:
-        return plt.get_cmap(cmap_env)
+        return get_colormap(cmap_env)
     if pal_env or custom_env:
         pal = list(get_palette("auto"))
         if len(pal) >= 3:
@@ -50,7 +50,7 @@ def _resolve_legend_circle_color():
         if pal:
             return pal[0]
     if cmap_env:
-        return plt.get_cmap(cmap_env)(0.65)
+        return get_colormap(cmap_env)(0.65)
     return "#818181"
 
 
@@ -97,10 +97,10 @@ def build_figure() -> plt.Figure:
     norm = Normalize(vmin=0.0, vmax=1.0)
     legend_color = _resolve_legend_circle_color()
 
-    fig = plt.figure(figsize=(10.30, 4.73), dpi=240, facecolor="#FFFFFF")
+    fig = plt.figure(figsize=(10.30, 4.35), dpi=240, facecolor="#FFFFFF")
 
-    # Main dot plot axes positioned to match reference whitespace and aspect ratio
-    ax = fig.add_axes([0.210, 0.235, 0.545, 0.475])
+    # Main dot plot axes positioned cleanly without excess top dead whitespace
+    ax = fig.add_axes([0.210, 0.250, 0.545, 0.620])
     ax.set_facecolor("#FFFFFF")
 
     nrows, ncols = pct.shape
@@ -151,7 +151,7 @@ def build_figure() -> plt.Figure:
     ax.spines["bottom"].set_color("#111111")
 
     # Right-side size legend axes ("组内占比 (%)")
-    ax_leg = fig.add_axes([0.775, 0.500, 0.180, 0.220])
+    ax_leg = fig.add_axes([0.775, 0.575, 0.180, 0.255])
     ax_leg.set_xlim(0.0, 1.0)
     ax_leg.set_ylim(0.0, 1.0)
     ax_leg.axis("off")
@@ -178,10 +178,10 @@ def build_figure() -> plt.Figure:
             ha="center", va="center", fontsize=11.0, color="#111111",
         )
 
-    # Right-side horizontal colorbar ("组内特征 / 归一化均值")
-    cax = fig.add_axes([0.806, 0.235, 0.118, 0.046])
-    grad = np.linspace(0.0, 1.0, 256).reshape(1, -1)
-    cax.imshow(grad, aspect="auto", cmap=cmap, vmin=0.0, vmax=1.0, extent=[0.0, 1.0, 0.0, 1.0])
+    # Right-side horizontal colorbar ("组内特征 / 归一化均值") — pure vector so SVG live-recolors cleanly
+    cax = fig.add_axes([0.806, 0.260, 0.118, 0.055])
+    grad = np.linspace(0.0, 1.0, 64).reshape(1, -1)
+    cax.pcolormesh(np.linspace(0.0, 1.0, 65), [0.0, 1.0], grad, cmap=cmap, vmin=0.0, vmax=1.0, shading="flat", rasterized=False)
     cax.set_yticks([])
     cax.set_xticks([0.0, 0.5, 1.0])
     cax.set_xticklabels(["0", "0.5", "1.0"], fontsize=11.0, color="#111111")
@@ -193,8 +193,8 @@ def build_figure() -> plt.Figure:
 
     cax.set_title("组内特征\n归一化均值", fontsize=12.0, color="#111111", pad=8, linespacing=1.18)
 
-    # Bold lowercase panel label 'a' matching Nature style
-    fig.text(0.048, 0.960, "a", fontsize=21, fontweight="bold", ha="left", va="top", color="#000000")
+    # Bold lowercase panel label 'a' positioned cleanly near top of plot
+    fig.text(0.048, 0.940, "a", fontsize=21, fontweight="bold", ha="left", va="top", color="#000000")
 
     return fig
 

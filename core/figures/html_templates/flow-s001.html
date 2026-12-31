@@ -215,7 +215,7 @@
 
   .align-bar {
     position: absolute;
-    background: linear-gradient(180deg, var(--c2, #A4C1DD) 0%, #DFCBC5 52%, var(--c1, #EBB6A5) 100%);
+    background: linear-gradient(180deg, var(--c2, #A4C1DD) 0%, color-mix(in srgb, var(--c1) 68%, #ffffff) 52%, var(--c1, #EBB6A5) 100%);
     border: 2.4px solid var(--ink-primary, #1A1B19);
     border-radius: 8px;
     display: flex;
@@ -472,21 +472,21 @@
         <!-- 深色板岩蓝屏面 -->
         <rect x="-27" y="-20" width="54" height="39" rx="16" fill="var(--c5, #5C7786)" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6"/>
         <!-- 屏面左下微弱高光 -->
-        <path d="M -21 -6 Q -21 12 -6 14" fill="none" stroke="var(--c2-tint, #D7E2EF)" stroke-width="2.2" stroke-linecap="round" opacity="0.4"/>
+        <path d="M-21-6Q-21 12-6 14" fill="none" stroke="var(--c2-tint, #D7E2EF)" stroke-width="2.2" stroke-linecap="round" opacity="0.4"/>
         <!-- 左眼：亮青蓝圆眼 + 瞳孔 + 高光 -->
         <circle cx="-11" cy="-2" r="7.4" fill="var(--c2, #6CB4DC)" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.4"/>
         <circle cx="-10" cy="-2.2" r="3.4" fill="var(--ink-primary, #1A1B19)"/>
         <circle cx="-12.5" cy="-4.5" r="1.5" fill="#FFFFFF"/>
         <!-- 右眼：俏皮眨眼 < -->
-        <path d="M 15 -7 L 7 -1.5 L 15 4" fill="none" stroke="var(--ink-primary, #1A1B19)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M15-7L7-1.5L15 4" fill="none" stroke="var(--ink-primary, #1A1B19)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
         <!-- 微笑嘴角 -->
-        <path d="M -4 8.5 Q 1 13 6 8.5" fill="none" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M-4 8.5Q1 13 6 8.5" fill="none" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6" stroke-linecap="round"/>
       </g>
 
       <!-- 复用：潜态通信文件夹 + 内部文档（严格 1:1 复刻原图） -->
       <g id="folder-comm">
         <!-- 后背黄页 -->
-        <path d="M -32 -12 L -32 -20 Q -32 -25 -27 -25 L -11 -25 Q -7 -25 -5 -21 L -2 -16 L 24 -16 Q 28 -16 28 -11 L 28 24 Q 28 28 24 28 L -28 28 Q -32 28 -32 24 Z"
+        <path d="M-32-12L-32-20Q-32-25-27-25L-11-25Q-7-25-5-21L-2-16L24-16Q28-16 28-11L28 24Q28 28 24 28L-28 28Q-32 28-32 24Z"
               fill="#F0BC4A" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.8" stroke-linejoin="round"/>
         <!-- 露出的蓝色文档页 -->
         <rect x="-12" y="-33" width="22" height="28" rx="1.5" fill="var(--c2, #A4C1DD)" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.4"/>
@@ -496,7 +496,7 @@
         <line x1="2" y1="-16" x2="16" y2="-16" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.2" stroke-linecap="round"/>
         <line x1="2" y1="-10" x2="12" y2="-10" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.2" stroke-linecap="round"/>
         <!-- 前盖浅金黄斜页 -->
-        <path d="M -32 28 L -23 -2 Q -22 -6 -17 -6 L 29 -6 Q 34 -6 32 -1 L 26 24 Q 25 28 20 28 Z"
+        <path d="M-32 28L-23-2Q-22-6-17-6L29-6Q34-6 32-1L26 24Q25 28 20 28Z"
               fill="var(--c3, #F8D46F)" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.8" stroke-linejoin="round"/>
         <!-- 顶部反光折线 -->
         <line x1="-15" y1="-1" x2="22" y2="-1" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" opacity="0.58"/>
@@ -518,18 +518,18 @@
 
       <!-- 复用：上层板岩灰蓝粗箭头（加厚更稳重） -->
       <g id="big-arrow">
-        <path d="M 0 -9 L 90 -9 L 90 -18.5 L 110 0 L 90 18.5 L 90 9 L 0 9 Z"
+        <path d="M0-9L90-9L90-18.5L110 0L90 18.5L90 9L0 9Z"
               fill="var(--c5, #5C7786)"/>
       </g>
 
       <!-- 黑色小实心箭头（饱满学术质感） -->
       <marker id="arr-blk" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="6.0" markerHeight="6.0" orient="auto-start-reverse">
-        <path d="M 0.6 1.0 L 9.2 5 L 0.6 9.0 L 2.7 5 Z" fill="var(--ink-primary, #1A1B19)"/>
+        <path d="M0.6 1.0L9.2 5L0.6 9.0L2.7 5Z" fill="var(--ink-primary, #1A1B19)"/>
       </marker>
 
       <!-- 红色跨层虚线箭头（加粗醒目） -->
       <marker id="arr-red" viewBox="0 0 10 10" refX="8.0" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse">
-        <path d="M 0.4 0.9 L 9.4 5 L 0.4 9.1 L 2.6 5 Z" fill="var(--c6, #C82323)"/>
+        <path d="M0.4 0.9L9.4 5L0.4 9.1L2.6 5Z" fill="var(--c6, #C82323)"/>
       </marker>
     </defs>
 
@@ -617,7 +617,7 @@
 
     <!-- ========= 5. 下层右下：智能体 A2 KV 拼接、大括号与微缩输入流 ========= -->
     <!-- 联合条件生成上方大括号 -->
-    <path d="M 1198 544 C 1198 534 1212 534 1228 534 L 1260 534 C 1268 534 1272 528 1274 522 C 1276 528 1280 534 1288 534 L 1320 534 C 1336 534 1350 534 1350 544"
+    <path d="M1198 544C1198 534 1212 534 1228 534L1260 534C1268 534 1272 528 1274 522C1276 528 1280 534 1288 534L1320 534C1336 534 1350 534 1350 544"
           fill="none" stroke="var(--ink-primary, #1A1B19)" stroke-width="2.6" stroke-linecap="round"/>
 
     <!-- KV of A1 内部 3 个胶囊 -->

@@ -3,433 +3,530 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>卫星遥感地表温度反演与城市热岛评估 · 评价指标体系</title>
+<title>四维耦合子模型与评价落地总框图</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body {
-    margin: 0; padding: 0;
-    background: var(--canvas-bg, #ffffff);
-    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  }
-  body { display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; }
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #000000;
+    --ink-secondary: #222222;
+    --ink-muted: #555555;
+    --grid-line: #cbd5e1;
 
-  .fig {
-    width: 720px; height: 560px;
-    position: relative; overflow: hidden;
+    --c1: #62569f;
+    --c1-soft: #e5eaf8;
+    --c1-tint: #b8b2dc;
+    --c1-ink: #342d5d;
+
+    --c2: #86afd5;
+    --c2-soft: #d7e4f1;
+    --c2-tint: #aecae3;
+    --c2-ink: #2e5c85;
+
+    --c3: #a3aed5;
+    --c3-soft: #e0e4f1;
+    --c3-tint: #c1c9e3;
+    --c3-ink: #435593;
+
+    --c4: #7e72bb;
+    --c4-soft: #d6d2e7;
+    --c4-tint: #aaa2cd;
+    --c4-ink: #4e438c;
+
+    --c5: #69c2d7;
+    --c5-soft: #cdebf2;
+    --c5-tint: #9ad8e6;
+    --c5-ink: #298499;
+
+    --c6: #6d61b3;
+    --c6-soft: #e8e6f5;
+    --c6-tint: #b2bfeb;
+    --c6-ink: #3c3473;
+  }
+
+  * {
     box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
     background: var(--canvas-bg, #ffffff);
-    padding: 12px;
-    display: flex; flex-direction: column; gap: 8px;
-    color: var(--ink-primary, #1e293b);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-synthesis: weight style;
     -webkit-font-smoothing: antialiased;
   }
 
-  /* ---------- Title strip ---------- */
-  .titlebar {
-    display: flex; align-items: baseline; gap: 10px;
-    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
-    padding-bottom: 4px;
-  }
-  .title-main {
-    font-size: 13px; font-weight: 600; letter-spacing: .4px;
-    color: var(--c1-ink, #122d47);
-  }
-  .title-sub {
-    font-size: 10.5px; color: var(--ink-muted, #64748b); letter-spacing: .3px;
-  }
-  .title-chip {
-    margin-left: auto;
-    font-size: 10px; letter-spacing: .3px;
-    color: var(--c2-ink, #7a3a08);
-    background: var(--c2-soft, #fdf3e7);
-    border: 0.9px solid var(--c2-tint, #f0d8b15);
-    border-color: var(--c2-tint, #f0d8b1);
-    border-radius: 8px; padding: 1px 7px;
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
   }
 
-  /* ---------- Column header row ---------- */
-  .headers {
-    display: grid;
-    grid-template-columns: 128px 16px 118px 16px 200px 16px 68px 64px;
-    gap: 0;
-    align-items: center;
-    font-size: 10.5px; font-weight: 500;
-    color: var(--ink-muted, #64748b);
-    letter-spacing: .5px;
-    padding-bottom: 2px;
-    border-bottom: 0.9px dashed var(--grid-line, #e2e8f0);
-  }
-  .headers > div { text-align: center; }
-
-  /* ---------- Main body grid ---------- */
-  .body-grid {
-    flex: 1;
-    display: grid;
-    grid-template-columns: 128px 16px 118px 16px 200px 16px 68px 64px;
-    gap: 0;
-    min-height: 0;
-  }
-
-  /* left target column */
-  .c-target { display: flex; align-items: center; justify-content: center; }
-  .target {
-    width: 100%;
-    border: 1.6px solid var(--c1, #1e4e79);
-    border-radius: 4px;
-    background: var(--c1-soft, #f0f5fa);
-    padding: 10px 8px;
-    text-align: center;
-  }
-  .target .t-ico { margin-bottom: 4px; }
-  .target .t-txt {
-    font-size: 12px; font-weight: 600; line-height: 1.35;
-    color: var(--c1-ink, #122d47); letter-spacing: .3px;
-  }
-  .target .t-eq {
-    font-size: 9.5px; color: var(--ink-muted, #64748b);
-    margin-top: 5px; font-style: italic;
-  }
-
-  /* arrow columns */
-  .arrow-col {
-    display: flex; align-items: center; justify-content: center;
-  }
-  .arrow-col svg { display: block; }
-
-  /* criteria column */
-  .c-crit { display: flex; flex-direction: column; gap: 8px; justify-content: space-between; }
-  .crit {
-    flex: 1;
-    border: 0.9px solid var(--c1-tint, #dbe8f4);
-    border-left: 2.6px solid var(--c1, #1e4e79);
-    background: var(--c1-soft, #f0f5fa);
-    border-radius: 3px;
-    padding: 6px 8px;
-    display: flex; flex-direction: column; justify-content: center;
-    min-height: 0;
-  }
-  .crit .cn {
-    font-size: 11.5px; font-weight: 600; color: var(--c1-ink, #122d47);
-    line-height: 1.2;
-  }
-  .crit .cw {
-    font-size: 9.5px; color: var(--ink-muted, #64748b);
-    margin-top: 3px;
-    font-variant-numeric: tabular-nums;
-  }
-  .crit .cw b { color: var(--c2, #c05a12); font-weight: 600; }
-
-  /* indicator column */
-  .c-ind { display: grid; grid-template-rows: repeat(9, 1fr); gap: 0; }
-  .ind-row {
-    display: flex; align-items: center;
-    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
-    padding: 0 6px;
-    min-height: 0;
-  }
-  .ind-row:last-child { border-bottom: none; }
-  .ind-row .dot {
-    width: 5px; height: 5px; border-radius: 50%;
-    background: var(--c3, #2f8f6b);
-    flex: 0 0 auto; margin-right: 6px;
-  }
-  .ind-row .itxt {
-    font-size: 10.8px; color: var(--ink-primary, #1e293b);
-    letter-spacing: .2px; white-space: nowrap;
-    overflow: hidden; text-overflow: ellipsis;
-  }
-  .ind-row .isym {
-    margin-left: auto; font-size: 9.5px;
-    color: var(--ink-muted, #64748b);
-  }
-
-  /* direction column */
-  .c-dir { display: grid; grid-template-rows: repeat(9, 1fr); }
-  .dir-cell {
-    display: flex; align-items: center; justify-content: center;
-    font-size: 11px; font-weight: 600;
-  }
-  .dir-pos { color: var(--c3, #2f8f6b); }
-  .dir-neg { color: var(--c2, #c05a12); }
-
-  /* weight column */
-  .c-wt { display: grid; grid-template-rows: repeat(9, 1fr); }
-  .wt-cell {
-    display: flex; align-items: center; justify-content: flex-end;
-    padding-right: 4px;
-    font-size: 10.5px; font-variant-numeric: tabular-nums;
-    color: var(--ink-primary, #1e293b);
-  }
-  .wt-cell.hi { color: var(--c2, #c05a12); font-weight: 600; }
-
-  /* ---------- Bottom band: validation micro-panel ---------- */
-  .bottom-band {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 8px;
-    height: 66px;
-    border-top: 0.9px solid var(--grid-line, #e2e8f0);
-    padding-top: 6px;
-  }
-  .mini {
-    border: 0.9px solid var(--grid-line, #e2e8f0);
-    border-radius: 5px;
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 404px;
     background: var(--canvas-bg, #ffffff);
-    padding: 4px 7px;
-    display: flex; flex-direction: column;
-    min-width: 0;
+    overflow: hidden;
+    color: var(--ink-primary, #000000);
   }
-  .mini-head {
-    font-size: 9.5px; font-weight: 600;
-    color: var(--ink-muted, #64748b); letter-spacing: .3px;
-    display: flex; align-items: center; gap: 4px;
-  }
-  .mini-head i {
-    width: 6px; height: 6px; border-radius: 50%;
-    display: inline-block;
-  }
-  .mini-body { flex: 1; min-height: 0; display: flex; align-items: center; }
 
-  /* ---------- Footnote ---------- */
-  .footnote {
-    height: 22px;
-    display: flex; align-items: center; justify-content: space-between;
-    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
-    font-size: 9.8px; color: var(--ink-muted, #64748b);
-    letter-spacing: .2px;
-    padding-top: 3px;
-    gap: 8px;
+  /* Overlay SVG layer for inter-model arrows & converging V-connector */
+  .overlay-svg {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 404px;
+    pointer-events: none;
+    z-index: 10;
   }
-  .footnote .f-eq {
-    color: var(--c1-ink, #122d47);
+
+  /* Common dashed zone container (border drawn via crisp SVG rect for authentic bold long-dash look) */
+  .zone {
+    position: absolute;
+    border: none;
+    border-radius: 0;
+    z-index: 2;
+  }
+
+  .zone-m1 {
+    left: 14px;
+    top: 12px;
+    width: 370px;
+    height: 109px;
+    background: var(--c1-soft, #e5eaf8);
+  }
+
+  .zone-m3 {
+    left: 438px;
+    top: 12px;
+    width: 348px;
+    height: 109px;
+    background: var(--c3-soft, #e0e4f1);
+  }
+
+  .zone-m2 {
+    left: 14px;
+    top: 129px;
+    width: 370px;
+    height: 94px;
+    background: var(--c2-soft, #d7e4f1);
+  }
+
+  .zone-m4 {
+    left: 438px;
+    top: 129px;
+    width: 348px;
+    height: 94px;
+    background: var(--c4-soft, #d6d2e7);
+  }
+
+  .zone-bot {
+    left: 14px;
+    top: 257px;
+    width: 772px;
+    height: 137px;
+    background: var(--c5-soft, #cdebf2);
+  }
+
+  /* Zone local SVG helper (dashed outer frame + internal brackets/lines) */
+  .local-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  /* Zone heading label ("模型 1：" etc.) */
+  .zone-title {
+    position: absolute;
+    font-size: 16.5px;
+    font-weight: 700;
     font-style: italic;
+    color: var(--ink-primary, #000000);
+    line-height: 1.15;
+    white-space: nowrap;
   }
+
+  /* Common sharp borderless node rectangle */
+  .node {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.16;
+    font-weight: 700;
+    font-style: italic;
+    border: none;
+    border-radius: 0;
+  }
+
+  /* ===== MODEL 1 ===== */
+  .m1-factor {
+    left: 15px;
+    width: 136px;
+    height: 22.5px;
+    background: var(--c1, #62569f);
+    color: #ffffff;
+    font-size: 13.5px;
+  }
+  .m1-f1 { top: 13px; }
+  .m1-f2 { top: 40.5px; }
+  .m1-f3 { top: 68px; }
+
+  .m1-title {
+    left: 203px;
+    top: 13px;
+  }
+
+  .m1-main {
+    left: 203px;
+    top: 34px;
+    width: 135px;
+    height: 32px;
+    background: var(--c1-ink, #342d5d);
+    color: #ffffff;
+    font-size: 14px;
+  }
+
+  /* ===== MODEL 2 ===== */
+  .m2-factor {
+    left: 35px;
+    width: 108px;
+    height: 33px;
+    background: var(--c2-tint, #aecae3);
+    color: var(--ink-primary, #000000);
+    font-size: 14px;
+  }
+  .m2-f1 { top: 8px; }
+  .m2-f2 { top: 52px; }
+
+  .m2-title {
+    left: 202px;
+    top: 5px;
+  }
+
+  .m2-main {
+    left: 198px;
+    top: 26px;
+    width: 136px;
+    height: 38px;
+    background: var(--c2, #86afd5);
+    color: var(--ink-primary, #000000);
+    font-size: 14px;
+    padding: 2px 6px;
+  }
+
+  /* ===== MODEL 3 ===== */
+  .m3-title {
+    left: 16px;
+    top: 12px;
+  }
+
+  .m3-main {
+    left: 17px;
+    top: 33px;
+    width: 125px;
+    height: 33px;
+    background: var(--c3, #a3aed5);
+    color: #ffffff;
+    font-size: 13.5px;
+    padding: 2px 6px;
+  }
+
+  .m3-sub {
+    background: var(--c3-tint, #c1c9e3);
+    color: var(--ink-primary, #000000);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .m3-s1 { left: 160px; top: 8px; width: 86px; height: 23px; }
+  .m3-s2 { left: 251px; top: 8px; width: 86px; height: 23px; }
+  .m3-s3 { left: 185px; top: 41px; width: 126px; height: 20px; }
+
+  .m3-micro {
+    position: absolute;
+    top: 75px;
+    width: 94px;
+    text-align: center;
+    font-size: 12.5px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.15;
+    color: var(--c3-ink, #435593);
+  }
+  .m3-mic-l { left: 155px; }
+  .m3-mic-r { left: 248px; }
+
+  /* ===== MODEL 4 ===== */
+  .m4-title {
+    left: 16px;
+    top: 6px;
+  }
+
+  .m4-main {
+    left: 17px;
+    top: 27px;
+    width: 116px;
+    height: 34px;
+    background: var(--c4, #7e72bb);
+    color: #ffffff;
+    font-size: 13.5px;
+    padding: 2px 6px;
+  }
+
+  .m4-sub {
+    left: 154px;
+    width: 97px;
+    height: 20px;
+    background: var(--c4-tint, #aaa2cd);
+    color: var(--ink-primary, #000000);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .m4-s1 { top: 11px; }
+  .m4-s2 { top: 36px; }
+  .m4-s3 { top: 61px; }
+
+  .m4-out {
+    position: absolute;
+    left: 274px;
+    width: 66px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--c4, #7e72bb);
+    white-space: nowrap;
+  }
+  .m4-o1 { top: 11px; }
+  .m4-o2 { top: 36px; }
+  .m4-o3 { top: 61px; }
+
+  /* ===== BOTTOM WORKFLOW ===== */
+  .wf-box {
+    position: absolute;
+    height: 46px;
+    background: var(--c5, #69c2d7);
+    border: none;
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15.5px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--ink-primary, #000000);
+    line-height: 1.18;
+    padding: 0 6px;
+  }
+  .wf-r1 { top: 16px; }
+  .wf-r2 { top: 72px; }
+  .wf-c1 { left: 61px; width: 155px; }
+  .wf-c2 { left: 278px; width: 182px; }
+  .wf-c3 { left: 548px; width: 196px; }
+
+  .wf-arrow {
+    position: absolute;
+    width: 36px;
+    height: 17px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .wfa-r1 { top: 30.5px; }
+  .wfa-r2 { top: 86.5px; }
+  .wfa-0 { left: 13px; }
+  .wfa-1 { left: 229px; }
+  .wfa-2 { left: 486px; }
 </style>
 </head>
 <body>
 <div class="fig">
 
-  <!-- ============ TITLE STRIP ============ -->
-  <div class="titlebar">
-    <div class="title-main">卫星遥感地表温度反演与城市热岛评估</div>
-    <div class="title-sub">层次结构 · 评价指标体系</div>
-    <div class="title-chip" data-edit="badge">AHP-熵权组合赋权</div>
+  <!-- ==================== MODEL 1 (Top-Left) ==================== -->
+  <div class="zone zone-m1">
+    <svg class="local-svg" viewBox="0 0 370 109" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="m1Arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+          <path d="M1 1.5 L8.8 5 L1 8.5 Z" fill="var(--ink-primary, #000000)"/>
+        </marker>
+      </defs>
+      <!-- Bold long-dashed outer frame -->
+      <rect x="1.3" y="1.3" width="367.4" height="106.4" fill="none"
+            stroke="var(--ink-primary, #000000)" stroke-width="2.6" stroke-dasharray="10.5 7.5"/>
+      <!-- Dashed bracket + solid black merge arrow -->
+      <path d="M159 19 H170 V83 H159" fill="none"
+            stroke="var(--ink-primary, #000000)" stroke-width="1.5" stroke-dasharray="5.5 3.5" stroke-linejoin="miter"/>
+      <line x1="170" y1="51" x2="198" y2="51"
+            stroke="var(--ink-primary, #000000)" stroke-width="1.6" marker-end="url(#m1Arr)"/>
+    </svg>
+
+    <div class="node m1-factor m1-f1" data-edit="1">基准需求规模</div>
+    <div class="node m1-factor m1-f2" data-edit="1">季节波动效应</div>
+    <div class="node m1-factor m1-f3" data-edit="1">政策引导激励</div>
+
+    <div class="zone-title m1-title" data-edit="1">模型 1：</div>
+    <div class="node m1-main" data-edit="1">核心需求总量预测</div>
   </div>
 
-  <!-- ============ COLUMN HEADERS ============ -->
-  <div class="headers">
-    <div>目标层</div>
-    <div></div>
-    <div>准则层</div>
-    <div></div>
-    <div>指标层（9 项）</div>
-    <div></div>
-    <div>方向</div>
-    <div>权重</div>
+  <!-- ==================== MODEL 3 (Top-Right) ==================== -->
+  <div class="zone zone-m3">
+    <svg class="local-svg" viewBox="0 0 348 109" xmlns="http://www.w3.org/2000/svg">
+      <!-- Bold long-dashed outer frame -->
+      <rect x="1.3" y="1.3" width="345.4" height="106.4" fill="none"
+            stroke="var(--ink-primary, #000000)" stroke-width="2.6" stroke-dasharray="10.5 7.5"/>
+      <!-- Left dashed opening bracket (no left tail) -->
+      <path d="M156 14 H147 V59 H156" fill="none"
+            stroke="var(--c3-ink, #435593)" stroke-width="1.5" stroke-dasharray="5.5 3.5" stroke-linejoin="miter"/>
+      <!-- Soft periwinkle upward arch cleanly above micro text -->
+      <path d="M206 74 Q248 56 290 74" fill="none"
+            stroke="var(--c6-tint, #b2bfeb)" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+
+    <div class="zone-title m3-title" data-edit="1">模型 3：</div>
+    <div class="node m3-main" data-edit="1">环境影响<br>评估模型</div>
+
+    <div class="node m3-sub m3-s1" data-edit="1">政策干预力度</div>
+    <div class="node m3-sub m3-s2" data-edit="1">生态恢复速率</div>
+    <div class="node m3-sub m3-s3" data-edit="1">综合环境指数</div>
+
+    <div class="m3-micro m3-mic-l" data-edit="1">地表温度<br>水体温度</div>
+    <div class="m3-micro m3-mic-r" data-edit="1">降水与降雪<br>水体酸碱度</div>
   </div>
 
-  <!-- ============ MAIN BODY ============ -->
-  <div class="body-grid">
+  <!-- ==================== MODEL 2 (Middle-Left) ==================== -->
+  <div class="zone zone-m2">
+    <svg class="local-svg" viewBox="0 0 370 94" xmlns="http://www.w3.org/2000/svg">
+      <!-- Bold long-dashed outer frame -->
+      <rect x="1.3" y="1.3" width="367.4" height="91.4" fill="none"
+            stroke="var(--ink-primary, #000000)" stroke-width="2.6" stroke-dasharray="10.5 7.5"/>
+      <!-- V-shaped converging connector lines -->
+      <path d="M150 22 L186 44 L150 67" fill="none"
+            stroke="var(--c2-ink, #2e5c85)" stroke-width="1.6" stroke-linejoin="miter"/>
+    </svg>
 
-    <!-- TARGET -->
-    <div class="c-target">
-      <div class="target" data-edit="card">
-        <div class="t-ico" data-edit="illustration">
-          <svg width="46" height="26" viewBox="0 0 46 26" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="lstGrad" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stop-color="var(--c1-tint, #dbe8f4)"/>
-                <stop offset="55%" stop-color="var(--c3, #2f8f6b)"/>
-                <stop offset="100%" stop-color="var(--c2, #c05a12)"/>
-              </linearGradient>
-            </defs>
-            <rect x="1" y="1" width="44" height="24" rx="4"
-                  fill="var(--c1-soft, #f0f5fa)"
-                  stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
-            <!-- heat-island micro curve -->
-            <path d="M5 19 Q12 18 17 12 Q22 5 27 12 Q32 18 41 19"
-                  fill="none" stroke="var(--c2, #c05a12)" stroke-width="1.1"
-                  stroke-linecap="round"/>
-            <path d="M5 19 L41 19" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.8"/>
-            <rect x="3" y="21" width="40" height="2.4" rx="1.2" fill="url(#lstGrad)"/>
-          </svg>
-        </div>
-        <div class="t-txt">城市热岛<br>综合评价指数</div>
-        <div class="t-eq" data-edit="formula"><i>H</i><sub>i</sub> = Σ <i>w</i><sub>j</sub>·<i>z</i><sub>ij</sub></div>
-      </div>
-    </div>
+    <div class="node m2-factor m2-f1" data-edit="1">综合运营收益</div>
+    <div class="node m2-factor m2-f2" data-edit="1">系统运行成本</div>
 
-    <!-- ARROW 1 -->
-    <div class="arrow-col">
-      <svg width="16" height="16" viewBox="0 0 16 16" data-edit="illustration">
-        <path d="M2 8 H11" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"
-              fill="none" stroke-linecap="round"/>
-        <path d="M9 5.4 L12.2 8 L9 10.6" stroke="var(--wire-stroke, #475569)"
-              stroke-width="0.9" fill="none" stroke-linecap="round"
-              stroke-linejoin="round"/>
+    <div class="zone-title m2-title" data-edit="1">模型 2：</div>
+    <div class="node m2-main" data-edit="1">经济效益<br>核算模型</div>
+  </div>
+
+  <!-- ==================== MODEL 4 (Middle-Right) ==================== -->
+  <div class="zone zone-m4">
+    <svg class="local-svg" viewBox="0 0 348 94" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="m4Arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+          <path d="M1 1.5 L8.8 5 L1 8.5 Z" fill="var(--c4-tint, #aaa2cd)"/>
+        </marker>
+      </defs>
+      <!-- Bold long-dashed outer frame -->
+      <rect x="1.3" y="1.3" width="345.4" height="91.4" fill="none"
+            stroke="var(--ink-primary, #000000)" stroke-width="2.6" stroke-dasharray="10.5 7.5"/>
+      <!-- Dashed opening bracket (no left tail) -->
+      <path d="M149 21 H139 V71 H149" fill="none"
+            stroke="var(--c4, #7e72bb)" stroke-width="1.5" stroke-dasharray="5.5 3.5" stroke-linejoin="miter"/>
+      <!-- 3 dashed mini-arrows to outcomes -->
+      <line x1="254" y1="21" x2="271" y2="21" stroke="var(--c4-tint, #aaa2cd)" stroke-width="1.4" stroke-dasharray="4 2.5" marker-end="url(#m4Arr)"/>
+      <line x1="254" y1="46" x2="271" y2="46" stroke="var(--c4-tint, #aaa2cd)" stroke-width="1.4" stroke-dasharray="4 2.5" marker-end="url(#m4Arr)"/>
+      <line x1="254" y1="71" x2="271" y2="71" stroke="var(--c4-tint, #aaa2cd)" stroke-width="1.4" stroke-dasharray="4 2.5" marker-end="url(#m4Arr)"/>
+    </svg>
+
+    <div class="zone-title m4-title" data-edit="1">模型 4：</div>
+    <div class="node m4-main" data-edit="1">社会满意度<br>评价模型</div>
+
+    <div class="node m4-sub m4-s1" data-edit="1">客流承载规模</div>
+    <div class="node m4-sub m4-s2" data-edit="1">生态环境质量</div>
+    <div class="node m4-sub m4-s3" data-edit="1">税率调节水平</div>
+
+    <div class="m4-out m4-o1" data-edit="1">公共服务</div>
+    <div class="m4-out m4-o2" data-edit="1">生活福祉</div>
+    <div class="m4-out m4-o3" data-edit="1">财政负担</div>
+  </div>
+
+  <!-- ==================== BOTTOM WORKFLOW ZONE ==================== -->
+  <div class="zone zone-bot">
+    <svg class="local-svg" viewBox="0 0 772 137" xmlns="http://www.w3.org/2000/svg">
+      <!-- Bold long-dashed outer frame -->
+      <rect x="1.3" y="1.3" width="769.4" height="134.4" fill="none"
+            stroke="var(--ink-primary, #000000)" stroke-width="2.6" stroke-dasharray="10.5 7.5"/>
+    </svg>
+
+    <!-- Row 1 -->
+    <div class="wf-box wf-r1 wf-c1" data-edit="1">数据准备与预处理</div>
+    <div class="wf-arrow wfa-r1 wfa-1">
+      <svg width="36" height="17" viewBox="0 0 36 17" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="1,5.2 24,5.2 24,1.3 34.5,8.5 24,15.7 24,11.8 1,11.8"
+                 fill="var(--c5, #69c2d7)" stroke="var(--c4-ink, #4e438c)" stroke-width="1.4" stroke-linejoin="miter"/>
       </svg>
     </div>
-
-    <!-- CRITERIA -->
-    <div class="c-crit">
-      <div class="crit" data-edit="card">
-        <div class="cn">热岛强度</div>
-        <div class="cw">权重 <b>0.34</b></div>
-      </div>
-      <div class="crit" data-edit="card">
-        <div class="cn">地表覆盖</div>
-        <div class="cw">权重 <b>0.28</b></div>
-      </div>
-      <div class="crit" data-edit="card">
-        <div class="cn">反演质量</div>
-        <div class="cw">权重 <b>0.23</b></div>
-      </div>
-      <div class="crit" data-edit="card">
-        <div class="cn">动态响应</div>
-        <div class="cw">权重 <b>0.15</b></div>
-      </div>
-    </div>
-
-    <!-- ARROW 2 -->
-    <div class="arrow-col">
-      <svg width="16" height="16" viewBox="0 0 16 16" data-edit="illustration">
-        <path d="M2 8 H11" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"
-              fill="none" stroke-linecap="round"/>
-        <path d="M9 5.4 L12.2 8 L9 10.6" stroke="var(--wire-stroke, #475569)"
-              stroke-width="0.9" fill="none" stroke-linecap="round"
-              stroke-linejoin="round"/>
+    <div class="wf-box wf-r1 wf-c2" data-edit="1">基准案例建模分析</div>
+    <div class="wf-arrow wfa-r1 wfa-2">
+      <svg width="36" height="17" viewBox="0 0 36 17" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="1,5.2 24,5.2 24,1.3 34.5,8.5 24,15.7 24,11.8 1,11.8"
+                 fill="var(--c5, #69c2d7)" stroke="var(--c4-ink, #4e438c)" stroke-width="1.4" stroke-linejoin="miter"/>
       </svg>
     </div>
+    <div class="wf-box wf-r1 wf-c3" data-edit="1">优化预测与方案</div>
 
-    <!-- INDICATORS -->
-    <div class="c-ind">
-      <div class="ind-row"><span class="dot"></span><span class="itxt">热岛强度指数 UHII</span><span class="isym">℃</span></div>
-      <div class="ind-row"><span class="dot"></span><span class="itxt">地表温度均值 LST<sub>mean</sub></span><span class="isym">K</span></div>
-      <div class="ind-row"><span class="dot"></span><span class="itxt">高温斑块占比</span><span class="isym">%</span></div>
-      <div class="ind-row"><span class="dot"></span><span class="itxt">植被覆盖度 FVC</span><span class="isym">—</span></div>
-      <div class="ind-row"><span class="dot"></span><span class="itxt">不透水面比例 ISA</span><span class="isym">%</span></div>
-      <div class="ind-row"><span class="dot"></span><span class="itxt">反演 RMSE</span><span class="isym">K</span></div>
-      <div class="ind-row"><span class="dot"></span><span class="itxt">云覆盖剔除率</span><span class="isym">%</span></div>
-      <div class="ind-row"><span class="dot"></span><span class="itxt">季相变化幅度</span><span class="isym">℃</span></div>
-      <div class="ind-row"><span class="dot"></span><span class="itxt">夜间亮温偏移</span><span class="isym">K</span></div>
-    </div>
-
-    <!-- ARROW 3 -->
-    <div class="arrow-col">
-      <svg width="16" height="16" viewBox="0 0 16 16" data-edit="illustration">
-        <path d="M2 8 H11" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"
-              fill="none" stroke-linecap="round"/>
-        <path d="M9 5.4 L12.2 8 L9 10.6" stroke="var(--wire-stroke, #475569)"
-              stroke-width="0.9" fill="none" stroke-linecap="round"
-              stroke-linejoin="round"/>
+    <!-- Row 2 -->
+    <div class="wf-arrow wfa-r2 wfa-0">
+      <svg width="36" height="17" viewBox="0 0 36 17" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="1,5.2 24,5.2 24,1.3 34.5,8.5 24,15.7 24,11.8 1,11.8"
+                 fill="var(--c5, #69c2d7)" stroke="var(--c4-ink, #4e438c)" stroke-width="1.4" stroke-linejoin="miter"/>
       </svg>
     </div>
-
-    <!-- DIRECTION -->
-    <div class="c-dir">
-      <div class="dir-cell dir-neg">−</div>
-      <div class="dir-cell dir-neg">−</div>
-      <div class="dir-cell dir-neg">−</div>
-      <div class="dir-cell dir-pos">+</div>
-      <div class="dir-cell dir-neg">−</div>
-      <div class="dir-cell dir-neg">−</div>
-      <div class="dir-cell dir-pos">+</div>
-      <div class="dir-cell dir-neg">−</div>
-      <div class="dir-cell dir-neg">−</div>
+    <div class="wf-box wf-r2 wf-c1" data-edit="1">灵敏度与鲁棒分析</div>
+    <div class="wf-arrow wfa-r2 wfa-1">
+      <svg width="36" height="17" viewBox="0 0 36 17" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="1,5.2 24,5.2 24,1.3 34.5,8.5 24,15.7 24,11.8 1,11.8"
+                 fill="var(--c5, #69c2d7)" stroke="var(--c4-ink, #4e438c)" stroke-width="1.4" stroke-linejoin="miter"/>
+      </svg>
     </div>
-
-    <!-- WEIGHTS -->
-    <div class="c-wt">
-      <div class="wt-cell hi">0.14</div>
-      <div class="wt-cell">0.11</div>
-      <div class="wt-cell">0.09</div>
-      <div class="wt-cell">0.10</div>
-      <div class="wt-cell">0.09</div>
-      <div class="wt-cell">0.09</div>
-      <div class="wt-cell">0.07</div>
-      <div class="wt-cell">0.08</div>
-      <div class="wt-cell">0.07</div>
+    <div class="wf-box wf-r2 wf-c2" data-edit="1">异地场景迁移适配</div>
+    <div class="wf-arrow wfa-r2 wfa-2">
+      <svg width="36" height="17" viewBox="0 0 36 17" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="1,5.2 24,5.2 24,1.3 34.5,8.5 24,15.7 24,11.8 1,11.8"
+                 fill="var(--c5, #69c2d7)" stroke="var(--c4-ink, #4e438c)" stroke-width="1.4" stroke-linejoin="miter"/>
+      </svg>
     </div>
-
+    <div class="wf-box wf-r2 wf-c3" data-edit="1">研究结论与讨论</div>
   </div>
 
-  <!-- ============ BOTTOM MICRO-VALIDATION BAND ============ -->
-  <div class="bottom-band">
+  <!-- ==================== GLOBAL OVERLAY SVG CONNECTORS ==================== -->
+  <svg class="overlay-svg" viewBox="0 0 800 404" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="linkArr" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1 1.5 L8.8 5 L1 8.5 Z" fill="var(--c6, #6d61b3)"/>
+      </marker>
+    </defs>
 
-    <div class="mini">
-      <div class="mini-head"><i style="background: var(--c1, #1e4e79);"></i>权重分布示意</div>
-      <div class="mini-body" data-edit="illustration">
-        <svg width="100%" height="34" viewBox="0 0 200 34" preserveAspectRatio="none"
-             xmlns="http://www.w3.org/2000/svg">
-          <line x1="0" y1="33" x2="200" y2="33" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
-          <!-- bars -->
-          <rect x="8"   y="6"  width="14" height="27" fill="var(--c1, #1e4e79)"/>
-          <rect x="30"  y="12" width="14" height="21" fill="var(--c1-tint, #dbe8f4)"/>
-          <rect x="52"  y="18" width="14" height="15" fill="var(--c1-tint, #dbe8f4)"/>
-          <rect x="74"  y="15" width="14" height="18" fill="var(--c1-tint, #dbe8f4)"/>
-          <rect x="96"  y="18" width="14" height="15" fill="var(--c1-tint, #dbe8f4)"/>
-          <rect x="118" y="18" width="14" height="15" fill="var(--c1-tint, #dbe8f4)"/>
-          <rect x="140" y="25" width="14" height="8"  fill="var(--c1-tint, #dbe8f4)"/>
-          <rect x="162" y="22" width="14" height="11" fill="var(--c1-tint, #dbe8f4)"/>
-          <rect x="184" y="25" width="12" height="8"  fill="var(--c1-tint, #dbe8f4)"/>
-        </svg>
-      </div>
-    </div>
+    <!-- Model 1 -> Model 3 horizontal purple arrow -->
+    <line x1="360" y1="62" x2="450" y2="62"
+          stroke="var(--c6, #6d61b3)" stroke-width="1.5" marker-end="url(#linkArr)"/>
 
-    <div class="mini">
-      <div class="mini-head"><i style="background: var(--c3, #2f8f6b);"></i>反演精度验证</div>
-      <div class="mini-body" data-edit="illustration">
-        <svg width="100%" height="34" viewBox="0 0 200 34" preserveAspectRatio="none"
-             xmlns="http://www.w3.org/2000/svg">
-          <path d="M2 33 L200 33" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
-          <!-- 1:1 reference -->
-          <line x1="14" y1="30" x2="126" y2="6" stroke="var(--grid-line, #e2e8f0)"
-                stroke-width="0.9" stroke-dasharray="3 2"/>
-          <!-- scatter -->
-          <g fill="var(--c3, #2f8f6b)" opacity="0.85">
-            <circle cx="22" cy="28" r="1.9"/><circle cx="38" cy="26" r="1.9"/>
-            <circle cx="52" cy="22" r="1.9"/><circle cx="66" cy="20" r="1.9"/>
-            <circle cx="78" cy="15" r="1.9"/><circle cx="92" cy="13" r="1.9"/>
-            <circle cx="104" cy="10" r="1.9"/><circle cx="118" cy="7" r="1.9"/>
-          </g>
-          <!-- fit line -->
-          <path d="M16 30 Q60 18 126 6" fill="none" stroke="var(--c2, #c05a12)"
-                stroke-width="1.1" stroke-linecap="round"/>
-        </svg>
-      </div>
-      <div class="mini-head" style="margin-top:2px; font-weight:500; color: var(--ink-primary, #1e293b);">
-        <span style="font-style:italic;">R</span><sup>2</sup> = 0.94
-      </div>
-    </div>
+    <!-- Model 1 -> Model 2 vertical purple arrow (shifted slightly right to clear "模型 2：" cleanly) -->
+    <line x1="298" y1="84" x2="298" y2="150"
+          stroke="var(--c6, #6d61b3)" stroke-width="1.5" marker-end="url(#linkArr)"/>
 
-    <div class="mini">
-      <div class="mini-head"><i style="background: var(--c2, #c05a12);"></i>组合赋权一致性</div>
-      <div class="mini-body" data-edit="illustration">
-        <svg width="100%" height="34" viewBox="0 0 200 34" preserveAspectRatio="none"
-             xmlns="http://www.w3.org/2000/svg">
-          <line x1="0" y1="28" x2="200" y2="28" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
-          <!-- CR threshold -->
-          <line x1="0" y1="10" x2="200" y2="10" stroke="var(--c2, #c05a12)"
-                stroke-width="0.9" stroke-dasharray="4 2"/>
-          <!-- convergence curve -->
-          <path d="M4 6 Q40 26 80 22 Q140 16 196 18"
-                fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2"
-                stroke-linecap="round"/>
-          <circle cx="196" cy="18" r="2.4" fill="var(--c1, #1e4e79)"/>
-        </svg>
-      </div>
-      <div class="mini-head" style="margin-top:2px; font-weight:500; color: var(--ink-primary, #1e293b);">
-        CR = 0.06 &lt; 0.10
-      </div>
-    </div>
+    <!-- Model 1 -> Model 4 diagonal purple arrow (points to upper-left of M4 main) -->
+    <line x1="352" y1="83" x2="450" y2="160"
+          stroke="var(--c6, #6d61b3)" stroke-width="1.5" marker-end="url(#linkArr)"/>
 
-  </div>
-
-  <!-- ============ FOOTNOTE ============ -->
-  <div class="footnote">
-    <span>注：指标正向/负向经极差标准化后按组合权重加权；权重由 AHP 与熵权法协同确定。</span>
-    <span class="f-eq" data-edit="formula"><i>H</i> = Σ <i>w</i><sub>j</sub> · <i>z</i><sub>ij</sub></span>
-  </div>
+    <!-- Wide V-shaped teal dashed converging lines from M2 & M4 bottom borders dipping onto Bottom Zone -->
+    <path d="M314 223 L398 267 L480 223"
+          fill="none" stroke="var(--c5-ink, #298499)" stroke-width="2.3"
+          stroke-dasharray="6.5 3.5" stroke-linejoin="miter"/>
+  </svg>
 
 </div>
 </body>

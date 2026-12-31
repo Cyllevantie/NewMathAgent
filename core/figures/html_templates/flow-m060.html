@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m060 网络平衡—因子矩阵—多目标优化与验证耦合框架</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #2b2b2b;
+    --ink-muted: #595959;
+    --grid-line: #d9d9d9;
+
+    /* c1: Basic Network Model (Academic Olive Green) */
+    --c1: #588d31;
+    --c1-tint: #acd78f;
+    --c1-soft: #e4f2d9;
+    --c1-ink: #111111;
+
+    /* c2: Multi-Objective Optimization (Soft Peach) */
+    --c2: #f2b281;
+    --c2-tint: #f8cdab;
+    --c2-soft: #fce7d6;
+    --c2-ink: #111111;
+
+    /* c3: Advanced Dynamic Model (Warm Pastel Yellow) */
+    --c3: #f8d96f;
+    --c3-tint: #ffe694;
+    --c3-soft: #fff1ca;
+    --c3-ink: #111111;
+
+    /* c4: Multi-Factor Matrix (Navy Border + Periwinkle Gradient) */
+    --c4: #39527e;
+    --c4-tint: #91ace1;
+    --c4-soft: #dae2f5;
+    --c4-ink: #111111;
+
+    /* c5: Validation & Verification (Neutral Warm Gray) */
+    --c5: #acaaab;
+    --c5-tint: #d0cecf;
+    --c5-soft: #ecebeb;
+    --c5-ink: #111111;
+
+    /* c6: Gradient Chevron Bridge Accent (Mint-Green Start) */
+    --c6: #5ba88e;
+    --c6-tint: #a8d4b3;
+    --c6-soft: #e4f3e8;
+    --c6-ink: #111111;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: #ffffff;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 0;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 556px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* Sharp 90-degree dashed zone frames (SVG for exact 3:1 dash rhythm) */
+  .frame-svg {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 556px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Overlay connector layer (passes cleanly over the right green dashed border) */
+  .connector-svg {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 556px;
+    pointer-events: none;
+    z-index: 6;
+  }
+
+  /* Shared flat borderless rounded pill */
+  .box {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border: none;
+    border-radius: 8px;
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 1.25;
+    color: var(--ink-primary);
+    padding: 0 8px;
+    z-index: 4;
+  }
+
+  /* ===== Left Column: Basic Network Model ===== */
+  .left-header {
+    left: 14px;
+    top: 13px;
+    width: 363px;
+    height: 54px;
+    background: var(--c1);
+    color: #ffffff;
+    font-size: 19px;
+    letter-spacing: 0.4px;
+  }
+
+  .left-data {
+    left: 14px;
+    top: 80px;
+    width: 363px;
+    height: 50px;
+    background: var(--c1-tint);
+    color: var(--c1-ink);
+  }
+
+  .left-vert {
+    left: 31px;
+    top: 146px;
+    width: 52px;
+    height: 239px;
+    background: var(--c1-tint);
+    background: color-mix(in srgb, var(--c1-tint) 52%, var(--c1-soft));
+    color: var(--c1-ink);
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    letter-spacing: 3px;
+    padding: 8px 0;
+  }
+
+  .flow-pill {
+    height: 42px;
+    background: var(--c1-tint);
+    background: color-mix(in srgb, var(--c1-tint) 52%, var(--c1-soft));
+    color: var(--c1-ink);
+  }
+
+  .flow-inflow {
+    left: 189px;
+    top: 161px;
+    width: 134px;
+  }
+
+  .flow-nbs {
+    left: 153px;
+    top: 240px;
+    width: 206px;
+  }
+
+  .flow-outflow {
+    left: 189px;
+    top: 320px;
+    width: 134px;
+  }
+
+  .flow-op {
+    position: absolute;
+    left: 189px;
+    width: 134px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--ink-primary);
+    z-index: 4;
+  }
+
+  .flow-op.plus {
+    top: 206px;
+  }
+
+  .flow-op.minus {
+    top: 286px;
+  }
+
+  .left-output {
+    left: 14px;
+    top: 396px;
+    width: 363px;
+    height: 50px;
+    background: var(--c1-soft);
+    color: var(--c1-ink);
+  }
+
+  /* ===== Upper-Right: Multi-Objective Optimization ===== */
+  .opt-header {
+    left: 431px;
+    top: 14px;
+    width: 354px;
+    height: 44px;
+    border-radius: 7px;
+    background: var(--c2-tint);
+    color: var(--c2-ink);
+  }
+
+  .opt-sub1 {
+    left: 431px;
+    top: 65px;
+    width: 150px;
+    height: 49px;
+    border-radius: 7px;
+    background: var(--c2-soft);
+    color: var(--c2-ink);
+    font-size: 19px;
+  }
+
+  .opt-sub2 {
+    left: 591px;
+    top: 65px;
+    width: 194px;
+    height: 49px;
+    border-radius: 7px;
+    background: var(--c2-soft);
+    color: var(--c2-ink);
+  }
+
+  /* ===== Middle-Right: Advanced Dynamic Model ===== */
+  .adv-header {
+    left: 431px;
+    top: 147px;
+    width: 354px;
+    height: 46px;
+    border-radius: 7px;
+    background: var(--c3-tint);
+    color: var(--c3-ink);
+  }
+
+  .adv-sub1 {
+    left: 431px;
+    top: 201px;
+    width: 132px;
+    height: 53px;
+    border-radius: 7px;
+    background: var(--c3-soft);
+    color: var(--c3-ink);
+  }
+
+  .adv-sub2 {
+    left: 571px;
+    top: 201px;
+    width: 214px;
+    height: 53px;
+    border-radius: 7px;
+    background: var(--c3-soft);
+    color: var(--c3-ink);
+  }
+
+  /* ===== Lower-Right: 3x2 Influencing Factor Matrix ===== */
+  .fac-pill {
+    width: 154px;
+    height: 45px;
+    border-radius: 7px;
+    color: var(--c4-ink);
+    font-size: 17.5px;
+  }
+
+  .fac-c1 { left: 449px; }
+  .fac-c2 { left: 613px; }
+
+  .fac-r1 {
+    top: 288px;
+    background: var(--c4-tint);
+  }
+
+  .fac-r2 {
+    top: 344px;
+    background: var(--c4-tint);
+    background: color-mix(in srgb, var(--c4-tint) 50%, var(--c4-soft));
+  }
+
+  .fac-r3 {
+    top: 400px;
+    background: var(--c4-soft);
+  }
+
+  /* ===== Bottom Row: Validation & Verification ===== */
+  .val-box {
+    top: 487px;
+    height: 52px;
+    border-radius: 8px;
+    background: var(--c5-tint);
+    color: var(--c5-ink);
+    font-size: 17.5px;
+  }
+
+  .val-1 { left: 13px; width: 288px; font-size: 18.5px; }
+  .val-2 { left: 315px; width: 126px; }
+  .val-3 { left: 455px; width: 193px; }
+  .val-4 { left: 662px; width: 125px; }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- ===== Five Sharp-Cornered Dashed Zone Frames + Left Bracket ===== -->
+  <svg class="frame-svg" viewBox="0 0 800 556" xmlns="http://www.w3.org/2000/svg">
+    <!-- Left Zone (Basic Network Model) -->
+    <rect x="2" y="2" width="389" height="458" fill="none" stroke="var(--c1)" stroke-width="3.4" stroke-dasharray="11 4" />
+    <!-- Top-Right Zone (Multi-Objective Optimization) -->
+    <rect x="418" y="2" width="380" height="125" fill="none" stroke="var(--c2)" stroke-width="3.4" stroke-dasharray="11 4" />
+    <!-- Mid-Right Zone (Advanced Dynamic Model) -->
+    <rect x="418" y="134" width="380" height="133" fill="none" stroke="var(--c3)" stroke-width="3.4" stroke-dasharray="11 4" />
+    <!-- Lower-Right Zone (Influencing Factor Matrix) -->
+    <rect x="418" y="274" width="380" height="186" fill="none" stroke="var(--c4)" stroke-width="3.4" stroke-dasharray="11 4" />
+    <!-- Bottom Zone (Validation & Verification) -->
+    <rect x="2" y="472" width="796" height="82" fill="none" stroke="var(--c5)" stroke-width="3.4" stroke-dasharray="11 4" />
+
+    <!-- Flat Square Bracket connecting Vertical Process Bar to 3 Flow Components -->
+    <path d="M136 179 H123 V343 H136 M96 261 H123" fill="none" stroke="var(--c1-tint)" stroke-width="4.5" stroke-linecap="butt" stroke-linejoin="miter" />
+  </svg>
+
+  <!-- ===== Left Column: Basic Network Model ===== -->
+  <div class="box left-header"><span data-edit="1">基础网络模型</span></div>
+  <div class="box left-data"><span data-edit="1">多源输入数据</span></div>
+  <div class="box left-vert"><span data-edit="1">网络流量演化过程</span></div>
+
+  <div class="box flow-pill flow-inflow"><span data-edit="1">外部流入量</span></div>
+  <div class="flow-op plus">+</div>
+  <div class="box flow-pill flow-nbs"><span data-edit="1">系统净补给量</span></div>
+  <div class="flow-op minus">&minus;</div>
+  <div class="box flow-pill flow-outflow"><span data-edit="1">系统输出量</span></div>
+
+  <div class="box left-output"><span data-edit="1">系统状态与流量响应</span></div>
+
+  <!-- ===== Upper-Right: Multi-Objective Optimization ===== -->
+  <div class="box opt-header"><span data-edit="1">多目标优化</span></div>
+  <div class="box opt-sub1"><span data-edit="1">NSGA-II</span></div>
+  <div class="box opt-sub2"><span data-edit="1">最优状态调控</span></div>
+
+  <!-- ===== Middle-Right: Advanced Dynamic Model ===== -->
+  <div class="box adv-header"><span data-edit="1">拓展动态模型</span></div>
+  <div class="box adv-sub1"><span data-edit="1">核心蓄积节点</span></div>
+  <div class="box adv-sub2"><span data-edit="1">主干输运通道</span></div>
+
+  <!-- ===== Lower-Right: 3x2 Influencing Factor Matrix ===== -->
+  <div class="box fac-pill fac-c1 fac-r1"><span data-edit="1">核心状态指标</span></div>
+  <div class="box fac-pill fac-c2 fac-r1"><span data-edit="1">净供给项 (NTS)</span></div>
+  <div class="box fac-pill fac-c1 fac-r2"><span data-edit="1">极端扰动因子</span></div>
+  <div class="box fac-pill fac-c2 fac-r2"><span data-edit="1">外部驱动强迫</span></div>
+  <div class="box fac-pill fac-c1 fac-r3"><span data-edit="1">周期输入通量</span></div>
+  <div class="box fac-pill fac-c2 fac-r3"><span data-edit="1">潜在累积存量</span></div>
+
+  <!-- ===== Bottom Row: Validation & Verification ===== -->
+  <div class="box val-box val-1"><span data-edit="1">模型检验与验证</span></div>
+  <div class="box val-box val-2"><span data-edit="1">历史实测样本</span></div>
+  <div class="box val-box val-3"><span data-edit="1">多元线性回归</span></div>
+  <div class="box val-box val-4"><span data-edit="1">需求响应分析</span></div>
+
+  <!-- ===== Signature Horizontal Gradient Chevron Arrow ===== -->
+  <svg class="connector-svg" viewBox="0 0 800 556" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="bridgeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="var(--c6-tint)" />
+        <stop offset="100%" stop-color="var(--c4-tint)" />
+      </linearGradient>
+    </defs>
+    <polygon points="340,321 396,321 415,341 396,361 340,361 356,341" fill="url(#bridgeGrad)" />
+  </svg>
+</div>
+</body>
+</html>

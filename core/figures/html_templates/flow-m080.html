@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>五阶段递进式多任务预测与评价研究路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1a1a1a;
+    --ink-secondary: #333333;
+    --ink-muted: #5c665a;
+    --grid-line: #d4dfd0;
+
+    /* Primary sage-green Visio gradient palette (all workflow boxes) */
+    --c1: #b6dc9e;
+    --c1-soft: #f6faf3;
+    --c1-tint: #d8eccb;
+    --c1-ink: #97b08a;
+
+    /* Warm peach/apricot dashed swimlane borders */
+    --c2: #e6c3b1;
+    --c2-soft: #fbf5f2;
+    --c2-tint: #f2dfd6;
+    --c2-ink: #c79a87;
+
+    /* Solid sage-green block arrows */
+    --c3: #b4da9d;
+    --c3-soft: #e5f3dc;
+    --c3-tint: #cce5bc;
+    --c3-ink: #8fb379;
+
+    --c4: #9ec488;
+    --c4-soft: #f3f9ee;
+    --c4-tint: #d6e9c9;
+    --c4-ink: #6a8a58;
+
+    --c5: #c9d9be;
+    --c5-soft: #f7faf5;
+    --c5-tint: #e4eee0;
+    --c5-ink: #7d9272;
+
+    --c6: #5c6b57;
+    --c6-soft: #f5f7f4;
+    --c6-tint: #dfe6dc;
+    --c6-ink: #384435;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 480px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* Full-canvas SVG overlays: dashed lanes (below) and arrows/braces (above) */
+  .lanes-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 480px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .wires-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 480px;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  /* Authentic Visio-style sharp rectangular sage-green gradient boxes */
+  .node {
+    position: absolute;
+    border-radius: 0px;
+    background: linear-gradient(
+      180deg,
+      var(--c1-soft) 0%,
+      color-mix(in srgb, var(--c1-soft) 45%, var(--c1-tint)) 26%,
+      var(--c1-tint) 58%,
+      var(--c1) 96%,
+      color-mix(in srgb, var(--c1) 88%, #ffffff) 100%
+    );
+    border: 1px solid color-mix(in srgb, var(--c1-ink) 36%, #e9efe6);
+    box-shadow: 0 1.4px 2.2px rgba(140, 168, 125, 0.22);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 1px 6px;
+    line-height: 1.24;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    letter-spacing: 0.1px;
+    z-index: 4;
+  }
+
+  .node span {
+    display: block;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Layer 1: 5 Sharp Rectangular Peach Dashed Swimlane Frames -->
+  <svg class="lanes-svg" viewBox="0 0 840 480" xmlns="http://www.w3.org/2000/svg">
+    <rect x="10" y="6"   width="820" height="98"  fill="none" stroke="var(--c2)" stroke-width="1.9" stroke-dasharray="9 4.5"/>
+    <rect x="10" y="112" width="820" height="78"  fill="none" stroke="var(--c2)" stroke-width="1.9" stroke-dasharray="9 4.5"/>
+    <rect x="10" y="195" width="820" height="127" fill="none" stroke="var(--c2)" stroke-width="1.9" stroke-dasharray="9 4.5"/>
+    <rect x="10" y="328" width="820" height="83"  fill="none" stroke="var(--c2)" stroke-width="1.9" stroke-dasharray="9 4.5"/>
+    <rect x="10" y="417" width="820" height="57"  fill="none" stroke="var(--c2)" stroke-width="1.9" stroke-dasharray="9 4.5"/>
+  </svg>
+
+  <!-- Layer 2: Vertical Spine Block Arrows, Horizontal Block Arrows, Thin Curly Braces -->
+  <svg class="wires-svg" viewBox="0 0 840 480" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- Vertical gradient for horizontal block arrows -->
+      <linearGradient id="hArrowGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--c3-soft)"/>
+        <stop offset="48%" stop-color="var(--c3-tint)"/>
+        <stop offset="100%" stop-color="var(--c3)"/>
+      </linearGradient>
+      <!-- Horizontal soft gradient for downward spine block arrows -->
+      <linearGradient id="vArrowGrad" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="var(--c3-soft)"/>
+        <stop offset="42%" stop-color="var(--c3-tint)"/>
+        <stop offset="100%" stop-color="var(--c3)"/>
+      </linearGradient>
+      <!-- Soft glow/shadow matching Visio arrow shadow -->
+      <filter id="arrowShadow" x="-18%" y="-18%" width="140%" height="145%">
+        <feDropShadow dx="0" dy="0.9" stdDeviation="1.0" flood-color="#8cab7a" flood-opacity="0.22"/>
+      </filter>
+    </defs>
+
+    <!-- ===== 4 Vertical Cascading Spine Block Arrows (x center = 67) ===== -->
+    <!-- V12: Task 1 (bottom 70) → Task 2 (top 138), crossing dashed lines at 104 & 112 -->
+    <path d="M 62.5 77 L 71.5 77 L 71.5 121 L 76.5 121 L 67 132 L 57.5 121 L 62.5 121 Z"
+          fill="url(#vArrowGrad)" filter="url(#arrowShadow)"/>
+    <!-- V23: Task 2 (bottom 167) → Task 3 (top 246), crossing dashed lines at 190 & 195 -->
+    <path d="M 62.5 182 L 71.5 182 L 71.5 227 L 76.5 227 L 67 238 L 57.5 227 L 62.5 227 Z"
+          fill="url(#vArrowGrad)" filter="url(#arrowShadow)"/>
+    <!-- V34: Task 3 (bottom 275) → Task 4 (top 355), crossing dashed lines at 322 & 328 -->
+    <path d="M 62.5 289 L 71.5 289 L 71.5 334 L 76.5 334 L 67 345 L 57.5 334 L 62.5 334 Z"
+          fill="url(#vArrowGrad)" filter="url(#arrowShadow)"/>
+    <!-- V45: Task 4 (bottom 384) → Task 5 (top 441), crossing dashed lines at 411 & 417 -->
+    <path d="M 62.5 389 L 71.5 389 L 71.5 427 L 76.5 427 L 67 438 L 57.5 427 L 62.5 427 Z"
+          fill="url(#vArrowGrad)" filter="url(#arrowShadow)"/>
+
+    <!-- ===== Lane 1 Connectors (midY = 55.5) ===== -->
+    <!-- Task 1 (109) → Data Cleaning (136) -->
+    <path d="M 112.5 52 L 125 52 L 125 48.5 L 133.5 55.5 L 125 62.5 L 125 59 L 112.5 59 Z"
+          fill="url(#hArrowGrad)" filter="url(#arrowShadow)"/>
+    <!-- Data Cleaning (254) → Left Brace { (275..281) -->
+    <path d="M 256 52 L 267 52 L 267 48.5 L 274.5 55.5 L 267 62.5 L 267 59 L 256 59 Z"
+          fill="url(#hArrowGrad)" filter="url(#arrowShadow)"/>
+    <!-- Left Brace { spanning ARIMA (y=26.5) to BP (y=80) -->
+    <path d="M 281 26 C 278.5 26, 278 27.5, 278 30 L 278 52 C 278 54, 276.8 55.5, 275 55.5 C 276.8 55.5, 278 57, 278 59 L 278 76 C 278 78.5, 278.5 80, 281 80"
+          fill="none" stroke="var(--c1-ink)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.72"/>
+    <!-- Right Brace } spanning ARIMA (y=26.5) to BP (y=80) -->
+    <path d="M 441 26 C 443.5 26, 444 27.5, 444 30 L 444 52 C 444 54, 445.2 55.5, 447 55.5 C 445.2 55.5, 444 57, 444 59 L 444 76 C 444 78.5, 443.5 80, 441 80"
+          fill="none" stroke="var(--c1-ink)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.72"/>
+    <!-- Right Brace } → ARIMA-BP (470) -->
+    <path d="M 449 52 L 460 52 L 460 48.5 L 467.5 55.5 L 460 62.5 L 460 59 L 449 59 Z"
+          fill="url(#hArrowGrad)" filter="url(#arrowShadow)"/>
+    <!-- ARIMA-BP (654) → Bootstrap (679) -->
+    <path d="M 656.5 52 L 668.5 52 L 668.5 48.5 L 676.5 55.5 L 668.5 62.5 L 668.5 59 L 656.5 59 Z"
+          fill="url(#hArrowGrad)" filter="url(#arrowShadow)"/>
+
+    <!-- ===== Lane 2 Connectors (midY = 152.5) ===== -->
+    <!-- Task 2 (109) → Left Brace { (128..135) -->
+    <path d="M 111 149 L 120 149 L 120 145.5 L 127 152.5 L 120 159.5 L 120 156 L 111 156 Z"
+          fill="url(#hArrowGrad)" filter="url(#arrowShadow)"/>
+    <!-- Left Brace { spanning Qualitative (y=132) to Quantitative (y=172) -->
+    <path d="M 135 131 C 132 131, 131.5 132.5, 131.5 135.5 L 131.5 148.5 C 131.5 151, 130.2 152.5, 128 152.5 C 130.2 152.5, 131.5 154, 131.5 156.5 L 131.5 169.5 C 131.5 172.5, 132 174, 135 174"
+          fill="none" stroke="var(--c1-ink)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.72"/>
+    <!-- Right Brace } spanning Qualitative (y=132) to Quantitative (y=172) -->
+    <path d="M 313 131 C 316 131, 316.5 132.5, 316.5 135.5 L 316.5 148.5 C 316.5 151, 317.8 152.5, 320 152.5 C 317.8 152.5, 316.5 154, 316.5 156.5 L 316.5 169.5 C 316.5 172.5, 316 174, 313 174"
+          fill="none" stroke="var(--c1-ink)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.72"/>
+    <!-- Right Brace } → Multiple Linear Regression (345) -->
+    <path d="M 322.5 149 L 334.5 149 L 334.5 145.5 L 342.5 152.5 L 334.5 159.5 L 334.5 156 L 322.5 156 Z"
+          fill="url(#hArrowGrad)" filter="url(#arrowShadow)"/>
+
+    <!-- ===== Lane 3 Connectors (left midY = 260.5; right sensitivity midY = 246) ===== -->
+    <!-- Task 3 (109) → Component data processing (130) -->
+    <path d="M 111 257 L 120.5 257 L 120.5 253.5 L 128 260.5 L 120.5 267.5 L 120.5 264 L 111 264 Z"
+          fill="url(#hArrowGrad)" filter="url(#arrowShadow)"/>
+    <!-- Component data processing (274) → LSTM prediction (302) -->
+    <path d="M 277.5 257 L 291 257 L 291 253.5 L 299 260.5 L 291 267.5 L 291 264 L 277.5 264 Z"
+          fill="url(#hArrowGrad)" filter="url(#arrowShadow)"/>
+    <!-- LSTM prediction (426) → Left Brace { (454..464) -->
+    <path d="M 430 262 L 443.5 262 L 443.5 258.5 L 451.5 265.5 L 443.5 272.5 L 443.5 269 L 430 269 Z"
+          fill="url(#hArrowGrad)" filter="url(#arrowShadow)"/>
+    <!-- Left Brace { spanning ALL 3 branches: Parameter conditioning (y=223) → Error analysis (y=304) -->
+    <path d="M 464 221 C 460 221, 459.5 223, 459.5 227 L 459.5 260 C 459.5 263.5, 457.5 265.5, 454 265.5 C 457.5 265.5, 459.5 267.5, 459.5 271 L 459.5 300 C 459.5 304, 460 306, 464 306"
+          fill="none" stroke="var(--c1-ink)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.72"/>
+    <!-- Right Brace } spanning ONLY TOP 2 branches: Parameter conditioning (y=223) → Adding noise (y=269) -->
+    <path d="M 616 221 C 620.5 221, 621.5 223, 621.5 226.5 L 621.5 241.5 C 621.5 244.5, 623.5 246, 627 246 C 623.5 246, 621.5 247.5, 621.5 250.5 L 621.5 265.5 C 621.5 269, 620.5 271, 616 271"
+          fill="none" stroke="var(--c1-ink)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.72"/>
+    <!-- Right Brace } → Sensitivity analysis (662) at midY = 246 -->
+    <path d="M 632 242.5 L 648.5 242.5 L 648.5 239 L 657.5 246 L 648.5 253 L 648.5 249.5 L 632 249.5 Z"
+          fill="url(#hArrowGrad)" filter="url(#arrowShadow)"/>
+
+    <!-- ===== Lane 4 Connectors (midY = 369.5) ===== -->
+    <!-- Task 4 (109) → Establishing indicators (136) -->
+    <path d="M 112.5 366 L 125 366 L 125 362.5 L 133.5 369.5 L 125 376.5 L 125 373 L 112.5 373 Z"
+          fill="url(#hArrowGrad)" filter="url(#arrowShadow)"/>
+    <!-- Establishing indicators (260) → Left Brace { (282..289) -->
+    <path d="M 263 366 L 273.5 366 L 273.5 362.5 L 281 369.5 L 273.5 376.5 L 273.5 373 L 263 373 Z"
+          fill="url(#hArrowGrad)" filter="url(#arrowShadow)"/>
+    <!-- Left Brace { spanning Subjective (y=348) to Objective (y=391) -->
+    <path d="M 290 347 C 287 347, 286.5 348.5, 286.5 351.5 L 286.5 365.5 C 286.5 368, 285.2 369.5, 283 369.5 C 285.2 369.5, 286.5 371, 286.5 373.5 L 286.5 387.5 C 286.5 390.5, 287 392, 290 392"
+          fill="none" stroke="var(--c1-ink)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.72"/>
+    <!-- Right Brace } spanning Subjective (y=348) to Objective (y=391) -->
+    <path d="M 448 347 C 451 347, 451.5 348.5, 451.5 351.5 L 451.5 365.5 C 451.5 368, 452.8 369.5, 455 369.5 C 452.8 369.5, 451.5 371, 451.5 373.5 L 451.5 387.5 C 451.5 390.5, 451 392, 448 392"
+          fill="none" stroke="var(--c1-ink)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.72"/>
+    <!-- Right Brace } → GMM (482) -->
+    <path d="M 458.5 366 L 471 366 L 471 362.5 L 479 369.5 L 471 376.5 L 471 373 L 458.5 373 Z"
+          fill="url(#hArrowGrad)" filter="url(#arrowShadow)"/>
+    <!-- GMM (566) → Accuracy evaluation (600) -->
+    <path d="M 571 366 L 586.5 366 L 586.5 362.5 L 595.5 369.5 L 586.5 376.5 L 586.5 373 L 571 373 Z"
+          fill="url(#hArrowGrad)" filter="url(#arrowShadow)"/>
+
+    <!-- ===== Lane 5 Connectors (midY = 455.5) ===== -->
+    <!-- Task 5 (109) → Descriptive analysis (133) -->
+    <path d="M 111.5 452 L 122 452 L 122 448.5 L 130 455.5 L 122 462.5 L 122 459 L 111.5 459 Z"
+          fill="url(#hArrowGrad)" filter="url(#arrowShadow)"/>
+    <!-- Descriptive analysis (309) → Association rule exploration (335) -->
+    <path d="M 312.5 452 L 324 452 L 324 448.5 L 332 455.5 L 324 462.5 L 324 459 L 312.5 459 Z"
+          fill="url(#hArrowGrad)" filter="url(#arrowShadow)"/>
+  </svg>
+
+  <!-- ================= LANE 1: Task 1 ================= -->
+  <div class="node" style="left:25px; top:41px; width:84px; height:29px;">
+    <span data-edit="1">任务一</span>
+  </div>
+
+  <div class="node" style="left:136px; top:41px; width:118px; height:29px;">
+    <span data-edit="1">数据清洗</span>
+  </div>
+
+  <div class="node" style="left:282px; top:12px; width:158px; height:29px;">
+    <span data-edit="1">ARIMA 预测</span>
+  </div>
+
+  <div class="node" style="left:282px; top:48px; width:158px; height:49px;">
+    <span data-edit="1">BP 神经网络</span>
+    <span data-edit="1">预测</span>
+  </div>
+
+  <div class="node" style="left:470px; top:31px; width:184px; height:49px;">
+    <span data-edit="1">ARIMA-BP 加权</span>
+    <span data-edit="1">组合预测</span>
+  </div>
+
+  <div class="node" style="left:679px; top:31px; width:145px; height:49px;">
+    <span data-edit="1">Bootstrap</span>
+    <span data-edit="1">区间预测</span>
+  </div>
+
+  <!-- ================= LANE 2: Task 2 ================= -->
+  <div class="node" style="left:25px; top:138px; width:84px; height:29px;">
+    <span data-edit="1">任务二</span>
+  </div>
+
+  <div class="node" style="left:136px; top:118px; width:176px; height:29px;">
+    <span data-edit="1">定性评价指标</span>
+  </div>
+
+  <div class="node" style="left:136px; top:157px; width:176px; height:29px;">
+    <span data-edit="1">定量评价指标</span>
+  </div>
+
+  <div class="node" style="left:345px; top:138px; width:202px; height:29px;">
+    <span data-edit="1">多元线性回归分析</span>
+  </div>
+
+  <!-- ================= LANE 3: Task 3 ================= -->
+  <div class="node" style="left:25px; top:246px; width:84px; height:29px;">
+    <span data-edit="1">任务三</span>
+  </div>
+
+  <div class="node" style="left:130px; top:236px; width:144px; height:49px;">
+    <span data-edit="1">特征分量</span>
+    <span data-edit="1">数据处理</span>
+  </div>
+
+  <div class="node" style="left:302px; top:236px; width:124px; height:49px;">
+    <span data-edit="1">LSTM</span>
+    <span data-edit="1">时序预测</span>
+  </div>
+
+  <div class="node" style="left:466px; top:199px; width:148px; height:49px;">
+    <span data-edit="1">模型参数</span>
+    <span data-edit="1">条件调节</span>
+  </div>
+
+  <div class="node" style="left:466px; top:255px; width:148px; height:29px;">
+    <span data-edit="1">添加随机噪声</span>
+  </div>
+
+  <div class="node" style="left:466px; top:290px; width:148px; height:29px;">
+    <span data-edit="1">误差分析</span>
+  </div>
+
+  <div class="node" style="left:662px; top:232px; width:156px; height:29px;">
+    <span data-edit="1">灵敏度分析</span>
+  </div>
+
+  <!-- ================= LANE 4: Task 4 ================= -->
+  <div class="node" style="left:25px; top:355px; width:84px; height:29px;">
+    <span data-edit="1">任务四</span>
+  </div>
+
+  <div class="node" style="left:136px; top:345px; width:124px; height:49px;">
+    <span data-edit="1">评价指标</span>
+    <span data-edit="1">体系构建</span>
+  </div>
+
+  <div class="node" style="left:291px; top:334px; width:156px; height:29px;">
+    <span data-edit="1">主观影响因素</span>
+  </div>
+
+  <div class="node" style="left:291px; top:376px; width:156px; height:29px;">
+    <span data-edit="1">客观影响因素</span>
+  </div>
+
+  <div class="node" style="left:482px; top:355px; width:84px; height:29px;">
+    <span data-edit="1">GMM</span>
+  </div>
+
+  <div class="node" style="left:600px; top:355px; width:162px; height:29px;">
+    <span data-edit="1">模型精度评估</span>
+  </div>
+
+  <!-- ================= LANE 5: Task 5 ================= -->
+  <div class="node" style="left:25px; top:441px; width:84px; height:29px;">
+    <span data-edit="1">任务五</span>
+  </div>
+
+  <div class="node" style="left:133px; top:441px; width:176px; height:29px;">
+    <span data-edit="1">描述性统计分析</span>
+  </div>
+
+  <div class="node" style="left:335px; top:441px; width:218px; height:29px;">
+    <span data-edit="1">关联规则挖掘探索</span>
+  </div>
+
+</div>
+</body>
+</html>

@@ -2,385 +2,396 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>城市共享出行时空需求预测与动态定价 — 集成学习架构模板</title>
+<title>四模块动态演化评估与综合决策研究路线图</title>
 <style>
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body {
-    margin: 0; padding: 0;
-    background: var(--canvas-bg, #ffffff);
-    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
-    color: var(--ink-primary, #1e293b);
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1f2d3d;
+    --ink-secondary: #4a5a6a;
+    --ink-muted: #6e7f8f;
+    --grid-line: #d4dce4;
+
+    /* Part I & Banner: Emerald Teal */
+    --c1: #45b7a3;
+    --c1-soft: #f2fbf9;
+    --c1-tint: #d8f4ee;
+    --c1-ink: #389282;
+
+    /* Part II: Warm Amber Gold */
+    --c2: #dcb14a;
+    --c2-soft: #fdfaf0;
+    --c2-tint: #f8ecc7;
+    --c2-ink: #c99c34;
+
+    /* Part III: Cornflower Sky Blue */
+    --c3: #78a5db;
+    --c3-soft: #f4f8fd;
+    --c3-tint: #dce9f9;
+    --c3-ink: #648ec4;
+
+    /* Part IV: Soft Coral Red */
+    --c4: #dc6f6b;
+    --c4-soft: #fdf5f5;
+    --c4-tint: #f8d8d6;
+    --c4-ink: #c85c58;
+
+    /* Cross-Part Feedback Arrow: Slate Indigo */
+    --c5: #5060b2;
+    --c5-soft: #f2f4fc;
+    --c5-tint: #d8def7;
+    --c5-ink: #3d4b94;
+
+    /* Top Banner Darker Teal Accent */
+    --c6: #3d9889;
+    --c6-soft: #eff9f7;
+    --c6-tint: #d2f0ea;
+    --c6-ink: #317f72;
   }
-  .fig {
-    width: 720px; height: 457px;
-    position: relative; overflow: hidden;
+
+  *, *::before, *::after {
     box-sizing: border-box;
-    background: var(--canvas-bg, #ffffff);
-    padding: 12px;
-    display: flex; flex-direction: column; gap: 8px;
-  }
-  /* ---------- Top header row ---------- */
-  .topbar {
-    display: flex; align-items: center; gap: 8px;
-    height: 24px; flex: 0 0 auto;
-  }
-  .topbar .fig-id {
-    font-size: 11px; font-weight: 700; letter-spacing: .04em;
-    color: var(--c1-ink, #122d47);
-    background: var(--c1-tint, #dbe8f4);
-    border: 1px solid var(--c1, #1e4e79);
-    border-radius: 3px; padding: 2px 6px; line-height: 1.1;
-  }
-  .topbar .fig-title {
-    font-size: 13px; font-weight: 700; color: var(--ink-primary, #1e293b);
-    white-space: nowrap;
-  }
-  .topbar .fig-sub {
-    font-size: 11px; color: var(--ink-muted, #64748b); margin-left: auto;
-    white-space: nowrap;
+    margin: 0;
+    padding: 0;
   }
 
-  /* ---------- Main three-track grid ---------- */
-  .tracks {
-    flex: 1 1 auto;
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 8px;
-    min-height: 0;
-  }
-  .track {
-    display: flex; flex-direction: column; gap: 6px;
-    border: 1px dashed var(--grid-line, #e2e8f0);
-    border-radius: 4px;
-    padding: 6px;
-    min-height: 0;
-  }
-  .track-head {
-    display: flex; align-items: center; gap: 5px;
-    flex: 0 0 auto;
-  }
-  .track-badge {
-    font-size: 10.5px; font-weight: 700; letter-spacing: .03em;
-    color: var(--canvas-bg, #ffffff);
-    background: var(--c1, #1e4e79);
-    border-radius: 3px; padding: 1px 5px;
-  }
-  .track:nth-child(2) .track-badge { background: var(--c2, #145e5b); }
-  .track:nth-child(3) .track-badge { background: var(--c3, #8a5214); }
-  .track-name {
-    font-size: 11.5px; font-weight: 700; color: var(--ink-primary, #1e293b);
-    white-space: nowrap;
-  }
-  .track-desc {
-    font-size: 10.5px; color: var(--ink-muted, #64748b);
-    line-height: 1.25;
+  html, body {
+    width: 800px;
+    height: 486px;
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
   }
 
-  /* Node card */
-  .node {
-    background: var(--c1-soft, #f0f5fa);
-    border: 1px solid var(--c1, #1e4e79);
-    border-radius: 4px;
-    padding: 4px 6px;
-    display: flex; flex-direction: column; gap: 2px;
-    min-height: 0;
+  .fig {
+    width: 800px;
+    height: 486px;
+    background: var(--canvas-bg);
+    position: relative;
+    overflow: hidden;
   }
-  .track:nth-child(2) .node {
-    background: var(--c2-soft, #eef7f6);
-    border-color: var(--c2, #145e5b);
+
+  /* Full-canvas SVG overlay for crisp dashed frames, arrows, and Part II bus with jump-overs */
+  .canvas-svg {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 486px;
+    pointer-events: none;
+    z-index: 1;
   }
-  .track:nth-child(3) .node {
-    background: var(--c3-soft, #faf4ea);
-    border-color: var(--c3, #8a5214);
+
+  /* Shared stadium/pill outline node style */
+  .pill {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: var(--canvas-bg);
+    border-style: solid;
+    border-width: 2.2px;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.32;
+    padding: 2px 10px;
   }
-  .node-title {
-    font-size: 11px; font-weight: 700; color: var(--c1-ink, #122d47);
+
+  /* ===== Top Banner ===== */
+  .banner {
+    left: 12px;
+    top: 9px;
+    width: 774px;
+    height: 29px;
+    border-radius: 15px;
+    border-color: var(--c6);
+    color: var(--c6-ink);
+    font-size: 13.5px;
+    letter-spacing: 0.02em;
+  }
+
+  /* ===== Part I (Teal) ===== */
+  .p1-head {
+    left: 14px;
+    top: 43px;
+    width: 246px;
+    height: 54px;
+    border-radius: 27px;
+    border-color: var(--c1);
+    color: var(--c1-ink);
+    font-size: 12.6px;
+    line-height: 1.42;
+    padding: 4px 18px;
+  }
+
+  .p1-node {
+    left: 27px;
+    width: 217px;
+    border-color: var(--c1);
+    color: var(--c1-ink);
+    font-size: 12.4px;
+    line-height: 1.32;
+    padding: 2px 14px;
+  }
+  .p1-n1 { top: 162px; height: 30px; border-radius: 15px; }
+  .p1-n2 { top: 205px; height: 42px; border-radius: 21px; }
+  .p1-n3 { top: 257px; height: 30px; border-radius: 15px; }
+  .p1-n4 { top: 300px; height: 40px; border-radius: 20px; }
+
+  /* ===== Part II (Amber Gold) ===== */
+  .p2-head {
+    left: 274px;
+    top: 58px;
+    width: 331px;
+    height: 24px;
+    border-radius: 12px;
+    border-color: var(--c2);
+    color: var(--c2-ink);
+    font-size: 12.8px;
     line-height: 1.15;
   }
-  .track:nth-child(2) .node-title { color: var(--c2-ink, #0b3431); }
-  .track:nth-child(3) .node-title { color: var(--c3-ink, #4a2b07); }
-  .node-body {
-    font-size: 10.5px; color: var(--ink-muted, #64748b);
+
+  .p2-metric {
+    left: 280px;
+    width: 125px;
+    height: 24px;
+    border-radius: 12px;
+    border-color: var(--c2);
+    color: var(--c2-ink);
+    font-size: 12.4px;
+    line-height: 1.15;
+  }
+  .p2-m1 { top: 152px; }
+  .p2-m2 { top: 221px; }
+  .p2-m3 { top: 299px; }
+
+  .p2-task {
+    left: 428px;
+    width: 170px;
+    border-color: var(--c2);
+    color: var(--c2-ink);
+    font-size: 12.2px;
+    line-height: 1.28;
+    padding: 3px 12px;
+  }
+  .p2-t1 { top: 115px; height: 43px; border-radius: 21.5px; }
+  .p2-t2 { top: 171px; height: 53px; border-radius: 26.5px; }
+  .p2-t3 { top: 232px; height: 74px; border-radius: 37px; }
+  .p2-t4 { top: 317px; height: 58px; border-radius: 29px; }
+
+  /* ===== Part III (Sky Blue) ===== */
+  .p3-head {
+    left: 639px;
+    top: 43px;
+    width: 143px;
+    height: 55px;
+    border-radius: 27.5px;
+    border-color: var(--c3);
+    color: var(--c3-ink);
+    font-size: 12.2px;
+    line-height: 1.26;
+    padding: 3px 8px;
+  }
+
+  .p3-top {
+    top: 129px;
+    height: 38px;
+    border-radius: 19px;
+    border-color: var(--c3);
+    color: var(--c3-ink);
+    font-size: 12.2px;
+    line-height: 1.2;
+    padding: 2px 6px;
+  }
+  .p3-sim { left: 631px; width: 84px; }
+  .p3-eval { left: 720px; width: 62px; }
+
+  .p3-node {
+    border-color: var(--c3);
+    color: var(--c3-ink);
+    font-size: 12.6px;
     line-height: 1.2;
   }
+  .p3-ewm { left: 646px; top: 188px; width: 105px; height: 40px; border-radius: 20px; }
+  .p3-ahp { left: 640px; top: 254px; width: 117px; height: 29px; border-radius: 14.5px; }
+  .p3-rank { left: 640px; top: 309px; width: 117px; height: 39px; border-radius: 19.5px; }
 
-  /* Arrow cell */
-  .arrow-cell {
-    display: flex; justify-content: center; align-items: center;
-    height: 14px; flex: 0 0 auto;
-  }
-  .arrow-cell svg { width: 16px; height: 16px; display: block; }
-
-  /* Mini illustration row inside node */
-  .mini-row {
-    display: flex; align-items: center; justify-content: center;
-    gap: 4px; margin-top: 2px;
-  }
-  .mini-row svg { display: block; }
-
-  /* Formula chip */
-  .formula {
-    font-family: 'Times New Roman', 'Cambria', serif;
+  .p3-edge-lbl {
+    position: absolute;
+    z-index: 3;
+    left: 704px;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 12.2px;
+    font-weight: 700;
     font-style: italic;
-    font-size: 10.5px;
-    color: var(--ink-primary, #1e293b);
-    background: var(--canvas-bg, #ffffff);
-    border: 1px solid var(--grid-line, #e2e8f0);
-    border-radius: 3px;
-    padding: 1px 5px;
-    line-height: 1.25;
-    display: inline-block;
-    white-space: nowrap;
+    color: var(--c3-ink);
+    line-height: 1.15;
   }
-  .formula sub, .formula sup { font-style: normal; font-size: 8px; }
 
-  /* ---------- Bottom fusion row ---------- */
-  .fusion-row {
-    flex: 0 0 auto;
-    display: grid;
-    grid-template-columns: 1fr auto 1fr auto 1fr;
-    align-items: center;
-    gap: 6px;
-    height: 62px;
+  /* ===== Part IV (Coral Red) ===== */
+  .p4-head {
+    left: 27px;
+    top: 406px;
+    width: 742px;
+    height: 23px;
+    border-radius: 11.5px;
+    border-color: var(--c4);
+    color: var(--c4-ink);
+    font-size: 12.8px;
+    line-height: 1.1;
   }
-  .fusion-card {
-    border: 1px solid var(--c4, #3b4a6b);
-    background: var(--c4-soft, #f2f4f9);
-    border-radius: 4px;
-    padding: 4px 6px;
-    height: 100%;
-    display: flex; flex-direction: column; justify-content: center; gap: 2px;
-  }
-  .fusion-card .fc-title {
-    font-size: 11px; font-weight: 700; color: var(--c4-ink, #1c2740);
-  }
-  .fusion-card .fc-body {
-    font-size: 10.5px; color: var(--ink-muted, #64748b); line-height: 1.2;
-  }
-  .fusion-arrow {
-    display: flex; justify-content: center; align-items: center;
-  }
-  .fusion-arrow svg { width: 20px; height: 20px; display: block; }
 
-  /* ---------- Feedback loop row ---------- */
-  .feedback-row {
-    flex: 0 0 auto;
-    height: 24px;
-    display: flex; align-items: center; gap: 6px;
-    border-top: 1px dashed var(--grid-line, #e2e8f0);
-    padding-top: 3px;
+  .p4-sub {
+    top: 433px;
+    height: 23px;
+    border-radius: 11.5px;
+    border-color: var(--c4);
+    color: var(--c4-ink);
+    font-size: 12.4px;
+    line-height: 1.1;
   }
-  .feedback-row svg { display: block; flex: 0 0 auto; }
-  .feedback-text {
-    font-size: 10.5px; color: var(--ink-muted, #64748b);
-    line-height: 1.2; white-space: nowrap;
-  }
-  .feedback-text i { font-family: 'Times New Roman', serif; }
+  .p4-s1 { left: 27px; width: 230px; }
+  .p4-s2 { left: 299px; width: 224px; }
+  .p4-s3 { left: 565px; width: 204px; }
 </style>
 </head>
 <body>
-<div class="fig" data-edit="card">
+<div class="fig">
 
-  <!-- ===== Top header ===== -->
-  <div class="topbar">
-    <span class="fig-id" data-edit="badge">FIG · 4</span>
-    <span class="fig-title">城市共享出行时空需求预测与动态定价 · 集成学习架构</span>
-    <span class="fig-sub">Bagging / Boosting / Stacking</span>
-  </div>
+  <!-- Full-canvas SVG for dashed containers, solid vertical arrows, Part II bridge bus & indigo dashed loop -->
+  <svg class="canvas-svg" viewBox="0 0 800 486" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-c1" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto">
+        <path d="M 1 1 L 8.5 5 L 1 9 z" fill="var(--c1)"/>
+      </marker>
+      <marker id="arr-c3" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto">
+        <path d="M 1 1 L 8.5 5 L 1 9 z" fill="var(--c3)"/>
+      </marker>
+      <marker id="arr-c5" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto">
+        <path d="M 1 1 L 8.5 5 L 1 9 z" fill="var(--c5)"/>
+      </marker>
+    </defs>
 
-  <!-- ===== Three parallel tracks ===== -->
-  <div class="tracks">
+    <!-- ===== 4 Rounded-Corner Long-Dash Container Frames ===== -->
+    <!-- Part I dashed container -->
+    <rect x="15" y="114" width="240" height="263" rx="6" ry="6"
+          fill="none" stroke="var(--c1)" stroke-width="2" stroke-dasharray="15 7.5"/>
 
-    <!-- TRACK A: Bagging -->
-    <div class="track">
-      <div class="track-head">
-        <span class="track-badge" data-edit="badge">A</span>
-        <span class="track-name">Bagging · 并行重采样</span>
-      </div>
-      <div class="track-desc">对时空需求样本做 bootstrap，多棵基学习器并行输出，降低方差。</div>
+    <!-- Part II dashed container -->
+    <rect x="274" y="109" width="331" height="277" rx="6" ry="6"
+          fill="none" stroke="var(--c2)" stroke-width="2" stroke-dasharray="15 7.5"/>
 
-      <div class="node" data-edit="card">
-        <div class="node-title">输入：时空需求面板</div>
-        <div class="node-body">网格 <i>g</i> × 时段 <i>t</i> 需求 <i>y<sub>gt</sub></i></div>
-        <div class="mini-row" data-edit="illustration">
-          <svg width="118" height="26" viewBox="0 0 118 26">
-            <rect x="0" y="2" width="118" height="22" rx="2" fill="none" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
-            <line x1="0" y1="13" x2="118" y2="13" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
-            <line x1="20" y1="2" x2="20" y2="24" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
-            <line x1="40" y1="2" x2="40" y2="24" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
-            <line x1="60" y1="2" x2="60" y2="24" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
-            <line x1="80" y1="2" x2="80" y2="24" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
-            <line x1="100" y1="2" x2="100" y2="24" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
-            <circle cx="10" cy="7" r="1.6" fill="var(--c1, #1e4e79)"/>
-            <circle cx="30" cy="18" r="1.6" fill="var(--c1, #1e4e79)"/>
-            <circle cx="50" cy="9" r="1.6" fill="var(--c1, #1e4e79)"/>
-            <circle cx="70" cy="19" r="1.6" fill="var(--c1, #1e4e79)"/>
-            <circle cx="90" cy="6" r="1.6" fill="var(--c1, #1e4e79)"/>
-            <circle cx="110" cy="17" r="1.6" fill="var(--c1, #1e4e79)"/>
-          </svg>
-        </div>
-      </div>
+    <!-- Part III dashed container -->
+    <rect x="630" y="110" width="152" height="277" rx="6" ry="6"
+          fill="none" stroke="var(--c3)" stroke-width="2" stroke-dasharray="15 7.5"/>
 
-      <div class="arrow-cell" data-edit="illustration">
-        <svg viewBox="0 0 24 24"><path d="M12 3v14M12 17l-5-5M12 17l5-5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </div>
+    <!-- Part IV dashed container -->
+    <rect x="15" y="398" width="767" height="78" rx="6" ry="6"
+          fill="none" stroke="var(--c4)" stroke-width="2" stroke-dasharray="15 7.5"/>
 
-      <div class="node" data-edit="card">
-        <div class="node-title">Bootstrap 重采样 & 并行基学习器</div>
-        <div class="node-body">D<sub>b</sub> ~ 抽样，T<sub>1</sub>…T<sub>M</sub> 并行拟合</div>
-        <div class="mini-row" data-edit="illustration">
-          <svg width="52" height="26" viewBox="0 0 52 26">
-            <rect x="1" y="3" width="14" height="20" rx="2" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
-            <rect x="19" y="3" width="14" height="20" rx="2" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
-            <rect x="37" y="3" width="14" height="20" rx="2" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
-            <path d="M4 23l3-6 3 6" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
-            <path d="M22 23l3-6 3 6" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
-            <path d="M40 23l3-6 3 6" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
-          </svg>
-        </div>
-      </div>
+    <!-- ===== Part I Vertical Flow Arrows ===== -->
+    <line x1="135" y1="192" x2="135" y2="203" stroke="var(--c1)" stroke-width="2" marker-end="url(#arr-c1)"/>
+    <line x1="135" y1="247" x2="135" y2="255" stroke="var(--c1)" stroke-width="2" marker-end="url(#arr-c1)"/>
+    <line x1="135" y1="287" x2="135" y2="298" stroke="var(--c1)" stroke-width="2" marker-end="url(#arr-c1)"/>
 
-      <div class="arrow-cell" data-edit="illustration">
-        <svg viewBox="0 0 24 24"><path d="M12 3v14M12 17l-5-5M12 17l5-5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </div>
+    <!-- ===== Part II Orthogonal Bus Network with Classic Semicircular Jump-Over Bridges ===== -->
+    <!--
+      Trunk A (x=422): originates from Stability (right edge x=405, y=164), connects to:
+        - Task I   (left edge x=428, y=136)
+        - Task II  (left edge x=428, y=197)
+        - Task III (left edge x=428, y=268)
+        - Task IV  (left edge x=428, y=346)
+    -->
+    <path d="M 405 164 H 422 M 422 136 V 346 M 422 136 H 428 M 422 197 H 428 M 422 268 H 428 M 422 346 H 428"
+          fill="none" stroke="var(--c2)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 
-      <div class="node" data-edit="card">
-        <div class="node-title">简单平均聚合</div>
-        <span class="formula" data-edit="formula">ŷ<sub>bag</sub> = (1/M) Σ<sub>m</sub> f<sub>m</sub>(x)</span>
-      </div>
-    </div>
+    <!--
+      Trunk B (x=414): originates from Diversity (right edge x=405, y=233),
+      runs from y=197 to y=346, branching right with jump-over arcs over Trunk A (x=422):
+        - Task II  (y=197): arc over x=422 from x=418 to x=426, then to x=428
+        - Task III (y=268): arc over x=422 from x=418 to x=426, then to x=428
+        - Task IV  (y=346): straight join at bottom corner into x=428
+    -->
+    <path d="M 405 233 H 414
+             M 414 197 V 346
+             M 414 197 H 418 A 4 4 0 0 1 426 197 H 428
+             M 414 268 H 418 A 4 4 0 0 1 426 268 H 428
+             M 414 346 H 428"
+          fill="none" stroke="var(--c2)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 
-    <!-- TRACK B: Boosting -->
-    <div class="track">
-      <div class="track-head">
-        <span class="track-badge" data-edit="badge">B</span>
-        <span class="track-name">Boosting · 串行残差修正</span>
-      </div>
-      <div class="track-desc">按残差逐轮拟合弱学习器，动态加权，降低偏差。</div>
+    <!--
+      Trunk C: originates from Centrality (right edge x=405, y=311),
+      bridges BOTH vertical trunks (x=414 and x=422) with a wide upward arc (x=410..426),
+      then runs horizontally along y=311 in the gap between Task III (bottom=306) and Task IV (top=317)
+      to x=513, where a short vertical T-branch connects up to Task III (y=306) and down to Task IV (y=317).
+    -->
+    <path d="M 405 311 H 410 A 8 8 0 0 1 426 311 H 513
+             M 513 306 V 317"
+          fill="none" stroke="var(--c2)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 
-      <div class="node" data-edit="card">
-        <div class="node-title">初始预测 & 残差计算</div>
-        <div class="node-body"><i>r<sub>i</sub></i> = <i>y<sub>i</sub></i> − <i>f</i><sub>0</sub>(<i>x<sub>i</sub></i>)</div>
-        <div class="mini-row" data-edit="illustration">
-          <svg width="118" height="26" viewBox="0 0 118 26">
-            <path d="M2 18 Q 28 4, 58 14 T 116 8" fill="none" stroke="var(--c2, #145e5b)" stroke-width="1.5"/>
-            <circle cx="18" cy="12" r="1.8" fill="var(--c2-tint, #d5ece9)" stroke="var(--c2, #145e5b)" stroke-width="0.8"/>
-            <circle cx="44" cy="16" r="1.8" fill="var(--c2-tint, #d5ece9)" stroke="var(--c2, #145e5b)" stroke-width="0.8"/>
-            <circle cx="74" cy="11" r="1.8" fill="var(--c2-tint, #d5ece9)" stroke="var(--c2, #145e5b)" stroke-width="0.8"/>
-            <circle cx="100" cy="9" r="1.8" fill="var(--c2-tint, #d5ece9)" stroke="var(--c2, #145e5b)" stroke-width="0.8"/>
-          </svg>
-        </div>
-      </div>
+    <!-- ===== Part III Flow Arrows ===== -->
+    <!-- Converging bracket from 数值仿真 (center x=673, bot=167) and 指标评估 (center x=751, bot=167) into EWM (center x=698, top=188) -->
+    <path d="M 673 167 V 178 H 698 V 186" fill="none" stroke="var(--c3)" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-c3)"/>
+    <path d="M 751 167 V 178 H 698" fill="none" stroke="var(--c3)" stroke-width="2" stroke-linejoin="round"/>
 
-      <div class="arrow-cell" data-edit="illustration">
-        <svg viewBox="0 0 24 24"><path d="M12 3v14M12 17l-5-5M12 17l5-5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </div>
+    <!-- EWM -> AHP (labeled 数据) -->
+    <line x1="698" y1="228" x2="698" y2="252" stroke="var(--c3)" stroke-width="2" marker-end="url(#arr-c3)"/>
+    <!-- AHP -> 方案排序 (labeled 权重) -->
+    <line x1="698" y1="283" x2="698" y2="307" stroke="var(--c3)" stroke-width="2" marker-end="url(#arr-c3)"/>
 
-      <div class="node" data-edit="card">
-        <div class="node-title">串行弱学习器与步长收缩</div>
-        <div class="node-body">h<sub>t</sub> 拟合残差，学习率 η 控制步长</div>
-        <div class="mini-row" data-edit="illustration">
-          <svg width="118" height="24" viewBox="0 0 118 24">
-            <circle cx="10" cy="12" r="5" fill="var(--c2-tint, #d5ece9)" stroke="var(--c2, #145e5b)" stroke-width="0.9"/>
-            <circle cx="40" cy="12" r="5" fill="var(--c2-tint, #d5ece9)" stroke="var(--c2, #145e5b)" stroke-width="0.9"/>
-            <circle cx="70" cy="12" r="5" fill="var(--c2-tint, #d5ece9)" stroke="var(--c2, #145e5b)" stroke-width="0.9"/>
-            <circle cx="100" cy="12" r="5" fill="var(--c2-tint, #d5ece9)" stroke="var(--c2, #145e5b)" stroke-width="0.9"/>
-            <path d="M15 12h20M45 12h20M75 12h20" stroke="var(--c2, #145e5b)" stroke-width="1.1"/>
-          </svg>
-        </div>
-      </div>
+    <!-- ===== Cross-Part Indigo Dashed Feedback Connector (Part III 数值仿真 top -> Part I Model 1 right edge) ===== -->
+    <path d="M 673 129 V 121 H 631 V 100 H 261 V 226 H 246"
+          fill="none" stroke="var(--c5)" stroke-width="2" stroke-dasharray="15 7.5" stroke-linejoin="round"
+          marker-end="url(#arr-c5)"/>
+  </svg>
 
-      <div class="arrow-cell" data-edit="illustration">
-        <svg viewBox="0 0 24 24"><path d="M12 3v14M12 17l-5-5M12 17l5-5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </div>
+  <!-- ==================== TOP BANNER ==================== -->
+  <div class="pill banner" data-edit="1">多阶段动态系统协同演化：稳态维持与绿色转型综合决策框架</div>
 
-      <div class="node" data-edit="card">
-        <div class="node-title">加权累加输出</div>
-        <span class="formula" data-edit="formula">ŷ<sub>boost</sub> = Σ<sub>t</sub> η·h<sub>t</sub>(x)</span>
-      </div>
-    </div>
+  <!-- ==================== PART I: DYNAMIC MODELING ==================== -->
+  <div class="pill p1-head" data-edit="1">Part I（第 4 节）：基于微分<br>方程的系统动力学演化模型</div>
 
-    <!-- TRACK C: Stacking -->
-    <div class="track">
-      <div class="track-head">
-        <span class="track-badge" data-edit="badge">C</span>
-        <span class="track-name">Stacking · 双层元学习</span>
-      </div>
-      <div class="track-desc">基模型交叉验证输出，元学习器学习最优组合权重。</div>
+  <div class="pill p1-node p1-n1" data-edit="1">模型准备与参数标定</div>
+  <div class="pill p1-node p1-n2" data-edit="1">模型一：三层级链式<br>动力学演化模型</div>
+  <div class="pill p1-node p1-n3" data-edit="1">模型二：多节点网络动力学模型</div>
+  <div class="pill p1-node p1-n4" data-edit="1">模型三：考虑周期性扰动的<br>耦合网络演化模型</div>
 
-      <div class="node" data-edit="card">
-        <div class="node-title">多源基学习器池</div>
-        <div class="node-body">时序 · 图网络 · 梯度树</div>
-        <div class="mini-row" data-edit="illustration">
-          <svg width="118" height="26" viewBox="0 0 118 26">
-            <rect x="2" y="4" width="30" height="18" rx="2" fill="var(--c3-tint, #f3e2c4)" stroke="var(--c3, #8a5214)" stroke-width="0.9"/>
-            <rect x="44" y="4" width="30" height="18" rx="2" fill="var(--c3-tint, #f3e2c4)" stroke="var(--c3, #8a5214)" stroke-width="0.9"/>
-            <rect x="86" y="4" width="30" height="18" rx="2" fill="var(--c3-tint, #f3e2c4)" stroke="var(--c3, #8a5214)" stroke-width="0.9"/>
-            <path d="M17 11v6M59 11v6M101 11v6" stroke="var(--c3, #8a5214)" stroke-width="0.9"/>
-          </svg>
-        </div>
-      </div>
+  <!-- ==================== PART II: SYSTEM ASSESSMENT ==================== -->
+  <div class="pill p2-head" data-edit="1">Part II（第 5 节）：多维度系统效能评估</div>
 
-      <div class="arrow-cell" data-edit="illustration">
-        <svg viewBox="0 0 24 24"><path d="M12 3v14M12 17l-5-5M12 17l5-5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </div>
+  <div class="pill p2-metric p2-m1" data-edit="1">稳定性</div>
+  <div class="pill p2-metric p2-m2" data-edit="1">多样性</div>
+  <div class="pill p2-metric p2-m3" data-edit="1">中心性</div>
 
-      <div class="node" data-edit="card">
-        <div class="node-title">K 折交叉验证预测矩阵</div>
-        <div class="node-body">生成 <i>P<sub>i</sub></i> ∈ ℝ<sup>N×M</sup> 作为二级特征</div>
-        <div class="mini-row" data-edit="illustration">
-          <svg width="60" height="24" viewBox="0 0 60 24">
-            <rect x="1" y="2" width="16" height="9" rx="1.5" fill="var(--c3-tint, #f3e2c4)" stroke="var(--c3, #8a5214)" stroke-width="0.8"/>
-            <rect x="20" y="2" width="16" height="9" rx="1.5" fill="var(--c3-tint, #f3e2c4)" stroke="var(--c3, #8a5214)" stroke-width="0.8"/>
-            <rect x="39" y="2" width="16" height="9" rx="1.5" fill="var(--c3-tint, #f3e2c4)" stroke="var(--c3, #8a5214)" stroke-width="0.8"/>
-            <rect x="1" y="13" width="16" height="9" rx="1.5" fill="var(--c3-tint, #f3e2c4)" stroke="var(--c3, #8a5214)" stroke-width="0.8"/>
-            <rect x="20" y="13" width="16" height="9" rx="1.5" fill="var(--c3-tint, #f3e2c4)" stroke="var(--c3, #8a5214)" stroke-width="0.8"/>
-            <rect x="39" y="13" width="16" height="9" rx="1.5" fill="var(--c3-tint, #f3e2c4)" stroke="var(--c3, #8a5214)" stroke-width="0.8"/>
-          </svg>
-        </div>
-      </div>
+  <div class="pill p2-task p2-t1" data-edit="1">任务一：链式与网络<br>基准结构评估</div>
+  <div class="pill p2-task p2-t2" data-edit="1">任务二：引入新因子后<br>系统网络结构演化评估</div>
+  <div class="pill p2-task p2-t3" data-edit="1">任务三：移除外部干预<br>（双约束因子）后的<br>系统稳态与韧性评估</div>
+  <div class="pill p2-task p2-t4" data-edit="1">任务四：引入关键调控<br>节点（双备选方案）的<br>网络综合效能评估</div>
 
-      <div class="arrow-cell" data-edit="illustration">
-        <svg viewBox="0 0 24 24"><path d="M12 3v14M12 17l-5-5M12 17l5-5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </div>
+  <!-- ==================== PART III: DECISION OPTIMIZATION ==================== -->
+  <div class="pill p3-head" data-edit="1">Part III（第6节）<br>面向绿色转型<br>综合优化决策</div>
 
-      <div class="node" data-edit="card">
-        <div class="node-title">元学习器组合</div>
-        <span class="formula" data-edit="formula">ŷ<sub>stack</sub> = g(P<sub>i</sub>; w)</span>
-      </div>
-    </div>
-  </div>
+  <div class="pill p3-top p3-sim" data-edit="1">数值<br>仿真</div>
+  <div class="pill p3-top p3-eval" data-edit="1">综合<br>评估</div>
 
-  <!-- ===== Fusion / dynamic pricing row ===== -->
-  <div class="fusion-row">
-    <div class="fusion-card" data-edit="card">
-      <div class="fc-title">需求预测融合</div>
-      <div class="fc-body">ŷ = w<sub>1</sub>ŷ<sub>bag</sub> + w<sub>2</sub>ŷ<sub>boost</sub> + w<sub>3</sub>ŷ<sub>stack</sub></div>
-    </div>
-    <div class="fusion-arrow" data-edit="illustration">
-      <svg viewBox="0 0 24 24"><path d="M4 12h14M18 12l-4-4M18 12l-4 4" fill="none" stroke="var(--c4, #3b4a6b)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </div>
-    <div class="fusion-card" data-edit="card">
-      <div class="fc-title">供需弹性映射</div>
-      <div class="fc-body">超额需求 → 价格伸缩系数 <i>κ</i>(<i>g</i>,<i>t</i>)</div>
-    </div>
-    <div class="fusion-arrow" data-edit="illustration">
-      <svg viewBox="0 0 24 24"><path d="M4 12h14M18 12l-4-4M18 12l-4 4" fill="none" stroke="var(--c4, #3b4a6b)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </div>
-    <div class="fusion-card" data-edit="card">
-      <div class="fc-title">动态定价输出</div>
-      <div class="fc-body"><i>p<sub>gt</sub></i> = <i>p</i><sub>0</sub>(1 + <i>κ</i><sub>gt</sub>·ŷ<sub>gt</sub>)</div>
-    </div>
-  </div>
+  <div class="pill p3-node p3-ewm" data-edit="1">EWM</div>
+  <div class="pill p3-node p3-ahp" data-edit="1">AHP</div>
+  <div class="pill p3-node p3-rank" data-edit="1">方案综合排序</div>
 
-  <!-- ===== Feedback loop ===== -->
-  <div class="feedback-row">
-    <svg width="120" height="16" viewBox="0 0 120 16" data-edit="illustration">
-      <path d="M114 2 H14 Q4 2, 4 8 Q4 14, 14 14 H108" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.3" stroke-dasharray="3 2.2" stroke-linecap="round"/>
-      <path d="M110 10.5 L114 14 L110 17.5" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" transform="translate(0,-3)"/>
-    </svg>
-    <span class="feedback-text">滚动窗口重训练反馈：新订单与价格响应数据回流至 <i>t</i>+1 集成模型，持续更新权重</span>
-  </div>
+  <div class="p3-edge-lbl" style="top:234px;" data-edit="1">数据</div>
+  <div class="p3-edge-lbl" style="top:289px;" data-edit="1">权重</div>
+
+  <!-- ==================== PART IV: RESULT ANALYSIS ==================== -->
+  <div class="pill p4-head" data-edit="1">Part IV：结果分析与模型检验</div>
+
+  <div class="pill p4-sub p4-s1" data-edit="1">致决策者政策建议信</div>
+  <div class="pill p4-sub p4-s2" data-edit="1">模型优缺点综合评价</div>
+  <div class="pill p4-sub p4-s3" data-edit="1">参数灵敏度分析</div>
 
 </div>
 </body>

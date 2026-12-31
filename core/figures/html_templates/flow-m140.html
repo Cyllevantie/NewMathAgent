@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m140 多维交互量化与动态声誉预测模型框架</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #000000;
+    --ink-secondary: #404040;
+    --ink-muted: #666666;
+    --grid-line: #BFBFBF;
+    --connector-warm: color-mix(in srgb, var(--c6) 36%, #ffffff);
+
+    --c1: #4F81BD;
+    --c1-soft: #EEF4FA;
+    --c1-tint: #D9E6F4;
+    --c1-ink: #1F497D;
+
+    --c2: #31859C;
+    --c2-soft: #F1F3F4;
+    --c2-tint: #BEEBE9;
+    --c2-ink: #1E5261;
+
+    --c3: #F18867;
+    --c3-soft: #FCECE6;
+    --c3-tint: #F8C9B9;
+    --c3-ink: #8A371C;
+
+    --c4: #8064A2;
+    --c4-soft: #EDE8F3;
+    --c4-tint: #CCC1DA;
+    --c4-ink: #4A3A5E;
+
+    --c5: #E32249;
+    --c5-soft: #FDE4E6;
+    --c5-tint: #FCB5B8;
+    --c5-ink: #8F112B;
+
+    --c6: #D4A24C;
+    --c6-soft: #F6E7D6;
+    --c6-tint: #F7D695;
+    --c6-ink: #4C4C06;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 408px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  .svg-bg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 408px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .svg-conn {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 408px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Left Top: Customer-Item interaction (floating directly on white canvas) */
+  .interact-title {
+    position: absolute;
+    left: 14px;
+    top: 55px;
+    width: 196px;
+    text-align: center;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 16.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    z-index: 3;
+  }
+
+  .seq-rows {
+    position: absolute;
+    left: 24px;
+    top: 83px;
+    width: 162px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    z-index: 3;
+  }
+
+  .seq-line {
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-start;
+    padding: 0 3px 2px 6px;
+    border-bottom: 1.7px solid var(--ink-primary);
+    font-family: "Times New Roman", "Cambria Math", "Noto Serif SC", Georgia, serif;
+    font-size: 18px;
+    font-style: italic;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.18;
+  }
+
+  .seq-c {
+    display: inline-block;
+    width: 38px;
+    flex-shrink: 0;
+  }
+
+  .seq-m {
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+  }
+
+  .seq-dots {
+    position: absolute;
+    left: 24px;
+    top: 142px;
+    width: 162px;
+    text-align: center;
+    font-family: "Times New Roman", "Noto Serif SC", serif;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1;
+    z-index: 3;
+  }
+
+  /* Left Bottom: Competition network caption (plain bold text, no pill) */
+  .compete-title {
+    position: absolute;
+    left: 14px;
+    top: 381px;
+    width: 202px;
+    text-align: center;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 16.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    z-index: 3;
+  }
+
+  /* Cyan Outer Feature Box: sharp 90deg rectangle, dark olive-brown border */
+  .feature-outer {
+    position: absolute;
+    left: 254px;
+    top: 20px;
+    width: 98px;
+    height: 186px;
+    background: var(--c2-tint);
+    border: 1.7px solid var(--c6-ink);
+    border-radius: 0px;
+    z-index: 2;
+  }
+
+  .attr-card {
+    position: absolute;
+    left: 269px;
+    width: 69px;
+    height: 28px;
+    background: var(--c2-soft);
+    border: 1.4px solid var(--c6-ink);
+    border-radius: 0px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1;
+    z-index: 3;
+  }
+
+  .attr-1 { top: 25px; }
+  .attr-2 { top: 61px; }
+  .attr-3 { top: 97px; }
+  .attr-4 { top: 133px; }
+  .attr-5 { top: 169px; }
+
+  /* Golden-Ochre Outer Sales Box: sharp 90deg rectangle */
+  .sales-outer {
+    position: absolute;
+    left: 254px;
+    top: 231px;
+    width: 98px;
+    height: 59px;
+    background: var(--c6-tint);
+    border: 1.7px solid var(--c6-ink);
+    border-radius: 0px;
+    z-index: 2;
+  }
+
+  .sales-inner {
+    position: absolute;
+    left: 269px;
+    top: 246px;
+    width: 69px;
+    height: 28px;
+    background: var(--c6-soft);
+    border: 1.4px solid var(--c6-ink);
+    border-radius: 0px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1;
+    z-index: 3;
+  }
+
+  /* Muted Lavender Auxiliary Rectangles: sharp 90deg corners, dark olive-brown border */
+  .aux-sentiment {
+    position: absolute;
+    left: 391px;
+    top: 7px;
+    width: 132px;
+    height: 46px;
+    background: var(--c4-tint);
+    border: 1.7px solid var(--c6-ink);
+    border-radius: 0px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.24;
+    z-index: 3;
+  }
+
+  .aux-time {
+    position: absolute;
+    left: 705px;
+    top: 187px;
+    width: 127px;
+    height: 44px;
+    background: var(--c4-tint);
+    border: 1.7px solid var(--c6-ink);
+    border-radius: 0px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    z-index: 3;
+  }
+
+  /* Gray Dashed Quantification Container: sharp corners, transparent background */
+  .quant-dashed {
+    position: absolute;
+    left: 398px;
+    top: 65px;
+    width: 117px;
+    height: 145px;
+    background: transparent;
+    border: 2px dashed var(--grid-line);
+    border-radius: 0px;
+    z-index: 2;
+  }
+
+  /* Solid Borderless Coral-Orange Quantification Boxes */
+  .quant-box {
+    position: absolute;
+    left: 403px;
+    width: 107px;
+    height: 33px;
+    background: var(--c3);
+    border: none;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.15;
+    z-index: 3;
+  }
+
+  .quant-top { top: 85px; }
+  .quant-bot { top: 157px; }
+
+  /* Model Shape Text Overlays */
+  .model-overlay {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  .cloud-label {
+    left: 604px;
+    top: 112px;
+    width: 126px;
+    height: 58px;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 16.5px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--ink-primary);
+    line-height: 1.28;
+  }
+
+  .reputation-label {
+    left: 550px;
+    top: 263px;
+    width: 232px;
+    height: 36px;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 17px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--canvas-bg);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .gpr-label {
+    left: 438px;
+    top: 344px;
+    width: 128px;
+    height: 47px;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.26;
+  }
+
+  /* Plain Rotated Serif Labels Along Bottom Blue Block Arrows (no pills/boxes) */
+  .arrow-label {
+    position: absolute;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.1;
+    white-space: nowrap;
+    z-index: 6;
+    pointer-events: none;
+  }
+
+  .label-corr {
+    left: 407px;
+    top: 250px;
+    transform: rotate(9deg);
+  }
+
+  .label-pred {
+    left: 358px;
+    top: 308px;
+    transform: rotate(24.5deg);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Layer 1: Left competition network + 3 solid borderless right-side model shapes -->
+  <svg class="svg-bg" viewBox="0 0 840 408" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="netOpenArr" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M 1.5 1.8 L 8.2 5 L 1.5 8.2" fill="none" stroke="var(--c1)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+    </defs>
+
+    <!-- Bottom-left Group p2 open dark charcoal curve -->
+    <path d="M 7 218 C 34 202, 72 183, 84 218 C 93 246, 84 308, 62 353"
+          fill="none" stroke="var(--ink-secondary)" stroke-width="1.45" stroke-linecap="round"/>
+    <text x="26" y="218" font-family="Calibri, Arial, Noto Sans SC, sans-serif" font-size="15.5" font-weight="400" fill="var(--ink-primary)" data-edit="1">p2</text>
+
+    <!-- Bottom-left Group p1 closed tall dark charcoal oval -->
+    <ellipse cx="149" cy="264" rx="51.5" ry="103" fill="none" stroke="var(--ink-secondary)" stroke-width="1.45"/>
+    <text x="151" y="179" text-anchor="middle" font-family="Calibri, Arial, Noto Sans SC, sans-serif" font-size="15.5" font-weight="400" fill="var(--ink-primary)" data-edit="1">p1</text>
+
+    <!-- Dashed steel-blue curved arrows inside p2 -->
+    <path d="M 35 288 C 44 316, 67 315, 70 264"
+          fill="none" stroke="var(--c1)" stroke-width="0.95" stroke-dasharray="2.8 1.9" marker-end="url(#netOpenArr)"/>
+
+    <!-- Dashed steel-blue curved arrows inside p1 -->
+    <!-- m4 -> m1 -->
+    <path d="M 126 265 C 125 249, 128 238, 134 230"
+          fill="none" stroke="var(--c1)" stroke-width="0.95" stroke-dasharray="2.8 1.9" marker-end="url(#netOpenArr)"/>
+    <!-- m5 -> m3 -->
+    <path d="M 169 247 C 165 253, 163 260, 164 268"
+          fill="none" stroke="var(--c1)" stroke-width="0.95" stroke-dasharray="2.8 1.9" marker-end="url(#netOpenArr)"/>
+    <!-- m4 -> m3 (deep U-loop underneath) -->
+    <path d="M 142 287 C 150 291, 148 318, 155 318 C 161 318, 162 308, 164 303"
+          fill="none" stroke="var(--c1)" stroke-width="0.95" stroke-dasharray="2.8 1.9" marker-end="url(#netOpenArr)"/>
+    <!-- m2 -> m3 -->
+    <path d="M 159 337 C 169 332, 174 319, 175 305"
+          fill="none" stroke="var(--c1)" stroke-width="0.95" stroke-dasharray="2.8 1.9" marker-end="url(#netOpenArr)"/>
+
+    <!-- Node ovals in p2 (white fill, dark charcoal stroke) -->
+    <ellipse cx="58" cy="247" rx="17" ry="19.5" fill="var(--canvas-bg)" stroke="var(--ink-secondary)" stroke-width="1.45"/>
+    <text x="58" y="253" text-anchor="middle" font-family="Times New Roman, Cambria Math, serif" font-size="18" font-style="italic" fill="var(--ink-primary)">m₆</text>
+
+    <ellipse cx="25" cy="271" rx="16.5" ry="19" fill="var(--canvas-bg)" stroke="var(--ink-secondary)" stroke-width="1.45"/>
+    <text x="25" y="277" text-anchor="middle" font-family="Times New Roman, Cambria Math, serif" font-size="18" font-style="italic" fill="var(--ink-primary)">m₇</text>
+
+    <!-- Node ovals in p1 (white fill, dark charcoal stroke) -->
+    <ellipse cx="142" cy="212" rx="16.5" ry="19" fill="var(--canvas-bg)" stroke="var(--ink-secondary)" stroke-width="1.45"/>
+    <text x="142" y="218" text-anchor="middle" font-family="Times New Roman, Cambria Math, serif" font-size="18" font-style="italic" fill="var(--ink-primary)">m₁</text>
+
+    <ellipse cx="177" cy="230" rx="16.5" ry="19" fill="var(--canvas-bg)" stroke="var(--ink-secondary)" stroke-width="1.45"/>
+    <text x="177" y="236" text-anchor="middle" font-family="Times New Roman, Cambria Math, serif" font-size="18" font-style="italic" fill="var(--ink-primary)">m₅</text>
+
+    <ellipse cx="126" cy="285" rx="16.5" ry="19" fill="var(--canvas-bg)" stroke="var(--ink-secondary)" stroke-width="1.45"/>
+    <text x="126" y="291" text-anchor="middle" font-family="Times New Roman, Cambria Math, serif" font-size="18" font-style="italic" fill="var(--ink-primary)">m₄</text>
+
+    <ellipse cx="173" cy="285" rx="16.5" ry="19" fill="var(--canvas-bg)" stroke="var(--ink-secondary)" stroke-width="1.45"/>
+    <text x="173" y="291" text-anchor="middle" font-family="Times New Roman, Cambria Math, serif" font-size="18" font-style="italic" fill="var(--ink-primary)">m₃</text>
+
+    <ellipse cx="142" cy="336" rx="16.5" ry="19" fill="var(--canvas-bg)" stroke="var(--ink-secondary)" stroke-width="1.45"/>
+    <text x="142" y="342" text-anchor="middle" font-family="Times New Roman, Cambria Math, serif" font-size="18" font-style="italic" fill="var(--ink-primary)">m₂</text>
+
+    <!-- Core Upper-Right Cloud Node: Solid Vibrant Crimson, Borderless -->
+    <path d="M 599 124
+             C 596 107, 616 97, 636 104
+             C 644 95, 659 94, 668 99
+             C 677 91, 692 91, 700 97
+             C 716 88, 737 98, 734 111
+             C 748 115, 752 132, 745 147
+             C 743 157, 735 161, 725 161
+             C 723 175, 707 181, 693 177
+             C 684 191, 657 192, 646 181
+             C 631 186, 613 182, 608 172
+             C 593 172, 587 161, 590 151
+             C 581 145, 582 129, 599 124 Z"
+          fill="var(--c5)" stroke="none"/>
+
+    <!-- Core Lower-Right Large Ellipse: Solid Deep Teal, Borderless -->
+    <ellipse cx="666" cy="281" rx="125.5" ry="49" fill="var(--c2)" stroke="none"/>
+
+    <!-- Core Bottom-Center Small Ellipse: Solid Soft Salmon-Pink, Borderless -->
+    <ellipse cx="502" cy="367.5" rx="70.5" ry="30.5" fill="var(--c5-tint)" stroke="none"/>
+  </svg>
+
+  <!-- Left Top: Customer-Item Interaction -->
+  <div class="interact-title" data-edit="1">用户-对象交互</div>
+  <div class="seq-rows">
+    <div class="seq-line">
+      <span class="seq-c" data-edit="1">c₁</span>
+      <span class="seq-m" data-edit="1">m₁&nbsp;&nbsp;m₄&nbsp;&nbsp;m₆⋯</span>
+    </div>
+    <div class="seq-line">
+      <span class="seq-c" data-edit="1">c₂</span>
+      <span class="seq-m" data-edit="1">m₂&nbsp;&nbsp;m₃&nbsp;&nbsp;m₇⋯</span>
+    </div>
+  </div>
+  <div class="seq-dots" data-edit="1">⋮</div>
+
+  <!-- Left Bottom Caption -->
+  <div class="compete-title" data-edit="1">模型间竞争关系</div>
+
+  <!-- Cyan Feature Container + 5 Sharp Attribute Rectangles -->
+  <div class="feature-outer"></div>
+  <div class="attr-card attr-1" data-edit="1">投票数</div>
+  <div class="attr-card attr-2" data-edit="1">评论文本</div>
+  <div class="attr-card attr-3" data-edit="1">权威标识</div>
+  <div class="attr-card attr-4" data-edit="1">核验状态</div>
+  <div class="attr-card attr-5" data-edit="1">星级评分</div>
+
+  <!-- Golden-Ochre Sales Container + Sharp Inner Rectangle -->
+  <div class="sales-outer"></div>
+  <div class="sales-inner" data-edit="1">销量指标</div>
+
+  <!-- Top Muted Lavender Sentiment Box -->
+  <div class="aux-sentiment" data-edit="1">
+    <span>基于情感词典的</span>
+    <span>文本情感分析</span>
+  </div>
+
+  <!-- Gray Dashed Quantification Container + 2 Solid Coral Boxes -->
+  <div class="quant-dashed"></div>
+  <div class="quant-box quant-top" data-edit="1">评论信息量化</div>
+  <div class="quant-box quant-bot" data-edit="1">评分指标量化</div>
+
+  <!-- Right Muted Lavender Time-Based Weight Box -->
+  <div class="aux-time" data-edit="1">时间衰减权重</div>
+
+  <!-- Layer 4: All Connector Arrows, Thin Blue T-Bracket, and Black ⊗ Operator -->
+  <svg class="svg-conn" viewBox="0 0 840 408" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="beigeOpenArr" viewBox="0 0 10 10" refX="7.6" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+        <path d="M 1.4 1.2 L 8.2 5 L 1.4 8.8" fill="none" stroke="var(--connector-warm)" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+    </defs>
+
+    <!-- Two Dark Navy Block Arrows on Left -->
+    <polygon points="203,106 226,106 226,100.5 237,111.5 226,122.5 226,117 203,117" fill="var(--c1-ink)"/>
+    <polygon points="205,254.5 228,254.5 228,249 239,260 228,271 228,265.5 205,265.5" fill="var(--c1-ink)"/>
+
+    <!-- Subtle Thin Blue Connector Bracket inside Cyan Box & Yellow Box (faithful to original) -->
+    <line x1="241" y1="114.5" x2="269" y2="114.5" stroke="var(--c1)" stroke-width="0.95"/>
+    <line x1="261.5" y1="39" x2="261.5" y2="183" stroke="var(--c1)" stroke-width="0.95"/>
+    <line x1="261.5" y1="39" x2="269" y2="39" stroke="var(--c1)" stroke-width="0.95"/>
+    <line x1="261.5" y1="75" x2="269" y2="75" stroke="var(--c1)" stroke-width="0.95"/>
+    <line x1="261.5" y1="147" x2="269" y2="147" stroke="var(--c1)" stroke-width="0.95"/>
+    <line x1="261.5" y1="183" x2="269" y2="183" stroke="var(--c1)" stroke-width="0.95"/>
+    <line x1="241" y1="260" x2="269" y2="260" stroke="var(--c1)" stroke-width="0.95"/>
+
+    <!-- 5 Warm Stone-Beige Open-Chevron Arrows: Attribute Cards -> Coral Boxes -->
+    <line x1="339" y1="39"  x2="400" y2="88.5"  stroke="var(--connector-warm)" stroke-width="3.6" marker-end="url(#beigeOpenArr)"/>
+    <line x1="339" y1="75"  x2="400" y2="97.0"  stroke="var(--connector-warm)" stroke-width="3.6" marker-end="url(#beigeOpenArr)"/>
+    <line x1="339" y1="111" x2="400" y2="105.5" stroke="var(--connector-warm)" stroke-width="3.6" marker-end="url(#beigeOpenArr)"/>
+    <line x1="339" y1="147" x2="400" y2="114.5" stroke="var(--connector-warm)" stroke-width="3.6" marker-end="url(#beigeOpenArr)"/>
+    <line x1="339" y1="183" x2="400" y2="173.5" stroke="var(--connector-warm)" stroke-width="3.6" marker-end="url(#beigeOpenArr)"/>
+
+    <!-- Warm Beige Vertical Arrow: Sentiment Analysis -> Top Coral Box -->
+    <line x1="456.5" y1="54" x2="456.5" y2="82" stroke="var(--connector-warm)" stroke-width="3.6" marker-end="url(#beigeOpenArr)"/>
+
+    <!-- Warm Beige Diagonal Arrows: Coral Boxes -> ⊗ -->
+    <line x1="511" y1="101.5" x2="532" y2="128" stroke="var(--connector-warm)" stroke-width="3.6" marker-end="url(#beigeOpenArr)"/>
+    <line x1="511" y1="173.5" x2="532" y2="150" stroke="var(--connector-warm)" stroke-width="3.6" marker-end="url(#beigeOpenArr)"/>
+
+    <!-- Crisp Black-Outlined White ⊗ Operator -->
+    <circle cx="540" cy="139" r="9.5" fill="var(--canvas-bg)" stroke="var(--ink-primary)" stroke-width="1.6"/>
+    <line x1="533.3" y1="132.3" x2="546.7" y2="145.7" stroke="var(--ink-primary)" stroke-width="1.5"/>
+    <line x1="546.7" y1="132.3" x2="533.3" y2="145.7" stroke="var(--ink-primary)" stroke-width="1.5"/>
+
+    <!-- Warm Beige Horizontal Arrow: ⊗ -> Crimson Cloud -->
+    <line x1="551" y1="139" x2="581" y2="139" stroke="var(--connector-warm)" stroke-width="3.6" marker-end="url(#beigeOpenArr)"/>
+
+    <!-- Warm Beige Vertical Arrow: Crimson Cloud -> Deep Teal Oval -->
+    <line x1="666" y1="189" x2="666" y2="229" stroke="var(--connector-warm)" stroke-width="3.8" marker-end="url(#beigeOpenArr)"/>
+
+    <!-- Warm Beige Horizontal Arrow: Time-Based Weight -> Vertical Shaft -->
+    <line x1="704" y1="209.5" x2="670" y2="209.5" stroke="var(--connector-warm)" stroke-width="3.6" marker-end="url(#beigeOpenArr)"/>
+
+    <!-- Bottom Solid Steel-Blue Bidirectional Block Arrow: Sales <-> Reputation Model -->
+    <polygon points="360.0,265.0 374.1,256.1 373.1,262.0 527.4,286.1 528.4,280.2 539.0,293.0 525.0,301.9 525.9,296.0 371.6,271.9 370.6,277.8"
+             fill="var(--c1)" stroke="none"/>
+
+    <!-- Bottom Solid Steel-Blue Bent Curved Block Arrow: Reputation Model -> GPR Model -->
+    <path d="M 613.5 327.5
+             L 622.5 330.5
+             L 610.5 365.0
+             Q 606.5 376.5 593.5 374.0
+             L 583.0 371.5
+             L 581.5 376.5
+             L 574.5 364.0
+             L 585.5 356.0
+             L 584.2 361.2
+             L 594.0 363.5
+             Q 600.0 364.5 602.5 358.0 Z"
+          fill="var(--c1)" stroke="none"/>
+
+    <!-- Bottom Solid Steel-Blue Unidirectional Block Arrow: GPR Model -> Sales -->
+    <polygon points="309.0,304.0 329.0,298.8 325.9,305.5 434.3,354.9 429.7,365.1 321.2,315.7 318.2,322.5"
+             fill="var(--c1)" stroke="none"/>
+  </svg>
+
+  <!-- Layer 5: Model Text Overlays -->
+  <div class="model-overlay cloud-label" data-edit="1">
+    <span>RRBS 综合</span>
+    <span>评分模型</span>
+  </div>
+
+  <div class="model-overlay reputation-label" data-edit="1">动态声誉演化模型</div>
+
+  <div class="model-overlay gpr-label" data-edit="1">
+    <span>高斯过程回归</span>
+    <span>GPR 模型</span>
+  </div>
+
+  <!-- Layer 6: Plain Rotated Serif Edge Labels -->
+  <div class="arrow-label label-corr" data-edit="1">相关性检验</div>
+  <div class="arrow-label label-pred" data-edit="1">趋势预测</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m112 多维发展评价与动态配额反馈研究路线图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #000000;
+    --ink-secondary: #1F1F1F;
+    --ink-muted: #7F7F7F;
+    --grid-line: #9E9B9B;
+
+    /* Task banners, red connectors & Task 3 peach cards */
+    --c1: #C00000;
+    --c1-soft: #FCEADE;
+    --c1-tint: #FAC3B8;
+    --c1-ink: #C00000;
+
+    /* Economy dimension & sub-indicators */
+    --c2: #E6B830;
+    --c2-soft: #FFECB2;
+    --c2-tint: #FFE185;
+    --c2-ink: #000000;
+
+    /* Technology dimension & sub-indicators */
+    --c3: #5B9BD5;
+    --c3-soft: #CEE1F2;
+    --c3-tint: #B1CFEB;
+    --c3-ink: #000000;
+
+    /* Ecology dimension & sub-indicators */
+    --c4: #70AD47;
+    --c4-soft: #D4E8C6;
+    --c4-tint: #BADAA5;
+    --c4-ink: #000000;
+
+    /* Equity & Global Equity Impact */
+    --c5: #6F8FD1;
+    --c5-soft: #D6E1F4;
+    --c5-tint: #A5BBE3;
+    --c5-ink: #000000;
+
+    /* Model Evaluation & Further Discussion */
+    --c6: #548236;
+    --c6-soft: #E7FAF6;
+    --c6-tint: #CDF4ED;
+    --c6-ink: #548236;
+
+    /* Neutral grey blocks (Development Index & Task 2 criteria) */
+    --neutral-bg: #D4D4D4;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 318px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Background dashed frames layer */
+  .frame-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 840px;
+    height: 318px;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* Foreground arrows layer */
+  .wire-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 840px;
+    height: 318px;
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  /* Shared flat borderless block base */
+  .blk {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.25;
+  }
+
+  /* Task header banners (Task 1, 2, 3, 4) */
+  .banner {
+    background: var(--c1-tint);
+    color: var(--c1-ink);
+    border-radius: 3px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    line-height: 1;
+    z-index: 3;
+  }
+
+  /* ===== TASK 1 (LEFT COLUMN) ===== */
+  #b-t1 {
+    left: 15px;
+    top: 5px;
+    width: 384px;
+    height: 24px;
+  }
+
+  /* 3 main dimension blocks */
+  .dim-box {
+    left: 15px;
+    width: 140px;
+    height: 31.5px;
+    border-radius: 6px;
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  #d-econ {
+    top: 35px;
+    background: var(--c2-tint);
+    color: var(--c2-ink);
+  }
+
+  #d-tech {
+    top: 70.25px;
+    background: var(--c3-tint);
+    color: var(--c3-ink);
+  }
+
+  #d-ecol {
+    top: 105.5px;
+    background: var(--c4-tint);
+    color: var(--c4-ink);
+  }
+
+  /* Development Index tall grey block */
+  #core-dev {
+    left: 161px;
+    top: 35px;
+    width: 92px;
+    height: 102px;
+    border-radius: 6px;
+    background: var(--neutral-bg);
+    color: var(--ink-primary);
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.45;
+  }
+
+  /* Evaluate arrow label */
+  #lbl-eval {
+    position: absolute;
+    z-index: 3;
+    left: 253px;
+    top: 63px;
+    width: 62px;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.1;
+  }
+
+  /* Equity tall periwinkle block */
+  #core-eq {
+    left: 315px;
+    top: 35px;
+    width: 84px;
+    height: 102px;
+    border-radius: 7px;
+    background: var(--c5-tint);
+    color: var(--c5-ink);
+    font-size: 22.5px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    line-height: 1.1;
+  }
+
+  /* Lower 13 sub-indicators grid */
+  #t1-subgrid {
+    position: absolute;
+    z-index: 2;
+    left: 13.5px;
+    top: 150px;
+    width: 391px;
+    height: 155px;
+    display: grid;
+    grid-template-columns: 120px 120px 143px;
+    column-gap: 4px;
+  }
+
+  .ind-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100%;
+  }
+
+  .ind-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 6px;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.1;
+    padding: 0 4px;
+  }
+
+  .ind-col-4 .ind-box {
+    height: 33.5px;
+  }
+
+  .ind-col-5 .ind-box {
+    height: 27px;
+  }
+
+  .ind-econ {
+    background: var(--c2-soft);
+    color: var(--c2-ink);
+  }
+
+  .ind-tech {
+    background: var(--c3-soft);
+    color: var(--c3-ink);
+  }
+
+  .ind-ecol {
+    background: var(--c4-soft);
+    color: var(--c4-ink);
+  }
+
+  /* ===== TASK 2 (TOP RIGHT) ===== */
+  #b-t2 {
+    left: 449px;
+    top: 7px;
+    width: 362px;
+    height: 24px;
+  }
+
+  .t2-grey {
+    top: 38.5px;
+    width: 178px;
+    height: 26px;
+    border-radius: 1px;
+    background: var(--neutral-bg);
+    color: var(--ink-primary);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  #t2-g1 {
+    left: 453px;
+  }
+
+  #t2-g2 {
+    left: 634px;
+  }
+
+  #t2-impact {
+    left: 451px;
+    top: 72.5px;
+    width: 360px;
+    height: 27px;
+    border-radius: 1.5px;
+    background: var(--c5-tint);
+    color: var(--c5-ink);
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  /* ===== TASK 3 (MIDDLE RIGHT) ===== */
+  #b-t3 {
+    left: 453px;
+    top: 117px;
+    width: 363px;
+    height: 24px;
+  }
+
+  .t3-peach {
+    top: 151px;
+    width: 177.5px;
+    height: 87px;
+    border-radius: 6px;
+    background: var(--c1-soft);
+    color: var(--ink-primary);
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.48;
+    padding: 4px 8px;
+  }
+
+  .t3-text {
+    display: block;
+    text-align: center;
+  }
+
+  .t3-peach strong {
+    font-weight: 700;
+  }
+
+  #t3-p1 {
+    left: 456px;
+  }
+
+  #t3-p2 {
+    left: 636.5px;
+  }
+
+  /* ===== TASK 4 & EVALUATION (BOTTOM RIGHT) ===== */
+  #b-t4 {
+    left: 453px;
+    top: 256px;
+    width: 363px;
+    height: 24px;
+  }
+
+  #b-eval {
+    left: 453px;
+    top: 288px;
+    width: 363px;
+    height: 24px;
+    border-radius: 2.5px;
+    background: var(--c6-tint);
+    color: var(--c6-ink);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    line-height: 1;
+  }
+</style>
+</head>
+<body>
+<div class="fig" role="img" aria-label="多维发展评价、资源分配与动态反馈调控研究路线图">
+
+  <!-- ============ BACKGROUND DASHED FRAMES ============ -->
+  <svg class="frame-layer" viewBox="0 0 840 318" xmlns="http://www.w3.org/2000/svg">
+    <!-- Task 1 outer dashed frame -->
+    <rect x="5.5" y="17.5" width="407" height="296" fill="none" stroke="var(--grid-line)" stroke-width="1" stroke-dasharray="3.5 2"/>
+    <!-- Task 1 inner sub-indicators dashed frame -->
+    <rect x="9.5" y="146.5" width="399" height="162" fill="none" stroke="var(--grid-line)" stroke-width="1" stroke-dasharray="3.5 2"/>
+
+    <!-- Task 2 outer dashed frame -->
+    <rect x="445.5" y="18.5" width="374" height="88" fill="none" stroke="var(--grid-line)" stroke-width="1" stroke-dasharray="3.5 2"/>
+    <!-- Task 2 inner criteria dashed frame -->
+    <rect x="450.5" y="34.5" width="364" height="33.5" fill="none" stroke="var(--grid-line)" stroke-width="1" stroke-dasharray="3.5 2"/>
+
+    <!-- Task 3 outer dashed frame -->
+    <rect x="447.5" y="128.5" width="376" height="119.5" fill="none" stroke="var(--grid-line)" stroke-width="1" stroke-dasharray="3.5 2"/>
+    <!-- Task 3 inner cards dashed frame -->
+    <rect x="452.5" y="146.5" width="365" height="96" fill="none" stroke="var(--grid-line)" stroke-width="1" stroke-dasharray="3.5 2"/>
+  </svg>
+
+  <!-- ============ LEFT PANEL: TASK 1 ============ -->
+  <div id="b-t1" class="blk banner" data-edit="1">任务一：构建发展指数与公平性评价模型</div>
+
+  <div id="d-econ" class="blk dim-box" data-edit="1">经济维度</div>
+  <div id="d-tech" class="blk dim-box" data-edit="1">科技维度</div>
+  <div id="d-ecol" class="blk dim-box" data-edit="1">生态维度</div>
+
+  <div id="core-dev" class="blk" data-edit="1">综合发展<br>指数</div>
+  <div id="lbl-eval" data-edit="1">评估</div>
+  <div id="core-eq" class="blk" data-edit="1">公平性</div>
+
+  <div id="t1-subgrid">
+    <!-- Economy indicators (4) -->
+    <div class="ind-col ind-col-4">
+      <div class="ind-box ind-econ" data-edit="1">人均 GDP</div>
+      <div class="ind-box ind-econ" data-edit="1">GDP 增速</div>
+      <div class="ind-box ind-econ" data-edit="1">就业率</div>
+      <div class="ind-box ind-econ" data-edit="1">工业生产指数</div>
+    </div>
+
+    <!-- Technology indicators (4) -->
+    <div class="ind-col ind-col-4">
+      <div class="ind-box ind-tech" data-edit="1">专利授权数</div>
+      <div class="ind-box ind-tech" data-edit="1">研发人员规模</div>
+      <div class="ind-box ind-tech" data-edit="1">研发经费投入</div>
+      <div class="ind-box ind-tech" data-edit="1">高等教育率</div>
+    </div>
+
+    <!-- Ecology indicators (5) -->
+    <div class="ind-col ind-col-5">
+      <div class="ind-box ind-ecol" data-edit="1">能源消耗强度</div>
+      <div class="ind-box ind-ecol" data-edit="1">基础资源产出</div>
+      <div class="ind-box ind-ecol" data-edit="1">碳排放水平</div>
+      <div class="ind-box ind-ecol" data-edit="1">水资源供给</div>
+      <div class="ind-box ind-ecol" data-edit="1">土地利用效率</div>
+    </div>
+  </div>
+
+  <!-- ============ RIGHT PANEL: TASK 2 ============ -->
+  <div id="b-t2" class="blk banner" data-edit="1">任务二：构建资源开发与收益分配模型</div>
+  <div id="t2-g1" class="blk t2-grey" data-edit="1">参与主体准入条件</div>
+  <div id="t2-g2" class="blk t2-grey" data-edit="1">收益分配主体界定</div>
+  <div id="t2-impact" class="blk" data-edit="1">对全局公平性的影响</div>
+
+  <!-- ============ RIGHT PANEL: TASK 3 ============ -->
+  <div id="b-t3" class="blk banner" data-edit="1">任务三：构建产出与配额分配模型</div>
+  <div id="t3-p1" class="blk t3-peach"><div class="t3-text" data-edit="1">开展资源开发的主体<br>在收益分配中需要<br><strong>支付更高成本</strong></div></div>
+  <div id="t3-p2" class="blk t3-peach"><div class="t3-text" data-edit="1"><strong>更多参与主体</strong><br>能够逐步加入<br>资源开发队列</div></div>
+
+  <!-- ============ RIGHT PANEL: TASK 4 & EVALUATION ============ -->
+  <div id="b-t4" class="blk banner" data-edit="1">任务四：制定促进全局公平的调控政策</div>
+  <div id="b-eval" class="blk" data-edit="1">模型评价与进一步讨论</div>
+
+  <!-- ============ FOREGROUND RED CONNECTORS ============ -->
+  <svg class="wire-layer" viewBox="0 0 840 318" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-red" viewBox="0 0 9 9" refX="7.6" refY="4.5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+        <path d="M 0 1.2 L 8.2 4.5 L 0 7.8 Z" fill="var(--c1)"/>
+      </marker>
+    </defs>
+
+    <!-- 1. Development Index -> Equity -->
+    <line x1="253" y1="86" x2="313.8" y2="86" stroke="var(--c1)" stroke-width="1.55" marker-end="url(#arr-red)"/>
+
+    <!-- 2. Task 2 Impact bar -> Task 1 Equity -->
+    <line x1="451" y1="86" x2="400.2" y2="86" stroke="var(--c1)" stroke-width="1.55" marker-end="url(#arr-red)"/>
+
+    <!-- 3. Task 3 right edge -> Task 2 inner dashed box right edge (sharp 90° orthogonal loop) -->
+    <polyline points="817.5,196 835,196 835,51.5 815.7,51.5"
+              fill="none" stroke="var(--c1)" stroke-width="1.55" stroke-linejoin="miter" marker-end="url(#arr-red)"/>
+  </svg>
+
+</div>
+</body>
+</html>

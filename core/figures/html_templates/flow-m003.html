@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>研究技术路线：多维评分融合与机制优化分析</title>
+<style>
+  :root {
+    --canvas-bg: #fcfcfc;
+    --grid-line: rgba(155, 155, 155, 0.11);
+    --ink-primary: #18181a;
+    --ink-secondary: #262628;
+    --ink-muted: #6c6c70;
+
+    --c1: #7b83a3;
+    --c1-soft: #cad0e4;
+    --c1-tint: #9ba6d1;
+    --c1-ink: #18181a;
+
+    --c2: #bb8078;
+    --c2-soft: #f7cbc2;
+    --c2-tint: #ee9b8e;
+    --c2-ink: #18181a;
+
+    --c3: #9979a6;
+    --c3-soft: #e1c8e8;
+    --c3-tint: #c692d0;
+    --c3-ink: #18181a;
+
+    --c4: #799f9c;
+    --c4-soft: #c6dfdc;
+    --c4-tint: #99c6c4;
+    --c4-ink: #18181a;
+
+    --c5: #54b071;
+    --c5-soft: #e5f5ea;
+    --c5-tint: #a8dbba;
+    --c5-ink: #1c5c32;
+
+    --c6: #f8bb2d;
+    --c6-soft: #fef6df;
+    --c6-tint: #fbd881;
+    --c6-ink: #6b4e0f;
+
+    --banner-bg: #eeeeee;
+    --banner-border: #d4d4d4;
+    --panel-top: #f4f4f3;
+    --panel-bot: #eaeae9;
+    --pill-top: #dadad9;
+    --pill-bot: #cececd;
+    --panel-border: #8c8c8c;
+    --arrow-gray: #959594;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+  }
+  body {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: geometricPrecision;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 464px;
+    overflow: hidden;
+    box-sizing: border-box;
+    font-family: "Arial", "Calibri", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    background-color: var(--canvas-bg);
+    background-image:
+      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+  .fig *, .fig *::before, .fig *::after {
+    box-sizing: border-box;
+  }
+
+  .svg-layer {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 464px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* ── Top Banner ── */
+  .top-banner {
+    position: absolute;
+    left: 24px;
+    top: 22px;
+    width: 752px;
+    height: 46px;
+    border-radius: 9px;
+    background: var(--banner-bg);
+    border: 1px solid var(--banner-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 3;
+  }
+  .top-banner-text {
+    font-size: 21px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    color: var(--ink-primary);
+  }
+
+  /* ── Raw Data Card (Leftmost, wider than Task cards) ── */
+  .data-card {
+    position: absolute;
+    left: 24px;
+    top: 140px;
+    width: 118px;
+    height: 174px;
+    border-radius: 11px;
+    background: linear-gradient(180deg, var(--panel-top) 0%, var(--panel-bot) 100%);
+    border: 1.4px solid var(--panel-border);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.14);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 3;
+  }
+  .data-pill {
+    margin: 7px 7px 5px 7px;
+    height: 29px;
+    border-radius: 7px;
+    background: linear-gradient(180deg, var(--pill-top) 0%, var(--pill-bot) 100%);
+    box-shadow: 0 3px 5px rgba(0, 0, 0, 0.15);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+  }
+  .data-list {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+    padding: 3px 7px 8px 9px;
+  }
+  .data-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    line-height: 1.15;
+  }
+  .data-dot {
+    width: 10px;
+    height: 10px;
+    flex-shrink: 0;
+  }
+
+  /* ── Task Cards (4 tall colored columns, narrower than Raw Data & Rec) ── */
+  .task-card {
+    position: absolute;
+    top: 90px;
+    width: 103px;
+    height: 254px;
+    border-radius: 11px;
+    border: 1.4px solid var(--t-border);
+    background: var(--t-soft);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.14);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 3;
+  }
+  .t1 { left: 163px; --t-soft: var(--c1-soft); --t-tint: var(--c1-tint); --t-ink: var(--c1-ink); --t-border: var(--c1); }
+  .t2 { left: 287px; --t-soft: var(--c2-soft); --t-tint: var(--c2-tint); --t-ink: var(--c2-ink); --t-border: var(--c2); }
+  .t3 { left: 411px; --t-soft: var(--c3-soft); --t-tint: var(--c3-tint); --t-ink: var(--c3-ink); --t-border: var(--c3); }
+  .t4 { left: 535px; --t-soft: var(--c4-soft); --t-tint: var(--c4-tint); --t-ink: var(--c4-ink); --t-border: var(--c4); }
+
+  /* Floating rounded-bottom shaded header block */
+  .task-head {
+    height: 49px;
+    background: var(--t-tint);
+    border-radius: 0 0 10px 10px;
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.13);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 4px;
+    text-align: center;
+    line-height: 1.24;
+    position: relative;
+    z-index: 2;
+  }
+  .task-head-line {
+    font-size: 12.6px;
+    font-weight: 700;
+    color: var(--ink-primary);
+  }
+
+  .task-icon-box {
+    height: 54px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-top: 4px;
+  }
+
+  .task-method {
+    height: 36px;
+    padding: 0 4px 2px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 12.8px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.22;
+  }
+
+  /* Distinct lighter frosted bullet band (no hard dark divider line) */
+  .task-bullets {
+    height: 53px;
+    background: linear-gradient(rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0.36)), var(--t-soft);
+    padding: 4px 5px 5px 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+  }
+  .task-bullet {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    line-height: 1.15;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .task-bullet-center {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    line-height: 1.25;
+    text-align: center;
+    justify-content: center;
+    padding: 0;
+  }
+  .dot-b {
+    width: 3.5px;
+    height: 3.5px;
+    border-radius: 50%;
+    background: var(--ink-primary);
+    flex-shrink: 0;
+  }
+
+  /* Rounded-top nested colored footer block */
+  .task-foot-wrap {
+    margin-top: auto;
+    height: 62px;
+    background: linear-gradient(rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0.36)), var(--t-soft);
+    display: flex;
+  }
+  .task-foot {
+    position: relative;
+    flex: 1;
+    background: var(--t-tint);
+    border-radius: 10px 10px 0 0;
+    padding: 5px 4px 6px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.2;
+  }
+  .task-foot-main {
+    font-size: 12.6px;
+    font-weight: 700;
+    color: var(--ink-primary);
+  }
+  .task-foot-main.shift-left {
+    padding-right: 17px;
+  }
+  .task-foot-sub {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    margin-top: 2px;
+    letter-spacing: -0.2px;
+  }
+  .task-foot-sub.bold-sub {
+    font-weight: 700;
+    font-size: 12.6px;
+  }
+  .seal-badge {
+    position: absolute;
+    right: 4px;
+    top: 4px;
+    width: 21px;
+    height: 23px;
+  }
+
+  /* ── Recommendations Card (Rightmost, wider than Task cards) ── */
+  .rec-card {
+    position: absolute;
+    left: 659px;
+    top: 90px;
+    width: 117px;
+    height: 254px;
+    border-radius: 11px;
+    background: linear-gradient(180deg, var(--panel-top) 0%, var(--panel-bot) 100%);
+    border: 1.4px solid var(--panel-border);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.14);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow: hidden;
+    z-index: 3;
+  }
+  .rec-pill {
+    margin: 7px 7px 0 7px;
+    width: 103px;
+    height: 30px;
+    border-radius: 7px;
+    background: linear-gradient(180deg, var(--pill-top) 0%, var(--pill-bot) 100%);
+    box-shadow: 0 3px 5px rgba(0, 0, 0, 0.15);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+  }
+  .rec-check {
+    margin-top: 17px;
+    width: 31px;
+    height: 31px;
+  }
+  .rec-kpi-box {
+    margin-top: 11px;
+    width: 100%;
+    padding: 5px 4px 6px 4px;
+    background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--c1) 22%, transparent) 0%, color-mix(in srgb, var(--c1) 4%, transparent) 72%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .rec-kpi {
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--ink-primary);
+    letter-spacing: -0.4px;
+    line-height: 1.05;
+  }
+  .rec-sub {
+    margin-top: 7px;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--ink-primary);
+    text-align: center;
+    line-height: 1.32;
+    padding: 0 4px;
+  }
+  .rec-stars {
+    margin-top: auto;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2.5px;
+  }
+
+  /* ── Bottom Summary Insight Bar (Continuous gradient bar, NO vertical dividers) ── */
+  .summary-bar {
+    position: absolute;
+    left: 24px;
+    top: 382px;
+    width: 752px;
+    height: 58px;
+    border-radius: 10px;
+    background: linear-gradient(180deg, #f2f2f2 0%, #e4e4e3 58%, #cfcfce 100%);
+    border: 1.4px solid var(--panel-border);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.16);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 26px;
+    z-index: 3;
+  }
+  .insight-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 0 6px;
+  }
+  .insight-icon {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+  }
+  .insight-text {
+    display: flex;
+    flex-direction: column;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.28;
+    text-align: left;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Top Banner -->
+  <div class="top-banner">
+    <div class="top-banner-text" data-edit="1">研究技术路线：多维评分融合与机制优化分析</div>
+  </div>
+
+  <!-- Card 0: Raw Data -->
+  <div class="data-card">
+    <div class="data-pill" data-edit="1">原始数据</div>
+    <div class="data-list">
+      <div class="data-item">
+        <svg class="data-dot" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.4" fill="none" stroke="var(--ink-muted)" stroke-width="1.3"/><circle cx="6" cy="6" r="1.9" fill="var(--ink-muted)"/></svg>
+        <span data-edit="1">多期观测样本</span>
+      </div>
+      <div class="data-item">
+        <svg class="data-dot" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.4" fill="none" stroke="var(--ink-muted)" stroke-width="1.3"/><circle cx="6" cy="6" r="1.9" fill="var(--ink-muted)"/></svg>
+        <span data-edit="1">连续时间序列</span>
+      </div>
+      <div class="data-item">
+        <svg class="data-dot" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.4" fill="none" stroke="var(--ink-muted)" stroke-width="1.3"/><circle cx="6" cy="6" r="1.9" fill="var(--ink-muted)"/></svg>
+        <span data-edit="1">多主体面板集</span>
+      </div>
+      <div class="data-item">
+        <svg class="data-dot" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.4" fill="none" stroke="var(--ink-muted)" stroke-width="1.3"/><circle cx="6" cy="6" r="1.9" fill="var(--ink-muted)"/></svg>
+        <span data-edit="1">专家基准评分</span>
+      </div>
+      <div class="data-item">
+        <svg class="data-dot" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.4" fill="none" stroke="var(--ink-muted)" stroke-width="1.3"/><circle cx="6" cy="6" r="1.9" fill="var(--ink-muted)"/></svg>
+        <span data-edit="1">排名淘汰结果</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Card 1: Task 1 -->
+  <div class="task-card t1">
+    <div class="task-head">
+      <div class="task-head-line" data-edit="1">任务一：潜变量</div>
+      <div class="task-head-line" data-edit="1">反演估计</div>
+    </div>
+    <div class="task-icon-box">
+      <!-- Bayesian Hierarchical 1-2-3 Directed DAG icon (crisp black line art) -->
+      <svg width="56" height="48" viewBox="0 0 56 48">
+        <defs>
+          <marker id="dag-arr" viewBox="0 0 6 6" refX="4.5" refY="3" markerWidth="4" markerHeight="4" orient="auto">
+            <path d="M0.5,0.8 L5.2,3 L0.5,5.2 Z" fill="var(--ink-primary)"/>
+          </marker>
+        </defs>
+        <!-- Directed edges -->
+        <line x1="24.2" y1="12.2" x2="18.8" y2="18.2" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#dag-arr)"/>
+        <line x1="31.8" y1="12.2" x2="37.2" y2="18.2" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#dag-arr)"/>
+        <line x1="21.4" y1="23" x2="33.8" y2="23" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#dag-arr)"/>
+        <line x1="14.2" y1="28.2" x2="11.6" y2="33.8" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#dag-arr)"/>
+        <line x1="19.2" y1="27.4" x2="24.6" y2="34.2" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#dag-arr)"/>
+        <line x1="36.8" y1="27.4" x2="31.4" y2="34.2" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#dag-arr)"/>
+        <line x1="41.8" y1="28.2" x2="44.4" y2="33.8" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#dag-arr)"/>
+        <!-- Top node with vector θ glyph -->
+        <circle cx="28" cy="8.5" r="5.1" fill="none" stroke="var(--ink-primary)" stroke-width="1.55"/>
+        <ellipse cx="28" cy="8.5" rx="1.9" ry="2.7" fill="none" stroke="var(--ink-primary)" stroke-width="1.0"/>
+        <line x1="26.1" y1="8.5" x2="29.9" y2="8.5" stroke="var(--ink-primary)" stroke-width="0.95"/>
+        <!-- Middle layer (2 nodes) -->
+        <circle cx="16" cy="23" r="4.9" fill="none" stroke="var(--ink-primary)" stroke-width="1.55"/>
+        <circle cx="40" cy="23" r="4.9" fill="none" stroke="var(--ink-primary)" stroke-width="1.55"/>
+        <!-- Bottom layer (3 nodes) -->
+        <circle cx="10.5" cy="39" r="4.6" fill="none" stroke="var(--ink-primary)" stroke-width="1.55"/>
+        <circle cx="28" cy="39" r="4.6" fill="none" stroke="var(--ink-primary)" stroke-width="1.55"/>
+        <circle cx="45.5" cy="39" r="4.6" fill="none" stroke="var(--ink-primary)" stroke-width="1.55"/>
+      </svg>
+    </div>
+    <div class="task-method" data-edit="1">贝叶斯<br>分层模型</div>
+    <div class="task-bullets">
+      <div class="task-bullet"><span class="dot-b"></span><span data-edit="1">MCMC采样</span></div>
+      <div class="task-bullet"><span class="dot-b"></span><span data-edit="1">Sigmoid约束</span></div>
+    </div>
+    <div class="task-foot-wrap">
+      <div class="task-foot">
+        <!-- Scalloped rosette ribbon seal inside top-right of Task 1 footer -->
+        <svg class="seal-badge" viewBox="0 0 26 28">
+          <path d="M9.5 16.5 L6.5 26.2 L10.6 23.6 L12.5 26.2 L13 18.2" fill="none" stroke="var(--ink-primary)" stroke-width="1.3" stroke-linejoin="round"/>
+          <path d="M16.5 16.5 L19.5 26.2 L15.4 23.6 L13.5 26.2 L13 18.2" fill="none" stroke="var(--ink-primary)" stroke-width="1.3" stroke-linejoin="round"/>
+          <path d="M13 1.8 L15.4 3.4 L18.3 3.1 L19.4 5.7 L21.8 7.3 L21.3 10.1 L22.5 12.6 L20.6 14.8 L20.4 17.6 L17.6 18.2 L15.6 20.1 L13 19.1 L10.4 20.1 L8.4 18.2 L5.6 17.6 L5.4 14.8 L3.5 12.6 L4.7 10.1 L4.2 7.3 L6.6 5.7 L7.7 3.1 L10.6 3.4 Z"
+                fill="var(--c1-soft)" stroke="var(--ink-primary)" stroke-width="1.25" stroke-linejoin="round"/>
+          <circle cx="13" cy="11" r="5.1" fill="none" stroke="var(--ink-primary)" stroke-width="1.15"/>
+          <polyline points="10.4,11.1 12.2,12.9 15.8,9.1" fill="none" stroke="var(--ink-primary)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div class="task-foot-main shift-left" data-edit="1">隐含权重<br>占比估计</div>
+        <div class="task-foot-sub" data-edit="1">(98.5%一致性)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Card 2: Task 2 -->
+  <div class="task-card t2">
+    <div class="task-head">
+      <div class="task-head-line" data-edit="1">任务二：</div>
+      <div class="task-head-line" data-edit="1">机制对比评估</div>
+    </div>
+    <div class="task-icon-box">
+      <!-- Tilted Balance Scale icon (crisp black hollow line art) -->
+      <svg width="54" height="46" viewBox="0 0 54 46">
+        <line x1="27" y1="6.5" x2="27" y2="37.5" stroke="var(--ink-primary)" stroke-width="1.8" stroke-linecap="round"/>
+        <rect x="17" y="37.5" width="20" height="4" rx="2" fill="none" stroke="var(--ink-primary)" stroke-width="1.7"/>
+        <line x1="11" y1="16.5" x2="43" y2="10.5" stroke="var(--ink-primary)" stroke-width="1.8" stroke-linecap="round"/>
+        <circle cx="27" cy="13.5" r="2.3" fill="var(--c2-soft)" stroke="var(--ink-primary)" stroke-width="1.6"/>
+        <!-- Left lower pan -->
+        <line x1="12.5" y1="16.2" x2="6" y2="28.5" stroke="var(--ink-primary)" stroke-width="1.45"/>
+        <line x1="12.5" y1="16.2" x2="19" y2="28.5" stroke="var(--ink-primary)" stroke-width="1.45"/>
+        <path d="M5.5 28.5 H19.5 Q12.5 36.2 5.5 28.5 Z" fill="none" stroke="var(--ink-primary)" stroke-width="1.6" stroke-linejoin="round"/>
+        <!-- Right higher pan -->
+        <line x1="41.5" y1="10.8" x2="35" y2="23" stroke="var(--ink-primary)" stroke-width="1.45"/>
+        <line x1="41.5" y1="10.8" x2="48" y2="23" stroke="var(--ink-primary)" stroke-width="1.45"/>
+        <path d="M34.5 23 H48.5 Q41.5 30.7 34.5 23 Z" fill="none" stroke="var(--ink-primary)" stroke-width="1.6" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="task-method" data-edit="1">约束蒙特卡洛</div>
+    <div class="task-bullets">
+      <div class="task-bullet"><span class="dot-b"></span><span data-edit="1">排位 vs 比例</span></div>
+      <div class="task-bullet"><span class="dot-b"></span><span data-edit="1">专家兜底机制</span></div>
+    </div>
+    <div class="task-foot-wrap">
+      <div class="task-foot">
+        <div class="task-foot-main" data-edit="1">主体留存概率</div>
+        <div class="task-foot-sub bold-sub" data-edit="1">稳定性对比</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Card 3: Task 3 -->
+  <div class="task-card t3">
+    <div class="task-head">
+      <div class="task-head-line" data-edit="1">任务三：</div>
+      <div class="task-head-line" data-edit="1">影响因子归因</div>
+    </div>
+    <div class="task-icon-box">
+      <!-- Scatter Plot + Trend Line icon (crisp black line art) -->
+      <svg width="54" height="46" viewBox="0 0 54 46">
+        <polyline points="10,6 10,39 46,39" fill="none" stroke="var(--ink-primary)" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="13" y1="34.5" x2="43.5" y2="11" stroke="var(--ink-primary)" stroke-width="1.75" stroke-linecap="round"/>
+        <circle cx="15.5" cy="27.5" r="2.1" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1.3"/>
+        <circle cx="20.5" cy="33" r="2.1" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1.3"/>
+        <circle cx="21" cy="22.5" r="2.1" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1.3"/>
+        <circle cx="26" cy="29.5" r="2.1" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1.3"/>
+        <circle cx="29" cy="18" r="2.1" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1.3"/>
+        <circle cx="32" cy="24.5" r="2.1" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1.3"/>
+        <circle cx="35.5" cy="13" r="2.1" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1.3"/>
+        <circle cx="39" cy="21" r="2.1" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1.3"/>
+        <circle cx="42" cy="13.5" r="2.1" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1.3"/>
+      </svg>
+    </div>
+    <div class="task-method" data-edit="1">线性混合<br>效应模型</div>
+    <div class="task-bullets">
+      <div class="task-bullet"><span class="dot-b"></span><span data-edit="1">ICC组内相关</span></div>
+      <div class="task-bullet"><span class="dot-b"></span><span data-edit="1">随机森林评估</span></div>
+    </div>
+    <div class="task-foot-wrap">
+      <div class="task-foot">
+        <div class="task-foot-main" data-edit="1">协变量效应：</div>
+        <div class="task-foot-sub bold-sub" data-edit="1">36.8%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Card 4: Task 4 -->
+  <div class="task-card t4">
+    <div class="task-head">
+      <div class="task-head-line" data-edit="1">任务四：</div>
+      <div class="task-head-line" data-edit="1">综合机制设计</div>
+    </div>
+    <div class="task-icon-box">
+      <!-- 5-Point Hollow Star inside 4 Curved Clockwise Cycle Arrows (crisp black line art) -->
+      <svg width="54" height="48" viewBox="0 0 54 48">
+        <!-- 4 clockwise curved arcs -->
+        <path d="M10.5 21.5 A16.5 16.5 0 0 1 25.5 7.6" fill="none" stroke="var(--ink-primary)" stroke-width="1.75" stroke-linecap="round"/>
+        <polyline points="22.8,5.1 26.2,7.6 23.0,10.2" fill="none" stroke="var(--ink-primary)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+
+        <path d="M31.2 8.2 A16.5 16.5 0 0 1 42.8 18.8" fill="none" stroke="var(--ink-primary)" stroke-width="1.75" stroke-linecap="round"/>
+        <polyline points="44.2,15.5 43.1,19.4 39.6,17.8" fill="none" stroke="var(--ink-primary)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+
+        <path d="M43.4 25.8 A16.5 16.5 0 0 1 28.5 40.4" fill="none" stroke="var(--ink-primary)" stroke-width="1.75" stroke-linecap="round"/>
+        <polyline points="31.3,42.8 27.9,40.4 31.1,37.8" fill="none" stroke="var(--ink-primary)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+
+        <path d="M22.8 39.8 A16.5 16.5 0 0 1 11.2 29.2" fill="none" stroke="var(--ink-primary)" stroke-width="1.75" stroke-linecap="round"/>
+        <polyline points="9.8,32.5 10.9,28.6 14.4,30.2" fill="none" stroke="var(--ink-primary)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+
+        <!-- Center hollow 5-point star -->
+        <polygon points="27,13.5 30.1,20.0 37.2,21.0 32.0,25.9 33.3,32.9 27,29.5 20.7,32.9 22.0,25.9 16.8,21.0 23.9,20.0"
+                 fill="none" stroke="var(--ink-primary)" stroke-width="1.75" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="task-method" data-edit="1">AHP-熵权-<br>TOPSIS</div>
+    <div class="task-bullets">
+      <div class="task-bullet task-bullet-center" data-edit="1">多准则<br>综合评价</div>
+    </div>
+    <div class="task-foot-wrap">
+      <div class="task-foot">
+        <div class="task-foot-main" data-edit="1">动态权重<br>+ 兜底机制</div>
+        <div class="task-foot-sub" data-edit="1">(TOPSIS: 0.81)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Card 5: Recommendations -->
+  <div class="rec-card">
+    <div class="rec-pill" data-edit="1">优化建议</div>
+    <svg class="rec-check" viewBox="0 0 36 36">
+      <circle cx="18" cy="18" r="16" fill="var(--c5)"/>
+      <polyline points="10.5,18.4 15.8,23.6 25.8,12.6" fill="none" stroke="#ffffff" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="rec-kpi-box">
+      <div class="rec-kpi" data-edit="1">84.5%</div>
+      <div class="rec-sub" data-edit="1">不公平淘汰<br>显著降低</div>
+    </div>
+    <div class="rec-stars">
+      <!-- 4 filled golden stars + 1 hollow white star with warm ochre stroke -->
+      <svg width="17" height="17" viewBox="0 0 24 24"><polygon points="12,2.4 14.9,8.6 21.7,9.4 16.7,14.1 18,20.9 12,17.5 6,20.9 7.3,14.1 2.3,9.4 9.1,8.6" fill="var(--c6)" stroke="var(--c6-ink)" stroke-width="1.45" stroke-linejoin="round"/></svg>
+      <svg width="17" height="17" viewBox="0 0 24 24"><polygon points="12,2.4 14.9,8.6 21.7,9.4 16.7,14.1 18,20.9 12,17.5 6,20.9 7.3,14.1 2.3,9.4 9.1,8.6" fill="var(--c6)" stroke="var(--c6-ink)" stroke-width="1.45" stroke-linejoin="round"/></svg>
+      <svg width="17" height="17" viewBox="0 0 24 24"><polygon points="12,2.4 14.9,8.6 21.7,9.4 16.7,14.1 18,20.9 12,17.5 6,20.9 7.3,14.1 2.3,9.4 9.1,8.6" fill="var(--c6)" stroke="var(--c6-ink)" stroke-width="1.45" stroke-linejoin="round"/></svg>
+      <svg width="17" height="17" viewBox="0 0 24 24"><polygon points="12,2.4 14.9,8.6 21.7,9.4 16.7,14.1 18,20.9 12,17.5 6,20.9 7.3,14.1 2.3,9.4 9.1,8.6" fill="var(--c6)" stroke="var(--c6-ink)" stroke-width="1.45" stroke-linejoin="round"/></svg>
+      <svg width="17" height="17" viewBox="0 0 24 24"><polygon points="12,2.4 14.9,8.6 21.7,9.4 16.7,14.1 18,20.9 12,17.5 6,20.9 7.3,14.1 2.3,9.4 9.1,8.6" fill="#ffffff" stroke="var(--c6-ink)" stroke-width="1.45" stroke-linejoin="round"/></svg>
+    </div>
+  </div>
+
+  <!-- Bottom Summary Insight Bar (Continuous bar, 4 pure black line-art icons) -->
+  <div class="summary-bar">
+    <!-- 1: Ballot box -->
+    <div class="insight-item">
+      <svg class="insight-icon" viewBox="0 0 32 32">
+        <rect x="6" y="16.5" width="20" height="11" rx="1.2" fill="none" stroke="var(--ink-primary)" stroke-width="1.7"/>
+        <rect x="4.5" y="13.5" width="23" height="3.2" rx="1" fill="none" stroke="var(--ink-primary)" stroke-width="1.65"/>
+        <line x1="10" y1="13.5" x2="22" y2="13.5" stroke="var(--ink-primary)" stroke-width="1.5"/>
+        <path d="M12.2 13.5 L16.2 6 L22 10.6 L19.8 13.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.65" stroke-linejoin="round"/>
+      </svg>
+      <div class="insight-text" data-edit="1">潜变量估计<br>高度一致稳定</div>
+    </div>
+    <!-- 2: Tilted balance scale -->
+    <div class="insight-item">
+      <svg class="insight-icon" viewBox="0 0 32 32">
+        <line x1="16" y1="5.5" x2="16" y2="25.5" stroke="var(--ink-primary)" stroke-width="1.7" stroke-linecap="round"/>
+        <rect x="10" y="25.5" width="12" height="2.8" rx="1.3" fill="none" stroke="var(--ink-primary)" stroke-width="1.55"/>
+        <line x1="6.5" y1="11.5" x2="25.5" y2="7.5" stroke="var(--ink-primary)" stroke-width="1.65" stroke-linecap="round"/>
+        <circle cx="16" cy="9.5" r="1.6" fill="#e8e8e7" stroke="var(--ink-primary)" stroke-width="1.4"/>
+        <line x1="7.5" y1="11.3" x2="4" y2="19" stroke="var(--ink-primary)" stroke-width="1.3"/>
+        <line x1="7.5" y1="11.3" x2="11" y2="19" stroke="var(--ink-primary)" stroke-width="1.3"/>
+        <path d="M3.6 19 H11.4 Q7.5 23.6 3.6 19 Z" fill="none" stroke="var(--ink-primary)" stroke-width="1.4" stroke-linejoin="round"/>
+        <line x1="24.5" y1="7.8" x2="21" y2="15.5" stroke="var(--ink-primary)" stroke-width="1.3"/>
+        <line x1="24.5" y1="7.8" x2="28" y2="15.5" stroke="var(--ink-primary)" stroke-width="1.3"/>
+        <path d="M20.6 15.5 H28.4 Q24.5 20.1 20.6 15.5 Z" fill="none" stroke="var(--ink-primary)" stroke-width="1.4" stroke-linejoin="round"/>
+      </svg>
+      <div class="insight-text" data-edit="1">比例融合机制<br>抗扰性更优</div>
+    </div>
+    <!-- 3: Two partner figures high-fiving -->
+    <div class="insight-item">
+      <svg class="insight-icon" viewBox="0 0 32 32">
+        <!-- Left figure -->
+        <circle cx="9.8" cy="8.2" r="2.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.55"/>
+        <path d="M5.5 16.5 C5.8 13.4 7.8 12.2 10.5 12.2 L15.2 6.8" fill="none" stroke="var(--ink-primary)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M8.5 13.5 L8.2 20.2 L6.5 27 M11.4 13.2 L11.4 20.2 L13.5 27" fill="none" stroke="var(--ink-primary)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- Right figure -->
+        <circle cx="22.4" cy="8.2" r="2.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.55"/>
+        <path d="M26.5 16.5 C26.2 13.4 24.2 12.2 21.5 12.2 L16.8 6.8" fill="none" stroke="var(--ink-primary)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M20.2 13.2 L18.2 22 L25.6 22 L23.5 13.2" fill="none" stroke="var(--ink-primary)" stroke-width="1.55" stroke-linejoin="round"/>
+        <path d="M20.2 22 L19.2 27 M23.4 22 L25 27" fill="none" stroke="var(--ink-primary)" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+      <div class="insight-text" data-edit="1">协变量效应显著<br>占比达 36.8%</div>
+    </div>
+    <!-- 4: Gear inside 2 curved opposing circular arrows -->
+    <div class="insight-item">
+      <svg class="insight-icon" viewBox="0 0 32 32">
+        <!-- 2 opposing circular arrows -->
+        <path d="M5.5 17.5 A11 11 0 0 1 22.8 7.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.6" stroke-linecap="round"/>
+        <polyline points="20.2,5.6 23.4,7.6 21.0,10.2" fill="none" stroke="var(--ink-primary)" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M26.5 14.5 A11 11 0 0 1 9.2 24.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.6" stroke-linecap="round"/>
+        <polyline points="11.8,26.4 8.6,24.4 11.0,21.8" fill="none" stroke="var(--ink-primary)" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- Inner 8-tooth gear centered accurately at (16, 16) -->
+        <circle cx="16" cy="16" r="2.6" fill="none" stroke="var(--ink-primary)" stroke-width="1.45"/>
+        <path d="M14.9 9.0 H17.1 L17.6 10.6 L19.1 11.2 L20.6 10.3 L22.1 11.8 L21.2 13.3 L21.8 14.8 L23.4 15.3 V16.7 L21.8 17.2 L21.2 18.7 L22.1 20.2 L20.6 21.7 L19.1 20.8 L17.6 21.4 L17.1 23.0 H14.9 L14.4 21.4 L12.9 20.8 L11.4 21.7 L9.9 20.2 L10.8 18.7 L10.2 17.2 L8.6 16.7 V15.3 L10.2 14.8 L10.8 13.3 L9.9 11.8 L11.4 10.3 L12.9 11.2 L14.4 10.6 Z"
+              fill="none" stroke="var(--ink-primary)" stroke-width="1.35" stroke-linejoin="round"/>
+      </svg>
+      <div class="insight-text" data-edit="1">多准则机制设计<br>优化评价公平性</div>
+    </div>
+  </div>
+
+  <!-- Connectors SVG Overlay -->
+  <svg class="svg-layer" viewBox="0 0 800 464">
+    <!-- Horizontal bold block arrows between cards (gap = 21px each, aligned at y=229) -->
+    <g fill="var(--arrow-gray)">
+      <!-- 0 -> 1 (142..163) -->
+      <polygon points="142,226.6 154.5,226.6 154.5,222.2 162.8,229 154.5,235.8 154.5,231.4 142,231.4"/>
+      <!-- 1 -> 2 (266..287) -->
+      <polygon points="266,226.6 278.5,226.6 278.5,222.2 286.8,229 278.5,235.8 278.5,231.4 266,231.4"/>
+      <!-- 2 -> 3 (390..411) -->
+      <polygon points="390,226.6 402.5,226.6 402.5,222.2 410.8,229 402.5,235.8 402.5,231.4 390,231.4"/>
+      <!-- 3 -> 4 (514..535) -->
+      <polygon points="514,226.6 526.5,226.6 526.5,222.2 534.8,229 526.5,235.8 526.5,231.4 514,231.4"/>
+      <!-- 4 -> 5 (638..659) -->
+      <polygon points="638,226.6 650.5,226.6 650.5,222.2 658.8,229 650.5,235.8 650.5,231.4 638,231.4"/>
+    </g>
+
+    <!-- Bottom orthogonal rounded cross-task connectors -->
+    <!-- Task 1 bottom center (214.5, 344) -> Task 2 bottom center (338.5, 344) -->
+    <path d="M 214.5 344 L 214.5 356 Q 214.5 363 221.5 363 L 331.5 363 Q 338.5 363 338.5 356 L 338.5 351"
+          fill="none" stroke="var(--arrow-gray)" stroke-width="4.5" stroke-linecap="butt" stroke-linejoin="round"/>
+    <polygon points="332,353 338.5,343.8 345,353" fill="var(--arrow-gray)"/>
+
+    <!-- Task 2 bottom right-quarter (364.5, 344) -> Task 4 bottom center (586.5, 344) -->
+    <path d="M 364.5 344 L 364.5 356 Q 364.5 363 371.5 363 L 579.5 363 Q 586.5 363 586.5 356 L 586.5 351"
+          fill="none" stroke="var(--arrow-gray)" stroke-width="4.5" stroke-linecap="butt" stroke-linejoin="round"/>
+    <polygon points="580,353 586.5,343.8 593,353" fill="var(--arrow-gray)"/>
+  </svg>
+
+</div>
+</body>
+</html>

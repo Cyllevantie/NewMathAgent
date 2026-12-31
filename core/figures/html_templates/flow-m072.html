@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>三阶段广义微分方程建模与情景分析流程图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #000000;
+    --ink-secondary: #595959;
+    --ink-muted: #a5a5a5;
+    --grid-line: #d9d9d9;
+
+    /* Part I: Model Preparation (Periwinkle Blue border / Deep Blue arrow) */
+    --c1: #b4c6e7;
+    --c1-soft: #f2f5fb;
+    --c1-tint: #d9e2f3;
+    --c1-ink: #2f5597;
+
+    /* Part II: Model Construction (Sage Green border / Forest Green arrow & +) */
+    --c2: #98cc98;
+    --c2-soft: #f2faf2;
+    --c2-tint: #d8ecd8;
+    --c2-ink: #008000;
+
+    /* Part III Col 1: Diversity (Vivid Orange border / Burnt Orange arrow & +) */
+    --c3: #fc9414;
+    --c3-soft: #fff6eb;
+    --c3-tint: #fde3c2;
+    --c3-ink: #c55a11;
+
+    /* Part III Col 2: Composition (Muted Rose border / Crimson arrow & triangle) */
+    --c4: #d07878;
+    --c4-soft: #fdf3f3;
+    --c4-tint: #f3d6d6;
+    --c4-ink: #b02020;
+
+    /* Part III Col 3: Environment (Orchid Purple border / Deep Violet arrow & +) */
+    --c5: #a870e0;
+    --c5-soft: #f7f2fd;
+    --c5-tint: #e4d4f7;
+    --c5-ink: #6600cc;
+
+    /* Part III Col 4: Sensitivity (Neutral Gray border / Dark Charcoal arrow & +) */
+    --c6: #a5a5a5;
+    --c6-soft: #f5f5f5;
+    --c6-tint: #e0e0e0;
+    --c6-ink: #404040;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: #eef2f6;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 16px;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 484px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+    color: var(--ink-primary);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+  }
+
+  /* Crisp sharp-cornered white academic boxes with colored borders */
+  .box {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: var(--canvas-bg);
+    border-radius: 0;
+    border-style: solid;
+    border-width: 2.8px;
+    color: var(--ink-primary);
+    font-weight: 400;
+    line-height: 1.18;
+    padding: 1px 4px;
+  }
+
+  /* Bold section headers (PART I / PART II / PART III) */
+  .part-hdr {
+    font-weight: 700;
+    font-size: 17.0px;
+    letter-spacing: 0.2px;
+  }
+
+  /* Color border classes */
+  .b-c1 { border-color: var(--c1); }
+  .b-c2 { border-color: var(--c2); }
+  .b-p3 { border-color: var(--ink-secondary); }
+  .b-c3 { border-color: var(--c3); }
+  .b-c4 { border-color: var(--c4); }
+  .b-c5 { border-color: var(--c5); }
+  .b-c6 { border-color: var(--c6); }
+
+  /* Typography tiers matching original PNG proportions (all >= 8.0pt at 160mm) */
+  .f-lg  { font-size: 15.6px; }
+  .f-md  { font-size: 14.8px; }
+  .f-sm  { font-size: 14.3px; }
+  .f-xs  { font-size: 14.3px; }
+  .f-tight { line-height: 1.08; }
+
+  /* SVG connectors & geometric plus symbols overlay */
+  svg.wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 484px;
+    pointer-events: none;
+    z-index: 3;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ SVG ARROWS & STANDALONE PLUS OPERATORS ============ -->
+  <svg class="wires" viewBox="0 0 800 484" xmlns="http://www.w3.org/2000/svg">
+
+    <!-- PART I: 3 crisp downward dark-blue arrows -->
+    <g stroke="var(--c1-ink)" fill="var(--c1-ink)">
+      <line x1="51" y1="99" x2="51" y2="109.5" stroke-width="2.2"/>
+      <polygon points="47.2,108.5 54.8,108.5 51,115.2" stroke="none"/>
+
+      <line x1="137.5" y1="99" x2="137.5" y2="109.5" stroke-width="2.2"/>
+      <polygon points="133.7,108.5 141.3,108.5 137.5,115.2" stroke="none"/>
+
+      <line x1="224" y1="99" x2="224" y2="109.5" stroke-width="2.2"/>
+      <polygon points="220.2,108.5 227.8,108.5 224,115.2" stroke="none"/>
+    </g>
+
+    <!-- PART II: Green arrows, orthogonal stepped bridge, and standalone '+' -->
+    <g stroke="var(--c2-ink)" fill="var(--c2-ink)">
+      <!-- Left col downward arrows -->
+      <line x1="401" y1="98" x2="401" y2="109.5" stroke-width="2.2"/>
+      <polygon points="397.2,108.5 404.8,108.5 401,115.2" stroke="none"/>
+
+      <line x1="401" y1="157" x2="401" y2="167.5" stroke-width="2.2"/>
+      <polygon points="397.2,166.5 404.8,166.5 401,173.2" stroke="none"/>
+
+      <!-- Sharp 90-deg stepped bridge from Left-3 right edge to Right-1 left edge -->
+      <polyline points="518,193.5 529.5,193.5 529.5,77 535.5,77" fill="none" stroke-width="2.2" stroke-linejoin="miter"/>
+      <polygon points="534.5,73.2 534.5,80.8 541.2,77" stroke="none"/>
+
+      <!-- Standalone bold green '+' between Right-1 (bottom=98) and Right-2 (top=115) -->
+      <line x1="655" y1="106.5" x2="669" y2="106.5" stroke-width="2.8"/>
+      <line x1="662" y1="99.5" x2="662" y2="113.5" stroke-width="2.8"/>
+
+      <!-- Right col downward arrow -->
+      <line x1="662" y1="156" x2="662" y2="167.5" stroke-width="2.2"/>
+      <polygon points="658.2,166.5 665.8,166.5 662,173.2" stroke="none"/>
+    </g>
+
+    <!-- PART III Col 1 (Orange): arrows, '+' and 3-branch orthogonal fan -->
+    <g stroke="var(--c3-ink)" fill="var(--c3-ink)">
+      <!-- Header down to Qualitative Analysis (aligned with Qualitative center x=64.5) -->
+      <line x1="64.5" y1="316" x2="64.5" y2="328.5" stroke-width="2.2"/>
+      <polygon points="60.7,327.5 68.3,327.5 64.5,334.2" stroke="none"/>
+
+      <!-- Qualitative Analysis right to Single vs Multi -->
+      <line x1="116" y1="356.5" x2="129.5" y2="356.5" stroke-width="2.2"/>
+      <polygon points="128.5,352.7 128.5,360.3 135.2,356.5" stroke="none"/>
+
+      <!-- Standalone bold orange '+' between Qualitative and Quantitative -->
+      <line x1="57.5" y1="391.5" x2="71.5" y2="391.5" stroke-width="2.7"/>
+      <line x1="64.5" y1="384.5" x2="64.5" y2="398.5" stroke-width="2.7"/>
+
+      <!-- Orthogonal 3-branch fan from Quantitative Analysis to 3 metric boxes -->
+      <line x1="137" y1="427" x2="153.5" y2="427" stroke-width="2.2"/>
+      <polyline points="153.5,397 147.5,397 147.5,458 153.5,458" fill="none" stroke-width="2.2" stroke-linejoin="miter"/>
+      <polygon points="152.5,393.4 152.5,400.6 159.2,397" stroke="none"/>
+      <polygon points="152.5,423.4 152.5,430.6 159.2,427" stroke="none"/>
+      <polygon points="152.5,454.4 152.5,461.6 159.2,458" stroke="none"/>
+    </g>
+
+    <!-- PART III Col 2 (Rose): downward arrow & small crimson downward triangle -->
+    <g stroke="var(--c4-ink)" fill="var(--c4-ink)">
+      <line x1="369" y1="316" x2="369" y2="325.5" stroke-width="2.2"/>
+      <polygon points="365.2,324.5 372.8,324.5 369,331.2" stroke="none"/>
+
+      <!-- Crisp downward triangle centered over the 3 right-aligned combination boxes (x=416) -->
+      <polygon points="411.5,376 420.5,376 416,383.2" stroke="none"/>
+    </g>
+
+    <!-- PART III Col 3 (Purple): downward arrow & standalone '+' -->
+    <g stroke="var(--c5-ink)" fill="var(--c5-ink)">
+      <line x1="594.5" y1="316" x2="594.5" y2="325.5" stroke-width="2.2"/>
+      <polygon points="590.7,324.5 598.3,324.5 594.5,331.2" stroke="none"/>
+
+      <!-- Standalone bold purple '+' between middle (bottom=376) and bottom (top=391) -->
+      <line x1="588" y1="383.5" x2="601" y2="383.5" stroke-width="2.6"/>
+      <line x1="594.5" y1="377" x2="594.5" y2="390" stroke-width="2.6"/>
+    </g>
+
+    <!-- PART III Col 4 (Gray): downward arrow & two standalone '+' -->
+    <g stroke="var(--c6-ink)" fill="var(--c6-ink)">
+      <line x1="746" y1="316" x2="746" y2="326.5" stroke-width="2.2"/>
+      <polygon points="742.2,325.5 749.8,325.5 746,332.2" stroke="none"/>
+
+      <!-- Standalone bold charcoal '+' between Row 2 (bottom=376) and Row 3 (top=391) -->
+      <line x1="740" y1="383.5" x2="752" y2="383.5" stroke-width="2.4"/>
+      <line x1="746" y1="377.5" x2="746" y2="389.5" stroke-width="2.4"/>
+
+      <!-- Standalone bold charcoal '+' between Row 3 (bottom=435) and Row 4 (top=447) -->
+      <line x1="740.5" y1="441" x2="751.5" y2="441" stroke-width="2.4"/>
+      <line x1="746" y1="435.5" x2="746" y2="446.5" stroke-width="2.4"/>
+    </g>
+  </svg>
+
+  <!-- ============ PART I: MODEL PREPARATION ============ -->
+  <div class="box part-hdr b-c1" style="left:13px; top:10px; width:249px; height:41px;" data-edit="1">第一部分：模型准备</div>
+
+  <div class="box b-c1 f-lg" style="left:13px; top:57px; width:249px; height:42px;" data-edit="1">异质主体类型划分</div>
+
+  <div class="box b-c1 f-sm" style="left:13px; top:115px; width:76px; height:42px;" data-edit="1">胁迫<br>逃逸型</div>
+  <div class="box b-c1 f-sm" style="left:99.5px; top:115px; width:76px; height:42px;" data-edit="1">胁迫<br>回避型</div>
+  <div class="box b-c1 f-sm" style="left:186px; top:115px; width:76px; height:42px;" data-edit="1">胁迫<br>耐受型</div>
+
+  <div class="box b-c1 f-lg" style="left:13px; top:164px; width:249px; height:50px;" data-edit="1">模型参数估计<br>与数据校验</div>
+
+  <!-- ============ PART II: MODEL CONSTRUCTION ============ -->
+  <div class="box part-hdr b-c2" style="left:284px; top:10px; width:499px; height:41px;" data-edit="1">第二部分：模型构建</div>
+
+  <!-- Left column -->
+  <div class="box b-c2 f-lg" style="left:284px; top:57px; width:234px; height:41px;" data-edit="1">指数增长基准模型</div>
+  <div class="box b-c2 f-lg" style="left:284px; top:115px; width:234px; height:42px;" data-edit="1">Logistic 阻滞演化模型</div>
+  <div class="box b-c2 f-md" style="left:284px; top:173px; width:234px; height:41px;" data-edit="1">引入多主体间的<br>竞争耦合因子</div>
+
+  <!-- Right column -->
+  <div class="box b-c2 f-md" style="left:541px; top:57px; width:242px; height:41px;" data-edit="1">引入主体与环境<br>因子的交互作用</div>
+  <div class="box b-c2 f-lg" style="left:541px; top:115px; width:242px; height:41px;" data-edit="1">非平稳扰动与随机冲击</div>
+  <div class="box b-c2 f-md" style="left:541px; top:173px; width:242px; height:41px;" data-edit="1">描述系统演化的<br>广义微分方程组模型</div>
+
+  <!-- ============ PART III BANNER ============ -->
+  <div class="box part-hdr b-p3" style="left:13px; top:228px; width:770px; height:41px;" data-edit="1">第三部分：模型实施与应用</div>
+
+  <!-- ============ PART III COL 1: DIVERSITY ============ -->
+  <div class="box b-c3 f-lg" style="left:13px; top:280px; width:212px; height:36px;" data-edit="1">多样性的影响分析</div>
+
+  <div class="box b-c3 f-md" style="left:13px; top:334px; width:103px; height:45px;" data-edit="1">定性分析</div>
+  <div class="box b-c3 f-sm" style="left:135px; top:334px; width:103px; height:45px;" data-edit="1">单一主体 vs.<br>多主体组合</div>
+
+  <div class="box b-c3 f-md" style="left:13px; top:404px; width:124px; height:45px;" data-edit="1">定量分析</div>
+
+  <div class="box b-c3 f-xs" style="left:159px; top:383px; width:186px; height:28px;" data-edit="1">总规模：系统活力度</div>
+  <div class="box b-c3 f-xs" style="left:159px; top:413px; width:186px; height:28px;" data-edit="1">变异系数 CoV：稳定性</div>
+  <div class="box b-c3 f-xs" style="left:159px; top:444px; width:186px; height:28px;" data-edit="1">S-W &amp; Pielou：均匀度</div>
+
+  <!-- ============ PART III COL 2: COMPOSITION ============ -->
+  <div class="box b-c4 f-lg" style="left:263px; top:280px; width:212px; height:36px;" data-edit="1">主体组成的影响分析</div>
+
+  <div class="box b-c4 f-lg" style="left:263px; top:331px; width:212px; height:45px;" data-edit="1">三类典型组合情景</div>
+
+  <div class="box b-c4 f-sm" style="left:357px; top:383px; width:118px; height:28px;" data-edit="1">逃逸型 &amp; 逃逸型</div>
+  <div class="box b-c4 f-sm" style="left:357px; top:413px; width:118px; height:28px;" data-edit="1">逃逸型 &amp; 回避型</div>
+  <div class="box b-c4 f-sm" style="left:357px; top:444px; width:118px; height:28px;" data-edit="1">逃逸型 &amp; 耐受型</div>
+
+  <!-- ============ PART III COL 3: ENVIRONMENT ============ -->
+  <div class="box b-c5 f-lg" style="left:490px; top:280px; width:209px; height:36px;" data-edit="1">外部环境的影响分析</div>
+
+  <div class="box b-c5 f-md" style="left:490px; top:331px; width:209px; height:45px;" data-edit="1">调控外部冲击频次<br>与波动幅度</div>
+
+  <div class="box b-c5 f-md" style="left:490px; top:391px; width:209px; height:44px;" data-edit="1">环境退化污染与<br>栖息容量缩减</div>
+
+  <!-- ============ PART III COL 4: SENSITIVITY ============ -->
+  <div class="box b-c6 f-sm f-tight" style="left:709px; top:280px; width:74px; height:36px;" data-edit="1">灵敏度<br>分析</div>
+
+  <div class="box b-c6 f-sm" style="left:709px; top:332px; width:74px; height:44px;" data-edit="1">竞争<br>强度</div>
+
+  <div class="box b-c6 f-sm" style="left:709px; top:391px; width:74px; height:44px; padding:1px 2px;" data-edit="1">资源<br>吸收速率</div>
+
+  <div class="box b-c6 f-sm" style="left:709px; top:447px; width:74px; height:27px; padding:1px 2px;" data-edit="1">气候参数</div>
+
+</div>
+</body>
+</html>

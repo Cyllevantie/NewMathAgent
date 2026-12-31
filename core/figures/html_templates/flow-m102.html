@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m102</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #333333;
+    --ink-muted: #595959;
+    --grid-line: #d9d9d9;
+
+    /* c1: Crimson red (Zone 1 dash-dot border & serif method labels) */
+    --c1: #d8121e;
+    --c1-soft: #fdf2f2;
+    --c1-tint: #f5b8bc;
+    --c1-ink: #c40e19;
+
+    /* c2: Olive leaf green (left stock bars, bottom indicator chips, sage Zone 2 border) */
+    --c2: #74b149;
+    --c2-soft: #f2f8ee;
+    --c2-tint: #abcb96;
+    --c2-ink: #3c691e;
+
+    /* c3: Royal & steel blue (hub, value bars, Zone 3 border, braces, case oval) */
+    --c3: #4875c9;
+    --c3-soft: #edf4fc;
+    --c3-tint: #5b9bd5;
+    --c3-ink: #1e4b8f;
+
+    /* c4: Vivid gold/amber (state variable bars & solid block arrows) */
+    --c4: #fbc72f;
+    --c4-soft: #fff9e6;
+    --c4-tint: #ffe184;
+    --c4-ink: #9c6f00;
+
+    /* c5: Vivid orange (intermediate aggregation boxes) */
+    --c5: #f0813a;
+    --c5-soft: #fef4ec;
+    --c5-tint: #f9c7a4;
+    --c5-ink: #9e4510;
+
+    /* c6: Vivid purple (optimal management strategy boxes) */
+    --c6: #8145b1;
+    --c6-soft: #f6effb;
+    --c6-tint: #d5bce9;
+    --c6-ink: #4e2273;
+
+    /* Derived native tones linked to c2/c3/c4/c5 so live recoloring harmonizes */
+    --sky-blue: color-mix(in srgb, var(--c3) 68%, #90e8fa);
+    --case-blue: color-mix(in srgb, var(--c3) 22%, #0088ff);
+    --teal-cyan: color-mix(in srgb, var(--c2) 10%, #00c0c4);
+    --tan-brace: color-mix(in srgb, var(--c4) 48%, #a6997a);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 416px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  .bg-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 416px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .layer-nodes {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+  }
+
+  /* Three bold black sans-serif zone titles (matching original Calibri/Arial black titles) */
+  .zone-title {
+    position: absolute;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    letter-spacing: 0.2px;
+  }
+  .zt-1 {
+    left: 16px;
+    top: 49px;
+    font-size: 16px;
+  }
+  .zt-2 {
+    left: 472px;
+    top: 8px;
+    width: 188px;
+    text-align: left;
+    font-size: 16px;
+  }
+  .zt-3 {
+    left: 14px;
+    top: 327px;
+    font-size: 16px;
+  }
+
+  /* Inner dark/black dashed rounded sub-containers (transparent/white bg, crisp 1.15px black dash) */
+  .sub-box {
+    position: absolute;
+    border: 1.2px dashed var(--ink-secondary);
+    background: transparent;
+  }
+  .sub-box-green {
+    left: 14px;
+    top: 74px;
+    width: 111px;
+    height: 82px;
+    border-radius: 10px;
+  }
+  .sub-box-state {
+    left: 273px;
+    top: 8px;
+    width: 110px;
+    height: 82px;
+    border-radius: 11px;
+  }
+  .sub-box-row {
+    position: absolute;
+    left: 22px;
+    width: 219px;
+    height: 28px;
+    border: 1.15px dashed var(--ink-secondary);
+    border-radius: 7px;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 6px;
+  }
+
+  /* Shared sharp-cornered Office gradient block baseline (border-radius: 0, zero drop-shadow) */
+  .rect-node {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 0px;
+    color: #ffffff;
+    font-weight: 700;
+    line-height: 1.15;
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.01) 50%, rgba(0, 0, 0, 0.12) 100%);
+  }
+
+  /* Left 3 olive-green stock bars */
+  .el-bar {
+    left: 21px;
+    width: 97px;
+    height: 21px;
+    background-color: var(--c2);
+    font-size: 13.2px;
+  }
+
+  /* Two vivid orange intermediate aggregation boxes */
+  .agg-box {
+    left: 155px;
+    width: 88px;
+    height: 39px;
+    background-color: var(--c5);
+    font-size: 13.2px;
+    line-height: 1.24;
+  }
+
+  /* Three vivid gold state variable sharp rectangles */
+  .state-bar {
+    left: 279px;
+    width: 98px;
+    height: 21px;
+    background-color: var(--c4);
+    font-size: 13.2px;
+    flex-direction: row;
+    gap: 2px;
+    white-space: nowrap;
+  }
+  .state-bar i {
+    font-style: italic;
+    font-weight: 700;
+    padding-right: 1px;
+  }
+  .state-bar sub {
+    font-size: 12.8px;
+    font-style: italic;
+    font-weight: 700;
+    line-height: 1;
+    position: relative;
+    top: 0.18em;
+    vertical-align: baseline;
+  }
+
+  /* Royal-blue shared hub & 3 ecosystem value bars */
+  .royal-box {
+    background-color: var(--c3);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.0) 48%, rgba(0, 0, 0, 0.16) 100%);
+  }
+  .hub-box {
+    left: 278px;
+    top: 133px;
+    width: 99px;
+    height: 35px;
+    font-size: 13.4px;
+    line-height: 1.2;
+  }
+  .val-bar {
+    left: 278px;
+    width: 99px;
+    height: 20px;
+    font-size: 13.2px;
+  }
+
+  /* Bottom indicator green chips */
+  .chip {
+    height: 20px;
+    border-radius: 0px;
+    background-color: var(--c2);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.01) 50%, rgba(0, 0, 0, 0.12) 100%);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+  .chip-3 { width: 65px; }
+  .chip-4 { width: 45px; }
+
+  /* Sky-blue objective function, Value, and Cost boxes */
+  .sky-box {
+    background-color: var(--sky-blue);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.01) 50%, rgba(0, 0, 0, 0.13) 100%);
+  }
+  .obj-box {
+    left: 416px;
+    top: 78px;
+    width: 89px;
+    height: 48px;
+    font-size: 13.2px;
+    line-height: 1.18;
+  }
+  .bar-box {
+    left: 416px;
+    width: 89px;
+    height: 20px;
+    font-size: 13.2px;
+  }
+
+  /* Two vivid purple optimal strategy boxes (sharp 90deg corners, no icons) */
+  .opt-box {
+    left: 584px;
+    width: 75px;
+    background-color: var(--c6);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.17) 0%, rgba(255, 255, 255, 0.01) 48%, rgba(0, 0, 0, 0.15) 100%);
+    font-size: 13.2px;
+    line-height: 1.24;
+    padding: 3px 2px;
+  }
+  .opt-top {
+    top: 62px;
+    height: 77px;
+  }
+  .opt-bot {
+    top: 251px;
+    height: 66px;
+  }
+
+  /* Bottom-right wide teal/cyan ovals (white bold serif text, crisp thin darker teal edge) */
+  .oval-teal {
+    position: absolute;
+    top: 342px;
+    height: 60px;
+    border-radius: 50%;
+    background-color: var(--teal-cyan);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.01) 48%, rgba(0, 0, 0, 0.14) 100%);
+    border: 1.2px solid color-mix(in srgb, var(--teal-cyan) 74%, #003b3d);
+    color: #ffffff;
+    font-size: 13.2px;
+    font-weight: 700;
+    line-height: 1.22;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  /* Far-right wide bright-azure case study oval (no icon, crisp thin darker blue edge) */
+  .oval-case {
+    position: absolute;
+    left: 730px;
+    top: 155px;
+    width: 106px;
+    height: 62px;
+    border-radius: 50%;
+    background-color: var(--case-blue);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.01) 48%, rgba(0, 0, 0, 0.18) 100%);
+    border: 1.2px solid color-mix(in srgb, var(--case-blue) 70%, #0a2b5c);
+    color: #ffffff;
+    font-size: 13.2px;
+    font-weight: 700;
+    line-height: 1.2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  /* Crisp crimson bold serif method tags */
+  .method-tag {
+    position: absolute;
+    font-size: 13.2px;
+    font-weight: 700;
+    color: var(--c1-ink);
+    line-height: 1.05;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .tag-cfm    { left: 124px; top: 96px;  width: 32px; }
+  .tag-ewm    { left: 243px; top: 208px; width: 34px; }
+  .tag-dp-top { left: 508px; top: 82px;  width: 70px; }
+  .tag-dp-bot { left: 508px; top: 105px; width: 70px; }
+  .tag-ahp    { left: 400px; top: 235px; width: 30px; text-align: left; }
+  .tag-ge-top { left: 520px; top: 263px; width: 58px; }
+  .tag-ge-bot { left: 520px; top: 286px; width: 58px; }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Vector Layer: Sharp 90deg Interlocking Zone Borders, Braces, Solid Gold Block Arrows, Thin Blue Arrows -->
+  <svg class="bg-svg" viewBox="0 0 840 416" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-sky" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto-start-reverse">
+        <path d="M 0 1.4 L 8.8 5 L 0 8.6 Z" fill="var(--sky-blue)"/>
+      </marker>
+      <!-- Upper middle brace vertical gold-to-sky gradient matching original -->
+      <linearGradient id="grad-brace-top" x1="0" y1="49" x2="0" y2="141" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="var(--c4)"/>
+        <stop offset="48%" stop-color="#b9beab"/>
+        <stop offset="100%" stop-color="var(--sky-blue)"/>
+      </linearGradient>
+    </defs>
+
+    <!-- === THREE INTERLOCKING OUTER ZONE BORDERS (pure white interior, sharp 90deg corners) === -->
+    <!-- Zone 2: Top-Center-Right Sage Green dashed/dash-dot rectangle -->
+    <rect x="269" y="2" width="398" height="173"
+          fill="none" stroke="var(--c2-tint)" stroke-width="1.9" stroke-dasharray="12 6 3 6"/>
+
+    <!-- Zone 1: Top-Left Red L-shaped interlocking dash-dot polygon -->
+    <path d="M 3 42 H 263 V 128 H 384 V 202 H 3 Z"
+          fill="none" stroke="var(--c1)" stroke-width="1.9" stroke-dasharray="13 4 2.5 4"/>
+
+    <!-- Zone 3: Bottom Sky-Blue stepped L-shaped dash-dot polygon -->
+    <path d="M 2 206 H 739 V 414 H 520 V 360 H 2 Z"
+          fill="none" stroke="var(--sky-blue)" stroke-width="1.9" stroke-dasharray="13 4 2.5 4"/>
+
+    <!-- === SOLID GOLD BLOCK ARROWS === -->
+    <!-- CFM short fat right block arrow -->
+    <polygon points="131,114 142,114 142,110 149,117.5 142,125 142,121 131,121" fill="var(--c4)"/>
+
+    <!-- EWM 3 horizontal right block arrows -->
+    <polygon points="246,227 265,227 265,223.5 273,230 265,236.5 265,233 246,233" fill="var(--c4)"/>
+    <polygon points="246,262 265,262 265,258.5 273,265 265,271.5 265,268 246,268" fill="var(--c4)"/>
+    <polygon points="246,297 265,297 265,293.5 273,300 265,306.5 265,303 246,303" fill="var(--c4)"/>
+
+    <!-- Two short angled downward block arrows from bottom Purple box to Teal ovals -->
+    <polygon points="598,320 606,324 598,336 602,338.5 591,341 590.5,330 594.5,332.5" fill="var(--c4)"/>
+    <polygon points="643,320 635,324 643,336 639,338.5 650,341 650.5,330 646.5,332.5" fill="var(--c4)"/>
+
+    <!-- === CLEAN OFFICE RIGHT-FACING BRACES & THIN ARROWS === -->
+    <!-- 1. Tan-gold right bracket combining 2 Orange boxes -> Blue Hub (no arrowhead) -->
+    <path d="M 248 117 C 253 117 254 118 254 121 V 147 C 254 149 256 150 260 150 C 256 150 254 151 254 153 V 177 C 254 180 253 181 248 181"
+          fill="none" stroke="var(--tan-brace)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- 2. Upper gold-to-sky gradient brace combining 3 Yellow states + Blue Hub -> Objective Function -->
+    <path d="M 387 49 C 395 49 398 51 398 55 V 91 C 398 94 401 95 408 95 C 401 95 398 96 398 99 V 135 C 398 139 395 141 387 141"
+          fill="none" stroke="url(#grad-brace-top)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- 3. Tall lower sky-blue brace combining Blue Hub + Biodiversity + Culture + Recreation -> Value (AHP) -->
+    <path d="M 387 146 C 395 146 398 148 398 153 V 218 C 398 221 401 223 408 223 C 401 223 398 225 398 228 V 293 C 398 298 395 300 387 300"
+          fill="none" stroke="var(--sky-blue)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- 4. Dynamic Programming thin horizontal blue arrow -->
+    <line x1="509" y1="101" x2="578" y2="101" stroke="var(--sky-blue)" stroke-width="1.7" marker-end="url(#arr-sky)"/>
+
+    <!-- 5. GE Matrix tall sky-blue bracket (Value & Cost) + horizontal arrow to Bottom Purple box -->
+    <path d="M 509 223 C 516 223 519 224.5 519 228 V 278 C 519 280.5 521 282 524 282 C 521 282 519 283.5 519 286 V 335 C 519 338.5 516 340 509 340"
+          fill="none" stroke="var(--sky-blue)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="523" y1="282" x2="578" y2="282" stroke="var(--sky-blue)" stroke-width="1.7" marker-end="url(#arr-sky)"/>
+
+    <!-- 6. Outer far-right big steel-blue brace combining both Optimal Purple models -> Case Study oval -->
+    <path d="M 672 90 C 686 90 693 93 693 102 V 177 C 693 183 699 187 713 187 C 699 187 693 191 693 197 V 272 C 693 281 686 284 672 284"
+          fill="none" stroke="var(--sky-blue)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+
+  <!-- HTML Node Layer -->
+  <div class="layer-nodes">
+    <!-- Three Black Bold Sans-Serif Zone Titles -->
+    <div class="zone-title zt-1" data-edit="1">核心效益测算模型</div>
+    <div class="zone-title zt-2" data-edit="1">面向核心效益的<br>单目标动态优化模型</div>
+    <div class="zone-title zt-3" data-edit="1">多维协同管理决策模型</div>
+
+    <!-- Zone 1: Left Black-Dashed Container + 3 Olive-Green Sharp Bars -->
+    <div class="sub-box sub-box-green"></div>
+    <div class="rect-node el-bar" style="top:79px;" data-edit="1">主体存量</div>
+    <div class="rect-node el-bar" style="top:104px;" data-edit="1">伴生系统</div>
+    <div class="rect-node el-bar" style="top:129px;" data-edit="1">底层载体</div>
+
+    <!-- Zone 1: CFM Label + 2 Vivid Orange Sharp Boxes -->
+    <div class="method-tag tag-cfm" data-edit="1">CFM</div>
+    <div class="rect-node agg-box" style="top:104px;" data-edit="1">系统本体<br>效益测算</div>
+    <div class="rect-node agg-box" style="top:155px;" data-edit="1">衍生产品<br>效益测算</div>
+
+    <!-- Zone 2: Top-Center Black-Dashed Container + 3 Gold State Sharp Bars -->
+    <div class="sub-box sub-box-state"></div>
+    <div class="rect-node state-bar" style="top:14px;" data-edit="1">区域状态<i>x</i><sub>i,t</sub></div>
+    <div class="rect-node state-bar" style="top:39px;" data-edit="1">周期龄期<i>a</i><sub>i,t</sub></div>
+    <div class="rect-node state-bar" style="top:64px;" data-edit="1">存活状态<i>d</i><sub>i,t</sub></div>
+
+    <!-- Shared Interlocking Royal-Blue Hub -->
+    <div class="rect-node royal-box hub-box" data-edit="1">综合效益<br>基准指标</div>
+
+    <!-- Zone 2: Objective Function, Dynamic Programming Straddling Labels, Top Purple Optimal Box -->
+    <div class="rect-node sky-box obj-box" data-edit="1">构建<br>单目标<br>目标函数</div>
+    <div class="method-tag tag-dp-top" data-edit="1">动态规划</div>
+    <div class="method-tag tag-dp-bot" data-edit="1">DP</div>
+    <div class="rect-node opt-box opt-top" data-edit="1">单目标<br>最优动态<br>管理策略<br>模型</div>
+
+    <!-- Zone 3: Bottom-Left 3 Black-Dashed Indicator Rows -->
+    <div class="sub-box-row" style="top:216px;">
+      <div class="chip chip-3" data-edit="1">丰富度</div>
+      <div class="chip chip-3" data-edit="1">多样性</div>
+      <div class="chip chip-3" data-edit="1">连通性</div>
+    </div>
+    <div class="sub-box-row" style="top:251px;">
+      <div class="chip chip-3" data-edit="1">教育性</div>
+      <div class="chip chip-3" data-edit="1">历史性</div>
+      <div class="chip chip-3" data-edit="1">文化性</div>
+    </div>
+    <div class="sub-box-row" style="top:286px;">
+      <div class="chip chip-4" data-edit="1">密度</div>
+      <div class="chip chip-4" data-edit="1">收益</div>
+      <div class="chip chip-4" data-edit="1">交通</div>
+      <div class="chip chip-4" data-edit="1">均衡</div>
+    </div>
+
+    <!-- Zone 3: EWM Label + 3 Royal-Blue Value Bars -->
+    <div class="method-tag tag-ewm" data-edit="1">EWM</div>
+    <div class="rect-node royal-box val-bar" style="top:220px;" data-edit="1">生态价值</div>
+    <div class="rect-node royal-box val-bar" style="top:255px;" data-edit="1">文化价值</div>
+    <div class="rect-node royal-box val-bar" style="top:290px;" data-edit="1">休闲价值</div>
+
+    <!-- Zone 3: AHP Label + Value & Cost Sky-Blue Bars -->
+    <div class="method-tag tag-ahp" data-edit="1">AHP</div>
+    <div class="rect-node sky-box bar-box" style="top:213px;" data-edit="1">综合价值</div>
+    <div class="rect-node sky-box bar-box" style="top:330px;" data-edit="1">治理成本</div>
+
+    <!-- Zone 3: GE Matrix Straddling Labels + Bottom Purple Optimal Box -->
+    <div class="method-tag tag-ge-top" data-edit="1">GE</div>
+    <div class="method-tag tag-ge-bot" data-edit="1">矩阵</div>
+    <div class="rect-node opt-box opt-bot" data-edit="1">多维最优<br>协同管理<br>策略模型</div>
+
+    <!-- Zone 3: Stepped Bottom-Right Wide Teal Ovals -->
+    <div class="oval-teal" style="left:524px; width:100px;" data-edit="1">方案切换<br>临界点</div>
+    <div class="oval-teal" style="left:630px; width:106px;" data-edit="1">主体差异<br>调整策略</div>
+
+    <!-- Far-Right Wide Bright-Azure Case Study Oval -->
+    <div class="oval-case" data-edit="1">案例验证：<br>典型区域<br>实证分析</div>
+  </div>
+</div>
+</body>
+</html>

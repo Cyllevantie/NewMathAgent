@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>双模型耦合风险评估与目标规划流程图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #222222;
+    --ink-secondary: #555555;
+    --ink-muted: #888888;
+    --grid-line: #D8DCE6;
+
+    /* Zone 1: Soft Periwinkle Slate-Blue (eyedropped from original #AFB9DB) */
+    --c1: #9DAAD3;
+    --c1-soft: #F4F6FB;
+    --c1-tint: #E4E9F6;
+    --c1-ink: #8C9CC9;
+
+    /* Zone 2: Classic Academic Amber-Gold (eyedropped from original #FFC000) */
+    --c2: #FFC000;
+    --c2-soft: #FFFBF0;
+    --c2-tint: #FFF0C2;
+    --c2-ink: #F0B400;
+
+    /* Zone 3: Soft Coral Salmon-Peach (eyedropped from original #F6B7A8) */
+    --c3: #F5B1A0;
+    --c3-soft: #FEF6F4;
+    --c3-tint: #FCE3DC;
+    --c3-ink: #ED9D8A;
+
+    /* Outer Thin Crisp Frame Red (eyedropped from original #FF0D0D) */
+    --c4: #E51E1E;
+    --c4-soft: #FFF5F5;
+    --c4-tint: #FCDADA;
+    --c4-ink: #C81818;
+
+    --c5: #8E84B8;
+    --c5-soft: #F6F5FA;
+    --c5-tint: #E7E4F3;
+    --c5-ink: #6A6096;
+
+    --c6: #7D8FA3;
+    --c6-soft: #F5F7F9;
+    --c6-tint: #E3E8EE;
+    --c6-ink: #57687A;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 492px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* SVG structural layer: outer red frame, long-dashed zone borders, and crisp arrows */
+  .svg-layer {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 492px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .svg-arrows {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 492px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Sharp 90-degree flat white academic boxes */
+  .box {
+    position: absolute;
+    background: var(--canvas-bg);
+    border-radius: 0px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 3;
+    padding: 2px 6px;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  /* Zone 1: Indicator System boxes */
+  .box-z1 {
+    border: 2px solid var(--c1);
+    color: var(--c1-ink);
+    font-size: 15.5px;
+  }
+
+  .z1-1 { left: 29px; top: 58px; width: 88px; height: 29px; }
+  .z1-2 { left: 29px; top: 98px; width: 88px; height: 29px; }
+  .z1-3 { left: 29px; top: 140px; width: 88px; height: 54px; line-height: 1.3; }
+
+  /* Zone 2: Model I boxes */
+  .box-z2 {
+    border: 2px solid var(--c2);
+    color: var(--c2-ink);
+    font-size: 15px;
+  }
+
+  .z2-ds   { left: 186px; top: 82px;  width: 70px;  height: 29px; font-size: 15.5px; }
+  .z2-rs   { left: 186px; top: 129px; width: 70px;  height: 29px; font-size: 15.5px; }
+  .z2-pp   { left: 315px; top: 69px;  width: 132px; height: 114px; padding: 4px 6px; line-height: 1.38; }
+  .z2-ge   { left: 492px; top: 91px;  width: 90px;  height: 60px; font-size: 16px; }
+  .z2-case { left: 636px; top: 85px;  width: 140px; height: 72px; padding: 4px 6px; line-height: 1.36; }
+  .z2-risk { left: 482px; top: 183px; width: 110px; height: 66px; padding: 3px 6px; line-height: 1.28; }
+
+  /* Zone 3: Model II boxes */
+  .box-z3 {
+    border: 2px solid var(--c3);
+    color: var(--c3-ink);
+    font-size: 15px;
+  }
+
+  .z3-1    { left: 24px;  top: 299px; width: 108px; height: 82px; padding: 4px 6px; }
+  .z3-2    { left: 164px; top: 299px; width: 105px; height: 82px; padding: 4px 6px; }
+  .z3-3    { left: 307px; top: 274px; width: 132px; height: 132px; padding: 6px 6px; line-height: 1.38; }
+  .z3-4    { left: 474px; top: 293px; width: 126px; height: 98px; padding: 4px 6px; line-height: 1.36; }
+  .z3-5    { left: 650px; top: 299px; width: 112px; height: 82px; padding: 4px 6px; }
+  .z3-case { left: 123px; top: 400px; width: 138px; height: 55px; padding: 4px 8px; line-height: 1.34; }
+
+  /* Italic bold small zone captions (floating directly above dashed boxes, no pill) */
+  .zone-caption {
+    position: absolute;
+    text-align: center;
+    font-style: italic;
+    font-weight: 700;
+    line-height: 1.2;
+    z-index: 5;
+  }
+
+  .cap-z1 {
+    left: 17px;
+    top: 20px;
+    width: 112px;
+    font-size: 14.5px;
+    color: var(--c1-ink);
+  }
+
+  .cap-sub {
+    left: 168px;
+    top: 38px;
+    width: 106px;
+    font-size: 14.5px;
+    color: var(--c2-ink);
+  }
+
+  /* Corner Model titles (direct bold serif text inside dashed zone, no pill) */
+  .model-title {
+    position: absolute;
+    font-weight: 700;
+    font-size: 18.5px;
+    letter-spacing: 0.4px;
+    z-index: 5;
+  }
+
+  .title-m1 {
+    right: 40px;
+    top: 34px;
+    color: var(--c2-ink);
+  }
+
+  .title-m2 {
+    right: 44px;
+    bottom: 36px;
+    color: var(--c3-ink);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Structural SVG: Thin Outer Red Frame + Crisp Long-Dashed Zones -->
+  <svg class="svg-layer" viewBox="0 0 800 492" xmlns="http://www.w3.org/2000/svg">
+    <!-- Thin crisp outer solid red frame matching original figure border -->
+    <rect x="10" y="10" width="780" height="472" fill="none" stroke="var(--c4)" stroke-width="1.5"/>
+
+    <!-- Zone 1: Indicator System blue-gray long-dashed rectangle -->
+    <rect x="17" y="46" width="112" height="164" fill="none" stroke="var(--c1)" stroke-width="2.5" stroke-dasharray="11 7"/>
+
+    <!-- Zone 2: Model I gold outer long-dashed rectangle -->
+    <rect x="164" y="16" width="622" height="238" fill="none" stroke="var(--c2)" stroke-width="2.5" stroke-dasharray="11 7"/>
+
+    <!-- Zone 2 Inner: Establish Subsystem gold nested long-dashed rectangle -->
+    <rect x="173" y="59" width="96" height="128" fill="none" stroke="var(--c2)" stroke-width="2.4" stroke-dasharray="11 7"/>
+
+    <!-- Zone 3: Model II salmon long-dashed rectangle -->
+    <rect x="14" y="268" width="772" height="210" fill="none" stroke="var(--c3)" stroke-width="2.5" stroke-dasharray="11 7"/>
+  </svg>
+
+  <!-- Crisp Connector Arrows SVG Overlay -->
+  <svg class="svg-arrows" viewBox="0 0 800 492" xmlns="http://www.w3.org/2000/svg">
+    <!-- 1. Zone 1 -> Zone 2 outer dashed edge (blue-gray, horizontal) -->
+    <line x1="133" y1="124" x2="154" y2="124" stroke="var(--c1)" stroke-width="2.6"/>
+    <polygon points="161,124 152,119.3 152,128.7" fill="var(--c1)"/>
+
+    <!-- 2. Zone 1 -> Model II Col 1 (blue-gray, vertical down across salmon dashed line) -->
+    <line x1="73" y1="215" x2="73" y2="288" stroke="var(--c1)" stroke-width="2.6"/>
+    <polygon points="73,295 68.3,286 77.7,286" fill="var(--c1)"/>
+
+    <!-- 3. Subsystem inner box -> PP Method (gold, horizontal) -->
+    <line x1="276" y1="124" x2="303" y2="124" stroke="var(--c2)" stroke-width="2.6"/>
+    <polygon points="310,124 301,119.3 301,128.7" fill="var(--c2)"/>
+
+    <!-- 4. PP Method -> GE Matrix (gold, horizontal) -->
+    <line x1="452" y1="124" x2="480" y2="124" stroke="var(--c2)" stroke-width="2.6"/>
+    <polygon points="487,124 478,119.3 478,128.7" fill="var(--c2)"/>
+
+    <!-- 5. Case 1 -> GE Matrix (gold, horizontal LEFTWARD) -->
+    <line x1="630" y1="124" x2="594" y2="124" stroke="var(--c2)" stroke-width="2.6"/>
+    <polygon points="587,124 596,119.3 596,128.7" fill="var(--c2)"/>
+
+    <!-- 6. GE Matrix -> Risk Level (gold, vertical down) -->
+    <line x1="537" y1="155" x2="537" y2="172" stroke="var(--c2)" stroke-width="2.6"/>
+    <polygon points="537,179 532.3,170 541.7,170" fill="var(--c2)"/>
+
+    <!-- 7. Risk Level -> Model II Col 4 (gold, vertical down across both dashed borders) -->
+    <line x1="537" y1="251" x2="537" y2="282" stroke="var(--c2)" stroke-width="2.6"/>
+    <polygon points="537,289 532.3,280 541.7,280" fill="var(--c2)"/>
+
+    <!-- 8. Model II Col 1 -> Col 2 (salmon, horizontal) -->
+    <line x1="136" y1="340" x2="153" y2="340" stroke="var(--c3)" stroke-width="2.6"/>
+    <polygon points="160,340 151,335.3 151,344.7" fill="var(--c3)"/>
+
+    <!-- 9. Model II Col 2 -> Col 3 (salmon, horizontal) -->
+    <line x1="274" y1="340" x2="295" y2="340" stroke="var(--c3)" stroke-width="2.6"/>
+    <polygon points="302,340 293,335.3 293,344.7" fill="var(--c3)"/>
+
+    <!-- 10. Model II Col 3 -> Col 4 (salmon, horizontal) -->
+    <line x1="444" y1="340" x2="463" y2="340" stroke="var(--c3)" stroke-width="2.6"/>
+    <polygon points="470,340 461,335.3 461,344.7" fill="var(--c3)"/>
+
+    <!-- 11. Model II Col 4 -> Col 5 (salmon, horizontal) -->
+    <line x1="606" y1="340" x2="638" y2="340" stroke="var(--c3)" stroke-width="2.6"/>
+    <polygon points="645,340 636,335.3 636,344.7" fill="var(--c3)"/>
+
+    <!-- 12. Case 2 -> Model II Col 3 (salmon, sharp 90-degree L-path right then up) -->
+    <polyline points="267,430 373,430 373,417" fill="none" stroke="var(--c3)" stroke-width="2.6" stroke-linejoin="miter"/>
+    <polygon points="373,410 368.3,419 377.7,419" fill="var(--c3)"/>
+  </svg>
+
+  <!-- Zone Captions & Model Titles -->
+  <div class="zone-caption cap-z1" data-edit="1">确定指标体系</div>
+  <div class="zone-caption cap-sub" data-edit="1">构建子系统</div>
+  <div class="model-title title-m1" data-edit="1">模型 Ⅰ</div>
+  <div class="model-title title-m2" data-edit="1">模型 Ⅱ</div>
+
+  <!-- ================= Zone 1: Indicator System ================= -->
+  <div class="box box-z1 z1-1" data-edit="1">社会</div>
+  <div class="box box-z1 z1-2" data-edit="1">经济</div>
+  <div class="box box-z1 z1-3" data-edit="1">生态与<br>健康</div>
+
+  <!-- ================= Zone 2: Model I ================= -->
+  <div class="box box-z2 z2-ds" data-edit="1">DS</div>
+  <div class="box box-z2 z2-rs" data-edit="1">RS</div>
+  <div class="box box-z2 z2-pp" data-edit="1">采用 PP 法计算<br>指标权重并得到<br>两子系统得分<br>DSI 与 RSI</div>
+  <div class="box box-z2 z2-ge" data-edit="1">GE 矩阵</div>
+  <div class="box box-z2 z2-case" data-edit="1">案例：区域 A、<br>区域 B、区域 C、<br>区域 D</div>
+  <div class="box box-z2 z2-risk" data-edit="1">区域环境<br>综合风险<br>等级判定</div>
+
+  <!-- ================= Zone 3: Model II ================= -->
+  <div class="box box-z3 z3-1" data-edit="1">基于优先级的<br>目标规划<br>模型</div>
+  <div class="box box-z3 z3-2" data-edit="1">提出三类<br>干预调控<br>策略方案</div>
+  <div class="box box-z3 z3-3" data-edit="1">求解目标规划<br>方程并计算<br>综合指数 IOI<br>以遴选最优策略</div>
+  <div class="box box-z3 z3-4" data-edit="1">结合 GE 矩阵<br>提出针对性<br>具体行动措施</div>
+  <div class="box box-z3 z3-5" data-edit="1">分析干预策略<br>对风险等级<br>的影响成效</div>
+  <div class="box box-z3 z3-case" data-edit="1">案例：区域 A、<br>区域 B</div>
+
+</div>
+</body>
+</html>

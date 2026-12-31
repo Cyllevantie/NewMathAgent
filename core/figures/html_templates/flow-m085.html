@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>四任务顺时针研究路线图：预测、马尔可夫模拟与混合聚类检验</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1a1a1a;
+    --ink-secondary: #5a5a5a;
+    --ink-muted: #707070;
+    --grid-line: #d9d9d9;
+
+    /* Task 1: Coral / Blush Pink (exact native hues) */
+    --c1: #e16e6a;
+    --c1-tint: #ffa3a0;
+    --c1-soft: #ffd8d7;
+    --c1-ink: #b94a48;
+
+    /* Task 2: Emerald Teal / Mint Aqua */
+    --c2: #44bdad;
+    --c2-tint: #8ce0d2;
+    --c2-soft: #d0f0ea;
+    --c2-ink: #379e90;
+
+    /* Task 3: Periwinkle / Lavender Blue */
+    --c3: #6a7fe1;
+    --c3-tint: #a0afff;
+    --c3-soft: #d7dcff;
+    --c3-ink: #3f51b5;
+
+    /* Task 4: Warm Apricot / Peach Orange */
+    --c4: #f09b54;
+    --c4-tint: #feb67e;
+    --c4-soft: #fee4ce;
+    --c4-ink: #b8621b;
+
+    /* Eval Box: Soft Sky Blue */
+    --c5: #7ca7ec;
+    --c5-tint: #accfff;
+    --c5-soft: #e2efff;
+    --c5-ink: #3b69b5;
+
+    /* Neutral / Structural Ink */
+    --c6: #525252;
+    --c6-tint: #d9d9d9;
+    --c6-soft: #f5f5f5;
+    --c6-ink: #1a1a1a;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 444px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Inline SVG layer for parallelograms and thin dark connectors */
+  .svg-layer {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 444px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Sharp-corner transparent dashed zone frames (zero background tint) */
+  .zone {
+    position: absolute;
+    border-radius: 0;
+    background: transparent;
+    border-width: 1px;
+    border-style: dashed;
+    opacity: 0.62;
+    z-index: 1;
+  }
+  .zone-t1 { border-color: var(--c1); }
+  .zone-t2 { border-color: var(--c2); }
+  .zone-t3 { border-color: var(--c3); }
+  .zone-t4 { border-color: var(--c4); }
+  .zone-ev { border-color: var(--c5); }
+
+  /* Plain academic text labels centered above dashed zone borders */
+  .zone-label {
+    position: absolute;
+    font-size: 13.5px;
+    font-weight: 400;
+    line-height: 1.15;
+    color: var(--ink-primary);
+    text-align: center;
+    white-space: nowrap;
+    z-index: 5;
+  }
+
+  /* Shared node styling: flat, zero shadow, thin charcoal border, crisp regular ink */
+  .node {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.18;
+    color: var(--ink-primary);
+    border: 0.9px solid var(--ink-secondary);
+    padding: 1px 4px;
+    z-index: 4;
+  }
+
+  /* Sharp 90-degree method rectangles */
+  .rect {
+    border-radius: 0;
+  }
+  .rect-c1 { background: var(--c1-soft); }
+  .rect-c2 { background: var(--c2-soft); }
+  .rect-c3 { background: var(--c3-soft); }
+
+  /* Stadium / capsule pill nodes */
+  .pill {
+    border-radius: 999px;
+  }
+  .pill-c1 { background: var(--c1-tint); }
+  .pill-c2 { background: var(--c2-tint); }
+  .pill-c3 { background: var(--c3-tint); }
+  .pill-c4 { background: var(--c4-tint); }
+
+  /* True ellipse node (Task 2 Day / 时间步) */
+  .oval {
+    border-radius: 50%;
+  }
+  .oval-c2 { background: var(--c2-ink); }
+
+  /* Text overlay centered inside SVG parallelograms */
+  .para-text {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.16;
+    color: var(--ink-primary);
+    padding: 1px 2px;
+    z-index: 4;
+  }
+
+  .en-tight {
+    letter-spacing: -0.15px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ==================== SHARP DASHED ZONE FRAMES ==================== -->
+  <div class="zone zone-t1" style="left:18px; top:31px; width:348px; height:193px;"></div>
+  <div class="zone-label" style="left:142px; top:11px; width:100px;" data-edit="1">任务一</div>
+
+  <div class="zone zone-t2" style="left:424px; top:41px; width:398px; height:175px;"></div>
+  <div class="zone-label" style="left:573px; top:21px; width:100px;" data-edit="1">任务二</div>
+
+  <div class="zone zone-t3" style="left:474px; top:240px; width:297px; height:186px;"></div>
+  <div class="zone-label" style="left:552px; top:220px; width:62px;" data-edit="1">任务三</div>
+
+  <div class="zone zone-t4" style="left:179px; top:252px; width:251px; height:159px;"></div>
+  <div class="zone-label" style="left:254px; top:232px; width:100px;" data-edit="1">任务四</div>
+
+  <div class="zone zone-ev" style="left:28px; top:279px; width:105px; height:105px;"></div>
+
+  <!-- ==================== SVG LAYER: PARALLELOGRAMS + THIN DARK CONNECTORS ==================== -->
+  <svg class="svg-layer" viewBox="0 0 840 444" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-ink" viewBox="0 0 8 6" refX="7.2" refY="3" markerWidth="5.8" markerHeight="4.8" orient="auto">
+        <path d="M 0.4 0.5 L 7.4 3 L 0.4 5.5 L 1.8 3 Z" style="fill: var(--ink-secondary);" />
+      </marker>
+    </defs>
+
+    <!-- === PARALLELOGRAMS (sharp corners, thin charcoal outline) === -->
+    <!-- Task 1: 样本特征解析 -->
+    <polygon points="35,101 103,101 95,139 27,139"
+      style="fill: var(--c1); stroke: var(--ink-secondary); stroke-width: 0.9; stroke-linejoin: miter;" />
+
+    <!-- Task 2: Left 3 parallelograms -->
+    <polygon points="442,80 518,80 512,108 436,108"
+      style="fill: var(--c2); stroke: var(--ink-secondary); stroke-width: 0.9; stroke-linejoin: miter;" />
+    <polygon points="442,115 518,115 512,143 436,143"
+      style="fill: var(--c2); stroke: var(--ink-secondary); stroke-width: 0.9; stroke-linejoin: miter;" />
+    <polygon points="442,150 518,150 512,178 436,178"
+      style="fill: var(--c2); stroke: var(--ink-secondary); stroke-width: 0.9; stroke-linejoin: miter;" />
+
+    <!-- Task 2: Right 2 wide parallelograms -->
+    <polygon points="651,50 795,50 785,92 641,92"
+      style="fill: var(--c2); stroke: var(--ink-secondary); stroke-width: 0.9; stroke-linejoin: miter;" />
+    <polygon points="651,108 795,108 785,150 641,150"
+      style="fill: var(--c2); stroke: var(--ink-secondary); stroke-width: 0.9; stroke-linejoin: miter;" />
+
+    <!-- Task 3: 属性特征 & 任务二预测分布 -->
+    <polygon points="489,317 567,317 561,345 483,345"
+      style="fill: var(--c3); stroke: var(--ink-secondary); stroke-width: 0.9; stroke-linejoin: miter;" />
+    <polygon points="490,393 641,393 635,418 484,418"
+      style="fill: var(--c3); stroke: var(--ink-secondary); stroke-width: 0.9; stroke-linejoin: miter;" />
+
+    <!-- Eval Box: 灵敏度分析 & 优缺点评价 -->
+    <polygon points="46,289 123,289 116,323 39,323"
+      style="fill: var(--c5-tint); stroke: var(--ink-secondary); stroke-width: 0.9; stroke-linejoin: miter;" />
+    <polygon points="46,341 123,341 116,375 39,375"
+      style="fill: var(--c5-tint); stroke: var(--ink-secondary); stroke-width: 0.9; stroke-linejoin: miter;" />
+
+    <!-- === TASK 1 CONNECTORS === -->
+    <!-- ARIMA(1,1,1) -> 目标时刻数量预测区间 -->
+    <line x1="109" y1="57.5" x2="127" y2="57.5"
+      style="stroke: var(--ink-secondary); stroke-width: 0.9;" marker-end="url(#arr-ink)" />
+    <!-- 样本特征解析 -> 属性特征 -->
+    <line x1="99" y1="120" x2="127" y2="120"
+      style="stroke: var(--ink-secondary); stroke-width: 0.9;" marker-end="url(#arr-ink)" />
+    <!-- 属性特征 -> Col 1 (3 plain fan lines, no arrowheads) -->
+    <path d="M 194 120 L 213 90.5 M 194 120 L 213 120 M 194 120 L 213 149.5"
+      style="stroke: var(--ink-secondary); stroke-width: 0.85; fill: none;" />
+    <!-- Bottom sharp 90-deg orthogonal collector -> 多元线性回归 -->
+    <path d="M 247 161 L 247 192.5 L 217 192.5"
+      style="stroke: var(--ink-secondary); stroke-width: 0.9; fill: none;" marker-end="url(#arr-ink)" />
+    <path d="M 325 161 L 325 192.5 L 247 192.5"
+      style="stroke: var(--ink-secondary); stroke-width: 0.9; fill: none;" />
+    <!-- 多元线性回归 -> 高难模式占比影响效应 -->
+    <line x1="148" y1="192.5" x2="128" y2="192.5"
+      style="stroke: var(--ink-secondary); stroke-width: 0.9;" marker-end="url(#arr-ink)" />
+
+    <!-- === TASK 2 CONNECTORS === -->
+    <!-- 时间步 -> 初始分布 (exact stepped orthogonal jog) -->
+    <path d="M 558 71.5 L 543 71.5 L 543 62 L 477 62 L 477 79"
+      style="stroke: var(--ink-secondary); stroke-width: 0.9; fill: none;" marker-end="url(#arr-ink)" />
+    <!-- 时间步 -> 不同策略群体的占比分布 -->
+    <line x1="614" y1="71.5" x2="645" y2="71.5"
+      style="stroke: var(--ink-secondary); stroke-width: 0.9;" marker-end="url(#arr-ink)" />
+    <!-- 初始分布 / 状态空间 / 转移概率 -> 马尔可夫链 -->
+    <path d="M 515 94 L 546 129 M 515 164 L 546 129"
+      style="stroke: var(--ink-secondary); stroke-width: 0.85; fill: none;" />
+    <line x1="515" y1="129" x2="546" y2="129"
+      style="stroke: var(--ink-secondary); stroke-width: 0.9;" marker-end="url(#arr-ink)" />
+    <!-- 马尔可夫链 -> 不同策略下的结果分布模拟 -->
+    <line x1="623" y1="129" x2="645" y2="129"
+      style="stroke: var(--ink-secondary); stroke-width: 0.9;" marker-end="url(#arr-ink)" />
+    <!-- Right sharp vertical collector bus -> 综合观测结果分布 -->
+    <path d="M 790 71 L 811 71 L 811 188.5 L 772 188.5"
+      style="stroke: var(--ink-secondary); stroke-width: 0.9; fill: none;" marker-end="url(#arr-ink)" />
+    <line x1="790" y1="129" x2="811" y2="129"
+      style="stroke: var(--ink-secondary); stroke-width: 0.9;" />
+    <!-- 综合观测结果分布 -> 目标样本预测 -->
+    <line x1="663" y1="188.5" x2="640" y2="188.5"
+      style="stroke: var(--ink-secondary); stroke-width: 0.9;" marker-end="url(#arr-ink)" />
+
+    <!-- === TASK 3 CONNECTORS === -->
+    <!-- K-Prototypes 聚类 -> 三类难度样本划分 -->
+    <line x1="567" y1="288" x2="584" y2="288"
+      style="stroke: var(--ink-secondary); stroke-width: 0.9;" marker-end="url(#arr-ink)" />
+    <!-- 属性特征 -> K-Prototypes 聚类 (upward) -->
+    <line x1="525" y1="317" x2="525" y2="306"
+      style="stroke: var(--ink-secondary); stroke-width: 0.9;" marker-end="url(#arr-ink)" />
+    <!-- 属性特征 -> 目标难度评估 -->
+    <line x1="564" y1="331" x2="584" y2="331"
+      style="stroke: var(--ink-secondary); stroke-width: 0.9;" marker-end="url(#arr-ink)" />
+    <!-- 三类难度样本划分 -> 简单 / 中等 / 困难 (plain fan lines) -->
+    <path d="M 681 288 L 700 258.5 M 681 288 L 700 288 M 681 288 L 700 317.5"
+      style="stroke: var(--ink-secondary); stroke-width: 0.85; fill: none;" />
+    <!-- KL 散度度量 & 任务二预测分布 -> 模型精度检验 -->
+    <line x1="610" y1="370.5" x2="663" y2="388"
+      style="stroke: var(--ink-secondary); stroke-width: 0.9;" marker-end="url(#arr-ink)" />
+    <line x1="638" y1="405.5" x2="663" y2="388"
+      style="stroke: var(--ink-secondary); stroke-width: 0.9;" marker-end="url(#arr-ink)" />
+
+    <!-- === TASK 4 CONNECTORS === -->
+    <!-- 其他显著拓展特征 -> 4 stacked pills (plain fan lines) -->
+    <path d="M 286 324 L 307 273.5 M 286 324 L 307 306.5 M 286 324 L 307 339.5 M 286 324 L 307 377.5"
+      style="stroke: var(--ink-secondary); stroke-width: 0.85; fill: none;" />
+
+    <!-- === INTER-ZONE BRIDGE ARROWS (clockwise serpentine) === -->
+    <!-- Task 1 -> Task 2 -->
+    <line x1="366" y1="128" x2="423" y2="128"
+      style="stroke: var(--ink-secondary); stroke-width: 0.9;" marker-end="url(#arr-ink)" />
+    <!-- Task 2 -> Task 3 -->
+    <line x1="623" y1="216" x2="623" y2="239"
+      style="stroke: var(--ink-secondary); stroke-width: 0.9;" marker-end="url(#arr-ink)" />
+    <!-- Task 3 -> Task 4 -->
+    <line x1="474" y1="332" x2="431" y2="332"
+      style="stroke: var(--ink-secondary); stroke-width: 0.9;" marker-end="url(#arr-ink)" />
+    <!-- Task 4 -> Eval Box -->
+    <line x1="179" y1="332" x2="134" y2="332"
+      style="stroke: var(--ink-secondary); stroke-width: 0.9;" marker-end="url(#arr-ink)" />
+  </svg>
+
+  <!-- ==================== TASK 1 NODES ==================== -->
+  <div class="node rect rect-c1 en-tight" style="left:27px; top:45.5px; width:82px; height:24px; padding:1px 2px;" data-edit="1">ARIMA(1,1,1)</div>
+  <div class="node pill pill-c1" style="left:128px; top:38px; width:104px; height:39px;" data-edit="1">目标时刻数量<br>预测区间</div>
+
+  <div class="para-text" style="left:36px; top:102px; width:58px; height:36px;" data-edit="1">样本特征<br>解析</div>
+  <div class="node pill pill-c1" style="left:128px; top:108px; width:66px; height:24px;" data-edit="1">属性特征</div>
+
+  <!-- 6 Attribute Pills (2x3 grid, zero wrapper or dashed ticks) -->
+  <div class="node pill pill-c1" style="left:213px; top:79px; width:68px; height:23px;" data-edit="1">结构特征</div>
+  <div class="node pill pill-c1" style="left:213px; top:108.5px; width:68px; height:23px;" data-edit="1">情感极性</div>
+  <div class="node pill pill-c1" style="left:213px; top:138px; width:68px; height:23px;" data-edit="1">重复次数</div>
+
+  <div class="node pill pill-c1" style="left:291px; top:79px; width:68px; height:23px;" data-edit="1">类别归属</div>
+  <div class="node pill pill-c1" style="left:291px; top:108.5px; width:68px; height:23px;" data-edit="1">主观倾向</div>
+  <div class="node pill pill-c1" style="left:291px; top:138px; width:68px; height:23px;" data-edit="1">出现频率</div>
+
+  <div class="node pill pill-c1" style="left:27px; top:170px; width:100px; height:45px;" data-edit="1">高难模式占比<br>影响效应</div>
+  <div class="node rect rect-c1" style="left:148px; top:175px; width:68px; height:35px;" data-edit="1">多元线性<br>回归</div>
+
+  <!-- ==================== TASK 2 NODES ==================== -->
+  <div class="node oval oval-c2" style="left:558px; top:57px; width:56px; height:29px;" data-edit="1">时间步</div>
+
+  <div class="para-text" style="left:442px; top:81px; width:70px; height:26px;" data-edit="1">初始分布</div>
+  <div class="para-text" style="left:442px; top:116px; width:70px; height:26px;" data-edit="1">状态空间</div>
+  <div class="para-text" style="left:442px; top:151px; width:70px; height:26px;" data-edit="1">转移概率</div>
+
+  <div class="node rect rect-c2" style="left:547px; top:116px; width:76px; height:26px;" data-edit="1">马尔可夫链</div>
+
+  <div class="para-text" style="left:653px; top:52px; width:130px; height:38px;" data-edit="1">不同策略群体的<br>占比分布</div>
+  <div class="para-text" style="left:653px; top:110px; width:130px; height:38px;" data-edit="1">不同策略下的<br>结果分布模拟</div>
+
+  <div class="node pill pill-c2" style="left:531px; top:175px; width:108px; height:27px;" data-edit="1">目标样本预测</div>
+  <div class="node pill pill-c2" style="left:663px; top:170px; width:108px; height:37px;" data-edit="1">综合观测<br>结果分布</div>
+
+  <!-- ==================== TASK 3 NODES ==================== -->
+  <div class="node rect rect-c3 en-tight" style="left:483px; top:271px; width:84px; height:34px; padding:1px 2px;" data-edit="1">K-Prototypes<br>聚类</div>
+  <div class="para-text" style="left:489px; top:318px; width:72px; height:26px;" data-edit="1">属性特征</div>
+
+  <div class="node pill pill-c3" style="left:585px; top:271px; width:96px; height:34px;" data-edit="1">三类难度<br>样本划分</div>
+  <div class="node pill pill-c3" style="left:585px; top:314px; width:96px; height:34px;" data-edit="1">目标难度评估</div>
+
+  <div class="node pill pill-c3" style="left:700px; top:247px; width:62px; height:23px;" data-edit="1">简单</div>
+  <div class="node pill pill-c3" style="left:700px; top:276.5px; width:62px; height:23px;" data-edit="1">中等</div>
+  <div class="node pill pill-c3" style="left:700px; top:306px; width:62px; height:23px;" data-edit="1">困难</div>
+
+  <div class="node rect rect-c3" style="left:484px; top:358px; width:126px; height:25px;" data-edit="1">KL 散度度量</div>
+  <div class="para-text" style="left:490px; top:394px; width:145px; height:23px;" data-edit="1">任务二预测分布</div>
+
+  <div class="node pill pill-c3" style="left:664px; top:371px; width:98px; height:34px;" data-edit="1">模型精度检验</div>
+
+  <!-- ==================== TASK 4 NODES ==================== -->
+  <div class="node pill pill-c4" style="left:192px; top:306px; width:94px; height:36px;" data-edit="1">其他显著<br>拓展特征</div>
+
+  <div class="node pill pill-c4" style="left:307px; top:262px; width:66px; height:23px;" data-edit="1">波动性</div>
+  <div class="node pill pill-c4" style="left:307px; top:295px; width:108px; height:23px;" data-edit="1">最易识别样本</div>
+  <div class="node pill pill-c4" style="left:307px; top:328px; width:108px; height:23px;" data-edit="1">最难识别样本</div>
+  <div class="node pill pill-c4" style="left:307px; top:360px; width:96px; height:35px;" data-edit="1">异常误报或<br>信息泄露</div>
+
+  <!-- ==================== EVAL BOX NODES ==================== -->
+  <div class="para-text" style="left:46px; top:290px; width:70px; height:32px;" data-edit="1">灵敏度<br>分析</div>
+  <div class="para-text" style="left:46px; top:342px; width:70px; height:32px;" data-edit="1">优缺点<br>评价</div>
+
+</div>
+</body>
+</html>

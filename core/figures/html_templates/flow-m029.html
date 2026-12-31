@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>四步闭环机理评估与多目标优化路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #141414;
+    --ink-secondary: #333333;
+    --ink-muted: #666666;
+    --grid-line: #cfd7e3;
+
+    /* c1: Soft Mint Green (Step 1 bg & Step 3 Model Implementation) */
+    --c1: #4ca866;
+    --c1-soft: #eef8ee;
+    --c1-tint: #e2f4e4;
+    --c1-ink: #1c542c;
+
+    /* c2: Academic Steel Blue (Step 2 bg, Pareto cloud, 3D neg bars, hollow arrows, Perf Comp) */
+    --c2: #4f81bd;
+    --c2-soft: #e7f0fa;
+    --c2-tint: #dce8f7;
+    --c2-ink: #2c5182;
+
+    /* c3: Warm Cream-Peach & Solar Gold (Step 3 bg, Step 1 Output, Step 4 Scale-Climate, Sun/Heatmap) */
+    --c3: #f2a922;
+    --c3-soft: #faf0e1;
+    --c3-tint: #f8e8cf;
+    --c3-ink: #8a5600;
+
+    /* c4: Pale Blush-Lavender & Deep Plum (Beam Reduction, MPO Obj, Visualization, Sensitivity, Heatmap dark) */
+    --c4: #7c2473;
+    --c4-soft: #f7eef4;
+    --c4-tint: #ece0e8;
+    --c4-ink: #120720;
+
+    /* c5: Pale Rose-Blush & Crimson (Step 1 Input, Step 2 Opt Params, Step 4 Extension, Pareto front, 3D pos bars) */
+    --c5: #d9463e;
+    --c5-soft: #fce5e8;
+    --c5-tint: #f5ccd2;
+    --c5-ink: #8f221c;
+
+    /* c6: Ice-Aqua & Bright Sky-Cyan (Step 4 bg, GRT pill, Step 2 Metrics pill, hollow down arrow) */
+    --c6: #3db3c9;
+    --c6-soft: #e4f8fb;
+    --c6-tint: #92dce6;
+    --c6-ink: #155c6b;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 544px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* ── 4 Quadrant Dashed Zones (Sharp 90° corners, crisp black dashed border) ── */
+  .zone {
+    position: absolute;
+    border-radius: 0px;
+    border: 1.3px dashed var(--ink-primary);
+    z-index: 1;
+  }
+  .zone-s1 {
+    left: 8px; top: 6px; width: 378px; height: 274px;
+    background: linear-gradient(180deg, var(--c1-tint) 0%, var(--c1-soft) 55%, #f5fbf5 100%);
+  }
+  .zone-s2 {
+    left: 400px; top: 6px; width: 378px; height: 274px;
+    background: var(--c2-soft);
+  }
+  .zone-s3 {
+    left: 400px; top: 290px; width: 378px; height: 248px;
+    background: var(--c3-soft);
+  }
+  .zone-s4 {
+    left: 8px; top: 290px; width: 378px; height: 248px;
+    background: var(--c6-soft);
+  }
+
+  /* ── Plain Academic Serif Quadrant Headers (NO badges!) ── */
+  .zone-hdr {
+    position: absolute;
+    left: 9px;
+    top: 2px;
+    z-index: 6;
+    color: var(--ink-primary);
+  }
+  .zone-hdr .step-title {
+    font-size: 15.2px;
+    font-weight: 500;
+    line-height: 1.14;
+    letter-spacing: 0.1px;
+  }
+  .zone-hdr .step-sub {
+    font-size: 14.3px;
+    font-weight: 400;
+    line-height: 1.12;
+    margin-top: 0px;
+  }
+
+  /* ── Crisp Academic Boxes (Sharp 90° corners, solid black border, zero shadow) ── */
+  .box {
+    position: absolute;
+    border-radius: 0px;
+    border: 1.15px solid var(--ink-primary);
+    background: var(--canvas-bg);
+    color: var(--ink-primary);
+    font-size: 14.3px;
+    line-height: 1.26;
+    padding: 3px 6px;
+    z-index: 5;
+  }
+  .box-rose { background: var(--c5-soft); }
+  .box-lav { background: var(--c4-soft); }
+  .box-peach { background: var(--c3-tint); }
+  .box-cream { background: var(--c3-soft); }
+  .box-mint { background: var(--c1-soft); }
+  .box-blue { background: var(--c2-tint); }
+  .box-white { background: var(--canvas-bg); }
+
+  /* Only the 2 cyan model/metric boxes are rounded in the original */
+  .box-pill-lg {
+    background: var(--c6-tint);
+    border-radius: 16px;
+    padding: 4px 9px;
+  }
+  .box-pill-sm {
+    background: var(--c6-tint);
+    border-radius: 9px;
+    padding: 4px 8px;
+  }
+
+  /* Borderless white scientific plot panels (Pareto & Dual Heatmap) */
+  .plot-panel {
+    position: absolute;
+    background: var(--canvas-bg);
+    border: none;
+    z-index: 5;
+  }
+
+  .box-title {
+    font-size: 14.3px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.22;
+    margin-bottom: 1px;
+  }
+  .box-title-bold {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.24;
+    margin-bottom: 1px;
+  }
+  .box-title-center {
+    text-align: center;
+  }
+
+  /* Solid black circular bullets matching Times/PowerPoint standard bullets */
+  .blist {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .blist li {
+    position: relative;
+    padding-left: 12px;
+    font-size: 14.3px;
+    line-height: 1.26;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+  .blist li::before {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: 6.5px;
+    width: 4.8px;
+    height: 4.8px;
+    border-radius: 50%;
+    background: var(--ink-primary);
+  }
+
+  /* Readable math subscripts (>= 14.3px -> >= 8.10pt at 160mm print width!) */
+  sub {
+    font-size: 14.3px;
+    line-height: 0;
+    position: relative;
+    vertical-align: -1.6px;
+    font-style: italic;
+  }
+  /* Unified baseline in dense multi-subscript formula so PDF text spans stay clean with zero overlap */
+  .math-eq sub {
+    font-size: 14.3px;
+    vertical-align: baseline;
+    font-style: italic;
+  }
+
+  .math-it {
+    font-family: "Times New Roman", "Cambria Math", Georgia, serif;
+    font-style: italic;
+    font-size: 16.0px;
+    color: var(--ink-primary);
+  }
+  .math-eq {
+    font-family: "Times New Roman", "Cambria Math", Georgia, serif;
+    font-style: italic;
+    font-size: 16.6px;
+    color: var(--ink-primary);
+    text-align: center;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .metric-line {
+    font-size: 14.3px;
+    line-height: 1.24;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+  .metric-line .math-it {
+    margin-right: 3px;
+  }
+
+  .plot-title {
+    font-size: 14.3px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    text-align: center;
+    line-height: 1.15;
+    padding-top: 2px;
+  }
+
+  .heat-titles {
+    display: flex;
+    justify-content: space-around;
+    padding: 2px 6px 0 4px;
+    font-size: 14.3px;
+    color: var(--ink-primary);
+    line-height: 1.14;
+  }
+
+  /* Plain text label under Step 2 curved arrow (NO pill/border!) */
+  .pareto-label {
+    position: absolute;
+    left: 252px;
+    top: 149px;
+    font-size: 14.3px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.18;
+    z-index: 22;
+  }
+
+  .ext-line {
+    font-size: 14.3px;
+    line-height: 1.26;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+
+  /* Global SVG connector layer */
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 544px;
+    pointer-events: none;
+    z-index: 20;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ══════════════════ STEP 1: TOP-LEFT ══════════════════ -->
+  <section class="zone zone-s1" data-zone="step1">
+    <div class="zone-hdr">
+      <div class="step-title" data-edit="1">Step1: 物理机理评估</div>
+      <div class="step-sub" data-edit="1">(系统—环境耦合作用模型)</div>
+    </div>
+
+    <!-- Input Box (Pale Blush Pink, sharp corners, black border) -->
+    <div class="box box-rose" style="left:8px; top:44px; width:205px; height:83px; display:flex; align-items:center;">
+      <ul class="blist">
+        <li data-edit="1">系统几何与边界参数</li>
+        <li data-edit="1">空间方位与地理坐标</li>
+        <li data-edit="1">环境数据 (DNI/DHI/GHI)</li>
+        <li data-edit="1">关键结构属性参数</li>
+      </ul>
+    </div>
+
+    <!-- Solar Position Model Box (Pure white, sharp corners, black border) -->
+    <div class="box box-white" style="left:230px; top:34px; width:138px; height:106px; padding:2px 2px;">
+      <div class="box-title box-title-center" data-edit="1">空间方位角模型</div>
+      <svg viewBox="0 0 132 82" width="132" height="82" xmlns="http://www.w3.org/2000/svg" style="display:block; margin:0 auto;">
+        <!-- Celestial trajectory ellipse arcs -->
+        <ellipse cx="64" cy="45" rx="19" ry="23" transform="rotate(-16 64 45)" fill="none" stroke="var(--ink-muted)" stroke-width="0.7" stroke-dasharray="2.5,1.8"/>
+        <path d="M 33 49 A 31 22 0 0 1 95 49" fill="none" stroke="var(--ink-muted)" stroke-width="0.75" opacity="0.7"/>
+        <!-- Earth's surface perspective ellipse -->
+        <ellipse cx="64" cy="51" rx="33" ry="9.5" fill="var(--canvas-bg)" fill-opacity="0.78" stroke="var(--ink-secondary)" stroke-width="0.9"/>
+        <!-- South-North horizontal axis -->
+        <line x1="25" y1="51" x2="103" y2="51" stroke="var(--ink-secondary)" stroke-width="0.85"/>
+        <!-- East-West perspective diagonal axis -->
+        <line x1="49" y1="65" x2="84" y2="33" stroke="var(--ink-secondary)" stroke-width="0.85"/>
+        <!-- Vertical drop line & horizon projection -->
+        <line x1="42" y1="22" x2="42" y2="51" stroke="var(--ink-muted)" stroke-width="0.8" stroke-dasharray="2,1.5"/>
+        <line x1="42" y1="51" x2="64" y2="51" stroke="var(--ink-secondary)" stroke-width="0.95"/>
+        <!-- Incident solar ray -->
+        <line x1="42" y1="22" x2="64" y2="51" stroke="var(--c3)" stroke-width="1.2"/>
+        <!-- Angle arcs -->
+        <path d="M 55 51 A 9 9 0 0 1 58.5 43.5" fill="none" stroke="var(--ink-primary)" stroke-width="0.85"/>
+        <path d="M 60 55 A 7 4 0 0 0 70 54" fill="none" stroke="var(--ink-primary)" stroke-width="0.8"/>
+        <!-- Golden 12-ray Sun -->
+        <g transform="translate(42,22)">
+          <g stroke="var(--c3)" stroke-width="1.05" stroke-linecap="round">
+            <line x1="0" y1="-7" x2="0" y2="-4.8"/><line x1="0" y1="4.8" x2="0" y2="7"/>
+            <line x1="-7" y1="0" x2="-4.8" y2="0"/><line x1="4.8" y1="0" x2="7" y2="0"/>
+            <line x1="-4.9" y1="-4.9" x2="-3.4" y2="-3.4"/><line x1="3.4" y1="3.4" x2="4.9" y2="4.9"/>
+            <line x1="-4.9" y1="4.9" x2="-3.4" y2="3.4"/><line x1="3.4" y1="-3.4" x2="4.9" y2="-4.9"/>
+          </g>
+          <circle cx="0" cy="0" r="3.8" fill="#ffd43b" stroke="var(--c3)" stroke-width="0.8"/>
+        </g>
+        <!-- Center earth point -->
+        <circle cx="64" cy="51" r="1.8" fill="var(--ink-primary)"/>
+        <!-- Cardinal & angle labels (14.4px -> >= 8.16pt at 160mm print width!) -->
+        <text x="12" y="56" text-anchor="middle" font-size="14.4" fill="var(--ink-primary)" font-family="'Times New Roman','Noto Serif SC','SimSun',serif">南</text>
+        <text x="118" y="56" text-anchor="middle" font-size="14.4" fill="var(--ink-primary)" font-family="'Times New Roman','Noto Serif SC','SimSun',serif">北</text>
+        <text x="44" y="80" text-anchor="middle" font-size="14.4" fill="var(--ink-primary)" font-family="'Times New Roman','Noto Serif SC','SimSun',serif">东</text>
+        <text x="98" y="34" text-anchor="middle" font-size="14.4" fill="var(--ink-primary)" font-family="'Times New Roman','Noto Serif SC','SimSun',serif">西</text>
+        <text x="82" y="18" text-anchor="middle" font-size="14.4" font-style="italic" fill="var(--ink-primary)" font-family="'Times New Roman',Georgia,serif">α, β</text>
+      </svg>
+    </div>
+
+    <!-- GRT Model Pill (Sky-cyan, rounded 16px, black border) -->
+    <div class="box box-pill-lg" style="left:18px; top:140px; width:178px; height:81px; display:flex; flex-direction:column; justify-content:center;">
+      <div class="box-title" style="padding-left:5px;" data-edit="1">GRT 衰减模型</div>
+      <ul class="blist">
+        <li data-edit="1">边界构型几何约束</li>
+        <li data-edit="1">外部环境遮挡效应</li>
+        <li data-edit="1">垂向构件调节作用</li>
+      </ul>
+    </div>
+
+    <!-- Beam Reduction Factor Box (Pale lavender-pink, sharp corners, black border) -->
+    <div class="box box-lav" style="left:238px; top:158px; width:122px; height:46px; display:flex; flex-direction:column; justify-content:center; align-items:center; padding:2px 4px;">
+      <div style="font-size:14.3px; line-height:1.2; text-align:center;" data-edit="1">直射衰减</div>
+      <div style="font-size:14.3px; line-height:1.2; text-align:center;" data-edit="1">因子 <span class="math-it">f<sub>b</sub></span></div>
+    </div>
+
+    <!-- Output Bar (Warm pale peach-tan, sharp corners, black border) -->
+    <div class="box box-peach" style="left:66px; top:234px; width:266px; height:31px; display:flex; align-items:center; justify-content:center; padding:2px 8px;">
+      <span style="font-size:14.4px; color:var(--ink-primary);" data-edit="1">输出：时变耦合能量负荷响应</span>
+    </div>
+  </section>
+
+  <!-- ══════════════════ STEP 2: TOP-RIGHT ══════════════════ -->
+  <section class="zone zone-s2" data-zone="step2">
+    <div class="zone-hdr">
+      <div class="step-title" data-edit="1">Step2: 多目标优化</div>
+    </div>
+
+    <!-- Metrics Pill (Sky-cyan, rounded 9px, black border) -->
+    <div class="box box-pill-sm" style="left:12px; top:25px; width:205px; height:72px; padding:3px 8px 6px 8px; display:flex; flex-direction:column; justify-content:center;">
+      <div class="metric-line" data-edit="1"><span class="math-it">Q<sub>cool</sub></span>(冷却能耗代价)</div>
+      <div class="metric-line" data-edit="1"><span class="math-it">Q<sub>use</sub></span>(有效收益指标)</div>
+      <div class="metric-line" data-edit="1"><span class="math-it">D<sub>loss</sub></span>(体验惩罚损失)</div>
+    </div>
+
+    <!-- Pareto Scatter Mini Plot (Borderless pure white panel) -->
+    <div class="plot-panel" style="left:222px; top:26px; width:148px; height:112px;">
+      <div class="plot-title" data-edit="1">Pareto 前沿搜索</div>
+      <svg viewBox="0 0 148 93" width="148" height="93" xmlns="http://www.w3.org/2000/svg" style="display:block;">
+        <!-- Axes frame -->
+        <rect x="9" y="2" width="132" height="83" fill="var(--canvas-bg)" stroke="#8892a0" stroke-width="0.9"/>
+        <!-- Fine Matplotlib gridlines -->
+        <g stroke="#e4e8ef" stroke-width="0.6">
+          <line x1="9" y1="18" x2="141" y2="18"/>
+          <line x1="9" y1="35" x2="141" y2="35"/>
+          <line x1="9" y1="52" x2="141" y2="52"/>
+          <line x1="9" y1="68" x2="141" y2="68"/>
+          <line x1="35" y1="2" x2="35" y2="85"/>
+          <line x1="62" y1="2" x2="62" y2="85"/>
+          <line x1="88" y1="2" x2="88" y2="85"/>
+          <line x1="115" y1="2" x2="115" y2="85"/>
+        </g>
+        <!-- Crisp tiny exterior ticks -->
+        <g stroke="#666666" stroke-width="0.75">
+          <line x1="6.5" y1="18" x2="9" y2="18"/><line x1="6.5" y1="35" x2="9" y2="35"/>
+          <line x1="6.5" y1="52" x2="9" y2="52"/><line x1="6.5" y1="68" x2="9" y2="68"/>
+          <line x1="35" y1="85" x2="35" y2="87.5"/><line x1="62" y1="85" x2="62" y2="87.5"/>
+          <line x1="88" y1="85" x2="88" y2="87.5"/><line x1="115" y1="85" x2="115" y2="87.5"/>
+        </g>
+        <!-- Dense translucent blue scatter cloud (faithful Matplotlib density) -->
+        <ellipse cx="83" cy="52" rx="40" ry="15" transform="rotate(-24 83 52)" fill="var(--c2)" opacity="0.16"/>
+        <ellipse cx="81" cy="54" rx="28" ry="10" transform="rotate(-24 81 54)" fill="var(--c2)" opacity="0.14"/>
+        <g fill="var(--c2)" opacity="0.52">
+          <circle cx="32" cy="73" r="1.05"/><circle cx="36" cy="70" r="1.05"/><circle cx="39" cy="75" r="1.05"/>
+          <circle cx="42" cy="67" r="1.15"/><circle cx="44" cy="72" r="1.05"/><circle cx="47" cy="63" r="1.05"/>
+          <circle cx="49" cy="68" r="1.15"/><circle cx="50" cy="74" r="1.05"/><circle cx="52" cy="60" r="1.05"/>
+          <circle cx="53" cy="65" r="1.15"/><circle cx="55" cy="71" r="1.05"/><circle cx="57" cy="57" r="1.05"/>
+          <circle cx="58" cy="62" r="1.15"/><circle cx="60" cy="68" r="1.15"/><circle cx="61" cy="74" r="1.0"/>
+          <circle cx="62" cy="55" r="1.15"/><circle cx="63" cy="60" r="1.15"/><circle cx="65" cy="66" r="1.05"/>
+          <circle cx="66" cy="52" r="1.15"/><circle cx="67" cy="58" r="1.15"/><circle cx="68" cy="64" r="1.15"/>
+          <circle cx="69" cy="70" r="1.05"/><circle cx="70" cy="50" r="1.15"/><circle cx="71" cy="55" r="1.15"/>
+          <circle cx="72" cy="61" r="1.15"/><circle cx="73" cy="67" r="1.05"/><circle cx="74" cy="48" r="1.15"/>
+          <circle cx="75" cy="53" r="1.2"/><circle cx="76" cy="58" r="1.15"/><circle cx="77" cy="64" r="1.15"/>
+          <circle cx="78" cy="45" r="1.15"/><circle cx="79" cy="51" r="1.2"/><circle cx="80" cy="57" r="1.15"/>
+          <circle cx="81" cy="62" r="1.15"/><circle cx="82" cy="43" r="1.15"/><circle cx="83" cy="48" r="1.2"/>
+          <circle cx="84" cy="54" r="1.15"/><circle cx="85" cy="60" r="1.15"/><circle cx="86" cy="65" r="1.0"/>
+          <circle cx="87" cy="40" r="1.15"/><circle cx="88" cy="46" r="1.2"/><circle cx="89" cy="52" r="1.15"/>
+          <circle cx="90" cy="58" r="1.05"/><circle cx="91" cy="38" r="1.15"/><circle cx="92" cy="44" r="1.2"/>
+          <circle cx="93" cy="49" r="1.15"/><circle cx="94" cy="55" r="1.05"/><circle cx="95" cy="35" r="1.15"/>
+          <circle cx="96" cy="41" r="1.2"/><circle cx="97" cy="47" r="1.15"/><circle cx="98" cy="53" r="1.05"/>
+          <circle cx="99" cy="33" r="1.15"/><circle cx="100" cy="39" r="1.15"/><circle cx="101" cy="44" r="1.15"/>
+          <circle cx="102" cy="50" r="1.05"/><circle cx="103" cy="30" r="1.15"/><circle cx="104" cy="36" r="1.15"/>
+          <circle cx="105" cy="42" r="1.15"/><circle cx="106" cy="47" r="1.05"/><circle cx="107" cy="28" r="1.15"/>
+          <circle cx="108" cy="34" r="1.15"/><circle cx="109" cy="39" r="1.15"/><circle cx="110" cy="45" r="1.05"/>
+          <circle cx="112" cy="26" r="1.15"/><circle cx="113" cy="31" r="1.15"/><circle cx="114" cy="37" r="1.05"/>
+          <circle cx="116" cy="23" r="1.15"/><circle cx="117" cy="29" r="1.15"/><circle cx="118" cy="35" r="1.05"/>
+          <circle cx="120" cy="20" r="1.15"/><circle cx="121" cy="26" r="1.05"/><circle cx="122" cy="32" r="1.05"/>
+          <circle cx="124" cy="18" r="1.05"/><circle cx="125" cy="24" r="1.05"/><circle cx="127" cy="29" r="1.0"/>
+          <circle cx="129" cy="22" r="1.05"/><circle cx="132" cy="26" r="1.0"/><circle cx="134" cy="19" r="1.0"/>
+          <!-- Dense diagonal core & fine outer scatter -->
+          <circle cx="59" cy="64" r="1.15"/><circle cx="69" cy="55" r="1.2"/><circle cx="77" cy="49" r="1.2"/>
+          <circle cx="85" cy="45" r="1.2"/><circle cx="93" cy="41" r="1.2"/><circle cx="101" cy="36" r="1.15"/>
+          <circle cx="109" cy="31" r="1.15"/><circle cx="73" cy="51" r="1.2"/><circle cx="81" cy="47" r="1.2"/>
+          <circle cx="89" cy="42" r="1.2"/><circle cx="97" cy="38" r="1.15"/><circle cx="105" cy="33" r="1.15"/>
+          <circle cx="51" cy="66" r="1.15"/><circle cx="63" cy="59" r="1.15"/><circle cx="75" cy="61" r="1.05"/>
+          <circle cx="84" cy="57" r="1.05"/><circle cx="92" cy="52" r="1.05"/><circle cx="100" cy="48" r="1.05"/>
+          <circle cx="114" cy="40" r="1.0"/><circle cx="118" cy="16" r="1.05"/><circle cx="127" cy="14" r="1.0"/>
+          <circle cx="46" cy="70" r="1.0"/><circle cx="54" cy="68" r="1.05"/><circle cx="64" cy="63" r="1.1"/>
+          <circle cx="71" cy="59" r="1.1"/><circle cx="79" cy="54" r="1.1"/><circle cx="86" cy="50" r="1.1"/>
+          <circle cx="95" cy="45" r="1.1"/><circle cx="103" cy="40" r="1.05"/><circle cx="111" cy="34" r="1.05"/>
+          <circle cx="65" cy="71" r="0.95"/><circle cx="74" cy="65" r="1.0"/><circle cx="82" cy="61" r="1.0"/>
+          <circle cx="90" cy="56" r="1.0"/><circle cx="98" cy="51" r="0.95"/><circle cx="107" cy="44" r="0.95"/>
+          <circle cx="56" cy="73" r="0.95"/><circle cx="67" cy="67" r="1.0"/><circle cx="78" cy="63" r="1.0"/>
+          <circle cx="87" cy="55" r="1.05"/><circle cx="96" cy="48" r="1.05"/><circle cx="105" cy="38" r="1.05"/>
+          <circle cx="115" cy="30" r="1.0"/><circle cx="122" cy="23" r="1.0"/><circle cx="130" cy="17" r="0.95"/>
+        </g>
+        <!-- Discrete bright crimson-red Pareto frontier dots along upper-left envelope -->
+        <g fill="var(--c5)">
+          <circle cx="29" cy="71" r="1.65"/>
+          <circle cx="35" cy="66" r="1.65"/>
+          <circle cx="41" cy="61" r="1.65"/>
+          <circle cx="48" cy="56" r="1.65"/>
+          <circle cx="56" cy="51" r="1.65"/>
+          <circle cx="65" cy="46" r="1.65"/>
+          <circle cx="73" cy="41" r="1.65"/>
+          <circle cx="81" cy="36" r="1.65"/>
+          <circle cx="89" cy="31" r="1.65"/>
+          <circle cx="98" cy="26" r="1.65"/>
+          <circle cx="106" cy="21" r="1.65"/>
+          <circle cx="114" cy="16" r="1.65"/>
+          <circle cx="122" cy="11.5" r="1.65"/>
+          <circle cx="130" cy="8" r="1.65"/>
+        </g>
+        <!-- Matplotlib top-left legend box inside empty upper-left space (14.4px -> >= 8.16pt!) -->
+        <rect x="12" y="5" width="52" height="35" rx="1.5" fill="var(--canvas-bg)" fill-opacity="0.95" stroke="#cbd5e1" stroke-width="0.7"/>
+        <circle cx="19" cy="15.5" r="2.2" fill="var(--c2)" opacity="0.85"/>
+        <text x="25" y="20.5" font-size="14.4" fill="var(--ink-primary)" font-family="'Times New Roman','Noto Serif SC','SimSun',serif">样本</text>
+        <circle cx="19" cy="32.5" r="2.2" fill="var(--c5)"/>
+        <text x="25" y="37.5" font-size="14.4" fill="var(--ink-primary)" font-family="'Times New Roman','Noto Serif SC','SimSun',serif">前沿</text>
+      </svg>
+    </div>
+
+    <!-- MPO Objective Function Box (Pale lavender-pink, sharp corners, black border) -->
+    <div class="box box-lav" style="left:5px; top:118px; width:224px; height:48px; display:flex; flex-direction:column; justify-content:center; padding:3px 6px;">
+      <div class="box-title box-title-center" data-edit="1">MPO 目标函数</div>
+      <div class="math-eq">J&#8201;=&#8201;ω<sub>c</sub>Q<sub>cool</sub>&#8201;−&#8201;ω<sub>h</sub>Q<sub>use</sub>&#8201;+&#8201;ω<sub>d</sub>D<sub>loss</sub></div>
+    </div>
+
+    <!-- Plain text label directly on Step 2 background (NO pill!) -->
+    <div class="pareto-label" data-edit="1">Pareto 搜索</div>
+
+    <!-- Optimized Shading Parameters Box (Pale Blush Pink, sharp corners, black border, 96px tall!) -->
+    <div class="box box-rose" style="left:166px; top:171px; width:190px; height:96px; display:flex; flex-direction:column; justify-content:center; padding:4px 8px;">
+      <div class="box-title" data-edit="1">最优调控参数集</div>
+      <ul class="blist">
+        <li data-edit="1">关键几何尺度参数</li>
+        <li data-edit="1">阵列间距与空间布局</li>
+        <li data-edit="1">核心物理性能系数</li>
+        <li data-edit="1">边界占比与开度约束</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ══════════════════ STEP 3: BOTTOM-RIGHT ══════════════════ -->
+  <section class="zone zone-s3" data-zone="step3">
+    <div class="zone-hdr">
+      <div class="step-title" data-edit="1">Step3: 仿真验证规程</div>
+    </div>
+
+    <!-- Model Implementation Box (Pale mint-green, sharp corners, black border) -->
+    <div class="box box-mint" style="left:10px; top:28px; width:174px; height:81px; display:flex; flex-direction:column; justify-content:center; padding:4px 7px;">
+      <div class="box-title" data-edit="1">模型仿真实施</div>
+      <ul class="blist">
+        <li data-edit="1">逐时动态仿真求解</li>
+        <li data-edit="1">分季节/周期聚合</li>
+        <li data-edit="1">多源环境数据耦合</li>
+      </ul>
+    </div>
+
+    <!-- Dual Inferno Heatmap Comparison (Borderless white scientific plot) -->
+    <div class="plot-panel" style="left:202px; top:24px; width:164px; height:82px;">
+      <div class="heat-titles">
+        <span data-edit="1">优化前</span>
+        <span data-edit="1">优化后</span>
+      </div>
+      <svg viewBox="0 0 164 62" width="164" height="62" xmlns="http://www.w3.org/2000/svg" style="display:block;">
+        <defs>
+          <linearGradient id="infernoBar" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#fcf49c"/>
+            <stop offset="22%" stop-color="#f5a223"/>
+            <stop offset="46%" stop-color="#d4453a"/>
+            <stop offset="72%" stop-color="#7c2274"/>
+            <stop offset="100%" stop-color="#120720"/>
+          </linearGradient>
+          <!-- Blazing clear-day vertical profile (Before) -->
+          <linearGradient id="dayHot" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#10061d"/>
+            <stop offset="16%" stop-color="#320e59"/>
+            <stop offset="25%" stop-color="#b4374c"/>
+            <stop offset="36%" stop-color="#f29724"/>
+            <stop offset="50%" stop-color="#fcf498"/>
+            <stop offset="64%" stop-color="#f5a426"/>
+            <stop offset="75%" stop-color="#b83a49"/>
+            <stop offset="84%" stop-color="#320e59"/>
+            <stop offset="100%" stop-color="#10061d"/>
+          </linearGradient>
+          <!-- Warm golden day (Before) -->
+          <linearGradient id="dayWarm" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#10061d"/>
+            <stop offset="18%" stop-color="#2e0e55"/>
+            <stop offset="30%" stop-color="#a23154"/>
+            <stop offset="50%" stop-color="#ec8328"/>
+            <stop offset="70%" stop-color="#a23154"/>
+            <stop offset="82%" stop-color="#2e0e55"/>
+            <stop offset="100%" stop-color="#10061d"/>
+          </linearGradient>
+          <!-- Occasional cloudy day stripe (Before) -->
+          <linearGradient id="dayCloud" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#10061d"/>
+            <stop offset="22%" stop-color="#2c0d50"/>
+            <stop offset="50%" stop-color="#7c246c"/>
+            <stop offset="78%" stop-color="#2c0d50"/>
+            <stop offset="100%" stop-color="#10061d"/>
+          </linearGradient>
+          <!-- Retrofitted cool plum-purple day (After) -->
+          <linearGradient id="dayAfterHi" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#10061d"/>
+            <stop offset="18%" stop-color="#2a0d4e"/>
+            <stop offset="34%" stop-color="#5c1d73"/>
+            <stop offset="50%" stop-color="#7f2b7a"/>
+            <stop offset="66%" stop-color="#5c1d73"/>
+            <stop offset="82%" stop-color="#2a0d4e"/>
+            <stop offset="100%" stop-color="#10061d"/>
+          </linearGradient>
+          <linearGradient id="dayAfterLo" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#10061d"/>
+            <stop offset="22%" stop-color="#230a43"/>
+            <stop offset="50%" stop-color="#4e1869"/>
+            <stop offset="78%" stop-color="#230a43"/>
+            <stop offset="100%" stop-color="#10061d"/>
+          </linearGradient>
+        </defs>
+
+        <!-- LEFT HEATMAP: Before Retrofit (24 fine daily vertical columns matching Matplotlib inferno) -->
+        <rect x="6" y="3" width="58" height="53" fill="#10061d"/>
+        <g>
+          <rect x="6.0"  y="3" width="2.4" height="53" fill="url(#dayWarm)"/>
+          <rect x="8.4"  y="3" width="2.5" height="53" fill="url(#dayHot)"/>
+          <rect x="10.9" y="3" width="2.6" height="53" fill="url(#dayHot)"/>
+          <rect x="13.5" y="3" width="2.2" height="53" fill="url(#dayWarm)"/>
+          <rect x="15.7" y="3" width="2.3" height="53" fill="url(#dayHot)"/>
+          <rect x="18.0" y="3" width="1.9" height="53" fill="url(#dayCloud)"/>
+          <rect x="19.9" y="3" width="2.5" height="53" fill="url(#dayWarm)"/>
+          <rect x="22.4" y="3" width="2.4" height="53" fill="url(#dayHot)"/>
+          <rect x="24.8" y="3" width="2.8" height="53" fill="url(#dayHot)"/>
+          <rect x="27.6" y="3" width="2.4" height="53" fill="url(#dayWarm)"/>
+          <rect x="30.0" y="3" width="1.8" height="53" fill="url(#dayCloud)"/>
+          <rect x="31.8" y="3" width="2.6" height="53" fill="url(#dayHot)"/>
+          <rect x="34.4" y="3" width="2.9" height="53" fill="url(#dayHot)"/>
+          <rect x="37.3" y="3" width="2.4" height="53" fill="url(#dayHot)"/>
+          <rect x="39.7" y="3" width="2.5" height="53" fill="url(#dayWarm)"/>
+          <rect x="42.2" y="3" width="1.8" height="53" fill="url(#dayCloud)"/>
+          <rect x="44.0" y="3" width="2.5" height="53" fill="url(#dayWarm)"/>
+          <rect x="46.5" y="3" width="2.8" height="53" fill="url(#dayHot)"/>
+          <rect x="49.3" y="3" width="2.6" height="53" fill="url(#dayHot)"/>
+          <rect x="51.9" y="3" width="2.4" height="53" fill="url(#dayWarm)"/>
+          <rect x="54.3" y="3" width="2.7" height="53" fill="url(#dayHot)"/>
+          <rect x="57.0" y="3" width="2.5" height="53" fill="url(#dayHot)"/>
+          <rect x="59.5" y="3" width="2.3" height="53" fill="url(#dayWarm)"/>
+          <rect x="61.8" y="3" width="2.2" height="53" fill="url(#dayWarm)"/>
+        </g>
+        <rect x="6" y="3" width="58" height="53" fill="none" stroke="#333333" stroke-width="0.7"/>
+        <g stroke="#555555" stroke-width="0.6">
+          <line x1="4" y1="15" x2="6" y2="15"/><line x1="4" y1="29" x2="6" y2="29"/><line x1="4" y1="43" x2="6" y2="43"/>
+          <line x1="20" y1="56" x2="20" y2="58"/><line x1="36" y1="56" x2="36" y2="58"/><line x1="52" y1="56" x2="52" y2="58"/>
+        </g>
+        <!-- Left Colorbar -->
+        <rect x="67" y="3" width="4.8" height="53" fill="url(#infernoBar)" stroke="#555555" stroke-width="0.5"/>
+        <g stroke="#555555" stroke-width="0.55">
+          <line x1="71.8" y1="12" x2="73.6" y2="12"/><line x1="71.8" y1="29" x2="73.6" y2="29"/><line x1="71.8" y1="46" x2="73.6" y2="46"/>
+        </g>
+
+        <!-- RIGHT HEATMAP: After Retrofit (24 fine muted plum/purple daily columns) -->
+        <rect x="85" y="3" width="58" height="53" fill="#10061d"/>
+        <g>
+          <rect x="85.0"  y="3" width="2.4" height="53" fill="url(#dayAfterLo)"/>
+          <rect x="87.4"  y="3" width="2.6" height="53" fill="url(#dayAfterHi)"/>
+          <rect x="90.0"  y="3" width="2.5" height="53" fill="url(#dayAfterHi)"/>
+          <rect x="92.5"  y="3" width="2.2" height="53" fill="url(#dayAfterLo)"/>
+          <rect x="94.7"  y="3" width="2.5" height="53" fill="url(#dayAfterHi)"/>
+          <rect x="97.2"  y="3" width="2.1" height="53" fill="url(#dayAfterLo)"/>
+          <rect x="99.3"  y="3" width="2.4" height="53" fill="url(#dayAfterHi)"/>
+          <rect x="101.7" y="3" width="2.6" height="53" fill="url(#dayAfterHi)"/>
+          <rect x="104.3" y="3" width="2.4" height="53" fill="url(#dayAfterHi)"/>
+          <rect x="106.7" y="3" width="2.3" height="53" fill="url(#dayAfterLo)"/>
+          <rect x="109.0" y="3" width="2.2" height="53" fill="url(#dayAfterLo)"/>
+          <rect x="111.2" y="3" width="2.6" height="53" fill="url(#dayAfterHi)"/>
+          <rect x="113.8" y="3" width="2.8" height="53" fill="url(#dayAfterHi)"/>
+          <rect x="116.6" y="3" width="2.4" height="53" fill="url(#dayAfterHi)"/>
+          <rect x="119.0" y="3" width="2.3" height="53" fill="url(#dayAfterLo)"/>
+          <rect x="121.3" y="3" width="2.1" height="53" fill="url(#dayAfterLo)"/>
+          <rect x="123.4" y="3" width="2.5" height="53" fill="url(#dayAfterHi)"/>
+          <rect x="125.9" y="3" width="2.7" height="53" fill="url(#dayAfterHi)"/>
+          <rect x="128.6" y="3" width="2.5" height="53" fill="url(#dayAfterHi)"/>
+          <rect x="131.1" y="3" width="2.3" height="53" fill="url(#dayAfterLo)"/>
+          <rect x="133.4" y="3" width="2.6" height="53" fill="url(#dayAfterHi)"/>
+          <rect x="136.0" y="3" width="2.5" height="53" fill="url(#dayAfterHi)"/>
+          <rect x="138.5" y="3" width="2.2" height="53" fill="url(#dayAfterLo)"/>
+          <rect x="140.7" y="3" width="2.3" height="53" fill="url(#dayAfterLo)"/>
+        </g>
+        <rect x="85" y="3" width="58" height="53" fill="none" stroke="#333333" stroke-width="0.7"/>
+        <g stroke="#555555" stroke-width="0.6">
+          <line x1="83" y1="15" x2="85" y2="15"/><line x1="83" y1="29" x2="85" y2="29"/><line x1="83" y1="43" x2="85" y2="43"/>
+          <line x1="99" y1="56" x2="99" y2="58"/><line x1="115" y1="56" x2="115" y2="58"/><line x1="131" y1="56" x2="131" y2="58"/>
+        </g>
+        <!-- Right Colorbar -->
+        <rect x="146" y="3" width="4.8" height="53" fill="url(#infernoBar)" stroke="#555555" stroke-width="0.5"/>
+        <g stroke="#555555" stroke-width="0.55">
+          <line x1="150.8" y1="12" x2="152.6" y2="12"/><line x1="150.8" y1="29" x2="152.6" y2="29"/><line x1="150.8" y1="46" x2="152.6" y2="46"/>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Visualization Box (Pale lavender-pink, sharp corners, black border) -->
+    <div class="box box-lav" style="left:200px; top:120px; width:166px; height:81px; display:flex; flex-direction:column; justify-content:center; padding:4px 7px;">
+      <div class="box-title" data-edit="1">结果可视化分析</div>
+      <ul class="blist">
+        <li data-edit="1">时空热力分布图</li>
+        <li data-edit="1">月度负荷演化曲线</li>
+        <li data-edit="1">多维综合雷达图</li>
+      </ul>
+    </div>
+
+    <!-- Performance Comparison Box (Pale periwinkle blue, sharp corners, black border) -->
+    <div class="box box-blue" style="left:16px; top:192px; width:160px; height:48px; display:flex; flex-direction:column; justify-content:center; align-items:center; padding:3px 5px;">
+      <div style="font-size:14.3px; line-height:1.25; text-align:center;" data-edit="1">性能对比评估</div>
+      <div style="font-size:14.3px; line-height:1.25; text-align:center;" data-edit="1">基准方案 vs 优化方案</div>
+    </div>
+  </section>
+
+  <!-- ══════════════════ STEP 4: BOTTOM-LEFT ══════════════════ -->
+  <section class="zone zone-s4" data-zone="step4">
+    <div class="zone-hdr">
+      <div class="step-title" data-edit="1">Step4: 模型拓展应用</div>
+    </div>
+
+    <!-- Scale-Climate Method Box (Warm pale cream-beige, sharp corners, black border) -->
+    <div class="box box-cream" style="left:8px; top:28px; width:170px; height:81px; display:flex; flex-direction:column; justify-content:center; padding:4px 7px;">
+      <div class="box-title" data-edit="1">多尺度迁移方法</div>
+      <ul class="blist">
+        <li data-edit="1">跨空间维度泛化</li>
+        <li data-edit="1">多典型对象适配</li>
+        <li data-edit="1">未来演化情景预测</li>
+      </ul>
+    </div>
+
+    <!-- 3D Correlation Bar Chart Callout Speech Bubble (Single seamless dashed SVG path, zero legend overlap!) -->
+    <svg viewBox="0 0 212 148" width="212" height="148" xmlns="http://www.w3.org/2000/svg"
+         style="position:absolute; left:144px; top:8px; z-index:6; overflow:visible;">
+      <!-- Seamless rounded speech bubble with lower-left pointer tail -->
+      <path d="M 62,3 L 186,3 Q 208,3 208,25 L 208,107 Q 208,129 186,129 L 66,129 L 8,143 L 40,106 L 40,25 Q 40,3 62,3 Z"
+            fill="var(--canvas-bg)" stroke="var(--c2)" stroke-width="1.2" stroke-dasharray="4,2.5" stroke-linejoin="round"/>
+
+      <!-- Top-left stacked legend cleanly above/left of 3D cage (14.4px -> >= 8.16pt!) -->
+      <rect x="49" y="13" width="9" height="5.5" fill="var(--c5)"/>
+      <text x="62" y="21" font-size="14.4" fill="var(--ink-primary)" font-family="'Times New Roman','Noto Serif SC','SimSun',serif">正相关</text>
+      <rect x="49" y="31" width="9" height="5.5" fill="var(--c2)"/>
+      <text x="62" y="39" font-size="14.4" fill="var(--ink-primary)" font-family="'Times New Roman','Noto Serif SC','SimSun',serif">负相关</text>
+
+      <!-- Isometric 3D Matplotlib Cage (Shifted cleanly down-right so ZERO bar touches legend!) -->
+      <polygon points="84,99 132,79 132,42 84,62" fill="#eef1f6" stroke="#d0d7e2" stroke-width="0.6"/>
+      <polygon points="132,79 192,100 192,63 132,42" fill="#e6ebf3" stroke="#d0d7e2" stroke-width="0.6"/>
+      <polygon points="84,99 144,120 192,100 132,79" fill="#f6f8fb" stroke="#c3ccd8" stroke-width="0.7"/>
+      <!-- Back wall horizontal gridlines -->
+      <g stroke="#ffffff" stroke-width="0.7">
+        <line x1="84" y1="87" x2="132" y2="67"/><line x1="132" y1="67" x2="192" y2="88"/>
+        <line x1="84" y1="74" x2="132" y2="54"/><line x1="132" y1="54" x2="192" y2="75"/>
+      </g>
+      <!-- Floor isometric gridlines -->
+      <g stroke="#d5dde8" stroke-width="0.55">
+        <line x1="100" y1="92" x2="160" y2="113"/>
+        <line x1="116" y1="85" x2="176" y2="106"/>
+        <line x1="104" y1="106" x2="152" y2="86"/>
+        <line x1="124" y1="113" x2="172" y2="93"/>
+      </g>
+      <!-- Right Z-axis ticks -->
+      <g stroke="#666666" stroke-width="0.65">
+        <line x1="192" y1="63" x2="192" y2="100"/>
+        <line x1="192" y1="66" x2="195" y2="66"/><line x1="192" y1="77" x2="195" y2="77"/>
+        <line x1="192" y1="88" x2="195" y2="88"/><line x1="192" y1="99" x2="195" y2="99"/>
+      </g>
+
+      <!-- 3D Isometric Bars (Painter's Order, cleanly clear of legend!) -->
+      <!-- Bar 1: Back-Left Tall Blue -->
+      <polygon points="94,100 94,65 102,68 102,103" fill="var(--c2)"/>
+      <polygon points="102,103 102,68 108,65 108,100" fill="var(--c2-ink)"/>
+      <polygon points="94,65 100,62 108,65 102,68" fill="#7aa6d8"/>
+
+      <!-- Bar 2: Mid-Back Tall Blue -->
+      <polygon points="123,92 123,55 131,58 131,95" fill="var(--c2)"/>
+      <polygon points="131,95 131,58 137,55 137,92" fill="var(--c2-ink)"/>
+      <polygon points="123,55 129,52 137,55 131,58" fill="#7aa6d8"/>
+
+      <!-- Bar 3: Center-Back Medium Red -->
+      <polygon points="141,97 141,81 149,84 149,100" fill="var(--c5)"/>
+      <polygon points="149,100 149,84 155,81 155,97" fill="var(--c5-ink)"/>
+      <polygon points="141,81 147,78 155,81 149,84" fill="#ec7a73"/>
+
+      <!-- Bar 4: Right-Back Low Blue -->
+      <polygon points="158,102 158,92 166,95 166,105" fill="var(--c2)"/>
+      <polygon points="166,105 166,95 172,92 172,102" fill="var(--c2-ink)"/>
+      <polygon points="158,92 164,89 172,92 166,95" fill="#7aa6d8"/>
+
+      <!-- Bar 5: Front-Left Tallest Red (Hero bar, top y=47 cleanly below legend y=39!) -->
+      <polygon points="108,107 108,49 117,52 117,110" fill="var(--c5)"/>
+      <polygon points="117,110 117,52 123,49 123,107" fill="var(--c5-ink)"/>
+      <polygon points="108,49 114,46 123,49 117,52" fill="#ec7a73"/>
+
+      <!-- Bar 6: Front-Mid Low Red -->
+      <polygon points="128,110 128,102 136,105 136,113" fill="var(--c5)"/>
+      <polygon points="136,113 136,105 142,102 142,110" fill="var(--c5-ink)"/>
+      <polygon points="128,102 134,99 142,102 136,105" fill="#ec7a73"/>
+
+      <!-- Bar 7: Mid-Right Small Blue -->
+      <polygon points="146,114 146,105 154,108 154,117" fill="var(--c2)"/>
+      <polygon points="154,117 154,108 160,105 160,114" fill="var(--c2-ink)"/>
+      <polygon points="146,105 152,102 160,105 154,108" fill="#7aa6d8"/>
+
+      <!-- Bar 8: Far-Right Medium-Low Red -->
+      <polygon points="172,104 172,89 180,92 180,107" fill="var(--c5)"/>
+      <polygon points="180,107 180,92 186,89 186,104" fill="var(--c5-ink)"/>
+      <polygon points="172,89 178,86 186,89 180,92" fill="#ec7a73"/>
+    </svg>
+
+    <!-- Sensitivity Analysis Box (Pale lavender-pink, sharp corners, black border) -->
+    <div class="box box-lav" style="left:28px; top:140px; width:124px; height:38px; display:flex; align-items:center; justify-content:center; padding:2px 6px;">
+      <span style="font-size:14.3px;" data-edit="1">敏感性分析</span>
+    </div>
+
+    <!-- Thermal Mass Extension Box (Pale blush-pink, sharp corners, black border, bold title + 3 plain lines) -->
+    <div class="box box-rose" style="left:170px; top:158px; width:194px; height:82px; display:flex; flex-direction:column; justify-content:center; padding:4px 8px;">
+      <div class="box-title-bold" data-edit="1">耦合机理拓展</div>
+      <div class="ext-line" data-edit="1">跨区域典型场景验证</div>
+      <div class="ext-line" data-edit="1">正向效益目标最大化</div>
+      <div class="ext-line" data-edit="1">不利峰值风险有效抑制</div>
+    </div>
+  </section>
+
+  <!-- ══════════════════ GLOBAL SVG CONNECTORS ══════════════════ -->
+  <svg class="wires" viewBox="0 0 800 544" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrBlack" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto-start-reverse">
+        <path d="M 0 1.4 L 9 5 L 0 8.6 z" style="fill:var(--ink-primary)"/>
+      </marker>
+      <linearGradient id="ribbonMain" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#f7fafe"/>
+        <stop offset="100%" stop-color="#e3eefb"/>
+      </linearGradient>
+    </defs>
+
+    <!-- ── Step 1 Crisp Black Connectors ── -->
+    <!-- Input -> Solar Position Model -->
+    <line x1="221" y1="89" x2="237" y2="89" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arrBlack)"/>
+    <!-- Input -> GRT Model -->
+    <line x1="115" y1="133" x2="115" y2="145" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arrBlack)"/>
+    <!-- GRT Model -> Beam Reduction Factor -->
+    <line x1="204" y1="187" x2="245" y2="187" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arrBlack)"/>
+    <!-- Solar Position Model -> Beam Reduction Factor -->
+    <line x1="307" y1="146" x2="307" y2="163" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arrBlack)"/>
+    <!-- Beam Reduction Factor -> Output -->
+    <line x1="307" y1="210" x2="307" y2="239" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arrBlack)"/>
+
+    <!-- ── Inter-Step Bridge: Step 1 Output -> Step 2 Metrics Pill (Crisp 90° Miter) ── -->
+    <polyline points="340,255.5 393,255.5 393,66 411,66" fill="none" stroke="var(--ink-primary)" stroke-width="1.25" stroke-linejoin="miter" marker-end="url(#arrBlack)"/>
+
+    <!-- ── Step 2 Connectors ── -->
+    <!-- Wide downward block arrow (pale cyan fill, CRISP BLACK outline matching original!) -->
+    <path d="M 508,105.5 L 520,105.5 L 520,111.5 L 527,111.5 L 514,120.5 L 501,111.5 L 508,111.5 Z"
+          fill="#d2eef4" stroke="var(--ink-primary)" stroke-width="1.15" stroke-linejoin="miter"/>
+    <!-- Curved pale block arrow: Pareto Plot -> MPO Objective Function -->
+    <path d="M 670,139 Q 664,151 643,153 L 643,160 L 629,149 L 643,138 L 643,145 Q 657,143 662,138 Z"
+          fill="#f2f7fd" stroke="var(--c2)" stroke-width="1.05" stroke-linejoin="round"/>
+    <!-- Orthogonal black arrow: MPO Objective -> Optimized Shading Parameters -->
+    <polyline points="517,172 517,225 565,225" fill="none" stroke="var(--ink-primary)" stroke-width="1.2" stroke-linejoin="miter" marker-end="url(#arrBlack)"/>
+
+    <!-- ── Inter-Step 3D Curved Ribbon Arrow: Step 2 -> Step 3 (Right Edge) ── -->
+    <!-- Clean seamless 3D ribbon fold -->
+    <path d="M 762,254 C 783,254 793,269 792,286 C 788,272 777,263 762,263 Z"
+          fill="var(--c2-tint)" stroke="var(--c2)" stroke-width="1.0" stroke-linejoin="round"/>
+    <path d="M 762,254 C 787,254 799,282 777,305 L 782,312 L 761,311 L 767,292 L 772,298 C 788,283 782,263 762,263 Z"
+          fill="url(#ribbonMain)" stroke="var(--c2)" stroke-width="1.05" stroke-linejoin="round"/>
+
+    <!-- ── Step 3 Crisp Black Connectors ── -->
+    <!-- Model Implementation -> Dual Heatmaps (clean horizontal connector) -->
+    <line x1="584" y1="358" x2="602" y2="358" stroke="var(--ink-primary)" stroke-width="1.2"/>
+    <!-- Dual Heatmaps -> Visualization -->
+    <line x1="684" y1="396" x2="684" y2="409" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arrBlack)"/>
+    <!-- Visualization -> Performance Comparison (down from bottom-center, then 90° left into right edge!) -->
+    <polyline points="683,491 683,506 577,506" fill="none" stroke="var(--ink-primary)" stroke-width="1.2" stroke-linejoin="miter" marker-end="url(#arrBlack)"/>
+
+    <!-- ── Inter-Step Left-Pointing Hollow Block Arrow: Step 3 -> Step 4 (Center Bottom Gap) ── -->
+    <path d="M 412,422 L 392,427 L 392,434 L 373,422 L 392,410 L 392,417 Z"
+          fill="#f4f8fe" stroke="var(--c2)" stroke-width="1.05" stroke-linejoin="miter"/>
+
+    <!-- ── Step 4 Crisp Black Connectors ── -->
+    <!-- Scale-Climate Method -> Sensitivity Analysis -->
+    <line x1="98" y1="399" x2="98" y2="429" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arrBlack)"/>
+    <!-- Sensitivity Analysis -> Thermal Mass Extension (down from bottom-center, then 90° right into left edge!) -->
+    <polyline points="98,468 98,489 177,489" fill="none" stroke="var(--ink-primary)" stroke-width="1.2" stroke-linejoin="miter" marker-end="url(#arrBlack)"/>
+  </svg>
+
+</div>
+</body>
+</html>

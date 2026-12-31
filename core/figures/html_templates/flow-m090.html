@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多任务综合评价与神经预测耦合研究路线</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #222222;
+    --ink-muted: #555555;
+    --grid-line: #1a1a1a;
+
+    /* c1: 珊瑚红 / 浅粉 - 任务标签与模型横幅 */
+    --c1: #ea6b66;
+    --c1-soft: #fdf2f1;
+    --c1-tint: #f8cecc;
+    --c1-ink: #111111;
+
+    /* c2: 翠绿 / 鼠尾草浅绿 - 维度首字母与核心流程节点 */
+    --c2: #5ec837;
+    --c2-soft: #eef7ee;
+    --c2-tint: #d5e8d4;
+    --c2-ink: #111111;
+
+    /* c3: 浅天蓝 - 维度表头与组合赋权方法 */
+    --c3: #6c8ebf;
+    --c3-soft: #edf4fe;
+    --c3-tint: #dae8fc;
+    --c3-ink: #111111;
+
+    /* c4: 淡薰衣草紫 - 底层评价指标 */
+    --c4: #9673a6;
+    --c4-soft: #f3edf6;
+    --c4-tint: #e1d5e7;
+    --c4-ink: #111111;
+
+    /* c5: 淡桃橙 - 风险等级划分 */
+    --c5: #d79b00;
+    --c5-soft: #fff5ea;
+    --c5-tint: #ffe6cc;
+    --c5-ink: #111111;
+
+    /* c6: 纯黑炭墨 - 虚线分区框架与主连线 */
+    --c6: #111111;
+    --c6-soft: #ffffff;
+    --c6-tint: #f5f5f5;
+    --c6-ink: #111111;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 548px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* 底层虚线框 SVG 层 */
+  .svg-bg {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 548px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* 顶层连线与空心箭头 SVG 层 */
+  .svg-fg {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 548px;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  /* 顶部跨骑任务标签：锐角无边框珊瑚红 + 黑色粗体衬线 */
+  .task-tab {
+    position: absolute;
+    border-radius: 0;
+    background: var(--c1);
+    color: var(--c1-ink);
+    font-size: 15.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    letter-spacing: 0.2px;
+    z-index: 6;
+  }
+
+  /* 模型名称横幅：锐角无边框淡粉 + 黑色粗斜体衬线 */
+  .task-banner {
+    position: absolute;
+    border-radius: 0;
+    background: var(--c1-tint);
+    color: var(--c1-ink);
+    font-size: 14.3px;
+    font-weight: 700;
+    font-style: italic;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 6;
+  }
+
+  /* 维度表头：锐角无边框浅蓝 + 翠绿大首字母 + 黑色常规衬线 */
+  .dim-head {
+    position: absolute;
+    border-radius: 0;
+    background: var(--c3-tint);
+    color: var(--c3-ink);
+    font-size: 14.5px;
+    font-weight: 400;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 3;
+  }
+  .dim-init {
+    color: var(--c2);
+    font-size: 18px;
+    font-weight: 700;
+    margin-right: 1px;
+    line-height: 1;
+  }
+
+  /* 底层指标：锐角无边框淡紫 + 黑色常规衬线 */
+  .ind-box {
+    position: absolute;
+    border-radius: 0;
+    background: var(--c4-tint);
+    color: var(--c4-ink);
+    font-size: 14.2px;
+    font-weight: 400;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 3;
+  }
+
+  /* 赋权方法：锐角无边框浅蓝 + 黑色粗斜体衬线 */
+  .method-box {
+    position: absolute;
+    border-radius: 0;
+    background: var(--c3-tint);
+    color: var(--c3-ink);
+    font-size: 14.3px;
+    font-weight: 700;
+    font-style: italic;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 3;
+  }
+
+  /* 核心绿色圆角矩形：无边框柔和圆角 + 黑色常规衬线 */
+  .proc-box {
+    position: absolute;
+    border-radius: 6px;
+    background: var(--c2-tint);
+    color: var(--c2-ink);
+    font-size: 14.5px;
+    font-weight: 400;
+    line-height: 1.32;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 6px;
+    z-index: 3;
+  }
+
+  /* 风险等级淡橙圆角矩形：无边框柔和圆角 + 黑色常规衬线 */
+  .risk-box {
+    position: absolute;
+    border-radius: 6px;
+    background: var(--c5-tint);
+    color: var(--c5-ink);
+    font-size: 14.3px;
+    font-weight: 400;
+    line-height: 1.32;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 6px;
+    z-index: 3;
+  }
+
+  /* 连线旁文字标注 */
+  .edge-lbl {
+    position: absolute;
+    font-size: 14.2px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    text-align: center;
+    line-height: 1.24;
+    z-index: 8;
+  }
+  .edge-lbl.italic {
+    font-style: italic;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- 底层虚线边框：纯白底 + 精细黑色虚线，严格还原各框圆角差异 -->
+  <svg class="svg-bg" viewBox="0 0 800 548" xmlns="http://www.w3.org/2000/svg">
+    <!-- Task 1 外框 -->
+    <rect x="12" y="32" width="326" height="496" rx="10" ry="10"
+          style="fill:var(--canvas-bg); stroke:var(--ink-primary); stroke-width:1.25; stroke-dasharray:4.2 3.2;"/>
+    <!-- Task 1 内部三个子虚线框 -->
+    <rect x="44" y="53" width="264" height="180" rx="5" ry="5"
+          style="fill:var(--canvas-bg); stroke:var(--ink-primary); stroke-width:1.2; stroke-dasharray:4.0 3.2;"/>
+    <rect x="44" y="264" width="264" height="106" rx="5" ry="5"
+          style="fill:var(--canvas-bg); stroke:var(--ink-primary); stroke-width:1.2; stroke-dasharray:4.0 3.2;"/>
+    <rect x="44" y="399" width="264" height="96" rx="5" ry="5"
+          style="fill:var(--canvas-bg); stroke:var(--ink-primary); stroke-width:1.2; stroke-dasharray:4.0 3.2;"/>
+
+    <!-- Task 2 外框 -->
+    <rect x="431" y="32" width="171" height="201" rx="8" ry="8"
+          style="fill:var(--canvas-bg); stroke:var(--ink-primary); stroke-width:1.25; stroke-dasharray:4.2 3.2;"/>
+    <!-- Task 3 外框 -->
+    <rect x="627" y="32" width="156" height="201" rx="8" ry="8"
+          style="fill:var(--canvas-bg); stroke:var(--ink-primary); stroke-width:1.25; stroke-dasharray:4.2 3.2;"/>
+    <!-- Task 4 外框 -->
+    <rect x="431" y="263" width="352" height="163" rx="5" ry="5"
+          style="fill:var(--canvas-bg); stroke:var(--ink-primary); stroke-width:1.25; stroke-dasharray:4.2 3.2;"/>
+    <!-- Task 5 外框（原始直角） -->
+    <rect x="511" y="454" width="200" height="74" rx="0" ry="0"
+          style="fill:var(--canvas-bg); stroke:var(--ink-primary); stroke-width:1.25; stroke-dasharray:4.2 3.2;"/>
+  </svg>
+
+  <!-- 顶部跨骑任务标签与横幅 -->
+  <div class="task-tab" data-edit="1" style="left:33px; top:19px; width:63px; height:23px;">任务 1</div>
+  <div class="task-banner" data-edit="1" style="left:118px; top:19px; width:148px; height:23px;">ESN 综合评价模型</div>
+
+  <div class="task-tab" data-edit="1" style="left:450px; top:19px; width:63px; height:23px;">任务 2</div>
+  <div class="task-tab" data-edit="1" style="left:648px; top:19px; width:59px; height:23px;">任务 3</div>
+  <div class="task-tab" data-edit="1" style="left:443px; top:249px; width:62px; height:23px;">任务 4</div>
+  <div class="task-tab" data-edit="1" style="left:525px; top:440px; width:56px; height:25px;">任务 5</div>
+
+  <!-- ========== Task 1 · 子框 1：三维指标体系筛选 ========== -->
+  <!-- 第 1 列：E 环境（较高表头 + 4 项指标） -->
+  <div class="dim-head" style="left:52px; top:61px; width:71px; height:44px;">
+    <span data-edit="1"><span class="dim-init">E</span> 环境</span>
+  </div>
+  <div class="ind-box" data-edit="1" style="left:52px; top:112px; width:71px; height:22px;">强度特征</div>
+  <div class="ind-box" data-edit="1" style="left:52px; top:138px; width:71px; height:22px;">密度指标</div>
+  <div class="ind-box" data-edit="1" style="left:52px; top:164px; width:71px; height:22px;">分布水平</div>
+  <div class="ind-box" data-edit="1" style="left:52px; top:190px; width:71px; height:22px;">干扰程度</div>
+
+  <!-- 第 2 列：S 社会（标准表头 + 3 项指标） -->
+  <div class="dim-head" style="left:140px; top:61px; width:71px; height:28px;">
+    <span data-edit="1"><span class="dim-init">S</span> 社会</span>
+  </div>
+  <div class="ind-box" data-edit="1" style="left:140px; top:96px; width:71px; height:22px;">人口规模</div>
+  <div class="ind-box" data-edit="1" style="left:140px; top:122px; width:71px; height:22px;">发展水平</div>
+  <div class="ind-box" data-edit="1" style="left:140px; top:148px; width:71px; height:22px;">政策宣贯</div>
+
+  <!-- 第 3 列：N 自然（标准表头 + 3 项指标） -->
+  <div class="dim-head" style="left:228px; top:61px; width:71px; height:28px;">
+    <span data-edit="1"><span class="dim-init">N</span> 自然</span>
+  </div>
+  <div class="ind-box" data-edit="1" style="left:228px; top:96px; width:71px; height:22px;">气候条件</div>
+  <div class="ind-box" data-edit="1" style="left:228px; top:122px; width:71px; height:22px;">地理格局</div>
+  <div class="ind-box" data-edit="1" style="left:228px; top:148px; width:71px; height:22px;">生物多样</div>
+
+  <!-- 筛选核心指标 -->
+  <div class="proc-box" style="left:140px; top:178px; width:159px; height:45px;">
+    <span data-edit="1">筛选<br>核心指标</span>
+  </div>
+
+  <!-- ========== Task 1 · 子框 2：主客观组合赋权 ========== -->
+  <div class="method-box" data-edit="1" style="left:65px; top:282px; width:54px; height:21px;">AHP</div>
+  <div class="method-box" data-edit="1" style="left:65px; top:309px; width:54px; height:21px;">EWM</div>
+  <div class="method-box" data-edit="1" style="left:65px; top:336px; width:54px; height:21px;">CVM</div>
+
+  <div class="proc-box" style="left:206px; top:294px; width:86px; height:52px;">
+    <span data-edit="1">确定指标<br>权重</span>
+  </div>
+
+  <!-- ========== Task 1 · 子框 3：综合指数与风险等级划分 ========== -->
+  <div class="risk-box" style="left:53px; top:422px; width:93px; height:50px;">
+    <span data-edit="1">综合风险<br>等级划分</span>
+  </div>
+
+  <div class="proc-box" style="left:206px; top:421px; width:86px; height:52px;">
+    <span data-edit="1">计算<br>综合指数</span>
+  </div>
+
+  <!-- ========== Task 2：典型分区应用 ========== -->
+  <div class="proc-box" data-edit="1" style="left:449px; top:47px; width:135px; height:38px;">生态保护区</div>
+  <div class="proc-box" data-edit="1" style="left:449px; top:92px; width:135px; height:38px;">乡村社区</div>
+  <div class="proc-box" data-edit="1" style="left:449px; top:137px; width:135px; height:38px;">城郊社区</div>
+  <div class="proc-box" data-edit="1" style="left:449px; top:182px; width:135px; height:38px;">城市社区</div>
+
+  <!-- ========== Task 3：干预效应预测 ========== -->
+  <div class="proc-box" data-edit="1" style="left:642px; top:51px; width:128px; height:44px;">干预策略与行动</div>
+  <div class="proc-box" style="left:642px; top:168px; width:128px; height:52px;">
+    <span data-edit="1">多维效应<br>评估分析</span>
+  </div>
+
+  <!-- ========== Task 4：融合决策分析 ========== -->
+  <div class="proc-box" style="left:456px; top:372px; width:136px; height:40px;">
+    <span data-edit="1">最有效<br>干预策略</span>
+  </div>
+  <div class="proc-box" data-edit="1" style="left:628px; top:372px; width:136px; height:40px;">风险等级变化</div>
+
+  <!-- ========== Task 5：宣传推广方案 ========== -->
+  <div class="proc-box" data-edit="1" style="left:556px; top:474px; width:110px; height:36px;">制定宣传方案</div>
+
+  <!-- ========== 连线文字标注 ========== -->
+  <div class="edge-lbl" data-edit="1" style="left:135px; top:296px; width:66px;">组合赋权</div>
+  <div class="edge-lbl italic" data-edit="1" style="left:150px; top:425px; width:54px;">模糊</div>
+  <div class="edge-lbl italic" data-edit="1" style="left:150px; top:451px; width:54px;">聚类</div>
+
+  <div class="edge-lbl" data-edit="1" style="left:350px; top:99px; width:74px;">模型应用</div>
+  <div class="edge-lbl" data-edit="1" style="left:438px; top:296px; width:74px;">权重应用</div>
+
+  <div class="edge-lbl italic" data-edit="1" style="left:630px; top:112px; width:70px;">NN 预测<br>模型</div>
+  <div class="edge-lbl" data-edit="1" style="left:712px; top:112px; width:66px;">潜在<br>影响</div>
+
+  <div class="edge-lbl italic" data-edit="1" style="left:622px; top:304px; width:76px;">NN 融合<br>模型</div>
+
+  <!-- 顶层纯黑连接线与空心双线箭头 -->
+  <svg class="svg-fg" viewBox="0 0 800 548" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-black" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7.8" markerHeight="7.8" orient="auto-start-reverse">
+        <path d="M 0.5 1.2 L 9.5 5 L 0.5 8.8 L 2.6 5 Z" style="fill:var(--ink-primary);"/>
+      </marker>
+    </defs>
+
+    <!-- Task 1: 筛选核心指标 -> 确定指标权重 -->
+    <line x1="249" y1="223" x2="249" y2="292" style="stroke:var(--ink-primary); stroke-width:1.25;" marker-end="url(#arr-black)"/>
+
+    <!-- Task 1: AHP / EWM / CVM 黑色正交汇流 -> 确定指标权重 -->
+    <path d="M 119 292.5 L 133 292.5 L 133 346.5 L 119 346.5" fill="none" style="stroke:var(--ink-primary); stroke-width:1.25; stroke-linejoin:miter;"/>
+    <line x1="119" y1="319.5" x2="204" y2="319.5" style="stroke:var(--ink-primary); stroke-width:1.25;" marker-end="url(#arr-black)"/>
+
+    <!-- Task 1: 确定指标权重 -> 计算综合指数 -->
+    <line x1="249" y1="346" x2="249" y2="419" style="stroke:var(--ink-primary); stroke-width:1.25;" marker-end="url(#arr-black)"/>
+
+    <!-- Task 1: 计算综合指数 -> 综合风险等级划分（向左，穿过模糊/聚类中间） -->
+    <line x1="206" y1="447" x2="148" y2="447" style="stroke:var(--ink-primary); stroke-width:1.25;" marker-end="url(#arr-black)"/>
+
+    <!-- 空心双线箭头 1：Task 1 -> Task 2 -->
+    <path d="M 352 123.5 L 408 123.5 L 408 119.2 L 423 126 L 408 132.8 L 408 128.5 L 352 128.5 Z"
+          style="fill:var(--canvas-bg); stroke:var(--ink-primary); stroke-width:1.45; stroke-linejoin:miter;"/>
+
+    <!-- 空心双线箭头 2：Task 1 -> Task 4 中央垂直干线 -->
+    <path d="M 350 320.5 L 582 320.5 L 582 316.2 L 597 323 L 582 329.8 L 582 325.5 L 350 325.5 Z"
+          style="fill:var(--canvas-bg); stroke:var(--ink-primary); stroke-width:1.45; stroke-linejoin:miter;"/>
+
+    <!-- Task 3: 干预策略与行动 -> 多维效应评估分析 -->
+    <line x1="706" y1="95" x2="706" y2="166" style="stroke:var(--ink-primary); stroke-width:1.25;" marker-end="url(#arr-black)"/>
+
+    <!-- Task 2 & Task 3 向下汇入 Task 4 干线，再分流至两个输出框 -->
+    <path d="M 516.5 233 L 516.5 285 L 706 285 L 706 233" fill="none" style="stroke:var(--ink-primary); stroke-width:1.25; stroke-linejoin:miter;"/>
+    <line x1="611" y1="285" x2="611" y2="355" style="stroke:var(--ink-primary); stroke-width:1.25;"/>
+    <path d="M 524 370 L 524 355 L 696 355 L 696 370" fill="none" style="stroke:var(--ink-primary); stroke-width:1.25; stroke-linejoin:miter;" marker-start="url(#arr-black)" marker-end="url(#arr-black)"/>
+
+    <!-- Task 4 -> Task 5 -->
+    <line x1="611" y1="426" x2="611" y2="452" style="stroke:var(--ink-primary); stroke-width:1.25;" marker-end="url(#arr-black)"/>
+  </svg>
+
+</div>
+</body>
+</html>

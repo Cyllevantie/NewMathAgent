@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>可持续发展多任务闭环研究路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1f1f1f;
+    --ink-secondary: #687586;
+    --ink-muted: #7c7a79;
+    --grid-line: #949190;
+
+    /* Native 1:1 eyedropped palette from MCM 2023 Problem F O-award (2311258) */
+    --c1: #0f2c68; --c1-soft: #fdf5ef; --c1-tint: #f8f8f8; --c1-ink: #1a366f;
+    --c2: #7fa866; --c2-soft: #e4eec5; --c2-tint: #c6e0b1; --c2-ink: #2b4a1e;
+    --c3: #417cd8; --c3-soft: #fefdf2; --c3-tint: #d8eef6; --c3-ink: #1e4280;
+    --c4: #d8a647; --c4-soft: #f6e7d0; --c4-tint: #e9c46f; --c4-ink: #6b4b10;
+    --c5: #9a80c4; --c5-soft: #fdf7fd; --c5-tint: #eadcf3; --c5-ink: #4a3570;
+    --c6: #c588d0; --c6-soft: #f1dda3; --c6-tint: #edcbf3; --c6-ink: #683370;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 502px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Global SVG vector layer: outer dashed shell, perimeter cycle, dash-dot zone frames, and connectors */
+  .wire-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 502px;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* Top & bottom plain bold academic serif cycle titles */
+  .macro-title {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    color: var(--c1);
+    white-space: nowrap;
+    z-index: 4;
+  }
+
+  .macro-top {
+    top: 37px;
+  }
+
+  .macro-bottom {
+    top: 448px;
+  }
+
+  /* Plain bold serif TASK 1..5 headings */
+  .task-title {
+    position: absolute;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    color: var(--c1-ink);
+    white-space: nowrap;
+    z-index: 4;
+  }
+
+  /* Crisp grey-bordered pastel gradient nodes */
+  .node {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 4px 8px;
+    border: 1.15px solid var(--grid-line);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.32;
+    color: var(--ink-primary);
+    z-index: 3;
+  }
+
+  /* Four authentic horizontal pastel gradient themes (live-recolorable via :root vars) */
+  .g-amber {
+    background: linear-gradient(90deg, var(--c4-soft) 0%, var(--c4-tint) 100%);
+  }
+
+  .g-green {
+    background: linear-gradient(90deg, var(--c2-tint) 0%, var(--c2-soft) 100%);
+  }
+
+  .g-lav-cyan {
+    background: linear-gradient(90deg, var(--c5-tint) 0%, var(--c3-tint) 100%);
+  }
+
+  .g-gold-pink {
+    background: linear-gradient(90deg, var(--c6-soft) 0%, var(--c6-tint) 100%);
+  }
+
+  /* Bold plain arrow tags (Time / Space) in TASK 3 */
+  .edge-label {
+    position: absolute;
+    text-align: center;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    font-size: 14.5px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    z-index: 4;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <svg class="wire-layer" viewBox="0 0 800 502" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-loop" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M 1 1.8 L 8.5 5 L 1 8.2 z" fill="var(--ink-muted)"/>
+      </marker>
+      <marker id="arr-conn" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M 1 2 L 8.5 5 L 1 8 z" fill="var(--ink-secondary)"/>
+      </marker>
+    </defs>
+
+    <!-- Outer rounded dashed warm-cream container -->
+    <rect x="14" y="14" width="772" height="474" rx="70" ry="70"
+          fill="var(--c1-soft)" stroke="var(--ink-muted)" stroke-width="1.45" stroke-dasharray="7 5"/>
+
+    <!-- Inner perimeter dash-dot counter-clockwise loop with sharp 90-degree corners -->
+    <!-- Top-left -> down left -> right into bottom label -->
+    <path d="M 334 48 L 40 48 L 40 459 L 322 459"
+          fill="none" stroke="var(--ink-muted)" stroke-width="1.45" stroke-dasharray="11 5 2 5"
+          marker-end="url(#arr-loop)"/>
+    <!-- Bottom-right -> up right -> left into top label -->
+    <path d="M 478 459 L 758 459 L 758 48 L 466 48"
+          fill="none" stroke="var(--ink-muted)" stroke-width="1.45" stroke-dasharray="11 5 2 5"
+          marker-end="url(#arr-loop)"/>
+
+    <!-- Sub-container 1: TASK 1 (Top-Left, cool white tint) -->
+    <rect x="57" y="77" width="310" height="173" rx="26" ry="26"
+          fill="var(--c1-tint)" stroke="var(--c3)" stroke-width="1.5" stroke-dasharray="10 3.5 2 3.5"/>
+
+    <!-- Sub-container 2: TASK 4 & TASK 5 (Top-Right, subtle blush-lavender tint) -->
+    <rect x="381" y="77" width="361" height="173" rx="26" ry="26"
+          fill="var(--c5-soft)" stroke="var(--c3)" stroke-width="1.5" stroke-dasharray="10 3.5 2 3.5"/>
+
+    <!-- Sub-container 3: TASK 2 & TASK 3 (Bottom-Wide, warm ivory tint, open interior) -->
+    <rect x="54" y="262" width="688" height="174" rx="26" ry="26"
+          fill="var(--c3-soft)" stroke="var(--c3)" stroke-width="1.5" stroke-dasharray="10 3.5 2 3.5"/>
+
+    <!-- TASK 1 Connectors: GGDP (right=131, cy=172) -> 3 right boxes (left=166, cy=112 / 172 / 224.5) -->
+    <line x1="131" y1="172" x2="165" y2="172" stroke="var(--ink-secondary)" stroke-width="1.2" marker-end="url(#arr-conn)"/>
+    <path d="M 149 172 L 149 112 L 165 112" fill="none" stroke="var(--ink-secondary)" stroke-width="1.2" marker-end="url(#arr-conn)"/>
+    <path d="M 149 172 L 149 224.5 L 165 224.5" fill="none" stroke="var(--ink-secondary)" stroke-width="1.2" marker-end="url(#arr-conn)"/>
+
+    <!-- TASK 4 Connectors: Center hub (left=526, right=621, cy=177.5) -->
+    <!-- Leftward branches -> right edge x=505 (cy=138.5 / 215.5) -->
+    <path d="M 526 177.5 L 515 177.5 L 515 138.5 L 506 138.5" fill="none" stroke="var(--ink-secondary)" stroke-width="1.2" marker-end="url(#arr-conn)"/>
+    <path d="M 515 177.5 L 515 215.5 L 506 215.5" fill="none" stroke="var(--ink-secondary)" stroke-width="1.2" marker-end="url(#arr-conn)"/>
+    <!-- Rightward branches -> left edge x=646 (cy=116 / 229.5) -->
+    <path d="M 621 177.5 L 634 177.5 L 634 116 L 645 116" fill="none" stroke="var(--ink-secondary)" stroke-width="1.2" marker-end="url(#arr-conn)"/>
+    <path d="M 634 177.5 L 634 229.5 L 645 229.5" fill="none" stroke="var(--ink-secondary)" stroke-width="1.2" marker-end="url(#arr-conn)"/>
+
+    <!-- TASK 2 Connectors: Climate (right=145, cy=352.5) -> 3 right boxes (left=175, cy=304 / 352.5 / 408) -->
+    <line x1="145" y1="352.5" x2="174" y2="352.5" stroke="var(--ink-secondary)" stroke-width="1.2" marker-end="url(#arr-conn)"/>
+    <path d="M 161 352.5 L 161 304 L 174 304" fill="none" stroke="var(--ink-secondary)" stroke-width="1.2" marker-end="url(#arr-conn)"/>
+    <path d="M 161 352.5 L 161 408 L 174 408" fill="none" stroke="var(--ink-secondary)" stroke-width="1.2" marker-end="url(#arr-conn)"/>
+
+    <!-- TASK 3 Connectors: Center hub (left=502, right=622, cy=355) -> Left (right=468) & Right (left=660) -->
+    <line x1="502" y1="355" x2="469" y2="355" stroke="var(--ink-secondary)" stroke-width="1.2" marker-end="url(#arr-conn)"/>
+    <line x1="622" y1="355" x2="659" y2="355" stroke="var(--ink-secondary)" stroke-width="1.2" marker-end="url(#arr-conn)"/>
+  </svg>
+
+  <!-- Top & Bottom Macro Loop Titles (plain serif, zero borders/icons) -->
+  <div class="macro-title macro-top" data-edit="1">可持续发展</div>
+  <div class="macro-title macro-bottom" data-edit="1">气候变化减缓</div>
+
+  <!-- ================= TASK 1 ================= -->
+  <div class="task-title" style="left: 74px; top: 89px;" data-edit="1">TASK 1</div>
+
+  <div class="node g-amber" style="left: 65px; top: 156px; width: 66px; height: 32px; border-radius: 5px;" data-edit="1">GGDP</div>
+
+  <div class="node g-green" style="left: 166px; top: 85px; width: 140px; height: 54px; border-radius: 16px;" data-edit="1">二氧化碳<br>排放量</div>
+
+  <div class="node g-lav-cyan" style="left: 166px; top: 150px; width: 186px; height: 44px; border-radius: 13px;" data-edit="1">自然资源消耗量</div>
+
+  <div class="node g-gold-pink" style="left: 166px; top: 208px; width: 182px; height: 33px; border-radius: 10px;" data-edit="1">废弃物利用成本</div>
+
+  <!-- ================= TASK 4 & TASK 5 ================= -->
+  <div class="task-title" style="left: 400px; top: 89px;" data-edit="1">TASK 4</div>
+
+  <div class="node g-gold-pink" style="left: 403px; top: 117px; width: 102px; height: 43px; border-radius: 12px;" data-edit="1">产业结构</div>
+
+  <div class="node g-green" style="left: 393px; top: 190px; width: 112px; height: 51px; border-radius: 14px;" data-edit="1">废弃物治理</div>
+
+  <div class="node g-lav-cyan" style="left: 526px; top: 155px; width: 95px; height: 45px; border-radius: 13px;" data-edit="1">典型区域</div>
+
+  <div class="node g-amber" style="left: 646px; top: 96px; width: 80px; height: 40px; border-radius: 9px;" data-edit="1">调控政策</div>
+
+  <div class="task-title" style="left: 659px; top: 191px;" data-edit="1">TASK 5</div>
+
+  <div class="node g-gold-pink" style="left: 646px; top: 213px; width: 82px; height: 33px; border-radius: 10px;" data-edit="1">专题报告</div>
+
+  <!-- ================= TASK 2 ================= -->
+  <div class="task-title" style="left: 72px; top: 276px;" data-edit="1">TASK 2</div>
+
+  <div class="node g-green" style="left: 65px; top: 336px; width: 80px; height: 33px; border-radius: 10px;" data-edit="1">气候系统</div>
+
+  <div class="node g-lav-cyan" style="left: 175px; top: 289px; width: 154px; height: 30px; border-radius: 9px;" data-edit="1">气温变化</div>
+
+  <div class="node g-gold-pink" style="left: 175px; top: 327px; width: 154px; height: 51px; border-radius: 14px;" data-edit="1">环境污染程度</div>
+
+  <div class="node g-amber" style="left: 175px; top: 387px; width: 154px; height: 42px; border-radius: 12px;" data-edit="1">生态系统稳定性</div>
+
+  <!-- ================= TASK 3 ================= -->
+  <div class="task-title" style="left: 362px; top: 276px;" data-edit="1">TASK 3</div>
+
+  <div class="node g-lav-cyan" style="left: 366px; top: 325px; width: 102px; height: 59px; border-radius: 16px;" data-edit="1">趋势预测</div>
+
+  <div class="edge-label" style="left: 467px; top: 320px; width: 36px;" data-edit="1">时间</div>
+
+  <div class="node g-gold-pink" style="left: 502px; top: 315px; width: 120px; height: 79px; border-radius: 20px;" data-edit="1">优势与短板</div>
+
+  <div class="edge-label" style="left: 622px; top: 320px; width: 38px;" data-edit="1">空间</div>
+
+  <div class="node g-green" style="left: 660px; top: 325px; width: 78px; height: 59px; border-radius: 16px;" data-edit="1">博弈论</div>
+</div>
+</body>
+</html>

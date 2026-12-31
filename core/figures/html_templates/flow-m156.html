@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>五任务递进式脆弱性评估与干预优化框架</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1a1a1a;
+    --ink-secondary: #333333;
+    --ink-muted: #595959;
+    --grid-line: #d5dcd4;
+
+    --c1: #fc6c6e; --c1-soft: #fff1f1; --c1-tint: #fdd6d7; --c1-ink: #ffffff;
+    --c2: #8dbae3; --c2-soft: #eef5fc; --c2-tint: #d5e6f7; --c2-ink: #ffffff;
+    --c3: #cf9efc; --c3-soft: #f7f0ff; --c3-tint: #ebd7fe; --c3-ink: #ffffff;
+    --c4: #5f8244; --c4-soft: #f8fdf7; --c4-tint: #e8f4e6; --c4-ink: #1a1a1a;
+    --c5: #f2f2f2; --c5-soft: #f7f7f7; --c5-tint: #e6e6e6; --c5-ink: #111111;
+    --c6: #5f8244; --c6-soft: #f8fdf7; --c6-tint: #e8f4e6; --c6-ink: #1a1a1a;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 485px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Dashed container SVG layer (sits crisply above process box shadows, below method boxes, connectors & task badges) */
+  .bg-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 485px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Directional connectors SVG layer */
+  .fg-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 485px;
+    pointer-events: none;
+    z-index: 6;
+  }
+
+  /* Coral-red sharp rectangular task badges sitting on dashed borders */
+  .task-badge {
+    position: absolute;
+    z-index: 7;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--c1);
+    color: var(--c1-ink);
+    font-size: 17px;
+    font-weight: 400;
+    letter-spacing: 0.3px;
+    border-radius: 0;
+    box-shadow: 0 1.5px 3px rgba(0, 0, 0, 0.09);
+    line-height: 1;
+  }
+
+  .tb-1 { left: 44px; top: 4px; width: 70px; height: 34px; }
+  .tb-2 { left: 532px; top: 53px; width: 70px; height: 35px; }
+  .tb-3 { left: 613px; top: 290px; width: 69px; height: 34px; }
+  .tb-4 { left: 513px; top: 443px; width: 70px; height: 35px; }
+  .tb-5 { left: 315px; top: 443px; width: 70px; height: 35px; }
+
+  /* Pale mint-white sharp rectangular process boxes with soft top-right sage shadow */
+  .proc-box {
+    position: absolute;
+    z-index: 2;
+    background: var(--c4-soft);
+    border: 1px solid var(--grid-line);
+    border-radius: 0;
+    box-shadow: 5px -5px 6px var(--c4-tint);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 6px 10px;
+    font-size: 18px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.32;
+  }
+
+  .p-select { left: 19px; top: 91px; width: 161px; height: 84px; }
+  .p-climate { left: 19px; top: 196px; width: 161px; height: 84px; }
+  .p-fragility { left: 306px; top: 143px; width: 144px; height: 85px; }
+  .p-t2 { left: 497px; top: 92px; width: 145px; height: 84px; }
+  .p-t3-l { left: 497px; top: 198px; width: 145px; height: 84px; }
+  .p-t3-r { left: 660px; top: 198px; width: 144px; height: 84px; }
+  .p-t4 { left: 478px; top: 354px; width: 145px; height: 84px; }
+  .p-t5 { left: 279px; top: 354px; width: 145px; height: 84px; }
+
+  /* Flat light-gray sharp rectangular bold method labels */
+  .method-box {
+    position: absolute;
+    z-index: 5;
+    background: #f2f2f2;
+    border: none;
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.24;
+  }
+
+  .m-sim { left: 245px; top: 234px; width: 118px; height: 59px; }
+  .m-kmeans { left: 685px; top: 164px; width: 94px; height: 32px; }
+  .m-opt { left: 478px; top: 317px; width: 145px; height: 35px; }
+
+  /* Sky-blue sharp rectangular header blocks */
+  .blue-box {
+    position: absolute;
+    z-index: 3;
+    background: var(--c2);
+    color: var(--c2-ink);
+    border-radius: 0;
+    box-shadow: 0 1.5px 3px rgba(0, 0, 0, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-weight: 400;
+  }
+
+  .b-sup {
+    left: 188px; top: 35px; width: 91px; height: 73px;
+    font-size: 16px;
+    line-height: 1.3;
+    padding: 4px 6px;
+  }
+
+  .b-fac {
+    left: 27px; top: 314px; width: 194px; height: 35px;
+    font-size: 16px;
+    line-height: 1;
+  }
+
+  /* Soft lavender sharp rectangular indicator matrix (3-2-3 grid, slot 6 empty) */
+  .ind-grid {
+    position: absolute;
+    z-index: 3;
+    left: 288px; top: 35px; width: 150px; height: 73px;
+    display: grid;
+    grid-template-columns: repeat(3, 44px);
+    grid-template-rows: repeat(3, 21px);
+    column-gap: 9px;
+    row-gap: 5px;
+  }
+
+  .lav-tile {
+    background: var(--c3);
+    color: var(--c3-ink);
+    border-radius: 0;
+    box-shadow: 0 1.5px 2.5px rgba(0, 0, 0, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-weight: 400;
+    line-height: 1;
+  }
+
+  .ind-tile {
+    font-size: 15px;
+    height: 21px;
+  }
+
+  .ind-empty {
+    visibility: hidden;
+  }
+
+  /* Lower-left lavender climate/perturbation factor tiles */
+  .fac-stack {
+    position: absolute;
+    z-index: 3;
+    left: 31px; top: 361px; width: 106px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .fac-item {
+    height: 26px;
+    font-size: 15px;
+  }
+
+  .fac-tall {
+    position: absolute;
+    z-index: 3;
+    left: 144px; top: 362px; width: 74px; height: 91px;
+    font-size: 15px;
+    line-height: 1.32;
+    padding: 6px 4px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Background SVG: crisp black dashed rounded-corner containers (transparent interior) -->
+  <svg class="bg-svg" viewBox="0 0 840 485" xmlns="http://www.w3.org/2000/svg">
+    <!-- Task 1 L-shaped dashed container (sharp inner 90-deg step corner matching original) -->
+    <path d="M 41 20
+             L 420 20 Q 456 20 456 56
+             L 456 260 Q 456 296 420 296
+             L 236 296
+             L 236 452 Q 236 475 213 475
+             L 28 475 Q 5 475 5 452
+             L 5 56 Q 5 20 41 20 Z"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.45" stroke-dasharray="8 5" />
+
+    <!-- Task 2 dashed container -->
+    <rect x="483" y="71" width="167" height="113" rx="14" ry="14"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.45" stroke-dasharray="8 5" />
+
+    <!-- Task 3 dashed container -->
+    <rect x="483" y="191" width="327" height="116" rx="14" ry="14"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.45" stroke-dasharray="8 5" />
+
+    <!-- Task 4 dashed container -->
+    <rect x="464" y="352" width="167" height="108" rx="16" ry="16"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.45" stroke-dasharray="8 5" />
+
+    <!-- Task 5 dashed container -->
+    <rect x="265" y="351" width="167" height="109" rx="16" ry="16"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.45" stroke-dasharray="8 5" />
+  </svg>
+
+  <!-- 5 Coral-red Task badges -->
+  <div class="task-badge tb-1" data-edit="1">任务 1</div>
+  <div class="task-badge tb-2" data-edit="1">任务 2</div>
+  <div class="task-badge tb-3" data-edit="1">任务 3</div>
+  <div class="task-badge tb-4" data-edit="1">任务 4</div>
+  <div class="task-badge tb-5" data-edit="1">任务 5</div>
+
+  <!-- Task 1 upper blue header + 3-2-3 lavender indicator grid -->
+  <div class="blue-box b-sup" data-edit="1">核心维度<br>指标体系</div>
+
+  <div class="ind-grid">
+    <div class="lav-tile ind-tile" data-edit="1">经济</div>
+    <div class="lav-tile ind-tile" data-edit="1">资源</div>
+    <div class="lav-tile ind-tile" data-edit="1">社会</div>
+    <div class="lav-tile ind-tile" data-edit="1">安全</div>
+    <div class="lav-tile ind-tile" data-edit="1">稳定</div>
+    <div class="ind-empty"></div>
+    <div class="lav-tile ind-tile" data-edit="1">生态</div>
+    <div class="lav-tile ind-tile" data-edit="1">治理</div>
+    <div class="lav-tile ind-tile" data-edit="1">人口</div>
+  </div>
+
+  <!-- Task 1 process boxes -->
+  <div class="proc-box p-select" data-edit="1">指标体系<br>筛选</div>
+  <div class="proc-box p-climate" data-edit="1">外部扰动<br>变化建模</div>
+  <div class="proc-box p-fragility" data-edit="1">系统脆弱性<br>评估模型</div>
+
+  <!-- Task 1 bold gray method label -->
+  <div class="method-box m-sim" data-edit="1">随机仿真<br>模拟</div>
+
+  <!-- Task 1 lower-left factor block -->
+  <div class="blue-box b-fac" data-edit="1">外部扰动影响因子</div>
+
+  <div class="fac-stack">
+    <div class="lav-tile fac-item" data-edit="1">降水强度</div>
+    <div class="lav-tile fac-item" data-edit="1">土地供给</div>
+    <div class="lav-tile fac-item" data-edit="1">气温波动</div>
+  </div>
+
+  <div class="lav-tile fac-tall" data-edit="1">极端冲击<br>突发事件</div>
+
+  <!-- Task 2 process box -->
+  <div class="proc-box p-t2" data-edit="1">高风险样本<br>深度剖析</div>
+
+  <!-- Task 3 method label & process boxes -->
+  <div class="method-box m-kmeans" data-edit="1">K-means</div>
+  <div class="proc-box p-t3-l" data-edit="1">敏感区域<br>状态评估</div>
+  <div class="proc-box p-t3-r" data-edit="1">临界阈值<br>动态界定</div>
+
+  <!-- Task 4 method label & process box -->
+  <div class="method-box m-opt" data-edit="1">优化求解</div>
+  <div class="proc-box p-t4" data-edit="1">干预策略<br>方案设计</div>
+
+  <!-- Task 5 process box -->
+  <div class="proc-box p-t5" data-edit="1">评估模型<br>动态修正</div>
+
+  <!-- Foreground SVG: exact olive-green orthogonal connectors & diagonal black dashed arrow -->
+  <svg class="fg-svg" viewBox="0 0 840 485" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-olive" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M 0 1 L 9.5 5 L 0 9 Z" fill="var(--c4)" />
+      </marker>
+    </defs>
+
+    <!-- Selecting indicator & Modeling climate change -> merge -> Fragility model -->
+    <polyline points="180,133 235.5,133 235.5,238 180,238"
+              fill="none" stroke="var(--c4)" stroke-width="1.5" stroke-linejoin="miter" />
+    <line x1="235.5" y1="186" x2="304" y2="186"
+          stroke="var(--c4)" stroke-width="1.5" marker-end="url(#arr-olive)" />
+
+    <!-- Fragility model -> split -> Task 2 & Task 3 -->
+    <line x1="450" y1="186" x2="471" y2="186"
+          stroke="var(--c4)" stroke-width="1.5" />
+    <line x1="471" y1="134" x2="471" y2="240"
+          stroke="var(--c4)" stroke-width="1.5" />
+    <line x1="471" y1="134" x2="495" y2="134"
+          stroke="var(--c4)" stroke-width="1.5" marker-end="url(#arr-olive)" />
+    <line x1="471" y1="240" x2="495" y2="240"
+          stroke="var(--c4)" stroke-width="1.5" marker-end="url(#arr-olive)" />
+
+    <!-- Task 3 left -> Task 3 right -->
+    <line x1="642" y1="240" x2="658" y2="240"
+          stroke="var(--c4)" stroke-width="1.5" marker-end="url(#arr-olive)" />
+
+    <!-- Task 2 right edge -> far right wraparound -> Task 4 right edge -->
+    <polyline points="642,134 835,134 835,396 625,396"
+              fill="none" stroke="var(--c4)" stroke-width="1.5" stroke-linejoin="miter" marker-end="url(#arr-olive)" />
+
+    <!-- Task 3 left bottom -> step right above Task 3 badge -> drop down to Task 4 input -->
+    <polyline points="569.5,282 569.5,286.5 706,286.5 706,396"
+              fill="none" stroke="var(--c4)" stroke-width="1.5" stroke-linejoin="miter" />
+
+    <!-- Task 4 -> Task 5 -->
+    <line x1="478" y1="396" x2="426" y2="396"
+          stroke="var(--c4)" stroke-width="1.5" marker-end="url(#arr-olive)" />
+
+    <!-- Diagonal black dashed arrow with open chevron arrowhead from Natural disasters -> Random simulation -->
+    <line x1="223" y1="416" x2="279" y2="305"
+          stroke="var(--ink-primary)" stroke-width="1.5" stroke-dasharray="10 6" />
+    <polyline points="271,310.5 279.3,304.2 280.6,314.8"
+              fill="none" stroke="var(--ink-primary)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+  </svg>
+
+</div>
+</body>
+</html>
