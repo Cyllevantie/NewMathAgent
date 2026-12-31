@@ -7,7 +7,6 @@ import os
 import re
 import shutil
 import subprocess
-import sys
 import threading
 import time
 import uuid
@@ -24,6 +23,7 @@ from core.figures.html_export import check_pdf_geometry, inline_local_images_in_
 from core.figures.scene_renderer import normalize_scene
 from core.figures.svg_live_utils import normalize_html_hardcoded_svg_colors
 from core.patch.versions import VersionStore
+from core.runner.runtime_config import runtime_python
 from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_json
 
@@ -397,7 +397,7 @@ def _run_python_plot_file(
     for secret in ("ZCODE_API_KEY", "VISION_API_KEY"):
         env.pop(secret, None)
     proc = subprocess.run(
-        [sys.executable, str(script_path.resolve())],
+        [runtime_python(), str(script_path.resolve())],
         cwd=str(work_dir.resolve()),
         env=env,
         capture_output=True,

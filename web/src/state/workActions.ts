@@ -15,6 +15,7 @@ import type {
 } from "../types/studio";
 
 export interface ViewerPatch {
+  projectId?: string;
   fileId?: string;
   winId?: string;
   figId?: string;

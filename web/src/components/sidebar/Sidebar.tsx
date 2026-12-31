@@ -20,7 +20,6 @@ export function Sidebar({ collapse }: { collapse: () => void }) {
     works,
     activeWorkId,
     selectWork,
-    atlasTemplates,
     detachedPanels,
     settingsOpen,
     openSettings,
@@ -51,7 +50,7 @@ export function Sidebar({ collapse }: { collapse: () => void }) {
       icon: "diamond",
       label: "图集",
       tear: true,
-      badge: String(figStudio.flowcharts.length + figStudio.charts.length || atlasTemplates.length),
+      badge: figStudio.loaded ? String(figStudio.flowcharts.length + figStudio.charts.length) : undefined,
     },
     "figure-workbench": {
       id: "figure-workbench",

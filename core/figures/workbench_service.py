@@ -7,12 +7,13 @@ import os
 import re
 import shutil
 import subprocess
-import sys
-import time
+import tempfile
+import uuid
 from pathlib import Path
 from typing import Any, Sequence
 from urllib.parse import quote
 
+from core.runner.runtime_config import runtime_python
 from core.contracts.schemas import utc_now_iso
 from core.figures.checker import contest_page_width, inspect_figure
 from core.figures.color_context import resolve_effective_color_context
@@ -44,6 +45,14 @@ from lib.utils.atomic_write import atomic_write_json
 
 _FIG_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _ARTIST_ID_RE = re.compile(r"^(?:artist_[1-4]|v\d+|wb_\d+)$")
+
+
+def _editable_svg(markup: str) -> str:
+    """Remove the final presentation layer when restoring editable annotation state."""
+    return re.sub(
+        r'<svg\b[^>]*\bid="nma-workbench-annotations"[^>]*>.*?</svg>(?=\s*</svg>\s*$)',
+        "", markup, count=1, flags=re.DOTALL,
+    )
 
 
 def _load_registry(ws: WorkspacePaths) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
@@ -239,6 +248,10 @@ def load_workbench_figure(
                 overlay_data = {
                     "annotations": list(loaded_ov.get("annotations") or []),
                     "style_opts": dict(loaded_ov.get("style_opts") or {}),
+                    "custom_colors": loaded_ov.get("custom_colors"),
+                    "custom_cmap_stops": loaded_ov.get("custom_cmap_stops"),
+                    "alpha_pct": loaded_ov.get("alpha_pct"),
+
                 }
         except (OSError, ValueError):
             pass
@@ -254,6 +267,7 @@ def load_workbench_figure(
                 raw_svg = svg_path.read_text(encoding="utf-8", errors="replace")
             except OSError:
                 raw_svg = ""
+        raw_svg = _editable_svg(raw_svg)
         if (not raw_svg or svg_has_garbled_fonts(raw_svg)) and pdf_path.is_file():
             healed_svg = extract_editable_svg_from_pdf(pdf_path)
             if healed_svg:
@@ -266,8 +280,8 @@ def load_workbench_figure(
         if raw_svg and "<svg" in raw_svg.lower():
             svg_content, svg_meta = parameterize_svg_palette(
                 raw_svg,
-                palette_colors=color_ctx.raw_colors,
-                cmap_stops=color_ctx.cmap_stops,
+                palette_colors=overlay_data.get("custom_colors") or color_ctx.raw_colors,
+                cmap_stops=overlay_data.get("custom_cmap_stops") or color_ctx.cmap_stops,
             )
             svg_width_px, svg_height_px = parse_svg_pixel_dimensions(svg_content)
             svg_color_scope = str(svg_meta.get("scope") or "live")
@@ -296,6 +310,10 @@ def load_workbench_figure(
         "svg_height_px": svg_height_px,
         "svg_color_scope": svg_color_scope,
         "annotations": overlay_data["annotations"],
+        "custom_colors": overlay_data.get("custom_colors") or None,
+        "custom_cmap_stops": overlay_data.get("custom_cmap_stops") or None,
+        "alpha_pct": overlay_data.get("alpha_pct") or 0,
+
         "style_opts": overlay_data["style_opts"],
         "preview_url": _preview_url(ws, project_id, preview_target) if preview_target.is_file() else "",
         "candidates": cands.get("candidates") or [],
@@ -343,7 +361,7 @@ def _rerun_python_data_chart(
     for secret in ("ZCODE_API_KEY", "VISION_API_KEY"):
         env.pop(secret, None)
     proc = subprocess.run(
-        [sys.executable, str(py_path)],
+        [runtime_python(), str(py_path)],
         cwd=str(ws.work_dir),
         env=env,
         capture_output=True,
@@ -370,6 +388,7 @@ def save_workbench_figure(
     scene: dict[str, Any] | None = None,
     html_content: str | None = None,
     svg_content: str | None = None,
+    rendered_svg: str | None = None,
     annotations: Sequence[dict[str, Any]] | None = None,
     style_opts: dict[str, Any] | None = None,
     rerun_script: bool = False,
@@ -396,7 +415,7 @@ def save_workbench_figure(
         for p in (target_pdf, target_png, target_svg, target_html, target_scene, target_overlay, ws.figures_registry_json)
         if p.is_file()
     ]
-    patch_id = f"wb_{fig_id}_{int(time.time() * 1000)}"
+    patch_id = f"wb_{uuid.uuid4().hex[:16]}"
     if snap_paths:
         VersionStore(ws).create_snapshot(
             patch_id,
@@ -418,6 +437,7 @@ def save_workbench_figure(
     eff_caption = caption or str(rec.get("caption") or eff_title)
     width_mm = float(rec.get("width_mm") or contest_page_width(ws))
     check_dict: dict[str, Any] = {}
+    written = {"pdf": False, "png": False, "svg": False}
 
     # Preserve pre-edit installed figure as Version 1 if history is empty
     try:
@@ -438,6 +458,7 @@ def save_workbench_figure(
             use_css_vars=False,
         )
         target_svg.write_text(svg_str, encoding="utf-8")
+        written["svg"] = True
         exp = export_scene_to_pdf(
             norm_scene,
             target_pdf,
@@ -454,6 +475,7 @@ def save_workbench_figure(
             dpi=220,
         )
         if exp.ok and target_pdf.is_file():
+            written.update(pdf=True, png=target_png.is_file())
             check = inspect_figure(
                 ws,
                 fig_id=fig_id,
@@ -530,6 +552,7 @@ def save_workbench_figure(
                 preserve_html_height=True,
             )
             if exp.ok and target_pdf.is_file():
+                written.update(pdf=True, png=target_png.is_file())
                 check = inspect_figure(
                     ws,
                     fig_id=fig_id,
@@ -577,78 +600,65 @@ def save_workbench_figure(
             "style_opts": dict(style_opts or {}),
             "updated_at": utc_now_iso(),
         }
-        atomic_write_json(target_overlay, overlay_payload)
         reran = False
         exported_svg = False
         updated_svg_out = ""
-        if rerun_script:
-            py_path = _find_py_source(ws, fig_id, rec)
-            if py_path.is_file():
-                reran = _rerun_python_data_chart(
-                    ws,
-                    fig_id=fig_id,
-                    py_path=py_path,
-                    out_pdf=target_pdf,
-                    out_png=target_png,
-                    palette_id=palette_id,
-                    custom_colors=custom_colors,
-                    alpha_pct=alpha_pct,
-                    cmap_id=cmap_id,
-                    custom_cmap_stops=custom_cmap_stops,
-                    config_dir=config_dir,
-                )
-                if reran:
-                    raw_fresh = (
-                        target_svg.read_text(encoding="utf-8", errors="replace")
-                        if target_svg.is_file()
-                        else extract_editable_svg_from_pdf(target_pdf)
+        base_svg = (svg_content or "").strip()
+        if not base_svg and target_svg.is_file():
+            base_svg = _editable_svg(target_svg.read_text(encoding="utf-8", errors="replace"))
+        if rendered_svg and not base_svg:
+            raise ValueError("图件底图缺失，无法回写")
+        if rerun_script or base_svg:
+            # Keep the installed files intact until both rendered outputs exist.
+            with tempfile.TemporaryDirectory(prefix=".workbench-", dir=ws.figures_dir) as staging:
+                stage_dir = Path(staging)
+                staged_pdf = stage_dir / target_pdf.name
+                staged_png = stage_dir / target_png.name
+                if rerun_script:
+                    py_path = _find_py_source(ws, fig_id, rec)
+                    reran = _rerun_python_data_chart(
+                        ws, fig_id=fig_id, py_path=py_path, out_pdf=staged_pdf, out_png=staged_png,
+                        palette_id=palette_id, custom_colors=custom_colors, alpha_pct=alpha_pct,
+                        cmap_id=cmap_id, custom_cmap_stops=custom_cmap_stops, config_dir=config_dir,
                     )
-                    if raw_fresh and "<svg" in raw_fresh.lower():
-                        updated_svg_out, _ = parameterize_svg_palette(
-                            raw_fresh,
-                            palette_colors=custom_colors,
-                            cmap_stops=custom_cmap_stops,
-                        )
-        elif (svg_content and svg_content.strip()) or target_svg.is_file():
-            eff_svg = (
-                svg_content.strip()
-                if (svg_content and svg_content.strip())
-                else target_svg.read_text(encoding="utf-8", errors="replace")
-            )
-            target_svg.write_text(eff_svg, encoding="utf-8")
-            updated_svg_out = eff_svg
-            exp = export_svg_to_pdf_and_png(
-                eff_svg,
-                target_pdf,
-                target_png,
-                width_mm=width_mm,
-                palette_id=palette_id,
-                custom_colors=custom_colors,
-                alpha_pct=alpha_pct,
-                cmap_id=cmap_id,
-                custom_cmap_stops=custom_cmap_stops,
-                annotations=annotations,
-                config_dir=config_dir,
-                dpi=220,
-            )
-            if exp.ok and target_pdf.is_file():
-                exported_svg = True
-                py_src = _find_py_source(ws, fig_id, rec)
-                rec_track = str(rec.get("track") or "matplotlib")
-                if rec_track not in ("html_katex", "matplotlib", "physical3d", "spec_ai", "tikz"):
-                    rec_track = "matplotlib"
-                inspect_figure(
-                    ws,
-                    fig_id=fig_id,
-                    pdf_path=target_pdf,
-                    src_path=py_src if py_src.is_file() else None,
-                    track=rec_track,
-                    expected_width_mm=exp.width_mm or width_mm,
-                    vision_fn=None,
-                    require_vision=False,
-                    update_registry=True,
-                    caption=eff_caption,
+                    if not reran:
+                        raise ValueError("未能用冻结脚本重新生成图件")
+                    staged_svg = staged_pdf.with_suffix(".svg")
+                    fresh_svg = (staged_svg.read_text(encoding="utf-8", errors="replace")
+                                 if staged_svg.is_file() else extract_editable_svg_from_pdf(staged_pdf))
+                    base_svg, _ = parameterize_svg_palette(
+                        fresh_svg, palette_colors=custom_colors, cmap_stops=custom_cmap_stops,
+                    )
+                artwork = (rendered_svg or "").strip() if not rerun_script else ""
+                if "<svg" not in (artwork or base_svg).lower():
+                    raise ValueError("图件缺少有效的 SVG 底图")
+                exp = export_svg_to_pdf_and_png(
+                    artwork or base_svg, staged_pdf, staged_png, width_mm=width_mm,
+                    palette_id=palette_id, custom_colors=custom_colors, alpha_pct=alpha_pct,
+                    cmap_id=cmap_id, custom_cmap_stops=custom_cmap_stops,
+                    annotations=None if artwork else annotations, config_dir=config_dir, dpi=220,
                 )
+                if not exp.ok or not staged_pdf.is_file() or not staged_png.is_file():
+                    raise ValueError("图件未生成 PDF 和 PNG，原图已保留")
+                staged_svg = stage_dir / target_svg.name
+                staged_svg.write_text(artwork or base_svg, encoding="utf-8")
+                for staged, installed in ((staged_pdf, target_pdf), (staged_png, target_png), (staged_svg, target_svg)):
+                    staged.replace(installed)
+
+            exported_svg = True
+            updated_svg_out = base_svg
+            written.update(pdf=True, png=True, svg=True)
+            py_src = _find_py_source(ws, fig_id, rec)
+            rec_track = str(rec.get("track") or "matplotlib")
+            if rec_track not in ("html_katex", "matplotlib", "physical3d", "spec_ai", "tikz"):
+                rec_track = "matplotlib"
+            inspect_figure(
+                ws, fig_id=fig_id, pdf_path=target_pdf,
+                src_path=py_src if py_src.is_file() else None, track=rec_track,
+                expected_width_mm=exp.width_mm or width_mm, vision_fn=None,
+                require_vision=False, update_registry=True, caption=eff_caption,
+            )
+        atomic_write_json(target_overlay, overlay_payload)
         reg_raw, figs = _load_registry(ws)
         entry = dict(figs.get(fig_id) or rec)
         entry.update(
@@ -662,6 +672,12 @@ def save_workbench_figure(
                 "updated_at": utc_now_iso(),
             }
         )
+        if exported_svg:
+            entry.update(
+                workbench_mode="data",
+                pdf_path=target_pdf.relative_to(ws.root).as_posix(),
+                png_path=target_png.relative_to(ws.root).as_posix(),
+            )
         figs[fig_id] = entry
         reg_raw["figures"] = figs
         atomic_write_json(ws.figures_registry_json, reg_raw)
@@ -687,4 +703,5 @@ def save_workbench_figure(
         "preview_url": _preview_url(ws, project_id, preview_target) if preview_target.is_file() else "",
         "svg_content": updated_svg_out if mode == "data" else "",
         "check": check_dict,
+        "files": written,
     }

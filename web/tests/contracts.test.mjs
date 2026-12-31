@@ -492,6 +492,44 @@ describe("subscribeWorkspaceEvents & URL helpers", () => {
 
 describe("live workspace snapshots", () => {
   const meta = { project_id: "p", name: "模型", status: "running", contest: "cumcm", current_unit: "U4" };
+  test("keeps the latest main-agent todo list per stage across SSE and HTTP updates", async () => {
+    const { parseToolCall } = await server.ssrLoadModule("/src/lib/toolArgs.ts");
+    const { applyWorkspaceSseEvent, mergeStageTodoLogs } = workspaceSync;
+    const tag = "tool_detail";
+    const ts = "2026-12-16T12:34:56Z";
+    const call = (todos, role = "primary") => "[" + role + "] 工具参数 · TodoWrite " + JSON.stringify({ todos });
+    const original = { tag, ts, seq: 3, text: call([{ content: "核对底图", status: "pending" }]) };
+    const empty = adapters.workspaceMetaToWorkItem(meta);
+    let work = { ...empty, stageTodoLogs: mergeStageTodoLogs(undefined, { U4: original }) };
+    assert.equal(work.stageLogs.U4.length, 0);
+    assert.equal(parseToolCall(work.stageTodoLogs.U4.text).todos[0].status, "pending");
+
+    const emit = (seq, unit, message) => {
+      work = applyWorkspaceSseEvent(work, "log", { unit, seq, tag, timestamp: ts, message });
+    };
+    emit(4, "U5", call(["编辑论文"]));
+    const completed = call([{ content: "核对底图", status: "completed", priority: "high" }]);
+    emit(6, "U4", completed);
+    emit(5, "U4", original.text);
+    emit(7, "U4", call(["审稿清单"], "judge/figure"));
+    assert.equal(work.stageTodoLogs.U4.text, completed);
+    assert.equal(work.stageTodoLogs.U5.seq, 4);
+    const stale = mergeStageTodoLogs(work.stageTodoLogs, { U4: original });
+    assert.equal(stale, work.stageTodoLogs);
+
+    emit(8, "U4", call([]));
+    assert.deepEqual(parseToolCall(work.stageTodoLogs.U4.text).todos, []);
+    assert.equal(work.stageTodoLogs.U5.seq, 4);
+  });
+
+  test("recovers complete tasks from legacy truncated arguments and flags the partial list", async () => {
+    const { parseToolCall } = await server.ssrLoadModule("/src/lib/toolArgs.ts");
+    const parsed = parseToolCall('[primary] 工具参数 · TodoWrite {"todos":[{"content":"检查 {公式}","status":"completed"},{"content":"检查');
+    assert.equal(parsed.todosIncomplete, true);
+    assert.deepEqual(parsed.todos.map((todo) => todo.content), ["检查 {公式}"]);
+    assert.equal(parseToolCall('工具参数 · TodoWrite {"todos":{"todos":[]}}').todos.length, 0);
+  });
+
   test("log tags survive bootstrap, SSE, HTTP reconciliation and stage filters", async () => {
     const { filterLogs, logCategory } = await server.ssrLoadModule("/src/components/workbench/RunLog.tsx");
     const ts = "2026-12-16T12:34:56Z";
@@ -723,6 +761,47 @@ describe("live workspace snapshots", () => {
   });
 });
 
+describe("workbench presentation across reloads", () => {
+  test("round-trips a closed aside with a focused stage, file and active tab", async () => {
+    const { readStudioLocation, studioLocationHash } = await server.ssrLoadModule("/src/lib/studioNavigation.ts");
+    const workbench = {
+      view: "workbench", workId: "ws_test", stage: "U2", panel: "stage-detail", fileId: "paper", aside: "closed",
+    };
+    assert.deepEqual(readStudioLocation(studioLocationHash(workbench)), workbench);
+    assert.equal(readStudioLocation("#view=workbench&work=ws_test&stage=U2").aside, undefined);
+    assert.equal(readStudioLocation("#view=workbench&aside=invalid").aside, undefined);
+  });
+
+  test("keeps display preferences scoped to the workspace, stage and browser tab", async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+    const entries = new Map();
+    Object.defineProperty(globalThis, "sessionStorage", {
+      configurable: true,
+      value: {
+        getItem: (key) => entries.get(key) ?? null,
+        setItem: (key, value) => entries.set(key, value),
+        removeItem: (key) => entries.delete(key),
+      },
+    });
+    try {
+      const { uiKey, readSessionUi, writeSessionUi } = await server.ssrLoadModule("/src/hooks/useSessionUi.ts");
+      const original = uiKey("work", "first", "U2", "todo");
+      const otherStage = uiKey("work", "first", "U3", "todo");
+      const otherWork = uiKey("work", "second", "U2", "todo");
+      entries.set(original, "true");
+      entries.set(otherStage, "invalid JSON");
+      assert.equal(readSessionUi(original, false), true);
+      assert.equal(readSessionUi(otherStage, false), false);
+      assert.equal(readSessionUi(otherWork, false), false);
+      writeSessionUi(original, false);
+      assert.equal(entries.get(original), "false");
+    } finally {
+      if (descriptor) Object.defineProperty(globalThis, "sessionStorage", descriptor);
+      else delete globalThis.sessionStorage;
+    }
+  });
+});
+
 describe("2026-12-23 UI regression contracts", () => {
   test("repair card wraps long provider text, reveals hidden issue count, and stage detail explains focused history", () => {
     const css = readFileSync(new URL("../src/styles/layout.css", import.meta.url), "utf8");
@@ -731,7 +810,11 @@ describe("2026-12-23 UI regression contracts", () => {
     assert.match(css, /\.repair-card-summary\s*\{[^}]*overflow-wrap:\s*anywhere/s);
     assert.match(css, /\.repair-card\s*\{[^}]*min-width:\s*0/s);
     assert.match(chat, /const totalIssueCount = Math\.max\(m\.issueCount \|\| 0, m\.issueCodes\.length\)/);
-    assert.match(chat, /totalIssueCount > visibleCodes\.length/);
+    // run_p D-p1: hidden codes stay reachable through an explicit expand toggle; chips expose their full code via title.
+    assert.match(chat, /展开全部 \$\{totalIssueCount\} 项/);
+    assert.match(chat, /title=\{code\}/);
+    assert.match(chat, /is-clamped/);
+    assert.match(css, /\.repair-card-summary\.is-clamped/);
     assert.match(stage, /stage-focus-banner/);
     assert.match(stage, /回到当前阶段/);
   });

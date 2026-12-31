@@ -1,17 +1,19 @@
 /* Left chat stream: user provenance instructions, agent replies, proposals, confirmations, and collapsible thought bubbles. */
 
-import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { ThoughtEntry } from "../../types/studio";
+import { lazy, memo, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { RepairChatMessage, ThoughtEntry } from "../../types/studio";
 import { useLiveThinking } from "../../hooks/useLiveThinking";
+import { useChatScroll } from "../../hooks/useChatScroll";
+import { uiKey, useSessionUi } from "../../hooks/useSessionUi";
 import { formatExecutionModeHint, formatForkBaseLabel, stageLabel } from "../../api/adapters";
 import { cancelOperation } from "../../api/client";
 import { effortShort, fmtCountdown } from "../../lib/format";
-import { glideToBottom } from "../../lib/scrollGlide";
 import { parseToolCall } from "../../lib/toolArgs";
 import { useFigureStudio } from "../../state/FigureStudioContext";
 import { useStudio } from "../../state/StudioContext";
 const MarkdownPreview = lazy(() => import("../windows/MarkdownPreview").then((m) => ({ default: m.MarkdownPreview })));
 import { Icon } from "../common/Icon";
+import { Disclosure } from "../common/Disclosure";
 import { LiveText } from "../common/LiveText";
 import { TodoChecklistView } from "../common/TodoChecklistView";
 
@@ -82,7 +84,7 @@ const ChatMarkdown = memo(function ChatMarkdown({ text }: { text: string }) {
   );
 });
 
-const ThoughtBubble = memo(function ThoughtBubble({ entries, live, onGrow }: { entries?: ThoughtEntry[]; live?: boolean; onGrow?: () => void }) {
+const ThoughtBubble = memo(function ThoughtBubble({ entries, live }: { entries?: ThoughtEntry[]; live?: boolean }) {
   // Keep active live reasoning expanded, but collapse completed historical chains by default
   // so long workspaces with 10KB-50KB historical thinking blocks stay silky smooth when scrolling.
   const [open, setOpen] = useState(() => Boolean(live));
@@ -152,7 +154,7 @@ const ThoughtBubble = memo(function ThoughtBubble({ entries, live, onGrow }: { e
                     {e.ts && <span className="thought-ts mono">{e.ts}</span>}
                     <span className="thought-text">
                       {isLiveRow && e.kind === "thinking"
-                        ? <LiveText text={displayText} active={live} onGrow={() => { pinList(); onGrow?.(); }} />
+                        ? <LiveText text={displayText} active={live} onGrow={pinList} />
                         : displayText}
                     </span>
                     {expandable && <span className="thought-chev"><Icon name={expanded ? "chevron-up" : "chevron-down"} size={11} /></span>}
@@ -182,10 +184,91 @@ const ThoughtBubble = memo(function ThoughtBubble({ entries, live, onGrow }: { e
   );
 });
 
+function RepairCard({ message: m, workId }: { message: RepairChatMessage; workId: string }) {
+  const scope = uiKey("work", workId, "repair", m.stage, m.roundIndex, m.timestamp || "");
+  const [fullSummary, setFullSummary] = useSessionUi(uiKey(scope, "summary"), false);
+  const [allCodes, setAllCodes] = useSessionUi(uiKey(scope, "codes"), false);
+  const codeId = useId();
+  const summaryId = useId();
+  const summaryRef = useRef<HTMLDivElement>(null);
+  const [summaryOverflows, setSummaryOverflows] = useState(false);
+  useLayoutEffect(() => {
+    const text = summaryRef.current;
+    const wrapper = text?.parentElement;
+    if (!text || !wrapper) return;
+    const measure = () => {
+      const height = text.scrollHeight;
+      const line = parseFloat(getComputedStyle(wrapper).lineHeight);
+      wrapper.style.setProperty("--repair-summary-height", height + "px");
+      setSummaryOverflows(height > line * 4 + 1);
+    };
+    measure();
+    const resize = new ResizeObserver(measure);
+    resize.observe(text);
+    return () => resize.disconnect();
+  }, [m.summary]);
+  const totalIssueCount = Math.max(m.issueCount || 0, m.issueCodes.length);
+  const hasMoreCodes = m.issueCodes.length > 6;
+  const partialCodes = totalIssueCount > m.issueCodes.length;
+  const rStatus = m.status || "active";
+  const captions: Record<typeof rStatus, string> = {
+    active: "", passed: "已通过", failed: "未通过", cancelled: "已终止", superseded: "已被下一轮接续",
+  };
+  const badgeClass = rStatus === "passed" ? "badge-green"
+    : rStatus === "cancelled" || rStatus === "superseded" ? "badge-gray" : "badge-yellow";
+  return (
+    <div className={`repair-card is-${rStatus}`} data-repair-round={m.roundIndex} data-repair-status={rStatus} data-selectable-chat="repair" data-chat-source={`对话 · 自动返修卡 · 第 ${m.roundIndex} 轮`}>
+      <div className="repair-card-head">
+        <div className="repair-card-title">
+          <span className="repair-card-label"><Icon name="wrench" size={13} /> 自动定向返修</span>
+          <span className={"badge " + badgeClass}>
+            {stageLabel(m.stage)} · 第 {m.roundIndex} 轮{captions[rStatus] && " · " + captions[rStatus]}
+          </span>
+        </div>
+        {m.timestamp && <span className="muted mono" style={{ fontSize: 10.5 }}>{m.timestamp}</span>}
+      </div>
+      {m.summary && (
+        <div className="repair-card-summary-wrap">
+          <div id={summaryId} className={"repair-card-summary" + (summaryOverflows && !fullSummary ? " is-clamped" : "")}>
+            <div ref={summaryRef}>{m.summary}</div>
+          </div>
+          {summaryOverflows && (
+            <button type="button" className="repair-card-toggle" aria-controls={summaryId} aria-expanded={fullSummary} onClick={() => setFullSummary((value) => !value)}>
+              {fullSummary ? "收起全文" : "展开全文"}
+            </button>
+          )}
+        </div>
+      )}
+      {totalIssueCount > 0 && (
+        <>
+          <div className="repair-card-codes">
+            {m.issueCodes.slice(0, 6).map((code) => <span key={code} className="proposal-file-chip mono" title={code}>{code}</span>)}
+            {hasMoreCodes && (
+              <button type="button" className="repair-card-toggle" aria-controls={codeId} aria-expanded={allCodes} onClick={() => setAllCodes((value) => !value)}>
+                {allCodes ? "收起代码" : partialCodes ? "展开代码" : `展开全部 ${totalIssueCount} 项`}
+              </button>
+            )}
+          </div>
+          {hasMoreCodes && (
+            <Disclosure open={allCodes} id={codeId}>
+              <div className="repair-card-codes">
+                {m.issueCodes.slice(6).map((code) => <span key={code} className="proposal-file-chip mono" title={code}>{code}</span>)}
+              </div>
+            </Disclosure>
+          )}
+          {partialCodes && <span className="muted">共 {totalIssueCount} 项问题，已记录 {m.issueCodes.length} 条问题代码。</span>}
+        </>
+      )}
+    </div>
+  );
+}
+
 export function ChatStream() {
   const {
     activeWork,
+    workspaceDetailStatus,
     composerBusy,
+    composerStatus,
     advanceToNextStage,
     focusStage,
     commitProposal,
@@ -196,110 +279,39 @@ export function ChatStream() {
     toggleWorkRun,
   } = useStudio();
   const figStudio = useFigureStudio();
-  const [chatWindowLimit, setChatWindowLimit] = useState(DEFAULT_CHAT_WINDOW);
-  useEffect(() => {
-    setChatWindowLimit(DEFAULT_CHAT_WINDOW);
-  }, [activeWork.id]);
-  const visibleChatMessages = useMemo(
-    () => activeWork.messages.filter((m) => m.type !== "steps"),
-    [activeWork.messages],
-  );
-  const hiddenChatCount = Math.max(0, visibleChatMessages.length - chatWindowLimit);
-  const renderedMessages = useMemo(
-    () => (hiddenChatCount > 0 ? visibleChatMessages.slice(-chatWindowLimit) : visibleChatMessages),
-    [visibleChatMessages, hiddenChatCount, chatWindowLimit],
-  );
+  const [chatWindowLimit, setChatWindowLimit] = useSessionUi(uiKey("work", activeWork.id, "chat-window"), DEFAULT_CHAT_WINDOW);
+  const [showRepairs, setShowRepairs] = useSessionUi(uiKey("work", activeWork.id, "show-repairs"), false);
+  const foldRepairs = activeWork.status === "completed";
+  const repairId = useId();
+  const { renderedMessages, hiddenChatCount, chatCount, repairIndices } = useMemo(() => {
+    const rows = activeWork.messages.flatMap((message, idx) => message.type === "steps" ? [] : [{ message, idx }]);
+    const countable = foldRepairs ? rows.filter(({ message }) => message.type !== "repair") : rows;
+    const hidden = Math.max(0, countable.length - chatWindowLimit);
+    const first = countable[hidden]?.idx ?? 0;
+    return {
+      renderedMessages: rows.filter(({ idx, message }) => idx >= first || (foldRepairs && message.type === "repair")),
+      hiddenChatCount: hidden,
+      chatCount: countable.length,
+      repairIndices: foldRepairs ? rows.filter(({ message }) => message.type === "repair").map(({ idx }) => idx) : [],
+    };
+  }, [activeWork.messages, foldRepairs, chatWindowLimit]);
   const activeRegenJobs = useMemo(
     () => Object.values(figStudio.regeneratingFigs).filter((j) => j.workId === activeWork.id),
     [figStudio.regeneratingFigs, activeWork.id],
   );
-  const streamRef = useRef<HTMLDivElement>(null);
-  const followRef = useRef(true);
-  const glideRef = useRef<(() => void) | null>(null);
-  const glidingRef = useRef(false);
-  const [atBottom, setAtBottom] = useState(true);
-  const lastMetaRef = useRef<{ workId: string; count: number }>({ workId: "", count: 0 });
+  const { viewportRef, contentRef, canJump, jumpToLatest, pauseFollowing } = useChatScroll(
+    uiKey("work", activeWork.id, "chat-scroll"), workspaceDetailStatus !== "loading",
+  );
   const live = useLiveThinking(activeWork.id, "chat", composerBusy && !activeWork.isDemo);
-  const cancelGlide = useCallback(() => {
-    glideRef.current?.();
-    glideRef.current = null;
-    glidingRef.current = false;
-  }, []);
-  const nudgeLive = useCallback(() => {
-    const el = streamRef.current;
-    if (el && followRef.current && !glidingRef.current) el.scrollTop = el.scrollHeight;
-  }, []);
-  const scrollChatToLatest = useCallback(() => {
-    const el = streamRef.current;
-    if (!el) return;
-    cancelGlide();
-    followRef.current = true;
-    glidingRef.current = true;
-    setAtBottom(true);
-    glideRef.current = glideToBottom(el, () => {
-      glidingRef.current = false;
-      glideRef.current = null;
-      followRef.current = true;
-      setAtBottom(true);
-    });
-  }, [cancelGlide]);
 
-  /* Sticky follow: only a real user scroll away from the tail disables auto-scrolling. */
-  useEffect(() => {
-    const el = streamRef.current;
-    if (!el) return;
-    const onScroll = () => {
-      if (glidingRef.current) return;
-      const next = el.scrollHeight - el.scrollTop - el.clientHeight < 100;
-      followRef.current = next;
-      setAtBottom((current) => (current === next ? current : next));
-    };
-    const onUserScroll = () => {
-      if (!glidingRef.current) return;
-      cancelGlide();
-      followRef.current = false;
-      setAtBottom(false);
-    };
-    el.addEventListener("scroll", onScroll, { passive: true });
-    el.addEventListener("wheel", onUserScroll, { passive: true });
-    el.addEventListener("touchstart", onUserScroll, { passive: true });
-    return () => {
-      el.removeEventListener("scroll", onScroll);
-      el.removeEventListener("wheel", onUserScroll);
-      el.removeEventListener("touchstart", onUserScroll);
-    };
-  }, [activeWork.id, cancelGlide]);
-
-  useEffect(() => {
-    const el = streamRef.current;
-    if (!el) return;
-    const changed = lastMetaRef.current.workId !== activeWork.id || lastMetaRef.current.count !== activeWork.messages.length;
-    lastMetaRef.current = { workId: activeWork.id, count: activeWork.messages.length };
-    if (changed) {
-      cancelGlide();
-      followRef.current = true;
-      setAtBottom(true);
-      el.scrollTop = el.scrollHeight;
-    }
-  }, [activeWork.id, activeWork.messages.length, cancelGlide]);
-
-  /* A new turn always starts at the tail, so the live bubble never opens clipped above the fold. */
+  const sending = activeWork.messages.find((message) => message.type === "user" && message.sendStatus === "sending");
+  const sendingId = sending?.type === "user" ? sending.clientMsgId : undefined;
+  const previousSend = useRef({ workId: activeWork.id, sendingId });
   useLayoutEffect(() => {
-    if (!composerBusy && activeRegenJobs.length === 0) return;
-    const el = streamRef.current;
-    if (!el) return;
-    cancelGlide();
-    followRef.current = true;
-    setAtBottom(true);
-    el.scrollTop = el.scrollHeight;
-  }, [composerBusy, activeRegenJobs.length, activeWork.id, cancelGlide]);
-
-  /* Keep the tail pinned while live reasoning grows, but never fight a user who scrolled up. */
-  useLayoutEffect(() => {
-    const el = streamRef.current;
-    if (!el || !live?.text || glidingRef.current) return;
-    if (followRef.current) el.scrollTop = el.scrollHeight;
-  }, [live?.text]);
+    const previous = previousSend.current;
+    if (sendingId && previous.workId === activeWork.id && previous.sendingId !== sendingId) jumpToLatest(false);
+    previousSend.current = { workId: activeWork.id, sendingId };
+  }, [activeWork.id, jumpToLatest, sendingId]);
 
   const liveEntries: ThoughtEntry[] = live?.text.trim()
     ? [{ ts: "", text: live.text, kind: "thinking" }]
@@ -312,8 +324,19 @@ export function ChatStream() {
         }]
       : [{ ts: "", text: "正在解析指令…", kind: "status" }];
 
-  return (
-    <div className="chat-stream" id="chat-stream" ref={streamRef}>
+  const streamContent = (
+    <div className="chat-stream-content" ref={contentRef}>
+      {repairIndices.length > 0 && (
+        <button type="button" className="btn btn-sm chat-repair-toggle" aria-expanded={showRepairs}
+          aria-controls={repairIndices.map((index) => repairId + "-" + index).join(" ")}
+          onClick={() => {
+            pauseFollowing();
+            setShowRepairs((shown) => !shown);
+          }}>
+          {showRepairs ? "收起返修记录" : "展开返修记录"} ({repairIndices.length})
+          <Icon name="chevron-down" className="disclosure-chevron" size={12} />
+        </button>
+      )}
       {hiddenChatCount > 0 && (
         <div className="log-window-bar chat-window-bar">
           <span className="muted">已折叠较早的 {hiddenChatCount} 条对话</span>
@@ -321,59 +344,37 @@ export function ChatStream() {
             <button
               type="button"
               className="btn btn-sm"
-              onClick={() => setChatWindowLimit((cur) => cur + CHAT_WINDOW_STEP)}
+              onClick={() => {
+                pauseFollowing();
+                setChatWindowLimit((cur) => cur + CHAT_WINDOW_STEP);
+              }}
             >
               加载更早 {Math.min(CHAT_WINDOW_STEP, hiddenChatCount)} 条
             </button>
             <button
               type="button"
               className="btn btn-ghost btn-sm"
-              onClick={() => setChatWindowLimit(visibleChatMessages.length)}
+              onClick={() => {
+                pauseFollowing();
+                setChatWindowLimit(chatCount);
+              }}
             >
               显示全部
             </button>
           </div>
         </div>
       )}
-      {renderedMessages.map((m, idx) => {
+      {renderedMessages.map(({ message: m, idx }) => {
         if (m.type === "repair") {
-          const visibleCodes = m.issueCodes.slice(0, 6);
-          const totalIssueCount = Math.max(m.issueCount || 0, m.issueCodes.length);
-          const rStatus = m.status || "active";
-          const statusBadge = rStatus === "passed"
-            ? <span className="badge badge-green">{stageLabel(m.stage)} · 第 {m.roundIndex} 轮 · 已通过</span>
-            : rStatus === "failed"
-              ? <span className="badge badge-yellow" style={{ color: "var(--red, #dc2626)" }}>{stageLabel(m.stage)} · 第 {m.roundIndex} 轮 · 未通过</span>
-              : rStatus === "cancelled"
-                ? <span className="badge badge-gray">{stageLabel(m.stage)} · 第 {m.roundIndex} 轮 · 已终止</span>
-                : rStatus === "superseded"
-                  ? <span className="badge badge-gray">{stageLabel(m.stage)} · 第 {m.roundIndex} 轮 · 已被下一轮接续</span>
-                  : <span className="badge badge-yellow">{stageLabel(m.stage)} · 第 {m.roundIndex} 轮</span>;
           return (
-            <div key={`r-${m.stage}-${m.roundIndex}-${idx}`} className={`repair-card is-${rStatus}`} data-repair-round={m.roundIndex} data-repair-status={rStatus} data-selectable-chat="repair" data-chat-source={`对话 · 自动返修卡 · 第 ${m.roundIndex} 轮`}>
-              <div className="repair-card-head">
-                <div className="repair-card-title">
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><Icon name="wrench" size={13} /> 自动定向返修</span>
-                  {statusBadge}
-                </div>
-                {m.timestamp && <span className="muted mono" style={{ fontSize: 10.5 }}>{m.timestamp}</span>}
-              </div>
-              {m.summary && <div className="repair-card-summary">{m.summary}</div>}
-              {m.issueCodes.length > 0 && (
-                <div className="repair-card-codes">
-                  {visibleCodes.map((code) => (
-                    <span key={code} className="proposal-file-chip mono">
-                      {code}
-                    </span>
-                  ))}
-                  {totalIssueCount > visibleCodes.length && (
-                    <span className="muted" style={{ fontSize: 11 }}>
-                      共 {totalIssueCount} 项
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
+            <Disclosure
+              key={"r-" + m.stage + "-" + m.roundIndex + "-" + idx}
+              id={repairId + "-" + idx}
+              open={!foldRepairs || showRepairs}
+              className="chat-repair-disclosure"
+            >
+              <div className="chat-repair-inner"><RepairCard message={m} workId={activeWork.id} /></div>
+            </Disclosure>
           );
         }
 
@@ -676,7 +677,7 @@ export function ChatStream() {
       ))}
       {composerBusy && !activeWork.isDemo && (
         <div className="msg-agent msg-agent-live" data-live-thinking>
-          <ThoughtBubble entries={liveEntries} live onGrow={nudgeLive} />
+          <ThoughtBubble entries={liveEntries} live />
           <div className="msg-live-placeholder">
             <span className="stream-caret" />
             {live?.active && live.phase === "tool"
@@ -687,9 +688,20 @@ export function ChatStream() {
           </div>
         </div>
       )}
-      <div className="chat-latest-dock">
-        {!atBottom && (
-          <button type="button" className="chat-latest" onClick={scrollChatToLatest}>
+    </div>
+  );
+
+  return (
+    <div className="chat-scroll-area">
+      <div className="chat-stream" id="chat-stream" ref={viewportRef} role="region" aria-label="对话消息" tabIndex={0}>
+        {streamContent}
+      </div>
+      <div className={"chat-latest-dock" + (composerStatus.tone ? " has-composer-status" : "")}>
+        {canJump && (
+          <button type="button" className="chat-latest" aria-controls="chat-stream" onClick={() => {
+            viewportRef.current?.focus({ preventScroll: true });
+            jumpToLatest();
+          }}>
             <Icon name="arrow-down" size={12} /> 回到最新
           </button>
         )}

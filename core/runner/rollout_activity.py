@@ -63,6 +63,7 @@ def _read_complete_lines(path: Path, offset: int) -> tuple[list[str], int]:
 
 def _activity_from_line(
     line: str,
+    seen_errors: set[str] | None = None,
     *,
     seen_error_ids: set[str] | None = None,
 ) -> list[RolloutActivity]:
@@ -75,6 +76,7 @@ def _activity_from_line(
     response = record.get("response")
     if not isinstance(response, dict):
         return []
+    seen = seen_errors if seen_errors is not None else (seen_error_ids if seen_error_ids is not None else set())
     ts = str(record.get("completedAt") or "")
     request_id = str(record.get("requestId") or "")
     duration_ms = int(record.get("durationMs") or 0)
@@ -114,9 +116,9 @@ def _activity_from_line(
             )
 
     # Surface newly failed tool/MCP results (CLI emits tool.call.completed even for MCP isError=true).
-    # In ZCode rollouts, `request.messages` is a rolling window (up to 64 msgs) where `messageOffset` is
-    # the count of older messages trimmed from the front, NOT an index of newly arrived tool results.
-    # Newly produced tool results always sit strictly after the last `assistant` message in the window.
+    # Each rollout record re-sends a rolling conversation window where messageOffset is a global
+    # index rather than a slice into `messages`. Prefer messages after the last assistant turn when
+    # present, otherwise fall back to valid local offset / full window, and deduplicate by toolCallId.
     request = record.get("request")
     messages = request.get("messages") if isinstance(request, dict) else None
     if isinstance(messages, list):
@@ -131,7 +133,7 @@ def _activity_from_line(
                 offset = int(request.get("messageOffset") or 0)
             except (TypeError, ValueError):
                 offset = 0
-            candidate_msgs = messages[max(0, offset) :]
+            candidate_msgs = messages[offset:] if 0 < offset < len(messages) else messages
         for msg in candidate_msgs:
             if not isinstance(msg, dict) or msg.get("role") != "tool" or msg.get("isError") is not True:
                 continue
@@ -141,10 +143,9 @@ def _activity_from_line(
             err_text = err_content if isinstance(err_content, str) else json.dumps(err_content, ensure_ascii=False)
             err_text = " ".join(str(err_text or "").split()).strip()
             dedupe_key = call_id or f"{tool_name}:{err_text[:120]}"
-            if seen_error_ids is not None:
-                if dedupe_key in seen_error_ids:
-                    continue
-                seen_error_ids.add(dedupe_key)
+            if dedupe_key in seen:
+                continue
+            seen.add(dedupe_key)
             activities.append(
                 RolloutActivity(
                     kind="tool_error", ts=ts,
@@ -170,11 +171,17 @@ def collect_rollout_activity(
     *,
     session_id: str = "",
     offsets: dict[str, int] | None = None,
+    seen_errors: set[str] | None = None,
     seen_error_ids: set[str] | None = None,
 ) -> list[RolloutActivity]:
-    """Collect new activities from rollout files; pass offsets to make repeated calls incremental."""
+    """Collect new activities from rollout files; pass offsets to make repeated calls incremental.
+
+    ``seen_errors`` (optional, mutated in place) remembers toolCallIds whose isError result
+    was already emitted, so a long-running tail does not re-emit the same failure for every
+    later request.
+    """
     store = offsets if offsets is not None else {}
-    seen_errs = seen_error_ids if seen_error_ids is not None else set()
+    seen = seen_errors if seen_errors is not None else (seen_error_ids if seen_error_ids is not None else set())
     activities: list[RolloutActivity] = []
     for path in _rollout_files(Path(home_dir), session_id):
         key = str(path)
@@ -183,7 +190,7 @@ def collect_rollout_activity(
         if new_offset != start:
             store[key] = new_offset
         for line in lines:
-            activities.extend(_activity_from_line(line, seen_error_ids=seen_errs))
+            activities.extend(_activity_from_line(line, seen))
     return activities
 
 
@@ -206,7 +213,8 @@ class RolloutActivityTail:
         self.session_id = session_id
         self.interval_s = interval_s
         self.offsets = prime_rollout_offsets(self.home_dir, session_id=session_id)
-        self._seen_error_ids: set[str] = set()
+        self.seen_errors: set[str] = set()
+        self._seen_error_ids = self.seen_errors
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -218,7 +226,7 @@ class RolloutActivityTail:
                         self.home_dir,
                         session_id=self.session_id,
                         offsets=self.offsets,
-                        seen_error_ids=self._seen_error_ids,
+                        seen_errors=self.seen_errors,
                     ):
                         callback(activity)
                 except Exception:  # noqa: BLE001 - capture failure must never break the turn

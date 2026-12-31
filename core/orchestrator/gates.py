@@ -523,10 +523,12 @@ class IndependentJudgeRunner:
             for name, prompt in pending:
                 by_track[name] = run_track(name, prompt)
             # Retry malformed/self-contradictory verdicts across U2/U3/U5 (even if multiple tracks
-            # hit _CONFLICT in the same round). For P1-38, allow a single-track non-outage
-            # request failure or unparseable verdict to retry once even when another track already
-            # returned verified_failure, while keeping provider-wide 429/5xx/multi-track outages
-            # capped so we do not amplify an outage.
+            # hit _CONFLICT in the same round). For P1-38, allow a non-outage request failure or
+            # unparseable verdict to retry once even when another track already returned
+            # verified_failure. Every request-failed track is retried (run_p U2: two independent
+            # "connection lost mid-reply" drops left 2/3 tracks unavailable and halted the round);
+            # provider-wide 429/5xx outages are still excluded by the marker check below so we do
+            # not amplify an outage.
             failed = [(name, prompt) for name, prompt in pending if by_track[name][0] == "unavailable"]
             if failed and not interrupted.is_set() and not (self.cancel_event and self.cancel_event.is_set()):
                 has_verified_failure = any(row[0] == "verified_failure" for row in by_track.values())
@@ -583,24 +585,26 @@ class IndependentJudgeRunner:
                     by_track[name] = run_track(name, retry_prompt)
 
                 if (
-                    len(request_failures) == 1
-                    and runtime_error_tracks == 1
+                    request_failures
+                    and runtime_error_tracks == len(request_failures)
                     and not (self.cancel_event and self.cancel_event.is_set())
                 ):
-                    name, prompt = request_failures[0]
-                    retry_effort = self._lower_retry_effort(unit, role_key)
-                    if self._on_progress:
-                        note = (
-                            "关闭思考模式后重试该评审轨"
-                            if retry_effort in ("disabled", "none")
-                            else "降低推理强度后重试该评审轨"
-                        )
-                        self._on_progress(unit, role_key, name, ParsedStreamEvent("judge_retry", "judge", text=note))
-                    if not (self.cancel_event or threading.Event()).wait(2):
-                        # A stream that spent its whole output budget on reasoning returns an
-                        # empty reply. Retrying at a lower effort (or disabled on binary-thinking
-                        # models) leaves room for the verdict.
-                        by_track[name] = run_track(name, prompt, effort_override=retry_effort)
+                    for name, prompt in request_failures:
+                        if self.cancel_event and self.cancel_event.is_set():
+                            break
+                        retry_effort = self._lower_retry_effort(unit, role_key)
+                        if self._on_progress:
+                            note = (
+                                "关闭思考模式后重试该评审轨"
+                                if retry_effort in ("disabled", "none")
+                                else "降低推理强度后重试该评审轨"
+                            )
+                            self._on_progress(unit, role_key, name, ParsedStreamEvent("judge_retry", "judge", text=note))
+                        if not (self.cancel_event or threading.Event()).wait(2):
+                            # A stream that spent its whole output budget on reasoning returns an
+                            # empty reply. Retrying at a lower effort (or disabled on binary-thinking
+                            # models) leaves room for the verdict.
+                            by_track[name] = run_track(name, prompt, effort_override=retry_effort)
             results = [by_track[name] for name, _ in tracks]
         finally:
             guard_report = self.guard.verify_and_restore(snap, read_only=True)

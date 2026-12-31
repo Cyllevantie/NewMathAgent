@@ -1,12 +1,12 @@
 /* Shared checklist renderer for TodoWrite tool calls in both stage run logs and chat thought bubbles. */
 
 import { memo, useState } from "react";
-import type { TodoChecklistItem } from "../../lib/toolArgs";
+import { isTodoCompleted, type TodoChecklistItem } from "../../lib/toolArgs";
 import { Icon, type IconName } from "./Icon";
 
 function statusMeta(raw: string): { icon: IconName; cls: string; label: string } {
   const s = (raw || "").toLowerCase();
-  if (s === "completed" || s === "done") return { icon: "check", cls: "is-done", label: "已完成" };
+  if (isTodoCompleted(s)) return { icon: "check", cls: "is-done", label: "已完成" };
   if (s === "in_progress" || s === "running") return { icon: "dot", cls: "is-active", label: "进行中" };
   if (s === "cancelled" || s === "canceled") return { icon: "x", cls: "is-cancelled", label: "已取消" };
   return { icon: "square", cls: "is-pending", label: "待办" };
@@ -41,8 +41,8 @@ export const TodoChecklistView = memo(function TodoChecklistView({
         const pr = priorityLabel(item.priority);
         return (
           <div key={item.id || `${idx}-${item.content.slice(0, 20)}`} className={`todo-item ${st.cls}`} role="listitem">
-            <span className="todo-ico" title={st.label} aria-hidden="true">
-              <Icon name={st.icon} size={11} />
+            <span className="todo-ico">
+              <Icon name={st.icon} size={11} title={st.label} />
             </span>
             <span className="todo-content">{item.content}</span>
             {pr && <span className={`todo-prio ${pr.cls}`}>{pr.text}</span>}

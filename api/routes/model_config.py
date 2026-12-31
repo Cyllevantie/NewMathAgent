@@ -52,7 +52,7 @@ from core.runner.profile_router import (
     resolve_model_capabilities,
     resolve_unit_route,
 )
-from core.runner.provider_credentials import effective_slot_provider, resolve_slot_card_credential
+from core.runner.provider_credentials import effective_slot_provider, resolve_route_credential, resolve_slot_card_credential
 from core.runner.zcode_runner import detect_zcode_runtime
 from lib.utils.env_file import read_env_pair
 
@@ -72,6 +72,7 @@ class DiscoverModelsRequest(BaseModel):
     model_id: str = Field(default="", alias="modelId")
     route_slot: str = Field(default="", alias="routeSlot")
     card_id: str = Field(default="", alias="cardId")
+    project_id: str = Field(default="", alias="projectId")
 
 
 def _engine_info(paths: AppPaths) -> tuple[EngineMode, str]:
@@ -172,7 +173,21 @@ def _build_profile_response(profile: ModelProfile, paths: AppPaths, *, ws: Any =
     }
 
 
-def _request_key(body: DiscoverModelsRequest, profile: ModelProfile, paths: AppPaths) -> str:
+def _probe_profile(body: DiscoverModelsRequest, request: Request) -> tuple[ModelProfile, Path | None]:
+    paths = _app_paths(request)
+    if body.project_id:
+        _, ws, _ = require_workspace(request, body.project_id)
+        if has_workspace_model_profile(ws):
+            try:
+                return load_workspace_model_profile(ws, paths), ws.env_file
+            except CorruptStateFileError as exc:
+                raise corrupt_http_error(exc) from exc
+    return _load_profile_or_500(paths), None
+
+
+def _request_key(
+    body: DiscoverModelsRequest, profile: ModelProfile, paths: AppPaths, ws_env: Path | None = None,
+) -> str:
     from lib.utils.env_file import read_env_value
 
     try:
@@ -196,17 +211,25 @@ def _request_key(body: DiscoverModelsRequest, profile: ModelProfile, paths: AppP
                 "vision": "VISION_API_KEY",
                 "visionSecondary": "VISION_SECONDARY_API_KEY",
             }[slot_raw]
-            stored = read_env_value(env_name, paths.env_file, fallback_environ=False)
-            if stored:
+            stored = read_env_value(env_name, ws_env or paths.env_file, fallback_environ=False)
+            saved_type, saved_url = {
+                "vision": (profile.vision.api_type or profile.provider.api_type,
+                           profile.vision.base_url or profile.provider.base_url),
+                "visionSecondary": (profile.vision.secondary_api_type, profile.vision.secondary_base_url),
+            }[slot_raw]
+            if (stored and saved_type == body.api_type
+                    and saved_url.strip().rstrip("/") == body.provider_base_url.strip().rstrip("/")):
                 return stored
-            if slot_raw == "vision":
-                key, _ = resolve_request_credential(
-                    paths, profile, body.api_type, body.provider_base_url, "", route_slot="primary",
-                )
-                return key
-            raise CredentialScopeError("请先填写该接口的 API Key。")
+            if slot_raw != "vision":
+                raise CredentialScopeError("请先填写该接口的 API Key。")
+            slot_raw = "primary"
+        if ws_env is not None and not body.api_key.strip():
+            return resolve_route_credential(
+                paths, profile, body.api_type, body.provider_base_url,
+                route_slot=slot_raw or "primary", ws_env_file=ws_env,
+            )
         key, _ = resolve_request_credential(
-            paths, profile, body.api_type, body.provider_base_url, body.api_key, route_slot=body.route_slot,
+            paths, profile, body.api_type, body.provider_base_url, body.api_key, route_slot=slot_raw,
         )
         return key
     except (CredentialScopeError, ValueError) as exc:
@@ -223,8 +246,8 @@ def _load_profile_or_500(paths: AppPaths) -> ModelProfile:
 @router.post("/api/model_config/models")
 def post_discover_models(body: DiscoverModelsRequest, request: Request) -> dict[str, Any]:
     paths = _app_paths(request)
-    profile = _load_profile_or_500(paths)
-    key = _request_key(body, profile, paths)
+    profile, ws_env = _probe_profile(body, request)
+    key = _request_key(body, profile, paths, ws_env)
     proxy = body.proxy or profile.proxy
     try:
         return discover_models(
@@ -241,8 +264,9 @@ def post_test_model_connection(body: DiscoverModelsRequest, request: Request) ->
     paths = _app_paths(request)
     if not body.model_id.strip():
         raise HTTPException(status_code=400, detail="请填写模型 ID 后再测试。")
-    profile = _load_profile_or_500(paths).model_copy(deep=True)
-    key = _request_key(body, profile, paths)
+    saved_profile, ws_env = _probe_profile(body, request)
+    profile = saved_profile.model_copy(deep=True)
+    key = _request_key(body, profile, paths, ws_env)
     profile.provider.base_url = body.provider_base_url
     profile.provider.api_type = body.api_type  # type: ignore[assignment]
     profile.provider.model_id = body.model_id.strip()

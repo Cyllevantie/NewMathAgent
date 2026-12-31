@@ -23,7 +23,7 @@
 
 0. **全篇统筹、版位分层与模板预取（必先执行）**：
    - 通读 `TASK_CONTRACT.json`、`MODEL_DESIGN.md`、`U3_DIGEST.json` 与 `results/` 明细；全量重跑**严禁 grep 残留 `paper/sections/*.tex`**。
-   - **预算与主图优先分层（取消静态附录配额）**：按 `page_limit` 规划 **10–14 张高密度图**（1 张总路线图 + 物理/几何题 **1–2 张 `kind="mechanism"`** + 8–12 张多联数据/空间/诊断图），按价值分级：`P1`（总路线图、机理图、每问核心结果图，**必标 `main`**，禁任何问正文零主图）、`P2`（重要对比/诊断图，默认 `main`，仅 U5 编译逼近 25/30 页上限才下放附录）、`P3`（纯辅助扩展图才标 `appendix`，0–2 张，入 `\appfigure`）。
+   - **预算与主图优先分层（取消静态附录配额）**：按 `page_limit` 规划 **10–14 张高密度图**（1 张总路线图 + 物理/几何题 **1–2 张 `kind="mechanism"`** + 8–12 张多联数据/空间/诊断图），按价值分级：`P1`（总路线图、机理图、每问核心结果图，**必标 `main`**，禁任何问正文零主图）、`P2`（重要对比/诊断图，默认 `main`，仅 U5 编译逼近 25/30 页上限才下放附录）、`P3`（纯辅助扩展图才标 `appendix`，0–2 张硬上限，入 `\appfigure`）。
    - **题型标志图与密度红线**：按题型匹配标志图（详表见 `figure_craft.md`）：地理/跨洲题优先 1 张离线地图（`keywords` 含 `地图 spatial_map`，调 `geo_basemap`，禁编未建模国家值）；物理/PDE 选机理/等高线/3D/龙卷风；优化选路径/帕累托/甘特/瀑布；评价/政策选斜率/桑基/森林/哑铃/DID；预测/ML 选 SHAP/ROC/泰勒/云雨/聚类热图。`分类对比` ≤25%（≤3 张）、`空间与3D场` ≤3 张、`折线趋势` ≤40%；全宽 `single`(160mm) 仅限地图/连续场/3D/机理/网络/矩阵，稀疏单图改多联或收窄至 `115–135mm`，禁连 3 张同 `panel_spec`。
    - 调 `mcp_pick_figure_template(mode="plan_displays", figure_plan=[...], palette=..., cmap=...)` 去重并预取源码与 `ICONS_GUIDE.md` 至 `figures/_template_refs/`（数据图留空 `matched_chart_id`，只传 `family`/`keywords`/`panel_spec` 自动命中顶刊 `sci_*` 库，勿手写旧短名绕过）。
    - **高对比配色与多物理量分色**：离散选 `cur_npg`/`cur_science`/`cur_okabe`/`cur_tol_vibrant`/`cur_cobalt_coral`/`cur_nejm`/`cur_teal_orange`；同图不同物理量（如温度 $T$ 与含水率 $C$）禁共用色带，分暖冷色带（`inferno`/`ylorrd` vs `parula`/`mako`/`viridis`）；同量程子图共用 `shared_colorbar`。
@@ -38,7 +38,7 @@
 
 ## 判据与自检
 
-- `FIGURE_PLAN.json` 与 `RECIPES_FOR_THIS_PAPER.md` 就绪；10–14 张图、`main`/`appendix` 清晰、跨家族不重复、`registry.json` 含中文 `title`/`placement`/`template_id`。
+- `FIGURE_PLAN.json` 与 `RECIPES_FOR_THIS_PAPER.md` 就绪；10–14 张图、`main` 为主（`appendix` ≤2）、跨家族不重复、`registry.json` 含中文 `title`/`placement`/`template_id`。
 - `figure_sources_check` 0 硬编码且 100% 绑定 `results/` 或 `DATA_FREEZE.json`；矢量几何 + Live-DOM 0 溢出/碰撞/截断，字号 ≥8.0pt，英文赛 0 中文残留，`latex_includes.tex` 路径全存在。
 
 ## 交回与失败处理

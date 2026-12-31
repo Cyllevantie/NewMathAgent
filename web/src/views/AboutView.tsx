@@ -1,20 +1,9 @@
 /* Studio about view: version/update state, workflow overview, and interaction reference. */
 
-import { useEffect, useState } from "react";
-import { checkSystemUpdate } from "../api/client";
-import type { SystemUpdateStatus } from "../types/studio";
+import { useStudio } from "../state/StudioContext";
 
 export function AboutView() {
-  const [versionInfo, setVersionInfo] = useState<SystemUpdateStatus | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    checkSystemUpdate(false)
-      .then((res) => { if (alive) setVersionInfo(res); })
-      .catch(() => {});
-    return () => { alive = false; };
-  }, []);
-
+  const { updateStatus: versionInfo, updateChecking, updateCheckError, lastSuccessfulUpdateCheck, checkForUpdates } = useStudio();
   return (
     <div className="scroll-page">
       <div className="page-inner" style={{ maxWidth: 760, display: "flex", flexDirection: "column", gap: 14 }}>
@@ -28,12 +17,16 @@ export function AboutView() {
           <p className="muted" style={{ margin: 0 }}>
             面向数学建模全流程的协作工作台，支持五阶段任务推进、交互式配图标注与本地产物管理。
           </p>
-          {versionInfo && (
-            <div className="muted mono" style={{ marginTop: 12, fontSize: 12 }}>
-              分支 {versionInfo.branch || "—"} · 本地提交 {versionInfo.local_short_sha || "未记录"}
-              {versionInfo.has_update ? ` · 远端有 ${versionInfo.behind_count || 1} 个新提交（点左下角「更新」查看）` : " · 已检查更新"}
-            </div>
-          )}
+          <div className="muted" style={{ marginTop: 12, fontSize: 12 }} role="status">
+            {versionInfo?.branch && <div>分支 {versionInfo.branch} · 本地提交 {versionInfo.local_short_sha || "未记录"}</div>}
+            {updateChecking ? "正在检查更新…" : updateCheckError ? `检查失败。${updateCheckError}` : versionInfo?.ok
+              ? versionInfo.has_update ? `有 ${versionInfo.behind_count || 1} 个可用更新提交` : "当前分支已是最新"
+              : "等待检查更新"}
+            {lastSuccessfulUpdateCheck && <div>上次成功检查 {new Date(lastSuccessfulUpdateCheck).toLocaleString()}</div>}
+          </div>
+          <button type="button" className="btn btn-sm" disabled={updateChecking} onClick={() => void checkForUpdates({ force: true })}>
+            {updateCheckError ? "重新检查更新" : "检查更新"}
+          </button>
         </div>
 
         <div className="card">

@@ -11,14 +11,17 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 import shutil
 import subprocess
-import sys
 import threading
 from pathlib import Path
 from typing import Any
+
+from core.runner.runtime_config import runtime_python
+from core.runner.latex_runtime import find_xelatex, xelatex_command, xelatex_environment, xelatex_failure
+from core.workspace.latex_packages import ensure_paper_latex_packages_config
+from lib.validators.package_integration import package_usage_problems
 
 _PAPERFIGURE_RE = re.compile(r"\\(?:paperfigure|paperfigurehere|appfigure)\s*(?:\[[^\]]*\])?\s*\{([^}]+)\}")
 _INCLUDEGRAPHICS_RE = re.compile(r"\\includegraphics\s*(?:\[[^\]]*\])?\s*\{figures/([^}]+)\}")
@@ -76,31 +79,24 @@ def match_paper_includes(ws: Any, fig_id: str) -> list[str]:
 
 
 def _run_xelatex(paper_dir: Path) -> tuple[bool, str]:
-    xelatex = shutil.which("xelatex")
-    if not xelatex:
-        try:
-            from core.figures.tikz_engine import find_xelatex
-            xelatex = find_xelatex()
-        except Exception:  # noqa: BLE001
-            xelatex = None
+    xelatex = find_xelatex()
     main_tex = paper_dir / "main.tex"
     if not xelatex or not main_tex.is_file():
         return False, "缺少 xelatex 或 paper/main.tex，成品 PDF 未重编译。"
-    env = dict(os.environ)
-    env.update({"openin_any": "p", "openout_any": "p", "shell_escape": "f"})
-    for _ in range(2):
-        try:
+    try:
+        env = xelatex_environment(xelatex)
+        for _ in range(2):
             proc = subprocess.run(
-                [xelatex, "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error", "main.tex"],
-                cwd=str(paper_dir), env=env, capture_output=True, text=True, encoding="utf-8",
+                xelatex_command(xelatex, main_tex.name),
+                cwd=paper_dir, env=env, capture_output=True, text=True, encoding="utf-8",
                 errors="replace", timeout=240,
             )
-        except Exception as exc:  # noqa: BLE001
-            return False, f"XeLaTeX 重编译异常：{exc}"
-        if proc.returncode != 0:
-            tail = (proc.stdout or proc.stderr or "").strip().splitlines()[-3:]
-            return False, "XeLaTeX 重编译失败：" + " | ".join(tail)[:300]
-    return (paper_dir / "main.pdf").is_file(), ""
+            if proc.returncode:
+                return False, "XeLaTeX 重编译失败：" + xelatex_failure(proc.stdout, proc.stderr, proc.returncode)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return False, f"XeLaTeX 重编译异常：{exc}"
+    pdf = paper_dir / "main.pdf"
+    return (True, "") if pdf.is_file() and pdf.stat().st_size else (False, "XeLaTeX 未生成有效的 main.pdf。")
 
 
 def _rebind_receipts(ws: Any, old_hash: str, new_hash: str) -> list[str]:
@@ -216,6 +212,7 @@ def sync_figure_to_paper(ws: Any, fig_id: str) -> dict[str, Any]:
         return {"paper_synced": False, "note": f"论文正文未引用图件 {fig_id}，无需同步。"}
 
     with _SYNC_LOCK:
+        ensure_paper_latex_packages_config(ws)
         changed: list[str] = []
         backups: list[tuple[Path, bytes | None]] = []
         for include in includes:
@@ -232,7 +229,7 @@ def sync_figure_to_paper(ws: Any, fig_id: str) -> dict[str, Any]:
                 # are rebuilt from the selected upstream figure by their own generator.
                 before = dst.read_bytes() if dst.is_file() else b""
                 proc = subprocess.run(
-                    [sys.executable, str(generator)], cwd=str(paper_fig_dir),
+                    [runtime_python(), str(generator)], cwd=str(paper_fig_dir),
                     capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
                 )
                 if proc.returncode != 0:
@@ -256,13 +253,17 @@ def sync_figure_to_paper(ws: Any, fig_id: str) -> dict[str, Any]:
                 continue
             shutil.copy2(src, dst)
             changed.append(dst.name)
-        if not changed:
-            # Source bytes already match what XeLaTeX embeds; only recompile if no PDF exists yet.
-            main_pdf = paper_dir / "main.pdf"
-            if main_pdf.is_file() and main_pdf.stat().st_size > 0:
-                return {"paper_synced": True, "note": "论文源图已是最新，无需重编译。", "includes": includes, "changed": []}
-
         main_pdf = paper_dir / "main.pdf"
+        if not changed and main_pdf.is_file():
+            compiled = main_pdf.stat()
+            inputs_changed = any(
+                path.stat().st_mtime_ns > compiled.st_mtime_ns
+                for path in paper_dir.rglob("*")
+                if path.suffix.lower() in {".tex", ".bib", ".sty", ".cls"} and path.is_file()
+            )
+            if compiled.st_size and not inputs_changed:
+                return {"paper_synced": True, "note": "论文源图及排版配置已是最新。", "includes": includes, "changed": []}
+
         old_hash = hashlib.sha256(main_pdf.read_bytes()).hexdigest() if main_pdf.is_file() else ""
         backup = paper_dir / ".main.pdf.sync-backup"
         if main_pdf.is_file():
@@ -283,6 +284,12 @@ def sync_figure_to_paper(ws: Any, fig_id: str) -> dict[str, Any]:
                 except OSError:
                     pass
             backup.unlink(missing_ok=True)
+            try:
+                package_issues = package_usage_problems(ws.work_dir)
+            except OSError:
+                package_issues = []
+            if package_issues:
+                err += " " + " ".join(package_issues[:2])
             return {"paper_synced": False, "note": f"已回滚论文源图与成品 PDF（未生效：{', '.join(changed)}）：{err}", "includes": includes, "changed": changed}
         backup.unlink(missing_ok=True)
         new_hash = hashlib.sha256(main_pdf.read_bytes()).hexdigest()

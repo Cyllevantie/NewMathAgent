@@ -1,0 +1,1062 @@
+/* FE polish layer: accessibility fixes, refined theme signatures, motion system, code island, review tree. */
+/* Loaded after theme-overrides.css so it can refine cross-theme behavior without rewriting base files. */
+
+/* =========================================================================
+   1. PACKAGE 1 — Visual defect fixes
+   ========================================================================= */
+
+/* Unified dark code island across all themes (fixes blueprint/pixel unreadable syntax). */
+.md-code-block,
+.py-code-card {
+  background: var(--code-bg) !important;
+  color: var(--code-text);
+  border: 1px solid var(--code-border) !important;
+  box-shadow: var(--code-border-inset);
+}
+.md-code-block > .polish-code-head { margin: -9px -11px 9px; }
+.py-code-card { flex-direction: column; align-items: stretch; width: 100%; max-width: 100%; min-width: 0; overflow: hidden; }
+.py-code-card > .polish-code-head { margin: 0; border-bottom: 1px solid var(--code-border); }
+.py-code-body { display: flex; align-items: stretch; min-width: 0; overflow-x: auto; }
+.md-code-block code,
+.md-code-block pre,
+.py-code-pre,
+.py-code-card code {
+  color: var(--code-text) !important;
+}
+.py-code-gutter {
+  background: rgba(255, 255, 255, 0.03) !important;
+  color: var(--code-muted) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+}
+.md-inline-code,
+.chat-md code:not(pre code) {
+  background: var(--code-inline-bg);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+/* Syntax tokens: one dark-palette island for every theme (override preview.css light/dark only rules). */
+.py-tok-kw { color: var(--tok-kw) !important; }
+.py-tok-builtin { color: var(--tok-builtin) !important; }
+.py-tok-str { color: var(--tok-str) !important; }
+.py-tok-num { color: var(--tok-num) !important; }
+.py-tok-comment { color: var(--tok-comment) !important; }
+.py-tok-func { color: var(--tok-func) !important; }
+.py-tok-cls { color: var(--tok-cls) !important; }
+.py-tok-decorator { color: var(--tok-func) !important; }
+.html-tok-kw { color: var(--tok-kw) !important; }
+
+/* Code block header + copy button (Mintlify style) */
+.polish-code-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--code-border);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--code-muted);
+  background: var(--code-bg-head);
+  border-radius: 8px 8px 0 0;
+}
+.polish-code-lang {
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.polish-copy-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--code-border);
+  background: transparent;
+  color: var(--code-muted);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-ui), color var(--dur-fast) var(--ease-ui), border-color var(--dur-fast) var(--ease-ui);
+}
+.polish-copy-btn:hover { background: rgba(255, 255, 255, 0.08); color: var(--code-text); }
+.polish-copy-btn.is-copied { color: #7cebcb; border-color: rgba(124, 235, 203, 0.4); }
+
+/* Badge-figure contrast fix (was 2.35:1 on dark) */
+.badge-figure {
+  background: var(--badge-purple-bg) !important;
+  color: var(--badge-purple-fg) !important;
+}
+
+/* Legacy SettingsModal inline-color hack: neutral badge now comes from tokens. */
+
+/* z-index outliers pulled back inside the --z-* ladder */
+:root { --z-float-preview: 120; }
+.wb-export-menu { z-index: var(--z-fig-export-menu) !important; }
+.wb-pal-popover { z-index: var(--z-popover) !important; }
+.latex-pkg-modal-backdrop { z-index: var(--z-latex-modal) !important; }
+.floating-previews-layer { z-index: var(--z-float-preview) !important; }
+.cands-modal-backdrop { z-index: var(--z-modal) !important; }
+html[data-theme="pixel"] body::after { z-index: var(--z-toast) !important; pointer-events: none; }
+
+/* Tabular numerals for all live readouts */
+.stage-dur,
+.total-dur-pill,
+.stage-dur strong,
+.total-dur-pill strong,
+.step-log-ts,
+.composer-token-btn,
+.composer-cache-btn,
+.confirm-timer span,
+.confirm-countdown,
+.rt-leaf-meta,
+.rt-round-meta,
+.srs-meta,
+.fmt-dur,
+.gate-duration {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Unreadably tiny labels lifted to >= 10px */
+.stage-state-tag,
+.todo-prio,
+.tool-arg-key { font-size: 10px; }
+html[data-theme="blueprint"] .stage-detail-log-box::before,
+html[data-theme="editorial"] .stage-detail-log-box::before { font-size: 10px; }
+
+/* Contrast-safe soft badge pairs */
+.badge-yellow { color: var(--warn-callout-fg); background: var(--warn-callout-bg); border-color: transparent; }
+.badge-red { color: var(--err-callout-fg); background: var(--err-callout-bg); border-color: transparent; }
+
+/* figures.css hardcoded colors/shadows -> tokens */
+.dock-tool.active { background: var(--brand); color: var(--brand-contrast); border-color: var(--brand); }
+.wb-handle { border-color: var(--brand); }
+.wb-port { background: var(--brand); border-color: var(--bg-surface); }
+.wb-guide-h, .wb-guide-v { background: var(--brand); }
+.wb-node.connect-source { box-shadow: 0 0 0 2.5px var(--green), 0 0 14px rgba(22, 163, 74, 0.28); }
+.atlas-stage { background: var(--bg-fig-stage); }
+.atlas-stage-skeleton { background: var(--bg-surface); }
+.float-win-body { background: var(--bg-surface); }
+.wb-artboard { box-shadow: var(--shadow-lg); border-color: var(--border); }
+.float-preview-win, .popover { box-shadow: var(--shadow-md); }
+
+/* =========================================================================
+   2. PACKAGE 1+2 — Theme refinements & 4 new theme signatures
+   ========================================================================= */
+
+/* ---- Dark terminal: quiet Linear/Raycast surface ladder, no neon glow ---- */
+html[data-theme="dark"] .ws-topbar,
+html[data-theme="dark"] .sidebar-head {
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+}
+html[data-theme="dark"] .brand-mark,
+html[data-theme="dark"] .btn-primary,
+html[data-theme="dark"] .composer-send-btn.is-ready {
+  box-shadow: none;
+  background: var(--brand);
+  color: var(--brand-contrast);
+}
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .composer-box {
+  border-color: var(--border);
+  box-shadow: var(--shadow-sm);
+}
+html[data-theme="dark"] .ps-win,
+html[data-theme="dark"] .modal-card,
+html[data-theme="dark"] .popover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-lg);
+}
+html[data-theme="dark"] .msg-user {
+  background: var(--brand-soft);
+  color: var(--text-primary);
+  border: 1px solid var(--brand-border);
+  box-shadow: none;
+}
+html[data-theme="dark"] .msg-quote-tag {
+  background: rgba(91, 157, 255, 0.1);
+  border-left-color: var(--brand);
+}
+html[data-theme="dark"] .confirm-card {
+  background: var(--yellow-soft);
+  border: 1px solid var(--yellow-border);
+  box-shadow: var(--shadow-sm);
+}
+html[data-theme="dark"] .confirm-card.is-paused {
+  background: var(--brand-soft);
+  border-color: var(--brand-border);
+  box-shadow: var(--shadow-sm);
+}
+html[data-theme="dark"] .proposal-card {
+  border-color: var(--brand-border);
+  box-shadow: var(--shadow-sm);
+}
+html[data-theme="dark"] .stage-detail-log-box {
+  background: var(--bg-log);
+  box-shadow: none;
+  border-color: var(--border);
+}
+html[data-theme="dark"] .step-log-ts { color: var(--text-muted); }
+html[data-theme="dark"] .modal-backdrop { background: rgba(2, 6, 12, 0.72); }
+
+/* ---- Ivory: warm hairline + calm cards (Superhuman/Lovable warmth) ---- */
+html[data-theme="ivory"] {
+  --border: #e8e4dd;
+  --bg-subtle: #f4f2ed;
+  --bg-hover: #ece9e2;
+}
+html[data-theme="ivory"] .card { box-shadow: var(--shadow-hairline); }
+html[data-theme="ivory"] .ps-win,
+html[data-theme="ivory"] .modal-card,
+html[data-theme="ivory"] .popover { box-shadow: var(--shadow-hairline-float); }
+
+/* ---- Editorial: soften heavy black rules ---- */
+html[data-theme="editorial"] .card { border-color: var(--border); box-shadow: none; }
+html[data-theme="editorial"] .ps-win,
+html[data-theme="editorial"] .modal-card { border-width: 1px; border-top-width: 4px; }
+
+/* ---- Blueprint: mono eyebrow vibe, quieter glows ---- */
+html[data-theme="blueprint"] .step-log-tag { font-family: var(--font-mono); letter-spacing: 0.04em; }
+
+/* ---- Warm Charcoal (new): reading-friendly warm dark, amber accent ---- */
+html[data-theme="warm-charcoal"] .card { box-shadow: var(--shadow-sm); }
+html[data-theme="warm-charcoal"] .msg-user {
+  background: rgba(232, 184, 115, 0.14);
+  color: var(--text-primary);
+  border: 1px solid var(--brand-border);
+  box-shadow: none;
+}
+html[data-theme="warm-charcoal"] .confirm-card {
+  background: rgba(245, 168, 60, 0.09);
+  border-color: var(--yellow-border);
+}
+html[data-theme="warm-charcoal"] .ps-win,
+html[data-theme="warm-charcoal"] .modal-card,
+html[data-theme="warm-charcoal"] .popover { box-shadow: var(--shadow-lg); }
+
+/* ---- Studio Stone (new): warm-grey paper, hairline-only cards, ink buttons ---- */
+html[data-theme="studio-stone"] .card { box-shadow: var(--shadow-sm); }
+html[data-theme="studio-stone"] .btn-primary {
+  background: #292524;
+  color: #fcfbfa;
+  border-color: #292524;
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.18), inset 0 0 0 0.5px rgba(0, 0, 0, 0.25);
+}
+html[data-theme="studio-stone"] .btn-primary:hover:not(:disabled) { background: #1c1917; }
+html[data-theme="studio-stone"] .msg-user {
+  background: #292524;
+  color: #fcfbfa;
+  border: 1px solid #292524;
+}
+html[data-theme="studio-stone"] .ws-topbar,
+html[data-theme="studio-stone"] .sidebar-head {
+  background: rgba(245, 245, 244, 0.86);
+  backdrop-filter: blur(10px);
+}
+html[data-theme="studio-stone"] .ps-win,
+html[data-theme="studio-stone"] .modal-card,
+html[data-theme="studio-stone"] .popover { box-shadow: var(--shadow-lg); }
+
+/* ---- Graphite Carbon (new): pure-neutral instrument dark, emerald signal ---- */
+html[data-theme="graphite-carbon"] .card { box-shadow: none; border-color: var(--border); }
+html[data-theme="graphite-carbon"] .msg-user {
+  background: var(--brand-soft);
+  color: var(--text-primary);
+  border: 1px solid var(--brand-border);
+  box-shadow: none;
+}
+html[data-theme="graphite-carbon"] .btn-primary {
+  background: var(--brand);
+  color: var(--brand-contrast);
+  border-color: transparent;
+  box-shadow: none;
+}
+html[data-theme="graphite-carbon"] .btn-primary:hover:not(:disabled) { background: var(--brand-hover); }
+html[data-theme="graphite-carbon"] .ps-win,
+html[data-theme="graphite-carbon"] .modal-card,
+html[data-theme="graphite-carbon"] .popover { box-shadow: var(--shadow-lg); }
+html[data-theme="graphite-carbon"] .stage-stepper-fill {
+  background: var(--brand);
+}
+html[data-theme="graphite-carbon"] .step-log-tag {
+  font-family: var(--font-mono);
+  border-radius: 4px;
+}
+
+/* ---- Retro Spec (new): 90s engineering spec sheet, hard 1px rules, catalog tags ---- */
+html[data-theme="retro-spec"] .card,
+html[data-theme="retro-spec"] .composer-box,
+html[data-theme="retro-spec"] .repair-card,
+html[data-theme="retro-spec"] .confirm-card,
+html[data-theme="retro-spec"] .proposal-card {
+  border: 1px solid var(--border-strong);
+  box-shadow: none;
+}
+html[data-theme="retro-spec"] .ps-win,
+html[data-theme="retro-spec"] .modal-card,
+html[data-theme="retro-spec"] .popover {
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-lg);
+}
+html[data-theme="retro-spec"] .msg-user {
+  background: var(--brand);
+  color: #ffffff;
+  border: 1px solid var(--brand);
+}
+html[data-theme="retro-spec"] .btn,
+html[data-theme="retro-spec"] .foot-btn,
+html[data-theme="retro-spec"] .badge {
+  border-radius: 2px;
+}
+html[data-theme="retro-spec"] .badge {
+  border: 1px solid currentColor;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+}
+html[data-theme="retro-spec"] .stage-pill {
+  border: 1px solid var(--border-strong);
+  font-family: var(--font-mono);
+}
+html[data-theme="retro-spec"] .ws-topbar,
+html[data-theme="retro-spec"] .sidebar-head,
+html[data-theme="retro-spec"] .sidebar-foot {
+  border-bottom: 1px solid var(--border-strong);
+}
+html[data-theme="retro-spec"] .card > .stage-run-log-head strong,
+html[data-theme="retro-spec"] .stage-detail-wrap strong {
+  font-family: var(--font-mono);
+}
+/* Catalog accent band on the top border of the stage ribbon */
+html[data-theme="retro-spec"] .stage-ribbon {
+  border-bottom: 2px solid var(--border-strong);
+  background-image: linear-gradient(90deg, #b3bd95 0 20%, #9ab6c8 20% 40%, #a5b8c0 40% 60%, #c0d4a7 60% 80%, #8c9ae0 80% 100%);
+  background-size: 100% 3px;
+  background-repeat: no-repeat;
+  background-position: bottom;
+}
+
+/* =========================================================================
+   3. PACKAGE 3 — Motion & micro-interactions
+   ========================================================================= */
+
+/* Global keyboard focus ring (was only 1 rule in entire CSS). */
+:where(.btn, .foot-btn, .nav-item, .tab-btn, .stage-pill, .min-tab, .composer-send-btn, .composer-model-btn, .composer-cache-btn, .composer-token-btn, .theme-option-card, .stage-review-strip-btn, .rt-leaf-card, .rt-round-node, .polish-copy-btn, .icon-btn-xs, .stage-thought-toggle, .log-window-actions button, .msg-agent-action) :focus-visible,
+:where(.btn, .foot-btn, .nav-item, .tab-btn, .stage-pill, .min-tab, .composer-send-btn, .composer-model-btn, .composer-cache-btn, .composer-token-btn, .theme-option-card, .stage-review-strip-btn, .rt-leaf-card, .rt-round-node, .polish-copy-btn, .icon-btn-xs, .stage-thought-toggle, .log-window-actions button, .msg-agent-action):focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+.input:focus-visible,
+.select:focus-visible,
+.composer-input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: -2px;
+}
+
+/* Gentle press feedback on all buttons (kept subtle; pixel/editorial keep their own translate press). */
+:where(.btn, .foot-btn, .nav-item, .tab-btn, .stage-pill, .min-tab, .composer-model-btn, .composer-cache-btn, .composer-token-btn, .theme-option-card, .stage-review-strip-btn, .rt-round-node):active:not(:disabled) {
+  transform: scale(0.975);
+  transition: transform 90ms var(--ease-ui);
+}
+html[data-theme="pixel"] :where(.btn, .foot-btn):active:not(:disabled),
+html[data-theme="editorial"] :where(.btn, .foot-btn):active:not(:disabled) {
+  transform: translate(1px, 1px);
+}
+html[data-theme="pixel"] .btn:active:not(:disabled) { transform: translate(2px, 2px); }
+.composer-send-btn:active { transform: scale(0.92); }
+
+/* Smooth hover transitions unified on controls lacking them. */
+.ps-win-btn,
+.min-tab,
+.stage-pill,
+.tab-btn,
+.nav-item,
+.btn,
+.foot-btn {
+  transition: background var(--dur-fast) var(--ease-ui), border-color var(--dur-fast) var(--ease-ui),
+    color var(--dur-fast) var(--ease-ui), box-shadow var(--dur-fast) var(--ease-ui), transform var(--dur-fast) var(--ease-ui);
+}
+.ps-win-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+/* Collapsible blocks: smooth entrance for conditionally rendered panels */
+@keyframes foldIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.thought-bubble-body {
+  animation: foldIn var(--dur-fold) var(--ease-ui) both;
+}
+.thought-toggle,
+.thought-bubble-head,
+.thought-chev {
+  transition: color var(--dur-fast) var(--ease-ui), background var(--dur-fast) var(--ease-ui), transform var(--dur-fast) var(--ease-ui);
+}
+.thought-chev { transition: transform var(--dur-fast) var(--ease-ui); }
+
+/* Message entrance animation (chat bubbles had none while run log did). */
+@keyframes msgEnter {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.msg-user,
+.msg-agent,
+.confirm-card,
+.proposal-card {
+  animation: msgEnter 0.22s var(--ease-ui) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .msg-user, .msg-agent, .repair-card, .confirm-card, .proposal-card { animation: none; }
+}
+
+/* Tab content soft fade (Aside tab switch previously snapped). */
+@keyframes tabFade {
+  from { opacity: 0.35; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.aside-tab-body,
+.stage-detail-wrap > * {
+  animation: tabFade 0.16s ease-out both;
+}
+
+/* Toast slide-in/out + floating latest pills transition. */
+.rot-toast-enter { animation: toastIn 0.2s var(--ease-spring) both; }
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.toast { transition: opacity var(--dur-exit) var(--ease-exit), transform var(--dur-exit) var(--ease-exit); }
+.chat-latest,
+.stage-log-latest {
+  animation: pillIn 0.18s var(--ease-spring) both;
+  transition: opacity var(--dur-fast) var(--ease-ui), transform var(--dur-fast) var(--ease-ui);
+}
+@keyframes pillIn {
+  from { opacity: 0; transform: translateY(6px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Modal / popover exit helper (paired with usePresence in code). */
+.polish-exiting { animation: popOut var(--dur-exit) var(--ease-exit) both !important; }
+@keyframes popOut {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.975) translateY(4px); }
+}
+.polish-exiting-fade { animation: fadeOut var(--dur-exit) ease-in both !important; }
+@keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+
+/* Drag / resize window performance hint */
+.ps-win.is-dragging,
+.ps-win.is-resizing {
+  box-shadow: var(--shadow-lg);
+  transition: box-shadow var(--dur-fast) var(--ease-ui);
+  will-change: transform;
+  user-select: none;
+}
+.ps-win.is-dragging .ps-win-body,
+.ps-win.is-resizing .ps-win-body { pointer-events: none; }
+
+/* Stage-pill check draw + review badge pulse */
+.stage-subagent-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 5px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.stage-subagent-tag.is-live {
+  border-color: var(--brand-border);
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+html[data-theme="pixel"] .stage-subagent-tag,
+html[data-theme="retro-spec"] .stage-subagent-tag { border-radius: 2px; }
+
+/* =========================================================================
+   4. PACKAGE 5 — Component polish
+   ========================================================================= */
+
+/* Segmented filter replacing native <select> in stage log head (tabs style) */
+.log-filter-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.log-filter-seg::-webkit-scrollbar { display: none; }
+.log-filter-seg button {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: calc(var(--radius-sm) - 2px);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-ui), color var(--dur-fast) var(--ease-ui);
+}
+.log-filter-seg button:hover { color: var(--text-primary); }
+.log-filter-seg button.active {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Keycap hints */
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  line-height: 1;
+  box-shadow: 0 1px 0 var(--border-strong);
+}
+
+/* Improved empty state base */
+.polish-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 22px 12px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.polish-empty svg { opacity: 0.5; }
+
+/* Semantic accent stripe on cards (left 3px bar) — used by repair/confirm/special cards */
+.repair-card,
+.confirm-card,
+.proposal-card {
+  border-left-width: 3px;
+  transition: border-color var(--dur-ui) var(--ease-ui), background var(--dur-ui) var(--ease-ui), box-shadow var(--dur-ui) var(--ease-ui);
+}
+
+/* Confirm card countdown ring-ish smooth bar */
+.confirm-timer-fill { transition: width 1s linear, background var(--dur-ui) var(--ease-ui); }
+
+/* =========================================================================
+   5. REVIEW TREE — branching sub-agent review visualization
+   ========================================================================= */
+.stage-ribbon-wrap {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+}
+.stage-ribbon-wrap .stage-ribbon { border-bottom: none; }
+.stage-review-strip {
+  border-top: 1px dashed var(--border);
+  padding: 0 12px;
+}
+.stage-review-strip-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 5px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  text-align: left;
+}
+.stage-review-strip-btn:hover { color: var(--text-primary); }
+.stage-review-strip-btn .srs-rail {
+  width: 10px;
+  height: 10px;
+  border-left: 2px solid var(--border-strong);
+  border-bottom: 2px solid var(--border-strong);
+  border-bottom-left-radius: 4px;
+  margin-left: 2px;
+  margin-top: -4px;
+  flex: none;
+}
+.stage-review-strip-btn.is-live .srs-rail { border-color: var(--brand); }
+.srs-title { font-weight: 600; color: var(--text-primary); display: inline-flex; align-items: center; gap: 6px; }
+.srs-live {
+  font-size: 9.5px;
+  font-weight: 600;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  border: 1px solid var(--brand-border);
+}
+.srs-meta { color: var(--text-muted); font-size: 10.5px; }
+.srs-chev { margin-left: auto; color: var(--text-muted); display: inline-flex; }
+.stage-review-popover .workbench-popover-body { padding: 9px 12px 6px; }
+.stage-review-popover .rt-leaf-detail { overflow-wrap: anywhere; }
+.stage-review-popover .rt-round-node,
+.stage-review-popover .rt-leaf-toggle { position: relative; padding-inline-end: 20px; }
+.stage-review-popover .rt-chev,
+.stage-review-popover .rt-leaf-toggle .disclosure-chevron {
+  position: absolute;
+  inset-inline-end: 5px;
+  top: calc(50% - 6px);
+}
+
+/* Tree core */
+.review-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+  min-width: 0;
+}
+.review-tree.is-empty { color: var(--text-muted); font-size: 11.5px; }
+.rt-empty-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 2px;
+  color: var(--text-muted);
+}
+.rt-root-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rt-root-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 12.5px;
+}
+.rt-root-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  color: var(--brand);
+}
+.rt-root-pill.is-live .rt-root-mark {
+  border-color: var(--brand-border);
+  background: var(--brand-soft);
+}
+.rt-root-actions { display: inline-flex; align-items: center; gap: 4px; }
+.rt-toggle-btn { font-size: 10.5px; padding: 2px 7px; height: 22px; }
+.rt-toggle-btn.is-active { border-color: var(--brand-border); color: var(--brand); background: var(--brand-soft); }
+
+/* Trunk + round nodes + branches (real tree connectors via CSS borders + elbow arm) */
+.rt-trunk {
+  position: relative;
+  margin-left: 10px;
+  padding-left: 18px;
+  border-left: 1.5px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+}
+.rt-trunk > .ui-disclosure { margin-left: -18px; }
+.rt-round-group { padding-left: 18px; }
+.rt-round-wrap { position: relative; padding-bottom: 6px; }
+.rt-junction {
+  position: absolute;
+  left: -18px;
+  top: 14px;
+  width: 14px;
+  height: 1.5px;
+  background: var(--border-strong);
+}
+.rt-round-node-wrap { position: relative; }
+.rt-round-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 7px 3px 3px;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  max-width: 100%;
+  flex-wrap: wrap;
+  transition: border-color var(--dur-fast) var(--ease-ui), background var(--dur-fast) var(--ease-ui), transform 90ms var(--ease-ui);
+}
+.rt-round-node:hover { border-color: var(--border-strong); background: var(--bg-hover); }
+.rt-round-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  font-size: 11.5px;
+  color: var(--text-primary);
+}
+.rt-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px;
+  border-radius: 99px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.rt-pill.is-pass { background: var(--ok-callout-bg); color: var(--ok-callout-fg); }
+.rt-pill.is-advisory { background: var(--warn-callout-bg); color: var(--warn-callout-fg); }
+.rt-pill.is-fail { background: var(--err-callout-bg); color: var(--err-callout-fg); }
+.rt-pill.is-running { background: var(--brand-soft); color: var(--brand); }
+.rt-pill.is-muted { background: var(--bg-subtle); color: var(--text-muted); }
+.rt-round-meta { font-size: 10px; color: var(--text-muted); }
+.rt-chev { display: inline-flex; color: var(--text-muted); }
+
+/* Branches container: leaves grow from the round's own tree line */
+.rt-branches {
+  position: relative;
+  margin-left: 12px;
+  padding: 4px 0 4px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rt-spine {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 14px;
+  width: 1.5px;
+  background: var(--border-strong);
+  border-radius: 2px;
+}
+.rt-leaf {
+  position: relative;
+}
+.rt-branch-arm {
+  position: absolute;
+  left: -16px;
+  top: 15px;
+  width: 13px;
+  height: 10px;
+  border-left: 1.5px solid var(--border-strong);
+  border-bottom: 1.5px solid var(--border-strong);
+  border-bottom-left-radius: 7px;
+  background: transparent;
+}
+.rt-leaf-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 3px 8px 3px 6px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  min-width: 0;
+  transition: background var(--dur-fast) var(--ease-ui), border-color var(--dur-fast) var(--ease-ui);
+}
+.rt-leaf-card:has(.rt-leaf-toggle:hover) { background: var(--bg-subtle); border-color: var(--border); }
+.rt-leaf-toggle {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  padding: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.rt-leaf-toggle:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+.rt-leaf-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.rt-leaf-status { display: inline-flex; align-items: center; }
+.rt-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  display: inline-block;
+}
+.rt-leaf.is-running .rt-dot {
+  background: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+  animation: rtPulse 1.2s ease-in-out infinite;
+}
+@keyframes rtPulse { 0%,100% { box-shadow: 0 0 0 2px var(--brand-soft); } 50% { box-shadow: 0 0 0 5px transparent; } }
+.rt-leaf.is-pass .rt-dot { background: var(--green); }
+.rt-leaf.is-advisory .rt-dot { background: var(--yellow); }
+.rt-leaf.is-verified_failure .rt-dot { background: var(--red); }
+.rt-leaf.is-reused .rt-dot { background: var(--text-muted); }
+.rt-leaf-name { font-weight: 500; color: var(--text-primary); font-size: 11.5px; }
+.rt-leaf-meta { font-size: 10px; color: var(--text-muted); margin-left: auto; white-space: nowrap; }
+.rt-mini-badge { font-size: 9.5px; padding: 0 5px; line-height: 1.6; height: auto; }
+.rt-mini-badge.is-pass { background: var(--ok-callout-bg); color: var(--ok-callout-fg); border: 0; }
+.rt-mini-badge.is-advisory { background: var(--warn-callout-bg); color: var(--warn-callout-fg); border: 0; }
+.rt-mini-badge.is-verified_failure,
+.rt-mini-badge.is-unavailable { background: var(--err-callout-bg); color: var(--err-callout-fg); border: 0; }
+.rt-mini-badge.is-running { background: var(--brand-soft); color: var(--brand); border: 0; }
+.rt-mini-badge.is-completed,
+.rt-mini-badge.is-reused { background: var(--bg-subtle); color: var(--text-muted); border: 0; }
+.rt-leaf-preview {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-left: 12px;
+}
+.rt-leaf-detail {
+  margin-top: 2px;
+  margin-left: 12px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rt-detail-summary { margin: 0; white-space: pre-wrap; line-height: 1.5; color: var(--text-secondary); font-size: 11px; }
+.rt-detail-muted { margin: 0; color: var(--text-muted); font-size: 10.5px; }
+.rt-issues { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.rt-issues li { display: flex; flex-direction: column; gap: 1px; }
+.rt-sev {
+  align-self: flex-start;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--err-callout-bg);
+  color: var(--err-callout-fg);
+}
+.rt-sev.is-advisory,
+.rt-sev.is-minor { background: var(--warn-callout-bg); color: var(--warn-callout-fg); }
+.rt-sev-desc { font-size: 10.5px; color: var(--text-secondary); line-height: 1.4; }
+
+/* Repair dispatch branch (round result -> main-line fix work) */
+.rt-repair-branch { position: relative; }
+.rt-branch-arm.is-repair {
+  border-left-style: dashed;
+  border-bottom-style: dashed;
+  left: -16px;
+  top: 14px;
+  height: 9px;
+}
+.rt-repair-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--yellow-soft);
+  border: 1px dashed var(--yellow-border);
+  color: var(--text-primary);
+  font-size: 10.8px;
+  flex-wrap: wrap;
+}
+.rt-repair-card .badge { font-size: 9.5px; padding: 0 5px; }
+
+/* Specialists sub-tree */
+.rt-specialists { margin-top: 2px; padding-top: 6px; border-top: 1px dashed var(--border); }
+.rt-sp-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 2px;
+}
+.rt-sp-branches { margin-left: 8px; }
+
+/* Compact ribbon strip variant */
+.review-tree-card .review-tree { padding: 2px 0; }
+.review-tree-card { padding: 10px 12px; }
+.review-tree-card:focus { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+.stage-review-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--text-secondary); font-size: 12px; }
+
+/* Pixel + retro-spec adaptation for tree hard edges */
+html[data-theme="pixel"] .rt-round-node,
+html[data-theme="pixel"] .rt-leaf-card,
+html[data-theme="pixel"] .rt-pill,
+html[data-theme="retro-spec"] .rt-round-node,
+html[data-theme="retro-spec"] .rt-leaf-card,
+html[data-theme="retro-spec"] .rt-pill,
+html[data-theme="retro-spec"] .rt-repair-card { border-radius: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rt-dot { animation: none !important; }
+}
+
+
+/* =========================================================================
+   6. Shell & panel micro-polish
+   ========================================================================= */
+.tab-btn,
+.nav-item,
+.btn,
+.foot-btn,
+.log-filter-seg button {
+  -webkit-tap-highlight-color: transparent;
+}
+.composer-send-btn,
+.composer-box {
+  transition: border-color var(--dur-ui) var(--ease-ui), box-shadow var(--dur-ui) var(--ease-ui), background var(--dur-ui) var(--ease-ui);
+}
+.composer-box:focus-within {
+  border-color: var(--brand-border);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+}
+.stage-stepper-wrap { scrollbar-width: none; }
+.stage-stepper-wrap::-webkit-scrollbar { display: none; }
+@media (pointer: coarse) {
+  .stage-dur { display: none; }
+  .stage-pill { gap: 5px; }
+  .ps-win-btn { min-width: 28px; min-height: 28px; }
+}
+
+
+/* =========================================================================
+   7. Circular-mask theme reveal (View Transitions API, feathered radial mask)
+   ========================================================================= */
+html.theme-mask-active::view-transition-group(root) {
+  animation: none;
+  transform: none;
+}
+html.theme-mask-active::view-transition-image-pair(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.theme-mask-active::view-transition-old(root),
+html.theme-mask-active::view-transition-new(root) {
+  animation-duration: var(--theme-mask-dur, 820ms);
+  animation-timing-function: cubic-bezier(0.32, 0.08, 0.16, 1);
+  animation-fill-mode: both;
+  mix-blend-mode: normal;
+}
+/* Old theme stays completely still underneath (no cross-fade, no drift). */
+html.theme-mask-active::view-transition-old(root) {
+  z-index: 1;
+  animation: none;
+  opacity: 1;
+}
+html.theme-mask-active::view-transition-new(root) {
+  z-index: 2;
+  animation-name: themeMaskReveal;
+}
+html.theme-mask-soft::view-transition-new(root) {
+  animation-name: themeMaskSoftReveal;
+  animation-timing-function: linear;
+  clip-path: none;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-image: radial-gradient(
+    circle at var(--theme-mask-x, 50%) var(--theme-mask-y, 50%),
+    #000 calc(max(0, var(--theme-mask-p, 0)) * var(--theme-mask-r, 1500px) - 24px),
+    transparent calc(max(0, var(--theme-mask-p, 0)) * var(--theme-mask-r, 1500px) + 24px)
+  );
+  mask-image: radial-gradient(
+    circle at var(--theme-mask-x, 50%) var(--theme-mask-y, 50%),
+    #000 calc(max(0, var(--theme-mask-p, 0)) * var(--theme-mask-r, 1500px) - 24px),
+    transparent calc(max(0, var(--theme-mask-p, 0)) * var(--theme-mask-r, 1500px) + 24px)
+  );
+}
+@keyframes themeMaskReveal {
+  0% { clip-path: circle(0px at var(--theme-mask-x, 50%) var(--theme-mask-y, 50%)); }
+  12% { clip-path: circle(calc(var(--theme-mask-r, 1100px) * 0.06) at var(--theme-mask-x, 50%) var(--theme-mask-y, 50%)); }
+  24% { clip-path: circle(calc(var(--theme-mask-r, 1100px) * 0.18) at var(--theme-mask-x, 50%) var(--theme-mask-y, 50%)); }
+  36% { clip-path: circle(calc(var(--theme-mask-r, 1100px) * 0.31) at var(--theme-mask-x, 50%) var(--theme-mask-y, 50%)); }
+  48% { clip-path: circle(calc(var(--theme-mask-r, 1100px) * 0.44) at var(--theme-mask-x, 50%) var(--theme-mask-y, 50%)); }
+  60% { clip-path: circle(calc(var(--theme-mask-r, 1100px) * 0.57) at var(--theme-mask-x, 50%) var(--theme-mask-y, 50%)); }
+  72% { clip-path: circle(calc(var(--theme-mask-r, 1100px) * 0.70) at var(--theme-mask-x, 50%) var(--theme-mask-y, 50%)); }
+  84% { clip-path: circle(calc(var(--theme-mask-r, 1100px) * 0.83) at var(--theme-mask-x, 50%) var(--theme-mask-y, 50%)); }
+  93% { clip-path: circle(calc(var(--theme-mask-r, 1100px) * 0.94) at var(--theme-mask-x, 50%) var(--theme-mask-y, 50%)); }
+  100% { clip-path: circle(var(--theme-mask-r, 150vmax) at var(--theme-mask-x, 50%) var(--theme-mask-y, 50%)); }
+}
+/* Progress-envelope keyframes: gentle ramp-up (0–20%), steady linear glide (20–78%), soft landing (78–100%).
+   Drives --theme-mask-p so every radius stop expands at a visually uniform edge speed. */
+@keyframes themeMaskSoftReveal {
+  0% { --theme-mask-p: 0; }
+  10% { --theme-mask-p: 0.03; }
+  20% { --theme-mask-p: 0.10; }
+  32% { --theme-mask-p: 0.22; }
+  44% { --theme-mask-p: 0.35; }
+  56% { --theme-mask-p: 0.48; }
+  68% { --theme-mask-p: 0.62; }
+  78% { --theme-mask-p: 0.75; }
+  88% { --theme-mask-p: 0.88; }
+  95% { --theme-mask-p: 0.96; }
+  100% { --theme-mask-p: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.theme-mask-active::view-transition-old(root),
+  html.theme-mask-active::view-transition-new(root) { animation: none !important; }
+}
+
+/* 10-theme popover: wider grid with scroll guard for short viewports */
+.theme-popover-menu { width: 312px !important; max-height: min(70vh, 520px); overflow-y: auto; }
+.theme-grid.is-many { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-height: 560px) {
+  .theme-popover-menu { max-height: 62vh; }
+}
+
+
+/* Ribbon safety: the stepper scrolls horizontally on its own so the total-duration pill can never be clipped. */
+.stage-ribbon { overflow-x: hidden; }
+.stage-ribbon .stage-stepper-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 1px;
+}
+.stage-ribbon .stage-stepper-wrap::-webkit-scrollbar { display: none; }
+.stage-ribbon .total-dur-pill,
+.stage-ribbon .stage-interrupt-hint {
+  position: static;
+  flex: 0 0 auto;
+  box-shadow: none;
+  margin-left: 0;
+}
+html[data-theme="retro-spec"] .stage-ribbon .stage-pill { letter-spacing: 0; }
+html[data-theme="retro-spec"] .stage-ribbon { background-image: none; border-bottom: 2px solid var(--border-strong); }
+
+/* Settings team-number warning badge: token-driven so it adapts to every theme (no inline colors). */
+.settings-team-warn {
+  background: var(--warn-callout-bg);
+  color: var(--warn-callout-fg);
+  border-color: transparent;
+}
+.stage-run-log-head .log-filter-seg { margin-left: auto; }

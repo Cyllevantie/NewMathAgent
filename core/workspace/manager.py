@@ -370,6 +370,8 @@ class WorkspaceManager:
         *,
         category: WorkspaceCategory | None = None,
         latex_packages: Sequence[str] | str | None = None,
+        output_dir: str = "",
+        team_number: str = "",
     ) -> ProjectMeta:
         """Safely import a `.zip` archive into a new workspace after zip-slip and size checks."""
         archive = Path(zip_path).resolve()
@@ -421,6 +423,8 @@ class WorkspaceManager:
             uploaded_files=uploads,
             category=category,
             latex_packages=latex_packages,
+            output_dir=output_dir,
+            team_number=team_number,
         )
 
     def get_workspace(self, project_id: str) -> ProjectMeta:
@@ -516,6 +520,22 @@ class WorkspaceManager:
         updated = meta.model_copy(update=updates)
         _atomic_write_text(ws.project_json, updated.model_dump_json(indent=2))
         return updated
+
+    def update_workspace_latex_packages(
+        self, project_id: str, selected: Sequence[str] | str | None
+    ) -> tuple[ProjectMeta, list[str]]:
+        """Persist optional LaTeX package selection for an existing workspace.
+
+        Updates `project.json`, `work/config/latex_packages.{json,tex,md}` and mirrors TeX flags
+        into `work/paper/{_base,base}/latex_packages.tex` so U5 prompt fingerprints, mechanical
+        package checks, and `mcp_compile_tex` all read the exact same set.
+        """
+        meta = self.get_workspace(project_id)
+        ws = self.workspace_paths(project_id)
+        normalized = write_latex_package_config(ws, selected, contest=meta.contest)
+        updated = meta.model_copy(update={"latex_packages": normalized, "updated_at": utc_now_iso()})
+        _atomic_write_text(ws.project_json, updated.model_dump_json(indent=2))
+        return updated, normalized
 
     def list_workspaces(
         self,

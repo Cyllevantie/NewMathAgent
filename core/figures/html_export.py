@@ -16,6 +16,9 @@ from typing import Any, Sequence
 
 import pymupdf
 
+from core.contracts.app_paths import AppPaths
+from core.runner.runtime_config import load_runtime, manual_executable
+
 _PT_PER_MM = 72.0 / 25.4
 _WINDOWS_BROWSERS = (
     Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
@@ -40,8 +43,14 @@ class HtmlExportResult:
     error: str = ""
 
 
-def find_headless_browser() -> str | None:
+def find_headless_browser(paths: AppPaths | None = None) -> str | None:
     """Locate Chrome or Edge on PATH or standard Windows install directories."""
+    configured = load_runtime(paths).browser
+    if configured:
+        try:
+            return manual_executable("browser", configured)
+        except (ValueError, OSError):
+            return None
     for name in ("chrome", "chrome.exe", "google-chrome", "msedge", "msedge.exe", "chromium"):
         found = shutil.which(name)
         if found:
@@ -1563,9 +1572,10 @@ def export_html_to_pdf(
     run_dom_audit: bool = False,
     max_aspect_ratio: float = 1.08,
     diagram_role_order: bool = True,
+    browser_executable: str | None = None,
 ) -> HtmlExportResult:
     """Export an HTML diagram to true vector PDF via headless Chrome/Edge with width metadata and geometry audit."""
-    browser = find_headless_browser()
+    browser = browser_executable or find_headless_browser()
     if not browser:
         return HtmlExportResult(
             ok=False,

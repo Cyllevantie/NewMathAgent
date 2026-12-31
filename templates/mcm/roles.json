@@ -112,7 +112,8 @@
       "page_kind": "body",
       "source_headings": [],
       "heading_policy": "outline_tasks",
-      "outline_driven": true
+      "outline_driven": true,
+      "barrier_before": true
     },
     "sensitivity": {
       "label": "Sensitivity, Robustness, and Error Analysis",
@@ -125,7 +126,8 @@
       "page_kind": "body",
       "heading_policy": "outline_sensitivity",
       "source_headings": [],
-      "emitted_headings": []
+      "emitted_headings": [],
+      "barrier_before": true
     },
     "evaluation": {
       "label": "Model Evaluation and Further Discussion",
@@ -142,7 +144,8 @@
         "Model Evaluation and Further Discussion",
         "Model Evaluation and Further Discussion",
         "Strengths and Limitations"
-      ]
+      ],
+      "barrier_before": true
     },
     "letter": {
       "label": "Deliverable document (memo/letter/article/brief/flyer/guidance)",
@@ -170,7 +173,8 @@
       "emitted_headings": [
         "References"
       ],
-      "marker": "\\referencesen"
+      "marker": "\\referencesen",
+      "barrier_before": true
     },
     "appendix": {
       "label": "Appendix",

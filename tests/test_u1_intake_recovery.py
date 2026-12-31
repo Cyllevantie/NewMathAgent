@@ -100,14 +100,16 @@ def test_outage_does_not_look_like_no_matches_or_invalid_doi(ctx, code):
         return httpx.Response(code, headers={"Retry-After": "120"})
 
     with httpx.Client(transport=httpx.MockTransport(source)) as http:
-        for term in ("one", "two", "three"):
+        for idx, term in enumerate(("one", "two", "three")):
             res = lit.handle_search_papers(ctx, {"query": term}, http_client=http)
-            assert not res["ok"] and res["status"] == "unavailable" and len(res["source_errors"]) == 3
+            assert not res["ok"] and res["status"] == "unavailable" and len(res["source_errors"]) == 4
+            # Later batches are short-circuited by the per-source cooldown without any HTTP call.
+            assert res["cooldown_only"] is (idx > 0)
         verify = lit.handle_register_citation(ctx, {"cite_key": "a", "doi": "10.1000/one"}, http_client=http)
         assert not verify["verified"] and verify["status"] == "unavailable"
         if code == 429:
             assert verify["retry_after_s"] >= 119
-    assert list(counts.values()) == [1, 1, 1] and not ctx.ws.literature_ledger_json.is_file()
+    assert list(counts.values()) == [1, 1, 1, 1] and not ctx.ws.literature_ledger_json.is_file()
 
 
 def test_service_recovers_after_cooldown_and_another_source_can_work(ctx, monkeypatch):
@@ -134,18 +136,59 @@ def test_service_recovers_after_cooldown_and_another_source_can_work(ctx, monkey
         assert calls["api.crossref.org"] == 2
 
 
+def test_dblp_202_is_skipped_and_openalex_answers(ctx):
+    calls = []
+
+    def source(req):
+        calls.append(req.url.host)
+        if req.url.host == "dblp.org":
+            return httpx.Response(202, text="<title>Making sure you are not a bot!</title>")
+        if req.url.host == "api.openalex.org":
+            return httpx.Response(200, json={"results": [{
+                "display_name": "OpenAlex paper on heat flow", "publication_year": 2023,
+                "doi": "https://doi.org/10.1000/oa", "is_retracted": False,
+                "authorships": [{"author": {"display_name": "A. Author"}}],
+                "primary_location": {"source": {"display_name": "Heat Journal"}},
+            }]})
+        if req.url.host == "api.crossref.org":
+            return httpx.Response(503)
+        return httpx.Response(429)
+
+    with httpx.Client(transport=httpx.MockTransport(source)) as http:
+        result = lit.handle_search_papers(ctx, {"query": "heat flow", "limit": 3}, http_client=http)
+    assert result["ok"] and result["status"] == "partial"
+    assert result["papers"][0]["source"] == "openalex"
+    assert "dblp" not in result["source_errors"]  # bot-check 202 counts as skipped, not outage
+
+
+def test_cooldown_only_batches_do_not_trip_the_u1_hard_stop(ctx):
+    """One real timeout followed by cooldown-bounced batches must not block U1 (run_o 119s stop)."""
+    monitor = U1Progress(ctx.ws)
+    real_outage = {"ok": False, "status": "unavailable", "cooldown_only": False}
+    bounced = {"ok": False, "status": "unavailable", "cooldown_only": True}
+    tool_batch(monitor, "search_papers", [({"query": "q1"}, real_outage)])
+    for i in range(5):
+        tool_batch(monitor, "search_papers", [({"query": f"q{i+2}"}, bounced)])
+    assert monitor.unresolved_literature()  # service outage is still surfaced in the handoff
+    # A third batch backed by real HTTP failures still stops the turn.
+    monitor2 = U1Progress(ctx.ws)
+    with pytest.raises(RepeatedToolLoop):
+        for i in range(3):
+            tool_batch(monitor2, "search_papers", [({"query": f"x{i}"}, real_outage)])
+
+
 def test_empty_results_cached_but_distinct_from_outage(ctx):
     calls = []
 
     def empty(req):
         calls.append(req.url)
-        return httpx.Response(200, json={"message": {"items": []}, "data": [], "result": {"hits": {}}})
+        return httpx.Response(200, json={"message": {"items": []}, "data": [], "results": [], "result": {"hits": {}}})
 
     with httpx.Client(transport=httpx.MockTransport(empty)) as http:
         for _ in range(3):
             result = lit.handle_search_papers(ctx, {"query": "empty"}, http_client=http)
             assert result["ok"] and result["status"] == "empty" and result["count"] == 0
-    assert len(calls) == 3
+    assert len(calls) == 4  # crossref, semantic_scholar, openalex, dblp
 
 
 def test_same_doi_has_one_verification_and_one_stable_ledger_key(ctx):
@@ -579,7 +622,7 @@ def test_parallel_synonyms_do_not_race_source_cooldown(ctx):
         results = list(pool.map(lambda i: lit.handle_search_papers(ctx, {"query": f"topic {i}"},
                                                                   http_client=client), range(8)))
     assert all(row["status"] == "unavailable" for row in results)
-    assert len(calls) == 3 and list(calls.values()) == [1, 1, 1]
+    assert len(calls) == 4 and list(calls.values()) == [1, 1, 1, 1]
 
 
 def test_failed_queries_and_registration_cannot_silently_finish(ctx):

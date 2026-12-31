@@ -2,3 +2,4 @@ tools/build_zcode_runtime/patches/*.patch text eol=lf
 # Prompt assets are byte-budgeted; keep LF so Windows checkouts match the budget.
 skills/**/SKILL.md text eol=lf
 skills/_references/*.md text eol=lf
+templates/**/writing_guide.md text eol=lf

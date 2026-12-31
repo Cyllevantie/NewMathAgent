@@ -1,7 +1,7 @@
 /* Interactive figure stage with point/box annotation, 8-handle resize, below-box auto-grow editor, and composer sync. */
 
-import { useEffect, useRef, useState } from "react";
-import { clampPct, detectRegionLabel, pointFrameBounds, type BoxBounds } from "../../lib/figureGeometry";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { clampPct, coordinateRegionLabel, pointFrameBounds, type BoxBounds } from "../../lib/figureGeometry";
 import { useFigureStudio } from "../../state/FigureStudioContext";
 import { useStudio } from "../../state/StudioContext";
 import type { FigurePin, ViewerWindow } from "../../types/studio";
@@ -25,7 +25,6 @@ interface PinOverride {
 
 export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
   const {
-    atlasTemplates,
     atlasPalette,
     openFileLocation,
     setViewerDraftPin,
@@ -41,6 +40,44 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
   const figStudio = useFigureStudio();
 
   const stageRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const readImageRect = () => {
+    const graphic = stageRef.current?.querySelector("img, svg[data-diagram]");
+    if (graphic instanceof HTMLImageElement && !graphic.naturalWidth) return null;
+    const rect = graphic?.getBoundingClientRect();
+    return rect && rect.width > 0 && rect.height > 0 ? rect : null;
+  };
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    const layer = overlayRef.current;
+    if (!stage || !layer) return;
+    const layoutPins = () => {
+      const image = readImageRect();
+      layer.style.visibility = image ? "visible" : "hidden";
+      if (!image) return;
+      const outer = stage.getBoundingClientRect();
+      layer.style.left = `${image.left - outer.left - stage.clientLeft}px`;
+      layer.style.top = `${image.top - outer.top - stage.clientTop}px`;
+      layer.style.width = `${image.width}px`;
+      layer.style.height = `${image.height}px`;
+    };
+    const observer = new ResizeObserver(layoutPins);
+    observer.observe(stage);
+    const watch = () => {
+      const graphic = stage.querySelector("img, svg[data-diagram]");
+      if (graphic) observer.observe(graphic);
+      layoutPins();
+    };
+    const changes = new MutationObserver(watch);
+    changes.observe(stage, { childList: true, subtree: true });
+    stage.addEventListener("load", layoutPins, true);
+    watch();
+    return () => {
+      observer.disconnect();
+      changes.disconnect();
+      stage.removeEventListener("load", layoutPins, true);
+    };
+  }, [vw.previewUrl]);
   const draftInputRef = useRef<HTMLInputElement>(null);
   const dragCleanupRef = useRef<(() => void) | null>(null);
   const [draftNote, setDraftNote] = useState("");
@@ -86,12 +123,11 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
     ) {
       return;
     }
-    const stageEl = stageRef.current;
-    if (!stageEl) return;
-    const rect = stageEl.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
+    const rect = readImageRect();
+    if (!rect) return;
     const sx = e.clientX;
     const sy = e.clientY;
+    if (sx < rect.left || sx > rect.right || sy < rect.top || sy > rect.bottom) return;
     let cx = sx;
     let cy = sy;
     let moved = false;
@@ -150,7 +186,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
           y2,
           cx: Math.round((x1 + x2) / 2),
           cy: Math.round((y1 + y2) / 2),
-          regionLabel: detectRegionLabel(vw.tplId, (x1 + x2) / 2, (y1 + y2) / 2, box, atlasTemplates),
+          regionLabel: coordinateRegionLabel((x1 + x2) / 2, (y1 + y2) / 2, box),
           note: "",
         });
       } else {
@@ -160,7 +196,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
           mode: "point",
           cx: xPct,
           cy: yPct,
-          regionLabel: detectRegionLabel(vw.tplId, xPct, yPct, null, atlasTemplates),
+          regionLabel: coordinateRegionLabel(xPct, yPct, null),
           note: "",
         });
       }
@@ -180,9 +216,8 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
     e.preventDefault();
     e.stopPropagation();
 
-    const stageEl = stageRef.current;
-    if (!stageEl) return;
-    const rect = stageEl.getBoundingClientRect();
+    const rect = readImageRect();
+    if (!rect) return;
     if (rect.width <= 0 || rect.height <= 0) return;
     const startX = e.clientX;
     const startY = e.clientY;
@@ -249,13 +284,13 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
             y2: curBox.y2,
             cx: curPt.cx,
             cy: curPt.cy,
-            regionLabel: detectRegionLabel(vw.tplId, curPt.cx, curPt.cy, curBox, atlasTemplates),
+            regionLabel: coordinateRegionLabel(curPt.cx, curPt.cy, curBox),
           });
         } else {
           updateFigPinGeometry(vw.id, pin.id, {
             cx: curPt.cx,
             cy: curPt.cy,
-            regionLabel: detectRegionLabel(vw.tplId, curPt.cx, curPt.cy, null, atlasTemplates),
+            regionLabel: coordinateRegionLabel(curPt.cx, curPt.cy, null),
           });
         }
       }
@@ -272,9 +307,8 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
-    const stageEl = stageRef.current;
-    if (!stageEl) return;
-    const rect = stageEl.getBoundingClientRect();
+    const rect = readImageRect();
+    if (!rect) return;
     if (rect.width <= 0 || rect.height <= 0) return;
     const startX = e.clientX;
     const startY = e.clientY;
@@ -328,7 +362,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
           y2: cur.y2,
           cx,
           cy,
-          regionLabel: detectRegionLabel(vw.tplId, cx, cy, cur, atlasTemplates),
+          regionLabel: coordinateRegionLabel(cx, cy, cur),
         });
       }
     };
@@ -434,6 +468,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
             fitContain
           />
 
+        <div ref={overlayRef} className="fig-pins-layer">
         {liveDragBox && (
           <div
             className="fig-draft-box"
@@ -611,7 +646,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
               <div
                 className="fig-pin-popover"
                 data-fig-popover={vw.id}
-                style={{ left: `${popLeft}%`, top: `${popTop}%` }}
+                style={{ left: `clamp(0px, ${popLeft}%, max(0px, 100% - 252px))`, top: `clamp(0px, ${popTop}%, max(0px, 100% - 78px))` }}
                 onPointerDown={(e) => e.stopPropagation()}
               >
                 <div className="fig-pin-pop-head">
@@ -626,7 +661,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
                     value={draftNote}
                     onChange={(e) => setDraftNote(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter") {
+                      if (e.key === "Enter" && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) {
                         e.preventDefault();
                         handleConfirmDraft();
                       } else if (e.key === "Escape") {
@@ -656,6 +691,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
             </>
           );
         })()}
+        </div>
       </div>
       </div>
 

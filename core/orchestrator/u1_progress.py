@@ -179,7 +179,15 @@ class U1Progress(TurnProgress):
         if self._outages:
             self._service_outage = True
         if self._outages >= 3:
-            raise RepeatedToolLoop("U1 文献来源连续 3 批未能完成检索，已保留台账，待服务恢复。", blocked=True)
+            # A batch whose every source was merely cooling down never issued a network
+            # request; it must not count toward the hard stop (run_o stopped at 119s because
+            # one Crossref timeout paused the source and the next two batches were bounced).
+            cooldown_only = all(
+                r.get("status") == "unavailable" and (r.get("cooldown_only") or r.get("blocked_by_cooldown"))
+                for r in results
+            )
+            if not cooldown_only:
+                raise RepeatedToolLoop("U1 文献来源连续 3 批未能完成检索，已保留台账，待服务恢复。", blocked=True)
         if self._no_new >= 6 and all("papers" in r for r in results):
             raise RepeatedToolLoop("U1 连续 6 批未增加可选文献，停止重复检索。")
         if self._after_target >= 10:

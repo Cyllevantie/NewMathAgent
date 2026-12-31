@@ -60,7 +60,7 @@ def _extract_paper_numbers(paper_dir: Path) -> tuple[list[float], set[str]]:
             continue
         text = tex.read_text(encoding="utf-8-sig", errors="replace")
         cleaned = "\n".join(re.sub(r"(?<!\\)%.*$", "", ln) for ln in text.splitlines())
-        keys.update(re.findall(r"\\ResultValue\s*\{([a-z][a-z0-9_.-]*)\}", cleaned))
+        keys.update(re.findall(r"\\ResultValue\s*\{([A-Za-z][A-Za-z0-9_.-]*)\}", cleaned))
         for m in _NUM_RE.finditer(cleaned):
             try:
                 val = float(m.group(1))

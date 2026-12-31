@@ -176,6 +176,16 @@ def _paper(ws, contest):
         symbols = ws.paper_sections_dir / "4_symbols.tex"
         symbols.write_text(symbols.read_text(encoding="utf-8").replace(
             "$<S_1>$ & <含义：只写「是什么」，不写单位> & <单位>", "$x$ & 调度量 & 件"), encoding="utf-8")
+        for _ph in paper.rglob("*.tex"):
+            _t = _ph.read_text(encoding="utf-8")
+            _t = _t.replace("<论文标题>", "单资源调度线性规划与需求扰动边际成本研究")
+            _t = _t.replace("<建模约定一>", "单位调度费用在计划期内保持不变").replace(
+                "<建模约定二>", "需求在排程前已全部确定").replace(
+                "<建模约定三>", "供应上限在计划期内保持不变")
+            _t = _t.replace("<物理或数据依据>", "由合同记录的日费率与订单数据支撑")
+            _t = _t.replace("<对应子问题模型>", "问题一与问题二")
+            _t = _t.replace("<模型适用范围>", "供应上限以内的日调度场景")
+            _ph.write_text(_t, encoding="utf-8")
         (ws.paper_sections_dir / "5_problem1.tex").write_text(
             r"\subsection{问题一：基于线性规划的单位调度模型}" + "\n"
             r"\subsubsection{线性规划目标与约束方程}" + "\n"
@@ -200,6 +210,20 @@ def _paper(ws, contest):
             r"\subsection*{A.1\quad 求解源程序}" + "\n"
             r"对应正文 \ref{sec:restatement} 所属建模部分的核心求解逻辑见随附 Python 源程序 problem\_1.py，"
             "按目标函数与约束构造模型后调用求解器输出调度成本数值，单文件可独立运行复核。" + "\n", encoding="utf-8")
+        (ws.paper_sections_dir / "A1_materials.tex").write_text(
+            "\\begin{tableblock}\n"
+            "{\\small\n"
+            "  {\\fontsize{10.5pt}{12.6pt}\\bfseries 表 3\\quad 支撑材料文件清单\\par}\n"
+            "  \\vspace{0.5em}%\n"
+            "  \\begin{tabular}{@{}p{0.30\\textwidth}p{0.62\\textwidth}@{}}\n"
+            "    \\toprule\n"
+            "    \\textbf{文件} & \\textbf{说明} \\\\\n"
+            "    \\midrule\n"
+            "    problem\\_1.py & 问题一线性规划求解源程序 \\\\\n"
+            "    \\bottomrule\n"
+            "  \\end{tabular}\n"
+            "}\n"
+            "\\end{tableblock}\n", encoding="utf-8")
         for tex in paper.rglob("*.tex"):
             if "_base" not in tex.parts:
                 text, count = normalize_document(tex.read_text(encoding="utf-8"))

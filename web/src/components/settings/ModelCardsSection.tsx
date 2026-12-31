@@ -12,6 +12,7 @@ interface ModelCardsSectionProps {
   onEdit: (card: ModelCardItem) => void;
   onDelete: (card: ModelCardItem) => void;
   collapsible?: boolean;
+  initiallyCollapsed?: boolean;
 }
 
 const API_SHORT: Record<string, string> = {
@@ -48,10 +49,10 @@ function formatContextTag(preset: string, cw?: number): string {
   return "自动 · 最高可用";
 }
 
-export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, onDelete, collapsible = false }: ModelCardsSectionProps) {
+export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, onDelete, collapsible = false, initiallyCollapsed = false }: ModelCardsSectionProps) {
   const [testingIds, setTestingIds] = useState<Set<string>>(() => new Set());
   const [testBadges, setTestBadges] = useState<Record<string, { ok: boolean; text: string }>>({});
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(initiallyCollapsed);
 
   const visibleCards = cards;
 
@@ -93,7 +94,7 @@ export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, on
     <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
         <div>
-          <strong style={{ fontSize: 15 }}>{titlePrefix} 我的模型卡片（一个模型 + 它的 Key）</strong>
+          <strong style={{ fontSize: 15 }}>{titlePrefix} 我的模型卡片</strong>
           <div className="muted" style={{ fontSize: 11.5, marginTop: 2 }}>
             将常用模型存为卡片，下方各阶段、机理图画手与视觉审核可直接下拉选用，无需重复填写地址和 Key
           </div>

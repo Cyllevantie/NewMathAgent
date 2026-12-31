@@ -1,6 +1,61 @@
 /* Core domain types for Studio layout, workspaces, annotations, floating windows, and settings. */
 
-export type ThemeId = "ivory" | "dark" | "sketch" | "blueprint" | "pixel" | "editorial";
+export type ThemeId =
+  | "ivory"
+  | "dark"
+  | "sketch"
+  | "blueprint"
+  | "pixel"
+  | "editorial"
+  | "warm-charcoal"
+  | "studio-stone"
+  | "graphite-carbon"
+  | "retro-spec";
+
+export interface ReviewTrack {
+  key: string;
+  label: string;
+  kind?: string;
+  start_ts?: string;
+  end_ts?: string;
+  duration_s?: number;
+  steps?: number;
+  tools?: number;
+  log_lines?: number;
+  last_message?: string;
+  status: string;
+  summary?: string;
+  issues?: Array<{ code?: string; severity?: string; description?: string }>;
+  verdict_status?: string;
+  reused?: boolean;
+}
+
+export interface ReviewRound {
+  id: string;
+  seq: number;
+  started_at: string;
+  ended_at?: string;
+  duration_s?: number;
+  status: string;
+  verdict_label?: string;
+  issues_count?: number;
+  issue_codes?: string[];
+  repair?: { issue_count?: number; summary?: string; duration_s?: number; steps?: number } | null;
+  tracks: ReviewTrack[];
+  waves?: unknown[];
+}
+
+export interface ReviewStageTree {
+  review_count: number;
+  active_reviews: number;
+  latest_status: string;
+  batches: ReviewRound[];
+  specialists: ReviewTrack[];
+}
+
+export interface ReviewTreeResponse {
+  stages: Record<string, ReviewStageTree>;
+}
 
 export type StageId = "U1" | "U2" | "U3" | "U4" | "U5";
 
@@ -439,6 +494,10 @@ export interface WorkItem {
   stageDurations: Record<StageId, number>;
   logCursor: number;
   stageLogs: Record<StageId, StageLogEntry[]>;
+  truncatedStageLogs?: Record<string, boolean>;
+  stageTodoLogs?: Partial<Record<StageId, StageLogEntry>>;
+  reviewTree?: ReviewTreeResponse | null;
+  reviewTreeFailed?: boolean;
   stageDocs: Record<StageId, StageDoc>;
   messages: ChatMessage[];
   figures: FigureItem[];

@@ -22,8 +22,11 @@ from core.contracts.schemas import ConfirmMode, DecisionsLedger, WorkspaceCatego
 from core.contracts.state_io import CorruptStateFileError, load_validated_json
 from core.orchestrator.ledger import UnitLedger
 from core.workspace.latex_packages import (
+    build_latex_package_guidance,
     latex_package_options_payload,
+    load_selected_latex_packages,
     normalize_latex_packages,
+    paper_latex_package_config_path,
 )
 from core.workspace.manager import (
     UploadedFile,
@@ -34,6 +37,7 @@ from core.workspace.manager import (
 from core.workspace.paths import WorkspacePathViolationError, requires_standalone_ai_statement_dir
 from lib.utils.safe_walk import walk_files
 from lib.utils.upload_guard import MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES, UploadRejected
+from lib.validators.package_integration import latex_packages_used_in_paper
 
 router = APIRouter(tags=["workspaces"])
 logger = logging.getLogger(__name__)
@@ -230,6 +234,8 @@ async def import_workspace_zip(
     u1_confirm_mode: ConfirmMode = Form(default="manual"),
     category: WorkspaceCategory | None = Form(default=None),
     latex_packages: str = Form(default=""),
+    output_dir: str = Form(default=""),
+    team_number: str = Form(default=""),
 ) -> dict[str, Any]:
     """Import a .zip problem package into a new workspace with streaming size caps and zip-slip validation."""
     manager = _manager(request)
@@ -266,6 +272,8 @@ async def import_workspace_zip(
                 u1_confirm_mode=u1_confirm_mode,
                 category=category,
                 latex_packages=selected_packages,
+                output_dir=output_dir,
+                team_number=team_number,
             )
         )
     except UploadRejected as exc:
@@ -279,6 +287,51 @@ async def import_workspace_zip(
         tmp_path.unlink(missing_ok=True)
 
     return {"workspace": meta.model_dump(mode="json")}
+
+
+@router.get("/api/workspaces/{project_id}/latex-packages")
+def get_workspace_latex_packages(project_id: str, request: Request) -> dict[str, Any]:
+    """Return the selected optional LaTeX packages and their organic-writing guide for a workspace."""
+    _, ws, meta = require_workspace(request, project_id)
+    contest = str(getattr(meta, "contest", "") or "cumcm").strip().lower()
+    lang = "en" if contest in ("mcm", "apmcm") else "zh"
+    selected = load_selected_latex_packages(ws)
+    return {
+        "selected": selected,
+        "guide_markdown": build_latex_package_guidance(selected, lang=lang),
+        "options": latex_package_options_payload(),
+        "paper_usage": latex_packages_used_in_paper(ws.work_dir),
+    }
+
+
+@router.put("/api/workspaces/{project_id}/latex-packages")
+async def update_workspace_latex_packages(project_id: str, request: Request) -> dict[str, Any]:
+    """Update the optional LaTeX package selection of an existing workspace before writing/recompiling."""
+    manager = _manager(request)
+    try:
+        body = await request.json()
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail="请求体需为 JSON") from exc
+    values = body.get("selected") if isinstance(body, dict) else None
+    try:
+        selected_preview = normalize_latex_packages(values)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    try:
+        meta, normalized = await anyio.to_thread.run_sync(
+            lambda: manager.update_workspace_latex_packages(project_id, selected_preview)
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="工作区不存在") from exc
+    _, ws, _ = require_workspace(request, project_id)
+    contest = str(meta.contest or "cumcm").strip().lower()
+    lang = "en" if contest in ("mcm", "apmcm") else "zh"
+    return {
+        "selected": normalized,
+        "workspace": meta.model_dump(mode="json"),
+        "guide_markdown": build_latex_package_guidance(normalized, lang=lang),
+        "paper_config_file": str(paper_latex_package_config_path(ws.paper_dir, contest)),
+    }
 
 
 @router.get("/api/workspaces/{project_id}")

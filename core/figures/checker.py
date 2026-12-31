@@ -205,12 +205,12 @@ def check_caption_hygiene(caption: str, *, lang: str = "zh") -> list[dict[str, A
             )
     else:
         word_count = len(text.split())
-        if word_count > 18:
+        if word_count > 16:
             findings.append(
                 {
                     "code": "caption_too_long",
                     "severity": "info",
-                    "description": f"English caption has {word_count} words (>18); keep captions concise and move interpretation into prose.",
+                    "description": f"English caption has {word_count} words (>16); keep captions concise and move interpretation into prose.",
                 }
             )
     return findings
@@ -471,6 +471,7 @@ def inspect_figure(
     caption: str = "",
     template_id: str = "",
     placement: str = "",
+    lang: str = "",
 ) -> FigureCheckResult:
     """Run mechanical geometry/font/AST checks and optional vision review with SHA256 ledger caching."""
     pdf_resolved = pdf_path.resolve()
@@ -587,8 +588,8 @@ def inspect_figure(
             if (
                 "roadmap" in fig_id.lower()
                 and width_mm >= 130.0
-                and 0.0 < pdf_h_mm < 75.0
-                and (width_mm / max(1.0, pdf_h_mm)) > 2.0
+                and 0.0 < pdf_h_mm < 70.0
+                and (width_mm / max(1.0, pdf_h_mm)) > 2.25
             ):
                 issues.append(
                     {
@@ -596,7 +597,7 @@ def inspect_figure(
                         "severity": "major",
                         "description": (
                             f"总技术路线图 `{fig_id}` 高度仅 {pdf_h_mm:.1f}mm（宽 {width_mm:.1f}mm，宽高比 "
-                            f"{width_mm / pdf_h_mm:.2f}），低于 75mm 硬底线。请将印高保底扩展至 ≥80mm（不设上限），"
+                            f"{width_mm / pdf_h_mm:.2f}），低于 70mm 硬底线。请将印高保底扩展至 ≥80mm（不设上限），"
                             "全图保底 ≥10 个独立内容框且每个核心问题/阶段至少拆出 2–3 个递进子框。"
                         ),
                     }
@@ -615,7 +616,13 @@ def inspect_figure(
                 )
 
     if caption:
-        issues.extend(check_caption_hygiene(caption))
+        if not lang:
+            try:
+                from lib.paper_profile import active_language
+                lang = active_language(ws.work_dir, default="zh")
+            except Exception:
+                lang = "zh"
+        issues.extend(check_caption_hygiene(caption, lang=lang))
 
     if track == "physical3d":
         issues.extend(run_physical3d_qa(pdf_resolved, png_path=png_path, placed_width_mm=width_mm))

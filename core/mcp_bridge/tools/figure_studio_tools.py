@@ -311,15 +311,15 @@ def handle_render_html_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> di
         html_rel
         and "roadmap" in out_pdf.stem.lower()
         and res.width_mm >= 130.0
-        and 0.0 < res.height_mm < 75.0
-        and (res.width_mm / max(1.0, res.height_mm)) > 2.0
+        and 0.0 < res.height_mm < 70.0
+        and (res.width_mm / max(1.0, res.height_mm)) > 2.25
     ):
         shallow_issue = {
             "code": "roadmap_too_shallow",
             "severity": "major",
             "description": (
                 f"Full-paper roadmap `{out_pdf.stem}` rendered too flat/small ({res.width_mm:.1f}x{res.height_mm:.1f}mm, "
-                f"w/h={res.width_mm / res.height_mm:.2f}, below 75mm floor). Expand `.fig` canvas height to >=80mm printed "
+                f"w/h={res.width_mm / res.height_mm:.2f}, below 70mm floor). Expand `.fig` canvas height to >=80mm printed "
                 "(no upper cap) with >=10 distinct content boxes (>=2–3 progressive sub-boxes per core question/stage)."
             ),
         }
@@ -343,8 +343,11 @@ def handle_render_html_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> di
         dom_issues.append(sparse_issue)
         dom_audit["issues"] = dom_issues
 
+    blocking = [i for i in combined_geom if str(i.get("severity", "major")) != "info"]
+    ok = bool(res.ok) and not blocking
     return {
-        "ok": res.ok,
+        "ok": ok,
+        "passed": ok,
         "pdf_path": res.pdf_path,
         "png_path": res.png_path,
         "width_mm": res.width_mm,
@@ -352,7 +355,7 @@ def handle_render_html_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> di
         "min_font_pt": res.min_font_pt,
         "geometry_issues": combined_geom,
         "dom_audit": dom_audit,
-        "error": res.error,
+        "error": res.error or ("；".join(str(i.get("code") or i.get("description") or "geometry issue") for i in blocking[:4]) if blocking else ""),
     }
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -122,6 +123,44 @@ def test_studio_settings_and_dir_browser_and_open_location_guard(tmp_path: Path)
             json={"project_id": pid, "path": str(outside), "dry_run": True},
         )
         assert r_forbid.status_code == 403
+
+
+def test_studio_logs_include_latest_stage_todos_outside_the_log_window(tmp_path: Path) -> None:
+    app, _ = _make_app(tmp_path)
+    with TestClient(app) as client:
+        workspace = client.post(
+            "/api/workspaces",
+            data={"name": "Todo logs", "contest": "mcm"},
+            files=[("files", ("problem.txt", b"Problem statement", "text/plain"))],
+        )
+        assert workspace.status_code == 200
+        pid = workspace.json()["workspace"]["project_id"]
+        ws = app.state.workspace_manager.workspace_paths(pid)
+        store = RunLogStore(ws.run_log_jsonl)
+        prefix = "[primary] 工具参数 · TodoWrite "
+        store.append(unit="U4", tag="tool_detail", message=prefix + '{"todos":["旧清单"]}')
+        todos = [{"content": f"任务 {i} " + "核对底图和公式细节" * 10, "status": "pending"} for i in range(20)]
+        message = prefix + json.dumps({"todos": todos}, ensure_ascii=False)
+        assert 2000 < len(message) < 4000
+        latest = store.append(unit="U4", tag="tool_detail", message=message)
+        del store  # Reopen the file without the writer's cached sequence.
+        store = RunLogStore(ws.run_log_jsonl)
+        review = store.append(unit="U4", tag="tool_detail", message='[judge/figure] 工具参数 · TodoWrite {"todos":["评审待办"]}')
+        assert review["seq"] == latest["seq"] + 1
+        store.append(unit="U4", message="后续日志")
+        cursor = store.append(unit="U5", tag="tool_detail", message=prefix + '{"todos":["撰写论文"]}')["seq"]
+        url = f"/api/workspaces/{pid}/logs"
+        params = {"unit_limit": 2, "limit": 2}
+        snapshot = client.get(url, params=params).json()
+        assert [row["seq"] for row in snapshot["by_unit"]["U4"]] == [review["seq"], review["seq"] + 1]
+        assert snapshot["latest_todo_by_unit"]["U4"]["text"] == message
+        assert snapshot["latest_todo_by_unit"]["U5"]["seq"] == cursor
+
+        cleared = store.append(unit="U4", tag="tool_detail", message=prefix + '{"todos":[]}')
+        delta = client.get(url, params={**params, "after_seq": cursor}).json()
+        assert set(delta["latest_todo_by_unit"]) == {"U4"}
+        assert delta["latest_todo_by_unit"]["U4"]["seq"] == cleared["seq"]
+        assert delta["latest_todo_by_unit"]["U4"]["text"].endswith('{"todos":[]}')
 
 
 def test_studio_logs_documents_revisions_undo_durations_and_mirror(tmp_path: Path) -> None:

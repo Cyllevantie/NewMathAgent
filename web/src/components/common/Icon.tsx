@@ -69,7 +69,13 @@ export type IconName =
   | "formula"
   | "bracket"
   | "cursor"
-  | "text";
+  | "text"
+  | "git-branch"
+  | "shield-check"
+  | "loader"
+  | "split"
+  | "chevron-left"
+  | "keyboard";
 
 const PATHS: Record<IconName, React.ReactNode> = {
   check: <path d="M5 12.6l4.4 4.4L19 7.4" />,
@@ -308,6 +314,39 @@ const PATHS: Record<IconName, React.ReactNode> = {
   bracket: <path d="M7 4v16h10M7 4h5M7 20h5" />,
   cursor: <path d="M5 3l14 8-6.2 1.8L10.5 19 5 3z" />,
   text: <path d="M5 6h14M12 6v12M9 18h6" />,
+  "git-branch": (
+    <>
+      <circle cx="6" cy="5" r="2.1" />
+      <circle cx="6" cy="19" r="2.1" />
+      <circle cx="18" cy="9" r="2.1" />
+      <path d="M6 7.1v9.8M18 11.1c0 3.2-3 3.9-8 4.4-2 .2-3.2.5-4 1.4" />
+    </>
+  ),
+  "shield-check": (
+    <>
+      <path d="M12 3.2l7.2 2.8v5.6c0 4.4-3 7.9-7.2 9.2-4.2-1.3-7.2-4.8-7.2-9.2V6L12 3.2z" />
+      <path d="M8.6 12.1l2.4 2.4 4.4-4.7" />
+    </>
+  ),
+  loader: (
+    <>
+      <path d="M12 3.5v3.2M12 17.3v3.2M3.5 12h3.2M17.3 12h3.2M5.9 5.9l2.3 2.3M15.8 15.8l2.3 2.3M18.1 5.9l-2.3 2.3M8.2 15.8l-2.3 2.3" />
+    </>
+  ),
+  split: (
+    <>
+      <path d="M5 5v14M5 12h6l5-4h3M11 12l5 4h3" />
+      <circle cx="19" cy="8" r="1.6" />
+      <circle cx="19" cy="16" r="1.6" />
+    </>
+  ),
+  "chevron-left": <path d="M14.5 6l-6 6 6 6" />,
+  keyboard: (
+    <>
+      <rect x="2.8" y="6.5" width="18.4" height="11" rx="2" />
+      <path d="M6.5 10h1M10 10h1M13.5 10h1M17 10h1M8 13.8h8" />
+    </>
+  ),
 };
 
 export const Icon = memo(function Icon({

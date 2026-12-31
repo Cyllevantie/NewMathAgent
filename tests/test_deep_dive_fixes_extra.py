@@ -56,7 +56,8 @@ def test_ai_bibitem_exempt_from_crossref_and_uncited_but_not_journal_denominator
     (root / "paper" / "references.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
     sec = root / "paper" / "sections"
     sec.mkdir()
-    (sec / "1_a.tex").write_text("正文引用" + "".join(rf"\cite{{cite{i}}}" for i in range(1, 6)), encoding="utf-8")
+    (sec / "1_a.tex").write_text("正文引用" + "".join(rf"\cite{{cite{i}}}" for i in range(1, 6))
+                                 + r"\cite{ai_tool_main}", encoding="utf-8")
     entries = [
         {"cite_key": f"cite{i}", "title": f"研究{i}", "lang": "zh", "verified": True, "retracted": False}
         for i in range(1, 6)
@@ -72,6 +73,11 @@ def test_ai_bibitem_exempt_from_crossref_and_uncited_but_not_journal_denominator
     assert rc == 0
     assert out["status"] == "PASS", out
     assert out["total"] == 5
+
+    # AI tool bibitem is no longer exempt from being cited in the body (MCM D01/D07).
+    uncited_ai = root / "paper" / "sections" / "1_a.tex"
+    uncited_ai.write_text(uncited_ai.read_text(encoding="utf-8").replace(r"\cite{ai_tool_main}", ""), encoding="utf-8")
+    assert any("ai_tool_main" in p for p in _citation_closure_problems(root))
 
 
 def test_register_result_accepts_uppercase_letters_in_key(tmp_path: Path) -> None:

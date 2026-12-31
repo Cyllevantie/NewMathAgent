@@ -18,7 +18,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from core.context.digest import load_unit_digest
-from core.context.run_log import MILESTONE_TAGS, RunLogStore, stage_log_window
+from core.context.run_log import MILESTONE_TAGS, RunLogStore, is_stage_todo_log, stage_log_window
 from core.context.telemetry import TelemetryStore
 from core.contracts.app_paths import AppPaths
 from core.contracts.tool_names import normalize_tool_names
@@ -604,14 +604,24 @@ def read_workspace_logs(
         next_seq = len(entries)
 
     by_unit: dict[str, list[dict[str, Any]]] = {u: [] for u in ("U1", "U2", "U3", "U4", "U5")}
+    latest_todo_by_unit: dict[str, dict[str, Any]] = {}
     for e in entries:
         u = str(e.get("unit") or "U1").upper()
         if u not in by_unit:
             u = "U1"
         ts_raw = str(e.get("timestamp") or "")
         tag = str(e.get("tag") or "")
-        by_unit[u].append({"ts": ts_raw, "text": str(e.get("message") or ""), "seq": int(e.get("seq", 0)),
-                           "tag": tag, "level": str(e.get("level") or "info"), "milestone": tag in MILESTONE_TAGS})
+        row = {
+            "ts": ts_raw,
+            "text": str(e.get("message") or ""),
+            "seq": int(e.get("seq", 0)),
+            "tag": tag,
+            "level": str(e.get("level") or "info"),
+            "milestone": tag in MILESTONE_TAGS,
+        }
+        by_unit[u].append(row)
+        if is_stage_todo_log(tag, row["text"]):
+            latest_todo_by_unit[u] = row.copy()
     total_by_unit: dict[str, int] = {}
     truncated_by_unit: dict[str, bool] = {}
     unit_cap = 0 if full else max(0, int(unit_limit))
@@ -640,6 +650,7 @@ def read_workspace_logs(
         "project_id": project_id,
         "entries": entries,
         "by_unit": by_unit,
+        "latest_todo_by_unit": latest_todo_by_unit,
         "total_by_unit": total_by_unit,
         "truncated_by_unit": truncated_by_unit,
         "next_seq": next_seq,

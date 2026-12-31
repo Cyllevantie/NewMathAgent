@@ -285,6 +285,16 @@ def validate_outline_data(
             issues.append(f"{tid} 的 recipe={recipe!r} 非法（必须为 8 类之一或 mixed(a,b)）")
         elif recipe == "generic" and not str(t.get("generic_reason") or "").strip():
             issues.append(f"{tid} 使用 generic recipe 时必须在 generic_reason 中说明无法归入具体题型的原因")
+        if (not mix and recipe in RECIPES and pv in PROMPT_VERB_TO_RECIPE
+                and expected_recipe != recipe and not str(t.get("recipe_override_reason") or "").strip()):
+            issues.append(
+                f"{tid} 的 prompt_verb={pv!r} 对应 recipe={expected_recipe!r}，但填写 recipe={recipe!r}；"
+                "两者不一致时必须在 recipe_override_reason 写明理由"
+            )
+        if mix:
+            m1, m2 = (m.strip() for m in re.findall(r"[a-z_]+", recipe))
+            if m1 == m2 or "generic" in (m1, m2):
+                issues.append(f"{tid} 的 recipe={recipe!r} 非法：mixed 须为两个不同的非 generic recipe")
 
         stitle = str(t.get("section_title") or "").strip()
         if is_generic_model_section(stitle) or normalize_heading(stitle) in GENERIC_MODEL_TITLES:
@@ -303,8 +313,8 @@ def validate_outline_data(
             data_owners.append(tid)
 
         subs = t.get("subsections")
-        if not isinstance(subs, list) or not subs:
-            issues.append(f"{tid} 的 subsections 必须是非空列表（只有一个子节时直接设为空列表 [] 走无子节正文）")
+        if not isinstance(subs, list):
+            issues.append(f"{tid} 的 subsections 必须是列表；空列表 [] 表示该任务不设子节、以连续正文行文")
             subs = []
         subs_list = [str(s).strip() for s in subs if str(s).strip()]
         if len(subs_list) != len(subs) or len(subs_list) != len(set(subs_list)):
@@ -314,7 +324,7 @@ def validate_outline_data(
                 issues.append(
                     f"{tid} 的子节标题 {s!r} 是模板通用工序占位名，请按本题 recipe 改写为内容化标题（或在 recipe 基础上具体化）"
                 )
-        if recipe in RECIPES or mix:
+        if (recipe in RECIPES or mix) and subs_list:
             ok, why = recipe_matches(recipe, subs_list)
             if not ok:
                 issues.append(f"{tid} 子节与 recipe 不匹配：{why}")

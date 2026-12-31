@@ -4,17 +4,13 @@ import { fmtDur, statusInfo, totalDur } from "../lib/format";
 import { useStudio } from "../state/StudioContext";
 import { Icon } from "../components/common/Icon";
 
-const FILTERS = [
-  { id: "all", label: "全部" },
-  { id: "running", label: "运行中" },
-  { id: "paused", label: "已暂停" },
-  { id: "completed", label: "已完成" },
-  { id: "failed", label: "异常中止" },
-];
-
 export function PortfolioContent() {
   const {
     works,
+    workspaceListStatus,
+    lastWorkspaceSync,
+    retryWorkspaceList,
+    setView,
     portfolioFilter,
     setPortfolioFilter,
     portfolioSearch,
@@ -25,24 +21,31 @@ export function PortfolioContent() {
   } = useStudio();
 
   const q = portfolioSearch.trim().toLowerCase();
-  const filtered = works.filter((w) => {
-    if (portfolioFilter !== "all" && w.status !== portfolioFilter) return false;
-    if (q) return w.name.toLowerCase().includes(q) || w.contestLabel.toLowerCase().includes(q);
-    return true;
-  });
+  const entries = works.map((work) => ({
+    work, status: statusInfo(work.status, work.unitStates?.[work.currentStage]?.status, work.unitStates?.[work.currentStage]?.repairRounds),
+  }));
+  const filters = new Map([["all", entries.length]]);
+  for (const { status } of entries) filters.set(status.text, (filters.get(status.text) || 0) + 1);
+  if (portfolioFilter !== "all" && !filters.has(portfolioFilter)) filters.set(portfolioFilter, 0);
+  const filtered = entries.filter(({ work, status }) => (
+    (portfolioFilter === "all" || status.text === portfolioFilter) &&
+    (!q || work.name.toLowerCase().includes(q) || work.contestLabel.toLowerCase().includes(q))
+  ));
+  const clearFilters = () => { setPortfolioSearch(""); setPortfolioFilter("all"); };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {FILTERS.map((f) => (
+          {[...filters].map(([label, count]) => (
             <button
-              key={f.id}
+              key={label}
               type="button"
-              className={`btn btn-sm${portfolioFilter === f.id ? " btn-soft" : ""}`}
-              onClick={() => setPortfolioFilter(f.id)}
+              className={`btn btn-sm${portfolioFilter === label ? " btn-soft" : ""}`}
+              aria-pressed={portfolioFilter === label}
+              onClick={() => setPortfolioFilter(label)}
             >
-              {f.label}
+              {label === "all" ? "全部" : label} ({count})
             </button>
           ))}
         </div>
@@ -56,24 +59,25 @@ export function PortfolioContent() {
         />
       </div>
 
+      {workspaceListStatus === "error" && (
+        <div className="card portfolio-notice" role="status">
+          无法同步作品。{lastWorkspaceSync > 0 && "上次同步 " + new Date(lastWorkspaceSync).toLocaleTimeString()}
+          <button type="button" className="btn btn-sm" onClick={retryWorkspaceList}>重新加载作品</button>
+        </div>
+      )}
+      {workspaceListStatus === "loading" && !entries.length && <div className="card" role="status">正在载入作品…</div>}
+      {workspaceListStatus === "ready" && filtered.length === 0 && (
+        <div className="card portfolio-notice" role="status">
+          {entries.length ? "没有符合当前搜索和状态的作品。" : "还没有作品。"}
+          <button type="button" className="btn btn-sm" onClick={entries.length ? clearFilters : () => setView("new-chat")}>
+            {entries.length ? "清空筛选" : "新建建模"}
+          </button>
+        </div>
+      )}
       <div className="portfolio-grid">
-        {filtered.map((w) => {
-          const st = statusInfo(w.status, w.unitStates?.[w.currentStage]?.status);
+        {filtered.map(({ work: w, status: st }) => {
           return (
-            <div
-              key={w.id}
-              className="card portfolio-card"
-              role="button"
-              tabIndex={0}
-              onClick={() => selectWork(w.id)}
-              onKeyDown={(e) => {
-                if (e.target !== e.currentTarget) return;
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  selectWork(w.id);
-                }
-              }}
-            >
+            <article key={w.id} className="card portfolio-card">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 700, fontSize: 14.5 }} className="truncate">
@@ -93,10 +97,7 @@ export function PortfolioContent() {
                   type="button"
                   className="btn btn-sm"
                   title={w.isDemo ? "示例作品无本地目录，点击将打开默认工作区目录" : "在系统文件管理器中打开"}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openFileLocation(w.outputDir, w.id);
-                  }}
+                  onClick={() => openFileLocation(w.outputDir, w.id)}
                 >
                   <Icon name="folder-open" size={12} /> 打开文件位置
                 </button>
@@ -105,16 +106,15 @@ export function PortfolioContent() {
                   className="btn btn-ghost btn-sm"
                   style={{ minWidth: 34 }}
                   title="删除该工作区"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    askDeleteWork(w.id);
-                  }}
+                  onClick={() => askDeleteWork(w.id)}
                 >
                   <Icon name="trash" size={12} />
                 </button>
-                <span className="btn btn-soft btn-sm">进入工作区 <Icon name="arrow-right" size={12} /> </span>
+                <button type="button" className="btn btn-soft btn-sm" aria-label={"进入工作区 " + w.name} onClick={() => selectWork(w.id)}>
+                  进入工作区 <Icon name="arrow-right" size={12} />
+                </button>
               </div>
-            </div>
+            </article>
           );
         })}
       </div>

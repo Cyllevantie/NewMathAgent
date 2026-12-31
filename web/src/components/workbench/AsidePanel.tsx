@@ -1,10 +1,12 @@
 /* Collapsible right aside panel hosting reorderable/tearable tabs, spring pill, minimized dock, and active tab view. */
 
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { useRememberedScroll } from "../../hooks/useRememberedScroll";
+import { uiKey } from "../../hooks/useSessionUi";
 import { makeSpring, runSpringJob, stopSpringJob, type SpringJob } from "../../lib/spring";
 import { useStudio } from "../../state/StudioContext";
 import { minimizedViewersForWork } from "../../state/useWindowsState";
-import type { AsideTabId, DetachablePanelId } from "../../types/studio";
+import type { AsideTabId, DetachablePanelId, StageId } from "../../types/studio";
 import { FiguresPanel } from "./FiguresPanel";
 import { FilesPanel } from "./FilesPanel";
 import { RevisionsPanel } from "./RevisionsPanel";
@@ -23,11 +25,21 @@ function DetachedPlaceholder({ panelId }: { panelId: DetachablePanelId }) {
   );
 }
 
-export function AsidePanel() {
+export interface ReviewTarget {
+  workId: string;
+  stage: StageId;
+}
+
+export function AsidePanel({ closeDrawer, reviewTarget, onReviewShown }: {
+  closeDrawer?: () => void;
+  reviewTarget?: ReviewTarget | null;
+  onReviewShown?: () => void;
+}) {
   const {
     activeWork,
+    workspaceDetailStatus,
     asideTabOrder,
-    asideCollapsed,
+    asideCollapsed: desktopCollapsed,
     toggleAsideCollapsed,
     expandAsideTab,
     setAsideTab,
@@ -41,17 +53,19 @@ export function AsidePanel() {
     suppressNextClickRef,
   } = useStudio();
 
+  const asideCollapsed = !closeDrawer && desktopCollapsed;
   const tabGroupRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLSpanElement>(null);
   const prevRectRef = useRef<{ l: number; r: number; t: number; h: number } | null>(null);
   const jobRef = useRef<SpringJob | null>(null);
 
+  const countLabel = (count: number) => workspaceDetailStatus === "loading" && !count ? "…" : String(count);
   const tabMeta: Record<AsideTabId, { id: AsideTabId; label: string; icon: IconName; tear: boolean }> = {
     "stage-detail": { id: "stage-detail", label: "阶段详情", icon: "clipboard", tear: false },
-    figures: { id: "figures", label: `论文配图 (${activeWork.figures.length})`, icon: "image", tear: true },
-    files: { id: "files", label: `文件产出 (${activeWork.files.length})`, icon: "folder-open", tear: true },
-    revisions: { id: "revisions", label: `修改记录 (${activeWork.revisions.length})`, icon: "undo", tear: true },
+    figures: { id: "figures", label: `论文配图 (${countLabel(activeWork.figures.length)})`, icon: "image", tear: true },
+    files: { id: "files", label: `文件产出 (${countLabel(activeWork.files.length)})`, icon: "folder-open", tear: true },
+    revisions: { id: "revisions", label: `修改记录 (${countLabel(activeWork.revisions.length)})`, icon: "undo", tear: true },
   };
   const tabs = asideTabOrder.map((id) => tabMeta[id]).filter(Boolean);
   const minimizedWindows = minimizedViewersForWork(viewerWindows, activeWork.id);
@@ -96,7 +110,7 @@ export function AsidePanel() {
         pill.style.width = `${width.toFixed(2)}px`;
       },
     });
-  }, [activeWork.asideTab, asideTabOrder, asideCollapsed, activeWork.figures.length, activeWork.files.length, activeWork.revisions.length, theme]);
+  }, [activeWork.asideTab, asideTabOrder, asideCollapsed, activeWork.figures.length, activeWork.files.length, activeWork.revisions.length, theme, workspaceDetailStatus]);
 
   useEffect(() => {
     prevRectRef.current = null;
@@ -109,10 +123,22 @@ export function AsidePanel() {
     }
   }, [chatPaneWidth, sidebarWidth]);
 
+  const scrollKey = uiKey("work", activeWork.id, "aside-scroll", activeWork.asideTab,
+    activeWork.asideTab === "stage-detail" ? activeWork.focusedStage : "");
+  useRememberedScroll(bodyRef, scrollKey, !asideCollapsed && workspaceDetailStatus !== "loading");
+
+  // Apply the requested jump after restoring the usual scroll position for this tab.
   useLayoutEffect(() => {
-    // Tabs share one scroll container; a deep scroll in one tab must not carry over to another.
-    if (bodyRef.current) bodyRef.current.scrollTop = 0;
-  }, [activeWork.asideTab, activeWork.id]);
+    if (!reviewTarget || reviewTarget.workId !== activeWork.id || activeWork.asideTab !== "stage-detail" ||
+        reviewTarget.stage !== activeWork.focusedStage || asideCollapsed) return;
+    const body = bodyRef.current;
+    const review = body?.querySelector<HTMLElement>("#stage-review");
+    if (!body || !review) return;
+    const offset = review.getBoundingClientRect().top - body.getBoundingClientRect().top;
+    body.scrollTop += offset - 12;
+    review.focus({ preventScroll: true });
+    onReviewShown?.();
+  }, [activeWork.id, activeWork.asideTab, activeWork.focusedStage, asideCollapsed, onReviewShown, reviewTarget, scrollKey]);
 
   useEffect(() => {
     return () => stopSpringJob(jobRef.current);
@@ -182,8 +208,8 @@ export function AsidePanel() {
           type="button"
           className="btn btn-ghost btn-sm"
           style={{ flexShrink: 0, padding: "4px 8px" }}
-          title="收起右侧面板"
-          onClick={toggleAsideCollapsed}
+          title={closeDrawer ? "关闭详情面板" : "收起右侧面板"}
+          onClick={closeDrawer || toggleAsideCollapsed}
         >
           <Icon name="chevrons-right" size={12} /> 收起
         </button>
@@ -197,16 +223,20 @@ export function AsidePanel() {
               className="min-tab"
               data-restore-viewer={vw.id}
               title={vw.title}
-              onClick={() => {
-                if (suppressNextClickRef.current) return;
-                restoreViewer(vw.id);
-              }}
             >
-              <span style={{ flexShrink: 0 }}><Icon name={vw.kind === "figure" ? "image" : "file"} size={12} /></span>
-              <span className="min-tab-name">{vw.title}</span>
+              <button
+                type="button"
+                className="min-tab-restore"
+                aria-label={"恢复预览 " + vw.title}
+                onClick={() => { if (!suppressNextClickRef.current) restoreViewer(vw.id); }}
+              >
+                <Icon name={vw.kind === "figure" ? "image" : "file"} size={12} />
+                <span className="min-tab-name">{vw.title}</span>
+              </button>
               <button
                 type="button"
                 className="min-tab-close"
+                aria-label={"关闭预览 " + vw.title}
                 onClick={(e) => {
                   e.stopPropagation();
                   closeViewer(vw.id);

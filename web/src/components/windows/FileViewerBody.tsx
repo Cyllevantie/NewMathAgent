@@ -1,10 +1,12 @@
 /* One navigation state for files, archives and their entries. Keep the parent reachable on any failure. */
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
   fetchWorkspaceArchiveListing, fetchWorkspaceArchiveText, fetchWorkspaceDocumentContent,
   fetchWorkspaceExcelPreview, workspaceDocumentRawUrl, type BackendArchiveListing, type BackendExcelPreview,
 } from "../../api/client";
 import { useStudio } from "../../state/StudioContext";
+import { useRememberedScroll } from "../../hooks/useRememberedScroll";
+import { uiKey, useSessionUi } from "../../hooks/useSessionUi";
 import type { FileItem, ViewerWindow } from "../../types/studio";
 import { ImagePreview } from "./ImagePreview";
 import { Icon } from "../common/Icon";
@@ -52,10 +54,14 @@ function FileContent({ vw, entry, version, projectFiles, onOpenFile }: {
   const project = vw.projectId || "";
   const path = vw.artifactPath || vw.sourcePath;
   const kind = entry ? kindOf(entry) : vw.previewKind || kindOf(path);
-  const [sheet, setSheet] = useState("");
+  const [sheet, setSheet] = useSessionUi(uiKey("preview", vw.id, entry, "sheet"), "");
   const [data, setData] = useState<{ text?: string; excel?: BackendExcelPreview; truncated?: boolean }>({});
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const text = vw.artifactPath ? data.text : vw.content || "";
+  const textScroll = useRef<HTMLDivElement>(null);
+  useRememberedScroll(textScroll, uiKey("preview", vw.id, entry, "text-scroll"),
+    !error && text !== undefined && (kind === "markdown" || kind === "text"));
   const url = workspaceDocumentRawUrl(project, path, { entry, version });
   const download = workspaceDocumentRawUrl(project, path, { entry, inline: false, version: version || undefined });
   useEffect(() => {
@@ -94,12 +100,11 @@ function FileContent({ vw, entry, version, projectFiles, onOpenFile }: {
   if (error) return <div className="file-viewer-error" role="alert">{error}
     <button className="btn btn-sm" onClick={() => setRetry(i => i+1)}>重试</button></div>;
   if (kind === "image") return <ImagePreview key={url} url={url} name={entry || vw.title} download={download} />;
-  if (kind === "pdf") return <PdfPreview key={url} url={url} title={entry || vw.title} />;
+  if (kind === "pdf") return <PdfPreview key={url} url={url} title={entry || vw.title} resumeKey={vw.id + ":" + entry} />;
   if (kind === "excel" && data.excel) return <Excel data={data.excel} select={setSheet} />;
   if (kind === "binary" || kind === "archive") return <div className="file-viewer-hint">暂不支持该格式的在线预览，请下载原文件。</div>;
-  const text = vw.artifactPath ? data.text : vw.content || "";
   if (text === undefined) return <div className="file-viewer-hint">正在读取文件…</div>;
-  return <div className="file-text-scroll">
+  return <div className="file-text-scroll" ref={textScroll}>
     {kind === "markdown" ? (
         <MarkdownPreview
           content={text}
@@ -157,18 +162,19 @@ function openMarkdownFileLink(
 }
 
 export function FileViewerBody({ vw }: { vw: ViewerWindow }) {
-  const { activeWork, openFileLocation, openTextRevise, openFileViewer } = useStudio();
+  const { activeWork, works, workspaceDetailStatus, openFileLocation, openTextRevise, openFileViewer } = useStudio();
   const project = vw.projectId || "";
   const path = vw.artifactPath || vw.sourcePath || vw.title;
   const remote = Boolean(vw.artifactPath && project);
   const archive = remote && (vw.previewKind || kindOf(path)) === "archive";
-  const [prefix, setPrefix] = useState("");
+  const [prefix, setPrefix] = useSessionUi(uiKey("preview", vw.id, "archive-directory"), "");
   const [listing, setListing] = useState<BackendArchiveListing>();
-  const [entry, setEntry] = useState("");
+  const [entry, setEntry] = useSessionUi(uiKey("preview", vw.id, "archive-entry"), "");
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const current = activeWork.id === project;
-  const file = current && remote ? activeWork.files.find(f => f.artifactPath === path) : undefined;
+  const owner = current ? activeWork : works.find((work) => work.id === project);
+  const file = remote ? owner?.files.find(f => f.artifactPath === path) : undefined;
   const version = file?.version || "";
   const viewName = entry || path;
   const download = workspaceDocumentRawUrl(project, path, { entry, inline: false, version: version || undefined });
@@ -209,7 +215,9 @@ export function FileViewerBody({ vw }: { vw: ViewerWindow }) {
         <button className="btn btn-sm" disabled={imageIndex === images.length-1} onClick={() => step(1)}>下一张</button>
       </div>}
     </div>}
-    {remote && current && !file ? <div className="file-viewer-hint">原文件已移除，等待工作区更新。</div> :
+    {remote && current && !file ? <div className="file-viewer-hint">
+      {workspaceDetailStatus === "loading" ? "正在读取工作区文件…" : "原文件暂不可用。"}
+    </div> :
       archive && !entry ? error ? <div className="file-viewer-error" role="alert">{error}
         <button className="btn btn-sm" onClick={() => setRetry(i => i+1)}>重试</button></div> :
         !listing ? <div className="file-viewer-hint">正在读取压缩包目录…</div> :
@@ -226,7 +234,8 @@ export function FileViewerBody({ vw }: { vw: ViewerWindow }) {
         <div className="file-reader-content" data-selectable-doc={current ? (kindOf(viewName) === "markdown" ? "markdown" : "file") : undefined}
           data-doc-file={entry ? path + " › " + entry : vw.sourceFile} data-doc-file-id={vw.fileId}>
           <Suspense fallback={<div className="file-viewer-hint">正在加载预览…</div>}>
-            <FileContent key={viewName} vw={vw} entry={entry} version={version} projectFiles={activeWork.files} onOpenFile={(f) => openFileViewer(f, activeWork)} />
+            <FileContent key={viewName} vw={vw} entry={entry} version={version} projectFiles={owner?.files || []}
+              onOpenFile={(f) => { if (owner) openFileViewer(f, owner); }} />
           </Suspense>
         </div>}
   </div>;

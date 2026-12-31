@@ -1,6 +1,6 @@
 /* Central Studio context combining workspace sync, timers, layout, composer, settings, and floating windows. */
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { workspaceMetaToWorkItem } from "../api/adapters";
 import {
   ApiHttpError,
@@ -14,14 +14,16 @@ import {
   runWorkflow,
   saveWorkspaceModelProfile,
   undoWorkspacePatch,
-  updateWorkspaceOutputDir,
   validateModelProfile,
   type ModelCardSavePayload,
 } from "../api/client";
 import { BUILTIN_ATLAS_TEMPLATES } from "../data/atlasCatalog";
 import { LIVE_LOG_POOL, THEMES } from "../data/constants";
 import { createSeedWorks } from "../data/seedWorks";
+import { readSessionUi, uiKey, useSessionUi, writeSessionUi } from "../hooks/useSessionUi";
+import { readStudioLocation, studioLocationHash, type StudioLocation } from "../lib/studioNavigation";
 import { nowHms } from "../lib/format";
+import { runThemeMaskTransition, type ThemeOrigin } from "../lib/themeMask";
 import type {
   ApiType,
   AsideTabId,
@@ -74,13 +76,18 @@ export type { OpenViewerSpec } from "../types/studio";
 
 export interface StudioContextValue {
   view: ViewId;
-  setView: (v: ViewId) => void;
+  setView: (v: ViewId, workId?: string) => void;
   settingsOpen: boolean;
   openSettings: () => void;
   closeSettings: () => void;
   theme: ThemeId;
-  setTheme: (id: ThemeId) => void;
+  setTheme: (id: ThemeId, origin?: ThemeOrigin) => void;
   works: WorkItem[];
+  workspaceListStatus: "loading" | "ready" | "error";
+  lastWorkspaceSync: number;
+  retryWorkspaceList: () => void;
+  openDemoWorks: () => void;
+  workspaceDetailStatus: "loading" | "ready" | "error";
   activeWork: WorkItem;
   activeWorkId: string;
   selectWork: (id: string) => void;
@@ -135,7 +142,7 @@ export interface StudioContextValue {
       routeApiKeys?: Partial<Record<RouteSlot, string>> & Record<string, string | undefined>;
       extraSecrets?: { visionApiKey?: string; visionSecondaryApiKey?: string };
     },
-    options?: { closeModal?: boolean; successToast?: string },
+    options?: { closeModal?: boolean; successToast?: string; saveModel?: boolean; saveDefaults?: boolean },
   ) => Promise<boolean>;
   resetRecommendedEfforts: () => void;
   runConnectionTest: (params: {
@@ -156,6 +163,8 @@ export interface StudioContextValue {
   toggleFetchedListOpen: () => void;
   updateStatus: SystemUpdateStatus | null;
   updateChecking: boolean;
+  updateCheckError: string;
+  lastSuccessfulUpdateCheck: string;
   updateApplying: boolean;
   updateApplyResult: SystemUpdateApplyResult | null;
   updateApplyError: string;
@@ -169,6 +178,8 @@ export interface StudioContextValue {
   asideTabOrder: AsideTabId[];
   reorderAsideTab: (fromId: AsideTabId, toId: AsideTabId) => void;
   asideCollapsed: boolean;
+  detailsOpen: boolean;
+  setDetailsOpen: (open: boolean) => void;
   toggleAsideCollapsed: () => void;
   expandAsideTab: (tabId: AsideTabId) => void;
   setAsideTab: (tabId: AsideTabId) => void;
@@ -201,7 +212,6 @@ export interface StudioContextValue {
   removeSlot: (slotIdx: number) => void;
   removeSlotItem: (slotIdx: number, itemIdx: number) => void;
   composerBusy: boolean;
-  composerBusyWorkId: string;
   draftText: string;
   setDraftText: (next: string | ((prev: string) => string)) => void;
   workRunBusy: boolean;
@@ -247,7 +257,7 @@ export interface StudioContextValue {
   deleteFigPin: (winId: string, pinId: string) => void;
   applyViewerPatches: (patches: ViewerPatch[]) => void;
   draftUploads: DraftUploadItem[];
-  setDraftUploads: (items: DraftUploadItem[]) => void;
+  setDraftUploads: React.Dispatch<React.SetStateAction<DraftUploadItem[]>>;
   newWorkName: string;
   setNewWorkName: (v: string) => void;
   newTeamNumber: string;
@@ -270,8 +280,9 @@ export interface StudioContextValue {
   confirmDialog: ConfirmDialogSpec | null;
   askConfirm: (spec: ConfirmDialogSpec) => void;
   closeConfirm: () => void;
-  dirPickerTarget: "new" | "settings" | null;
-  openDirPicker: (target: "new" | "settings") => void;
+  dirPickerSeed: string;
+  dirPickerTarget: "new" | "settings" | "runtime" | null;
+  openDirPicker: (target: "new" | "settings" | "runtime", onPick?: (dir: string) => void, seed?: string) => void;
   closeDirPicker: () => void;
   pickDirectory: (dir: string) => void;
   textReviseDraft: TextReviseDraft | null;
@@ -280,6 +291,7 @@ export interface StudioContextValue {
   toastMessage: string | null;
   showToast: (msg: string) => void;
   refreshBackendWorkspace: (projectId: string) => Promise<void>;
+  refreshWorkspaceReview: (projectId: string) => Promise<void>;
   openFileLocation: (path: string, projectId?: string) => void;
   suppressNextClickRef: React.MutableRefObject<boolean>;
   armSuppressClick: () => void;
@@ -297,6 +309,24 @@ const KEYS = {
 };
 
 const VALID_VIEWS: ViewId[] = ["workbench", "new-chat", "portfolio", "atlas", "figure-workbench", "about"];
+const NAV_ORDER: NavItemId[] = ["new-chat", "portfolio", "atlas", "figure-workbench", "about"];
+const ASIDE_ORDER: AsideTabId[] = ["stage-detail", "figures", "files", "revisions"];
+const validNavOrder = (value: unknown) => isOrder(value, NAV_ORDER);
+const validAsideOrder = (value: unknown) => isOrder(value, ASIDE_ORDER);
+
+function isOrder(value: unknown, items: readonly string[]): boolean {
+  return Array.isArray(value) && value.length === items.length && items.every((item) => value.includes(item));
+}
+
+function rememberWorkspaceLocation(location: StudioLocation): void {
+  if (location.view === "workbench" && location.workId && (location.stage || location.panel || location.aside)) {
+    writeSessionUi(uiKey("work", location.workId, "location"), studioLocationHash({ ...location, fileId: undefined }));
+  }
+}
+
+function lastWorkspaceLocation(workId: string): StudioLocation | null {
+  return readStudioLocation(readSessionUi(uiKey("work", workId, "location"), ""));
+}
 
 function readInitialView(): ViewId {
   try {
@@ -320,7 +350,7 @@ function readInitialActiveWorkId(): string {
   } catch {
     /* ignore */
   }
-  return "work-mcm-c";
+  return "";
 }
 
 function readInitialTheme(): ThemeId {
@@ -342,8 +372,20 @@ function readStoredNum(key: string, fallback: number): number {
   }
 }
 
+const NO_WORK: WorkItem = { ...createSeedWorks()[0], id: "", name: "", status: "created", isDemo: true, files: [], figures: [], messages: [] };
+
+function composerTextKey(workId: string): string {
+  return "nma-composer-text:" + workId;
+}
+
+function readComposerText(workId: string): string {
+  try { return localStorage.getItem(composerTextKey(workId)) || ""; }
+  catch { return ""; }
+}
+
 export function StudioProvider({ children }: { children: React.ReactNode }) {
-  const [view, setView] = useState<ViewId>(readInitialView);
+  const [requestedLocation, setRequestedLocation] = useState(() => readStudioLocation(window.location.hash));
+  const [view, setViewState] = useState<ViewId>(() => requestedLocation?.view || readInitialView());
   useEffect(() => {
     try {
       localStorage.setItem(KEYS.view, view);
@@ -352,8 +394,33 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     }
   }, [view]);
   const [theme, setThemeState] = useState<ThemeId>(readInitialTheme);
-  const [works, setWorks] = useState<WorkItem[]>(() => createSeedWorks());
-  const [activeWorkId, setActiveWorkId] = useState<string>(readInitialActiveWorkId);
+  const [works, setWorks] = useState<WorkItem[]>([]);
+  const [activeWorkId, setActiveWorkId] = useState<string>(() => requestedLocation?.workId || readInitialActiveWorkId());
+  const currentWorkId = useRef(activeWorkId);
+  currentWorkId.current = activeWorkId;
+  const routeViewerRef = useRef("");
+  const writeLocation = useCallback((location: StudioLocation, replace = false) => {
+    rememberWorkspaceLocation(location);
+    const hash = studioLocationHash(location);
+    if (window.location.hash === hash) return;
+    if (replace) window.history.replaceState(null, "", hash);
+    else window.history.pushState(null, "", hash);
+  }, []);
+  const setView = useCallback((nextView: ViewId, workId = currentWorkId.current) => {
+    setViewState(nextView);
+    const current = readStudioLocation(window.location.hash);
+    if (current?.view === nextView && current.workId === workId) return;
+    const location = nextView === "workbench" ? lastWorkspaceLocation(workId) : null;
+    setRequestedLocation(location);
+    writeLocation(location || { view: nextView, workId });
+  }, [writeLocation]);
+  useEffect(() => {
+    if (!readStudioLocation(window.location.hash)) writeLocation({ view, workId: activeWorkId }, true);
+    else if (activeWorkId && !requestedLocation) {
+      const location = readStudioLocation(window.location.hash);
+      if (location && !location.workId) writeLocation({ ...location, workId: activeWorkId }, true);
+    }
+  }, [view, activeWorkId, requestedLocation, writeLocation]);
   useEffect(() => {
     if (activeWorkId && !activeWorkId.startsWith("work-")) {
       try {
@@ -370,9 +437,9 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const [atlasPalette, setAtlasPalette] = useState<PaletteId>("blue");
   const [atlasSearch, setAtlasSearch] = useState("");
 
-  const [navOrder, setNavOrder] = useState<NavItemId[]>(["new-chat", "portfolio", "atlas", "figure-workbench", "about"]);
+  const [navOrder, setNavOrder] = useSessionUi(uiKey("nav-order"), NAV_ORDER, validNavOrder);
   const [sidebarWidth, setSidebarWidthState] = useState<number>(() => readStoredNum(KEYS.sidebarWidth, 262));
-  const [asideTabOrder, setAsideTabOrder] = useState<AsideTabId[]>(["stage-detail", "figures", "files", "revisions"]);
+  const [asideTabOrder, setAsideTabOrder] = useSessionUi(uiKey("aside-order"), ASIDE_ORDER, validAsideOrder);
   const [asideCollapsed, setAsideCollapsed] = useState<boolean>(() => {
     try {
       return localStorage.getItem(KEYS.asideCollapsed) === "1";
@@ -381,13 +448,26 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     }
   });
   const [chatPaneWidth, setChatPaneWidthState] = useState<number>(() => readStoredNum(KEYS.chatWidth, 420));
+  const [detailsOpen, setDetailsOpenState] = useState(() => requestedLocation?.aside === "open" ||
+    (requestedLocation?.aside !== "closed" && Boolean(requestedLocation?.stage || requestedLocation?.panel)));
+  const applyAsideOpen = useCallback((open: boolean) => {
+    setAsideCollapsed(!open);
+    setDetailsOpenState(open);
+    try { localStorage.setItem(KEYS.asideCollapsed, open ? "0" : "1"); }
+    catch { /* legacy desktop preference is optional */ }
+  }, []);
+  const setDetailsOpen = useCallback((open: boolean) => {
+    applyAsideOpen(open);
+    const route = readStudioLocation(window.location.hash);
+    if (route?.view === "workbench") writeLocation({ ...route, aside: open ? "open" : "closed" }, true);
+  }, [applyAsideOpen, writeLocation]);
   const [popStageId, setPopStageId] = useState<StageId | null>(null);
 
   const [composerQuotes, setComposerQuotes] = useState<ComposerQuote[]>([]);
   const [composerRegions, setComposerRegions] = useState<ComposerRegion[]>([]);
   const [composerSlots, setComposerSlots] = useState<ComposerSlot[]>([]);
-  const [draftTextState, setDraftTextState] = useState("");
-  const draftTextRef = useRef("");
+  const [draftTextState, setDraftTextState] = useState(() => readComposerText(activeWorkId));
+  const draftTextRef = useRef(draftTextState);
   const draftText = draftTextState;
   const setDraftText = useCallback((next: string | ((prev: string) => string)) => {
     const value = typeof next === "function" ? next(draftTextRef.current) : next;
@@ -407,7 +487,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const [newConfirmMode, setNewConfirmMode] = useState<ConfirmMode>("manual");
 
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogSpec | null>(null);
-  const [dirPickerTarget, setDirPickerTarget] = useState<"new" | "settings" | null>(null);
+  const [dirPickerSeed, setDirPickerSeed] = useState("");
+  const [dirPickerTarget, setDirPickerTarget] = useState<"new" | "settings" | "runtime" | null>(null);
   const [textReviseDraft, setTextReviseDraft] = useState<TextReviseDraft | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -415,7 +496,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const suppressNextClickRef = useRef(false);
   const suppressTimerRef = useRef<number | null>(null);
 
-  const activeWork = useMemo<WorkItem>(() => works.find((w) => w.id === activeWorkId) || works[0] || createSeedWorks()[0], [works, activeWorkId]);
+  const activeWork = useMemo<WorkItem>(() => works.find((w) => w.id === activeWorkId) || works[0] || NO_WORK, [works, activeWorkId]);
   const activeWorkRef = useRef(activeWork);
   activeWorkRef.current = activeWork;
   const worksRef = useRef(works);
@@ -452,7 +533,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       text: draftTextRef.current,
     });
     const nextDraft = composerDraftsByWorkRef.current.get(activeWorkId);
-    const nextText = nextDraft ? nextDraft.text : "";
+    const nextText = nextDraft?.text ?? readComposerText(activeWorkId);
     draftTextRef.current = nextText;
     setComposerQuotes(nextDraft ? nextDraft.quotes : []);
     setComposerRegions(nextDraft ? nextDraft.regions : []);
@@ -461,17 +542,12 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   }
 
   useEffect(() => {
-    const saveDraftOnUnload = () => {
-      composerDraftsByWorkRef.current.set(activeWorkRef.current?.id || "", {
-        quotes: composerQuotesRef.current,
-        regions: composerRegionsRef.current,
-        slots: composerSlotsRef.current,
-        text: draftTextRef.current,
-      });
-    };
-    window.addEventListener("beforeunload", saveDraftOnUnload);
-    return () => window.removeEventListener("beforeunload", saveDraftOnUnload);
-  }, []);
+    if (!activeWorkId) return;
+    try {
+      if (draftText) localStorage.setItem(composerTextKey(activeWorkId), draftText);
+      else localStorage.removeItem(composerTextKey(activeWorkId));
+    } catch { /* Browser storage can be unavailable in a private session. */ }
+  }, [activeWorkId, draftText]);
 
   useEffect(() => {
     return () => {
@@ -520,6 +596,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const winState = useWindowsState({
+    view,
     activeWorkRef,
     atlasPalette,
     setWorks,
@@ -529,13 +606,45 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     showToast,
   });
 
-  /* Suppress element background transitions during theme change so all surfaces snap cleanly together. */
-  const setTheme = useCallback((id: ThemeId) => {
-    const valid = THEMES.some((t) => t.id === id) ? id : "ivory";
+  /* Apply the DOM theme snapshot without any element transitions so all surfaces change together.
+     Avoid forced synchronous reflow (`offsetHeight`) here: View Transitions captures the new frame after DOM updates. */
+  const { openFileViewer: openFileWindow, closeViewer: closeWindow } = winState;
+  const openFileViewer = useCallback((file: FileItem, work = activeWorkRef.current) => {
+    openFileWindow(file, work);
+    if (view !== "workbench" || work.id !== activeWorkRef.current.id) return;
+    routeViewerRef.current = "file-" + work.id + "-" + file.id;
+    const openAside = window.matchMedia("(max-width: 959px)").matches ? detailsOpen : !asideCollapsed;
+    writeLocation({
+      view, workId: work.id, stage: work.focusedStage, panel: work.asideTab,
+      fileId: file.id, aside: openAside ? "open" : "closed",
+    });
+  }, [view, openFileWindow, writeLocation, asideCollapsed, detailsOpen]);
+  const closeViewer = useCallback((id: string) => {
+    closeWindow(id);
+    if (routeViewerRef.current !== id) return;
+    routeViewerRef.current = "";
+    const location = readStudioLocation(window.location.hash);
+    if (location?.fileId) writeLocation({ ...location, fileId: undefined }, true);
+  }, [closeWindow, writeLocation]);
+
+  useEffect(() => {
+    const handleBack = () => {
+      const next = readStudioLocation(window.location.hash) || { view: "workbench" as const, workId: currentWorkId.current };
+      const viewerId = next.fileId ? "file-" + next.workId + "-" + next.fileId : "";
+      if (routeViewerRef.current && routeViewerRef.current !== viewerId) closeWindow(routeViewerRef.current);
+      routeViewerRef.current = "";
+      if (next.workId) setActiveWorkId(next.workId);
+      setViewState(next.view);
+      setRequestedLocation(next);
+    };
+    window.addEventListener("popstate", handleBack);
+    return () => window.removeEventListener("popstate", handleBack);
+  }, [closeWindow]);
+
+  const applyThemeNow = useCallback((valid: ThemeId) => {
     const root = document.documentElement;
     root.classList.add("theme-switching");
     root.setAttribute("data-theme", valid);
-    void root.offsetHeight;
     setThemeState(valid);
     requestAnimationFrame(() => {
       requestAnimationFrame(() => root.classList.remove("theme-switching"));
@@ -546,6 +655,17 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       /* ignore */
     }
   }, []);
+
+  /* Switch theme: reveal the new theme through a circular mask expanding from the click point (View Transitions),
+     or snap directly when the browser lacks support / the user prefers reduced motion. */
+  const setTheme = useCallback(
+    (id: ThemeId, origin?: ThemeOrigin) => {
+      const valid = THEMES.some((t) => t.id === id) ? id : "ivory";
+      const started = runThemeMaskTransition(origin, () => applyThemeNow(valid));
+      if (!started) applyThemeNow(valid);
+    },
+    [applyThemeNow],
+  );
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -593,7 +713,9 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     }
   }, [activeBackendWorkId]);
 
-  const { refreshBackendWorkspace, backendOnlineRef } = useWorkspaceSync({
+  const {
+    refreshBackendWorkspace, refreshWorkspaceReview, backendOnlineRef, workspaceListStatus, lastWorkspaceSync, retryWorkspaceList, detailStatusByWork,
+  } = useWorkspaceSync({
     activeWorkId,
     activeBackendWorkId,
     activeWorkRef,
@@ -604,7 +726,61 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     onOperationEventRef: handleOpEventRef,
   });
 
+  const workspaceDetailStatus = activeWork.isDemo ? "ready" : detailStatusByWork[activeWork.id] || "loading";
+  const openDemoWorks = useCallback(() => {
+    const samples = createSeedWorks();
+    setWorks((prev) => prev.length ? prev : samples);
+    setActiveWorkId(samples[0].id);
+    setView("workbench", samples[0].id);
+  }, [setView]);
+
+  useLayoutEffect(() => {
+    const requested = requestedLocation;
+    if (!requested || requested.view !== "workbench" || !activeWork.id) return;
+    if (requested.workId && requested.workId !== activeWork.id) {
+      if (workspaceListStatus === "ready" && !works.some((work) => work.id === requested.workId)) {
+        setRequestedLocation(null);
+        writeLocation({ view: "workbench", workId: activeWork.id }, true);
+        showToast("链接对应的作品已不可用");
+      }
+      return;
+    }
+    if (requested.aside || requested.stage || requested.panel) applyAsideOpen(requested.aside !== "closed");
+    const stage = requested.stage || activeWork.focusedStage;
+    const panel = requested.panel || (requested.stage ? "stage-detail" : activeWork.asideTab);
+    if (stage !== activeWork.focusedStage || panel !== activeWork.asideTab) {
+      setWorks((prev) => prev.map((work) => work.id === activeWork.id ? {
+        ...work, focusedStage: stage, asideTab: panel,
+      } : work));
+    }
+    rememberWorkspaceLocation({ ...requested, workId: activeWork.id, stage, panel });
+    if (requested.fileId && workspaceDetailStatus === "loading") return;
+    if (requested.fileId) {
+      const file = activeWork.files.find((entry) => entry.id === requested.fileId);
+      if (file) {
+        const id = "file-" + activeWork.id + "-" + file.id;
+        if (!winState.viewerWindowsRef.current.some((window) => window.id === id)) openFileWindow(file, activeWork);
+        routeViewerRef.current = id;
+      } else showToast("链接对应的文件暂不可用");
+    }
+    setRequestedLocation(null);
+  }, [requestedLocation, activeWork, works, workspaceListStatus, workspaceDetailStatus, writeLocation, showToast, openFileWindow, applyAsideOpen, winState.viewerWindowsRef]);
+
+  useEffect(() => {
+    if (view !== "workbench" || requestedLocation || !activeWork.id || activeWork.id !== activeWorkId) return;
+    const route = readStudioLocation(window.location.hash);
+    if (route?.view !== view || route.workId !== activeWork.id) return;
+    const open = window.matchMedia("(max-width: 959px)").matches ? detailsOpen : !asideCollapsed;
+    writeLocation({
+      ...route,
+      stage: activeWork.focusedStage,
+      panel: activeWork.asideTab,
+      aside: open ? "open" : "closed",
+    }, true);
+  }, [view, requestedLocation, activeWorkId, activeWork.id, activeWork.focusedStage, activeWork.asideTab, detailsOpen, asideCollapsed, writeLocation]);
+
   const discussion = useDiscussionActions({
+    activeWorkId: activeWork.id,
     activeWorkRef,
     setWorks,
     composerQuotes,
@@ -772,8 +948,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
 
   const selectWork = useCallback((id: string) => {
     setActiveWorkId(id);
-    setView("workbench");
-  }, []);
+    setView("workbench", id);
+  }, [setView]);
 
   const askDeleteWork = useCallback(
     (workId: string) => {
@@ -837,59 +1013,57 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const toggleAsideCollapsed = useCallback(() => {
-    setAsideCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(KEYS.asideCollapsed, next ? "1" : "0");
-      } catch {
-        /* ignore */
-      }
-      return next;
-    });
-  }, []);
+    setDetailsOpen(asideCollapsed);
+  }, [asideCollapsed, setDetailsOpen]);
 
   const setAsideTab = useCallback(
     (tabId: AsideTabId) => {
+      const work = activeWorkRef.current;
+      if (view === "workbench" && work.id) writeLocation({ view, workId: work.id, stage: work.focusedStage, panel: tabId, aside: "open" });
       mutateActiveWork((w) => ({ ...w, asideTab: tabId }));
       if (tabId !== "stage-detail" && winState.detachedPanels[tabId]) {
         winState.focusDetachedPanel(tabId);
       }
     },
-    [mutateActiveWork, winState],
+    [mutateActiveWork, view, winState, writeLocation],
   );
 
   const expandAsideTab = useCallback(
     (tabId: AsideTabId) => {
-      setAsideCollapsed(false);
-      try {
-        localStorage.setItem(KEYS.asideCollapsed, "0");
-      } catch {
-        /* ignore */
-      }
+      applyAsideOpen(true);
       setAsideTab(tabId);
     },
-    [setAsideTab],
+    [applyAsideOpen, setAsideTab],
   );
 
   const focusStage = useCallback(
     (stageId: StageId) => {
       setPopStageId(stageId);
-      setAsideCollapsed(false);
-      try {
-        localStorage.setItem(KEYS.asideCollapsed, "0");
-      } catch {
-        /* ignore */
-      }
+      applyAsideOpen(true);
+      const work = activeWorkRef.current;
+      if (view === "workbench" && work.id) writeLocation({ view, workId: work.id, stage: stageId, panel: "stage-detail", aside: "open" });
       mutateActiveWork((w) => ({ ...w, focusedStage: stageId, asideTab: "stage-detail" }));
     },
-    [mutateActiveWork],
+    [applyAsideOpen, mutateActiveWork, view, writeLocation],
   );
 
   const clearPopStage = useCallback(() => setPopStageId(null), []);
+  const detachPanel = useCallback((panelId: DetachablePanelId, x?: number, y?: number) => {
+    const route = readStudioLocation(window.location.hash);
+    const work = activeWorkRef.current;
+    winState.detachPanel(panelId, x, y);
+    if (route?.view === "workbench" && route.workId === work.id && work.asideTab === panelId) {
+      writeLocation({ ...route, stage: work.focusedStage, panel: "stage-detail" }, true);
+    }
+  }, [winState.detachPanel, writeLocation]);
 
   const toggleWorkRun = useCallback(() => {
     const cur = activeWorkRef.current;
     if (!cur) return;
+    if (cur.status === "completed") {
+      showToast("该作品已完成。可在阶段详情中选择需要重跑的阶段。");
+      return;
+    }
     const nextStatus = cur.status === "running" ? "paused" : "running";
     if (!cur.isDemo) {
       if (runToggleInFlightRef.current.has(cur.id)) return;
@@ -1001,7 +1175,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const addComposerQuote = useCallback((q: ComposerQuote) => {
     setComposerQuotes((prev) => [...prev, q]);
     setView("workbench");
-  }, []);
+  }, [setView]);
 
   const removeComposerQuote = useCallback((idx: number) => {
     setComposerQuotes((prev) => prev.filter((_, i) => i !== idx));
@@ -1199,9 +1373,11 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
             customModelConfig.extraSecrets,
           );
         }
-        let meta = isSingleZip
+        const meta = isSingleZip
           ? await importWorkspaceZip({
               archive: realFiles[0],
+              outputDir: chosenOutDir,
+              teamNumber: newTeamNumber,
               name: workName,
               contest: newContest,
               confirmMode: newConfirmMode,
@@ -1213,13 +1389,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
               confirmMode: newConfirmMode,
               outputDir: chosenOutDir,
               files: realFiles,
+              filePaths: draftUploads.filter((file) => file.file).map((file) => file.name),
               latexPackages: selectedLatexPackages,
               teamNumber: newTeamNumber,
             });
-        if (isSingleZip && chosenOutDir) {
-          const updated = await updateWorkspaceOutputDir(meta.project_id, chosenOutDir, false).catch(() => null);
-          if (updated?.workspace) meta = updated.workspace;
-        }
         if (customModelConfig && customBackendProfile) {
           const wsProfileResp = await saveWorkspaceModelProfile(
             meta.project_id,
@@ -1241,7 +1414,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         setNewTeamNumber("");
         newFormTouchedRef.current = { dir: false, contest: false, mode: false };
         setNewOutputDir(settings.defaultOutputDir);
-        setView("workbench");
+        setView("workbench", created.id);
         const cfgTag = customModelConfig ? "（已应用本次独立模型配置）" : "";
         showToast(
           (isSingleZip ? `已导入 ZIP 赛题包：${created.name}` : `已创建工作区：${created.name}`) + cfgTag,
@@ -1270,7 +1443,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       });
       setWorks((prev) => [localWork, ...prev]);
       setActiveWorkId(localWork.id);
-      setView("workbench");
+      setView("workbench", localWork.id);
       return true;
       } finally {
         startingInFlightRef.current = false;
@@ -1312,17 +1485,25 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     [showToast],
   );
 
+  const settingsDirCallback = useRef<((dir: string) => void) | undefined>(undefined);
+  const openDirPicker = useCallback((target: "new" | "settings" | "runtime", onPick?: (dir: string) => void, seed?: string) => {
+    settingsDirCallback.current = onPick;
+    setDirPickerSeed(seed || "");
+    setDirPickerTarget(target);
+  }, []);
+
   const pickDirectory = useCallback(
     (dir: string) => {
       if (dirPickerTarget === "new") setNewOutputDir(dir);
-      else if (dirPickerTarget === "settings") settings.setDefaultOutputDir(dir);
+      else if (dirPickerTarget) settingsDirCallback.current?.(dir);
+      settingsDirCallback.current = undefined;
       setDirPickerTarget(null);
     },
-    [dirPickerTarget, settings],
+    [dirPickerTarget],
   );
 
   const closeConfirm = useCallback(() => setConfirmDialog(null), []);
-  const closeDirPicker = useCallback(() => setDirPickerTarget(null), []);
+  const closeDirPicker = useCallback(() => { settingsDirCallback.current = undefined; setDirPickerTarget(null); }, []);
   const closeTextRevise = useCallback(() => setTextReviseDraft(null), []);
 
   /* Global Escape & Delete/Backspace shortcuts for modals and active figure annotations. */
@@ -1346,10 +1527,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
           setTextReviseDraft(null);
           return;
         }
-        if (settings.settingsOpen) {
-          settings.closeSettings();
-          return;
-        }
+        if (settings.settingsOpen) return; // The modal owns draft confirmation and nested Escape handling.
         const selWin = winState.viewerWindowsRef.current.find((v) => !v.minimized && v.selectedPinId);
         if (selWin) winState.selectViewerPin(selWin.id, null);
         return;
@@ -1381,6 +1559,11 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       theme,
       setTheme,
       works,
+      workspaceListStatus,
+      lastWorkspaceSync,
+      retryWorkspaceList,
+      openDemoWorks,
+      workspaceDetailStatus,
       activeWork,
       activeWorkId: activeWork?.id || "",
       selectWork,
@@ -1418,6 +1601,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       toggleFetchedListOpen: settings.toggleFetchedListOpen,
       updateStatus: updater.updateStatus,
       updateChecking: updater.updateChecking,
+      updateCheckError: updater.updateCheckError,
+      lastSuccessfulUpdateCheck: updater.lastSuccessfulUpdateCheck,
       updateApplying: updater.updateApplying,
       updateApplyResult: updater.updateApplyResult,
       updateApplyError: updater.updateApplyError,
@@ -1431,6 +1616,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       asideTabOrder,
       reorderAsideTab,
       asideCollapsed,
+      detailsOpen,
+      setDetailsOpen,
       toggleAsideCollapsed,
       expandAsideTab,
       setAsideTab,
@@ -1458,7 +1645,6 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       removeSlot,
       removeSlotItem,
       composerBusy: discussion.composerBusy,
-      composerBusyWorkId: discussion.composerBusyWorkId,
       draftText,
       setDraftText,
       workRunBusy,
@@ -1480,14 +1666,14 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       detachedPanels: winState.detachedPanels,
       allocateWinZ: winState.allocateWinZ,
       openViewer: winState.openViewer,
-      openFileViewer: winState.openFileViewer,
+      openFileViewer,
       openFigureViewer: winState.openFigureViewer,
       openAtlasViewer: winState.openAtlasViewer,
       minimizeViewer: winState.minimizeViewer,
       restoreViewer: winState.restoreViewer,
-      closeViewer: winState.closeViewer,
+      closeViewer,
       reorderMinimizedViewer: winState.reorderMinimizedViewer,
-      detachPanel: winState.detachPanel,
+      detachPanel,
       focusDetachedPanel: winState.focusDetachedPanel,
       closeDetachedPanel: winState.closeDetachedPanel,
       bringWindowToFront: winState.bringWindowToFront,
@@ -1516,7 +1702,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       askConfirm: setConfirmDialog,
       closeConfirm,
       dirPickerTarget,
-      openDirPicker: setDirPickerTarget,
+      dirPickerSeed,
+      openDirPicker,
       closeDirPicker,
       pickDirectory,
       textReviseDraft,
@@ -1525,6 +1712,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       toastMessage,
       showToast,
       refreshBackendWorkspace,
+      refreshWorkspaceReview,
       openFileLocation,
       suppressNextClickRef,
       armSuppressClick,
@@ -1541,6 +1729,9 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       armSuppressClick,
       asideCollapsed,
       asideTabOrder,
+      detailsOpen,
+      setDetailsOpen,
+      detachPanel,
       askDeleteWork,
       askRedrawFigureWithAtlas,
       askUndoRevision,
@@ -1561,6 +1752,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       workRunBusy,
       confirmDialog,
       dirPickerTarget,
+      dirPickerSeed,
       discussion,
       draftUploads,
       expandAsideTab,
@@ -1579,6 +1771,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       portfolioFilter,
       portfolioSearch,
       refreshBackendWorkspace,
+      refreshWorkspaceReview,
       removeComposerQuote,
       removeComposerRegion,
       removeSlot,
@@ -1609,7 +1802,15 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       updateWorkRegenChatMessage,
       view,
       winState,
+      openFileViewer,
+      openDirPicker,
+      closeViewer,
       works,
+      workspaceListStatus,
+      lastWorkspaceSync,
+      retryWorkspaceList,
+      openDemoWorks,
+      workspaceDetailStatus,
     ],
   );
 

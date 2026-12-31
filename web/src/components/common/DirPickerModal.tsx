@@ -7,7 +7,7 @@ import { Icon } from "./Icon";
 import { useModalA11y } from "../../hooks/useModalA11y";
 
 export function DirPickerModal() {
-  const { dirPickerTarget, closeDirPicker, pickDirectory, defaultOutputDir, newOutputDir } = useStudio();
+  const { dirPickerTarget, dirPickerSeed, closeDirPicker, pickDirectory, defaultOutputDir, newOutputDir } = useStudio();
   const [data, setData] = useState<BackendDirBrowseResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [offline, setOffline] = useState(false);
@@ -43,26 +43,28 @@ export function DirPickerModal() {
 
   useEffect(() => {
     if (!dirPickerTarget) return;
-    const seedPath = dirPickerTarget === "new" ? newOutputDir : defaultOutputDir;
+    const seedPath = dirPickerSeed || (dirPickerTarget === "new" ? newOutputDir : dirPickerTarget === "runtime" ? "" : defaultOutputDir);
+    setData(null);
     void loadDir(seedPath || "");
-  }, [dirPickerTarget, defaultOutputDir, newOutputDir, loadDir]);
+  }, [dirPickerTarget, dirPickerSeed, defaultOutputDir, newOutputDir, loadDir]);
 
   const modalRef = useModalA11y(Boolean(dirPickerTarget), closeDirPicker);
 
   if (!dirPickerTarget) return null;
+  const title = dirPickerTarget === "runtime" ? "选择安装目录" : "选择本地产物目录";
 
   return (
     <div
       className="modal-backdrop dir-picker-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="选择本地产物目录"
+      aria-label={title}
       onMouseDown={(e) => { (e.currentTarget as HTMLElement).dataset.mdDown = e.target === e.currentTarget ? "1" : "0"; }}
       onClick={(e) => { if (e.target === e.currentTarget && e.currentTarget.dataset.mdDown === "1") closeDirPicker(); e.currentTarget.dataset.mdDown = "0"; }}
     >
       <div ref={modalRef} className="modal-card" tabIndex={-1} style={{ width: 540, maxWidth: "94vw" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-          <strong style={{ fontSize: 14.5 }}>选择本地产物目录</strong>
+          <strong style={{ fontSize: 14.5 }}>{title}</strong>
           <button type="button" className="btn btn-sm" onClick={closeDirPicker}>
             关闭
           </button>
@@ -196,6 +198,7 @@ export function DirPickerModal() {
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
+                disabled={loading}
                 onClick={() => pickDirectory(data.current)}
               >
                 选择当前目录

@@ -44,7 +44,7 @@ Plan the paper's visual displays (1 overall roadmap + high-information-density m
      - plus **{data_min}-{data_max} high-information-density Matplotlib data figures**.
    - Tag every figure with `"placement": "main"` or `"placement": "appendix"`:
      - **`main` ({main_min}-{main_max} hero figures)**: essential problem/mechanism/result/sensitivity exhibits that fit cleanly within the {page_limit}-page body budget without cramping.
-     - **`appendix` ({app_min}-{app_max} supplemental figures)**: rich diagnostic/convergence/full-schedule/extended-robustness multi-panel figures placed in Appendix (`\\appfigure`) so deep evidence is preserved without exceeding the page limit.
+     - **`appendix` ({app_min}-{app_max} supplemental figures, hard cap 2)**: ONLY full-page raw tables, full derivations, or exhaustive per-period schedules that would interrupt reading in the body (placed in Appendix via `\\appfigure`); core evidence, validation and sensitivity figures MUST stay in body (`main`).
    - **Single roadmap policy**: Plan **strictly ONE** overall technical roadmap (`fig_roadmap`, `kind="first_figure"`, template-matched HTML). Do NOT create repetitive per-problem box flowcharts; visualize physical/geometric mechanisms via `kind="mechanism"` and sub-problem quantitative dynamics via **real-data Matplotlib charts**.
 2. **Domain-specific signature charts & cross-family diversity (anti-monoculture)**:
    - First ask what signature visualizations domain reviewers expect for this problem across ALL modeling archetypes:
@@ -132,9 +132,9 @@ def _page_budget_targets(page_limit: int) -> dict[str, int]:
     """Compute publication figure count & main/appendix split from contest page limit."""
     limit = max(10, int(page_limit or 25))
     if limit <= 25:
-        return {"page_limit": limit, "total_min": 10, "total_max": 14, "data_min": 9, "data_max": 13, "main_min": 7, "main_max": 9, "app_min": 3, "app_max": 5}
+        return {"page_limit": limit, "total_min": 10, "total_max": 14, "data_min": 8, "data_max": 12, "main_min": 10, "main_max": 12, "app_min": 0, "app_max": 2}
     if limit <= 32:
-        return {"page_limit": limit, "total_min": 10, "total_max": 14, "data_min": 9, "data_max": 13, "main_min": 8, "main_max": 11, "app_min": 2, "app_max": 4}
+        return {"page_limit": limit, "total_min": 10, "total_max": 14, "data_min": 8, "data_max": 12, "main_min": 10, "main_max": 12, "app_min": 0, "app_max": 2}
     return {"page_limit": limit, "total_min": 12, "total_max": 16, "data_min": 11, "data_max": 15, "main_min": 10, "main_max": 14, "app_min": 2, "app_max": 4}
 
 

@@ -246,7 +246,7 @@ export function AtlasContent() {
                   onClick={() => fs.setAtlasTab("flowcharts")}
                 >
                   <span>流程图 / 架构图</span>
-                  <span className="tab-count">{fs.flowcharts.length}</span>
+                  <span className="tab-count">{fs.loaded ? fs.flowcharts.length : "—"}</span>
                 </button>
                 <button
                   type="button"
@@ -254,7 +254,7 @@ export function AtlasContent() {
                   onClick={() => fs.setAtlasTab("charts")}
                 >
                   <span>科研数据 / 机理图</span>
-                  <span className="tab-count">{fs.charts.length}</span>
+                  <span className="tab-count">{fs.loaded ? fs.charts.length : "—"}</span>
                 </button>
               </div>
             </div>
@@ -288,10 +288,12 @@ export function AtlasContent() {
                 <input
                   type="text"
                   className="input"
+                  aria-label="搜索科研模板"
                   placeholder="筛选模板名称、方法或用途..."
                   value={studio.atlasSearch}
                   onChange={(e) => studio.setAtlasSearch(e.target.value)}
                 />
+                {q && <button type="button" className="btn btn-sm" onClick={() => studio.setAtlasSearch("")}>清除搜索</button>}
               </div>
             }
           />
@@ -348,7 +350,16 @@ export function AtlasContent() {
       <div className="atlas-scroll" id="atlas-scroll" ref={scrollRef}>
         <div className="atlas-inner">
 
-          {fs.atlasTab === "flowcharts" ? (
+          {!fs.loaded ? (
+            <div className="card atlas-empty" role="status">
+              {fs.catalogError ? (
+                <>
+                  <p>无法读取图集。{fs.catalogError}</p>
+                  <button type="button" className="btn" onClick={fs.loadCatalog}>重新加载图集</button>
+                </>
+              ) : "正在载入图集…"}
+            </div>
+          ) : fs.atlasTab === "flowcharts" ? (
             <div
               ref={gridRef}
               className="atlas-grid"

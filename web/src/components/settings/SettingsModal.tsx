@@ -1,25 +1,49 @@
-/* Centered Settings modal delegating sections 2-4 to the shared ModelConfigSections component. */
+/* Scoped model drafts and local machine settings share navigation, not persistence. */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DEFAULT_CONTESTS } from "../../data/constants";
+import { DEFAULT_CONTESTS, THEMES } from "../../data/constants";
 import { updateWorkspaceTeamNumber } from "../../api/client";
 import { useStudio } from "../../state/StudioContext";
 import type { ConfirmMode, ModelSettings } from "../../types/studio";
 import { StyledSelect } from "../common/StyledSelect";
 import { useModalA11y } from "../../hooks/useModalA11y";
-import { Icon } from "../common/Icon";
+import { CustomMcpPanel } from "./CustomMcpPanel";
+import { RuntimePanel } from "./RuntimePanel";
+import { LatexPackageSettingsModal } from "./LatexPackageSettingsModal";
+import { Icon, type IconName } from "../common/Icon";
 import {
   createEmptyModelConfigKeys,
   ModelConfigSections,
   type ModelConfigDraftKeys,
+  type ModelPanel,
 } from "./ModelConfigSections";
+
+type Page = "general" | ModelPanel | "runtime" | "mcp";
+const pages: Record<Page, [IconName, string, string]> = {
+  general: ["settings", "常规偏好", "设置新建作品的默认选项，选择工作室的外观。"],
+  primary: ["sparkle", "主模型与对话", "选择模型卡片或直接填写模型 ID，未单独指定的阶段沿用主模型。"],
+  cards: ["card", "模型库", "卡片全局共享，修改会同步到使用该卡片的工作区。"],
+  stages: ["split", "分阶段模型", "为 U1 到 U5 分别指定模型、推理强度和接口。"],
+  figures: ["image", "绘图与视觉", "配置绘图画手、视觉审图和可选的 AI 生图接口。"],
+  gates: ["shield-check", "审校强度", "按审校角色设置推理强度，推荐值显示在角色名称下方。"],
+  runtime: ["window", "运行环境", "自动识别本机工具。路径更改用于后续任务，服务解释器保持不变。"],
+  mcp: ["git-branch", "MCP 服务", "设置建模阶段可调用的工具服务。"],
+};
+const groups: [string, Page[]][] = [
+  ["工作室", ["general"]],
+  ["模型配置", ["primary", "cards", "stages", "figures", "gates"]],
+  ["本机工具", ["runtime", "mcp"]],
+];
 
 export function SettingsModal() {
   const {
     view,
+    theme,
+    setTheme,
     activeWork,
     settingsOpen,
     closeSettings,
+    askConfirm,
     defaultOutputDir,
     defaultContest,
     defaultConfirmMode,
@@ -41,10 +65,21 @@ export function SettingsModal() {
     refreshBackendWorkspace,
   } = useStudio();
 
-  const workspaceScoped = view === "workbench" && Boolean(activeWork && !activeWork.isDemo);
+  const workspaceAvailable = view === "workbench" && Boolean(activeWork && !activeWork.isDemo);
+  const [globalDefaults, setGlobalDefaults] = useState(false);
+  const workspaceScoped = workspaceAvailable && !globalDefaults;
   const isEnglishTeamContest = workspaceScoped && (activeWork.contestId === "mcm" || activeWork.contestId === "apmcm");
   const sourceSettings = workspaceScoped ? activeModelSettings : modelSettings;
 
+  const [page, setPage] = useState<Page>("general");
+  const [runtimeEdit, setRuntimeEdit] = useState(false);
+  const [mcpEdit, setMcpEdit] = useState(false);
+  const [mcpBusy, setMcpBusy] = useState(false);
+  const [runtimeBusy, setRuntimeBusy] = useState(false);
+  const machineBusy = runtimeBusy || mcpBusy;
+  const machineEdit = runtimeEdit || mcpEdit;
+  const [packagesOpen, setPackagesOpen] = useState(false);
+  const scroll = useRef<HTMLDivElement>(null);
   const [outDir, setOutDir] = useState(defaultOutputDir);
   const [contest, setContest] = useState(defaultContest);
   const [mode, setMode] = useState<ConfirmMode>(defaultConfirmMode);
@@ -55,26 +90,43 @@ export function SettingsModal() {
   draftRef.current = draft;
   const [saving, setSaving] = useState(false);
   const backdropDownRef = useRef(false);
-  const handleCloseSafe = useCallback(() => {
-    setSaving((isSaving) => {
-      if (!isSaving) closeSettings();
-      return isSaving;
-    });
-  }, [closeSettings]);
-  const dialogRef = useModalA11y(settingsOpen, handleCloseSafe);
   const [keys, setKeys] = useState<ModelConfigDraftKeys>(createEmptyModelConfigKeys);
   const [resetSignal, setResetSignal] = useState(0);
   const [teamNumberDraft, setTeamNumberDraft] = useState("");
   const [teamSaving, setTeamSaving] = useState(false);
   const savedTeamNumber = activeWork?.teamNumber || "";
+  const defaultsDirty = !workspaceScoped && (outDir !== defaultOutputDir || contest !== defaultContest || mode !== defaultConfirmMode);
+  const teamDirty = isEnglishTeamContest && teamNumberDraft !== savedTeamNumber;
+  const formDirty = draftDirty || defaultsDirty;
+  const hasChanges = formDirty || teamDirty || machineEdit;
+  const handleCloseSafe = useCallback(() => {
+    if (saving || teamSaving || machineBusy) return;
+    if (hasChanges) {
+      askConfirm({
+        title: "放弃未保存的设置？",
+        body: "选择取消可返回设置继续编辑。",
+        okText: "放弃更改",
+        onConfirm: closeSettings,
+      });
+      return;
+    }
+    closeSettings();
+  }, [askConfirm, closeSettings, hasChanges, saving, teamSaving, machineBusy]);
+  const dialogRef = useModalA11y(settingsOpen, handleCloseSafe);
 
   useEffect(() => {
     if (settingsOpen) setTeamNumberDraft(activeWork?.teamNumber || "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settingsOpen, activeWork?.id]);
+  }, [settingsOpen, activeWork?.id, savedTeamNumber]);
 
   useEffect(() => {
-    if (!settingsOpen) return;
+    if (!settingsOpen) { setGlobalDefaults(false); setKeys(createEmptyModelConfigKeys()); return; }
+    setPage(workspaceAvailable ? "primary" : "general");
+    setRuntimeEdit(false);
+    setRuntimeBusy(false);
+    setMcpBusy(false);
+    setMcpEdit(false);
+    setPackagesOpen(false);
     setOutDir(defaultOutputDir);
     setContest(defaultContest);
     setMode(defaultConfirmMode);
@@ -83,7 +135,7 @@ export function SettingsModal() {
     setDraftDirty(false);
     setKeys(createEmptyModelConfigKeys());
     setResetSignal((n) => n + 1);
-    if (workspaceScoped && activeWork) {
+    if (workspaceAvailable && activeWork) {
       void refreshWorkspaceModelProfile(activeWork.id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -113,12 +165,50 @@ export function SettingsModal() {
     if (settingsOpen) setOutDir(defaultOutputDir);
   }, [defaultOutputDir, settingsOpen]);
 
+  useEffect(() => { scroll.current?.scrollTo({ top: 0 }); }, [page]);
+
   if (!settingsOpen) return null;
+
+  const localPage = page === "runtime" || page === "mcp";
+  const globalPage = localPage || page === "cards";
+  const modelPage = page === "general" || page === "runtime" || page === "mcp" ? undefined : page;
+  const visit = (next: Page) => {
+    if (machineEdit || mcpBusy) {
+      showToast(mcpBusy ? "请等待 MCP 操作完成" : "请先保存或取消当前编辑");
+      return;
+    }
+    setPage(next);
+  };
+
+  const changeScope = (global: boolean) => {
+    if (globalDefaults === global || saving || teamSaving) return;
+    const apply = () => {
+      const next = global ? modelSettings : activeModelSettings;
+      setGlobalDefaults(global);
+      setDraft(next);
+      lastSyncedSourceRef.current = next;
+      setDraftDirty(false);
+      setKeys(createEmptyModelConfigKeys());
+      setOutDir(defaultOutputDir);
+      setContest(defaultContest);
+      setMode(defaultConfirmMode);
+      setTeamNumberDraft(savedTeamNumber);
+      setResetSignal((n) => n + 1);
+    };
+    if (hasChanges) {
+      askConfirm({ title: "切换设置范围？", body: "切换会丢弃当前范围内未保存的修改。", okText: "放弃并切换", onConfirm: apply });
+    } else apply();
+  };
 
   const profilePending = workspaceScoped && !activeWorkspaceProfileLoaded;
 
   const handleSave = async () => {
-    if (saving) return;
+    if (saving || !formDirty || machineEdit || machineBusy) return;
+    if (draftDirty && (!draft.primaryModel.trim() || !draft.baseUrl.trim())) {
+      visit("primary");
+      showToast("请填写主模型 ID 和请求地址");
+      return;
+    }
     setSaving(true);
     try {
       await handleSaveInner();
@@ -134,7 +224,7 @@ export function SettingsModal() {
       baseUrl: draft.baseUrl.trim() || sourceSettings.baseUrl,
     };
     const payload = {
-      defaultOutputDir: outDir.trim() || defaultOutputDir,
+      defaultOutputDir: outDir.trim(),
       defaultContest: contest,
       defaultConfirmMode: mode,
       modelSettings: effectiveModelSettings,
@@ -147,11 +237,11 @@ export function SettingsModal() {
     };
     const ok = workspaceScoped && activeWork
       ? await saveWorkspaceSettings(activeWork.id, payload, { closeModal: false, successToast: "已保存当前工作区模型配置" })
-      : await saveAllSettings(payload, { closeModal: false });
+      : await saveAllSettings(payload, { closeModal: false, saveDefaults: defaultsDirty, saveModel: draftDirty });
     if (ok) {
       setDraftDirty(false);
       setKeys(createEmptyModelConfigKeys());
-      closeSettings();
+      if (!teamDirty) closeSettings();
     }
   };
 
@@ -168,78 +258,63 @@ export function SettingsModal() {
         const onBackdrop = e.target === e.currentTarget;
         const startedOnBackdrop = backdropDownRef.current;
         backdropDownRef.current = false;
-        if (onBackdrop && startedOnBackdrop && !saving) closeSettings();
+        if (onBackdrop && startedOnBackdrop) handleCloseSafe();
       }}
     >
       <div ref={dialogRef} className="modal-card settings-modal-card" tabIndex={-1}>
-        <div className="settings-modal-head">
-          <strong style={{ fontSize: 16, fontFamily: "var(--font-display)" }}><Icon name="settings" size={12} /> 设置</strong>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              disabled={profilePending || saving}
-              title={profilePending ? "正在加载当前工作区模型配置…" : ""}
-              onClick={() => void handleSave()}
-            >
-              {saving ? "保存中…" : workspaceScoped ? "保存到当前工作区" : "保存全部设置"}
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              title="关闭"
-              aria-label="关闭设置"
-              onClick={closeSettings}
-            >
-              <Icon name="x" size={12} />
-            </button>
+        <aside className="pref-rail">
+          <div className="pref-title"><Icon name="settings" size={20}/> 设置</div>
+          <nav aria-label="设置分类">
+            {groups.map(([group, items]) => (
+              <div key={group}>
+                <div className="pref-group">{group}</div>
+                {items.map((id) => (
+                  <button key={id} type="button" aria-label={pages[id][1]} aria-current={id === page ? "page" : undefined}
+                    onClick={() => visit(id)}>
+                    <Icon name={pages[id][0]} size={16}/>{pages[id][1]}
+                    {id === "cards" && <small>{modelCards.length}</small>}
+                  </button>
+                ))}
+              </div>
+            ))}
+          </nav>
+          <div className="pref-mobile-select">
+            <StyledSelect ariaLabel="设置分类" value={page} onChange={(next) => visit(next as Page)}
+              options={groups.flatMap(([, ids]) => ids.map((id) => ({ value: id, label: pages[id][1] })))}/>
           </div>
-        </div>
-
-        <div className="settings-modal-body">
-          <div
-            className="card"
-            style={{
-              padding: "10px 14px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 10,
-              flexWrap: "wrap",
-              borderColor: workspaceScoped ? "var(--brand-border)" : undefined,
-              background: workspaceScoped ? "var(--brand-soft)" : undefined,
-            }}
-          >
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 600, fontSize: 13 }}>
-                {workspaceScoped ? `当前工作区：${activeWork.name}` : "全局默认配置"}
+        </aside>
+        <div className="pref-main">
+          <header className="pref-header">
+            <div>
+              <div className="pref-line">
+                <h2 id="pref-heading">{pages[page][1]}</h2>
+                <span className="pref-scope">
+                  {localPage ? "本机共享" : globalPage || !workspaceScoped ? "全局" :
+                    page === "general" ? "当前工作区" : profilePending ? "加载中" : activeWorkspaceHasOverride ? "工作区独立配置" : "沿用全局默认"}
+                </span>
               </div>
-              <div className="muted" style={{ fontSize: 11.5, marginTop: 2 }}>
-                {workspaceScoped
-                  ? profilePending
-                    ? "正在加载当前工作区的模型配置…"
-                    : activeWorkspaceHasOverride
-                      ? "下方模型、接口与推理配置仅作用于当前工作区；其他项目互不影响。"
-                      : "当前工作区仍沿用全局默认模型配置；保存后会为当前工作区创建独立配置，不影响其他项目。"
-                  : "下方模型与接口配置作为全局默认，作用于新建会话及未设置独立配置的工作区。"}
-              </div>
+              <p>{workspaceScoped && page === "general" ? `当前作品 · ${activeWork.name}` : pages[page][2]}</p>
             </div>
-            {workspaceScoped && (
-              <span className={`badge ${activeWorkspaceHasOverride ? "badge-brand" : "badge-gray"}`}>
-                {activeWorkspaceHasOverride ? "工作区独立配置" : "沿用全局默认"}
-              </span>
+            {workspaceAvailable && !globalPage && (
+              <div className="pref-scopes" role="group" aria-label="设置范围">
+                <button type="button" aria-pressed={workspaceScoped} onClick={() => changeScope(false)}>当前作品</button>
+                <button type="button" aria-pressed={globalDefaults} onClick={() => changeScope(true)}>全局默认</button>
+              </div>
             )}
-          </div>
-
-          {/* 1. Output & Contest Defaults (global-only; avoid showing CUMCM defaults inside an MCM workspace settings dialog) */}
+            <button type="button" className="btn btn-ghost btn-icon" aria-label="关闭设置"
+              disabled={saving || teamSaving || machineBusy} onClick={handleCloseSafe}><Icon name="x" size={16}/></button>
+          </header>
+          <div ref={scroll} className="settings-modal-body" role="region" aria-labelledby="pref-heading">
+          {page === "general" && <>
           {!workspaceScoped && (
-            <div className="card" style={{ display: "flex", flexDirection: "column", gap: 13 }}>
-              <strong style={{ fontSize: 15 }}>1. 默认产物路径与赛事偏好</strong>
+            <div className="card pref-section">
+              <strong><Icon name="folder-open" size={16} /> 新建作品</strong>
               <div>
                 <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>默认产物保存目录</div>
                 <div style={{ display: "flex", gap: 8 }}>
-                  <input className="input mono" value={outDir} onChange={(e) => setOutDir(e.target.value)} />
-                  <button type="button" className="btn" onClick={() => openDirPicker("settings")}>
+                  <input className="input mono" aria-label="默认产物保存目录"
+                    placeholder="默认使用项目 workspaces 目录" value={outDir} onChange={(e) => setOutDir(e.target.value)} />
+                  <button type="button" className="btn" onClick={() => openDirPicker("settings", setOutDir, outDir)}>
                     浏览
                   </button>
                 </div>
@@ -251,7 +326,7 @@ export function SettingsModal() {
                     value={contest}
                     options={DEFAULT_CONTESTS.map((c) => ({ value: c.id, label: c.name }))}
                     onChange={setContest}
-                    ariaLabel="默认赛事模板"
+                    ariaLabel={`默认赛事模板 · ${DEFAULT_CONTESTS.find((option) => option.id === contest)?.name || ""}`}
                   />
                 </div>
                 <div>
@@ -263,19 +338,28 @@ export function SettingsModal() {
                       { value: "auto", label: "全自动连续完成" },
                     ]}
                     onChange={(v) => setMode(v as ConfirmMode)}
-                    ariaLabel="默认推进方式"
+                    ariaLabel={mode === "auto" ? "默认推进方式 · 全自动连续完成" : "默认推进方式 · 关键节点人工确认"}
                   />
                 </div>
               </div>
             </div>
           )}
 
+          {workspaceScoped && (
+            <div className="card pref-section">
+              <div className="pref-line">
+                <strong><Icon name="formula" size={16}/> 论文排版</strong>
+                <button type="button" className="btn btn-sm" onClick={() => setPackagesOpen(true)}>LaTeX 宏包</button>
+              </div>
+              <small>选择这篇论文的可选宏包，查看写作示例及正文中的引用位置。</small>
+            </div>
+          )}
           {isEnglishTeamContest && activeWork && (
             <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
                 <strong style={{ fontSize: 15 }}>参赛队号（Team Control Number）</strong>
                 {!savedTeamNumber && (
-                  <span className="badge badge-gray" style={{ background: "rgba(217,119,6,.14)", color: "#b45309" }}>
+                  <span className="badge badge-gray settings-team-warn">
                     未填写 · 论文抬头当前为占位 0000000
                   </span>
                 )}
@@ -314,8 +398,38 @@ export function SettingsModal() {
             </div>
           )}
 
-          {/* 2-4. Shared Model Cards, Routing & Interfaces, Gate Efforts */}
-          <ModelConfigSections
+          <div className="card pref-section">
+            <div className="pref-line">
+              <strong><Icon name="palette" size={16} /> 界面主题</strong>
+              <small>立即应用到此浏览器</small>
+            </div>
+            <div className="pref-themes">
+              {THEMES.map((option) => (
+                <button key={option.id} type="button" aria-pressed={theme === option.id}
+                  onClick={() => setTheme(option.id)}>
+                  <span className="pref-mini" style={{ background: option.bg, color: option.dot }}>
+                    <i style={{ background: option.surface }} /><i style={{ background: option.surface }} />
+                    {theme === option.id && <b><Icon name="check" size={11}/></b>}
+                  </span>{option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          </>}
+          {page === "mcp" && (
+            <CustomMcpPanel
+              projectId={workspaceAvailable ? activeWork.id : undefined}
+              locked={runtimeEdit || runtimeBusy}
+              onEditing={setMcpEdit}
+              onBusy={setMcpBusy}
+            />
+          )}
+          <RuntimePanel page={localPage ? page : null} onEditing={setRuntimeEdit} onBusy={setRuntimeBusy}
+            onVisit={visit} locked={mcpEdit || mcpBusy} />
+          {modelPage && <ModelConfigSections
+            key={workspaceScoped ? activeWork.id : "global"}
+            panel={modelPage}
+            projectId={workspaceScoped ? activeWork.id : undefined}
             draft={draft}
             setDraft={setDraft}
             keys={keys}
@@ -328,22 +442,29 @@ export function SettingsModal() {
             recommendedUnitEfforts={recommendedUnitEfforts}
             recommendedRoleEfforts={recommendedRoleEfforts}
             showToast={showToast}
-            sectionNumbers={
-              isEnglishTeamContest
-                ? { cards: "2.", routing: "3.", gates: "4." }
-                : workspaceScoped
-                  ? { cards: "1.", routing: "2.", gates: "3." }
-                  : { cards: "2.", routing: "3.", gates: "4." }
-            }
-            routingSubtitle={
-              workspaceScoped
-                ? "仅作用于当前工作区；其他工作区与全局默认互不干扰"
-                : undefined
-            }
+            sectionNumbers={{ cards: "", routing: "", gates: "" }}
             resetSignal={resetSignal}
             onMutateConfig={() => setDraftDirty(true)}
-          />
+          />}
+          </div>
+          <footer className="pref-footer">
+            <small role="status">
+              {machineBusy ? "正在处理本机设置…" : machineEdit ? "当前编辑需单独保存" : teamDirty ? "队号需在常规偏好中单独写入论文" :
+                formDirty ? (workspaceScoped ? "当前作品有未保存的更改" : "全局设置有未保存的更改") :
+                page === "mcp" ? "服务在本机共享，按选定阶段加载" : localPage ? "环境配置单独保存，适用于所有工作区" :
+                page === "cards" ? "模型卡片单独保存" : workspaceScoped ? `保存模型后仅用于「${activeWork.name}」` : "新作品和未单独配置的工作区沿用全局设置"}
+            </small>
+            <button type="button" className="btn" disabled={saving || teamSaving || machineBusy} onClick={handleCloseSafe}>
+              {hasChanges ? "取消" : "完成"}
+            </button>
+            {((!globalPage && !(page === "general" && workspaceScoped)) || formDirty) && <button type="button" className="btn btn-primary"
+              disabled={!formDirty || profilePending || saving || teamSaving || machineEdit || machineBusy} onClick={() => void handleSave()}>
+              {saving ? "保存中…" : workspaceScoped ? "保存到当前工作区" : "保存全局设置"}
+            </button>}
+          </footer>
         </div>
+        {packagesOpen && activeWork && <LatexPackageSettingsModal projectId={activeWork.id}
+          onClose={() => setPackagesOpen(false)} onSaved={showToast}/>}
       </div>
     </div>
   );

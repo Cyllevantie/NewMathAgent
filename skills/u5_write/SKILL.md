@@ -21,15 +21,15 @@
 ## 工作流程
 
 1. 读 `writing_guide.md` 与 `roles.json`。**国赛先写 `work/paper/paper-plan.json`**：每问声明 `type`、`title`（`问题N：基于<方法>的<对象>模型`）、2–5 个有序 `sections`（`node` + 内容化 `title`）、非空 `deliverables`、`validation_owner` 与 `global_validation.checks`；≥2 问共用基础才启用 `shared_base`。随后运行 `python -m lib.paper_structure assemble`。合规角色 `ai_statement`、`appendix`、`materials_list` 一律启用。
-2. **正文优先动态排图**：读 `figures/registry.json`，把 P1/P2 高价值图优先放正文，绑定到 `paper-plan.json` 写 `work/paper/figure_narrative.md`（`fig_id | 版位 | 章节 | 结论 | 引出句 | 要点`）。编译后若正文 <26 页且附录仍有高价值核心图，提回正文；仅当正文逼近/超 30 页上限才把次要诊断图下放附录 `\appfigure`。
+2. **正文优先动态排图**：读 `figures/registry.json`，把 P1/P2 高价值图优先放正文，绑定到 `paper-plan.json` 写 `work/paper/figure_narrative.md`（`fig_id | 版位 | 章节 | 结论 | 引出句 | 要点`）。编译后若正文 <26 页且附录仍有核心图，提回正文；仅逼近/超 30 页上限才把次要图下放附录 `\appfigure`。
 3. 先读 plan 逐章写（细则见 `writing_craft.md` 及内联子规范）：
    - 摘要最后写：默认 `n+2`（允许 `n+1`），逐问给方法名 + 1–2 个带单位定量结果 + 结论；末段写检验、成立条件与价值；≤1 页，不写时间有限/笼统不足。
-   - 重述保留原题数字/单位/约束、不整句照抄、不写方法；分析每问 **≤4–5 行（约 140–200 字，全节 ≤1.5 页，>320 FAIL）**写清交付物/难点/路线理由/接口，禁“具体分析”；假设 **3–6 条（每条 2–3 行约 60–110 字，全节 ≤1 页，>200 FAIL）**带依据并在正文引用；符号三列；表题用简洁名词短语不带“（表N格式）”；所有 `%` 转义为 `\%`（禁未转义 `%` 截断或 `\/` 笔误，`WRITE-22` FAIL）。
+   - 重述保留原题数字/单位/约束、不整句照抄、不写方法；分析每问 **≤4–5 行（约 140–200 字，全节 ≤1.5 页，>320 FAIL）**写清交付物/难点/路线理由/接口，禁“具体分析”；假设 **3–6 条（每条 2–3 行约 60–110 字，全节 ≤1 页，>200 FAIL）**在正文引用；符号三列；表题短名词短语禁“（表N格式）”；`%` 转义 `\%` 禁 `\/`（`WRITE-22` FAIL）。
    - 每问按 plan `sections` 写 `\subsubsection`：`formulation` 给方程与“其中”解释，`results` 给数值/表图与明确答案收口直接回答 `deliverables`。
-   - 第六章控制在 **≤2 页**：按验证矩阵全篇 ≥2 种题型适配量化检验（预测题必有误差/残差，优化题不硬套 R²），禁重复第五章结果表、禁同一数据既画大图又列全表。
+   - 第六章 **≤2 页**：按验证矩阵全篇 ≥2 种题型适配量化检验（预测题必有误差/残差，优化题不硬套 R²），禁重复第五章结果表与图文重复列数。
 4. 文献建议 5–15 篇、GB/T 7714，`\cite{}` 100% 命中 `LITERATURE_LEDGER.json`；AI 声明以 `\clearpage` 独立起页置于参考文献前、用官方句式。独立《AI工具使用详情.pdf》**禁手写一页简陋 `.tex`**，必须按 `ai_tools_pdf.md` 填 `reports/AI_TOOL_USAGE.json` 后运行 `python -m lib.validators.make_ai_tools_pdf` 生成。
 5. 初稿过 `--phase write`（`check_skeleton` + `prose_lint`）与 Wave 1/Wave 2；结构改动先改 `paper-plan.json` 再改 `.tex`。
-6. 排版切低思考档：`mcp_compile_tex(precompile_fix=True)` 查 `layout_drift_diff`，`mcp_check_pdf_page` 抽页验收，兼顾 26–29 页自然充实与主图进正文，只调间距/图位不改数值。
+6. 按宏包指南选用公式/表格/算法/引文封装与向量命令，表注明来源单位；排版切低思考档：`mcp_compile_tex(precompile_fix=True)` 查 `layout_drift_diff`，`mcp_check_pdf_page` 抽页验收，兼顾 26–29 页自然充实与主图进正文，只调间距浮体不改数值。
 7. 过 `--phase verify` 由 `lib.delivery` 打包至 `产物/`，核对正文 ≤30 页、摘要 ≤1 页、AI 详情 PDF 为六节三线表版、附录含源程序。
 
 ## 判据与自检

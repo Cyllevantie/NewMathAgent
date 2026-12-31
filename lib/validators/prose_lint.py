@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 from lib.paper_profile import active_language
+from lib.validators.placeholders import find_placeholders, strip_tex_comment
 from lib.validators.skeleton_tex import _balanced, _strip_comment
 
 _PROSE_EXCLUDE = frozenset({
@@ -106,8 +107,61 @@ def _paper_prose_files(root: Path) -> list[Path]:
 
 
 def _is_stub(text: str) -> bool:
-    """Template placeholders are skipped so fixture papers can exercise wiring."""
+    """Text still containing angle-bracket placeholders.
+
+    These files are not silently ignored: ``_placeholder_rules`` emits a hard
+    WRITE-22 finding for every placeholder, and the per-rule checks skip the
+    half-written body to avoid cascading noise on an incomplete draft.
+    """
     return bool(_PLACEHOLDER.search(text))
+
+
+def _placeholder_rules(root: Path, files: list[Path], issues: list[str]) -> None:
+    """Fail closed on any unreplaced template placeholder in paper-facing files."""
+    seen: dict[str, int] = {}
+    candidates = list(files)
+    for extra in ("paper/main.tex", "paper/references.tex"):
+        path = root / extra
+        if path.is_file():
+            candidates.append(path)
+    for path in candidates:
+        try:
+            text = _read(path)
+        except OSError:
+            continue
+        body = "\n".join(strip_tex_comment(line) for line in text.splitlines())
+        hits = find_placeholders(body)
+        if not hits:
+            continue
+        seen[path.as_posix()] = len(hits)
+        for line, token in hits[:6]:
+            issues.append(_issue("WRITE-22", path, line,
+                                 f"模板占位符未替换：{token} —— 所有 <...> 占位文本必须改写为本题真实内容"))
+
+
+_BARE_PERCENT_RE = re.compile(r"[\d\u4e00-\u9fff）)]\s*%")
+
+
+def _bare_percent_rules(files: list[Path], issues: list[str]) -> None:
+    """Bare `%` after a number/text starts a LaTeX comment and silently drops the rest of the line."""
+    for path in files:
+        raw = _read(path)
+        in_listing = False
+        for lineno, line in enumerate(raw.splitlines(), 1):
+            stripped = line.strip()
+            if stripped.startswith("\\begin{lstlisting}"):
+                in_listing = True
+                continue
+            if stripped.startswith("\\end{lstlisting}"):
+                in_listing = False
+                continue
+            if in_listing or stripped.startswith("%") or "\\verb" in line:
+                continue
+            probe = line.replace("\\%", "")
+            m = _BARE_PERCENT_RE.search(probe)
+            if m:
+                issues.append(_issue("WRITE-22", path, lineno,
+                                     f"裸百分号 `{m.group(0).strip()}` 会被 LaTeX 当作注释吞掉该行后文；请写成 `0.0817\\%`（带转义）"))
 
 
 def _line_of(text: str, pos: int) -> int:
@@ -184,7 +238,7 @@ def _abstract_paragraphs(body: str) -> list[str]:
 
 def _plain(text: str) -> str:
     text = re.sub(r"\\ResultValue\s*\{[^{}]*\}", " 12.34 ", text)
-    text = re.sub(r"\\(?:cite|ref|eqref|label)\s*\{[^{}]*\}", " ", text)
+    text = re.sub(r"\\(?:cite[a-zA-Z]*|ref|eqref|label)(?:\s*\[[^\]]*\])*\s*\{[^{}]*\}", " ", text)
     text = re.sub(r"\\[a-zA-Z]+\*?", " ", text)
     return re.sub(r"[{}$]", " ", text)
 
@@ -220,17 +274,46 @@ _ABSTRACT_SELF_NEG_RE = re.compile(
 
 
 def _formula_rules(root: Path, files: list[Path], issues: list[str], advisories: list[str], lang: str = "zh") -> None:
+    from lib.validators.package_integration import extract_empheq_bodies
     env_re = re.compile(
-        r"\\begin\{(equation|align|gather|multline|empheq)\*?\}([\s\S]*?)\\end\{\1\*?\}|\\\[([\s\S]*?)\\\]",
+        r"\\begin\{(equation|align|gather|multline|empheq)\*?\}(?:\s*\[[^\]]*\])*(?:\{(?:align|gather)\})?([\s\S]*?)\\end\{\1\*?\}|\\\[([\s\S]*?)\\\]",
         re.S,
     )
     for path in files:
         text = _clean(_read(path))
         if _is_stub(text):
             continue
-        for m in env_re.finditer(text):
-            raw_body = m.group(2) if m.group(2) is not None else (m.group(3) or "")
-            body = re.sub(r"\\label\s*\{[^{}]*\}", "", raw_body).strip()
+        iter_items = [
+            (m.start(), m.group(2) if m.group(2) is not None else (m.group(3) or ""), m.end())
+            for m in env_re.finditer(text)
+        ]
+        iter_items.extend(
+            (pos, inner, end_pos) for pos, inner, end_pos in extract_empheq_bodies(text)
+        )
+        iter_items.sort(key=lambda x: x[0])
+        dedup: list[tuple[int, str, int]] = []
+        for st, bd, en in iter_items:
+            if dedup and st < dedup[-1][2]:
+                continue
+            dedup.append((st, bd, en))
+
+        class _PosMatch:
+            def __init__(self, s: int, e: int) -> None:
+                self._s, self._e = s, e
+
+            def start(self) -> int:
+                return self._s
+
+            def end(self) -> int:
+                return self._e
+
+        for m_start, raw_body, m_end in dedup:
+            m = _PosMatch(m_start, m_end)
+            # strip trailing \\ (line breaks) and \nonumber / \label before checking final punctuation
+            body_clean = re.sub(r"\\label\s*\{[^{}]*\}", "", raw_body)
+            body_clean = re.sub(r"\\nonumber\b|\\notag\b", "", body_clean)
+            body_clean = re.sub(r"\\\\(?:\[[^\]]*\])?\s*$", "", body_clean).strip()
+            body = body_clean
             if body and body[-1] in ",.;":
                 if lang == "en":
                     # English contests allow inline sentence punctuation style (Belanger); project policy configurable.
@@ -367,8 +450,14 @@ def _language_rules(root: Path, files: list[Path], lang: str, issues: list[str],
                     if m:
                         issues.append(_issue("WRITE-09", path, lineno,
                                              f"禁用表达（{label}）：「{m.group(0)[:40]}」"))
+                # "表头" in "斜线表头" / "三线表表头" is standard Chinese typesetting terminology,
+                # not an internal workflow reference; use a negative lookbehind for "斜线".
                 for word in _INTERNAL_WORDS:
-                    if word in line:
+                    if word == "表头":
+                        hit = re.search(r"(?<!斜线)表头", line) is not None
+                    else:
+                        hit = word in line
+                    if hit:
                         issues.append(_issue("WRITE-10", path, lineno,
                                              f"正文出现内部流程/实现话语「{word}」；改写成论文语言或删除"))
                         break
@@ -435,7 +524,7 @@ def _analysis_rules(root: Path, files: list[Path], advisories: list[str]) -> Non
         title, body = pieces[i], pieces[i + 1]
         if re.match(r"问题[零一二三四五六七八九十\d]+的", title):
             question_bodies.append(body)
-            cleaned = re.sub(r"\\(?:cite|ref|eqref|label)\s*\{[^{}]*\}", "", body)
+            cleaned = re.sub(r"\\(?:cite[a-zA-Z]*|ref|eqref|label)(?:\s*\[[^\]]*\])*\s*\{[^{}]*\}", "", body)
             nums = re.findall(r"\d+(?:\.\d+)?", cleaned)
             if len(nums) > 12:
                 advisories.append(_issue("WRITE-14", path, 1,
@@ -453,6 +542,7 @@ def _analysis_rules(root: Path, files: list[Path], advisories: list[str]) -> Non
 
 
 def _assumption_rules(root: Path, files: list[Path], advisories: list[str]) -> None:
+    """CUMCM assumptions: short named sentence; long "理由/依据/若放宽" blocks are advised against."""
     path = root / "paper" / "sections" / "3_assumptions.tex"
     if not path.is_file():
         return
@@ -468,9 +558,14 @@ def _assumption_rules(root: Path, files: list[Path], advisories: list[str]) -> N
         advisories.append(_issue("WRITE-15", path, 1,
                                  "正文建模处未引用任何假设条目；每条假设应有对应方程或约束的引用"))
     for idx, item in enumerate(re.split(r"\\item\b", text)[1:], 1):
-        if not re.search(r"理由|依据|因为|由于|使|若|放宽|影响|来源|对应", item):
+        body = re.sub(r"^\s*\[[^\]]*\]", "", item).strip()
+        cjk_len = len(re.findall(r"[\u4e00-\u9fff]", body))
+        if re.search(r"(?:理由|依据)\s*[:：]|若放宽", body) and cjk_len > 30:
             advisories.append(_issue("WRITE-15", path, 1,
-                                     f"假设{idx}未写依据或放宽影响（格式：假设 n（短名）：限制。理由：……）"))
+                                     f"假设{idx}写成“理由：/依据：/若放宽”长段；请压缩至 2–3 行（约 60–110 字），展开论证移入正文/检验章"))
+        elif cjk_len > 140:
+            advisories.append(_issue("WRITE-15", path, 1,
+                                     f"假设{idx}约 {cjk_len} 字偏长；假设条目目标 2–3 行（约 60–110 字）"))
 
 
 def _brace_args(text: str, start: int, count: int) -> list[str]:
@@ -638,7 +733,9 @@ def _problem_title_and_closure_rules(root: Path, issues: list[str], advisories: 
             sub_next = sub_re.search(body)
             if sub_next:
                 body = body[:sub_next.start()]
-            if _prose_chars_count(body) < 10 and (bs + "ResultValue") not in body and "table" not in body:
+            from lib.validators.package_integration import TABLE_FIG_PRESENCE_RE
+            has_block = bool(TABLE_FIG_PRESENCE_RE.search(body)) or ("\\begin{algorithm" in body) or (bs + "corebox" in body)
+            if _prose_chars_count(body) < 10 and (bs + "ResultValue") not in body and not has_block:
                 issues.append(_issue("WRITE-17", p, _line_of(text, hm.start()),
                                      f"小节「{ht}」为空壳（正文少于 10 个汉字且无表格或结果宏），请补实质内容或合并"))
 
@@ -692,10 +789,12 @@ def _reference_rules(root: Path, lang: str, advisories: list[str]) -> None:
 
 
 _NON_PROSE_RHYTHM_RE = re.compile(
-    r"\\begin\{(table\*?|tableblock|longtable|tabularx?|figure\*?|"
-    r"equation\*?|align\*?|gather\*?|multline\*?|flalign\*?|eqnarray\*?|"
-    r"verbatim\*?|lstlisting|minted|algorithm\d?|algorithmic|thebibliography)\}"
+    r"\\begin\{(table\*?|tableblock|longtable|tabularx?|tblr|threeparttable|figure\*?|"
+    r"equation\*?|align\*?|gather\*?|multline\*?|flalign\*?|eqnarray\*?|empheq\*?|"
+    r"verbatim\*?|lstlisting|minted|algorithm\d?|algorithmic|thebibliography|"
+    r"keyfinding|limitation|reproducibility)\}(?:\[[^\]]*\])?(?:\{[^}]*\})?"
     r".*?\\end\{\1\}"
+    r"|\\corebox\s*\{(?:[^{}]|\{[^{}]*\})*\}"
     r"|\\\[.*?\\\]",
     re.S,
 )
@@ -885,7 +984,7 @@ def _english_reference_lint(root: Path, issues: list[str], advisories: list[str]
         if "references" in p.name:
             continue
         txt = _clean(_read(p))
-        for cm in re.finditer(r"\\cite\w*(?:\[[^\]]*\])?\s*\{([^}]+)\}", txt):
+        for cm in re.finditer(r"\\cite[a-zA-Z]*(?:\s*\[[^\]]*\])*\s*\{([^}]+)\}", txt):
             cited.update(k.strip() for k in cm.group(1).split(",") if k.strip())
     keys = {k for k, _ in entries}
     uncited = sorted(keys - cited)
@@ -1070,6 +1169,7 @@ def lint(root: str | Path) -> dict:
     lang = active_language(root, default="zh")
     _raw_tex_typo_rules(files, issues)
     _formula_rules(root, files, issues, advisories, lang=lang)
+    _placeholder_rules(root, files, issues)
     if lang == "zh":
         _abstract_rules(root, issues, advisories)
     _language_rules(root, files, lang, issues, advisories)

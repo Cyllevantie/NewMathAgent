@@ -1,6 +1,8 @@
 /* Floating windows, detached panels, minimized dock, and figure pin annotation state synchronized with composer chips. */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { PANEL_LABELS } from "../data/constants";
+import { readSessionUi, uiKey, writeSessionUi } from "../hooks/useSessionUi";
 import { fullPathOf } from "../lib/format";
 import { playMinimizeAnimation, playRestoreAnimation } from "../lib/windowGenieAnimation";
 import { installOpenOriginTracker, playFocusPulse, playOpenAnimation } from "../lib/windowOpenAnimation";
@@ -26,10 +28,36 @@ interface UseWindowsStateArgs {
   activeWorkRef: React.MutableRefObject<WorkItem>;
   atlasPalette: PaletteId;
   setWorks: React.Dispatch<React.SetStateAction<WorkItem[]>>;
-  setView: React.Dispatch<React.SetStateAction<ViewId>>;
+  view: ViewId;
+  setView: (view: ViewId) => void;
   composerRegionsRef: React.MutableRefObject<ComposerRegion[]>;
   setComposerRegions: React.Dispatch<React.SetStateAction<ComposerRegion[]>>;
   showToast: (msg: string) => void;
+}
+
+const viewerLayoutKey = uiKey("viewer-layout");
+const panelLayoutKey = uiKey("detached-panel-layout");
+type DetachedPanels = Partial<Record<DetachablePanelId, DetachedPanel>>;
+
+function hasWindowRect(value: unknown): value is Pick<ViewerWindow, "x" | "y" | "w" | "h" | "z"> {
+  if (!value || typeof value !== "object") return false;
+  const rect = value as Record<string, unknown>;
+  return ["x", "y", "w", "h", "z"].every((key) => Number.isFinite(rect[key])) &&
+    (rect.w as number) > 0 && (rect.h as number) > 0;
+}
+
+function restoreViewerLayout(): ViewerWindow[] {
+  const stored = readSessionUi<ViewerWindow[]>(viewerLayoutKey, [], Array.isArray);
+  return stored.filter((row) => hasWindowRect(row) && typeof row.id === "string" &&
+    typeof row.title === "string" && (row.kind === "file" || row.kind === "figure"))
+    .map((row) => ({ ...row, savedPins: [], draftPin: null, selectedPinId: null }));
+}
+
+function restorePanelLayout(): DetachedPanels {
+  const stored = readSessionUi<DetachedPanels>(panelLayoutKey, {});
+  return Object.fromEntries(Object.entries(stored)
+    .filter(([id, panel]) => Object.hasOwn(PANEL_LABELS, id) && hasWindowRect(panel))
+    .map(([id, panel]) => [id, { ...panel, flash: false }]));
 }
 
 /** Minimized chips in the aside dock belong only to the workspace that opened them.
@@ -42,13 +70,24 @@ export function useWindowsState({
   activeWorkRef,
   atlasPalette,
   setWorks,
+  view,
   setView,
   composerRegionsRef,
   setComposerRegions,
   showToast,
 }: UseWindowsStateArgs) {
-  const [viewerWindows, setViewerWindows] = useState<ViewerWindow[]>([]);
-  const [detachedPanels, setDetachedPanels] = useState<Partial<Record<DetachablePanelId, DetachedPanel>>>({});
+  const [viewerWindows, setViewerWindows] = useState(restoreViewerLayout);
+  const [detachedPanels, setDetachedPanels] = useState(restorePanelLayout);
+
+  useLayoutEffect(() => {
+    const layout = viewerWindows
+      .filter((row) => !row.projectId?.startsWith("work-"))
+      .map(({ content: _content, savedPins: _pins, draftPin: _draft, selectedPinId: _selected, previewUrl, ...row }) => ({
+        ...row, previewUrl: previewUrl?.startsWith("/api/") ? previewUrl : undefined,
+      }));
+    writeSessionUi(viewerLayoutKey, layout);
+  }, [viewerWindows]);
+  useLayoutEffect(() => { writeSessionUi(panelLayoutKey, detachedPanels); }, [detachedPanels]);
 
   const viewerWindowsRef = useRef(viewerWindows);
   viewerWindowsRef.current = viewerWindows;
@@ -69,7 +108,7 @@ export function useWindowsState({
     });
     return () => cancelAnimationFrame(raf);
   }, [viewerWindows]);
-  const nextWinZRef = useRef(90);
+  const nextWinZRef = useRef(Math.max(90, ...viewerWindows.map((window) => window.z), ...Object.values(detachedPanels).map((panel) => panel.z)));
   const nextPinSeqRef = useRef(1);
   const focusTimersRef = useRef<Set<number>>(new Set());
   useEffect(() => {
@@ -275,9 +314,9 @@ export function useWindowsState({
           ),
         );
       }
-      setView((cur) => (cur === panelId ? "workbench" : cur));
+      if (view === panelId) setView("workbench");
     },
-    [activeWorkRef, setView, setWorks],
+    [activeWorkRef, setView, setWorks, view],
   );
 
   const focusDetachedPanel = useCallback((panelId: DetachablePanelId) => {
@@ -461,6 +500,7 @@ export function useWindowsState({
       prev.map((vw) => {
         let next = vw;
         patches.forEach((u) => {
+          if (vw.projectId && vw.projectId !== (u.projectId || activeWorkRef.current.id)) return;
           if (u.fileId && vw.fileId === u.fileId && u.content !== undefined) next = { ...next, content: u.content };
           if (u.winId && vw.id === u.winId && u.caption !== undefined) next = { ...next, caption: u.caption };
           if (u.figId && vw.figId === u.figId && !vw.artistId) {
@@ -476,7 +516,7 @@ export function useWindowsState({
         return next;
       }),
     );
-  }, []);
+  }, [activeWorkRef]);
 
   const focusComposerRegion = useCallback(
     (idx: number) => {

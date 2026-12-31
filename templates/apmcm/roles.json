@@ -107,7 +107,8 @@
       "mode": "section",
       "numbering": "section",
       "page_kind": "body",
-      "source_headings": []
+      "source_headings": [],
+      "barrier_before": true
     },
     "letter": {
       "label": "Problem-specific letter",
@@ -131,7 +132,8 @@
       "page_kind": "body",
       "source_headings": [
         "Model Evaluation and Further Discussion"
-      ]
+      ],
+      "barrier_before": true
     },
     "references": {
       "label": "References",
@@ -146,7 +148,8 @@
       "emitted_headings": [
         "References"
       ],
-      "marker": "\\referencesen"
+      "marker": "\\referencesen",
+      "barrier_before": true
     },
     "appendix": {
       "label": "Appendix",

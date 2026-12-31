@@ -462,7 +462,7 @@ def check_figure_pdf_quality(root: Path) -> int:
             if isinstance(meta_w, (int, float)) and meta_w > 20
             else width_by_name.get(pdf_path.name, width_mm)
         )
-        issues.extend(_inspect_pdf_geometry(pdf_path, placed, check_overlap=False))
+        issues.extend(_inspect_pdf_geometry(pdf_path, placed, check_overlap=True))
 
     pending = pending_figure_reviews(root)
     if pending:

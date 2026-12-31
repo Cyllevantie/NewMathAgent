@@ -131,6 +131,7 @@ def _make_clean_paper(tmp_path: Path, plan: dict | None = None, n: int = 2) -> P
     _w(paper / "paper-plan.json", json.dumps(plan, ensure_ascii=False, indent=2))
     n_probs = len(plan["problems"])
     cn = ["一", "二", "三", "四", "五"]
+    _w(paper / "blocks/title.tex", "\\papertitle{城市绿色物流配送的时变车辆调度与动态重规划研究}\n")
 
     # Restatement with roadmap figure
     _w(paper / "sections/1_restatement.tex", (

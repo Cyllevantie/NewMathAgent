@@ -31,7 +31,7 @@ from pathlib import Path
 # macro -> [(题注下标, 图文件下标), ...]，都是“必需参数”的 0-based 下标。
 # 参数签名见 paper/_base/macros.tex：
 #   \paperfigure[宽]{图}{题}{标签}                 -> (1,0)
-#   \appfigure[宽]{图}{题}                         -> (1,0)
+#   \appfigure[宽]{图}{题}{标签}                   -> (1,0)
 #   \paperfigurepair{图A}{题A}{标A}{图B}{题B}{标B} -> (1,0), (4,3)
 #   \paperfigurepairw{宽A}{图A}{题A}{标A}{宽B}{图B}{题B}{标B} -> (2,1), (6,5)
 #   \paperfigurestack{图A}{题A}{标A}{图B}{题B}{标B} -> (1,0), (4,3)
@@ -44,7 +44,7 @@ MACROS = {
 }
 MACRO_LABELS = {
     "paperfigure": (2,),
-    "appfigure": (),
+    "appfigure": (2,),
     "paperfigurepair": (2, 5),
     "paperfigurepairw": (3, 7),
     "paperfigurestack": (2, 5),

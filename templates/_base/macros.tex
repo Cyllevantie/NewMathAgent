@@ -211,6 +211,59 @@
   \end{minipage}%
 }
 
+% ---------------------------------------------------------------------------
+% Organic LaTeX package wrappers (defined ONLY when their backing option is selected).
+% Every wrapper is verified against XeLaTeX and the project's mechanical gates.
+
+% \corebox{<align body>}: single thin-framed core model block (empheq).
+% Inner lines end with \\ and align at &. Use at most 1 per model formulation.
+\ifNMAempheq
+% empheq expects a single-argument box command in box=...; \fbox needs length settings scoped per box.
+\newcommand{\nmacoreboxframe}[1]{%
+  {\setlength{\fboxrule}{0.6pt}\setlength{\fboxsep}{7pt}\fbox{#1}}%
+}
+\providecommand{\corebox}[1]{%
+  \begin{empheq}[box=\nmacoreboxframe]{align}
+  #1
+  \end{empheq}%
+}
+\fi
+
+% \notedtable{caption}{label}{colspec}{header}{body}{note}: three-line table with notes.
+% Caption is INSIDE threeparttable so caption, body and note can never split across pages.
+\ifNMAthreeparttable
+\providecommand{\notedtable}[6]{%
+  \begin{table}[htbp]
+    \centering
+    \begin{threeparttable}
+      \caption{#1}\label{#2}%
+      \small
+      \setlength{\tabcolsep}{4pt}%
+      \begin{tabular}{#3}
+        \toprule
+        #4 \\
+        \midrule
+        #5 \\
+        \bottomrule
+      \end{tabular}
+      \begin{tablenotes}[flushleft]
+        \footnotesize
+        \item[] #6
+      \end{tablenotes}
+    \end{threeparttable}
+  \end{table}%
+}
+\fi
+
+% \scorebar{value}{max}: clean single-color low-saturation data bar with a tight numeric label.
+\ifNMAgradbars
+\providecommand{\scorebar}[2]{%
+  \gradbar[theme=gray,color=black!70,fill=solid,left color=black!68,right color=black!68,
+    track color=black!10,label align=cell,label width=2.8em,label gap=0.4em,
+    width=2.2cm,height=0.62em,precision=2,max=#2]{#1}%
+}
+\fi
+
 % Optional callout boxes (only when tcolorbox is selected in the new-session wizard).
 \ifNMAtcolorbox
 \tcbset{
@@ -230,7 +283,7 @@
     colbacktitle=mcmteal!8, coltitle=mcmteal!80!black,
   },
 }
-\newtcolorbox{keyfinding}[1][Key finding]{mcmbox, title={#1}}
-\newtcolorbox{limitation}[1][Model limitation]{mcmriskbox, title={#1}}
-\newtcolorbox{reproducibility}[1][Reproducibility]{mcmreprobox, title={#1}}
+\newtcolorbox{keyfinding}[1][核心结论]{mcmbox, title={#1}}
+\newtcolorbox{limitation}[1][适用边界]{mcmriskbox, title={#1}}
+\newtcolorbox{reproducibility}[1][复现要点]{mcmreprobox, title={#1}}
 \fi

@@ -1,6 +1,6 @@
 /* Root Studio application shell integrating sidebar, main view router, floating windows, modals, and drag/selection hooks. */
 
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ConfirmModal } from "./components/common/ConfirmModal";
 import { Icon } from "./components/common/Icon";
 import { DirPickerModal } from "./components/common/DirPickerModal";
@@ -12,21 +12,45 @@ import { SettingsModal } from "./components/settings/SettingsModal";
 import { Sidebar, SidebarRail } from "./components/sidebar/Sidebar";
 import { FloatingWindowsLayer } from "./components/windows/FloatingWindowsLayer";
 import { useDragController } from "./hooks/useDragController";
+import { useMediaQuery } from "./hooks/useMediaQuery";
+import { uiKey, useSessionUi } from "./hooks/useSessionUi";
 import { useSplitterResize } from "./hooks/useSplitterResize";
 import { useTextSelection } from "./hooks/useTextSelection";
 import { FigureStudioProvider } from "./state/FigureStudioContext";
 import { StudioProvider, useStudio } from "./state/StudioContext";
 import { AboutView } from "./views/AboutView";
-import { AtlasView } from "./views/AtlasView";
-import { FigureWorkbenchView } from "./views/FigureWorkbenchView";
-import { NewSessionView } from "./views/NewSessionView";
 import { PortfolioView } from "./views/PortfolioView";
 import { WorkbenchView } from "./views/WorkbenchView";
 
+const AtlasView = lazy(() => import("./views/AtlasView").then((module) => ({ default: module.AtlasView })));
+const FigureWorkbenchView = lazy(() => import("./views/FigureWorkbenchView").then((module) => ({ default: module.FigureWorkbenchView })));
+const NewSessionView = lazy(() => import("./views/NewSessionView").then((module) => ({ default: module.NewSessionView })));
+
+function WorkspaceLanding() {
+  const { workspaceListStatus, retryWorkspaceList, openDemoWorks, setView } = useStudio();
+  return (
+    <div className="scroll-page">
+      <div className="page-inner">
+        <div className="card workspace-landing" aria-live="polite">
+          <h1>{workspaceListStatus === "loading" ? "正在载入作品" : workspaceListStatus === "error" ? "无法读取作品" : "开始数学建模"}</h1>
+          <p className="muted">{workspaceListStatus === "loading" ? "正在连接本地服务。" : workspaceListStatus === "error" ? "检查服务连接后可重试。" : "上传赛题和数据文件，就可以创建第一个作品。"}</p>
+          <div className="workspace-landing-actions">
+            {workspaceListStatus === "error" && <button type="button" className="btn" onClick={retryWorkspaceList}>重新加载作品</button>}
+            <button type="button" className="btn btn-primary" onClick={() => setView("new-chat")}>新建建模</button>
+            {workspaceListStatus === "ready" && <button type="button" className="btn" onClick={openDemoWorks}>体验示例工作区</button>}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function StudioShell() {
-  const { view, sidebarWidth, setSidebarWidth, openTextRevise, addComposerQuote } = useStudio();
+  const { view, activeWork, sidebarWidth, setSidebarWidth, openTextRevise, addComposerQuote } = useStudio();
   const dragGhost = useDragController();
   const { selectionPill, clearSelectionPill } = useTextSelection();
+  const compactNav = useMediaQuery("(max-width: 1099px)");
+  const [navOpen, setNavOpen] = useSessionUi(uiKey("compact-nav", view, activeWork.id), false);
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem("nma_sidebar_collapsed") === "1";
@@ -56,26 +80,42 @@ function StudioShell() {
     onChange: setSidebarWidth,
   });
 
+  const [newSessionOpened, setNewSessionOpened] = useState(view === "new-chat");
+  useEffect(() => { if (view === "new-chat") setNewSessionOpened(true); }, [view]);
+
   let activeView: React.ReactNode = null;
-  if (view === "new-chat") activeView = <NewSessionView />;
+  if (view === "new-chat") activeView = null;
   else if (view === "portfolio") activeView = <PortfolioView />;
   else if (view === "atlas") activeView = null;
   else if (view === "figure-workbench") activeView = <FigureWorkbenchView />;
   else if (view === "about") activeView = <AboutView />;
-  else activeView = <WorkbenchView />;
+  else activeView = activeWork.id ? <WorkbenchView /> : <WorkspaceLanding />;
 
   return (
     <>
       <div className="app-shell">
-        {collapsed ? <SidebarRail expand={() => setCollapsed(false)} /> :
-          <Sidebar collapse={() => setCollapsed(true)} />}
-        {!collapsed && <div
+        {compactNav || collapsed
+          ? <SidebarRail expand={() => compactNav ? setNavOpen(true) : setCollapsed(false)} />
+          : <Sidebar collapse={() => setCollapsed(true)} />}
+        {compactNav && navOpen && (
+          <div className="compact-nav-overlay">
+            <button type="button" className="drawer-shade" aria-label="关闭导航" onClick={() => setNavOpen(false)} />
+            <Sidebar collapse={() => setNavOpen(false)} />
+          </div>
+        )}
+        {!collapsed && !compactNav && <div
           className={`pane-splitter${sidebarSplitter.dragging ? " dragging" : ""}`}
           title="拖动调整侧栏宽度，双击重置"
           onPointerDown={sidebarSplitter.onPointerDown}
           onDoubleClick={sidebarSplitter.onDoubleClick}
         />}
         <main className="main-area">
+          <Suspense fallback={<div className="view-pending" role="status">正在载入页面…</div>}>
+          {(newSessionOpened || view === "new-chat") && (
+            <div className="kept-view" hidden={view !== "new-chat"}>
+              <ErrorBoundary label="新建建模"><NewSessionView /></ErrorBoundary>
+            </div>
+          )}
           {effectiveAtlasEverOpened && (
             <div style={{ display: view === "atlas" ? "flex" : "none", flex: 1, minWidth: 0, minHeight: 0, width: "100%", height: "100%" }}>
               <ErrorBoundary label="图集">
@@ -84,6 +124,7 @@ function StudioShell() {
             </div>
           )}
           {activeView && <ErrorBoundary label="主视图">{activeView}</ErrorBoundary>}
+          </Suspense>
         </main>
       </div>
 

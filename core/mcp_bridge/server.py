@@ -17,6 +17,8 @@ from mcp.server.stdio import stdio_server
 
 from core.contracts.app_paths import AppPaths
 from core.contracts.tool_names import normalize_tool_names, public_tool_name
+from core.runner.custom_mcp import workflow_servers
+from core.runner.matlab_mcp import solver_server
 from core.mcp_bridge.protocol import MAX_TOOLS_PER_UNIT, UNIT_TOOL_ALLOWLIST, ToolSpec, json_result
 from core.mcp_bridge.read_memo import ReadMemo
 from core.workspace.paths import WorkspacePaths
@@ -268,13 +270,19 @@ def build_zcode_mcp_entry(
     workspace_root: Path | str,
     python_exe: str | None = None,
     app_paths: AppPaths | None = None,
+    include_custom: bool = True,
 ) -> dict[str, Any]:
-    """Build the single stdio MCP server entry injected into ZCode's isolated cli/config.json."""
+    """Build the stage-specific MCP server entries injected into ZCode's isolated cli/config.json."""
     paths = app_paths or AppPaths.default()
     normalized_unit = unit.upper()
     if normalized_unit not in UNIT_TOOL_ALLOWLIST:
         raise ValueError(f"Invalid unit for MCP entry: {unit!r}")
+    work_dir = Path(workspace_root) / "work"
+    solver = solver_server(paths, work_dir) if normalized_unit == "U3" else None
+    custom = workflow_servers(paths, normalized_unit, work_dir) if include_custom else {}
     return {
+        **custom,
+        **({"matlab": solver} if solver else {}),
         f"nma_{normalized_unit.lower()}": {
             "type": "stdio",
             "command": python_exe or sys.executable,

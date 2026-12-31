@@ -1420,6 +1420,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
       }}
     >
       <div
+        className="wb-artboard-space"
         style={{
           width: Math.ceil(artW * zoom),
           height: Math.ceil(artH * zoom) + 24,

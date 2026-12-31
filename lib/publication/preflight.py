@@ -103,9 +103,11 @@ def run_preflight(root: Path | str, pdf_path: Path | str | None = None) -> dict:
 
         # Page 1 must be Summary / Abstract
         p1_text = doc[0].get_text("text") if total_pages >= 1 else ""
-        if is_mcm and "Summary" not in p1_text and "Summary" not in str(st.get("page_markers", {}).get("summary", [])):
-            # Check if summary marker on page 1
-            pass
+        if is_mcm and summary_pages == 1 and kinds.get(1) != "summary":
+            hard.append(
+                "[MCM-O-03] Summary Sheet 未位于物理第 1 页（第 1 页判定为 "
+                f"{kinds.get(1)!r}）—— Summary 必须从第 1 页开始，正文用 \\clearpage 起新页"
+            )
         if is_mcm and summary_pages != 1:
             hard.append(
                 f"[MCM-O-03] Summary Sheet 实际页数为 {summary_pages} 页（要求恰好 1 页且位于物理第 1 页）——"

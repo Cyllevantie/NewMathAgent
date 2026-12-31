@@ -40,7 +40,9 @@ def _prompt(root: Path, hints: list[dict], pages: int) -> str:
         f"只读复核最终版 paper/main.pdf 的公式排版，共 {pages} 个物理页。工作目录为 work/。"
         "逐项用 Read 查看所列源文件行及上下文，调用 mcp_check_pdf_page 查看实际页面图像，"
         "每次最多 6 页。matched_pages 是当前 PDF 定位结果，必须逐页查看，previous_page 仅供参考。检查公式是否清晰、完整，"
-        "有无越界、挤压或误读。不可修改文件、重新编译或打包。发现需调整的排版缺陷时，"
+        "有无越界、挤压或误读。查看页面图像时只能读取工具返回的 rendered_images 路径"
+        "（如 ../.workspace/_tmp/pdf_pages/main_p07.png）或 Artifact 行给出的完整路径，"
+        "不要自行拼接或截断 artifact 文件名。不可修改文件、重新编译或打包。发现需调整的排版缺陷时，"
         '返回 {"status":"FAIL","summary":"具体位置与排版缺陷"}，无法核实时用 UNVERIFIED。'
         "全部核实后仅返回 JSON。每个 index 恰好一条，decision 只能为 retain 或 reformatted，"
         "填写实际页码和逐项理由。跨页时核对每页，用 end_page 指明末页。"

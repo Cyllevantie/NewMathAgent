@@ -13,9 +13,9 @@ BLOCKS_REL = "paper/blocks"
 HEADING_RE = re.compile(r"\\(section|subsection|subsubsection)\*?\{")
 LEVELS = {"section": 1, "subsection": 2, "subsubsection": 3}
 
-_TABLE_BEGIN_RE = re.compile(r"\\begin\{(longtable|tabular)\}")
-_TABLE_END_RE = re.compile(r"\\end\{(longtable|tabular)\}")
-THREELINE_RE = re.compile(r"\\threelinetable")
+_TABLE_BEGIN_RE = re.compile(r"\\begin\{(longtable|tabular|tblr|longtblr|talltblr)\}(?:\s*\[[^\]]*\])?")
+_TABLE_END_RE = re.compile(r"\\end\{(longtable|tabular|tblr|longtblr|talltblr)\}")
+THREELINE_RE = re.compile(r"\\(threelinetable|notedtable)\b")
 TABLE_NUM_RE = re.compile(r"表\s*\d+")
 SECTION_SPLIT_RE = re.compile(r"\\(?:sub)*section\*?\{")
 
@@ -124,9 +124,25 @@ def _table_blocks(text: str) -> list[tuple[str, str, int, int]]:
         m = _TABLE_BEGIN_RE.search(text, pos)
         if not m:
             return out
-        spec = _balanced(text, m.end() + 1)
-        body_start = m.end() + len(spec) + 2
-        end = _TABLE_END_RE.search(text, body_start)
+        i = m.end()
+        while i < len(text) and text[i] in " \t\r\n":
+            i += 1
+        if i < len(text) and text[i] == "{":
+            raw_opts = _balanced(text, i + 1)
+            if m.group(1) in {"tblr", "longtblr", "talltblr"}:
+                cm = re.search(r"colspec\s*=\s*\{", raw_opts)
+                if cm:
+                    bpos = raw_opts.index("{", cm.start())
+                    spec = _balanced(raw_opts, bpos + 1)
+                else:
+                    spec = raw_opts.split(",", 1)[0].strip() or "l"
+            else:
+                spec = raw_opts
+            body_start = i + len(raw_opts) + 2
+        else:
+            spec = "l"
+            body_start = m.end()
+        end = re.compile(r"\\end\{" + m.group(1) + r"\}").search(text, body_start)
         if not end:
             return out
         body = text[body_start:end.start()]
@@ -154,33 +170,50 @@ def _cell_text(cell: str) -> str:
 
 
 def _table_rows(body: str) -> list[list[str]]:
-    """Split a table body by `\\\\` and return cell lists for rows containing `&`."""
-    rows = []
-    for seg in body.split(r"\\"):
-        seg = seg.strip()
-        if "&" not in seg:
+    """Split outer cells and rows while preserving line breaks inside makecell and similar groups."""
+    rows: list[list[str]] = []
+    cells: list[str] = []
+    start = depth = pos = 0
+    while pos < len(body):
+        token = body[pos]
+        if depth == 0 and (token == "&" or body.startswith(r"\\", pos)):
+            cells.append(body[start:pos].strip())
+            if token == "&":
+                pos += 1
+            else:
+                if len(cells) > 1:
+                    rows.append(cells)
+                cells = []
+                pos += 2
+            start = pos
             continue
-        rows.append([c.replace("\x00", r"\&").strip() for c in seg.split("&")])
-    return rows
+        if token == "\\" and pos + 1 < len(body) and body[pos + 1] in "\\{}&%":
+            pos += 2
+            continue
+        if token == "{":
+            depth += 1
+        elif token == "}":
+            depth = max(0, depth - 1)
+        pos += 1
+    cells.append(body[start:].strip())
+    if len(cells) > 1:
+        rows.append(cells)
+    return [[cell.replace("\x00", r"\&") for cell in row] for row in rows]
 
 
 def _column_count(spec: str) -> int:
-    """Count declared data columns in a LaTeX column specification string."""
-    n, i = 0, 0
+    """Count data columns while skipping column arguments and S/Q/X options."""
+    n = i = 0
     while i < len(spec):
         ch = spec[i]
-        if ch in "lcrXpmbLCR":
+        if ch in "lcrXpmbLCRSQ":
             n += 1
-            i += 1
-            if i < len(spec) and spec[i] == "{":
-                i += len(_balanced(spec, i + 1)) + 2
-        elif ch in ">|@!":
-            if i + 1 < len(spec) and spec[i + 1] == "{":
-                i += len(_balanced(spec, i + 2)) + 3
-            else:
+        if ch in "{[":
+            depth, closing = 1, "}" if ch == "{" else "]"
+            while depth and i + 1 < len(spec):
                 i += 1
-        else:
-            i += 1
+                depth += (spec[i] == ch) - (spec[i] == closing)
+        i += 1
     return n
 
 
@@ -194,12 +227,13 @@ def _prose_chars(text: str) -> str:
 
 
 def _three_line_units(text: str) -> list[dict]:
-    """Parse `\\threelinetable{caption}{spec}{header}{body}` macro calls into table units."""
+    """Read standard and annotated three-line table wrappers."""
     out = []
     for m in THREELINE_RE.finditer(text):
         i = m.end()
         groups = []
-        for _ in range(4):
+        uses_notes = m[1] == "notedtable"
+        for _ in range(6 if uses_notes else 5):
             while i < len(text) and text[i] in " \t\r\n":
                 i += 1
             if i >= len(text) or text[i] != "{":
@@ -207,16 +241,17 @@ def _three_line_units(text: str) -> list[dict]:
             g = _balanced(text, i + 1)
             groups.append(g)
             i += len(g) + 2
-        if len(groups) == 4:
-            nrows = len([r for r in _table_rows(groups[2]) + _table_rows(groups[3]) if len(r) > 1])
-            out.append({"start": m.start(), "end": i, "specs": [groups[1].strip()], "rows": [nrows]})
+        col = 2 if uses_notes else 1
+        if len(groups) >= (6 if uses_notes else 4):
+            rows = _table_rows(groups[col + 1]) + _table_rows(groups[col + 2])
+            out.append({"start": m.start(), "end": i, "specs": [groups[col].strip()], "rows": [len(rows)]})
     return out
 
 
 def _table_units(text: str) -> list[dict]:
     """List table floats, `\\threelinetable` calls, and bare tabulars in document order."""
     masked, units = list(text), []
-    for m in re.finditer(r"\\begin\{table\}[\s\S]*?\\end\{table\}", text):
+    for m in re.finditer(r"\\begin\{table\*?\}(?:\[[^\]]*\])?[\s\S]*?\\end\{table\*?\}", text):
         specs, rows = [], []
         for spec, body, _, _ in _table_blocks(m.group(0)):
             specs.append(spec)

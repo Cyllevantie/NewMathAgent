@@ -168,6 +168,15 @@ def mcm_role_heading_problems(root: Path | str, data: dict | None = None, includ
         return []
 
     issues: list[str] = []
+    from lib.validators.placeholders import scan_files
+
+    paper_dir = root / "paper"
+    scan_targets = [p for sub in ("sections", "blocks") for p in sorted((paper_dir / sub).glob("*.tex"))] if paper_dir.is_dir() else []
+    for extra in ("main.tex", "references.tex"):
+        if (paper_dir / extra).is_file():
+            scan_targets.append(paper_dir / extra)
+    for rel, line, token in scan_files(scan_targets, root):
+        issues.append(f"{rel}:{line} [MCM-S-11] 模板占位符未替换：{token} —— 所有 <...> 占位文本必须改写为本题真实内容")
     outline = load_outline(root)
     order = list(data.get("order") or data.get("enabled") or [])
     enabled = list(data.get("enabled") or order)

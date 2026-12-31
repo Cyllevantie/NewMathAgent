@@ -8,7 +8,6 @@ import os
 import re
 import shutil
 import subprocess
-import sys
 import threading
 import time
 from dataclasses import replace
@@ -19,6 +18,7 @@ from urllib.parse import urlencode
 
 import pymupdf
 
+from core.runner.runtime_config import runtime_python
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile
 from core.figures.checker import FigureCheckResult, contest_page_width, inspect_figure, update_figure_registry
@@ -151,7 +151,7 @@ def _render_python(
     for key in ("ZCODE_API_KEY", "VISION_API_KEY"):
         env.pop(key, None)
     returncode, stdout_text, stderr_text = run_cancellable_subprocess(
-        [sys.executable, str(handle.sandbox_src)],
+        [runtime_python(), str(handle.sandbox_src)],
         cwd=sdir,
         env=env,
         timeout_s=90.0,

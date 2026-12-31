@@ -707,6 +707,7 @@ class DiscussionSubAgent:
             include_full_preamble=not reused,
         )
         activity_offsets = prime_rollout_offsets(home_dir, session_id=resume_session_id or "")
+        seen_errors: set[str] = set()
         live_key = LiveThinkingStore.key(self.project_id, "chat")
 
         if self._turn_executor is not None:
@@ -796,6 +797,7 @@ class DiscussionSubAgent:
         thinking: list[dict[str, Any]] = []
         for activity in collect_rollout_activity(
             home_dir, session_id=turn.session_id, offsets=activity_offsets,
+            seen_errors=seen_errors,
         ):
             if activity.kind == "thinking" and activity.text:
                 thinking.append({"ts": activity.ts, "kind": "thinking", "text": activity.text})

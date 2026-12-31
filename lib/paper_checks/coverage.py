@@ -27,7 +27,7 @@ _TABLE_RE = re.compile(r"\\(threelinetable|threelinelinetable)\b")
 _FIG_ARGS = {
     "paperfigure": 3,
     "paperfigurehere": 3,
-    "appfigure": 2,
+    "appfigure": 3,
     "paperfigurepair": 6,
     "paperfigurestack": 6,
     "paperfigurepairw": 8,
@@ -38,9 +38,26 @@ _TABULAR_SPEC_RE = re.compile(r"\\begin\{(?:tabular|longtable)\}\s*\{((?:[^{}]|\
 
 
 def _table_specs(text: str) -> list[str]:
-    return [m.group(1) for m in _TABULARX_SPEC_RE.finditer(text)] + [
+    specs = [m.group(1) for m in _TABULARX_SPEC_RE.finditer(text)] + [
         m.group(1) for m in _TABULAR_SPEC_RE.finditer(text)
     ]
+    for m in re.finditer(r"\\begin\{tblr\}\s*\{((?:[^{}]|\{[^{}]*\})*)\}", text):
+        opts = m.group(1)
+        cm = re.search(r"colspec\s*=\s*", opts)
+        if cm:
+            sub = opts[cm.end():].lstrip()
+            if sub.startswith("{"):
+                depth, end_i = 1, 1
+                while end_i < len(sub) and depth:
+                    if sub[end_i] == "{":
+                        depth += 1
+                    elif sub[end_i] == "}":
+                        depth -= 1
+                    end_i += 1
+                specs.append(sub[1:end_i - 1])
+            else:
+                specs.append(sub.split(",", 1)[0])
+    return specs
 
 
 def _read_json(path: Path):

@@ -17,16 +17,14 @@
 ## 模型的建立与求解：paper-plan.json + 内容节点（取代四小节与五小节）
 
 - 单一事实源是 `work/paper/paper-plan.json`：U5 写作前先根据 `TASK_CONTRACT.json` 的 `problems` 与 `DERIVATION_LEDGER.md` 生成，并运行 `python -m lib.paper_structure assemble` 同步 `structure.json`。
-- 每问 `\subsection` 标题格式为 `问题N：<核心方法/模型与对象>`（如“问题一：基于时变弧流与拆单策略的车队路径模型”）；**禁止**“问题一的模型的建立和求解”或“问题一：模型建立与求解”等泛词标题。
-- 每问 2–5 个 `\subsubsection`，与 plan 的 `sections` 一一对应（标题也取自 plan 的内容化 `title`，如“拆单弧流混合整数模型”“构造—局部搜索算法”“配送方案与问题一答案”）；`check_skeleton` 对 plan 外多出的小节、缺 `results` 或旧固定五小节直接判 FAIL。
+- 每问 `\subsection` 标题格式为 `问题N：<核心方法/模型与对象>`（如“问题一：基于时变弧流的车队路径模型”）；**禁止**“问题一的模型的建立和求解”或“问题一：模型建立与求解”等泛词标题。
+- 每问 2–5 个 `\subsubsection`，与 plan 的 `sections` 一一对应（标题取自 plan 内容化 `title`）；`check_skeleton` 对 plan 外小节、缺 `results` 或旧固定五小节判 FAIL。
 - 五类内容节点及固定顺序：`preprocessing → formulation → solution → results → validation`（同一节点可拆 2 个小节）：
   - `formulation`（不可省）：决策变量/状态、目标函数或控制方程、约束与边界、“其中”符号解释；至少有公式/方程。
   - `solution`：算法/求解器/参数/停止条件或解析推导；优化、机理、仿真题型必含；纯评价/直接计算可并入建模或计算流程并写明方法。
   - `results`（不可省）：核心数值 + 单位 + 方案表/图 + 机理或原因解读，**结尾用明确答案收口句直接回答 plan.deliverables**；不强制把小节名叫“结果分析”。
 - 按题型蓝图选节点：优化题重目标/约束/算法/方案表（不写 R²）；预测题重数据特征、模型参数估计与样本外误差；评价题重指标权重、聚合排序与权重扰动；机理题重控制方程、离散格式与收敛/守恒；简单题可 2 个小节。不设任何每问字数配额。
-- 共用建模基础（可选 `shared_base`）：≥2 问共用同一套数据清洗、积分或成本口径时才启用（至少 2 问标记 `uses_shared_base: true`），写在 `blocks/model_section.tex` 的 `\section{模型的建立与求解}` 下（`\subsection{共用建模基础}` + 内容块），后续问题从 5.2 起编号，正文一律用 `
-ef{}` 交叉引用、不手写节号。
-
+- 共用建模基础（可选 `shared_base`）：≥2 问共用同一套数据清洗、积分或成本口径时才启用（至少 2 问标记 `uses_shared_base: true`），写在 `blocks/model_section.tex` 的 `\section{模型的建立与求解}` 下（`\subsection{共用建模基础}` + 内容块），后续问题从 5.2 起编号，正文一律用 `\ref{}` 交叉引用、不手写节号。
 ## 模型检验与稳健性分析（验证矩阵）
 
 - 第六章控制在 **≤2 页**内，默认三小节：“检验设计与方法选择 / 分问题检验结果 / 综合稳健性结论与适用边界”，不再强制“误差分析 + 灵敏度分析”；严禁重复列第五章结果汇总表，严禁同一组敏感性数据既画大图又列全表。

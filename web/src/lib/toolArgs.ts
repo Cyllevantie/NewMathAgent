@@ -1,5 +1,7 @@
 /* Human-readable presentation for tool-call arguments captured in run logs. */
 
+import type { StageLogEntry } from "../types/studio";
+
 export interface ToolArgField {
   key: string;
   label: string;
@@ -18,6 +20,15 @@ export interface ParsedToolCall {
   summary: string;
   fields: ToolArgField[];
   todos?: TodoChecklistItem[];
+  todosIncomplete?: boolean;
+}
+
+export function isStageTodoLog({ tag, text }: StageLogEntry): boolean {
+  return tag === "tool_detail" && /^(?:\[primary\]\s+)?工具参数 · (?:TodoWrite|todo_write)\s+\{/i.test(text);
+}
+
+export function isTodoCompleted(status: string): boolean {
+  return status === "completed" || status === "done";
 }
 
 const FIELD_LABELS: Record<string, string> = {
@@ -134,12 +145,14 @@ function parseJsonObject(raw: string): Record<string, unknown> | null {
   }
 }
 
-function extractTodoItems(raw: unknown): TodoChecklistItem[] {
-  const arr = Array.isArray(raw)
-    ? raw
-    : raw && typeof raw === "object" && Array.isArray((raw as { todos?: unknown[] }).todos)
-      ? (raw as { todos: unknown[] }).todos
-      : [];
+function todoArray(raw: unknown): unknown[] | undefined {
+  const list = raw && typeof raw === "object" && !Array.isArray(raw)
+    ? (raw as { todos?: unknown }).todos
+    : raw;
+  return Array.isArray(list) ? list : undefined;
+}
+
+function extractTodoItems(arr: unknown[]): TodoChecklistItem[] {
   const items: TodoChecklistItem[] = [];
   for (const entry of arr) {
     if (typeof entry === "string" && entry.trim()) {
@@ -160,13 +173,13 @@ function extractTodoItems(raw: unknown): TodoChecklistItem[] {
   return items;
 }
 
-/** Recover individual todo objects when a long TodoWrite JSON payload was truncated at 4000 chars. */
+/** Recover complete items from a TodoWrite argument payload cut short by a log limit. */
 function extractTruncatedTodos(raw: string): TodoChecklistItem[] {
   const marker = raw.indexOf('"todos"');
   if (marker < 0) return [];
   const slice = raw.slice(marker);
   const items: TodoChecklistItem[] = [];
-  const objRe = /\{[^{}]*"content"\s*:\s*"(?:\\.|[^"\\])*"[^{}]*\}/g;
+  const objRe = /\{(?:[^{}"]|"(?:\\.|[^"\\])*")*\}/g;
   let match: RegExpExecArray | null;
   while ((match = objRe.exec(slice)) !== null) {
     try {
@@ -181,7 +194,7 @@ function extractTruncatedTodos(raw: string): TodoChecklistItem[] {
 
 function summarizeTodos(items: TodoChecklistItem[]): string {
   const total = items.length;
-  const done = items.filter((t) => t.status === "completed" || t.status === "done").length;
+  const done = items.filter((t) => isTodoCompleted(t.status)).length;
   const active = items.find((t) => t.status === "in_progress" || t.status === "running");
   if (active) {
     const snippet = active.content.length > 48 ? active.content.slice(0, 46) + "…" : active.content;
@@ -214,15 +227,17 @@ export function parseToolCall(text: string, toolHint = "", detail = ""): ParsedT
     if (fallbackTodos.length > 0) {
       return {
         tool: shortToolName(tool || "TodoWrite"),
-        summary: summarizeTodos(fallbackTodos),
+        summary: "清单不完整 · 已读取 " + fallbackTodos.length + " 项",
         fields: [],
         todos: fallbackTodos,
+        todosIncomplete: true,
       };
     }
     if (!tool) return null;
     return { tool: shortToolName(tool), summary: "", fields: [] };
   }
-  const todos = "todos" in data ? extractTodoItems(data.todos) : [];
+  const rawTodos = todoArray(data.todos);
+  const todos = rawTodos ? extractTodoItems(rawTodos) : [];
   const fields: ToolArgField[] = Object.entries(data)
     .filter(([key, v]) => v !== null && v !== undefined && v !== "" && !(key === "todos" && todos.length > 0))
     .map(([key, value]) => ({
@@ -243,6 +258,6 @@ export function parseToolCall(text: string, toolHint = "", detail = ""): ParsedT
     tool: shortToolName(tool),
     summary,
     fields,
-    ...(todos.length > 0 ? { todos } : {}),
+    ...(rawTodos ? { todos, todosIncomplete: todos.length < rawTodos.length } : {}),
   };
 }

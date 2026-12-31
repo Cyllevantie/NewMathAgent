@@ -1,7 +1,9 @@
 /* Stage detail tab showing focused stage model/effort config, gate efforts, live logs, and selectable report preview. */
 
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import { StageRunLog } from "./RunLog";
+import { ReviewTree } from "./ReviewTree";
+import { LatexPackageSettingsModal } from "../settings/LatexPackageSettingsModal";
 import { EFFORT_LEVELS, GATE_ROLES, STAGES } from "../../data/constants";
 import { fmtDur, fullPathOf } from "../../lib/format";
 import { useStudio } from "../../state/StudioContext";
@@ -20,7 +22,11 @@ export function StageDetailPanel() {
     rerunStage,
     askConfirm,
     focusStage,
+    refreshWorkspaceReview,
+    workspaceDetailStatus,
+    showToast,
   } = useStudio();
+  const [showLatexPkgs, setShowLatexPkgs] = useState(false);
 
   const stg = activeWork.focusedStage || activeWork.currentStage;
   const stgObj = STAGES.find((s) => s.id === stg) || STAGES[0];
@@ -102,11 +108,29 @@ export function StageDetailPanel() {
             >
               <Icon name="refresh" size={12} /> 从本阶段重跑
             </button>
+            {stg === "U5" && !activeWork.isDemo && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                title="调整本工作区的可选 LaTeX 宏包及其写作场景指南"
+                onClick={() => setShowLatexPkgs(true)}
+              >
+                <Icon name="settings" size={12} /> LaTeX 宏包
+              </button>
+            )}
             <button type="button" className="btn btn-sm" onClick={openSettings}>
               <Icon name="settings" size={12} /> 调整模型与复杂度
             </button>
           </div>
         </div>
+
+        {showLatexPkgs && (
+          <LatexPackageSettingsModal
+            projectId={activeWork.id}
+            onClose={() => setShowLatexPkgs(false)}
+            onSaved={(msg) => showToast(msg)}
+          />
+        )}
 
         {stg !== currentStg && (
           <div className="stage-focus-banner" role="status">
@@ -124,7 +148,12 @@ export function StageDetailPanel() {
         )}
 
         {checkpoint?.notes && ["unavailable", "failed", "cancelled"].includes(state) &&
-          <div className="stage-interruption" role="status">{checkpoint.notes}</div>}
+          <div className="stage-interruption" role="status">
+            {state === "cancelled" ? "该阶段已停止。可继续推进或从本阶段重跑。"
+              : checkpoint.notes.includes("gate_invalid_json") ? "本阶段检查结果无法读取。请查看警告日志，确认模型和配置后重跑该阶段。"
+                : "该阶段尚未通过。查看警告日志了解原因，再决定是否重试。"}
+            <details><summary>原始日志说明</summary>{checkpoint.notes}</details>
+          </div>}
         <div className="stage-cfg-grid">
           <div className="stage-cfg-cell">
             <div className="stage-cfg-k">执行模型</div>
@@ -184,11 +213,38 @@ export function StageDetailPanel() {
         )}
       </div>
 
+      {(!activeWork.isDemo || activeWork.status === "completed") && (
+        <section id="stage-review" className="card review-tree-card" tabIndex={-1} aria-label={`${stg} 评审记录`}>
+          {activeWork.isDemo ? (
+            <div className="rt-empty-note">此示例没有评审记录。</div>
+          ) : activeWork.reviewTree ? (
+            <ReviewTree key={stg} workId={activeWork.id} unit={stg} tree={activeWork.reviewTree} />
+          ) : (
+            <div className="stage-review-status">
+              {activeWork.reviewTreeFailed ? (
+                <>
+                  <span role="alert">评审记录暂时无法读取。</span>
+                  <button type="button" className="btn btn-sm" onClick={() => void refreshWorkspaceReview(activeWork.id)}>
+                    重新读取评审
+                  </button>
+                </>
+              ) : (
+                <span role="status">正在读取评审记录…</span>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
       <StageRunLog
-        key={activeWork.id + stg}
+        key={activeWork.id + ":" + stg}
         logs={logs}
+        latestTodo={activeWork.stageTodoLogs?.[stg]}
+        truncated={activeWork.truncatedStageLogs?.[stg]}
+        ready={workspaceDetailStatus !== "loading"}
         running={active && activeWork.status === "running"}
         projectId={activeWork.isDemo ? "" : activeWork.id}
+        workId={activeWork.id}
         unit={stg}
         repairRounds={isRepairing ? repairRounds : 0}
       />
