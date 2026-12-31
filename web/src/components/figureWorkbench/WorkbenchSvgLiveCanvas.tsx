@@ -1127,33 +1127,39 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
         className="wb-artboard-space"
         style={{
           width: Math.ceil(artW * zoom),
-          height: Math.ceil(artH * zoom) + 24,
-          margin: "auto",
-          flexShrink: 0,
-          position: "relative",
         }}
       >
         <div
-          className={`wb-artboard-wrap${grayscale ? " grayscale-preview" : ""}`}
-          id="wb-artboard-wrap"
+          className="wb-artboard-meta"
+          title={`画板 · ${artW} × ${artH} px · 矢量可直编数据图（文字/图例可拖改 · 色板实时联动 · 数值锁定）`}
+        >
+          <span className="wb-artboard-meta-size">
+            画板 · {artW} × {artH} px
+          </span>
+          <span className="wb-artboard-meta-sep">·</span>
+          <span className="wb-artboard-meta-hint">矢量可直编数据图（文字/图例可拖改 · 色板实时联动 · 数值锁定）</span>
+        </div>
+        <div
+          className="wb-artboard-stage"
           style={{
-            position: "absolute",
-            top: 24,
-            left: 0,
-            transformOrigin: "top left",
-            transform: `scale(${zoom})`,
-            flexShrink: 0,
+            width: Math.ceil(artW * zoom),
+            height: Math.ceil(artH * zoom),
           }}
         >
-          <div className="wb-artboard-meta">
-            <span>
-              画板 · {artW} × {artH} px
-            </span>
-            <span>·</span>
-            <span>矢量可直编数据图（文字/图例可拖改 · 色板实时联动 · 数值锁定）</span>
-          </div>
           <div
-            className={`wb-artboard${showGrid ? " show-grid" : ""}${editingStyle ? " editing-style" : ""}`}
+            className={`wb-artboard-wrap${grayscale ? " grayscale-preview" : ""}`}
+            id="wb-artboard-wrap"
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              transformOrigin: "top left",
+              transform: `scale(${zoom})`,
+              flexShrink: 0,
+            }}
+          >
+            <div
+              className={`wb-artboard${showGrid ? " show-grid" : ""}${editingStyle ? " editing-style" : ""}`}
             style={{
               width: artW,
               height: artH,
@@ -1243,6 +1249,7 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
               </div>
             )}
           </div>
+        </div>
         </div>
       </div>
     </div>

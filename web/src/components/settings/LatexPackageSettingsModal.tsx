@@ -24,6 +24,7 @@ export function LatexPackageSettingsModal({
   const [selected, setSelected] = useState<string[]>([]);
   const [initial, setInitial] = useState<string[]>([]);
   const [paperUsage, setPaperUsage] = useState<Record<string, string[]>>({});
+  const [pkgStatus, setPkgStatus] = useState<Record<string, { installed?: boolean | null; hasFallback?: boolean }>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +43,11 @@ export function LatexPackageSettingsModal({
         setSelected(ordered);
         setInitial(ordered);
         setPaperUsage(res.paper_usage || {});
+        const statusMap: Record<string, { installed?: boolean | null; hasFallback?: boolean }> = {};
+        for (const item of res.options || []) {
+          statusMap[item.id] = { installed: item.installed, hasFallback: item.has_fallback };
+        }
+        setPkgStatus(statusMap);
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
@@ -181,6 +187,17 @@ export function LatexPackageSettingsModal({
                           {pkg.label}
                           {pkg.requires?.length ? (
                             <span className="muted" style={{ fontSize: 10, fontWeight: 400 }}>依赖 {pkg.requires.join("、")}</span>
+                          ) : null}
+                          {pkgStatus[pkg.id]?.installed === false ? (
+                            pkgStatus[pkg.id]?.hasFallback ? (
+                              <span className="badge badge-gray" style={{ fontSize: 9.5, padding: "1px 5px" }} title="本机 TeX 未安装该 .sty，模板已内置纯 LaTeX 等效实现，可直接选用">
+                                内置兜底
+                              </span>
+                            ) : (
+                              <span className="badge badge-yellow" style={{ fontSize: 9.5, padding: "1px 5px" }} title="本机 TeX 发行版未检测到该宏包，勾选后编译可能失败">
+                                本机未装
+                              </span>
+                            )
                           ) : null}
                         </span>
                         {pkg.when ? (

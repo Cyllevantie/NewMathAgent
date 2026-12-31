@@ -51,11 +51,11 @@ _SEVERITY_WEIGHT = {"blocker": 3, "major": 2, "minor": 1, "advisory": 0}
 _U4_FULL_RERUN_INSTRUCTION = (
     "【用户已触发从第 4 阶段（U4）全量重跑】先前图件、规划与登记记录已清空。严禁 grep 或照搬残留的 paper/sections/*.tex 图号与张数，也严禁沿用历史低密度柱状图或仪表盘卡片脚本。\n"
     "请严格按最新出版级三层正交工艺，从 MODEL_DESIGN.md 与 results/ 明细数据从零规划并重绘全篇配图：\n"
-    "1) 全篇配图密度、机理图与正文/附录分层：结合 TASK_CONTRACT.json 页数上限（如 25/30 页）规划 10–14 张高密度图（1 张总技术路线图 + 物理/PDE/几何题必配 1–2 张 kind='mechanism' 物理机理示意图 + 8–12 张多联数据/空间/诊断图），正文优先：核心证据图一律进正文（main），只有整页原始大表/完整推导等不打断阅读的材料才进附录（appendix），附录补充图不超过 1 张（硬上限 2 张），单图全宽 160mm 仅限高密度二维连续场/三维曲面/机理图/空间网络，稀疏单图收窄至 115–135mm 或配对拼图，禁止连续 3 张机械重复同一 panel_spec；\n"
+    "1) 全篇配图密度、机理图与正文优先闭环：结合 TASK_CONTRACT.json 页数上限（如 25/30 页）规划 10–14 张高密度图（1 张总技术路线图 + 物理/PDE/几何题必配 1–2 张 kind='mechanism' 物理机理示意图 + 8–12 张多联数据/空间/诊断图），全员默认进正文（placement='main'），总路线图、机理图和每问核心结果图（P1）硬锁正文，禁止提前把常规图发配附录（appendix 默认 0 张、硬上限 2 张且仅限 P3 纯辅助扩展图）；单图全宽 160mm 仅限高密度二维连续场/三维曲面/机理图/空间网络，稀疏单图收窄至 115–135mm 或配对拼图，禁止连续 3 张机械重复同一 panel_spec；\n"
     "2) 先调用 mcp_pick_figure_template(mode='plan_displays', figure_plan=[...]) 完成全篇图型去重与跨家族均衡（分类对比 ≤25%、折线趋势 ≤40%）、自主选定高对比学术色板与感知均匀色带（parula/viridis/mako/rdbu），并将匹配模板源码预取到 figures/_template_refs/；\n"
     "3) 总技术路线图（fig_roadmap，track='html_katex'）采用「画风优先、结构自由」模板直改逻辑：读取 figures/_template_refs/<template_id>.html 与 ICONS_GUIDE.md，严格继承 O 奖模板的 CSS 视觉画风（配色变量、边框圆角、渐变阴影与排版层次），按本篇论文真实 Q1–Qn 模块自由增删框体、果断拆掉无关装饰外壳与原题图案，并用内置矢量图标或简洁内联 <svg> 替换，保存为 figures/fig_roadmap.html 后调用 mcp_render_html_figure 导出（不调 mcp_paperdraw_parallel）；仅物理/几何机理图调用 mcp_paperdraw_parallel(kind='mechanism') 在 Python 物理机理精绘与 XeLaTeX/TikZ 双矢量之间自动打分择优（禁用 AI 生图 API）；\n"
     "4) 所有数据图必须先阅读 figures/_template_refs/<chart_id>.py 源码并完整保留其视觉编码，调用 core.figures.plot_utils（自动启用正文同款宋体/Times New Roman 衬线体 + STIX 数学字体；连续场用 contour_field 至少 44 级 + clabel 标注防冲白），严守零图内主标题（禁用 plt.title / fig.suptitle）、去 KPI 胶囊与压断曲线的白框、纯白底细轴、鲜明主色（lighten_hex <= 0.18）、无边框图例与 100% 绑定冻结数据；\n"
-    "5) 每一张图渲染后必须立即调用 mcp_check_figure(title=..., caption=..., placement=..., template_id=...) 完成机械与视觉核验并入账 registry.json（零漏登），全部通过后按正文/附录两段生成 figures/latex_includes.tex 与 reports/U4_DIGEST.json。"
+    "5) 每一张图渲染后必须立即调用 mcp_check_figure(title=..., caption=..., placement=..., template_id=...) 完成机械与视觉核验并入账 registry.json（零漏登），全部通过后默认统一以 \\paperfigure 正文宏生成 figures/latex_includes.tex（仅显式 P3 辅助图才写 \\appfigure）与 reports/U4_DIGEST.json。"
 )
 
 

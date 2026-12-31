@@ -239,12 +239,46 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
         diagnostics["error"] = "引用仍未解析，请检查标签、引用键和参考文献。" + "、".join(unresolved[:12])
     page_count = 0
     layout_metrics: dict[str, Any] = {}
+    figure_placement: dict[str, Any] = {}
     if produced:
         try:
             with pymupdf.open(str(pdf_path)) as doc:
                 page_count = len(doc)
         except Exception:
             page_count = 0
+        try:
+            from core.figures.checker import contest_page_limit
+            from lib.publication.preflight import inspect_appendix_figure_placement
+            from lib.publication.prepare import _policy, _spans, contest_profile
+            from lib.paper_structure.outline import load_structure_for_root
+
+            p_limit = int(contest_page_limit(ctx.ws) or (25 if contest_lang == "en" else 30))
+            counted_p: int | None = None
+            try:
+                st = load_structure_for_root(ctx.ws.work_dir)
+                prof = contest_profile(ctx.ws.work_dir, st)
+                p_limit = int(prof.get("page_limit") or p_limit)
+                pol = _policy(prof, st)
+                if st.get("page_markers"):
+                    pol["kind_start_markers"] = st["page_markers"]
+                with pymupdf.open(str(pdf_path)) as doc:
+                    spans = _spans(doc, st, pol)
+                counted_set = set(pol.get("counted_kinds") or [])
+                if spans and counted_set:
+                    counted_p = sum(
+                        sp["last"] - sp["first"] + 1
+                        for sp in spans
+                        if sp["kind"] in counted_set
+                    )
+            except Exception:
+                counted_p = page_count or None
+            figure_placement = inspect_appendix_figure_placement(
+                ctx.ws.work_dir,
+                counted_pages=counted_p,
+                page_limit=p_limit,
+            )
+        except Exception:
+            figure_placement = {}
         try:
             prof = (
                 measure_layout.LAYOUT_PROFILES["en/mcm-latex"]
@@ -279,6 +313,7 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
         "precompile_fixed_files": fixed_files,
         "layout_drift_diff": drift,
         "layout_metrics": layout_metrics,
+        "figure_placement": figure_placement,
         "latex_packages": {
             "enabled": load_selected_latex_packages(ctx.ws),
             "used_in_paper": latex_packages_used_in_paper(ctx.ws.work_dir),

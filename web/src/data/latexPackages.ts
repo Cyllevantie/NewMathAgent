@@ -24,8 +24,8 @@ export const LATEX_PACKAGE_OPTIONS: LatexPackageOption[] = [
   },
   {
     id: "setspace", label: "setspace 行距控制", packageName: "setspace",
-    description: "统一行距宏包；中文赛保持模板标准行距不变，英文赛控制整体 1.25 倍行距。",
-    category: "版面与字体", when: "英文赛需要规整 1.25 倍行距时自动生效；中文赛保持模板刚性行距校准。",
+    description: "统一行距宏包；美赛 MCM 控制整体 1.25 倍行距，亚太 APMCM 与中文国赛保持各自官方标准行距。",
+    category: "版面与字体", when: "美赛 MCM 需要规整 1.25 倍行距时自动生效；APMCM（1.38 倍）与国赛（刚性行距）均保留模板校准。",
     usage: "中文赛自动保留模板刚性行距，禁止在正文写 \\setstretch。", limits: "禁正文内改行距",
   },
   {
@@ -85,7 +85,7 @@ export const LATEX_PACKAGE_OPTIONS: LatexPackageOption[] = [
   },
   {
     id: "gradbars", label: "gradbars 表内数据条", packageName: "gradbars",
-    description: "在结果对比表的数值单元格内嵌紧凑单色数据条，帮助评委一眼看出优劣梯度。",
+    description: "在结果对比表的数值单元格内嵌紧凑单色数据条，帮助评委一眼看出优劣梯度（缺包时自动走纯 LaTeX 兜底）。",
     category: "表格", when: "仅用于同量纲模型对比表中的某一个核心指标列。",
     usage: "项目封装宏 \\scorebar{数值}{最大值}（自动打印条与数字）", limits: "全篇 ≤2 张表，单指标列",
   },

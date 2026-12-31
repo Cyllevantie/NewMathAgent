@@ -6,12 +6,15 @@ import json
 from pathlib import Path
 from typing import Iterable
 
+from core.runner.latex_runtime import find_xelatex
 from core.workspace.paths import WorkspacePaths
 from lib.latex_packages import (
     LATEX_PACKAGE_OPTIONS,
     LatexPackageOption,
     build_latex_package_guidance,
-    latex_package_options_payload,
+    check_latex_package_availability as _lib_check_latex_package_availability,
+    is_english_contest,
+    latex_package_options_payload as _lib_latex_package_options_payload,
     normalize_latex_packages,
     paper_latex_package_config_path,
     read_latex_package_selection,
@@ -24,7 +27,9 @@ __all__ = [
     "LATEX_PACKAGE_OPTIONS",
     "LatexPackageOption",
     "build_latex_package_guidance",
+    "check_latex_package_availability",
     "ensure_paper_latex_packages_config",
+    "is_english_contest",
     "latex_package_options_payload",
     "load_selected_latex_packages",
     "normalize_latex_packages",
@@ -34,6 +39,25 @@ __all__ = [
     "sync_paper_latex_package_flags",
     "write_latex_package_config",
 ]
+
+
+def _resolved_kpsewhich() -> str | None:
+    xelatex = find_xelatex()
+    if not xelatex:
+        return None
+    cand = Path(xelatex).with_name("kpsewhich.exe" if Path(xelatex).suffix.lower() == ".exe" else "kpsewhich")
+    return str(cand) if cand.is_file() else None
+
+
+def check_latex_package_availability() -> dict[str, bool | None]:
+    return _lib_check_latex_package_availability(_resolved_kpsewhich())
+
+
+def latex_package_options_payload(*, include_availability: bool = False) -> list[dict[str, object]]:
+    return _lib_latex_package_options_payload(
+        include_availability=include_availability,
+        kpsewhich=_resolved_kpsewhich() if include_availability else None,
+    )
 
 
 def _workspace_contest(ws: WorkspacePaths) -> str:
@@ -69,7 +93,7 @@ def write_latex_package_config(ws: WorkspacePaths, selected: Iterable[str], *, c
     }
     atomic_write_text(config_dir / "latex_packages.tex", render_latex_packages_tex(normalized))
     contest_id = (contest or _workspace_contest(ws)).strip().lower()
-    lang = "en" if contest_id in ("mcm", "apmcm") else "zh"
+    lang = "en" if is_english_contest(contest_id) else "zh"
     atomic_write_text(config_dir / "latex_packages.md", build_latex_package_guidance(normalized, lang=lang) + "\n")
     atomic_write_json(config_dir / "latex_packages.json", payload)
     ensure_paper_latex_packages_config(ws, contest=contest_id)

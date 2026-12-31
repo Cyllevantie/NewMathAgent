@@ -164,8 +164,9 @@ def handle_pick_figure_template(ctx: MCPBridgeContext, args: dict[str, Any]) -> 
             "(pass palette='native' to keep original colors or let the engine semantically order the paper palette), and inspect via mcp_check_figure. "
             "Do NOT call mcp_paperdraw_parallel for flowcharts; reserve mcp_paperdraw_parallel(kind='mechanism') strictly for "
             "custom physical/geometric mechanism figures (Python + TikZ dual-vector selection). Plan 10-14 high-density multi-panel "
-            "figures split into placement='main' and placement='appendix', starting every data script from staged "
-            "work/figures/_template_refs/<chart_id>.py skeletons with <=3 categorical bar charts across the whole paper."
+            "figures defaulting to placement='main' (hard-locking fig_roadmap and mechanism figures to main; reserving placement='appendix' "
+            "strictly for 0-2 P3 supplemental exhibits and writing \\paperfigure by default in latex_includes.tex), starting every data script "
+            "from staged work/figures/_template_refs/<chart_id>.py skeletons with <=3 categorical bar charts across the whole paper."
         ),
         "matches": staged_match_rows,
         "chart_catalog": staged_chart_rows,

@@ -51,8 +51,8 @@ def _telemetry_badge(manager: WorkspaceManager, project_id: str) -> dict[str, An
 
 @router.get("/api/latex-packages")
 def latex_packages() -> dict[str, Any]:
-    """Return the selectable optional LaTeX packages (all default off)."""
-    return {"packages": latex_package_options_payload(), "default_selected": []}
+    """Return the selectable optional LaTeX packages (all default off) with local TeX availability."""
+    return {"packages": latex_package_options_payload(include_availability=True), "default_selected": []}
 
 
 @router.get("/api/workspaces")
@@ -292,14 +292,16 @@ async def import_workspace_zip(
 @router.get("/api/workspaces/{project_id}/latex-packages")
 def get_workspace_latex_packages(project_id: str, request: Request) -> dict[str, Any]:
     """Return the selected optional LaTeX packages and their organic-writing guide for a workspace."""
+    from core.workspace.latex_packages import is_english_contest
+
     _, ws, meta = require_workspace(request, project_id)
     contest = str(getattr(meta, "contest", "") or "cumcm").strip().lower()
-    lang = "en" if contest in ("mcm", "apmcm") else "zh"
+    lang = "en" if is_english_contest(contest) else "zh"
     selected = load_selected_latex_packages(ws)
     return {
         "selected": selected,
         "guide_markdown": build_latex_package_guidance(selected, lang=lang),
-        "options": latex_package_options_payload(),
+        "options": latex_package_options_payload(include_availability=True),
         "paper_usage": latex_packages_used_in_paper(ws.work_dir),
     }
 
@@ -307,6 +309,8 @@ def get_workspace_latex_packages(project_id: str, request: Request) -> dict[str,
 @router.put("/api/workspaces/{project_id}/latex-packages")
 async def update_workspace_latex_packages(project_id: str, request: Request) -> dict[str, Any]:
     """Update the optional LaTeX package selection of an existing workspace before writing/recompiling."""
+    from core.workspace.latex_packages import is_english_contest
+
     manager = _manager(request)
     try:
         body = await request.json()
@@ -325,7 +329,7 @@ async def update_workspace_latex_packages(project_id: str, request: Request) -> 
         raise HTTPException(status_code=404, detail="工作区不存在") from exc
     _, ws, _ = require_workspace(request, project_id)
     contest = str(meta.contest or "cumcm").strip().lower()
-    lang = "en" if contest in ("mcm", "apmcm") else "zh"
+    lang = "en" if is_english_contest(contest) else "zh"
     return {
         "selected": normalized,
         "workspace": meta.model_dump(mode="json"),

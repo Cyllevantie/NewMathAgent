@@ -139,18 +139,21 @@ def _spans(document, structure: dict, policy: dict) -> list[dict]:
             # An uncounted role marker (e.g. CUMCM/APMCM appendix) appearing below another
             # role's content on the same page means its pages were silently counted as body;
             # counted sections such as the in-paper AI statement may legitimately flow mid-page.
-            counted = set(policy.get("counted_kinds", []))
-            page_headings = {_block_heading(b) for b in blocks}
-            for candidate in order[order.index(kind) + 1:]:
-                if candidate in counted:
-                    continue
-                titles = [_normalize(t) for t in markers.get(candidate, []) if t.strip()]
-                if any(_heading_matches(h, titles) for h in page_headings):
-                    raise ValueError(
-                        f"第 {number} 页在页中出现了 {candidate} 起始标题；"
-                        "请让附录等不计页数的部分从新页开始（在块前加 \\clearpage），"
-                        "或提供经审核的 paper/page-spec.json。"
-                    )
+            # Skip this scan on the Table of Contents page itself, where TOC lines list section
+            # titles (e.g. "Appendix") with page numbers rather than starting those sections.
+            if kind != "contents":
+                counted = set(policy.get("counted_kinds", []))
+                page_headings = {_block_heading(b) for b in blocks}
+                for candidate in order[order.index(kind) + 1:]:
+                    if candidate in counted:
+                        continue
+                    titles = [_normalize(t) for t in markers.get(candidate, []) if t.strip()]
+                    if any(_heading_matches(h, titles) for h in page_headings):
+                        raise ValueError(
+                            f"第 {number} 页在页中出现了 {candidate} 起始标题；"
+                            "请让附录等不计页数的部分从新页开始（在块前加 \\clearpage），"
+                            "或提供经审核的 paper/page-spec.json。"
+                        )
         if spans and spans[-1]["kind"] == kind:
             spans[-1]["last"] = number
         else:

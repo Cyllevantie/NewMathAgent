@@ -145,7 +145,17 @@ $\cancel{x}+y$
     proc = _compile(ws.paper_dir, "sample.tex", tmp_path)
     assert proc.returncode == 0, proc.stdout[-1500:]
     log = (ws.paper_dir / "sample.log").read_text(encoding="utf-8", errors="replace")
-    assert "siunitx.sty" in log and "tcolorbox.sty" in log and "gradbars.sty" in log and "cancel.sty" in log
+    from lib.latex_packages import check_latex_package_availability
+
+    has_gradbars = bool(check_latex_package_availability().get("gradbars"))
+    assert "siunitx.sty" in log and "tcolorbox.sty" in log and "cancel.sty" in log
+    if has_gradbars:
+        assert "gradbars.sty" in log
+    else:
+        import pymupdf
+
+        with pymupdf.open(ws.paper_dir / "sample.pdf") as doc:
+            assert "72.4" in doc[0].get_text("text")
     assert "microtype.sty" not in log and "algorithm2e.sty" not in log
     assert "forest.sty" not in log
 
@@ -190,11 +200,16 @@ def test_cumcm_selected_packages_compile_and_assemble_preserves_config(tmp_path:
     proc = _compile(ws.paper_dir, "main.tex", tmp_path)
     assert proc.returncode == 0, proc.stdout[-1500:]
     log = (ws.paper_dir / "main.log").read_text(encoding="utf-8", errors="replace")
-    for package in ("microtype", "setspace", "unicode-math", "multirow", "gradbars", "diagbox", "tabularray", "rotating", "cancel", "mhchem", "siunitx", "tcolorbox", "algorithm2e", "natbib"):
+    from lib.latex_packages import check_latex_package_availability
+
+    has_gradbars = bool(check_latex_package_availability().get("gradbars"))
+    for package in ("microtype", "setspace", "unicode-math", "multirow", "diagbox", "tabularray", "rotating", "cancel", "mhchem", "siunitx", "tcolorbox", "algorithm2e", "natbib"):
         assert package in log, package
+    if has_gradbars:
+        assert "gradbars" in log
+        # gradbars renders inline bars via TikZ internally; forest.sty must stay absent.
+        assert "tikz.sty" in log
     assert "forest.sty" not in log
-    # gradbars renders inline bars via TikZ internally; forest.sty must stay absent.
-    assert "tikz.sty" in log
 
 @pytest.mark.skipif(not _XELATEX, reason="XeLaTeX is required")
 def test_cumcm_default_does_not_load_optional_packages(tmp_path: Path) -> None:

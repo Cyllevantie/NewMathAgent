@@ -256,12 +256,47 @@
 \fi
 
 % \scorebar{value}{max}: clean single-color low-saturation data bar with a tight numeric label.
+% Uses native gradbars.sty when installed; otherwise falls back to a zero-dependency xcolor/expl3 rule bar.
 \ifNMAgradbars
-\providecommand{\scorebar}[2]{%
-  \gradbar[theme=gray,color=black!70,fill=solid,left color=black!68,right color=black!68,
-    track color=black!10,label align=cell,label width=2.8em,label gap=0.4em,
-    width=2.2cm,height=0.62em,precision=2,max=#2]{#1}%
-}
+\ifdefined\gradbar
+  \providecommand{\scorebar}[2]{%
+    \gradbar[theme=gray,color=black!70,fill=solid,left color=black!68,right color=black!68,
+      track color=black!10,label align=cell,label width=2.8em,label gap=0.4em,
+      width=2.2cm,height=0.62em,precision=2,max=#2]{#1}%
+  }%
+\else
+  \ExplSyntaxOn
+  \dim_new:N \l_nma_gb_width_dim
+  \dim_new:N \l_nma_gb_height_dim
+  \fp_new:N \l_nma_gb_max_fp
+  \keys_define:nn { nma/gradbar }
+    {
+      max .fp_set:N = \l_nma_gb_max_fp,
+      max .initial:n = { 100 },
+      width .dim_set:N = \l_nma_gb_width_dim,
+      width .initial:n = { 2.2cm },
+      height .dim_set:N = \l_nma_gb_height_dim,
+      height .initial:n = { 0.62em },
+      unknown .code:n = {},
+    }
+  \NewDocumentCommand{\gradbar}{ O{} m }
+    {
+      \group_begin:
+      \keys_set:nn { nma/gradbar } { #1 }
+      \fp_set:Nn \l_tmpa_fp { max(0, min(1, (#2) / max(1e-12, \l_nma_gb_max_fp))) }
+      \dim_set:Nn \l_tmpa_dim { \fp_to_dim:n { \l_tmpa_fp * \dim_to_fp:n { \l_nma_gb_width_dim } } }
+      \dim_set:Nn \l_tmpb_dim { \l_nma_gb_width_dim - \l_tmpa_dim }
+      \mbox{
+        \raisebox{0.08em}{
+          \textcolor{black!68}{\rule{\l_tmpa_dim}{\l_nma_gb_height_dim}}%
+          \textcolor{black!10}{\rule{\l_tmpb_dim}{\l_nma_gb_height_dim}}%
+        }\hspace{0.4em}\makebox[2.8em][r]{#2}
+      }
+      \group_end:
+    }
+  \ExplSyntaxOff
+  \providecommand{\scorebar}[2]{\gradbar[max=#2,width=2.2cm,height=0.62em]{#1}}%
+\fi
 \fi
 
 % Optional callout boxes (only when tcolorbox is selected in the new-session wizard).

@@ -1586,8 +1586,7 @@
 
 .wb-artboard-wrap {
   position: relative;
-  margin: auto;
-  transform-origin: center center;
+  transform-origin: top left;
   transition: filter 0.2s ease;
 }
 
@@ -1596,15 +1595,38 @@
 }
 
 .wb-artboard-meta {
-  position: absolute;
-  top: -24px;
-  left: 0;
+  width: 100%;
+  height: 24px;
+  margin-bottom: 4px;
   font-size: 11.5px;
+  line-height: 1.4;
   color: var(--text-muted);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  user-select: none;
+}
+
+.wb-artboard-meta-size,
+.wb-artboard-meta-sep {
+  flex-shrink: 0;
+}
+
+.wb-artboard-meta-hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-artboard-stage {
+  position: relative;
+  flex: none;
+  overflow: clip;
+  overflow-clip-margin: 18px;
 }
 
 .wb-artboard {
@@ -2309,7 +2331,7 @@
   cursor: progress !important;
 }
 
-.wb-artboard-space { position: relative; flex: none; margin: auto; overflow: clip; }
+.wb-artboard-space { position: relative; flex: none; margin: auto; display: flex; flex-direction: column; align-items: flex-start; overflow: visible; }
 .wb-compact .wb-body { position: relative; }
 .wb-compact .wb-body > :is(.wb-left, .wb-right) {
   position: absolute; z-index: 12; top: 0; bottom: 0; max-width: calc(100% - 26px);

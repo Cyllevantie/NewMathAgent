@@ -42,9 +42,9 @@ Plan the paper's visual displays (1 overall roadmap + high-information-density m
      - **Strictly ONE overall technical roadmap (`fig_roadmap`, `kind="first_figure"`, `track="html_katex"`)** built via **style-first template-direct HTML adaptation** (identical workflow to data charts — soft-matched by broad layout & rotated across our 258 MCM/ICM O-award & top-journal HTML visual-style templates, staged into `figures/_template_refs/` alongside `ICONS_GUIDE.md`, where U4 inherits the template's CSS visual style while freely adding/removing boxes, stripping optional decorative shells, and drawing paper-faithful vector icons into `figures/fig_roadmap.html`, exported via `mcp_render_html_figure` — NO PaperDraw call; formulas strictly restrained to at most 1-3 short anchors),
      - **1-2 dedicated physical/geometric/system mechanism figures (`kind="mechanism"`, `family="物理机理"`, `track="mechanism"`) whenever the problem involves physical processes, PDEs/ODEs, heat/mass transport, fluid/thermal fields, mechanics, geometry, or multi-stage control mechanisms** (rendered and auto-scored in parallel across standalone Python physics schematics and XeLaTeX/TikZ vector diagrams, NO AI bitmap image API and NO bulky bottom formula-wall boxes),
      - plus **{data_min}-{data_max} high-information-density Matplotlib data figures**.
-   - Tag every figure with `"placement": "main"` or `"placement": "appendix"`:
-     - **`main` ({main_min}-{main_max} hero figures)**: essential problem/mechanism/result/sensitivity exhibits that fit cleanly within the {page_limit}-page body budget without cramping.
-     - **`appendix` ({app_min}-{app_max} supplemental figures, hard cap 2)**: ONLY full-page raw tables, full derivations, or exhaustive per-period schedules that would interrupt reading in the body (placed in Appendix via `\\appfigure`); core evidence, validation and sensitivity figures MUST stay in body (`main`).
+   - Tag every figure with `"placement": "main"` (default) and `"priority": "P1"|"P2"|"P3"`:
+     - **`main` ({main_min}-{main_max} figures — MAIN-BODY FIRST)**: ALL core and standard analysis exhibits MUST default to `"placement": "main"`! Specifically: `P1` (`fig_roadmap`, all `kind="mechanism"` figures, and every sub-question's primary result exhibit) are **hard-locked to `main`**; `P2` (key comparisons, sensitivity, convergence, and error diagnostics) also default to `main` and are ONLY demoted to appendix later if U5 compilation actually exceeds the {page_limit}-page body ceiling.
+     - **`appendix` (0-{app_max} figures, hard cap 2)**: Do NOT pre-split normal figures into appendix before writing! Only mark `P3` raw exhaustive schedules or ultra-dense supplementary breakdowns as `appendix` when strictly necessary (0 is ideal).
    - **Single roadmap policy**: Plan **strictly ONE** overall technical roadmap (`fig_roadmap`, `kind="first_figure"`, template-matched HTML). Do NOT create repetitive per-problem box flowcharts; visualize physical/geometric mechanisms via `kind="mechanism"` and sub-problem quantitative dynamics via **real-data Matplotlib charts**.
 2. **Domain-specific signature charts & cross-family diversity (anti-monoculture)**:
    - First ask what signature visualizations domain reviewers expect for this problem across ALL modeling archetypes:
@@ -129,13 +129,13 @@ Return ONLY valid JSON with this schema (no prose outside JSON):
 
 
 def _page_budget_targets(page_limit: int) -> dict[str, int]:
-    """Compute publication figure count & main/appendix split from contest page limit."""
+    """Compute publication figure count & main-first targets from contest page limit."""
     limit = max(10, int(page_limit or 25))
     if limit <= 25:
-        return {"page_limit": limit, "total_min": 10, "total_max": 14, "data_min": 8, "data_max": 12, "main_min": 10, "main_max": 12, "app_min": 0, "app_max": 2}
+        return {"page_limit": limit, "total_min": 10, "total_max": 14, "data_min": 8, "data_max": 12, "main_min": 10, "main_max": 14, "app_min": 0, "app_max": 1}
     if limit <= 32:
-        return {"page_limit": limit, "total_min": 10, "total_max": 14, "data_min": 8, "data_max": 12, "main_min": 10, "main_max": 12, "app_min": 0, "app_max": 2}
-    return {"page_limit": limit, "total_min": 12, "total_max": 16, "data_min": 11, "data_max": 15, "main_min": 10, "main_max": 14, "app_min": 2, "app_max": 4}
+        return {"page_limit": limit, "total_min": 10, "total_max": 14, "data_min": 8, "data_max": 12, "main_min": 10, "main_max": 14, "app_min": 0, "app_max": 1}
+    return {"page_limit": limit, "total_min": 12, "total_max": 16, "data_min": 11, "data_max": 15, "main_min": 11, "main_max": 15, "app_min": 0, "app_max": 2}
 
 
 def _read_context_for_planner(ws: WorkspacePaths) -> tuple[str, list[str]]:
@@ -279,6 +279,8 @@ def _enrich_planned_figures(
     """Attach matched diagram/mechanism templates or non-repeating, cross-family & sub-archetype diverse scientific chart IDs."""
     enriched: list[dict[str, Any]] = []
     seen_flow = False
+    appendix_count = 0
+    max_appendix_figs = 2
     est_data_count = sum(
         1
         for it in raw_figures
@@ -341,7 +343,27 @@ def _enrich_planned_figures(
         section = str(item.get("section") or "").strip()
         caption_draft = str(item.get("caption_draft") or item.get("caption") or title).strip()
         width_mm = float(item.get("width_mm") or full_w)
-        placement = raw_placement if raw_placement in ("main", "appendix") else ("appendix" if "appendix" in section.lower() else "main")
+        raw_priority = str(item.get("priority") or "").strip().upper()
+        is_p1_locked = is_mechanism or kind == "first_figure" or raw_priority == "P1"
+        if is_p1_locked:
+            placement = "main"
+            priority = "P1"
+        else:
+            want_appendix = (
+                raw_placement == "appendix"
+                or (not raw_placement and (raw_priority == "P3" or "appendix" in section.lower()))
+            )
+            if want_appendix and appendix_count < max_appendix_figs:
+                placement = "appendix"
+                appendix_count += 1
+            else:
+                placement = "main"
+            if raw_priority in ("P1", "P2", "P3"):
+                priority = raw_priority
+            elif placement == "appendix":
+                priority = "P3"
+            else:
+                priority = "P1" if "result" in section.lower() else "P2"
         panel_spec = str(item.get("panel_spec") or ("single" if (is_flow or is_mechanism) else "auto")).strip()
 
         entry = {
@@ -350,6 +372,7 @@ def _enrich_planned_figures(
             "kind": kind,
             "track": track,
             "placement": placement,
+            "priority": priority,
             "panel_spec": panel_spec,
             "title": title,
             "claim": claim,
@@ -357,6 +380,12 @@ def _enrich_planned_figures(
             "caption_draft": caption_draft,
             "width_mm": width_mm,
         }
+        if raw_placement == "appendix" and placement == "main":
+            entry["placement_adjusted_reason"] = (
+                "P1 core figure (roadmap/mechanism) hard-locked to main body"
+                if is_p1_locked
+                else f"Appendix figure hard cap ({max_appendix_figs}) reached; promoted to main body"
+            )
         if is_mechanism:
             entry["execution_policy"] = "mechanism_dual_vector_scored"
             entry["eligible_engines"] = ["python", "tikz"]

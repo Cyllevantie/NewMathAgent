@@ -17,20 +17,22 @@
 % It writes paper/figures/fig_demo.pdf, then replaces the whole block.  The
 % placeholder below keeps the template compilable before that screenshot exists.
 % >>> APMCM demo block (the demo stage may replace this whole block; reruns are idempotent)
+\phantomsection
 \subsection*{A.1 Interactive Demo}
+\addcontentsline{toc}{subsection}{A.1 Interactive Demo}
 The interactive demo is supplied as a single offline HTML file in the support
 package; its first screen is inserted when the demo stage produces it.
 % <<< APMCM demo block
 
-\subsection*{A.2 Supplementary Figures}
-% One subsection per supplementary figure, in the order the figures are
-% discussed.  \paperfigurehere keeps a figure with its own heading; \appfigure
-% also numbers and labels the figure so it can be cited with \ref{fig:...}.
-% \subsection*{A.2.1 Figure topic}
-% \paperfigurehere[0.92\textwidth]{fig_stem}{Short caption}{app_label}
-% \FloatBarrier
+\phantomsection
+\subsection*{A.2 Supplementary Derivations and Diagnostics}
+\addcontentsline{toc}{subsection}{A.2 Supplementary Derivations and Diagnostics}
+% Keep all primary problem/mechanism/result figures in the main body.
+% Only move secondary diagnostic figures here if the compiled body approaches the 25-page ceiling.
 
+\phantomsection
 \subsection*{A.3 Supplementary Tables}
+\addcontentsline{toc}{subsection}{A.3 Supplementary Tables}
 % One table per topic; the macro numbers and labels it automatically.
 % {\small
 % \threelinetable{Short table title}{@{}lrrrr@{}}
@@ -40,13 +42,17 @@ package; its first screen is inserted when the demo stage produces it.
 % }
 % \noindent{\footnotesize Table note.}
 
+\phantomsection
 \subsection*{A.4 Software and Source Code}
+\addcontentsline{toc}{subsection}{A.4 Software and Source Code}
 Software: Python 3.11; numpy; scipy; scikit-learn; pandas; matplotlib; pyxlsb
 (replace with the versions actually used).
 Entry point: \texttt{python run\_all.py}.
 The complete source code is supplied as flat Python files in the support package.
 The source listings in A.5 reproduce the Python sources used to produce the results.
 
+\phantomsection
 \subsection*{A.5 Source Code Listings}
+\addcontentsline{toc}{subsection}{A.5 Source Code Listings}
 % Regenerate with: python -m lib.paper_structure code-listings --root . --out paper
-\input{code-listings.tex}
+\IfFileExists{code-listings.tex}{\input{code-listings.tex}}{}

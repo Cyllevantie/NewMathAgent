@@ -258,7 +258,7 @@ export function FigureWorkbenchContent() {
     if (!viewport || !viewport.clientWidth || !viewport.clientHeight) return;
     const css = getComputedStyle(viewport);
     const horizontal = parseFloat(css.paddingLeft) + parseFloat(css.paddingRight);
-    const vertical = parseFloat(css.paddingTop) + parseFloat(css.paddingBottom) + 26;
+    const vertical = parseFloat(css.paddingTop) + parseFloat(css.paddingBottom) + 30;
     const ratio = Math.min((viewport.clientWidth - horizontal - 4) / cw, (viewport.clientHeight - vertical) / ch, 1.45);
     setZoom(Math.max(0.03, Math.floor(ratio * 1000) / 1000));
     viewport.scrollTo(0, 0);

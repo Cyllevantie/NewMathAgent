@@ -10,7 +10,9 @@ _UNDEFINED = re.compile(
 )
 _RERUN = re.compile(
     r"There were undefined (?:references|citations)|Label\(s\) may have changed|"
-    r"Rerun to get (?:cross-references|citations) right|Please \(re\)run Biber", re.I,
+    r"Rerun to get (?:cross-references|citations|outlines) right|"
+    r"Package rerunfilecheck Warning:\s*File [`'‘][^'\r\n]+['’] has changed|"
+    r"Please \(re\)run Biber", re.I,
 )
 _FATAL = re.compile(r"^!\s*.+|Emergency stop\.?|Fatal error occurred|no output PDF file produced|"
                     r"^.+?\.tex:\d+:\s*(?:LaTeX Error|Undefined control sequence|Package .+? Error)",

@@ -4,11 +4,25 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
+import subprocess
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterable
 
 from lib.utils.atomic_write import atomic_write_text
+
+_ENGLISH_CONTEST_IDS = frozenset({"mcm", "icm", "mcm-icm", "apmcm", "en/mcm-latex", "en/apmcm-latex"})
+_BUILTIN_FALLBACK_PACKAGES = frozenset({"gradbars"})
+
+
+def is_english_contest(contest: str | None) -> bool:
+    """Return True for English contest ids/template keys without misclassifying CUMCM."""
+    cid = str(contest or "").strip().lower()
+    if not cid:
+        return False
+    return cid in _ENGLISH_CONTEST_IDS or cid.startswith("en/")
 
 
 @dataclass(frozen=True)
@@ -41,11 +55,11 @@ LATEX_PACKAGE_OPTIONS: tuple[LatexPackageOption, ...] = (
     ),
     LatexPackageOption(
         id="setspace", label="setspace 行距控制", package="setspace",
-        description="统一行距宏包；中文赛保持模板标准行距不变，英文赛控制整体 1.25 倍行距。",
+        description="统一行距宏包；美赛 MCM 控制整体 1.25 倍行距，亚太 APMCM 与中文国赛保持各自官方标准行距。",
         category="版面与字体", flag="NMAsetspace",
-        when="英文赛需要规整 1.25 倍行距时自动生效；中文赛保持模板刚性行距校准，不在正文覆盖行距。",
+        when="美赛 MCM 需要规整 1.25 倍行距时自动生效；APMCM（1.38 倍）与国赛（刚性行距）均保留模板校准。",
         usage_zh=r"中文赛已自动保留模板刚性行距，禁止在正文写 \setstretch 或 \doublespacing（会破坏摘要一页与行距一致）。",
-        usage_en=r"Loaded with \setstretch{1.25} globally; do not change line spacing mid-body.",
+        usage_en=r"Loaded globally in MCM (\setstretch{1.25}; APMCM keeps its official 1.38 stretch); do not change line spacing mid-body.",
         limits="禁止正文内改行距",
     ),
     LatexPackageOption(
@@ -131,7 +145,7 @@ LATEX_PACKAGE_OPTIONS: tuple[LatexPackageOption, ...] = (
     ),
     LatexPackageOption(
         id="gradbars", label="gradbars 表内数据条", package="gradbars",
-        description="在结果对比表的数值单元格内嵌紧凑单色数据条，帮助评委一眼看出优劣梯度。",
+        description="在结果对比表的数值单元格内嵌紧凑单色数据条，帮助评委一眼看出优劣梯度（缺宏包时自动用纯 LaTeX 兜底）。",
         category="表格", flag="NMAgradbars",
         when="仅用于同量纲模型/方案对比表中的某一个核心指标列（如精度、得分、成本对比），让读者一眼比出梯度。",
         usage_zh=r"用项目封装宏 \scorebar{数值}{最大值}（自动打印单色细条和数值本身，因此该单元格不要再重复写一遍数值！例 \scorebar{0.94}{1}）。全篇最多 1–2 张对比表使用。",
@@ -233,10 +247,57 @@ LATEX_PACKAGE_OPTIONS: tuple[LatexPackageOption, ...] = (
 _BY_ID = {option.id: option for option in LATEX_PACKAGE_OPTIONS}
 
 
-def latex_package_options_payload() -> list[dict[str, Any]]:
+def _find_kpsewhich(explicit: str | None = None) -> str | None:
+    if explicit and Path(explicit).is_file():
+        return str(explicit)
+    found = shutil.which("kpsewhich")
+    if found:
+        return found
+    xelatex = shutil.which("xelatex")
+    if xelatex:
+        cand = Path(xelatex).with_name("kpsewhich.exe" if Path(xelatex).suffix.lower() == ".exe" else "kpsewhich")
+        if cand.is_file():
+            return str(cand)
+    return None
+
+
+@lru_cache(maxsize=4)
+def check_latex_package_availability(kpsewhich: str | None = None) -> dict[str, bool | None]:
+    """Probe local TeX distribution once via kpsewhich for all optional .sty files."""
+    kpse = _find_kpsewhich(kpsewhich)
+    if not kpse:
+        return {option.id: None for option in LATEX_PACKAGE_OPTIONS}
+    sty_names = [f"{option.package}.sty" for option in LATEX_PACKAGE_OPTIONS]
+    try:
+        proc = subprocess.run(
+            [kpse, *sty_names],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=15,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return {option.id: None for option in LATEX_PACKAGE_OPTIONS}
+    found_files = {
+        Path(line.strip()).name.lower()
+        for line in (proc.stdout or "").splitlines()
+        if line.strip()
+    }
+    return {
+        option.id: (f"{option.package}.sty".lower() in found_files)
+        for option in LATEX_PACKAGE_OPTIONS
+    }
+
+
+def latex_package_options_payload(
+    *, include_availability: bool = False, kpsewhich: str | None = None,
+) -> list[dict[str, Any]]:
     """Serialize the selectable package registry for the API/UI."""
-    return [
-        {
+    avail = check_latex_package_availability(kpsewhich) if include_availability else {}
+    items: list[dict[str, Any]] = []
+    for option in LATEX_PACKAGE_OPTIONS:
+        row: dict[str, Any] = {
             "id": option.id,
             "label": option.label,
             "package": option.package,
@@ -248,9 +309,12 @@ def latex_package_options_payload() -> list[dict[str, Any]]:
             "usage_zh": option.usage_zh,
             "usage_en": option.usage_en,
             "limits": option.limits,
+            "has_fallback": option.id in _BUILTIN_FALLBACK_PACKAGES,
         }
-        for option in LATEX_PACKAGE_OPTIONS
-    ]
+        if include_availability:
+            row["installed"] = avail.get(option.id)
+        items.append(row)
+    return items
 
 
 def _parse_package_values(values: Any) -> list:

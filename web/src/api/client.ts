@@ -370,10 +370,35 @@ export async function fetchWorkspaceDetail(projectId: string): Promise<BackendWo
   return requestJson<BackendWorkspaceDetail>(`/api/workspaces/${encodeURIComponent(projectId)}?summary_only=true`);
 }
 
+export interface BackendLatexPackageOption {
+  id: string;
+  installed?: boolean | null;
+  has_fallback?: boolean;
+}
+
+export async function fetchLatexPackageOptions(): Promise<{
+  packages: BackendLatexPackageOption[];
+  default_selected: string[];
+}> {
+  return requestJson<{ packages: BackendLatexPackageOption[]; default_selected: string[] }>(
+    "/api/latex-packages",
+  );
+}
+
 export async function fetchWorkspaceLatexPackages(
   projectId: string,
-): Promise<{ selected: string[]; guide_markdown: string; paper_usage?: Record<string, string[]> }> {
-  return requestJson<{ selected: string[]; guide_markdown: string; paper_usage?: Record<string, string[]> }>(
+): Promise<{
+  selected: string[];
+  guide_markdown: string;
+  options?: BackendLatexPackageOption[];
+  paper_usage?: Record<string, string[]>;
+}> {
+  return requestJson<{
+    selected: string[];
+    guide_markdown: string;
+    options?: BackendLatexPackageOption[];
+    paper_usage?: Record<string, string[]>;
+  }>(
     `/api/workspaces/${encodeURIComponent(projectId)}/latex-packages`,
   );
 }

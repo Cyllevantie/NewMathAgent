@@ -179,3 +179,71 @@ def test_siunitx_columns_and_makecell_headers_are_counted_as_table_cells() -> No
     assert _table_rows(r"\makecell{Mean\\time} & {s} \\ Baseline & 1.24 \\") == [
         [r"\makecell{Mean\\time}", "{s}"], ["Baseline", "1.24"],
     ]
+
+
+def test_english_contest_detection_and_rerunfilecheck_and_appendix_placement_gate(tmp_path: Path) -> None:
+    from core.figures.display_planner import _enrich_planned_figures
+    from lib.latex_packages import is_english_contest
+    from lib.publication.preflight import inspect_appendix_figure_placement
+    from lib.validators.latex_references import reference_warnings
+
+    # 1) Contest language detection must cover en/mcm-latex without misclassifying cumcm
+    assert is_english_contest("mcm") is True
+    assert is_english_contest("apmcm") is True
+    assert is_english_contest("en/mcm-latex") is True
+    assert is_english_contest("en/apmcm-latex") is True
+    assert is_english_contest("cumcm") is False
+    assert is_english_contest("zh/cumcm-latex") is False
+
+    ws_en = WorkspacePaths(tmp_path / "en_ws")
+    write_latex_package_config(ws_en, ["empheq"], contest="en/mcm-latex")
+    md_en = (ws_en.work_dir / "config" / "latex_packages.md").read_text(encoding="utf-8")
+    assert "Optional LaTeX packages enabled" in md_en
+
+    # 2) rerunfilecheck / outlines rerun trigger detected for TOC & bookmark stability
+    assert reference_warnings("Package rerunfilecheck Warning: File `main.out' has changed.")
+    assert reference_warnings("LaTeX Warning: Rerun to get outlines right.")
+
+    # 3) Main-body-first hard locks in display planner (P1 roadmap/mechanism locked, appendix capped at 2)
+    enriched = _enrich_planned_figures(
+        [
+            {"fig_id": "fig_roadmap", "kind": "first_figure", "track": "html_katex", "placement": "appendix", "title": "路线图"},
+            {"fig_id": "fig_mech_1", "kind": "mechanism", "track": "mechanism", "placement": "appendix", "title": "物理机理"},
+            {"fig_id": "fig_app_1", "kind": "experiment", "placement": "appendix", "title": "附1"},
+            {"fig_id": "fig_app_2", "kind": "experiment", "placement": "appendix", "title": "附2"},
+            {"fig_id": "fig_app_3", "kind": "experiment", "placement": "appendix", "title": "附3"},
+        ],
+        full_w=160.0,
+    )
+    by_id = {f["fig_id"]: f for f in enriched}
+    assert by_id["fig_roadmap"]["placement"] == "main" and by_id["fig_roadmap"]["priority"] == "P1"
+    assert by_id["fig_mech_1"]["placement"] == "main" and by_id["fig_mech_1"]["priority"] == "P1"
+    assert by_id["fig_app_1"]["placement"] == "appendix"
+    assert by_id["fig_app_2"]["placement"] == "appendix"
+    assert by_id["fig_app_3"]["placement"] == "main"
+
+    # 4) Post-compile appendix figure placement gate
+    work = tmp_path / "gate_work"
+    sec = work / "paper" / "sections"
+    sec.mkdir(parents=True)
+    (sec / "5_problem1.tex").write_text(
+        r"\paperfigure{fig_q1}{结果}{q1}" "\n"
+        r"\paperfigurepair{fig_a}{含 $\alpha_{1}$ 的 \textbf{左图}}{a}{fig_b}{含 $\beta_{2}$ 的右图}{b}" "\n",
+        encoding="utf-8",
+    )
+    (sec / "A1_appendix.tex").write_text(
+        r"\appfigure{fig_demo}{Demo}{demo}" "\n"
+        r"\appfigure{fig_mechanism_flow}{机理}{mech}" "\n"
+        r"\appfigure{fig_extra_1}{补充}{ex1}" "\n",
+        encoding="utf-8",
+    )
+    res_headroom = inspect_appendix_figure_placement(work, counted_pages=24, page_limit=30)
+    assert res_headroom["main_figure_count"] == 3
+    assert res_headroom["appendix_figure_count"] == 2  # fig_demo excluded
+    joined = "\n".join(res_headroom["warnings"])
+    assert "FIG-PLACE-01" in joined and "FIG-PLACE-02" in joined
+
+    # Near page limit with 1 non-P1 figure -> clean
+    (sec / "A1_appendix.tex").write_text(r"\appfigure{fig_extra_1}{补充}{ex1}", encoding="utf-8")
+    res_tight = inspect_appendix_figure_placement(work, counted_pages=29, page_limit=30)
+    assert res_tight["warnings"] == []

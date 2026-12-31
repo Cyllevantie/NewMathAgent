@@ -142,7 +142,7 @@ def _check_titles_for_level(text: str, relname: str, allow_no_level1: bool = Fal
         if h["level"] >= 4:
             issues.append(
                 f"{relname}:{h['line']} [MCM-S-03] 出现四级编号/嵌套标题命令 \\{h['kind']}「{h['title']}」——"
-                "最多使用 \\section → \\subsection（必要时短 \\subsubsection*），禁止四级编号层级"
+                "最多使用三级标题 \\section → \\subsection → \\subsubsection，禁止四级编号层级"
             )
     # Level-skipping check: subsection before first section when file is expected to start with \section
     if not allow_no_level1:

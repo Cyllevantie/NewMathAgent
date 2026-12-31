@@ -332,14 +332,9 @@ export function WorkbenchCanvas({
 
   return (
     <div className="wb-viewport" id="wb-viewport" ref={viewportRef} onPointerDown={onViewportPointerDown}>
-      <div className="wb-artboard-space" style={{ width: Math.ceil(artW * zoom), height: Math.ceil(artH * zoom) + 24 }}>
-      <div
-        className={`wb-artboard-wrap${grayscale ? " grayscale-preview" : ""}`}
-        id="wb-artboard-wrap"
-        style={{ position: "absolute", top: 24, left: 0, transformOrigin: "top left", transform: `scale(${zoom})` }}
-      >
-        <div className="wb-artboard-meta">
-          <span>
+      <div className="wb-artboard-space" style={{ width: Math.ceil(artW * zoom) }}>
+        <div className="wb-artboard-meta" title={`画板 · ${artW} × ${artH} px`}>
+          <span className="wb-artboard-meta-size">
             画板 · {artW} × {artH} px
           </span>
           {tool === "connect" && (
@@ -348,9 +343,17 @@ export function WorkbenchCanvas({
             </span>
           )}
         </div>
-
         <div
-          className={`wb-artboard${showGrid ? " show-grid" : ""}${tool === "connect" ? " wb-linking-mode" : ""}${editingStyle ? " editing-style" : ""}`}
+          className="wb-artboard-stage"
+          style={{ width: Math.ceil(artW * zoom), height: Math.ceil(artH * zoom) }}
+        >
+          <div
+            className={`wb-artboard-wrap${grayscale ? " grayscale-preview" : ""}`}
+            id="wb-artboard-wrap"
+            style={{ position: "absolute", top: 0, left: 0, transformOrigin: "top left", transform: `scale(${zoom})` }}
+          >
+            <div
+              className={`wb-artboard${showGrid ? " show-grid" : ""}${tool === "connect" ? " wb-linking-mode" : ""}${editingStyle ? " editing-style" : ""}`}
           id="wb-artboard"
           style={{
             width: artW,
@@ -788,6 +791,7 @@ export function WorkbenchCanvas({
           )}
         </div>
       </div>
+        </div>
       </div>
     </div>
   );

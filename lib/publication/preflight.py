@@ -20,6 +20,159 @@ _PLACEHOLDER_RE = re.compile(r"<(?:Paper Title|Name|keyword[^>]*|Summary[^>]*|Mo
 _EMAIL_RE = re.compile(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}")
 _IDENTITY_META_RE = re.compile(r"(?:university|college|school|institute|author|导师|大学|学院|学校|姓名)", re.I)
 
+_FIG_MACRO_SPECS: dict[str, tuple[bool, int, tuple[int, ...]]] = {
+    # macro: (has_optional_arg, total_required_args, 0-based indices of figure-stem args)
+    "paperfigure": (True, 1, (0,)),
+    "paperfigurehere": (True, 1, (0,)),
+    "appfigure": (True, 1, (0,)),
+    "paperfigurepair": (False, 6, (0, 3)),
+    "paperfigurestack": (False, 6, (0, 3)),
+    "paperfigurepairw": (False, 8, (1, 5)),
+    "includegraphics": (True, 1, (0,)),
+}
+_FIG_MACRO_START_RE = re.compile(
+    r"\\(" + "|".join(sorted(_FIG_MACRO_SPECS, key=len, reverse=True)) + r")(?![A-Za-z])"
+)
+
+
+def _strip_tex_comments(text: str) -> str:
+    return "\n".join(re.sub(r"(?<!\\)%.*$", "", line) for line in text.splitlines())
+
+
+def _read_balanced_group(text: str, pos: int, open_ch: str, close_ch: str) -> tuple[str, int] | None:
+    n = len(text)
+    while pos < n and text[pos].isspace():
+        pos += 1
+    if pos >= n or text[pos] != open_ch:
+        return None
+    depth = 0
+    j = pos
+    while j < n:
+        ch = text[j]
+        if ch == "\\":
+            j += 2
+            continue
+        if ch == open_ch:
+            depth += 1
+        elif ch == close_ch:
+            depth -= 1
+            if depth == 0:
+                return text[pos + 1 : j], j + 1
+        j += 1
+    return None
+
+
+def _extract_fig_stems(text: str) -> list[str]:
+    clean = _strip_tex_comments(text)
+    stems: list[str] = []
+    for m in _FIG_MACRO_START_RE.finditer(clean):
+        name = m.group(1)
+        has_opt, needed, stem_indices = _FIG_MACRO_SPECS[name]
+        pos = m.end()
+        if has_opt:
+            opt = _read_balanced_group(clean, pos, "[", "]")
+            if opt is not None:
+                _, pos = opt
+        args: list[str] = []
+        max_need = max(max(stem_indices) + 1, needed)
+        for _ in range(max_need):
+            grp = _read_balanced_group(clean, pos, "{", "}")
+            if grp is None:
+                break
+            val, pos = grp
+            args.append(val)
+        for idx in stem_indices:
+            if idx < len(args):
+                stem = Path(args[idx].strip()).stem
+                if stem:
+                    stems.append(stem)
+    return stems
+
+
+def _load_p1_figure_ids(work_dir: Path) -> set[str]:
+    p1: set[str] = set()
+    plan_path = work_dir / "reports" / "FIGURE_PLAN.json"
+    if plan_path.is_file():
+        try:
+            plan = json.loads(plan_path.read_text(encoding="utf-8-sig"))
+            for item in (plan.get("figures") or []) if isinstance(plan, dict) else []:
+                if not isinstance(item, dict):
+                    continue
+                fid = str(item.get("fig_id") or "").strip()
+                kind = str(item.get("kind") or "").strip().lower()
+                prio = str(item.get("priority") or "").strip().upper()
+                if fid and (kind in ("first_figure", "roadmap", "mechanism") or prio == "P1"):
+                    p1.add(fid)
+        except (OSError, ValueError):
+            pass
+    return p1
+
+
+def inspect_appendix_figure_placement(
+    work_dir: Path | str,
+    *,
+    counted_pages: int | None = None,
+    page_limit: int | None = None,
+) -> dict:
+    """Audit main vs appendix figure counts and flag misplaced appendix figures when body headroom exists."""
+    base = Path(work_dir).resolve()
+    sec_dir = base / "paper" / "sections"
+    main_figs: list[str] = []
+    app_figs: list[str] = []
+    if sec_dir.is_dir():
+        for tex in sorted(sec_dir.glob("*.tex")):
+            if tex.name.lower() == "a1_materials.tex":
+                continue
+            text = tex.read_text(encoding="utf-8-sig", errors="replace")
+            is_app_file = bool(re.match(r"^a\d+_appendix", tex.name, re.I) or "appendix" in tex.name.lower())
+            if is_app_file:
+                app_figs.extend(_extract_fig_stems(text))
+            elif r"\appendix" in text:
+                before, _, after = text.partition(r"\appendix")
+                main_figs.extend(_extract_fig_stems(before))
+                app_figs.extend(_extract_fig_stems(after))
+            else:
+                main_figs.extend(_extract_fig_stems(text))
+
+    # APMCM A.1 Interactive Demo screenshot (fig_demo) legitimately lives in Appendix A.1.
+    app_analysis_figs = [f for f in app_figs if f.lower() != "fig_demo"]
+    p1_ids = _load_p1_figure_ids(base)
+    misplaced_p1 = [
+        f for f in app_analysis_figs
+        if f in p1_ids or f.lower() == "fig_roadmap" or "mechanism" in f.lower() or "mech_" in f.lower()
+    ]
+
+    warnings: list[str] = []
+    if misplaced_p1:
+        warnings.append(
+            f"[FIG-PLACE-01] 核心主图（总路线图/机理图/P1）{misplaced_p1} 被放入了附录；"
+            "评委优先审阅正文，请立即迁回正文对应章节（窄图可用 \\paperfigurepair 并排）"
+        )
+
+    headroom = (page_limit - counted_pages) if (counted_pages is not None and page_limit is not None) else None
+    if app_analysis_figs and headroom is not None and headroom >= 2:
+        warnings.append(
+            f"[FIG-PLACE-02] 当前计页 {counted_pages}/{page_limit} 页（正文尚余 {headroom} 页空间），"
+            f"但附录中仍放有 {len(app_analysis_figs)} 张图（{', '.join(app_analysis_figs[:6])}）；"
+            "请优先将这些图迁回正文对应章节（可用 \\paperfigurepair 并排控页），仅在正文逼近/超过上限时才下放 1–2 张次要辅助图"
+        )
+    elif len(app_analysis_figs) > 2 and (headroom is None or headroom >= 0):
+        warnings.append(
+            f"[FIG-PLACE-03] 附录放图共 {len(app_analysis_figs)} 张（超过建议上限 2 张：{', '.join(app_analysis_figs[:6])}）；"
+            "请核查哪些高价值分析图可提回正文或改用 \\paperfigurepair 紧凑并排"
+        )
+
+    return {
+        "main_figure_count": len(main_figs),
+        "appendix_figure_count": len(app_analysis_figs),
+        "appendix_figures": app_analysis_figs,
+        "misplaced_p1_figures": misplaced_p1,
+        "counted_pages": counted_pages,
+        "page_limit": page_limit,
+        "headroom_pages": headroom,
+        "warnings": warnings,
+    }
+
 
 def run_preflight(root: Path | str, pdf_path: Path | str | None = None) -> dict:
     """Inspect compiled paper/main.pdf and return structured preflight report."""
@@ -93,12 +246,23 @@ def run_preflight(root: Path | str, pdf_path: Path | str | None = None) -> dict:
         summary_pages = sum(1 for k in kinds.values() if k == "summary")
         refs_pages = sum(1 for k in kinds.values() if k == "references")
 
+        fig_place = inspect_appendix_figure_placement(
+            base,
+            counted_pages=counted_pages,
+            page_limit=policy_limit,
+        )
+        warn.extend(fig_place["warnings"])
+
         report["metrics"] = {
             "total_pages": total_pages,
             "counted_pages": counted_pages,
             "summary_pages": summary_pages,
             "references_pages": refs_pages,
             "page_limit": policy_limit,
+            "headroom_pages": fig_place["headroom_pages"],
+            "main_figure_count": fig_place["main_figure_count"],
+            "appendix_figure_count": fig_place["appendix_figure_count"],
+            "appendix_figures": fig_place["appendix_figures"],
         }
 
         # Page 1 must be Summary / Abstract

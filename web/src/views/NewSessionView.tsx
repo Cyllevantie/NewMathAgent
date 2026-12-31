@@ -17,6 +17,7 @@ import {
 import { fmtBytes } from "../lib/format";
 import { useStudio } from "../state/StudioContext";
 import type { ConfirmMode, DraftUploadItem, ModelSettings } from "../types/studio";
+import { fetchLatexPackageOptions } from "../api/client";
 import { Icon } from "../components/common/Icon";
 import { LatexPackageShowcaseModal } from "../components/settings/LatexPackageShowcaseModal";
 
@@ -94,6 +95,7 @@ export function NewSessionView() {
   const [savingDefault, setSavingDefault] = useState(false);
   const [starting, setStarting] = useState(false);
   const [selectedLatexPackages, setSelectedLatexPackages] = useState<string[]>([]);
+  const [pkgStatus, setPkgStatus] = useState<Record<string, { installed?: boolean | null; hasFallback?: boolean }>>({});
   const [previewPackageId, setPreviewPackageId] = useState<string | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({ "6": true });
   const isEnglishContest = newContest === "mcm" || newContest === "apmcm";
@@ -136,6 +138,25 @@ export function NewSessionView() {
     setCollapsedSections((prev) => ({ ...prev, [key]: !prev[key] }));
   };
   const isCollapsed = (key: string) => Boolean(collapsedSections[key]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchLatexPackageOptions()
+      .then((res) => {
+        if (cancelled) return;
+        const map: Record<string, { installed?: boolean | null; hasFallback?: boolean }> = {};
+        for (const item of res.packages || []) {
+          map[item.id] = { installed: item.installed, hasFallback: item.has_fallback };
+        }
+        setPkgStatus(map);
+      })
+      .catch(() => {
+        /* ignore probe failure when offline */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!modelCustomized) {
@@ -595,6 +616,17 @@ export function NewSessionView() {
                                       <span className="muted" style={{ fontSize: 10.5, fontWeight: 400 }}>
                                         依赖 {pkg.requires.join("、")}
                                       </span>
+                                    ) : null}
+                                    {pkgStatus[pkg.id]?.installed === false ? (
+                                      pkgStatus[pkg.id]?.hasFallback ? (
+                                        <span className="badge badge-gray" style={{ fontSize: 9.5, padding: "1px 5px" }} title="本机 TeX 未安装该 .sty，模板已内置纯 LaTeX 等效实现，可直接选用">
+                                          内置兜底
+                                        </span>
+                                      ) : (
+                                        <span className="badge badge-yellow" style={{ fontSize: 9.5, padding: "1px 5px" }} title="本机 TeX 发行版未检测到该宏包，勾选后编译可能失败">
+                                          本机未装
+                                        </span>
+                                      )
                                     ) : null}
                                   </span>
                                   <span className="muted" style={{ display: "block", fontSize: 11.5, lineHeight: 1.45, marginTop: 3 }}>

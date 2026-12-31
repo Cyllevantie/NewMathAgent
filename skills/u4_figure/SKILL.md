@@ -34,7 +34,7 @@
    - **强制随画随读**：`RECIPES_FOR_THIS_PAPER.md` 为精干索引；**画每张数据图前必先调 `mcp_pick_figure_template(mode="read_template", fig_id=...)`** 完整阅读该图 `sci_*.py` 源码并记入已读台账（`mcp_check_figure` 强校验已读台账与 AST 视觉编码保真度，未读或退化为裸 `ax.plot`/`ax.bar` 直接退码 1 打回）。
    - **以模板骨架为主体改数据**：完整继承模板的图层结构、复合编码（误差棒/散点/显著性/内嵌窗/双轴/3D/云雨等）、色带与层次，仅将合成数组替换为 `results/` 冻结真值（≥5 联大模板按「子面板模块导航」拆取 1–4 契合面板重组）；辅助调用 `plot_utils`（`get_palette('auto')`/`get_colormap`/`add_clean_callout`/`reserve_headroom`/`shared_colorbar`/`tornado_sensitivity`/`save_academic_figure`）与 `geo_basemap`，**严禁抛弃模板裸写素图**。
    - **出版红线与多联网格对称**：禁 `plt.title`/`fig.suptitle`/KPI 胶囊；任意多联图（`1×2`/`1×3`/`2×2`/`2×3`/`3×2` 等）锁定等跨子图对称尺寸，**禁单子图向轴外挂字/图例撑歪网格**，密集折线/柱/散点轴调 `reserve_headroom(ax)` 留顶（热图/等高线保持满幅禁留白顶条），用 `add_clean_callout` 无白框引线标注；禁压线、白框挖洞（`opaque_label_patch`）与拥挤。
-3. **质检登记与分层收尾**：每张图画完即调 `mcp_check_figure(..., placement=..., template_id=...)` 入账 `registry.json`（0 通过/1 修图/2 留现场）。短名词短语图注（中 ≤30 字、英 ≤16 词），分 `% === 正文主图 (main) ===` 与 `% === 附录补充图 (appendix · \appfigure) ===` 写入 `figures/latex_includes.tex` 与 `reports/U4_DIGEST.json`。
+3. **质检登记与正文优先收尾**：每张图画完即调 `mcp_check_figure(..., placement=..., template_id=...)` 入账 `registry.json`（0 通过/1 修图/2 留现场）。短名词短语图注（中 ≤30 字、英 ≤16 词），默认统一以 `\paperfigure` 写入 `figures/latex_includes.tex`（仅显式 P3 辅助图才写 `\appfigure`），并产出 `reports/U4_DIGEST.json`。
 
 ## 判据与自检
 

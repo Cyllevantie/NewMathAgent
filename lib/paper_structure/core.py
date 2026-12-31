@@ -789,6 +789,7 @@ def build_deliverable_scaffold(d: dict) -> str:
     return (
         b + "clearpage\n" + b + f"DocumentStart{{{did}}}\n"
         + b + f"section*{{{heading}}}\n"
+        + b + f"addcontentsline{{toc}}{{section}}{{{heading}}}\n"
         + b + "begin{flushleft}\n"
         + f"To: {aud}" + b + b + "\n"
         + "From: Team " + b + "#" + b + "TeamNumber" + b + b + "\n"

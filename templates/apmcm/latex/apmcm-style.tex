@@ -37,8 +37,9 @@
   \fancyhead[R]{\fontsize{9}{11}\selectfont Page \thepage\ of \PageTotal}%
 }
 \setcounter{secnumdepth}{3}
-\renewcommand{\thesubsection}{\arabic{section}\thinspace.\thinspace\arabic{subsection}}
-\renewcommand{\thesubsubsection}{\thesubsection\thinspace.\thinspace\arabic{subsubsection}}
+\setcounter{tocdepth}{3}
+\renewcommand{\thesubsection}{\arabic{section}\texorpdfstring{\thinspace.\thinspace}{.}\arabic{subsection}}
+\renewcommand{\thesubsubsection}{\thesubsection\texorpdfstring{\thinspace.\thinspace}{.}\arabic{subsubsection}}
 
 % \Large and the 12.5 pt subsection keep the official 15/12 pt hierarchy
 % when the body grows from 10.5 pt to 11 pt.

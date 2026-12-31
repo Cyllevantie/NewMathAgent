@@ -63,17 +63,21 @@
   \usepackage{amsmath}
 \fi
 \usepackage{amssymb,amsthm}
+\ifNMAempheq
+  \usepackage{empheq}
+\fi
 \ifNMAunicodemath
   \usepackage{unicode-math}
   \IfFontExistsTF{XITS Math}{\setmathfont{XITS Math}}{%
     \IfFontExistsTF{STIX Two Math}{\setmathfont{STIX Two Math}}{%
       \IfFontExistsTF{TeX Gyre Termes Math}{\setmathfont{TeX Gyre Termes Math}}{}}}
+  % amsmath's \boldsymbol drops bold weight under unicode-math; redirect it to \symbf.
+  \renewcommand{\boldsymbol}[1]{\symbf{#1}}
 \fi
 \ifNMAbm
   \ifNMAunicodemath
     \providecommand{\bm}{}
     \renewcommand{\bm}[1]{\symbf{#1}}
-    \providecommand{\boldsymbol}[1]{\symbf{#1}}
   \else
     \usepackage{bm}
   \fi
@@ -81,9 +85,6 @@
 \ifNMAsiunitx
   \usepackage{siunitx}
   \sisetup{per-mode=symbol,group-digits=integer,table-number-alignment=center}
-\fi
-\ifNMAempheq
-  \usepackage{empheq}
 \fi
 \ifNMAcancel \usepackage{cancel} \fi
 \ifNMAchem \usepackage[version=4]{mhchem} \fi
@@ -130,7 +131,7 @@
 \ifNMAcolortbl \usepackage{colortbl} \fi
 \ifNMAadjustbox \usepackage{adjustbox} \fi
 \ifNMAgradbars
-  \usepackage{gradbars}
+  \IfFileExists{gradbars.sty}{\usepackage{gradbars}}{}
 \fi
 \ifNMAalgorithm
   \usepackage[ruled,vlined,linesnumbered]{algorithm2e}
@@ -149,7 +150,7 @@
 \ifNMAxurl
   \usepackage{xurl}
 \fi
-\usepackage[hidelinks,bookmarksnumbered]{hyperref}
+\usepackage[hidelinks,bookmarksnumbered,bookmarksopen=true,bookmarksopenlevel=3]{hyperref}
 % The installed cleveref 0.21.4 is incompatible with TeX Live 2024-2026
 % refstepcounter hooks; keep the \cref spelling backed by hyperref's autoref.
 \def\sectionautorefname{Section}
@@ -200,6 +201,8 @@
 \widowpenalty=10000
 \raggedbottom
 
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{3}
 \titleformat{\section}
   {\centering\Large\bfseries}{\thesection.}{0.5em}{}
 \titleformat{\subsection}

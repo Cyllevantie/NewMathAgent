@@ -671,7 +671,7 @@ def stage_plan_template_references(
         "  1. **逐图强制先读再改写（门禁硬校验）**：本索引保持精干（不在此处堆砌上百 KB 全量源码）；**画每张数据图前必须先调用 `mcp_pick_figure_template(mode=\"read_template\", fig_id=\"<fig_id>\")`** 完整阅读该图对应的单文件科研模板源码并记入已读台账。**必须以该模板的图层架构、复合编码（误差棒/散点/显著性/内嵌放大/双轴/3D/云雨等）为主体骨架改写，仅替换合成数据为冻结真值**——`mcp_check_figure` 将强校验「已读台账 + AST 视觉原语保真度」，未读或退化为极简裸 `ax.plot`/`ax.bar` 将直接退码 1 打回！当原模板为 ≥5 联大复合图而本图规划面板较少时，按下方「子面板模块导航」抽取 1–4 个契合子面板重组、舍弃无关面板。",
         "  2. **100% 替换为冻结真值**：删除模板中的示例演示数组，全部改为从 `results/` 或 `reports/DATA_FREEZE.json` 动态加载（深入挖掘明细数组而非仅画 4 柱汇总；严禁 ≥6 元素的硬编码数值数组；绘制地理地图底图时直接 `from core.figures.geo_basemap import draw_world_basemap, draw_region_inset, load_world_lonlat, project_robinson`，点位经纬度与区域指标仍从 `results/` 读取）。",
         "  3. **严守出版红线、无白框标注与多联网格对称**：单图禁用 `plt.title()`、多联图禁用 `fig.suptitle()`；禁用彩色 KPI 胶囊与无边框白矩形压图挖洞（`opaque_label_patch` 硬拦截），标注用 `add_clean_callout` 放留白+细引线（极短 1–4 字符用 `mode='outline'` 贴字描边）；任意多联图（`1×2`/`1×3`/`2×2`/`2×3`/`3×2` 等）禁单子图向轴外挂字或挂图例撑歪网格，密集子图调 `reserve_headroom(ax, top=0.18)` 轴内留顶；主柱/主曲线用高对比色（`lighten_hex(c, <=0.18)`）；用 `save_academic_figure(fig, out_pdf, placed_width_mm=...)` 导出（自动附带 `.svg`）。",
-        "  4. **正文优先·动态分层归位**：取消静态附录配额——各问核心结果图与机理图（`P1`）必须标为 `placement=\"main\"`，重要分析/诊断图（`P2`）默认 `main`，仅纯辅助补充图（`P3`，0–2 张）预先标为 `appendix`；按 `placement` 写入 `figures/latex_includes.tex` 的「正文主图 (`main`)」与「附录补充图 (`appendix`，`\\appfigure`)」两段，后续由 U5 依实际编译页数动态升降（正文未满则把高价值图提回正文，仅逼近 25/30 页上限才下放 `P2` 图）。",
+        "  4. **正文优先·动态分层归位**：取消静态附录配额——总路线图、物理/几何机理图与各问核心结果图（`P1`）硬锁 `placement=\"main\"`，重要分析/诊断图（`P2`）默认全部 `main`，仅极少数纯辅助补充图（`P3`，默认 0 张、硬上限 2 张）才可标 `appendix`；生成 `figures/latex_includes.tex` 时**默认统一按 `\\paperfigure` 正文宏输出**（仅显式 `P3/appendix` 才写 `\\appfigure`），后续由 U5 依实际编译页数动态判断——正文有余量时全部保留正文（窄图优先 `\\paperfigurepair` 并排），仅逼近/超 25/30 页硬上限才按 `P3→P2` 顺位下放至多 1–2 张至附录。",
         "",
         "```python",
         "# 统一配色、无白框标注、轴内留顶与落盘辅助（嵌入各模板骨架中使用，勿用它替代模板自身的顶刊视觉编码）",
@@ -964,6 +964,8 @@ def plan_and_prefetch_figures(
     )
     sel_state = ChartSelectionState.create(est_data_count)
     seen_flow = False
+    appendix_count = 0
+    max_appendix_figs = 2
     enriched: list[dict[str, Any]] = []
     for idx, raw in enumerate(items):
         if not isinstance(raw, dict):
@@ -978,22 +980,33 @@ def plan_and_prefetch_figures(
         raw_placement = str(raw.get("placement") or "").strip().lower()
         raw_priority = str(raw.get("priority") or "").strip().upper()
         kind_low = str(raw.get("kind") or "").strip().lower()
-        # Main-first discipline: roadmap and mechanism figures default to main (P1);
-        # only explicit P3 or appendix-section auxiliary figures default to appendix.
-        if raw_placement in ("main", "appendix"):
-            placement = raw_placement
-        elif raw_priority == "P3" or "appendix" in section.lower():
-            placement = "appendix"
-        else:
+        is_p1_locked = (
+            raw_priority == "P1"
+            or kind_low in ("first_figure", "roadmap", "mechanism")
+            or track in ("mechanism", "tikz")
+            or (track in ("diagram", "flowchart", "html_katex", "architecture") and not seen_flow)
+        )
+        # Main-first discipline: roadmap and mechanism figures are hard-locked to main (P1);
+        # other figures default to main, and explicit appendix placements are capped at 2.
+        if is_p1_locked:
             placement = "main"
-        if raw_priority in ("P1", "P2", "P3"):
-            priority = raw_priority
-        elif track in ("diagram", "flowchart", "html_katex", "architecture") or kind_low in ("first_figure", "roadmap", "mechanism"):
             priority = "P1"
-        elif placement == "appendix":
-            priority = "P3"
         else:
-            priority = "P1" if "result" in section.lower() else "P2"
+            want_appendix = (
+                raw_placement == "appendix"
+                or (not raw_placement and (raw_priority == "P3" or "appendix" in section.lower()))
+            )
+            if want_appendix and appendix_count < max_appendix_figs:
+                placement = "appendix"
+                appendix_count += 1
+            else:
+                placement = "main"
+            if raw_priority in ("P1", "P2", "P3"):
+                priority = raw_priority
+            elif placement == "appendix":
+                priority = "P3"
+            else:
+                priority = "P1" if "result" in section.lower() else "P2"
         caption_draft = str(raw.get("caption_draft") or raw.get("caption") or "").strip()
 
         entry: dict[str, Any] = {

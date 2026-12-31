@@ -33,4 +33,4 @@
 
 - 禁公式末尾标点；禁未转义 `%` 截断正文与 `\/` 误转义斜杠（`WRITE-22` FAIL）；禁“如图/见表 X 所示”纯指路句；表题写短名词短语（≤50 字），禁“（表N 格式）/按模板/result*.xlsx/如下”。
 - 禁无指标评价词与套话（效果良好/众所周知/显而易见等）、禁“时间有限/受条件限制”、禁内部过程词（工作簿/模板列/台账/返修/门禁/管线等）、不用直角引号「」『』；公式先引出再“其中”解释；图表先 `\ref` 引出再解读。
-- 宏包按提示词指南；未选包命令禁用；`\corebox`/`\notedtable`（6 参）/`\scorebar` 按包可用；`\threelinetable` 4 参；向量统一 `\bm`，无 natbib 用 `\cite`。
+- 宏包按提示词指南；未选包命令禁用；`\corebox`/`\notedtable`（6 参）/`\scorebar` 按包可用；`\threelinetable` 4 参；向量按已选包统一（选 bm 用 `\bm`，仅选 unicode-math 用 `\symbf`，默认 `\boldsymbol`），无 natbib 用 `\cite`。

@@ -21,7 +21,7 @@
 ## 工作流程
 
 1. 读 `writing_guide.md` 与 `roles.json`。**国赛先写 `work/paper/paper-plan.json`**：每问声明 `type`、`title`（`问题N：基于<方法>的<对象>模型`）、2–5 个有序 `sections`（`node` + 内容化 `title`）、非空 `deliverables`、`validation_owner` 与 `global_validation.checks`；≥2 问共用基础才启用 `shared_base`。随后运行 `python -m lib.paper_structure assemble`。合规角色 `ai_statement`、`appendix`、`materials_list` 一律启用。
-2. **正文优先动态排图**：读 `figures/registry.json`，把 P1/P2 高价值图优先放正文，绑定到 `paper-plan.json` 写 `work/paper/figure_narrative.md`（`fig_id | 版位 | 章节 | 结论 | 引出句 | 要点`）。编译后若正文 <26 页且附录仍有核心图，提回正文；仅逼近/超 30 页上限才把次要图下放附录 `\appfigure`。
+2. **正文优先动态排图**：读 `figures/registry.json`，全部 P1/P2 图优先放正文（窄图善用 `\paperfigurepair` 并排），写 `work/paper/figure_narrative.md`（`fig_id | 版位 | 章节 | 结论 | 引出句 | 要点`）。编译后核对 `figure_placement`：正文余量 ≥2 页时严禁把图留在附录；仅超 30 页上限才按 P3→P2 下放 1–2 张至 `\appfigure`。
 3. 先读 plan 逐章写（细则见 `writing_craft.md` 及内联子规范）：
    - 摘要最后写：默认 `n+2`（允许 `n+1`），逐问给方法名 + 1–2 个带单位定量结果 + 结论；末段写检验、成立条件与价值；≤1 页，不写时间有限/笼统不足。
    - 重述保留原题数字/单位/约束、不整句照抄、不写方法；分析每问 **≤4–5 行（约 140–200 字，全节 ≤1.5 页，>320 FAIL）**写清交付物/难点/路线理由/接口，禁“具体分析”；假设 **3–6 条（每条 2–3 行约 60–110 字，全节 ≤1 页，>200 FAIL）**在正文引用；符号三列；表题短名词短语禁“（表N格式）”；`%` 转义 `\%` 禁 `\/`（`WRITE-22` FAIL）。
