@@ -1,0 +1,1768 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<svg preserveAspectRatio="xMidYMid meet" xmlns:xlink="http://www.w3.org/1999/xlink" width="100%" height="100%" viewBox="0 0 471.375537 968.810118" xmlns="http://www.w3.org/2000/svg" version="1.1">
+<defs>
+<style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+</defs>
+<g id="figure_1">
+<g id="patch_1">
+<path d="M0 968.8L471.4 968.8L471.4 0L0 0z" style="fill:#ffffff"/>
+</g>
+<g id="axes_1">
+<g id="patch_2">
+<path d="M38.4 229.3L229.5 229.3L229.5 38.3L38.4 38.3z" style="fill:#ffffff"/>
+</g>
+<g id="patch_3">
+<path d="M133.9 217.1L229.5 217.1L229.5 38.3L133.9 38.3z" clip-path="url(#p3dbe6d1a4f)" style="fill:#c9d5df"/>
+</g>
+<g id="patch_4">
+<path d="M38.4 217.1L133.9 217.1L133.9 38.3L38.4 38.3z" clip-path="url(#p3dbe6d1a4f)" style="fill:var(--c2-tint, #C5E3E4)"/>
+</g>
+<g id="patch_5">
+<path d="M38.4 229.3L133.9 229.3L133.9 217.1L38.4 217.1z" clip-path="url(#p3dbe6d1a4f)" style="fill:var(--c3-tint, #F6DEC3)"/>
+</g>
+<g id="patch_6">
+<path d="M133.9 229.3L229.5 229.3L229.5 217.1L133.9 217.1z" clip-path="url(#p3dbe6d1a4f)" style="fill:var(--c4-tint, #E7CCCC)"/>
+</g>
+<g id="line2d_1">
+<path d="M133.9 229.3L133.9 38.3" clip-path="url(#p3dbe6d1a4f)" style="fill:none;stroke-dasharray:4.25,3.4;stroke-dashoffset:0;stroke:#7a7a7a;stroke-width:0.85"/>
+</g>
+<g id="line2d_2">
+<path d="M38.4 217.1L229.5 217.1" clip-path="url(#p3dbe6d1a4f)" style="fill:none;stroke-dasharray:4.25,3.4;stroke-dashoffset:0;stroke:#7a7a7a;stroke-width:0.85"/>
+</g>
+<g id="line2d_3">
+<path d="M-1 354.2L348.6-1" clip-path="url(#p3dbe6d1a4f)" style="fill:none;stroke-dasharray:4.25,3.4;stroke-dashoffset:0;stroke:#7a7a7a;stroke-width:0.85"/>
+</g>
+<g id="matplotlib.axis_1">
+<g id="xtick_1">
+<g id="line2d_4">
+<defs>
+<path id="mdeb1d43a34" d="M0 0L0 3" style="stroke:#333333;stroke-width:0.75"/>
+</defs>
+<g>
+<use xlink:href="#mdeb1d43a34" x="53.5" y="229.3" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_1">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="53.5" y="241.3" transform="rotate(-0 53.506484 241.308612)">-0.8</text>
+</g>
+</g>
+<g id="xtick_2">
+<g id="line2d_5">
+<g>
+<use xlink:href="#mdeb1d43a34" x="93.7" y="229.3" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_2">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="93.7" y="241.3" transform="rotate(-0 93.72341 241.308612)">-0.4</text>
+</g>
+</g>
+<g id="xtick_3">
+<g id="line2d_6">
+<g>
+<use xlink:href="#mdeb1d43a34" x="133.9" y="229.3" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_3">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="133.9" y="241.3" transform="rotate(-0 133.940337 241.308612)">0</text>
+</g>
+</g>
+<g id="xtick_4">
+<g id="line2d_7">
+<g>
+<use xlink:href="#mdeb1d43a34" x="174.2" y="229.3" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_4">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="174.2" y="241.3" transform="rotate(-0 174.157263 241.308612)">0.4</text>
+</g>
+</g>
+<g id="xtick_5">
+<g id="line2d_8">
+<g>
+<use xlink:href="#mdeb1d43a34" x="214.4" y="229.3" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_5">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="214.4" y="241.3" transform="rotate(-0 214.374189 241.308612)">0.8</text>
+</g>
+</g>
+</g>
+<g id="matplotlib.axis_2">
+<g id="ytick_1">
+<g id="line2d_9">
+<defs>
+<path id="m564adbb95b" d="M0 0L-3 0" style="stroke:#333333;stroke-width:0.75"/>
+</defs>
+<g>
+<use xlink:href="#m564adbb95b" x="38.4" y="217.1" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_6">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="32.9" y="220.3" transform="rotate(-0 32.925137 220.30193)">0</text>
+</g>
+</g>
+<g id="ytick_2">
+<g id="line2d_10">
+<g>
+<use xlink:href="#m564adbb95b" x="38.4" y="176.2" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_7">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="32.9" y="179.4" transform="rotate(-0 32.925137 179.439812)">0.4</text>
+</g>
+</g>
+<g id="ytick_3">
+<g id="line2d_11">
+<g>
+<use xlink:href="#m564adbb95b" x="38.4" y="135.3" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_8">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="32.9" y="138.6" transform="rotate(-0 32.925137 138.577694)">0.8</text>
+</g>
+</g>
+<g id="ytick_4">
+<g id="line2d_12">
+<g>
+<use xlink:href="#m564adbb95b" x="38.4" y="94.5" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_9">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="32.9" y="97.7" transform="rotate(-0 32.925137 97.715577)">1.2</text>
+</g>
+</g>
+<g id="ytick_5">
+<g id="line2d_13">
+<g>
+<use xlink:href="#m564adbb95b" x="38.4" y="53.6" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_10">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="32.9" y="56.9" transform="rotate(-0 32.925137 56.853459)">1.6</text>
+</g>
+</g>
+<g id="text_11">
+<text style="font-size:9px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#1a1a1a" x="15.3" y="133.8" transform="rotate(-90 15.335625 133.797318)">排放 B 削减率 (%)</text>
+</g>
+</g>
+<g id="patch_7">
+<path d="M38.4 229.3L38.4 38.3" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_8">
+<path d="M229.5 229.3L229.5 38.3" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_9">
+<path d="M38.4 229.3L229.5 229.3" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_10">
+<path d="M38.4 38.3L229.5 38.3" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="text_12">
+<text style="font-weight:700;font-size:12px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="12.6" y="32.4" transform="rotate(-0 12.636033 32.375646)">a</text>
+</g>
+<g id="text_13">
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1f1f1f" transform="translate(79.5 105.2)">权衡</text>
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1f1f1f" transform="translate(64.8 115.9)">(偏向指标 B)</text>
+</g>
+<g id="text_14">
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1f1f1f" transform="translate(173 105.2)">协同</text>
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1f1f1f" transform="translate(162.1 115.9)">(共同削减)</text>
+</g>
+<g id="text_15">
+<text style="font-size:9.3px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#111111" transform="translate(94.3 13.9)">2000–2014 年策略</text>
+<g style="fill:#111111" transform="translate(89.3 26.4)">
+<text>
+<tspan x="0" y="-0.2" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111">整</tspan>
+<tspan x="9.3" y="-0.2" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111">体</tspan>
+<tspan x="18.6" y="-0.2" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111">权</tspan>
+<tspan x="27.9" y="-0.2" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111">衡</tspan>
+<tspan x="37.2" y="-0.2" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111"> </tspan>
+<tspan x="39.9" y="-0.2" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111">(</tspan>
+<tspan x="43" y="-0.2" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111">S</tspan>
+<tspan x="48.4" y="-0.2" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111">I</tspan>
+<tspan x="51.1" y="-0.2" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111"> </tspan>
+<tspan x="53.9" y="-0.2" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111">=</tspan>
+<tspan x="60.8" y="-0.2" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111"> </tspan>
+<tspan x="86.2" y="-0.2" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111">)</tspan>
+<tspan x="63.5" y="-0.2" style="font-size:9.3px;font-family:'STIXGeneral';fill:#111111">−</tspan>
+<tspan x="69.9" y="-0.2" style="font-size:9.3px;font-family:'STIXGeneral';fill:#111111">0</tspan>
+<tspan x="74.6" y="-0.2" style="font-size:9.3px;font-family:'STIXGeneral';fill:#111111">.</tspan>
+<tspan x="76.9" y="-0.2" style="font-size:9.3px;font-family:'STIXGeneral';fill:#111111">1</tspan>
+<tspan x="81.5" y="-0.2" style="font-size:9.3px;font-family:'STIXGeneral';fill:#111111">1</tspan>
+</text>
+</g>
+</g>
+<g id="PathCollection_1">
+<path d="M154 47.1L147.6 60.1L160.5 60.1L154 47.1z" clip-path="url(#p3dbe6d1a4f)" style="fill:none;stroke:var(--c1, #1E4E79);stroke-width:1.45"/>
+</g>
+<g id="PathCollection_2">
+<defs>
+<path id="m9366a688f2" d="M0-6.5L-6.5 6.5L6.5 6.5z" style="stroke:var(--c1, #1E4E79);stroke-width:0.8"/>
+</defs>
+<g clip-path="url(#p3dbe6d1a4f)">
+<use xlink:href="#m9366a688f2" x="143" y="131.2" style="fill:var(--c1, #1E4E79);stroke:var(--c1, #1E4E79);stroke-width:0.8"/>
+</g>
+</g>
+<g id="PathCollection_3">
+<defs>
+<path id="m1b91b1f4c0" d="M0 7.4L7.4 0L0-7.4L-7.4 0z" style="stroke:var(--c1, #1E4E79);stroke-width:0.6"/>
+</defs>
+<g clip-path="url(#p3dbe6d1a4f)">
+<use xlink:href="#m1b91b1f4c0" x="128.9" y="137.4" style="fill:var(--c1, #1E4E79);stroke:var(--c1, #1E4E79);stroke-width:0.6"/>
+</g>
+</g>
+<g id="PathCollection_4">
+<path d="M114.8 169.6C116.3 169.6 117.8 169 118.8 167.9C119.9 166.9 120.5 165.4 120.5 163.9C120.5 162.4 119.9 161 118.8 160C117.8 158.9 116.3 158.3 114.8 158.3C113.3 158.3 111.9 158.9 110.9 160C109.8 161 109.2 162.4 109.2 163.9C109.2 165.4 109.8 166.9 110.9 167.9C111.9 169 113.3 169.6 114.8 169.6L114.8 169.6z" clip-path="url(#p3dbe6d1a4f)" style="fill:none;stroke:var(--c1, #1E4E79);stroke-width:1.4"/>
+</g>
+<g id="PathCollection_5">
+<defs>
+<path id="m92c52a4b4d" d="M-5.4 5.4L5.4 5.4L5.4-5.4L-5.4-5.4z" style="stroke:var(--c1, #1E4E79);stroke-width:0.8"/>
+</defs>
+<g clip-path="url(#p3dbe6d1a4f)">
+<use xlink:href="#m92c52a4b4d" x="131.9" y="170.1" style="fill:var(--c1, #1E4E79);stroke:var(--c1, #1E4E79);stroke-width:0.8"/>
+</g>
+</g>
+<g id="PathCollection_6">
+<path d="M141.4 184.9L152.6 184.9L152.6 173.6L141.4 173.6L141.4 184.9z" clip-path="url(#p3dbe6d1a4f)" style="fill:none;stroke:var(--c1, #1E4E79);stroke-width:1.4"/>
+</g>
+<g id="PathCollection_7">
+<path d="M147 185C148.5 185 150 184.4 151.1 183.3C152.2 182.2 152.8 180.8 152.8 179.3C152.8 177.7 152.2 176.3 151.1 175.2C150 174.1 148.5 173.5 147 173.5C145.5 173.5 144 174.1 142.9 175.2C141.9 176.3 141.3 177.7 141.3 179.3C141.3 180.8 141.9 182.2 142.9 183.3C144 184.4 145.5 185 147 185L147 185z" clip-path="url(#p3dbe6d1a4f)" style="fill:none;stroke:var(--c1, #1E4E79);stroke-width:1.35"/>
+</g>
+<g id="PathCollection_8">
+<defs>
+<path id="m555ffa9cf3" d="M-5.6 5.6L5.6-5.6M-5.6-5.6L5.6 5.6" style="stroke:var(--c1, #1E4E79);stroke-width:1.45"/>
+</defs>
+<g clip-path="url(#p3dbe6d1a4f)">
+<use xlink:href="#m555ffa9cf3" x="134.9" y="200.7" style="fill:var(--c1, #1E4E79);stroke:var(--c1, #1E4E79);stroke-width:1.45"/>
+</g>
+</g>
+<g id="PathCollection_9">
+<defs>
+<path id="m535b782342" d="M0 5.4C1.4 5.4 2.8 4.8 3.8 3.8C4.8 2.8 5.4 1.4 5.4 0C5.4-1.4 4.8-2.8 3.8-3.8C2.8-4.8 1.4-5.4 0-5.4C-1.4-5.4-2.8-4.8-3.8-3.8C-4.8-2.8-5.4-1.4-5.4 0C-5.4 1.4-4.8 2.8-3.8 3.8C-2.8 4.8-1.4 5.4 0 5.4z" style="stroke:var(--c1, #1E4E79);stroke-width:0.8"/>
+</defs>
+<g clip-path="url(#p3dbe6d1a4f)">
+<use xlink:href="#m535b782342" x="133.9" y="214" style="fill:var(--c1, #1E4E79);stroke:var(--c1, #1E4E79);stroke-width:0.8"/>
+</g>
+</g>
+<g id="PathCollection_10">
+<defs>
+<path id="maaf78bf79b" d="M-4.9 4.9L4.9-4.9M-4.9-4.9L4.9 4.9" style="stroke:var(--c1, #1E4E79);stroke-width:1.25"/>
+</defs>
+<g clip-path="url(#p3dbe6d1a4f)">
+<use xlink:href="#maaf78bf79b" x="147" y="179.3" style="fill:var(--c1, #1E4E79);stroke:var(--c1, #1E4E79);stroke-width:1.25"/>
+</g>
+</g>
+<g id="PathCollection_11">
+<defs>
+<path id="mad68f0a907" d="M-7.2 0L7.2 0M0 7.2L0-7.2" style="stroke:#111111;stroke-width:1.55"/>
+</defs>
+<g clip-path="url(#p3dbe6d1a4f)">
+<use xlink:href="#mad68f0a907" x="143" y="139.4" style="fill:#111111;stroke:#111111;stroke-width:1.55"/>
+</g>
+</g>
+<g id="PathCollection_12">
+<defs>
+<path id="m25cd48c846" d="M-6 6L6-6M-6-6L6 6" style="stroke:#111111;stroke-width:1.45"/>
+</defs>
+<g clip-path="url(#p3dbe6d1a4f)">
+<use xlink:href="#m25cd48c846" x="143" y="139.4" style="fill:#111111;stroke:#111111;stroke-width:1.45"/>
+</g>
+</g>
+<g id="text_16">
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(43.8 51.6)">源头优化：</text>
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(43.8 62)">方案 M1</text>
+</g>
+</g>
+<g id="axes_2">
+<g id="patch_11">
+<path d="M276 229.3L467.1 229.3L467.1 38.3L276 38.3z" style="fill:#ffffff"/>
+</g>
+<g id="patch_12">
+<path d="M291.9 213.4L467.1 213.4L467.1 38.3L291.9 38.3z" clip-path="url(#pc88725c43a)" style="fill:#c9d5df"/>
+</g>
+<g id="patch_13">
+<path d="M276 213.4L291.9 213.4L291.9 38.3L276 38.3z" clip-path="url(#pc88725c43a)" style="fill:var(--c2-tint, #C5E3E4)"/>
+</g>
+<g id="patch_14">
+<path d="M276 229.3L291.9 229.3L291.9 213.4L276 213.4z" clip-path="url(#pc88725c43a)" style="fill:var(--c3-tint, #F6DEC3)"/>
+</g>
+<g id="patch_15">
+<path d="M291.9 229.3L467.1 229.3L467.1 213.4L291.9 213.4z" clip-path="url(#pc88725c43a)" style="fill:var(--c4-tint, #E7CCCC)"/>
+</g>
+<g id="line2d_14">
+<path d="M291.9 229.3L291.9 38.3" clip-path="url(#pc88725c43a)" style="fill:none;stroke-dasharray:4.25,3.4;stroke-dashoffset:0;stroke:#7a7a7a;stroke-width:0.85"/>
+</g>
+<g id="line2d_15">
+<path d="M276 213.4L467.1 213.4" clip-path="url(#pc88725c43a)" style="fill:none;stroke-dasharray:4.25,3.4;stroke-dashoffset:0;stroke:#7a7a7a;stroke-width:0.85"/>
+</g>
+<g id="line2d_16">
+<path d="M249.5 255.8L472.4 33" clip-path="url(#pc88725c43a)" style="fill:none;stroke-dasharray:4.25,3.4;stroke-dashoffset:0;stroke:#7a7a7a;stroke-width:0.85"/>
+</g>
+<g id="matplotlib.axis_3">
+<g id="xtick_6">
+<g id="line2d_17">
+<g>
+<use xlink:href="#mdeb1d43a34" x="291.9" y="229.3" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_17">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="291.9" y="241.3" transform="rotate(-0 291.944337 241.308612)">0</text>
+</g>
+</g>
+<g id="xtick_7">
+<g id="line2d_18">
+<g>
+<use xlink:href="#mdeb1d43a34" x="345" y="229.3" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_18">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="345" y="241.3" transform="rotate(-0 345.008337 241.308612)">10</text>
+</g>
+</g>
+<g id="xtick_8">
+<g id="line2d_19">
+<g>
+<use xlink:href="#mdeb1d43a34" x="398.1" y="229.3" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_19">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="398.1" y="241.3" transform="rotate(-0 398.072337 241.308612)">20</text>
+</g>
+</g>
+<g id="xtick_9">
+<g id="line2d_20">
+<g>
+<use xlink:href="#mdeb1d43a34" x="451.1" y="229.3" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_20">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="451.1" y="241.3" transform="rotate(-0 451.136337 241.308612)">30</text>
+</g>
+</g>
+</g>
+<g id="matplotlib.axis_4">
+<g id="ytick_6">
+<g id="line2d_21">
+<g>
+<use xlink:href="#m564adbb95b" x="276" y="213.4" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_21">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="270.5" y="216.6" transform="rotate(-0 270.525137 216.641365)">0</text>
+</g>
+</g>
+<g id="ytick_7">
+<g id="line2d_22">
+<g>
+<use xlink:href="#m564adbb95b" x="276" y="160.3" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_22">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="270.5" y="163.6" transform="rotate(-0 270.525137 163.577365)">10</text>
+</g>
+</g>
+<g id="ytick_8">
+<g id="line2d_23">
+<g>
+<use xlink:href="#m564adbb95b" x="276" y="107.3" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_23">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="270.5" y="110.5" transform="rotate(-0 270.525137 110.513365)">20</text>
+</g>
+</g>
+<g id="ytick_9">
+<g id="line2d_24">
+<g>
+<use xlink:href="#m564adbb95b" x="276" y="54.2" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_24">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="270.5" y="57.4" transform="rotate(-0 270.525137 57.449365)">30</text>
+</g>
+</g>
+</g>
+<g id="patch_16">
+<path d="M276 229.3L276 38.3" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_17">
+<path d="M467.1 229.3L467.1 38.3" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_18">
+<path d="M276 229.3L467.1 229.3" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_19">
+<path d="M276 38.3L467.1 38.3" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="text_25">
+<text style="font-weight:700;font-size:12px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="250.2" y="32.4" transform="rotate(-0 250.236033 32.375646)">b</text>
+</g>
+<g id="text_26">
+<g id="patch_20">
+<path d="M403.2 92.9L443.9 92.9L443.9 68.6L403.2 68.6z" style="fill:#c9d5df"/>
+</g>
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1f1f1f" transform="translate(415.3 78.1)">协同</text>
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1f1f1f" transform="translate(404.4 88.9)">(共同削减)</text>
+</g>
+<g id="text_27">
+<text style="font-size:9.3px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#111111" transform="translate(331.9 13.9)">2015–2022 年策略</text>
+<g style="fill:#111111" transform="translate(330.1 26.4)">
+<text>
+<tspan x="0" y="-0.3" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111">整</tspan>
+<tspan x="9.3" y="-0.3" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111">体</tspan>
+<tspan x="18.6" y="-0.3" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111">协</tspan>
+<tspan x="27.9" y="-0.3" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111">同</tspan>
+<tspan x="37.2" y="-0.3" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111"> </tspan>
+<tspan x="39.9" y="-0.3" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111">(</tspan>
+<tspan x="43" y="-0.3" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111">S</tspan>
+<tspan x="48.4" y="-0.3" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111">I</tspan>
+<tspan x="51.1" y="-0.3" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111"> </tspan>
+<tspan x="53.9" y="-0.3" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111">=</tspan>
+<tspan x="60.8" y="-0.3" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111"> </tspan>
+<tspan x="79.8" y="-0.3" style="font-size:9.3px;font-family:'Microsoft YaHei';fill:#111111">)</tspan>
+<tspan x="63.5" y="-0.3" style="font-size:9.3px;font-family:'STIXGeneral';fill:#111111">0</tspan>
+<tspan x="68.2" y="-0.3" style="font-size:9.3px;font-family:'STIXGeneral';fill:#111111">.</tspan>
+<tspan x="70.5" y="-0.3" style="font-size:9.3px;font-family:'STIXGeneral';fill:#111111">3</tspan>
+<tspan x="75.2" y="-0.3" style="font-size:9.3px;font-family:'STIXGeneral';fill:#111111">6</tspan>
+</text>
+</g>
+</g>
+<g id="PathCollection_13">
+<defs>
+<path id="m1841417ae4" d="M-5.4 5.4L5.4 5.4L5.4-5.4L-5.4-5.4z" style="stroke:var(--c2, #0F8B8D);stroke-width:0.8"/>
+</defs>
+<g clip-path="url(#pc88725c43a)">
+<use xlink:href="#m1841417ae4" x="384.3" y="107.3" style="fill:var(--c2, #0F8B8D);stroke:var(--c2, #0F8B8D);stroke-width:0.8"/>
+</g>
+</g>
+<g id="PathCollection_14">
+<path d="M379 107.2L372.5 120.1L385.4 120.1L379 107.2z" clip-path="url(#pc88725c43a)" style="fill:none;stroke:var(--c2, #0F8B8D);stroke-width:1.45"/>
+</g>
+<g id="PathCollection_15">
+<path d="M382.2 144.7C383.6 144.7 385.1 144.1 386.1 143.1C387.2 142 387.8 140.6 387.8 139.1C387.8 137.6 387.2 136.2 386.1 135.1C385.1 134.1 383.6 133.5 382.2 133.5C380.7 133.5 379.2 134.1 378.2 135.1C377.1 136.2 376.5 137.6 376.5 139.1C376.5 140.6 377.1 142 378.2 143.1C379.2 144.1 380.7 144.7 382.2 144.7L382.2 144.7z" clip-path="url(#pc88725c43a)" style="fill:none;stroke:var(--c2, #0F8B8D);stroke-width:1.4"/>
+</g>
+<g id="PathCollection_16">
+<defs>
+<path id="m907ea4a480" d="M0-6.5L-6.5 6.5L6.5 6.5z" style="stroke:var(--c2, #0F8B8D);stroke-width:0.8"/>
+</defs>
+<g clip-path="url(#pc88725c43a)">
+<use xlink:href="#m907ea4a480" x="358.8" y="145.5" style="fill:var(--c2, #0F8B8D);stroke:var(--c2, #0F8B8D);stroke-width:0.8"/>
+</g>
+</g>
+<g id="PathCollection_17">
+<path d="M351.9 153.3C353.4 153.3 354.9 152.7 356 151.7C357.1 150.6 357.7 149.1 357.7 147.6C357.7 146.1 357.1 144.6 356 143.5C354.9 142.4 353.4 141.8 351.9 141.8C350.4 141.8 348.9 142.4 347.8 143.5C346.8 144.6 346.2 146.1 346.2 147.6C346.2 149.1 346.8 150.6 347.8 151.7C348.9 152.7 350.4 153.3 351.9 153.3L351.9 153.3z" clip-path="url(#pc88725c43a)" style="fill:none;stroke:var(--c2, #0F8B8D);stroke-width:1.35"/>
+</g>
+<g id="PathCollection_18">
+<path d="M370.7 162.8L381.9 162.8L381.9 151.5L370.7 151.5L370.7 162.8z" clip-path="url(#pc88725c43a)" style="fill:none;stroke:var(--c2, #0F8B8D);stroke-width:1.4"/>
+</g>
+<g id="PathCollection_19">
+<defs>
+<path id="mf072c0bfca" d="M0 7.4L7.4 0L0-7.4L-7.4 0z" style="stroke:var(--c2, #0F8B8D);stroke-width:0.6"/>
+</defs>
+<g clip-path="url(#pc88725c43a)">
+<use xlink:href="#mf072c0bfca" x="356.2" y="167.2" style="fill:var(--c2, #0F8B8D);stroke:var(--c2, #0F8B8D);stroke-width:0.6"/>
+</g>
+</g>
+<g id="PathCollection_20">
+<defs>
+<path id="mc780d1b1e4" d="M-5.6 5.6L5.6-5.6M-5.6-5.6L5.6 5.6" style="stroke:var(--c2, #0F8B8D);stroke-width:1.45"/>
+</defs>
+<g clip-path="url(#pc88725c43a)">
+<use xlink:href="#mc780d1b1e4" x="315.3" y="185.8" style="fill:var(--c2, #0F8B8D);stroke:var(--c2, #0F8B8D);stroke-width:1.45"/>
+</g>
+</g>
+<g id="PathCollection_21">
+<defs>
+<path id="m60c94adfc5" d="M0 5.4C1.4 5.4 2.8 4.8 3.8 3.8C4.8 2.8 5.4 1.4 5.4 0C5.4-1.4 4.8-2.8 3.8-3.8C2.8-4.8 1.4-5.4 0-5.4C-1.4-5.4-2.8-4.8-3.8-3.8C-4.8-2.8-5.4-1.4-5.4 0C-5.4 1.4-4.8 2.8-3.8 3.8C-2.8 4.8-1.4 5.4 0 5.4z" style="stroke:var(--c2, #0F8B8D);stroke-width:0.8"/>
+</defs>
+<g clip-path="url(#pc88725c43a)">
+<use xlink:href="#m60c94adfc5" x="303.1" y="201.2" style="fill:var(--c2, #0F8B8D);stroke:var(--c2, #0F8B8D);stroke-width:0.8"/>
+</g>
+</g>
+<g id="PathCollection_22">
+<defs>
+<path id="m54d6893237" d="M-4.9 4.9L4.9-4.9M-4.9-4.9L4.9 4.9" style="stroke:var(--c2, #0F8B8D);stroke-width:1.25"/>
+</defs>
+<g clip-path="url(#pc88725c43a)">
+<use xlink:href="#m54d6893237" x="351.9" y="147.6" style="fill:var(--c2, #0F8B8D);stroke:var(--c2, #0F8B8D);stroke-width:1.25"/>
+</g>
+</g>
+<g id="PathCollection_23">
+<g clip-path="url(#pc88725c43a)">
+<use xlink:href="#mad68f0a907" x="360.4" y="146.5" style="fill:#111111;stroke:#111111;stroke-width:1.55"/>
+</g>
+</g>
+<g id="PathCollection_24">
+<g clip-path="url(#pc88725c43a)">
+<use xlink:href="#m25cd48c846" x="360.4" y="146.5" style="fill:#111111;stroke:#111111;stroke-width:1.45"/>
+</g>
+</g>
+<g id="text_28">
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(281.4 51.6)">源头优化：</text>
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(281.4 62)">方案 M1+M2</text>
+</g>
+</g>
+<g id="axes_3">
+<g id="patch_21">
+<path d="M38.4 445.4L229.5 445.4L229.5 254.4L38.4 254.4z" style="fill:#ffffff"/>
+</g>
+<g id="patch_22">
+<path d="M76.6 285.4L229.5 285.4L229.5 254.4L76.6 254.4z" clip-path="url(#pbcc4869080)" style="fill:#c9d5df"/>
+</g>
+<g id="patch_23">
+<path d="M38.4 285.4L76.6 285.4L76.6 254.4L38.4 254.4z" clip-path="url(#pbcc4869080)" style="fill:var(--c2-tint, #C5E3E4)"/>
+</g>
+<g id="patch_24">
+<path d="M38.4 445.4L76.6 445.4L76.6 285.4L38.4 285.4z" clip-path="url(#pbcc4869080)" style="fill:var(--c3-tint, #F6DEC3)"/>
+</g>
+<g id="patch_25">
+<path d="M76.6 445.4L229.5 445.4L229.5 285.4L76.6 285.4z" clip-path="url(#pbcc4869080)" style="fill:var(--c4-tint, #E7CCCC)"/>
+</g>
+<g id="line2d_25">
+<path d="M76.6 445.4L76.6 254.4" clip-path="url(#pbcc4869080)" style="fill:none;stroke-dasharray:4.25,3.4;stroke-dashoffset:0;stroke:#7a7a7a;stroke-width:0.85"/>
+</g>
+<g id="line2d_26">
+<path d="M38.4 285.4L229.5 285.4" clip-path="url(#pbcc4869080)" style="fill:none;stroke-dasharray:4.25,3.4;stroke-dashoffset:0;stroke:#7a7a7a;stroke-width:0.85"/>
+</g>
+<g id="matplotlib.axis_5">
+<g id="xtick_10">
+<g id="line2d_27">
+<g>
+<use xlink:href="#mdeb1d43a34" x="76.6" y="445.4" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_29">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="76.6" y="457.4" transform="rotate(-0 76.631217 457.423812)">-1.0</text>
+</g>
+</g>
+<g id="xtick_11">
+<g id="line2d_28">
+<g>
+<use xlink:href="#mdeb1d43a34" x="124.4" y="445.4" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_30">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="124.4" y="457.4" transform="rotate(-0 124.388817 457.423812)">0</text>
+</g>
+</g>
+<g id="xtick_12">
+<g id="line2d_29">
+<g>
+<use xlink:href="#mdeb1d43a34" x="172.1" y="445.4" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_31">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="172.1" y="457.4" transform="rotate(-0 172.146417 457.423812)">1.0</text>
+</g>
+</g>
+<g id="xtick_13">
+<g id="line2d_30">
+<g>
+<use xlink:href="#mdeb1d43a34" x="219.9" y="445.4" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_32">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="219.9" y="457.4" transform="rotate(-0 219.904017 457.423812)">2.0</text>
+</g>
+</g>
+</g>
+<g id="matplotlib.axis_6">
+<g id="ytick_10">
+<g id="line2d_31">
+<g>
+<use xlink:href="#m564adbb95b" x="38.4" y="428.7" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_33">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="32.9" y="432" transform="rotate(-0 32.925137 431.960605)">-3.0</text>
+</g>
+</g>
+<g id="ytick_11">
+<g id="line2d_32">
+<g>
+<use xlink:href="#m564adbb95b" x="38.4" y="381" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_34">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="32.9" y="384.2" transform="rotate(-0 32.925137 384.203005)">-2.0</text>
+</g>
+</g>
+<g id="ytick_12">
+<g id="line2d_33">
+<g>
+<use xlink:href="#m564adbb95b" x="38.4" y="333.2" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_35">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="32.9" y="336.4" transform="rotate(-0 32.925137 336.445405)">-1.0</text>
+</g>
+</g>
+<g id="ytick_13">
+<g id="line2d_34">
+<g>
+<use xlink:href="#m564adbb95b" x="38.4" y="285.4" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_36">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="32.9" y="288.7" transform="rotate(-0 32.925137 288.687805)">0</text>
+</g>
+</g>
+<g id="text_37">
+<text style="font-size:9px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#1a1a1a" x="11.9" y="349.9" transform="rotate(-90 11.874375 349.912518)">排放 B 削减率 (%)</text>
+</g>
+</g>
+<g id="patch_26">
+<path d="M38.4 445.4L38.4 254.4" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_27">
+<path d="M229.5 445.4L229.5 254.4" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_28">
+<path d="M38.4 445.4L229.5 445.4" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_29">
+<path d="M38.4 254.4L229.5 254.4" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="text_38">
+<text style="font-weight:700;font-size:12px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="12.6" y="248.5" transform="rotate(-0 12.636033 248.490846)">c</text>
+</g>
+<g id="text_39">
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1f1f1f" transform="translate(142.5 345.9)">权衡</text>
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1f1f1f" transform="translate(127.4 356.7)">(偏向指标 A)</text>
+</g>
+<g id="PathCollection_25">
+<defs>
+<path id="m6a13bc001b" d="M-5.4 5.4L5.4 5.4L5.4-5.4L-5.4-5.4z" style="stroke:var(--c3, #D97706);stroke-width:0.8"/>
+</defs>
+<g clip-path="url(#pbcc4869080)">
+<use xlink:href="#m6a13bc001b" x="84.3" y="311.2" style="fill:var(--c3, #D97706);stroke:var(--c3, #D97706);stroke-width:0.8"/>
+</g>
+</g>
+<g id="PathCollection_26">
+<path d="M88.1 299.8C89.6 299.8 91.1 299.2 92.2 298.1C93.2 297 93.8 295.6 93.8 294C93.8 292.5 93.2 291 92.2 290C91.1 288.9 89.6 288.3 88.1 288.3C86.6 288.3 85.1 288.9 84 290C82.9 291 82.3 292.5 82.3 294C82.3 295.6 82.9 297 84 298.1C85.1 299.2 86.6 299.8 88.1 299.8L88.1 299.8z" clip-path="url(#pbcc4869080)" style="fill:none;stroke:var(--c3, #D97706);stroke-width:1.35"/>
+</g>
+<g id="PathCollection_27">
+<path d="M90 289.5L83.5 302.4L96.5 302.4L90 289.5z" clip-path="url(#pbcc4869080)" style="fill:none;stroke:var(--c3, #D97706);stroke-width:1.45"/>
+</g>
+<g id="PathCollection_28">
+<path d="M91.9 303C93.4 303 94.8 302.4 95.9 301.4C96.9 300.3 97.5 298.9 97.5 297.4C97.5 295.9 96.9 294.5 95.9 293.4C94.8 292.3 93.4 291.8 91.9 291.8C90.4 291.8 89 292.3 87.9 293.4C86.9 294.5 86.3 295.9 86.3 297.4C86.3 298.9 86.9 300.3 87.9 301.4C89 302.4 90.4 303 91.9 303L91.9 303z" clip-path="url(#pbcc4869080)" style="fill:none;stroke:var(--c3, #D97706);stroke-width:1.4"/>
+</g>
+<g id="PathCollection_29">
+<defs>
+<path id="meae1e08e82" d="M0-6.5L-6.5 6.5L6.5 6.5z" style="stroke:var(--c3, #D97706);stroke-width:0.8"/>
+</defs>
+<g clip-path="url(#pbcc4869080)">
+<use xlink:href="#meae1e08e82" x="102.9" y="301.7" style="fill:var(--c3, #D97706);stroke:var(--c3, #D97706);stroke-width:0.8"/>
+</g>
+</g>
+<g id="PathCollection_30">
+<path d="M102.5 304L113.8 304L113.8 292.7L102.5 292.7L102.5 304z" clip-path="url(#pbcc4869080)" style="fill:none;stroke:var(--c3, #D97706);stroke-width:1.4"/>
+</g>
+<g id="PathCollection_31">
+<defs>
+<path id="mc12b74e3f6" d="M0 7.4L7.4 0L0-7.4L-7.4 0z" style="stroke:var(--c3, #D97706);stroke-width:0.6"/>
+</defs>
+<g clip-path="url(#pbcc4869080)">
+<use xlink:href="#mc12b74e3f6" x="109.1" y="333.2" style="fill:var(--c3, #D97706);stroke:var(--c3, #D97706);stroke-width:0.6"/>
+</g>
+</g>
+<g id="PathCollection_32">
+<defs>
+<path id="m4e2ce7960b" d="M0 5.4C1.4 5.4 2.8 4.8 3.8 3.8C4.8 2.8 5.4 1.4 5.4 0C5.4-1.4 4.8-2.8 3.8-3.8C2.8-4.8 1.4-5.4 0-5.4C-1.4-5.4-2.8-4.8-3.8-3.8C-4.8-2.8-5.4-1.4-5.4 0C-5.4 1.4-4.8 2.8-3.8 3.8C-2.8 4.8-1.4 5.4 0 5.4z" style="stroke:var(--c3, #D97706);stroke-width:0.8"/>
+</defs>
+<g clip-path="url(#pbcc4869080)">
+<use xlink:href="#m4e2ce7960b" x="136.8" y="374.7" style="fill:var(--c3, #D97706);stroke:var(--c3, #D97706);stroke-width:0.8"/>
+</g>
+</g>
+<g id="PathCollection_33">
+<defs>
+<path id="md4c83e7b8a" d="M-5.6 5.6L5.6-5.6M-5.6-5.6L5.6 5.6" style="stroke:var(--c3, #D97706);stroke-width:1.45"/>
+</defs>
+<g clip-path="url(#pbcc4869080)">
+<use xlink:href="#md4c83e7b8a" x="142.5" y="424.9" style="fill:var(--c3, #D97706);stroke:var(--c3, #D97706);stroke-width:1.45"/>
+</g>
+</g>
+<g id="PathCollection_34">
+<defs>
+<path id="mad361ef9d4" d="M-4.9 4.9L4.9-4.9M-4.9-4.9L4.9 4.9" style="stroke:var(--c3, #D97706);stroke-width:1.25"/>
+</defs>
+<g clip-path="url(#pbcc4869080)">
+<use xlink:href="#mad361ef9d4" x="88.1" y="294" style="fill:var(--c3, #D97706);stroke:var(--c3, #D97706);stroke-width:1.25"/>
+</g>
+</g>
+<g id="PathCollection_35">
+<g clip-path="url(#pbcc4869080)">
+<use xlink:href="#mad68f0a907" x="106.7" y="309.3" style="fill:#111111;stroke:#111111;stroke-width:1.55"/>
+</g>
+</g>
+<g id="PathCollection_36">
+<g clip-path="url(#pbcc4869080)">
+<use xlink:href="#m25cd48c846" x="106.7" y="309.3" style="fill:#111111;stroke:#111111;stroke-width:1.45"/>
+</g>
+</g>
+<g id="text_40">
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(43.8 267.8)">过程调控：</text>
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(43.8 278.1)">方案 M3</text>
+</g>
+</g>
+<g id="axes_4">
+<g id="patch_30">
+<path d="M276 445.4L467.1 445.4L467.1 254.4L276 254.4z" style="fill:#ffffff"/>
+</g>
+<g id="patch_31">
+<path d="M315.8 302.8L467.1 302.8L467.1 254.4L315.8 254.4z" clip-path="url(#pcf96f505ee)" style="fill:#c9d5df"/>
+</g>
+<g id="patch_32">
+<path d="M276 302.8L315.8 302.8L315.8 254.4L276 254.4z" clip-path="url(#pcf96f505ee)" style="fill:var(--c2-tint, #C5E3E4)"/>
+</g>
+<g id="patch_33">
+<path d="M276 445.4L315.8 445.4L315.8 302.8L276 302.8z" clip-path="url(#pcf96f505ee)" style="fill:var(--c3-tint, #F6DEC3)"/>
+</g>
+<g id="patch_34">
+<path d="M315.8 445.4L467.1 445.4L467.1 302.8L315.8 302.8z" clip-path="url(#pcf96f505ee)" style="fill:var(--c4-tint, #E7CCCC)"/>
+</g>
+<g id="line2d_35">
+<path d="M315.8 445.4L315.8 254.4" clip-path="url(#pcf96f505ee)" style="fill:none;stroke-dasharray:4.25,3.4;stroke-dashoffset:0;stroke:#7a7a7a;stroke-width:0.85"/>
+</g>
+<g id="line2d_36">
+<path d="M276 302.8L467.1 302.8" clip-path="url(#pcf96f505ee)" style="fill:none;stroke-dasharray:4.25,3.4;stroke-dashoffset:0;stroke:#7a7a7a;stroke-width:0.85"/>
+</g>
+<g id="line2d_37">
+<path d="M97.7 527.4L472.4 141.5" clip-path="url(#pcf96f505ee)" style="fill:none;stroke-dasharray:4.25,3.4;stroke-dashoffset:0;stroke:#7a7a7a;stroke-width:0.85"/>
+</g>
+<g id="matplotlib.axis_7">
+<g id="xtick_14">
+<g id="line2d_38">
+<g>
+<use xlink:href="#mdeb1d43a34" x="284" y="445.4" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_41">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="284" y="457.4" transform="rotate(-0 283.984737 457.423812)">-2.0</text>
+</g>
+</g>
+<g id="xtick_15">
+<g id="line2d_39">
+<g>
+<use xlink:href="#mdeb1d43a34" x="315.8" y="445.4" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_42">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="315.8" y="457.4" transform="rotate(-0 315.823137 457.423812)">0</text>
+</g>
+</g>
+<g id="xtick_16">
+<g id="line2d_40">
+<g>
+<use xlink:href="#mdeb1d43a34" x="347.7" y="445.4" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_43">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="347.7" y="457.4" transform="rotate(-0 347.661537 457.423812)">2.0</text>
+</g>
+</g>
+<g id="xtick_17">
+<g id="line2d_41">
+<g>
+<use xlink:href="#mdeb1d43a34" x="379.5" y="445.4" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_44">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="379.5" y="457.4" transform="rotate(-0 379.499937 457.423812)">4.0</text>
+</g>
+</g>
+<g id="xtick_18">
+<g id="line2d_42">
+<g>
+<use xlink:href="#mdeb1d43a34" x="411.3" y="445.4" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_45">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="411.3" y="457.4" transform="rotate(-0 411.338337 457.423812)">6.0</text>
+</g>
+</g>
+<g id="xtick_19">
+<g id="line2d_43">
+<g>
+<use xlink:href="#mdeb1d43a34" x="443.2" y="445.4" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_46">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="443.2" y="457.4" transform="rotate(-0 443.176737 457.423812)">8.0</text>
+</g>
+</g>
+</g>
+<g id="matplotlib.axis_8">
+<g id="ytick_14">
+<g id="line2d_44">
+<g>
+<use xlink:href="#m564adbb95b" x="276" y="433.9" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_47">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="270.5" y="437.2" transform="rotate(-0 270.525137 437.197543)">-8.0</text>
+</g>
+</g>
+<g id="ytick_15">
+<g id="line2d_45">
+<g>
+<use xlink:href="#m564adbb95b" x="276" y="401.2" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_48">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="270.5" y="404.4" transform="rotate(-0 270.525137 404.402625)">-6.0</text>
+</g>
+</g>
+<g id="ytick_16">
+<g id="line2d_46">
+<g>
+<use xlink:href="#m564adbb95b" x="276" y="368.4" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_49">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="270.5" y="371.6" transform="rotate(-0 270.525137 371.607707)">-4.0</text>
+</g>
+</g>
+<g id="ytick_17">
+<g id="line2d_47">
+<g>
+<use xlink:href="#m564adbb95b" x="276" y="335.6" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_50">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="270.5" y="338.8" transform="rotate(-0 270.525137 338.812788)">-2.0</text>
+</g>
+</g>
+<g id="ytick_18">
+<g id="line2d_48">
+<g>
+<use xlink:href="#m564adbb95b" x="276" y="302.8" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_51">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="270.5" y="306" transform="rotate(-0 270.525137 306.01787)">0</text>
+</g>
+</g>
+<g id="ytick_19">
+<g id="line2d_49">
+<g>
+<use xlink:href="#m564adbb95b" x="276" y="270" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_52">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="270.5" y="273.2" transform="rotate(-0 270.525137 273.222951)">2.0</text>
+</g>
+</g>
+</g>
+<g id="patch_35">
+<path d="M276 445.4L276 254.4" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_36">
+<path d="M467.1 445.4L467.1 254.4" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_37">
+<path d="M276 445.4L467.1 445.4" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_38">
+<path d="M276 254.4L467.1 254.4" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="text_53">
+<text style="font-weight:700;font-size:12px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="250.2" y="248.5" transform="rotate(-0 250.236033 248.490846)">d</text>
+</g>
+<g id="text_54">
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1f1f1f" transform="translate(390.4 283)">协同</text>
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1f1f1f" transform="translate(379.5 293.7)">(共同削减)</text>
+</g>
+<g id="text_55">
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1f1f1f" transform="translate(387.2 351.8)">权衡</text>
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1f1f1f" transform="translate(372.2 362.6)">(偏向指标 A)</text>
+</g>
+<g id="PathCollection_37">
+<defs>
+<path id="m0821665f81" d="M-5.4 5.4L5.4 5.4L5.4-5.4L-5.4-5.4z" style="stroke:var(--c4, #9B2C2C);stroke-width:0.8"/>
+</defs>
+<g clip-path="url(#pcf96f505ee)">
+<use xlink:href="#m0821665f81" x="330.9" y="300.5" style="fill:var(--c4, #9B2C2C);stroke:var(--c4, #9B2C2C);stroke-width:0.8"/>
+</g>
+</g>
+<g id="PathCollection_38">
+<path d="M327.4 303.8L338.6 303.8L338.6 292.6L327.4 292.6L327.4 303.8z" clip-path="url(#pcf96f505ee)" style="fill:none;stroke:var(--c4, #9B2C2C);stroke-width:1.4"/>
+</g>
+<g id="PathCollection_39">
+<path d="M336.8 301.6C338.4 301.6 339.8 301 340.9 299.9C342 298.9 342.6 297.4 342.6 295.9C342.6 294.4 342 292.9 340.9 291.8C339.8 290.7 338.4 290.1 336.8 290.1C335.3 290.1 333.8 290.7 332.8 291.8C331.7 292.9 331.1 294.4 331.1 295.9C331.1 297.4 331.7 298.9 332.8 299.9C333.8 301 335.3 301.6 336.8 301.6L336.8 301.6z" clip-path="url(#pcf96f505ee)" style="fill:none;stroke:var(--c4, #9B2C2C);stroke-width:1.35"/>
+</g>
+<g id="PathCollection_40">
+<path d="M338.9 287.1L332.4 300L345.4 300L338.9 287.1z" clip-path="url(#pcf96f505ee)" style="fill:none;stroke:var(--c4, #9B2C2C);stroke-width:1.45"/>
+</g>
+<g id="PathCollection_41">
+<path d="M338.4 305.4C339.9 305.4 341.4 304.8 342.4 303.8C343.5 302.7 344.1 301.3 344.1 299.8C344.1 298.3 343.5 296.9 342.4 295.8C341.4 294.8 339.9 294.2 338.4 294.2C336.9 294.2 335.5 294.8 334.5 295.8C333.4 296.9 332.8 298.3 332.8 299.8C332.8 301.3 333.4 302.7 334.5 303.8C335.5 304.8 336.9 305.4 338.4 305.4L338.4 305.4z" clip-path="url(#pcf96f505ee)" style="fill:none;stroke:var(--c4, #9B2C2C);stroke-width:1.4"/>
+</g>
+<g id="PathCollection_42">
+<defs>
+<path id="m14f00212dd" d="M0-6.5L-6.5 6.5L6.5 6.5z" style="stroke:var(--c4, #9B2C2C);stroke-width:0.8"/>
+</defs>
+<g clip-path="url(#pcf96f505ee)">
+<use xlink:href="#m14f00212dd" x="339.4" y="305.4" style="fill:var(--c4, #9B2C2C);stroke:var(--c4, #9B2C2C);stroke-width:0.8"/>
+</g>
+</g>
+<g id="PathCollection_43">
+<defs>
+<path id="m76ce672a1f" d="M0 7.4L7.4 0L0-7.4L-7.4 0z" style="stroke:var(--c4, #9B2C2C);stroke-width:0.6"/>
+</defs>
+<g clip-path="url(#pcf96f505ee)">
+<use xlink:href="#m76ce672a1f" x="339.4" y="316.2" style="fill:var(--c4, #9B2C2C);stroke:var(--c4, #9B2C2C);stroke-width:0.6"/>
+</g>
+</g>
+<g id="PathCollection_44">
+<defs>
+<path id="m8adff6e1aa" d="M-5.6 5.6L5.6-5.6M-5.6-5.6L5.6 5.6" style="stroke:var(--c4, #9B2C2C);stroke-width:1.45"/>
+</defs>
+<g clip-path="url(#pcf96f505ee)">
+<use xlink:href="#m8adff6e1aa" x="365.5" y="384.8" style="fill:var(--c4, #9B2C2C);stroke:var(--c4, #9B2C2C);stroke-width:1.45"/>
+</g>
+</g>
+<g id="PathCollection_45">
+<defs>
+<path id="m6215d60f34" d="M0 5.4C1.4 5.4 2.8 4.8 3.8 3.8C4.8 2.8 5.4 1.4 5.4 0C5.4-1.4 4.8-2.8 3.8-3.8C2.8-4.8 1.4-5.4 0-5.4C-1.4-5.4-2.8-4.8-3.8-3.8C-4.8-2.8-5.4-1.4-5.4 0C-5.4 1.4-4.8 2.8-3.8 3.8C-2.8 4.8-1.4 5.4 0 5.4z" style="stroke:var(--c4, #9B2C2C);stroke-width:0.8"/>
+</defs>
+<g clip-path="url(#pcf96f505ee)">
+<use xlink:href="#m6215d60f34" x="378.7" y="427.4" style="fill:var(--c4, #9B2C2C);stroke:var(--c4, #9B2C2C);stroke-width:0.8"/>
+</g>
+</g>
+<g id="PathCollection_46">
+<defs>
+<path id="m4131f766a1" d="M-4.9 4.9L4.9-4.9M-4.9-4.9L4.9 4.9" style="stroke:var(--c4, #9B2C2C);stroke-width:1.25"/>
+</defs>
+<g clip-path="url(#pcf96f505ee)">
+<use xlink:href="#m4131f766a1" x="336.8" y="295.9" style="fill:var(--c4, #9B2C2C);stroke:var(--c4, #9B2C2C);stroke-width:1.25"/>
+</g>
+</g>
+<g id="PathCollection_47">
+<g clip-path="url(#pcf96f505ee)">
+<use xlink:href="#mad68f0a907" x="340" y="313.9" style="fill:#111111;stroke:#111111;stroke-width:1.55"/>
+</g>
+</g>
+<g id="PathCollection_48">
+<g clip-path="url(#pcf96f505ee)">
+<use xlink:href="#m25cd48c846" x="340" y="313.9" style="fill:#111111;stroke:#111111;stroke-width:1.45"/>
+</g>
+</g>
+<g id="text_56">
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(281.4 267.8)">过程调控：</text>
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(281.4 278.1)">方案 M3+M4</text>
+</g>
+</g>
+<g id="axes_5">
+<g id="patch_39">
+<path d="M38.4 661.5L229.5 661.5L229.5 470.5L38.4 470.5z" style="fill:#ffffff"/>
+</g>
+<g id="patch_40">
+<path d="M193.2 581.7L229.5 581.7L229.5 470.5L193.2 470.5z" clip-path="url(#p93c66ff9fa)" style="fill:#c9d5df"/>
+</g>
+<g id="patch_41">
+<path d="M38.4 581.7L193.2 581.7L193.2 470.5L38.4 470.5z" clip-path="url(#p93c66ff9fa)" style="fill:var(--c2-tint, #C5E3E4)"/>
+</g>
+<g id="patch_42">
+<path d="M38.4 661.5L193.2 661.5L193.2 581.7L38.4 581.7z" clip-path="url(#p93c66ff9fa)" style="fill:var(--c3-tint, #F6DEC3)"/>
+</g>
+<g id="patch_43">
+<path d="M193.2 661.5L229.5 661.5L229.5 581.7L193.2 581.7z" clip-path="url(#p93c66ff9fa)" style="fill:var(--c4-tint, #E7CCCC)"/>
+</g>
+<g id="line2d_50">
+<path d="M193.2 661.5L193.2 470.5" clip-path="url(#p93c66ff9fa)" style="fill:none;stroke-dasharray:4.25,3.4;stroke-dashoffset:0;stroke:#7a7a7a;stroke-width:0.85"/>
+</g>
+<g id="line2d_51">
+<path d="M38.4 581.7L229.5 581.7" clip-path="url(#p93c66ff9fa)" style="fill:none;stroke-dasharray:4.25,3.4;stroke-dashoffset:0;stroke:#7a7a7a;stroke-width:0.85"/>
+</g>
+<g id="line2d_52">
+<path d="M-1 775.9L425.3 349.6" clip-path="url(#p93c66ff9fa)" style="fill:none;stroke-dasharray:4.25,3.4;stroke-dashoffset:0;stroke:#7a7a7a;stroke-width:0.85"/>
+</g>
+<g id="matplotlib.axis_9">
+<g id="xtick_20">
+<g id="line2d_53">
+<g>
+<use xlink:href="#mdeb1d43a34" x="48.1" y="661.5" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_57">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="48.1" y="673.5" transform="rotate(-0 48.097562 673.539012)">-6.0</text>
+</g>
+</g>
+<g id="xtick_21">
+<g id="line2d_54">
+<g>
+<use xlink:href="#mdeb1d43a34" x="96.5" y="661.5" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_58">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="96.5" y="673.5" transform="rotate(-0 96.459689 673.539012)">-4.0</text>
+</g>
+</g>
+<g id="xtick_22">
+<g id="line2d_55">
+<g>
+<use xlink:href="#mdeb1d43a34" x="144.8" y="661.5" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_59">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="144.8" y="673.5" transform="rotate(-0 144.821815 673.539012)">-2.0</text>
+</g>
+</g>
+<g id="xtick_23">
+<g id="line2d_56">
+<g>
+<use xlink:href="#mdeb1d43a34" x="193.2" y="661.5" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_60">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="193.2" y="673.5" transform="rotate(-0 193.183942 673.539012)">0</text>
+</g>
+</g>
+</g>
+<g id="matplotlib.axis_10">
+<g id="ytick_20">
+<g id="line2d_57">
+<g>
+<use xlink:href="#m564adbb95b" x="38.4" y="654.3" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_61">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="32.9" y="657.5" transform="rotate(-0 32.925137 657.536646)">-3.0</text>
+</g>
+</g>
+<g id="ytick_21">
+<g id="line2d_58">
+<g>
+<use xlink:href="#m564adbb95b" x="38.4" y="605.9" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_62">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="32.9" y="609.2" transform="rotate(-0 32.925137 609.174519)">-1.0</text>
+</g>
+</g>
+<g id="ytick_22">
+<g id="line2d_59">
+<g>
+<use xlink:href="#m564adbb95b" x="38.4" y="557.6" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_63">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="32.9" y="560.8" transform="rotate(-0 32.925137 560.812393)">1.0</text>
+</g>
+</g>
+<g id="ytick_23">
+<g id="line2d_60">
+<g>
+<use xlink:href="#m564adbb95b" x="38.4" y="509.2" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_64">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="32.9" y="512.5" transform="rotate(-0 32.925137 512.450266)">3.0</text>
+</g>
+</g>
+<g id="text_65">
+<text style="font-size:9px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#1a1a1a" x="11.9" y="566" transform="rotate(-90 11.874375 566.027718)">排放 B 削减率 (%)</text>
+</g>
+</g>
+<g id="patch_44">
+<path d="M38.4 661.5L38.4 470.5" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_45">
+<path d="M229.5 661.5L229.5 470.5" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_46">
+<path d="M38.4 661.5L229.5 661.5" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_47">
+<path d="M38.4 470.5L229.5 470.5" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="text_66">
+<text style="font-weight:700;font-size:12px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="12.6" y="464.6" transform="rotate(-0 12.636033 464.606046)">e</text>
+</g>
+<g id="text_67">
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1f1f1f" transform="translate(116.1 531.3)">权衡</text>
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1f1f1f" transform="translate(101.3 542.1)">(偏向指标 B)</text>
+</g>
+<g id="text_68">
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1f1f1f" transform="translate(124.8 622.7)">负向协同</text>
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1f1f1f" transform="translate(122.1 633.5)">(共同增长)</text>
+</g>
+<g id="PathCollection_49">
+<defs>
+<path id="m5d037a3d70" d="M0 7.4L7.4 0L0-7.4L-7.4 0z" style="stroke:var(--c5, #5B6C8F);stroke-width:0.6"/>
+</defs>
+<g clip-path="url(#p93c66ff9fa)">
+<use xlink:href="#m5d037a3d70" x="75.2" y="608.3" style="fill:var(--c5, #5B6C8F);stroke:var(--c5, #5B6C8F);stroke-width:0.6"/>
+</g>
+</g>
+<g id="PathCollection_50">
+<path d="M86.8 557.9L80.3 570.8L93.2 570.8L86.8 557.9z" clip-path="url(#p93c66ff9fa)" style="fill:none;stroke:var(--c5, #5B6C8F);stroke-width:1.45"/>
+</g>
+<g id="PathCollection_51">
+<defs>
+<path id="mc73bd1f01f" d="M-5.4 5.4L5.4 5.4L5.4-5.4L-5.4-5.4z" style="stroke:var(--c5, #5B6C8F);stroke-width:0.8"/>
+</defs>
+<g clip-path="url(#p93c66ff9fa)">
+<use xlink:href="#mc73bd1f01f" x="114.4" y="575.7" style="fill:var(--c5, #5B6C8F);stroke:var(--c5, #5B6C8F);stroke-width:0.8"/>
+</g>
+</g>
+<g id="PathCollection_52">
+<defs>
+<path id="m6034b42dec" d="M-5.6 5.6L5.6-5.6M-5.6-5.6L5.6 5.6" style="stroke:var(--c5, #5B6C8F);stroke-width:1.45"/>
+</defs>
+<g clip-path="url(#p93c66ff9fa)">
+<use xlink:href="#m6034b42dec" x="139.5" y="560.9" style="fill:var(--c5, #5B6C8F);stroke:var(--c5, #5B6C8F);stroke-width:1.45"/>
+</g>
+</g>
+<g id="PathCollection_53">
+<path d="M140.4 583.7L151.7 583.7L151.7 572.5L140.4 572.5L140.4 583.7z" clip-path="url(#p93c66ff9fa)" style="fill:none;stroke:var(--c5, #5B6C8F);stroke-width:1.4"/>
+</g>
+<g id="PathCollection_54">
+<path d="M151.1 576.6C152.6 576.6 154.1 576 155.2 574.9C156.3 573.9 156.9 572.4 156.9 570.9C156.9 569.3 156.3 567.9 155.2 566.8C154.1 565.7 152.6 565.1 151.1 565.1C149.6 565.1 148.1 565.7 147 566.8C146 567.9 145.4 569.3 145.4 570.9C145.4 572.4 146 573.9 147 574.9C148.1 576 149.6 576.6 151.1 576.6L151.1 576.6z" clip-path="url(#p93c66ff9fa)" style="fill:none;stroke:var(--c5, #5B6C8F);stroke-width:1.35"/>
+</g>
+<g id="PathCollection_55">
+<path d="M150.1 576.7C151.6 576.7 153.1 576.1 154.1 575.1C155.2 574 155.8 572.6 155.8 571.1C155.8 569.6 155.2 568.2 154.1 567.1C153.1 566.1 151.6 565.5 150.1 565.5C148.7 565.5 147.2 566.1 146.2 567.1C145.1 568.2 144.5 569.6 144.5 571.1C144.5 572.6 145.1 574 146.2 575.1C147.2 576.1 148.7 576.7 150.1 576.7L150.1 576.7z" clip-path="url(#p93c66ff9fa)" style="fill:none;stroke:var(--c5, #5B6C8F);stroke-width:1.4"/>
+</g>
+<g id="PathCollection_56">
+<defs>
+<path id="m0796f8e8eb" d="M0-6.5L-6.5 6.5L6.5 6.5z" style="stroke:var(--c5, #5B6C8F);stroke-width:0.8"/>
+</defs>
+<g clip-path="url(#p93c66ff9fa)">
+<use xlink:href="#m0796f8e8eb" x="152.6" y="569.7" style="fill:var(--c5, #5B6C8F);stroke:var(--c5, #5B6C8F);stroke-width:0.8"/>
+</g>
+</g>
+<g id="PathCollection_57">
+<defs>
+<path id="m8b334b806c" d="M0 5.4C1.4 5.4 2.8 4.8 3.8 3.8C4.8 2.8 5.4 1.4 5.4 0C5.4-1.4 4.8-2.8 3.8-3.8C2.8-4.8 1.4-5.4 0-5.4C-1.4-5.4-2.8-4.8-3.8-3.8C-4.8-2.8-5.4-1.4-5.4 0C-5.4 1.4-4.8 2.8-3.8 3.8C-2.8 4.8-1.4 5.4 0 5.4z" style="stroke:var(--c5, #5B6C8F);stroke-width:0.8"/>
+</defs>
+<g clip-path="url(#p93c66ff9fa)">
+<use xlink:href="#m8b334b806c" x="190.8" y="581" style="fill:var(--c5, #5B6C8F);stroke:var(--c5, #5B6C8F);stroke-width:0.8"/>
+</g>
+</g>
+<g id="PathCollection_58">
+<defs>
+<path id="md652540bb3" d="M-4.9 4.9L4.9-4.9M-4.9-4.9L4.9 4.9" style="stroke:var(--c5, #5B6C8F);stroke-width:1.25"/>
+</defs>
+<g clip-path="url(#p93c66ff9fa)">
+<use xlink:href="#md652540bb3" x="151.1" y="570.9" style="fill:var(--c5, #5B6C8F);stroke:var(--c5, #5B6C8F);stroke-width:1.25"/>
+</g>
+</g>
+<g id="PathCollection_59">
+<g clip-path="url(#p93c66ff9fa)">
+<use xlink:href="#mad68f0a907" x="126" y="574.5" style="fill:#111111;stroke:#111111;stroke-width:1.55"/>
+</g>
+</g>
+<g id="PathCollection_60">
+<g clip-path="url(#p93c66ff9fa)">
+<use xlink:href="#m25cd48c846" x="126" y="574.5" style="fill:#111111;stroke:#111111;stroke-width:1.45"/>
+</g>
+</g>
+<g id="text_69">
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#1a1a1a" x="43.8" y="483.9" transform="rotate(-0 43.773988 483.859012)">余量回收利用</text>
+</g>
+</g>
+<g id="axes_6">
+<g id="patch_48">
+<path d="M276 661.5L467.1 661.5L467.1 470.5L276 470.5z" style="fill:#ffffff"/>
+</g>
+<g id="patch_49">
+<path d="M431.2 581.7L467.1 581.7L467.1 470.5L431.2 470.5z" clip-path="url(#p6198439ee9)" style="fill:#c9d5df"/>
+</g>
+<g id="patch_50">
+<path d="M276 581.7L431.2 581.7L431.2 470.5L276 470.5z" clip-path="url(#p6198439ee9)" style="fill:var(--c2-tint, #C5E3E4)"/>
+</g>
+<g id="patch_51">
+<path d="M276 661.5L431.2 661.5L431.2 581.7L276 581.7z" clip-path="url(#p6198439ee9)" style="fill:var(--c3-tint, #F6DEC3)"/>
+</g>
+<g id="patch_52">
+<path d="M431.2 661.5L467.1 661.5L467.1 581.7L431.2 581.7z" clip-path="url(#p6198439ee9)" style="fill:var(--c4-tint, #E7CCCC)"/>
+</g>
+<g id="line2d_61">
+<path d="M431.2 661.5L431.2 470.5" clip-path="url(#p6198439ee9)" style="fill:none;stroke-dasharray:4.25,3.4;stroke-dashoffset:0;stroke:#7a7a7a;stroke-width:0.85"/>
+</g>
+<g id="line2d_62">
+<path d="M276 581.7L467.1 581.7" clip-path="url(#p6198439ee9)" style="fill:none;stroke-dasharray:4.25,3.4;stroke-dashoffset:0;stroke:#7a7a7a;stroke-width:0.85"/>
+</g>
+<g id="line2d_63">
+<path d="M156.6 859.8L472.4 540.1" clip-path="url(#p6198439ee9)" style="fill:none;stroke-dasharray:4.25,3.4;stroke-dashoffset:0;stroke:#7a7a7a;stroke-width:0.85"/>
+</g>
+<g id="matplotlib.axis_11">
+<g id="xtick_24">
+<g id="line2d_64">
+<g>
+<use xlink:href="#mdeb1d43a34" x="288" y="661.5" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_70">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="288" y="673.5" transform="rotate(-0 287.964537 673.539012)">-6.0</text>
+</g>
+</g>
+<g id="xtick_25">
+<g id="line2d_65">
+<g>
+<use xlink:href="#mdeb1d43a34" x="335.7" y="661.5" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_71">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="335.7" y="673.5" transform="rotate(-0 335.722137 673.539012)">-4.0</text>
+</g>
+</g>
+<g id="xtick_26">
+<g id="line2d_66">
+<g>
+<use xlink:href="#mdeb1d43a34" x="383.5" y="661.5" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_72">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="383.5" y="673.5" transform="rotate(-0 383.479737 673.539012)">-2.0</text>
+</g>
+</g>
+<g id="xtick_27">
+<g id="line2d_67">
+<g>
+<use xlink:href="#mdeb1d43a34" x="431.2" y="661.5" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_73">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="431.2" y="673.5" transform="rotate(-0 431.237337 673.539012)">0</text>
+</g>
+</g>
+</g>
+<g id="matplotlib.axis_12">
+<g id="ytick_24">
+<g id="line2d_68">
+<g>
+<use xlink:href="#m564adbb95b" x="276" y="654.3" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_74">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="270.5" y="657.5" transform="rotate(-0 270.525137 657.536646)">-3.0</text>
+</g>
+</g>
+<g id="ytick_25">
+<g id="line2d_69">
+<g>
+<use xlink:href="#m564adbb95b" x="276" y="605.9" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_75">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="270.5" y="609.2" transform="rotate(-0 270.525137 609.174519)">-1.0</text>
+</g>
+</g>
+<g id="ytick_26">
+<g id="line2d_70">
+<g>
+<use xlink:href="#m564adbb95b" x="276" y="557.6" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_76">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="270.5" y="560.8" transform="rotate(-0 270.525137 560.812393)">1.0</text>
+</g>
+</g>
+<g id="ytick_27">
+<g id="line2d_71">
+<g>
+<use xlink:href="#m564adbb95b" x="276" y="509.2" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_77">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="270.5" y="512.5" transform="rotate(-0 270.525137 512.450266)">3.0</text>
+</g>
+</g>
+</g>
+<g id="patch_53">
+<path d="M276 661.5L276 470.5" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_54">
+<path d="M467.1 661.5L467.1 470.5" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_55">
+<path d="M276 661.5L467.1 661.5" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_56">
+<path d="M276 470.5L467.1 470.5" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="text_78">
+<text style="font-weight:700;font-size:12px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="250.2" y="464.6" transform="rotate(-0 250.236033 464.606046)">f</text>
+</g>
+<g id="text_79">
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1f1f1f" transform="translate(355 531.3)">权衡</text>
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1f1f1f" transform="translate(340.3 542.1)">(偏向指标 B)</text>
+</g>
+<g id="text_80">
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1f1f1f" transform="translate(371.4 623.1)">负向协同</text>
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1f1f1f" transform="translate(368.6 634)">(共同增长)</text>
+</g>
+<g id="PathCollection_61">
+<defs>
+<path id="m972384e428" d="M0 7.4L7.4 0L0-7.4L-7.4 0z" style="stroke:var(--c6, #6B8E23);stroke-width:0.6"/>
+</defs>
+<g clip-path="url(#p6198439ee9)">
+<use xlink:href="#m972384e428" x="303.5" y="520.1" style="fill:var(--c6, #6B8E23);stroke:var(--c6, #6B8E23);stroke-width:0.6"/>
+</g>
+</g>
+<g id="PathCollection_62">
+<path d="M370.3 577.7L363.9 590.6L376.8 590.6L370.3 577.7z" clip-path="url(#p6198439ee9)" style="fill:none;stroke:var(--c6, #6B8E23);stroke-width:1.45"/>
+</g>
+<g id="PathCollection_63">
+<path d="M372.6 595.8L383.9 595.8L383.9 584.6L372.6 584.6L372.6 595.8z" clip-path="url(#p6198439ee9)" style="fill:none;stroke:var(--c6, #6B8E23);stroke-width:1.4"/>
+</g>
+<g id="PathCollection_64">
+<defs>
+<path id="m016933e76e" d="M-5.4 5.4L5.4 5.4L5.4-5.4L-5.4-5.4z" style="stroke:var(--c6, #6B8E23);stroke-width:0.8"/>
+</defs>
+<g clip-path="url(#p6198439ee9)">
+<use xlink:href="#m016933e76e" x="399" y="580.5" style="fill:var(--c6, #6B8E23);stroke:var(--c6, #6B8E23);stroke-width:0.8"/>
+</g>
+</g>
+<g id="PathCollection_65">
+<defs>
+<path id="m7e9a29b1b0" d="M0-6.5L-6.5 6.5L6.5 6.5z" style="stroke:var(--c6, #6B8E23);stroke-width:0.8"/>
+</defs>
+<g clip-path="url(#p6198439ee9)">
+<use xlink:href="#m7e9a29b1b0" x="406.9" y="575.7" style="fill:var(--c6, #6B8E23);stroke:var(--c6, #6B8E23);stroke-width:0.8"/>
+</g>
+</g>
+<g id="PathCollection_66">
+<path d="M415 587C416.5 587 418 586.4 419.1 585.3C420.1 584.2 420.7 582.8 420.7 581.3C420.7 579.7 420.1 578.3 419.1 577.2C418 576.1 416.5 575.5 415 575.5C413.5 575.5 412 576.1 410.9 577.2C409.9 578.3 409.2 579.7 409.2 581.3C409.2 582.8 409.9 584.2 410.9 585.3C412 586.4 413.5 587 415 587L415 587z" clip-path="url(#p6198439ee9)" style="fill:none;stroke:var(--c6, #6B8E23);stroke-width:1.35"/>
+</g>
+<g id="PathCollection_67">
+<path d="M418.1 583.5C419.6 583.5 421 582.9 422.1 581.9C423.1 580.8 423.7 579.4 423.7 577.9C423.7 576.4 423.1 575 422.1 573.9C421 572.8 419.6 572.3 418.1 572.3C416.6 572.3 415.2 572.8 414.1 573.9C413.1 575 412.5 576.4 412.5 577.9C412.5 579.4 413.1 580.8 414.1 581.9C415.2 582.9 416.6 583.5 418.1 583.5L418.1 583.5z" clip-path="url(#p6198439ee9)" style="fill:none;stroke:var(--c6, #6B8E23);stroke-width:1.4"/>
+</g>
+<g id="PathCollection_68">
+<defs>
+<path id="m5f87d404c0" d="M-5.6 5.6L5.6-5.6M-5.6-5.6L5.6 5.6" style="stroke:var(--c6, #6B8E23);stroke-width:1.45"/>
+</defs>
+<g clip-path="url(#p6198439ee9)">
+<use xlink:href="#m5f87d404c0" x="422.9" y="574" style="fill:var(--c6, #6B8E23);stroke:var(--c6, #6B8E23);stroke-width:1.45"/>
+</g>
+</g>
+<g id="PathCollection_69">
+<defs>
+<path id="m7a9c457ab8" d="M0 5.4C1.4 5.4 2.8 4.8 3.8 3.8C4.8 2.8 5.4 1.4 5.4 0C5.4-1.4 4.8-2.8 3.8-3.8C2.8-4.8 1.4-5.4 0-5.4C-1.4-5.4-2.8-4.8-3.8-3.8C-4.8-2.8-5.4-1.4-5.4 0C-5.4 1.4-4.8 2.8-3.8 3.8C-2.8 4.8-1.4 5.4 0 5.4z" style="stroke:var(--c6, #6B8E23);stroke-width:0.8"/>
+</defs>
+<g clip-path="url(#p6198439ee9)">
+<use xlink:href="#m7a9c457ab8" x="430.8" y="581.7" style="fill:var(--c6, #6B8E23);stroke:var(--c6, #6B8E23);stroke-width:0.8"/>
+</g>
+</g>
+<g id="PathCollection_70">
+<defs>
+<path id="m17e559417f" d="M-4.9 4.9L4.9-4.9M-4.9-4.9L4.9 4.9" style="stroke:var(--c6, #6B8E23);stroke-width:1.25"/>
+</defs>
+<g clip-path="url(#p6198439ee9)">
+<use xlink:href="#m17e559417f" x="415" y="581.3" style="fill:var(--c6, #6B8E23);stroke:var(--c6, #6B8E23);stroke-width:1.25"/>
+</g>
+</g>
+<g id="PathCollection_71">
+<g clip-path="url(#p6198439ee9)">
+<use xlink:href="#mad68f0a907" x="384.7" y="576.4" style="fill:#111111;stroke:#111111;stroke-width:1.55"/>
+</g>
+</g>
+<g id="PathCollection_72">
+<g clip-path="url(#p6198439ee9)">
+<use xlink:href="#m25cd48c846" x="384.7" y="576.4" style="fill:#111111;stroke:#111111;stroke-width:1.45"/>
+</g>
+</g>
+<g id="text_81">
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#1a1a1a" x="281.4" y="483.9" transform="rotate(-0 281.373988 483.859012)">余量回收利用</text>
+</g>
+</g>
+<g id="axes_7">
+<g id="patch_57">
+<path d="M276 879.6L467.1 879.6L467.1 688.6L276 688.6z" style="fill:#ffffff"/>
+</g>
+<g id="patch_58">
+<path d="M453.7 713.3L467.1 713.3L467.1 688.6L453.7 688.6z" clip-path="url(#p74ae21edf6)" style="fill:#c9d5df"/>
+</g>
+<g id="patch_59">
+<path d="M276 713.3L453.7 713.3L453.7 688.6L276 688.6z" clip-path="url(#p74ae21edf6)" style="fill:var(--c2-tint, #C5E3E4)"/>
+</g>
+<g id="patch_60">
+<path d="M276 879.6L453.7 879.6L453.7 713.3L276 713.3z" clip-path="url(#p74ae21edf6)" style="fill:var(--c3-tint, #F6DEC3)"/>
+</g>
+<g id="patch_61">
+<path d="M453.7 879.6L467.1 879.6L467.1 713.3L453.7 713.3z" clip-path="url(#p74ae21edf6)" style="fill:var(--c4-tint, #E7CCCC)"/>
+</g>
+<g id="line2d_72">
+<path d="M453.7 879.6L453.7 688.6" clip-path="url(#p74ae21edf6)" style="fill:none;stroke-dasharray:4.25,3.4;stroke-dashoffset:0;stroke:#7a7a7a;stroke-width:0.85"/>
+</g>
+<g id="line2d_73">
+<path d="M276 713.3L467.1 713.3" clip-path="url(#p74ae21edf6)" style="fill:none;stroke-dasharray:4.25,3.4;stroke-dashoffset:0;stroke:#7a7a7a;stroke-width:0.85"/>
+</g>
+<g id="line2d_74">
+<path d="M220.5 966.4L472.4 693" clip-path="url(#p74ae21edf6)" style="fill:none;stroke-dasharray:4.25,3.4;stroke-dashoffset:0;stroke:#7a7a7a;stroke-width:0.85"/>
+</g>
+<g id="matplotlib.axis_13">
+<g id="xtick_28">
+<g id="line2d_75">
+<g>
+<use xlink:href="#mdeb1d43a34" x="287.1" y="879.6" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_82">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="287.1" y="891.6" transform="rotate(-0 287.131555 891.583812)">-15.0</text>
+</g>
+</g>
+<g id="xtick_29">
+<g id="line2d_76">
+<g>
+<use xlink:href="#mdeb1d43a34" x="342.7" y="879.6" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_83">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="342.7" y="891.6" transform="rotate(-0 342.663648 891.583812)">-10.0</text>
+</g>
+</g>
+<g id="xtick_30">
+<g id="line2d_77">
+<g>
+<use xlink:href="#mdeb1d43a34" x="398.2" y="879.6" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_84">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="398.2" y="891.6" transform="rotate(-0 398.195741 891.583812)">-5.0</text>
+</g>
+</g>
+<g id="xtick_31">
+<g id="line2d_78">
+<g>
+<use xlink:href="#mdeb1d43a34" x="453.7" y="879.6" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_85">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="453.7" y="891.6" transform="rotate(-0 453.727834 891.583812)">0</text>
+</g>
+</g>
+<g id="text_86">
+<text style="font-size:9px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#1a1a1a" x="371.5" y="906.2" transform="rotate(-0 371.540337 906.165531)">排放 A 削减率 (%)</text>
+</g>
+</g>
+<g id="matplotlib.axis_14">
+<g id="ytick_28">
+<g id="line2d_79">
+<g>
+<use xlink:href="#m564adbb95b" x="276" y="857.9" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_87">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="270.5" y="861.1" transform="rotate(-0 270.525137 861.141461)">-12.0</text>
+</g>
+</g>
+<g id="ytick_29">
+<g id="line2d_80">
+<g>
+<use xlink:href="#m564adbb95b" x="276" y="809.7" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_88">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="270.5" y="812.9" transform="rotate(-0 270.525137 812.931896)">-8.0</text>
+</g>
+</g>
+<g id="ytick_30">
+<g id="line2d_81">
+<g>
+<use xlink:href="#m564adbb95b" x="276" y="761.5" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_89">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="270.5" y="764.7" transform="rotate(-0 270.525137 764.722331)">-4.0</text>
+</g>
+</g>
+<g id="ytick_31">
+<g id="line2d_82">
+<g>
+<use xlink:href="#m564adbb95b" x="276" y="713.3" style="fill:#333333;stroke:#333333;stroke-width:0.75"/>
+</g>
+</g>
+<g id="text_90">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#222222" x="270.5" y="716.5" transform="rotate(-0 270.525137 716.512767)">0</text>
+</g>
+</g>
+</g>
+<g id="patch_62">
+<path d="M276 879.6L276 688.6" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_63">
+<path d="M467.1 879.6L467.1 688.6" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_64">
+<path d="M276 879.6L467.1 879.6" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_65">
+<path d="M276 688.6L467.1 688.6" style="fill:none;stroke:#2b2b2b;stroke-width:0.85;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="text_91">
+<text style="font-weight:700;font-size:12px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="250.2" y="682.7" transform="rotate(-0 250.236033 682.650612)">g</text>
+</g>
+<g id="text_92">
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1f1f1f" transform="translate(325.2 826.4)">负向协同</text>
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1f1f1f" transform="translate(322.4 837.2)">(共同增长)</text>
+</g>
+<g id="PathCollection_73">
+<path d="M388.2 793.1C389.7 793.1 391.2 792.5 392.3 791.5C393.3 790.4 393.9 788.9 393.9 787.4C393.9 785.9 393.3 784.4 392.3 783.3C391.2 782.2 389.7 781.6 388.2 781.6C386.7 781.6 385.2 782.2 384.1 783.3C383.1 784.4 382.4 785.9 382.4 787.4C382.4 788.9 383.1 790.4 384.1 791.5C385.2 792.5 386.7 793.1 388.2 793.1L388.2 793.1z" clip-path="url(#p74ae21edf6)" style="fill:none;stroke:var(--c1, #1E4E79);stroke-width:1.35"/>
+</g>
+<g id="PathCollection_74">
+<g clip-path="url(#p74ae21edf6)">
+<use xlink:href="#m9366a688f2" x="396.5" y="789.2" style="fill:var(--c1, #1E4E79);stroke:var(--c1, #1E4E79);stroke-width:0.8"/>
+</g>
+</g>
+<g id="PathCollection_75">
+<g clip-path="url(#p74ae21edf6)">
+<use xlink:href="#m92c52a4b4d" x="407.6" y="777.7" style="fill:var(--c1, #1E4E79);stroke:var(--c1, #1E4E79);stroke-width:0.8"/>
+</g>
+</g>
+<g id="PathCollection_76">
+<path d="M409.3 763.5L402.8 776.4L415.8 776.4L409.3 763.5z" clip-path="url(#p74ae21edf6)" style="fill:none;stroke:var(--c1, #1E4E79);stroke-width:1.45"/>
+</g>
+<g id="PathCollection_77">
+<g clip-path="url(#p74ae21edf6)">
+<use xlink:href="#m1b91b1f4c0" x="412.1" y="774.1" style="fill:var(--c1, #1E4E79);stroke:var(--c1, #1E4E79);stroke-width:0.6"/>
+</g>
+</g>
+<g id="PathCollection_78">
+<path d="M411.5 776.1L422.7 776.1L422.7 764.9L411.5 764.9L411.5 776.1z" clip-path="url(#p74ae21edf6)" style="fill:none;stroke:var(--c1, #1E4E79);stroke-width:1.4"/>
+</g>
+<g id="PathCollection_79">
+<path d="M418.7 774.9C420.2 774.9 421.7 774.3 422.7 773.3C423.8 772.2 424.4 770.8 424.4 769.3C424.4 767.8 423.8 766.4 422.7 765.3C421.7 764.3 420.2 763.7 418.7 763.7C417.3 763.7 415.8 764.3 414.8 765.3C413.7 766.4 413.1 767.8 413.1 769.3C413.1 770.8 413.7 772.2 414.8 773.3C415.8 774.3 417.3 774.9 418.7 774.9L418.7 774.9z" clip-path="url(#p74ae21edf6)" style="fill:none;stroke:var(--c1, #1E4E79);stroke-width:1.4"/>
+</g>
+<g id="PathCollection_80">
+<g clip-path="url(#p74ae21edf6)">
+<use xlink:href="#m555ffa9cf3" x="438.7" y="736.2" style="fill:var(--c1, #1E4E79);stroke:var(--c1, #1E4E79);stroke-width:1.45"/>
+</g>
+</g>
+<g id="PathCollection_81">
+<g clip-path="url(#p74ae21edf6)">
+<use xlink:href="#m535b782342" x="452.1" y="715.1" style="fill:var(--c1, #1E4E79);stroke:var(--c1, #1E4E79);stroke-width:0.8"/>
+</g>
+</g>
+<g id="PathCollection_82">
+<g clip-path="url(#p74ae21edf6)">
+<use xlink:href="#maaf78bf79b" x="388.2" y="787.4" style="fill:var(--c1, #1E4E79);stroke:var(--c1, #1E4E79);stroke-width:1.25"/>
+</g>
+</g>
+<g id="PathCollection_83">
+<g clip-path="url(#p74ae21edf6)">
+<use xlink:href="#mad68f0a907" x="413.7" y="769.9" style="fill:#111111;stroke:#111111;stroke-width:1.55"/>
+</g>
+</g>
+<g id="PathCollection_84">
+<g clip-path="url(#p74ae21edf6)">
+<use xlink:href="#m25cd48c846" x="413.7" y="769.9" style="fill:#111111;stroke:#111111;stroke-width:1.45"/>
+</g>
+</g>
+<g id="text_93">
+<text style="font-size:8.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#1a1a1a" x="281.4" y="702" transform="rotate(-0 281.373988 701.971718)">产能稳控策略</text>
+</g>
+</g>
+<g id="axes_8">
+<g id="patch_66">
+<path d="M38.4 879.6L229.5 879.6L229.5 688.6L38.4 688.6z" style="fill:#ffffff"/>
+</g>
+<g id="patch_67">
+<path d="M133.9 784.1L229.5 784.1L229.5 688.6L133.9 688.6z" clip-path="url(#pa562006451)" style="fill:#c9d5df"/>
+</g>
+<g id="patch_68">
+<path d="M38.4 784.1L133.9 784.1L133.9 688.6L38.4 688.6z" clip-path="url(#pa562006451)" style="fill:var(--c2-tint, #C5E3E4)"/>
+</g>
+<g id="patch_69">
+<path d="M38.4 879.6L133.9 879.6L133.9 784.1L38.4 784.1z" clip-path="url(#pa562006451)" style="fill:var(--c3-tint, #F6DEC3)"/>
+</g>
+<g id="patch_70">
+<path d="M133.9 879.6L229.5 879.6L229.5 784.1L133.9 784.1z" clip-path="url(#pa562006451)" style="fill:var(--c4-tint, #E7CCCC)"/>
+</g>
+<g id="matplotlib.axis_15"/>
+<g id="matplotlib.axis_16"/>
+<g id="line2d_83">
+<path d="M38.4 784.1L229.5 784.1" clip-path="url(#pa562006451)" style="fill:none;stroke:#1f1f1f;stroke-width:0.95;stroke-linecap:square"/>
+</g>
+<g id="line2d_84">
+<path d="M133.9 879.6L133.9 688.6" clip-path="url(#pa562006451)" style="fill:none;stroke:#1f1f1f;stroke-width:0.95;stroke-linecap:square"/>
+</g>
+<g id="text_94">
+<text style="font-size:7.6px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#1a1a1a" x="236.6" y="786.2" transform="rotate(-0 236.619177 786.195174)">(+)</text>
+</g>
+<g id="text_95">
+<text style="font-size:7.6px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#1a1a1a" x="33.2" y="786.2" transform="rotate(-0 33.171801 786.195174)">(-)</text>
+</g>
+<g id="text_96">
+<text style="font-size:7.6px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#1a1a1a" x="133.9" y="679.5" transform="rotate(-0 133.940337 679.467701)">(+)</text>
+</g>
+<g id="text_97">
+<text style="font-size:7.6px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#1a1a1a" x="133.9" y="891" transform="rotate(-0 133.940337 891.012343)">(-)</text>
+</g>
+<g id="text_98">
+<text style="font-size:8.4px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(77.8 733.5)">权衡</text>
+<text style="font-size:8.4px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(62.7 744.8)">(偏向指标 B)</text>
+</g>
+<g id="text_99">
+<text style="font-size:8.4px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(173.3 733.5)">协同</text>
+<text style="font-size:8.4px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(162.1 744.8)">(共同削减)</text>
+</g>
+<g id="text_100">
+<text style="font-size:8.4px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(69.4 829)">负向协同</text>
+<text style="font-size:8.4px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(66.6 840.4)">(共同增长)</text>
+</g>
+<g id="text_101">
+<text style="font-size:8.4px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(173.3 829)">权衡</text>
+<text style="font-size:8.4px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(157.9 840.4)">(偏向指标 A)</text>
+</g>
+<g id="text_102">
+<text style="font-size:9px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(13.4 820.4) rotate(-90)">排放 B 削减率 (%)</text>
+</g>
+<g id="text_103">
+<text style="font-size:9px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#1a1a1a" x="133.9" y="907.2" transform="rotate(-0 133.940337 907.200285)">排放 A 削减率 (%)</text>
+</g>
+<g id="patch_71">
+<path d="M224.7 784.1Q229.2 784.1 232.7 784.1" style="fill:none;stroke:#1f1f1f;stroke-width:0.95;stroke-linecap:round"/>
+<path d="M229.3 782.4L232.7 784.1L229.3 785.8z" style="fill:#1f1f1f;stroke:#1f1f1f;stroke-width:0.95;stroke-linecap:round"/>
+</g>
+<g id="patch_72">
+<path d="M133.9 693.3Q133.9 688.8 133.9 685.3" style="fill:none;stroke:#1f1f1f;stroke-width:0.95;stroke-linecap:round"/>
+<path d="M132.2 688.7L133.9 685.3L135.6 688.7z" style="fill:#1f1f1f;stroke:#1f1f1f;stroke-width:0.95;stroke-linecap:round"/>
+</g>
+</g>
+<g id="axes_9">
+<g id="PathCollection_85">
+<path d="M16.7 935.7C17.9 935.7 19 935.2 19.9 934.4C20.7 933.6 21.2 932.4 21.2 931.2C21.2 930.1 20.7 928.9 19.9 928.1C19 927.2 17.9 926.8 16.7 926.8C15.5 926.8 14.4 927.2 13.6 928.1C12.7 928.9 12.2 930.1 12.2 931.2C12.2 932.4 12.7 933.6 13.6 934.4C14.4 935.2 15.5 935.7 16.7 935.7L16.7 935.7z" clip-path="url(#p1c2e8d92ec)" style="fill:none;stroke:#1a1a1a;stroke-width:1.1"/>
+</g>
+<g id="PathCollection_86">
+<defs>
+<path id="m6a2646a9bf" d="M-3.8 3.8L3.8-3.8M-3.8-3.8L3.8 3.8" style="stroke:#1a1a1a"/>
+</defs>
+<g clip-path="url(#p1c2e8d92ec)">
+<use xlink:href="#m6a2646a9bf" x="16.7" y="931.2" style="fill:#1a1a1a;stroke:#1a1a1a"/>
+</g>
+</g>
+<g id="PathCollection_87">
+<path d="M69.7 935.5C70.8 935.5 71.9 935 72.7 934.2C73.5 933.4 73.9 932.4 73.9 931.2C73.9 930.1 73.5 929 72.7 928.2C71.9 927.4 70.8 927 69.7 927C68.5 927 67.5 927.4 66.7 928.2C65.9 929 65.4 930.1 65.4 931.2C65.4 932.4 65.9 933.4 66.7 934.2C67.5 935 68.5 935.5 69.7 935.5L69.7 935.5z" clip-path="url(#p1c2e8d92ec)" style="fill:none;stroke:#1a1a1a;stroke-width:1.1"/>
+</g>
+<g id="PathCollection_88">
+<path d="M124.9 926.4L120.2 936L129.7 936L124.9 926.4z" clip-path="url(#p1c2e8d92ec)" style="fill:none;stroke:#1a1a1a;stroke-width:1.15"/>
+</g>
+<g id="PathCollection_89">
+<defs>
+<path id="m7e3b70d305" d="M-4.2 4.2L4.2-4.2M-4.2-4.2L4.2 4.2" style="stroke:#1a1a1a;stroke-width:1.15"/>
+</defs>
+<g clip-path="url(#p1c2e8d92ec)">
+<use xlink:href="#m7e3b70d305" x="16.7" y="944.7" style="fill:#1a1a1a;stroke:#1a1a1a;stroke-width:1.15"/>
+</g>
+</g>
+<g id="PathCollection_90">
+<path d="M65.4 948.9L73.9 948.9L73.9 940.4L65.4 940.4L65.4 948.9z" clip-path="url(#p1c2e8d92ec)" style="fill:none;stroke:#1a1a1a;stroke-width:1.1"/>
+</g>
+<g id="PathCollection_91">
+<defs>
+<path id="m4e7504b7fd" d="M0 5.5L5.5 0L0-5.5L-5.5 0z" style="stroke:#1a1a1a;stroke-width:0.5"/>
+</defs>
+<g clip-path="url(#p1c2e8d92ec)">
+<use xlink:href="#m4e7504b7fd" x="124.9" y="944.7" style="fill:#1a1a1a;stroke:#1a1a1a;stroke-width:0.5"/>
+</g>
+</g>
+<g id="PathCollection_92">
+<defs>
+<path id="m795599af2f" d="M0 4.1C1.1 4.1 2.1 3.7 2.9 2.9C3.7 2.1 4.1 1.1 4.1 0C4.1-1.1 3.7-2.1 2.9-2.9C2.1-3.7 1.1-4.1 0-4.1C-1.1-4.1-2.1-3.7-2.9-2.9C-3.7-2.1-4.1-1.1-4.1 0C-4.1 1.1-3.7 2.1-2.9 2.9C-2.1 3.7-1.1 4.1 0 4.1z" style="stroke:#1a1a1a;stroke-width:0.7"/>
+</defs>
+<g clip-path="url(#p1c2e8d92ec)">
+<use xlink:href="#m795599af2f" x="16.7" y="958.1" style="fill:#1a1a1a;stroke:#1a1a1a;stroke-width:0.7"/>
+</g>
+</g>
+<g id="PathCollection_93">
+<defs>
+<path id="mf087e49856" d="M-4 4L4 4L4-4L-4-4z" style="stroke:#1a1a1a;stroke-width:0.7"/>
+</defs>
+<g clip-path="url(#p1c2e8d92ec)">
+<use xlink:href="#mf087e49856" x="69.7" y="958.1" style="fill:#1a1a1a;stroke:#1a1a1a;stroke-width:0.7"/>
+</g>
+</g>
+<g id="PathCollection_94">
+<defs>
+<path id="mf1459d5bdf" d="M0-4.8L-4.8 4.8L4.8 4.8z" style="stroke:#1a1a1a;stroke-width:0.7"/>
+</defs>
+<g clip-path="url(#p1c2e8d92ec)">
+<use xlink:href="#mf1459d5bdf" x="124.9" y="958.1" style="fill:#1a1a1a;stroke:#1a1a1a;stroke-width:0.7"/>
+</g>
+</g>
+<g id="PathCollection_95">
+<defs>
+<path id="mf31f092cfd" d="M-5.2 0L5.2 0M0 5.2L0-5.2" style="stroke:#1a1a1a;stroke-width:1.2"/>
+</defs>
+<g clip-path="url(#p1c2e8d92ec)">
+<use xlink:href="#mf31f092cfd" x="183.8" y="958.1" style="fill:#1a1a1a;stroke:#1a1a1a;stroke-width:1.2"/>
+</g>
+</g>
+<g id="PathCollection_96">
+<defs>
+<path id="m0418c45033" d="M-4.4 4.4L4.4-4.4M-4.4-4.4L4.4 4.4" style="stroke:#1a1a1a;stroke-width:1.1"/>
+</defs>
+<g clip-path="url(#p1c2e8d92ec)">
+<use xlink:href="#m0418c45033" x="183.8" y="958.1" style="fill:#1a1a1a;stroke:#1a1a1a;stroke-width:1.1"/>
+</g>
+</g>
+<g id="text_104">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#1a1a1a" x="25.2" y="933.6" transform="rotate(-0 25.191748 933.553006)">区域1</text>
+</g>
+<g id="text_105">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#1a1a1a" x="78.1" y="933.6" transform="rotate(-0 78.127631 933.553006)">区域4</text>
+</g>
+<g id="text_106">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#1a1a1a" x="133.4" y="933.6" transform="rotate(-0 133.416219 933.553006)">区域7</text>
+</g>
+<g id="text_107">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#1a1a1a" x="25.2" y="947" transform="rotate(-0 25.191748 946.995886)">区域2</text>
+</g>
+<g id="text_108">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#1a1a1a" x="78.1" y="947" transform="rotate(-0 78.127631 946.995886)">区域5</text>
+</g>
+<g id="text_109">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#1a1a1a" x="133.4" y="947" transform="rotate(-0 133.416219 946.995886)">区域8</text>
+</g>
+<g id="text_110">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#1a1a1a" x="25.2" y="960.4" transform="rotate(-0 25.191748 960.438766)">区域3</text>
+</g>
+<g id="text_111">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#1a1a1a" x="78.1" y="960.4" transform="rotate(-0 78.127631 960.438766)">区域6</text>
+</g>
+<g id="text_112">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#1a1a1a" x="133.4" y="960.4" transform="rotate(-0 133.416219 960.438766)">区域9</text>
+</g>
+<g id="text_113">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#1a1a1a" x="192.2" y="960.4" transform="rotate(-0 192.233866 960.435016)">整体均值</text>
+</g>
+</g>
+<g id="text_114">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(265.1 926.1)">M1：精准测控与配方优化</text>
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(265.1 937.6)">M2：投入强度递减调控</text>
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(265.1 949.1)">M3：规模化流程标准化</text>
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(265.1 960.6)">M4：副产物循环再利用</text>
+</g>
+</g>
+<defs>
+<clipPath id="p3dbe6d1a4f">
+<rect x="38.4" y="38.3" width="191" height="191"/>
+</clipPath>
+<clipPath id="pc88725c43a">
+<rect x="276" y="38.3" width="191" height="191"/>
+</clipPath>
+<clipPath id="pbcc4869080">
+<rect x="38.4" y="254.4" width="191" height="191"/>
+</clipPath>
+<clipPath id="pcf96f505ee">
+<rect x="276" y="254.4" width="191" height="191"/>
+</clipPath>
+<clipPath id="p93c66ff9fa">
+<rect x="38.4" y="470.5" width="191" height="191"/>
+</clipPath>
+<clipPath id="p6198439ee9">
+<rect x="276" y="470.5" width="191" height="191"/>
+</clipPath>
+<clipPath id="p74ae21edf6">
+<rect x="276" y="688.6" width="191" height="191"/>
+</clipPath>
+<clipPath id="pa562006451">
+<rect x="38.4" y="688.6" width="191" height="191"/>
+</clipPath>
+<clipPath id="p1c2e8d92ec">
+<rect x="8.5" y="922" width="240" height="42.5"/>
+</clipPath>
+</defs>
+</svg>

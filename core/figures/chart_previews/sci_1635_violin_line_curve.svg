@@ -1,0 +1,1373 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<svg preserveAspectRatio="xMidYMid meet" xmlns:xlink="http://www.w3.org/1999/xlink" width="100%" height="100%" viewBox="0 0 737.081906 547.343473" xmlns="http://www.w3.org/2000/svg" version="1.1">
+<defs>
+<style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+</defs>
+<g id="figure_1">
+<g id="patch_1">
+<path d="M0 547.3L737.1 547.3L737.1 0L0 0z" style="fill:#ffffff"/>
+</g>
+<g id="axes_1">
+<g id="patch_2">
+<path d="M45.8 223.7L321.8 223.7L321.8 23.4L45.8 23.4z" style="fill:#ffffff"/>
+</g>
+<g id="line2d_1">
+<path d="M45.8 140L314.6 140" clip-path="url(#p4af114fcb8)" style="fill:none;stroke-dasharray:6,5;stroke-dashoffset:0;stroke:#6e6e6e"/>
+</g>
+<g id="line2d_2">
+<path d="M45.8 194.9L314.6 194.9" clip-path="url(#p4af114fcb8)" style="fill:none;stroke-dasharray:6,5;stroke-dashoffset:0;stroke:#6e6e6e"/>
+</g>
+<g id="matplotlib.axis_1">
+<g id="xtick_1">
+<g id="line2d_3">
+<defs>
+<path id="mea8ea09e99" d="M0 0L0 3" style="stroke:#222222;stroke-width:0.9"/>
+</defs>
+<g>
+<use xlink:href="#mea8ea09e99" x="45.8" y="223.7" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_1">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#1a1a1a" x="45.8" y="237.5" transform="rotate(-0 45.828 237.511973)">0</text>
+</g>
+</g>
+<g id="xtick_2">
+<g id="line2d_4">
+<g>
+<use xlink:href="#mea8ea09e99" x="135.4" y="223.7" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_2">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#1a1a1a" x="135.4" y="237.5" transform="rotate(-0 135.418909 237.511973)">12</text>
+</g>
+</g>
+<g id="xtick_3">
+<g id="line2d_5">
+<g>
+<use xlink:href="#mea8ea09e99" x="225" y="223.7" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_3">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#1a1a1a" x="225" y="237.5" transform="rotate(-0 225.009818 237.511973)">24</text>
+</g>
+</g>
+<g id="xtick_4">
+<g id="line2d_6">
+<g>
+<use xlink:href="#mea8ea09e99" x="314.6" y="223.7" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_4">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#1a1a1a" x="314.6" y="237.5" transform="rotate(-0 314.600727 237.511973)">48</text>
+</g>
+</g>
+<g id="text_5">
+<text style="font-size:11px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#1a1a1a" x="183.8" y="253.2" transform="rotate(-0 183.798 253.244023)">干预后时间（小时）</text>
+</g>
+</g>
+<g id="matplotlib.axis_2">
+<g id="ytick_1">
+<g id="line2d_7">
+<defs>
+<path id="m9ee95f0a42" d="M0 0L-3 0" style="stroke:#222222;stroke-width:0.9"/>
+</defs>
+<g>
+<use xlink:href="#m9ee95f0a42" x="45.8" y="222.4" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_6">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#1a1a1a" x="40.3" y="226.5" transform="rotate(-0 40.328 226.498521)">-2</text>
+</g>
+</g>
+<g id="ytick_2">
+<g id="line2d_8">
+<g>
+<use xlink:href="#m9ee95f0a42" x="45.8" y="167.5" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_7">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#1a1a1a" x="40.3" y="171.6" transform="rotate(-0 40.328 171.61085)">0</text>
+</g>
+</g>
+<g id="ytick_3">
+<g id="line2d_9">
+<g>
+<use xlink:href="#m9ee95f0a42" x="45.8" y="112.6" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_8">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#1a1a1a" x="40.3" y="116.7" transform="rotate(-0 40.328 116.723179)">2</text>
+</g>
+</g>
+<g id="ytick_4">
+<g id="line2d_10">
+<g>
+<use xlink:href="#m9ee95f0a42" x="45.8" y="57.7" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_9">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#1a1a1a" x="40.3" y="61.8" transform="rotate(-0 40.328 61.835507)">4</text>
+</g>
+</g>
+<g id="text_10">
+<text style="font-size:11px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#1a1a1a" x="22.1" y="123.6" transform="rotate(-90 22.135438 123.559453)">指标对数倍变化（Log2FC）</text>
+</g>
+</g>
+<g id="patch_3">
+<path d="M45.8 223.7L45.8 23.4" style="fill:none;stroke:#222222;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_4">
+<path d="M45.8 223.7L321.8 223.7" style="fill:none;stroke:#222222;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="line2d_11">
+<path d="M45.8 167.5L135.4 42.3L225 28.9L314.6 57.7" clip-path="url(#p4af114fcb8)" style="fill:none;stroke:var(--cmap-s9, #472A7A);stroke-width:2.1;stroke-linecap:round"/>
+</g>
+<g id="text_11">
+<text style="font-style:italic;font-size:8.3px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="320" y="60" transform="rotate(-0 319.976182 60.012412)">M-A1</text>
+</g>
+<g id="line2d_12">
+<path d="M45.8 167.5L135.4 74.2L225 74.7L314.6 78.6" clip-path="url(#p4af114fcb8)" style="fill:none;stroke:var(--cmap-s14, #404588);stroke-width:2.05;stroke-linecap:round"/>
+</g>
+<g id="text_12">
+<text style="font-style:italic;font-size:8.3px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="320" y="80.9" transform="rotate(-0 319.976182 80.869727)">M-A2</text>
+</g>
+<g id="line2d_13">
+<path d="M45.8 167.5L135.4 107.6L225 83.8L314.6 129.6" clip-path="url(#p4af114fcb8)" style="fill:none;stroke:var(--cmap-s18, #365C8D);stroke-width:2.05;stroke-linecap:round"/>
+</g>
+<g id="text_13">
+<text style="font-style:italic;font-size:8.3px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="320" y="122.6" transform="rotate(-0 319.976182 122.584357)">M-A3</text>
+</g>
+<g id="line2d_14">
+<path d="M45.8 167.5L135.4 134.5L225 135.9L314.6 140.3" clip-path="url(#p4af114fcb8)" style="fill:none;stroke:var(--cmap-s24, #2C718E);stroke-width:1.9;stroke-linecap:round"/>
+</g>
+<g id="text_14">
+<text style="font-style:italic;font-size:8.3px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="320" y="131.9" transform="rotate(-0 319.976182 131.915261)">M-A4</text>
+</g>
+<g id="line2d_15">
+<path d="M45.8 167.5L135.4 163.1L225 139.5L314.6 134.8" clip-path="url(#p4af114fcb8)" style="fill:none;stroke:var(--cmap-s29, #24868E);stroke-width:1.9;stroke-linecap:round"/>
+</g>
+<g id="text_15">
+<text style="font-style:italic;font-size:8.3px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="320" y="141.2" transform="rotate(-0 319.976182 141.246165)">M-A5</text>
+</g>
+<g id="line2d_16">
+<path d="M45.8 167.5L135.4 145.5L225 127.7L314.6 139.2" clip-path="url(#p4af114fcb8)" style="fill:none;stroke:var(--cmap-s32, #1F9A8A);stroke-width:1.9;stroke-linecap:round"/>
+</g>
+<g id="text_16">
+<text style="font-style:italic;font-size:8.3px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="320" y="150.6" transform="rotate(-0 319.976182 150.577069)">M-A6</text>
+</g>
+<g id="line2d_17">
+<path d="M45.8 167.5L135.4 158.1L225 155.4L314.6 152.1" clip-path="url(#p4af114fcb8)" style="fill:none;stroke:var(--cmap-s36, #28AE80);stroke-width:1.7;stroke-linecap:round"/>
+</g>
+<g id="text_17">
+<text style="font-style:italic;font-size:8.3px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#6e6e6e" x="320" y="159.9" transform="rotate(-0 319.976182 159.907973)">M-A7</text>
+</g>
+<g id="line2d_18">
+<path d="M45.8 167.5L135.4 143.3L225 161.4L314.6 154.3" clip-path="url(#p4af114fcb8)" style="fill:none;stroke:var(--cmap-s43, #4AC16D);stroke-width:1.7;stroke-linecap:round"/>
+</g>
+<g id="text_18">
+<text style="font-style:italic;font-size:8.3px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#6e6e6e" x="320" y="169.2" transform="rotate(-0 319.976182 169.238877)">M-A8</text>
+</g>
+<g id="line2d_19">
+<path d="M45.8 167.5L135.4 210.3L225 199.6L314.6 207.3" clip-path="url(#p4af114fcb8)" style="fill:none;stroke:var(--cmap-s50, #77D153);stroke-width:2;stroke-linecap:round"/>
+</g>
+<g id="text_19">
+<text style="font-style:italic;font-size:8.3px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="320" y="209.6" transform="rotate(-0 319.976182 209.581316)">M-A9</text>
+</g>
+<g id="text_20">
+<text style="font-size:11.5px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="45.8" y="15.4" transform="rotate(-0 45.828 15.389453)">模式A标志指标随时间变化</text>
+</g>
+</g>
+<g id="axes_2">
+<g id="patch_5">
+<path d="M416.3 223.7L692.2 223.7L692.2 23.4L416.3 23.4z" style="fill:#ffffff"/>
+</g>
+<g id="line2d_20">
+<path d="M416.3 140L685 140" clip-path="url(#pa0ff73f557)" style="fill:none;stroke-dasharray:6,5;stroke-dashoffset:0;stroke:#6e6e6e"/>
+</g>
+<g id="line2d_21">
+<path d="M416.3 194.9L685 194.9" clip-path="url(#pa0ff73f557)" style="fill:none;stroke-dasharray:6,5;stroke-dashoffset:0;stroke:#6e6e6e"/>
+</g>
+<g id="matplotlib.axis_3">
+<g id="xtick_5">
+<g id="line2d_22">
+<g>
+<use xlink:href="#mea8ea09e99" x="416.3" y="223.7" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_21">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#1a1a1a" x="416.3" y="237.5" transform="rotate(-0 416.268 237.511973)">0</text>
+</g>
+</g>
+<g id="xtick_6">
+<g id="line2d_23">
+<g>
+<use xlink:href="#mea8ea09e99" x="505.9" y="223.7" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_22">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#1a1a1a" x="505.9" y="237.5" transform="rotate(-0 505.858909 237.511973)">12</text>
+</g>
+</g>
+<g id="xtick_7">
+<g id="line2d_24">
+<g>
+<use xlink:href="#mea8ea09e99" x="595.4" y="223.7" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_23">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#1a1a1a" x="595.4" y="237.5" transform="rotate(-0 595.449818 237.511973)">24</text>
+</g>
+</g>
+<g id="xtick_8">
+<g id="line2d_25">
+<g>
+<use xlink:href="#mea8ea09e99" x="685" y="223.7" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_24">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#1a1a1a" x="685" y="237.5" transform="rotate(-0 685.040727 237.511973)">48</text>
+</g>
+</g>
+<g id="text_25">
+<text style="font-size:11px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#1a1a1a" x="554.2" y="253.2" transform="rotate(-0 554.238 253.244023)">干预后时间（小时）</text>
+</g>
+</g>
+<g id="matplotlib.axis_4">
+<g id="ytick_5">
+<g id="line2d_26">
+<g>
+<use xlink:href="#m9ee95f0a42" x="416.3" y="222.4" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_26">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#1a1a1a" x="410.8" y="226.5" transform="rotate(-0 410.768 226.498521)">-2</text>
+</g>
+</g>
+<g id="ytick_6">
+<g id="line2d_27">
+<g>
+<use xlink:href="#m9ee95f0a42" x="416.3" y="167.5" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_27">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#1a1a1a" x="410.8" y="171.6" transform="rotate(-0 410.768 171.61085)">0</text>
+</g>
+</g>
+<g id="ytick_7">
+<g id="line2d_28">
+<g>
+<use xlink:href="#m9ee95f0a42" x="416.3" y="112.6" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_28">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#1a1a1a" x="410.8" y="116.7" transform="rotate(-0 410.768 116.723179)">2</text>
+</g>
+</g>
+<g id="ytick_8">
+<g id="line2d_29">
+<g>
+<use xlink:href="#m9ee95f0a42" x="416.3" y="57.7" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_29">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#1a1a1a" x="410.8" y="61.8" transform="rotate(-0 410.768 61.835507)">4</text>
+</g>
+</g>
+<g id="text_30">
+<text style="font-size:11px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#1a1a1a" x="392.6" y="123.6" transform="rotate(-90 392.575438 123.559453)">指标对数倍变化（Log2FC）</text>
+</g>
+</g>
+<g id="line2d_30">
+<path d="M416.3 167.5L505.9 117L595.4 162.5L685 139.5" clip-path="url(#pa0ff73f557)" style="fill:none;stroke:var(--cmap-s24, #2C718E);stroke-width:1.5;stroke-linecap:round"/>
+</g>
+<g id="line2d_31">
+<path d="M416.3 167.5L505.9 125.2L595.4 132.3L685 145.5" clip-path="url(#pa0ff73f557)" style="fill:none;stroke:var(--cmap-s29, #24868E);stroke-width:1.5;stroke-linecap:round"/>
+</g>
+<g id="line2d_32">
+<path d="M416.3 167.5L505.9 152.6L595.4 164.7L685 144.4" clip-path="url(#pa0ff73f557)" style="fill:none;stroke:var(--cmap-s32, #1F9A8A);stroke-width:1.5;stroke-linecap:round"/>
+</g>
+<g id="line2d_33">
+<path d="M416.3 167.5L505.9 164.7L595.4 156.5L685 148.8" clip-path="url(#pa0ff73f557)" style="fill:none;stroke:var(--cmap-s36, #28AE80);stroke-width:1.5;stroke-linecap:round"/>
+</g>
+<g id="line2d_34">
+<path d="M416.3 167.5L505.9 170.2L595.4 174.6L685 154.3" clip-path="url(#pa0ff73f557)" style="fill:none;stroke:var(--cmap-s43, #4AC16D);stroke-width:1.5;stroke-linecap:round"/>
+</g>
+<g id="line2d_35">
+<path d="M416.3 167.5L505.9 168.6L595.4 171.3L685 165.3" clip-path="url(#pa0ff73f557)" style="fill:none;stroke:var(--cmap-s50, #77D153);stroke-width:1.5;stroke-linecap:round"/>
+</g>
+<g id="line2d_36">
+<path d="M416.3 167.5L505.9 175.2L595.4 182.3L685 167.5" clip-path="url(#pa0ff73f557)" style="fill:none;stroke:var(--cmap-s56, #B0DD2F);stroke-width:1.5;stroke-linecap:round"/>
+</g>
+<g id="line2d_37">
+<path d="M416.3 167.5L505.9 186.1L595.4 175.7L685 182.3" clip-path="url(#pa0ff73f557)" style="fill:none;stroke:var(--cmap-s9, #472A7A);stroke-width:1.5;stroke-linecap:round"/>
+</g>
+<g id="line2d_38">
+<path d="M416.3 167.5L505.9 193.3L595.4 174.1L685 188.9" clip-path="url(#pa0ff73f557)" style="fill:none;stroke:var(--cmap-s14, #404588);stroke-width:1.5;stroke-linecap:round"/>
+</g>
+<g id="line2d_39">
+<path d="M416.3 167.5L505.9 200.4L595.4 186.7L685 195.5" clip-path="url(#pa0ff73f557)" style="fill:none;stroke:var(--cmap-s18, #365C8D);stroke-width:1.5;stroke-linecap:round"/>
+</g>
+<g id="line2d_40">
+<path d="M416.3 167.5L505.9 202L595.4 199.9L685 186.1" clip-path="url(#pa0ff73f557)" style="fill:none;stroke:var(--cmap-s24, #2C718E);stroke-width:1.5;stroke-linecap:round"/>
+</g>
+<g id="line2d_41">
+<path d="M416.3 167.5L505.9 179.5L595.4 198.2L685 198.8" clip-path="url(#pa0ff73f557)" style="fill:none;stroke:var(--cmap-s29, #24868E);stroke-width:1.5;stroke-linecap:round"/>
+</g>
+<g id="patch_6">
+<path d="M416.3 223.7L416.3 23.4" style="fill:none;stroke:#222222;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_7">
+<path d="M416.3 223.7L692.2 223.7" style="fill:none;stroke:#222222;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="text_31">
+<text style="font-style:italic;font-size:6.7px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#686868" x="690.4" y="131.5" transform="rotate(-0 690.416182 131.468386)">M-B04</text>
+</g>
+<g id="text_32">
+<text style="font-style:italic;font-size:6.7px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#686868" x="690.4" y="138.9" transform="rotate(-0 690.416182 138.878222)">M-B05</text>
+</g>
+<g id="text_33">
+<text style="font-style:italic;font-size:6.7px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#686868" x="690.4" y="146.3" transform="rotate(-0 690.416182 146.288057)">M-B06</text>
+</g>
+<g id="text_34">
+<text style="font-style:italic;font-size:6.7px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#686868" x="690.4" y="153.7" transform="rotate(-0 690.416182 153.697893)">M-B07</text>
+</g>
+<g id="text_35">
+<text style="font-style:italic;font-size:6.7px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#686868" x="690.4" y="161.1" transform="rotate(-0 690.416182 161.107728)">M-B08</text>
+</g>
+<g id="text_36">
+<text style="font-style:italic;font-size:6.7px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#686868" x="690.4" y="168.5" transform="rotate(-0 690.416182 168.517564)">M-B09</text>
+</g>
+<g id="text_37">
+<text style="font-style:italic;font-size:6.7px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#686868" x="690.4" y="175.9" transform="rotate(-0 690.416182 175.9274)">M-B10</text>
+</g>
+<g id="text_38">
+<text style="font-style:italic;font-size:6.7px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#686868" x="690.4" y="183.3" transform="rotate(-0 690.416182 183.337235)">M-B11</text>
+</g>
+<g id="text_39">
+<text style="font-style:italic;font-size:6.7px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#686868" x="690.4" y="190.7" transform="rotate(-0 690.416182 190.747071)">M-B12</text>
+</g>
+<g id="text_40">
+<text style="font-style:italic;font-size:6.7px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#686868" x="690.4" y="198.2" transform="rotate(-0 690.416182 198.156907)">M-B13</text>
+</g>
+<g id="text_41">
+<text style="font-style:italic;font-size:6.7px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#686868" x="690.4" y="205.6" transform="rotate(-0 690.416182 205.566742)">M-B14</text>
+</g>
+<g id="text_42">
+<text style="font-style:italic;font-size:6.7px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#686868" x="690.4" y="213" transform="rotate(-0 690.416182 212.976578)">M-B15</text>
+</g>
+<g id="text_43">
+<text style="font-style:italic;font-size:8.3px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="690.4" y="69.9" transform="rotate(-0 690.416182 69.892193)">M-B01</text>
+</g>
+<g id="text_44">
+<text style="font-style:italic;font-size:8.3px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="690.4" y="94.3" transform="rotate(-0 690.416182 94.317206)">M-B02</text>
+</g>
+<g id="text_45">
+<text style="font-style:italic;font-size:8.3px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="690.4" y="113" transform="rotate(-0 690.416182 112.979014)">M-B03</text>
+</g>
+<g id="text_46">
+<text style="font-size:11.5px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="416.3" y="15.4" transform="rotate(-0 416.268 15.389453)">模式B标志指标随时间变化</text>
+</g>
+<g id="line2d_42">
+<path d="M416.3 167.5L505.9 59.9L595.4 72.2L685 67.6" clip-path="url(#pa0ff73f557)" style="fill:none;stroke:var(--cmap-s9, #472A7A);stroke-width:2.1;stroke-linecap:round"/>
+</g>
+<g id="line2d_43">
+<path d="M416.3 167.5L505.9 134.5L595.4 118.9L685 92" clip-path="url(#pa0ff73f557)" style="fill:none;stroke:var(--cmap-s14, #404588);stroke-width:2.05;stroke-linecap:round"/>
+</g>
+<g id="line2d_44">
+<path d="M416.3 167.5L505.9 148.8L595.4 169.1L685 110.7" clip-path="url(#pa0ff73f557)" style="fill:none;stroke:var(--cmap-s18, #365C8D);stroke-width:2.05;stroke-linecap:round"/>
+</g>
+</g>
+<g id="axes_3">
+<g id="patch_8">
+<path d="M45.8 352.5L218.2 352.5L218.2 288.4L45.8 288.4z" style="fill:#ffffff"/>
+</g>
+<g id="matplotlib.axis_5"/>
+<g id="matplotlib.axis_6">
+<g id="ytick_9">
+<g id="line2d_45">
+<g>
+<use xlink:href="#m9ee95f0a42" x="45.8" y="351.7" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_47">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="40.3" y="355.4" transform="rotate(-0 40.328 355.438034)">0</text>
+</g>
+</g>
+<g id="ytick_10">
+<g id="line2d_46">
+<g>
+<use xlink:href="#m9ee95f0a42" x="45.8" y="331.3" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_48">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="40.3" y="335" transform="rotate(-0 40.328 335.021219)">2</text>
+</g>
+</g>
+<g id="ytick_11">
+<g id="line2d_47">
+<g>
+<use xlink:href="#m9ee95f0a42" x="45.8" y="310.9" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_49">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="40.3" y="314.6" transform="rotate(-0 40.328 314.604404)">4</text>
+</g>
+</g>
+<g id="ytick_12">
+<g id="line2d_48">
+<g>
+<use xlink:href="#m9ee95f0a42" x="45.8" y="290.5" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_50">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="40.3" y="294.2" transform="rotate(-0 40.328 294.187589)">6</text>
+</g>
+</g>
+</g>
+<g id="patch_9">
+<path d="M45.8 352.5L45.8 288.4" style="fill:none;stroke:#222222;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_10">
+<path d="M45.8 352.5L218.2 352.5" style="fill:none;stroke:#222222;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="line2d_49">
+<path d="M53 344.4L84.9 344.4" clip-path="url(#p8bd0e7fa55)" style="fill:none;stroke:#4a4a4a;stroke-width:0.8;stroke-linecap:square"/>
+</g>
+<g id="line2d_50">
+<path d="M69 350.5L69 337.4" clip-path="url(#p8bd0e7fa55)" style="fill:none;stroke:#4a4a4a;stroke-width:0.68;stroke-linecap:square"/>
+</g>
+<g id="line2d_51">
+<path d="M63.1 350.5L74.8 350.5" clip-path="url(#p8bd0e7fa55)" style="fill:none;stroke:#4a4a4a;stroke-width:0.64;stroke-linecap:square"/>
+</g>
+<g id="line2d_52">
+<path d="M63.1 337.4L74.8 337.4" clip-path="url(#p8bd0e7fa55)" style="fill:none;stroke:#4a4a4a;stroke-width:0.64;stroke-linecap:square"/>
+</g>
+<g id="FillBetweenPolyCollection_1">
+<defs>
+<path id="m301d0bec6e" d="M111-195.6L111-195.6L109.9-195.6L109.8-195.7L109.6-195.8L109.5-195.9L109.3-196L109.2-196.1L109-196.2L108.8-196.3L108.7-196.4L108.5-196.5L108.4-196.6L108.2-196.7L108.1-196.8L108-196.9L107.8-197L107.7-197.1L107.6-197.2L107.6-197.3L107.5-197.4L107.5-197.5L107.5-197.6L107.5-197.7L107.5-197.8L107.5-197.9L107.6-197.9L107.6-198L107.7-198.1L107.8-198.2L107.9-198.3L108-198.4L108.1-198.5L108.2-198.6L108.3-198.7L108.4-198.8L108.5-198.9L108.5-199L108.6-199.1L108.7-199.2L108.7-199.3L108.7-199.4L108.7-199.5L108.7-199.6L108.7-199.7L108.7-199.8L108.7-199.9L108.6-200L108.5-200.1L108.4-200.2L108.3-200.3L108.2-200.3L108.1-200.4L107.9-200.5L107.8-200.6L107.6-200.7L107.5-200.8L107.3-200.9L107.1-201L106.9-201.1L106.7-201.2L106.5-201.3L106.3-201.4L106-201.5L105.8-201.6L105.6-201.7L105.3-201.8L105.1-201.9L104.8-202L104.5-202.1L104.3-202.2L104-202.3L103.8-202.4L103.5-202.5L103.2-202.6L102.9-202.7L102.7-202.8L102.4-202.8L102.1-202.9L101.8-203L101.6-203.1L101.3-203.2L101-203.3L100.7-203.4L100.5-203.5L100.2-203.6L100-203.7L99.7-203.8L99.4-203.9L99.2-204L98.9-204.1L98.7-204.2L98.5-204.3L98.2-204.4L98-204.5L97.8-204.6L97.6-204.7L97.4-204.8L97.1-204.9L97-205L96.8-205.1L96.6-205.2L96.4-205.3L96.2-205.3L96.1-205.4L95.9-205.5L95.7-205.6L95.6-205.7L95.5-205.8L95.3-205.9L95.2-206L95.1-206.1L95-206.2L94.9-206.3L94.8-206.4L94.7-206.5L94.6-206.6L94.5-206.7L94.5-206.8L94.4-206.9L94.4-207L94.3-207.1L94.3-207.2L94.2-207.3L94.2-207.4L94.2-207.5L94.2-207.6L94.2-207.7L94.2-207.7L94.2-207.8L94.2-207.9L94.2-208L94.3-208.1L94.3-208.2L94.3-208.3L94.4-208.4L94.4-208.5L94.5-208.6L94.6-208.7L94.6-208.8L94.7-208.9L94.8-209L94.9-209.1L94.9-209.2L95-209.3L95.1-209.4L95.2-209.5L95.3-209.6L95.4-209.7L95.5-209.8L95.7-209.9L95.8-210L95.9-210.1L96-210.2L96.1-210.2L96.2-210.3L96.4-210.4L96.5-210.5L96.6-210.6L96.7-210.7L96.9-210.8L97-210.9L97.1-211L97.2-211.1L97.4-211.2L97.5-211.3L97.6-211.4L97.8-211.5L97.9-211.6L98-211.7L98.2-211.8L98.3-211.9L98.5-212L98.6-212.1L98.7-212.2L98.9-212.3L99.1-212.4L99.2-212.5L99.4-212.6L99.5-212.7L99.7-212.7L99.9-212.8L100-212.9L100.2-213L100.4-213.1L100.6-213.2L100.8-213.3L101-213.4L101.2-213.5L101.4-213.6L101.6-213.7L101.8-213.8L102-213.9L102.2-214L102.4-214.1L102.7-214.2L102.9-214.3L103.1-214.4L103.3-214.5L103.6-214.6L103.8-214.7L104-214.8L104.3-214.9L104.5-215L104.7-215.1L105-215.1L105.2-215.2L105.4-215.3L105.6-215.4L105.9-215.5L106.1-215.6L106.3-215.7L106.5-215.8L106.7-215.9L106.9-216L107.1-216.1L107.3-216.2L107.5-216.3L107.7-216.4L107.9-216.5L108-216.6L108.2-216.7L108.4-216.8L108.5-216.9L108.7-217L108.8-217.1L108.9-217.2L109.1-217.3L109.2-217.4L109.3-217.5L109.4-217.6L109.5-217.6L109.6-217.7L109.7-217.8L109.8-217.9L109.9-218L110-218.1L110.1-218.2L110.2-218.3L110.2-218.4L110.3-218.5L110.3-218.6L111-218.6L111-218.6L111-218.6L111.6-218.6L111.7-218.5L111.8-218.4L111.8-218.3L111.9-218.2L112-218.1L112.1-218L112.1-217.9L112.2-217.8L112.3-217.7L112.4-217.6L112.5-217.6L112.7-217.5L112.8-217.4L112.9-217.3L113-217.2L113.2-217.1L113.3-217L113.5-216.9L113.6-216.8L113.8-216.7L114-216.6L114.1-216.5L114.3-216.4L114.5-216.3L114.7-216.2L114.9-216.1L115.1-216L115.3-215.9L115.5-215.8L115.7-215.7L115.9-215.6L116.1-215.5L116.4-215.4L116.6-215.3L116.8-215.2L117-215.1L117.3-215.1L117.5-215L117.7-214.9L118-214.8L118.2-214.7L118.4-214.6L118.6-214.5L118.9-214.4L119.1-214.3L119.3-214.2L119.5-214.1L119.8-214L120-213.9L120.2-213.8L120.4-213.7L120.6-213.6L120.8-213.5L121-213.4L121.2-213.3L121.4-213.2L121.6-213.1L121.8-213L121.9-212.9L122.1-212.8L122.3-212.7L122.4-212.7L122.6-212.6L122.8-212.5L122.9-212.4L123.1-212.3L123.2-212.2L123.4-212.1L123.5-212L123.7-211.9L123.8-211.8L124-211.7L124.1-211.6L124.2-211.5L124.4-211.4L124.5-211.3L124.6-211.2L124.7-211.1L124.9-211L125-210.9L125.1-210.8L125.3-210.7L125.4-210.6L125.5-210.5L125.6-210.4L125.7-210.3L125.9-210.2L126-210.2L126.1-210.1L126.2-210L126.3-209.9L126.4-209.8L126.5-209.7L126.6-209.6L126.7-209.5L126.8-209.4L126.9-209.3L127-209.2L127.1-209.1L127.2-209L127.3-208.9L127.4-208.8L127.4-208.7L127.5-208.6L127.6-208.5L127.6-208.4L127.7-208.3L127.7-208.2L127.7-208.1L127.8-208L127.8-207.9L127.8-207.8L127.8-207.7L127.8-207.7L127.8-207.6L127.8-207.5L127.8-207.4L127.7-207.3L127.7-207.2L127.7-207.1L127.6-207L127.6-206.9L127.5-206.8L127.5-206.7L127.4-206.6L127.3-206.5L127.2-206.4L127.1-206.3L127-206.2L126.9-206.1L126.8-206L126.7-205.9L126.5-205.8L126.4-205.7L126.2-205.6L126.1-205.5L125.9-205.4L125.8-205.3L125.6-205.3L125.4-205.2L125.2-205.1L125-205L124.8-204.9L124.6-204.8L124.4-204.7L124.2-204.6L124-204.5L123.8-204.4L123.5-204.3L123.3-204.2L123-204.1L122.8-204L122.5-203.9L122.3-203.8L122-203.7L121.8-203.6L121.5-203.5L121.2-203.4L121-203.3L120.7-203.2L120.4-203.1L120.1-203L119.9-202.9L119.6-202.8L119.3-202.8L119-202.7L118.8-202.6L118.5-202.5L118.2-202.4L118-202.3L117.7-202.2L117.4-202.1L117.2-202L116.9-201.9L116.7-201.8L116.4-201.7L116.2-201.6L116-201.5L115.7-201.4L115.5-201.3L115.3-201.2L115.1-201.1L114.9-201L114.7-200.9L114.5-200.8L114.3-200.7L114.2-200.6L114-200.5L113.9-200.4L113.8-200.3L113.7-200.3L113.6-200.2L113.5-200.1L113.4-200L113.3-199.9L113.3-199.8L113.3-199.7L113.2-199.6L113.2-199.5L113.3-199.4L113.3-199.3L113.3-199.2L113.4-199.1L113.4-199L113.5-198.9L113.6-198.8L113.7-198.7L113.8-198.6L113.9-198.5L114-198.4L114.1-198.3L114.2-198.2L114.3-198.1L114.3-198L114.4-197.9L114.5-197.9L114.5-197.8L114.5-197.7L114.5-197.6L114.5-197.5L114.5-197.4L114.4-197.3L114.3-197.2L114.2-197.1L114.1-197L114-196.9L113.9-196.8L113.8-196.7L113.6-196.6L113.5-196.5L113.3-196.4L113.1-196.3L113-196.2L112.8-196.1L112.7-196L112.5-195.9L112.4-195.8L112.2-195.7L112.1-195.6L111-195.6z" style="stroke:#3a3a3a;stroke-width:0.85"/>
+</defs>
+<g>
+<use xlink:href="#m301d0bec6e" x="0" y="547.3" style="fill:var(--cmap-s18, #365C8D);stroke:#3a3a3a;stroke-width:0.85"/>
+</g>
+</g>
+<g id="line2d_53">
+<path d="M137.9 351.7L168.2 351.7" style="fill:none;stroke:#4a4a4a;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="line2d_54">
+<path d="M153 351.7L153 344.4" style="fill:none;stroke:#4a4a4a;stroke-width:0.75;stroke-linecap:square"/>
+</g>
+<g id="line2d_55">
+<path d="M150.1 344.4L156 344.4" style="fill:none;stroke:#4a4a4a;stroke-width:0.75;stroke-linecap:square"/>
+</g>
+<g id="line2d_56">
+<path d="M151.7 350.9L154.4 350.9" clip-path="url(#p8bd0e7fa55)" style="fill:none;stroke:#4a4a4a;stroke-width:0.65;stroke-linecap:square"/>
+</g>
+<g id="FillBetweenPolyCollection_2">
+<defs>
+<path id="md0711dbcc6" d="M195.1-195.6L195.1-195.6L194.2-195.6L194-195.7L193.9-195.8L193.8-195.9L193.7-196L193.6-196.1L193.4-196.2L193.3-196.3L193.1-196.4L193-196.5L192.8-196.6L192.7-196.7L192.6-196.8L192.4-196.9L192.3-197L192.2-197.1L192-197.2L191.9-197.3L191.8-197.4L191.7-197.5L191.7-197.6L191.6-197.7L191.5-197.8L191.5-197.9L191.4-198L191.4-198.1L191.4-198.2L191.3-198.3L191.3-198.4L191.3-198.5L191.2-198.6L191.2-198.7L191.2-198.8L191.1-198.9L191.1-199L191-199L190.9-199.1L190.8-199.2L190.7-199.3L190.6-199.4L190.5-199.5L190.3-199.6L190.1-199.7L189.9-199.8L189.7-199.9L189.5-200L189.2-200.1L189-200.2L188.7-200.3L188.4-200.4L188.1-200.5L187.7-200.6L187.4-200.7L187-200.8L186.7-200.9L186.3-201L185.9-201.1L185.5-201.2L185.1-201.3L184.7-201.4L184.3-201.5L183.9-201.6L183.5-201.7L183.1-201.8L182.7-201.9L182.4-202L182-202.1L181.6-202.2L181.3-202.3L181-202.4L180.6-202.5L180.3-202.6L180.1-202.7L179.8-202.7L179.6-202.8L179.3-202.9L179.1-203L178.9-203.1L178.8-203.2L178.6-203.3L178.5-203.4L178.4-203.5L178.3-203.6L178.3-203.7L178.3-203.8L178.3-203.9L178.3-204L178.3-204.1L178.3-204.2L178.4-204.3L178.5-204.4L178.6-204.5L178.7-204.6L178.9-204.7L179-204.8L179.2-204.9L179.3-205L179.5-205.1L179.7-205.2L179.9-205.3L180.1-205.4L180.3-205.5L180.5-205.6L180.7-205.7L181-205.8L181.2-205.9L181.4-206L181.6-206.1L181.8-206.2L182.1-206.3L182.3-206.4L182.5-206.5L182.7-206.5L182.9-206.6L183.1-206.7L183.3-206.8L183.5-206.9L183.7-207L183.9-207.1L184.1-207.2L184.3-207.3L184.5-207.4L184.7-207.5L184.8-207.6L185-207.7L185.2-207.8L185.3-207.9L185.5-208L185.6-208.1L185.8-208.2L185.9-208.3L186.1-208.4L186.2-208.5L186.3-208.6L186.5-208.7L186.6-208.8L186.7-208.9L186.8-209L186.9-209.1L187-209.2L187.1-209.3L187.2-209.4L187.3-209.5L187.4-209.6L187.4-209.7L187.5-209.8L187.6-209.9L187.6-210L187.7-210.1L187.7-210.2L187.8-210.2L187.8-210.3L187.8-210.4L187.8-210.5L187.9-210.6L187.9-210.7L187.9-210.8L187.9-210.9L187.9-211L187.9-211.1L187.9-211.2L187.9-211.3L187.8-211.4L187.8-211.5L187.8-211.6L187.8-211.7L187.8-211.8L187.7-211.9L187.7-212L187.7-212.1L187.7-212.2L187.7-212.3L187.6-212.4L187.6-212.5L187.6-212.6L187.6-212.7L187.6-212.8L187.6-212.9L187.7-213L187.7-213.1L187.7-213.2L187.7-213.3L187.8-213.4L187.8-213.5L187.9-213.6L188-213.7L188-213.8L188.1-213.9L188.2-213.9L188.3-214L188.4-214.1L188.5-214.2L188.6-214.3L188.8-214.4L188.9-214.5L189-214.6L189.2-214.7L189.3-214.8L189.5-214.9L189.6-215L189.8-215.1L190-215.2L190.1-215.3L190.3-215.4L190.5-215.5L190.6-215.6L190.8-215.7L191-215.8L191.2-215.9L191.3-216L191.5-216.1L191.7-216.2L191.8-216.3L192-216.4L192.1-216.5L192.3-216.6L192.5-216.7L192.6-216.8L192.7-216.9L192.9-217L193-217.1L193.1-217.2L193.3-217.3L193.4-217.4L193.5-217.5L193.6-217.6L193.7-217.6L193.8-217.7L193.9-217.8L194-217.9L194.1-218L194.1-218.1L194.2-218.2L194.3-218.3L194.4-218.4L194.4-218.5L194.5-218.6L194.5-218.7L194.6-218.8L194.6-218.9L195.1-218.9L195.1-218.9L195.1-218.9L195.5-218.9L195.6-218.8L195.6-218.7L195.7-218.6L195.7-218.5L195.8-218.4L195.9-218.3L195.9-218.2L196-218.1L196.1-218L196.2-217.9L196.2-217.8L196.3-217.7L196.4-217.6L196.5-217.6L196.6-217.5L196.8-217.4L196.9-217.3L197-217.2L197.1-217.1L197.3-217L197.4-216.9L197.5-216.8L197.7-216.7L197.8-216.6L198-216.5L198.2-216.4L198.3-216.3L198.5-216.2L198.6-216.1L198.8-216L199-215.9L199.2-215.8L199.3-215.7L199.5-215.6L199.7-215.5L199.8-215.4L200-215.3L200.2-215.2L200.3-215.1L200.5-215L200.7-214.9L200.8-214.8L201-214.7L201.1-214.6L201.3-214.5L201.4-214.4L201.5-214.3L201.6-214.2L201.7-214.1L201.8-214L201.9-213.9L202-213.9L202.1-213.8L202.2-213.7L202.3-213.6L202.3-213.5L202.4-213.4L202.4-213.3L202.4-213.2L202.5-213.1L202.5-213L202.5-212.9L202.5-212.8L202.5-212.7L202.5-212.6L202.5-212.5L202.5-212.4L202.5-212.3L202.5-212.2L202.5-212.1L202.4-212L202.4-211.9L202.4-211.8L202.4-211.7L202.3-211.6L202.3-211.5L202.3-211.4L202.3-211.3L202.3-211.2L202.3-211.1L202.3-211L202.3-210.9L202.3-210.8L202.3-210.7L202.3-210.6L202.3-210.5L202.3-210.4L202.3-210.3L202.4-210.2L202.4-210.2L202.5-210.1L202.5-210L202.6-209.9L202.6-209.8L202.7-209.7L202.8-209.6L202.9-209.5L202.9-209.4L203-209.3L203.1-209.2L203.2-209.1L203.3-209L203.4-208.9L203.6-208.8L203.7-208.7L203.8-208.6L203.9-208.5L204.1-208.4L204.2-208.3L204.4-208.2L204.5-208.1L204.6-208L204.8-207.9L205-207.8L205.1-207.7L205.3-207.6L205.5-207.5L205.6-207.4L205.8-207.3L206-207.2L206.2-207.1L206.4-207L206.6-206.9L206.8-206.8L207-206.7L207.2-206.6L207.4-206.5L207.6-206.5L207.9-206.4L208.1-206.3L208.3-206.2L208.5-206.1L208.7-206L209-205.9L209.2-205.8L209.4-205.7L209.6-205.6L209.8-205.5L210.1-205.4L210.3-205.3L210.4-205.2L210.6-205.1L210.8-205L211-204.9L211.1-204.8L211.3-204.7L211.4-204.6L211.5-204.5L211.6-204.4L211.7-204.3L211.8-204.2L211.8-204.1L211.9-204L211.9-203.9L211.9-203.8L211.8-203.7L211.8-203.6L211.7-203.5L211.6-203.4L211.5-203.3L211.4-203.2L211.2-203.1L211-203L210.8-202.9L210.6-202.8L210.3-202.7L210.1-202.7L209.8-202.6L209.5-202.5L209.2-202.4L208.9-202.3L208.5-202.2L208.2-202.1L207.8-202L207.4-201.9L207-201.8L206.6-201.7L206.2-201.6L205.8-201.5L205.4-201.4L205-201.3L204.6-201.2L204.3-201.1L203.9-201L203.5-200.9L203.1-200.8L202.8-200.7L202.4-200.6L202.1-200.5L201.8-200.4L201.5-200.3L201.2-200.2L200.9-200.1L200.6-200L200.4-199.9L200.2-199.8L200-199.7L199.8-199.6L199.7-199.5L199.5-199.4L199.4-199.3L199.3-199.2L199.2-199.1L199.1-199L199.1-199L199-198.9L199-198.8L198.9-198.7L198.9-198.6L198.9-198.5L198.8-198.4L198.8-198.3L198.8-198.2L198.8-198.1L198.7-198L198.7-197.9L198.6-197.8L198.5-197.7L198.5-197.6L198.4-197.5L198.3-197.4L198.2-197.3L198.1-197.2L198-197.1L197.9-197L197.7-196.9L197.6-196.8L197.4-196.7L197.3-196.6L197.2-196.5L197-196.4L196.9-196.3L196.7-196.2L196.6-196.1L196.5-196L196.3-195.9L196.2-195.8L196.1-195.7L196-195.6L195.1-195.6z" style="stroke:#3a3a3a;stroke-width:0.85"/>
+</defs>
+<g>
+<use xlink:href="#md0711dbcc6" x="0" y="547.3" style="fill:var(--cmap-s18, #365C8D);stroke:#3a3a3a;stroke-width:0.85"/>
+</g>
+</g>
+<g id="text_51">
+<text style="font-style:italic;font-size:10px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="48.8" y="293.5" transform="rotate(-0 48.770868 293.532779)">IND-C1</text>
+</g>
+<g id="FillBetweenPolyCollection_3">
+<defs>
+<path id="m014b389577" d="M75.4-202.4L62.5-202.4L62.5-203.6L75.4-203.6L75.4-203.6L75.4-202.4z" style="stroke:#4a4a4a;stroke-width:0.6"/>
+</defs>
+<g clip-path="url(#p8bd0e7fa55)">
+<use xlink:href="#m014b389577" x="0" y="547.3" style="fill:var(--cmap-s18, #365C8D);stroke:#4a4a4a;stroke-width:0.6"/>
+</g>
+</g>
+<g id="line2d_57">
+<path d="M69 308.9L69 306.3L111 306.3L111 308.9" style="fill:none;stroke:#222222;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="text_52">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="90" y="303.6" transform="rotate(-0 89.971024 303.635518)">****</text>
+</g>
+<g id="line2d_58">
+<path d="M153 308.9L153 306.3L195.1 306.3L195.1 308.9" style="fill:none;stroke:#222222;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="text_53">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="174.1" y="303.6" transform="rotate(-0 174.052976 303.635518)">****</text>
+</g>
+</g>
+<g id="axes_4">
+<g id="patch_11">
+<path d="M45.8 428.6L218.2 428.6L218.2 364.5L45.8 364.5z" style="fill:#ffffff"/>
+</g>
+<g id="matplotlib.axis_7"/>
+<g id="matplotlib.axis_8">
+<g id="ytick_13">
+<g id="line2d_59">
+<g>
+<use xlink:href="#m9ee95f0a42" x="45.8" y="427.8" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_54">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="40.3" y="431.6" transform="rotate(-0 40.328 431.567234)">0</text>
+</g>
+</g>
+<g id="ytick_14">
+<g id="line2d_60">
+<g>
+<use xlink:href="#m9ee95f0a42" x="45.8" y="407.4" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_55">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="40.3" y="411.2" transform="rotate(-0 40.328 411.150419)">2</text>
+</g>
+</g>
+<g id="ytick_15">
+<g id="line2d_61">
+<g>
+<use xlink:href="#m9ee95f0a42" x="45.8" y="387" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_56">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="40.3" y="390.7" transform="rotate(-0 40.328 390.733604)">4</text>
+</g>
+</g>
+<g id="ytick_16">
+<g id="line2d_62">
+<g>
+<use xlink:href="#m9ee95f0a42" x="45.8" y="366.6" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_57">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="40.3" y="370.3" transform="rotate(-0 40.328 370.316789)">6</text>
+</g>
+</g>
+<g id="text_58">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#1a1a1a" x="27.3" y="396.6" transform="rotate(-90 27.348199 396.594253)">响应水平</text>
+</g>
+</g>
+<g id="patch_12">
+<path d="M45.8 428.6L45.8 364.5" style="fill:none;stroke:#222222;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_13">
+<path d="M45.8 428.6L218.2 428.6" style="fill:none;stroke:#222222;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="line2d_63">
+<path d="M53.8 427.8L84.1 427.8" style="fill:none;stroke:#4a4a4a;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="line2d_64">
+<path d="M69 427.8L69 419.9" style="fill:none;stroke:#4a4a4a;stroke-width:0.75;stroke-linecap:square"/>
+</g>
+<g id="line2d_65">
+<path d="M66 419.9L71.9 419.9" style="fill:none;stroke:#4a4a4a;stroke-width:0.75;stroke-linecap:square"/>
+</g>
+<g id="line2d_66">
+<path d="M67.6 427L70.3 427" clip-path="url(#p224c97762a)" style="fill:none;stroke:#4a4a4a;stroke-width:0.65;stroke-linecap:square"/>
+</g>
+<g id="FillBetweenPolyCollection_4">
+<defs>
+<path id="mf662b2e84d" d="M111-119.5L111-119.5L95.8-119.5L95-119.6L94.4-119.8L93.9-119.9L93.6-120L93.4-120.1L93.3-120.2L93.4-120.4L93.7-120.5L94.1-120.6L94.6-120.7L95.2-120.9L95.9-121L96.7-121.1L97.5-121.2L98.3-121.3L99.1-121.5L99.9-121.6L100.7-121.7L101.4-121.8L102.1-121.9L102.7-122.1L103.2-122.2L103.6-122.3L104-122.4L104.3-122.6L104.6-122.7L104.8-122.8L104.9-122.9L105-123L105.1-123.2L105.1-123.3L105.2-123.4L105.1-123.5L105.1-123.7L105.1-123.8L105-123.9L105-124L105-124.1L104.9-124.3L104.9-124.4L104.9-124.5L104.9-124.6L104.8-124.7L104.8-124.9L104.8-125L104.9-125.1L104.9-125.2L104.9-125.4L104.9-125.5L105-125.6L105-125.7L105.1-125.8L105.2-126L105.2-126.1L105.3-126.2L105.4-126.3L105.4-126.5L105.5-126.6L105.6-126.7L105.7-126.8L105.8-126.9L105.8-127.1L105.9-127.2L106-127.3L106.1-127.4L106.1-127.5L106.2-127.7L106.3-127.8L106.4-127.9L106.4-128L106.5-128.2L106.5-128.3L106.6-128.4L106.6-128.5L106.7-128.6L106.7-128.8L106.8-128.9L106.8-129L106.9-129.1L106.9-129.3L106.9-129.4L107-129.5L107-129.6L107-129.7L107.1-129.9L107.1-130L107.1-130.1L107.2-130.2L107.2-130.3L107.2-130.5L107.2-130.6L107.3-130.7L107.3-130.8L107.4-131L107.4-131.1L107.4-131.2L107.5-131.3L107.5-131.4L107.6-131.6L107.6-131.7L107.7-131.8L107.7-131.9L107.8-132L107.8-132.2L107.9-132.3L107.9-132.4L108-132.5L108-132.7L108.1-132.8L108.1-132.9L108.2-133L108.2-133.1L108.3-133.3L108.3-133.4L108.4-133.5L108.4-133.6L108.5-133.8L108.5-133.9L108.5-134L108.6-134.1L108.6-134.2L108.7-134.4L108.7-134.5L108.8-134.6L108.8-134.7L108.8-134.8L108.9-135L108.9-135.1L108.9-135.2L108.9-135.3L109-135.5L109-135.6L109-135.7L109.1-135.8L109.1-135.9L109.1-136.1L109.1-136.2L109.1-136.3L109.2-136.4L109.2-136.6L109.2-136.7L109.2-136.8L109.2-136.9L109.2-137L109.3-137.2L109.3-137.3L109.3-137.4L109.3-137.5L109.3-137.6L109.4-137.8L109.4-137.9L109.4-138L109.4-138.1L109.4-138.3L109.4-138.4L109.5-138.5L109.5-138.6L109.5-138.7L109.5-138.9L109.5-139L109.6-139.1L109.6-139.2L109.6-139.4L109.6-139.5L109.6-139.6L109.7-139.7L109.7-139.8L109.7-140L109.7-140.1L109.7-140.2L109.7-140.3L109.8-140.4L109.8-140.6L109.8-140.7L109.8-140.8L109.8-140.9L109.8-141.1L109.8-141.2L109.8-141.3L109.9-141.4L109.9-141.5L109.9-141.7L109.9-141.8L109.9-141.9L109.9-142L109.9-142.2L109.9-142.3L109.9-142.4L109.9-142.5L109.9-142.6L109.9-142.8L109.9-142.9L109.9-143L109.9-143.1L109.9-143.2L109.9-143.4L109.9-143.5L109.9-143.6L109.9-143.7L109.9-143.9L110-144L110-144.1L110-144.2L110-144.3L110-144.5L110-144.6L110-144.7L110-144.8L110.1-145L110.1-145.1L110.1-145.2L110.1-145.3L110.1-145.4L110.2-145.6L110.2-145.7L110.2-145.8L110.2-145.9L110.2-146L110.3-146.2L110.3-146.3L110.3-146.4L110.4-146.5L110.4-146.7L110.4-146.8L110.4-146.9L110.5-147L110.5-147.1L110.5-147.3L110.5-147.4L110.6-147.5L110.6-147.6L110.6-147.8L110.6-147.9L110.7-148L110.7-148.1L110.7-148.2L110.7-148.4L110.7-148.5L110.8-148.6L111-148.6L111-148.6L111-148.6L111.2-148.6L111.2-148.5L111.3-148.4L111.3-148.2L111.3-148.1L111.3-148L111.3-147.9L111.4-147.8L111.4-147.6L111.4-147.5L111.4-147.4L111.5-147.3L111.5-147.1L111.5-147L111.6-146.9L111.6-146.8L111.6-146.7L111.6-146.5L111.7-146.4L111.7-146.3L111.7-146.2L111.7-146L111.8-145.9L111.8-145.8L111.8-145.7L111.8-145.6L111.9-145.4L111.9-145.3L111.9-145.2L111.9-145.1L111.9-145L111.9-144.8L112-144.7L112-144.6L112-144.5L112-144.3L112-144.2L112-144.1L112-144L112-143.9L112-143.7L112-143.6L112.1-143.5L112.1-143.4L112.1-143.2L112.1-143.1L112.1-143L112.1-142.9L112.1-142.8L112.1-142.6L112.1-142.5L112.1-142.4L112.1-142.3L112.1-142.2L112.1-142L112.1-141.9L112.1-141.8L112.1-141.7L112.1-141.5L112.1-141.4L112.1-141.3L112.1-141.2L112.2-141.1L112.2-140.9L112.2-140.8L112.2-140.7L112.2-140.6L112.2-140.4L112.2-140.3L112.3-140.2L112.3-140.1L112.3-140L112.3-139.8L112.3-139.7L112.3-139.6L112.4-139.5L112.4-139.4L112.4-139.2L112.4-139.1L112.4-139L112.5-138.9L112.5-138.7L112.5-138.6L112.5-138.5L112.5-138.4L112.6-138.3L112.6-138.1L112.6-138L112.6-137.9L112.6-137.8L112.6-137.6L112.7-137.5L112.7-137.4L112.7-137.3L112.7-137.2L112.7-137L112.8-136.9L112.8-136.8L112.8-136.7L112.8-136.6L112.8-136.4L112.8-136.3L112.9-136.2L112.9-136.1L112.9-135.9L112.9-135.8L113-135.7L113-135.6L113-135.5L113-135.3L113.1-135.2L113.1-135.1L113.1-135L113.2-134.8L113.2-134.7L113.2-134.6L113.3-134.5L113.3-134.4L113.3-134.2L113.4-134.1L113.4-134L113.5-133.9L113.5-133.8L113.6-133.6L113.6-133.5L113.7-133.4L113.7-133.3L113.8-133.1L113.8-133L113.9-132.9L113.9-132.8L114-132.7L114-132.5L114.1-132.4L114.1-132.3L114.2-132.2L114.2-132L114.3-131.9L114.3-131.8L114.4-131.7L114.4-131.6L114.5-131.4L114.5-131.3L114.5-131.2L114.6-131.1L114.6-131L114.7-130.8L114.7-130.7L114.7-130.6L114.8-130.5L114.8-130.3L114.8-130.2L114.9-130.1L114.9-130L114.9-129.9L115-129.7L115-129.6L115-129.5L115.1-129.4L115.1-129.3L115.1-129.1L115.2-129L115.2-128.9L115.3-128.8L115.3-128.6L115.3-128.5L115.4-128.4L115.4-128.3L115.5-128.2L115.6-128L115.6-127.9L115.7-127.8L115.8-127.7L115.8-127.5L115.9-127.4L116-127.3L116.1-127.2L116.1-127.1L116.2-126.9L116.3-126.8L116.4-126.7L116.5-126.6L116.5-126.5L116.6-126.3L116.7-126.2L116.8-126.1L116.8-126L116.9-125.8L116.9-125.7L117-125.6L117-125.5L117.1-125.4L117.1-125.2L117.1-125.1L117.1-125L117.1-124.9L117.1-124.7L117.1-124.6L117.1-124.5L117.1-124.4L117.1-124.3L117-124.1L117-124L116.9-123.9L116.9-123.8L116.9-123.7L116.8-123.5L116.8-123.4L116.8-123.3L116.9-123.2L116.9-123L117-122.9L117.2-122.8L117.4-122.7L117.6-122.6L118-122.4L118.3-122.3L118.8-122.2L119.3-122.1L119.9-121.9L120.6-121.8L121.3-121.7L122.1-121.6L122.9-121.5L123.7-121.3L124.5-121.2L125.3-121.1L126-121L126.7-120.9L127.4-120.7L127.9-120.6L128.3-120.5L128.5-120.4L128.6-120.2L128.6-120.1L128.4-120L128.1-119.9L127.6-119.8L127-119.6L126.2-119.5L111-119.5z" style="stroke:#3a3a3a;stroke-width:0.85"/>
+</defs>
+<g>
+<use xlink:href="#mf662b2e84d" x="0" y="547.3" style="fill:var(--cmap-s18, #365C8D);stroke:#3a3a3a;stroke-width:0.85"/>
+</g>
+</g>
+<g id="line2d_67">
+<path d="M137.9 427.8L168.2 427.8" style="fill:none;stroke:#4a4a4a;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="line2d_68">
+<path d="M153 427.8L153 419.7" style="fill:none;stroke:#4a4a4a;stroke-width:0.75;stroke-linecap:square"/>
+</g>
+<g id="line2d_69">
+<path d="M150.1 419.7L156 419.7" style="fill:none;stroke:#4a4a4a;stroke-width:0.75;stroke-linecap:square"/>
+</g>
+<g id="line2d_70">
+<path d="M151.7 427L154.4 427" clip-path="url(#p224c97762a)" style="fill:none;stroke:#4a4a4a;stroke-width:0.65;stroke-linecap:square"/>
+</g>
+<g id="line2d_71">
+<path d="M179.9 427.8L210.2 427.8" style="fill:none;stroke:#4a4a4a;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="line2d_72">
+<path d="M195.1 427.8L195.1 405.9" style="fill:none;stroke:#4a4a4a;stroke-width:0.75;stroke-linecap:square"/>
+</g>
+<g id="line2d_73">
+<path d="M192.1 405.9L198 405.9" style="fill:none;stroke:#4a4a4a;stroke-width:0.75;stroke-linecap:square"/>
+</g>
+<g id="line2d_74">
+<path d="M193.7 427L196.4 427" clip-path="url(#p224c97762a)" style="fill:none;stroke:#4a4a4a;stroke-width:0.65;stroke-linecap:square"/>
+</g>
+<g id="line2d_75">
+<path d="M193.4 423.2L196.8 423.2" clip-path="url(#p224c97762a)" style="fill:none;stroke:#4a4a4a;stroke-width:0.65;stroke-linecap:square"/>
+</g>
+<g id="line2d_76">
+<path d="M193.4 418.6L196.8 418.6" clip-path="url(#p224c97762a)" style="fill:none;stroke:#4a4a4a;stroke-width:0.65;stroke-linecap:square"/>
+</g>
+<g id="line2d_77">
+<path d="M193.4 414.6L196.8 414.6" clip-path="url(#p224c97762a)" style="fill:none;stroke:#4a4a4a;stroke-width:0.65;stroke-linecap:square"/>
+</g>
+<g id="line2d_78">
+<path d="M193.4 411L196.8 411" clip-path="url(#p224c97762a)" style="fill:none;stroke:#4a4a4a;stroke-width:0.65;stroke-linecap:square"/>
+</g>
+<g id="line2d_79">
+<path d="M193.4 407.6L196.8 407.6" clip-path="url(#p224c97762a)" style="fill:none;stroke:#4a4a4a;stroke-width:0.65;stroke-linecap:square"/>
+</g>
+<g id="text_59">
+<text style="font-style:italic;font-size:10px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="48.8" y="369.7" transform="rotate(-0 48.770868 369.661979)">IND-C2</text>
+</g>
+<g id="line2d_80">
+<path d="M69 385.1L69 382.4L111 382.4L111 385.1" style="fill:none;stroke:#222222;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="text_60">
+<text style="font-size:9px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="90" y="379.7" transform="rotate(-0 89.971024 379.715468)">*</text>
+</g>
+<g id="line2d_81">
+<path d="M153 385.1L153 382.4L195.1 382.4L195.1 385.1" style="fill:none;stroke:#222222;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="text_61">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="174.1" y="378.9" transform="rotate(-0 174.052976 378.948046)">ns</text>
+</g>
+</g>
+<g id="axes_5">
+<g id="patch_14">
+<path d="M45.8 505.4L218.2 505.4L218.2 441.2L45.8 441.2z" style="fill:#ffffff"/>
+</g>
+<g id="matplotlib.axis_9">
+<g id="xtick_9">
+<g id="line2d_82">
+<g>
+<use xlink:href="#mea8ea09e99" x="69" y="505.4" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_62">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(49.2 532) rotate(-40)">对照1</text>
+</g>
+</g>
+<g id="xtick_10">
+<g id="line2d_83">
+<g>
+<use xlink:href="#mea8ea09e99" x="111" y="505.4" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_63">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(91.3 532) rotate(-40)">实验1</text>
+</g>
+</g>
+<g id="xtick_11">
+<g id="line2d_84">
+<g>
+<use xlink:href="#mea8ea09e99" x="153" y="505.4" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_64">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(133.3 532) rotate(-40)">对照2</text>
+</g>
+</g>
+<g id="xtick_12">
+<g id="line2d_85">
+<g>
+<use xlink:href="#mea8ea09e99" x="195.1" y="505.4" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_65">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(175.3 532) rotate(-40)">实验2</text>
+</g>
+</g>
+</g>
+<g id="matplotlib.axis_10">
+<g id="ytick_17">
+<g id="line2d_86">
+<g>
+<use xlink:href="#m9ee95f0a42" x="45.8" y="504.5" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_66">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="40.3" y="508.3" transform="rotate(-0 40.328 508.268834)">0</text>
+</g>
+</g>
+<g id="ytick_18">
+<g id="line2d_87">
+<g>
+<use xlink:href="#m9ee95f0a42" x="45.8" y="484.1" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_67">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="40.3" y="487.9" transform="rotate(-0 40.328 487.852019)">2</text>
+</g>
+</g>
+<g id="ytick_19">
+<g id="line2d_88">
+<g>
+<use xlink:href="#m9ee95f0a42" x="45.8" y="463.7" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_68">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="40.3" y="467.4" transform="rotate(-0 40.328 467.435204)">4</text>
+</g>
+</g>
+<g id="ytick_20">
+<g id="line2d_89">
+<g>
+<use xlink:href="#m9ee95f0a42" x="45.8" y="443.3" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_69">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="40.3" y="447" transform="rotate(-0 40.328 447.018389)">6</text>
+</g>
+</g>
+</g>
+<g id="patch_15">
+<path d="M45.8 505.4L45.8 441.2" style="fill:none;stroke:#222222;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_16">
+<path d="M45.8 505.4L218.2 505.4" style="fill:none;stroke:#222222;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="FillBetweenPolyCollection_5">
+<defs>
+<path id="m460defcdb6" d="M69-52.2L69-52.2L66.4-52.2L66.3-52.3L66.2-52.4L66.1-52.5L66-52.5L65.9-52.6L65.7-52.7L65.6-52.8L65.5-52.9L65.3-52.9L65.2-53L65.1-53.1L64.9-53.2L64.8-53.3L64.6-53.4L64.5-53.4L64.3-53.5L64.2-53.6L64-53.7L63.9-53.8L63.7-53.9L63.5-53.9L63.4-54L63.2-54.1L63-54.2L62.9-54.3L62.7-54.4L62.5-54.4L62.4-54.5L62.2-54.6L62-54.7L61.8-54.8L61.7-54.9L61.5-54.9L61.3-55L61.1-55.1L61-55.2L60.8-55.3L60.6-55.4L60.4-55.4L60.3-55.5L60.1-55.6L59.9-55.7L59.8-55.8L59.6-55.8L59.4-55.9L59.3-56L59.1-56.1L59-56.2L58.8-56.3L58.6-56.3L58.5-56.4L58.3-56.5L58.2-56.6L58.1-56.7L57.9-56.8L57.8-56.8L57.6-56.9L57.5-57L57.4-57.1L57.2-57.2L57.1-57.3L57-57.3L56.9-57.4L56.8-57.5L56.7-57.6L56.6-57.7L56.4-57.8L56.3-57.8L56.2-57.9L56.2-58L56.1-58.1L56-58.2L55.9-58.3L55.8-58.3L55.7-58.4L55.6-58.5L55.6-58.6L55.5-58.7L55.4-58.7L55.4-58.8L55.3-58.9L55.2-59L55.2-59.1L55.1-59.2L55-59.2L55-59.3L54.9-59.4L54.9-59.5L54.8-59.6L54.8-59.7L54.7-59.7L54.7-59.8L54.6-59.9L54.6-60L54.6-60.1L54.5-60.2L54.5-60.2L54.4-60.3L54.4-60.4L54.4-60.5L54.3-60.6L54.3-60.7L54.3-60.7L54.2-60.8L54.2-60.9L54.1-61L54.1-61.1L54.1-61.2L54-61.2L54-61.3L54-61.4L53.9-61.5L53.9-61.6L53.9-61.6L53.8-61.7L53.8-61.8L53.8-61.9L53.7-62L53.7-62.1L53.7-62.1L53.7-62.2L53.6-62.3L53.6-62.4L53.6-62.5L53.5-62.6L53.5-62.6L53.5-62.7L53.4-62.8L53.4-62.9L53.4-63L53.3-63.1L53.3-63.1L53.3-63.2L53.2-63.3L53.2-63.4L53.2-63.5L53.1-63.6L53.1-63.6L53.1-63.7L53-63.8L53-63.9L53-64L52.9-64.1L52.9-64.1L52.9-64.2L52.8-64.3L52.8-64.4L52.8-64.5L52.7-64.5L52.7-64.6L52.7-64.7L52.6-64.8L52.6-64.9L52.5-65L52.5-65L52.5-65.1L52.4-65.2L52.4-65.3L52.4-65.4L52.4-65.5L52.3-65.5L52.3-65.6L52.3-65.7L52.2-65.8L52.2-65.9L52.2-66L52.2-66L52.2-66.1L52.2-66.2L52.1-66.3L52.1-66.4L52.1-66.5L52.1-66.5L52.1-66.6L52.1-66.7L52.2-66.8L52.2-66.9L52.2-67L52.2-67L52.3-67.1L52.3-67.2L52.4-67.3L52.4-67.4L52.5-67.4L52.5-67.5L52.6-67.6L52.7-67.7L52.8-67.8L52.9-67.9L53-67.9L53.1-68L53.2-68.1L53.3-68.2L53.4-68.3L53.6-68.4L53.7-68.4L53.9-68.5L54-68.6L54.2-68.7L54.4-68.8L54.6-68.9L54.8-68.9L55-69L55.2-69.1L55.4-69.2L55.6-69.3L55.8-69.4L56-69.4L56.3-69.5L56.5-69.6L56.7-69.7L57-69.8L57.2-69.9L57.5-69.9L57.7-70L58-70.1L58.3-70.2L58.5-70.3L58.8-70.3L59-70.4L59.3-70.5L59.6-70.6L59.9-70.7L60.1-70.8L60.4-70.8L60.6-70.9L60.9-71L61.2-71.1L61.4-71.2L61.7-71.3L61.9-71.3L62.2-71.4L62.4-71.5L62.7-71.6L62.9-71.7L63.2-71.8L63.4-71.8L63.6-71.9L63.8-72L69-72L69-72L69-72L74.1-72L74.3-71.9L74.5-71.8L74.7-71.8L75-71.7L75.2-71.6L75.5-71.5L75.7-71.4L76-71.3L76.2-71.3L76.5-71.2L76.7-71.1L77-71L77.3-70.9L77.5-70.8L77.8-70.8L78.1-70.7L78.3-70.6L78.6-70.5L78.9-70.4L79.1-70.3L79.4-70.3L79.6-70.2L79.9-70.1L80.2-70L80.4-69.9L80.7-69.9L80.9-69.8L81.2-69.7L81.4-69.6L81.6-69.5L81.9-69.4L82.1-69.4L82.3-69.3L82.5-69.2L82.7-69.1L82.9-69L83.1-68.9L83.3-68.9L83.5-68.8L83.7-68.7L83.9-68.6L84-68.5L84.2-68.4L84.3-68.4L84.5-68.3L84.6-68.2L84.7-68.1L84.8-68L84.9-67.9L85-67.9L85.1-67.8L85.2-67.7L85.3-67.6L85.4-67.5L85.4-67.4L85.5-67.4L85.5-67.3L85.6-67.2L85.6-67.1L85.7-67L85.7-67L85.7-66.9L85.7-66.8L85.8-66.7L85.8-66.6L85.8-66.5L85.8-66.5L85.8-66.4L85.8-66.3L85.7-66.2L85.7-66.1L85.7-66L85.7-66L85.7-65.9L85.7-65.8L85.6-65.7L85.6-65.6L85.6-65.5L85.5-65.5L85.5-65.4L85.5-65.3L85.5-65.2L85.4-65.1L85.4-65L85.4-65L85.3-64.9L85.3-64.8L85.2-64.7L85.2-64.6L85.2-64.5L85.1-64.5L85.1-64.4L85.1-64.3L85-64.2L85-64.1L85-64.1L84.9-64L84.9-63.9L84.9-63.8L84.8-63.7L84.8-63.6L84.8-63.6L84.7-63.5L84.7-63.4L84.7-63.3L84.6-63.2L84.6-63.1L84.6-63.1L84.5-63L84.5-62.9L84.5-62.8L84.4-62.7L84.4-62.6L84.4-62.6L84.3-62.5L84.3-62.4L84.3-62.3L84.2-62.2L84.2-62.1L84.2-62.1L84.2-62L84.1-61.9L84.1-61.8L84.1-61.7L84-61.6L84-61.6L84-61.5L83.9-61.4L83.9-61.3L83.9-61.2L83.8-61.2L83.8-61.1L83.8-61L83.7-60.9L83.7-60.8L83.6-60.7L83.6-60.7L83.6-60.6L83.5-60.5L83.5-60.4L83.5-60.3L83.4-60.2L83.4-60.2L83.3-60.1L83.3-60L83.3-59.9L83.2-59.8L83.2-59.7L83.1-59.7L83.1-59.6L83-59.5L83-59.4L82.9-59.3L82.9-59.2L82.8-59.2L82.7-59.1L82.7-59L82.6-58.9L82.5-58.8L82.5-58.7L82.4-58.7L82.3-58.6L82.3-58.5L82.2-58.4L82.1-58.3L82-58.3L81.9-58.2L81.8-58.1L81.7-58L81.7-57.9L81.6-57.8L81.5-57.8L81.3-57.7L81.2-57.6L81.1-57.5L81-57.4L80.9-57.3L80.8-57.3L80.7-57.2L80.5-57.1L80.4-57L80.3-56.9L80.1-56.8L80-56.8L79.9-56.7L79.7-56.6L79.6-56.5L79.4-56.4L79.3-56.3L79.1-56.3L78.9-56.2L78.8-56.1L78.6-56L78.5-55.9L78.3-55.8L78.1-55.8L78-55.7L77.8-55.6L77.6-55.5L77.5-55.4L77.3-55.4L77.1-55.3L76.9-55.2L76.8-55.1L76.6-55L76.4-54.9L76.2-54.9L76.1-54.8L75.9-54.7L75.7-54.6L75.5-54.5L75.4-54.4L75.2-54.4L75-54.3L74.9-54.2L74.7-54.1L74.5-54L74.4-53.9L74.2-53.9L74-53.8L73.9-53.7L73.7-53.6L73.6-53.5L73.4-53.4L73.3-53.4L73.1-53.3L73-53.2L72.8-53.1L72.7-53L72.6-52.9L72.4-52.9L72.3-52.8L72.2-52.7L72.1-52.6L71.9-52.5L71.8-52.5L71.7-52.4L71.6-52.3L71.5-52.2L69-52.2z" style="stroke:#3a3a3a;stroke-width:0.85"/>
+</defs>
+<g>
+<use xlink:href="#m460defcdb6" x="0" y="547.3" style="fill:var(--cmap-s18, #365C8D);stroke:#3a3a3a;stroke-width:0.85"/>
+</g>
+</g>
+<g id="FillBetweenPolyCollection_6">
+<defs>
+<path id="maabf23c2d3" d="M111-43L111-43L110.5-43L110.4-43.2L110.4-43.3L110.3-43.5L110.3-43.6L110.2-43.8L110.1-44L110.1-44.1L110-44.3L109.9-44.4L109.9-44.6L109.8-44.8L109.7-44.9L109.6-45.1L109.5-45.2L109.5-45.4L109.4-45.5L109.3-45.7L109.2-45.9L109.1-46L109.1-46.2L109-46.3L108.9-46.5L108.8-46.6L108.7-46.8L108.7-47L108.6-47.1L108.5-47.3L108.5-47.4L108.4-47.6L108.4-47.8L108.3-47.9L108.3-48.1L108.2-48.2L108.2-48.4L108.1-48.5L108.1-48.7L108.1-48.9L108-49L108-49.2L108-49.3L107.9-49.5L107.9-49.7L107.9-49.8L107.8-50L107.8-50.1L107.8-50.3L107.7-50.4L107.7-50.6L107.6-50.8L107.6-50.9L107.5-51.1L107.5-51.2L107.4-51.4L107.3-51.5L107.2-51.7L107.2-51.9L107-52L106.9-52.2L106.8-52.3L106.7-52.5L106.6-52.7L106.4-52.8L106.3-53L106.1-53.1L105.9-53.3L105.8-53.4L105.6-53.6L105.4-53.8L105.2-53.9L105-54.1L104.8-54.2L104.6-54.4L104.4-54.6L104.2-54.7L104-54.9L103.8-55L103.6-55.2L103.4-55.3L103.2-55.5L103-55.7L102.8-55.8L102.6-56L102.4-56.1L102.3-56.3L102.1-56.4L101.9-56.6L101.8-56.8L101.6-56.9L101.5-57.1L101.4-57.2L101.2-57.4L101.1-57.6L101-57.7L100.9-57.9L100.8-58L100.7-58.2L100.6-58.3L100.5-58.5L100.4-58.7L100.4-58.8L100.3-59L100.2-59.1L100.1-59.3L100.1-59.5L100-59.6L99.9-59.8L99.8-59.9L99.8-60.1L99.7-60.2L99.6-60.4L99.5-60.6L99.4-60.7L99.3-60.9L99.2-61L99.1-61.2L99-61.3L98.8-61.5L98.7-61.7L98.6-61.8L98.4-62L98.3-62.1L98.1-62.3L97.9-62.5L97.8-62.6L97.6-62.8L97.4-62.9L97.2-63.1L97.1-63.2L96.9-63.4L96.7-63.6L96.5-63.7L96.3-63.9L96.1-64L96-64.2L95.8-64.3L95.6-64.5L95.5-64.7L95.3-64.8L95.2-65L95-65.1L94.9-65.3L94.7-65.5L94.6-65.6L94.5-65.8L94.4-65.9L94.3-66.1L94.2-66.2L94.1-66.4L94.1-66.6L94-66.7L93.9-66.9L93.9-67L93.8-67.2L93.8-67.4L93.8-67.5L93.8-67.7L93.8-67.8L93.8-68L93.8-68.1L93.8-68.3L93.8-68.5L93.8-68.6L93.8-68.8L93.9-68.9L93.9-69.1L94-69.2L94-69.4L94.1-69.6L94.2-69.7L94.3-69.9L94.4-70L94.5-70.2L94.6-70.4L94.7-70.5L94.9-70.7L95-70.8L95.2-71L95.4-71.1L95.5-71.3L95.7-71.5L95.9-71.6L96.2-71.8L96.4-71.9L96.6-72.1L96.9-72.3L97.1-72.4L97.4-72.6L97.7-72.7L97.9-72.9L98.2-73L98.5-73.2L98.7-73.4L99-73.5L99.3-73.7L99.6-73.8L99.9-74L100.1-74.1L100.4-74.3L100.7-74.5L100.9-74.6L101.2-74.8L101.4-74.9L101.7-75.1L101.9-75.3L102.2-75.4L102.4-75.6L102.6-75.7L102.9-75.9L103.1-76L103.3-76.2L103.6-76.4L103.8-76.5L104-76.7L104.3-76.8L104.5-77L104.7-77.2L105-77.3L105.2-77.5L105.5-77.6L105.7-77.8L105.9-77.9L106.2-78.1L106.4-78.3L106.7-78.4L106.9-78.6L107.1-78.7L107.4-78.9L107.6-79L107.8-79.2L108.1-79.4L108.3-79.5L108.5-79.7L108.7-79.8L108.9-80L109-80.2L109.2-80.3L109.4-80.5L109.5-80.6L109.7-80.8L111-80.8L111-80.8L111-80.8L112.3-80.8L112.5-80.6L112.6-80.5L112.8-80.3L112.9-80.2L113.1-80L113.3-79.8L113.5-79.7L113.7-79.5L113.9-79.4L114.2-79.2L114.4-79L114.6-78.9L114.8-78.7L115.1-78.6L115.3-78.4L115.6-78.3L115.8-78.1L116-77.9L116.3-77.8L116.5-77.6L116.8-77.5L117-77.3L117.2-77.2L117.5-77L117.7-76.8L117.9-76.7L118.2-76.5L118.4-76.4L118.6-76.2L118.9-76L119.1-75.9L119.3-75.7L119.6-75.6L119.8-75.4L120.1-75.3L120.3-75.1L120.5-74.9L120.8-74.8L121.1-74.6L121.3-74.5L121.6-74.3L121.9-74.1L122.1-74L122.4-73.8L122.7-73.7L123-73.5L123.2-73.4L123.5-73.2L123.8-73L124.1-72.9L124.3-72.7L124.6-72.6L124.9-72.4L125.1-72.3L125.4-72.1L125.6-71.9L125.8-71.8L126-71.6L126.2-71.5L126.4-71.3L126.6-71.1L126.8-71L127-70.8L127.1-70.7L127.3-70.5L127.4-70.4L127.5-70.2L127.6-70L127.7-69.9L127.8-69.7L127.9-69.6L127.9-69.4L128-69.2L128.1-69.1L128.1-68.9L128.1-68.8L128.2-68.6L128.2-68.5L128.2-68.3L128.2-68.1L128.2-68L128.2-67.8L128.2-67.7L128.2-67.5L128.2-67.4L128.1-67.2L128.1-67L128-66.9L128-66.7L127.9-66.6L127.9-66.4L127.8-66.2L127.7-66.1L127.6-65.9L127.5-65.8L127.4-65.6L127.2-65.5L127.1-65.3L127-65.1L126.8-65L126.7-64.8L126.5-64.7L126.4-64.5L126.2-64.3L126-64.2L125.8-64L125.7-63.9L125.5-63.7L125.3-63.6L125.1-63.4L124.9-63.2L124.7-63.1L124.6-62.9L124.4-62.8L124.2-62.6L124-62.5L123.9-62.3L123.7-62.1L123.6-62L123.4-61.8L123.3-61.7L123.1-61.5L123-61.3L122.9-61.2L122.8-61L122.7-60.9L122.6-60.7L122.5-60.6L122.4-60.4L122.3-60.2L122.2-60.1L122.1-59.9L122.1-59.8L122-59.6L121.9-59.5L121.9-59.3L121.8-59.1L121.7-59L121.6-58.8L121.6-58.7L121.5-58.5L121.4-58.3L121.3-58.2L121.2-58L121.1-57.9L121-57.7L120.9-57.6L120.8-57.4L120.6-57.2L120.5-57.1L120.4-56.9L120.2-56.8L120-56.6L119.9-56.4L119.7-56.3L119.5-56.1L119.4-56L119.2-55.8L119-55.7L118.8-55.5L118.6-55.3L118.4-55.2L118.2-55L118-54.9L117.8-54.7L117.6-54.6L117.3-54.4L117.1-54.2L117-54.1L116.8-53.9L116.6-53.8L116.4-53.6L116.2-53.4L116-53.3L115.9-53.1L115.7-53L115.6-52.8L115.4-52.7L115.3-52.5L115.2-52.3L115-52.2L114.9-52L114.8-51.9L114.7-51.7L114.7-51.5L114.6-51.4L114.5-51.2L114.4-51.1L114.4-50.9L114.3-50.8L114.3-50.6L114.2-50.4L114.2-50.3L114.2-50.1L114.1-50L114.1-49.8L114.1-49.7L114-49.5L114-49.3L114-49.2L114-49L113.9-48.9L113.9-48.7L113.8-48.5L113.8-48.4L113.8-48.2L113.7-48.1L113.7-47.9L113.6-47.8L113.6-47.6L113.5-47.4L113.4-47.3L113.4-47.1L113.3-47L113.2-46.8L113.2-46.6L113.1-46.5L113-46.3L112.9-46.2L112.8-46L112.8-45.9L112.7-45.7L112.6-45.5L112.5-45.4L112.4-45.2L112.4-45.1L112.3-44.9L112.2-44.8L112.1-44.6L112.1-44.4L112-44.3L111.9-44.1L111.8-44L111.8-43.8L111.7-43.6L111.7-43.5L111.6-43.3L111.6-43.2L111.5-43L111-43z" style="stroke:#3a3a3a;stroke-width:0.85"/>
+</defs>
+<g>
+<use xlink:href="#maabf23c2d3" x="0" y="547.3" style="fill:var(--cmap-s18, #365C8D);stroke:#3a3a3a;stroke-width:0.85"/>
+</g>
+</g>
+<g id="FillBetweenPolyCollection_7">
+<defs>
+<path id="m434922346e" d="M153-43L153-43L151.1-43L150.9-43.1L150.8-43.2L150.6-43.2L150.5-43.3L150.3-43.4L150.2-43.5L150-43.6L149.8-43.6L149.7-43.7L149.5-43.8L149.4-43.9L149.2-43.9L149-44L148.9-44.1L148.7-44.2L148.6-44.2L148.4-44.3L148.3-44.4L148.2-44.5L148-44.6L147.9-44.6L147.8-44.7L147.7-44.8L147.6-44.9L147.4-44.9L147.4-45L147.3-45.1L147.2-45.2L147.1-45.2L147-45.3L146.9-45.4L146.9-45.5L146.8-45.6L146.8-45.6L146.7-45.7L146.6-45.8L146.6-45.9L146.5-45.9L146.5-46L146.4-46.1L146.3-46.2L146.3-46.2L146.2-46.3L146.1-46.4L146-46.5L145.9-46.6L145.8-46.6L145.7-46.7L145.6-46.8L145.5-46.9L145.4-46.9L145.2-47L145.1-47.1L144.9-47.2L144.7-47.2L144.5-47.3L144.3-47.4L144.1-47.5L143.9-47.6L143.7-47.6L143.5-47.7L143.2-47.8L143-47.9L142.8-47.9L142.5-48L142.2-48.1L142-48.2L141.7-48.2L141.5-48.3L141.2-48.4L140.9-48.5L140.7-48.5L140.4-48.6L140.2-48.7L139.9-48.8L139.7-48.9L139.4-48.9L139.2-49L139-49.1L138.7-49.2L138.5-49.2L138.3-49.3L138.2-49.4L138-49.5L137.8-49.5L137.7-49.6L137.6-49.7L137.5-49.8L137.4-49.9L137.3-49.9L137.2-50L137.1-50.1L137.1-50.2L137.1-50.2L137.1-50.3L137.1-50.4L137.1-50.5L137.1-50.5L137.2-50.6L137.2-50.7L137.3-50.8L137.4-50.9L137.5-50.9L137.6-51L137.7-51.1L137.8-51.2L137.9-51.2L138.1-51.3L138.2-51.4L138.4-51.5L138.5-51.5L138.7-51.6L138.8-51.7L139-51.8L139.2-51.9L139.3-51.9L139.5-52L139.6-52.1L139.8-52.2L140-52.2L140.1-52.3L140.3-52.4L140.4-52.5L140.5-52.5L140.7-52.6L140.8-52.7L140.9-52.8L141-52.9L141.1-52.9L141.2-53L141.3-53.1L141.4-53.2L141.4-53.2L141.5-53.3L141.5-53.4L141.6-53.5L141.6-53.5L141.6-53.6L141.6-53.7L141.6-53.8L141.6-53.9L141.6-53.9L141.6-54L141.6-54.1L141.6-54.2L141.5-54.2L141.5-54.3L141.5-54.4L141.4-54.5L141.4-54.5L141.4-54.6L141.3-54.7L141.3-54.8L141.3-54.9L141.2-54.9L141.2-55L141.1-55.1L141.1-55.2L141.1-55.2L141.1-55.3L141.1-55.4L141-55.5L141-55.5L141-55.6L141.1-55.7L141.1-55.8L141.1-55.9L141.1-55.9L141.1-56L141.2-56.1L141.2-56.2L141.3-56.2L141.4-56.3L141.4-56.4L141.5-56.5L141.6-56.5L141.7-56.6L141.7-56.7L141.8-56.8L141.9-56.9L142-56.9L142.2-57L142.3-57.1L142.4-57.2L142.5-57.2L142.6-57.3L142.7-57.4L142.9-57.5L143-57.5L143.1-57.6L143.3-57.7L143.4-57.8L143.5-57.9L143.6-57.9L143.8-58L143.9-58.1L144-58.2L144.2-58.2L144.3-58.3L144.4-58.4L144.6-58.5L144.7-58.5L144.8-58.6L145-58.7L145.1-58.8L145.2-58.9L145.4-58.9L145.5-59L145.7-59.1L145.8-59.2L145.9-59.2L146.1-59.3L146.2-59.4L146.4-59.5L146.5-59.5L146.7-59.6L146.8-59.7L147-59.8L147.2-59.9L147.3-59.9L147.5-60L147.6-60.1L147.8-60.2L148-60.2L148.2-60.3L148.3-60.4L148.5-60.5L148.7-60.5L148.8-60.6L149-60.7L149.2-60.8L149.3-60.9L149.5-60.9L149.7-61L149.8-61.1L150-61.2L150.1-61.2L150.3-61.3L150.4-61.4L153-61.4L153-61.4L153-61.4L155.6-61.4L155.8-61.3L155.9-61.2L156.1-61.2L156.2-61.1L156.4-61L156.6-60.9L156.7-60.9L156.9-60.8L157.1-60.7L157.2-60.6L157.4-60.5L157.6-60.5L157.7-60.4L157.9-60.3L158.1-60.2L158.3-60.2L158.4-60.1L158.6-60L158.7-59.9L158.9-59.9L159.1-59.8L159.2-59.7L159.4-59.6L159.5-59.5L159.7-59.5L159.8-59.4L160-59.3L160.1-59.2L160.3-59.2L160.4-59.1L160.6-59L160.7-58.9L160.8-58.9L161-58.8L161.1-58.7L161.2-58.6L161.4-58.5L161.5-58.5L161.6-58.4L161.8-58.3L161.9-58.2L162-58.2L162.2-58.1L162.3-58L162.4-57.9L162.6-57.9L162.7-57.8L162.8-57.7L162.9-57.6L163.1-57.5L163.2-57.5L163.3-57.4L163.4-57.3L163.6-57.2L163.7-57.2L163.8-57.1L163.9-57L164-56.9L164.1-56.9L164.2-56.8L164.3-56.7L164.4-56.6L164.5-56.5L164.6-56.5L164.6-56.4L164.7-56.3L164.8-56.2L164.8-56.2L164.9-56.1L164.9-56L164.9-55.9L165-55.9L165-55.8L165-55.7L165-55.6L165-55.5L165-55.5L165-55.4L165-55.3L165-55.2L164.9-55.2L164.9-55.1L164.9-55L164.9-54.9L164.8-54.9L164.8-54.8L164.7-54.7L164.7-54.6L164.7-54.5L164.6-54.5L164.6-54.4L164.5-54.3L164.5-54.2L164.5-54.2L164.5-54.1L164.4-54L164.4-53.9L164.4-53.9L164.4-53.8L164.4-53.7L164.5-53.6L164.5-53.5L164.5-53.5L164.5-53.4L164.6-53.3L164.6-53.2L164.7-53.2L164.8-53.1L164.9-53L165-52.9L165.1-52.9L165.2-52.8L165.3-52.7L165.4-52.6L165.5-52.5L165.7-52.5L165.8-52.4L166-52.3L166.1-52.2L166.3-52.2L166.4-52.1L166.6-52L166.7-51.9L166.9-51.9L167.1-51.8L167.2-51.7L167.4-51.6L167.6-51.5L167.7-51.5L167.9-51.4L168-51.3L168.1-51.2L168.3-51.2L168.4-51.1L168.5-51L168.6-50.9L168.7-50.9L168.8-50.8L168.9-50.7L168.9-50.6L169-50.5L169-50.5L169-50.4L169-50.3L169-50.2L169-50.2L168.9-50.1L168.9-50L168.8-49.9L168.7-49.9L168.6-49.8L168.5-49.7L168.4-49.6L168.2-49.5L168.1-49.5L167.9-49.4L167.7-49.3L167.5-49.2L167.3-49.2L167.1-49.1L166.9-49L166.7-48.9L166.4-48.9L166.2-48.8L165.9-48.7L165.7-48.6L165.4-48.5L165.1-48.5L164.9-48.4L164.6-48.3L164.3-48.2L164.1-48.2L163.8-48.1L163.6-48L163.3-47.9L163.1-47.9L162.8-47.8L162.6-47.7L162.4-47.6L162.1-47.6L161.9-47.5L161.7-47.4L161.5-47.3L161.3-47.2L161.2-47.2L161-47.1L160.9-47L160.7-46.9L160.6-46.9L160.4-46.8L160.3-46.7L160.2-46.6L160.1-46.6L160-46.5L159.9-46.4L159.9-46.3L159.8-46.2L159.7-46.2L159.7-46.1L159.6-46L159.5-45.9L159.5-45.9L159.4-45.8L159.4-45.7L159.3-45.6L159.2-45.6L159.2-45.5L159.1-45.4L159-45.3L159-45.2L158.9-45.2L158.8-45.1L158.7-45L158.6-44.9L158.5-44.9L158.4-44.8L158.3-44.7L158.2-44.6L158-44.6L157.9-44.5L157.8-44.4L157.6-44.3L157.5-44.2L157.3-44.2L157.2-44.1L157-44L156.9-43.9L156.7-43.9L156.5-43.8L156.4-43.7L156.2-43.6L156.1-43.6L155.9-43.5L155.7-43.4L155.6-43.3L155.4-43.2L155.3-43.2L155.1-43.1L155-43L153-43z" style="stroke:#3a3a3a;stroke-width:0.85"/>
+</defs>
+<g>
+<use xlink:href="#m434922346e" x="0" y="547.3" style="fill:var(--cmap-s18, #365C8D);stroke:#3a3a3a;stroke-width:0.85"/>
+</g>
+</g>
+<g id="FillBetweenPolyCollection_8">
+<defs>
+<path id="m07dc0618f3" d="M195.1-43L195.1-43L194.8-43L194.7-43.2L194.7-43.3L194.7-43.5L194.6-43.6L194.6-43.8L194.5-43.9L194.5-44.1L194.4-44.2L194.4-44.4L194.3-44.5L194.3-44.7L194.2-44.8L194.1-45L194.1-45.2L194-45.3L193.9-45.5L193.9-45.6L193.8-45.8L193.7-45.9L193.7-46.1L193.6-46.2L193.5-46.4L193.4-46.5L193.4-46.7L193.3-46.8L193.2-47L193.2-47.1L193.1-47.3L193-47.4L193-47.6L192.9-47.8L192.9-47.9L192.8-48.1L192.8-48.2L192.8-48.4L192.7-48.5L192.7-48.7L192.7-48.8L192.6-49L192.6-49.1L192.6-49.3L192.6-49.4L192.6-49.6L192.6-49.7L192.6-49.9L192.6-50L192.5-50.2L192.5-50.4L192.5-50.5L192.5-50.7L192.5-50.8L192.5-51L192.5-51.1L192.4-51.3L192.4-51.4L192.4-51.6L192.3-51.7L192.3-51.9L192.2-52L192.2-52.2L192.1-52.3L192-52.5L191.9-52.6L191.8-52.8L191.7-53L191.6-53.1L191.5-53.3L191.4-53.4L191.3-53.6L191.2-53.7L191-53.9L190.9-54L190.7-54.2L190.6-54.3L190.4-54.5L190.3-54.6L190.1-54.8L189.9-54.9L189.8-55.1L189.6-55.2L189.4-55.4L189.3-55.6L189.1-55.7L188.9-55.9L188.8-56L188.6-56.2L188.5-56.3L188.3-56.5L188.2-56.6L188-56.8L187.9-56.9L187.8-57.1L187.7-57.2L187.5-57.4L187.4-57.5L187.3-57.7L187.2-57.8L187.1-58L187-58.2L187-58.3L186.9-58.5L186.8-58.6L186.7-58.8L186.6-58.9L186.6-59.1L186.5-59.2L186.4-59.4L186.4-59.5L186.3-59.7L186.2-59.8L186.2-60L186.1-60.1L186-60.3L186-60.4L185.9-60.6L185.8-60.8L185.7-60.9L185.7-61.1L185.6-61.2L185.5-61.4L185.4-61.5L185.3-61.7L185.2-61.8L185.1-62L185-62.1L184.8-62.3L184.7-62.4L184.6-62.6L184.5-62.7L184.3-62.9L184.2-63L184.1-63.2L183.9-63.4L183.8-63.5L183.7-63.7L183.5-63.8L183.4-64L183.2-64.1L183.1-64.3L183-64.4L182.8-64.6L182.7-64.7L182.6-64.9L182.4-65L182.3-65.2L182.2-65.3L182.1-65.5L181.9-65.6L181.8-65.8L181.7-66L181.6-66.1L181.5-66.3L181.4-66.4L181.3-66.6L181.2-66.7L181.2-66.9L181.1-67L181-67.2L180.9-67.3L180.9-67.5L180.8-67.6L180.7-67.8L180.7-67.9L180.6-68.1L180.6-68.2L180.5-68.4L180.5-68.6L180.4-68.7L180.4-68.9L180.4-69L180.3-69.2L180.3-69.3L180.3-69.5L180.2-69.6L180.2-69.8L180.2-69.9L180.2-70.1L180.1-70.2L180.1-70.4L180.1-70.5L180.1-70.7L180.1-70.8L180.1-71L180.1-71.1L180.1-71.3L180.1-71.5L180.1-71.6L180-71.8L180-71.9L180-72.1L180-72.2L180-72.4L180-72.5L179.9-72.7L179.9-72.8L179.8-73L179.8-73.1L179.7-73.3L179.6-73.4L179.5-73.6L179.4-73.7L179.3-73.9L179.1-74.1L179-74.2L178.9-74.4L178.7-74.5L178.6-74.7L178.4-74.8L178.2-75L178.1-75.1L177.9-75.3L177.8-75.4L177.7-75.6L177.6-75.7L177.5-75.9L177.4-76L177.4-76.2L177.4-76.3L177.5-76.5L177.5-76.7L177.7-76.8L177.8-77L178-77.1L178.3-77.3L178.6-77.4L178.9-77.6L179.3-77.7L179.7-77.9L180.2-78L180.7-78.2L181.2-78.3L181.8-78.5L182.3-78.6L182.9-78.8L183.5-78.9L184.2-79.1L184.8-79.3L185.4-79.4L186-79.6L195.1-79.6L195.1-79.6L195.1-79.6L204.1-79.6L204.7-79.4L205.4-79.3L206-79.1L206.6-78.9L207.2-78.8L207.8-78.6L208.4-78.5L208.9-78.3L209.5-78.2L210-78L210.4-77.9L210.8-77.7L211.2-77.6L211.6-77.4L211.9-77.3L212.1-77.1L212.3-77L212.5-76.8L212.6-76.7L212.7-76.5L212.7-76.3L212.7-76.2L212.7-76L212.6-75.9L212.6-75.7L212.5-75.6L212.3-75.4L212.2-75.3L212.1-75.1L211.9-75L211.7-74.8L211.6-74.7L211.4-74.5L211.3-74.4L211.1-74.2L211-74.1L210.9-73.9L210.8-73.7L210.6-73.6L210.6-73.4L210.5-73.3L210.4-73.1L210.3-73L210.3-72.8L210.2-72.7L210.2-72.5L210.2-72.4L210.1-72.2L210.1-72.1L210.1-71.9L210.1-71.8L210.1-71.6L210.1-71.5L210.1-71.3L210.1-71.1L210.1-71L210.1-70.8L210-70.7L210-70.5L210-70.4L210-70.2L210-70.1L210-69.9L209.9-69.8L209.9-69.6L209.9-69.5L209.9-69.3L209.8-69.2L209.8-69L209.8-68.9L209.7-68.7L209.7-68.6L209.6-68.4L209.6-68.2L209.5-68.1L209.5-67.9L209.4-67.8L209.3-67.6L209.3-67.5L209.2-67.3L209.1-67.2L209.1-67L209-66.9L208.9-66.7L208.8-66.6L208.7-66.4L208.6-66.3L208.5-66.1L208.4-66L208.3-65.8L208.2-65.6L208.1-65.5L208-65.3L207.8-65.2L207.7-65L207.6-64.9L207.5-64.7L207.3-64.6L207.2-64.4L207-64.3L206.9-64.1L206.8-64L206.6-63.8L206.5-63.7L206.3-63.5L206.2-63.4L206.1-63.2L205.9-63L205.8-62.9L205.7-62.7L205.5-62.6L205.4-62.4L205.3-62.3L205.2-62.1L205.1-62L205-61.8L204.9-61.7L204.8-61.5L204.7-61.4L204.6-61.2L204.5-61.1L204.4-60.9L204.3-60.8L204.2-60.6L204.2-60.4L204.1-60.3L204-60.1L204-60L203.9-59.8L203.8-59.7L203.8-59.5L203.7-59.4L203.6-59.2L203.6-59.1L203.5-58.9L203.4-58.8L203.4-58.6L203.3-58.5L203.2-58.3L203.1-58.2L203-58L202.9-57.8L202.8-57.7L202.7-57.5L202.6-57.4L202.5-57.2L202.4-57.1L202.2-56.9L202.1-56.8L202-56.6L201.8-56.5L201.7-56.3L201.5-56.2L201.4-56L201.2-55.9L201-55.7L200.9-55.6L200.7-55.4L200.5-55.2L200.4-55.1L200.2-54.9L200.1-54.8L199.9-54.6L199.7-54.5L199.6-54.3L199.4-54.2L199.3-54L199.1-53.9L199-53.7L198.9-53.6L198.7-53.4L198.6-53.3L198.5-53.1L198.4-53L198.3-52.8L198.2-52.6L198.1-52.5L198.1-52.3L198-52.2L197.9-52L197.9-51.9L197.8-51.7L197.8-51.6L197.7-51.4L197.7-51.3L197.7-51.1L197.7-51L197.6-50.8L197.6-50.7L197.6-50.5L197.6-50.4L197.6-50.2L197.6-50L197.6-49.9L197.6-49.7L197.6-49.6L197.6-49.4L197.5-49.3L197.5-49.1L197.5-49L197.5-48.8L197.5-48.7L197.4-48.5L197.4-48.4L197.3-48.2L197.3-48.1L197.3-47.9L197.2-47.8L197.2-47.6L197.1-47.4L197-47.3L197-47.1L196.9-47L196.9-46.8L196.8-46.7L196.7-46.5L196.6-46.4L196.6-46.2L196.5-46.1L196.4-45.9L196.3-45.8L196.3-45.6L196.2-45.5L196.1-45.3L196.1-45.2L196-45L195.9-44.8L195.9-44.7L195.8-44.5L195.8-44.4L195.7-44.2L195.7-44.1L195.6-43.9L195.6-43.8L195.5-43.6L195.5-43.5L195.4-43.3L195.4-43.2L195.4-43L195.1-43z" style="stroke:#3a3a3a;stroke-width:0.85"/>
+</defs>
+<g>
+<use xlink:href="#m07dc0618f3" x="0" y="547.3" style="fill:var(--cmap-s18, #365C8D);stroke:#3a3a3a;stroke-width:0.85"/>
+</g>
+</g>
+<g id="text_70">
+<text style="font-style:italic;font-size:10px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="48.8" y="446.4" transform="rotate(-0 48.770868 446.363579)">IND-C3</text>
+</g>
+<g id="line2d_90">
+<path d="M69 461.8L69 459.1L111 459.1L111 461.8" style="fill:none;stroke:#222222;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="text_71">
+<text style="font-size:8.8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="90" y="456.5" transform="rotate(-0 89.971024 456.467752)">**</text>
+</g>
+<g id="line2d_91">
+<path d="M153 461.8L153 459.1L195.1 459.1L195.1 461.8" style="fill:none;stroke:#222222;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="text_72">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="174.1" y="456.5" transform="rotate(-0 174.052976 456.466318)">****</text>
+</g>
+</g>
+<g id="axes_6">
+<g id="patch_17">
+<path d="M262.8 352.5L435.2 352.5L435.2 288.4L262.8 288.4z" style="fill:#ffffff"/>
+</g>
+<g id="matplotlib.axis_11"/>
+<g id="matplotlib.axis_12">
+<g id="ytick_21">
+<g id="line2d_92">
+<g>
+<use xlink:href="#m9ee95f0a42" x="262.8" y="351.7" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_73">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="257.3" y="355.4" transform="rotate(-0 257.3 355.438034)">0</text>
+</g>
+</g>
+<g id="ytick_22">
+<g id="line2d_93">
+<g>
+<use xlink:href="#m9ee95f0a42" x="262.8" y="331.3" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_74">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="257.3" y="335" transform="rotate(-0 257.3 335.021219)">2</text>
+</g>
+</g>
+<g id="ytick_23">
+<g id="line2d_94">
+<g>
+<use xlink:href="#m9ee95f0a42" x="262.8" y="310.9" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_75">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="257.3" y="314.6" transform="rotate(-0 257.3 314.604404)">4</text>
+</g>
+</g>
+<g id="ytick_24">
+<g id="line2d_95">
+<g>
+<use xlink:href="#m9ee95f0a42" x="262.8" y="290.5" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_76">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="257.3" y="294.2" transform="rotate(-0 257.3 294.187589)">6</text>
+</g>
+</g>
+</g>
+<g id="patch_18">
+<path d="M262.8 352.5L262.8 288.4" style="fill:none;stroke:#222222;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_19">
+<path d="M262.8 352.5L435.2 352.5" style="fill:none;stroke:#222222;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="FillBetweenPolyCollection_9">
+<defs>
+<path id="mb2a43fabe6" d="M285.9-196.7L285.9-196.7L284.9-196.7L284.8-196.7L284.8-196.7L284.7-196.8L284.6-196.8L284.6-196.9L284.5-196.9L284.4-197L284.4-197L284.3-197.1L284.2-197.1L284.1-197.1L284.1-197.2L284-197.2L283.9-197.3L283.8-197.3L283.7-197.4L283.6-197.4L283.5-197.4L283.4-197.5L283.3-197.5L283.2-197.6L283.1-197.6L283-197.7L282.9-197.7L282.8-197.8L282.7-197.8L282.6-197.8L282.5-197.9L282.4-197.9L282.3-198L282.2-198L282.1-198.1L282-198.1L281.9-198.1L281.8-198.2L281.7-198.2L281.6-198.3L281.5-198.3L281.4-198.4L281.3-198.4L281.2-198.4L281.1-198.5L281-198.5L281-198.6L280.9-198.6L280.8-198.7L280.7-198.7L280.6-198.8L280.5-198.8L280.4-198.8L280.4-198.9L280.3-198.9L280.2-199L280.1-199L280.1-199.1L280-199.1L279.9-199.1L279.9-199.2L279.8-199.2L279.7-199.3L279.7-199.3L279.6-199.4L279.6-199.4L279.5-199.4L279.4-199.5L279.4-199.5L279.3-199.6L279.3-199.6L279.2-199.7L279.2-199.7L279.1-199.8L279.1-199.8L279-199.8L278.9-199.9L278.9-199.9L278.8-200L278.7-200L278.7-200.1L278.6-200.1L278.5-200.1L278.5-200.2L278.4-200.2L278.3-200.3L278.2-200.3L278.1-200.4L278.1-200.4L278-200.5L277.9-200.5L277.8-200.5L277.7-200.6L277.6-200.6L277.4-200.7L277.3-200.7L277.2-200.8L277.1-200.8L276.9-200.8L276.8-200.9L276.7-200.9L276.5-201L276.4-201L276.2-201.1L276.1-201.1L275.9-201.1L275.8-201.2L275.6-201.2L275.4-201.3L275.3-201.3L275.1-201.4L274.9-201.4L274.8-201.5L274.6-201.5L274.4-201.5L274.2-201.6L274-201.6L273.9-201.7L273.7-201.7L273.5-201.8L273.3-201.8L273.1-201.8L272.9-201.9L272.8-201.9L272.6-202L272.4-202L272.2-202.1L272.1-202.1L271.9-202.2L271.7-202.2L271.6-202.2L271.4-202.3L271.3-202.3L271.1-202.4L271-202.4L270.8-202.5L270.7-202.5L270.6-202.5L270.4-202.6L270.3-202.6L270.2-202.7L270.1-202.7L270-202.8L269.9-202.8L269.8-202.8L269.7-202.9L269.6-202.9L269.6-203L269.5-203L269.4-203.1L269.4-203.1L269.3-203.2L269.3-203.2L269.2-203.2L269.2-203.3L269.2-203.3L269.2-203.4L269.1-203.4L269.1-203.5L269.1-203.5L269.1-203.5L269.1-203.6L269.1-203.6L269.1-203.7L269.1-203.7L269.2-203.8L269.2-203.8L269.2-203.9L269.2-203.9L269.3-203.9L269.3-204L269.4-204L269.4-204.1L269.5-204.1L269.5-204.2L269.6-204.2L269.6-204.2L269.7-204.3L269.8-204.3L269.9-204.4L269.9-204.4L270-204.5L270.1-204.5L270.2-204.5L270.3-204.6L270.4-204.6L270.6-204.7L270.7-204.7L270.8-204.8L270.9-204.8L271.1-204.9L271.2-204.9L271.4-204.9L271.5-205L271.7-205L271.8-205.1L272-205.1L272.2-205.2L272.4-205.2L272.6-205.2L272.8-205.3L273-205.3L273.2-205.4L273.4-205.4L273.6-205.5L273.8-205.5L274-205.5L274.3-205.6L274.5-205.6L274.8-205.7L275-205.7L275.2-205.8L275.5-205.8L275.8-205.9L276-205.9L276.3-205.9L276.5-206L276.8-206L277.1-206.1L277.3-206.1L277.6-206.2L277.8-206.2L278.1-206.2L278.4-206.3L278.6-206.3L278.9-206.4L279.1-206.4L279.4-206.5L279.6-206.5L279.9-206.6L280.1-206.6L280.4-206.6L280.6-206.7L280.8-206.7L281.1-206.8L281.3-206.8L281.5-206.9L281.7-206.9L281.9-206.9L282.1-207L282.3-207L282.5-207.1L285.9-207.1L285.9-207.1L285.9-207.1L289.4-207.1L289.5-207L289.7-207L289.9-206.9L290.1-206.9L290.4-206.9L290.6-206.8L290.8-206.8L291-206.7L291.2-206.7L291.5-206.6L291.7-206.6L292-206.6L292.2-206.5L292.5-206.5L292.7-206.4L293-206.4L293.2-206.3L293.5-206.3L293.7-206.2L294-206.2L294.3-206.2L294.5-206.1L294.8-206.1L295.1-206L295.3-206L295.6-205.9L295.8-205.9L296.1-205.9L296.3-205.8L296.6-205.8L296.8-205.7L297.1-205.7L297.3-205.6L297.6-205.6L297.8-205.5L298-205.5L298.2-205.5L298.5-205.4L298.7-205.4L298.9-205.3L299.1-205.3L299.3-205.2L299.5-205.2L299.7-205.2L299.8-205.1L300-205.1L300.2-205L300.3-205L300.5-204.9L300.6-204.9L300.8-204.9L300.9-204.8L301-204.8L301.2-204.7L301.3-204.7L301.4-204.6L301.5-204.6L301.6-204.5L301.7-204.5L301.8-204.5L301.9-204.4L302-204.4L302.1-204.3L302.1-204.3L302.2-204.2L302.3-204.2L302.3-204.2L302.4-204.1L302.4-204.1L302.5-204L302.5-204L302.6-203.9L302.6-203.9L302.6-203.9L302.7-203.8L302.7-203.8L302.7-203.7L302.7-203.7L302.7-203.6L302.7-203.6L302.7-203.5L302.7-203.5L302.7-203.5L302.7-203.4L302.7-203.4L302.7-203.3L302.6-203.3L302.6-203.2L302.6-203.2L302.5-203.2L302.5-203.1L302.4-203.1L302.3-203L302.3-203L302.2-202.9L302.1-202.9L302-202.8L301.9-202.8L301.8-202.8L301.7-202.7L301.6-202.7L301.5-202.6L301.4-202.6L301.3-202.5L301.1-202.5L301-202.5L300.9-202.4L300.7-202.4L300.6-202.3L300.4-202.3L300.3-202.2L300.1-202.2L299.9-202.2L299.8-202.1L299.6-202.1L299.4-202L299.3-202L299.1-201.9L298.9-201.9L298.7-201.8L298.5-201.8L298.4-201.8L298.2-201.7L298-201.7L297.8-201.6L297.6-201.6L297.4-201.5L297.3-201.5L297.1-201.5L296.9-201.4L296.7-201.4L296.6-201.3L296.4-201.3L296.2-201.2L296.1-201.2L295.9-201.1L295.8-201.1L295.6-201.1L295.5-201L295.3-201L295.2-200.9L295-200.9L294.9-200.8L294.8-200.8L294.6-200.8L294.5-200.7L294.4-200.7L294.3-200.6L294.2-200.6L294.1-200.5L294-200.5L293.9-200.5L293.8-200.4L293.7-200.4L293.6-200.3L293.5-200.3L293.5-200.2L293.4-200.2L293.3-200.1L293.2-200.1L293.2-200.1L293.1-200L293-200L293-199.9L292.9-199.9L292.9-199.8L292.8-199.8L292.7-199.8L292.7-199.7L292.6-199.7L292.6-199.6L292.5-199.6L292.5-199.5L292.4-199.5L292.3-199.4L292.3-199.4L292.2-199.4L292.2-199.3L292.1-199.3L292-199.2L292-199.2L291.9-199.1L291.8-199.1L291.8-199.1L291.7-199L291.6-199L291.6-198.9L291.5-198.9L291.4-198.8L291.3-198.8L291.2-198.8L291.2-198.7L291.1-198.7L291-198.6L290.9-198.6L290.8-198.5L290.7-198.5L290.6-198.4L290.5-198.4L290.4-198.4L290.3-198.3L290.2-198.3L290.1-198.2L290-198.2L289.9-198.1L289.8-198.1L289.7-198.1L289.6-198L289.5-198L289.4-197.9L289.3-197.9L289.2-197.8L289.1-197.8L289-197.8L288.9-197.7L288.8-197.7L288.7-197.6L288.6-197.6L288.5-197.5L288.4-197.5L288.3-197.4L288.2-197.4L288.1-197.4L288.1-197.3L288-197.3L287.9-197.2L287.8-197.2L287.7-197.1L287.6-197.1L287.6-197.1L287.5-197L287.4-197L287.3-196.9L287.3-196.9L287.2-196.8L287.1-196.8L287.1-196.7L287-196.7L287-196.7L285.9-196.7z" style="stroke:#3a3a3a;stroke-width:0.85"/>
+</defs>
+<g>
+<use xlink:href="#mb2a43fabe6" x="0" y="547.3" style="fill:var(--cmap-s18, #365C8D);stroke:#3a3a3a;stroke-width:0.85"/>
+</g>
+</g>
+<g id="FillBetweenPolyCollection_10">
+<defs>
+<path id="m14050920d1" d="M328-195.6L328-195.6L320.2-195.6L319.4-195.7L318.6-195.8L317.8-195.9L317.1-196L316.3-196.1L315.6-196.3L315-196.4L314.4-196.5L313.8-196.6L313.4-196.7L313-196.8L312.8-196.9L312.6-197L312.5-197.1L312.6-197.2L312.7-197.3L313-197.4L313.3-197.5L313.8-197.6L314.3-197.7L314.9-197.8L315.5-197.9L316.2-198L316.9-198.1L317.7-198.2L318.4-198.3L319.1-198.4L319.9-198.5L320.6-198.6L321.3-198.7L321.9-198.8L322.5-198.9L323-199L323.4-199.1L323.8-199.2L324.1-199.3L324.4-199.4L324.6-199.5L324.7-199.6L324.8-199.7L324.7-199.8L324.6-199.9L324.5-200L324.3-200.1L324-200.2L323.6-200.3L323.2-200.4L322.8-200.5L322.3-200.6L321.7-200.7L321.1-200.8L320.5-200.9L319.8-201L319.1-201.1L318.4-201.2L317.6-201.3L316.9-201.4L316.2-201.5L315.5-201.6L314.8-201.7L314.1-201.8L313.5-201.9L312.9-202L312.4-202.1L311.9-202.2L311.5-202.4L311.2-202.5L311-202.6L310.8-202.7L310.7-202.8L310.7-202.9L310.8-203L311-203.1L311.3-203.2L311.7-203.3L312.1-203.4L312.6-203.5L313.1-203.6L313.7-203.7L314.3-203.8L315-203.9L315.7-204L316.4-204.1L317.1-204.2L317.8-204.3L318.5-204.4L319.2-204.5L319.9-204.6L320.5-204.7L321.1-204.8L321.6-204.9L322.1-205L322.6-205.1L323-205.2L323.3-205.3L323.6-205.4L323.8-205.5L324-205.6L324.1-205.7L324.2-205.8L324.2-205.9L324.1-206L324-206.1L323.8-206.2L323.6-206.3L323.4-206.4L323.1-206.5L322.8-206.6L322.5-206.7L322.1-206.8L321.7-206.9L321.4-207L321-207.1L320.6-207.2L320.2-207.3L319.8-207.4L319.4-207.5L319.1-207.6L318.8-207.7L318.5-207.8L318.3-207.9L318.1-208L317.9-208.1L317.8-208.2L317.8-208.3L317.8-208.4L317.8-208.6L317.9-208.7L318.1-208.8L318.3-208.9L318.5-209L318.8-209.1L319.1-209.2L319.4-209.3L319.8-209.4L320.2-209.5L320.6-209.6L321-209.7L321.4-209.8L321.9-209.9L322.3-210L322.7-210.1L323.1-210.2L323.5-210.3L323.8-210.4L324.2-210.5L324.5-210.6L324.8-210.7L325-210.8L325.3-210.9L325.5-211L325.7-211.1L325.8-211.2L326-211.3L326.1-211.4L326.2-211.5L326.2-211.6L326.3-211.7L326.3-211.8L326.3-211.9L326.3-212L326.2-212.1L326.2-212.2L326.1-212.3L326.1-212.4L326-212.5L325.9-212.6L325.8-212.7L325.8-212.8L325.7-212.9L325.6-213L325.5-213.1L325.4-213.2L325.3-213.3L325.2-213.4L325.1-213.5L325-213.6L325-213.7L324.9-213.8L324.9-213.9L324.8-214L324.8-214.1L324.7-214.2L324.7-214.3L324.7-214.4L324.7-214.5L324.7-214.7L324.7-214.8L324.7-214.9L324.8-215L324.8-215.1L324.9-215.2L324.9-215.3L325-215.4L325.1-215.5L325.2-215.6L325.3-215.7L325.4-215.8L325.5-215.9L325.6-216L325.7-216.1L325.8-216.2L325.9-216.3L326-216.4L326.1-216.5L326.2-216.6L326.3-216.7L326.4-216.8L326.5-216.9L326.6-217L326.7-217.1L326.8-217.2L326.9-217.3L327-217.4L327.1-217.5L327.2-217.6L327.2-217.7L327.3-217.8L327.4-217.9L327.4-218L327.5-218.1L327.5-218.2L327.6-218.3L327.6-218.4L327.7-218.5L327.7-218.6L327.7-218.7L327.8-218.8L327.8-218.9L327.8-219L327.8-219.1L327.8-219.2L327.9-219.3L327.9-219.4L327.9-219.5L327.9-219.6L327.9-219.7L327.9-219.8L327.9-219.9L328-219.9L328-219.9L328-219.9L328-219.9L328-219.8L328-219.7L328-219.6L328-219.5L328.1-219.4L328.1-219.3L328.1-219.2L328.1-219.1L328.1-219L328.2-218.9L328.2-218.8L328.2-218.7L328.2-218.6L328.3-218.5L328.3-218.4L328.4-218.3L328.4-218.2L328.5-218.1L328.5-218L328.6-217.9L328.6-217.8L328.7-217.7L328.8-217.6L328.8-217.5L328.9-217.4L329-217.3L329.1-217.2L329.2-217.1L329.3-217L329.4-216.9L329.5-216.8L329.6-216.7L329.7-216.6L329.8-216.5L329.9-216.4L330-216.3L330.1-216.2L330.3-216.1L330.4-216L330.5-215.9L330.6-215.8L330.7-215.7L330.7-215.6L330.8-215.5L330.9-215.4L331-215.3L331-215.2L331.1-215.1L331.1-215L331.2-214.9L331.2-214.8L331.2-214.7L331.2-214.5L331.2-214.4L331.2-214.3L331.2-214.2L331.2-214.1L331.1-214L331.1-213.9L331-213.8L331-213.7L330.9-213.6L330.8-213.5L330.7-213.4L330.6-213.3L330.5-213.2L330.4-213.1L330.4-213L330.3-212.9L330.2-212.8L330.1-212.7L330-212.6L329.9-212.5L329.8-212.4L329.8-212.3L329.7-212.2L329.7-212.1L329.7-212L329.6-211.9L329.7-211.8L329.7-211.7L329.7-211.6L329.8-211.5L329.9-211.4L330-211.3L330.1-211.2L330.3-211.1L330.4-211L330.7-210.9L330.9-210.8L331.2-210.7L331.5-210.6L331.8-210.5L332.1-210.4L332.5-210.3L332.9-210.2L333.3-210.1L333.7-210L334.1-209.9L334.5-209.8L334.9-209.7L335.3-209.6L335.7-209.5L336.1-209.4L336.5-209.3L336.8-209.2L337.1-209.1L337.4-209L337.7-208.9L337.8-208.8L338-208.7L338.1-208.6L338.1-208.4L338.1-208.3L338.1-208.2L338-208.1L337.8-208L337.6-207.9L337.4-207.8L337.1-207.7L336.8-207.6L336.5-207.5L336.1-207.4L335.8-207.3L335.4-207.2L335-207.1L334.6-207L334.2-206.9L333.8-206.8L333.4-206.7L333.1-206.6L332.8-206.5L332.5-206.4L332.3-206.3L332.1-206.2L331.9-206.1L331.8-206L331.8-205.9L331.8-205.8L331.8-205.7L331.9-205.6L332.1-205.5L332.3-205.4L332.6-205.3L332.9-205.2L333.3-205.1L333.8-205L334.3-204.9L334.8-204.8L335.4-204.7L336.1-204.6L336.7-204.5L337.4-204.4L338.1-204.3L338.8-204.2L339.5-204.1L340.2-204L340.9-203.9L341.6-203.8L342.2-203.7L342.8-203.6L343.4-203.5L343.9-203.4L344.3-203.3L344.6-203.2L344.9-203.1L345.1-203L345.2-202.9L345.2-202.8L345.1-202.7L345-202.6L344.7-202.5L344.4-202.4L344-202.2L343.6-202.1L343-202L342.5-201.9L341.8-201.8L341.2-201.7L340.5-201.6L339.7-201.5L339-201.4L338.3-201.3L337.5-201.2L336.8-201.1L336.1-201L335.5-200.9L334.8-200.8L334.2-200.7L333.7-200.6L333.2-200.5L332.7-200.4L332.3-200.3L332-200.2L331.7-200.1L331.4-200L331.3-199.9L331.2-199.8L331.2-199.7L331.2-199.6L331.3-199.5L331.5-199.4L331.8-199.3L332.1-199.2L332.5-199.1L333-199L333.5-198.9L334.1-198.8L334.7-198.7L335.3-198.6L336-198.5L336.8-198.4L337.5-198.3L338.3-198.2L339-198.1L339.7-198L340.4-197.9L341.1-197.8L341.6-197.7L342.2-197.6L342.6-197.5L342.9-197.4L343.2-197.3L343.3-197.2L343.4-197.1L343.3-197L343.2-196.9L342.9-196.8L342.5-196.7L342.1-196.6L341.6-196.5L341-196.4L340.3-196.3L339.6-196.1L338.8-196L338.1-195.9L337.3-195.8L336.5-195.7L335.8-195.6L328-195.6z" style="stroke:#3a3a3a;stroke-width:0.85"/>
+</defs>
+<g>
+<use xlink:href="#m14050920d1" x="0" y="547.3" style="fill:var(--cmap-s18, #365C8D);stroke:#3a3a3a;stroke-width:0.85"/>
+</g>
+</g>
+<g id="line2d_96">
+<path d="M354.9 351.7L385.1 351.7" style="fill:none;stroke:#4a4a4a;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="line2d_97">
+<path d="M370 351.7L370 343.7" style="fill:none;stroke:#4a4a4a;stroke-width:0.75;stroke-linecap:square"/>
+</g>
+<g id="line2d_98">
+<path d="M367.1 343.7L372.9 343.7" style="fill:none;stroke:#4a4a4a;stroke-width:0.75;stroke-linecap:square"/>
+</g>
+<g id="line2d_99">
+<path d="M368.7 350.9L371.3 350.9" clip-path="url(#p34deb3ad22)" style="fill:none;stroke:#4a4a4a;stroke-width:0.65;stroke-linecap:square"/>
+</g>
+<g id="FillBetweenPolyCollection_11">
+<defs>
+<path id="m81d77067ea" d="M412-195.6L412-195.6L403.8-195.6L403.4-195.7L403-195.7L402.6-195.8L402.2-195.8L401.8-195.9L401.4-195.9L401-196L400.6-196L400.2-196.1L399.8-196.1L399.5-196.2L399.1-196.2L398.7-196.3L398.4-196.3L398.1-196.4L397.8-196.4L397.5-196.5L397.2-196.5L397-196.6L396.7-196.6L396.5-196.7L396.3-196.7L396.1-196.8L396-196.8L395.9-196.9L395.8-196.9L395.7-197L395.7-197L395.6-197.1L395.7-197.1L395.7-197.2L395.8-197.2L395.8-197.3L395.9-197.3L396.1-197.4L396.2-197.4L396.4-197.5L396.6-197.5L396.9-197.6L397.1-197.6L397.4-197.7L397.6-197.7L397.9-197.8L398.3-197.8L398.6-197.9L398.9-197.9L399.3-197.9L399.6-198L400-198L400.4-198.1L400.7-198.1L401.1-198.2L401.5-198.2L401.9-198.3L402.3-198.3L402.6-198.4L403-198.4L403.4-198.5L403.7-198.5L404.1-198.6L404.4-198.6L404.8-198.7L405.1-198.7L405.4-198.8L405.7-198.8L406-198.9L406.3-198.9L406.5-199L406.8-199L407-199.1L407.2-199.1L407.4-199.2L407.6-199.2L407.8-199.3L407.9-199.3L408.1-199.4L408.2-199.4L408.3-199.5L408.4-199.5L408.5-199.6L408.5-199.6L408.6-199.7L408.6-199.7L408.6-199.8L408.6-199.8L408.6-199.9L408.6-199.9L408.6-200L408.5-200L408.5-200.1L408.4-200.1L408.3-200.2L408.2-200.2L408.1-200.3L408-200.3L407.8-200.4L407.7-200.4L407.6-200.5L407.4-200.5L407.2-200.6L407.1-200.6L406.9-200.7L406.7-200.7L406.5-200.7L406.3-200.8L406.1-200.8L405.9-200.9L405.6-200.9L405.4-201L405.2-201L404.9-201.1L404.7-201.1L404.5-201.2L404.2-201.2L404-201.3L403.7-201.3L403.5-201.4L403.2-201.4L403-201.5L402.7-201.5L402.5-201.6L402.2-201.6L402-201.7L401.8-201.7L401.5-201.8L401.3-201.8L401.1-201.9L400.8-201.9L400.6-202L400.4-202L400.2-202.1L400-202.1L399.8-202.2L399.6-202.2L399.4-202.3L399.3-202.3L399.1-202.4L398.9-202.4L398.8-202.5L398.6-202.5L398.5-202.6L398.4-202.6L398.3-202.7L398.2-202.7L398.1-202.8L398-202.8L397.9-202.9L397.9-202.9L397.8-203L397.8-203L397.7-203.1L397.7-203.1L397.7-203.2L397.7-203.2L397.7-203.3L397.7-203.3L397.7-203.4L397.7-203.4L397.7-203.5L397.8-203.5L397.8-203.5L397.8-203.6L397.9-203.6L397.9-203.7L398-203.7L398.1-203.8L398.1-203.8L398.2-203.9L398.3-203.9L398.3-204L398.4-204L398.5-204.1L398.5-204.1L398.6-204.2L398.7-204.2L398.8-204.3L398.8-204.3L398.9-204.4L399-204.4L399.1-204.5L399.1-204.5L399.2-204.6L399.3-204.6L399.4-204.7L399.4-204.7L399.5-204.8L399.6-204.8L399.7-204.9L399.8-204.9L399.8-205L399.9-205L400-205.1L400.1-205.1L400.2-205.2L400.3-205.2L400.4-205.3L400.5-205.3L400.6-205.4L400.7-205.4L400.8-205.5L400.9-205.5L401-205.6L401.1-205.6L401.3-205.7L401.4-205.7L401.5-205.8L401.7-205.8L401.8-205.9L402-205.9L402.2-206L402.4-206L402.5-206.1L402.7-206.1L402.9-206.2L403.1-206.2L403.3-206.3L403.5-206.3L403.7-206.3L403.9-206.4L404.1-206.4L404.4-206.5L404.6-206.5L404.8-206.6L405-206.6L405.3-206.7L405.5-206.7L405.7-206.8L406-206.8L406.2-206.9L406.4-206.9L406.7-207L406.9-207L407.1-207.1L407.3-207.1L407.5-207.2L407.7-207.2L408-207.3L408.2-207.3L408.4-207.4L412-207.4L412-207.4L412-207.4L415.7-207.4L415.9-207.3L416.1-207.3L416.3-207.2L416.6-207.2L416.8-207.1L417-207.1L417.2-207L417.4-207L417.7-206.9L417.9-206.9L418.1-206.8L418.4-206.8L418.6-206.7L418.8-206.7L419-206.6L419.3-206.6L419.5-206.5L419.7-206.5L419.9-206.4L420.2-206.4L420.4-206.3L420.6-206.3L420.8-206.3L421-206.2L421.2-206.2L421.4-206.1L421.6-206.1L421.7-206L421.9-206L422.1-205.9L422.2-205.9L422.4-205.8L422.5-205.8L422.7-205.7L422.8-205.7L423-205.6L423.1-205.6L423.2-205.5L423.3-205.5L423.4-205.4L423.5-205.4L423.6-205.3L423.7-205.3L423.8-205.2L423.9-205.2L424-205.1L424.1-205.1L424.2-205L424.3-205L424.3-204.9L424.4-204.9L424.5-204.8L424.6-204.8L424.6-204.7L424.7-204.7L424.8-204.6L424.9-204.6L424.9-204.5L425-204.5L425.1-204.4L425.2-204.4L425.2-204.3L425.3-204.3L425.4-204.2L425.5-204.2L425.6-204.1L425.6-204.1L425.7-204L425.8-204L425.8-203.9L425.9-203.9L426-203.8L426-203.8L426.1-203.7L426.2-203.7L426.2-203.6L426.3-203.6L426.3-203.5L426.3-203.5L426.4-203.5L426.4-203.4L426.4-203.4L426.4-203.3L426.4-203.3L426.4-203.2L426.4-203.2L426.4-203.1L426.4-203.1L426.3-203L426.3-203L426.2-202.9L426.2-202.9L426.1-202.8L426-202.8L425.9-202.7L425.8-202.7L425.7-202.6L425.6-202.6L425.4-202.5L425.3-202.5L425.2-202.4L425-202.4L424.8-202.3L424.7-202.3L424.5-202.2L424.3-202.2L424.1-202.1L423.9-202.1L423.7-202L423.5-202L423.3-201.9L423-201.9L422.8-201.8L422.6-201.8L422.3-201.7L422.1-201.7L421.8-201.6L421.6-201.6L421.4-201.5L421.1-201.5L420.9-201.4L420.6-201.4L420.4-201.3L420.1-201.3L419.9-201.2L419.6-201.2L419.4-201.1L419.1-201.1L418.9-201L418.7-201L418.5-200.9L418.2-200.9L418-200.8L417.8-200.8L417.6-200.7L417.4-200.7L417.2-200.7L417-200.6L416.9-200.6L416.7-200.5L416.5-200.5L416.4-200.4L416.2-200.4L416.1-200.3L416-200.3L415.9-200.2L415.8-200.2L415.7-200.1L415.6-200.1L415.6-200L415.5-200L415.5-199.9L415.5-199.9L415.5-199.8L415.5-199.8L415.5-199.7L415.5-199.7L415.6-199.6L415.6-199.6L415.7-199.5L415.8-199.5L415.9-199.4L416-199.4L416.2-199.3L416.3-199.3L416.5-199.2L416.7-199.2L416.9-199.1L417.1-199.1L417.3-199L417.6-199L417.8-198.9L418.1-198.9L418.4-198.8L418.7-198.8L419-198.7L419.3-198.7L419.7-198.6L420-198.6L420.4-198.5L420.7-198.5L421.1-198.4L421.5-198.4L421.8-198.3L422.2-198.3L422.6-198.2L423-198.2L423.4-198.1L423.7-198.1L424.1-198L424.5-198L424.8-197.9L425.2-197.9L425.5-197.9L425.8-197.8L426.1-197.8L426.4-197.7L426.7-197.7L427-197.6L427.2-197.6L427.5-197.5L427.7-197.5L427.8-197.4L428-197.4L428.1-197.3L428.3-197.3L428.3-197.2L428.4-197.2L428.4-197.1L428.4-197.1L428.4-197L428.4-197L428.3-196.9L428.2-196.9L428.1-196.8L428-196.8L427.8-196.7L427.6-196.7L427.4-196.6L427.1-196.6L426.9-196.5L426.6-196.5L426.3-196.4L426-196.4L425.7-196.3L425.3-196.3L425-196.2L424.6-196.2L424.3-196.1L423.9-196.1L423.5-196L423.1-196L422.7-195.9L422.3-195.9L421.9-195.8L421.5-195.8L421.1-195.7L420.7-195.7L420.3-195.6L412-195.6z" style="stroke:#3a3a3a;stroke-width:0.85"/>
+</defs>
+<g>
+<use xlink:href="#m81d77067ea" x="0" y="547.3" style="fill:var(--cmap-s18, #365C8D);stroke:#3a3a3a;stroke-width:0.85"/>
+</g>
+</g>
+<g id="text_77">
+<text style="font-style:italic;font-size:10px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="265.7" y="293.5" transform="rotate(-0 265.742868 293.532779)">IND-C4</text>
+</g>
+<g id="line2d_100">
+<path d="M285.9 308.9L285.9 306.3L328 306.3L328 308.9" style="fill:none;stroke:#222222;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="text_78">
+<text style="font-size:8.5px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="306.9" y="303.7" transform="rotate(-0 306.943024 303.712977)">***</text>
+</g>
+<g id="line2d_101">
+<path d="M370 308.9L370 306.3L412 306.3L412 308.9" style="fill:none;stroke:#222222;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="text_79">
+<text style="font-size:8.5px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="391" y="303.7" transform="rotate(-0 391.024976 303.712977)">**</text>
+</g>
+</g>
+<g id="axes_7">
+<g id="patch_20">
+<path d="M262.8 428.6L435.2 428.6L435.2 364.5L262.8 364.5z" style="fill:#ffffff"/>
+</g>
+<g id="matplotlib.axis_13">
+<g id="xtick_13">
+<g id="line2d_102">
+<g>
+<use xlink:href="#mea8ea09e99" x="285.9" y="428.6" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_80">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(266.2 455.3) rotate(-40)">对照1</text>
+</g>
+</g>
+<g id="xtick_14">
+<g id="line2d_103">
+<g>
+<use xlink:href="#mea8ea09e99" x="328" y="428.6" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_81">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(308.2 455.3) rotate(-40)">实验1</text>
+</g>
+</g>
+<g id="xtick_15">
+<g id="line2d_104">
+<g>
+<use xlink:href="#mea8ea09e99" x="370" y="428.6" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_82">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(350.3 455.3) rotate(-40)">对照2</text>
+</g>
+</g>
+<g id="xtick_16">
+<g id="line2d_105">
+<g>
+<use xlink:href="#mea8ea09e99" x="412" y="428.6" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_83">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(392.3 455.3) rotate(-40)">实验2</text>
+</g>
+</g>
+</g>
+<g id="matplotlib.axis_14">
+<g id="ytick_25">
+<g id="line2d_106">
+<g>
+<use xlink:href="#m9ee95f0a42" x="262.8" y="427.8" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_84">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="257.3" y="431.6" transform="rotate(-0 257.3 431.567234)">0</text>
+</g>
+</g>
+<g id="ytick_26">
+<g id="line2d_107">
+<g>
+<use xlink:href="#m9ee95f0a42" x="262.8" y="407.4" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_85">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="257.3" y="411.2" transform="rotate(-0 257.3 411.150419)">2</text>
+</g>
+</g>
+<g id="ytick_27">
+<g id="line2d_108">
+<g>
+<use xlink:href="#m9ee95f0a42" x="262.8" y="387" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_86">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="257.3" y="390.7" transform="rotate(-0 257.3 390.733604)">4</text>
+</g>
+</g>
+<g id="ytick_28">
+<g id="line2d_109">
+<g>
+<use xlink:href="#m9ee95f0a42" x="262.8" y="366.6" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_87">
+<text style="font-size:9.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="257.3" y="370.3" transform="rotate(-0 257.3 370.316789)">6</text>
+</g>
+</g>
+</g>
+<g id="patch_21">
+<path d="M262.8 428.6L262.8 364.5" style="fill:none;stroke:#222222;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_22">
+<path d="M262.8 428.6L435.2 428.6" style="fill:none;stroke:#222222;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="FillBetweenPolyCollection_12">
+<defs>
+<path id="m441ff1c079" d="M285.9-119.5L285.9-119.5L274.9-119.5L274.7-119.5L274.4-119.6L274.1-119.6L273.9-119.6L273.6-119.7L273.4-119.7L273.1-119.7L272.9-119.8L272.7-119.8L272.5-119.8L272.3-119.9L272.1-119.9L271.9-119.9L271.7-120L271.6-120L271.4-120L271.3-120.1L271.2-120.1L271.1-120.1L271-120.2L270.9-120.2L270.9-120.2L270.8-120.2L270.8-120.3L270.8-120.3L270.8-120.3L270.8-120.4L270.8-120.4L270.9-120.4L270.9-120.5L271-120.5L271.1-120.5L271.2-120.6L271.3-120.6L271.4-120.6L271.6-120.7L271.7-120.7L271.9-120.7L272.1-120.8L272.3-120.8L272.5-120.8L272.7-120.9L272.9-120.9L273.1-120.9L273.4-121L273.6-121L273.9-121L274.1-121L274.4-121.1L274.6-121.1L274.9-121.1L275.2-121.2L275.5-121.2L275.8-121.2L276-121.3L276.3-121.3L276.6-121.3L276.9-121.4L277.2-121.4L277.5-121.4L277.7-121.5L278-121.5L278.3-121.5L278.6-121.6L278.8-121.6L279.1-121.6L279.4-121.7L279.6-121.7L279.9-121.7L280.1-121.8L280.3-121.8L280.6-121.8L280.8-121.9L281-121.9L281.2-121.9L281.4-121.9L281.6-122L281.8-122L282-122L282.2-122.1L282.4-122.1L282.5-122.1L282.7-122.2L282.8-122.2L283-122.2L283.1-122.3L283.2-122.3L283.3-122.3L283.4-122.4L283.5-122.4L283.6-122.4L283.7-122.5L283.8-122.5L283.9-122.5L283.9-122.6L284-122.6L284-122.6L284.1-122.7L284.1-122.7L284.1-122.7L284.1-122.7L284.2-122.8L284.2-122.8L284.2-122.8L284.2-122.9L284.2-122.9L284.1-122.9L284.1-123L284.1-123L284.1-123L284-123.1L284-123.1L283.9-123.1L283.9-123.2L283.8-123.2L283.8-123.2L283.7-123.3L283.6-123.3L283.5-123.3L283.5-123.4L283.4-123.4L283.3-123.4L283.2-123.5L283.1-123.5L283-123.5L282.9-123.5L282.8-123.6L282.7-123.6L282.6-123.6L282.4-123.7L282.3-123.7L282.2-123.7L282.1-123.8L281.9-123.8L281.8-123.8L281.7-123.9L281.5-123.9L281.4-123.9L281.2-124L281.1-124L280.9-124L280.8-124.1L280.7-124.1L280.5-124.1L280.4-124.2L280.2-124.2L280.1-124.2L279.9-124.3L279.8-124.3L279.6-124.3L279.5-124.3L279.3-124.4L279.2-124.4L279-124.4L278.9-124.5L278.7-124.5L278.6-124.5L278.4-124.6L278.3-124.6L278.2-124.6L278-124.7L277.9-124.7L277.8-124.7L277.7-124.8L277.6-124.8L277.5-124.8L277.3-124.9L277.2-124.9L277.1-124.9L277.1-125L277-125L276.9-125L276.8-125.1L276.7-125.1L276.7-125.1L276.6-125.1L276.6-125.2L276.5-125.2L276.5-125.2L276.4-125.3L276.4-125.3L276.4-125.3L276.4-125.4L276.4-125.4L276.4-125.4L276.4-125.5L276.4-125.5L276.4-125.5L276.4-125.6L276.5-125.6L276.5-125.6L276.5-125.7L276.6-125.7L276.6-125.7L276.7-125.8L276.8-125.8L276.8-125.8L276.9-125.9L277-125.9L277.1-125.9L277.2-126L277.3-126L277.4-126L277.5-126L277.6-126.1L277.7-126.1L277.8-126.1L278-126.2L278.1-126.2L278.2-126.2L278.4-126.3L278.5-126.3L278.6-126.3L278.8-126.4L278.9-126.4L279.1-126.4L279.2-126.5L279.4-126.5L279.5-126.5L279.7-126.6L279.8-126.6L280-126.6L280.1-126.7L280.3-126.7L280.4-126.7L280.6-126.8L280.7-126.8L280.9-126.8L281-126.8L281.2-126.9L281.3-126.9L281.5-126.9L281.6-127L281.7-127L281.9-127L282-127.1L282.2-127.1L282.3-127.1L282.4-127.2L285.9-127.2L285.9-127.2L285.9-127.2L289.4-127.2L289.6-127.1L289.7-127.1L289.8-127.1L290-127L290.1-127L290.2-127L290.4-126.9L290.5-126.9L290.7-126.9L290.8-126.8L291-126.8L291.1-126.8L291.3-126.8L291.4-126.7L291.6-126.7L291.7-126.7L291.9-126.6L292-126.6L292.2-126.6L292.3-126.5L292.5-126.5L292.6-126.5L292.8-126.4L292.9-126.4L293.1-126.4L293.2-126.3L293.3-126.3L293.5-126.3L293.6-126.2L293.8-126.2L293.9-126.2L294-126.1L294.1-126.1L294.2-126.1L294.4-126L294.5-126L294.6-126L294.7-126L294.8-125.9L294.8-125.9L294.9-125.9L295-125.8L295.1-125.8L295.1-125.8L295.2-125.7L295.3-125.7L295.3-125.7L295.4-125.6L295.4-125.6L295.4-125.6L295.4-125.5L295.5-125.5L295.5-125.5L295.5-125.4L295.5-125.4L295.5-125.4L295.5-125.3L295.4-125.3L295.4-125.3L295.4-125.2L295.3-125.2L295.3-125.2L295.2-125.1L295.2-125.1L295.1-125.1L295-125.1L295-125L294.9-125L294.8-125L294.7-124.9L294.6-124.9L294.5-124.9L294.4-124.8L294.3-124.8L294.2-124.8L294-124.7L293.9-124.7L293.8-124.7L293.7-124.6L293.5-124.6L293.4-124.6L293.3-124.5L293.1-124.5L293-124.5L292.8-124.4L292.7-124.4L292.5-124.4L292.4-124.3L292.2-124.3L292.1-124.3L291.9-124.3L291.8-124.2L291.6-124.2L291.5-124.2L291.3-124.1L291.2-124.1L291-124.1L290.9-124L290.8-124L290.6-124L290.5-123.9L290.3-123.9L290.2-123.9L290.1-123.8L289.9-123.8L289.8-123.8L289.7-123.7L289.5-123.7L289.4-123.7L289.3-123.6L289.2-123.6L289.1-123.6L289-123.5L288.8-123.5L288.7-123.5L288.6-123.5L288.6-123.4L288.5-123.4L288.4-123.4L288.3-123.3L288.2-123.3L288.2-123.3L288.1-123.2L288-123.2L288-123.2L287.9-123.1L287.9-123.1L287.8-123.1L287.8-123L287.7-123L287.7-123L287.7-122.9L287.7-122.9L287.7-122.9L287.7-122.8L287.7-122.8L287.7-122.8L287.7-122.7L287.7-122.7L287.8-122.7L287.8-122.7L287.8-122.6L287.9-122.6L287.9-122.6L288-122.5L288.1-122.5L288.1-122.5L288.2-122.4L288.3-122.4L288.4-122.4L288.5-122.3L288.6-122.3L288.8-122.3L288.9-122.2L289-122.2L289.2-122.2L289.3-122.1L289.5-122.1L289.7-122.1L289.8-122L290-122L290.2-122L290.4-121.9L290.6-121.9L290.8-121.9L291-121.9L291.3-121.8L291.5-121.8L291.7-121.8L292-121.7L292.2-121.7L292.5-121.7L292.7-121.6L293-121.6L293.3-121.6L293.6-121.5L293.8-121.5L294.1-121.5L294.4-121.4L294.7-121.4L295-121.4L295.2-121.3L295.5-121.3L295.8-121.3L296.1-121.2L296.4-121.2L296.7-121.2L296.9-121.1L297.2-121.1L297.5-121.1L297.7-121L298-121L298.2-121L298.5-121L298.7-120.9L298.9-120.9L299.2-120.9L299.4-120.8L299.6-120.8L299.8-120.8L299.9-120.7L300.1-120.7L300.3-120.7L300.4-120.6L300.5-120.6L300.6-120.6L300.7-120.5L300.8-120.5L300.9-120.5L301-120.4L301-120.4L301-120.4L301.1-120.3L301.1-120.3L301-120.3L301-120.2L301-120.2L300.9-120.2L300.8-120.2L300.7-120.1L300.6-120.1L300.5-120.1L300.4-120L300.3-120L300.1-120L299.9-119.9L299.8-119.9L299.6-119.9L299.4-119.8L299.2-119.8L298.9-119.8L298.7-119.7L298.5-119.7L298.2-119.7L298-119.6L297.7-119.6L297.5-119.6L297.2-119.5L296.9-119.5L285.9-119.5z" style="stroke:#3a3a3a;stroke-width:0.85"/>
+</defs>
+<g>
+<use xlink:href="#m441ff1c079" x="0" y="547.3" style="fill:var(--cmap-s18, #365C8D);stroke:#3a3a3a;stroke-width:0.85"/>
+</g>
+</g>
+<g id="FillBetweenPolyCollection_13">
+<defs>
+<path id="mda9dd4e2e7" d="M328-119.5L328-119.5L315.9-119.5L315.3-119.6L314.6-119.7L314.1-119.7L313.5-119.8L313-119.9L312.5-120L312.1-120.1L311.7-120.1L311.4-120.2L311.1-120.3L310.9-120.4L310.8-120.4L310.7-120.5L310.7-120.6L310.8-120.7L310.9-120.8L311.1-120.8L311.3-120.9L311.6-121L312-121.1L312.4-121.1L312.8-121.2L313.3-121.3L313.8-121.4L314.3-121.5L314.8-121.5L315.3-121.6L315.9-121.7L316.4-121.8L316.9-121.8L317.4-121.9L317.8-122L318.3-122.1L318.7-122.2L319.1-122.2L319.4-122.3L319.7-122.4L319.9-122.5L320.1-122.5L320.3-122.6L320.4-122.7L320.4-122.8L320.4-122.9L320.4-122.9L320.3-123L320.2-123.1L320-123.2L319.8-123.2L319.6-123.3L319.3-123.4L319-123.5L318.7-123.6L318.4-123.6L318-123.7L317.6-123.8L317.2-123.9L316.8-123.9L316.4-124L316-124.1L315.6-124.2L315.2-124.3L314.8-124.3L314.4-124.4L314-124.5L313.7-124.6L313.4-124.6L313-124.7L312.8-124.8L312.5-124.9L312.3-125L312.1-125L311.9-125.1L311.7-125.2L311.6-125.3L311.6-125.3L311.5-125.4L311.5-125.5L311.6-125.6L311.7-125.7L311.8-125.7L311.9-125.8L312.1-125.9L312.3-126L312.5-126L312.8-126.1L313.1-126.2L313.4-126.3L313.7-126.4L314.1-126.4L314.4-126.5L314.8-126.6L315.2-126.7L315.6-126.7L316-126.8L316.4-126.9L316.9-127L317.3-127.1L317.7-127.1L318.1-127.2L318.5-127.3L318.9-127.4L319.3-127.4L319.6-127.5L320-127.6L320.3-127.7L320.6-127.8L320.9-127.8L321.2-127.9L321.5-128L321.7-128.1L322-128.1L322.2-128.2L322.4-128.3L322.5-128.4L322.7-128.5L322.8-128.5L322.9-128.6L323-128.7L323.1-128.8L323.2-128.8L323.2-128.9L323.2-129L323.2-129.1L323.2-129.2L323.2-129.2L323.2-129.3L323.2-129.4L323.1-129.5L323.1-129.5L323-129.6L323-129.7L322.9-129.8L322.9-129.9L322.8-129.9L322.7-130L322.6-130.1L322.6-130.2L322.5-130.2L322.4-130.3L322.4-130.4L322.3-130.5L322.2-130.6L322.2-130.6L322.1-130.7L322.1-130.8L322-130.9L322-130.9L322-131L322-131.1L322-131.2L322-131.2L322-131.3L322-131.4L322-131.5L322-131.6L322-131.6L322.1-131.7L322.1-131.8L322.2-131.9L322.2-131.9L322.3-132L322.3-132.1L322.4-132.2L322.5-132.3L322.6-132.3L322.7-132.4L322.7-132.5L322.8-132.6L322.9-132.6L323-132.7L323.1-132.8L323.2-132.9L323.3-133L323.4-133L323.5-133.1L323.6-133.2L323.7-133.3L323.8-133.3L323.9-133.4L323.9-133.5L324-133.6L324.1-133.7L324.2-133.7L324.3-133.8L324.3-133.9L324.4-134L324.5-134L324.6-134.1L324.6-134.2L324.7-134.3L324.7-134.4L324.8-134.4L324.8-134.5L324.9-134.6L324.9-134.7L325-134.7L325-134.8L325.1-134.9L325.1-135L325.2-135.1L325.2-135.1L325.3-135.2L325.3-135.3L325.4-135.4L325.4-135.4L325.5-135.5L325.5-135.6L325.5-135.7L325.6-135.8L325.6-135.8L325.7-135.9L325.8-136L325.8-136.1L325.9-136.1L325.9-136.2L326-136.3L326-136.4L326.1-136.5L326.2-136.5L326.2-136.6L326.3-136.7L326.3-136.8L326.4-136.8L326.5-136.9L326.5-137L326.6-137.1L326.7-137.2L326.7-137.2L326.8-137.3L326.9-137.4L326.9-137.5L327-137.5L327-137.6L327.1-137.7L327.1-137.8L327.2-137.9L327.2-137.9L327.3-138L327.3-138.1L328-138.1L328-138.1L328-138.1L328.6-138.1L328.6-138L328.7-137.9L328.7-137.9L328.8-137.8L328.8-137.7L328.9-137.6L329-137.5L329-137.5L329.1-137.4L329.1-137.3L329.2-137.2L329.3-137.2L329.3-137.1L329.4-137L329.4-136.9L329.5-136.8L329.6-136.8L329.6-136.7L329.7-136.6L329.8-136.5L329.8-136.5L329.9-136.4L329.9-136.3L330-136.2L330.1-136.1L330.1-136.1L330.2-136L330.2-135.9L330.3-135.8L330.3-135.8L330.4-135.7L330.4-135.6L330.5-135.5L330.5-135.4L330.6-135.4L330.6-135.3L330.7-135.2L330.7-135.1L330.7-135.1L330.8-135L330.8-134.9L330.9-134.8L330.9-134.7L331-134.7L331-134.6L331.1-134.5L331.1-134.4L331.2-134.4L331.2-134.3L331.3-134.2L331.4-134.1L331.4-134L331.5-134L331.6-133.9L331.7-133.8L331.7-133.7L331.8-133.7L331.9-133.6L332-133.5L332.1-133.4L332.2-133.3L332.2-133.3L332.3-133.2L332.4-133.1L332.5-133L332.6-133L332.7-132.9L332.8-132.8L332.9-132.7L333-132.6L333.1-132.6L333.2-132.5L333.3-132.4L333.4-132.3L333.4-132.3L333.5-132.2L333.6-132.1L333.6-132L333.7-131.9L333.8-131.9L333.8-131.8L333.9-131.7L333.9-131.6L333.9-131.6L333.9-131.5L334-131.4L334-131.3L334-131.2L334-131.2L334-131.1L333.9-131L333.9-130.9L333.9-130.9L333.8-130.8L333.8-130.7L333.7-130.6L333.7-130.6L333.6-130.5L333.6-130.4L333.5-130.3L333.4-130.2L333.4-130.2L333.3-130.1L333.2-130L333.1-129.9L333.1-129.9L333-129.8L332.9-129.7L332.9-129.6L332.8-129.5L332.8-129.5L332.7-129.4L332.7-129.3L332.7-129.2L332.7-129.2L332.7-129.1L332.7-129L332.7-128.9L332.8-128.8L332.8-128.8L332.9-128.7L333-128.6L333.1-128.5L333.2-128.5L333.4-128.4L333.6-128.3L333.7-128.2L333.9-128.1L334.2-128.1L334.4-128L334.7-127.9L335-127.8L335.3-127.8L335.6-127.7L335.9-127.6L336.3-127.5L336.7-127.4L337-127.4L337.4-127.3L337.8-127.2L338.2-127.1L338.7-127.1L339.1-127L339.5-126.9L339.9-126.8L340.3-126.7L340.7-126.7L341.1-126.6L341.5-126.5L341.9-126.4L342.2-126.4L342.6-126.3L342.9-126.2L343.2-126.1L343.4-126L343.6-126L343.9-125.9L344-125.8L344.2-125.7L344.3-125.7L344.3-125.6L344.4-125.5L344.4-125.4L344.4-125.3L344.3-125.3L344.2-125.2L344-125.1L343.9-125L343.7-125L343.4-124.9L343.2-124.8L342.9-124.7L342.6-124.6L342.2-124.6L341.9-124.5L341.5-124.4L341.1-124.3L340.7-124.3L340.3-124.2L339.9-124.1L339.5-124L339.1-123.9L338.7-123.9L338.3-123.8L337.9-123.7L337.5-123.6L337.2-123.6L336.9-123.5L336.6-123.4L336.3-123.3L336.1-123.2L335.9-123.2L335.7-123.1L335.6-123L335.5-122.9L335.5-122.9L335.5-122.8L335.6-122.7L335.7-122.6L335.8-122.5L336-122.5L336.3-122.4L336.5-122.3L336.9-122.2L337.2-122.2L337.6-122.1L338.1-122L338.6-121.9L339-121.8L339.6-121.8L340.1-121.7L340.6-121.6L341.1-121.5L341.7-121.5L342.2-121.4L342.6-121.3L343.1-121.2L343.5-121.1L343.9-121.1L344.3-121L344.6-120.9L344.8-120.8L345-120.8L345.1-120.7L345.2-120.6L345.2-120.5L345.1-120.4L345-120.4L344.8-120.3L344.5-120.2L344.2-120.1L343.8-120.1L343.4-120L342.9-119.9L342.4-119.8L341.9-119.7L341.3-119.7L340.7-119.6L340-119.5L328-119.5z" style="stroke:#3a3a3a;stroke-width:0.85"/>
+</defs>
+<g>
+<use xlink:href="#mda9dd4e2e7" x="0" y="547.3" style="fill:var(--cmap-s18, #365C8D);stroke:#3a3a3a;stroke-width:0.85"/>
+</g>
+</g>
+<g id="line2d_110">
+<path d="M354.9 427.8L385.1 427.8" style="fill:none;stroke:#4a4a4a;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="line2d_111">
+<path d="M396.9 427.8L427.2 427.8" style="fill:none;stroke:#4a4a4a;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="line2d_112">
+<path d="M412 427.8L412 420.9" style="fill:none;stroke:#4a4a4a;stroke-width:0.75;stroke-linecap:square"/>
+</g>
+<g id="line2d_113">
+<path d="M409.1 420.9L415 420.9" style="fill:none;stroke:#4a4a4a;stroke-width:0.75;stroke-linecap:square"/>
+</g>
+<g id="line2d_114">
+<path d="M410.7 427L413.4 427" clip-path="url(#p540e5c8fb6)" style="fill:none;stroke:#4a4a4a;stroke-width:0.65;stroke-linecap:square"/>
+</g>
+<g id="text_88">
+<text style="font-style:italic;font-size:10px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="265.7" y="369.7" transform="rotate(-0 265.742868 369.661979)">IND-C5</text>
+</g>
+<g id="line2d_115">
+<path d="M285.9 385.1L285.9 382.4L328 382.4L328 385.1" style="fill:none;stroke:#222222;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="text_89">
+<text style="font-size:8.5px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="306.9" y="379.8" transform="rotate(-0 306.943024 379.842177)">**</text>
+</g>
+<g id="line2d_116">
+<path d="M370 385.1L370 382.4L412 382.4L412 385.1" style="fill:none;stroke:#222222;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="text_90">
+<text style="font-size:8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="391" y="378.9" transform="rotate(-0 391.024976 378.948046)">ns</text>
+</g>
+</g>
+<g id="axes_8">
+<g id="patch_23">
+<path d="M499.4 381.1L664.2 381.1L664.2 295.3L499.4 295.3z" style="fill:#ffffff"/>
+</g>
+<g id="matplotlib.axis_15"/>
+<g id="matplotlib.axis_16">
+<g id="ytick_29">
+<g id="line2d_117">
+<g>
+<use xlink:href="#m9ee95f0a42" x="499.4" y="379.8" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_91">
+<text style="font-size:9.6px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="493.9" y="383.7" transform="rotate(-0 493.928 383.695547)">0</text>
+</g>
+</g>
+<g id="ytick_30">
+<g id="line2d_118">
+<g>
+<use xlink:href="#m9ee95f0a42" x="499.4" y="353" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_92">
+<text style="font-size:9.6px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="493.9" y="356.9" transform="rotate(-0 493.928 356.864297)">1</text>
+</g>
+</g>
+<g id="ytick_31">
+<g id="line2d_119">
+<g>
+<use xlink:href="#m9ee95f0a42" x="499.4" y="326.1" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_93">
+<text style="font-size:9.6px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="493.9" y="330" transform="rotate(-0 493.928 330.033047)">2</text>
+</g>
+</g>
+<g id="ytick_32">
+<g id="line2d_120">
+<g>
+<use xlink:href="#m9ee95f0a42" x="499.4" y="299.3" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_94">
+<text style="font-size:9.6px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="493.9" y="303.2" transform="rotate(-0 493.928 303.201797)">3</text>
+</g>
+</g>
+</g>
+<g id="patch_24">
+<path d="M499.4 381.1L499.4 295.3" style="fill:none;stroke:#222222;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_25">
+<path d="M499.4 381.1L664.2 381.1" style="fill:none;stroke:#222222;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="line2d_121">
+<path d="M505.9 379.8L531.9 379.8" style="fill:none;stroke:#4a4a4a;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="line2d_122">
+<path d="M518.9 379.8L518.9 349.7" style="fill:none;stroke:#4a4a4a;stroke-width:0.75;stroke-linecap:square"/>
+</g>
+<g id="line2d_123">
+<path d="M516.9 349.7L520.9 349.7" style="fill:none;stroke:#4a4a4a;stroke-width:0.75;stroke-linecap:square"/>
+</g>
+<g id="line2d_124">
+<path d="M518 377.7L519.8 377.7" clip-path="url(#p1a22d3795c)" style="fill:none;stroke:#4a4a4a;stroke-width:0.65;stroke-linecap:square"/>
+</g>
+<g id="FillBetweenPolyCollection_14">
+<defs>
+<path id="mbf13315ffa" d="M553.4-167.5L553.4-167.5L543.7-167.5L543.1-167.8L542.5-168L542-168.2L541.5-168.4L541-168.6L540.6-168.8L540.3-169L540-169.2L539.8-169.4L539.7-169.6L539.6-169.8L539.6-170L539.7-170.2L539.9-170.5L540.1-170.7L540.4-170.9L540.7-171.1L541.1-171.3L541.5-171.5L541.9-171.7L542.4-171.9L542.9-172.1L543.4-172.3L543.9-172.5L544.3-172.7L544.8-172.9L545.3-173.2L545.7-173.4L546.1-173.6L546.5-173.8L546.8-174L547.1-174.2L547.4-174.4L547.6-174.6L547.8-174.8L548-175L548.1-175.2L548.3-175.4L548.4-175.6L548.4-175.9L548.5-176.1L548.5-176.3L548.5-176.5L548.5-176.7L548.5-176.9L548.5-177.1L548.4-177.3L548.4-177.5L548.4-177.7L548.3-177.9L548.3-178.1L548.2-178.3L548.2-178.6L548.1-178.8L548.1-179L548.1-179.2L548-179.4L548-179.6L547.9-179.8L547.9-180L547.9-180.2L547.9-180.4L547.8-180.6L547.8-180.8L547.8-181L547.8-181.3L547.8-181.5L547.7-181.7L547.7-181.9L547.7-182.1L547.7-182.3L547.7-182.5L547.7-182.7L547.7-182.9L547.6-183.1L547.6-183.3L547.6-183.5L547.6-183.7L547.6-184L547.6-184.2L547.6-184.4L547.6-184.6L547.5-184.8L547.5-185L547.5-185.2L547.5-185.4L547.5-185.6L547.4-185.8L547.4-186L547.4-186.2L547.4-186.4L547.3-186.7L547.3-186.9L547.3-187.1L547.3-187.3L547.2-187.5L547.2-187.7L547.2-187.9L547.2-188.1L547.1-188.3L547.1-188.5L547.1-188.7L547.1-188.9L547-189.1L547-189.4L547-189.6L547-189.8L546.9-190L546.9-190.2L546.9-190.4L546.9-190.6L546.9-190.8L546.9-191L546.8-191.2L546.8-191.4L546.8-191.6L546.8-191.8L546.8-192.1L546.8-192.3L546.8-192.5L546.8-192.7L546.7-192.9L546.7-193.1L546.7-193.3L546.7-193.5L546.7-193.7L546.7-193.9L546.7-194.1L546.7-194.3L546.6-194.5L546.6-194.8L546.6-195L546.6-195.2L546.5-195.4L546.5-195.6L546.5-195.8L546.5-196L546.4-196.2L546.4-196.4L546.4-196.6L546.3-196.8L546.3-197L546.2-197.2L546.2-197.5L546.2-197.7L546.1-197.9L546.1-198.1L546-198.3L546-198.5L545.9-198.7L545.9-198.9L545.9-199.1L545.8-199.3L545.8-199.5L545.7-199.7L545.7-199.9L545.7-200.2L545.6-200.4L545.6-200.6L545.6-200.8L545.5-201L545.5-201.2L545.5-201.4L545.5-201.6L545.5-201.8L545.4-202L545.4-202.2L545.4-202.4L545.4-202.6L545.4-202.9L545.4-203.1L545.4-203.3L545.5-203.5L545.5-203.7L545.5-203.9L545.5-204.1L545.5-204.3L545.6-204.5L545.6-204.7L545.6-204.9L545.6-205.1L545.7-205.3L545.7-205.6L545.7-205.8L545.8-206L545.8-206.2L545.8-206.4L545.9-206.6L545.9-206.8L545.9-207L546-207.2L546-207.4L546.1-207.6L546.1-207.8L546.1-208L546.2-208.3L546.2-208.5L546.3-208.7L546.3-208.9L546.4-209.1L546.5-209.3L546.5-209.5L546.6-209.7L546.7-209.9L546.7-210.1L546.8-210.3L546.9-210.5L547-210.7L547.1-211L547.2-211.2L547.3-211.4L547.4-211.6L547.5-211.8L547.6-212L547.8-212.2L547.9-212.4L548.1-212.6L548.2-212.8L548.3-213L548.5-213.2L548.7-213.4L548.8-213.7L549-213.9L549.2-214.1L549.3-214.3L549.5-214.5L549.7-214.7L549.8-214.9L550-215.1L550.2-215.3L550.3-215.5L550.5-215.7L550.7-215.9L550.8-216.1L551-216.4L551.1-216.6L551.3-216.8L551.4-217L551.6-217.2L553.4-217.2L553.4-217.2L553.4-217.2L555.3-217.2L555.4-217L555.5-216.8L555.7-216.6L555.8-216.4L556-216.1L556.2-215.9L556.3-215.7L556.5-215.5L556.7-215.3L556.8-215.1L557-214.9L557.2-214.7L557.3-214.5L557.5-214.3L557.7-214.1L557.8-213.9L558-213.7L558.2-213.4L558.3-213.2L558.5-213L558.6-212.8L558.8-212.6L558.9-212.4L559.1-212.2L559.2-212L559.3-211.8L559.4-211.6L559.5-211.4L559.7-211.2L559.8-211L559.9-210.7L559.9-210.5L560-210.3L560.1-210.1L560.2-209.9L560.2-209.7L560.3-209.5L560.4-209.3L560.4-209.1L560.5-208.9L560.5-208.7L560.6-208.5L560.6-208.3L560.7-208L560.7-207.8L560.8-207.6L560.8-207.4L560.8-207.2L560.9-207L560.9-206.8L561-206.6L561-206.4L561-206.2L561.1-206L561.1-205.8L561.1-205.6L561.2-205.3L561.2-205.1L561.2-204.9L561.3-204.7L561.3-204.5L561.3-204.3L561.3-204.1L561.3-203.9L561.4-203.7L561.4-203.5L561.4-203.3L561.4-203.1L561.4-202.9L561.4-202.6L561.4-202.4L561.4-202.2L561.4-202L561.4-201.8L561.4-201.6L561.3-201.4L561.3-201.2L561.3-201L561.3-200.8L561.2-200.6L561.2-200.4L561.2-200.2L561.1-199.9L561.1-199.7L561.1-199.5L561-199.3L561-199.1L560.9-198.9L560.9-198.7L560.8-198.5L560.8-198.3L560.8-198.1L560.7-197.9L560.7-197.7L560.6-197.5L560.6-197.2L560.5-197L560.5-196.8L560.5-196.6L560.4-196.4L560.4-196.2L560.4-196L560.3-195.8L560.3-195.6L560.3-195.4L560.3-195.2L560.2-195L560.2-194.8L560.2-194.5L560.2-194.3L560.2-194.1L560.2-193.9L560.1-193.7L560.1-193.5L560.1-193.3L560.1-193.1L560.1-192.9L560.1-192.7L560.1-192.5L560.1-192.3L560-192.1L560-191.8L560-191.6L560-191.4L560-191.2L560-191L560-190.8L559.9-190.6L559.9-190.4L559.9-190.2L559.9-190L559.9-189.8L559.8-189.6L559.8-189.4L559.8-189.1L559.8-188.9L559.8-188.7L559.7-188.5L559.7-188.3L559.7-188.1L559.6-187.9L559.6-187.7L559.6-187.5L559.6-187.3L559.5-187.1L559.5-186.9L559.5-186.7L559.5-186.4L559.4-186.2L559.4-186L559.4-185.8L559.4-185.6L559.4-185.4L559.3-185.2L559.3-185L559.3-184.8L559.3-184.6L559.3-184.4L559.2-184.2L559.2-184L559.2-183.7L559.2-183.5L559.2-183.3L559.2-183.1L559.2-182.9L559.2-182.7L559.2-182.5L559.1-182.3L559.1-182.1L559.1-181.9L559.1-181.7L559.1-181.5L559.1-181.3L559-181L559-180.8L559-180.6L559-180.4L558.9-180.2L558.9-180L558.9-179.8L558.8-179.6L558.8-179.4L558.8-179.2L558.7-179L558.7-178.8L558.6-178.6L558.6-178.3L558.5-178.1L558.5-177.9L558.5-177.7L558.4-177.5L558.4-177.3L558.4-177.1L558.3-176.9L558.3-176.7L558.3-176.5L558.3-176.3L558.4-176.1L558.4-175.9L558.5-175.6L558.6-175.4L558.7-175.2L558.8-175L559-174.8L559.2-174.6L559.5-174.4L559.7-174.2L560-174L560.4-173.8L560.7-173.6L561.1-173.4L561.6-173.2L562-172.9L562.5-172.7L563-172.5L563.5-172.3L564-172.1L564.4-171.9L564.9-171.7L565.4-171.5L565.8-171.3L566.1-171.1L566.5-170.9L566.7-170.7L567-170.5L567.1-170.2L567.2-170L567.2-169.8L567.2-169.6L567-169.4L566.8-169.2L566.6-169L566.2-168.8L565.8-168.6L565.4-168.4L564.9-168.2L564.3-168L563.7-167.8L563.1-167.5L553.4-167.5z" style="stroke:#3a3a3a;stroke-width:0.85"/>
+</defs>
+<g>
+<use xlink:href="#mbf13315ffa" x="0" y="547.3" style="fill:var(--cmap-s14, #404588);stroke:#3a3a3a;stroke-width:0.85"/>
+</g>
+</g>
+<g id="line2d_125">
+<path d="M597.3 379.8L623.2 379.8" style="fill:none;stroke:#4a4a4a;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="line2d_126">
+<path d="M610.2 379.8L610.2 361.6" style="fill:none;stroke:#4a4a4a;stroke-width:0.75;stroke-linecap:square"/>
+</g>
+<g id="line2d_127">
+<path d="M608.2 361.6L612.3 361.6" style="fill:none;stroke:#4a4a4a;stroke-width:0.75;stroke-linecap:square"/>
+</g>
+<g id="line2d_128">
+<path d="M609.3 377.7L611.2 377.7" clip-path="url(#p1a22d3795c)" style="fill:none;stroke:#4a4a4a;stroke-width:0.65;stroke-linecap:square"/>
+</g>
+<g id="FillBetweenPolyCollection_15">
+<defs>
+<path id="m1aaf7d6198" d="M644.8-167.5L644.8-167.5L641.6-167.5L641.4-167.8L641.2-168L641-168.2L640.8-168.5L640.6-168.7L640.4-168.9L640.2-169.2L640-169.4L639.9-169.6L639.7-169.9L639.5-170.1L639.4-170.3L639.3-170.6L639.2-170.8L639-171L639-171.3L638.9-171.5L638.8-171.7L638.8-172L638.7-172.2L638.7-172.4L638.7-172.7L638.7-172.9L638.7-173.1L638.7-173.4L638.7-173.6L638.7-173.9L638.7-174.1L638.8-174.3L638.8-174.6L638.8-174.8L638.8-175L638.8-175.3L638.9-175.5L638.9-175.7L638.8-176L638.8-176.2L638.8-176.4L638.8-176.7L638.7-176.9L638.7-177.1L638.6-177.4L638.5-177.6L638.4-177.8L638.3-178.1L638.2-178.3L638.1-178.5L637.9-178.8L637.8-179L637.6-179.2L637.5-179.5L637.3-179.7L637.1-179.9L637-180.2L636.8-180.4L636.6-180.6L636.4-180.9L636.2-181.1L636-181.3L635.8-181.6L635.6-181.8L635.4-182L635.2-182.3L635-182.5L634.8-182.7L634.6-183L634.4-183.2L634.2-183.4L634-183.7L633.8-183.9L633.6-184.1L633.5-184.4L633.3-184.6L633.1-184.8L632.9-185.1L632.8-185.3L632.6-185.5L632.5-185.8L632.3-186L632.2-186.2L632.1-186.5L631.9-186.7L631.8-186.9L631.7-187.2L631.6-187.4L631.5-187.6L631.4-187.9L631.3-188.1L631.2-188.3L631.1-188.6L631-188.8L631-189L630.9-189.3L630.9-189.5L630.8-189.7L630.8-190L630.7-190.2L630.7-190.4L630.6-190.7L630.6-190.9L630.6-191.1L630.6-191.4L630.6-191.6L630.5-191.8L630.5-192.1L630.5-192.3L630.5-192.5L630.6-192.8L630.6-193L630.6-193.2L630.6-193.5L630.6-193.7L630.7-193.9L630.7-194.2L630.7-194.4L630.8-194.6L630.8-194.9L630.8-195.1L630.9-195.3L631-195.6L631-195.8L631.1-196L631.1-196.3L631.2-196.5L631.3-196.7L631.4-197L631.4-197.2L631.5-197.4L631.6-197.7L631.7-197.9L631.8-198.1L631.9-198.4L632-198.6L632.1-198.8L632.2-199.1L632.3-199.3L632.4-199.5L632.5-199.8L632.6-200L632.7-200.2L632.9-200.5L633-200.7L633.1-200.9L633.2-201.2L633.3-201.4L633.5-201.6L633.6-201.9L633.7-202.1L633.8-202.3L634-202.6L634.1-202.8L634.2-203L634.3-203.3L634.5-203.5L634.6-203.7L634.7-204L634.8-204.2L634.9-204.4L635.1-204.7L635.2-204.9L635.3-205.1L635.4-205.4L635.5-205.6L635.7-205.8L635.8-206.1L635.9-206.3L636-206.5L636.1-206.8L636.2-207L636.3-207.2L636.4-207.5L636.5-207.7L636.6-207.9L636.8-208.2L636.9-208.4L637-208.6L637.1-208.9L637.2-209.1L637.3-209.3L637.4-209.6L637.5-209.8L637.6-210L637.7-210.3L637.8-210.5L637.9-210.7L638-211L638.1-211.2L638.3-211.4L638.4-211.7L638.5-211.9L638.6-212.1L638.7-212.4L638.8-212.6L638.9-212.8L639-213.1L639-213.3L639.1-213.5L639.2-213.8L639.3-214L639.3-214.2L639.4-214.5L639.5-214.7L639.5-214.9L639.5-215.2L639.6-215.4L639.6-215.6L639.6-215.9L639.6-216.1L639.6-216.3L639.6-216.6L639.6-216.8L639.6-217L639.6-217.3L639.5-217.5L639.5-217.8L639.5-218L639.5-218.2L639.4-218.5L639.4-218.7L639.4-218.9L639.4-219.2L639.4-219.4L639.4-219.6L639.5-219.9L639.5-220.1L639.6-220.3L639.7-220.6L639.7-220.8L639.8-221L640-221.3L640.1-221.5L640.2-221.7L640.4-222L640.6-222.2L640.8-222.4L640.9-222.7L641.1-222.9L641.3-223.1L641.5-223.4L644.8-223.4L644.8-223.4L644.8-223.4L648-223.4L648.2-223.1L648.4-222.9L648.6-222.7L648.7-222.4L648.9-222.2L649.1-222L649.3-221.7L649.4-221.5L649.5-221.3L649.7-221L649.8-220.8L649.9-220.6L649.9-220.3L650-220.1L650-219.9L650.1-219.6L650.1-219.4L650.1-219.2L650.1-218.9L650.1-218.7L650.1-218.5L650-218.2L650-218L650-217.8L650-217.5L649.9-217.3L649.9-217L649.9-216.8L649.9-216.6L649.9-216.3L649.9-216.1L649.9-215.9L649.9-215.6L649.9-215.4L650-215.2L650-214.9L650-214.7L650.1-214.5L650.2-214.2L650.2-214L650.3-213.8L650.4-213.5L650.5-213.3L650.5-213.1L650.6-212.8L650.7-212.6L650.8-212.4L650.9-212.1L651-211.9L651.1-211.7L651.3-211.4L651.4-211.2L651.5-211L651.6-210.7L651.7-210.5L651.8-210.3L651.9-210L652-209.8L652.1-209.6L652.2-209.3L652.3-209.1L652.4-208.9L652.5-208.6L652.6-208.4L652.8-208.2L652.9-207.9L653-207.7L653.1-207.5L653.2-207.2L653.3-207L653.4-206.8L653.5-206.5L653.6-206.3L653.7-206.1L653.9-205.8L654-205.6L654.1-205.4L654.2-205.1L654.3-204.9L654.4-204.7L654.6-204.4L654.7-204.2L654.8-204L654.9-203.7L655-203.5L655.2-203.3L655.3-203L655.4-202.8L655.5-202.6L655.7-202.3L655.8-202.1L655.9-201.9L656-201.6L656.2-201.4L656.3-201.2L656.4-200.9L656.5-200.7L656.6-200.5L656.8-200.2L656.9-200L657-199.8L657.1-199.5L657.2-199.3L657.3-199.1L657.4-198.8L657.5-198.6L657.6-198.4L657.7-198.1L657.8-197.9L657.9-197.7L658-197.4L658.1-197.2L658.1-197L658.2-196.7L658.3-196.5L658.4-196.3L658.4-196L658.5-195.8L658.6-195.6L658.6-195.3L658.7-195.1L658.7-194.9L658.7-194.6L658.8-194.4L658.8-194.2L658.9-193.9L658.9-193.7L658.9-193.5L658.9-193.2L658.9-193L658.9-192.8L659-192.5L659-192.3L659-192.1L659-191.8L658.9-191.6L658.9-191.4L658.9-191.1L658.9-190.9L658.9-190.7L658.8-190.4L658.8-190.2L658.7-190L658.7-189.7L658.6-189.5L658.6-189.3L658.5-189L658.5-188.8L658.4-188.6L658.3-188.3L658.2-188.1L658.1-187.9L658-187.6L657.9-187.4L657.8-187.2L657.7-186.9L657.6-186.7L657.4-186.5L657.3-186.2L657.2-186L657-185.8L656.9-185.5L656.7-185.3L656.6-185.1L656.4-184.8L656.2-184.6L656-184.4L655.9-184.1L655.7-183.9L655.5-183.7L655.3-183.4L655.1-183.2L654.9-183L654.7-182.7L654.5-182.5L654.3-182.3L654.1-182L653.9-181.8L653.7-181.6L653.5-181.3L653.3-181.1L653.1-180.9L652.9-180.6L652.7-180.4L652.5-180.2L652.4-179.9L652.2-179.7L652-179.5L651.9-179.2L651.7-179L651.6-178.8L651.4-178.5L651.3-178.3L651.2-178.1L651.1-177.8L651-177.6L650.9-177.4L650.8-177.1L650.8-176.9L650.7-176.7L650.7-176.4L650.7-176.2L650.7-176L650.7-175.7L650.7-175.5L650.7-175.3L650.7-175L650.7-174.8L650.7-174.6L650.7-174.3L650.8-174.1L650.8-173.9L650.8-173.6L650.8-173.4L650.8-173.1L650.8-172.9L650.8-172.7L650.8-172.4L650.8-172.2L650.7-172L650.7-171.7L650.6-171.5L650.5-171.3L650.5-171L650.4-170.8L650.2-170.6L650.1-170.3L650-170.1L649.8-169.9L649.6-169.6L649.5-169.4L649.3-169.2L649.1-168.9L648.9-168.7L648.7-168.5L648.5-168.2L648.3-168L648.1-167.8L647.9-167.5L644.8-167.5z" style="stroke:#3a3a3a;stroke-width:0.85"/>
+</defs>
+<g>
+<use xlink:href="#m1aaf7d6198" x="0" y="547.3" style="fill:var(--cmap-s29, #24868E);stroke:#3a3a3a;stroke-width:0.85"/>
+</g>
+</g>
+<g id="text_95">
+<text style="font-style:italic;font-size:10.3px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="501.9" y="303.4" transform="rotate(-0 501.863586 303.401748)">IND-D1</text>
+</g>
+<g id="line2d_129">
+<path d="M518.9 320L518.9 315.9L553.4 315.9L553.4 320" style="fill:none;stroke:#222222;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="text_96">
+<text style="font-size:9px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="536.2" y="312.9" transform="rotate(-0 536.164759 312.853816)">**</text>
+</g>
+<g id="line2d_130">
+<path d="M610.2 320L610.2 315.9L644.8 315.9L644.8 320" style="fill:none;stroke:#222222;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="text_97">
+<text style="font-size:9px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="627.5" y="312.9" transform="rotate(-0 627.499241 312.853816)">**</text>
+</g>
+</g>
+<g id="axes_9">
+<g id="patch_26">
+<path d="M499.4 482.5L664.2 482.5L664.2 396.6L499.4 396.6z" style="fill:#ffffff"/>
+</g>
+<g id="matplotlib.axis_17">
+<g id="xtick_17">
+<g id="line2d_131">
+<g>
+<use xlink:href="#mea8ea09e99" x="518.9" y="482.5" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_98">
+<text style="font-size:9.6px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(495.6 508.5) rotate(-32)">来源A</text>
+</g>
+</g>
+<g id="xtick_18">
+<g id="line2d_132">
+<g>
+<use xlink:href="#mea8ea09e99" x="553.4" y="482.5" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_99">
+<text style="font-size:9.6px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(530.7 508.1) rotate(-32)">来源B</text>
+</g>
+</g>
+<g id="xtick_19">
+<g id="line2d_133">
+<g>
+<use xlink:href="#mea8ea09e99" x="610.2" y="482.5" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_100">
+<text style="font-size:9.6px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(586.9 508.5) rotate(-32)">来源A</text>
+</g>
+</g>
+<g id="xtick_20">
+<g id="line2d_134">
+<g>
+<use xlink:href="#mea8ea09e99" x="644.8" y="482.5" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_101">
+<text style="font-size:9.6px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(622.1 508.1) rotate(-32)">来源B</text>
+</g>
+</g>
+</g>
+<g id="matplotlib.axis_18">
+<g id="ytick_33">
+<g id="line2d_135">
+<g>
+<use xlink:href="#m9ee95f0a42" x="499.4" y="481.1" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_102">
+<text style="font-size:9.6px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="493.9" y="485" transform="rotate(-0 493.928 485.010347)">0</text>
+</g>
+</g>
+<g id="ytick_34">
+<g id="line2d_136">
+<g>
+<use xlink:href="#m9ee95f0a42" x="499.4" y="454.3" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_103">
+<text style="font-size:9.6px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="493.9" y="458.2" transform="rotate(-0 493.928 458.179097)">1</text>
+</g>
+</g>
+<g id="ytick_35">
+<g id="line2d_137">
+<g>
+<use xlink:href="#m9ee95f0a42" x="499.4" y="427.5" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_104">
+<text style="font-size:9.6px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="493.9" y="431.3" transform="rotate(-0 493.928 431.347847)">2</text>
+</g>
+</g>
+<g id="ytick_36">
+<g id="line2d_138">
+<g>
+<use xlink:href="#m9ee95f0a42" x="499.4" y="400.6" style="fill:#222222;stroke:#222222;stroke-width:0.9"/>
+</g>
+</g>
+<g id="text_105">
+<text style="font-size:9.6px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end" x="493.9" y="404.5" transform="rotate(-0 493.928 404.516597)">3</text>
+</g>
+</g>
+</g>
+<g id="patch_27">
+<path d="M499.4 482.5L499.4 396.6" style="fill:none;stroke:#222222;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_28">
+<path d="M499.4 482.5L664.2 482.5" style="fill:none;stroke:#222222;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="line2d_139">
+<path d="M505.9 481.1L531.9 481.1" style="fill:none;stroke:#4a4a4a;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="line2d_140">
+<path d="M518.9 481.1L518.9 451.1" style="fill:none;stroke:#4a4a4a;stroke-width:0.75;stroke-linecap:square"/>
+</g>
+<g id="line2d_141">
+<path d="M516.9 451.1L520.9 451.1" style="fill:none;stroke:#4a4a4a;stroke-width:0.75;stroke-linecap:square"/>
+</g>
+<g id="line2d_142">
+<path d="M518 479L519.8 479" clip-path="url(#p2377fe9bce)" style="fill:none;stroke:#4a4a4a;stroke-width:0.65;stroke-linecap:square"/>
+</g>
+<g id="FillBetweenPolyCollection_16">
+<defs>
+<path id="m985925be41" d="M553.4-66.2L553.4-66.2L542.9-66.2L542.4-66.4L542-66.6L541.6-66.7L541.2-66.9L540.9-67L540.6-67.2L540.4-67.4L540.2-67.5L540.1-67.7L540-67.8L540-68L540.1-68.2L540.2-68.3L540.3-68.5L540.5-68.7L540.8-68.8L541.1-69L541.4-69.1L541.8-69.3L542.2-69.5L542.6-69.6L543-69.8L543.5-69.9L543.9-70.1L544.4-70.3L544.9-70.4L545.3-70.6L545.7-70.8L546.2-70.9L546.6-71.1L547-71.2L547.3-71.4L547.7-71.6L548-71.7L548.3-71.9L548.6-72.1L548.8-72.2L549-72.4L549.2-72.5L549.4-72.7L549.5-72.9L549.6-73L549.7-73.2L549.8-73.3L549.9-73.5L549.9-73.7L549.9-73.8L550-74L550-74.2L550-74.3L549.9-74.5L549.9-74.6L549.9-74.8L549.9-75L549.8-75.1L549.8-75.3L549.7-75.4L549.7-75.6L549.7-75.8L549.6-75.9L549.6-76.1L549.5-76.3L549.4-76.4L549.4-76.6L549.3-76.7L549.3-76.9L549.2-77.1L549.2-77.2L549.1-77.4L549.1-77.5L549-77.7L548.9-77.9L548.9-78L548.8-78.2L548.8-78.4L548.7-78.5L548.6-78.7L548.6-78.8L548.5-79L548.4-79.2L548.3-79.3L548.3-79.5L548.2-79.6L548.1-79.8L548-80L547.9-80.1L547.9-80.3L547.8-80.5L547.7-80.6L547.6-80.8L547.5-80.9L547.4-81.1L547.3-81.3L547.2-81.4L547.1-81.6L547-81.8L546.9-81.9L546.8-82.1L546.7-82.2L546.5-82.4L546.4-82.6L546.3-82.7L546.2-82.9L546.1-83L546-83.2L545.9-83.4L545.8-83.5L545.7-83.7L545.6-83.9L545.5-84L545.4-84.2L545.3-84.3L545.2-84.5L545.1-84.7L545.1-84.8L545-85L544.9-85.1L544.9-85.3L544.8-85.5L544.7-85.6L544.7-85.8L544.6-86L544.6-86.1L544.5-86.3L544.5-86.4L544.5-86.6L544.5-86.8L544.4-86.9L544.4-87.1L544.4-87.2L544.4-87.4L544.4-87.6L544.4-87.7L544.4-87.9L544.4-88.1L544.5-88.2L544.5-88.4L544.5-88.5L544.5-88.7L544.6-88.9L544.6-89L544.6-89.2L544.7-89.3L544.7-89.5L544.7-89.7L544.8-89.8L544.8-90L544.9-90.2L544.9-90.3L544.9-90.5L545-90.6L545-90.8L545.1-91L545.1-91.1L545.1-91.3L545.2-91.4L545.2-91.6L545.2-91.8L545.3-91.9L545.3-92.1L545.3-92.3L545.4-92.4L545.4-92.6L545.4-92.7L545.5-92.9L545.5-93.1L545.5-93.2L545.6-93.4L545.6-93.6L545.6-93.7L545.6-93.9L545.7-94L545.7-94.2L545.7-94.4L545.7-94.5L545.8-94.7L545.8-94.8L545.8-95L545.9-95.2L545.9-95.3L545.9-95.5L546-95.7L546-95.8L546.1-96L546.1-96.1L546.1-96.3L546.2-96.5L546.2-96.6L546.3-96.8L546.3-96.9L546.4-97.1L546.4-97.3L546.5-97.4L546.5-97.6L546.6-97.8L546.7-97.9L546.7-98.1L546.8-98.2L546.9-98.4L547-98.6L547-98.7L547.1-98.9L547.2-99L547.3-99.2L547.4-99.4L547.5-99.5L547.5-99.7L547.6-99.9L547.7-100L547.8-100.2L547.9-100.3L548.1-100.5L548.2-100.7L548.3-100.8L548.4-101L548.5-101.1L548.6-101.3L548.8-101.5L548.9-101.6L549-101.8L549.1-102L549.3-102.1L549.4-102.3L549.5-102.4L549.7-102.6L549.8-102.8L549.9-102.9L550.1-103.1L550.2-103.3L550.4-103.4L550.5-103.6L550.6-103.7L550.8-103.9L550.9-104.1L551-104.2L551.1-104.4L551.3-104.5L551.4-104.7L551.5-104.9L553.4-104.9L553.4-104.9L553.4-104.9L555.3-104.9L555.5-104.7L555.6-104.5L555.7-104.4L555.8-104.2L556-104.1L556.1-103.9L556.2-103.7L556.3-103.6L556.5-103.4L556.6-103.3L556.8-103.1L556.9-102.9L557-102.8L557.2-102.6L557.3-102.4L557.4-102.3L557.6-102.1L557.7-102L557.8-101.8L557.9-101.6L558.1-101.5L558.2-101.3L558.3-101.1L558.4-101L558.6-100.8L558.7-100.7L558.8-100.5L558.9-100.3L559-100.2L559.1-100L559.2-99.9L559.3-99.7L559.4-99.5L559.5-99.4L559.6-99.2L559.6-99L559.7-98.9L559.8-98.7L559.9-98.6L560-98.4L560-98.2L560.1-98.1L560.2-97.9L560.2-97.8L560.3-97.6L560.3-97.4L560.4-97.3L560.5-97.1L560.5-96.9L560.6-96.8L560.6-96.6L560.7-96.5L560.7-96.3L560.7-96.1L560.8-96L560.8-95.8L560.9-95.7L560.9-95.5L560.9-95.3L561-95.2L561-95L561-94.8L561.1-94.7L561.1-94.5L561.1-94.4L561.1-94.2L561.2-94L561.2-93.9L561.2-93.7L561.2-93.6L561.3-93.4L561.3-93.2L561.3-93.1L561.4-92.9L561.4-92.7L561.4-92.6L561.5-92.4L561.5-92.3L561.5-92.1L561.6-91.9L561.6-91.8L561.6-91.6L561.7-91.4L561.7-91.3L561.7-91.1L561.8-91L561.8-90.8L561.9-90.6L561.9-90.5L561.9-90.3L562-90.2L562-90L562.1-89.8L562.1-89.7L562.1-89.5L562.2-89.3L562.2-89.2L562.2-89L562.3-88.9L562.3-88.7L562.3-88.5L562.3-88.4L562.4-88.2L562.4-88.1L562.4-87.9L562.4-87.7L562.4-87.6L562.4-87.4L562.4-87.2L562.4-87.1L562.4-86.9L562.4-86.8L562.3-86.6L562.3-86.4L562.3-86.3L562.2-86.1L562.2-86L562.2-85.8L562.1-85.6L562-85.5L562-85.3L561.9-85.1L561.8-85L561.8-84.8L561.7-84.7L561.6-84.5L561.5-84.3L561.4-84.2L561.3-84L561.2-83.9L561.1-83.7L561-83.5L560.9-83.4L560.8-83.2L560.7-83L560.6-82.9L560.5-82.7L560.4-82.6L560.3-82.4L560.2-82.2L560.1-82.1L560-81.9L559.9-81.8L559.8-81.6L559.6-81.4L559.5-81.3L559.4-81.1L559.3-80.9L559.3-80.8L559.2-80.6L559.1-80.5L559-80.3L558.9-80.1L558.8-80L558.7-79.8L558.6-79.6L558.6-79.5L558.5-79.3L558.4-79.2L558.3-79L558.3-78.8L558.2-78.7L558.1-78.5L558.1-78.4L558-78.2L557.9-78L557.9-77.9L557.8-77.7L557.8-77.5L557.7-77.4L557.7-77.2L557.6-77.1L557.5-76.9L557.5-76.7L557.4-76.6L557.4-76.4L557.3-76.3L557.3-76.1L557.2-75.9L557.2-75.8L557.1-75.6L557.1-75.4L557-75.3L557-75.1L557-75L556.9-74.8L556.9-74.6L556.9-74.5L556.9-74.3L556.9-74.2L556.9-74L556.9-73.8L556.9-73.7L557-73.5L557-73.3L557.1-73.2L557.2-73L557.3-72.9L557.5-72.7L557.6-72.5L557.8-72.4L558-72.2L558.3-72.1L558.5-71.9L558.8-71.7L559.2-71.6L559.5-71.4L559.9-71.2L560.3-71.1L560.7-70.9L561.1-70.8L561.5-70.6L562-70.4L562.4-70.3L562.9-70.1L563.4-69.9L563.8-69.8L564.2-69.6L564.7-69.5L565-69.3L565.4-69.1L565.7-69L566-68.8L566.3-68.7L566.5-68.5L566.7-68.3L566.8-68.2L566.8-68L566.8-67.8L566.7-67.7L566.6-67.5L566.5-67.4L566.2-67.2L566-67L565.6-66.9L565.3-66.7L564.9-66.6L564.4-66.4L564-66.2L553.4-66.2z" style="stroke:#3a3a3a;stroke-width:0.85"/>
+</defs>
+<g>
+<use xlink:href="#m985925be41" x="0" y="547.3" style="fill:var(--cmap-s14, #404588);stroke:#3a3a3a;stroke-width:0.85"/>
+</g>
+</g>
+<g id="line2d_143">
+<path d="M597.3 481.1L623.2 481.1" style="fill:none;stroke:#4a4a4a;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="line2d_144">
+<path d="M631.8 481.1L657.7 481.1" style="fill:none;stroke:#4a4a4a;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="line2d_145">
+<path d="M644.8 481.1L644.8 462.3" style="fill:none;stroke:#4a4a4a;stroke-width:0.75;stroke-linecap:square"/>
+</g>
+<g id="line2d_146">
+<path d="M642.7 462.3L646.8 462.3" style="fill:none;stroke:#4a4a4a;stroke-width:0.75;stroke-linecap:square"/>
+</g>
+<g id="line2d_147">
+<path d="M643.8 479L645.7 479" clip-path="url(#p2377fe9bce)" style="fill:none;stroke:#4a4a4a;stroke-width:0.65;stroke-linecap:square"/>
+</g>
+<g id="text_106">
+<text style="font-style:italic;font-size:10.3px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="501.9" y="404.7" transform="rotate(-0 501.863586 404.716548)">IND-D2</text>
+</g>
+<g id="line2d_148">
+<path d="M518.9 421.3L518.9 417.3L553.4 417.3L553.4 421.3" style="fill:none;stroke:#222222;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="text_107">
+<text style="font-size:8.8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="536.2" y="414.2" transform="rotate(-0 536.164759 414.2193)">***</text>
+</g>
+<g id="line2d_149">
+<path d="M610.2 421.3L610.2 417.3L644.8 417.3L644.8 421.3" style="fill:none;stroke:#222222;stroke-width:0.85;stroke-linecap:square"/>
+</g>
+<g id="text_108">
+<text style="font-size:8.4px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#222222" x="627.5" y="413" transform="rotate(-0 627.499241 412.979105)">ns</text>
+</g>
+</g>
+<g id="text_109">
+<text style="font-weight:700;font-size:16.5px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="5.8" y="19.4" transform="rotate(-0 5.76 19.411852)">A</text>
+</g>
+<g id="text_110">
+<text style="font-weight:700;font-size:16.5px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="377" y="19.4" transform="rotate(-0 376.956 19.411852)">B</text>
+</g>
+<g id="text_111">
+<text style="font-weight:700;font-size:16.5px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="5.8" y="281" transform="rotate(-0 5.76 280.998652)">C</text>
+</g>
+<g id="text_112">
+<text style="font-weight:700;font-size:16.5px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="461.6" y="281" transform="rotate(-0 461.628 280.998652)">D</text>
+</g>
+<g id="text_113">
+<text style="font-size:10.5px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#1a1a1a" transform="translate(475.3 409.6) rotate(-90)">响应水平</text>
+</g>
+<g id="text_114">
+<text style="font-size:10.8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#1a1a1a" x="581.8" y="538.8" transform="rotate(-0 581.832 538.846559)">来源A与来源B协同单元</text>
+</g>
+<g id="legend_1">
+<g id="patch_29">
+<path d="M305.8 517.7L322 517.7L322 504.5L305.8 504.5z" style="fill:var(--cmap-s18, #365C8D)"/>
+</g>
+<g id="text_115">
+<text style="font-size:10.8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#1a1a1a" x="329" y="514.6" transform="rotate(-0 329.038594 514.638253)">A类通道单元</text>
+</g>
+</g>
+<g id="legend_2">
+<g id="line2d_150">
+<path d="M672.9 364.9L683.1 364.9L693.3 364.9" style="fill:none;stroke:#ffffff;stroke-width:1.5;stroke-linecap:square"/>
+<defs>
+<path id="maf4fdee454" d="M0 5.2C1.4 5.2 2.7 4.7 3.7 3.7C4.7 2.7 5.2 1.4 5.2 0C5.2-1.4 4.7-2.7 3.7-3.7C2.7-4.7 1.4-5.2 0-5.2C-1.4-5.2-2.7-4.7-3.7-3.7C-4.7-2.7-5.2-1.4-5.2 0C-5.2 1.4-4.7 2.7-3.7 3.7C-2.7 4.7-1.4 5.2 0 5.2z"/>
+</defs>
+<g>
+<use xlink:href="#maf4fdee454" x="683.1" y="364.9" style="fill:var(--cmap-s9, #472A7A)"/>
+</g>
+</g>
+<g id="text_116">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#1a1a1a" x="697.8" y="368.5" transform="rotate(-0 697.842 368.512664)">对照 1</text>
+</g>
+<g id="line2d_151">
+<path d="M672.9 383L683.1 383L693.3 383" style="fill:none;stroke:#ffffff;stroke-width:1.5;stroke-linecap:square"/>
+<defs>
+<path id="m947345fd8d" d="M0 5.2C1.4 5.2 2.7 4.7 3.7 3.7C4.7 2.7 5.2 1.4 5.2 0C5.2-1.4 4.7-2.7 3.7-3.7C2.7-4.7 1.4-5.2 0-5.2C-1.4-5.2-2.7-4.7-3.7-3.7C-4.7-2.7-5.2-1.4-5.2 0C-5.2 1.4-4.7 2.7-3.7 3.7C-2.7 4.7-1.4 5.2 0 5.2z"/>
+</defs>
+<g>
+<use xlink:href="#m947345fd8d" x="683.1" y="383" style="fill:var(--cmap-s14, #404588)"/>
+</g>
+</g>
+<g id="text_117">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#1a1a1a" x="697.8" y="386.5" transform="rotate(-0 697.842 386.53459)">实验 1</text>
+</g>
+<g id="line2d_152">
+<path d="M672.9 400.9L683.1 400.9L693.3 400.9" style="fill:none;stroke:#ffffff;stroke-width:1.5;stroke-linecap:square"/>
+<defs>
+<path id="m73d597b09e" d="M0 5.2C1.4 5.2 2.7 4.7 3.7 3.7C4.7 2.7 5.2 1.4 5.2 0C5.2-1.4 4.7-2.7 3.7-3.7C2.7-4.7 1.4-5.2 0-5.2C-1.4-5.2-2.7-4.7-3.7-3.7C-4.7-2.7-5.2-1.4-5.2 0C-5.2 1.4-4.7 2.7-3.7 3.7C-2.7 4.7-1.4 5.2 0 5.2z"/>
+</defs>
+<g>
+<use xlink:href="#m73d597b09e" x="683.1" y="400.9" style="fill:var(--cmap-s24, #2C718E)"/>
+</g>
+</g>
+<g id="text_118">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#1a1a1a" x="697.8" y="404.5" transform="rotate(-0 697.842 404.467266)">对照 2</text>
+</g>
+<g id="line2d_153">
+<path d="M672.9 418.9L683.1 418.9L693.3 418.9" style="fill:none;stroke:#ffffff;stroke-width:1.5;stroke-linecap:square"/>
+<defs>
+<path id="mf45225526f" d="M0 5.2C1.4 5.2 2.7 4.7 3.7 3.7C4.7 2.7 5.2 1.4 5.2 0C5.2-1.4 4.7-2.7 3.7-3.7C2.7-4.7 1.4-5.2 0-5.2C-1.4-5.2-2.7-4.7-3.7-3.7C-4.7-2.7-5.2-1.4-5.2 0C-5.2 1.4-4.7 2.7-3.7 3.7C-2.7 4.7-1.4 5.2 0 5.2z"/>
+</defs>
+<g>
+<use xlink:href="#mf45225526f" x="683.1" y="418.9" style="fill:var(--cmap-s29, #24868E)"/>
+</g>
+</g>
+<g id="text_119">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#1a1a1a" x="697.8" y="422.5" transform="rotate(-0 697.842 422.489191)">实验 2</text>
+</g>
+</g>
+</g>
+<defs>
+<clipPath id="p4af114fcb8">
+<rect x="45.8" y="23.4" width="275.9" height="200.3"/>
+</clipPath>
+<clipPath id="pa0ff73f557">
+<rect x="416.3" y="23.4" width="275.9" height="200.3"/>
+</clipPath>
+<clipPath id="p8bd0e7fa55">
+<rect x="45.8" y="288.4" width="172.4" height="64.1"/>
+</clipPath>
+<clipPath id="p224c97762a">
+<rect x="45.8" y="364.5" width="172.4" height="64.1"/>
+</clipPath>
+<clipPath id="p34deb3ad22">
+<rect x="262.8" y="288.4" width="172.4" height="64.1"/>
+</clipPath>
+<clipPath id="p540e5c8fb6">
+<rect x="262.8" y="364.5" width="172.4" height="64.1"/>
+</clipPath>
+<clipPath id="p1a22d3795c">
+<rect x="499.4" y="295.3" width="164.8" height="85.9"/>
+</clipPath>
+<clipPath id="p2377fe9bce">
+<rect x="499.4" y="396.6" width="164.8" height="85.9"/>
+</clipPath>
+</defs>
+</svg>
