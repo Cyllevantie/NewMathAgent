@@ -1,0 +1,895 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<svg preserveAspectRatio="xMidYMid meet" xmlns:xlink="http://www.w3.org/1999/xlink" width="100%" height="100%" viewBox="0 0 1048.32 1242.123096" xmlns="http://www.w3.org/2000/svg" version="1.1">
+<defs>
+<style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+</defs>
+<g id="figure_1">
+<g id="patch_1">
+<path d="M0 1242.1L1048.3 1242.1L1048.3 0L0 0z" style="fill:#ffffff"/>
+</g>
+<g id="axes_1">
+<image xlink:href="data:image/png;base64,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" id="imagea4e58f5e97" transform="scale(1 -1) translate(0 -1166.4)" x="31.8" y="-16.2" width="966" height="1166.4"/>
+<image xlink:href="data:image/png;base64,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" id="image5181523b09" transform="scale(1 -1) translate(0 -1167)" x="52.8" y="-22.2" width="995.4" height="1167"/>
+<g id="text_1">
+<text style="font-weight:700;font-size:19.44px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="0.7" y="17.9" transform="rotate(-0 0.72 17.915365)">A</text>
+</g>
+<g id="text_2">
+<text style="font-weight:700;font-size:19.44px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="273.2" y="17.9" transform="rotate(-0 273.24 17.915365)">B</text>
+</g>
+<g id="text_3">
+<text style="font-weight:700;font-size:19.44px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="504" y="17.9" transform="rotate(-0 504 17.910809)">C</text>
+</g>
+<g id="text_4">
+<text style="font-weight:700;font-size:19.44px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="0.7" y="295.8" transform="rotate(-0 0.72 295.835365)">D</text>
+</g>
+<g id="text_5">
+<text style="font-weight:700;font-size:19.44px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="0.7" y="563.7" transform="rotate(-0 0.72 563.675365)">E</text>
+</g>
+<g id="text_6">
+<text style="font-weight:700;font-size:19.44px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="227.5" y="565.8" transform="rotate(-0 227.52 565.835365)">F</text>
+</g>
+<g id="text_7">
+<text style="font-weight:700;font-size:19.44px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="754.6" y="572.7" transform="rotate(-0 754.56 572.670809)">G</text>
+</g>
+<g id="text_8">
+<text style="font-weight:700;font-size:19.44px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="0.7" y="890.6" transform="rotate(-0 0.72 890.555365)">H</text>
+</g>
+<g id="text_9">
+<text style="font-weight:700;font-size:19.44px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="0.7" y="1008.6" transform="rotate(-0 0.72 1008.635365)">I</text>
+</g>
+<g id="text_10">
+<text style="font-weight:700;font-size:19.44px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="547.2" y="890.4" transform="rotate(-0 547.2 890.42779)">J</text>
+</g>
+<g id="text_11">
+<text style="font-weight:700;font-size:19.44px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="547.2" y="1008.6" transform="rotate(-0 547.2 1008.635365)">K</text>
+</g>
+<g id="text_12">
+<text style="font-size:11.88px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="51.8" y="68.7" transform="rotate(-0 51.84 68.722952)">测量单元 06</text>
+</g>
+<g id="text_13">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(104 26.7)">基准组</text>
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(104 39.1)">干预组</text>
+</g>
+<g id="text_14">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="115.2" y="68" transform="rotate(-0 115.2 68.033271)">第 0 天</text>
+</g>
+<g id="text_15">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="177.1" y="68" transform="rotate(-0 177.12 68.033271)">第 3 天</text>
+</g>
+<g id="text_16">
+<text style="font-size:13.32px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="136.1" y="105.3" transform="rotate(-0 136.08 105.259437)">状态偏离程度评分</text>
+</g>
+<g id="text_17">
+<text style="font-size:10.08px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:var(--c2, #0F8B8D)" transform="translate(98.6 153)">中度</text>
+<text style="font-size:10.08px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:var(--c2, #0F8B8D)" transform="translate(98.3 164.2)">57%</text>
+</g>
+<g id="text_18">
+<text style="font-size:10.08px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:var(--c3, #D97706)" transform="translate(158.4 153)">高度</text>
+<text style="font-size:10.08px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:var(--c3, #D97706)" transform="translate(158.1 164.2)">43%</text>
+</g>
+<g id="text_19">
+<text style="font-size:11.88px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="66.6" y="210.9" transform="rotate(-0 66.6 210.896149)">0</text>
+</g>
+<g id="text_20">
+<text style="font-size:11.88px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="99.7" y="210.9" transform="rotate(-0 99.72 210.893365)">25</text>
+</g>
+<g id="text_21">
+<text style="font-size:11.88px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="132.8" y="210.9" transform="rotate(-0 132.84 210.893365)">50</text>
+</g>
+<g id="text_22">
+<text style="font-size:11.88px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="166" y="210.8" transform="rotate(-0 165.96 210.818187)">75</text>
+</g>
+<g id="text_23">
+<text style="font-size:11.88px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="199.1" y="210.9" transform="rotate(-0 199.08 210.919352)">100</text>
+</g>
+<g id="text_24">
+<text style="font-size:10.8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="132.8" y="224.4" transform="rotate(-0 132.84 224.407596)">各偏离等级的样本占比（%）</text>
+</g>
+<g id="text_25">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="317.5" y="206.1" transform="rotate(-0 317.52 206.079996)">0</text>
+</g>
+<g id="text_26">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="317.5" y="154.1" transform="rotate(-0 317.52 154.082496)">100</text>
+</g>
+<g id="text_27">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="317.5" y="102" transform="rotate(-0 317.52 102.039996)">200</text>
+</g>
+<g id="text_28">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="317.5" y="50" transform="rotate(-0 317.52 50.019996)">300</text>
+</g>
+<g id="text_29">
+<text style="font-size:13.68px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(290.7 150.6) rotate(-90)">指标丰富度</text>
+</g>
+<g id="text_30">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="355.7" y="27.5" transform="rotate(-0 355.68 27.488496)">类型甲</text>
+</g>
+<g id="text_31">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="421.2" y="27.5" transform="rotate(-0 421.2 27.488496)">类型乙</text>
+</g>
+<g id="text_32">
+<text style="font-weight:700;font-size:11.88px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="340.7" y="134.9" transform="rotate(-0 340.74 134.922902)">**</text>
+</g>
+<g id="text_33">
+<text style="font-weight:700;font-size:11.88px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="350.6" y="122.7" transform="rotate(-0 350.64 122.682902)">****</text>
+</g>
+<g id="text_34">
+<text style="font-size:7.56px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="361.6" y="104.3" transform="rotate(-0 361.62 104.31213)">无差异</text>
+</g>
+<g id="text_35">
+<text style="font-size:7.56px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="407" y="62.6" transform="rotate(-0 406.98 62.55213)">无差异</text>
+</g>
+<g id="text_36">
+<text style="font-size:7.56px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="416.2" y="53.2" transform="rotate(-0 416.16 53.19213)">无差异</text>
+</g>
+<g id="text_37">
+<text style="font-size:7.56px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="427.3" y="42.8" transform="rotate(-0 427.32 42.75213)">无差异</text>
+</g>
+<g id="text_38">
+<text style="font-size:11.88px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="571" y="221.8" transform="rotate(-0 570.96 221.771327)">-2</text>
+</g>
+<g id="text_39">
+<text style="font-size:11.88px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="614.2" y="221.8" transform="rotate(-0 614.16 221.79453)">-1</text>
+</g>
+<g id="text_40">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="529.2" y="173.8" transform="rotate(-0 529.2 173.775396)">-1</text>
+</g>
+<g id="text_41">
+<text style="font-size:11.88px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="657.4" y="221.7" transform="rotate(-0 657.36 221.696149)">0</text>
+</g>
+<g id="text_42">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="529.2" y="120" transform="rotate(-0 529.2 120.039996)">0</text>
+</g>
+<g id="text_43">
+<text style="font-size:11.88px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="700.6" y="221.8" transform="rotate(-0 700.56 221.79453)">1</text>
+</g>
+<g id="text_44">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="529.2" y="66.5" transform="rotate(-0 529.2 66.495396)">1</text>
+</g>
+<g id="text_45">
+<text style="font-size:13.68px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="640.1" y="236.4" transform="rotate(-0 640.08 236.432777)">排序轴 1</text>
+</g>
+<g id="text_46">
+<text style="font-size:13.68px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(517.8 135) rotate(-90)">排序轴 2</text>
+</g>
+<g id="text_47">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="735.5" y="26.6" transform="rotate(-0 735.48 26.620109)">运行工况</text>
+</g>
+<g id="text_48">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="748.8" y="42.2" transform="rotate(-0 748.8 42.233562)">基准组</text>
+</g>
+<g id="text_49">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="748.8" y="56.6" transform="rotate(-0 748.8 56.623099)">中度组</text>
+</g>
+<g id="text_50">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="748.8" y="71" transform="rotate(-0 748.8 71.033562)">高度组</text>
+</g>
+<g id="text_51">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="811.1" y="26.6" transform="rotate(-0 811.08 26.582646)">样本类型</text>
+</g>
+<g id="text_52">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="824.4" y="42.1" transform="rotate(-0 824.4 42.124577)">类型甲</text>
+</g>
+<g id="text_53">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="824.4" y="56.5" transform="rotate(-0 824.4 56.524577)">类型乙</text>
+</g>
+<g id="text_54">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="733.7" y="136" transform="rotate(-0 733.68 135.960996)">工况</text>
+</g>
+<g id="text_55">
+<g style="fill:#080808" transform="translate(733.7 150)">
+<text>
+<tspan x="0" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">R</tspan>
+<tspan x="7.8" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">²</tspan>
+<tspan x="12.5" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808"> </tspan>
+<tspan x="16" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">=</tspan>
+<tspan x="24.8" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808"> </tspan>
+<tspan x="28.3" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">0</tspan>
+<tspan x="35.3" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">.</tspan>
+<tspan x="38.2" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">1</tspan>
+<tspan x="45.1" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">5</tspan>
+<tspan x="52.1" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">,</tspan>
+<tspan x="55" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808"> </tspan>
+<tspan x="58.5" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808"> </tspan>
+<tspan x="68" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808"> </tspan>
+<tspan x="71.5" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">=</tspan>
+<tspan x="80.3" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808"> </tspan>
+<tspan x="83.8" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">0</tspan>
+<tspan x="90.8" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">.</tspan>
+<tspan x="93.6" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">0</tspan>
+<tspan x="100.6" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">0</tspan>
+<tspan x="107.5" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">1</tspan>
+<tspan x="62" y="-0.8" style="font-style:italic;font-size:11.88px;font-family:'STIXGeneral';fill:#080808">p</tspan>
+</text>
+</g>
+</g>
+<g id="text_56">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="733.7" y="165" transform="rotate(-0 733.68 165.042696)">样本类型</text>
+</g>
+<g id="text_57">
+<g style="fill:#080808" transform="translate(733.7 178.8)">
+<text>
+<tspan x="0" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">R</tspan>
+<tspan x="7.8" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">²</tspan>
+<tspan x="12.5" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808"> </tspan>
+<tspan x="16" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">=</tspan>
+<tspan x="24.8" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808"> </tspan>
+<tspan x="28.3" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">0</tspan>
+<tspan x="35.3" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">.</tspan>
+<tspan x="38.2" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">3</tspan>
+<tspan x="45.1" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">3</tspan>
+<tspan x="52.1" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">,</tspan>
+<tspan x="55" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808"> </tspan>
+<tspan x="58.5" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808"> </tspan>
+<tspan x="68" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808"> </tspan>
+<tspan x="71.5" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">=</tspan>
+<tspan x="80.3" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808"> </tspan>
+<tspan x="83.8" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">0</tspan>
+<tspan x="90.8" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">.</tspan>
+<tspan x="93.6" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">0</tspan>
+<tspan x="100.6" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">0</tspan>
+<tspan x="107.5" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">1</tspan>
+<tspan x="62" y="-0.8" style="font-style:italic;font-size:11.88px;font-family:'STIXGeneral';fill:#080808">p</tspan>
+</text>
+</g>
+</g>
+<g id="text_58">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="733.7" y="193.8" transform="rotate(-0 733.68 193.848096)">交互作用</text>
+</g>
+<g id="text_59">
+<g style="fill:#080808" transform="translate(733.7 207.6)">
+<text>
+<tspan x="0" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">R</tspan>
+<tspan x="7.8" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">²</tspan>
+<tspan x="12.5" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808"> </tspan>
+<tspan x="16" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">=</tspan>
+<tspan x="24.8" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808"> </tspan>
+<tspan x="28.3" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">0</tspan>
+<tspan x="35.3" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">.</tspan>
+<tspan x="38.2" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">5</tspan>
+<tspan x="45.1" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">5</tspan>
+<tspan x="52.1" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">,</tspan>
+<tspan x="55" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808"> </tspan>
+<tspan x="58.5" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808"> </tspan>
+<tspan x="68" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808"> </tspan>
+<tspan x="71.5" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">=</tspan>
+<tspan x="80.3" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808"> </tspan>
+<tspan x="83.8" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">0</tspan>
+<tspan x="90.8" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">.</tspan>
+<tspan x="93.6" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">0</tspan>
+<tspan x="100.6" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">0</tspan>
+<tspan x="107.5" y="-0.8" style="font-size:11.88px;font-family:'Microsoft YaHei';fill:#080808">1</tspan>
+<tspan x="62" y="-0.8" style="font-style:italic;font-size:11.88px;font-family:'STIXGeneral';fill:#080808">p</tspan>
+</text>
+</g>
+</g>
+<g id="text_60">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="110.2" y="305.6" transform="rotate(-0 110.16 305.550246)">模块类别</text>
+</g>
+<g id="text_61">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="252.4" y="305.6" transform="rotate(-0 252.36 305.576571)">测量指标</text>
+</g>
+<g id="text_62">
+<text style="font-size:13.32px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="380.2" y="305.8" transform="rotate(-0 380.16 305.798168)">基准组与高度组比较</text>
+</g>
+<g id="text_63">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="143.3" y="329.2" transform="rotate(-0 143.28 329.185596)">输入信号处理模块</text>
+</g>
+<g id="text_64">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="300.2" y="329.1" transform="rotate(-0 300.24 329.143099)">输入端平均响应幅度</text>
+</g>
+<g id="text_65">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="143.3" y="345" transform="rotate(-0 143.28 344.981496)">门控信号处理模块</text>
+</g>
+<g id="text_66">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="300.2" y="344.9" transform="rotate(-0 300.24 344.877968)">门控信号稳态传输效率</text>
+</g>
+<g id="text_67">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="143.3" y="360.7" transform="rotate(-0 143.28 360.726996)">反馈调节模块</text>
+</g>
+<g id="text_68">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="300.2" y="360.7" transform="rotate(-0 300.24 360.652071)">通道 27873 分量 40307</text>
+</g>
+<g id="text_69">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="143.3" y="376.5" transform="rotate(-0 143.28 376.494996)">反馈调节模块</text>
+</g>
+<g id="text_70">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="300.2" y="376.4" transform="rotate(-0 300.24 376.420071)">通道 27885 分量 40319</text>
+</g>
+<g id="text_71">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="143.3" y="392.3" transform="rotate(-0 143.28 392.262996)">反馈调节模块</text>
+</g>
+<g id="text_72">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="300.2" y="392.2" transform="rotate(-0 300.24 392.188071)">通道 14001 分量 21428</text>
+</g>
+<g id="text_73">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="143.3" y="408" transform="rotate(-0 143.28 408.030996)">反馈调节模块</text>
+</g>
+<g id="text_74">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="300.2" y="408" transform="rotate(-0 300.24 407.956071)">通道 1576 分量 2167</text>
+</g>
+<g id="text_75">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="143.3" y="423.8" transform="rotate(-0 143.28 423.798996)">反馈调节模块</text>
+</g>
+<g id="text_76">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="300.2" y="423.7" transform="rotate(-0 300.24 423.739765)">动态响应延迟</text>
+</g>
+<g id="text_77">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="143.3" y="439.6" transform="rotate(-0 143.28 439.566996)">反馈调节模块</text>
+</g>
+<g id="text_78">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="300.2" y="439.5" transform="rotate(-0 300.24 439.475505)">反馈信号峰值恢复时间</text>
+</g>
+<g id="text_79">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="143.3" y="455.3" transform="rotate(-0 143.28 455.334996)">反馈调节模块</text>
+</g>
+<g id="text_80">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="300.2" y="455.3" transform="rotate(-0 300.24 455.276637)">反馈信号波动幅度</text>
+</g>
+<g id="text_81">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="143.3" y="471.1" transform="rotate(-0 143.28 471.102996)">反馈调节模块</text>
+</g>
+<g id="text_82">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="300.2" y="471" transform="rotate(-0 300.24 471.021968)">稳态信号传输效率</text>
+</g>
+<g id="text_83">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="143.3" y="486.9" transform="rotate(-0 143.28 486.870996)">反馈调节模块</text>
+</g>
+<g id="text_84">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="300.2" y="486.8" transform="rotate(-0 300.24 486.796071)">通道 24132 分量 35935</text>
+</g>
+<g id="text_85">
+<text style="font-size:10.44px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="310.6" y="507" transform="rotate(-0 310.644 507.00948)">-15</text>
+</g>
+<g id="text_86">
+<text style="font-size:10.44px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="332.1" y="507" transform="rotate(-0 332.136 507.011927)">-10</text>
+</g>
+<g id="text_87">
+<text style="font-size:10.44px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="353.6" y="506.9" transform="rotate(-0 353.628 506.923024)">-5</text>
+</g>
+<g id="text_88">
+<text style="font-size:10.44px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="375.1" y="507" transform="rotate(-0 375.12 506.991537)">0</text>
+</g>
+<g id="text_89">
+<text style="font-size:10.44px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="396.6" y="506.9" transform="rotate(-0 396.612 506.923024)">5</text>
+</g>
+<g id="text_90">
+<text style="font-size:10.44px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="418.1" y="507" transform="rotate(-0 418.104 507.011927)">10</text>
+</g>
+<g id="text_91">
+<text style="font-size:10.8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="362.3" y="522.1" transform="rotate(-0 362.34 522.137721)">变化倍数对数（底数 2）</text>
+</g>
+<g id="text_92">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="570.2" y="305.6" transform="rotate(-0 570.24 305.550246)">模块类别</text>
+</g>
+<g id="text_93">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="807.1" y="305.6" transform="rotate(-0 807.12 305.576571)">测量指标</text>
+</g>
+<g id="text_94">
+<text style="font-size:13.32px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="939.6" y="305.8" transform="rotate(-0 939.6 305.798168)">中度组与高度组比较</text>
+</g>
+<g id="text_95">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="613.8" y="329.2" transform="rotate(-0 613.8 329.185596)">输入信号处理模块</text>
+</g>
+<g id="text_96">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="848.2" y="329.1" transform="rotate(-0 848.16 329.143099)">输入端平均响应幅度</text>
+</g>
+<g id="text_97">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="613.8" y="343.6" transform="rotate(-0 613.8 343.590996)">反馈调节模块</text>
+</g>
+<g id="text_98">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="848.2" y="343.5" transform="rotate(-0 848.16 343.455912)">反馈调节周期平均值</text>
+</g>
+<g id="text_99">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="613.8" y="358" transform="rotate(-0 613.8 358.046796)">输出控制模块</text>
+</g>
+<g id="text_100">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="848.2" y="357.9" transform="rotate(-0 848.16 357.943099)">输出端峰值幅度</text>
+</g>
+<g id="text_101">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="613.8" y="372.4" transform="rotate(-0 613.8 372.390996)">反馈调节模块</text>
+</g>
+<g id="text_102">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="848.2" y="372.3" transform="rotate(-0 848.16 372.316071)">通道 24132 分量 35935</text>
+</g>
+<g id="text_103">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="613.8" y="386.8" transform="rotate(-0 613.8 386.790996)">反馈调节模块</text>
+</g>
+<g id="text_104">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="848.2" y="386.8" transform="rotate(-0 848.16 386.758793)">双通道相位差</text>
+</g>
+<g id="text_105">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="613.8" y="401.2" transform="rotate(-0 613.8 401.190996)">反馈调节模块</text>
+</g>
+<g id="text_106">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="848.2" y="401.1" transform="rotate(-0 848.16 401.137868)">独立测量单元 013 的反馈信号平均响应强度</text>
+</g>
+<g id="text_107">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="613.8" y="415.6" transform="rotate(-0 613.8 415.635996)">通道校准模块</text>
+</g>
+<g id="text_108">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="848.2" y="415.5" transform="rotate(-0 848.16 415.516071)">通道 27861 分量 40295</text>
+</g>
+<g id="text_109">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="613.8" y="430" transform="rotate(-0 613.8 429.990996)">反馈调节模块</text>
+</g>
+<g id="text_110">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="848.2" y="429.9" transform="rotate(-0 848.16 429.899505)">动态响应频率</text>
+</g>
+<g id="text_111">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="613.8" y="444.4" transform="rotate(-0 613.8 444.390996)">反馈调节模块</text>
+</g>
+<g id="text_112">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="848.2" y="444.3" transform="rotate(-0 848.16 444.331765)">动态响应延迟</text>
+</g>
+<g id="text_113">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="613.8" y="458.9" transform="rotate(-0 613.8 458.870196)">增益控制模块</text>
+</g>
+<g id="text_114">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="848.2" y="458.7" transform="rotate(-0 848.16 458.743099)">增益信号稳态幅度</text>
+</g>
+<g id="text_115">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="613.8" y="473.2" transform="rotate(-0 613.8 473.190996)">反馈调节模块</text>
+</g>
+<g id="text_116">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="848.2" y="473.1" transform="rotate(-0 848.16 473.132637)">反馈信号波动幅度</text>
+</g>
+<g id="text_117">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="613.8" y="487.6" transform="rotate(-0 613.8 487.590996)">反馈调节模块</text>
+</g>
+<g id="text_118">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="848.2" y="487.5" transform="rotate(-0 848.16 487.509968)">稳态信号传输效率</text>
+</g>
+<g id="text_119">
+<text style="font-size:10.44px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="857.6" y="507" transform="rotate(-0 857.628 507.00948)">-15</text>
+</g>
+<g id="text_120">
+<text style="font-size:10.44px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="874.5" y="507" transform="rotate(-0 874.512 507.011927)">-10</text>
+</g>
+<g id="text_121">
+<text style="font-size:10.44px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="891.4" y="506.9" transform="rotate(-0 891.396 506.923024)">-5</text>
+</g>
+<g id="text_122">
+<text style="font-size:10.44px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="908.3" y="507" transform="rotate(-0 908.28 506.991537)">0</text>
+</g>
+<g id="text_123">
+<text style="font-size:10.44px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="925.2" y="506.9" transform="rotate(-0 925.164 506.923024)">5</text>
+</g>
+<g id="text_124">
+<text style="font-size:10.44px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="942" y="507" transform="rotate(-0 942.048 507.011927)">10</text>
+</g>
+<g id="text_125">
+<text style="font-size:10.8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="898.2" y="522.1" transform="rotate(-0 898.2 522.137721)">变化倍数对数（底数 2）</text>
+</g>
+<g id="text_126">
+<g style="fill:#080808" transform="translate(984.2 392.9)">
+<text>
+<tspan x="0" y="-0.6" style="font-size:12.24px;font-family:'STIXGeneral';fill:#080808">−</tspan>
+<tspan x="8.4" y="-0.6" style="font-size:12.24px;font-family:'STIXGeneral';fill:#080808">l</tspan>
+<tspan x="11.8" y="-0.6" style="font-size:12.24px;font-family:'STIXGeneral';fill:#080808">o</tspan>
+<tspan x="17.9" y="-0.6" style="font-size:12.24px;font-family:'STIXGeneral';fill:#080808">g</tspan>
+<tspan x="35.4" y="-0.6" style="font-size:12.24px;font-family:'STIXGeneral';fill:#080808">(</tspan>
+<tspan x="45.6" y="-0.6" style="font-size:12.24px;font-family:'STIXGeneral';fill:#080808">)</tspan>
+<tspan x="24.2" y="1.2" style="font-size:8.568px;font-family:'STIXGeneral';fill:#080808">1</tspan>
+<tspan x="28.5" y="1.2" style="font-size:8.568px;font-family:'STIXGeneral';fill:#080808">0</tspan>
+<tspan x="39.4" y="-0.6" style="font-style:italic;font-size:12.24px;font-family:'STIXGeneral';fill:#080808">q</tspan>
+</text>
+</g>
+</g>
+<g id="text_127">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="1000.1" y="410.4" transform="rotate(-0 1000.08 410.423843)">2.0</text>
+</g>
+<g id="text_128">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="1000.1" y="431" transform="rotate(-0 1000.08 430.963024)">1.5</text>
+</g>
+<g id="text_129">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="1000.1" y="451.5" transform="rotate(-0 1000.08 451.48564)">1.0</text>
+</g>
+<g id="text_130">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="1000.1" y="472" transform="rotate(-0 1000.08 471.981227)">0.5</text>
+</g>
+<g id="text_131">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="69.8" y="764.8" transform="rotate(-0 69.84 764.799996)">0</text>
+</g>
+<g id="text_132">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="69.8" y="728.6" transform="rotate(-0 69.84 728.584896)">2</text>
+</g>
+<g id="text_133">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="69.8" y="692.2" transform="rotate(-0 69.84 692.223996)">4</text>
+</g>
+<g id="text_134">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="69.8" y="655.9" transform="rotate(-0 69.84 655.935996)">6</text>
+</g>
+<g id="text_135">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="69.8" y="619.7" transform="rotate(-0 69.84 619.650696)">8</text>
+</g>
+<g id="text_136">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="69.8" y="583.4" transform="rotate(-0 69.84 583.382496)">10</text>
+</g>
+<g id="text_137">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(37.8 734.5) rotate(-90)">甲类样本信号强度对数</text>
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(51.6 734.5) rotate(-90)">（输入信号处理模块）</text>
+</g>
+<g id="text_138">
+<text style="font-size:9.72px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(93.2 804.2) rotate(-78)">基准组</text>
+</g>
+<g id="text_139">
+<text style="font-size:9.72px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(117.3 804.2) rotate(-78)">中度组</text>
+</g>
+<g id="text_140">
+<text style="font-size:9.72px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(141.5 804.2) rotate(-78)">高度组</text>
+</g>
+<g id="text_141">
+<text style="font-weight:700;font-size:12.24px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="119.5" y="580.4" transform="rotate(-0 119.52 580.444109)">*</text>
+</g>
+<g id="text_142">
+<text style="font-weight:700;font-size:12.24px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="131.6" y="593.8" transform="rotate(-0 131.58 593.764109)">*</text>
+</g>
+<g id="text_143">
+<text style="font-size:7.56px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="104" y="590.3" transform="rotate(-0 104.04 590.31213)">无差异</text>
+</g>
+<g id="text_144">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="278.6" y="793.8" transform="rotate(-0 278.64 793.823843)">0</text>
+</g>
+<g id="text_145">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="278.6" y="716.8" transform="rotate(-0 278.64 716.781227)">0.5</text>
+</g>
+<g id="text_146">
+<text style="font-size:11.16px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="278.6" y="639.8" transform="rotate(-0 278.64 639.836262)">1</text>
+</g>
+<g id="text_147">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(254.9 779.5) rotate(-90)">目标信号的标准化强度（每百万次）</text>
+</g>
+<g id="text_148">
+<text style="font-size:9.72px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(291.6 833.4) rotate(-78)">基准组</text>
+</g>
+<g id="text_149">
+<text style="font-size:9.72px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(310.3 833.4) rotate(-78)">中度组</text>
+</g>
+<g id="text_150">
+<text style="font-size:9.72px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(329 833.4) rotate(-78)">高度组</text>
+</g>
+<g id="text_151">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="361.4" y="577.1" transform="rotate(-0 361.44 577.061121)">各模块对目标信号的贡献</text>
+</g>
+<g id="text_152">
+<text style="font-size:10.8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="376.2" y="591.1" transform="rotate(-0 376.2 591.053815)">门控信号处理模块  ·  门控信号稳态传输效率</text>
+</g>
+<g id="text_153">
+<text style="font-size:10.8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="376.2" y="604.3" transform="rotate(-0 376.2 604.317846)">输入信号处理模块  ·  输入端平均响应幅度</text>
+</g>
+<g id="text_154">
+<text style="font-size:10.8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="376.2" y="617.6" transform="rotate(-0 376.2 617.565846)">滤波处理模块  ·  通道 0968 的滤波强度</text>
+</g>
+<g id="text_155">
+<text style="font-size:10.8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="376.2" y="630.8" transform="rotate(-0 376.2 630.840002)">回路控制模块  ·  回路信号平均响应幅度</text>
+</g>
+<g id="text_156">
+<text style="font-size:10.8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="376.2" y="644.1" transform="rotate(-0 376.2 644.071971)">回路控制模块  ·  动态增益</text>
+</g>
+<g id="text_157">
+<text style="font-size:10.8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="376.2" y="657.3" transform="rotate(-0 376.2 657.251627)">反馈调节模块  ·  反馈调节周期平均值</text>
+</g>
+<g id="text_158">
+<text style="font-size:10.8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="376.2" y="670.6" transform="rotate(-0 376.2 670.557846)">反馈调节模块  ·  通道 14014 分量 21441</text>
+</g>
+<g id="text_159">
+<text style="font-size:10.8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="376.2" y="683.8" transform="rotate(-0 376.2 683.805846)">反馈调节模块  ·  通道 24132 分量 35935</text>
+</g>
+<g id="text_160">
+<text style="font-size:10.8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="376.2" y="697.1" transform="rotate(-0 376.2 697.053846)">反馈调节模块  ·  通道 14001 分量 21428</text>
+</g>
+<g id="text_161">
+<text style="font-size:10.8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="376.2" y="710.3" transform="rotate(-0 376.2 710.32294)">反馈调节模块  ·  独立测量单元 013 的反馈信号平均响应强度</text>
+</g>
+<g id="text_162">
+<text style="font-size:10.8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="376.2" y="723.5" transform="rotate(-0 376.2 723.549846)">反馈调节模块  ·  通道 1576 分量 2167</text>
+</g>
+<g id="text_163">
+<text style="font-size:10.8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="376.2" y="736.8" transform="rotate(-0 376.2 736.770846)">未分类</text>
+</g>
+<g id="text_164">
+<text style="font-size:10.8px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="376.2" y="750" transform="rotate(-0 376.2 750.013784)">其他</text>
+</g>
+<g id="text_165">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="821.5" y="769.1" transform="rotate(-0 821.52 769.119996)">0.0</text>
+</g>
+<g id="text_166">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="821.5" y="720.4" transform="rotate(-0 821.52 720.427296)">0.5</text>
+</g>
+<g id="text_167">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="821.5" y="671.8" transform="rotate(-0 821.52 671.762496)">1.0</text>
+</g>
+<g id="text_168">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="821.5" y="623.1" transform="rotate(-0 821.52 623.069796)">1.5</text>
+</g>
+<g id="text_169">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="821.5" y="574.4" transform="rotate(-0 821.52 574.359996)">2.0</text>
+</g>
+<g id="text_170">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(782.3 719.2) rotate(-90)">甲类样本信号浓度</text>
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(796.2 702.6) rotate(-90)">（单位/克）</text>
+</g>
+<g id="text_171">
+<text style="font-size:9.72px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(840.9 808.5) rotate(-78)">基准组</text>
+</g>
+<g id="text_172">
+<text style="font-size:9.72px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(860.7 808.5) rotate(-78)">中度组</text>
+</g>
+<g id="text_173">
+<text style="font-size:9.72px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(880.5 808.5) rotate(-78)">高度组</text>
+</g>
+<g id="text_174">
+<text style="font-weight:700;font-size:12.24px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="864.4" y="559.9" transform="rotate(-0 864.36 559.924109)">*</text>
+</g>
+<g id="text_175">
+<text style="font-weight:700;font-size:12.24px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="874.3" y="574.3" transform="rotate(-0 874.26 574.324109)">*</text>
+</g>
+<g id="text_176">
+<text style="font-size:7.56px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="851.4" y="570.9" transform="rotate(-0 851.4 570.87213)">无差异</text>
+</g>
+<g id="text_177">
+<text style="font-size:12.24px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="69.8" y="912.3" transform="rotate(-0 69.84 912.329009)">测量单元 06</text>
+</g>
+<g id="text_178">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="114.1" y="965.5" transform="rotate(-0 114.12 965.532959)">-18</text>
+</g>
+<g id="text_179">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="187.6" y="965.5" transform="rotate(-0 187.56 965.526884)">-15</text>
+</g>
+<g id="text_180">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="216.4" y="965.6" transform="rotate(-0 216.36 965.611934)">-14</text>
+</g>
+<g id="text_181">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="313.2" y="965.5" transform="rotate(-0 313.2 965.504609)">-3</text>
+</g>
+<g id="text_182">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="354.2" y="965.5" transform="rotate(-0 354.24 965.504609)">0</text>
+</g>
+<g id="text_183">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="425.9" y="965.5" transform="rotate(-0 425.88 965.504609)">+3</text>
+</g>
+<g id="text_184">
+<text style="font-size:12.6px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="81" y="964.9" transform="rotate(-0 81 964.909737)">天数</text>
+</g>
+<g id="text_185">
+<text style="font-size:12.24px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:var(--c2, #0F8B8D)" transform="translate(174.6 894.5)">输入方案</text>
+<text style="font-size:12.24px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:var(--c2, #0F8B8D)" transform="translate(174.6 907.8)">标准信号或修正信号</text>
+</g>
+<g id="text_186">
+<text style="font-size:12.24px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="342" y="907.7" transform="rotate(-0 342 907.655196)">干预</text>
+</g>
+<g id="text_187">
+<text style="font-size:12.24px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(401.8 901.3)">评估干预后</text>
+<text style="font-size:12.24px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(401.8 914.7)">系统状态</text>
+</g>
+<g id="text_188">
+<text style="font-size:12.24px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="614.5" y="910.2" transform="rotate(-0 614.52 910.169009)">测量单元 06</text>
+</g>
+<g id="text_189">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="658.8" y="963.5" transform="rotate(-0 658.8 963.451934)">-14</text>
+</g>
+<g id="text_190">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="723.2" y="963.3" transform="rotate(-0 723.24 963.344609)">-7</text>
+</g>
+<g id="text_191">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="791.6" y="963.3" transform="rotate(-0 791.64 963.344609)">0</text>
+</g>
+<g id="text_192">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="862.6" y="963.3" transform="rotate(-0 862.56 963.344609)">+3</text>
+</g>
+<g id="text_193">
+<text style="font-size:12.6px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="625.7" y="962.7" transform="rotate(-0 625.68 962.749737)">天数</text>
+</g>
+<g id="text_194">
+<text style="font-size:12.24px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:var(--c5, #5B6C8F)" transform="translate(658.8 892.4)">输入方案</text>
+<text style="font-size:12.24px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:var(--c5, #5B6C8F)" transform="translate(658.8 905.6)">对照、乙或丙</text>
+</g>
+<g id="text_195">
+<text style="font-size:12.24px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="779.4" y="905.5" transform="rotate(-0 779.4 905.495196)">干预</text>
+</g>
+<g id="text_196">
+<text style="font-size:12.24px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(838.4 899.2)">评估干预后</text>
+<text style="font-size:12.24px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(838.4 912.5)">系统状态</text>
+</g>
+<g id="text_197">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(126.4 926.4)">初始状态</text>
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(132.1 938.8)">预处理</text>
+</g>
+<g id="text_198">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="988.9" y="910.6" transform="rotate(-0 988.92 910.636896)">对照组</text>
+</g>
+<g id="text_199">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="988.9" y="929.4" transform="rotate(-0 988.92 929.378496)">方案乙</text>
+</g>
+<g id="text_200">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="988.9" y="948.1" transform="rotate(-0 988.92 948.098496)">方案丙</text>
+</g>
+<g id="text_201">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="54" y="1023.5" transform="rotate(-0 54 1023.498584)">标准信号</text>
+</g>
+<g id="text_202">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="54" y="1079.2" transform="rotate(-0 54 1079.222646)">修正信号</text>
+</g>
+<g id="text_203">
+<text style="font-size:11.88px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="194" y="1000.8" transform="rotate(-0 194.04 1000.77409)">第 3 天</text>
+</g>
+<g id="text_204">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="147.2" y="1186.4" transform="rotate(-0 147.24 1186.359996)">0</text>
+</g>
+<g id="text_205">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="147.2" y="1145" transform="rotate(-0 147.24 1144.959996)">20</text>
+</g>
+<g id="text_206">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="147.2" y="1103.6" transform="rotate(-0 147.24 1103.559996)">40</text>
+</g>
+<g id="text_207">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="147.2" y="1062.2" transform="rotate(-0 147.24 1062.159996)">60</text>
+</g>
+<g id="text_208">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="147.2" y="1020.8" transform="rotate(-0 147.24 1020.759996)">80</text>
+</g>
+<g id="text_209">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(124.6 1166.6) rotate(-90)">偏离区域体积（毫米³）</text>
+</g>
+<g id="text_210">
+<text style="font-size:9.72px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(164.4 1227) rotate(-45)">标准信号</text>
+</g>
+<g id="text_211">
+<text style="font-size:9.72px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(198.2 1226.9) rotate(-45)">修正信号</text>
+</g>
+<g id="text_212">
+<text style="font-weight:700;font-size:12.24px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="195.5" y="1016" transform="rotate(-0 195.48 1016.044109)">**</text>
+</g>
+<g id="text_213">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#080808" x="432.4" y="1020.8" transform="rotate(-0 432.36 1020.830196)">标准信号</text>
+</g>
+<g id="text_214">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:start;fill:var(--c2, #0F8B8D)" x="432.4" y="1036.6" transform="rotate(-0 432.36 1036.602696)">修正信号</text>
+</g>
+<g id="text_215">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="605.9" y="1023.8" transform="rotate(-0 605.88 1023.821121)">对照组</text>
+</g>
+<g id="text_216">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="605.9" y="1079.6" transform="rotate(-0 605.88 1079.645421)">方案乙</text>
+</g>
+<g id="text_217">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="605.9" y="1135.4" transform="rotate(-0 605.88 1135.445421)">方案丙</text>
+</g>
+<g id="text_218">
+<text style="font-size:11.88px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="733.7" y="1009.4" transform="rotate(-0 733.68 1009.41409)">第 3 天</text>
+</g>
+<g id="text_219">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="693.4" y="1186.7" transform="rotate(-0 693.36 1186.719996)">0</text>
+</g>
+<g id="text_220">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="693.4" y="1159.7" transform="rotate(-0 693.36 1159.719996)">20</text>
+</g>
+<g id="text_221">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="693.4" y="1132.7" transform="rotate(-0 693.36 1132.719996)">40</text>
+</g>
+<g id="text_222">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="693.4" y="1105.7" transform="rotate(-0 693.36 1105.719996)">60</text>
+</g>
+<g id="text_223">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="693.4" y="1078.7" transform="rotate(-0 693.36 1078.719996)">80</text>
+</g>
+<g id="text_224">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="693.4" y="1051.7" transform="rotate(-0 693.36 1051.742496)">100</text>
+</g>
+<g id="text_225">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="693.4" y="1024.7" transform="rotate(-0 693.36 1024.742496)">120</text>
+</g>
+<g id="text_226">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(665.3 1168.8) rotate(-90)">偏离区域体积（毫米³）</text>
+</g>
+<g id="text_227">
+<text style="font-size:9.72px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(713.5 1226.1) rotate(-78)">对照组</text>
+</g>
+<g id="text_228">
+<text style="font-size:9.72px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(733.6 1226.1) rotate(-78)">方案乙</text>
+</g>
+<g id="text_229">
+<text style="font-size:9.72px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(754.2 1226.1) rotate(-78)">方案丙</text>
+</g>
+<g id="text_230">
+<text style="font-weight:700;font-size:12.24px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="735.8" y="1033" transform="rotate(-0 735.84 1032.964109)">*</text>
+</g>
+<g id="text_231">
+<text style="font-size:7.92px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="726.5" y="1049.1" transform="rotate(-0 726.48 1049.079227)">无差异</text>
+</g>
+<g id="text_232">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="297.7" y="1184.9" transform="rotate(-0 297.72 1184.919996)">0</text>
+</g>
+<g id="text_233">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="297.7" y="1156.3" transform="rotate(-0 297.72 1156.284396)">5</text>
+</g>
+<g id="text_234">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="297.7" y="1127.8" transform="rotate(-0 297.72 1127.822496)">10</text>
+</g>
+<g id="text_235">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="297.7" y="1099.3" transform="rotate(-0 297.72 1099.259796)">15</text>
+</g>
+<g id="text_236">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="297.7" y="1070.7" transform="rotate(-0 297.72 1070.679996)">20</text>
+</g>
+<g id="text_237">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="297.7" y="1042.1" transform="rotate(-0 297.72 1042.117296)">25</text>
+</g>
+<g id="text_238">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="297.7" y="1013.6" transform="rotate(-0 297.72 1013.559996)">30</text>
+</g>
+<g id="text_239">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(278.9 1133.8) rotate(-90)">系统状态评分</text>
+</g>
+<g id="text_240">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="322.6" y="1199.1" transform="rotate(-0 322.56 1199.055396)">1</text>
+</g>
+<g id="text_241">
+<text style="font-size:12.6px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="322.6" y="1032.2" transform="rotate(-0 322.56 1032.211315)">*</text>
+</g>
+<g id="text_242">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="360.4" y="1199" transform="rotate(-0 360.36 1199.032896)">2</text>
+</g>
+<g id="text_243">
+<text style="font-size:12.6px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="360.4" y="1032.2" transform="rotate(-0 360.36 1032.211315)">*</text>
+</g>
+<g id="text_244">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="398.2" y="1199" transform="rotate(-0 398.16 1198.959996)">3</text>
+</g>
+<g id="text_245">
+<text style="font-size:7.92px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="398.2" y="1027.8" transform="rotate(-0 398.16 1027.839227)">无差异</text>
+</g>
+<g id="text_246">
+<text style="font-size:11.88px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="360.5" y="1212.6" transform="rotate(-0 360.54 1212.56164)">时间（天）</text>
+</g>
+<g id="text_247">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="813.2" y="1186.7" transform="rotate(-0 813.24 1186.719996)">0</text>
+</g>
+<g id="text_248">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="813.2" y="1144.8" transform="rotate(-0 813.24 1144.802496)">10</text>
+</g>
+<g id="text_249">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="813.2" y="1102.8" transform="rotate(-0 813.24 1102.839996)">20</text>
+</g>
+<g id="text_250">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="813.2" y="1060.9" transform="rotate(-0 813.24 1060.899996)">30</text>
+</g>
+<g id="text_251">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#080808" x="813.2" y="1019" transform="rotate(-0 813.24 1018.959996)">40</text>
+</g>
+<g id="text_252">
+<text style="font-size:12.96px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;fill:#080808" transform="translate(794.4 1137.4) rotate(-90)">系统状态评分</text>
+</g>
+<g id="text_253">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="857.2" y="1200.9" transform="rotate(-0 857.16 1200.855396)">1</text>
+</g>
+<g id="text_254">
+<text style="font-size:7.56px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="846.4" y="1018" transform="rotate(-0 846.36 1017.99213)">无差异</text>
+</g>
+<g id="text_255">
+<text style="font-size:9.36px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="857.2" y="1003.1" transform="rotate(-0 857.16 1003.147615)">无显著差异</text>
+</g>
+<g id="text_256">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="934.9" y="1200.8" transform="rotate(-0 934.92 1200.832896)">2</text>
+</g>
+<g id="text_257">
+<text style="font-size:7.56px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="924.1" y="1018" transform="rotate(-0 924.12 1017.99213)">无差异</text>
+</g>
+<g id="text_258">
+<text style="font-weight:700;font-size:12.24px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="934.9" y="1006.7" transform="rotate(-0 934.92 1006.684109)">*</text>
+</g>
+<g id="text_259">
+<text style="font-size:11.52px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="1012.7" y="1200.8" transform="rotate(-0 1012.68 1200.759996)">3</text>
+</g>
+<g id="text_260">
+<text style="font-size:7.56px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="1001.9" y="1018" transform="rotate(-0 1001.88 1017.99213)">无差异</text>
+</g>
+<g id="text_261">
+<text style="font-weight:700;font-size:12.24px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="1012.7" y="1006.7" transform="rotate(-0 1012.68 1006.684109)">*</text>
+</g>
+<g id="text_262">
+<text style="font-size:11.88px;font-family:'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#080808" x="935.1" y="1214.4" transform="rotate(-0 935.1 1214.36164)">时间（天）</text>
+</g>
+</g>
+</g>
+</svg>
