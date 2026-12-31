@@ -465,40 +465,42 @@ export function useSettingsState(showToast: (msg: string) => void) {
         routeApiKeys?: Partial<Record<RouteSlot, string>> & Record<string, string | undefined>;
         extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string };
       },
-      options?: { closeModal?: boolean; successToast?: string },
+      options?: { closeModal?: boolean; successToast?: string; saveModel?: boolean; saveDefaults?: boolean },
     ): Promise<boolean> => {
-      const [studioResult, profileResult] = await Promise.allSettled([
-        saveStudioSettings({
-          default_output_dir: payload.defaultOutputDir || defaultOutputDir,
-          default_contest: payload.defaultContest,
-          default_confirm_mode: payload.defaultConfirmMode,
-        }),
-        (async () => {
-          const backendPayload = settingsToBackendProfile(payload.modelSettings, backendProfileRef.current);
-          return saveModelProfile(
-            backendPayload,
-            payload.apiKey,
-            payload.routeApiKeys as Record<string, string> | undefined,
-            payload.extraSecrets,
-          );
-        })(),
-      ]);
-      if (studioResult.status === "rejected") {
-        const errText = studioResult.reason instanceof Error ? studioResult.reason.message : "";
-        showToast(`保存目录/赛事默认配置失败：${errText || "请检查输出目录路径"}`);
-        return false;
+      if (options?.saveDefaults !== false) {
+        try {
+          const { settings } = await saveStudioSettings({
+            default_output_dir: payload.defaultOutputDir,
+            default_contest: payload.defaultContest,
+            default_confirm_mode: payload.defaultConfirmMode,
+          });
+          setDefaultOutputDir(settings.default_output_dir || "");
+          setDefaultContest(settings.default_contest || payload.defaultContest);
+          setDefaultConfirmMode(settings.default_confirm_mode || payload.defaultConfirmMode);
+        } catch (err) {
+          showToast("保存常规偏好失败：" + (err instanceof Error ? err.message : "请检查输出目录路径"));
+          return false;
+        }
       }
-      setDefaultOutputDir(payload.defaultOutputDir || defaultOutputDir);
-      setDefaultContest(payload.defaultContest);
-      setDefaultConfirmMode(payload.defaultConfirmMode);
-      if (profileResult.status === "rejected") {
-        const errText = profileResult.reason instanceof Error ? profileResult.reason.message : "";
-        const msg = formatProviderError(errText, "保存模型配置失败");
+      if (options?.saveModel === false) {
+        if (options.closeModal !== false) setSettingsOpen(false);
+        showToast(options.successToast || "常规偏好已保存");
+        return true;
+      }
+      let resp: BackendModelProfileResponse;
+      try {
+        resp = await saveModelProfile(
+          settingsToBackendProfile(payload.modelSettings, backendProfileRef.current),
+          payload.apiKey,
+          payload.routeApiKeys as Record<string, string> | undefined,
+          payload.extraSecrets,
+        );
+      } catch (err) {
+        const msg = formatProviderError(err instanceof Error ? err.message : "", "保存模型配置失败");
         setModelSettings((prev) => ({ ...prev, connStatus: { cls: "badge-yellow", text: msg } }));
-        showToast(`保存失败：${msg}`);
+        showToast((options?.saveDefaults === false ? "" : "常规偏好已保存，") + "模型保存失败：" + msg);
         return false;
       }
-      const resp = profileResult.value;
       if (resp?.profile) {
         backendProfileRef.current = resp.profile;
         setModelSettings(profileResponseToSettings(resp, { ...payload.modelSettings, connStatus: null }));
@@ -512,7 +514,7 @@ export function useSettingsState(showToast: (msg: string) => void) {
       showToast(options?.successToast || "设置已保存");
       return true;
     },
-    [defaultOutputDir, refreshModelCards, showToast],
+    [refreshModelCards, showToast],
   );
 
   const saveWorkspaceSettings = useCallback(

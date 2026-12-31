@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import threading
 import weakref
 from pathlib import Path
@@ -18,6 +19,13 @@ MILESTONE_TAGS = frozenset({
     "handoff_saved", "checkpoint_reused", "session_rollover", "gate_result", "judge_verdict",
     "deliverables_packaged",
 })
+
+_STAGE_TODO_CALL = re.compile(r"^(?:\[primary\]\s+)?工具参数 · (?:TodoWrite|todo_write)\s+\{", re.IGNORECASE)
+
+
+def is_stage_todo_log(tag: str, message: str) -> bool:
+    """Recognize a main stage agent's TodoWrite argument record."""
+    return tag == "tool_detail" and bool(_STAGE_TODO_CALL.match(message))
 
 
 def stage_log_window(rows: list[dict[str, Any]], limit: int = 1000) -> list[dict[str, Any]]:
@@ -82,6 +90,13 @@ class RunLogStore:
         clean_msg = str(message or "").strip()
         if not clean_msg:
             return {}
+        log_message = clean_msg[:2000]
+        if is_stage_todo_log(tag, clean_msg):
+            # Keep the runner's 4000-character arguments plus the tool prefix when possible.
+            # The complete serialized record must fit in the 16 KiB sequence-recovery tail.
+            candidate = clean_msg[:4096]
+            if len(json.dumps(candidate, ensure_ascii=False).encode("utf-8")) <= 15_000:
+                log_message = candidate
         with self._lock:
             self.log_file.parent.mkdir(parents=True, exist_ok=True)
             seq = self._next_seq_unlocked()
@@ -91,7 +106,7 @@ class RunLogStore:
                 "unit": str(unit or "U1").upper(),
                 "level": level,
                 "tag": tag,
-                "message": clean_msg[:2000],
+                "message": log_message,
             }
             if tag in MILESTONE_TAGS:
                 entry["milestone"] = True

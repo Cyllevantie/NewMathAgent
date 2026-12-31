@@ -23,6 +23,7 @@ export function LatexPackageSettingsModal({
 }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [initial, setInitial] = useState<string[]>([]);
+  const [paperUsage, setPaperUsage] = useState<Record<string, string[]>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +41,7 @@ export function LatexPackageSettingsModal({
         const ordered = LATEX_PACKAGE_OPTIONS.map((p) => p.id).filter((id) => res.selected.includes(id));
         setSelected(ordered);
         setInitial(ordered);
+        setPaperUsage(res.paper_usage || {});
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
@@ -80,6 +82,8 @@ export function LatexPackageSettingsModal({
   const dirty =
     selected.length !== initial.length || selected.some((id, idx) => initial[idx] !== id);
 
+  const excludedInUse = Object.keys(paperUsage).filter((id) => !selected.includes(id));
+
   const handleSave = async () => {
     if (saving || !dirty) return;
     setSaving(true);
@@ -88,7 +92,8 @@ export function LatexPackageSettingsModal({
       const res = await updateWorkspaceLatexPackages(projectId, selected);
       setSelected(res.selected);
       setInitial(res.selected);
-      onSaved(`已更新 LaTeX 宏包（${res.selected.length} 个）并同步导言区与 U5 写作提示词；重新运行/重跑 U5 论文撰写阶段生效。`);
+      const note = excludedInUse.length ? "。请先更新正文中仍在使用的宏包命令" : "，下次写作或编译时生效";
+      onSaved(`已保存 ${res.selected.length} 个 LaTeX 宏包${note}`);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -151,6 +156,16 @@ export function LatexPackageSettingsModal({
         {error ? <div className="badge badge-red" style={{ display: "block", marginBottom: 10, padding: 8 }}>{error}</div> : null}
         {loading ? <div className="muted" style={{ padding: "24px 0", textAlign: "center" }}>正在读取工作区宏包配置…</div> : null}
 
+        {!loading && excludedInUse.length > 0 && (
+          <div className="badge badge-yellow" role="status" style={{ display: "block", marginBottom: 12, padding: 8 }}>
+            <strong>正文中仍在使用这些宏包</strong>
+            <ul style={{ margin: "4px 0", paddingLeft: 18 }}>
+              {excludedInUse.map((id) => <li key={id}><code>{id}</code> · {paperUsage[id].join("、")}</li>)}
+            </ul>
+            <span>下次编译前，请恢复勾选或调整这些文件中的命令。</span>
+          </div>
+        )}
+
         {!loading && LATEX_PACKAGE_CATEGORIES.map((cat) => (
           <div key={cat} style={{ marginBottom: 12 }}>
             <div className="muted" style={{ fontSize: 11.5, fontWeight: 600, marginBottom: 6 }}>{cat}</div>
@@ -193,7 +208,7 @@ export function LatexPackageSettingsModal({
 
         <div className="latex-pkg-modal-foot" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "12px 20px", borderTop: "1px solid var(--border)", background: "var(--bg-surface)", flexShrink: 0 }}>
           <span className="muted" style={{ fontSize: 11 }}>
-            修改后重新运行或重跑 U5 撰写阶段生效；已完成的论文也可保存后手动同步正文宏命令并重编译。
+            保存后，下次 U5 写作或论文重编译使用这份配置。
           </span>
           <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
             <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>取消</button>

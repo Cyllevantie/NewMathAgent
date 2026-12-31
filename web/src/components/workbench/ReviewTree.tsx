@@ -1,7 +1,9 @@
 /* Sub-agent review tree: real tracks from run logs + persisted verdicts, rendered as branching tree limbs. */
 
-import { useMemo, useState } from "react";
+import { useId } from "react";
+import { uiKey, useSessionUi } from "../../hooks/useSessionUi";
 import type { ReviewRound, ReviewStageTree, ReviewTrack, StageId } from "../../types/studio";
+import { Disclosure } from "../common/Disclosure";
 import { Icon } from "../common/Icon";
 
 type TrackVisualStatus = "running" | "pass" | "advisory" | "verified_failure" | "unavailable" | "reused" | "completed";
@@ -55,51 +57,47 @@ function verdictPillText(r: ReviewRound): string {
 
 function TrackLeaf({
   track,
+  scope,
   roundStatus,
   showRoundContext = false,
 }: {
   track: ReviewTrack;
+  scope: string;
   roundStatus?: string;
   showRoundContext?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useSessionUi(uiKey(scope, "track", track.key), false);
+  const id = useId();
   const vs = resolveTrackVisual(track);
   const statusCls = `rt-leaf-status is-${vs}`;
   const hasDetail = Boolean(track.summary || (track.issues && track.issues.length > 0) || track.last_message);
+  const heading = (
+    <span className="rt-leaf-head">
+      <span className={statusCls} title={STATUS_LABEL[vs]}><i className="rt-dot" /></span>
+      <span className="rt-leaf-name">{track.label}</span>
+      <span className={`badge rt-mini-badge is-${vs}`}>
+        {vs === "completed" && showRoundContext ? "已完成" : STATUS_LABEL[vs]}
+      </span>
+      <span className="rt-leaf-meta mono">
+        {track.duration_s ? fmtShortDur(track.duration_s) : ""}
+        {track.steps ? ` · ${track.steps}步` : ""}
+      </span>
+      {hasDetail && <Icon name="chevron-down" className="disclosure-chevron" size={12} />}
+    </span>
+  );
   return (
     <div className={`rt-leaf is-${vs}${open ? " is-open" : ""}`} data-track-key={track.key}>
       <div className="rt-branch-arm" aria-hidden="true" />
-      <div
-        className={`rt-leaf-card${hasDetail ? " is-clickable" : ""}`}
-        role={hasDetail ? "button" : undefined}
-        tabIndex={hasDetail ? 0 : undefined}
-        aria-expanded={hasDetail ? open : undefined}
-        onClick={() => hasDetail && setOpen((v) => !v)}
-        onKeyDown={(e) => {
-          if (hasDetail && (e.key === "Enter" || e.key === " ")) {
-            e.preventDefault();
-            setOpen((v) => !v);
-          }
-        }}
-      >
-        <div className="rt-leaf-head">
-          <span className={statusCls} title={STATUS_LABEL[vs]}>
-            <i className="rt-dot" />
-          </span>
-          <span className="rt-leaf-name">{track.label}</span>
-          <span className={`badge rt-mini-badge is-${vs}`}>
-            {vs === "completed" && showRoundContext ? "已完成" : STATUS_LABEL[vs]}
-          </span>
-          <span className="rt-leaf-meta mono">
-            {track.duration_s ? fmtShortDur(track.duration_s) : ""}
-            {track.steps ? ` · ${track.steps}步` : ""}
-          </span>
-          {hasDetail && <Icon name={open ? "chevron-down" : "chevron-right"} size={12} />}
-        </div>
-        {vs === "running" && track.last_message && !open && (
-          <div className="rt-leaf-preview">{track.last_message}</div>
+      <div className="rt-leaf-card">
+        {hasDetail ? (
+          <button type="button" className="rt-leaf-toggle" aria-controls={id} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+            {heading}
+          </button>
+        ) : heading}
+        {vs === "running" && track.last_message && (
+          <Disclosure open={!open}><div className="rt-leaf-preview">{track.last_message}</div></Disclosure>
         )}
-        {open && (
+        <Disclosure open={open && hasDetail} id={id}>
           <div className="rt-leaf-detail">
             {track.summary && <p className="rt-detail-summary">{track.summary}</p>}
             {track.issues && track.issues.length > 0 && (
@@ -123,7 +121,7 @@ function TrackLeaf({
               </p>
             )}
           </div>
-        )}
+        </Disclosure>
       </div>
     </div>
   );
@@ -137,12 +135,13 @@ function roundStatusLabel(s?: string): string {
   return "已结束";
 }
 
-function RoundBranch({ round, defaultOpen }: { round: ReviewRound; defaultOpen: boolean }) {
-  const [open, setOpen] = useState(defaultOpen);
+function RoundBranch({ round, scope, defaultOpen }: { round: ReviewRound; scope: string; defaultOpen: boolean }) {
+  const [open, setOpen] = useSessionUi(uiKey(scope, "expanded"), defaultOpen);
+  const id = useId();
   return (
     <div className={`rt-round is-${round.status}`} data-review-round={round.seq}>
       <div className="rt-round-node-wrap">
-        <button type="button" className="rt-round-node" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <button type="button" className="rt-round-node" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>
           <span className={`rt-round-badge ${verdictPillClass(round.status)}`}>
             <Icon name={round.status === "running" ? "loader" : "shield-check"} size={11} />
             第 {round.seq} 轮评审
@@ -152,17 +151,18 @@ function RoundBranch({ round, defaultOpen }: { round: ReviewRound; defaultOpen: 
             {fmtShortDur(round.duration_s)} · {round.tracks.length} 路并行
           </span>
           <span className="rt-chev">
-            <Icon name={open ? "chevron-down" : "chevron-right"} size={12} />
+            <Icon name="chevron-down" className="disclosure-chevron" size={12} />
           </span>
         </button>
       </div>
-      {open && (
+      <Disclosure open={open} id={id}>
         <div className="rt-branches">
           <div className="rt-spine" aria-hidden="true" />
           {round.tracks.map((tr, idx) => (
             <TrackLeaf
               key={`${tr.key}-${idx}`}
               track={tr}
+              scope={scope}
               roundStatus={round.status}
               showRoundContext={!tr.verdict_status}
             />
@@ -180,17 +180,19 @@ function RoundBranch({ round, defaultOpen }: { round: ReviewRound; defaultOpen: 
             </div>
           ) : null}
         </div>
-      )}
+      </Disclosure>
     </div>
   );
 }
 
 export function ReviewTree({
+  workId,
   unit,
   tree,
   compact = false,
   className = "",
 }: {
+  workId: string;
   unit: StageId;
   tree?: ReviewTreeResponseLike | null;
   compact?: boolean;
@@ -199,23 +201,28 @@ export function ReviewTree({
   const stageTree: ReviewStageTree | undefined = tree?.stages?.[unit];
   const rounds = stageTree?.batches || [];
   const specialists = stageTree?.specialists || [];
-  const [showHistory, setShowHistory] = useState(false);
-  const [onlyLatest, setOnlyLatest] = useState(compact);
+  const scope = uiKey("work", workId, unit, compact ? "ribbon-review" : "aside-review");
+  const [showHistory, setShowHistory] = useSessionUi(uiKey(scope, "history"), false);
+  const [onlyLatest, setOnlyLatest] = useSessionUi(uiKey(scope, "latest"), compact);
+  const historyId = useId();
+  const recentId = useId();
+  const runningIndex = rounds.findIndex((round) => round.status === "running");
+  const latestStart = runningIndex >= 0 ? runningIndex : Math.max(0, rounds.length - 1);
+  const historyEnd = Math.min(latestStart, Math.max(0, rounds.length - 4));
+  const renderRound = (round: ReviewRound) => (
+    <div className="rt-round-wrap" key={round.id}>
+      <div className="rt-junction" aria-hidden="true" />
+      <RoundBranch
+        round={round}
+        scope={uiKey(scope, "round", round.id)}
+        defaultOpen={rounds.length <= 3 || round === rounds.at(-1) || round.status === "running"}
+      />
+    </div>
+  );
 
-  const visibleRounds = useMemo(() => {
-    if (rounds.length === 0) return [];
-    if (onlyLatest) {
-      const runningIdx = rounds.map((r, i) => (r.status === "running" ? i : -1)).filter((i) => i >= 0);
-      if (runningIdx.length > 0) return rounds.slice(runningIdx[0]);
-      return rounds.slice(-1);
-    }
-    if (showHistory) return rounds;
-    return rounds.length > 4 ? rounds.slice(-4) : rounds;
-  }, [rounds, onlyLatest, showHistory]);
+  const empty = rounds.length === 0 && specialists.length === 0;
 
-  const isDemoTree = !stageTree || rounds.length === 0;
-
-  if (isDemoTree) {
+  if (empty) {
     return (
       <div className={`review-tree is-empty ${className}`}>
         <div className="rt-empty-note">
@@ -235,9 +242,13 @@ export function ReviewTree({
     <div className={`review-tree ${className}`} data-review-tree-unit={unit}>
       <div className="rt-root-row">
         <div className={`rt-root-pill${activeRunning ? " is-live" : ""}`}>
-          <span className="rt-root-mark"><Icon name="git-branch" size={13} /></span>
-          <span>子代理审查树</span>
-          <span className="badge badge-gray">{stageTree?.review_count || rounds.length} 轮评审</span>
+          {!compact && (
+            <>
+              <span className="rt-root-mark"><Icon name="git-branch" size={13} /></span>
+              <span>子代理审查树</span>
+            </>
+          )}
+          {rounds.length > 0 && <span className="badge badge-gray">{stageTree?.review_count || rounds.length} 轮评审</span>}
           {activeRunning && <span className="badge badge-brand">子代理审查中</span>}
         </div>
         <div className="rt-root-actions">
@@ -245,26 +256,32 @@ export function ReviewTree({
             <button
               type="button"
               className={`btn btn-ghost btn-sm rt-toggle-btn${onlyLatest ? " is-active" : ""}`}
-              onClick={() => setOnlyLatest((v) => !v)}
+              aria-controls={recentId + " " + historyId}
+              aria-expanded={!onlyLatest}
+              onClick={() => {
+                if (onlyLatest) setShowHistory(true);
+                setOnlyLatest((v) => !v);
+              }}
             >
               {onlyLatest ? "展开全部轮次" : "只看最新一轮"}
             </button>
           )}
-          {!onlyLatest && rounds.length > 4 && (
-            <button type="button" className="btn btn-ghost btn-sm rt-toggle-btn" onClick={() => setShowHistory((v) => !v)}>
-              {showHistory ? "收起早期轮次" : `早期轮次 (${rounds.length - 4})`}
+          {!onlyLatest && historyEnd > 0 && (
+            <button type="button" className="btn btn-ghost btn-sm rt-toggle-btn" aria-controls={historyId} aria-expanded={showHistory} onClick={() => setShowHistory((v) => !v)}>
+              {showHistory ? "收起早期轮次" : `早期轮次 (${historyEnd})`}
             </button>
           )}
         </div>
       </div>
 
       <div className="rt-trunk">
-        {visibleRounds.map((r, idx) => (
-          <div className="rt-round-wrap" key={r.id}>
-            <div className="rt-junction" aria-hidden="true" />
-            <RoundBranch round={r} defaultOpen={rounds.length <= 3 || idx === visibleRounds.length - 1} />
-          </div>
-        ))}
+        <Disclosure open={!onlyLatest && showHistory && historyEnd > 0} id={historyId}>
+          <div className="rt-round-group">{rounds.slice(0, historyEnd).map(renderRound)}</div>
+        </Disclosure>
+        <Disclosure open={!onlyLatest && latestStart > historyEnd} id={recentId}>
+          <div className="rt-round-group">{rounds.slice(historyEnd, latestStart).map(renderRound)}</div>
+        </Disclosure>
+        {rounds.slice(latestStart).map(renderRound)}
       </div>
 
       {specialists.length > 0 && (
@@ -275,7 +292,7 @@ export function ReviewTree({
           <div className="rt-branches rt-sp-branches">
             <div className="rt-spine" aria-hidden="true" />
             {specialists.map((s, i) => (
-              <TrackLeaf key={`${s.key}-${i}`} track={s} />
+              <TrackLeaf key={`${s.key}-${i}`} track={s} scope={uiKey(scope, "specialists")} />
             ))}
           </div>
         </div>

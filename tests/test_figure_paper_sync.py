@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pymupdf
@@ -88,6 +89,13 @@ def test_sync_copies_selected_version_into_renamed_include_and_skips_when_unchan
     again = sync_figure_to_paper(ws, "fig_roadmap")
     assert again["paper_synced"] is True and again["changed"] == []
     assert len(calls) == 1
+
+    section = ws.paper_dir / "sections" / "intro.tex"
+    compiled = (ws.paper_dir / "main.pdf").stat().st_mtime_ns
+    os.utime(section, ns=(compiled + 1_000_000_000, compiled + 1_000_000_000))
+    updated = sync_figure_to_paper(ws, "fig_roadmap")
+    assert updated["paper_synced"] is True and updated["changed"] == []
+    assert len(calls) == 2
 
 
 def test_sync_rebuilds_local_corrected_variant_with_generator(tmp_path: Path, monkeypatch) -> None:

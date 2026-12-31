@@ -26,6 +26,7 @@ from core.workspace.latex_packages import (
     latex_package_options_payload,
     load_selected_latex_packages,
     normalize_latex_packages,
+    paper_latex_package_config_path,
 )
 from core.workspace.manager import (
     UploadedFile,
@@ -36,6 +37,7 @@ from core.workspace.manager import (
 from core.workspace.paths import WorkspacePathViolationError, requires_standalone_ai_statement_dir
 from lib.utils.safe_walk import walk_files
 from lib.utils.upload_guard import MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES, UploadRejected
+from lib.validators.package_integration import latex_packages_used_in_paper
 
 router = APIRouter(tags=["workspaces"])
 logger = logging.getLogger(__name__)
@@ -298,6 +300,7 @@ def get_workspace_latex_packages(project_id: str, request: Request) -> dict[str,
         "selected": selected,
         "guide_markdown": build_latex_package_guidance(selected, lang=lang),
         "options": latex_package_options_payload(),
+        "paper_usage": latex_packages_used_in_paper(ws.work_dir),
     }
 
 
@@ -327,7 +330,7 @@ async def update_workspace_latex_packages(project_id: str, request: Request) -> 
         "selected": normalized,
         "workspace": meta.model_dump(mode="json"),
         "guide_markdown": build_latex_package_guidance(normalized, lang=lang),
-        "paper_config_file": str(ws.paper_dir / ("_base" if contest == "cumcm" else "base") / "latex_packages.tex"),
+        "paper_config_file": str(paper_latex_package_config_path(ws.paper_dir, contest)),
     }
 
 

@@ -56,7 +56,8 @@ html[data-theme="ivory"] {
   --motion-pill-border: var(--brand-border);
   --motion-pill-shadow: 0 2px 8px rgba(29, 78, 216, 0.12);
 
-  --z-floating: 80;
+  --z-workbench-popover: 60;
+  --z-floating: 140;
   --z-select-pill: 110;
   --z-popover: 130;
   --z-revise-popover: 150;

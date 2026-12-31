@@ -31,6 +31,7 @@ import {
 import { STAGES } from "../data/constants";
 import { fmtLocalClock, nowHms } from "../lib/format";
 import { publishLiveThinking, setLiveThinkingTransport } from "../lib/liveThinkingBus";
+import { isStageTodoLog } from "../lib/toolArgs";
 import type { AtlasTemplate, ConfirmCountdownState, StageId, StageLogEntry, WorkItem } from "../types/studio";
 import { repopConfirmOnWork } from "./workActions";
 
@@ -87,6 +88,20 @@ function stageArrayHasSeq(rows: StageLogEntry[] | undefined, seq: number): boole
 function normalizeIncomingRow(l: StageLogEntry): StageLogEntry {
   const ts = fmtLocalClock(l.ts);
   return ts === l.ts ? l : { ...l, ts };
+}
+
+export function mergeStageTodoLogs(
+  current: WorkItem["stageTodoLogs"],
+  incoming: WorkItem["stageTodoLogs"],
+): WorkItem["stageTodoLogs"] {
+  if (!incoming) return current;
+  let merged: NonNullable<WorkItem["stageTodoLogs"]> | undefined;
+  for (const { id } of STAGES) {
+    const row = incoming[id];
+    if (row?.seq === undefined || row.seq <= (current?.[id]?.seq ?? 0)) continue;
+    (merged ??= { ...current })[id] = normalizeIncomingRow(row);
+  }
+  return merged ?? current;
 }
 
 export function mergeStageLogs(
@@ -525,6 +540,9 @@ export function applyWorkspaceSseEvent(
         ...item.stageLogs,
         [targetUnit]: stageLogWindow([...(item.stageLogs[targetUnit] || []), entry]),
       },
+      stageTodoLogs: rawUnit === targetUnit && isStageTodoLog(entry)
+        ? mergeStageTodoLogs(item.stageTodoLogs, { [targetUnit]: entry })
+        : item.stageTodoLogs,
       messages: item.messages.map((m) =>
         m.type === "steps" && m.live && m.stage === targetUnit
           ? { ...m, logs: [...m.logs, entry].slice(-40) }
@@ -562,6 +580,7 @@ export function useWorkspaceSync({
   onOperationEventRef,
 }: UseWorkspaceSyncArgs) {
   const refreshSeqRef = useRef<Map<string, number>>(new Map());
+  const reviewRequests = useRef(new Map<string, Promise<void>>());
   const incompleteRef = useRef(new Set<string>());
   const logSeqRef = useRef(new Map<string, number>());
   const telemetryRefreshTimerRef = useRef<number | null>(null);
@@ -648,6 +667,36 @@ export function useWorkspaceSync({
     };
   }, [setActiveWorkId, setAtlasTemplates, setWorks, worksRef, activeWorkRef]);
 
+  const refreshWorkspaceReview = useCallback((projectId: string) => {
+    const pending = reviewRequests.current.get(projectId);
+    if (pending) return pending;
+
+    if (worksRef.current.some((work) => work.id === projectId && work.reviewTreeFailed)) {
+      setWorks((prev) => prev.map((work) =>
+        work.id === projectId ? { ...work, reviewTreeFailed: false } : work,
+      ));
+    }
+
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 20_000);
+    const request = fetchWorkspaceReviewTree(projectId, controller.signal)
+      .then((tree) => {
+        setWorks((prev) => prev.map((work) =>
+          work.id === projectId ? { ...work, reviewTree: tree, reviewTreeFailed: false } : work,
+        ));
+      }, () => {
+        setWorks((prev) => prev.map((work) =>
+          work.id === projectId ? { ...work, reviewTreeFailed: true } : work,
+        ));
+      })
+      .finally(() => {
+        window.clearTimeout(timeout);
+        reviewRequests.current.delete(projectId);
+      });
+    reviewRequests.current.set(projectId, request);
+    return request;
+  }, [setWorks, worksRef]);
+
   const refreshBackendWorkspace = useCallback(
     async (projectId: string) => {
       const nextSeq = (refreshSeqRef.current.get(projectId) || 0) + 1;
@@ -659,15 +708,7 @@ export function useWorkspaceSync({
         () => null,
       );
       const figPromise = fetchWorkspaceFigures(projectId);
-      const reviewTreePromise = fetchWorkspaceReviewTree(projectId);
-      void reviewTreePromise
-        .then((tree) => {
-          if (refreshSeqRef.current.get(projectId) !== nextSeq) return;
-          setWorks((prev) =>
-            prev.map((item) => (item.id === projectId ? { ...item, reviewTree: tree } : item)),
-          );
-        })
-        .catch(() => {});
+      void refreshWorkspaceReview(projectId);
 
       // Ultra-fast early figure hydration (~25ms) so Figure Workbench / aside shows real figures immediately.
       void figPromise
@@ -724,7 +765,10 @@ export function useWorkspaceSync({
           return {
             ...hydrated,
             stageLogs: item.stageLogs,
+            truncatedStageLogs: item.truncatedStageLogs,
+            stageTodoLogs: item.stageTodoLogs,
             reviewTree: item.reviewTree,
+            reviewTreeFailed: item.reviewTreeFailed,
             messages: histRes.status === "rejected"
               ? [...hydrated.messages, ...item.messages.filter((m) => m.type !== "steps" && m.type !== "confirm")]
               : mergedMessages,
@@ -760,6 +804,8 @@ export function useWorkspaceSync({
               return {
                 ...item,
                 stageLogs: mergedLogs,
+                truncatedStageLogs: logData.truncated_by_unit,
+                stageTodoLogs: mergeStageTodoLogs(item.stageTodoLogs, logData.latest_todo_by_unit),
                 messages: item.messages.map((m) =>
                   m.type === "steps" && (m.live || m.stage === item.currentStage)
                     ? { ...m, logs: mergedLogs[m.stage as StageId]?.slice(-40) || m.logs }
@@ -773,7 +819,7 @@ export function useWorkspaceSync({
           incompleteRef.current.add(projectId);
         });
     },
-    [setWorks],
+    [refreshWorkspaceReview, setWorks],
   );
 
   /* Trim log tails of workspaces that are not on screen so switching threads does not keep every
@@ -895,10 +941,7 @@ export function useWorkspaceSync({
           const nowMs = Date.now();
           if (nowMs - lastReviewTreeFetchAt > 2000) {
             lastReviewTreeFetchAt = nowMs;
-            void fetchWorkspaceReviewTree(w.id).then((tree) => {
-              if (cancelled) return;
-              setWorks((prev) => prev.map((item) => (item.id === w.id ? { ...item, reviewTree: tree } : item)));
-            }).catch(() => {});
+            void refreshWorkspaceReview(w.id);
           }
         }
 
@@ -980,10 +1023,7 @@ export function useWorkspaceSync({
         if (next.telemetry !== versions.telemetry) scheduleTelemetryRefresh();
         if (l && next.logs !== versions.logs && Date.now() - lastReviewTreeFetchAt > 4000) {
           lastReviewTreeFetchAt = Date.now();
-          void fetchWorkspaceReviewTree(w.id).then((tree) => {
-            if (cancelled) return;
-            setWorks((prev) => prev.map((item) => (item.id === w.id ? { ...item, reviewTree: tree } : item)));
-          }).catch(() => {});
+          void refreshWorkspaceReview(w.id);
         }
         if (d || f || l) setWorks(prev => prev.map(item => {
           if (item.id !== w.id) return item;
@@ -994,7 +1034,12 @@ export function useWorkspaceSync({
             units: item.unitStates }, null, null, d);
           const reset = update && !update.cursor && afterSeq && update.data.next_seq < afterSeq;
           const stageLogs = mergeStageLogs(reset ? {} as WorkItem["stageLogs"] : item.stageLogs, l?.by_unit, update?.cursor);
-          return { ...item, stageLogs, ...(assets && d ? { files: assets.files, stageDocs: assets.stageDocs } : {}),
+          const stageTodoLogs = mergeStageTodoLogs(reset ? undefined : item.stageTodoLogs, l?.latest_todo_by_unit);
+          const truncatedStageLogs = l?.truncated_by_unit && (update?.cursor
+            ? { ...item.truncatedStageLogs, ...Object.fromEntries(Object.entries(l.truncated_by_unit).filter(([, truncated]) => truncated)) }
+            : l.truncated_by_unit);
+          return { ...item, stageLogs, stageTodoLogs, truncatedStageLogs: truncatedStageLogs ?? item.truncatedStageLogs,
+            ...(assets && d ? { files: assets.files, stageDocs: assets.stageDocs } : {}),
             ...(assets && f ? { figures: assets.figures } : {}),
             messages: l ? item.messages.map(m => m.type === "steps" && (m.live || m.stage === item.currentStage)
               ? { ...m, logs: stageLogs[m.stage as StageId]?.slice(-40) || m.logs } : m) : item.messages };
@@ -1036,17 +1081,18 @@ export function useWorkspaceSync({
       setLiveThinkingTransport(w.id, false);
       unsub();
     };
-  }, [activeBackendWorkId, activeWorkRef, onOperationEventRef, refreshBackendWorkspace, setWorks]);
+  }, [activeBackendWorkId, activeWorkRef, onOperationEventRef, refreshBackendWorkspace, refreshWorkspaceReview, setWorks]);
 
   return useMemo(
     () => ({
       refreshBackendWorkspace,
+      refreshWorkspaceReview,
       backendOnlineRef,
       workspaceListStatus,
       lastWorkspaceSync,
       retryWorkspaceList,
       detailStatusByWork,
     }),
-    [refreshBackendWorkspace, workspaceListStatus, lastWorkspaceSync, retryWorkspaceList, detailStatusByWork],
+    [refreshBackendWorkspace, refreshWorkspaceReview, workspaceListStatus, lastWorkspaceSync, retryWorkspaceList, detailStatusByWork],
   );
 }

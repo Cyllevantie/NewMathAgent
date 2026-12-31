@@ -548,8 +548,14 @@ class OrchestratorEngine:
                 unit=unit,
                 workspace_root=self.ws.root,
                 app_paths=self.app_paths,
+                include_custom=not formula_review,
             )
             unit_extra_env: dict[str, str] = {"NMA_CONFIG_DIR": str(self.app_paths.config_dir.resolve())}
+            if "matlab" in mcp_servers:
+                prompt += (
+                    "\n当前工作区已启用 MATLAB MCP。需要 MATLAB 时可在 work 目录内运行计算，"
+                    "保留可复现脚本、输入与结果，遵循当前阶段的交付与验证要求。"
+                )
             if unit == "U4":
                 # Let U4 / Display Planner choose paper & per-figure palettes autonomously
                 # (Atlas UI's figure_color_prefs.json is preview-only and must not pin NMA_FIG_PALETTE).

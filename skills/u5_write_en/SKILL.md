@@ -56,4 +56,4 @@ Write directly in English from verified equations, frozen numbers and figures fo
 Follow the prompt section "Optional LaTeX packages enabled in this workspace (organic writing guide)" (also saved at `work/config/latex_packages.md`):
 - Use package-specific commands/environments ONLY for packages in that list. Prefer project wrappers `\corebox` (empheq), `\notedtable` (6 args, threeparttable), and `\scorebar` (gradbars) when enabled.
 - English `\threelinetable` has 5 args (`{caption}{colspec}{header}{body}{tab:label}`); for `tblr`/`rowcolor`/`threeparttable` use a normal `table` float with `\caption`/`\label{tab:...}` and keep `tblr` free of vertical bars.
-- Write vectors uniformly with `\bm` (when enabled), use `\cite` / `\citet` with `natbib`, and never change line spacing, font size, or margins inside body sections.
+- Use the vector command shown for the active package set. Pair `\citet` with an author-bearing bibliography item when natbib is active. Keep units and data provenance with each results table, and leave line spacing, font size, and margins to the template.

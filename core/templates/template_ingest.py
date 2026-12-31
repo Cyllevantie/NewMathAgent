@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -15,6 +14,7 @@ from typing import Any
 import fitz
 
 from core.contracts.app_paths import AppPaths
+from core.runner.latex_runtime import find_xelatex, xelatex_command, xelatex_environment, xelatex_failure
 from core.contracts.schemas import ContestProfile
 from lib.paper_structure import assemble
 
@@ -131,7 +131,7 @@ def _stage_latex(entry: Path, latex: Path) -> None:
 
 def _compile_trial(latex: Path, trial: Path) -> dict[str, Any]:
     """Compile a disposable copy and measure its real text width and page count."""
-    engine = shutil.which("xelatex")
+    engine = find_xelatex()
     if not engine:
         raise ValueError("XeLaTeX is required to verify a template.")
     shutil.copytree(latex, trial)
@@ -143,11 +143,11 @@ def _compile_trial(latex: Path, trial: Path) -> dict[str, Any]:
     offset = document.start(1)
     probe = "\n\\typeout{NMA-WIDTH=\\the\\textwidth}\n"
     main.write_text(source[:offset] + probe + source[offset:], encoding="utf-8")
-    env = {**os.environ, "openin_any": "p", "openout_any": "p", "shell_escape": "f",
-           "TEXMFOUTPUT": str(trial), "TEMP": str(trial), "TMP": str(trial)}
     try:
+        env = xelatex_environment(engine)
+        env.update(TEXMFOUTPUT=str(trial), TEMP=str(trial), TMP=str(trial))
         proc = subprocess.run(
-            [engine, "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error", "main.tex"],
+            xelatex_command(engine, "main.tex"),
             cwd=trial, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             timeout=60, encoding="utf-8", errors="replace",
         )
@@ -155,7 +155,7 @@ def _compile_trial(latex: Path, trial: Path) -> dict[str, Any]:
         raise ValueError("Template compilation did not finish.") from exc
     pdf = trial / "main.pdf"
     if proc.returncode or not pdf.is_file():
-        detail = next((line for line in proc.stdout.splitlines() if line.startswith("! ")), "No PDF produced.")
+        detail = xelatex_failure(proc.stdout, "", proc.returncode)
         raise ValueError(f"Template failed XeLaTeX verification. {detail[:200]}")
     try:
         with fitz.open(pdf) as document_pdf:

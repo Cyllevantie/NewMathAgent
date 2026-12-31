@@ -6,7 +6,6 @@ import json
 import logging
 import os
 import subprocess
-import sys
 import threading
 import time
 import uuid
@@ -14,6 +13,7 @@ from dataclasses import dataclass, field
 from itertools import groupby
 from typing import Any, Callable, Iterable
 
+from core.runner.runtime_config import runtime_python
 from core.contracts.schemas import UnitId, utc_now_iso
 from core.figures.checker import inspect_figure
 from core.orchestrator.checkpoints import files_under, hash_files
@@ -168,7 +168,7 @@ class FocusPatchEngine:
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         try:
             returncode, _, _ = run_cancellable_subprocess(
-                [sys.executable, str(src_path)],
+                [runtime_python(), str(src_path)],
                 cwd=self.ws.work_dir,
                 env=env,
                 timeout_s=120.0,

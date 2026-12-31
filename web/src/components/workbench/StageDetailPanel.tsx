@@ -22,6 +22,8 @@ export function StageDetailPanel() {
     rerunStage,
     askConfirm,
     focusStage,
+    refreshWorkspaceReview,
+    workspaceDetailStatus,
     showToast,
   } = useStudio();
   const [showLatexPkgs, setShowLatexPkgs] = useState(false);
@@ -211,17 +213,38 @@ export function StageDetailPanel() {
         )}
       </div>
 
-      {!activeWork.isDemo && activeWork.reviewTree && (
-        <div className="card review-tree-card">
-          <ReviewTree unit={stg} tree={activeWork.reviewTree} />
-        </div>
+      {(!activeWork.isDemo || activeWork.status === "completed") && (
+        <section id="stage-review" className="card review-tree-card" tabIndex={-1} aria-label={`${stg} 评审记录`}>
+          {activeWork.isDemo ? (
+            <div className="rt-empty-note">此示例没有评审记录。</div>
+          ) : activeWork.reviewTree ? (
+            <ReviewTree key={stg} workId={activeWork.id} unit={stg} tree={activeWork.reviewTree} />
+          ) : (
+            <div className="stage-review-status">
+              {activeWork.reviewTreeFailed ? (
+                <>
+                  <span role="alert">评审记录暂时无法读取。</span>
+                  <button type="button" className="btn btn-sm" onClick={() => void refreshWorkspaceReview(activeWork.id)}>
+                    重新读取评审
+                  </button>
+                </>
+              ) : (
+                <span role="status">正在读取评审记录…</span>
+              )}
+            </div>
+          )}
+        </section>
       )}
 
       <StageRunLog
-        key={activeWork.id + stg}
+        key={activeWork.id + ":" + stg}
         logs={logs}
+        latestTodo={activeWork.stageTodoLogs?.[stg]}
+        truncated={activeWork.truncatedStageLogs?.[stg]}
+        ready={workspaceDetailStatus !== "loading"}
         running={active && activeWork.status === "running"}
         projectId={activeWork.isDemo ? "" : activeWork.id}
+        workId={activeWork.id}
         unit={stg}
         repairRounds={isRepairing ? repairRounds : 0}
       />

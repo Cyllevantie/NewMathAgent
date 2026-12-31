@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import re
 import shutil
 import subprocess
@@ -15,53 +14,7 @@ import pymupdf
 
 from core.figures.color_context import EffectiveColorContext, resolve_effective_color_context
 from core.figures.html_export import check_pdf_geometry
-
-_COMMON_XELATEX_PATHS: tuple[str, ...] = (
-    # TeX Live (Windows)
-    r"D:\texlive\2026\bin\windows\xelatex.exe",
-    r"D:\texlive\2025\bin\windows\xelatex.exe",
-    r"C:\texlive\2026\bin\windows\xelatex.exe",
-    r"C:\texlive\2025\bin\windows\xelatex.exe",
-    r"C:\texlive\2024\bin\windows\xelatex.exe",
-    # MiKTeX (Windows lightweight auto-package distribution)
-    r"C:\Program Files\MiKTeX\miktex\bin\x64\xelatex.exe",
-    r"D:\MiKTeX\miktex\bin\x64\xelatex.exe",
-    # macOS / Linux common paths
-    "/Library/TeX/texbin/xelatex",
-)
-
-
-def _iter_candidate_xelatex_paths() -> list[Path]:
-    """Build ordered candidate xelatex paths including user-local MiKTeX and TinyTeX installs."""
-    cands: list[Path] = [Path(p) for p in _COMMON_XELATEX_PATHS]
-    local_app = os.environ.get("LOCALAPPDATA", "").strip()
-    roaming_app = os.environ.get("APPDATA", "").strip()
-    home = Path.home()
-    if local_app:
-        cands.extend(
-            [
-                Path(local_app) / "Programs" / "MiKTeX" / "miktex" / "bin" / "x64" / "xelatex.exe",
-                Path(local_app) / "MiKTeX" / "miktex" / "bin" / "x64" / "xelatex.exe",
-                Path(local_app) / "TinyTeX" / "bin" / "windows" / "xelatex.exe",
-            ]
-        )
-    if roaming_app:
-        cands.extend(
-            [
-                Path(roaming_app) / "TinyTeX" / "bin" / "windows" / "xelatex.exe",
-                Path(roaming_app) / "TinyTeX" / "bin" / "win32" / "xelatex.exe",
-            ]
-        )
-    cands.extend(
-        [
-            home / ".TinyTeX" / "bin" / "windows" / "xelatex.exe",
-            home / "Library" / "TinyTeX" / "bin" / "universal-darwin" / "xelatex",
-            home / ".TinyTeX" / "bin" / "x86_64-linux" / "xelatex",
-            home / ".TinyTeX" / "bin" / "aarch64-linux" / "xelatex",
-        ]
-    )
-    return cands
-
+from core.runner.latex_runtime import find_xelatex, xelatex_command, xelatex_environment, xelatex_failure
 
 @dataclass(frozen=True)
 class TikzExportResult:
@@ -77,17 +30,6 @@ class TikzExportResult:
     geometry_issues: list[dict[str, Any]] = field(default_factory=list)
     error: str = ""
     log_tail: str = ""
-
-
-def find_xelatex() -> str | None:
-    """Locate an installed xelatex binary on PATH, TeX Live, MiKTeX, or TinyTeX install locations."""
-    found = shutil.which("xelatex")
-    if found:
-        return found
-    for cand in _iter_candidate_xelatex_paths():
-        if cand.is_file():
-            return str(cand)
-    return None
 
 
 def _hex_no_hash(color: str, fallback: str = "1F4E79") -> str:
@@ -244,11 +186,11 @@ def export_tikz_to_pdf(
         tex_file = tmp_dir / "diagram.tex"
         tex_file.write_text(full_tex, encoding="utf-8")
 
-        env = dict(os.environ)
-        env["PYTHONUTF8"] = "1"
         try:
+            env = xelatex_environment(xelatex)
+            env["PYTHONUTF8"] = "1"
             proc = subprocess.run(
-                [xelatex, "-interaction=nonstopmode", "-halt-on-error", "diagram.tex"],
+                xelatex_command(xelatex, "diagram.tex"),
                 cwd=str(tmp_dir),
                 env=env,
                 capture_output=True,
@@ -271,8 +213,7 @@ def export_tikz_to_pdf(
                 if log_file.is_file()
                 else (proc.stdout or proc.stderr or "")[-1200:]
             )
-            err_lines = [ln for ln in log_txt.splitlines() if ln.startswith("!") or "Error" in ln]
-            err_summary = "; ".join(err_lines[:3]) or f"xelatex exited with code {proc.returncode}"
+            err_summary = xelatex_failure(proc.stdout, proc.stderr, proc.returncode)
             return TikzExportResult(ok=False, error=err_summary, log_tail=log_txt)
 
         shutil.copy2(built_pdf, pdf_dst)

@@ -879,14 +879,9 @@ def assemble(root, profile_path=None, template=None, out_dir=None) -> dict:
         tmp = out / (name + ".tmp")
         tmp.write_text(text, encoding="utf-8")
         tmp.replace(out / name)
-    package_config = root / "config" / "latex_packages.tex"
-    if package_config.is_file():
-        base_name = "_base" if template == "cumcm" else "base"
-        target = out / base_name / "latex_packages.tex"
-        target.parent.mkdir(parents=True, exist_ok=True)
-        content = package_config.read_text(encoding="utf-8")
-        if not target.is_file() or target.read_text(encoding="utf-8", errors="replace") != content:
-            target.write_text(content, encoding="utf-8")
+    from lib.latex_packages import sync_paper_latex_package_flags
+
+    sync_paper_latex_package_flags(root, out, contest=template, project_json=root.parent / ".workspace" / "project.json")
     sync_meta(root, out, plan)
     if template == "en/apmcm-latex":
         from .code_listings import render_code_listings

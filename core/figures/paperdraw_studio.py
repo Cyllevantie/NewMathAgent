@@ -8,7 +8,6 @@ import os
 import re
 import shutil
 import subprocess
-import sys
 import threading
 import time
 import uuid
@@ -18,6 +17,7 @@ from typing import Any, Callable, Sequence
 
 import pymupdf
 
+from core.runner.runtime_config import runtime_python
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile, utc_now_iso
 from core.figures.checker import (
@@ -718,7 +718,7 @@ def _run_python_plot_file(
     for secret in ("ZCODE_API_KEY", "VISION_API_KEY"):
         env.pop(secret, None)
     proc = subprocess.run(
-        [sys.executable, str(script_path.resolve())],
+        [runtime_python(), str(script_path.resolve())],
         cwd=str(work_dir.resolve()),
         env=env,
         capture_output=True,

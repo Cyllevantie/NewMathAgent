@@ -10,6 +10,7 @@ export interface StudioLocation {
   stage?: StageId;
   panel?: AsideTabId;
   fileId?: string;
+  aside?: "open" | "closed";
 }
 
 export function readStudioLocation(hash: string): StudioLocation | null {
@@ -19,9 +20,11 @@ export function readStudioLocation(hash: string): StudioLocation | null {
   const workId = params.get("work") || "";
   const stage = params.get("stage") as StageId;
   const panel = params.get("panel") as AsideTabId;
+  const aside = params.get("aside");
   return {
     view, workId, stage: stages.includes(stage) ? stage : undefined,
     panel: panels.includes(panel) ? panel : undefined, fileId: params.get("file") || undefined,
+    ...(aside === "open" || aside === "closed" ? { aside } : {}),
   };
 }
 
@@ -31,5 +34,6 @@ export function studioLocationHash(location: StudioLocation): string {
   if (location.stage) params.set("stage", location.stage);
   if (location.panel) params.set("panel", location.panel);
   if (location.fileId) params.set("file", location.fileId);
+  if (location.aside) params.set("aside", location.aside);
   return "#" + params.toString();
 }

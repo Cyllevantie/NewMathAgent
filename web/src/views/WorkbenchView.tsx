@@ -1,11 +1,11 @@
 /* Primary workbench view combining topbar, 5-stage ribbon, chat/composer pane, splitter, and aside panel. */
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useSplitterResize } from "../hooks/useSplitterResize";
 import { statusInfo } from "../lib/format";
 import { useStudio } from "../state/StudioContext";
-import { AsidePanel } from "../components/workbench/AsidePanel";
+import { AsidePanel, type ReviewTarget } from "../components/workbench/AsidePanel";
 import { findFinalPaper } from "../components/workbench/FilesPanel";
 import { workspaceExportUrl } from "../api/client";
 import { ChatStream } from "../components/workbench/ChatStream";
@@ -21,6 +21,8 @@ export function WorkbenchView() {
     activeWorkspaceProfileLoaded,
     modelCards,
     asideCollapsed,
+    detailsOpen,
+    setDetailsOpen,
     chatPaneWidth,
     setChatPaneWidth,
     toggleWorkRun,
@@ -28,16 +30,30 @@ export function WorkbenchView() {
     openFileLocation,
     openFileViewer,
     expandAsideTab,
+    focusStage,
+    refreshWorkspaceReview,
     workspaceDetailStatus,
     refreshBackendWorkspace,
   } = useStudio();
   const splitRef = useRef<HTMLDivElement>(null);
   const compact = useMediaQuery("(max-width: 959px)");
-  const [detailsOpen, setDetailsOpen] = useState(false);
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.hash.slice(1));
-    setDetailsOpen(compact && (params.has("panel") || params.has("stage")));
-  }, [activeWork.id, activeWork.focusedStage, activeWork.asideTab, compact]);
+  const [reviewTarget, setReviewTarget] = useState<ReviewTarget | null>(null);
+  const clearReviewTarget = useCallback(() => setReviewTarget(null), []);
+  useEffect(clearReviewTarget, [activeWork.id, clearReviewTarget]);
+  const detailsButton = useRef<HTMLButtonElement>(null);
+  const closeDetails = () => {
+    setDetailsOpen(false);
+    detailsButton.current?.focus({ preventScroll: true });
+  };
+
+  const showPaperReview = () => {
+    const stage = "U5";
+    focusStage(stage);
+    setReviewTarget({ workId: activeWork.id, stage });
+    if (!activeWork.isDemo && (!activeWork.reviewTree || activeWork.reviewTreeFailed)) {
+      void refreshWorkspaceReview(activeWork.id);
+    }
+  };
 
   const splitter = useSplitterResize({
     currentWidth: chatPaneWidth,
@@ -92,7 +108,7 @@ export function WorkbenchView() {
         </div>
         <div className="ws-top-actions">
           {compact && (
-            <button type="button" className="btn btn-sm" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((open) => !open)}>
+            <button ref={detailsButton} type="button" className="btn btn-sm" aria-controls="compact-workbench-details" aria-expanded={detailsOpen} onClick={() => setDetailsOpen(!detailsOpen)}>
               <Icon name="panel-right" size={12} /> 详情与产物
             </button>
           )}
@@ -104,7 +120,6 @@ export function WorkbenchView() {
               if (finalPaper) openFileViewer(finalPaper, activeWork);
               else {
                 expandAsideTab("files");
-                if (compact) setDetailsOpen(true);
               }
             }}>
               <Icon name="file" size={12} /> {finalPaper ? "查看终稿 PDF" : "查看产出"}
@@ -128,7 +143,7 @@ export function WorkbenchView() {
         </div>
       </header>
 
-      <StageRibbon onStageSelected={compact ? () => setDetailsOpen(true) : undefined} />
+      <StageRibbon />
 
       <div className="harness-split" id="harness-split" ref={splitRef}>
         <section
@@ -149,10 +164,9 @@ export function WorkbenchView() {
               <strong>论文已完成</strong>
               <span className="muted">{activeWork.figures.length ? activeWork.figures.length + " 张论文配图" : "可在产出中查看交付文件"}</span>
               {!activeWork.isDemo && <a className="btn btn-sm" href={workspaceExportUrl(activeWork.id)} download>下载完整材料</a>}
-              <button type="button" className="btn btn-sm" onClick={() => {
-                expandAsideTab("stage-detail");
-                if (compact) setDetailsOpen(true);
-              }}>查看评审</button>
+              <button type="button" className="btn btn-sm" aria-controls="stage-review" onClick={showPaperReview}>
+                查看评审
+              </button>
             </div>
           )}
           <ChatStream />
@@ -169,11 +183,16 @@ export function WorkbenchView() {
         )}
 
         {compact ? detailsOpen && (
-          <div className="compact-details-overlay">
-            <button type="button" className="drawer-shade" aria-label="关闭详情" onClick={() => setDetailsOpen(false)} />
-            <AsidePanel closeDrawer={() => setDetailsOpen(false)} />
+          <div className="compact-details-overlay" id="compact-workbench-details" onKeyDown={(event) => {
+            if (event.key === "Escape" && !event.defaultPrevented) {
+              event.stopPropagation();
+              closeDetails();
+            }
+          }}>
+            <button type="button" className="drawer-shade" aria-label="关闭详情" onClick={closeDetails} />
+            <AsidePanel closeDrawer={closeDetails} reviewTarget={reviewTarget} onReviewShown={clearReviewTarget} />
           </div>
-        ) : <AsidePanel />}
+        ) : <AsidePanel reviewTarget={reviewTarget} onReviewShown={clearReviewTarget} />}
       </div>
     </div>
   );

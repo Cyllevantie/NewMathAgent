@@ -496,7 +496,10 @@ export interface WorkItem {
   stageDurations: Record<StageId, number>;
   logCursor: number;
   stageLogs: Record<StageId, StageLogEntry[]>;
+  truncatedStageLogs?: Record<string, boolean>;
+  stageTodoLogs?: Partial<Record<StageId, StageLogEntry>>;
   reviewTree?: ReviewTreeResponse | null;
+  reviewTreeFailed?: boolean;
   stageDocs: Record<StageId, StageDoc>;
   messages: ChatMessage[];
   figures: FigureItem[];

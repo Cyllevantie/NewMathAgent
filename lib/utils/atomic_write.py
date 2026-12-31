@@ -34,7 +34,8 @@ def atomic_write_bytes(
 ) -> Path:
     """Atomically write raw bytes to path via a unique sibling temp file and fsync."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_name(f".{path.name}.{uuid.uuid4().hex[:12]}.tmp")
+    # Keep the sibling name short so staged workspace paths stay within Win32 limits.
+    temp = path.with_name(f".{uuid.uuid4().hex[:12]}.tmp")
     try:
         with temp.open("wb") as fh:
             fh.write(raw)

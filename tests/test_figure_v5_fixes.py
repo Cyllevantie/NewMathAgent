@@ -25,7 +25,7 @@ from core.figures.plot_utils import (
     tornado_sensitivity,
 )
 from core.figures.svg_live_utils import extract_editable_svg_from_pdf, svg_has_garbled_fonts
-from core.figures.tikz_engine import _iter_candidate_xelatex_paths, find_xelatex
+from core.runner.latex_runtime import _iter_candidate_xelatex_paths, find_xelatex
 from core.figures.workbench_service import load_workbench_figure
 from core.workspace.paths import WorkspacePaths
 
@@ -53,8 +53,9 @@ def test_xelatex_candidates_include_miktex_and_tinytex(monkeypatch: pytest.Monke
     tiny_bin = fake_roam / "TinyTeX" / "bin" / "windows" / "xelatex.exe"
     tiny_bin.parent.mkdir(parents=True, exist_ok=True)
     tiny_bin.write_text("", encoding="utf-8")
-    monkeypatch.setattr("core.figures.tikz_engine.shutil.which", lambda _name: None)
-    monkeypatch.setattr("core.figures.tikz_engine._COMMON_XELATEX_PATHS", ())
+    monkeypatch.setattr("core.runner.latex_runtime.shutil.which", lambda _name: None)
+    monkeypatch.setattr("core.runner.latex_runtime._COMMON_XELATEX_PATHS", ())
+    monkeypatch.setattr("core.runner.latex_runtime._windows_drive_candidates", lambda: [])
     found = find_xelatex()
     assert found is not None and Path(found).resolve() == tiny_bin.resolve()
 

@@ -331,6 +331,10 @@ def resolve_vision_config(
     if eff_profile is None:
         return None
 
+    # A lone host model name carries no provider binding and must not silently
+    # replace the model selected in Settings. Full gateway overrides still win above.
+    if not env_base and not env_key:
+        env_model = ""
     dedicated = not eff_profile.vision.use_primary_provider
     provider = eff_profile.vision if dedicated else eff_profile.provider
     base_url = (env_base or provider.base_url or "").strip().rstrip("/")

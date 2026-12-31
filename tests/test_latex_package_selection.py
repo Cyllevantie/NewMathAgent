@@ -12,12 +12,24 @@ from fastapi.testclient import TestClient
 
 from api.app import create_app
 from core.contracts.app_paths import AppPaths
+from core.runner.latex_runtime import find_xelatex, xelatex_command, xelatex_environment
 from core.workspace.latex_packages import (
     LATEX_PACKAGE_OPTIONS,
     latex_package_options_payload,
     normalize_latex_packages,
 )
 from core.workspace.manager import UploadedFile, WorkspaceManager
+
+_XELATEX = find_xelatex()
+
+
+def _compile(paper: Path, file: str, tmp_path: Path) -> subprocess.CompletedProcess[str]:
+    assert _XELATEX is not None
+    return subprocess.run(
+        xelatex_command(_XELATEX, file), cwd=paper,
+        env=xelatex_environment(_XELATEX, cache_root=tmp_path / "fonts"),
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
+    )
 
 
 def _upload() -> UploadedFile:
@@ -100,7 +112,7 @@ def test_latex_packages_api_and_workspace_create_rejects_unknown(tmp_path: Path)
     assert "未知的 LaTeX 宏包" in bad.json()["detail"]
 
 
-@pytest.mark.skipif(not shutil.which("xelatex"), reason="XeLaTeX is required")
+@pytest.mark.skipif(not _XELATEX, reason="XeLaTeX is required")
 def test_selected_packages_load_and_unselected_do_not(tmp_path: Path) -> None:
     mgr = WorkspaceManager(AppPaths(root=tmp_path))
     meta = mgr.create_workspace(
@@ -130,10 +142,7 @@ $\cancel{x}+y$
 \end{document}
 """
     (ws.paper_dir / "sample.tex").write_text(sample, encoding="utf-8")
-    proc = subprocess.run(
-        ["xelatex", "-interaction=nonstopmode", "-halt-on-error", "sample.tex"],
-        cwd=str(ws.paper_dir), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90,
-    )
+    proc = _compile(ws.paper_dir, "sample.tex", tmp_path)
     assert proc.returncode == 0, proc.stdout[-1500:]
     log = (ws.paper_dir / "sample.log").read_text(encoding="utf-8", errors="replace")
     assert "siunitx.sty" in log and "tcolorbox.sty" in log and "gradbars.sty" in log and "cancel.sty" in log
@@ -146,17 +155,14 @@ $\cancel{x}+y$
     default_ws = mgr.workspace_paths(default_meta.project_id)
     shutil.copytree(AppPaths.default().contest_template_dir("mcm") / "latex", default_ws.paper_dir, dirs_exist_ok=True)
     (default_ws.paper_dir / "default.tex").write_text(sample.split("Selected:")[0] + "\\end{document}\n", encoding="utf-8")
-    proc_default = subprocess.run(
-        ["xelatex", "-interaction=nonstopmode", "-halt-on-error", "default.tex"],
-        cwd=str(default_ws.paper_dir), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90,
-    )
+    proc_default = _compile(default_ws.paper_dir, "default.tex", tmp_path)
     assert proc_default.returncode == 0, proc_default.stdout[-1500:]
     default_log = (default_ws.paper_dir / "default.log").read_text(encoding="utf-8", errors="replace")
     for package in ("siunitx.sty", "tcolorbox.sty", "gradbars.sty", "cancel.sty", "microtype.sty", "unicode-math.sty"):
         assert package not in default_log, package
 
 
-@pytest.mark.skipif(not shutil.which("xelatex"), reason="XeLaTeX is required")
+@pytest.mark.skipif(not _XELATEX, reason="XeLaTeX is required")
 def test_cumcm_selected_packages_compile_and_assemble_preserves_config(tmp_path: Path) -> None:
     from lib.paper_structure import assemble
 
@@ -181,10 +187,7 @@ def test_cumcm_selected_packages_compile_and_assemble_preserves_config(tmp_path:
     assemble(ws.work_dir, template="cumcm")
     assert local_config.is_file()
     assert r"\NMAtcolorboxtrue" in local_config.read_text(encoding="utf-8")
-    proc = subprocess.run(
-        ["xelatex", "-interaction=nonstopmode", "-halt-on-error", "main.tex"],
-        cwd=str(ws.paper_dir), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
-    )
+    proc = _compile(ws.paper_dir, "main.tex", tmp_path)
     assert proc.returncode == 0, proc.stdout[-1500:]
     log = (ws.paper_dir / "main.log").read_text(encoding="utf-8", errors="replace")
     for package in ("microtype", "setspace", "unicode-math", "multirow", "gradbars", "diagbox", "tabularray", "rotating", "cancel", "mhchem", "siunitx", "tcolorbox", "algorithm2e", "natbib"):
@@ -193,7 +196,7 @@ def test_cumcm_selected_packages_compile_and_assemble_preserves_config(tmp_path:
     # gradbars renders inline bars via TikZ internally; forest.sty must stay absent.
     assert "tikz.sty" in log
 
-@pytest.mark.skipif(not shutil.which("xelatex"), reason="XeLaTeX is required")
+@pytest.mark.skipif(not _XELATEX, reason="XeLaTeX is required")
 def test_cumcm_default_does_not_load_optional_packages(tmp_path: Path) -> None:
     mgr = WorkspaceManager(AppPaths(root=tmp_path))
     meta = mgr.create_workspace(
@@ -203,10 +206,7 @@ def test_cumcm_default_does_not_load_optional_packages(tmp_path: Path) -> None:
     )
     ws = mgr.workspace_paths(meta.project_id)
     shutil.copytree(AppPaths.default().contest_template_dir("cumcm") / "latex", ws.paper_dir, dirs_exist_ok=True)
-    proc = subprocess.run(
-        ["xelatex", "-interaction=nonstopmode", "-halt-on-error", "main.tex"],
-        cwd=str(ws.paper_dir), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
-    )
+    proc = _compile(ws.paper_dir, "main.tex", tmp_path)
     assert proc.returncode == 0, proc.stdout[-1500:]
     log = (ws.paper_dir / "main.log").read_text(encoding="utf-8", errors="replace")
     for package in ("microtype.sty", "setspace.sty", "unicode-math.sty", "multirow.sty", "gradbars.sty", "diagbox.sty", "tabularray.sty", "rotating.sty", "cancel.sty", "mhchem.sty", "siunitx.sty", "tcolorbox.sty", "algorithm2e.sty", "subcaption.sty", "pgfplots.sty"):

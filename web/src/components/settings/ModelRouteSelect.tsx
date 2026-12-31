@@ -42,7 +42,7 @@ export function ModelRouteSelect({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const matchedCard = selectedCardId ? cards.find((c) => c.id === selectedCardId) || null : null;
-  const isCustomActive = !isMixed && !matchedCard && (inlineEditing || Boolean(modelValue));
+  const isCustomActive = !isMixed && !matchedCard && (!allowInherit || inlineEditing || Boolean(modelValue));
 
   useEffect(() => {
     if (matchedCard || isMixed) {
@@ -114,6 +114,7 @@ export function ModelRouteSelect({
             type="text"
             className="model-route-inline-input mono"
             value={modelValue}
+            aria-label={placeholder}
             placeholder={placeholder}
             autoComplete="off"
             onChange={(e) => onChangeCustomModel(e.target.value)}

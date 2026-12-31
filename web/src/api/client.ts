@@ -153,6 +153,7 @@ export interface BackendWorkspaceLogsResponse {
   project_id: string;
   entries: Array<{ seq: number; timestamp: string; unit: string; level: string; tag: string; message: string }>;
   by_unit: Record<string, StageLogEntry[]>;
+  latest_todo_by_unit?: Partial<Record<StageId, StageLogEntry>>;
   total_by_unit?: Record<string, number>;
   truncated_by_unit?: Record<string, boolean>;
   next_seq: number;
@@ -372,8 +373,8 @@ export async function fetchWorkspaceDetail(projectId: string): Promise<BackendWo
 
 export async function fetchWorkspaceLatexPackages(
   projectId: string,
-): Promise<{ selected: string[]; guide_markdown: string }> {
-  return requestJson<{ selected: string[]; guide_markdown: string }>(
+): Promise<{ selected: string[]; guide_markdown: string; paper_usage?: Record<string, string[]> }> {
+  return requestJson<{ selected: string[]; guide_markdown: string; paper_usage?: Record<string, string[]> }>(
     `/api/workspaces/${encodeURIComponent(projectId)}/latex-packages`,
   );
 }
@@ -724,10 +725,10 @@ export interface WorkspaceVersions {
   telemetry: string;
 }
 
-export function fetchWorkspaceReviewTree(projectId: string): Promise<import("../types/studio").ReviewTreeResponse> {
+export function fetchWorkspaceReviewTree(projectId: string, signal?: AbortSignal): Promise<import("../types/studio").ReviewTreeResponse> {
   return requestJson<import("../types/studio").ReviewTreeResponse>(
     "/api/workspaces/" + encodeURIComponent(projectId) + "/review-tree",
-    { cache: "no-store" },
+    { cache: "no-store", signal },
   );
 }
 
@@ -1072,6 +1073,7 @@ export async function discoverProviderModels(params: {
   apiKey?: string;
   routeSlot?: string;
   cardId?: string;
+  projectId?: string;
 }): Promise<{ ok: boolean; models: string[]; endpoint?: string; error?: string }> {
   const raw = await requestJson<{
     ok?: boolean;
@@ -1087,6 +1089,7 @@ export async function discoverProviderModels(params: {
       apiKey: params.apiKey || "",
       routeSlot: params.routeSlot || "",
       cardId: params.cardId || "",
+      projectId: params.projectId,
     }),
   });
   const ids = (raw.models || [])
@@ -1107,6 +1110,7 @@ export async function testModelConnection(params: {
   apiKey?: string;
   routeSlot?: string;
   cardId?: string;
+  projectId?: string;
 }): Promise<{ ok: boolean; error?: string; width?: number; height?: number; latency_ms?: number }> {
   return requestJson<{ ok: boolean; error?: string; width?: number; height?: number; latency_ms?: number }>("/api/model_config/test", {
     method: "POST",
@@ -1118,6 +1122,7 @@ export async function testModelConnection(params: {
       apiKey: params.apiKey || "",
       routeSlot: params.routeSlot || "",
       cardId: params.cardId || "",
+      projectId: params.projectId,
     }),
   });
 }
@@ -1315,4 +1320,100 @@ export function subscribeWorkspaceEvents(
     listeners.forEach(([name, fn]) => es.removeEventListener(name, fn));
     es.close();
   };
+}
+
+export type RuntimeKey = "python" | "node" | "xelatex" | "browser" | "matlab" | "matlab_mcp";
+export type RuntimeSettings = Record<RuntimeKey, string> & { matlab_enabled: boolean };
+export interface RuntimeStatus {
+  settings: RuntimeSettings;
+  resolved: Record<RuntimeKey, string>;
+  versions: Partial<Record<RuntimeKey, string>>;
+  checks: Array<{ id: string; label: string; status: "ok" | "warn" | "fail"; detail: string; hint: string }>;
+  units: Record<string, number>;
+  deep: boolean;
+  installer: { release: boolean; version: string; git: string; go: string };
+}
+
+const runtimeUrl = "/api/studio/runtime";
+export const fetchRuntime = () => requestJson<RuntimeStatus>(runtimeUrl, { cache: "no-store" });
+export const saveRuntime = (expected: RuntimeSettings, key: keyof RuntimeSettings, value: string | boolean) =>
+  requestJson<RuntimeStatus>(runtimeUrl, {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ expected, key, value }),
+  });
+export const matlabInstallProgress = () =>
+  requestJson<{ percent: number | null }>(runtimeUrl + "/install/progress", { cache: "no-store" });
+export const installMatlabMcp = (expected: RuntimeSettings, method: "release" | "source") =>
+  requestJson<RuntimeStatus>(runtimeUrl + "/install", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ expected, method }),
+  });
+export const checkRuntime = () => requestJson<RuntimeStatus>(runtimeUrl + "/test/deep", { method: "POST" });
+export const testMatlab = (probe: "matlab" | "mcp") =>
+  requestJson<{ message: string; tools?: string[] }>(runtimeUrl + "/test/" + probe, { method: "POST" });
+
+
+export type McpTransport = "stdio" | "http" | "sse";
+export interface McpServerConfig {
+  name: string;
+  type: McpTransport;
+  command: string;
+  args: string[];
+  cwd: string;
+  url: string;
+  env: Record<string, string | null>;
+  headers: Record<string, string | null>;
+  stages: StageId[];
+}
+export interface CustomMcpServer extends McpServerConfig {
+  enabled: boolean;
+}
+interface McpCatalog {
+  revision: number;
+  servers: CustomMcpServer[];
+}
+export interface McpImportPreview {
+  revision: number;
+  servers: Array<{ name: string; type: McpTransport; target: string }>;
+  issues: Array<{ name: string; message: string }>;
+}
+export interface McpProbe {
+  version: string;
+  tools: string[];
+}
+
+const mcpUrl = "/api/studio/mcp";
+
+export const fetchCustomMcp = () => requestJson<McpCatalog>(mcpUrl, { cache: "no-store" });
+
+export const saveCustomMcp = (revision: number, server: McpServerConfig, oldName?: string) =>
+  requestJson<McpCatalog>(oldName ? mcpUrl + "/" + encodeURIComponent(oldName) : mcpUrl, {
+    method: oldName ? "PUT" : "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ revision, server }),
+  });
+
+export const setCustomMcpEnabled = (name: string, revision: number, enabled: boolean) =>
+  requestJson<McpCatalog>(mcpUrl + "/" + encodeURIComponent(name) + "/enabled", {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ revision, enabled }),
+  });
+
+export const deleteCustomMcp = (name: string, revision: number) =>
+  requestJson<McpCatalog>(mcpUrl + "/" + encodeURIComponent(name) + "?revision=" + revision, { method: "DELETE" });
+
+export const testCustomMcp = (name: string, revision: number, projectId?: string) =>
+  requestJson<McpProbe>(mcpUrl + "/" + encodeURIComponent(name) + "/test", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ revision, project_id: projectId }),
+  });
+
+export function previewMcpImport(file: File) {
+  const body = new FormData();
+  body.append("file", file);
+  return requestJson<McpImportPreview>(mcpUrl + "/import/preview", { method: "POST", body });
+}
+
+export function importMcpFile(file: File, revision: number) {
+  const body = new FormData();
+  body.append("file", file);
+  body.append("revision", String(revision));
+  return requestJson<McpCatalog & { imported: number }>(mcpUrl + "/import", { method: "POST", body });
 }

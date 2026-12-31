@@ -1,5 +1,4 @@
 % APMCM-specific layout overrides; keep en/base shared with MCM.
-\usepackage[fontsize=11pt]{fontsize}
 \usepackage{titletoc}
 
 % The APMCM written spec says body text is usually 11 or 12 pt; this template
@@ -59,6 +58,9 @@
   {{\normalfont\textrm{\thecontentslabel}}\hskip.5em}{}{\titlerule*[0.5pc]{.}\normalfont\textrm{\contentspage}}
 
 % Official APMCM numbers References as the next Roman section.
+\ifNMAnatbib
+  \renewcommand{\bibsection}{\section{\refname}}
+\else
 \makeatletter
 \renewenvironment{thebibliography}[1]
   {\section{\refname}%
@@ -80,3 +82,4 @@
     {\@latex@warning{Empty `thebibliography' environment}}%
    \endlist}
 \makeatother
+\fi

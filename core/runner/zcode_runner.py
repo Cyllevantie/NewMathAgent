@@ -7,7 +7,6 @@ import logging
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 import threading
 import uuid
@@ -17,6 +16,7 @@ from typing import Any, Callable, Mapping
 
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ProxyConfig
+from core.runner.runtime_config import runtime_node, runtime_python
 from core.runner.awake_clock import AwakeClock
 from core.runner.profile_router import EngineMode, ResolvedUnitRoute, apply_proxy_env
 from core.runner.rollout_activity import RolloutActivityTail
@@ -143,10 +143,6 @@ class TurnResult:
     loop_handoff: str = ""
 
 
-def _find_node_executable() -> str:
-    return shutil.which("node.exe") or shutil.which("node") or "node"
-
-
 def detect_zcode_runtime(
     app_paths: AppPaths | None = None,
     env: Mapping[str, str] | None = None,
@@ -155,20 +151,24 @@ def detect_zcode_runtime(
     paths = app_paths or AppPaths.default()
     environ = env if env is not None else os.environ
 
+    try:
+        node_bin = runtime_node(paths) or "node"
+    except (OSError, ValueError) as exc:
+        raise FileNotFoundError("请在设置中检查 Node.js 路径。") from exc
     override = str(environ.get("WEBDRIVER_ZCODE") or "").strip()
     if override:
         override_path = Path(override)
         mode_override = str(environ.get("NMA_ZCODE_ENGINE_MODE") or "").strip().lower()
         is_custom = mode_override == "custom" or "zcode-nma" in override_path.name.lower()
         mode: EngineMode = "custom" if is_custom else "stock_fallback"
-        cmd = [_find_node_executable(), str(override_path)] if override_path.suffix.lower() in (".cjs", ".mjs", ".js") else [str(override_path)]
+        cmd = [node_bin, str(override_path)] if override_path.suffix.lower() in (".cjs", ".mjs", ".js") else [str(override_path)]
         builtin = paths.builtin_provider_config if paths.builtin_provider_config.is_file() else None
         return RuntimeDetection(command=cmd, engine_mode=mode, builtin_provider_config=builtin, source="env:WEBDRIVER_ZCODE")
 
     if paths.custom_zcode_entry.is_file():
         builtin = paths.builtin_provider_config if paths.builtin_provider_config.is_file() else None
         return RuntimeDetection(
-            command=[_find_node_executable(), str(paths.custom_zcode_entry)],
+            command=[node_bin, str(paths.custom_zcode_entry)],
             engine_mode="custom",
             builtin_provider_config=builtin,
             source="embedded:zcode-nma.cjs",
@@ -190,7 +190,7 @@ def detect_zcode_runtime(
 
 
 def _atomic_write_json(path: Path, data: dict[str, Any]) -> None:
-    atomic_write_json(path, data)
+    atomic_write_json(path, data, mode=None if os.name == "nt" else 0o600)
 
 
 def clone_session_home(source_home_dir: Path, target_home_dir: Path, *, unpublished: bool = False) -> Path:
@@ -507,6 +507,11 @@ class ZCodeRunner:
         # TemporaryDirectory cleanup must not mask the actual turn result with PermissionError.
         provider_ctx = tempfile.TemporaryDirectory(prefix="nma-provider-", ignore_cleanup_errors=True)
         provider_dir = Path(provider_ctx.name)
+        isolated = None
+        custom_names = {
+            name for name in (mcp_servers or {})
+            if not name.startswith("nma_") and name != "matlab"
+        }
         try:
             isolated = materialize_isolated_home(
                 home_dir,
@@ -525,6 +530,20 @@ class ZCodeRunner:
                 on_process_start=on_process_start, on_process_exit=on_process_exit,
             )
         finally:
+            if isolated is not None and custom_names:
+                # A session archive can outlive the local configuration and is cloned for repair turns.
+                # Drop custom entries (including resolved headers/env) after the CLI exits.
+                path = isolated.cli_config_path
+                try:
+                    config = json.loads(path.read_text(encoding="utf-8"))
+                    for name in custom_names:
+                        config["mcp"]["servers"].pop(name, None)
+                    _atomic_write_json(path, config)
+                except (OSError, ValueError, KeyError, TypeError):
+                    try:
+                        path.unlink(missing_ok=True)
+                    except OSError:
+                        logging.getLogger(__name__).warning("Could not clear per-turn MCP configuration: %s", path)
             provider_ctx.cleanup()
             if provider_dir.exists():
                 # ignore_cleanup_errors keeps the turn result, but never leave credentials behind.
@@ -592,12 +611,13 @@ class ZCodeRunner:
         child_env = os.environ.copy()
         child_env.update(isolated.env_overrides)
         # Shell tools start in work/, outside the application package and its Python environment.
-        search = (str(Path(sys.executable).parent), child_env.get("PATH"))
+        python = runtime_python(self.app_paths)
+        search = (str(Path(python).parent), child_env.get("PATH"))
         child_env["PATH"] = os.pathsep.join(filter(None, search))
         imports = (str(self.app_paths.root.resolve()), child_env.get("PYTHONPATH"))
         child_env["PYTHONPATH"] = os.pathsep.join(filter(None, imports))
         child_env["NMA_TEMPLATES"] = str(self.app_paths.templates_dir.resolve())
-        child_env["NMA_PYTHON"] = sys.executable
+        child_env["NMA_PYTHON"] = python
         child_env["PYTHONDONTWRITEBYTECODE"] = "1"
         if extra_env:
             child_env.update({str(k): str(v) for k, v in extra_env.items()})

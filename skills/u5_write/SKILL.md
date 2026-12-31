@@ -28,8 +28,8 @@
    - 每问按 plan 的 `sections` 顺序写 `\subsubsection`，标题照抄 `title`；`formulation` 给方程与“其中”解释，`results` 给数值/表图与明确答案收口句直接回答 `deliverables`。
    - 第六章按验证矩阵写检验设计/分问题结果/稳健边界：全篇 ≥2 种题型适配量化检验（优化题用可行性/复算/基线，预测题必有误差/残差，机理题用守恒/收敛），不强求 ±20% 或 R²。
 4. 文献建议 5–15 篇、GB/T 7714，`\cite{}` 100% 命中 `LITERATURE_LEDGER.json`；AI 声明置于参考文献之前、用官方固定句式。
-5. 初稿过 `--phase write` 机械门禁（`check_skeleton` + `prose_lint`）与 Wave 1（公式数值 ∥ 跨节一致），修复后过 Wave 2（按 plan 与验证矩阵审）。旧五段式、plan 外小节、缺 `results`、泛词标题会被判 FAIL；结构调整先改 `paper-plan.json` 再改 `.tex` 保持一致。
-6. 按宏包指南用封装宏（未选包禁用，向量 `\bm`）；排版：`mcp_compile_tex(precompile_fix=True)` 查 `layout_drift_diff`，`mcp_check_pdf_page` 抽页验收，只调间距浮体不改数值。
+5. 初稿过 `--phase write` 机械门禁（`check_skeleton` + `prose_lint`）与 Wave 1（公式数值 ∥ 跨节一致），修复后过 Wave 2（按 plan 与验证矩阵审）。结构调整先改 `paper-plan.json` 再改 `.tex` 保持一致。
+6. 按宏包指南为公式、表格、算法与引文选用封装；向量命令照指南，表注写明来源与单位；排版：`mcp_compile_tex(precompile_fix=True)` 查 `layout_drift_diff`，`mcp_check_pdf_page` 抽页验收，只调间距浮体不改数值。
 7. 过终验（`--phase verify`）由 `lib.delivery` 打包至 `产物/`，核对正文 ≤30 页、摘要 ≤1 页、附录含源程序、清单一致。
 
 ## 判据与自检

@@ -1,10 +1,12 @@
 /* Collapsible right aside panel hosting reorderable/tearable tabs, spring pill, minimized dock, and active tab view. */
 
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { useRememberedScroll } from "../../hooks/useRememberedScroll";
+import { uiKey } from "../../hooks/useSessionUi";
 import { makeSpring, runSpringJob, stopSpringJob, type SpringJob } from "../../lib/spring";
 import { useStudio } from "../../state/StudioContext";
 import { minimizedViewersForWork } from "../../state/useWindowsState";
-import type { AsideTabId, DetachablePanelId } from "../../types/studio";
+import type { AsideTabId, DetachablePanelId, StageId } from "../../types/studio";
 import { FiguresPanel } from "./FiguresPanel";
 import { FilesPanel } from "./FilesPanel";
 import { RevisionsPanel } from "./RevisionsPanel";
@@ -23,7 +25,16 @@ function DetachedPlaceholder({ panelId }: { panelId: DetachablePanelId }) {
   );
 }
 
-export function AsidePanel({ closeDrawer }: { closeDrawer?: () => void }) {
+export interface ReviewTarget {
+  workId: string;
+  stage: StageId;
+}
+
+export function AsidePanel({ closeDrawer, reviewTarget, onReviewShown }: {
+  closeDrawer?: () => void;
+  reviewTarget?: ReviewTarget | null;
+  onReviewShown?: () => void;
+}) {
   const {
     activeWork,
     workspaceDetailStatus,
@@ -112,11 +123,22 @@ export function AsidePanel({ closeDrawer }: { closeDrawer?: () => void }) {
     }
   }, [chatPaneWidth, sidebarWidth]);
 
-  const scrollPlaces = useRef(new Map<string, number>());
-  const scrollKey = `${activeWork.id}:${activeWork.asideTab}:${activeWork.asideTab === "stage-detail" ? activeWork.focusedStage : ""}`;
+  const scrollKey = uiKey("work", activeWork.id, "aside-scroll", activeWork.asideTab,
+    activeWork.asideTab === "stage-detail" ? activeWork.focusedStage : "");
+  useRememberedScroll(bodyRef, scrollKey, !asideCollapsed && workspaceDetailStatus !== "loading");
+
+  // Apply the requested jump after restoring the usual scroll position for this tab.
   useLayoutEffect(() => {
-    if (bodyRef.current) bodyRef.current.scrollTop = scrollPlaces.current.get(scrollKey) || 0;
-  }, [scrollKey, asideCollapsed]);
+    if (!reviewTarget || reviewTarget.workId !== activeWork.id || activeWork.asideTab !== "stage-detail" ||
+        reviewTarget.stage !== activeWork.focusedStage || asideCollapsed) return;
+    const body = bodyRef.current;
+    const review = body?.querySelector<HTMLElement>("#stage-review");
+    if (!body || !review) return;
+    const offset = review.getBoundingClientRect().top - body.getBoundingClientRect().top;
+    body.scrollTop += offset - 12;
+    review.focus({ preventScroll: true });
+    onReviewShown?.();
+  }, [activeWork.id, activeWork.asideTab, activeWork.focusedStage, asideCollapsed, onReviewShown, reviewTarget, scrollKey]);
 
   useEffect(() => {
     return () => stopSpringJob(jobRef.current);
@@ -201,16 +223,20 @@ export function AsidePanel({ closeDrawer }: { closeDrawer?: () => void }) {
               className="min-tab"
               data-restore-viewer={vw.id}
               title={vw.title}
-              onClick={() => {
-                if (suppressNextClickRef.current) return;
-                restoreViewer(vw.id);
-              }}
             >
-              <span style={{ flexShrink: 0 }}><Icon name={vw.kind === "figure" ? "image" : "file"} size={12} /></span>
-              <span className="min-tab-name">{vw.title}</span>
+              <button
+                type="button"
+                className="min-tab-restore"
+                aria-label={"恢复预览 " + vw.title}
+                onClick={() => { if (!suppressNextClickRef.current) restoreViewer(vw.id); }}
+              >
+                <Icon name={vw.kind === "figure" ? "image" : "file"} size={12} />
+                <span className="min-tab-name">{vw.title}</span>
+              </button>
               <button
                 type="button"
                 className="min-tab-close"
+                aria-label={"关闭预览 " + vw.title}
                 onClick={(e) => {
                   e.stopPropagation();
                   closeViewer(vw.id);
@@ -227,7 +253,6 @@ export function AsidePanel({ closeDrawer }: { closeDrawer?: () => void }) {
         className="aside-body"
         id="aside-body"
         ref={bodyRef}
-        onScroll={(event) => scrollPlaces.current.set(scrollKey, event.currentTarget.scrollTop)}
         style={minimizedWindows.length > 0 ? { paddingBottom: 64 + Math.min(48, minimizedWindows.length * 4) } : undefined}
       >
         {bodyNode}

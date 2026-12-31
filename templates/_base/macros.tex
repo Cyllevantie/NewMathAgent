@@ -234,16 +234,19 @@
     \centering
     \begin{threeparttable}
       \caption{#1}\label{#2}%
-      {\par\vspace{0.3em}\centering\small\setlength{\tabcolsep}{4pt}%
-        \begin{tabular}{#3}
-          \toprule
-          #4 \\
-          \midrule
-          #5 \\
-          \bottomrule
-        \end{tabular}\par}\vspace{-0.3em}%
-      \par\smallskip
-      {\footnotesize\linespread{1.1}\selectfont\raggedright #6\par}%
+      \small
+      \setlength{\tabcolsep}{4pt}%
+      \begin{tabular}{#3}
+        \toprule
+        #4 \\
+        \midrule
+        #5 \\
+        \bottomrule
+      \end{tabular}
+      \begin{tablenotes}[flushleft]
+        \footnotesize
+        \item[] #6
+      \end{tablenotes}
     \end{threeparttable}
   \end{table}%
 }

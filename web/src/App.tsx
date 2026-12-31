@@ -13,6 +13,7 @@ import { Sidebar, SidebarRail } from "./components/sidebar/Sidebar";
 import { FloatingWindowsLayer } from "./components/windows/FloatingWindowsLayer";
 import { useDragController } from "./hooks/useDragController";
 import { useMediaQuery } from "./hooks/useMediaQuery";
+import { uiKey, useSessionUi } from "./hooks/useSessionUi";
 import { useSplitterResize } from "./hooks/useSplitterResize";
 import { useTextSelection } from "./hooks/useTextSelection";
 import { FigureStudioProvider } from "./state/FigureStudioContext";
@@ -49,8 +50,7 @@ function StudioShell() {
   const dragGhost = useDragController();
   const { selectionPill, clearSelectionPill } = useTextSelection();
   const compactNav = useMediaQuery("(max-width: 1099px)");
-  const [navOpen, setNavOpen] = useState(false);
-  useEffect(() => { setNavOpen(false); }, [view, activeWork.id, compactNav]);
+  const [navOpen, setNavOpen] = useSessionUi(uiKey("compact-nav", view, activeWork.id), false);
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem("nma_sidebar_collapsed") === "1";

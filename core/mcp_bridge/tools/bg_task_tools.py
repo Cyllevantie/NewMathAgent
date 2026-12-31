@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import shlex
-import sys
 from pathlib import Path
 from typing import Any
 
 from core.mcp_bridge.protocol import ToolSpec
 from core.mcp_bridge.server import MCPBridgeContext
+from core.runner.runtime_config import runtime_python
 from core.runner.keepalive import MAX_KEEPALIVES, MAX_WAIT_SECONDS, wait_for_task
 from core.runner.task_registry import TaskRegistry
 
@@ -24,7 +24,7 @@ def _registry_for(ctx: MCPBridgeContext) -> TaskRegistry:
     return reg
 
 
-def _parse_command(raw_cmd: Any) -> list[str]:
+def _parse_command(raw_cmd: Any, python: str | None = None) -> list[str]:
     if isinstance(raw_cmd, list):
         parts = [str(x) for x in raw_cmd if str(x).strip()]
     elif isinstance(raw_cmd, str) and raw_cmd.strip():
@@ -34,9 +34,9 @@ def _parse_command(raw_cmd: Any) -> list[str]:
         raise ValueError("command must be a non-empty string or argument list.")
     if not parts:
         raise ValueError("command must not be empty.")
-    # Route bare 'python' to the current interpreter so background scripts use the active environment.
+    # Route bare 'python' to the configured interpreter so background scripts use the active environment.
     if parts[0].lower() in ("python", "python3", "python.exe"):
-        parts[0] = sys.executable
+        parts[0] = python or runtime_python()
     return parts
 
 
@@ -56,7 +56,7 @@ def _resolve_task_path(ctx: MCPBridgeContext, raw: str) -> Path:
 
 def handle_start_bg_task(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
     """Launch a managed background solver script inside the workspace."""
-    cmd = _parse_command(args.get("command"))
+    cmd = _parse_command(args.get("command"), runtime_python(ctx.app_paths))
     cwd_rel = str(args.get("cwd") or "work").strip()
     cwd = _resolve_task_path(ctx, cwd_rel)
     cwd.mkdir(parents=True, exist_ok=True)

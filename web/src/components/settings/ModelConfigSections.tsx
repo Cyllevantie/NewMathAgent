@@ -61,7 +61,11 @@ export function createEmptyModelConfigKeys(): ModelConfigDraftKeys {
   };
 }
 
+export type ModelPanel = "cards" | "primary" | "stages" | "figures" | "gates";
+
 export interface ModelConfigSectionsProps {
+  panel?: ModelPanel;
+  projectId?: string;
   draft: ModelSettings;
   setDraft: React.Dispatch<React.SetStateAction<ModelSettings>>;
   keys: ModelConfigDraftKeys;
@@ -169,6 +173,8 @@ export function ModelConfigSections({
   recommendedUnitEfforts,
   recommendedRoleEfforts,
   showToast,
+  panel,
+  projectId,
   sectionNumbers = { cards: "2.", routing: "3.", gates: "4." },
   routingSubtitle = "优先从已保存卡片下拉选用，选「自定义模型」可直接在框内手填模型 ID，右侧「自定义接口」用于独立配置协议与地址",
   routingHeaderExtra,
@@ -201,7 +207,7 @@ export function ModelConfigSections({
   const [editingCard, setEditingCard] = useState<ModelCardItem | null>(null);
 
   useEffect(() => {
-    setExpandedDrawers({});
+    setExpandedDrawers(panel ? { primary: true } : {});
     setArtistsSplitOpen(false);
     setVisionSecondaryOpen(Boolean(draft.visionSecondary?.modelId));
     setSlotProbes({});
@@ -536,6 +542,7 @@ export function ModelConfigSections({
           apiType: params.apiType,
           apiKey: params.apiKey,
           routeSlot: params.routeSlot,
+          projectId,
           cardId: params.cardId,
         });
         if (res.ok && res.models.length > 0) {
@@ -566,6 +573,7 @@ export function ModelConfigSections({
           modelId: params.modelId.trim(),
           apiKey: params.apiKey,
           routeSlot: params.routeSlot,
+          projectId,
           cardId: params.cardId,
         });
         const ms = Math.max(15, Math.round(performance.now() - t0));
@@ -706,7 +714,7 @@ export function ModelConfigSections({
   return (
     <>
       {/* Reusable Model Cards Library (distinguishes General vs Figure/ImageGen) */}
-      <ModelCardsSection
+      {(!panel || panel === "cards") && <ModelCardsSection
         cards={modelCards}
         titlePrefix={sectionNumbers.cards}
         collapsible={collapsible}
@@ -720,12 +728,14 @@ export function ModelConfigSections({
           setCardModalOpen(true);
         }}
         onDelete={(card) => void handleDeleteCard(card)}
-      />
+      />}
 
       {/* Merged Model Routing & Custom Interfaces (Primary + Chat + U1-U5 + Artists + Vision + ImageGen) */}
-      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+      {(!panel || ["primary", "stages", "figures"].includes(panel)) && (
+      <div className={panel ? "settings-model-rows" : "card"} style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+        {(!panel || panel === "stages") && (
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-          <div>
+          <div hidden={!!panel}>
             <strong style={{ fontSize: 15 }}>{sectionNumbers.routing} 模型分配与接口配置</strong>
             <div className="muted" style={{ fontSize: 11.5, marginTop: 2 }}>
               {routingSubtitle}
@@ -739,9 +749,11 @@ export function ModelConfigSections({
               onClick={() => {
                 updateDraft((p) => ({
                   ...p,
-                  chatSubagentEffort: "medium",
+                  ...(!panel ? {
+                    chatSubagentEffort: "medium" as const,
+                    gateEfforts: { ...p.gateEfforts, ...recommendedRoleEfforts },
+                  } : {}),
                   stageEfforts: { ...p.stageEfforts, ...recommendedUnitEfforts },
-                  gateEfforts: { ...p.gateEfforts, ...recommendedRoleEfforts },
                 }));
               }}
             >
@@ -762,7 +774,9 @@ export function ModelConfigSections({
           </div>
         </div>
 
+        )}
         {!(collapsible && collapsedRouting) && (<>
+        {(!panel || panel === "primary") && <>
         {/* Primary model row */}
         <div className="stage-cfg-card">
           <div className="stage-cfg-row">
@@ -995,7 +1009,9 @@ export function ModelConfigSections({
           )}
         </div>
 
-        <div className="settings-group-sep">分阶段模型与思考强度（U1–U5）</div>
+        </>}
+        {(!panel || panel === "stages") && <>
+        {!panel && <div className="settings-group-sep">分阶段模型与思考强度（U1–U5）</div>}
 
         {/* U1..U5 stage rows */}
         {STAGES.map((s) => {
@@ -1132,7 +1148,9 @@ export function ModelConfigSections({
           );
         })}
 
-        <div className="settings-group-sep">绘图画手、视觉审图与 AI 生图</div>
+        </>}
+        {(!panel || panel === "figures") && <>
+        {!panel && <div className="settings-group-sep">绘图画手、视觉审图与 AI 生图</div>}
 
         {/* Shared Figure Artists Row */}
         <div className="stage-cfg-card">
@@ -1726,13 +1744,18 @@ export function ModelConfigSections({
             />
           )}
         </div>
+        </>}
         </>)}
-      </div>
+      </div>)}
 
+      {(!panel || panel === "gates") && <>
       {/* Gate & Sub-role Efforts */}
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 11 }}>
         <div className="section-head-row">
           <strong style={{ fontSize: 15 }}>{sectionNumbers.gates} 门禁与审校子角色推理复杂度</strong>
+          {panel && <button type="button" className="btn btn-sm" onClick={() => updateDraft((p) => ({
+            ...p, gateEfforts: { ...p.gateEfforts, ...recommendedRoleEfforts },
+          }))}>恢复推荐强度</button>}
           {collapsible && (
             <button
               type="button"
@@ -1772,6 +1795,7 @@ export function ModelConfigSections({
         )}
       </div>
 
+      </>}
       <ModelCardModal
         open={cardModalOpen}
         editingCard={editingCard}

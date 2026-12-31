@@ -112,9 +112,9 @@ export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, on
     <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
         <div>
-          <strong style={{ fontSize: 15 }}>{titlePrefix} 我的模型卡片（一个模型 + 它的 Key）</strong>
+          <strong style={{ fontSize: 15 }}>{titlePrefix} 我的模型卡片</strong>
           <div className="muted" style={{ fontSize: 11.5, marginTop: 2 }}>
-            将常用通用模型或绘图生图 API 存为卡片，下方各阶段与画手可直接下拉选用，无需重复填写地址和 Key
+            保存常用模型的接口与密钥，主模型、各阶段和绘图画手都可直接选用。
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>

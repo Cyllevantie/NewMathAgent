@@ -8,12 +8,12 @@ import re
 import shutil
 import subprocess
 import tempfile
-import sys
 import uuid
 from pathlib import Path
 from typing import Any, Sequence
 from urllib.parse import quote
 
+from core.runner.runtime_config import runtime_python
 from core.contracts.schemas import utc_now_iso
 from core.figures.checker import contest_page_width, inspect_figure
 from core.figures.color_context import resolve_effective_color_context
@@ -361,7 +361,7 @@ def _rerun_python_data_chart(
     for secret in ("ZCODE_API_KEY", "VISION_API_KEY"):
         env.pop(secret, None)
     proc = subprocess.run(
-        [sys.executable, str(py_path)],
+        [runtime_python(), str(py_path)],
         cwd=str(ws.work_dir),
         env=env,
         capture_output=True,

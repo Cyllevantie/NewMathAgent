@@ -38,7 +38,7 @@ export const LATEX_PACKAGE_OPTIONS: LatexPackageOption[] = [
     id: "unicode-math", label: "unicode-math 数学字体", packageName: "unicode-math",
     description: "统一 Times 风格数学字体（TeX Gyre Termes Math），让斜体变量与 Times 正文协调。",
     category: "数学表达", when: "追求正文字体与公式字母字形一致的数学类论文；向量粗体配合 bm。",
-    usage: "字体自动生效；粗体向量统一 \\bm{x}（自动映射 \\symbf），禁 \\mathbf{\\theta}。", limits: "与 bm 配套自动适配",
+    usage: "仅选本包用 \\symbf{\\theta}。同选 bm 可用 \\bm{\\theta}，模板会自动映射。", limits: "按当前选项统一向量字形",
   },
   {
     id: "bm", label: "bm 粗体向量/矩阵", packageName: "bm",

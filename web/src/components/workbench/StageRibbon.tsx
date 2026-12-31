@@ -1,21 +1,22 @@
 /* Compact 5-stage ribbon with spring progress track, stage focus pop bounce, live duration timers, and sub-agent review tree branches. */
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { STAGES } from "../../data/constants";
 import { fmtDur, totalDur } from "../../lib/format";
+import { uiKey, useSessionUi } from "../../hooks/useSessionUi";
 import { makeSpring, runSpringJob, stopSpringJob, type SpringJob } from "../../lib/spring";
 import { useStudio } from "../../state/StudioContext";
 import { Icon } from "../common/Icon";
 import { ReviewTree } from "./ReviewTree";
+import { WorkbenchPopover } from "./WorkbenchPopover";
 
-export function StageRibbon({ onStageSelected }: { onStageSelected?: () => void } = {}) {
+export function StageRibbon() {
   const { activeWork, focusStage, popStageId, clearPopStage } = useStudio();
   const wrapRef = useRef<HTMLDivElement>(null);
   const fillRef = useRef<HTMLDivElement>(null);
   const prevPctRef = useRef<number | null>(null);
   const barJobRef = useRef<SpringJob | null>(null);
   const popJobRef = useRef<SpringJob | null>(null);
-  const [treeOpen, setTreeOpen] = useState(false);
 
   const doneIdx = Math.max(
     0,
@@ -99,6 +100,7 @@ export function StageRibbon({ onStageSelected }: { onStageSelected?: () => void 
   }, [focused, activeWork.id]);
   const activeTreeUnit = STAGES.find((s) => (activeWork.reviewTree?.stages?.[s.id]?.active_reviews || 0) > 0)?.id || null;
   const reviewChipStage = activeTreeUnit || focused;
+  const [treeOpen, setTreeOpen] = useSessionUi(uiKey("work", activeWork.id, reviewChipStage, "review-strip"), false);
   const reviewChipTree = activeWork.reviewTree?.stages?.[reviewChipStage];
   const reviewChipActive = (reviewChipTree?.active_reviews || 0) > 0;
   const reviewChipRounds = reviewChipTree?.review_count || 0;
@@ -133,7 +135,7 @@ export function StageRibbon({ onStageSelected }: { onStageSelected?: () => void 
                     ? `${s.title} · 返修第 ${repairRounds} 轮`
                     : activeWork.unitStates?.[s.id]?.notes || s.title
                 }
-                onClick={() => { focusStage(s.id); onStageSelected?.(); }}
+                onClick={() => focusStage(s.id)}
               >
                 {done ? (
                   <svg className="stage-check-svg" viewBox="0 0 16 16" aria-hidden="true">
@@ -179,28 +181,32 @@ export function StageRibbon({ onStageSelected }: { onStageSelected?: () => void 
 
       {reviewChipRounds > 0 && (
         <div className="stage-review-strip">
-          <button
-            type="button"
-            className={`stage-review-strip-btn${treeOpen ? " is-open" : ""}${reviewChipActive ? " is-live" : ""}`}
-            onClick={() => setTreeOpen((v) => !v)}
-            aria-expanded={treeOpen}
+          <WorkbenchPopover
+            key={activeWork.id + ":" + reviewChipStage}
+            title={reviewChipStage + " 子代理审查"}
+            open={treeOpen}
+            onOpenChange={setTreeOpen}
+            triggerClassName={"stage-review-strip-btn" + (reviewChipActive ? " is-live" : "")}
+            panelClassName="stage-review-popover"
+            maxWidth={560}
+            maxHeight={440}
+            trigger={(
+              <>
+                <span className="srs-rail" aria-hidden="true" />
+                <Icon name="git-branch" size={12} />
+                <span className="srs-title">
+                  {reviewChipStage} 子代理审查
+                  {reviewChipActive ? <span className="srs-live">审查中</span> : null}
+                </span>
+                <span className="srs-meta mono">
+                  {reviewChipRounds} 轮 · {reviewChipTree?.batches?.at(-1)?.tracks?.length || 0} 路并行
+                </span>
+                <span className="srs-chev"><Icon name="chevron-down" className="disclosure-chevron" size={11} /></span>
+              </>
+            )}
           >
-            <span className="srs-rail" aria-hidden="true" />
-            <Icon name="git-branch" size={12} />
-            <span className="srs-title">
-              {reviewChipStage} 子代理审查
-              {reviewChipActive ? <span className="srs-live">审查中</span> : null}
-            </span>
-            <span className="srs-meta mono">
-              {reviewChipRounds} 轮 · {(reviewChipTree?.batches || []).slice(-1)[0]?.tracks?.length || 0} 路并行
-            </span>
-            <span className="srs-chev"><Icon name={treeOpen ? "chevron-down" : "chevron-right"} size={11} /></span>
-          </button>
-          {treeOpen && (
-            <div className="stage-review-strip-body">
-              <ReviewTree unit={reviewChipStage} tree={activeWork.reviewTree} compact />
-            </div>
-          )}
+            <ReviewTree workId={activeWork.id} unit={reviewChipStage} tree={activeWork.reviewTree} compact />
+          </WorkbenchPopover>
         </div>
       )}
     </div>

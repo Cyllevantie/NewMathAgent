@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import importlib
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -12,6 +11,8 @@ from typing import Any
 
 from core.contracts.app_paths import AppPaths
 from core.figures.html_export import find_headless_browser, has_local_katex
+from core.runner.latex_runtime import find_xelatex, xelatex_command, xelatex_environment, xelatex_failure
+from core.runner.runtime_config import runtime_node
 from core.runner.zcode_runner import detect_zcode_runtime
 from lib.utils.env_file import read_env_value
 
@@ -35,6 +36,8 @@ _REQUIRED_PACKAGES = REQUIRED_PY_PACKAGES
 def _check_command_version(cmd: list[str], timeout_s: float = 6.0) -> str:
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout_s)
+        if proc.returncode:
+            return ""
         out = (proc.stdout or proc.stderr or "").strip().splitlines()
         return out[0].strip() if out else ""
     except Exception:
@@ -77,15 +80,20 @@ def run_doctor(app_paths: AppPaths | None = None, *, deep: bool = False) -> dict
         }
     )
 
-    node_bin = shutil.which("node") or shutil.which("node.exe")
+    try:
+        node_bin = runtime_node(paths)
+    except (ValueError, OSError):
+        node_bin = None
     node_ver = _check_command_version([node_bin, "--version"]) if node_bin else ""
+    major = node_ver.lstrip("v").split(".")[0]
+    node_ready = major.isdigit() and int(major) >= 20
     checks.append(
         {
             "id": "node",
             "label": "Node.js 运行时",
-            "status": "ok" if node_bin else "fail",
+            "status": "ok" if node_ready else "fail",
             "detail": f"{node_ver} ({node_bin})" if node_bin else "未找到 node 可执行文件",
-            "hint": "" if node_bin else "请安装 Node.js 20+ 并确保 node 在 PATH 中。",
+            "hint": "" if node_ready else "请安装 Node.js 20+ 并确保 node 在 PATH 中。",
         }
     )
 
@@ -100,7 +108,7 @@ def run_doctor(app_paths: AppPaths | None = None, *, deep: bool = False) -> dict
         z_hint = "请确认 runtime/zcode-custom/zcode-nma.cjs 存在或运行构建脚本重新生成。"
     checks.append({"id": "zcode_runtime", "label": "内置 ZCode 引擎", "status": z_status, "detail": z_detail, "hint": z_hint})
 
-    browser = find_headless_browser()
+    browser = find_headless_browser(paths)
     browser_status = "ok" if browser else "warn"
     browser_detail = browser or "未检测到 Chrome 或 Edge"
     if deep and browser:
@@ -113,7 +121,7 @@ def run_doctor(app_paths: AppPaths | None = None, *, deep: bool = False) -> dict
                 html = Path(tmp) / "probe.html"
                 html.write_text("<html><body><p style='font-size:12pt'>probe</p></body></html>", encoding="utf-8")
                 out_pdf = Path(tmp) / "probe.pdf"
-                probe = export_html_to_pdf(html, out_pdf, width_mm=80, height_mm=30)
+                probe = export_html_to_pdf(html, out_pdf, width_mm=80, height_mm=30, browser_executable=browser)
                 if not probe.ok or not out_pdf.is_file():
                     browser_status = "fail"
                     browser_detail = probe.error or "无头浏览器无法完成打印输出"
@@ -143,38 +151,38 @@ def run_doctor(app_paths: AppPaths | None = None, *, deep: bool = False) -> dict
         }
     )
 
-    xelatex = shutil.which("xelatex") or shutil.which("xelatex.exe")
+    xelatex = find_xelatex(paths)
     xe_ver = _check_command_version([xelatex, "--version"]) if xelatex else ""
-    xe_status = "ok" if xelatex else "warn"
-    xe_detail = f"{xe_ver} ({xelatex})" if xelatex else "未找到 xelatex"
-    if deep and xelatex:
+    xe_status = "ok" if xe_ver else "warn"
+    xe_detail = f"{xe_ver} ({xelatex})" if xe_ver else "未找到可运行的 xelatex"
+    if xelatex:
         try:
-            import tempfile
+            xe_env = xelatex_environment(xelatex, cache_root=paths.logs_dir / "xelatex")
+            if xe_env.get("FONTCONFIG_FILE") != os.environ.get("FONTCONFIG_FILE") or xe_env.get("TEXMFVAR") != os.environ.get("TEXMFVAR"):
+                xe_detail += "；项目字体配置与缓存已就绪"
+            if deep:
+                import tempfile
 
-            with tempfile.TemporaryDirectory(prefix="nma_doctor_") as tmp:
-                tex = Path(tmp) / "probe.tex"
-                tex.write_text(
-                    "\\documentclass{article}\\begin{document}probe 中文\\end{document}\n",
-                    encoding="utf-8",
-                )
-                proc = subprocess.run(
-                    [xelatex, "-halt-on-error", "-interaction=nonstopmode", "probe.tex"],
-                    cwd=tmp,
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    errors="replace",
-                    timeout=60,
-                )
-                if proc.returncode != 0 or not (Path(tmp) / "probe.pdf").is_file():
-                    xe_status = "fail"
-                    tail = (proc.stdout or proc.stderr or "").strip().splitlines()[-3:]
-                    xe_detail = f"{xe_ver}；编译自检失败：{' | '.join(tail)}"
-                else:
-                    xe_detail = f"{xe_ver}；编译自检通过"
-        except Exception as exc:
-            xe_status = "fail"
-            xe_detail = f"{xe_ver}；编译自检异常：{exc}"
+                with tempfile.TemporaryDirectory(prefix="nma_doctor_") as tmp:
+                    tex = Path(tmp) / "probe.tex"
+                    tex.write_text(
+                        "\\documentclass{ctexart}\\begin{document}中文编译自检 $\\frac{1}{2}$\\end{document}\n",
+                        encoding="utf-8",
+                    )
+                    proc = subprocess.run(
+                        xelatex_command(xelatex, tex.name),
+                        cwd=tmp, env=xe_env, capture_output=True, text=True,
+                        encoding="utf-8", errors="replace", timeout=60,
+                    )
+                    pdf = tex.with_suffix(".pdf")
+                    if proc.returncode or not pdf.is_file() or not pdf.stat().st_size:
+                        xe_status = "fail"
+                        xe_detail = f"{xe_detail}；编译自检失败：{xelatex_failure(proc.stdout, proc.stderr, proc.returncode)}"
+                    else:
+                        xe_detail += "；中文和数学公式编译自检通过"
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            xe_status = "fail" if deep else "warn"
+            xe_detail = f"{xe_detail}；XeLaTeX 环境准备失败：{exc}"
     checks.append(
         {
             "id": "xelatex",

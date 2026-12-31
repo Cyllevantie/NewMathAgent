@@ -98,8 +98,8 @@ export function profileResponseToSettings(
 ): ModelSettings {
   const p = resp.profile;
   const primaryApiType = p.provider.apiType || prev.apiType;
-  const primaryBaseUrl = p.provider.baseUrl || prev.baseUrl;
-  const primaryModel = p.provider.modelId || prev.primaryModel;
+  const primaryBaseUrl = p.provider.baseUrl ?? prev.baseUrl;
+  const primaryModel = p.provider.modelId ?? prev.primaryModel;
   const stageModels = { ...prev.stageModels };
   const stageEfforts = { ...prev.stageEfforts };
   const gateEfforts = { ...prev.gateEfforts };

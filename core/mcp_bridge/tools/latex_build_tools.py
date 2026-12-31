@@ -17,10 +17,13 @@ import pymupdf
 
 from core.mcp_bridge.protocol import ToolSpec, image_and_json_result, json_result
 from core.mcp_bridge.server import MCPBridgeContext
+from core.runner.latex_runtime import find_xelatex, xelatex_command, xelatex_environment, xelatex_failure
+from core.workspace.latex_packages import ensure_paper_latex_packages_config, load_selected_latex_packages
 from lib.gate.checks import cjk_quotes
 from lib.utils.atomic_write import atomic_write_json
 from lib.validators import measure_layout
 from lib.validators.latex_references import reference_warnings
+from lib.validators.package_integration import latex_packages_used_in_paper, package_usage_problems
 from lib.visualization.evidence import sha
 
 _ERROR_LINE_RE = re.compile(r"^!\s+.*|^l\.\d+\s+.*", re.MULTILINE)
@@ -162,16 +165,12 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
     runs = max(1, min(int(args.get("runs") or 2), 3))
 
     paper_dir = ctx.ws.paper_dir
-    from core.workspace.latex_packages import ensure_paper_latex_packages_config
-
     ensure_paper_latex_packages_config(ctx.ws, paper_dir)
     tex_path = ctx.ws.ensure_within_dir(tex_file, paper_dir)
     if not tex_path.is_file():
         return {"ok": False, "error": f"TeX file not found: {tex_file}"}
 
-    from core.figures.tikz_engine import find_xelatex
-
-    xelatex = shutil.which("xelatex") or find_xelatex()
+    xelatex = find_xelatex()
     if not xelatex:
         return {"ok": False, "status": "unavailable", "error": "xelatex executable not found on PATH."}
 
@@ -179,10 +178,10 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
     contest_lang = _detect_contest_lang(ctx)
     fixed_files = _run_precompile_fixes(paper_dir, lang=contest_lang) if precompile_fix else []
 
-    tex_env = dict(os.environ)
-    tex_env["openin_any"] = "p"
-    tex_env["openout_any"] = "p"
-    tex_env["shell_escape"] = "f"
+    try:
+        tex_env = xelatex_environment(xelatex, cache_root=ctx.app_paths.logs_dir / "xelatex")
+    except OSError as exc:
+        return {"ok": False, "error": f"无法准备 XeLaTeX 字体缓存：{exc}"}
 
     def stamp(path: Path) -> tuple[int, int, int] | None:
         if not path.is_file():
@@ -200,7 +199,7 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
         previous_pdf, previous_log = stamp(pdf_path), stamp(log_path)
         try:
             proc = subprocess.run(
-                [xelatex, "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error", tex_path.name],
+                xelatex_command(xelatex, tex_path.name),
                 cwd=str(tex_path.parent),
                 env=tex_env,
                 capture_output=True,
@@ -212,7 +211,7 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
             last_rc = proc.returncode
             log_text = proc.stdout + "\n" + proc.stderr
             if log_path.is_file() and stamp(log_path) != previous_log:
-                log_text = log_path.read_text(encoding="utf-8", errors="replace")
+                log_text = log_path.read_text(encoding="utf-8", errors="replace") + "\n" + proc.stderr
             unresolved = reference_warnings(log_text)
             built = stamp(pdf_path)
             if last_rc or not built or built == previous_pdf or not built[2]:
@@ -232,7 +231,9 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
 
     current = stamp(pdf_path)
     produced = last_rc == 0 and current is not None and current not in (before_pdf, previous_pdf) and current[2] > 0
-    if last_rc == 0 and not produced:
+    if last_rc:
+        diagnostics["error"] = xelatex_failure(proc.stdout, proc.stderr, last_rc)
+    elif not produced:
         diagnostics["error"] = "XeLaTeX did not produce an updated, non-empty PDF."
     elif unresolved:
         diagnostics["error"] = "引用仍未解析，请检查标签、引用键和参考文献。" + "、".join(unresolved[:12])
@@ -278,6 +279,11 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
         "precompile_fixed_files": fixed_files,
         "layout_drift_diff": drift,
         "layout_metrics": layout_metrics,
+        "latex_packages": {
+            "enabled": load_selected_latex_packages(ctx.ws),
+            "used_in_paper": latex_packages_used_in_paper(ctx.ws.work_dir),
+            "issues": package_usage_problems(ctx.ws.work_dir),
+        },
         **diagnostics,
     }
 

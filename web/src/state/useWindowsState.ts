@@ -1,6 +1,8 @@
 /* Floating windows, detached panels, minimized dock, and figure pin annotation state synchronized with composer chips. */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { PANEL_LABELS } from "../data/constants";
+import { readSessionUi, uiKey, writeSessionUi } from "../hooks/useSessionUi";
 import { fullPathOf } from "../lib/format";
 import { playMinimizeAnimation, playRestoreAnimation } from "../lib/windowGenieAnimation";
 import { installOpenOriginTracker, playFocusPulse, playOpenAnimation } from "../lib/windowOpenAnimation";
@@ -33,6 +35,31 @@ interface UseWindowsStateArgs {
   showToast: (msg: string) => void;
 }
 
+const viewerLayoutKey = uiKey("viewer-layout");
+const panelLayoutKey = uiKey("detached-panel-layout");
+type DetachedPanels = Partial<Record<DetachablePanelId, DetachedPanel>>;
+
+function hasWindowRect(value: unknown): value is Pick<ViewerWindow, "x" | "y" | "w" | "h" | "z"> {
+  if (!value || typeof value !== "object") return false;
+  const rect = value as Record<string, unknown>;
+  return ["x", "y", "w", "h", "z"].every((key) => Number.isFinite(rect[key])) &&
+    (rect.w as number) > 0 && (rect.h as number) > 0;
+}
+
+function restoreViewerLayout(): ViewerWindow[] {
+  const stored = readSessionUi<ViewerWindow[]>(viewerLayoutKey, [], Array.isArray);
+  return stored.filter((row) => hasWindowRect(row) && typeof row.id === "string" &&
+    typeof row.title === "string" && (row.kind === "file" || row.kind === "figure"))
+    .map((row) => ({ ...row, savedPins: [], draftPin: null, selectedPinId: null }));
+}
+
+function restorePanelLayout(): DetachedPanels {
+  const stored = readSessionUi<DetachedPanels>(panelLayoutKey, {});
+  return Object.fromEntries(Object.entries(stored)
+    .filter(([id, panel]) => Object.hasOwn(PANEL_LABELS, id) && hasWindowRect(panel))
+    .map(([id, panel]) => [id, { ...panel, flash: false }]));
+}
+
 /** Minimized chips in the aside dock belong only to the workspace that opened them.
  *  Windows without a projectId (e.g. global atlas template previews) remain visible in every workspace. */
 export function minimizedViewersForWork(windows: ViewerWindow[], workId: string): ViewerWindow[] {
@@ -49,8 +76,18 @@ export function useWindowsState({
   setComposerRegions,
   showToast,
 }: UseWindowsStateArgs) {
-  const [viewerWindows, setViewerWindows] = useState<ViewerWindow[]>([]);
-  const [detachedPanels, setDetachedPanels] = useState<Partial<Record<DetachablePanelId, DetachedPanel>>>({});
+  const [viewerWindows, setViewerWindows] = useState(restoreViewerLayout);
+  const [detachedPanels, setDetachedPanels] = useState(restorePanelLayout);
+
+  useLayoutEffect(() => {
+    const layout = viewerWindows
+      .filter((row) => !row.projectId?.startsWith("work-"))
+      .map(({ content: _content, savedPins: _pins, draftPin: _draft, selectedPinId: _selected, previewUrl, ...row }) => ({
+        ...row, previewUrl: previewUrl?.startsWith("/api/") ? previewUrl : undefined,
+      }));
+    writeSessionUi(viewerLayoutKey, layout);
+  }, [viewerWindows]);
+  useLayoutEffect(() => { writeSessionUi(panelLayoutKey, detachedPanels); }, [detachedPanels]);
 
   const viewerWindowsRef = useRef(viewerWindows);
   viewerWindowsRef.current = viewerWindows;
@@ -71,7 +108,7 @@ export function useWindowsState({
     });
     return () => cancelAnimationFrame(raf);
   }, [viewerWindows]);
-  const nextWinZRef = useRef(90);
+  const nextWinZRef = useRef(Math.max(90, ...viewerWindows.map((window) => window.z), ...Object.values(detachedPanels).map((panel) => panel.z)));
   const nextPinSeqRef = useRef(1);
   const focusTimersRef = useRef<Set<number>>(new Set());
   useEffect(() => {

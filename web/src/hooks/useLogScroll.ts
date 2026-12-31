@@ -1,22 +1,25 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { StageLogEntry } from "../types/studio";
 import { glideToBottom } from "../lib/scrollGlide";
+import { useRememberedScroll } from "./useRememberedScroll";
 
 /** Follow the tail only while the user is already there. Handle capped rolling lists. */
-export function useLogScroll(key: string, logs: StageLogEntry[]) {
+export function useLogScroll(key: string, logs: StageLogEntry[], ready: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const glideRef = useRef<(() => void) | null>(null);
   const gliding = useRef(false);
   const [atBottom, setAtBottom] = useState(true);
+  const { restoring } = useRememberedScroll(ref, key, ready, (pinned) => {
+    follow.current = pinned;
+    setAtBottom(pinned);
+  });
 
   useLayoutEffect(() => {
     const box = ref.current;
     if (!box) return;
-    follow.current = true;
-    setAtBottom(true);
     const update = () => {
-      if (gliding.current) return;
+      if (gliding.current || restoring.current) return;
       const next = box.scrollHeight - box.scrollTop - box.clientHeight < 28;
       follow.current = next;
       setAtBottom(next);
@@ -40,7 +43,7 @@ export function useLogScroll(key: string, logs: StageLogEntry[]) {
       glideRef.current = null;
       gliding.current = false;
     };
-  }, [key]);
+  }, [key, restoring]);
 
   const last = logs[logs.length - 1];
   useLayoutEffect(() => {

@@ -12,6 +12,7 @@ from core.contracts.app_paths import AppPaths
 from core.workspace.latex_packages import (
     LATEX_PACKAGE_OPTIONS,
     build_latex_package_guidance,
+    ensure_paper_latex_packages_config,
     normalize_latex_packages,
     write_latex_package_config,
 )
@@ -19,6 +20,7 @@ from core.workspace.paths import WorkspacePaths
 from lib.validators import prose_lint
 from lib.validators.package_integration import (
     extract_empheq_bodies,
+    latex_packages_used_in_paper,
     package_usage_problems,
     package_usage_warnings,
 )
@@ -133,3 +135,47 @@ def test_workspace_latex_packages_get_put_api(tmp_path: Path) -> None:
 
         r_bad = client.put(f"/api/workspaces/{pid}/latex-packages", json={"selected": ["forest"]})
         assert r_bad.status_code == 400
+
+
+def test_current_flags_restore_from_selection_beside_the_active_preamble(tmp_path: Path) -> None:
+    ws = WorkspacePaths(tmp_path)
+    write_latex_package_config(ws, ["empheq", "unicode-math"], contest="cumcm")
+    (ws.work_dir / "config" / "latex_packages.tex").write_text(r"\NMAbmtrue", encoding="utf-8")
+    (ws.paper_dir / "main.tex").write_text(r"\input{base/preamble.tex}", encoding="utf-8")
+
+    flags = ensure_paper_latex_packages_config(ws, contest="cumcm")
+    assert flags == ws.paper_dir / "base" / "latex_packages.tex"
+    assert r"\NMAmathtoolstrue" in flags.read_text(encoding="utf-8")
+    assert r"\NMAbmtrue" not in flags.read_text(encoding="utf-8")
+    guide = build_latex_package_guidance(["empheq", "unicode-math"])
+    assert r"\symbf{\theta}" in guide and r"\bm{x}" not in guide
+
+
+def test_macro_usage_finds_active_commands_and_ignores_verbatim_and_comments(tmp_path: Path) -> None:
+    ws = WorkspacePaths(tmp_path)
+    write_latex_package_config(ws, ["siunitx", "colortbl"], contest="cumcm")
+    nested = ws.paper_sections_dir / "results" / "metrics.tex"
+    nested.parent.mkdir(parents=True)
+    nested.write_text(r"""
+\qty{16}{\second} and \num{1.25}
+% \bm{\theta}
+\verb|\cancel{x}|
+\begin{lstlisting}
+\KwIn{Do not parse this listing}
+\end{lstlisting}
+\rowcolor{black!5} proposed result
+""", encoding="utf-8")
+    used = latex_packages_used_in_paper(ws.work_dir)
+    assert used == {"siunitx": ["sections/results/metrics.tex"], "colortbl": ["sections/results/metrics.tex"]}
+    assert package_usage_problems(ws.work_dir) == []
+    problems = package_usage_problems(ws.work_dir, selected=["siunitx"])
+    assert len(problems) == 1 and "colortbl" in problems[0] and "metrics.tex" in problems[0]
+
+
+def test_siunitx_columns_and_makecell_headers_are_counted_as_table_cells() -> None:
+    from lib.validators.skeleton_tex import _column_count, _table_rows
+
+    assert _column_count(r"@{}lS[table-format=3.1]Q[l]p{0.25\linewidth}@{}") == 4
+    assert _table_rows(r"\makecell{Mean\\time} & {s} \\ Baseline & 1.24 \\") == [
+        [r"\makecell{Mean\\time}", "{s}"], ["Baseline", "1.24"],
+    ]

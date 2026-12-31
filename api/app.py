@@ -21,8 +21,10 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from api.deps import corrupt_state_detail
 from api.local_access import LocalOnlyMiddleware, build_cors_origins, resolve_allowed_ports
 from api.routes.figures import router as figures_router
+from api.routes.mcp_settings import router as mcp_settings_router
 from api.routes.model_cards import router as model_cards_router
 from api.routes.model_config import router as model_config_router
+from api.routes.runtime_settings import router as runtime_settings_router
 from api.routes.studio import router as studio_router
 from api.routes.system_update import router as system_update_router
 from api.routes.telemetry import router as telemetry_router
@@ -229,6 +231,8 @@ def create_app(
     app.include_router(model_cards_router)
     app.include_router(model_config_router)
     app.include_router(studio_router)
+    app.include_router(runtime_settings_router)
+    app.include_router(mcp_settings_router)
     app.include_router(system_update_router)
     app.include_router(telemetry_router)
     app.include_router(workspaces_router)

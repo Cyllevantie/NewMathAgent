@@ -32,7 +32,7 @@ def test_all_three_contest_packages_profiles_and_writing_guides() -> None:
         assert (pkg / "structure.default.json").is_file()
         assert (pkg / "latex" / "main.tex").is_file()
 
-        guide_bytes = (pkg / "writing_guide.md").stat().st_size
+        guide_bytes = len((pkg / "writing_guide.md").read_bytes().replace(b"\r\n", b"\n"))
         assert 200 <= guide_bytes <= 6 * 1024
 
         prof = mgr.resolve_contest_profile(cid)

@@ -2,11 +2,14 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { StageLogEntry } from "../../types/studio";
 import { useLogScroll } from "../../hooks/useLogScroll";
 import { useLiveThinking } from "../../hooks/useLiveThinking";
+import { uiKey, useSessionUi } from "../../hooks/useSessionUi";
 import { fetchWorkspaceLogs, type LiveThinkingResponse } from "../../api/client";
 import { Icon } from "../common/Icon";
 import { LiveText } from "../common/LiveText";
 import { TodoChecklistView } from "../common/TodoChecklistView";
 import { parseToolCall, shortToolName } from "../../lib/toolArgs";
+import { fmtLocalClock } from "../../lib/format";
+import { StageTodoPopover } from "./StageTodoPopover";
 
 const DEFAULT_LOG_WINDOW = 200;
 const LOG_WINDOW_STEP = 200;
@@ -16,6 +19,8 @@ const filters = {
   compact: "动态压缩", problem: "警告与错误",
 };
 type Filter = keyof typeof filters;
+const validFilter = (value: unknown) => typeof value === "string" && Object.hasOwn(filters, value);
+const validWindow = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value >= DEFAULT_LOG_WINDOW;
 
 export function logCategory({ tag = "" }: StageLogEntry): [Filter, string] {
   if (tag === "heartbeat") return ["wait", "等待"];
@@ -279,36 +284,52 @@ export const RunLogLine = memo(function RunLogLine({
 
 export function StageRunLog({
   logs,
+  latestTodo,
   running,
   projectId = "",
+  workId = projectId,
   unit = "",
   repairRounds = 0,
+  ready = true,
+  truncated = false,
 }: {
   logs: StageLogEntry[];
+  latestTodo?: StageLogEntry;
   running: boolean;
   projectId?: string;
+  workId?: string;
   unit?: string;
   repairRounds?: number;
+  ready?: boolean;
+  truncated?: boolean;
 }) {
-  const [filter, setFilter] = useState<Filter>("all");
-  /* The thought chain is expanded by default; a manual toggle only affects the open stage view. */
-  const [thinkVisible, setThinkVisible] = useState(true);
-  const [windowLimit, setWindowLimit] = useState(DEFAULT_LOG_WINDOW);
+  const [filter, setFilter] = useSessionUi<Filter>(uiKey("work", workId, unit, "log-filter"), "all", validFilter);
+  const [thinkVisible, setThinkVisible] = useSessionUi(uiKey("work", workId, unit, "log-thinking"), true);
+  const [windowLimit, setWindowLimit] = useSessionUi(uiKey("work", workId, unit, filter, "log-window"), DEFAULT_LOG_WINDOW, validWindow);
   const [fullUnitLogs, setFullUnitLogs] = useState<StageLogEntry[] | null>(null);
-  const [loadingFull, setLoadingFull] = useState(false);
+  const [wantFull, setWantFull] = useSessionUi(uiKey("work", workId, unit, "log-full-history"), false);
+  const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
   const live = useLiveThinking(projectId, unit, running);
 
   useEffect(() => {
-    setWindowLimit(DEFAULT_LOG_WINDOW);
-    setFullUnitLogs(null);
-    setLoadingFull(false);
-  }, [projectId, unit]);
+    if (!wantFull || !ready || !projectId || !unit) return;
+    let current = true;
+    setLoadError(false);
+    fetchWorkspaceLogs(projectId, 200000, 0, true)
+      .then((res) => {
+        if (current) setFullUnitLogs((res.by_unit?.[unit] || []).map((row) => ({ ...row, ts: fmtLocalClock(row.ts) })));
+      })
+      .catch(() => { if (current) setLoadError(true); });
+    return () => { current = false; };
+  }, [wantFull, ready, projectId, unit, retry]);
 
-  useEffect(() => {
-    setWindowLimit(DEFAULT_LOG_WINDOW);
-  }, [filter]);
-
-  const effectiveLogs = fullUnitLogs ?? logs;
+  const effectiveLogs = useMemo(() => {
+    if (!fullUnitLogs?.length) return logs;
+    const lastSeq = fullUnitLogs.at(-1)?.seq ?? 0;
+    const tail = logs.filter((row) => row.seq === undefined || row.seq > lastSeq);
+    return tail.length ? [...fullUnitLogs, ...tail] : fullUnitLogs;
+  }, [fullUnitLogs, logs]);
   // Bound synchronous coalescing to the visible tail when not explicitly showing all,
   // so switching to heavy stages (8000+ rows) stays instantaneous.
   const sourceLogs = useMemo(() => {
@@ -323,24 +344,15 @@ export function StageRunLog({
   );
   const thinkRows = useMemo(() => dedupedLogs.filter(isReasoningRow), [dedupedLogs]);
   const thinkCount = thinkRows.length;
-  const canFetchFullServerLogs = Boolean(projectId && unit && !fullUnitLogs && logs.length >= 380);
-
-  const loadFullServerLogs = useCallback(async () => {
-    if (!projectId || !unit || loadingFull) return;
-    setLoadingFull(true);
-    try {
-      const res = await fetchWorkspaceLogs(projectId, 200000, 0, true);
-      const unitRows = res.by_unit?.[unit] || [];
-      if (unitRows.length > 0) {
-        setFullUnitLogs(unitRows);
-        setWindowLimit((cur) => Math.max(cur + LOG_WINDOW_STEP, 600));
-      }
-    } catch {
-      /* ignore transient fetch failure */
-    } finally {
-      setLoadingFull(false);
+  const canFetchFullServerLogs = Boolean(projectId && unit && !fullUnitLogs && (truncated || wantFull || logs.length >= 4000));
+  const loadingFull = wantFull && !fullUnitLogs && !loadError;
+  const loadFullServerLogs = () => {
+    if (wantFull) setRetry((value) => value + 1);
+    else {
+      setWindowLimit((value) => Math.max(value, 600));
+      setWantFull(true);
     }
-  }, [projectId, unit, loadingFull]);
+  };
 
   const visible = useMemo(() => {
     const baseVisible = filterLogs(dedupedLogs, filter);
@@ -357,7 +369,11 @@ export function StageRunLog({
     [visible, hiddenLocalCount, windowLimit],
   );
 
-  const { ref: logBoxRef, atBottom, scrollToBottom, nudgeToBottom } = useLogScroll(filter, renderedRows);
+  const { ref: logBoxRef, atBottom, scrollToBottom, nudgeToBottom } = useLogScroll(
+    uiKey("work", workId, unit, filter, "log-scroll"),
+    renderedRows,
+    ready && !loadingFull && renderedRows.length > 0,
+  );
   const pendingScrollAdjustRef = useRef<{ prevHeight: number; prevTop: number } | null>(null);
 
   const expandEarlier = useCallback((showAll = false) => {
@@ -366,7 +382,7 @@ export function StageRunLog({
       pendingScrollAdjustRef.current = { prevHeight: box.scrollHeight, prevTop: box.scrollTop };
     }
     setWindowLimit((cur) => (showAll ? Math.max(effectiveLogs.length, visible.length, cur) : cur + LOG_WINDOW_STEP));
-  }, [logBoxRef, effectiveLogs.length, visible.length]);
+  }, [logBoxRef, effectiveLogs.length, visible.length, setWindowLimit]);
 
   useLayoutEffect(() => {
     const snap = pendingScrollAdjustRef.current;
@@ -376,18 +392,42 @@ export function StageRunLog({
       const delta = box.scrollHeight - snap.prevHeight;
       if (delta > 0) box.scrollTop = snap.prevTop + delta;
     }
-  }, [renderedRows.length, logBoxRef]);
+  }, [renderedRows.length, windowLimit, logBoxRef]);
 
   useEffect(() => {
     const box = logBoxRef.current;
     if (!box || hiddenCount <= 0) return;
+    let userScrollUntil = 0;
+    const markUserScroll = () => { userScrollUntil = performance.now() + 500; };
     const onScrollTop = () => {
-      if (box.scrollTop < 36 && hiddenCount > 0 && !pendingScrollAdjustRef.current) {
+      if (performance.now() <= userScrollUntil && box.scrollTop < 36 && !pendingScrollAdjustRef.current) {
+        userScrollUntil = 0;
         expandEarlier(false);
       }
     };
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY >= 0) return;
+      markUserScroll();
+      onScrollTop();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.target === box && ["ArrowUp", "PageUp", "Home"].includes(event.key)) markUserScroll();
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.clientX >= box.getBoundingClientRect().left + box.clientWidth) markUserScroll();
+    };
     box.addEventListener("scroll", onScrollTop, { passive: true });
-    return () => box.removeEventListener("scroll", onScrollTop);
+    box.addEventListener("wheel", onWheel, { passive: true });
+    box.addEventListener("touchmove", markUserScroll, { passive: true });
+    box.addEventListener("keydown", onKeyDown);
+    box.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      box.removeEventListener("scroll", onScrollTop);
+      box.removeEventListener("wheel", onWheel);
+      box.removeEventListener("touchmove", markUserScroll);
+      box.removeEventListener("keydown", onKeyDown);
+      box.removeEventListener("pointerdown", onPointerDown);
+    };
   }, [logBoxRef, hiddenCount, expandEarlier]);
 
   const phase = useLivePhase(dedupedLogs, running, live, repairRounds);
@@ -402,15 +442,18 @@ export function StageRunLog({
         <span className="stage-log-count mono" title="当前筛选显示条数 / 已加载日志条数（不是总量）">
           显示 {visible.length} 条 · 已加载 {dedupedLogs.length} 条
         </span>
-        <button
-          type="button"
-          className={`btn btn-sm stage-thought-toggle${thinkVisible ? " is-open" : ""}`}
-          aria-expanded={thinkVisible}
-          onClick={() => setThinkVisible((v) => !v)}
-          title="思维链只显示模型推理行；工具与模型步骤始终保留"
-        >
-          {thinkVisible ? "收起思维链" : `展开思维链${thinkCount ? ` · ${thinkCount}` : ""}`}
-        </button>
+        <div className="stage-log-toggles">
+          <button
+            type="button"
+            className={`btn btn-sm stage-thought-toggle${thinkVisible ? " is-open" : ""}`}
+            aria-expanded={thinkVisible}
+            onClick={() => setThinkVisible((v) => !v)}
+            title="思维链只显示模型推理行；工具与模型步骤始终保留"
+          >
+            {thinkVisible ? "收起思维链" : `展开思维链${thinkCount ? ` · ${thinkCount}` : ""}`}
+          </button>
+          <StageTodoPopover workId={workId} unit={unit} latestTodo={latestTodo} loading={!ready} />
+        </div>
         <div className="log-filter-seg" role="tablist" aria-label="筛选阶段运行日志">
           {Object.entries(filters).map(([id, title]) => (
             <button
@@ -427,7 +470,7 @@ export function StageRunLog({
         </div>
       </div>
       <div className="stage-log-shell">
-        <div className="stage-detail-log-box" ref={logBoxRef}>
+        <div className="stage-detail-log-box" ref={logBoxRef} role="region" aria-label="阶段日志内容" tabIndex={0}>
           {(hiddenCount > 0 || canFetchFullServerLogs) && (
             <div className="log-window-bar">
               <span className="muted">
@@ -451,9 +494,9 @@ export function StageRunLog({
                     type="button"
                     className="btn btn-ghost btn-sm"
                     disabled={loadingFull}
-                    onClick={() => void loadFullServerLogs()}
+                    onClick={loadFullServerLogs}
                   >
-                    {loadingFull ? "加载中..." : "加载完整历史日志"}
+                    {loadingFull ? "正在加载历史日志…" : loadError ? "重新加载完整历史日志" : "加载完整历史日志"}
                   </button>
                 )}
               </div>

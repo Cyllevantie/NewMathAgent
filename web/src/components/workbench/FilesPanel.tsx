@@ -1,6 +1,6 @@
 /* Deliverables and report files list shared between the inline Files tab and its detached floating window. */
 
-import { useState } from "react";
+import { uiKey, useSessionUi } from "../../hooks/useSessionUi";
 import type { FileItem } from "../../types/studio";
 import { artifactDownloadUrl, workspaceExportUrl } from "../../api/client";
 import { fullPathOf } from "../../lib/format";
@@ -16,9 +16,9 @@ export function findFinalPaper(files: FileItem[]): FileItem | undefined {
 export function FilesPanel({ targetWork }: { targetWork?: import("../../types/studio").WorkItem } = {}) {
   const { activeWork: currentWork, openFileViewer, openFileLocation, workspaceDetailStatus } = useStudio();
   const activeWork = targetWork || currentWork;
-  const [query, setQuery] = useState("");
-  const [type, setType] = useState("");
-  const [stage, setStage] = useState("");
+  const [query, setQuery] = useSessionUi(uiKey("work", activeWork.id, "file-search"), "");
+  const [type, setType] = useSessionUi(uiKey("work", activeWork.id, "file-type"), "");
+  const [stage, setStage] = useSessionUi(uiKey("work", activeWork.id, "file-stage"), "");
   const clean = query.trim().toLowerCase();
   const filtered = activeWork.files.filter((file) => (!type || type === file.kind) && (!stage || stage === file.stage)
     && (!clean || (file.name + " " + (file.artifactPath || "")).toLowerCase().includes(clean)));
