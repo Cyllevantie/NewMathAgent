@@ -1,6 +1,7 @@
 /* Reusable draggable and resizable floating window chrome without unmount flash across view updates. */
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { hasActiveModal } from "../../hooks/useModalA11y";
 import { Icon } from "../common/Icon";
 
 interface FloatingWindowFrameProps {
@@ -26,10 +27,10 @@ export function FloatingWindowFrame({
   winId,
   icon,
   title,
-  x,
-  y,
-  w,
-  h,
+  x: requestedX,
+  y: requestedY,
+  w: requestedW,
+  h: requestedH,
   z,
   flash = false,
   onFocus,
@@ -39,6 +40,27 @@ export function FloatingWindowFrame({
   children,
 }: FloatingWindowFrameProps) {
   const winRef = useRef<HTMLDivElement>(null);
+  const [viewport, setViewport] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
+  const w = Math.max(1, Math.min(requestedW, viewport.width - 16));
+  const h = Math.max(1, Math.min(requestedH, viewport.height - 16));
+  const x = Math.max(8, Math.min(requestedX, viewport.width - w - 8));
+  const y = Math.max(8, Math.min(requestedY, viewport.height - h - 8));
+
+  useLayoutEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    const root = winRef.current;
+    const frame = requestAnimationFrame(() => {
+      if (!hasActiveModal()) root?.focus({ preventScroll: true });
+    });
+    const resize = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
+    window.addEventListener("resize", resize);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", resize);
+      if (root?.contains(document.activeElement) && previous?.isConnected) previous.focus({ preventScroll: true });
+    };
+  }, []);
+
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number; curX: number; curY: number } | null>(null);
   const resizeRef = useRef<{ pointerId: number; startX: number; startY: number; origW: number; origH: number; curW: number; curH: number } | null>(null);
   const onRectCommitRef = useRef(onRectCommit);
@@ -71,20 +93,37 @@ export function FloatingWindowFrame({
       }
     };
     dragRef.current = { startX: e.clientX, startY: e.clientY, origX: x, origY: y, curX: x, curY: y };
+    const el = winRef.current;
+    el?.classList.add("is-dragging");
 
+    /* rAF-throttled drag: pointermove only records the latest target position, one style write per frame. */
+    let raf = 0;
+    let frame = false;
+    const flush = () => {
+      if (!frame) return;
+      frame = false;
+      raf = 0;
+      const d = dragRef.current;
+      if (!d || !el) return;
+      el.style.left = `${d.curX}px`;
+      el.style.top = `${d.curY}px`;
+    };
     const onMove = (ev: PointerEvent) => {
       const d = dragRef.current;
-      const el = winRef.current;
-      if (!d || !el) return;
-      const nx = Math.max(8, Math.min(window.innerWidth - 120, d.origX + (ev.clientX - d.startX)));
-      const ny = Math.max(8, Math.min(window.innerHeight - 60, d.origY + (ev.clientY - d.startY)));
-      d.curX = nx;
-      d.curY = ny;
-      el.style.left = `${nx}px`;
-      el.style.top = `${ny}px`;
+      if (!d) return;
+      d.curX = Math.max(8, Math.min(window.innerWidth - w - 8, d.origX + (ev.clientX - d.startX)));
+      d.curY = Math.max(8, Math.min(window.innerHeight - h - 8, d.origY + (ev.clientY - d.startY)));
+      if (!frame) {
+        frame = true;
+        raf = requestAnimationFrame(flush);
+      }
     };
 
     const cleanup = () => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      frame = false;
+      el?.classList.remove("is-dragging");
       releaseHeaderCapture();
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", finish);
@@ -93,8 +132,13 @@ export function FloatingWindowFrame({
     };
 
     const finish = () => {
-      cleanup();
       const d = dragRef.current;
+      if (d && el) {
+        flush();
+        el.style.left = `${d.curX}px`;
+        el.style.top = `${d.curY}px`;
+      }
+      cleanup();
       dragRef.current = null;
       if (d) {
         onRectCommitRef.current({ x: d.curX, y: d.curY });
@@ -129,23 +173,38 @@ export function FloatingWindowFrame({
     e.currentTarget.setPointerCapture(e.pointerId);
   };
 
+  const resizeRafRef = useRef<number | null>(null);
   const moveWindowResize = (e: React.PointerEvent<HTMLDivElement>) => {
     const d = resizeRef.current;
     const el = winRef.current;
     if (!d || !el || d.pointerId !== e.pointerId) return;
-    const maxW = Math.min(window.innerWidth * 0.92, Math.max(340, window.innerWidth - x - 8));
-    const maxH = Math.min(window.innerHeight * 0.88, Math.max(240, window.innerHeight - y - 8));
-    const nw = Math.round(Math.max(340, Math.min(maxW, d.origW + (e.clientX - d.startX))));
-    const nh = Math.round(Math.max(240, Math.min(maxH, d.origH + (e.clientY - d.startY))));
-    d.curW = nw;
-    d.curH = nh;
-    el.style.width = `${nw}px`;
-    el.style.height = `${nh}px`;
+    const maxW = Math.max(1, window.innerWidth - x - 8);
+    const maxH = Math.max(1, window.innerHeight - y - 8);
+    d.curW = Math.round(Math.min(maxW, Math.max(260, d.origW + (e.clientX - d.startX))));
+    d.curH = Math.round(Math.min(maxH, Math.max(180, d.origH + (e.clientY - d.startY))));
+    if (resizeRafRef.current !== null) return;
+    resizeRafRef.current = requestAnimationFrame(() => {
+      resizeRafRef.current = null;
+      const cur = resizeRef.current;
+      const frameEl = winRef.current;
+      if (!cur || !frameEl) return;
+      frameEl.style.width = `${cur.curW}px`;
+      frameEl.style.height = `${cur.curH}px`;
+    });
   };
 
   const endWindowResize = (e: React.PointerEvent<HTMLDivElement>) => {
     const d = resizeRef.current;
     if (!d || d.pointerId !== e.pointerId) return;
+    if (resizeRafRef.current !== null) {
+      cancelAnimationFrame(resizeRafRef.current);
+      resizeRafRef.current = null;
+    }
+    const el = winRef.current;
+    if (el) {
+      el.style.width = `${d.curW}px`;
+      el.style.height = `${d.curH}px`;
+    }
     resizeRef.current = null;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
@@ -161,9 +220,10 @@ export function FloatingWindowFrame({
       data-win-id={winId}
       style={{ left: x, top: y, width: w, height: h, zIndex: z }}
       role="dialog"
+      tabIndex={-1}
       aria-label={title}
       onKeyDown={(e) => {
-        if (e.key === "Escape" && !document.querySelector(".modal-backdrop[role='dialog']")) {
+        if (e.key === "Escape" && !hasActiveModal()) {
           e.stopPropagation();
           onClose();
         }

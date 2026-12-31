@@ -12,6 +12,7 @@ interface ModelCardsSectionProps {
   onEdit: (card: ModelCardItem) => void;
   onDelete: (card: ModelCardItem) => void;
   collapsible?: boolean;
+  initiallyCollapsed?: boolean;
 }
 
 const API_SHORT: Record<string, string> = {
@@ -59,11 +60,11 @@ function isFigureCard(card: ModelCardItem): boolean {
   );
 }
 
-export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, onDelete, collapsible = false }: ModelCardsSectionProps) {
+export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, onDelete, collapsible = false, initiallyCollapsed = false }: ModelCardsSectionProps) {
   const [testingIds, setTestingIds] = useState<Set<string>>(() => new Set());
   const [testBadges, setTestBadges] = useState<Record<string, { ok: boolean; text: string }>>({});
   const [filterKind, setFilterKind] = useState<"all" | "general" | "image_gen">("all");
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(initiallyCollapsed);
 
   const generalCount = cards.filter((c) => !isFigureCard(c)).length;
   const figureCount = cards.filter((c) => isFigureCard(c)).length;

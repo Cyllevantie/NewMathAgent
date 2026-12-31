@@ -30,7 +30,11 @@ import type {
 } from "../types/studio";
 import { applyComposerSubmission, type ViewerPatch } from "./workActions";
 
+type ComposerStatus = { tone: "" | "thinking" | "done"; text: string };
+const EMPTY_COMPOSER_STATUS: ComposerStatus = { tone: "", text: "" };
+
 interface UseDiscussionActionsParams {
+  activeWorkId: string;
   activeWorkRef: React.MutableRefObject<WorkItem>;
   setWorks: React.Dispatch<React.SetStateAction<WorkItem[]>>;
   composerQuotes: ComposerQuote[];
@@ -53,6 +57,7 @@ interface UseDiscussionActionsParams {
 
 export function useDiscussionActions(params: UseDiscussionActionsParams) {
   const {
+    activeWorkId,
     activeWorkRef,
     setWorks,
     composerQuotes,
@@ -68,52 +73,43 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
     showToast,
   } = params;
 
-  const [composerBusyState, setComposerBusyState] = useState(false);
-  const composerBusyWorkIdRef = useRef("");
-  const [composerBusyWorkId, setComposerBusyWorkId] = useState("");
-  const composerBusyRef = useRef(false);
-  const pendingPostsRef = useRef<Set<string>>(new Set());
-  const setComposerBusy = useCallback((next: boolean, forWorkId?: string) => {
-    if (next) {
-      const targetId = forWorkId || composerBusyWorkIdRef.current || activeWorkRef.current?.id || "";
-      composerBusyWorkIdRef.current = targetId;
-      setComposerBusyWorkId(targetId);
-      setComposerBusyState(true);
-      composerBusyRef.current = true;
-    } else {
-      if (forWorkId && composerBusyWorkIdRef.current && composerBusyWorkIdRef.current !== forWorkId) return;
-      composerBusyWorkIdRef.current = "";
-      setComposerBusyWorkId("");
-      setComposerBusyState(false);
-      composerBusyRef.current = false;
-    }
+  const [busyWorks, setBusyWorks] = useState<ReadonlySet<string>>(() => new Set());
+  const busyWorksRef = useRef(new Set<string>());
+  const pendingPostsRef = useRef(new Set<string>());
+  const setComposerBusy = useCallback((next: boolean, workId: string) => {
+    const busy = busyWorksRef.current;
+    if (busy.has(workId) === next) return;
+    if (next) busy.add(workId);
+    else busy.delete(workId);
+    setBusyWorks(new Set(busy));
   }, []);
-  const [composerStatus, setComposerStatus] = useState<{ tone: "" | "thinking" | "done"; text: string }>({
-    tone: "",
-    text: "",
-  });
-
-  const pendingSendTimerRef = useRef<number | null>(null);
-  const statusCollapseTimerRef = useRef<number | null>(null);
-  const activeOpRef = useRef<{ workId: string; opId: string | null; kind: string | null }>({
-    workId: "",
-    opId: null,
-    kind: null,
-  });
-  const cancelledCurrentRef = useRef(false);
-  const liveThoughtRef = useRef<{ workId: string; entries: ThoughtEntry[] }>({ workId: "", entries: [] });
+  const [statusByWork, setStatusByWork] = useState<Record<string, ComposerStatus>>({});
+  const setComposerStatus = useCallback((workId: string, status: ComposerStatus) => {
+    setStatusByWork((prev) => ({ ...prev, [workId]: status }));
+  }, []);
+  const pendingSendTimers = useRef(new Map<string, number>());
+  const statusCollapseTimers = useRef(new Map<string, number>());
+  const discussionOps = useRef(new Map<string, string>());
+  const stoppingWorks = useRef(new Set<string>());
+  const cancelledWorks = useRef(new Set<string>());
+  const thoughtsByWork = useRef(new Map<string, ThoughtEntry[]>());
 
   useEffect(() => {
+    const sendTimers = pendingSendTimers.current;
+    const statusTimers = statusCollapseTimers.current;
     return () => {
-      if (pendingSendTimerRef.current) window.clearTimeout(pendingSendTimerRef.current);
-      if (statusCollapseTimerRef.current) window.clearTimeout(statusCollapseTimerRef.current);
+      sendTimers.forEach((timer) => window.clearTimeout(timer));
+      statusTimers.forEach((timer) => window.clearTimeout(timer));
     };
   }, []);
 
-  const scheduleClearStatus = useCallback((delayMs = 1500) => {
-    if (statusCollapseTimerRef.current) window.clearTimeout(statusCollapseTimerRef.current);
-    statusCollapseTimerRef.current = window.setTimeout(() => setComposerStatus({ tone: "", text: "" }), delayMs);
-  }, []);
+  const scheduleClearStatus = useCallback((workId: string, delayMs = 1500) => {
+    window.clearTimeout(statusCollapseTimers.current.get(workId));
+    statusCollapseTimers.current.set(workId, window.setTimeout(() => {
+      statusCollapseTimers.current.delete(workId);
+      setComposerStatus(workId, EMPTY_COMPOSER_STATUS);
+    }, delayMs));
+  }, [setComposerStatus]);
 
   const handleOperationEvent = useCallback(
     (workId: string, eventName: string, data: Record<string, unknown>) => {
@@ -122,126 +118,122 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
 
       if (eventName === "operation_started" && opId) {
         if (kind === "discussion_chat" || kind === "focus_patch" || kind === "figure_redo") {
-          activeOpRef.current = { workId, opId, kind };
-          setWorks((prev) =>
-            prev.map((w) => (w.id === workId ? { ...w, activeOpId: opId, activeOpKind: kind } : w)),
-          );
-          if (activeWorkRef.current?.id === workId && kind === "discussion_chat") {
-            setComposerBusy(true, workId);
-          }
+          setWorks((prev) => prev.map((work) => work.id === workId ? { ...work, activeOpId: opId, activeOpKind: kind } : work));
+        }
+        if (kind === "discussion_chat") {
+          discussionOps.current.set(workId, opId);
+          setComposerBusy(true, workId);
         }
         return;
       }
 
       if (eventName === "operation_progress" && data.phase === "discussion_fork_ready") {
-        if (activeWorkRef.current?.id !== workId) return;
         const reused = Boolean(data.reused_epoch);
         const baseLabel = formatForkBaseLabel(
           typeof data.base_source === "string" ? data.base_source : undefined,
           typeof data.base_unit === "string" ? data.base_unit : undefined,
         );
-        const mdl = typeof data.model_id === "string" ? data.model_id : "";
-        const eff = typeof data.effort === "string" ? effortShort(data.effort) : "";
-        const tag = mdl ? `（${mdl}${eff ? ` · ${eff}` : ""}）` : "";
-        setComposerStatus({
+        const model = typeof data.model_id === "string" ? data.model_id : "";
+        const effort = typeof data.effort === "string" ? effortShort(data.effort) : "";
+        const tag = model ? `（${model}${effort ? ` · ${effort}` : ""}）` : "";
+        setComposerStatus(workId, {
           tone: "thinking",
           text: reused ? `复用讨论子代理${tag}正在推演…` : `${baseLabel}已 Fork 子代理${tag}，正在分析…`,
         });
-        if (liveThoughtRef.current.workId === workId) {
-          liveThoughtRef.current.entries.push({
-            ts: nowHms(),
-            text: reused ? `复用讨论子代理${tag}，开始推演` : `${baseLabel}已 Fork 子代理${tag}，开始分析`,
-            kind: "status",
-          });
-        }
+        thoughtsByWork.current.get(workId)?.push({
+          ts: nowHms(), text: reused ? "复用讨论子代理，开始推演" : `${baseLabel}已 Fork 子代理，开始分析`, kind: "status",
+        });
         return;
       }
 
       if (eventName === "operation_completed" || eventName === "operation_cancelled" || eventName === "operation_failed") {
-        if (activeOpRef.current.opId && activeOpRef.current.opId === opId) {
-          activeOpRef.current = { workId: "", opId: null, kind: null };
-        }
-        setWorks((prev) =>
-          prev.map((w) => {
-            if (w.id !== workId) return w;
-            const byId = Boolean(opId && w.activeOpId === opId);
-            const byKind = Boolean(w.activeOpId && kind && w.activeOpKind === kind);
-            if (byId || byKind || (kind === "discussion_chat" && w.activeOpKind === "discussion_chat")) {
-              return { ...w, activeOpId: null, activeOpKind: null };
-            }
-            return w;
-          }),
-        );
-        if (kind === "discussion_chat" && !pendingPostsRef.current.has(workId) && composerBusyWorkIdRef.current === workId) {
-          setComposerBusy(false, workId);
-          setComposerStatus({ tone: "done", text: "已停止生成" });
-          scheduleClearStatus(1300);
+        setWorks((prev) => prev.map((work) => (
+          work.id === workId && opId && work.activeOpId === opId ? { ...work, activeOpId: null, activeOpKind: null } : work
+        )));
+        if (opId && discussionOps.current.get(workId) === opId) {
+          discussionOps.current.delete(workId);
+          if (!pendingPostsRef.current.has(workId)) {
+            setComposerBusy(false, workId);
+            const text = eventName === "operation_cancelled" ? "已停止生成"
+              : eventName === "operation_failed" ? "处理失败" : "子代理回复完成";
+            setComposerStatus(workId, { tone: "done", text });
+            scheduleClearStatus(workId, 1300);
+          }
         }
       }
     },
-    [activeWorkRef, setWorks],
+    [setWorks, setComposerBusy, setComposerStatus, scheduleClearStatus],
   );
 
-  const stopComposerGeneration = useCallback(async (targetWorkId?: string) => {
-    const curWork = activeWorkRef.current;
-    if (targetWorkId && (!curWork || curWork.id !== targetWorkId)) {
-      try {
-        const st = await fetchWorkspaceStatus(targetWorkId);
-        const found = (st.active_operations || []).find((o) => !o.cancelled);
-        if (found?.op_id) await cancelOperation(targetWorkId, found.op_id);
-      } catch {
-        /* ignore */
+  useEffect(() => {
+    if (activeWorkRef.current?.isDemo || pendingPostsRef.current.has(activeWorkId)) return;
+    let current = true;
+    const known = discussionOps.current.get(activeWorkId);
+    void fetchWorkspaceStatus(activeWorkId).then((status) => {
+      if (!current || pendingPostsRef.current.has(activeWorkId) || discussionOps.current.get(activeWorkId) !== known) return;
+      const operation = status.active_operations?.find((op) => op.kind === "discussion_chat" && !op.cancelled);
+      if (operation?.op_id) {
+        discussionOps.current.set(activeWorkId, operation.op_id);
+        setComposerBusy(true, activeWorkId);
+        setComposerStatus(activeWorkId, { tone: "thinking", text: "讨论子代理正在生成…" });
+      } else if (known) {
+        discussionOps.current.delete(activeWorkId);
+        setComposerBusy(false, activeWorkId);
+        setComposerStatus(activeWorkId, EMPTY_COMPOSER_STATUS);
       }
+    }).catch(() => {});
+    return () => { current = false; };
+  }, [activeWorkId, activeWorkRef, setComposerBusy, setComposerStatus]);
+
+  const stopComposerGeneration = useCallback(async () => {
+    const work = activeWorkRef.current;
+    if (!work || !busyWorksRef.current.has(work.id) || stoppingWorks.current.has(work.id)) return;
+    const workId = work.id;
+    const demoTimer = pendingSendTimers.current.get(workId);
+    if (demoTimer !== undefined) {
+      window.clearTimeout(demoTimer);
+      pendingSendTimers.current.delete(workId);
+      thoughtsByWork.current.delete(workId);
+      setWorks((prev) => prev.map((entry) => entry.id === workId ? {
+        ...entry,
+        messages: entry.messages.map((msg) => msg.type === "user" && msg.sendStatus === "sending"
+          ? { ...msg, sendStatus: "failed", sendError: "已停止生成" } : msg),
+      } : entry));
+      setComposerBusy(false, workId);
+      setComposerStatus(workId, { tone: "done", text: "已停止生成" });
+      scheduleClearStatus(workId);
       return;
     }
-    if (pendingSendTimerRef.current) {
-      window.clearTimeout(pendingSendTimerRef.current);
-      pendingSendTimerRef.current = null;
-      setComposerBusy(false);
-      setComposerStatus({ tone: "done", text: "已停止生成" });
-      scheduleClearStatus(1300);
-      return;
-    }
-
-    if (!curWork || curWork.isDemo) {
-      setComposerBusy(false);
-      setComposerStatus({ tone: "done", text: "已停止生成" });
-      scheduleClearStatus(1300);
-      return;
-    }
-
-    cancelledCurrentRef.current = true;
-    setComposerStatus({ tone: "thinking", text: "正在停止子代理生成…" });
-
-    let opId = activeOpRef.current.workId === curWork.id ? activeOpRef.current.opId : curWork.activeOpId || null;
-    if (!opId) {
-      try {
-        const st = await fetchWorkspaceStatus(curWork.id);
-        const found = (st.active_operations || []).find(
-          (o) => !o.cancelled && (o.kind === "discussion_chat" || o.kind === "focus_patch" || o.kind === "figure_redo"),
-        );
-        opId = found?.op_id || null;
-      } catch {
-        /* fall through */
+    stoppingWorks.current.add(workId);
+    try {
+      let opId = discussionOps.current.get(workId);
+      if (!opId) {
+        const status = await fetchWorkspaceStatus(workId);
+        opId = status.active_operations?.find((op) => op.kind === "discussion_chat" && !op.cancelled)?.op_id;
       }
-    }
-
-    if (opId) {
-      try {
-        await cancelOperation(curWork.id, opId);
-      } catch (err) {
-        showToast(err instanceof Error ? `停止失败：${err.message}` : "停止操作失败");
+      if (!opId || !busyWorksRef.current.has(workId)) {
+        if (activeWorkRef.current?.id === workId) showToast("当前讨论尚未登记或已结束");
+        return;
       }
+      setComposerStatus(workId, { tone: "thinking", text: "正在停止子代理生成…" });
+      if (pendingPostsRef.current.has(workId)) cancelledWorks.current.add(workId);
+      await cancelOperation(workId, opId);
+      if (!pendingPostsRef.current.has(workId) && discussionOps.current.get(workId) === opId) {
+        discussionOps.current.delete(workId);
+        setComposerBusy(false, workId);
+      }
+      setComposerStatus(workId, { tone: "done", text: "已停止生成" });
+      scheduleClearStatus(workId);
+    } catch (error) {
+      cancelledWorks.current.delete(workId);
+      if (busyWorksRef.current.has(workId)) {
+        setComposerStatus(workId, { tone: "thinking", text: "讨论子代理正在生成…" });
+      }
+      if (activeWorkRef.current?.id === workId) showToast(error instanceof Error ? error.message : "停止讨论失败");
+    } finally {
+      stoppingWorks.current.delete(workId);
     }
-
-    if (activeOpRef.current.workId === curWork.id) {
-      activeOpRef.current = { workId: "", opId: null, kind: null };
-    }
-    setWorks((prev) => prev.map((w) => (w.id === curWork.id ? { ...w, activeOpId: null, activeOpKind: null } : w)));
-    setComposerBusy(false, curWork.id);
-    setComposerStatus({ tone: "done", text: "已停止生成" });
-    scheduleClearStatus(1300);
-  }, [activeWorkRef, scheduleClearStatus, setWorks, showToast]);
+  }, [activeWorkRef, scheduleClearStatus, setComposerBusy, setComposerStatus, setWorks, showToast]);
 
   const submitDiscussionTurn = useCallback(
     async (opts: {
@@ -255,7 +247,7 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
       if (!text && !quotes.length && !regions.length && !slots.length) return;
 
       const curWork = activeWorkRef.current;
-      if (!curWork) return;
+      if (!curWork || busyWorksRef.current.has(curWork.id) || stoppingWorks.current.has(curWork.id)) return false;
       const workId = curWork.id;
       if (!retryClientMsgId) {
         clearSentPins(new Set(regions.map((rg) => rg.pinId).filter(Boolean)));
@@ -316,28 +308,24 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
         setComposerSlots([]);
       }
       setComposerBusy(true, workId);
-      cancelledCurrentRef.current = false;
-      if (statusCollapseTimerRef.current) window.clearTimeout(statusCollapseTimerRef.current);
+      cancelledWorks.current.delete(workId);
+      window.clearTimeout(statusCollapseTimers.current.get(workId));
       const chatCfg = getChatSubagentConfig(curWork);
-      setComposerStatus({
+      setComposerStatus(workId, {
         tone: "thinking",
         text: `子代理（${chatCfg.model} · ${effortShort(chatCfg.effort)}）正在解析指令…`,
       });
-      liveThoughtRef.current = {
-        workId,
-        entries: [
-          {
-            ts: nowHms(),
-            text: `已提交问题，子代理（${chatCfg.model} · ${effortShort(chatCfg.effort)}）正在解析指令`,
-            kind: "status",
-          },
-        ],
-      };
+      thoughtsByWork.current.set(workId, [{
+        ts: nowHms(),
+        text: `已提交问题，子代理（${chatCfg.model} · ${effortShort(chatCfg.effort)}）正在解析指令`,
+        kind: "status",
+      }]);
 
       /* Demo workspaces run the lightweight local simulation without network calls. */
       if (curWork.isDemo) {
-        pendingSendTimerRef.current = window.setTimeout(() => {
-          pendingSendTimerRef.current = null;
+        const timer = window.setTimeout(() => {
+          pendingSendTimers.current.delete(workId);
+          thoughtsByWork.current.delete(workId);
           let collectedPatches: ViewerPatch[] = [];
           setWorks((prev) =>
             prev.map((w) => {
@@ -354,11 +342,11 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
             }),
           );
           applyViewerPatches(collectedPatches);
-          setComposerBusy(false);
-          setComposerStatus({ tone: "done", text: "修改已同步" });
-          scheduleClearStatus(1500);
+          setComposerStatus(workId, { tone: "done", text: "修改已同步" });
+          scheduleClearStatus(workId, 1500);
         }, 460);
-        return;
+        pendingSendTimers.current.set(workId, timer);
+        return true;
       }
 
       /* Real backend workspace: invoke the front-desk ephemeral fork discussion sub-agent. */
@@ -374,15 +362,15 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
           effortOverride: curWork.chatEffortOverride,
         });
         const resp = await sendDiscussionChat(workId, payload);
-        const wasCancelled = cancelledCurrentRef.current;
+        const wasCancelled = cancelledWorks.current.has(workId);
 
         if (!resp.ok) {
           const errText = wasCancelled ? "已停止本次讨论子代理生成。" : resp.error || "讨论子代理处理失败。";
           const errThought: ThoughtEntry[] =
-            liveThoughtRef.current.workId === workId
-              ? [...liveThoughtRef.current.entries, { ts: nowHms(), text: errText, kind: "status" }]
+            thoughtsByWork.current.has(workId)
+              ? [...(thoughtsByWork.current.get(workId) || []), { ts: nowHms(), text: errText, kind: "status" }]
               : [];
-          liveThoughtRef.current = { workId: "", entries: [] };
+          thoughtsByWork.current.delete(workId);
           setWorks((prev) =>
             prev.map((w) =>
               w.id === workId
@@ -409,9 +397,8 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
                 : w,
             ),
           );
-          setComposerBusy(false);
-          setComposerStatus({ tone: "done", text: wasCancelled ? "已停止生成" : "处理失败" });
-          scheduleClearStatus(1800);
+          setComposerStatus(workId, { tone: "done", text: wasCancelled ? "已停止生成" : "处理失败" });
+          scheduleClearStatus(workId, 1800);
           return;
         }
 
@@ -428,14 +415,14 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
           tool: t.tool,
         }));
         const statusThought =
-          liveThoughtRef.current.workId === workId ? liveThoughtRef.current.entries : [];
+          thoughtsByWork.current.has(workId) ? (thoughtsByWork.current.get(workId) || []) : [];
         const thoughtEntries: ThoughtEntry[] = [
           ...(realThought.length ? realThought : statusThought),
           ...(statusThought.length || realThought.length
             ? [{ ts: nowHms(), text: "子代理回复完成", kind: "status" as const }]
             : []),
         ];
-        liveThoughtRef.current = { workId: "", entries: [] };
+        thoughtsByWork.current.delete(workId);
 
         setWorks((prev) =>
           prev.map((w) => {
@@ -495,11 +482,7 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
           }),
         );
 
-        activeOpRef.current = isAsyncPatch
-          ? { workId, opId: dpExec?.op_id || null, kind: dpExec?.mode || "focus_patch" }
-          : { workId: "", opId: null, kind: null };
-        setComposerBusy(false);
-        setComposerStatus({
+        setComposerStatus(workId, {
           tone: "done",
           text:
             resp.action === "confirm_proposal"
@@ -512,7 +495,7 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
                     ? "局部修改已同步"
                     : "子代理回复完成",
         });
-        scheduleClearStatus(isAsyncPatch || dpExec?.queued ? 2800 : 1600);
+        scheduleClearStatus(workId, isAsyncPatch || dpExec?.queued ? 2800 : 1600);
 
         if (dpExec?.dispatched && !dpExec?.async) {
           refreshBackendWorkspace(workId).catch(() => {});
@@ -520,10 +503,10 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
       } catch (err) {
         const msg = err instanceof Error ? err.message : "请求讨论子代理失败";
         const errThought: ThoughtEntry[] =
-          liveThoughtRef.current.workId === workId
-            ? [...liveThoughtRef.current.entries, { ts: nowHms(), text: `请求失败：${msg}`, kind: "status" }]
+          thoughtsByWork.current.has(workId)
+            ? [...(thoughtsByWork.current.get(workId) || []), { ts: nowHms(), text: `请求失败：${msg}`, kind: "status" }]
             : [];
-        liveThoughtRef.current = { workId: "", entries: [] };
+        thoughtsByWork.current.delete(workId);
         setWorks((prev) =>
           prev.map((w) =>
             w.id === workId
@@ -548,13 +531,14 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
               : w,
           ),
         );
-        activeOpRef.current = { workId: "", opId: null, kind: null };
-        setComposerBusy(false, workId);
-        setComposerStatus({ tone: "done", text: "请求失败" });
-        scheduleClearStatus(1800);
-        showToast(msg);
+        setComposerStatus(workId, { tone: "done", text: "请求失败" });
+        scheduleClearStatus(workId, 1800);
+        if (activeWorkRef.current?.id === workId) showToast(msg);
       } finally {
         pendingPostsRef.current.delete(workId);
+        discussionOps.current.delete(workId);
+        cancelledWorks.current.delete(workId);
+        setComposerBusy(false, workId);
       }
     },
     [
@@ -564,6 +548,8 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
       getChatSubagentConfig,
       refreshBackendWorkspace,
       scheduleClearStatus,
+      setComposerBusy,
+      setComposerStatus,
       setComposerQuotes,
       setComposerRegions,
       setComposerSlots,
@@ -574,15 +560,6 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
 
   const sendComposerMessage = useCallback(
     async (rawText: string) => {
-      if (composerBusyRef.current) {
-        const busyWid = composerBusyWorkIdRef.current || undefined;
-        await stopComposerGeneration(busyWid);
-        return;
-      }
-      if (composerBusyState) {
-        await stopComposerGeneration();
-        return;
-      }
       const text = rawText.trim();
       const quotes = composerQuotes.map((q) => ({ ...q }));
       const regions = composerRegions.map((rg) => ({ ...rg }));
@@ -592,8 +569,11 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
       );
       await submitDiscussionTurn({ text, quotes, regions, slots });
     },
-    [composerBusyState, composerQuotes, composerRegions, composerSlots, stopComposerGeneration, submitDiscussionTurn],
+    [composerQuotes, composerRegions, composerSlots, submitDiscussionTurn],
   );
+
+  const composerBusyState = busyWorks.has(activeWorkId);
+  const composerStatus = statusByWork[activeWorkId] || EMPTY_COMPOSER_STATUS;
 
   const retryUserMessage = useCallback(
     async (clientMsgId: string) => {
@@ -780,7 +760,6 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
   return useMemo(
     () => ({
       composerBusy: composerBusyState,
-      composerBusyWorkId,
       composerStatus,
       sendComposerMessage,
       retryUserMessage,
@@ -793,7 +772,6 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
     [
       commitProposal,
       composerBusyState,
-      composerBusyWorkId,
       composerStatus,
       handleOperationEvent,
       resetDiscussion,

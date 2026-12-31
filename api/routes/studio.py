@@ -105,6 +105,15 @@ def get_workspace_logs(
     return read_workspace_logs(project_id, ws, after_seq=after_seq, limit=limit, full=full, unit_limit=unit_limit)
 
 
+@router.get("/api/workspaces/{project_id}/review-tree")
+def get_workspace_review_tree(project_id: str, request: Request) -> dict[str, Any]:
+    """Lightweight per-stage sub-agent review tree aggregated from real run logs and verdicts."""
+    from api.services.review_tree_service import build_review_tree
+
+    _, ws, _ = require_workspace(request, project_id)
+    return build_review_tree(ws)
+
+
 @router.get("/api/workspaces/{project_id}/versions")
 def get_workspace_versions(project_id: str, request: Request) -> dict[str, str]:
     """Cheap change detector for local writes, missed SSE events and reconnects."""

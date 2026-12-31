@@ -11,6 +11,7 @@ import "./styles/preview.css";
 import "./styles/figures.css";
 import "./styles/latex-showcase.css";
 import "./styles/theme-overrides.css";
+import "./styles/polish.css";
 import App from "./App";
 
 function reloadOnceAfterChunkFailure(): void {

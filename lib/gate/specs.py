@@ -315,6 +315,7 @@ CHECKER_SPECS: tuple[Spec, ...] = (
     # ---- U5 phase=verify: Tail typesetting verification and delivery packaging ----
     _v2_check("latex_references", "U5", "lib.gate.checks.u5_checks", "latex_references", phase="verify"),
     _v2_check("mcm_pdf_preflight", "U5", "lib.gate.checks.u5_checks", "mcm_pdf_preflight", phase="verify"),
+    _v2_check("pdf_text_forensics", "U5", "lib.gate.checks.u5_checks", "pdf_text_forensics", phase="verify"),
     _s(
         "cjk_quotes",
         "U5",

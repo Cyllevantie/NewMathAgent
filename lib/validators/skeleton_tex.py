@@ -13,8 +13,8 @@ BLOCKS_REL = "paper/blocks"
 HEADING_RE = re.compile(r"\\(section|subsection|subsubsection)\*?\{")
 LEVELS = {"section": 1, "subsection": 2, "subsubsection": 3}
 
-_TABLE_BEGIN_RE = re.compile(r"\\begin\{(longtable|tabular)\}")
-_TABLE_END_RE = re.compile(r"\\end\{(longtable|tabular)\}")
+_TABLE_BEGIN_RE = re.compile(r"\\begin\{(longtable|tabular|tblr)\}(?:\[[^\]]*\])?")
+_TABLE_END_RE = re.compile(r"\\end\{(longtable|tabular|tblr)\}")
 THREELINE_RE = re.compile(r"\\threelinetable")
 TABLE_NUM_RE = re.compile(r"表\s*\d+")
 SECTION_SPLIT_RE = re.compile(r"\\(?:sub)*section\*?\{")
@@ -124,9 +124,25 @@ def _table_blocks(text: str) -> list[tuple[str, str, int, int]]:
         m = _TABLE_BEGIN_RE.search(text, pos)
         if not m:
             return out
-        spec = _balanced(text, m.end() + 1)
-        body_start = m.end() + len(spec) + 2
-        end = _TABLE_END_RE.search(text, body_start)
+        i = m.end()
+        while i < len(text) and text[i] in " \t\r\n":
+            i += 1
+        if i < len(text) and text[i] == "{":
+            raw_opts = _balanced(text, i + 1)
+            if m.group(1) == "tblr":
+                cm = re.search(r"colspec\s*=\s*\{", raw_opts)
+                if cm:
+                    bpos = raw_opts.index("{", cm.start())
+                    spec = _balanced(raw_opts, bpos + 1)
+                else:
+                    spec = raw_opts.split(",", 1)[0].strip() or "l"
+            else:
+                spec = raw_opts
+            body_start = i + len(raw_opts) + 2
+        else:
+            spec = "l"
+            body_start = m.end()
+        end = re.compile(r"\\end\{" + m.group(1) + r"\}").search(text, body_start)
         if not end:
             return out
         body = text[body_start:end.start()]
@@ -194,12 +210,12 @@ def _prose_chars(text: str) -> str:
 
 
 def _three_line_units(text: str) -> list[dict]:
-    """Parse `\\threelinetable{caption}{spec}{header}{body}` macro calls into table units."""
+    """Parse `\\threelinetable{caption}{spec}{header}{body}` (CUMCM) or 5-arg English form into table units."""
     out = []
     for m in THREELINE_RE.finditer(text):
         i = m.end()
         groups = []
-        for _ in range(4):
+        for _ in range(5):
             while i < len(text) and text[i] in " \t\r\n":
                 i += 1
             if i >= len(text) or text[i] != "{":
@@ -207,7 +223,7 @@ def _three_line_units(text: str) -> list[dict]:
             g = _balanced(text, i + 1)
             groups.append(g)
             i += len(g) + 2
-        if len(groups) == 4:
+        if len(groups) >= 4:
             nrows = len([r for r in _table_rows(groups[2]) + _table_rows(groups[3]) if len(r) > 1])
             out.append({"start": m.start(), "end": i, "specs": [groups[1].strip()], "rows": [nrows]})
     return out
@@ -216,7 +232,7 @@ def _three_line_units(text: str) -> list[dict]:
 def _table_units(text: str) -> list[dict]:
     """List table floats, `\\threelinetable` calls, and bare tabulars in document order."""
     masked, units = list(text), []
-    for m in re.finditer(r"\\begin\{table\}[\s\S]*?\\end\{table\}", text):
+    for m in re.finditer(r"\\begin\{table\*?\}(?:\[[^\]]*\])?[\s\S]*?\\end\{table\*?\}", text):
         specs, rows = [], []
         for spec, body, _, _ in _table_blocks(m.group(0)):
             specs.append(spec)

@@ -87,6 +87,7 @@ export function DiagramSvg({
 
   return (
     <svg
+      data-diagram=""
       viewBox={`0 0 ${totalW} 200`}
       width={fitContain ? undefined : "100%"}
       style={

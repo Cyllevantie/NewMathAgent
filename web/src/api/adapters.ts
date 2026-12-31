@@ -1036,6 +1036,7 @@ export function workspaceMetaToWorkItem(
     stageDurations,
     logCursor: 0,
     stageLogs,
+    reviewTree: null,
     stageDocs,
     messages,
     figures: mappedFigures,

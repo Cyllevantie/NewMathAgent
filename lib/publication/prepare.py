@@ -60,6 +60,7 @@ def _policy(profile: dict, structure: dict) -> dict:
     # max_kind_pages: official ceilings are abstract/summary <=1 and contents <=1 when project keeps TOC.
     # References <=1 page is a PROJECT POLICY (configurable), applied to MCM by default and NOT forced onto APMCM.
     max_kind_pages = {"abstract": 1, "summary": 1}
+    max_group_pages: list[dict] = []
     if contest == "mcm":
         if profile.get("references_max_pages", 1) is not None:
             max_kind_pages["references"] = int(profile.get("references_max_pages", 1))
@@ -67,12 +68,21 @@ def _policy(profile: dict, structure: dict) -> dict:
         max_kind_pages["contents"] = 1
         if profile.get("references_max_pages") is not None:
             max_kind_pages["references"] = int(profile["references_max_pages"])
+    elif contest == "cumcm":
+        # CUMCM template rule: "AI工具使用声明" + "参考文献" together fit on one page (roles.json shares_page_with).
+        group_limit = profile.get("ai_references_group_max_pages", 1)
+        if isinstance(group_limit, int) and group_limit >= 1:
+            max_group_pages.append({
+                "kinds": ["ai_statement", "references"], "limit": group_limit,
+                "title": "AI工具使用声明+参考文献", "policy_source": "project policy",
+            })
     policy = {
         "schema_version": 1, "profile": contest,
         "rule_basis": f"templates/{contest}/profile.json",
         "max_counted_pages": limit, "target_counted_pages": limit,
         "counted_kinds": sorted(counted), "paper_size_mm": [210, 297],
         "max_kind_pages": max_kind_pages,
+        "max_group_pages": max_group_pages,
         "references_policy_source": "project policy" if "references" in max_kind_pages else "contest profile",
         "kind_start_markers": structure.get("page_markers", {}), "header_band_pt": 55,
     }

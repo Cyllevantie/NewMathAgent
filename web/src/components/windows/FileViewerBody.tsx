@@ -94,7 +94,7 @@ function FileContent({ vw, entry, version, projectFiles, onOpenFile }: {
   if (error) return <div className="file-viewer-error" role="alert">{error}
     <button className="btn btn-sm" onClick={() => setRetry(i => i+1)}>重试</button></div>;
   if (kind === "image") return <ImagePreview key={url} url={url} name={entry || vw.title} download={download} />;
-  if (kind === "pdf") return <PdfPreview key={url} url={url} title={entry || vw.title} />;
+  if (kind === "pdf") return <PdfPreview key={url} url={url} title={entry || vw.title} resumeKey={vw.id + ":" + entry} />;
   if (kind === "excel" && data.excel) return <Excel data={data.excel} select={setSheet} />;
   if (kind === "binary" || kind === "archive") return <div className="file-viewer-hint">暂不支持该格式的在线预览，请下载原文件。</div>;
   const text = vw.artifactPath ? data.text : vw.content || "";

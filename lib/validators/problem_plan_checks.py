@@ -280,11 +280,13 @@ def _node_content_problems(root: Path, stage: str = "write") -> list[str]:
         # results: must not be empty; deliverable answer + numeric/evidence anchor
         if res_body is not None:
             res_prose = _prose_len(res_body)
-            if res_prose < 20 and "\\ResultValue" not in res_body and "table" not in res_body:
+            from lib.validators.package_integration import TABLE_FIG_PRESENCE_RE
+            has_blk = "table" in res_body or "tblr" in res_body or "threelinetable" in res_body or "notedtable" in res_body
+            if res_prose < 20 and "\\ResultValue" not in res_body and not has_blk:
                 problems.append(f"5_problem{no}.tex results 节点为空壳（既无结果文字也无表格/结果宏）")
             else:
                 has_numeric_anchor = bool(re.search(r"\d|\\ResultValue", res_body))
-                has_table_or_fig = bool(re.search(r"\\begin\{(?:table|longtable|tabular|tabularx)|\\paperfigure|\\includegraphics", res_body))
+                has_table_or_fig = bool(TABLE_FIG_PRESENCE_RE.search(res_body))
                 if not has_numeric_anchor and not has_table_or_fig:
                     problems.append(
                         f"5_problem{no}.tex results 节点既没有数值（数字或 \\ResultValue）也没有方案表/结果图——"

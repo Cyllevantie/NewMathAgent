@@ -16,10 +16,10 @@
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
-  min-width: 340px;
-  min-height: 240px;
-  max-width: 92vw;
-  max-height: 88vh;
+  min-width: 0;
+  min-height: 0;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
 }
 .ps-win.win-flash {
   box-shadow: 0 0 0 3px var(--brand), var(--shadow-lg);
@@ -1214,3 +1214,9 @@
   box-shadow: var(--shadow-lg);
   max-width: 460px;
 }
+
+.fig-pins-layer { position: absolute; pointer-events: none; visibility: hidden; }
+.fig-pins-layer > :is(.fig-pin-marker, .fig-pin-popover, [data-fig-pin]) { pointer-events: auto; }
+.fig-pins-layer .fig-pin-popover { max-width: 100%; }
+
+.ps-win:focus { outline: none; }

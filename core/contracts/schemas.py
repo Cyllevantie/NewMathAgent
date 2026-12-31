@@ -518,7 +518,7 @@ class FigureRecord(BaseModel):
     """Metadata and inspection verdict for one figure in work/figures/registry.json."""
 
     fig_id: str
-    track: Literal["html_katex", "matplotlib", "physical3d", "spec_ai", "tikz"]
+    track: Literal["html_katex", "matplotlib", "physical3d", "spec_ai", "tikz", "mechanism"]
     title: str
     section: str = ""
     placement: Literal["main", "appendix", ""] = ""

@@ -204,12 +204,12 @@ def check_caption_hygiene(caption: str, *, lang: str = "zh") -> list[dict[str, A
             )
     else:
         word_count = len(text.split())
-        if word_count > 18:
+        if word_count > 16:
             findings.append(
                 {
                     "code": "caption_too_long",
                     "severity": "info",
-                    "description": f"English caption has {word_count} words (>18); keep captions concise and move interpretation into prose.",
+                    "description": f"English caption has {word_count} words (>16); keep captions concise and move interpretation into prose.",
                 }
             )
     return findings
@@ -311,6 +311,7 @@ def inspect_figure(
     caption: str = "",
     template_id: str = "",
     placement: str = "",
+    lang: str = "",
 ) -> FigureCheckResult:
     """Run mechanical geometry/font/AST checks and optional vision review with SHA256 ledger caching."""
     pdf_resolved = pdf_path.resolve()
@@ -404,7 +405,13 @@ def inspect_figure(
         issues.extend(scan_script_for_hardcoded_arrays(src_path))
 
     if caption:
-        issues.extend(check_caption_hygiene(caption))
+        if not lang:
+            try:
+                from lib.paper_profile import active_language
+                lang = active_language(ws.work_dir, default="zh")
+            except Exception:
+                lang = "zh"
+        issues.extend(check_caption_hygiene(caption, lang=lang))
 
     if track == "physical3d":
         issues.extend(run_physical3d_qa(pdf_resolved, png_path=png_path, placed_width_mm=width_mm))

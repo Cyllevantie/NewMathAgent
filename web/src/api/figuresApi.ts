@@ -59,6 +59,9 @@ export interface WorkbenchFigureLoadResponse {
   svg_width_px?: number;
   svg_height_px?: number;
   svg_color_scope?: string;
+  custom_colors?: string[] | null;
+  custom_cmap_stops?: string[] | null;
+  alpha_pct?: number;
   annotations: DataChartOverlayAnnotation[];
   style_opts: DataChartStyleOpts;
   preview_url: string;
@@ -170,12 +173,17 @@ export async function saveWorkspaceFigureWorkbench(
     scene?: DiagramScene | null;
     html_content?: string | null;
     svg_content?: string | null;
+    rendered_svg?: string | null;
     annotations?: DataChartOverlayAnnotation[];
     style_opts?: DataChartStyleOpts;
     rerun_script?: boolean;
     summary?: string;
   },
-): Promise<{ ok: boolean; fig_id: string; patch_id: string; preview_url: string; svg_content?: string }> {
+): Promise<{
+  ok: boolean; fig_id: string; patch_id: string; preview_url: string; svg_content?: string;
+  files?: { pdf: boolean; png: boolean; svg: boolean };
+  paper_synced?: boolean; paper_sync_note?: string;
+}> {
   return reqJson(`/api/workspaces/${encodeURIComponent(projectId)}/figures/${encodeURIComponent(figId)}/workbench/save`, {
     method: "POST",
     body: JSON.stringify(payload),

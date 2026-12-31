@@ -124,10 +124,11 @@ except Exception:
 
 # `3_assumptions.tex` 的每一条：模板说「篇幅上限：一页；条数 3--5 条（最多 5 条），每条不长」。
 ASSUMPTIONS_FILE = "3_assumptions.tex"
-ASSUMPTION_MIN, ASSUMPTION_MAX = 3, 8      # 模型假设建议 3–8 条（每条后文都要引用）
+ASSUMPTION_MIN, ASSUMPTION_MAX = 3, 6      # 模型假设目标 3–6 条（7–8 条只提醒，>8 条 FAIL）
+ASSUMPTION_MIN_HARD, ASSUMPTION_MAX_HARD = 3, 8   # 低于 3 条或超过 8 条直接 FAIL
 ASSUMPTION_INTRO = "为了适当地对模型进行合理简化"   # 引入语示例常量（不再强制逐字照抄）
-# 不设每条字数硬上限；>200 字仅作精简提醒（warning）。
-ASSUMPTION_CHARS_WARN, ASSUMPTION_CHARS_FAIL = 200, 300
+# 单条假设目标 25–70 字；>80 字提醒，>120 字 FAIL（check_skeleton B04）。
+ASSUMPTION_CHARS_WARN, ASSUMPTION_CHARS_FAIL = 80, 120
 
 ANALYSIS_FILE = "2_analysis.tex"
 # 问题分析不设 190 字/行数的硬 FAIL（那是单篇参考件的版式反推）；改为按内容完整度检查、超量给精简提醒。
@@ -603,7 +604,8 @@ def skeleton_issues(root, stage="format"):
         if problems:
             return problems
         checks_enabled = structure.get("content_checks")
-        base = _content_checks(root, stage, checks_enabled) + _paper_language_problems(root, stage)
+        from lib.validators.package_integration import package_usage_problems
+        base = _content_checks(root, stage, checks_enabled) + _paper_language_problems(root, stage) + package_usage_problems(root)
         if (structure.get("template") == "cumcm" or structure.get("language") == "zh") and (
             checks_enabled is None or "plan_nodes" not in checks_enabled
         ):
@@ -626,8 +628,9 @@ def skeleton_issues(root, stage="format"):
             # 骨架对得上 → 只报「骨架之外」的版式问题（假设条数/长度、符号表列数），
             # 不套「与骨架对不上」那句标题（否则读起来像骨架又错了）。
             roles_doc = _template_roles(root, {})
+            from lib.validators.package_integration import package_usage_problems
             base_probs = (_content_checks(root, stage, roles_doc.get("content_checks"))
-                          + _paper_language_problems(root, stage))
+                          + _paper_language_problems(root, stage) + package_usage_problems(root))
             if active_template in ("cumcm", "zh/cumcm-latex") or _is_cumcm_plan_context(root, active_template):
                 from lib.validators.problem_plan_checks import _plan_structure_problems
                 base_probs = base_probs + _plan_structure_problems(root)
@@ -764,7 +767,9 @@ def _table_pairing_problems(root):
 
 
 _TABLE_ENV_RE = re.compile(
-    r"\\begin\{(table\*?|tableblock|longtable|tabularx|tabular)\}.*?"
+    r"\\begin\{(table\*?|tableblock|longtable|tabularx?|tblr|longtblr|threeparttable|"
+    r"empheq\*?|algorithm\*?|keyfinding|limitation|reproducibility|adjustbox)\}"
+    r"(?:\[[^\]]*\])?(?:\{[^}]*\})?.*?"
     r"\\end\{\1\}", re.S)
 _FIGURE_ENV_RE = re.compile(r"\\begin\{figure\*?\}.*?\\end\{figure\*?\}", re.S)
 # 条目标签：`\textbf{优点一：}`、`\textbf{关键处理二：}`、`\textbf{表 3}`。
@@ -778,7 +783,7 @@ _LABEL_BOLD_RE = re.compile(
 )
 # 正文里有没有实际结果的数字：带小数/百分号/倍数，或走结果登记宏。
 _RESULT_NUMBER_RE = re.compile(
-    r"\d+\.\d+|\d+(?:\.\d+)?\s*(?:\\%|%|倍|个百分点)|\\ResultValue\s*\{")
+    r"\d+\.\d+|\d+(?:\.\d+)?\s*(?:\\%|倍|个百分点)|\\ResultValue\s*\{")
 
 
 def _strip_float_envs(text: str) -> str:
@@ -1139,6 +1144,55 @@ def _caption_problems(root):
     return problems
 
 
+def _table_caption_problems(root):
+    """表题校验（CUMCM D06）：禁模板残留/结果文件名/分句/超长。
+
+    ``_caption_problems`` 只遍历图题；表题由 ``\\caption{}``、``\\threelinetable`` 首参、
+    ``papertablehalf`` 首参和 ``tableblock`` 里的加粗“表 N\\quad …”四种写法给出。
+    """
+    d = Path(root) / PAPER_SECTIONS_REL
+    files = list(sorted(d.glob("*.tex"))) if d.is_dir() else []
+    main_tex = Path(root) / "paper" / "main.tex"
+    if main_tex.is_file():
+        files.append(main_tex)
+    blocks = Path(root) / BLOCKS_REL
+    if blocks.is_dir():
+        files.extend(sorted(blocks.glob("*.tex")))
+    residue_re = re.compile(r"（\s*表\s*\d+\s*格式\s*）|按表\s*\d+\s*格式|按模板|result\d*\.xlsx", re.I)
+    label_prefix_re = re.compile(r"^\s*(?:表|Table)\s*[A-Za-z]?\d+\s*(?:\\quad|\\,|:)?\s*")
+    problems = []
+    for p in files:
+        text = "\n".join(_strip_comment(l) for l in
+                         p.read_text(encoding="utf-8", errors="replace").splitlines())
+        caps = []
+        for m in re.finditer(r"\\caption\s*\{", text):
+            caps.append(_balanced(text, m.end()))
+        for m in re.finditer(r"\\begin\{papertablehalf\}\s*\{", text):
+            caps.append(_balanced(text, m.end()))
+        for m in re.finditer(r"\\(?:threelinetable|notedtable)\s*\{", text):
+            caps.append(_balanced(text, m.end()))
+        for m in re.finditer(r"\\bfseries\s+([^\\\n]*?表\s*[A-Za-z]?\d+[^\n{}]*?)\\par", text):
+            caps.append(m.group(1).strip())
+        for cap in caps:
+            why = []
+            if residue_re.search(cap):
+                why.append("含模板残留/结果文件名（（表N 格式）/按表N格式/按模板/result*.xlsx）")
+            if "；" in cap:
+                why.append("含分号（表题不是分句的地方）")
+            if "如下" in cap:
+                why.append("含“如下”")
+            plain = label_prefix_re.sub("", _plain_caption(cap))
+            # 长度档只对中文表题生效；英文表题在 content_checks 白名单里另有 prose_lint 管
+            if _CJK_RE.search(cap) and len(plain) > 50:
+                why.append(f"去命令后 {len(plain)} 字 > 50")
+            if why:
+                problems.append(
+                    f"{p.name}: 表题不合格 —— {'；'.join(why)}。原表题：「{cap[:70]}」。"
+                    f"表题只写**短名词短语**（如「问题 1 逐月评价指标」），"
+                    f"不写“（表N 格式）”、不写文件名、目标 ≤30 字、硬上限 50 字")
+    return problems
+
+
 def _roadmap_placement_problems(root):
     """图 1（`fig_roadmap`）必须**正好一次**，放在 `1_restatement.tex`、**整栏**。
 
@@ -1217,10 +1271,15 @@ def _assumption_problems(root):
         return []
     its = items_of(p)
     problems = []
-    if its and not (ASSUMPTION_MIN <= len(its) <= ASSUMPTION_MAX):
-        problems.append(f"{ASSUMPTIONS_FILE}: 假设 {len(its)} 条，骨架要求 "
-                        f"{ASSUMPTION_MIN}–{ASSUMPTION_MAX} 条"
-                        f"（模型假设建议 3–8 条；篇幅以一页左右为宜）")
+    if its and not (ASSUMPTION_MIN_HARD <= len(its) <= ASSUMPTION_MAX_HARD):
+        problems.append(f"{ASSUMPTIONS_FILE}: 假设 {len(its)} 条，要求 "
+                        f"{ASSUMPTION_MIN_HARD}–{ASSUMPTION_MAX_HARD} 条"
+                        f"（目标 3–6 条；7–8 条仅提醒；每条一句话限制，依据移入正文）")
+    for n, item_body in enumerate(its, 1):
+        n_chars = _prose_len(item_body)
+        if n_chars > ASSUMPTION_CHARS_FAIL:
+            problems.append(f"{ASSUMPTIONS_FILE}: 假设{n} 正文约 {n_chars} 字，超过 {ASSUMPTION_CHARS_FAIL} 字上限——"
+                            "假设只写“短名 + 一句限制”，依据与影响移入正文首次使用处")
     # 标题下必须先写自然引入语再出列表（不强制逐字照抄同一句）。
     body = "\n".join(_strip_comment(l) for l in
                      p.read_text(encoding="utf-8", errors="replace").splitlines())
@@ -1307,20 +1366,12 @@ def _citation_closure_problems(root):
                 f"references.tex: 正文引用了未在文献表定义的条目（{', '.join(undefined[:5])}）—— "
                 f"请核对 \\bibitem 键名或补全参考文献")
     if real_bibs:
-        from lib.utils.ai_usage import is_ai_tool_bibitem
-        bib_texts = {}
-        for rf in ref_files:
-            for raw in rf.read_text(encoding="utf-8", errors="replace").splitlines():
-                for m in _BIBITEM_RE.finditer(_strip_comment(raw)):
-                    bib_texts.setdefault(m.group(1).strip(), _strip_comment(raw))
-        uncited = [
-            k for k in real_bibs
-            if k not in cited_keys and not is_ai_tool_bibitem(bib_texts.get(k, k))
-        ]
+        # AI tool entries must also be cited in the body (no uncited exemption, MCM D01/D07).
+        uncited = [k for k in real_bibs if k not in cited_keys]
         if uncited:
             problems.append(
                 f"references.tex: 参考文献条目在正文从未被 \\cite 引用（{', '.join(uncited[:5])}）—— "
-                f"请删去未引条目或在正文对应位置引用")
+                f"请删去未引条目或在正文对应位置引用（AI 工具条目同样必须在正文引用）")
     return problems
 
 
@@ -1370,12 +1421,26 @@ def _assumption_warnings(root):
     if not p.is_file():
         return []
     warnings = []
-    for n, item_body in enumerate(items_of(p), 1):
+    all_items = items_of(p)
+    if len(all_items) > ASSUMPTION_MAX:
+        warnings.append(
+            f"{ASSUMPTIONS_FILE}: 假设 {len(all_items)} 条（目标 3–6 条，7–8 条仅提醒）；"
+            "请合并次要假设或移入正文口径说明"
+        )
+    for n, item_body in enumerate(all_items, 1):
         words = _prose_len(item_body)
-        if words > ASSUMPTION_CHARS_WARN:
+        if ASSUMPTION_CHARS_WARN < words <= ASSUMPTION_CHARS_FAIL:
             warnings.append(
-                f"{ASSUMPTIONS_FILE}: 假设{n} 正文约 {words} 字偏长（不设字数硬上限），"
-                "可将展开的敏感性数字移入检验章"
+                f"{ASSUMPTIONS_FILE}: 假设{n} 正文约 {words} 字偏长（目标 25–70 字），"
+                "可将依据与敏感性数字移入正文/检验章"
+            )
+        elif words < 25 and words > 0:
+            warnings.append(
+                f"{ASSUMPTIONS_FILE}: 假设{n} 正文约 {words} 字过短（目标 25–70 字），需写明限制了什么"
+            )
+        if len(re.findall(r"[。；;]", item_body)) > 1:
+            warnings.append(
+                f"{ASSUMPTIONS_FILE}: 假设{n} 含多于一个句号/分号，建议拆成一句限制，其余移入正文"
             )
     return warnings
 
@@ -1483,7 +1548,9 @@ def skeleton_warnings(root, stage="format"):
         warnings.extend(_assumption_warnings(root))
     if enabled is None or "symbols" in enabled:
         warnings.extend(_symbol_unit_warnings(root))
+    from lib.validators.package_integration import package_usage_warnings
     warnings.extend(_prose_rhythm_warnings(root))
+    warnings.extend(package_usage_warnings(root))
     return warnings
 
 
@@ -1520,6 +1587,7 @@ _CONTENT_CHECK_FUNCS = {
     "figure_plan": _figure_plan_problems,
     "figure_pairing": _single(_figure_pairing_problems),
     "caption": _single(_caption_problems),
+    "table_caption": _single(_table_caption_problems),
     "citation_closure": _single(_citation_closure_problems),
     "math_exposition": _single(_math_exposition_problems),
 }

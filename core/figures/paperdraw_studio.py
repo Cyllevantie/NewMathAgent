@@ -102,6 +102,11 @@ _ARTIST_ID_RE = re.compile(r"^(?:artist_[1-4]|v\d+|wb_\d+)$")
 _FIGURES_MODULE_DIR = Path(__file__).resolve().parent
 _FIG_STATE_LOCK_GUARD = threading.Lock()
 _FIG_STATE_LOCKS: dict[str, threading.RLock] = {}
+# run_o1: all 4 parallel artists hit the 300s turn limit on a single first_figure draft.
+ARTIST_TURN_TIMEOUT_S = 480.0
+ARTIST_REPAIR_TIMEOUT_S = 240.0
+# Parallel session deadline kept inside the 1500s MCP tool timeout envelope.
+ARTIST_SESSION_BUDGET_S = 720.0
 
 
 def _figure_state_lock(ws: WorkspacePaths, fig_id: str) -> threading.RLock:
@@ -800,7 +805,7 @@ def _run_persistent_artist_turn(
             api_key=resolved_key,
             proxy=profile.proxy,
             extra_env=extra_env,
-            timeout_s=300,
+            timeout_s=ARTIST_TURN_TIMEOUT_S,
             disallowed_tools=ARTIST_DISALLOWED_TOOLS,
             cancel_event=cancel_event,
         )
@@ -813,7 +818,7 @@ def _run_persistent_artist_turn(
             api_key=resolved_key,
             proxy=profile.proxy,
             extra_env=extra_env,
-            timeout_s=300,
+            timeout_s=ARTIST_TURN_TIMEOUT_S,
             disallowed_tools=ARTIST_DISALLOWED_TOOLS,
             cancel_event=cancel_event,
         )
@@ -1082,8 +1087,8 @@ def _run_persistent_artist_turn(
         last_err = "\n".join(repair_reasons)
         if repair_round >= max_repair_rounds or not session_id:
             break
-        # Keep parallel artist sessions comfortably inside the MCP tool timeout envelope.
-        if repair_round >= 1 and (time.monotonic() - session_start) > 540.0:
+        # Keep parallel artist sessions comfortably inside the timeout envelope.
+        if repair_round >= 1 and (time.monotonic() - session_start) > ARTIST_SESSION_BUDGET_S:
             break
 
         cmd = (
@@ -1106,7 +1111,7 @@ def _run_persistent_artist_turn(
                 api_key=resolved_key,
                 proxy=profile.proxy,
                 extra_env=extra_env,
-                timeout_s=180,
+                timeout_s=ARTIST_REPAIR_TIMEOUT_S,
                 disallowed_tools=ARTIST_DISALLOWED_TOOLS,
                 cancel_event=cancel_event,
             )

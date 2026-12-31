@@ -61,7 +61,7 @@ def _read_complete_lines(path: Path, offset: int) -> tuple[list[str], int]:
     return [line for line in lines if line.strip()], offset + len(complete)
 
 
-def _activity_from_line(line: str) -> list[RolloutActivity]:
+def _activity_from_line(line: str, seen_errors: set[str] | None = None) -> list[RolloutActivity]:
     try:
         record = json.loads(line)
     except ValueError:
@@ -71,6 +71,7 @@ def _activity_from_line(line: str) -> list[RolloutActivity]:
     response = record.get("response")
     if not isinstance(response, dict):
         return []
+    seen = seen_errors if seen_errors is not None else set()
     ts = str(record.get("completedAt") or "")
     request_id = str(record.get("requestId") or "")
     duration_ms = int(record.get("durationMs") or 0)
@@ -110,6 +111,9 @@ def _activity_from_line(line: str) -> list[RolloutActivity]:
             )
 
     # Surface failed tool/MCP results (CLI emits tool.call.completed even for MCP isError=true).
+    # Each rollout record re-sends the whole conversation history; messageOffset is the global
+    # index of the first message in that list (messageCount == messageOffset + len(messages)),
+    # not a slice into the list.  Deduplicate by toolCallId so one failed call is reported once.
     request = record.get("request")
     messages = request.get("messages") if isinstance(request, dict) else None
     if isinstance(messages, list):
@@ -117,11 +121,18 @@ def _activity_from_line(line: str) -> list[RolloutActivity]:
             offset = int(request.get("messageOffset") or 0)
         except (TypeError, ValueError):
             offset = 0
-        if offset < 0:
-            offset = 0
-        for msg in messages[offset:]:
+        # messageOffset is the global index of the first message in the original conversation;
+        # the CLI re-sends the (possibly compacted) window in ``messages``. Only treat it as a
+        # slice when it is a valid index into this list (legacy/test records).
+        window = messages[offset:] if 0 < offset < len(messages) else messages
+        for msg in window:
             if not isinstance(msg, dict) or msg.get("role") != "tool" or msg.get("isError") is not True:
                 continue
+            call_id = str(msg.get("toolCallId") or "")
+            dedupe_key = call_id or (str(msg.get("toolName") or "tool") + ":" + str(msg.get("content") or "")[:120])
+            if dedupe_key in seen:
+                continue
+            seen.add(dedupe_key)
             err_content = msg.get("content")
             err_text = err_content if isinstance(err_content, str) else json.dumps(err_content, ensure_ascii=False)
             err_text = " ".join(str(err_text or "").split()).strip()
@@ -129,7 +140,7 @@ def _activity_from_line(line: str) -> list[RolloutActivity]:
                 RolloutActivity(
                     kind="tool_error", ts=ts,
                     tool=str(msg.get("toolName") or "tool"),
-                    call_id=str(msg.get("toolCallId") or ""),
+                    call_id=call_id,
                     text=err_text[:600] or "工具返回错误（isError=true）",
                     request_id=request_id,
                 )
@@ -150,9 +161,16 @@ def collect_rollout_activity(
     *,
     session_id: str = "",
     offsets: dict[str, int] | None = None,
+    seen_errors: set[str] | None = None,
 ) -> list[RolloutActivity]:
-    """Collect new activities from rollout files; pass offsets to make repeated calls incremental."""
+    """Collect new activities from rollout files; pass offsets to make repeated calls incremental.
+
+    ``seen_errors`` (optional, mutated in place) remembers toolCallIds whose isError result
+    was already emitted, so a long-running tail does not re-emit the same failure for every
+    later request.
+    """
     store = offsets if offsets is not None else {}
+    seen = seen_errors if seen_errors is not None else set()
     activities: list[RolloutActivity] = []
     for path in _rollout_files(Path(home_dir), session_id):
         key = str(path)
@@ -161,7 +179,7 @@ def collect_rollout_activity(
         if new_offset != start:
             store[key] = new_offset
         for line in lines:
-            activities.extend(_activity_from_line(line))
+            activities.extend(_activity_from_line(line, seen))
     return activities
 
 
@@ -184,6 +202,7 @@ class RolloutActivityTail:
         self.session_id = session_id
         self.interval_s = interval_s
         self.offsets = prime_rollout_offsets(self.home_dir, session_id=session_id)
+        self.seen_errors: set[str] = set()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -193,6 +212,7 @@ class RolloutActivityTail:
                 try:
                     for activity in collect_rollout_activity(
                         self.home_dir, session_id=self.session_id, offsets=self.offsets,
+                        seen_errors=self.seen_errors,
                     ):
                         callback(activity)
                 except Exception:  # noqa: BLE001 - capture failure must never break the turn

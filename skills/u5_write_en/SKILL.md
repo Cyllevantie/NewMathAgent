@@ -14,7 +14,7 @@ Write directly in English from verified equations, frozen numbers and figures fo
 
 ## 输入与产出
 
-- Inputs: `templates/<contest>/writing_guide.md`, `profile.json`, `roles.json`, `TASK_CONTRACT.json` (incl. `paper_document`), `DERIVATION_LEDGER.md`, `DATA_FREEZE.json`, `LITERATURE_LEDGER.json`, `AI_TOOL_USAGE.json` (if used), `figures/registry.json`, `U1..U4_DIGEST.json`, `result-values.tex`, `work/config/latex_packages.json`.
+- Inputs: `templates/<contest>/writing_guide.md`, `profile.json`, `roles.json`, `TASK_CONTRACT.json` (incl. `paper_document`), `DERIVATION_LEDGER.md`, `DATA_FREEZE.json`, `LITERATURE_LEDGER.json`, `AI_TOOL_USAGE.json` (if used), `figures/registry.json`, `U1..U4_DIGEST.json`, `result-values.tex`, `work/config/latex_packages.json` + `work/config/latex_packages.md` (organic macro guide).
 - Outputs: `work/paper/` LaTeX + `main.pdf` (with `outline.json` for MCM, `structure.json`, `figure_narrative.md`), `SUBMISSION_MANIFEST.json`, `U5_DIGEST.json`, and flat `产物/`. Optional packages load only when selected in the wizard.
 
 ## 工作流程
@@ -50,3 +50,10 @@ Write directly in English from verified equations, frozen numbers and figures fo
 ## 回合边界
 
 - Hand back after draft and write-gate readiness; do layout only on layout tickets and hand back after typesetting for delivery packaging.
+
+### Optional LaTeX package integration (organic rules)
+
+Follow the prompt section "Optional LaTeX packages enabled in this workspace (organic writing guide)" (also saved at `work/config/latex_packages.md`):
+- Use package-specific commands/environments ONLY for packages in that list. Prefer project wrappers `\corebox` (empheq), `\notedtable` (6 args, threeparttable), and `\scorebar` (gradbars) when enabled.
+- English `\threelinetable` has 5 args (`{caption}{colspec}{header}{body}{tab:label}`); for `tblr`/`rowcolor`/`threeparttable` use a normal `table` float with `\caption`/`\label{tab:...}` and keep `tblr` free of vertical bars.
+- Write vectors uniformly with `\bm` (when enabled), use `\cite` / `\citet` with `natbib`, and never change line spacing, font size, or margins inside body sections.

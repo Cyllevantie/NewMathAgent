@@ -2067,8 +2067,17 @@
 .wb-data-chart-base {
   position: absolute;
   inset: 0;
-  padding: 18px 22px;
   pointer-events: none;
+}
+
+.wb-chart-status {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  height: 100%;
+  pointer-events: auto;
+  color: var(--text-secondary);
 }
 
 .wb-data-chart-base svg,
@@ -2299,3 +2308,38 @@
   font-weight: 600;
   cursor: progress !important;
 }
+
+.wb-artboard-space { position: relative; flex: none; margin: auto; overflow: clip; }
+.wb-compact .wb-body { position: relative; }
+.wb-compact .wb-body > :is(.wb-left, .wb-right) {
+  position: absolute; z-index: 12; top: 0; bottom: 0; max-width: calc(100% - 26px);
+  box-shadow: var(--shadow-md);
+}
+.wb-compact .wb-left { left: 0; }
+.wb-compact .wb-right { right: 0; }
+.wb-compact .wb-body > .collapsed { display: none; }
+.wb-drawer-shade { z-index: 11; }
+.wb-compact .wb-topbar, .wb-compact .wb-top-left, .wb-compact .wb-top-right { flex-wrap: wrap; }
+.wb-compact .wb-top-left { flex: 1 1 100%; }
+.wb-compact .wb-top-left .wb-fig-select { margin: 0; min-width: 0; max-width: 100%; }
+.wb-compact .wb-top-right { flex: 1 1 auto; justify-content: flex-end; }
+.wb-compact .wb-statusbar { flex-wrap: wrap; padding-block: 3px; }
+.wb-status-group { min-width: 0; }
+.wb-status-group > span { color: var(--text-secondary); }
+@media (max-width: 600px) {
+  .wb-compact .wb-viewport { padding: 48px 12px 62px; }
+  .wb-compact .wb-floating-dock { max-width: calc(100% - 16px); }
+  .wb-compact .wb-status-group:nth-child(2) { display: none; }
+}
+
+.atlas-unified-dock.is-compact > :is(#atlas-palette-box-discrete, #atlas-palette-box-cmap) { display: none; }
+.atlas-appearance-toggle { max-width: calc(100% - 18px); margin: 4px 8px; }
+.atlas-appearance-toggle > .muted { min-width: 0; }
+.palette-pill-choice { display: inline-flex; align-items: center; cursor: pointer; gap: 3px; padding: 0; min-width: 0; color: inherit; background: transparent; border: 0; font: inherit; }
+.pal-pill:focus-within .pal-pill-mini, .cmap-pill:focus-within .pal-pill-mini { opacity: 1; }
+.atlas-card:focus-within .atlas-hover-actions { opacity: 1; pointer-events: auto; }
+@media (hover: none) {
+  .atlas-card .atlas-hover-actions { opacity: 1; pointer-events: auto; }
+}
+.atlas-mode-tabs { flex-wrap: wrap; }
+.atlas-filter-bar .input { min-width: 0; max-width: 100%; }

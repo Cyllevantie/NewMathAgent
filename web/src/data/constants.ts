@@ -93,6 +93,10 @@ export const THEMES: ThemeMeta[] = [
   { id: "blueprint", label: "蓝图工程", short: "蓝图", tag: "工程网", bg: "#0a1c34", surface: "#0d2340", dot: "#6fd3ff" },
   { id: "pixel", label: "像素复古", short: "像素", tag: "8-bit", bg: "#0a0e26", surface: "#121b40", dot: "#ffd23f" },
   { id: "editorial", label: "杂志编辑", short: "杂志", tag: "印刷刊", bg: "#e7dfcc", surface: "#fffdf6", dot: "#bf3222" },
+  { id: "warm-charcoal", label: "暖炭书案", short: "暖炭", tag: "护眼棕", bg: "#2b2622", surface: "#383330", dot: "#f7f5f0" },
+  { id: "studio-stone", label: "暖石纸感", short: "暖石", tag: "极简石", bg: "#f5f5f4", surface: "#ffffff", dot: "#292524" },
+  { id: "graphite-carbon", label: "石墨仪器", short: "石墨", tag: "纯灰台", bg: "#101214", surface: "#181c21", dot: "#00ca8e" },
+  { id: "retro-spec", label: "复古规格书", short: "规格", tag: "90年代", bg: "#fdfcf8", surface: "#ffffff", dot: "#1c3f6e" },
 ];
 
 export const PALETTES: Record<string, PaletteMeta> = {

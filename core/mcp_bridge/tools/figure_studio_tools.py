@@ -288,8 +288,11 @@ def handle_render_html_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> di
         preserve_html_height=(height_mm is None),
         run_dom_audit=True,
     )
+    blocking = [i for i in (res.geometry_issues or []) if str(i.get("severity", "major")) != "info"]
+    ok = bool(res.ok) and not blocking
     return {
-        "ok": res.ok,
+        "ok": ok,
+        "passed": ok,
         "pdf_path": res.pdf_path,
         "png_path": res.png_path,
         "width_mm": res.width_mm,
@@ -297,7 +300,7 @@ def handle_render_html_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> di
         "min_font_pt": res.min_font_pt,
         "geometry_issues": res.geometry_issues,
         "dom_audit": res.dom_audit,
-        "error": res.error,
+        "error": res.error or ("；".join(str(i.get("code") or i.get("description") or "geometry issue") for i in blocking[:4]) if blocking else ""),
     }
 
 

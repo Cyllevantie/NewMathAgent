@@ -197,12 +197,19 @@ export function ChatStream() {
   } = useStudio();
   const figStudio = useFigureStudio();
   const [chatWindowLimit, setChatWindowLimit] = useState(DEFAULT_CHAT_WINDOW);
+  const [expandedRepairs, setExpandedRepairs] = useState<Record<string, boolean>>({});
+  const [showHistoryFor, setShowHistoryFor] = useState("");
+  const hideRepairs = activeWork.status === "completed" && showHistoryFor !== activeWork.id;
+  const repairCount = activeWork.status === "completed" ? activeWork.messages.filter((message) => message.type === "repair").length : 0;
+  const toggleRepairExpand = useCallback((key: string) => {
+    setExpandedRepairs((cur) => ({ ...cur, [key]: !cur[key] }));
+  }, []);
   useEffect(() => {
     setChatWindowLimit(DEFAULT_CHAT_WINDOW);
   }, [activeWork.id]);
   const visibleChatMessages = useMemo(
-    () => activeWork.messages.filter((m) => m.type !== "steps"),
-    [activeWork.messages],
+    () => activeWork.messages.filter((message) => message.type !== "steps").filter((message) => !hideRepairs || message.type !== "repair"),
+    [activeWork.messages, hideRepairs],
   );
   const hiddenChatCount = Math.max(0, visibleChatMessages.length - chatWindowLimit);
   const renderedMessages = useMemo(
@@ -314,6 +321,12 @@ export function ChatStream() {
 
   return (
     <div className="chat-stream" id="chat-stream" ref={streamRef}>
+      {repairCount > 0 && (
+        <button type="button" className="btn btn-sm" aria-expanded={!hideRepairs}
+          onClick={() => setShowHistoryFor(hideRepairs ? activeWork.id : "")}>
+          {hideRepairs ? "展开返修记录" : "收起返修记录"} ({repairCount})
+        </button>
+      )}
       {hiddenChatCount > 0 && (
         <div className="log-window-bar chat-window-bar">
           <span className="muted">已折叠较早的 {hiddenChatCount} 条对话</span>
@@ -337,8 +350,12 @@ export function ChatStream() {
       )}
       {renderedMessages.map((m, idx) => {
         if (m.type === "repair") {
-          const visibleCodes = m.issueCodes.slice(0, 6);
+          const repairKey = `${m.stage}-${m.roundIndex}`;
+          const expanded = !!expandedRepairs[repairKey];
+          const visibleCodes = expanded ? m.issueCodes : m.issueCodes.slice(0, 6);
           const totalIssueCount = Math.max(m.issueCount || 0, m.issueCodes.length);
+          const hasMoreCodes = totalIssueCount > 6;
+          const summaryLong = (m.summary || "").length > 140;
           const rStatus = m.status || "active";
           const statusBadge = rStatus === "passed"
             ? <span className="badge badge-green">{stageLabel(m.stage)} · 第 {m.roundIndex} 轮 · 已通过</span>
@@ -358,18 +375,27 @@ export function ChatStream() {
                 </div>
                 {m.timestamp && <span className="muted mono" style={{ fontSize: 10.5 }}>{m.timestamp}</span>}
               </div>
-              {m.summary && <div className="repair-card-summary">{m.summary}</div>}
+              {m.summary && (
+                <div className="repair-card-summary-wrap">
+                  <div className={`repair-card-summary${summaryLong && !expanded ? " is-clamped" : ""}`}>{m.summary}</div>
+                  {summaryLong && (
+                    <button type="button" className="repair-card-toggle" onClick={() => toggleRepairExpand(repairKey)}>
+                      {expanded ? "收起全文" : "展开全文"}
+                    </button>
+                  )}
+                </div>
+              )}
               {m.issueCodes.length > 0 && (
                 <div className="repair-card-codes">
                   {visibleCodes.map((code) => (
-                    <span key={code} className="proposal-file-chip mono">
+                    <span key={code} className="proposal-file-chip mono" title={code}>
                       {code}
                     </span>
                   ))}
-                  {totalIssueCount > visibleCodes.length && (
-                    <span className="muted" style={{ fontSize: 11 }}>
-                      共 {totalIssueCount} 项
-                    </span>
+                  {hasMoreCodes && (
+                    <button type="button" className="repair-card-toggle" onClick={() => toggleRepairExpand(repairKey)}>
+                      {expanded ? "收起代码" : `展开全部 ${totalIssueCount} 项`}
+                    </button>
                   )}
                 </div>
               )}

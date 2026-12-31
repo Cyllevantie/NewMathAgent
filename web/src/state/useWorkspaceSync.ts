@@ -1,6 +1,6 @@
 /* Backend workspace bootstrap, monotonic snapshot hydration, and live SSE event synchronization. */
 
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   applyCountdownToMessages,
   backendFiguresToItems,
@@ -14,12 +14,12 @@ import {
 import {
   fetchCacheTelemetry,
   fetchDiscussionHistory,
-  fetchFigureTemplates,
   fetchWorkspaceArtifacts,
   fetchWorkspaceDetail,
   fetchWorkspaceDocuments,
   fetchWorkspaceFigures,
   fetchWorkspaceLogs,
+  fetchWorkspaceReviewTree,
   fetchWorkspaceRevisions,
   fetchWorkspaces,
   fetchWorkspaceStatus,
@@ -28,22 +28,46 @@ import {
   type WorkspaceVersions,
   subscribeWorkspaceEvents,
 } from "../api/client";
-import { mergeAtlasTemplates } from "../data/atlasCatalog";
 import { STAGES } from "../data/constants";
-import { createSeedWorks } from "../data/seedWorks";
 import { fmtLocalClock, nowHms } from "../lib/format";
 import { publishLiveThinking, setLiveThinkingTransport } from "../lib/liveThinkingBus";
 import type { AtlasTemplate, ConfirmCountdownState, StageId, StageLogEntry, WorkItem } from "../types/studio";
 import { repopConfirmOnWork } from "./workActions";
 
-// Keep the full stage history: the server can return every persisted line with full=1.
-const STAGE_LOG_CLIENT_LIMIT = 50000;
+// Keep a bounded recent window in the browser: older lines stay on the server (full=1 fetch on demand).
+const STAGE_LOG_CLIENT_LIMIT = 4000;
+// Inactive workspaces keep at most this many recent lines per stage until they are opened again.
+const STAGE_LOG_BG_LIMIT = 600;
 // Completed/idle workspaces only need a slow fallback poll; SSE and user actions drive live updates.
 // Observed 23,670 /versions scans and ~9% sustained CPU over 6.7 idle hours with 2s polling.
 const IDLE_POLL_INTERVAL_MS = 15000;
 function stageLogWindow(rows: StageLogEntry[]): StageLogEntry[] {
   if (rows.length <= STAGE_LOG_CLIENT_LIMIT) return rows;
   return rows.slice(-STAGE_LOG_CLIENT_LIMIT);
+}
+
+/* Shrink log arrays of workspaces that are not on screen so idle tabs don't hold tens of thousands
+   of row objects plus their memoized render trees in memory. Opened workspaces are re-hydrated
+   from the server, so trimming only drops the in-memory tail. */
+export function trimInactiveStageLogs(works: WorkItem[], activeId: string): WorkItem[] {
+  let changed = false;
+  const next = works.map((w) => {
+    if (w.id === activeId) return w;
+    const units = Object.keys(w.stageLogs) as StageId[];
+    let unitChanged = false;
+    const trimmed: WorkItem["stageLogs"] = { ...w.stageLogs };
+    for (const unit of units) {
+      const rows = w.stageLogs[unit];
+      if (rows && rows.length > STAGE_LOG_BG_LIMIT) {
+        trimmed[unit] = rows.slice(-STAGE_LOG_BG_LIMIT);
+        unitChanged = true;
+      }
+    }
+    if (!unitChanged) return w;
+    changed = true;
+    return { ...w, stageLogs: trimmed };
+  });
+  return changed ? next : works;
 }
 
 const seqIndexByArray = new WeakMap<StageLogEntry[], Set<number>>();
@@ -60,36 +84,72 @@ function stageArrayHasSeq(rows: StageLogEntry[] | undefined, seq: number): boole
   return index.has(seq);
 }
 
+function normalizeIncomingRow(l: StageLogEntry): StageLogEntry {
+  const ts = fmtLocalClock(l.ts);
+  return ts === l.ts ? l : { ...l, ts };
+}
+
 export function mergeStageLogs(
   current: WorkItem["stageLogs"],
   byUnit: Record<string, StageLogEntry[]> | undefined,
   afterSeq = 0,
 ): WorkItem["stageLogs"] {
   if (!byUnit) return current;
-  const merged = { ...current };
+  let merged: WorkItem["stageLogs"] | null = null;
+  const ensureMerged = () => {
+    if (!merged) merged = { ...current };
+    return merged;
+  };
   for (const unit of STAGES) {
-    const incoming = (byUnit[unit.id] || []).map((l) => ({ ...l, ts: fmtLocalClock(l.ts) }));
-    if (incoming.length === 0) continue;
+    const rawIncoming = byUnit[unit.id] || [];
+    if (rawIncoming.length === 0) continue;
     const existing = current[unit.id] || [];
-    if (incoming.every(l => l.seq)) {
-      // Only a confirmed HTTP cursor advances the lower bound. A newer SSE event
-      // can arrive ahead of a missed entry while the HTTP delta is in flight.
-      const last = incoming[incoming.length - 1].seq!;
-      merged[unit.id] = stageLogWindow([
-        ...existing.filter(l => l.seq && l.seq <= afterSeq), ...incoming,
-        ...existing.filter(l => l.seq && l.seq > last),
-      ]);
+    const existingBySeq = new Map<number, StageLogEntry>();
+    for (const row of existing) {
+      if (typeof row.seq === "number") existingBySeq.set(row.seq, row);
+    }
+    if (rawIncoming.every((l) => typeof l.seq === "number")) {
+      // Merge by sequence into a map while preserving existing object references for unchanged rows.
+      const bySeq = new Map<number, StageLogEntry>();
+      for (const row of existing) {
+        if (typeof row.seq === "number" && row.seq <= afterSeq) bySeq.set(row.seq, row);
+      }
+      for (const raw of rawIncoming) {
+        const seq = raw.seq as number;
+        const prev = bySeq.get(seq) || existingBySeq.get(seq);
+        // Keep existing row object reference whenever content matches -> React.memo stays effective.
+        if (prev && prev.text === raw.text && prev.tag === raw.tag && prev.level === raw.level) {
+          bySeq.set(seq, prev);
+        } else {
+          bySeq.set(seq, normalizeIncomingRow(raw));
+        }
+      }
+      const lastInSeq = rawIncoming[rawIncoming.length - 1].seq as number;
+      for (const row of existing) {
+        if (typeof row.seq === "number" && row.seq > lastInSeq) bySeq.set(row.seq, row);
+      }
+      const ordered = Array.from(bySeq.values()).sort((a, b) => (a.seq || 0) - (b.seq || 0));
+      const windowed = stageLogWindow(ordered);
+      if (!arraysShallowEqual(windowed, existing)) ensureMerged()[unit.id] = windowed;
       continue;
     }
+
     const seenSeq = new Set<number>();
     const seenText = new Set<string>();
-    const combined: typeof existing = [];
-    for (const item of [...existing, ...incoming]) {
+    const combined: StageLogEntry[] = [];
+    for (const item of existing) {
       if (typeof item.seq === "number") {
         if (seenSeq.has(item.seq)) continue;
         seenSeq.add(item.seq);
-        const key = `${item.ts}|${item.text}`;
-        seenText.add(key);
+        seenText.add(`${item.ts}|${item.text}`);
+      }
+      combined.push(item);
+    }
+    for (const raw of rawIncoming) {
+      const item = normalizeIncomingRow(raw);
+      if (typeof item.seq === "number") {
+        if (seenSeq.has(item.seq)) continue;
+        seenSeq.add(item.seq);
       } else {
         const key = `${item.ts}|${item.text}`;
         if (seenText.has(key)) continue;
@@ -97,20 +157,26 @@ export function mergeStageLogs(
       }
       combined.push(item);
     }
-    // Keep sequenced rows in strict seq order; place unsequenced rows by their timestamp rather than
-    // appending them at the end (appending stale unsequenced rows pulls auto-scroll to old content).
     const tsMs = (v: unknown) => { const t = Date.parse(String(v || "")); return Number.isFinite(t) ? t : 0; };
     const seqRows = combined.filter((l) => typeof l.seq === "number").sort((a, b) => (a.seq || 0) - (b.seq || 0));
     const noSeqRows = combined.filter((l) => typeof l.seq !== "number").sort((a, b) => tsMs(a.ts) - tsMs(b.ts));
     const lastSeqTime = seqRows.length ? tsMs(seqRows[seqRows.length - 1].ts) : 0;
-    const ordered: typeof existing = [
+    const ordered = [
       ...noSeqRows.filter((l) => !lastSeqTime || tsMs(l.ts) <= lastSeqTime),
       ...seqRows,
       ...noSeqRows.filter((l) => Boolean(lastSeqTime) && tsMs(l.ts) > lastSeqTime),
     ];
-    merged[unit.id] = stageLogWindow(ordered);
+    const windowed = stageLogWindow(ordered);
+    if (!arraysShallowEqual(windowed, existing)) ensureMerged()[unit.id] = windowed;
   }
-  return merged;
+  return merged || current;
+}
+
+function arraysShallowEqual(a: StageLogEntry[], b: StageLogEntry[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return false;
+  return true;
 }
 
 interface UseWorkspaceSyncArgs {
@@ -500,19 +566,17 @@ export function useWorkspaceSync({
   const logSeqRef = useRef(new Map<string, number>());
   const telemetryRefreshTimerRef = useRef<number | null>(null);
   const backendOnlineRef = useRef<boolean>(false);
+  const [workspaceListStatus, setWorkspaceListStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [lastWorkspaceSync, setLastWorkspaceSync] = useState(0);
+  const [detailStatusByWork, setDetailStatusByWork] = useState<Partial<Record<string, "ready" | "error">>>({});
+  const retryListRef = useRef<() => void>(() => {});
+  const retryWorkspaceList = useCallback(() => retryListRef.current(), []);
 
-  /* Load backend figure templates and workspaces on mount. */
+
+  /* Load workspaces on mount. Heavy figure template bundles are deferred to when the figure gallery
+     is opened (built-in atlas templates already cover the workbench until then). */
   useEffect(() => {
     let cancelled = false;
-    fetchFigureTemplates()
-      .then((tpls) => {
-        if (!cancelled && tpls.length > 0) setAtlasTemplates(mergeAtlasTemplates(tpls));
-      })
-      .catch(() => {});
-
-    // Eagerly prefetch figures for persisted active backend workspace at t=0 in parallel with workspace list.
-    const initialRealId = activeWorkId && !activeWorkId.startsWith("work-") ? activeWorkId : "";
-    const prefetchedFigsPromise = initialRealId ? fetchWorkspaceFigures(initialRealId).catch(() => null) : Promise.resolve(null);
 
     let loading = false;
     const updateList = async () => {
@@ -523,6 +587,8 @@ export function useWorkspaceSync({
         const metas = await fetchWorkspaces();
         if (cancelled) return;
         backendOnlineRef.current = true;
+        setWorkspaceListStatus("ready");
+        setLastWorkspaceSync(Date.now());
         const current = worksRef.current;
         // Discard an old list if the user added/deleted a project while it was in flight.
         if (initialIds.size !== current.length || current.some(item => !initialIds.has(item.id))) return;
@@ -535,17 +601,13 @@ export function useWorkspaceSync({
           }
         }
         if (!metas.length) {
-          if (current.some(w => !w.isDemo)) {
-            const demos = createSeedWorks();
-            setWorks(demos);
-            setActiveWorkId(demos[0].id);
+          if (current.some((work) => !work.isDemo)) {
+            setWorks([]);
+            setActiveWorkId("");
           }
           return;
         }
-        const prefetchedFigs = initialRealId ? await prefetchedFigsPromise : null;
-        const mapped = metas.map(m =>
-          workspaceMetaToWorkItem(m, null, [], m.project_id === initialRealId && prefetchedFigs ? prefetchedFigs : []),
-        );
+        const mapped = metas.map((meta) => workspaceMetaToWorkItem(meta));
         const active = activeWorkRef.current;
         const byId = new Map(mapped.map(m => [m.id, m]));
         setWorks(prev => {
@@ -561,12 +623,17 @@ export function useWorkspaceSync({
           // Preserve local work created after the response, including a pending upload.
           return [...prev.filter(w => !w.isDemo && !byId.has(w.id) && !initialIds.has(w.id)), ...next];
         });
-        setActiveWorkId(prevId => byId.has(prevId) || !initialIds.has(prevId) ? prevId : mapped[0].id);
+        setActiveWorkId(prevId => byId.has(prevId) ? prevId : mapped[0].id);
       } catch {
-        // A transient failure keeps the existing list. The timer also retries a failed initial load.
+        if (!cancelled) setWorkspaceListStatus("error");
       } finally {
         loading = false;
       }
+    };
+    retryListRef.current = () => {
+      if (loading) return;
+      setWorkspaceListStatus("loading");
+      void updateList();
     };
     void updateList();
     const timer = window.setInterval(updateList, 8000);
@@ -574,6 +641,7 @@ export function useWorkspaceSync({
     window.addEventListener("focus", updateList);
     return () => {
       cancelled = true;
+      retryListRef.current = () => {};
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", updateList);
       window.removeEventListener("focus", updateList);
@@ -585,10 +653,21 @@ export function useWorkspaceSync({
       const nextSeq = (refreshSeqRef.current.get(projectId) || 0) + 1;
       refreshSeqRef.current.set(projectId, nextSeq);
 
-      // Fetch a fast tail window per stage (~400 rows/stage, ~250KB vs 15MB full dump) so opening heavy
-      // workspaces never blocks JSON parsing or main-thread rendering; StageRunLog can fetch full logs on demand.
-      const logPromise = fetchWorkspaceLogs(projectId, 400, 0, false);
+      // The log panel can request earlier entries. Keep the initial response small.
+      const logPromise = fetchWorkspaceLogs(projectId, 120, 0, false).then(
+        (value) => ({ value }),
+        () => null,
+      );
       const figPromise = fetchWorkspaceFigures(projectId);
+      const reviewTreePromise = fetchWorkspaceReviewTree(projectId);
+      void reviewTreePromise
+        .then((tree) => {
+          if (refreshSeqRef.current.get(projectId) !== nextSeq) return;
+          setWorks((prev) =>
+            prev.map((item) => (item.id === projectId ? { ...item, reviewTree: tree } : item)),
+          );
+        })
+        .catch(() => {});
 
       // Ultra-fast early figure hydration (~25ms) so Figure Workbench / aside shows real figures immediately.
       void figPromise
@@ -618,7 +697,14 @@ export function useWorkspaceSync({
         incompleteRef.current.delete(projectId);
       }
       const detail = detRes.status === "fulfilled" ? detRes.value : null;
-      if (!detail) return;
+      if (!detail) {
+        setDetailStatusByWork((prev) => ({ ...prev, [projectId]: "error" }));
+        return;
+      }
+      setDetailStatusByWork((prev) => ({
+        ...prev,
+        [projectId]: [artRes, figRes, histRes, docRes, revRes].some((result) => result.status === "rejected") ? "error" : "ready",
+      }));
       const hydrated = workspaceMetaToWorkItem(
         detail.workspace,
         detail,
@@ -638,6 +724,7 @@ export function useWorkspaceSync({
           return {
             ...hydrated,
             stageLogs: item.stageLogs,
+            reviewTree: item.reviewTree,
             messages: histRes.status === "rejected"
               ? [...hydrated.messages, ...item.messages.filter((m) => m.type !== "steps" && m.type !== "confirm")]
               : mergedMessages,
@@ -658,8 +745,13 @@ export function useWorkspaceSync({
 
       // Stage 2: merge full stage logs asynchronously when ready without blocking interactive UI.
       void logPromise
-        .then((logData) => {
+        .then((result) => {
           if (refreshSeqRef.current.get(projectId) !== nextSeq) return;
+          if (!result) {
+            incompleteRef.current.add(projectId);
+            return;
+          }
+          const logData = result.value;
           logSeqRef.current.set(projectId, logData.next_seq);
           setWorks((prev) =>
             prev.map((item) => {
@@ -683,6 +775,13 @@ export function useWorkspaceSync({
     },
     [setWorks],
   );
+
+  /* Trim log tails of workspaces that are not on screen so switching threads does not keep every
+     previously-viewed log dump pinned in memory. */
+  useEffect(() => {
+    if (!activeWorkId) return;
+    setWorks((prev) => trimInactiveStageLogs(prev, activeWorkId));
+  }, [activeWorkId, setWorks]);
 
   /* Always hydrate active backend workspace on switch/reconnect and subscribe to SSE stream. */
   useEffect(() => {
@@ -714,6 +813,7 @@ export function useWorkspaceSync({
 
     // Coalesce bursty SSE events (especially rapid `log` bursts) into a short batch
     // so React never re-renders the entire workspace per individual log line.
+    let lastReviewTreeFetchAt = 0;
     let sseQueue: Array<{ evName: string; data: Record<string, unknown> }> = [];
     let sseFlushTimer: number | null = null;
     const flushSseQueue = () => {
@@ -784,6 +884,22 @@ export function useWorkspaceSync({
           evName === "deliverables_packaged"
         ) {
           refreshBackendWorkspace(w.id).catch(() => {});
+        }
+
+        if (
+          evName === "judge_started" ||
+          evName === "judge_verdict" ||
+          evName === "u2_review" ||
+          evName === "stage_review"
+        ) {
+          const nowMs = Date.now();
+          if (nowMs - lastReviewTreeFetchAt > 2000) {
+            lastReviewTreeFetchAt = nowMs;
+            void fetchWorkspaceReviewTree(w.id).then((tree) => {
+              if (cancelled) return;
+              setWorks((prev) => prev.map((item) => (item.id === w.id ? { ...item, reviewTree: tree } : item)));
+            }).catch(() => {});
+          }
         }
 
         sseQueue.push({ evName, data });
@@ -862,6 +978,13 @@ export function useWorkspaceSync({
         const update = logs.status === "fulfilled" ? logs.value : null;
         const l = update?.data;
         if (next.telemetry !== versions.telemetry) scheduleTelemetryRefresh();
+        if (l && next.logs !== versions.logs && Date.now() - lastReviewTreeFetchAt > 4000) {
+          lastReviewTreeFetchAt = Date.now();
+          void fetchWorkspaceReviewTree(w.id).then((tree) => {
+            if (cancelled) return;
+            setWorks((prev) => prev.map((item) => (item.id === w.id ? { ...item, reviewTree: tree } : item)));
+          }).catch(() => {});
+        }
         if (d || f || l) setWorks(prev => prev.map(item => {
           if (item.id !== w.id) return item;
           const assets = (d || f) && workspaceMetaToWorkItem({
@@ -919,7 +1042,11 @@ export function useWorkspaceSync({
     () => ({
       refreshBackendWorkspace,
       backendOnlineRef,
+      workspaceListStatus,
+      lastWorkspaceSync,
+      retryWorkspaceList,
+      detailStatusByWork,
     }),
-    [refreshBackendWorkspace],
+    [refreshBackendWorkspace, workspaceListStatus, lastWorkspaceSync, retryWorkspaceList, detailStatusByWork],
   );
 }

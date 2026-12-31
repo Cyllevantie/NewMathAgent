@@ -44,10 +44,16 @@ _BASE_UNITS: dict[str, tuple[int, ...]] = {
     "g": (0, 1, 0, 0, 0, 0, 0),
     "t": (0, 1, 0, 0, 0, 0, 0),
     "s": (0, 0, 1, 0, 0, 0, 0),
+    "sec": (0, 0, 1, 0, 0, 0, 0),
     "min": (0, 0, 1, 0, 0, 0, 0),
     "h": (0, 0, 1, 0, 0, 0, 0),
+    "hr": (0, 0, 1, 0, 0, 0, 0),
+    "d": (0, 0, 1, 0, 0, 0, 0),
     "day": (0, 0, 1, 0, 0, 0, 0),
+    "days": (0, 0, 1, 0, 0, 0, 0),
     "yr": (0, 0, 1, 0, 0, 0, 0),
+    "year": (0, 0, 1, 0, 0, 0, 0),
+    "years": (0, 0, 1, 0, 0, 0, 0),
     "a": (0, 0, 0, 1, 0, 0, 0),
     "k": (0, 0, 0, 0, 1, 0, 0),
     "mol": (0, 0, 0, 0, 0, 1, 0),
@@ -147,9 +153,27 @@ def _build_local_dict(var_names: list[str], positive: bool = False) -> dict[str,
     return local
 
 
+def _identifier_problem(var_names: list[str]) -> str:
+    """Reject LaTeX-style variable names (f_{h+1}) before SymPy throws a bare SyntaxError."""
+    bad = [str(v) for v in var_names if str(v) and not str(v).isidentifier()]
+    if not bad:
+        return ""
+    example = re.sub(r"[^A-Za-z0-9_]", "_", bad[0]) or "x_1"
+    return (
+        f"变量名必须是合法的 Python 标识符，检测到：{bad[:4]}。"
+        f"请改用 ASCII 标识符（例如 {example}），不要使用 LaTeX 下标（f_{{h+1}}）或花括号。"
+    )
+
+
 def _parse_math(expr_str: str, var_names: list[str], *, positive: bool = False, evaluate: bool = True) -> sp.Expr:
     local = _build_local_dict(var_names, positive=positive)
-    return parse_expr(str(expr_str), local_dict=local, transformations=_TRANSFORMS, evaluate=evaluate)
+    try:
+        return parse_expr(str(expr_str), local_dict=local, transformations=_TRANSFORMS, evaluate=evaluate)
+    except SyntaxError as exc:
+        raise ValueError(
+            f"表达式语法错误：{str(expr_str)[:120]!r} —— {exc}。"
+            "请使用 Python 语法：乘法写 *、幂写 **、下标写 ASCII 标识符（f_h1，不是 f_{h+1}）。"
+        ) from exc
 
 
 @_record_check
@@ -165,6 +189,8 @@ def handle_verify_derivation(ctx: MCPBridgeContext, args: dict[str, Any]) -> dic
 
     if not lhs_raw or not rhs_raw:
         return {"ok": False, "error": "Both lhs and rhs are required."}
+    if (problem := _identifier_problem(var_names)):
+        return {"ok": False, "error": problem}
 
     lhs = _parse_math(lhs_raw, var_names, positive=positive)
     rhs = _parse_math(rhs_raw, var_names, positive=positive)
@@ -233,7 +259,18 @@ def _parse_unit_dim(unit_str: str) -> tuple[int, ...]:
         return _BASE_UNITS[raw]
     # Parse compound units such as "kg*m/s^2" via SymPy expression over unit symbols.
     local = {k: sp.Symbol(f"__u_{k}") for k in _BASE_UNITS if k != "1"}
-    expr = parse_expr(raw.replace("^", "**"), local_dict=local, transformations=standard_transformations)
+    try:
+        expr = parse_expr(raw.replace("^", "**"), local_dict=local, transformations=standard_transformations)
+    except (SyntaxError, TypeError) as exc:
+        raise ValueError(f"无法解析单位 {unit_str!r}：{exc}") from exc
+    unknown = sorted(
+        sym.name.removeprefix("__u_") for sym in expr.free_symbols if sym not in local.values()
+    )
+    if unknown:
+        raise ValueError(
+            f"未知单位符号 {unknown}（'{unit_str}'）；可用别名如 s/sec/min/h/hr/d/day/yr、m/mm/cm/km、"
+            "kg/g、N/Pa/J/W/kW/kWh、Hz、mol、USD/CNY/RMB，请改用已知单位或写成已知单位的乘除幂组合"
+        )
     dim_map = {sym: _BASE_UNITS[k] for k, sym in local.items()}
     return _expr_dim(expr, dim_map)
 
@@ -295,20 +332,36 @@ def handle_check_dimensions(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict
     expected_unit = str(args.get("expected_unit") or "").strip()
     if not expr_raw or not isinstance(unit_map, dict):
         return {"ok": False, "error": "expr and unit_map dict are required."}
+    if (problem := _identifier_problem(list(unit_map.keys()))):
+        return {"ok": False, "error": problem}
 
     local = _build_local_dict(list(unit_map.keys()))
-    expr = parse_expr(expr_raw, local_dict=local, transformations=_TRANSFORMS, evaluate=False)
-    sym_dims = {local[k]: _parse_unit_dim(str(v)) for k, v in unit_map.items()}
+    expr = _parse_math(expr_raw, list(unit_map.keys()), evaluate=False)
+    try:
+        sym_dims = {local[k]: _parse_unit_dim(str(v)) for k, v in unit_map.items()}
+    except ValueError as exc:
+        return {"ok": True, "eq_id": eq_id, "verified": False, "error": f"unit_map 中有无法解析的单位：{exc}", "stage": "unit_map"}
 
     try:
         actual_dim = _expr_dim(expr, sym_dims)
     except ValueError as exc:
-        return {"ok": True, "eq_id": eq_id, "verified": False, "error": str(exc)}
+        msg = str(exc)
+        if msg.startswith("Missing unit for symbol"):
+            sym_name = msg.split("'")[1] if "'" in msg else msg
+            msg = (
+                f"表达式符号 '{sym_name}' 未在 unit_map 中给出单位（unit_map 仅含 {sorted(unit_map)}）；"
+                "请为表达式中的每个符号补齐单位"
+            )
+        return {"ok": True, "eq_id": eq_id, "verified": False, "error": msg, "stage": "unit_map"}
 
     verified = True
     mismatch = ""
     if expected_unit:
-        expected_dim = _parse_unit_dim(expected_unit)
+        try:
+            expected_dim = _parse_unit_dim(expected_unit)
+        except ValueError as exc:
+            return {"ok": True, "eq_id": eq_id, "verified": False,
+                    "error": f"expected_unit 无法解析：{exc}", "stage": "expected_unit"}
         if actual_dim != expected_dim:
             verified = False
             mismatch = f"Expression dimension {actual_dim} does not match expected '{expected_unit}' {expected_dim}"
@@ -333,6 +386,8 @@ def handle_check_property(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[s
 
     if not expr_raw or not isinstance(bounds, dict):
         return {"ok": False, "error": "expr and bounds dict {var: [low, high]} are required."}
+    if (problem := _identifier_problem(sorted(bounds.keys()))):
+        return {"ok": False, "error": problem}
 
     var_names = sorted(bounds.keys())
     expr = _parse_math(expr_raw, var_names, evaluate=False)

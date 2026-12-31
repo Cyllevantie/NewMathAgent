@@ -1,10 +1,9 @@
 /* Fixed sibling overlay rendering all open viewer windows and detached panels without remounting on navigation. */
 
+import { lazy, Suspense } from "react";
 import { PANEL_LABELS } from "../../data/constants";
 import { useStudio } from "../../state/StudioContext";
 import type { DetachablePanelId } from "../../types/studio";
-import { AtlasContent } from "../../views/AtlasView";
-import { FigureWorkbenchContent } from "../../views/FigureWorkbenchView";
 import { PortfolioContent } from "../../views/PortfolioView";
 import { FigureCandidatesModal } from "../workbench/FigureCandidatesModal";
 import { FiguresPanel } from "../workbench/FiguresPanel";
@@ -14,6 +13,9 @@ import { FigureViewerBody } from "./FigureViewerBody";
 import { FileViewerBody } from "./FileViewerBody";
 import { FloatingWindowFrame } from "./FloatingWindowFrame";
 import { Icon } from "../common/Icon";
+
+const AtlasContent = lazy(() => import("../../views/AtlasView").then((module) => ({ default: module.AtlasContent })));
+const FigureWorkbenchContent = lazy(() => import("../../views/FigureWorkbenchView").then((module) => ({ default: module.FigureWorkbenchContent })));
 
 function DetachedPanelBody({ panelId, workId }: { panelId: DetachablePanelId; workId?: string }) {
   const { works, activeWorkId, selectWork, viewerWindows, closeViewer } = useStudio();
@@ -36,8 +38,8 @@ function DetachedPanelBody({ panelId, workId }: { panelId: DetachablePanelId; wo
   else if (panelId === "files") body = <FilesPanel targetWork={boundWork} />;
   else if (panelId === "revisions") body = <RevisionsPanel targetWork={boundWork} />;
   else if (panelId === "portfolio") body = <PortfolioContent />;
-  else if (panelId === "figure-workbench") body = <FigureWorkbenchContent />;
-  else body = <AtlasContent />;
+  else if (panelId === "figure-workbench") body = <Suspense fallback={<div role="status">正在载入图工作台…</div>}><FigureWorkbenchContent /></Suspense>;
+  else body = <Suspense fallback={<div role="status">正在载入图集…</div>}><AtlasContent /></Suspense>;
   void viewerWindows;
   void closeViewer;
   if (!banner) return body;

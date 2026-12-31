@@ -10,6 +10,9 @@ const PERIODIC_CHECK_INTERVAL_MS = 30 * 60 * 1000;
 export function useUpdateState(showToast: (msg: string) => void) {
   const [updateStatus, setUpdateStatus] = useState<SystemUpdateStatus | null>(null);
   const [checking, setChecking] = useState(false);
+  const [updateCheckError, setUpdateCheckError] = useState("");
+  const [lastSuccessfulUpdateCheck, setLastSuccessfulUpdateCheck] = useState("");
+
   const [applying, setApplying] = useState(false);
   const [applyResult, setApplyResult] = useState<SystemUpdateApplyResult | null>(null);
   const [applyError, setApplyError] = useState("");
@@ -32,6 +35,8 @@ export function useUpdateState(showToast: (msg: string) => void) {
         const res = await checkSystemUpdate(force);
         if (!mountedRef.current) return res;
         setUpdateStatus(res);
+        setUpdateCheckError(res.ok ? "" : res.error || "未能联系更新服务");
+        if (res.ok) setLastSuccessfulUpdateCheck(res.checked_at || new Date().toISOString());
         if (res.ok && res.has_update && res.remote_sha) {
           if (lastNotifiedShaRef.current !== res.remote_sha) {
             lastNotifiedShaRef.current = res.remote_sha;
@@ -50,6 +55,7 @@ export function useUpdateState(showToast: (msg: string) => void) {
       } catch (err) {
         if (!mountedRef.current) return null;
         const msg = err instanceof Error ? err.message : "检查更新失败";
+        setUpdateCheckError(msg);
         if (!silent) {
           showToast(msg.includes("404") ? "当前后端进程尚未加载更新接口，重启本地服务后可用" : msg);
         }
@@ -111,6 +117,8 @@ export function useUpdateState(showToast: (msg: string) => void) {
     () => ({
       updateStatus,
       updateChecking: checking,
+      updateCheckError,
+      lastSuccessfulUpdateCheck,
       updateApplying: applying,
       updateApplyResult: applyResult,
       updateApplyError: applyError,
@@ -118,6 +126,6 @@ export function useUpdateState(showToast: (msg: string) => void) {
       applySystemUpdateNow: applyNow,
       clearUpdateResult,
     }),
-    [applyError, applyNow, applyResult, applying, checkNow, checking, clearUpdateResult, updateStatus],
+    [applyError, applyNow, applyResult, applying, checkNow, checking, clearUpdateResult, updateStatus, updateCheckError, lastSuccessfulUpdateCheck],
   );
 }

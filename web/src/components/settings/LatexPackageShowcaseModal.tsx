@@ -1,6 +1,7 @@
+import { useModalA11y } from "../../hooks/useModalA11y";
 /* Per-package LaTeX effect showcase modal: preview the selected optional package and toggle it in place. */
 
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { createPortal } from "react-dom";
 import katex from "katex";
 import type { LatexPackageOption } from "../../data/latexPackages";
@@ -18,7 +19,7 @@ const SHOWCASE_META: Record<string, { highlights: string[]; note?: string }> = {
     highlights: ["正文字距与标点微调，段落右缘更整齐", "减少 Overfull hbox，几乎不改变版式与页数"],
   },
   setspace: {
-    highlights: ["用 \\setstretch 统一全文行距", "长段落更通透，适合需要舒展排版的长篇论文"],
+    highlights: ["英文赛统一 1.25 倍行距；中文赛保留模板刚性行距不被覆盖", "正文禁止写 \\setstretch 改行距，避免页数与摘要溢出"],
   },
   mathtools: {
     highlights: ["dcases 让分段函数保持行间公式的字号", "mathclap 压缩宽公式下标，避免公式溢出页边"],
@@ -48,7 +49,7 @@ const SHOWCASE_META: Record<string, { highlights: string[]; note?: string }> = {
     highlights: ["表格纵向合并同组行", "适合模型家族、指标层级等分组展示"],
   },
   gradbars: {
-    highlights: ["\\gradbar / \\gradbarscolumn 在表格内嵌数据条、棒棒糖与热力格", "无需额外图片文件，适合结果对比表；仅在确实提升可读性时使用"],
+    highlights: ["项目封装宏 \\scorebar{数值}{最大值} 打印单色细条与数值", "只在 1–2 张结果对比表的单一指标列使用，比基线梯度一眼可辨"],
   },
   diagbox: {
     highlights: ["\\diagbox 生成对角线表头", "适合混淆矩阵、预测/真实交叉对比表"],
@@ -73,6 +74,12 @@ const SHOWCASE_META: Record<string, { highlights: string[]; note?: string }> = {
   },
   mhchem: {
     highlights: ["\\ce{} 化学式与反应方程式", "仅化学、环境、材料等题目按需使用"],
+  },
+  adjustbox: {
+    highlights: ["用 max width=\\linewidth 约束超宽矩阵/宽表不越界", "只收缩超宽部分，正常公式的字号完全不变"],
+  },
+  colortbl: {
+    highlights: ["\\rowcolor{black!5} 给最优/本文方法行加极浅底色", "黑白打印依然清晰，突出对比基准且每表最多高亮 1 行"],
   },
 };
 
@@ -356,7 +363,7 @@ function GradbarsPreview() {
           </div>
         ))}
       </div>
-      <div className="lpk-inline-note">\gradbar / \gradbarscolumn 直接在表格单元格内画数据条，无需额外图片文件</div>
+            <div className="lpk-inline-note">项目封装宏 \scorebar{"{0.94}{1}"} 同时打印单色细条与数值，全篇限 1–2 张对比表</div>
     </div>
   );
 }
@@ -530,6 +537,44 @@ function MhchemPreview() {
   );
 }
 
+function AdjustboxPreview() {
+  return (
+    <div className="lpk-math-sheet">
+      <div className="lpk-paper-tag">超宽矩阵自适应（不越右边距）</div>
+      <Tex display src="\mathbf{A}=\begin{bmatrix} a_{11} & a_{12} & a_{13} & a_{14} & a_{15} & a_{16} \\ a_{21} & a_{22} & a_{23} & a_{24} & a_{25} & a_{26} \end{bmatrix}" />
+      <div className="lpk-inline-note">\begin{"{adjustbox}"}{"{max width=\\linewidth}"} ... \end{"{adjustbox}"} 仅把超出栏宽的内容等比缩回栏宽以内</div>
+    </div>
+  );
+}
+
+function ColortblPreview() {
+  const rows = [
+    { name: "基线 A", v: "12.8", best: false },
+    { name: "基线 B", v: "10.4", best: false },
+    { name: "本文模型", v: "7.2", best: true },
+  ];
+  return (
+    <div>
+      <div className="lpk-table-caption">表 8　本文方法行浅底色强调</div>
+      <div className="lpk-gb-table" style={{ display: "block" }}>
+        {rows.map((r) => (
+          <div
+            key={r.name}
+            style={{
+              display: "grid", gridTemplateColumns: "2fr 1fr", padding: "5px 8px",
+              background: r.best ? "rgba(0,0,0,0.05)" : "transparent",
+              fontWeight: r.best ? 700 : 400,
+            }}
+          >
+            <span>{r.name}</span><span className="mono">{r.v}%</span>
+          </div>
+        ))}
+      </div>
+      <div className="lpk-inline-note">\rowcolor{"{black!5}"} 写在 \\midrule 之后的目标行首，整行淡灰不刺眼</div>
+    </div>
+  );
+}
+
 function PreviewFor({ id }: { id: string }) {
   switch (id) {
     case "microtype":
@@ -572,6 +617,10 @@ function PreviewFor({ id }: { id: string }) {
       return <XurlPreview />;
     case "mhchem":
       return <MhchemPreview />;
+    case "adjustbox":
+      return <AdjustboxPreview />;
+    case "colortbl":
+      return <ColortblPreview />;
     default:
       return <div className="lpk-inline-note">此宏包将在编译时按选项加载。</div>;
   }
@@ -583,14 +632,7 @@ export function LatexPackageShowcaseModal({
   onToggle,
   onClose,
 }: LatexPackageShowcaseModalProps) {
-  useEffect(() => {
-    if (!option) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [option, onClose]);
+  const ref = useModalA11y(Boolean(option), onClose);
 
   if (!option) return null;
   const meta = SHOWCASE_META[option.id] || { highlights: [option.description] };
@@ -605,7 +647,7 @@ export function LatexPackageShowcaseModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-card latex-pkg-modal">
+      <div ref={ref} className="modal-card latex-pkg-modal" tabIndex={-1}>
         <div className="latex-pkg-modal-head">
           <div style={{ minWidth: 0 }}>
             <div className="muted latex-pkg-modal-kicker">
@@ -645,8 +687,25 @@ export function LatexPackageShowcaseModal({
                 <li key={item}><Icon name="check" size={12} /> <span>{item}</span></li>
               ))}
             </ul>
+            {option.when ? (
+              <div className="latex-pkg-when" style={{ marginTop: 10, fontSize: 11.5, lineHeight: 1.5 }}>
+                <strong>适用内容场景：</strong>
+                <span className="muted">{option.when}</span>
+              </div>
+            ) : null}
+            {option.usage ? (
+              <div className="latex-pkg-usage" style={{ marginTop: 6, fontSize: 11, lineHeight: 1.5 }}>
+                <strong>推荐写法：</strong>
+                <code className="mono" style={{ wordBreak: "break-all" }}>{option.usage}</code>
+              </div>
+            ) : null}
+            {option.limits ? (
+              <div className="muted" style={{ marginTop: 4, fontSize: 11 }}>
+                使用配额：{option.limits}
+              </div>
+            ) : null}
             <div className="latex-pkg-sync-note">
-              这里的开关与外部勾选完全同步：勾选表示允许加载；实际是否使用由模型结合题目与全文判断，只在能加分时使用。
+              勾选后，系统会把「内容场景 → 精确宏签名 → 配额」写入写作提示词与 work/config/latex_packages.md；模型只在遇到对应内容时使用，未勾选宏包的专属命令会被机械门禁直接拦下。
             </div>
           </div>
         </div>

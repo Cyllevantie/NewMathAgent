@@ -48,10 +48,13 @@ export function Composer() {
     composerBusy,
     composerStatus,
     sendComposerMessage,
+    stopComposerGeneration,
     clearComposerDraft,
     getChatSubagentConfig,
   } = useStudio();
   const figStudio = useFigureStudio();
+  const failedRevisions = Object.entries(figStudio.composerRegenFailures)
+    .filter(([, revision]) => revision.workId === activeWork.id);
 
   const { draftText: text, setDraftText: setText } = useStudio();
   const [openPop, setOpenPop] = useState<"model" | "cache" | "token" | null>(null);
@@ -87,10 +90,7 @@ export function Composer() {
   }, [composerStatus.tone]);
 
   const handleSend = () => {
-    if (composerBusy) {
-      sendComposerMessage("");
-      return;
-    }
+    if (composerBusy) return;
     const workFigIds = new Set(activeWork.figures.map((f) => f.id));
     if (
       !activeWork.isDemo &&
@@ -121,6 +121,19 @@ export function Composer() {
 
   return (
     <div className="chat-composer" id="composer-drop-zone">
+      {failedRevisions.length > 0 && (
+        <div className="composer-retry-list" aria-label="需要重试的配图">
+          {failedRevisions.map(([key, failure]) => (
+            <div className="composer-retry" key={key}>
+              <div className="truncate" role="status" title={failure.error}>
+                <strong>{failure.title}</strong> · {failure.pending ? "正在重试…" : failure.error}
+              </div>
+              <button type="button" className="btn btn-sm" disabled={failure.pending} onClick={() => figStudio.retryComposerRegen(key)}>重试配图</button>
+              <button type="button" className="btn btn-ghost btn-sm" disabled={failure.pending} onClick={() => figStudio.dismissComposerRegen(key)} aria-label="移除此重试提示"><Icon name="x" size={12} /></button>
+            </div>
+          ))}
+        </div>
+      )}
       {composerQuotes.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
           {composerQuotes.map((q, qIdx) => (
@@ -373,7 +386,8 @@ export function Composer() {
             el.style.height = `${Math.max(42, Math.min(112, el.scrollHeight))}px`;
           }}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
+            if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+            if (e.key === "Enter" && !e.shiftKey && !composerBusy) {
               e.preventDefault();
               handleSend();
             }
@@ -448,7 +462,8 @@ export function Composer() {
               className={`composer-send-btn${hasDraft ? " is-ready" : ""}${composerBusy ? " is-busy" : ""}`}
               title={composerBusy ? "停止处理" : "发送指令"}
               aria-label={composerBusy ? "停止" : "发送"}
-              onClick={handleSend}
+              disabled={!composerBusy && !hasDraft}
+              onClick={composerBusy ? stopComposerGeneration : handleSend}
             >
               <i className="send-ico-arrow">
                 <svg viewBox="0 0 16 16">

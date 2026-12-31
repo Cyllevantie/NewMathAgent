@@ -259,10 +259,55 @@ class UnitLedger:
         return self._verdicts_dir / f"{safe}.verdict.json"
 
     def write_verdict(self, verdict: JudgeVerdict) -> Path:
-        """Persist a subject-bound AI judge verdict atomically."""
+        """Persist a subject-bound AI judge verdict atomically and append per-track history."""
         path = self.verdict_path(verdict.gate_name)
         atomic_write_bytes(path, (verdict.model_dump_json(indent=2) + "\n").encode("utf-8"))
+        if verdict.track_statuses:
+            self._append_verdict_history(verdict)
         return path
+
+    def _append_verdict_history(self, verdict: JudgeVerdict) -> None:
+        """Append immutable per-round track outcomes so the review tree can show history, not just latest."""
+        history_path = self._verdicts_dir / "history.jsonl"
+        key = (verdict.gate_name, verdict.round_index, verdict.created_at)
+        try:
+            if history_path.is_file():
+                with history_path.open("rb") as fh:
+                    fh.seek(max(0, history_path.stat().st_size - 65_536))
+                    tail = fh.read().decode("utf-8", errors="replace").splitlines()
+                for raw in reversed(tail[-60:]):
+                    try:
+                        row = json.loads(raw)
+                    except ValueError:
+                        continue
+                    if (row.get("gate_name"), row.get("round_index"), row.get("created_at")) == key:
+                        return
+            issues_by_track: dict[str, list[dict[str, Any]]] = {}
+            for issue in verdict.issues:
+                bucket = issues_by_track.setdefault(issue.track, [])
+                if len(bucket) < 8:
+                    bucket.append({
+                        "code": issue.code,
+                        "severity": issue.severity,
+                        "description": (issue.description or "")[:220],
+                    })
+            record = {
+                "gate_name": verdict.gate_name,
+                "unit": verdict.unit,
+                "status": verdict.status,
+                "round_index": verdict.round_index,
+                "created_at": verdict.created_at,
+                "track_statuses": verdict.track_statuses,
+                "track_summaries": {k: (v or "")[:600] for k, v in verdict.track_summaries.items()},
+                "issues_by_track": issues_by_track,
+                "reused_tracks": list(getattr(verdict, "reused_tracks", []) or []),
+            }
+            with history_path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+        except OSError as exc:
+            import logging
+
+            logging.getLogger(__name__).warning("Failed to append verdict history: %s", exc)
 
     def read_verdict(self, gate_name: str) -> JudgeVerdict | None:
         """Read a previously written gate verdict if available."""

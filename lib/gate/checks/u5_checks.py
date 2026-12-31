@@ -11,7 +11,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from lib.utils.ai_usage import ai_usage_declaration_advisories, is_ai_tool_bibitem
+from lib.utils.ai_usage import ai_usage_declaration_advisories
+from lib.validators.placeholders import find_placeholders
 from lib.paper_checks import content_issues
 from lib.publication import layout_review
 from lib.utils.receipt_ledger import receipt_ledger_issues
@@ -21,7 +22,7 @@ from lib.validators.latex_references import reference_error
 from lib.validators.prose_lint import lint as prose_lint
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_CITE_RE = re.compile(r"\\cite[a-zA-Z]*(?:\[[^\]]*\])?\{([^}]+)\}")
+_CITE_RE = re.compile(r"\\cite[a-zA-Z]*(?:\s*\[[^\]]*\])*\s*\{([^}]+)\}")
 _PROOF_ENV_RE = re.compile(r"^\\begin\{(theorem|lemma|proposition|corollary|proof)\}")
 _PARAGRAPH_STOP_RE = re.compile(r"\n\s*\n|\\(?:(?:sub)*section|chapter)\b|\\end\{")
 _PROOF_CLAIM_RE = re.compile(
@@ -145,30 +146,22 @@ def check_citation_ledger(root: Path) -> int:
                 if k:
                     cited_keys.add(k)
 
-    refs_path = root / "paper" / "references.tex"
-    ai_bib_keys: set[str] = set()
-    if refs_path.is_file():
-        refs_clean = _strip_tex_comments(refs_path.read_text(encoding="utf-8", errors="replace"))
-        for m in re.finditer(r"\\bibitem(?:\[[^\]]*\])?\{([^}]+)\}([^\n]*)", refs_clean):
-            key_m, rest_m = m.group(1).strip(), m.group(2)
-            if is_ai_tool_bibitem(m.group(0)) or key_m.lower().startswith("ai_tool"):
-                ai_bib_keys.add(key_m)
+    advisories: list[str] = []
+    for key in sorted(cited_keys):
+        entry = by_key.get(key)
+        if entry is None:
+            issues.append(f"论文引用 `\\cite{{{key}}}` 未在 LITERATURE_LEDGER.json 登记")
+            continue
 
     def _is_ai_ledger_entry(k: str, e: dict[str, Any]) -> bool:
         return (
-            k in ai_bib_keys
-            or k.lower().startswith("ai_tool")
+            k.lower().startswith("ai_tool")
             or str(e.get("category") or "").lower() == "ai_tool"
             or str(e.get("source") or "") == "ai_statement"
         )
 
-    advisories: list[str] = []
-    for key in sorted(cited_keys):
-        entry = by_key.get(key)
-        if entry is None and key not in ai_bib_keys:
-            issues.append(f"论文引用 `\\cite{{{key}}}` 未在 LITERATURE_LEDGER.json 登记")
-            continue
-
+    # AI tool entries are listed in references and excluded from the journal denominator,
+    # but they must be registered in the ledger and cited in the body like any other entry.
     lit_entries = [(k, e) for k, e in by_key.items() if not _is_ai_ledger_entry(k, e)]
     total = len(lit_entries)
     if total < 5:
@@ -411,8 +404,30 @@ def check_outline_contract(root: Path) -> int:
         contract_docs = read_task_documents(root)
     except ValueError as exc:
         return _emit("outline_check", "FAIL", [f"[MCM-S-00] TASK_CONTRACT paper_document 解析失败：{exc}"])
-    issues = [f"[MCM-S-00] {m}" for m in validate_outline_data(oo, contract_docs=contract_docs)]
+    expected_tasks, available_keys = _outline_contract_inputs(root)
+    issues = [f"[MCM-S-00] {m}" for m in validate_outline_data(
+        oo, expected_task_count=expected_tasks, result_keys_available=available_keys,
+        contract_docs=contract_docs)]
     return _emit("outline_check", "FAIL" if issues else "PASS", issues)
+
+
+def _outline_contract_inputs(root: Path) -> tuple[int | None, set[str] | None]:
+    """Read problem count and registered result keys so the outline contract can enforce them."""
+    expected = None
+    contract = _read_json(root / "reports" / "TASK_CONTRACT.json")
+    if isinstance(contract, dict):
+        problems = contract.get("problems") or contract.get("sub_questions") or contract.get("questions")
+        if isinstance(problems, list) and problems:
+            expected = len(problems)
+    available: set[str] | None = None
+    registry = _read_json(root / "results" / "registry.json")
+    if isinstance(registry, dict):
+        metrics = registry.get("metrics")
+        if isinstance(metrics, dict):
+            available = {str(k) for k in metrics}
+        elif isinstance(metrics, list):
+            available = {str(m.get("id")) for m in metrics if isinstance(m, dict) and m.get("id")}
+    return expected, available
 
 
 def _mcm_model_mentioned(plain_low: str, mname_low: str) -> bool:
@@ -432,8 +447,11 @@ def check_summary_contract(root: Path) -> int:
         return _emit("summary_contract_check", "NEEDS_INPUT", ["缺 paper/blocks/summary.tex"])
     import re
     raw = "\n".join(l.split("%", 1)[0] for l in sp.read_text(encoding="utf-8-sig", errors="replace").splitlines())
-    if re.search(r"<[^<>\n]{3,}>", raw):
-        return _emit("summary_contract_check", "PASS", [])
+    leftover = [token for _line, token in find_placeholders(raw)]
+    if leftover:
+        return _emit("summary_contract_check", "FAIL", [
+            f"[MCM-S-11] Summary 仍含模板占位符 {token} —— 必须改写为本题真实方法与结果" for token in leftover[:6]
+        ])
     oo = load_outline(root) or {}
     tasks = oo.get("tasks") or []
     sp_plan = oo.get("summary_plan") or {}
@@ -519,13 +537,32 @@ def check_deliverable_documents(root: Path) -> int:
             issues.append(f"[MCM-O-05] 交付文书 {did} 含展示公式环境——决策文档必须零公式")
         if dtype in ("memo", "letter", "flyer", "guidance", "brief") and re.search(r"\$[^$]+\$", txt):
             issues.append(f"[MCM-O-05] {dtype} 文书 {did} 含 $...$ 数学公式——请改用文字与单位数字")
-        if not re.search(r"<[^<>\n]{3,}>", txt):
+        leftover = [token for _line, token in find_placeholders(txt)]
+        if leftover:
+            issues.append(f"[MCM-S-09] 交付文书 {did} 仍含模板占位符 {', '.join(leftover[:4])} —— 必须改写为本题真实内容")
+        else:
             if not re.search(r"\\section\*\{[^{}]+\}", txt):
                 issues.append(f"[MCM-S-09] 交付文书 {did} 缺少独立的无编号标题（\\section*{{...}}）")
             aud = str(d.get("audience") or "").strip()
             if aud and aud.split()[0].lower() not in txt.lower():
                 advisories.append(f"[MCM-S-09] 交付文书 {did} 中未明显提及指定读者 {aud!r}")
     return _emit("deliverable_document_check", "FAIL" if issues else ("ADVISORY" if advisories else "PASS"), issues, advisories)
+
+
+def check_pdf_text_forensics(root: Path) -> int:
+    """Verify-phase: read the compiled PDF text back for residue, placeholders and caption length."""
+    pdf = root / "paper" / "main.pdf"
+    if not pdf.is_file():
+        return _emit("pdf_text_forensics", "NEEDS_INPUT", ["缺少编译后的 paper/main.pdf"])
+    from lib.validators.pdf_text_forensics import check as run_forensics
+    rep = run_forensics(root)
+    status = rep.get("status") or "UNVERIFIED"
+    if status == "UNVERIFIED":
+        return _emit("pdf_text_forensics", "UNVERIFIED", rep.get("issues") or [])
+    if status == "NEEDS_INPUT":
+        return _emit("pdf_text_forensics", "NEEDS_INPUT", rep.get("issues") or [])
+    return _emit("pdf_text_forensics", status, rep.get("issues") or [], rep.get("advisories") or [],
+                 metrics=rep.get("metrics") or {})
 
 
 def check_mcm_preflight(root: Path) -> int:
@@ -544,6 +581,7 @@ _HANDLERS = {
     "summary_contract_check": check_summary_contract,
     "deliverable_document_check": check_deliverable_documents,
     "mcm_pdf_preflight": check_mcm_preflight,
+    "pdf_text_forensics": check_pdf_text_forensics,
     "latex_references": check_references,
     "en_coverage_ai_report": check_en_coverage_ai_report,
     "impl_contract_mathproof": check_impl_contract_mathproof,

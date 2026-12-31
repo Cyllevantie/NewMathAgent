@@ -169,7 +169,9 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
     if not tex_path.is_file():
         return {"ok": False, "error": f"TeX file not found: {tex_file}"}
 
-    xelatex = shutil.which("xelatex")
+    from core.figures.tikz_engine import find_xelatex
+
+    xelatex = shutil.which("xelatex") or find_xelatex()
     if not xelatex:
         return {"ok": False, "status": "unavailable", "error": "xelatex executable not found on PATH."}
 
@@ -413,6 +415,8 @@ def handle_check_pdf_page(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.
         "total_pages": total,
         "checked_pages": checked_pages,
         "rendered_images": [os.path.relpath(p, ctx.ws.work_dir).replace("\\", "/") for p in rendered_paths],
+        "rendered_images_abs": [str(p.resolve()) for p in rendered_paths],
+        "image_read_hint": "Read rendered_images (relative to work/) or rendered_images_abs exactly as returned; do not construct artifact filenames.",
         "issues": issues,
     }
     return image_and_json_result(payload, rendered_paths, is_error=(exit_code == 2))

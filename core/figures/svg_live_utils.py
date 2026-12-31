@@ -399,18 +399,6 @@ def export_svg_to_pdf_and_png(
     ratio = art_h / max(1.0, float(art_w))
     eff_height_mm = round(max(24.0, min(240.0, float(width_mm) * ratio)), 2)
 
-    # Ensure root <svg> scales cleanly to fill the exact .fig box
-    cleaned_svg = re.sub(
-        r"<svg\b([^>]*)>",
-        lambda m: (
-            "<svg"
-            + re.sub(r"""\s*(?:width|height)\s*=\s*["'][^"']*["']""", "", m.group(1), flags=re.IGNORECASE)
-            + f' width="{art_w}" height="{art_h}" style="display:block;width:100%;height:100%;">'
-        ),
-        svg_text,
-        count=1,
-        flags=re.IGNORECASE,
-    )
     overlay_html = _render_annotations_overlay_html(annotations, art_w, art_h)
     wrapper_html = (
         "<!doctype html>\n<html lang='zh-CN'><head><meta charset='utf-8'/>\n"
@@ -419,9 +407,9 @@ def export_svg_to_pdf_and_png(
         "html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #FFFFFF; overflow: hidden; }\n"
         f".fig {{ position: relative; width: {art_w}px; height: {art_h}px; margin: 0; background: #FFFFFF; }}\n"
         f".svg-stage {{ position: relative; width: {width_mm:.2f}mm; height: {eff_height_mm:.2f}mm; }}\n"
-        f".svg-stage > svg {{ width: 100%; height: 100%; display: block; }}\n"
+        f".svg-stage > svg {{ width: 100% !important; height: 100% !important; display: block; }}\n"
         "</style>\n</head><body>\n"
-        f'<div class="svg-stage">{cleaned_svg}'
+        f'<div class="svg-stage">{svg_text}'
         + (
             f'<div style="position:absolute;inset:0;transform-origin:top left;'
             f'transform:scale({(width_mm * 96.0 / 25.4) / max(1.0, art_w):.5f});">{overlay_html}</div>'

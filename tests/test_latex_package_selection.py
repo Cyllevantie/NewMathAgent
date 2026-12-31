@@ -189,7 +189,9 @@ def test_cumcm_selected_packages_compile_and_assemble_preserves_config(tmp_path:
     log = (ws.paper_dir / "main.log").read_text(encoding="utf-8", errors="replace")
     for package in ("microtype", "setspace", "unicode-math", "multirow", "gradbars", "diagbox", "tabularray", "rotating", "cancel", "mhchem", "siunitx", "tcolorbox", "algorithm2e", "natbib"):
         assert package in log, package
-    assert "forest.sty" not in log and "tikz.sty" not in log
+    assert "forest.sty" not in log
+    # gradbars renders inline bars via TikZ internally; forest.sty must stay absent.
+    assert "tikz.sty" in log
 
 @pytest.mark.skipif(not shutil.which("xelatex"), reason="XeLaTeX is required")
 def test_cumcm_default_does_not_load_optional_packages(tmp_path: Path) -> None:

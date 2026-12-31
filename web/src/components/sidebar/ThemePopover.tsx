@@ -54,16 +54,22 @@ export function ThemePopover({ anchorEl, onClose }: ThemePopoverProps) {
       <div className="theme-pop-header">
         <span>界面主题</span>
       </div>
-      <div className="theme-grid">
+      <div className={`theme-grid${THEMES.length > 6 ? " is-many" : ""}`}>
         {THEMES.map((th, idx) => (
           <button
             key={th.id}
             type="button"
             className={`theme-option-card${theme === th.id ? " active" : ""}`}
             style={{ animationDelay: `${idx * 30}ms` }}
-            onClick={() => {
-              setTheme(th.id);
+            onClick={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              const x = e.clientX || Math.round(rect.left + rect.width / 2);
+              const y = e.clientY || Math.round(rect.top + rect.height / 2);
+              // Hide the popover synchronously BEFORE startViewTransition captures the old snapshot so
+              // there is no half-closed menu frozen inside the old-theme layer or abrupt disappearance.
+              if (popRef.current) popRef.current.style.display = "none";
               onClose();
+              setTheme(th.id, { x, y });
             }}
           >
             <div className="theme-swatch-bar" style={{ background: th.bg }}>

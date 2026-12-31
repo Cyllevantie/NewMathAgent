@@ -12,10 +12,11 @@ import {
   BASE_LATEX_PACKAGE_NOTE,
   LATEX_PACKAGE_CATEGORIES,
   LATEX_PACKAGE_OPTIONS,
+  LATEX_PACKAGE_PRESETS,
 } from "../data/latexPackages";
 import { fmtBytes } from "../lib/format";
 import { useStudio } from "../state/StudioContext";
-import type { ConfirmMode, ModelSettings } from "../types/studio";
+import type { ConfirmMode, DraftUploadItem, ModelSettings } from "../types/studio";
 import { Icon } from "../components/common/Icon";
 import { LatexPackageShowcaseModal } from "../components/settings/LatexPackageShowcaseModal";
 
@@ -83,6 +84,8 @@ export function NewSessionView() {
   const folderInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [fileConflicts, setFileConflicts] = useState<DraftUploadItem[]>([]);
+  const [uploadFeedback, setUploadFeedback] = useState("");
 
   const [modelDraft, setModelDraft] = useState<ModelSettings>(modelSettings);
   const [modelKeys, setModelKeys] = useState<ModelConfigDraftKeys>(createEmptyModelConfigKeys);
@@ -92,7 +95,7 @@ export function NewSessionView() {
   const [starting, setStarting] = useState(false);
   const [selectedLatexPackages, setSelectedLatexPackages] = useState<string[]>([]);
   const [previewPackageId, setPreviewPackageId] = useState<string | null>(null);
-  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({ "6": true });
   const isEnglishContest = newContest === "mcm" || newContest === "apmcm";
   const visibleLatexPackageOptions = LATEX_PACKAGE_OPTIONS;
   const visibleLatexPackageCategories = LATEX_PACKAGE_CATEGORIES;
@@ -102,10 +105,33 @@ export function NewSessionView() {
     : null;
 
   const toggleLatexPackage = (id: string) => {
-    setSelectedLatexPackages((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
+    setSelectedLatexPackages((prev) => {
+      const opt = LATEX_PACKAGE_OPTIONS.find((pkg) => pkg.id === id);
+      if (!prev.includes(id)) {
+        const next = new Set(prev);
+        next.add(id);
+        for (const req of opt?.requires || []) next.add(req);
+        return LATEX_PACKAGE_OPTIONS.filter((pkg) => next.has(pkg.id)).map((pkg) => pkg.id);
+      }
+      // Removing a package also removes packages that solely depend on it (e.g. mathtools is independent, keep it).
+      const dependents = LATEX_PACKAGE_OPTIONS.filter((pkg) => pkg.requires?.includes(id)).map((pkg) => pkg.id);
+      return prev.filter((item) => item !== id && !dependents.includes(item));
+    });
   };
+  const applyLatexPreset = (presetId: string) => {
+    const preset = LATEX_PACKAGE_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return;
+    const set = new Set(preset.packages);
+    for (const id of preset.packages) {
+      const opt = LATEX_PACKAGE_OPTIONS.find((pkg) => pkg.id === id);
+      for (const req of opt?.requires || []) set.add(req);
+    }
+    setSelectedLatexPackages(LATEX_PACKAGE_OPTIONS.filter((pkg) => set.has(pkg.id)).map((pkg) => pkg.id));
+  };
+  const activeLatexPresetId = LATEX_PACKAGE_PRESETS.find((preset) => {
+    if (preset.packages.length !== selectedLatexPackages.length) return false;
+    return preset.packages.every((id) => selectedLatexPackages.includes(id));
+  })?.id;
   const toggleSection = (key: string) => {
     setCollapsedSections((prev) => ({ ...prev, [key]: !prev[key] }));
   };
@@ -117,20 +143,43 @@ export function NewSessionView() {
     }
   }, [modelCustomized, modelSettings]);
 
-  const acceptFiles = (files: FileList | File[], append = false) => {
-    const arr = Array.from(files);
-    if (!arr.length) return;
-    const mapped = arr.map((f) => ({
-      name: (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name,
-      size: fmtBytes(f.size),
-      file: f,
-    }));
-    if (!append) {
-      setDraftUploads(mapped);
-      return;
+  const acceptFiles = (files: FileList | File[]) => {
+    const names = new Set([...draftUploads, ...fileConflicts].map((file) => file.name));
+    const added: DraftUploadItem[] = [];
+    const conflicts: DraftUploadItem[] = [];
+    for (const file of Array.from(files)) {
+      const name = file.webkitRelativePath || file.name;
+      const incoming = { name, size: fmtBytes(file.size), file };
+      (names.has(name) ? conflicts : added).push(incoming);
+      names.add(name);
     }
-    const existing = new Set(draftUploads.map((d) => d.name));
-    setDraftUploads([...draftUploads, ...mapped.filter((m) => !existing.has(m.name))]);
+    setDraftUploads((prev) => [...prev, ...added]);
+    setFileConflicts((prev) => [...prev, ...conflicts]);
+    setUploadFeedback(`已添加 ${added.length} 个文件${conflicts.length ? `，${conflicts.length} 个同名待处理` : ""}`);
+  };
+
+  const resolveFileConflicts = (choice: "replace" | "both" | "skip") => {
+    if (choice !== "skip") {
+      setDraftUploads((previous) => {
+        const byName = new Map(previous.map((file) => [file.name, file]));
+        for (const incoming of fileConflicts) {
+          let name = incoming.name;
+          if (choice === "both" && byName.has(name)) {
+            const dot = name.lastIndexOf(".");
+            const split = dot > name.lastIndexOf("/") ? dot : name.length;
+            let copy = 2;
+            do {
+              name = `${incoming.name.slice(0, split)} (${copy++})${incoming.name.slice(split)}`;
+            } while (byName.has(name));
+          }
+          byName.set(name, { ...incoming, name });
+        }
+        return [...byName.values()];
+      });
+    }
+    const action = { replace: "已替换", both: "已保留两份", skip: "已跳过" }[choice];
+    setUploadFeedback(`${action} ${fileConflicts.length} 个同名文件`);
+    setFileConflicts([]);
   };
 
   const buildEffectiveModelDraft = (): ModelSettings => ({
@@ -213,7 +262,8 @@ export function NewSessionView() {
   };
 
   return (
-    <div className="scroll-page">
+    <div className="new-session-page">
+      <div className="scroll-page">
       <div className="page-inner" style={{ maxWidth: 980, display: "flex", flexDirection: "column", gap: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
           <h1 style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: 24 }}>新建建模</h1>
@@ -269,7 +319,7 @@ export function NewSessionView() {
               collapsed={isCollapsed("2")}
               onToggle={() => toggleSection("2")}
               extra={draftUploads.length > 0 ? (
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDraftUploads([])}>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setDraftUploads([]); setFileConflicts([]); setUploadFeedback(""); }}>
                   清空列表
                 </button>
               ) : undefined}
@@ -292,7 +342,7 @@ export function NewSessionView() {
                       showToast("拖入的内容包含文件夹。请用“选择文件夹”上传整个目录，或单独拖入文件。");
                       return;
                     }
-                    if (e.dataTransfer.files?.length) acceptFiles(e.dataTransfer.files, true);
+                    if (e.dataTransfer.files?.length) acceptFiles(e.dataTransfer.files);
                   }}
                 >
                   <div style={{ fontWeight: 600, marginBottom: 4 }}>拖拽赛题文件到此处，或点击下方按钮选择文件 / 文件夹</div>
@@ -305,7 +355,7 @@ export function NewSessionView() {
                     multiple
                     style={{ display: "none" }}
                     onChange={(e) => {
-                      if (e.target.files) acceptFiles(e.target.files, true);
+                      if (e.target.files) acceptFiles(e.target.files);
                       e.target.value = "";
                     }}
                   />
@@ -316,7 +366,7 @@ export function NewSessionView() {
                     style={{ display: "none" }}
                     {...({ webkitdirectory: "" } as React.InputHTMLAttributes<HTMLInputElement>)}
                     onChange={(e) => {
-                      if (e.target.files) acceptFiles(e.target.files, false);
+                      if (e.target.files) acceptFiles(e.target.files);
                       e.target.value = "";
                     }}
                   />
@@ -344,6 +394,18 @@ export function NewSessionView() {
                   </div>
                 </div>
 
+                {uploadFeedback && <p className="muted" role="status">{uploadFeedback}</p>}
+                {fileConflicts.length > 0 && (
+                  <div className="upload-conflicts">
+                    <strong>发现同名文件</strong>
+                    <ul>{fileConflicts.map((file, index) => <li key={index}>{file.name} · {file.size}</li>)}</ul>
+                    <div className="upload-conflict-actions">
+                      <button type="button" className="btn btn-sm" onClick={() => resolveFileConflicts("replace")}>替换同名文件</button>
+                      <button type="button" className="btn btn-sm" onClick={() => resolveFileConflicts("both")}>保留两份</button>
+                      <button type="button" className="btn btn-sm" onClick={() => resolveFileConflicts("skip")}>跳过新版</button>
+                    </div>
+                  </div>
+                )}
                 <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
                   {draftUploads.map((f, idx) => (
                     <div
@@ -396,6 +458,7 @@ export function NewSessionView() {
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   <input
                     className="input"
+                    aria-label="作品名称"
                     placeholder="例如：2026 美赛 C 题 · 城市微电网"
                     value={newWorkName}
                     onChange={(e) => setNewWorkName(e.target.value)}
@@ -432,7 +495,7 @@ export function NewSessionView() {
                     { value: "auto", label: "全自动连续完成" },
                   ]}
                   onChange={(v) => setNewConfirmMode(v as ConfirmMode)}
-                  ariaLabel="推进方式"
+                  ariaLabel={newConfirmMode === "auto" ? "推进方式 · 全自动连续完成" : "推进方式 · 关键节点人工确认"}
                 />
               )}
             </div>
@@ -449,6 +512,7 @@ export function NewSessionView() {
               <div style={{ display: "flex", gap: 8 }}>
                 <input
                   className="input mono"
+                  aria-label="保存位置"
                   value={newOutputDir}
                   onChange={(e) => setNewOutputDir(e.target.value)}
                 />
@@ -485,10 +549,25 @@ export function NewSessionView() {
             {!isCollapsed("6") && (
               <>
                 <div className="muted" style={{ fontSize: 11.5, lineHeight: 1.5, marginBottom: 10 }}>
-                  {isEnglishContest
-                    ? BASE_LATEX_PACKAGE_NOTE
-                    : "基础包（ctex、fontspec、amsmath、amssymb、amsthm、booktabs、tabularx、caption、listings、hyperref 等）始终启用；以下可选宏包默认关闭。勾选只表示允许加载，不等于必须使用：模型会结合题目与全文判断是否采用，只在确实能加分时使用。"}
-                  勾选后会写入本工作区配置，未勾选的宏包不会被加载。点击每项右侧「效果」可查看排版示例并直接开关。
+                  {BASE_LATEX_PACKAGE_NOTE}
+                  {isEnglishContest ? "" : "点击每项右侧「效果」可查看排版示例、适用场景与精确签名并直接开关。"}
+                </div>
+                <div className="latex-pkg-presets" style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", marginBottom: 12 }}>
+                  <span className="muted" style={{ fontSize: 11.5, fontWeight: 600, marginRight: 2 }}>一键组合：</span>
+                  {LATEX_PACKAGE_PRESETS.map((preset) => {
+                    const active = activeLatexPresetId === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        className={`btn btn-sm ${active ? "btn-primary" : "btn-ghost"}`}
+                        title={preset.description}
+                        onClick={() => applyLatexPreset(preset.id)}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
                 </div>
                 {visibleLatexPackageCategories.map((category) => {
                   const options = visibleLatexPackageOptions.filter((pkg) => pkg.category === category);
@@ -523,11 +602,18 @@ export function NewSessionView() {
                                   <span className="muted" style={{ display: "block", fontSize: 11.5, lineHeight: 1.45, marginTop: 3 }}>
                                     {pkg.description}
                                   </span>
+                                  {pkg.when ? (
+                                    <span className="latex-pkg-when" style={{ display: "block", fontSize: 11, lineHeight: 1.45, marginTop: 3, opacity: 0.9 }}>
+                                      <strong style={{ fontWeight: 600 }}>适用：</strong>
+                                      {pkg.when}
+                                    </span>
+                                  ) : null}
                                 </span>
                               </label>
                               <button
                                 type="button"
                                 className="latex-pkg-preview-btn"
+                                aria-label={`查看 ${pkg.label} 的排版效果`}
                                 title={`查看 ${pkg.label} 的排版效果`}
                                 onClick={() => setPreviewPackageId(pkg.id)}
                               >
@@ -576,6 +662,7 @@ export function NewSessionView() {
           resetSignal={resetSignal}
           onMutateConfig={() => setModelCustomized(true)}
           collapsible
+          initiallyCollapsed
         />
 
         <LatexPackageShowcaseModal
@@ -585,21 +672,10 @@ export function NewSessionView() {
           onClose={() => setPreviewPackageId(null)}
         />
 
-        {/* Bottom action bar */}
-        <div
-          className="card"
-          style={{
-            position: "sticky",
-            bottom: 0,
-            zIndex: 8,
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 12,
-            flexWrap: "wrap",
-            padding: "12px 16px",
-          }}
-        >
+      </div>
+      </div>
+      <div className="new-session-footer">
+        <div className="card new-session-actions">
           <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <button
               type="button"
@@ -607,18 +683,16 @@ export function NewSessionView() {
               disabled={savingDefault || starting}
               onClick={() => void handleSaveAsDefault()}
             >
-              {savingDefault ? "保存中…" : "保存当前配置"}
+              {savingDefault ? "保存中…" : "设为新任务默认值"}
             </button>
             <span className="muted" style={{ fontSize: 12 }}>
-              {modelCustomized
-                ? "已为本次任务自定义模型配置；点左侧按钮可同步保存为默认配置"
-                : "当前沿用默认配置；修改后仅作用于本次论文"}
+              保存赛事、路径、推进方式与模型为全局默认。宏包选择用于本次任务。
             </span>
           </div>
           <button
             type="button"
             className="btn btn-primary"
-            disabled={starting || savingDefault || draftUploads.length === 0}
+            disabled={starting || savingDefault || draftUploads.length === 0 || fileConflicts.length > 0}
             title={draftUploads.length === 0 ? "请先上传题目附件（PDF/文本/表格或 .zip 赛题包）" : ""}
             onClick={() => void handleStart()}
           >

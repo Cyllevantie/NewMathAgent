@@ -80,6 +80,7 @@ export interface ModelConfigSectionsProps {
   resetSignal?: number;
   onMutateConfig?: () => void;
   collapsible?: boolean;
+  initiallyCollapsed?: boolean;
 }
 
 function isFigureCard(card: ModelCardItem): boolean {
@@ -174,9 +175,10 @@ export function ModelConfigSections({
   resetSignal = 0,
   onMutateConfig,
   collapsible = false,
+  initiallyCollapsed = false,
 }: ModelConfigSectionsProps) {
-  const [collapsedRouting, setCollapsedRouting] = useState(false);
-  const [collapsedGates, setCollapsedGates] = useState(false);
+  const [collapsedRouting, setCollapsedRouting] = useState(initiallyCollapsed);
+  const [collapsedGates, setCollapsedGates] = useState(initiallyCollapsed);
   const [expandedDrawers, setExpandedDrawers] = useState<Record<string, boolean>>({});
   const [artistsSplitOpen, setArtistsSplitOpen] = useState(false);
   const [visionSecondaryOpen, setVisionSecondaryOpen] = useState(Boolean(draft.visionSecondary?.modelId));
@@ -708,6 +710,7 @@ export function ModelConfigSections({
         cards={modelCards}
         titlePrefix={sectionNumbers.cards}
         collapsible={collapsible}
+        initiallyCollapsed={initiallyCollapsed}
         onAdd={() => {
           setEditingCard(null);
           setCardModalOpen(true);

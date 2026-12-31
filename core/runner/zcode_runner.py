@@ -36,16 +36,24 @@ MODEL_IDLE_TIMEOUT_S = 1_800.0
 
 
 def _idle_timeout_for_tools(active_tools: Any) -> float:
+    """Longest timeout needed by any active tool.
+
+    Observed run_o2: a turn held Bash + mcp_nma_U4_paperdraw_parallel and was killed at the
+    600s Bash fuse while the MCP call was still legitimately running. An active MCP tool
+    therefore wins over a parallel Bash call.
+    """
     names = []
     try:
         names = [str(name or "").strip().lower() for name in active_tools]
-    except RuntimeError:
+    except (RuntimeError, TypeError):
         names = []
-    if any(name == "bash" for name in names):
-        return BASH_IDLE_TIMEOUT_S
-    if any(names):
+    if not names:
+        return MODEL_IDLE_TIMEOUT_S
+    local_tools = {"bash", "read", "write", "edit", "multiedit", "glob", "grep", "todowrite", "todowrite",
+                   "task", "webfetch", "websearch", "skill", "notebookedit"}
+    if any(name not in local_tools for name in names):
         return MCP_IDLE_TIMEOUT_S
-    return MODEL_IDLE_TIMEOUT_S
+    return BASH_IDLE_TIMEOUT_S
 
 
 def _redact_secret(text: str, secret: str) -> str:

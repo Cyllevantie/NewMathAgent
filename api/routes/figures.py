@@ -110,6 +110,7 @@ class WorkbenchSaveRequest(BaseModel):
     scene: dict[str, Any] | None = None
     html_content: str | None = None
     svg_content: str | None = None
+    rendered_svg: str | None = None
     annotations: list[dict[str, Any]] = Field(default_factory=list)
     style_opts: dict[str, Any] = Field(default_factory=dict)
     rerun_script: bool = False
@@ -533,6 +534,7 @@ async def post_workspace_figure_workbench_save(
                 scene=body.scene,
                 html_content=body.html_content,
                 svg_content=body.svg_content,
+                rendered_svg=body.rendered_svg,
                 annotations=body.annotations,
                 style_opts=body.style_opts,
                 rerun_script=body.rerun_script,
@@ -542,8 +544,11 @@ async def post_workspace_figure_workbench_save(
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    _attach_paper_sync(ws, fig_id, res)
-    return {**res, "paper_synced": res["paper_synced"], "paper_sync_note": res["paper_sync_note"]}
+    if res["files"]["pdf"]:
+        await anyio.to_thread.run_sync(_attach_paper_sync, ws, fig_id, res)
+    else:
+        res.update(paper_synced=False, paper_sync_note="本次未生成 PDF")
+    return res
 
 
 @router.get("/api/workspaces/{project_id}/figures/{fig_id}/candidates")

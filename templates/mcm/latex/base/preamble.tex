@@ -35,6 +35,8 @@
 \newif\ifNMAtcolorbox \NMAtcolorboxfalse
 \newif\ifNMAnatbib \NMAnatbibfalse
 \newif\ifNMAxurl \NMAxurlfalse
+\newif\ifNMAadjustbox \NMAadjustboxfalse
+\newif\ifNMAcolortbl \NMAcolortblfalse
 \IfFileExists{base/latex_packages.tex}{\input{base/latex_packages.tex}}{}
 
 \usepackage[a4paper,top=1in,bottom=1in,left=1in,right=1in]{geometry}
@@ -69,7 +71,9 @@
 \fi
 \ifNMAbm
   \ifNMAunicodemath
-    \providecommand{\bm}[1]{\symbf{#1}}
+    \providecommand{\bm}{}
+    \renewcommand{\bm}[1]{\symbf{#1}}
+    \providecommand{\boldsymbol}[1]{\symbf{#1}}
   \else
     \usepackage{bm}
   \fi
@@ -101,6 +105,7 @@
 \usepackage{listings}
 \usepackage{caption}
 \usepackage{float}
+\usepackage{placeins,etoolbox,needspace}
 \ifNMAmakecell \usepackage{makecell} \fi
 \ifNMAthreeparttable \usepackage{threeparttable} \fi
 \ifNMAmultirow \usepackage{multirow} \fi
@@ -122,6 +127,8 @@
 \ifNMArotating
   \usepackage{rotating}
 \fi
+\ifNMAcolortbl \usepackage{colortbl} \fi
+\ifNMAadjustbox \usepackage{adjustbox} \fi
 \ifNMAgradbars
   \usepackage{gradbars}
 \fi
@@ -189,6 +196,8 @@
   \linespread{1.25}
 \fi
 \setlength{\emergencystretch}{1.5em}
+\clubpenalty=10000
+\widowpenalty=10000
 \raggedbottom
 
 \titleformat{\section}

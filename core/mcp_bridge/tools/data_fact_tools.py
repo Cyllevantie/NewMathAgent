@@ -194,7 +194,10 @@ def handle_profile_data(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str
         return {"ok": False, "error": "path is required."}
     target = _resolve_profile_target(ctx, rel)
     if not target.exists():
-        return {"ok": False, "error": f"Path not found inside workspace: {rel}"}
+        resolved = target.relative_to(ctx.ws.root).as_posix() if target.is_relative_to(ctx.ws.root) else str(target)
+        return {"ok": False, "error": f"Path not found inside workspace: {rel}",
+                "resolved": resolved,
+                "hint": "path 相对工作区根（如 产物/原始数据/data.csv）或 work/（如 ../产物/原始数据/data.csv）解析。"}
     if target.is_dir():
         exts: dict[str, int] = {}
         samples = []
@@ -355,7 +358,7 @@ def get_tool_specs() -> list[ToolSpec]:
             input_schema={
                 "type": "object",
                 "properties": {
-                    "path": {"type": "string"},
+                    "path": {"type": "string", "description": "Path relative to the workspace root (e.g. 产物/原始数据/data.csv) or to work/ (e.g. ../产物/原始数据/data.csv)."},
                     "sheet": {"type": "string"},
                     "max_rows": {"type": "integer", "default": 3, "maximum": 5},
                     "page": {"type": "integer", "minimum": 1, "description": "PDF page, starting at 1."},

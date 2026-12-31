@@ -23,7 +23,7 @@
 
 0. **全篇统筹、版位分层与模板预取（必先执行）**：
    - 通读 `TASK_CONTRACT.json`、`MODEL_DESIGN.md`、`U3_DIGEST.json` 并扫描 `results/` 明细数组；全量重跑时**严禁 grep 残留 `paper/sections/*.tex`** 沿用历史图号。
-   - **数量、版位与机理图预算**：按 `page_limit`（25/30 页）规划 **10–14 张高密度图**（1 张总技术路线图 + 物理/PDE/几何题配 **1–2 张 `kind="mechanism"` 机理图** + 8–12 张多联数据/空间/诊断图），标注 `placement`：`main`（7–9 张主图）与 `appendix`（3–5 张诊断/排程/扩展图，入 `\appfigure`）。
+   - **数量、版位与机理图预算**：按 `page_limit`（25/30 页）规划 **10–14 张高密度图**（1 张总技术路线图 + 物理/PDE/几何题配 **1–2 张 `kind="mechanism"` 机理图** + 8–12 张多联数据/空间/诊断图），标注 `placement`：正文优先，核心证据/检验/灵敏度图一律 `main`（国赛正文 10–12 张）；仅整页原始大表、完整推导或逐时段完整排程可放 `appendix`（0–1 张，硬上限 2 张，入 `\appfigure`）。
    - **领域标志图与密度红线**：按题型选标志图（物理/PDE：圆柱径向控制体机理图、高分辨率二维等高线相图、三维响应曲面、残差闭合图、龙卷风；运筹：路径、甘特、置信带曲线、收敛、云雨、哑铃）。`分类对比` ≤ 25%（≤3 张）、`空间与3D场` ≤ 3 张（避免全篇重复同一二维等高线场）、`折线趋势` ≤ 40%；**全宽 `single`（160mm）仅限连续场/三维曲面/机理图/空间网络/矩阵**，稀疏柱/线图改为多联图或收窄至 `115–135mm`，禁止连续 3 张机械重复同一 `panel_spec`。
    - 调用 `mcp_pick_figure_template(mode="plan_displays", figure_plan=[...], palette=..., cmap=...)` 自动去重并预取源码至 `figures/_template_refs/RECIPES_FOR_THIS_PAPER.md`。
    - **自主高对比配色与多物理量分色**：离散选 `cur_npg`/`cur_science`/`cur_okabe`/`cur_tol_vibrant`/`cur_cobalt_coral`/`cur_nejm`/`cur_teal_orange`；同一多联图展示**不同物理量**（如温度 $T$ 与含水率 $C$）严禁共用同一色带，应区分暖冷色带（温度用 `inferno`/`ylorrd`，水分/浓度用 `parula`/`mako`/`viridis`）；展示**同一物理量与同量程**的子图合并为 1 条共享色条（`shared_colorbar`）。
@@ -39,7 +39,7 @@
 
 ## 判据与自检
 
-- `FIGURE_PLAN.json` 与 `RECIPES_FOR_THIS_PAPER.md` 就绪；全篇 10–14 张图且 `main`/`appendix` 分层明确、跨家族不重复（分类柱状图 ≤3 张）、`registry.json` 含中文 `title`、`placement` 与 `template_id`。
+- `FIGURE_PLAN.json` 与 `RECIPES_FOR_THIS_PAPER.md` 就绪；全篇 10–14 张图且正文优先（`main` 为主，`appendix` ≤1 且硬上限 2）、跨家族不重复（分类柱状图 ≤3 张）、`registry.json` 含中文 `title`、`placement` 与 `template_id`。
 - `figure_sources_check` 0 硬编码数组且 100% 绑定 `results/` 或 `DATA_FREEZE.json`。
 - 矢量几何 + Live-DOM 通过：0 溢出/碰撞/越界、印刷字号 ≥8.0pt、无内部工程词或省略号截断。
 - 英文赛 PDF 0 中文残留，`latex_includes.tex` 路径 100% 存在，`FIGURE_PLAN.json` 全部规划项已产出或登记跳过原因。

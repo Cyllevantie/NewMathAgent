@@ -26,7 +26,8 @@ interface UseWindowsStateArgs {
   activeWorkRef: React.MutableRefObject<WorkItem>;
   atlasPalette: PaletteId;
   setWorks: React.Dispatch<React.SetStateAction<WorkItem[]>>;
-  setView: React.Dispatch<React.SetStateAction<ViewId>>;
+  view: ViewId;
+  setView: (view: ViewId) => void;
   composerRegionsRef: React.MutableRefObject<ComposerRegion[]>;
   setComposerRegions: React.Dispatch<React.SetStateAction<ComposerRegion[]>>;
   showToast: (msg: string) => void;
@@ -42,6 +43,7 @@ export function useWindowsState({
   activeWorkRef,
   atlasPalette,
   setWorks,
+  view,
   setView,
   composerRegionsRef,
   setComposerRegions,
@@ -275,9 +277,9 @@ export function useWindowsState({
           ),
         );
       }
-      setView((cur) => (cur === panelId ? "workbench" : cur));
+      if (view === panelId) setView("workbench");
     },
-    [activeWorkRef, setView, setWorks],
+    [activeWorkRef, setView, setWorks, view],
   );
 
   const focusDetachedPanel = useCallback((panelId: DetachablePanelId) => {
@@ -461,6 +463,7 @@ export function useWindowsState({
       prev.map((vw) => {
         let next = vw;
         patches.forEach((u) => {
+          if (vw.projectId && vw.projectId !== (u.projectId || activeWorkRef.current.id)) return;
           if (u.fileId && vw.fileId === u.fileId && u.content !== undefined) next = { ...next, content: u.content };
           if (u.winId && vw.id === u.winId && u.caption !== undefined) next = { ...next, caption: u.caption };
           if (u.figId && vw.figId === u.figId && !vw.artistId) {
@@ -476,7 +479,7 @@ export function useWindowsState({
         return next;
       }),
     );
-  }, []);
+  }, [activeWorkRef]);
 
   const focusComposerRegion = useCallback(
     (idx: number) => {

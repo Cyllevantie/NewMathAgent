@@ -2,8 +2,6 @@
 
 import katex from "katex";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ChartSvgStage } from "../atlas/TemplateVectorStage";
-import { renderChartSvg } from "../../lib/figures/chartSvg";
 import { computeEdgePath, renderIconSvg } from "../../lib/figures/flowchartSvg";
 import { derivePaletteTokens } from "../../lib/figures/paletteEngine";
 import { useFigureStudio } from "../../state/FigureStudioContext";
@@ -24,6 +22,9 @@ export type WbSelection =
 
 interface Props {
   item: WorkbenchItemState;
+  chartImage: string;
+  chartError: string;
+  retryChart: () => void;
   selection: WbSelection;
   onSelect: (sel: WbSelection) => void;
   tool: "select" | "connect";
@@ -63,6 +64,9 @@ function renderMathHtml(tex?: string): string {
 
 export function WorkbenchCanvas({
   item,
+  chartImage,
+  chartError,
+  retryChart,
   selection,
   onSelect,
   tool,
@@ -318,13 +322,6 @@ export function WorkbenchCanvas({
     return m;
   }, [scene]);
 
-  const dataChartSvg = useMemo(() => {
-    if (item.mode !== "data" || item.previewUrl) return "";
-    const ch = fs.charts.find((c) => c.id === item.chartId) || fs.charts[0];
-    if (!ch) return "";
-    return renderChartSvg(ch, tokens, item.styleOpts || {});
-  }, [item.mode, item.previewUrl, item.chartId, item.styleOpts, fs.charts, tokens]);
-
   const renderHandles = (kind: "node" | "group" | "annotation", id: string, rect: { x: number; y: number; w: number; h: number }) => (
     <>
       {(["nw", "ne", "sw", "se"] as const).map((corner) => (
@@ -335,10 +332,11 @@ export function WorkbenchCanvas({
 
   return (
     <div className="wb-viewport" id="wb-viewport" ref={viewportRef} onPointerDown={onViewportPointerDown}>
+      <div className="wb-artboard-space" style={{ width: Math.ceil(artW * zoom), height: Math.ceil(artH * zoom) + 24 }}>
       <div
         className={`wb-artboard-wrap${grayscale ? " grayscale-preview" : ""}`}
         id="wb-artboard-wrap"
-        style={{ transform: `scale(${zoom})` }}
+        style={{ position: "absolute", top: 24, left: 0, transformOrigin: "top left", transform: `scale(${zoom})` }}
       >
         <div className="wb-artboard-meta">
           <span>
@@ -657,12 +655,13 @@ export function WorkbenchCanvas({
             /* Mode B: Data Chart Base + Draggable Vector Overlays */
             <>
               <div className="wb-data-chart-base">
-                {item.previewUrl ? (
-                  <img src={item.previewUrl} alt={item.title} />
-                ) : item.chartId && fs.charts.find((c) => c.id === item.chartId)?.svg_file ? (
-                  <ChartSvgStage chartId={item.chartId} tokens={tokens} eager />
+                {!chartError && (chartImage || item.previewUrl) ? (
+                  <img src={chartImage || item.previewUrl} alt={item.title} />
                 ) : (
-                  <div style={{ width: "100%", height: "100%" }} dangerouslySetInnerHTML={{ __html: dataChartSvg }} />
+                  <div className="wb-chart-status" role="status">
+                    {chartError || "正在读取图表底图…"}
+                    {chartError && <button type="button" className="btn btn-sm" onClick={retryChart}>重新加载</button>}
+                  </div>
                 )}
               </div>
 
@@ -788,6 +787,7 @@ export function WorkbenchCanvas({
             </>
           )}
         </div>
+      </div>
       </div>
     </div>
   );

@@ -440,8 +440,18 @@ class OrchestratorEngine:
         if unit == "U1":
             return "Selected contest profile\n" + json.dumps(profile, ensure_ascii=False, sort_keys=True)
         template_id = str(profile.get("template") or profile.get("contest_id") or "cumcm")
-        guide = self.app_paths.contest_template_dir(template_id) / "writing_guide.md"
-        return guide.read_text(encoding="utf-8") if guide.is_file() else ""
+        guide_path = self.app_paths.contest_template_dir(template_id) / "writing_guide.md"
+        base_guide = guide_path.read_text(encoding="utf-8") if guide_path.is_file() else ""
+        # Inject organic package guidance into the static guide block so (a) U5 sees exact macros and
+        # scenarios for the workspace's selected set on every assembled turn, and (b) changing the
+        # selected package set changes the input fingerprint and never replays a stale cached draft.
+        from core.workspace.latex_packages import build_latex_package_guidance
+
+        lang = str(profile.get("lang") or profile.get("language") or "")
+        if not lang:
+            lang = "en" if template_id in ("mcm", "apmcm", "mcm_en") or "en" in template_id.lower() else "zh"
+        guidance = build_latex_package_guidance(load_selected_latex_packages(self.ws), lang=lang)
+        return (base_guide.rstrip() + "\n\n" + guidance) if guidance else base_guide
 
     def _compute_input_hash(self, unit: UnitId, focus_scope: list[str] | None, instruction: str = "") -> str:
         return self._input_fingerprints(unit, focus_scope, instruction)[0]
@@ -486,6 +496,19 @@ class OrchestratorEngine:
             builtin_path=self.app_paths.builtin_provider_config,
         )
         route = bind_turn_anchors(route, self.ws, active_ticket=active_ticket, scope_allowlist=scope_allowlist)
+        # On short repair-delta resume turns the static prompt prefix is not resent, so append a compact
+        # reminder of which optional LaTeX macros are loaded for U5 (prevents writing unselected package commands).
+        if unit == "U5" and resume_session_id and "STATIC_UNIT_SKILL" not in prompt:
+            from core.workspace.latex_packages import load_selected_latex_packages
+
+            sel = load_selected_latex_packages(self.ws)
+            prompt = (
+                prompt
+                + "\n\n[latex_packages_active] 当前工作区仅加载可选宏包："
+                + (", ".join(sel) if sel else "无（仅模板基础包）")
+                + "。返修时不要写未加载宏包的专属环境/命令（如未勾 algorithm2e 禁 \\begin{algorithm}、未勾 natbib 禁 \\citep），"
+                "也不要在正文中手动 \\usepackage 或改行距字号；完整宏包写法参考 work/config/latex_packages.md。\n"
+            )
         # Qualify tool instructions without rewriting identifiers inside reviewed JSON.
         blocks = re.split(r"(## Upstream Digest\n```json\n[^\n]*\n```)", prompt)
         prompt = "".join(block if i % 2 else model_tool_names(unit, block) for i, block in enumerate(blocks))

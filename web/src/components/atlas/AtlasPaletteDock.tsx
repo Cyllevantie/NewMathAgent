@@ -30,6 +30,7 @@ interface AtlasPaletteDockProps {
 }
 
 export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
   const fs = useFigureStudio();
   const [palSearch, setPalSearch] = useState("");
   const [palSource, setPalSource] = useState("all");
@@ -175,7 +176,15 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
 
   return (
     <section className="palette-dock-stack" id="atlas-palette-dock">
-      <div className="atlas-unified-dock">
+      <div className={appearanceOpen ? "atlas-unified-dock" : "atlas-unified-dock is-compact"}>
+        <button type="button" className="btn btn-sm atlas-appearance-toggle" aria-expanded={appearanceOpen} onClick={() => {
+          if (appearanceOpen) fs.setAtlasPanelMode(null);
+          setAppearanceOpen((open) => !open);
+        }}>
+          <Icon name="contrast" size={12} /> 配色与渐变
+          <span className="muted truncate">{fs.getPaletteName(fs.activePaletteId)} · {fs.getColormapName(fs.activeCmapId)}</span>
+          <Icon name={appearanceOpen ? "chevron-up" : "chevron-down"} size={12} />
+        </button>
         {/* Section 1: Discrete Scientific Palettes (Top: Favorites with active pinned first | Bottom: 数据图微调 + Actions) */}
         <div className="atlas-dock-section" id="atlas-palette-box-discrete">
         {displayedPalItems.length > 0 && (
@@ -189,6 +198,10 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
                   <div
                     key={p.id}
                     className={`pal-pill${isActive ? " active" : ""}`}
+
+                    title={isActive ? `${dispName}（再次点击取消选中）` : `${dispName} (${p.colors.join(", ")})`}
+                  >
+                    <button type="button" className="palette-pill-choice" aria-pressed={isActive}
                     onClick={() => {
                       if (isActive) {
                         setPalSelectedInBar(false);
@@ -197,14 +210,14 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
                         setPalSelectedInBar(true);
                       }
                     }}
-                    title={isActive ? `${dispName}（再次点击取消选中）` : `${dispName} (${p.colors.join(", ")})`}
-                  >
+                    >
                     <span className="pal-dots">
                       {p.colors.slice(0, 4).map((h, i) => (
                         <i key={i} style={{ background: h }} />
                       ))}
                     </span>
                     <span className="truncate">{dispName}</span>
+                    </button>
                     {!isFav && (
                       <button
                         type="button"
@@ -328,6 +341,9 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
                     key={cm.id}
                     className={`cmap-pill${isActive ? " active" : ""}`}
                     title={isActive ? `${dispName}（再次点击取消选中）` : dispName}
+
+                  >
+                    <button type="button" className="palette-pill-choice" aria-pressed={isActive}
                     onClick={() => {
                       if (isActive) {
                         setCmapSelectedInBar(false);
@@ -336,9 +352,10 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
                         setCmapSelectedInBar(true);
                       }
                     }}
-                  >
+                    >
                     <span className="cmap-grad" style={{ background: gradCss(barStops) }} />
                     <span className="truncate">{dispName.split(" ")[0]}</span>
+                    </button>
                     {!isFav && (
                       <button
                         type="button"

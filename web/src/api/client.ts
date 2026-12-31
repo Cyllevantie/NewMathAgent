@@ -327,6 +327,7 @@ export async function createWorkspace(params: {
   confirmMode: ConfirmMode;
   outputDir?: string;
   files: File[];
+  filePaths?: string[];
   latexPackages?: string[];
   teamNumber?: string;
 }): Promise<BackendWorkspaceMeta> {
@@ -341,8 +342,8 @@ export async function createWorkspace(params: {
     if (latexPackages) form.set("latex_packages", latexPackages);
     if (teamNumber) form.set("team_number", teamNumber);
     const snapshot = params.files.reduce((total, file) => total + file.size, 0) <= 16 * 1024 * 1024;
-    for (const f of params.files) {
-      form.append("files", await uploadPart(f, snapshot), f.webkitRelativePath || f.name);
+    for (const [index, f] of params.files.entries()) {
+      form.append("files", await uploadPart(f, snapshot), params.filePaths?.[index] || f.webkitRelativePath || f.name);
     }
     const res = await requestJson<{ workspace: BackendWorkspaceMeta }>("/api/workspaces", {
       method: "POST",
@@ -369,6 +370,28 @@ export async function fetchWorkspaceDetail(projectId: string): Promise<BackendWo
   return requestJson<BackendWorkspaceDetail>(`/api/workspaces/${encodeURIComponent(projectId)}?summary_only=true`);
 }
 
+export async function fetchWorkspaceLatexPackages(
+  projectId: string,
+): Promise<{ selected: string[]; guide_markdown: string }> {
+  return requestJson<{ selected: string[]; guide_markdown: string }>(
+    `/api/workspaces/${encodeURIComponent(projectId)}/latex-packages`,
+  );
+}
+
+export async function updateWorkspaceLatexPackages(
+  projectId: string,
+  selected: string[],
+): Promise<{ selected: string[]; guide_markdown: string; paper_config_file: string }> {
+  return requestJson<{ selected: string[]; guide_markdown: string; paper_config_file: string }>(
+    `/api/workspaces/${encodeURIComponent(projectId)}/latex-packages`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ selected }),
+    },
+  );
+}
+
 export async function deleteWorkspace(
   projectId: string,
 ): Promise<{ deleted: boolean; project_id: string }> {
@@ -383,6 +406,8 @@ export async function importWorkspaceZip(params: {
   name: string;
   contest: string;
   confirmMode: ConfirmMode;
+  outputDir?: string;
+  teamNumber?: string;
   latexPackages?: string[];
 }): Promise<BackendWorkspaceMeta> {
   const form = new FormData();
@@ -390,6 +415,8 @@ export async function importWorkspaceZip(params: {
   form.set("name", params.name);
   form.set("contest", params.contest);
   form.set("u1_confirm_mode", params.confirmMode);
+  if (params.outputDir) form.set("output_dir", params.outputDir);
+  if (params.teamNumber) form.set("team_number", params.teamNumber);
   if (params.latexPackages?.length) form.set("latex_packages", JSON.stringify(params.latexPackages));
   const res = await requestJson<{ workspace: BackendWorkspaceMeta }>("/api/workspaces/import", {
     method: "POST",
@@ -695,6 +722,13 @@ export interface WorkspaceVersions {
   workflow: string;
   logs: string;
   telemetry: string;
+}
+
+export function fetchWorkspaceReviewTree(projectId: string): Promise<import("../types/studio").ReviewTreeResponse> {
+  return requestJson<import("../types/studio").ReviewTreeResponse>(
+    "/api/workspaces/" + encodeURIComponent(projectId) + "/review-tree",
+    { cache: "no-store" },
+  );
 }
 
 export function fetchWorkspaceVersions(projectId: string): Promise<WorkspaceVersions> {

@@ -411,9 +411,20 @@ export function StageRunLog({
         >
           {thinkVisible ? "收起思维链" : `展开思维链${thinkCount ? ` · ${thinkCount}` : ""}`}
         </button>
-        <select aria-label="筛选阶段运行日志" value={filter} onChange={e => setFilter(e.target.value as Filter)}>
-          {Object.entries(filters).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
-        </select>
+        <div className="log-filter-seg" role="tablist" aria-label="筛选阶段运行日志">
+          {Object.entries(filters).map(([id, title]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={filter === id}
+              className={filter === id ? "active" : ""}
+              onClick={() => setFilter(id as Filter)}
+            >
+              {title}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="stage-log-shell">
         <div className="stage-detail-log-box" ref={logBoxRef}>

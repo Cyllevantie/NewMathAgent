@@ -29,7 +29,7 @@
    - 第六章按验证矩阵写检验设计/分问题结果/稳健边界：全篇 ≥2 种题型适配量化检验（优化题用可行性/复算/基线，预测题必有误差/残差，机理题用守恒/收敛），不强求 ±20% 或 R²。
 4. 文献建议 5–15 篇、GB/T 7714，`\cite{}` 100% 命中 `LITERATURE_LEDGER.json`；AI 声明置于参考文献之前、用官方固定句式。
 5. 初稿过 `--phase write` 机械门禁（`check_skeleton` + `prose_lint`）与 Wave 1（公式数值 ∥ 跨节一致），修复后过 Wave 2（按 plan 与验证矩阵审）。旧五段式、plan 外小节、缺 `results`、泛词标题会被判 FAIL；结构调整先改 `paper-plan.json` 再改 `.tex` 保持一致。
-6. 排版切低思考档位：`mcp_compile_tex(precompile_fix=True)` 查 `layout_drift_diff`，`mcp_check_pdf_page` 抽页验收，只调间距与浮体不改数值。可选宏包能加分才用。
+6. 按宏包指南用封装宏（未选包禁用，向量 `\bm`）；排版：`mcp_compile_tex(precompile_fix=True)` 查 `layout_drift_diff`，`mcp_check_pdf_page` 抽页验收，只调间距浮体不改数值。
 7. 过终验（`--phase verify`）由 `lib.delivery` 打包至 `产物/`，核对正文 ≤30 页、摘要 ≤1 页、附录含源程序、清单一致。
 
 ## 判据与自检

@@ -15,6 +15,8 @@ interface Props {
   onDeleteSelection: () => void;
   onEditingStylePulse: () => void;
   onApplySmartOp: (op: string) => void;
+  canApplySmartOp: boolean;
+  canRestyleChart: boolean;
   htmlDomSelection?: HtmlDomElementInfo | null;
   htmlDomCounts?: { editable: number; protected: number };
   onPatchHtmlDom?: (eid: string, patch: HtmlDomStylePatch, recordUndo?: boolean) => void;
@@ -67,6 +69,8 @@ export function WorkbenchInspector({
   onDeleteSelection,
   onEditingStylePulse,
   onApplySmartOp,
+  canApplySmartOp,
+  canRestyleChart,
   htmlDomSelection = null,
   htmlDomCounts,
   onPatchHtmlDom,
@@ -122,20 +126,41 @@ export function WorkbenchInspector({
     () => fs.charts.find((c) => c.id === item.chartId) || fs.charts[0],
     [fs.charts, item.chartId],
   );
+  const showSmart = canApplySmartOp && rightTab === "smart";
+  const historyButton = item.sourceWorkId && item.sourceFigId ? (
+    <button
+      type="button"
+      className="btn btn-sm btn-primary"
+      onClick={() =>
+        fs.openCandidatesModal({
+          workId: item.sourceWorkId!,
+          figId: item.sourceFigId!,
+          title: item.title,
+          paletteId: item.paletteId || fs.activePaletteId,
+          kind: item.mode === "data" ? "experiment" : "first_figure",
+        })
+      }
+    >
+      <Icon name="archive" size={12} /> 查看历史绘图
+    </button>
+  ) : null;
 
   return (
     <aside className={`wb-right${collapsed ? " collapsed" : ""}`}>
       <div className="wb-panel-tabs">
-        <button type="button" className={`wb-panel-tab${rightTab === "design" ? " active" : ""}`} onClick={() => setRightTab("design")}>
+        <button type="button" className={`wb-panel-tab${!showSmart ? " active" : ""}`} onClick={() => setRightTab("design")}>
           设计
         </button>
-        <button type="button" className={`wb-panel-tab${rightTab === "smart" ? " active" : ""}`} onClick={() => setRightTab("smart")}>
-          智能
-        </button>
+        {canApplySmartOp && (
+          <button type="button" className={`wb-panel-tab${showSmart ? " active" : ""}`} onClick={() => setRightTab("smart")}>
+            智能
+          </button>
+        )}
       </div>
 
       <div className="wb-right-body">
-        {rightTab === "smart" ? (
+        {!canApplySmartOp && historyButton && <div className="insp-section">{historyButton}</div>}
+        {showSmart ? (
           <div className="insp-section">
             <div className="insp-title">
               <span>全局一键精修</span>
@@ -184,24 +209,7 @@ export function WorkbenchInspector({
                   </button>
                 </>
               )}
-              {item.sourceWorkId && item.sourceFigId && (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-primary"
-                  style={{ marginTop: 6 }}
-                  onClick={() =>
-                    fs.openCandidatesModal({
-                      workId: item.sourceWorkId!,
-                      figId: item.sourceFigId!,
-                      title: item.title,
-                      paletteId: item.paletteId || fs.activePaletteId,
-                      kind: item.mode === "data" ? "experiment" : "first_figure",
-                    })
-                  }
-                >
-                  <Icon name="archive" size={12} /> 查看历史绘图
-                </button>
-              )}
+              {historyButton}
             </div>
           </div>
         ) : (item.mode === "html_live" || (item.mode === "data" && Boolean(item.svgContent) && Boolean(htmlDomSelection))) && !selAnn ? (
@@ -691,6 +699,7 @@ export function WorkbenchInspector({
                     <input
                       className="input mono"
                       value={selAnn.formula || ""}
+                      aria-label="KaTeX 公式"
                       placeholder="如 R^2 = 0.98"
                       onChange={(e) =>
                         fs.updateActiveWbItem((prev) => {
@@ -769,139 +778,143 @@ export function WorkbenchInspector({
                     </select>
                   </div>
                 )}
-                <div className="insp-field">
-                  <span className="insp-label">字体族</span>
-                  <select
-                    className="select"
-                    value={item.styleOpts?.fontFamily || "sans"}
-                    onChange={(e) =>
-                      fs.updateActiveWbItem(
-                        (prev) => ({ ...prev, styleOpts: { ...(prev.styleOpts || {}), fontFamily: e.target.value } }),
-                        true,
-                      )
-                    }
-                  >
-                    {FONTS.map((f) => (
-                      <option key={f.val} value={f.val}>
-                        {f.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="insp-grid-2">
-                  <div className="insp-pill-input">
-                    <span className="insp-pill-tag">字号</span>
-                    <input
-                      type="number"
-                      min={8}
-                      max={16}
-                      value={item.styleOpts?.fontSize || 11}
-                      onChange={(e) =>
-                        fs.updateActiveWbItem((prev) => ({
-                          ...prev,
-                          styleOpts: { ...(prev.styleOpts || {}), fontSize: Number(e.target.value) },
-                        }), true)
-                      }
-                    />
-                  </div>
-                  <div className="insp-pill-input">
-                    <span className="insp-pill-tag">线宽</span>
-                    <input
-                      type="number"
-                      step={0.2}
-                      min={1}
-                      max={4.5}
-                      value={item.styleOpts?.lineWidth || 2.2}
-                      onChange={(e) =>
-                        fs.updateActiveWbItem((prev) => ({
-                          ...prev,
-                          styleOpts: { ...(prev.styleOpts || {}), lineWidth: Number(e.target.value) },
-                        }), true)
-                      }
-                    />
-                  </div>
-                </div>
-                <div className="insp-grid-2">
-                  <div className="insp-field">
-                    <span className="insp-label">图例位置</span>
-                    <select
-                      className="select"
-                      value={item.styleOpts?.legendLoc || "upper-right"}
-                      onChange={(e) =>
-                        fs.updateActiveWbItem(
-                          (prev) => ({
+                {canRestyleChart ? (
+                  <>
+                    <div className="insp-field">
+                      <span className="insp-label">字体族</span>
+                      <select
+                        className="select"
+                        value={item.styleOpts?.fontFamily || "sans"}
+                        onChange={(e) =>
+                          fs.updateActiveWbItem(
+                            (prev) => ({ ...prev, styleOpts: { ...(prev.styleOpts || {}), fontFamily: e.target.value } }),
+                            true,
+                          )
+                        }
+                      >
+                        {FONTS.map((f) => (
+                          <option key={f.val} value={f.val}>
+                            {f.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="insp-grid-2">
+                      <div className="insp-pill-input">
+                        <span className="insp-pill-tag">字号</span>
+                        <input
+                          type="number"
+                          min={8}
+                          max={16}
+                          value={item.styleOpts?.fontSize || 11}
+                          onChange={(e) =>
+                            fs.updateActiveWbItem((prev) => ({
+                              ...prev,
+                              styleOpts: { ...(prev.styleOpts || {}), fontSize: Number(e.target.value) },
+                            }), true)
+                          }
+                        />
+                      </div>
+                      <div className="insp-pill-input">
+                        <span className="insp-pill-tag">线宽</span>
+                        <input
+                          type="number"
+                          step={0.2}
+                          min={1}
+                          max={4.5}
+                          value={item.styleOpts?.lineWidth || 2.2}
+                          onChange={(e) =>
+                            fs.updateActiveWbItem((prev) => ({
+                              ...prev,
+                              styleOpts: { ...(prev.styleOpts || {}), lineWidth: Number(e.target.value) },
+                            }), true)
+                          }
+                        />
+                      </div>
+                    </div>
+                    <div className="insp-grid-2">
+                      <div className="insp-field">
+                        <span className="insp-label">图例位置</span>
+                        <select
+                          className="select"
+                          value={item.styleOpts?.legendLoc || "upper-right"}
+                          onChange={(e) =>
+                            fs.updateActiveWbItem(
+                              (prev) => ({
+                                ...prev,
+                                styleOpts: {
+                                  ...(prev.styleOpts || {}),
+                                  legendLoc: e.target.value as NonNullable<WorkbenchItemState["styleOpts"]>["legendLoc"],
+                                },
+                              }),
+                              true,
+                            )
+                          }
+                        >
+                          <option value="upper-right">右上角</option>
+                          <option value="upper-left">左上角</option>
+                          <option value="bottom">底部水平</option>
+                          <option value="none">隐藏图例</option>
+                        </select>
+                      </div>
+                      <div className="insp-field">
+                        <span className="insp-label">网格线</span>
+                        <select
+                          className="select"
+                          value={item.styleOpts?.gridMode || "y"}
+                          onChange={(e) =>
+                            fs.updateActiveWbItem(
+                              (prev) => ({
+                                ...prev,
+                                styleOpts: {
+                                  ...(prev.styleOpts || {}),
+                                  gridMode: e.target.value as NonNullable<WorkbenchItemState["styleOpts"]>["gridMode"],
+                                },
+                              }),
+                              true,
+                            )
+                          }
+                        >
+                          <option value="y">柔和虚线</option>
+                          <option value="both">细实线</option>
+                          <option value="none">关闭网格</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="insp-field">
+                      <span className="insp-label">X 轴</span>
+                      <input
+                        className="input"
+                        value={item.styleOpts?.xlabel || ""}
+                        onChange={(e) =>
+                          fs.updateActiveWbItem((prev) => ({
                             ...prev,
-                            styleOpts: {
-                              ...(prev.styleOpts || {}),
-                              legendLoc: e.target.value as NonNullable<WorkbenchItemState["styleOpts"]>["legendLoc"],
-                            },
-                          }),
-                          true,
-                        )
-                      }
-                    >
-                      <option value="upper-right">右上角</option>
-                      <option value="upper-left">左上角</option>
-                      <option value="bottom">底部水平</option>
-                      <option value="none">隐藏图例</option>
-                    </select>
-                  </div>
-                  <div className="insp-field">
-                    <span className="insp-label">网格线</span>
-                    <select
-                      className="select"
-                      value={item.styleOpts?.gridMode || "y"}
-                      onChange={(e) =>
-                        fs.updateActiveWbItem(
-                          (prev) => ({
+                            styleOpts: { ...(prev.styleOpts || {}), xlabel: e.target.value },
+                          }), true)
+                        }
+                      />
+                    </div>
+                    <div className="insp-field">
+                      <span className="insp-label">Y 轴</span>
+                      <input
+                        className="input"
+                        value={item.styleOpts?.ylabel || ""}
+                        onChange={(e) =>
+                          fs.updateActiveWbItem((prev) => ({
                             ...prev,
-                            styleOpts: {
-                              ...(prev.styleOpts || {}),
-                              gridMode: e.target.value as NonNullable<WorkbenchItemState["styleOpts"]>["gridMode"],
-                            },
-                          }),
-                          true,
-                        )
-                      }
-                    >
-                      <option value="y">柔和虚线</option>
-                      <option value="both">细实线</option>
-                      <option value="none">关闭网格</option>
-                    </select>
+                            styleOpts: { ...(prev.styleOpts || {}), ylabel: e.target.value },
+                          }), true)
+                        }
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <div className="muted" style={{ fontSize: 12 }}>
+                    {item.svgContent ? "在画布上选中文字或图例即可编辑。" : "模板保留原版坐标轴和图例，可调整配色、图注与批注。"}
                   </div>
-                </div>
+                )}
               </div>
-
               <div className="insp-section">
-                <div className="insp-title">
-                  <span>坐标轴与图注</span>
-                </div>
-                <div className="insp-field">
-                  <span className="insp-label">X 轴</span>
-                  <input
-                    className="input"
-                    value={item.styleOpts?.xlabel || ""}
-                    onChange={(e) =>
-                      fs.updateActiveWbItem((prev) => ({
-                        ...prev,
-                        styleOpts: { ...(prev.styleOpts || {}), xlabel: e.target.value },
-                      }), true)
-                    }
-                  />
-                </div>
-                <div className="insp-field">
-                  <span className="insp-label">Y 轴</span>
-                  <input
-                    className="input"
-                    value={item.styleOpts?.ylabel || ""}
-                    onChange={(e) =>
-                      fs.updateActiveWbItem((prev) => ({
-                        ...prev,
-                        styleOpts: { ...(prev.styleOpts || {}), ylabel: e.target.value },
-                      }), true)
-                    }
-                  />
-                </div>
                 <div className="insp-field">
                   <span className="insp-label">图注文字</span>
                   <input
@@ -1516,6 +1529,7 @@ export function WorkbenchInspector({
                   <span className="insp-pill-tag">W</span>
                   <input
                     type="number"
+                    aria-label="画布宽度"
                     min={600}
                     max={1600}
                     value={item.scene?.canvas.w || 960}
@@ -1531,6 +1545,7 @@ export function WorkbenchInspector({
                   <span className="insp-pill-tag">H</span>
                   <input
                     type="number"
+                    aria-label="画布高度"
                     min={360}
                     max={1200}
                     value={item.scene?.canvas.h || 560}

@@ -20,6 +20,7 @@ export function SettingsModal() {
     activeWork,
     settingsOpen,
     closeSettings,
+    askConfirm,
     defaultOutputDir,
     defaultContest,
     defaultConfirmMode,
@@ -55,18 +56,30 @@ export function SettingsModal() {
   draftRef.current = draft;
   const [saving, setSaving] = useState(false);
   const backdropDownRef = useRef(false);
-  const handleCloseSafe = useCallback(() => {
-    setSaving((isSaving) => {
-      if (!isSaving) closeSettings();
-      return isSaving;
-    });
-  }, [closeSettings]);
-  const dialogRef = useModalA11y(settingsOpen, handleCloseSafe);
   const [keys, setKeys] = useState<ModelConfigDraftKeys>(createEmptyModelConfigKeys);
   const [resetSignal, setResetSignal] = useState(0);
   const [teamNumberDraft, setTeamNumberDraft] = useState("");
   const [teamSaving, setTeamSaving] = useState(false);
   const savedTeamNumber = activeWork?.teamNumber || "";
+  const hasChanges = draftDirty || (
+    workspaceScoped
+      ? teamNumberDraft !== savedTeamNumber
+      : outDir !== defaultOutputDir || contest !== defaultContest || mode !== defaultConfirmMode
+  );
+  const handleCloseSafe = useCallback(() => {
+    if (saving || teamSaving) return;
+    if (hasChanges) {
+      askConfirm({
+        title: "放弃未保存的设置？",
+        body: "选择取消可返回设置继续编辑。",
+        okText: "放弃更改",
+        onConfirm: closeSettings,
+      });
+      return;
+    }
+    closeSettings();
+  }, [askConfirm, closeSettings, hasChanges, saving, teamSaving]);
+  const dialogRef = useModalA11y(settingsOpen, handleCloseSafe);
 
   useEffect(() => {
     if (settingsOpen) setTeamNumberDraft(activeWork?.teamNumber || "");
@@ -169,7 +182,7 @@ export function SettingsModal() {
         const onBackdrop = e.target === e.currentTarget;
         const startedOnBackdrop = backdropDownRef.current;
         backdropDownRef.current = false;
-        if (onBackdrop && startedOnBackdrop && !saving) closeSettings();
+        if (onBackdrop && startedOnBackdrop) handleCloseSafe();
       }}
     >
       <div ref={dialogRef} className="modal-card settings-modal-card" tabIndex={-1}>
@@ -190,7 +203,7 @@ export function SettingsModal() {
               className="btn btn-ghost btn-sm"
               title="关闭"
               aria-label="关闭设置"
-              onClick={closeSettings}
+              onClick={handleCloseSafe}
             >
               <Icon name="x" size={12} />
             </button>
@@ -239,7 +252,8 @@ export function SettingsModal() {
               <div>
                 <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>默认产物保存目录</div>
                 <div style={{ display: "flex", gap: 8 }}>
-                  <input className="input mono" value={outDir} onChange={(e) => setOutDir(e.target.value)} />
+                  <input className="input mono" aria-label="默认产物保存目录"
+                    value={outDir} onChange={(e) => setOutDir(e.target.value)} />
                   <button type="button" className="btn" onClick={() => openDirPicker("settings")}>
                     浏览
                   </button>
@@ -252,7 +266,7 @@ export function SettingsModal() {
                     value={contest}
                     options={DEFAULT_CONTESTS.map((c) => ({ value: c.id, label: c.name }))}
                     onChange={setContest}
-                    ariaLabel="默认赛事模板"
+                    ariaLabel={`默认赛事模板 · ${DEFAULT_CONTESTS.find((option) => option.id === contest)?.name || ""}`}
                   />
                 </div>
                 <div>
@@ -264,7 +278,7 @@ export function SettingsModal() {
                       { value: "auto", label: "全自动连续完成" },
                     ]}
                     onChange={(v) => setMode(v as ConfirmMode)}
-                    ariaLabel="默认推进方式"
+                    ariaLabel={mode === "auto" ? "默认推进方式 · 全自动连续完成" : "默认推进方式 · 关键节点人工确认"}
                   />
                 </div>
               </div>
@@ -276,7 +290,7 @@ export function SettingsModal() {
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
                 <strong style={{ fontSize: 15 }}>参赛队号（Team Control Number）</strong>
                 {!savedTeamNumber && (
-                  <span className="badge badge-gray" style={{ background: "rgba(217,119,6,.14)", color: "#b45309" }}>
+                  <span className="badge badge-gray settings-team-warn">
                     未填写 · 论文抬头当前为占位 0000000
                   </span>
                 )}

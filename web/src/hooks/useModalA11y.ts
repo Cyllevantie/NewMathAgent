@@ -5,6 +5,12 @@ import { useEffect, useRef } from "react";
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+const openModals: HTMLElement[] = [];
+
+export function hasActiveModal(): boolean {
+  return openModals.length > 0;
+}
+
 /** Returns true when an inner floating menu/popover is open so Escape closes it instead of the dialog. */
 export function hasOpenInnerOverlay(): boolean {
   const selectors = [
@@ -34,26 +40,29 @@ export function useModalA11y(
   const containerRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  const closeOnEscape = options.closeOnEscape !== false;
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
 
   useEffect(() => {
     if (!open) return;
+    const root = containerRef.current;
+    if (!root) return;
     const previousActive = document.activeElement as HTMLElement | null;
+    openModals.push(root);
     const raf = window.requestAnimationFrame(() => {
-      const root = containerRef.current;
-      if (!root) return;
-      const first = root.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+      if (openModals[openModals.length - 1] !== root) return;
+      const first = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+        .find((element) => element.getClientRects().length > 0);
       if (first) first.focus();
       else root.focus();
     });
 
     const onKeyDown = (e: KeyboardEvent) => {
-      const root = containerRef.current;
-      if (!root) return;
-      if (e.key === "Escape" && closeOnEscape) {
+      if (openModals[openModals.length - 1] !== root || e.defaultPrevented) return;
+      if (e.key === "Escape" && optionsRef.current.closeOnEscape !== false) {
         if (hasOpenInnerOverlay()) return;
         e.preventDefault();
-        e.stopPropagation();
+        e.stopImmediatePropagation();
         onCloseRef.current();
         return;
       }
@@ -81,11 +90,14 @@ export function useModalA11y(
     return () => {
       window.cancelAnimationFrame(raf);
       document.removeEventListener("keydown", onKeyDown);
-      if (previousActive && typeof previousActive.focus === "function" && document.contains(previousActive)) {
+      const index = openModals.indexOf(root);
+      const wasTop = index === openModals.length - 1;
+      if (index >= 0) openModals.splice(index, 1);
+      if (wasTop && previousActive?.isConnected && previousActive.getClientRects().length) {
         previousActive.focus();
       }
     };
-  }, [open, closeOnEscape]);
+  }, [open]);
 
   return containerRef;
 }

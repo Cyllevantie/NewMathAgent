@@ -31,6 +31,8 @@
 \newif\ifNMAtcolorbox \NMAtcolorboxfalse
 \newif\ifNMAnatbib \NMAnatbibfalse
 \newif\ifNMAxurl \NMAxurlfalse
+\newif\ifNMAadjustbox \NMAadjustboxfalse
+\newif\ifNMAcolortbl \NMAcolortblfalse
 \IfFileExists{_base/latex_packages.tex}{\input{_base/latex_packages.tex}}{}
 
 % ---------- 页面：A4，页边距按「框架模板.pdf」对齐 ----------
@@ -106,7 +108,11 @@
 \ifNMAempheq \usepackage{empheq} \fi
 \ifNMAbm
   \ifNMAunicodemath
-    \providecommand{\bm}[1]{\symbf{#1}}
+    % unicode-math 下 bm.sty 会劫持数学字体表导致 \bm{\theta} 变细斜体；
+    % 统一把 \bm 映射到 \symbf（覆盖已有兼容定义），希腊字母与拉丁向量同为粗斜体。
+    \providecommand{\bm}{}
+    \renewcommand{\bm}[1]{\symbf{#1}}
+    \providecommand{\boldsymbol}[1]{\symbf{#1}}
   \else
     \usepackage{bm}
   \fi
@@ -228,7 +234,8 @@
 \linespread{1.375}
 \ifNMAsetspace
   \usepackage{setspace}
-  \setstretch{1.375}
+  % 中文赛主行距由上方 \linespread{1.375} 与刚性 \baselineskip 决定，禁止 \setstretch 覆盖，
+  % 否则 setspace 的伸缩基线会打散模板的 19.9pt 刚性行距校准。
 \fi
 \setlength{\parindent}{2em}
 \setlength{\parskip}{0pt}
@@ -314,8 +321,17 @@
 \ifNMAdiagbox \usepackage{diagbox} \fi
 \ifNMAtabularray \usepackage{tabularray} \UseTblrLibrary{booktabs} \ifNMAsiunitx \UseTblrLibrary{siunitx} \fi \fi
 \ifNMArotating \usepackage{rotating} \fi
+\ifNMAcolortbl \usepackage{colortbl} \fi
+\ifNMAadjustbox \usepackage{adjustbox} \fi
 \ifNMAgradbars \usepackage{gradbars} \fi
-\ifNMAalgorithm \usepackage[ruled,vlined,linesnumbered]{algorithm2e} \fi
+\ifNMAalgorithm
+  \usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+  % 中文赛本地化：避免在中文论文里出现英文 Algorithm / Input / Output 混杂标题。
+  \renewcommand{\algorithmcfname}{算法}
+  \SetAlgorithmName{算法}{算法}{算法}
+  \SetKwInput{KwIn}{输入}
+  \SetKwInput{KwOut}{输出}
+\fi
 \ifNMAtcolorbox
   \definecolor{mcmblue}{RGB}{31,78,121}
   \definecolor{mcmteal}{RGB}{0,112,116}

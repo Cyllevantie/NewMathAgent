@@ -155,6 +155,11 @@ def test_mcm_team_number_flows_to_latex_and_pdf_name(tmp_path: Path) -> None:
     main_tex = (ws.paper_dir / "main.tex").read_text(encoding="utf-8")
     assert r"\newcommand{\TeamNumber}{1234567}" in main_tex
     assert r"\newcommand{\ContestYear}{2025}" in main_tex
+    # Placeholders now fail closed (MCM-S-11). Fill template guidance so this test checks
+    # team-number/year sync rather than the unfilled draft.
+    import re as _re
+    for _p in list((ws.paper_dir / "sections").glob("*.tex")) + list((ws.paper_dir / "blocks").glob("*.tex")):
+        _p.write_text(_re.sub(r"<[^<>\n{}]+>", "Real content", _p.read_text(encoding="utf-8")), encoding="utf-8")
     assert check(ws.work_dir, out_dir=ws.paper_dir)["status"] == "PASS"
     assert body_pdf_name(ws.work_dir) == "1234567.pdf"
 

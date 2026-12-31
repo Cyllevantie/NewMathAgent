@@ -23,11 +23,12 @@ function DetachedPlaceholder({ panelId }: { panelId: DetachablePanelId }) {
   );
 }
 
-export function AsidePanel() {
+export function AsidePanel({ closeDrawer }: { closeDrawer?: () => void }) {
   const {
     activeWork,
+    workspaceDetailStatus,
     asideTabOrder,
-    asideCollapsed,
+    asideCollapsed: desktopCollapsed,
     toggleAsideCollapsed,
     expandAsideTab,
     setAsideTab,
@@ -41,17 +42,19 @@ export function AsidePanel() {
     suppressNextClickRef,
   } = useStudio();
 
+  const asideCollapsed = !closeDrawer && desktopCollapsed;
   const tabGroupRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLSpanElement>(null);
   const prevRectRef = useRef<{ l: number; r: number; t: number; h: number } | null>(null);
   const jobRef = useRef<SpringJob | null>(null);
 
+  const countLabel = (count: number) => workspaceDetailStatus === "loading" && !count ? "…" : String(count);
   const tabMeta: Record<AsideTabId, { id: AsideTabId; label: string; icon: IconName; tear: boolean }> = {
     "stage-detail": { id: "stage-detail", label: "阶段详情", icon: "clipboard", tear: false },
-    figures: { id: "figures", label: `论文配图 (${activeWork.figures.length})`, icon: "image", tear: true },
-    files: { id: "files", label: `文件产出 (${activeWork.files.length})`, icon: "folder-open", tear: true },
-    revisions: { id: "revisions", label: `修改记录 (${activeWork.revisions.length})`, icon: "undo", tear: true },
+    figures: { id: "figures", label: `论文配图 (${countLabel(activeWork.figures.length)})`, icon: "image", tear: true },
+    files: { id: "files", label: `文件产出 (${countLabel(activeWork.files.length)})`, icon: "folder-open", tear: true },
+    revisions: { id: "revisions", label: `修改记录 (${countLabel(activeWork.revisions.length)})`, icon: "undo", tear: true },
   };
   const tabs = asideTabOrder.map((id) => tabMeta[id]).filter(Boolean);
   const minimizedWindows = minimizedViewersForWork(viewerWindows, activeWork.id);
@@ -96,7 +99,7 @@ export function AsidePanel() {
         pill.style.width = `${width.toFixed(2)}px`;
       },
     });
-  }, [activeWork.asideTab, asideTabOrder, asideCollapsed, activeWork.figures.length, activeWork.files.length, activeWork.revisions.length, theme]);
+  }, [activeWork.asideTab, asideTabOrder, asideCollapsed, activeWork.figures.length, activeWork.files.length, activeWork.revisions.length, theme, workspaceDetailStatus]);
 
   useEffect(() => {
     prevRectRef.current = null;
@@ -109,10 +112,11 @@ export function AsidePanel() {
     }
   }, [chatPaneWidth, sidebarWidth]);
 
+  const scrollPlaces = useRef(new Map<string, number>());
+  const scrollKey = `${activeWork.id}:${activeWork.asideTab}:${activeWork.asideTab === "stage-detail" ? activeWork.focusedStage : ""}`;
   useLayoutEffect(() => {
-    // Tabs share one scroll container; a deep scroll in one tab must not carry over to another.
-    if (bodyRef.current) bodyRef.current.scrollTop = 0;
-  }, [activeWork.asideTab, activeWork.id]);
+    if (bodyRef.current) bodyRef.current.scrollTop = scrollPlaces.current.get(scrollKey) || 0;
+  }, [scrollKey, asideCollapsed]);
 
   useEffect(() => {
     return () => stopSpringJob(jobRef.current);
@@ -182,8 +186,8 @@ export function AsidePanel() {
           type="button"
           className="btn btn-ghost btn-sm"
           style={{ flexShrink: 0, padding: "4px 8px" }}
-          title="收起右侧面板"
-          onClick={toggleAsideCollapsed}
+          title={closeDrawer ? "关闭详情面板" : "收起右侧面板"}
+          onClick={closeDrawer || toggleAsideCollapsed}
         >
           <Icon name="chevrons-right" size={12} /> 收起
         </button>
@@ -223,6 +227,7 @@ export function AsidePanel() {
         className="aside-body"
         id="aside-body"
         ref={bodyRef}
+        onScroll={(event) => scrollPlaces.current.set(scrollKey, event.currentTarget.scrollTop)}
         style={minimizedWindows.length > 0 ? { paddingBottom: 64 + Math.min(48, minimizedWindows.length * 4) } : undefined}
       >
         {bodyNode}

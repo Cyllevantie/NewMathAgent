@@ -54,7 +54,7 @@ _GRAPHIC_OPT_RE = re.compile(
     + r"|keepaspectratio(?:\s*=\s*(?:true|false))?"
     + r")\s*"
 )
-_FIGURE_BRACE_ARITY = {"paperfigure": 3, "paperfigurehere": 3, "appfigure": 2}
+_FIGURE_BRACE_ARITY = {"paperfigure": 3, "paperfigurehere": 3, "appfigure": 3}
 _INCLUDEGRAPHICS_PATH = re.compile(r"(\\includegraphics(?:\[[^\]]*\])?\{)([^}]+)(\})")
 _TABULAR_ROW_DASH = re.compile(r"(?m)^([^%\n]*&[^%\n]*)\\-\s*$")
 _TABULAR_BEGIN = re.compile(r"\\begin\{tabular\*?\}|\\begin\{longtable\}")

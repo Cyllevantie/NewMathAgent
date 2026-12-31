@@ -46,16 +46,31 @@ export function useSplitterResize({
 
   useEffect(() => {
     if (!dragging) return;
-    const onMove = (e: PointerEvent) => {
+    let raf = 0;
+    let pendingX = 0;
+    let hasPending = false;
+    const flush = () => {
+      raf = 0;
+      if (!hasPending) return;
+      hasPending = false;
       const d = dragRef.current;
       if (!d) return;
       const upper = Math.max(minWidth + 40, maxWidthRef.current());
-      const nextW = Math.max(minWidth, Math.min(upper, Math.round(d.startW + (e.clientX - d.startX))));
+      const nextW = Math.max(minWidth, Math.min(upper, Math.round(d.startW + (pendingX - d.startX))));
       d.latestW = nextW;
       onChangeRef.current(nextW, false);
     };
+    const onMove = (e: PointerEvent) => {
+      if (!dragRef.current) return;
+      pendingX = e.clientX;
+      hasPending = true;
+      if (!raf) raf = requestAnimationFrame(flush);
+    };
     const onUp = () => {
       const d = dragRef.current;
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      if (hasPending) flush();
       dragRef.current = null;
       setDragging(false);
       document.body.classList.remove("is-resizing-split");
@@ -67,6 +82,7 @@ export function useSplitterResize({
     window.addEventListener("pointercancel", onUp);
     window.addEventListener("blur", onWindowBlur);
     return () => {
+      if (raf) cancelAnimationFrame(raf);
       window.removeEventListener("blur", onWindowBlur);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);

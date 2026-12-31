@@ -731,7 +731,11 @@ describe("2026-12-23 UI regression contracts", () => {
     assert.match(css, /\.repair-card-summary\s*\{[^}]*overflow-wrap:\s*anywhere/s);
     assert.match(css, /\.repair-card\s*\{[^}]*min-width:\s*0/s);
     assert.match(chat, /const totalIssueCount = Math\.max\(m\.issueCount \|\| 0, m\.issueCodes\.length\)/);
-    assert.match(chat, /totalIssueCount > visibleCodes\.length/);
+    // run_p D-p1: hidden codes stay reachable through an explicit expand toggle; chips expose their full code via title.
+    assert.match(chat, /展开全部 \$\{totalIssueCount\} 项/);
+    assert.match(chat, /title=\{code\}/);
+    assert.match(chat, /is-clamped/);
+    assert.match(css, /\.repair-card-summary\.is-clamped/);
     assert.match(stage, /stage-focus-banner/);
     assert.match(stage, /回到当前阶段/);
   });

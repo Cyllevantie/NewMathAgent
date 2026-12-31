@@ -200,14 +200,30 @@ def test_gate_handler_reports_pass_fail_and_advisory(tmp_path: Path) -> None:
     assert payload["status"] == "FAIL" and any("WRITE-09" in i for i in payload["issues"])
 
 
-def test_abstract_check_skips_template_placeholders(tmp_path: Path) -> None:
+def test_template_placeholders_fail_closed(tmp_path: Path) -> None:
+    """A paper still containing <...> placeholders must FAIL, not silently pass (MCM A02/E01, CUMCM F06)."""
     root = tmp_path / "work"
     _write(root, "paper/structure.json", json.dumps({"template": "cumcm", "language": "zh", "problem_count": 3}))
     _write(root, "paper/blocks/abstract.tex",
            r"\abstractcn{<摘要正文：总起句。> \textbf{针对问题一，}<结果>}{<关键词1>；<关键词2>}")
     _write(root, "paper/sections/1_restatement.tex", "\\section{问题重述}\n<占位>")
     report = prose_lint.lint(root)
-    assert report["issues"] == []
+    codes = {item.split("]")[0][1:] for item in report["issues"]}
+    assert "WRITE-22" in codes
+    assert any("模板占位符未替换" in item for item in report["issues"])
+
+
+def test_bare_percent_after_number_fails(tmp_path: Path) -> None:
+    root = _clean_workspace(tmp_path)
+    p = root / "paper" / "sections" / "5_problem1.tex"
+    text = p.read_text(encoding="utf-8").replace("120 元", "120 元，误差 0.0817% 且结论成立")
+    p.write_text(text, encoding="utf-8")
+    codes = {item.split("]")[0][1:] for item in prose_lint.lint(root)["issues"]}
+    assert "WRITE-22" in codes
+    # Escaped percent is fine.
+    p.write_text(text.replace("0.0817%", r"0.0817\%"), encoding="utf-8")
+    codes2 = {item.split("]")[0][1:] for item in prose_lint.lint(root)["issues"]}
+    assert "WRITE-22" not in codes2
 
 
 def test_bare_pointer_sentence_fails(tmp_path: Path) -> None:
@@ -338,13 +354,16 @@ def test_abstract_problem_paragraph_requires_number_bold_and_keywords(tmp_path: 
 
 def test_assumption_count_and_reason_are_advisory(tmp_path: Path) -> None:
     root = _clean_workspace(tmp_path)
-    # 3 assumptions is now within recommended 3-8 (no advisory for count)
+    # 3 short assumptions are within the 3-6 target (no count advisory)
     report = prose_lint.lint(root)
     codes = [item for item in report["advisories"] if "模型假设" in item]
     assert codes == []
-    # Adding an assumption without reason triggers WRITE-15 advisory
+    # A long "理由/依据/若放宽" block triggers the WRITE-15 advisory (short assumptions do not)
     ap = root / "paper" / "sections" / "3_assumptions.tex"
-    ap.write_text(ap.read_text(encoding="utf-8").replace(r"\end{enumerate}", r"\item 额外一条。 \end{enumerate}"), encoding="utf-8")
+    ap.write_text(ap.read_text(encoding="utf-8").replace(
+        r"\end{enumerate}",
+        r"\item 额外一条。\par 理由：这一条的理由写得很长，用于检验长段假设会被提示压缩为一句限制。 \end{enumerate}",
+    ), encoding="utf-8")
     report2 = prose_lint.lint(root)
     advisory_codes = {item.split("]")[0][1:] for item in report2["advisories"]}
     assert "WRITE-15" in advisory_codes

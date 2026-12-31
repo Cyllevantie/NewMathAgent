@@ -22,7 +22,9 @@ CROSSREF_WORKS_URL = "https://api.crossref.org/works"
 SEMANTIC_SCHOLAR_URL = "https://api.semanticscholar.org/graph/v1/paper/search"
 DBLP_SEARCH_URL = "https://dblp.org/search/publ/api"
 AMINER_SEARCH_URL = "https://datacenter.aminer.cn/gateway/open_platform/api/paper/search"
-HTTP_TIMEOUT_S = 10.0
+OPENALEX_WORKS_URL = "https://api.openalex.org/works"
+# Crossref queries observed at 3.8-6.1s in run_o; 10s timed out under load.
+HTTP_TIMEOUT_S = 20.0
 
 _CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 _TAG_RE = re.compile(r"<(?:script|style)[^>]*>.*?</(?:script|style)>|<[^>]+>", re.IGNORECASE | re.DOTALL)
@@ -103,15 +105,21 @@ def _resolve_aminer_key(ctx: MCPBridgeContext) -> str:
 
 
 class _SourceError(Exception):
-    def __init__(self, reason: str, retry_after: int = 0) -> None:
+    def __init__(self, reason: str, retry_after: int = 0, *, blocked_by_cooldown: bool = False) -> None:
         self.reason = reason
         self.retry_after = retry_after
+        self.blocked_by_cooldown = blocked_by_cooldown
         super().__init__(reason)
 
 
 def _http_get_json(ctx: MCPBridgeContext, url: str, *, params: dict[str, Any] | None = None,
-                   client: httpx.Client | None = None, extra_headers: dict[str, str] | None = None) -> dict:
-    """One request per attempt. Respect a failing source across queries, including DOI validation."""
+                   client: httpx.Client | None = None, extra_headers: dict[str, str] | None = None,
+                   skip_statuses: tuple[int, ...] = ()) -> dict:
+    """One request per attempt. Respect a failing source across queries, including DOI validation.
+
+    ``skip_statuses`` lists non-200 codes that mean "this source declined to answer" rather than
+    an outage (DBLP answers automated clients with HTTP 202 + a bot-check page).
+    """
     headers = {"User-Agent": "NewMathAgent/2.0 (academic-citation-verification)", "Accept": "application/json"}
     if extra_headers:
         headers.update(extra_headers)
@@ -120,7 +128,7 @@ def _http_get_json(ctx: MCPBridgeContext, url: str, *, params: dict[str, Any] | 
     with ctx.lock_for("academic:" + str(source[0])):
         remaining, reason = ctx.read_memo.paused(source)
         if remaining:
-            raise _SourceError(reason, remaining)
+            raise _SourceError(reason, remaining, blocked_by_cooldown=True)
 
         def pause(reason: str, seconds: int) -> None:
             ctx.read_memo.cool_down(source, seconds, reason)
@@ -134,6 +142,8 @@ def _http_get_json(ctx: MCPBridgeContext, url: str, *, params: dict[str, Any] | 
                     resp = own.get(url, params=params, headers=headers)
             if resp.status_code != 200:
                 code = resp.status_code
+                if code in skip_statuses:
+                    return {"__skipped_http__": code}
                 if code in (401, 403, 429) or code >= 500:
                     seconds = 60 if code in (401, 403, 429) else 15
                     retry = resp.headers.get("retry-after", "").strip()
@@ -175,8 +185,38 @@ def _ledger(ctx: MCPBridgeContext) -> dict:
 
 
 def _unavailable(error: _SourceError) -> dict:
-    return {"ok": False, "status": "unavailable", "error": error.reason, "retry_after_s": error.retry_after,
-            "hint": "服务未返回可核验结果。保留已有记录，暂停本轮重试，不得将其视为查无文献。"}
+    payload = {"ok": False, "status": "unavailable", "error": error.reason, "retry_after_s": error.retry_after,
+               "hint": "服务未返回可核验结果。保留已有记录，暂停本轮重试，不得将其视为查无文献。"}
+    if error.blocked_by_cooldown:
+        payload["blocked_by_cooldown"] = True
+        payload["hint"] = "该文献源正处于冷却期，本轮未发出请求；冷却结束后再查，不要立即重试。"
+    return payload
+
+
+def _format_openalex_item(item: dict[str, Any]) -> dict[str, Any]:
+    title = str(item.get("display_name") or item.get("title") or "").strip()
+    authors: list[str] = []
+    for a in item.get("authorships") or []:
+        if isinstance(a, dict):
+            author = a.get("author") if isinstance(a.get("author"), dict) else {}
+            nm = str(author.get("display_name") or "").strip()
+            if nm:
+                authors.append(nm)
+    venue = ""
+    primary = item.get("primary_location")
+    if isinstance(primary, dict) and isinstance(primary.get("source"), dict):
+        venue = str(primary["source"].get("display_name") or "").strip()
+    return {
+        "title": title,
+        "authors": authors[:8],
+        "year": item.get("publication_year") if isinstance(item.get("publication_year"), int) else None,
+        "venue": venue,
+        "doi": _doi(item.get("doi")),
+        "url": str(item.get("doi") or item.get("id") or ""),
+        "lang": _detect_lang(title),
+        "source": "openalex",
+        "retracted": bool(item.get("is_retracted")),
+    }
 
 
 def _search_aminer(
@@ -269,7 +309,21 @@ def _candidates(ctx: MCPBridgeContext, source: str, query: str, limit: int, year
              "lang": _detect_lang(str(item.get("title") or "")), "source": source, "retracted": False}
             for item in items if isinstance(item, dict)
         ]
-    data = _http_get_json(ctx, DBLP_SEARCH_URL, params={"q": query, "format": "json", "h": limit}, client=client)
+    if source == "openalex":
+        params: dict[str, Any] = {"search": query, "per-page": max(1, min(limit, 25))}
+        if year is not None:
+            params["filter"] = f"from_publication_date:{year}-01-01"
+        data = _http_get_json(ctx, OPENALEX_WORKS_URL, params=params, client=client)
+        if "__skipped_http__" in data:
+            return []
+        items = data.get("results")
+        if not isinstance(items, list):
+            raise ValueError
+        return [_format_openalex_item(item) for item in items if isinstance(item, dict)]
+    data = _http_get_json(ctx, DBLP_SEARCH_URL, params={"q": query, "format": "json", "h": limit},
+                          client=client, skip_statuses=(202,))
+    if "__skipped_http__" in data:
+        return []
     hits = data["result"]["hits"].get("hit") or []
     out = []
     for hit in hits:
@@ -296,13 +350,14 @@ def _search(ctx: MCPBridgeContext, query: str, limit: int, year: int | None, key
     seen, titles, blocked = set(), set(), set()
     tried: list[str] = []
     failures = {}
-    sources = (["aminer"] if key else []) + ["crossref", "semantic_scholar", "dblp"]
+    sources = (["aminer"] if key else []) + ["crossref", "semantic_scholar", "openalex", "dblp"]
     for source in sources:
         tried.append(source)
         try:
             candidates = _candidates(ctx, source, query, limit, year, key, client)
         except _SourceError as exc:
-            failures[source] = {"reason": exc.reason, "retry_after_s": exc.retry_after}
+            failures[source] = {"reason": exc.reason, "retry_after_s": exc.retry_after,
+                                "blocked_by_cooldown": exc.blocked_by_cooldown}
             continue
         except (ValueError, TypeError, KeyError, IndexError, AttributeError):
             failures[source] = {"reason": "invalid_response"}
@@ -325,7 +380,9 @@ def _search(ctx: MCPBridgeContext, query: str, limit: int, year: int | None, key
             break
     result = {"sources_tried": tried, "source_errors": failures, "count": len(papers), "papers": papers}
     if not papers and failures:
+        blocked_only = all(bool(f.get("blocked_by_cooldown")) for f in failures.values())
         result.update(ok=False, status="unavailable", error="No usable matches while academic sources were unavailable.",
+                      cooldown_only=blocked_only,
                       hint="检索未完整执行，保留待查关键词和已验真文献。请勿轮换近义词重试同一故障源。")
     else:
         result.update(ok=True, status="partial" if failures else "ok" if papers else "empty")
@@ -370,18 +427,28 @@ def handle_search_papers(ctx: MCPBridgeContext, args: dict[str, Any], *,
 
 
 def _verify(ctx: MCPBridgeContext, doi: str, query: str, client: httpx.Client | None) -> dict:
+    candidates: list[dict[str, Any]] = []
     try:
         if doi:
             data = _http_get_json(ctx, f"{CROSSREF_WORKS_URL}/{quote(doi, safe='')}", client=client)
             item = data["message"]
         else:
-            data = _http_get_json(ctx, CROSSREF_WORKS_URL, params={"query.bibliographic": query, "rows": 1}, client=client)
+            data = _http_get_json(ctx, CROSSREF_WORKS_URL,
+                                  params={"query.bibliographic": query, "rows": 3}, client=client)
             items = data["message"]["items"]
             if not isinstance(items, list):
                 raise ValueError
             if not items:
                 return {"ok": False, "status": "not_found", "error": "No bibliographic match."}
             item = items[0]
+            for cand in items[:3]:
+                if isinstance(cand, dict):
+                    try:
+                        rec_c = _format_crossref_item(cand)
+                    except (KeyError, TypeError, AttributeError, IndexError, ValueError):
+                        continue
+                    candidates.append({"title": rec_c["title"][:160], "doi": rec_c["doi"],
+                                       "year": rec_c["year"], "venue": rec_c["venue"][:80]})
         rec = _format_crossref_item(item)
     except _SourceError as exc:
         if exc.reason in ("HTTP 404", "HTTP 410"):
@@ -392,11 +459,17 @@ def _verify(ctx: MCPBridgeContext, doi: str, query: str, client: httpx.Client | 
     if rec["retracted"]:
         return {"ok": False, "status": "retracted", "retracted": True, "error": "Rejected retracted publication."}
     if not rec["title"] or doi and _doi(rec["doi"]) != doi:
-        return {"ok": False, "status": "mismatch", "error": "Crossref title missing or DOI mismatch."}
+        return {"ok": False, "status": "mismatch", "error": "Crossref title missing or DOI mismatch.",
+                "candidates": candidates}
     title = _title(rec["title"])
     if not doi and (not title or title != _title(query)):
-        return {"ok": False, "status": "mismatch",
-                "error": "First search result is not an exact title match. Check the title and use its DOI."}
+        payload = {"ok": False, "status": "mismatch",
+                   "error": "First search result is not an exact title match. Check the title and use its DOI.",
+                   "candidates": candidates,
+                   "hint": "核对 candidates 中的首条命中：若确为同篇，改传其 doi；否则用更精确的原标题再次登记。"}
+        if rec["title"]:
+            payload["top"] = {"title": rec["title"][:160], "doi": rec["doi"], "year": rec["year"]}
+        return payload
     return {"ok": True, "record": rec}
 
 
