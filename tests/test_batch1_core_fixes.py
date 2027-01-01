@@ -385,6 +385,7 @@ def test_c6_formula_review_resume_turn_preserves_disallowed_tools(tmp_path: Path
         *READ_ONLY_DISALLOWED_TOOLS,
         "mcp_nma_U5_compile_tex",
         "mcp_nma_U5_register_citation",
+        "mcp_nma_U5_view_figure",
     )
     assert runner.run_turn.call_args.kwargs["disallowed_tools"] == expected_disallowed
     assert runner.resume_turn.call_args.kwargs["disallowed_tools"] == expected_disallowed

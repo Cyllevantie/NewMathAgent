@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
+import posixpath
 from typing import Any
+import uuid
 
 import mcp.types as types
 
 from core.mcp_bridge.protocol import ToolSpec, image_and_json_result, json_result
 from core.mcp_bridge.server import MCPBridgeContext
+from lib.utils.atomic_write import atomic_write_bytes
 
 
 def handle_pick_figure_template(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
@@ -173,6 +177,21 @@ def handle_pick_figure_template(ctx: MCPBridgeContext, args: dict[str, Any]) -> 
     }
 
 
+def _normalize_fig_lock_key(args: dict[str, Any]) -> str:
+    """Normalize out_pdf into a canonical lock key so figures/a.pdf, work/figures/a.pdf, and work\\figures\\a.pdf serialize together."""
+    raw = str(args.get("out_pdf") or "").strip().replace("\\", "/")
+    while raw.startswith("./"):
+        raw = raw[2:]
+    if raw.startswith("work/"):
+        raw = raw[len("work/"):]
+    raw = raw.lstrip("/")
+    if raw:
+        raw = posixpath.normpath(raw)
+        if raw.startswith("work/"):
+            raw = raw[len("work/"):]
+    return f"fig:{raw}"
+
+
 def _resolve_work_path(ctx: MCPBridgeContext, raw_path: str) -> Path:
     """Resolve a path strictly inside workspace work/, accepting work/-prefixed or work-relative paths."""
     cleaned = raw_path.strip().replace("\\", "/")
@@ -187,7 +206,7 @@ def handle_render_html_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> di
     """Export an HTML diagram file, structured DiagramScene v1 JSON, or built-in template_id to vector PDF and PNG."""
     import re
 
-    from core.figures.checker import contest_page_width
+    from core.figures.checker import contest_page_width, scan_pdf_cjk_leakage
     from core.figures.color_context import resolve_effective_color_context
     from core.figures.html_export import export_html_to_pdf
     from core.figures.scene_renderer import export_scene_to_pdf
@@ -197,8 +216,56 @@ def handle_render_html_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> di
         return {"ok": False, "error": "out_pdf path inside workspace is required."}
     out_pdf = _resolve_work_path(ctx, out_rel)
 
-    width_mm = float(args.get("width_mm") or contest_page_width(ctx.ws))
-    height_mm = float(args.get("height_mm") or 62.0) if args.get("height_mm") is not None else None
+    req_lang = str(args.get("lang") or "").strip().lower()
+    if req_lang:
+        eff_lang = req_lang
+    else:
+        from lib.paper_profile import resolve_contest_identity
+
+        _, eff_lang = resolve_contest_identity(ctx.ws.work_dir, project_json=ctx.ws.project_json, default_lang="zh")
+
+    def _en_cjk_issues(pdf_file: Path) -> list[dict[str, Any]]:
+        if not eff_lang.startswith("en") or not pdf_file.is_file():
+            return []
+        cjk_hits = scan_pdf_cjk_leakage(pdf_file)
+        if not cjk_hits:
+            return []
+        return [
+            {
+                "code": "cjk_in_en_figure",
+                "severity": "major",
+                "description": (
+                    f"English-contest figure `{pdf_file.name}` contains Chinese characters: "
+                    f"{', '.join(cjk_hits[:4])}. Replace ALL text labels, titles, and legends with 100% academic English."
+                ),
+            }
+        ]
+
+    raw_width = args.get("width_mm")
+    if raw_width is None or raw_width == "":
+        width_mm = float(contest_page_width(ctx.ws))
+    else:
+        if isinstance(raw_width, bool):
+            return {"ok": False, "error": f"Invalid width_mm: {raw_width!r}. Must be a positive number."}
+        try:
+            width_mm = float(raw_width)
+        except (TypeError, ValueError):
+            return {"ok": False, "error": f"Invalid width_mm: {raw_width!r}. Must be a positive number."}
+        if not math.isfinite(width_mm) or width_mm <= 0:
+            return {"ok": False, "error": f"width_mm must be > 0, got {width_mm}."}
+
+    raw_height = args.get("height_mm")
+    if raw_height is None or raw_height == "":
+        height_mm: float | None = None
+    else:
+        if isinstance(raw_height, bool):
+            return {"ok": False, "error": f"Invalid height_mm: {raw_height!r}. Must be a positive number."}
+        try:
+            height_mm = float(raw_height)
+        except (TypeError, ValueError):
+            return {"ok": False, "error": f"Invalid height_mm: {raw_height!r}. Must be a positive number."}
+        if not math.isfinite(height_mm) or height_mm <= 0:
+            return {"ok": False, "error": f"height_mm must be > 0, got {height_mm}."}
     custom_colors = args.get("custom_colors")
     colors_list = [str(c) for c in custom_colors] if isinstance(custom_colors, list) and custom_colors else None
     custom_stops = args.get("custom_cmap_stops")
@@ -227,7 +294,7 @@ def handle_render_html_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> di
             src_input,
             out_pdf,
             width_mm=width_mm,
-            lang=str(args.get("lang") or "zh"),
+            lang=eff_lang,
             palette=color_ctx.palette_id,
             custom_colors=list(color_ctx.raw_colors),
             alpha_pct=color_ctx.alpha_pct,
@@ -235,8 +302,16 @@ def handle_render_html_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> di
             custom_cmap_stops=list(color_ctx.cmap_stops),
             config_dir=color_ctx.config_dir,
         )
+        tk_issues = list(res_tk.geometry_issues)
+        if res_tk.ok:
+            tk_issues.extend(_en_cjk_issues(out_pdf))
+        tk_blocking = [i for i in tk_issues if str(i.get("severity", "major")) != "info"]
+        tk_ok = bool(res_tk.ok) and not any(i.get("code") == "cjk_in_en_figure" for i in tk_blocking)
+        tk_err = res_tk.error
+        if not tk_ok and not tk_err:
+            tk_err = "；".join(str(i.get("code") or i.get("description") or "geometry issue") for i in tk_blocking[:4])
         return {
-            "ok": res_tk.ok,
+            "ok": tk_ok,
             "engine": "tikz",
             "pdf_path": res_tk.pdf_path,
             "png_path": res_tk.png_path,
@@ -244,8 +319,8 @@ def handle_render_html_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> di
             "width_mm": res_tk.width_mm,
             "height_mm": res_tk.height_mm,
             "min_font_pt": res_tk.min_font_pt,
-            "geometry_issues": res_tk.geometry_issues,
-            "error": res_tk.error,
+            "geometry_issues": tk_issues,
+            "error": tk_err,
         }
 
     scene_json = args.get("scene_json")
@@ -262,16 +337,22 @@ def handle_render_html_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> di
             custom_cmap_stops=list(color_ctx.cmap_stops),
             config_dir=color_ctx.config_dir,
         )
+        sc_issues = list(res.geometry_issues)
+        if res.ok:
+            sc_issues.extend(_en_cjk_issues(out_pdf))
+        sc_cjk_bad = [i for i in sc_issues if i.get("code") == "cjk_in_en_figure"]
+        sc_ok = bool(res.ok) and not sc_cjk_bad
+        sc_err = res.error or (str(sc_cjk_bad[0].get("description") or "cjk_in_en_figure") if sc_cjk_bad else "")
         return {
-            "ok": res.ok,
+            "ok": sc_ok,
             "pdf_path": res.pdf_path,
             "png_path": res.png_path,
             "scene_path": str(out_pdf.with_suffix(".scene.json")),
             "width_mm": res.width_mm,
             "height_mm": res.height_mm,
             "min_font_pt": res.min_font_pt,
-            "geometry_issues": res.geometry_issues,
-            "error": res.error,
+            "geometry_issues": sc_issues,
+            "error": sc_err,
         }
 
     html_rel = str(args.get("html_path") or "").strip()
@@ -307,6 +388,8 @@ def handle_render_html_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> di
         diagram_role_order=True,
     )
     combined_geom = list(res.geometry_issues)
+    if res.ok:
+        combined_geom.extend(_en_cjk_issues(out_pdf))
     dom_audit = dict(res.dom_audit) if isinstance(res.dom_audit, dict) else {}
     if (
         html_rel
@@ -451,12 +534,17 @@ def handle_check_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.Ca
     if src_rel:
         src_path = _resolve_work_path(ctx, src_rel)
 
-    from core.figures.checker import inspect_figure
+    from core.figures.checker import inspect_figure, is_vision_disabled_for_workspace
     from core.figures.plan_contract import lookup_planned_template_id
     from core.figures.vision_client import make_vision_callback
 
     use_vision = bool(args.get("use_vision", True))
-    vision_fn = make_vision_callback(mode="figure", app_paths=ctx.app_paths, ws=ctx.ws) if use_vision else None
+    vision_disabled = is_vision_disabled_for_workspace(ctx.ws, ctx.app_paths)
+    vision_fn = (
+        make_vision_callback(mode="figure", app_paths=ctx.app_paths, ws=ctx.ws)
+        if (use_vision and not vision_disabled)
+        else None
+    )
     eff_template_id = str(args.get("template_id") or "").strip() or lookup_planned_template_id(ctx.ws, fig_id)
     result = inspect_figure(
         ctx.ws,
@@ -466,11 +554,13 @@ def handle_check_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.Ca
         track=track,
         expected_width_mm=float(expected_width) if isinstance(expected_width, (int, float)) else None,
         vision_fn=vision_fn,
-        require_vision=use_vision,
+        require_vision=(use_vision and not vision_disabled),
+        vision_disabled=vision_disabled,
         title=str(args.get("title") or "").strip(),
         caption=str(args.get("caption") or "").strip(),
         template_id=eff_template_id,
         placement=str(args.get("placement") or "").strip(),
+        app_paths=ctx.app_paths,
     )
     images = [Path(result.png_path)] if result.png_path and Path(result.png_path).is_file() else []
     return image_and_json_result(result.to_dict(), images, is_error=(result.exit_code == 2))
@@ -526,16 +616,38 @@ def handle_view_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.Cal
             is_error=True,
         )
 
+    eff_fig_id = fig_id or target.stem
     if target.suffix.lower() == ".pdf":
-        import pymupdf
+        target_resolved = target.resolve()
+        figures_root = ctx.ws.figures_dir.resolve()
+        sibling_png = target_resolved.with_suffix(".png")
+        in_figures_dir = target_resolved.is_relative_to(figures_root)
+        if (
+            in_figures_dir
+            and sibling_png.is_file()
+            and sibling_png.stat().st_mtime_ns >= target_resolved.stat().st_mtime_ns
+        ):
+            target = sibling_png
+        else:
+            import pymupdf
 
-        png_path = target.with_suffix(".png")
-        with pymupdf.open(str(target)) as doc:
-            doc[0].get_pixmap(dpi=160).save(str(png_path))
-        target = png_path
+            cache_dir = ctx.ws.tmp_dir / "view_figure_cache"
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            rendered_png = cache_dir / f"{target_resolved.stem}_{uuid.uuid4().hex[:8]}.png"
+            with pymupdf.open(str(target_resolved)) as doc:
+                if len(doc) == 0:
+                    return json_result({"ok": False, "error": f"PDF has 0 pages: {target_resolved.name}"}, is_error=True)
+                png_bytes = doc[0].get_pixmap(dpi=160).tobytes("png")
+            atomic_write_bytes(rendered_png, png_bytes, fsync=False)
+            target = rendered_png
+
+    try:
+        rel_png = target.resolve().relative_to(ctx.ws.root.resolve()).as_posix()
+    except ValueError:
+        rel_png = target.name
 
     return image_and_json_result(
-        {"ok": True, "fig_id": fig_id or target.stem, "png_path": target.relative_to(ctx.ws.root).as_posix()},
+        {"ok": True, "fig_id": eff_fig_id, "png_path": rel_png},
         [target],
     )
 
@@ -583,7 +695,7 @@ def get_tool_specs() -> list[ToolSpec]:
                     "html_path": {"type": "string"},
                     "tikz_code": {"type": "string"},
                     "tikz_path": {"type": "string"},
-                    "lang": {"type": "string", "default": "zh"},
+                    "lang": {"type": "string", "description": "Optional language override ('zh' or 'en'); auto-detected from workspace contract when omitted."},
                     "template_id": {"type": "string"},
                     "out_pdf": {"type": "string"},
                     "width_mm": {"type": "number"},
@@ -598,7 +710,7 @@ def get_tool_specs() -> list[ToolSpec]:
             },
             handler=handle_render_html_figure,
             is_write=True,
-            lock_key_fn=lambda a: f"fig:{a.get('out_pdf', '')}",
+            lock_key_fn=_normalize_fig_lock_key,
         ),
         ToolSpec(
             name="mcp_paperdraw_parallel",

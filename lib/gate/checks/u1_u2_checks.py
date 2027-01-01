@@ -17,8 +17,112 @@ _DATA_EXTS = {".csv", ".tsv", ".xlsx", ".xls", ".parquet", ".json"}
 _IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp"}
 _NUMBER_RE = re.compile(r"(?<![A-Za-z_])(\d+(?:\.\d+)?)(?![A-Za-z_])")
 _EQ_ID_RE = re.compile(r"^eq:[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+$")
-_SYMBOL_DEF_RE = re.compile(r"^\|\s*`?([A-Za-z\\][A-Za-z0-9_\\{}]*)`?\s*\|\s*([^|]+)\|\s*([^|]*)\|")
+_SYMBOL_DEF_RE = re.compile(r"^\|\s*`?\$?([A-Za-z\\\u0370-\u03ff][A-Za-z0-9_\\{}(),.^'*\-]*)\$?`?\s*\|\s*([^|]+)\|\s*([^|]*)\|")
+_MD_HEADING_RE = re.compile(r"^\s*#{1,6}\s+(.+?)\s*$")
+_MD_SEP_ROW_RE = re.compile(r"^\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)+\|?$")
+_SYMBOL_HEADING_RE = re.compile(r"(?:符号|记号|变量|参数表|symbol|notation|nomenclature|variable|glossary)", re.I)
+_SYM_COL0_HDR_RE = re.compile(r"(?:符号|记号|变量|参数|symbol|notation|var(?:iable)?|param(?:eter)?)", re.I)
+_SYM_DESC_HDR_RE = re.compile(
+    r"(?:含义|意义|说明|描述|定义|名称|单位|量纲|meaning|desc(?:ription)?|def(?:inition)?|unit|dimension|interpretation)",
+    re.I,
+)
+_SYM_TOKEN_RE = re.compile(r"^[A-Za-z\\\u0370-\u03ff][A-Za-z0-9_\\{}(),.^'*\-]*$")
+_SYM_HEADER_WORDS = frozenset({"symbol", "符号", "---", "variable", "变量", "notation", "记号", "parameter", "参数"})
 _PLACEHOLDER_RE = re.compile(r"^(?:todo|tbd|待补充|无|none|n/a|figure|image|图片\d*)$", re.I)
+
+
+def _split_md_row(line: str) -> list[str]:
+    stripped = line.strip()
+    if stripped.startswith("|"):
+        stripped = stripped[1:]
+    if stripped.endswith("|"):
+        stripped = stripped[:-1]
+    return [cell.strip() for cell in re.split(r"(?<!\\)\|", stripped)]
+
+
+def _normalize_symbol_cell(raw_cell: str) -> tuple[str | None, bool]:
+    """Strip surrounding `$...$` and backtick wrappers and validate as a math symbol token."""
+    cell = raw_cell.strip()
+    had_markup = False
+    while len(cell) >= 2:
+        if cell.startswith("$$") and cell.endswith("$$") and len(cell) > 4:
+            cell = cell[2:-2].strip()
+            had_markup = True
+        elif (cell[0] == "$" and cell[-1] == "$") or (cell[0] == "`" and cell[-1] == "`"):
+            cell = cell[1:-1].strip()
+            had_markup = True
+        else:
+            break
+    if not cell or cell.lower() in _SYM_HEADER_WORDS or re.fullmatch(r"[-:\s]+", cell):
+        return None, had_markup
+    if not _SYM_TOKEN_RE.fullmatch(cell):
+        return None, had_markup
+    return cell, had_markup
+
+
+def _is_symbol_table_header(header_cells: list[str]) -> bool:
+    if len(header_cells) < 2:
+        return False
+    col0 = header_cells[0]
+    rest = " ".join(header_cells[1:])
+    return bool(_SYM_COL0_HDR_RE.search(col0) and _SYM_DESC_HDR_RE.search(rest))
+
+
+def _extract_symbol_table_rows(text: str) -> list[tuple[str, str]]:
+    """Extract (normalized_symbol, meaning_unit_signature) pairs from notation/symbol Markdown tables only."""
+    lines = text.splitlines()
+    out: list[tuple[str, str]] = []
+    in_symbol_section = False
+    i = 0
+    n = len(lines)
+    while i < n:
+        raw = lines[i]
+        stripped = raw.strip()
+        hm = _MD_HEADING_RE.match(stripped)
+        if hm:
+            in_symbol_section = bool(_SYMBOL_HEADING_RE.search(hm.group(1)))
+            i += 1
+            continue
+        if not stripped.startswith("|") or stripped.count("|") < 2:
+            i += 1
+            continue
+        # Collect contiguous Markdown table block.
+        block: list[str] = []
+        while i < n and lines[i].strip().startswith("|") and lines[i].strip().count("|") >= 2:
+            block.append(lines[i].strip())
+            i += 1
+        has_header = len(block) >= 2 and bool(_MD_SEP_ROW_RE.fullmatch(block[1]))
+        if has_header:
+            header_cells = _split_md_row(block[0])
+            if not (_is_symbol_table_header(header_cells) or in_symbol_section):
+                continue
+            data_rows = block[2:]
+            require_markup = False
+        else:
+            # Headerless bare pipe rows (e.g. minimal fixtures): accept under a symbol heading
+            # or when the first column explicitly uses `$...$` / `` `...` `` symbol markup in a >=3-col row.
+            data_rows = block
+            require_markup = not in_symbol_section
+        for row_line in data_rows:
+            if _MD_SEP_ROW_RE.fullmatch(row_line):
+                continue
+            cells = _split_md_row(row_line)
+            if len(cells) < 2:
+                continue
+            if require_markup and len(cells) < 3:
+                continue
+            sym, had_markup = _normalize_symbol_cell(cells[0])
+            if not sym:
+                continue
+            if require_markup and not had_markup:
+                continue
+            meaning = re.sub(r"\s+", " ", cells[1].strip()).lower()
+            unit = re.sub(r"\s+", " ", cells[2].strip()).lower() if len(cells) >= 3 else ""
+            if not meaning or re.fullmatch(r"[-:\s]+", meaning):
+                continue
+            sig = f"{meaning}|{unit}" if unit else meaning
+            out.append((sym, sig))
+    return out
 
 
 def _read_json(path: Path) -> Any:
@@ -229,16 +333,7 @@ def check_modeling_probes(root: Path) -> int:
     symbol_defs: dict[str, set[str]] = {}
     for path in design_files:
         text = path.read_text(encoding="utf-8-sig", errors="replace")
-        for line in text.splitlines():
-            m = _SYMBOL_DEF_RE.match(line.strip())
-            if not m:
-                continue
-            sym = m.group(1).strip()
-            meaning = re.sub(r"\s+", " ", m.group(2).strip()).lower()
-            unit = re.sub(r"\s+", " ", m.group(3).strip()).lower()
-            if sym.lower() in ("symbol", "符号", "---", "variable", "变量"):
-                continue
-            sig = f"{meaning}|{unit}" if unit else meaning
+        for sym, sig in _extract_symbol_table_rows(text):
             symbol_defs.setdefault(sym, set()).add(sig)
 
     for sym, defs in sorted(symbol_defs.items()):
@@ -296,6 +391,14 @@ def _extract_declared_int(doc: dict, keys: tuple[str, ...]) -> int | None:
     return None
 
 
+def _check_entry_verified(val: Any) -> bool:
+    if not isinstance(val, dict):
+        return False
+    if "verified" in val:
+        return val.get("verified") is True
+    return val.get("ok") is True
+
+
 def _check_u2_artifact_count_consistency(
     root: Path,
     probes_doc: dict | None,
@@ -315,10 +418,14 @@ def _check_u2_artifact_count_consistency(
             continue
         checks = entry.get("checks") if isinstance(entry.get("checks"), dict) else {}
         dim_chk = checks.get("check_dimensions") if isinstance(checks.get("check_dimensions"), dict) else {}
-        prop_chk = checks.get("check_property") if isinstance(checks.get("check_property"), dict) else {}
-        if entry.get("dimensions_verified") is True or dim_chk.get("verified") is True:
+        if entry.get("dimensions_verified") is True or _check_entry_verified(dim_chk):
             actual_dim += 1
-        if entry.get("properties_verified") is True or prop_chk.get("verified") is True:
+        has_prop_check = any(
+            _check_entry_verified(v)
+            for k, v in checks.items()
+            if k == "check_property" or str(k).startswith("check_property:")
+        )
+        if entry.get("properties_verified") is True or has_prop_check:
             actual_prop += 1
 
     dim_keys = ("dimensions_verified_count", "dimensions_checked_count", "dim_verified_count", "dimensions_verified")

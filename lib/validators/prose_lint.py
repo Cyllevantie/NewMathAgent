@@ -14,7 +14,8 @@ import sys
 from pathlib import Path
 
 from lib.paper_profile import active_language
-from lib.utils.tex import extract_balanced_braces, iter_figure_macro_calls
+from lib.paper_structure.code_listings import is_internal_appendix_script
+from lib.utils.tex import extract_balanced_braces, extract_macro_args, iter_figure_macro_calls
 from lib.validators.placeholders import find_placeholders, strip_tex_comment
 from lib.validators.skeleton_tex import _balanced, _strip_comment
 
@@ -388,7 +389,11 @@ def _abstract_rules(root: Path, issues: list[str], advisories: list[str]) -> Non
                                  f"问题 {k} 对应段落未给出定量结果（数字或 \\ResultValue）——必须写方法名 + 1–2 个带单位/口径的关键结果 + 结论"))
 
     for idx, para in enumerate(paragraphs, 1):
-        if re.search(r"\$|\\begin\{(?:equation|align|figure|table)\}|\\cite|\\ref\b|\\eqref|\\includegraphics", para):
+        para_no_currency = re.sub(r"((?:^|[^\\])(?:\\\\)*)\\\$", r"\1", para)
+        if re.search(
+            r"\$|\\begin\{(?:equation|align|figure|table)\}|\\cite|\\ref\b|\\eqref|\\cref\b|\\Cref\b|\\autoref\b|\\includegraphics",
+            para_no_currency,
+        ):
             issues.append(_issue("WRITE-05", path, idx,
                                  "摘要出现公式/图表/文献/交叉引用；摘要只写文字方法、结果与结论"))
         rv = len(re.findall(r"\\ResultValue\s*\{", para))
@@ -1127,15 +1132,47 @@ def _raw_tex_typo_rules(files: list[Path], issues: list[str]) -> None:
                 ))
 
 
+def _appendix_internal_script_rules(root: Path, files: list[Path], issues: list[str]) -> None:
+    """Block embedding internal U3 validation/gate/audit/receipt scripts in paper appendix listings."""
+    scan_paths: list[Path] = []
+    seen_paths: set[Path] = set()
+    for p in files:
+        rp = p.resolve()
+        if rp not in seen_paths:
+            seen_paths.add(rp)
+            scan_paths.append(p)
+    code_listings_path = root / "paper" / "code-listings.tex"
+    if code_listings_path.is_file():
+        rp = code_listings_path.resolve()
+        if rp not in seen_paths:
+            seen_paths.add(rp)
+            scan_paths.append(code_listings_path)
+
+    for path in scan_paths:
+        raw = _read(path)
+        for call in extract_macro_args(raw, "lstinputlisting", 1, allow_optional=True, skip_comments=True):
+            target = call.args[0].strip().replace("\\", "/")
+            if is_internal_appendix_script(target):
+                issues.append(_issue(
+                    "WRITE-20", path, call.line,
+                    f"附录严禁通过 \\lstinputlisting 排入内部校验/门禁/登记脚本「{target}」"
+                    "（会导致附录异常膨胀并泄露内部工程词）；仅保留核心建模与求解源程序（如 preprocess/problem_*/solver*.py）",
+                ))
+
+
 def lint(root: str | Path) -> dict:
     root = Path(root).resolve()
     files = _paper_prose_files(root)
+    code_listings_path = root / "paper" / "code-listings.tex"
     issues: list[str] = []
     advisories: list[str] = []
-    if not files:
+    if not files and not code_listings_path.is_file():
         return {"issues": [], "advisories": [], "checked": 0, "lang": ""}
     lang = active_language(root, default="zh")
     _raw_tex_typo_rules(files, issues)
+    _appendix_internal_script_rules(root, files, issues)
+    if not files:
+        return {"issues": issues, "advisories": advisories, "checked": 1, "lang": lang}
     _formula_rules(root, files, issues, advisories, lang=lang)
     _placeholder_rules(root, files, issues)
     if lang == "zh":

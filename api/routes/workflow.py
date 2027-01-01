@@ -390,6 +390,7 @@ def list_workspace_figures(project_id: str, request: Request) -> dict[str, Any]:
     # as they appear, and omit stale registry entries when their last file disappears.
     discovered: dict[str, dict[str, Any]] = {}
     candidates: dict[str, dict[str, str]] = {}
+    _raster_priority = {".png": 0, ".jpg": 1, ".jpeg": 1, ".webp": 2, ".svg": 3}
     if ws.figures_dir.is_dir():
         for file in sorted(ws.figures_dir.iterdir()):
             ext = file.suffix.lower()
@@ -397,8 +398,14 @@ def list_workspace_figures(project_id: str, request: Request) -> dict[str, Any]:
             # assets. An explicit registry path still takes precedence below.
             if ext not in {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".svg"} or file.name.startswith((".", "_")):
                 continue
-            key = "pdf_path" if ext == ".pdf" else "png_path"
-            candidates.setdefault(file.stem, {})[key] = file.relative_to(ws.root).as_posix()
+            bucket = candidates.setdefault(file.stem, {})
+            if ext == ".pdf":
+                bucket["pdf_path"] = file.relative_to(ws.root).as_posix()
+            else:
+                prev = bucket.get("png_path", "")
+                prev_rank = _raster_priority.get(Path(prev).suffix.lower(), 99) if prev else 99
+                if _raster_priority.get(ext, 99) < prev_rank:
+                    bucket["png_path"] = file.relative_to(ws.root).as_posix()
 
     claimed: set[str] = set()
     for fid in dict.fromkeys([*registered, *candidates]):

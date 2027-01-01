@@ -38,6 +38,41 @@ _MATH_ENV_RE = re.compile(
     _BS + _BS + r"begin\{(?:equation|align|gather|multline|flalign|eqnarray)\*?\}"
 )
 _PLACEHOLDER_RE = re.compile(r"<[^<>\n]{2,60}>")
+_STANDALONE_LAYOUT_DIRECTIVE_RE = re.compile(
+    r"\\(?:clearpage|cleardoublepage|newpage|FloatBarrier|BodyStart)\b"
+    r"|\\(?:pagebreak|nopagebreak)(?:\s*\[[^\]]*\])?"
+    r"|\\(?:vspace\*?|thispagestyle)\s*\{[^{}]*\}"
+)
+_EVAL_MODIFIERS = frozenset({
+    "and", "the", "of", "for", "with", "in", "on", "to", "a", "an",
+    "further", "model", "models", "our", "key", "main", "general", "overall", "brief",
+})
+
+
+def _strip_layout_directives(text: str) -> str:
+    """Remove standalone pagination/layout directives before checking for orphan unsectioned prose."""
+    return _STANDALONE_LAYOUT_DIRECTIVE_RE.sub("", text).strip()
+
+
+def _eval_stem(word: str) -> str:
+    if len(word) >= 5 and word.endswith("s") and not word.endswith("ss"):
+        return word[:-1]
+    return word
+
+
+def _eval_subsection_matches(cand_norm: str, want_norm: str) -> bool:
+    """Match evaluation subsections by substantive heading stems (e.g. 'Further Discussion' -> 'discussion')."""
+    if not want_norm:
+        return True
+    if cand_norm == want_norm or want_norm in cand_norm:
+        return True
+    raw_want = re.findall(r"[a-z]+", want_norm)
+    want_tokens = [w for w in raw_want if w not in _EVAL_MODIFIERS] or raw_want
+    want_stems = {_eval_stem(w) for w in want_tokens}
+    cand_stems = {_eval_stem(w) for w in re.findall(r"[a-z]+", cand_norm)}
+    if not want_stems:
+        return False
+    return want_stems <= cand_stems or any(st in cand_norm for st in want_stems)
 
 
 def _read_clean(path: Path) -> str:
@@ -76,8 +111,8 @@ def _section_chunks(text: str) -> list[dict]:
     heads = [h for h in parse_headings_ordered(text) if h["kind"] == "section"]
     chunks = []
     if not heads:
-        return [{"title": None, "body": text, "line": 1}] if text.strip() else []
-    if text[:heads[0]["pos"]].strip():
+        return [{"title": None, "body": text, "line": 1}] if _strip_layout_directives(text) else []
+    if _strip_layout_directives(text[:heads[0]["pos"]]):
         chunks.append({"title": None, "body": text[:heads[0]["pos"]], "line": 1})
     for i, h in enumerate(heads):
         start = text.find("{", h["pos"])
@@ -133,8 +168,9 @@ def mcm_role_heading_problems(root: Path | str, data: dict | None = None, includ
     roles = roles_cfg.get("roles") or {}
 
     # Run only for MCM template (never APMCM or CUMCM)
-    tpl = str(data.get("template") or st.get("template") or roles_cfg.get("template") or "").lower()
-    if tpl not in ("mcm", "en/mcm-latex") and roles_cfg.get("template") != "mcm":
+    from lib.paper_profile import normalize_template_id
+    tpl = normalize_template_id(data.get("template") or st.get("template") or roles_cfg.get("template"))
+    if tpl != "mcm" and normalize_template_id(roles_cfg.get("template")) != "mcm":
         return []
 
     issues: list[str] = []
@@ -211,7 +247,10 @@ def mcm_role_heading_problems(root: Path | str, data: dict | None = None, includ
                     parsed_blocks.append({"file": rel, "title": None, "body": ch["body"], "line": 1, "subs": []})
 
         # Any un-sectioned model blocks when outline has tasks -> flag (each task must be \section)
-        if outline and outline.get("tasks") and any(b["title"] is None and b["body"].strip() and not b["subs"] for b in parsed_blocks):
+        if outline and outline.get("tasks") and any(
+            b["title"] is None and _strip_layout_directives(b["body"]) and not b["subs"]
+            for b in parsed_blocks
+        ):
             issues.append(
                 "paper/sections/4_model*.tex: [MCM-S-02] 模型章存在未归入任何 \\section{Task N: ...} 的正文；"
                 "每个顶层任务必须是一个独立的 \\section"
@@ -298,15 +337,26 @@ def mcm_role_heading_problems(root: Path | str, data: dict | None = None, includ
             issues.append(rel_issue)
         want_ev = ["Strengths", "Limitations", "Further Discussion"]
         want_ev_title = "Model Evaluation and Further Discussion"
+        has_custom_ev_title = False
         if outline and isinstance(outline.get("evaluation"), dict):
             want_ev = list(outline["evaluation"].get("required_subsections") or want_ev)
-            want_ev_title = str(outline["evaluation"].get("section_title") or want_ev_title).strip()
+            raw_ev_title = str(outline["evaluation"].get("section_title") or "").strip()
+            if raw_ev_title:
+                want_ev_title = raw_ev_title
+                has_custom_ev_title = True
 
         if not _has_placeholder(ev_text):
             ev_heads = parse_headings_ordered(ev_text)
             sec_titles = [normalize_heading(h["title"]) for h in ev_heads if h["kind"] == "section"]
-            if want_ev_title and not any(normalize_heading(want_ev_title) in st for st in sec_titles):
-                # Also allow explicit custom evaluation title in outline (already want_ev_title)
+            allowed_ev_titles = (
+                [normalize_heading(want_ev_title)]
+                if has_custom_ev_title
+                else [
+                    normalize_heading("Model Evaluation and Further Discussion"),
+                    normalize_heading("Strengths and Limitations"),
+                ]
+            )
+            if want_ev_title and not any(allowed in st for allowed in allowed_ev_titles for st in sec_titles):
                 issues.append(
                     f"{ev_rel}: [MCM-S-07] 缺顶层标题 \\section{{{want_ev_title}}}"
                     "（或未在 outline.evaluation.section_title 中同步声明）"
@@ -317,16 +367,14 @@ def mcm_role_heading_problems(root: Path | str, data: dict | None = None, includ
             pos = 0
             for w in want_ev:
                 wn = normalize_heading(w)
-                found = False
-                while pos < len(subs_got_n):
-                    cand = subs_got_n[pos]
-                    pos += 1
-                    # Allow close variants ("Strengths and Key Findings" -> contains strength)
-                    key = wn.split()[0] if wn else wn
-                    if cand == wn or (key and key in cand):
-                        found = True
+                found_idx = None
+                for scan in range(pos, len(subs_got_n)):
+                    if _eval_subsection_matches(subs_got_n[scan], wn):
+                        found_idx = scan
                         break
-                if not found:
+                if found_idx is not None:
+                    pos = found_idx + 1
+                else:
                     missing_subs.append(w)
             if missing_subs:
                 issues.append(

@@ -43,10 +43,16 @@ def _candidate(root, args, current):
     value = Decimal(str(args["value"]))
     if not value.is_finite():
         raise ValueError("Metric value must be finite")
+    raw_precision = args.get("precision")
+    if raw_precision is None:
+        exp = value.as_tuple().exponent
+        precision = min(12, max(0, -exp)) if isinstance(exp, int) else 0
+    else:
+        precision = raw_precision
     item = {
         "id": key, "label": args.get("description") or key, "scenario": args.get("scenario") or "base",
         "unit": args.get("unit"), "source": artifact, "pointer": args.get("pointer", "/" + key),
-        "script": script, "precision": args.get("precision", max(0, -value.as_tuple().exponent)),
+        "script": script, "precision": precision,
     }
     spec = dict(current, schema_version=1)
     for name in ("problem_id", "run_id"):

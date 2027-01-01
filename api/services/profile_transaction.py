@@ -29,7 +29,13 @@ from core.runner.profile_router import (
     save_model_profile,
     save_workspace_model_profile,
 )
-from core.runner.provider_credentials import resolve_slot_card_credential
+from core.runner.provider_credentials import (
+    VISION_API_KEY_NAME,
+    VISION_API_SCOPE_NAME,
+    VISION_SECONDARY_API_KEY_NAME,
+    VISION_SECONDARY_API_SCOPE_NAME,
+    resolve_slot_card_credential,
+)
 from lib.utils.atomic_write import atomic_write_bytes
 from lib.utils.env_file import parse_env_file, read_env_pair, upsert_env_file
 
@@ -58,6 +64,74 @@ def _slot_label(slot: str) -> str:
     if slot.startswith("artist_"):
         return f"绘图画手 {slot.split('_', 1)[1]}"
     return f"阶段 {slot}"
+
+
+def _vision_primary_scope(profile: ModelProfile) -> str:
+    if getattr(profile.vision, "use_primary_provider", True):
+        api_type = profile.provider.api_type
+        base_url = profile.provider.base_url
+    else:
+        api_type = profile.vision.api_type or "openai-chat-completions"
+        base_url = profile.vision.base_url
+    if not str(base_url or "").strip():
+        return ""
+    try:
+        return credential_scope(api_type, base_url)
+    except ValueError:
+        return ""
+
+
+def _vision_secondary_scope(profile: ModelProfile) -> str:
+    api_type = profile.vision.secondary_api_type or "openai-chat-completions"
+    base_url = profile.vision.secondary_base_url
+    if not str(base_url or "").strip():
+        return ""
+    try:
+        return credential_scope(api_type, base_url)
+    except ValueError:
+        return ""
+
+
+def _collect_vision_secret_updates(
+    profile: ModelProfile,
+    previous_profile: ModelProfile | None,
+    extra_secrets: Mapping[str, str] | None,
+    *,
+    target_env: Path | None,
+) -> dict[str, str]:
+    """Compute scoped Vision .env updates and retroactively bind legacy unscoped keys when endpoints change."""
+    supplied = {
+        str(k).strip(): str(v).strip()
+        for k, v in (extra_secrets or {}).items()
+        if str(k).strip() in (VISION_API_KEY_NAME, VISION_SECONDARY_API_KEY_NAME) and str(v).strip()
+    }
+    updates: dict[str, str] = {}
+    slots: tuple[tuple[str, str, str, str], ...] = (
+        (
+            VISION_API_KEY_NAME,
+            VISION_API_SCOPE_NAME,
+            _vision_primary_scope(profile),
+            _vision_primary_scope(previous_profile) if previous_profile is not None else "",
+        ),
+        (
+            VISION_SECONDARY_API_KEY_NAME,
+            VISION_SECONDARY_API_SCOPE_NAME,
+            _vision_secondary_scope(profile),
+            _vision_secondary_scope(previous_profile) if previous_profile is not None else "",
+        ),
+    )
+    for key_name, scope_name, new_scope, prev_scope in slots:
+        new_key = supplied.get(key_name, "")
+        if new_key:
+            updates[key_name] = new_key
+            if new_scope:
+                updates[scope_name] = new_scope
+            continue
+        if previous_profile is not None and prev_scope != new_scope and target_env is not None and target_env.is_file():
+            existing_key, existing_scope = read_env_pair(key_name, scope_name, target_env, fallback_environ=False)
+            if existing_key and not existing_scope:
+                updates[scope_name] = prev_scope or "__unbound_legacy__"
+    return updates
 
 
 def save_profile_transaction(
@@ -133,11 +207,12 @@ def save_profile_transaction(
                         f"{_slot_label(slot)}配置了独立的请求地址或协议，请填写并保存对应的 API Key。"
                     )
 
-        clean_extra = {
-            str(k).strip(): str(v).strip()
-            for k, v in (extra_secrets or {}).items()
-            if str(k).strip() in ("VISION_API_KEY", "VISION_SECONDARY_API_KEY") and str(v).strip()
-        }
+        clean_extra = _collect_vision_secret_updates(
+            profile,
+            previous_profile,
+            extra_secrets,
+            target_env=paths.env_file,
+        )
 
         profile_snapshot = _snapshot(paths.model_profile_file)
         env_snapshot = _snapshot(paths.env_file) if (cred_batch or clean_extra) else None
@@ -251,11 +326,14 @@ def save_workspace_profile_transaction(
                         f"{_slot_label(slot)}配置了独立的请求地址或协议，请填写并保存对应的 API Key。"
                     )
 
-        for k, v in (extra_secrets or {}).items():
-            ck = str(k).strip()
-            cv = str(v).strip()
-            if ck in ("VISION_API_KEY", "VISION_SECONDARY_API_KEY") and cv:
-                ws_env_updates[ck] = cv
+        ws_env_updates.update(
+            _collect_vision_secret_updates(
+                profile,
+                previous_profile,
+                extra_secrets,
+                target_env=ws_env,
+            )
+        )
 
         if dry_run:
             return
@@ -312,9 +390,21 @@ def sync_workspace_card_profile_transaction(
             for raw_k, raw_v in (extra_secrets or {}).items():
                 ck = str(raw_k).strip()
                 cv = str(raw_v).strip()
-                if ck in ("VISION_API_KEY", "VISION_SECONDARY_API_KEY") and cv:
+                if ck in (VISION_API_KEY_NAME, VISION_SECONDARY_API_KEY_NAME) and cv:
                     if existing_ws_env.get(ck):
                         ws_env_updates[ck] = cv
+                        scope_name = (
+                            VISION_API_SCOPE_NAME
+                            if ck == VISION_API_KEY_NAME
+                            else VISION_SECONDARY_API_SCOPE_NAME
+                        )
+                        vis_scope = (
+                            _vision_primary_scope(profile)
+                            if ck == VISION_API_KEY_NAME
+                            else _vision_secondary_scope(profile)
+                        )
+                        if vis_scope:
+                            ws_env_updates[scope_name] = vis_scope
 
         profile_snapshot = _snapshot(ws_prof_path)
         env_snapshot = _snapshot(ws_env) if (ws_env is not None and ws_env_updates) else None

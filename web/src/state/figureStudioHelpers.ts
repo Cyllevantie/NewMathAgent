@@ -307,7 +307,50 @@ export function buildMigratedDraftItem(params: {
         }
       : {}),
     previewUrl: resPreviewUrl || baseDraft.previewUrl,
+    sourcePreviewUrl: resPreviewUrl || baseDraft.sourcePreviewUrl,
   };
+}
+
+export function parsePreviewUrlStamp(url?: string): { pathname: string; path: string; stamps: string[] } | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url, "http://localhost");
+    const path = parsed.searchParams.get("path") || "";
+    const v = parsed.searchParams.get("v") || "";
+    const stamps = v ? v.split(".").filter(Boolean) : [];
+    return { pathname: parsed.pathname, path, stamps };
+  } catch {
+    return null;
+  }
+}
+
+function previewStampsMatch(a: string, b: string): boolean {
+  return a === b || a.startsWith(`${b}-`) || b.startsWith(`${a}-`);
+}
+
+export function previewUrlsMatch(a?: string, b?: string): boolean {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const pa = parsePreviewUrlStamp(a);
+  const pb = parsePreviewUrlStamp(b);
+  if (!pa || !pb || pa.pathname !== pb.pathname || pa.path !== pb.path) return false;
+  if (!pa.stamps.length || !pb.stamps.length) return false;
+  if (pa.stamps.length === pb.stamps.length) {
+    return pa.stamps.every((s, i) => previewStampsMatch(s, pb.stamps[i]));
+  }
+  if (pa.stamps.length === 1 && previewStampsMatch(pa.stamps[0], pb.stamps[0])) return true;
+  if (pb.stamps.length === 1 && previewStampsMatch(pa.stamps[0], pb.stamps[0])) return true;
+  return false;
+}
+
+export function isWorkbenchCacheStale(
+  cached: Pick<WorkbenchItemState, "dirty" | "previewUrl" | "sourcePreviewUrl"> | undefined,
+  currentPreviewUrl: string | undefined,
+): boolean {
+  if (!cached || cached.dirty || !currentPreviewUrl) return false;
+  const baseline = cached.sourcePreviewUrl || cached.previewUrl;
+  if (!baseline) return false;
+  return !previewUrlsMatch(baseline, currentPreviewUrl);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -452,10 +495,11 @@ export function buildWorkbenchItemFromPayload(params: {
   figId: string;
   payload: WorkbenchFigureLoadResponse;
   fig?: FigureItem;
+  isHistoricalVersion?: boolean;
   fallbackPaletteId: string;
   fallbackCmapId: string;
 }): WorkbenchItemState {
-  const { key, workId, figId, payload, fig, fallbackPaletteId, fallbackCmapId } = params;
+  const { key, workId, figId, payload, fig, isHistoricalVersion = false, fallbackPaletteId, fallbackCmapId } = params;
   return {
     key,
     sourceWorkId: workId,
@@ -477,6 +521,9 @@ export function buildWorkbenchItemFromPayload(params: {
     customCmapStops: payload.custom_cmap_stops,
     alphaPct: payload.alpha_pct,
     previewUrl: payload.preview_url || fig?.previewUrl,
+    sourcePreviewUrl: isHistoricalVersion
+      ? payload.preview_url || undefined
+      : fig?.previewUrl || payload.preview_url,
     hasPythonSource: Boolean(payload.has_python_source),
     styleOpts: payload.style_opts || { lineWidth: 2.1, fontSize: 10, fontFamily: "sans", gridMode: "y" },
     annotations: payload.annotations || [],
@@ -506,6 +553,7 @@ export function buildWorkbenchItemFromWorkFigure(params: {
     cmapId: fig.cmapId || fallbackCmapId,
     scene: inferredMode === "scene" && tpl?.scene ? deepClone(tpl.scene) : undefined,
     previewUrl: fig.previewUrl,
+    sourcePreviewUrl: fig.previewUrl,
     annotations: [],
     styleOpts: { ...DEFAULT_DATA_CHART_STYLE_OPTS },
   };
@@ -1067,6 +1115,7 @@ export function applySavedWorkCacheUpdate(
       ...cur,
       ...savedContents,
       previewUrl: opts.resPreviewUrl || cur.previewUrl,
+      sourcePreviewUrl: opts.resPreviewUrl || cur.sourcePreviewUrl,
     },
   };
 }

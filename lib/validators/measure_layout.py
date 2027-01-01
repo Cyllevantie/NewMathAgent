@@ -14,8 +14,9 @@
 
 判据（任一不过 = FAIL）：
   1. **模板规范行距的占比达到阈值**：中文 19.9pt（12pt × 1.2 × 1.375 = 19.8pt，
-     取整 19.9pt，下限 15%）；英文目标 18.1pt（MCM 12pt × 1.2 × 1.25；
-     APMCM 11pt × 1.2 × 1.38 ≈ 18.2pt，下限 5%）。
+     取整 19.9pt，下限 15%）；英文 MCM 18.1pt（article 12pt 的 size12.clo 基线
+     14.5pt × 1.25 = 18.13pt ≈ 18.1bp）、APMCM 18.7pt（article 11pt 的 size11.clo
+     基线 13.6pt × 1.38 = 18.77pt ≈ 18.7bp，下限 5%）。
      用占比而不是「众数」：公式密集的文档里超高行会成为众数，而正文行距完全正常。
      样本对数 < 20 时**不判定**并如实写「样本不足」（宁可不测，也不误判）。
   2. **页边距**按模板实际值（不是标称 2.5cm）：
@@ -68,7 +69,8 @@ INDENT_TOL_PT = 6.0         # 贴左边界的容差
 TOP_BAND_MM = 22.0          # 正文上边界 24.2mm 再留 2mm 余量；整行在其上 = 页眉，不计入页边距
 
 # 每个模板族自己的版式常量。英文模板的 geometry 写在 main.tex 的 \geometry 里；
-# MCM 的基线 = 12pt × 1.2 × 1.25，APMCM 覆盖为 11pt × 1.2 × 1.38（≈18.2pt）。
+# MCM (12pt article) 基线 = 14.5pt × 1.25 = 18.13pt ≈ 18.1bp；
+# APMCM (11pt article + apmcm-style.tex \baselinestretch=1.38) 基线 = 13.6pt × 1.38 = 18.77pt ≈ 18.7bp。
 LAYOUT_PROFILES = {
     "zh/cumcm-latex": {
         "baseline": NOMINAL_BASELINE,
@@ -77,7 +79,7 @@ LAYOUT_PROFILES = {
         "min_share": MIN_NOMINAL_SHARE,
     },
     "en/apmcm-latex": {
-        "baseline": 18.1,
+        "baseline": 18.7,
         "margins": {"left": 31.8, "right": 31.8, "top": 26.4, "bottom": 26.4},
         "margin_mode": "floor",
         # 英文 scaffold/公式密集稿的正文行占比远低于中文；5% 是“规范值确实还在”
@@ -259,10 +261,27 @@ def profile_for(template=None, language=None) -> dict:
     Unknown English families fall back to the shared base (1in margins);
     everything else falls back to the CUMCM profile.
     """
-    template = {"apmcm": "en/apmcm-latex", "mcm": "en/mcm-latex", "cumcm": "zh/cumcm-latex"}.get(template, template)
-    if template in LAYOUT_PROFILES:
-        return LAYOUT_PROFILES[template]
-    if language == "en" or str(template or "").startswith("en/"):
+    raw = str(template or "").strip().lower()
+    if raw:
+        stripped = raw.removeprefix("en/").removeprefix("zh/")
+        canonical = {
+            "apmcm": "en/apmcm-latex",
+            "apmcm-latex": "en/apmcm-latex",
+            "apmcm_latex": "en/apmcm-latex",
+            "mcm": "en/mcm-latex",
+            "icm": "en/mcm-latex",
+            "mcm-icm": "en/mcm-latex",
+            "mcm_icm": "en/mcm-latex",
+            "mcm-latex": "en/mcm-latex",
+            "mcm_latex": "en/mcm-latex",
+            "cumcm": "zh/cumcm-latex",
+            "cumcm-latex": "zh/cumcm-latex",
+            "cumcm_latex": "zh/cumcm-latex",
+            "cumcmthesis": "zh/cumcm-latex",
+        }.get(stripped, raw)
+        if canonical in LAYOUT_PROFILES:
+            return LAYOUT_PROFILES[canonical]
+    if language == "en" or raw.startswith("en/"):
         return LAYOUT_PROFILES["en/mcm-latex"]
     return DEFAULT_PROFILE
 

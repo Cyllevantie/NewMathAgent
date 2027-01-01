@@ -224,8 +224,13 @@ def _resolve_contest_placement(
     contest: str,
     lang: str,
 ) -> tuple[float, str]:
-    cwd = Path.cwd()
-    work = cwd.parent if cwd.name == "figures" else cwd
+    env_work = os.environ.get("NMA_WORK_DIR", "").strip()
+    cand_work = Path(env_work) if env_work else None
+    if cand_work is not None and cand_work.is_dir():
+        work = cand_work
+    else:
+        cwd = Path.cwd()
+        work = cwd.parent if cwd.name == "figures" else cwd
     contract = work / "reports" / "TASK_CONTRACT.json"
     eff_w = width_mm
     eff_lang = lang
@@ -334,6 +339,7 @@ def set_paper_placement(
     )
     setattr(fig, "_nma_placed_width_mm", round(placed_mm, 2))
     setattr(fig, "_nma_palette", pal_name)
+    setattr(fig, "_nma_lang", eff_lang)
     setattr(fig, "_nma_panel_rows", [int(ncols)] * int(nrows))
     setattr(fig, "_nma_main_axes", list(np.ravel(axes)))
     return fig, axes
@@ -454,6 +460,7 @@ def subplot_grid(
 
     setattr(fig, "_nma_placed_width_mm", round(placed_mm, 2))
     setattr(fig, "_nma_palette", pal_name)
+    setattr(fig, "_nma_lang", eff_lang)
     setattr(fig, "_nma_panel_rows", list(rows))
     setattr(fig, "_nma_main_axes", list(axes))
     return fig, axes
@@ -1547,6 +1554,17 @@ def tornado_sensitivity(
     bar_h = min(0.56, max(0.34, 2.4 / max(n, 3)))
 
     ax.axvline(0.0, color="#1e293b", linewidth=0.95, zorder=3)
+    fig_lang = str(getattr(ax.figure, "_nma_lang", "") or "").strip()
+    _, contract_lang = _resolve_contest_placement(None, "cumcm", "")
+    eff_lang = str(
+        fig_lang
+        or contract_lang
+        or os.environ.get("NMA_CONTEST_LANG", "")
+        or os.environ.get("NMA_LANG", "")
+        or "zh"
+    ).strip().lower()
+    eff_low_label = "Decrease" if (eff_lang.startswith("en") and low_label == "下调扰动") else low_label
+    eff_high_label = "Increase" if (eff_lang.startswith("en") and high_label == "上调扰动") else high_label
     ax.barh(
         y,
         lo,
@@ -1554,7 +1572,7 @@ def tornado_sensitivity(
         color=lighten_hex(col_low, 0.12),
         edgecolor=col_low,
         linewidth=0.95,
-        label=low_label,
+        label=eff_low_label,
         zorder=4,
     )
     ax.barh(
@@ -1564,7 +1582,7 @@ def tornado_sensitivity(
         color=lighten_hex(col_high, 0.12),
         edgecolor=col_high,
         linewidth=0.95,
-        label=high_label,
+        label=eff_high_label,
         zorder=4,
     )
 

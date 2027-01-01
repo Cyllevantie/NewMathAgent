@@ -7,6 +7,7 @@ import json
 import re
 from pathlib import Path
 
+from lib.paper_profile import extract_contract_contest_year
 from lib.publication.task_documents import read_task_documents
 from lib.publication.formula_pages import locate_formula_pages
 from lib.utils.workspace_io import path_in, sha, write_json
@@ -100,7 +101,9 @@ def classify(total, mapping, policy):
     if policy.get("require_appendix"):
         appendix = [n for n in pages if pages[n] == "appendix"]
         if not appendix or any(pages[n] != "appendix" for n in range(min(appendix), total+1)):
-            raise ValueError("须在正文之后保留附录，登记支撑材料清单（源码以散装 .py 提交，不排进论文）")
+            raise ValueError(
+                "须在正文之后保留附录，仅排入核心建模/算法/求解源程序（不含内部校验/门禁/冻结脚本）并登记支撑材料清单"
+            )
     if policy.get("profile") == "cumcm_2026_electronic_user_supplied" and pages.get(2) != "body":
         raise ValueError("国赛电子版摘要之后应开始正文")
     used = sum(counts[k] for k in set(counted))
@@ -240,6 +243,8 @@ def header_metadata_issues(root, pdf, mapping, policy):
     expected_prob = raw_prob if len(raw_prob) == 1 and "A" <= raw_prob <= "F" else ""
     expected_year = str(structure.get("contest_year") or "").strip()
     if not expected_year:
+        expected_year = extract_contract_contest_year(root)
+    if not expected_year:
         ym = re.search(r"(20\d{2})", str((policy or {}).get("profile") or ""))
         if ym:
             expected_year = ym.group(1)
@@ -288,9 +293,60 @@ def header_metadata_issues(root, pdf, mapping, policy):
     return issues
 
 
-_EN_CAP_RE = re.compile(r"^(Figure|Fig\.|Table)\s+([A-Z]?\d+(?:\.\d+)?)\s*([:.])")
-_ZH_CAP_RE = re.compile(r"^(图|表|附图|附表)\s*([A-Za-z]?\d+(?:\.\d+)?)\s*([:：]|\u3000|\s{1,4}(?=\S))")
-_ZH_NARRATIVE_RE = re.compile(r"所示|如下|见图|见表|给出|表明|对比了|可知|显示|可见")
+_EN_CAP_RE = re.compile(r"^(Figure|Fig\.|Table)\s+([A-Z]?\d+(?:\.\d+)?)\s*([:.])\s*(.*)$")
+_EN_PROSE_START_RE = re.compile(
+    r"^(?:The|This|These|That|Those|It|We|Our|As|In|On|From|Based|Here|Furthermore|Moreover|"
+    r"However|Therefore|Thus|Hence|Next|Finally|Note|See|Table|Figure|Fig\.|Eq\.|Section)\b"
+)
+_EN_PROSE_VERB_RE = re.compile(
+    r"\b(?:shows?|illustrates?|presents?|summarizes?|lists?|compares?|demonstrates?|indicates?|"
+    r"confirms?|depicts?|reveals?|reports?|gives?|provides?|plots?|displays?|suggests?|highlights?|"
+    r"is|are|was|were|has|have|had|can|could|will|would|observe[sd]?|find[s]?|found|compute[sd]?|"
+    r"obtain(?:s|ed)?|verify|verifies|verified)\b",
+    re.I,
+)
+_EN_WRAP_PREV_END_RE = re.compile(
+    r"(?:[,;:]|\b(?:in|see|from|of|to|by|at|with|and|or|as|into|via|per|under|between|"
+    r"shows?|shown|depicted|plotted|listed|summarized|given|presented|reported|cf\.?))$",
+    re.I,
+)
+_ZH_CAP_RE = re.compile(r"^(图|表|附图|附表)\s*([A-Za-z]?\d+(?:\.\d+)?)\s*([:：]|\u3000|\s{1,4})(.*)$")
+_ZH_PROSE_AFTER_RE = re.compile(
+    r"^(?:中|内|里|上|下|的|为|是|与|和|及|将|把|对|从|按|由|以|在|被|可|能|已|也|还|均|都|"
+    r"分别|清晰|直观|进一步|系统|全面|详细|完整|汇总|展示|列出|呈现|反映|刻画|绘制|比较|对比|"
+    r"统计|记录|报告|说明|揭示|验证|证实|描述|概括|总结|体现|表现|表明|显示|给出|提供|包含|涵盖|对应|所示|如下)"
+)
+_ZH_NARRATIVE_RE = re.compile(
+    r"所示|如下|见图|见表|给出|表明|可知|可见|可以看出|可以看到|可以发现|"
+    r"(?:汇总|展示|列出|呈现|反映|刻画|绘制|比较|对比|统计|记录|报告|说明|揭示|验证|证实|描述|概括|总结|体现|显示)了"
+)
+_ZH_WRAP_PREV_END_RE = re.compile(r"(?:[，、；：]|如|见|在|由|从|与|和|及|对|把|将|于)$")
+
+
+def _iter_caption_candidate_lines(page):
+    """Yield `(lno, line, prev_line, block_lines_count, block_text)` using blocks when available."""
+    blocks = None
+    try:
+        raw_blocks = page.get_text("blocks")
+        if isinstance(raw_blocks, list) and all(isinstance(b, (tuple, list)) and len(b) >= 7 for b in raw_blocks):
+            blocks = [b for b in raw_blocks if b[6] == 0 and str(b[4]).strip()]
+    except Exception:
+        blocks = None
+    if blocks is not None:
+        lno = 0
+        for blk in blocks:
+            blk_lines = [ln.strip() for ln in str(blk[4]).splitlines() if ln.strip()]
+            blk_text = " ".join(blk_lines)
+            for idx, line in enumerate(blk_lines):
+                lno += 1
+                prev_line = blk_lines[idx - 1] if idx > 0 else ""
+                yield lno, line, prev_line, len(blk_lines), blk_text
+        return
+    raw_lines = [ln.strip() for ln in str(page.get_text("text") or "").splitlines()]
+    non_empty = [(i + 1, ln) for i, ln in enumerate(raw_lines) if ln]
+    for pos, (lno, line) in enumerate(non_empty):
+        prev_line = non_empty[pos - 1][1] if pos > 0 else ""
+        yield lno, line, prev_line, 1, line
 
 
 def duplicate_caption_issues(pdf, mapping=None):
@@ -305,20 +361,46 @@ def duplicate_caption_issues(pdf, mapping=None):
     for pno, page in enumerate(pdf, 1):
         if pno in contents_pages:
             continue
-        for lno, raw in enumerate(page.get_text("text").splitlines(), 1):
-            line = raw.strip()
-            if not line:
-                continue
+        for lno, line, prev_line, blk_lines, blk_text in _iter_caption_candidate_lines(page):
             m_en = _EN_CAP_RE.match(line)
             if m_en:
-                raw_kind, num = m_en.group(1), m_en.group(2).upper()
+                raw_kind, num, sep, rest = m_en.group(1), m_en.group(2).upper(), m_en.group(3), m_en.group(4).strip()
+                if not rest:
+                    continue
+                if prev_line and _EN_WRAP_PREV_END_RE.search(prev_line):
+                    continue
+                if sep == ".":
+                    if raw_kind == "Fig.":
+                        continue
+                    if (
+                        _EN_PROSE_START_RE.match(rest)
+                        or _EN_PROSE_VERB_RE.search(rest)
+                        or re.search(r"[.!?]\s+[A-Z]", rest)
+                        or blk_lines >= 4
+                    ):
+                        continue
+                elif blk_lines >= 5 and re.search(r"[.!?]\s+[A-Z]", blk_text):
+                    continue
                 kind = "Table" if raw_kind == "Table" else "Figure"
                 seen.setdefault((kind, num), []).append((pno, lno))
                 continue
             m_zh = _ZH_CAP_RE.match(line)
             if m_zh:
-                raw_kind, num, sep = m_zh.group(1), m_zh.group(2).upper(), m_zh.group(3)
-                if sep not in (":", "：") and _ZH_NARRATIVE_RE.search(line):
+                raw_kind, num, sep, rest = m_zh.group(1), m_zh.group(2).upper(), m_zh.group(3), m_zh.group(4).strip()
+                if not rest:
+                    continue
+                if prev_line and _ZH_WRAP_PREV_END_RE.search(prev_line):
+                    continue
+                if sep not in (":", "："):
+                    if (
+                        _ZH_PROSE_AFTER_RE.match(rest)
+                        or _ZH_NARRATIVE_RE.search(rest)
+                        or rest.endswith(("。", "！", "？", "；"))
+                        or "。" in blk_text
+                        or blk_lines >= 4
+                    ):
+                        continue
+                elif blk_lines >= 5 and "。" in blk_text:
                     continue
                 kind = "表" if "表" in raw_kind else "图"
                 seen.setdefault((kind, num), []).append((pno, lno))
@@ -873,6 +955,33 @@ FORMULA_MIN_CLEARANCE = 3.0   # pt：编号 display 公式的「下净空」下�
 
 _EQNUM_RE = re.compile(r"^\([A-Za-z]?\d+(?:\.\d+)*\)$")
 _MATH_FONT_RE = re.compile(r"cmmi|cmsy|cmex|msam|msbm|math|symbol|mtmi|mtsy|courier|cmtt|mono", re.I)
+_INLINE_EQ_REF_TAIL_RE = re.compile(
+    r"(?:式|公式|方程|条件|约束|关系|不等式|详见|参见|见|如|"
+    r"\b(?:eqs?\.?|equations?|formulas?|constraints?|conditions?|see|in|by|from|into|and|or|to))\s*$",
+    re.I,
+)
+_MATH_OP_RE = re.compile(r"[=<>≤≥≠≈±×÷∑∏∫∂∇∞∈∀∃→←↔+\-*/^_]")
+
+
+def _prefix_is_prose_eq_ref(prefix_chars: list[tuple[str, tuple, str]], prefix_text: str) -> bool:
+    """Return True when text preceding a trailing `(N)` is inline prose (e.g. `式 (1)` / `Eq. (1)`)."""
+    trimmed = prefix_text.strip()
+    if not trimmed:
+        return False
+    if _INLINE_EQ_REF_TAIL_RE.search(trimmed):
+        return True
+    math_font_chars = sum(1 for f, _, _ in prefix_chars if _MATH_FONT_RE.search(f))
+    if math_font_chars == 0 and not _MATH_OP_RE.search(trimmed):
+        cjk_non_math = sum(1 for f, _, ch in prefix_chars if "\u4e00" <= ch <= "\u9fff" and not _MATH_FONT_RE.search(f))
+        if cjk_non_math >= 4:
+            return True
+        latin_non_math = sum(
+            1 for f, _, ch in prefix_chars
+            if ("A" <= ch <= "Z" or "a" <= ch <= "z") and not _MATH_FONT_RE.search(f)
+        )
+        if latin_non_math >= 6 and len(re.findall(r"[A-Za-z]{2,}", trimmed)) >= 2:
+            return True
+    return False
 
 
 def _detect_dominant_cjk_font(pages_rows: list[tuple[int, list[dict]]]) -> str | None:
@@ -897,7 +1006,8 @@ def formula_clearance_issues(pdf):
     （同内容改 `gather` 就是 +13.78pt）。**「aligned 一律坏」不成立**：
     三行的 aligned 是 +11.09/+13.32pt ⇒ 判据只能量净空。
     **必须靠右边的公式编号 `(N)` 认定公式块**：动态识别文档主正文字体（兼容 SimSun 及其他
-    CJK/英文字体），加上「块内要有 `(N)`」之后即可避免把表格/代码行误判成公式。
+    CJK/英文字体），加上「块内要有 `(N)`」且校验 `(N)` 与前文水平间距与正文上下文后，
+    可避免把表格/代码行及行尾 `式 (1)` / `\\eqref` 误判成独立公式。
     """
     problems = []
     pages_rows: list[tuple[int, list[dict]]] = []
@@ -915,10 +1025,12 @@ def formula_clearance_issues(pdf):
                 spaced_parts = []
                 prev_x1 = None
                 last_big_gap_idx = None
-                for _, bbox, ch in chars:
+                last_big_gap_char_idx = None
+                for ci, (_, bbox, ch) in enumerate(chars):
                     if prev_x1 is not None and bbox[0] - prev_x1 > 1.5:
                         if bbox[0] - prev_x1 > 12.0:
                             last_big_gap_idx = len(spaced_parts) + 1
+                            last_big_gap_char_idx = ci
                         spaced_parts.append(" ")
                     spaced_parts.append(ch)
                     prev_x1 = bbox[2]
@@ -932,31 +1044,68 @@ def formula_clearance_issues(pdf):
                     and prose_alpha >= 6
                     and len(re.findall(r"[A-Za-z]{2,}", spaced_txt)) >= 2
                 )
-                span_texts = [
-                    "".join(c["c"] for c in s["chars"]).strip()
-                    for s in line["spans"]
-                ]
-                span_texts = [t for t in span_texts if t]
+                span_entries = []
+                for s in line["spans"]:
+                    s_chars = [(s["font"], c["bbox"], c["c"]) for c in s["chars"] if c["c"].strip()]
+                    if s_chars:
+                        span_entries.append((
+                            "".join(c for _, _, c in s_chars).strip(),
+                            min(b[0] for _, b, _ in s_chars),
+                            max(b[2] for _, b, _ in s_chars),
+                            s_chars,
+                        ))
                 tail_after_gap = (
                     spaced_txt[last_big_gap_idx:].strip()
                     if last_big_gap_idx is not None else ""
                 )
+                standalone_eqnum = False
                 if _EQNUM_RE.match(txt.strip()):
                     eqnum = txt.strip()
-                elif len(span_texts) >= 2 and _EQNUM_RE.match(span_texts[-1]):
-                    eqnum = span_texts[-1]
+                    standalone_eqnum = True
+                elif len(span_entries) >= 2 and _EQNUM_RE.match(span_entries[-1][0]):
+                    last_x0 = span_entries[-1][1]
+                    prev_max_x1 = max(e[2] for e in span_entries[:-1])
+                    prev_chars = [ch for e in span_entries[:-1] for ch in e[3]]
+                    prev_txt = " ".join(e[0] for e in span_entries[:-1])
+                    if last_x0 - prev_max_x1 > 12.0 and not _prefix_is_prose_eq_ref(prev_chars, prev_txt):
+                        eqnum = span_entries[-1][0]
+                    else:
+                        eqnum = ""
                 elif tail_after_gap and _EQNUM_RE.match(tail_after_gap):
-                    eqnum = tail_after_gap
+                    before_gap_txt = spaced_txt[:last_big_gap_idx].strip() if last_big_gap_idx is not None else ""
+                    before_gap_chars = chars[:last_big_gap_char_idx] if last_big_gap_char_idx is not None else []
+                    if not _prefix_is_prose_eq_ref(before_gap_chars, before_gap_txt):
+                        eqnum = tail_after_gap
+                    else:
+                        eqnum = ""
                 else:
                     eqnum = ""
                 if eqnum:
                     en_prose = False
-                rows.append({"y0": min(b[1] for _, b, _ in chars),
+                rows.append({"x0": min(b[0] for _, b, _ in chars),
+                             "x1": max(b[2] for _, b, _ in chars),
+                             "y0": min(b[1] for _, b, _ in chars),
                              "y1": max(b[3] for _, b, _ in chars),
                              "font_chars": [(f, ch) for f, _, ch in chars],
+                             "full_chars": chars,
+                             "spaced_txt": spaced_txt,
                              "en_prose": en_prose,
+                             "standalone_eqnum": standalone_eqnum,
                              "eqnum": eqnum,
                              "txt": txt})
+        # Clear standalone `(N)` rows sitting directly adjacent (<=12pt) to a prose line on the same horizontal band.
+        for r in rows:
+            if not r["standalone_eqnum"]:
+                continue
+            for p in rows:
+                if p is r or p["standalone_eqnum"]:
+                    continue
+                if min(r["y1"], p["y1"]) - max(r["y0"], p["y0"]) <= 0:
+                    continue
+                if p["x1"] <= r["x0"] + 2.0 and (r["x0"] - p["x1"]) <= 12.0:
+                    if p["en_prose"] or _prefix_is_prose_eq_ref(p["full_chars"], p["spaced_txt"]):
+                        r["eqnum"] = ""
+                        break
         rows.sort(key=lambda r: r["y0"])
         pages_rows.append((pno, rows))
 

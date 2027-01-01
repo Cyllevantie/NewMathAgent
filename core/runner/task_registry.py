@@ -479,7 +479,7 @@ class TaskRegistry:
         if not ckpt_path.is_file():
             return None
         try:
-            data = json.loads(ckpt_path.read_text(encoding="utf-8"))
+            data = json.loads(ckpt_path.read_text(encoding="utf-8-sig"))
             return data if isinstance(data, dict) else None
         except (OSError, ValueError):
             return None

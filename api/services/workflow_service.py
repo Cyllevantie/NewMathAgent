@@ -744,8 +744,10 @@ class WorkflowService:
         if payload.get("unified_regen") and fid and not payload.get("sandbox_dir") and not payload.get("adopt"):
             from core.figures.figure_regen import regenerate_single_figure_version
 
+            # Pass only the primary credential as explicit_key so resolve_route_credential
+            # resolves artist_1 / U4 / primary strictly by scope without cross-endpoint key bleed.
             try:
-                api_key = read_profile_slot_credential(self.app_paths, profile, "U4", ws=ws)
+                api_key = read_profile_credential(self.app_paths, profile, required=False, ws=ws)
             except Exception:
                 api_key = ""
             try:

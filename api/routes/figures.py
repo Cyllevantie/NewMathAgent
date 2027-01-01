@@ -397,17 +397,18 @@ def _tracked_figure_mutation(
     """Atomically guard against running pipelines, workspace deletion, and same-figure races."""
     op = None
     if coordinator is not None:
-        with coordinator.lock:
-            _reject_if_workspace_running(
-                ws,
-                coordinator=coordinator,
-                project_id=project_id,
-                allow_parallel_figure_ops=True,
+        try:
+            op = coordinator.begin_operation(
+                project_id,
+                kind,
+                exclusive=False,
+                emit_sse=False,
+                reject_if_running=True,
+                reject_if_exclusive=True,
+                include_figure_ops=False,
             )
-            try:
-                op = coordinator.begin_operation(project_id, kind, exclusive=False, emit_sse=False)
-            except RuntimeError as exc:
-                raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
     else:
         _reject_if_workspace_running(ws)
 
@@ -545,7 +546,6 @@ def post_workspace_figure_regenerate_start(
     paths = app_paths(request)
     hub = sse_hub(request)
     coordinator = run_coordinator(request)
-    _reject_if_workspace_running(ws, coordinator=coordinator, project_id=project_id, allow_parallel_figure_ops=True)
     profile = load_workspace_model_profile(ws, paths)
     api_key = _safe_profile_key(paths, profile, ws=ws)
     return start_figure_regeneration(

@@ -12,6 +12,52 @@ from lib.utils.atomic_write import atomic_write_bytes
 
 logger = logging.getLogger(__name__)
 
+_SECRET_ENV_EXACT: frozenset[str] = frozenset(
+    {
+        "ANTHROPIC_AUTH_TOKEN",
+        "ANTHROPIC_API_KEY",
+        "OPENAI_API_KEY",
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
+        "DEEPSEEK_API_KEY",
+        "ZCODE_API_KEY",
+        "VISION_API_KEY",
+        "VISION_SECONDARY_API_KEY",
+        "AMINER_API_KEY",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN",
+        "GITHUB_TOKEN",
+        "GH_TOKEN",
+    }
+)
+_SECRET_ENV_SUFFIXES: tuple[str, ...] = (
+    "_API_KEY",
+    "_AUTH_TOKEN",
+    "_ACCESS_TOKEN",
+    "_SECRET_KEY",
+    "_SECRET",
+    "_TOKEN",
+)
+
+
+def sanitized_subprocess_env(
+    base_env: Mapping[str, str] | None = None,
+    *,
+    extra: Mapping[str, str] | None = None,
+) -> dict[str, str]:
+    """Return a copy of the process environment with API keys/tokens/secrets stripped."""
+    source = os.environ if base_env is None else base_env
+    env: dict[str, str] = {}
+    for key, value in source.items():
+        upper = str(key).upper()
+        if upper in _SECRET_ENV_EXACT or upper.endswith(_SECRET_ENV_SUFFIXES):
+            continue
+        env[str(key)] = str(value)
+    if extra:
+        for key, value in extra.items():
+            env[str(key)] = str(value)
+    return env
+
 
 def parse_env_file(path: Path) -> dict[str, str]:
     """Parse key=value pairs from a .env file, skipping comments and blank lines."""

@@ -8,6 +8,8 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from fastapi import HTTPException
+
 from api.services.figure_paper_sync import (
     republish_deliverables as _republish_deliverables,
     run_xelatex as _run_xelatex,
@@ -19,8 +21,38 @@ def clean_team_number(raw: str | None) -> str:
     return re.sub(r"[^A-Za-z0-9_-]", "", str(raw or "").strip())[:32]
 
 
-def sync_team_number_to_paper(ws: Any, manager: Any, project_id: str, team_number: str | None) -> dict[str, Any]:
+def sync_team_number_to_paper(
+    ws: Any,
+    manager: Any,
+    project_id: str,
+    team_number: str | None,
+    *,
+    coordinator: Any = None,
+) -> dict[str, Any]:
     """Persist team_number on project.json; if paper exists and changed (set or cleared), rebuild macros, recompile and republish."""
+    if coordinator is not None:
+        try:
+            with coordinator.operation(
+                project_id,
+                "team_number",
+                exclusive=True,
+                emit_sse=False,
+                reject_if_running=True,
+                reject_if_exclusive=True,
+                reject_if_any_operation=True,
+            ):
+                return _sync_team_number_to_paper_impl(ws, manager, project_id, team_number)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return _sync_team_number_to_paper_impl(ws, manager, project_id, team_number)
+
+
+def _sync_team_number_to_paper_impl(
+    ws: Any,
+    manager: Any,
+    project_id: str,
+    team_number: str | None,
+) -> dict[str, Any]:
     try:
         prev_meta = manager.get_workspace(project_id)
         previous_team = clean_team_number(getattr(prev_meta, "team_number", ""))

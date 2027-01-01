@@ -13,7 +13,7 @@ from typing import Any, Callable, Sequence
 
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile
-from core.figures.checker import scan_pdf_stray_numbers, scan_script_for_hardcoded_arrays
+from core.figures.checker import scan_pdf_cjk_leakage, scan_pdf_stray_numbers, scan_script_for_hardcoded_arrays
 from core.figures.color_context import EffectiveColorContext
 from core.figures.figure_history import (
     _FIGURES_MODULE_DIR,
@@ -42,6 +42,7 @@ from core.figures.vision_client import (
     review_image_with_vision,
     review_mechanism_physics_with_vision,
 )
+from core.figures.vision_ledger import sha256_file
 from core.runner.profile_router import resolve_figure_artist_route
 from core.runner.provider_credentials import resolve_route_credential
 from core.runner.zcode_runner import DEFAULT_DISALLOWED_TOOLS, ZCodeRunner
@@ -93,6 +94,7 @@ BACKUP_ARTIFACT_FILES: tuple[str, ...] = (
     "picture.html",
     "build_svg.py",
     "iso_audit.json",
+    "vision_audit.json",
     "plot.py",
     "diagram.tex",
     "picture.pdf",
@@ -403,6 +405,7 @@ def extract_fallback_source_from_response(
     ref_texts: Sequence[str],
     export_scene_fn: Callable[..., Any] | None = None,
     check_geom_fn: Callable[..., dict[str, Any]] | None = None,
+    lang: str = "zh",
 ) -> tuple[str | None, dict[str, Any] | None, str]:
     """Fallback code extraction when an artist replies with inline code instead of writing disk files.
 
@@ -455,8 +458,28 @@ def extract_fallback_source_from_response(
                 dpi=220,
             )
             if exp.ok and pic_pdf.is_file():
-                best_geom = geom_fn(pic_pdf, expected_width_mm=width_mm)
+                best_geom = dict(geom_fn(pic_pdf, expected_width_mm=width_mm) or {})
+                if str(lang or "zh").strip().lower().startswith("en"):
+                    cjk_hits = scan_pdf_cjk_leakage(pic_pdf)
+                    if cjk_hits:
+                        g_iss = list(best_geom.get("issues") or [])
+                        g_iss.insert(
+                            0,
+                            {
+                                "code": "cjk_in_en_figure",
+                                "severity": "blocker",
+                                "description": (
+                                    f"English-contest figure contains Chinese characters: {', '.join(cjk_hits[:4])}. "
+                                    "Replace ALL Chinese text with 100% academic English."
+                                ),
+                            },
+                        )
+                        best_geom["issues"] = g_iss
+                        best_geom["ok"] = False
                 stray_nums = scan_pdf_stray_numbers(pic_pdf, ref_texts) if ref_texts else []
+                mech_passed = bool(best_geom.get("ok", True)) and not any(
+                    i.get("severity", "major") != "info" for i in (best_geom.get("issues") or [])
+                )
                 return (
                     "scene",
                     {
@@ -466,6 +489,7 @@ def extract_fallback_source_from_response(
                         "dom_audit": {},
                         "ast_issues": [],
                         "stray_numbers": stray_nums,
+                        "mechanical_passed": mech_passed,
                         "error": "",
                     },
                     "",
@@ -504,10 +528,15 @@ def _build_repair_delta_prompt(
             )
     else:
         physics_note = ""
+    lang_note = (
+        "\nLANGUAGE LOCK: This is an English contest paper; replace EVERY Chinese character in all labels, headers, legends, and caption.tex with crisp academic English."
+        if "cjk_in_en_figure" in last_err
+        else ""
+    )
     return (
         "The draft did not yet pass our quality gate. Fix ALL issues below, run "
         f"`{cmd}` until STATUS: PASS, and confirm in <=3 lines:\n{last_err}\n"
-        f"Keep print width {width_mm:.1f}mm, single page, readable text, zero overlaps/clipping.{physics_note}"
+        f"Keep print width {width_mm:.1f}mm, single page, readable text, zero overlaps/clipping.{physics_note}{lang_note}"
     )
 
 
@@ -604,6 +633,7 @@ def run_persistent_artist_turn(
         except Exception:
             pass
     extra_env = color_ctx.to_env_dict()
+    ws_lang = resolve_workspace_lang(ws)
     session_start = time.monotonic()
 
     if resume_session_id:
@@ -676,13 +706,36 @@ def run_persistent_artist_turn(
             ref_texts=ref_texts,
             export_scene_fn=scene_export_fn,
             check_geom_fn=geom_check_fn,
+            lang=ws_lang,
         )
         if extracted_kind is not None:
             out_kind = extracted_kind
         if immediate_scene is not None:
+            scene_payload = dict(immediate_scene)
+            if ws_lang.startswith("en") and pic_pdf.is_file():
+                s_geom = dict(scene_payload.get("geom") or {})
+                s_issues = list(s_geom.get("issues") or [])
+                if not any(isinstance(i, dict) and i.get("code") == "cjk_in_en_figure" for i in s_issues):
+                    cjk_hits = scan_pdf_cjk_leakage(pic_pdf)
+                    if cjk_hits:
+                        s_issues.insert(
+                            0,
+                            {
+                                "code": "cjk_in_en_figure",
+                                "severity": "blocker",
+                                "description": (
+                                    f"English-contest figure contains Chinese characters: {', '.join(cjk_hits[:4])}. "
+                                    "Replace ALL Chinese text with 100% academic English."
+                                ),
+                            },
+                        )
+                        s_geom["issues"] = s_issues
+                        s_geom["ok"] = False
+                        scene_payload["geom"] = s_geom
+                        scene_payload["mechanical_passed"] = False
             backup.cleanup()
             return {
-                **immediate_scene,
+                **scene_payload,
                 "session_id": session_id,
                 "model_id": route.provider.model_id,
             }
@@ -709,6 +762,23 @@ def run_persistent_artist_turn(
             if tk_res.ok and pic_pdf.is_file():
                 round_ok = True
                 best_geom = geom_check_fn(pic_pdf, expected_width_mm=width_mm)
+                if ws_lang.startswith("en"):
+                    cjk_hits = scan_pdf_cjk_leakage(pic_pdf)
+                    if cjk_hits:
+                        g_iss = list(best_geom.get("issues") or [])
+                        g_iss.insert(
+                            0,
+                            {
+                                "code": "cjk_in_en_figure",
+                                "severity": "blocker",
+                                "description": (
+                                    f"English-contest figure contains Chinese characters: {', '.join(cjk_hits[:4])}. "
+                                    "Replace ALL Chinese text with 100% academic English."
+                                ),
+                            },
+                        )
+                        best_geom["issues"] = g_iss
+                        best_geom["ok"] = False
                 stray_nums = scan_pdf_stray_numbers(pic_pdf, ref_texts) if ref_texts else []
                 for b in [i for i in (best_geom.get("issues") or []) if i.get("severity", "major") != "info"][:5]:
                     repair_reasons.append(f"- [{b.get('code')}] {b.get('description')}")
@@ -729,13 +799,37 @@ def run_persistent_artist_turn(
                 or plot_py.stat().st_mtime_ns > pic_pdf.stat().st_mtime_ns
             )
             ok_run, run_err = (
-                _run_python_plot_file(plot_py, out_pdf=pic_pdf, out_png=pic_png, color_ctx=color_ctx, work_dir=ws.work_dir)
+                _run_python_plot_file(
+                    plot_py,
+                    out_pdf=pic_pdf,
+                    out_png=pic_png,
+                    color_ctx=color_ctx,
+                    work_dir=ws.work_dir,
+                    cwd=wdir,
+                )
                 if need_run
                 else (True, "")
             )
             if ok_run and pic_pdf.is_file():
                 round_ok = True
                 best_geom = geom_check_fn(pic_pdf, expected_width_mm=width_mm)
+                if ws_lang.startswith("en"):
+                    cjk_hits = scan_pdf_cjk_leakage(pic_pdf)
+                    if cjk_hits:
+                        g_iss = list(best_geom.get("issues") or [])
+                        g_iss.insert(
+                            0,
+                            {
+                                "code": "cjk_in_en_figure",
+                                "severity": "blocker",
+                                "description": (
+                                    f"English-contest figure contains Chinese characters: {', '.join(cjk_hits[:4])}. "
+                                    "Replace ALL Chinese text with 100% academic English."
+                                ),
+                            },
+                        )
+                        best_geom["issues"] = g_iss
+                        best_geom["ok"] = False
                 ast_issues = [] if kind == "mechanism" else scan_script_for_hardcoded_arrays(plot_py)
                 stray_nums = scan_pdf_stray_numbers(pic_pdf, ref_texts) if ref_texts else []
                 for b in [i for i in (best_geom.get("issues") or []) if i.get("severity", "major") != "info"][:5]:
@@ -774,6 +868,23 @@ def run_persistent_artist_turn(
             if exp.ok and pic_pdf.is_file():
                 round_ok = True
                 best_geom = geom_check_fn(pic_pdf, expected_width_mm=width_mm)
+                if ws_lang.startswith("en"):
+                    cjk_hits = scan_pdf_cjk_leakage(pic_pdf)
+                    if cjk_hits:
+                        g_iss = list(best_geom.get("issues") or [])
+                        g_iss.insert(
+                            0,
+                            {
+                                "code": "cjk_in_en_figure",
+                                "severity": "blocker",
+                                "description": (
+                                    f"English-contest figure contains Chinese characters: {', '.join(cjk_hits[:4])}. "
+                                    "Replace ALL Chinese text with 100% academic English."
+                                ),
+                            },
+                        )
+                        best_geom["issues"] = g_iss
+                        best_geom["ok"] = False
                 best_dom = dict(exp.dom_audit or {})
                 iso_issues = load_matching_iso_audit(pic_html) if out_kind == "svg25d" else []
                 try:
@@ -873,6 +984,18 @@ def run_persistent_artist_turn(
                     ws=ws,
                 )
             cur_vision_issues = list(v_issues or [])
+            if v_code in (0, 1) and pic_pdf.is_file():
+                try:
+                    atomic_write_json(
+                        wdir / "vision_audit.json",
+                        {
+                            "vision_exit_code": int(v_code),
+                            "vision_status": "passed" if v_code == 0 else "failed",
+                            "pdf_sha256": sha256_file(pic_pdf),
+                        },
+                    )
+                except Exception:
+                    pass
             if v_code == 1:
                 tag = "physics" if kind == "mechanism" else "visual"
                 for vi in cur_vision_issues:

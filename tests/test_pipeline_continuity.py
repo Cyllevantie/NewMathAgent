@@ -206,7 +206,7 @@ def test_cancel_at_author_handoff_keeps_evidence_and_still_requires_checks(chain
     assert all(v == 1 for v in chain.calls.values()) and len(chain.checks) == 7
 
 
-@pytest.mark.parametrize("unit,track,gate", [("U2", PROOF, "u2_gate1"), ("U5", TRACK, "u5_gate3_wave1")])
+@pytest.mark.parametrize("unit,track,gate", [("U2", "cross_question_symbols", "u2_gate1"), ("U5", CROSS, "u5_gate3_wave1")])
 def test_cancel_parallel_review_reuses_only_guarded_completed_tracks(chain, unit, track, gate):
     chain.cancel_track = track
     stop = chain.run()[-1]
@@ -355,8 +355,8 @@ def test_interrupted_unsafe_judge_does_not_save_partial_results(chain):
     def change(_):
         (chain.ws.paper_dir / "main.tex").write_text("not allowed")
 
-    chain.cancel_track = TRACK
-    chain.hooks[CROSS] = change
+    chain.cancel_track = CROSS
+    chain.hooks[TRACK] = change
     assert chain.run()[-1].status == "cancelled"
     assert (chain.ws.paper_dir / "main.tex").read_text() == "Value is 42"
     assert UnitLedger(chain.ws).read_verdict("u5_gate3_wave1") is None
@@ -364,7 +364,7 @@ def test_interrupted_unsafe_judge_does_not_save_partial_results(chain):
     chain.cancel.clear()
     chain.hooks.clear()
     assert chain.run("U5")[-1].status == "passed"
-    assert chain.calls[CROSS] == 2
+    assert chain.calls[TRACK] == 2
 
 
 @pytest.mark.parametrize("previous", ["passed", "paused_confirm"])

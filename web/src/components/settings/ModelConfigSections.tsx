@@ -192,10 +192,18 @@ export function ModelConfigSections({
 
   const applyArtistsBatch = (
     targets: readonly ArtistId[],
-    updater: (cur: { modelId: string; baseUrl?: string; apiType?: ApiType }) => {
+    updater: (cur: {
       modelId: string;
       baseUrl?: string;
       apiType?: ApiType;
+      apiKeyBound?: boolean;
+      apiKeyMasked?: string;
+    }) => {
+      modelId: string;
+      baseUrl?: string;
+      apiType?: ApiType;
+      apiKeyBound?: boolean;
+      apiKeyMasked?: string;
     } | null,
     cardId?: string | null,
     keyOverride?: string | null,
@@ -222,7 +230,13 @@ export function ModelConfigSections({
     if (!card) return;
     applyArtistsBatch(
       targets,
-      () => ({ modelId: card.modelId, baseUrl: card.baseUrl, apiType: card.apiType as ApiType }),
+      () => ({
+        modelId: card.modelId,
+        baseUrl: card.baseUrl,
+        apiType: card.apiType as ApiType,
+        apiKeyBound: card.apiKeyBound,
+        apiKeyMasked: card.apiKeyMasked,
+      }),
       card.id,
       null,
     );
@@ -277,13 +291,22 @@ export function ModelConfigSections({
           cur.modelId,
         )
       : "";
-    return { aid, cur, cardId };
+    const matchedCard = cardId ? generalCards.find((c) => c.id === cardId) : undefined;
+    const apiKeyBound = Boolean(cur.apiKeyBound || matchedCard?.apiKeyBound);
+    const apiKeyMasked = cur.apiKeyMasked || matchedCard?.apiKeyMasked || "";
+    return { aid, cur, cardId, apiKeyBound, apiKeyMasked };
   });
   const artistFingerprints = new Set(
     artistRows.map((r) => `${r.cardId}|${r.cur.apiType || ""}|${r.cur.baseUrl || ""}|${r.cur.modelId || ""}`),
   );
   const artistsHeterogeneous = artistFingerprints.size > 1;
   const sharedArtist = artistRows[0];
+  const sharedArtistKeyBound = !artistsHeterogeneous && artistRows.every((r) => r.apiKeyBound);
+  const sharedArtistKeyMasked =
+    sharedArtistKeyBound &&
+    artistRows.every((r) => r.apiKeyMasked && r.apiKeyMasked === artistRows[0].apiKeyMasked)
+      ? artistRows[0].apiKeyMasked
+      : "";
   const sharedArtistProbe = slotProbes.artist_shared || { fetchedModels: [], connStatus: null };
   const artistKeyBase = {
     u4BaseUrl: u4EffectiveBaseUrl,
@@ -690,6 +713,8 @@ export function ModelConfigSections({
                         ? keys.artistKeys.artist_1 || ""
                         : "",
                       apiKeyHint: "输入后同步应用到全部 4 位画手；留空则不改动各自已填的 Key",
+                      apiKeyBound: sharedArtistKeyBound,
+                      apiKeyMasked: sharedArtistKeyMasked,
                       fetchedModels: sharedArtistProbe.fetchedModels,
                       connStatus: sharedArtistProbe.connStatus,
                       primaryApiType: u4EffectiveApiType,
@@ -699,9 +724,13 @@ export function ModelConfigSections({
                       testing: isTesting("artist_shared"),
                       fetching: isFetching("artist_shared"),
                       onChangeApiType: (val) =>
-                        applyArtistsBatch(ARTIST_IDS, (cur) => ({ ...cur, apiType: (val || undefined) as ApiType | undefined }), null),
+                        applyArtistsBatch(
+                          ARTIST_IDS,
+                          (cur) => ({ ...cur, apiType: (val || undefined) as ApiType | undefined, apiKeyBound: false, apiKeyMasked: "" }),
+                          null,
+                        ),
                       onChangeBaseUrl: (val) =>
-                        applyArtistsBatch(ARTIST_IDS, (cur) => ({ ...cur, baseUrl: val }), null),
+                        applyArtistsBatch(ARTIST_IDS, (cur) => ({ ...cur, baseUrl: val, apiKeyBound: false, apiKeyMasked: "" }), null),
                       onChangeApiKey: (val) => {
                         markMutated();
                         setKeys((prev) => ({
@@ -744,7 +773,7 @@ export function ModelConfigSections({
                   >
                     {artistsSplitOpen && (
                       <div className="sub-slots-stack">
-                        {artistRows.map(({ aid, cur, cardId }, idx) => {
+                        {artistRows.map(({ aid, cur, cardId, apiKeyBound, apiKeyMasked }, idx) => {
                           const probe = slotProbes[aid] || { fetchedModels: [], connStatus: null };
                           return (
                             <ModelSlotRow
@@ -771,6 +800,8 @@ export function ModelConfigSections({
                                 baseUrl: cur.baseUrl || "",
                                 modelId: cur.modelId || "",
                                 apiKeyDraft: keys.artistKeys[aid] || "",
+                                apiKeyBound,
+                                apiKeyMasked,
                                 fetchedModels: probe.fetchedModels,
                                 connStatus: probe.connStatus,
                                 primaryApiType: u4EffectiveApiType,
@@ -780,8 +811,13 @@ export function ModelConfigSections({
                                 testing: isTesting(aid),
                                 fetching: isFetching(aid),
                                 onChangeApiType: (val) =>
-                                  applyArtistsBatch([aid], (c) => ({ ...c, apiType: (val || undefined) as ApiType | undefined }), null),
-                                onChangeBaseUrl: (val) => applyArtistsBatch([aid], (c) => ({ ...c, baseUrl: val }), null),
+                                  applyArtistsBatch(
+                                    [aid],
+                                    (c) => ({ ...c, apiType: (val || undefined) as ApiType | undefined, apiKeyBound: false, apiKeyMasked: "" }),
+                                    null,
+                                  ),
+                                onChangeBaseUrl: (val) =>
+                                  applyArtistsBatch([aid], (c) => ({ ...c, baseUrl: val, apiKeyBound: false, apiKeyMasked: "" }), null),
                                 onChangeApiKey: (val) => {
                                   markMutated();
                                   setKeys((prev) => ({ ...prev, artistKeys: { ...prev.artistKeys, [aid]: val } }));

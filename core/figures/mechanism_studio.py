@@ -25,7 +25,7 @@ from core.figures.artist_session import (
     score_candidate,
     stage_sandbox_files,
 )
-from core.figures.checker import contest_page_width, scan_pdf_stray_numbers
+from core.figures.checker import contest_page_width, scan_pdf_cjk_leakage, scan_pdf_stray_numbers
 from core.figures.color_context import resolve_effective_color_context
 from core.figures.figure_history import (
     _FIGURES_MODULE_DIR,
@@ -297,6 +297,7 @@ def run_mechanism_parallel(
         raise ValueError(f"Invalid fig_id: {fig_id!r}")
 
     eff_width = float(width_mm or contest_page_width(ws))
+    ws_lang = _resolve_workspace_lang(ws)
     color_ctx = resolve_effective_color_context(
         palette_id=palette_id,
         custom_colors=list(custom_colors) if custom_colors else None,
@@ -402,6 +403,7 @@ def run_mechanism_parallel(
                     color_ctx=color_ctx,
                     supports_vision=supports_vision,
                     repair_feedback=repair_fb,
+                    lang=ws_lang,
                 )
             if slot_engine == "svg25d":
                 return build_mechanism_svg25d_prompt(
@@ -415,6 +417,7 @@ def run_mechanism_parallel(
                     has_iso_kit=staged_flags.get("has_iso_kit", False),
                     supports_vision=supports_vision,
                     repair_feedback=repair_fb,
+                    lang=ws_lang,
                 )
             return build_mechanism_python_prompt(
                 topic=topic,
@@ -427,6 +430,7 @@ def run_mechanism_parallel(
                 matched_chart_recipe=matched_chart_recipe,
                 supports_vision=supports_vision,
                 repair_feedback=repair_fb,
+                lang=ws_lang,
             )
 
         out_pdf = s_adir / "picture.pdf"
@@ -516,6 +520,22 @@ def run_mechanism_parallel(
                                 if any(i.get("severity", "major") != "info" for i in iso_issues):
                                     best_dom["ok"] = False
                     best_geom = check_pdf_geometry(out_pdf, expected_width_mm=eff_width)
+                    if ws_lang.startswith("en"):
+                        cjk_hits = scan_pdf_cjk_leakage(out_pdf)
+                        if cjk_hits:
+                            geom_issues = list(best_geom.get("issues") or [])
+                            geom_issues.insert(
+                                0,
+                                {
+                                    "code": "cjk_in_en_figure",
+                                    "severity": "blocker",
+                                    "description": (
+                                        f"English-contest mechanism figure contains Chinese characters: {', '.join(cjk_hits[:4])}. "
+                                        "Replace ALL Chinese text with 100% academic English."
+                                    ),
+                                },
+                            )
+                            best_geom["issues"] = geom_issues
                     stray_nums = scan_pdf_stray_numbers(out_pdf, ref_texts) if ref_texts else []
                     blocking = [i for i in (best_geom.get("issues") or []) if i.get("severity", "major") != "info"]
                     if not blocking:

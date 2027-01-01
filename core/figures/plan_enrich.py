@@ -15,7 +15,7 @@ from core.figures.figure_match import (
     select_data_chart_for_slot,
     sub_archetype_cap,
 )
-from core.figures.policy import MAX_APPENDIX_FIGURES
+from core.figures.policy import MAX_APPENDIX_FIGURES, VALID_FIGURE_TRACKS
 
 _FLOW_KINDS = frozenset({
     "first_figure",
@@ -31,6 +31,47 @@ _MECHANISM_KINDS = frozenset({"mechanism", "schematic", "physical_mechanism", "g
 _FLOW_TRACKS = frozenset({"html_katex", "html", "diagram", "flowchart", "architecture", "conceptual_flow"})
 _MECHANISM_TRACKS = frozenset({"mechanism", "tikz", "physical_mechanism"})
 _DATA_TRACKS = frozenset({"matplotlib", "python", "data_chart", "data", "chart", "seaborn", "plotly"})
+_FLOW_FAMILIES = frozenset({
+    "conceptual_flow",
+    "flowchart",
+    "diagram",
+    "roadmap",
+    "architecture",
+    "workflow",
+    "framework",
+    "流程图",
+    "技术路线",
+})
+_MECHANISM_FAMILIES = frozenset({
+    "物理机理",
+    "physical_mechanism",
+    "mechanism",
+    "geometry_schematic",
+    "schematic",
+    "physics_mechanism",
+})
+_EN_DATA_FAMILY_MAP: dict[str, str] = {
+    "statistical_data": "统计分布",
+    "statistical": "统计分布",
+    "distribution": "统计分布",
+    "network_relation": "环形与网络",
+    "network": "环形与网络",
+    "ring_network": "环形与网络",
+    "spatial_field": "空间与3D场",
+    "spatial": "空间与3D场",
+    "spatial_3d": "空间与3D场",
+    "time_series": "折线趋势",
+    "line_trend": "折线趋势",
+    "trend": "折线趋势",
+    "matrix_relation": "矩阵关系",
+    "matrix": "矩阵关系",
+    "heatmap": "矩阵关系",
+    "categorical": "分类对比",
+    "categorical_comparison": "分类对比",
+    "comparison": "分类对比",
+    "composite_multi_panel": "",
+    "multi_panel": "",
+}
 _HIGH_DENSITY_SINGLE_FAMILIES = frozenset({"空间与3D场", "物理机理", "矩阵关系", "环形与网络"})
 
 _CATEGORICAL_FAMILY_MAX = CATEGORICAL_FAMILY_MAX
@@ -94,6 +135,8 @@ def enrich_figure_specs(
         and str(it.get("kind") or "").strip().lower() not in _MECHANISM_KINDS
         and str(it.get("track") or "").strip().lower() not in _FLOW_TRACKS
         and str(it.get("track") or "").strip().lower() not in _MECHANISM_TRACKS
+        and str(it.get("family") or "").strip().lower() not in _FLOW_FAMILIES
+        and str(it.get("family") or "").strip().lower() not in _MECHANISM_FAMILIES
     )
     sel_state = ChartSelectionState.create(est_data_count)
 
@@ -101,20 +144,24 @@ def enrich_figure_specs(
         if not isinstance(item, dict):
             continue
         fid = str(item.get("fig_id") or f"fig_{idx + 1}").strip()
+        fid_low = fid.lower()
         kind = str(item.get("kind") or "").strip().lower()
         track = str(item.get("track") or "").strip().lower()
         raw_placement = str(item.get("placement") or "").strip().lower()
         req_family_raw = str(item.get("family") or "").strip()
+        req_family_low = req_family_raw.lower()
 
         is_mechanism = (
             kind in _MECHANISM_KINDS
             or track in _MECHANISM_TRACKS
-            or (req_family_raw == "物理机理" and kind not in ("first_figure",))
+            or (req_family_low in _MECHANISM_FAMILIES and kind not in ("first_figure",))
+            or (not kind and not track and not req_family_low and "mechanism" in fid_low)
         )
         is_data_explicit = (not is_mechanism) and (
             track in _DATA_TRACKS
             or (
                 kind == "appendix"
+                and req_family_low not in _FLOW_FAMILIES
                 and bool(
                     item.get("matched_chart_id")
                     or item.get("chart_id")
@@ -124,11 +171,15 @@ def enrich_figure_specs(
                 )
             )
         )
-        is_flow = (not is_mechanism) and (not is_data_explicit) and (kind in _FLOW_KINDS or track in _FLOW_TRACKS)
+        is_flow = (not is_mechanism) and (not is_data_explicit) and (
+            kind in _FLOW_KINDS
+            or track in _FLOW_TRACKS
+            or req_family_low in _FLOW_FAMILIES
+            or (not kind and not track and not req_family_low and "roadmap" in fid_low)
+        )
         if is_mechanism:
             kind = "mechanism"
-            if track not in ("mechanism", "tikz", "matplotlib", "python"):
-                track = "mechanism"
+            track = "tikz" if track == "tikz" else "mechanism"
         elif is_flow:
             if not seen_flow:
                 kind = "first_figure"
@@ -141,7 +192,7 @@ def enrich_figure_specs(
                 raw_placement = "appendix"
             if not kind or kind == "appendix":
                 kind = "experiment"
-            if not track:
+            if track not in VALID_FIGURE_TRACKS:
                 track = "matplotlib"
         title = str(item.get("title") or fid).strip()
         claim = str(item.get("claim") or title).strip()
@@ -246,7 +297,7 @@ def enrich_figure_specs(
             entry["studio_policy"] = "experiment_single_with_polish"
             first_obj = item.get("first") if isinstance(item.get("first"), dict) else {}
             second_obj = item.get("second") if isinstance(item.get("second"), dict) else {}
-            req_family = str(item.get("family") or "").strip()
+            req_family = _EN_DATA_FAMILY_MAP.get(req_family_low, req_family_raw)
             explicit_chart_id = str(item.get("matched_chart_id") or item.get("chart_id") or "").strip()
             kw = " ".join(
                 part

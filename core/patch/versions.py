@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
@@ -17,6 +18,40 @@ from lib.utils.atomic_write import atomic_write_bytes, atomic_write_json
 
 def _sha256_bytes(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
+
+
+_WORK_SUBDIRS: tuple[str, ...] = (
+    "figures/",
+    "paper/",
+    "code/",
+    "reports/",
+    "results/",
+    "config/",
+    "scripts/",
+    "tables/",
+    "data/",
+    "models/",
+)
+
+
+def _canonical_rel_path(rel_path: str, *, schema_version: int | None = None) -> str:
+    """Normalize a snapshot entry path to canonical workspace-root-relative POSIX form."""
+    clean = str(rel_path or "").strip().replace("\\", "/")
+    while clean.startswith("./"):
+        clean = clean[2:]
+    clean = clean.lstrip("/")
+    if not clean:
+        return ""
+    if schema_version is not None:
+        if int(schema_version) <= 1:
+            inner = clean[len("work/") :] if clean.startswith("work/") else clean
+            return f"work/{inner}" if inner else ""
+        return clean
+    if clean.startswith("work/"):
+        return clean
+    if any(clean.startswith(prefix) for prefix in _WORK_SUBDIRS):
+        return f"work/{clean}"
+    return clean
 
 
 @dataclass(frozen=True)
@@ -97,11 +132,15 @@ class VersionStore:
                 entries.append({"rel_path": cleaned, "existed": False, "sha256": "", "size_bytes": 0})
 
         created_at = utc_now_iso()
+        created_at_ns = time.time_ns()
+        next_seq = max((int(s.get("seq") or 0) for s in self.list_snapshots()), default=0) + 1
         manifest = {
             "schema_version": 1,
             "patch_id": self._safe_id(patch_id),
             "label": label,
             "created_at": created_at,
+            "created_at_ns": created_at_ns,
+            "seq": next_seq,
             "undone_at": "",
             "metadata": dict(metadata or {}),
             "files": entries,
@@ -171,19 +210,42 @@ class VersionStore:
         manifest.update(schema_version=2, status="ready", files=entries)
         atomic_write_json(manifest_file, manifest)
 
-    def _newer_snapshot_touches(self, patch_id: str, created_at: str, rel_paths: Iterable[str]) -> bool:
+    def _newer_snapshot_touches(
+        self,
+        patch_id: str,
+        created_at: str,
+        rel_paths: Iterable[str],
+        *,
+        schema_version: int | None = None,
+        seq: int = 0,
+        created_at_ns: int = 0,
+    ) -> bool:
         """Return True if a newer non-undone snapshot touched any of the same paths."""
-        wanted = {str(p).replace("\\", "/") for p in rel_paths}
+        wanted = {
+            norm
+            for p in rel_paths
+            if (norm := _canonical_rel_path(str(p), schema_version=schema_version))
+        }
+        if not wanted:
+            return False
+        target_order = (str(created_at or ""), int(seq or 0), int(created_at_ns or 0))
         for other in self.list_snapshots():
             other_id = str(other.get("patch_id") or "")
             if other_id == patch_id or other.get("undone_at"):
                 continue
-            if str(other.get("created_at") or "") <= created_at:
+            other_order = (
+                str(other.get("created_at") or ""),
+                int(other.get("seq") or 0),
+                int(other.get("created_at_ns") or 0),
+            )
+            if other_order <= target_order:
                 continue
+            other_version = int(other.get("schema_version") or 1)
             other_files = {
-                str(f.get("rel_path") or "").replace("\\", "/")
+                norm
                 for f in (other.get("files") or [])
                 if isinstance(f, dict)
+                and (norm := _canonical_rel_path(str(f.get("rel_path") or ""), schema_version=other_version))
             }
             if wanted & other_files:
                 return True
@@ -207,7 +269,14 @@ class VersionStore:
                 if item["sha256"] and _sha256_bytes(archive.read(name)) != item["sha256"]:
                     return UndoResult(False, patch_id, message=f"快照校验失败 {name}")
                 targets[name] = (target, bool(item["sha256"]), archive.read(name) if item["sha256"] else b"")
-        if self._newer_snapshot_touches(patch_id, str(manifest.get("created_at") or ""), targets.keys()):
+        if self._newer_snapshot_touches(
+            patch_id,
+            str(manifest.get("created_at") or ""),
+            targets.keys(),
+            schema_version=int(manifest.get("schema_version") or 2),
+            seq=int(manifest.get("seq") or 0),
+            created_at_ns=int(manifest.get("created_at_ns") or 0),
+        ):
             return UndoResult(False, patch_id, message="存在更新的修订快照，无法撤销历史版本")
         originals: dict[str, tuple[bool, bytes]] = {
             name: (target.is_file(), target.read_bytes() if target.is_file() else b"")
@@ -251,7 +320,14 @@ class VersionStore:
         files_dir = snap_dir / "files"
         entries = [item for item in (manifest.get("files") or []) if isinstance(item, dict) and item.get("rel_path")]
         rel_paths = [str(item.get("rel_path")) for item in entries]
-        if self._newer_snapshot_touches(patch_id, str(manifest.get("created_at") or ""), rel_paths):
+        if self._newer_snapshot_touches(
+            patch_id,
+            str(manifest.get("created_at") or ""),
+            rel_paths,
+            schema_version=int(manifest.get("schema_version") or 1),
+            seq=int(manifest.get("seq") or 0),
+            created_at_ns=int(manifest.get("created_at_ns") or 0),
+        ):
             return UndoResult(ok=False, patch_id=patch_id, message="存在更新的修订快照，无法撤销历史版本")
         restored: list[str] = []
         removed: list[str] = []
@@ -316,7 +392,14 @@ class VersionStore:
                         records.append(data)
                 except (OSError, ValueError):
                     continue
-        records.sort(key=lambda r: str(r.get("created_at") or ""), reverse=True)
+        records.sort(
+            key=lambda r: (
+                str(r.get("created_at") or ""),
+                int(r.get("seq") or 0),
+                int(r.get("created_at_ns") or 0),
+            ),
+            reverse=True,
+        )
         return records
 
     def list_revisions_with_diffs(self, *, max_preview_chars: int = 4000) -> list[dict[str, Any]]:

@@ -171,7 +171,12 @@ def check_citation_ledger(root: Path) -> int:
 
 def _proof_anchors(fragment: str, verified: set[str]) -> bool:
     """Require a local equation reference or an unambiguous numbered proof anchor."""
-    refs = set(re.findall(r"\\(?:eqref|ref|label)\{(eq:[^}\s]+)\}", fragment))
+    refs: set[str] = set()
+    for grp in re.findall(r"\\(?:eqref|ref|cref|Cref|autoref|label)\s*\{([^}]+)\}", fragment):
+        for part in grp.split(","):
+            tok = part.strip()
+            if tok.startswith("eq:") and not re.search(r"\s", tok):
+                refs.add(tok)
     if refs:
         return refs <= verified
     numbered = re.match(r"(Theorem|Lemma|定理|引理|命题)\s*(\d+)", fragment)
@@ -415,6 +420,28 @@ def _mcm_model_mentioned(plain_low: str, mname_low: str) -> bool:
     return bool(words) and all(w in plain_low for w in words[:3])
 
 
+_SUMMARY_INLINE_WRAP_RE = re.compile(
+    r"\\(?:textbf|textit|emph|underline|textrm|textsf|texttt|textsc|textsl|textmd|textup|textnormal|text|mbox|hbox|operatorname)\s*\{([^{}]*)\}"
+)
+_SUMMARY_TEXTCOLOR_RE = re.compile(r"\\textcolor(?:\s*\[[^\]]*\])?\s*\{[^{}]*\}\s*\{([^{}]*)\}")
+
+
+def _strip_summary_latex(raw: str) -> str:
+    """Strip LaTeX commands in summary text while preserving inner text of inline formatting macros."""
+    plain = re.sub(r"\\ResultValue\s*\{[^{}]*\}", " 1 ", raw)
+    plain = plain.replace("~", " ")
+    for _ in range(6):
+        updated = _SUMMARY_TEXTCOLOR_RE.sub(r" \1 ", plain)
+        updated = _SUMMARY_INLINE_WRAP_RE.sub(r" \1 ", updated)
+        if updated == plain:
+            break
+        plain = updated
+    plain = re.sub(r"\\([&#%_$])", r"\1", plain)
+    plain = re.sub(r"\\[a-zA-Z]+\*?(?:\[[^\]]*\])?(?:\{[^{}]*\})?", " ", plain)
+    plain = plain.replace("{", " ").replace("}", " ")
+    return re.sub(r"\s+", " ", plain).strip()
+
+
 def check_summary_contract(root: Path) -> int:
     """Write-phase: Summary covers every task's model/task label and result claim keys."""
     if not _is_mcm_workspace(root):
@@ -434,9 +461,7 @@ def check_summary_contract(root: Path) -> int:
     sp_plan = oo.get("summary_plan") or {}
     issues: list[str] = []
     advisories: list[str] = []
-    plain = re.sub(r"\\ResultValue\s*\{[^{}]*\}", " 1 ", raw)
-    plain = re.sub(r"\\[a-zA-Z]+\*?(?:\{[^{}]*\})?", " ", plain)
-    plain = plain.replace("{", " ").replace("}", " ")
+    plain = _strip_summary_latex(raw)
     plain_low = plain.lower()
 
     if not re.search(r"Keywords?\s*[:：]", raw, re.I):
@@ -556,7 +581,7 @@ def check_mcm_preflight(root: Path) -> int:
     from lib.publication.preflight import run_preflight
     try:
         rep = run_preflight(root)
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError, RuntimeError, json.JSONDecodeError) as exc:
         return _emit("mcm_pdf_preflight", "FAIL", [f"preflight 读取失败: {exc}"])
     if rep["status"] == "NEEDS_INPUT":
         return _emit("mcm_pdf_preflight", "NEEDS_INPUT", rep["issues"])

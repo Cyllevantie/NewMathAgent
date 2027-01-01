@@ -50,8 +50,10 @@ def _profile_dataframe(df: pd.DataFrame, max_rows: int) -> dict[str, Any]:
     import pandas as pd
 
     cols_summary: list[dict[str, Any]] = []
-    for col in list(df.columns)[:40]:
-        series = df[col]
+    col_limit = min(len(df.columns), 40)
+    for idx in range(col_limit):
+        col = df.columns[idx]
+        series = df.iloc[:, idx]
         info: dict[str, Any] = {
             "name": str(col)[:160],
             "dtype": str(series.dtype),
@@ -67,8 +69,18 @@ def _profile_dataframe(df: pd.DataFrame, max_rows: int) -> dict[str, Any]:
             info["unique"] = int(series.nunique(dropna=True))
         cols_summary.append(info)
     preview = df.iloc[:max(1, min(max_rows, 5)), :40].astype(object)
-    sample = [{str(k)[:160]: str(v)[:128] for k, v in row.items()}
-              for row in preview.where(preview.notna(), "").to_dict(orient="records")]
+    preview_clean = preview.where(preview.notna(), "")
+    col_keys: list[str] = []
+    seen_keys: dict[str, int] = {}
+    for raw_col in preview_clean.columns:
+        base = str(raw_col)[:160]
+        cnt = seen_keys.get(base, 0)
+        seen_keys[base] = cnt + 1
+        col_keys.append(base if cnt == 0 else f"{base}#{cnt + 1}")
+    sample = [
+        {col_keys[c_idx]: str(val)[:128] for c_idx, val in enumerate(row_vals)}
+        for row_vals in preview_clean.itertuples(index=False, name=None)
+    ]
     return {
         "rows": int(len(df)),
         "cols": int(len(df.columns)),
@@ -85,7 +97,13 @@ def _resolve_profile_target(ctx: MCPBridgeContext, rel: str) -> Path:
     if cleaned == ".." or cleaned.startswith("../"):
         return ctx.ws.ensure_within_workspace(ctx.ws.work_dir / cleaned)
     if cleaned in ("work", ".workspace", "产物") or cleaned.startswith(("work/", ".workspace/", "产物/")):
-        return ctx.ws.ensure_within_workspace(cleaned)
+        ws_candidate = ctx.ws.ensure_within_workspace(cleaned)
+        if ws_candidate.exists() or cleaned == "work" or cleaned.startswith("work/"):
+            return ws_candidate
+        work_candidate = ctx.ws.ensure_within_work(cleaned)
+        if work_candidate.exists():
+            return work_candidate
+        return ws_candidate
     ws_candidate = ctx.ws.ensure_within_workspace(cleaned)
     if ws_candidate.exists():
         return ws_candidate
@@ -103,6 +121,51 @@ _MAX_JSON_BYTES = 16 * 1024 * 1024
 def _stamp(path: Path) -> tuple:
     stat = path.stat()
     return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+
+def _decode_text_head(head: bytes, *, truncated: bool) -> tuple[str, str]:
+    """Decode text preview with utf-8-sig -> gb18030 -> utf-8(replace) fallback."""
+    for encoding in ("utf-8-sig", "gb18030"):
+        trims = (0, 1, 2, 3) if truncated else (0,)
+        for trim in trims:
+            chunk = head[:-trim] if trim else head
+            if not chunk and head:
+                continue
+            try:
+                return chunk.decode(encoding), encoding
+            except UnicodeDecodeError as exc:
+                if truncated and exc.start >= len(chunk) - 3:
+                    continue
+                break
+    return head.decode("utf-8", errors="replace"), "utf-8"
+
+
+def _profile_read_exceptions() -> tuple[type[BaseException], ...]:
+    """Collect known file/parser exception types including optional xlrd/openpyxl/pyarrow/pymupdf errors."""
+    excs: list[type[BaseException]] = [
+        ImportError,
+        OSError,
+        ValueError,
+        UnicodeDecodeError,
+        TypeError,
+        RuntimeError,
+        OverflowError,
+        BadZipFile,
+    ]
+    for mod_name, attr_name in (
+        ("xlrd.biffh", "XLRDError"),
+        ("openpyxl.utils.exceptions", "InvalidFileException"),
+        ("pyarrow", "ArrowException"),
+        ("pymupdf", "FileDataError"),
+    ):
+        try:
+            mod = __import__(mod_name, fromlist=[attr_name])
+            exc_cls = getattr(mod, attr_name, None)
+            if isinstance(exc_cls, type) and issubclass(exc_cls, BaseException):
+                excs.append(exc_cls)
+        except Exception:
+            continue
+    return tuple(excs)
 
 
 def _table(target: Path, sheet: str, full: bool) -> dict:
@@ -123,12 +186,21 @@ def _table(target: Path, sheet: str, full: bool) -> dict:
                 if encoding == "gb18030":
                     raise
     elif suffix == ".parquet":
+        import pyarrow as pa
         import pyarrow.parquet as pq
 
         with pq.ParquetFile(target) as table:
-            extra["total_rows"] = table.metadata.num_rows
-            if limit and table.metadata.num_rows > limit:
-                df = next(table.iter_batches(batch_size=limit)).to_pandas()
+            total_rows = int(table.metadata.num_rows)
+            extra["total_rows"] = total_rows
+            if limit and total_rows > _TABLE_LIMIT:
+                batches = []
+                collected = 0
+                for batch in table.iter_batches(batch_size=limit):
+                    batches.append(batch)
+                    collected += batch.num_rows
+                    if collected >= limit:
+                        break
+                df = pa.Table.from_batches(batches).to_pandas() if batches else table.read().to_pandas()
             else:
                 df = table.read().to_pandas()
     else:
@@ -140,12 +212,19 @@ def _table(target: Path, sheet: str, full: bool) -> dict:
             sheet = sheet or names[0]
             df = xl.parse(sheet, nrows=limit)
             extra.update(sheets=names[:80], sheet_count=len(names), active_sheet=sheet)
-    sampled = not full and len(df) > _TABLE_LIMIT
-    if sampled:
+    total_rows_meta = extra.get("total_rows")
+    sampled = not full and (
+        len(df) > _TABLE_LIMIT
+        or (isinstance(total_rows_meta, int) and total_rows_meta > len(df))
+    )
+    if not full and len(df) > _TABLE_LIMIT:
         df = df.iloc[:_TABLE_LIMIT]
     summary = _profile_dataframe(df, 5)
     if sampled:
-        summary.update(rows=extra.get("total_rows"), rows_lower_bound=_TABLE_LIMIT + 1,
+        lower_bound = _TABLE_LIMIT + 1
+        if isinstance(total_rows_meta, int):
+            lower_bound = min(total_rows_meta, _TABLE_LIMIT + 1)
+        summary.update(rows=total_rows_meta, rows_lower_bound=lower_bound,
                        warning="仅统计前段样本。不得将样本行数、缺失值、极值或中位数当成全表结论。需要全表时显式指定 full_scan。")
     return {"ok": True, "kind": kind, **extra, **summary, "rows_profiled": len(df), "sampled": sampled}
 
@@ -179,11 +258,13 @@ def _inspect(target: Path, sheet: str, full: bool, page: int, offset: int) -> di
         if isinstance(data, dict):
             return {"ok": True, "kind": "json_object", "keys": [str(k)[:160] for k in list(data)[:40]]}
     with target.open("rb") as stream:
-        head = stream.read(_TEXT_LIMIT)
+        raw_head = stream.read(_TEXT_LIMIT + 1)
+    truncated = len(raw_head) > _TEXT_LIMIT
+    head = raw_head[:_TEXT_LIMIT]
     if b"\x00" in head:
         return {"ok": False, "error": "Unsupported binary file. Choose a suitable format-specific reader."}
-    text = head.decode("utf-8-sig", errors="replace")
-    return {"ok": True, "kind": "text", "size_bytes": target.stat().st_size,
+    text, encoding = _decode_text_head(head, truncated=truncated)
+    return {"ok": True, "kind": "text", "encoding": encoding, "size_bytes": target.stat().st_size,
             "head_lines": [line[:480] for line in text.splitlines()[:15]]}
 
 
@@ -218,7 +299,7 @@ def handle_profile_data(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str
     def read() -> dict:
         try:
             return _inspect(target, sheet, full, page, offset)
-        except (ImportError, OSError, ValueError, TypeError, RuntimeError, OverflowError, BadZipFile) as exc:
+        except _profile_read_exceptions() as exc:
             return {"ok": False, "error": f"{type(exc).__name__}: {str(exc)[:240]}",
                     "hint": "检查文件格式、编码、工作表或读取依赖，未修复前不要重复扫描。"}
 

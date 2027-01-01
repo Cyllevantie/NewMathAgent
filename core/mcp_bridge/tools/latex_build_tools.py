@@ -47,11 +47,64 @@ def _snapshot_paper_dir(ctx: MCPBridgeContext) -> Path | None:
     return snap_paper_dir
 
 
-def _detect_contest_lang(ctx: MCPBridgeContext) -> str:
-    from lib.paper_profile import resolve_contest_identity
+def _detect_contest_identity(ctx: MCPBridgeContext) -> tuple[str, str]:
+    from lib.paper_profile import normalize_template_id, resolve_contest_identity
 
-    _, lang = resolve_contest_identity(ctx.ws.work_dir, project_json=ctx.ws.project_json, default_lang="zh")
-    return lang
+    tpl, lang = resolve_contest_identity(ctx.ws.work_dir, project_json=ctx.ws.project_json, default_lang="zh")
+    return normalize_template_id(tpl), lang
+
+
+def _detect_contest_lang(ctx: MCPBridgeContext) -> str:
+    return _detect_contest_identity(ctx)[1]
+
+
+def _resolve_tex_path(ctx: MCPBridgeContext, raw_tex: str) -> Path:
+    """Resolve a TeX file strictly inside work/paper/, tolerating backslashes and work/paper/ prefixes."""
+    paper_dir = ctx.ws.paper_dir
+    raw = raw_tex.strip()
+    if raw.startswith(("\\\\", "//")):
+        return ctx.ws.ensure_within_dir(raw, paper_dir)
+    cleaned = raw.replace("\\", "/")
+    if Path(cleaned).is_absolute():
+        return ctx.ws.ensure_within_dir(cleaned, paper_dir)
+    while cleaned.startswith("./"):
+        cleaned = cleaned[2:]
+    if cleaned.startswith("work/paper/"):
+        rel = cleaned[len("work/paper/"):]
+    elif cleaned.startswith("paper/"):
+        rel = cleaned[len("paper/"):]
+    else:
+        rel = cleaned
+    return ctx.ws.ensure_within_dir(rel, paper_dir)
+
+
+def _resolve_workspace_pdf_path(ctx: MCPBridgeContext, raw_path: str) -> Path:
+    """Resolve a PDF path strictly inside the workspace, accepting backslashes and work/-relative paths."""
+    raw = raw_path.strip()
+    if raw.startswith(("\\\\", "//")):
+        return ctx.ws.ensure_within_workspace(raw)
+    cleaned = raw.replace("\\", "/")
+    if Path(cleaned).is_absolute():
+        return ctx.ws.ensure_within_workspace(cleaned)
+    while cleaned.startswith("./"):
+        cleaned = cleaned[2:]
+    if cleaned == ".." or cleaned.startswith("../"):
+        return ctx.ws.ensure_within_workspace(ctx.ws.work_dir / cleaned)
+    if cleaned in ("work", ".workspace", "产物") or cleaned.startswith(("work/", ".workspace/", "产物/")):
+        ws_candidate = ctx.ws.ensure_within_workspace(cleaned)
+        if ws_candidate.exists() or cleaned == "work" or cleaned.startswith("work/"):
+            return ws_candidate
+        work_candidate = ctx.ws.ensure_within_workspace(ctx.ws.work_dir / cleaned)
+        return work_candidate if work_candidate.exists() else ws_candidate
+    work_candidate = ctx.ws.ensure_within_workspace(ctx.ws.work_dir / cleaned)
+    if work_candidate.exists():
+        return work_candidate
+    ws_candidate = ctx.ws.ensure_within_workspace(cleaned)
+    if ws_candidate.exists():
+        return ws_candidate
+    if cleaned.startswith(("paper/", "figures/", "reports/", "results/")):
+        return work_candidate
+    return ws_candidate
 
 
 def _fix_missing_table_row_breaks(text: str) -> str:
@@ -160,7 +213,7 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
 
     paper_dir = ctx.ws.paper_dir
     ensure_paper_latex_packages_config(ctx.ws, paper_dir)
-    tex_path = ctx.ws.ensure_within_dir(tex_file, paper_dir)
+    tex_path = _resolve_tex_path(ctx, tex_file)
     if not tex_path.is_file():
         return {"ok": False, "error": f"TeX file not found: {tex_file}"}
 
@@ -169,7 +222,7 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
         return {"ok": False, "status": "unavailable", "error": "xelatex executable not found on PATH."}
 
     snap_dir = _snapshot_paper_dir(ctx)
-    contest_lang = _detect_contest_lang(ctx)
+    template_id, contest_lang = _detect_contest_identity(ctx)
     fixed_files = _run_precompile_fixes(paper_dir, lang=contest_lang) if precompile_fix else []
 
     try:
@@ -274,11 +327,7 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
         except Exception:
             figure_placement = {}
         try:
-            prof = (
-                measure_layout.LAYOUT_PROFILES["en/mcm-latex"]
-                if contest_lang == "en"
-                else measure_layout.LAYOUT_PROFILES["zh/cumcm-latex"]
-            )
+            prof = measure_layout.profile_for(template_id, contest_lang)
             mrep = measure_layout.measure(
                 str(pdf_path),
                 baseline=prof["baseline"],
@@ -287,7 +336,8 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
                 min_share=prof["min_share"],
             )
             layout_metrics = {
-                "ok": bool(mrep.get("ok", True)),
+                "ok": mrep.get("status") == "PASS",
+                "status": mrep.get("status"),
                 "nominal_share": mrep.get("nominal_share"),
                 "margins_mm": mrep.get("margins_mm") or {},
                 "issues": list(mrep.get("issues") or [])[:6],
@@ -370,9 +420,7 @@ def _is_vision_disabled_in_profile(ctx: MCPBridgeContext) -> bool:
 def handle_check_pdf_page(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.CallToolResult:
     """Render selected PDF pages to PNG, run geometric margin/blank checks, and return native ImageContent blocks."""
     pdf_rel = str(args.get("pdf_path") or "work/paper/main.pdf").strip()
-    if pdf_rel.startswith("paper/"):
-        pdf_rel = f"work/{pdf_rel}"
-    pdf_path = ctx.ws.ensure_within_workspace(pdf_rel)
+    pdf_path = _resolve_workspace_pdf_path(ctx, pdf_rel)
     if not pdf_path.is_file():
         return json_result({"ok": False, "exit_code": 2, "error": f"PDF not found: {pdf_rel}"}, is_error=True)
 

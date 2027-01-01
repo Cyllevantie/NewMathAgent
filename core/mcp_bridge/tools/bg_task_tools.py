@@ -112,13 +112,21 @@ def handle_wait_task(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, A
     timeout_s = min(float(args.get("timeout_s") or MAX_WAIT_SECONDS), float(MAX_WAIT_SECONDS))
     max_ka = min(int(args.get("max_keepalives") or MAX_KEEPALIVES), MAX_KEEPALIVES)
 
-    res = wait_for_task(
-        _registry_for(ctx),
-        task_id,
-        timeout_s=timeout_s,
-        max_keepalives=max_ka,
-        mailbox_dir=ctx.ws.mailbox_dir,
-    )
+    try:
+        res = wait_for_task(
+            _registry_for(ctx),
+            task_id,
+            timeout_s=timeout_s,
+            max_keepalives=max_ka,
+            mailbox_dir=ctx.ws.mailbox_dir,
+        )
+    except (KeyError, ValueError) as exc:
+        return {
+            "ok": False,
+            "task_id": task_id,
+            "error": str(exc),
+            "hint": "该 task_id 不存在或已过期，请核对 mcp_start_bg_task 返回的真实 task_id。",
+        }
     response = {"ok": True, **res.to_compact_dict()}
     if res.status in ("stalled", "interrupted"):
         response.update(ok=False, hint="停止轮询，核对进程、日志和断点后再决定是否恢复。")
@@ -130,7 +138,15 @@ def handle_kill_task(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, A
     task_id = str(args.get("task_id") or "").strip()
     if not task_id:
         return {"ok": False, "error": "task_id is required."}
-    rec = _registry_for(ctx).kill_task(task_id)
+    try:
+        rec = _registry_for(ctx).kill_task(task_id)
+    except (KeyError, ValueError) as exc:
+        return {
+            "ok": False,
+            "task_id": task_id,
+            "error": str(exc),
+            "hint": "该 task_id 不存在或已清理，请核对任务 ID。",
+        }
     return {"ok": rec.status not in ("running", "stalled"), "task_id": rec.task_id,
             "status": rec.status, "exit_code": rec.exit_code}
 

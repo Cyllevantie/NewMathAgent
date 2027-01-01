@@ -65,10 +65,16 @@ def _clean_source(text: str) -> str:
     return "\n".join(_strip_comment(line) for line in _LITERALS.sub("", text).splitlines())
 
 
+_TEMPLATE_PREAMBLE_DIRS = frozenset({"_base", "base"})
+
+
 def _package_sources(root: Path):
     paper = root / "paper" if (root / "paper").is_dir() else root
     for directory in ("sections", "blocks"):
         for path in sorted((paper / directory).rglob("*.tex")):
+            rel_parts = path.relative_to(paper).parts
+            if _TEMPLATE_PREAMBLE_DIRS.intersection(rel_parts):
+                continue
             yield path.relative_to(paper).as_posix(), _clean_source(path.read_text(encoding="utf-8", errors="replace"))
     for name in ("main.tex", "references.tex"):
         path = paper / name
@@ -174,7 +180,7 @@ def package_usage_problems(root, *, selected: Iterable[str] | None = None) -> li
                 problems.append(
                     f"{path}: 使用了 {label}，但本工作区未勾选 {package}。请开启该宏包，或改为模板基础写法。"
                 )
-        if "setspace" in chosen and re.search(r"\\setstretch\s*\{|\\(?:double|onehalf)spacing\b", text):
+        if re.search(r"\\setstretch\s*\{|\\(?:double|onehalf|single)spacing\b", text):
             problems.append(f"{path}: 正文使用了局部行距命令。行距由模板导言区统一管理，请删除正文中的设置。")
     return problems
 

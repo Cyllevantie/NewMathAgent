@@ -701,9 +701,9 @@ export interface ModelSettings {
   slotCardIds?: Record<string, string>;
   effortMappingStrategy?: EffortMappingStrategy;
   effortMapping?: Partial<Record<EffortLevel, EffortLevel>>;
-  figureArtistModels?: Record<string, { modelId: string; baseUrl?: string; apiType?: ApiType }>;
-  visionPrimary?: { enabled: boolean; usePrimaryProvider: boolean; apiType: string; baseUrl: string; modelId: string };
-  visionSecondary?: { apiType: string; baseUrl: string; modelId: string };
+  figureArtistModels?: Record<string, { modelId: string; baseUrl?: string; apiType?: ApiType; apiKeyBound?: boolean; apiKeyMasked?: string }>;
+  visionPrimary?: { enabled: boolean; usePrimaryProvider: boolean; apiType: string; baseUrl: string; modelId: string; apiKeyBound?: boolean; apiKeyMasked?: string };
+  visionSecondary?: { apiType: string; baseUrl: string; modelId: string; apiKeyBound?: boolean; apiKeyMasked?: string };
   effortResolutions?: Record<string, EffortResolutionInfo>;
   supportedEffortLevels?: string[];
 }

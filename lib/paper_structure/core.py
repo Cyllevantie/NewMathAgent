@@ -100,11 +100,11 @@ def load_paper_outline(root: Path):
 
 
 def _is_mcm_template(template: str, roles_doc: dict | None = None) -> bool:
-    t = str(template or "").lower()
-    if t in ("mcm", "en/mcm-latex") or t.endswith("/mcm-latex"):
+    from lib.paper_profile import normalize_template_id
+
+    if normalize_template_id(template) == "mcm":
         return True
-    rd = str((roles_doc or {}).get("template") or "").lower()
-    return rd == "mcm"
+    return normalize_template_id((roles_doc or {}).get("template")) == "mcm"
 
 
 def _load_json(path: Path, what: str, code: int = 2) -> dict:
@@ -209,6 +209,9 @@ def _try_load_json(path: Path) -> dict:
 
 def _apply_workspace_submission_meta(work_root: Path, template: str, data: dict) -> dict:
     """Apply workspace team_number and contest_year from project.json / TASK_CONTRACT.json."""
+    from lib.paper_profile import extract_contract_contest_year, normalize_template_id
+
+    norm_tpl = normalize_template_id(template)
     ws_root = _workspace_root_for(work_root)
     candidates = (
         ws_root / "runtime" / "effective_profile.json",
@@ -217,7 +220,7 @@ def _apply_workspace_submission_meta(work_root: Path, template: str, data: dict)
     for ep in candidates:
         if ep.is_file():
             ep_data = _try_load_json(ep)
-            if ep_data.get("template") == template:
+            if normalize_template_id(ep_data.get("template")) == norm_tpl:
                 if ep_data.get("team_number"):
                     data["team_number"] = str(ep_data["team_number"])
                 if ep_data.get("contest_year"):
@@ -226,12 +229,11 @@ def _apply_workspace_submission_meta(work_root: Path, template: str, data: dict)
 
     meta = _try_load_json(ws_root / ".workspace" / "project.json")
     team = str(meta.get("team_number") or "").strip()
-    if team and template in ("mcm", "apmcm"):
+    if team and norm_tpl in ("mcm", "apmcm"):
         data["team_number"] = team
 
-    if template in ("mcm", "apmcm"):
-        contract = _try_load_json(work_root / "reports" / "TASK_CONTRACT.json")
-        year = str(((contract.get("contest") or {}).get("year")) or "").strip()
+    if norm_tpl in ("mcm", "apmcm"):
+        year = extract_contract_contest_year(work_root)
         if re.fullmatch(r"20\d{2}", year):
             data["contest_year"] = year
     return data
@@ -336,20 +338,92 @@ def resolve_problem_count(root: Path, profile: dict, roles: dict | None = None) 
         "ANALYSIS_MODELING_REPORT.md 也找不到“子问题”表", 5)
 
 
-_PROBLEM_CHOICE_RE = re.compile(r"\bProblem[\s_-]*([A-F])\b", re.IGNORECASE)
+_PROBLEM_CHOICE_RE = re.compile(
+    r"(?:^|[^A-Za-z0-9])Problem[\s_-]*([A-F])(?=$|[^A-Za-z0-9])",
+    re.IGNORECASE,
+)
+
+
+def _extract_problem_choice_from_contract(contract: dict) -> tuple[str, str] | None:
+    """Extract problem letter A-F from TASK_CONTRACT.json explicit fields or source paths/titles."""
+    explicit_fields: list[tuple[str, object]] = [
+        ("problem_chosen", contract.get("problem_chosen")),
+        ("problem_letter", contract.get("problem_letter")),
+        ("problem_id", contract.get("problem_id")),
+    ]
+    for box_key in ("contest_profile", "contest"):
+        box = contract.get(box_key)
+        if isinstance(box, dict):
+            for field in ("problem_chosen", "problem_letter", "problem_id", "problem"):
+                explicit_fields.append((f"{box_key}.{field}", box.get(field)))
+    for label, raw in explicit_fields:
+        text = str(raw or "").strip()
+        if not text or text.lower() == "auto":
+            continue
+        if re.fullmatch(r"[A-F]", text, re.IGNORECASE):
+            return text.upper(), f"task_contract:{label}"
+        m = _PROBLEM_CHOICE_RE.search(text)
+        if m:
+            return m.group(1).upper(), f"task_contract:{label}"
+
+    search_fields: list[tuple[str, str]] = []
+    for key in ("title", "problem_title"):
+        val = contract.get(key)
+        if isinstance(val, str) and val.strip():
+            search_fields.append((key, val))
+    for list_key in ("source_files", "attachments", "raw_files"):
+        items = contract.get(list_key)
+        if isinstance(items, list):
+            for item in items:
+                if isinstance(item, str) and item.strip():
+                    search_fields.append((list_key, item))
+                elif isinstance(item, dict):
+                    for k in ("file", "path", "name"):
+                        if isinstance(item.get(k), str) and item[k].strip():
+                            search_fields.append((f"{list_key}.{k}", item[k]))
+    for list_key in ("requirements", "problems", "sub_problems", "questions"):
+        items = contract.get(list_key)
+        if isinstance(items, list):
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+                src = item.get("source")
+                if isinstance(src, dict):
+                    for k in ("file", "path", "quote"):
+                        if isinstance(src.get(k), str) and src[k].strip():
+                            search_fields.append((f"{list_key}.source.{k}", src[k]))
+                for k in ("file", "path", "title"):
+                    if isinstance(item.get(k), str) and item[k].strip():
+                        search_fields.append((f"{list_key}.{k}", item[k]))
+    for label, text in search_fields:
+        m = _PROBLEM_CHOICE_RE.search(text)
+        if m:
+            return m.group(1).upper(), f"task_contract:{label}"
+    return None
 
 
 def resolve_problem_chosen(root: Path, profile: dict) -> dict:
-    """Resolve A/B/C/D from the profile or the intake problem text.
+    """Resolve A/B/C/D/E/F from the profile, TASK_CONTRACT.json, or INTAKE.json.
 
-    ``auto`` is only a fallback for the English contest templates; when the
-    intake has no recognizable title the old ``A`` placeholder is retained so
-    scaffold assembly still works.
+    ``auto`` is only a fallback for the English contest templates; when neither
+    the contract nor intake has a recognizable problem letter, the old ``A``
+    placeholder is retained so scaffold assembly still works.
     """
     raw = str(profile.get("problem_chosen") or "").strip()
     if raw and raw.lower() != "auto":
         return {"problem_chosen": raw.upper(), "problem_chosen_source": "effective_profile",
                 "warnings": []}
+
+    contract_path = Path(root) / "reports" / "TASK_CONTRACT.json"
+    if contract_path.is_file():
+        try:
+            contract = _load_json(contract_path, "TASK_CONTRACT.json")
+            found = _extract_problem_choice_from_contract(contract)
+            if found:
+                letter, source = found
+                return {"problem_chosen": letter, "problem_chosen_source": source, "warnings": []}
+        except StructureError:
+            pass
 
     intake_path = Path(root) / INTAKE_REL
     if intake_path.is_file():
@@ -366,7 +440,7 @@ def resolve_problem_chosen(root: Path, profile: dict) -> dict:
         except StructureError:
             pass
     return {"problem_chosen": "A", "problem_chosen_source": "fallback",
-            "warnings": ["未能从 INTAKE 识别 problem_chosen，暂用 A"]}
+            "warnings": ["未能从 TASK_CONTRACT/INTAKE 识别 problem_chosen，暂用 A"]}
 
 
 def sync_meta(root: Path, out_dir: Path, plan: dict) -> None:
@@ -571,7 +645,9 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
         else:
             warnings.append("未找到 paper/outline.json；MCM 写作前须先生成并通过 outline_check 校验")
 
-    if template.startswith("en/") or "problem_chosen" in profile:
+    from lib.paper_profile import normalize_template_id
+
+    if normalize_template_id(template) in ("mcm", "apmcm") or template.startswith("en/") or "problem_chosen" in profile:
         chosen = resolve_problem_chosen(root, profile)
         warnings.extend(chosen.get("warnings") or [])
     else:
@@ -948,25 +1024,25 @@ def check(root, out_dir=None) -> dict:
     from lib.paper_profile import normalize_template_id
 
     if normalize_template_id(plan.get("template")) == "apmcm":
-        from .code_listings import LISTINGS_NAME, source_files
-        sources = source_files(root)
+        from .code_listings import LISTINGS_NAME, is_internal_appendix_script, source_files
+        sources = [p for p in source_files(root) if not is_internal_appendix_script(p.relative_to(root / "code").as_posix())]
         listing_path = out / LISTINGS_NAME
         if sources and not listing_path.is_file():
             issues.append(f"缺文件：{LISTINGS_NAME}（跑 "
                           "`python -m lib.paper_structure code-listings` 重生成）")
         elif listing_path.is_file():
-            listing = listing_path.read_text(encoding="utf-8", errors="replace")
+            listing = listing_path.read_text(encoding="utf-8-sig", errors="replace")
             missing = [p.relative_to(root / "code").as_posix()
                        for p in sources
                        if f"{{../code/{p.relative_to(root / 'code').as_posix()}}}"
                        not in listing]
             if missing:
-                issues.append("code-listings.tex 未覆盖源码：" + ", ".join(missing))
+                issues.append("code-listings.tex 未覆盖核心建模/求解源码：" + ", ".join(missing))
             appendix_path = out / "sections" / "A1_appendix.tex"
             if ("appendix" in (plan.get("enabled") or [])
                     and appendix_path.is_file()
                     and "code-listings.tex" not in appendix_path.read_text(
-                        encoding="utf-8", errors="replace")):
+                        encoding="utf-8-sig", errors="replace")):
                 issues.append("A1_appendix.tex 未引入 code-listings.tex")
     problem_count = plan.get("problem_count")
     if not isinstance(problem_count, int) or problem_count < 1:

@@ -905,9 +905,7 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
       setActiveWbKey(key);
       st.setView("figure-workbench", workId);
       const cached = wbWorkCacheRef.current[key];
-      const cacheStale = Boolean(
-        cached && !cached.dirty && fig.previewUrl && cached.previewUrl && cached.previewUrl !== fig.previewUrl,
-      );
+      const cacheStale = H.isWorkbenchCacheStale(cached, fig.previewUrl);
       if (local || (!artistId && (cached?.dirty || (!forceReload && cached && !cacheStale)))) return;
       const targetWork = st.works.find((w) => w.id === workId) || st.activeWork;
       if (targetWork?.isDemo) {
@@ -930,6 +928,7 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
             cmapId: fig.cmapId || colorRef.current.activeCmapId,
             scene: tpl?.scene ? H.deepClone(tpl.scene) : H.defaultBlankScene(),
             previewUrl: fig.previewUrl,
+            sourcePreviewUrl: fig.previewUrl,
             annotations: [],
           },
         }));
@@ -956,6 +955,7 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
             figId: fig.id,
             payload,
             fig,
+            isHistoricalVersion: Boolean(artistId),
             fallbackPaletteId: colorRef.current.activePaletteId,
             fallbackCmapId: colorRef.current.activeCmapId,
           }),

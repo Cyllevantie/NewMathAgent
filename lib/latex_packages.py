@@ -439,6 +439,21 @@ def build_latex_package_guidance(selected: Iterable[str], lang: str = "zh") -> s
             lines.append("Enabled optional set: **none** (base template packages only). Keep everything in base LaTeX.")
             return "\n".join(lines)
         lines.append("Enabled optional set: `" + "`, `".join(chosen) + "`.")
+        hi_val_en = [
+            hint for pkg, hint in (
+                ("empheq", r"`\corebox` for primary governing/optimization models (<=1 per task)"),
+                ("algorithm2e", "`algorithm` for iterative/heuristic solvers (<=3 paper-wide)"),
+                ("siunitx", r"`\qty` / `S` columns for numeric tables with units"),
+                ("threeparttable", r"`\notedtable` for tables needing source/assumption notes"),
+                ("tcolorbox", "`keyfinding`/`limitation` boxes for key conclusions/boundaries (<=3-4 total)"),
+                ("multirow", r"`\multirow` for grouped table headers"),
+            ) if pkg in chosen
+        ]
+        if hi_val_en:
+            lines.append(
+                "High-value adoption targets (actively use these enabled tools where content naturally fits; "
+                "leave niche packages like `mhchem`/`diagbox` unused unless needed): " + "; ".join(hi_val_en) + "."
+            )
         lines.append("")
         lines.append("### Content trigger -> exact macro/environment")
         for opt in LATEX_PACKAGE_OPTIONS:
@@ -488,6 +503,21 @@ def build_latex_package_guidance(selected: Iterable[str], lang: str = "zh") -> s
         lines.append(r"三线表用 `\threelinetable{表题}{列格式}{表头行}{表体}`（国赛 4 参，自动成块，正文紧跟文字解读）或标准 `table`+`tabular` 配 booktabs 三线规则。")
         return "\n".join(lines)
     lines.append("当前已勾选集合：`" + "、".join(chosen) + "`。")
+    hi_val_zh = [
+        hint for pkg, hint in (
+            ("empheq", r"核心优化/控制方程用 `\corebox`（每问 ≤1 个）"),
+            ("algorithm2e", "迭代/启发式求解过程用 `algorithm` 伪代码（全篇 ≤3 个）"),
+            ("siunitx", r"带单位数值与小数点对齐表列用 `\qty`/`S` 列"),
+            ("threeparttable", r"带口径说明的三线表用 `\notedtable`"),
+            ("tcolorbox", "关键结论或边界条件用 `keyfinding`/`limitation` 框（全篇 ≤3–4 个）"),
+            ("multirow", r"多级分类表头用 `\multirow`"),
+        ) if pkg in chosen
+    ]
+    if hi_val_zh:
+        lines.append(
+            "高价值优先落点（写作遇到下列自然场景时请积极选用已启用宏包以提升版式清晰度；"
+            "化学式 `mhchem`/斜线表头 `diagbox` 等细分包仅在题面需要时再用）：" + "；".join(hi_val_zh) + "。"
+        )
     lines.append("")
     lines.append("### 一、内容触发条件 → 精确写法（按写作时遇到的真实素材对号入座）")
     for opt in LATEX_PACKAGE_OPTIONS:

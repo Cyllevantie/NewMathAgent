@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import os
 import shutil
@@ -73,14 +75,47 @@ _U4_FULL_RERUN_INSTRUCTION = (
 
 
 _MIN_REDACT_SECRET_LEN = 12
+_SECRET_KEY_MARKERS: tuple[str, ...] = ("KEY", "TOKEN", "SECRET", "AUTH", "PASSWORD")
+
+
+def _add_secret(secrets: set[str], value: Any) -> None:
+    if not isinstance(value, str):
+        return
+    cleaned = value.strip()
+    if len(cleaned) >= _MIN_REDACT_SECRET_LEN:
+        secrets.add(cleaned)
+    low = cleaned.lower()
+    for prefix in ("bearer ", "token ", "basic "):
+        if low.startswith(prefix):
+            tail = cleaned[len(prefix) :].strip()
+            if len(tail) >= _MIN_REDACT_SECRET_LEN:
+                secrets.add(tail)
+
+
+def _collect_json_secrets(obj: Any, secrets: set[str]) -> None:
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            key_up = str(k or "").upper()
+            is_secret_key = any(marker in key_up for marker in _SECRET_KEY_MARKERS) or key_up == "AUTHORIZATION"
+            if isinstance(v, str):
+                if key_up.endswith("_ENV_VAR"):
+                    env_name = v.strip()
+                    if env_name:
+                        _add_secret(secrets, os.environ.get(env_name, ""))
+                elif is_secret_key:
+                    _add_secret(secrets, v)
+            elif isinstance(v, (dict, list)):
+                _collect_json_secrets(v, secrets)
+    elif isinstance(obj, list):
+        for item in obj:
+            _collect_json_secrets(item, secrets)
 
 
 def _collect_engine_secrets(engine: Any) -> list[str]:
-    """Collect all resolved provider/route/vision API keys (length >= 12) for safe log/error redaction."""
+    """Collect all resolved provider/route/vision/MCP API keys (length >= 12) for safe log/error redaction."""
     secrets: set[str] = set()
     primary_key = str(getattr(engine, "api_key", "") or "").strip()
-    if len(primary_key) >= _MIN_REDACT_SECRET_LEN:
-        secrets.add(primary_key)
+    _add_secret(secrets, primary_key)
 
     profile = getattr(engine, "profile", None)
     app_paths = getattr(engine, "app_paths", None)
@@ -107,9 +142,7 @@ def _collect_engine_secrets(engine: Any) -> list[str]:
                 )
             except (ValueError, OSError):
                 continue
-            cleaned = str(key or "").strip()
-            if len(cleaned) >= _MIN_REDACT_SECRET_LEN:
-                secrets.add(cleaned)
+            _add_secret(secrets, key)
 
         for resolver in (resolve_vision_config, resolve_secondary_vision_config):
             try:
@@ -117,20 +150,8 @@ def _collect_engine_secrets(engine: Any) -> list[str]:
             except (ValueError, OSError):
                 continue
             if cfg is not None:
-                cleaned = str(cfg.api_key or "").strip()
-                if len(cleaned) >= _MIN_REDACT_SECRET_LEN:
-                    secrets.add(cleaned)
+                _add_secret(secrets, cfg.api_key)
 
-        # Always collect configured Vision secrets even when VISION_DISABLE=1 or vision.enabled=False.
-        for env_key in ("VISION_API_KEY", "VISION_SECONDARY_API_KEY"):
-            for candidate in (
-                read_workspace_env_secret(ws_env, env_key),
-                read_env_value(env_key, app_paths.env_file, fallback_environ=False),
-                os.environ.get(env_key, ""),
-            ):
-                cleaned = str(candidate or "").strip()
-                if len(cleaned) >= _MIN_REDACT_SECRET_LEN:
-                    secrets.add(cleaned)
         vis = getattr(profile, "vision", None)
         if vis is not None:
             for slot_name, api_type, base_url in (
@@ -153,19 +174,63 @@ def _collect_engine_secrets(engine: Any) -> list[str]:
                     )
                 except (ValueError, OSError):
                     continue
-                cleaned = str(card_key or "").strip()
-                if len(cleaned) >= _MIN_REDACT_SECRET_LEN:
-                    secrets.add(cleaned)
+                _add_secret(secrets, card_key)
+
+    # Always collect configured Vision and AMiner secrets even when VISION_DISABLE=1 or vision.enabled=False.
+    for env_key in ("VISION_API_KEY", "VISION_SECONDARY_API_KEY", "AMINER_API_KEY"):
+        candidates: list[str] = [os.environ.get(env_key, "")]
+        if ws_env is not None:
+            candidates.append(read_workspace_env_secret(ws_env, env_key))
+        if app_paths is not None:
+            candidates.append(read_env_value(env_key, app_paths.env_file, fallback_environ=False))
+        for candidate in candidates:
+            _add_secret(secrets, candidate)
+
+    # Collect secret-looking values from custom MCP server configuration if present.
+    config_dir = getattr(app_paths, "config_dir", None) if app_paths is not None else None
+    if isinstance(config_dir, Path):
+        mcp_path = config_dir / "mcp_servers.json"
+        if mcp_path.is_file():
+            try:
+                mcp_data = json.loads(mcp_path.read_text(encoding="utf-8-sig"))
+            except (OSError, ValueError):
+                mcp_data = None
+            if mcp_data is not None:
+                _collect_json_secrets(mcp_data, secrets)
 
     return sorted(secrets, key=len, reverse=True)
 
 
-def _redact_engine_secrets(engine: Any, text: str) -> str:
-    """Redact all resolved route/provider secrets from error summaries and run logs."""
+def _redact_text_with_secrets(text: str, secrets: Iterable[str]) -> str:
+    """Replace any configured secret occurrences in text with <REDACTED>."""
     out = text
-    for secret in _collect_engine_secrets(engine):
-        out = out.replace(secret, "<REDACTED>")
+    if not out:
+        return out
+    for secret in secrets:
+        if secret:
+            out = out.replace(secret, "<REDACTED>")
     return out
+
+
+def _redact_value_with_secrets(value: Any, secrets: Iterable[str]) -> Any:
+    """Recursively redact configured secrets from strings inside JSON-like payloads."""
+    secret_list = list(secrets)
+    if not secret_list:
+        return value
+    if isinstance(value, str):
+        return _redact_text_with_secrets(value, secret_list)
+    if isinstance(value, dict):
+        return {k: _redact_value_with_secrets(v, secret_list) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_redact_value_with_secrets(item, secret_list) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_redact_value_with_secrets(item, secret_list) for item in value)
+    return value
+
+
+def _redact_engine_secrets(engine: Any, text: str) -> str:
+    """Redact all resolved route/provider/vision/MCP secrets from error summaries and run logs."""
+    return _redact_text_with_secrets(text, _collect_engine_secrets(engine))
 
 
 def _rmtree_safe(target: Path) -> None:
@@ -202,6 +267,28 @@ def _reset_u4_for_full_rerun(ws: Any) -> int:
                 except OSError:
                     logger.warning("Failed to remove stale U4 report: %s", target, exc_info=True)
     return removed
+
+
+def _normalized_issue_locations(issues: Iterable[Any]) -> frozenset[str]:
+    """Normalize blocking/major issue locations to file-level anchors for renamed-code churn detection."""
+    locs: set[str] = set()
+    for item in issues:
+        if getattr(item, "severity", "") not in ("blocker", "major"):
+            continue
+        raw = str(getattr(item, "location", "") or "").strip().replace("\\", "/")
+        if not raw:
+            continue
+        # Preserve Windows drive prefix (e.g. 'C:/...') before stripping ':line' / '#anchor' suffixes.
+        if len(raw) >= 3 and raw[0].isalpha() and raw[1] == ":" and raw[2] == "/":
+            drive, rest = raw[:2], raw[2:]
+            head = (drive + rest.split(":", 1)[0].split("#", 1)[0]).strip()
+        else:
+            head = raw.split(":", 1)[0].split("#", 1)[0].strip().lstrip("./")
+            if head.startswith("work/"):
+                head = head[5:]
+        if head:
+            locs.add(head.lower())
+    return frozenset(locs)
 
 
 def _issue_weight(issues: Iterable[Any]) -> int:
@@ -292,6 +379,7 @@ class UnitExecution:
         self.input_hash, self.evidence_hash = engine._input_fingerprints(unit, scope, instruction)
         self._closing_attempted = False
         self._committed = False
+        self._scoped_prev_confirmed = False
         self._judge_issue_history: list[tuple[frozenset[str], int, int]] = []
         self._judge_stall_streak = 0
         self._judge_replacement_streak = 0
@@ -347,14 +435,34 @@ class UnitExecution:
         self.result.repair_rounds = cp.repair_rounds if (resume or continuation) else 0
         e._run_id = uuid.uuid4().hex
         self._review_id = cp.review_id if resume and cp.review_id else e._run_id
-        e.ledger.update(unit, status="running", input_hash=self.input_hash, evidence_hash=self.evidence_hash,
-                        output_hash="", notes="",
-                        repair_rounds=self.result.repair_rounds, confirm_approved=False, confirmation_input_hash="",
-                        gate_verdict="fail" if self._retry_layout else "", judge_verdict=cp.judge_verdict if resume else "",
-                        review_id=self._review_id, final_check_hash=cp.final_check_hash if recheck else "",
-                        package_hash=cp.package_hash if recheck else "", layout_prepared=recheck and cp.layout_prepared,
-                        reset_elapsed=not (resume or continuation),
-                        review_hash=cp.review_hash if resume else "")
+        self._scoped_prev_confirmed = bool(self.scope and cp.confirm_approved)
+        if self.scope:
+            # A scoped focus_patch run must not clobber canonical unscoped fingerprints or
+            # prior manual confirmation metadata while in flight.
+            e.ledger.update(
+                unit,
+                status="running",
+                output_hash="",
+                notes="",
+                repair_rounds=self.result.repair_rounds,
+                gate_verdict="fail" if self._retry_layout else "",
+                judge_verdict="",
+                review_id=self._review_id,
+                final_check_hash="",
+                package_hash="",
+                layout_prepared=False,
+                reset_elapsed=True,
+                review_hash="",
+            )
+        else:
+            e.ledger.update(unit, status="running", input_hash=self.input_hash, evidence_hash=self.evidence_hash,
+                            output_hash="", notes="",
+                            repair_rounds=self.result.repair_rounds, confirm_approved=False, confirmation_input_hash="",
+                            gate_verdict="fail" if self._retry_layout else "", judge_verdict=cp.judge_verdict if resume else "",
+                            review_id=self._review_id, final_check_hash=cp.final_check_hash if recheck else "",
+                            package_hash=cp.package_hash if recheck else "", layout_prepared=recheck and cp.layout_prepared,
+                            reset_elapsed=not (resume or continuation),
+                            review_hash=cp.review_hash if resume else "")
         e._emit("unit_status", {"unit": unit, "status": "running"})
         try:
             self.snapshot = e.guard.prepare_unit(unit, protected_work_paths=e._protected_paths(unit, locked_paths))
@@ -363,13 +471,33 @@ class UnitExecution:
                 if unit in ("U4", "U5"):
                     # A downstream writer is forbidden to fix an invalid upstream signature.
                     checkpoints.signed_u3_digest(self.ws)
-                if unit == "U5":
-                    # Supply ground-truth model usage facts so AI disclosure matches real telemetry.
-                    from core.ai_usage import write_usage_facts
+                if unit == "U5" and not recheck:
+                    # Supply ground-truth model usage facts and keep LITERATURE_LEDGER ai_tool_* synced across mid-run model switches.
+                    from core.ai_usage import sync_ai_tool_ledger_entries, write_usage_facts
                     try:
                         write_usage_facts(self.ws.root, self.ws.work_dir)
-                    except OSError:
-                        logger.warning("Failed to write AI_USAGE_FACTS.json", exc_info=True)
+                        added_keys = sync_ai_tool_ledger_entries(self.ws)
+                        if added_keys:
+                            self.input_hash, self.evidence_hash = e._input_fingerprints(
+                                unit, self.scope, self.instruction
+                            )
+                            if not self.scope:
+                                e.ledger.update(
+                                    unit,
+                                    input_hash=self.input_hash,
+                                    evidence_hash=self.evidence_hash,
+                                )
+                            if (
+                                "reports/LITERATURE_LEDGER.json" in self.snapshot.protected_files
+                                and self.ws.literature_ledger_json.is_file()
+                            ):
+                                synced_raw = self.ws.literature_ledger_json.read_bytes()
+                                self.snapshot.protected_files["reports/LITERATURE_LEDGER.json"] = (
+                                    hashlib.sha256(synced_raw).hexdigest(),
+                                    synced_raw,
+                                )
+                    except (OSError, ValueError):
+                        logger.warning("Failed to write/sync AI_USAGE_FACTS.json", exc_info=True)
                 refresh_pin_anchors(self.ws, scope_allowlist=self.scope)
                 e._check_cancelled()
                 if self._retry_layout:
@@ -676,6 +804,7 @@ class UnitExecution:
                     # Repeated gate codes (e.g. upstream_guard) must show which file or row each refers to.
                     detail = " ".join((issue.description or issue.location or "").split())[:90]
                     summary_parts.append(f"{issue.code}«{detail}»" if detail else issue.code)
+            safe_summary = _redact_engine_secrets(e, str(ticket.summary or ""))[:REPAIR_SUMMARY_MAX]
             self._review_log(
                 f"第 {attempt} 轮定向返修（{len(ticket.issues)} 项）："
                 + "、".join(summary_parts if len(summary_parts) <= 12 else summary_parts[:12] + [f"…等 {len(summary_parts)} 项"]),
@@ -683,7 +812,7 @@ class UnitExecution:
                 issue_count=len(ticket.issues),
                 issue_codes=issue_codes,
                 source_unit=ticket.source_unit,
-                summary=str(ticket.summary or "")[:REPAIR_SUMMARY_MAX],
+                summary=safe_summary,
             )
             try:
                 from core.workspace.store import WorkspaceStore
@@ -697,7 +826,7 @@ class UnitExecution:
                         "source_unit": ticket.source_unit,
                         "issue_count": len(ticket.issues),
                         "issue_codes": issue_codes,
-                        "summary": str(ticket.summary or "")[:REPAIR_SUMMARY_MAX],
+                        "summary": safe_summary,
                     }
                 )
             except OSError:
@@ -720,16 +849,25 @@ class UnitExecution:
 
     def _check_judge_convergence(self, ticket: RepairTicket) -> None:
         """Stop only when successive judge rounds churn findings instead of shrinking them."""
-        codes = frozenset(i.code for i in ticket.issues)
-        count = len(ticket.issues)
-        weight = _issue_weight(ticket.issues)
+        # Extract codes/counts only from blocking/major issues so a persistent minor/advisory
+        # note cannot keep `prev[0] & codes` non-empty and disable churn/replacement detection.
+        blocking_issues = [
+            i for i in ticket.issues
+            if str(getattr(i, "severity", "") or "").strip().lower() not in ("minor", "advisory", "info", "low")
+        ]
+        codes = frozenset(i.code for i in blocking_issues)
+        count = len(blocking_issues)
+        weight = _issue_weight(blocking_issues)
+        locs = _normalized_issue_locations(ticket.issues)
+        has_blocking = bool(blocking_issues)
         previous = self._judge_issue_history
         prev = previous[-1] if previous else None
+        prev_locs: frozenset[str] = prev[3] if (prev is not None and len(prev) > 3) else frozenset()
         self._judge_stall_streak = repair_churn_streak(
             self._judge_stall_streak, prev, codes, count, weight,
         )
         if prev is not None:
-            replaced_all = bool(prev[0]) and not (prev[0] & codes)
+            replaced_all = bool(prev[0]) and bool(codes) and not (prev[0] & codes)
             # Compare average severity per finding so a smaller batch is not mistaken for a
             # severity drop; only genuinely milder findings should reset the churn window.
             severity_dropped = (
@@ -740,8 +878,12 @@ class UnitExecution:
                 if self._judge_replacement_streak == 1:
                     self._judge_replacement_baseline = (max(prev[1], count), max(prev[2], weight))
                 baseline = self._judge_replacement_baseline or (max(prev[1], count), max(prev[2], weight))
-                floor_count = max(4, int(baseline[0] * 0.35))
-                weight_floor = max(1, int(baseline[1] * 0.5))
+                same_loc_overlap = bool(prev_locs and locs and (prev_locs & locs))
+                # Do not hardcode floor=4: a judge renaming 2-3 persistent major findings across
+                # rounds (e.g., 4->2->3->2) otherwise evades churn detection indefinitely.
+                min_floor = 1 if same_loc_overlap else 2
+                floor_count = min(baseline[0], max(min_floor, int(baseline[0] * 0.35)))
+                weight_floor = min(baseline[1], max(2 if has_blocking else 1, int(baseline[1] * 0.35)))
                 if (self._judge_replacement_streak >= REPAIR_REPLACEMENT_WINDOW
                         and count >= floor_count and weight >= weight_floor):
                     self.result.status = "unavailable"
@@ -753,7 +895,7 @@ class UnitExecution:
             else:
                 self._judge_replacement_streak = 0
                 self._judge_replacement_baseline = None
-        previous.append((codes, count, weight))
+        previous.append((codes, count, weight, locs))
         if self._judge_stall_streak >= REPAIR_CHURN_ROUNDS:
             self.result.status = "unavailable"
             raise RuntimeError(
@@ -763,11 +905,21 @@ class UnitExecution:
             )
 
     def _save_review(self, valid: bool) -> None:
+        if self.scope:
+            self.engine.ledger.update(
+                self.unit,
+                review_hash=checkpoints.review_snapshot(self.ws, self.unit) if valid else "",
+            )
+            return
         if valid and self.unit == "U5":
             # U5 may register additional verified citations in the shared literature ledger.
-            self.input_hash = self.engine._compute_input_hash(self.unit, self.scope, self.instruction)
+            self.input_hash, self.evidence_hash = self.engine._input_fingerprints(
+                self.unit, self.scope, self.instruction
+            )
         self.engine.ledger.update(
-            self.unit, input_hash=self.input_hash,
+            self.unit,
+            input_hash=self.input_hash,
+            evidence_hash=self.evidence_hash if (valid and self.unit == "U5") else None,
             review_hash=checkpoints.review_snapshot(self.ws, self.unit) if valid else "",
         )
 
@@ -987,14 +1139,31 @@ class UnitExecution:
         pause = self.confirm_mode == "manual" and unit in ("U1", "U2") and not self.scope
         res = self.result
         res.status = "paused_confirm" if pause else "passed"
+        if self.scope:
+            commit_input_hash, commit_evidence_hash = e._input_fingerprints(unit, None)
+        else:
+            commit_input_hash, commit_evidence_hash = self.input_hash, self.evidence_hash
         res.digest_path = e._finalize_unit(
-            unit, input_hash=self.input_hash, status=res.status, rounds=res.repair_rounds,
+            unit,
+            input_hash=commit_input_hash,
+            evidence_hash=commit_evidence_hash,
+            status=res.status,
+            rounds=res.repair_rounds,
             gate_state=res.gate_result.verdict_state,
             judge_state=(res.judge_verdicts[-1].status if res.judge_verdicts else
                          e.ledger.get(unit).judge_verdict or "skipped"),
         )
         if pause:
             e.ledger.update(unit, confirmation_input_hash=e._compute_input_hash(unit, None))
+        elif self.scope:
+            if self._scoped_prev_confirmed:
+                e.ledger.update(
+                    unit,
+                    confirm_approved=True,
+                    confirmation_input_hash=commit_input_hash,
+                )
+            else:
+                e.ledger.update(unit, confirmation_input_hash="")
         try:
             e._emit("confirm_required" if pause else "unit_status",
                     {"unit": unit, "status": res.status, "digest_path": res.digest_path})

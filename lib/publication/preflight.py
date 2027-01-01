@@ -205,46 +205,189 @@ def run_preflight(root: Path | str, pdf_path: Path | str | None = None) -> dict:
         return report
 
     policy_limit = 25 if is_mcm else int(st.get("page_limit") or 30)
-    # Read contest profile page_limit if available via publication prepare _policy
-    try:
-        from lib.publication.prepare import contest_profile
-        prof = contest_profile(base, st)
-        policy_limit = int(prof.get("page_limit") or policy_limit)
-    except Exception:
-        pass
-
     hard: list[str] = []
     warn: list[str] = []
-    with pymupdf.open(pdf_file) as doc:
-        total_pages = len(doc)
-        # Try to classify pages using prepare._spans if markers present
-        kinds = {}
-        counted_pages = total_pages
+
+    pol: dict | None = None
+    has_structure_file = (base / "paper" / "structure.json").is_file()
+    if st or has_structure_file:
         try:
+            from lib.publication.checks import effective_policy
             from lib.publication.prepare import _policy, contest_profile
+
             prof = contest_profile(base, st)
             pol = _policy(prof, st)
+            policy_limit = int(prof.get("page_limit") or policy_limit)
+            pub_rel = str(st.get("publication") or "config/publication.json").strip()
+            pub_path = Path(pub_rel) if Path(pub_rel).is_absolute() else (base / pub_rel)
+            if pub_path.is_file():
+                configured = json.loads(pub_path.read_text(encoding="utf-8-sig"))
+                if isinstance(configured, dict):
+                    pol = dict(configured)
+                    if isinstance(pol.get("max_counted_pages"), int) and not isinstance(pol.get("max_counted_pages"), bool):
+                        policy_limit = int(pol["max_counted_pages"])
+            pol = effective_policy(base, pol)
             if st.get("page_markers"):
                 pol["kind_start_markers"] = st["page_markers"]
-            from lib.publication.prepare import _spans
-            spans = _spans(doc, st, pol)
-            page_kind = {}
-            for sp in spans:
-                for p in range(sp["first"], sp["last"] + 1):
-                    page_kind[p] = sp["kind"]
-            kinds = page_kind
-            counted_set = set(pol.get("counted_kinds") or [])
-            if counted_set:
-                counted_pages = sum(1 for k in page_kind.values() if k in counted_set)
-            else:
-                counted_pages = total_pages
-        except Exception:
-            # Fallback structural count
-            counted_pages = total_pages
-            spans = []
+            max_kind_cfg = pol.get("max_kind_pages") if isinstance(pol.get("max_kind_pages"), dict) else {}
+            if "references" in max_kind_cfg:
+                refs_max = int(max_kind_cfg["references"]) if max_kind_cfg["references"] is not None else None
+        except Exception as exc:
+            hard.append(f"[PREFLIGHT] 赛制/页数策略解析失败：{exc}")
 
-        summary_pages = sum(1 for k in kinds.values() if k == "summary")
-        refs_pages = sum(1 for k in kinds.values() if k == "references")
+    # Honor explicit paper/page-spec.json (reviewed spans and/or page limits/rules) when present.
+    page_spec_path = base / "paper" / "page-spec.json"
+    page_spec: dict | None = None
+    if page_spec_path.is_file():
+        try:
+            raw_spec = json.loads(page_spec_path.read_text(encoding="utf-8-sig"))
+            if not isinstance(raw_spec, dict):
+                raise ValueError("paper/page-spec.json 顶层必须是 JSON 对象")
+            page_spec = raw_spec
+            for lim_key in ("max_counted_pages", "page_limit"):
+                raw_lim = page_spec.get(lim_key)
+                if raw_lim is not None:
+                    if type(raw_lim) is not int or raw_lim < 1:
+                        raise ValueError(f"paper/page-spec.json 的 {lim_key} 必须为正整数")
+                    policy_limit = raw_lim
+            raw_ref_max = page_spec.get("references_max_pages")
+            if raw_ref_max is not None:
+                if type(raw_ref_max) is not int or raw_ref_max < 1:
+                    raise ValueError("paper/page-spec.json 的 references_max_pages 必须为正整数")
+                refs_max = raw_ref_max
+            raw_mk = page_spec.get("max_kind_pages")
+            if raw_mk is not None:
+                if not isinstance(raw_mk, dict):
+                    raise ValueError("paper/page-spec.json 的 max_kind_pages 必须为对象")
+                if "references" in raw_mk:
+                    val = raw_mk["references"]
+                    if val is not None and (type(val) is not int or val < 1):
+                        raise ValueError("paper/page-spec.json 的 max_kind_pages.references 无效")
+                    refs_max = val
+            if isinstance(pol, dict):
+                pol = dict(pol)
+                pol["max_counted_pages"] = policy_limit
+                if isinstance(page_spec.get("counted_kinds"), list) and page_spec["counted_kinds"]:
+                    pol["counted_kinds"] = list(page_spec["counted_kinds"])
+                if isinstance(raw_mk, dict):
+                    merged_mk = dict(pol.get("max_kind_pages") or {})
+                    merged_mk.update(raw_mk)
+                    pol["max_kind_pages"] = merged_mk
+                if isinstance(page_spec.get("forbidden_kinds"), list):
+                    pol["forbidden_kinds"] = list(page_spec["forbidden_kinds"])
+                if isinstance(page_spec.get("max_group_pages"), list):
+                    pol["max_group_pages"] = list(page_spec["max_group_pages"])
+        except Exception as exc:
+            hard.append(f"[PREFLIGHT] paper/page-spec.json 读取或校验失败：{exc}")
+            page_spec = None
+
+    try:
+        doc_ctx = pymupdf.open(pdf_file)
+    except Exception as exc:
+        report["status"] = "FAIL"
+        report["issues"] = hard + [f"[PREFLIGHT] 无法打开或解析 PDF（{pdf_file}）：{exc}"]
+        return report
+
+    with doc_ctx as doc:
+        total_pages = len(doc)
+        if total_pages <= 0:
+            report["status"] = "FAIL"
+            report["issues"] = hard + [f"[PREFLIGHT] PDF 为空（0 页）：{pdf_file}"]
+            return report
+
+        kinds: dict[int, str] = {}
+        counted_pages = total_pages
+        classification_error = ""
+        counted_set = set((pol or {}).get("counted_kinds") or [])
+        if isinstance(page_spec, dict) and isinstance(page_spec.get("counted_kinds"), list) and page_spec["counted_kinds"]:
+            counted_set = set(page_spec["counted_kinds"])
+
+        if isinstance(page_spec, dict) and "spans" in page_spec:
+            try:
+                from lib.publication.checks import KINDS
+
+                raw_spans = page_spec.get("spans")
+                if not isinstance(raw_spans, list) or not raw_spans:
+                    raise ValueError("paper/page-spec.json 的 spans 必须为非空数组")
+                page_kind: dict[int, str] = {}
+                for sp in raw_spans:
+                    if not isinstance(sp, dict):
+                        raise ValueError("paper/page-spec.json 的每个 span 必须是对象")
+                    first, last, kind = sp.get("first"), sp.get("last"), sp.get("kind")
+                    if (
+                        type(first) is not int
+                        or type(last) is not int
+                        or not (1 <= first <= last <= total_pages)
+                        or kind not in KINDS
+                    ):
+                        raise ValueError(f"paper/page-spec.json 的页面范围或类别无效：{sp!r}（总页数 {total_pages}）")
+                    for p in range(first, last + 1):
+                        if p in page_kind:
+                            raise ValueError(f"paper/page-spec.json 第 {p} 页重复分类")
+                        page_kind[p] = kind
+                if set(page_kind) != set(range(1, total_pages + 1)):
+                    raise ValueError("paper/page-spec.json 必须覆盖全部 PDF 物理页（1..total_pages）")
+                if "body" not in page_kind.values():
+                    raise ValueError("paper/page-spec.json 未包含正文 body 类别")
+                kinds = page_kind
+                counted_pages = sum(1 for k in page_kind.values() if k in counted_set) if counted_set else total_pages
+            except Exception as exc:
+                classification_error = str(exc)
+                hard.append(f"[PREFLIGHT] paper/page-spec.json 页面分区校验失败：{exc}")
+        else:
+            try:
+                if pol is None:
+                    raise ValueError("缺少有效的 paper/structure.json 或页面策略，无法自动识别物理页分区")
+                from lib.publication.prepare import _spans
+
+                spans = _spans(doc, st, pol)
+                page_kind = {}
+                for sp in spans:
+                    for p in range(sp["first"], sp["last"] + 1):
+                        page_kind[p] = sp["kind"]
+                kinds = page_kind
+                counted_pages = sum(1 for k in page_kind.values() if k in counted_set) if counted_set else total_pages
+            except Exception as exc:
+                classification_error = str(exc)
+                hard.append(f"[PREFLIGHT] PDF 页面分区识别失败：{exc}")
+                # Best-effort partial span diagnostic when only a trailing uncounted marker (e.g. ai_statement)
+                # is missing in an early draft; the hard error above still ensures preflight never passes silently.
+                if pol is not None and isinstance(st.get("page_kinds"), dict) and "Cannot locate physical page boundaries" in classification_error:
+                    try:
+                        from lib.publication.prepare import _block_heading, _heading_matches, _normalize
+
+                        markers = pol.get("kind_start_markers", {})
+                        groups = st.get("page_kinds", {})
+                        order = list(dict.fromkeys(
+                            kind for role in st.get("enabled", [])
+                            for kind, roles in groups.items() if role in roles
+                        ))
+                        if order:
+                            cur = order[0]
+                            partial: dict[int, str] = {}
+                            for pno, pg in enumerate(doc, 1):
+                                blks = sorted(
+                                    (b for b in pg.get_text("blocks")
+                                     if b[6] == 0 and str(b[4]).strip() and b[1] >= pol.get("header_band_pt", 0)),
+                                    key=lambda b: (b[1], b[0]),
+                                )
+                                hdg = _block_heading(blks[0]) if blks else ""
+                                if pno > 1:
+                                    for cand in order[order.index(cur) + 1:]:
+                                        titles = [_normalize(t) for t in markers.get(cand, []) if str(t).strip()]
+                                        if _heading_matches(hdg, titles):
+                                            cur = cand
+                                            break
+                                partial[pno] = cur
+                            if "body" in partial.values():
+                                kinds = partial
+                                counted_pages = sum(1 for k in partial.values() if k in counted_set) if counted_set else total_pages
+                    except Exception:
+                        pass
+
+        has_classified_kinds = bool(kinds)
+        summary_pages: int | None = sum(1 for k in kinds.values() if k == "summary") if has_classified_kinds else None
+        refs_pages: int | None = sum(1 for k in kinds.values() if k == "references") if has_classified_kinds else None
 
         fig_place = inspect_appendix_figure_placement(
             base,
@@ -263,28 +406,53 @@ def run_preflight(root: Path | str, pdf_path: Path | str | None = None) -> dict:
             "main_figure_count": fig_place["main_figure_count"],
             "appendix_figure_count": fig_place["appendix_figure_count"],
             "appendix_figures": fig_place["appendix_figures"],
+            **({"classification_error": classification_error} if classification_error else {}),
         }
 
-        # Page 1 must be Summary / Abstract
-        p1_text = doc[0].get_text("text") if total_pages >= 1 else ""
-        if is_mcm and summary_pages == 1 and kinds.get(1) != "summary":
-            hard.append(
-                "[MCM-O-03] Summary Sheet 未位于物理第 1 页（第 1 页判定为 "
-                f"{kinds.get(1)!r}）—— Summary 必须从第 1 页开始，正文用 \\clearpage 起新页"
-            )
-        if is_mcm and summary_pages != 1:
-            hard.append(
-                f"[MCM-O-03] Summary Sheet 实际页数为 {summary_pages} 页（要求恰好 1 页且位于物理第 1 页）——"
-                "请精简 Summary 至约 380–480 词并确保正文从第 2 页开始（\\clearpage）"
-            )
+        # Enforce explicit kind/group rules from policy or page-spec.json when page classification succeeded.
+        if not classification_error and kinds:
+            kind_counts: dict[str, int] = {}
+            for k in kinds.values():
+                kind_counts[k] = kind_counts.get(k, 0) + 1
+            for fk in (pol or {}).get("forbidden_kinds") or []:
+                if kind_counts.get(fk, 0) > 0:
+                    hard.append(f"[PREFLIGHT] 当前规范禁止出现 {fk} 页面（实占 {kind_counts[fk]} 页）")
+            for kname, kmax in ((pol or {}).get("max_kind_pages") or {}).items():
+                if kname in ("summary", "references") or kmax is None:
+                    continue
+                if type(kmax) is int and kmax >= 1 and kind_counts.get(kname, 0) > kmax:
+                    hard.append(f"[PREFLIGHT] {kname} 实占 {kind_counts[kname]} 页，超过上限 {kmax} 页")
+            for grp in (pol or {}).get("max_group_pages") or []:
+                if not isinstance(grp, dict):
+                    continue
+                gkinds = grp.get("kinds")
+                glimit = grp.get("limit")
+                if isinstance(gkinds, list) and type(glimit) is int and glimit >= 1:
+                    gsum = sum(kind_counts.get(k, 0) for k in set(gkinds))
+                    if gsum > glimit:
+                        glabel = grp.get("title") or "+".join(sorted(gkinds))
+                        hard.append(f"[PREFLIGHT] {glabel} 合计 {gsum} 页，超过上限 {glimit} 页")
 
-        # References project policy (MCM <=1 page) reported EARLY here, not as a late publication ValueError
-        if refs_max is not None and refs_pages > refs_max:
-            hard.append(
-                f"[MCM-P-01] project policy: References ≤{refs_max} 页（当前 PDF 中参考文献约 {refs_pages} 页；"
-                "这是项目自设排版策略而非 COMAP 官方规则）——写后预检已提前拦截：请优先删除低价值/重复文献、"
-                "合并同厂商 AI 工具条目并调整条目间距（严禁缩小正文字号、页边距或行距），重新编译后更新 outline.page_budget"
-            )
+        # Page 1 must be Summary / Abstract
+        if has_classified_kinds:
+            if is_mcm and summary_pages == 1 and kinds.get(1) != "summary":
+                hard.append(
+                    "[MCM-O-03] Summary Sheet 未位于物理第 1 页（第 1 页判定为 "
+                    f"{kinds.get(1)!r}）—— Summary 必须从第 1 页开始，正文用 \\clearpage 起新页"
+                )
+            if is_mcm and summary_pages != 1:
+                hard.append(
+                    f"[MCM-O-03] Summary Sheet 实际页数为 {summary_pages} 页（要求恰好 1 页且位于物理第 1 页）——"
+                    "请精简 Summary 至约 380–480 词并确保正文从第 2 页开始（\\clearpage）"
+                )
+
+            # References project policy (MCM <=1 page) reported EARLY here, not as a late publication ValueError
+            if refs_max is not None and refs_pages is not None and refs_pages > refs_max:
+                hard.append(
+                    f"[MCM-P-01] project policy: References ≤{refs_max} 页（当前 PDF 中参考文献约 {refs_pages} 页；"
+                    "这是项目自设排版策略而非 COMAP 官方规则）——写后预检已提前拦截：请优先删除低价值/重复文献、"
+                    "合并同厂商 AI 工具条目并调整条目间距（严禁缩小正文字号、页边距或行距），重新编译后更新 outline.page_budget"
+                )
 
         if counted_pages > policy_limit:
             hard.append(
@@ -326,8 +494,9 @@ def run_preflight(root: Path | str, pdf_path: Path | str | None = None) -> dict:
             from lib.publication.task_documents import read_task_documents
             try:
                 req_docs = read_task_documents(base)
-            except Exception:
+            except Exception as exc:
                 req_docs = {}
+                hard.append(f"[MCM-S-09] TASK_CONTRACT paper_document 解析失败：{exc}")
             if req_docs:
                 names = doc.resolve_names()
                 for did, dspec in req_docs.items():

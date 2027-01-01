@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
@@ -15,6 +16,25 @@ from core.runner.profile_router import resolve_model_capabilities
 logger = logging.getLogger(__name__)
 
 DISCOVERY_TIMEOUT_S = 10.0
+
+_LEAKED_KEY_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"Bearer\s+[A-Za-z0-9._*+/-]{8,}", re.IGNORECASE),
+    re.compile(r"(?<![A-Za-z0-9])sk-[A-Za-z0-9_.*-]{6,}"),
+    re.compile(r"(?<![A-Za-z0-9])AIza[A-Za-z0-9_-]{10,}"),
+)
+
+
+def _redact_error_snippet(text: str, api_key: str) -> str:
+    """Scrub exact API keys and echoed/partially-masked provider key tokens from error snippets."""
+    out = str(text or "")
+    if not out:
+        return ""
+    cleaned_key = str(api_key or "").strip()
+    if len(cleaned_key) >= 4:
+        out = out.replace(cleaned_key, "<REDACTED>")
+    for pattern in _LEAKED_KEY_PATTERNS:
+        out = pattern.sub("<REDACTED>", out)
+    return out
 
 
 @dataclass(frozen=True)
@@ -277,7 +297,8 @@ def discover_models(
                     models=_build_discovered_models(data, api_type=api_type, base_url=base_url),
                 )
 
-            snippet = resp.text[:200].strip().replace("\n", " ")
+            raw_snippet = resp.text[:1000].strip().replace("\r", " ").replace("\n", " ")
+            snippet = _redact_error_snippet(raw_snippet, api_key)[:200]
             last_error = f"HTTP {resp.status_code}: {snippet}"
             if resp.status_code in (404, 405):
                 primary_not_found = True
@@ -322,5 +343,5 @@ def discover_models(
         endpoint=endpoint,
         auth_mode=used_auth,
         models=[],
-        error=last_error or "无法获取模型列表",
+        error=_redact_error_snippet(last_error, api_key) or "无法获取模型列表",
     )

@@ -8,7 +8,7 @@
 - 第 1 页为摘要专用页（题目+摘要+关键词 ≤1 页），无目录/承诺书/编号页；第 2 页起正文（含独立起页 AI 声明与参考文献）≤30 页，建议自然写到 **26–29 页**（靠高价值主图留正文与深化分析，禁灌水凑页）；附录不限。
 - 匿名与体积：论文、文件名、PDF 元数据与支撑材料不得含姓名/学校/赛区；PDF/Word 与支撑材料 ZIP/RAR 均 ≤20 MB。
 - AI 声明与详情 PDF：`blocks/ai_statement.tex` 以 `\clearpage` 与参考文献合占独立新页且在参考文献**前**，标题固定“AI工具使用声明”，用官方句式，`ai_statement` 不可禁用；用过 AI 须按 `ai_tools_pdf.md` 写 `reports/AI_TOOL_USAGE.json` 并运行 `python -m lib.validators.make_ai_tools_pdf` 生成六节三线表版《AI工具使用详情.pdf》（禁手写简陋一页 `.tex`），并在参考文献列真实 AI 工具 `\bibitem`。
-- 附录与清单：附录含完整可运行源程序并标注对应章节；`materials_list` 与压缩包一致；`ai_statement`、`appendix`、`materials_list` 均 `disablable: false`。
+- 附录与清单：附录仅排核心建模/算法/求解源程序并标注对应章节（禁排 `validate_results`/`audit_constraints`/`knife_edge`/`compute_receipts`/`register_metrics`/`freeze_results` 等内部校验/门禁脚本）；`materials_list` 与压缩包一致；`ai_statement`、`appendix`、`materials_list` 均 `disablable: false`。
 
 ## 2. 顶层骨架与核心契约
 

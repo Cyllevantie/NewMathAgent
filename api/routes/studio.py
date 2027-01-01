@@ -10,7 +10,7 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
-from api.deps import app_paths, require_workspace, workspace_manager
+from api.deps import app_paths, require_workspace, run_coordinator, workspace_manager
 from api.services.file_preview_service import (
     list_archive_entries,
     read_archive_text_preview,
@@ -240,7 +240,13 @@ def update_workspace_team_number(
     from api.services.team_number_service import sync_team_number_to_paper
 
     manager, ws, _ = require_workspace(request, project_id)
-    return sync_team_number_to_paper(ws, manager, project_id, body.team_number)
+    return sync_team_number_to_paper(
+        ws,
+        manager,
+        project_id,
+        body.team_number,
+        coordinator=run_coordinator(request),
+    )
 
 
 @router.get("/api/workspaces/{project_id}/live-thinking")

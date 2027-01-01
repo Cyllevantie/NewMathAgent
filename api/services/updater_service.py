@@ -34,6 +34,7 @@ _GITHUB_URL_RE = re.compile(
     r"(?:github\.com[:/])([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$",
     re.IGNORECASE,
 )
+_COMMIT_SHA_RE = re.compile(r"^[0-9a-fA-F]{40}$")
 
 # Directories and files strictly preserved during in-place updates (never overwritten or removed).
 PROTECTED_TOP_LEVEL: frozenset[str] = frozenset(
@@ -203,6 +204,35 @@ def _detect_local_repo_info(paths: AppPaths) -> dict[str, Any]:
         "local_date": local_date,
         "local_message": local_message,
     }
+
+
+def _fetch_github_latest_commit(
+    owner: str,
+    repo: str,
+    branch: str,
+    proxy: ProxyConfig | None,
+    *,
+    ref: str = "",
+) -> tuple[str, str]:
+    """Resolve (commit_sha, first_line_message) for a branch or commit ref via GitHub API, best-effort."""
+    url = f"https://api.github.com/repos/{owner}/{repo}/commits"
+    target_ref = str(ref or branch).strip() or branch
+    try:
+        with _build_httpx_client(proxy, timeout_s=15.0) as client:
+            resp = client.get(url, params={"sha": target_ref, "per_page": 1})
+            if resp.status_code != 200:
+                return "", ""
+            payload = resp.json()
+    except Exception:
+        logger.debug("Could not fetch GitHub commit metadata for %s/%s@%s", owner, repo, target_ref, exc_info=True)
+        return "", ""
+    top: Any = payload[0] if isinstance(payload, list) and payload else payload
+    if not isinstance(top, dict):
+        return "", ""
+    sha = str(top.get("sha") or "").strip()
+    commit_obj = top.get("commit") or {}
+    msg = str(commit_obj.get("message") or "").splitlines()[0].strip() if isinstance(commit_obj, dict) else ""
+    return sha, msg
 
 
 def _check_via_github_api(
@@ -390,6 +420,33 @@ def check_for_updates(
                 profile.proxy,
             )
             err_msg = ""
+            if info["is_git_repo"] and info["local_sha"] and remote_result.get("has_update"):
+                remote_sha = str(remote_result.get("remote_sha") or "").strip()
+                if remote_sha and _COMMIT_SHA_RE.fullmatch(remote_sha):
+                    try:
+                        anc = _run_git(
+                            ["merge-base", "--is-ancestor", remote_sha, "HEAD"],
+                            paths.root,
+                            timeout_s=10.0,
+                        )
+                        if anc.returncode == 0:
+                            ahead_count = 0
+                            cnt = _run_git(
+                                ["rev-list", "--count", f"{remote_sha}..HEAD"],
+                                paths.root,
+                                timeout_s=10.0,
+                            )
+                            if cnt.returncode == 0 and cnt.stdout.strip().isdigit():
+                                ahead_count = int(cnt.stdout.strip())
+                            remote_result = {
+                                **remote_result,
+                                "has_update": False,
+                                "behind_count": 0,
+                                "ahead_count": ahead_count,
+                                "commits": [],
+                            }
+                    except Exception:
+                        logger.debug("Local git ancestor check failed for %s", remote_sha, exc_info=True)
         except Exception as exc:
             err_msg = err_msg or str(exc)
 
@@ -540,9 +597,13 @@ def _clone_branch_to_staging(
             raise RuntimeError(f"下载 GitHub 分支压缩包失败（HTTP {resp.status_code}）")
         zip_path.write_bytes(resp.content)
 
+    zip_sha = ""
     extract_root = staging_root / "extracted"
     extract_root.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(zip_path, "r") as zf:
+        raw_comment = (zf.comment or b"").decode("utf-8", errors="ignore").strip()
+        if _COMMIT_SHA_RE.fullmatch(raw_comment):
+            zip_sha = raw_comment.lower()
         for member in zf.infolist():
             member_path = Path(member.filename)
             if member_path.is_absolute() or ".." in member_path.parts:
@@ -552,7 +613,14 @@ def _clone_branch_to_staging(
     top_dirs = [p for p in extract_root.iterdir() if p.is_dir()]
     if len(top_dirs) != 1:
         raise RuntimeError("GitHub 分支压缩包目录结构异常，已取消覆盖。")
-    return top_dirs[0], "", ""
+    if not zip_sha:
+        m_dir = re.search(r"-([0-9a-fA-F]{40})$", top_dirs[0].name)
+        if m_dir:
+            zip_sha = m_dir.group(1).lower()
+    api_sha, api_msg = _fetch_github_latest_commit(owner, repo, branch, proxy, ref=zip_sha or branch)
+    resolved_sha = zip_sha or api_sha
+    resolved_msg = api_msg
+    return top_dirs[0], resolved_sha, resolved_msg
 
 
 def _rebuild_frontend_bundle(
@@ -777,6 +845,26 @@ def apply_update(
                         r_head = _run_git(["log", "-1", "--format=%H%x1f%s"], paths.root, timeout_s=10)
                         if r_head.returncode == 0 and "\x1f" in r_head.stdout:
                             new_sha, new_message = [p.strip() for p in r_head.stdout.strip().split("\x1f", 1)]
+
+        if not new_sha:
+            fb_sha, fb_msg = _fetch_github_latest_commit(info["owner"], info["repo"], branch, profile.proxy)
+            if fb_sha:
+                new_sha = fb_sha
+                if not new_message:
+                    new_message = fb_msg
+        if not new_sha:
+            with _CACHE_LOCK:
+                cached = _CHECK_CACHE.get(str(paths.root.resolve()))
+            if cached and isinstance(cached[1], dict) and cached[1].get("branch") == branch:
+                cached_sha = str(cached[1].get("remote_sha") or "").strip()
+                if cached_sha:
+                    new_sha = cached_sha
+                    if not new_message:
+                        new_message = str(cached[1].get("remote_message") or "").strip()
+        if not new_sha and old_sha:
+            new_sha = old_sha
+            if not new_message:
+                new_message = info["local_message"]
 
         atomic_write_json(
             paths.version_state_file,

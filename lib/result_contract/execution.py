@@ -253,8 +253,17 @@ def execute(root, spec_path="results/metric-spec.json", *, registry_path="result
         timeout = design.get("timeout_seconds", 120)
         if type(timeout) is not int or not 1 <= timeout <= 300:
             raise ValueError("Execution timeout must be 1..300 seconds")
-        completed = subprocess.run(producer_argv, cwd=root, capture_output=True, text=True,
-                                   encoding="utf-8", timeout=timeout)
+        child_env = {**os.environ, "PYTHONUTF8": "1"}
+        completed = subprocess.run(
+            producer_argv,
+            cwd=root,
+            env=child_env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+        )
         if completed.returncode:
             raise ValueError("Producer process failed: "+completed.stderr[-1500:])
         if before != _inputs(root, immutable):

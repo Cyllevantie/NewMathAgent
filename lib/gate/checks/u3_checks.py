@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+from decimal import Decimal, InvalidOperation
 import json
 import math
 import re
@@ -61,6 +62,92 @@ def _emit(check: str, status: str, issues: list[str], advisories: list[str] | No
     return 1
 
 
+_DEGENERATE_METRIC_PREFIXES = (
+    "unsupported_",
+    "unidentifiable_",
+    "not_identifiable",
+    "missing_",
+    "unverified_",
+)
+_Q_RESULT_FILE_RE = re.compile(
+    r"^(?:q|problem_?|task_?|sub_?|question_?)\d+(?:[_-].*)?\.json$",
+    re.IGNORECASE,
+)
+_EXCLUDED_RESULT_FILENAMES = frozenset({
+    "data_freeze.json",
+    "metrics_registry.json",
+    "manifest.json",
+    "registry.json",
+    "metric-spec.json",
+    "validation.json",
+    "validation-spec.json",
+})
+_EXCLUDED_RESULT_SUFFIX_RE = re.compile(
+    r"(?:[_-](?:audit|validation|receipts?|diagnostics?|spec))\.json$",
+    re.IGNORECASE,
+)
+_EMPTY_RESULT_STATUSES = frozenset({"not_identifiable", "unidentifiable", "skipped", "empty"})
+
+
+def _is_degenerate_zero_value(raw_v: Any) -> bool:
+    """Return True when a metric value is missing, empty, non-finite, False, or numerically zero."""
+    if raw_v is None or raw_v is False:
+        return True
+    if isinstance(raw_v, bool):
+        return False
+    if isinstance(raw_v, (int, float)):
+        return not math.isfinite(raw_v) or raw_v == 0
+    if isinstance(raw_v, str):
+        text = raw_v.strip().lower()
+        if text in ("", "none", "null", "nan", "n/a", "na", "false"):
+            return True
+        try:
+            dec = Decimal(text)
+            return not dec.is_finite() or dec == 0
+        except InvalidOperation:
+            try:
+                fv = float(text)
+                return not math.isfinite(fv) or fv == 0.0
+            except ValueError:
+                return False
+    return False
+
+
+def _is_question_result_file(path: Path) -> bool:
+    name_low = path.name.lower()
+    if name_low in _EXCLUDED_RESULT_FILENAMES or _EXCLUDED_RESULT_SUFFIX_RE.search(name_low):
+        return False
+    return bool(_Q_RESULT_FILE_RE.fullmatch(path.name))
+
+
+def _check_all_empty_question_results(root: Path) -> str | None:
+    """Flag when every per-question results/*.json abdicates computation with not_identifiable/null."""
+    res_dir = root / "results"
+    if not res_dir.is_dir():
+        return None
+    q_files = sorted(p for p in res_dir.iterdir() if p.is_file() and _is_question_result_file(p))
+    if not q_files:
+        return None
+    parsed_docs: list[tuple[str, dict[str, Any]]] = []
+    for qf in q_files:
+        doc = _read_json(qf)
+        if isinstance(doc, dict):
+            parsed_docs.append((qf.name, doc))
+    if not parsed_docs:
+        return None
+    if all(
+        str(doc.get("status") or "").strip().lower() in _EMPTY_RESULT_STATUSES and doc.get("objective") is None
+        for _, doc in parsed_docs
+    ):
+        names = ", ".join(name for name, _ in parsed_docs[:4])
+        return (
+            f"全部 {len(parsed_docs)} 份子问题结果 ({names}) 均为 not_identifiable / objective=null，"
+            "缺少可复现的量化求解输出；对于无附表开放题，请基于物理/文献先验构建显式标注 synthetic/benchmark "
+            "的仿真与参数扫描实验并登记真实数值指标，严禁交白卷"
+        )
+    return None
+
+
 def check_claim_code_check(root: Path) -> int:
     """Verify every numeric metric in results/registry.json traces to an existing source script or artifact."""
     reg_path = root / "results" / "registry.json"
@@ -78,12 +165,21 @@ def check_claim_code_check(root: Path) -> int:
         items = reg
     issues: list[str] = []
     checked = 0
+    substantive_count = 0
     for key, val in items.items():
         if key in ("schema_version", "updated_at", "meta", "results", "metrics"):
             continue
         if not isinstance(val, dict):
             continue
         checked += 1
+        key_low = str(key).strip().lower()
+        if "value" in val:
+            raw_v = val.get("value")
+            is_degen_meta = key_low.startswith(_DEGENERATE_METRIC_PREFIXES) and _is_degenerate_zero_value(raw_v)
+            if raw_v is not None and not is_degen_meta:
+                substantive_count += 1
+        else:
+            substantive_count += 1
         src = str(val.get("source") or val.get("src") or val.get("script") or "").strip()
         if not src:
             issues.append(f"结果 `{key}` 缺少 source/script 溯源字段")
@@ -97,6 +193,14 @@ def check_claim_code_check(root: Path) -> int:
 
     if checked == 0:
         return _emit("claim_code_check", "NEEDS_INPUT", ["results/registry.json 未包含任何可核对结果条目"])
+    if substantive_count == 0:
+        issues.append(
+            "results/registry.json 仅包含空值或退化元计数指标，缺乏可复现的实质量化数值结果"
+            "（无附表开放题请跑显式标注 synthetic/benchmark 的仿真与参数扫描实验）"
+        )
+    empty_q_issue = _check_all_empty_question_results(root)
+    if empty_q_issue:
+        issues.append(empty_q_issue)
     return _emit("claim_code_check", "PASS" if not issues else "FAIL", issues, checked=checked)
 
 

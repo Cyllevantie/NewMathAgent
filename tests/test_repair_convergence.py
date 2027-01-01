@@ -163,8 +163,9 @@ def test_u2_repair_prompts_require_ledger_reverification() -> None:
 
 def test_u2_cross_track_names_the_canonical_model_paths() -> None:
     cross = next(prompt for name, prompt in _U2_TRACKS if name == "cross_question_symbols")
-    assert "work/reports/models/shared_assumptions.md" in cross
-    assert "work/reports/models/shared_symbols.md" in cross
+    assert "reports/models/shared_assumptions.md" in cross
+    assert "reports/models/shared_symbols.md" in cross
+    assert "work/reports/" not in cross
 
 
 def test_transient_failure_classifier_excludes_business_and_timeout() -> None:

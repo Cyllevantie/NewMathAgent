@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 import logging
 import os
@@ -11,16 +12,22 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from itertools import groupby
+from pathlib import Path
 from typing import Any, Callable, Iterable
 
-from core.runner.runtime_config import runtime_python
-from core.contracts.schemas import UnitId, utc_now_iso
+from core.contracts.app_paths import AppPaths
+from core.contracts.schemas import DecisionsLedger, UnitId, utc_now_iso
+from core.contracts.state_io import load_validated_json
 from core.figures.checker import inspect_figure
+from core.figures.policy import read_figure_registry
+from core.orchestrator import checkpoints
 from core.orchestrator.checkpoints import files_under, hash_files
 from core.orchestrator.dep_graph import DepGraphManager
 from core.orchestrator.errors import UnitCancelledError
+from core.orchestrator.ledger import UnitLedger
 from core.orchestrator.upstream_guard import UpstreamGuard
 from core.patch.versions import VersionStore
+from core.runner.runtime_config import runtime_python
 from core.runner.subprocess_utils import run_cancellable_subprocess
 from core.workspace.locks import workspace_lock_for
 from core.workspace.paths import WorkspacePaths
@@ -171,6 +178,10 @@ class FocusPatchEngine:
         env = dict(os.environ)
         env["PYTHONUTF8"] = "1"
         env["PYTHONDONTWRITEBYTECODE"] = "1"
+        repo_root = str(Path(__file__).resolve().parents[2])
+        existing_py = env.get("PYTHONPATH", "").strip()
+        env["PYTHONPATH"] = f"{repo_root}{os.pathsep}{existing_py}" if existing_py else repo_root
+        env["NMA_WORK_DIR"] = str(self.ws.work_dir)
         try:
             returncode, _, _ = run_cancellable_subprocess(
                 [runtime_python(), str(src_path)],
@@ -190,15 +201,61 @@ class FocusPatchEngine:
         if not pdf_path.is_file() or pdf_path.stat().st_mtime_ns == before:
             return False
 
-        fig_id = node_id.split(":", 1)[1] if ":" in node_id else node_id
-        check = inspect_figure(
-            self.ws,
-            fig_id=fig_id,
-            pdf_path=pdf_path,
-            src_path=src_path,
-            require_vision=False,
-        )
+        raw_fig_id = node_id.split(":", 1)[1] if ":" in node_id else node_id
+        fig_id = raw_fig_id
+        existing_track = ""
+        try:
+            _, reg_figs = read_figure_registry(self.ws.figures_registry_json)
+            if raw_fig_id in reg_figs:
+                existing_track = str(reg_figs[raw_fig_id].get("track") or "").strip()
+            elif pdf_path.stem in reg_figs:
+                fig_id = pdf_path.stem
+                existing_track = str(reg_figs[pdf_path.stem].get("track") or "").strip()
+        except Exception:
+            existing_track = ""
+
+        inspect_kwargs: dict[str, Any] = {
+            "fig_id": fig_id,
+            "pdf_path": pdf_path,
+            "src_path": src_path,
+            "require_vision": False,
+        }
+        if existing_track:
+            inspect_kwargs["track"] = existing_track
+        params = inspect.signature(inspect_figure).parameters
+        if "preserve_vision_status" in params or any(
+            p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()
+        ):
+            inspect_kwargs["preserve_vision_status"] = True
+        check = inspect_figure(self.ws, **inspect_kwargs)
         return check.exit_code == 0
+
+    def _refresh_u4_ledger_after_zero_token(self) -> None:
+        """Keep U4's passed checkpoint hashes synchronized after 0-token figure reruns."""
+        ledger = UnitLedger(self.ws)
+        cp = ledger.get("U4")
+        if cp.status != "passed":
+            return
+        decisions = load_validated_json(
+            self.ws.decisions_json, DecisionsLedger, default_factory=DecisionsLedger
+        )
+        skill_text, _ = checkpoints.expand_skill_text(AppPaths.default(), "u4_figure", "U4")
+        in_hash, ev_hash = checkpoints.input_fingerprints(
+            self.ws,
+            "U4",
+            decisions,
+            skill=skill_text,
+            guide="",
+            instruction="",
+            scope=[],
+        )
+        out_hash = checkpoints.output_hash(self.ws, "U4")
+        ledger.update(
+            "U4",
+            input_hash=in_hash,
+            evidence_hash=ev_hash,
+            output_hash=out_hash,
+        )
 
     def _set_node_locks(self, locked_nodes: set[str]) -> None:
         with workspace_lock_for(self.ws.root):
@@ -333,6 +390,8 @@ class FocusPatchEngine:
             with workspace_lock_for(self.ws.root):
                 self._restore_node_locks(original_locks)
                 self.dep_graph.refresh_hashes()
+            if zero_token_passed and "U4" not in llm_units_run:
+                self._refresh_u4_ledger_after_zero_token()
             self.versions.finish_patch(patch_id)
             return PatchExecutionResult(
                 ok=True,

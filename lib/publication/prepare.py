@@ -108,14 +108,29 @@ def _heading_matches(heading: str, titles: list[str]) -> bool:
         return True
     # Flexible English heading prefix match (e.g. 'Introduction' also matches 'Introduction: Background and Motivation')
     for t in titles:
-        tn = str(t or '').strip()
+        tn = str(t or "").strip()
         if not tn:
             continue
-        if heading.startswith(tn + ':') or heading.startswith(tn + ' —') or heading.startswith(tn + ' –'):
+        if heading.startswith(tn + ":") or heading.startswith(tn + " —") or heading.startswith(tn + " –"):
             return True
-        # '1 Introduction' matches when outline or markers list Introduction
-        if tn.lower() in ('introduction', 'references', 'appendix', 'contents') and re.match(r'^\d+\s+' + re.escape(tn) + r'(\s|:|$)', heading, re.I):
-            return True
+        tn_low = tn.lower()
+        if tn_low in ("introduction", "references", "appendix", "contents", "summary"):
+            # Match Arabic ('1 Introduction', '6. References', '7.1 Appendix') and
+            # Roman-numeral ('I. Introduction', 'VI. References', 'VII. Appendix', 'VI References') headings.
+            if re.match(
+                r"^(?:\d+(?:\.\d+)*|[ivxlc]+)\.?\s+" + re.escape(tn_low) + r"(?:\s|:|$)",
+                heading,
+                re.I,
+            ):
+                return True
+            # Match standalone lettered/numbered appendix headings ('Appendix A', 'Appendix A: Proofs', 'Appendix 1')
+            # without matching body prose sentences like 'Appendix A presents ...'.
+            if tn_low == "appendix" and re.match(
+                r"^appendix\s+[a-z0-9]{1,3}(?:$|\s*[:—–.-])",
+                heading,
+                re.I,
+            ):
+                return True
     return False
 
 

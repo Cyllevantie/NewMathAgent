@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import json
+import math
 import os
 import re
 from typing import Any
@@ -25,9 +26,76 @@ AMINER_SEARCH_URL = "https://datacenter.aminer.cn/gateway/open_platform/api/pape
 OPENALEX_WORKS_URL = "https://api.openalex.org/works"
 # Crossref queries observed at 3.8-6.1s in run_o; 10s timed out under load.
 HTTP_TIMEOUT_S = 20.0
+_MAX_RETRY_AFTER_S = 300
 
 _CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 _TAG_RE = re.compile(r"<(?:script|style)[^>]*>.*?</(?:script|style)>|<[^>]+>", re.IGNORECASE | re.DOTALL)
+
+_LATEX_SPECIAL_MAP: dict[str, str] = {
+    "\\": r"\textbackslash{}",
+    "&": r"\&",
+    "%": r"\%",
+    "$": r"\$",
+    "#": r"\#",
+    "_": r"\_",
+    "{": r"\{",
+    "}": r"\}",
+    "~": r"\textasciitilde{}",
+    "^": r"\textasciicircum{}",
+}
+_LATEX_ESCAPED_OR_SPECIAL_RE = re.compile(
+    r"(\\[&%$#_{}])"
+    r"|(\\text(?:asciitilde|asciicircum|backslash)\{\})"
+    r"|([\\&%$#_{}~^])"
+)
+_LATEX_URL_OR_HREF_RE = re.compile(
+    r"(\\url\{[^{}]*\})|(\\href\{[^{}]*\})\{([^{}]*)\}"
+)
+
+
+def _escape_latex_plain(text: str) -> str:
+    def _repl(match: re.Match[str]) -> str:
+        if match.group(1) or match.group(2):
+            return match.group(0)
+        return _LATEX_SPECIAL_MAP[match.group(3)]
+
+    return _LATEX_ESCAPED_OR_SPECIAL_RE.sub(_repl, text)
+
+
+def _escape_latex_text(text: str) -> str:
+    """Escape LaTeX special characters in bibliography text without double-escaping or mangling \\url/\\href."""
+    if not text:
+        return ""
+    parts: list[str] = []
+    cursor = 0
+    for match in _LATEX_URL_OR_HREF_RE.finditer(text):
+        if match.start() > cursor:
+            parts.append(_escape_latex_plain(text[cursor:match.start()]))
+        if match.group(1) is not None:
+            parts.append(match.group(1))
+        else:
+            parts.append(f"{match.group(2)}{{{_escape_latex_plain(match.group(3))}}}")
+        cursor = match.end()
+    if cursor < len(text):
+        parts.append(_escape_latex_plain(text[cursor:]))
+    return "".join(parts)
+
+
+def _parse_retry_after_seconds(raw: str, default_s: int) -> int:
+    """Parse an HTTP Retry-After numeric header and clamp it to [default_s, _MAX_RETRY_AFTER_S]."""
+    text = (raw or "").strip()
+    if not text:
+        return default_s
+    if text.isdigit():
+        parsed = _MAX_RETRY_AFTER_S if len(text) > 6 else int(text)
+        return min(_MAX_RETRY_AFTER_S, max(default_s, parsed))
+    try:
+        val = float(text)
+    except ValueError:
+        return default_s
+    if not math.isfinite(val) or val < 0:
+        return default_s
+    return min(_MAX_RETRY_AFTER_S, max(default_s, int(math.ceil(val))))
 
 
 def _detect_lang(text: str) -> str:
@@ -91,9 +159,14 @@ def _build_bibtex_and_bibitem(entry: LiteratureEntry) -> tuple[str, str]:
         f"  doi = {{{entry.doi}}}\n"
         "}"
     )
-    doi_part = f" DOI: {entry.doi}." if entry.doi else ""
-    venue_part = f" \\textit{{{entry.venue}}}," if entry.venue else ""
-    bibitem = f"\\bibitem{{{entry.cite_key}}} {authors_short}. {entry.title}.{venue_part} {year_str}.{doi_part}"
+    authors_tex = _escape_latex_text(authors_short)
+    title_tex = _escape_latex_text(entry.title)
+    venue_tex = _escape_latex_text(entry.venue)
+    year_tex = _escape_latex_text(year_str)
+    doi_tex = _escape_latex_text(entry.doi)
+    doi_part = f" DOI: {doi_tex}." if doi_tex else ""
+    venue_part = f" \\textit{{{venue_tex}}}," if venue_tex else ""
+    bibitem = f"\\bibitem{{{entry.cite_key}}} {authors_tex}. {title_tex}.{venue_part} {year_tex}.{doi_part}"
     return bib, bibitem
 
 
@@ -146,9 +219,7 @@ def _http_get_json(ctx: MCPBridgeContext, url: str, *, params: dict[str, Any] | 
                     return {"__skipped_http__": code}
                 if code in (401, 403, 429) or code >= 500:
                     seconds = 60 if code in (401, 403, 429) else 15
-                    retry = resp.headers.get("retry-after", "").strip()
-                    if retry.isdigit() and len(retry) <= 9:
-                        seconds = max(seconds, int(retry))
+                    seconds = _parse_retry_after_seconds(resp.headers.get("retry-after", ""), seconds)
                     pause(f"HTTP {code}", seconds)
                 raise _SourceError(f"HTTP {code}")
             data = resp.json()

@@ -20,6 +20,14 @@ class FormulaLayoutError(ValueError):
     """An observed defect needs a new layout, not another read of the same PDF."""
 
 
+# MCP tools explicitly disabled during read-only U5:formula_review (defense-in-depth).
+FORMULA_REVIEW_DISALLOWED_MCP_TOOLS: tuple[str, ...] = (
+    "mcp_nma_U5_compile_tex",
+    "mcp_nma_U5_register_citation",
+    "mcp_nma_U5_view_figure",
+)
+
+
 def _prompt(root: Path, hints: list[dict], pages: int) -> str:
     # Old page numbers are navigation aids only. Never carry decisions over to another PDF.
     previous = {}
@@ -36,8 +44,12 @@ def _prompt(root: Path, hints: list[dict], pages: int) -> str:
              previous_page=previous.get((hint["file"], hint["line"])))
         for i, hint in enumerate(hints, 1)
     ]
+    work_root_posix = str(root.resolve()).replace("\\", "/")
+    ws_root_posix = str(root.resolve().parent).replace("\\", "/")
     return (
-        f"只读复核最终版 paper/main.pdf 的公式排版，共 {pages} 个物理页。工作目录为 work/。"
+        f"Strict workspace work/ root (NEVER read parent/sibling workspaces or repo-root work/): {work_root_posix}\n"
+        f"Active workspace root (only work/ and ../.workspace/_tmp/pdf_pages/ inside this workspace): {ws_root_posix}\n"
+        f"只读复核最终版 paper/main.pdf 的公式排版，共 {pages} 个物理页。工作目录为 work/（绝对路径：{work_root_posix}）。"
         "逐项用 Read 查看所列源文件行及上下文，调用 mcp_check_pdf_page 查看实际页面图像，"
         "每次最多 6 页。matched_pages 是当前 PDF 定位结果，必须逐页查看，previous_page 仅供参考。检查公式是否清晰、完整，"
         "有无越界、挤压或误读。查看页面图像时只能读取工具返回的 rendered_images 路径"

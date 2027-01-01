@@ -134,17 +134,17 @@ class MCPBridgeServer:
                         raw = spec.handler(self.ctx, arguments)
                 else:
                     raw = spec.handler(self.ctx, arguments)
+                if isinstance(raw, types.CallToolResult):
+                    return raw
+                if isinstance(raw, dict):
+                    return json_result(raw, is_error=not bool(raw.get("ok", True)))
+                return json_result({"ok": True, "result": raw})
             except Exception as exc:
                 logger.exception("MCP tool %s failed for unit %s", public_name, self.unit)
                 return json_result(
                     {"ok": False, "tool": public_name, "error": f"{exc.__class__.__name__}: {exc}"},
                     is_error=True,
                 )
-            if isinstance(raw, types.CallToolResult):
-                return raw
-            if isinstance(raw, dict):
-                return json_result(raw, is_error=not bool(raw.get("ok", True)))
-            return json_result({"ok": True, "result": raw})
 
         loop = asyncio.get_running_loop()
         return await loop.run_in_executor(self._read_pool, _invoke)

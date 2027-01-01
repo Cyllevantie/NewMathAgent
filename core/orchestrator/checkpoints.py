@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Iterable
 
+from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import DecisionsLedger
 from core.contracts.state_io import CorruptStateFileError, backup_corrupt_file
 from core.workspace.citation_versions import intake_digest
@@ -40,6 +42,38 @@ _REQUIRED = {
 def required_outputs(unit: str) -> tuple[str, ...]:
     """List essential work artifacts that must exist for checkpoint reuse."""
     return _REQUIRED[unit]
+
+
+def expand_skill_text(app_paths: AppPaths, skill_dir: str, unit: str) -> tuple[str, list[str]]:
+    """Read a unit's SKILL.md and recursively expand explicit ``<!-- @include: skills/... -->`` directives."""
+    skill_path = app_paths.skills_dir / skill_dir / "SKILL.md"
+    if not skill_path.is_file():
+        return f"# {unit} Unit Skill\nExecute {unit} deliverables inside work/ strictly following contract rules.", []
+    skills_root = app_paths.skills_dir.resolve()
+    loaded: dict[Path, str] = {}
+
+    def load(path: Path) -> str:
+        resolved = path.resolve()
+        if resolved in loaded:
+            return ""
+        if skills_root != resolved and skills_root not in resolved.parents:
+            raise ValueError(f"Skill reference escapes the skills directory: {path}")
+        loaded[resolved] = resolved.relative_to(skills_root).as_posix()
+        text = resolved.read_text(encoding="utf-8")
+        blocks = [text]
+        for relative in re.findall(r"<!--\s*@include:\s*(skills/[^>\s]+\.md)\s*-->", text):
+            target = (app_paths.root / relative).resolve()
+            if skills_root != target and skills_root not in target.parents:
+                raise ValueError(f"Skill reference escapes the skills directory: {relative}")
+            if not target.is_file():
+                raise FileNotFoundError(f"Skill reference was not found: {relative}")
+            referenced = load(target)
+            if referenced:
+                blocks.append(referenced)
+        return "\n\n".join(blocks)
+
+    text = load(skill_path)
+    return text, list(loaded.values())
 
 
 def signed_u3_digest(ws: WorkspacePaths) -> bool:

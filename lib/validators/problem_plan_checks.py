@@ -22,8 +22,15 @@ from lib.paper_structure.plan import (
 from lib.validators.skeleton_tex import _balanced, _prose_len, _strip_comment
 
 _DISPLAY_MATH_RE = re.compile(
-    r"\\begin\{(equation|align|gather|multline|eqnarray)\*?\}(.*?)\\end\{\1\*?\}", re.S
+    r"\\begin\{(equation|align|gather|multline|flalign|alignat|eqnarray|empheq|modelconstraints)\*?\}"
+    r"(?:\s*\[[^\]]*\])*(?:\s*\{[^{}]*\})*(.*?)\\end\{\1\*?\}"
+    r"|\\corebox(?:\s*\[[^\]]*\])?\s*\{((?:[^{}]|\{[^{}]*\})*)\}"
+    r"|\\\[(.*?)\\\]"
+    r"|\$\$(.*?)\$\$",
+    re.S,
 )
+_EQ_REF_RE = re.compile(r"\\(?:eqref|ref|cref|Cref|autoref)\s*\{[^}]+\}")
+_FIG_TAB_REF_RE = re.compile(r"\\(?:ref|cref|Cref|autoref)\s*\{[^}]*(?:fig|tab|tbl)[^}]*\}", re.I)
 _HEADING_RE = re.compile(r"\\(section|subsection|subsubsection)\*?\s*\{")
 
 LEGACY_SUBSECTION_NAMES = frozenset({"具体分析", "模型准备", "模型建立", "模型求解", "结果分析"})
@@ -70,10 +77,12 @@ def _subsection_blocks(text: str) -> list[tuple[str, str]]:
 
 
 def is_cumcm_root(root: Path) -> bool:
+    from lib.paper_profile import normalize_template_id
+
     st = load_structure_json(root)
-    tpl = str(st.get("template") or "")
+    tpl = normalize_template_id(st.get("template"))
     if tpl:
-        return "cumcm" in tpl or st.get("language") == "zh"
+        return tpl == "cumcm" or st.get("language") == "zh"
     plan = load_paper_plan(root)
     if plan:
         return True
@@ -261,20 +270,19 @@ def _node_content_problems(root: Path, stage: str = "write") -> list[str]:
 
         # formulation: must have >=1 numbered/display equation OR explicit constraint/objective math block, and symbols explained
         if form_body is not None and _prose_len(form_body) > 30:
-            has_math = bool(_DISPLAY_MATH_RE.search(form_body)) or "$" in form_body or re.search(
-                r"\\begin\{(align|gather|equation)\}", form_body
-            )
+            has_display = bool(_DISPLAY_MATH_RE.search(form_body))
+            has_math = has_display or "$" in form_body or bool(_EQ_REF_RE.search(form_body))
             if not has_math:
                 problems.append(
                     f"5_problem{no}.tex formulation 节点缺数学表达（未见公式/约束方程）——模型建立须给出目标函数/控制方程/约束公式"
                 )
-            elif _DISPLAY_MATH_RE.search(form_body) and not re.search(r"其中|式中|这里|此处|表示|记为", form_body):
+            elif has_display and not re.search(r"其中|式中|这里|此处|表示|记为", form_body):
                 problems.append(
                     f"5_problem{no}.tex formulation 节点的公式后缺少“其中/式中”符号解释段"
                 )
 
         # solution: if present, check non-empty content (algorithm/steps/params or analytic derivation)
-        if sol_body is not None and _prose_len(sol_body) < 30 and "$" not in sol_body:
+        if sol_body is not None and _prose_len(sol_body) < 30 and "$" not in sol_body and not _DISPLAY_MATH_RE.search(sol_body):
             problems.append(f"5_problem{no}.tex solution 节点内容过短（空壳小节），需写明算法步骤/参数/停止条件或解析求解推导")
 
         # results: must not be empty; deliverable answer + numeric/evidence anchor
@@ -286,7 +294,7 @@ def _node_content_problems(root: Path, stage: str = "write") -> list[str]:
                 problems.append(f"5_problem{no}.tex results 节点为空壳（既无结果文字也无表格/结果宏）")
             else:
                 has_numeric_anchor = bool(re.search(r"\d|\\ResultValue", res_body))
-                has_table_or_fig = bool(TABLE_FIG_PRESENCE_RE.search(res_body))
+                has_table_or_fig = bool(TABLE_FIG_PRESENCE_RE.search(res_body) or _FIG_TAB_REF_RE.search(res_body))
                 if not has_numeric_anchor and not has_table_or_fig:
                     problems.append(
                         f"5_problem{no}.tex results 节点既没有数值（数字或 \\ResultValue）也没有方案表/结果图——"

@@ -17,7 +17,8 @@ import pymupdf
 
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import utc_now_iso
-from core.figures.checker import contest_page_width, inspect_figure
+from core.figures.checker import contest_page_width, inspect_figure, is_vision_disabled_for_workspace
+from core.figures.vision_ledger import sha256_file
 from core.figures.color_context import EffectiveColorContext, resolve_effective_color_context
 from core.figures.html_export import check_pdf_geometry, inline_local_images_in_html
 from core.figures.policy import (
@@ -35,6 +36,7 @@ from core.patch.versions import VersionStore
 from core.runner.runtime_config import runtime_python
 from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_json
+from lib.utils.env_file import sanitized_subprocess_env
 
 _FIG_ID_RE = FIG_ID_RE
 _ARTIST_ID_RE = ARTIST_ID_RE
@@ -165,12 +167,13 @@ def _score_candidate(
     stray_numbers: list[str],
     *,
     ast_issues: Sequence[dict[str, Any]] = (),
+    vision_issues: Sequence[dict[str, Any]] = (),
     scene_node_count: int = 0,
     is_html_art: bool = False,
     is_python_plot: bool = False,
 ) -> tuple[float, list[str]]:
     """Compute deterministic publication-quality score combining PDF geometry, Live-DOM norms, and data fidelity."""
-    issues = list(geom.get("issues") or []) + list(dom_audit.get("issues") or []) + list(ast_issues)
+    issues = list(geom.get("issues") or []) + list(dom_audit.get("issues") or []) + list(ast_issues) + list(vision_issues)
     blocking = [i for i in issues if i.get("severity", "major") != "info"]
     advisories = [i for i in issues if i.get("severity", "major") == "info"]
     score = 100.0
@@ -251,7 +254,7 @@ def _save_artist_state_snapshot(s_adir: Path, *, mode: str, score: float, note: 
     next_num = (max(existing_nums) + 1) if existing_nums else 1
     dst = states_dir / str(next_num)
     dst.mkdir(parents=True, exist_ok=True)
-    for fname in ("picture.html", "plot.py", "diagram.tex", "picture.pdf", "picture.png", "figure.scene.json", "plan.md", "caption.tex"):
+    for fname in ("picture.html", "plot.py", "diagram.tex", "picture.pdf", "picture.png", "picture.svg", "figure.scene.json", "plan.md", "caption.tex"):
         src = s_adir / fname
         if src.is_file():
             shutil.copy2(src, dst / fname)
@@ -393,25 +396,31 @@ def _run_python_plot_file(
     out_png: Path,
     color_ctx: EffectiveColorContext,
     work_dir: Path,
+    cwd: Path | None = None,
 ) -> tuple[bool, str]:
-    env = dict(os.environ)
-    env.update(color_ctx.to_env_dict())
+    script_resolved = script_path.resolve()
+    pdf_resolved = out_pdf.resolve()
+    png_resolved = out_png.resolve()
+    eff_cwd = (cwd or script_resolved.parent).resolve()
+    eff_cwd.mkdir(parents=True, exist_ok=True)
+    pdf_resolved.parent.mkdir(parents=True, exist_ok=True)
+    env = sanitized_subprocess_env(extra=color_ctx.to_env_dict())
     env.update(
         {
             "PYTHONUTF8": "1",
             "PYTHONDONTWRITEBYTECODE": "1",
             "MPLBACKEND": "Agg",
-            "NMA_FIG_OUT_PDF": str(out_pdf.resolve()),
-            "NMA_FIG_OUT_PNG": str(out_png.resolve()),
+            "NMA_FIG_OUT_PDF": str(pdf_resolved),
+            "NMA_FIG_OUT_PNG": str(png_resolved),
+            "NMA_FIG_OUT_SVG": str(pdf_resolved.with_suffix(".svg")),
             "NMA_WORK_DIR": str(work_dir.resolve()),
             "PYTHONPATH": os.pathsep.join([str(_FIGURES_MODULE_DIR.parents[1]), os.environ.get("PYTHONPATH", "")]),
         }
     )
-    for secret in ("ZCODE_API_KEY", "VISION_API_KEY"):
-        env.pop(secret, None)
+    start_ns = time.time_ns()
     proc = subprocess.run(
-        [runtime_python(), str(script_path.resolve())],
-        cwd=str(work_dir.resolve()),
+        [runtime_python(), str(script_resolved)],
+        cwd=str(eff_cwd),
         env=env,
         capture_output=True,
         text=True,
@@ -422,11 +431,23 @@ def _run_python_plot_file(
     )
     if proc.returncode != 0:
         return False, (proc.stderr or proc.stdout or "Python script failed")[-600:]
-    if not out_pdf.is_file():
+    if not pdf_resolved.is_file() and eff_cwd == pdf_resolved.parent:
+        fresh_pdfs = sorted(
+            (
+                p
+                for p in eff_cwd.glob("*.pdf")
+                if not p.name.startswith(".") and p.stat().st_mtime_ns >= start_ns - 1_000_000_000
+            ),
+            key=lambda p: p.stat().st_mtime_ns,
+            reverse=True,
+        )
+        if fresh_pdfs:
+            shutil.copy2(fresh_pdfs[0], pdf_resolved)
+    if not pdf_resolved.is_file():
         return False, "Python script did not produce output PDF."
-    with pymupdf.open(str(out_pdf)) as doc:
+    with pymupdf.open(str(pdf_resolved)) as doc:
         if len(doc) > 0:
-            doc[0].get_pixmap(dpi=220).save(str(out_png))
+            doc[0].get_pixmap(dpi=220).save(str(png_resolved))
     return True, ""
 
 
@@ -463,6 +484,8 @@ def _install_candidate_into_figures(
     kind: str = "mechanism",
     create_snapshot: bool = False,
     snapshot_label: str = "",
+    manual_reviewed: bool | None = None,
+    app_paths: AppPaths | None = None,
 ) -> dict[str, Any]:
     """Install chosen candidate/version into work/figures/<fig_id>.* and update work/figures/registry.json."""
     ws.figures_dir.mkdir(parents=True, exist_ok=True)
@@ -558,11 +581,35 @@ def _install_candidate_into_figures(
         track = "tikz"
         src_for_check = target_tex if target_tex.is_file() else None
     elif is_python_fig:
-        track = "matplotlib"
+        track = "mechanism" if str(kind or "").strip().lower() == "mechanism" else "matplotlib"
         src_for_check = target_py
     else:
         track = "html_katex"
         src_for_check = target_html if target_html.is_file() else None
+
+    override_vs: str | None = None
+    cand_vs = str(cand_meta.get("vision_status") or "").strip().lower()
+    cand_vc = cand_meta.get("vision_exit_code")
+    cand_vp = cand_meta.get("vision_passed")
+    if cand_vs in ("passed", "cached_pass", "disabled"):
+        override_vs = cand_vs
+    elif cand_vp is True or cand_vc == 0:
+        override_vs = "passed"
+    else:
+        audit_file = artist_dir / "vision_audit.json"
+        if audit_file.is_file() and target_pdf.is_file():
+            try:
+                va = json.loads(audit_file.read_text(encoding="utf-8-sig"))
+                if (
+                    isinstance(va, dict)
+                    and str(va.get("vision_status") or "").strip().lower() in ("passed", "cached_pass")
+                    and str(va.get("pdf_sha256") or "") == sha256_file(target_pdf)
+                ):
+                    override_vs = str(va["vision_status"]).strip().lower()
+            except (OSError, ValueError):
+                pass
+
+    vision_disabled = is_vision_disabled_for_workspace(ws, app_paths=app_paths, config_dir=color_ctx.config_dir)
 
     check = inspect_figure(
         ws,
@@ -573,9 +620,14 @@ def _install_candidate_into_figures(
         expected_width_mm=width_mm,
         vision_fn=None,
         require_vision=False,
+        vision_disabled=vision_disabled,
+        preserve_vision_status=(override_vs is None and not vision_disabled and bool(manual_reviewed)),
+        manual_reviewed=manual_reviewed,
+        override_vision_status=override_vs,
         update_registry=True,
         caption=eff_caption,
         template_id=reference_template_id,
+        app_paths=app_paths,
     )
 
     reg_path = ws.figures_registry_json
@@ -590,7 +642,7 @@ def _install_candidate_into_figures(
             "palette": color_ctx.palette_id,
             "cmap_id": color_ctx.cmap_id,
             "template_id": reference_template_id or entry.get("template_id") or "",
-            "reference_template_id": reference_template_id,
+            "reference_template_id": reference_template_id or entry.get("reference_template_id") or "",
             "scene_path": target_scene.relative_to(ws.root).as_posix() if has_scene else "",
             "workbench_mode": wb_mode,
             "studio_kind": kind,
@@ -655,9 +707,18 @@ def _save_studio_and_manifest(ws: WorkspacePaths, fig_id: str, studio_state: dic
 
 def _find_artist_dir(ws: WorkspacePaths, fig_id: str, artist_id: str) -> Path:
     s_dir = studio_root(ws, fig_id) / artist_id
-    if s_dir.is_dir() and any((s_dir / f).is_file() for f in ("picture.html", "plot.py", "diagram.tex", "picture.pdf", "picture.png")):
-        return s_dir
     c_dir = candidates_root(ws, fig_id) / artist_id
+    if s_dir.is_dir() and any(
+        (s_dir / f).is_file() for f in ("picture.html", "plot.py", "diagram.tex", "picture.pdf", "picture.png", "picture.svg")
+    ):
+        if (
+            c_dir.is_dir()
+            and not (s_dir / "picture.html").is_file()
+            and not (s_dir / "picture.svg").is_file()
+            and (c_dir / "figure.svg").is_file()
+        ):
+            shutil.copy2(c_dir / "figure.svg", s_dir / "picture.svg")
+        return s_dir
     if c_dir.is_dir():
         s_dir.mkdir(parents=True, exist_ok=True)
         for src_name, dst_name in (
@@ -666,6 +727,7 @@ def _find_artist_dir(ws: WorkspacePaths, fig_id: str, artist_id: str) -> Path:
             ("figure.tex", "diagram.tex"),
             ("figure.pdf", "picture.pdf"),
             ("figure.png", "picture.png"),
+            ("figure.svg", "picture.svg"),
             ("figure.scene.json", "figure.scene.json"),
             ("plan.md", "plan.md"),
             ("caption.tex", "caption.tex"),
@@ -813,6 +875,8 @@ def switch_figure_candidate(
             reference_template_id=str(chosen.get("template_id") or state.get("reference_template_id") or ""),
             kind=str(state.get("kind") or "first_figure"),
             create_snapshot=True,
+            manual_reviewed=True,
+            app_paths=app_paths,
         )
         return {
             "ok": True,

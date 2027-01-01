@@ -1,10 +1,12 @@
 """Single fail-closed detector for unreplaced template placeholders.
 
-Any angle-bracket token whose first inner character is a letter/CJK character
-(so LaTeX math comparisons such as ``$x < 5$`` or ``y > 2`` never match) and
-which contains no backslash or ``$`` is an unreplaced placeholder.  Every
-checker that touches paper-facing text must call this module instead of
-declaring its own ad-hoc regex or skipping files silently.
+Any angle-bracket token whose inner text starts with a letter/CJK character or a
+range heading (e.g. ``<3-5 evidence-linked ...>``, ``<4-6 paragraphs ...>``) —
+including multiline template guidance blocks and tokens referencing LaTeX macros
+such as ``\\ResultValue`` or ``\\TeamNumber`` — is detected as an unreplaced
+placeholder, while normal LaTeX math comparisons (``$x < 5$``), generic C++
+types (``vector<int>``), tabular colspecs (``<{...}``), and URLs
+(``<https://...>``) are never matched.
 """
 
 from __future__ import annotations
@@ -14,7 +16,14 @@ from pathlib import Path
 
 from lib.utils.tex import strip_tex_comment
 
-PLACEHOLDER_RE = re.compile(r"<(?![^<>\n]*[\\$])[A-Za-z\u4e00-\u9fff][^<>\n{}]{0,58}?>")
+PLACEHOLDER_RE = re.compile(
+    r"(?<![A-Za-z0-9_)])"
+    r"<"
+    r"(?!https?://|ftp://|mailto:)"
+    r"(?:[A-Za-z\u4e00-\u9fff](?:->|-(?!>)|\\(?:[A-Za-z]+|[_#%&])|\n(?!\s*\n)|[^-<>$\\{}\n]){1,360}"
+    r"|\d+\s*[-–]\s*\d+\s+[A-Za-z\u4e00-\u9fff](?:->|-(?!>)|\\(?:[A-Za-z]+|[_#%&])|\n(?!\s*\n)|[^-<>$\\{}\n]){0,360})"
+    r"(?<!-)>"
+)
 
 
 def find_placeholders(text: str) -> list[tuple[int, str]]:

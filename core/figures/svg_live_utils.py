@@ -20,6 +20,7 @@ from core.figures.palette_engine import (
     relative_luminance,
     rgb_to_hex,
 )
+from lib.visualization.quality import encode_pdf_figure_metadata, read_pdf_figure_metadata
 
 _NEUTRAL_HEXES = frozenset({
     "#000000", "#111827", "#0F172A", "#1E293B", "#334155", "#475569",
@@ -413,11 +414,27 @@ def export_svg_to_pdf_and_png(
     config_dir: Path | None = None,
     dpi: int = 220,
     diagram_role_order: bool = False,
+    stamp_html_subject: bool = False,
 ) -> HtmlExportResult:
     """Export an editable parameterized SVG (plus optional overlays) into true vector PDF + PNG via headless Chromium."""
     art_w, art_h = parse_svg_pixel_dimensions(svg_text)
     ratio = art_h / max(1.0, float(art_w))
     eff_height_mm = round(max(24.0, min(240.0, float(width_mm) * ratio)), 2)
+
+    prior_meta: dict[str, Any] = {}
+    if out_pdf.is_file():
+        prior_meta = read_pdf_figure_metadata(out_pdf)
+    elif out_pdf.parent.name.startswith(".workbench-"):
+        installed_pdf = out_pdf.parent.parent / out_pdf.name
+        if installed_pdf.is_file():
+            prior_meta = read_pdf_figure_metadata(installed_pdf)
+    prior_layout_issues = [str(item) for item in (prior_meta.get("layout_issues") or []) if str(item).strip()]
+    eff_palette = str(palette_id or prior_meta.get("palette") or "").strip() or None
+    meta_keywords = encode_pdf_figure_metadata(
+        placed_width_mm=float(width_mm),
+        layout_issues=prior_layout_issues or None,
+        palette=eff_palette,
+    )
 
     overlay_html = _render_annotations_overlay_html(annotations, art_w, art_h)
     wrapper_html = (
@@ -425,7 +442,6 @@ def export_svg_to_pdf_and_png(
         "<style>\n"
         f"@page {{ size: {width_mm:.2f}mm {eff_height_mm:.2f}mm; margin: 0; }}\n"
         "html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #FFFFFF; overflow: hidden; }\n"
-        f".fig {{ position: relative; width: {art_w}px; height: {art_h}px; margin: 0; background: #FFFFFF; }}\n"
         f".svg-stage {{ position: relative; width: {width_mm:.2f}mm; height: {eff_height_mm:.2f}mm; }}\n"
         f".svg-stage > svg {{ width: 100% !important; height: 100% !important; display: block; }}\n"
         "</style>\n</head><body>\n"
@@ -457,4 +473,6 @@ def export_svg_to_pdf_and_png(
             preserve_html_height=False,
             run_dom_audit=False,
             diagram_role_order=diagram_role_order,
+            stamp_html_subject=stamp_html_subject,
+            pdf_keywords=meta_keywords,
         )

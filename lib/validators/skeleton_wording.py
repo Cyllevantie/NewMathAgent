@@ -32,7 +32,7 @@ ABSTRACT_LIMIT_RE = re.compile(
     r"负面结果|负结果|失败"
 )
 _ABSTRACT_ABSENCE_RE = re.compile(
-    r"(?:无|没有|未(?:曾|发生|出现|观察到|发现)?|不(?:存在|曾))"
+    r"(?:无|没有|未(?:曾|发生|出现|观察到|发现)?|不(?:存在|曾|出现))"
     r"(?:任何|一例|一次)?$"
 )
 _ABSTRACT_UNCERTAIN_RE = re.compile(
@@ -261,7 +261,7 @@ def _abstract_result_context(body: str, hit: re.Match[str]) -> bool:
     """Return True when an abstract match describes verified absence of failure or numeric failure rate."""
     prefix, suffix = _abstract_context(body, hit)
     if hit.group(0) == "失败" and re.match(
-        r"(?:率|概率|次数|数量)(?:由|从|为|降至|降低至|低于|小于|不超过|达到|约为|控制在)"
+        r"(?:率|概率|次数|数量)(?:由|从|为|降至|降低至|下降至|低至|等于|低于|小于|不超过|达到|约为|仅为|仅|控制在)?"
         r"(?:[+-]?\d+(?:\.\d+)?|\[RESULT\])",
         suffix,
     ):

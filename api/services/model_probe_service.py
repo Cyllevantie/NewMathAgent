@@ -17,8 +17,11 @@ from api.services.provider_credentials import (
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import CardApiType, ModelProfile, ProxyConfig
 from core.runner.profile_router import resolve_unit_route
-from core.runner.provider_credentials import resolve_route_credential, resolve_slot_card_credential
-from lib.utils.env_file import read_env_value
+from core.runner.provider_credentials import (
+    read_scoped_vision_credential,
+    resolve_route_credential,
+    resolve_slot_card_credential,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -48,23 +51,39 @@ def _read_vision_three_tier(
     paths: AppPaths,
     profile: ModelProfile,
     *,
-    env_name: str,
     card_slot: str,
     api_type: str,
     base_url: str,
     ws_env: Path | None,
 ) -> str:
-    """Resolve a vision slot key matching core/figures/vision_client.py order:
+    """Resolve a vision slot key matching core/figures/vision_client.py order with endpoint scope binding:
     1) workspace .env  2) bound slot card  3) global .env.
     """
+    has_ws_override = ws_env is not None
     if ws_env is not None and ws_env.is_file():
-        ws_stored = read_env_value(env_name, ws_env, fallback_environ=False)
+        ws_stored = read_scoped_vision_credential(
+            paths,
+            api_type,
+            base_url,
+            slot=card_slot,
+            env_file=ws_env,
+            fallback_environ=False,
+            allow_legacy_unscoped=True,
+        )
         if ws_stored:
             return ws_stored
     card_key = resolve_slot_card_credential(paths, profile, card_slot, api_type, base_url)
     if card_key:
         return card_key
-    global_stored = read_env_value(env_name, paths.env_file, fallback_environ=False)
+    global_stored = read_scoped_vision_credential(
+        paths,
+        api_type,
+        base_url,
+        slot=card_slot,
+        env_file=paths.env_file,
+        fallback_environ=False,
+        allow_legacy_unscoped=not has_ws_override,
+    )
     if global_stored:
         return global_stored
     return ""
@@ -114,12 +133,9 @@ def resolve_profile_probe_credential(
     if slot_raw in ("vision", "visionSecondary"):
         if api_key.strip():
             return api_key.strip()
-        env_name = {
-            "vision": "VISION_API_KEY",
-            "visionSecondary": "VISION_SECONDARY_API_KEY",
-        }[slot_raw]
         req_scope = credential_scope(api_type, base_url)
         use_primary = bool(getattr(profile.vision, "use_primary_provider", True))
+        primary_scope = _safe_scope(profile.provider.api_type, profile.provider.base_url)
         vis_type = (
             profile.provider.api_type
             if use_primary
@@ -130,34 +146,86 @@ def resolve_profile_probe_credential(
             if use_primary
             else (profile.vision.base_url or profile.provider.base_url)
         )
+
         if slot_raw == "vision":
-            saved_type, saved_url = vis_type, vis_url
+            if use_primary:
+                # Primary-provider mode MUST resolve via primary route FIRST (workspace primary ->
+                # primary card -> global primary) so a stale VISION_API_KEY never hijacks the probe.
+                if primary_scope and primary_scope == req_scope:
+                    try:
+                        prim_key = resolve_route_credential(
+                            paths,
+                            profile,
+                            api_type,
+                            base_url,
+                            route_slot="primary",
+                            ws_env_file=ws_env,
+                        )
+                        if prim_key:
+                            return prim_key
+                    except (CredentialScopeError, ValueError):
+                        pass
+                    fallback_vis = _read_vision_three_tier(
+                        paths,
+                        profile,
+                        card_slot="vision",
+                        api_type=api_type,
+                        base_url=base_url,
+                        ws_env=ws_env,
+                    )
+                    if fallback_vis:
+                        return fallback_vis
+                slot_raw = "primary"
+            else:
+                saved_scope = _safe_scope(vis_type, vis_url)
+                if saved_scope and saved_scope == req_scope:
+                    key = _read_vision_three_tier(
+                        paths,
+                        profile,
+                        card_slot="vision",
+                        api_type=api_type,
+                        base_url=base_url,
+                        ws_env=ws_env,
+                    )
+                    if key:
+                        return key
+                slot_raw = "primary"
         else:
-            saved_type = profile.vision.secondary_api_type or ""
+            saved_type = profile.vision.secondary_api_type or "openai-chat-completions"
             saved_url = profile.vision.secondary_base_url or ""
+            saved_scope = _safe_scope(saved_type, saved_url)
+            if saved_scope and saved_scope == req_scope:
+                key = _read_vision_three_tier(
+                    paths,
+                    profile,
+                    card_slot="visionSecondary",
+                    api_type=api_type,
+                    base_url=base_url,
+                    ws_env=ws_env,
+                )
+                if key:
+                    return key
 
-        saved_scope = _safe_scope(saved_type, saved_url)
-        if saved_scope and saved_scope == req_scope:
-            key = _read_vision_three_tier(
-                paths,
-                profile,
-                env_name=env_name,
-                card_slot=slot_raw,
-                api_type=api_type,
-                base_url=base_url,
-                ws_env=ws_env,
-            )
-            if key:
-                return key
-
-        if slot_raw != "vision":
-            # Secondary vision may also share endpoint with primary vision or primary provider.
+            # Secondary vision may also share endpoint with primary provider or primary vision.
+            if use_primary and primary_scope and primary_scope == req_scope:
+                try:
+                    prim_key = resolve_route_credential(
+                        paths,
+                        profile,
+                        api_type,
+                        base_url,
+                        route_slot="primary",
+                        ws_env_file=ws_env,
+                    )
+                    if prim_key:
+                        return prim_key
+                except (CredentialScopeError, ValueError):
+                    pass
             vis_scope = _safe_scope(vis_type, vis_url)
             if vis_scope and vis_scope == req_scope:
                 key = _read_vision_three_tier(
                     paths,
                     profile,
-                    env_name="VISION_API_KEY",
                     card_slot="vision",
                     api_type=api_type,
                     base_url=base_url,
@@ -176,7 +244,6 @@ def resolve_profile_probe_credential(
                 )
             except (CredentialScopeError, ValueError):
                 raise CredentialScopeError("请先填写该接口的 API Key。")
-        slot_raw = "primary"
 
     if ws_env is not None and not api_key.strip():
         return resolve_route_credential(

@@ -22,7 +22,7 @@ function kindOf(path: string) {
   if (["xlsx", "xlsm", "xltx", "xltm", "xls"].includes(ext)) return "excel";
   if (ext === "zip") return "archive";
   if (["png", "jpg", "jpeg", "webp", "gif", "svg", "bmp", "avif"].includes(ext)) return "image";
-  if (["txt", "json", "py", "m", "csv", "tex", "yaml", "yml", "log", "xml", "html", "css", "js", "ts", "tsx"].includes(ext)) return "text";
+  if (["txt", "json", "jsonl", "py", "m", "csv", "tex", "yaml", "yml", "log", "xml", "html", "css", "js", "ts", "tsx"].includes(ext)) return "text";
   return "binary";
 }
 
@@ -174,7 +174,7 @@ export function FileViewerBody({ vw }: { vw: ViewerWindow }) {
   const [retry, setRetry] = useState(0);
   const current = activeWork.id === project;
   const owner = current ? activeWork : works.find((work) => work.id === project);
-  const isVirtualMdLink = Boolean(vw.fileId?.startsWith("mdlink-"));
+  const isVirtualMdLink = Boolean(vw.fileId?.startsWith("mdlink-") || vw.fileId?.startsWith("mention-"));
   const file = remote ? owner?.files.find(f => f.artifactPath === path) : undefined;
   const version = file?.version || "";
   const viewName = entry || path;

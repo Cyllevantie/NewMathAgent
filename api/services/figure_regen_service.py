@@ -148,11 +148,33 @@ def start_figure_regeneration(
     op = None
     if coordinator is not None:
         try:
-            op = coordinator.begin_operation(project_id, "figure_regenerate", exclusive=False, emit_sse=False)
+            op = coordinator.begin_operation(
+                project_id,
+                "figure_regenerate",
+                exclusive=False,
+                emit_sse=False,
+                reject_if_running=True,
+                reject_if_exclusive=True,
+                include_figure_ops=False,
+            )
         except RuntimeError as exc:
             with _REGEN_JOBS_LOCK:
                 _INFLIGHT_FIG_KEYS.discard(fig_key)
             raise HTTPException(status_code=409, detail=str(exc)) from exc
+    else:
+        from core.orchestrator.run_lock import inspect_run_lock
+
+        try:
+            lock = inspect_run_lock(ws)
+        except Exception:
+            lock = None
+        if lock is not None and lock.locked and not lock.stale:
+            with _REGEN_JOBS_LOCK:
+                _INFLIGHT_FIG_KEYS.discard(fig_key)
+            raise HTTPException(
+                status_code=409,
+                detail="当前工作区正在运行，为避免与主流程并发写图，请在阶段结束后再试。",
+            )
 
     job_id = uuid.uuid4().hex[:16]
     now_ts = time.time()

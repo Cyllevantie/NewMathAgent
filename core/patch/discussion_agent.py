@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import shutil
 import threading
@@ -22,6 +23,12 @@ from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile, UnitId, utc_now_iso
 from core.orchestrator.dep_graph import DepGraphManager
 from core.orchestrator.ledger import UnitLedger
+from core.orchestrator.lifecycle import (
+    _MIN_REDACT_SECRET_LEN,
+    _collect_engine_secrets,
+    _redact_text_with_secrets,
+    _redact_value_with_secrets,
+)
 from core.orchestrator.session_registry import SessionRegistry
 from core.runner.rollout_activity import collect_rollout_activity, prime_rollout_offsets
 from core.runner.profile_router import ResolvedUnitRoute, resolve_discussion_route
@@ -41,8 +48,24 @@ logger = logging.getLogger(__name__)
 UNIT_ORDER: tuple[UnitId, ...] = ("U1", "U2", "U3", "U4", "U5")
 ACTIVE_DISCUSSION_LOCK_S = 300.0
 CONTEXT_HIGH_WATER_RATIO = 0.75
+DISCUSSION_TURN_TIMEOUT_S = 600.0
 _JSON_FENCE_RE = re.compile(r"```(?:json)?\s*(\{[\s\S]*?\})\s*```", re.IGNORECASE)
 _FIGURE_PATH_STEM_RE = re.compile(r"(?:^|/)figures/([^/]+)\.(?:png|pdf|svg|jpe?g|webp|html|py)$", re.IGNORECASE)
+
+
+def _resolve_discussion_timeout_s(timeout_s: float | None = None) -> float:
+    """Resolve bounded front-desk discussion turn timeout (defaults to 600s, never 4h pipeline timeout)."""
+    if timeout_s is not None and float(timeout_s) > 0:
+        return float(timeout_s)
+    raw = os.environ.get("NMA_DISCUSSION_TURN_TIMEOUT_S", "").strip()
+    if raw:
+        try:
+            val = float(raw)
+            if val > 0:
+                return val
+        except ValueError:
+            pass
+    return DISCUSSION_TURN_TIMEOUT_S
 
 
 def _extract_region_fig_ids(regions: list[ProvenanceRegion]) -> list[str]:
@@ -272,6 +295,13 @@ class DiscussionSubAgent:
         self.sessions = SessionRegistry(ws)
         self.dep_graph = DepGraphManager(ws)
         self.telemetry = TelemetryStore(ws.telemetry_steps_jsonl, project_id=self.project_id)
+
+    def _collect_secrets(self, extra_key: str = "") -> list[str]:
+        secrets = set(_collect_engine_secrets(self))
+        cleaned_extra = str(extra_key or "").strip()
+        if len(cleaned_extra) >= _MIN_REDACT_SECRET_LEN:
+            secrets.add(cleaned_extra)
+        return sorted(secrets, key=len, reverse=True)
 
     def load_epoch(self) -> DiscussionEpochState | None:
         """Load active discussion epoch metadata if present and valid."""
@@ -518,6 +548,14 @@ class DiscussionSubAgent:
             if rolling_memory:
                 sections.append(f"## Cross-Epoch Discussion Memory\n{rolling_memory[:1600]}")
 
+        work_root_posix = self.ws.work_dir.resolve().as_posix()
+        sections.append(
+            "## Workspace Boundary\n"
+            f"Strict workspace work/ root (NEVER read parent/sibling workspaces or repo-root work/): {work_root_posix}\n"
+            "Your current working directory (`cwd`) is this workspace's `work/` directory. "
+            "Resolve all relative paths strictly inside this directory."
+        )
+
         dep_slice = self._related_dep_slice(request)
         if dep_slice:
             sections.append("## Dependency Impact Slice\n```json\n" + json.dumps(dep_slice, ensure_ascii=False) + "\n```")
@@ -615,11 +653,13 @@ class DiscussionSubAgent:
         on_process_start: Callable[[int], None] | None = None,
         on_process_exit: Callable[[int], None] | None = None,
         on_progress: Callable[[dict[str, Any]], None] | None = None,
+        timeout_s: float | None = None,
     ) -> DiscussionTurnReply:
         """Process one user message through the epoch-scoped read-only discussion sub-agent."""
         message = request.message.strip()
         if not message:
             raise ValueError("消息内容不能为空。")
+        eff_timeout_s = _resolve_discussion_timeout_s(timeout_s)
 
         from core.runner.provider_credentials import effective_slot_provider
 
@@ -645,6 +685,7 @@ class DiscussionSubAgent:
 
             # Persist user turn immediately before potentially slow session cloning/forking
             # so 2s workspace polling never wipes the user's bubble mid-fork.
+            pre_secrets = self._collect_secrets()
             user_record: dict[str, Any] = {
                 "role": "user",
                 "epoch_id": epoch_id,
@@ -655,7 +696,7 @@ class DiscussionSubAgent:
             }
             if request.client_msg_id.strip():
                 user_record["client_msg_id"] = request.client_msg_id.strip()
-            self.store.append_chat_event(user_record)
+            self.store.append_chat_event(_redact_value_with_secrets(user_record, pre_secrets))
 
             if reused and existing is not None:
                 epoch = existing
@@ -710,17 +751,22 @@ class DiscussionSubAgent:
             epoch.effort = route.effort.effective
             self.save_epoch(epoch)
 
+        turn_secrets = self._collect_secrets(route_key)
+
         if on_progress is not None:
             on_progress(
-                {
-                    "phase": "discussion_fork_ready",
-                    "epoch_id": epoch.epoch_id,
-                    "reused_epoch": reused,
-                    "base_source": epoch.base_source,
-                    "base_unit": epoch.base_unit,
-                    "model_id": route.provider.model_id,
-                    "effort": route.effort.effective,
-                }
+                _redact_value_with_secrets(
+                    {
+                        "phase": "discussion_fork_ready",
+                        "epoch_id": epoch.epoch_id,
+                        "reused_epoch": reused,
+                        "base_source": epoch.base_source,
+                        "base_unit": epoch.base_unit,
+                        "model_id": route.provider.model_id,
+                        "effort": route.effort.effective,
+                    },
+                    turn_secrets,
+                )
             )
 
         prompt = self._build_delta_state_package(
@@ -758,25 +804,40 @@ class DiscussionSubAgent:
                 )
 
                 def on_event(ev: Any) -> None:
-                    """Record telemetry and mirror reasoning into the live chat buffer in the same pass."""
+                    """Record telemetry and mirror redacted reasoning into the live chat buffer in the same pass."""
                     kind = getattr(ev, "kind", "")
                     if kind == "thinking_start":
                         LiveThinkingStore.begin(live_key)
                     elif kind == "thinking_delta":
-                        LiveThinkingStore.delta(live_key, str(getattr(ev, "text", "") or ""))
+                        LiveThinkingStore.delta(
+                            live_key,
+                            _redact_text_with_secrets(str(getattr(ev, "text", "") or ""), turn_secrets),
+                        )
                     elif kind == "thinking_end":
                         LiveThinkingStore.end_reasoning(live_key)
                     elif kind == "thinking":
-                        LiveThinkingStore.block(live_key, str(getattr(ev, "text", "") or ""))
+                        LiveThinkingStore.block(
+                            live_key,
+                            _redact_text_with_secrets(str(getattr(ev, "text", "") or ""), turn_secrets),
+                        )
                     elif kind == "tool_detail":
                         raw = getattr(ev, "raw", {}) or {}
                         LiveThinkingStore.tool(
                             live_key,
-                            str(getattr(ev, "tool_name", "") or "tool"),
-                            str(raw.get("arguments") or ""),
+                            _redact_text_with_secrets(str(getattr(ev, "tool_name", "") or "tool"), turn_secrets),
+                            _redact_text_with_secrets(str(raw.get("arguments") or ""), turn_secrets),
+                        )
+                    elif kind == "tool_error":
+                        LiveThinkingStore.tool(
+                            live_key,
+                            _redact_text_with_secrets(str(getattr(ev, "tool_name", "") or "tool"), turn_secrets),
+                            _redact_text_with_secrets(str(getattr(ev, "text", "") or ""), turn_secrets),
                         )
                     elif kind == "tool":
-                        LiveThinkingStore.tool(live_key, str(getattr(ev, "tool_name", "") or "tool"))
+                        LiveThinkingStore.tool(
+                            live_key,
+                            _redact_text_with_secrets(str(getattr(ev, "tool_name", "") or "tool"), turn_secrets),
+                        )
                     elif kind == "model_request_started":
                         LiveThinkingStore.request_started(live_key)
                     elif kind == "model_step":
@@ -793,6 +854,7 @@ class DiscussionSubAgent:
                         api_key=route_key,
                         disallowed_tools=READ_ONLY_DISCUSSION_DISALLOWED_TOOLS,
                         proxy=self.profile.proxy,
+                        timeout_s=eff_timeout_s,
                         on_event=on_event,
                         cancel_event=cancel_event,
                         on_process_start=on_process_start,
@@ -807,6 +869,7 @@ class DiscussionSubAgent:
                         api_key=route_key,
                         disallowed_tools=READ_ONLY_DISCUSSION_DISALLOWED_TOOLS,
                         proxy=self.profile.proxy,
+                        timeout_s=eff_timeout_s,
                         on_event=on_event,
                         cancel_event=cancel_event,
                         on_process_start=on_process_start,
@@ -823,23 +886,30 @@ class DiscussionSubAgent:
             seen_errors=seen_errors,
         ):
             if activity.kind == "thinking" and activity.text:
-                thinking.append({"ts": activity.ts, "kind": "thinking", "text": activity.text})
+                thinking.append(
+                    {
+                        "ts": activity.ts,
+                        "kind": "thinking",
+                        "text": _redact_text_with_secrets(activity.text, turn_secrets),
+                    }
+                )
             elif activity.kind == "tool_detail" and activity.tool:
+                safe_tool = _redact_text_with_secrets(activity.tool, turn_secrets)
                 thinking.append(
                     {
                         "ts": activity.ts,
                         "kind": "tool",
-                        "text": f"调用工具 {activity.tool}",
-                        "tool": activity.tool,
-                        "arguments": activity.arguments,
+                        "text": f"调用工具 {safe_tool}",
+                        "tool": safe_tool,
+                        "arguments": _redact_text_with_secrets(activity.arguments, turn_secrets),
                     }
                 )
         thinking = thinking[-200:]
-        response_text = turn.response_text.strip()
+        response_text = _redact_text_with_secrets(turn.response_text.strip(), turn_secrets)
         envelope = _extract_structured_envelope(response_text) if not failed else None
         action: Literal["discuss", "direct_local_patch", "confirm_proposal"] = "discuss"
         reply_text = response_text
-        error_message = turn.error_message
+        error_message = _redact_text_with_secrets(turn.error_message, turn_secrets)
         # Some OpenAI-compatible providers (e.g. LongCat) intermittently place the whole final
         # answer (including the JSON action envelope) into the reasoning channel and leave the
         # content channel empty. Recover it instead of persisting a silent empty reply.
@@ -853,15 +923,18 @@ class DiscussionSubAgent:
 
         if envelope is not None:
             action = envelope["action"]
-            reply_text = str(envelope.get("reply") or reply_text).strip()
+            reply_text = _redact_text_with_secrets(str(envelope.get("reply") or reply_text).strip(), turn_secrets)
             if action == "confirm_proposal":
                 proposal = self._build_proposal(
                     envelope,
                     epoch_id=epoch.epoch_id,
                     current_unit=current_unit,
                     is_running=is_running,
-                    fallback_instruction=message,
+                    fallback_instruction=_redact_text_with_secrets(message, turn_secrets),
                     regions=request.regions,
+                )
+                proposal = ChangeProposal.model_validate(
+                    _redact_value_with_secrets(proposal.model_dump(mode="json"), turn_secrets)
                 )
             elif action == "direct_local_patch":
                 explicit_fig_ids = _extract_region_fig_ids(request.regions)
@@ -876,17 +949,23 @@ class DiscussionSubAgent:
                     prefer_figure_redo=prefer_redo,
                 )
                 source_regions = [r.model_dump(mode="json") for r in request.regions]
-                direct_patch = {
-                    "target_unit": "U4" if explicit_fig_ids else str(envelope.get("target_unit") or current_unit).upper(),
-                    "target_nodes": resolved_nodes,
-                    "instruction": str(envelope.get("instruction") or message).strip(),
-                    "fig_id": resolved_fig_id,
-                    "palette": raw_palette,
-                    "template_id": raw_template,
-                    "region_fig_ids": explicit_fig_ids,
-                    "source_region": source_regions[0] if source_regions else None,
-                    "source_regions": source_regions,
-                }
+                direct_patch = _redact_value_with_secrets(
+                    {
+                        "target_unit": "U4" if explicit_fig_ids else str(envelope.get("target_unit") or current_unit).upper(),
+                        "target_nodes": resolved_nodes,
+                        "instruction": str(envelope.get("instruction") or message).strip(),
+                        "fig_id": resolved_fig_id,
+                        "palette": raw_palette,
+                        "template_id": raw_template,
+                        "region_fig_ids": explicit_fig_ids,
+                        "source_region": source_regions[0] if source_regions else None,
+                        "source_regions": source_regions,
+                    },
+                    turn_secrets,
+                )
+
+        reply_text = _redact_text_with_secrets(reply_text, turn_secrets)
+        error_message = _redact_text_with_secrets(error_message, turn_secrets)
 
         with workspace_lock_for(self.ws.root):
             epoch.session_id = turn.session_id or epoch.session_id
@@ -899,26 +978,30 @@ class DiscussionSubAgent:
             epoch.last_active_at = utc_now_iso()
             if proposal is not None:
                 epoch.pending_proposal = proposal
-            note_snippet = f"Q: {message[:80]} -> A: {reply_text[:100]}"
+            safe_message = _redact_text_with_secrets(message, turn_secrets)
+            note_snippet = f"Q: {safe_message[:80]} -> A: {reply_text[:100]}"
             epoch.summary_notes = (epoch.summary_notes + [note_snippet])[-5:]
             self.save_epoch(epoch)
 
             self.store.append_chat_event(
-                {
-                    "role": "assistant",
-                    "epoch_id": epoch.epoch_id,
-                    "action": action,
-                    "reply": reply_text,
-                    "ok": not failed,
-                    "error": error_message if failed else "",
-                    "base_source": epoch.base_source,
-                    "base_unit": epoch.base_unit,
-                    "model_id": epoch.model_id,
-                    "effort": epoch.effort,
-                    "proposal": proposal.model_dump(mode="json") if proposal else None,
-                    "direct_patch": direct_patch,
-                    "thinking": thinking,
-                }
+                _redact_value_with_secrets(
+                    {
+                        "role": "assistant",
+                        "epoch_id": epoch.epoch_id,
+                        "action": action,
+                        "reply": reply_text,
+                        "ok": not failed,
+                        "error": error_message if failed else "",
+                        "base_source": epoch.base_source,
+                        "base_unit": epoch.base_unit,
+                        "model_id": epoch.model_id,
+                        "effort": epoch.effort,
+                        "proposal": proposal.model_dump(mode="json") if proposal else None,
+                        "direct_patch": direct_patch,
+                        "thinking": thinking,
+                    },
+                    turn_secrets,
+                )
             )
 
             # Auto-recycle immediately if this turn pushed the sub-agent past the 75% high-water threshold
@@ -985,10 +1068,12 @@ class DiscussionSubAgent:
             bullets.extend(epoch.summary_notes[-3:])
             if not bullets:
                 bullets.append(f"结束基于 {epoch.base_unit} ({epoch.base_source}) 的 {epoch.turn_count} 轮讨论。")
+            secrets = self._collect_secrets()
+            safe_bullets = [_redact_text_with_secrets(b, secrets) for b in bullets[:5]]
             self.store.append_chat_memory_summary(
                 epoch_id=epoch.epoch_id,
                 reason=reason,
-                bullets=bullets[:5],
+                bullets=safe_bullets,
             )
             if epoch.home_dir:
                 home_path = Path(epoch.home_dir).resolve()

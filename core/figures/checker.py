@@ -117,6 +117,30 @@ def contest_page_limit(ws: WorkspacePaths) -> int:
 
 _NUMBER_RE = re.compile(r"(?<![\w.])\d[\d,]*(?:\.\d+)?|(?<![\w\d])\.\d+")
 _SCI_NUMBER_RE = re.compile(r"(?<![\w.])\d[\d,]*(?:\.\d+)?(?:[eE][+-]?\d+)?|(?<![\w\d])\.\d+")
+_CJK_RE = re.compile(r"[\u4e00-\u9fff]+")
+
+
+def scan_pdf_cjk_leakage(pdf_path: Path, *, limit: int = 6) -> list[str]:
+    """Return distinct CJK text fragments embedded in a figure PDF (used to guard lang='en' papers)."""
+    if not pdf_path.is_file():
+        return []
+    found: list[str] = []
+    seen: set[str] = set()
+    try:
+        with pymupdf.open(str(pdf_path)) as doc:
+            if len(doc) == 0:
+                return []
+            body = doc[0].get_text() or ""
+    except Exception:
+        return []
+    for match in _CJK_RE.findall(body):
+        tok = match.strip()
+        if tok and tok not in seen:
+            seen.add(tok)
+            found.append(tok[:16])
+            if len(found) >= limit:
+                break
+    return found
 
 
 def scan_pdf_stray_numbers(pdf_path: Path, reference_texts: Sequence[str]) -> list[str]:
@@ -180,6 +204,19 @@ def check_caption_hygiene(caption: str, *, lang: str = "zh") -> list[dict[str, A
                 }
             )
     else:
+        cjk_hits = _CJK_RE.findall(text)
+        if cjk_hits:
+            samples = list(dict.fromkeys(h[:16] for h in cjk_hits))[:4]
+            findings.append(
+                {
+                    "code": "cjk_in_en_caption",
+                    "severity": "major",
+                    "description": (
+                        f"English-contest figure caption contains Chinese characters: {', '.join(samples)}. "
+                        "Rewrite the caption in 100% academic English."
+                    ),
+                }
+            )
         word_count = len(text.split())
         if word_count > MAX_CAPTION_EN_WORDS:
             findings.append(
@@ -215,6 +252,32 @@ def _lookup_planned_figure_meta(ws: WorkspacePaths, fig_id: str) -> dict[str, An
     return {}
 
 
+def is_vision_disabled_for_workspace(
+    ws: WorkspacePaths,
+    app_paths: Any | None = None,
+    *,
+    config_dir: Path | None = None,
+) -> bool:
+    """Return True when the effective workspace/global ModelProfile explicitly sets vision.enabled=False."""
+    from core.contracts.schemas import ModelProfile
+
+    ws_prof = getattr(ws, "model_profile_json", None)
+    global_prof = getattr(app_paths, "model_profile_file", None) if app_paths is not None else None
+    cfg_prof = (Path(config_dir) / "model_profile.json") if config_dir is not None else None
+    candidates: list[Path] = []
+    for cand in (ws_prof, global_prof, cfg_prof):
+        if isinstance(cand, Path) and cand not in candidates:
+            candidates.append(cand)
+    for candidate in candidates:
+        if candidate.is_file():
+            try:
+                profile = ModelProfile.model_validate_json(candidate.read_text(encoding="utf-8-sig"))
+                return not bool(profile.vision.enabled)
+            except (OSError, ValueError):
+                continue
+    return False
+
+
 def update_figure_registry(
     ws: WorkspacePaths,
     result: FigureCheckResult,
@@ -227,7 +290,7 @@ def update_figure_registry(
     template_id: str = "",
     palette: str = "",
     placement: str = "",
-    manual_reviewed: bool = False,
+    manual_reviewed: bool | None = None,
 ) -> None:
     """Merge measured fields with existing author metadata, keeping workspace-relative paths."""
     with _REGISTRY_IO_LOCK:
@@ -254,6 +317,14 @@ def update_figure_registry(
         eff_placement = raw_placement if raw_placement in VALID_FIGURE_PLACEMENTS else ""
 
         valid_track = track or old.get("track") or "matplotlib"
+        if manual_reviewed is None:
+            if result.vision_exit_code == 1 or result.vision_status in ("failed", "cached_fail"):
+                eff_manual_reviewed = False
+            else:
+                eff_manual_reviewed = bool(old.get("manual_reviewed", False))
+        else:
+            eff_manual_reviewed = bool(manual_reviewed)
+
         rec = FigureRecord(
             fig_id=result.fig_id, track=valid_track, title=eff_title,
             caption=eff_caption, section=eff_section, placement=eff_placement,
@@ -266,7 +337,7 @@ def update_figure_registry(
             updated_at=utc_now_iso(),
         )
         figures[result.fig_id] = {**old, **rec.model_dump(mode="json"), "vision_status": result.vision_status,
-                                  "manual_reviewed": manual_reviewed, "mechanical_passed": result.mechanical_passed}
+                                  "manual_reviewed": eff_manual_reviewed, "mechanical_passed": result.mechanical_passed}
         atomic_write_json(reg_path, data)
 
 
@@ -326,6 +397,8 @@ def check_template_fidelity(
         return []
     meta = planned_meta or {}
     if str(meta.get("kind") or "").strip().lower() in ("mechanism", "first_figure", "flowchart"):
+        return []
+    if str(meta.get("track") or "").strip().lower() == "mechanism":
         return []
 
     eff_cid = str(template_id or "").strip()
@@ -440,6 +513,10 @@ def inspect_figure(
     vision_fn: Callable[[Path, dict[str, Any]], tuple[int, list[dict[str, Any]]]] | None = None,
     update_registry: bool = True,
     require_vision: bool = True,
+    vision_disabled: bool = False,
+    preserve_vision_status: bool = False,
+    manual_reviewed: bool | None = None,
+    override_vision_status: str | None = None,
     title: str = "",
     caption: str = "",
     template_id: str = "",
@@ -541,15 +618,41 @@ def inspect_figure(
         except Exception:
             pass
 
+    old_entry: dict[str, Any] = {}
+    try:
+        _, _reg_figs = read_figure_registry(ws.figures_registry_json)
+        _raw_old = _reg_figs.get(fig_id)
+        if isinstance(_raw_old, dict):
+            old_entry = _raw_old
+    except Exception:
+        old_entry = {}
+
+    is_mechanism = (
+        str(track).strip().lower() == "mechanism"
+        or str(planned_meta.get("kind") or "").strip().lower() == "mechanism"
+        or str(planned_meta.get("track") or "").strip().lower() == "mechanism"
+        or str(old_entry.get("studio_kind") or "").strip().lower() == "mechanism"
+        or (not str(track).strip() and str(old_entry.get("track") or "").strip().lower() == "mechanism")
+    )
+    eff_track = track
+    if (
+        not str(eff_track).strip()
+        and is_mechanism
+        and not str(old_entry.get("track") or "").strip()
+        and (src_path is None or src_path.suffix.lower() not in (".tex", ".html", ".htm"))
+    ):
+        eff_track = "mechanism"
+
     if src_path is not None and src_path.is_file():
         issues.extend(scan_script_text_budget(src_path))
-        issues.extend(scan_script_for_hardcoded_arrays(src_path))
+        if not is_mechanism:
+            issues.extend(scan_script_for_hardcoded_arrays(src_path))
         issues.extend(
             check_template_fidelity(
                 ws,
                 fig_id=fig_id,
                 src_path=src_path,
-                track=track,
+                track=("mechanism" if is_mechanism else eff_track),
                 template_id=template_id,
                 planned_meta=planned_meta,
             )
@@ -629,14 +732,31 @@ def inspect_figure(
                     }
                 )
 
+    eff_lang = str(lang or "").strip().lower()
+    if not eff_lang:
+        try:
+            from lib.paper_profile import resolve_contest_identity
+
+            _, eff_lang = resolve_contest_identity(ws.work_dir, project_json=ws.project_json, default_lang="zh")
+        except Exception:
+            eff_lang = "zh"
+
+    if eff_lang.startswith("en"):
+        cjk_tokens = scan_pdf_cjk_leakage(pdf_resolved)
+        if cjk_tokens:
+            issues.append(
+                {
+                    "code": "cjk_in_en_figure",
+                    "severity": "major",
+                    "description": (
+                        f"英文赛题图件 `{fig_id}` ({pdf_resolved.name}) 检测到中文字符残留: "
+                        f"{', '.join(cjk_tokens[:4])}。请将全部图内标签、坐标轴、图例与注释改为纯英文后重绘。"
+                    ),
+                }
+            )
+
     if caption:
-        if not lang:
-            try:
-                from lib.paper_profile import active_language
-                lang = active_language(ws.work_dir, default="zh")
-            except Exception:
-                lang = "zh"
-        issues.extend(check_caption_hygiene(caption, lang=lang))
+        issues.extend(check_caption_hygiene(caption, lang=eff_lang))
 
     if track == "physical3d":
         issues.extend(run_physical3d_qa(pdf_resolved, png_path=png_path, placed_width_mm=width_mm))
@@ -647,7 +767,7 @@ def inspect_figure(
     vision_status = "unavailable" if require_vision else "not_requested"
     if vision_fn is not None:
         # Cache visual findings only. Source bindings and print geometry can change independently.
-        metadata = {"fig_id": fig_id, "width_mm": width_mm, "track": track}
+        metadata = {"fig_id": fig_id, "width_mm": width_mm, "track": eff_track}
         review_digest = vision_digest(png_path, vision_fn, "figure", metadata)
         entry = ledger.lookup(review_digest)
         if (entry and entry.get("reviewer") == "vision" and entry.get("vision_checked")
@@ -668,9 +788,37 @@ def inspect_figure(
             vision_status = labels[vision_code]
         else:
             vision_status = "unavailable"
+    elif override_vision_status is not None and str(override_vision_status).strip():
+        norm_ov = str(override_vision_status).strip().lower()
+        vision_status = norm_ov
+        if norm_ov in ("passed", "cached_pass"):
+            vision_code = 0
+        elif norm_ov in ("failed", "cached_fail"):
+            vision_code = 1
+        else:
+            vision_code = 2
+    elif vision_disabled:
+        vision_status = "disabled"
+        vision_code = 2
+    elif preserve_vision_status:
+        old_vs = str(old_entry.get("vision_status") or "").strip().lower()
+        old_manual = old_entry.get("manual_reviewed") is True
+        if old_vs in ("passed", "cached_pass", "disabled"):
+            vision_status = old_vs
+            if old_vs in ("passed", "cached_pass"):
+                old_vc = old_entry.get("vision_exit_code")
+                vision_code = int(old_vc) if old_vc in (0, 1, 2) else 0
+            else:
+                vision_code = 2
+        elif old_manual:
+            if old_vs and old_vs not in ("failed", "cached_fail"):
+                vision_status = old_vs
+                old_vc = old_entry.get("vision_exit_code")
+                if old_vc in (0, 2):
+                    vision_code = int(old_vc)
     if not mechanical_passed or vision_code == 1:
         exit_code = 1
-    elif vision_code == 2 and (require_vision or vision_fn is not None):
+    elif vision_code == 2 and vision_status != "disabled" and (require_vision or vision_fn is not None):
         exit_code = 2
     else:
         exit_code = 0
@@ -686,12 +834,13 @@ def inspect_figure(
             result,
             pdf_path=pdf_resolved,
             src_path=src_path,
-            track=track,
+            track=eff_track,
             title=title,
             caption=caption,
             template_id=template_id,
             palette=palette,
             placement=placement,
+            manual_reviewed=manual_reviewed,
         )
     return result
 
@@ -702,6 +851,7 @@ def backfill_unregistered_figures(ws: WorkspacePaths) -> list[str]:
         return []
     _, figs = read_figure_registry(ws.figures_registry_json)
     existing: set[str] = set(figs.keys())
+    vision_disabled = is_vision_disabled_for_workspace(ws)
 
     registered_now: list[str] = []
     for pdf in sorted(ws.figures_dir.glob("*.pdf")):
@@ -711,11 +861,16 @@ def backfill_unregistered_figures(ws: WorkspacePaths) -> list[str]:
         planned = _lookup_planned_figure_meta(ws, fid)
         stem = fid[4:] if fid.startswith("fig_") else fid
         src: Path | None = None
-        track = str(planned.get("track") or "matplotlib")
+        is_planned_mech = (
+            str(planned.get("kind") or "").strip().lower() == "mechanism"
+            or str(planned.get("track") or "").strip().lower() == "mechanism"
+        )
+        py_track = "mechanism" if is_planned_mech else "matplotlib"
+        track = str(planned.get("track") or py_track)
         for cand, trk in (
-            (ws.figures_dir / f"gen_{fid}.py", "matplotlib"),
-            (ws.figures_dir / f"gen_{stem}.py", "matplotlib"),
-            (ws.figures_dir / f"{fid}.py", "matplotlib"),
+            (ws.figures_dir / f"gen_{fid}.py", py_track),
+            (ws.figures_dir / f"gen_{stem}.py", py_track),
+            (ws.figures_dir / f"{fid}.py", py_track),
             (ws.figures_dir / f"{fid}.tex", "tikz"),
             (ws.figures_dir / f"{fid}.html", "html_katex"),
         ):
@@ -731,6 +886,7 @@ def backfill_unregistered_figures(ws: WorkspacePaths) -> list[str]:
             track=track,
             vision_fn=None,
             require_vision=False,
+            vision_disabled=vision_disabled,
             update_registry=True,
             title=str(planned.get("title") or ""),
             caption=str(planned.get("caption_draft") or ""),

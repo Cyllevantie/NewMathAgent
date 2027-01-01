@@ -56,6 +56,21 @@ TurnExecutor = Callable[..., TurnResult]
 TrackResult = tuple[JudgeVerdictStatus, list[JudgeIssue], str]
 logger = logging.getLogger(__name__)
 _CONFLICT = "结论与重大或阻断问题矛盾，需复核。"
+DEFAULT_JUDGE_TRACK_TIMEOUT_S = 1_200
+
+
+def _judge_track_timeout_s(explicit: int | None = None) -> int:
+    if explicit is not None and explicit > 0:
+        return int(explicit)
+    raw = os.environ.get("NMA_JUDGE_TRACK_TIMEOUT_S", "").strip()
+    if raw:
+        try:
+            parsed = int(raw)
+            if parsed >= 60:
+                return parsed
+        except ValueError:
+            pass
+    return DEFAULT_JUDGE_TRACK_TIMEOUT_S
 
 
 def is_transient_model_request_failure(text: str) -> bool:
@@ -83,18 +98,36 @@ def review_format_problem(name: str, issues: list[JudgeIssue], summary: str) -> 
     return ""
 
 READ_ONLY_PROMPT = (
-    "Current directory is work/. Resolve work/ paths from here without repeating the prefix.\n"
+    "Current directory is work/. Resolve all relative paths directly from here "
+    "(e.g. reports/..., paper/..., code/..., figures/..., results/...) — NEVER prepend 'work/' "
+    "and NEVER read files outside this workspace's work/ directory "
+    "(except the exact read-only rubric/template guide paths explicitly listed in your track instructions below).\n"
     "Use Read, Grep and Glob only. Shell commands and writes are unavailable. "
     "Use reports/TASK_CONTRACT.json for the problem statement and constraints. "
     "Do not open PDFs or binary source files. Review the text artifacts for your assigned track. "
     "Read each required range once. Reopen it only to resolve a concrete discrepancy. "
     "Cite the location and evidence for each failure. If evidence is insufficient return UNVERIFIED. "
     "A FAIL requires a nonempty issues array with a concrete location and correction. "
+    "Keep the JSON verdict concise: report at most the top 8 highest-impact blocker/major findings per track "
+    "(merge repeated occurrences of the same root defect into one issue with representative locations) "
+    "and keep each description and suggestion brief (<=200 chars) so output never truncates. "
     "Return the verdict once the checks are complete.\n"
 )
 
+_U2_OWNERSHIP_BOUNDARY = (
+    "Ownership boundary: U1 upstream artifacts (reports/TASK_CONTRACT.json, reports/INTAKE_REPORT.md, "
+    "reports/DATA_PROFILE.json, reports/LITERATURE_LEDGER.json) are READ-ONLY and locked by upstream_guard; "
+    "U2 CANNOT edit them. Emit blocker/major issues ONLY for defects fixable inside U2-owned artifacts "
+    "(reports/MODEL_DESIGN.md, reports/DERIVATION_LEDGER.md, reports/DERIVATION_INDEX.json, "
+    "reports/MODEL_PROBES.json, reports/models/*.md, reports/U2_DIGEST.json). If an upstream U1 artifact "
+    "contains a transcription typo or stale quote that U2 has explicitly reconciled with verified "
+    "physical/source evidence inside U2-owned reports (and noted in reports/U2_DIGEST.json), report it as "
+    "severity 'advisory' (never blocker/major) rather than failing U2 for a read-only upstream file.\n"
+)
+
 _U2_SCHEMA = (
-    "Status rule: if any issue has severity blocker or major, status MUST be FAIL (never PASS or ADVISORY).\n"
+    _U2_OWNERSHIP_BOUNDARY
+    + "Status rule: if any issue has severity blocker or major, status MUST be FAIL (never PASS or ADVISORY).\n"
     "Return strict JSON: {\"status\": \"PASS|FAIL|ADVISORY|UNVERIFIED\", "
     "\"summary\": \"...\", \"issues\": [{\"code\": \"...\", \"location\": \"...\", "
     "\"severity\": \"blocker|major|minor|advisory\", \"description\": \"...\", \"suggestion\": \"...\"}]}"
@@ -102,30 +135,33 @@ _U2_SCHEMA = (
 _U2_TRACKS = [
     (
         "proof_counterexample",
-        "Read-only audit of U2 mathematical derivations and proofs in work/reports/DERIVATION_LEDGER.md "
-        "and DERIVATION_INDEX.json. Check step validity and seek counterexamples. Cite exact eq_ids.\n"
+        "Read-only audit of U2 mathematical derivations and proofs in reports/DERIVATION_LEDGER.md "
+        "and reports/DERIVATION_INDEX.json. Check step validity and seek counterexamples. Cite exact eq_ids.\n"
         + _U2_SCHEMA,
     ),
     (
         "task_mechanism",
-        "Read-only audit of U2 model formulation in work/reports/MODEL_DESIGN.md and work/reports/MODEL_PROBES.json "
-        "against work/reports/TASK_CONTRACT.json for problem fidelity, constraints, and physical soundness. "
+        "Read-only audit of U2 model formulation in reports/MODEL_DESIGN.md and reports/MODEL_PROBES.json "
+        "against reports/TASK_CONTRACT.json for problem fidelity, constraints, and physical soundness. "
         "Check assumption rigor: (1) where problem statements leave discretization/input-hold (e.g., ZOH vs linear "
         "interpolation), filtering order, or boundary/contact/restitution mechanisms unspecified yet influential, verify "
         "MODEL_PROBES.json compares >=2 candidate formulations with physical/data justification rather than locking an "
         "untested initial choice; (2) if a probe shows domain overshoot or conservation anomalies, verify U2 checked "
         "input discretization, conservation/impulse balance, signs, and initial conditions before adding ad-hoc "
         "clamping or unprovided physical parameters; (3) flag major when a main answer depends heavily on an unprovided "
-        "parameter without conditional framing.\n"
+        "parameter without conditional framing; (4) for open-ended/data-free modeling problems (no measured data "
+        "table supplied), flag major if U2 abdicates quantitative modeling by marking all sub-questions "
+        "`not_identifiable` without specifying a physically grounded synthetic benchmark / parametric-sweep "
+        "protocol (explicitly labeled synthetic/benchmark) for U3 numerical verification.\n"
         + _U2_SCHEMA,
     ),
     (
         "cross_question_symbols",
         "Read-only audit of cross-question symbol consistency, time windows, units, and innovation "
-        "feasibility across U2 modeling files. Cross-check work/reports/U2_DIGEST.json against "
-        "work/reports/models/q*.md, work/reports/models/shared_assumptions.md, "
-        "work/reports/models/shared_symbols.md, work/reports/MODEL_DESIGN.md and "
-        "work/reports/MODEL_PROBES.json. Report contradictory conclusions with both locations.\n"
+        "feasibility across U2 modeling files. Cross-check reports/U2_DIGEST.json against "
+        "reports/models/q*.md, reports/models/shared_assumptions.md, "
+        "reports/models/shared_symbols.md, reports/MODEL_DESIGN.md and "
+        "reports/MODEL_PROBES.json. Report contradictory conclusions with both locations.\n"
         + _U2_SCHEMA,
     ),
 ]
@@ -364,10 +400,16 @@ class IndependentJudgeRunner:
         role_key: str,
         track_name: str,
         prompt: str,
-        timeout_s: int = 3_600,
+        timeout_s: int | None = None,
         effort_override: str = "",
     ) -> TrackResult:
-        prompt = READ_ONLY_PROMPT + prompt
+        effective_timeout = _judge_track_timeout_s(timeout_s)
+        work_root_posix = str(self.ws.work_dir.resolve()).replace("\\", "/")
+        prompt = (
+            READ_ONLY_PROMPT
+            + f"Strict workspace work/ root (NEVER read parent/sibling workspaces or repo-root work/): {work_root_posix}\n"
+            + prompt
+        )
         short_role = role_key.split(":", 1)[1] if ":" in role_key else role_key
         runner = self.runner
         if runner is None and self._turn_executor is None:
@@ -425,7 +467,7 @@ class IndependentJudgeRunner:
                 api_key=route_key,
                 disallowed_tools=READ_ONLY_DISALLOWED_TOOLS,
                 proxy=self.profile.proxy,
-                timeout_s=timeout_s,
+                timeout_s=effective_timeout,
                 cancel_event=self.cancel_event,
                 on_process_start=self._on_process_start,
                 on_process_exit=self._on_process_exit,
@@ -534,7 +576,14 @@ class IndependentJudgeRunner:
             # Run read-only tracks one at a time: each ZCode CLI process holds ~300 MB
             # resident memory, so three concurrent judges can push a 16 GB host into swap.
             for name, prompt in pending:
+                if interrupted.is_set() or (self.cancel_event and self.cancel_event.is_set()):
+                    break
                 by_track[name] = run_track(name, prompt)
+                if interrupted.is_set() or (self.cancel_event and self.cancel_event.is_set()):
+                    break
+            for name, _ in pending:
+                if name not in by_track:
+                    by_track[name] = ("unavailable", [], "评审中断，恢复时重新核验该轨道。")
             # Retry malformed/self-contradictory verdicts across U2/U3/U5 (even if multiple tracks
             # hit _CONFLICT in the same round). For P1-38, allow a non-outage request failure or
             # unparseable verdict to retry once even when another track already returned
@@ -583,7 +632,7 @@ class IndependentJudgeRunner:
                         format_failures.append((name, prompt, retry_fmt))
 
                 for name, prompt, retry_fmt in format_failures:
-                    if self.cancel_event and self.cancel_event.is_set():
+                    if interrupted.is_set() or (self.cancel_event and self.cancel_event.is_set()):
                         break
                     _, issues, _ = by_track[name]
                     retry_prompt = prompt + (
@@ -606,7 +655,7 @@ class IndependentJudgeRunner:
                     and not (self.cancel_event and self.cancel_event.is_set())
                 ):
                     for name, prompt in request_failures:
-                        if self.cancel_event and self.cancel_event.is_set():
+                        if interrupted.is_set() or (self.cancel_event and self.cancel_event.is_set()):
                             break
                         retry_effort = self._lower_retry_effort(unit, role_key)
                         if self._on_progress:
@@ -719,20 +768,26 @@ class IndependentJudgeRunner:
         ]
         prompt = (
             "Read-only code fidelity, validator rigor, and cross-question numeric handoff audit for U3 BEFORE robustness freeze.\n"
-            "Verify every eq_id in work/reports/DERIVATION_INDEX.json matches its actual implementation in "
-            "work/code/*.py and verify cross-question outputs/magnitudes in work/results/registry.json.\n"
+            "Verify every eq_id in reports/DERIVATION_INDEX.json matches its actual implementation in "
+            "code/*.py and verify cross-question outputs/magnitudes in results/registry.json.\n"
             "Also audit U3-owned verification and solver rigor:\n"
-            "1. Validator rigor (work/results/validation-spec.json and custom validator scripts in work/code/): flag "
+            "1. Validator rigor (results/validation-spec.json and custom validator scripts in code/): flag "
             "as major if the validator hardcodes a current-model numerical phenomenon (not a problem requirement) as a "
             "pass condition, skips independent recomputation of primary trajectories/objectives from raw inputs (e.g. "
             "only checks algebraic identities or trusts saved solver arrays), or lacks a negative/mutation self-check.\n"
-            "2. Anti-hardcoding (work/code/problem_*.py): for detection, segmentation, or time/space localization tasks, "
+            "2. Anti-hardcoding (code/problem_*.py): for detection, segmentation, or time/space localization tasks, "
             "flag as major if official solver outputs hardcode fixed intervals/indices discovered during exploration "
             "instead of detecting boundaries from data and passing shift/permutation invariance checks.\n"
             "3. Perturbation & threshold fidelity (knife-edge scripts and reports/KNIFE_EDGE_SCREEN.json): verify "
             "declared percentage perturbations match actual scale factors (e.g. -5% uses 0.95, never 1/1.05), "
             "bidirectional claims test both signs, and any qualitative threshold/classification flip is disclosed "
             "with a narrowed scope_note.\n"
+            "4. Quantitative substance on open/data-free problems: flag as major if results/q*.json or "
+            "results/registry.json abdicates quantitative computation (e.g., all sub-questions return "
+            "status='not_identifiable' / objective=null or only degenerate meta-counts like unsupported_numeric_outputs=0) "
+            "instead of running reproducible synthetic/parametric benchmark simulations (explicitly labeled "
+            "synthetic/benchmark, never disguised as observed field measurements) that populate results/ for downstream "
+            "analysis and plotting.\n"
             "Ownership boundary: U1/U2 upstream documents (reports/TASK_CONTRACT.json, reports/MODEL_DESIGN.md, "
             "reports/DERIVATION_LEDGER.md, reports/DERIVATION_INDEX.json, reports/MODEL_PROBES.json, "
             "reports/models/*.md, reports/U2_DIGEST.json) are READ-ONLY and locked by upstream_guard; U3 CANNOT edit them. "
@@ -770,25 +825,42 @@ class IndependentJudgeRunner:
         tracks = [
             (
                 "transcription_check",
-                "Read-only Wave 1 audit: verify formulas and numeric values in work/paper/**/*.tex accurately "
-                "transcribe work/reports/DERIVATION_LEDGER.md and work/reports/DATA_FREEZE.json without inventing "
-                "unverified claims. Also verify evidence-to-claim scope against work/reports/KNIFE_EDGE_SCREEN.json, "
-                "work/reports/ROBUSTNESS_REPORT.md, and work/code/problem_*.py: flag major if unidirectional "
+                "Read-only Wave 1 audit: verify formulas and numeric values in paper/**/*.tex accurately "
+                "transcribe reports/DERIVATION_LEDGER.md and reports/DATA_FREEZE.json without inventing "
+                "unverified claims. Also verify evidence-to-claim scope against reports/KNIFE_EDGE_SCREEN.json, "
+                "reports/ROBUSTNESS_REPORT.md, and code/problem_*.py: flag major if unidirectional "
                 "perturbations are claimed as bidirectional ±, if a threshold/decision flip is omitted from stated "
                 "robustness claims, or if hardcoded intervals are described as automatic data-driven detection.\n"
+                "Ownership boundary: code/**, results/**, figures/**, and all upstream U1-U4 reports "
+                "(reports/TASK_CONTRACT.json, reports/MODEL_DESIGN.md, reports/DERIVATION_LEDGER.md, "
+                "reports/DERIVATION_INDEX.json, reports/DATA_FREEZE.json, reports/KNIFE_EDGE_SCREEN.json, "
+                "reports/ROBUSTNESS_REPORT.md, reports/U1_DIGEST.json..U4_DIGEST.json, etc.) are READ-ONLY "
+                "and locked by upstream_guard for U5; U5 CANNOT edit them. U5 can only edit paper/** and "
+                "U5-owned reports (reports/AI_TOOL_USAGE.json, reports/SUBMISSION_MANIFEST.json, "
+                "reports/U5_DIGEST.json). Report blocker/major ONLY for paper-side transcription/overclaiming "
+                "defects fixable inside paper/** (or U5-owned reports); report findings that can ONLY be fixed "
+                "inside locked upstream code/results/reports as severity advisory (suggesting truthful paper-side "
+                "scope narrowing or an upstream focus_patch note where applicable).\n"
                 + schema_hint,
             ),
             (
                 "paper_cross_consistency",
                 "Read-only Wave 1 audit: verify cross-section symbol consistency, abstract-to-body numeric agreement, "
-                "and figure/table narrative consistency across work/paper/**/*.tex. When mechanism or force/schematic "
-                "figure sources exist in work/figures/ (e.g. *.tex, *.py, *.html), check that their coordinate "
-                "directions and equation/force/flux sign conventions match the body equations.\n"
-                "Ownership boundary: work/figures/** is U4-owned and locked by upstream_guard for U5. U5 can only edit "
-                "work/paper/** (including paper/figures/* copies, captions and body text). Report findings that can "
-                "ONLY be fixed inside work/figures/** as severity advisory with a concrete paper-side mitigation "
-                "(local paper/figures patch, caption/text note); report blocker/major only for defects fixable "
-                "inside work/paper/** or work/reports/**.\n"
+                "and figure/table narrative consistency across paper/**/*.tex. When mechanism or force/schematic "
+                "figure sources exist in figures/ (e.g. *.tex, *.py, *.html), check that their coordinate "
+                "directions and equation/force/flux sign conventions match the body equations. Also check figure "
+                "coverage against reports/FIGURE_PLAN.json and figures/registry.json: flag as major if "
+                "approved main/P1 figures were silently omitted from paper/**/*.tex leaving a multi-question "
+                "paper with almost no figures or zero quantitative result exhibits.\n"
+                "Ownership boundary: figures/** and all upstream U1-U4 reports (reports/TASK_CONTRACT.json, "
+                "reports/MODEL_DESIGN.md, reports/DERIVATION_LEDGER.md, reports/DATA_FREEZE.json, "
+                "reports/FIGURE_PLAN.json, reports/U1_DIGEST.json..U4_DIGEST.json, etc.) are READ-ONLY and "
+                "locked by upstream_guard for U5. U5 can only edit paper/** (including paper/figures/* copies, "
+                "captions and body text) and U5-owned reports (reports/AI_TOOL_USAGE.json, "
+                "reports/SUBMISSION_MANIFEST.json, reports/U5_DIGEST.json). Report findings that can ONLY be "
+                "fixed inside locked figures/** or locked upstream reports as severity advisory (noting the "
+                "upstream discrepancy cleanly and suggesting a paper-side mitigation where applicable); report "
+                "blocker/major ONLY for defects fixable inside paper/** (or U5-owned reports).\n"
                 + schema_hint,
             ),
         ]
@@ -807,17 +879,89 @@ class IndependentJudgeRunner:
 
         return resolve_contest_identity(self.ws.work_dir, project_json=self.ws.project_json, default_lang="")
 
+    def _included_reference_paths(self, root_md: Path) -> list[str]:
+        """Resolve explicit ``<!-- @include: skills/... -->`` sub-spec paths under skills_dir."""
+        if not root_md.is_file():
+            return []
+        skills_root = self.app_paths.skills_dir.resolve()
+        out: list[str] = []
+        seen: set[Path] = set()
+        try:
+            text = root_md.read_text(encoding="utf-8")
+        except OSError:
+            return []
+        for rel in re.findall(r"<!--\s*@include:\s*(skills/[^>\s]+\.md)\s*-->", text):
+            target = (skills_root / rel.removeprefix("skills/")).resolve()
+            if target in seen or not target.is_file():
+                continue
+            if skills_root != target and skills_root not in target.parents:
+                continue
+            seen.add(target)
+            out.append(str(target).replace("\\", "/"))
+        return out
+
+    def _u5_mechanical_layout_context(self, *, is_en: bool) -> str:
+        """Supply text-only pagination context from paper/page-map.json so Wave 2 never stalls on PDF rules."""
+        page_map_path = self.ws.paper_dir / "page-map.json"
+        page_info = ""
+        if page_map_path.is_file():
+            try:
+                pm = json.loads(page_map_path.read_text(encoding="utf-8-sig"))
+                spans = pm.get("spans") if isinstance(pm, dict) else None
+                if isinstance(spans, list) and spans:
+                    compact_spans = [
+                        f"{s.get('kind')}:p{s.get('first')}-{s.get('last')}"
+                        for s in spans if isinstance(s, dict)
+                    ]
+                    page_info = ", ".join(compact_spans[:12])
+            except (OSError, ValueError):
+                page_info = ""
+        if is_en:
+            status_note = (
+                f"Current paper/page-map.json spans: [{page_info}]."
+                if page_info
+                else "paper/page-map.json is not finalized yet (Wave 2 runs before post-compile PDF layout verification)."
+            )
+            return (
+                "\nScope boundary (text-only audit — NO PDF reading): "
+                "PDF physical pagination (counted pages <=25, Summary fitting on physical page 1, References <=1 page, "
+                "PDF metadata/fonts, margins) is verified deterministically by post-compile mechanical gates "
+                "(measure_layout, mcm_pdf_preflight, publication), NOT by this Wave 2 audit. "
+                + status_note
+                + " NEVER return UNVERIFIED merely because you cannot open PDFs; audit the LaTeX and JSON/Markdown "
+                "text artifacts under paper/ and reports/ directly.\n"
+            )
+        status_note = (
+            f"当前 paper/page-map.json 分页快照：[{page_info}]。"
+            if page_info
+            else "当前尚未生成最终 paper/page-map.json（Wave 2 在终验排版之前执行）。"
+        )
+        return (
+            "\n范围边界（仅审文本源码，禁读 PDF）："
+            "PDF 物理分页与版式指标（摘要 ≤1 页、正文 ≤30 页、页边距/字体/元数据）由后续编译与机械终验门禁"
+            "（measure_layout / publication / pdf_fonts）确定性核验，不由本轮文本审稿承担。"
+            + status_note
+            + " 严禁因无法打开 PDF 而返回 UNVERIFIED，请直接基于 paper/ 与 reports/ 下的文本文件给出结论。\n"
+        )
+
     def run_u5_judge_wave2(self, *, round_index: int = 1, resume: bool = False) -> JudgeVerdict:
         """Gate 3 Wave 2 (U5, fresh read-only): style, compliance, and presentation bound to subject_digest."""
         subject_files = [p for p in _all_work_files(self.ws) if p.startswith(("paper/", "reports/", "figures/registry.json"))]
         template, language = self._u5_contest_identity()
         if language == "en" or template in ("mcm", "apmcm"):
+            from lib.paper_profile import normalize_template_id
+
+            norm_tpl = normalize_template_id(template or "mcm").strip().lower()
+            if norm_tpl in ("icm", "mcm/icm", "mcm_icm", "mcm-icm", "mcm_en", "en/mcm") or "/" in norm_tpl or "\\" in norm_tpl or ".." in norm_tpl:
+                norm_tpl = "apmcm" if "apmcm" in norm_tpl else "mcm"
             craft_file = self.app_paths.skills_dir / "_references" / "english_writing_craft.md"
             craft_ref = str(craft_file.resolve()).replace("\\", "/") if craft_file.is_file() else "skills/_references/english_writing_craft.md"
-            guide_file = self.app_paths.contest_template_dir(template or "mcm") / "writing_guide.md"
+            craft_sub_refs = self._included_reference_paths(craft_file)
+            guide_file = self.app_paths.contest_template_dir(norm_tpl or "mcm") / "writing_guide.md"
             guide_ref = str(guide_file.resolve()).replace("\\", "/") if guide_file.is_file() else "templates/<contest>/writing_guide.md"
+            permitted_refs = ", ".join([craft_ref, guide_ref, *craft_sub_refs])
             outline_block = ""
-            if str(template or "mcm").lower() == "mcm":
+            if str(norm_tpl or "mcm").lower() == "mcm":
                 try:
                     from lib.paper_structure.outline import load_outline
                     oo = load_outline(self.ws.root) or load_outline(self.ws.work_dir)
@@ -825,20 +969,23 @@ class IndependentJudgeRunner:
                     oo = None
                 if oo:
                     outline_block = (
-                        "\nAuthoritative outline.json contract (read work/paper/outline.json for full details): "
+                        "\nAuthoritative outline.json contract (read paper/outline.json for full details): "
                         + json.dumps(oo, ensure_ascii=False) + "\n"
                     )
             prompt = (
-                f"Read-only Wave 2 semantic and craft audit of work/paper/**/*.tex for an English {template or 'MCM/ICM'} paper "
-                f"against {craft_ref} (read it; its english/*.md chapter specs are canonical) and {guide_ref}. "
+                f"Read-only Wave 2 semantic and craft audit of paper/**/*.tex for an English {template or 'MCM/ICM'} paper "
+                f"against {craft_ref} (and its linked english/*.md chapter specs) and {guide_ref}. "
+                f"Permitted read-only reference files outside work/ (only these exact rubric/guide paths): {permitted_refs}. "
                 "Do not request changes to verified frozen numbers; do NOT apply Chinese-contest rules "
                 "(no n+2 paragraph count or n+2 labels, no 针对问题N wording, no GB/T [J] reference style — flag [J] tags for fixing, never use them). "
-                "Official compliance: counted pages <=25 (Summary, Contents if present, body, References and Appendices counted; Report on Use of AI after counted pages and uncounted), "
-                "Summary fits on ONE physical page 1, English-only and anonymous (including PDF metadata and Team # signature), zero formulas in deliverable documents. "
-                "Project policies (label as project policy, never COMAP official rules): References <=1 page for MCM, Contents kept by default. "
+                "Official compliance (text-verifiable items here; physical PDF pagination/metadata are checked by mechanical gates): "
+                "English-only and anonymous (Team # signature only, no school/author names), zero formulas in deliverable documents, "
+                "Report on Use of AI placed after References/Appendices. "
+                "Project policies (label as project policy, never COMAP official rules): References <=1 page for MCM (checked mechanically), Contents kept by default. "
                 "For MCM, paper/outline.json is the structure contract: task sections, titles, recipe subsections and requested_documents come from it — "
                 "NOT a fixed 7-step chain and NOT fixed boilerplate subsections. Mechanical heading checks are ALREADY enforced by gates; "
                 "do NOT repeat mechanical lint/structure findings — focus on semantics, argument quality and evidence."
+                + self._u5_mechanical_layout_context(is_en=True)
                 + outline_block +
                 "Audit dimensions (cite exact file, section name and quote the original sentence or outline field for EVERY issue; never give a verdict without quoted evidence):\n"
                 "1. WRITE-E-01 Direct-English integrity: idiomatic direct English (no translationese like based on this basis, can be able to, more better, reflects the rationality of), "
@@ -858,10 +1005,11 @@ class IndependentJudgeRunner:
                 "7. WRITE-E-07 sensitivity & error analysis: perturbation range with reason, quantified change, mechanism/threshold, decision boundary/consequence; distinguishes numerical error, estimation error and decision robustness (small residual alone != policy robustness); failure regimes reported honestly.\n"
                 "8. WRITE-E-08 evaluation: strengths evidence-linked (NEVER require strengths count > limitations count — explicitly forbidden); limitations mechanism->consequence/scope->mitigation, no due to time constraints; further discussion concrete.\n"
                 "9. WRITE-E-09 deliverable documents (when in outline/TASK_CONTRACT): right document type and audience, actionable actor/threshold/timeline/cost/KPI/rollback, numbers consistent with body, anonymous Team #. Formula presence = blocker; wrong audience = major.\n"
-                "10. WRITE-E-10 references & AI report: consistent English style (note [J] GB/T tags with IEEE/APA example), closed citations, AI disclosure consistent with AI_TOOL_USAGE.json (not NumPy/MATLAB). If References exceed 1 page label as project policy References <=1 page, not official COMAP rule.\n"
+                "10. WRITE-E-10 references, appendix code hygiene & AI report: consistent English style (note [J] GB/T tags with IEEE/APA example), closed citations, AI disclosure consistent with AI_TOOL_USAGE.json (not NumPy/MATLAB). If References exceed 1 page label as project policy References <=1 page, not official COMAP rule. "
+                "Appendix code listings (including paper/code-listings.tex) MUST include ONLY core modeling/solver scripts; flag major if internal gate/audit/verification scripts (validate_results.py, audit_constraints.py, knife_edge*.py, compute_receipts.py, register_metrics.py, freeze_results.py, check_robustness.py, verify_freeze.py) are listed in the appendix.\n"
                 "11. De-AI evidence rubric (minor/advisory only): repetitive paragraph-end summaries, contrast overuse or dense bolding — NEVER flag words like delve/robust/only on their own.\n"
                 "Severity calibration (STRICT): blocker/major ONLY for high-confidence official-rule violations, missing task answers, falsified/unverified citations or numbers, Summary lacking task/quantified results, "
-                "deliverable document order/anchor/audience errors or unrequested Memo residue, or core equations unexplained. Use minor/advisory for word counts, paragraph length, formula trailing punctuation, Firstly, passive voice, bolding counts, phrasing — style items must NEVER be marked major. "
+                "deliverable document order/anchor/audience errors or unrequested Memo residue, internal gate/audit scripts embedded in appendix listings, or core equations unexplained. Use minor/advisory for word counts, paragraph length, formula trailing punctuation, Firstly, passive voice, bolding counts, phrasing — style items must NEVER be marked major. "
                 "Every issue MUST include evidence_quote (verbatim sentence or outline field) proving the defect; otherwise omit it.\n"
                 "Return strict JSON: {\"status\": \"PASS|FAIL|ADVISORY|UNVERIFIED\", \"summary\": \"...\", "
                 "\"issues\": [{\"code\": \"WRITE-E-xx\", \"location\": \"file:section/line\", \"severity\": \"blocker|major|minor|advisory\", "
@@ -870,8 +1018,10 @@ class IndependentJudgeRunner:
         else:
             craft_file = self.app_paths.skills_dir / "_references" / "writing_craft.md"
             craft_ref = str(craft_file.resolve()).replace("\\", "/") if craft_file.is_file() else "skills/_references/writing_craft.md"
+            craft_sub_refs = self._included_reference_paths(craft_file)
+            permitted_refs = ", ".join([craft_ref, *craft_sub_refs])
             plan_file = self.ws.paper_dir / "paper-plan.json"
-            plan_ref = str(plan_file.resolve()).replace("\\", "/") if plan_file.is_file() else "work/paper/paper-plan.json"
+            plan_ref = "paper/paper-plan.json"
             plan_summary = ""
             if plan_file.is_file():
                 try:
@@ -893,13 +1043,15 @@ class IndependentJudgeRunner:
                 except Exception:
                     plan_summary = "\n(Warning: paper-plan.json exists but could not be parsed for inline summary; read it directly.)\n"
             prompt = (
-                f"Read-only Wave 2 audit of work/paper/**/*.tex against {craft_ref} (read it first, including its inlined "
-                f"writing/*.md chapter specs) and the per-paper contract {plan_ref} (read it too). "
+                f"Read-only Wave 2 audit of paper/**/*.tex against {craft_ref} (and its linked writing/*.md chapter specs) "
+                f"and the per-paper contract {plan_ref} (read it too). "
+                f"Permitted read-only reference files outside work/ (only these exact rubric/guide paths): {permitted_refs}. "
                 "Do not request changes to verified frozen numbers. "
                 "Official CUMCM rules win over everything: abstract <=1 page, body (incl. standalone-page AI statement + references) <=30 pages, "
-                "appendix unlimited with runnable source code and materials list, AI statement starts a new page before references using official wording. "
+                "appendix unlimited with core modeling/solver source code and materials list, AI statement starts a new page before references using official wording. "
                 "Top-level chapter order is fixed; each problem's internal subsections are governed by paper-plan.json (NOT fixed 4 or 5 subsections). "
                 "Natural body fill target is 26-29 pages (ceiling 30) by keeping high-value core figures in the main body and deepening modeling/result analysis — NEVER pad with fluff or redundant tables."
+                + self._u5_mechanical_layout_context(is_en=False)
                 + plan_summary +
                 "Report every defect with code, location, description and suggestion:\n"
                 "- WRITE-04/05/06/07/18 abstract: recommend n+2 or compact n+1 paragraphs where every problem is clearly identifiable; "
@@ -948,9 +1100,12 @@ class IndependentJudgeRunner:
                 "flag chapter 6 exceeding ~2 pages, duplicating Ch5 result summary tables, or repeating identical data in both a full table and a figure.\n"
                 "- WRITE-20 evaluation/appendix/compliance: strengths 2-4 soft count with numeric evidence, weaknesses 1-3 (ignored mechanism→ "
                 "bias direction/scope→fix, never 时间有限), extensions 1-3 concrete scenarios (no forced counts); appendix and materials_list "
-                "roles ENABLED (cannot be disabled), appendix has complete runnable source code and chapter references, materials list "
-                "matches support package; no placeholders/TODO/workflow traces; body <=30 pages, abstract <=1 page.\n"
-                "- OPTIONAL PACKAGES: user selection means available, not mandatory; flag forced/unnecessary package use that adds no clarity.\n"
+                "roles ENABLED (cannot be disabled), appendix includes ONLY concise core modeling/solver source code (e.g. preprocess/problem_*/solver*.py) "
+                "and chapter references — flag major if internal validation/gate/audit/receipt scripts (validate_results.py, audit_constraints.py, "
+                "knife_edge*.py, compute_receipts.py, register_metrics.py, freeze_results.py, check_robustness.py, verify_freeze.py) are embedded in appendix listings (bloating PDF and leaking internal jargon); "
+                "materials list matches support package; no placeholders/TODO/workflow traces.\n"
+                "- OPTIONAL PACKAGES: user selection means enabled for organic use; encourage using high-value enabled macros where content fits "
+                "(e.g. \\corebox, algorithm2e, siunitx, \\notedtable, tcolorbox), flag forced/unnecessary niche package use that adds no clarity.\n"
                 "Do not repeat mechanical prose_lint findings unless still present; do not invent numeric inconsistencies.\n"
                 "Status rule: if any issue has severity blocker or major, status MUST be FAIL (never PASS or ADVISORY)."
                 "\nReturn strict JSON: {\"status\": \"PASS|FAIL|ADVISORY|UNVERIFIED\", \"summary\": \"...\", "

@@ -311,7 +311,7 @@
 % 缩进也机械保证：一级列表 = 首行缩进两格、折行顶格（与正文段落同款），
 % 这样写手写裸 `\begin{enumerate}` 也是对的 —— 不依赖它在每个 section 里记得带选项。
 % 二级列表保留缩进（否则嵌套列表会跟一级齐平、层次看不出来）。
-\setlist[enumerate,1]{leftmargin=0pt,labelindent=2em,labelwidth=*,align=left,labelsep=0.5em}
+\setlist[enumerate,1]{wide=2em,labelsep=0.5em}
 \setlist[enumerate,2]{leftmargin=2em,itemindent=0pt,labelsep=0.5em}
 % 断行参数：emergencystretch 取 3.5em 时，一旦某段排不下，TeX 会把整段每一行都拉松，
 % 「优点一」那行汉字间距会达 2.62pt（全文正常中位数 0.12pt），非常扎眼。

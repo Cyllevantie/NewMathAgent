@@ -8,6 +8,7 @@ from typing import Any, Sequence
 
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile, utc_now_iso
+from core.figures.artist_session import resolve_workspace_lang
 from core.figures.checker import contest_page_limit, contest_page_width
 from core.figures.color_context import resolve_effective_color_context
 from core.figures.plan_contract import load_figure_plan, save_figure_plan, stage_plan_template_references
@@ -58,7 +59,7 @@ Return ONLY valid JSON with this schema (no prose outside JSON):
 {{
   "palette_id": "<chosen paper base discrete palette id>",
   "cmap_id": "<chosen paper default continuous/diverging colormap id>",
-  "visual_tone_summary": "<2-sentence paper-wide visual coordination rule in Chinese>",
+  "visual_tone_summary": "<2-sentence paper-wide visual coordination rule in {prose_lang}>",
   "figures": [
     {{
       "fig_id": "fig_roadmap",
@@ -67,7 +68,7 @@ Return ONLY valid JSON with this schema (no prose outside JSON):
       "placement": "main",
       "panel_spec": "single",
       "section": "problem_analysis",
-      "title": "<short Chinese title>",
+      "title": "<short {prose_lang} title>",
       "caption_draft": "<concise noun-phrase caption without 图X/Fig.X>",
       "claim": "<overall methodology roadmap>",
       "width_mm": {full_w:.1f}
@@ -81,7 +82,7 @@ Return ONLY valid JSON with this schema (no prose outside JSON):
       "family": "<one of 空间与3D场|折线趋势|统计分布|矩阵关系|环形与网络|物理机理|分类对比>",
       "keywords": "<specific bilingual chart form & domain keywords>",
       "section": "<section name>",
-      "title": "<short Chinese title>",
+      "title": "<short {prose_lang} title>",
       "caption_draft": "<concise noun-phrase caption without 图X/Fig.X>",
       "claim": "<specific scientific conclusion shown by the figure>",
       "width_mm": {full_w:.1f},
@@ -104,7 +105,7 @@ Return ONLY valid JSON with this schema (no prose outside JSON):
     {{
       "table_id": "tab_1",
       "section": "<section name>",
-      "title": "<short Chinese table title>",
+      "title": "<short {prose_lang} table title>",
       "caption_draft": "<concise table caption without 表X/Table X>",
       "data_sources": ["work/results/..."],
       "columns": ["<col1>", "<col2>"],
@@ -229,7 +230,13 @@ def run_display_planner(
     if explicit_figures is not None:
         planned_figs = list(explicit_figures)
         planned_tables = list(existing.get("tables") or [])
-        tone_summary = f"全篇基调色板选用「{color_ctx.palette_name}」与色带「{color_ctx.cmap_name}」，各图可按数据语义灵活选用离散/连续/发散色带并保持图型零重复。"
+        if resolve_workspace_lang(ws).startswith("en"):
+            tone_summary = (
+                f"Use '{color_ctx.palette_name}' as the paper-wide discrete palette and '{color_ctx.cmap_name}' "
+                "as the default continuous colormap, adapting discrete/continuous/diverging encodings to data semantics with zero repeated primary chart forms."
+            )
+        else:
+            tone_summary = f"全篇基调色板选用「{color_ctx.palette_name}」与色带「{color_ctx.cmap_name}」，各图可按数据语义灵活选用离散/连续/发散色带并保持图型零重复。"
     elif profile is not None:
         context_text, result_files = _read_context_for_planner(ws)
         runner = ZCodeRunner(app_paths=app_paths)
@@ -250,6 +257,18 @@ def run_display_planner(
             ws_env_file=ws.env_file,
         )
         if resolved_key:
+            ws_lang = resolve_workspace_lang(ws)
+            is_en = ws_lang.startswith("en")
+            lang_directive = (
+                "\nLANGUAGE LOCK (ENGLISH CONTEST, lang='en'): EVERY `visual_tone_summary`, `title`, `caption_draft`, "
+                "`claim`, `first.chart_type`, `first.design_note`, `second.chart_type`, `second.design_note`, and table "
+                "`title` / `caption_draft` / `columns` MUST be written in 100% idiomatic academic English with ZERO Chinese/CJK "
+                "characters anywhere in the JSON fields; ONLY the canonical `family` enum values "
+                "(`空间与3D场|折线趋势|统计分布|矩阵关系|环形与网络|物理机理|分类对比`) use their fixed schema enum strings, "
+                "paired with explicit `kind` (`first_figure` / `mechanism` / `experiment`) + `track` (`html_katex` / `mechanism` / `matplotlib`).\n"
+                if is_en
+                else ""
+            )
             prompt = (
                 _DISPLAY_PLANNER_PROMPT.format(
                     full_w=full_w,
@@ -259,8 +278,10 @@ def run_display_planner(
                     palette_id=color_ctx.palette_id,
                     cmap_name=color_ctx.cmap_name,
                     cmap_id=color_ctx.cmap_id,
+                    prose_lang=("English" if is_en else "Chinese"),
                     **budget,
                 )
+                + lang_directive
                 + f"\nAvailable result files:\n"
                 + "\n".join(f"- {rf}" for rf in result_files)
                 + f"\n\nPaper & results context:\n{context_text[:9000]}"

@@ -5,11 +5,11 @@ from __future__ import annotations
 import base64
 import json
 import mimetypes
-import os
 import re
 import shutil
 import subprocess
 import tempfile
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Sequence
@@ -23,6 +23,7 @@ from core.figures.pdf_geometry import (
     check_pdf_geometry,
 )
 from core.runner.runtime_config import load_runtime, manual_executable
+from lib.utils.atomic_write import replace_with_retry
 _WINDOWS_BROWSERS = (
     Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
     Path(r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"),
@@ -119,18 +120,29 @@ def _parse_css_length_to_mm(value: float, unit: str) -> float:
     return value
 
 
-def _extract_declared_page_height_mm(html_text: str, width_mm: float, fallback_height_mm: float) -> float:
-    """Read custom @page height from artist HTML, keeping width fixed and height safely clamped."""
+def _extract_declared_page_size(html_text: str) -> tuple[float, float, str, str] | None:
+    """Parse ``@page { size: W H; }`` into ``(width_mm, height_mm, unit_w, unit_h)`` when present."""
     m = re.search(
         r"@page\s*\{[^}]*?\bsize\s*:\s*([0-9]+(?:\.[0-9]+)?)\s*(mm|cm|pt|px|in)\s+([0-9]+(?:\.[0-9]+)?)\s*(mm|cm|pt|px|in)",
         html_text,
         re.IGNORECASE | re.DOTALL,
     )
     if not m:
+        return None
+    u_w = m.group(2).lower().strip()
+    u_h = m.group(4).lower().strip()
+    decl_w = _parse_css_length_to_mm(float(m.group(1)), u_w)
+    decl_h = _parse_css_length_to_mm(float(m.group(3)), u_h)
+    return decl_w, decl_h, u_w, u_h
+
+
+def _extract_declared_page_height_mm(html_text: str, width_mm: float, fallback_height_mm: float) -> float:
+    """Read custom @page height from artist HTML, keeping width fixed and height safely clamped."""
+    parsed = _extract_declared_page_size(html_text)
+    if parsed is None:
         return max(48.0, min(225.0, float(fallback_height_mm)))
-    decl_w = _parse_css_length_to_mm(float(m.group(1)), m.group(2))
-    decl_h = _parse_css_length_to_mm(float(m.group(3)), m.group(4))
-    if decl_w > 10.0 and abs(decl_w - width_mm) > 8.0:
+    decl_w, decl_h, _, _ = parsed
+    if decl_w > 10.0 and abs(decl_w - width_mm) > 2.0:
         decl_h = decl_h * (width_mm / decl_w)
     return round(max(48.0, min(225.0, decl_h)), 2)
 
@@ -215,7 +227,9 @@ def _inject_page_width_and_palette(
     from core.figures.palette_engine import css_vars_block, derive_palette_tokens
 
     has_declared_page = bool(re.search(r"@page\s*\{", html_text, re.IGNORECASE))
-    fig_dims = None if has_declared_page else _extract_fig_px_dims(html_text)
+    declared_page = _extract_declared_page_size(html_text) if has_declared_page else None
+    has_fig_el = bool(re.search(r"""\bclass\s*=\s*["'][^"']*\bfig\b[^"']*["']""", html_text, re.IGNORECASE))
+    fig_dims = _extract_fig_px_dims(html_text) if (has_fig_el or not has_declared_page) else None
     target_w_px = width_mm * 96.0 / 25.4
     fit_css = ""
 
@@ -223,9 +237,12 @@ def _inject_page_width_and_palette(
     if fig_dims is not None:
         fw, fh = fig_dims
         if preserve_html_height or height_mm is None:
-            scale = target_w_px / fw
-            eff_height_mm = round(max(32.0, min(225.0, fh * scale * 25.4 / 96.0)), 2)
-            dx_px, dy_px = 0.0, 0.0
+            raw_scale = target_w_px / fw
+            eff_height_mm = round(max(32.0, min(225.0, fh * raw_scale * 25.4 / 96.0)), 2)
+            target_h_px = eff_height_mm * 96.0 / 25.4
+            scale = min(target_w_px / fw, target_h_px / fh)
+            dx_px = max(0.0, (target_w_px - fw * scale) / 2.0)
+            dy_px = max(0.0, (target_h_px - fh * scale) / 2.0)
         else:
             eff_height_mm = float(height_mm)
             target_h_px = eff_height_mm * 96.0 / 25.4
@@ -245,6 +262,30 @@ def _inject_page_width_and_palette(
             if (preserve_html_height or height_mm is None)
             else float(height_mm)
         )
+        if declared_page is not None:
+            decl_w_mm, decl_h_mm, _, _ = declared_page
+            needs_page_scale = decl_w_mm > 10.0 and decl_h_mm > 10.0 and (
+                abs(decl_w_mm - width_mm) > 2.0
+                or (not preserve_html_height and height_mm is not None and abs(decl_h_mm - eff_height_mm) > 2.0)
+            )
+            if needs_page_scale:
+                decl_w_px = decl_w_mm * 96.0 / 25.4
+                decl_h_px = decl_h_mm * 96.0 / 25.4
+                target_h_px = eff_height_mm * 96.0 / 25.4
+                scale = min(target_w_px / decl_w_px, target_h_px / decl_h_px)
+                dx_px = max(0.0, (target_w_px - decl_w_px * scale) / 2.0)
+                dy_px = max(0.0, (target_h_px - decl_h_px * scale) / 2.0)
+                off_x = dx_px / max(1e-6, scale)
+                off_y = dy_px / max(1e-6, scale)
+                fit_css = (
+                    f"html {{ display: block !important; min-height: 0 !important; min-width: 0 !important; "
+                    f"margin: 0 !important; padding: 0 !important; width: {width_mm:.2f}mm !important; "
+                    f"height: {eff_height_mm:.2f}mm !important; overflow: hidden !important; background: var(--canvas-bg, #ffffff) !important; }}\n"
+                    f"body {{ box-sizing: border-box !important; margin: {off_y:.2f}px 0 0 {off_x:.2f}px !important; "
+                    f"width: {decl_w_px:.2f}px !important; height: {decl_h_px:.2f}px !important; "
+                    f"min-width: 0 !important; min-height: 0 !important; overflow: hidden !important; "
+                    f"zoom: {scale:.5f} !important; }}"
+                )
     page_rule = f"@page {{ size: {width_mm:.2f}mm {eff_height_mm:.2f}mm; margin: 0; }}"
     updated = re.sub(r"@page\s*\{[^}]*\}", page_rule, html_text, count=1)
     if "@page" not in updated:
@@ -886,8 +927,24 @@ def audit_html_dom_and_norms(
     app_paths: AppPaths | None = None,
 ) -> dict[str, Any]:
     """Run fast headless-Chromium Live-DOM geometry (--geom-check) and print-norm (--norm-check) audit."""
+    def _dom_audit_fail(msg: str) -> dict[str, Any]:
+        return {
+            "ok": False,
+            "skipped": False,
+            "error": msg,
+            "issues": [
+                {
+                    "code": "dom_audit_failed",
+                    "severity": "major",
+                    "description": msg,
+                }
+            ],
+        }
+
+    if not html_path.is_file():
+        return _dom_audit_fail(f"HTML file not found for Live-DOM audit: {html_path}")
     browser = browser_executable or find_headless_browser(app_paths)
-    if not browser or not html_path.is_file():
+    if not browser:
         return {"ok": True, "skipped": True, "issues": []}
 
     rendered_html, eff_height_mm = _inject_page_width_and_palette(
@@ -920,6 +977,8 @@ def audit_html_dom_and_norms(
     profile_dir = Path(tempfile.mkdtemp(prefix="nma_dom_"))
     stdout_path = profile_dir / "dom_stdout.html"
     stderr_path = profile_dir / "dom_stderr.log"
+    returncode = 0
+    stderr_tail = ""
     try:
         cmd = [
             browser,
@@ -939,23 +998,42 @@ def audit_html_dom_and_norms(
         ]
         # Redirect stdout/stderr to files instead of pipes to prevent Windows Chrome child pipe hangs.
         with stdout_path.open("wb") as out_fp, stderr_path.open("wb") as err_fp:
-            subprocess.run(cmd, stdout=out_fp, stderr=err_fp, timeout=30, check=False)
+            proc = subprocess.run(cmd, stdout=out_fp, stderr=err_fp, timeout=30, check=False)
+        returncode = int(getattr(proc, "returncode", 0))
         dom_text = stdout_path.read_text(encoding="utf-8", errors="replace") if stdout_path.is_file() else ""
+        stderr_tail = stderr_path.read_text(encoding="utf-8", errors="replace")[-300:].strip() if stderr_path.is_file() else ""
+    except subprocess.TimeoutExpired as exc:
+        return _dom_audit_fail(f"Headless Chromium Live-DOM audit timed out after 30s: {exc}")
     except Exception as exc:
-        return {"ok": True, "skipped": True, "error": str(exc), "issues": []}
+        return _dom_audit_fail(f"Headless Chromium Live-DOM audit failed to execute: {exc}")
     finally:
         shutil.rmtree(stage_dir, ignore_errors=True)
         shutil.rmtree(profile_dir, ignore_errors=True)
 
+    if returncode != 0:
+        detail = f": {stderr_tail}" if stderr_tail else ""
+        return _dom_audit_fail(f"Headless Chromium Live-DOM audit exited with code {returncode}{detail}")
+
     m = re.search(r'<script[^>]*id="nma-audit-out"[^>]*>(.*?)</script>', dom_text, re.DOTALL | re.IGNORECASE)
     if not m:
-        return {"ok": True, "skipped": True, "issues": []}
+        detail = f" (stderr: {stderr_tail})" if stderr_tail else ""
+        return _dom_audit_fail(f"Headless Chromium Live-DOM audit produced no nma-audit-out payload{detail}")
     try:
         raw = json.loads(m.group(1))
-    except ValueError:
-        return {"ok": True, "skipped": True, "issues": []}
+    except ValueError as exc:
+        return _dom_audit_fail(f"Headless Chromium Live-DOM audit returned invalid JSON: {exc}")
+    if not isinstance(raw, dict):
+        return _dom_audit_fail("Headless Chromium Live-DOM audit returned non-object JSON payload.")
 
     issues: list[dict[str, Any]] = []
+    if raw.get("error"):
+        issues.append(
+            {
+                "code": "dom_audit_failed",
+                "severity": "major",
+                "description": f"Live-DOM audit script error: {raw.get('error')}",
+            }
+        )
     for ov in raw.get("overflows") or []:
         issues.append(
             {
@@ -1134,6 +1212,8 @@ def export_html_to_pdf(
     run_dom_audit: bool = False,
     max_aspect_ratio: float = 1.08,
     diagram_role_order: bool = True,
+    stamp_html_subject: bool = True,
+    pdf_keywords: str | None = None,
     browser_executable: str | None = None,
     app_paths: AppPaths | None = None,
 ) -> HtmlExportResult:
@@ -1236,38 +1316,46 @@ def export_html_to_pdf(
     # Stamp expected print width metadata; only trim trailing pages when they are visually blank.
     png_target = out_png.resolve() if out_png else out_pdf.with_suffix(".png")
     overflow_pages: list[int] = []
-    with pymupdf.open(str(out_pdf)) as doc:
-        if len(doc) > 1:
-            for idx in range(1, len(doc)):
-                page = doc[idx]
-                has_text = bool(page.get_text().strip())
-                has_images = bool(page.get_images(full=True))
-                has_drawings = bool(page.get_drawings())
-                pix = page.get_pixmap(dpi=48, colorspace=pymupdf.csGRAY)
-                has_pixels = any(sample < 245 for sample in pix.samples)
-                if has_text or has_images or has_drawings or has_pixels:
-                    overflow_pages.append(idx + 1)
-            if overflow_pages:
-                return HtmlExportResult(
-                    ok=False,
-                    pdf_path=str(out_pdf),
-                    png_path="",
-                    width_mm=float(width_mm),
-                    height_mm=float(eff_height_mm),
-                    min_font_pt=0.0,
-                    geometry_issues=[
-                        {"code": "nonempty_overflow_pages", "pages": overflow_pages}
-                    ],
-                    error=f"HTML 图件导出产生非空溢出页（第 {overflow_pages} 页），请调整布局后重试。",
-                )
-            doc.select([0])
-        meta = dict(doc.metadata or {})
-        meta["subject"] = f"nma:width_mm={width_mm:.2f};palette={palette}"
-        doc.set_metadata(meta)
-        tmp_pdf = out_pdf.with_suffix(".meta.pdf")
-        doc.save(str(tmp_pdf))
-        doc[0].get_pixmap(dpi=dpi).save(str(png_target))
-    os.replace(tmp_pdf, out_pdf)
+    tmp_pdf = out_pdf.with_name(f".{out_pdf.stem}.{uuid.uuid4().hex[:8]}.meta.pdf")
+    try:
+        with pymupdf.open(str(out_pdf)) as doc:
+            if len(doc) > 1:
+                for idx in range(1, len(doc)):
+                    page = doc[idx]
+                    has_text = bool(page.get_text().strip())
+                    has_images = bool(page.get_images(full=True))
+                    has_drawings = bool(page.get_drawings())
+                    pix = page.get_pixmap(dpi=48, colorspace=pymupdf.csGRAY)
+                    has_pixels = any(sample < 245 for sample in pix.samples)
+                    if has_text or has_images or has_drawings or has_pixels:
+                        overflow_pages.append(idx + 1)
+                if overflow_pages:
+                    return HtmlExportResult(
+                        ok=False,
+                        pdf_path=str(out_pdf),
+                        png_path="",
+                        width_mm=float(width_mm),
+                        height_mm=float(eff_height_mm),
+                        min_font_pt=0.0,
+                        geometry_issues=[
+                            {"code": "nonempty_overflow_pages", "pages": overflow_pages}
+                        ],
+                        error=f"HTML 图件导出产生非空溢出页（第 {overflow_pages} 页），请调整布局后重试。",
+                    )
+                doc.select([0])
+            meta = dict(doc.metadata or {})
+            if stamp_html_subject:
+                meta["subject"] = f"nma:width_mm={width_mm:.2f};palette={palette}"
+            elif str(meta.get("subject") or "").startswith("nma:width_mm="):
+                meta["subject"] = ""
+            if pdf_keywords:
+                meta["keywords"] = str(pdf_keywords)
+            doc.set_metadata(meta)
+            doc.save(str(tmp_pdf))
+            doc[0].get_pixmap(dpi=dpi).save(str(png_target))
+        replace_with_retry(tmp_pdf, out_pdf)
+    finally:
+        tmp_pdf.unlink(missing_ok=True)
 
     geom = check_pdf_geometry(out_pdf, expected_width_mm=width_mm)
     combined_issues = list(geom.get("issues") or [])

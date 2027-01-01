@@ -35,6 +35,7 @@ from core.mcp_bridge.server import build_zcode_mcp_entry
 from core.mcp_bridge.protocol import model_tool_names
 from core.orchestrator import checkpoints
 from core.orchestrator.dep_graph import DepGraphManager
+from core.orchestrator.formula_review import FORMULA_REVIEW_DISALLOWED_MCP_TOOLS
 from core.orchestrator.gates import (
     IndependentJudgeRunner,
     MechanicalGateResult,
@@ -43,7 +44,16 @@ from core.orchestrator.gates import (
     run_mechanical_gate,
 )
 from core.orchestrator.ledger import UnitLedger
-from core.orchestrator.lifecycle import UnitCancelledError, UnitExecution, UnitExecutionResult
+from core.orchestrator.lifecycle import (
+    UnitCancelledError,
+    UnitExecution,
+    UnitExecutionResult,
+    _MIN_REDACT_SECRET_LEN,
+    _collect_engine_secrets,
+    _redact_engine_secrets,
+    _redact_text_with_secrets,
+    _redact_value_with_secrets,
+)
 from core.orchestrator.message_bus import MessageBus
 from core.orchestrator.recovery import choose_recovery_level, detect_rapid_refill
 from core.orchestrator.run_lock import WorkspaceBusyError, WorkspaceRunLock
@@ -143,6 +153,7 @@ class OrchestratorEngine:
         self._active_pids: set[int] = set()
         self._judge_tool_names: dict[str, str] = {}
         self._judge_logged_tools: set[str] = set()
+        self._judge_secrets: list[str] | None = None
 
         self.dep_graph = DepGraphManager(ws)
         self.guard = UpstreamGuard(ws)
@@ -168,10 +179,12 @@ class OrchestratorEngine:
     def _judge_progress(self, unit: str, role: str, track: str, event: Any) -> None:
         live_key = f"{self.project_id}:{unit}"
         if event.kind == "thinking_start":
+            self._judge_secrets = _collect_engine_secrets(self)
             LiveThinkingStore.begin(live_key)
             return
         if event.kind == "thinking_delta":
-            LiveThinkingStore.delta(live_key, str(getattr(event, "text", "") or ""))
+            secrets = self._judge_secrets if self._judge_secrets is not None else _collect_engine_secrets(self)
+            LiveThinkingStore.delta(live_key, _redact_text_with_secrets(str(getattr(event, "text", "") or ""), secrets))
             return
         if event.kind == "thinking_end":
             LiveThinkingStore.end_reasoning(live_key)
@@ -193,14 +206,14 @@ class OrchestratorEngine:
                 logger.warning("Cannot record judge provider timing for %s", unit, exc_info=True)
             return
         if event.kind == "thinking":
-            text = str(getattr(event, "text", "") or "").strip()
+            text = _redact_engine_secrets(self, str(getattr(event, "text", "") or "").strip())
             if text:
                 LiveThinkingStore.block(live_key, text)
                 self._log(unit, "think", f"[{role}/{track}] {text}")
             return
         if event.kind == "tool_detail":
             raw = getattr(event, "raw", {}) or {}
-            args = str(raw.get("arguments") or "").strip()
+            args = _redact_engine_secrets(self, str(raw.get("arguments") or "").strip())
             call_id = str(getattr(event, "tool_call_id", "") or "")
             tname = str(getattr(event, "tool_name", "") or "")
             if call_id and tname:
@@ -300,8 +313,9 @@ class OrchestratorEngine:
             logger.warning("Cannot publish %s in workspace %s", event_type, self.project_id, exc_info=True)
 
     def _log(self, unit: str, tag: str, message: str, level: str = "info") -> None:
+        safe_message = _redact_engine_secrets(self, str(message or ""))
         try:
-            entry = self.run_log.append(unit=unit, level=level, tag=tag, message=message)
+            entry = self.run_log.append(unit=unit, level=level, tag=tag, message=safe_message)
         except OSError:
             logger.warning("Cannot write run log for %s", unit, exc_info=True)
             return
@@ -309,28 +323,29 @@ class OrchestratorEngine:
             self._notify("log", entry)
 
     def _emit(self, event_type: str, payload: dict[str, Any]) -> None:
+        safe_payload = _redact_value_with_secrets(payload, _collect_engine_secrets(self))
         if event_type in ("unit_status", "confirm_required", "unit_restarted", "deliverables_packaged", "u2_review", "stage_review"):
-            unit = str(payload.get("unit") or ("U5" if event_type == "deliverables_packaged" else "U1")).upper()
+            unit = str(safe_payload.get("unit") or ("U5" if event_type == "deliverables_packaged" else "U1")).upper()
             msg = str(
-                payload.get("message")
-                or payload.get("notes")
-                or payload.get("reason")
-                or payload.get("error")
+                safe_payload.get("message")
+                or safe_payload.get("notes")
+                or safe_payload.get("reason")
+                or safe_payload.get("error")
                 or ""
             )
             if not msg:
                 if event_type == "unit_status":
-                    msg = f"阶段状态变更为 {payload.get('status', '')}"
+                    msg = f"阶段状态变更为 {safe_payload.get('status', '')}"
                 elif event_type == "confirm_required":
                     msg = f"{unit} 已就绪，等待确认进入下一阶段"
                 elif event_type == "unit_restarted":
                     msg = f"已保存新决策并重新启动 {unit}"
                 elif event_type == "deliverables_packaged":
-                    msg = "已完成最终产物打包" if payload.get("ok") else "最终产物打包失败"
-            level = "error" if payload.get("error") or payload.get("status") == "failed" else "info"
+                    msg = "已完成最终产物打包" if safe_payload.get("ok") else "最终产物打包失败"
+            level = "error" if safe_payload.get("error") or safe_payload.get("status") == "failed" else "info"
             self._log(unit, event_type, msg, level)
         if self._publish is not None:
-            self._notify(event_type, {"timestamp": utc_now_iso(), **payload})
+            self._notify(event_type, {"timestamp": utc_now_iso(), **safe_payload})
 
     def _load_decisions(self) -> DecisionsLedger:
         return load_validated_json(self.ws.decisions_json, DecisionsLedger, default_factory=DecisionsLedger)
@@ -355,34 +370,7 @@ class OrchestratorEngine:
 
     def _read_skill(self, unit: UnitId) -> tuple[str, list[str]]:
         skill_dir = self._skill_dir_for(unit)
-        skill_path = self.app_paths.skills_dir / skill_dir / "SKILL.md"
-        if not skill_path.is_file():
-            return f"# {unit} Unit Skill\nExecute {unit} deliverables inside work/ strictly following contract rules.", []
-        skills_root = self.app_paths.skills_dir.resolve()
-        loaded: dict[Path, str] = {}
-
-        def load(path: Path) -> str:
-            resolved = path.resolve()
-            if resolved in loaded:
-                return ""
-            if skills_root != resolved and skills_root not in resolved.parents:
-                raise ValueError(f"Skill reference escapes the skills directory: {path}")
-            loaded[resolved] = resolved.relative_to(skills_root).as_posix()
-            text = resolved.read_text(encoding="utf-8")
-            blocks = [text]
-            for relative in re.findall(r"<!--\s*@include:\s*(skills/[^>\s]+\.md)\s*-->", text):
-                target = (self.app_paths.root / relative).resolve()
-                if skills_root != target and skills_root not in target.parents:
-                    raise ValueError(f"Skill reference escapes the skills directory: {relative}")
-                if not target.is_file():
-                    raise FileNotFoundError(f"Skill reference was not found: {relative}")
-                referenced = load(target)
-                if referenced:
-                    blocks.append(referenced)
-            return "\n\n".join(blocks)
-
-        text = load(skill_path)
-        return text, list(loaded.values())
+        return checkpoints.expand_skill_text(self.app_paths, skill_dir, unit)
 
     def _assemble_prompt(self, unit: UnitId, **kwargs: Any) -> str:
         """Log only the files used in a newly assembled turn, never their contents."""
@@ -427,7 +415,24 @@ class OrchestratorEngine:
                 profile.update(json.loads(path.read_text(encoding="utf-8-sig")).get("contest_profile") or {})
         if unit == "U1":
             return "Selected contest profile\n" + json.dumps(profile, ensure_ascii=False, sort_keys=True)
-        template_id = str(profile.get("template") or profile.get("contest_id") or "cumcm")
+        from lib.paper_profile import normalize_template_id
+
+        raw_template = str(profile.get("template") or profile.get("contest_id") or "cumcm")
+        norm = normalize_template_id(raw_template).strip().lower()
+        if norm in ("icm", "mcm/icm", "mcm_icm", "mcm-icm", "mcm_en", "en/mcm"):
+            norm = "mcm"
+        elif norm in ("apmcm_en", "en/apmcm"):
+            norm = "apmcm"
+        elif norm in ("cumcm_zh", "zh/cumcm"):
+            norm = "cumcm"
+        elif not norm or "/" in norm or "\\" in norm or ".." in norm:
+            if "apmcm" in norm:
+                norm = "apmcm"
+            elif "mcm" in norm or "icm" in norm:
+                norm = "mcm"
+            else:
+                norm = "cumcm"
+        template_id = norm
         guide_path = self.app_paths.contest_template_dir(template_id) / "writing_guide.md"
         base_guide = guide_path.read_text(encoding="utf-8") if guide_path.is_file() else ""
         # Inject organic package guidance into the static guide block so (a) U5 sees exact macros and
@@ -437,7 +442,7 @@ class OrchestratorEngine:
 
         lang = str(profile.get("lang") or profile.get("language") or "")
         if not lang:
-            lang = "en" if template_id in ("mcm", "apmcm", "mcm_en") or "en" in template_id.lower() else "zh"
+            lang = "en" if template_id in ("mcm", "apmcm") or "en" in raw_template.lower() else "zh"
         guidance = build_latex_package_guidance(load_selected_latex_packages(self.ws), lang=lang)
         return (base_guide.rstrip() + "\n\n" + guidance) if guidance else base_guide
 
@@ -495,7 +500,7 @@ class OrchestratorEngine:
                 + "\n\n[latex_packages_active] 当前工作区仅加载可选宏包："
                 + (", ".join(sel) if sel else "无（仅模板基础包）")
                 + "。返修时不要写未加载宏包的专属环境/命令（如未勾 algorithm2e 禁 \\begin{algorithm}、未勾 natbib 禁 \\citep），"
-                "也不要在正文中手动 \\usepackage 或改行距字号；完整宏包写法参考 work/config/latex_packages.md。\n"
+                "也不要在正文中手动 \\usepackage 或改行距字号；完整宏包写法参考 config/latex_packages.md。\n"
             )
         # Qualify tool instructions without rewriting identifiers inside reviewed JSON.
         blocks = re.split(r"(## Upstream Digest\n```json\n[^\n]*\n```)", prompt)
@@ -510,6 +515,11 @@ class OrchestratorEngine:
         except StoredCredentialScopeError as exc:
             raise ValueError(str(exc)) from exc
         formula_review = role_key == "U5:formula_review"
+        turn_secrets_set = set(_collect_engine_secrets(self))
+        cleaned_route_key = str(route_key or "").strip()
+        if len(cleaned_route_key) >= _MIN_REDACT_SECRET_LEN:
+            turn_secrets_set.add(cleaned_route_key)
+        turn_secrets = sorted(turn_secrets_set, key=len, reverse=True)
         if self._turn_executor is not None:
             def run_exec(*, resume_id: str, delta: str) -> TurnResult:
                 return self._turn_executor(
@@ -592,7 +602,10 @@ class OrchestratorEngine:
                     LiveThinkingStore.begin(live_key)
                     return
                 if kind == "thinking_delta":
-                    LiveThinkingStore.delta(live_key, str(getattr(ev, "text", "") or ""))
+                    LiveThinkingStore.delta(
+                        live_key,
+                        _redact_text_with_secrets(str(getattr(ev, "text", "") or ""), turn_secrets),
+                    )
                     return
                 if kind == "thinking_end":
                     LiveThinkingStore.end_reasoning(live_key)
@@ -623,14 +636,14 @@ class OrchestratorEngine:
                         logger.warning("Cannot record provider timing for %s", unit, exc_info=True)
                     return
                 if kind == "thinking":
-                    text = str(getattr(ev, "text", "") or "").strip()
+                    text = _redact_text_with_secrets(str(getattr(ev, "text", "") or "").strip(), turn_secrets)
                     if text:
                         LiveThinkingStore.block(live_key, text)
                         self._log(unit, "think", f"[{role_key or 'primary'}] {text}")
                     return
                 if kind == "tool_error":
                     tool = str(getattr(ev, "tool_name", "") or "tool")
-                    msg = str(getattr(ev, "text", "") or "").strip()
+                    msg = _redact_text_with_secrets(str(getattr(ev, "text", "") or "").strip(), turn_secrets)
                     self._log(unit, "tool_error", f"[{role_key or 'primary'}] 工具失败 {tool}: {msg}", "warn")
                     return
                 if kind == "tool_detail":
@@ -639,7 +652,7 @@ class OrchestratorEngine:
                     if call_id and tool:
                         turn_tool_names[call_id] = tool
                     raw = getattr(ev, "raw", {}) or {}
-                    args = str(raw.get("arguments") or "").strip()
+                    args = _redact_text_with_secrets(str(raw.get("arguments") or "").strip(), turn_secrets)
                     LiveThinkingStore.tool(live_key, tool, args)
                     if args:
                         self._log(unit, "tool_detail", f"[{role_key or 'primary'}] 工具参数 · {tool} {args}")
@@ -655,7 +668,7 @@ class OrchestratorEngine:
                     lvl, tag, msg = formatted
                     self._log(unit, tag, msg, lvl)
             disallowed_tools = (
-                (*READ_ONLY_DISALLOWED_TOOLS, "mcp_nma_U5_compile_tex", "mcp_nma_U5_register_citation")
+                (*READ_ONLY_DISALLOWED_TOOLS, *FORMULA_REVIEW_DISALLOWED_MCP_TOOLS)
                 if formula_review
                 else None
             )
@@ -712,6 +725,11 @@ class OrchestratorEngine:
                     if error:
                         turn.failed = turn.tool_blocked = True
                         turn.error_message = error
+
+        if turn.error_message:
+            turn.error_message = _redact_text_with_secrets(turn.error_message, turn_secrets)
+        if turn.response_text:
+            turn.response_text = _redact_text_with_secrets(turn.response_text, turn_secrets)
 
         if turn.session_id and not formula_review:
             self.sessions.upsert(
@@ -948,7 +966,17 @@ class OrchestratorEngine:
         if internal.is_file():
             atomic_copy_file(target, internal)
 
-    def _finalize_unit(self, unit: UnitId, *, input_hash: str, status: str, gate_state: str, judge_state: str, rounds: int) -> str:
+    def _finalize_unit(
+        self,
+        unit: UnitId,
+        *,
+        input_hash: str,
+        status: str,
+        gate_state: str,
+        judge_state: str,
+        rounds: int,
+        evidence_hash: str | None = None,
+    ) -> str:
         work_files = sorted(
             p.relative_to(self.ws.work_dir).as_posix()
             for p in checkpoints.unit_files(self.ws, unit) if p != self.ws.unit_digest_json(unit)
@@ -1047,6 +1075,7 @@ class OrchestratorEngine:
             unit,
             status=status,  # type: ignore[arg-type]
             input_hash=input_hash,
+            evidence_hash=evidence_hash,
             output_hash=output_hash,
             review_hash="", review_id="", final_check_hash="", package_hash="", layout_prepared=False,
             gate_verdict=gate_state,

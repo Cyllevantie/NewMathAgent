@@ -55,21 +55,36 @@ def _language(root: Path, requested: str = "auto") -> str:
     """Resolve ``auto`` from task contract or active paper profile; unknown roots stay Chinese."""
     if requested in {"zh", "en"}:
         return requested
-    for rel in ("reports/TASK_CONTRACT.json", "runtime/effective_profile.json"):
+    from lib.paper_profile import normalize_template_id
+
+    root_path = Path(root)
+    candidates = (
+        root_path / "reports" / "TASK_CONTRACT.json",
+        root_path / "runtime" / "effective_profile.json",
+        root_path / "paper" / "structure.json",
+        root_path / ".workspace" / "project.json",
+        root_path.parent / ".workspace" / "project.json",
+    )
+    for cand in candidates:
         try:
-            data = json.loads((Path(root) / rel).read_text(encoding="utf-8-sig"))
+            data = json.loads(cand.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError, TypeError):
             continue
         if not isinstance(data, dict):
             continue
         profile = data.get("contest_profile") if isinstance(data.get("contest_profile"), dict) else data
-        language = profile.get("code_comment_lang") or profile.get("language") or profile.get("lang")
+        language = str(
+            profile.get("code_comment_lang") or profile.get("language") or profile.get("lang") or ""
+        ).strip().lower()
         if language in {"zh", "en"}:
             return language
-        template = str(data.get("template") or "")
-        if template.startswith("en/"):
+        raw_template = str(
+            profile.get("template") or profile.get("contest_id") or data.get("template") or ""
+        ).strip()
+        norm_tpl = normalize_template_id(raw_template)
+        if norm_tpl in {"mcm", "apmcm"}:
             return "en"
-        if template.startswith("zh/"):
+        if norm_tpl == "cumcm":
             return "zh"
     return "zh"
 

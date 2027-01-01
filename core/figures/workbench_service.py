@@ -14,7 +14,7 @@ from urllib.parse import quote
 
 from core.runner.runtime_config import runtime_python
 from core.contracts.schemas import utc_now_iso
-from core.figures.checker import contest_page_width, inspect_figure
+from core.figures.checker import contest_page_width, inspect_figure, is_vision_disabled_for_workspace
 from core.figures.color_context import resolve_effective_color_context
 from core.figures.figure_match import load_template_scene
 from core.figures.html_export import _extract_declared_page_height_mm, export_html_to_pdf
@@ -51,6 +51,7 @@ from core.figures.svg_live_utils import (
 from core.patch.versions import VersionStore
 from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_json, replace_with_retry
+from lib.utils.env_file import sanitized_subprocess_env
 
 _FIG_ID_RE = FIG_ID_RE
 _ARTIST_ID_RE = ARTIST_ID_RE
@@ -68,12 +69,54 @@ def _load_registry(ws: WorkspacePaths) -> tuple[dict[str, Any], dict[str, dict[s
     return read_figure_registry(ws.figures_registry_json)
 
 
+def _file_stamp(path: Path) -> str:
+    if not path.is_file():
+        return ""
+    try:
+        st = path.stat()
+    except OSError:
+        return ""
+    if not st.st_size:
+        return ""
+    return f"{st.st_mtime_ns:x}-{st.st_size:x}-{st.st_ino:x}"
+
+
 def _preview_url(ws: WorkspacePaths, project_id: str, path: Path) -> str:
     if not path.is_file():
         return ""
     st = path.stat()
     rel = path.relative_to(ws.root).as_posix()
-    return f"/api/workspaces/{project_id}/figures/preview?path={quote(rel, safe='')}&v={st.st_mtime_ns:x}-{st.st_size:x}"
+    return f"/api/workspaces/{project_id}/figures/preview?path={quote(rel, safe='')}&v={st.st_mtime_ns:x}-{st.st_size:x}-{st.st_ino:x}"
+
+
+def _figure_preview_url(
+    ws: WorkspacePaths,
+    project_id: str,
+    pdf_path: Path | None,
+    png_path: Path | None,
+    fallback_path: Path | None = None,
+) -> str:
+    """Build a cache-busted preview URL matching list_workspace_figures (PDF preferred, PDF+PNG stamps)."""
+    stamps: list[str] = []
+    preview_path: Path | None = None
+    for candidate in (pdf_path, png_path):
+        if candidate is None:
+            continue
+        stamp = _file_stamp(candidate)
+        if not stamp:
+            continue
+        stamps.append(stamp)
+        if preview_path is None:
+            preview_path = candidate
+    if preview_path is None and fallback_path is not None:
+        stamp = _file_stamp(fallback_path)
+        if stamp:
+            preview_path = fallback_path
+            stamps.append(stamp)
+    if preview_path is None:
+        return ""
+    rel = preview_path.relative_to(ws.root).as_posix()
+    return f"/api/workspaces/{project_id}/figures/preview?path={quote(rel, safe='')}&v={'.'.join(stamps)}"
 
 
 def _find_py_source(ws: WorkspacePaths, fig_id: str, rec: dict[str, Any] | None = None) -> Path:
@@ -324,7 +367,6 @@ def load_workbench_figure(
             svg_width_px, svg_height_px = parse_svg_pixel_dimensions(svg_content)
             svg_color_scope = str(svg_meta.get("scope") or "live")
 
-    preview_target = png_path if png_path.is_file() else (pdf_path if pdf_path.is_file() else svg_path)
     cands = list_figure_candidates(ws, project_id, fig_id)
 
     return {
@@ -353,7 +395,7 @@ def load_workbench_figure(
         "alpha_pct": overlay_data.get("alpha_pct") or 0,
 
         "style_opts": overlay_data["style_opts"],
-        "preview_url": _preview_url(ws, project_id, preview_target) if preview_target.is_file() else "",
+        "preview_url": _figure_preview_url(ws, project_id, pdf_path, png_path, svg_path),
         "candidates": cands.get("candidates") or [],
         "selected_candidate": cands.get("selected_candidate") or "",
         "record": rec,
@@ -377,18 +419,19 @@ def _rerun_python_data_chart(
     """Re-execute a frozen Python chart script in-place with updated color environment variables."""
     if not py_path.is_file():
         return False
-    env = dict(
-        os.environ,
-        PYTHONUTF8="1",
-        PYTHONDONTWRITEBYTECODE="1",
-        MPLBACKEND="Agg",
-        NMA_FIG_OUT_PDF=str(out_pdf),
-        NMA_FIG_OUT_PNG=str(out_png),
-        NMA_FIG_OUT_SVG=str(out_pdf.with_suffix(".svg")),
-        NMA_FIG_PALETTE=palette_id,
-        NMA_FIG_PALETTE_ALPHA=str(alpha_pct),
-        NMA_FIG_CMAP=cmap_id,
-        PYTHONPATH=os.pathsep.join([str(Path(__file__).resolve().parents[2]), os.environ.get("PYTHONPATH", "")]),
+    env = sanitized_subprocess_env(
+        extra={
+            "PYTHONUTF8": "1",
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "MPLBACKEND": "Agg",
+            "NMA_FIG_OUT_PDF": str(out_pdf),
+            "NMA_FIG_OUT_PNG": str(out_png),
+            "NMA_FIG_OUT_SVG": str(out_pdf.with_suffix(".svg")),
+            "NMA_FIG_PALETTE": palette_id,
+            "NMA_FIG_PALETTE_ALPHA": str(alpha_pct),
+            "NMA_FIG_CMAP": cmap_id,
+            "PYTHONPATH": os.pathsep.join([str(Path(__file__).resolve().parents[2]), os.environ.get("PYTHONPATH", "")]),
+        }
     )
     if config_dir is not None:
         env["NMA_CONFIG_DIR"] = str(config_dir.resolve())
@@ -396,8 +439,6 @@ def _rerun_python_data_chart(
         env["NMA_FIG_CUSTOM_COLORS"] = json.dumps(list(custom_colors))
     if custom_cmap_stops:
         env["NMA_FIG_CUSTOM_CMAP_STOPS"] = json.dumps(list(custom_cmap_stops))
-    for secret in ("ZCODE_API_KEY", "VISION_API_KEY"):
-        env.pop(secret, None)
     proc = subprocess.run(
         [runtime_python(), str(py_path)],
         cwd=str(ws.work_dir),
@@ -524,6 +565,7 @@ def _save_workbench_figure_locked(
     eff_title = title or str(rec.get("title") or fig_id)
     eff_caption = caption or str(rec.get("caption") or eff_title)
     width_mm = float(rec.get("width_mm") or contest_page_width(ws))
+    vision_disabled = is_vision_disabled_for_workspace(ws, config_dir=config_dir)
     check_dict: dict[str, Any] = {}
     written = {"pdf": False, "png": False, "svg": False}
 
@@ -573,6 +615,9 @@ def _save_workbench_figure_locked(
                 expected_width_mm=exp.width_mm or width_mm,
                 vision_fn=None,
                 require_vision=False,
+                vision_disabled=vision_disabled,
+                preserve_vision_status=True,
+                manual_reviewed=True,
                 update_registry=True,
                 caption=eff_caption,
                 palette=palette_id,
@@ -667,6 +712,9 @@ def _save_workbench_figure_locked(
             expected_width_mm=exp.width_mm or width_mm,
             vision_fn=None,
             require_vision=False,
+            vision_disabled=vision_disabled,
+            preserve_vision_status=True,
+            manual_reviewed=True,
             update_registry=True,
             caption=eff_caption,
             palette=palette_id,
@@ -782,7 +830,9 @@ def _save_workbench_figure_locked(
                 ws, fig_id=fig_id, pdf_path=target_pdf,
                 src_path=py_src if py_src.is_file() else None, track=rec_track,
                 expected_width_mm=exp.width_mm or width_mm, vision_fn=None,
-                require_vision=False, update_registry=True, caption=eff_caption,
+                require_vision=False, vision_disabled=vision_disabled,
+                preserve_vision_status=True, manual_reviewed=True,
+                update_registry=True, caption=eff_caption,
                 palette=palette_id,
             )
         atomic_write_json(target_overlay, overlay_payload)
@@ -822,12 +872,11 @@ def _save_workbench_figure_locked(
     except Exception:
         pass
 
-    preview_target = target_png if target_png.is_file() else (target_pdf if target_pdf.is_file() else target_svg)
     return {
         "ok": True,
         "fig_id": fig_id,
         "patch_id": patch_id,
-        "preview_url": _preview_url(ws, project_id, preview_target) if preview_target.is_file() else "",
+        "preview_url": _figure_preview_url(ws, project_id, target_pdf, target_png, target_svg),
         "svg_content": updated_svg_out if mode == "data" else "",
         "check": check_dict,
         "files": written,

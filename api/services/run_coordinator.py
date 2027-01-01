@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import logging
 import threading
 import time
 import uuid
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 from api.services.sse_hub import SSEHub
 from core.contracts.schemas import utc_now_iso
@@ -378,6 +379,10 @@ class RunCoordinator:
         *,
         exclusive: bool = True,
         emit_sse: bool = True,
+        reject_if_running: bool = False,
+        reject_if_exclusive: bool = False,
+        reject_if_any_operation: bool = False,
+        include_figure_ops: bool = True,
     ) -> ActiveOperation:
         """Register a cancellable operation handle and emit an operation_started SSE event."""
         op = ActiveOperation(
@@ -391,10 +396,60 @@ class RunCoordinator:
                 raise RuntimeError(f"Workspace is being deleted: {project_id}")
             if self.has_global_exclusive_operation():
                 raise RuntimeError("系统正在执行全局维护或更新操作，请等待完成后再试。")
+            if project_id != "__global__":
+                if reject_if_exclusive and self.has_exclusive_operation(project_id):
+                    raise RuntimeError("当前工作区正在执行独占操作，请等待完成后再试。")
+                if reject_if_any_operation and self.has_active_operation(project_id):
+                    raise RuntimeError("当前工作区正在执行其他任务，请等待完成后再试。")
+                if reject_if_running and self.is_workspace_running(
+                    project_id, include_figure_ops=include_figure_ops
+                ):
+                    raise RuntimeError("当前工作区正在运行任务或系统正在维护，请等待任务结束后再试。")
             self._active_ops[op.op_id] = op
         if emit_sse and project_id != "__global__":
             self.sse_hub.publish(project_id, "operation_started", op.to_summary())
         return op
+
+    @contextmanager
+    def operation(
+        self,
+        project_id: str,
+        kind: str,
+        *,
+        exclusive: bool = True,
+        emit_sse: bool = True,
+        reject_if_running: bool = False,
+        reject_if_exclusive: bool = False,
+        reject_if_any_operation: bool = False,
+        include_figure_ops: bool = True,
+    ) -> Iterator[ActiveOperation]:
+        """Context manager that atomically acquires and releases a tracked operation."""
+        op = self.begin_operation(
+            project_id,
+            kind,
+            exclusive=exclusive,
+            emit_sse=emit_sse,
+            reject_if_running=reject_if_running,
+            reject_if_exclusive=reject_if_exclusive,
+            reject_if_any_operation=reject_if_any_operation,
+            include_figure_ops=include_figure_ops,
+        )
+        ok_terminal = False
+        err_txt = ""
+        try:
+            yield op
+            ok_terminal = True
+        except Exception as exc:
+            err_txt = str(exc)
+            raise
+        finally:
+            self.end_operation(
+                op,
+                ok=ok_terminal,
+                cancelled=bool(op.cancel_event.is_set()),
+                error=err_txt,
+                emit_sse=emit_sse,
+            )
 
     def emit_operation_progress(self, op: ActiveOperation, detail: dict[str, Any]) -> None:
         if op.project_id != "__global__":

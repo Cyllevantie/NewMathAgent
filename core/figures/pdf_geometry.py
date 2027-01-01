@@ -12,6 +12,29 @@ from core.figures.policy import MIN_DATA_FIGURE_FONT_PT, MIN_HTML_DIAGRAM_FONT_P
 
 _PT_PER_MM = 72.0 / 25.4
 _HTML_DIAGRAM_MIN_PRINTED_FONT_PT = MIN_HTML_DIAGRAM_FONT_PT
+_MATH_FONT_PREFIXES: tuple[str, ...] = (
+    "KaTeX_",
+    "STIX",
+    "CMMI",
+    "CMSY",
+    "CMEX",
+    "CMR",
+    "MSAM",
+    "MSBM",
+    "EUFM",
+    "RSFS",
+    "DejaVuMath",
+    "LatinModernMath",
+    "TeXGyre",
+    "LMROMAN",
+    "LMRoman",
+    "LMMath",
+    "CambriaMath",
+    "NewComputerModernMath",
+    "XITSMath",
+    "AsanaMath",
+)
+_MATH_FONT_PREFIXES_LOWER: tuple[str, ...] = tuple(p.lower() for p in _MATH_FONT_PREFIXES)
 
 
 def _segment_intersects_rect(
@@ -125,6 +148,7 @@ def check_pdf_geometry(
                 line_spans = []
                 line_colors: dict[int, int] = {}
                 line_is_katex = True
+                line_is_math_script = True
                 for span in line.get("spans") or []:
                     raw_txt = str(span.get("text") or "")
                     txt = re.sub(r"[\u200b\u200c\u200d\ufeff]+", "", raw_txt).strip()
@@ -132,13 +156,15 @@ def check_pdf_geometry(
                         continue
                     size_pt = float(span.get("size") or 0.0) * scale
                     font_name = str(span.get("font") or "")
-                    is_katex = font_name.startswith("KaTeX_")
-                    is_math_font = is_katex or any(
-                        tok in font_name for tok in ("STIX", "CMMI", "CMSY", "CMEX", "CMR", "LMMath", "LMRoman")
-                    )
+                    font_base = font_name.split("+", 1)[1] if "+" in font_name else font_name
+                    font_base_low = font_base.lower()
+                    is_katex = font_base.startswith("KaTeX_")
+                    is_math_font = is_katex or font_base_low.startswith(_MATH_FONT_PREFIXES_LOWER)
                     if not is_katex:
                         line_is_katex = False
                     is_math_script = is_math_font and len(txt) <= 8 and size_pt < eff_min_printed_font_pt
+                    if not is_math_script:
+                        line_is_math_script = False
                     if size_pt > 0.1:
                         if is_math_script:
                             min_math_script = min(min_math_script, size_pt)
@@ -148,7 +174,7 @@ def check_pdf_geometry(
                     line_spans.append((bbox, txt, size_pt))
                     col_int = int(span.get("color") or 0)
                     line_colors[col_int] = line_colors.get(col_int, 0) + len(txt)
-                    if len(txt) >= 2 and not is_katex:
+                    if len(txt) >= 2 and not is_katex and not is_math_script:
                         span_boxes.append((bbox, txt))
                     if not _is_math_fragment_text(txt) and size_pt >= 5.5 and (len(txt) >= 2 or re.fullmatch(r"[A-Za-z\u4e00-\u9fff]", txt)):
                         stroke_text_boxes.append((bbox, txt))
@@ -169,7 +195,7 @@ def check_pdf_geometry(
                     dom_col = max(line_colors.items(), key=lambda kv: kv[1])[0] if line_colors else 0
                     ldir = line.get("dir") or (1.0, 0.0)
                     is_vertical = abs(float(ldir[1])) > 0.5
-                    if not _is_math_fragment_text(ltxt):
+                    if not _is_math_fragment_text(ltxt) and not line_is_math_script:
                         line_boxes.append(((lx0, ly0, lx1, ly1), ltxt, dom_col, bi, line_is_katex, is_vertical))
 
         if min_font < 999.0 and min_font < eff_min_printed_font_pt:

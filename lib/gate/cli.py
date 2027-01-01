@@ -157,9 +157,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--json", action="store_true", help="输出 JSON")
     sub = ap.add_subparsers(dest="action", required=True)
     sub.add_parser("list", help="列出全部单元与检查器")
-    sub.add_parser("verify", help="校验登记表目标路径与退出码映射")
+    verify_p = sub.add_parser("verify", help="校验登记表目标路径与退出码映射")
+    verify_p.add_argument("--root", default=argparse.SUPPRESS)
 
     run = sub.add_parser("run", help="按单元运行检查器（省略 --unit 时运行全部非 tool 单元）")
+    run.add_argument("--root", default=argparse.SUPPRESS)
+    run.add_argument("--python", default=argparse.SUPPRESS)
     run.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
     run.add_argument("--unit", default=None, help="单元标识：U1 / U2 / U3 / U4 / U5")
     run.add_argument("--step", default=None, help="--unit 的兼容别名")
@@ -169,6 +172,8 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--delivery-dir", help="在发布前对临时交付目录执行 delivery_check")
 
     one = sub.add_parser("one", help="单跑一条检查器")
+    one.add_argument("--root", default=argparse.SUPPRESS)
+    one.add_argument("--python", default=argparse.SUPPRESS)
     one.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
     one.add_argument("--unit", default=None, help="同名检查器所属单元")
     one.add_argument("--step", default=None, help="--unit 的兼容别名")

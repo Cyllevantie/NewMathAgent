@@ -33,8 +33,14 @@ _CJK = (
 _CJK_RE = re.compile(f"[{_CJK}]")
 
 #: 需要整体保护、内部引号不碰的区域（按保护优先级分组：先代码/URL，再 % 注释，再数学环境）。
+_VERBATIM_ENV_NAMES = (
+    r"lstlisting\*?|verbatim\*?|minted\*?|Verbatim\*?|BVerbatim\*?|LVerbatim\*?|"
+    r"alltt\*?|tcblisting\*?|filecontents\*?"
+)
+_VERBATIM_BEGIN_RE = re.compile(r"\\begin\{(" + _VERBATIM_ENV_NAMES + r")\}")
+_LINE_COMMENT_PREFIX_RE = re.compile(r"(?<!\\)(?:\\\\)*%")
 _VERBATIM_PROTECT_PATTERNS = (
-    re.compile(r"\\begin\{(lstlisting|verbatim|minted|Verbatim|lstlisting\*)}.*?\\end\{\1\}", re.S),
+    re.compile(r"\\begin\{(" + _VERBATIM_ENV_NAMES + r")\}.*?\\end\{\1\}", re.S),
     re.compile(r"\\verb\*?(.).*?\1"),
     re.compile(r"\\(?:url|href)\{[^}]*\}"),
 )
@@ -49,6 +55,7 @@ _MATH_PROTECT_PATTERNS = (
 _PROTECT_PATTERNS = _VERBATIM_PROTECT_PATTERNS + _MATH_PROTECT_PATTERNS
 
 _PLACEHOLDER = "\x00MHQP{}\x00"
+_DOC_PLACEHOLDER = "\x00MHQV{}\x00"
 DEFAULT_PATTERNS = ("paper/**/*.tex",)
 #: 排版层的稳定外壳（排版层独占，U5 写作不许碰）—— 扫进来再 --write 就是越权改模板。
 #: 判据来自 `check_skeleton.py:1962` 的正文面：paper/sections、paper/blocks。
@@ -93,10 +100,38 @@ def _protect(text):
     return text, store
 
 
-def _restore(text, store):
+def _protect_verbatim_envs(text):
+    """Mask multiline verbatim/code environments across the whole document before blank-line splitting."""
+    store = []
+    out = []
+    cursor = 0
+    for match in _VERBATIM_BEGIN_RE.finditer(text):
+        if match.start() < cursor:
+            continue
+        line_start = text.rfind("\n", 0, match.start()) + 1
+        if _LINE_COMMENT_PREFIX_RE.search(text[line_start:match.start()]):
+            continue
+        end_tag = f"\\end{{{match.group(1)}}}"
+        end_pos = text.find(end_tag, match.end())
+        if end_pos == -1:
+            continue
+        block_end = end_pos + len(end_tag)
+        out.append(text[cursor:match.start()])
+        store.append(text[match.start():block_end])
+        out.append(_DOC_PLACEHOLDER.format(len(store) - 1))
+        cursor = block_end
+    out.append(text[cursor:])
+    return "".join(out), store
+
+
+def _restore_with(text, store, template):
     for index in range(len(store) - 1, -1, -1):
-        text = text.replace(_PLACEHOLDER.format(index), store[index])
+        text = text.replace(template.format(index), store[index])
     return text
+
+
+def _restore(text, store):
+    return _restore_with(text, store, _PLACEHOLDER)
 
 
 def normalize_text(text):
@@ -124,8 +159,9 @@ def normalize_text(text):
 
 
 def normalize_document(text):
-    """Normalize paragraph by paragraph so pairing state never crosses a blank line."""
-    parts = re.split(r"(\n\s*\n)", text)
+    """Protect verbatim blocks document-wide, then normalize paragraph by paragraph."""
+    masked_doc, doc_store = _protect_verbatim_envs(text)
+    parts = re.split(r"(\n\s*\n)", masked_doc)
     out, total = [], 0
     for part in parts:
         if not part.strip():
@@ -134,7 +170,7 @@ def normalize_document(text):
         new, count = normalize_text(part)
         out.append(new)
         total += count
-    return "".join(out), total
+    return _restore_with("".join(out), doc_store, _DOC_PLACEHOLDER), total
 
 
 def main(argv=None):

@@ -55,7 +55,7 @@
 % 附录只排补充材料；代码以散装 `.py` 提交，在附录末页的清单表里逐项登记。
 \newcommand{\appendixAcn}[2][补充材料]{%
   \section*{附录}\phantomsection\label{sec:appendix}%
-  \addcontentsline{toc}{section}{附录 A\quad #1}%
+  \addcontentsline{toc}{section}{附录 A\texorpdfstring{\quad}{ }#1}%
   \setcounter{figure}{0}\renewcommand{\thefigure}{A\arabic{figure}}%
   \input{sections/#2}%
 }

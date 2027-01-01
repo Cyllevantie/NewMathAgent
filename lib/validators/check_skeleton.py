@@ -431,9 +431,10 @@ def _template_roles(root: Path, data: dict) -> dict:
         except (OSError, ValueError, UnicodeDecodeError):
             tpl = ""
     if not tpl:
-        found = sorted((root / TEMPLATES_REL).glob("*/*/roles.json"))
+        tpl_root = root / TEMPLATES_REL
+        found = sorted(tpl_root.glob("*/roles.json")) or sorted(tpl_root.glob("*/*/roles.json"))
         if len(found) == 1:
-            tpl = found[0].parent.relative_to(root / TEMPLATES_REL).as_posix()
+            tpl = found[0].parent.relative_to(tpl_root).as_posix()
     if not tpl:
         return {}
     try:
@@ -556,11 +557,12 @@ def _role_issues(root, data):
     if not isinstance(pc, int) or isinstance(pc, bool) or pc < 1:
         problems.append("结构配置错误：structure.json.problem_count 不是正整数")
     problems.extend(_role_heading_problems(root, data))
-    _tpl_val = str(data.get("template") or _active_template(root) or "").lower()
-    if _tpl_val in ("mcm", "en/mcm-latex"):
+    from lib.paper_profile import normalize_template_id
+    _norm_tpl = normalize_template_id(data.get("template") or _active_template(root))
+    if _norm_tpl == "mcm":
         from lib.validators.mcm_structure_checks import mcm_role_heading_problems
         problems.extend(mcm_role_heading_problems(root, data))
-    is_zh_cumcm = "cumcm" in str(data.get("template") or _active_template(root) or "") or data.get("language") == "zh"
+    is_zh_cumcm = _norm_tpl == "cumcm" or data.get("language") == "zh"
     if is_zh_cumcm:
         from lib.validators.problem_plan_checks import (
             _compliance_role_problems,
@@ -576,11 +578,12 @@ def _role_issues(root, data):
 
 
 def _is_cumcm_plan_context(root: Path, active_template: str) -> bool:
+    from lib.paper_profile import normalize_template_id
     if active_template:
-        return "cumcm" in active_template
+        return normalize_template_id(active_template) == "cumcm"
     structure, _ = _load_structure(root)
     if structure:
-        return structure.get("template") == "cumcm" or structure.get("language") == "zh"
+        return normalize_template_id(structure.get("template")) == "cumcm" or structure.get("language") == "zh"
     return False
 
 
@@ -603,10 +606,13 @@ def skeleton_issues(root, stage="format"):
     structure, err = _load_structure(root)
     if err:
         return [err]
+    from lib.paper_profile import normalize_template_id
     active_template = _active_template(root)
-    if (structure is not None and active_template
-            and structure.get("template")
-            and structure.get("template") != active_template):
+    norm_active = normalize_template_id(active_template)
+    norm_struct = normalize_template_id(structure.get("template")) if structure is not None else ""
+    if (structure is not None and norm_active
+            and norm_struct
+            and norm_struct != norm_active):
         return [f"paper/structure.json.template={structure.get('template')!r} 与当前选择 "
                 f"{active_template!r} 不一致；先跑 ⑨ 按新模板重新组装 paper/"]
     if structure is not None:
@@ -616,7 +622,7 @@ def skeleton_issues(root, stage="format"):
         checks_enabled = structure.get("content_checks")
         from lib.validators.package_integration import package_usage_problems
         base = _content_checks(root, stage, checks_enabled) + _paper_language_problems(root, stage) + package_usage_problems(root)
-        if (structure.get("template") == "cumcm" or structure.get("language") == "zh") and (
+        if (norm_struct == "cumcm" or structure.get("language") == "zh") and (
             checks_enabled is None or "plan_nodes" not in checks_enabled
         ):
             base.extend(_plan_node_content_if_zh(root))
@@ -641,7 +647,7 @@ def skeleton_issues(root, stage="format"):
             from lib.validators.package_integration import package_usage_problems
             base_probs = (_content_checks(root, stage, roles_doc.get("content_checks"))
                           + _paper_language_problems(root, stage) + package_usage_problems(root))
-            if active_template in ("cumcm", "zh/cumcm-latex") or _is_cumcm_plan_context(root, active_template):
+            if norm_active == "cumcm" or _is_cumcm_plan_context(root, active_template):
                 from lib.validators.problem_plan_checks import _plan_structure_problems
                 base_probs = base_probs + _plan_structure_problems(root)
             return base_probs
@@ -838,10 +844,14 @@ def _emph_is_bold(root) -> bool:
         return False
     source = main.read_text(encoding="utf-8-sig", errors="replace")
     source = "\n".join(_strip_comment(line) for line in source.splitlines())
-    preamble = paper / "_base" / "preamble.tex"
-    if preamble.is_file():
-        source = re.sub(r"\\input\s*\{_base/preamble(?:\.tex)?\}",
-                        lambda _: preamble.read_text(encoding="utf-8-sig"), source)
+    for base_dir in ("_base", "base"):
+        preamble = paper / base_dir / "preamble.tex"
+        if preamble.is_file():
+            source = re.sub(
+                rf"\\input\s*\{{{base_dir}/preamble(?:\.tex)?\}}",
+                lambda _, p=preamble: p.read_text(encoding="utf-8-sig"),
+                source,
+            )
     source = "\n".join(_strip_comment(line) for line in source.splitlines())
     definitions = list(re.finditer(
         r"\\(?:re)?newcommand\*?\s*\{\s*\\emph\s*\}\s*\[1\]\s*\{", source))
@@ -1289,7 +1299,10 @@ _BIBITEM_RE = re.compile(r"\\bibitem(?:\[[^\]]*\])?\{([^}]+)\}")
 _CITE_CMD_RE = re.compile(r"\\cite[a-zA-Z]*(?:\[[^\]]*\])*\{([^}]+)\}")
 _PLACEHOLDER_BIB_KEYS = {"ref1", "ref2", "ref3", "book", "journal", "online"}
 _PLACEHOLDER_BIB_MARKERS = ("Author", "作者", "Title", "题名", "Book title", "Paper title", "Resource title")
-_AI_TOOL_BIB_RE = re.compile(r"chatgpt|deepseek|claude|openai|gemini", re.I)
+_AI_TOOL_BIB_RE = re.compile(
+    r"chatgpt|deepseek|minimax|longcat|sensenova|qwen|glm|kimi|hunyuan|doubao|claude|openai|gemini|mistral|grok",
+    re.I,
+)
 
 
 def _citation_closure_problems(root):

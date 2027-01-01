@@ -325,6 +325,7 @@ export interface WorkbenchItemState {
   svgColorScope?: "live" | "cmap" | "both" | "none" | string;
   chartId?: string;
   previewUrl?: string;
+  sourcePreviewUrl?: string;
   hasPythonSource?: boolean;
   styleOpts?: DataChartStyleOpts;
   annotations: DataChartOverlayAnnotation[];

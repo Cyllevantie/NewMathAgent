@@ -16,11 +16,13 @@ from matplotlib.lines import Line2D  # noqa: E402
 
 from core.figures.color_context import resolve_effective_color_context
 from core.figures.palette_engine import build_matplotlib_colormap
+from lib.visualization.quality import encode_pdf_figure_metadata
 
 _PT_PER_MM = 72.0 / 25.4
 FONTS = pathlib.Path(__file__).resolve().parent / "html_templates" / "fonts"
 FAMILY = "Lexend"
 _profile_faces: list[Any] = []
+_ACTIVE_PALETTE_ID: str = ""
 
 TEXT_WIDTH = 453.54  # pt (~160mm full column default)
 
@@ -59,7 +61,7 @@ def use(
     faces: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Configure printed slot width (pt or mm), active scientific color palette/colormap, marks, and publication fonts."""
-    global TEXT_WIDTH, BLUE, ORANGE, PALETTE, RANK_ANCHORS
+    global TEXT_WIDTH, BLUE, ORANGE, PALETTE, RANK_ANCHORS, _ACTIVE_PALETTE_ID
 
     color_ctx = resolve_effective_color_context(
         palette_id=palette_id,
@@ -68,6 +70,7 @@ def use(
         respect_env=True,
         inherit_ui_prefs=False,
     )
+    _ACTIVE_PALETTE_ID = str(color_ctx.palette_id or "")
     PALETTE = tuple(color_ctx.colors) if color_ctx.colors else PALETTE
     BLUE = PALETTE[0]
     ORANGE = PALETTE[2] if len(PALETTE) > 2 else (PALETTE[1] if len(PALETTE) > 1 else ORANGE)
@@ -264,7 +267,16 @@ class Canvas:
     def save(self, path: str | pathlib.Path) -> pathlib.Path:
         out = pathlib.Path(path)
         out.parent.mkdir(parents=True, exist_ok=True)
-        meta = {"Subject": f"nma:width_mm={self.W / _PT_PER_MM:.2f}"} if out.suffix.lower() == ".pdf" else None
+        meta = (
+            {
+                "Keywords": encode_pdf_figure_metadata(
+                    placed_width_mm=self.W / _PT_PER_MM,
+                    palette=_ACTIVE_PALETTE_ID or None,
+                )
+            }
+            if out.suffix.lower() == ".pdf"
+            else None
+        )
         self.fig.savefig(out, metadata=meta)
         plt.close(self.fig)
         return out

@@ -34,6 +34,7 @@ from core.runner.provider_credentials import resolve_route_credential
 from core.runner.subprocess_utils import run_cancellable_subprocess
 from core.runner.zcode_runner import TEXT_ONLY_DISALLOWED_TOOLS, ZCodeRunner
 from core.workspace.paths import WorkspacePaths
+from lib.utils.env_file import sanitized_subprocess_env
 
 
 def _digest(path: Path | None) -> str:
@@ -166,25 +167,24 @@ def _render_python(
         if data.is_dir():
             shutil.copytree(data, sdir / name)
     (sdir / "figures").mkdir()
-    env = dict(
-        os.environ,
-        PYTHONUTF8="1",
-        PYTHONDONTWRITEBYTECODE="1",
-        MPLBACKEND="Agg",
-        NMA_FIG_OUT_PDF=str(handle.sandbox_pdf),
-        NMA_FIG_OUT_PNG=str(handle.sandbox_png),
-        NMA_FIG_PALETTE=palette,
-        NMA_FIG_PALETTE_ALPHA=f"{float(alpha_pct):g}",
-        NMA_FIG_INSTRUCTION=instruction,
-        PYTHONPATH=os.pathsep.join([str(Path(__file__).resolve().parents[2]), os.environ.get("PYTHONPATH", "")]),
+    env = sanitized_subprocess_env(
+        extra={
+            "PYTHONUTF8": "1",
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "MPLBACKEND": "Agg",
+            "NMA_FIG_OUT_PDF": str(handle.sandbox_pdf),
+            "NMA_FIG_OUT_PNG": str(handle.sandbox_png),
+            "NMA_FIG_PALETTE": palette,
+            "NMA_FIG_PALETTE_ALPHA": f"{float(alpha_pct):g}",
+            "NMA_FIG_INSTRUCTION": instruction,
+            "PYTHONPATH": os.pathsep.join([str(Path(__file__).resolve().parents[2]), os.environ.get("PYTHONPATH", "")]),
+        }
     )
     cleaned_custom = [str(c).strip() for c in (custom_colors or ()) if str(c).strip()]
     if cleaned_custom:
         env["NMA_FIG_CUSTOM_COLORS"] = json.dumps(cleaned_custom)
     else:
         env.pop("NMA_FIG_CUSTOM_COLORS", None)
-    for key in ("ZCODE_API_KEY", "VISION_API_KEY"):
-        env.pop(key, None)
     returncode, stdout_text, stderr_text = run_cancellable_subprocess(
         [runtime_python(), str(handle.sandbox_src)],
         cwd=sdir,

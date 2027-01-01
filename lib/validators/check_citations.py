@@ -266,8 +266,8 @@ def main(argv: list[str] | None = None) -> int:
         doi = extract_doi(raw)
         if doi:
             status, found_doi, evidence = check_doi(doi, raw, args.timeout)
-        elif "[P]" in raw or "http" in raw or "accessed" in raw:
-            status, found_doi, evidence = "UNVERIFIED", "", "无 DOI；打开链接/专利页人工核验"
+        elif re.search(r"\[(?:P|S|D|EB|DB|CP|N)(?:/[A-Z]+)?\]", raw) or "http" in raw.lower() or "accessed" in raw.lower():
+            status, found_doi, evidence = "UNVERIFIED", "", "无 DOI（标准/学位论文/专利/网页等非 Crossref 文献）；人工核验"
         else:
             status, found_doi, evidence = check_query(raw, args.timeout)
         rows.append((key, status, found_doi or doi, evidence))

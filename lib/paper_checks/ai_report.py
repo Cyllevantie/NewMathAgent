@@ -12,15 +12,42 @@ import json
 import re
 from pathlib import Path
 
+from lib.validators.placeholders import PLACEHOLDER_RE as _SHARED_PLACEHOLDER_RE
+
 AI_USAGE_REL = "reports/AI_TOOL_USAGE.json"
 AI_BLOCK_REL = "paper/blocks/ai_report.tex"
 _CJK_RE = re.compile(r"[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]")
-_PLACEHOLDER_RE = re.compile(r"<[^<>\n]{3,}>|\b(?:TODO|TBD)\b")
+_PLACEHOLDER_RE = re.compile(_SHARED_PLACEHOLDER_RE.pattern + r"|\b(?:TODO|TBD)\b")
 _EMAIL_RE = re.compile(r"[\w.+-]+@[\w.-]+")
 _IDENTITY_RE = re.compile(
     r"(?im)^\s*(?:name|school|university|advisor|institution|team\s+name|"
     r"姓名|学校|大学|导师|单位|队名)\s*[:：]")
-_INSTITUTION_RE = re.compile(r"\b(?:University|College|Institute|School)\b", re.I)
+_INSTITUTION_OF_RE = re.compile(
+    r"\b(?:University|College|Institute|School|Department)\s+of\s+[A-Z][A-Za-z&'-]+"
+)
+_INSTITUTION_BEFORE_RE = re.compile(
+    r"\b([A-Z][A-Za-z'-]+(?:\s+[A-Z][A-Za-z'-]+){0,3})\s+(University|College|Institute|School)\b"
+)
+_SELF_AFFIL_RE = re.compile(r"\b(?:my|our)\s+(?:university|college|institute|advisor|professor)\b", re.I)
+_GENERIC_SCHOOL_PREFIXES = frozenset({
+    "high", "middle", "elementary", "primary", "secondary", "public", "private",
+    "medical", "law", "business", "graduate", "community", "junior", "senior",
+    "local", "rural", "urban", "summer", "boarding", "charter", "driving", "flight",
+    "research", "technical", "national", "state", "city", "county", "vocational",
+    "the", "this", "that", "these", "those", "a", "an", "each", "every", "all",
+    "some", "many", "most", "any", "for", "in", "at", "from", "to", "of", "by", "on", "with", "our",
+})
+
+
+def _has_institution_leak(text: str) -> bool:
+    """Detect named institutions or self-affiliation while allowing generic terms like 'high school'/'college'."""
+    if _INSTITUTION_OF_RE.search(text) or _SELF_AFFIL_RE.search(text):
+        return True
+    for m in _INSTITUTION_BEFORE_RE.finditer(text):
+        prefix_words = [w.lower() for w in m.group(1).split()]
+        if any(w not in _GENERIC_SCHOOL_PREFIXES for w in prefix_words):
+            return True
+    return False
 _VERIFY_RE = re.compile(
     r"\b(?:verified|verification|checked|reviewed|confirmed|validated|audited|human)\b",
     re.I)
@@ -146,7 +173,7 @@ def ai_report_issues(root, structure: dict | None = None) -> list[str]:
             issues.append("AI 报告含邮箱；提交件不得出现个人/机构联系方式")
         if _IDENTITY_RE.search(text):
             issues.append("AI 报告含姓名/学校/导师字段；MCM 提交件必须匿名")
-        if _INSTITUTION_RE.search(text):
+        if _has_institution_leak(text):
             issues.append("AI 报告提到学校/学院/机构名；MCM 提交件必须匿名")
         if tools:
             missing = [name for name in tools if not _name_mentioned(name, text)]

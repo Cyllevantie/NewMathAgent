@@ -49,8 +49,9 @@ from core.runner.profile_router import (
     load_model_profile,
     resolve_model_capabilities,
 )
-from core.runner.provider_credentials import card_env_var_names
+from core.runner.provider_credentials import card_env_var_names, vision_env_var_names
 from core.workspace.paths import WorkspacePaths
+from lib.utils.env_file import read_env_pair, upsert_env_file
 
 logger = logging.getLogger(__name__)
 _CARDS_LOCK = threading.RLock()
@@ -453,25 +454,73 @@ def _iter_workspace_profiles(paths: AppPaths) -> list[tuple[WorkspacePaths, Mode
     return found
 
 
-def _compute_slot_usage(cards: list[ModelCard], profile: ModelProfile) -> dict[str, list[str]]:
-    """Determine which profile slots are currently served by each card."""
+def _compute_slot_usage(
+    cards: list[ModelCard],
+    profile: ModelProfile,
+    paths: AppPaths | None = None,
+) -> dict[str, list[str]]:
+    """Determine which global and per-workspace profile slots are currently served by each card."""
     usage: dict[str, list[str]] = {c.id: [] for c in cards}
     by_id = {c.id: c for c in cards}
-    slot_refs = getattr(profile, "slot_card_ids", None) or {}
 
-    for slot in _ALL_PROFILE_SLOTS:
-        explicit_cid = str(slot_refs.get(slot) or "").strip()
-        if explicit_cid and explicit_cid in by_id:
-            usage[explicit_cid].append(slot)
-            continue
-        triple = _slot_endpoint_triple(profile, slot, effective=True)
-        if not triple or not triple[1] or not triple[2]:
-            continue
-        for c in cards:
-            if (c.api_type, _norm_url(c.base_url).lower(), c.model_id.strip()) == triple:
-                usage[c.id].append(slot)
-                break
+    def _match_profile(prof: ModelProfile, *, prefix: str = "") -> None:
+        slot_refs = getattr(prof, "slot_card_ids", None) or {}
+        for slot in _ALL_PROFILE_SLOTS:
+            label = f"{prefix}{slot}"
+            explicit_cid = str(slot_refs.get(slot) or "").strip()
+            if explicit_cid and explicit_cid in by_id:
+                usage[explicit_cid].append(label)
+                continue
+            triple = _slot_endpoint_triple(prof, slot, effective=True)
+            if not triple or not triple[1] or not triple[2]:
+                continue
+            for c in cards:
+                if (c.api_type, _norm_url(c.base_url).lower(), c.model_id.strip()) == triple:
+                    usage[c.id].append(label)
+                    break
+
+    _match_profile(profile)
+    if paths is not None:
+        try:
+            for ws, ws_profile in _iter_workspace_profiles(paths):
+                _match_profile(ws_profile, prefix=f"ws:{ws.root.name}:")
+        except Exception:
+            logger.debug("Skipping workspace card usage scan", exc_info=True)
     return usage
+
+
+def _slot_env_binding_for_migration(profile: ModelProfile, slot: str) -> tuple[str, str, str] | None:
+    """Return (env_key_name, env_scope_name, scope_value) for migrating a card key into a profile slot."""
+    spec = _SLOT_SPECS.get(slot)
+    if spec is None:
+        return None
+    try:
+        if spec.kind in ("primary", "chat", "unit", "artist"):
+            prov = effective_slot_provider(profile, slot)
+            if not prov.base_url.strip():
+                return None
+            kn, sn = route_env_var_names(slot)
+            return kn, sn, credential_scope(prov.api_type, prov.base_url)
+        if spec.kind == "vision":
+            if getattr(profile.vision, "use_primary_provider", True):
+                api_type, base_url = profile.provider.api_type, profile.provider.base_url
+            else:
+                api_type = profile.vision.api_type or "openai-chat-completions"
+                base_url = profile.vision.base_url
+            if not str(base_url or "").strip():
+                return None
+            kn, sn = vision_env_var_names("vision")
+            return kn, sn, credential_scope(api_type, base_url)
+        if spec.kind == "vision_secondary":
+            api_type = profile.vision.secondary_api_type or "openai-chat-completions"
+            base_url = profile.vision.secondary_base_url
+            if not str(base_url or "").strip():
+                return None
+            kn, sn = vision_env_var_names("visionSecondary")
+            return kn, sn, credential_scope(api_type, base_url)
+    except ValueError:
+        return None
+    return None
 
 
 def enrich_card(paths: AppPaths, card: ModelCard, used_slots: list[str]) -> dict[str, Any]:
@@ -499,6 +548,7 @@ def enrich_card(paths: AppPaths, card: ModelCard, used_slots: list[str]) -> dict
             "apiKeyMasked": mask_secret(key) if bound else "",
             "hostLabel": _short_host(card.base_url),
             "usedBySlots": list(used_slots),
+            "usedByWorkspaces": [s[3:] for s in used_slots if s.startswith("ws:")],
             "capabilities": caps_dict,
         }
     )
@@ -508,7 +558,7 @@ def enrich_card(paths: AppPaths, card: ModelCard, used_slots: list[str]) -> dict
 def list_cards_payload(paths: AppPaths, profile: ModelProfile) -> dict[str, Any]:
     """List all saved model cards (bootstrapping from currently bound routes once if store absent)."""
     store = _bootstrap_cards_from_profile_if_absent(paths, profile)
-    usage = _compute_slot_usage(store.cards, profile)
+    usage = _compute_slot_usage(store.cards, profile, paths=paths)
     return {
         "cards": [enrich_card(paths, c, usage.get(c.id, [])) for c in store.cards],
     }
@@ -584,7 +634,7 @@ def create_model_card(
             raise
 
     profile = load_model_profile(paths)
-    usage = _compute_slot_usage(store.cards, profile)
+    usage = _compute_slot_usage(store.cards, profile, paths=paths)
     return {
         "card": enrich_card(paths, card, usage.get(card.id, [])),
         "cards": [enrich_card(paths, c, usage.get(c.id, [])) for c in store.cards],
@@ -834,7 +884,7 @@ def update_model_card(
             raise
 
     refreshed_profile = load_model_profile(paths)
-    usage = _compute_slot_usage(store.cards, refreshed_profile)
+    usage = _compute_slot_usage(store.cards, refreshed_profile, paths=paths)
     return {
         "card": enrich_card(paths, updated, usage.get(updated.id, [])),
         "cards": [enrich_card(paths, c, usage.get(c.id, [])) for c in store.cards],
@@ -844,12 +894,14 @@ def update_model_card(
 
 
 def delete_model_card(paths: AppPaths, card_id: str) -> dict[str, Any]:
-    """Delete a model card, purge its .env secret, and clear slotCardIds pointers referencing it."""
+    """Delete a model card, migrate its bound secret to referencing workspaces, and clear slotCardIds pointers."""
     with _CARDS_LOCK:
         store = load_model_cards_store(paths)
         target = next((c for c in store.cards if c.id == card_id), None)
         if target is None:
             raise KeyError(f"未找到模型卡片: {card_id}")
+        kn, sn = card_env_var_names(card_id)
+        card_key, card_scope = read_secret_with_origin(kn, sn, paths)
         cards_snapshot = _snapshot_file(paths.model_cards_file)
         env_snapshot = _snapshot_file(paths.env_file)
         profile_snapshot = _snapshot_file(paths.model_profile_file)
@@ -860,20 +912,8 @@ def delete_model_card(paths: AppPaths, card_id: str) -> dict[str, Any]:
             store.cards = [c for c in store.cards if c.id != card_id]
             save_model_cards_store(store, paths)
 
-            kn, sn = card_env_var_names(card_id)
-            env_touched = True
-            delete_secrets({kn, sn}, paths)
-
-            profile = load_model_profile(paths)
-            slot_refs = dict(getattr(profile, "slot_card_ids", None) or {})
-            affected = [slot for slot, cid in slot_refs.items() if cid == card_id]
-            if affected:
-                for slot in affected:
-                    slot_refs.pop(slot, None)
-                profile.slot_card_ids = slot_refs
-                profile_touched = True
-                save_profile_transaction(paths, profile)
-
+            # Migrate card secret into referencing workspace .env files BEFORE clearing pointers and
+            # deleting the card's secret from global .env so bound workspaces never lose credentials.
             cleared_workspaces: list[str] = []
             for ws, ws_profile in _iter_workspace_profiles(paths):
                 ws_refs = dict(getattr(ws_profile, "slot_card_ids", None) or {})
@@ -888,11 +928,73 @@ def delete_model_card(paths: AppPaths, card_id: str) -> dict[str, Any]:
                         _snapshot_file(ws.env_file),
                     )
                 )
+                ws_env_updates: dict[str, str] = {}
+                if card_key and card_scope:
+                    for slot in ws_affected:
+                        binding = _slot_env_binding_for_migration(ws_profile, slot)
+                        if binding is None:
+                            continue
+                        slot_kn, slot_sn, slot_scope = binding
+                        if slot_scope != card_scope:
+                            continue
+                        existing_ws_k, existing_ws_sc = (
+                            read_env_pair(slot_kn, slot_sn, ws.env_file, fallback_environ=False)
+                            if ws.env_file.is_file()
+                            else ("", "")
+                        )
+                        if not (existing_ws_k and existing_ws_sc == slot_scope):
+                            ws_env_updates[slot_kn] = card_key
+                            ws_env_updates[slot_sn] = slot_scope
+                if ws_env_updates:
+                    upsert_env_file(ws.env_file, ws_env_updates, restrict_permissions=True)
                 for slot in ws_affected:
                     ws_refs.pop(slot, None)
                 ws_profile.slot_card_ids = ws_refs
                 sync_workspace_card_profile_transaction(ws, ws_profile)
                 cleared_workspaces.extend(f"{ws.root.name}:{slot}" for slot in ws_affected)
+
+            profile = load_model_profile(paths)
+            slot_refs = dict(getattr(profile, "slot_card_ids", None) or {})
+            affected = [slot for slot, cid in slot_refs.items() if cid == card_id]
+            if affected:
+                global_prim = ""
+                global_routes: dict[str, str] = {}
+                global_extra: dict[str, str] = {}
+                if card_key and card_scope:
+                    for slot in affected:
+                        binding = _slot_env_binding_for_migration(profile, slot)
+                        if binding is None:
+                            continue
+                        slot_kn, slot_sn, slot_scope = binding
+                        if slot_scope != card_scope:
+                            continue
+                        existing_k, existing_sc = read_secret_with_origin(slot_kn, slot_sn, paths)
+                        if existing_k and existing_sc == slot_scope:
+                            continue
+                        spec = _SLOT_SPECS.get(slot)
+                        if spec is None:
+                            continue
+                        if spec.kind == "primary":
+                            global_prim = card_key
+                        elif spec.kind in ("chat", "unit", "artist"):
+                            global_routes[slot] = card_key
+                        elif spec.extra_secret_key:
+                            global_extra[spec.extra_secret_key] = card_key
+                for slot in affected:
+                    slot_refs.pop(slot, None)
+                profile.slot_card_ids = slot_refs
+                profile_touched = True
+                env_touched = True
+                save_profile_transaction(
+                    paths,
+                    profile,
+                    global_prim,
+                    route_api_keys=global_routes,
+                    extra_secrets=global_extra,
+                )
+
+            env_touched = True
+            delete_secrets({kn, sn}, paths)
         except Exception:
             logger.exception("Model card delete failed; restoring model_cards.json, .env, and profile snapshots")
             for ws_prof_path, ws_prof_snap, ws_env_path, ws_env_snap in reversed(workspace_snapshots):
@@ -906,7 +1008,7 @@ def delete_model_card(paths: AppPaths, card_id: str) -> dict[str, Any]:
             raise
 
     refreshed_profile = load_model_profile(paths)
-    usage = _compute_slot_usage(store.cards, refreshed_profile)
+    usage = _compute_slot_usage(store.cards, refreshed_profile, paths=paths)
     return {
         "deletedId": card_id,
         "clearedSlots": affected,

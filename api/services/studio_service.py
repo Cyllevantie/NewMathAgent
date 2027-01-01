@@ -30,7 +30,10 @@ from core.workspace.manager import WorkspaceManager, mirror_deliverables_to_outp
 from core.workspace.paths import WorkspacePathViolationError, WorkspacePaths
 from lib.utils.safe_walk import walk_files
 
-READABLE_TEXT_EXTS = {".md", ".markdown", ".tex", ".txt", ".json", ".py", ".m", ".csv", ".yaml", ".yml"}
+READABLE_TEXT_EXTS = {
+    ".md", ".markdown", ".tex", ".txt", ".json", ".jsonl", ".py", ".m",
+    ".csv", ".yaml", ".yml", ".log", ".xml", ".html", ".css", ".js", ".ts", ".tsx",
+}
 PREVIEW_MEDIA_EXTS = {".pdf", ".xlsx", ".xlsm", ".xltx", ".xltm", ".xls", ".zip", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}
 DOC_MAX_BYTES = 2 * 1024 * 1024
 UNIT_LABELS = {

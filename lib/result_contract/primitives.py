@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -141,8 +142,17 @@ def validate(root, spec_path="results/validation-spec.json", *, arguments=(), wr
         if type(timeout) is not int or not 1 <= timeout <= 300:
             raise ValueError("Invalid validator timeout")
         command = [sys.executable, "-B", str(script)] + list(arguments)
-        completed = subprocess.run(command, cwd=root, capture_output=True,
-                                   text=True, encoding="utf-8", timeout=timeout)
+        child_env = {**os.environ, "PYTHONUTF8": "1"}
+        completed = subprocess.run(
+            command,
+            cwd=root,
+            env=child_env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+        )
         if completed.returncode:
             raise ValueError("Validator process failed: "+completed.stderr[-1500:])
         rows = json.loads(completed.stdout)["checks"]

@@ -13,12 +13,19 @@ import pymupdf
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile, utc_now_iso
 from core.figures.artist_session import (
+    resolve_workspace_lang as _resolve_workspace_lang,
     route_supports_vision_image as _route_supports_vision_image,
     run_persistent_artist_turn as _run_persistent_artist_turn,
     score_candidate as _score_candidate,
     stage_sandbox_files as _stage_sandbox_files,
 )
-from core.figures.checker import contest_page_width, inspect_figure, scan_script_for_hardcoded_arrays
+from core.figures.checker import (
+    contest_page_width,
+    inspect_figure,
+    is_vision_disabled_for_workspace,
+    scan_pdf_cjk_leakage,
+    scan_script_for_hardcoded_arrays,
+)
 from core.figures.color_context import EffectiveColorContext, resolve_effective_color_context
 from core.figures.figure_history import (
     _FIGURES_MODULE_DIR,
@@ -226,6 +233,12 @@ def _refresh_regenerated_figure_vision(
         if src is not None and not src.is_file():
             src = None
         is_mech_rec = str(rec.get("studio_kind") or "").lower() == "mechanism" or str(rec.get("render_engine") or "").lower() in ("tikz", "svg25d")
+        vision_fn = make_vision_callback(
+            mode=("mechanism_physics" if is_mech_rec else "figure"),
+            app_paths=app_paths,
+            ws=ws,
+        )
+        vision_disabled = (vision_fn is None) and is_vision_disabled_for_workspace(ws, app_paths=app_paths)
         check = inspect_figure(
             ws,
             fig_id=fig_id,
@@ -233,12 +246,9 @@ def _refresh_regenerated_figure_vision(
             src_path=src,
             track=str(rec.get("track") or "html_katex"),
             expected_width_mm=float(rec.get("width_mm") or contest_page_width(ws)),
-            vision_fn=make_vision_callback(
-                mode=("mechanism_physics" if is_mech_rec else "figure"),
-                app_paths=app_paths,
-                ws=ws,
-            ),
+            vision_fn=vision_fn,
             require_vision=False,
+            vision_disabled=vision_disabled,
             update_registry=True,
             caption=str(rec.get("caption") or ""),
             template_id=str(rec.get("template_id") or rec.get("reference_template_id") or ""),
@@ -664,6 +674,7 @@ def _finalize_regen_candidate(
     dom_audit: dict[str, Any] | None = None,
     stray_numbers: list[str] | None = None,
     ast_issues: Sequence[dict[str, Any]] = (),
+    vision_issues: Sequence[dict[str, Any]] = (),
     template_id: str = "",
     snapshot_note: str = "",
     snapshot_score: float | None = None,
@@ -679,20 +690,21 @@ def _finalize_regen_candidate(
 ) -> dict[str, Any]:
     """Snapshot, sync to candidates/, score, and package a regenerated candidate record."""
     dom_dict = dom_audit if isinstance(dom_audit, dict) else {}
+    all_issues = list(geom.get("issues") or []) + list(dom_dict.get("issues") or []) + list(ast_issues) + list(vision_issues)
     if fixed_score is None:
         score, notes = _score_candidate(
             geom,
             dom_dict,
             list(stray_numbers or []),
             ast_issues=ast_issues,
+            vision_issues=vision_issues,
             is_html_art=is_html_art,
             is_python_plot=is_python_plot,
         )
-        all_issues = list(geom.get("issues") or []) + list(dom_dict.get("issues") or [])
         mech_ok = not any(i.get("severity", "major") != "info" for i in all_issues)
     else:
-        score, notes, all_issues = fixed_score, [], []
-        mech_ok = bool(geom.get("ok"))
+        score, notes = fixed_score, []
+        mech_ok = bool(geom.get("ok")) and not any(i.get("severity", "major") != "info" for i in all_issues)
 
     _save_artist_state_snapshot(
         sdir,
@@ -772,11 +784,14 @@ def _commit_regen_candidate(
             if isinstance(c, dict) and c.get("ok") and c.get("artist_id") != ver_id
         ]
         latest_existing.append(new_cand)
-        eff_ref_id = (
-            reference_template_id or str(latest_state.get("reference_template_id") or "")
-            if preserve_existing_ref_if_empty
-            else reference_template_id
-        )
+        cand_ref = str(new_cand.get("chart_id") or new_cand.get("template_id") or "").strip()
+        existing_ref = str(latest_state.get("reference_template_id") or "").strip()
+        if not existing_ref:
+            reg_rec = lookup_registry_record(ws.figures_registry_json, fig_id)
+            existing_ref = str(reg_rec.get("reference_template_id") or reg_rec.get("template_id") or "").strip()
+        req_ref = str(reference_template_id or "").strip()
+        # Preserve existing template/chart reference when the new candidate did not specify one.
+        eff_ref_id = req_ref or cand_ref or existing_ref
         latest_state.update(
             {
                 "schema_version": 2,
@@ -806,10 +821,11 @@ def _commit_regen_candidate(
             title=topic,
             color_ctx=color_ctx,
             width_mm=width_mm,
-            reference_template_id=reference_template_id,
+            reference_template_id=eff_ref_id,
             kind=install_kind,
             create_snapshot=True,
             snapshot_label=f"重新生成「{fig_id}」({new_cand['artist_title']})",
+            app_paths=app_paths,
         )
     installed = _refresh_regenerated_figure_vision(ws, app_paths, fig_id, installed)
     return {
@@ -910,6 +926,8 @@ def _regenerate_standard_matplotlib_version(
     out_pdf = sdir / "picture.pdf"
     out_png = sdir / "picture.png"
     model_id = ""
+    ws_lang = _resolve_workspace_lang(ws)
+    turn_res: dict[str, Any] | None = None
 
     if profile is not None:
         tmp_route, supports_vision = _resolve_primary_artist_vision(profile, app_paths)
@@ -933,6 +951,7 @@ def _regenerate_standard_matplotlib_version(
             regions=regions,
             fresh_redesign=fresh_redesign,
             second_form_spec=second_form_spec,
+            lang=ws_lang,
         )
         res = _run_persistent_artist_turn(
             artist_id="artist_1",
@@ -954,6 +973,7 @@ def _regenerate_standard_matplotlib_version(
             cancel_event=cancel_event,
             **_turn_process_hook_kwargs(on_process_start, on_process_exit),
         )
+        turn_res = res if isinstance(res, dict) else None
         model_id = str(res.get("model_id") or model_id)
         if out_py.is_file():
             ast_bad = [i for i in scan_script_for_hardcoded_arrays(out_py) if i.get("severity") != "info"]
@@ -976,14 +996,53 @@ def _regenerate_standard_matplotlib_version(
             return {"ok": False, "error": "Python 绘图源码缺失，无法重跑渲染。"}
         out_py.write_text(orig_code, encoding="utf-8")
 
+    reran_pdf_locally = False
     if not out_pdf.is_file():
         ok_run, err_msg = _run_python_plot_file(out_py, out_pdf=out_pdf, out_png=out_png, color_ctx=color_ctx, work_dir=ws.work_dir)
         if not ok_run:
             return {"ok": False, "error": err_msg or "Matplotlib 重新生成脚本执行失败。"}
+        reran_pdf_locally = True
     elif not out_png.is_file():
         _ensure_png_from_pdf(out_pdf, out_png)
 
-    geom = check_pdf_geometry(out_pdf, expected_width_mm=width_mm)
+    turn_geom = turn_res.get("geom") if (turn_res is not None and isinstance(turn_res.get("geom"), dict) and turn_res.get("geom")) else None
+    if turn_geom is not None and not reran_pdf_locally:
+        geom = dict(turn_geom)
+        geom["issues"] = list(geom.get("issues") or [])
+    else:
+        geom = check_pdf_geometry(out_pdf, expected_width_mm=width_mm)
+        if turn_geom is not None:
+            existing_codes = {str(i.get("code") or "") for i in (geom.get("issues") or []) if isinstance(i, dict)}
+            merged_issues = list(geom.get("issues") or [])
+            for item in (turn_geom.get("issues") or []):
+                if isinstance(item, dict) and str(item.get("code") or "") not in existing_codes:
+                    merged_issues.append(item)
+            geom["issues"] = merged_issues
+
+    if ws_lang.startswith("en"):
+        existing_codes = {str(i.get("code") or "") for i in (geom.get("issues") or []) if isinstance(i, dict)}
+        if "cjk_in_en_figure" not in existing_codes:
+            cjk_hits = scan_pdf_cjk_leakage(out_pdf)
+            if cjk_hits:
+                g_iss = list(geom.get("issues") or [])
+                g_iss.insert(
+                    0,
+                    {
+                        "code": "cjk_in_en_figure",
+                        "severity": "blocker",
+                        "description": (
+                            f"English-contest figure contains Chinese characters: {', '.join(cjk_hits[:4])}. "
+                            "Replace ALL Chinese text with 100% academic English."
+                        ),
+                    },
+                )
+                geom["issues"] = g_iss
+    if any(isinstance(i, dict) and i.get("severity", "major") != "info" for i in (geom.get("issues") or [])):
+        geom["ok"] = False
+
+    stray_nums = list((turn_res or {}).get("stray_numbers") or [])
+    ast_iss = list((turn_res or {}).get("ast_issues") or [])
+    vis_iss = list((turn_res or {}).get("vision_issues") or [])
     short_lbl = _short_chart_label(regen_chart_recipe)
     ver_tag = (short_lbl or chosen_cfam or "换型重绘") if fresh_redesign else "定向优化"
     return _finalize_regen_candidate(
@@ -999,11 +1058,14 @@ def _regenerate_standard_matplotlib_version(
         instruction=instruction,
         model_id=model_id,
         geom=geom,
+        stray_numbers=stray_nums,
+        ast_issues=ast_iss,
+        vision_issues=vis_iss,
         template_id=chosen_cid,
         snapshot_note=f"版本 {ver_num}",
-        snapshot_score=96.0,
-        fixed_score=96.0 if geom.get("ok") else 82.0,
-        include_notes_issues=False,
+        color_ctx=color_ctx,
+        is_python_plot=True,
+        include_notes_issues=True,
         extra_fields={
             "chart_id": chosen_cid,
             "chart_name": chosen_cname,
@@ -1082,6 +1144,7 @@ def _regenerate_tikz_mechanism_version(
         user_instruction=instruction,
         regions=regions,
         fresh_redesign=fresh_redesign,
+        lang=_resolve_workspace_lang(ws),
     )
 
     res = _run_persistent_artist_turn(
@@ -1121,6 +1184,7 @@ def _regenerate_tikz_mechanism_version(
         model_id=str(res.get("model_id") or tmp_route.provider.model_id),
         geom=res["geom"],
         stray_numbers=res["stray_numbers"],
+        vision_issues=res.get("vision_issues") or (),
         snapshot_note=f"版本 {ver_num} · TikZ 机理",
         color_ctx=color_ctx,
     )
@@ -1350,6 +1414,7 @@ def _regenerate_python_mechanism_version(
         matched_chart_recipe=opt_recipe,
         supports_vision=supports_vision,
         repair_feedback=directive_text,
+        lang=_resolve_workspace_lang(ws),
     )
 
     res = _run_persistent_artist_turn(
@@ -1389,6 +1454,7 @@ def _regenerate_python_mechanism_version(
         model_id=str(res.get("model_id") or tmp_route.provider.model_id),
         geom=res["geom"],
         stray_numbers=res["stray_numbers"],
+        vision_issues=res.get("vision_issues") or (),
         template_id=opt_cid,
         snapshot_note=f"版本 {ver_num} · Python 机理",
         color_ctx=color_ctx,
@@ -1463,6 +1529,7 @@ def _regenerate_svg25d_mechanism_version(
         user_instruction=instruction,
         regions=regions,
         fresh_redesign=fresh_redesign,
+        lang=_resolve_workspace_lang(ws),
     )
     res = _run_persistent_artist_turn(
         artist_id="artist_1",
@@ -1503,6 +1570,7 @@ def _regenerate_svg25d_mechanism_version(
         dom_audit=res["dom_audit"],
         stray_numbers=res["stray_numbers"],
         ast_issues=res["ast_issues"],
+        vision_issues=res.get("vision_issues") or (),
         snapshot_note=f"版本 {ver_num} · 扁平 2.5D 机理",
         color_ctx=color_ctx,
         is_html_art=True,
@@ -1604,6 +1672,7 @@ def _regenerate_diagram_version(
         user_instruction=instruction,
         regions=regions,
         fresh_redesign=fresh_redesign,
+        lang=_resolve_workspace_lang(ws),
     )
     res = _run_persistent_artist_turn(
         artist_id="artist_1",
@@ -1650,6 +1719,7 @@ def _regenerate_diagram_version(
         dom_audit=res["dom_audit"],
         stray_numbers=res["stray_numbers"],
         ast_issues=res["ast_issues"],
+        vision_issues=res.get("vision_issues") or (),
         template_id=eff_tpl_id,
         snapshot_note=f"版本 {ver_num}",
         color_ctx=color_ctx,

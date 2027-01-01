@@ -39,6 +39,7 @@ import type {
   BackendFigureRecord,
   BackendModelProfile,
   BackendModelProfileResponse,
+  BackendProviderConfig,
   BackendWorkflowStatus,
   BackendWorkspaceDetail,
   BackendWorkspaceDocumentsResponse,
@@ -123,7 +124,7 @@ export function profileResponseToSettings(
       prevRoutes[stg],
     );
     const rawModel = ov?.modelId || "";
-    stageModels[stg] = rawModel === primaryModel && routeOverrides[stg].usesCustomEndpoint ? "" : rawModel;
+    stageModels[stg] = rawModel === primaryModel && !routeOverrides[stg].usesCustomEndpoint ? "" : rawModel;
   }
   if (p.effortOverridesByRole) {
     for (const [k, v] of Object.entries(p.effortOverridesByRole)) {
@@ -136,18 +137,23 @@ export function profileResponseToSettings(
     p.chatSubagentModel ||
     (chatModelFromProvider && chatModelFromProvider !== primaryModel ? chatModelFromProvider : "");
 
-  const figureArtistModels: Record<string, { modelId: string; baseUrl?: string; apiType?: ModelSettings["apiType"] }> = {};
+  const figureArtistModels: NonNullable<ModelSettings["figureArtistModels"]> = {};
   for (const aid of ["artist_1", "artist_2", "artist_3", "artist_4"]) {
     const aov = p.figureArtistOverrides?.[aid];
-    if (aov) {
+    const acred = resp.route_credentials?.[aid];
+    if (aov || acred?.api_key_bound) {
       figureArtistModels[aid] = {
-        modelId: aov.modelId || "",
-        baseUrl: aov.baseUrl || "",
-        apiType: aov.apiType,
+        modelId: aov?.modelId || "",
+        baseUrl: aov?.baseUrl || "",
+        apiType: aov?.apiType,
+        apiKeyBound: Boolean(acred?.api_key_bound),
+        apiKeyMasked: acred?.api_key_masked || "",
       };
     }
   }
   const rawVis = (p.vision || {}) as Record<string, unknown>;
+  const visCred = resp.route_credentials?.vision;
+  const visSecCred = resp.route_credentials?.visionSecondary || resp.route_credentials?.vision_secondary;
 
   return {
     ...prev,
@@ -173,15 +179,52 @@ export function profileResponseToSettings(
       apiType: String(rawVis.apiType || ""),
       baseUrl: String(rawVis.baseUrl || ""),
       modelId: String(rawVis.modelId || ""),
+      apiKeyBound: Boolean(visCred?.api_key_bound),
+      apiKeyMasked: visCred?.api_key_masked || "",
     },
     visionSecondary: {
       apiType: String(rawVis.secondaryApiType || ""),
       baseUrl: String(rawVis.secondaryBaseUrl || ""),
       modelId: String(rawVis.secondaryModelId || ""),
+      apiKeyBound: Boolean(visSecCred?.api_key_bound),
+      apiKeyMasked: visSecCred?.api_key_masked || "",
     },
     effortResolutions: resp.effort_resolutions || prev.effortResolutions,
     supportedEffortLevels: resp.supported_levels || prev.supportedEffortLevels,
   };
+}
+
+function buildProviderOverrideConfig(
+  next: { id: string; apiType: ModelSettings["apiType"]; baseUrl: string; modelId: string },
+  prevOv?: BackendProviderConfig | null,
+  defaultMaxOutputTokens?: number,
+): BackendProviderConfig {
+  const out: BackendProviderConfig = {
+    id: next.id,
+    apiType: next.apiType,
+    baseUrl: next.baseUrl,
+    modelId: next.modelId,
+  };
+  if (prevOv?.maxOutputTokens !== undefined) {
+    out.maxOutputTokens = prevOv.maxOutputTokens;
+  } else if (defaultMaxOutputTokens !== undefined) {
+    out.maxOutputTokens = defaultMaxOutputTokens;
+  }
+  const sameEndpointAndModel = Boolean(
+    prevOv &&
+      prevOv.apiType === next.apiType &&
+      normalizeBaseUrl(prevOv.baseUrl) === normalizeBaseUrl(next.baseUrl) &&
+      (prevOv.modelId || "").trim() === next.modelId.trim(),
+  );
+  if (sameEndpointAndModel) {
+    if (prevOv?.supportedLevelsOverride?.length) {
+      out.supportedLevelsOverride = [...prevOv.supportedLevelsOverride];
+    }
+    if (prevOv?.effortMapping && Object.keys(prevOv.effortMapping).length > 0) {
+      out.effortMapping = { ...prevOv.effortMapping };
+    }
+  }
+  return out;
 }
 
 export function settingsToBackendProfile(
@@ -189,19 +232,22 @@ export function settingsToBackendProfile(
   baseProfile?: BackendModelProfile | null,
 ): BackendModelProfile {
   const routes = settings.routeOverrides || createDefaultRouteOverrides();
-  const unitModelOverrides: Record<string, { id: string; apiType: ModelSettings["apiType"]; baseUrl: string; modelId: string }> = {};
+  const unitModelOverrides: Record<string, BackendProviderConfig> = {};
   for (const stg of STAGE_ORDER) {
     const ov = routes[stg];
     const modelId = (settings.stageModels[stg] || "").trim();
     const customUrl = (ov?.baseUrl || "").trim();
     const customApi = ov?.apiType || "";
     if (modelId || customUrl || customApi) {
-      unitModelOverrides[stg] = {
-        id: stg.toLowerCase(),
-        apiType: customApi || settings.apiType,
-        baseUrl: customUrl || settings.baseUrl,
-        modelId: modelId || settings.primaryModel,
-      };
+      unitModelOverrides[stg] = buildProviderOverrideConfig(
+        {
+          id: stg.toLowerCase(),
+          apiType: customApi || settings.apiType,
+          baseUrl: customUrl || settings.baseUrl,
+          modelId: modelId || settings.primaryModel,
+        },
+        baseProfile?.unitModelOverrides?.[stg],
+      );
     }
   }
 
@@ -211,28 +257,35 @@ export function settingsToBackendProfile(
   const chatModel = settings.chatSubagentModel.trim();
   const chatSubagentProvider =
     chatCustomUrl || chatCustomApi
-      ? {
-          id: "chat",
-          apiType: chatCustomApi || settings.apiType,
-          baseUrl: chatCustomUrl || settings.baseUrl,
-          modelId: chatModel || settings.primaryModel,
-          maxOutputTokens: baseProfile?.chatSubagentProvider?.maxOutputTokens ?? 32768,
-        }
+      ? buildProviderOverrideConfig(
+          {
+            id: "chat",
+            apiType: chatCustomApi || settings.apiType,
+            baseUrl: chatCustomUrl || settings.baseUrl,
+            modelId: chatModel || settings.primaryModel,
+          },
+          baseProfile?.chatSubagentProvider,
+          32768,
+        )
       : null;
 
-  const figureArtistOverrides: Record<string, { id: string; apiType: ModelSettings["apiType"]; baseUrl: string; modelId: string }> = {};
+  const figureArtistOverrides: Record<string, BackendProviderConfig> = {};
   for (const aid of ["artist_1", "artist_2", "artist_3", "artist_4"]) {
     const aov = settings.figureArtistModels?.[aid];
     const mId = (aov?.modelId || "").trim();
     const bUrl = (aov?.baseUrl || "").trim();
-    if (mId || bUrl) {
+    const customApi = aov?.apiType || "";
+    if (mId || bUrl || customApi) {
       const u4Ov = unitModelOverrides.U4;
-      figureArtistOverrides[aid] = {
-        id: aid,
-        apiType: aov?.apiType || u4Ov?.apiType || settings.apiType,
-        baseUrl: bUrl || u4Ov?.baseUrl || settings.baseUrl,
-        modelId: mId || u4Ov?.modelId || settings.primaryModel,
-      };
+      figureArtistOverrides[aid] = buildProviderOverrideConfig(
+        {
+          id: aid,
+          apiType: customApi || u4Ov?.apiType || settings.apiType,
+          baseUrl: bUrl || u4Ov?.baseUrl || settings.baseUrl,
+          modelId: mId || u4Ov?.modelId || settings.primaryModel,
+        },
+        baseProfile?.figureArtistOverrides?.[aid],
+      );
     }
   }
   const mergedVision = {

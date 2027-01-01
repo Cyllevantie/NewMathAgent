@@ -12,6 +12,10 @@ from lib.utils.env_file import read_env_pair, read_env_value
 
 API_KEY_NAME = "ZCODE_API_KEY"
 API_SCOPE_NAME = "NMA_ZCODE_API_KEY_SCOPE"
+VISION_API_KEY_NAME = "VISION_API_KEY"
+VISION_API_SCOPE_NAME = "NMA_VISION_API_KEY_SCOPE"
+VISION_SECONDARY_API_KEY_NAME = "VISION_SECONDARY_API_KEY"
+VISION_SECONDARY_API_SCOPE_NAME = "NMA_VISION_SECONDARY_API_KEY_SCOPE"
 
 ROUTE_SLOTS: tuple[str, ...] = (
     "primary",
@@ -76,6 +80,41 @@ def card_env_var_names(card_id: str) -> tuple[str, str]:
 def route_env_var_names(slot: str = "primary") -> tuple[str, str]:
     """Return the (api_key_env_name, scope_env_name) pair for a route slot."""
     return _SLOT_ENV_MAP[normalize_route_slot(slot)]
+
+
+def vision_env_var_names(slot: str = "vision") -> tuple[str, str]:
+    """Return the (api_key_env_name, scope_env_name) pair for primary or secondary vision."""
+    low = str(slot or "vision").strip().lower()
+    if low in ("vision", "vision_primary", "visionprimary", "primary_vision"):
+        return VISION_API_KEY_NAME, VISION_API_SCOPE_NAME
+    if low in ("vision_secondary", "visionsecondary", "secondary", "secondary_vision"):
+        return VISION_SECONDARY_API_KEY_NAME, VISION_SECONDARY_API_SCOPE_NAME
+    raise ValueError(f"Unsupported vision credential slot: {slot!r}")
+
+
+def read_scoped_vision_credential(
+    app_paths: AppPaths,
+    api_type: str,
+    base_url: str,
+    *,
+    slot: str = "vision",
+    env_file: Path | None = None,
+    fallback_environ: bool = True,
+    allow_legacy_unscoped: bool = True,
+) -> str:
+    """Read a stored Vision API key only when its scope matches (or unscoped legacy if allowed)."""
+    key_name, scope_name = vision_env_var_names(slot)
+    target_env = env_file if env_file is not None else app_paths.env_file
+    key, bound_scope = read_env_pair(key_name, scope_name, target_env, fallback_environ=fallback_environ)
+    if not key:
+        return ""
+    try:
+        requested_scope = provider_credential_scope(api_type, base_url)
+    except ValueError:
+        return ""
+    if bound_scope:
+        return key if bound_scope == requested_scope else ""
+    return key if allow_legacy_unscoped else ""
 
 
 def effective_slot_provider(profile: ModelProfile, slot: str) -> ProviderConfig:

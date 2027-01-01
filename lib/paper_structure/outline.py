@@ -210,23 +210,44 @@ def load_structure_for_root(root: Path | str) -> dict:
 
 
 def is_mcm_root(root: Path | str, structure: dict | None = None) -> bool:
+    from lib.paper_profile import normalize_template_id
+
     st = structure if structure is not None else load_structure_for_root(root)
-    tpl = str(st.get("template") or "").lower()
-    if tpl == "mcm" or tpl == "en/mcm-latex":
+    tpl = normalize_template_id(st.get("template"))
+    if tpl == "mcm":
         return True
-    if tpl in ("apmcm", "en/apmcm-latex", "cumcm", "zh/cumcm-latex"):
+    if tpl in ("apmcm", "cumcm"):
         return False
-    # Check tasks_contract contest_profile or project.json
-    for rel in ("reports/TASK_CONTRACT.json", "work/reports/TASK_CONTRACT.json", ".workspace/project.json"):
-        p = Path(root) / rel
-        if p.is_file():
-            try:
-                d = json.loads(p.read_text(encoding="utf-8-sig"))
-                cp = d.get("contest_profile") or {}
-                tid = str(cp.get("contest_id") or cp.get("template") or "").lower()
-                return tid in ("mcm", "mcm_icm") and tid != "apmcm"
-            except Exception:
-                pass
+
+    base = Path(root)
+    candidates = (
+        base / "reports" / "TASK_CONTRACT.json",
+        base / "work" / "reports" / "TASK_CONTRACT.json",
+        base / ".workspace" / "project.json",
+        base.parent / ".workspace" / "project.json",
+    )
+    for p in candidates:
+        if not p.is_file():
+            continue
+        try:
+            d = json.loads(p.read_text(encoding="utf-8-sig"))
+        except Exception:
+            continue
+        if not isinstance(d, dict):
+            continue
+        cp = d.get("contest_profile") if isinstance(d.get("contest_profile"), dict) else {}
+        raw_tid = (
+            cp.get("template")
+            or cp.get("contest_id")
+            or d.get("template")
+            or d.get("contest_id")
+            or d.get("contest")
+        )
+        tid = normalize_template_id(raw_tid)
+        if tid == "mcm":
+            return True
+        if tid in ("apmcm", "cumcm"):
+            return False
     return False
 
 

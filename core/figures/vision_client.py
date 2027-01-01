@@ -19,7 +19,7 @@ from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile, ProxyConfig
 from core.runner.provider_credentials import (
     read_provider_credential,
-    read_workspace_env_secret,
+    read_scoped_vision_credential,
     resolve_slot_card_credential,
 )
 from lib.utils.env_file import read_env_value
@@ -376,11 +376,12 @@ def resolve_vision_config(
 
     paths = app_paths or AppPaths.default()
     ws_env = getattr(ws, "env_file", None) if ws is not None else None
+    has_ws_override = _has_workspace_profile_override(ws)
     env_key = os.environ.get("VISION_API_KEY", "").strip()
     env_base = os.environ.get("VISION_API_BASE", "").strip()
     env_model = os.environ.get("VISION_MODEL", "").strip()
     env_type = os.environ.get("VISION_API_TYPE", "").strip()
-    if _has_workspace_profile_override(ws):
+    if has_ws_override:
         # Each workspace owns its provider/model selection; ambient VISION_* settings belong to the
         # host/global gateway and must never redirect a workspace-specific provider to another model/key.
         env_key = ""
@@ -413,18 +414,51 @@ def resolve_vision_config(
     if not base_url or not model_id:
         return None
 
-    ws_vis_key = read_workspace_env_secret(ws_env, "VISION_API_KEY")
-    global_vis_key = env_key or _read_dotenv_secret(paths.env_file, "VISION_API_KEY")
-    dedicated_key = ws_vis_key or global_vis_key
+    ws_vis_key = ""
+    if isinstance(ws_env, Path) and ws_env.is_file():
+        ws_vis_key = read_scoped_vision_credential(
+            paths,
+            api_type,
+            base_url,
+            slot="vision",
+            env_file=ws_env,
+            fallback_environ=False,
+            allow_legacy_unscoped=True,
+        )
+    if has_ws_override:
+        global_vis_key = read_scoped_vision_credential(
+            paths,
+            api_type,
+            base_url,
+            slot="vision",
+            env_file=paths.env_file,
+            fallback_environ=False,
+            allow_legacy_unscoped=False,
+        )
+    else:
+        global_vis_key = read_scoped_vision_credential(
+            paths,
+            api_type,
+            base_url,
+            slot="vision",
+            env_file=paths.env_file,
+            fallback_environ=True,
+            allow_legacy_unscoped=True,
+        )
+
     if not dedicated and not (env_base or env_type):
         # Primary-provider mode MUST match the active primary provider credential first so a stale
-        # VISION_API_KEY from another gateway never hijacks primary-provider multimodal requests.
+        # or unscoped VISION_API_KEY from another gateway never hijacks primary-provider requests.
         api_key = ""
         if isinstance(ws_env, Path) and ws_env.is_file():
             try:
                 api_key = read_provider_credential(
-                    paths, provider.api_type, provider.base_url,
-                    required=False, env_file=ws_env, fallback_environ=False,
+                    paths,
+                    provider.api_type,
+                    provider.base_url,
+                    required=False,
+                    env_file=ws_env,
+                    fallback_environ=False,
                 )
             except ValueError:
                 api_key = ""
@@ -437,11 +471,31 @@ def resolve_vision_config(
                     provider.api_type,
                     provider.base_url,
                     required=False,
+                    env_file=paths.env_file,
+                    fallback_environ=not has_ws_override,
                 )
             except ValueError:
                 api_key = ""
+        if not api_key and isinstance(ws_env, Path) and ws_env.is_file():
+            api_key = read_scoped_vision_credential(
+                paths,
+                provider.api_type,
+                provider.base_url,
+                slot="vision",
+                env_file=ws_env,
+                fallback_environ=False,
+                allow_legacy_unscoped=False,
+            )
         if not api_key:
-            api_key = dedicated_key
+            api_key = read_scoped_vision_credential(
+                paths,
+                provider.api_type,
+                provider.base_url,
+                slot="vision",
+                env_file=paths.env_file,
+                fallback_environ=not has_ws_override,
+                allow_legacy_unscoped=False,
+            )
     elif dedicated:
         api_key = (
             ws_vis_key
@@ -449,12 +503,32 @@ def resolve_vision_config(
             or global_vis_key
         )
         if not api_key and base_url:
-            try:
-                api_key = read_provider_credential(paths, api_type, base_url, required=False)
-            except ValueError:
-                api_key = ""
+            if isinstance(ws_env, Path) and ws_env.is_file():
+                try:
+                    api_key = read_provider_credential(
+                        paths,
+                        api_type,
+                        base_url,
+                        required=False,
+                        env_file=ws_env,
+                        fallback_environ=False,
+                    )
+                except ValueError:
+                    api_key = ""
+            if not api_key:
+                try:
+                    api_key = read_provider_credential(
+                        paths,
+                        api_type,
+                        base_url,
+                        required=False,
+                        env_file=paths.env_file,
+                        fallback_environ=not has_ws_override,
+                    )
+                except ValueError:
+                    api_key = ""
     else:
-        api_key = dedicated_key
+        api_key = ws_vis_key or global_vis_key
     if not api_key:
         return None
     return VisionEndpointConfig(
@@ -867,15 +941,12 @@ def resolve_secondary_vision_config(
         return None
     paths = app_paths or AppPaths.default()
     ws_env = getattr(ws, "env_file", None) if ws is not None else None
-    ws_sec_key = read_workspace_env_secret(ws_env, "VISION_SECONDARY_API_KEY")
-    env_key = os.environ.get("VISION_SECONDARY_API_KEY", "").strip()
+    has_ws_override = _has_workspace_profile_override(ws)
     env_base = os.environ.get("VISION_SECONDARY_API_BASE", "").strip()
     env_model = os.environ.get("VISION_SECONDARY_MODEL", "").strip()
     env_type = os.environ.get("VISION_SECONDARY_API_TYPE", "").strip()
-    if _has_workspace_profile_override(ws):
-        env_key = ""
+    if has_ws_override:
         env_base = env_model = env_type = ""
-    env_key = env_key or _read_dotenv_secret(paths.env_file, "VISION_SECONDARY_API_KEY")
 
     eff_profile = _load_effective_profile(paths, ws=ws, profile=profile)
     if eff_profile and not eff_profile.vision.enabled:
@@ -889,15 +960,51 @@ def resolve_secondary_vision_config(
     if not sec_base or not sec_model:
         return None
 
+    ws_sec_key = ""
+    if isinstance(ws_env, Path) and ws_env.is_file():
+        ws_sec_key = read_scoped_vision_credential(
+            paths,
+            sec_type,
+            sec_base,
+            slot="visionSecondary",
+            env_file=ws_env,
+            fallback_environ=False,
+            allow_legacy_unscoped=True,
+        )
+    if has_ws_override:
+        global_sec_key = read_scoped_vision_credential(
+            paths,
+            sec_type,
+            sec_base,
+            slot="visionSecondary",
+            env_file=paths.env_file,
+            fallback_environ=False,
+            allow_legacy_unscoped=False,
+        )
+    else:
+        global_sec_key = read_scoped_vision_credential(
+            paths,
+            sec_type,
+            sec_base,
+            slot="visionSecondary",
+            env_file=paths.env_file,
+            fallback_environ=True,
+            allow_legacy_unscoped=True,
+        )
+
     card_key = (
         resolve_slot_card_credential(paths, eff_profile, "visionSecondary", sec_type, sec_base)
         if eff_profile is not None
         else ""
     )
-    api_key = ws_sec_key or card_key or env_key
+    api_key = ws_sec_key or card_key or global_sec_key
     if not api_key:
         primary_cfg = resolve_vision_config(paths, ws=ws, profile=eff_profile)
-        if primary_cfg and primary_cfg.base_url.rstrip("/") == sec_base:
+        if (
+            primary_cfg
+            and primary_cfg.api_type == sec_type
+            and primary_cfg.base_url.rstrip("/") == sec_base
+        ):
             api_key = primary_cfg.api_key
     if not api_key:
         return None

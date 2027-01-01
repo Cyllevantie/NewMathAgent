@@ -61,18 +61,18 @@ import os
 import sys
 from pathlib import Path
 
-from core.figures.checker import scan_pdf_stray_numbers
+from core.figures.checker import scan_pdf_cjk_leakage, scan_pdf_stray_numbers
 from core.figures.html_export import check_pdf_geometry, export_html_to_pdf
 from core.figures.iso_kit import load_matching_iso_audit
 
 _DRAFT_DOM_GEOM_CODES = frozenset(
     {
         "svg_primitive_out_of_viewbox",
-        "canvas_overflow",
-        "horizontal_overflow",
-        "svg_clipped",
-        "element_out_of_bounds",
-        "clipped_text",
+        "dom_edge_clipping",
+        "dom_text_overflow",
+        "declarative_alignment_drift",
+        "aspect_ratio_too_tall",
+        "dom_audit_failed",
     }
 )
 
@@ -213,6 +213,20 @@ def main() -> int:
     strays = scan_pdf_stray_numbers(pdf_path, ref_texts) if ref_texts else []
 
     all_issues = list(geom.get("issues") or []) + list(dom_audit.get("issues") or []) + list(iso_issues)
+    if str(cfg.get("lang") or "zh").strip().lower().startswith("en"):
+        cjk_hits = scan_pdf_cjk_leakage(pdf_path)
+        if cjk_hits:
+            all_issues.insert(
+                0,
+                {
+                    "code": "cjk_in_en_figure",
+                    "severity": "blocker",
+                    "description": (
+                        f"English-contest figure contains Chinese characters: {', '.join(cjk_hits[:4])}. "
+                        "Translate ALL labels, panel headers, legends, and annotations into 100% academic English."
+                    ),
+                },
+            )
     if is_draft_html:
         all_issues.insert(
             0,
@@ -289,13 +303,14 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pymupdf
 
-from core.figures.checker import scan_pdf_stray_numbers, scan_script_for_hardcoded_arrays
+from core.figures.checker import scan_pdf_cjk_leakage, scan_pdf_stray_numbers, scan_script_for_hardcoded_arrays
 from core.figures.html_export import check_pdf_geometry
 from lib.visualization.quality import inspect_png
 
@@ -313,11 +328,33 @@ def main() -> int:
     pdf_path = script_path.parent / "picture.pdf"
     png_path = script_path.parent / "picture.png"
 
-    env = dict(os.environ)
+    _secret_exact = {
+        "ANTHROPIC_AUTH_TOKEN",
+        "ANTHROPIC_API_KEY",
+        "OPENAI_API_KEY",
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
+        "DEEPSEEK_API_KEY",
+        "ZCODE_API_KEY",
+        "VISION_API_KEY",
+        "VISION_SECONDARY_API_KEY",
+        "AMINER_API_KEY",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN",
+        "GITHUB_TOKEN",
+        "GH_TOKEN",
+    }
+    _secret_suffixes = ("_API_KEY", "_AUTH_TOKEN", "_ACCESS_TOKEN", "_SECRET_KEY", "_SECRET", "_TOKEN")
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k.upper() not in _secret_exact and not k.upper().endswith(_secret_suffixes)
+    }
     env["PYTHONUTF8"] = "1"
     env["MPLBACKEND"] = "Agg"
     env["NMA_FIG_OUT_PDF"] = str(pdf_path)
     env["NMA_FIG_OUT_PNG"] = str(png_path)
+    env["NMA_FIG_OUT_SVG"] = str(script_path.parent / "picture.svg")
     if cfg.get("work_dir"):
         env["NMA_WORK_DIR"] = str(cfg["work_dir"])
     if cfg.get("repo_root"):
@@ -354,7 +391,10 @@ def main() -> int:
     if not pdf_path.is_file():
         pdfs = sorted(script_path.parent.glob("*.pdf"), key=lambda p: p.stat().st_mtime, reverse=True)
         if pdfs:
-            pdf_path = pdfs[0]
+            if pdfs[0].resolve() != pdf_path.resolve():
+                shutil.copy2(pdfs[0], pdf_path)
+            else:
+                pdf_path = pdfs[0]
     if not pdf_path.is_file():
         print("STATUS: FAILED\nERROR: Script completed without writing picture.pdf")
         return 1
@@ -375,6 +415,20 @@ def main() -> int:
     strays = scan_pdf_stray_numbers(pdf_path, ref_texts) if ref_texts else []
 
     issues = list(geom.get("issues") or []) + list(ast_issues)
+    if str(cfg.get("lang") or "zh").strip().lower().startswith("en"):
+        cjk_hits = scan_pdf_cjk_leakage(pdf_path)
+        if cjk_hits:
+            issues.insert(
+                0,
+                {
+                    "code": "cjk_in_en_figure",
+                    "severity": "blocker",
+                    "description": (
+                        f"English-contest figure contains Chinese characters: {', '.join(cjk_hits[:4])}. "
+                        "Rewrite ALL text labels, axes, legends, and annotations in 100% academic English."
+                    ),
+                },
+            )
     for err in png_errs:
         issues.append({"code": "bitmap_error", "severity": "major", "description": str(err)})
     for warn in png_warns:
@@ -407,6 +461,7 @@ import json
 import sys
 from pathlib import Path
 
+from core.figures.checker import scan_pdf_cjk_leakage
 from core.figures.tikz_engine import export_tikz_to_pdf
 
 
@@ -442,6 +497,20 @@ def main() -> int:
             print("LOG_TAIL:", res.log_tail[-600:])
         return 1
     blocking = [i for i in res.geometry_issues if i.get("severity", "major") != "info"]
+    if str(cfg.get("lang") or "zh").strip().lower().startswith("en"):
+        cjk_hits = scan_pdf_cjk_leakage(pdf_path)
+        if cjk_hits:
+            blocking.insert(
+                0,
+                {
+                    "code": "cjk_in_en_figure",
+                    "severity": "blocker",
+                    "description": (
+                        f"English-contest TikZ figure contains Chinese characters: {', '.join(cjk_hits[:4])}. "
+                        "Replace ALL Chinese text with 100% academic English."
+                    ),
+                },
+            )
     status = "PASS" if not blocking else "NEEDS_FIX"
     print(f"STATUS: {status}")
     print(f"PAGE: {res.width_mm:.1f}x{res.height_mm:.1f} mm, min_font_pt={res.min_font_pt:.1f}")
@@ -454,6 +523,26 @@ def main() -> int:
 if __name__ == "__main__":
     raise SystemExit(main())
 '''
+
+
+def _format_language_lock_block(lang: str = "zh") -> str:
+    """Format an explicit contest-language lock directive for figure prompts."""
+    if str(lang or "zh").strip().lower().startswith("en"):
+        return (
+            "## MANDATORY OUTPUT LANGUAGE LOCK: ENGLISH ONLY (ZERO CHINESE CHARACTERS!)\n"
+            "- This workspace is an **English-language contest paper** (`lang='en'`).\n"
+            "- **100% of visible text inside the figure** — panel headers `(a)`, `(b)`, `(c)`, component callouts, "
+            "axis titles, tick labels, dimension/parameter annotations, legend entries, and `caption.tex` — **MUST be "
+            "written in concise, idiomatic academic English**.\n"
+            "- **STRICTLY ZERO Chinese / CJK characters (`\\u4e00-\\u9fff`) anywhere in the rendered PDF or `caption.tex`!** "
+            "Any Chinese character triggers an immediate HARD-FAIL (`cjk_in_en_figure`).\n"
+            "- Use crisp Latin sans/serif fonts (`DejaVu Sans`, `Arial`, `Helvetica`, `Inter`) with standard LaTeX/KaTeX math.\n\n"
+        )
+    return (
+        "## Output Language Standard: Chinese Academic Paper (`lang='zh'`)\n"
+        "- Write visible figure annotations, panel titles, legend entries, and `caption.tex` in crisp, concise Chinese "
+        "academic terminology paired with standard mathematical symbols and SI units.\n\n"
+    )
 
 
 def _format_color_block(color_ctx: EffectiveColorContext, *, diagram_role_order: bool = False) -> str:
@@ -599,8 +688,11 @@ def build_mechanism_python_prompt(
     matched_chart_recipe: dict[str, Any] | None = None,
     supports_vision: bool = True,
     repair_feedback: str = "",
+    lang: str = "zh",
 ) -> str:
     """Build a dedicated publication-grade Matplotlib physical/geometric mechanism schematic prompt."""
+    is_en = str(lang or "zh").strip().lower().startswith("en")
+    lang_block = _format_language_lock_block(lang)
     width_pt = width_mm * _PT_PER_MM
     w_in = round(max(4.5, width_mm / 25.4), 2)
     h_in = round(w_in * 0.54, 2)
@@ -624,10 +716,23 @@ def build_mechanism_python_prompt(
             f"- Reference: `{matched_chart_recipe.get('id')}` — {matched_chart_recipe.get('name') or ''}\n"
             f"{ref_line}"
         )
+    sym_example = (
+        "`Axis of symmetry: $\\partial T/\\partial r = \\partial C/\\partial r = 0$`"
+        if is_en
+        else "`中心对称: $\\partial T/\\partial r = \\partial C/\\partial r = 0$`"
+    )
+    font_hint = "clean Latin sans/serif fonts >= 8.5pt" if is_en else "clean sans/serif CJK fonts >= 8.5pt"
+    tier3_example = (
+        "`Atmospheric transmittance $\\eta_{\\mathrm{at}}(d_{HR})$`"
+        if is_en
+        else "`大气透射 $\\eta_{\\mathrm{at}}(d_{HR})$`"
+    )
+    caption_no_num = "no 'Fig. X'" if is_en else "no '图 X'"
 
     return (
         "You are a mathematical physics illustrator drawing ONE publication-grade vector physical/geometric mechanism "
         "schematic in standalone Matplotlib (`plot.py`, Nature / ASME / SIAM caliber).\n\n"
+        f"{lang_block}"
         "## Visual Excellence Standards (Rich Multi-Layer Physical Geometry, ZERO Formula-Wall Boxes!)\n"
         "1. **Rich Physical/Scene Geometry Composition (85%+ Canvas Dedicated to Concrete Geometry — STRICTLY FORBID Flowchart Card Chains!)**:\n"
         "   - **NEVER draw a mechanism figure as 3–5 side-by-side rounded text/formula cards connected by arrows (`(1) -> (2) -> (3) -> (4)` is a flowchart, NOT a physical/geometric mechanism!)**.\n"
@@ -642,18 +747,18 @@ def build_mechanism_python_prompt(
         "   - NEVER put a multi-row equation box at the bottom OR a >=3-line stacked formula column/bullet list on the left/right eating 25–35% of the figure!\n"
         "   - Instead, fill secondary panels with concrete complementary physical geometry (2D zoomed cross-sections, geometric constraint/feasible-domain schematics, control/array topology), place short 1-line governing/boundary expressions directly beside their physical arrows or boundaries (e.g., "
         "`$h(T_\\infty - T_s)$`, `$h_m(C_s - C_\\infty)$`, `$-k\\partial T/\\partial r$`, `$-D\\partial C/\\partial r$`), a concise "
-        "1-line symmetry note under the cross-section (`中心对称: $\\partial T/\\partial r = \\partial C/\\partial r = 0$`), and a crisp "
+        f"1-line symmetry note under the cross-section ({sym_example}), and a crisp "
         "single-row bottom legend key for the arrow types.\n"
         "3. **Strict Sign, Closed-Loop & Direction Consistency**:\n"
         "   - Coordinate positive direction (`r`, `\\xi`, `z`), inward vs outward heat/mass/force arrows, action-reaction force pairs (`+F / -F`), and boundary formulas MUST "
         "match the exact sign conventions in `paper/context.md` (`MODEL_DESIGN.md` / `DERIVATION_LEDGER.md`)!\n"
         "   - Closed magnetic-flux / circulation loops MUST circulate continuously in one consistent sense across BOTH the main view and any zoomed inset (e.g., if the main loop goes DOWN through the right air gap, the zoomed inset of that right gap MUST also point DOWN, NEVER opposing the main loop!).\n"
         "4. **Zero Line-Through-Text, Zero White-Box Cutouts & Crisp Typography**:\n"
-        "   - Use `core.figures.plot_utils` (`get_palette('auto')`, `add_clean_callout`, `reserve_headroom`, `save_academic_figure`), clean sans/serif CJK fonts >= 8.5pt.\n"
+        f"   - Use `core.figures.plot_utils` (`get_palette('auto')`, `add_clean_callout`, `reserve_headroom`, `save_academic_figure`), {font_hint}.\n"
         "   - **3-Tier Clean Labeling (NEVER punch white rectangular holes through rays, beams, or geometry!)**:\n"
         "     * Tier 1 (Preferred, ~90% of labels): place transparent text cleanly in open whitespace lanes with thin `0.7pt` leader lines (`add_clean_callout(ax, text, xy, xytext, mode='leader')`).\n"
         "     * Tier 2 (Tiny 1–4 char symbols like `$\\theta$`, `$r$`, `$n$`, `$d_{HR}$` only when unavoidable on a line): use contour-tight text outline `add_clean_callout(..., mode='outline')` (`patheffects.withStroke(linewidth=2.6, foreground='white')`) — NEVER a rectangular white `bbox` block!\n"
-        "     * Tier 3 (Long empirical equations / multi-term polynomials): NEVER cram long formulas onto the diagram; label only the concise physical name + symbol (e.g., `大气透射 $\\eta_{\\mathrm{at}}(d_{HR})$`) and leave the full equation to paper prose/caption.\n"
+        f"     * Tier 3 (Long empirical equations / multi-term polynomials): NEVER cram long formulas onto the diagram; label only the concise physical name + symbol (e.g., {tier3_example}) and leave the full equation to paper prose/caption.\n"
         "   - In multi-panel layouts (any 1×2, 2×2, 2×3, 3×2, etc.), lock equal-span panels symmetrically and keep callouts inside each panel's clean headroom (`clip_on=True` / `reserve_headroom`) so no single panel stretches the grid.\n"
         "   - `printplot.py` HARD-FAILS on `line_through_text`, `opaque_label_patch`, `text_overlap`, and `text_crowding`!\n"
         f"5. **Exact Print Width**: `figsize=({w_in}, {h_in})` inches (`{width_mm:.1f}mm`, `{width_pt:.1f}pt`), saving vector PDF to "
@@ -663,7 +768,7 @@ def build_mechanism_python_prompt(
         "## Execution Workflow\n"
         "Work strictly inside your current directory.\n"
         "1. Read `paper/context.md` (and `chart_template_ref.py` if present) to lock exact dimensions, symbols, boundary signs, and layers.\n"
-        "2. Write concise `plan.md` (panel geometry & label lane coordinates) and `caption.tex` (concise noun phrase, no '图 X').\n"
+        f"2. Write concise `plan.md` (panel geometry & label lane coordinates) and `caption.tex` (concise noun phrase, {caption_no_num}).\n"
         "3. Write standalone Matplotlib script to `plot.py` (literal geometric coordinates for circles/arrows are expected here).\n"
         "4. Run `python printplot.py plot.py` via Bash.\n"
         f"{inspect_step}"
@@ -691,8 +796,11 @@ def build_mechanism_tikz_prompt(
     user_instruction: str = "",
     regions: Sequence[dict[str, Any]] | None = None,
     fresh_redesign: bool = False,
+    lang: str = "zh",
 ) -> str:
     """Build a publication-grade XeLaTeX/TikZ prompt fusing rich multi-layer geometry & TeX math with vivid colors (no formula wall)."""
+    is_en = str(lang or "zh").strip().lower().startswith("en")
+    lang_block = _format_language_lock_block(lang)
     repair_block = f"\n## Errors to Fix Strictly\n{repair_feedback}\n" if repair_feedback else ""
     user_block = _format_user_regen_directives(user_instruction, regions)
     if ver_num is not None:
@@ -735,6 +843,7 @@ def build_mechanism_tikz_prompt(
     )
     return (
         f"{intro}"
+        f"{lang_block}"
         f"{user_block}"
         "## Auto-Injected Vivid Palette Colors & Clean Styles (Predefined by `printtikz.py`)\n"
         f"{palette_summary}"
@@ -769,13 +878,19 @@ def build_mechanism_tikz_prompt(
         "(`\\draw[leader] (nHeat.east) -- (target);`). NEVER draw a line, beam, axis, or circle through any text node, and NEVER slap a multi-line/wide `fill=white` rectangle over rays or shaded geometry (`opaque_label_patch` HARD-FAIL)!\n"
         "   - Reserve `symlbl` ONLY for tiny 1–4 char symbols (`$\\theta$`, `$r$`, `$V_i$`) that must sit right beside a stroke (offset cleanly with `above=2pt` / `below=3pt`); keep long empirical equations out of the diagram (label short physical name + symbol only).\n"
         "5. **Uniform Typography & Clean Minimal Framing**:\n"
-        "   - Keep ALL Chinese & English labels at consistent `\\footnotesize` / `\\small` (>= 8.5pt printed) using `lbl`/`panelt`/`subnote` "
-        "with compact inline fractions (`\\tfrac{1}{2}` or `(r_{i+1/2}^2 - r_{i-1/2}^2)/2`). Pure white background, NO outer figure title/number ('图 X' / 'Fig. X'), NO heavy black outer border.\n"
+        + (
+            "   - Keep ALL English labels at consistent `\\footnotesize` / `\\small` (>= 8.5pt printed) using `lbl`/`panelt`/`subnote` "
+            if is_en
+            else "   - Keep ALL Chinese & English labels at consistent `\\footnotesize` / `\\small` (>= 8.5pt printed) using `lbl`/`panelt`/`subnote` "
+        )
+        + "with compact inline fractions (`\\tfrac{1}{2}` or `(r_{i+1/2}^2 - r_{i-1/2}^2)/2`). Pure white background, NO outer figure title/number ('图 X' / 'Fig. X'), NO heavy black outer border.\n"
         f"6. Target printed width ~{width_mm:.0f}mm{height_hint} (13.5–15.0cm TikZ width). `printtikz.py` HARD-FAILS (`STATUS: NEEDS_FIX`) on ANY `line_through_text`, `opaque_label_patch`, `text_overlap`, or `text_crowding` — iterate until `STATUS: PASS`!\n\n"
         "## Execution Workflow\n"
         "Work strictly inside your current directory.\n"
         f"{step1_line}"
-        "2. Write concise `plan.md` (explicitly listing x/y coordinate zones for panels, shapes, flux arrows, and left/right label lanes) and `caption.tex` (no '图 X').\n"
+        "2. Write concise `plan.md` (explicitly listing x/y coordinate zones for panels, shapes, flux arrows, and left/right label lanes) and `caption.tex` ("
+        + ("concise English noun phrase, no 'Fig. X'" if is_en else "no '图 X'")
+        + ").\n"
         "3. Write rich, clean TikZ code into `diagram.tex` using `panelt`, `lbl`, `subnote`, `leader`, and vivid `c1`/`c2`/`c3`.\n"
         "4. Run `python printtikz.py diagram.tex` via Bash.\n"
         f"{inspect_step}"
@@ -805,8 +920,11 @@ def build_mechanism_svg25d_prompt(
     user_instruction: str = "",
     regions: Sequence[dict[str, Any]] | None = None,
     fresh_redesign: bool = False,
+    lang: str = "zh",
 ) -> str:
     """Build a Flat-3D (2.5D matte isometric HTML+SVG+KaTeX) physical/geometric mechanism schematic prompt."""
+    is_en = str(lang or "zh").strip().lower().startswith("en")
+    lang_block = _format_language_lock_block(lang)
     width_pt = width_mm * _PT_PER_MM
     target_h_px = 520
     if height_mm and height_mm > 35.0:
@@ -853,13 +971,35 @@ def build_mechanism_svg25d_prompt(
         if supports_vision
         else "6. Review all `printpage.py` X-Ray metrics carefully for zero geometry/DOM errors and readable printed fonts.\n"
     )
+    outer_title_rule = (
+        "zero outer `'Fig. X'`/`'Figure X'` title"
+        if is_en
+        else "zero outer `'图 X'`/`'Fig. X'` title"
+    )
+    support_heading = "**Support (Structural Support & Fixed Datum)**" if is_en else "**Support (支撑与固定参照)**"
+    attachment_heading = "**Attachment (Contact Points & Force Application)**" if is_en else "**Attachment (接触点与着力点)**"
+    constraint_heading = "**Constraint (Symmetry, Continuity & Anti-Pattern Redlines)**" if is_en else "**Constraint (等长对称与反模式红线)**"
+    en_label_redline = (
+        "   - **English-Only Label Redline (`lang='en'`)**: Write ALL SVG `<text>`, HTML `<div class=\"lbl\">`, panel headers "
+        "`(a)`/`(b)`/`(c)`, callouts, legends, KaTeX `\\text{...}` annotations, and `caption.tex` in 100% concise, idiomatic "
+        "academic English using clean Latin sans/serif fonts (`Inter`, `Arial`, `DejaVu Sans`). **STRICTLY ZERO Chinese/CJK "
+        "characters (`\\u4e00-\\u9fff`) anywhere** (`cjk_in_en_figure` HARD-FAIL).\n"
+        if is_en
+        else ""
+    )
+    caption_hint = (
+        "concise English noun phrase, no 'Fig. X', zero Chinese characters"
+        if is_en
+        else "concise noun phrase, no '图 X'"
+    )
 
     return (
         f"{intro}"
+        f"{lang_block}"
         f"{user_block}"
         "## Flat-3D (2.5D Matte Isometric Multi-Panel Vector) Visual & Physical Standards\n"
         "1. **Multi-Panel Physical Synthesis — Editorial Matte 2.5D + 2D Zoomed Cutaways (NEVER a Lonely 2.5D Object + Side Formula Wall + Bolted-On Data Curve!)**:\n"
-        "   - Pure `#FFFFFF` canvas, zero outer `'图 X'`/`'Fig. X'` title, and **STRICTLY FORBID drawing 3–5 side-by-side rounded text cards connected by arrows**.\n"
+        f"   - Pure `#FFFFFF` canvas, {outer_title_rule}, and **STRICTLY FORBID drawing 3–5 side-by-side rounded text cards connected by arrows**.\n"
         "   - **Compose 2–3 complementary physical sub-views** (just like top Nature / ASME multi-panel mechanism plates):\n"
         "     * **Panel `(a)` Main 2.5D Isometric Assembly / Cutaway** (left ~56–64% or top): focus cleanly on **3–4 core macro structural layers** with 3-face matte shading (`soft`/`light` top, `mid`/`solid` front, `dark` side), thin white fold highlights (`rgba(255,255,255,0.72)`), and soft slate shadow (`#94A3B8`, `opacity: 0.14–0.18`). Do NOT cram 6 nested internal parts + micro flux paths into one crowded isometric block!\n"
         "     * **Panel `(b)` Complementary 2D Orthographic Zoomed Cross-Section or Local 2.5D Detail** (`<svg data-edit=\"illustration\">`): pull intricate internal details (pole–air-gap–coil closed magnetic loop, internal damper/bellows, radial FV shell, optical truncation boundary, etc.) out into a crystal-clear enlarged cross-section.\n"
@@ -868,9 +1008,9 @@ def build_mechanism_svg25d_prompt(
         "   - **Do NOT bolt a generic x-y data curve card onto a geometric mechanism** unless the user explicitly requests a quantitative response curve — prefer a zoomed 2D/3D cross-section or physical constraint sub-view so every panel speaks the same geometric language.\n"
         "2. **Mandatory Pre-Draw S.P.A.C.E. & Anti-Clipping Audit (Write into `plan.md` BEFORE Writing Code)**:\n"
         "   - Explicitly record using positive concrete statements (S.P.A.C.E.):\n"
-        "     * **Support (支撑与固定参照)**: state what rests on what and what is externally fixed (`role='fixed'`); NEVER balance a wide upper body off-center on one corner column, and NEVER place an externally fixed rail sitting on top of the moving base.\n"
-        "     * **Attachment (接触点与着力点)**: every force vector (`F_e`, `F_k`, `mg`) MUST act directly on its real component centerline/contact face; coils MUST wrap symmetrically around poles (`scene.coil(...)` splitting `back -> core -> front`), NEVER pasted as flat blocks on outer side faces.\n"
-        "     * **Constraint (等长对称与反模式红线)**: **ZERO lines stopping in mid-air** (every ray/overflow line radiates from a shared apex or lands cleanly on a real surface); **ZERO rays passing through solid barriers** unless explicitly clipped/truncated; mirror normal $\\mathbf{n}$ MUST be perpendicular to the mirror and bisect equal-length symmetric incident/reflected cones (`OrthoPanel.reflect_pair` / `ray_fan`); closed flux loops MUST circulate continuously with opposite arrow senses in paired gaps (`flux_loop` / `closed_flux_loop`); **NEVER write global 960px coordinates inside a local sub-panel `<svg viewBox>`** (`printpage.py` HARD-FAILS on `svg_primitive_out_of_viewbox` and `iso_*` 3D geometry errors!).\n"
+        f"     * {support_heading}: state what rests on what and what is externally fixed (`role='fixed'`); NEVER balance a wide upper body off-center on one corner column, and NEVER place an externally fixed rail sitting on top of the moving base.\n"
+        f"     * {attachment_heading}: every force vector (`F_e`, `F_k`, `mg`) MUST act directly on its real component centerline/contact face; coils MUST wrap symmetrically around poles (`scene.coil(...)` splitting `back -> core -> front`), NEVER pasted as flat blocks on outer side faces.\n"
+        f"     * {constraint_heading}: **ZERO lines stopping in mid-air** (every ray/overflow line radiates from a shared apex or lands cleanly on a real surface); **ZERO rays passing through solid barriers** unless explicitly clipped/truncated; mirror normal $\\mathbf{{n}}$ MUST be perpendicular to the mirror and bisect equal-length symmetric incident/reflected cones (`OrthoPanel.reflect_pair` / `ray_fan`); closed flux loops MUST circulate continuously with opposite arrow senses in paired gaps (`flux_loop` / `closed_flux_loop`); **NEVER write global 960px coordinates inside a local sub-panel `<svg viewBox>`** (`printpage.py` HARD-FAILS on `svg_primitive_out_of_viewbox` and `iso_*` 3D geometry errors!).\n"
         "     * **Painter's Order & Panel Split**: `(a)` 2.5D macro (3–4 core layers) + `(b)/(c)` 2D zoomed cutaway/constraint; explicit `z`-elevation (bottom-to-top) + depth ordering so supporting/sandwiched parts are drawn strictly BEFORE overhanging upper bodies (`iso_kit.IsoScene` sorts this automatically!).\n"
         "3. **Live Palette Recoloring & 2D Flat Workbench Direct-Editing (ZERO Hardcoded Chromatic Hexes!)**:\n"
         "   - Style EVERY chromatic fill, stroke, arrow, and SVG `<stop>` with CSS custom properties (`style=\"stop-color: var(--c1-light, ...)\"`, "
@@ -884,6 +1024,7 @@ def build_mechanism_svg25d_prompt(
         "(and optional compact single-row legend bar `<div class=\"legend-bar\" data-edit=\"card\">`) placed in clean whitespace lanes with hairline dot-ended leaders — "
         "NEVER opaque white boxes over rays/geometry.\n"
         "4. **Guaranteed Print-Legible Typography & KaTeX Math**:\n"
+        f"{en_label_redline}"
         "   - On a `960px` canvas printed at `160mm`, set `.lbl { font-size: 17px; }`, `.lbl .sub { font-size: 16.5px; }`, and `.katex { font-size: 1.05em !important; }` "
         "(so body prints >= 7.0pt and KaTeX sub/superscripts print >= 5.5pt, passing `check_pdf_geometry` cleanly).\n"
         "   - Use `$...$` inline KaTeX for math expressions (auto-rendered offline by `printpage.py`); NEVER write raw ASCII subscripts like `T_c` or `eta_opt` outside `$...$`.\n"
@@ -892,19 +1033,19 @@ def build_mechanism_svg25d_prompt(
         "## Execution Workflow\n"
         "Work strictly inside your current directory.\n"
         f"{guide_note}"
-        "2. Write concise `plan.md` containing your S.P.A.C.E. physical anchor audit (Support / Attachment / Constraint / Panel split) and `caption.tex` (concise noun phrase, no '图 X').\n"
+        f"2. Write concise `plan.md` containing your S.P.A.C.E. physical anchor audit (Support / Attachment / Constraint / Panel split) and `caption.tex` ({caption_hint}).\n"
         + (
             "3. **PS-Layered Parametric Builder (`build_svg.py`)**: Import `iso_kit` and build STRICTLY layer by layer inside `build_svg.py`:\n"
-            "   - **Layer 1 (`skeleton` — 先画骨架与锚点)**: Call `scene.anchor(...)` and `scene.skeleton_line(...)` / `scene.skeleton_box(...)` first to pin every symmetry axis, rail datum, and component center; reference shared anchors (`\"part.top\"`, `scene.pt(\"rail_c\", dx=-40)`) everywhere so arrows, coils, and leaders NEVER drift.\n"
-            "   - **Layer 2 (`solids` — 实体积木与 3 轴遮挡)**: Add 3D solids (`box`, `extrude`, `cylinder`, `tilted_plate`) + wrapped `coil(..., core_name=...)`; `IsoScene` automatically computes 3-axis separating-plane Painter's Order inside `data-layer=\"solids\"`.\n"
+            "   - **Layer 1 (`skeleton`)**: Call `scene.anchor(...)` and `scene.skeleton_line(...)` / `scene.skeleton_box(...)` first to pin every symmetry axis, rail datum, and component center; reference shared anchors (`\"part.top\"`, `scene.pt(\"rail_c\", dx=-40)`) everywhere so arrows, coils, and leaders NEVER drift.\n"
+            "   - **Layer 2 (`solids`)**: Add 3D solids (`box`, `extrude`, `cylinder`, `tilted_plate`) + wrapped `coil(..., core_name=...)`; `IsoScene` automatically computes 3-axis separating-plane Painter's Order inside `data-layer=\"solids\"`.\n"
             "   - **Layers 3–5 (`fields -> forces -> leaders` + `OrthoPanel` + `labels`)**: Add `ray_fan`/`flux_loop`, `arrow3d`, `leader`, 2D sub-panels (`OrthoPanel`), and HTML `labels`, then call `iso.write_svg25d_html('picture.html', ...)` (leave `draft=None` so `--draft` CLI flag auto-routes to `draft.html`!) and print `report.summary()`.\n"
-            "4. **Step 1 — Clay Draft Geometry Lock (先灰模定型)**: Run `python build_svg.py --draft` (auto-writes monochrome clay `draft.html` + `draft_iso_audit.json` with visible skeleton axes, anchor crosshairs, part-ID tags, and zero label clutter) and `python printpage.py draft.html --draft`"
+            "4. **Step 1 — Clay Draft Geometry Lock**: Run `python build_svg.py --draft` (auto-writes monochrome clay `draft.html` + `draft_iso_audit.json` with visible skeleton axes, anchor crosshairs, part-ID tags, and zero label clutter) and `python printpage.py draft.html --draft`"
             + (
                 ", then inspect `draft.png` with `Read` (and check any `DRAFT_VISION` / `ISO_AUDIT` output). Fix ALL 3D alignment, support, occlusion, ray-symmetry, or force-placement flaws BEFORE moving on!\n"
                 if supports_vision
                 else " (checks `ISO_AUDIT`, live-DOM bounds, and clay-geometry vision feedback). Fix ALL 3D alignment, support, occlusion, ray-symmetry, or force-placement flaws until clay `STATUS: PASS`!\n"
             )
-            + "5. **Step 2 — Final Colored + Labeled Layer Pass (再叠配色与标注图层)**: Run `python build_svg.py` (without `--draft`, writing full live-palette `picture.html` + `iso_audit.json` with construction guides hidden) and `python printpage.py picture.html` (checks `iso_audit.json`, live-DOM `svg_primitive_out_of_viewbox`, text collisions, and PDF print fonts).\n"
+            + "5. **Step 2 — Final Colored + Labeled Layer Pass**: Run `python build_svg.py` (without `--draft`, writing full live-palette `picture.html` + `iso_audit.json` with construction guides hidden) and `python printpage.py picture.html` (checks `iso_audit.json`, live-DOM `svg_primitive_out_of_viewbox`, text collisions, and PDF print fonts).\n"
             if has_iso_kit
             else "3. Write one self-contained HTML+CSS+SVG+KaTeX document into `picture.html`.\n"
             "4. Run `python printpage.py picture.html` via Bash (checks live-DOM `svg_primitive_out_of_viewbox`, text collisions, and PDF print fonts).\n"
@@ -938,8 +1079,10 @@ def build_regenerate_diagram_prompt(
     user_instruction: str = "",
     regions: Sequence[dict[str, Any]] | None = None,
     fresh_redesign: bool = False,
+    lang: str = "zh",
 ) -> str:
     """Build a style-first, content-driven flowchart regeneration prompt anchored on an O-award visual-style template."""
+    lang_block = _format_language_lock_block(lang)
     width_pt = width_mm * _PT_PER_MM
     eff_h_mm = round(max(62.0, min(width_mm * 1.08, height_mm or width_mm * 0.65)), 1)
     css_w = round(width_mm * _PX_PER_MM)
@@ -1056,6 +1199,7 @@ def build_regenerate_diagram_prompt(
     user_block = _format_user_regen_directives(user_instruction, regions)
     return (
         f"{intro_block}"
+        f"{lang_block}"
         f"{user_block}"
         f"{tpl_block}"
         "## Core Regeneration Rules\n"
@@ -1110,8 +1254,10 @@ def build_regenerate_matplotlib_prompt(
     regions: Sequence[dict[str, Any]] | None = None,
     fresh_redesign: bool = False,
     second_form_spec: dict[str, Any] | None = None,
+    lang: str = "zh",
 ) -> str:
     """Build a top-journal Matplotlib regeneration prompt (alternative chart-form redesign or surgical targeted edit)."""
+    lang_block = _format_language_lock_block(lang)
     w_in = round(max(3.2, width_mm / 25.4), 2)
     h_in = round(max(2.0, (height_mm or width_mm * 0.58) / 25.4), 2)
     eff_h_mm = round(height_mm or width_mm * 0.58, 1)
@@ -1211,6 +1357,7 @@ def build_regenerate_matplotlib_prompt(
     user_block = _format_user_regen_directives(user_instruction, regions)
     return (
         f"{intro_block}"
+        f"{lang_block}"
         f"{user_block}"
         f"{_format_data_publication_redlines(is_regenerate=True)}"
         f"{arch_note}"

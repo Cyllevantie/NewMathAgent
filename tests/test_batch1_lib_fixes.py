@@ -589,7 +589,7 @@ def test_e9_check_comment_style_precision_and_bom(tmp_path: Path) -> None:
 
 def test_e10_gate_run_subcommand_and_apmcm_continuous_paging() -> None:
     skill = (REPO / "skills/u5_write_en/SKILL.md").read_text(encoding="utf-8")
-    assert "python -m lib.gate run --root <work> --step U5 --phase write" in skill
+    assert "python -m lib.gate --root . run --unit U5 --phase write" in skill
     guide = (REPO / "templates/mcm/writing_guide.md").read_text(encoding="utf-8")
     assert "python -m lib.gate run --step U5 --phase write" in guide
 
