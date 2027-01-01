@@ -256,7 +256,7 @@ export const RunLogLine = memo(function RunLogLine({
       }}
     >
       <div className="step-log-head">
-        <span className="step-log-ts">{entry.ts}</span>
+        <span className="step-log-ts">{entry.ts}{entry.seq != null && <span className="log-seq"> #{entry.seq}</span>}</span>
         {badge && <span className="step-log-tag" data-category={category}>{badge}</span>}
         <span className="step-log-message">{message}</span>
         {expandable && (
@@ -303,6 +303,8 @@ export function StageRunLog({
   ready?: boolean;
   truncated?: boolean;
 }) {
+  const [keyword, setKeyword] = useSessionUi(uiKey("work", workId, unit, "log-search"), "");
+  const query = keyword.trim().toLowerCase();
   const [filter, setFilter] = useSessionUi<Filter>(uiKey("work", workId, unit, "log-filter"), "all", validFilter);
   const [thinkVisible, setThinkVisible] = useSessionUi(uiKey("work", workId, unit, "log-thinking"), true);
   const [windowLimit, setWindowLimit] = useSessionUi(uiKey("work", workId, unit, filter, "log-window"), DEFAULT_LOG_WINDOW, validWindow);
@@ -333,10 +335,10 @@ export function StageRunLog({
   // Bound synchronous coalescing to the visible tail when not explicitly showing all,
   // so switching to heavy stages (8000+ rows) stays instantaneous.
   const sourceLogs = useMemo(() => {
-    if (filter !== "all" || windowLimit >= effectiveLogs.length) return effectiveLogs;
+    if (filter !== "all" || query || windowLimit >= effectiveLogs.length) return effectiveLogs;
     const preCap = Math.max(windowLimit * 3, 600);
     return effectiveLogs.length > preCap ? effectiveLogs.slice(-preCap) : effectiveLogs;
-  }, [effectiveLogs, filter, windowLimit]);
+  }, [effectiveLogs, filter, query, windowLimit]);
 
   const dedupedLogs = useMemo(
     () => coalesceHeartbeatRows(coalesceToolLogRows(sourceLogs)),
@@ -355,11 +357,14 @@ export function StageRunLog({
   };
 
   const visible = useMemo(() => {
-    const baseVisible = filterLogs(dedupedLogs, filter);
+    const number = /^#\d+$/.test(query) ? Number(query.slice(1)) : null;
+    const baseVisible = filterLogs(dedupedLogs, filter).filter((row) => (
+      !query || (number != null ? row.seq === number : (row.text + " " + (row.tag || "")).toLowerCase().includes(query))
+    ));
     return !thinkVisible && filter !== "think"
       ? baseVisible.filter((row) => !isReasoningRow(row))
       : baseVisible;
-  }, [dedupedLogs, filter, thinkVisible]);
+  }, [dedupedLogs, filter, thinkVisible, query]);
 
   const hiddenLocalCount = Math.max(0, visible.length - windowLimit);
   const preTrimmedCount = Math.max(0, effectiveLogs.length - sourceLogs.length);
@@ -431,7 +436,7 @@ export function StageRunLog({
   }, [logBoxRef, hiddenCount, expandEarlier]);
 
   const phase = useLivePhase(dedupedLogs, running, live, repairRounds);
-  const liveText = running && filter !== "problem" ? String(live?.text || "").trim() : "";
+  const liveText = running && !query && filter !== "problem" ? String(live?.text || "").trim() : "";
   const lastPersistedThink = [...thinkRows].reverse().find((row) => row.text)?.text || "";
   const showLive = Boolean(liveText) && !lastPersistedThink.includes(liveText.slice(-48));
 
@@ -468,6 +473,11 @@ export function StageRunLog({
             </button>
           ))}
         </div>
+      </div>
+      <div className="log-lookup">
+        <input type="search" className="input" aria-label="日志关键词或序号" placeholder="搜索日志或输入 #序号"
+          value={keyword} onChange={(event) => setKeyword(event.target.value)} />
+        {(truncated || preTrimmedCount > 0) && <small>还有较早日志可加载</small>}
       </div>
       <div className="stage-log-shell">
         <div className="stage-detail-log-box" ref={logBoxRef} role="region" aria-label="阶段日志内容" tabIndex={0}>

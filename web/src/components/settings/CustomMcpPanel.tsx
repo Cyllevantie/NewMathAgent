@@ -38,6 +38,15 @@ function McpEditor({
   const [error, setError] = useState("");
   const stdio = draft.type === "stdio";
   const secretLabel = stdio ? "环境变量" : "请求头";
+  const targetChanged = () => {
+    if (!original) return false;
+    if (draft.type !== original.type) return true;
+    if (!stdio) return (draft.url || "").trim() !== (original.url || "");
+    if ((draft.command || "").trim() !== (original.command || "") || (draft.cwd || "").trim() !== (original.cwd || "")) return true;
+    try { return JSON.stringify(JSON.parse(args.trim() || "[]")) !== JSON.stringify(original.args || []); }
+    catch { return false; } // The form reports malformed JSON on submit.
+  };
+  const needsCredentials = entries.some((entry) => entry.value === null) && targetChanged();
 
   const update = <K extends keyof McpServerConfig>(key: K, value: McpServerConfig[K]) =>
     setDraft((previous) => ({ ...previous, [key]: value }));
@@ -133,6 +142,9 @@ function McpEditor({
               setEntries((previous) => [...previous, { id, key: "", value: "" }]);
             }}><Icon name="plus" size={13} /> 添加{secretLabel}</button>
           </div>
+          {needsCredentials && <small className="pref-warn" role="status">
+            连接目标已更改，请重新填写或移除原有{secretLabel}。已保存的值不会带到新目标。
+          </small>}
           {entries.map((entry) => (
             <div key={entry.id} className="mcp-key">
               <input className="input mono" aria-label={`${secretLabel}名称`} placeholder={stdio ? "TOKEN" : "Authorization"}
@@ -142,9 +154,9 @@ function McpEditor({
                     item.id === entry.id ? { ...item, key, value: item.value ?? "" } : item));
                 }} />
               <input className="input mono" type="password" autoComplete="off" aria-label={`${secretLabel}值`}
-                placeholder={entry.value === null ? "已保存，留空沿用" : "输入值或 \${env:变量名}"}
+                placeholder={entry.value === null ? needsCredentials ? "请重新填写" : "已保存，留空沿用" : "输入值或 ${env:变量名}"}
                 value={entry.value ?? ""} onChange={(event) => {
-                  const value = event.target.value;
+                  const value = event.target.value || (credentials?.[entry.key] === null ? null : "");
                   setEntries((previous) => previous.map((item) => item.id === entry.id ? { ...item, value } : item));
                 }} />
               <button type="button" className="btn btn-ghost btn-icon" aria-label={`移除 ${entry.key || secretLabel}`}
@@ -172,11 +184,21 @@ function McpEditor({
         {error && <div className="pref-notice is-error" role="alert">{error}</div>}
         <div className="pref-actions mcp-editor-actions">
           <button type="button" className="btn" onClick={onCancel}>取消编辑</button>
-          <button type="submit" className="btn btn-primary">{busy ? "正在保存…" : "保存服务"}</button>
+          <button type="submit" className="btn btn-primary" disabled={needsCredentials}>{busy ? "正在保存…" : "保存服务"}</button>
         </div>
       </fieldset>
     </form>
   );
+}
+
+function displayImportTarget(type: McpServerConfig["type"], target: string): string {
+  if (type === "stdio") return target;
+  try {
+    const url = new URL(target);
+    return url.origin + (url.pathname === "/" ? "" : "/…");
+  } catch {
+    return "远程地址";
+  }
 }
 
 type Draft =
@@ -306,15 +328,25 @@ export function CustomMcpPanel({
       {draft?.kind === "import" && (
         <div className="pref-tool mcp-import">
           <div className="pref-line"><strong>导入预览</strong><small>{draft.file.name}</small></div>
+          <div className="scope-legend">
+            <span className="badge badge-green">新增 {draft.preview.servers.length}</span>
+            <span className="badge badge-gray">跳过 {draft.preview.issues.length}</span>
+            <span>同名服务保留现有配置，导入的服务先保持停用。</span>
+          </div>
           {draft.preview.servers.length > 0 && <ul>
             {draft.preview.servers.map((server) => (
-              <li key={server.name}><strong>{server.name}</strong><small>{transports[server.type]} · {server.target}</small></li>
+              <li key={server.name}><strong>{server.name}</strong><small>{transports[server.type]} · {displayImportTarget(server.type, server.target)}</small></li>
             ))}
           </ul>}
           {draft.preview.issues.length > 0 && <ul aria-label="跳过的服务">
-            {draft.preview.issues.map((issue, index) => (
-              <li className="pref-warn" key={index}><strong>{issue.name}</strong><small>{issue.message}</small></li>
-            ))}
+            {draft.preview.issues.map((issue, index) => {
+              const existing = catalog?.servers.find((server) => server.name.toLowerCase() === issue.name.toLowerCase());
+              return <li className="pref-warn" key={index}>
+                <strong>{issue.name}</strong><small>{issue.message}</small>
+                {existing && <button type="button" className="btn btn-sm" disabled={Boolean(action)}
+                  onClick={() => changeDraft({ kind: "editor", original: existing })}>编辑已有服务</button>}
+              </li>;
+            })}
           </ul>}
           <div className="pref-actions mcp-editor-actions">
             <button type="button" className="btn" disabled={Boolean(action)} onClick={() => changeDraft()}>取消导入</button>

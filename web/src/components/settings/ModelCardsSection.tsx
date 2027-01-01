@@ -1,9 +1,10 @@
 /* Reusable Model Cards library grid. */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { testCardConnection } from "../../api/client";
 import type { ModelCardItem } from "../../types/studio";
 import { Icon } from "../common/Icon";
+import { FormFold } from "../common/FormFold";
 
 interface ModelCardsSectionProps {
   cards: ModelCardItem[];
@@ -49,49 +50,48 @@ function formatContextTag(preset: string, cw?: number): string {
   return "自动 · 最高可用";
 }
 
+type CardTest = { ok: boolean; text: string; testedAt: string };
+const latestTests = new Map<string, CardTest>();
+const cardIdentity = (card: ModelCardItem) =>
+  [card.id, card.updatedAt, card.apiType, card.modelId, card.baseUrl, card.apiKeyBound ? "1" : "0", card.apiKeyMasked || ""].join("\u0000");
+
 export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, onDelete, collapsible = false, initiallyCollapsed = false }: ModelCardsSectionProps) {
   const [testingIds, setTestingIds] = useState<Set<string>>(() => new Set());
-  const [testBadges, setTestBadges] = useState<Record<string, { ok: boolean; text: string }>>({});
+  const [testBadges, setTestBadges] = useState<Record<string, CardTest>>(() => Object.fromEntries(latestTests));
+  const testing = useRef(new Set<string>());
   const [collapsed, setCollapsed] = useState(initiallyCollapsed);
 
   const visibleCards = cards;
 
   const handleQuickTest = async (card: ModelCardItem) => {
-    setTestingIds((prev) => new Set(prev).add(card.id));
-    const t0 = performance.now();
+    if (testing.current.has(card.id)) return;
+    testing.current.add(card.id);
+    setTestingIds(new Set(testing.current));
+    const start = performance.now();
+    const cacheKey = cardIdentity(card);
+    const put = (result: { ok: boolean; text: string }) => {
+      const entry = { ...result, testedAt: new Date().toLocaleTimeString() };
+      latestTests.set(cacheKey, entry);
+      if (latestTests.size > 60) latestTests.delete(latestTests.keys().next().value!);
+      setTestBadges(Object.fromEntries(latestTests));
+    };
     try {
-      const res = await testCardConnection({
-        cardId: card.id,
-        baseUrl: card.baseUrl,
-        apiType: card.apiType,
-        modelId: card.modelId,
+      const response = await testCardConnection({
+        cardId: card.id, baseUrl: card.baseUrl, apiType: card.apiType, modelId: card.modelId,
       });
-      const ms = Math.max(15, Math.round(performance.now() - t0));
-      setTestBadges((prev) => ({
-        ...prev,
-        [card.id]: res.ok
-          ? {
-              ok: true,
-              text: res.width && res.height ? `${res.width}×${res.height} · ${ms}ms` : `${ms}ms`,
-            }
-          : { ok: false, text: res.error || "连接失败" },
-      }));
-    } catch (err) {
-      setTestBadges((prev) => ({
-        ...prev,
-        [card.id]: { ok: false, text: err instanceof Error ? err.message : "测试失败" },
-      }));
+      const elapsed = Math.round(response.latency_ms ?? performance.now() - start);
+      const imageSize = response.width && response.height ? response.width + "×" + response.height + " · " : "";
+      put({ ok: response.ok, text: response.ok ? imageSize + elapsed + " ms" : response.error || "连接失败" });
+    } catch (error) {
+      put({ ok: false, text: error instanceof Error ? error.message : "测试失败" });
     } finally {
-      setTestingIds((prev) => {
-        const next = new Set(prev);
-        next.delete(card.id);
-        return next;
-      });
+      testing.current.delete(card.id);
+      setTestingIds(new Set(testing.current));
     }
   };
 
   return (
-    <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <div className="card" style={{ display: "flex", flexDirection: "column", gap: collapsible ? 0 : 12 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
         <div>
           <strong style={{ fontSize: 15 }}>{titlePrefix} 我的模型卡片</strong>
@@ -112,13 +112,14 @@ export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, on
               onClick={() => setCollapsed((v) => !v)}
             >
               {collapsed ? "展开" : "收起"}
-              <Icon name={collapsed ? "chevron-down" : "chevron-up"} size={11} />
+              <Icon name="chevron-down" className="disclosure-chevron" size={11} />
             </button>
           )}
         </div>
       </div>
 
-      {collapsible && collapsed ? null : cards.length === 0 ? (
+      <FormFold enabled={collapsible} open={!collapsed} spacing={12}>
+      {cards.length === 0 ? (
         <div
           style={{
             padding: "16px 14px",
@@ -134,7 +135,7 @@ export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, on
       ) : (
         <div className="model-cards-grid">
           {visibleCards.map((card) => {
-            const badge = testBadges[card.id];
+            const badge = testBadges[cardIdentity(card)];
             return (
               <div key={card.id} className="model-preset-card">
                 <div className="model-preset-head">
@@ -183,9 +184,9 @@ export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, on
                     <span
                       className={`badge ${badge.ok ? "badge-green" : "badge-yellow"}`}
                       style={{ fontSize: 10.5 }}
-                      title={badge.text}
+                      title={badge.testedAt + " · " + badge.text}
                     >
-                      {badge.text.slice(0, 22)}
+                      {badge.ok ? badge.testedAt + " · " + badge.text : "连接失败 · " + badge.testedAt}
                     </span>
                   )}
                 </div>
@@ -198,6 +199,7 @@ export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, on
                   </span>
                 </div>
 
+                {badge && !badge.ok && <small className="model-card-test-error" role="status">{badge.text}</small>}
                 {card.usedBySlots.length > 0 && (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 2 }}>
                     {card.usedBySlots.map((slot) => (
@@ -216,6 +218,7 @@ export function ModelCardsSection({ cards, titlePrefix = "2.", onAdd, onEdit, on
           })}
         </div>
       )}
+      </FormFold>
     </div>
   );
 }

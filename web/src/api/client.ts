@@ -720,9 +720,10 @@ export async function fetchLiveThinking(projectId: string, channel: string): Pro
   );
 }
 
-export async function fetchWorkspaceDocuments(projectId: string): Promise<BackendWorkspaceDocumentsResponse> {
+export async function fetchWorkspaceDocuments(projectId: string, signal?: AbortSignal): Promise<BackendWorkspaceDocumentsResponse> {
   return requestJson<BackendWorkspaceDocumentsResponse>(
     `/api/workspaces/${encodeURIComponent(projectId)}/documents`,
+    { signal },
   );
 }
 

@@ -1,6 +1,7 @@
 /* Sleek model route selector: pick saved Model Cards, inherit parent route, or type a custom model ID directly inline. */
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { useMenuDismiss } from "../../hooks/useMenuDismiss";
 import { createPortal } from "react-dom";
 import type { ModelCardItem } from "../../types/studio";
 import { Icon } from "../common/Icon";
@@ -42,18 +43,14 @@ export function ModelRouteSelect({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const matchedCard = selectedCardId ? cards.find((c) => c.id === selectedCardId) || null : null;
-  const isCustomActive = !isMixed && !matchedCard && (!allowInherit || inlineEditing || Boolean(modelValue));
-
-  useEffect(() => {
-    if (matchedCard || isMixed) {
-      setInlineEditing(false);
-    }
-  }, [matchedCard, isMixed]);
+  // A freshly detached card has exactly the same model ID. Keep the editor
+  // mounted while typing, even when the value temporarily matches a card.
+  const isCustomActive = inlineEditing || (!isMixed && !matchedCard && (!allowInherit || Boolean(modelValue)));
 
   useLayoutEffect(() => {
     if (!open || !wrapRef.current) return;
     const rect = wrapRef.current.getBoundingClientRect();
-    const menuW = Math.max(rect.width, 250);
+    const menuW = Math.min(window.innerWidth - 24, Math.max(rect.width, 250));
     const estRows = cards.length + (allowInherit ? 1 : 0) + 2;
     const estH = Math.min(290, estRows * 36 + 34);
     const spaceBelow = window.innerHeight - rect.bottom - 12;
@@ -62,35 +59,7 @@ export function ModelRouteSelect({
     setMenuStyle({ left, top, width: menuW });
   }, [open, cards.length, allowInherit]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (wrapRef.current?.contains(target) || menuRef.current?.contains(target)) return;
-      setOpen(false);
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        setOpen(false);
-      }
-    };
-    const onClose = () => setOpen(false);
-    const onScroll = (e: Event) => {
-      if (e.target instanceof Node && menuRef.current?.contains(e.target)) return;
-      setOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("resize", onClose);
-    window.addEventListener("scroll", onScroll, true);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("resize", onClose);
-      window.removeEventListener("scroll", onScroll, true);
-    };
-  }, [open]);
+  useMenuDismiss(open, wrapRef, menuRef, setOpen);
 
   const enterCustomInline = () => {
     setInlineEditing(true);
@@ -106,7 +75,12 @@ export function ModelRouteSelect({
   };
 
   return (
-    <div className="model-route-select" ref={wrapRef}>
+    <div className="model-route-select" ref={wrapRef} onBlur={(event) => {
+      const nextTarget = event.relatedTarget as Node | null;
+      if (!event.currentTarget.contains(nextTarget) && !menuRef.current?.contains(nextTarget)) {
+        setInlineEditing(false);
+      }
+    }}>
       {isCustomActive ? (
         <div className={`model-route-inline-box${open ? " is-open" : ""}`}>
           <input
@@ -118,11 +92,6 @@ export function ModelRouteSelect({
             placeholder={placeholder}
             autoComplete="off"
             onChange={(e) => onChangeCustomModel(e.target.value)}
-            onBlur={() => {
-              if (!modelValue.trim() && allowInherit) {
-                setInlineEditing(false);
-              }
-            }}
           />
           <button
             type="button"
@@ -180,6 +149,12 @@ export function ModelRouteSelect({
             aria-label="选择模型卡片或自定义模型"
             style={menuStyle}
             onMouseDown={(e) => e.stopPropagation()}
+            onBlur={(event) => {
+              const nextTarget = event.relatedTarget as Node | null;
+              if (!wrapRef.current?.contains(nextTarget) && !event.currentTarget.contains(nextTarget)) {
+                setInlineEditing(false);
+              }
+            }}
           >
             {cards.length > 0 && (
               <>

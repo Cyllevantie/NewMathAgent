@@ -89,7 +89,13 @@ export function FiguresPanel({ targetWork }: { targetWork?: import("../../types/
               </div>
             </div>
 
-            <div className="fig-card-media">
+            <div className="fig-card-media" role="button" tabIndex={0} aria-label={"浮窗预览 " + f.title}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  openFigureViewer(f, activeWork);
+                }
+              }}>
               <DiagramSvg
                 tplId={f.tplId}
                 paletteId={f.palette || atlasPalette}

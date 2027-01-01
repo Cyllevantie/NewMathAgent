@@ -303,6 +303,19 @@ export function ChatStream() {
   const { viewportRef, contentRef, canJump, jumpToLatest, pauseFollowing } = useChatScroll(
     uiKey("work", activeWork.id, "chat-scroll"), workspaceDetailStatus !== "loading",
   );
+  const ready = workspaceDetailStatus === "ready";
+  const lastReadCount = useRef({ workId: activeWork.id, count: chatCount, ready });
+  useEffect(() => {
+    const previous = lastReadCount.current;
+    if (!canJump || previous.workId !== activeWork.id || !previous.ready || !ready || previous.count > chatCount) {
+      lastReadCount.current = { workId: activeWork.id, count: chatCount, ready };
+    }
+  }, [activeWork.id, canJump, chatCount, ready]);
+  const unread =
+    lastReadCount.current.workId === activeWork.id && lastReadCount.current.ready && ready
+      ? Math.max(0, chatCount - lastReadCount.current.count)
+      : 0;
+  const recentRepair = activeWork.messages.filter((message) => message.type === "repair").at(-1);
   const live = useLiveThinking(activeWork.id, "chat", composerBusy && !activeWork.isDemo);
 
   const sending = activeWork.messages.find((message) => message.type === "user" && message.sendStatus === "sending");
@@ -335,6 +348,9 @@ export function ChatStream() {
             setShowRepairs((shown) => !shown);
           }}>
           {showRepairs ? "收起返修记录" : "展开返修记录"} ({repairIndices.length})
+          {recentRepair && <small className="repair-summary">
+            {recentRepair.stage} · 第 {recentRepair.roundIndex} 轮 · {recentRepair.issueCount} 项
+          </small>}
           <Icon name="chevron-down" className="disclosure-chevron" size={12} />
         </button>
       )}
@@ -672,7 +688,7 @@ export function ChatStream() {
             viewportRef.current?.focus({ preventScroll: true });
             jumpToLatest();
           }}>
-            <Icon name="arrow-down" size={12} /> 回到最新
+            <Icon name="arrow-down" size={12} /> 回到最新{unread > 0 && " · " + unread + " 条新消息"}
           </button>
         )}
       </div>

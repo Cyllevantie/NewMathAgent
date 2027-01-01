@@ -1,3 +1,4 @@
+import { AtlasSamples, AtlasVision, useAtlasTrace, useAtlasVision } from "../design/AtlasVision";
 /* Dual-tab Scientific Figure Atlas with pinned palette dock + true row-virtualized grid
  * + scroll-idle deferred loading for 60fps scrolling across 550+ live-palette vector templates. */
 
@@ -30,6 +31,8 @@ export function AtlasContent() {
   const studio = useStudio();
   const fs = useFigureStudio();
   const rootRef = useRef<HTMLDivElement>(null);
+  const vision = useAtlasVision();
+  useAtlasTrace(rootRef);
   const dockRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -191,6 +194,7 @@ export function AtlasContent() {
   const stageOuterH = Math.round((stageOuterW * 10) / 16);
   const stageInnerW = Math.max(160, stageOuterW - 14);
   const stageInnerH = Math.max(100, stageOuterH - 14);
+  const sampleStageW = vision.mode === "compare" ? Math.max(80, Math.floor((stageInnerW - 6) / 2)) : stageInnerW;
   // Head (~21) + stageOuterH + foot (~19) + card vertical padding/border (26) + 2 gaps (18)
   const cardH = Math.ceil(stageOuterH + 84);
   const rowPitch = cardH + GRID_GAP;
@@ -232,12 +236,13 @@ export function AtlasContent() {
   }, [fs.atlasTab, filteredCharts, filteredFlowcharts, sliceStart, sliceEnd]);
 
   return (
-    <div className="atlas-page" ref={rootRef}>
+    <div className="atlas-page" ref={rootRef} data-vision={vision.mode} style={vision.style}>
       {/* Pinned Top Dock OUTSIDE .atlas-scroll -> guaranteed 0px scroll jump */}
       <div className="atlas-top-fixed" ref={dockRef}>
         <div className="atlas-top-inner">
           <div className="atlas-header-row">
-            <h1 className="atlas-title">科研绘图图集</h1>
+            <h1 className="atlas-title">科研图集</h1>
+            <AtlasVision {...vision} />
             <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
               <div className="atlas-mode-tabs">
                 <button
@@ -373,14 +378,7 @@ export function AtlasContent() {
             >
               {visibleFlowcharts.map((t) => {
                 const useHtmlStage = t.render_mode === "html" || !t.scene;
-                const svg =
-                  !useHtmlStage && t.scene
-                    ? renderSceneToSvg(t.scene, fs.activeTokens, {
-                        useCssVars: true,
-                        iconMap: fs.iconMap,
-                        markerPrefix: `at_${t.id.replace(/[^a-zA-Z0-9]/g, "")}`,
-                      })
-                    : "";
+                const baseMarkerPrefix = `at_${t.id.replace(/[^a-zA-Z0-9]/g, "")}`;
                 return (
                   <div
                     key={t.id}
@@ -406,22 +404,40 @@ export function AtlasContent() {
                         fs.openFloatingPreview("flowchart", t.id, t.title);
                       }}
                     >
-                      {useHtmlStage ? (
-                        <FlowchartHtmlStage
-                          templateId={t.id}
-                          widthPx={t.width_px}
-                          heightPx={t.height_px}
-                          deferLoad={isScrolling}
-                          stageWidth={stageInnerW}
-                          stageHeight={stageInnerH}
-                        />
-                      ) : (
-                        <div style={{ width: "100%", height: "100%" }} dangerouslySetInnerHTML={{ __html: svg }} />
-                      )}
+                      <AtlasSamples
+                        compare={vision.mode === "compare"}
+                        renderSample={(variant) =>
+                          useHtmlStage ? (
+                            <FlowchartHtmlStage
+                              templateId={t.id}
+                              widthPx={t.width_px}
+                              heightPx={t.height_px}
+                              deferLoad={isScrolling}
+                              eager={variant === "compare"}
+                              stageWidth={sampleStageW}
+                              stageHeight={stageInnerH}
+                            />
+                          ) : (
+                            <div
+                              style={{ width: "100%", height: "100%" }}
+                              dangerouslySetInnerHTML={{
+                                __html: t.scene
+                                  ? renderSceneToSvg(t.scene, fs.activeTokens, {
+                                      useCssVars: true,
+                                      iconMap: fs.iconMap,
+                                      markerPrefix: baseMarkerPrefix + (variant === "compare" ? "_cmp" : ""),
+                                    })
+                                  : "",
+                              }}
+                            />
+                          )
+                        }
+                      />
                       <div className="atlas-hover-actions">
                         <button
                           type="button"
                           className="atlas-hover-btn"
+                          aria-label={"放大预览 " + t.title}
                           onClick={(e) => {
                             e.stopPropagation();
                             fs.openFloatingPreview("flowchart", t.id, t.title);
@@ -474,7 +490,7 @@ export function AtlasContent() {
             >
               {visibleCharts.map((ch) => {
                 const useRealSvg = Boolean(ch.svg_file);
-                const svg = useRealSvg ? "" : renderChartSvg(ch, fs.activeTokens, {});
+                const chartMarkerBase = ch.id.replace(/[^a-zA-Z0-9]/g, "");
                 return (
                   <div
                     key={ch.id}
@@ -500,15 +516,37 @@ export function AtlasContent() {
                         fs.openFloatingPreview("chart", ch.id, ch.name);
                       }}
                     >
-                      {useRealSvg ? (
-                        <ChartSvgStage chartId={ch.id} scope={ch.scope} deferLoad={isScrolling} />
-                      ) : (
-                        <div style={{ width: "100%", height: "100%" }} dangerouslySetInnerHTML={{ __html: svg }} />
-                      )}
+                      <AtlasSamples
+                        compare={vision.mode === "compare"}
+                        renderSample={(variant) =>
+                          useRealSvg ? (
+                            <ChartSvgStage chartId={ch.id} scope={ch.scope} deferLoad={isScrolling} />
+                          ) : (
+                            <div
+                              style={{ width: "100%", height: "100%" }}
+                              dangerouslySetInnerHTML={{
+                                __html: renderChartSvg(
+                                  variant === "compare" ? { ...ch, id: `${ch.id}_cmp` } : ch,
+                                  fs.activeTokens,
+                                  {},
+                                ).replace(
+                                  /\b(id="ink_arr"|url\(#ink_arr\))/g,
+                                  (m) =>
+                                    m.replace(
+                                      "ink_arr",
+                                      `ink_arr_${chartMarkerBase}${variant === "compare" ? "_cmp" : ""}`,
+                                    ),
+                                ),
+                              }}
+                            />
+                          )
+                        }
+                      />
                       <div className="atlas-hover-actions">
                         <button
                           type="button"
                           className="atlas-hover-btn"
+                          aria-label={"放大预览 " + ch.name}
                           onClick={(e) => {
                             e.stopPropagation();
                             fs.openFloatingPreview("chart", ch.id, ch.name);

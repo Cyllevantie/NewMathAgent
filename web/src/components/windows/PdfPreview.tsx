@@ -1,8 +1,24 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Document, Page, pdfjs } from "react-pdf";
+import { Document, Page } from "../../lib/pdf";
 import "react-pdf/dist/Page/TextLayer.css";
+import type { PDFDocumentProxy } from "pdfjs-dist";
 
-pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
+type Destination = NonNullable<Awaited<ReturnType<PDFDocumentProxy["getOutline"]>>>[number]["dest"];
+
+interface Bookmark {
+  label: string;
+  depth: number;
+  destination: NonNullable<Destination>;
+}
+
+function collectBookmarks(nodes: Awaited<ReturnType<PDFDocumentProxy["getOutline"]>>, depth = 0, result: Bookmark[] = []) {
+  for (const node of nodes || []) {
+    if (result.length >= 240 || depth > 10) break;
+    if (node.dest) result.push({ label: node.title || "书签", depth, destination: node.dest });
+    if (node.items?.length) collectBookmarks(node.items, depth + 1, result);
+  }
+  return result;
+}
 
 const PAGE_RATIO = 297 / 210;
 
@@ -13,23 +29,35 @@ function rememberPosition(key: string, position: PdfPosition): void {
   catch { /* Browser storage unavailable. */ }
 }
 
-function readPosition(key: string): PdfPosition {
+function readStoredPosition(key: string): PdfPosition | null {
   try {
     const value = JSON.parse(sessionStorage.getItem(key) || "null");
     if (Number.isInteger(value?.page) && value.page >= 1 && Number.isFinite(value.offset)) return value;
   } catch { /* Browser storage unavailable. */ }
-  return { page: 1, offset: 0 };
+  return null;
+}
+
+function readPosition(key: string, fallback: PdfPosition = { page: 1, offset: 0 }): PdfPosition {
+  return readStoredPosition(key) ?? fallback;
 }
 
 export default function PdfPreview({ url, title, resumeKey }: { url: string; title: string; resumeKey: string }) {
   const storageKey = "nma-pdf-position:" + resumeKey;
   const [start] = useState(() => readPosition(storageKey));
+  const lastPositionRef = useRef<PdfPosition>(start);
   const restorePosition = useRef<PdfPosition | null>(start);
   const host = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+  const [baseWidth, setBaseWidth] = useState(0);
+  const [zoom, setZoom] = useState(1);
+  const width = Math.round(baseWidth * zoom);
+  const previousWidth = useRef(0);
+  const documentRef = useRef<PDFDocumentProxy | null>(null);
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
+  const [bookmarkError, setBookmarkError] = useState("");
   const [page, setPage] = useState(start.page);
   const [pageInput, setPageInput] = useState(String(start.page));
   const [count, setCount] = useState(0);
+  const [docSeq, setDocSeq] = useState(0);
   const [browserMode, setBrowserMode] = useState(false);
   const [rendered, setRendered] = useState<Set<number>>(() => new Set([start.page]));
   const [loadError, setLoadError] = useState(false);
@@ -40,12 +68,30 @@ export default function PdfPreview({ url, title, resumeKey }: { url: string; tit
   useLayoutEffect(() => {
     const el = host.current;
     if (!el) return;
-    const update = () => setWidth(Math.max(160, el.clientWidth - 24));
+    const update = () => {
+      const next = Math.max(160, el.clientWidth - 24);
+      if (previousWidth.current && previousWidth.current !== next && !restorePosition.current) {
+        restorePosition.current = readPosition(storageKey, { ...lastPositionRef.current });
+      }
+      previousWidth.current = next;
+      setBaseWidth(next);
+    };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [storageKey]);
+  useEffect(() => {
+    if (browserMode) {
+      documentRef.current = null;
+      setCount(0);
+      setBookmarks([]);
+      setBookmarkError("");
+    }
+    return () => {
+      documentRef.current = null;
+    };
+  }, [browserMode]);
 
   useEffect(() => { setPageInput(String(page)); }, [page]);
   useLayoutEffect(() => {
@@ -55,10 +101,12 @@ export default function PdfPreview({ url, title, resumeKey }: { url: string; tit
     const target = Math.min(count, restore.page);
     const element = root.querySelector<HTMLElement>(`.pdf-page-shell[data-doc-page="${target}"]`);
     if (!element) return;
-    root.scrollTop = element.offsetTop + restore.offset * element.offsetHeight;
+    const offset = element.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
+    root.scrollTop = offset + restore.offset * element.offsetHeight;
     restorePosition.current = null;
+    lastPositionRef.current = { page: target, offset: restore.offset };
     setPage(target);
-  }, [browserMode, count, width]);
+  }, [browserMode, count, width, docSeq]);
 
   /* Keep only pages near the viewport mounted; a 25-page paper otherwise keeps ~25 canvases in memory. */
   useEffect(() => {
@@ -90,7 +138,7 @@ export default function PdfPreview({ url, title, resumeKey }: { url: string; tit
     }, { root, rootMargin: "700px 0px", threshold: 0 });
     for (const node of nodes) near.observe(node);
     return () => near.disconnect();
-  }, [browserMode, count]);
+  }, [browserMode, count, docSeq]);
 
   const pageRef = useRef(page);
   pageRef.current = page;
@@ -117,8 +165,10 @@ export default function PdfPreview({ url, title, resumeKey }: { url: string; tit
       if (best && best !== pageRef.current) setPage(best);
       const element = root.querySelector<HTMLElement>(`.pdf-page-shell[data-doc-page="${best}"]`);
       if (element && !restorePosition.current) {
-        const offset = (root.scrollTop - element.offsetTop) / Math.max(1, element.offsetHeight);
-        rememberPosition(storageKey, { page: best, offset });
+        const offset = (rootRect.top - element.getBoundingClientRect().top) / Math.max(1, element.offsetHeight);
+        const pos = { page: best, offset };
+        lastPositionRef.current = pos;
+        rememberPosition(storageKey, pos);
       }
     };
     const onScroll = () => {
@@ -129,11 +179,14 @@ export default function PdfPreview({ url, title, resumeKey }: { url: string; tit
       root.removeEventListener("scroll", onScroll);
       if (frame) cancelAnimationFrame(frame);
     };
-  }, [browserMode, count, storageKey]);
+  }, [browserMode, count, docSeq, storageKey]);
 
   const go = useCallback((next: number) => {
     const target = Math.min(Math.max(1, count), Math.max(1, next));
-    rememberPosition(storageKey, { page: target, offset: 0 });
+    const pos = { page: target, offset: 0 };
+    lastPositionRef.current = pos;
+    rememberPosition(storageKey, pos);
+    setBookmarkError("");
     setPage(target);
     setRendered((prev) => {
       const result = new Set(prev);
@@ -146,6 +199,28 @@ export default function PdfPreview({ url, title, resumeKey }: { url: string; tit
     const offset = el.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop - 8;
     root.scrollTo({ top: Math.max(0, offset), behavior: "instant" });
   }, [count, storageKey]);
+
+  const chooseBookmark = async (value: string) => {
+    const source = documentRef.current;
+    const bookmark = value ? bookmarks[Number(value)] : undefined;
+    if (!source || !bookmark) return;
+    setBookmarkError("");
+    try {
+      const destination = typeof bookmark.destination === "string"
+        ? await source.getDestination(bookmark.destination) : bookmark.destination;
+      if (!destination?.length) throw new Error("书签目标不可用");
+      const target = destination[0];
+      const index = Number.isInteger(target) ? Number(target) : await source.getPageIndex(target);
+      if (source === documentRef.current) go(index + 1);
+    } catch {
+      if (source === documentRef.current) setBookmarkError("无法跳转此书签，请输入页码。");
+    }
+  };
+  const changeZoom = (factor: number) => {
+    if (factor === zoom) return;
+    restorePosition.current = readPosition(storageKey, { ...lastPositionRef.current });
+    setZoom(factor);
+  };
 
   const pages = useMemo(() => Array.from({ length: count }, (_, i) => i + 1), [count]);
 
@@ -165,25 +240,57 @@ export default function PdfPreview({ url, title, resumeKey }: { url: string; tit
           <button className="btn btn-sm" type="submit" disabled={!count}>跳转</button>
         </form>
         <button className="btn btn-sm" disabled={!count || page >= count} onClick={() => go(page + 1)}>下一页</button>
+        {bookmarks.length > 0 && <select className="select pdf-bookmarks" aria-label="PDF 书签" value=""
+          onChange={(event) => void chooseBookmark(event.target.value)}>
+          <option value="">书签</option>
+          {bookmarks.map((bookmark, index) => <option key={index} value={index}>{"　".repeat(bookmark.depth)}{bookmark.label}</option>)}
+        </select>}
+        <select className="select pdf-zoom" aria-label="PDF 缩放" value={zoom} onChange={(event) => changeZoom(Number(event.target.value))}>
+          <option value={.75}>75%</option><option value={1}>适合宽度</option><option value={1.25}>125%</option><option value={1.5}>150%</option>
+        </select>
       </>}
-      <span className="muted pdf-mode-note">{browserMode ? "浏览器内置预览" : "文本选择模式 · 连续多页"}</span>
+      <span className="muted pdf-mode-note">{browserMode ? "浏览器预览 · 由浏览器管理页码和缩放" : "文本选择模式 · 连续多页"}</span>
       <button className="btn btn-sm" onClick={() => {
-        if (browserMode) restorePosition.current = { page, offset: 0 };
+        if (browserMode) {
+          restorePosition.current = { page, offset: 0 };
+          setLoadError(false);
+        }
+        documentRef.current = null;
+        setCount(0);
+        setBookmarks([]);
+        setBookmarkError("");
         setBrowserMode(!browserMode);
       }}>
         {browserMode ? "切换文本选择模式" : "切换浏览器预览"}
       </button>
     </div>
+    {bookmarkError && <div className="file-viewer-hint pdf-bookmark-error" role="status">{bookmarkError}</div>}
     <div className="pdf-page-host" ref={host} data-doc-page={page}>
       {browserMode ? <iframe className="file-pdf-frame" title={title} src={url + "#page=" + page} /> :
         <Document file={url} loading="正在读取论文…"
-          onLoadSuccess={({ numPages }) => {
+          onLoadSuccess={(document) => {
+            const { numPages } = document;
+            documentRef.current = document;
+            setBookmarkError("");
+            void document.getOutline().then((outline) => {
+              if (documentRef.current === document) setBookmarks(collectBookmarks(outline));
+            }).catch(() => {
+              if (documentRef.current === document) setBookmarks([]);
+            });
             setLoadError(false);
             setCount(numPages);
+            setDocSeq((seq) => seq + 1);
             const target = Math.min(numPages, restorePosition.current?.page || pageRef.current);
             setRendered(new Set([target]));
           }}
-          onLoadError={() => { setLoadError(true); setBrowserMode(true); }}
+          onLoadError={() => {
+            documentRef.current = null;
+            setCount(0);
+            setBookmarks([]);
+            setBookmarkError("");
+            setLoadError(true);
+            setBrowserMode(true);
+          }}
           error="无法打开此 PDF，可下载后查看。">
           {!loadError && pages.map((n) => <div className="pdf-page-shell" key={n} data-doc-page={n}
             style={width > 0 ? { width, height: pageRatios[n] ? Math.round(width * pageRatios[n]) : pageHeight } : undefined}>

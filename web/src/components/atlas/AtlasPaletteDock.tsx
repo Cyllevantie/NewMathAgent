@@ -199,7 +199,7 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
         }}>
           <Icon name="contrast" size={12} /> 配色与渐变
           <span className="muted truncate">{fs.getPaletteName(fs.activePaletteId)} · {fs.getColormapName(fs.activeCmapId)}</span>
-          <Icon name={appearanceOpen ? "chevron-up" : "chevron-down"} size={12} />
+          <Icon name="chevron-down" className="disclosure-chevron" size={12} />
         </button>
         {/* Section 1: Discrete Scientific Palettes (Top: Favorites with active pinned first | Bottom: 数据图微调 + Actions) */}
         <div className="atlas-dock-section" id="atlas-palette-box-discrete">

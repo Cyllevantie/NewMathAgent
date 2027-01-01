@@ -1,0 +1,129 @@
+:root{color-scheme:light;--ink:#101211;--paper:#f6f5ee;--blue:#163aeb;--acid:#d9f968;--muted:#484a47;--rule:#bbbdb3;font-family:"Arial", "Microsoft YaHei",sans-serif;color:var(--ink);background:var(--paper)}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,figure{margin:0}
+html{scroll-behavior:smooth}
+a,button{color:inherit;text-decoration:none}
+button,input{font:inherit}
+button{border:none;background:transparent;padding:0;cursor:pointer}
+a:focus-visible,button:focus-visible,canvas:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #2351ef;outline-offset:5px}
+a:hover{color:var(--blue)}
+.issue{max-width:1620px;margin:auto;padding:0 clamp(22px,5vw,88px);overflow:hidden}
+header,nav,.identity,.folio,figcaption,.spec,.section-title,.enter,.chart-head,footer,#tuning{display:flex;align-items:center}
+header,.spec,.section-title,.chart-head,footer{justify-content:space-between}
+header{height:82px;border-bottom:1.5px solid var(--ink)}
+.identity{font-size:23px;letter-spacing:-1px;font-weight:700;white-space:nowrap}
+.identity b{font-weight:400;margin-left:5px}
+.identity svg{width:36px;margin-right:12px}
+nav{gap:clamp(18px,3.4vw,60px);font-size:14px;font-weight:bold}
+.hero{display:grid;grid-template-columns:47% 53%;min-height:min(760px,76vh);align-items:center;position:relative}
+.copy{position:relative;z-index:1;padding:clamp(56px,6vw,92px) 0;pointer-events:none}
+.copy>*{pointer-events:auto}
+.folio,.spec,.chart-head,#amount,figcaption span,#evidence{font:600 12px/1.5 'Consolas','Courier New',monospace;letter-spacing:1px}
+.folio{gap:11px}
+.folio i{background:var(--blue);width:10px;height:10px;display:block}
+h1{font:700 clamp(72px,8.85vw,143px)/.9 Arial,sans-serif;letter-spacing:-.088em;margin:clamp(32px,3vw,52px) 0 36px -0.055em}
+h1 em{font:italic 400 1.15em/.87 'Times New Roman',serif;letter-spacing:-.08em;color:var(--blue)}
+h1 sup{display:inline-block;color:var(--blue);font-size:.46em;vertical-align:top;margin:.15em 0 0 .37em;font-weight:400}
+.copy h2{font-size:clamp(18px,1.86vw,30px);line-height:1.45;letter-spacing:-.045em}
+.copy p,.section-title p,.word p,.notes p{color:var(--muted);line-height:1.95;font-size:clamp(15px,1.18vw,18px);text-wrap:pretty}
+.copy p{margin-top:14px;max-width:29em;width:94%}
+.enter{display:inline-flex;background:var(--ink);color:white;font-size:15px;font-weight:600;padding:7px 8px 7px 23px;border-radius:99px;gap:24px;margin-top:31px;transition:background .2s}
+.enter span{display:grid;place-items:center;width:39px;height:39px;color:var(--ink);background:var(--acid);border-radius:50%;font-size:21px;line-height:1}
+.enter:hover{background:var(--blue);color:#fff}
+figure{position:relative;align-self:stretch;min-width:0;display:grid;place-items:center}
+canvas{display:block;width:111%;height:calc(100% - 42px);position:absolute;top:0;right:-5%;cursor:grab;touch-action:pan-y}
+canvas:active{cursor:grabbing}
+.axis{position:absolute;right:0;top:5%;width:60px;font:12px 'Consolas',monospace;pointer-events:none}
+figcaption{position:absolute;left:2%;right:0;bottom:24px;gap:14px;font-size:13px;font-weight:bold}
+figcaption div{margin-right:auto}
+figcaption small{color:#595d5b;font-size:12px;font-weight:400}
+figcaption span{margin-right:16px;color:var(--blue)}
+figcaption button{padding:7px 14px;border:1px solid var(--rule);border-radius:40px}
+figcaption button:hover{background:#e9eadf}
+.spec{border-block:1.4px solid var(--ink);padding:16px 0;font-weight:400;font-size:13px}
+.spec .math{font:italic 20px Georgia,'Times New Roman',serif;letter-spacing:0}
+.section{padding:clamp(64px,7vw,124px) 0;scroll-margin-top:6px}
+.section-title{margin:22px 0 42px;gap:18px;align-items:flex-end}
+.section-title h2{font-size:clamp(36px,5.3vw,80px);letter-spacing:-.08em;line-height:1.25}
+.section-title h2 span{color:var(--blue)}
+.section-title p{max-width:27em}
+.stages{display:grid;grid-template-columns:repeat(5,1fr);border-top:1.3px solid var(--ink)}
+.stages button{font-size:clamp(14px,1.32vw,20px);padding:19px 8px;display:flex;align-items:center;gap:1em;justify-content:center;transition:background .22s;position:relative}
+.stages button span{font:14px Consolas,monospace}
+.stages button:hover{background:#e2e6d9}
+.stages [aria-pressed=true],.stages [aria-pressed=true]:hover{background:var(--acid);font-weight:700}
+.story{background:#121719;color:#fff;display:grid;grid-template-columns:45% 55%;align-items:center;padding:clamp(22px,4.6vw,76px);min-height:410px}
+.word{padding-right:12%}
+.word .folio{color:var(--acid)}
+.word h3{font-size:clamp(23px,2.5vw,40px);margin:20px 0;line-height:1.35;letter-spacing:-.03em}
+.word p{color:#d7dcd9}
+#evidence{letter-spacing:0;display:inline-block;padding-top:18px;margin-top:25px;border-top:1px solid #627070;overflow-wrap:anywhere}
+.chart{color:#e9eee7;min-width:0}
+.chart-head{font-size:11px;letter-spacing:.05em;color:#c5cdcf}
+#graph{width:100%;margin:14px 0;display:block}
+#tuning{gap:20px;font-size:14px}
+#tuning input{accent-color:var(--acid);flex:1;min-width:60px}
+#tuning input:focus-visible{outline-color:white}
+#amount{color:var(--acid);font-size:16px}
+#tools{border-top:1px solid var(--rule)}
+details{border-bottom:1px solid var(--rule)}
+details:first-child{border-top:1px solid var(--ink)}
+summary{cursor:pointer;list-style:none;display:grid;align-items:center;grid-template-columns:9% auto 20% 35px;padding:30px 0;font-size:clamp(18px,2.3vw,34px);letter-spacing:-.05em}
+summary::-webkit-details-marker{display:none}
+summary span{font-size:15px;color:var(--muted);letter-spacing:0}
+summary b{color:var(--blue);font:15px Consolas,monospace}
+summary:after{content:'+';justify-self:end}
+details[open] summary:after{content:'−'}
+summary:hover strong{color:var(--blue)}
+.notes p{width:min(68%,48em);margin:0 0 34px 9%}
+footer{border-top:2px solid var(--ink);padding:32px 0 48px;font-size:14px}
+footer strong{font-size:18px;letter-spacing:-.65px}
+footer span{margin-left:28px;font-size:12px}
+@media(max-width:1050px){.hero{min-height:0}
+figcaption{gap:6px}
+figcaption small{display:none}
+figcaption span{margin-right:6px}
+figcaption button{padding:6px 10px}
+.spec{font-size:11px}
+.spec .math{font-size:16px}
+.copy h2{max-width:18em}}
+@media(max-width:800px){.hero{grid-template-columns:1fr}
+.copy{padding:50px 0 0}
+.copy p{max-width:36em}
+.copy h2{max-width:none;font-size:clamp(17px,3.7vw,26px)}
+h1{font-size:clamp(55px,16vw,108px);margin:24px 0}
+.enter{margin-top:20px}
+.axis{top:2%;width:43px}
+figure{height:min(106vw,550px)}
+figcaption{bottom:12px;left:0;right:0}
+canvas{width:104%;right:-2%}
+.spec span:first-child{display:none}
+.spec .math{font-size:15px}
+.section-title{flex-direction:column;align-items:flex-start;margin-bottom:30px}
+.section-title p{max-width:none}
+.story{grid-template-columns:1fr;gap:32px}
+.word{padding-right:0}
+.word h3{margin:12px 0}
+#evidence{margin-top:14px;padding-top:12px}
+.stages button{flex-direction:column;gap:6px;padding:13px 0;font-size:13px}
+.notes p{width:90%}
+summary{grid-template-columns:10% auto 25px;padding:23px 0}
+summary span{display:none}
+nav a:first-child{display:none}}
+@media(max-width:540px){header{height:67px}
+.identity{font-size:18px}
+.identity svg{width:30px;margin-right:8px}
+nav a:nth-child(2),nav a:nth-child(3){display:none}
+nav a{font-size:12px}
+.spec span:last-child{display:none}
+.folio{font-size:11px}
+.enter{font-size:13px;gap:15px;padding-left:18px}
+.enter span{width:32px;height:32px}
+footer span{display:block;margin:10px 0 0;font-size:11px}
+figcaption{font-size:12px}
+.chart-head{font-size:10px}
+.story{padding:24px 16px}
+.stages button{font-size:12px}
+.copy{padding-top:37px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}
+*{transition:none!important}}

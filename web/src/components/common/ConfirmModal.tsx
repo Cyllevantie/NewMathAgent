@@ -41,7 +41,7 @@ export function ConfirmModal() {
           </button>
           <button
             type="button"
-            className="btn btn-primary btn-sm"
+            className={"btn btn-sm " + (confirmDialog.danger ? "btn-danger" : "btn-primary")}
             onClick={() => {
               const fn = confirmDialog.onConfirm;
               closeConfirm();

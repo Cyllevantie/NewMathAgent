@@ -1,6 +1,7 @@
 /* Sleek portal-based custom dropdown replacing ugly native OS <select> menus across Settings. */
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { useMenuDismiss } from "../../hooks/useMenuDismiss";
 import { createPortal } from "react-dom";
 import { Icon } from "./Icon";
 
@@ -52,7 +53,7 @@ export function StyledSelect({
   useLayoutEffect(() => {
     if (!open || !triggerRef.current) return;
     const rect = triggerRef.current.getBoundingClientRect();
-    const menuW = Math.max(rect.width, 168);
+    const menuW = Math.min(window.innerWidth - 24, Math.max(rect.width, 168));
     const estH = Math.min(260, options.length * 34 + 14);
     const spaceBelow = window.innerHeight - rect.bottom - 12;
     const top = spaceBelow >= estH || spaceBelow >= rect.top ? rect.bottom + 5 : Math.max(12, rect.top - estH - 5);
@@ -60,35 +61,7 @@ export function StyledSelect({
     setMenuStyle({ left, top, width: menuW });
   }, [open, options.length]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) return;
-      setOpen(false);
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        setOpen(false);
-      }
-    };
-    const onClose = () => setOpen(false);
-    const onScroll = (e: Event) => {
-      if (e.target instanceof Node && menuRef.current?.contains(e.target)) return;
-      setOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("resize", onClose);
-    window.addEventListener("scroll", onScroll, true);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("resize", onClose);
-      window.removeEventListener("scroll", onScroll, true);
-    };
-  }, [open]);
+  useMenuDismiss(open, triggerRef, menuRef, setOpen);
 
   return (
     <>

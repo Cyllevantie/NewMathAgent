@@ -102,8 +102,9 @@ export function profileResponseToSettings(
   const primaryBaseUrl = p.provider.baseUrl ?? prev.baseUrl;
   const primaryModel = p.provider.modelId ?? prev.primaryModel;
   const stageModels = { ...prev.stageModels };
-  const stageEfforts = { ...prev.stageEfforts };
-  const gateEfforts = { ...prev.gateEfforts };
+  const stageEfforts = { ...DEFAULT_MODEL_SETTINGS.stageEfforts };
+  // A missing role override means inheritance, even after switching profiles.
+  const gateEfforts = { ...DEFAULT_MODEL_SETTINGS.gateEfforts };
   const prevRoutes = prev.routeOverrides || createDefaultRouteOverrides();
   const routeOverrides = createDefaultRouteOverrides();
 

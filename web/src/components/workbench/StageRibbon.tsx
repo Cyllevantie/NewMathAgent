@@ -140,6 +140,7 @@ export function StageRibbon() {
                 type="button"
                 className={`stage-pill${done ? " done" : active ? " active" : ""}${isFocused ? " focused" : ""}`}
                 data-focus-stage={s.id}
+                data-running={active && activeWork.status === "running" && (!state || state === "running") ? true : undefined}
                 data-unit-state={state}
                 title={
                   isRepairing
@@ -150,7 +151,7 @@ export function StageRibbon() {
               >
                 {done ? (
                   <svg className="stage-check-svg" viewBox="0 0 16 16" aria-hidden="true">
-                    <path d="M3.2 8.4L6.6 11.8L13 4.8" />
+                    <path pathLength="1" d="M3.2 8.4L6.6 11.8L13 4.8" />
                   </svg>
                 ) : interrupted ? (
                   <span className="lamp lamp-yellow" />

@@ -40,6 +40,14 @@ export type { CandidatesModalTarget, RegenJobState };
 
 export type AtlasPanelMode = null | "palettes" | "custom-palette" | "colormaps" | "custom-colormap";
 
+export interface WorkbenchSaveResult {
+  workId: string;
+  figureId: string;
+  paperSynced: boolean;
+  message: string;
+  error?: boolean;
+}
+
 export interface ComposerRegenFailure {
   workId: string;
   figId: string;
@@ -182,7 +190,7 @@ interface FigureStudioContextValue {
   exportActiveWbPng?: (overrideHtml?: string | null) => Promise<void>;
   undoWorkbench: () => void;
   redoWorkbench: () => void;
-  saveActiveWorkbenchToPaper: (rerunScript?: boolean, overrideHtml?: string | null, overrideSvg?: string | null, renderedSvg?: string | null) => Promise<void>;
+  saveActiveWorkbenchToPaper: (rerunScript?: boolean, overrideHtml?: string | null, overrideSvg?: string | null, renderedSvg?: string | null) => Promise<WorkbenchSaveResult | undefined>;
 
   // Multi-window Figure History Modals
   candidatesModal: CandidatesModalTarget | null;
@@ -224,12 +232,14 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
   const [customCmapKind, setCustomCmapKind] = useState<"sequential" | "diverging">("sequential");
 
   const [favoritePalettes, setFavoritePalettes] = useState<string[]>(
-    initPrefs.favorite_palettes?.length
+    Array.isArray(initPrefs.favorite_palettes)
       ? Array.from(new Set(initPrefs.favorite_palettes.map(canonicalPaletteId)))
       : H.DEFAULT_FAV_PALS,
   );
   const [favoriteColormaps, setFavoriteColormaps] = useState<string[]>(
-    initPrefs.favorite_colormaps?.length ? initPrefs.favorite_colormaps : H.DEFAULT_FAV_CMAPS,
+    Array.isArray(initPrefs.favorite_colormaps)
+      ? initPrefs.favorite_colormaps
+      : H.DEFAULT_FAV_CMAPS,
   );
   const [customPalettes, setCustomPalettes] = useState<ScientificPalette[]>(initPrefs.custom_palettes || []);
   const [customColormaps, setCustomColormaps] = useState<ScientificColormap[]>(initPrefs.custom_colormaps || []);
@@ -402,17 +412,31 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
     if (needsFigureCatalog) loadCatalog();
   }, [needsFigureCatalog, loadCatalog]);
 
-  // Debounced prefs persistence to localStorage + backend PUT
+  // Keep the local selection current. Flush the coalesced PUT even on a fast reload.
   const saveTimerRef = useRef<number | null>(null);
   const pendingPrefsRef = useRef<Partial<FigureColorPrefs>>({});
   const studioPalTimerRef = useRef<number | null>(null);
 
+  const flushPrefs = useCallback((leaving = false) => {
+    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = null;
+    const batch = pendingPrefsRef.current;
+    if (!Object.keys(batch).length) return;
+    pendingPrefsRef.current = {};
+    void saveFigureColorPrefs(batch, leaving).catch(() => {
+      if (!leaving) studioRef.current.showToast("配色偏好未能同步到服务，请检查连接后重试");
+    });
+  }, []);
+
   useEffect(() => {
+    const onHide = () => flushPrefs(true);
+    window.addEventListener("pagehide", onHide);
     return () => {
-      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+      window.removeEventListener("pagehide", onHide);
+      onHide();
       if (studioPalTimerRef.current) window.clearTimeout(studioPalTimerRef.current);
     };
-  }, []);
+  }, [flushPrefs]);
 
   const syncStudioAtlasPalette = useCallback((palId: string) => {
     if (studioPalTimerRef.current) window.clearTimeout(studioPalTimerRef.current);
@@ -423,16 +447,11 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
   }, []);
 
   const persistPrefs = useCallback((next: Partial<FigureColorPrefs>) => {
+    H.mergeAndWriteLocalPrefs(next);
     pendingPrefsRef.current = { ...pendingPrefsRef.current, ...next };
     if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = window.setTimeout(() => {
-      const batch = pendingPrefsRef.current;
-      pendingPrefsRef.current = {};
-      saveTimerRef.current = null;
-      H.mergeAndWriteLocalPrefs(batch);
-      saveFigureColorPrefs(batch).catch(() => {});
-    }, 320);
-  }, []);
+    saveTimerRef.current = window.setTimeout(flushPrefs, 320);
+  }, [flushPrefs]);
 
   const allPalettes = useMemo(() => [...customPalettes, ...palettes], [customPalettes, palettes]);
   const allColormaps = useMemo(() => [...customColormaps, ...colormaps], [customColormaps, colormaps]);
@@ -582,10 +601,11 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
       setLastRealPaletteId(entry.id);
       setCustomColors(entry.colors);
       setCustomAlpha(0);
-      persistPrefs({ active_palette_id: entry.id, custom_palettes: nextCustom, favorite_palettes: nextFavs });
+      syncStudioAtlasPalette(entry.id);
+      persistPrefs({ active_palette_id: entry.id, active_alpha_pct: 0, active_custom_colors: [], custom_palettes: nextCustom, favorite_palettes: nextFavs });
       studioRef.current.showToast(`已保存并收藏自定义色板：${entry.name}`);
     },
-    [findColormap, persistPrefs],
+    [findColormap, persistPrefs, syncStudioAtlasPalette],
   );
 
   const setCustomCmapLive = useCallback(
@@ -626,7 +646,7 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
       setLastRealCmapId(entry.id);
       setCustomCmapStops(entry.stops);
       setCustomCmapKind(entry.kind);
-      persistPrefs({ active_cmap_id: entry.id, custom_colormaps: nextCustom, favorite_colormaps: nextFavs });
+      persistPrefs({ active_cmap_id: entry.id, active_custom_cmap_stops: [], custom_colormaps: nextCustom, favorite_colormaps: nextFavs });
       studioRef.current.showToast(`已保存并收藏自定义渐变：${entry.name}`);
     },
     [persistPrefs],
@@ -650,7 +670,7 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
     setCustomColors([...pal.colors]);
     setCustomAlpha(0);
     syncStudioAtlasPalette(pal.id);
-    persistPrefs({ active_palette_id: pal.id });
+    persistPrefs({ active_palette_id: pal.id, active_alpha_pct: 0, active_custom_colors: [] });
   }, [findPalette, persistPrefs, syncStudioAtlasPalette]);
 
   const randomColormap = useCallback(() => {
@@ -1503,16 +1523,21 @@ export function FigureStudioProvider({ children }: { children: React.ReactNode }
             [workKey]: migrated,
           }));
           setWbDrafts((prev) => prev.filter((draft) => draft.key !== oldDraftKey));
-          setActiveWbKey(workKey);
+          if (activeWbKeyRef.current === oldDraftKey) setActiveWbKey(workKey);
         }
         if (res.preview_url) {
           studioRef.current.applyViewerPatches([{ projectId: workId, figId: targetFigId, previewUrl: res.preview_url }]);
         }
         bumpFigureHistory(workId, targetFigId);
-        void studioRef.current.refreshBackendWorkspace(workId).catch(() => {});
-        studioRef.current.showToast(H.formatSavePaperToast(res));
-      } catch (err) {
-        studioRef.current.showToast(`保存失败：${err instanceof Error ? err.message : String(err)}`);
+        await studioRef.current.refreshBackendWorkspace(workId).catch(() => {});
+        const toast = H.formatSavePaperToast(res);
+        const message = res.paper_synced && res.paper_sync_note ? toast + "。 " + res.paper_sync_note : toast;
+        studioRef.current.showToast(toast);
+        return { workId, figureId: targetFigId, paperSynced: res.paper_synced === true, message };
+      } catch (error) {
+        const message = "保存失败：" + (error instanceof Error ? error.message : String(error));
+        studioRef.current.showToast(message);
+        return { workId, figureId: figId, paperSynced: false, error: true, message };
       } finally {
         workbenchSaveInFlight.current = false;
         setWbSaving(false);

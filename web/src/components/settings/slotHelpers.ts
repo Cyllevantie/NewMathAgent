@@ -38,6 +38,19 @@ export function createEmptyModelConfigKeys(): ModelConfigDraftKeys {
 
 export type ModelPanel = "cards" | "primary" | "stages" | "figures" | "gates";
 
+export function visionConfigIssue(draft: ModelSettings): string {
+  const primary = draft.visionPrimary;
+  if (primary?.enabled === false) return "";
+  if (primary && !primary.usePrimaryProvider && (!primary.modelId.trim() || !primary.baseUrl.trim())) {
+    return "请补全主视觉模型 ID 和请求地址，或恢复沿用主模型";
+  }
+  const second = draft.visionSecondary;
+  if (second && (second.modelId || second.apiType || second.baseUrl) && (!second.modelId.trim() || !second.baseUrl.trim())) {
+    return "请补全第二视觉模型 ID 和请求地址，或恢复复用主视觉";
+  }
+  return "";
+}
+
 export function normalizeEndpointUrl(url: string | undefined): string {
   return (url || "").trim().replace(/\/+$/, "").toLowerCase();
 }

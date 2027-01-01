@@ -1,20 +1,15 @@
 /* Deliverables and report files list shared between the inline Files tab and its detached floating window. */
 
 import { uiKey, useSessionUi } from "../../hooks/useSessionUi";
-import type { FileItem } from "../../types/studio";
-import { artifactDownloadUrl, workspaceExportUrl } from "../../api/client";
+import { findFinalPaper } from "../../lib/finalPaper";
+import { artifactDownloadUrl } from "../../api/client";
+import { WorkspaceDownloadLink } from "../../design/Transfer";
 import { fullPathOf } from "../../lib/format";
 import { useStudio } from "../../state/StudioContext";
 import { Icon } from "../common/Icon";
 
-export function findFinalPaper(files: FileItem[]): FileItem | undefined {
-  const pdf = (file: FileItem) => /\.pdf$/i.test(file.artifactPath || file.name);
-  return files.find((file) => pdf(file) && /(^|\/)产物\/论文\//.test(file.artifactPath || file.name))
-    || files.find((file) => pdf(file) && file.kind === "论文");
-}
-
 export function FilesPanel({ targetWork }: { targetWork?: import("../../types/studio").WorkItem } = {}) {
-  const { activeWork: currentWork, openFileViewer, openFileLocation, workspaceDetailStatus } = useStudio();
+  const { activeWork: currentWork, openFileViewer, openFileLocation, workspaceDetailStatus, showToast } = useStudio();
   const activeWork = targetWork || currentWork;
   const [query, setQuery] = useSessionUi(uiKey("work", activeWork.id, "file-search"), "");
   const [type, setType] = useSessionUi(uiKey("work", activeWork.id, "file-type"), "");
@@ -23,7 +18,7 @@ export function FilesPanel({ targetWork }: { targetWork?: import("../../types/st
   const filtered = activeWork.files.filter((file) => (!type || type === file.kind) && (!stage || stage === file.stage)
     && (!clean || (file.name + " " + (file.artifactPath || "")).toLowerCase().includes(clean)));
   const finalPaper = findFinalPaper(activeWork.files);
-  const aiNote = activeWork.files.find((file) => file.kind === "AI说明" && /\.pdf$/i.test(file.name));
+  const aiNote = activeWork.files.find((file) => file.kind === "AI说明");
   const hasSupport = activeWork.files.some((file) => file.kind === "支持材料");
 
   return (
@@ -34,7 +29,7 @@ export function FilesPanel({ targetWork }: { targetWork?: import("../../types/st
       >
         <div style={{ minWidth: 0 }}>
           <strong style={{ fontSize: 13.5 }}>本地作品文件夹</strong>
-          <div className="muted mono truncate" style={{ fontSize: 12, marginTop: 2 }}>
+          <div className="muted mono output-path" title={activeWork.outputDir}>
             {activeWork.outputDir}
           </div>
         </div>
@@ -44,16 +39,15 @@ export function FilesPanel({ targetWork }: { targetWork?: import("../../types/st
           {hasSupport && <button type="button" className="btn btn-sm" onClick={() => {
             setType("支持材料"); setStage(""); setQuery("");
           }}>支持材料</button>}
-          {!activeWork.isDemo && (
-            <a
-              className="btn btn-sm"
-              href={workspaceExportUrl(activeWork.id)}
-              download
-              style={{ textDecoration: "none" }}
-            >
-              <Icon name="download" size={12} /> 打包导出
-            </a>
-          )}
+          {!activeWork.isDemo && <WorkspaceDownloadLink workId={activeWork.id} workName={activeWork.name} label="打包导出" />}
+          {activeWork.outputDir && <button type="button" className="btn btn-sm" onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(activeWork.outputDir);
+              showToast("已复制作品目录");
+            } catch {
+              showToast("无法复制目录，可手动选择上方路径");
+            }
+          }}>复制目录</button>}
           <button
             type="button"
             className="btn btn-primary btn-sm"
@@ -77,6 +71,12 @@ export function FilesPanel({ targetWork }: { targetWork?: import("../../types/st
             {[...new Set(activeWork.files.map((file) => file.stage))].map((unit) => <option key={unit}>{unit}</option>)}
           </select>
         </div>
+        {(clean || stage || type) && <div className="chips">
+          {clean && <button type="button" className="btn btn-sm btn-soft" aria-label="清除文件搜索" onClick={() => setQuery("")}>{query} ×</button>}
+          {type && <button type="button" className="btn btn-sm btn-soft" aria-label="清除文件类型筛选" onClick={() => setType("")}>{type} ×</button>}
+          {stage && <button type="button" className="btn btn-sm btn-soft" aria-label="清除阶段筛选" onClick={() => setStage("")}>{stage} ×</button>}
+          <small role="status">匹配 {filtered.length} 项</small>
+        </div>}
         {filtered.length === 0 ? (
           <div className="muted" role="status" style={{ fontSize: 12.5, padding: "12px 0" }}>
             {activeWork.files.length ? "没有匹配的文件" : workspaceDetailStatus === "loading" ? "正在读取文件…" : "暂无文件产出"}

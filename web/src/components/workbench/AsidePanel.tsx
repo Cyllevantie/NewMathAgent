@@ -169,7 +169,7 @@ export function AsidePanel({ closeDrawer, reviewTarget, onReviewShown }: {
 
   let bodyNode: React.ReactNode = null;
   if (activeWork.asideTab === "stage-detail") {
-    bodyNode = <StageDetailPanel />;
+    bodyNode = <StageDetailPanel closeDrawer={closeDrawer} />;
   } else if (detachedPanels[activeWork.asideTab]) {
     bodyNode = <DetachedPlaceholder panelId={activeWork.asideTab} />;
   } else if (activeWork.asideTab === "figures") {
@@ -231,7 +231,7 @@ export function AsidePanel({ closeDrawer, reviewTarget, onReviewShown }: {
                 onClick={() => { if (!suppressNextClickRef.current) restoreViewer(vw.id); }}
               >
                 <Icon name={vw.kind === "figure" ? "image" : "file"} size={12} />
-                <span className="min-tab-name">{vw.title}</span>
+                <span className="min-tab-name">{vw.kind === "figure" ? "图件" : (/\.([A-Za-z0-9]{1,5})$/.exec(vw.title)?.[1].toUpperCase() || "文件")} · {vw.title}</span>
               </button>
               <button
                 type="button"

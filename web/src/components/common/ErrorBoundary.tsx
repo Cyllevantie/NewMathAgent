@@ -1,6 +1,7 @@
 /* React ErrorBoundary preventing single-pane runtime exceptions from blanking the entire Studio UI. */
 
 import React from "react";
+import { recordActivity } from "../../design/activityStore";
 
 interface ErrorBoundaryProps {
   label?: string;
@@ -19,6 +20,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
+    recordActivity((this.props.label || "工作台") + " · 加载遇到问题，可就地重试");
     console.error(`[ErrorBoundary:${this.props.label || "app"}]`, error, info);
   }
 

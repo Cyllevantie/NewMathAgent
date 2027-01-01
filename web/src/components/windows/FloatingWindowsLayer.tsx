@@ -145,7 +145,9 @@ export function FloatingWindowsLayer() {
               winType="viewer"
               winId={vw.id}
               icon={<Icon name={vw.kind === "figure" ? "image" : "file"} size={14} />}
-              title={vw.title}
+              title={vw.title + (viewerWindows.filter((window) => window.title === vw.title).length > 1
+                ? " · " + (works.find((work) => work.id === vw.projectId)?.name || "文件")
+                : "")}
               x={vw.x}
               y={vw.y}
               w={vw.w}

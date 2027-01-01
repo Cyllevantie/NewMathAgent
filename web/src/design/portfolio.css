@@ -1,0 +1,260 @@
+.scroll-page.portfolio-page { padding: 0 clamp(0px, 5vw - 36px, 32px) 32px; }
+
+/* The back, the paper stack and the hinged pocket share the card's width. */
+.collection .portfolio-card {
+  --folder-tint: #729fff;
+  --tab: color-mix(in srgb, var(--folder-tint) 53%, var(--bg-surface));
+  --rim: color-mix(in srgb, var(--folder-tint) 54%, var(--border));
+  --tab-height: 33px;
+  --paper-width: min(71%, 278px);
+  --radius: min(17px, var(--radius-lg));
+  isolation: isolate;
+  position: relative;
+  container-type: inline-size;
+  min-width: 0;
+  padding: 0;
+  gap: 0;
+  cursor: default;
+  animation: lift .36s var(--ease-paper) backwards;
+  transition: transform .32s var(--ease-paper);
+}
+
+.portfolio-card[data-contest="cumcm"] { --folder-tint: #52bcad; }
+.folder-back {
+  position: absolute;
+  inset: var(--tab-height) 0 0;
+  border-radius: 0 var(--radius) var(--radius) var(--radius);
+  background: linear-gradient(var(--tab) 2%, var(--rim) 48%, var(--bg-surface));
+  box-shadow: 0 5px 14px #1b36600c;
+}
+.poster {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: calc(var(--tab-height) + clamp(182px, 71cqw, 282px));
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+  border-radius: var(--radius);
+}
+.poster time {
+  position: absolute;
+  top: 0;
+  right: 5px;
+  line-height: var(--tab-height);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.folder-tab {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  position: absolute;
+  inset: 0 auto auto 0;
+  height: calc(var(--tab-height) + 2px);
+  padding: 0 10px 0 16px;
+  border-radius: var(--radius) 0 0;
+  background: var(--tab);
+  color: color-mix(in srgb, var(--text-primary) 87%, var(--folder-tint));
+  font: 650 12px/1.1 var(--font-sans);
+  letter-spacing: .025em;
+  white-space: nowrap;
+}
+.folder-tab::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: calc(100% - 1px);
+  width: 42px;
+  height: 100%;
+  background: inherit;
+  clip-path: path("M0 0 H2 C18 0 23 33 41 33 V35 H0 Z");
+}
+.folder-pages {
+  position: absolute;
+  inset: calc(var(--tab-height) + 25px) 0 -132px;
+  clip-path: inset(-120px -10% 0);
+  pointer-events: none;
+}
+.folder-sheet {
+  display: block;
+  position: absolute;
+  inset: 0 0 auto;
+  margin: auto;
+  width: var(--paper-width);
+  aspect-ratio: 210 / 297;
+  background: white;
+  border-radius: 4px;
+  transform-origin: 50% 78%;
+  box-shadow: 0 0 0 1px #23325619, 0 3px 7px #162c5421, 0 10px 23px #172e5517;
+  transition: transform .48s var(--ease-paper);
+}
+.sheet-left, .sheet-right {
+  background: linear-gradient(150deg, #fff 15%, #f4f6fb 75%);
+  transform: translateY(4%) rotate(var(--fan));
+}
+.sheet-left { --fan: -5.5deg; }
+.sheet-right { --fan: 5.5deg; }
+.folder-cover { overflow: hidden; }
+.paper-first-page {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center top;
+  animation: cover-develop .22s ease-out;
+}
+@keyframes cover-develop { from { opacity: 0; } }
+.paper-abstract {
+  display: block;
+  margin: 12% 11% 0;
+  padding-top: 12%;
+  border-top: 1px solid #9399a4;
+  color: #313b49;
+  font: 600 clamp(11px, 3.9cqw, 15px)/1.5 "Songti SC", SimSun, serif;
+  text-align: center;
+}
+.paper-abstract small { display: block; margin-top: 12%; color: #657185; font: 11px var(--font-sans); }
+
+/* The front panel covers the feet of the sheets, including on taller cards. */
+.spec-copy {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 19px clamp(14px, 5.5cqw, 22px) 14px;
+  background: linear-gradient(162deg, color-mix(in srgb, var(--folder-tint) 21%, var(--bg-surface)), var(--bg-surface) 70%);
+  border: 1px solid color-mix(in srgb, var(--rim) 55%, var(--border));
+  border-top-color: color-mix(in srgb, var(--bg-surface) 78%, white);
+  border-radius: var(--radius);
+  box-shadow: 0 -5px 18px #1a335d15, 0 7px 14px #132f580b, inset 0 1px 0 #ffffff54;
+  transform-origin: 50% 100%;
+  transition: transform .4s var(--ease-paper), box-shadow .4s;
+}
+.folder-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex: 1;
+}
+.folder-title h2 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 650 clamp(17px, 5.6cqw, 21px)/1.4 var(--font-display);
+}
+.spec-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: none;
+  padding: 0;
+  border: none;
+}
+.spec-name:hover { color: var(--brand); }
+.folder-title .badge { flex: none; font-size: 11.5px; white-space: nowrap; }
+.spec-meta { margin-top: 13px; font-size: 12px; color: var(--text-secondary); gap: 6px; }
+.spec-meta > span:last-child { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-mono); }
+.milestones { display: flex; gap: 4px; margin: 8px 0 15px; }
+.milestones span { flex: 1; height: 4px; background: var(--border); border-radius: 9px; }
+.milestones [data-phase=done] { background: var(--green); }
+.milestones [data-phase=now] { background: var(--brand); }
+.spec-copy .portfolio-card-actions { display: flex; gap: 3px; padding: 11px 0 0; align-items: center; }
+.spec-copy .portfolio-card-actions .btn { font-size: 12px; padding: 8px; }
+.spec-copy .portfolio-card-actions .btn:first-child { margin-left: -7px; }
+.spec-copy .portfolio-card-actions .btn:last-child { margin-left: auto; padding-inline: 11px; }
+.portfolio-card-actions .btn:last-child svg { transition: translate .26s var(--ease-paper); }
+.portfolio-card-actions .btn:last-child:hover svg { translate: 3px 0; }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .portfolio-card[data-opening=false]:hover { transform: translateY(-3px); }
+  .portfolio-card[data-opening=false]:hover .folder-cover { transform: translateY(-4%); }
+  .portfolio-card[data-opening=false]:hover .sheet-left { --fan: -7deg; }
+  .portfolio-card[data-opening=false]:hover .sheet-right { --fan: 7deg; }
+  .portfolio-card[data-opening=false]:hover .spec-copy {
+    transform: translateY(2px);
+    box-shadow: 0 -6px 20px #152a531a, 0 10px 21px #12274812, inset 0 1px 0 #ffffff54;
+  }
+}
+.portfolio-grid[aria-busy=true] { pointer-events: none; }
+.portfolio-card-actions .btn[aria-label^="删除"]:hover { color: var(--red); background: var(--red-soft); }
+.collection .portfolio-card[data-leaving] { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  /* Return the pages to their pocket before folding the folder into its tab. */
+  .collection .portfolio-card[data-leaving] {
+    transform-origin: 18% 12%;
+    animation: folder-away .46s cubic-bezier(.55,.04,.56,1) both;
+  }
+  .portfolio-card[data-leaving] .folder-sheet {
+    animation: tuck-page .26s cubic-bezier(.4,0,.4,1) both;
+  }
+  .portfolio-card[data-leaving] .sheet-right { animation-delay: 35ms; }
+  .portfolio-card[data-leaving] .folder-cover { animation-delay: 55ms; }
+  .portfolio-card[data-leaving] .spec-copy {
+    transform-origin: bottom;
+    animation: close-pocket .32s var(--ease-paper) both;
+  }
+  @keyframes tuck-page {
+    35% { transform: translateY(-2%) rotate(0); }
+    to { transform: translateY(62%) scale(.89); opacity: 0; }
+  }
+  @keyframes close-pocket {
+    60% { transform: perspective(950px) rotateX(-12deg) translateY(-6%); }
+    to { transform: perspective(950px) rotateX(0); }
+  }
+  @keyframes folder-away {
+    0%, 36% { opacity: 1; transform: none; }
+    65% { opacity: .9; transform: translateY(3%) scale(.92) rotate(-1deg); }
+    to { opacity: 0; transform: translateY(6%) scale(.26,.16) rotate(-5deg); }
+  }
+}
+.portfolio-card[data-opening=true] { z-index: 1; }
+.portfolio-card[data-opening=true] .poster time,
+.portfolio-card[data-opening=true] .folder-tab { color: transparent; transition: color .2s ease-out; }
+.portfolio-card[data-opening=true] .spec-copy {
+  transform: perspective(1600px) rotateX(-68deg);
+  transition: transform .38s cubic-bezier(.22,.62,.22,1);
+}
+.portfolio-card[data-opening=true] .folder-cover {
+  transform: translateY(-15%) scale(1.065);
+  transition: transform .4s cubic-bezier(.23,.66,.29,1);
+}
+.portfolio-card[data-opening=true] .sheet-left { --fan: -9deg; }
+.portfolio-card[data-opening=true] .sheet-right { --fan: 9deg; }
+
+@media (prefers-reduced-motion: no-preference) {
+  body:not(:has(.ps-win)) .portfolio-card[data-opening=true] .folder-cover {
+    view-transition-name: portfolio-paper;
+  }
+  ::view-transition-old(portfolio-paper) {
+    animation: paper-release .23s ease-out both;
+  }
+  @keyframes paper-release {
+    to { opacity: 0; transform: translateY(-6%) scale(1.1); }
+  }
+}
+@container (max-width: 365px) {
+  .collection-filters { width: 100%; justify-content: space-between; gap: 3px; }
+  .collection-bar .btn { gap: 4px; padding-inline: 4px; }
+}
+@container (max-width: 298px) {
+  .collection-filters { display: grid; grid-template-columns: 1fr 1fr; }
+}
+@container (max-width: 254px) {
+  .folder-tab { padding-left: 10px; font-size: 11px; }
+  .poster time { font-size: 11px; }
+  .folder-title { flex-wrap: wrap; }
+  .spec-copy .portfolio-card-actions .btn { padding: 6px; }
+}
+@container (max-width: 210px) {
+  .poster time { display: none; }
+}

@@ -109,6 +109,7 @@ export interface GateRoleMeta {
   key: string;
   label: string;
   rec: EffortLevel;
+  inherit?: StageId;
 }
 
 export interface ThemeMeta {
@@ -715,6 +716,7 @@ export interface DraftUploadItem {
 }
 
 export interface ConfirmDialogSpec {
+  danger?: boolean;
   title: string;
   body: string;
   highlight?: string;

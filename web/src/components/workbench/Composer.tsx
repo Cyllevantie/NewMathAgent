@@ -36,6 +36,7 @@ function shouldRouteToFigureRegenerate(
 export function Composer() {
   const {
     activeWork,
+    openFileViewer,
     composerQuotes,
     removeComposerQuote,
     composerRegions,
@@ -140,7 +141,23 @@ export function Composer() {
             <div key={`q-${qIdx}`} className="quote-draft">
               <div style={{ minWidth: 0 }}>
                 <div className="mono truncate" style={{ fontSize: 10.5, fontWeight: 600 }}>
-                  <Icon name="file" size={12} /> {q.sourceFile}
+                  <Icon name="file" size={12} /> {(() => {
+                    const source =
+                      (q.fileId ? activeWork.files.find((file) => file.id === q.fileId) : undefined) ||
+                      activeWork.files.find((file) => file.name === q.sourceFile || file.artifactPath === q.sourceFile);
+                    return source ? (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-xs"
+                        title={q.sourceFile}
+                        onClick={() => openFileViewer(source, activeWork)}
+                      >
+                        {source.stage ? `${source.stage} · ` : ""}{q.sourceFile} ↗
+                      </button>
+                    ) : (
+                      q.sourceFile
+                    );
+                  })()}
                   {q.loc ? ` · ${q.loc}` : ""}
                 </div>
                 {q.snippet && q.loc !== "全文" && (

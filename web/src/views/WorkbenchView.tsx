@@ -6,8 +6,8 @@ import { useSplitterResize } from "../hooks/useSplitterResize";
 import { statusInfo } from "../lib/format";
 import { useStudio } from "../state/StudioContext";
 import { AsidePanel, type ReviewTarget } from "../components/workbench/AsidePanel";
-import { findFinalPaper } from "../components/workbench/FilesPanel";
-import { workspaceExportUrl } from "../api/client";
+import { findFinalPaper } from "../lib/finalPaper";
+import { WorkspaceDownloadLink } from "../design/Transfer";
 import { ChatStream } from "../components/workbench/ChatStream";
 import { Composer } from "../components/workbench/Composer";
 import { StageRibbon } from "../components/workbench/StageRibbon";
@@ -163,7 +163,7 @@ export function WorkbenchView() {
             <div className="workspace-summary">
               <strong>论文已完成</strong>
               <span className="muted">{activeWork.figures.length ? activeWork.figures.length + " 张论文配图" : "可在产出中查看交付文件"}</span>
-              {!activeWork.isDemo && <a className="btn btn-sm" href={workspaceExportUrl(activeWork.id)} download>下载完整材料</a>}
+              {!activeWork.isDemo && <WorkspaceDownloadLink workId={activeWork.id} workName={activeWork.name} label="下载完整材料" />}
               <button type="button" className="btn btn-sm" aria-controls="stage-review" onClick={showPaperReview}>
                 查看评审
               </button>

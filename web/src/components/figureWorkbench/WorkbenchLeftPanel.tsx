@@ -854,6 +854,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
         <button
           type="button"
           className="btn btn-sm"
+          aria-expanded={palPopoverOpen}
           style={{ width: "100%", justifyContent: "space-between" }}
           onClick={(e) => {
             e.stopPropagation();
@@ -868,7 +869,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
             </span>
             <span className="truncate">{fs.getPaletteName(activePal)}</span>
           </span>
-          <span className="muted"><Icon name={palPopoverOpen ? "chevron-up" : "chevron-down"} size={11} /></span>
+          <span className="muted"><Icon name="chevron-down" className="disclosure-chevron" size={11} /></span>
         </button>
       </div>
     </aside>

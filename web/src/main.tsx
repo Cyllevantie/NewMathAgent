@@ -13,6 +13,9 @@ import "./styles/latex-showcase.css";
 import "./styles/theme-overrides.css";
 import "./styles/polish.css";
 import "./styles/settings.css";
+import "./design/design.css";
+import "./design/surfaces.css";
+import "./design/motion.css";
 import App from "./App";
 
 function reloadOnceAfterChunkFailure(): void {

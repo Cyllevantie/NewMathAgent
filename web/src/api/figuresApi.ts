@@ -111,9 +111,10 @@ export async function fetchFiguresCatalog(includeScenes = true): Promise<Figures
   return reqJson<FiguresCatalogResponse>(`/api/figures/catalog?include_scenes=${includeScenes ? "true" : "false"}`);
 }
 
-export async function saveFigureColorPrefs(prefs: Partial<FigureColorPrefs>): Promise<FigureColorPrefs> {
+export async function saveFigureColorPrefs(prefs: Partial<FigureColorPrefs>, keepalive = false): Promise<FigureColorPrefs> {
   const data = await reqJson<{ ok: boolean; prefs: FigureColorPrefs }>("/api/figures/color-prefs", {
     method: "PUT",
+    keepalive,
     body: JSON.stringify(prefs),
   });
   return data.prefs;

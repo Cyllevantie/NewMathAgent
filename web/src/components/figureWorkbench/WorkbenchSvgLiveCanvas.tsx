@@ -1,3 +1,4 @@
+import { createDragMeasurement } from "../../design/dragMeasurement";
 /* Interactive post-generation vector SVG editor for Mode B data figures.
  * - Instantly recolors live across 232 discrete palettes & 25 colormaps via CSS custom properties (60fps, zero rerun wait).
  * - Automatically splits Matplotlib/PDF SVGs into selectable text labels, movable legends, and color-tunable data series
@@ -701,6 +702,7 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
       const { dx: origDx, dy: origDy, scale: origSc } = readNmaTransform(target);
       let moved = false;
       isDragging = true;
+      const measurement = createDragMeasurement();
 
       const moveFn = (me: PointerEvent) => {
         const z = zoomRef.current || 1;
@@ -710,9 +712,11 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
         moved = true;
         const nextDx = computeSnappedOffset(origDx, me.clientX - startX, z, snapRef.current, 2);
         const nextDy = computeSnappedOffset(origDy, me.clientY - startY, z, snapRef.current, 2);
+        measurement.move(me, nextDx - origDx, nextDy - origDy);
         applySvgTransform(target, nextDx, nextDy, origSc);
       };
       const cleanupDrag = () => {
+        measurement.close();
         isDragging = false;
         window.removeEventListener("pointermove", moveFn);
         window.removeEventListener("pointerup", upFn);
@@ -1022,6 +1026,8 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
       ann,
       itemKey: item.key,
       zoom,
+      boardWidth: artW,
+      boardHeight: artH,
       onSelectDom,
       onSelectAnn,
       pushUndo: fs.pushWorkbenchUndo,
