@@ -27,7 +27,7 @@ from lib.utils.atomic_write import atomic_write_bytes, atomic_write_json
 logger = logging.getLogger(__name__)
 
 DEFAULT_REPO_URL = "https://github.com/Cyllevantie/NewMathAgent.git"
-DEFAULT_BRANCH = "V3.0-zcode"
+DEFAULT_BRANCH = "main"
 MAX_UPDATE_BACKUPS = 3
 _CHECK_CACHE_TTL_S = 45.0
 _GITHUB_URL_RE = re.compile(

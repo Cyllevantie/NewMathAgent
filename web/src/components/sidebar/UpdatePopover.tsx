@@ -92,7 +92,7 @@ export function UpdatePopover({ anchorEl, onClose }: UpdatePopoverProps) {
 
   const handleApply = () => {
     if (hasActiveTasks || updateApplying) return;
-    const branch = updateStatus?.branch || "V3.0-zcode";
+    const branch = updateStatus?.branch || "main";
     askConfirm({
       title: `确认从 GitHub 分支「${branch}」原地更新？`,
       body:
