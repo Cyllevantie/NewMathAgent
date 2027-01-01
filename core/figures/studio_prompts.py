@@ -53,23 +53,45 @@ DEFAULT_ARTIST_ROLES: tuple[ArtistRoleSpec, ...] = (
     ),
 )
 
-PRINTPAGE_SCRIPT = r'''"""Local print, Chromium Live-DOM X-Ray (--geom-check + --norm-check), and quality audit helper."""
+PRINTPAGE_SCRIPT = r'''"""Local print, Chromium Live-DOM X-Ray (--geom-check + --norm-check), clay-draft check, and quality audit helper."""
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
 from core.figures.checker import scan_pdf_stray_numbers
 from core.figures.html_export import check_pdf_geometry, export_html_to_pdf
+from core.figures.iso_kit import load_matching_iso_audit
+
+_DRAFT_DOM_GEOM_CODES = frozenset(
+    {
+        "svg_primitive_out_of_viewbox",
+        "canvas_overflow",
+        "horizontal_overflow",
+        "svg_clipped",
+        "element_out_of_bounds",
+        "clipped_text",
+    }
+)
 
 
 def main() -> int:
-    html_arg = sys.argv[1] if len(sys.argv) > 1 else "picture.html"
+    raw_args = sys.argv[1:]
+    flag_draft = "--draft" in raw_args
+    flag_no_vision = "--no-vision" in raw_args
+    flag_force_vision = "--vision" in raw_args
+    pos_args = [a for a in raw_args if not a.startswith("--")]
+    html_arg = pos_args[0] if pos_args else "picture.html"
     html_path = Path(html_arg).resolve()
     if not html_path.is_file():
         print(f"STATUS: ERROR\nERROR: File not found: {html_path}")
         return 2
+
+    raw_html = html_path.read_text(encoding="utf-8", errors="replace")
+    is_draft_html = 'class="fig draft-clay"' in raw_html
+    is_draft = flag_draft or html_path.stem.lower().startswith("draft")
 
     cfg_path = html_path.parent / "printpage_cfg.json"
     cfg = json.loads(cfg_path.read_text(encoding="utf-8")) if cfg_path.is_file() else {}
@@ -98,7 +120,7 @@ def main() -> int:
         custom_cmap_stops=custom_cmap_stops,
         config_dir=config_dir,
         out_png=png_path,
-        dpi=220,
+        dpi=180 if is_draft else 220,
         preserve_html_height=True,
         run_dom_audit=True,
         max_aspect_ratio=max_aspect,
@@ -112,11 +134,97 @@ def main() -> int:
 
     geom = check_pdf_geometry(pdf_path, expected_width_mm=width_mm)
     dom_audit = exp.dom_audit or {}
+    iso_issues = load_matching_iso_audit(html_path)
+
+    if is_draft:
+        dom_geom_issues = [
+            i for i in (dom_audit.get("issues") or [])
+            if str(i.get("code") or "") in _DRAFT_DOM_GEOM_CODES
+        ]
+        all_issues = list(iso_issues) + dom_geom_issues
+        blocking = [i for i in all_issues if i.get("severity", "major") != "info"]
+        advisories = [i for i in all_issues if i.get("severity", "major") == "info"]
+
+        vision_notes: list[str] = []
+        want_draft_vision = (
+            not blocking
+            and not flag_no_vision
+            and (flag_force_vision or bool(cfg.get("draft_vision_assist")))
+            and os.environ.get("VISION_DISABLE", "").strip().lower() not in ("1", "true", "yes")
+            and png_path.is_file()
+        )
+        if want_draft_vision:
+            try:
+                from core.contracts.app_paths import AppPaths
+                from core.figures.vision_client import review_mechanism_draft_with_vision
+                from core.workspace.paths import WorkspacePaths
+
+                app_paths = AppPaths(root=Path(cfg["app_root"])) if cfg.get("app_root") else AppPaths.default()
+                ws = WorkspacePaths(Path(cfg["ws_root"])) if cfg.get("ws_root") else None
+                ctx_file = html_path.parent / "paper" / "context.md"
+                ctx_txt = ctx_file.read_text(encoding="utf-8", errors="replace")[:1800] if ctx_file.is_file() else ""
+                v_code, v_issues = review_mechanism_draft_with_vision(
+                    png_path,
+                    topic=str(cfg.get("topic") or ""),
+                    paper_excerpt=ctx_txt,
+                    width_mm=width_mm,
+                    app_paths=app_paths,
+                    ws=ws,
+                )
+                if v_code == 1:
+                    for vi in v_issues:
+                        if str(vi.get("severity") or "major") != "info":
+                            loc = f" @ {vi.get('location')}" if vi.get("location") else ""
+                            hint = f" (Fix: {vi.get('fix_hint')})" if vi.get("fix_hint") else ""
+                            blocking.append(
+                                {
+                                    "code": f"draft_vision:{vi.get('code')}",
+                                    "severity": str(vi.get("severity") or "major"),
+                                    "description": f"{vi.get('description')}{loc}{hint}",
+                                }
+                            )
+                elif v_code == 0:
+                    vision_notes.append("DRAFT_VISION: PASS (clay geometry, alignment, occlusion, and arrows verified)")
+            except Exception as exc:
+                vision_notes.append(f"DRAFT_VISION: SKIPPED ({type(exc).__name__})")
+
+        status = "PASS" if not blocking else "NEEDS_FIX"
+        print("MODE: DRAFT_CLAY")
+        print(f"STATUS: {status}")
+        print(
+            f"PAGE: {geom.get('width_pt')}x{geom.get('height_pt')} pt "
+            f"({geom.get('width_mm')}x{geom.get('height_mm')} mm), vector_drawings={int(geom.get('drawing_count') or 0)}"
+        )
+        print(f"FILES: pdf={pdf_path.name}, png={png_path.name}")
+        for vn in vision_notes:
+            print(vn)
+        for b in blocking[:10]:
+            print(f"ERROR [{b.get('code')}]: {b.get('description')}")
+        for a in advisories[:6]:
+            print(f"WARN [{a.get('code')}]: {a.get('description')}")
+        if status == "PASS":
+            print("NEXT: Inspect draft.png (geometry/occlusion/anchors) -> then run 'python build_svg.py' and 'python printpage.py picture.html'.")
+        else:
+            print("NEXT: Fix 3D coordinates/anchors/supports in build_svg.py and re-run 'python build_svg.py --draft' + 'python printpage.py draft.html --draft'.")
+        return 0
+
     ref_file = html_path.parent / "paper" / "ref_numbers.txt"
     ref_texts = [ref_file.read_text(encoding="utf-8", errors="replace")] if ref_file.is_file() else []
     strays = scan_pdf_stray_numbers(pdf_path, ref_texts) if ref_texts else []
 
-    all_issues = list(geom.get("issues") or []) + list(dom_audit.get("issues") or [])
+    all_issues = list(geom.get("issues") or []) + list(dom_audit.get("issues") or []) + list(iso_issues)
+    if is_draft_html:
+        all_issues.insert(
+            0,
+            {
+                "code": "draft_mode_left_on",
+                "severity": "blocker",
+                "description": (
+                    f"{html_path.name} was rendered in clay draft mode (class='fig draft-clay'); "
+                    "re-run 'python build_svg.py' WITHOUT --draft to produce the final colored & labeled figure."
+                ),
+            },
+        )
     blocking = [i for i in all_issues if i.get("severity", "major") != "info"]
     advisories = [i for i in all_issues if i.get("severity", "major") == "info"]
     drawings = int(geom.get("drawing_count") or 0)
@@ -688,6 +796,7 @@ def build_mechanism_svg25d_prompt(
     color_ctx: EffectiveColorContext,
     height_mm: float | None = None,
     has_svg25d_guide: bool = True,
+    has_iso_kit: bool = True,
     supports_vision: bool = True,
     repair_feedback: str = "",
     ver_num: int | None = None,
@@ -706,7 +815,15 @@ def build_mechanism_svg25d_prompt(
     user_block = _format_user_regen_directives(user_instruction, regions)
     guide_note = (
         "1. FIRST read `SVG_25D_CRAFT_GUIDE.md` AND `paper/context.md` in your current directory. "
-        "Adopt the guide's matte flat-2.5D shading recipes, 3-layer DOM structure, and 5 reusable isometric building blocks.\n"
+        + (
+            "Use the staged zero-dep `iso_kit.py` (`IsoScene`, `anchor`, `pt`, `skeleton_line`, `skeleton_box`, `fit_region`, "
+            "`box`, `cylinder`, `extrude`, `tilted_plate`, `coil`, `ray_fan`, `flux_loop`, `OrthoPanel`, `write_svg25d_html`) "
+            "via `build_svg.py` using PS-style semantic layers (`skeleton -> solids -> fields -> forces -> leaders`) + two-step "
+            "clay-first (`--draft`) verification so ALL 2.5D projections, 3-axis Painter's Order occlusion, shared anchors, "
+            "symmetric ray cones, `{back, front}` coils, and local/global coordinates are locked mathematically!\n"
+            if has_iso_kit
+            else "Adopt the guide's matte flat-2.5D shading recipes, 3-layer DOM structure, and 5 reusable isometric building blocks.\n"
+        )
         if has_svg25d_guide
         else "1. FIRST read `paper/context.md` thoroughly to lock exact physical dimensions, symbols, boundary signs, and layers.\n"
     )
@@ -730,11 +847,11 @@ def build_mechanism_svg25d_prompt(
         )
 
     inspect_step = (
-        "5. Open `picture.png` with `Read` and audit BOTH visual polish AND physical/geometric plausibility "
+        "6. Open `picture.png` with `Read` and audit BOTH visual polish AND physical/geometric plausibility "
         "(optical reflection angles & perpendicular normals, consistent 30° isometric foreshortening, clean occlusion/cutaway alignment, "
-        "flux/force arrow directions matching equations, and zero label overlap or clipping).\n"
+        "flux/force arrow directions matching equations, prose direction matching equation signs, and zero label overlap or clipping).\n"
         if supports_vision
-        else "5. Review all `printpage.py` X-Ray metrics carefully for zero geometry/DOM errors and readable printed fonts.\n"
+        else "6. Review all `printpage.py` X-Ray metrics carefully for zero geometry/DOM errors and readable printed fonts.\n"
     )
 
     return (
@@ -749,11 +866,12 @@ def build_mechanism_svg25d_prompt(
         "     * **Optional Panel `(c)` Physical Constraint / Feasible Domain / Subsystem Topology** (`<svg data-edit=\"illustration\">`): e.g. upper/lower mechanical stops & feasible interval, multi-channel array schematic, or gauge/signal-coupling diagram.\n"
         "   - **STRICTLY FORBID Formula Walls ANYWHERE (Bottom, Left, OR Right — Boxed OR Unboxed!)**: NEVER stack >=3 lines of standalone equations or bulleted formula lists in a side column or bottom box! Keep equations to concise 1-line inline annotations attached directly beside the physical arrow, gap, or boundary they describe.\n"
         "   - **Do NOT bolt a generic x-y data curve card onto a geometric mechanism** unless the user explicitly requests a quantitative response curve — prefer a zoomed 2D/3D cross-section or physical constraint sub-view so every panel speaks the same geometric language.\n"
-        "2. **Mandatory Pre-Draw Anti-Clipping & Physical Topology Audit (Write into `plan.md` BEFORE Writing SVG)**:\n"
-        "   - Explicitly record: (a) panel split (`(a)` 2.5D macro vs `(b)/(c)` 2D zoomed cutaway/constraint) + unified 30° isometric axes & consistent ellipse ratio (`ry/rx` ≈ `0.34–0.46`); "
-        "(b) **explicit `z`-elevation (bottom-to-top) + depth (back-to-front) Painter's Order `<g>` list** — ANY supporting/sandwiched part (e.g., an air spring supporting an upper car body, a pillar under a platform) MUST be drawn BEFORE the upper overhanging body and stay cleanly beneath its underside, NEVER painted on top cutting across its front wall! Avoid floating mismatched 2D cutaway windows pasted onto curved cylinders (draw internal detail in panel `(b)` instead); "
-        "(c) **physical direction & closed-loop laws** (reflection angle = incidence angle with perpendicular normal $\\mathbf{n}$; closed magnetic-flux / circulation loops MUST circulate continuously with opposite directions in the two air gaps, NEVER both pointing upward violating $\\nabla\\cdot\\mathbf{B}=0$; action-reaction force pairs like $+F_k / -F_k$ MUST match their stated upward/downward text; gap dimension chains must sum accurately like $h + z_f = h_0$); "
-        "(d) exact parameter symbols/values grounded in `paper/context.md`.\n"
+        "2. **Mandatory Pre-Draw S.P.A.C.E. & Anti-Clipping Audit (Write into `plan.md` BEFORE Writing Code)**:\n"
+        "   - Explicitly record using positive concrete statements (S.P.A.C.E.):\n"
+        "     * **Support (支撑与固定参照)**: state what rests on what and what is externally fixed (`role='fixed'`); NEVER balance a wide upper body off-center on one corner column, and NEVER place an externally fixed rail sitting on top of the moving base.\n"
+        "     * **Attachment (接触点与着力点)**: every force vector (`F_e`, `F_k`, `mg`) MUST act directly on its real component centerline/contact face; coils MUST wrap symmetrically around poles (`scene.coil(...)` splitting `back -> core -> front`), NEVER pasted as flat blocks on outer side faces.\n"
+        "     * **Constraint (等长对称与反模式红线)**: **ZERO lines stopping in mid-air** (every ray/overflow line radiates from a shared apex or lands cleanly on a real surface); **ZERO rays passing through solid barriers** unless explicitly clipped/truncated; mirror normal $\\mathbf{n}$ MUST be perpendicular to the mirror and bisect equal-length symmetric incident/reflected cones (`OrthoPanel.reflect_pair` / `ray_fan`); closed flux loops MUST circulate continuously with opposite arrow senses in paired gaps (`flux_loop` / `closed_flux_loop`); **NEVER write global 960px coordinates inside a local sub-panel `<svg viewBox>`** (`printpage.py` HARD-FAILS on `svg_primitive_out_of_viewbox` and `iso_*` 3D geometry errors!).\n"
+        "     * **Painter's Order & Panel Split**: `(a)` 2.5D macro (3–4 core layers) + `(b)/(c)` 2D zoomed cutaway/constraint; explicit `z`-elevation (bottom-to-top) + depth ordering so supporting/sandwiched parts are drawn strictly BEFORE overhanging upper bodies (`iso_kit.IsoScene` sorts this automatically!).\n"
         "3. **Live Palette Recoloring & 2D Flat Workbench Direct-Editing (ZERO Hardcoded Chromatic Hexes!)**:\n"
         "   - Style EVERY chromatic fill, stroke, arrow, and SVG `<stop>` with CSS custom properties (`style=\"stop-color: var(--c1-light, ...)\"`, "
         "`var(--c1)`, `var(--c1-dark)`, `var(--c2)`, `var(--c3)`, `var(--cmap-1..8)`) so switching palettes in Figure Workbench recolors all "
@@ -774,11 +892,26 @@ def build_mechanism_svg25d_prompt(
         "## Execution Workflow\n"
         "Work strictly inside your current directory.\n"
         f"{guide_note}"
-        "2. Write concise `plan.md` containing your 4-point physical topology anchor audit and `caption.tex` (concise noun phrase, no '图 X').\n"
-        "3. Write one self-contained HTML+CSS+SVG+KaTeX document into `picture.html`.\n"
-        "4. Run `python printpage.py picture.html` via Bash.\n"
-        f"{inspect_step}"
-        "6. Iterate until `STATUS: PASS` with zero geometry/DOM errors and 100% physical fidelity. Reply in <= 4 lines.\n\n"
+        "2. Write concise `plan.md` containing your S.P.A.C.E. physical anchor audit (Support / Attachment / Constraint / Panel split) and `caption.tex` (concise noun phrase, no '图 X').\n"
+        + (
+            "3. **PS-Layered Parametric Builder (`build_svg.py`)**: Import `iso_kit` and build STRICTLY layer by layer inside `build_svg.py`:\n"
+            "   - **Layer 1 (`skeleton` — 先画骨架与锚点)**: Call `scene.anchor(...)` and `scene.skeleton_line(...)` / `scene.skeleton_box(...)` first to pin every symmetry axis, rail datum, and component center; reference shared anchors (`\"part.top\"`, `scene.pt(\"rail_c\", dx=-40)`) everywhere so arrows, coils, and leaders NEVER drift.\n"
+            "   - **Layer 2 (`solids` — 实体积木与 3 轴遮挡)**: Add 3D solids (`box`, `extrude`, `cylinder`, `tilted_plate`) + wrapped `coil(..., core_name=...)`; `IsoScene` automatically computes 3-axis separating-plane Painter's Order inside `data-layer=\"solids\"`.\n"
+            "   - **Layers 3–5 (`fields -> forces -> leaders` + `OrthoPanel` + `labels`)**: Add `ray_fan`/`flux_loop`, `arrow3d`, `leader`, 2D sub-panels (`OrthoPanel`), and HTML `labels`, then call `iso.write_svg25d_html('picture.html', ...)` (leave `draft=None` so `--draft` CLI flag auto-routes to `draft.html`!) and print `report.summary()`.\n"
+            "4. **Step 1 — Clay Draft Geometry Lock (先灰模定型)**: Run `python build_svg.py --draft` (auto-writes monochrome clay `draft.html` + `draft_iso_audit.json` with visible skeleton axes, anchor crosshairs, part-ID tags, and zero label clutter) and `python printpage.py draft.html --draft`"
+            + (
+                ", then inspect `draft.png` with `Read` (and check any `DRAFT_VISION` / `ISO_AUDIT` output). Fix ALL 3D alignment, support, occlusion, ray-symmetry, or force-placement flaws BEFORE moving on!\n"
+                if supports_vision
+                else " (checks `ISO_AUDIT`, live-DOM bounds, and clay-geometry vision feedback). Fix ALL 3D alignment, support, occlusion, ray-symmetry, or force-placement flaws until clay `STATUS: PASS`!\n"
+            )
+            + "5. **Step 2 — Final Colored + Labeled Layer Pass (再叠配色与标注图层)**: Run `python build_svg.py` (without `--draft`, writing full live-palette `picture.html` + `iso_audit.json` with construction guides hidden) and `python printpage.py picture.html` (checks `iso_audit.json`, live-DOM `svg_primitive_out_of_viewbox`, text collisions, and PDF print fonts).\n"
+            if has_iso_kit
+            else "3. Write one self-contained HTML+CSS+SVG+KaTeX document into `picture.html`.\n"
+            "4. Run `python printpage.py picture.html` via Bash (checks live-DOM `svg_primitive_out_of_viewbox`, text collisions, and PDF print fonts).\n"
+            "5. Verify layout spacing and label readability.\n"
+        )
+        + f"{inspect_step}"
+        + "7. Iterate until final `picture.html` achieves `STATUS: PASS` with zero geometry/DOM errors and 100% physical fidelity. Reply in <= 4 lines.\n\n"
         f"## Target Mechanism Figure\n- Topic: {topic}\n- Section: {section}\n- Caption intent: {caption}\n\n"
         f"Paper context excerpt (full text in `paper/context.md`):\n{context_text[:3000]}\n"
         f"{repair_block}"

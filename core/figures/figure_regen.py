@@ -1455,6 +1455,7 @@ def _regenerate_svg25d_mechanism_version(
         height_mm=height_mm,
         color_ctx=color_ctx,
         has_svg25d_guide=staged_flags["has_svg25d_guide"],
+        has_iso_kit=staged_flags.get("has_iso_kit", False),
         supports_vision=supports_vision,
         ver_num=ver_num,
         has_current_png=has_current_png,

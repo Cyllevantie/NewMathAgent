@@ -346,6 +346,7 @@ _DOM_AUDIT_JS = r"""
       border_overlaps: [],
       svg_overlaps: [],
       svg_small_text: [],
+      svg_primitive_overflows: [],
       align_issues: [],
       contrast_issues: [],
       svg_contrast_issues: [],
@@ -574,8 +575,89 @@ _DOM_AUDIT_JS = r"""
         if (sr.width < 4 || sr.height < 4) continue;
         var vb = (svg.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(parseFloat);
         var scale = 1.0;
+        var vbX = 0, vbY = 0, vbW = sr.width, vbH = sr.height;
         if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) {
           scale = Math.min(sr.width / vb[2], sr.height / vb[3]);
+          vbX = vb[0]; vbY = vb[1]; vbW = vb[2]; vbH = vb[3];
+        }
+
+        // 5-geom) SVG geometric primitive viewBox bounds check (catches global coords written into local sub-panel <svg>)
+        if (sr.width >= 48 && sr.height >= 48 && out.svg_primitive_overflows.length < 8) {
+          var stSvg = getComputedStyle(svg);
+          var svgClips = (stSvg.overflow !== "visible" && stSvg.overflowX !== "visible");
+          var primTol = svgClips ? Math.max(8, 0.03 * Math.max(vbW, vbH)) : Math.max(24, 0.12 * Math.max(vbW, vbH));
+          var svgInv = null;
+          try {
+            var sCtm = svg.getScreenCTM();
+            if (sCtm) svgInv = sCtm.inverse();
+          } catch (_eCtm) {}
+          var panelLabel = svg.getAttribute("data-panel-id") || svg.getAttribute("class") || ("svg#" + s);
+          var geomNodes = svg.querySelectorAll("line, polyline, polygon, path, rect, circle, ellipse");
+          for (var gIdx = 0; gIdx < geomNodes.length && out.svg_primitive_overflows.length < 8; gIdx++) {
+            var gn = geomNodes[gIdx];
+            if (gn.closest && gn.closest("defs, clipPath, mask, marker, pattern, symbol")) continue;
+            var gTag = gn.tagName ? gn.tagName.toLowerCase() : "";
+            var gs = getComputedStyle(gn);
+            if (gs.display === "none" || gs.visibility === "hidden" || parseFloat(gs.opacity) < 0.05) continue;
+            var gFill = (gs.fill || "").trim();
+            var gStroke = (gs.stroke || "").trim();
+            var gSw = parseFloat(gs.strokeWidth) || 0;
+            if ((gFill === "none" || gFill === "") && (gStroke === "none" || gStroke === "" || gSw <= 0)) continue;
+            var clippedByAnc = false;
+            var anc = gn;
+            while (anc && anc !== svg) {
+              if (anc.getAttribute && anc.getAttribute("clip-path")) { clippedByAnc = true; break; }
+              try {
+                var aCp = getComputedStyle(anc).clipPath;
+                if (aCp && aCp !== "none") { clippedByAnc = true; break; }
+              } catch (_eCp) {}
+              anc = anc.parentNode;
+            }
+            if (clippedByAnc) continue;
+            var bb = null;
+            try { bb = gn.getBBox(); } catch (_eBb) {}
+            if (!bb) continue;
+            if (bb.width === 0 && bb.height === 0 && gTag !== "line") continue;
+            var minX = bb.x, maxX = bb.x + bb.width, minY = bb.y, maxY = bb.y + bb.height;
+            if (svgInv) {
+              try {
+                var nCtm = gn.getScreenCTM();
+                if (nCtm) {
+                  var m = svgInv.multiply(nCtm);
+                  var corners = [
+                    [bb.x, bb.y],
+                    [bb.x + bb.width, bb.y],
+                    [bb.x, bb.y + bb.height],
+                    [bb.x + bb.width, bb.y + bb.height]
+                  ];
+                  minX = Infinity; maxX = -Infinity; minY = Infinity; maxY = -Infinity;
+                  for (var ci = 0; ci < 4; ci++) {
+                    var tx = m.a * corners[ci][0] + m.c * corners[ci][1] + m.e;
+                    var ty = m.b * corners[ci][0] + m.d * corners[ci][1] + m.f;
+                    if (tx < minX) minX = tx;
+                    if (tx > maxX) maxX = tx;
+                    if (ty < minY) minY = ty;
+                    if (ty > maxY) maxY = ty;
+                  }
+                }
+              } catch (_eMul) {}
+            }
+            var over = Math.max(vbX - minX, maxX - (vbX + vbW), vbY - minY, maxY - (vbY + vbH));
+            var fullyOut = (maxX < vbX || minX > vbX + vbW || maxY < vbY || minY > vbY + vbH);
+            if (fullyOut || over > primTol) {
+              out.svg_primitive_overflows.push({
+                tag: gTag,
+                panel_id: String(panelLabel).slice(0, 28),
+                vb: [Math.round(vbX), Math.round(vbY), Math.round(vbW), Math.round(vbH)],
+                min_x: Math.round(minX),
+                max_x: Math.round(maxX),
+                min_y: Math.round(minY),
+                max_y: Math.round(maxY),
+                over_px: Math.round(over),
+                fully_outside: fullyOut
+              });
+            }
+          }
         }
 
         var svgCardRects = [];
@@ -945,6 +1027,21 @@ def audit_html_dom_and_norms(
                 "description": (
                     f"SVG text '{stx.get('text')}' prints at {stx.get('eff_pt')}pt (<{min_printed_font_pt:.1f}pt) "
                     f"after viewBox scale {stx.get('svg_scale')}x (raw font-size={stx.get('raw_px')}px)."
+                ),
+            }
+        )
+    for spo in raw.get("svg_primitive_overflows") or []:
+        vb = spo.get("vb") or [0, 0, 0, 0]
+        issues.append(
+            {
+                "code": "svg_primitive_out_of_viewbox",
+                "severity": "major",
+                "description": (
+                    f"SVG <{spo.get('tag')}> in '{spo.get('panel_id')}' extends outside its viewBox "
+                    f"[{vb[0]}..{vb[0] + vb[2]}, {vb[1]}..{vb[1] + vb[3]}] "
+                    f"(bounds x=[{spo.get('min_x')}..{spo.get('max_x')}], y=[{spo.get('min_y')}..{spo.get('max_y')}], "
+                    f"+{spo.get('over_px')}px). Likely global canvas coordinates were written inside a local sub-panel <svg>; "
+                    "use local viewBox coordinates or iso_kit.OrthoPanel."
                 ),
             }
         )

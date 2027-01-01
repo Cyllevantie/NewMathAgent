@@ -36,21 +36,72 @@
 
 ---
 
-## 二、画前 4 项物理拓扑与防穿模锚点自检（先写进 `plan.md` 再落笔）
+## 二、画前 S.P.A.C.E. 物理锚点自检 + `iso_kit.py` 参数化 3D 建模（强烈推荐！）
 
-1. **主副分拆与单视图复杂度上限（防拥挤穿模第一铁律）**
-   - 先决定如何拆成 `(a) 2.5D 宏观视图` + `(b) 2D 正交局部放大剖面`（+ 可选 `(c) 约束/阵列子图`）；
-   - `(a)` 单张 2.5D 主视图最多承载 **3–4 层核心宏观结构**；严禁把宏观装配、多层内部剖切、微细磁通回路、阻尼活塞杆全硬塞进同一块等轴测区域——微观剖面一律抽到 `(b)` 里画清楚。
-   - 固定统一 30° 等轴测轴（`+x` 右下 30°、`+y` 左下 30°、`+z` 竖直向上）与一致椭圆扁率（`ry / rx ≈ 0.34–0.46`）。
-2. **强制 `z` 轴高程（由下而上）+ 空间深度（由远及近）Painter's Order `<g>` 排布**
-   - 在 `plan.md` 中**逐一写出每个 `<g>` 图层的真实 `z` 高程区间与绘制顺序**：`地面投影 → 底层/远侧支撑 → 中间受压/连接件 → 上层覆盖实体 → 表面外露箭头 → 外部尺寸链与引线`。
-   - **绝对红线（防穿模）**：凡是被上方实体压住或夹在两层之间的支撑部件（例如车体下方的空气弹簧、底座上的支撑柱），**必须在上方覆盖实体（如车体）之前绘制**，且其顶部接触面 `y` 坐标必须严格落在上方实体底面之内，**严禁后画反压切进车体/顶盖前壁**！
-   - 严禁在狭小圆柱表面硬挖透视脱节的“浮空小窗”塞二维零件；如需展示弹簧/阻尼/线圈内部构造，直接放到 `(b)` 2D 正交局部放大剖面绘制。
-3. **物理方向律与闭合回路自洽**
-   - **光学**：入射角 = 反射角，法线 $\mathbf{n}$ 垂直于镜面且平分入/反射光束；阴影落于背光侧；截断溢出光束确实越过集热器边界；
-   - **电磁/流体闭合回路**：磁通 $\Phi$ 或循环流必须形成**首尾相接、方向处处自洽的单一闭合环**（例如 U 型铁芯与导轨构成闭合磁路时，左右两处气隙中的磁通箭必然**一上一下**，绝不能两侧同时朝上违背 $\nabla\cdot\mathbf{B}=0$！）；
-   - **力学与热湿**：作用力与反作用力箭（如 $F_k$ 对车体向上、$-F_k$ 对悬浮架向下）必须与文字标注完全一致并落在真实受力表面；热/质通量与梯度方向一致；几何尺寸链满足精确加减关系（如 $h + z_f = h_0$）。
-4. **矢量丰富度与真源核对**：关键参数、符号与边界严格源自 `paper/context.md`，整图层次扎实（通常 45–120 条矢量路径），杜绝简陋空框。
+### 2.1 画前 S.P.A.C.E. 与反模式硬红线（先写进 `plan.md` 再落笔）
+1. **Support（支撑与固定参照）**：逐一正面声明“谁坐在谁上、谁相对大地固定（`role="fixed"`）”。**严禁**将宽大上体（如车体）单柱偏心悬挑在角落；**严禁**把外部固定导轨画成坐在运动底座上。
+2. **Attachment（精确接触点与着力点）**：每个受力箭（$F_e$、$F_k$、$mg$）必须落在真实作用部件的中轴或接触面上；电磁线圈必须按 `back -> core -> front` **前后包裹铁芯**（用 `scene.coil(...)`），**严禁**贴成侧面孤立橙块。
+3. **Constraint（等长对称与坐标统一 — 对应 `anatomy` 高频反模式）**：
+   - **严禁半空断头线（Lines that stop in mid-air）**：所有光锥、溢出射线、尺寸引线必须从共同顶点出发或准确落在实体表面，绝不允许画凭空漂浮的平行短虚线！
+   - **严禁射线/管线穿实心阻挡体**：未命中射线必须绕过集热器/障碍物边缘，命中射线必须止于受光面。
+   - **严禁在局部 `<svg viewBox>` 里误写全局 `960px` 坐标**：`printpage.py` 的 Live-DOM 审计会对越界 `<line>/<path>/<polygon>` 触发硬阻断错误 `svg_primitive_out_of_viewbox`。
+   - **严格等长对称 & 闭合回路自洽**：反射角 = 入射角，镜面法线 $\mathbf{n}$ 垂直镜面并平分等长入/反射光锥（直接用 `OrthoPanel.reflect_pair` / `ray_fan`）；闭合磁通/循环流处处首尾相接（左右双气隙箭必须**一上一下**，直接用 `flux_loop` / `closed_flux_loop`，绝不违背 $\nabla\cdot\mathbf{B}=0$）。
+   - **符号方向文字 ↔ 公式代数自洽 + 受力箭不重叠不漏标**：每处方向文字（如「上移/下移」「向上/向下」）必须与旁边公式做一次代数核验（例如写 $h=h_0-z_f$ 时，$z_f$ 增大导致间隙 $h$ 减小到 $0$，因此 $z_f$ 必为**向上位移/上移**，严禁错写成「下移」！）；气隙内的磁通线与受力箭左右错开，作用力/反作用力成对出现时必须分别标明 `$F_e$` 与 `$-F_e$`，且 `(a)` 中画出的每个受力箭都应清晰可见并配有对应标注。
+4. **单视图复杂度上限 & 自动 3 轴 Painter's Order**：`(a)` 主 2.5D 视图只放 3–4 层宏观构件，精细内部构造抽到 `(b)/(c)` 2D 正交剖面；`iso_kit.IsoScene` 已按 X/Y/Z 三轴分离平面自动完成精确前后与上下遮挡排序（长导轨自动位于前侧抱轨立柱之后、后侧立柱之前，夹层支撑件严禁后画**反压**切进上方实体前壁），严禁手写 SVG 造成立柱被导轨切穿。
+
+### 2.2 推荐工作流：PS 分层建模 + 先灰模定型再叠图层（`iso_kit.py` + `--draft`）
+沙箱目录已自带零依赖 `iso_kit.py`，**不要手算等轴测像素坐标**！推荐按 **Photoshop 图层思路** 写一份参数化 `build_svg.py`，并采用 **两步先灰模定型再叠图层** 流程：
+
+1. **五层显式语义图层（按序声明，杜绝漂移与错位）**：
+   - **Layer 1 `skeleton`（先画骨架与共享锚点）**：先用 `scene.anchor("rail_c", (0, 0, 65))`、`scene.skeleton_line(...)`、`scene.skeleton_box(...)` 钉死对称轴、导轨基准与关键控制点；后续构件、受力箭与引线统一用 `"part.top"` / `"part.bottom"` / `scene.pt("rail_c", dx=-40)` 引用，改一处全图联动零漂移！
+   - **Layer 2 `solids`（实体积木 + 3 轴自动遮挡）**：用 `box`、`extrude`、`cylinder`、`tilted_plate` 和 `coil(..., core_name=...)` 搭建实体，固定外部件标 `role="fixed"`；`IsoScene` 在 `data-layer="solids"` 内自动按 X/Y/Z 三轴分离平面排序，咬合立柱/导轨与缠绕线圈绝不穿模。
+   - **Layer 3 `fields`（光锥与闭合磁通/流线）** & **Layer 4 `forces`（受力/运动矢量）**：直接挂在 `"mirror.center"`、`"car_body.top"` 等实体锚点上。
+   - **Layer 5 `leaders` + 独立 2D 副面板 `OrthoPanel` + HTML `labels`（引线与标注）**：最后在留白通道用 `scene.label_pos(...)` 和 `panel.to_global(...)` 精准定位。
+2. **两步先灰模定型再叠颜色标注（`--draft` → 终稿）**：
+   - **Step 1（灰模定型）**：运行 `python build_svg.py --draft`（`write_svg25d_html('picture.html', ...)` 会自动识别 `--draft` 并输出到 `draft.html` + `draft_iso_audit.json`，不覆盖 `picture.html`！）→ 再跑 `python printpage.py draft.html --draft`。此时所有移动实体呈浅灰白模、固定件呈深灰 `[F]`、青色虚线骨架与 `@anchor` 十字准星全部显形、零文字干扰，先 100% 锁定几何对齐、支撑、遮挡与光路/受力方向！
+   - **Step 2（叠色与标注出终稿）**：灰模 `STATUS: PASS` 后，运行 `python build_svg.py`（自动隐藏辅助骨架线并渲染完整色板 `var(--c1..--c6)` 与全部引线/标注到 `picture.html`）→ 再跑 `python printpage.py picture.html`，确保 `ISO_AUDIT: PASS` 且 `STATUS: PASS`！
+
+```python
+import iso_kit as iso
+
+scene = iso.IsoScene(width=960, height=520, azimuth=45, elevation=30)
+scene.fit_region([(-90, -90, 0), (90, 90, 120)], region=(30, 46, 540, 430), pad=22)
+
+# Layer 1: skeleton（先画骨架锚点与参考轴，终稿自动隐藏，除非 visible_in_final=True）
+scene.anchor("tower_base", (40, -20, 6))
+scene.anchor("mirror_c", (-38, 30, 14))
+scene.skeleton_line("tower_axis", "tower_base", (40, -20, 112), visible_in_final=True)
+
+# Layer 2: solids（实体积木，固定外部件标 role="fixed"）
+scene.cylinder("field", 0, 0, radius=82, z=0, h=6, tone="neutral", shadow=True, role="fixed")
+scene.cylinder("tower", 40, -20, radius=8, z=6, h=74, tone="slate", support="field")
+scene.cylinder("receiver", 40, -20, radius=10, z=80, h=22, tone="c1", cutaway_deg=(0, 90), core_tone="cmap", support="tower")
+scene.tilted_plate("mirror", center="mirror_c", width=26, height=22, normal=(0.55, -0.35, 0.76), tone="c1", show_normal=True, role="fixed")
+# 若画绕组线圈包裹铁芯：scene.coil("winding", cx=0, cy=0, radius=16, z0=10, z1=44, turns=6, tone="c2", core_name="iron_pole")
+
+# Layer 3 & 4: fields & forces（直接绑定实体锚点，零漂移）
+scene.ray_fan("reflected", apex="mirror.center", direction=(78, -50, 77), half_angle_deg=5.0, length=108, count=5, tone="c3", attach_apex="mirror", allow_through=("mirror", "receiver"))
+
+# Layer 5: 右侧 (b)/(c) 2D 正交局部放大面板 + 引线与 HTML 标注
+panel_c = iso.OrthoPanel("panel_c", left=615, top=290, width=320, height=190)
+panel_c.rect(24, 134, 272, 10, tone="slate", role="light")
+panel_c.reflect_pair(apex=(160, 134), incident_angle_from_normal_deg=34, cone_half_angle_deg=11, length=96)
+
+lx, ly = scene.label_pos("receiver.top", dx=18, dy=-12)
+scene.leader("lbl_rec", "receiver.center", (lx - 4, ly + 10))
+report = iso.write_svg25d_html(
+    "picture.html", scene, panels=[panel_c],
+    labels=[
+        {"text": "(a) 三维空间光路与截断", "left": 24, "top": 12, "kind": "panel"},
+        {"text": "圆柱集热器 $z\\in[76,84]\\,\\mathrm{m}$", "left": lx, "top": ly, "kind": "formula"},
+    ],
+    legend_items=[("c4", "太阳入射锥"), ("c3", "反射截断光锥"), ("c1", "集热器 / 镜面")],
+)
+print(report.summary())
+```
+执行顺序（Windows PowerShell 用分号分隔）：
+1. 灰模定型：`python build_svg.py --draft; python printpage.py draft.html --draft` → 检查 `draft.png` 骨架、遮挡、支撑与光路/受力方向；
+2. 终稿叠色标注：`python build_svg.py; python printpage.py picture.html` → 确保 `ISO_AUDIT: PASS` 且 `STATUS: PASS`！
 
 ---
 

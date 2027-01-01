@@ -412,17 +412,26 @@ def test_mechanism_regen_engine_resolution() -> None:
     assert _resolve_mechanism_regen_engine(instruction="改成平面 3D 扁平 2.5D 立体剖切", base_artifacts=base_py, existing=old_py) == "svg25d"
 
 
-def test_maglev_engineering_system_routes_to_svg25d_and_never_picks_barren_block_forces() -> None:
-    # Regression for real maglev bogie mechanism figure whose historical template_id was 'spring_mass':
-    # 1) Engineering equipment topic MUST trigger Flat-2.5D capability even if old template_id was 'spring_mass'
-    assert prefers_svg25d_mechanism(
+def test_maglev_interlocking_assembly_defaults_to_2d_orthographic_and_honors_explicit_25d() -> None:
+    # Tightly interlocking mechanical/electromagnetic assemblies default to crisp 2D orthographic Python + TikZ
+    # rather than forcing 2.5D, while explicit 2.5D requests still route straight to svg25d (powered by iso_kit.py).
+    assert not prefers_svg25d_mechanism(
         topic="抱轨式磁浮悬浮系统几何与受力机理",
         caption="车体—空气弹簧—悬浮架—电磁铁垂向受力与间隙定义",
         section="problem_analysis",
         matched_chart_id="spring_mass",
     )
+    assert not prefers_svg25d_mechanism(
+        topic="电磁铁磁路与功率放大系数机理",
+        caption="单台电磁铁磁路、气隙磁密与功率放大系数定义",
+        section="problem_analysis",
+    )
+    assert prefers_svg25d_mechanism(
+        topic="抱轨式磁浮悬浮系统 2.5D 等轴测剖切机理",
+        caption="车体—空气弹簧—悬浮架—电磁铁垂向受力与间隙定义",
+    )
 
-    # 2) Plain "重新生成" on legacy maglev figure (python + tikz already tried) MUST auto-select svg25d!
+    # Plain "重新生成" on legacy maglev figure rotates cleanly between 2D Python <-> TikZ without forcing 2.5D
     existing_maglev = [
         {"artist_id": "artist_1", "render_engine": "python", "drawing_count": 377, "ok": True},
         {"artist_id": "artist_2", "render_engine": "tikz", "drawing_count": 127, "ok": True},
@@ -439,10 +448,22 @@ def test_maglev_engineering_system_routes_to_svg25d_and_never_picks_barren_block
             has_xelatex=True,
             has_browser=True,
         )
+        == "tikz"
+    )
+    # Explicit user request to switch to 2.5D ALWAYS routes to svg25d
+    assert (
+        _resolve_mechanism_regen_engine(
+            instruction="换成 2.5D 等轴测视图",
+            base_artifacts=base_py,
+            existing=existing_maglev,
+            topic="抱轨式磁浮悬浮系统几何与受力机理",
+            has_xelatex=True,
+            has_browser=True,
+        )
         == "svg25d"
     )
 
-    # 3) Optional mechanism reference selector MUST NEVER return barren toy diagrams like block_forces/spring_mass
+    # Optional mechanism reference selector MUST NEVER return barren toy diagrams like block_forces/spring_mass
     opt_recipe, _opt_script = _pick_optional_mechanism_reference(
         topic="抱轨式磁浮悬浮系统几何与受力机理",
         caption="车体—空气弹簧—悬浮架—电磁铁垂向受力与间隙定义",
@@ -452,7 +473,7 @@ def test_maglev_engineering_system_routes_to_svg25d_and_never_picks_barren_block
         assert opt_recipe["id"] not in _BARREN_MECHANISM_TEMPLATE_IDS
         assert opt_recipe["id"] in _SVG25D_CHART_IDS
 
-    # 4) Anti-degradation vector path floor protects a 377-path engineering cross-section from collapsing to 45 paths
+    # Anti-degradation vector path floor protects a 377-path engineering cross-section from collapsing to 45 paths
     floor = _compute_mechanism_drawing_floor(existing_maglev)
     assert floor is not None and 50 <= floor <= 90
 
@@ -758,3 +779,389 @@ def test_svg25d_physics_vision_recheck_and_backup_ranking(
     assert "b-round-1" in (wdir_b / "picture.html").read_text(encoding="utf-8")
     assert len(res_b["vision_issues"]) == 1
     assert res_b["vision_issues"][0]["code"] == "symbol_callout_mismatch"
+
+
+def test_iso_kit_primitives_painters_order_and_static_3d_auditor(tmp_path: Path) -> None:
+    from core.figures import iso_kit as iso
+
+    # 1) Clean heliostat + cutaway cylinder + wrapped coil + symmetric OrthoPanel passes 100% cleanly
+    scene = iso.IsoScene(width=960, height=520, azimuth=45, elevation=30)
+    scene.fit_region([(-85, -85, 0), (85, 85, 110)], region=(30, 48, 530, 420), pad=20)
+    scene.cylinder("field", 0, 0, radius=76, z=0, h=6, tone="neutral", shadow=True, role="fixed")
+    scene.cylinder("tower", 36, -18, radius=7, z=6, h=66, tone="slate", support="field")
+    scene.cylinder("receiver", 36, -18, radius=10, z=72, h=22, tone="c1", cutaway_deg=(0, 90), core_tone="cmap", support="tower")
+    scene.coil("tower_coil", 36, -18, radius=11, z0=20, z1=56, turns=5, tone="c2", core_name="tower")
+    scene.tilted_plate("mirror", center=(-34, 24, 14), width=22, height=18, normal=(0.55, -0.35, 0.76), tone="c1", show_normal=True, role="fixed")
+    tips = scene.ray_fan(
+        "reflected_cone",
+        apex=(-34, 24, 14),
+        direction=(70, -42, 69),
+        half_angle_deg=5.0,
+        length=92,
+        count=5,
+        tone="c3",
+        attach_apex="mirror",
+        allow_through=("mirror", "receiver"),
+    )
+    # Verify rays are strictly equal-length from apex
+    lens = [((p[0] + 34) ** 2 + (p[1] - 24) ** 2 + (p[2] - 14) ** 2) ** 0.5 for p in tips]
+    assert max(lens) - min(lens) < 1e-6
+
+    # Verify coil wraps core: back -> tower -> front in rendered SVG order
+    svg_out = scene.render_svg()
+    idx_back = svg_out.index('data-iso-part="tower_coil_back"')
+    idx_core = svg_out.index('data-iso-part="tower"')
+    idx_front = svg_out.index('data-iso-part="tower_coil_front"')
+    assert idx_back < idx_core < idx_front
+
+    # Verify vertical stacking order: field -> tower -> receiver
+    assert svg_out.index('data-iso-part="field"') < idx_core < svg_out.index('data-iso-part="receiver"')
+
+    # 1b) 3-axis (X + Y + Z) separating-plane Painter's Order:
+    # A long rail along X MUST paint AFTER a back riser (y < y_rail_min) and BEFORE a front riser (y > y_rail_max),
+    # even when the rail's centroid has higher scalar depth than the off-center front riser!
+    sc_rail = iso.IsoScene(width=960, height=520, azimuth=45, elevation=30)
+    sc_rail.fit_region([(-130, -60, 0), (130, 60, 120)], region=(60, 40, 500, 420), pad=16)
+    sc_rail.box("rail_flange", -120, -36, 240, 72, 62, 6, tone="neutral", role="fixed")
+    sc_rail.box("riser_back", -44, -48, 8, 8, 20, 64, tone="c1", role="fixed")
+    sc_rail.box("riser_front", -44, 40, 8, 8, 20, 64, tone="c1", role="fixed")
+    rail_svg = sc_rail.render_svg()
+    assert rail_svg.index('data-iso-part="riser_back"') < rail_svg.index('data-iso-part="rail_flange"')
+    assert rail_svg.index('data-iso-part="rail_flange"') < rail_svg.index('data-iso-part="riser_front"')
+
+    panel_c = iso.OrthoPanel("panel_c", left=610, top=270, width=320, height=200)
+    panel_c.rect(20, 148, 280, 10, tone="slate", role="light")
+    panel_c.reflect_pair(apex=(160, 148), incident_angle_from_normal_deg=35, cone_half_angle_deg=10, length=92)
+    assert panel_c.to_global(160, 148) == (770.0, 418.0)
+
+    out_html = tmp_path / "picture.html"
+    report = iso.write_svg25d_html(
+        out_html,
+        scene,
+        panels=[panel_c],
+        labels=[{"text": "(a) 光路与集热器剖切", "left": 24, "top": 12, "kind": "panel"}],
+        legend_items=[("c3", "反射光锥"), ("c1", "集热器")],
+    )
+    assert report.ok, report.summary()
+    assert iso.load_matching_iso_audit(out_html) == []
+    html_text = out_html.read_text(encoding="utf-8")
+    assert "var(--c1-soft" in html_text
+    assert "var(--cmap-5" in html_text
+    assert 'data-edit="illustration"' in html_text
+
+    # 2) Concave U-core cavity must NOT trigger false overlap for a bar inside its empty slot
+    sc_u = iso.IsoScene(width=960, height=520)
+    sc_u.fit_region([(-50, -50, 0), (50, 50, 60)], region=(40, 40, 500, 420))
+    u_ring = [(-30, -20), (30, -20), (30, 20), (14, 20), (14, -4), (-14, -4), (-14, 20), (-30, 20)]
+    sc_u.extrude("u_core", u_ring, z=0, h=40, tone="c1", role="fixed")
+    sc_u.box("inner_sensor", -6, 4, 12, 10, z=0, h=30, tone="c3", role="fixed")
+    assert sc_u.audit().ok
+
+    # 3) Auditor MUST catch every broken-geometry class observed in real figures:
+    #    - solid_overlap (sunk), unsupported_solid (floating), cantilever_instability (desk-lamp),
+    #      ray_through_solid (ray cutting receiver), loose_line_end (mid-air ray), out_of_viewbox (858px in 326px panel)
+    bad = iso.IsoScene(width=960, height=520)
+    bad.fit_region([(-100, -100, 0), (100, 100, 120)], region=(40, 40, 500, 420))
+    bad.box("base", -50, -50, 100, 100, z=0, h=10, role="fixed")
+    bad.box("corner_post", -48, -48, 12, 12, z=10, h=30)
+    bad.box("cantilever_slab", -50, -50, 100, 100, z=40, h=12)  # off-center on corner_post!
+    bad.box("sunk_block", -45, -45, 20, 20, z=20, h=30)  # interpenetrates corner_post AND cantilever_slab!
+    bad.box("floating_rail", 10, 10, 30, 20, z=80, h=10)  # floats in mid-air!
+    bad.cylinder("target_cyl", 20, 0, radius=14, z=10, h=50, support="base")
+    bad.arrow3d("piercing_ray", (-40, 0, 35), (60, 0, 35), attach_start="floating_rail")  # pierces target_cyl + loose start!
+    bad_panel = iso.OrthoPanel("panel_b", left=618, top=38, width=326, height=205)
+    bad_panel.line(858, 68, 215, 122)  # exact global-in-local bug from fig_mechanism_optics.html!
+
+    bad_html = tmp_path / "bad.html"
+    bad_rep = iso.write_svg25d_html(bad_html, bad, panels=[bad_panel])
+    codes = {i["code"] for i in bad_rep.issues}
+    assert not bad_rep.ok
+    assert "iso_solid_overlap" in codes
+    assert "iso_unsupported_solid" in codes
+    assert "iso_cantilever_instability" in codes
+    assert "iso_ray_through_solid" in codes
+    assert "iso_loose_line_end" in codes
+    assert "iso_out_of_viewbox" in codes
+
+    # Hash-bound sidecar loads when HTML matches, and auto-invalidates if HTML is hand-edited later
+    assert len(iso.load_matching_iso_audit(bad_html)) == len(bad_rep.issues)
+    bad_html.write_text(bad_html.read_text(encoding="utf-8") + "\n<!-- manual edit -->", encoding="utf-8")
+    assert iso.load_matching_iso_audit(bad_html) == []
+
+
+def test_dom_audit_catches_svg_primitive_out_of_viewbox_and_ignores_clipped_shapes(tmp_path: Path) -> None:
+    from core.figures.html_export import audit_html_dom_and_norms, find_headless_browser
+
+    if not find_headless_browser():
+        pytest.skip("Headless Chromium/Edge not installed")
+
+    # Reproduce the exact global-in-local bug from fig_mechanism_optics.html: x1="858" inside viewBox="0 0 326 205"
+    bad_svg_html = tmp_path / "bad_subpanel.html"
+    bad_svg_html.write_text(
+        """<!doctype html>
+<html><head><meta charset="utf-8"><style>
+body { margin: 0; background: #fff; }
+.fig { position: relative; width: 960px; height: 480px; background: #fff; overflow: hidden; }
+</style></head><body>
+<div class="fig">
+  <svg class="scene" viewBox="0 0 960 480" style="position:absolute; left:0; top:0; width:960px; height:480px;">
+    <defs><clipPath id="slabClip"><polygon points="100,260 500,320 300,420 60,340"/></clipPath></defs>
+    <g clip-path="url(#slabClip)">
+      <ellipse cx="280" cy="340" rx="420" ry="180" fill="none" stroke="#93C5FD" stroke-width="1.5"/>
+    </g>
+  </svg>
+  <svg data-edit="illustration" data-panel-id="panel_b" viewBox="0 0 326 205"
+       style="position:absolute; left:618px; top:38px; width:326px; height:205px;">
+    <rect x="180" y="60" width="60" height="70" fill="#CBD5E1" stroke="#334155" stroke-width="1.2"/>
+    <line x1="858" y1="68" x2="215" y2="122" stroke="#E64B35" stroke-width="2"/>
+  </svg>
+</div></body></html>""",
+        encoding="utf-8",
+    )
+    audit_bad = audit_html_dom_and_norms(bad_svg_html, width_mm=160.0)
+    assert not audit_bad.get("skipped")
+    bad_codes = [i["code"] for i in audit_bad["issues"]]
+    assert "svg_primitive_out_of_viewbox" in bad_codes
+    assert not audit_bad["ok"]
+    # Clipped decorative ellipse inside slabClip must NOT be flagged
+    assert all("scene" not in str(i.get("description", "")) for i in audit_bad["issues"] if i["code"] == "svg_primitive_out_of_viewbox")
+
+    # Clean sub-panel with local coordinates passes with zero svg_primitive_out_of_viewbox issues
+    good_svg_html = tmp_path / "good_subpanel.html"
+    good_svg_html.write_text(
+        bad_svg_html.read_text(encoding="utf-8").replace('x1="858"', 'x1="280"'),
+        encoding="utf-8",
+    )
+    audit_good = audit_html_dom_and_norms(good_svg_html, width_mm=160.0)
+    assert not any(i["code"] == "svg_primitive_out_of_viewbox" for i in audit_good["issues"])
+
+
+def test_svg25d_sandbox_stages_iso_kit_and_prompt_references_it(tmp_path: Path) -> None:
+    from core.figures.artist_session import stage_sandbox_files
+
+    ws = WorkspacePaths(tmp_path / "ws_iso_stage")
+    ws.ensure_dirs()
+    wdir = tmp_path / "sandbox"
+    wdir.mkdir()
+    cctx = resolve_effective_color_context(palette_id="npg")
+
+    flags = stage_sandbox_files(
+        wdir,
+        ws=ws,
+        context_text="Heliostat field with 80m receiver tower.",
+        ref_texts=[],
+        width_mm=160.0,
+        color_ctx=cctx,
+        kind="mechanism",
+        include_svg25d_guide=True,
+    )
+    assert flags["has_svg25d_guide"] is True
+    assert flags["has_iso_kit"] is True
+    assert (wdir / "iso_kit.py").is_file()
+
+    prompt = build_mechanism_svg25d_prompt(
+        topic="定日镜场太阳锥反射机理",
+        section="model_formulation",
+        caption="太阳锥光线追踪与圆柱集热器截断",
+        context_text="z_R=80m, r=3.5m, h=8m",
+        width_mm=160.0,
+        color_ctx=cctx,
+        has_svg25d_guide=True,
+        has_iso_kit=True,
+    )
+    assert "iso_kit.py" in prompt
+    assert "build_svg.py" in prompt
+    assert "svg_primitive_out_of_viewbox" in prompt
+    assert "S.P.A.C.E." in prompt
+    assert "--draft" in prompt
+    assert "skeleton -> solids -> fields -> forces -> leaders" in prompt
+
+
+def test_iso_kit_ps_layers_shared_anchors_and_clay_draft_mode(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import subprocess
+    import sys
+
+    from core.figures import iso_kit as iso
+    from core.figures.vision_client import review_mechanism_draft_with_vision
+
+    # 1) Build a layered scene using Layer 1 skeleton anchors -> Layer 2 solids -> Layer 3/4 fields & forces -> Layer 5 leaders
+    scene = iso.IsoScene(width=960, height=520, azimuth=45, elevation=30)
+    scene.fit_region([(-120, -60, 0), (120, 60, 130)], region=(30, 44, 530, 430), pad=20)
+    rail_c = scene.anchor("rail_c", (0, 0, 65))
+    assert rail_c == (0.0, 0.0, 65.0)
+    scene.skeleton_line("guide_hidden", "rail_c", (0, 0, 130), visible_in_final=False)
+    scene.skeleton_line("guide_axis", (0, 0, 0), (0, 0, 128), visible_in_final=True)
+    scene.skeleton_box("envelope_box", -115, -50, 230, 100, 10, 115, visible_in_final=False)
+
+    scene.box("rail", -110, -24, 220, 48, z=60, h=10, tone="neutral", role="fixed", group="guideway")
+    scene.box("bogie", -46, -42, 92, 84, z=20, h=14, tone="c1", role="fixed", group="bogie")
+    scene.cylinder("spring_l", -30, 0, radius=9, z=70, h=22, tone="c3", support="rail", group="suspension")
+    scene.cylinder("spring_r", 30, 0, radius=9, z=70, h=22, tone="c3", support="rail", group="suspension")
+    scene.box("car_body", -52, -32, 104, 64, z=92, h=20, tone="c1", support=("spring_l", "spring_r"), group="body")
+
+    # Shared dotted solid anchors (zero manual re-typing of coordinates)
+    assert scene.pt("car_body.top") == (0.0, 0.0, 112.0)
+    assert scene.pt("car_body.bottom") == (0.0, 0.0, 92.0)
+    assert scene.pt("rail_c", dx=-30, dz=5) == (-30.0, 0.0, 70.0)
+
+    scene.arrow3d("mc_g", scene.pt("car_body.top", dz=16), "car_body.top", tone="c2", attach_end="car_body")
+    scene.flux_loop(
+        "mag_loop",
+        [(-30, 0, 34), (-30, 0, 60), (30, 0, 60), (30, 0, 34)],
+        tone="c3",
+        allow_through=("rail", "bogie"),
+    )
+    scene.leader("lbl_body", "car_body.top", (110, 64))
+
+    panel_b = iso.OrthoPanel("panel_b", left=610, top=60, width=320, height=200)
+    panel_b.rect(40, 30, 240, 24, tone="slate", role="light")
+    panel_b.arrow(160, 130, 160, 62, tone="c2")
+
+    # 2) Final mode SVG exposes explicit PS layer groups in exact back-to-front order and hides construction-only guides
+    final_html, final_rep = iso.build_svg25d_html(
+        scene,
+        panels=[panel_b],
+        labels=[{"text": "(a) 抱轨装配", "left": 24, "top": 14, "kind": "panel"}],
+        legend_items=[("c1", "车体"), ("c3", "空气弹簧")],
+        draft=False,
+    )
+    assert final_rep.ok, final_rep.summary()
+    assert 'class="fig"' in final_html and 'draft-clay' not in final_html
+    assert final_html.index('data-layer="skeleton"') < final_html.index('data-layer="solids"')
+    assert final_html.index('data-layer="solids"') < final_html.index('data-layer="fields"')
+    assert final_html.index('data-layer="fields"') < final_html.index('data-layer="forces"')
+    assert final_html.index('data-layer="forces"') < final_html.index('data-layer="leaders"')
+    assert 'data-iso-part="guide_hidden"' not in final_html
+    assert 'data-iso-part="envelope_box"' not in final_html
+    assert 'data-iso-part="guide_axis"' in final_html
+    assert 'data-layer="draft_overlay"' not in final_html
+    assert "(a) 抱轨装配" in final_html
+
+    # 3) Draft clay mode shows ALL skeleton guides + anchor crosshairs + part-ID badges + clay CSS, suppressing prose labels & leaders
+    draft_html, draft_rep = iso.build_svg25d_html(
+        scene,
+        panels=[panel_b],
+        labels=[{"text": "(a) 抱轨装配", "left": 24, "top": 14, "kind": "panel"}],
+        legend_items=[("c1", "车体"), ("c3", "空气弹簧")],
+        draft=True,
+    )
+    assert draft_rep.ok, draft_rep.summary()
+    assert 'class="fig draft-clay"' in draft_html
+    assert 'data-iso-part="guide_hidden"' in draft_html
+    assert 'data-iso-part="envelope_box"' in draft_html
+    assert 'data-draft-anchor="rail_c"' in draft_html
+    assert 'data-draft-part-id="car_body"' in draft_html
+    assert 'data-layer="draft_overlay"' in draft_html
+    assert 'data-layer="leaders"' not in draft_html
+    assert "(a) 抱轨装配" not in draft_html
+    assert "DRAFT CLAY" in draft_html
+
+    # 4) CLI auto-routing: write_svg25d_html("picture.html", ...) with --draft writes draft.html + draft_iso_audit.json without touching picture.html
+    out_dir = tmp_path / "cli_draft"
+    out_dir.mkdir()
+    pic_path = out_dir / "picture.html"
+    iso.write_svg25d_html(pic_path, scene, panels=[panel_b], labels=[{"text": "FINAL", "left": 20, "top": 20}], draft=False)
+    monkeypatch.setattr(sys, "argv", ["build_svg.py", "--draft"])
+    iso.write_svg25d_html(pic_path, scene, panels=[panel_b], labels=[{"text": "FINAL", "left": 20, "top": 20}])
+    assert (out_dir / "draft.html").is_file()
+    assert (out_dir / "draft_iso_audit.json").is_file()
+    assert "FINAL" in pic_path.read_text(encoding="utf-8")
+    assert 'draft-clay' not in pic_path.read_text(encoding="utf-8")
+    assert 'draft-clay' in (out_dir / "draft.html").read_text(encoding="utf-8")
+    assert iso.load_matching_iso_audit(out_dir / "draft.html") == []
+    assert iso.load_matching_iso_audit(pic_path) == []
+
+    # 5) Dedicated clay-draft vision reviewer prompt & API contract
+    draft_prompt = select_vision_prompt(mode="mechanism_draft")
+    assert "GREY-BOX CLAY DRAFT" in draft_prompt
+    assert "clay_occlusion_error" in draft_prompt
+
+    from PIL import Image
+
+    fake_png = tmp_path / "draft.png"
+    Image.new("RGB", (640, 360), (245, 245, 245)).save(fake_png)
+    cfg = VisionEndpointConfig(
+        api_type="openai-chat-completions",
+        base_url="https://mock.vision/v1",
+        model_id="mock-vl",
+        api_key="test-key",
+    )
+
+    def _mock_draft_fail(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "verdict": "fail",
+                                    "issues": [
+                                        {
+                                            "code": "clay_occlusion_error",
+                                            "severity": "blocker",
+                                            "location": "rail vs riser_front",
+                                            "description": "Rail cuts across foreground riser.",
+                                            "fix_hint": "Verify Y separating plane between rail and riser.",
+                                        }
+                                    ],
+                                    "notes": [],
+                                }
+                            )
+                        },
+                    }
+                ]
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(_mock_draft_fail)) as client:
+        v_code, v_issues = review_mechanism_draft_with_vision(
+            fake_png, topic="抱轨式磁浮", paper_excerpt="导轨被抱轨夹持", config=cfg, http_client=client
+        )
+    assert v_code == 1
+    assert any(i["code"] == "clay_occlusion_error" for i in v_issues)
+
+    # 6) End-to-end printpage.py --draft PASS + final picture.html guard rejecting accidental clay HTML
+    if find_headless_browser() is not None:
+        from core.figures.studio_prompts import PRINTPAGE_SCRIPT
+
+        (out_dir / "printpage.py").write_text(PRINTPAGE_SCRIPT, encoding="utf-8")
+        (out_dir / "printpage_cfg.json").write_text(
+            json.dumps({"width_mm": 160.0, "palette_id": "cur_npg", "draft_vision_assist": False}),
+            encoding="utf-8",
+        )
+        repo_root = str(Path(__file__).resolve().parents[1])
+        env = {"PYTHONPATH": repo_root, "VISION_DISABLE": "1", "PYTHONUTF8": "1"}
+        import os as _os
+
+        full_env = {**_os.environ, **env}
+        proc_draft = subprocess.run(
+            [sys.executable, str(out_dir / "printpage.py"), "draft.html", "--draft"],
+            cwd=str(out_dir),
+            env=full_env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
+        assert proc_draft.returncode == 0, proc_draft.stdout + proc_draft.stderr
+        assert "MODE: DRAFT_CLAY" in proc_draft.stdout
+        assert "STATUS: PASS" in proc_draft.stdout
+        assert (out_dir / "draft.png").is_file()
+
+        # If clay HTML is mistakenly left in picture.html, final printpage.py MUST block it!
+        accidental_pic = out_dir / "picture.html"
+        accidental_pic.write_text((out_dir / "draft.html").read_text(encoding="utf-8"), encoding="utf-8")
+        proc_bad_final = subprocess.run(
+            [sys.executable, str(out_dir / "printpage.py"), "picture.html"],
+            cwd=str(out_dir),
+            env=full_env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
+        assert "draft_mode_left_on" in proc_bad_final.stdout
+        assert "STATUS: NEEDS_FIX" in proc_bad_final.stdout

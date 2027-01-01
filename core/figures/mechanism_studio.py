@@ -46,6 +46,7 @@ from core.figures.figure_history import (
 )
 from core.figures.figure_match import get_chart_by_id, is_standalone_chart_script, rank_chart_catalog
 from core.figures.html_export import check_pdf_geometry, export_html_to_pdf, find_headless_browser
+from core.figures.iso_kit import load_matching_iso_audit
 from core.figures.plan_contract import lookup_planned_template_id
 from core.figures.policy import FIG_ID_RE
 from core.figures.scene_renderer import export_scene_to_pdf
@@ -128,15 +129,23 @@ _SVG25D_EXPLICIT_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Tightly interlocking mechanical/electromagnetic assemblies default to crisp 2D orthographic cross-sections
+# (Python + TikZ) unless the user explicitly asks for 2.5D/isometric rendering.
+_INTERLOCKING_2D_MECHANISM_RE = re.compile(
+    r"(抱轨|磁悬浮|磁浮|悬浮架|悬浮系统|轨道梁|电磁铁|磁路|气隙|空气弹簧|转向架|悬架|车体|"
+    r"齿轮箱?|变速箱|连杆|曲柄|凸轮|轴承|活塞|阀门|机械臂|传动机构|减振器|阻尼器|"
+    r"maglev|bogie|guideway|track\s*beam|air\s*spring|air\s*gap|electromagnet|magnetic\s*circuit|"
+    r"suspension|gearbox|linkage|crank|piston|valve|robotic\s*arm|actuator)",
+    re.IGNORECASE,
+)
+
 _SVG25D_TOPIC_RE = re.compile(
     r"(三维|立体|3\s*d|剖切|切面|圆柱|球体|圆锥|圆筒|定日镜|太阳锥|吸收塔|集热器|光锥|光线追踪|镜场|光路|"
     r"多层|分层|膜|渗流|多孔介质|海浪|涌浪|风暴|洪涝|堤坝|大气|海洋|地形|建筑|城市|基站|无人机|风电|光伏|"
-    r"反应釜|电池|热湿|传热传质|收缩|边界层|悬架|磁悬浮|磁浮|抱轨|悬浮架|悬浮系统|轨道梁|电磁铁|空气弹簧|"
-    r"车体|转向架|气隙|电机|齿轮|机械臂|机械结构|构型|装置|装备|电磁|空间耦合|控制体|"
+    r"反应釜|电池|热湿|传热传质|收缩|边界层|空间耦合|控制体|"
     r"cutaway|heliostat|solar\s*cone|receiver\s*tower|ray[\s-]*trac|cylinder|sphere|multilayer|multi[\s-]*layer|"
     r"porous|storm|flood|coastal|levee|atmosphere|terrain|building|drone|uav|turbine|photovoltaic|battery|"
-    r"reactor|heat[\s-]*moisture|shrinkage|suspension|maglev|bogie|guideway|track\s*beam|air\s*spring|air\s*gap|"
-    r"electromagnet|electromagnetic|actuator|gearbox|robotic|volumetric|spatial\s+coupling)",
+    r"reactor|heat[\s-]*moisture|shrinkage|volumetric|spatial\s+coupling)",
     re.IGNORECASE,
 )
 
@@ -153,6 +162,8 @@ def prefers_svg25d_mechanism(
     cid = str(matched_chart_id or "").strip().lower()
     if _SVG25D_EXPLICIT_RE.search(text):
         return True
+    if _INTERLOCKING_2D_MECHANISM_RE.search(text):
+        return False
     if cid in _SVG25D_CHART_IDS:
         return True
     if _SVG25D_TOPIC_RE.search(text):
@@ -401,6 +412,7 @@ def run_mechanism_parallel(
                     width_mm=eff_width,
                     color_ctx=color_ctx,
                     has_svg25d_guide=staged_flags["has_svg25d_guide"],
+                    has_iso_kit=staged_flags.get("has_iso_kit", False),
                     supports_vision=supports_vision,
                     repair_feedback=repair_fb,
                 )
@@ -496,7 +508,13 @@ def run_mechanism_parallel(
                             last_err = exp.error or "PDF export failed"
                             repair_feedback = f"Export error: {last_err}"
                             continue
-                        best_dom = exp.dom_audit or {}
+                        best_dom = dict(exp.dom_audit or {})
+                        if slot_engine == "svg25d":
+                            iso_issues = load_matching_iso_audit(out_html)
+                            if iso_issues:
+                                best_dom["issues"] = list(best_dom.get("issues") or []) + iso_issues
+                                if any(i.get("severity", "major") != "info" for i in iso_issues):
+                                    best_dom["ok"] = False
                     best_geom = check_pdf_geometry(out_pdf, expected_width_mm=eff_width)
                     stray_nums = scan_pdf_stray_numbers(out_pdf, ref_texts) if ref_texts else []
                     blocking = [i for i in (best_geom.get("issues") or []) if i.get("severity", "major") != "info"]

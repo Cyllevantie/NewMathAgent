@@ -94,22 +94,27 @@ _MECHANISM_PHYSICS_REVIEW_PROMPT = (
     "Report ONLY concrete, objective physical/geometric contradictions or hard readability defects in \"issues\" (verdict=\"fail\"); "
     "do NOT fail for harmless stylistic taste or schematic (non-to-scale) proportions when dimensions are clearly labeled.\n"
     "Check these 7 concrete failure classes:\n"
-    "1. `physics_direction_error`: Optical rays clearly violate reflection/refraction laws or the mirror normal is not perpendicular "
-    "to the mirror; shadow cast on the sunlit side; closed magnetic-flux or circulation loops do NOT form a continuous self-consistent "
-    "loop (e.g. both air gaps of a U-core + rail circuit pointing upward simultaneously violating div(B)=0, OR a zoomed air-gap inset "
-    "whose field arrows point opposite to the main loop passing through that same gap); heat/mass/current/fluid "
-    "flux arrows point opposite to the stated gradient or process; force/reaction vectors (+F_k / -F_k, gravity, thrust) float off the "
-    "acted body or contradict their upward/downward text label.\n"
-    "2. `geometry_occlusion_error`: Impossible 2.5D/3D occlusion, clipping, or Z-order stacking inversion (e.g., a spring, pillar, or "
-    "support sandwiched beneath an upper body like a car body drawn ON TOP OF / cutting across the upper body's front wall instead of "
-    "tucked cleanly underneath; cutaway inner core or piston rod floating on a mismatched perspective layer or colliding across unrelated "
-    "foreground parts; back objects drawn over foreground objects; flux loop broken/occluded by an unrelated component; light cone passing "
-    "straight through a solid receiver/barrier without truncation or shadow; base floating disconnected above its platform).\n"
+    "1. `physics_direction_error`: Optical rays clearly violate reflection/refraction laws, mirror tilt contradicts the bisector normal "
+    "(normal not perpendicular to mirror), or symmetric optical cone edges have noticeably unequal lengths/asymmetric angles; shadow cast "
+    "on the sunlit side; closed magnetic-flux or circulation loops do NOT form a continuous self-consistent loop (e.g. both air gaps of a "
+    "U-core + rail circuit pointing upward simultaneously violating div(B)=0, OR a zoomed air-gap inset whose field arrows point opposite "
+    "to the main loop passing through that same gap); heat/mass/current/fluid flux arrows point opposite to the stated gradient or process; "
+    "force/reaction vectors (+F_k / -F_k, F_e, gravity, thrust) float off-axis away from the acted body or contradict their upward/downward text label.\n"
+    "2. `geometry_occlusion_error`: Impossible 2.5D/3D occlusion, clipping, mid-air disconnected lines, or Z-order stacking inversion "
+    "(e.g., a spring, pillar, or support sandwiched beneath an upper body like a car body drawn ON TOP OF / cutting across the upper body's "
+    "front wall instead of tucked cleanly underneath; a heavy horizontal body balanced off-center like a desk lamp on a single corner post "
+    "or an externally fixed rail sitting on top of the moving base; coils pasted as disconnected flat blocks on side faces instead of wrapping "
+    "symmetrically around poles; floating mid-air dashed rays/lines that do not radiate from a real vertex or terminate on any surface; "
+    "back objects drawn over foreground objects; light cone or overflow ray cutting straight through a solid receiver/barrier without truncation "
+    "or shadow; base floating disconnected above its platform).\n"
     "3. `perspective_topology_mismatch`: Conflicting viewpoints or broken ellipse foreshortening within one 2.5D scene, mismatched cutaway "
-    "walls vs outer shell contour, inconsistent dimension chains (e.g. drawn extents violating h + z_f = h_0), or inverted spatial topology "
-    "(e.g., $r=0$ center swapped with $r=R$ outer wall, or central tower drawn outside the stated field).\n"
-    "4. `symbol_callout_mismatch`: Leader line points to the wrong physical component, labeled symbol/units contradict the paper excerpt, "
-    "or coordinate axis direction contradicts the governing equations.\n"
+    "walls vs outer shell contour, truncated/clipped leader lines cut off at a sub-panel edge, inconsistent dimension chains (e.g. drawn "
+    "extents violating h + z_f = h_0), or inverted spatial topology (e.g., $r=0$ center swapped with $r=R$ outer wall, or central tower drawn "
+    "outside the stated field).\n"
+    "4. `symbol_callout_mismatch`: Leader line points to the wrong physical component, a drawn force arrow has no matching label (or two "
+    "opposing arrows inside an air gap share a single ambiguous label without +/- distinction), labeled symbol/units contradict the paper "
+    "excerpt, or directional prose contradicts the adjacent equation's sign (e.g., labeling $z_f$ as '下移/downward' right next to "
+    "$h = h_0 - z_f$ where increasing $z_f$ shrinks the upward gap $h$ to zero, meaning $z_f$ MUST be upward!).\n"
     "5. `flowchart_degeneration`: The figure degenerated into 3-5 generic rounded text cards connected by arrows instead of concrete "
     "physical/geometric bodies, cutaways, rays, or field structures.\n"
     "6. `legibility_defect`: Text or KaTeX math colliding with geometry/labels, clipped canvas borders, garbled math glyphs, or unreadable tiny text.\n"
@@ -123,6 +128,29 @@ _MECHANISM_PHYSICS_REVIEW_PROMPT = (
     '"fix_hint": "<concrete coordinate/layer/arrow edit>"}], '
     '"notes": ["<optional non-blocking polish tip>"]}\n'
     'If physically plausible and cleanly legible, return {"verdict": "pass", "issues": [], "notes": []}.'
+)
+
+_MECHANISM_DRAFT_CLAY_REVIEW_PROMPT = (
+    "You are a strict 3D geometry and physical-mechanism auditor inspecting a GREY-BOX CLAY DRAFT (`draft.png`) "
+    "before final colors and prose labels are applied.\n"
+    "IMPORTANT: Monochrome light-grey moving solids, cool-slate fixed parts (`[F]`), cyan dashed skeleton axes / `@anchor` crosshairs, "
+    "small monospace part-ID badges, and missing prose labels/legends are INTENTIONAL in clay draft mode — NEVER report them as defects!\n"
+    "Inspect ONLY pure 3D structure, spatial alignment, occlusion, and physics geometry against the topic & paper excerpt:\n"
+    "1. `clay_occlusion_error`: Impossible 3D overlap/clipping or Painter's Order inversion (e.g. a rail slicing across a foreground clasping riser, "
+    "a spring/support painted over the upper body's front face, a coil pasted flat on a side face instead of wrapping behind & in front of its core).\n"
+    "2. `clay_support_or_alignment_error`: A body floating disconnected without support, a heavy wide body balanced off-center like a desk lamp "
+    "on a single corner column, an externally fixed rail sitting on top of the moving base, or misaligned coaxial parts off their skeleton axis.\n"
+    "3. `clay_ray_or_flux_error`: Asymmetric or unequal-length optical cones, mirror normal not perpendicular to mirror, mid-air disconnected rays, "
+    "rays passing through solid opaque barriers without truncation, or closed magnetic/fluid loops with inconsistent arrow senses.\n"
+    "4. `clay_force_placement_error`: Force/motion vectors detached far from their acted body, pointing the wrong physical direction, or colliding.\n"
+    "5. `clay_panel_framing_error`: Geometry overflowing/clipped against a panel boundary or colliding across sub-panels.\n"
+    "Return ONLY valid JSON:\n"
+    '{"verdict": "pass" | "fail", '
+    '"issues": [{"code": "<short_snake_case>", "severity": "blocker" | "major", '
+    '"location": "<part_id or panel>", "description": "<exact structural/geometric flaw>", '
+    '"fix_hint": "<concrete 3D coordinate/anchor/support fix in build_svg.py>"}], '
+    '"notes": ["<optional brief confirmation>"]}\n'
+    'If the 3D clay structure, alignment, occlusion, and physics arrows are sound, return {"verdict": "pass", "issues": [], "notes": []}.'
 )
 
 _PDF_PAGE_REVIEW_PROMPT = (
@@ -156,6 +184,8 @@ def select_vision_prompt(mode: str = "figure", track: str = "") -> str:
     t = (track or "").strip().lower()
     if m == "pdf_page":
         return _PDF_PAGE_REVIEW_PROMPT
+    if m == "mechanism_draft":
+        return _MECHANISM_DRAFT_CLAY_REVIEW_PROMPT
     if m == "mechanism_physics" or (m == "figure" and t in ("mechanism", "svg25d", "mechanism_svg25d")):
         return _MECHANISM_PHYSICS_REVIEW_PROMPT
     if m == "diagram_figure" or (m == "figure" and t in ("html_katex", "diagram", "drawio", "tikz")):
@@ -772,6 +802,43 @@ def review_mechanism_physics_with_vision(
     except Exception as exc:
         logger.exception("Mechanism physics vision audit failed for %s", png_path.name)
         return 2, [{"code": "vision_request_error", "severity": "info", "description": f"Physics review unavailable: {type(exc).__name__}"}]
+
+
+def review_mechanism_draft_with_vision(
+    png_path: Path,
+    *,
+    topic: str = "",
+    paper_excerpt: str = "",
+    width_mm: float = 160.0,
+    config: VisionEndpointConfig | None = None,
+    app_paths: AppPaths | None = None,
+    ws: Any = None,
+    http_client: httpx.Client | None = None,
+    sleep_fn: Callable[[float], None] = time.sleep,
+) -> tuple[int, list[dict[str, Any]]]:
+    """Audit a monochrome grey-box clay draft (`draft.png`) for pure 3D geometry, alignment, support, and occlusion."""
+    if not png_path.is_file():
+        return 2, [{"code": "missing_png", "severity": "info", "description": f"PNG not found: {png_path}"}]
+
+    cfg = config or resolve_vision_config(app_paths, ws=ws)
+    if cfg is None:
+        return 2, [{"code": "vision_unconfigured", "severity": "info", "description": "Vision API endpoint/key not configured."}]
+
+    image_b64, mime_type = encode_image_for_vision(png_path)
+    meta_str = json.dumps({"mode": "mechanism_draft_clay", "topic": topic[:180], "width_mm": width_mm}, ensure_ascii=False)
+    excerpt_block = f"\nPaper physics & structure excerpt:\n{paper_excerpt[:1800]}" if paper_excerpt else ""
+    prompt = f"{_MECHANISM_DRAFT_CLAY_REVIEW_PROMPT}\nMetadata: {meta_str}{excerpt_block}"
+
+    try:
+        call = _call_anthropic_vision if cfg.api_type == "anthropic-messages" else _call_openai_vision
+        code, findings = call(cfg, image_b64, mime_type, prompt, client=http_client, sleep_fn=sleep_fn)
+        if code == 2 and any(item.get("code") == "vision_truncated" for item in findings):
+            prompt += "\nReturn only the complete required JSON. Keep descriptions concise. Omit notes."
+            return call(cfg, image_b64, mime_type, prompt, max_tokens=2400, client=http_client, sleep_fn=sleep_fn)
+        return code, findings
+    except Exception as exc:
+        logger.exception("Mechanism clay-draft vision audit failed for %s", png_path.name)
+        return 2, [{"code": "vision_request_error", "severity": "info", "description": f"Clay draft review unavailable: {type(exc).__name__}"}]
 
 
 _PROOFREAD_FIDELITY_PROMPT = (

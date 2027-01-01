@@ -25,6 +25,7 @@ from core.figures.figure_history import (
 )
 from core.figures.figure_match import load_templates
 from core.figures.html_export import check_pdf_geometry, export_html_to_pdf
+from core.figures.iso_kit import load_matching_iso_audit
 from core.figures.palette_engine import render_icons_catalog_markdown
 from core.figures.plan_contract import _extract_recipe_code_for_bundle
 from core.figures.scene_renderer import export_scene_to_pdf
@@ -90,6 +91,8 @@ _WEAK_VISION_MODEL_HINTS: tuple[str, ...] = (
 
 BACKUP_ARTIFACT_FILES: tuple[str, ...] = (
     "picture.html",
+    "build_svg.py",
+    "iso_audit.json",
     "plot.py",
     "diagram.tex",
     "picture.pdf",
@@ -232,6 +235,7 @@ def stage_sandbox_files(
         "cmap_id": color_ctx.cmap_id,
         "custom_cmap_stops": list(color_ctx.cmap_stops),
         "config_dir": str(color_ctx.config_dir.resolve()) if color_ctx.config_dir else "",
+        "ws_root": str(ws.root.resolve()),
         "work_dir": str(ws.work_dir.resolve()),
         "repo_root": str(_FIGURES_MODULE_DIR.parents[1].resolve()),
         "max_aspect_ratio": 1.15 if kind == "experiment" else 1.08,
@@ -249,6 +253,7 @@ def stage_sandbox_files(
         "has_current_html": False,
         "has_icons_guide": False,
         "has_svg25d_guide": False,
+        "has_iso_kit": False,
     }
     if template_id:
         tpl_html = _FIGURES_MODULE_DIR / "html_templates" / f"{template_id}.html"
@@ -271,6 +276,10 @@ def stage_sandbox_files(
         if guide_txt:
             (wdir / "SVG_25D_CRAFT_GUIDE.md").write_text(guide_txt, encoding="utf-8")
             flags["has_svg25d_guide"] = True
+        iso_kit_src = _FIGURES_MODULE_DIR / "iso_kit.py"
+        if iso_kit_src.is_file():
+            shutil.copy2(iso_kit_src, wdir / "iso_kit.py")
+            flags["has_iso_kit"] = True
     if chart_template_script and chart_template_script.is_file():
         raw_chart_code = chart_template_script.read_text(encoding="utf-8-sig", errors="replace")
         if len(raw_chart_code) > 10_000:
@@ -576,6 +585,24 @@ def run_persistent_artist_turn(
         )
 
     hdir.mkdir(parents=True, exist_ok=True)
+    # Enrich printpage_cfg.json with app_root / topic / draft_vision_assist for two-step --draft clay pre-inspection.
+    cfg_file = wdir / "printpage_cfg.json"
+    if cfg_file.is_file():
+        try:
+            import json as _json
+
+            cfg_data = _json.loads(cfg_file.read_text(encoding="utf-8"))
+            if isinstance(cfg_data, dict):
+                cfg_data["app_root"] = str(app_paths.root.resolve())
+                cfg_data["ws_root"] = str(ws.root.resolve())
+                if topic:
+                    cfg_data["topic"] = topic
+                cfg_data["draft_vision_assist"] = bool(
+                    kind == "mechanism" and render_engine == "svg25d" and not strong_vis_fn(route)
+                )
+                atomic_write_json(cfg_file, cfg_data)
+        except Exception:
+            pass
     extra_env = color_ctx.to_env_dict()
     session_start = time.monotonic()
 
@@ -747,7 +774,29 @@ def run_persistent_artist_turn(
             if exp.ok and pic_pdf.is_file():
                 round_ok = True
                 best_geom = geom_check_fn(pic_pdf, expected_width_mm=width_mm)
-                best_dom = exp.dom_audit or {}
+                best_dom = dict(exp.dom_audit or {})
+                iso_issues = load_matching_iso_audit(pic_html) if out_kind == "svg25d" else []
+                try:
+                    if out_kind == "svg25d" and 'class="fig draft-clay"' in pic_html.read_text(encoding="utf-8", errors="replace"):
+                        iso_issues = [
+                            {
+                                "code": "draft_mode_left_on",
+                                "severity": "blocker",
+                                "description": (
+                                    "picture.html is still in clay draft mode (class='fig draft-clay'); "
+                                    "re-run 'python build_svg.py' without --draft to render final colors and labels."
+                                ),
+                            },
+                            *iso_issues,
+                        ]
+                except OSError:
+                    pass
+                if iso_issues:
+                    merged_dom_issues = list(best_dom.get("issues") or [])
+                    merged_dom_issues.extend(iso_issues)
+                    best_dom["issues"] = merged_dom_issues
+                    if any(i.get("severity", "major") != "info" for i in iso_issues):
+                        best_dom["ok"] = False
                 stray_nums = scan_pdf_stray_numbers(pic_pdf, ref_texts) if ref_texts else []
                 combined = list(best_geom.get("issues") or []) + list(best_dom.get("issues") or [])
                 for b in [i for i in combined if i.get("severity", "major") != "info"][:6]:
