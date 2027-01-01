@@ -30,7 +30,10 @@ from core.figures.vision_client import resolve_secondary_vision_config, resolve_
 from core.runner.provider_credentials import (
     ROUTE_SLOTS,
     effective_slot_provider,
+    read_env_value,
+    read_workspace_env_secret,
     resolve_route_credential,
+    resolve_slot_card_credential,
 )
 from core.runner.task_registry import TaskRegistry
 from core.runner.zcode_runner import TurnResult
@@ -115,6 +118,42 @@ def _collect_engine_secrets(engine: Any) -> list[str]:
                 continue
             if cfg is not None:
                 cleaned = str(cfg.api_key or "").strip()
+                if len(cleaned) >= _MIN_REDACT_SECRET_LEN:
+                    secrets.add(cleaned)
+
+        # Always collect configured Vision secrets even when VISION_DISABLE=1 or vision.enabled=False.
+        for env_key in ("VISION_API_KEY", "VISION_SECONDARY_API_KEY"):
+            for candidate in (
+                read_workspace_env_secret(ws_env, env_key),
+                read_env_value(env_key, app_paths.env_file, fallback_environ=False),
+                os.environ.get(env_key, ""),
+            ):
+                cleaned = str(candidate or "").strip()
+                if len(cleaned) >= _MIN_REDACT_SECRET_LEN:
+                    secrets.add(cleaned)
+        vis = getattr(profile, "vision", None)
+        if vis is not None:
+            for slot_name, api_type, base_url in (
+                ("vision", getattr(vis, "api_type", ""), getattr(vis, "base_url", "")),
+                (
+                    "visionSecondary",
+                    getattr(vis, "secondary_api_type", ""),
+                    getattr(vis, "secondary_base_url", ""),
+                ),
+            ):
+                if not str(base_url or "").strip():
+                    continue
+                try:
+                    card_key = resolve_slot_card_credential(
+                        app_paths,
+                        profile,
+                        slot_name,
+                        str(api_type or "openai-chat-completions"),
+                        str(base_url).strip(),
+                    )
+                except (ValueError, OSError):
+                    continue
+                cleaned = str(card_key or "").strip()
                 if len(cleaned) >= _MIN_REDACT_SECRET_LEN:
                     secrets.add(cleaned)
 
