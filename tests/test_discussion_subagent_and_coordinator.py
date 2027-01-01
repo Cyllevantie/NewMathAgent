@@ -120,14 +120,22 @@ def test_discussion_fork_fallback_chain_readonly_tools_and_epoch_reuse(tmp_path:
     assert "Grep" not in calls[0]["disallowed_tools"]
     assert calls[0]["disallowed_tools"] == READ_ONLY_DISCUSSION_DISALLOWED_TOOLS
 
-    # 2. Second turn reuses the same epoch via --resume with per-request override.
-    r2 = sub.chat(DiscussionRequest(message="展开说明第二问约束", model_override="claude-sonnet-5", effort_override="high"))
+    # 2. Second turn on the same model reuses the same epoch via --resume with effort override.
+    r2 = sub.chat(DiscussionRequest(message="展开说明第二问约束", effort_override="high"))
     assert r2.ok is True
     assert r2.reused_epoch is True
     assert r2.epoch_id == r1.epoch_id
-    assert r2.model_id == "claude-sonnet-5"
+    assert r2.model_id == "deepseek-v4-flash"
     assert r2.effort == "high"
     assert calls[1]["resume_session_id"] == "sess_u1"
+
+    # 2b. Switching to a different model_override starts a fresh isolated epoch rather than cross-model --resume.
+    r2b = sub.chat(DiscussionRequest(message="换用主模型复核第二问约束", model_override="claude-sonnet-5", effort_override="high"))
+    assert r2b.ok is True
+    assert r2b.reused_epoch is False
+    assert r2b.epoch_id != r1.epoch_id
+    assert r2b.model_id == "claude-sonnet-5"
+    assert r2b.effort == "high"
 
     # Active-Discussion Lock prevents premature eviction on background stage advance.
     assert sub.has_active_discussion_lock() is True
@@ -140,8 +148,8 @@ def test_discussion_fork_fallback_chain_readonly_tools_and_epoch_reuse(tmp_path:
     assert not cloned_home.exists()
     assert sub.load_epoch() is None
     assert "chat_memory" or WorkspaceStore(ws).read_chat_memory()
-    assert f"Epoch `{r1.epoch_id}`" in WorkspaceStore(ws).read_chat_memory()
-    assert len(WorkspaceStore(ws).read_chat_history()) == 4
+    assert f"Epoch `{r2b.epoch_id}`" in WorkspaceStore(ws).read_chat_memory()
+    assert len(WorkspaceStore(ws).read_chat_history()) == 6
 
     # 3. U2 running WITH a Turn checkpoint -> clones Turn checkpoint.
     u2_ckpt_src = _seed_home(ws.zcode_home_dir / "u2_src", "u2-turn-1")
@@ -151,7 +159,7 @@ def test_discussion_fork_fallback_chain_readonly_tools_and_epoch_reuse(tmp_path:
     r3 = sub.chat(DiscussionRequest(message="当前建模方向我想换鲁棒优化"))
     assert r3.base_source == "turn_checkpoint"
     assert r3.base_unit == "U2"
-    assert (calls[2]["home_dir"] / ".zcode" / "sessions" / "marker.txt").read_text(encoding="utf-8") == "u2-turn-1"
+    assert (calls[3]["home_dir"] / ".zcode" / "sessions" / "marker.txt").read_text(encoding="utf-8") == "u2-turn-1"
     sub.recycle_epoch(reason="test_cleanup")
 
     # 4. U3 running WITHOUT Turn checkpoint -> falls back to previous completed unit (U1).

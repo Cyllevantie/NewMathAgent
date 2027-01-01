@@ -126,16 +126,8 @@ class WorkspaceStore:
             default_factory=SessionRegistryData,
         )
 
-    def save_sessions(self, data: SessionRegistryData) -> Path:
-        with self._lock:
-            return save_validated_json(self.ws.session_registry_json, data)
-
     def load_pin_anchors(self) -> PinAnchors:
         return load_validated_json(self.ws.pin_anchors_json, PinAnchors, default_factory=PinAnchors)
-
-    def save_pin_anchors(self, anchors: PinAnchors) -> Path:
-        with self._lock:
-            return save_validated_json(self.ws.pin_anchors_json, anchors)
 
     def inspect_lock(self) -> RunLockStatus:
         return inspect_run_lock(self.ws)
@@ -249,7 +241,23 @@ class WorkspaceStore:
                     if isinstance(dp_exec, dict) and str(dp_exec.get("patch_job_id") or "") == patch_job_id:
                         target_idx = idx
                         break
-            if target_idx < 0:
+                # Only allow initial binding onto an unbound direct_local_patch event of the exact epoch;
+                # never fall back to overwriting an arbitrary latest assistant event or a different job.
+                if target_idx < 0 and epoch_id:
+                    for idx in range(len(parsed) - 1, -1, -1):
+                        item = parsed[idx]
+                        if not isinstance(item, dict) or item.get("role") != "assistant":
+                            continue
+                        if str(item.get("epoch_id") or "") != epoch_id:
+                            continue
+                        if item.get("action") != "direct_local_patch" and not item.get("direct_patch"):
+                            continue
+                        dp_exec = item.get("direct_patch_execution")
+                        if isinstance(dp_exec, dict) and str(dp_exec.get("patch_job_id") or ""):
+                            continue
+                        target_idx = idx
+                        break
+            else:
                 for idx in range(len(parsed) - 1, -1, -1):
                     item = parsed[idx]
                     if not isinstance(item, dict) or item.get("role") != "assistant":
@@ -350,12 +358,6 @@ class WorkspaceStore:
             return path.read_text(encoding="utf-8", errors="replace").strip()
         except OSError:
             return ""
-
-    def write_chat_memory(self, markdown: str) -> Path:
-        """Atomically overwrite .workspace/chat_memory.md."""
-        with self._lock:
-            content = markdown.replace("\r\n", "\n").strip()
-            return atomic_write_text(self.ws.chat_memory_md, (content + "\n") if content else "")
 
     def append_chat_memory_summary(
         self,

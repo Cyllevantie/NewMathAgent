@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Iterable
 
 from core.contracts.schemas import DecisionsLedger
+from core.contracts.state_io import CorruptStateFileError, backup_corrupt_file
 from core.workspace.citation_versions import intake_digest
 from core.workspace.paths import WorkspacePaths
 from lib.validators.check_data_freeze import SECTIONS
@@ -191,19 +192,6 @@ def upstream_paths(ws: WorkspacePaths, unit: str) -> list[str]:
     ]
 
 
-def package_snapshot(ws: WorkspacePaths) -> str:
-    """Retry a lost verification response without replacing an intact delivery."""
-    if not any(ws.deliverable_paper_dir.glob("*.pdf")):
-        return ""
-    paths = files_under([ws.deliverable_paper_dir, ws.deliverable_ai_statement_dir,
-                         ws.deliverable_support_dir, ws.deliverable_other_dir])
-    if ws.project_json.is_file():
-        meta = json.loads(ws.project_json.read_text(encoding="utf-8-sig"))
-        if meta.get("output_dir"):
-            return ""  # An external mirror can change independently of the workspace.
-    return hash_files(ws, paths, {"type": "delivery"})
-
-
 def output_hash(ws: WorkspacePaths, unit: str) -> str:
     """Include final deliverables when deciding if a delivery may be reused."""
     files = _upstream_unit_files(ws, unit)
@@ -232,7 +220,18 @@ def input_fingerprints(ws: WorkspacePaths, unit: str, decisions: DecisionsLedger
     for prev in prior:
         paths.extend(_upstream_unit_files(ws, prev))
     if ws.project_json.is_file():
-        meta = json.loads(ws.project_json.read_text(encoding="utf-8"))
+        try:
+            meta = json.loads(ws.project_json.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError) as exc:
+            backup = backup_corrupt_file(ws.project_json)
+            raise CorruptStateFileError(ws.project_json, backup_path=backup, cause=exc) from exc
+        if not isinstance(meta, dict):
+            backup = backup_corrupt_file(ws.project_json)
+            raise CorruptStateFileError(
+                ws.project_json,
+                backup_path=backup,
+                cause=ValueError("project.json must contain a JSON object."),
+            )
         parameters["contest"] = meta.get("contest_profile")
     parameters["decisions"] = [
         d.model_dump(mode="json") for d in decisions.entries if d.unit in (*prior, unit)

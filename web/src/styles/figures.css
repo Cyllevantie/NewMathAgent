@@ -930,7 +930,7 @@
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 120;
+  z-index: var(--z-float-preview);
 }
 
 .float-preview-win {
@@ -1098,7 +1098,7 @@
   display: none;
   flex-direction: column;
   gap: 2px;
-  z-index: 220;
+  z-index: var(--z-fig-export-menu);
 }
 
 .wb-export-menu.open {
@@ -2181,7 +2181,7 @@
   display: none;
   flex-direction: column;
   gap: 8px;
-  z-index: 210;
+  z-index: var(--z-popover);
 }
 
 .wb-pal-popover.open {
@@ -2246,7 +2246,7 @@
 }
 
 .cands-modal-backdrop {
-  z-index: 165;
+  z-index: var(--z-modal);
 }
 
 .cands-modal {

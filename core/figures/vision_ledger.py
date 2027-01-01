@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from core.contracts.schemas import utc_now_iso
+from core.workspace.locks import workspace_lock_for
 from lib.utils.atomic_write import atomic_write_json
 
 
@@ -34,12 +35,13 @@ class VisionLedger:
 
     def __init__(self, ledger_path: Path) -> None:
         self.path = ledger_path.resolve()
+        self._lock = workspace_lock_for(self.path)
 
     def _load(self) -> dict[str, Any]:
         if not self.path.is_file():
             return {"schema_version": 1, "entries": {}}
         try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
+            data = json.loads(self.path.read_text(encoding="utf-8-sig"))
             if isinstance(data, dict) and isinstance(data.get("entries"), dict):
                 return data
         except (OSError, ValueError):
@@ -51,9 +53,10 @@ class VisionLedger:
 
     def lookup(self, digest: str) -> dict[str, Any] | None:
         """Return a cached inspection for the exact review digest if present."""
-        data = self._load()
-        hit = data["entries"].get(digest)
-        return dict(hit) if isinstance(hit, dict) else None
+        with self._lock:
+            data = self._load()
+            hit = data["entries"].get(digest)
+            return dict(hit) if isinstance(hit, dict) else None
 
     def record(
         self,
@@ -66,16 +69,17 @@ class VisionLedger:
         vision_checked: bool = False,
     ) -> dict[str, Any]:
         """Store one figure inspection verdict keyed by SHA256 digest."""
-        data = self._load()
-        entry = {
-            "fig_id": fig_id,
-            "sha256": digest,
-            "exit_code": int(exit_code),
-            "issues": issues,
-            "reviewer": reviewer,
-            "vision_checked": bool(vision_checked),
-            "updated_at": utc_now_iso(),
-        }
-        data["entries"][digest] = entry
-        self._save(data)
-        return entry
+        with self._lock:
+            data = self._load()
+            entry = {
+                "fig_id": fig_id,
+                "sha256": digest,
+                "exit_code": int(exit_code),
+                "issues": issues,
+                "reviewer": reviewer,
+                "vision_checked": bool(vision_checked),
+                "updated_at": utc_now_iso(),
+            }
+            data["entries"][digest] = entry
+            self._save(data)
+            return entry

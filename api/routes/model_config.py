@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-import logging
-import os
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
@@ -19,18 +16,25 @@ from api.services.provider_credentials import (
     API_SCOPE_NAME,
     CredentialScopeError,
     profile_provider_scope,
-    read_profile_credential,
     read_route_credentials_status,
-    resolve_request_credential,
     validate_profile_routes,
 )
 from api.services.model_cards_service import (
     hydrate_slot_card_capabilities,
-    read_card_credential_for_request,
     resolve_slot_cards_for_profile_save,
 )
 from api.services.model_discovery import discover_models
-from api.services.profile_transaction import save_profile_transaction, save_workspace_profile_transaction
+from api.services.model_probe_service import (
+    InvalidProviderUrlError,
+    ProbeConflictError,
+    resolve_profile_probe_credential,
+    run_connectivity_probe,
+)
+from api.services.profile_transaction import (
+    delete_workspace_profile_transaction,
+    save_profile_transaction,
+    save_workspace_profile_transaction,
+)
 from core.contracts.app_paths import AppPaths
 from core.contracts.state_io import CorruptStateFileError
 from core.contracts.schemas import (
@@ -50,13 +54,11 @@ from core.runner.profile_router import (
     resolve_context_limits,
     resolve_effort_table,
     resolve_model_capabilities,
-    resolve_unit_route,
 )
-from core.runner.provider_credentials import effective_slot_provider, resolve_route_credential, resolve_slot_card_credential
+from core.runner.provider_credentials import effective_slot_provider, resolve_slot_card_credential
 from core.runner.zcode_runner import detect_zcode_runtime
 from lib.utils.env_file import read_env_pair
 
-logger = logging.getLogger(__name__)
 router = APIRouter(tags=["model_config"])
 
 
@@ -81,15 +83,6 @@ def _engine_info(paths: AppPaths) -> tuple[EngineMode, str]:
         return resolved.engine_mode, resolved.source
     except FileNotFoundError:
         return "stock_fallback", "unavailable"
-
-
-def _scoped_profile_key(profile: ModelProfile, paths: AppPaths, *, required: bool = True) -> str:
-    try:
-        return read_profile_credential(paths, profile, required=required)
-    except CredentialScopeError as exc:
-        if required:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
-        return ""
 
 
 def _build_profile_response(profile: ModelProfile, paths: AppPaths, *, ws: Any = None) -> dict[str, Any]:
@@ -188,50 +181,21 @@ def _probe_profile(body: DiscoverModelsRequest, request: Request) -> tuple[Model
 def _request_key(
     body: DiscoverModelsRequest, profile: ModelProfile, paths: AppPaths, ws_env: Path | None = None,
 ) -> str:
-    from lib.utils.env_file import read_env_value
-
     try:
-        validate_provider_url(body.provider_base_url)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    try:
-        if not body.api_key.strip() and body.card_id.strip():
-            return read_card_credential_for_request(
-                paths,
-                body.card_id.strip(),
-                body.api_type,
-                body.provider_base_url,
-                "",
-            )
-        slot_raw = str(body.route_slot or "").strip()
-        if slot_raw in ("vision", "visionSecondary"):
-            if body.api_key.strip():
-                return body.api_key.strip()
-            env_name = {
-                "vision": "VISION_API_KEY",
-                "visionSecondary": "VISION_SECONDARY_API_KEY",
-            }[slot_raw]
-            stored = read_env_value(env_name, ws_env or paths.env_file, fallback_environ=False)
-            saved_type, saved_url = {
-                "vision": (profile.vision.api_type or profile.provider.api_type,
-                           profile.vision.base_url or profile.provider.base_url),
-                "visionSecondary": (profile.vision.secondary_api_type, profile.vision.secondary_base_url),
-            }[slot_raw]
-            if (stored and saved_type == body.api_type
-                    and saved_url.strip().rstrip("/") == body.provider_base_url.strip().rstrip("/")):
-                return stored
-            if slot_raw != "vision":
-                raise CredentialScopeError("请先填写该接口的 API Key。")
-            slot_raw = "primary"
-        if ws_env is not None and not body.api_key.strip():
-            return resolve_route_credential(
-                paths, profile, body.api_type, body.provider_base_url,
-                route_slot=slot_raw or "primary", ws_env_file=ws_env,
-            )
-        key, _ = resolve_request_credential(
-            paths, profile, body.api_type, body.provider_base_url, body.api_key, route_slot=slot_raw,
+        return resolve_profile_probe_credential(
+            paths,
+            profile,
+            api_type=body.api_type,
+            base_url=body.provider_base_url,
+            api_key=body.api_key,
+            route_slot=body.route_slot,
+            card_id=body.card_id,
+            ws_env=ws_env,
         )
-        return key
+    except InvalidProviderUrlError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except CorruptStateFileError as exc:
+        raise corrupt_http_error(exc) from exc
     except (CredentialScopeError, ValueError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -259,54 +223,29 @@ def post_discover_models(body: DiscoverModelsRequest, request: Request) -> dict[
 
 @router.post("/api/model_config/test")
 def post_test_model_connection(body: DiscoverModelsRequest, request: Request) -> dict[str, Any]:
-    from core.runner.zcode_runner import TEXT_ONLY_DISALLOWED_TOOLS, ZCodeRunner
-
     paths = _app_paths(request)
     if not body.model_id.strip():
         raise HTTPException(status_code=400, detail="请填写模型 ID 后再测试。")
     saved_profile, ws_env = _probe_profile(body, request)
-    profile = saved_profile.model_copy(deep=True)
-    key = _request_key(body, profile, paths, ws_env)
-    profile.provider.base_url = body.provider_base_url
-    profile.provider.api_type = body.api_type  # type: ignore[assignment]
-    profile.provider.model_id = body.model_id.strip()
-    profile.unit_model_overrides.clear()
-    profile.effort_by_unit["U1"] = "low"
+    key = _request_key(body, saved_profile, paths, ws_env)
     coordinator = getattr(request.app.state, "run_coordinator", None)
-    op = (
-        coordinator.begin_operation("__global__", "model_test", exclusive=False, emit_sse=False)
-        if coordinator is not None
-        else None
-    )
     try:
-        runner = ZCodeRunner(app_paths=paths)
-        route = resolve_unit_route(profile, "U1", engine_mode=runner.engine_mode,
-                                   builtin_path=paths.builtin_provider_config)
-        with TemporaryDirectory(prefix="nma_check_") as temp_dir:
-            turn = runner.run_turn(
-                prompt="Return only the word OK. No tools.", work_dir=Path(temp_dir) / "work",
-                home_dir=Path(temp_dir) / "session", api_key=key, route=route, timeout_s=45,
-                proxy=body.proxy or profile.proxy, disallowed_tools=TEXT_ONLY_DISALLOWED_TOOLS,
-                cancel_event=op.cancel_event if op is not None else None,
-                on_process_start=op.register_pid if op is not None else None,
-                on_process_exit=op.unregister_pid if op is not None else None,
-            )
-    except (OSError, RuntimeError, ValueError):
-        if coordinator is not None and op is not None:
-            coordinator.end_operation(op, ok=False, emit_sse=False)
-        logger.exception("Model connection test failed for model=%s", body.model_id)
-        return {
-            "ok": False,
-            "error_code": "model_test_start_failed",
-            "error": "无法启动模型测试，请检查运行环境与连接设置。",
-        }
-    ok = not turn.failed and turn.exit_code == 0 and bool(turn.response_text.strip())
-    if coordinator is not None and op is not None:
-        coordinator.end_operation(op, ok=ok, cancelled=bool(getattr(turn, "cancelled", False)), emit_sse=False)
-    return {
-        "ok": ok, "model_id": profile.provider.model_id,
-        "error": "" if ok else "所选模型未返回有效回复，请检查模型名、协议、权限或网络。",
-    }
+        return run_connectivity_probe(
+            paths=paths,
+            base_profile=saved_profile,
+            base_url=body.provider_base_url,
+            api_type=body.api_type,
+            model_id=body.model_id,
+            api_key=key,
+            proxy=body.proxy or saved_profile.proxy,
+            coordinator=coordinator,
+            temp_prefix="nma_check_",
+            log_context="Model connection test",
+            include_detail=False,
+            include_error_code=True,
+        )
+    except ProbeConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.get("/api/model_profile")
@@ -449,8 +388,7 @@ def delete_workspace_model_profile(project_id: str, request: Request) -> dict[st
     """Remove a workspace's custom model profile override so it reverts to global default settings."""
     _, ws, _ = require_workspace(request, project_id)
     paths = _app_paths(request)
-    ws.model_profile_json.unlink(missing_ok=True)
-    ws.env_file.unlink(missing_ok=True)
+    delete_workspace_profile_transaction(ws)
     profile = _load_profile_or_500(paths)
     return {
         **_build_profile_response(profile, paths),

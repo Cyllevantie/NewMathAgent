@@ -267,8 +267,17 @@ describe("stage transitions", () => {
       unit: "U2", status: "unavailable", error: "timeout",
     });
     assert.equal(paused.status, "paused");
-    assert.equal(paused.messages.at(-1).live, false);
-    assert.equal(paused.messages.at(-1).logs.at(-1).text, "timeout");
+    const stepCard = [...paused.messages].reverse().find((m) => m.type === "steps");
+    assert.ok(stepCard);
+    assert.equal(stepCard.live, false);
+    assert.equal(stepCard.logs.at(-1).text, "timeout");
+    assert.equal(paused.messages.at(-1).type, "agent");
+    assert.equal(paused.messages.at(-1).isError, true);
+    assert.match(paused.messages.at(-1).text, /timeout/);
+    const dup = workspaceSync.applyWorkspaceSseEvent(paused, "unit_status", {
+      unit: "U2", status: "unavailable", error: "timeout",
+    });
+    assert.equal(dup.messages.filter((m) => m.type === "agent" && m.isError).length, 1);
     const original = globalThis.fetch;
     const requests = [];
     try {

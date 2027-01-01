@@ -569,7 +569,8 @@ def get_tool_specs() -> list[ToolSpec]:
                 },
             },
             handler=handle_pick_figure_template,
-            is_write=False,
+            is_write=True,
+            lock_key_fn=lambda _a: "figure_template_refs",
         ),
         ToolSpec(
             name="mcp_render_html_figure",
@@ -601,7 +602,11 @@ def get_tool_specs() -> list[ToolSpec]:
         ),
         ToolSpec(
             name="mcp_paperdraw_parallel",
-            description="Dual-vector physical/geometric mechanism figure engine (kind='mechanism', Python Matplotlib + XeLaTeX/TikZ auto-scored) and designed table renderer (action='table'). Do NOT use for flowcharts (adapt staged HTML templates directly with mcp_render_html_figure instead).",
+            description=(
+                "Multi-vector physical/geometric mechanism figure engine (kind='mechanism', 3-engine pool: Python Matplotlib, "
+                "XeLaTeX/TikZ, and Flat-2.5D HTML+SVG+KaTeX with smart 2-slot pairing & physical plausibility vision audit) "
+                "and designed table renderer (action='table'). Do NOT use for flowcharts (adapt staged HTML templates directly with mcp_render_html_figure instead)."
+            ),
             input_schema={
                 "type": "object",
                 "properties": {
@@ -617,7 +622,7 @@ def get_tool_specs() -> list[ToolSpec]:
                     "caption": {"type": "string"},
                     "context": {"type": "string"},
                     "reference_template_id": {"type": "string"},
-                    "render_engine": {"type": "string", "enum": ["auto", "python", "tikz"], "default": "auto"},
+                    "render_engine": {"type": "string", "enum": ["auto", "python", "tikz", "svg25d"], "default": "auto"},
                     "palette": {"type": "string"},
                     "cmap": {"type": "string"},
                     "width_mm": {"type": "number"},

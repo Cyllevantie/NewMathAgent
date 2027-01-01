@@ -58,6 +58,19 @@ logger = logging.getLogger(__name__)
 _CONFLICT = "结论与重大或阻断问题矛盾，需复核。"
 
 
+def is_transient_model_request_failure(text: str) -> bool:
+    """Match transient stream/request failures across judge retry and lifecycle checks."""
+    low = (text or "").strip().lower()
+    if not low:
+        return False
+    return (
+        low.startswith("model request failed")
+        or "connection lost mid-reply" in low
+        or "empty reply" in low
+        or "emitted 'error' event on socket" in low
+    )
+
+
 def review_format_problem(name: str, issues: list[JudgeIssue], summary: str) -> str:
     """Identify correctable responses without turning a process failure into a model defect."""
     findings = [i for i in issues if i.track == name]
@@ -553,7 +566,10 @@ class IndependentJudgeRunner:
                         runtime_error_tracks += 1
                     is_req_fail = (
                         is_runtime
-                        and (message == "Model request failed." or "empty reply" in (message or "").lower())
+                        and (
+                            is_transient_model_request_failure(message)
+                            or is_transient_model_request_failure(issues[0].description)
+                        )
                         and not _is_provider_outage_text(message)
                         and not _is_provider_outage_text(issues[0].description)
                     )
@@ -786,31 +802,10 @@ class IndependentJudgeRunner:
         )
 
     def _u5_contest_identity(self) -> tuple[str, str]:
-        """Return (template, language) from paper structure or workspace profile."""
-        template = language = ""
-        paths = [
-            self.ws.paper_dir / "structure.json",
-            self.ws.task_contract_json,
-            self.ws.project_json,
-            self.ws.root / "runtime" / "effective_profile.json",
-        ]
-        for path in paths:
-            try:
-                data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
-            except (OSError, ValueError):
-                continue
-            if not isinstance(data, dict):
-                continue
-            profile = data.get("contest_profile") if isinstance(data.get("contest_profile"), dict) else data
-            if not template:
-                template = str(profile.get("template") or profile.get("contest_id") or "").strip()
-            if not language:
-                language = str(profile.get("language") or profile.get("lang") or "").strip()
-            if template and language:
-                break
-        if not language and template in ("mcm", "apmcm"):
-            language = "en"
-        return template, language
+        """Return (template, language) from the unified contest identity resolver."""
+        from lib.paper_profile import resolve_contest_identity
+
+        return resolve_contest_identity(self.ws.work_dir, project_json=self.ws.project_json, default_lang="")
 
     def run_u5_judge_wave2(self, *, round_index: int = 1, resume: bool = False) -> JudgeVerdict:
         """Gate 3 Wave 2 (U5, fresh read-only): style, compliance, and presentation bound to subject_digest."""

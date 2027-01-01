@@ -528,6 +528,14 @@ def handle_register_citation(ctx: MCPBridgeContext, args: dict[str, Any], *,
                         "error": "Existing record needs verification with its original cite_key."}
             return _registered(entries, duplicate, cached=cached, reused=True,
                                hint=f"该文献已登记，请引用已有键 {duplicate['cite_key']}。")
+        if ctx.unit == "U5" and existing is not None:
+            return _registered(
+                entries,
+                existing,
+                cached=cached,
+                reused=True,
+                hint=f"该文献已登记，U5 复用已有只读记录 {existing.get('cite_key', cite_key)}，不改写上游台账。",
+            )
         previous = existing or {}
         lang = str(args.get("lang") or previous.get("lang") or "").strip().lower()
         entry = LiteratureEntry(

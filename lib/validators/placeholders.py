@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from lib.utils.tex import strip_tex_comment
+
 PLACEHOLDER_RE = re.compile(r"<(?![^<>\n]*[\\$])[A-Za-z\u4e00-\u9fff][^<>\n{}]{0,58}?>")
 
 
@@ -26,17 +28,6 @@ def find_placeholders(text: str) -> list[tuple[int, str]]:
 
 def has_placeholder(text: str) -> bool:
     return bool(PLACEHOLDER_RE.search(str(text or "")))
-
-
-def strip_tex_comment(line: str) -> str:
-    out: list[str] = []
-    i = 0
-    while i < len(line):
-        if line[i] == "%" and (i == 0 or line[i - 1] != "\\"):
-            break
-        out.append(line[i])
-        i += 1
-    return "".join(out)
 
 
 def scan_files(paths: list[Path], root: Path | None = None) -> list[tuple[str, int, str]]:

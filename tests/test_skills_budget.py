@@ -35,6 +35,7 @@ UNIT_SKILLS = (
     ("u3_solve", 8192),
     ("u4_figure", 8192),
     ("u5_write", 6144),
+    ("u5_write_en", 8192),
 )
 
 
@@ -81,6 +82,22 @@ def test_loaded_unit_skill_includes_shared_discipline_content() -> None:
     prompt_text = engine._load_skill_text("U5")
 
     assert "严禁编造计算结果" in prompt_text
+
+
+def test_u1_to_u4_do_not_inline_u5_writing_craft_and_stay_compact() -> None:
+    """U1-U4 must only inline explicit @include directives and never pull in U5 writing_craft."""
+    engine = object.__new__(OrchestratorEngine)
+    engine.app_paths = AppPaths.default()
+
+    for unit, max_expanded in (("U1", 12_000), ("U2", 12_000), ("U3", 20_000), ("U4", 32_000)):
+        text, files = engine._read_skill(unit)
+        assert "_references/stage_discipline.md" in files
+        assert not any(
+            "writing_craft" in f or f.startswith("_references/writing/") or f.startswith("_references/english/")
+            for f in files
+        ), f"{unit} leaked U5 writing craft files: {files}"
+        expanded_bytes = _prompt_bytes(text.encode("utf-8"))
+        assert expanded_bytes <= max_expanded, f"{unit} expanded skill is {expanded_bytes} B > {max_expanded} B"
 
 
 def test_synthetic_two_question_e2e_u1_to_u5_and_q2_focus_patch(tmp_path: Path) -> None:

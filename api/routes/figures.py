@@ -2,25 +2,28 @@
 
 from __future__ import annotations
 
-import base64
+import inspect
 import mimetypes
 import re
-import threading
-import time
-import uuid
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 import anyio
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
-from api.deps import app_paths, require_workspace, sse_hub
+from api.deps import app_paths, require_workspace, run_coordinator, sse_hub
+from api.services.figure_regen_service import (
+    attach_paper_sync,
+    figure_mutation_guard,
+    get_regeneration_status,
+    list_active_regenerations,
+    start_figure_regeneration,
+)
 from api.services.provider_credentials import read_profile_credential
-from core.workspace.store import WorkspaceStore
 from core.figures.color_context import resolve_effective_color_context
-from core.figures.display_planner import run_display_planner
 from core.figures.figure_history import (
     candidates_root,
     list_figure_candidates,
@@ -35,8 +38,6 @@ from core.figures.palette_engine import (
     load_palettes_catalog,
     save_custom_color_prefs,
 )
-from core.figures.scene_renderer import render_scene_to_svg
-from core.figures.table_studio import render_designed_table
 from core.figures.workbench_service import load_workbench_figure, save_workbench_figure
 from core.runner.profile_router import load_workspace_model_profile
 
@@ -44,27 +45,6 @@ router = APIRouter(tags=["figures"])
 _ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _ARTIST_RE = re.compile(r"^(?:artist_[1-4]|v\d+|wb_\d+)$")
 _ASSET_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}\.png$")
-_REGEN_JOBS_LOCK = threading.Lock()
-_REGEN_JOBS: dict[str, dict[str, Any]] = {}
-
-
-def _sync_regenerated_figure_to_paper(ws: Any, fig_id: str) -> tuple[bool, str]:
-    """Sync the active figure version into the paper (resolving renamed local includes) and rebuild."""
-    from api.services.figure_paper_sync import sync_figure_to_paper
-
-    result = sync_figure_to_paper(ws, fig_id)
-    return bool(result.get("paper_synced")), str(result.get("note") or "")
-
-
-def _attach_paper_sync(ws: Any, fig_id: str, res: dict[str, Any]) -> dict[str, Any]:
-    """Run paper sync after any figure mutation and attach its outcome to the API response."""
-    try:
-        paper_synced, paper_note = _sync_regenerated_figure_to_paper(ws, fig_id)
-    except Exception as exc:  # noqa: BLE001
-        paper_synced, paper_note = False, f"论文源图同步失败：{exc}"
-    res["paper_synced"] = paper_synced
-    res["paper_sync_note"] = paper_note
-    return res
 
 
 class ColorPrefsPayload(BaseModel):
@@ -133,31 +113,6 @@ class CandidateGenerateRequest(BaseModel):
     reference_template_id: str = ""
 
 
-class DisplayPlanRequest(BaseModel):
-    """Trigger whole-paper Display Planner to coordinate figures and designed tables."""
-
-    palette_id: str | None = None
-    cmap_id: str | None = None
-    look_figure_id: str = ""
-    explicit_figures: list[dict[str, Any]] | None = None
-
-
-class DesignedTableRequest(BaseModel):
-    """Render a publication-grade designed table into HTML, vector PDF, PNG, and booktabs LaTeX."""
-
-    table_id: str
-    title: str
-    caption: str = ""
-    columns: list[str]
-    rows: list[list[Any]]
-    higher_is_better: list[bool | None] | None = None
-    inline_bar_cols: list[int] | None = None
-    highlight_rows: list[int] | None = None
-    width_mm: float | None = None
-    palette_id: str | None = None
-    cmap_id: str | None = None
-
-
 def _figures_dir(request: Request) -> Path:
     paths = app_paths(request)
     candidate = paths.root / "core" / "figures"
@@ -185,11 +140,12 @@ def get_figures_catalog(request: Request, include_scenes: bool = True) -> dict[s
     recipes = load_recipes(fig_dir)
     prefs = load_custom_color_prefs(paths.config_dir, fig_dir)
 
+    has_scenes_dir = (fig_dir / "scenes").is_dir()
     flowcharts: list[dict[str, Any]] = []
     for tpl in templates:
         tid = str(tpl.get("id") or "")
         item = {**tpl}
-        if include_scenes and tid:
+        if include_scenes and has_scenes_dir and tid:
             sc = load_template_scene(tid, fig_dir)
             if sc is not None:
                 item["scene"] = sc
@@ -215,17 +171,6 @@ def get_figures_catalog(request: Request, include_scenes: bool = True) -> dict[s
             "recipes": len(recipes),
         },
     }
-
-
-@router.get("/api/figures/scenes/{template_id}")
-def get_flowchart_scene(template_id: str, request: Request) -> dict[str, Any]:
-    """Return the structured DiagramScene v1 JSON for a single flowchart template."""
-    if not _ID_RE.fullmatch(template_id):
-        raise HTTPException(status_code=400, detail="Invalid template_id.")
-    scene = load_template_scene(template_id, _figures_dir(request))
-    if scene is None:
-        raise HTTPException(status_code=404, detail=f"Scene not found: {template_id}")
-    return {"id": template_id, "scene": scene}
 
 
 @router.get("/api/figures/templates/html/{template_id}")
@@ -266,36 +211,6 @@ def get_chart_template_svg(chart_id: str, request: Request) -> Response:
         media_type="image/svg+xml; charset=utf-8",
         headers={"ETag": etag, "Cache-Control": "no-cache"},
     )
-
-
-@router.get("/api/figures/preview/flowchart/{template_id}")
-def preview_flowchart_svg(template_id: str, request: Request, palette: str = "") -> Response:
-    """Render an instant standalone vector preview of one flowchart template (Scene SVG or standalone HTML)."""
-    if not _ID_RE.fullmatch(template_id):
-        raise HTTPException(status_code=400, detail="Invalid template_id.")
-    paths = app_paths(request)
-    fig_dir = _figures_dir(request)
-    scene = load_template_scene(template_id, fig_dir)
-    if scene is None:
-        html_path = (fig_dir / "html_templates" / f"{template_id}.html").resolve()
-        if html_path.is_file():
-            return Response(
-                content=html_path.read_text(encoding="utf-8", errors="replace"),
-                media_type="text/html; charset=utf-8",
-            )
-        raise HTTPException(status_code=404, detail=f"Template not found: {template_id}")
-    ctx = resolve_effective_color_context(palette_id=palette or None, app_paths=paths, respect_env=False)
-    svg = render_scene_to_svg(
-        scene,
-        palette_id=ctx.palette_id,
-        custom_colors=list(ctx.raw_colors),
-        alpha_pct=ctx.alpha_pct,
-        cmap_id=ctx.cmap_id,
-        custom_cmap_stops=list(ctx.cmap_stops),
-        config_dir=paths.config_dir,
-        use_css_vars=False,
-    )
-    return Response(content=svg, media_type="image/svg+xml; charset=utf-8")
 
 
 @router.get("/api/figures/html-assets/{asset_path:path}")
@@ -360,49 +275,58 @@ async def post_workspace_figure_workbench_save(
 ) -> dict[str, Any]:
     """Save edited DiagramScene, HTML live edits, or data-chart overlay/styles back to work/figures/ with an undo snapshot."""
     _, ws, _ = require_workspace(request, project_id)
+    coordinator = run_coordinator(request)
     paths = app_paths(request)
-    ctx = resolve_effective_color_context(
-        palette_id=body.palette_id or None,
-        custom_colors=body.custom_colors,
-        alpha_pct=body.alpha_pct,
-        cmap_id=body.cmap_id or None,
-        custom_cmap_stops=body.custom_cmap_stops,
+    with _tracked_figure_mutation(
+        coordinator=coordinator,
+        project_id=project_id,
         ws=ws,
-        app_paths=paths,
-        respect_env=False,
-    )
-    try:
-        res = await anyio.to_thread.run_sync(
-            lambda: save_workbench_figure(
-                ws,
-                project_id,
-                fig_id=fig_id,
-                mode=body.mode,
-                title=body.title,
-                caption=body.caption,
-                palette_id=body.palette_id or ctx.palette_id,
-                custom_colors=list(ctx.raw_colors),
-                alpha_pct=ctx.alpha_pct,
-                cmap_id=body.cmap_id or ctx.cmap_id,
-                custom_cmap_stops=list(ctx.cmap_stops),
-                scene=body.scene,
-                html_content=body.html_content,
-                svg_content=body.svg_content,
-                rendered_svg=body.rendered_svg,
-                annotations=body.annotations,
-                style_opts=body.style_opts,
-                rerun_script=body.rerun_script,
-                summary=body.summary,
-                config_dir=paths.config_dir,
-            )
+        fig_id=fig_id,
+        kind="figure_mutate",
+        display_title=body.title or fig_id,
+    ):
+        ctx = resolve_effective_color_context(
+            palette_id=body.palette_id or None,
+            custom_colors=body.custom_colors,
+            alpha_pct=body.alpha_pct,
+            cmap_id=body.cmap_id or None,
+            custom_cmap_stops=body.custom_cmap_stops,
+            ws=ws,
+            app_paths=paths,
+            respect_env=False,
         )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    if res["files"]["pdf"]:
-        await anyio.to_thread.run_sync(_attach_paper_sync, ws, fig_id, res)
-    else:
-        res.update(paper_synced=False, paper_sync_note="本次未生成 PDF")
-    return res
+        try:
+            res = await anyio.to_thread.run_sync(
+                lambda: save_workbench_figure(
+                    ws,
+                    project_id,
+                    fig_id=fig_id,
+                    mode=body.mode,
+                    title=body.title,
+                    caption=body.caption,
+                    palette_id=body.palette_id or ctx.palette_id,
+                    custom_colors=list(ctx.raw_colors),
+                    alpha_pct=ctx.alpha_pct,
+                    cmap_id=body.cmap_id or ctx.cmap_id,
+                    custom_cmap_stops=list(ctx.cmap_stops),
+                    scene=body.scene,
+                    html_content=body.html_content,
+                    svg_content=body.svg_content,
+                    rendered_svg=body.rendered_svg,
+                    annotations=body.annotations,
+                    style_opts=body.style_opts,
+                    rerun_script=body.rerun_script,
+                    summary=body.summary,
+                    config_dir=paths.config_dir,
+                )
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if res["files"]["pdf"]:
+            await anyio.to_thread.run_sync(attach_paper_sync, ws, fig_id, res)
+        else:
+            res.update(paper_synced=False, paper_sync_note="本次未生成 PDF")
+        return res
 
 
 @router.get("/api/workspaces/{project_id}/figures/{fig_id}/candidates")
@@ -416,23 +340,99 @@ def get_workspace_figure_candidates(project_id: str, fig_id: str, request: Reque
 
 
 
-def _reject_if_workspace_running(ws: Any) -> None:
-    """Prevent concurrent figure rewrites/selection from racing the active main pipeline."""
+def _reject_if_workspace_running(
+    ws: Any,
+    *,
+    coordinator: Any = None,
+    project_id: str = "",
+    allow_parallel_figure_ops: bool = False,
+) -> None:
+    """Prevent concurrent figure rewrites/selection from racing the active main pipeline or global maintenance."""
+    if coordinator is not None and project_id:
+        is_busy = False
+        if hasattr(coordinator, "is_workspace_running"):
+            try:
+                sig = inspect.signature(coordinator.is_workspace_running)
+                if "include_figure_ops" in sig.parameters:
+                    is_busy = bool(
+                        coordinator.is_workspace_running(
+                            project_id,
+                            include_figure_ops=not allow_parallel_figure_ops,
+                        )
+                    )
+                else:
+                    is_busy = bool(coordinator.is_workspace_running(project_id))
+            except Exception:
+                is_busy = bool(coordinator.is_workspace_running(project_id))
+        if is_busy:
+            raise HTTPException(
+                status_code=409,
+                detail="当前工作区正在运行任务或系统正在维护，为避免并发写图冲突，请在任务结束后再试。",
+            )
     from core.orchestrator.run_lock import inspect_run_lock
+
     try:
         lock = inspect_run_lock(ws)
     except Exception:
         return
     if lock.locked and not lock.stale:
-        unit = str(getattr(lock, "unit", "") or "当前阶段")
+        rec = getattr(lock, "record", None)
+        unit = str(getattr(rec, "unit", "") or getattr(lock, "unit", "") or "当前阶段")
         raise HTTPException(
             status_code=409,
             detail=f"当前工作区正在运行（{unit}），为避免与主流程并发写图或触发上游哈希回退，请在阶段结束/停止后再重新生成或切换版本。",
         )
 
 
+@contextmanager
+def _tracked_figure_mutation(
+    *,
+    coordinator: Any,
+    project_id: str,
+    ws: Any,
+    fig_id: str,
+    kind: str = "figure_mutate",
+    display_title: str = "",
+) -> Iterator[Any]:
+    """Atomically guard against running pipelines, workspace deletion, and same-figure races."""
+    op = None
+    if coordinator is not None:
+        with coordinator.lock:
+            _reject_if_workspace_running(
+                ws,
+                coordinator=coordinator,
+                project_id=project_id,
+                allow_parallel_figure_ops=True,
+            )
+            try:
+                op = coordinator.begin_operation(project_id, kind, exclusive=False, emit_sse=False)
+            except RuntimeError as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
+    else:
+        _reject_if_workspace_running(ws)
+
+    ok_terminal = False
+    err_txt = ""
+    try:
+        with figure_mutation_guard(project_id, fig_id, display_title=display_title):
+            yield op
+            ok_terminal = True
+    except Exception as exc:
+        err_txt = str(exc)
+        raise
+    finally:
+        if coordinator is not None and op is not None:
+            coordinator.end_operation(
+                op,
+                ok=ok_terminal,
+                cancelled=bool(op.cancel_event.is_set()),
+                error=err_txt,
+                emit_sse=False,
+            )
+
+
 @router.post("/api/workspaces/{project_id}/figures/{fig_id}/candidates/select")
-def post_workspace_figure_candidate_select(
+async def post_workspace_figure_candidate_select(
     project_id: str,
     fig_id: str,
     body: CandidateSelectRequest,
@@ -440,14 +440,23 @@ def post_workspace_figure_candidate_select(
 ) -> dict[str, Any]:
     """Switch active workspace figure to one of the preserved artist drafts (creates undoable snapshot)."""
     _, ws, _ = require_workspace(request, project_id)
-    _reject_if_workspace_running(ws)
+    coordinator = run_coordinator(request)
     paths = app_paths(request)
-    try:
-        res = switch_figure_candidate(ws, fig_id=fig_id, artist_id=body.artist_id, app_paths=paths)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    _attach_paper_sync(ws, fig_id, res)
-    return res
+    with _tracked_figure_mutation(
+        coordinator=coordinator,
+        project_id=project_id,
+        ws=ws,
+        fig_id=fig_id,
+        kind="figure_mutate",
+    ):
+        try:
+            res = await anyio.to_thread.run_sync(
+                lambda: switch_figure_candidate(ws, fig_id=fig_id, artist_id=body.artist_id, app_paths=paths)
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        await anyio.to_thread.run_sync(attach_paper_sync, ws, fig_id, res)
+        return res
 
 
 @router.post("/api/workspaces/{project_id}/figures/{fig_id}/regenerate")
@@ -459,64 +468,67 @@ async def post_workspace_figure_regenerate(
 ) -> dict[str, Any]:
     """Generate ONE brand-new redesigned version at identical print size and append it to figure history."""
     _, ws, _ = require_workspace(request, project_id)
-    _reject_if_workspace_running(ws)
+    coordinator = run_coordinator(request)
     paths = app_paths(request)
-    profile = load_workspace_model_profile(ws, paths)
-    api_key = _safe_profile_key(paths, profile, ws=ws)
-    try:
-        res = await anyio.to_thread.run_sync(
-            lambda: regenerate_single_figure_version(
-                ws,
-                app_paths=paths,
-                fig_id=fig_id,
-                topic=body.topic,
-                section=body.section,
-                caption=body.caption,
-                context_text=body.context,
-                instruction=body.instruction,
-                regions=body.regions,
-                base_artist_id=body.base_artist_id,
-                palette_id=body.palette_id,
-                custom_colors=body.custom_colors,
-                alpha_pct=body.alpha_pct,
-                cmap_id=body.cmap_id,
-                custom_cmap_stops=body.custom_cmap_stops,
-                reference_template_id=body.reference_template_id,
-                profile=profile,
-                api_key=api_key,
-            )
+    with _tracked_figure_mutation(
+        coordinator=coordinator,
+        project_id=project_id,
+        ws=ws,
+        fig_id=fig_id,
+        kind="figure_regenerate",
+        display_title=body.topic or fig_id,
+    ) as op:
+        profile = load_workspace_model_profile(ws, paths)
+        api_key = _safe_profile_key(paths, profile, ws=ws)
+        regen_kwargs: dict[str, Any] = dict(
+            app_paths=paths,
+            fig_id=fig_id,
+            topic=body.topic,
+            section=body.section,
+            caption=body.caption,
+            context_text=body.context,
+            instruction=body.instruction,
+            regions=body.regions,
+            base_artist_id=body.base_artist_id,
+            palette_id=body.palette_id,
+            custom_colors=body.custom_colors,
+            alpha_pct=body.alpha_pct,
+            cmap_id=body.cmap_id,
+            custom_cmap_stops=body.custom_cmap_stops,
+            reference_template_id=body.reference_template_id,
+            profile=profile,
+            api_key=api_key,
         )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    if not res.get("ok"):
-        raise HTTPException(status_code=422, detail=res.get("error") or "重新生成图件失败。")
-    _attach_paper_sync(ws, fig_id, res)
-    return {**res, **list_figure_candidates(ws, project_id, fig_id)}
+        if op is not None:
+            try:
+                sig = inspect.signature(regenerate_single_figure_version)
+                params = sig.parameters
+                has_varkw = any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
+                if "cancel_event" in params or has_varkw:
+                    regen_kwargs["cancel_event"] = op.cancel_event
+                if "on_process_start" in params or has_varkw:
+                    regen_kwargs["on_process_start"] = op.register_pid
+                if "on_process_exit" in params or has_varkw:
+                    regen_kwargs["on_process_exit"] = op.unregister_pid
+            except (TypeError, ValueError):
+                pass
+        try:
+            res = await anyio.to_thread.run_sync(
+                lambda: regenerate_single_figure_version(ws, **regen_kwargs)
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if not res.get("ok"):
+            raise HTTPException(status_code=422, detail=res.get("error") or "重新生成图件失败。")
+        await anyio.to_thread.run_sync(attach_paper_sync, ws, fig_id, res)
+        return {**res, **list_figure_candidates(ws, project_id, fig_id)}
 
 
 @router.get("/api/workspaces/{project_id}/figures/regenerate/active")
 def get_workspace_active_regenerations(project_id: str, request: Request) -> dict[str, Any]:
     """Return all currently running background figure regeneration jobs for this workspace (supports parallel UI recovery)."""
     require_workspace(request, project_id)
-    now_ts = time.time()
-    active: list[dict[str, Any]] = []
-    with _REGEN_JOBS_LOCK:
-        for job in _REGEN_JOBS.values():
-            if job.get("project_id") != project_id or job.get("status") != "running":
-                continue
-            started = float(job.get("started_at") or now_ts)
-            active.append(
-                {
-                    "job_id": str(job.get("job_id") or ""),
-                    "fig_id": str(job.get("fig_id") or ""),
-                    "base_artist_id": str(job.get("base_artist_id") or ""),
-                    "base_label": str(job.get("base_label") or ""),
-                    "topic": str(job.get("topic") or ""),
-                    "instruction": str(job.get("instruction") or ""),
-                    "elapsed_s": round(max(0.0, now_ts - started), 1),
-                }
-            )
-    return {"project_id": project_id, "jobs": active}
+    return {"project_id": project_id, "jobs": list_active_regenerations(project_id)}
 
 
 @router.post("/api/workspaces/{project_id}/figures/{fig_id}/regenerate/start")
@@ -532,200 +544,23 @@ def post_workspace_figure_regenerate_start(
     _, ws, _ = require_workspace(request, project_id)
     paths = app_paths(request)
     hub = sse_hub(request)
-    _reject_if_workspace_running(ws)
-    store = WorkspaceStore(ws)
+    coordinator = run_coordinator(request)
+    _reject_if_workspace_running(ws, coordinator=coordinator, project_id=project_id, allow_parallel_figure_ops=True)
     profile = load_workspace_model_profile(ws, paths)
     api_key = _safe_profile_key(paths, profile, ws=ws)
-
-    display_title = str(body.topic or fig_id).strip()
-    user_instr = str(body.instruction or "").strip()
-    base_aid = str(body.base_artist_id or "").strip()
-    base_lbl = str(body.base_label or "").strip()
-
-    job_id = uuid.uuid4().hex[:16]
-    now_ts = time.time()
-    job_rec: dict[str, Any] = {
-        "job_id": job_id,
-        "project_id": project_id,
-        "fig_id": fig_id,
-        "base_artist_id": base_aid,
-        "base_label": base_lbl,
-        "topic": display_title,
-        "instruction": user_instr,
-        "status": "running",
-        "started_at": now_ts,
-        "finished_at": None,
-        "error": "",
-        "result": None,
-    }
-    with _REGEN_JOBS_LOCK:
-        if len(_REGEN_JOBS) >= 64:
-            oldest = sorted(_REGEN_JOBS.items(), key=lambda kv: float(kv[1].get("started_at") or 0.0))[:16]
-            for old_k, _ in oldest:
-                _REGEN_JOBS.pop(old_k, None)
-        _REGEN_JOBS[job_id] = job_rec
-
-    if body.record_user_chat:
-        if user_instr:
-            user_msg = user_instr
-        elif base_lbl:
-            user_msg = f"基于历史版本「{base_lbl}」重新生成「{display_title}」（保持原论文版面尺寸不变）。"
-        else:
-            user_msg = f"基于当前图重新生成「{display_title}」（保持原论文版面尺寸不变）。"
-        stacks = body.chat_stacks
-        if not stacks:
-            stacks = [
-                {
-                    "stack_id": "slot_1",
-                    "label": display_title,
-                    "items": [
-                        {
-                            "kind": "figure",
-                            "id": fig_id,
-                            "fig_id": fig_id,
-                            "tpl_id": body.reference_template_id or "",
-                            "palette": body.palette_id or "",
-                            "title": f"{display_title} · {base_lbl}" if base_lbl else display_title,
-                            "file_path": f"figures/{fig_id}.png",
-                        }
-                    ],
-                }
-            ]
-        try:
-            store.append_chat_event(
-                {
-                    "role": "user",
-                    "message": user_msg,
-                    "regions": list(body.regions or []),
-                    "stacks": stacks,
-                    "event": "figure_regenerate_request",
-                    "job_id": job_id,
-                    "fig_id": fig_id,
-                }
-            )
-        except Exception:
-            pass
-
-    def _worker() -> None:
-        try:
-            res = regenerate_single_figure_version(
-                ws,
-                app_paths=paths,
-                fig_id=fig_id,
-                topic=body.topic,
-                section=body.section,
-                caption=body.caption,
-                context_text=body.context,
-                instruction=user_instr,
-                regions=body.regions,
-                base_artist_id=body.base_artist_id,
-                palette_id=body.palette_id,
-                custom_colors=body.custom_colors,
-                alpha_pct=body.alpha_pct,
-                cmap_id=body.cmap_id,
-                custom_cmap_stops=body.custom_cmap_stops,
-                reference_template_id=body.reference_template_id,
-                profile=profile,
-                api_key=api_key,
-            )
-            if not res.get("ok"):
-                err_txt = str(res.get("error") or "重新生成图件失败。")
-                if body.record_assistant_chat:
-                    try:
-                        store.append_chat_event(
-                            {
-                                "role": "assistant",
-                                "ok": False,
-                                "error": f"「{display_title}」重新生成失败：{err_txt}",
-                                "action": "direct_local_patch",
-                                "event": "figure_regenerate_result",
-                                "job_id": job_id,
-                                "fig_id": fig_id,
-                            }
-                        )
-                    except Exception:
-                        pass
-                with _REGEN_JOBS_LOCK:
-                    job_rec["status"] = "error"
-                    job_rec["error"] = err_txt
-                    job_rec["finished_at"] = time.time()
-                hub.publish(project_id, "figure_regenerated", {"fig_id": fig_id, "job_id": job_id, "ok": False, "error": err_txt})
-                return
-            paper_synced, paper_note = False, ""
-            try:
-                paper_synced, paper_note = _sync_regenerated_figure_to_paper(ws, fig_id)
-            except Exception as exc:
-                paper_note = f"论文源图同步失败：{exc}"
-            res["paper_synced"] = paper_synced
-            res["paper_sync_note"] = paper_note
-            merged = {**res, **list_figure_candidates(ws, project_id, fig_id)}
-            ver_obj = res.get("version") if isinstance(res.get("version"), dict) else {}
-            ver_title = str(ver_obj.get("artist_title") or res.get("selected_candidate") or "新版本")
-            model_id = str(ver_obj.get("model_id") or "")
-            total_vers = len(merged.get("candidates") or [])
-            reply_txt = (
-                f"已完成「{display_title}」重新生成，新增 **{ver_title}** 并已切换为当前图库选中版本"
-                f"（共保留 {total_vers} 个历史版本，可在「历史绘图」中随时切换对比，原论文排版尺寸保持不变）。"
-                + (paper_note or "论文成品 PDF 尚未重编译；如需同步请重跑 U5 排版或重新编译。")
-            )
-            # Persist the chat result before exposing the terminal job status so pollers
-            # never observe "done" ahead of the corresponding assistant message.
-            if body.record_assistant_chat:
-                try:
-                    store.append_chat_event(
-                        {
-                            "role": "assistant",
-                            "ok": True,
-                            "reply": reply_txt,
-                            "model_id": model_id,
-                            "action": "direct_local_patch",
-                            "event": "figure_regenerate_result",
-                            "job_id": job_id,
-                            "fig_id": fig_id,
-                            "selected_candidate": str(res.get("selected_candidate") or ""),
-                        }
-                    )
-                except Exception:
-                    pass
-            with _REGEN_JOBS_LOCK:
-                job_rec["status"] = "done"
-                job_rec["result"] = merged
-                job_rec["finished_at"] = time.time()
-            hub.publish(
-                project_id,
-                "figure_regenerated",
-                {
-                    "fig_id": fig_id,
-                    "job_id": job_id,
-                    "ok": True,
-                    "selected_candidate": str(res.get("selected_candidate") or ""),
-                },
-            )
-        except Exception as exc:
-            err_txt = str(exc) or "重新生成图件失败。"
-            if body.record_assistant_chat:
-                try:
-                    store.append_chat_event(
-                        {
-                            "role": "assistant",
-                            "ok": False,
-                            "error": f"「{display_title}」重新生成失败：{err_txt}",
-                            "action": "direct_local_patch",
-                            "event": "figure_regenerate_result",
-                            "job_id": job_id,
-                            "fig_id": fig_id,
-                        }
-                    )
-                except Exception:
-                    pass
-            with _REGEN_JOBS_LOCK:
-                job_rec["status"] = "error"
-                job_rec["error"] = err_txt
-                job_rec["finished_at"] = time.time()
-            hub.publish(project_id, "figure_regenerated", {"fig_id": fig_id, "job_id": job_id, "ok": False, "error": err_txt})
-
-    threading.Thread(target=_worker, name=f"fig-regen-{job_id}", daemon=True).start()
-    return {"ok": True, "job_id": job_id, "status": "running", "elapsed_s": 0.0}
+    return start_figure_regeneration(
+        project_id=project_id,
+        fig_id=fig_id,
+        ws=ws,
+        paths=paths,
+        hub=hub,
+        coordinator=coordinator,
+        profile=profile,
+        api_key=api_key,
+        body=body,
+        regen_fn=regenerate_single_figure_version,
+        list_candidates_fn=list_figure_candidates,
+    )
 
 
 @router.get("/api/workspaces/{project_id}/figures/{fig_id}/regenerate/status/{job_id}")
@@ -737,20 +572,7 @@ def get_workspace_figure_regenerate_status(
 ) -> dict[str, Any]:
     """Poll status of an async single-figure regeneration job."""
     require_workspace(request, project_id)
-    with _REGEN_JOBS_LOCK:
-        job = _REGEN_JOBS.get(job_id)
-        if not job or job.get("project_id") != project_id or job.get("fig_id") != fig_id:
-            raise HTTPException(status_code=404, detail="未找到对应的重新生成任务。")
-        status = str(job.get("status") or "running")
-        started = float(job.get("started_at") or time.time())
-        ended = float(job.get("finished_at") or time.time())
-        return {
-            "job_id": job_id,
-            "status": status,
-            "elapsed_s": round(max(0.0, ended - started), 1),
-            "error": str(job.get("error") or ""),
-            "result": job.get("result") if status == "done" else None,
-        }
+    return get_regeneration_status(project_id, fig_id, job_id)
 
 
 @router.get("/api/workspaces/{project_id}/figures/{fig_id}/studio/asset/{filename}")
@@ -763,62 +585,6 @@ def get_studio_shown_asset(project_id: str, fig_id: str, filename: str, request:
     if not target.is_file():
         raise HTTPException(status_code=404, detail="Studio sheet asset not found.")
     return FileResponse(path=target, media_type="image/png", content_disposition_type="inline")
-
-
-@router.post("/api/workspaces/{project_id}/figures/plan-displays")
-async def post_workspace_plan_displays(
-    project_id: str,
-    body: DisplayPlanRequest,
-    request: Request,
-) -> dict[str, Any]:
-    """Run whole-paper Display Planner and save FIGURE_PLAN.json + DISPLAY_PLAN.md."""
-    _, ws, _ = require_workspace(request, project_id)
-    paths = app_paths(request)
-    profile = load_workspace_model_profile(ws, paths)
-    api_key = _safe_profile_key(paths, profile, ws=ws)
-    return await anyio.to_thread.run_sync(
-        lambda: run_display_planner(
-            ws,
-            app_paths=paths,
-            profile=profile if body.explicit_figures is None else None,
-            api_key=api_key,
-            explicit_figures=body.explicit_figures,
-            palette_id=body.palette_id,
-            cmap_id=body.cmap_id,
-            look_figure_id=body.look_figure_id,
-        )
-    )
-
-
-@router.post("/api/workspaces/{project_id}/figures/tables/render")
-async def post_workspace_render_designed_table(
-    project_id: str,
-    body: DesignedTableRequest,
-    request: Request,
-) -> dict[str, Any]:
-    """Render a publication-grade designed table into HTML, vector PDF, PNG, and booktabs LaTeX."""
-    _, ws, _ = require_workspace(request, project_id)
-    paths = app_paths(request)
-    try:
-        return await anyio.to_thread.run_sync(
-            lambda: render_designed_table(
-                ws,
-                table_id=body.table_id,
-                title=body.title,
-                caption=body.caption,
-                columns=body.columns,
-                rows=body.rows,
-                higher_is_better=body.higher_is_better,
-                inline_bar_cols=body.inline_bar_cols,
-                highlight_rows=body.highlight_rows,
-                width_mm=body.width_mm,
-                palette_id=body.palette_id,
-                cmap_id=body.cmap_id,
-                app_paths=paths,
-            )
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 class HtmlLiveExportPngRequest(BaseModel):

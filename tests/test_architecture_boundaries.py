@@ -73,22 +73,42 @@ def test_importing_api_app_has_no_module_side_effects(tmp_path: Path) -> None:
 
 
 def test_no_handrolled_json_tmp_os_replace_in_core_or_api() -> None:
-    """Ensure JSON/state writers delegate to lib.utils.atomic_write instead of fixed .tmp os.replace."""
-    allowed = {
+    """Ensure file writers delegate to lib.utils.atomic_write instead of raw os.replace() / Path.replace()."""
+    allowed_os_replace = {
         "lib/utils/atomic_write.py",
         "core/figures/html_export.py",
         "core/runner/keepalive.py",
     }
+    # Intentional non-atomic-write path moves (quarantine relocation / pre-delete detach).
+    allowed_path_replace = {
+        "lib/utils/atomic_write.py",
+        "core/orchestrator/upstream_guard.py",
+        "core/workspace/manager.py",
+    }
     offenders: list[str] = []
     for layer in ("lib", "core", "api", "runtime"):
         for py_file in sorted((ROOT / layer).rglob("*.py")):
-            rel = py_file.relative_to(ROOT).as_posix()
-            if rel in allowed:
+            if "zcode-custom" in py_file.parts:
                 continue
+            rel = py_file.relative_to(ROOT).as_posix()
             text = py_file.read_text(encoding="utf-8-sig")
-            if "os.replace(" in text:
-                offenders.append(rel)
-    assert offenders == [], "Unexpected direct os.replace() outside canonical atomic_write:\n" + "\n".join(offenders)
+            if rel not in allowed_os_replace and "os.replace(" in text:
+                offenders.append(f"{rel} (os.replace)")
+            if rel not in allowed_path_replace:
+                tree = ast.parse(text, filename=str(py_file))
+                for node in ast.walk(tree):
+                    if (
+                        isinstance(node, ast.Call)
+                        and isinstance(node.func, ast.Attribute)
+                        and node.func.attr == "replace"
+                        and len(node.args) == 1
+                        and not node.keywords
+                    ):
+                        offenders.append(f"{rel}:{node.lineno} (Path.replace)")
+    assert offenders == [], (
+        "Unexpected direct os.replace() / Path.replace() outside canonical atomic_write:\n"
+        + "\n".join(offenders)
+    )
 
 
 def test_no_python_import_cycles() -> None:

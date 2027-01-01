@@ -955,11 +955,20 @@ export function workspaceMetaToWorkItem(
   ];
 
   const rawHistMessages = chatHist ? chatHistoryToMessages(chatHist.history || [], chatHist.pending_proposal) : [];
-  const histMessages = rawHistMessages.map((m) => {
+  const lastRepairIdxByStage: Partial<Record<StageId, number>> = {};
+  rawHistMessages.forEach((m, idx) => {
+    if (m.type === "repair") {
+      lastRepairIdxByStage[m.stage] = idx;
+    }
+  });
+  const histMessages = rawHistMessages.map((m, idx) => {
     if (m.type !== "repair" || (m.status && m.status !== "active")) return m;
     const st = normalizedUnitStates[m.stage]?.status;
+    const latestRound = normalizedUnitStates[m.stage]?.repairRounds || 0;
+    const hasLaterRepairForStage =
+      lastRepairIdxByStage[m.stage] !== undefined && lastRepairIdxByStage[m.stage]! > idx;
     if (st === "passed") return { ...m, status: "passed" as const };
-    if ((m.stage === currentStage || m.roundIndex < (normalizedUnitStates[m.stage]?.repairRounds || m.roundIndex)) && st === "running") {
+    if (st === "running" && ((latestRound > 0 && m.roundIndex < latestRound) || hasLaterRepairForStage)) {
       return { ...m, status: "superseded" as const };
     }
     if (st === "failed") return { ...m, status: "failed" as const };
@@ -1064,15 +1073,20 @@ export function mergeHydratedChatMessages(
     }
     return true;
   });
-  // Preserve locally surfaced failure action cards (not yet part of chat_history.jsonl) so polling does not erase them.
-  const localActionErrors = existing.filter(
-    (m): m is Extract<ChatMessage, { type: "agent" }> => m.type === "agent" && Boolean(m.actionButtons?.length) && Boolean(m.isError),
+  // Preserve locally surfaced error bubbles (failure action cards + local network-error bubbles not in
+  // chat_history.jsonl) so periodic workspace refreshes do not wipe them.
+  const localErrors = existing.filter(
+    (m): m is Extract<ChatMessage, { type: "agent" }> =>
+      m.type === "agent" &&
+      Boolean(m.isError) &&
+      (Boolean(m.actionButtons?.length) || Boolean(m.localOnly)),
   );
-  const dedupedLocalErrors = localActionErrors.filter(
+  const dedupedLocalErrors = localErrors.filter(
     (m) => !merged.some((h) => h.type === "agent" && h.isError && h.text.slice(0, 60) === m.text.slice(0, 60)),
   );
-  const all = [...merged, ...dedupedLocalErrors];
-  return pendingOutbox.length ? [...all, ...pendingOutbox] : all;
+  const localActionErrors = dedupedLocalErrors.filter((m) => Boolean(m.actionButtons?.length) && !m.localOnly);
+  const localChatErrors = dedupedLocalErrors.filter((m) => Boolean(m.localOnly));
+  return [...merged, ...localActionErrors, ...pendingOutbox, ...localChatErrors];
 }
 
 export function telemetryToWorkMetrics(

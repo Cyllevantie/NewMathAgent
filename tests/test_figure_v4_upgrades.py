@@ -208,10 +208,14 @@ def test_svg_workbench_parameterize_load_and_live_save(tmp_path: Path) -> None:
     assert (ws.figures_dir / "fig_demo.pdf").stat().st_size > 1000
     assert (ws.figures_dir / "fig_demo.png").stat().st_size > 1000
 
-    # Also test HTML hardcoded SVG hex normalizer directly
+    # Also test HTML hardcoded SVG hex normalizer directly (diagram_role_order=True moves red accent #E64B35 to c3)
     sample_html = '<div><svg width="40" height="40"><rect fill="#E64B35" stroke="#00A087"/></svg></div>'
     norm_html = normalize_html_hardcoded_svg_colors(sample_html, palette_colors=["#E64B35", "#4DBBD5", "#00A087"])
-    assert "var(--c1" in norm_html and "var(--c3" in norm_html
+    assert "var(--c3" in norm_html and "var(--c2" in norm_html
+    norm_html_raw = normalize_html_hardcoded_svg_colors(
+        sample_html, palette_colors=["#E64B35", "#4DBBD5", "#00A087"], diagram_role_order=False
+    )
+    assert "var(--c1" in norm_html_raw and "var(--c3" in norm_html_raw
 
 
 def test_local_image_html_inlining_and_pdf_export(tmp_path: Path) -> None:

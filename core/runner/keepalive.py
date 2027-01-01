@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import time
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -13,8 +15,11 @@ from core.contracts.schemas import utc_now_iso
 from core.runner.awake_clock import AwakeClock
 from core.runner.task_registry import TaskRegistry
 
+logger = logging.getLogger(__name__)
+
 MAX_WAIT_SECONDS = 240
 MAX_KEEPALIVES = 10
+_WINDOWS_LOCK_RETRY_DELAYS = (0.02, 0.05, 0.1)
 
 
 @dataclass(frozen=True)
@@ -60,8 +65,16 @@ def post_mailbox_message(mailbox_dir: Path, task_id: str, message: dict[str, Any
     mailbox_dir.mkdir(parents=True, exist_ok=True)
     target = _mailbox_file(mailbox_dir, task_id)
     envelope = {"timestamp": utc_now_iso(), **message}
-    with target.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(envelope, ensure_ascii=False) + "\n")
+    line = json.dumps(envelope, ensure_ascii=False) + "\n"
+    for attempt in range(len(_WINDOWS_LOCK_RETRY_DELAYS) + 1):
+        try:
+            with target.open("a", encoding="utf-8") as fh:
+                fh.write(line)
+            return target
+        except PermissionError:
+            if attempt >= len(_WINDOWS_LOCK_RETRY_DELAYS):
+                raise
+            time.sleep(_WINDOWS_LOCK_RETRY_DELAYS[attempt])
     return target
 
 
@@ -70,14 +83,32 @@ def consume_mailbox(mailbox_dir: Path, task_id: str) -> list[dict[str, Any]]:
     target = _mailbox_file(mailbox_dir, task_id)
     if not target.is_file():
         return []
-    drain_path = target.with_suffix(".draining.jsonl")
-    try:
-        os.replace(target, drain_path)
-    except FileNotFoundError:
+    drain_path = target.with_name(
+        f"{target.stem}.draining.{os.getpid()}.{time.time_ns()}.{uuid.uuid4().hex[:8]}.jsonl"
+    )
+    drained = False
+    for attempt in range(len(_WINDOWS_LOCK_RETRY_DELAYS) + 1):
+        try:
+            os.replace(target, drain_path)
+            drained = True
+            break
+        except FileNotFoundError:
+            return []
+        except PermissionError:
+            if attempt < len(_WINDOWS_LOCK_RETRY_DELAYS):
+                time.sleep(_WINDOWS_LOCK_RETRY_DELAYS[attempt])
+            else:
+                logger.warning(
+                    "Mailbox %s remained locked after %d retries; deferring drain.",
+                    target.name,
+                    len(_WINDOWS_LOCK_RETRY_DELAYS),
+                )
+                return []
+    if not drained:
         return []
     messages: list[dict[str, Any]] = []
     try:
-        for line in drain_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        for line in drain_path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
             stripped = line.strip()
             if not stripped:
                 continue

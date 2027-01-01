@@ -125,13 +125,16 @@ def terminate_pid_tree(pid: int) -> None:
     if pid <= 0:
         return
     if os.name == "nt":
-        subprocess.run(
-            ["taskkill", "/PID", str(pid), "/T", "/F"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=False,
-            timeout=15,
-        )
+        try:
+            subprocess.run(
+                ["taskkill", "/PID", str(pid), "/T", "/F"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+                timeout=15,
+            )
+        except (subprocess.TimeoutExpired, OSError):
+            logger.warning("Failed to terminate Windows PID tree %s via taskkill", pid, exc_info=True)
         return
     pgid: int | None = None
     try:
@@ -242,7 +245,7 @@ class TaskRegistry:
             return {}
         raw_bytes = self._registry_file.read_bytes()
         try:
-            raw = json.loads(raw_bytes.decode("utf-8"))
+            raw = json.loads(raw_bytes.decode("utf-8-sig"))
         except (OSError, ValueError) as exc:
             backup: Path | None = None
             try:
@@ -275,8 +278,9 @@ class TaskRegistry:
         checkpoint_path: Path | None = None,
     ) -> BgTaskRecord:
         """Spawn a background subprocess and register its exact PID, log file, and checkpoint path."""
+        # Validate existing registry before spawning so a corrupt registry fails closed cleanly.
         with self._lock:
-            existing = self._load_all()
+            self._load_all()
         task_id = f"bg_{uuid.uuid4().hex[:10]}"
         log_path = self.state_dir / f"{task_id}.log"
         ckpt_path = checkpoint_path.resolve() if checkpoint_path else (self.state_dir / f"{task_id}.checkpoint.json")
@@ -310,8 +314,6 @@ class TaskRegistry:
         if os.name != "nt":
             register_owned_process_group(proc.pid)
 
-        self._procs[task_id] = proc
-        self._handles[task_id] = log_handle
         record = BgTaskRecord(
             task_id=task_id,
             command=[str(c) for c in command],
@@ -325,6 +327,10 @@ class TaskRegistry:
         )
         try:
             with self._lock:
+                # Reload inside lock after Popen so concurrent start/poll/kill updates are never clobbered.
+                existing = self._load_all()
+                self._procs[task_id] = proc
+                self._handles[task_id] = log_handle
                 existing[task_id] = record
                 self._save_all(existing)
         except Exception:
@@ -332,8 +338,14 @@ class TaskRegistry:
                 proc.terminate()
             except OSError:
                 pass
-            self._procs.pop(task_id, None)
-            self._close_handle(task_id)
+            with self._lock:
+                self._procs.pop(task_id, None)
+                self._close_handle(task_id)
+                if not log_handle.closed:
+                    try:
+                        log_handle.close()
+                    except OSError:
+                        pass
             raise
         return record
 
@@ -474,14 +486,16 @@ class TaskRegistry:
 
     def list_tasks(self) -> list[BgTaskRecord]:
         """List all tracked background tasks after refreshing active processes."""
-        records = self._load_all()
+        with self._lock:
+            records = self._load_all()
         return [self.poll_task(tid) if rec.status in ("running", "stalled") else rec
                 for tid, rec in sorted(records.items())]
 
     def kill_all_running(self) -> list[str]:
         """Terminate every persisted background task still marked running and return killed task IDs."""
         killed: list[str] = []
-        records = self._load_all()
+        with self._lock:
+            records = self._load_all()
         for tid, rec in sorted(records.items()):
             if rec.status in ("running", "stalled") and self.poll_task(tid).status in ("running", "stalled"):
                 if self.kill_task(tid).status == "killed":

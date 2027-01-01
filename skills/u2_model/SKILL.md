@@ -38,7 +38,7 @@
 - `md_formula_wrap` 无裸露未包裹公式，`modeling_probes` 无跨问符号撞名、未处理退化解或未解释物理异常。
 - `derivation_ledger_schema` 通过：每条核心公式均含合法 `eq_id` 与核验章。
 - 关键歧义假设已在 `MODEL_PROBES.json` 完成候选对照并说明选用边界；所有推导结论均经反例采样或显式数学证明支撑，无跳过推导步骤的跳跃断言。
-- 假设条目按“假设 n（短名）：具体限制。理由：使哪个方程/算法成立；若放开结果如何偏”格式写入 `shared_assumptions.md`，控制在 4–8 条且每条在后文被引用；符号表按论文三列（符号/含义/单位）口径输出。
+- 假设条目按“假设 n（短名）：具体限制。理由：使哪个方程/算法成立；若放开结果如何偏”格式写入 `shared_assumptions.md`，控制在 3–6 条且每条在后文被引用；符号表按论文三列（符号/含义/单位）口径输出。
 
 ## 交回与失败处理
 
@@ -52,5 +52,6 @@
 ## 参考
 
 - 公共纪律：`skills/_references/stage_discipline.md`
-- 写作规范：`skills/_references/writing_craft.md`
 - 知识库方法与避坑卡片：`knowledge/methods/`、`knowledge/pitfalls/`
+
+<!-- @include: skills/_references/stage_discipline.md -->

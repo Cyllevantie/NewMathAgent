@@ -3,12 +3,8 @@
 from __future__ import annotations
 
 import argparse
-import ast
 import json
-import os
 import re
-import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -22,85 +18,8 @@ _MATH_FONT_PREFIXES = (
 )
 
 _PT_PER_MM = 72.0 / 25.4
-_REPO_ROOT = Path(__file__).resolve().parents[3]
-_DATA_LOAD_HINTS = (
-    "DATA_FREEZE",
-    "registry.json",
-    "results/",
-    "read_csv",
-    "read_excel",
-    "read_parquet",
-    "read_json",
-    "json.load",
-    "np.load",
-    "np.loadtxt",
-    "np.genfromtxt",
-    "csv.reader",
-    "csv.DictReader",
-)
-_ALLOWED_LITERAL_VAR_HINTS = (
-    "color",
-    "palette",
-    "tick",
-    "grid",
-    "bound",
-    "xlim",
-    "ylim",
-    "figsize",
-    "angle",
-    "seed",
-    "level",
-    "bin",
-    "pad",
-    "margin",
-    "ratio",
-    "dash",
-    "style",
-)
-_ALLOWED_LITERAL_CALLS = frozenset({
-    "set_xticks",
-    "set_yticks",
-    "xticks",
-    "yticks",
-    "set_xlim",
-    "set_ylim",
-    "xlim",
-    "ylim",
-    "set_rgrids",
-    "set_thetagrids",
-    "subplots_adjust",
-    "set_dashes",
-    "set_figsize",
-})
-_ALLOWED_LITERAL_KWARGS = frozenset({
-    "ticks",
-    "bins",
-    "levels",
-    "xlim",
-    "ylim",
-    "figsize",
-    "colors",
-    "dashes",
-    "width_ratios",
-    "height_ratios",
-    "bbox_to_anchor",
-    "gridspec_kw",
-    "bounds",
-    "angles",
-})
 _ZERO_WIDTH_RE = re.compile(r"[\u200b\u200c\u200d\ufeff]+")
 _INCLUDEGRAPHICS_RE = re.compile(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}")
-
-
-def _subprocess_env() -> dict[str, str]:
-    env = dict(os.environ)
-    env["PYTHONUTF8"] = "1"
-    prev = env.get("PYTHONPATH", "")
-    root_str = str(_REPO_ROOT)
-    parts = [p for p in prev.split(os.pathsep) if p] if prev else []
-    if root_str not in parts:
-        env["PYTHONPATH"] = os.pathsep.join([root_str, *parts])
-    return env
 
 
 def _read_json(path: Path) -> Any:
@@ -156,85 +75,24 @@ def _registry_entries(root: Path) -> list[dict[str, Any]]:
     return entries
 
 
-def _is_numeric_literal(node: ast.AST) -> bool:
-    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
-        return True
-    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
-        return _is_numeric_literal(node.operand)
-    return False
-
-
-def _name_allowed_for_literals(name: str) -> bool:
-    low = name.lower()
-    return any(hint in low for hint in _ALLOWED_LITERAL_VAR_HINTS)
-
-
 def _scan_hardcoded_arrays(src_path: Path) -> list[str]:
-    issues: list[str] = []
-    try:
-        text = src_path.read_text(encoding="utf-8-sig", errors="replace")
-        tree = ast.parse(text, filename=str(src_path))
-    except (OSError, SyntaxError) as exc:
-        return [f"{src_path.name} 解析失败: {exc}"]
+    from lib.visualization.ast_check import scan_hardcoded_numeric_arrays
 
-    if not any(tok in text for tok in _DATA_LOAD_HINTS):
-        issues.append(f"{src_path.name} 未检测到从 results/ 或 DATA_FREEZE.json 读取计算数据")
-
-    def _visit(node: ast.AST, *, allow_literals: bool = False) -> None:
-        if isinstance(node, ast.Assign):
-            names = [t.id for t in node.targets if isinstance(t, ast.Name)]
-            allowed = allow_literals or any(_name_allowed_for_literals(n) for n in names)
-            _visit(node.value, allow_literals=allowed)
-            return
-        if isinstance(node, ast.AnnAssign):
-            allowed = allow_literals or (isinstance(node.target, ast.Name) and _name_allowed_for_literals(node.target.id))
-            if node.value is not None:
-                _visit(node.value, allow_literals=allowed)
-            return
-        if isinstance(node, ast.Call):
-            call_name = (
-                node.func.attr if isinstance(node.func, ast.Attribute)
-                else node.func.id if isinstance(node.func, ast.Name)
-                else ""
-            )
-            _visit(node.func, allow_literals=allow_literals)
-            args_allowed = allow_literals or call_name in _ALLOWED_LITERAL_CALLS
-            for arg in node.args:
-                _visit(arg, allow_literals=args_allowed)
-            for kw in node.keywords:
-                kw_allowed = allow_literals or (
-                    bool(kw.arg) and (kw.arg in _ALLOWED_LITERAL_KWARGS or _name_allowed_for_literals(kw.arg))
-                )
-                _visit(kw.value, allow_literals=kw_allowed)
-            return
-        if isinstance(node, ast.Dict):
-            for k_node, v_node in zip(node.keys, node.values):
-                key_allowed = (
-                    isinstance(k_node, ast.Constant)
-                    and isinstance(k_node.value, str)
-                    and _name_allowed_for_literals(k_node.value)
-                )
-                if k_node is not None:
-                    _visit(k_node, allow_literals=allow_literals)
-                _visit(v_node, allow_literals=allow_literals or key_allowed)
-            return
-        if isinstance(node, (ast.List, ast.Tuple)):
-            if not allow_literals and len(node.elts) >= 6 and all(_is_numeric_literal(e) for e in node.elts):
-                issues.append(f"{src_path.name}:{getattr(node, 'lineno', 0)} 存在硬编码数值数组 (len={len(node.elts)})")
-                return
-        for child in ast.iter_child_nodes(node):
-            _visit(child, allow_literals=allow_literals)
-
-    _visit(tree)
-    return issues
+    return [str(item.get("description") or "") for item in scan_hardcoded_numeric_arrays(src_path, require_data_load=True)]
 
 
 def check_qa_physical3d(root: Path) -> int:
-    """Run physical 3D figure QA when 3D figures are present in figures/registry.json."""
+    """Run physical 3D figure QA in-process when 3D figures are present in figures/registry.json."""
     entries = [e for e in _registry_entries(root) if e.get("track") == "physical3d"]
     if not entries:
         return _emit("qa_physical3d", "NOT_APPLICABLE", [])
 
+    try:
+        from lib.validators.physical3d import qa_physical3d
+    except ImportError as exc:
+        return _emit("qa_physical3d", "UNVERIFIED", [f"[CHECK_UNAVAILABLE] 缺少 physical3d 检查依赖: {exc}"])
+
+    placed_w = _page_width_mm(root)
     issues: list[str] = []
     for entry in entries:
         pdf_rel = str(entry.get("pdf_path") or "")
@@ -242,28 +100,30 @@ def check_qa_physical3d(root: Path) -> int:
         if not pdf_rel or not pdf_path.is_file():
             issues.append(f"3D 图 `{entry.get('fig_id')}` 缺少 PDF: {pdf_rel}")
             continue
-        cmd = [
-            sys.executable,
-            "-m",
-            "lib.validators.physical3d.qa_physical3d",
-            "--pdf",
-            str(pdf_path),
-            "--placed-width-mm",
-            str(_page_width_mm(root)),
-        ]
-        proc = subprocess.run(
-            cmd,
-            cwd=str(root),
-            env=_subprocess_env(),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-        )
-        if proc.returncode != 0:
-            msg = (proc.stdout + "\n" + proc.stderr).strip().splitlines()
-            issues.append(f"3D 图 `{entry.get('fig_id')}` QA 未通过: {msg[-1] if msg else proc.returncode}")
-    return _emit("qa_physical3d", "PASS" if not issues else "FAIL", issues)
+        if qa_physical3d.fitz is None:
+            issues.append(f"[CHECK_UNAVAILABLE] 缺少 pymupdf 依赖，无法检查 3D 图 `{entry.get('fig_id')}` PDF")
+            continue
+        try:
+            rep = qa_physical3d.check_pdf(pdf_path, None, None, placed_width_mm=placed_w)
+        except Exception as exc:
+            issues.append(f"3D 图 `{entry.get('fig_id')}` QA 执行异常: {exc}")
+            continue
+        if not rep.get("ok"):
+            errs = rep.get("errors") or ["PDF 几何质检未通过"]
+            joined = "; ".join(str(e) for e in errs[:3])
+            if "[CHECK_UNAVAILABLE]" in joined:
+                issues.append(
+                    f"[CHECK_UNAVAILABLE] 3D 图 `{entry.get('fig_id')}`: "
+                    f"{joined.replace('[CHECK_UNAVAILABLE]', '').strip()}"
+                )
+            else:
+                issues.append(f"3D 图 `{entry.get('fig_id')}` QA 未通过: {joined}")
+    deterministic_fails = [x for x in issues if "[CHECK_UNAVAILABLE]" not in x]
+    if deterministic_fails:
+        return _emit("qa_physical3d", "FAIL", issues)
+    if any("[CHECK_UNAVAILABLE]" in x for x in issues):
+        return _emit("qa_physical3d", "UNVERIFIED", issues)
+    return _emit("qa_physical3d", "PASS", issues)
 
 
 def check_figure_sources(root: Path) -> int:
@@ -467,9 +327,12 @@ def check_figure_pdf_quality(root: Path) -> int:
     pending = pending_figure_reviews(root)
     if pending:
         issues.append("[CHECK_UNAVAILABLE] 尚待视觉核验或人工复核：" + "、".join(pending))
+    deterministic_fails = [x for x in issues if "[CHECK_UNAVAILABLE]" not in x]
+    if deterministic_fails:
+        return _emit("figure_pdf_quality_check", "FAIL", issues, checked=len(pdfs))
     if any("[CHECK_UNAVAILABLE]" in x for x in issues):
-        return _emit("figure_pdf_quality_check", "UNVERIFIED", issues)
-    return _emit("figure_pdf_quality_check", "PASS" if not issues else "FAIL", issues, checked=len(pdfs))
+        return _emit("figure_pdf_quality_check", "UNVERIFIED", issues, checked=len(pdfs))
+    return _emit("figure_pdf_quality_check", "PASS", issues, checked=len(pdfs))
 
 
 def check_latex_includes(root: Path) -> int:

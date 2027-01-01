@@ -32,6 +32,20 @@ import { applyComposerSubmission, type ViewerPatch } from "./workActions";
 
 type ComposerStatus = { tone: "" | "thinking" | "done"; text: string };
 const EMPTY_COMPOSER_STATUS: ComposerStatus = { tone: "", text: "" };
+const MAX_FINISHED_OP_IDS = 200;
+
+/** Track recently finished async operation IDs in a bounded FIFO Set so an HTTP response arriving
+ *  after an SSE operation_completed event never re-activates a stuck activeOpId. */
+export function recordFinishedOpId(set: Set<string>, opId: string, maxSize = MAX_FINISHED_OP_IDS): void {
+  if (!opId) return;
+  if (set.has(opId)) set.delete(opId);
+  set.add(opId);
+  while (set.size > maxSize) {
+    const oldest = set.values().next().value;
+    if (oldest !== undefined) set.delete(oldest);
+    else break;
+  }
+}
 
 interface UseDiscussionActionsParams {
   activeWorkId: string;
@@ -90,6 +104,7 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
   const pendingSendTimers = useRef(new Map<string, number>());
   const statusCollapseTimers = useRef(new Map<string, number>());
   const discussionOps = useRef(new Map<string, string>());
+  const finishedOpIdsRef = useRef(new Set<string>());
   const stoppingWorks = useRef(new Set<string>());
   const cancelledWorks = useRef(new Set<string>());
   const thoughtsByWork = useRef(new Map<string, ThoughtEntry[]>());
@@ -117,6 +132,7 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
       const kind = typeof data.kind === "string" ? data.kind : "";
 
       if (eventName === "operation_started" && opId) {
+        if (finishedOpIdsRef.current.has(opId)) return;
         if (kind === "discussion_chat" || kind === "focus_patch" || kind === "figure_redo") {
           setWorks((prev) => prev.map((work) => work.id === workId ? { ...work, activeOpId: opId, activeOpKind: kind } : work));
         }
@@ -147,6 +163,7 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
       }
 
       if (eventName === "operation_completed" || eventName === "operation_cancelled" || eventName === "operation_failed") {
+        if (opId) recordFinishedOpId(finishedOpIdsRef.current, opId);
         setWorks((prev) => prev.map((work) => (
           work.id === workId && opId && work.activeOpId === opId ? { ...work, activeOpId: null, activeOpKind: null } : work
         )));
@@ -288,11 +305,13 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
           if (retryClientMsgId) {
             return {
               ...w,
-              messages: w.messages.map((m) =>
-                m.type === "user" && m.clientMsgId === retryClientMsgId
-                  ? { ...m, timestamp: tsNow, sendStatus: "sending" as const, sendError: undefined }
-                  : m,
-              ),
+              messages: w.messages
+                .filter((m) => !(m.type === "agent" && m.localOnly && m.forClientMsgId === retryClientMsgId))
+                .map((m) =>
+                  m.type === "user" && m.clientMsgId === retryClientMsgId
+                    ? { ...m, timestamp: tsNow, sendStatus: "sending" as const, sendError: undefined }
+                    : m,
+                ),
             };
           }
           return {
@@ -342,6 +361,7 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
             }),
           );
           applyViewerPatches(collectedPatches);
+          setComposerBusy(false, workId);
           setComposerStatus(workId, { tone: "done", text: "修改已同步" });
           scheduleClearStatus(workId, 1500);
         }, 460);
@@ -391,7 +411,14 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
                         ),
                         resp.countdown,
                       ),
-                      { type: "agent", text: errText, isError: !wasCancelled, process: errThought.length ? errThought : undefined },
+                      {
+                        type: "agent",
+                        text: errText,
+                        isError: !wasCancelled,
+                        localOnly: !wasCancelled,
+                        forClientMsgId: clientMsgId,
+                        process: errThought.length ? errThought : undefined,
+                      },
                     ],
                   }
                 : w,
@@ -405,7 +432,9 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
         const dpExec = resp.direct_patch_execution;
         const dpBadge =
           resp.action === "direct_local_patch" ? formatDirectPatchExecution(dpExec) : undefined;
-        const isAsyncPatch = Boolean(dpExec?.dispatched && dpExec?.async && dpExec?.op_id);
+        const rawAsyncOpId = dpExec?.dispatched && dpExec?.async && dpExec?.op_id ? String(dpExec.op_id) : "";
+        const asyncOpAlreadyFinished = Boolean(rawAsyncOpId && finishedOpIdsRef.current.has(rawAsyncOpId));
+        const isAsyncPatch = Boolean(rawAsyncOpId && !asyncOpAlreadyFinished);
 
         const realThought: ThoughtEntry[] = (resp.thinking || []).map((t) => ({
           ts: t.ts ? fmtLocalClock(t.ts) : undefined,
@@ -497,7 +526,7 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
         });
         scheduleClearStatus(workId, isAsyncPatch || dpExec?.queued ? 2800 : 1600);
 
-        if (dpExec?.dispatched && !dpExec?.async) {
+        if (dpExec?.dispatched && (!dpExec?.async || asyncOpAlreadyFinished)) {
           refreshBackendWorkspace(workId).catch(() => {});
         }
       } catch (err) {
@@ -524,6 +553,8 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
                       type: "agent",
                       text: `无法完成本次讨论：${msg}`,
                       isError: true,
+                      localOnly: true,
+                      forClientMsgId: clientMsgId,
                       process: errThought.length ? errThought : undefined,
                     },
                   ],

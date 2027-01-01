@@ -1,7 +1,7 @@
 /* Workbench right inspector matching prototype 1:1: 设计 (Word/PPT icons, pill inputs, swatches) | 智能. */
 
 import { useMemo, useState } from "react";
-import { derivePaletteTokens } from "../../lib/figures/paletteEngine";
+import { deriveWorkbenchItemTokens } from "../../lib/figures/paletteEngine";
 import { useFigureStudio } from "../../state/FigureStudioContext";
 import type { HtmlDomElementInfo, SceneEdge, SceneGroup, SceneNode, WorkbenchItemState } from "../../types/figures";
 import type { WbSelection } from "./WorkbenchCanvas";
@@ -83,8 +83,8 @@ export function WorkbenchInspector({
   const tokens = useMemo(() => {
     const pal = fs.findPalette(item.paletteId || fs.activePaletteId);
     const cm = fs.findColormap(item.cmapId || fs.activeCmapId);
-    return derivePaletteTokens(item.customColors?.length ? item.customColors : pal.colors, cm, item.alphaPct || 0);
-  }, [fs, item.paletteId, item.customColors, item.alphaPct, item.cmapId]);
+    return deriveWorkbenchItemTokens(item, pal, cm);
+  }, [fs, item]);
 
   const selNode: SceneNode | undefined =
     selection?.type === "node" ? item.scene?.nodes.find((n) => n.id === selection.id) : undefined;
@@ -95,7 +95,7 @@ export function WorkbenchInspector({
   const selAnn =
     selection?.type === "annotation" ? item.annotations.find((a) => a.id === selection.id) : undefined;
 
-  const patchNode = (fn: (n: SceneNode) => void, recordUndo = true, styleEdit = false) => {
+  const patchNode = (fn: (n: SceneNode) => void, recordUndo = true, styleEdit = false, undoGroup?: string) => {
     if (!selNode) return;
     if (styleEdit) onEditingStylePulse();
     fs.updateActiveWbItem((prev) => {
@@ -105,7 +105,7 @@ export function WorkbenchInspector({
         fn(target);
       }
       return prev;
-    }, recordUndo);
+    }, recordUndo, undefined, undoGroup);
   };
 
   const alignNode = (mode: "left" | "hcenter" | "right" | "top" | "vcenter" | "bottom") => {
@@ -254,10 +254,7 @@ export function WorkbenchInspector({
                       <input
                         type="color"
                         value={htmlDomSelection.color || "#1D4E89"}
-                        onPointerDown={() => {
-                          onEditingStylePulse();
-                          fs.pushWorkbenchUndo();
-                        }}
+                        onPointerDown={() => onEditingStylePulse()}
                         onChange={(e) => {
                           onEditingStylePulse();
                           onPatchHtmlDom?.(htmlDomSelection.eid, { color: e.target.value.toUpperCase() });
@@ -448,45 +445,46 @@ export function WorkbenchInspector({
                       onClick={() => onPatchHtmlDom?.(htmlDomSelection.eid, { italic: !htmlDomSelection.italic }, true)}
                       dangerouslySetInnerHTML={{ __html: FMT_SVGS.italic }}
                     />
-                    <button
-                      type="button"
-                      className={`fmt-btn${htmlDomSelection.underline ? " active" : ""}`}
-                      title="下划线"
-                      onClick={() =>
-                        onPatchHtmlDom?.(htmlDomSelection.eid, { underline: !htmlDomSelection.underline }, true)
-                      }
-                      dangerouslySetInnerHTML={{ __html: FMT_SVGS.underline }}
-                    />
-                    <button
-                      type="button"
-                      className={`fmt-btn${htmlDomSelection.align === "left" ? " active" : ""}`}
-                      title="左对齐"
-                      onClick={() => onPatchHtmlDom?.(htmlDomSelection.eid, { align: "left" }, true)}
-                      dangerouslySetInnerHTML={{ __html: FMT_SVGS.textLeft }}
-                    />
-                    <button
-                      type="button"
-                      className={`fmt-btn${htmlDomSelection.align === "center" ? " active" : ""}`}
-                      title="居中对齐"
-                      onClick={() => onPatchHtmlDom?.(htmlDomSelection.eid, { align: "center" }, true)}
-                      dangerouslySetInnerHTML={{ __html: FMT_SVGS.textCenter }}
-                    />
-                    <button
-                      type="button"
-                      className={`fmt-btn${htmlDomSelection.align === "right" ? " active" : ""}`}
-                      title="右对齐"
-                      onClick={() => onPatchHtmlDom?.(htmlDomSelection.eid, { align: "right" }, true)}
-                      dangerouslySetInnerHTML={{ __html: FMT_SVGS.textRight }}
-                    />
+                    {item.mode === "html_live" && (
+                      <>
+                        <button
+                          type="button"
+                          className={`fmt-btn${htmlDomSelection.underline ? " active" : ""}`}
+                          title="下划线"
+                          onClick={() =>
+                            onPatchHtmlDom?.(htmlDomSelection.eid, { underline: !htmlDomSelection.underline }, true)
+                          }
+                          dangerouslySetInnerHTML={{ __html: FMT_SVGS.underline }}
+                        />
+                        <button
+                          type="button"
+                          className={`fmt-btn${htmlDomSelection.align === "left" ? " active" : ""}`}
+                          title="左对齐"
+                          onClick={() => onPatchHtmlDom?.(htmlDomSelection.eid, { align: "left" }, true)}
+                          dangerouslySetInnerHTML={{ __html: FMT_SVGS.textLeft }}
+                        />
+                        <button
+                          type="button"
+                          className={`fmt-btn${htmlDomSelection.align === "center" ? " active" : ""}`}
+                          title="居中对齐"
+                          onClick={() => onPatchHtmlDom?.(htmlDomSelection.eid, { align: "center" }, true)}
+                          dangerouslySetInnerHTML={{ __html: FMT_SVGS.textCenter }}
+                        />
+                        <button
+                          type="button"
+                          className={`fmt-btn${htmlDomSelection.align === "right" ? " active" : ""}`}
+                          title="右对齐"
+                          onClick={() => onPatchHtmlDom?.(htmlDomSelection.eid, { align: "right" }, true)}
+                          dangerouslySetInnerHTML={{ __html: FMT_SVGS.textRight }}
+                        />
+                      </>
+                    )}
                   </div>
                   <label className="color-pill-box" title="文字颜色">
                     <input
                       type="color"
                       value={htmlDomSelection.color || "#0F172A"}
-                      onPointerDown={() => {
-                        onEditingStylePulse();
-                        fs.pushWorkbenchUndo();
-                      }}
+                      onPointerDown={() => onEditingStylePulse()}
                       onChange={(e) => {
                         onEditingStylePulse();
                         onPatchHtmlDom?.(htmlDomSelection.eid, { color: e.target.value.toUpperCase() });
@@ -496,87 +494,104 @@ export function WorkbenchInspector({
                   </label>
                 </div>
 
-                <div className="insp-section">
-                  <div className="insp-title">
-                    <span>方框填充与边框</span>
-                  </div>
-                  <div className="insp-grid-2">
-                    <label className="color-pill-box" title="填充背景色">
-                      <input
-                        type="color"
-                        value={htmlDomSelection.background || "#FFFFFF"}
-                        onPointerDown={() => {
-                          onEditingStylePulse();
-                          fs.pushWorkbenchUndo();
-                        }}
-                        onChange={(e) => {
-                          onEditingStylePulse();
-                          onPatchHtmlDom?.(htmlDomSelection.eid, { background: e.target.value.toUpperCase() });
-                        }}
-                      />
-                      <span>{htmlDomSelection.background || "透明"}</span>
-                    </label>
-                    <label className="color-pill-box" title="边框颜色">
-                      <input
-                        type="color"
-                        value={htmlDomSelection.borderColor || "#CBD5E1"}
-                        onPointerDown={() => {
-                          onEditingStylePulse();
-                          fs.pushWorkbenchUndo();
-                        }}
-                        onChange={(e) => {
-                          onEditingStylePulse();
-                          onPatchHtmlDom?.(htmlDomSelection.eid, { borderColor: e.target.value.toUpperCase() });
-                        }}
-                      />
-                      <span>{htmlDomSelection.borderColor || "无边框"}</span>
-                    </label>
-                  </div>
-                  <div className="quick-swatches">
-                    {[1, 2, 3, 4, 5, 6].map((k) => (
-                      <button
-                        key={k}
-                        type="button"
-                        className="q-swatch"
-                        title={`映射色槽 C${k}`}
-                        style={{ background: tokens.slots[k - 1].solid }}
-                        onClick={() => {
-                          onEditingStylePulse();
-                          onPatchHtmlDom?.(htmlDomSelection.eid, { paletteSlot: k }, true);
-                        }}
-                      />
-                    ))}
-                  </div>
-                  <div className="insp-grid-2">
-                    <div className="insp-pill-input">
-                      <span className="insp-pill-tag">框宽</span>
-                      <input
-                        type="number"
-                        min={0}
-                        max={6}
-                        step={0.5}
-                        value={htmlDomSelection.borderWidth}
-                        onChange={(e) => {
-                          onEditingStylePulse();
-                          onPatchHtmlDom?.(htmlDomSelection.eid, { borderWidth: Number(e.target.value) });
-                        }}
-                      />
+                {item.mode === "html_live" ? (
+                  <div className="insp-section">
+                    <div className="insp-title">
+                      <span>方框填充与边框</span>
                     </div>
-                    <div className="insp-pill-input">
-                      <span className="insp-pill-tag">圆角</span>
-                      <input
-                        type="number"
-                        min={0}
-                        max={28}
-                        value={htmlDomSelection.borderRadius}
-                        onChange={(e) => {
-                          onEditingStylePulse();
-                          onPatchHtmlDom?.(htmlDomSelection.eid, { borderRadius: Number(e.target.value) });
-                        }}
-                      />
+                    <div className="insp-grid-2">
+                      <label className="color-pill-box" title="填充背景色">
+                        <input
+                          type="color"
+                          value={htmlDomSelection.background || "#FFFFFF"}
+                          onPointerDown={() => onEditingStylePulse()}
+                          onChange={(e) => {
+                            onEditingStylePulse();
+                            onPatchHtmlDom?.(htmlDomSelection.eid, { background: e.target.value.toUpperCase() });
+                          }}
+                        />
+                        <span>{htmlDomSelection.background || "透明"}</span>
+                      </label>
+                      <label className="color-pill-box" title="边框颜色">
+                        <input
+                          type="color"
+                          value={htmlDomSelection.borderColor || "#CBD5E1"}
+                          onPointerDown={() => onEditingStylePulse()}
+                          onChange={(e) => {
+                            onEditingStylePulse();
+                            onPatchHtmlDom?.(htmlDomSelection.eid, { borderColor: e.target.value.toUpperCase() });
+                          }}
+                        />
+                        <span>{htmlDomSelection.borderColor || "无边框"}</span>
+                      </label>
+                    </div>
+                    <div className="quick-swatches">
+                      {[1, 2, 3, 4, 5, 6].map((k) => (
+                        <button
+                          key={k}
+                          type="button"
+                          className="q-swatch"
+                          title={`映射色槽 C${k}`}
+                          style={{ background: tokens.slots[k - 1].solid }}
+                          onClick={() => {
+                            onEditingStylePulse();
+                            onPatchHtmlDom?.(htmlDomSelection.eid, { paletteSlot: k }, true);
+                          }}
+                        />
+                      ))}
+                    </div>
+                    <div className="insp-grid-2">
+                      <div className="insp-pill-input">
+                        <span className="insp-pill-tag">框宽</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={6}
+                          step={0.5}
+                          value={htmlDomSelection.borderWidth}
+                          onChange={(e) => {
+                            onEditingStylePulse();
+                            onPatchHtmlDom?.(htmlDomSelection.eid, { borderWidth: Number(e.target.value) });
+                          }}
+                        />
+                      </div>
+                      <div className="insp-pill-input">
+                        <span className="insp-pill-tag">圆角</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={28}
+                          value={htmlDomSelection.borderRadius}
+                          onChange={(e) => {
+                            onEditingStylePulse();
+                            onPatchHtmlDom?.(htmlDomSelection.eid, { borderRadius: Number(e.target.value) });
+                          }}
+                        />
+                      </div>
                     </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="insp-section">
+                    <div className="insp-title">
+                      <span>色板语义槽位</span>
+                    </div>
+                    <div className="quick-swatches">
+                      {[1, 2, 3, 4, 5, 6].map((k) => (
+                        <button
+                          key={k}
+                          type="button"
+                          className="q-swatch"
+                          title={`映射色槽 C${k}`}
+                          style={{ background: tokens.slots[k - 1].solid }}
+                          onClick={() => {
+                            onEditingStylePulse();
+                            onPatchHtmlDom?.(htmlDomSelection.eid, { paletteSlot: k }, true);
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
               </>
             )
           ) : (
@@ -597,7 +612,7 @@ export function WorkbenchInspector({
                   <input
                     className="input"
                     value={item.caption || ""}
-                    onChange={(e) => fs.updateActiveWbItem((prev) => ({ ...prev, caption: e.target.value }), true)}
+                    onChange={(e) => fs.updateActiveWbItem((prev) => ({ ...prev, caption: e.target.value }), true, undefined, "wb:caption")}
                   />
                 </div>
               </div>
@@ -627,7 +642,7 @@ export function WorkbenchInspector({
                           const a = prev.annotations.find((x) => x.id === selAnn.id);
                           if (a) a.x = Number(e.target.value);
                           return prev;
-                        }, true)
+                        }, true, undefined, `ann:${selAnn.id}:x`)
                       }
                     />
                   </div>
@@ -641,7 +656,7 @@ export function WorkbenchInspector({
                           const a = prev.annotations.find((x) => x.id === selAnn.id);
                           if (a) a.y = Number(e.target.value);
                           return prev;
-                        }, true)
+                        }, true, undefined, `ann:${selAnn.id}:y`)
                       }
                     />
                   </div>
@@ -655,7 +670,7 @@ export function WorkbenchInspector({
                           const a = prev.annotations.find((x) => x.id === selAnn.id);
                           if (a) a.w = Math.max(60, Number(e.target.value));
                           return prev;
-                        }, true)
+                        }, true, undefined, `ann:${selAnn.id}:w`)
                       }
                     />
                   </div>
@@ -669,7 +684,7 @@ export function WorkbenchInspector({
                           const a = prev.annotations.find((x) => x.id === selAnn.id);
                           if (a) a.h = Math.max(28, Number(e.target.value));
                           return prev;
-                        }, true)
+                        }, true, undefined, `ann:${selAnn.id}:h`)
                       }
                     />
                   </div>
@@ -689,7 +704,7 @@ export function WorkbenchInspector({
                         const a = prev.annotations.find((x) => x.id === selAnn.id);
                         if (a) a.text = e.target.value;
                         return prev;
-                      }, true)
+                      }, true, undefined, `ann:${selAnn.id}:text`)
                     }
                   />
                 </div>
@@ -706,7 +721,7 @@ export function WorkbenchInspector({
                           const a = prev.annotations.find((x) => x.id === selAnn.id);
                           if (a) a.formula = e.target.value;
                           return prev;
-                        }, true)
+                        }, true, undefined, `ann:${selAnn.id}:formula`)
                       }
                     />
                   </div>
@@ -724,7 +739,7 @@ export function WorkbenchInspector({
                           const a = prev.annotations.find((x) => x.id === selAnn.id);
                           if (a) a.fontSize = Number(e.target.value);
                           return prev;
-                        }, true)
+                        }, true, undefined, `ann:${selAnn.id}:fontSize`)
                       }
                     />
                   </div>
@@ -738,7 +753,7 @@ export function WorkbenchInspector({
                           const a = prev.annotations.find((x) => x.id === selAnn.id);
                           if (a) a.color = e.target.value.toUpperCase();
                           return prev;
-                        }, true);
+                        }, true, undefined, `ann:${selAnn.id}:color`);
                       }}
                     />
                     <span>{(selAnn.color || "#E64B35").toUpperCase()}</span>
@@ -811,7 +826,7 @@ export function WorkbenchInspector({
                             fs.updateActiveWbItem((prev) => ({
                               ...prev,
                               styleOpts: { ...(prev.styleOpts || {}), fontSize: Number(e.target.value) },
-                            }), true)
+                            }), true, undefined, "styleOpts:fontSize")
                           }
                         />
                       </div>
@@ -827,7 +842,7 @@ export function WorkbenchInspector({
                             fs.updateActiveWbItem((prev) => ({
                               ...prev,
                               styleOpts: { ...(prev.styleOpts || {}), lineWidth: Number(e.target.value) },
-                            }), true)
+                            }), true, undefined, "styleOpts:lineWidth")
                           }
                         />
                       </div>
@@ -890,7 +905,7 @@ export function WorkbenchInspector({
                           fs.updateActiveWbItem((prev) => ({
                             ...prev,
                             styleOpts: { ...(prev.styleOpts || {}), xlabel: e.target.value },
-                          }), true)
+                          }), true, undefined, "styleOpts:xlabel")
                         }
                       />
                     </div>
@@ -903,7 +918,7 @@ export function WorkbenchInspector({
                           fs.updateActiveWbItem((prev) => ({
                             ...prev,
                             styleOpts: { ...(prev.styleOpts || {}), ylabel: e.target.value },
-                          }), true)
+                          }), true, undefined, "styleOpts:ylabel")
                         }
                       />
                     </div>
@@ -920,7 +935,7 @@ export function WorkbenchInspector({
                   <input
                     className="input"
                     value={item.caption || ""}
-                    onChange={(e) => fs.updateActiveWbItem((prev) => ({ ...prev, caption: e.target.value }), true)}
+                    onChange={(e) => fs.updateActiveWbItem((prev) => ({ ...prev, caption: e.target.value }), true, undefined, "wb:caption")}
                   />
                 </div>
               </div>
@@ -957,7 +972,6 @@ export function WorkbenchInspector({
                             <input
                               type="color"
                               value={col}
-                              onPointerDown={() => fs.pushWorkbenchUndo()}
                               onChange={(e) => {
                                 const hex = e.target.value.toUpperCase();
                                 fs.updateActiveWbItem((prev) => {
@@ -965,7 +979,7 @@ export function WorkbenchInspector({
                                   while (cols.length <= i) cols.push("#1D4E89");
                                   cols[i] = hex;
                                   return { ...prev, customColors: cols };
-                                });
+                                }, true, undefined, `data:color:${i}`);
                               }}
                             />
                             <span>{col}</span>
@@ -1026,19 +1040,19 @@ export function WorkbenchInspector({
                   <div className="insp-grid-2">
                     <div className="insp-pill-input">
                       <span className="insp-pill-tag">X</span>
-                      <input type="number" value={Math.round(selNode.x)} onChange={(e) => patchNode((n) => { n.x = Number(e.target.value); })} />
+                      <input type="number" value={Math.round(selNode.x)} onChange={(e) => patchNode((n) => { n.x = Number(e.target.value); }, true, false, `node:${selNode.id}:x`)} />
                     </div>
                     <div className="insp-pill-input">
                       <span className="insp-pill-tag">Y</span>
-                      <input type="number" value={Math.round(selNode.y)} onChange={(e) => patchNode((n) => { n.y = Number(e.target.value); })} />
+                      <input type="number" value={Math.round(selNode.y)} onChange={(e) => patchNode((n) => { n.y = Number(e.target.value); }, true, false, `node:${selNode.id}:y`)} />
                     </div>
                     <div className="insp-pill-input">
                       <span className="insp-pill-tag">W</span>
-                      <input type="number" value={Math.round(selNode.w)} onChange={(e) => patchNode((n) => { n.w = Math.max(40, Number(e.target.value)); })} />
+                      <input type="number" value={Math.round(selNode.w)} onChange={(e) => patchNode((n) => { n.w = Math.max(40, Number(e.target.value)); }, true, false, `node:${selNode.id}:w`)} />
                     </div>
                     <div className="insp-pill-input">
                       <span className="insp-pill-tag">H</span>
-                      <input type="number" value={Math.round(selNode.h)} onChange={(e) => patchNode((n) => { n.h = Math.max(24, Number(e.target.value)); })} />
+                      <input type="number" value={Math.round(selNode.h)} onChange={(e) => patchNode((n) => { n.h = Math.max(24, Number(e.target.value)); }, true, false, `node:${selNode.id}:h`)} />
                     </div>
                   </div>
                   <div className="insp-grid-2">
@@ -1062,7 +1076,7 @@ export function WorkbenchInspector({
                         min={20}
                         max={100}
                         value={Math.round(st.alpha ?? 100)}
-                        onChange={(e) => patchNode((n) => { n.style!.alpha = Math.max(20, Math.min(100, Number(e.target.value))); }, true, true)}
+                        onChange={(e) => patchNode((n) => { n.style!.alpha = Math.max(20, Math.min(100, Number(e.target.value))); }, true, true, `node:${selNode.id}:alpha`)}
                       />
                     </div>
                   </div>
@@ -1084,7 +1098,7 @@ export function WorkbenchInspector({
                     className="input"
                     value={selNode.label || ""}
                     placeholder="主标题"
-                    onChange={(e) => patchNode((n) => { n.label = e.target.value; })}
+                    onChange={(e) => patchNode((n) => { n.label = e.target.value; }, true, false, `node:${selNode.id}:label`)}
                   />
                   <div className="insp-grid-2">
                     <select
@@ -1105,7 +1119,7 @@ export function WorkbenchInspector({
                         min={9}
                         max={28}
                         value={st.fontSize || 13}
-                        onChange={(e) => patchNode((n) => { n.style!.fontSize = Number(e.target.value); })}
+                        onChange={(e) => patchNode((n) => { n.style!.fontSize = Number(e.target.value); }, true, false, `node:${selNode.id}:fontSize`)}
                       />
                     </div>
                   </div>
@@ -1158,8 +1172,8 @@ export function WorkbenchInspector({
                       <input
                         type="color"
                         value={effText}
-                        onPointerDown={() => fs.pushWorkbenchUndo()}
-                        onChange={(e) => patchNode((n) => { n.style!.textColor = e.target.value.toUpperCase(); }, true, true)}
+                        onPointerDown={() => onEditingStylePulse()}
+                        onChange={(e) => patchNode((n) => { n.style!.textColor = e.target.value.toUpperCase(); }, true, true, `node:${selNode.id}:textColor`)}
                       />
                       <span>{effText}</span>
                     </label>
@@ -1167,14 +1181,14 @@ export function WorkbenchInspector({
                       className="input"
                       value={selNode.secondary || ""}
                       placeholder="副标题 / 注释"
-                      onChange={(e) => patchNode((n) => { n.secondary = e.target.value; })}
+                      onChange={(e) => patchNode((n) => { n.secondary = e.target.value; }, true, false, `node:${selNode.id}:secondary`)}
                     />
                   </div>
                   <input
                     className="input mono"
                     value={selNode.formula || ""}
                     placeholder="KaTeX 公式，如 \min_x f(x)"
-                    onChange={(e) => patchNode((n) => { n.formula = e.target.value; })}
+                    onChange={(e) => patchNode((n) => { n.formula = e.target.value; }, true, false, `node:${selNode.id}:formula`)}
                   />
                 </div>
 
@@ -1187,8 +1201,8 @@ export function WorkbenchInspector({
                       <input
                         type="color"
                         value={effFill}
-                        onPointerDown={() => fs.pushWorkbenchUndo()}
-                        onChange={(e) => patchNode((n) => { n.style!.fill = e.target.value.toUpperCase(); }, true, true)}
+                        onPointerDown={() => onEditingStylePulse()}
+                        onChange={(e) => patchNode((n) => { n.style!.fill = e.target.value.toUpperCase(); }, true, true, `node:${selNode.id}:fill`)}
                       />
                       <span>{effFill}</span>
                     </label>
@@ -1196,8 +1210,8 @@ export function WorkbenchInspector({
                       <input
                         type="color"
                         value={effStroke}
-                        onPointerDown={() => fs.pushWorkbenchUndo()}
-                        onChange={(e) => patchNode((n) => { n.style!.stroke = e.target.value.toUpperCase(); }, true, true)}
+                        onPointerDown={() => onEditingStylePulse()}
+                        onChange={(e) => patchNode((n) => { n.style!.stroke = e.target.value.toUpperCase(); }, true, true, `node:${selNode.id}:stroke`)}
                       />
                       <span>{effStroke}</span>
                     </label>
@@ -1238,7 +1252,7 @@ export function WorkbenchInspector({
                         min={0.5}
                         max={4.5}
                         value={st.sw ?? 1.5}
-                        onChange={(e) => patchNode((n) => { n.style!.sw = Number(e.target.value); }, true, true)}
+                        onChange={(e) => patchNode((n) => { n.style!.sw = Number(e.target.value); }, true, true, `node:${selNode.id}:sw`)}
                       />
                     </div>
                     <div className="insp-pill-input">
@@ -1248,7 +1262,7 @@ export function WorkbenchInspector({
                         min={0}
                         max={32}
                         value={st.r ?? 9}
-                        onChange={(e) => patchNode((n) => { n.style!.r = Number(e.target.value); }, true, true)}
+                        onChange={(e) => patchNode((n) => { n.style!.r = Number(e.target.value); }, true, true, `node:${selNode.id}:r`)}
                       />
                     </div>
                   </div>
@@ -1294,7 +1308,7 @@ export function WorkbenchInspector({
                       const edge = prev.scene?.edges.find((x) => x.id === selEdge.id);
                       if (edge) edge.label = e.target.value;
                       return prev;
-                    }, true)
+                    }, true, undefined, `edge:${selEdge.id}:label`)
                   }
                 />
               </div>
@@ -1350,7 +1364,7 @@ export function WorkbenchInspector({
                         const edge = prev.scene?.edges.find((x) => x.id === selEdge.id);
                         if (edge) edge.sw = Number(e.target.value);
                         return prev;
-                      }, true);
+                      }, true, undefined, `edge:${selEdge.id}:sw`);
                     }}
                   />
                 </div>
@@ -1358,14 +1372,14 @@ export function WorkbenchInspector({
                   <input
                     type="color"
                     value={selEdge.color || tokens.neutral.wireStroke}
-                    onPointerDown={() => fs.pushWorkbenchUndo()}
+                    onPointerDown={() => onEditingStylePulse()}
                     onChange={(e) => {
                       onEditingStylePulse();
                       fs.updateActiveWbItem((prev) => {
                         const edge = prev.scene?.edges.find((x) => x.id === selEdge.id);
                         if (edge) edge.color = e.target.value.toUpperCase();
                         return prev;
-                      }, true);
+                      }, true, undefined, `edge:${selEdge.id}:color`);
                     }}
                   />
                   <span>{(selEdge.color || tokens.neutral.wireStroke).toUpperCase()}</span>
@@ -1444,7 +1458,7 @@ export function WorkbenchInspector({
                               const g = prev.scene?.groups.find((x) => x.id === selGroup.id);
                               if (g) g[k] = Number(e.target.value);
                               return prev;
-                            }, true)
+                            }, true, undefined, `group:${selGroup.id}:${k}`)
                           }
                         />
                       </div>
@@ -1460,7 +1474,7 @@ export function WorkbenchInspector({
                           const g = prev.scene?.groups.find((x) => x.id === selGroup.id);
                           if (g) g.label = e.target.value;
                           return prev;
-                        }, true)
+                        }, true, undefined, `group:${selGroup.id}:label`)
                       }
                     />
                   </div>
@@ -1537,7 +1551,7 @@ export function WorkbenchInspector({
                       fs.updateActiveWbItem((prev) => {
                         if (prev.scene) prev.scene.canvas.w = Math.max(360, Number(e.target.value) || 960);
                         return prev;
-                      }, true)
+                      }, true, undefined, "canvas:w")
                     }
                   />
                 </div>
@@ -1553,7 +1567,7 @@ export function WorkbenchInspector({
                       fs.updateActiveWbItem((prev) => {
                         if (prev.scene) prev.scene.canvas.h = Math.max(240, Number(e.target.value) || 560);
                         return prev;
-                      }, true)
+                      }, true, undefined, "canvas:h")
                     }
                   />
                 </div>
@@ -1591,12 +1605,11 @@ export function WorkbenchInspector({
                   <input
                     type="color"
                     value={item.scene?.canvas.bg || "#FFFFFF"}
-                    onPointerDown={() => fs.pushWorkbenchUndo()}
                     onChange={(e) =>
                       fs.updateActiveWbItem((prev) => {
                         if (prev.scene) prev.scene.canvas.bg = e.target.value.toUpperCase();
                         return prev;
-                      }, true)
+                      }, true, undefined, "canvas:bg")
                     }
                   />
                   <span>{(item.scene?.canvas.bg || "#FFFFFF").toUpperCase()}</span>
@@ -1659,12 +1672,12 @@ export function WorkbenchInspector({
                         value={hex.length === 7 ? hex : "#1E4E79"}
                         onChange={(e) => {
                           const val = e.target.value.toUpperCase();
-                                                    fs.updateActiveWbItem((prev) => {
+                          fs.updateActiveWbItem((prev) => {
                             const nextCols = [...(prev.customColors?.length ? prev.customColors : tokens.colors)];
                             while (nextCols.length <= idx) nextCols.push("#1E4E79");
                             nextCols[idx] = val;
                             return { ...prev, customColors: nextCols };
-                          });
+                          }, true, undefined, `scene:slot:${idx}`);
                         }}
                       />
                       <span>

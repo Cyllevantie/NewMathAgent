@@ -240,7 +240,7 @@
 }
 
 % English templates also use \ResultValue{...}; provide a plain readable fallback.
-\providecommand{\ResultValue}[1]{\textbf{#1}}
+\providecommand{\ResultValue}[1]{\textbf{\detokenize{#1}}}
 
 % Optional reference typography hook: a template may define \referencesfont.
 % With no template definition the bibliography inherits the body font.

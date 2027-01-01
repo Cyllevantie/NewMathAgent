@@ -18,7 +18,7 @@ import { composeDataArtwork, placeChartOnArtboard, placeRasterOnArtboard, svgIma
 import { readWorkbenchProject, serializeWorkbenchProject } from "../lib/figures/workbenchProject";
 import { renderChartSvg } from "../lib/figures/chartSvg";
 import { renderIconSvg, renderSceneToSvg } from "../lib/figures/flowchartSvg";
-import { derivePaletteTokens } from "../lib/figures/paletteEngine";
+import { deriveWorkbenchItemTokens } from "../lib/figures/paletteEngine";
 import { useFigureStudio } from "../state/FigureStudioContext";
 import { useStudio } from "../state/StudioContext";
 import type { HtmlDomElementInfo } from "../types/figures";
@@ -87,13 +87,7 @@ export function FigureWorkbenchContent() {
   }, [assetKey, templateAsset, previewAsset, chartAttempt]);
   const palette = fs.findPalette(item?.paletteId || fs.activePaletteId);
   const colormap = fs.findColormap(item?.cmapId || fs.activeCmapId);
-  const customStops = item?.customCmapStops;
-  const customCmapKind = item?.customCmapKind;
-  const tokens = useMemo(() => derivePaletteTokens(
-    item?.customColors?.length ? item.customColors : palette.colors,
-    customStops?.length ? { ...colormap, stops: customStops, kind: customCmapKind || colormap.kind } : colormap,
-    item?.alphaPct || 0,
-  ), [palette, colormap, customStops, customCmapKind, item?.customColors, item?.alphaPct]);
+  const tokens = useMemo(() => deriveWorkbenchItemTokens(item, palette, colormap), [item, palette, colormap]);
   const chartBase = useMemo(() => {
     if (assetKey) return chartAsset.id === assetKey ? chartAsset.svg : "";
     return chart ? placeChartOnArtboard(renderChartSvg(chart, tokens, item?.styleOpts || {}), 960, 600, 0) : "";
@@ -109,6 +103,17 @@ export function FigureWorkbenchContent() {
     () => (item?.mode === "html_live" ? htmlLiveRef.current : isSvgDataLive ? svgLiveRef.current : null),
     [item?.mode, isSvgDataLive],
   );
+  const flushBeforeItemSwitch = useCallback(() => {
+    const activeEl = document.activeElement as HTMLElement | null;
+    if (
+      activeEl &&
+      shellRef.current?.contains(activeEl) &&
+      (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA" || activeEl.isContentEditable)
+    ) {
+      activeEl.blur();
+    }
+    getActiveLiveHandle()?.flushPending();
+  }, [getActiveLiveHandle]);
   const [tool, setTool] = useState<"select" | "connect">("select");
   const [connectFromId, setConnectFromId] = useState<string | null>(null);
   const [connectFromPort, setConnectFromPort] = useState<"top" | "right" | "bottom" | "left" | null>(null);
@@ -159,20 +164,6 @@ export function FigureWorkbenchContent() {
   const pointerInCanvasRef = useRef(false);
   const styleTimerRef = useRef<number | null>(null);
 
-  // Keep pointer presence over the workbench shell up to date so window-level shortcuts only act when this view owns them.
-  useEffect(() => {
-    const el = shellRef.current;
-    if (!el) return;
-    const onEnter = () => { pointerInCanvasRef.current = true; };
-    const onLeave = () => { pointerInCanvasRef.current = false; };
-    el.addEventListener("pointerenter", onEnter);
-    el.addEventListener("pointerleave", onLeave);
-    return () => {
-      el.removeEventListener("pointerenter", onEnter);
-      el.removeEventListener("pointerleave", onLeave);
-    };
-  }, []);
-
   const pulseEditingStyle = useCallback(() => {
     setEditingStyle(true);
     if (styleTimerRef.current) window.clearTimeout(styleTimerRef.current);
@@ -214,7 +205,7 @@ export function FigureWorkbenchContent() {
           prev.annotations = prev.annotations.filter((a) => a.id !== id);
         }
         return prev;
-      }, true);
+      }, true, undefined, "discrete:delete");
       setSelection((cur) => (cur && cur.id === id ? null : cur));
     },
     [item, fs],
@@ -236,6 +227,20 @@ export function FigureWorkbenchContent() {
   const ch = item?.mode === "html_live" ? item.htmlHeightPx || 406
     : isSvgDataLive ? item?.svgHeightPx || 560 : item?.scene?.canvas.h || 600;
   const workbenchIdentity = `${item?.key || ""}:${item?.mode || ""}`;
+
+  // Keep pointer presence over the workbench shell up to date so window-level shortcuts only act when this view owns them.
+  useEffect(() => {
+    const el = shellRef.current;
+    if (!el) return;
+    const onEnter = () => { pointerInCanvasRef.current = true; };
+    const onLeave = () => { pointerInCanvasRef.current = false; };
+    el.addEventListener("pointerenter", onEnter);
+    el.addEventListener("pointerleave", onLeave);
+    return () => {
+      el.removeEventListener("pointerenter", onEnter);
+      el.removeEventListener("pointerleave", onLeave);
+    };
+  }, [workbenchIdentity, fs.wbDraftsReady]);
   useEffect(() => {
     setHtmlDomSelection(null);
     setHtmlDomElements([]);
@@ -766,7 +771,7 @@ export function FigureWorkbenchContent() {
             aria-label="切换图纸"
             value={item.key}
             onChange={(e) => {
-              getActiveLiveHandle()?.flushPending();
+              flushBeforeItemSwitch();
               fs.switchWorkbenchItem(e.target.value);
             }}
           >
@@ -854,6 +859,7 @@ export function FigureWorkbenchContent() {
           selection={selection}
           onSelect={setSelection}
           onDeleteLayer={deleteByKindId}
+          onBeforeSwitch={flushBeforeItemSwitch}
           htmlDomElements={htmlDomElements}
           selectedHtmlEid={htmlDomSelection?.eid || null}
           onSelectHtmlDom={(eid) => getActiveLiveHandle()?.selectElement(eid)}

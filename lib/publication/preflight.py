@@ -356,6 +356,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="U5 early PDF preflight check")
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--json", action="store_true", dest="as_json")
+    parser.add_argument("--optional", action="store_true", help="Treat NEEDS_INPUT as exit 0")
     args = parser.parse_args(argv)
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -363,9 +364,12 @@ def main(argv=None) -> int:
         pass
     rep = run_preflight(args.root)
     print(json.dumps(rep, ensure_ascii=False, indent=2))
-    if rep["status"] == "PASS" or rep["status"] == "ADVISORY" or rep["status"] == "NEEDS_INPUT" and "--optional" in (argv or []):
+    status = rep["status"]
+    if status in ("PASS", "ADVISORY"):
         return 0
-    return 1 if rep["status"] != "NEEDS_INPUT" else 0
+    if status == "NEEDS_INPUT":
+        return 0 if args.optional else 2
+    return 1
 
 
 if __name__ == "__main__":

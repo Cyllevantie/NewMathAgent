@@ -8,7 +8,8 @@ import re
 from pathlib import Path
 
 from lib.gate.checks.cjk_quotes import normalize_document as _normalize_cjk_quotes
-from lib.visualization.evidence import load as load_figure_manifest, sha, write_json
+from lib.utils.workspace_io import sha, write_json
+from lib.visualization.evidence import load as load_figure_manifest
 
 BASELINE_REL = "_tmp/format_before/LAYOUT_BASELINE.json"
 REPORT_REL = "reports/FORMAT_CONTENT_DIFF.json"
@@ -210,11 +211,48 @@ def _source_figures(root, project, sources):
     return paths
 
 
+def _load_figure_registry_entries(root: Path) -> dict:
+    """Load modern figures/registry.json entries, falling back to legacy figures/manifest.json."""
+    entries: dict = {}
+    legacy = load_figure_manifest(root).get("figures")
+    if isinstance(legacy, dict):
+        entries.update(legacy)
+    reg_path = Path(root) / "figures" / "registry.json"
+    if reg_path.is_file():
+        try:
+            raw = json.loads(reg_path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            raw = None
+        if isinstance(raw, dict):
+            figs = raw.get("figures")
+            if isinstance(figs, list):
+                figs = {str(it.get("fig_id") or ""): it for it in figs if isinstance(it, dict) and it.get("fig_id")}
+            if isinstance(figs, dict):
+                for key, row in figs.items():
+                    if not isinstance(row, dict):
+                        continue
+                    arts = list(row.get("artifacts") or [])
+                    for field in ("pdf_path", "png_path", "src_path", "pdf", "png", "svg"):
+                        val = row.get(field)
+                        if isinstance(val, str) and val.strip():
+                            rel = val.strip().replace("\\", "/")
+                            if rel.startswith("work/"):
+                                rel = rel[5:]
+                            if rel not in arts:
+                                arts.append(rel)
+                    entries[str(key)] = {
+                        **row,
+                        "artifacts": arts,
+                        "included": row.get("included", True),
+                    }
+    return entries
+
+
 def _manifest_bindings(root, used):
     bindings = {}
     used_names = {Path(path).name.casefold() for path in used}
     used_stems = {Path(path).stem.casefold() for path in used}
-    entries = load_figure_manifest(root)["figures"]
+    entries = _load_figure_registry_entries(Path(root))
     for key, row in entries.items():
         artifacts = [Path(rel).as_posix() for rel in row.get("artifacts", [])]
         if key.casefold() in used_stems or any(Path(rel).name.casefold() in used_names for rel in artifacts):

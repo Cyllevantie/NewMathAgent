@@ -1,9 +1,8 @@
 /* Interactive Mode A vector DiagramScene & Mode B Data Chart canvas matching prototype 1:1. */
 
-import katex from "katex";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { computeEdgePath, renderIconSvg } from "../../lib/figures/flowchartSvg";
-import { derivePaletteTokens } from "../../lib/figures/paletteEngine";
+import { deriveWorkbenchItemTokens } from "../../lib/figures/paletteEngine";
 import { useFigureStudio } from "../../state/FigureStudioContext";
 import type {
   DataChartOverlayAnnotation,
@@ -12,6 +11,14 @@ import type {
   SceneNode,
   WorkbenchItemState,
 } from "../../types/figures";
+import {
+  attachWindowPointerDrag,
+  bindNonPassiveWheelZoom,
+  escapeHtml,
+  fontStackFor,
+  renderMathHtml as renderSharedMathHtml,
+  slotRoleColors,
+} from "./liveCanvasShared";
 
 export type WbSelection =
   | null
@@ -40,27 +47,8 @@ interface Props {
   viewportRef: React.RefObject<HTMLDivElement>;
 }
 
-function slotColors(role: string | undefined, slots: Array<{ solid: string; tint: string; soft: string; ink: string }>) {
-  const m = /^slot-([1-6])$/.exec(String(role || "slot-1"));
-  const idx = m ? Math.max(0, Math.min(5, Number(m[1]) - 1)) : 0;
-  return slots[idx] || slots[0];
-}
-
-function fontStack(ff?: string): string {
-  if (!ff || ff === "sans") return "Inter, 'PingFang SC', 'Microsoft YaHei', sans-serif";
-  if (ff === "serif") return "'Times New Roman', Georgia, 'Songti SC', serif";
-  if (ff === "mono") return "'JetBrains Mono', Consolas, monospace";
-  return ff;
-}
-
-function renderMathHtml(tex?: string): string {
-  if (!tex || !tex.trim()) return "";
-  try {
-    return katex.renderToString(tex, { throwOnError: false, displayMode: false });
-  } catch {
-    return `<em>${tex}</em>`;
-  }
-}
+const renderMathHtml = (input?: string): string =>
+  renderSharedMathHtml(input, (tex) => `<em>${escapeHtml(tex)}</em>`);
 
 export function WorkbenchCanvas({
   item,
@@ -85,12 +73,20 @@ export function WorkbenchCanvas({
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
   const [guides, setGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
   const spaceHeldRef = useRef(false);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      dragCleanupRef.current?.();
+      dragCleanupRef.current = null;
+    };
+  }, []);
 
   const tokens = useMemo(() => {
     const pal = fs.findPalette(item.paletteId || fs.activePaletteId);
     const cm = fs.findColormap(item.cmapId || fs.activeCmapId);
-    return derivePaletteTokens(item.customColors?.length ? item.customColors : pal.colors, cm, item.alphaPct || 0);
-  }, [fs, item.paletteId, item.customColors, item.alphaPct, item.cmapId]);
+    return deriveWorkbenchItemTokens(item, pal, cm);
+  }, [fs, item]);
 
   const scene = item.scene;
   const artW = item.mode === "scene" && scene ? scene.canvas.w : 960;
@@ -125,14 +121,7 @@ export function WorkbenchCanvas({
   useEffect(() => {
     const vp = viewportRef.current;
     if (!vp) return;
-    const onNativeWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      const factor = e.deltaY < 0 ? 1.09 : 1 / 1.09;
-      const next = Math.max(0.3, Math.min(2.2, Number(((zoomRef.current || 1) * factor).toFixed(2))));
-      onZoomRef.current(next);
-    };
-    vp.addEventListener("wheel", onNativeWheel, { passive: false });
-    return () => vp.removeEventListener("wheel", onNativeWheel);
+    return bindNonPassiveWheelZoom(vp, () => zoomRef.current, (next) => onZoomRef.current(next), 0.3, 2.2);
   }, [viewportRef]);
 
   // Middle-drag or Space+drag viewport pan
@@ -149,13 +138,21 @@ export function WorkbenchCanvas({
         vp.scrollLeft = sl - (ev.clientX - sx);
         vp.scrollTop = st - (ev.clientY - sy);
       };
-      const onUp = () => {
+      const cleanup = () => {
         vp.style.cursor = "";
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+        if (dragCleanupRef.current === cleanup) dragCleanupRef.current = null;
       };
+      const onUp = () => {
+        cleanup();
+      };
+      dragCleanupRef.current?.();
+      dragCleanupRef.current = cleanup;
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
       return;
     }
     const target = e.target as HTMLElement;
@@ -252,13 +249,12 @@ export function WorkbenchCanvas({
       }, false, item.key);
     };
 
-    const onUp = () => {
-      setGuides({ x: null, y: null });
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
+    attachWindowPointerDrag({
+      cleanupRef: dragCleanupRef,
+      onMove,
+      onUp: () => {},
+      onCleanup: () => setGuides({ x: null, y: null }),
+    });
   };
 
   const startResize = (
@@ -306,12 +302,11 @@ export function WorkbenchCanvas({
         return prev;
       }, false, item.key);
     };
-    const onUp = () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
+    attachWindowPointerDrag({
+      cleanupRef: dragCleanupRef,
+      onMove,
+      onUp: () => {},
+    });
   };
 
   const nodeMap = useMemo(() => {
@@ -367,7 +362,7 @@ export function WorkbenchCanvas({
               {(scene.groups || [])
                 .filter((g) => !g.hidden)
                 .map((g: SceneGroup) => {
-                  const rc = slotColors(g.role, tokens.slots);
+                  const rc = slotRoleColors(g.role, tokens.slots);
                   const isSel = selection?.type === "group" && selection.id === g.id;
                   return (
                     <div
@@ -508,7 +503,7 @@ export function WorkbenchCanvas({
                 .filter((n) => !n.hidden)
                 .map((n: SceneNode) => {
                   const st = n.style || {};
-                  const rc = slotColors(n.role, tokens.slots);
+                  const rc = slotRoleColors(n.role, tokens.slots);
                   const isSel = selection?.type === "node" && selection.id === n.id;
                   const isConnSrc = tool === "connect" && connectFromId === n.id;
                   const emph = Boolean(st.emphasized || n.kind === "pill");
@@ -537,7 +532,7 @@ export function WorkbenchCanvas({
                         borderRadius: radius,
                         color: textCol,
                         opacity: (st.alpha ?? 100) / 100,
-                        fontFamily: fontStack(st.fontFamily),
+                        fontFamily: fontStackFor(st.fontFamily, "scene"),
                         fontSize: st.fontSize || 13,
                         fontWeight: st.bold === false ? 500 : 700,
                         fontStyle: st.italic ? "italic" : "normal",
@@ -620,7 +615,7 @@ export function WorkbenchCanvas({
                               const target = prev.scene?.nodes.find((x) => x.id === n.id);
                               if (target) target.label = ev.target.value;
                               return prev;
-                            }, true, item.key)
+                            }, true, item.key, `node:${n.id}:label`)
                           }
                           onBlur={() => setEditingNodeId(null)}
                           onKeyDown={(ev) => {

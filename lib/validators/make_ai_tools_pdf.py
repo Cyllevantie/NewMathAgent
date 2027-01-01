@@ -45,9 +45,13 @@ DEFAULT_OUT = "paper/ai_tools"
 DEFAULT_ZH_NAME = "AI工具使用详情.pdf"
 DEFAULT_EN_NAME = "AI_Usage_Statement.pdf"
 
-# 正文口径：普通文本不得出现“我”，也不得出现这些禁用短语。
+# 正文口径：普通文本不得出现第一人称叙述“我/我们”，也不得出现这些禁用短语。
+# 允许官方赛题名中的“我国/我省/我市”以及提示词字段中合理的“帮我/替我/给我/自我/我们”等真实用户提问用语。
 FORBIDDEN_WORDS = ("我",)
 FORBIDDEN_PHRASES = ("本参赛队", "使用起止时间", "未保留完整聊天截图", "问题重述")
+_ALLOWED_WO_COMPOUND_RE = re.compile(r"我(?:国|省|市|区|县|院|校|军|党|方)|自我|忘我|敌我|你我")
+_ALLOWED_PROMPT_WO_RE = re.compile(r"(?:帮|替|给|为|向|对|让|请)我(?:们)?|我们")
+_PROMPT_FIELD_RE = re.compile(r"^records\[\d+\]\.prompt$")
 CN_SECTION_NO = ("一", "二", "三", "四", "五", "六", "七", "八", "九", "十")
 _CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 _HOST_CLIENT_RE = re.compile(r"^\s*z\s*code\s*$", re.I)
@@ -77,8 +81,14 @@ def _plain(value) -> str:
 
 def _check_text(field: str, value: str) -> str:
     """拦禁用表述。只查普通文本字段；`equation` / `ai_code` 是原样排版的 LaTeX/代码，不查。"""
-    for bad in FORBIDDEN_WORDS + FORBIDDEN_PHRASES:
+    for bad in FORBIDDEN_PHRASES:
         if bad in value:
+            raise ValueError(f"{field} 含禁用表述“{bad}”")
+    scrubbed = _ALLOWED_WO_COMPOUND_RE.sub("", value)
+    if _PROMPT_FIELD_RE.match(field):
+        scrubbed = _ALLOWED_PROMPT_WO_RE.sub("", scrubbed)
+    for bad in FORBIDDEN_WORDS:
+        if bad in scrubbed:
             raise ValueError(f"{field} 含禁用表述“{bad}”")
     return value
 
@@ -170,7 +180,7 @@ def _records(data: dict, english: bool = False) -> list[dict[str, str]]:
 def _add_unicode_map(add) -> None:
     add(r"\usepackage{newunicodechar}")
     for ch, cmd in UNICODE_MAP:
-        add(r"\newunicodechar{" + ch + "}{$" + cmd + r"$}")
+        add(r"\newunicodechar{" + ch + r"}{\ensuremath{" + cmd + r"}}")
 
 
 def build_tex(data: dict) -> str:

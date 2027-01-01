@@ -1,6 +1,6 @@
 /* Non-blocking draggable & resizable Atlas floating preview windows matching prototype 1:1. */
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { ChartSvgStage, FlowchartHtmlStage } from "./TemplateVectorStage";
 import { renderChartSvg } from "../../lib/figures/chartSvg";
 import { renderSceneToSvg } from "../../lib/figures/flowchartSvg";
@@ -9,6 +9,14 @@ import { Icon } from "../common/Icon";
 
 export function AtlasFloatingPreviews() {
   const fs = useFigureStudio();
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    return () => {
+      dragCleanupRef.current?.();
+      dragCleanupRef.current = null;
+    };
+  }, []);
+
   const visible = fs.floatingPreviews.filter((w) => !w.minimized);
   if (!visible.length) return null;
 
@@ -24,12 +32,20 @@ export function AtlasFloatingPreviews() {
         y: Math.max(8, Math.min(window.innerHeight - 60, origY + (ev.clientY - sy))),
       });
     };
-    const onUp = () => {
+    const cleanup = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      if (dragCleanupRef.current === cleanup) dragCleanupRef.current = null;
     };
+    const onUp = () => {
+      cleanup();
+    };
+    dragCleanupRef.current?.();
+    dragCleanupRef.current = cleanup;
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
   };
 
   const startResize = (id: string, origW: number, origH: number) => (e: React.PointerEvent<HTMLDivElement>) => {
@@ -44,12 +60,20 @@ export function AtlasFloatingPreviews() {
         h: Math.max(260, Math.min(window.innerHeight - 40, origH + (ev.clientY - sy))),
       });
     };
-    const onUp = () => {
+    const cleanup = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      if (dragCleanupRef.current === cleanup) dragCleanupRef.current = null;
     };
+    const onUp = () => {
+      cleanup();
+    };
+    dragCleanupRef.current?.();
+    dragCleanupRef.current = cleanup;
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
   };
 
   return (

@@ -3,7 +3,7 @@ import json
 import sys
 from pathlib import Path
 from .checks import bind_map, inspect, render_pdf_pages
-from lib.visualization.evidence import write_json
+from lib.utils.workspace_io import write_json
 
 # Windows 默认 GBK 控制台下，`check` 的 JSON 含「①」这类字符会在 print 时抛
 # UnicodeEncodeError —— 恰好把“检查结果”变成一行 traceback。与 healthcheck /

@@ -223,6 +223,24 @@ export function derivePaletteTokens(
   };
 }
 
+/** Derive palette tokens for a workbench item, preserving custom palette colors and custom colormap stops/kind. */
+export function deriveWorkbenchItemTokens(
+  item: {
+    customColors?: string[] | null;
+    alphaPct?: number | null;
+    customCmapStops?: string[] | null;
+    customCmapKind?: ScientificColormap["kind"] | null;
+  } | null | undefined,
+  palette: Pick<ScientificPalette, "colors">,
+  colormap: ScientificColormap,
+): DerivedPaletteTokens {
+  const colors = item?.customColors?.length ? item.customColors : palette.colors;
+  const effCmap = item?.customCmapStops?.length
+    ? { ...colormap, stops: item.customCmapStops, kind: item.customCmapKind || colormap.kind }
+    : colormap;
+  return derivePaletteTokens(colors, effCmap, item?.alphaPct || 0);
+}
+
 export function applyDiscretePaletteVars(el: HTMLElement | null, tokens: DerivedPaletteTokens): void {
   if (!el) return;
   const st = el.style;
@@ -287,60 +305,62 @@ export function applyPaletteCssVars(el: HTMLElement | null, tokens: DerivedPalet
 
 const cssTextCache = new WeakMap<DerivedPaletteTokens, string>();
 
-/** Build a compact `:root{...}` CSS block containing all discrete + 64-stop colormap variables
- *  (memoized per DerivedPaletteTokens instance for <0.01ms off-thread SVG Blob injection). */
-export function buildPaletteCssText(tokens: DerivedPaletteTokens): string {
-  const hit = cssTextCache.get(tokens);
-  if (hit !== undefined) return hit;
-
-  const s0 = tokens.slots[0];
-  const s1 = tokens.slots[1] || s0;
-  const parts: string[] = [
-    `--canvas-bg:${tokens.neutral.canvasBg}`,
-    `--wire-stroke:${tokens.neutral.wireStroke}`,
-    `--ink-primary:${tokens.neutral.inkPrimary}`,
-    `--ink-secondary:#334155`,
-    `--ink-muted:${tokens.neutral.inkMuted}`,
-    `--grid-line:${tokens.neutral.gridLine}`,
-    `--bg:${tokens.neutral.canvasBg}`,
-    `--surface:#FFFFFF`,
-    `--ink:${tokens.neutral.inkPrimary}`,
-    `--muted:${tokens.neutral.inkMuted}`,
-    `--line:${mixHex(s0.solid, "#CBD5E1", 0.55)}`,
-    `--accent:${s0.solid}`,
-    `--accent-2:${s1.solid}`,
-    `--soft:${s0.soft}`,
-    `--soft-2:${s1.soft}`,
-    `--badge:${s0.tint}`,
-  ];
-  tokens.slots.forEach((sl, idx) => {
-    const k = idx + 1;
-    parts.push(
-      `--c${k}:${sl.solid}`,
-      `--c${k}-solid:${sl.solid}`,
-      `--c${k}-tint:${sl.tint}`,
-      `--c${k}-soft:${sl.soft}`,
-      `--c${k}-light:${mixHex(sl.solid, "#FFFFFF", 0.62)}`,
-      `--c${k}-mid:${mixHex(sl.solid, "#FFFFFF", 0.34)}`,
-      `--c${k}-dark:${mixHex(sl.solid, "#0F172A", 0.28)}`,
-      `--c${k}-ink:${sl.ink}`,
-    );
-  });
-  for (let k = 7; k <= 8; k++) {
-    const fallbackSlot = tokens.slots[(k - 1) % tokens.slots.length];
-    const extraColor = tokens.colors[k - 1] ? normalizeHex(tokens.colors[k - 1]) : fallbackSlot.solid;
-    parts.push(`--c${k}:${extraColor}`);
+/** Build a compact CSS block containing all discrete + 64-stop colormap variables
+ *  (memoized per DerivedPaletteTokens instance for <0.01ms off-thread SVG/HTML injection). */
+export function buildPaletteCssText(tokens: DerivedPaletteTokens, selector = ":root"): string {
+  let rootCss = cssTextCache.get(tokens);
+  if (rootCss === undefined) {
+    const s0 = tokens.slots[0];
+    const s1 = tokens.slots[1] || s0;
+    const parts: string[] = [
+      `--canvas-bg:${tokens.neutral.canvasBg}`,
+      `--wire-stroke:${tokens.neutral.wireStroke}`,
+      `--ink-primary:${tokens.neutral.inkPrimary}`,
+      `--ink-secondary:#334155`,
+      `--ink-muted:${tokens.neutral.inkMuted}`,
+      `--grid-line:${tokens.neutral.gridLine}`,
+      `--bg:${tokens.neutral.canvasBg}`,
+      `--surface:#FFFFFF`,
+      `--ink:${tokens.neutral.inkPrimary}`,
+      `--muted:${tokens.neutral.inkMuted}`,
+      `--line:${mixHex(s0.solid, "#CBD5E1", 0.55)}`,
+      `--accent:${s0.solid}`,
+      `--accent-2:${s1.solid}`,
+      `--soft:${s0.soft}`,
+      `--soft-2:${s1.soft}`,
+      `--badge:${s0.tint}`,
+    ];
+    tokens.slots.forEach((sl, idx) => {
+      const k = idx + 1;
+      parts.push(
+        `--c${k}:${sl.solid}`,
+        `--c${k}-solid:${sl.solid}`,
+        `--c${k}-tint:${sl.tint}`,
+        `--c${k}-soft:${sl.soft}`,
+        `--c${k}-light:${mixHex(sl.solid, "#FFFFFF", 0.62)}`,
+        `--c${k}-mid:${mixHex(sl.solid, "#FFFFFF", 0.34)}`,
+        `--c${k}-dark:${mixHex(sl.solid, "#0F172A", 0.28)}`,
+        `--c${k}-ink:${sl.ink}`,
+      );
+    });
+    for (let k = 7; k <= 8; k++) {
+      const fallbackSlot = tokens.slots[(k - 1) % tokens.slots.length];
+      const extraColor = tokens.colors[k - 1] ? normalizeHex(tokens.colors[k - 1]) : fallbackSlot.solid;
+      parts.push(`--c${k}:${extraColor}`);
+    }
+    const stops = tokens.cmap?.stops?.length >= 2 ? tokens.cmap.stops : FALLBACK_COLORMAPS[0].stops;
+    for (let i = 0; i < 8; i++) {
+      parts.push(`--cmap-${i + 1}:${sampleColormap(stops, i / 7)}`);
+    }
+    for (let i = 0; i < 64; i++) {
+      parts.push(`--cmap-s${i}:${sampleColormap(stops, i / 63)}`);
+    }
+    parts.push(`--cmap-grad:linear-gradient(90deg,${stops.join(",")})`);
+    parts.push(`--cmap-grad-v:linear-gradient(180deg,${stops.join(",")})`);
+    rootCss = `:root{${parts.join(";")}}`;
+    cssTextCache.set(tokens, rootCss);
   }
-  const stops = tokens.cmap?.stops?.length >= 2 ? tokens.cmap.stops : FALLBACK_COLORMAPS[0].stops;
-  for (let i = 0; i < 8; i++) {
-    parts.push(`--cmap-${i + 1}:${sampleColormap(stops, i / 7)}`);
-  }
-  for (let i = 0; i < 64; i++) {
-    parts.push(`--cmap-s${i}:${sampleColormap(stops, i / 63)}`);
-  }
-  const out = `:root{${parts.join(";")}}`;
-  cssTextCache.set(tokens, out);
-  return out;
+  return selector === ":root" ? rootCss : `${selector}${rootCss.slice(5)}`;
 }
 
 export function parseHexList(str: string): string[] {

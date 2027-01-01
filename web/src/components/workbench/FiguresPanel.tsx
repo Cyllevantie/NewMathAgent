@@ -55,6 +55,7 @@ export function FiguresPanel({ targetWork }: { targetWork?: import("../../types/
             className="card drag-fig-card fig-uniform-card"
             data-drag-kind="figure"
             data-drag-id={f.id}
+            data-drag-work={activeWork.id}
             data-drag-tpl={f.tplId}
             data-drag-pal={f.palette || atlasPalette}
             data-drag-title={f.title}

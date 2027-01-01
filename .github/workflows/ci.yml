@@ -53,3 +53,31 @@ jobs:
       - name: Run unit and integration test suite
         shell: pwsh
         run: python -m pytest -q -m "not slow"
+
+  frontend-checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install frontend dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Typecheck and build frontend
+        run: npm run build
+
+      - name: Run frontend contract and regression tests
+        run: npm test

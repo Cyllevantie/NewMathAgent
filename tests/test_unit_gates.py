@@ -40,7 +40,7 @@ def _write_sample_pdf(path: Path, text: str, fontsize: float = 11.0, width_pt: f
 
 def test_registry_self_consistent_and_deprecated_non_blocking() -> None:
     assert gate_specs.validate(REPO_ROOT) == []
-    assert set(gate_specs.steps()) >= {"U1", "U2", "U3", "U4", "U5", "tool"}
+    assert set(gate_specs.steps()) >= {"U1", "U2", "U3", "U4", "U5"}
 
     disabled = [s for s in gate_specs.CHECKER_SPECS if not s.enabled]
     assert len(disabled) >= 5

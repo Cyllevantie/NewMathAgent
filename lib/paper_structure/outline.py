@@ -280,7 +280,7 @@ def validate_outline_data(
         if pv not in PROMPT_VERB_TO_RECIPE and pv not in RECIPES:
             issues.append(f"{tid} 的 prompt_verb={pv!r} 不在标准动词类别内（如 design_optimize/predict_classify/evaluate/estimate 等）")
         expected_recipe = PROMPT_VERB_TO_RECIPE.get(pv, pv if pv in RECIPES else "generic")
-        mix = re.fullmatch(r"mixed\([a-z_]+,[a-z_]+\)", recipe)
+        mix = re.fullmatch(r"mixed\(\s*([a-z_]+)\s*,\s*([a-z_]+)\s*\)", recipe)
         if recipe not in RECIPES and not mix:
             issues.append(f"{tid} 的 recipe={recipe!r} 非法（必须为 8 类之一或 mixed(a,b)）")
         elif recipe == "generic" and not str(t.get("generic_reason") or "").strip():
@@ -292,8 +292,8 @@ def validate_outline_data(
                 "两者不一致时必须在 recipe_override_reason 写明理由"
             )
         if mix:
-            m1, m2 = (m.strip() for m in re.findall(r"[a-z_]+", recipe))
-            if m1 == m2 or "generic" in (m1, m2):
+            m1, m2 = mix.group(1), mix.group(2)
+            if m1 == m2 or "generic" in (m1, m2) or m1 not in RECIPES or m2 not in RECIPES:
                 issues.append(f"{tid} 的 recipe={recipe!r} 非法：mixed 须为两个不同的非 generic recipe")
 
         stitle = str(t.get("section_title") or "").strip()

@@ -152,9 +152,9 @@ def test_paper_structure_assembles_all_contest_packages(contest_id: str, tmp_pat
     assert "\\input{" in tex
 
 
-@pytest.mark.parametrize("contest_id", ["cumcm", "mcm"])
+@pytest.mark.parametrize("contest_id", ["cumcm", "mcm", "apmcm"])
 def test_xelatex_compiles_starter_contest_templates(contest_id: str, tmp_path: Path) -> None:
-    """Verify real XeLaTeX compiles both CUMCM (zh) and MCM (en) starter packages into PDF."""
+    """Verify real XeLaTeX compiles CUMCM (zh), MCM (en), and APMCM (en) starter packages into PDF."""
     xelatex = shutil.which("xelatex")
     if not xelatex:
         pytest.skip("xelatex not installed on PATH")
@@ -199,3 +199,44 @@ def test_english_latex_typography_stack_is_available(contest_id: str) -> None:
     for box in ("newtcolorbox{keyfinding}", "newtcolorbox{limitation}", "newtcolorbox{reproducibility}"):
         assert box in macros, f"{contest_id} macros missing {box}"
     assert r"providecommand{\cref}" in preamble
+
+
+def test_apmcm_assembles_code_listings_and_loads_result_values(tmp_path: Path) -> None:
+    """APMCM assemble/check must generate and validate code-listings.tex, and main.tex must input result-values.tex."""
+    from lib.paper_structure import check as check_structure
+
+    work_dir = tmp_path / "work"
+    (work_dir / "reports").mkdir(parents=True)
+    (work_dir / "code").mkdir(parents=True)
+    (work_dir / "code" / "problem_1.py").write_text("print('ok')\n", encoding="utf-8")
+    (work_dir / "reports" / "INTAKE.json").write_text(
+        json.dumps({"problem": {"subquestions": ["Q1", "Q2"], "file": "Problem A"}}),
+        encoding="utf-8",
+    )
+    paths = AppPaths.default()
+    out_dir = work_dir / "paper"
+    shutil.copytree(paths.contest_template_dir("apmcm") / "latex", out_dir)
+    main_tex = (out_dir / "main.tex").read_text(encoding="utf-8")
+    assert r"\IfFileExists{result-values.tex}{\input{result-values.tex}}{}" in main_tex
+
+    plan = assemble(work_dir, template="apmcm", out_dir=out_dir)
+    assert plan["template"] == "apmcm"
+    listings = out_dir / "code-listings.tex"
+    assert listings.is_file()
+    assert "../code/problem_1.py" in listings.read_text(encoding="utf-8")
+    res = check_structure(work_dir, out_dir=out_dir)
+    assert res["status"] == "PASS", res
+
+
+def test_english_base_template_mirrors_stay_byte_identical() -> None:
+    """_en_base, mcm/latex/base, and apmcm/latex/base preamble/macros must never drift."""
+    import hashlib
+
+    paths = AppPaths.default()
+    for fname in ("preamble.tex", "macros.tex"):
+        digests = {}
+        for rel in ("_en_base", "mcm/latex/base", "apmcm/latex/base"):
+            fp = paths.templates_dir / rel / fname
+            assert fp.is_file(), f"Missing template mirror: {fp}"
+            digests[rel] = hashlib.sha256(fp.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+        assert len(set(digests.values())) == 1, f"Template mirror drift in {fname}: {digests}"

@@ -30,6 +30,11 @@ def sse_hub(request: Request) -> SSEHub:
     return request.app.state.sse_hub
 
 
+def run_coordinator(request: Request) -> Any | None:
+    """Return the RunCoordinator bound to this FastAPI application, if present."""
+    return getattr(request.app.state, "run_coordinator", None)
+
+
 def require_workspace(request: Request, project_id: str) -> tuple[WorkspaceManager, WorkspacePaths, ProjectMeta]:
     """Resolve an existing workspace or raise HTTP 404."""
     manager = workspace_manager(request)

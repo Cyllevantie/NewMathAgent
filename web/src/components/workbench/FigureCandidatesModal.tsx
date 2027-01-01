@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { fetchFigureCandidates, selectFigureCandidate } from "../../api/figuresApi";
-import { useFigureStudio } from "../../state/FigureStudioContext";
+import { type CandidatesModalTarget, useFigureStudio } from "../../state/FigureStudioContext";
 import { useStudio } from "../../state/StudioContext";
 import type { FigureCandidateItem } from "../../types/figures";
 import { FloatingWindowFrame } from "../windows/FloatingWindowFrame";
@@ -19,10 +19,9 @@ function formatVersionTime(iso?: string): string {
   }
 }
 
-export function FigureCandidatesModal() {
+function FigureHistoryWindow({ target, index }: { target: CandidatesModalTarget; index: number }) {
   const fs = useFigureStudio();
   const studio = useStudio();
-  const target = fs.candidatesModal;
 
   const [loading, setLoading] = useState(false);
   const [switchingVerId, setSwitchingVerId] = useState("");
@@ -35,28 +34,31 @@ export function FigureCandidatesModal() {
     const vh = typeof window !== "undefined" ? window.innerHeight : 860;
     const w = Math.min(920, Math.max(580, Math.round(vw * 0.72)));
     const h = Math.min(680, Math.max(440, Math.round(vh * 0.78)));
+    const step = index % 6;
+    const baseX = Math.max(24, Math.round((vw - w) / 2) + (step - 1) * 32);
+    const baseY = Math.max(28, Math.round((vh - h) / 2) + (step - 1) * 26);
     return {
-      x: Math.max(24, Math.round((vw - w) / 2)),
-      y: Math.max(32, Math.round((vh - h) / 2)),
+      x: Math.max(20, Math.min(Math.max(20, vw - w - 20), baseX)),
+      y: Math.max(24, Math.min(Math.max(24, vh - h - 20), baseY)),
       w,
       h,
-      z: 105,
+      z: studio.allocateWinZ(),
     };
   });
 
-  const targetKey = target ? `${target.workId}:${target.figId}` : "";
-  const figRefreshTick = targetKey ? fs.historyRefreshMap[targetKey] || 0 : 0;
+  const targetKey = `${target.workId}:${target.figId}`;
+  const figRefreshTick = fs.historyRefreshMap[targetKey] || 0;
 
   useEffect(() => {
     setSwitchingVerId("");
     setError("");
-    if (target) {
-      setRect((prev) => ({ ...prev, z: studio.allocateWinZ() }));
-    }
-  }, [targetKey, studio.allocateWinZ]);
+  }, [targetKey]);
 
   useEffect(() => {
-    if (!target) return;
+    setRect((prev) => ({ ...prev, z: studio.allocateWinZ() }));
+  }, [targetKey, target.focusNonce, studio.allocateWinZ]);
+
+  useEffect(() => {
     let alive = true;
     const switchedTarget = loadedKeyRef.current !== targetKey;
     if (switchedTarget) {
@@ -82,9 +84,7 @@ export function FigureCandidatesModal() {
     return () => {
       alive = false;
     };
-  }, [target?.workId, target?.figId, targetKey, figRefreshTick]);
-
-  if (!target) return null;
+  }, [target.workId, target.figId, targetKey, figRefreshTick]);
 
   const regenKey = `${target.workId}:${target.figId}`;
   const regenState = fs.regeneratingFigs[regenKey];
@@ -93,16 +93,19 @@ export function FigureCandidatesModal() {
   const regenLabel = regenState && regenState.elapsedSec > 0 ? `生成中 ${regenState.elapsedSec}s` : "生成中...";
   const selectBusy = Boolean(switchingVerId);
 
-  const isPipelineRunning = studio.activeWork.id === target?.workId && studio.activeWork.status === "running";
+  const targetWork = studio.works.find((w) => w.id === target.workId);
+  const isPipelineRunning = targetWork?.status === "running";
 
   const handleSelect = async (verId: string) => {
     setSwitchingVerId(verId);
     setError("");
     try {
       const res = await selectFigureCandidate(target.workId, target.figId, verId);
-      if (res.paper_synced) {
-        setSelectedId(verId);
-        setVersions((prev) => prev.map((v) => ({ ...v, selected: v.artist_id === verId })));
+      const nextSelected = res.selected_candidate || (res.ok ? verId : "");
+      if (res.ok || res.selected_candidate) {
+        setSelectedId(nextSelected);
+        setVersions((prev) => prev.map((v) => ({ ...v, selected: v.artist_id === nextSelected })));
+        fs.bumpFigureHistory(target.workId, target.figId);
       }
       fs.invalidateWorkbenchFigure(target.workId, target.figId);
       void studio.refreshBackendWorkspace(target.workId);
@@ -157,7 +160,7 @@ export function FigureCandidatesModal() {
   const openVersionInWorkbench = (ver: FigureCandidateItem) => {
     const targetWorkItem = studio.works.find((w) => w.id === target.workId) || studio.activeWork;
     const workFig = targetWorkItem.figures.find((f) => f.id === target.figId);
-    fs.closeCandidatesModal();
+    fs.closeCandidatesModal(targetKey);
     const figToOpen = workFig || {
       id: target.figId,
       file: `figures/${target.figId}.png`,
@@ -186,7 +189,7 @@ export function FigureCandidatesModal() {
       z={rect.z}
       onFocus={() => setRect((prev) => ({ ...prev, z: studio.allocateWinZ() }))}
       onRectCommit={(patch) => setRect((prev) => ({ ...prev, ...patch }))}
-      onClose={fs.closeCandidatesModal}
+      onClose={() => fs.closeCandidatesModal(targetKey)}
     >
       <div className="history-win-root">
         {(isRegening || selectBusy || error) && (
@@ -213,8 +216,9 @@ export function FigureCandidatesModal() {
                 style={{
                   padding: "7px 12px",
                   borderRadius: 7,
-                  background: "rgba(220,38,38,0.08)",
-                  color: "#dc2626",
+                  background: "var(--err-callout-bg, var(--red-soft))",
+                  color: "var(--err-callout-fg, var(--red))",
+                  border: "1px solid var(--red-border)",
                   fontSize: 12,
                 }}
               >
@@ -251,6 +255,7 @@ export function FigureCandidatesModal() {
                     className={`cand-card${isCur ? " selected" : ""}`}
                     data-drag-kind="figure"
                     data-drag-id={target.figId}
+                    data-drag-work={target.workId}
                     data-drag-tpl={target.tplId || "flow-t001"}
                     data-drag-pal={ver.palette_id || target.paletteId}
                     data-drag-title={`${target.title} · ${label}`}
@@ -283,7 +288,7 @@ export function FigureCandidatesModal() {
                       {ver.preview_url ? (
                         <img src={ver.preview_url} alt={label} />
                       ) : (
-                        <span className="muted">无预览图</span>
+                        <span style={{ color: "#475569", fontSize: 12 }}>无预览图</span>
                       )}
                     </div>
                     <div className="cand-card-actions">
@@ -323,5 +328,26 @@ export function FigureCandidatesModal() {
         </div>
       </div>
     </FloatingWindowFrame>
+  );
+}
+
+export function FigureCandidatesModal() {
+  const fs = useFigureStudio();
+  const studio = useStudio();
+  if (!fs.candidatesModals.length) return null;
+  const visibleModals = fs.candidatesModals.filter((target) =>
+    studio.works.some((w) => w.id === target.workId),
+  );
+  if (!visibleModals.length) return null;
+  return (
+    <>
+      {visibleModals.map((target, idx) => (
+        <FigureHistoryWindow
+          key={`${target.workId}:${target.figId}`}
+          target={target}
+          index={idx}
+        />
+      ))}
+    </>
   );
 }

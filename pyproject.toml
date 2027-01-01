@@ -52,7 +52,7 @@ markers = [
 [tool.pyright]
 pythonVersion = "3.11"
 typeCheckingMode = "basic"
-include = ["api", "core", "runtime"]
+include = ["lib", "api", "core", "runtime"]
 exclude = ["vendor", "vendorzcode", ".venv", "web", "**/__pycache__"]
 reportMissingImports = "warning"
 reportMissingModuleSource = "none"

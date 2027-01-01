@@ -33,7 +33,7 @@
    - 在 `CONSTRAINT_AUDIT.json` 的 `constraints` 逐项写 `id`、有限 `residual` 和非负 `tolerance`。在 `KNIFE_EDGE_SCREEN.json` 的 `cases` 逐项写 `id` 与小扰动目标降幅百分数 `cliff_drop_pct`，并按需登记 `perturbation_pct`、`scale_factor` 及定性判定翻转字段。
 5. 先执行 1 分钟 ±5% 扰动刀刃解快筛并落盘 `KNIFE_EDGE_SCREEN.json`，排除边界退化或目标骤降 >50% 的纸面极端解。
    - **双向扰动与阈值翻转纪律**：声明双向扰动（如 `±5%`）必须实测正负两侧，且 `-δ%` 必须使用精确乘子 `1 - δ/100`（如 `0.95`，严禁用 `1/1.05` 冒充）。对分类、故障判定、阈值判别或排序任务，即使相对变化 <25%，只要扰动导致跨阈值判定翻转，必须在对应 case 登记 `decision_flipped: true`（及 `baseline_decision`/`perturbed_decision`）并写明 `scope_note` 限缩稳健性结论边界。
-6. 等待独立只读 AI 裁判核验代码与 `eq_id` 保真及跨问数值传递无误后，再运行完整稳健性/敏感性批实验并一次性签署 `DATA_FREEZE.json`；稳健性至少覆盖 2 种：灵敏度（2–3 个最不确定参数，±20% 扰动，输出表/龙卷风图与“目标值仅变化 ±x%”的量化结论）、误差（R²/RMSE/MAPE 与残差 Ljung-Box/正态检验）、稳定性（收敛曲线与 10 次运行变异系数；蒙特卡洛 ≥1000 次）。
+6. 等待独立只读 AI 裁判核验代码与 `eq_id` 保真及跨问数值传递无误后，再运行完整稳健性/敏感性批实验并一次性签署 `DATA_FREEZE.json`；稳健性按题型至少覆盖 2 种：灵敏度（2–3 个最不确定参数，按数据波动/参数不确定度选定扰动幅度并记录 `range_basis`，如 ±5%/±10%，严禁无依据硬套 ±20%，输出表/龙卷风图与量化变化结论）、预测/拟合类误差（仅适用于预测/统计拟合模型：R²/RMSE/MAPE 与残差 Ljung-Box/正态检验；优化/机理/仿真/评价题改用可行性/守恒/基线/排序稳定性核验）、稳定性（收敛曲线与 10 次运行变异系数；蒙特卡洛 ≥1000 次）。
    - **按题型预留可视化底座（落盘至 `work/results/`，详表见 `skills/_references/u3_viz_data_contract.md`）**：地理/跨洲/地标题存真实 `lon, lat`、ISO-3 与区域/时空指标（供 `core.figures.geo_basemap`）；网络/分配题存边表与流矩阵；优化/调度存 `pareto_front`/路径/甘特/收敛/消融增量；评价/政策存排名矩阵/效应 CI/前后及事件研究系数；预测/ML/统计存逐样本残差/ROC/校准/SHAP/PDP/STL/生存表及 MC 原始抽样；耦合/物理场存 2D/3D 网格与相平面场。
    - 在求解阶段只运行 `--phase solve`。裁判通过后写 `work/reports/ROBUSTNESS_REPORT.md` 和 `work/reports/CLAIMS.json`，后者的 `claims` 数组逐项给出唯一 `claim_id` 和相应的 `metric_ids`。
    - 运行 `python -m lib.validators.check_robustness_handoff --root . --write` 签署 `work/reports/DATA_FREEZE.json`。冻结阶段用 `--phase freeze` 校验依赖哈希和实验结果。
@@ -53,7 +53,6 @@
 
 - 公共纪律：`skills/_references/stage_discipline.md`
 - 可视化数据底座：`skills/_references/u3_viz_data_contract.md`
-- 写作规范：`skills/_references/writing_craft.md`
 - 公式真源：`work/reports/DERIVATION_INDEX.json`
 
 ## 回合边界
@@ -63,8 +62,5 @@
 - 启动求解前核对已有任务和断点。沿用返回的 task_id，遇到 stalled 或 interrupted 停止轮询，核对日志和断点并报告阻碍。不得并发重启同一任务。
 - 返修只处理工单涉及的实现、输出和依赖校验。没有新改动时停止重复自审，明确报告剩余问题。
 
-## Python 注释与文件头约束
-
-- 每个 `.py` 文件开头直接写 `import`/`from` 语句，文件顶部不写注释、不写模块 docstring。
-- 代码注释只解释算法、接口、单位、数值不变量与技术边界；禁止写过程叙述、阶段编号（如 U2）、修复/新增说明或 TODO。
-- 函数/类 docstring 只写输入、输出、关键口径与异常契约，不写任务过程。
+<!-- @include: skills/_references/stage_discipline.md -->
+<!-- @include: skills/_references/u3_viz_data_contract.md -->

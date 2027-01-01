@@ -9,8 +9,12 @@ contains the solution PDF (which already includes the appendix) or internal repo
 from __future__ import annotations
 
 import json
+import os
+import uuid
 import zipfile
 from pathlib import Path
+
+from lib.utils.atomic_write import replace_with_retry
 
 from .core import support_archive_name
 from .safe_walk import walk_files
@@ -35,7 +39,9 @@ def support_sources(root) -> tuple[list[str], list[str]]:
     raw = submission.get("support_sources") if isinstance(submission, dict) else None
     if raw is None:
         sources = list(DEFAULT_SOURCES)
-        sources += sorted(rel for rel in OPTIONAL_SOURCES if (root / rel).is_file())
+        for rel in sorted(OPTIONAL_SOURCES):
+            if (root / rel).is_file() and rel not in sources:
+                sources.append(rel)
         return sources, []
     if not isinstance(raw, list) or not raw:
         raise ValueError("submission.support_sources 必须是非空字符串数组")
@@ -104,12 +110,17 @@ def build_support_archive(root) -> dict:
         raise ValueError("支撑材料没有任何文件：检查 submission.support_sources")
     out = root / "submission" / name
     out.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out.with_name(out.name + ".tmp")
+    tmp = out.with_name(f".{out.name}.{uuid.uuid4().hex[:12]}.tmp")
     try:
         with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for file, arc in sorted(entries, key=lambda x: x[1]):
                 zf.write(file, arc)
-        tmp.replace(out)
+        try:
+            with tmp.open("rb+") as fh:
+                os.fsync(fh.fileno())
+        except OSError:
+            pass
+        replace_with_retry(tmp, out)
     finally:
         tmp.unlink(missing_ok=True)
     return {"status": "PASS", "path": out.relative_to(root).as_posix(),

@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Iterable
 
 from lib.latex_packages import normalize_latex_packages, read_latex_package_selection
+from lib.utils.tex import extract_macro_args
 from lib.validators.skeleton_tex import _strip_comment
 
 # Unified citation regex: supports \cite, \citep, \citet, \citeauthor, \citeyear, \citealp etc.,
@@ -212,16 +213,6 @@ def extract_empheq_bodies(text: str) -> list[tuple[int, str, int]]:
         if end_m:
             e = m.end() + end_m.end()
             results.append((m.start(), text[m.end():m.end() + end_m.start()], e))
-    for m in re.finditer(r"\\corebox\s*\{", text):
-        start = m.end()
-        depth, i = 1, start
-        while i < len(text) and depth > 0:
-            ch = text[i]
-            if ch == "{" and (i == 0 or text[i - 1] != "\\"):
-                depth += 1
-            elif ch == "}" and (i == 0 or text[i - 1] != "\\"):
-                depth -= 1
-            i += 1
-        if depth == 0:
-            results.append((m.start(), text[start:i - 1], i))
+    for call in extract_macro_args(text, "corebox", 1, skip_comments=False):
+        results.append((call.start, call.args[0], call.end))
     return results

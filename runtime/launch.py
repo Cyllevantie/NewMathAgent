@@ -22,18 +22,100 @@ if str(APP_ROOT) not in sys.path:
     sys.path.insert(0, str(APP_ROOT))
 
 
+_REQUIRED_LAUNCH_MODULES: tuple[str, ...] = (
+    "fastapi",
+    "uvicorn",
+    "httpx",
+    "pydantic",
+    "pymupdf",
+    "matplotlib",
+    "numpy",
+    "pandas",
+    "scipy",
+    "sympy",
+    "PIL",
+    "mcp",
+)
+
+
 def _has_runtime_deps() -> bool:
-    return all(importlib.util.find_spec(mod) is not None for mod in ("fastapi", "uvicorn", "pydantic"))
+    return all(importlib.util.find_spec(mod) is not None for mod in _REQUIRED_LAUNCH_MODULES)
+
+
+def _conda_env_roots() -> list[Path]:
+    """Discover Conda installation roots and registered NewMathAgent env prefixes portably across drives."""
+    roots: list[Path] = []
+    seen: set[str] = set()
+
+    def _add(p: Path) -> None:
+        key = os.path.normcase(str(p))
+        if key not in seen:
+            seen.add(key)
+            roots.append(p)
+
+    # 1. Official Conda environment registry (~/.conda/environments.txt) works regardless of drive letter.
+    env_txt = Path.home() / ".conda" / "environments.txt"
+    if env_txt.is_file():
+        try:
+            for line in env_txt.read_text(encoding="utf-8", errors="replace").splitlines():
+                raw = line.strip()
+                if not raw:
+                    continue
+                p = Path(raw)
+                if p.name.lower() == "newmathagent":
+                    _add(p)
+        except OSError:
+            pass
+
+    # 2. Sibling envs/ under the currently running Python or conda executable (handles C:/D:/E: installs cleanly).
+    conda_bases: list[Path] = [Path(sys.executable).resolve().parent]
+    for conda_hint in (os.environ.get("CONDA_EXE", "").strip(), shutil.which("conda") or ""):
+        if not conda_hint:
+            continue
+        hp = Path(conda_hint).resolve()
+        if hp.parent.name.lower() in ("scripts", "condabin", "bin"):
+            conda_bases.append(hp.parents[1])
+        else:
+            conda_bases.append(hp.parent)
+    for base in conda_bases:
+        _add(base / "envs" / "NewMathAgent")
+
+    # 3. Standard user-home Conda locations.
+    for dist in ("miniconda3", "anaconda3", "miniforge3", "mambaforge"):
+        _add(Path.home() / dist / "envs" / "NewMathAgent")
+    return roots
+
+
+def _python_has_runtime_deps(python_exe: Path, *, timeout_s: float = 5.0) -> bool:
+    """Quickly verify a candidate interpreter has all _REQUIRED_LAUNCH_MODULES installed."""
+    probe = (
+        "import importlib.util, sys; "
+        f"mods = {_REQUIRED_LAUNCH_MODULES!r}; "
+        "sys.exit(0 if all(importlib.util.find_spec(m) is not None for m in mods) else 1)"
+    )
+    try:
+        proc = subprocess.run(
+            [str(python_exe), "-I", "-c", probe],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+            timeout=timeout_s,
+        )
+        return proc.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 
 def _discover_project_python() -> Path | None:
     """Locate a project virtual or conda Python interpreter with required dependencies."""
     candidates: list[Path] = []
-    local_cfg = APP_ROOT / "config" / "runtime.local.json"
-    if local_cfg.is_file():
+    for cfg_name in ("runtime_settings.json", "runtime.local.json"):
+        cfg_path = APP_ROOT / "config" / cfg_name
+        if not cfg_path.is_file():
+            continue
         try:
-            data = json.loads(local_cfg.read_text(encoding="utf-8"))
-            raw = str(data.get("python") or "").strip()
+            data = json.loads(cfg_path.read_text(encoding="utf-8-sig"))
+            raw = str(data.get("python") or data.get("python_executable") or "").strip()
             if raw:
                 candidates.append(Path(raw))
         except (OSError, ValueError):
@@ -47,16 +129,26 @@ def _discover_project_python() -> Path | None:
         [
             APP_ROOT / ".venv" / "Scripts" / "python.exe",
             APP_ROOT / ".venv" / "bin" / "python",
-            Path.home() / "miniconda3" / "envs" / "NewMathAgent" / "python.exe",
-            Path.home() / "miniconda3" / "envs" / "NewMathAgent" / "bin" / "python",
-            Path.home() / "anaconda3" / "envs" / "NewMathAgent" / "python.exe",
-            Path.home() / "anaconda3" / "envs" / "NewMathAgent" / "bin" / "python",
         ]
     )
+    for env_root in _conda_env_roots():
+        candidates.extend([env_root / "python.exe", env_root / "bin" / "python"])
+
     current = Path(sys.executable).resolve()
+    seen: set[str] = set()
     for cand in candidates:
-        if cand.is_file() and cand.resolve() != current:
-            return cand.resolve()
+        try:
+            if not cand.is_file():
+                continue
+            resolved = cand.resolve()
+        except OSError:
+            continue
+        key = os.path.normcase(str(resolved))
+        if resolved == current or key in seen:
+            continue
+        seen.add(key)
+        if _python_has_runtime_deps(resolved):
+            return resolved
     return None
 
 
@@ -96,7 +188,8 @@ def _normalize_root_key(raw: str | Path) -> str:
 
 def _probe_json(url: str, timeout: float = 1.5) -> dict[str, Any] | None:
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as resp:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(url, timeout=timeout) as resp:
             if resp.status != 200:
                 return None
             data = json.loads(resp.read().decode("utf-8", errors="replace"))
@@ -190,8 +283,13 @@ def _ensure_web_dist(app_root: Path, *, force_rebuild: bool = False) -> tuple[bo
     print(f"[前端] 正在使用 {pm_name} {action_label}前端静态产物 (web/dist)...")
 
     modules = web_dir / "node_modules"
-    manifest = json.loads((web_dir / "package.json").read_text(encoding="utf-8-sig"))
-    deps = {**manifest.get("dependencies", {}), **manifest.get("devDependencies", {})}
+    try:
+        manifest = json.loads((web_dir / "package.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as exc:
+        return False, f"web/package.json 解析失败：{exc}"
+    if not isinstance(manifest, dict):
+        return False, "web/package.json 根节点必须为 JSON 对象"
+    deps = {**(manifest.get("dependencies") or {}), **(manifest.get("devDependencies") or {})}
     if not modules.is_dir() or any(not (modules / name / "package.json").is_file() for name in deps):
         print(f"[前端] 检测到缺少依赖，正在执行 {pm_name} install...")
         if pm_name == "pnpm" and (web_dir / "pnpm-lock.yaml").is_file():

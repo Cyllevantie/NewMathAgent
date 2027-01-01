@@ -449,8 +449,8 @@ def build_latex_package_guidance(selected: Iterable[str], lang: str = "zh") -> s
         lines.append("### Table and citation conventions that pass project gates")
         lines.append(
             r"- Three-line table macro `\threelinetable` in English templates takes **5 arguments**: "
-            r"`\threelinetable{Caption}{colspec}{Header & Row}{Body & Row}{tab:label}` "
-            r"(the macro adds the final row break and a numbered caption with `\label{tab:label}`). For rich tables prefer a plain float: "
+            r"`\threelinetable{Caption}{colspec}{Header & Row}{Body & Row}{label}` "
+            r"(pass bare `{label}`; the macro adds the final row break and emits `\label{tab:label}`). For rich tables prefer a plain float: "
             r"`\begin{table}[htbp]\centering\caption{Short title}\label{tab:...}` + `tabular` with `booktabs` rules."
         )
         if "tabularray" in chosen:

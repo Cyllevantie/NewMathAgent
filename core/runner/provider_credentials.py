@@ -96,19 +96,33 @@ def effective_slot_provider(profile: ModelProfile, slot: str) -> ProviderConfig:
             return base_u4
         merged = base_u4.model_copy(deep=True)
         merged.id = override.id or norm
-        if override.base_url.strip():
+        has_custom_url = bool(override.base_url.strip())
+        api_type_set = "api_type" in getattr(override, "model_fields_set", set())
+        if has_custom_url:
             merged.base_url = override.base_url.strip()
+            merged.api_type = override.api_type
+        elif api_type_set and override.api_type:
             merged.api_type = override.api_type
         elif override.api_type and override.api_type != "anthropic-messages":
             merged.api_type = override.api_type
-        if override.model_id.strip():
-            merged.model_id = override.model_id.strip()
+        chosen_model = override.model_id.strip()
+        if chosen_model:
+            merged.model_id = chosen_model
         if override.max_output_tokens:
             merged.max_output_tokens = override.max_output_tokens
+        endpoint_or_model_changed = (
+            has_custom_url
+            or merged.api_type != base_u4.api_type
+            or (bool(chosen_model) and chosen_model != base_u4.model_id)
+        )
         if override.supported_levels_override:
             merged.supported_levels_override = list(override.supported_levels_override)
+        elif endpoint_or_model_changed:
+            merged.supported_levels_override = []
         if override.effort_mapping:
             merged.effort_mapping = dict(override.effort_mapping)
+        elif endpoint_or_model_changed:
+            merged.effort_mapping = {}
         return merged
     else:
         override = profile.unit_model_overrides.get(norm)  # type: ignore[arg-type]
@@ -120,8 +134,11 @@ def effective_slot_provider(profile: ModelProfile, slot: str) -> ProviderConfig:
     merged = primary.model_copy(deep=True)
     merged.id = override.id or norm.lower()
     has_custom_url = bool(override.base_url.strip())
+    api_type_set = "api_type" in getattr(override, "model_fields_set", set())
     if has_custom_url:
         merged.base_url = override.base_url.strip()
+        merged.api_type = override.api_type
+    elif api_type_set and override.api_type:
         merged.api_type = override.api_type
     elif override.api_type and override.api_type != "anthropic-messages":
         merged.api_type = override.api_type
@@ -130,13 +147,18 @@ def effective_slot_provider(profile: ModelProfile, slot: str) -> ProviderConfig:
         merged.model_id = chosen_model
     if override.max_output_tokens:
         merged.max_output_tokens = override.max_output_tokens
+    endpoint_or_model_changed = (
+        has_custom_url
+        or merged.api_type != primary.api_type
+        or (bool(chosen_model) and chosen_model != primary.model_id)
+    )
     if override.supported_levels_override:
         merged.supported_levels_override = list(override.supported_levels_override)
-    elif has_custom_url or (chosen_model and chosen_model != primary.model_id):
+    elif endpoint_or_model_changed:
         merged.supported_levels_override = []
     if override.effort_mapping:
         merged.effort_mapping = dict(override.effort_mapping)
-    elif has_custom_url or (chosen_model and chosen_model != primary.model_id):
+    elif endpoint_or_model_changed:
         merged.effort_mapping = {}
     return merged
 

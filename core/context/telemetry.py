@@ -33,7 +33,6 @@ _PRICING_TABLE: tuple[tuple[tuple[str, ...], ModelPricing], ...] = (
     (("gemini",), ModelPricing(1.25, 0.125, 1.25, 10.0)),
     (("glm-", "kimi", "qwen"), ModelPricing(0.60, 0.10, 0.60, 2.40)),
 )
-_DEFAULT_PRICING = ModelPricing(3.0, 0.30, 3.75, 15.0)
 
 
 def resolve_model_pricing(model_id: str) -> ModelPricing | None:

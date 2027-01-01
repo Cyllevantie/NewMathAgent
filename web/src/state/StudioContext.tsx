@@ -9,7 +9,6 @@ import {
   createWorkspace,
   deleteWorkspace,
   importWorkspaceZip,
-  redoWorkspaceFigure,
   revealFileLocation,
   runWorkflow,
   saveWorkspaceModelProfile,
@@ -17,6 +16,7 @@ import {
   validateModelProfile,
   type ModelCardSavePayload,
 } from "../api/client";
+import { regenerateFigureVersion } from "../api/figuresApi";
 import { BUILTIN_ATLAS_TEMPLATES } from "../data/atlasCatalog";
 import { LIVE_LOG_POOL, THEMES } from "../data/constants";
 import { createSeedWorks } from "../data/seedWorks";
@@ -25,13 +25,13 @@ import { readStudioLocation, studioLocationHash, type StudioLocation } from "../
 import { nowHms } from "../lib/format";
 import { runThemeMaskTransition, type ThemeOrigin } from "../lib/themeMask";
 import type {
-  ApiType,
   AsideTabId,
   AtlasTemplate,
   ChatMessage,
   ComposerQuote,
   ComposerRegion,
   ComposerSlot,
+  ConfirmChatMessage,
   ConfirmDialogSpec,
   ConfirmMode,
   DetachablePanelId,
@@ -39,7 +39,6 @@ import type {
   DraftUploadItem,
   DragItem,
   EffortLevel,
-  EffortResolutionInfo,
   FigureItem,
   FigurePin,
   FileItem,
@@ -58,6 +57,7 @@ import type {
   ViewId,
   WorkItem,
 } from "../types/studio";
+import { computeElapsedSeconds, StudioClockProvider } from "./StudioClockContext";
 import { useDiscussionActions } from "./useDiscussionActions";
 import { useSettingsState } from "./useSettingsState";
 import { useUpdateState } from "./useUpdateState";
@@ -127,9 +127,6 @@ export interface StudioContextValue {
   createModelCard: (payload: ModelCardSavePayload) => Promise<ModelCardItem | null>;
   updateModelCard: (cardId: string, payload: ModelCardSavePayload) => Promise<ModelCardItem | null>;
   removeModelCard: (cardId: string) => Promise<boolean>;
-  previewDraftEfforts: (
-    draftSettings: ModelSettings,
-  ) => Promise<{ effortResolutions: Record<string, EffortResolutionInfo>; supportedLevels: string[] } | null>;
   recommendedUnitEfforts: Record<StageId, EffortLevel>;
   recommendedRoleEfforts: Record<string, EffortLevel>;
   saveAllSettings: (
@@ -144,23 +141,6 @@ export interface StudioContextValue {
     },
     options?: { closeModal?: boolean; successToast?: string; saveModel?: boolean; saveDefaults?: boolean },
   ) => Promise<boolean>;
-  resetRecommendedEfforts: () => void;
-  runConnectionTest: (params: {
-    baseUrl: string;
-    apiType: ApiType;
-    modelId: string;
-    apiKey?: string;
-    routeSlot?: RouteSlot;
-    cardId?: string;
-  }) => Promise<void>;
-  runFetchModels: (params: {
-    baseUrl: string;
-    apiType: ApiType;
-    apiKey?: string;
-    routeSlot?: RouteSlot;
-    cardId?: string;
-  }) => Promise<void>;
-  toggleFetchedListOpen: () => void;
   updateStatus: SystemUpdateStatus | null;
   updateChecking: boolean;
   updateCheckError: string;
@@ -191,7 +171,6 @@ export interface StudioContextValue {
   toggleWorkRun: () => void;
   rerunStage: (stageId: StageId) => void;
   advanceToNextStage: (reason: "manual" | "timeout") => void;
-  toggleStepCard: (msgIdx: number) => void;
   setWorkChatOverride: (model: string | null | undefined, effort: EffortLevel | null | undefined) => void;
   getChatSubagentConfig: (w?: WorkItem | null) => {
     defaultModel: string;
@@ -221,11 +200,6 @@ export interface StudioContextValue {
   stopComposerGeneration: () => void;
   clearComposerDraft: (sentPinIds?: Set<string>) => void;
   appendWorkChatMessages: (workId: string, msgs: ChatMessage[]) => void;
-  updateWorkRegenChatMessage: (
-    workId: string,
-    regenJobId: string,
-    patch: Partial<Extract<ChatMessage, { type: "agent" }>>,
-  ) => void;
   commitProposal: (proposalId: string, approved: boolean) => Promise<void>;
   resetDiscussion: () => Promise<void>;
   toggleConfirmCountdownPause: (pause: boolean) => Promise<void>;
@@ -239,7 +213,6 @@ export interface StudioContextValue {
   openViewer: (spec: OpenViewerSpec) => void;
   openFileViewer: (file: FileItem, sourceWork?: WorkItem) => void;
   openFigureViewer: (fig: FigureItem, sourceWork?: WorkItem) => void;
-  openAtlasViewer: (tpl: AtlasTemplate) => void;
   minimizeViewer: (winId: string) => void;
   restoreViewer: (winId: string) => void;
   closeViewer: (winId: string) => void;
@@ -430,8 +403,6 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       }
     }
   }, [activeWorkId]);
-  const [atlasTemplates, setAtlasTemplates] = useState<AtlasTemplate[]>(BUILTIN_ATLAS_TEMPLATES);
-
   const [portfolioFilter, setPortfolioFilter] = useState("all");
   const [portfolioSearch, setPortfolioSearch] = useState("");
   const [atlasPalette, setAtlasPalette] = useState<PaletteId>("blue");
@@ -514,6 +485,29 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     text: string;
   };
   const composerDraftsByWorkRef = useRef<Map<string, WorkspaceDraftBundle>>(new Map());
+  const getComposerRegionsForWork = useCallback((workId: string): ComposerRegion[] => {
+    if (!workId || workId === activeWorkRef.current?.id) {
+      return composerRegionsRef.current;
+    }
+    return composerDraftsByWorkRef.current.get(workId)?.regions || [];
+  }, []);
+  const updateComposerRegionsForWork = useCallback(
+    (workId: string | undefined, updater: (prev: ComposerRegion[]) => ComposerRegion[]) => {
+      if (!workId || workId === activeWorkRef.current?.id) {
+        setComposerRegions(updater);
+        return;
+      }
+      const existing = composerDraftsByWorkRef.current.get(workId);
+      const nextRegions = updater(existing ? existing.regions : []);
+      composerDraftsByWorkRef.current.set(workId, {
+        quotes: existing ? existing.quotes : [],
+        regions: nextRegions,
+        slots: existing ? existing.slots : [],
+        text: existing ? existing.text : readComposerText(workId),
+      });
+    },
+    [],
+  );
   const prevWorkIdRef = useRef<string>(activeWorkId);
   useEffect(() => {
     composerQuotesRef.current = composerQuotes;
@@ -521,9 +515,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     composerSlotsRef.current = composerSlots;
   }, [composerQuotes, composerRegions, composerSlots]);
 
-  // Switch drafts synchronously during render of the affected provider so consumers never paint
-  // one frame of workspace B with workspace A's quotes/pins/draft text.
-  if (prevWorkIdRef.current !== activeWorkId) {
+  // Switch drafts synchronously before paint in useLayoutEffect so consumers never paint
+  // one frame of workspace B with workspace A's quotes/pins/draft text without render-phase setState.
+  useLayoutEffect(() => {
+    if (prevWorkIdRef.current === activeWorkId) return;
     const prevId = prevWorkIdRef.current;
     prevWorkIdRef.current = activeWorkId;
     composerDraftsByWorkRef.current.set(prevId, {
@@ -539,7 +534,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     setComposerRegions(nextDraft ? nextDraft.regions : []);
     setComposerSlots(nextDraft ? nextDraft.slots : []);
     setDraftTextState(nextText);
-  }
+  }, [activeWorkId]);
 
   useEffect(() => {
     if (!activeWorkId) return;
@@ -603,6 +598,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     setView,
     composerRegionsRef,
     setComposerRegions,
+    getComposerRegionsForWork,
+    updateComposerRegionsForWork,
     showToast,
   });
 
@@ -722,7 +719,6 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     worksRef,
     setWorks,
     setActiveWorkId,
-    setAtlasTemplates,
     onOperationEventRef: handleOpEventRef,
   });
 
@@ -822,37 +818,22 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
-  const updateWorkRegenChatMessage = useCallback(
-    (
-      workId: string,
-      regenJobId: string,
-      patch: Partial<Extract<ChatMessage, { type: "agent" }>>,
-    ) => {
-      setWorks((prev) =>
-        prev.map((w) => {
-          if (w.id !== workId) return w;
-          let found = false;
-          const nextMsgs = w.messages.map((m) => {
-            if (m.type === "agent" && m.regenJobId === regenJobId) {
-              found = true;
-              return { ...m, ...patch };
-            }
-            return m;
-          });
-          if (!found && patch.text) {
-            nextMsgs.push({
-              ...patch,
-              type: "agent",
-              text: patch.text,
-              regenJobId,
-            });
-          }
-          return { ...w, messages: nextMsgs };
-        }),
-      );
-    },
-    [],
+  const activeConfirmMsg = useMemo(
+    () => activeWork.messages.find((m): m is ConfirmChatMessage => m.type === "confirm") || null,
+    [activeWork.messages],
   );
+  const activeStageBaseSec = activeWork.stageDurations[activeWork.currentStage] || 0;
+
+  // Track running start timestamp for built-in demo workspaces in a ref (zero re-renders)
+  // so pausing/advancing a demo work preserves its elapsed duration without 1s setWorks ticks.
+  const demoStageRunStartRef = useRef<{ key: string; startedAtMs: number }>({ key: "", startedAtMs: 0 });
+  const demoStageRunKey =
+    activeWork.isDemo && activeWork.status === "running"
+      ? `${activeWork.id}|${activeWork.currentStage}|${activeStageBaseSec}`
+      : "";
+  if (demoStageRunStartRef.current.key !== demoStageRunKey) {
+    demoStageRunStartRef.current = { key: demoStageRunKey, startedAtMs: Date.now() };
+  }
 
   const advanceWorkById = useCallback(
     async (workId: string, reason: "manual" | "timeout") => {
@@ -868,53 +849,34 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         }
         return;
       }
-      setWorks((prev) => prev.map((w) => (w.id === workId ? advanceWorkStage(w, reason) : w)));
+      setWorks((prev) =>
+        prev.map((w) => {
+          if (w.id !== workId) return w;
+          const withElapsed =
+            w.status === "running" && demoStageRunStartRef.current.startedAtMs > 0
+              ? {
+                  ...w,
+                  stageDurations: {
+                    ...w.stageDurations,
+                    [w.currentStage]:
+                      (w.stageDurations[w.currentStage] || 0) +
+                      computeElapsedSeconds(Date.now(), demoStageRunStartRef.current.startedAtMs),
+                  },
+                }
+              : w;
+          return advanceWorkStage(withElapsed, reason);
+        }),
+      );
     },
     [showToast],
   );
 
-  /* 1s stage duration and confirmation auto-advance timer. */
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      const cur = activeWorkRef.current;
-      if (!cur) return;
-      const shouldTickDur = cur.status === "running";
-      const activeConfirm = cur.messages.find((m) => m.type === "confirm" && !m.paused);
-      if (!shouldTickDur && !activeConfirm) return;
-      const curConfirm = cur.messages.find((m) => m.type === "confirm" && !m.paused);
-      const timedOut = Boolean(
-        cur.isDemo && curConfirm && curConfirm.type === "confirm" && curConfirm.remainingSec - 1 <= 0,
-      );
-
-      setWorks((prev) =>
-        prev.map((w) => {
-          if (w.id !== cur.id) return w;
-          let next = w;
-          if (w.status === "running") {
-            next = {
-              ...next,
-              stageDurations: { ...next.stageDurations, [next.currentStage]: (next.stageDurations[next.currentStage] || 0) + 1 },
-            };
-          }
-          const cIdx = next.messages.findIndex((m) => m.type === "confirm");
-          if (cIdx >= 0) {
-            const cm = next.messages[cIdx];
-            if (cm.type === "confirm" && !cm.paused) {
-              const rem = Math.max(0, cm.remainingSec - 1);
-              if (!(w.isDemo && rem <= 0)) {
-                const msgs = [...next.messages];
-                msgs[cIdx] = { ...cm, remainingSec: rem };
-                next = { ...next, messages: msgs };
-              }
-            }
-          }
-          return next;
-        }),
-      );
-      if (timedOut) advanceWorkById(cur.id, "timeout");
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [advanceWorkById]);
+  const handleDemoConfirmTimeout = useCallback(
+    (workId: string) => {
+      void advanceWorkById(workId, "timeout");
+    },
+    [advanceWorkById],
+  );
 
   /* Demo live log ticker active only for built-in demo workspaces. */
   useEffect(() => {
@@ -967,10 +929,17 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
             composerDraftsByWorkRef.current.delete(workId);
             winState.closeProjectViewers(workId);
             const remaining = worksRef.current.filter((w) => w.id !== workId);
-            const nextWorks = remaining.length > 0 ? remaining : createSeedWorks();
-            setWorks(nextWorks);
+            setWorks(remaining);
             if (activeWorkRef.current?.id === workId) {
-              setActiveWorkId(nextWorks[0].id);
+              const nextId = remaining[0]?.id || "";
+              setActiveWorkId(nextId);
+              if (!nextId) {
+                try {
+                  localStorage.removeItem(KEYS.activeWorkId);
+                } catch {
+                  /* ignore */
+                }
+              }
             }
             showToast(`已删除工作区：${target.name}`);
           };
@@ -1091,7 +1060,20 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         });
       return;
     }
-    mutateActiveWork((w) => ({ ...w, status: nextStatus }));
+    mutateActiveWork((w) => {
+      if (w.status === "running" && nextStatus === "paused" && demoStageRunStartRef.current.startedAtMs > 0) {
+        const elapsed = computeElapsedSeconds(Date.now(), demoStageRunStartRef.current.startedAtMs);
+        return {
+          ...w,
+          status: nextStatus,
+          stageDurations: {
+            ...w.stageDurations,
+            [w.currentStage]: (w.stageDurations[w.currentStage] || 0) + elapsed,
+          },
+        };
+      }
+      return { ...w, status: nextStatus };
+    });
   }, [mutateActiveWork, refreshBackendWorkspace, setWorks, showToast]);
 
   const rerunStage = useCallback(
@@ -1123,16 +1105,6 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       if (activeWorkRef.current) void advanceWorkById(activeWorkRef.current.id, reason);
     },
     [advanceWorkById],
-  );
-
-  const toggleStepCard = useCallback(
-    (msgIdx: number) => {
-      mutateActiveWork((w) => ({
-        ...w,
-        messages: w.messages.map((m, i) => (i === msgIdx && m.type === "steps" ? { ...m, open: !m.open } : m)),
-      }));
-    },
-    [mutateActiveWork],
   );
 
   const setWorkChatOverride = useCallback(
@@ -1277,35 +1249,33 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       if (!w || !fig) return;
       setConfirmDialog({
         title: "确认使用该模板重绘此图？",
-        body: `使用模板「${atlasItem.title}」重绘「${fig.file || fig.title}」。`,
+        body: `使用模板「${atlasItem.title}」重绘「${fig.file || fig.title}」（保留历史版本并同步入论文）。`,
         okText: "确认重绘",
         onConfirm: () => {
           if (!w.isDemo) {
-            showToast(`正在使用模板「${atlasItem.title}」重绘「${fig.title}」…`);
-            redoWorkspaceFigure(w.id, fig.id, {
-              template_id: atlasItem.tplId,
-              palette: atlasItem.palette,
+            showToast(`正在参考模板「${atlasItem.title}」重绘「${fig.title}」…`);
+            regenerateFigureVersion(w.id, fig.id, {
+              topic: fig.title,
+              section: fig.section || "",
+              caption: fig.caption || atlasItem.title,
+              palette_id: atlasItem.palette || fig.palette || atlasPalette,
+              reference_template_id: atlasItem.tplId,
+              instruction: `请参考模板「${atlasItem.title}」的画风与排版逻辑重新生成此图，并严格贴合当前论文模型与数据。`,
+              record_user_chat: true,
+              record_assistant_chat: true,
             })
-              .then(async (sandboxRes) => {
-                if (!sandboxRes.accepted || !sandboxRes.sandbox_dir) {
-                  throw new Error(sandboxRes.error || "模板渲染或质检未通过");
-                }
-                const adoptRes = await redoWorkspaceFigure(w.id, fig.id, {
-                  adopt: true,
-                  sandbox_dir: sandboxRes.sandbox_dir,
-                  manual_reviewed: true,
-                  caption: fig.caption || sandboxRes.caption || atlasItem.title,
-                });
-                if (!adoptRes.accepted) {
-                  throw new Error(adoptRes.error || "采纳重绘图件失败");
+              .then(async (res) => {
+                if (!res.ok) {
+                  throw new Error("模板重绘未通过");
                 }
                 await refreshBackendWorkspace(w.id);
-                const bust = Date.now();
+                const sel = (res.candidates || []).find((c) => c.artist_id === res.selected_candidate);
                 const latestFig =
                   worksRef.current.find((wk) => wk.id === w.id)?.figures.find((f) => f.id === fig.id) || fig;
-                const cleanUrl = latestFig.previewUrl ? latestFig.previewUrl.replace(/[?&]t=\d+/g, "") : undefined;
+                const rawUrl = sel?.preview_url || latestFig.previewUrl;
+                const cleanUrl = rawUrl ? rawUrl.replace(/[?&]t=\d+/g, "") : undefined;
                 const bustedUrl = cleanUrl
-                  ? `${cleanUrl}${cleanUrl.includes("?") ? "&" : "?"}t=${bust}`
+                  ? `${cleanUrl}${cleanUrl.includes("?") ? "&" : "?"}t=${Date.now()}`
                   : undefined;
                 if (bustedUrl) {
                   setWorks((prev) =>
@@ -1320,9 +1290,9 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
                   );
                 }
                 winState.applyViewerPatches([
-                  { figId: fig.id, tplId: atlasItem.tplId, palette: atlasItem.palette, previewUrl: bustedUrl },
+                  { projectId: w.id, figId: fig.id, tplId: atlasItem.tplId, palette: atlasItem.palette, previewUrl: bustedUrl },
                 ]);
-                showToast(`已重绘并保存快照：${fig.title}`);
+                showToast(`已重绘并记入历史版本：${fig.title}`);
               })
               .catch((err) => showToast(err instanceof Error ? `重绘失败：${err.message}` : "图件重绘失败"));
             return;
@@ -1333,7 +1303,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         },
       });
     },
-    [refreshBackendWorkspace, showToast, winState],
+    [atlasPalette, refreshBackendWorkspace, showToast, winState],
   );
 
   const startNewModeling = useCallback(
@@ -1494,12 +1464,12 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
 
   const pickDirectory = useCallback(
     (dir: string) => {
-      if (dirPickerTarget === "new") setNewOutputDir(dir);
+      if (dirPickerTarget === "new") setNewOutputDirTracked(dir);
       else if (dirPickerTarget) settingsDirCallback.current?.(dir);
       settingsDirCallback.current = undefined;
       setDirPickerTarget(null);
     },
-    [dirPickerTarget],
+    [dirPickerTarget, setNewOutputDirTracked],
   );
 
   const closeConfirm = useCallback(() => setConfirmDialog(null), []);
@@ -1568,7 +1538,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       activeWorkId: activeWork?.id || "",
       selectWork,
       askDeleteWork,
-      atlasTemplates,
+      atlasTemplates: BUILTIN_ATLAS_TEMPLATES,
       portfolioFilter,
       setPortfolioFilter,
       portfolioSearch,
@@ -1591,14 +1561,9 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       createModelCard: settings.createModelCard,
       updateModelCard: settings.updateModelCard,
       removeModelCard: settings.removeModelCard,
-      previewDraftEfforts: settings.previewDraftEfforts,
       recommendedUnitEfforts: settings.recommendedUnitEfforts,
       recommendedRoleEfforts: settings.recommendedRoleEfforts,
       saveAllSettings: settings.saveAllSettings,
-      resetRecommendedEfforts: settings.resetRecommendedEfforts,
-      runConnectionTest: settings.runConnectionTest,
-      runFetchModels: settings.runFetchModels,
-      toggleFetchedListOpen: settings.toggleFetchedListOpen,
       updateStatus: updater.updateStatus,
       updateChecking: updater.updateChecking,
       updateCheckError: updater.updateCheckError,
@@ -1629,7 +1594,6 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       toggleWorkRun,
       rerunStage,
       advanceToNextStage,
-      toggleStepCard,
       setWorkChatOverride,
       getChatSubagentConfig,
       composerQuotes,
@@ -1654,7 +1618,6 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       stopComposerGeneration: discussion.stopComposerGeneration,
       clearComposerDraft,
       appendWorkChatMessages,
-      updateWorkRegenChatMessage,
       commitProposal: discussion.commitProposal,
       resetDiscussion: discussion.resetDiscussion,
       toggleConfirmCountdownPause: discussion.toggleConfirmCountdownPause,
@@ -1668,7 +1631,6 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       openViewer: winState.openViewer,
       openFileViewer,
       openFigureViewer: winState.openFigureViewer,
-      openAtlasViewer: winState.openAtlasViewer,
       minimizeViewer: winState.minimizeViewer,
       restoreViewer: winState.restoreViewer,
       closeViewer,
@@ -1737,7 +1699,6 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       askUndoRevision,
       atlasPalette,
       atlasSearch,
-      atlasTemplates,
       chatPaneWidth,
       clearComposerDraft,
       clearPopStage,
@@ -1796,10 +1757,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       toggleAsideCollapsed,
       toggleRevExpanded,
       toggleSlotExpanded,
-      toggleStepCard,
       toggleWorkRun,
       updater,
-      updateWorkRegenChatMessage,
       view,
       winState,
       openFileViewer,
@@ -1814,7 +1773,29 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     ],
   );
 
-  return <StudioContext.Provider value={value}>{children}</StudioContext.Provider>;
+  return (
+    <StudioContext.Provider value={value}>
+      <StudioClockProvider
+        workId={activeWork.id}
+        isDemo={Boolean(activeWork.isDemo)}
+        isRunning={activeWork.status === "running"}
+        currentStage={activeWork.currentStage}
+        stageBaseSec={activeStageBaseSec}
+        confirmStage={activeConfirmMsg ? activeConfirmMsg.stage : null}
+        confirmBaseRemainingSec={
+          activeConfirmMsg
+            ? typeof activeConfirmMsg.remainingSec === "number"
+              ? activeConfirmMsg.remainingSec
+              : 300
+            : null
+        }
+        confirmPaused={Boolean(activeConfirmMsg?.paused)}
+        onDemoConfirmTimeout={handleDemoConfirmTimeout}
+      >
+        {children}
+      </StudioClockProvider>
+    </StudioContext.Provider>
+  );
 }
 
 export function useStudio(): StudioContextValue {

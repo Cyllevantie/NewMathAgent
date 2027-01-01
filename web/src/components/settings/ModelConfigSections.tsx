@@ -1,22 +1,12 @@
 /* Shared Model Cards, Model Routing & Custom Interfaces, and Gate Efforts editor used by Settings and New Session. */
 
-import React, { useEffect, useState } from "react";
-import {
-  discoverProviderModels,
-  testModelConnection,
-  type ModelCardSavePayload,
-} from "../../api/client";
+import React, { useEffect, useRef, useState } from "react";
+import type { ModelCardSavePayload } from "../../api/client";
 import { Icon } from "../common/Icon";
 import { useStudio } from "../../state/StudioContext";
-import {
-  createEmptyRouteOverride,
-  EFFORT_LEVELS,
-  GATE_ROLES,
-  STAGES,
-} from "../../data/constants";
+import { createEmptyRouteOverride, STAGES } from "../../data/constants";
 import type {
   ApiType,
-  ConnStatusBadge,
   ContextWindowPreset,
   EffortLevel,
   ModelCardItem,
@@ -26,38 +16,35 @@ import type {
   StageId,
 } from "../../types/studio";
 import { StyledSelect } from "../common/StyledSelect";
+import { GateEffortsSection } from "./GateEffortsSection";
 import { ModelCardModal } from "./ModelCardModal";
 import { ModelCardsSection } from "./ModelCardsSection";
-import { ModelRouteSelect } from "./ModelRouteSelect";
-import { RouteEndpointDrawer } from "./RouteEndpointDrawer";
+import { EffortSelect, ModelSlotRow } from "./ModelSlotRow";
+import {
+  applyArtistsBatchDraft,
+  applyCardToPrimaryDraft,
+  applyCardToRouteSlotDraft,
+  ARTIST_IDS,
+  createEmptyModelConfigKeys,
+  findMatchingCardId,
+  isSlotCustomized,
+  resolveArtistProbeApiKey,
+  resolveRouteProbeApiKey,
+  stripDeletedCardFromSlotRefs,
+  type ArtistId,
+  type ModelConfigDraftKeys,
+  type ModelPanel,
+} from "./slotHelpers";
+import { useSlotProbe } from "./useSlotProbe";
+import { VisionSlotsPanel } from "./VisionSlotsPanel";
 
-const ARTIST_IDS = ["artist_1", "artist_2", "artist_3", "artist_4"] as const;
-type ArtistId = (typeof ARTIST_IDS)[number];
-
-interface LocalSlotProbe {
-  fetchedModels: string[];
-  connStatus: ConnStatusBadge | null;
-}
-
-export interface ModelConfigDraftKeys {
-  apiKey: string;
-  routeApiKeys: Partial<Record<RouteSlot, string>>;
-  artistKeys: Record<string, string>;
-  visionApiKey: string;
-  visionSecondaryApiKey: string;
-}
-
-export function createEmptyModelConfigKeys(): ModelConfigDraftKeys {
-  return {
-    apiKey: "",
-    routeApiKeys: {},
-    artistKeys: {},
-    visionApiKey: "",
-    visionSecondaryApiKey: "",
-  };
-}
-
-export type ModelPanel = "cards" | "primary" | "stages" | "figures" | "gates";
+export {
+  createEmptyModelConfigKeys,
+  resolveArtistProbeApiKey,
+  stripDeletedCardFromSlotRefs,
+  type ModelConfigDraftKeys,
+  type ModelPanel,
+};
 
 export interface ModelConfigSectionsProps {
   panel?: ModelPanel;
@@ -81,71 +68,6 @@ export interface ModelConfigSectionsProps {
   onMutateConfig?: () => void;
   collapsible?: boolean;
   initiallyCollapsed?: boolean;
-}
-
-function isSlotCustomized(
-  ov: RouteProviderOverride | undefined,
-  apiKeyDraft: string | undefined,
-  primaryApiType: ApiType,
-  primaryBaseUrl: string,
-): boolean {
-  if (!ov) return Boolean(apiKeyDraft?.trim());
-  const pNorm = primaryBaseUrl.trim().replace(/\/+$/, "");
-  const cNorm = ov.baseUrl.trim().replace(/\/+$/, "");
-  return Boolean(
-    (cNorm && cNorm !== pNorm) ||
-      (ov.apiType && ov.apiType !== primaryApiType) ||
-      ov.apiKeyBound ||
-      Boolean(apiKeyDraft?.trim()),
-  );
-}
-
-function findMatchingCardId(
-  cards: ModelCardItem[],
-  explicitId: string | undefined,
-  apiType: string,
-  baseUrl: string,
-  modelId: string,
-): string {
-  if (explicitId) {
-    const hit = cards.find((c) => c.id === explicitId);
-    if (hit && (!modelId.trim() || hit.modelId.trim() === modelId.trim())) return explicitId;
-  }
-  const urlNorm = baseUrl.trim().replace(/\/+$/, "").toLowerCase();
-  const mid = modelId.trim();
-  if (!urlNorm || !mid) return "";
-  const hit = cards.find(
-    (c) =>
-      c.apiType === apiType &&
-      c.baseUrl.trim().replace(/\/+$/, "").toLowerCase() === urlNorm &&
-      c.modelId.trim() === mid,
-  );
-  return hit ? hit.id : "";
-}
-
-function EffortSelect({
-  value,
-  onChange,
-  style,
-}: {
-  value: EffortLevel;
-  onChange: (next: EffortLevel) => void;
-  style?: React.CSSProperties;
-}) {
-  const hasCurrent = EFFORT_LEVELS.some((lv) => lv.id === value);
-  const options = [
-    ...(!hasCurrent && value === "enabled" ? [{ value: "enabled", label: "开启 (enabled)" }] : []),
-    ...EFFORT_LEVELS.map((lv) => ({ value: lv.id, label: lv.label })),
-  ];
-  return (
-    <StyledSelect
-      value={value}
-      options={options}
-      onChange={(next) => onChange(next as EffortLevel)}
-      ariaLabel="推理复杂度"
-      style={style}
-    />
-  );
 }
 
 export function ModelConfigSections({
@@ -176,20 +98,12 @@ export function ModelConfigSections({
   const [expandedDrawers, setExpandedDrawers] = useState<Record<string, boolean>>({});
   const [artistsSplitOpen, setArtistsSplitOpen] = useState(false);
   const [visionSecondaryOpen, setVisionSecondaryOpen] = useState(Boolean(draft.visionSecondary?.modelId));
-  const [testingKeys, setTestingKeys] = useState<Set<string>>(() => new Set());
-  const [fetchingKeys, setFetchingKeys] = useState<Set<string>>(() => new Set());
-  const setBusyKey = (kind: "test" | "fetch", key: string, on: boolean) => {
-    const setter = kind === "test" ? setTestingKeys : setFetchingKeys;
-    setter((prev) => {
-      const next = new Set(prev);
-      if (on) next.add(key);
-      else next.delete(key);
-      return next;
-    });
-  };
-  const isTesting = (k: string) => testingKeys.has(k);
-  const isFetching = (k: string) => fetchingKeys.has(k);
-  const [slotProbes, setSlotProbes] = useState<Record<string, LocalSlotProbe>>({});
+  const { slotProbes, setSlotProbes, patchProbe, isTesting, isFetching, handleProbeSlot } = useSlotProbe({
+    projectId,
+    showToast,
+  });
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const { askConfirm } = useStudio();
   const [cardModalOpen, setCardModalOpen] = useState(false);
   const [editingCard, setEditingCard] = useState<ModelCardItem | null>(null);
@@ -221,18 +135,7 @@ export function ModelConfigSections({
     setKeys((prev) => ({ ...prev, routeApiKeys: { ...prev.routeApiKeys, [slot]: val } }));
   };
 
-  const setVisionApiKey = (val: string) => {
-    markMutated();
-    setKeys((prev) => ({ ...prev, visionApiKey: val }));
-  };
-
-  const setVisionSecondaryApiKey = (val: string) => {
-    markMutated();
-    setKeys((prev) => ({ ...prev, visionSecondaryApiKey: val }));
-  };
-
   const generalCards = modelCards;
-
   const inheritPrimaryLabel = `沿用主模型（${draft.primaryModel || fallbackPrimaryModel}）`;
   const u4EffectiveModel = draft.stageModels.U4 || draft.primaryModel || fallbackPrimaryModel;
   const u4EffectiveBaseUrl = draft.routeOverrides?.U4?.baseUrl || draft.baseUrl;
@@ -243,26 +146,12 @@ export function ModelConfigSections({
     setExpandedDrawers((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const patchProbe = (key: string, patch: Partial<LocalSlotProbe>) => {
-    setSlotProbes((prev) => ({
-      ...prev,
-      [key]: {
-        fetchedModels: prev[key]?.fetchedModels || [],
-        connStatus: prev[key]?.connStatus || null,
-        ...patch,
-      },
-    }));
-  };
-
   const updateRouteDraft = (slot: RouteSlot, patch: Partial<RouteProviderOverride>) => {
     updateDraft((prev) => ({
       ...prev,
       routeOverrides: {
         ...prev.routeOverrides,
-        [slot]: {
-          ...(prev.routeOverrides?.[slot] || createEmptyRouteOverride()),
-          ...patch,
-        },
+        [slot]: { ...(prev.routeOverrides?.[slot] || createEmptyRouteOverride()), ...patch },
       },
     }));
   };
@@ -276,81 +165,29 @@ export function ModelConfigSections({
     });
   };
 
+  const updateRouteModel = (slot: RouteSlot, modelId: string) => {
+    setSlotCardRef(slot, "");
+    updateDraft((prev) =>
+      slot === "chat"
+        ? { ...prev, chatSubagentModel: modelId }
+        : { ...prev, stageModels: { ...prev.stageModels, [slot]: modelId } },
+    );
+  };
+
   const applyCardToPrimary = (val: string) => {
     const card = generalCards.find((c) => c.id === val);
     if (!card) return;
     setKeys((prev) => ({ ...prev, apiKey: "" }));
-    updateDraft((prev) => ({
-      ...prev,
-      apiType: card.apiType as ApiType,
-      baseUrl: card.baseUrl,
-      primaryModel: card.modelId,
-      contextWindow: card.contextWindowPreset || prev.contextWindow,
-      apiKeyBound: card.apiKeyBound,
-      apiKeyMasked: card.apiKeyMasked,
-      fetchedModels: card.fetchedModels || [],
-      connStatus: null,
-      slotCardIds: { ...(prev.slotCardIds || {}), primary: card.id },
-    }));
+    updateDraft((prev) => applyCardToPrimaryDraft(prev, card));
     patchProbe("primary", { fetchedModels: card.fetchedModels || [], connStatus: null });
   };
 
   const applyCardToRouteSlot = (slot: RouteSlot, val: string) => {
-    if (!val) {
-      setKeys((prev) => ({ ...prev, routeApiKeys: { ...prev.routeApiKeys, [slot]: "" } }));
-      updateDraft((prev) => {
-        const nextRefs = { ...(prev.slotCardIds || {}) };
-        delete nextRefs[slot];
-        const nextRoutes = {
-          ...prev.routeOverrides,
-          [slot]: createEmptyRouteOverride(),
-        };
-        if (slot === "chat") {
-          return { ...prev, chatSubagentModel: "", routeOverrides: nextRoutes, slotCardIds: nextRefs };
-        }
-        return {
-          ...prev,
-          stageModels: { ...prev.stageModels, [slot]: "" },
-          routeOverrides: nextRoutes,
-          slotCardIds: nextRefs,
-        };
-      });
-      patchProbe(slot, { fetchedModels: [], connStatus: null });
-      return;
-    }
-    const card = generalCards.find((c) => c.id === val);
-    if (!card) return;
+    const card = val ? generalCards.find((c) => c.id === val) : null;
+    if (val && !card) return;
     setKeys((prev) => ({ ...prev, routeApiKeys: { ...prev.routeApiKeys, [slot]: "" } }));
-    updateDraft((prev) => {
-      const pNorm = prev.baseUrl.trim().replace(/\/+$/, "").toLowerCase();
-      const cNorm = card.baseUrl.trim().replace(/\/+$/, "").toLowerCase();
-      const distinct = cNorm !== pNorm || card.apiType !== prev.apiType;
-      const nextOv: RouteProviderOverride = {
-        apiType: distinct ? (card.apiType as ApiType) : "",
-        baseUrl: distinct ? card.baseUrl : "",
-        apiKeyMasked: card.apiKeyMasked,
-        apiKeyBound: card.apiKeyBound,
-        usesCustomEndpoint: distinct,
-        fetchedModels: card.fetchedModels || [],
-        connStatus: null,
-      };
-      const nextRefs = { ...(prev.slotCardIds || {}), [slot]: card.id };
-      if (slot === "chat") {
-        return {
-          ...prev,
-          chatSubagentModel: card.modelId,
-          routeOverrides: { ...prev.routeOverrides, chat: nextOv },
-          slotCardIds: nextRefs,
-        };
-      }
-      return {
-        ...prev,
-        stageModels: { ...prev.stageModels, [slot]: card.modelId },
-        routeOverrides: { ...prev.routeOverrides, [slot]: nextOv },
-        slotCardIds: nextRefs,
-      };
-    });
-    patchProbe(slot, { fetchedModels: card.fetchedModels || [], connStatus: null });
+    updateDraft((prev) => applyCardToRouteSlotDraft(prev, slot, card ?? null));
+    patchProbe(slot, { fetchedModels: card?.fetchedModels || [], connStatus: null });
   };
 
   const applyArtistsBatch = (
@@ -373,19 +210,7 @@ export function ModelConfigSections({
         return { ...prev, artistKeys: nextArtists };
       });
     }
-    updateDraft((prev) => {
-      const nextArtists = { ...(prev.figureArtistModels || {}) };
-      const nextRefs = { ...(prev.slotCardIds || {}) };
-      for (const aid of targets) {
-        const cur = nextArtists[aid] || { modelId: "", baseUrl: "" };
-        const updated = updater(cur);
-        if (!updated) delete nextArtists[aid];
-        else nextArtists[aid] = updated;
-        if (cardId === null) delete nextRefs[aid];
-        else if (cardId) nextRefs[aid] = cardId;
-      }
-      return { ...prev, figureArtistModels: nextArtists, slotCardIds: nextRefs };
-    });
+    updateDraft((prev) => applyArtistsBatchDraft(prev, targets, updater, cardId));
   };
 
   const applyCardToArtists = (targets: readonly ArtistId[], val: string) => {
@@ -403,161 +228,9 @@ export function ModelConfigSections({
     );
   };
 
-  const applyCardToVisionPrimary = (val: string) => {
-    setKeys((prev) => ({ ...prev, visionApiKey: "" }));
-    if (!val) {
-      updateDraft((prev) => {
-        const nextRefs = { ...(prev.slotCardIds || {}) };
-        delete nextRefs.vision;
-        return {
-          ...prev,
-          visionPrimary: {
-            enabled: true,
-            usePrimaryProvider: true,
-            apiType: "",
-            baseUrl: "",
-            modelId: "",
-          },
-          slotCardIds: nextRefs,
-        };
-      });
-      return;
-    }
-    const card = generalCards.find((c) => c.id === val);
-    if (!card) return;
-    updateDraft((prev) => ({
-      ...prev,
-      visionPrimary: {
-        enabled: true,
-        usePrimaryProvider: false,
-        apiType: card.apiType,
-        baseUrl: card.baseUrl,
-        modelId: card.modelId,
-      },
-      slotCardIds: { ...(prev.slotCardIds || {}), vision: card.id },
-    }));
-  };
-
-  const applyCardToVisionSecondary = (val: string) => {
-    setKeys((prev) => ({ ...prev, visionSecondaryApiKey: "" }));
-    if (!val) {
-      updateDraft((prev) => {
-        const nextRefs = { ...(prev.slotCardIds || {}) };
-        delete nextRefs.visionSecondary;
-        return {
-          ...prev,
-          visionSecondary: { apiType: "", baseUrl: "", modelId: "" },
-          slotCardIds: nextRefs,
-        };
-      });
-      return;
-    }
-    const card = generalCards.find((c) => c.id === val);
-    if (!card) return;
-    updateDraft((prev) => ({
-      ...prev,
-      visionSecondary: {
-        apiType: card.apiType,
-        baseUrl: card.baseUrl,
-        modelId: card.modelId,
-      },
-      slotCardIds: { ...(prev.slotCardIds || {}), visionSecondary: card.id },
-    }));
-  };
-
-  const handleProbeSlot = async (params: {
-    probeKey: string;
-    mode: "test" | "fetch";
-    apiType: ApiType;
-    baseUrl: string;
-    modelId: string;
-    apiKey?: string;
-    routeSlot?: string;
-    cardId?: string;
-  }) => {
-    const url = params.baseUrl.trim();
-    if (!url) {
-      patchProbe(params.probeKey, { connStatus: { cls: "badge-yellow", text: "请先填写请求地址" } });
-      showToast?.("请先填写请求地址 (Base URL)");
-      return;
-    }
-    if (params.mode === "test") setBusyKey("test", params.probeKey, true);
-    else setBusyKey("fetch", params.probeKey, true);
-    const t0 = performance.now();
-    try {
-      if (params.mode === "fetch") {
-        const res = await discoverProviderModels({
-          baseUrl: url,
-          apiType: params.apiType,
-          apiKey: params.apiKey,
-          routeSlot: params.routeSlot,
-          projectId,
-          cardId: params.cardId,
-        });
-        if (res.ok && res.models.length > 0) {
-          const uniq = Array.from(new Set(res.models));
-          patchProbe(params.probeKey, {
-            fetchedModels: uniq,
-            connStatus: { cls: "badge-green", text: `获取 ${uniq.length} 个模型` },
-          });
-          showToast?.(`已从接口获取 ${uniq.length} 个模型`);
-        } else {
-          const msg = res.error || "接口未返回可用模型";
-          patchProbe(params.probeKey, {
-            fetchedModels: [],
-            connStatus: { cls: "badge-yellow", text: msg },
-          });
-          showToast?.(msg);
-        }
-      } else {
-        if (!params.modelId.trim()) {
-          patchProbe(params.probeKey, { connStatus: { cls: "badge-yellow", text: "请先选择或填写模型 ID" } });
-          showToast?.("请先选择或填写模型 ID");
-          setBusyKey("test", params.probeKey, false);
-          return;
-        }
-        const res = await testModelConnection({
-          baseUrl: url,
-          apiType: params.apiType,
-          modelId: params.modelId.trim(),
-          apiKey: params.apiKey,
-          routeSlot: params.routeSlot,
-          projectId,
-          cardId: params.cardId,
-        });
-        const ms = Math.max(15, Math.round(performance.now() - t0));
-        if (res.ok) {
-          const dim = res.width && res.height ? `${res.width}×${res.height} · ` : "";
-          patchProbe(params.probeKey, {
-            connStatus: { cls: "badge-green", text: `连通正常 (${dim}${ms}ms)` },
-          });
-          showToast?.(`接口连通正常（${ms}ms）`);
-        } else {
-          const msg = res.error || "连通测试失败";
-          patchProbe(params.probeKey, {
-            connStatus: { cls: "badge-yellow", text: msg },
-          });
-          showToast?.(msg);
-        }
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "请求接口失败";
-      patchProbe(params.probeKey, {
-        connStatus: { cls: "badge-yellow", text: msg },
-      });
-      showToast?.(msg);
-    } finally {
-      if (params.mode === "test") setBusyKey("test", params.probeKey, false);
-      else setBusyKey("fetch", params.probeKey, false);
-    }
-  };
-
   const handleSaveCard = async (payload: ModelCardSavePayload, editingId?: string) => {
-    if (editingId) {
-      await updateModelCard(editingId, payload);
-    } else {
-      await createModelCard(payload);
-    }
+    if (editingId) await updateModelCard(editingId, payload);
+    else await createModelCard(payload);
   };
 
   const handleDeleteCard = (card: ModelCardItem) => {
@@ -570,13 +243,12 @@ export function ModelConfigSections({
       onConfirm: () => {
         void removeModelCard(card.id).then((ok) => {
           if (!ok) return;
+          const { changed } = stripDeletedCardFromSlotRefs(draftRef.current.slotCardIds, card.id);
+          if (!changed) return;
           markMutated();
           setDraft((prev) => {
-            const nextRefs = { ...(prev.slotCardIds || {}) };
-            for (const [slot, cid] of Object.entries(nextRefs)) {
-              if (cid === card.id) delete nextRefs[slot];
-            }
-            return { ...prev, slotCardIds: nextRefs };
+            const res = stripDeletedCardFromSlotRefs(prev.slotCardIds, card.id);
+            return res.changed ? { ...prev, slotCardIds: res.nextRefs } : prev;
           });
         });
       },
@@ -593,19 +265,6 @@ export function ModelConfigSections({
   const primaryProbe = slotProbes.primary;
   const primaryFetched = primaryProbe ? primaryProbe.fetchedModels : draft.fetchedModels;
   const primaryConnStatus = primaryProbe ? primaryProbe.connStatus : draft.connStatus;
-
-  const chatOv = draft.routeOverrides?.chat || createEmptyRouteOverride();
-  const chatCustom = isSlotCustomized(chatOv, keys.routeApiKeys.chat, draft.apiType, draft.baseUrl);
-  const chatCardId = findMatchingCardId(
-    generalCards,
-    draft.slotCardIds?.chat,
-    chatOv.apiType || draft.apiType,
-    chatOv.baseUrl || draft.baseUrl,
-    draft.chatSubagentModel,
-  );
-  const chatProbe = slotProbes.chat;
-  const chatFetched = chatProbe ? chatProbe.fetchedModels : chatOv.fetchedModels;
-  const chatConnStatus = chatProbe ? chatProbe.connStatus : chatOv.connStatus;
 
   const artistRows = ARTIST_IDS.map((aid) => {
     const cur = draft.figureArtistModels?.[aid] || { modelId: "", baseUrl: "" };
@@ -626,988 +285,588 @@ export function ModelConfigSections({
   const artistsHeterogeneous = artistFingerprints.size > 1;
   const sharedArtist = artistRows[0];
   const sharedArtistProbe = slotProbes.artist_shared || { fetchedModels: [], connStatus: null };
+  const artistKeyBase = {
+    u4BaseUrl: u4EffectiveBaseUrl,
+    u4ApiType: u4EffectiveApiType,
+    u4RouteKey: keys.routeApiKeys.U4,
+    primaryBaseUrl: draft.baseUrl,
+    primaryApiType: draft.apiType,
+    primaryApiKey: keys.apiKey,
+  };
+  const probeArtistSlot = (
+    probeKey: string,
+    routeSlot: ArtistId,
+    mode: "test" | "fetch",
+    cur: { modelId: string; baseUrl?: string; apiType?: ApiType },
+    cardId: string,
+    apiKey: string,
+  ) => {
+    void handleProbeSlot({
+      probeKey,
+      mode,
+      apiType: (cur.apiType || u4EffectiveApiType) as ApiType,
+      baseUrl: (cur.baseUrl || "").trim() || u4EffectiveBaseUrl,
+      modelId: cur.modelId || u4EffectiveModel,
+      apiKey,
+      routeSlot,
+      cardId: cardId || undefined,
+    });
+  };
 
-  const visionPrimaryUsePrimary = draft.visionPrimary?.usePrimaryProvider !== false;
-  const visionPrimaryCardId = visionPrimaryUsePrimary
-    ? ""
-    : findMatchingCardId(
-        generalCards,
-        draft.slotCardIds?.vision,
-        draft.visionPrimary?.apiType || "openai-chat-completions",
-        draft.visionPrimary?.baseUrl || "",
-        draft.visionPrimary?.modelId || "",
-      );
-  const visionPrimaryProbe = slotProbes.vision || { fetchedModels: [], connStatus: null };
+  const renderRouteSlotRow = (cfg: {
+    slot: RouteSlot;
+    title: string;
+    subtitle: string;
+    modelValue: string;
+    placeholder: string;
+    effortValue: EffortLevel;
+    onChangeEffort: (next: EffortLevel) => void;
+    matchCardWhenEmpty?: boolean;
+    highlightCustomWithCard?: boolean;
+  }) => {
+    const ov = draft.routeOverrides?.[cfg.slot] || createEmptyRouteOverride();
+    const customized = isSlotCustomized(ov, keys.routeApiKeys[cfg.slot], draft.apiType, draft.baseUrl);
+    const cardId =
+      cfg.matchCardWhenEmpty || cfg.modelValue || ov.baseUrl
+        ? findMatchingCardId(
+            generalCards,
+            draft.slotCardIds?.[cfg.slot],
+            ov.apiType || draft.apiType,
+            ov.baseUrl || draft.baseUrl,
+            cfg.matchCardWhenEmpty ? cfg.modelValue : cfg.modelValue || draft.primaryModel,
+          )
+        : "";
+    const probe = slotProbes[cfg.slot];
+    const fetched = probe ? probe.fetchedModels : ov.fetchedModels;
+    const connStatus = probe ? probe.connStatus : ov.connStatus;
 
-  const visionSecondaryCardId = findMatchingCardId(
-    generalCards,
-    draft.slotCardIds?.visionSecondary,
-    draft.visionSecondary?.apiType || "openai-chat-completions",
-    draft.visionSecondary?.baseUrl || "",
-    draft.visionSecondary?.modelId || "",
-  );
-  const visionSecondaryProbe = slotProbes.visionSecondary || { fetchedModels: [], connStatus: null };
+    const runRouteProbe = (mode: "test" | "fetch") => {
+      const effBase = ov.baseUrl.trim() || draft.baseUrl;
+      const effApi = ov.apiType || draft.apiType;
+      const effKey = resolveRouteProbeApiKey({
+        routeKey: keys.routeApiKeys[cfg.slot],
+        effBaseUrl: effBase,
+        effApiType: effApi,
+        primaryBaseUrl: draft.baseUrl,
+        primaryApiType: draft.apiType,
+        primaryApiKey: keys.apiKey,
+      });
+      void handleProbeSlot({
+        probeKey: cfg.slot,
+        mode,
+        apiType: effApi,
+        baseUrl: effBase,
+        modelId:
+          mode === "test"
+            ? cfg.modelValue.trim() || draft.primaryModel || fallbackPrimaryModel
+            : cfg.modelValue,
+        apiKey: effKey,
+        routeSlot: cfg.slot,
+        cardId: cardId || undefined,
+      });
+    };
+
+    return (
+      <ModelSlotRow
+        key={cfg.slot}
+        title={cfg.title}
+        subtitle={cfg.subtitle}
+        selectProps={{
+          cards: generalCards,
+          selectedCardId: cardId,
+          modelValue: cfg.modelValue,
+          allowInherit: true,
+          inheritLabel: inheritPrimaryLabel,
+          placeholder: cfg.placeholder,
+          onSelectCard: (card) => applyCardToRouteSlot(cfg.slot, card.id),
+          onSelectInherit: () => applyCardToRouteSlot(cfg.slot, ""),
+          onChangeCustomModel: (m) => updateRouteModel(cfg.slot, m),
+        }}
+        middleControl={<EffortSelect value={cfg.effortValue} onChange={cfg.onChangeEffort} />}
+        drawerOpen={Boolean(expandedDrawers[cfg.slot])}
+        drawerToggleActive={cfg.highlightCustomWithCard ? customized : customized && !cardId}
+        drawerToggleLabel={customized && !cardId ? "自定义接口 " : "自定义接口"}
+        onToggleDrawer={() => toggleDrawer(cfg.slot)}
+        drawerProps={{
+          slot: cfg.slot,
+          apiType: ov.apiType,
+          baseUrl: ov.baseUrl,
+          modelId: cfg.modelValue,
+          apiKeyDraft: keys.routeApiKeys[cfg.slot] || "",
+          apiKeyBound: ov.apiKeyBound,
+          apiKeyMasked: ov.apiKeyMasked,
+          fetchedModels: fetched,
+          connStatus,
+          primaryApiType: draft.apiType,
+          primaryBaseUrl: draft.baseUrl,
+          allowInheritApi: true,
+          inheritLabel: "恢复沿用主模型",
+          testing: isTesting(cfg.slot),
+          fetching: isFetching(cfg.slot),
+          onChangeApiType: (val) => {
+            setSlotCardRef(cfg.slot, "");
+            updateRouteDraft(cfg.slot, { apiType: val as ApiType | "", fetchedModels: [], connStatus: null });
+            patchProbe(cfg.slot, { fetchedModels: [], connStatus: null });
+          },
+          onChangeBaseUrl: (val) => {
+            setSlotCardRef(cfg.slot, "");
+            updateRouteDraft(cfg.slot, { baseUrl: val, fetchedModels: [], connStatus: null });
+            patchProbe(cfg.slot, { fetchedModels: [], connStatus: null });
+          },
+          onChangeApiKey: (val) => setRouteApiKey(cfg.slot, val),
+          onSelectModel: (m) => updateRouteModel(cfg.slot, m),
+          onResetInherit: () => applyCardToRouteSlot(cfg.slot, ""),
+          onTest: () => runRouteProbe("test"),
+          onFetchModels: () => runRouteProbe("fetch"),
+        }}
+      />
+    );
+  };
+
+  const pinnedStages = Object.entries(draft.stageModels || {})
+    .filter(([, m]) => m && m !== draft.primaryModel)
+    .map(([k, m]) => `${k}(${String(m).split("/").pop()})`);
 
   return (
     <>
-      {/* Reusable Model Cards Library */}
-      {(!panel || panel === "cards") && <ModelCardsSection
-        cards={modelCards}
-        titlePrefix={sectionNumbers.cards}
-        collapsible={collapsible}
-        initiallyCollapsed={initiallyCollapsed}
-        onAdd={() => {
-          setEditingCard(null);
-          setCardModalOpen(true);
-        }}
-        onEdit={(card) => {
-          setEditingCard(card);
-          setCardModalOpen(true);
-        }}
-        onDelete={(card) => void handleDeleteCard(card)}
-      />}
+      {(!panel || panel === "cards") && (
+        <ModelCardsSection
+          cards={modelCards}
+          titlePrefix={sectionNumbers.cards}
+          collapsible={collapsible}
+          initiallyCollapsed={initiallyCollapsed}
+          onAdd={() => {
+            setEditingCard(null);
+            setCardModalOpen(true);
+          }}
+          onEdit={(card) => {
+            setEditingCard(card);
+            setCardModalOpen(true);
+          }}
+          onDelete={(card) => void handleDeleteCard(card)}
+        />
+      )}
 
-      {/* Merged Model Routing & Custom Interfaces (Primary + Chat + U1-U5 + Artists + Vision) */}
       {(!panel || ["primary", "stages", "figures"].includes(panel)) && (
-      <div className={panel ? "settings-model-rows" : "card"} style={{ display: "flex", flexDirection: "column", gap: 9 }}>
-        {(!panel || panel === "stages") && (
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-          <div hidden={!!panel}>
-            <strong style={{ fontSize: 15 }}>{sectionNumbers.routing} 模型分配与接口配置</strong>
-            <div className="muted" style={{ fontSize: 11.5, marginTop: 2 }}>
-              {routingSubtitle}
-            </div>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            {routingHeaderExtra}
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => {
-                updateDraft((p) => ({
-                  ...p,
-                  ...(!panel ? {
-                    chatSubagentEffort: "medium" as const,
-                    gateEfforts: { ...p.gateEfforts, ...recommendedRoleEfforts },
-                  } : {}),
-                  stageEfforts: { ...p.stageEfforts, ...recommendedUnitEfforts },
-                }));
-              }}
-            >
-              恢复推荐强度
-            </button>
-            {collapsible && (
-              <button
-                type="button"
-                className="section-collapse-btn"
-                aria-expanded={!collapsedRouting}
-                title={collapsedRouting ? "展开模型分配与接口配置" : "收起模型分配与接口配置"}
-                onClick={() => setCollapsedRouting((v) => !v)}
-              >
-                {collapsedRouting ? "展开" : "收起"}
-                <Icon name={collapsedRouting ? "chevron-down" : "chevron-up"} size={11} />
-              </button>
-            )}
-          </div>
-        </div>
-
-        )}
-        {!(collapsible && collapsedRouting) && (<>
-        {(!panel || panel === "primary") && <>
-        {/* Primary model row */}
-        <div className="stage-cfg-card">
-          <div className="stage-cfg-row">
-            <div>
-              <strong style={{ fontSize: 13 }}>默认主模型</strong>
-              <div className="muted" style={{ fontSize: 11 }}>
-                未单独指定的阶段沿用它
-              </div>
-              {(() => {
-                const pinned = Object.entries(draft.stageModels || {})
-                  .filter(([, m]) => m && m !== draft.primaryModel)
-                  .map(([k, m]) => `${k}(${String(m).split("/").pop()})`);
-                if (!pinned.length) return null;
-                return (
-                  <div className="muted" style={{ fontSize: 10.5, marginTop: 3, color: "var(--brand, #2563eb)" }}>
-                    仍独立锁定：{pinned.join("、")}
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-xs"
-                      style={{ marginLeft: 6, padding: "0 5px", fontSize: 10.5 }}
-                      title="清除这些阶段的独立模型覆盖，让 U1–U5 全部跟随默认主模型"
-                      onClick={() => {
-                        const nextRefs = { ...(draft.slotCardIds || {}) };
-                        for (const k of Object.keys(draft.stageModels || {}) as StageId[]) {
-                          if (draft.stageModels[k]) delete nextRefs[k];
-                        }
-                        updateDraft((prev) => ({
-                          ...prev,
-                          stageModels: { U1: "", U2: "", U3: "", U4: "", U5: "" },
-                          slotCardIds: nextRefs,
-                        }));
-                      }}
-                    >
-                      一键跟随主模型
-                    </button>
-                  </div>
-                );
-              })()}
-            </div>
-            <ModelRouteSelect
-              cards={generalCards}
-              selectedCardId={primaryCardId}
-              modelValue={draft.primaryModel}
-              allowInherit={false}
-              placeholder="输入主模型 ID，例如 deepseek-flash"
-              onSelectCard={(card) => applyCardToPrimary(card.id)}
-              onChangeCustomModel={(m) => {
-                setSlotCardRef("primary", "");
-                updateDraft((p) => ({ ...p, primaryModel: m }));
-              }}
-            />
-            <StyledSelect
-              title="上下文窗口档位"
-              ariaLabel="上下文窗口档位"
-              value={draft.contextWindow}
-              options={[
-                { value: "500k", label: "500K 窗口" },
-                { value: "1m", label: "1M 窗口" },
-                { value: "model_default", label: "模型默认窗口" },
-              ]}
-              onChange={(v) => updateDraft((p) => ({ ...p, contextWindow: v as ContextWindowPreset }))}
-            />
-            <button
-              type="button"
-              className={`btn route-toggle-btn${expandedDrawers.primary ? " btn-soft" : ""}`}
-              onClick={() => toggleDrawer("primary")}
-            >
-              <span>自定义接口</span>
-              <span>{expandedDrawers.primary ? <Icon name="chevron-up" size={11} /> : <Icon name="chevron-down" size={11} />}</span>
-            </button>
-          </div>
-          {expandedDrawers.primary && (
-            <RouteEndpointDrawer
-              slot="primary"
-              apiType={draft.apiType}
-              baseUrl={draft.baseUrl}
-              modelId={draft.primaryModel}
-              apiKeyDraft={keys.apiKey}
-              apiKeyBound={draft.apiKeyBound}
-              apiKeyMasked={draft.apiKeyMasked}
-              fetchedModels={primaryFetched}
-              connStatus={primaryConnStatus}
-              testing={isTesting("primary")}
-              fetching={isFetching("primary")}
-              onChangeApiType={(val) => {
-                setSlotCardRef("primary", "");
-                updateDraft((p) => ({ ...p, apiType: val as ApiType, fetchedModels: [], connStatus: null }));
-                patchProbe("primary", { fetchedModels: [], connStatus: null });
-              }}
-              onChangeBaseUrl={(val) => {
-                setSlotCardRef("primary", "");
-                updateDraft((p) => ({ ...p, baseUrl: val, fetchedModels: [], connStatus: null }));
-                patchProbe("primary", { fetchedModels: [], connStatus: null });
-              }}
-              onChangeApiKey={setApiKey}
-              onSelectModel={(m) => {
-                setSlotCardRef("primary", "");
-                updateDraft((p) => ({ ...p, primaryModel: m }));
-              }}
-              onTest={() =>
-                void handleProbeSlot({
-                  probeKey: "primary",
-                  mode: "test",
-                  apiType: draft.apiType,
-                  baseUrl: draft.baseUrl,
-                  modelId: draft.primaryModel || fallbackPrimaryModel,
-                  apiKey: keys.apiKey,
-                  cardId: primaryCardId || undefined,
-                })
-              }
-              onFetchModels={() =>
-                void handleProbeSlot({
-                  probeKey: "primary",
-                  mode: "fetch",
-                  apiType: draft.apiType,
-                  baseUrl: draft.baseUrl,
-                  modelId: draft.primaryModel,
-                  apiKey: keys.apiKey,
-                  cardId: primaryCardId || undefined,
-                })
-              }
-            />
-          )}
-        </div>
-
-        {/* Chat subagent row */}
-        <div className="stage-cfg-card">
-          <div className="stage-cfg-row">
-            <div>
-              <strong style={{ fontSize: 13 }}>对话子代理（前置讨论）</strong>
-              <div className="muted" style={{ fontSize: 11 }}>
-                推荐强度：medium
-              </div>
-            </div>
-            <ModelRouteSelect
-              cards={generalCards}
-              selectedCardId={chatCardId}
-              modelValue={draft.chatSubagentModel}
-              allowInherit
-              inheritLabel={inheritPrimaryLabel}
-              placeholder="输入对话子代理模型 ID"
-              onSelectCard={(card) => applyCardToRouteSlot("chat", card.id)}
-              onSelectInherit={() => applyCardToRouteSlot("chat", "")}
-              onChangeCustomModel={(m) => {
-                setSlotCardRef("chat", "");
-                updateDraft((p) => ({ ...p, chatSubagentModel: m }));
-              }}
-            />
-            <EffortSelect
-              value={draft.chatSubagentEffort}
-              onChange={(next) => updateDraft((p) => ({ ...p, chatSubagentEffort: next }))}
-            />
-            <button
-              type="button"
-              className={`btn route-toggle-btn${chatCustom || expandedDrawers.chat ? " btn-soft" : ""}`}
-              onClick={() => toggleDrawer("chat")}
-            >
-              <span>{chatCustom && !chatCardId ? "自定义接口 " : "自定义接口"}</span>
-              <span>{expandedDrawers.chat ? <Icon name="chevron-up" size={11} /> : <Icon name="chevron-down" size={11} />}</span>
-            </button>
-          </div>
-          {expandedDrawers.chat && (
-            <RouteEndpointDrawer
-              slot="chat"
-              apiType={chatOv.apiType}
-              baseUrl={chatOv.baseUrl}
-              modelId={draft.chatSubagentModel}
-              apiKeyDraft={keys.routeApiKeys.chat || ""}
-              apiKeyBound={chatOv.apiKeyBound}
-              apiKeyMasked={chatOv.apiKeyMasked}
-              fetchedModels={chatFetched}
-              connStatus={chatConnStatus}
-              primaryApiType={draft.apiType}
-              primaryBaseUrl={draft.baseUrl}
-              allowInheritApi
-              inheritLabel="恢复沿用主模型"
-              testing={isTesting("chat")}
-              fetching={isFetching("chat")}
-              onChangeApiType={(val) => {
-                setSlotCardRef("chat", "");
-                updateRouteDraft("chat", { apiType: val as ApiType | "", fetchedModels: [], connStatus: null });
-                patchProbe("chat", { fetchedModels: [], connStatus: null });
-              }}
-              onChangeBaseUrl={(val) => {
-                setSlotCardRef("chat", "");
-                updateRouteDraft("chat", { baseUrl: val, fetchedModels: [], connStatus: null });
-                patchProbe("chat", { fetchedModels: [], connStatus: null });
-              }}
-              onChangeApiKey={(val) => setRouteApiKey("chat", val)}
-              onSelectModel={(m) => {
-                setSlotCardRef("chat", "");
-                updateDraft((p) => ({ ...p, chatSubagentModel: m }));
-              }}
-              onResetInherit={() => applyCardToRouteSlot("chat", "")}
-              onTest={() => {
-                const effBase = chatOv.baseUrl.trim() || draft.baseUrl;
-                const effApi = chatOv.apiType || draft.apiType;
-                const effKey =
-                  (keys.routeApiKeys.chat || "").trim() ||
-                  (effBase === draft.baseUrl && effApi === draft.apiType ? keys.apiKey : "");
-                void handleProbeSlot({
-                  probeKey: "chat",
-                  mode: "test",
-                  apiType: effApi,
-                  baseUrl: effBase,
-                  modelId: draft.chatSubagentModel.trim() || draft.primaryModel || fallbackPrimaryModel,
-                  apiKey: effKey,
-                  routeSlot: "chat",
-                  cardId: chatCardId || undefined,
-                });
-              }}
-              onFetchModels={() => {
-                const effBase = chatOv.baseUrl.trim() || draft.baseUrl;
-                const effApi = chatOv.apiType || draft.apiType;
-                const effKey =
-                  (keys.routeApiKeys.chat || "").trim() ||
-                  (effBase === draft.baseUrl && effApi === draft.apiType ? keys.apiKey : "");
-                void handleProbeSlot({
-                  probeKey: "chat",
-                  mode: "fetch",
-                  apiType: effApi,
-                  baseUrl: effBase,
-                  modelId: draft.chatSubagentModel,
-                  apiKey: effKey,
-                  routeSlot: "chat",
-                  cardId: chatCardId || undefined,
-                });
-              }}
-            />
-          )}
-        </div>
-
-        </>}
-        {(!panel || panel === "stages") && <>
-        {!panel && <div className="settings-group-sep">分阶段模型与思考强度（U1–U5）</div>}
-
-        {/* U1..U5 stage rows */}
-        {STAGES.map((s) => {
-          const ov = draft.routeOverrides?.[s.id] || createEmptyRouteOverride();
-          const customized = isSlotCustomized(ov, keys.routeApiKeys[s.id], draft.apiType, draft.baseUrl);
-          const stageModel = draft.stageModels[s.id] || "";
-          const stageCardId =
-            stageModel || ov.baseUrl
-              ? findMatchingCardId(
-                  generalCards,
-                  draft.slotCardIds?.[s.id],
-                  ov.apiType || draft.apiType,
-                  ov.baseUrl || draft.baseUrl,
-                  stageModel || draft.primaryModel,
-                )
-              : "";
-          const stgProbe = slotProbes[s.id];
-          const stgFetched = stgProbe ? stgProbe.fetchedModels : ov.fetchedModels;
-          const stgConnStatus = stgProbe ? stgProbe.connStatus : ov.connStatus;
-
-          return (
-            <div key={s.id} className="stage-cfg-card">
-              <div className="stage-cfg-row">
-                <div>
-                  <strong style={{ fontSize: 13 }}>
-                    {s.num} {s.title} ({s.id})
-                  </strong>
-                  <div className="muted" style={{ fontSize: 11 }}>
-                    推荐强度：{recommendedUnitEfforts[s.id] || s.recEffort}
-                  </div>
+        <div className={panel ? "settings-model-rows" : "card"} style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+          {(!panel || panel === "stages") && (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+              <div hidden={!!panel}>
+                <strong style={{ fontSize: 15 }}>{sectionNumbers.routing} 模型分配与接口配置</strong>
+                <div className="muted" style={{ fontSize: 11.5, marginTop: 2 }}>
+                  {routingSubtitle}
                 </div>
-                <ModelRouteSelect
-                  cards={generalCards}
-                  selectedCardId={stageCardId}
-                  modelValue={stageModel}
-                  allowInherit
-                  inheritLabel={inheritPrimaryLabel}
-                  placeholder={`输入阶段 ${s.id} 模型 ID`}
-                  onSelectCard={(card) => applyCardToRouteSlot(s.id, card.id)}
-                  onSelectInherit={() => applyCardToRouteSlot(s.id, "")}
-                  onChangeCustomModel={(m) => {
-                    setSlotCardRef(s.id, "");
-                    updateDraft((p) => ({ ...p, stageModels: { ...p.stageModels, [s.id]: m } }));
-                  }}
-                />
-                <EffortSelect
-                  value={draft.stageEfforts[s.id] || s.recEffort}
-                  onChange={(next) =>
-                    updateDraft((p) => ({
-                      ...p,
-                      stageEfforts: { ...p.stageEfforts, [s.id]: next },
-                    }))
-                  }
-                />
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                {routingHeaderExtra}
                 <button
                   type="button"
-                  className={`btn route-toggle-btn${(customized && !stageCardId) || expandedDrawers[s.id] ? " btn-soft" : ""}`}
-                  onClick={() => toggleDrawer(s.id)}
+                  className="btn btn-sm"
+                  onClick={() => {
+                    updateDraft((p) => ({
+                      ...p,
+                      ...(!panel
+                        ? { chatSubagentEffort: "medium" as const, gateEfforts: { ...p.gateEfforts, ...recommendedRoleEfforts } }
+                        : {}),
+                      stageEfforts: { ...p.stageEfforts, ...recommendedUnitEfforts },
+                    }));
+                  }}
                 >
-                  <span>{customized && !stageCardId ? "自定义接口 " : "自定义接口"}</span>
-                  <span>{expandedDrawers[s.id] ? <Icon name="chevron-up" size={11} /> : <Icon name="chevron-down" size={11} />}</span>
+                  恢复推荐强度
                 </button>
-              </div>
-              {expandedDrawers[s.id] && (
-                <RouteEndpointDrawer
-                  slot={s.id}
-                  apiType={ov.apiType}
-                  baseUrl={ov.baseUrl}
-                  modelId={stageModel}
-                  apiKeyDraft={keys.routeApiKeys[s.id] || ""}
-                  apiKeyBound={ov.apiKeyBound}
-                  apiKeyMasked={ov.apiKeyMasked}
-                  fetchedModels={stgFetched}
-                  connStatus={stgConnStatus}
-                  primaryApiType={draft.apiType}
-                  primaryBaseUrl={draft.baseUrl}
-                  allowInheritApi
-                  inheritLabel="恢复沿用主模型"
-                  testing={isTesting(s.id)}
-                  fetching={isFetching(s.id)}
-                  onChangeApiType={(val) => {
-                    setSlotCardRef(s.id, "");
-                    updateRouteDraft(s.id, { apiType: val as ApiType | "", fetchedModels: [], connStatus: null });
-                    patchProbe(s.id, { fetchedModels: [], connStatus: null });
-                  }}
-                  onChangeBaseUrl={(val) => {
-                    setSlotCardRef(s.id, "");
-                    updateRouteDraft(s.id, { baseUrl: val, fetchedModels: [], connStatus: null });
-                    patchProbe(s.id, { fetchedModels: [], connStatus: null });
-                  }}
-                  onChangeApiKey={(val) => setRouteApiKey(s.id, val)}
-                  onSelectModel={(m) => {
-                    setSlotCardRef(s.id, "");
-                    updateDraft((p) => ({ ...p, stageModels: { ...p.stageModels, [s.id]: m } }));
-                  }}
-                  onResetInherit={() => applyCardToRouteSlot(s.id, "")}
-                  onTest={() => {
-                    const effBase = ov.baseUrl.trim() || draft.baseUrl;
-                    const effApi = ov.apiType || draft.apiType;
-                    const effKey =
-                      (keys.routeApiKeys[s.id] || "").trim() ||
-                      (effBase === draft.baseUrl && effApi === draft.apiType ? keys.apiKey : "");
-                    void handleProbeSlot({
-                      probeKey: s.id,
-                      mode: "test",
-                      apiType: effApi,
-                      baseUrl: effBase,
-                      modelId: stageModel.trim() || draft.primaryModel || fallbackPrimaryModel,
-                      apiKey: effKey,
-                      routeSlot: s.id,
-                      cardId: stageCardId || undefined,
-                    });
-                  }}
-                  onFetchModels={() => {
-                    const effBase = ov.baseUrl.trim() || draft.baseUrl;
-                    const effApi = ov.apiType || draft.apiType;
-                    const effKey =
-                      (keys.routeApiKeys[s.id] || "").trim() ||
-                      (effBase === draft.baseUrl && effApi === draft.apiType ? keys.apiKey : "");
-                    void handleProbeSlot({
-                      probeKey: s.id,
-                      mode: "fetch",
-                      apiType: effApi,
-                      baseUrl: effBase,
-                      modelId: stageModel,
-                      apiKey: effKey,
-                      routeSlot: s.id,
-                      cardId: stageCardId || undefined,
-                    });
-                  }}
-                />
-              )}
-            </div>
-          );
-        })}
-
-        </>}
-        {(!panel || panel === "figures") && <>
-        {!panel && <div className="settings-group-sep">机理图画手与视觉审图</div>}
-
-        {/* Shared Figure Artists Row */}
-        <div className="stage-cfg-card">
-          <div className="stage-cfg-row">
-            <div>
-              <strong style={{ fontSize: 13 }}>绘图画手（4 位共用）</strong>
-              <div className="muted" style={{ fontSize: 11 }}>
-                默认 4 位沿用同一模型
-              </div>
-            </div>
-            <ModelRouteSelect
-              cards={generalCards}
-              selectedCardId={artistsHeterogeneous ? "" : sharedArtist.cardId}
-              modelValue={artistsHeterogeneous ? "" : sharedArtist.cur.modelId || ""}
-              allowInherit
-              inheritLabel={inheritU4Label}
-              isMixed={artistsHeterogeneous}
-              mixedLabel="已分别指定 4 位画手"
-              placeholder="输入 4 位画手共用模型 ID"
-              onSelectCard={(card) => applyCardToArtists(ARTIST_IDS, card.id)}
-              onSelectInherit={() => applyCardToArtists(ARTIST_IDS, "")}
-              onChangeCustomModel={(m) =>
-                applyArtistsBatch(ARTIST_IDS, (cur) => ({ ...cur, modelId: m }), null)
-              }
-            />
-            <button
-              type="button"
-              className={`btn route-toggle-btn${artistsSplitOpen || artistsHeterogeneous ? " btn-soft" : ""}`}
-              onClick={() => setArtistsSplitOpen((v) => !v)}
-            >
-              <span>{artistsSplitOpen ? "收起 4 位" : "分别配 4 位"}</span>
-              <span>{artistsSplitOpen ? <Icon name="chevron-up" size={11} /> : <Icon name="chevron-down" size={11} />}</span>
-            </button>
-            <button
-              type="button"
-              className={`btn route-toggle-btn${expandedDrawers.artist_shared ? " btn-soft" : ""}`}
-              onClick={() => toggleDrawer("artist_shared")}
-            >
-              <span>自定义接口</span>
-              <span>{expandedDrawers.artist_shared ? <Icon name="chevron-up" size={11} /> : <Icon name="chevron-down" size={11} />}</span>
-            </button>
-          </div>
-
-          {expandedDrawers.artist_shared && (
-            <RouteEndpointDrawer
-              slot="artist_shared"
-              apiType={sharedArtist.cur.apiType || ""}
-              baseUrl={sharedArtist.cur.baseUrl || ""}
-              modelId={sharedArtist.cur.modelId || ""}
-              apiKeyDraft={
-                ARTIST_IDS.every((aid) => (keys.artistKeys[aid] || "") === (keys.artistKeys.artist_1 || ""))
-                  ? keys.artistKeys.artist_1 || ""
-                  : ""
-              }
-              apiKeyHint="输入后同步应用到全部 4 位画手；留空则不改动各自已填的 Key"
-              fetchedModels={sharedArtistProbe.fetchedModels}
-              connStatus={sharedArtistProbe.connStatus}
-              primaryApiType={u4EffectiveApiType}
-              primaryBaseUrl={u4EffectiveBaseUrl}
-              allowInheritApi
-              inheritLabel="恢复沿用 U4"
-              testing={isTesting("artist_shared")}
-              fetching={isFetching("artist_shared")}
-              onChangeApiType={(val) =>
-                applyArtistsBatch(
-                  ARTIST_IDS,
-                  (cur) => ({ ...cur, apiType: (val || undefined) as ApiType | undefined }),
-                  null,
-                )
-              }
-              onChangeBaseUrl={(val) =>
-                applyArtistsBatch(ARTIST_IDS, (cur) => ({ ...cur, baseUrl: val }), null)
-              }
-              onChangeApiKey={(val) => {
-                markMutated();
-                setKeys((prev) => ({
-                  ...prev,
-                  artistKeys: {
-                    ...prev.artistKeys,
-                    artist_1: val,
-                    artist_2: val,
-                    artist_3: val,
-                    artist_4: val,
-                  },
-                }));
-              }}
-              onSelectModel={(m) =>
-                applyArtistsBatch(ARTIST_IDS, (cur) => ({ ...cur, modelId: m }), null)
-              }
-              onResetInherit={() => applyCardToArtists(ARTIST_IDS, "")}
-              onTest={() =>
-                void handleProbeSlot({
-                  probeKey: "artist_shared",
-                  mode: "test",
-                  apiType: (sharedArtist.cur.apiType || u4EffectiveApiType) as ApiType,
-                  baseUrl: sharedArtist.cur.baseUrl || u4EffectiveBaseUrl,
-                  modelId: sharedArtist.cur.modelId || u4EffectiveModel,
-                  apiKey: keys.artistKeys.artist_1 || keys.routeApiKeys.U4 || keys.apiKey,
-                  routeSlot: "artist_1",
-                  cardId: sharedArtist.cardId || undefined,
-                })
-              }
-              onFetchModels={() =>
-                void handleProbeSlot({
-                  probeKey: "artist_shared",
-                  mode: "fetch",
-                  apiType: (sharedArtist.cur.apiType || u4EffectiveApiType) as ApiType,
-                  baseUrl: sharedArtist.cur.baseUrl || u4EffectiveBaseUrl,
-                  modelId: sharedArtist.cur.modelId || u4EffectiveModel,
-                  apiKey: keys.artistKeys.artist_1 || keys.routeApiKeys.U4 || keys.apiKey,
-                  routeSlot: "artist_1",
-                  cardId: sharedArtist.cardId || undefined,
-                })
-              }
-            />
-          )}
-
-          {artistsSplitOpen && (
-            <div className="sub-slots-stack">
-              {artistRows.map(({ aid, cur, cardId }, idx) => {
-                const probe = slotProbes[aid] || { fetchedModels: [], connStatus: null };
-                return (
-                  <div key={aid} className="stage-cfg-card">
-                    <div className="stage-cfg-row" style={{ gridTemplateColumns: "136px 1fr 138px" }}>
-                      <div>
-                        <strong style={{ fontSize: 12.5 }}>画手 {idx + 1}</strong>
-                        <div className="muted" style={{ fontSize: 10.5 }}>
-                          独立覆盖（可选）
-                        </div>
-                      </div>
-                      <ModelRouteSelect
-                        cards={generalCards}
-                        selectedCardId={cardId}
-                        modelValue={cur.modelId || ""}
-                        allowInherit
-                        inheritLabel={inheritU4Label}
-                        placeholder={`输入画手 ${idx + 1} 模型 ID`}
-                        onSelectCard={(card) => applyCardToArtists([aid], card.id)}
-                        onSelectInherit={() => applyCardToArtists([aid], "")}
-                        onChangeCustomModel={(m) =>
-                          applyArtistsBatch([aid], (c) => ({ ...c, modelId: m }), null)
-                        }
-                      />
-                      <button
-                        type="button"
-                        className={`btn route-toggle-btn${expandedDrawers[aid] ? " btn-soft" : ""}`}
-                        onClick={() => toggleDrawer(aid)}
-                      >
-                        <span>自定义接口</span>
-                        <span>{expandedDrawers[aid] ? <Icon name="chevron-up" size={11} /> : <Icon name="chevron-down" size={11} />}</span>
-                      </button>
-                    </div>
-                    {expandedDrawers[aid] && (
-                      <RouteEndpointDrawer
-                        slot={aid}
-                        apiType={cur.apiType || ""}
-                        baseUrl={cur.baseUrl || ""}
-                        modelId={cur.modelId || ""}
-                        apiKeyDraft={keys.artistKeys[aid] || ""}
-                        fetchedModels={probe.fetchedModels}
-                        connStatus={probe.connStatus}
-                        primaryApiType={u4EffectiveApiType}
-                        primaryBaseUrl={u4EffectiveBaseUrl}
-                        allowInheritApi
-                        inheritLabel="恢复沿用 U4"
-                        testing={isTesting(aid)}
-                        fetching={isFetching(aid)}
-                        onChangeApiType={(val) =>
-                          applyArtistsBatch(
-                            [aid],
-                            (c) => ({ ...c, apiType: (val || undefined) as ApiType | undefined }),
-                            null,
-                          )
-                        }
-                        onChangeBaseUrl={(val) =>
-                          applyArtistsBatch([aid], (c) => ({ ...c, baseUrl: val }), null)
-                        }
-                        onChangeApiKey={(val) => {
-                          markMutated();
-                          setKeys((prev) => ({
-                            ...prev,
-                            artistKeys: { ...prev.artistKeys, [aid]: val },
-                          }));
-                        }}
-                        onSelectModel={(m) =>
-                          applyArtistsBatch([aid], (c) => ({ ...c, modelId: m }), null)
-                        }
-                        onResetInherit={() => applyCardToArtists([aid], "")}
-                        onTest={() =>
-                          void handleProbeSlot({
-                            probeKey: aid,
-                            mode: "test",
-                            apiType: (cur.apiType || u4EffectiveApiType) as ApiType,
-                            baseUrl: cur.baseUrl || u4EffectiveBaseUrl,
-                            modelId: cur.modelId || u4EffectiveModel,
-                            apiKey: keys.artistKeys[aid] || keys.routeApiKeys.U4 || keys.apiKey,
-                            routeSlot: aid,
-                            cardId: cardId || undefined,
-                          })
-                        }
-                        onFetchModels={() =>
-                          void handleProbeSlot({
-                            probeKey: aid,
-                            mode: "fetch",
-                            apiType: (cur.apiType || u4EffectiveApiType) as ApiType,
-                            baseUrl: cur.baseUrl || u4EffectiveBaseUrl,
-                            modelId: cur.modelId || u4EffectiveModel,
-                            apiKey: keys.artistKeys[aid] || keys.routeApiKeys.U4 || keys.apiKey,
-                            routeSlot: aid,
-                            cardId: cardId || undefined,
-                          })
-                        }
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* Independent Vision Review Row */}
-        <div className="stage-cfg-card">
-          <div className="stage-cfg-row">
-            <div>
-              <strong style={{ fontSize: 13 }}>视觉审图（主审）</strong>
-              <div className="muted" style={{ fontSize: 11 }}>
-                自动审图与流程图体检
-              </div>
-            </div>
-            <ModelRouteSelect
-              cards={generalCards}
-              selectedCardId={visionPrimaryCardId}
-              modelValue={visionPrimaryUsePrimary ? "" : draft.visionPrimary?.modelId || ""}
-              allowInherit
-              inheritLabel={inheritPrimaryLabel}
-              placeholder="输入主视觉审图模型 ID"
-              onSelectCard={(card) => applyCardToVisionPrimary(card.id)}
-              onSelectInherit={() => applyCardToVisionPrimary("")}
-              onChangeCustomModel={(m) => {
-                setSlotCardRef("vision", "");
-                updateDraft((p) => ({
-                  ...p,
-                  visionPrimary: {
-                    enabled: true,
-                    usePrimaryProvider: false,
-                    apiType: p.visionPrimary?.apiType || p.apiType || "openai-chat-completions",
-                    baseUrl: p.visionPrimary?.baseUrl || p.baseUrl || "",
-                    modelId: m,
-                  },
-                }));
-              }}
-            />
-            <button
-              type="button"
-              className={`btn route-toggle-btn${visionSecondaryOpen || draft.visionSecondary?.modelId ? " btn-soft" : ""}`}
-              onClick={() => setVisionSecondaryOpen((v) => !v)}
-            >
-              <span>{visionSecondaryOpen ? "收起双盲" : "双盲视觉"}</span>
-              <span>{visionSecondaryOpen ? <Icon name="chevron-up" size={11} /> : <Icon name="chevron-down" size={11} />}</span>
-            </button>
-            <button
-              type="button"
-              className={`btn route-toggle-btn${expandedDrawers.vision ? " btn-soft" : ""}`}
-              onClick={() => toggleDrawer("vision")}
-            >
-              <span>自定义接口</span>
-              <span>{expandedDrawers.vision ? <Icon name="chevron-up" size={11} /> : <Icon name="chevron-down" size={11} />}</span>
-            </button>
-          </div>
-
-          {expandedDrawers.vision && (
-            <RouteEndpointDrawer
-              slot="vision"
-              apiType={draft.visionPrimary?.apiType || "openai-chat-completions"}
-              baseUrl={draft.visionPrimary?.baseUrl || ""}
-              modelId={draft.visionPrimary?.modelId || ""}
-              apiKeyDraft={keys.visionApiKey}
-              fetchedModels={visionPrimaryProbe.fetchedModels}
-              connStatus={visionPrimaryProbe.connStatus}
-              inheritLabel="恢复沿用主模型"
-              testing={isTesting("vision")}
-              fetching={isFetching("vision")}
-              onChangeApiType={(val) => {
-                setSlotCardRef("vision", "");
-                updateDraft((p) => ({
-                  ...p,
-                  visionPrimary: {
-                    enabled: true,
-                    usePrimaryProvider: false,
-                    apiType: val,
-                    baseUrl: p.visionPrimary?.baseUrl || "",
-                    modelId: p.visionPrimary?.modelId || "",
-                  },
-                }));
-              }}
-              onChangeBaseUrl={(val) => {
-                setSlotCardRef("vision", "");
-                updateDraft((p) => ({
-                  ...p,
-                  visionPrimary: {
-                    enabled: true,
-                    usePrimaryProvider: false,
-                    apiType: p.visionPrimary?.apiType || "openai-chat-completions",
-                    baseUrl: val,
-                    modelId: p.visionPrimary?.modelId || "",
-                  },
-                }));
-              }}
-              onChangeApiKey={setVisionApiKey}
-              onSelectModel={(m) => {
-                setSlotCardRef("vision", "");
-                updateDraft((p) => ({
-                  ...p,
-                  visionPrimary: {
-                    enabled: true,
-                    usePrimaryProvider: false,
-                    apiType: p.visionPrimary?.apiType || "openai-chat-completions",
-                    baseUrl: p.visionPrimary?.baseUrl || "",
-                    modelId: m,
-                  },
-                }));
-              }}
-              onResetInherit={() => applyCardToVisionPrimary("")}
-              onTest={() =>
-                void handleProbeSlot({
-                  probeKey: "vision",
-                  mode: "test",
-                  apiType: (draft.visionPrimary?.apiType || "openai-chat-completions") as ApiType,
-                  baseUrl: draft.visionPrimary?.baseUrl || draft.baseUrl,
-                  modelId: draft.visionPrimary?.modelId || draft.primaryModel,
-                  apiKey: keys.visionApiKey,
-                  routeSlot: "vision",
-                  cardId: visionPrimaryCardId || undefined,
-                })
-              }
-              onFetchModels={() =>
-                void handleProbeSlot({
-                  probeKey: "vision",
-                  mode: "fetch",
-                  apiType: (draft.visionPrimary?.apiType || "openai-chat-completions") as ApiType,
-                  baseUrl: draft.visionPrimary?.baseUrl || draft.baseUrl,
-                  modelId: draft.visionPrimary?.modelId || "",
-                  apiKey: keys.visionApiKey,
-                  routeSlot: "vision",
-                  cardId: visionPrimaryCardId || undefined,
-                })
-              }
-            />
-          )}
-
-          {visionSecondaryOpen && (
-            <div className="sub-slots-stack">
-              <div className="stage-cfg-card">
-                <div className="stage-cfg-row" style={{ gridTemplateColumns: "136px 1fr 138px" }}>
-                  <div>
-                    <strong style={{ fontSize: 12.5 }}>双盲第二视觉</strong>
-                    <div className="muted" style={{ fontSize: 10.5 }}>
-                      交叉校对图文保真
-                    </div>
-                  </div>
-                  <ModelRouteSelect
-                    cards={generalCards}
-                    selectedCardId={visionSecondaryCardId}
-                    modelValue={draft.visionSecondary?.modelId || ""}
-                    allowInherit
-                    inheritLabel="不单独指定（复用主视觉）"
-                    placeholder="输入双盲第二视觉模型 ID"
-                    onSelectCard={(card) => applyCardToVisionSecondary(card.id)}
-                    onSelectInherit={() => applyCardToVisionSecondary("")}
-                    onChangeCustomModel={(m) => {
-                      setSlotCardRef("visionSecondary", "");
-                      updateDraft((p) => ({
-                        ...p,
-                        visionSecondary: {
-                          apiType: p.visionSecondary?.apiType || p.apiType || "openai-chat-completions",
-                          baseUrl: p.visionSecondary?.baseUrl || p.baseUrl || "",
-                          modelId: m,
-                        },
-                      }));
-                    }}
-                  />
+                {collapsible && (
                   <button
                     type="button"
-                    className={`btn route-toggle-btn${expandedDrawers.visionSecondary ? " btn-soft" : ""}`}
-                    onClick={() => toggleDrawer("visionSecondary")}
+                    className="section-collapse-btn"
+                    aria-expanded={!collapsedRouting}
+                    title={collapsedRouting ? "展开模型分配与接口配置" : "收起模型分配与接口配置"}
+                    onClick={() => setCollapsedRouting((v) => !v)}
                   >
-                    <span>自定义接口</span>
-                    <span>{expandedDrawers.visionSecondary ? <Icon name="chevron-up" size={11} /> : <Icon name="chevron-down" size={11} />}</span>
+                    {collapsedRouting ? "展开" : "收起"}
+                    <Icon name={collapsedRouting ? "chevron-down" : "chevron-up"} size={11} />
                   </button>
-                </div>
-                {expandedDrawers.visionSecondary && (
-                  <RouteEndpointDrawer
-                    slot="visionSecondary"
-                    apiType={draft.visionSecondary?.apiType || "openai-chat-completions"}
-                    baseUrl={draft.visionSecondary?.baseUrl || ""}
-                    modelId={draft.visionSecondary?.modelId || ""}
-                    apiKeyDraft={keys.visionSecondaryApiKey}
-                    fetchedModels={visionSecondaryProbe.fetchedModels}
-                    connStatus={visionSecondaryProbe.connStatus}
-                    inheritLabel="恢复复用主视觉"
-                    testing={isTesting("visionSecondary")}
-                    fetching={isFetching("visionSecondary")}
-                    onChangeApiType={(val) => {
-                      setSlotCardRef("visionSecondary", "");
-                      updateDraft((p) => ({
-                        ...p,
-                        visionSecondary: {
-                          apiType: val,
-                          baseUrl: p.visionSecondary?.baseUrl || "",
-                          modelId: p.visionSecondary?.modelId || "",
-                        },
-                      }));
-                    }}
-                    onChangeBaseUrl={(val) => {
-                      setSlotCardRef("visionSecondary", "");
-                      updateDraft((p) => ({
-                        ...p,
-                        visionSecondary: {
-                          apiType: p.visionSecondary?.apiType || "openai-chat-completions",
-                          baseUrl: val,
-                          modelId: p.visionSecondary?.modelId || "",
-                        },
-                      }));
-                    }}
-                    onChangeApiKey={setVisionSecondaryApiKey}
-                    onSelectModel={(m) => {
-                      setSlotCardRef("visionSecondary", "");
-                      updateDraft((p) => ({
-                        ...p,
-                        visionSecondary: {
-                          apiType: p.visionSecondary?.apiType || "openai-chat-completions",
-                          baseUrl: p.visionSecondary?.baseUrl || "",
-                          modelId: m,
-                        },
-                      }));
-                    }}
-                    onResetInherit={() => applyCardToVisionSecondary("")}
-                    onTest={() =>
-                      void handleProbeSlot({
-                        probeKey: "visionSecondary",
-                        mode: "test",
-                        apiType: (draft.visionSecondary?.apiType || "openai-chat-completions") as ApiType,
-                        baseUrl: draft.visionSecondary?.baseUrl || "",
-                        modelId: draft.visionSecondary?.modelId || "",
-                        apiKey: keys.visionSecondaryApiKey,
-                        routeSlot: "visionSecondary",
-                        cardId: visionSecondaryCardId || undefined,
-                      })
-                    }
-                    onFetchModels={() =>
-                      void handleProbeSlot({
-                        probeKey: "visionSecondary",
-                        mode: "fetch",
-                        apiType: (draft.visionSecondary?.apiType || "openai-chat-completions") as ApiType,
-                        baseUrl: draft.visionSecondary?.baseUrl || "",
-                        modelId: draft.visionSecondary?.modelId || "",
-                        apiKey: keys.visionSecondaryApiKey,
-                        routeSlot: "visionSecondary",
-                        cardId: visionSecondaryCardId || undefined,
-                      })
-                    }
-                  />
                 )}
               </div>
             </div>
           )}
-        </div>
-        </>}
-        </>)}
-      </div>)}
 
-      {(!panel || panel === "gates") && <>
-      {/* Gate & Sub-role Efforts */}
-      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 11 }}>
-        <div className="section-head-row">
-          <strong style={{ fontSize: 15 }}>{sectionNumbers.gates} 门禁与审校子角色推理复杂度</strong>
-          {panel && <button type="button" className="btn btn-sm" onClick={() => updateDraft((p) => ({
-            ...p, gateEfforts: { ...p.gateEfforts, ...recommendedRoleEfforts },
-          }))}>恢复推荐强度</button>}
-          {collapsible && (
-            <button
-              type="button"
-              className="section-collapse-btn"
-              aria-expanded={!collapsedGates}
-              title={collapsedGates ? "展开门禁与审校子角色推理复杂度" : "收起门禁与审校子角色推理复杂度"}
-              onClick={() => setCollapsedGates((v) => !v)}
-            >
-              {collapsedGates ? "展开" : "收起"}
-              <Icon name={collapsedGates ? "chevron-down" : "chevron-up"} size={11} />
-            </button>
+          {!(collapsible && collapsedRouting) && (
+            <>
+              {(!panel || panel === "primary") && (
+                <>
+                  <ModelSlotRow
+                    title="默认主模型"
+                    subtitle="未单独指定的阶段沿用它"
+                    headerExtra={
+                      pinnedStages.length > 0 ? (
+                        <div className="muted" style={{ fontSize: 10.5, marginTop: 3, color: "var(--brand, #2563eb)" }}>
+                          仍独立锁定：{pinnedStages.join("、")}
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs"
+                            style={{ marginLeft: 6, padding: "0 5px", fontSize: 10.5 }}
+                            title="清除这些阶段的独立模型覆盖，让 U1–U5 全部跟随默认主模型"
+                            onClick={() => {
+                              const stageIds: StageId[] = ["U1", "U2", "U3", "U4", "U5"];
+                              setKeys((prev) => {
+                                const nextRouteKeys = { ...prev.routeApiKeys };
+                                for (const sid of stageIds) nextRouteKeys[sid] = "";
+                                return { ...prev, routeApiKeys: nextRouteKeys };
+                              });
+                              updateDraft((prev) => {
+                                const nextRefs = { ...(prev.slotCardIds || {}) };
+                                const nextRoutes = { ...prev.routeOverrides };
+                                for (const sid of stageIds) {
+                                  delete nextRefs[sid];
+                                  nextRoutes[sid] = createEmptyRouteOverride();
+                                }
+                                return {
+                                  ...prev,
+                                  stageModels: { U1: "", U2: "", U3: "", U4: "", U5: "" },
+                                  routeOverrides: nextRoutes,
+                                  slotCardIds: nextRefs,
+                                };
+                              });
+                              setSlotProbes((prev) => {
+                                const next = { ...prev };
+                                for (const sid of stageIds) delete next[sid];
+                                return next;
+                              });
+                            }}
+                          >
+                            一键跟随主模型
+                          </button>
+                        </div>
+                      ) : null
+                    }
+                    selectProps={{
+                      cards: generalCards,
+                      selectedCardId: primaryCardId,
+                      modelValue: draft.primaryModel,
+                      allowInherit: false,
+                      placeholder: "输入主模型 ID，例如 deepseek-flash",
+                      onSelectCard: (card) => applyCardToPrimary(card.id),
+                      onChangeCustomModel: (m) => {
+                        setSlotCardRef("primary", "");
+                        updateDraft((p) => ({ ...p, primaryModel: m }));
+                      },
+                    }}
+                    middleControl={
+                      <StyledSelect
+                        title="上下文窗口档位"
+                        ariaLabel="上下文窗口档位"
+                        value={draft.contextWindow}
+                        options={[
+                          { value: "500k", label: "500K 窗口" },
+                          { value: "1m", label: "1M 窗口" },
+                          { value: "model_default", label: "模型默认窗口" },
+                        ]}
+                        onChange={(v) => updateDraft((p) => ({ ...p, contextWindow: v as ContextWindowPreset }))}
+                      />
+                    }
+                    drawerOpen={Boolean(expandedDrawers.primary)}
+                    onToggleDrawer={() => toggleDrawer("primary")}
+                    drawerProps={{
+                      slot: "primary",
+                      apiType: draft.apiType,
+                      baseUrl: draft.baseUrl,
+                      modelId: draft.primaryModel,
+                      apiKeyDraft: keys.apiKey,
+                      apiKeyBound: draft.apiKeyBound,
+                      apiKeyMasked: draft.apiKeyMasked,
+                      fetchedModels: primaryFetched,
+                      connStatus: primaryConnStatus,
+                      testing: isTesting("primary"),
+                      fetching: isFetching("primary"),
+                      onChangeApiType: (val) => {
+                        setSlotCardRef("primary", "");
+                        updateDraft((p) => ({ ...p, apiType: val as ApiType, fetchedModels: [], connStatus: null }));
+                        patchProbe("primary", { fetchedModels: [], connStatus: null });
+                      },
+                      onChangeBaseUrl: (val) => {
+                        setSlotCardRef("primary", "");
+                        updateDraft((p) => ({ ...p, baseUrl: val, fetchedModels: [], connStatus: null }));
+                        patchProbe("primary", { fetchedModels: [], connStatus: null });
+                      },
+                      onChangeApiKey: setApiKey,
+                      onSelectModel: (m) => {
+                        setSlotCardRef("primary", "");
+                        updateDraft((p) => ({ ...p, primaryModel: m }));
+                      },
+                      onTest: () =>
+                        void handleProbeSlot({
+                          probeKey: "primary",
+                          mode: "test",
+                          apiType: draft.apiType,
+                          baseUrl: draft.baseUrl,
+                          modelId: draft.primaryModel || fallbackPrimaryModel,
+                          apiKey: keys.apiKey,
+                          cardId: primaryCardId || undefined,
+                        }),
+                      onFetchModels: () =>
+                        void handleProbeSlot({
+                          probeKey: "primary",
+                          mode: "fetch",
+                          apiType: draft.apiType,
+                          baseUrl: draft.baseUrl,
+                          modelId: draft.primaryModel,
+                          apiKey: keys.apiKey,
+                          cardId: primaryCardId || undefined,
+                        }),
+                    }}
+                  />
+
+                  {renderRouteSlotRow({
+                    slot: "chat",
+                    title: "对话子代理（前置讨论）",
+                    subtitle: "推荐强度：medium",
+                    modelValue: draft.chatSubagentModel,
+                    placeholder: "输入对话子代理模型 ID",
+                    effortValue: draft.chatSubagentEffort,
+                    onChangeEffort: (next) => updateDraft((p) => ({ ...p, chatSubagentEffort: next })),
+                    matchCardWhenEmpty: true,
+                    highlightCustomWithCard: true,
+                  })}
+                </>
+              )}
+
+              {(!panel || panel === "stages") && (
+                <>
+                  {!panel && <div className="settings-group-sep">分阶段模型与思考强度（U1–U5）</div>}
+                  {STAGES.map((s) =>
+                    renderRouteSlotRow({
+                      slot: s.id,
+                      title: `${s.num} ${s.title} (${s.id})`,
+                      subtitle: `推荐强度：${recommendedUnitEfforts[s.id] || s.recEffort}`,
+                      modelValue: draft.stageModels[s.id] || "",
+                      placeholder: `输入阶段 ${s.id} 模型 ID`,
+                      effortValue: draft.stageEfforts[s.id] || s.recEffort,
+                      onChangeEffort: (next) =>
+                        updateDraft((p) => ({ ...p, stageEfforts: { ...p.stageEfforts, [s.id]: next } })),
+                    }),
+                  )}
+                </>
+              )}
+
+              {(!panel || panel === "figures") && (
+                <>
+                  {!panel && <div className="settings-group-sep">机理图画手与视觉审图</div>}
+
+                  <ModelSlotRow
+                    title="绘图画手（4 位共用）"
+                    subtitle="默认 4 位沿用同一模型"
+                    selectProps={{
+                      cards: generalCards,
+                      selectedCardId: artistsHeterogeneous ? "" : sharedArtist.cardId,
+                      modelValue: artistsHeterogeneous ? "" : sharedArtist.cur.modelId || "",
+                      allowInherit: true,
+                      inheritLabel: inheritU4Label,
+                      isMixed: artistsHeterogeneous,
+                      mixedLabel: "已分别指定 4 位画手",
+                      placeholder: "输入 4 位画手共用模型 ID",
+                      onSelectCard: (card) => applyCardToArtists(ARTIST_IDS, card.id),
+                      onSelectInherit: () => applyCardToArtists(ARTIST_IDS, ""),
+                      onChangeCustomModel: (m) =>
+                        applyArtistsBatch(ARTIST_IDS, (cur) => ({ ...cur, modelId: m }), null),
+                    }}
+                    middleControl={
+                      <button
+                        type="button"
+                        className={`btn route-toggle-btn${artistsSplitOpen || artistsHeterogeneous ? " btn-soft" : ""}`}
+                        onClick={() => setArtistsSplitOpen((v) => !v)}
+                      >
+                        <span>{artistsSplitOpen ? "收起 4 位" : "分别配 4 位"}</span>
+                        <span>{artistsSplitOpen ? <Icon name="chevron-up" size={11} /> : <Icon name="chevron-down" size={11} />}</span>
+                      </button>
+                    }
+                    drawerOpen={Boolean(expandedDrawers.artist_shared)}
+                    onToggleDrawer={() => toggleDrawer("artist_shared")}
+                    drawerProps={{
+                      slot: "artist_shared",
+                      apiType: sharedArtist.cur.apiType || "",
+                      baseUrl: sharedArtist.cur.baseUrl || "",
+                      modelId: sharedArtist.cur.modelId || "",
+                      apiKeyDraft: ARTIST_IDS.every((aid) => (keys.artistKeys[aid] || "") === (keys.artistKeys.artist_1 || ""))
+                        ? keys.artistKeys.artist_1 || ""
+                        : "",
+                      apiKeyHint: "输入后同步应用到全部 4 位画手；留空则不改动各自已填的 Key",
+                      fetchedModels: sharedArtistProbe.fetchedModels,
+                      connStatus: sharedArtistProbe.connStatus,
+                      primaryApiType: u4EffectiveApiType,
+                      primaryBaseUrl: u4EffectiveBaseUrl,
+                      allowInheritApi: true,
+                      inheritLabel: "恢复沿用 U4",
+                      testing: isTesting("artist_shared"),
+                      fetching: isFetching("artist_shared"),
+                      onChangeApiType: (val) =>
+                        applyArtistsBatch(ARTIST_IDS, (cur) => ({ ...cur, apiType: (val || undefined) as ApiType | undefined }), null),
+                      onChangeBaseUrl: (val) =>
+                        applyArtistsBatch(ARTIST_IDS, (cur) => ({ ...cur, baseUrl: val }), null),
+                      onChangeApiKey: (val) => {
+                        markMutated();
+                        setKeys((prev) => ({
+                          ...prev,
+                          artistKeys: { ...prev.artistKeys, artist_1: val, artist_2: val, artist_3: val, artist_4: val },
+                        }));
+                      },
+                      onSelectModel: (m) =>
+                        applyArtistsBatch(ARTIST_IDS, (cur) => ({ ...cur, modelId: m }), null),
+                      onResetInherit: () => applyCardToArtists(ARTIST_IDS, ""),
+                      onTest: () =>
+                        probeArtistSlot(
+                          "artist_shared",
+                          "artist_1",
+                          "test",
+                          sharedArtist.cur,
+                          sharedArtist.cardId,
+                          resolveArtistProbeApiKey({
+                            ...artistKeyBase,
+                            artistKey: keys.artistKeys.artist_1,
+                            effBaseUrl: (sharedArtist.cur.baseUrl || "").trim() || u4EffectiveBaseUrl,
+                            effApiType: sharedArtist.cur.apiType || u4EffectiveApiType,
+                          }),
+                        ),
+                      onFetchModels: () =>
+                        probeArtistSlot(
+                          "artist_shared",
+                          "artist_1",
+                          "fetch",
+                          sharedArtist.cur,
+                          sharedArtist.cardId,
+                          resolveArtistProbeApiKey({
+                            ...artistKeyBase,
+                            artistKey: keys.artistKeys.artist_1,
+                            effBaseUrl: (sharedArtist.cur.baseUrl || "").trim() || u4EffectiveBaseUrl,
+                            effApiType: sharedArtist.cur.apiType || u4EffectiveApiType,
+                          }),
+                        ),
+                    }}
+                  >
+                    {artistsSplitOpen && (
+                      <div className="sub-slots-stack">
+                        {artistRows.map(({ aid, cur, cardId }, idx) => {
+                          const probe = slotProbes[aid] || { fetchedModels: [], connStatus: null };
+                          return (
+                            <ModelSlotRow
+                              key={aid}
+                              compact
+                              title={`画手 ${idx + 1}`}
+                              subtitle="独立覆盖（可选）"
+                              selectProps={{
+                                cards: generalCards,
+                                selectedCardId: cardId,
+                                modelValue: cur.modelId || "",
+                                allowInherit: true,
+                                inheritLabel: inheritU4Label,
+                                placeholder: `输入画手 ${idx + 1} 模型 ID`,
+                                onSelectCard: (card) => applyCardToArtists([aid], card.id),
+                                onSelectInherit: () => applyCardToArtists([aid], ""),
+                                onChangeCustomModel: (m) => applyArtistsBatch([aid], (c) => ({ ...c, modelId: m }), null),
+                              }}
+                              drawerOpen={Boolean(expandedDrawers[aid])}
+                              onToggleDrawer={() => toggleDrawer(aid)}
+                              drawerProps={{
+                                slot: aid,
+                                apiType: cur.apiType || "",
+                                baseUrl: cur.baseUrl || "",
+                                modelId: cur.modelId || "",
+                                apiKeyDraft: keys.artistKeys[aid] || "",
+                                fetchedModels: probe.fetchedModels,
+                                connStatus: probe.connStatus,
+                                primaryApiType: u4EffectiveApiType,
+                                primaryBaseUrl: u4EffectiveBaseUrl,
+                                allowInheritApi: true,
+                                inheritLabel: "恢复沿用 U4",
+                                testing: isTesting(aid),
+                                fetching: isFetching(aid),
+                                onChangeApiType: (val) =>
+                                  applyArtistsBatch([aid], (c) => ({ ...c, apiType: (val || undefined) as ApiType | undefined }), null),
+                                onChangeBaseUrl: (val) => applyArtistsBatch([aid], (c) => ({ ...c, baseUrl: val }), null),
+                                onChangeApiKey: (val) => {
+                                  markMutated();
+                                  setKeys((prev) => ({ ...prev, artistKeys: { ...prev.artistKeys, [aid]: val } }));
+                                },
+                                onSelectModel: (m) => applyArtistsBatch([aid], (c) => ({ ...c, modelId: m }), null),
+                                onResetInherit: () => applyCardToArtists([aid], ""),
+                                onTest: () =>
+                                  probeArtistSlot(
+                                    aid,
+                                    aid,
+                                    "test",
+                                    cur,
+                                    cardId,
+                                    resolveArtistProbeApiKey({
+                                      ...artistKeyBase,
+                                      artistKey: keys.artistKeys[aid],
+                                      effBaseUrl: (cur.baseUrl || "").trim() || u4EffectiveBaseUrl,
+                                      effApiType: cur.apiType || u4EffectiveApiType,
+                                    }),
+                                  ),
+                                onFetchModels: () =>
+                                  probeArtistSlot(
+                                    aid,
+                                    aid,
+                                    "fetch",
+                                    cur,
+                                    cardId,
+                                    resolveArtistProbeApiKey({
+                                      ...artistKeyBase,
+                                      artistKey: keys.artistKeys[aid],
+                                      effBaseUrl: (cur.baseUrl || "").trim() || u4EffectiveBaseUrl,
+                                      effApiType: cur.apiType || u4EffectiveApiType,
+                                    }),
+                                  ),
+                              }}
+                            />
+                          );
+                        })}
+                      </div>
+                    )}
+                  </ModelSlotRow>
+
+                  <VisionSlotsPanel
+                    draft={draft}
+                    keys={keys}
+                    cards={generalCards}
+                    inheritPrimaryLabel={inheritPrimaryLabel}
+                    visionSecondaryOpen={visionSecondaryOpen}
+                    setVisionSecondaryOpen={setVisionSecondaryOpen}
+                    expandedDrawers={expandedDrawers}
+                    toggleDrawer={toggleDrawer}
+                    slotProbes={slotProbes}
+                    isTesting={isTesting}
+                    isFetching={isFetching}
+                    handleProbeSlot={handleProbeSlot}
+                    updateDraft={updateDraft}
+                    setKeys={setKeys}
+                    setSlotCardRef={setSlotCardRef}
+                    markMutated={markMutated}
+                  />
+                </>
+              )}
+            </>
           )}
         </div>
-        {!(collapsible && collapsedGates) && (
-        <div className="grid-2">
-          {GATE_ROLES.map((r) => (
-            <div key={r.key} className="gate-cfg-row">
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 600 }}>{r.label}</div>
-                <div className="muted" style={{ fontSize: 11 }}>
-                  推荐：{recommendedRoleEfforts[r.key] || r.rec}
-                </div>
-              </div>
-              <EffortSelect
-                style={{ width: 146, flexShrink: 0 }}
-                value={draft.gateEfforts[r.key] || r.rec}
-                onChange={(next) =>
-                  updateDraft((p) => ({
-                    ...p,
-                    gateEfforts: { ...p.gateEfforts, [r.key]: next },
-                  }))
-                }
-              />
-            </div>
-          ))}
-        </div>
-        )}
-      </div>
+      )}
 
-      </>}
+      {(!panel || panel === "gates") && (
+        <GateEffortsSection
+          sectionNumber={sectionNumbers.gates}
+          showResetButton={Boolean(panel)}
+          collapsible={collapsible}
+          collapsed={collapsedGates}
+          onToggleCollapse={() => setCollapsedGates((v) => !v)}
+          gateEfforts={draft.gateEfforts}
+          recommendedRoleEfforts={recommendedRoleEfforts}
+          onResetRecommended={() =>
+            updateDraft((p) => ({ ...p, gateEfforts: { ...p.gateEfforts, ...recommendedRoleEfforts } }))
+          }
+          onChangeGateEffort={(roleKey, next) =>
+            updateDraft((p) => ({ ...p, gateEfforts: { ...p.gateEfforts, [roleKey]: next } }))
+          }
+        />
+      )}
+
       <ModelCardModal
         open={cardModalOpen}
         editingCard={editingCard}

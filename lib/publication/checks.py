@@ -2,13 +2,14 @@
 
 No automatic deletion, equation rewriting, or guessed appendix boundaries.
 """
+from collections import Counter
 import json
 import re
 from pathlib import Path
 
 from lib.publication.task_documents import read_task_documents
 from lib.publication.formula_pages import locate_formula_pages
-from lib.visualization.evidence import path_in, sha, write_json
+from lib.utils.workspace_io import path_in, sha, write_json
 
 KINDS = {"cover", "summary", "abstract", "contents", "body", "references",
          "ai_statement", "appendix"}
@@ -490,7 +491,9 @@ def _mask_nonprose(text):
     条数一样是巧合：吃的和漏的正好抵消）。所以：某个 env 在本文件里
     `\\begin` 与 `\\end` 数目不等 ⇒ **整个 env 都不掩** —— 宁可有噪声，不吃真句子。
     """
-    lines = [l.split("%", 1)[0] for l in text.splitlines()]
+    from lib.utils.tex import strip_tex_comment
+
+    lines = [strip_tex_comment(l) for l in text.splitlines()]
     for env in MASK_ENVS:
         beg = re.compile(r"\\begin\{" + env + r"\*?\}")
         end = re.compile(r"\\end\{" + env + r"\*?\}")
@@ -774,7 +777,9 @@ def chinese_abstract_binding_issues(root) -> list[str]:
         raw = abs_path.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeError):
         return []
-    stripped = "\n".join(line.split("%", 1)[0] for line in raw.splitlines())
+    from lib.utils.tex import strip_tex_comments
+
+    stripped = strip_tex_comments(raw)
     m = re.search(r"\\abstractcn\{(.*)", stripped, re.S)
     body = m.group(1) if m else stripped
     norm_body = " ".join(body.split())
@@ -870,6 +875,19 @@ _EQNUM_RE = re.compile(r"^\([A-Za-z]?\d+(?:\.\d+)*\)$")
 _MATH_FONT_RE = re.compile(r"cmmi|cmsy|cmex|msam|msbm|math|symbol|mtmi|mtsy|courier|cmtt|mono", re.I)
 
 
+def _detect_dominant_cjk_font(pages_rows: list[tuple[int, list[dict]]]) -> str | None:
+    """Detect the dominant non-math CJK body font across all pages."""
+    counts: Counter[str] = Counter()
+    for _, rows in pages_rows:
+        for row in rows:
+            if row["eqnum"]:
+                continue
+            for font_name, ch in row["font_chars"]:
+                if "\u4e00" <= ch <= "\u9fff" and not _MATH_FONT_RE.search(font_name):
+                    counts[font_name] += 1
+    return counts.most_common(1)[0][0] if counts else None
+
+
 def formula_clearance_issues(pdf):
     """编号 display 公式的**下净空**：紧随其后的**正文行**顶 − 公式块底，< 3pt 即失败。
 
@@ -878,11 +896,11 @@ def formula_clearance_issues(pdf):
     `aligned` —— `aligned` 把整块包成**一个**盒子，公式后的净空不再落回常规档
     （同内容改 `gather` 就是 +13.78pt）。**「aligned 一律坏」不成立**：
     三行的 aligned 是 +11.09/+13.32pt ⇒ 判据只能量净空。
-    **必须靠右边的公式编号 `(N)` 认定公式块**：只按"非 SimSun 行"切块会把
-    表格里的数字行、代码/文件名行误判成公式（5 条假阳性，还漏掉真的 (8)）。
-    加上「块内要有 `(N)`」之后：本稿正文 20 条全认出、命中 1 条 = (8)、附录 0 条。
+    **必须靠右边的公式编号 `(N)` 认定公式块**：动态识别文档主正文字体（兼容 SimSun 及其他
+    CJK/英文字体），加上「块内要有 `(N)`」之后即可避免把表格/代码行误判成公式。
     """
     problems = []
+    pages_rows: list[tuple[int, list[dict]]] = []
     for pno, page in enumerate(pdf, 1):
         rows = []
         for block in page.get_text("rawdict")["blocks"]:
@@ -935,14 +953,42 @@ def formula_clearance_issues(pdf):
                     en_prose = False
                 rows.append({"y0": min(b[1] for _, b, _ in chars),
                              "y1": max(b[3] for _, b, _ in chars),
-                             "nsun": sum(1 for f, _, _ in chars if f == "SimSun"),
+                             "font_chars": [(f, ch) for f, _, ch in chars],
                              "en_prose": en_prose,
                              "eqnum": eqnum,
                              "txt": txt})
         rows.sort(key=lambda r: r["y0"])
-        if any(r["nsun"] >= 4 for r in rows):
-            body = [r for r in rows if r["nsun"] >= 4]
-            non_body = [r for r in rows if r["nsun"] < 4]
+        pages_rows.append((pno, rows))
+
+    dominant_cjk_font = _detect_dominant_cjk_font(pages_rows)
+    for pno, rows in pages_rows:
+        page_cjk_counts: Counter[str] = Counter()
+        for r in rows:
+            if r["eqnum"]:
+                continue
+            for f, ch in r["font_chars"]:
+                if "\u4e00" <= ch <= "\u9fff" and not _MATH_FONT_RE.search(f):
+                    page_cjk_counts[f] += 1
+        body_font = (
+            dominant_cjk_font
+            if dominant_cjk_font and any(
+                not r["eqnum"] and sum(1 for f, _ in r["font_chars"] if f == dominant_cjk_font) >= 4
+                for r in rows
+            )
+            else (page_cjk_counts.most_common(1)[0][0] if page_cjk_counts else None)
+        )
+        if body_font and any(
+            not r["eqnum"] and sum(1 for f, _ in r["font_chars"] if f == body_font) >= 4
+            for r in rows
+        ):
+            body = [
+                r for r in rows
+                if not r["eqnum"] and sum(1 for f, _ in r["font_chars"] if f == body_font) >= 4
+            ]
+            non_body = [
+                r for r in rows
+                if r["eqnum"] or sum(1 for f, _ in r["font_chars"] if f == body_font) < 4
+            ]
         else:
             body = [r for r in rows if r["en_prose"]]
             non_body = [r for r in rows if not r["en_prose"]]
@@ -1091,6 +1137,14 @@ def inspect(root):
         import pymupdf as fitz
         mapping_path = path_in(root, "paper/page-map.json")
         pdf_path = path_in(root, "paper/main.pdf")
+        if not mapping_path.is_file():
+            result["status"] = "NEEDS_INPUT"
+            result["issues"].append("缺少 paper/page-map.json；请先运行 publication prepare 或 map 绑定物理页范围")
+            return result
+        if not pdf_path.is_file():
+            result["status"] = "NEEDS_INPUT"
+            result["issues"].append("缺少 paper/main.pdf；请先编译论文")
+            return result
         policy = effective_policy(root, load_policy(root))
         mapping = json.loads(mapping_path.read_text(encoding="utf-8-sig"))
         pdf_hash = sha(pdf_path)

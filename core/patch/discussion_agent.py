@@ -32,6 +32,7 @@ from core.runner.zcode_runner import (
     ZCodeRunner,
     clone_session_home,
 )
+from core.workspace.locks import workspace_lock_for
 from core.workspace.paths import WorkspacePaths
 from core.workspace.store import WorkspaceStore
 
@@ -317,8 +318,19 @@ class DiscussionSubAgent:
                 latest = unit
         return latest, False
 
-    def _is_epoch_reusable(self, epoch: DiscussionEpochState, current_unit: UnitId, model_id: str = "") -> bool:
-        if model_id and epoch.model_id and epoch.model_id != model_id:
+    def _is_epoch_reusable(
+        self,
+        epoch: DiscussionEpochState,
+        current_unit: UnitId,
+        model_id: str = "",
+        *,
+        model_override: str = "",
+    ) -> bool:
+        override_model = str(model_override or "").strip()
+        target_model = override_model or str(model_id or "").strip()
+        if override_model and epoch.model_id != override_model:
+            return False
+        if target_model and epoch.model_id and epoch.model_id != target_model:
             return False
         if not epoch.session_id or not epoch.home_dir:
             return False
@@ -609,83 +621,94 @@ class DiscussionSubAgent:
         if not message:
             raise ValueError("消息内容不能为空。")
 
-        current_unit, is_running = self._current_unit_state()
-        existing = self.load_epoch()
         from core.runner.provider_credentials import effective_slot_provider
-        chat_model_now = str(effective_slot_provider(self.profile, "chat").model_id or "")
-        reused = bool(existing is not None and self._is_epoch_reusable(existing, current_unit, chat_model_now))
-        epoch_id = existing.epoch_id if (reused and existing is not None) else uuid.uuid4().hex[:10]
-
-        # Persist user turn immediately before potentially slow session cloning/forking
-        # so 2s workspace polling never wipes the user's bubble mid-fork.
-        user_record: dict[str, Any] = {
-            "role": "user",
-            "epoch_id": epoch_id,
-            "message": message,
-            "quotes": [q.model_dump(mode="json") for q in request.quotes],
-            "regions": [r.model_dump(mode="json") for r in request.regions],
-            "stacks": [s.model_dump(mode="json") for s in request.stacks],
-        }
-        if request.client_msg_id.strip():
-            user_record["client_msg_id"] = request.client_msg_id.strip()
-        self.store.append_chat_event(user_record)
-
-        if reused and existing is not None:
-            epoch = existing
-            home_dir = Path(epoch.home_dir)
-            resume_session_id = epoch.session_id
-        else:
-            if existing is not None:
-                reason = (
-                    "context_high_water"
-                    if existing.hard_threshold > 0
-                    and existing.context_used >= int(existing.hard_threshold * CONTEXT_HIGH_WATER_RATIO)
-                    else "stage_transition"
-                )
-                self.recycle_epoch(reason=reason)
-            home_dir, resume_session_id, base_unit, base_source = self._acquire_fork_base(
-                epoch_id=epoch_id,
-                current_unit=current_unit,
-                is_running=is_running,
-            )
-            epoch = DiscussionEpochState(
-                epoch_id=epoch_id,
-                session_id=resume_session_id,
-                home_dir=str(home_dir),
-                base_unit=base_unit,
-                base_source=base_source,
-            )
 
         runner = self.runner
         if runner is None and self._turn_executor is None:
             runner = ZCodeRunner(app_paths=self.app_paths)
 
-        route: ResolvedUnitRoute = resolve_discussion_route(
-            self.profile,
-            unit=current_unit,
-            model_override=request.model_override,
-            effort_override=request.effort_override,
-            engine_mode=runner.engine_mode if runner is not None else "custom",
-            shadow_dir=str(self.ws.compact_shadow_dir),
-            pin_anchors_file=str(self.ws.pin_anchors_json),
-            builtin_path=self.app_paths.builtin_provider_config,
-        )
-        route = bind_turn_anchors(route, self.ws)
-        route_key = resolve_route_credential(
-            self.app_paths,
-            self.profile,
-            route.provider.api_type,
-            route.provider.base_url,
-            explicit_key=self.api_key,
-            route_slot="chat",
-            ws_env_file=self.ws.env_file,
-        )
+        with workspace_lock_for(self.ws.root):
+            current_unit, is_running = self._current_unit_state()
+            existing = self.load_epoch()
+            override_model = str(request.model_override or "").strip()
+            chat_model_now = override_model or str(effective_slot_provider(self.profile, "chat").model_id or "")
+            reused = bool(
+                existing is not None
+                and self._is_epoch_reusable(
+                    existing,
+                    current_unit,
+                    chat_model_now,
+                    model_override=override_model,
+                )
+            )
+            epoch_id = existing.epoch_id if (reused and existing is not None) else uuid.uuid4().hex[:10]
 
-        # Persist fresh activity timestamp before launching ZCode so stage-advance recycling cannot rmtree home_dir.
-        epoch.last_active_at = utc_now_iso()
-        epoch.model_id = route.provider.model_id
-        epoch.effort = route.effort.effective
-        self.save_epoch(epoch)
+            # Persist user turn immediately before potentially slow session cloning/forking
+            # so 2s workspace polling never wipes the user's bubble mid-fork.
+            user_record: dict[str, Any] = {
+                "role": "user",
+                "epoch_id": epoch_id,
+                "message": message,
+                "quotes": [q.model_dump(mode="json") for q in request.quotes],
+                "regions": [r.model_dump(mode="json") for r in request.regions],
+                "stacks": [s.model_dump(mode="json") for s in request.stacks],
+            }
+            if request.client_msg_id.strip():
+                user_record["client_msg_id"] = request.client_msg_id.strip()
+            self.store.append_chat_event(user_record)
+
+            if reused and existing is not None:
+                epoch = existing
+                home_dir = Path(epoch.home_dir)
+                resume_session_id = epoch.session_id
+            else:
+                if existing is not None:
+                    reason = (
+                        "context_high_water"
+                        if existing.hard_threshold > 0
+                        and existing.context_used >= int(existing.hard_threshold * CONTEXT_HIGH_WATER_RATIO)
+                        else "stage_transition"
+                    )
+                    self.recycle_epoch(reason=reason)
+                home_dir, resume_session_id, base_unit, base_source = self._acquire_fork_base(
+                    epoch_id=epoch_id,
+                    current_unit=current_unit,
+                    is_running=is_running,
+                )
+                epoch = DiscussionEpochState(
+                    epoch_id=epoch_id,
+                    session_id=resume_session_id,
+                    home_dir=str(home_dir),
+                    base_unit=base_unit,
+                    base_source=base_source,
+                )
+
+            route: ResolvedUnitRoute = resolve_discussion_route(
+                self.profile,
+                unit=current_unit,
+                model_override=request.model_override,
+                effort_override=request.effort_override,
+                engine_mode=runner.engine_mode if runner is not None else "custom",
+                shadow_dir=str(self.ws.compact_shadow_dir),
+                pin_anchors_file=str(self.ws.pin_anchors_json),
+                builtin_path=self.app_paths.builtin_provider_config,
+            )
+            route = bind_turn_anchors(route, self.ws)
+            route_key = resolve_route_credential(
+                self.app_paths,
+                self.profile,
+                route.provider.api_type,
+                route.provider.base_url,
+                explicit_key=self.api_key,
+                route_slot="chat",
+                ws_env_file=self.ws.env_file,
+            )
+
+            # Persist fresh activity timestamp before launching ZCode so stage-advance recycling cannot rmtree home_dir.
+            epoch.last_active_at = utc_now_iso()
+            epoch.model_id = route.provider.model_id
+            epoch.effort = route.effort.effective
+            self.save_epoch(epoch)
 
         if on_progress is not None:
             on_progress(
@@ -710,88 +733,88 @@ class DiscussionSubAgent:
         seen_errors: set[str] = set()
         live_key = LiveThinkingStore.key(self.project_id, "chat")
 
-        if self._turn_executor is not None:
-            turn = self._turn_executor(
-                prompt=prompt,
-                route=route,
-                unit="discussion",
-                home_dir=home_dir,
-                resume_session_id=resume_session_id,
-                disallowed_tools=READ_ONLY_DISCUSSION_DISALLOWED_TOOLS,
-                api_key=route_key,
-                cancel_event=cancel_event,
-                on_process_start=on_process_start,
-                on_process_exit=on_process_exit,
-            )
-        else:
-            assert runner is not None
-            telemetry_cb = self.telemetry.make_stream_callback(
-                unit=current_unit,
-                role="discussion",
-                model_id=route.provider.model_id,
-                hard_threshold=route.hard_threshold,
-                physical_window=route.physical_window,
-            )
-            live_key = LiveThinkingStore.key(self.project_id, "chat")
-
-            def on_event(ev: Any) -> None:
-                """Record telemetry and mirror reasoning into the live chat buffer in the same pass."""
-                kind = getattr(ev, "kind", "")
-                if kind == "thinking_start":
-                    LiveThinkingStore.begin(live_key)
-                elif kind == "thinking_delta":
-                    LiveThinkingStore.delta(live_key, str(getattr(ev, "text", "") or ""))
-                elif kind == "thinking_end":
-                    LiveThinkingStore.end_reasoning(live_key)
-                elif kind == "thinking":
-                    LiveThinkingStore.block(live_key, str(getattr(ev, "text", "") or ""))
-                elif kind == "tool_detail":
-                    raw = getattr(ev, "raw", {}) or {}
-                    LiveThinkingStore.tool(
-                        live_key,
-                        str(getattr(ev, "tool_name", "") or "tool"),
-                        str(raw.get("arguments") or ""),
-                    )
-                elif kind == "tool":
-                    LiveThinkingStore.tool(live_key, str(getattr(ev, "tool_name", "") or "tool"))
-                elif kind == "model_request_started":
-                    LiveThinkingStore.request_started(live_key)
-                elif kind == "model_step":
-                    LiveThinkingStore.step_done(live_key)
-                telemetry_cb(ev)
-
-            if resume_session_id:
-                turn = runner.resume_turn(
-                    session_id=resume_session_id,
-                    home_dir=home_dir,
-                    delta_prompt=prompt,
-                    work_dir=self.ws.work_dir,
+        try:
+            if self._turn_executor is not None:
+                turn = self._turn_executor(
+                    prompt=prompt,
                     route=route,
-                    api_key=route_key,
+                    unit="discussion",
+                    home_dir=home_dir,
+                    resume_session_id=resume_session_id,
                     disallowed_tools=READ_ONLY_DISCUSSION_DISALLOWED_TOOLS,
-                    proxy=self.profile.proxy,
-                    on_event=on_event,
+                    api_key=route_key,
                     cancel_event=cancel_event,
                     on_process_start=on_process_start,
                     on_process_exit=on_process_exit,
                 )
             else:
-                turn = runner.run_turn(
-                    prompt=prompt,
-                    work_dir=self.ws.work_dir,
-                    home_dir=home_dir,
-                    route=route,
-                    api_key=route_key,
-                    disallowed_tools=READ_ONLY_DISCUSSION_DISALLOWED_TOOLS,
-                    proxy=self.profile.proxy,
-                    on_event=on_event,
-                    cancel_event=cancel_event,
-                    on_process_start=on_process_start,
-                    on_process_exit=on_process_exit,
+                assert runner is not None
+                telemetry_cb = self.telemetry.make_stream_callback(
+                    unit=current_unit,
+                    role="discussion",
+                    model_id=route.provider.model_id,
+                    hard_threshold=route.hard_threshold,
+                    physical_window=route.physical_window,
                 )
 
-        # The live buffer stops here; the reply carries the persisted thinking blocks from the rollout.
-        LiveThinkingStore.finish(live_key)
+                def on_event(ev: Any) -> None:
+                    """Record telemetry and mirror reasoning into the live chat buffer in the same pass."""
+                    kind = getattr(ev, "kind", "")
+                    if kind == "thinking_start":
+                        LiveThinkingStore.begin(live_key)
+                    elif kind == "thinking_delta":
+                        LiveThinkingStore.delta(live_key, str(getattr(ev, "text", "") or ""))
+                    elif kind == "thinking_end":
+                        LiveThinkingStore.end_reasoning(live_key)
+                    elif kind == "thinking":
+                        LiveThinkingStore.block(live_key, str(getattr(ev, "text", "") or ""))
+                    elif kind == "tool_detail":
+                        raw = getattr(ev, "raw", {}) or {}
+                        LiveThinkingStore.tool(
+                            live_key,
+                            str(getattr(ev, "tool_name", "") or "tool"),
+                            str(raw.get("arguments") or ""),
+                        )
+                    elif kind == "tool":
+                        LiveThinkingStore.tool(live_key, str(getattr(ev, "tool_name", "") or "tool"))
+                    elif kind == "model_request_started":
+                        LiveThinkingStore.request_started(live_key)
+                    elif kind == "model_step":
+                        LiveThinkingStore.step_done(live_key)
+                    telemetry_cb(ev)
+
+                if resume_session_id:
+                    turn = runner.resume_turn(
+                        session_id=resume_session_id,
+                        home_dir=home_dir,
+                        delta_prompt=prompt,
+                        work_dir=self.ws.work_dir,
+                        route=route,
+                        api_key=route_key,
+                        disallowed_tools=READ_ONLY_DISCUSSION_DISALLOWED_TOOLS,
+                        proxy=self.profile.proxy,
+                        on_event=on_event,
+                        cancel_event=cancel_event,
+                        on_process_start=on_process_start,
+                        on_process_exit=on_process_exit,
+                    )
+                else:
+                    turn = runner.run_turn(
+                        prompt=prompt,
+                        work_dir=self.ws.work_dir,
+                        home_dir=home_dir,
+                        route=route,
+                        api_key=route_key,
+                        disallowed_tools=READ_ONLY_DISCUSSION_DISALLOWED_TOOLS,
+                        proxy=self.profile.proxy,
+                        on_event=on_event,
+                        cancel_event=cancel_event,
+                        on_process_start=on_process_start,
+                        on_process_exit=on_process_exit,
+                    )
+        finally:
+            # The live buffer stops here; the reply carries the persisted thinking blocks from the rollout.
+            LiveThinkingStore.finish(live_key)
 
         failed = turn.failed or turn.timed_out or turn.cancelled or turn.exit_code != 0
         thinking: list[dict[str, Any]] = []
@@ -865,47 +888,48 @@ class DiscussionSubAgent:
                     "source_regions": source_regions,
                 }
 
-        epoch.session_id = turn.session_id or epoch.session_id
-        epoch.home_dir = str(turn.home_dir or home_dir)
-        epoch.model_id = route.provider.model_id
-        epoch.effort = route.effort.effective
-        epoch.turn_count += 1
-        epoch.context_used = max(epoch.context_used, int(turn.context_used or 0))
-        epoch.hard_threshold = route.hard_threshold
-        epoch.last_active_at = utc_now_iso()
-        if proposal is not None:
-            epoch.pending_proposal = proposal
-        note_snippet = f"Q: {message[:80]} -> A: {reply_text[:100]}"
-        epoch.summary_notes = (epoch.summary_notes + [note_snippet])[-5:]
-        self.save_epoch(epoch)
+        with workspace_lock_for(self.ws.root):
+            epoch.session_id = turn.session_id or epoch.session_id
+            epoch.home_dir = str(turn.home_dir or home_dir)
+            epoch.model_id = route.provider.model_id
+            epoch.effort = route.effort.effective
+            epoch.turn_count += 1
+            epoch.context_used = max(epoch.context_used, int(turn.context_used or 0))
+            epoch.hard_threshold = route.hard_threshold
+            epoch.last_active_at = utc_now_iso()
+            if proposal is not None:
+                epoch.pending_proposal = proposal
+            note_snippet = f"Q: {message[:80]} -> A: {reply_text[:100]}"
+            epoch.summary_notes = (epoch.summary_notes + [note_snippet])[-5:]
+            self.save_epoch(epoch)
 
-        self.store.append_chat_event(
-            {
-                "role": "assistant",
-                "epoch_id": epoch.epoch_id,
-                "action": action,
-                "reply": reply_text,
-                "ok": not failed,
-                "error": error_message if failed else "",
-                "base_source": epoch.base_source,
-                "base_unit": epoch.base_unit,
-                "model_id": epoch.model_id,
-                "effort": epoch.effort,
-                "proposal": proposal.model_dump(mode="json") if proposal else None,
-                "direct_patch": direct_patch,
-                "thinking": thinking,
-            }
-        )
+            self.store.append_chat_event(
+                {
+                    "role": "assistant",
+                    "epoch_id": epoch.epoch_id,
+                    "action": action,
+                    "reply": reply_text,
+                    "ok": not failed,
+                    "error": error_message if failed else "",
+                    "base_source": epoch.base_source,
+                    "base_unit": epoch.base_unit,
+                    "model_id": epoch.model_id,
+                    "effort": epoch.effort,
+                    "proposal": proposal.model_dump(mode="json") if proposal else None,
+                    "direct_patch": direct_patch,
+                    "thinking": thinking,
+                }
+            )
 
-        # Auto-recycle immediately if this turn pushed the sub-agent past the 75% high-water threshold
-        # and there is no pending user confirmation proposal awaiting approval.
-        if (
-            not failed
-            and epoch.pending_proposal is None
-            and epoch.hard_threshold > 0
-            and epoch.context_used >= int(epoch.hard_threshold * CONTEXT_HIGH_WATER_RATIO)
-        ):
-            self.recycle_epoch(reason="context_high_water")
+            # Auto-recycle immediately if this turn pushed the sub-agent past the 75% high-water threshold
+            # and there is no pending user confirmation proposal awaiting approval.
+            if (
+                not failed
+                and epoch.pending_proposal is None
+                and epoch.hard_threshold > 0
+                and epoch.context_used >= int(epoch.hard_threshold * CONTEXT_HIGH_WATER_RATIO)
+            ):
+                self.recycle_epoch(reason="context_high_water")
 
         return DiscussionTurnReply(
             ok=not failed,
@@ -926,57 +950,60 @@ class DiscussionSubAgent:
 
     def dismiss_proposal(self, proposal_id: str = "") -> bool:
         """Mark the active proposal as dismissed while preserving the epoch for continued chat."""
-        epoch = self.load_epoch()
-        if epoch is None or epoch.pending_proposal is None:
-            return False
-        if proposal_id and epoch.pending_proposal.proposal_id != proposal_id:
-            return False
-        epoch.pending_proposal.status = "dismissed"
-        dismissed_id = epoch.pending_proposal.proposal_id
-        epoch.pending_proposal = None
-        epoch.last_active_at = utc_now_iso()
-        self.save_epoch(epoch)
-        self.store.append_chat_event(
-            {
-                "role": "system",
-                "epoch_id": epoch.epoch_id,
-                "event": "proposal_dismissed",
-                "proposal_id": dismissed_id,
-            }
-        )
-        return True
+        with workspace_lock_for(self.ws.root):
+            epoch = self.load_epoch()
+            if epoch is None or epoch.pending_proposal is None:
+                return False
+            if proposal_id and epoch.pending_proposal.proposal_id != proposal_id:
+                return False
+            epoch.pending_proposal.status = "dismissed"
+            dismissed_id = epoch.pending_proposal.proposal_id
+            epoch.pending_proposal = None
+            epoch.last_active_at = utc_now_iso()
+            self.save_epoch(epoch)
+            self.store.append_chat_event(
+                {
+                    "role": "system",
+                    "epoch_id": epoch.epoch_id,
+                    "event": "proposal_dismissed",
+                    "proposal_id": dismissed_id,
+                }
+            )
+            return True
 
     def recycle_epoch(self, *, reason: str = "commit", extra_bullets: list[str] | None = None) -> bool:
         """Archive a 3-5 line rolling summary to chat_memory.md, remove temp clone dir, and clear epoch."""
-        epoch = self.load_epoch()
-        if epoch is None:
-            return False
-        bullets: list[str] = []
-        if extra_bullets:
-            bullets.extend(extra_bullets)
-        if epoch.pending_proposal is not None:
-            bullets.append(f"提案({epoch.pending_proposal.status}): {epoch.pending_proposal.summary[:120]}")
-        bullets.extend(epoch.summary_notes[-3:])
-        if not bullets:
-            bullets.append(f"结束基于 {epoch.base_unit} ({epoch.base_source}) 的 {epoch.turn_count} 轮讨论。")
-        self.store.append_chat_memory_summary(
-            epoch_id=epoch.epoch_id,
-            reason=reason,
-            bullets=bullets[:5],
-        )
-        if epoch.home_dir:
-            home_path = Path(epoch.home_dir).resolve()
-            disc_root = self.ws.discussion_homes_dir.resolve()
-            if home_path.is_dir() and disc_root in home_path.parents:
-                shutil.rmtree(home_path, ignore_errors=True)
-        self.store.clear_chat_epoch()
-        return True
+        with workspace_lock_for(self.ws.root):
+            epoch = self.load_epoch()
+            if epoch is None:
+                return False
+            bullets: list[str] = []
+            if extra_bullets:
+                bullets.extend(extra_bullets)
+            if epoch.pending_proposal is not None:
+                bullets.append(f"提案({epoch.pending_proposal.status}): {epoch.pending_proposal.summary[:120]}")
+            bullets.extend(epoch.summary_notes[-3:])
+            if not bullets:
+                bullets.append(f"结束基于 {epoch.base_unit} ({epoch.base_source}) 的 {epoch.turn_count} 轮讨论。")
+            self.store.append_chat_memory_summary(
+                epoch_id=epoch.epoch_id,
+                reason=reason,
+                bullets=bullets[:5],
+            )
+            if epoch.home_dir:
+                home_path = Path(epoch.home_dir).resolve()
+                disc_root = self.ws.discussion_homes_dir.resolve()
+                if home_path.is_dir() and disc_root in home_path.parents:
+                    shutil.rmtree(home_path, ignore_errors=True)
+            self.store.clear_chat_epoch()
+            return True
 
     def maybe_recycle_on_stage_advance(self, new_unit: UnitId) -> bool:
         """Recycle an idle stale-stage epoch when the pipeline advances, respecting Active-Discussion Lock."""
-        epoch = self.load_epoch()
-        if epoch is None or epoch.base_unit == new_unit:
-            return False
-        if self.has_active_discussion_lock():
-            return False
-        return self.recycle_epoch(reason=f"stage_advance:{epoch.base_unit}->{new_unit}")
+        with workspace_lock_for(self.ws.root):
+            epoch = self.load_epoch()
+            if epoch is None or epoch.base_unit == new_unit:
+                return False
+            if self.has_active_discussion_lock():
+                return False
+            return self.recycle_epoch(reason=f"stage_advance:{epoch.base_unit}->{new_unit}")

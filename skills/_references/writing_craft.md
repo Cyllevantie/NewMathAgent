@@ -12,6 +12,14 @@
 - 评价推广、语言与图表公式规范、契约清单：`skills/_references/writing/evaluation_language.md`
 - 独立 AI 工具使用详情 PDF 生成规范：`skills/_references/writing/ai_tools_pdf.md`
 
+<!-- @include: skills/_references/writing/abstract.md -->
+<!-- @include: skills/_references/writing/analysis.md -->
+<!-- @include: skills/_references/writing/assumptions_symbols.md -->
+<!-- @include: skills/_references/writing/modeling.md -->
+<!-- @include: skills/_references/writing/validation.md -->
+<!-- @include: skills/_references/writing/evaluation_language.md -->
+<!-- @include: skills/_references/writing/ai_tools_pdf.md -->
+
 ## 0. 官方硬规则（不可被任何写作技巧覆盖）
 
 - 页面与页数：A4 电子版第 1 页为摘要专用页（题目 + 摘要 + 关键词 ≤ 1 页），不要目录、无承诺书/编号页；第 2 页起正文（含独立成页的 AI 声明与参考文献）≤ 30 页；附录不限页数。

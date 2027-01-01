@@ -140,9 +140,16 @@ def create_app(
 
     @asynccontextmanager
     async def _lifespan(application: FastAPI) -> AsyncIterator[None]:
+        pub = getattr(application.state, "live_thinking_publisher", None)
+        if pub is not None:
+            LiveThinkingStore.set_publisher(pub)
         try:
             yield
         finally:
+            if pub is not None:
+                with LiveThinkingStore._lock:
+                    if LiveThinkingStore._publisher is pub:
+                        LiveThinkingStore.set_publisher(None)
             hub = getattr(application.state, "sse_hub", None)
             if hub is not None and hasattr(hub, "close_all"):
                 hub.close_all()
@@ -216,6 +223,7 @@ def create_app(
                 project_id, "live_thinking", {"channel": channel or "primary", "snapshot": snapshot}
             )
 
+    app.state.live_thinking_publisher = _publish_live_thinking
     LiveThinkingStore.set_publisher(_publish_live_thinking)
     default_hooks = build_default_workflow_hooks(paths, app.state.workspace_manager, app.state.sse_hub)
     workflow_service = default_hooks.pop("_service", None)

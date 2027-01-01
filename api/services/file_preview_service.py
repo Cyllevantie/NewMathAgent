@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import math
 import zipfile
 import zlib
 from datetime import date, datetime, time
@@ -148,10 +149,19 @@ def read_archive_entry(ws: WorkspacePaths, rel_path: str, entry: str) -> tuple[b
 
 
 def _json_cell(value: Any) -> Any:
-    if value is None or isinstance(value, (str, int, float, bool)):
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, float):
+        if math.isnan(value) or math.isinf(value):
+            return None
+        return value
+    if isinstance(value, (str, int)):
         return value
     if isinstance(value, (datetime, date, time)):
-        return value.isoformat()
+        iso = value.isoformat()
+        return None if iso == "NaT" else iso
     return str(value)
 
 
@@ -218,9 +228,14 @@ def read_excel_preview(
         else:
             book = target
         try:
-            sheets = pd.ExcelFile(book).sheet_names
-            active = sheet if sheet in sheets else sheets[0]
-            df = pd.read_excel(book, sheet_name=active, header=None)
+            with pd.ExcelFile(book) as xf:
+                sheets = xf.sheet_names
+                if not sheets:
+                    raise HTTPException(status_code=400, detail="Excel 文件没有工作表。")
+                active = sheet if sheet in sheets else sheets[0]
+                df = xf.parse(active, header=None)
+        except HTTPException:
+            raise
         except Exception as exc:
             raise HTTPException(status_code=400, detail=f"无法解析 Excel 文件：{exc.__class__.__name__}") from exc
         rows = [[_json_cell(v) for v in row] for row in df.iloc[:MAX_EXCEL_ROWS, :MAX_EXCEL_COLS].values.tolist()]

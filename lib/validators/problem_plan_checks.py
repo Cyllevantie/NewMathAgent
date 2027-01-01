@@ -24,7 +24,7 @@ from lib.validators.skeleton_tex import _balanced, _prose_len, _strip_comment
 _DISPLAY_MATH_RE = re.compile(
     r"\\begin\{(equation|align|gather|multline|eqnarray)\*?\}(.*?)\\end\{\1\*?\}", re.S
 )
-_HEADING_RE = re.compile(r"\\(subsection|subsubsection)\*?\s*\{")
+_HEADING_RE = re.compile(r"\\(section|subsection|subsubsection)\*?\s*\{")
 
 LEGACY_SUBSECTION_NAMES = frozenset({"具体分析", "模型准备", "模型建立", "模型求解", "结果分析"})
 
@@ -43,9 +43,9 @@ def _parse_subsub_blocks(text: str) -> list[tuple[str, str]]:
     for i, m in enumerate(matches):
         title = _balanced(text, m.end())
         end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
-        # Trim trailing \subsection or \section if any appear inside this slice
-        body = text[m.end() + len(_balanced_brace_at(text, m.end())):]
-        subsec_next = re.search(r"\\(?:sub)?section\*?\s*\{", body[: max(0, end - m.end())])
+        body_start = min(end, m.end() + len(title) + 1)
+        body = text[body_start:end]
+        subsec_next = re.search(r"\\(?:sub)?section\*?\s*\{", body)
         if subsec_next:
             body = body[: subsec_next.start()]
         out.append((title.strip(), body))
@@ -63,8 +63,8 @@ def _subsection_blocks(text: str) -> list[tuple[str, str]]:
     out = []
     for i, m in enumerate(matches):
         inner = _balanced(text, m.end())
-        after = m.end() + len(inner) + 2
         end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
+        after = min(end, m.end() + len(inner) + 1)
         out.append((inner.strip(), text[after:end]))
     return out
 

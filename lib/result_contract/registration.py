@@ -5,7 +5,7 @@ import re
 from decimal import Decimal
 from pathlib import Path
 
-from lib.visualization.evidence import path_in, write_json
+from lib.utils.workspace_io import path_in, write_json
 from .core import build, export, metrics, read, report, validate
 
 SPEC = "results/metric-spec.json"

@@ -504,3 +504,88 @@ def test_card_update_and_delete_sync_workspace_profiles(tmp_path: Path, monkeypa
     assert any(ws_id in item for item in deleted.json().get("clearedWorkspaces", []))
     prof_after = load_workspace_model_profile(ws, paths)
     assert "primary" not in (prof_after.slot_card_ids or {})
+
+
+def test_card_key_rotation_refreshes_shadowed_workspace_env_and_preserves_vision_secondary(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Rotating a card's API key on the same URL must overwrite stale shadow keys in .workspace/.env."""
+    monkeypatch.delenv("VISION_DISABLE", raising=False)
+    monkeypatch.delenv("VISION_API_KEY", raising=False)
+    monkeypatch.delenv("VISION_SECONDARY_API_KEY", raising=False)
+
+    paths = _make_paths(tmp_path)
+    _seed_global_default(paths)
+    app = create_app(paths)
+    client = TestClient(app)
+
+    card = client.post(
+        "/api/model_cards",
+        json={
+            "name": "Rotate Card",
+            "cardKind": "general",
+            "apiType": "openai-chat-completions",
+            "baseUrl": "https://rotate.example.com/v1",
+            "modelId": "rot-v1",
+            "apiKey": "sk-old-revoked-key",
+        },
+    ).json()["card"]
+    ws_id = client.post(
+        "/api/workspaces",
+        data={"name": "Rotation WS", "contest": "mcm", "u1_confirm_mode": "manual"},
+        files=[("files", ("problem.txt", b"Problem statement", "text/plain"))],
+    ).json()["workspace"]["project_id"]
+
+    # Save workspace profile WITH explicit shadow keys written into .workspace/.env alongside slotCardIds.
+    save = client.post(
+        f"/api/workspaces/{ws_id}/model_profile",
+        json={
+            "profile": {
+                "provider": {
+                    "id": "primary",
+                    "apiType": "openai-chat-completions",
+                    "baseUrl": "https://rotate.example.com/v1",
+                    "modelId": "rot-v1",
+                },
+                "slotCardIds": {"primary": card["id"], "vision": card["id"]},
+                "vision": {
+                    "enabled": True,
+                    "usePrimaryProvider": False,
+                    "apiType": "openai-chat-completions",
+                    "baseUrl": "https://rotate.example.com/v1",
+                    "modelId": "rot-v1",
+                },
+            },
+            "apiKey": "sk-old-revoked-key",
+            "extraSecrets": {"visionApiKey": "sk-old-revoked-key"},
+        },
+    )
+    assert save.status_code == 200, save.text
+
+    # Rotate key on the card WITHOUT changing base_url or api_type.
+    rotated = client.put(
+        f"/api/model_cards/{card['id']}",
+        json={
+            "name": "Rotate Card",
+            "cardKind": "general",
+            "apiType": "openai-chat-completions",
+            "baseUrl": "https://rotate.example.com/v1",
+            "modelId": "rot-v1",
+            "apiKey": "sk-brand-new-rotated-key",
+        },
+    )
+    assert rotated.status_code == 200, rotated.text
+
+    ws = app.state.workspace_manager.workspace_paths(ws_id)
+    prof = load_workspace_model_profile(ws, paths)
+    assert read_profile_slot_credential(paths, prof, "primary", ws=ws) == "sk-brand-new-rotated-key"
+    vis = resolve_vision_config(paths, ws=ws)
+    assert vis is not None and vis.api_key == "sk-brand-new-rotated-key"
+
+    # Also verify visionSecondary respects preserve_explicit=True in _apply_card_endpoint_to_profile_slot.
+    from api.services.model_cards_service import _apply_card_endpoint_to_profile_slot, load_model_cards_store
+
+    saved_card = next(c for c in load_model_cards_store(paths).cards if c.id == card["id"])
+    prof.vision.secondary_model_id = "explicit-secondary-model"
+    _apply_card_endpoint_to_profile_slot(prof, "visionSecondary", saved_card, preserve_explicit=True)
+    assert prof.vision.secondary_model_id == "explicit-secondary-model"

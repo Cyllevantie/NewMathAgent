@@ -60,5 +60,6 @@
 
 - 公共纪律：`skills/_references/stage_discipline.md`
 - 赛事模板配置：`templates/<contest>/profile.json`
-- 写作规范：`skills/_references/writing_craft.md`
 - 知识库索引：`knowledge/INDEX.json`
+
+<!-- @include: skills/_references/stage_discipline.md -->

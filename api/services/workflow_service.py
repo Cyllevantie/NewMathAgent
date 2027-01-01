@@ -287,7 +287,7 @@ class WorkflowService:
                 raise HTTPException(422, "无效的执行单元或确认模式。")
             ws = self.workspace_manager.workspace_paths(project_id)
             try:
-                self._load_profile(project_id)
+                profile = self._load_profile(project_id)
                 self._store(project_id).preflight_validate()
             except CorruptStateFileError as exc:
                 raise _corrupt_http_error(exc) from exc
@@ -306,6 +306,10 @@ class WorkflowService:
                 raise HTTPException(409, "工作区正在运行，请等待当前任务结束。")
             if self.coordinator.has_unreconciled_run(project_id):
                 raise HTTPException(409, "检测到上次任务未正常收尾，请先执行取消/清理后再启动。")
+            try:
+                read_profile_slot_credential(self.app_paths, profile, start_unit, required=True, ws=ws)
+            except CredentialScopeError as exc:
+                raise HTTPException(409, str(exc)) from exc
 
             # Leave a pending confirmation timer untouched if this is an idempotent resume.
             # It is cancelled by the first actual unit start, after checkpoint validation.
@@ -571,7 +575,9 @@ class WorkflowService:
 
         if approved:
             following = "U2" if unit == "U1" else "U3"
-            self.start_run(project_id, {"start_unit": following, "u1_confirm_mode": "manual"})
+            meta = self.workspace_manager.get_workspace(project_id)
+            confirm_mode = str(meta.u1_confirm_mode or "manual")
+            self.start_run(project_id, {"start_unit": following, "u1_confirm_mode": confirm_mode})
             res["continued_from"] = following
         return {"accepted": True, "project_id": project_id, **res}
 
@@ -729,10 +735,65 @@ class WorkflowService:
         return self._run_exclusive_op(project_id, "undo", _exec)
 
     def _execute_figure_redo_op(self, project_id: str, payload: dict[str, Any], op: ActiveOperation) -> dict[str, Any]:
-        from core.figures.redraw import redraw_figure
-
         ws = self.workspace_manager.workspace_paths(project_id)
         profile = self._load_profile(project_id)
+        fid = str(payload.get("fig_id") or "").strip()
+
+        # Option A unified path: chat-driven single-figure revisions go directly through the v5
+        # figure_regen + figure_history pipeline so every revision adapts paper context and enters History.
+        if payload.get("unified_regen") and fid and not payload.get("sandbox_dir") and not payload.get("adopt"):
+            from core.figures.figure_regen import regenerate_single_figure_version
+
+            try:
+                api_key = read_profile_slot_credential(self.app_paths, profile, "U4", ws=ws)
+            except Exception:
+                api_key = ""
+            try:
+                regen_res = regenerate_single_figure_version(
+                    ws,
+                    app_paths=self.app_paths,
+                    fig_id=fid,
+                    instruction=str(payload.get("instruction") or ""),
+                    palette_id=str(payload.get("palette") or "") or None,
+                    reference_template_id=str(payload.get("template_id") or ""),
+                    profile=profile,
+                    api_key=api_key,
+                    cancel_event=op.cancel_event,
+                )
+            except UnitCancelledError:
+                raise
+            except (ValueError, OSError, RuntimeError, SyntaxError, subprocess.TimeoutExpired) as exc:
+                return {"accepted": False, "op_id": op.op_id, "error": str(exc)}
+            if not regen_res.get("ok"):
+                return {"accepted": False, "op_id": op.op_id, "error": str(regen_res.get("error") or "重新生成失败。")}
+            self.sse_hub.publish(
+                project_id,
+                "figure_adopted",
+                {"fig_id": fid, "mode": "unified_regen", "selected_candidate": regen_res.get("selected_candidate", "")},
+            )
+            paper_synced, paper_note = False, ""
+            try:
+                from api.services.figure_paper_sync import sync_figure_to_paper
+
+                sync = sync_figure_to_paper(ws, fid)
+                paper_synced = bool(sync.get("paper_synced"))
+                paper_note = str(sync.get("note") or "")
+            except Exception as exc:  # noqa: BLE001
+                paper_note = f"论文源图同步失败：{exc}"
+            return {
+                "accepted": True,
+                "adopted": True,
+                "mode": "unified_regen",
+                "fig_id": fid,
+                "selected_candidate": regen_res.get("selected_candidate", ""),
+                "patch_id": regen_res.get("patch_id", ""),
+                "paper_synced": paper_synced,
+                "paper_sync_note": paper_note,
+                "op_id": op.op_id,
+            }
+
+        from core.figures.redraw import redraw_figure
+
         try:
             api_key = (
                 read_profile_slot_credential(self.app_paths, profile, "U4", ws=ws)

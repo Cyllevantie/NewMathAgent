@@ -61,6 +61,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from lib import check_coverage
 from lib.paper_checks import content_issues
+from lib.utils.tex import (
+    DEFAULT_FIGURE_WIDTH as FULL_WIDTH,
+    iter_figure_macro_calls,
+    skip_tex_ws_and_comments as _skip_ws_and_comments,
+)
 from lib.validators.skeleton_tex import (
     BLOCKS_REL,
     HEADING_RE,
@@ -144,7 +149,8 @@ ANALYSIS_INNO_CHARS_MIN = 0
 
 def _skeletons(root):
     """所有模板族的骨架：{族名: {文件名: [(层级, 标题)]}}。"""
-    base = root / TEMPLATES_REL
+    from lib.paper_structure.core import _templates_base
+    base = _templates_base(Path(root))
     out = {}
     if not base.is_dir():
         return out
@@ -431,10 +437,15 @@ def _template_roles(root: Path, data: dict) -> dict:
     if not tpl:
         return {}
     try:
+        from lib.paper_profile import normalize_template_id
         from lib.paper_structure.core import _templates_base
-        from lib.visualization.evidence import path_in
-        path = path_in(_templates_base(root), Path(tpl) / "roles.json")
-        return json.loads(path.read_text(encoding="utf-8-sig"))
+        from lib.utils.workspace_io import path_in
+        norm_tpl = normalize_template_id(tpl) or tpl
+        base = _templates_base(root)
+        cand = path_in(base, Path(norm_tpl) / "roles.json")
+        if not cand.is_file() and norm_tpl != tpl:
+            cand = path_in(base, Path(tpl) / "roles.json")
+        return json.loads(cand.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError, UnicodeDecodeError):
         return {}
 
@@ -979,34 +990,9 @@ def _analysis_length_problems(root):
     return analysis_length_problems(root)
 
 
-# 四种图命令的**实参表**（照 `templates/cumcm/latex/_base/macros.tex` 抄，别猜）：
-#   \paperfigure[宽]{文件}{图注}{标签}
-#   \paperfigurepair {左图}{左题}{左标签}{右图}{右题}{右标签}          ← 各占半栏
-#   \paperfigurestack{上图}{上题}{上标签}{下图}{下题}{下标签}          ← 上下排，各自编号
-#   \paperfigurepairw{左宽}{左图}{左题}{左标签}{右宽}{右图}{右题}{右标签}
-# 后三种都要认：只认 `\paperfigure` 的话，写在 pair/stack 里的图注
-#   **完全绕开图题检查** —— 而"图题只能是短名词短语/不许报读数"这套规矩对每条图注都成立，
-#   绕过去等于白加。双图的每一半各有自己的图注，
-#   所以这里**摊平成"子图"**，`_caption_problems` 一行都不用改就覆盖到了。
-_FIG_MACROS = {
-    "paperfigure": (("file",), ("caption",), ("label",)),
-    "paperfigurehere": (("file",), ("caption",), ("label",)),
-    "paperfigurepair": (("file",), ("caption",), ("label",),
-                        ("file",), ("caption",), ("label",)),
-    "paperfigurestack": (("file",), ("caption",), ("label",),
-                         ("file",), ("caption",), ("label",)),
-    "paperfigurepairw": (("width",), ("file",), ("caption",), ("label",),
-                         ("width",), ("file",), ("caption",), ("label",)),
-}
-# 双图半边的**实际**宽度（宏自己写死的）：pair 是 0.49\linewidth，stack 是 0.85\textwidth。
-# 记准它是为了让「图 1 必须整栏」那条判据在双图里也说实话（pairw 由实参给，不在这里）。
-_GROUP_WIDTH = {"paperfigurepair": r"0.49\textwidth", "paperfigurestack": r"0.85\textwidth"}
-_FIG_RE = re.compile(r"\\(paperfigurepairw|paperfigurestack|paperfigurepair|paperfigurehere|paperfigure)"
-                     r"\s*(\[[^\]]*\])?\s*\{")
 ROADMAP_ID = "fig_roadmap"
 ROADMAP_HOME = "1_restatement.tex"
 ROADMAP_HOMES = {"1_restatement.tex", "2_analysis.tex"}
-FULL_WIDTH = r"\textwidth"
 # 图 1 的最小栏宽。口径照**参考件**取，不是"整栏"：参考件 `1_restatement.tex:40`
 # 写的是 `\paperfigure[0.85\textwidth]{fig_roadmap}{分析流程图}{fig_roadmap}` ——
 # **0.85 栏**。
@@ -1030,29 +1016,19 @@ def _paperfigures(text):
     · `macro`：它由哪条命令画出来的；`group`：属于哪个双图命令（`None` = 独立的一整张）。
     · 摊平成子图是为了让**逐条图注**的检查（`_caption_problems`）不用知道有双图这回事。
     """
-    out = []
-    for m in _FIG_RE.finditer(text):
-        macro = m.group(1)
-        i = m.end() - 1                                # 正则把 `{` 也吃进去了，回退一格
-        width = (m.group(2) or "").strip("[]").strip() or FULL_WIDTH
-        vals = []
-        for (name,) in _FIG_MACROS[macro]:
-            if i >= len(text) or text[i] != "{":
-                vals = []
-                break
-            g = _balanced(text, i + 1)
-            vals.append((name, g.strip()))
-            i += len(g) + 2
-        if not vals:
-            continue                                   # 参数没读全（写坏了）⇒ 当作没这张图
-        cur = {"width": _GROUP_WIDTH.get(macro, width)}
-        for name, v in vals:
-            cur[name] = v
-            if name == "label":                        # 「图注 + 标签」= 一张子图收尾
-                out.append({**cur, "start": m.start(), "end": i, "macro": macro,
-                            "group": None if macro in ("paperfigure", "paperfigurehere") else macro})
-                cur = {"width": _GROUP_WIDTH.get(macro, width)}
-    return out
+    return [
+        {
+            "width": item.width,
+            "file": item.file,
+            "caption": item.caption,
+            "label": item.label,
+            "start": item.start,
+            "end": item.end,
+            "macro": item.macro,
+            "group": item.group,
+        }
+        for item in iter_figure_macro_calls(text, include_appendix=False, skip_comments=True)
+    ]
 
 
 # 图题只能是**短名词短语
@@ -1264,7 +1240,7 @@ def _figure_pairing_problems(root):
 
 
 def _assumption_problems(root):
-    """「篇幅上限：一页；条数 4–8 条，**每条简明扼要**」—— 条数与长度都能机械核。"""
+    """「篇幅上限：一页；条数 3–6 条，**每条简明扼要**」—— 条数与长度都能机械核。"""
     p = Path(root) / PAPER_SECTIONS_REL / ASSUMPTIONS_FILE
     if not p.is_file():
         return []
@@ -1425,7 +1401,7 @@ def _assumption_warnings(root):
     all_items = items_of(p)
     if len(all_items) > ASSUMPTION_MAX:
         warnings.append(
-            f"{ASSUMPTIONS_FILE}: 假设 {len(all_items)} 条（目标 3–6 条，7–8 条仅提醒）；"
+            f"{ASSUMPTIONS_FILE}: 假设 {len(all_items)} 条，超过 {ASSUMPTION_MIN}–{ASSUMPTION_MAX} 条上限；"
             "请合并次要假设或移入正文口径说明"
         )
     for n, item_body in enumerate(all_items, 1):

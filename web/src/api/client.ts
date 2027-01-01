@@ -333,35 +333,20 @@ export async function createWorkspace(params: {
 }): Promise<BackendWorkspaceMeta> {
   const latexPackages = params.latexPackages?.length ? JSON.stringify(params.latexPackages) : "";
   const teamNumber = params.teamNumber?.trim() || "";
-  if (params.files.length > 0) {
-    const form = new FormData();
-    form.set("name", params.name);
-    form.set("contest", params.contest);
-    form.set("u1_confirm_mode", params.confirmMode);
-    if (params.outputDir) form.set("output_dir", params.outputDir);
-    if (latexPackages) form.set("latex_packages", latexPackages);
-    if (teamNumber) form.set("team_number", teamNumber);
-    const snapshot = params.files.reduce((total, file) => total + file.size, 0) <= 16 * 1024 * 1024;
-    for (const [index, f] of params.files.entries()) {
-      form.append("files", await uploadPart(f, snapshot), params.filePaths?.[index] || f.webkitRelativePath || f.name);
-    }
-    const res = await requestJson<{ workspace: BackendWorkspaceMeta }>("/api/workspaces", {
-      method: "POST",
-      body: form,
-    });
-    return res.workspace;
+  const form = new FormData();
+  form.set("name", params.name);
+  form.set("contest", params.contest);
+  form.set("u1_confirm_mode", params.confirmMode);
+  if (params.outputDir) form.set("output_dir", params.outputDir);
+  if (latexPackages) form.set("latex_packages", latexPackages);
+  if (teamNumber) form.set("team_number", teamNumber);
+  const snapshot = params.files.reduce((total, file) => total + file.size, 0) <= 16 * 1024 * 1024;
+  for (const [index, f] of params.files.entries()) {
+    form.append("files", await uploadPart(f, snapshot), params.filePaths?.[index] || f.webkitRelativePath || f.name);
   }
   const res = await requestJson<{ workspace: BackendWorkspaceMeta }>("/api/workspaces", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      name: params.name,
-      contest: params.contest,
-      u1_confirm_mode: params.confirmMode,
-      output_dir: params.outputDir || "",
-      latex_packages: params.latexPackages || [],
-      team_number: teamNumber,
-    }),
+    body: form,
   });
   return res.workspace;
 }
@@ -1265,83 +1250,145 @@ export async function applySystemUpdate(rebuildWeb = true): Promise<SystemUpdate
   });
 }
 
+const SSE_EVENT_NAMES = [
+  "snapshot",
+  "status",
+  "unit_status",
+  "unit_restarted",
+  "workflow_done",
+  "confirm_required",
+  "confirm_countdown",
+  "operation_started",
+  "operation_progress",
+  "operation_cancel_requested",
+  "operation_completed",
+  "operation_cancelled",
+  "operation_failed",
+  "discussion_reply",
+  "discussion_epoch_reset",
+  "discussion_proposal_resolved",
+  "discussion_proposal_failed",
+  "direct_patch_status",
+  "figure_patched",
+  "figure_regenerated",
+  "focus_patch_proposal",
+  "focus_patch_result",
+  "patch_undone",
+  "patch_undo_failed",
+  "figure_sandbox_created",
+  "figure_adopted",
+  "deliverables_packaged",
+  "judge_started",
+  "judge_verdict",
+  "stage_review",
+  "u2_review",
+  "intervention",
+  "telemetry",
+  "live_thinking",
+  "log",
+];
+
+const SSE_RECONNECT_BASE_MS = 1000;
+const SSE_RECONNECT_MAX_MS = 15000;
+
 export function subscribeWorkspaceEvents(
   projectId: string,
   onEvent: (eventName: string, data: Record<string, unknown>) => void,
-  options?: { onReconnect?: () => void; onOpen?: () => void; onDisconnected?: () => void },
+  options?: {
+    onReconnect?: () => void;
+    onOpen?: () => void;
+    onDisconnected?: () => void;
+    reconnectBaseMs?: number;
+    reconnectMaxMs?: number;
+  },
 ): () => void {
-  const es = new EventSource(`/api/workspaces/${encodeURIComponent(projectId)}/events`);
-  let openedOnce = false;
+  const url = `/api/workspaces/${encodeURIComponent(projectId)}/events`;
+  const baseMs = options?.reconnectBaseMs ?? SSE_RECONNECT_BASE_MS;
+  const maxMs = options?.reconnectMaxMs ?? SSE_RECONNECT_MAX_MS;
+  let closed = false;
   let hadError = false;
-  es.onopen = () => {
-    options?.onOpen?.();
-    if (openedOnce && hadError) {
-      hadError = false;
-      options?.onReconnect?.();
-    }
-    openedOnce = true;
-  };
-  es.onerror = () => {
-    hadError = true;
-    options?.onDisconnected?.();
+  let attempt = 0;
+  let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  let es: EventSource | null = null;
+  let listeners: Array<[string, EventListener]> = [];
+
+  const cleanupCurrent = () => {
+    if (!es) return;
+    const current = es;
+    es = null;
+    listeners.forEach(([name, fn]) => current.removeEventListener(name, fn));
+    listeners = [];
+    current.onopen = null;
+    current.onerror = null;
+    current.close();
   };
 
-  const names = [
-    "snapshot",
-    "status",
-    "unit_status",
-    "unit_restarted",
-    "workflow_done",
-    "confirm_required",
-    "confirm_countdown",
-    "operation_started",
-    "operation_progress",
-    "operation_completed",
-    "operation_cancelled",
-    "operation_failed",
-    "discussion_reply",
-    "discussion_epoch_reset",
-    "discussion_proposal_resolved",
-    "discussion_proposal_failed",
-    "direct_patch_status",
-    "figure_patched",
-    "focus_patch_proposal",
-    "focus_patch_result",
-    "patch_undone",
-    "figure_sandbox_created",
-    "figure_adopted",
-    "deliverables_packaged",
-    "stage_review",
-    "u2_review",
-    "intervention",
-    "telemetry",
-    "live_thinking",
-    "log",
-  ];
-  const listeners: Array<[string, EventListener]> = names.map((name) => {
-    const fn: EventListener = (ev) => {
-      try {
-        const parsed = JSON.parse((ev as MessageEvent<string>).data || "{}") as Record<string, unknown>;
-        const inner =
-          parsed && typeof parsed.payload === "object" && parsed.payload !== null && !Array.isArray(parsed.payload)
-            ? (parsed.payload as Record<string, unknown>)
-            : parsed;
-        const data =
-          typeof parsed.timestamp === "string" && typeof inner.timestamp !== "string"
-            ? { ...inner, timestamp: parsed.timestamp }
-            : inner;
-        onEvent(name, data);
-      } catch {
-        /* ignore malformed event frames */
+  const connect = () => {
+    if (closed) return;
+    const nextEs = new EventSource(url);
+    es = nextEs;
+
+    nextEs.onopen = () => {
+      if (closed || es !== nextEs) return;
+      const wasError = hadError;
+      hadError = false;
+      attempt = 0;
+      options?.onOpen?.();
+      if (wasError) {
+        options?.onReconnect?.();
       }
     };
-    es.addEventListener(name, fn);
-    return [name, fn];
-  });
+
+    nextEs.onerror = () => {
+      if (closed || es !== nextEs) return;
+      hadError = true;
+      options?.onDisconnected?.();
+      const closedState = typeof EventSource !== "undefined" && typeof EventSource.CLOSED === "number"
+        ? EventSource.CLOSED
+        : 2;
+      if (nextEs.readyState === closedState && reconnectTimer === null) {
+        cleanupCurrent();
+        const delay = Math.min(maxMs, baseMs * Math.pow(2, attempt));
+        attempt += 1;
+        reconnectTimer = setTimeout(() => {
+          reconnectTimer = null;
+          connect();
+        }, delay);
+      }
+    };
+
+    listeners = SSE_EVENT_NAMES.map((name) => {
+      const fn: EventListener = (ev) => {
+        if (closed || es !== nextEs) return;
+        try {
+          const parsed = JSON.parse((ev as MessageEvent<string>).data || "{}") as Record<string, unknown>;
+          const inner =
+            parsed && typeof parsed.payload === "object" && parsed.payload !== null && !Array.isArray(parsed.payload)
+              ? (parsed.payload as Record<string, unknown>)
+              : parsed;
+          const data =
+            typeof parsed.timestamp === "string" && typeof inner.timestamp !== "string"
+              ? { ...inner, timestamp: parsed.timestamp }
+              : inner;
+          onEvent(name, data);
+        } catch {
+          /* ignore malformed event frames */
+        }
+      };
+      nextEs.addEventListener(name, fn);
+      return [name, fn];
+    });
+  };
+
+  connect();
 
   return () => {
-    listeners.forEach(([name, fn]) => es.removeEventListener(name, fn));
-    es.close();
+    closed = true;
+    if (reconnectTimer !== null) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    cleanupCurrent();
   };
 }
 

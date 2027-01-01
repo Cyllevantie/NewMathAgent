@@ -31,7 +31,7 @@ from core.runner.profile_router import (
 )
 from core.runner.provider_credentials import resolve_slot_card_credential
 from lib.utils.atomic_write import atomic_write_bytes
-from lib.utils.env_file import read_env_pair, upsert_env_file
+from lib.utils.env_file import parse_env_file, read_env_pair, upsert_env_file
 
 logger = logging.getLogger(__name__)
 _PROFILE_LOCK = threading.Lock()
@@ -274,3 +274,64 @@ def save_workspace_profile_transaction(
                 _restore(ws_env, env_snapshot)
             _restore(ws_prof_path, profile_snapshot)
             raise
+
+
+def sync_workspace_card_profile_transaction(
+    ws: Any,
+    profile: ModelProfile,
+    primary_key: str = "",
+    *,
+    route_api_keys: Mapping[str, str] | None = None,
+    extra_secrets: Mapping[str, str] | None = None,
+) -> None:
+    """Atomically sync a workspace profile after a bound model card updates, refreshing any shadowed .workspace/.env keys."""
+    ws_env: Path | None = getattr(ws, "env_file", None) if ws is not None else None
+    ws_prof_path: Path | None = getattr(ws, "model_profile_json", None) if ws is not None else None
+    if ws is None or ws_prof_path is None:
+        raise ValueError("Workspace paths are required to sync a workspace model profile.")
+
+    with _PROFILE_LOCK:
+        ws_env_updates: dict[str, str] = {}
+        if ws_env is not None and ws_env.is_file():
+            existing_ws_env = parse_env_file(ws_env)
+            if primary_key:
+                kn, sn = route_env_var_names("primary")
+                if existing_ws_env.get(kn):
+                    ws_env_updates[kn] = primary_key
+                    ws_env_updates[sn] = profile_provider_scope(profile)
+            for raw_slot, raw_val in (route_api_keys or {}).items():
+                cleaned = str(raw_val or "").strip()
+                if not cleaned:
+                    continue
+                slot = normalize_route_slot(raw_slot)
+                kn, sn = route_env_var_names(slot)
+                if existing_ws_env.get(kn):
+                    prov = effective_slot_provider(profile, slot)
+                    ws_env_updates[kn] = cleaned
+                    ws_env_updates[sn] = credential_scope(prov.api_type, prov.base_url)
+            for raw_k, raw_v in (extra_secrets or {}).items():
+                ck = str(raw_k).strip()
+                cv = str(raw_v).strip()
+                if ck in ("VISION_API_KEY", "VISION_SECONDARY_API_KEY") and cv:
+                    if existing_ws_env.get(ck):
+                        ws_env_updates[ck] = cv
+
+        profile_snapshot = _snapshot(ws_prof_path)
+        env_snapshot = _snapshot(ws_env) if (ws_env is not None and ws_env_updates) else None
+        try:
+            if ws_env is not None and ws_env_updates:
+                upsert_env_file(ws_env, ws_env_updates, restrict_permissions=True)
+            save_workspace_model_profile(ws, profile)
+        except Exception:
+            logger.exception("Workspace card sync failed; restoring snapshots for %s", ws_prof_path)
+            if ws_env is not None and ws_env_updates:
+                _restore(ws_env, env_snapshot)
+            _restore(ws_prof_path, profile_snapshot)
+            raise
+
+
+def delete_workspace_profile_transaction(ws: Any) -> None:
+    """Serialize removal of a workspace's custom model profile and .workspace/.env under _PROFILE_LOCK."""
+    with _PROFILE_LOCK:
+        ws.model_profile_json.unlink(missing_ok=True)
+        ws.env_file.unlink(missing_ok=True)

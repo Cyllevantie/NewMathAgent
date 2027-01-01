@@ -51,15 +51,7 @@ def collect_paper_tex_files(
     return files
 
 
-def _strip_comment(line: str) -> str:
-    """Remove unescaped LaTeX line comments starting at `%`."""
-    out, i = [], 0
-    while i < len(line):
-        if line[i] == "%" and (i == 0 or line[i - 1] != "\\"):
-            break
-        out.append(line[i])
-        i += 1
-    return "".join(out)
+from lib.utils.tex import extract_balanced_braces, strip_tex_comment as _strip_comment
 
 
 def _prose_len(text: str) -> int:
@@ -70,19 +62,9 @@ def _prose_len(text: str) -> int:
 
 
 def _balanced(text: str, start: int) -> str:
-    """Extract brace-balanced text starting immediately after an opening `{`."""
-    depth, i, out = 1, start, []
-    while i < len(text):
-        ch = text[i]
-        if ch == "{":
-            depth += 1
-        elif ch == "}":
-            depth -= 1
-            if depth == 0:
-                return "".join(out)
-        out.append(ch)
-        i += 1
-    return "".join(out)
+    """Extract brace-balanced text starting immediately after an opening `{`, skipping escaped braces."""
+    content, _ = extract_balanced_braces(text, start)
+    return content
 
 
 def headings_of(path: Path) -> list[tuple[int, str]]:

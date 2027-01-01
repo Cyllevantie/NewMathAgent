@@ -3,12 +3,23 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Sequence
 
 from core.figures.color_context import EffectiveColorContext
+from core.figures.palette_engine import derive_palette_tokens
+from core.figures.policy import PT_PER_MM, PX_PER_MM
 
-_PT_PER_MM = 72.0 / 25.4
-_PX_PER_MM = 96.0 / 25.4
+_PT_PER_MM = PT_PER_MM
+_PX_PER_MM = PX_PER_MM
+_SVG25D_GUIDE_PATH = Path(__file__).resolve().parent / "html_templates" / "svg25d_craft_guide.md"
+
+
+def load_svg25d_craft_guide() -> str:
+    """Load the bundled Flat-3D (2.5D isometric HTML+SVG+KaTeX) mechanism craft guide."""
+    if _SVG25D_GUIDE_PATH.is_file():
+        return _SVG25D_GUIDE_PATH.read_text(encoding="utf-8", errors="replace")
+    return ""
 
 
 @dataclass(frozen=True)
@@ -337,10 +348,25 @@ if __name__ == "__main__":
 '''
 
 
-def _format_color_block(color_ctx: EffectiveColorContext) -> str:
-    slots = list(color_ctx.tokens.get("slots") or [])
+def _format_color_block(color_ctx: EffectiveColorContext, *, diagram_role_order: bool = False) -> str:
+    if diagram_role_order:
+        eff_tokens = derive_palette_tokens(
+            color_ctx.palette_id,
+            cmap_id=color_ctx.cmap_id,
+            custom_colors=list(color_ctx.raw_colors) or None,
+            custom_stops=list(color_ctx.cmap_stops) or None,
+            alpha_pct=color_ctx.alpha_pct,
+            config_dir=color_ctx.config_dir,
+            diagram_role_order=True,
+        )
+        slots = list(eff_tokens.get("slots") or [])
+        cv = eff_tokens.get("css_vars") or {}
+    else:
+        slots = list(color_ctx.tokens.get("slots") or [])
+        cv = color_ctx.tokens.get("css_vars") or {}
     slot_lines = [
-        f"  slot-{idx}: var(--c{idx})={sl['solid']}, var(--c{idx}-tint)={sl['tint']}, "
+        f"  slot-{idx}: var(--c{idx})={sl['solid']}, var(--c{idx}-light)={cv.get(f'--c{idx}-light', sl['tint'])}, "
+        f"var(--c{idx}-mid)={cv.get(f'--c{idx}-mid', sl['solid'])}, var(--c{idx}-dark)={cv.get(f'--c{idx}-dark', sl['ink'])}, "
         f"var(--c{idx}-soft)={sl['soft']}, var(--c{idx}-ink)={sl['ink']}"
         for idx, sl in enumerate(slots[:6], start=1)
     ]
@@ -409,10 +435,10 @@ def _format_user_regen_directives(
     """Format explicit user regeneration requirements and pinned region annotations with top priority."""
     instr = str(user_instruction or "").strip()
     reg_lines: list[str] = []
-    for idx, rg in enumerate(regions or (), start=1):
+    for rg in regions or ():
         if not isinstance(rg, dict):
             continue
-        note = str(rg.get("note") or "").strip()
+        note = str(rg.get("note") or "").strip() or str(rg.get("text") or "").strip()
         if not note:
             continue
         label = str(rg.get("region_label") or rg.get("regionLabel") or "指定区域").strip()
@@ -421,12 +447,24 @@ def _format_user_regen_directives(
         w = rg.get("width")
         h = rg.get("height")
         coord = ""
-        if isinstance(x, (int, float)) and isinstance(y, (int, float)):
-            if isinstance(w, (int, float)) and isinstance(h, (int, float)) and w > 0 and h > 0:
+        if (
+            isinstance(x, (int, float))
+            and not isinstance(x, bool)
+            and isinstance(y, (int, float))
+            and not isinstance(y, bool)
+        ):
+            if (
+                isinstance(w, (int, float))
+                and not isinstance(w, bool)
+                and isinstance(h, (int, float))
+                and not isinstance(h, bool)
+                and w > 0
+                and h > 0
+            ):
                 coord = f" [框选 x={x:.0f}%..{x + w:.0f}%, y={y:.0f}%..{y + h:.0f}%]"
             else:
                 coord = f" [定点 x={x:.0f}%, y={y:.0f}%]"
-        reg_lines.append(f"  {idx}. 📍 {label}{coord}: {note}")
+        reg_lines.append(f"  {len(reg_lines) + 1}. 📍 {label}{coord}: {note}")
 
     if not instr and not reg_lines:
         return ""
@@ -467,15 +505,15 @@ def build_mechanism_python_prompt(
     ref_block = ""
     if matched_chart_recipe:
         ref_line = (
-            "- **STAGED GEOMETRIC TEMPLATE (`chart_template_ref.py`)**: FIRST read `chart_template_ref.py` in your current directory! "
-            "Use its proven multi-panel physical cutaway / cross-section / control-volume layout as your foundation, and enrich it "
-            "with THIS paper's exact physical geometry, boundary conditions, coordinate labels, and dual-direction flux/force arrows.\n"
+            "- **OPTIONAL COMPOSITE / CUTAWAY REFERENCE (`chart_template_ref.py`)**: You may inspect `chart_template_ref.py` "
+            "for multi-panel cutaway or inset-plot layout techniques — treat it strictly as OPTIONAL visual craft inspiration and "
+            "**NEVER simplify or drop THIS paper's real engineering/physical sub-parts to imitate a simpler generic schematic**.\n"
             if has_chart_template_ref
-            else "- Build a rich multi-panel publication-grade vector physical schematic matching this engineering archetype.\n"
+            else "- Build a rich multi-panel publication-grade vector physical schematic tailored to THIS paper's exact domain geometry.\n"
         )
         ref_block = (
-            "\n## Matched Physical Mechanism Template\n"
-            f"- Template: `{matched_chart_recipe.get('id')}` — {matched_chart_recipe.get('name') or ''}\n"
+            "\n## Optional Physical Mechanism Reference\n"
+            f"- Reference: `{matched_chart_recipe.get('id')}` — {matched_chart_recipe.get('name') or ''}\n"
             f"{ref_line}"
         )
 
@@ -488,18 +526,20 @@ def build_mechanism_python_prompt(
         "   - Arrange the geometry freely to best fit the problem (e.g., 2-panel side-by-side, top/bottom, or central cutaway with callout sub-views — NO fixed left/right placement rule!), "
         "ensuring the figure ALWAYS contains BOTH: (i) **concrete physical / geometric / scene cross-section** (for physics/PDE: axial cutaway, dimensions "
         "`L`, `R_0`, symmetry axis, convective/flux arrows; for hazard/environmental/insurance-risk coupling: concrete scene cross-section with storm clouds, "
-        "rainfall/surge waves, levee/barrier, exposed building/asset geometry, and directional forcing arrows) AND (ii) **zoomed control volume / coupled micro-mechanism** "
-        "(concentric annular shells & inward/outward flux arrows, OR loss-severity distribution + donut share + attenuation/feedback layers in contrasting vivid colors from `get_palette('auto')`).\n"
+        "rainfall/surge waves, levee/barrier, exposed building/asset geometry, and directional forcing arrows) AND (ii) **zoomed 2D/3D local cutaway, geometric constraint, or physical subsystem schematic** "
+        "(concentric annular shells & inward/outward flux arrows, zoomed pole–air-gap–coil cutaway, upper/lower stops & feasible-domain geometry bar, or signal-coupling / gauge / multi-channel array schematic in contrasting vivid colors from `get_palette('auto')`). "
+        "**Do NOT bolt a generic numeric x-y data-chart plot (such as a scatter/line graph with numeric axes) onto a geometric mechanism figure** unless the user explicitly asks for a quantitative response curve — keep every sub-panel strictly geometric/physical!\n"
         "   - Leave pure `#FFFFFF` background, NO outer figure title/number ('图 X'/'Fig. X'), NO `fig.suptitle()`, and NO heavy outer frame.\n"
-        "2. **STRICTLY FORBID Bulky Bottom Equation Boxes (`formula walls`)**:\n"
-        "   - NEVER put a large multi-row bordered equation box at the bottom eating 25–35% of the figure!\n"
-        "   - Instead, place short governing/boundary expressions directly beside their physical arrows or boundaries (e.g., "
+        "2. **STRICTLY FORBID Bulky Equation Walls ANYWHERE (Bottom OR Side, Boxed OR Unboxed!)**:\n"
+        "   - NEVER put a multi-row equation box at the bottom OR a >=3-line stacked formula column/bullet list on the left/right eating 25–35% of the figure!\n"
+        "   - Instead, fill secondary panels with concrete complementary physical geometry (2D zoomed cross-sections, geometric constraint/feasible-domain schematics, control/array topology), place short 1-line governing/boundary expressions directly beside their physical arrows or boundaries (e.g., "
         "`$h(T_\\infty - T_s)$`, `$h_m(C_s - C_\\infty)$`, `$-k\\partial T/\\partial r$`, `$-D\\partial C/\\partial r$`), a concise "
         "1-line symmetry note under the cross-section (`中心对称: $\\partial T/\\partial r = \\partial C/\\partial r = 0$`), and a crisp "
         "single-row bottom legend key for the arrow types.\n"
-        "3. **Strict Sign & Direction Consistency**:\n"
-        "   - Coordinate positive direction (`r`, `\\xi`, `z`), inward vs outward heat/mass/force arrows, and boundary formulas MUST "
+        "3. **Strict Sign, Closed-Loop & Direction Consistency**:\n"
+        "   - Coordinate positive direction (`r`, `\\xi`, `z`), inward vs outward heat/mass/force arrows, action-reaction force pairs (`+F / -F`), and boundary formulas MUST "
         "match the exact sign conventions in `paper/context.md` (`MODEL_DESIGN.md` / `DERIVATION_LEDGER.md`)!\n"
+        "   - Closed magnetic-flux / circulation loops MUST circulate continuously in one consistent sense across BOTH the main view and any zoomed inset (e.g., if the main loop goes DOWN through the right air gap, the zoomed inset of that right gap MUST also point DOWN, NEVER opposing the main loop!).\n"
         "4. **Zero Line-Through-Text, Zero White-Box Cutouts & Crisp Typography**:\n"
         "   - Use `core.figures.plot_utils` (`get_palette('auto')`, `add_clean_callout`, `reserve_headroom`, `save_academic_figure`), clean sans/serif CJK fonts >= 8.5pt.\n"
         "   - **3-Tier Clean Labeling (NEVER punch white rectangular holes through rays, beams, or geometry!)**:\n"
@@ -536,19 +576,60 @@ def build_mechanism_tikz_prompt(
     color_ctx: EffectiveColorContext,
     supports_vision: bool = True,
     repair_feedback: str = "",
+    height_mm: float | None = None,
+    ver_num: int | None = None,
+    has_base_tex: bool = False,
+    has_current_png: bool = False,
+    user_instruction: str = "",
+    regions: Sequence[dict[str, Any]] | None = None,
+    fresh_redesign: bool = False,
 ) -> str:
     """Build a publication-grade XeLaTeX/TikZ prompt fusing rich multi-layer geometry & TeX math with vivid colors (no formula wall)."""
     repair_block = f"\n## Errors to Fix Strictly\n{repair_feedback}\n" if repair_feedback else ""
+    user_block = _format_user_regen_directives(user_instruction, regions)
+    if ver_num is not None:
+        if fresh_redesign:
+            intro = (
+                f"You are creating a BRAND-NEW XeLaTeX/TikZ vector physical/geometric mechanism redesign (Version {ver_num}, "
+                "Nature / SIAM / ASME caliber) covering the exact physical/geometric mechanism in `paper/context.md` with sharper "
+                "multi-layer geometry, exact TeX math, modern sans/Hei editorial labeling, and vivid academic colors.\n\n"
+            )
+        else:
+            intro = (
+                f"You are revising Version {ver_num} of a XeLaTeX/TikZ vector physical/geometric mechanism schematic "
+                "(Nature / SIAM / ASME caliber). Preserve verified symbols, equations, and physical units while faithfully "
+                "applying the user's targeted edits.\n\n"
+            )
+    else:
+        intro = (
+            "You are a mathematical physics illustrator drawing ONE crisp, publication-grade XeLaTeX/TikZ vector mechanism "
+            "schematic (Nature / SIAM / ASME caliber) that combines rich multi-layer physical geometry & exact TeX math with clean, "
+            "modern sans/Hei editorial labeling and vivid academic colors.\n\n"
+        )
+
+    step1_refs: list[str] = ["`paper/context.md`"]
+    if has_base_tex and not fresh_redesign:
+        step1_refs.append("`base_diagram.tex`")
+    if has_current_png and supports_vision and (not fresh_redesign or regions):
+        step1_refs.append("`current_before.png`")
+    step1_line = (
+        f"1. Read {' and '.join(step1_refs)} to capture exact geometry, coordinate symbols, flux directions, and boundary conditions.\n"
+    )
+    height_hint = f" (approximate height ~{height_mm:.1f}mm)" if (height_mm and height_mm > 30.0) else ""
+    palette_summary = (
+        f"- Active scientific palette: '{color_ctx.palette_name}' (id=`{color_ctx.palette_id}`, "
+        f"cmap=`{color_ctx.cmap_id}`, alpha={color_ctx.alpha_pct:g}%), pre-bound by `printtikz.py` to `c1`..`c6`.\n"
+    )
     inspect_step = (
         "5. Open `picture.png` with Read and inspect EVERY arrow, circle, leader line, and label pair for zero collisions.\n"
         if supports_vision
         else "5. Check `printtikz.py` output carefully for font size >= 8.2pt and zero `line_through_text` / `text_overlap` / `text_crowding` errors.\n"
     )
     return (
-        "You are a mathematical physics illustrator drawing ONE crisp, publication-grade XeLaTeX/TikZ vector mechanism "
-        "schematic (Nature / SIAM / ASME caliber) that combines rich multi-layer physical geometry & exact TeX math with clean, "
-        "modern sans/Hei editorial labeling and vivid academic colors.\n\n"
+        f"{intro}"
+        f"{user_block}"
         "## Auto-Injected Vivid Palette Colors & Clean Styles (Predefined by `printtikz.py`)\n"
+        f"{palette_summary}"
         "- Vivid accent strokes & focal highlights: `c1` (primary geometry/structure), `c2` (thermal/flux/force accent), "
         "`c3` (mass/moisture/secondary field accent), `c4`, `c5`, `c6` — USE `c1`/`c2`/`c3` directly for colored labels & flux arrows; "
         "NEVER muddy warm accents into dull brown!\n"
@@ -567,10 +648,9 @@ def build_mechanism_tikz_prompt(
         "   - Organize the layout freely (side-by-side, stacked, or central cutaway with zoomed sub-views — NO fixed left/right requirement!), ensuring the canvas ALWAYS combines: "
         "(i) **concrete physical / geometric / scene cross-section** (for physics/PDE: axial cutaway, length/radius dimensions, symmetry axis, convective arrows; for hazard/environmental/insurance-risk coupling: "
         "concrete cross-section with storm clouds, rainfall, sea-level surge/waves, levee/defense barrier, exposed building/asset silhouette, and directional forcing arrows) "
-        "AND (ii) **zoomed control volume / moving-boundary mapping OR quantitative micro-mechanism** (loss-severity bimodal curve, "
-        "donut coverage gauge, attenuation/feedback arcs) with vivid contrasting flux arrows (`c2`, `c3`) and crisp inline expressions right beside their physical arrows.\n"
-        "   - **STRICTLY FORBID bulky multi-row bottom equation boxes (`eqbox` formula walls)** that eat 25–35% of figure height! "
-        "Keep at most 1 compact unboxed 1-line symmetry/discretization note or 1-row legend key below the geometry — never dump full PDE derivations into a giant bottom box.\n"
+        "AND (ii) **zoomed 2D local cutaway, moving-boundary / geometric constraint schematic, or physical subsystem topology** (e.g. zoomed pole–gap cross-section, feasible-domain stops, threshold gauge dial, or multi-channel array — **do NOT attach a generic numeric x-y data curve plot** unless explicitly requested) with vivid contrasting flux arrows (`c2`, `c3`) and crisp inline expressions right beside their physical arrows.\n"
+        "   - **STRICTLY FORBID bulky multi-row equation walls ANYWHERE (bottom OR side, boxed OR unboxed, >=3 stacked equation lines)** that eat 25–35% of figure area! "
+        "Use secondary panels for zoomed 2D/3D cutaways, geometric constraints, or physical subsystem schematics; keep at most 1 compact unboxed 1-line symmetry/discretization note or 1-row legend key below the geometry — never dump full equation lists onto the canvas.\n"
         "3. **Dedicated Non-Overlapping Zones & Sign Consistency**: Partition the ~14.5cm × 8.2cm canvas cleanly:\n"
         "   - Keep panel headers `(a)` / `(b)` in a clear top header band with >= 0.6cm vertical clearance above all shapes and labels.\n"
         "   - Place geometry in panel centers and push ALL text callouts into dedicated left/right margin lanes with `anchor=east` / "
@@ -583,10 +663,10 @@ def build_mechanism_tikz_prompt(
         "5. **Uniform Typography & Clean Minimal Framing**:\n"
         "   - Keep ALL Chinese & English labels at consistent `\\footnotesize` / `\\small` (>= 8.5pt printed) using `lbl`/`panelt`/`subnote` "
         "with compact inline fractions (`\\tfrac{1}{2}` or `(r_{i+1/2}^2 - r_{i-1/2}^2)/2`). Pure white background, NO outer figure title/number ('图 X' / 'Fig. X'), NO heavy black outer border.\n"
-        f"6. Target printed width ~{width_mm:.0f}mm (13.5–15.0cm TikZ width). `printtikz.py` HARD-FAILS (`STATUS: NEEDS_FIX`) on ANY `line_through_text`, `opaque_label_patch`, `text_overlap`, or `text_crowding` — iterate until `STATUS: PASS`!\n\n"
+        f"6. Target printed width ~{width_mm:.0f}mm{height_hint} (13.5–15.0cm TikZ width). `printtikz.py` HARD-FAILS (`STATUS: NEEDS_FIX`) on ANY `line_through_text`, `opaque_label_patch`, `text_overlap`, or `text_crowding` — iterate until `STATUS: PASS`!\n\n"
         "## Execution Workflow\n"
         "Work strictly inside your current directory.\n"
-        "1. Read `paper/context.md` to capture exact geometry, coordinate symbols, flux directions, and boundary conditions.\n"
+        f"{step1_line}"
         "2. Write concise `plan.md` (explicitly listing x/y coordinate zones for panels, shapes, flux arrows, and left/right label lanes) and `caption.tex` (no '图 X').\n"
         "3. Write rich, clean TikZ code into `diagram.tex` using `panelt`, `lbl`, `subnote`, `leader`, and vivid `c1`/`c2`/`c3`.\n"
         "4. Run `python printtikz.py diagram.tex` via Bash.\n"
@@ -594,6 +674,113 @@ def build_mechanism_tikz_prompt(
         "6. If `STATUS: NEEDS_FIX` or any collision/crowding appears, shift label lanes/anchors immediately and re-run until `STATUS: PASS`. Reply in <= 4 lines.\n\n"
         f"## Target Mechanism Figure\n- Topic: {topic}\n- Section: {section}\n- Caption intent: {caption}\n\n"
         f"Paper context excerpt:\n{context_text[:3000]}\n"
+        f"{repair_block}"
+    )
+
+
+def build_mechanism_svg25d_prompt(
+    *,
+    topic: str,
+    section: str,
+    caption: str,
+    context_text: str,
+    width_mm: float,
+    color_ctx: EffectiveColorContext,
+    height_mm: float | None = None,
+    has_svg25d_guide: bool = True,
+    supports_vision: bool = True,
+    repair_feedback: str = "",
+    ver_num: int | None = None,
+    has_current_png: bool = False,
+    has_current_html: bool = False,
+    user_instruction: str = "",
+    regions: Sequence[dict[str, Any]] | None = None,
+    fresh_redesign: bool = False,
+) -> str:
+    """Build a Flat-3D (2.5D matte isometric HTML+SVG+KaTeX) physical/geometric mechanism schematic prompt."""
+    width_pt = width_mm * _PT_PER_MM
+    target_h_px = 520
+    if height_mm and height_mm > 35.0:
+        target_h_px = max(440, min(640, int(round(960.0 * (height_mm / max(80.0, width_mm))))))
+    repair_block = f"\n## Errors to Fix Strictly\n{repair_feedback}\n" if repair_feedback else ""
+    user_block = _format_user_regen_directives(user_instruction, regions)
+    guide_note = (
+        "1. FIRST read `SVG_25D_CRAFT_GUIDE.md` AND `paper/context.md` in your current directory. "
+        "Adopt the guide's matte flat-2.5D shading recipes, 3-layer DOM structure, and 5 reusable isometric building blocks.\n"
+        if has_svg25d_guide
+        else "1. FIRST read `paper/context.md` thoroughly to lock exact physical dimensions, symbols, boundary signs, and layers.\n"
+    )
+    if ver_num is not None:
+        if fresh_redesign:
+            intro = (
+                f"You are creating a BRAND-NEW Flat-3D (2.5D matte isometric HTML+SVG+KaTeX) redesign (Version {ver_num}) "
+                "of this paper's physical/geometric mechanism schematic (Nature / Science / BioRender editorial vector caliber).\n\n"
+            )
+        else:
+            intro = (
+                f"You are revising Version {ver_num} of a Flat-3D (2.5D matte isometric HTML+SVG+KaTeX) physical/geometric "
+                "mechanism schematic. Preserve verified physics while faithfully applying the user's targeted edits.\n\n"
+            )
+            if has_current_html:
+                guide_note += "   - Also read `current_source.html`" + (" and inspect `current_before.png`" if (has_current_png and supports_vision) else "") + " before editing.\n"
+    else:
+        intro = (
+            "You are a scientific illustrator drawing ONE publication-grade **Flat-3D (2.5D matte isometric HTML + SVG + KaTeX)** "
+            "physical/geometric mechanism schematic (`picture.html`, Nature / Science / BioRender / Illustrator vector caliber).\n\n"
+        )
+
+    inspect_step = (
+        "5. Open `picture.png` with `Read` and audit BOTH visual polish AND physical/geometric plausibility "
+        "(optical reflection angles & perpendicular normals, consistent 30° isometric foreshortening, clean occlusion/cutaway alignment, "
+        "flux/force arrow directions matching equations, and zero label overlap or clipping).\n"
+        if supports_vision
+        else "5. Review all `printpage.py` X-Ray metrics carefully for zero geometry/DOM errors and readable printed fonts.\n"
+    )
+
+    return (
+        f"{intro}"
+        f"{user_block}"
+        "## Flat-3D (2.5D Matte Isometric Multi-Panel Vector) Visual & Physical Standards\n"
+        "1. **Multi-Panel Physical Synthesis — Editorial Matte 2.5D + 2D Zoomed Cutaways (NEVER a Lonely 2.5D Object + Side Formula Wall + Bolted-On Data Curve!)**:\n"
+        "   - Pure `#FFFFFF` canvas, zero outer `'图 X'`/`'Fig. X'` title, and **STRICTLY FORBID drawing 3–5 side-by-side rounded text cards connected by arrows**.\n"
+        "   - **Compose 2–3 complementary physical sub-views** (just like top Nature / ASME multi-panel mechanism plates):\n"
+        "     * **Panel `(a)` Main 2.5D Isometric Assembly / Cutaway** (left ~56–64% or top): focus cleanly on **3–4 core macro structural layers** with 3-face matte shading (`soft`/`light` top, `mid`/`solid` front, `dark` side), thin white fold highlights (`rgba(255,255,255,0.72)`), and soft slate shadow (`#94A3B8`, `opacity: 0.14–0.18`). Do NOT cram 6 nested internal parts + micro flux paths into one crowded isometric block!\n"
+        "     * **Panel `(b)` Complementary 2D Orthographic Zoomed Cross-Section or Local 2.5D Detail** (`<svg data-edit=\"illustration\">`): pull intricate internal details (pole–air-gap–coil closed magnetic loop, internal damper/bellows, radial FV shell, optical truncation boundary, etc.) out into a crystal-clear enlarged cross-section.\n"
+        "     * **Optional Panel `(c)` Physical Constraint / Feasible Domain / Subsystem Topology** (`<svg data-edit=\"illustration\">`): e.g. upper/lower mechanical stops & feasible interval, multi-channel array schematic, or gauge/signal-coupling diagram.\n"
+        "   - **STRICTLY FORBID Formula Walls ANYWHERE (Bottom, Left, OR Right — Boxed OR Unboxed!)**: NEVER stack >=3 lines of standalone equations or bulleted formula lists in a side column or bottom box! Keep equations to concise 1-line inline annotations attached directly beside the physical arrow, gap, or boundary they describe.\n"
+        "   - **Do NOT bolt a generic x-y data curve card onto a geometric mechanism** unless the user explicitly requests a quantitative response curve — prefer a zoomed 2D/3D cross-section or physical constraint sub-view so every panel speaks the same geometric language.\n"
+        "2. **Mandatory Pre-Draw Anti-Clipping & Physical Topology Audit (Write into `plan.md` BEFORE Writing SVG)**:\n"
+        "   - Explicitly record: (a) panel split (`(a)` 2.5D macro vs `(b)/(c)` 2D zoomed cutaway/constraint) + unified 30° isometric axes & consistent ellipse ratio (`ry/rx` ≈ `0.34–0.46`); "
+        "(b) **explicit `z`-elevation (bottom-to-top) + depth (back-to-front) Painter's Order `<g>` list** — ANY supporting/sandwiched part (e.g., an air spring supporting an upper car body, a pillar under a platform) MUST be drawn BEFORE the upper overhanging body and stay cleanly beneath its underside, NEVER painted on top cutting across its front wall! Avoid floating mismatched 2D cutaway windows pasted onto curved cylinders (draw internal detail in panel `(b)` instead); "
+        "(c) **physical direction & closed-loop laws** (reflection angle = incidence angle with perpendicular normal $\\mathbf{n}$; closed magnetic-flux / circulation loops MUST circulate continuously with opposite directions in the two air gaps, NEVER both pointing upward violating $\\nabla\\cdot\\mathbf{B}=0$; action-reaction force pairs like $+F_k / -F_k$ MUST match their stated upward/downward text; gap dimension chains must sum accurately like $h + z_f = h_0$); "
+        "(d) exact parameter symbols/values grounded in `paper/context.md`.\n"
+        "3. **Live Palette Recoloring & 2D Flat Workbench Direct-Editing (ZERO Hardcoded Chromatic Hexes!)**:\n"
+        "   - Style EVERY chromatic fill, stroke, arrow, and SVG `<stop>` with CSS custom properties (`style=\"stop-color: var(--c1-light, ...)\"`, "
+        "`var(--c1)`, `var(--c1-dark)`, `var(--c2)`, `var(--c3)`, `var(--cmap-1..8)`) so switching palettes in Figure Workbench recolors all "
+        "3-face shading and 2D sub-panels instantaneously! Use neutral slate hexes (`#F8FAFC`, `#DCE4EE`, `#CBD5E1`, `#94A3B8`, `#64748B`) only for neutral frames/shadows.\n"
+        "   - Keep the 3-layer flat-editable DOM layout:\n"
+        f"     * `.fig {{ position: relative; width: 960px; height: {target_h_px}px; background: #FFFFFF; overflow: hidden; }}` (NO `@page` rule needed; `printpage.py` scales `.fig` to `{width_mm:.1f}mm` / `{width_pt:.1f}pt`).\n"
+        f"     * Layer 1: full-canvas `<svg class=\"scene\" viewBox=\"0 0 960 {target_h_px}\">` for the main `(a)` 2.5D scene (auto click-passthrough in Workbench).\n"
+        "     * Layer 2: each complementary `(b)` / `(c)` zoomed 2D cross-section, local cutaway, or physical constraint sub-view as a separate `<svg data-edit=\"illustration\">` (flat-draggable in Workbench).\n"
+        "     * Layer 3: panel headers `(a)`/`(b)` and all text/math annotations as HTML `<div class=\"lbl\" data-edit=\"text\">` or `<div class=\"lbl\" data-edit=\"formula\">` "
+        "(and optional compact single-row legend bar `<div class=\"legend-bar\" data-edit=\"card\">`) placed in clean whitespace lanes with hairline dot-ended leaders — "
+        "NEVER opaque white boxes over rays/geometry.\n"
+        "4. **Guaranteed Print-Legible Typography & KaTeX Math**:\n"
+        "   - On a `960px` canvas printed at `160mm`, set `.lbl { font-size: 17px; }`, `.lbl .sub { font-size: 16.5px; }`, and `.katex { font-size: 1.05em !important; }` "
+        "(so body prints >= 7.0pt and KaTeX sub/superscripts print >= 5.5pt, passing `check_pdf_geometry` cleanly).\n"
+        "   - Use `$...$` inline KaTeX for math expressions (auto-rendered offline by `printpage.py`); NEVER write raw ASCII subscripts like `T_c` or `eta_opt` outside `$...$`.\n"
+        "   - Avoid `<feDropShadow>` on `<g>` groups containing text so PDF text stays razor-sharp vectors.\n\n"
+        f"## Active Scientific Color System (Diagram Role Order — Live Linked)\n{_format_color_block(color_ctx, diagram_role_order=True)}\n"
+        "## Execution Workflow\n"
+        "Work strictly inside your current directory.\n"
+        f"{guide_note}"
+        "2. Write concise `plan.md` containing your 4-point physical topology anchor audit and `caption.tex` (concise noun phrase, no '图 X').\n"
+        "3. Write one self-contained HTML+CSS+SVG+KaTeX document into `picture.html`.\n"
+        "4. Run `python printpage.py picture.html` via Bash.\n"
+        f"{inspect_step}"
+        "6. Iterate until `STATUS: PASS` with zero geometry/DOM errors and 100% physical fidelity. Reply in <= 4 lines.\n\n"
+        f"## Target Mechanism Figure\n- Topic: {topic}\n- Section: {section}\n- Caption intent: {caption}\n\n"
+        f"Paper context excerpt (full text in `paper/context.md`):\n{context_text[:3000]}\n"
         f"{repair_block}"
     )
 
@@ -762,7 +949,7 @@ def build_regenerate_diagram_prompt(
         "   Iterate until `STATUS: PASS` (1 page, zero blocking errors, readable printed fonts, zero clipping/overflow).\n"
         "6. Finish with a <=3-line summary of the concrete improvements made.\n\n"
         "## Scientific Color System (Live Palette Linkage)\n"
-        f"{_format_color_block(color_ctx)}\n"
+        f"{_format_color_block(color_ctx, diagram_role_order=True)}\n"
         "## Publication Craft & Editable Standards\n"
         "- Tag editable blocks with `data-edit=\"card|badge|text|formula|illustration|arrow\"` so the Figure Workbench stays lossless.\n"
         "- Strictly NO outer '图 X'/'Fig. X', NO internal pipeline terms (`TASK_CONTRACT`, `DATA_FREEZE`, `U3_DIGEST`), NO truncated `…`.\n\n"

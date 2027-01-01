@@ -19,8 +19,9 @@ from core.mcp_bridge.protocol import ToolSpec, image_and_json_result, json_resul
 from core.mcp_bridge.server import MCPBridgeContext
 from core.runner.latex_runtime import find_xelatex, xelatex_command, xelatex_environment, xelatex_failure
 from core.workspace.latex_packages import ensure_paper_latex_packages_config, load_selected_latex_packages
+from core.workspace.locks import workspace_lock_for
 from lib.gate.checks import cjk_quotes
-from lib.utils.atomic_write import atomic_write_json
+from lib.utils.atomic_write import atomic_write_bytes, atomic_write_json
 from lib.validators import measure_layout
 from lib.validators.latex_references import reference_warnings
 from lib.validators.package_integration import latex_packages_used_in_paper, package_usage_problems
@@ -47,17 +48,10 @@ def _snapshot_paper_dir(ctx: MCPBridgeContext) -> Path | None:
 
 
 def _detect_contest_lang(ctx: MCPBridgeContext) -> str:
-    for cand in (ctx.ws.project_json, ctx.ws.task_contract_json):
-        if not cand.is_file():
-            continue
-        try:
-            data = json.loads(cand.read_text(encoding="utf-8-sig"))
-            prof = data.get("contest_profile") if isinstance(data, dict) else None
-            if isinstance(prof, dict) and prof.get("lang") in ("zh", "en"):
-                return str(prof["lang"])
-        except (OSError, ValueError):
-            pass
-    return "zh"
+    from lib.paper_profile import resolve_contest_identity
+
+    _, lang = resolve_contest_identity(ctx.ws.work_dir, project_json=ctx.ws.project_json, default_lang="zh")
+    return lang
 
 
 def _fix_missing_table_row_breaks(text: str) -> str:
@@ -170,7 +164,7 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
     if not tex_path.is_file():
         return {"ok": False, "error": f"TeX file not found: {tex_file}"}
 
-    xelatex = find_xelatex()
+    xelatex = find_xelatex(ctx.app_paths)
     if not xelatex:
         return {"ok": False, "status": "unavailable", "error": "xelatex executable not found on PATH."}
 
@@ -356,6 +350,23 @@ def _parse_page_selection(spec: str, total_pages: int) -> list[int]:
     return selected[:6]
 
 
+def _is_vision_disabled_in_profile(ctx: MCPBridgeContext) -> bool:
+    """Return True when the effective workspace/global ModelProfile explicitly sets vision.enabled=False."""
+    from core.contracts.schemas import ModelProfile
+
+    ws_prof = getattr(ctx.ws, "model_profile_json", None)
+    app_paths = getattr(ctx, "app_paths", None)
+    global_prof = getattr(app_paths, "model_profile_file", None) if app_paths is not None else None
+    for candidate in (ws_prof, global_prof):
+        if isinstance(candidate, Path) and candidate.is_file():
+            try:
+                profile = ModelProfile.model_validate_json(candidate.read_text(encoding="utf-8-sig"))
+                return not bool(profile.vision.enabled)
+            except (OSError, ValueError):
+                continue
+    return False
+
+
 def handle_check_pdf_page(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.CallToolResult:
     """Render selected PDF pages to PNG, run geometric margin/blank checks, and return native ImageContent blocks."""
     pdf_rel = str(args.get("pdf_path") or "work/paper/main.pdf").strip()
@@ -378,10 +389,15 @@ def handle_check_pdf_page(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.
     checked_pages: list[int] = []
     # During a dedicated review the author inspects the returned page images directly.
     use_vision = not reviewing and bool(args.get("use_vision", True))
+    vision_disabled = _is_vision_disabled_in_profile(ctx) if use_vision else False
     from core.figures.vision_client import make_vision_callback
     from core.figures.vision_ledger import VisionLedger, vision_digest
 
-    vision_fn = make_vision_callback(mode="pdf_page", app_paths=ctx.app_paths, ws=ctx.ws) if use_vision else None
+    vision_fn = (
+        make_vision_callback(mode="pdf_page", app_paths=ctx.app_paths, ws=ctx.ws)
+        if (use_vision and not vision_disabled)
+        else None
+    )
     vision_ledger = VisionLedger(out_dir / "pdf_vision_ledger.json")
     vision_codes: list[int] = []
     visual_findings: list[dict[str, Any]] = []
@@ -394,8 +410,7 @@ def handle_check_pdf_page(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.
             checked_pages.append(pno)
             pix = page.get_pixmap(dpi=dpi)
             img_path = out_dir / f"{pdf_path.stem}_p{pno:02d}.png"
-            pix.save(str(img_path))
-            rendered_paths.append(img_path)
+            png_bytes = pix.tobytes("png")
 
             text = page.get_text("text").strip()
             if len(text) < 20 and len(page.get_images()) == 0:
@@ -416,26 +431,34 @@ def handle_check_pdf_page(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.
                     )
                     break
 
-            if vision_fn is not None:
-                metadata = {"page": pno, "total_pages": total}
-                digest = vision_digest(img_path, vision_fn, "pdf_page", metadata)
-                cached = vision_ledger.lookup(digest)
-                if (cached and cached.get("reviewer") == "pdf_vision" and cached.get("vision_checked")
-                        and cached.get("exit_code") in (0, 1)):
-                    code, findings = cached["exit_code"], cached["issues"]
-                else:
-                    code, findings = vision_fn(img_path, metadata)
-                    if code in (0, 1):
-                        vision_ledger.record(digest=digest, fig_id=f"{pdf_path.stem}_p{pno:02d}",
-                                             exit_code=code, issues=findings, reviewer="pdf_vision", vision_checked=True)
-                vision_codes.append(code)
-                visual_findings.extend({**it, "page": pno} for it in findings)
+            # Serialize per-page PNG extraction and vision review so concurrent read-tool calls
+            # cannot overwrite each other's PNG while hashing or inspecting.
+            with workspace_lock_for(img_path):
+                atomic_write_bytes(img_path, png_bytes, fsync=False)
+                rendered_paths.append(img_path)
+
+                if vision_fn is not None:
+                    metadata = {"page": pno, "total_pages": total}
+                    digest = vision_digest(img_path, vision_fn, "pdf_page", metadata)
+                    cached = vision_ledger.lookup(digest)
+                    if (cached and cached.get("reviewer") == "pdf_vision" and cached.get("vision_checked")
+                            and cached.get("exit_code") in (0, 1)):
+                        code, findings = cached["exit_code"], cached["issues"]
+                    else:
+                        code, findings = vision_fn(img_path, metadata)
+                        if code in (0, 1):
+                            vision_ledger.record(digest=digest, fig_id=f"{pdf_path.stem}_p{pno:02d}",
+                                                 exit_code=code, issues=findings, reviewer="pdf_vision", vision_checked=True)
+                    vision_codes.append(code)
+                    visual_findings.extend({**it, "page": pno} for it in findings)
     mechanical_passed = bool(checked_pages) and not any(i.get("severity", "major") != "info" for i in issues)
     issues.extend(visual_findings)
     if not checked_pages:
         issues.append({"code": "no_pages_selected", "severity": "major", "description": "Select an existing page."})
     if not use_vision:
         vision_status = "not_requested"
+    elif vision_disabled:
+        vision_status = "disabled"
     elif 1 in vision_codes:
         vision_status = "failed"
     elif not vision_codes or 2 in vision_codes:
@@ -490,6 +513,7 @@ def get_tool_specs() -> list[ToolSpec]:
                     "pages": {"type": "string", "default": "1,-1"},
                     "pdf_path": {"type": "string", "default": "work/paper/main.pdf"},
                     "dpi": {"type": "integer", "default": 144},
+                    "use_vision": {"type": "boolean", "default": True},
                 },
             },
             handler=handle_check_pdf_page,

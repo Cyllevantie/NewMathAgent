@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +11,7 @@ from lib.utils.ai_usage import (  # noqa: F401
     describe_model,
     is_ai_tool_bibitem,
 )
+from lib.utils.atomic_write import atomic_write_json
 
 def write_usage_facts(ws_root: Path | str, work_dir: Path | str | None = None) -> Path:
     """Write read-only ground-truth model usage facts to work/config/AI_USAGE_FACTS.json for U5."""
@@ -29,6 +29,5 @@ def write_usage_facts(ws_root: Path | str, work_dir: Path | str | None = None) -
         ),
     }
     target = work / "config" / "AI_USAGE_FACTS.json"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    atomic_write_json(target, payload)
     return target

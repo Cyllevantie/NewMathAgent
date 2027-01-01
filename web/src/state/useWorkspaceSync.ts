@@ -32,7 +32,7 @@ import { STAGES } from "../data/constants";
 import { fmtLocalClock, nowHms } from "../lib/format";
 import { publishLiveThinking, setLiveThinkingTransport } from "../lib/liveThinkingBus";
 import { isStageTodoLog } from "../lib/toolArgs";
-import type { AtlasTemplate, ConfirmCountdownState, StageId, StageLogEntry, WorkItem } from "../types/studio";
+import type { ConfirmCountdownState, StageId, StageLogEntry, WorkItem } from "../types/studio";
 import { repopConfirmOnWork } from "./workActions";
 
 // Keep a bounded recent window in the browser: older lines stay on the server (full=1 fetch on demand).
@@ -125,9 +125,17 @@ export function mergeStageLogs(
     }
     if (rawIncoming.every((l) => typeof l.seq === "number")) {
       // Merge by sequence into a map while preserving existing object references for unchanged rows.
+      const firstInSeq = rawIncoming[0].seq as number;
+      const lastInSeq = rawIncoming[rawIncoming.length - 1].seq as number;
       const bySeq = new Map<number, StageLogEntry>();
       for (const row of existing) {
-        if (typeof row.seq === "number" && row.seq <= afterSeq) bySeq.set(row.seq, row);
+        if (typeof row.seq !== "number") continue;
+        // Preserve already-fetched older history:
+        // - incremental delta (afterSeq > 0): keep rows <= afterSeq
+        // - tail refresh (afterSeq === 0, non-reset): keep rows < firstInSeq so full history isn't truncated back to 120
+        if ((afterSeq > 0 && row.seq <= afterSeq) || (afterSeq === 0 && row.seq < firstInSeq)) {
+          bySeq.set(row.seq, row);
+        }
       }
       for (const raw of rawIncoming) {
         const seq = raw.seq as number;
@@ -139,7 +147,6 @@ export function mergeStageLogs(
           bySeq.set(seq, normalizeIncomingRow(raw));
         }
       }
-      const lastInSeq = rawIncoming[rawIncoming.length - 1].seq as number;
       for (const row of existing) {
         if (typeof row.seq === "number" && row.seq > lastInSeq) bySeq.set(row.seq, row);
       }
@@ -201,7 +208,6 @@ interface UseWorkspaceSyncArgs {
   worksRef: React.MutableRefObject<WorkItem[]>;
   setWorks: React.Dispatch<React.SetStateAction<WorkItem[]>>;
   setActiveWorkId: React.Dispatch<React.SetStateAction<string>>;
-  setAtlasTemplates: React.Dispatch<React.SetStateAction<AtlasTemplate[]>>;
   onOperationEventRef: React.MutableRefObject<(workId: string, eventName: string, data: Record<string, unknown>) => void>;
 }
 
@@ -419,7 +425,6 @@ export function applyWorkspaceSseEvent(
         activeRunId: null,
         stagesDone: item.stagesDone.filter(id => id !== unit),
         messages: [
-          ...errorMsg,
           ...item.messages.map((m) => {
             if (m.type === "steps" && m.live) {
               return {
@@ -434,6 +439,7 @@ export function applyWorkspaceSseEvent(
             }
             return m;
           }),
+          ...errorMsg,
         ],
       };
     }
@@ -551,6 +557,30 @@ export function applyWorkspaceSseEvent(
     };
   }
 
+  if (evName === "patch_undo_failed") {
+    const errText =
+      (typeof data.error === "string" && data.error) ||
+      (typeof data.message === "string" && data.message) ||
+      "撤销修订失败";
+    const patchId = typeof data.patch_id === "string" ? data.patch_id : "";
+    const msgText = patchId ? `**撤销修订失败（${patchId}）**\n\n${errText}` : `**撤销修订失败**\n\n${errText}`;
+    const lastMsg = item.messages[item.messages.length - 1];
+    if (lastMsg && lastMsg.type === "agent" && lastMsg.isError && lastMsg.text === msgText) {
+      return item;
+    }
+    return {
+      ...item,
+      messages: [
+        ...item.messages,
+        {
+          type: "agent" as const,
+          isError: true,
+          text: msgText,
+        },
+      ],
+    };
+  }
+
   if (evName === "status" && typeof data.status === "string") {
     return { ...item, status: data.status as WorkItem["status"] };
   }
@@ -576,7 +606,6 @@ export function useWorkspaceSync({
   worksRef,
   setWorks,
   setActiveWorkId,
-  setAtlasTemplates,
   onOperationEventRef,
 }: UseWorkspaceSyncArgs) {
   const refreshSeqRef = useRef<Map<string, number>>(new Map());
@@ -665,7 +694,7 @@ export function useWorkspaceSync({
       document.removeEventListener("visibilitychange", updateList);
       window.removeEventListener("focus", updateList);
     };
-  }, [setActiveWorkId, setAtlasTemplates, setWorks, worksRef, activeWorkRef]);
+  }, [setActiveWorkId, setWorks, worksRef, activeWorkRef]);
 
   const refreshWorkspaceReview = useCallback((projectId: string) => {
     const pending = reviewRequests.current.get(projectId);
@@ -721,9 +750,8 @@ export function useWorkspaceSync({
         })
         .catch(() => {});
 
-      const [detRes, artRes, figRes, telRes, statusRes, histRes, docRes, revRes] = await Promise.allSettled([
+      const [detRes, figRes, telRes, statusRes, histRes, docRes, revRes] = await Promise.allSettled([
         fetchWorkspaceDetail(projectId),
-        fetchWorkspaceArtifacts(projectId),
         figPromise,
         fetchCacheTelemetry(projectId),
         fetchWorkspaceStatus(projectId),
@@ -731,6 +759,10 @@ export function useWorkspaceSync({
         fetchWorkspaceDocuments(projectId),
         fetchWorkspaceRevisions(projectId),
       ]);
+      const fallbackArtifacts =
+        docRes.status === "rejected"
+          ? await fetchWorkspaceArtifacts(projectId).catch(() => [])
+          : [];
       if (refreshSeqRef.current.get(projectId) !== nextSeq) return;
       if ([detRes, figRes, telRes, statusRes, histRes, docRes, revRes].some(r => r.status === "rejected")) {
         incompleteRef.current.add(projectId);
@@ -744,12 +776,12 @@ export function useWorkspaceSync({
       }
       setDetailStatusByWork((prev) => ({
         ...prev,
-        [projectId]: [artRes, figRes, histRes, docRes, revRes].some((result) => result.status === "rejected") ? "error" : "ready",
+        [projectId]: [figRes, histRes, docRes, revRes].some((result) => result.status === "rejected") ? "error" : "ready",
       }));
       const hydrated = workspaceMetaToWorkItem(
         detail.workspace,
         detail,
-        artRes.status === "fulfilled" ? artRes.value : [],
+        fallbackArtifacts,
         figRes.status === "fulfilled" ? figRes.value : [],
         telRes.status === "fulfilled" ? telRes.value : null,
         statusRes.status === "fulfilled" ? statusRes.value : null,
@@ -893,6 +925,7 @@ export function useWorkspaceSync({
         if (
           evName === "operation_started" ||
           evName === "operation_progress" ||
+          evName === "operation_cancel_requested" ||
           evName === "operation_completed" ||
           evName === "operation_cancelled" ||
           evName === "operation_failed"
@@ -922,14 +955,24 @@ export function useWorkspaceSync({
           evName === "workflow_done" ||
           evName === "focus_patch_result" ||
           evName === "figure_patched" ||
+          evName === "figure_regenerated" ||
           (evName === "direct_patch_status" &&
             typeof data.status === "string" &&
             ["completed", "failed", "cancelled"].includes(data.status)) ||
           evName === "patch_undone" ||
+          evName === "patch_undo_failed" ||
           evName === "figure_adopted" ||
           evName === "deliverables_packaged"
         ) {
-          refreshBackendWorkspace(w.id).catch(() => {});
+          // Fetch versions BEFORE refreshing so a write landing mid-refresh never gets masked by advancing the watermark.
+          void fetchWorkspaceVersions(w.id)
+            .then((v) => {
+              if (!cancelled) versions = v;
+            })
+            .catch(() => {})
+            .finally(() => {
+              if (!cancelled) void refreshBackendWorkspace(w.id).catch(() => {});
+            });
         }
 
         if (
@@ -987,17 +1030,19 @@ export function useWorkspaceSync({
       if (!busy) lastIdleSyncAt = Date.now();
       try {
         if (!versions.workflow) {
-          // On initial sync, run versions + full fast refresh in parallel to eliminate a sequential round-trip.
-          const [verRes] = await Promise.allSettled([fetchWorkspaceVersions(w.id), refreshBackendWorkspace(w.id)]);
+          // Capture versions watermark BEFORE refreshing so concurrent mutations during refresh are still detected on the next poll.
+          const preVer = await fetchWorkspaceVersions(w.id).catch(() => null);
           if (cancelled) return;
-          if (verRes.status === "fulfilled") versions = verRes.value;
+          await refreshBackendWorkspace(w.id);
+          if (cancelled) return;
+          if (preVer) versions = preVer;
           return;
         }
         const next = await fetchWorkspaceVersions(w.id);
         if (cancelled) return;
         if (versions.workflow !== next.workflow || incompleteRef.current.has(w.id)) {
           await refreshBackendWorkspace(w.id);
-          versions = next;
+          if (!cancelled) versions = next;
           return;
         }
         const seq = refreshSeqRef.current.get(w.id);

@@ -40,6 +40,7 @@ BODY_PDF = "正文.pdf"
 DEMO_HTML = "demo.html"
 MANUAL = "运行说明.md"
 AI_TOOLS_PDF = "AI工具使用详情.pdf"
+AI_TOOLS_PDF_EN = "AI_Usage_Statement.pdf"
 
 FIXED_SOURCES = {
     DEMO_HTML: "demo/demo.html",
@@ -181,6 +182,7 @@ def ai_pdf_name(root: Path | str) -> str:
         inferred = _format_submission_name(root, "{problem}{team}ai.pdf", ".pdf")
         if inferred:
             return inferred
+        return AI_TOOLS_PDF_EN
     return AI_TOOLS_PDF
 
 

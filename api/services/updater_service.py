@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_REPO_URL = "https://github.com/Cyllevantie/NewMathAgent.git"
 DEFAULT_BRANCH = "V3.0-zcode"
+MAX_UPDATE_BACKUPS = 3
 _CHECK_CACHE_TTL_S = 45.0
 _GITHUB_URL_RE = re.compile(
     r"(?:github\.com[:/])([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$",
@@ -450,6 +451,61 @@ def _snapshot_user_config(paths: AppPaths, backup_dir: Path) -> None:
         shutil.copytree(paths.config_dir, backup_dir / "config", dirs_exist_ok=True)
 
 
+def _prune_old_update_backups(
+    backup_root: Path,
+    *,
+    keep: int = MAX_UPDATE_BACKUPS,
+    protect: Path | None = None,
+) -> list[Path]:
+    """Retain only the newest `keep` backup directories under `backup_root`.
+
+    Removing stale snapshots caps plaintext `.env` backup accumulation on disk
+    without ever failing an update when a Windows file lock prevents deletion.
+    """
+    if not backup_root.is_dir():
+        return []
+    limit = max(0, int(keep))
+    try:
+        candidates = [p for p in backup_root.iterdir() if p.is_dir() and not p.is_symlink()]
+    except OSError:
+        logger.warning("Could not list update backup directory %s", backup_root, exc_info=True)
+        return []
+    if len(candidates) <= limit:
+        return []
+
+    def _sort_key(path: Path) -> tuple[int, str]:
+        try:
+            mtime_ns = path.stat().st_mtime_ns
+        except OSError:
+            mtime_ns = 0
+        return (mtime_ns, path.name)
+
+    ordered = sorted(candidates, key=_sort_key, reverse=True)
+    protected_resolved = protect.resolve() if protect is not None else None
+    kept: list[Path] = []
+    if protected_resolved is not None and limit > 0:
+        for path in ordered:
+            if path.resolve() == protected_resolved:
+                kept.append(path)
+                break
+    for path in ordered:
+        if len(kept) >= limit:
+            break
+        if path not in kept:
+            kept.append(path)
+    kept_set = set(kept)
+    removed: list[Path] = []
+    for old_dir in ordered:
+        if old_dir in kept_set:
+            continue
+        try:
+            shutil.rmtree(old_dir)
+            removed.append(old_dir)
+        except OSError:
+            logger.warning("Could not remove old update backup %s", old_dir, exc_info=True)
+    return removed
+
+
 def _clone_branch_to_staging(
     remote_url: str,
     owner: str,
@@ -499,7 +555,14 @@ def _clone_branch_to_staging(
     return top_dirs[0], "", ""
 
 
-def _rebuild_frontend_bundle(app_root: Path) -> tuple[bool, str]:
+def _rebuild_frontend_bundle(
+    app_root: Path,
+    *,
+    proxy: ProxyConfig | None = None,
+    cancel_event: threading.Event | None = None,
+    on_process_start: Any = None,
+    on_process_exit: Any = None,
+) -> tuple[bool, str]:
     """Rebuild web/dist when pnpm or npm is available so updated frontend takes effect immediately."""
     web_dir = app_root / "web"
     if not (web_dir / "package.json").is_file():
@@ -530,17 +593,49 @@ def _rebuild_frontend_bundle(app_root: Path) -> tuple[bool, str]:
     except (OSError, ValueError):
         needs_install = not modules.is_dir()
 
+    env = dict(os.environ)
+    if proxy is not None:
+        env = apply_proxy_env(env, proxy)
+
     if needs_install:
         install_cmd = [pm_exe, "install"]
         if pm_name == "pnpm" and (web_dir / "pnpm-lock.yaml").is_file():
             install_cmd.append("--frozen-lockfile")
-        p_inst = subprocess.run(install_cmd, cwd=str(web_dir), capture_output=True, text=True, timeout=300, check=False)
-        if p_inst.returncode != 0:
-            return False, f"{pm_name} install 失败（退出码 {p_inst.returncode}）"
+        try:
+            rc_inst, _out_inst, _err_inst = run_cancellable_subprocess(
+                install_cmd,
+                cwd=web_dir,
+                env=env,
+                timeout_s=300.0,
+                cancel_event=cancel_event,
+                on_process_start=on_process_start,
+                on_process_exit=on_process_exit,
+                cancel_message="前端依赖安装已取消",
+            )
+        except subprocess.TimeoutExpired:
+            return False, f"{pm_name} install 超时（300 秒）"
+        except OSError as exc:
+            return False, f"{pm_name} install 启动失败：{exc}"
+        if rc_inst != 0:
+            return False, f"{pm_name} install 失败（退出码 {rc_inst}）"
 
-    p_build = subprocess.run([pm_exe, "run", "build"], cwd=str(web_dir), capture_output=True, text=True, timeout=300, check=False)
-    if p_build.returncode != 0:
-        return False, f"{pm_name} run build 失败（退出码 {p_build.returncode}）"
+    try:
+        rc_build, _out_build, _err_build = run_cancellable_subprocess(
+            [pm_exe, "run", "build"],
+            cwd=web_dir,
+            env=env,
+            timeout_s=300.0,
+            cancel_event=cancel_event,
+            on_process_start=on_process_start,
+            on_process_exit=on_process_exit,
+            cancel_message="前端构建已取消",
+        )
+    except subprocess.TimeoutExpired:
+        return False, f"{pm_name} run build 超时（300 秒）"
+    except OSError as exc:
+        return False, f"{pm_name} run build 启动失败：{exc}"
+    if rc_build != 0:
+        return False, f"{pm_name} run build 失败（退出码 {rc_build}）"
     return True, f"已使用 {pm_name} 重新构建前端静态产物"
 
 
@@ -556,16 +651,21 @@ def apply_update(
 
     op = None
     try:
-        active_tasks = (
-            coordinator.list_active_tasks()
-            if coordinator is not None and hasattr(coordinator, "list_active_tasks")
-            else []
-        )
-        if active_tasks:
-            raise ActiveTaskConflictError(active_tasks)
-
-        if coordinator is not None and hasattr(coordinator, "begin_operation"):
-            op = coordinator.begin_operation("__global__", "system_update", exclusive=True, emit_sse=False)
+        if coordinator is not None:
+            if hasattr(coordinator, "begin_global_exclusive_operation"):
+                op, active_tasks = coordinator.begin_global_exclusive_operation("system_update", emit_sse=False)
+                if active_tasks:
+                    raise ActiveTaskConflictError(active_tasks)
+            else:
+                active_tasks = (
+                    coordinator.list_active_tasks()
+                    if hasattr(coordinator, "list_active_tasks")
+                    else []
+                )
+                if active_tasks:
+                    raise ActiveTaskConflictError(active_tasks)
+                if hasattr(coordinator, "begin_operation"):
+                    op = coordinator.begin_operation("__global__", "system_update", exclusive=True, emit_sse=False)
 
         profile = load_model_profile(paths)
         info = _detect_local_repo_info(paths)
@@ -574,8 +674,10 @@ def apply_update(
         old_sha = info["local_sha"]
 
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-        backup_dir = paths.root / ".nma_update_backups" / stamp
+        backup_root = paths.root / ".nma_update_backups"
+        backup_dir = backup_root / stamp
         _snapshot_user_config(paths, backup_dir)
+        _prune_old_update_backups(backup_root, keep=MAX_UPDATE_BACKUPS, protect=backup_dir)
 
         old_tracked: set[str] = set()
         if info["is_git_repo"]:
@@ -643,15 +745,38 @@ def apply_update(
                     except OSError:
                         logger.warning("Could not remove obsolete file %s", stale_path)
 
-        # Synchronize git HEAD/index cleanly without touching ignored workspaces/config/.env.
+        # Synchronize git HEAD/index cleanly to the exact copied commit without touching ignored workspaces/config/.env.
         if info["is_git_repo"]:
             r_fetch = _run_git(["fetch", "--no-tags", "origin", branch], paths.root, proxy=profile.proxy, timeout_s=45.0)
             if r_fetch.returncode == 0:
-                r_reset = _run_git(["reset", "--mixed", f"origin/{branch}"], paths.root, timeout_s=20.0)
-                if r_reset.returncode == 0:
-                    r_head = _run_git(["log", "-1", "--format=%H%x1f%s"], paths.root, timeout_s=10)
-                    if r_head.returncode == 0 and "\x1f" in r_head.stdout:
-                        new_sha, new_message = [p.strip() for p in r_head.stdout.strip().split("\x1f", 1)]
+                target_ref = ""
+                if clone_sha:
+                    r_verify = _run_git(["cat-file", "-e", f"{clone_sha}^{{commit}}"], paths.root, timeout_s=10.0)
+                    if r_verify.returncode == 0:
+                        target_ref = clone_sha
+                    else:
+                        r_fetch_sha = _run_git(
+                            ["fetch", "--no-tags", "origin", clone_sha],
+                            paths.root,
+                            proxy=profile.proxy,
+                            timeout_s=45.0,
+                        )
+                        if r_fetch_sha.returncode == 0:
+                            r_verify2 = _run_git(
+                                ["cat-file", "-e", f"{clone_sha}^{{commit}}"], paths.root, timeout_s=10.0
+                            )
+                            if r_verify2.returncode == 0:
+                                target_ref = clone_sha
+                else:
+                    r_fh = _run_git(["rev-parse", "--verify", "FETCH_HEAD^{commit}"], paths.root, timeout_s=10.0)
+                    if r_fh.returncode == 0 and r_fh.stdout.strip():
+                        target_ref = r_fh.stdout.strip()
+                if target_ref:
+                    r_reset = _run_git(["reset", "--mixed", target_ref], paths.root, timeout_s=20.0)
+                    if r_reset.returncode == 0:
+                        r_head = _run_git(["log", "-1", "--format=%H%x1f%s"], paths.root, timeout_s=10)
+                        if r_head.returncode == 0 and "\x1f" in r_head.stdout:
+                            new_sha, new_message = [p.strip() for p in r_head.stdout.strip().split("\x1f", 1)]
 
         atomic_write_json(
             paths.version_state_file,
@@ -668,7 +793,13 @@ def apply_update(
         web_rebuilt = False
         web_note = ""
         if rebuild_web and (web_changed or not (paths.web_dist_dir / "index.html").is_file()):
-            web_rebuilt, web_note = _rebuild_frontend_bundle(paths.root)
+            web_rebuilt, web_note = _rebuild_frontend_bundle(
+                paths.root,
+                proxy=profile.proxy,
+                cancel_event=op.cancel_event if op is not None else None,
+                on_process_start=op.register_pid if op is not None else None,
+                on_process_exit=op.unregister_pid if op is not None else None,
+            )
 
         with _CACHE_LOCK:
             _CHECK_CACHE.pop(str(paths.root.resolve()), None)
@@ -701,6 +832,9 @@ def apply_update(
     except Exception:
         if coordinator is not None and op is not None:
             coordinator.end_operation(op, ok=False, emit_sse=False)
+            op = None
         raise
     finally:
+        if coordinator is not None and op is not None:
+            coordinator.end_operation(op, ok=False, emit_sse=False)
         _UPDATE_LOCK.release()

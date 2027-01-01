@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import hashlib
-import json
 from pathlib import Path
 from typing import Iterable
 
 from core.contracts.schemas import DecisionsLedger, RepairTicket, utc_now_iso
+from core.contracts.state_io import load_validated_json
 from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_bytes
 
@@ -23,12 +23,7 @@ def _sha256_short(path: Path) -> str:
 
 
 def _load_decisions(ws: WorkspacePaths) -> DecisionsLedger:
-    if not ws.decisions_json.is_file():
-        return DecisionsLedger()
-    try:
-        return DecisionsLedger.model_validate(json.loads(ws.decisions_json.read_text(encoding="utf-8")))
-    except (OSError, ValueError):
-        return DecisionsLedger()
+    return load_validated_json(ws.decisions_json, DecisionsLedger, default_factory=DecisionsLedger)
 
 
 def build_handoff_packet(

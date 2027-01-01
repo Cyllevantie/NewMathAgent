@@ -5,16 +5,13 @@ import { profileResponseToSettings, settingsToBackendProfile } from "../api/adap
 import {
   createModelCardApi,
   deleteModelCardApi,
-  discoverProviderModels,
   fetchModelCards,
   fetchModelProfile,
   fetchStudioSettings,
   fetchWorkspaceModelProfile,
-  previewModelProfile,
   saveModelProfile,
   saveStudioSettings,
   saveWorkspaceModelProfile,
-  testModelConnection,
   updateModelCardApi,
   type BackendModelProfile,
   type BackendModelProfileResponse,
@@ -22,11 +19,8 @@ import {
 } from "../api/client";
 import { createDefaultRouteOverrides, DEFAULT_MODEL_SETTINGS, GATE_ROLES, STAGES } from "../data/constants";
 import type {
-  ApiType,
   ConfirmMode,
-  ConnStatusBadge,
   EffortLevel,
-  EffortResolutionInfo,
   ModelCardItem,
   ModelSettings,
   RouteSlot,
@@ -217,172 +211,6 @@ export function useSettingsState(showToast: (msg: string) => void) {
     };
   }, [refreshModelCards, refreshModelProfile]);
 
-  const patchSlotState = useCallback(
-    (
-      routeSlot: RouteSlot | undefined,
-      patch: { connStatus?: ConnStatusBadge | null; fetchedModels?: string[]; fetchedListOpen?: boolean },
-    ) => {
-      if (!routeSlot) {
-        setModelSettings((prev) => ({
-          ...prev,
-          ...(patch.connStatus !== undefined ? { connStatus: patch.connStatus } : {}),
-          ...(patch.fetchedModels !== undefined ? { fetchedModels: patch.fetchedModels } : {}),
-          ...(patch.fetchedListOpen !== undefined ? { fetchedListOpen: patch.fetchedListOpen } : {}),
-        }));
-        return;
-      }
-      setModelSettings((prev) => ({
-        ...prev,
-        routeOverrides: {
-          ...prev.routeOverrides,
-          [routeSlot]: {
-            ...prev.routeOverrides[routeSlot],
-            ...(patch.connStatus !== undefined ? { connStatus: patch.connStatus } : {}),
-            ...(patch.fetchedModels !== undefined ? { fetchedModels: patch.fetchedModels } : {}),
-          },
-        },
-      }));
-    },
-    [],
-  );
-
-  const runConnectionTest = useCallback(
-    async (params: {
-      baseUrl: string;
-      apiType: ApiType;
-      modelId: string;
-      apiKey?: string;
-      routeSlot?: RouteSlot;
-      cardId?: string;
-    }) => {
-      const url = params.baseUrl.trim();
-      if (!url) {
-        patchSlotState(params.routeSlot, { connStatus: { cls: "badge-yellow", text: "请先填写请求地址" } });
-        showToast("请先填写请求地址 (Base URL)");
-        return;
-      }
-      const started = performance.now();
-      try {
-        const res = await testModelConnection({
-          baseUrl: url,
-          apiType: params.apiType,
-          modelId: params.modelId.trim() || modelSettingsRef.current.primaryModel,
-          apiKey: params.apiKey,
-          routeSlot: params.routeSlot,
-          cardId: params.cardId,
-        });
-        const ms = Math.max(12, Math.round(performance.now() - started));
-        if (res.ok) {
-          patchSlotState(params.routeSlot, { connStatus: { cls: "badge-green", text: `连通正常 · ${ms}ms` } });
-          showToast(`接口连通正常（${ms}ms）`);
-        } else {
-          const msg = formatProviderError(res.error || "", "连接校验未通过，请检查地址、密钥与模型 ID");
-          patchSlotState(params.routeSlot, { connStatus: { cls: "badge-yellow", text: msg } });
-          showToast(msg);
-        }
-      } catch (err) {
-        const msg = formatProviderError(err instanceof Error ? err.message : "", "无法连接到本地服务");
-        patchSlotState(params.routeSlot, { connStatus: { cls: "badge-yellow", text: msg } });
-        showToast(msg);
-      }
-    },
-    [patchSlotState, showToast],
-  );
-
-  const runFetchModels = useCallback(
-    async (params: { baseUrl: string; apiType: ApiType; apiKey?: string; routeSlot?: RouteSlot; cardId?: string }) => {
-      const url = params.baseUrl.trim();
-      if (!url) {
-        patchSlotState(params.routeSlot, {
-          fetchedModels: [],
-          fetchedListOpen: false,
-          connStatus: { cls: "badge-yellow", text: "请先填写请求地址" },
-        });
-        showToast("请先填写请求地址 (Base URL)");
-        return;
-      }
-      try {
-        const res = await discoverProviderModels({
-          baseUrl: url,
-          apiType: params.apiType,
-          apiKey: params.apiKey,
-          routeSlot: params.routeSlot,
-          cardId: params.cardId,
-        });
-        if (res.ok && res.models.length > 0) {
-          const uniq = Array.from(new Set(res.models));
-          const curStatus = params.routeSlot
-            ? modelSettingsRef.current.routeOverrides[params.routeSlot]?.connStatus
-            : modelSettingsRef.current.connStatus;
-          patchSlotState(params.routeSlot, {
-            fetchedModels: uniq,
-            fetchedListOpen: true,
-            connStatus: curStatus?.cls === "badge-green" ? curStatus : null,
-          });
-          showToast(`已从接口获取 ${uniq.length} 个模型`);
-          return;
-        }
-        if (res.ok) {
-          patchSlotState(params.routeSlot, {
-            fetchedModels: [],
-            fetchedListOpen: false,
-            connStatus: { cls: "badge-yellow", text: "接口未返回可用模型" },
-          });
-          showToast("接口已响应但未返回可用模型，可手动输入模型 ID");
-          return;
-        }
-        const msg = formatProviderError(res.error || "", "获取模型列表失败，请检查地址、协议与 API Key");
-        patchSlotState(params.routeSlot, {
-          fetchedModels: [],
-          fetchedListOpen: false,
-          connStatus: { cls: "badge-yellow", text: msg },
-        });
-        showToast(`获取模型列表失败：${msg}`);
-      } catch (err) {
-        const msg = formatProviderError(err instanceof Error ? err.message : "", "获取模型列表失败");
-        patchSlotState(params.routeSlot, {
-          fetchedModels: [],
-          fetchedListOpen: false,
-          connStatus: { cls: "badge-yellow", text: msg },
-        });
-        showToast(`获取模型列表失败：${msg}`);
-      }
-    },
-    [patchSlotState, showToast],
-  );
-
-  const toggleFetchedListOpen = useCallback(() => {
-    setModelSettings((prev) => ({ ...prev, fetchedListOpen: !prev.fetchedListOpen }));
-  }, []);
-
-  const resetRecommendedEfforts = useCallback(() => {
-    setModelSettings((prev) => ({
-      ...prev,
-      chatSubagentEffort: "medium",
-      stageEfforts: { ...prev.stageEfforts, ...recommendedUnitEfforts },
-      gateEfforts: { ...prev.gateEfforts, ...recommendedRoleEfforts },
-    }));
-    showToast("已恢复推荐推理复杂度");
-  }, [recommendedRoleEfforts, recommendedUnitEfforts, showToast]);
-
-  const previewDraftEfforts = useCallback(
-    async (
-      draftSettings: ModelSettings,
-    ): Promise<{ effortResolutions: Record<string, EffortResolutionInfo>; supportedLevels: string[] } | null> => {
-      try {
-        const backendPayload = settingsToBackendProfile(draftSettings, backendProfileRef.current);
-        const resp = await previewModelProfile(backendPayload);
-        return {
-          effortResolutions: resp.effort_resolutions || {},
-          supportedLevels: resp.supported_levels || [],
-        };
-      } catch {
-        return null;
-      }
-    },
-    [],
-  );
-
   const createModelCard = useCallback(
     async (payload: ModelCardSavePayload): Promise<ModelCardItem | null> => {
       try {
@@ -567,7 +395,7 @@ export function useSettingsState(showToast: (msg: string) => void) {
       showToast(options?.successToast || "已保存到当前工作区");
       return true;
     },
-    [applyWorkspaceProfileResponse, defaultOutputDir, refreshModelCards, showToast],
+    [applyWorkspaceProfileResponse, refreshModelCards, showToast],
   );
 
   return useMemo(
@@ -576,7 +404,6 @@ export function useSettingsState(showToast: (msg: string) => void) {
       openSettings,
       closeSettings,
       defaultOutputDir,
-      setDefaultOutputDir,
       defaultContest,
       defaultConfirmMode,
       modelSettings,
@@ -587,19 +414,13 @@ export function useSettingsState(showToast: (msg: string) => void) {
       saveWorkspaceSettings,
       modelCards,
       refreshModelCards,
-      refreshModelProfile,
       createModelCard,
       updateModelCard,
       removeModelCard,
-      previewDraftEfforts,
       buildBackendProfile,
       recommendedUnitEfforts,
       recommendedRoleEfforts,
       saveAllSettings,
-      resetRecommendedEfforts,
-      runConnectionTest,
-      runFetchModels,
-      toggleFetchedListOpen,
     }),
     [
       applyWorkspaceProfileResponse,
@@ -612,20 +433,14 @@ export function useSettingsState(showToast: (msg: string) => void) {
       modelCards,
       modelSettings,
       openSettings,
-      previewDraftEfforts,
       recommendedRoleEfforts,
       recommendedUnitEfforts,
       refreshModelCards,
-      refreshModelProfile,
       refreshWorkspaceModelProfile,
       removeModelCard,
-      resetRecommendedEfforts,
-      runConnectionTest,
-      runFetchModels,
       saveAllSettings,
       saveWorkspaceSettings,
       settingsOpen,
-      toggleFetchedListOpen,
       updateModelCard,
       workspaceProfiles,
     ],

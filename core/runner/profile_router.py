@@ -524,7 +524,7 @@ def resolve_unit_route(
         effort = EffortResolution(
             target=role_key,
             recommended=RECOMMENDED_EFFORT_BY_ROLE.get(role_key, "medium"),
-            configured=effort_override,
+            configured=_normalize_effort_literal(effort_override),
             effective=_normalize_effort_literal(eff_raw),
             supported_levels=list(caps.supported_levels),
             mapped=mapped,
@@ -621,6 +621,17 @@ def resolve_figure_artist_route(
         if engine_mode == "stock_fallback"
         else physical_window
     )
+    mode = profile.compact.mode if engine_mode == "custom" else "native"
+    compact_runtime = CompactRuntimeConfig(
+        enabled=profile.compact.enabled and hard_threshold > 0,
+        mode=mode if hard_threshold else "off",
+        hard_threshold_tokens=hard_threshold or None,
+        live_cut_min_tokens=_live_cut_start(profile, provider, physical_window, hard_threshold),
+        keep_rounds=profile.compact.keep_rounds,
+        pointer_tokens=profile.compact.pointer_tokens,
+        shadow_dir=base.compact.shadow_dir,
+        pin_anchors_file=base.compact.pin_anchors_file,
+    )
     return ResolvedUnitRoute(
         unit="U4",
         role=artist_id,
@@ -631,7 +642,7 @@ def resolve_figure_artist_route(
         physical_window=physical_window,
         effective_context_window=effective_window,
         hard_threshold=hard_threshold,
-        compact=base.compact,
+        compact=compact_runtime,
     )
 
 

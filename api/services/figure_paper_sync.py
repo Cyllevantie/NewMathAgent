@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -21,15 +22,76 @@ from typing import Any
 from core.runner.runtime_config import runtime_python
 from core.runner.latex_runtime import find_xelatex, xelatex_command, xelatex_environment, xelatex_failure
 from core.workspace.latex_packages import ensure_paper_latex_packages_config
+from core.workspace.paths import WorkspacePaths, WorkspacePathViolationError
 from lib.validators.package_integration import package_usage_problems
 
 _PAPERFIGURE_RE = re.compile(r"\\(?:paperfigure|paperfigurehere|appfigure)\s*(?:\[[^\]]*\])?\s*\{([^}]+)\}")
 _INCLUDEGRAPHICS_RE = re.compile(r"\\includegraphics\s*(?:\[[^\]]*\])?\s*\{figures/([^}]+)\}")
-_SYNC_LOCK = threading.Lock()
+_SYNC_LOCKS_GUARD = threading.Lock()
+_WORKSPACE_SYNC_LOCKS: dict[str, threading.RLock] = {}
+
+_SECRET_ENV_EXACT: frozenset[str] = frozenset(
+    {
+        "ANTHROPIC_AUTH_TOKEN",
+        "ANTHROPIC_API_KEY",
+        "OPENAI_API_KEY",
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
+        "DEEPSEEK_API_KEY",
+        "ZCODE_API_KEY",
+        "VISION_API_KEY",
+        "VISION_SECONDARY_API_KEY",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN",
+        "GITHUB_TOKEN",
+        "GH_TOKEN",
+    }
+)
+_SECRET_ENV_SUFFIXES: tuple[str, ...] = (
+    "_API_KEY",
+    "_AUTH_TOKEN",
+    "_ACCESS_TOKEN",
+    "_SECRET_KEY",
+    "_SECRET",
+    "_TOKEN",
+)
+
+
+def _sanitized_generator_env() -> dict[str, str]:
+    """Return a subprocess environment stripped of API keys/tokens with UTF-8 and headless Agg enabled."""
+    env: dict[str, str] = {}
+    for key, value in os.environ.items():
+        upper = key.upper()
+        if upper in _SECRET_ENV_EXACT or upper.endswith(_SECRET_ENV_SUFFIXES):
+            continue
+        env[key] = value
+    env["PYTHONUTF8"] = "1"
+    env["MPLBACKEND"] = "Agg"
+    return env
+
+
+def _safe_within_dir(ws: Any, candidate: Path | str, parent: Path) -> Path:
+    """Validate candidate stays strictly within parent using WorkspacePaths.ensure_within_dir."""
+    if hasattr(ws, "ensure_within_dir"):
+        return ws.ensure_within_dir(candidate, parent)
+    return WorkspacePaths(parent).ensure_within_dir(candidate, parent)
+
+
+def workspace_sync_lock(ws: Any) -> threading.RLock:
+    """Return a per-workspace reentrant lock so paper compiles in workspace A never block workspace B."""
+    key = str(Path(getattr(ws, "root", ws)).resolve())
+    with _SYNC_LOCKS_GUARD:
+        lock = _WORKSPACE_SYNC_LOCKS.get(key)
+        if lock is None:
+            lock = threading.RLock()
+            _WORKSPACE_SYNC_LOCKS[key] = lock
+        return lock
 
 
 def _strip_comments(text: str) -> str:
-    return re.sub(r"(?<!\\)%.*", "", text)
+    from lib.utils.tex import strip_tex_comments
+
+    return strip_tex_comments(text)
 
 
 def _paper_includes(ws: Any) -> set[str]:
@@ -189,6 +251,28 @@ def _republish_deliverables(ws: Any) -> list[str]:
     return notes
 
 
+def _restore_backups(backups: list[tuple[Path, bytes | None]]) -> None:
+    """Restore backed-up paper figure files after a generator or XeLaTeX failure."""
+    for dst_b, content_b in backups:
+        try:
+            if content_b is None:
+                dst_b.unlink(missing_ok=True)
+            elif not dst_b.is_file() or dst_b.read_bytes() != content_b:
+                dst_b.write_bytes(content_b)
+        except OSError:
+            pass
+
+
+def run_xelatex(paper_dir: Path) -> tuple[bool, str]:
+    """Run two XeLaTeX passes on paper_dir/main.tex and return `(ok, error_message)`."""
+    return _run_xelatex(paper_dir)
+
+
+def republish_deliverables(ws: Any) -> list[str]:
+    """Repackage deliverables and mirror to external output_dir if configured."""
+    return _republish_deliverables(ws)
+
+
 def sync_figure_to_paper(ws: Any, fig_id: str) -> dict[str, Any]:
     """Copy the active figure version into every paper include, recompile and republish."""
     source_pdf = Path(ws.figures_dir) / f"{fig_id}.pdf"
@@ -199,50 +283,78 @@ def sync_figure_to_paper(ws: Any, fig_id: str) -> dict[str, Any]:
         return {"paper_synced": False, "note": "未找到当前图版本 PDF，论文源图未同步。"}
     if not paper_fig_dir.is_dir():
         return {"paper_synced": False, "note": "论文缺少 figures/ 目录，未同步新图。"}
-    try:
-        from core.orchestrator.run_lock import inspect_run_lock
-        lock = inspect_run_lock(ws)
-        if lock.locked and not lock.stale:
-            return {"paper_synced": False, "note": "工作区运行中，暂未同步论文源图；阶段结束后请重试。"}
-    except Exception:  # noqa: BLE001
-        if Path(ws.run_lock_file).exists():
-            return {"paper_synced": False, "note": "工作区运行中，暂未同步论文源图；阶段结束后请重试。"}
     includes = match_paper_includes(ws, fig_id)
     if not includes:
         return {"paper_synced": False, "note": f"论文正文未引用图件 {fig_id}，无需同步。"}
 
-    with _SYNC_LOCK:
+    with workspace_sync_lock(ws):
+        try:
+            from core.orchestrator.run_lock import inspect_run_lock
+            lock = inspect_run_lock(ws)
+            if lock.locked and not lock.stale:
+                return {"paper_synced": False, "note": "工作区运行中，暂未同步论文源图；阶段结束后请重试。"}
+        except Exception:  # noqa: BLE001
+            if Path(ws.run_lock_file).exists():
+                return {"paper_synced": False, "note": "工作区运行中，暂未同步论文源图；阶段结束后请重试。"}
         ensure_paper_latex_packages_config(ws)
         changed: list[str] = []
         backups: list[tuple[Path, bytes | None]] = []
         for include in includes:
-            dst = paper_fig_dir / include
-            if not dst.suffix:
-                dst = dst.with_suffix(".pdf")
+            raw_dst = paper_fig_dir / include
+            if not raw_dst.suffix:
+                raw_dst = raw_dst.with_suffix(".pdf")
+            try:
+                dst = _safe_within_dir(ws, raw_dst, paper_fig_dir)
+                generator = _safe_within_dir(ws, paper_fig_dir / f"gen_{dst.stem}.py", paper_fig_dir)
+            except WorkspacePathViolationError as exc:
+                _restore_backups(backups)
+                return {
+                    "paper_synced": False,
+                    "note": f"论文图件路径越界，已拒绝同步并回滚：{exc}",
+                    "includes": includes,
+                    "changed": changed,
+                }
             src = source_png if dst.suffix.lower() == ".png" else source_pdf
             if not src.is_file():
                 continue
+            dst.parent.mkdir(parents=True, exist_ok=True)
             backups.append((dst, dst.read_bytes() if dst.is_file() else None))
-            generator = paper_fig_dir / f"gen_{Path(include).stem}.py"
             if generator.is_file():
                 # Local notation-corrected variants (e.g. fig_mechanism_signal_mu.pdf)
                 # are rebuilt from the selected upstream figure by their own generator.
                 before = dst.read_bytes() if dst.is_file() else b""
-                proc = subprocess.run(
-                    [runtime_python(), str(generator)], cwd=str(paper_fig_dir),
-                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
-                )
-                if proc.returncode != 0:
+                try:
+                    proc = subprocess.run(
+                        [runtime_python(), str(generator)],
+                        cwd=str(paper_fig_dir),
+                        env=_sanitized_generator_env(),
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                        errors="replace",
+                        timeout=120,
+                    )
+                except (OSError, subprocess.TimeoutExpired) as exc:
+                    _restore_backups(backups)
                     return {
                         "paper_synced": False,
-                        "note": f"本地修正图生成脚本 {generator.name} 执行失败：{(proc.stderr or proc.stdout or '').strip()[-200:]}",
+                        "note": f"本地修正图生成脚本 {generator.name} 执行异常（已回滚）：{exc}",
+                        "includes": includes,
+                        "changed": changed,
+                    }
+                if proc.returncode != 0:
+                    _restore_backups(backups)
+                    return {
+                        "paper_synced": False,
+                        "note": f"本地修正图生成脚本 {generator.name} 执行失败（已回滚）：{(proc.stderr or proc.stdout or '').strip()[-200:]}",
                         "includes": includes,
                         "changed": changed,
                     }
                 if not dst.is_file():
+                    _restore_backups(backups)
                     return {
                         "paper_synced": False,
-                        "note": f"本地修正图生成脚本 {generator.name} 未产出 {dst.name}。",
+                        "note": f"本地修正图生成脚本 {generator.name} 未产出 {dst.name}（已回滚）。",
                         "includes": includes,
                         "changed": changed,
                     }
@@ -270,14 +382,7 @@ def sync_figure_to_paper(ws: Any, fig_id: str) -> dict[str, Any]:
             shutil.copy2(main_pdf, backup)
         ok, err = _run_xelatex(paper_dir)
         if not ok:
-            for dst_b, content_b in backups:
-                try:
-                    if content_b is None:
-                        dst_b.unlink(missing_ok=True)
-                    elif not dst_b.is_file() or dst_b.read_bytes() != content_b:
-                        dst_b.write_bytes(content_b)
-                except OSError:
-                    pass
+            _restore_backups(backups)
             if backup.is_file():
                 try:
                     shutil.copy2(backup, main_pdf)

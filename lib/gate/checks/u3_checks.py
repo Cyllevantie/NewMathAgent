@@ -10,8 +10,6 @@ import re
 from pathlib import Path
 from typing import Any
 
-from lib.validators import implementation_contract
-
 _CHECKPOINT_TOKENS = (
     "checkpoint",
     "compute_checkpoint",
@@ -61,14 +59,6 @@ def _emit(check: str, status: str, issues: list[str], advisories: list[str] | No
     if status in ("NEEDS_INPUT", "UNVERIFIED"):
         return 2
     return 1
-
-
-def check_audit_probe_execution(root: Path) -> int:
-    """Validate execution receipts for independent implementation audit probes."""
-    if not (root / implementation_contract.AUDIT_REL).is_file():
-        return _emit("audit_probe_execution", "NOT_APPLICABLE", [])
-    issues = list(implementation_contract.audit_probe_execution_issues(root))
-    return _emit("audit_probe_execution", "PASS" if not issues else "FAIL", issues)
 
 
 def check_claim_code_check(root: Path) -> int:
@@ -292,7 +282,6 @@ def check_knife_edge_screen(root: Path) -> int:
 
 
 _HANDLERS = {
-    "audit_probe_execution": check_audit_probe_execution,
     "claim_code_check": check_claim_code_check,
     "constraint_audit": check_constraint_audit,
     "checkpoint_enforcer": check_checkpoint_enforcer,

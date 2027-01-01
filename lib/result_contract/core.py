@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from lib.visualization.evidence import path_in
+from lib.utils.workspace_io import path_in
 from .primitives import (
     ID,
     build,

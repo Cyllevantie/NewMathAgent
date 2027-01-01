@@ -32,16 +32,21 @@ _CJK = (
 )
 _CJK_RE = re.compile(f"[{_CJK}]")
 
-#: 需要整体保护、内部引号不碰的区域。
-_PROTECT_PATTERNS = (
+#: 需要整体保护、内部引号不碰的区域（按保护优先级分组：先代码/URL，再 % 注释，再数学环境）。
+_VERBATIM_PROTECT_PATTERNS = (
     re.compile(r"\\begin\{(lstlisting|verbatim|minted|Verbatim|lstlisting\*)}.*?\\end\{\1\}", re.S),
     re.compile(r"\\verb\*?(.).*?\1"),
-    re.compile(r"\$\$.*?\$\$", re.S),
-    re.compile(r"(?<!\\)\$.*?(?<!\\)\$", re.S),
-    re.compile(r"\\\[.*?\\\]"),
-    re.compile(r"\\\(.*?\\\)"),
     re.compile(r"\\(?:url|href)\{[^}]*\}"),
 )
+# Unescaped `%` comment (even number of preceding backslashes, so `\%` stays prose while `\\%` starts a comment).
+_COMMENT_PROTECT_RE = re.compile(r"((?:^|[^\\])(?:\\\\)*)(%[^\r\n]*)", re.M)
+_MATH_PROTECT_PATTERNS = (
+    re.compile(r"\$\$.*?\$\$", re.S),
+    re.compile(r"(?<!\\)\$.*?(?<!\\)\$", re.S),
+    re.compile(r"\\\[.*?\\\]", re.S),
+    re.compile(r"\\\(.*?\\\)", re.S),
+)
+_PROTECT_PATTERNS = _VERBATIM_PROTECT_PATTERNS + _MATH_PROTECT_PATTERNS
 
 _PLACEHOLDER = "\x00MHQP{}\x00"
 DEFAULT_PATTERNS = ("paper/**/*.tex",)
@@ -76,14 +81,21 @@ def _protect(text):
         store.append(match.group(0))
         return _PLACEHOLDER.format(len(store) - 1)
 
-    for pattern in _PROTECT_PATTERNS:
+    def repl_comment(match):
+        store.append(match.group(2))
+        return match.group(1) + _PLACEHOLDER.format(len(store) - 1)
+
+    for pattern in _VERBATIM_PROTECT_PATTERNS:
+        text = pattern.sub(repl, text)
+    text = _COMMENT_PROTECT_RE.sub(repl_comment, text)
+    for pattern in _MATH_PROTECT_PATTERNS:
         text = pattern.sub(repl, text)
     return text, store
 
 
 def _restore(text, store):
-    for index, span in enumerate(store):
-        text = text.replace(_PLACEHOLDER.format(index), span)
+    for index in range(len(store) - 1, -1, -1):
+        text = text.replace(_PLACEHOLDER.format(index), store[index])
     return text
 
 
@@ -150,7 +162,7 @@ def main(argv=None):
     unreadable = []
     for path in paths:
         try:
-            before = path.read_text(encoding="utf-8")
+            before = path.read_text(encoding="utf-8-sig", errors="replace")
         except OSError as exc:
             unreadable.append(f"{path}：{exc}")
             continue

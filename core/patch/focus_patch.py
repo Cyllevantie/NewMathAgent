@@ -22,6 +22,7 @@ from core.orchestrator.errors import UnitCancelledError
 from core.orchestrator.upstream_guard import UpstreamGuard
 from core.patch.versions import VersionStore
 from core.runner.subprocess_utils import run_cancellable_subprocess
+from core.workspace.locks import workspace_lock_for
 from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_json
 
@@ -67,6 +68,10 @@ UnitPatchCallback = Callable[[UnitId, list[str], list[str], str], bool]
 
 
 def _node_to_unit(node_id: str) -> UnitId:
+    if node_id in ("shared:symbols", "shared:assumptions"):
+        return "U2"
+    if node_id == "shared:preprocess":
+        return "U3"
     prefix = node_id.split(":", 1)[0]
     if prefix == "shared":
         return "U1"
@@ -196,17 +201,19 @@ class FocusPatchEngine:
         return check.exit_code == 0
 
     def _set_node_locks(self, locked_nodes: set[str]) -> None:
-        graph = self.dep_graph.load()
-        for nid, node in graph.nodes.items():
-            node.locked = nid in locked_nodes
-        self.dep_graph.save(graph)
+        with workspace_lock_for(self.ws.root):
+            graph = self.dep_graph.load()
+            for nid, node in graph.nodes.items():
+                node.locked = nid in locked_nodes
+            self.dep_graph.save(graph)
 
     def _restore_node_locks(self, original_locks: dict[str, bool]) -> None:
-        graph = self.dep_graph.load()
-        for nid, node in graph.nodes.items():
-            if nid in original_locks:
-                node.locked = original_locks[nid]
-        self.dep_graph.save(graph)
+        with workspace_lock_for(self.ws.root):
+            graph = self.dep_graph.load()
+            for nid, node in graph.nodes.items():
+                if nid in original_locks:
+                    node.locked = original_locks[nid]
+            self.dep_graph.save(graph)
 
     def execute(
         self,
@@ -233,8 +240,9 @@ class FocusPatchEngine:
 
         proposal = PatchProposal(**pending)
         patch_id = f"patch_{uuid.uuid4().hex[:8]}"
-        graph = self.dep_graph.load()
-        original_locks = {nid: node.locked for nid, node in graph.nodes.items()}
+        with workspace_lock_for(self.ws.root):
+            graph = self.dep_graph.load()
+            original_locks = {nid: node.locked for nid, node in graph.nodes.items()}
 
         # Collect locked clean paths for out-of-process byte guard.
         locked_paths = [
@@ -273,10 +281,7 @@ class FocusPatchEngine:
             self._set_node_locks(set(proposal.locked_nodes))
             snap = self.guard.prepare_unit(f"focus_patch:{patch_id}", protected_work_paths=locked_paths)
         except Exception:
-            for nid, locked in original_locks.items():
-                if nid in graph.nodes:
-                    graph.nodes[nid].locked = locked
-            self.dep_graph.save(graph)
+            self._restore_node_locks(original_locks)
             raise
         self._pending_file.unlink(missing_ok=True)
 
@@ -325,8 +330,9 @@ class FocusPatchEngine:
             if not guard_report.ok:
                 raise RuntimeError("Locked clean node tampered during focus_patch: " + "; ".join(guard_report.violations))
 
-            self._set_node_locks(set())
-            self.dep_graph.refresh_hashes()
+            with workspace_lock_for(self.ws.root):
+                self._restore_node_locks(original_locks)
+                self.dep_graph.refresh_hashes()
             self.versions.finish_patch(patch_id)
             return PatchExecutionResult(
                 ok=True,

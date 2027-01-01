@@ -36,7 +36,6 @@ RECOMMENDED_EFFORT_BY_UNIT: dict[str, EffortLevel] = {
 }
 
 RECOMMENDED_EFFORT_BY_ROLE: dict[str, EffortLevel] = {
-    "U1:literature_scout": "low",
     "U2:judge": "high",
     "U3:judge": "high",
     "U5:judge_wave1": "high",
@@ -186,28 +185,6 @@ class ModelCardStore(BaseModel):
 
     schema_version: int = Field(default=1, alias="schemaVersion")
     cards: list[ModelCard] = Field(default_factory=list)
-
-
-class EffortConfig(BaseModel):
-    """Configurable per-unit and per-role reasoning effort settings."""
-
-    model_config = ConfigDict(populate_by_name=True)
-
-    effort_preset: Literal["recommended", "custom"] = Field(default="recommended", alias="effortPreset")
-    effort_mapping_strategy: EffortMappingStrategy = Field(
-        default="quality_first",
-        alias="effortMappingStrategy",
-    )
-    effort_mapping: dict[str, EffortLevel] = Field(default_factory=dict, alias="effortMapping")
-    slot_card_ids: dict[str, str] = Field(default_factory=dict, alias="slotCardIds")
-    effort_by_unit: dict[UnitId, EffortLevel] = Field(
-        default_factory=lambda: dict(RECOMMENDED_EFFORT_BY_UNIT),  # type: ignore[arg-type]
-        alias="effortByUnit",
-    )
-    effort_overrides_by_role: dict[str, EffortLevel] = Field(
-        default_factory=lambda: dict(RECOMMENDED_EFFORT_BY_ROLE),
-        alias="effortOverridesByRole",
-    )
 
 
 class EffortResolution(BaseModel):

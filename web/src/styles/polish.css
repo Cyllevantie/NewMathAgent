@@ -81,21 +81,9 @@
 .polish-copy-btn:hover { background: rgba(255, 255, 255, 0.08); color: var(--code-text); }
 .polish-copy-btn.is-copied { color: #7cebcb; border-color: rgba(124, 235, 203, 0.4); }
 
-/* Badge-figure contrast fix (was 2.35:1 on dark) */
-.badge-figure {
-  background: var(--badge-purple-bg) !important;
-  color: var(--badge-purple-fg) !important;
-}
-
 /* Legacy SettingsModal inline-color hack: neutral badge now comes from tokens. */
 
-/* z-index outliers pulled back inside the --z-* ladder */
-:root { --z-float-preview: 120; }
-.wb-export-menu { z-index: var(--z-fig-export-menu) !important; }
-.wb-pal-popover { z-index: var(--z-popover) !important; }
-.latex-pkg-modal-backdrop { z-index: var(--z-latex-modal) !important; }
-.floating-previews-layer { z-index: var(--z-float-preview) !important; }
-.cands-modal-backdrop { z-index: var(--z-modal) !important; }
+/* Pixel scanline overlay kept inside --z-* ladder */
 html[data-theme="pixel"] body::after { z-index: var(--z-toast) !important; pointer-events: none; }
 
 /* Tabular numerals for all live readouts */
@@ -1025,12 +1013,8 @@ html.theme-mask-soft::view-transition-new(root) {
   html.theme-mask-active::view-transition-new(root) { animation: none !important; }
 }
 
-/* 10-theme popover: wider grid with scroll guard for short viewports */
-.theme-popover-menu { width: 312px !important; max-height: min(70vh, 520px); overflow-y: auto; }
+/* 10-theme popover grid layout */
 .theme-grid.is-many { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (max-height: 560px) {
-  .theme-popover-menu { max-height: 62vh; }
-}
 
 
 /* Ribbon safety: the stepper scrolls horizontally on its own so the total-duration pill can never be clipped. */

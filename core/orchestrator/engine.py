@@ -132,7 +132,10 @@ class OrchestratorEngine:
         self._turn_executor = turn_executor
         self._gate_runner = gate_runner or run_mechanical_gate
         self._publish = event_publisher
+        self._exec_lock = threading.RLock()
+        self._cancel_lock = threading.Lock()
         self.cancel_event = cancel_event or threading.Event()
+        self._thread_cancel_local = threading.local()
         self._external_on_process_start = on_process_start
         self._external_on_process_exit = on_process_exit
         self._run_lock = run_lock
@@ -243,17 +246,24 @@ class OrchestratorEngine:
                 stale=True,
             )
 
+    def _active_cancel_event(self) -> threading.Event:
+        bound = getattr(self._thread_cancel_local, "event", None)
+        if isinstance(bound, threading.Event):
+            return bound
+        return self.cancel_event
+
     def is_cancelled(self) -> bool:
-        """Return True when cancellation has been requested for this engine instance."""
-        return self.cancel_event.is_set()
+        """Return True when cancellation has been requested for the active engine run."""
+        return self._active_cancel_event().is_set()
 
     def _check_cancelled(self) -> None:
-        if self.cancel_event.is_set():
+        if self._active_cancel_event().is_set():
             raise UnitCancelledError("任务已取消")
 
     def cancel(self) -> list[int]:
         """Signal cancellation, terminate all tracked child process trees and workspace bg tasks."""
-        self.cancel_event.set()
+        with self._cancel_lock:
+            self.cancel_event.set()
         with self._pid_lock:
             pids = sorted(self._active_pids)
         for pid in pids:
@@ -272,7 +282,7 @@ class OrchestratorEngine:
                 app_paths=self.app_paths,
                 phase=phase,
                 **options,
-                cancel_event=self.cancel_event,
+                cancel_event=self._active_cancel_event(),
                 on_process_start=self._register_child_pid,
                 on_process_exit=self._unregister_child_pid,
             )
@@ -329,40 +339,18 @@ class OrchestratorEngine:
         # Computing checkpoint fingerprints reads the skill but does not start a turn.
         return self._read_skill(unit)[0]
 
-    def _contest_profile_for_skill(self) -> dict[str, Any]:
-        """Resolve contest language/template from the workspace without requiring paper/structure.json."""
-        ws = getattr(self, "ws", None)
-        if ws is None:
-            return {}
-        for attr in ("task_contract_json", "project_json"):
-            path = getattr(ws, attr, None)
-            if path and Path(path).is_file():
-                try:
-                    data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
-                except (OSError, ValueError):
-                    continue
-                profile = data.get("contest_profile") if isinstance(data, dict) else None
-                if isinstance(profile, dict) and profile:
-                    return profile
-        for rel in ("paper/structure.json", "runtime/effective_profile.json"):
-            path = ws.root / rel
-            if path.is_file():
-                try:
-                    data = json.loads(path.read_text(encoding="utf-8-sig"))
-                except (OSError, ValueError):
-                    continue
-                if isinstance(data, dict):
-                    return data
-        return {}
-
     def _skill_dir_for(self, unit: UnitId) -> str:
         folder = _SKILL_DIR_BY_UNIT[unit]
         if unit == "U5":
-            profile = self._contest_profile_for_skill()
-            lang = str(profile.get("lang") or profile.get("language") or "")
-            template = str(profile.get("template") or profile.get("contest_id") or "")
-            if lang == "en" or template in ("mcm", "apmcm"):
-                return "u5_write_en"
+            ws = getattr(self, "ws", None)
+            if ws is not None:
+                from lib.paper_profile import resolve_contest_identity
+
+                template, lang = resolve_contest_identity(
+                    ws.work_dir, project_json=ws.project_json, default_lang=""
+                )
+                if lang == "en" or template in ("mcm", "apmcm"):
+                    return "u5_write_en"
         return folder
 
     def _read_skill(self, unit: UnitId) -> tuple[str, list[str]]:
@@ -382,7 +370,7 @@ class OrchestratorEngine:
             loaded[resolved] = resolved.relative_to(skills_root).as_posix()
             text = resolved.read_text(encoding="utf-8")
             blocks = [text]
-            for relative in re.findall(r"`(skills/[^`]+\.md)`", text):
+            for relative in re.findall(r"<!--\s*@include:\s*(skills/[^>\s]+\.md)\s*-->", text):
                 target = (self.app_paths.root / relative).resolve()
                 if skills_root != target and skills_root not in target.parents:
                     raise ValueError(f"Skill reference escapes the skills directory: {relative}")
@@ -666,7 +654,14 @@ class OrchestratorEngine:
                 if formatted is not None:
                     lvl, tag, msg = formatted
                     self._log(unit, tag, msg, lvl)
+            disallowed_tools = (
+                (*READ_ONLY_DISALLOWED_TOOLS, "mcp_nma_U5_compile_tex", "mcp_nma_U5_register_citation")
+                if formula_review
+                else None
+            )
+
             def run_once(*, resume_id: str, resume_home: Path | None, delta: str) -> TurnResult:
+                active_cancel = self._active_cancel_event()
                 if resume_id and resume_home is not None:
                     return runner.resume_turn(
                         session_id=resume_id,
@@ -676,17 +671,17 @@ class OrchestratorEngine:
                         route=route,
                         api_key=route_key,
                         mcp_servers=mcp_servers,
+                        **({"disallowed_tools": disallowed_tools} if disallowed_tools is not None else {}),
                         extra_env=unit_extra_env,
                         proxy=self.profile.proxy,
                         on_event=on_event,
-                        cancel_event=self.cancel_event,
+                        cancel_event=active_cancel,
                         on_process_start=self._register_child_pid,
                         on_process_exit=self._unregister_child_pid,
                     )
                 return runner.run_turn(
                     prompt=delta,
-                    **({"disallowed_tools": (*READ_ONLY_DISALLOWED_TOOLS, "mcp_nma_U5_compile_tex",
-                                            "mcp_nma_U5_register_citation")} if formula_review else {}),
+                    **({"disallowed_tools": disallowed_tools} if disallowed_tools is not None else {}),
                     work_dir=self.ws.work_dir,
                     route=route,
                     api_key=route_key,
@@ -694,7 +689,7 @@ class OrchestratorEngine:
                     extra_env=unit_extra_env,
                     proxy=self.profile.proxy,
                     on_event=on_event,
-                    cancel_event=self.cancel_event,
+                    cancel_event=active_cancel,
                     on_process_start=self._register_child_pid,
                     on_process_exit=self._unregister_child_pid,
                 )
@@ -1084,21 +1079,29 @@ class OrchestratorEngine:
         skip_ai_judges: bool = False,
     ) -> UnitExecutionResult:
         """Execute one unit through its full guarded, gated, and judged lifecycle."""
-        owns_lock = self._run_lock is None
-        lock = self._run_lock or WorkspaceRunLock(self.ws, unit=unit)
-        if owns_lock:
-            lock.acquire()
-            self._run_lock = lock
-        else:
-            lock.set_unit(unit)
-        try:
-            self._ensure_not_running_in_ledger()
-            attempt = UnitExecution(self, unit, confirm_mode, focus_scope, task_instruction, skip_ai_judges)
-            return attempt.run(force, locked_paths)
-        finally:
-            if owns_lock:
-                self._run_lock = None
-                lock.release()
+        with self._exec_lock:
+            run_cancel = self.cancel_event
+            prev_cancel = getattr(self._thread_cancel_local, "event", None)
+            self._thread_cancel_local.event = run_cancel
+            self.judges.cancel_event = run_cancel
+            owns_lock = self._run_lock is None
+            lock = self._run_lock or WorkspaceRunLock(self.ws, unit=unit)
+            acquired = False
+            try:
+                if owns_lock:
+                    lock.acquire()
+                    acquired = True
+                    self._run_lock = lock
+                else:
+                    lock.set_unit(unit)
+                self._ensure_not_running_in_ledger()
+                attempt = UnitExecution(self, unit, confirm_mode, focus_scope, task_instruction, skip_ai_judges)
+                return attempt.run(force, locked_paths)
+            finally:
+                self._thread_cancel_local.event = prev_cancel
+                if owns_lock and acquired:
+                    self._run_lock = None
+                    lock.release()
 
     def confirm_unit(self, unit: UnitId, *, approved: bool = True, notes: str = "") -> dict[str, Any]:
         """Approve or reject a paused U1/U2 confirmation card."""
@@ -1132,38 +1135,44 @@ class OrchestratorEngine:
     ) -> UnitExecutionResult:
         """Stop any running turn, persist a redirect decision, reset unit state, and restart cleanly."""
         self.cancel()
-        self.cancel_event.clear()
-        if decision_entry is not None:
-            decisions = self._load_decisions()
-            if not any(existing.id == decision_entry.id for existing in decisions.entries):
-                decisions.entries.append(decision_entry)
-                from core.contracts.state_io import save_validated_json
+        # Wait for any active run thread to finish unwinding while the previous cancel_event stays set,
+        # then allocate a fresh per-run cancel_event so late unwind checks never observe a cleared event.
+        with self._exec_lock:
+            fresh_cancel = threading.Event()
+            with self._cancel_lock:
+                self.cancel_event = fresh_cancel
+                self.judges.cancel_event = fresh_cancel
+            if decision_entry is not None:
+                decisions = self._load_decisions()
+                if not any(existing.id == decision_entry.id for existing in decisions.entries):
+                    decisions.entries.append(decision_entry)
+                    from core.contracts.state_io import save_validated_json
 
-                save_validated_json(self.ws.decisions_json, decisions)
-            refresh_pin_anchors(self.ws)
-        self.ledger.update(
-            unit,
-            status="pending",
-            output_hash="",
-            confirm_approved=False,
-            confirmation_input_hash="",
-            notes=decision_entry.user_raw_text[:200] if decision_entry else "已止损重跑当前阶段",
-        )
-        self._emit(
-            "unit_restarted",
-            {
-                "unit": unit,
-                "decision_id": decision_entry.id if decision_entry else "",
-                "reason": decision_entry.user_raw_text if decision_entry else task_instruction,
-            },
-        )
-        return self.run_unit(
-            unit,
-            confirm_mode=confirm_mode,
-            task_instruction=task_instruction or (decision_entry.user_raw_text if decision_entry else ""),
-            force=True,
-            skip_ai_judges=skip_ai_judges,
-        )
+                    save_validated_json(self.ws.decisions_json, decisions)
+                refresh_pin_anchors(self.ws)
+            self.ledger.update(
+                unit,
+                status="pending",
+                output_hash="",
+                confirm_approved=False,
+                confirmation_input_hash="",
+                notes=decision_entry.user_raw_text[:200] if decision_entry else "已止损重跑当前阶段",
+            )
+            self._emit(
+                "unit_restarted",
+                {
+                    "unit": unit,
+                    "decision_id": decision_entry.id if decision_entry else "",
+                    "reason": decision_entry.user_raw_text if decision_entry else task_instruction,
+                },
+            )
+            return self.run_unit(
+                unit,
+                confirm_mode=confirm_mode,
+                task_instruction=task_instruction or (decision_entry.user_raw_text if decision_entry else ""),
+                force=True,
+                skip_ai_judges=skip_ai_judges,
+            )
 
     def run_pipeline(
         self,
@@ -1174,66 +1183,69 @@ class OrchestratorEngine:
         skip_ai_judges: bool = False,
     ) -> list[UnitExecutionResult]:
         """Run U1..U5 sequentially starting at start_unit, pausing on confirmation or failure."""
-        owns_lock = self._run_lock is None
-        lock = self._run_lock or WorkspaceRunLock(self.ws, unit=start_unit)
-        if owns_lock:
-            lock.acquire()
-            self._run_lock = lock
-        try:
-            self._ensure_not_running_in_ledger()
-            start_idx = UNIT_ORDER.index(start_unit)
-            # An interrupted run can leave a stale downstream selection in the desktop client.
-            # Respect a pending confirmation even when the resumed request names a later stage.
-            ledger = self.ledger.load().units
-            reason = ""
-            for idx, previous in enumerate(UNIT_ORDER[:start_idx]):
-                checkpoint = ledger.get(previous)
-                if checkpoint is None:
-                    continue  # Allow workspaces imported at a later stage.
-                if checkpoint.status == "paused_confirm":
-                    return [UnitExecutionResult(previous, "paused_confirm", message="请先确认上游阶段。")]
-                if force_start:
-                    continue
-                if checkpoint.status in ("failed", "cancelled", "unavailable", "pending"):
-                    reason = f"{previous} 状态为 {checkpoint.status}"
-                    start_idx = idx
-                    break
-                if checkpoint.status == "passed" and checkpoint.output_hash:
-                    expected = checkpoint.confirmation_input_hash or checkpoint.input_hash
-                    full, evidence = self._input_fingerprints(previous, None)
-                    if expected != full and checkpoint.evidence_hash != evidence:
-                        reason = f"{previous} 输入、决策或阶段指令已变化"
-                    elif checkpoint.output_hash != checkpoints.output_hash(self.ws, previous):
-                        reason = f"{previous} 产物已变化"
-                    elif (previous in ("U2", "U3") and not skip_ai_judges
-                          and checkpoint.judge_verdict not in ("pass", "advisory")):
-                        reason = f"{previous} 缺少有效评审"
-                    elif previous == "U3":
-                        try:
-                            checkpoints.signed_u3_digest(self.ws)
-                        except ValueError:
-                            reason = "U3 冻结清单与摘要不一致"
-                    if reason:
+        with self._exec_lock:
+            owns_lock = self._run_lock is None
+            lock = self._run_lock or WorkspaceRunLock(self.ws, unit=start_unit)
+            acquired = False
+            try:
+                if owns_lock:
+                    lock.acquire()
+                    acquired = True
+                    self._run_lock = lock
+                self._ensure_not_running_in_ledger()
+                start_idx = UNIT_ORDER.index(start_unit)
+                # An interrupted run can leave a stale downstream selection in the desktop client.
+                # Respect a pending confirmation even when the resumed request names a later stage.
+                ledger = self.ledger.load().units
+                reason = ""
+                for idx, previous in enumerate(UNIT_ORDER[:start_idx]):
+                    checkpoint = ledger.get(previous)
+                    if checkpoint is None:
+                        continue  # Allow workspaces imported at a later stage.
+                    if checkpoint.status == "paused_confirm":
+                        return [UnitExecutionResult(previous, "paused_confirm", message="请先确认上游阶段。")]
+                    if force_start:
+                        continue
+                    if checkpoint.status in ("failed", "cancelled", "unavailable", "pending"):
+                        reason = f"{previous} 状态为 {checkpoint.status}"
                         start_idx = idx
                         break
-                    if expected != full:
-                        self._emit("stage_review", {"unit": start_unit, "message":
-                                   f"{previous} 阶段提示词已更新，已核对输入、产物及评审，沿用上游结果。"})
-            if start_idx != UNIT_ORDER.index(start_unit):
-                self._emit("stage_review", {"unit": UNIT_ORDER[start_idx],
-                           "message": f"请求从 {start_unit} 继续，{reason}，从 {UNIT_ORDER[start_idx]} 继续。"})
-            outcomes: list[UnitExecutionResult] = []
-            for unit in UNIT_ORDER[start_idx:]:
-                if self.is_cancelled():
-                    break
-                lock.set_unit(unit)
-                res = self.run_unit(unit, confirm_mode=confirm_mode, skip_ai_judges=skip_ai_judges,
-                                    force=force_start and unit == start_unit)
-                outcomes.append(res)
-                if res.status not in ("passed", "skipped"):
-                    break
-            return outcomes
-        finally:
-            if owns_lock:
-                self._run_lock = None
-                lock.release()
+                    if checkpoint.status == "passed" and checkpoint.output_hash:
+                        expected = checkpoint.confirmation_input_hash or checkpoint.input_hash
+                        full, evidence = self._input_fingerprints(previous, None)
+                        if expected != full and checkpoint.evidence_hash != evidence:
+                            reason = f"{previous} 输入、决策或阶段指令已变化"
+                        elif checkpoint.output_hash != checkpoints.output_hash(self.ws, previous):
+                            reason = f"{previous} 产物已变化"
+                        elif (previous in ("U2", "U3") and not skip_ai_judges
+                              and checkpoint.judge_verdict not in ("pass", "advisory")):
+                            reason = f"{previous} 缺少有效评审"
+                        elif previous == "U3":
+                            try:
+                                checkpoints.signed_u3_digest(self.ws)
+                            except ValueError:
+                                reason = "U3 冻结清单与摘要不一致"
+                        if reason:
+                            start_idx = idx
+                            break
+                        if expected != full:
+                            self._emit("stage_review", {"unit": start_unit, "message":
+                                       f"{previous} 阶段提示词已更新，已核对输入、产物及评审，沿用上游结果。"})
+                if start_idx != UNIT_ORDER.index(start_unit):
+                    self._emit("stage_review", {"unit": UNIT_ORDER[start_idx],
+                               "message": f"请求从 {start_unit} 继续，{reason}，从 {UNIT_ORDER[start_idx]} 继续。"})
+                outcomes: list[UnitExecutionResult] = []
+                for unit in UNIT_ORDER[start_idx:]:
+                    if self.is_cancelled():
+                        break
+                    lock.set_unit(unit)
+                    res = self.run_unit(unit, confirm_mode=confirm_mode, skip_ai_judges=skip_ai_judges,
+                                        force=force_start and unit == start_unit)
+                    outcomes.append(res)
+                    if res.status not in ("passed", "skipped"):
+                        break
+                return outcomes
+            finally:
+                if owns_lock and acquired:
+                    self._run_lock = None
+                    lock.release()

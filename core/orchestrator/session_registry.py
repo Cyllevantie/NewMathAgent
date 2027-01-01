@@ -102,7 +102,7 @@ class SessionRegistry:
         if not self._home_map_path.is_file():
             return {}
         try:
-            raw: Any = json.loads(self._home_map_path.read_text(encoding="utf-8"))
+            raw: Any = json.loads(self._home_map_path.read_text(encoding="utf-8-sig"))
             return {str(k): str(v) for k, v in raw.items()} if isinstance(raw, dict) else {}
         except (OSError, ValueError):
             return {}
@@ -174,66 +174,69 @@ class SessionRegistry:
         if src == ckpt_root or src in ckpt_root.parents or ckpt_root in src.parents:
             return None
         unit_key = unit.upper()
-        index = self._load_turn_checkpoints()
-        existing = index.get(unit_key, [])
-        next_turn = (max((int(item.get("turn_index") or 0) for item in existing), default=0)) + 1
-        ckpt_dir = self.ws.turn_checkpoints_dir / unit_key / f"turn_{next_turn:03d}_{uuid.uuid4().hex[:6]}"
-        cloned = clone_session_home(src, ckpt_dir, unpublished=True)
-        record = {
-            "unit": unit_key,
-            "agent_id": agent_id,
-            "session_id": session_id,
-            "home_dir": str(cloned),
-            "turn_index": next_turn,
-            "created_at": utc_now_iso(),
-        }
-        keep = max(1, max_keep)
-        entries = [*existing, record]
-        index[unit_key] = entries[-keep:]
-        try:
-            self._save_turn_checkpoints(index)
-        except OSError:
-            shutil.rmtree(windows_long_path(cloned), ignore_errors=True)
-            raise
-        # A failed index write must leave *all* prior checkpoints usable.
-        for dropped in entries[:-keep]:
-            old_dir = Path(str(dropped.get("home_dir") or ""))
-            if (old_dir.is_dir() and old_dir.resolve().parent == ckpt_dir.parent.resolve()
-                    and old_dir.name.startswith("turn_") and old_dir.resolve() != cloned):
-                shutil.rmtree(windows_long_path(old_dir), ignore_errors=True)
-        return record
+        with workspace_lock_for(self.ws.root):
+            index = self._load_turn_checkpoints()
+            existing = index.get(unit_key, [])
+            next_turn = (max((int(item.get("turn_index") or 0) for item in existing), default=0)) + 1
+            ckpt_dir = self.ws.turn_checkpoints_dir / unit_key / f"turn_{next_turn:03d}_{uuid.uuid4().hex[:6]}"
+            cloned = clone_session_home(src, ckpt_dir, unpublished=True)
+            record = {
+                "unit": unit_key,
+                "agent_id": agent_id,
+                "session_id": session_id,
+                "home_dir": str(cloned),
+                "turn_index": next_turn,
+                "created_at": utc_now_iso(),
+            }
+            keep = max(1, max_keep)
+            entries = [*existing, record]
+            index[unit_key] = entries[-keep:]
+            try:
+                self._save_turn_checkpoints(index)
+            except OSError:
+                shutil.rmtree(windows_long_path(cloned), ignore_errors=True)
+                raise
+            # A failed index write must leave *all* prior checkpoints usable.
+            for dropped in entries[:-keep]:
+                old_dir = Path(str(dropped.get("home_dir") or ""))
+                if (old_dir.is_dir() and old_dir.resolve().parent == ckpt_dir.parent.resolve()
+                        and old_dir.name.startswith("turn_") and old_dir.resolve() != cloned):
+                    shutil.rmtree(windows_long_path(old_dir), ignore_errors=True)
+            return record
 
     def latest_turn_checkpoint(self, unit: str) -> dict[str, Any] | None:
         """Return the newest intact turn checkpoint metadata for a unit, or None if absent."""
-        entries = self._load_turn_checkpoints().get(unit.upper(), [])
-        for entry in reversed(entries):
-            home = Path(str(entry.get("home_dir") or ""))
-            if entry.get("session_id") and home.is_dir():
-                return entry
-        return None
+        with workspace_lock_for(self.ws.root):
+            entries = self._load_turn_checkpoints().get(unit.upper(), [])
+            for entry in reversed(entries):
+                home = Path(str(entry.get("home_dir") or ""))
+                if entry.get("session_id") and home.is_dir():
+                    return entry
+            return None
 
     def prune_unregistered_homes(self, *, extra_keep: Iterable[Path] = ()) -> int:
         """Remove turn-local zcode_home/run_* dirs not bound to any surviving session."""
-        root = self.ws.zcode_home_dir
-        if not root.is_dir():
-            return 0
-        keep = {Path(v).resolve() for v in self._load_home_map().values() if v}
-        keep.update(Path(p).resolve() for p in extra_keep if p)
-        removed = 0
-        try:
-            candidates = list(root.iterdir())
-        except OSError:
-            return 0
-        for path in candidates:
-            if not path.is_dir() or not path.name.startswith("run_"):
-                continue
+        with workspace_lock_for(self.ws.root):
+            root = self.ws.zcode_home_dir
+            if not root.is_dir():
+                return 0
+            keep = {Path(v).resolve() for v in self._load_home_map().values() if v}
+            keep.update(Path(p).resolve() for p in extra_keep if p)
+            removed = 0
             try:
-                resolved = path.resolve()
+                candidates = list(root.iterdir())
             except OSError:
-                continue
-            if resolved in keep or any(parent in resolved.parents for parent in keep):
-                continue
-            shutil.rmtree(windows_long_path(path), ignore_errors=True)
-            if not path.exists():
-                removed += 1
-        return removed
+                return 0
+            for path in candidates:
+                if not path.is_dir() or not path.name.startswith("run_"):
+                    continue
+                try:
+                    resolved = path.resolve()
+                except OSError:
+                    continue
+                if resolved in keep or any(parent in resolved.parents for parent in keep):
+                    continue
+                shutil.rmtree(windows_long_path(path), ignore_errors=True)
+                if not path.exists():
+                    removed += 1
+            return removed

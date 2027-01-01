@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 from functools import wraps
@@ -15,6 +16,7 @@ from sympy.parsing.sympy_parser import (
     implicit_multiplication_application,
     parse_expr,
     standard_transformations,
+    stringify_expr,
 )
 
 from core.contracts.schemas import utc_now_iso
@@ -24,6 +26,160 @@ from lib.utils.atomic_write import atomic_write_json
 from lib.validators.derivation_evidence import derivation_hashes
 
 _TRANSFORMS = standard_transformations + (implicit_multiplication_application, convert_xor)
+
+_SAFE_MATH_FUNCTIONS: dict[str, Any] = {
+    "exp": sp.exp,
+    "log": sp.log,
+    "ln": sp.log,
+    "sqrt": sp.sqrt,
+    "cbrt": sp.cbrt,
+    "sin": sp.sin,
+    "cos": sp.cos,
+    "tan": sp.tan,
+    "cot": sp.cot,
+    "sec": sp.sec,
+    "csc": sp.csc,
+    "asin": sp.asin,
+    "acos": sp.acos,
+    "atan": sp.atan,
+    "sinh": sp.sinh,
+    "cosh": sp.cosh,
+    "tanh": sp.tanh,
+    "asinh": sp.asinh,
+    "acosh": sp.acosh,
+    "atanh": sp.atanh,
+    "abs": sp.Abs,
+    "Abs": sp.Abs,
+    "sign": sp.sign,
+    "floor": sp.floor,
+    "ceiling": sp.ceiling,
+    "Max": sp.Max,
+    "Min": sp.Min,
+    "max": sp.Max,
+    "min": sp.Min,
+    "factorial": sp.factorial,
+}
+
+_SAFE_MATH_CONSTANTS: dict[str, Any] = {
+    "pi": sp.pi,
+    "e": sp.E,
+    "E": sp.E,
+    "I": sp.I,
+    "oo": sp.oo,
+}
+
+_SAFE_SYMPY_CONSTRUCTORS: dict[str, Any] = {
+    "Integer": sp.Integer,
+    "Float": sp.Float,
+    "Rational": sp.Rational,
+    "Symbol": sp.Symbol,
+    "Add": sp.Add,
+    "Mul": sp.Mul,
+    "Pow": sp.Pow,
+    "Mod": sp.Mod,
+}
+
+_MATH_GLOBAL_DICT: dict[str, Any] = {
+    "__builtins__": {},
+    **_SAFE_SYMPY_CONSTRUCTORS,
+    **_SAFE_MATH_CONSTANTS,
+    **_SAFE_MATH_FUNCTIONS,
+}
+
+_UNIT_GLOBAL_DICT: dict[str, Any] = {
+    "__builtins__": {},
+    "Integer": sp.Integer,
+    "Float": sp.Float,
+    "Rational": sp.Rational,
+    "Symbol": sp.Symbol,
+    "Add": sp.Add,
+    "Mul": sp.Mul,
+    "Pow": sp.Pow,
+}
+
+_FORBIDDEN_RAW_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"__"), "禁止包含双下划线标识符 (__)"),
+    (re.compile(r"\.\s*[A-Za-z_]"), "禁止属性访问 (.)"),
+    (re.compile(r"\blambda\b"), "禁止 lambda 表达式"),
+    (re.compile(r"\b(?:import|eval|exec|open|compile|getattr|setattr|delattr|globals|locals|vars|dir|type|input|breakpoint|memoryview|super)\b"), "禁止调用受限 Python 内置/关键字"),
+    (re.compile(r"[\[\]\{\};:@=]"), "禁止下标、集合/字典、赋值或语句分隔符"),
+    (re.compile(r"['\"`]"), "禁止字符串字面量"),
+)
+
+_ALLOWED_BINOPS = (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow, ast.Mod)
+_ALLOWED_UNARYOPS = (ast.UAdd, ast.USub)
+_ALLOWED_UNIT_BINOPS = (ast.Mult, ast.Div, ast.Pow)
+_ALLOWED_UNIT_CALLS = frozenset({"Integer", "Float", "Rational", "Symbol", "Mul", "Pow"})
+_ALLOWED_MATH_CALLS = frozenset(_SAFE_SYMPY_CONSTRUCTORS) | frozenset(_SAFE_MATH_FUNCTIONS)
+
+
+def _validate_raw_expr(raw: str, *, kind: str) -> str:
+    text = str(raw)
+    if len(text) > 8192:
+        raise ValueError(f"{kind}长度超出安全上限 (8192 字符)。")
+    for pattern, reason in _FORBIDDEN_RAW_PATTERNS:
+        if pattern.search(text):
+            raise ValueError(f"不安全的{kind}（{reason}）：{text[:120]!r}")
+    return text
+
+
+def _validate_transformed_ast(
+    code: str,
+    *,
+    allowed_calls: frozenset[str],
+    allowed_binops: tuple[type[ast.operator], ...],
+    allow_symbol_call: bool = True,
+) -> None:
+    try:
+        tree = ast.parse(code, mode="eval")
+    except SyntaxError as exc:
+        raise ValueError(f"表达式语法错误：{exc}") from exc
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Expression):
+            continue
+        if isinstance(node, ast.Constant):
+            if isinstance(node.value, bool):
+                raise ValueError("表达式不允许布尔字面量。")
+            if not isinstance(node.value, (int, float, complex, str)):
+                raise ValueError(f"表达式不允许字面量类型：{type(node.value).__name__}")
+            continue
+        if isinstance(node, ast.Name):
+            if "__" in node.id:
+                raise ValueError(f"表达式禁止包含双下划线标识符：{node.id!r}")
+            continue
+        if isinstance(node, ast.Load):
+            continue
+        if isinstance(node, ast.BinOp):
+            if not isinstance(node.op, allowed_binops):
+                raise ValueError(f"表达式不支持的二元运算符：{type(node.op).__name__}")
+            continue
+        if isinstance(node, ast.UnaryOp):
+            if not isinstance(node.op, _ALLOWED_UNARYOPS):
+                raise ValueError(f"表达式不支持的一元运算符：{type(node.op).__name__}")
+            continue
+        if isinstance(node, (*allowed_binops, *_ALLOWED_UNARYOPS)):
+            continue
+        if isinstance(node, ast.Call):
+            if not isinstance(node.func, ast.Name):
+                raise ValueError("表达式禁止动态或属性函数调用。")
+            fname = node.func.id
+            if fname not in allowed_calls or (fname == "Symbol" and not allow_symbol_call):
+                raise ValueError(f"表达式调用了未授权函数：{fname!r}")
+            if node.keywords:
+                raise ValueError(f"表达式函数调用不支持关键字参数：{fname!r}")
+            if fname in ("Integer", "Float", "Rational", "Symbol"):
+                for arg in node.args:
+                    if not (isinstance(arg, ast.Constant) and isinstance(arg.value, (int, float, str))):
+                        raise ValueError(f"受限构造器 {fname} 仅接受字面量参数。")
+                    if isinstance(arg.value, str) and "__" in arg.value:
+                        raise ValueError(f"表达式禁止包含双下划线标识符：{arg.value!r}")
+            else:
+                for arg in node.args:
+                    if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                        raise ValueError(f"函数 {fname!r} 不接受字符串字面量参数。")
+            continue
+        raise ValueError(f"表达式包含受限语法节点：{type(node).__name__}")
 
 # Base SI + currency exponents: (L, M, T, I, Theta, N, Currency)
 _BASE_UNITS: dict[str, tuple[int, ...]] = {
@@ -166,14 +322,37 @@ def _identifier_problem(var_names: list[str]) -> str:
 
 
 def _parse_math(expr_str: str, var_names: list[str], *, positive: bool = False, evaluate: bool = True) -> sp.Expr:
+    cleaned = _validate_raw_expr(expr_str, kind="数学表达式")
     local = _build_local_dict(var_names, positive=positive)
     try:
-        return parse_expr(str(expr_str), local_dict=local, transformations=_TRANSFORMS, evaluate=evaluate)
-    except SyntaxError as exc:
+        transformed = stringify_expr(cleaned, local, _MATH_GLOBAL_DICT, _TRANSFORMS)
+    except Exception as exc:
         raise ValueError(
-            f"表达式语法错误：{str(expr_str)[:120]!r} —— {exc}。"
+            f"表达式语法错误：{cleaned[:120]!r} —— {exc}。"
             "请使用 Python 语法：乘法写 *、幂写 **、下标写 ASCII 标识符（f_h1，不是 f_{h+1}）。"
         ) from exc
+    _validate_transformed_ast(
+        transformed,
+        allowed_calls=_ALLOWED_MATH_CALLS,
+        allowed_binops=_ALLOWED_BINOPS,
+        allow_symbol_call=True,
+    )
+    try:
+        expr = parse_expr(
+            cleaned,
+            local_dict=local,
+            global_dict=_MATH_GLOBAL_DICT,
+            transformations=_TRANSFORMS,
+            evaluate=evaluate,
+        )
+    except (SyntaxError, TypeError, NameError) as exc:
+        raise ValueError(
+            f"表达式语法错误：{cleaned[:120]!r} —— {exc}。"
+            "请使用 Python 语法：乘法写 *、幂写 **、下标写 ASCII 标识符（f_h1，不是 f_{h+1}）。"
+        ) from exc
+    if not isinstance(expr, sp.Basic):
+        raise ValueError(f"表达式未解析为合法 SymPy 数学对象：{cleaned[:120]!r}")
+    return expr
 
 
 @_record_check
@@ -257,12 +436,31 @@ def _parse_unit_dim(unit_str: str) -> tuple[int, ...]:
     raw = str(unit_str or "1").strip().lower()
     if raw in _BASE_UNITS:
         return _BASE_UNITS[raw]
+    cleaned = _validate_raw_expr(raw, kind="单位表达式")
     # Parse compound units such as "kg*m/s^2" via SymPy expression over unit symbols.
     local = {k: sp.Symbol(f"__u_{k}") for k in _BASE_UNITS if k != "1"}
+    unit_code = cleaned.replace("^", "**")
     try:
-        expr = parse_expr(raw.replace("^", "**"), local_dict=local, transformations=standard_transformations)
-    except (SyntaxError, TypeError) as exc:
+        transformed = stringify_expr(unit_code, local, _UNIT_GLOBAL_DICT, standard_transformations)
+    except Exception as exc:
         raise ValueError(f"无法解析单位 {unit_str!r}：{exc}") from exc
+    _validate_transformed_ast(
+        transformed,
+        allowed_calls=_ALLOWED_UNIT_CALLS,
+        allowed_binops=_ALLOWED_UNIT_BINOPS,
+        allow_symbol_call=True,
+    )
+    try:
+        expr = parse_expr(
+            unit_code,
+            local_dict=local,
+            global_dict=_UNIT_GLOBAL_DICT,
+            transformations=standard_transformations,
+        )
+    except (SyntaxError, TypeError, NameError) as exc:
+        raise ValueError(f"无法解析单位 {unit_str!r}：{exc}") from exc
+    if not isinstance(expr, sp.Basic):
+        raise ValueError(f"无法解析单位 {unit_str!r}")
     unknown = sorted(
         sym.name.removeprefix("__u_") for sym in expr.free_symbols if sym not in local.values()
     )

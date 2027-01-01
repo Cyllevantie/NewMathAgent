@@ -10,6 +10,14 @@ This file is the single canonical English writing craft reference for U5. Sub-sp
 - Rewritable phrase bank (synthetic only): `skills/_references/english_phrase_bank.md`
 - Synthetic positive/negative examples: `skills/_references/english_examples.md`
 
+<!-- @include: skills/_references/english/blueprint_structure.md -->
+<!-- @include: skills/_references/english/summary_intro_assumptions.md -->
+<!-- @include: skills/_references/english/tasks_sensitivity_eval.md -->
+<!-- @include: skills/_references/english/deliverables_refs_figures.md -->
+<!-- @include: skills/_references/english/sentence_layout_gates.md -->
+<!-- @include: skills/_references/english_phrase_bank.md -->
+<!-- @include: skills/_references/english_examples.md -->
+
 ## Direct-English rule (non-negotiable)
 
 Write every paper-facing sentence directly in English from equations, frozen numbers, figures and structured digests. Never draft in Chinese and translate sentence-by-sentence; read the upstream reports, then compose fresh English prose around verified equations and numbers.

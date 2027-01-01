@@ -161,11 +161,14 @@ def test_mechanism_dual_vector_candidates_and_no_auto_ai_image(tmp_path: Path, m
     enriched = _enrich_planned_figures(raw, full_w=160.0)
     mech = next(x for x in enriched if x["fig_id"] == "fig_mech")
     assert mech["execution_policy"] == "mechanism_dual_vector_scored"
-    assert set(mech["eligible_engines"]) == {"python", "tikz"}
+    assert set(mech["eligible_engines"]) == {"python", "tikz", "svg25d"}
     assert "ai_image" not in mech["eligible_engines"]
 
-    # Running parallel artists for mechanism when xelatex is available produces 2 vector candidates (Python + TikZ, no ai_image)
+    # Running parallel artists for mechanism produces 2 vector candidates (smart 2-slot pairing, zero ai_image):
+    # - 3D/cutaway cylinder heat-moisture mechanism pairs Python + Flat-2.5D SVG
+    # - Pure 2D mechanics schematic pairs Python + XeLaTeX/TikZ
     monkeypatch.setattr("core.figures.mechanism_studio.find_xelatex", lambda: "/usr/bin/xelatex")
+    monkeypatch.setattr("core.figures.mechanism_studio.find_headless_browser", lambda *_a, **_kw: "/usr/bin/chrome")
     seen_roles: list[tuple[str, str]] = []
 
     def fake_exec(role, _prompt, _wdir):
@@ -190,10 +193,24 @@ def test_mechanism_dual_vector_candidates_and_no_auto_ai_image(tmp_path: Path, m
     assert len(seen_roles) == 2
     assert len(res["candidates"]) == 2
     titles = {c["artist_title"] for c in res["candidates"]}
-    assert titles == {"Python 物理机理精绘", "XeLaTeX / TikZ 矢量机理图"}
+    assert titles == {"Python 物理机理精绘", "扁平 2.5D 矢量机理图"}
 
-    # Fallback to 1 Python candidate when xelatex is unavailable
+    seen_roles.clear()
+    res_2d = run_parallel_artists(
+        ws,
+        app_paths=app_paths,
+        fig_id="fig_mech_2d",
+        topic="斜面物块静力平衡受力分析",
+        reference_template_id="inclined_plane_forces",
+        kind="mechanism",
+        artist_executor=fake_exec,
+    )
+    assert len(seen_roles) == 2
+    assert {c["artist_title"] for c in res_2d["candidates"]} == {"Python 物理机理精绘", "XeLaTeX / TikZ 矢量机理图"}
+
+    # Fallback to 1 Python candidate when neither xelatex nor headless browser is available
     monkeypatch.setattr("core.figures.mechanism_studio.find_xelatex", lambda: None)
+    monkeypatch.setattr("core.figures.mechanism_studio.find_headless_browser", lambda *_a, **_kw: None)
     seen_roles.clear()
     res_no_tex = run_parallel_artists(
         ws,

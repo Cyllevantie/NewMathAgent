@@ -33,6 +33,7 @@ from core.contracts.schemas import (
 )
 from core.contracts.state_io import backup_corrupt_file
 from core.workspace.latex_packages import normalize_latex_packages, write_latex_package_config
+from core.workspace.locks import workspace_lock_for
 from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_copy_file, atomic_write_text
 from lib.utils.safe_walk import walk_files, windows_long_path
@@ -75,20 +76,12 @@ def _rmtree_force(root: Path) -> None:
     for _attempt in range(4):
         stage_errors: list[tuple[str, BaseException]] = []
 
-        if sys.version_info >= (3, 12):
-            def _collect(_func: Callable[[str], object], path: str, exc: BaseException) -> None:
-                nonlocal last_exc
-                if not isinstance(exc, (PermissionError, OSError)):
-                    raise exc
-                last_exc = exc
-                stage_errors.extend(_repair_tree_permissions(path))
-        else:
-            def _collect(_func: Callable[[str], object], path: str, exc: BaseException) -> None:
-                nonlocal last_exc
-                if not isinstance(exc, (PermissionError, OSError)):
-                    raise exc
-                last_exc = exc
-                stage_errors.extend(_repair_tree_permissions(path))
+        def _collect(_func: Callable[[str], object], path: str, exc: BaseException) -> None:
+            nonlocal last_exc
+            if not isinstance(exc, (PermissionError, OSError)):
+                raise exc
+            last_exc = exc
+            stage_errors.extend(_repair_tree_permissions(path))
 
         try:
             if sys.version_info >= (3, 12):
@@ -506,20 +499,21 @@ class WorkspaceManager:
         team_number: str | None = None,
     ) -> ProjectMeta:
         """Atomically update mutable metadata fields in `.workspace/project.json`."""
-        meta = self.get_workspace(project_id)
         ws = self.workspace_paths(project_id)
-        updates: dict[str, object] = {"updated_at": utc_now_iso()}
-        if output_dir is not None:
-            updates["output_dir"] = validate_output_dir(output_dir)
-        if status is not None:
-            updates["status"] = status
-        if current_unit is not None:
-            updates["current_unit"] = current_unit
-        if team_number is not None:
-            updates["team_number"] = re.sub(r"[^A-Za-z0-9_-]", "", str(team_number or "").strip())[:32]
-        updated = meta.model_copy(update=updates)
-        _atomic_write_text(ws.project_json, updated.model_dump_json(indent=2))
-        return updated
+        with workspace_lock_for(ws.root):
+            meta = self.get_workspace(project_id)
+            updates: dict[str, object] = {"updated_at": utc_now_iso()}
+            if output_dir is not None:
+                updates["output_dir"] = validate_output_dir(output_dir)
+            if status is not None:
+                updates["status"] = status
+            if current_unit is not None:
+                updates["current_unit"] = current_unit
+            if team_number is not None:
+                updates["team_number"] = re.sub(r"[^A-Za-z0-9_-]", "", str(team_number or "").strip())[:32]
+            updated = meta.model_copy(update=updates)
+            _atomic_write_text(ws.project_json, updated.model_dump_json(indent=2))
+            return updated
 
     def update_workspace_latex_packages(
         self, project_id: str, selected: Sequence[str] | str | None
@@ -530,12 +524,13 @@ class WorkspaceManager:
         into `work/paper/{_base,base}/latex_packages.tex` so U5 prompt fingerprints, mechanical
         package checks, and `mcp_compile_tex` all read the exact same set.
         """
-        meta = self.get_workspace(project_id)
         ws = self.workspace_paths(project_id)
-        normalized = write_latex_package_config(ws, selected, contest=meta.contest)
-        updated = meta.model_copy(update={"latex_packages": normalized, "updated_at": utc_now_iso()})
-        _atomic_write_text(ws.project_json, updated.model_dump_json(indent=2))
-        return updated, normalized
+        with workspace_lock_for(ws.root):
+            meta = self.get_workspace(project_id)
+            normalized = write_latex_package_config(ws, selected, contest=meta.contest)
+            updated = meta.model_copy(update={"latex_packages": normalized, "updated_at": utc_now_iso()})
+            _atomic_write_text(ws.project_json, updated.model_dump_json(indent=2))
+            return updated, normalized
 
     def list_workspaces(
         self,
@@ -548,7 +543,7 @@ class WorkspaceManager:
         items: list[ProjectMeta] = []
         query = q.strip().lower()
         for child in sorted(self.app_paths.workspaces_dir.iterdir()):
-            if not child.is_dir():
+            if not child.is_dir() or child.name.startswith("."):
                 continue
             meta_file = child / ".workspace" / "project.json"
             if not meta_file.is_file():
@@ -573,24 +568,38 @@ class WorkspaceManager:
         return items
 
     def _validated_delete_target(self, project_id: str) -> tuple[Path, WorkspacePaths]:
-        """Validate that project_id identifies one direct workspace child with matching metadata."""
+        """Validate that project_id identifies one direct workspace child (including corrupt ones)."""
         clean = project_id.strip()
-        if not clean or clean != project_id or clean in (".", "..") or "/" in clean or "\\" in clean:
+        if (
+            not clean
+            or clean != project_id
+            or clean in (".", "..")
+            or clean.startswith(".")
+            or "/" in clean
+            or "\\" in clean
+        ):
             raise ValueError(f"Invalid project id for deletion: {project_id!r}")
         base = self.app_paths.workspaces_dir.resolve()
         candidate = base / clean
         if candidate.is_symlink() or not candidate.is_dir():
             raise FileNotFoundError(f"Workspace not found: {project_id}")
-        resolved = candidate.resolve()
+        ws = WorkspacePaths(candidate)
+        resolved = ws.ensure_within_dir(candidate, base)
         if resolved.parent != base or resolved.name != clean:
             raise ValueError(f"Refusing to delete path outside workspaces root: {project_id!r}")
-        meta_file = resolved / ".workspace" / "project.json"
-        if not meta_file.is_file():
+        meta_dir = resolved / ".workspace"
+        meta_file = meta_dir / "project.json"
+        if not meta_file.is_file() and not meta_dir.is_dir():
             raise ValueError(f"Workspace metadata is missing: {project_id}")
-        meta = ProjectMeta.model_validate_json(meta_file.read_text(encoding="utf-8-sig"))
-        if meta.project_id != clean:
-            raise ValueError(f"Workspace metadata id mismatch for {project_id!r}")
-        return resolved, WorkspacePaths(resolved)
+        if meta_file.is_file():
+            try:
+                meta = ProjectMeta.model_validate_json(meta_file.read_text(encoding="utf-8-sig"))
+            except (OSError, ValueError):
+                logger.warning("Allowing deletion of workspace %s with corrupt project.json", clean)
+            else:
+                if meta.project_id != clean:
+                    raise ValueError(f"Workspace metadata id mismatch for {project_id!r}")
+        return resolved, ws
 
     def detach_workspace_for_delete(self, project_id: str) -> Path:
         """Atomically move a validated workspace into a trash sibling before runtime cleanup."""

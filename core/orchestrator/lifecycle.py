@@ -16,12 +16,22 @@ from core.contracts.schemas import ConfirmMode, RepairTicket, UnitId
 from core.orchestrator import checkpoints
 from core.orchestrator.errors import UnitCancelledError
 from core.orchestrator.formula_review import FormulaLayoutError, review_final_formulas
-from core.orchestrator.gates import MechanicalGateResult, verdict_to_repair_ticket
+from core.orchestrator.gates import (
+    MechanicalGateResult,
+    is_transient_model_request_failure,
+    verdict_to_repair_ticket,
+)
 from core.orchestrator.ledger import JudgeVerdict
 from core.orchestrator.recovery import choose_recovery_level
 from core.orchestrator.turn_progress import missing_reports, progress_hash as downstream_progress
 from core.orchestrator.u1_progress import intake_progress, verified_references
 from core.orchestrator.u2_progress import derivation_progress, missing_core_reports, progress_hash
+from core.figures.vision_client import resolve_secondary_vision_config, resolve_vision_config
+from core.runner.provider_credentials import (
+    ROUTE_SLOTS,
+    effective_slot_provider,
+    resolve_route_credential,
+)
 from core.runner.task_registry import TaskRegistry
 from core.runner.zcode_runner import TurnResult
 from lib import publication
@@ -57,6 +67,66 @@ _U4_FULL_RERUN_INSTRUCTION = (
     "4) 所有数据图必须先阅读 figures/_template_refs/<chart_id>.py 源码并完整保留其视觉编码，调用 core.figures.plot_utils（自动启用正文同款宋体/Times New Roman 衬线体 + STIX 数学字体；连续场用 contour_field 至少 44 级 + clabel 标注防冲白），严守零图内主标题（禁用 plt.title / fig.suptitle）、去 KPI 胶囊与压断曲线的白框、纯白底细轴、鲜明主色（lighten_hex <= 0.18）、无边框图例与 100% 绑定冻结数据；\n"
     "5) 每一张图渲染后必须立即调用 mcp_check_figure(title=..., caption=..., placement=..., template_id=...) 完成机械与视觉核验并入账 registry.json（零漏登），全部通过后默认统一以 \\paperfigure 正文宏生成 figures/latex_includes.tex（仅显式 P3 辅助图才写 \\appfigure）与 reports/U4_DIGEST.json。"
 )
+
+
+_MIN_REDACT_SECRET_LEN = 12
+
+
+def _collect_engine_secrets(engine: Any) -> list[str]:
+    """Collect all resolved provider/route/vision API keys (length >= 12) for safe log/error redaction."""
+    secrets: set[str] = set()
+    primary_key = str(getattr(engine, "api_key", "") or "").strip()
+    if len(primary_key) >= _MIN_REDACT_SECRET_LEN:
+        secrets.add(primary_key)
+
+    profile = getattr(engine, "profile", None)
+    app_paths = getattr(engine, "app_paths", None)
+    ws = getattr(engine, "ws", None)
+    ws_env = getattr(ws, "env_file", None) if ws is not None else None
+
+    if profile is not None and app_paths is not None:
+        for slot in ROUTE_SLOTS:
+            try:
+                prov = effective_slot_provider(profile, slot)
+            except (ValueError, AttributeError):
+                continue
+            if not getattr(prov, "base_url", "").strip():
+                continue
+            try:
+                key = resolve_route_credential(
+                    app_paths,
+                    profile,
+                    prov.api_type,
+                    prov.base_url,
+                    explicit_key=primary_key,
+                    route_slot=slot,
+                    ws_env_file=ws_env,
+                )
+            except (ValueError, OSError):
+                continue
+            cleaned = str(key or "").strip()
+            if len(cleaned) >= _MIN_REDACT_SECRET_LEN:
+                secrets.add(cleaned)
+
+        for resolver in (resolve_vision_config, resolve_secondary_vision_config):
+            try:
+                cfg = resolver(app_paths, ws=ws, profile=profile)
+            except (ValueError, OSError):
+                continue
+            if cfg is not None:
+                cleaned = str(cfg.api_key or "").strip()
+                if len(cleaned) >= _MIN_REDACT_SECRET_LEN:
+                    secrets.add(cleaned)
+
+    return sorted(secrets, key=len, reverse=True)
+
+
+def _redact_engine_secrets(engine: Any, text: str) -> str:
+    """Redact all resolved route/provider secrets from error summaries and run logs."""
+    out = text
+    for secret in _collect_engine_secrets(engine):
+        out = out.replace(secret, "<REDACTED>")
+    return out
 
 
 def _rmtree_safe(target: Path) -> None:
@@ -335,7 +405,7 @@ class UnitExecution:
             if self.unit == "U3" and self._active_solver():
                 self.result.status = "unavailable"
                 raise RuntimeError(turn.error_message + " 后台求解任务尚未退出，已停止自动重启。")
-            self._review_log(turn.error_message + " 已中止重复调用，启动一次独立收尾。")
+            self._review_log(_redact_engine_secrets(self.engine, turn.error_message) + " 已中止重复调用，启动一次独立收尾。")
             turn = self._close_loop(role, "\n".join(filter(None, (instruction, turn.loop_handoff))), ticket)
             if turn.cancelled or self.engine.is_cancelled():
                 raise UnitCancelledError("任务已取消")
@@ -501,8 +571,12 @@ class UnitExecution:
                                      + ("。已确认：" + "、".join(failed[:5]) if failed else ""))
                     # A missing verdict or a closed model request can be rechecked on revised files.
                     # Retain the explicit continuation boundary on local I/O, auth or guard failures.
-                    interrupted = any(i.track in pending and i.code.endswith("_runtime_error")
-                                      and i.description != "Model request failed." for i in decision.issues)
+                    interrupted = any(
+                        i.track in pending
+                        and i.code.endswith("_runtime_error")
+                        and not is_transient_model_request_failure(i.description)
+                        for i in decision.issues
+                    )
                     if failed and not interrupted and self.confirm_mode == "auto":
                         self._review_log("先返修已确认的问题，修订后重新评审全部相关轨道。")
                         return verdict_to_repair_ticket(decision, target_unit=self.unit)
@@ -855,7 +929,7 @@ class UnitExecution:
         result = self.result
         if isinstance(exc, UnitCancelledError) or e.is_cancelled():
             result.status = "cancelled"
-            result.message = (str(exc) or "任务已取消")[:1000]
+            result.message = _redact_engine_secrets(e, str(exc) or "任务已取消")[:1000]
             e.ledger.update(self.unit, status="cancelled", repair_rounds=result.repair_rounds, notes=result.message)
             e._sync_stopped_digest(self.unit, result.status, result.message)
             e._emit("unit_status", {"unit": self.unit, "status": "cancelled", "message": result.message})
@@ -863,7 +937,7 @@ class UnitExecution:
         if result.status != "unavailable":
             result.status = "failed"
         message = str(exc) or type(exc).__name__
-        result.message = (message.replace(e.api_key, "<REDACTED>") if e.api_key else message)[:1000]
+        result.message = _redact_engine_secrets(e, message)[:1000]
         e.ledger.update(self.unit, status=result.status, repair_rounds=result.repair_rounds, notes=result.message)
         e._sync_stopped_digest(self.unit, result.status, result.message)
         e._emit("unit_status", {"unit": self.unit, "status": result.status, "error": result.message})

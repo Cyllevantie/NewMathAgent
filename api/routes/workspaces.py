@@ -113,83 +113,68 @@ def list_workspaces(
     return {"items": items, "counts": counts}
 
 
+_UPLOAD_REQUIRED_DETAIL = {
+    "message": "必须上传题目附件才能创建工作区。",
+    "hint": "请在“上传赛题与数据文件”中至少选择一个题目文件（PDF/文本/表格，或单个 .zip 赛题包）。",
+}
+
+
 @router.post("/api/workspaces")
 async def create_workspace(request: Request) -> dict[str, Any]:
-    """Create a new workspace from either JSON or multipart form data with uploaded problem files."""
+    """Create a new workspace from multipart/form-data with uploaded problem files."""
     manager = _manager(request)
     content_type = (request.headers.get("content-type") or "").lower()
+    if "multipart/form-data" not in content_type:
+        raise HTTPException(status_code=400, detail=_UPLOAD_REQUIRED_DETAIL)
 
+    form = await request.form()
+    name = str(form.get("name") or "").strip()
+    contest = str(form.get("contest") or "cumcm").strip() or "cumcm"
+    u1_mode_raw = str(form.get("u1_confirm_mode") or "manual").strip()
+    cat_raw = str(form.get("category") or "").strip() or None
+    output_dir = str(form.get("output_dir") or "").strip()
+    latex_packages_raw: Any = form.get("latex_packages")
+    team_number = str(form.get("team_number") or "").strip()
     uploads: list[UploadedFile] = []
-    latex_packages_raw: Any = None
-    team_number = ""
-    if "multipart/form-data" in content_type:
-        form = await request.form()
-        name = str(form.get("name") or "").strip()
-        contest = str(form.get("contest") or "cumcm").strip() or "cumcm"
-        u1_mode_raw = str(form.get("u1_confirm_mode") or "manual").strip()
-        cat_raw = str(form.get("category") or "").strip() or None
-        output_dir = str(form.get("output_dir") or "").strip()
-        latex_packages_raw = form.get("latex_packages")
-        team_number = str(form.get("team_number") or "").strip()
-        total_bytes = 0
-        for file_item in form.getlist("files"):
-            if hasattr(file_item, "read") and getattr(file_item, "filename", None):
-                if len(uploads) >= MAX_FILES:
+    total_bytes = 0
+    for file_item in form.getlist("files"):
+        if hasattr(file_item, "read") and getattr(file_item, "filename", None):
+            if len(uploads) >= MAX_FILES:
+                raise HTTPException(
+                    status_code=400,
+                    detail={"message": f"上传文件数量超过上限（{MAX_FILES} 个）", "hint": "请精简无关文件后重试"},
+                )
+            chunks: list[bytes] = []
+            file_bytes = 0
+            while True:
+                chunk = await file_item.read(65_536)  # type: ignore[union-attr]
+                if not chunk:
+                    break
+                file_bytes += len(chunk)
+                total_bytes += len(chunk)
+                if file_bytes > MAX_FILE_BYTES:
                     raise HTTPException(
                         status_code=400,
-                        detail={"message": f"上传文件数量超过上限（{MAX_FILES} 个）", "hint": "请精简无关文件后重试"},
+                        detail={
+                            "message": f"单文件超过上限（{MAX_FILE_BYTES // (1024 * 1024)} MiB）：{file_item.filename}",
+                            "hint": "请精简超大文件后重试",
+                        },
                     )
-                chunks: list[bytes] = []
-                file_bytes = 0
-                while True:
-                    chunk = await file_item.read(65_536)  # type: ignore[union-attr]
-                    if not chunk:
-                        break
-                    file_bytes += len(chunk)
-                    total_bytes += len(chunk)
-                    if file_bytes > MAX_FILE_BYTES:
-                        raise HTTPException(
-                            status_code=400,
-                            detail={
-                                "message": f"单文件超过上限（{MAX_FILE_BYTES // (1024 * 1024)} MiB）：{file_item.filename}",
-                                "hint": "请精简超大文件后重试",
-                            },
-                        )
-                    if total_bytes > MAX_TOTAL_BYTES:
-                        raise HTTPException(
-                            status_code=400,
-                            detail={
-                                "message": f"上传总体积超过上限（{MAX_TOTAL_BYTES // (1024 * 1024)} MiB）",
-                                "hint": "请精简无关大文件后重试",
-                            },
-                        )
-                    chunks.append(chunk)
-                uploads.append(UploadedFile(relative_path=str(file_item.filename), content=b"".join(chunks)))
-    else:
-        try:
-            body = await request.json()
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail="Invalid JSON request body.") from exc
-        if not isinstance(body, dict):
-            raise HTTPException(status_code=400, detail="Request body must be a JSON object.")
-        name = str(body.get("name") or "").strip()
-        contest = str(body.get("contest") or "cumcm").strip() or "cumcm"
-        u1_mode_raw = str(body.get("u1_confirm_mode") or "manual").strip()
-        cat_raw = str(body.get("category") or "").strip() or None
-        output_dir = str(body.get("output_dir") or "").strip()
-        latex_packages_raw = body.get("latex_packages")
-        team_number = str(body.get("team_number") or "").strip()
+                if total_bytes > MAX_TOTAL_BYTES:
+                    raise HTTPException(
+                        status_code=400,
+                        detail={
+                            "message": f"上传总体积超过上限（{MAX_TOTAL_BYTES // (1024 * 1024)} MiB）",
+                            "hint": "请精简无关大文件后重试",
+                        },
+                    )
+                chunks.append(chunk)
+            uploads.append(UploadedFile(relative_path=str(file_item.filename), content=b"".join(chunks)))
 
     if u1_mode_raw not in ("manual", "auto"):
         raise HTTPException(status_code=400, detail=f"Invalid u1_confirm_mode: {u1_mode_raw!r}")
     if not uploads:
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "message": "必须上传题目附件才能创建工作区。",
-                "hint": "请在“上传赛题与数据文件”中至少选择一个题目文件（PDF/文本/表格，或单个 .zip 赛题包）。",
-            },
-        )
+        raise HTTPException(status_code=400, detail=_UPLOAD_REQUIRED_DETAIL)
     u1_mode: ConfirmMode = u1_mode_raw  # type: ignore[assignment]
     category: WorkspaceCategory | None = None
     if cat_raw is not None:
@@ -325,7 +310,7 @@ async def update_workspace_latex_packages(project_id: str, request: Request) -> 
         meta, normalized = await anyio.to_thread.run_sync(
             lambda: manager.update_workspace_latex_packages(project_id, selected_preview)
         )
-    except KeyError as exc:
+    except (KeyError, FileNotFoundError) as exc:
         raise HTTPException(status_code=404, detail="工作区不存在") from exc
     _, ws, _ = require_workspace(request, project_id)
     contest = str(meta.contest or "cumcm").strip().lower()
@@ -427,6 +412,12 @@ def delete_workspace(project_id: str, request: Request) -> dict[str, Any]:
             sse_hub.close_project(project_id)
         if coordinator is not None:
             coordinator.purge_project(project_id)
+        try:
+            from api.services.review_tree_service import invalidate_review_tree
+
+            invalidate_review_tree(project_id)
+        except Exception:
+            pass
         pending_cleanup = ""
         try:
             manager.finish_delete_workspace(detached)

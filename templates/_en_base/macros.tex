@@ -164,13 +164,29 @@
   \end{figure}
 }
 
-% #1 table title, #2 column spec, #3 header row, #4 body rows, #5 label
+% #1 table title, #2 column spec, #3 header row, #4 body rows, #5 bare label (optional leading tab: stripped)
 % Real table float with LaTeX caption/label so tables are numbered and cross-referenceable.
 % ``\threelinelinetable`` is kept as a compatibility alias for early English drafts.
+\makeatletter
+\def\nma@table@label#1{\nma@table@label@split#1:\nma@end}
+\def\nma@table@label@split#1:#2\nma@end{%
+  \def\nma@tmpa{#1}\def\nma@tmpb{tab}%
+  \ifx\nma@tmpa\nma@tmpb
+    \nma@table@label@rest#2\nma@end
+  \else
+    \if\relax\detokenize{#2}\relax
+      \label{tab:#1}%
+    \else
+      \nma@table@label@keep{#1}#2\nma@end
+    \fi
+  \fi
+}
+\def\nma@table@label@rest#1:\nma@end{\label{tab:#1}}
+\def\nma@table@label@keep#1#2:\nma@end{\label{tab:#1:#2}}
 \newcommand{\threelinetable}[5]{%
   \begin{table}[htbp]
     \centering
-    \caption{#1}\label{tab:#5}
+    \caption{#1}\nma@table@label{#5}%
     \begin{tabular}{#2}
       \toprule
       #3 \\
@@ -181,6 +197,7 @@
   \end{table}
 }
 \let\threelinelinetable\threelinetable
+\makeatother
 
 % Half-width table for two isomorphic tables in one float; pair with \hfill.
 % #1 table title (include the "Table N" prefix).

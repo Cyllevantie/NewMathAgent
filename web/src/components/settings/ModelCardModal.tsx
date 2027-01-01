@@ -84,7 +84,10 @@ export function ModelCardModal({
       c.baseUrl.trim().replace(/\/+$/, "").toLowerCase() === normUrl &&
       normUrl.length > 0,
   );
-  const effectiveProbeCardId = editingCard?.id || copyKeyFromCardId || "";
+  const validCopyKeyFromCardId = matchingKeyCards.some((c) => c.id === copyKeyFromCardId)
+    ? copyKeyFromCardId
+    : "";
+  const effectiveProbeCardId = editingCard?.id || validCopyKeyFromCardId || "";
 
   const handleDiscover = async () => {
     if (!baseUrl.trim()) {
@@ -176,7 +179,7 @@ export function ModelCardModal({
           supportedLevelsOverride: editingCard?.supportedLevelsOverride || [],
           effortMapping: editingCard?.effortMapping || {},
           fetchedModels,
-          copyKeyFromCardId: !editingCard && !apiKey.trim() ? copyKeyFromCardId : undefined,
+          copyKeyFromCardId: !editingCard && !apiKey.trim() ? validCopyKeyFromCardId : undefined,
         },
         editingCard?.id,
       );
@@ -246,6 +249,7 @@ export function ModelCardModal({
                 options={protocolOptions.map((opt) => ({ value: opt.id, label: opt.label }))}
                 onChange={(v) => {
                   setApiType(v as CardApiType);
+                  setCopyKeyFromCardId("");
                   setFetchedModels([]);
                   setStatusMsg(null);
                 }}
@@ -262,6 +266,7 @@ export function ModelCardModal({
               value={baseUrl}
               onChange={(e) => {
                 setBaseUrl(e.target.value);
+                setCopyKeyFromCardId("");
                 setFetchedModels([]);
               }}
             />

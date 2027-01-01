@@ -46,6 +46,8 @@ class SSEHub:
         self._coalesced_total = 0
         self._evicted_total = 0
         self._last_coalesce_ts: dict[tuple[str, str], float] = {}
+        self._pending_coalesced: dict[tuple[str, str], tuple[str, dict[str, Any]]] = {}
+        self._trailing_timers: dict[tuple[str, str], threading.Timer] = {}
 
     @property
     def dropped_count(self) -> int:
@@ -114,7 +116,7 @@ class SSEHub:
             "discussion_proposal_resolved",
         }
         if priority:
-            buffered: list[str] = []
+            buffered: list[str | None] = []
             while True:
                 try:
                     buffered.append(queue.get_nowait())
@@ -124,7 +126,8 @@ class SSEHub:
                 (
                     i
                     for i, item in enumerate(buffered)
-                    if self._frame_event_type(item) not in {
+                    if item is not None
+                    and self._frame_event_type(item) not in {
                         "workflow_done",
                         "operation_completed",
                         "operation_failed",
@@ -144,6 +147,11 @@ class SSEHub:
                     except asyncio.QueueFull:
                         break
                 return
+            for item in buffered:
+                try:
+                    queue.put_nowait(item)
+                except asyncio.QueueFull:
+                    break
         self._record_drop(project_id)
 
     @staticmethod
@@ -159,9 +167,71 @@ class SSEHub:
                 except asyncio.QueueEmpty:
                     return
 
+    def _dispatch_frame(
+        self,
+        project_id: str,
+        targets: list[_Subscriber],
+        event_type: str,
+        payload: dict[str, Any],
+    ) -> None:
+        envelope = {"type": event_type, "timestamp": utc_now_iso(), "payload": payload}
+        frame = f"event: {event_type}\ndata: {json.dumps(envelope, ensure_ascii=False)}\n\n"
+        for sub in targets:
+            if sub.loop.is_closed():
+                continue
+            try:
+                sub.loop.call_soon_threadsafe(self._safe_put, project_id, sub.queue, frame, event_type)
+            except RuntimeError:
+                continue
+
+    def _cancel_trailing_key_locked(self, key: tuple[str, str]) -> threading.Timer | None:
+        self._pending_coalesced.pop(key, None)
+        return self._trailing_timers.pop(key, None)
+
+    def _cancel_project_trailing_locked(self, project_id: str) -> list[threading.Timer]:
+        for k in [k for k in self._pending_coalesced if k[0] == project_id]:
+            self._pending_coalesced.pop(k, None)
+        timers: list[threading.Timer] = []
+        for k in [k for k in self._trailing_timers if k[0] == project_id]:
+            t = self._trailing_timers.pop(k, None)
+            if t is not None:
+                timers.append(t)
+        return timers
+
+    def _schedule_trailing_locked(self, key: tuple[str, str], delay: float) -> None:
+        if key in self._trailing_timers:
+            return
+        timer_ref: list[threading.Timer | None] = [None]
+
+        def _flush() -> None:
+            self._flush_trailing(key, timer_ref[0])
+
+        timer = threading.Timer(max(0.001, delay), _flush)
+        timer.daemon = True
+        timer_ref[0] = timer
+        self._trailing_timers[key] = timer
+        timer.start()
+
+    def _flush_trailing(self, key: tuple[str, str], expected_timer: threading.Timer | None) -> None:
+        project_id = key[0]
+        with self._lock:
+            if expected_timer is not None and self._trailing_timers.get(key) is not expected_timer:
+                return
+            self._trailing_timers.pop(key, None)
+            pending = self._pending_coalesced.pop(key, None)
+            if pending is None:
+                return
+            targets = list(self._subscribers.get(project_id, ()))
+            if not targets:
+                return
+            self._last_coalesce_ts[key] = time.monotonic()
+            event_type, payload = pending
+        self._dispatch_frame(project_id, targets, event_type, payload)
+
     def publish(self, project_id: str, event_type: str, payload: dict[str, Any]) -> None:
         """Broadcast one SSE event to all active subscribers of a workspace."""
         now = time.monotonic()
+        stale_timer: threading.Timer | None = None
         with self._lock:
             targets = list(self._subscribers.get(project_id, ()))
             if not targets:
@@ -173,24 +243,24 @@ class SSEHub:
                 and bool(payload["snapshot"].get("active"))
                 and payload["snapshot"].get("phase") == "stream"
             )
+            channel = payload.get("channel") if isinstance(payload, dict) else ""
             if self.coalesce_interval_s > 0.0 and (event_type in self.coalescable_events or live_streaming):
-                channel = payload.get("channel") if isinstance(payload, dict) else ""
                 key = (project_id, f"{event_type}:{channel}" if event_type == "live_thinking" else event_type)
                 last = self._last_coalesce_ts.get(key)
                 if last is not None and (now - last) < self.coalesce_interval_s:
                     self._coalesced_total += 1
+                    self._pending_coalesced[key] = (event_type, payload)
+                    self._schedule_trailing_locked(key, self.coalesce_interval_s - (now - last))
                     return
+                stale_timer = self._cancel_trailing_key_locked(key)
                 self._last_coalesce_ts[key] = now
+            elif event_type == "live_thinking":
+                # Terminal / non-streaming live_thinking frame supersedes any pending trailing stream chunk.
+                stale_timer = self._cancel_trailing_key_locked((project_id, f"live_thinking:{channel}"))
 
-        envelope = {"type": event_type, "timestamp": utc_now_iso(), "payload": payload}
-        frame = f"event: {event_type}\ndata: {json.dumps(envelope, ensure_ascii=False)}\n\n"
-        for sub in targets:
-            if sub.loop.is_closed():
-                continue
-            try:
-                sub.loop.call_soon_threadsafe(self._safe_put, project_id, sub.queue, frame, event_type)
-            except RuntimeError:
-                continue
+        if stale_timer is not None:
+            stale_timer.cancel()
+        self._dispatch_frame(project_id, targets, event_type, payload)
 
     async def subscribe(
         self,
@@ -244,12 +314,16 @@ class SSEHub:
                 except asyncio.TimeoutError:
                     yield ": heartbeat\n\n"
         finally:
+            stale_timers: list[threading.Timer] = []
             with self._lock:
                 subs = self._subscribers.get(project_id)
                 if subs and entry in subs:
                     subs.remove(entry)
                 if subs is not None and not subs:
                     self._subscribers.pop(project_id, None)
+                    stale_timers = self._cancel_project_trailing_locked(project_id)
+            for timer in stale_timers:
+                timer.cancel()
 
     def close_project(self, project_id: str) -> int:
         """Close all SSE streams for one workspace and evict its tracking counters."""
@@ -259,6 +333,9 @@ class SSEHub:
             stale_keys = [k for k in self._last_coalesce_ts if k[0] == project_id]
             for k in stale_keys:
                 self._last_coalesce_ts.pop(k, None)
+            stale_timers = self._cancel_project_trailing_locked(project_id)
+        for timer in stale_timers:
+            timer.cancel()
         for sub in targets:
             if not sub.loop.is_closed():
                 try:
@@ -276,6 +353,11 @@ class SSEHub:
             self._subscribers.clear()
             self._dropped_by_project.clear()
             self._last_coalesce_ts.clear()
+            all_timers = list(self._trailing_timers.values())
+            self._trailing_timers.clear()
+            self._pending_coalesced.clear()
+        for timer in all_timers:
+            timer.cancel()
         for sub in all_subs:
             if not sub.loop.is_closed():
                 try:

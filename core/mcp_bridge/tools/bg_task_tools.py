@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shlex
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -13,15 +14,23 @@ from core.runner.keepalive import MAX_KEEPALIVES, MAX_WAIT_SECONDS, wait_for_tas
 from core.runner.task_registry import TaskRegistry
 
 _REGISTRIES: dict[Path, TaskRegistry] = {}
+_REGISTRIES_LOCK = threading.Lock()
 
 
 def _registry_for(ctx: MCPBridgeContext) -> TaskRegistry:
-    state_dir = ctx.ws.tmp_dir / "bg_tasks"
-    reg = _REGISTRIES.get(state_dir)
-    if reg is None:
-        reg = TaskRegistry(state_dir)
-        _REGISTRIES[state_dir] = reg
-    return reg
+    state_dir = (ctx.ws.tmp_dir / "bg_tasks").resolve()
+    with _REGISTRIES_LOCK:
+        reg = _REGISTRIES.get(state_dir)
+        if reg is None:
+            reg = TaskRegistry(state_dir)
+            _REGISTRIES[state_dir] = reg
+        return reg
+
+
+def _strip_matching_quotes(token: str) -> str:
+    if len(token) >= 2 and token[0] == token[-1] and token[0] in ('"', "'"):
+        return token[1:-1]
+    return token
 
 
 def _parse_command(raw_cmd: Any, python: str | None = None) -> list[str]:
@@ -29,7 +38,7 @@ def _parse_command(raw_cmd: Any, python: str | None = None) -> list[str]:
         parts = [str(x) for x in raw_cmd if str(x).strip()]
     elif isinstance(raw_cmd, str) and raw_cmd.strip():
         parts = shlex.split(raw_cmd, posix=False)
-        parts = [p.strip('"') for p in parts if p]
+        parts = [_strip_matching_quotes(p) for p in parts if p]
     else:
         raise ValueError("command must be a non-empty string or argument list.")
     if not parts:

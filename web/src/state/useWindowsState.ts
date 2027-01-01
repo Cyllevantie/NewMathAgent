@@ -9,7 +9,6 @@ import { installOpenOriginTracker, playFocusPulse, playOpenAnimation } from "../
 
 if (typeof window !== "undefined") installOpenOriginTracker();
 import type {
-  AtlasTemplate,
   ComposerRegion,
   DetachablePanelId,
   DetachedPanel,
@@ -32,12 +31,31 @@ interface UseWindowsStateArgs {
   setView: (view: ViewId) => void;
   composerRegionsRef: React.MutableRefObject<ComposerRegion[]>;
   setComposerRegions: React.Dispatch<React.SetStateAction<ComposerRegion[]>>;
+  getComposerRegionsForWork?: (workId: string) => ComposerRegion[];
+  updateComposerRegionsForWork?: (
+    workId: string | undefined,
+    updater: (prev: ComposerRegion[]) => ComposerRegion[],
+  ) => void;
   showToast: (msg: string) => void;
 }
 
 const viewerLayoutKey = uiKey("viewer-layout");
 const panelLayoutKey = uiKey("detached-panel-layout");
 type DetachedPanels = Partial<Record<DetachablePanelId, DetachedPanel>>;
+
+export function clampWindowRect<T extends { x: number; y: number; w: number; h: number }>(
+  rect: T,
+  viewportW = typeof window !== "undefined" ? window.innerWidth : 1280,
+  viewportH = typeof window !== "undefined" ? window.innerHeight : 800,
+): T {
+  const safeVW = Math.max(320, viewportW || 1280);
+  const safeVH = Math.max(240, viewportH || 800);
+  const w = Math.max(220, Math.min(rect.w, safeVW - 24));
+  const h = Math.max(160, Math.min(rect.h, safeVH - 24));
+  const x = Math.max(8, Math.min(rect.x, Math.max(8, safeVW - Math.min(w, 160))));
+  const y = Math.max(8, Math.min(rect.y, Math.max(8, safeVH - 56)));
+  return { ...rect, x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+}
 
 function hasWindowRect(value: unknown): value is Pick<ViewerWindow, "x" | "y" | "w" | "h" | "z"> {
   if (!value || typeof value !== "object") return false;
@@ -50,14 +68,14 @@ function restoreViewerLayout(): ViewerWindow[] {
   const stored = readSessionUi<ViewerWindow[]>(viewerLayoutKey, [], Array.isArray);
   return stored.filter((row) => hasWindowRect(row) && typeof row.id === "string" &&
     typeof row.title === "string" && (row.kind === "file" || row.kind === "figure"))
-    .map((row) => ({ ...row, savedPins: [], draftPin: null, selectedPinId: null }));
+    .map((row) => clampWindowRect({ ...row, minimized: Boolean(row.minimized), savedPins: [], draftPin: null, selectedPinId: null }));
 }
 
 function restorePanelLayout(): DetachedPanels {
   const stored = readSessionUi<DetachedPanels>(panelLayoutKey, {});
   return Object.fromEntries(Object.entries(stored)
     .filter(([id, panel]) => Object.hasOwn(PANEL_LABELS, id) && hasWindowRect(panel))
-    .map(([id, panel]) => [id, { ...panel, flash: false }]));
+    .map(([id, panel]) => [id, clampWindowRect({ ...panel, flash: false })]));
 }
 
 /** Minimized chips in the aside dock belong only to the workspace that opened them.
@@ -74,8 +92,20 @@ export function useWindowsState({
   setView,
   composerRegionsRef,
   setComposerRegions,
+  getComposerRegionsForWork,
+  updateComposerRegionsForWork,
   showToast,
 }: UseWindowsStateArgs) {
+  const applyRegionsForWork = useCallback(
+    (workId: string | undefined, updater: (prev: ComposerRegion[]) => ComposerRegion[]) => {
+      if (updateComposerRegionsForWork) {
+        updateComposerRegionsForWork(workId, updater);
+      } else {
+        setComposerRegions(updater);
+      }
+    },
+    [setComposerRegions, updateComposerRegionsForWork],
+  );
   const [viewerWindows, setViewerWindows] = useState(restoreViewerLayout);
   const [detachedPanels, setDetachedPanels] = useState(restorePanelLayout);
 
@@ -111,11 +141,15 @@ export function useWindowsState({
   const nextWinZRef = useRef(Math.max(90, ...viewerWindows.map((window) => window.z), ...Object.values(detachedPanels).map((panel) => panel.z)));
   const nextPinSeqRef = useRef(1);
   const focusTimersRef = useRef<Set<number>>(new Set());
+  const restoreRafsRef = useRef<Map<string, number>>(new Map());
   useEffect(() => {
     const timers = focusTimersRef.current;
+    const rafs = restoreRafsRef.current;
     return () => {
       timers.forEach((id) => window.clearTimeout(id));
       timers.clear();
+      rafs.forEach((rafId) => cancelAnimationFrame(rafId));
+      rafs.clear();
     };
   }, []);
   const allocateWinZ = useCallback(() => ++nextWinZRef.current, []);
@@ -153,9 +187,15 @@ export function useWindowsState({
         const h = Math.min(spec.kind === "figure" ? 560 : 500, window.innerHeight - 64);
         const x = Math.max(32, Math.round((window.innerWidth - w) / 2) + offset);
         const y = Math.max(32, Math.round((window.innerHeight - h) / 2) + offset);
+        const regionsForViewer =
+          spec.kind === "figure"
+            ? (spec.projectId && spec.projectId !== activeWorkRef.current?.id && getComposerRegionsForWork
+                ? getComposerRegionsForWork(spec.projectId)
+                : composerRegionsRef.current)
+            : [];
         const restoredPins =
           spec.kind === "figure"
-            ? composerRegionsRef.current
+            ? regionsForViewer
                 .filter((rg) => rg.winId === spec.id && rg.pin)
                 .map((rg) => ({ ...rg.pin }))
             : [];
@@ -176,7 +216,7 @@ export function useWindowsState({
         ];
       });
     },
-    [composerRegionsRef],
+    [activeWorkRef, composerRegionsRef, getComposerRegionsForWork],
   );
 
   const openFileViewer = useCallback(
@@ -228,40 +268,27 @@ export function useWindowsState({
     [activeWorkRef, atlasPalette, openViewer],
   );
 
-  const openAtlasViewer = useCallback(
-    (tpl: AtlasTemplate) => {
-      openViewer({
-        id: `atlas-${tpl.id}`,
-        kind: "figure",
-        title: tpl.title,
-        tplId: tpl.id,
-        palette: atlasPalette,
-        caption: tpl.desc,
-        sourceFile: `atlas/${tpl.id}.svg`,
-        sourcePath: `atlas/${tpl.id}.svg`,
-        stage: "图集模板",
-        section: tpl.section,
-        format: "SVG 矢量模板",
-        size: "可复用",
-      });
-    },
-    [atlasPalette, openViewer],
-  );
-
   const minimizeViewer = useCallback((winId: string) => {
+    const pendingRaf = restoreRafsRef.current.get(winId);
+    if (pendingRaf !== undefined) {
+      cancelAnimationFrame(pendingRaf);
+      restoreRafsRef.current.delete(winId);
+    }
     // Start Genie suction animation using the live DOM element, then remove it from the layout.
     playMinimizeAnimation(winId);
     setViewerWindows((prev) => prev.map((v) => (v.id === winId ? { ...v, minimized: true } : v)));
   }, []);
 
   const restoreViewer = useCallback((winId: string) => {
+    const existing = viewerWindowsRef.current.find((v) => v.id === winId);
+    if (!existing || !existing.minimized) return;
     // Capture minimized chip rect synchronously (before React unmounts the chip), then animate window out.
     const chipEl = document.querySelector<HTMLElement>(
       `#minimized-dock .min-tab[data-restore-viewer="${CSS.escape(winId)}"]`,
     );
-    const chipRect = chipEl
-      ? { left: chipEl.getBoundingClientRect().left, top: chipEl.getBoundingClientRect().top,
-          width: chipEl.getBoundingClientRect().width, height: chipEl.getBoundingClientRect().height }
+    const rect = chipEl?.getBoundingClientRect();
+    const chipRect = rect
+      ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
       : null;
     if (chipEl) {
       // Shrink the chip into place immediately so the visual handoff feels continuous.
@@ -272,12 +299,21 @@ export function useWindowsState({
     const z = ++nextWinZRef.current;
     setViewerWindows((prev) => prev.map((v) => (v.id === winId ? { ...v, minimized: false, z } : v)));
     // Defer one frame so the minimized chip has unmounted and the viewer is mounted at its real rect.
-    requestAnimationFrame(() => {
+    const prevRaf = restoreRafsRef.current.get(winId);
+    if (prevRaf !== undefined) cancelAnimationFrame(prevRaf);
+    const rafId = requestAnimationFrame(() => {
+      restoreRafsRef.current.delete(winId);
       playRestoreAnimation(winId, chipRect);
     });
+    restoreRafsRef.current.set(winId, rafId);
   }, []);
 
   const closeViewer = useCallback((winId: string) => {
+    const pendingRaf = restoreRafsRef.current.get(winId);
+    if (pendingRaf !== undefined) {
+      cancelAnimationFrame(pendingRaf);
+      restoreRafsRef.current.delete(winId);
+    }
     setViewerWindows((prev) => prev.filter((v) => v.id !== winId));
   }, []);
 
@@ -411,7 +447,8 @@ export function useWindowsState({
           v.id === winId ? { ...v, savedPins: [...v.savedPins, pin], draftPin: null, selectedPinId: null } : v,
         ),
       );
-      setComposerRegions((prev) => [
+      const targetWorkId = vw.projectId;
+      applyRegionsForWork(targetWorkId, (prev) => [
         ...prev,
         {
           pinId: pin.id,
@@ -423,20 +460,26 @@ export function useWindowsState({
           pin: { ...pin },
         },
       ]);
-      showToast(`已提交到输入栏：${vw.sourceFile || vw.title}`);
+      const isCrossWorkspace = Boolean(targetWorkId && targetWorkId !== activeWorkRef.current?.id);
+      showToast(
+        isCrossWorkspace
+          ? `已暂存到所属作品输入栏：${vw.sourceFile || vw.title}`
+          : `已提交到输入栏：${vw.sourceFile || vw.title}`,
+      );
       return true;
     },
-    [setComposerRegions, showToast],
+    [activeWorkRef, applyRegionsForWork, showToast],
   );
 
   const updateFigPinNote = useCallback(
     (winId: string, pinId: string, nextNote: string) => {
+      const vw = viewerWindowsRef.current.find((v) => v.id === winId);
       setViewerWindows((prev) =>
         prev.map((v) =>
           v.id === winId ? { ...v, savedPins: v.savedPins.map((p) => (p.id === pinId ? { ...p, note: nextNote } : p)) } : v,
         ),
       );
-      setComposerRegions((prev) =>
+      applyRegionsForWork(vw?.projectId, (prev) =>
         prev.map((rg) =>
           rg.pinId === pinId && rg.winId === winId
             ? { ...rg, note: nextNote, pin: { ...rg.pin, note: nextNote } }
@@ -444,17 +487,18 @@ export function useWindowsState({
         ),
       );
     },
-    [setComposerRegions],
+    [applyRegionsForWork],
   );
 
   const updateFigPinGeometry = useCallback(
     (winId: string, pinId: string, patch: Partial<FigurePin>) => {
+      const vw = viewerWindowsRef.current.find((v) => v.id === winId);
       setViewerWindows((prev) =>
         prev.map((v) =>
           v.id === winId ? { ...v, savedPins: v.savedPins.map((p) => (p.id === pinId ? { ...p, ...patch } : p)) } : v,
         ),
       );
-      setComposerRegions((prev) =>
+      applyRegionsForWork(vw?.projectId, (prev) =>
         prev.map((rg) =>
           rg.pinId === pinId && rg.winId === winId
             ? { ...rg, regionLabel: patch.regionLabel ?? rg.regionLabel, pin: { ...rg.pin, ...patch } }
@@ -462,11 +506,12 @@ export function useWindowsState({
         ),
       );
     },
-    [setComposerRegions],
+    [applyRegionsForWork],
   );
 
   const deleteFigPin = useCallback(
     (winId: string, pinId: string) => {
+      const vw = viewerWindowsRef.current.find((v) => v.id === winId);
       setViewerWindows((prev) =>
         prev.map((v) =>
           v.id === winId
@@ -478,9 +523,11 @@ export function useWindowsState({
             : v,
         ),
       );
-      setComposerRegions((prev) => prev.filter((rg) => !(rg.pinId === pinId && (!winId || rg.winId === winId))));
+      applyRegionsForWork(vw?.projectId, (prev) =>
+        prev.filter((rg) => !(rg.pinId === pinId && (!winId || rg.winId === winId))),
+      );
     },
-    [setComposerRegions],
+    [applyRegionsForWork],
   );
 
   const clearSentPins = useCallback((sentPinIds: Set<string>) => {
@@ -550,7 +597,6 @@ export function useWindowsState({
       openViewer,
       openFileViewer,
       openFigureViewer,
-      openAtlasViewer,
       minimizeViewer,
       restoreViewer,
       closeViewer,
@@ -586,7 +632,6 @@ export function useWindowsState({
       focusComposerRegion,
       focusDetachedPanel,
       minimizeViewer,
-      openAtlasViewer,
       openFigureViewer,
       openFileViewer,
       openViewer,

@@ -4,7 +4,7 @@ import React, { useMemo, useState } from "react";
 import { ChartSvgStage } from "../atlas/TemplateVectorStage";
 import { renderChartSvg } from "../../lib/figures/chartSvg";
 import { renderIconSvg, renderSceneToSvg } from "../../lib/figures/flowchartSvg";
-import { derivePaletteTokens } from "../../lib/figures/paletteEngine";
+import { deriveWorkbenchItemTokens } from "../../lib/figures/paletteEngine";
 import { useFigureStudio } from "../../state/FigureStudioContext";
 import type { HtmlDomElementInfo, SciChartCatalogItem, SciIconDef, ScientificColormap, ScientificPalette, WorkbenchItemState } from "../../types/figures";
 import type { WbSelection } from "./WorkbenchCanvas";
@@ -24,8 +24,8 @@ const WsItemThumb = React.memo(function WsItemThumb({
   iconMap: Map<string, SciIconDef>;
 }) {
   const tok = useMemo(
-    () => derivePaletteTokens(item.customColors?.length ? item.customColors : pal.colors, cm, item.alphaPct || 0),
-    [item.customColors, item.alphaPct, pal.colors, cm],
+    () => deriveWorkbenchItemTokens(item, pal, cm),
+    [item, pal, cm],
   );
   const matchedChart = useMemo(() => charts.find((c) => c.id === item.chartId) || charts[0], [charts, item.chartId]);
   const useRealChartSvg = item.mode === "data" && !item.previewUrl && Boolean(matchedChart?.svg_file);
@@ -64,6 +64,7 @@ interface Props {
   selection: WbSelection;
   onSelect: (sel: WbSelection) => void;
   onDeleteLayer: (kind: "node" | "group" | "edge" | "annotation", id: string) => void;
+  onBeforeSwitch?: () => void;
   htmlDomElements?: HtmlDomElementInfo[];
   selectedHtmlEid?: string | null;
   onSelectHtmlDom?: (eid: string | null) => void;
@@ -103,6 +104,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
   selection,
   onSelect,
   onDeleteLayer,
+  onBeforeSwitch,
   htmlDomElements = [],
   selectedHtmlEid = null,
   onSelectHtmlDom,
@@ -127,8 +129,8 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
   const activePal = fs.findPalette(active?.paletteId || fs.activePaletteId);
   const activeCm = fs.findColormap(active?.cmapId || fs.activeCmapId);
   const activeTokens = useMemo(
-    () => derivePaletteTokens(active?.customColors?.length ? active.customColors : activePal.colors, activeCm, active?.alphaPct || 0),
-    [active?.customColors, active?.alphaPct, activePal, activeCm],
+    () => deriveWorkbenchItemTokens(active, activePal, activeCm),
+    [active, activePal, activeCm],
   );
 
   const groupedWs = useMemo(() => {
@@ -175,10 +177,24 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
         {tab === "workspace" && (
           <>
             <div className="wb-ws-actions">
-              <button type="button" className="btn btn-xs btn-soft" onClick={fs.createBlankFlowchartDraft}>
+              <button
+                type="button"
+                className="btn btn-xs btn-soft"
+                onClick={() => {
+                  onBeforeSwitch?.();
+                  fs.createBlankFlowchartDraft();
+                }}
+              >
                 <Icon name="plus" size={12} /> 空白流程图
               </button>
-              <button type="button" className="btn btn-xs btn-soft" onClick={() => fs.createDataChartDraft()}>
+              <button
+                type="button"
+                className="btn btn-xs btn-soft"
+                onClick={() => {
+                  onBeforeSwitch?.();
+                  fs.createDataChartDraft();
+                }}
+              >
                 <Icon name="plus" size={12} /> 数据图
               </button>
             </div>
@@ -210,7 +226,10 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                       <div
                         key={it.key}
                         className={`wb-ws-card${isCur ? " active" : ""}`}
-                        onClick={() => fs.switchWorkbenchItem(it.key)}
+                        onClick={() => {
+                          onBeforeSwitch?.();
+                          fs.switchWorkbenchItem(it.key);
+                        }}
                       >
                         <div className="wb-ws-thumb">
                           <WsItemThumb item={it} pal={pal} cm={cm} charts={fs.charts} iconMap={fs.iconMap} />
@@ -243,6 +262,7 @@ export const WorkbenchLeftPanel = React.memo(function WorkbenchLeftPanel({
                               title="复制一份"
                               onClick={(e) => {
                                 e.stopPropagation();
+                                onBeforeSwitch?.();
                                 fs.duplicateWorkbenchItem(it.key);
                               }}
                             >

@@ -52,3 +52,6 @@
 
 - 初稿和引用就绪后立即交回编排器调度双波评审，返修按工单核对，勿自行反复通审。
 - 收到排版指令后才编译与抽页；排版完成后交回编排器打包与终验。
+
+<!-- @include: skills/_references/stage_discipline.md -->
+<!-- @include: skills/_references/writing_craft.md -->

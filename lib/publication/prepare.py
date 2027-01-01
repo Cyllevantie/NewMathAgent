@@ -5,8 +5,9 @@ import json
 import re
 from pathlib import Path
 
+from lib.paper_profile import normalize_template_id
 from lib.paper_structure.core import _templates_base
-from lib.visualization.evidence import path_in, sha, write_json
+from lib.utils.workspace_io import path_in, sha, write_json
 from .checks import KINDS, bind_map, classify, effective_policy
 
 
@@ -19,11 +20,12 @@ def _object(path: Path) -> dict:
 
 def contest_profile(root: Path, structure: dict) -> dict:
     """Resolve the template contract and reject a changed language or disclosure mode."""
-    name = structure.get("template")
-    if not isinstance(name, str) or not re.fullmatch(r"[a-zA-Z0-9_-]+", name):
+    raw_name = structure.get("template")
+    name = normalize_template_id(raw_name) if isinstance(raw_name, str) else ""
+    if not name or not re.fullmatch(r"[a-zA-Z0-9_-]+", name):
         raise ValueError("Missing or invalid contest template in paper/structure.json")
     profile = _object(path_in(_templates_base(root), f"{name}/profile.json"))
-    if (profile.get("contest_id") != name or profile.get("lang") not in {"zh", "en"}
+    if (normalize_template_id(profile.get("contest_id")) != name or profile.get("lang") not in {"zh", "en"}
             or profile.get("ai_statement_mode") not in {"standalone_pdf", "both", "in_paper"}):
         raise ValueError("Invalid contest profile")
     if structure.get("language") and structure["language"] != profile["lang"]:
@@ -31,7 +33,8 @@ def contest_profile(root: Path, structure: dict) -> dict:
     contract = root / "reports/TASK_CONTRACT.json"
     if contract.is_file():
         selected = _object(contract).get("contest_profile")
-        if not isinstance(selected, dict) or selected.get("template") != name:
+        selected_tpl = normalize_template_id(selected.get("template")) if isinstance(selected, dict) else ""
+        if not isinstance(selected, dict) or selected_tpl != name:
             raise ValueError("Paper template does not match TASK_CONTRACT.json")
         for field in ("lang", "ai_statement_mode"):
             if selected.get(field) != profile[field]:

@@ -49,6 +49,14 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
   const [resizingDrawer, setResizingDrawer] = useState(false);
 
   const gridRef = useRef<HTMLDivElement>(null);
+  const resizeCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      resizeCleanupRef.current?.();
+      resizeCleanupRef.current = null;
+    };
+  }, []);
 
   const activePal = fs.findPalette(fs.activePaletteId);
   const activeCm = fs.findColormap(fs.activeCmapId);
@@ -148,13 +156,21 @@ export function AtlasPaletteDock({ filterBar }: AtlasPaletteDockProps) {
       const next = Math.max(minH, Math.min(maxH, Math.round(startH + (ev.clientY - startY))));
       fs.setDrawerGridHeight(next);
     };
-    const onUp = () => {
+    const cleanup = () => {
       setResizingDrawer(false);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      if (resizeCleanupRef.current === cleanup) resizeCleanupRef.current = null;
     };
+    const onUp = () => {
+      cleanup();
+    };
+    resizeCleanupRef.current?.();
+    resizeCleanupRef.current = cleanup;
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
   };
 
   const handleRename = (currentName: string, onCommit: (val: string) => void) => {

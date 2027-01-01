@@ -1,7 +1,7 @@
 /* Optional LaTeX package showcase modal, previews, and new-session section collapse controls. */
 
 .latex-pkg-modal-backdrop {
-  z-index: 190;
+  z-index: var(--z-latex-modal);
   background: rgba(15, 23, 42, 0.52);
 }
 .latex-pkg-modal {

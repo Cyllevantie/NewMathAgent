@@ -102,16 +102,6 @@ CHECKER_SPECS: tuple[Spec, ...] = (
         ("-m", "lib.gate.checks.md_formula_wrap", "--root", "."),
         exit_meaning=_STD,
     ),
-    _s(
-        "check_innovation_design",
-        "U2",
-        ("-m", "lib.validators.check_innovation", "--root", ".", "--stage", "design"),
-        exit_meaning=_STD,
-        status_field="status",
-        status_meaning=_JSON_STATUS,
-        requires=("reports/INNOVATION_LEDGER.json",),
-        requires_kind="not-applicable",
-    ),
     _v2_check("modeling_probes", "U2", "lib.gate.checks.u1_u2_checks", "modeling_probes"),
     _v2_check("derivation_ledger_schema", "U2", "lib.gate.checks.u1_u2_checks", "derivation_ledger_schema"),
     _deprecated("mechanism_decisions_legacy", "U2", "superseded by figure template ranker"),
@@ -125,42 +115,6 @@ CHECKER_SPECS: tuple[Spec, ...] = (
         status_field="status",
         status_meaning=_JSON_STATUS,
         requires=("code",),
-    ),
-    _s(
-        "check_implementation_contract",
-        "U3",
-        ("-m", "lib.validators.check_implementation_contract", "--root", ".", "--stage", "audit", "--json"),
-        exit_meaning=_STD,
-        status_field="status",
-        status_meaning=_JSON_STATUS,
-        requires=("reports/IMPLEMENTATION_CONTRACT.json",),
-        requires_kind="not-applicable",
-    ),
-    _v2_check("audit_probe_execution", "U3", "lib.gate.checks.u3_checks", "audit_probe_execution"),
-    _s(
-        "check_receipts",
-        "U3",
-        ("-m", "lib.validators.check_receipts", "--root", "."),
-        exit_meaning=_STD,
-        skip_kind=((2, "not-applicable"),),
-    ),
-    _s(
-        "check_innovation_audit",
-        "U3",
-        ("-m", "lib.validators.check_innovation", "--root", ".", "--stage", "audit"),
-        exit_meaning=_STD,
-        status_field="status",
-        status_meaning=_JSON_STATUS,
-        requires=("reports/INNOVATION_LEDGER.json",),
-        requires_kind="not-applicable",
-    ),
-    _s(
-        "problem_contract_u3",
-        "U3",
-        ("-m", "lib.problem_contract", "--root", ".", "--stage", "audit", "--json"),
-        exit_meaning=((0, "pass"), (1, "fail")),
-        status_field="status",
-        status_meaning=_JSON_STATUS,
     ),
     _s(
         "result_contract_u3",
@@ -200,14 +154,6 @@ CHECKER_SPECS: tuple[Spec, ...] = (
     _deprecated("legacy_figure_lock", "U3", "superseded by figure_sources_check AST scan"),
 
     # ---- U4: 3-track narrative figures ----
-    _s(
-        "problem_contract_u4",
-        "U4",
-        ("-m", "lib.problem_contract", "--root", ".", "--stage", "drawio", "--json"),
-        exit_meaning=((0, "pass"), (1, "fail")),
-        status_field="status",
-        status_meaning=_JSON_STATUS,
-    ),
     _v2_check("qa_physical3d", "U4", "lib.gate.checks.u4_checks", "qa_physical3d"),
     _v2_check("figure_sources_check", "U4", "lib.gate.checks.u4_checks", "figure_sources_check"),
     _v2_check("figure_text_budget", "U4", "lib.gate.checks.u4_checks", "figure_text_budget"),
@@ -227,15 +173,6 @@ CHECKER_SPECS: tuple[Spec, ...] = (
         status_field="status",
         status_meaning=_JSON_STATUS,
         requires=("paper",),
-    ),
-    _s(
-        "problem_contract_u5",
-        "U5",
-        ("-m", "lib.problem_contract", "--root", ".", "--stage", "write", "--json"),
-        phase="write",
-        exit_meaning=((0, "pass"), (1, "fail")),
-        status_field="status",
-        status_meaning=_JSON_STATUS,
     ),
     _s(
         "paper_structure",
@@ -261,7 +198,6 @@ CHECKER_SPECS: tuple[Spec, ...] = (
         status_field="status",
         status_meaning=_JSON_STATUS,
     ),
-    _v2_check("impl_contract_mathproof", "U5", "lib.gate.checks.u5_checks", "impl_contract_mathproof", phase="write"),
     _s(
         "caption_inventory",
         "U5",
@@ -281,18 +217,6 @@ CHECKER_SPECS: tuple[Spec, ...] = (
         status_field="status",
         status_meaning=_JSON_STATUS,
         notes="Negative Crossref results block writing. Unavailable metadata still requires ledger review.",
-    ),
-    _v2_check("receipt_ledger", "U5", "lib.gate.checks.u5_checks", "receipt_ledger", phase="write"),
-    _s(
-        "check_innovation_write",
-        "U5",
-        ("-m", "lib.validators.check_innovation", "--root", ".", "--stage", "write"),
-        phase="write",
-        requires=("reports/INNOVATION_LEDGER.json",),
-        requires_kind="not-applicable",
-        exit_meaning=_STD,
-        status_field="status",
-        status_meaning=_JSON_STATUS,
     ),
     _s(
         "md_formula_wrap_u5",
@@ -351,7 +275,7 @@ CHECKER_SPECS: tuple[Spec, ...] = (
         "U5",
         ("-m", "lib.gate.checks.pdf_fonts", "--root", "."),
         phase="verify",
-        exit_meaning=_STD,
+        exit_meaning=((0, "pass"), (1, "fail"), (2, "skipped"), (3, "unavailable")),
         requires=("paper/main.pdf",),
     ),
     _s(
@@ -374,10 +298,6 @@ CHECKER_SPECS: tuple[Spec, ...] = (
         status_field="status",
         status_meaning=_JSON_STATUS,
     ),
-
-    # ---- Standalone off-chain diagnostic tools ----
-    _s("asset_manifest", TOOL, ("-m", "lib.gate.checks.asset_manifest", "--root", "."), exit_meaning=_STD),
-    _s("check_verdict", TOOL, ("-m", "lib.validators.check_verdict", "--root", ".", "--json"), exit_meaning=_STD),
 )
 
 

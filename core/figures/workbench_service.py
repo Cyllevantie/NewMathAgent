@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import subprocess
 import tempfile
 import uuid
@@ -20,11 +19,21 @@ from core.figures.color_context import resolve_effective_color_context
 from core.figures.figure_match import load_template_scene
 from core.figures.html_export import _extract_declared_page_height_mm, export_html_to_pdf
 from core.figures.figure_history import (
+    _figure_state_lock,
+    _load_studio_state,
     candidates_root,
     ensure_initial_history_snapshot,
     list_figure_candidates,
     record_workbench_history_version,
     studio_root,
+)
+from core.figures.policy import (
+    ARTIST_ID_RE,
+    FIG_ID_RE,
+    PT_PER_MM,
+    PX_PER_MM,
+    VALID_FIGURE_TRACKS,
+    read_figure_registry,
 )
 from core.figures.scene_renderer import (
     export_scene_to_pdf,
@@ -41,10 +50,10 @@ from core.figures.svg_live_utils import (
 )
 from core.patch.versions import VersionStore
 from core.workspace.paths import WorkspacePaths
-from lib.utils.atomic_write import atomic_write_json
+from lib.utils.atomic_write import atomic_write_json, replace_with_retry
 
-_FIG_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
-_ARTIST_ID_RE = re.compile(r"^(?:artist_[1-4]|v\d+|wb_\d+)$")
+_FIG_ID_RE = FIG_ID_RE
+_ARTIST_ID_RE = ARTIST_ID_RE
 
 
 def _editable_svg(markup: str) -> str:
@@ -56,22 +65,7 @@ def _editable_svg(markup: str) -> str:
 
 
 def _load_registry(ws: WorkspacePaths) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
-    if not ws.figures_registry_json.is_file():
-        return {"schema_version": 1, "figures": {}}, {}
-    try:
-        raw = json.loads(ws.figures_registry_json.read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError):
-        return {"schema_version": 1, "figures": {}}, {}
-    figs = raw.get("figures")
-    if isinstance(figs, list):
-        mapping = {str(x["fig_id"]): x for x in figs if isinstance(x, dict) and x.get("fig_id")}
-        raw["figures"] = mapping
-    elif isinstance(figs, dict):
-        mapping = {str(k): v for k, v in figs.items() if isinstance(v, dict)}
-    else:
-        mapping = {}
-        raw["figures"] = mapping
-    return raw, mapping
+    return read_figure_registry(ws.figures_registry_json)
 
 
 def _preview_url(ws: WorkspacePaths, project_id: str, path: Path) -> str:
@@ -150,28 +144,43 @@ def load_workbench_figure(
     svg_path = ws.figures_dir / f"{fig_id}.svg"
 
     ver_id = str(artist_id or "").strip()
+    studio_state = _load_studio_state(ws, fig_id)
+    active_artist_id = str(studio_state.get("selected_candidate") or rec.get("selected_candidate") or "").strip()
+    is_historical_view = False
+    ver_prefers_html: bool | None = None
     if ver_id and _ARTIST_ID_RE.fullmatch(ver_id):
+        is_historical_view = ver_id != active_artist_id
         s_ver = studio_root(ws, fig_id) / ver_id
         c_ver = candidates_root(ws, fig_id) / ver_id
+        ver_has_html = (s_ver / "picture.html").is_file() or (c_ver / "figure.html").is_file()
+        ver_has_py = (s_ver / "plot.py").is_file() or (c_ver / "figure.py").is_file()
+        ver_has_tex = (s_ver / "diagram.tex").is_file() or (c_ver / "figure.tex").is_file()
         for p in (s_ver / "figure.scene.json", c_ver / "figure.scene.json"):
             if p.is_file():
                 scene_path = p
                 break
         else:
-            # Clear top-level scene_path when target historical version is pure HTML/data
-            if (s_ver / "picture.html").is_file() or (c_ver / "figure.html").is_file() or (s_ver / "plot.py").is_file() or (c_ver / "figure.py").is_file():
+            # Clear top-level scene_path when target historical version is pure HTML/data/TikZ
+            if ver_has_html or ver_has_py or ver_has_tex:
                 scene_path = s_ver / "_absent.scene.json"
         for p in (s_ver / "picture.html", c_ver / "figure.html"):
             if p.is_file():
                 html_path = p
                 break
+        else:
+            if ver_has_py or ver_has_tex:
+                html_path = s_ver / "_absent.html"
         for p in (s_ver / "plot.py", c_ver / "figure.py"):
             if p.is_file():
                 py_path = p
                 break
         else:
-            if (s_ver / "picture.html").is_file() or (c_ver / "figure.html").is_file():
+            if ver_has_html or ver_has_tex:
                 py_path = s_ver / "_absent.py"
+        if ver_has_html and not ver_has_py and not ver_has_tex:
+            ver_prefers_html = True
+        elif ver_has_py or ver_has_tex:
+            ver_prefers_html = False
         for p in (s_ver / "picture.pdf", c_ver / "figure.pdf"):
             if p.is_file():
                 pdf_path = p
@@ -186,6 +195,13 @@ def load_workbench_figure(
                 break
         else:
             svg_path = s_ver / "_absent.svg"
+        if is_historical_view:
+            for p in (s_ver / "overlay.json", c_ver / "overlay.json"):
+                if p.is_file():
+                    overlay_path = p
+                    break
+            else:
+                overlay_path = s_ver / "_absent.overlay.json"
 
     color_ctx = resolve_effective_color_context(
         palette_id=str(rec.get("palette") or "") or None,
@@ -207,19 +223,35 @@ def load_workbench_figure(
     mode = "data"
     extracted_from_html = False
 
+    rec_wb_mode = str(rec.get("workbench_mode") or "").strip().lower()
+    rec_track = str(rec.get("track") or "").strip().lower()
+    rec_eng = str(rec.get("render_engine") or "").strip().lower()
+    rec_src = str(rec.get("src_path") or "").strip().lower()
+    active_prefers_html = (
+        rec_wb_mode == "html_live"
+        or rec_eng in ("svg25d", "html")
+        or rec_track == "html_katex"
+        or rec_src.endswith(".html")
+    )
+    prefer_html = ver_prefers_html if ver_prefers_html is not None else active_prefers_html
+
     if scene_path.is_file():
         try:
             scene = normalize_scene(json.loads(scene_path.read_text(encoding="utf-8-sig")))
             mode = "scene"
         except (OSError, ValueError):
             scene = None
-    elif html_path.is_file() and not py_path.is_file():
+    elif html_path.is_file() and (prefer_html or not py_path.is_file()):
         raw_html = html_path.read_text(encoding="utf-8", errors="replace")
-        html_content = normalize_html_hardcoded_svg_colors(
-            raw_html,
-            palette_colors=color_ctx.raw_colors,
-            cmap_stops=color_ctx.cmap_stops,
-        )
+        if str(palette_id or "").strip().lower() == "native":
+            html_content = raw_html
+        else:
+            html_content = normalize_html_hardcoded_svg_colors(
+                raw_html,
+                palette_colors=color_ctx.raw_colors,
+                cmap_stops=color_ctx.cmap_stops,
+                diagram_role_order=True,
+            )
         html_height_mm = _extract_declared_page_height_mm(html_content, html_width_mm, html_height_mm)
         if pdf_path.is_file():
             try:
@@ -229,8 +261,8 @@ def load_workbench_figure(
                     if len(doc) > 0:
                         r = doc[0].rect
                         if r.width > 10 and r.height > 10:
-                            html_width_mm = round(float(r.width) * 25.4 / 72.0, 2)
-                            html_height_mm = round(float(r.height) * 25.4 / 72.0, 2)
+                            html_width_mm = round(float(r.width) / PT_PER_MM, 2)
+                            html_height_mm = round(float(r.height) / PT_PER_MM, 2)
             except Exception:
                 pass
         mode = "html_live"
@@ -262,7 +294,13 @@ def load_workbench_figure(
     svg_color_scope = "live"
     if mode == "data":
         raw_svg = ""
-        if svg_path.is_file():
+        svg_is_stale = False
+        if svg_path.is_file() and pdf_path.is_file():
+            try:
+                svg_is_stale = (svg_path.stat().st_mtime_ns + 1_000_000_000) < pdf_path.stat().st_mtime_ns
+            except OSError:
+                svg_is_stale = False
+        if svg_path.is_file() and not svg_is_stale:
             try:
                 raw_svg = svg_path.read_text(encoding="utf-8", errors="replace")
             except OSError:
@@ -303,8 +341,8 @@ def load_workbench_figure(
         "html_content": html_content,
         "html_width_mm": html_width_mm,
         "html_height_mm": html_height_mm,
-        "html_width_px": round(html_width_mm * 96.0 / 25.4),
-        "html_height_px": round(html_height_mm * 96.0 / 25.4),
+        "html_width_px": round(html_width_mm * PX_PER_MM),
+        "html_height_px": round(html_height_mm * PX_PER_MM),
         "svg_content": svg_content,
         "svg_width_px": svg_width_px,
         "svg_height_px": svg_height_px,
@@ -366,6 +404,8 @@ def _rerun_python_data_chart(
         env=env,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=90,
         check=False,
     )
@@ -398,6 +438,54 @@ def save_workbench_figure(
     """Persist Figure Workbench changes back to work/figures/ with an undoable VersionStore snapshot."""
     if not _FIG_ID_RE.fullmatch(fig_id):
         raise ValueError(f"Invalid fig_id: {fig_id!r}")
+    with _figure_state_lock(ws, fig_id):
+        return _save_workbench_figure_locked(
+            ws,
+            project_id,
+            fig_id=fig_id,
+            mode=mode,
+            title=title,
+            caption=caption,
+            palette_id=palette_id,
+            custom_colors=custom_colors,
+            alpha_pct=alpha_pct,
+            cmap_id=cmap_id,
+            custom_cmap_stops=custom_cmap_stops,
+            scene=scene,
+            html_content=html_content,
+            svg_content=svg_content,
+            rendered_svg=rendered_svg,
+            annotations=annotations,
+            style_opts=style_opts,
+            rerun_script=rerun_script,
+            summary=summary,
+            config_dir=config_dir,
+        )
+
+
+def _save_workbench_figure_locked(
+    ws: WorkspacePaths,
+    project_id: str,
+    *,
+    fig_id: str,
+    mode: str,
+    title: str = "",
+    caption: str = "",
+    palette_id: str = "qinglan",
+    custom_colors: Sequence[str] | None = None,
+    alpha_pct: float = 0.0,
+    cmap_id: str = "parula",
+    custom_cmap_stops: Sequence[str] | None = None,
+    scene: dict[str, Any] | None = None,
+    html_content: str | None = None,
+    svg_content: str | None = None,
+    rendered_svg: str | None = None,
+    annotations: Sequence[dict[str, Any]] | None = None,
+    style_opts: dict[str, Any] | None = None,
+    rerun_script: bool = False,
+    summary: str = "",
+    config_dir: Path | None = None,
+) -> dict[str, Any]:
     ws.figures_dir.mkdir(parents=True, exist_ok=True)
     reg_raw, figs = _load_registry(ws)
     rec = dict(figs.get(fig_id) or {})
@@ -487,6 +575,12 @@ def save_workbench_figure(
                 require_vision=False,
                 update_registry=True,
                 caption=eff_caption,
+                palette=palette_id,
+                custom_colors=list(custom_colors) if custom_colors else None,
+                alpha_pct=alpha_pct,
+                cmap_id=cmap_id,
+                custom_cmap_stops=list(custom_cmap_stops) if custom_cmap_stops else None,
+                config_dir=config_dir,
             )
             check_dict = check.to_dict()
         else:
@@ -517,28 +611,33 @@ def save_workbench_figure(
         reg_raw["figures"] = figs
         atomic_write_json(ws.figures_registry_json, reg_raw)
     elif mode == "html_live":
-        # Plan A: preserve bespoke HTML+SVG craftsmanship verbatim, persist direct DOM edits & re-export vector PDF.
-        if html_content and html_content.strip():
-            target_html.write_text(html_content, encoding="utf-8")
-        if annotations:
-            atomic_write_json(
-                target_overlay,
-                {
-                    "schema_version": 1,
-                    "fig_id": fig_id,
-                    "palette_id": palette_id,
-                    "cmap_id": cmap_id,
-                    "alpha_pct": alpha_pct,
-                    "custom_colors": list(custom_colors) if custom_colors else [],
-                    "annotations": list(annotations),
-                    "style_opts": dict(style_opts or {}),
-                    "updated_at": utc_now_iso(),
-                },
-            )
-        if target_html.is_file():
+        # Plan A: preserve bespoke HTML+SVG craftsmanship verbatim; stage & export atomically before swapping installed files.
+        eff_html_text = html_content if (html_content and html_content.strip()) else (
+            target_html.read_text(encoding="utf-8", errors="replace") if target_html.is_file() else ""
+        )
+        if not eff_html_text.strip():
+            raise ValueError("HTML 图件源码缺失，无法保存")
+        overlay_payload = {
+            "schema_version": 1,
+            "fig_id": fig_id,
+            "palette_id": palette_id,
+            "cmap_id": cmap_id,
+            "alpha_pct": alpha_pct,
+            "custom_colors": list(custom_colors) if custom_colors else [],
+            "custom_cmap_stops": list(custom_cmap_stops) if custom_cmap_stops else [],
+            "annotations": list(annotations or []),
+            "style_opts": dict(style_opts or {}),
+            "updated_at": utc_now_iso(),
+        }
+        with tempfile.TemporaryDirectory(prefix=".workbench-html-", dir=ws.figures_dir) as staging:
+            stage_dir = Path(staging)
+            staged_html = stage_dir / target_html.name
+            staged_pdf = stage_dir / target_pdf.name
+            staged_png = stage_dir / target_png.name
+            staged_html.write_text(eff_html_text, encoding="utf-8")
             exp = export_html_to_pdf(
-                target_html,
-                target_pdf,
+                staged_html,
+                staged_pdf,
                 width_mm=width_mm,
                 height_mm=None,
                 palette=palette_id,
@@ -547,25 +646,38 @@ def save_workbench_figure(
                 cmap_id=cmap_id,
                 custom_cmap_stops=list(custom_cmap_stops) if custom_cmap_stops else None,
                 config_dir=config_dir,
-                out_png=target_png,
+                out_png=staged_png,
                 dpi=220,
                 preserve_html_height=True,
             )
-            if exp.ok and target_pdf.is_file():
-                written.update(pdf=True, png=target_png.is_file())
-                check = inspect_figure(
-                    ws,
-                    fig_id=fig_id,
-                    pdf_path=target_pdf,
-                    src_path=target_html,
-                    track="html_katex",
-                    expected_width_mm=exp.width_mm or width_mm,
-                    vision_fn=None,
-                    require_vision=False,
-                    update_registry=True,
-                    caption=eff_caption,
-                )
-                check_dict = check.to_dict()
+            if not exp.ok or not staged_pdf.is_file() or not staged_png.is_file():
+                err_msg = str(getattr(exp, "error", "") or "").strip()
+                raise ValueError(f"HTML 图件导出 PDF/PNG 失败，原图已保留{f'：{err_msg}' if err_msg else ''}")
+            for staged, installed in ((staged_html, target_html), (staged_pdf, target_pdf), (staged_png, target_png)):
+                replace_with_retry(staged, installed)
+
+        atomic_write_json(target_overlay, overlay_payload)
+        written.update(pdf=True, png=target_png.is_file())
+        check = inspect_figure(
+            ws,
+            fig_id=fig_id,
+            pdf_path=target_pdf,
+            src_path=target_html,
+            track="html_katex",
+            expected_width_mm=exp.width_mm or width_mm,
+            vision_fn=None,
+            require_vision=False,
+            update_registry=True,
+            caption=eff_caption,
+            palette=palette_id,
+            custom_colors=list(custom_colors) if custom_colors else None,
+            alpha_pct=alpha_pct,
+            cmap_id=cmap_id,
+            custom_cmap_stops=list(custom_cmap_stops) if custom_cmap_stops else None,
+            config_dir=config_dir,
+            dom_audit=exp.dom_audit or None,
+        )
+        check_dict = check.to_dict() if check is not None else {}
         reg_raw, figs = _load_registry(ws)
         entry = dict(figs.get(fig_id) or rec)
         entry.update(
@@ -577,6 +689,7 @@ def save_workbench_figure(
                 "caption": eff_caption,
                 "palette": palette_id,
                 "cmap_id": cmap_id,
+                "overlay_path": target_overlay.relative_to(ws.root).as_posix(),
                 "src_path": target_html.relative_to(ws.root).as_posix() if target_html.is_file() else entry.get("src_path", ""),
                 "pdf_path": target_pdf.relative_to(ws.root).as_posix() if target_pdf.is_file() else entry.get("pdf_path", ""),
                 "png_path": target_png.relative_to(ws.root).as_posix() if target_png.is_file() else entry.get("png_path", ""),
@@ -626,8 +739,21 @@ def save_workbench_figure(
                     staged_svg = staged_pdf.with_suffix(".svg")
                     fresh_svg = (staged_svg.read_text(encoding="utf-8", errors="replace")
                                  if staged_svg.is_file() else extract_editable_svg_from_pdf(staged_pdf))
+                    eff_color_ctx = resolve_effective_color_context(
+                        palette_id=palette_id or None,
+                        custom_colors=list(custom_colors) if custom_colors else None,
+                        alpha_pct=alpha_pct,
+                        cmap_id=cmap_id or None,
+                        custom_cmap_stops=list(custom_cmap_stops) if custom_cmap_stops else None,
+                        ws=ws,
+                        fig_id=fig_id,
+                        config_dir=config_dir,
+                        respect_env=True,
+                    )
                     base_svg, _ = parameterize_svg_palette(
-                        fresh_svg, palette_colors=custom_colors, cmap_stops=custom_cmap_stops,
+                        fresh_svg,
+                        palette_colors=custom_colors or eff_color_ctx.raw_colors,
+                        cmap_stops=custom_cmap_stops or eff_color_ctx.cmap_stops,
                     )
                 artwork = (rendered_svg or "").strip() if not rerun_script else ""
                 if "<svg" not in (artwork or base_svg).lower():
@@ -643,20 +769,21 @@ def save_workbench_figure(
                 staged_svg = stage_dir / target_svg.name
                 staged_svg.write_text(artwork or base_svg, encoding="utf-8")
                 for staged, installed in ((staged_pdf, target_pdf), (staged_png, target_png), (staged_svg, target_svg)):
-                    staged.replace(installed)
+                    replace_with_retry(staged, installed)
 
             exported_svg = True
             updated_svg_out = base_svg
             written.update(pdf=True, png=True, svg=True)
             py_src = _find_py_source(ws, fig_id, rec)
             rec_track = str(rec.get("track") or "matplotlib")
-            if rec_track not in ("html_katex", "matplotlib", "physical3d", "spec_ai", "tikz"):
+            if rec_track not in VALID_FIGURE_TRACKS:
                 rec_track = "matplotlib"
             inspect_figure(
                 ws, fig_id=fig_id, pdf_path=target_pdf,
                 src_path=py_src if py_src.is_file() else None, track=rec_track,
                 expected_width_mm=exp.width_mm or width_mm, vision_fn=None,
                 require_vision=False, update_registry=True, caption=eff_caption,
+                palette=palette_id,
             )
         atomic_write_json(target_overlay, overlay_payload)
         reg_raw, figs = _load_registry(ws)

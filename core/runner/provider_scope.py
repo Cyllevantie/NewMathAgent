@@ -70,24 +70,15 @@ def provider_credential_scope(api_type: str, base_url: str) -> str:
     return f"{api_type}|{provider_endpoint_scope(base_url)}"
 
 
-def require_provider_scope_match(
-    expected_api_type: str, expected_base_url: str, actual_api_type: str, actual_base_url: str,
-) -> None:
-    """Reject a model route that would send one provider's key to another endpoint."""
-    if provider_credential_scope(expected_api_type, expected_base_url) != provider_credential_scope(
-        actual_api_type, actual_base_url,
-    ):
-        raise ValueError("Configured model route does not match the saved API key endpoint.")
-
-
 def validate_profile_provider_routes(profile: object) -> None:
-    """Validate URL safety for primary, chat subagent, and all per-unit provider routes."""
+    """Validate URL safety for primary, chat subagent, unit overrides, and figure artist routes."""
     primary = getattr(profile, "provider")
     validate_provider_url(primary.base_url)
     chat_provider = getattr(profile, "chat_subagent_provider", None)
     if chat_provider is not None and str(getattr(chat_provider, "base_url", "") or "").strip():
         validate_provider_url(chat_provider.base_url)
-    overrides = getattr(profile, "unit_model_overrides") or {}
-    for provider in overrides.values():
-        if str(getattr(provider, "base_url", "") or "").strip():
-            validate_provider_url(provider.base_url)
+    for attr in ("unit_model_overrides", "figure_artist_overrides"):
+        overrides = getattr(profile, attr, None) or {}
+        for provider in overrides.values():
+            if str(getattr(provider, "base_url", "") or "").strip():
+                validate_provider_url(provider.base_url)

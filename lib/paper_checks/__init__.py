@@ -7,7 +7,6 @@ from pathlib import Path
 
 from .ai_report import ai_report_issues
 from .coverage import coverage_issues
-from .terms import generate_terms
 
 
 def content_issues(root: Path | str, structure: dict | None = None, stage: str = "write") -> list[str]:
@@ -38,5 +37,4 @@ __all__ = [
     "ai_report_issues",
     "content_issues",
     "coverage_issues",
-    "generate_terms",
 ]

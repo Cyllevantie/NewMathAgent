@@ -13,7 +13,7 @@ import time
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any, Callable
+from typing import Any, Callable, Sequence
 from urllib.parse import urlencode
 
 import pymupdf
@@ -57,6 +57,33 @@ def _plot_structure(code: str) -> str:
             if kw.arg in styles and isinstance(kw.value, ast.Constant):
                 kw.value = ast.Constant(value="style")
     return ast.dump(tree)
+
+
+def _strip_code_fence(raw: str) -> str:
+    """Strip a wrapping Markdown code fence without truncating trailing code or breaking nested fences."""
+    text = str(raw or "").strip()
+    if not text:
+        return ""
+    lines = text.splitlines()
+    if len(lines) == 1:
+        inline_match = re.match(r"^(`{3,}|~{3,})(?:[A-Za-z0-9_+-]+\s+)?(.*?)\1$", text)
+        return inline_match.group(2).strip() if inline_match else text
+    open_match = re.match(r"^(`{3,}|~{3,})([^\n]*)$", lines[0].strip())
+    if not open_match:
+        return text
+    fence_token = open_match.group(1)
+    fence_char = fence_token[0]
+    fence_len = len(fence_token)
+    fence_line_re = re.compile(rf"^\s*{re.escape(fence_char)}{{{fence_len},}}")
+    close_re = re.compile(rf"^\s*{re.escape(fence_char)}{{{fence_len},}}\s*$")
+    if close_re.match(lines[-1]):
+        return "\n".join(lines[1:-1]).strip()
+    fence_indices = [idx for idx in range(1, len(lines)) if fence_line_re.match(lines[idx])]
+    # An odd number of fence lines after the opener means the last matching closing line closes the outer block.
+    # An even number means inner nested fences are balanced pairs with no outer closing fence.
+    if fence_indices and len(fence_indices) % 2 == 1 and close_re.match(lines[fence_indices[-1]]):
+        return "\n".join(lines[1 : fence_indices[-1]]).strip()
+    return "\n".join(lines[1:]).strip()
 
 
 def _edit_source(
@@ -107,9 +134,7 @@ def _edit_source(
         raise UnitCancelledError("图件重绘已取消")
     if turn.failed or turn.exit_code != 0:
         raise ValueError("U4 未能完成文字修改，请检查模型配置后重试。")
-    text = turn.response_text.strip()
-    if text.startswith("~~~") or text.startswith(chr(96) * 3):
-        text = "\n".join(text.splitlines()[1:-1]).strip()
+    text = _strip_code_fence(turn.response_text)
     if not text or text == before.strip():
         raise ValueError("U4 未返回改动后的源码，保留原图。")
     if src.suffix == ".py":
@@ -126,6 +151,8 @@ def _render_python(
     palette: str,
     instruction: str,
     *,
+    custom_colors: Sequence[str] | None = None,
+    alpha_pct: float = 0.0,
     cancel_event: threading.Event | None = None,
     on_process_start: Callable[[int], None] | None = None,
     on_process_exit: Callable[[int], None] | None = None,
@@ -139,15 +166,23 @@ def _render_python(
         if data.is_dir():
             shutil.copytree(data, sdir / name)
     (sdir / "figures").mkdir()
-    env = dict(os.environ, PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1", MPLBACKEND="Agg",
-               NMA_FIG_OUT_PDF=str(handle.sandbox_pdf), NMA_FIG_OUT_PNG=str(handle.sandbox_png),
-               NMA_FIG_PALETTE=palette, NMA_FIG_INSTRUCTION=instruction,
-               PYTHONPATH=os.pathsep.join([str(Path(__file__).resolve().parents[2]), os.environ.get("PYTHONPATH", "")]))
-    custom_colors = payload_custom_colors = None
-    if isinstance(palette, str) and palette.startswith("["):
-        env["NMA_FIG_CUSTOM_COLORS"] = palette
-        env["NMA_FIG_PALETTE"] = "custom"
-    _ = (custom_colors, payload_custom_colors)
+    env = dict(
+        os.environ,
+        PYTHONUTF8="1",
+        PYTHONDONTWRITEBYTECODE="1",
+        MPLBACKEND="Agg",
+        NMA_FIG_OUT_PDF=str(handle.sandbox_pdf),
+        NMA_FIG_OUT_PNG=str(handle.sandbox_png),
+        NMA_FIG_PALETTE=palette,
+        NMA_FIG_PALETTE_ALPHA=f"{float(alpha_pct):g}",
+        NMA_FIG_INSTRUCTION=instruction,
+        PYTHONPATH=os.pathsep.join([str(Path(__file__).resolve().parents[2]), os.environ.get("PYTHONPATH", "")]),
+    )
+    cleaned_custom = [str(c).strip() for c in (custom_colors or ()) if str(c).strip()]
+    if cleaned_custom:
+        env["NMA_FIG_CUSTOM_COLORS"] = json.dumps(cleaned_custom)
+    else:
+        env.pop("NMA_FIG_CUSTOM_COLORS", None)
     for key in ("ZCODE_API_KEY", "VISION_API_KEY"):
         env.pop(key, None)
     returncode, stdout_text, stderr_text = run_cancellable_subprocess(
@@ -189,9 +224,14 @@ def redraw_figure(
     if not re.fullmatch(r"[\w-]+", fid):
         raise ValueError("图件 ID 不合法。")
     registry = ws.figures_registry_json
-    figures = json.loads(registry.read_text(encoding="utf-8-sig")).get("figures", {}) if registry.is_file() else {}
+    figures: Any = {}
+    if registry.is_file():
+        raw_reg = json.loads(registry.read_text(encoding="utf-8-sig"))
+        figures = raw_reg.get("figures", {}) if isinstance(raw_reg, dict) else (raw_reg if isinstance(raw_reg, list) else {})
     if isinstance(figures, list):
-        figures = {entry["fig_id"]: entry for entry in figures}
+        figures = {str(entry["fig_id"]): entry for entry in figures if isinstance(entry, dict) and entry.get("fig_id")}
+    elif not isinstance(figures, dict):
+        figures = {}
     rec = figures.get(fid, {})
 
     def artifact(name: str) -> Path:
@@ -254,10 +294,32 @@ def redraw_figure(
                 "after_caption": caption,
             },
         )
-        adopted = adopt_sandbox_figure(ws, handle, register=register)
-        sandbox_scene = sandbox / f"{fid}.scene.json"
-        if sandbox_scene.is_file():
-            shutil.copy2(sandbox_scene, ws.figures_dir / f"{fid}.scene.json")
+        from core.figures.figure_history import (
+            _figure_state_lock,
+            ensure_initial_history_snapshot,
+            record_workbench_history_version,
+        )
+
+        with _figure_state_lock(ws, fid):
+            try:
+                ensure_initial_history_snapshot(ws, fid, app_paths=app_paths)
+            except Exception:
+                pass
+            adopted = adopt_sandbox_figure(ws, handle, register=register)
+            sandbox_scene = sandbox / f"{fid}.scene.json"
+            if sandbox_scene.is_file():
+                shutil.copy2(sandbox_scene, ws.figures_dir / f"{fid}.scene.json")
+            try:
+                record_workbench_history_version(
+                    ws,
+                    fid,
+                    title=caption or fid,
+                    palette_id=str(receipt.get("palette") or ""),
+                    summary=f"模板重绘" if receipt.get("template_id") else "单图重绘",
+                    app_paths=app_paths,
+                )
+            except Exception:
+                pass
         return {"accepted": True, "adopted": adopted, "patch_id": patch_id}
 
     template = str(payload.get("template_id") or "").strip()
@@ -322,6 +384,8 @@ def redraw_figure(
             handle,
             palette,
             instruction,
+            custom_colors=custom_colors,
+            alpha_pct=alpha_pct,
             cancel_event=cancel_event,
             on_process_start=on_process_start,
             on_process_exit=on_process_exit,

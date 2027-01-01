@@ -12,13 +12,14 @@ from typing import Any, Callable
 from api.services.sse_hub import SSEHub
 from core.contracts.schemas import utc_now_iso
 from core.orchestrator.run_lock import WorkspaceRunLock, inspect_run_lock
-from core.runner.task_registry import TaskRegistry, terminate_pid_tree
+from core.runner.task_registry import TaskRegistry, TaskRegistryCorruptError, terminate_pid_tree
 from core.workspace.manager import WorkspaceManager
 from core.workspace.store import WorkspaceStore
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_CONFIRM_TIMEOUT_S = 300.0
+_FIGURE_MUTATION_KINDS: tuple[str, ...] = ("figure_regenerate", "figure_mutate")
 
 
 @dataclass
@@ -150,6 +151,14 @@ class RunCoordinator:
                 return entry
             return None
 
+    def has_global_exclusive_operation(self) -> bool:
+        """Return whether a server-wide exclusive operation (e.g. system_update) is active."""
+        with self.lock:
+            return any(
+                op.project_id == "__global__" and op.exclusive
+                for op in self._active_ops.values()
+            )
+
     def has_exclusive_operation(self, project_id: str) -> bool:
         with self.lock:
             return any(
@@ -164,6 +173,29 @@ class RunCoordinator:
                 op.project_id == project_id and (kinds is None or op.kind in kinds)
                 for op in self._active_ops.values()
             )
+
+    def begin_global_exclusive_operation(
+        self,
+        kind: str,
+        *,
+        emit_sse: bool = False,
+        exclude_kinds: tuple[str, ...] = ("system_update", "model_test"),
+    ) -> tuple[ActiveOperation | None, list[dict[str, Any]]]:
+        """Atomically verify no active tasks exist and register a server-wide exclusive operation."""
+        with self.lock:
+            if self.has_global_exclusive_operation():
+                raise RuntimeError("已有全局维护或更新任务正在执行，请稍候。")
+            active_tasks = self.list_active_tasks(exclude_kinds=exclude_kinds)
+            if active_tasks:
+                return None, active_tasks
+            op = ActiveOperation(
+                op_id=f"op_{uuid.uuid4().hex[:10]}",
+                project_id="__global__",
+                kind=kind,
+                exclusive=True,
+            )
+            self._active_ops[op.op_id] = op
+            return op, []
 
     def begin_discussion_operation(
         self,
@@ -181,7 +213,7 @@ class RunCoordinator:
             exclusive=False,
         )
         with self.lock:
-            if project_id in self._deleting:
+            if project_id in self._deleting or self.has_global_exclusive_operation():
                 return None
             if any(
                 existing.project_id == project_id and existing.kind in discussion_kinds
@@ -202,11 +234,15 @@ class RunCoordinator:
             for oid in stale_ops:
                 self._active_ops.pop(oid, None)
 
-    def is_workspace_running(self, project_id: str) -> bool:
+    def is_workspace_running(self, project_id: str, *, include_figure_ops: bool = True) -> bool:
         with self.lock:
             if project_id in self._deleting:
                 return True
+            if self.has_global_exclusive_operation():
+                return True
             if self.has_exclusive_operation(project_id) or self.in_process_active_run(project_id) is not None:
+                return True
+            if include_figure_ops and self.has_active_operation(project_id, _FIGURE_MUTATION_KINDS):
                 return True
         ws = self.workspace_manager.workspace_paths(project_id)
         status = inspect_run_lock(ws)
@@ -223,7 +259,7 @@ class RunCoordinator:
                 return ""
             if pid not in name_cache:
                 try:
-                    meta = self.workspace_manager.load_meta(pid)
+                    meta = self.workspace_manager.get_workspace(pid)
                     name_cache[pid] = meta.name or pid
                 except Exception:
                     name_cache[pid] = pid
@@ -323,7 +359,14 @@ class RunCoordinator:
         ws = self.workspace_manager.workspace_paths(active.project_id)
         bg_dir = ws.tmp_dir / "bg_tasks"
         if (bg_dir / "registry.json").is_file():
-            TaskRegistry(bg_dir).kill_all_running()
+            try:
+                TaskRegistry(bg_dir).kill_all_running()
+            except (TaskRegistryCorruptError, OSError, ValueError) as exc:
+                logger.warning(
+                    "Skipping background task cleanup for %s because bg_tasks/registry.json is unreadable: %s",
+                    active.project_id,
+                    exc,
+                )
         return sorted(killed)
 
     # ---- Cancellable long-running operations ----
@@ -346,6 +389,8 @@ class RunCoordinator:
         with self.lock:
             if project_id in self._deleting:
                 raise RuntimeError(f"Workspace is being deleted: {project_id}")
+            if self.has_global_exclusive_operation():
+                raise RuntimeError("系统正在执行全局维护或更新操作，请等待完成后再试。")
             self._active_ops[op.op_id] = op
         if emit_sse and project_id != "__global__":
             self.sse_hub.publish(project_id, "operation_started", op.to_summary())
@@ -573,7 +618,10 @@ class RunCoordinator:
         if not runs:
             return
         for entry in runs:
-            self.terminate_active_run(entry)
+            try:
+                self.terminate_active_run(entry)
+            except Exception:
+                logger.exception("Failed to terminate active run for project %s during shutdown", entry.project_id)
 
         for entry in runs:
             remaining = max(0.0, deadline - time.monotonic())

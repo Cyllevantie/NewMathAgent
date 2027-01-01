@@ -392,6 +392,7 @@ export function renderChartSvg(
   } else if (kind === "physics_force" || kind === "mech_schematic") {
     // Locked publication-grade ink mechanical schematic
     body =
+      `<defs><marker id="ink_arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1.5 L8.8,5 L1,8.5 z" fill="#1E293B"/></marker></defs>` +
       `<polygon points="56,172 262,172 262,72" fill="#F1F5F9" stroke="#1E293B" stroke-width="1.6"/>` +
       `<g transform="rotate(-25.8 164 114)">` +
       `<rect x="132" y="84" width="64" height="38" rx="3" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.8"/>` +

@@ -23,6 +23,10 @@ from lib.paper_structure.outline import (
     normalize_heading,
     recipe_matches,
 )
+from lib.utils.tex import (
+    extract_balanced_braces as _balanced,
+    strip_tex_comments as _strip_comments,
+)
 
 _BS = chr(92)
 _H_RE = re.compile(
@@ -34,40 +38,6 @@ _MATH_ENV_RE = re.compile(
     _BS + _BS + r"begin\{(?:equation|align|gather|multline|flalign|eqnarray)\*?\}"
 )
 _PLACEHOLDER_RE = re.compile(r"<[^<>\n]{2,60}>")
-
-
-def _balanced(text: str, open_end: int) -> tuple[str, int]:
-    depth = 1
-    pos = open_end
-    while pos < len(text) and depth:
-        ch = text[pos]
-        if ch == "\\":
-            pos += 2
-            continue
-        if ch == "{":
-            depth += 1
-        elif ch == "}":
-            depth -= 1
-        pos += 1
-    return text[open_end:pos - 1], pos
-
-
-def _strip_comments(text: str) -> str:
-    out = []
-    for line in text.splitlines():
-        pos = 0
-        cut = len(line)
-        while pos < len(line):
-            p_idx = line.find("%", pos)
-            if p_idx < 0:
-                break
-            bs_count = len(line[:p_idx]) - len(line[:p_idx].rstrip(chr(92)))
-            if bs_count % 2 == 0:
-                cut = p_idx
-                break
-            pos = p_idx + 1
-        out.append(line[:cut])
-    return "\n".join(out)
 
 
 def _read_clean(path: Path) -> str:
@@ -419,7 +389,8 @@ def mcm_role_heading_problems(root: Path | str, data: dict | None = None, includ
                         issues.append(f"{f_rel}:{h['line']} 标题层级超过 3 级")
                 # Zero inline formula check for memo/letter/brief/flyer/guidance (decision docs)
                 if str(d.get("type") or "memo") in ("memo", "letter", "flyer", "guidance", "brief"):
-                    if re.search(r"\$[^$]+\$", dtext):
+                    dtext_no_currency = re.sub(r"(?<!\\)\\\$", "", dtext)
+                    if re.search(r"\$[^$]+\$", dtext_no_currency):
                         issues.append(f"{f_rel}: [MCM-O-05] {d.get('type')} 文书正文不得包含 $...$ 数学公式，请用文字与数值陈述")
                 # Audience check
                 aud = str(d.get("audience") or "").strip()

@@ -135,6 +135,9 @@ class DiscussionService:
                     "base_unit": reply.base_unit,
                 },
             )
+            if not reply.ok and paused_here:
+                self.coordinator.resume_confirm_countdown(project_id, reason="discussion_failed")
+                paused_here = False
             self.coordinator.end_operation(op, ok=reply.ok, cancelled=op.cancel_event.is_set(), error=reply.error)
             direct_exec: dict[str, Any] | None = None
             if reply.ok and reply.action == "direct_local_patch" and reply.direct_patch:
@@ -513,11 +516,13 @@ class DiscussionService:
         publish_sse: bool = True,
     ) -> None:
         store = WorkspaceStore(ws)
-        store.update_assistant_chat_event(
+        updated = store.update_assistant_chat_event(
             epoch_id=epoch_id,
             patch_job_id=patch_job_id,
             updates={"direct_patch_execution": payload},
         )
+        if payload.get("status") in ("queued", "running") and not updated:
+            return
         if publish_sse:
             self.sse_hub.publish(project_id, "direct_patch_status", payload)
             if payload.get("status") == "completed" and (
@@ -672,6 +677,7 @@ class DiscussionService:
                     "instruction": instruction,
                     "template_id": norm["template_id"],
                     "palette": norm["palette"],
+                    "unified_regen": True,
                 }
                 if self._dispatch_figure_redo_async is not None:
                     # Seed patch_job_id on assistant record before worker starts so fast completions match cleanly.

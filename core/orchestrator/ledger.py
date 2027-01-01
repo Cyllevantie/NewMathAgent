@@ -237,22 +237,6 @@ class UnitLedger:
             out[unit] = payload
         return out
 
-    def should_skip_unit(
-        self,
-        unit: str,
-        current_input_hash: str,
-        required_work_outputs: Iterable[str] = (),
-    ) -> bool:
-        """Return True when the unit already passed with identical inputs and intact outputs."""
-        cp = self.get(unit)
-        if cp.status != "passed" or not cp.input_hash or cp.input_hash != current_input_hash:
-            return False
-        for rel in required_work_outputs:
-            cleaned = rel[len("work/") :] if rel.startswith("work/") else rel
-            if not (self.ws.work_dir / cleaned).exists():
-                return False
-        return True
-
     def verdict_path(self, gate_name: str) -> Path:
         """Return path for one gate verdict JSON file."""
         safe = "".join(ch if ch.isalnum() or ch in ("_", "-") else "_" for ch in gate_name)

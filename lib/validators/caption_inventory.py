@@ -28,15 +28,19 @@ import re
 import sys
 from pathlib import Path
 
+from lib.utils.tex import is_in_tex_comment, iter_figure_macro_calls
+
 # macro -> [(题注下标, 图文件下标), ...]，都是“必需参数”的 0-based 下标。
-# 参数签名见 paper/_base/macros.tex：
+# 参数签名见 templates/cumcm/latex/_base/macros.tex 与 templates/mcm/latex/base/macros.tex：
 #   \paperfigure[宽]{图}{题}{标签}                 -> (1,0)
-#   \appfigure[宽]{图}{题}{标签}                   -> (1,0)
+#   \paperfigurehere[宽]{图}{题}{标签}             -> (1,0)
+#   \appfigure[宽]{图}{题}（CUMCM 2 必选参）或 \appfigure[宽]{图}{题}{标签}（EN 3 必选参）-> (1,0)
 #   \paperfigurepair{图A}{题A}{标A}{图B}{题B}{标B} -> (1,0), (4,3)
 #   \paperfigurepairw{宽A}{图A}{题A}{标A}{宽B}{图B}{题B}{标B} -> (2,1), (6,5)
 #   \paperfigurestack{图A}{题A}{标A}{图B}{题B}{标B} -> (1,0), (4,3)
 MACROS = {
     "paperfigure": ((1, 0),),
+    "paperfigurehere": ((1, 0),),
     "appfigure": ((1, 0),),
     "paperfigurepair": ((1, 0), (4, 3)),
     "paperfigurepairw": ((2, 1), (6, 5)),
@@ -44,85 +48,16 @@ MACROS = {
 }
 MACRO_LABELS = {
     "paperfigure": (2,),
+    "paperfigurehere": (2,),
     "appfigure": (2,),
     "paperfigurepair": (2, 5),
     "paperfigurepairw": (3, 7),
     "paperfigurestack": (2, 5),
 }
-# 同一位置可能先有一个可选参数 [宽]；只有 paperfigure/appfigure 有。
-_OPTIONAL = {"paperfigure", "appfigure"}
+# 同一位置可能先有一个可选参数 [宽]；只有 paperfigure/paperfigurehere/appfigure 有。
 _LABEL_RE = re.compile(r"\\label\{([^}]+)\}")
 _ZH_FIGNO_RE = re.compile(r"^\s*(?:图|附图)\s*([A-Za-z]?\d+(?:\.\d+)?)\b")
 _EN_FIGNO_RE = re.compile(r"^\s*(?:Figure|Fig\.?)\s*([A-Za-z]?\d+(?:\.\d+)?)\b", re.I)
-
-
-def _read_braced(text: str, i: int) -> tuple[str, int]:
-    """从 text[i] 起读一个平衡花括号组，返回 (内容, 结束后的下标)。"""
-    n = len(text)
-    while i < n and text[i].isspace():
-        i += 1
-    if i >= n or text[i] != "{":
-        raise ValueError(f"期望 '{{'，实际 {text[i:i+20]!r}")
-    depth = 0
-    j = i
-    while j < n:
-        ch = text[j]
-        if ch == "\\":
-            j += 2
-            continue
-        if ch == "{":
-            depth += 1
-        elif ch == "}":
-            depth -= 1
-            if depth == 0:
-                return text[i + 1:j], j + 1
-        j += 1
-    raise ValueError("花括号未闭合")
-
-
-def _read_optional(text: str, i: int) -> tuple[str, int]:
-    """读一个 [..] 可选参数；没有就原样返回。"""
-    n = len(text)
-    k = i
-    while k < n and text[k].isspace():
-        k += 1
-    if k >= n or text[k] != "[":
-        return "", i
-    depth = 0
-    j = k
-    while j < n:
-        ch = text[j]
-        if ch == "\\":
-            j += 2
-            continue
-        if ch == "[":
-            depth += 1
-        elif ch == "]":
-            depth -= 1
-            if depth == 0:
-                return text[k + 1:j], j + 1
-        j += 1
-    raise ValueError("方括号未闭合")
-
-
-def _in_comment(text: str, pos: int) -> bool:
-    """pos 是否落在行注释里（看同一行前面有没有未转义的 %）。"""
-    line_start = text.rfind("\n", 0, pos) + 1
-    prefix = text[line_start:pos]
-    escaped = False
-    for ch in prefix:
-        if escaped:
-            escaped = False
-            continue
-        if ch == "\\":
-            escaped = True
-        elif ch == "%":
-            return True
-    return False
-
-
-def _line_of(text: str, pos: int) -> int:
-    return text.count("\n", 0, pos) + 1
 
 
 def _clean(s: str) -> str:
@@ -130,32 +65,16 @@ def _clean(s: str) -> str:
 
 
 def scan_tex(text: str) -> list[dict]:
-    out: list[dict] = []
-    for macro, pairs in MACROS.items():
-        # \macro 后面不能紧跟字母，避免匹配到 \paperfigurepair 的前缀。
-        pattern = re.compile(r"\\" + re.escape(macro) + r"(?![A-Za-z])")
-        need = max(max(cap_i, fig_i) for cap_i, fig_i in pairs) + 1
-        for m in pattern.finditer(text):
-            if _in_comment(text, m.start()):
-                continue
-            pos = m.end()
-            try:
-                if macro in _OPTIONAL:
-                    _, pos = _read_optional(text, pos)
-                args: list[str] = []
-                for _ in range(need):
-                    arg, pos = _read_braced(text, pos)
-                    args.append(arg)
-            except ValueError:
-                continue
-            for caption_i, figure_i in pairs:
-                out.append({
-                    "file": "",  # 由调用方填
-                    "line": _line_of(text, m.start()),
-                    "macro": macro,
-                    "figure": _clean(args[figure_i]),
-                    "caption": _clean(args[caption_i]),
-                })
+    out = [
+        {
+            "file": "",  # 由调用方填
+            "line": item.line,
+            "macro": item.macro,
+            "figure": _clean(item.file),
+            "caption": _clean(item.caption),
+        }
+        for item in iter_figure_macro_calls(text, include_appendix=True, skip_comments=True)
+    ]
     # 同一文件里按行号稳定排序；pair 的两个题注会在同一行，保持宏内顺序。
     out.sort(key=lambda x: (x["line"], x["macro"], x["caption"]))
     return out
@@ -164,32 +83,14 @@ def scan_tex(text: str) -> list[dict]:
 def _scan_labels(text: str) -> list[str]:
     labels: list[str] = []
     for m in _LABEL_RE.finditer(text):
-        if not _in_comment(text, m.start()):
+        if not is_in_tex_comment(text, m.start()):
             lbl = _clean(m.group(1))
             if lbl:
                 labels.append(lbl)
-    for macro, idx_tuple in MACRO_LABELS.items():
-        if not idx_tuple:
-            continue
-        pattern = re.compile(r"\\" + re.escape(macro) + r"(?![A-Za-z])")
-        need = max(idx_tuple) + 1
-        for m in pattern.finditer(text):
-            if _in_comment(text, m.start()):
-                continue
-            pos = m.end()
-            try:
-                if macro in _OPTIONAL:
-                    _, pos = _read_optional(text, pos)
-                args: list[str] = []
-                for _ in range(need):
-                    arg, pos = _read_braced(text, pos)
-                    args.append(arg)
-            except ValueError:
-                continue
-            for idx in idx_tuple:
-                lbl = _clean(args[idx])
-                if lbl:
-                    labels.append(f"fig:{lbl}" if not lbl.startswith("fig:") else lbl)
+    for item in iter_figure_macro_calls(text, include_appendix=True, skip_comments=True):
+        lbl = _clean(item.label)
+        if lbl:
+            labels.append(f"fig:{lbl}" if not lbl.startswith("fig:") else lbl)
     return labels
 
 
@@ -205,7 +106,7 @@ def build(root: Path) -> dict:
         for path in sorted(base.glob("*.tex")):
             scope = "appendix" if path.name.startswith("A1_appendix") else "body"
             try:
-                body = path.read_text(encoding="utf-8")
+                body = path.read_text(encoding="utf-8-sig")
             except (OSError, UnicodeError) as exc:
                 warnings.append(f"读不了 {path}: {exc}")
                 continue
@@ -216,31 +117,54 @@ def build(root: Path) -> dict:
             for lbl in _scan_labels(body):
                 labels_by_scope[scope].setdefault(lbl, []).append(rel_file)
     manifest: list[dict] = []
-    mpath = root / "figures/manifest.json"
+    reg_path = root / "figures/registry.json"
+    legacy_path = root / "figures/manifest.json"
+    source_path = reg_path if reg_path.is_file() else legacy_path
+    source_rel = source_path.relative_to(root).as_posix()
     try:
-        data = json.loads(mpath.read_text(encoding="utf-8-sig"))
+        data = json.loads(source_path.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeError, ValueError) as exc:
-        warnings.append(f"读不了 figures/manifest.json: {exc}")
+        warnings.append(f"读不了 {source_rel}: {exc}")
         data = {}
     figs = data.get("figures") if isinstance(data, dict) else None
-    if isinstance(figs, dict):
-        for name, meta in figs.items():
+    if isinstance(figs, list):
+        for meta in figs:
             if not isinstance(meta, dict):
-                meta = {}
+                continue
+            name = str(meta.get("fig_id") or "").strip()
+            if not name:
+                for pkey in ("pdf_path", "png_path", "pdf", "png"):
+                    pval = str(meta.get(pkey) or "").strip()
+                    if pval:
+                        name = Path(pval).stem
+                        break
+            if not name:
+                continue
             manifest.append({
-                "figure": str(name),
+                "figure": name,
                 "caption": _clean(str(meta.get("caption") or "")),
                 "claim": _clean(str(meta.get("claim") or "")),
             })
         manifest.sort(key=lambda x: x["figure"])
-    # 只报“tex 用了但 manifest 没有”和“manifest 有但 tex 没引用”的机械差异，
+    elif isinstance(figs, dict):
+        for name, meta in figs.items():
+            if not isinstance(meta, dict):
+                meta = {}
+            fig_key = str(meta.get("fig_id") or name)
+            manifest.append({
+                "figure": fig_key,
+                "caption": _clean(str(meta.get("caption") or "")),
+                "claim": _clean(str(meta.get("claim") or "")),
+            })
+        manifest.sort(key=lambda x: x["figure"])
+    # 只报“tex 用了但 manifest/registry 没有”和“manifest/registry 有但 tex 没引用”的机械差异，
     # 不判断题注内容——那是审查者的活。
     tex_figs = {x["figure"] for x in tex if x["figure"]}
     man_figs = {x["figure"] for x in manifest}
     for name in sorted(tex_figs - man_figs):
-        warnings.append(f"tex 引用了 {name}，但 figures/manifest.json 里没有")
+        warnings.append(f"tex 引用了 {name}，但 {source_rel} 里没有")
     for name in sorted(man_figs - tex_figs):
-        warnings.append(f"figures/manifest.json 有 {name}，但正文/附录没有图宏引用")
+        warnings.append(f"{source_rel} 有 {name}，但正文/附录没有图宏引用")
     figno_hits: dict[str, list[dict]] = {}
     for item in tex:
         cap = item.get("caption") or ""
@@ -276,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
     json.dump(data, sys.stdout, ensure_ascii=False,
               indent=2 if args.pretty else None)
     sys.stdout.write("\n")
-    return 0
+    return 1 if data.get("duplicates") else 0
 
 
 if __name__ == "__main__":

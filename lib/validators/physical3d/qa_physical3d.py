@@ -82,59 +82,63 @@ def check_pdf(path: Path, font: str | None, width_mm: float | None,
     if fitz is None:
         out["ok"] = False
         out["errors"].append(
-            "PyMuPDF 不可用，无法检查 PDF；请 pip install PyMuPDF")
+            "[CHECK_UNAVAILABLE] PyMuPDF 不可用，无法检查 PDF；请 pip install PyMuPDF")
         return out
-    doc = fitz.open(str(path))
-    if doc.page_count != 1:
-        out["ok"] = False
-        out["errors"].append(f"PDF 页数应为 1，实际 {doc.page_count}")
-    page = doc[0]
-    _check_font_size(page, out, placed_width_mm, min_font_pt)
-    images = page.get_images(full=True)
-    out["info"]["raster_images"] = len(images)
-    if images and not allow_raster:
-        out["ok"] = False
-        out["errors"].append(
-            f"PDF 含 {len(images)} 个位图；物理立体图应为纯矢量（文字+面片）")
-    fonts = page.get_fonts(full=True)
-    names = [f[3] for f in fonts]
-    out["info"]["fonts"] = names
-    if font:
-        want = _norm_font(font)
-        if not any(want in _norm_font(n) for n in names):
-            out["warnings"].append(
-                f"PDF 字体列表里没找到 {font!r}；实际：{names}")
-    if width_mm:
-        got_mm = page.rect.width * 25.4 / 72.0
-        out["info"]["width_mm"] = round(got_mm, 2)
-        if abs(got_mm - width_mm) > max(1.5, width_mm * 0.04):
-            out["warnings"].append(
-                f"PDF 宽度 {got_mm:.1f} mm 与目标 {width_mm:.1f} mm 偏差较大")
-    text = page.get_text()
-    out["info"]["text_chars"] = len(text.strip())
-    if not text.strip():
-        out["warnings"].append("PDF 里没有可提取文字；检查文字是否被转曲")
-    # 文字块是否被画布裁掉（Route A 没有 scene.json 时的兜底）
-    clipped = []
-    tol = 3.0  # pt；字形侧边/下伸部会略超出，真正裁切通常远超 3 pt
-    # 默认页面 clip 会丢掉完全在画布外的文字块；扩到无穷远再按 bbox 判。
-    clip = fitz.Rect(-1e5, -1e5, page.rect.x1 + 1e5, page.rect.y1 + 1e5)
-    for b in page.get_text("blocks", clip=clip):
-        x0, y0, x1, y1 = b[:4]
-        if (x0 < -tol or y0 < -tol or
-                x1 > page.rect.width + tol or y1 > page.rect.height + tol):
-            clipped.append(str(b[4])[:40].replace("\n", " "))
-    out["info"]["clipped_text_blocks"] = len(clipped)
-    if clipped:
-        out["ok"] = False
-        out["errors"].append("有文字被画布裁掉：" + " | ".join(clipped[:3]))
-    doc.close()
+    with fitz.open(str(path)) as doc:
+        if len(doc) == 0:
+            out["ok"] = False
+            out["errors"].append("PDF 页数应为 1，实际 0（空 PDF）")
+            return out
+        if doc.page_count != 1:
+            out["ok"] = False
+            out["errors"].append(f"PDF 页数应为 1，实际 {doc.page_count}")
+        page = doc[0]
+        _check_font_size(page, out, placed_width_mm, min_font_pt)
+        images = page.get_images(full=True)
+        out["info"]["raster_images"] = len(images)
+        if images and not allow_raster:
+            out["ok"] = False
+            out["errors"].append(
+                f"PDF 含 {len(images)} 个位图；物理立体图应为纯矢量（文字+面片）")
+        fonts = page.get_fonts(full=True)
+        names = [f[3] for f in fonts]
+        out["info"]["fonts"] = names
+        if font:
+            want = _norm_font(font)
+            if not any(want in _norm_font(n) for n in names):
+                out["warnings"].append(
+                    f"PDF 字体列表里没找到 {font!r}；实际：{names}")
+        if width_mm:
+            got_mm = page.rect.width * 25.4 / 72.0
+            out["info"]["width_mm"] = round(got_mm, 2)
+            if abs(got_mm - width_mm) > max(1.5, width_mm * 0.04):
+                out["warnings"].append(
+                    f"PDF 宽度 {got_mm:.1f} mm 与目标 {width_mm:.1f} mm 偏差较大")
+        text = page.get_text()
+        out["info"]["text_chars"] = len(text.strip())
+        if not text.strip():
+            out["warnings"].append("PDF 里没有可提取文字；检查文字是否被转曲")
+        # 文字块是否被画布裁掉（Route A 没有 scene.json 时的兜底）
+        clipped = []
+        tol = 3.0  # pt；字形侧边/下伸部会略超出，真正裁切通常远超 3 pt
+        # 默认页面 clip 会丢掉完全在画布外的文字块；扩到无穷远再按 bbox 判。
+        clip = fitz.Rect(-1e5, -1e5, page.rect.x1 + 1e5, page.rect.y1 + 1e5)
+        for b in page.get_text("blocks", clip=clip):
+            x0, y0, x1, y1 = b[:4]
+            if (x0 < -tol or y0 < -tol or
+                    x1 > page.rect.width + tol or y1 > page.rect.height + tol):
+                clipped.append(str(b[4])[:40].replace("\n", " "))
+        out["info"]["clipped_text_blocks"] = len(clipped)
+        if clipped:
+            out["ok"] = False
+            out["errors"].append("有文字被画布裁掉：" + " | ".join(clipped[:3]))
     return out
 
 
 def check_png(path: Path) -> dict:
     out = {"ok": True, "errors": [], "warnings": [], "info": {}}
-    im = Image.open(path).convert("RGB")
+    with Image.open(path) as raw_im:
+        im = raw_im.convert("RGB")
     w, h = im.size
     out["info"]["size"] = [w, h]
     if w < 300 or h < 300:

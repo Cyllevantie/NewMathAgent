@@ -37,13 +37,17 @@ def summarize(rows, mutating_skipped=(), candidate_deprecated=()):
         five_counts[fs] = five_counts.get(fs, 0) + 1
     total = len(rows)
     enforced = [row for row in rows if row.get("blocking", True)]
+    enforced_five = {state: 0 for state in FIVE_STATES}
+    for row in enforced:
+        fs = row["five_state"]
+        enforced_five[fs] = enforced_five.get(fs, 0) + 1
     blocked = [row["name"] for row in enforced if _blocks(row)]
     pass_ = total > 0 and not blocked and not mutating_skipped
-    if five_counts["unavailable"] > 0:
+    if enforced_five["unavailable"] > 0:
         verdict_state = "unavailable"
-    elif five_counts["needs_input"] > 0:
+    elif enforced_five["needs_input"] > 0:
         verdict_state = "needs_input"
-    elif five_counts["fail"] > 0 or bool(mutating_skipped) or total == 0:
+    elif enforced_five["fail"] > 0 or bool(mutating_skipped) or total == 0:
         verdict_state = "fail"
     elif five_counts["advisory"] > 0:
         verdict_state = "advisory"

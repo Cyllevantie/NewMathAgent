@@ -11,6 +11,7 @@ re-read or retained in RAM on every poll.
 """
 from __future__ import annotations
 
+from collections import OrderedDict
 from datetime import datetime
 import json
 import logging
@@ -39,9 +40,26 @@ _ROUND_RE = re.compile(r"第\s*(\d+)\s*轮")
 _WAVE_RE = re.compile(r"第\s*(\d+)\s*组")
 
 _CACHE_LOCK = threading.Lock()
-_CACHE: dict[str, dict[str, Any]] = {}
+_CACHE: OrderedDict[str, dict[str, Any]] = OrderedDict()
+MAX_CACHED_WORKSPACES = 32
 MAX_CLOSED_BATCHES_PER_UNIT = 60
 MAX_SPECIALIST_RUNS_PER_KEY = 12
+
+
+def invalidate_review_tree(ws_or_project_id: Any) -> None:
+    """Evict cached review-tree state for a deleted or reset workspace."""
+    key_prefix = ""
+    exact_key = ""
+    if hasattr(ws_or_project_id, "run_log_jsonl"):
+        exact_key = str(ws_or_project_id.run_log_jsonl)
+    else:
+        key_prefix = str(ws_or_project_id or "").strip()
+    with _CACHE_LOCK:
+        if exact_key:
+            _CACHE.pop(exact_key, None)
+        elif key_prefix:
+            for k in [k for k in _CACHE if key_prefix in k]:
+                _CACHE.pop(k, None)
 
 
 def _parse_ts(value: str) -> float | None:
@@ -166,6 +184,10 @@ class _StageAccumulator:
         role_info = _parse_role(msg)
 
         if tag == "judge_started":
+            for b in self.closed_batches:
+                rep = b.get("repair")
+                if isinstance(rep, dict) and not rep.get("_done"):
+                    rep["_done"] = True
             if self.open_batch is not None:
                 self._close_batch(ts, ts_epoch, status="completed", verdict_label="评审已结束", interrupted=True)
             self.review_seq += 1
@@ -467,6 +489,10 @@ def build_review_tree(ws: Any) -> dict[str, Any]:
                 "accs": {u: _StageAccumulator(u) for u in ("U1", "U2", "U3", "U4", "U5")},
             }
             _CACHE[cache_key] = state
+            while len(_CACHE) > MAX_CACHED_WORKSPACES:
+                _CACHE.popitem(last=False)
+        else:
+            _CACHE.move_to_end(cache_key)
 
         if st_size > state["offset"]:
             try:
@@ -514,9 +540,21 @@ def build_review_tree(ws: Any) -> dict[str, Any]:
                     grp["waves"].append(b)
                     grp["ended_at"] = b.get("ended_at") or grp["ended_at"]
                     ranks = {"verified_failure": 4, "unavailable": 3, "advisory": 2, "pass": 1, "running": 0}
-                    grp["status"] = max([grp["status"], b.get("status", "")], key=lambda s: ranks.get(s, 0))
+                    prev_status = str(grp.get("status") or "")
+                    b_status = str(b.get("status") or "")
+                    if ranks.get(b_status, 0) > ranks.get(prev_status, 0):
+                        grp["status"] = b_status
+                        if b.get("verdict_label"):
+                            grp["verdict_label"] = b["verdict_label"]
+                    else:
+                        grp["verdict_label"] = grp.get("verdict_label") or b.get("verdict_label") or ""
                     grp["tracks"].extend(b.get("tracks") or [])
-                    grp["verdict_label"] = grp.get("verdict_label") or b.get("verdict_label") or ""
+                    grp["issues_count"] = int(grp.get("issues_count") or 0) + int(b.get("issues_count") or 0)
+                    merged_codes = list(grp.get("issue_codes") or [])
+                    for code in b.get("issue_codes") or []:
+                        if code and code not in merged_codes:
+                            merged_codes.append(code)
+                    grp["issue_codes"] = merged_codes[:12]
                     if b.get("repair"):
                         grp["repair"] = b["repair"]
                     continue

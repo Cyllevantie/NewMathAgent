@@ -112,6 +112,9 @@ class UpstreamGuard:
             if not target.is_file():
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(original_bytes)
+                if rel == "reports/LITERATURE_LEDGER.json":
+                    from core.workspace.citation_versions import rollback_verified_append
+                    rollback_verified_append(self.ws, expected_sha)
                 restored.append(f"work/{rel}")
                 violations.append(f"Protected upstream file deleted and restored: work/{rel}")
             else:
@@ -122,10 +125,16 @@ class UpstreamGuard:
                         continue
                 if _sha256_bytes(curr) != expected_sha:
                     if rel == "reports/LITERATURE_LEDGER.json":
-                        from core.workspace.citation_versions import is_verified_append
+                        from core.workspace.citation_versions import (
+                            is_verified_append,
+                            rollback_verified_append,
+                        )
                         if is_verified_append(self.ws, expected_sha, curr):
                             continue
-                    target.write_bytes(original_bytes)
+                        target.write_bytes(original_bytes)
+                        rollback_verified_append(self.ws, expected_sha)
+                    else:
+                        target.write_bytes(original_bytes)
                     restored.append(f"work/{rel}")
                     violations.append(f"Protected upstream file tampered and restored: work/{rel}")
 

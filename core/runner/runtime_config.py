@@ -38,10 +38,10 @@ def config_file(paths: AppPaths | None = None) -> Path:
 
 def load_runtime(paths: AppPaths | None = None, *, strict: bool = False) -> RuntimeConfig:
     try:
-        return RuntimeConfig.model_validate_json(config_file(paths).read_bytes())
+        return RuntimeConfig.model_validate_json(config_file(paths).read_text(encoding="utf-8-sig"))
     except FileNotFoundError:
         return RuntimeConfig()
-    except (ValidationError, OSError) as exc:
+    except (ValidationError, OSError, UnicodeError) as exc:
         if strict:
             raise ValueError("无法读取 config/runtime_settings.json，请检查文件内容或权限。") from exc
         # A broken optional override must not prevent startup or activate an external server.

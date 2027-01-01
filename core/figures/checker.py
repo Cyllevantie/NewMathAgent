@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import ast
 import json
-import os
 import re
 import threading
 from dataclasses import dataclass, field
@@ -14,18 +12,33 @@ from typing import Any, Callable, Sequence
 import pymupdf
 
 from core.contracts.schemas import FigureRecord, utc_now_iso
+from core.figures.color_context import resolve_effective_color_context
 from core.figures.html_export import audit_html_dom_and_norms, check_pdf_geometry
+from core.figures.policy import (
+    DEFAULT_PAGE_LIMIT,
+    DEFAULT_PAGE_WIDTH_MM,
+    MAX_CAPTION_EN_WORDS,
+    MAX_CAPTION_ZH_AUDIT_CHARS,
+    MAX_PAGE_LIMIT,
+    MAX_ROADMAP_SHALLOW_ASPECT,
+    MIN_CONTEST_PAGE_WIDTH_MM,
+    MIN_DECLARED_FIGURE_WIDTH_MM,
+    MIN_PAGE_LIMIT,
+    MIN_ROADMAP_SHALLOW_HEIGHT_MM,
+    MIN_ROADMAP_SHALLOW_WIDTH_MM,
+    MIN_ROADMAP_SPARSE_BOXES,
+    VALID_FIGURE_PLACEMENTS,
+    read_figure_registry,
+)
 from core.figures.spec_figures import run_physical3d_qa
 from core.figures.template_ast import PRIMITIVE_LABELS_ZH, detect_ast_primitives
 from core.figures.vision_ledger import VisionLedger, sha256_file, vision_digest
 from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_json
+from lib.visualization.ast_check import scan_hardcoded_numeric_arrays
 from lib.visualization.quality import inspect_png, near_monochrome, read_pdf_figure_metadata
 from lib.visualization.text_budget import scan_script_text_budget
 
-_ALLOWED_LITERAL_VAR_HINTS = (
-    "color", "palette", "tick", "grid", "bound", "xlim", "ylim", "figsize", "angle", "seed", "level"
-)
 _REGISTRY_IO_LOCK = threading.RLock()
 
 
@@ -65,46 +78,9 @@ class FigureCheckResult:
         }
 
 
-def _is_numeric_literal(node: ast.AST) -> bool:
-    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
-        return True
-    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
-        return _is_numeric_literal(node.operand)
-    return False
-
-
 def scan_script_for_hardcoded_arrays(src_path: Path) -> list[dict[str, Any]]:
-    """AST-scan a Python figure script for large hardcoded numeric arrays instead of reading frozen results."""
-    if not src_path.is_file() or src_path.suffix.lower() != ".py":
-        return []
-    try:
-        tree = ast.parse(src_path.read_text(encoding="utf-8", errors="replace"), filename=str(src_path))
-    except SyntaxError as exc:
-        return [{"code": "script_syntax_error", "severity": "blocker", "description": f"SyntaxError: {exc}"}]
-
-    issues: list[dict[str, Any]] = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Assign):
-            target_names = [
-                t.id.lower() for t in node.targets if isinstance(t, ast.Name)
-            ]
-            if any(any(h in name for h in _ALLOWED_LITERAL_VAR_HINTS) for name in target_names):
-                continue
-            val = node.value
-            if isinstance(val, (ast.List, ast.Tuple)) and len(val.elts) >= 6:
-                if all(_is_numeric_literal(el) for el in val.elts):
-                    name_hint = target_names[0] if target_names else "list"
-                    issues.append(
-                        {
-                            "code": "hardcoded_numeric_array",
-                            "severity": "major",
-                            "description": (
-                                f"Variable '{name_hint}' at line {node.lineno} hardcodes {len(val.elts)} numbers; "
-                                "load values from work/results/*.json instead."
-                            ),
-                        }
-                    )
-    return issues
+    """AST-scan a Python figure script using the unified hardcoded-array checker shared with U4 gate."""
+    return scan_hardcoded_numeric_arrays(src_path, require_data_load=False)
 
 
 def contest_page_width(ws: WorkspacePaths) -> float:
@@ -116,11 +92,11 @@ def contest_page_width(ws: WorkspacePaths) -> float:
             data = json.loads(path.read_text(encoding="utf-8-sig"))
             profile = data.get("contest_profile") or {}
             width = profile.get("page_width_mm") or data.get("page_width_mm")
-            if isinstance(width, (float, int)) and width > 50:
+            if isinstance(width, (float, int)) and width > MIN_CONTEST_PAGE_WIDTH_MM:
                 return float(width)
         except (OSError, ValueError):
             continue
-    return 160.0
+    return DEFAULT_PAGE_WIDTH_MM
 
 
 def contest_page_limit(ws: WorkspacePaths) -> int:
@@ -132,11 +108,11 @@ def contest_page_limit(ws: WorkspacePaths) -> int:
             data = json.loads(path.read_text(encoding="utf-8-sig"))
             profile = data.get("contest_profile") or {}
             limit = profile.get("page_limit") or data.get("page_limit")
-            if isinstance(limit, (int, float)) and 5 <= int(limit) <= 100:
+            if isinstance(limit, (int, float)) and MIN_PAGE_LIMIT <= int(limit) <= MAX_PAGE_LIMIT:
                 return int(limit)
         except (OSError, ValueError):
             continue
-    return 25
+    return DEFAULT_PAGE_LIMIT
 
 
 _NUMBER_RE = re.compile(r"(?<![\w.])\d[\d,]*(?:\.\d+)?|(?<![\w\d])\.\d+")
@@ -195,22 +171,22 @@ def check_caption_hygiene(caption: str, *, lang: str = "zh") -> list[dict[str, A
             }
         )
     if lang.lower().startswith("zh"):
-        if len(text) > 50:
+        if len(text) > MAX_CAPTION_ZH_AUDIT_CHARS:
             findings.append(
                 {
                     "code": "caption_too_long",
                     "severity": "info",
-                    "description": f"中文图注长度 {len(text)} 字超过建议上限（50 字），请精炼为短名词短语并将解读移入正文。",
+                    "description": f"中文图注长度 {len(text)} 字超过建议上限（{MAX_CAPTION_ZH_AUDIT_CHARS} 字），请精炼为短名词短语并将解读移入正文。",
                 }
             )
     else:
         word_count = len(text.split())
-        if word_count > 16:
+        if word_count > MAX_CAPTION_EN_WORDS:
             findings.append(
                 {
                     "code": "caption_too_long",
                     "severity": "info",
-                    "description": f"English caption has {word_count} words (>16); keep captions concise and move interpretation into prose.",
+                    "description": f"English caption has {word_count} words (>{MAX_CAPTION_EN_WORDS}); keep captions concise and move interpretation into prose.",
                 }
             )
     return findings
@@ -256,10 +232,7 @@ def update_figure_registry(
     """Merge measured fields with existing author metadata, keeping workspace-relative paths."""
     with _REGISTRY_IO_LOCK:
         reg_path = ws.figures_registry_json
-        data = json.loads(reg_path.read_text(encoding="utf-8-sig")) if reg_path.exists() else {"schema_version": 1}
-        figures = data.setdefault("figures", {})
-        if isinstance(figures, list):
-            figures = data["figures"] = {item["fig_id"]: item for item in figures}
+        data, figures = read_figure_registry(reg_path)
         old = figures.get(result.fig_id, {})
         planned = _lookup_planned_figure_meta(ws, result.fig_id)
 
@@ -278,7 +251,7 @@ def update_figure_registry(
         )
         eff_section = str(old.get("section") or planned.get("section") or "").strip()
         raw_placement = str(placement or old.get("placement") or planned.get("placement") or "").strip().lower()
-        eff_placement = raw_placement if raw_placement in ("main", "appendix") else ""
+        eff_placement = raw_placement if raw_placement in VALID_FIGURE_PLACEMENTS else ""
 
         valid_track = track or old.get("track") or "matplotlib"
         rec = FigureRecord(
@@ -472,6 +445,14 @@ def inspect_figure(
     template_id: str = "",
     placement: str = "",
     lang: str = "",
+    palette: str = "",
+    custom_colors: Sequence[str] | None = None,
+    alpha_pct: float | None = None,
+    cmap_id: str | None = None,
+    custom_cmap_stops: Sequence[str] | None = None,
+    config_dir: Path | None = None,
+    app_paths: Any | None = None,
+    dom_audit: dict[str, Any] | None = None,
 ) -> FigureCheckResult:
     """Run mechanical geometry/font/AST checks and optional vision review with SHA256 ledger caching."""
     pdf_resolved = pdf_path.resolve()
@@ -494,7 +475,7 @@ def inspect_figure(
         float(expected_width_mm)
         if expected_width_mm is not None and expected_width_mm > 0
         else float(declared_width)
-        if isinstance(declared_width, (int, float)) and declared_width > 20
+        if isinstance(declared_width, (int, float)) and declared_width > MIN_DECLARED_FIGURE_WIDTH_MM
         else contest_page_width(ws)
     )
     png_path = _ensure_png_preview(pdf_resolved, pdf_resolved.with_suffix(".png"))
@@ -574,22 +555,55 @@ def inspect_figure(
             )
         )
         if src_path.suffix.lower() in (".html", ".htm"):
-            dom_res = audit_html_dom_and_norms(
-                src_path,
-                width_mm=width_mm,
-                height_mm=None,
-                preserve_html_height=True,
-                config_dir=None,
-            )
+            if dom_audit is not None:
+                dom_res = dom_audit
+            else:
+                eff_palette_raw = str(palette or planned_meta.get("palette_id") or "").strip()
+                if eff_palette_raw.lower() == "native":
+                    dom_res = audit_html_dom_and_norms(
+                        src_path,
+                        width_mm=width_mm,
+                        height_mm=None,
+                        palette="native",
+                        preserve_html_height=True,
+                        config_dir=config_dir,
+                        app_paths=app_paths,
+                    )
+                else:
+                    color_ctx = resolve_effective_color_context(
+                        palette_id=eff_palette_raw or None,
+                        custom_colors=custom_colors,
+                        alpha_pct=alpha_pct,
+                        cmap_id=cmap_id,
+                        custom_cmap_stops=custom_cmap_stops,
+                        ws=ws,
+                        fig_id=fig_id,
+                        config_dir=config_dir,
+                        app_paths=app_paths,
+                        respect_env=True,
+                    )
+                    dom_res = audit_html_dom_and_norms(
+                        src_path,
+                        width_mm=width_mm,
+                        height_mm=None,
+                        palette=color_ctx.palette_id,
+                        custom_colors=list(color_ctx.raw_colors) if color_ctx.raw_colors else None,
+                        alpha_pct=color_ctx.alpha_pct,
+                        cmap_id=color_ctx.cmap_id,
+                        custom_cmap_stops=list(color_ctx.cmap_stops) if color_ctx.cmap_stops else None,
+                        preserve_html_height=True,
+                        config_dir=color_ctx.config_dir,
+                        app_paths=app_paths,
+                    )
             for ditem in dom_res.get("issues") or []:
                 if isinstance(ditem, dict) and ditem.get("code"):
                     issues.append(ditem)
             pdf_h_mm = float(geom.get("height_mm") or dom_res.get("height_mm") or 0.0)
             if (
                 "roadmap" in fig_id.lower()
-                and width_mm >= 130.0
-                and 0.0 < pdf_h_mm < 70.0
-                and (width_mm / max(1.0, pdf_h_mm)) > 2.25
+                and width_mm >= MIN_ROADMAP_SHALLOW_WIDTH_MM
+                and 0.0 < pdf_h_mm < MIN_ROADMAP_SHALLOW_HEIGHT_MM
+                and (width_mm / max(1.0, pdf_h_mm)) > MAX_ROADMAP_SHALLOW_ASPECT
             ):
                 issues.append(
                     {
@@ -597,13 +611,13 @@ def inspect_figure(
                         "severity": "major",
                         "description": (
                             f"总技术路线图 `{fig_id}` 高度仅 {pdf_h_mm:.1f}mm（宽 {width_mm:.1f}mm，宽高比 "
-                            f"{width_mm / pdf_h_mm:.2f}），低于 70mm 硬底线。请将印高保底扩展至 ≥80mm（不设上限），"
+                            f"{width_mm / pdf_h_mm:.2f}），低于 {MIN_ROADMAP_SHALLOW_HEIGHT_MM:g}mm 硬底线。请将印高保底扩展至 ≥80mm（不设上限），"
                             "全图保底 ≥10 个独立内容框且每个核心问题/阶段至少拆出 2–3 个递进子框。"
                         ),
                     }
                 )
             box_cnt = int(dom_res.get("content_box_count") or 0)
-            if "roadmap" in fig_id.lower() and 0 < box_cnt < 8:
+            if "roadmap" in fig_id.lower() and 0 < box_cnt < MIN_ROADMAP_SPARSE_BOXES:
                 issues.append(
                     {
                         "code": "roadmap_too_sparse",
@@ -676,6 +690,7 @@ def inspect_figure(
             title=title,
             caption=caption,
             template_id=template_id,
+            palette=palette,
             placement=placement,
         )
     return result
@@ -685,18 +700,8 @@ def backfill_unregistered_figures(ws: WorkspacePaths) -> list[str]:
     """Mechanically register any generated work/figures/*.pdf missing from registry.json so no figure is orphaned."""
     if not ws.figures_dir.is_dir():
         return []
-    reg_path = ws.figures_registry_json
-    existing: set[str] = set()
-    if reg_path.is_file():
-        try:
-            raw = json.loads(reg_path.read_text(encoding="utf-8-sig"))
-            figs = raw.get("figures") if isinstance(raw, dict) else {}
-            if isinstance(figs, dict):
-                existing = set(figs.keys())
-            elif isinstance(figs, list):
-                existing = {str(x.get("fig_id") or "") for x in figs if isinstance(x, dict)}
-        except (OSError, ValueError):
-            existing = set()
+    _, figs = read_figure_registry(ws.figures_registry_json)
+    existing: set[str] = set(figs.keys())
 
     registered_now: list[str] = []
     for pdf in sorted(ws.figures_dir.glob("*.pdf")):

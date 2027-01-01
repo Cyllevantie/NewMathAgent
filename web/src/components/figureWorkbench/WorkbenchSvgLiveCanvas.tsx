@@ -3,9 +3,8 @@
  * - Automatically splits Matplotlib/PDF SVGs into selectable text labels, movable legends, and color-tunable data series
  *   (numerical geometry stays protected unless nudged, while text can be double-click edited in place and dragged freely). */
 
-import katex from "katex";
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { buildPaletteCssText, derivePaletteTokens } from "../../lib/figures/paletteEngine";
+import { buildPaletteCssText } from "../../lib/figures/paletteEngine";
 import { useFigureStudio } from "../../state/FigureStudioContext";
 import type {
   DataChartOverlayAnnotation,
@@ -13,7 +12,26 @@ import type {
   HtmlDomElementKind,
   WorkbenchItemState,
 } from "../../types/figures";
-import type { HtmlDomStylePatch } from "./WorkbenchHtmlLiveCanvas";
+import {
+  applyDomElementTransform,
+  bindNonPassiveWheelZoom,
+  clampPaletteSlot,
+  computeOverlayAnnotationStyle,
+  computeSnappedOffset,
+  detectFontFamily,
+  escapeHtml,
+  fontStackFor,
+  highlightNmaSelection,
+  readNmaTransform,
+  renderMathHtml as renderSharedMathHtml,
+  replaceElementMetaInList,
+  rgbToHex,
+  scoreRectProximityHit,
+  setNmaElementHidden,
+  startAnnotationOverlayDrag,
+  useWorkbenchItemTokens,
+  type HtmlDomStylePatch,
+} from "./liveCanvasShared";
 
 export interface WorkbenchSvgLiveHandle {
   applyPatch: (eid: string, patch: HtmlDomStylePatch, recordUndo?: boolean) => void;
@@ -77,69 +95,38 @@ svg:not([data-nma-exporting]) [data-nma-hidden="1"] {
 }
 `;
 
-function rgbToHex(raw: string, fallback = "#0F172A"): string {
-  const s = (raw || "").trim();
-  if (!s || s === "none" || s === "transparent" || s === "rgba(0, 0, 0, 0)") return "";
-  if (s.startsWith("#")) {
-    if (s.length === 4) return `#${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}`.toUpperCase();
-    return s.slice(0, 7).toUpperCase();
-  }
-  const m = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(s);
-  if (!m) return fallback;
-  const hex = (n: number) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, "0");
-  return `#${hex(Number(m[1]))}${hex(Number(m[2]))}${hex(Number(m[3]))}`.toUpperCase();
-}
-
-function detectFontFamily(ff: string): "sans" | "serif" | "mono" {
-  const low = (ff || "").toLowerCase();
-  if (low.includes("mono") || low.includes("consolas") || low.includes("courier")) return "mono";
-  if (low.includes("serif") || low.includes("times") || low.includes("georgia") || low.includes("song")) return "serif";
-  return "sans";
-}
-
-function fontStackFor(ff: "sans" | "serif" | "mono"): string {
-  if (ff === "serif") return "'Times New Roman', 'Roboto Serif', Georgia, 'Songti SC', serif";
-  if (ff === "mono") return "'JetBrains Mono', Consolas, monospace";
-  return "'Microsoft YaHei', 'PingFang SC', 'DejaVu Sans', sans-serif";
-}
-
-function renderMathHtml(tex?: string): string {
-  if (!tex || !tex.trim()) return "";
-  try {
-    return katex.renderToString(tex, { throwOnError: false, displayMode: false });
-  } catch {
-    return `<em>${tex}</em>`;
-  }
-}
+const renderMathHtml = (input?: string): string =>
+  renderSharedMathHtml(input, (tex) => `<em>${escapeHtml(tex)}</em>`);
 
 function applySvgTransform(el: SVGElement, dx: number, dy: number, scale: number) {
-  const rdx = Math.round(dx * 10) / 10;
-  const rdy = Math.round(dy * 10) / 10;
-  const rsc = Math.round(scale * 100) / 100;
-  el.setAttribute("data-nma-dx", String(rdx));
-  el.setAttribute("data-nma-dy", String(rdy));
-  el.setAttribute("data-nma-scale", String(rsc));
-  if (rdx === 0 && rdy === 0 && rsc === 1) {
-    el.style.transform = "";
-  } else if (rsc === 1) {
-    el.style.transform = `translate(${rdx}px, ${rdy}px)`;
-  } else {
-    el.style.transformBox = "fill-box";
-    el.style.transformOrigin = "center";
-    el.style.transform = `translate(${rdx}px, ${rdy}px) scale(${rsc})`;
-  }
+  applyDomElementTransform(el, dx, dy, scale, "svg");
 }
 
-function parseUseMatrix(el: Element): { x: number; y: number; scale: number } | null {
+export function parseUseMatrix(el: Element): { x: number; y: number; scale: number; angleDeg: number } | null {
   const tr = el.getAttribute("transform") || "";
-  const m = /matrix\(\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*[-\d.]+\s*,\s*[-\d.]+\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\)/i.exec(tr);
+  const m =
+    /matrix\(\s*([-\d.eE+]+)\s*[,\s]\s*([-\d.eE+]+)\s*[,\s]\s*([-\d.eE+]+)\s*[,\s]\s*([-\d.eE+]+)\s*[,\s]\s*([-\d.eE+]+)\s*[,\s]\s*([-\d.eE+]+)\s*\)/i.exec(
+      tr,
+    );
   if (m) {
-    const scale = Math.hypot(Number(m[1]), Number(m[2])) || 10;
-    return { x: Number(m[3]), y: Number(m[4]), scale };
+    const a = Number(m[1]);
+    const b = Number(m[2]);
+    const scale = Math.hypot(a, b) || 10;
+    const angleDeg = Math.round(((Math.atan2(b, a) * 180) / Math.PI) * 100) / 100;
+    return { x: Number(m[5]), y: Number(m[6]), scale, angleDeg };
   }
   const x = Number(el.getAttribute("x") || "NaN");
   const y = Number(el.getAttribute("y") || "NaN");
-  return Number.isFinite(x) && Number.isFinite(y) ? { x, y, scale: 10 } : null;
+  return Number.isFinite(x) && Number.isFinite(y) ? { x, y, scale: 10, angleDeg: 0 } : null;
+}
+
+export function isNonRecolorablePaint(raw: string | null | undefined): boolean {
+  const s = (raw || "").trim().toLowerCase();
+  if (!s || s === "none" || s === "transparent") return true;
+  if (s.startsWith("url(")) return true;
+  if (s === "#fff" || s === "#ffffff" || s === "white") return true;
+  if (/^rgba?\(\s*255\s*,\s*255\s*,\s*255(?:\s*,\s*[\d.]+)?\s*\)$/.test(s)) return true;
+  return false;
 }
 
 function upgradeOutlinedTextToLiveText(el: SVGElement): SVGElement | null {
@@ -154,26 +141,35 @@ function upgradeOutlinedTextToLiveText(el: SVGElement): SVGElement | null {
   const ucs = window.getComputedStyle(sample);
   const fillCol = rgbToHex(ucs.fill || ucs.stroke, "#0F172A") || "#0F172A";
   const parsed = firstUse ? parseUseMatrix(firstUse) : null;
+  const angleDeg = parsed?.angleDeg ?? 0;
+  const isRotated = Math.abs(angleDeg) > 0.5;
   let bx = parsed?.x ?? 0;
   let by = parsed?.y ?? 14;
   let fs = parsed?.scale ? Math.max(7, Math.min(28, Math.round(parsed.scale * 10) / 10)) : 10;
-  try {
-    const bb = (el as unknown as SVGGraphicsElement).getBBox();
-    if (bb && bb.width > 0 && bb.height > 0) {
-      bx = bb.x;
-      by = bb.y + bb.height * 0.82;
-      if (!parsed?.scale) {
-        fs = Math.max(7, Math.min(28, Math.round(bb.height * 0.9 * 10) / 10));
+  if (!isRotated) {
+    try {
+      const bb = (el as unknown as SVGGraphicsElement).getBBox();
+      if (bb && bb.width > 0 && bb.height > 0) {
+        bx = bb.x;
+        by = bb.y + bb.height * 0.82;
+        if (!parsed?.scale) {
+          fs = Math.max(7, Math.min(28, Math.round(bb.height * 0.9 * 10) / 10));
+        }
       }
+    } catch {
+      /* ignore getBBox errors on hidden nodes */
     }
-  } catch {
-    /* ignore getBBox errors on hidden nodes */
   }
+  const rx = Math.round(bx * 10) / 10;
+  const ry = Math.round(by * 10) / 10;
   const tn = document.createElementNS("http://www.w3.org/2000/svg", "text");
-  tn.setAttribute("x", String(Math.round(bx * 10) / 10));
-  tn.setAttribute("y", String(Math.round(by * 10) / 10));
+  tn.setAttribute("x", String(rx));
+  tn.setAttribute("y", String(ry));
+  if (isRotated) {
+    tn.setAttribute("transform", `rotate(${angleDeg} ${rx} ${ry})`);
+  }
   tn.style.fontSize = `${fs}px`;
-  tn.style.fontFamily = fontStackFor("serif");
+  tn.style.fontFamily = fontStackFor("serif", "svg");
   tn.style.fill = fillCol;
   tn.textContent = rawText;
   while (el.firstChild) el.removeChild(el.firstChild);
@@ -207,9 +203,7 @@ function readSvgElementInfo(el: Element): HtmlDomElementInfo {
         ? `数据系列 (${el.getAttribute("id") || el.tagName.toLowerCase()})`
         : textRaw.slice(0, 24) || rawKind);
 
-  const dx = Number(el.getAttribute("data-nma-dx") || "0") || 0;
-  const dy = Number(el.getAttribute("data-nma-dy") || "0") || 0;
-  const scale = Number(el.getAttribute("data-nma-scale") || "1") || 1;
+  const { dx, dy, scale } = readNmaTransform(el);
   const textNode = el.tagName.toLowerCase() === "text" ? el : el.querySelector("text");
   const textCs = textNode ? window.getComputedStyle(textNode) : cs;
   const firstUse = isOutlinedText ? el.querySelector("use") : null;
@@ -330,22 +324,28 @@ function classifyAndTagSvg(svgRoot: SVGSVGElement): HtmlDomElementInfo[] {
         const runs: Element[][] = [];
         let curRun: Element[] = [];
         let prevParent: Element | null = null;
-        let prevPos: { x: number; y: number; scale: number } | null = null;
+        let prevPos: { x: number; y: number; scale: number; angleDeg: number } | null = null;
         let prevFill = "";
         for (const u of allUses) {
           const parent = u.parentElement;
           const pos = parseUseMatrix(u);
           const fill = (u.getAttribute("fill") || (u as SVGElement).style?.fill || "").toLowerCase();
-          const tolY = prevPos ? Math.max(4.5, prevPos.scale * 0.55) : 5.5;
-          const maxDx = prevPos ? Math.max(18, prevPos.scale * 3.4) : 34;
+          const tol = prevPos ? Math.max(4.5, prevPos.scale * 0.55) : 5.5;
+          const maxAdv = prevPos ? Math.max(18, prevPos.scale * 3.4) : 34;
+          const sameAngle = pos && prevPos && Math.abs(pos.angleDeg - prevPos.angleDeg) <= 1.5;
+          let aligned = false;
+          if (pos && prevPos && sameAngle) {
+            const rad = (pos.angleDeg * Math.PI) / 180;
+            const dx = pos.x - prevPos.x;
+            const dy = pos.y - prevPos.y;
+            const along = dx * Math.cos(rad) + dy * Math.sin(rad);
+            const perp = Math.abs(-dx * Math.sin(rad) + dy * Math.cos(rad));
+            aligned = perp <= tol && along >= -4 && along <= maxAdv;
+          }
           const sameLine =
             parent &&
             parent === prevParent &&
-            pos &&
-            prevPos &&
-            Math.abs(pos.y - prevPos.y) <= tolY &&
-            pos.x >= prevPos.x - 4 &&
-            pos.x - prevPos.x <= maxDx &&
+            aligned &&
             fill === prevFill;
           if (!sameLine && curRun.length > 0) {
             runs.push(curRun);
@@ -379,6 +379,10 @@ function classifyAndTagSvg(svgRoot: SVGSVGElement): HtmlDomElementInfo[] {
       }
     }
 
+  }
+
+  const hasIllustration = Array.from(tagged).some((el) => el.getAttribute("data-nma-kind") === "illustration");
+  if (!hasIllustration) {
     let shapeIdx = 1;
     const leafShapes = Array.from(svgRoot.querySelectorAll("path, rect, circle, ellipse, polygon"));
     leafShapes.forEach((child) => {
@@ -438,9 +442,8 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
   const lastKeyRef = useRef<string>("");
   const lastSerializedRef = useRef<string>("");
   const elementsCacheRef = useRef<HtmlDomElementInfo[]>([]);
-  const debounceTimerRef = useRef<number | null>(null);
-  const pendingRef = useRef<boolean>(false);
   const cleanupSvgListenersRef = useRef<(() => void) | null>(null);
+  const activeDragCleanupRef = useRef<(() => void) | null>(null);
 
   const [inlineEdit, setInlineEdit] = useState<{
     eid: string;
@@ -449,6 +452,8 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
     y: number;
     w: number;
   } | null>(null);
+  const inlineEditRef = useRef(inlineEdit);
+  inlineEditRef.current = inlineEdit;
 
   const selectedEidRef = useRef(selectedEid);
   selectedEidRef.current = selectedEid;
@@ -467,20 +472,7 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
   const updateActiveWbItemRef = useRef(fs.updateActiveWbItem);
   updateActiveWbItemRef.current = fs.updateActiveWbItem;
 
-  const palId = item.paletteId || fs.activePaletteId;
-  const cmapId = item.cmapId || fs.activeCmapId;
-  const alphaPct = item.alphaPct || 0;
-  const palObj = fs.findPalette(palId);
-  const cmObj = fs.findColormap(cmapId);
-  const customColorsKey = (item.customColors || []).join(",");
-  const palColorsKey = item.customColors?.length ? customColorsKey : palObj.colors.join(",");
-  const cmStopsKey = cmObj.stops.join(",");
-
-  const tokens = useMemo(() => {
-    const colors = palColorsKey ? palColorsKey.split(",") : palObj.colors;
-    return derivePaletteTokens(colors, cmObj, alphaPct);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [palColorsKey, cmObj.id, cmStopsKey, alphaPct]);
+  const tokens = useWorkbenchItemTokens(item, fs);
 
   const paletteCssText = useMemo(() => buildPaletteCssText(tokens), [tokens]);
   const paletteCssRef = useRef(paletteCssText);
@@ -489,33 +481,14 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
   const artW = item.svgWidthPx || 900;
   const artH = item.svgHeightPx || 560;
 
-  const flushSerialized = useCallback((recordUndo: boolean): string | null => {
-    if (debounceTimerRef.current) {
-      window.clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
-    pendingRef.current = false;
+  const flushSerialized = useCallback((recordUndo: boolean, undoGroup?: string): string | null => {
     const svg = svgRef.current;
     if (!svg) return null;
     const clean = serializeCleanSvg(svg);
     lastSerializedRef.current = clean;
-    updateActiveWbItemRef.current((prev) => ({ ...prev, svgContent: clean }), recordUndo);
+    updateActiveWbItemRef.current((prev) => ({ ...prev, svgContent: clean }), recordUndo, lastKeyRef.current || undefined, undoGroup);
     return clean;
   }, []);
-
-  const scheduleSerialized = useCallback(() => {
-    pendingRef.current = true;
-    if (debounceTimerRef.current) window.clearTimeout(debounceTimerRef.current);
-    debounceTimerRef.current = window.setTimeout(() => {
-      debounceTimerRef.current = null;
-      if (!pendingRef.current) return;
-      if (!svgRef.current) {
-        pendingRef.current = false;
-        return;
-      }
-      flushSerialized(false);
-    }, 650);
-  }, [flushSerialized]);
 
   const syncPaletteIntoSvg = useCallback((svg: SVGSVGElement | null, cssText: string) => {
     if (!svg) return;
@@ -531,12 +504,7 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
   }, []);
 
   const highlightSelection = useCallback((svg: SVGSVGElement | null, eid: string | null) => {
-    if (!svg) return;
-    svg.querySelectorAll("[data-nma-sel='1']").forEach((el) => el.removeAttribute("data-nma-sel"));
-    if (eid) {
-      const target = svg.querySelector(`[data-nma-eid="${CSS.escape(eid)}"]`);
-      if (target) target.setAttribute("data-nma-sel", "1");
-    }
+    highlightNmaSelection(svg, eid);
   }, []);
 
   const refreshSingleMeta = useCallback((el: Element, syncList = false) => {
@@ -545,28 +513,23 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
       onSelectDomRef.current(info);
     }
     if (syncList) {
-      const idx = elementsCacheRef.current.findIndex((x) => x.eid === info.eid);
-      if (idx >= 0) {
-        const next = [...elementsCacheRef.current];
-        next[idx] = info;
+      const next = replaceElementMetaInList(elementsCacheRef.current, info);
+      if (next) {
         elementsCacheRef.current = next;
         onElementsChangeRef.current(next);
       }
     }
   }, []);
 
-  // Clean up listeners & timers strictly on unmount (never strip active listeners on self-serialized svgContent updates!)
+  // Clean up listeners strictly on unmount (never strip active listeners on self-serialized svgContent updates!)
   useEffect(() => {
     return () => {
+      activeDragCleanupRef.current?.();
+      activeDragCleanupRef.current = null;
       cleanupSvgListenersRef.current?.();
       cleanupSvgListenersRef.current = null;
       lastKeyRef.current = "";
       lastSerializedRef.current = "";
-      if (debounceTimerRef.current) {
-        window.clearTimeout(debounceTimerRef.current);
-        debounceTimerRef.current = null;
-      }
-      pendingRef.current = false;
     };
   }, []);
 
@@ -579,11 +542,6 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
 
     cleanupSvgListenersRef.current?.();
     cleanupSvgListenersRef.current = null;
-    if (debounceTimerRef.current) {
-      window.clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
-    pendingRef.current = false;
 
     lastKeyRef.current = item.key;
     lastSerializedRef.current = rawSvg;
@@ -617,6 +575,10 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
     elementsCacheRef.current = discovered;
     onElementsChangeRef.current(discovered);
     highlightSelection(svgEl, selectedEidRef.current);
+    if (selectedEidRef.current) {
+      const curEl = svgEl.querySelector(`[data-nma-eid="${CSS.escape(selectedEidRef.current)}"]`);
+      onSelectDomRef.current(curEl ? readSvgElementInfo(curEl) : null);
+    }
 
     // Bind 60fps pure-DOM selection, hover, drag, and double-click text edit directly on svgEl.
     // Two-stage forgiving hit-testing: padded hitboxes around text/legend labels take priority over background series
@@ -634,22 +596,17 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
         const isCard = el.getAttribute("data-nma-kind") === "card";
         const padX = isCard ? 6 : Math.max(8, (26 - r.width) / 2);
         const padY = isCard ? 6 : Math.max(7, (26 - r.height) / 2);
-        if (
-          clientX >= r.left - padX &&
-          clientX <= r.right + padX &&
-          clientY >= r.top - padY &&
-          clientY <= r.bottom + padY
-        ) {
-          const exactInside = clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom;
-          const cx = (r.left + r.right) / 2;
-          const cy = (r.top + r.bottom) / 2;
-          const dist = Math.hypot(clientX - cx, clientY - cy);
-          const areaPenalty = Math.min(200, (r.width * r.height) / 180);
-          const score = (exactInside ? 0 : 120) + (isCard ? 40 : 0) + dist + areaPenalty;
-          if (score < bestScore) {
-            bestScore = score;
-            bestText = el;
-          }
+        const score = scoreRectProximityHit(clientX, clientY, r, {
+          padX,
+          padY,
+          missPenalty: 120,
+          extraPenalty: isCard ? 40 : 0,
+          areaDivisor: 180,
+          maxAreaPenalty: 200,
+        });
+        if (score !== null && score < bestScore) {
+          bestScore = score;
+          bestText = el;
         }
       }
       if (bestText) return bestText;
@@ -741,9 +698,7 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
 
       const startX = ev.clientX;
       const startY = ev.clientY;
-      const origDx = Number(target.getAttribute("data-nma-dx") || "0") || 0;
-      const origDy = Number(target.getAttribute("data-nma-dy") || "0") || 0;
-      const origSc = Number(target.getAttribute("data-nma-scale") || "1") || 1;
+      const { dx: origDx, dy: origDy, scale: origSc } = readNmaTransform(target);
       let moved = false;
       isDragging = true;
 
@@ -753,23 +708,36 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
         const rawDy = (me.clientY - startY) / z;
         if (!moved && Math.hypot(rawDx, rawDy) < 3) return;
         moved = true;
-        const nextDx = snapRef.current ? Math.round((origDx + rawDx) / 2) * 2 : Math.round(origDx + rawDx);
-        const nextDy = snapRef.current ? Math.round((origDy + rawDy) / 2) * 2 : Math.round(origDy + rawDy);
+        const nextDx = computeSnappedOffset(origDx, me.clientX - startX, z, snapRef.current, 2);
+        const nextDy = computeSnappedOffset(origDy, me.clientY - startY, z, snapRef.current, 2);
         applySvgTransform(target, nextDx, nextDy, origSc);
       };
-      const upFn = () => {
+      const cleanupDrag = () => {
         isDragging = false;
         window.removeEventListener("pointermove", moveFn);
         window.removeEventListener("pointerup", upFn);
-        window.removeEventListener("pointercancel", upFn);
+        window.removeEventListener("pointercancel", cancelFn);
+        if (activeDragCleanupRef.current === cleanupDrag) activeDragCleanupRef.current = null;
+      };
+      const cancelFn = () => {
+        cleanupDrag();
         if (moved) {
+          applySvgTransform(target, origDx, origDy, origSc);
           refreshSingleMeta(target, false);
-          flushSerialized(true);
         }
       };
+      const upFn = () => {
+        cleanupDrag();
+        if (moved) {
+          refreshSingleMeta(target, false);
+          flushSerialized(true, "discrete:svg-drag");
+        }
+      };
+      activeDragCleanupRef.current?.();
+      activeDragCleanupRef.current = cleanupDrag;
       window.addEventListener("pointermove", moveFn);
       window.addEventListener("pointerup", upFn);
-      window.addEventListener("pointercancel", upFn);
+      window.addEventListener("pointercancel", cancelFn);
     };
 
     const onDblClick = (ev: MouseEvent) => {
@@ -808,6 +776,8 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
     svgEl.addEventListener("dblclick", onDblClick);
 
     cleanupSvgListenersRef.current = () => {
+      activeDragCleanupRef.current?.();
+      activeDragCleanupRef.current = null;
       if (hoverRaf) {
         window.cancelAnimationFrame(hoverRaf);
         hoverRaf = 0;
@@ -855,9 +825,11 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
       textNode.textContent = nextVal;
       el.setAttribute("data-nma-label", nextVal.trim().slice(0, 24) || "text");
       refreshSingleMeta(el, true);
-      flushSerialized(true);
+      flushSerialized(true, "discrete:svg-text");
     }
   };
+  const commitInlineTextRef = useRef(commitInlineText);
+  commitInlineTextRef.current = commitInlineText;
 
   useImperativeHandle(
     ref,
@@ -871,37 +843,29 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
         const isSeries = kind === "illustration";
 
         if (patch.dx !== undefined || patch.dy !== undefined || patch.scale !== undefined) {
-          const curDx = Number(el.getAttribute("data-nma-dx") || "0") || 0;
-          const curDy = Number(el.getAttribute("data-nma-dy") || "0") || 0;
-          const curSc = Number(el.getAttribute("data-nma-scale") || "1") || 1;
-          applySvgTransform(el, patch.dx ?? curDx, patch.dy ?? curDy, patch.scale ?? curSc);
+          const cur = readNmaTransform(el);
+          applySvgTransform(el, patch.dx ?? cur.dx, patch.dy ?? cur.dy, patch.scale ?? cur.scale);
         }
         if (patch.hidden !== undefined) {
-          if (patch.hidden) {
-            el.setAttribute("data-nma-hidden", "1");
-            el.style.visibility = "hidden";
-          } else {
-            el.removeAttribute("data-nma-hidden");
-            el.style.visibility = "";
-          }
+          setNmaElementHidden(el, patch.hidden);
         }
 
         if (isSeries) {
           const targetCol =
             patch.paletteSlot !== undefined
-              ? `var(--c${Math.max(1, Math.min(6, patch.paletteSlot))})`
+              ? `var(--c${clampPaletteSlot(patch.paletteSlot)})`
               : patch.color;
           if (targetCol) {
             const shapes = Array.from(el.querySelectorAll("path,rect,circle,polygon,line,polyline,ellipse"));
             if (shapes.length === 0) shapes.push(el);
             shapes.forEach((shape) => {
               const sEl = shape as SVGElement;
-              const f = sEl.getAttribute("fill") || sEl.style.fill || "";
-              const st = sEl.getAttribute("stroke") || sEl.style.stroke || "";
-              if (f && f !== "none" && f !== "#ffffff" && f !== "#FFFFFF") {
+              const f = sEl.style.fill || sEl.getAttribute("fill") || "";
+              const st = sEl.style.stroke || sEl.getAttribute("stroke") || "";
+              if (!isNonRecolorablePaint(f)) {
                 sEl.style.fill = targetCol;
               }
-              if (st && st !== "none" && st !== "#ffffff" && st !== "#FFFFFF") {
+              if (!isNonRecolorablePaint(st)) {
                 sEl.style.stroke = targetCol;
               }
             });
@@ -916,7 +880,7 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
         ) {
           const targetCol =
             patch.paletteSlot !== undefined
-              ? `var(--c${Math.max(1, Math.min(6, patch.paletteSlot))}-ink)`
+              ? `var(--c${clampPaletteSlot(patch.paletteSlot)}-ink)`
               : patch.color;
           if (targetCol) {
             el.querySelectorAll("use, path").forEach((node) => {
@@ -939,25 +903,26 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
           }
           for (const tn of allTextNodes) {
             if (patch.fontSize !== undefined) tn.style.fontSize = `${patch.fontSize}px`;
-            if (patch.fontFamily !== undefined) tn.style.fontFamily = fontStackFor(patch.fontFamily);
+            if (patch.fontFamily !== undefined) tn.style.fontFamily = fontStackFor(patch.fontFamily, "svg");
             if (patch.bold !== undefined) tn.style.fontWeight = patch.bold ? "700" : "400";
             if (patch.italic !== undefined) tn.style.fontStyle = patch.italic ? "italic" : "normal";
             if (patch.color !== undefined) tn.style.fill = patch.color;
             if (patch.paletteSlot !== undefined) {
-              tn.style.fill = `var(--c${Math.max(1, Math.min(6, patch.paletteSlot))}-ink)`;
+              tn.style.fill = `var(--c${clampPaletteSlot(patch.paletteSlot)}-ink)`;
             }
           }
         }
         refreshSingleMeta(el, patch.text !== undefined || patch.hidden !== undefined);
-        void recordUndo;
-        flushSerialized(true);
+        const patchKeys = Object.keys(patch).sort().join(",");
+        const undoGroup = recordUndo ? "discrete:svg-patch" : `svg-patch:${eid}:${patchKeys}`;
+        flushSerialized(true, undoGroup);
       },
       applyGlobalOp(op) {
         const svg = svgRef.current;
         if (!svg) return;
         if (op === "reset-transforms") {
           svg.querySelectorAll("[data-nma-eid]").forEach((n) => applySvgTransform(n as SVGElement, 0, 0, 1));
-          flushSerialized(true);
+          flushSerialized(true, `discrete:svg-global:${op}`);
           return;
         }
         if (op === "clean-grid") {
@@ -967,7 +932,7 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
               (p as SVGElement).style.display = "none";
             }
           });
-          flushSerialized(true);
+          flushSerialized(true, `discrete:svg-global:${op}`);
           return;
         }
         if (op === "thicker-line") {
@@ -975,31 +940,28 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
             const cur = parseFloat(window.getComputedStyle(p).strokeWidth || "1.5") || 1.5;
             (p as SVGElement).style.strokeWidth = `${Math.min(5, cur + 0.6).toFixed(1)}px`;
           });
-          flushSerialized(true);
+          flushSerialized(true, `discrete:svg-global:${op}`);
           return;
         }
         svg.querySelectorAll("text").forEach((t) => {
           const cur = parseFloat(window.getComputedStyle(t).fontSize || "11") || 11;
-          if (op === "serif") t.style.fontFamily = fontStackFor("serif");
-          if (op === "sans") t.style.fontFamily = fontStackFor("sans");
-          if (op === "mono") t.style.fontFamily = fontStackFor("mono");
+          if (op === "serif") t.style.fontFamily = fontStackFor("serif", "svg");
+          if (op === "sans") t.style.fontFamily = fontStackFor("sans", "svg");
+          if (op === "mono") t.style.fontFamily = fontStackFor("mono", "svg");
           if (op === "bigger-font") t.style.fontSize = `${Math.min(26, cur + 1.2).toFixed(1)}px`;
           if (op === "smaller-font") t.style.fontSize = `${Math.max(8.5, cur - 1).toFixed(1)}px`;
         });
-        flushSerialized(true);
+        flushSerialized(true, `discrete:svg-global:${op}`);
       },
       nudge(eid, dx, dy) {
         const svg = svgRef.current;
         if (!svg) return;
         const el = svg.querySelector(`[data-nma-eid="${CSS.escape(eid)}"]`) as SVGElement | null;
         if (!el) return;
-        if (pendingRef.current) flushSerialized(false);
-        const curDx = Number(el.getAttribute("data-nma-dx") || "0") || 0;
-        const curDy = Number(el.getAttribute("data-nma-dy") || "0") || 0;
-        const curSc = Number(el.getAttribute("data-nma-scale") || "1") || 1;
-        applySvgTransform(el, curDx + dx, curDy + dy, curSc);
+        const cur = readNmaTransform(el);
+        applySvgTransform(el, cur.dx + dx, cur.dy + dy, cur.scale);
         refreshSingleMeta(el, false);
-        flushSerialized(true);
+        flushSerialized(true, `svg-nudge:${eid}`);
       },
       resetTransform(eid) {
         const svg = svgRef.current;
@@ -1008,7 +970,7 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
         if (!el) return;
         applySvgTransform(el, 0, 0, 1);
         refreshSingleMeta(el, false);
-        flushSerialized(true);
+        flushSerialized(true, "discrete:svg-reset");
       },
       toggleHidden(eid) {
         const svg = svgRef.current;
@@ -1016,15 +978,9 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
         const el = svg.querySelector(`[data-nma-eid="${CSS.escape(eid)}"]`) as SVGElement | null;
         if (!el) return;
         const wasHidden = el.getAttribute("data-nma-hidden") === "1";
-        if (wasHidden) {
-          el.removeAttribute("data-nma-hidden");
-          el.style.visibility = "";
-        } else {
-          el.setAttribute("data-nma-hidden", "1");
-          el.style.visibility = "hidden";
-        }
+        setNmaElementHidden(el, !wasHidden);
         refreshSingleMeta(el, true);
-        flushSerialized(true);
+        flushSerialized(true, "discrete:svg-toggle-hidden");
       },
       deleteElement(eid) {
         const svg = svgRef.current;
@@ -1036,7 +992,7 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
         const nextList = elementsCacheRef.current.filter((x) => x.eid !== eid);
         elementsCacheRef.current = nextList;
         onElementsChangeRef.current(nextList);
-        flushSerialized(true);
+        flushSerialized(true, "discrete:svg-delete");
       },
       selectElement(eid) {
         const svg = svgRef.current;
@@ -1050,61 +1006,34 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
         onSelectDomRef.current(el ? readSvgElementInfo(el) : null);
       },
       flushPending() {
-        if (pendingRef.current || debounceTimerRef.current) {
-          return flushSerialized(false);
+        if (inlineEditRef.current) {
+          commitInlineTextRef.current(inlineEditRef.current.eid, inlineEditRef.current.value);
         }
         return lastSerializedRef.current || null;
       },
     }),
-    [flushSerialized, highlightSelection, refreshSingleMeta, scheduleSerialized],
+    [flushSerialized, highlightSelection, refreshSingleMeta],
   );
 
   // Draggable overlay annotation helper
-  const startAnnMove = (ann: DataChartOverlayAnnotation) => (e: React.PointerEvent) => {
-    if (e.button !== 0) return;
-    e.stopPropagation();
-    onSelectDom(null);
-    onSelectAnn(ann.id);
-    const sx = e.clientX;
-    const sy = e.clientY;
-    const ox = ann.x;
-    const oy = ann.y;
-    let moved = false;
-    const onMove = (ev: PointerEvent) => {
-      const dx = (ev.clientX - sx) / zoom;
-      const dy = (ev.clientY - sy) / zoom;
-      if (!moved && Math.hypot(dx, dy) < 2) return;
-      if (!moved) {
-        fs.pushWorkbenchUndo();
-        moved = true;
-      }
-      fs.updateActiveWbItem((prev) => {
-        const target = prev.annotations.find((a) => a.id === ann.id);
-        if (target) {
-          target.x = Math.round(ox + dx);
-          target.y = Math.round(oy + dy);
-        }
-        return prev;
-      });
-    };
-    const onUp = () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
+  const startAnnMove = (ann: DataChartOverlayAnnotation) => (event: React.PointerEvent) => {
+    startAnnotationOverlayDrag({
+      event,
+      ann,
+      itemKey: item.key,
+      zoom,
+      onSelectDom,
+      onSelectAnn,
+      pushUndo: fs.pushWorkbenchUndo,
+      updateItem: fs.updateActiveWbItem,
+      cleanupRef: activeDragCleanupRef,
+    });
   };
 
   useEffect(() => {
     const vp = viewportRef.current;
     if (!vp) return;
-    const onNativeWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      const factor = e.deltaY < 0 ? 1.09 : 1 / 1.09;
-      onZoomChange(Math.max(0.35, Math.min(2.4, Number(((zoomRef.current || 1) * factor).toFixed(2)))));
-    };
-    vp.addEventListener("wheel", onNativeWheel, { passive: false });
-    return () => vp.removeEventListener("wheel", onNativeWheel);
+    return bindNonPassiveWheelZoom(vp, () => zoomRef.current, onZoomChange, 0.35, 2.4);
   }, [viewportRef, onZoomChange]);
 
   return (
@@ -1207,45 +1136,26 @@ export const WorkbenchSvgLiveCanvas = forwardRef<WorkbenchSvgLiveHandle, Props>(
             {/* Draggable vector overlay annotations on top of editable SVG */}
             {item.annotations.length > 0 && (
               <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-                {item.annotations.map((ann) => {
-                  const isSel = selectedAnnId === ann.id;
-                  const col = ann.color || tokens.slots[0].solid;
-                  return (
-                    <div
-                      key={ann.id}
-                      onPointerDown={startAnnMove(ann)}
-                      style={{
-                        position: "absolute",
-                        left: ann.x,
-                        top: ann.y,
-                        width: ann.w || 168,
-                        minHeight: ann.h || 38,
-                        pointerEvents: "auto",
-                        cursor: "move",
-                        borderRadius: 8,
-                        padding: "5px 9px",
-                        border: ann.kind === "highlight" ? `1.6px dashed ${col}` : `1.5px solid ${col}`,
-                        background: ann.bg || (ann.kind === "highlight" ? "rgba(37,99,235,0.08)" : "rgba(255,255,255,0.96)"),
-                        color: "#0F172A",
-                        fontSize: ann.fontSize || 12,
-                        fontWeight: 600,
-                        boxShadow: isSel && !editingStyle ? "0 0 0 2px #2563EB" : "0 2px 8px rgba(15,23,42,0.10)",
-                        display: "flex",
-                        flexDirection: "column",
-                        justifyContent: "center",
-                        gap: 2,
-                      }}
-                    >
-                      <span>{ann.text}</span>
-                      {ann.formula && (
-                        <span
-                          style={{ fontSize: Math.max(10, (ann.fontSize || 12) - 1) }}
-                          dangerouslySetInnerHTML={{ __html: renderMathHtml(ann.formula) }}
-                        />
-                      )}
-                    </div>
-                  );
-                })}
+                {item.annotations.map((ann) => (
+                  <div
+                    key={ann.id}
+                    onPointerDown={startAnnMove(ann)}
+                    style={computeOverlayAnnotationStyle(
+                      ann,
+                      tokens.slots[0].solid,
+                      selectedAnnId === ann.id,
+                      editingStyle,
+                    )}
+                  >
+                    <span>{ann.text}</span>
+                    {ann.formula && (
+                      <span
+                        style={{ fontSize: Math.max(10, (ann.fontSize || 12) - 1) }}
+                        dangerouslySetInnerHTML={{ __html: renderMathHtml(ann.formula) }}
+                      />
+                    )}
+                  </div>
+                ))}
               </div>
             )}
           </div>

@@ -280,7 +280,7 @@ def handle_register_result(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[
     registry: dict[str, Any] = {"schema_version": 1, "results": {}}
     if reg_path.is_file():
         try:
-            loaded = json.loads(reg_path.read_text(encoding="utf-8"))
+            loaded = json.loads(reg_path.read_text(encoding="utf-8-sig"))
             if not isinstance(loaded, dict) or not isinstance(loaded.get("results"), dict) or "spec" in loaded:
                 return {"ok": False, "error": "A source-bound registry requires artifact and pointer"}
             registry = loaded
@@ -303,36 +303,69 @@ def handle_register_result(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[
             "requires_action": "Bind artifact, pointer, inputs and an independent validation spec before U3 review."}
 
 
+def _safe_stamp(path: Path) -> tuple | None:
+    try:
+        return _stamp(path) if path.is_file() else None
+    except OSError:
+        return None
+
+
+def _load_json_dict(path: Path) -> dict[str, Any] | None:
+    if not path.is_file():
+        return None
+    try:
+        loaded = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        return None
+    return loaded if isinstance(loaded, dict) else None
+
+
 def handle_lookup_fact(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
     """Search frozen facts across results/registry.json, DERIVATION_INDEX.json, and LITERATURE_LEDGER.json."""
     query = str(args.get("query") or "").strip().lower()
     if not query:
         return {"ok": False, "error": "query is required."}
 
-    matches: list[dict[str, Any]] = []
-    if ctx.ws.results_registry_json.is_file():
-        reg = json.loads(ctx.ws.results_registry_json.read_text(encoding="utf-8"))
-        for key, rec in (reg.get("metrics") or reg.get("results") or {}).items():
-            blob = f"{key} {json.dumps(rec, ensure_ascii=False)}".lower()
-            if query in blob:
-                matches.append({"source": "results_registry", "id": key, "data": rec})
-
     deriv_idx = ctx.ws.reports_dir / "DERIVATION_INDEX.json"
-    if deriv_idx.is_file():
-        ddata = json.loads(deriv_idx.read_text(encoding="utf-8"))
-        for eq_id, rec in (ddata.get("equations") or {}).items():
-            blob = f"{eq_id} {json.dumps(rec, ensure_ascii=False)}".lower()
-            if query in blob:
-                matches.append({"source": "derivation_index", "id": eq_id, "data": rec})
+    version = tuple(
+        _safe_stamp(p)
+        for p in (ctx.ws.results_registry_json, deriv_idx, ctx.ws.literature_ledger_json)
+    )
 
-    if ctx.ws.literature_ledger_json.is_file():
-        ldata = json.loads(ctx.ws.literature_ledger_json.read_text(encoding="utf-8"))
-        for entry in ldata.get("entries") or []:
-            blob = json.dumps(entry, ensure_ascii=False).lower()
-            if query in blob:
-                matches.append({"source": "literature_ledger", "id": entry.get("cite_key", ""), "data": entry})
+    def _scan_facts() -> list[dict[str, Any]]:
+        found: list[dict[str, Any]] = []
+        reg = _load_json_dict(ctx.ws.results_registry_json)
+        if reg is not None:
+            records = reg.get("metrics") or reg.get("results")
+            if isinstance(records, dict):
+                for key, rec in records.items():
+                    blob = f"{key} {json.dumps(rec, ensure_ascii=False)}".lower()
+                    if query in blob:
+                        found.append({"source": "results_registry", "id": key, "data": rec})
 
-    return {"ok": True, "query": query, "count": len(matches), "matches": matches[:20]}
+        ddata = _load_json_dict(deriv_idx)
+        if ddata is not None:
+            equations = ddata.get("equations")
+            if isinstance(equations, dict):
+                for eq_id, rec in equations.items():
+                    blob = f"{eq_id} {json.dumps(rec, ensure_ascii=False)}".lower()
+                    if query in blob:
+                        found.append({"source": "derivation_index", "id": eq_id, "data": rec})
+
+        ldata = _load_json_dict(ctx.ws.literature_ledger_json)
+        if ldata is not None:
+            entries = ldata.get("entries")
+            if isinstance(entries, list):
+                for entry in entries:
+                    if not isinstance(entry, dict):
+                        continue
+                    blob = json.dumps(entry, ensure_ascii=False).lower()
+                    if query in blob:
+                        found.append({"source": "literature_ledger", "id": entry.get("cite_key", ""), "data": entry})
+        return found[:20]
+
+    matches, _hit = ctx.read_memo.get(("lookup_fact", ctx.ws.root, version, query), _scan_facts, 300)
+    return {"ok": True, "query": query, "count": len(matches), "matches": matches}
 
 
 def handle_search_knowledge(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
@@ -376,7 +409,7 @@ def get_tool_specs() -> list[ToolSpec]:
             input_schema={
                 "type": "object",
                 "properties": {
-                    "key": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]*$",
+                    "key": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$",
                             "description": "Short ASCII metric ID, e.g. q3cost_total."},
                     "value": {"type": "number", "description": "Exact solver JSON value. Use precision only for display."},
                     "unit": {"type": "string"},

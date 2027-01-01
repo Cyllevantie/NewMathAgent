@@ -2,11 +2,11 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { STAGES } from "../../data/constants";
-import { fmtDur, totalDur } from "../../lib/format";
 import { uiKey, useSessionUi } from "../../hooks/useSessionUi";
 import { makeSpring, runSpringJob, stopSpringJob, type SpringJob } from "../../lib/spring";
 import { useStudio } from "../../state/StudioContext";
 import { Icon } from "../common/Icon";
+import { LiveStageDuration, LiveTotalDuration } from "./LiveTimers";
 import { ReviewTree } from "./ReviewTree";
 import { WorkbenchPopover } from "./WorkbenchPopover";
 
@@ -17,6 +17,7 @@ export function StageRibbon() {
   const prevPctRef = useRef<number | null>(null);
   const barJobRef = useRef<SpringJob | null>(null);
   const popJobRef = useRef<SpringJob | null>(null);
+  const poppedElRef = useRef<HTMLElement | null>(null);
 
   const doneIdx = Math.max(
     0,
@@ -51,8 +52,13 @@ export function StageRibbon() {
     if (!popStageId || !wrapRef.current) return;
     const popped = wrapRef.current.querySelector(`[data-focus-stage="${popStageId}"]`) as HTMLElement | null;
     clearPopStage();
-    if (!popped) return;
     stopSpringJob(popJobRef.current);
+    if (poppedElRef.current) {
+      poppedElRef.current.style.transform = "";
+      poppedElRef.current = null;
+    }
+    if (!popped) return;
+    poppedElRef.current = popped;
     popped.style.transform = "";
     const sc = makeSpring(0.9, 520, 18);
     sc.v = 3.2;
@@ -64,6 +70,7 @@ export function StageRibbon() {
       },
       onDone() {
         popped.style.transform = "";
+        if (poppedElRef.current === popped) poppedElRef.current = null;
       },
     });
   }, [popStageId, clearPopStage]);
@@ -72,6 +79,10 @@ export function StageRibbon() {
     return () => {
       stopSpringJob(barJobRef.current);
       stopSpringJob(popJobRef.current);
+      if (poppedElRef.current) {
+        poppedElRef.current.style.transform = "";
+        poppedElRef.current = null;
+      }
     };
   }, []);
 
@@ -159,13 +170,13 @@ export function StageRibbon() {
                     {stSessions}
                   </span>
                 )}
-                <span className="stage-dur">{fmtDur(activeWork.stageDurations[s.id])}</span>
+                <LiveStageDuration work={activeWork} stageId={s.id} />
               </button>
             );
           })}
         </div>
         <span className="total-dur-pill">
-          <Icon name="timer" size={12} /> 总时长 <strong className="mono">{fmtDur(totalDur(activeWork))}</strong>
+          <Icon name="timer" size={12} /> 总时长 <LiveTotalDuration work={activeWork} />
         </span>
         {interruptedStages.length > 0 && (
           <span

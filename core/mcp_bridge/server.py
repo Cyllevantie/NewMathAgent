@@ -25,40 +25,6 @@ from core.workspace.paths import WorkspacePaths
 
 logger = logging.getLogger(__name__)
 READ_POOL_WORKERS = 8
-_DEDUPE_TOOL_NAMES = frozenset({
-    "mcp_verify_derivation",
-    "mcp_check_dimensions",
-    "mcp_check_property",
-    "mcp_lookup_fact",
-    "mcp_search_knowledge",
-})
-_FILE_MEMO_TOOLS = frozenset({
-    "mcp_check_figure",
-    "mcp_check_pdf_page",
-    "mcp_profile_data",
-})
-
-
-def _file_memo_fingerprint(ctx: "MCPBridgeContext", args: dict[str, Any]) -> str:
-    """Attach target file size/mtime so repeated checks are memoized only while files are unchanged."""
-    parts: list[str] = []
-    for key in ("pdf", "pdf_path", "src", "src_path", "path", "file_path"):
-        value = args.get(key)
-        if not isinstance(value, str) or not value.strip():
-            continue
-        raw = value.strip().replace("\\", "/")
-        candidates = [ctx.ws.root / raw, ctx.ws.work_dir / raw]
-        stat_sig = "missing"
-        for cand in candidates:
-            try:
-                if cand.is_file():
-                    st = cand.stat()
-                    stat_sig = f"{st.st_size}:{st.st_mtime_ns}"
-                    break
-            except OSError:
-                continue
-        parts.append(f"{key}={raw}@{stat_sig}")
-    return "|".join(parts)
 
 
 class MCPBridgeContext:
@@ -119,8 +85,6 @@ class MCPBridgeServer:
         self._public_keys = {public_tool_name(self.unit, name): name for name in self.allowlist}
         self.ctx = MCPBridgeContext(unit=self.unit, workspace_root=workspace_root, app_paths=app_paths)
         self._read_pool = ThreadPoolExecutor(max_workers=READ_POOL_WORKERS, thread_name_prefix="mcp-ro")
-        self._memo_lock = threading.Lock()
-        self._result_memo: dict[str, types.CallToolResult] = {}
 
         assert len(self._active_tools) <= MAX_TOOLS_PER_UNIT, (
             f"Active tool count {len(self._active_tools)} exceeds hard limit {MAX_TOOLS_PER_UNIT}"
@@ -161,22 +125,12 @@ class MCPBridgeServer:
                 is_error=True,
             )
         public_name = public_tool_name(self.unit, spec.name)
-        memo_key = ""
-        if spec.name in _DEDUPE_TOOL_NAMES or spec.name in _FILE_MEMO_TOOLS:
-            memo_key = spec.name + ":" + json.dumps(arguments, ensure_ascii=False, sort_keys=True, default=str)
-            if spec.name in _FILE_MEMO_TOOLS:
-                memo_key += "|" + _file_memo_fingerprint(self.ctx, arguments)
-            with self._memo_lock:
-                cached = self._result_memo.get(memo_key)
-            if cached is not None:
-                logger.info("MCP duplicate call served from memo: %s", public_name)
-                return cached
 
         def _invoke() -> types.CallToolResult:
             try:
                 if spec.is_write:
-                    key = spec.lock_key_fn(arguments) if spec.lock_key_fn else f"tool:{spec.name}"
-                    with self.ctx.lock_for(key):
+                    lock_key = spec.lock_key_fn(arguments) if spec.lock_key_fn else f"tool:{spec.name}"
+                    with self.ctx.lock_for(lock_key):
                         raw = spec.handler(self.ctx, arguments)
                 else:
                     raw = spec.handler(self.ctx, arguments)
@@ -193,13 +147,7 @@ class MCPBridgeServer:
             return json_result({"ok": True, "result": raw})
 
         loop = asyncio.get_running_loop()
-        result = await loop.run_in_executor(self._read_pool, _invoke)
-        if memo_key and not result.is_error:
-            with self._memo_lock:
-                if len(self._result_memo) >= 512:
-                    self._result_memo.clear()
-                self._result_memo[memo_key] = result
-        return result
+        return await loop.run_in_executor(self._read_pool, _invoke)
 
     async def run_stdio(self) -> None:
         """Run the MCP server over standard input/output until EOF."""

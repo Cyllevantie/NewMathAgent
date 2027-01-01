@@ -35,13 +35,20 @@ _BANNER_RE = re.compile(r"^\s*#\s*([-=*_#~])\1{2,}")
 _BANNER_TAIL_RE = re.compile(r"([-=*_#~])\1{2,}\s*$")
 # C 风格块注释的横幅（本项目主要是 Python，但交付脚本偶尔有 .py 内的块注释）。
 _BLOCK_BANNER_RE = re.compile(r"^\s*(?:/\*\*?|\*)\s*([-=*_#~])\1{2,}")
-# 历史复盘：日期戳或版本对比。只用于 --strict。
+# 历史复盘：完整日期戳（YYYY-MM-DD / YYYY/MM/DD / YYYY.MM.DD / YYYY年M月D日）或版本追溯语。只用于 --strict。
 _NARRATIVE_RE = re.compile(
-    r"(?<![\w-])(?:19|20)\d{2}\s*[-年/.]|\u4e8b\u6545|\u65e7\u7248|\u4ee5\u524d|\u66fe\u7ecf")
-_CJK_RE = re.compile(r"[㐀-䶿一-鿿]")
-_PROCESS_RE = re.compile(
-    r"(?i)(?<![A-Za-z0-9_])U[1-5](?![A-Za-z0-9_])|阶段|步骤|流程|本次|修复|新增|临时|待办|TODO|FIXME"
+    r"(?<![\w-])(?:19|20)\d{2}(?:[-/.]\d{1,2}[-/.]\d{1,2}|年\d{1,2}月\d{1,2}日)(?![\w-])"
+    r"|\u4e8b\u6545|\u65e7\u7248|\u4ee5\u524d|\u66fe\u7ecf"
 )
+_CJK_RE = re.compile(r"[㐀-䶿一-鿿]")
+# 只抓真正的流程/工单/待办噪声（区分大小写抓 U1–U5，避免误伤控制变量 u1/u2；不误伤算法术语如“第一阶段/迭代步骤/临时缓存”）。
+_PROCESS_RE = re.compile(
+    r"(?<![A-Za-z0-9_])U[1-5](?![A-Za-z0-9_])"
+    r"|(?:本次(?:修复|修改|新增|改动|更新|调整|提交))"
+    r"|(?:待办|修复(?:问题|bug|BUG|缺陷|报错)|临时(?:绕过|补丁|方案|修复|跳过|写死|测试))"
+    r"|\b(?:TODO|FIXME|XXX|HACK)\b"
+)
+_CODING_COOKIE_RE = re.compile(r"^#.*coding[:=]\s*[-\w.]+", re.I)
 
 
 def _language(root: Path, requested: str = "auto") -> str:
@@ -127,7 +134,7 @@ def find_issues(root: Path, files: list[str] | None = None, strict: bool = False
         if not path.is_relative_to(root) or _excluded(path, root):
             continue
         try:
-            text = path.read_text(encoding="utf-8", errors="replace")
+            text = path.read_text(encoding="utf-8-sig", errors="replace")
         except OSError:
             continue
         try:
@@ -158,11 +165,16 @@ def find_issues(root: Path, files: list[str] | None = None, strict: bool = False
                 first_code_line = 0
             for i, comment in _comment_tokens(text):
                 if i < first_code_line:
+                    c_stripped = comment.strip()
+                    if i == 1 and c_stripped.startswith("#!"):
+                        continue
+                    if i <= 2 and _CODING_COOKIE_RE.match(c_stripped):
+                        continue
                     issues.append({
                         "file": rel,
                         "line": i,
                         "kind": "leading_comment",
-                        "text": comment.strip()[:160],
+                        "text": c_stripped[:160],
                     })
         for i, comment in _comment_tokens(text):
             stripped = comment.strip()

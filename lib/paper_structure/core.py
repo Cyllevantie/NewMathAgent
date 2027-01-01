@@ -16,6 +16,8 @@ import json
 import re
 from pathlib import Path
 
+from lib.utils.atomic_write import atomic_write_text
+
 TEMPLATES_REL = Path("templates")
 APP_TEMPLATES_DIR = Path(__file__).resolve().parents[2] / "templates"
 PROFILE_REL = Path("runtime/effective_profile.json")
@@ -107,7 +109,7 @@ def _is_mcm_template(template: str, roles_doc: dict | None = None) -> bool:
 
 def _load_json(path: Path, what: str, code: int = 2) -> dict:
     try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
     except OSError as exc:
         raise StructureError(f"{what} 读不到：{path}（{exc}）", code) from exc
     except json.JSONDecodeError as exc:
@@ -309,7 +311,7 @@ def resolve_problem_count(root: Path, profile: dict, roles: dict | None = None) 
     analysis_path = Path(root) / ANALYSIS_REL
     if analysis_path.is_file():
         try:
-            count = _analysis_subquestion_count(analysis_path.read_text(encoding="utf-8", errors="replace"))
+            count = _analysis_subquestion_count(analysis_path.read_text(encoding="utf-8-sig", errors="replace"))
         except OSError:
             count = None
         if count:
@@ -380,15 +382,16 @@ def sync_meta(root: Path, out_dir: Path, plan: dict) -> None:
     for target in targets:
         if not target.is_file():
             continue
-        text = target.read_text(encoding="utf-8", errors="replace")
+        original = target.read_text(encoding="utf-8-sig", errors="replace")
+        text = original
         for name, value in replacements.items():
             text = re.sub(
                 rf"(\\newcommand\{{\\{name}\}}\{{)[^}}]*(\}})",
                 lambda m, v=value: m.group(1) + v + m.group(2),
                 text,
             )
-        if text != target.read_text(encoding="utf-8", errors="replace"):
-            target.write_text(text, encoding="utf-8")
+        if text != original:
+            atomic_write_text(target, text)
 
 
 def _validate_structure(roles: dict, structure: dict) -> None:
@@ -873,18 +876,27 @@ def assemble(root, profile_path=None, template=None, out_dir=None) -> dict:
             fp = out / d["file"]
             if not fp.is_file():
                 fp.write_text(build_deliverable_scaffold(d), encoding="utf-8")
-        if plan.get("outline_sha") and not plan.get("deliverable_documents"):
-            _cleanup_mcm_disabled_files(out, plan)
+        if plan.get("outline_sha"):
+            if plan.get("deliverable_documents"):
+                for fname in ("6_deliverable.tex", "6_letter.tex"):
+                    fp = out / "sections" / fname
+                    if fp.is_file() and f"sections/{fname}" not in (plan.get("files") or []):
+                        try:
+                            fp.unlink()
+                        except OSError:
+                            pass
+            else:
+                _cleanup_mcm_disabled_files(out, plan)
 
     for name, text in (("paper-structure.tex", tex), ("structure.json", canonical_json(plan))):
-        tmp = out / (name + ".tmp")
-        tmp.write_text(text, encoding="utf-8")
-        tmp.replace(out / name)
+        atomic_write_text(out / name, text)
     from lib.latex_packages import sync_paper_latex_package_flags
 
     sync_paper_latex_package_flags(root, out, contest=template, project_json=root.parent / ".workspace" / "project.json")
     sync_meta(root, out, plan)
-    if template == "en/apmcm-latex":
+    from lib.paper_profile import normalize_template_id
+
+    if normalize_template_id(template) == "apmcm":
         from .code_listings import render_code_listings
         render_code_listings(root, out)
     contest_year = str(profile.get("contest_year") or "").strip()
@@ -904,10 +916,10 @@ def check(root, out_dir=None) -> dict:
     if not tex_path.is_file():
         return {"status": "FAIL", "issues": ["缺 paper/paper-structure.tex"]}
     try:
-        plan = json.loads(structure_path.read_text(encoding="utf-8"))
+        plan = json.loads(structure_path.read_text(encoding="utf-8-sig"))
     except (OSError, json.JSONDecodeError) as exc:
         return {"status": "FAIL", "issues": [f"structure.json 不可读：{exc}"]}
-    tex = tex_path.read_text(encoding="utf-8")
+    tex = tex_path.read_text(encoding="utf-8-sig")
     if plan.get("paper_structure_sha256") != sha256_text(tex):
         issues.append("paper-structure.tex 与 structure.json.paper_structure_sha256 不一致")
     if "inputs" in plan:
@@ -933,7 +945,9 @@ def check(root, out_dir=None) -> dict:
             if match and match.group(1) != str(want):
                 where = shell.relative_to(root) if shell.is_relative_to(root) else shell
                 issues.append(f"{where} 的 \\{macro} 与 structure.json 不一致")
-    if plan.get("template") == "en/apmcm-latex":
+    from lib.paper_profile import normalize_template_id
+
+    if normalize_template_id(plan.get("template")) == "apmcm":
         from .code_listings import LISTINGS_NAME, source_files
         sources = source_files(root)
         listing_path = out / LISTINGS_NAME
@@ -1009,7 +1023,7 @@ def check(root, out_dir=None) -> dict:
         if p_eval >= 0 and p_refs >= 0 and p_eval > p_refs:
             issues.append("paper-structure.tex 顺序错误：Evaluation 必须在 References 之前")
         for d in plan.get("deliverable_documents") or []:
-            di = _find_input(d["file"])
+            di = _find_input(str(d["file"]).removesuffix(".tex"))
             if di < 0:
                 issues.append(f"交付文书 {d['id']} 未在 paper-structure.tex 中被 \\input")
             elif (p_eval >= 0 and di < p_eval) or (p_refs >= 0 and di > p_refs):
@@ -1034,20 +1048,20 @@ def sync_title(root, out_dir=None) -> dict:
         raise StructureError("sync-title：缺 paper/structure.json", 6)
     if not title_path.is_file():
         raise StructureError("sync-title：缺 paper/blocks/title.tex", 6)
-    text = title_path.read_text(encoding="utf-8", errors="replace")
+    text = title_path.read_text(encoding="utf-8-sig", errors="replace")
     m = re.search(r"\\papertitle\s*\{([^{}]*)\}", text)
     if not m:
         raise StructureError("sync-title：title.tex 里没有 \\papertitle{...}", 6)
     title = re.sub(r"\s+", " ", m.group(1)).strip()
     if (not title or title.startswith("<") or "论文标题" in title
             or "Paper Title" in title):
-        plan = json.loads(structure_path.read_text(encoding="utf-8"))
+        plan = json.loads(structure_path.read_text(encoding="utf-8-sig"))
         plan.setdefault("warnings", []).append("title 仍是占位符，未回填")
-        structure_path.write_text(canonical_json(plan), encoding="utf-8")
+        atomic_write_text(structure_path, canonical_json(plan))
         return plan
-    plan = json.loads(structure_path.read_text(encoding="utf-8"))
+    plan = json.loads(structure_path.read_text(encoding="utf-8-sig"))
     plan["title"] = title
     plan["title_source"] = "blocks/title.tex"
     plan["structure_sha256"] = _semantic_digest(plan)
-    structure_path.write_text(canonical_json(plan), encoding="utf-8")
+    atomic_write_text(structure_path, canonical_json(plan))
     return plan

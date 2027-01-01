@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import json
 import mimetypes
-import queue
 from typing import Any
 from urllib.parse import quote
 
 from fastapi import APIRouter, Query, Request
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
 from api.deps import app_paths, require_workspace, workspace_manager
@@ -255,36 +253,3 @@ def get_workspace_live_thinking(
     require_workspace(request, project_id)
     safe_channel = channel if channel.replace("_", "").replace("-", "").isalnum() else "primary"
     return LiveThinkingStore.snapshot(LiveThinkingStore.key(project_id, safe_channel))
-
-
-@router.get("/api/workspaces/{project_id}/live-thinking/stream")
-def stream_workspace_live_thinking(
-    project_id: str,
-    request: Request,
-    channel: str = Query(default="primary", max_length=32),
-) -> StreamingResponse:
-    """Push reasoning snapshots as they arrive (SSE) so the UI can render deltas without polling."""
-    require_workspace(request, project_id)
-    safe_channel = channel if channel.replace("_", "").replace("-", "").isalnum() else "primary"
-    key = LiveThinkingStore.key(project_id, safe_channel)
-
-    def _events():
-        listener = LiveThinkingStore.subscribe(key)
-        try:
-            yield f"data: {json.dumps(LiveThinkingStore.snapshot(key), ensure_ascii=False)}\n\n"
-            while True:
-                try:
-                    snapshot = listener.get(timeout=15.0)
-                except queue.Empty:
-                    # Keep proxies and the browser from considering the stream idle.
-                    yield ": keepalive\n\n"
-                    continue
-                yield f"data: {json.dumps(snapshot, ensure_ascii=False)}\n\n"
-        finally:
-            LiveThinkingStore.unsubscribe(key, listener)
-
-    return StreamingResponse(
-        _events(),
-        media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"},
-    )

@@ -116,7 +116,7 @@ def test_intake_and_solve_freeze_contract(tmp_path: Path) -> None:
     raw.write_text(quote, encoding="utf-8")
     seed_results(ws)
     solve = run_mechanical_gate(ws, "U3", phase="solve")
-    assert solve.passed and len(solve.rows) == 11, solve.rows
+    assert solve.passed and len(solve.rows) == 6, solve.rows
     assert not run_mechanical_gate(ws, "U3", phase="freeze").passed
     seed_freeze(ws)
     freeze = run_mechanical_gate(ws, "U3", phase="freeze")

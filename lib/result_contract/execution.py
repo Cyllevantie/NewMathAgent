@@ -15,7 +15,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from lib.check_coverage import record_many, row
-from lib.visualization.evidence import path_in, sha
+from lib.utils.workspace_io import path_in, sha, write_json
 
 
 VERSION = 1
@@ -210,7 +210,6 @@ def _expand(root, arguments, materialized, parameters, spec):
 def execute(root, spec_path="results/metric-spec.json", *, registry_path="results/registry.json"):
     """Provide measured partitions/parameters to producer and evaluator, then publish one receipt."""
     from .primitives import build, metrics, read, snapshot, validate
-    from lib.visualization.evidence import write_json
 
     root = Path(root).resolve()
     spec = read(root, spec_path)

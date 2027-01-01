@@ -5,9 +5,10 @@ import { StageRunLog } from "./RunLog";
 import { ReviewTree } from "./ReviewTree";
 import { LatexPackageSettingsModal } from "../settings/LatexPackageSettingsModal";
 import { EFFORT_LEVELS, GATE_ROLES, STAGES } from "../../data/constants";
-import { fmtDur, fullPathOf } from "../../lib/format";
+import { fullPathOf } from "../../lib/format";
 import { useStudio } from "../../state/StudioContext";
 import { Icon } from "../common/Icon";
+import { LiveStageDurationBadge } from "./LiveTimers";
 const MarkdownPreview = lazy(() => import("../windows/MarkdownPreview").then(m => ({ default: m.MarkdownPreview })));
 
 export function StageDetailPanel() {
@@ -80,7 +81,7 @@ export function StageDetailPanel() {
                 ? `返修第 ${repairRounds} 轮${checkpoint?.repairIssueCount ? ` · ${checkpoint.repairIssueCount} 项` : ""}`
                 : labels[state] || state}
             </span>
-            <span className="badge badge-gray mono"><Icon name="timer" size={12} /> {fmtDur(activeWork.stageDurations[stg])}</span>
+            <LiveStageDurationBadge work={activeWork} stageId={stg} />
             {!activeWork.isDemo && activeWorkspaceProfileLoaded && (
               <span
                 className={`badge ${activeWorkspaceHasOverride ? "badge-brand" : "badge-gray"}`}

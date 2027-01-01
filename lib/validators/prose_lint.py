@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 from lib.paper_profile import active_language
+from lib.utils.tex import extract_balanced_braces, iter_figure_macro_calls
 from lib.validators.placeholders import find_placeholders, strip_tex_comment
 from lib.validators.skeleton_tex import _balanced, _strip_comment
 
@@ -206,17 +207,7 @@ def _abstract_keywords(root: Path) -> list[str]:
         m = re.search(r"\\abstractcn\s*\{", raw)
         if not m:
             continue
-        depth, pos = 1, m.end()
-        while pos < len(raw) and depth:
-            ch = raw[pos]
-            if ch == "\\":
-                pos += 2
-                continue
-            if ch == "{":
-                depth += 1
-            elif ch == "}":
-                depth -= 1
-            pos += 1
+        _, pos = extract_balanced_braces(raw, m.end())
         rest = raw[pos:]
         nxt = re.search(r"\{", rest)
         if not nxt:
@@ -416,12 +407,27 @@ def _abstract_rules(root: Path, issues: list[str], advisories: list[str]) -> Non
             if len(_CJK_RE.findall(b)) > 35:
                 issues.append(_issue("WRITE-07", path, idx,
                                      "摘要出现整句加粗（>35 汉字）；加粗只用于关键数字/方法名等短信息块"))
-        cleaned_for_neg = re.sub(r"(?:无|没有|未发生|未出现|不出现)\s*(?:任何)?\s*失败(?:率)?", "", para)
-        cleaned_for_neg = re.sub(r"失败(?:率|次数)\s*(?:为|低至|等于)?\s*0(?:\.0+)?\s*%?", "", cleaned_for_neg)
-        m_neg = _ABSTRACT_SELF_NEG_RE.search(cleaned_for_neg) or re.search(r"失败", cleaned_for_neg)
-        if m_neg:
+        from lib.validators.skeleton_wording import (
+            ABSTRACT_LIMIT_RE,
+            _ABSTRACT_UNCERTAIN_RE,
+            _abstract_context,
+            _abstract_result_context,
+        )
+        for hit in ABSTRACT_LIMIT_RE.finditer(para):
+            if _abstract_result_context(para, hit):
+                continue
+            prefix, suffix = _abstract_context(para, hit)
+            if hit.group(0) == "失败" and not _ABSTRACT_UNCERTAIN_RE.search(prefix + suffix):
+                if re.match(
+                    r"(?:率|概率|次数|数量)(?:低至|等于)?(?:[+-]?\d+(?:\.\d+)?|\[RESULT\])",
+                    suffix,
+                ):
+                    continue
+                if re.search(r"不出现(?:任何|一例|一次)?$", prefix) and not re.search(r"不(?:成立|属实|正确)", suffix):
+                    continue
             issues.append(_issue("WRITE-07", path, idx,
-                                 f"摘要含自我否定/防御性表述「{m_neg.group(0)}」——请写“结论成立条件/适用范围/检验边界”，不要写时间有限或笼统不足"))
+                                 f"摘要含自我否定/防御性表述「{hit.group(0)}」——请写“结论成立条件/适用范围/检验边界”，不要写时间有限或笼统不足"))
+            break
 
     words = _word_count(body)
     if words and not 650 <= words <= 950:
@@ -568,50 +574,17 @@ def _assumption_rules(root: Path, files: list[Path], advisories: list[str]) -> N
                                      f"假设{idx}约 {cjk_len} 字偏长；假设条目目标 2–3 行（约 60–110 字）"))
 
 
-def _brace_args(text: str, start: int, count: int) -> list[str]:
-    args, pos = [], start
-    for _ in range(count):
-        while pos < len(text) and text[pos] in " \t\n\r":
-            pos += 1
-        if pos >= len(text) or text[pos] != "{":
-            return []
-        end, depth = pos + 1, 1
-        while end < len(text) and depth:
-            ch = text[end]
-            if ch == "\\":
-                end += 2
-                continue
-            if ch == "{":
-                depth += 1
-            elif ch == "}":
-                depth -= 1
-            end += 1
-        args.append(text[pos + 1:end - 1])
-        pos = end
-    return args
-
-
 def _figure_rules(root: Path, files: list[Path], advisories: list[str]) -> None:
     labels: dict[str, Path] = {}
     refs: set[str] = set()
     contexts: list[tuple[Path, str]] = []
-    fig_re = re.compile(r"\\(paperfigure(?:pairw|pair|stack|here)?)\b\s*(?:\[[^\]]*\])?\s*")
     for path in files:
         text = _clean(_read(path))
         if _is_stub(text):
             continue
-        for m in fig_re.finditer(text):
-            macro = m.group(1)
-            need = 6 if macro in ("paperfigurepair", "paperfigurestack") else (8 if macro == "paperfigurepairw" else 3)
-            args = _brace_args(text, m.end(), need)
-            if macro == "paperfigurepairw" and len(args) == 8:
-                for label in (args[3], args[7]):
-                    labels[f"fig:{label.strip()}"] = path
-            elif macro in ("paperfigurepair", "paperfigurestack") and len(args) == 6:
-                for label in (args[2], args[5]):
-                    labels[f"fig:{label.strip()}"] = path
-            elif len(args) == 3:
-                labels[f"fig:{args[2].strip()}"] = path
+        for item in iter_figure_macro_calls(text, include_appendix=False, skip_comments=True):
+            if item.label:
+                labels[f"fig:{item.label.strip()}"] = path
         for label in re.findall(r"\\label\s*\{(fig:[^}]+)\}", text):
             labels.setdefault(label, path)
         for m in re.finditer(r"\\ref\s*\{(fig:[^}]+)\}", text):
@@ -782,10 +755,6 @@ def _reference_rules(root: Path, lang: str, advisories: list[str]) -> None:
         if lit_lines and journals / len(lit_lines) < 0.6:
             advisories.append(_issue("WRITE-16", path, 0,
                                      f"期刊文献 {journals}/{len(lit_lines)} 篇（不含 AI 工具条目），建议 ≥60% 为期刊 [J]"))
-    else:
-        if not 8 <= len(lines) <= 12:
-            advisories.append(_issue("WRITE-16", path, 0,
-                                     f"参考文献 {len(lines)} 篇，英文赛建议 8–12 篇"))
 
 
 _NON_PROSE_RHYTHM_RE = re.compile(
@@ -1004,9 +973,8 @@ def _english_precision_and_deai_rules(files: list[Path], advisories: list[str]) 
         if _is_stub(raw):
             continue
         for para, pos in _paragraphs(raw):
-            _clean_para = re.sub(r'^\\s*\\\\(?:sub)*section\\*?\\{[^{}]*\\}', "", para).strip()
+            _clean_para = re.sub(r"^\s*\\(?:sub)*section\*?\{[^{}]*\}", "", para).strip()
             if not _clean_para:
-                continue
                 continue
             sents = re.split(r"(?<=[.!?])\s+", _plain(_clean_para))
             for sent in sents:

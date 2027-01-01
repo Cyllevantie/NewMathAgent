@@ -81,7 +81,7 @@ def declaration_issues(claim):
 
 
 def _authorization(root, output_id):
-    from .lock_verify import _validated_lock
+    from .evidence import validated_lock as _validated_lock
 
     claims = _read(root, CLAIMS)
     matches = []

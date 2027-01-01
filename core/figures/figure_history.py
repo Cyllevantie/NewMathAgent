@@ -20,6 +20,15 @@ from core.contracts.schemas import utc_now_iso
 from core.figures.checker import contest_page_width, inspect_figure
 from core.figures.color_context import EffectiveColorContext, resolve_effective_color_context
 from core.figures.html_export import check_pdf_geometry, inline_local_images_in_html
+from core.figures.policy import (
+    ARTIST_ID_RE,
+    FIG_ID_RE,
+    IDEAL_FIGURE_FONT_PT,
+    MIN_DATA_FIGURE_FONT_PT,
+    MIN_HTML_DIAGRAM_FONT_PT,
+    lookup_registry_record,
+    read_figure_registry,
+)
 from core.figures.scene_renderer import normalize_scene
 from core.figures.svg_live_utils import normalize_html_hardcoded_svg_colors
 from core.patch.versions import VersionStore
@@ -27,8 +36,8 @@ from core.runner.runtime_config import runtime_python
 from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_json
 
-_FIG_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
-_ARTIST_ID_RE = re.compile(r"^(?:artist_[1-4]|v\d+|wb_\d+)$")
+_FIG_ID_RE = FIG_ID_RE
+_ARTIST_ID_RE = ARTIST_ID_RE
 _FIGURES_MODULE_DIR = Path(__file__).resolve().parent
 _FIG_STATE_LOCK_GUARD = threading.Lock()
 _FIG_STATE_LOCKS: dict[str, threading.RLock] = {}
@@ -175,11 +184,11 @@ def _score_candidate(
     min_pt = float(geom.get("min_font_pt") or 0.0)
     dom_min_svg = float(dom_audit.get("min_svg_font_pt") or 0.0)
     eff_min = min(v for v in (min_pt, dom_min_svg) if v > 0.0) if any(v > 0.0 for v in (min_pt, dom_min_svg)) else 0.0
-    if eff_min >= 8.5:
+    if eff_min >= IDEAL_FIGURE_FONT_PT:
         score += 6.0
-    elif eff_min >= 8.0:
+    elif eff_min >= MIN_DATA_FIGURE_FONT_PT:
         score += 2.0
-    elif eff_min > 0.0 and not (is_html_art and eff_min >= 6.5):
+    elif eff_min > 0.0 and not (is_html_art and eff_min >= MIN_HTML_DIAGRAM_FONT_PT):
         score -= 14.0
         notes.append(f"min font {eff_min:.1f}pt")
 
@@ -218,6 +227,9 @@ def _score_candidate(
         score += 5.0
 
     return round(score, 2), notes
+
+
+score_candidate = _score_candidate
 
 
 def _append_run_ledger(sroot: Path, row: Sequence[Any]) -> None:
@@ -360,11 +372,12 @@ def _sync_artist_outputs_to_candidates(
             if src_name == "picture.html":
                 raw_html = src.read_text(encoding="utf-8", errors="replace")
                 inlined = inline_local_images_in_html(raw_html, s_adir)
-                if color_ctx is not None:
+                if color_ctx is not None and str(color_ctx.palette_id or "").strip().lower() != "native":
                     inlined = normalize_html_hardcoded_svg_colors(
                         inlined,
                         palette_colors=color_ctx.raw_colors,
                         cmap_stops=color_ctx.cmap_stops,
+                        diagram_role_order=True,
                     )
                 dst.write_text(inlined, encoding="utf-8")
             else:
@@ -419,17 +432,11 @@ def _run_python_plot_file(
 
 def _resolve_figure_python_script(ws: WorkspacePaths, fig_id: str) -> Path | None:
     """Locate the Python source script for a workspace figure."""
-    if ws.figures_registry_json.is_file():
-        try:
-            raw = json.loads(ws.figures_registry_json.read_text(encoding="utf-8-sig"))
-            figs = raw.get("figures") or {}
-            rec = figs.get(fig_id) if isinstance(figs, dict) else next((x for x in figs if isinstance(x, dict) and x.get("fig_id") == fig_id), None)
-            if isinstance(rec, dict) and str(rec.get("src_path") or "").endswith(".py"):
-                cand = (ws.root / str(rec["src_path"]).lstrip("/")).resolve()
-                if cand.is_file():
-                    return cand
-        except (OSError, ValueError):
-            pass
+    rec = _read_registry_record(ws, fig_id)
+    if str(rec.get("src_path") or "").endswith(".py"):
+        cand = (ws.root / str(rec["src_path"]).lstrip("/")).resolve()
+        if cand.is_file():
+            return cand
     stem = fig_id[4:] if fig_id.startswith("fig_") else fig_id
     for cand in (
         ws.figures_dir / f"gen_{fig_id}.py",
@@ -461,7 +468,9 @@ def _install_candidate_into_figures(
     ws.figures_dir.mkdir(parents=True, exist_ok=True)
     target_pdf = ws.figures_dir / f"{fig_id}.pdf"
     target_png = ws.figures_dir / f"{fig_id}.png"
+    target_svg = ws.figures_dir / f"{fig_id}.svg"
     target_html = ws.figures_dir / f"{fig_id}.html"
+    target_tex = ws.figures_dir / f"{fig_id}.tex"
     existing_py = _resolve_figure_python_script(ws, fig_id)
     target_py = existing_py or (ws.figures_dir / f"gen_{fig_id}.py")
     target_scene = ws.figures_dir / f"{fig_id}.scene.json"
@@ -470,7 +479,7 @@ def _install_candidate_into_figures(
     if create_snapshot and (target_pdf.is_file() or target_png.is_file()):
         snap_paths = [
             p.relative_to(ws.work_dir).as_posix()
-            for p in (target_pdf, target_png, target_html, target_py, target_scene, ws.figures_registry_json)
+            for p in (target_pdf, target_png, target_svg, target_html, target_py, target_tex, target_scene, ws.figures_registry_json)
             if p.is_file()
         ]
         if snap_paths:
@@ -498,24 +507,42 @@ def _install_candidate_into_figures(
 
     _copy_first(("picture.pdf", "figure.pdf"), target_pdf)
     _copy_first(("picture.png", "figure.png"), target_png)
-    _copy_first(("picture.svg", "figure.svg"), ws.figures_dir / f"{fig_id}.svg")
+    has_svg = _copy_first(("picture.svg", "figure.svg"), target_svg)
+    if not has_svg and target_svg.is_file():
+        target_svg.unlink(missing_ok=True)
     has_html = _copy_first(("picture.html", "figure.html"), target_html)
     if has_html and target_html.is_file():
         raw_html = target_html.read_text(encoding="utf-8", errors="replace")
-        cleaned_html = normalize_html_hardcoded_svg_colors(
-            inline_local_images_in_html(raw_html, artist_dir),
-            palette_colors=color_ctx.raw_colors,
-            cmap_stops=color_ctx.cmap_stops,
-        )
+        cleaned_html = inline_local_images_in_html(raw_html, artist_dir)
+        if str(color_ctx.palette_id or "").strip().lower() != "native":
+            cleaned_html = normalize_html_hardcoded_svg_colors(
+                cleaned_html,
+                palette_colors=color_ctx.raw_colors,
+                cmap_stops=color_ctx.cmap_stops,
+                diagram_role_order=True,
+            )
         target_html.write_text(cleaned_html, encoding="utf-8")
     has_py = _copy_first(("plot.py", "figure.py"), target_py)
-    target_tex = ws.figures_dir / f"{fig_id}.tex"
     has_tex = _copy_first(("diagram.tex", "figure.tex"), target_tex)
     has_scene = _copy_first(("figure.scene.json",), target_scene)
     if not has_scene and target_scene.is_file():
         target_scene.unlink(missing_ok=True)
-    if has_html and not has_py and target_py.is_file() and kind == "first_figure":
-        target_py.unlink(missing_ok=True)
+    # Enforce mutually exclusive carrier cleanup so stale .py/.tex/.html never leak across engine switches.
+    if has_html:
+        if not has_py and target_py.is_file():
+            target_py.unlink(missing_ok=True)
+        if not has_tex and target_tex.is_file():
+            target_tex.unlink(missing_ok=True)
+    elif has_py and not has_tex:
+        if target_html.is_file():
+            target_html.unlink(missing_ok=True)
+        if target_tex.is_file():
+            target_tex.unlink(missing_ok=True)
+    elif has_tex and not has_py:
+        if target_html.is_file():
+            target_html.unlink(missing_ok=True)
+        if target_py.is_file():
+            target_py.unlink(missing_ok=True)
 
     eff_caption = caption
     cap_file = artist_dir / "caption.tex"
@@ -552,16 +579,10 @@ def _install_candidate_into_figures(
     )
 
     reg_path = ws.figures_registry_json
-    reg_data = (
-        json.loads(reg_path.read_text(encoding="utf-8-sig"))
-        if reg_path.is_file()
-        else {"schema_version": 1, "figures": {}}
-    )
-    figs = reg_data.setdefault("figures", {})
-    if isinstance(figs, list):
-        figs = reg_data["figures"] = {item["fig_id"]: item for item in figs}
+    reg_data, figs = read_figure_registry(reg_path)
     entry = dict(figs.get(fig_id) or {})
     wb_mode = "scene" if has_scene else ("data" if (is_python_fig or is_tikz_fig) else "html_live")
+    eff_render_engine = cand_eng or ("tikz" if is_tikz_fig else ("python" if is_python_fig else "html"))
     entry.update(
         {
             "title": title or entry.get("title") or fig_id,
@@ -573,6 +594,7 @@ def _install_candidate_into_figures(
             "scene_path": target_scene.relative_to(ws.root).as_posix() if has_scene else "",
             "workbench_mode": wb_mode,
             "studio_kind": kind,
+            "render_engine": eff_render_engine,
             "generation_mode": f"studio_{kind}",
             "selected_candidate": cand_meta.get("artist_id"),
             "candidates": [
@@ -585,6 +607,7 @@ def _install_candidate_into_figures(
                     "min_font_pt": c["min_font_pt"],
                     "drawing_count": int(c.get("drawing_count") or 0),
                     "model_id": c.get("model_id", ""),
+                    "render_engine": str(c.get("render_engine") or ""),
                     "reference_id": c.get("reference_id", ""),
                     "png_path": c["png_path"],
                     "scene_path": c.get("scene_path", ""),
@@ -655,8 +678,23 @@ def _find_artist_dir(ws: WorkspacePaths, fig_id: str, artist_id: str) -> Path:
     return s_dir
 
 
-def _next_history_id(existing: Sequence[dict[str, Any]], prefix: str = "v") -> tuple[str, int]:
+def _next_history_id(
+    existing: Sequence[dict[str, Any]],
+    prefix: str = "v",
+    *,
+    ws: WorkspacePaths | None = None,
+    fig_id: str | None = None,
+) -> tuple[str, int]:
     used = {str(c.get("artist_id") or "") for c in existing if isinstance(c, dict)}
+    if ws is not None and fig_id:
+        for root_dir in (studio_root(ws, fig_id), candidates_root(ws, fig_id)):
+            if root_dir.is_dir():
+                try:
+                    for child in root_dir.iterdir():
+                        if child.is_dir():
+                            used.add(child.name)
+                except OSError:
+                    pass
     num = len(existing) + 1
     while f"{prefix}{num}" in used:
         num += 1
@@ -785,6 +823,47 @@ def switch_figure_candidate(
         }
 
 
+def _read_registry_record(ws: WorkspacePaths, fig_id: str) -> dict[str, Any]:
+    return lookup_registry_record(ws.figures_registry_json, fig_id)
+
+
+def _detect_active_carrier(
+    ws: WorkspacePaths,
+    fig_id: str,
+    rec: dict[str, Any],
+    *,
+    html_file: Path,
+    tex_file: Path,
+    py_file: Path | None,
+) -> tuple[str, str]:
+    """Return (active_carrier: 'html'|'tex'|'py'|'none', effective_render_engine) without mixing stale sources."""
+    reg_eng = str(rec.get("render_engine") or "").strip().lower()
+    reg_track = str(rec.get("track") or "").strip().lower()
+    reg_wb = str(rec.get("workbench_mode") or "").strip().lower()
+    reg_src = str(rec.get("src_path") or "").strip().lower()
+    has_html = html_file.is_file()
+    has_tex = tex_file.is_file()
+    has_py = py_file is not None and py_file.is_file()
+
+    if reg_eng in ("svg25d", "html") or reg_wb in ("html_live", "scene") or reg_track == "html_katex" or reg_src.endswith(".html"):
+        if has_html:
+            return "html", ("svg25d" if reg_eng == "svg25d" else "html")
+    if reg_eng == "tikz" or reg_track == "tikz" or reg_src.endswith(".tex"):
+        if has_tex:
+            return "tex", "tikz"
+    if reg_eng == "python" or reg_track == "matplotlib" or reg_src.endswith(".py"):
+        if has_py:
+            return "py", "python"
+
+    if has_html:
+        return "html", (reg_eng if reg_eng in ("svg25d", "html") else "html")
+    if has_tex:
+        return "tex", "tikz"
+    if has_py:
+        return "py", "python"
+    return "none", (reg_eng or ("tikz" if reg_track == "tikz" else ("python" if reg_track == "matplotlib" else "html")))
+
+
 def ensure_initial_history_snapshot(
     ws: WorkspacePaths,
     fig_id: str,
@@ -793,106 +872,114 @@ def ensure_initial_history_snapshot(
     color_ctx: EffectiveColorContext | None = None,
 ) -> dict[str, Any]:
     """Ensure an already-installed figure is preserved as Version 1 (`v1`) before any regeneration or workbench edit."""
-    state = _load_studio_state(ws, fig_id)
-    valid = [c for c in (state.get("candidates") or []) if isinstance(c, dict) and c.get("ok")]
-    if valid:
-        return state
+    with _figure_state_lock(ws, fig_id):
+        state = _load_studio_state(ws, fig_id)
+        valid = [c for c in (state.get("candidates") or []) if isinstance(c, dict) and c.get("ok")]
+        if valid:
+            return state
 
-    pdf_file = ws.figures_dir / f"{fig_id}.pdf"
-    png_file = ws.figures_dir / f"{fig_id}.png"
-    svg_file = ws.figures_dir / f"{fig_id}.svg"
-    html_file = ws.figures_dir / f"{fig_id}.html"
-    scene_file = ws.figures_dir / f"{fig_id}.scene.json"
-    py_file = _resolve_figure_python_script(ws, fig_id)
-    if not (pdf_file.is_file() or png_file.is_file() or html_file.is_file()):
-        return state
+        pdf_file = ws.figures_dir / f"{fig_id}.pdf"
+        png_file = ws.figures_dir / f"{fig_id}.png"
+        svg_file = ws.figures_dir / f"{fig_id}.svg"
+        html_file = ws.figures_dir / f"{fig_id}.html"
+        tex_file = ws.figures_dir / f"{fig_id}.tex"
+        scene_file = ws.figures_dir / f"{fig_id}.scene.json"
+        py_file = _resolve_figure_python_script(ws, fig_id)
+        if not (pdf_file.is_file() or png_file.is_file() or html_file.is_file() or tex_file.is_file()):
+            return state
 
-    eff_ctx = color_ctx or resolve_effective_color_context(ws=ws, app_paths=app_paths, respect_env=False)
-    ver_id = "v1"
-    sdir = studio_root(ws, fig_id) / ver_id
-    cdir = candidates_root(ws, fig_id) / ver_id
-    sdir.mkdir(parents=True, exist_ok=True)
-    cdir.mkdir(parents=True, exist_ok=True)
+        rec = _read_registry_record(ws, fig_id)
+        reg_title = str(rec.get("title") or fig_id)
+        reg_caption = str(rec.get("caption") or reg_title)
+        reg_tpl_id = str(rec.get("template_id") or rec.get("reference_template_id") or "")
+        reg_studio_kind = str(rec.get("studio_kind") or "").strip().lower()
+        active_carrier, init_engine = _detect_active_carrier(
+            ws, fig_id, rec, html_file=html_file, tex_file=tex_file, py_file=py_file
+        )
 
-    if pdf_file.is_file():
-        shutil.copy2(pdf_file, sdir / "picture.pdf")
-        if not png_file.is_file():
+        eff_ctx = color_ctx or resolve_effective_color_context(ws=ws, fig_id=fig_id, app_paths=app_paths, respect_env=False)
+        ver_id = "v1"
+        sdir = studio_root(ws, fig_id) / ver_id
+        cdir = candidates_root(ws, fig_id) / ver_id
+        sdir.mkdir(parents=True, exist_ok=True)
+        cdir.mkdir(parents=True, exist_ok=True)
+
+        if pdf_file.is_file():
+            shutil.copy2(pdf_file, sdir / "picture.pdf")
+            if not png_file.is_file():
+                try:
+                    with pymupdf.open(str(pdf_file)) as doc:
+                        if len(doc) > 0:
+                            doc[0].get_pixmap(dpi=220).save(str(sdir / "picture.png"))
+                except Exception:
+                    pass
+        if png_file.is_file():
+            shutil.copy2(png_file, sdir / "picture.png")
+        if svg_file.is_file() and active_carrier != "html":
+            shutil.copy2(svg_file, sdir / "picture.svg")
+        if active_carrier == "html" and html_file.is_file():
+            shutil.copy2(html_file, sdir / "picture.html")
+            if scene_file.is_file():
+                shutil.copy2(scene_file, sdir / "figure.scene.json")
+        elif active_carrier == "tex" and tex_file.is_file():
+            shutil.copy2(tex_file, sdir / "diagram.tex")
+        elif active_carrier == "py" and py_file is not None and py_file.is_file():
+            shutil.copy2(py_file, sdir / "plot.py")
+        elif scene_file.is_file():
+            shutil.copy2(scene_file, sdir / "figure.scene.json")
+        _sync_artist_outputs_to_candidates(sdir, cdir)
+
+        geom = check_pdf_geometry(sdir / "picture.pdf", expected_width_mm=contest_page_width(ws)) if (sdir / "picture.pdf").is_file() else {}
+        if not reg_tpl_id:
             try:
-                with pymupdf.open(str(pdf_file)) as doc:
-                    if len(doc) > 0:
-                        doc[0].get_pixmap(dpi=220).save(str(sdir / "picture.png"))
+                from core.figures.plan_contract import lookup_planned_template_id
+
+                reg_tpl_id = lookup_planned_template_id(ws, fig_id)
             except Exception:
-                pass
-    if png_file.is_file():
-        shutil.copy2(png_file, sdir / "picture.png")
-    if svg_file.is_file():
-        shutil.copy2(svg_file, sdir / "picture.svg")
-    if html_file.is_file():
-        shutil.copy2(html_file, sdir / "picture.html")
-    if scene_file.is_file():
-        shutil.copy2(scene_file, sdir / "figure.scene.json")
-    if py_file is not None and py_file.is_file():
-        shutil.copy2(py_file, sdir / "plot.py")
-    _sync_artist_outputs_to_candidates(sdir, cdir)
+                reg_tpl_id = ""
 
-    geom = check_pdf_geometry(sdir / "picture.pdf", expected_width_mm=contest_page_width(ws)) if (sdir / "picture.pdf").is_file() else {}
-    is_py = (sdir / "plot.py").is_file() and not (sdir / "picture.html").is_file()
-    reg_title = fig_id
-    reg_caption = fig_id
-    reg_tpl_id = ""
-    if ws.figures_registry_json.is_file():
-        try:
-            raw = json.loads(ws.figures_registry_json.read_text(encoding="utf-8-sig"))
-            rec = (raw.get("figures") or {}).get(fig_id) or {}
-            reg_title = str(rec.get("title") or fig_id)
-            reg_caption = str(rec.get("caption") or reg_title)
-            reg_tpl_id = str(rec.get("template_id") or rec.get("reference_template_id") or "")
-        except (OSError, ValueError):
-            pass
-
-    if not reg_tpl_id:
-        try:
-            from core.figures.plan_contract import lookup_planned_template_id
-
-            reg_tpl_id = lookup_planned_template_id(ws, fig_id)
-        except Exception:
-            reg_tpl_id = ""
-
-    cand = {
-        "artist_id": ver_id,
-        "artist_title": "版本 1（初始版本）",
-        "emphasis": "initial",
-        "template_id": reg_tpl_id,
-        "ok": True,
-        "score": 95.0,
-        "mechanical_passed": bool(geom.get("ok", True)) if geom else True,
-        "min_font_pt": float(geom.get("min_font_pt") or 0.0),
-        "drawing_count": int(geom.get("drawing_count") or 0),
-        "render_engine": "python" if is_py else "html",
-        "pdf_path": (cdir / "figure.pdf").relative_to(ws.root).as_posix() if (cdir / "figure.pdf").is_file() else "",
-        "png_path": (cdir / "figure.png").relative_to(ws.root).as_posix() if (cdir / "figure.png").is_file() else "",
-        "html_path": (cdir / "figure.html").relative_to(ws.root).as_posix() if (cdir / "figure.html").is_file() else "",
-        "scene_path": (cdir / "figure.scene.json").relative_to(ws.root).as_posix() if (cdir / "figure.scene.json").is_file() else "",
-        "generated_at": utc_now_iso(),
-    }
-    state = {
-        "schema_version": 2,
-        "fig_id": fig_id,
-        "kind": "experiment" if is_py else "first_figure",
-        "topic": str(state.get("topic") or reg_title),
-        "section": str(state.get("section") or ""),
-        "caption": str(state.get("caption") or reg_caption),
-        "palette_id": eff_ctx.palette_id,
-        "cmap_id": eff_ctx.cmap_id,
-        "width_mm": float(geom.get("width_mm") or state.get("width_mm") or contest_page_width(ws)),
-        "height_mm": float(geom.get("height_mm") or 0.0),
-        "reference_template_id": str(state.get("reference_template_id") or reg_tpl_id),
-        "selected_candidate": ver_id,
-        "candidates": [cand],
-        "updated_at": utc_now_iso(),
-    }
-    _save_studio_and_manifest(ws, fig_id, state)
-    return state
+        is_tikz = init_engine == "tikz"
+        is_py = init_engine == "python"
+        init_kind = (
+            reg_studio_kind
+            if reg_studio_kind in ("mechanism", "experiment", "first_figure")
+            else ("mechanism" if (is_tikz or init_engine == "svg25d") else ("experiment" if is_py else "first_figure"))
+        )
+        cand = {
+            "artist_id": ver_id,
+            "artist_title": "版本 1（初始版本）",
+            "emphasis": "initial",
+            "template_id": reg_tpl_id,
+            "ok": True,
+            "score": 95.0,
+            "mechanical_passed": bool(geom.get("ok", True)) if geom else True,
+            "min_font_pt": float(geom.get("min_font_pt") or 0.0),
+            "drawing_count": int(geom.get("drawing_count") or 0),
+            "render_engine": init_engine,
+            "pdf_path": (cdir / "figure.pdf").relative_to(ws.root).as_posix() if (cdir / "figure.pdf").is_file() else "",
+            "png_path": (cdir / "figure.png").relative_to(ws.root).as_posix() if (cdir / "figure.png").is_file() else "",
+            "html_path": (cdir / "figure.html").relative_to(ws.root).as_posix() if (cdir / "figure.html").is_file() else "",
+            "scene_path": (cdir / "figure.scene.json").relative_to(ws.root).as_posix() if (cdir / "figure.scene.json").is_file() else "",
+            "generated_at": utc_now_iso(),
+        }
+        state = {
+            "schema_version": 2,
+            "fig_id": fig_id,
+            "kind": str(state.get("kind") or init_kind),
+            "topic": str(state.get("topic") or reg_title),
+            "section": str(state.get("section") or ""),
+            "caption": str(state.get("caption") or reg_caption),
+            "palette_id": eff_ctx.palette_id,
+            "cmap_id": eff_ctx.cmap_id,
+            "width_mm": float(geom.get("width_mm") or state.get("width_mm") or contest_page_width(ws)),
+            "height_mm": float(geom.get("height_mm") or 0.0),
+            "reference_template_id": str(state.get("reference_template_id") or reg_tpl_id),
+            "selected_candidate": ver_id,
+            "candidates": [cand],
+            "updated_at": utc_now_iso(),
+        }
+        _save_studio_and_manifest(ws, fig_id, state)
+        return state
 
 
 def record_workbench_history_version(
@@ -906,79 +993,98 @@ def record_workbench_history_version(
     app_paths: AppPaths | None = None,
 ) -> dict[str, Any]:
     """Append the newly saved Figure Workbench output to the figure's version history."""
-    state = _load_studio_state(ws, fig_id)
-    existing = [c for c in (state.get("candidates") or []) if isinstance(c, dict) and c.get("ok")]
-    wb_count = sum(1 for c in existing if str(c.get("artist_id") or "").startswith("wb_")) + 1
-    ver_id, _ = _next_history_id(existing, prefix="wb_")
-    sdir = studio_root(ws, fig_id) / ver_id
-    cdir = candidates_root(ws, fig_id) / ver_id
-    sdir.mkdir(parents=True, exist_ok=True)
-    cdir.mkdir(parents=True, exist_ok=True)
+    with _figure_state_lock(ws, fig_id):
+        state = _load_studio_state(ws, fig_id)
+        existing = [c for c in (state.get("candidates") or []) if isinstance(c, dict) and c.get("ok")]
+        wb_count = sum(1 for c in existing if str(c.get("artist_id") or "").startswith("wb_")) + 1
+        ver_id, _ = _next_history_id(existing, prefix="wb_", ws=ws, fig_id=fig_id)
+        sdir = studio_root(ws, fig_id) / ver_id
+        cdir = candidates_root(ws, fig_id) / ver_id
+        sdir.mkdir(parents=True, exist_ok=True)
+        cdir.mkdir(parents=True, exist_ok=True)
 
-    pdf_file = ws.figures_dir / f"{fig_id}.pdf"
-    png_file = ws.figures_dir / f"{fig_id}.png"
-    svg_file = ws.figures_dir / f"{fig_id}.svg"
-    html_file = ws.figures_dir / f"{fig_id}.html"
-    scene_file = ws.figures_dir / f"{fig_id}.scene.json"
-    py_file = _resolve_figure_python_script(ws, fig_id)
-    if pdf_file.is_file():
-        shutil.copy2(pdf_file, sdir / "picture.pdf")
-    if png_file.is_file():
-        shutil.copy2(png_file, sdir / "picture.png")
-    elif pdf_file.is_file():
-        try:
-            with pymupdf.open(str(pdf_file)) as doc:
-                if len(doc) > 0:
-                    doc[0].get_pixmap(dpi=220).save(str(sdir / "picture.png"))
-        except Exception:
-            pass
-    if svg_file.is_file():
-        shutil.copy2(svg_file, sdir / "picture.svg")
-    if html_file.is_file():
-        shutil.copy2(html_file, sdir / "picture.html")
-    if scene_file.is_file():
-        shutil.copy2(scene_file, sdir / "figure.scene.json")
-    if py_file is not None and py_file.is_file():
-        shutil.copy2(py_file, sdir / "plot.py")
-    _sync_artist_outputs_to_candidates(sdir, cdir)
+        pdf_file = ws.figures_dir / f"{fig_id}.pdf"
+        png_file = ws.figures_dir / f"{fig_id}.png"
+        svg_file = ws.figures_dir / f"{fig_id}.svg"
+        html_file = ws.figures_dir / f"{fig_id}.html"
+        tex_file = ws.figures_dir / f"{fig_id}.tex"
+        scene_file = ws.figures_dir / f"{fig_id}.scene.json"
+        py_file = _resolve_figure_python_script(ws, fig_id)
 
-    if not ((cdir / "figure.pdf").is_file() or (cdir / "figure.png").is_file()):
-        return state
+        rec = _read_registry_record(ws, fig_id)
+        reg_studio_kind = str(rec.get("studio_kind") or "").strip().lower()
+        active_carrier, wb_engine = _detect_active_carrier(
+            ws, fig_id, rec, html_file=html_file, tex_file=tex_file, py_file=py_file
+        )
 
-    geom = check_pdf_geometry(sdir / "picture.pdf", expected_width_mm=contest_page_width(ws)) if (sdir / "picture.pdf").is_file() else {}
-    is_py = (sdir / "plot.py").is_file() and not (sdir / "picture.html").is_file()
-    label = f"工作台修改 #{wb_count}" + (f" · {summary[:14]}" if summary else "")
-    cand = {
-        "artist_id": ver_id,
-        "artist_title": label,
-        "emphasis": "workbench_edit",
-        "palette_id": palette_id or str(state.get("palette_id") or ""),
-        "ok": True,
-        "score": 96.0,
-        "mechanical_passed": bool(geom.get("ok", True)) if geom else True,
-        "min_font_pt": float(geom.get("min_font_pt") or 0.0),
-        "drawing_count": int(geom.get("drawing_count") or 0),
-        "render_engine": "python" if is_py else "html",
-        "pdf_path": (cdir / "figure.pdf").relative_to(ws.root).as_posix() if (cdir / "figure.pdf").is_file() else "",
-        "png_path": (cdir / "figure.png").relative_to(ws.root).as_posix() if (cdir / "figure.png").is_file() else "",
-        "html_path": (cdir / "figure.html").relative_to(ws.root).as_posix() if (cdir / "figure.html").is_file() else "",
-        "scene_path": (cdir / "figure.scene.json").relative_to(ws.root).as_posix() if (cdir / "figure.scene.json").is_file() else "",
-        "generated_at": utc_now_iso(),
-    }
-    existing.append(cand)
-    state.update(
-        {
-            "schema_version": 2,
-            "fig_id": fig_id,
-            "kind": str(state.get("kind") or ("experiment" if is_py else "first_figure")),
-            "topic": title or str(state.get("topic") or fig_id),
+        if pdf_file.is_file():
+            shutil.copy2(pdf_file, sdir / "picture.pdf")
+        if png_file.is_file():
+            shutil.copy2(png_file, sdir / "picture.png")
+        elif pdf_file.is_file():
+            try:
+                with pymupdf.open(str(pdf_file)) as doc:
+                    if len(doc) > 0:
+                        doc[0].get_pixmap(dpi=220).save(str(sdir / "picture.png"))
+            except Exception:
+                pass
+        if svg_file.is_file() and active_carrier != "html":
+            shutil.copy2(svg_file, sdir / "picture.svg")
+        if active_carrier == "html" and html_file.is_file():
+            shutil.copy2(html_file, sdir / "picture.html")
+            if scene_file.is_file():
+                shutil.copy2(scene_file, sdir / "figure.scene.json")
+        elif active_carrier == "tex" and tex_file.is_file():
+            shutil.copy2(tex_file, sdir / "diagram.tex")
+        elif active_carrier == "py" and py_file is not None and py_file.is_file():
+            shutil.copy2(py_file, sdir / "plot.py")
+        elif scene_file.is_file():
+            shutil.copy2(scene_file, sdir / "figure.scene.json")
+        _sync_artist_outputs_to_candidates(sdir, cdir)
+
+        if not ((cdir / "figure.pdf").is_file() or (cdir / "figure.png").is_file()):
+            return state
+
+        geom = check_pdf_geometry(sdir / "picture.pdf", expected_width_mm=contest_page_width(ws)) if (sdir / "picture.pdf").is_file() else {}
+        is_tikz = wb_engine == "tikz"
+        is_py = wb_engine == "python"
+        wb_kind = (
+            str(state.get("kind") or "").strip().lower()
+            or (reg_studio_kind if reg_studio_kind in ("mechanism", "experiment", "first_figure") else "")
+            or ("mechanism" if (is_tikz or wb_engine == "svg25d") else ("experiment" if is_py else "first_figure"))
+        )
+        label = f"工作台修改 #{wb_count}" + (f" · {summary[:14]}" if summary else "")
+        cand = {
+            "artist_id": ver_id,
+            "artist_title": label,
+            "emphasis": "workbench_edit",
             "palette_id": palette_id or str(state.get("palette_id") or ""),
-            "cmap_id": cmap_id or str(state.get("cmap_id") or ""),
-            "width_mm": float(geom.get("width_mm") or state.get("width_mm") or contest_page_width(ws)),
-            "selected_candidate": ver_id,
-            "candidates": existing,
-            "updated_at": utc_now_iso(),
+            "ok": True,
+            "score": 96.0,
+            "mechanical_passed": bool(geom.get("ok", True)) if geom else True,
+            "min_font_pt": float(geom.get("min_font_pt") or 0.0),
+            "drawing_count": int(geom.get("drawing_count") or 0),
+            "render_engine": wb_engine,
+            "pdf_path": (cdir / "figure.pdf").relative_to(ws.root).as_posix() if (cdir / "figure.pdf").is_file() else "",
+            "png_path": (cdir / "figure.png").relative_to(ws.root).as_posix() if (cdir / "figure.png").is_file() else "",
+            "html_path": (cdir / "figure.html").relative_to(ws.root).as_posix() if (cdir / "figure.html").is_file() else "",
+            "scene_path": (cdir / "figure.scene.json").relative_to(ws.root).as_posix() if (cdir / "figure.scene.json").is_file() else "",
+            "generated_at": utc_now_iso(),
         }
-    )
-    _save_studio_and_manifest(ws, fig_id, state)
-    return state
+        existing.append(cand)
+        state.update(
+            {
+                "schema_version": 2,
+                "fig_id": fig_id,
+                "kind": wb_kind,
+                "topic": title or str(state.get("topic") or fig_id),
+                "palette_id": palette_id or str(state.get("palette_id") or ""),
+                "cmap_id": cmap_id or str(state.get("cmap_id") or ""),
+                "width_mm": float(geom.get("width_mm") or state.get("width_mm") or contest_page_width(ws)),
+                "selected_candidate": ver_id,
+                "candidates": existing,
+                "updated_at": utc_now_iso(),
+            }
+        )
+        _save_studio_and_manifest(ws, fig_id, state)
+        return state

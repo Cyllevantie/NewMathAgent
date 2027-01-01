@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from lib.utils.atomic_write import atomic_write_text
+
 LISTINGS_NAME = "code-listings.tex"
 _EXCLUDED_PARTS = {
     "__pycache__", ".pytest_cache", "outputs", "_tmp", "tmp",
@@ -90,8 +92,5 @@ def render_code_listings(root: Path, out_dir: Path) -> list[str]:
             f"  label={{{_label(rel, index)}}}]{{../code/{rel}}}",
             "",
         ])
-    out.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_suffix(".tex.tmp")
-    tmp.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
-    tmp.replace(target)
+    atomic_write_text(target, "\n".join(lines).rstrip() + "\n")
     return listed

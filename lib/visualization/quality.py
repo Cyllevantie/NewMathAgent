@@ -130,49 +130,6 @@ def _densify(xy, step_px=6.0):
     return np.column_stack([np.interp(want, s, xy[:, 0]), np.interp(want, s, xy[:, 1])])
 
 
-def missing_legend(fig, *, min_series=2):
-    """Multi-series axes with neither a legend nor direct labels.
-
-    A key is part of the encoding: if two or more artists carry labels, the
-    reader must be able to tell which colour is which.  Direct end labels are
-    an acceptable substitute; a figure-level legend is not, because it does
-    not belong to one panel.
-    """
-    issues = []
-    containers = [fig]
-
-    def walk(node):
-        for sub in getattr(node, "subfigs", []) or []:
-            containers.append(sub)
-            walk(sub)
-
-    walk(fig)
-    seen = set()
-    for container in containers:
-        if getattr(container, "legends", None):
-            issues.append("整图级图例不符合规则：图例必须放在对应面板的上方")
-        for ax in getattr(container, "axes", []) or []:
-            if id(ax) in seen:
-                continue
-            seen.add(id(ax))
-            if ax.get_legend() is not None:
-                continue
-            handles, labels = ax.get_legend_handles_labels()
-            names = {str(label).strip() for label in labels
-                     if label and not str(label).startswith("_")}
-            if len(names) < min_series:
-                continue
-            direct = {str(text.get_text()).strip() for text in ax.texts
-                      if text.get_visible() and str(text.get_text()).strip()}
-            if names <= direct:
-                continue
-            shown = "、".join(sorted(names)[:4])
-            issues.append(
-                f"多序列编码缺少图例：{shown}{' 等' if len(names) > 4 else ''}"
-                f" —— 给同一坐标区的序列加图例，或把每个序列直接标在图上")
-    return issues
-
-
 def legend_patch_overlap(fig, *, min_area_px=16.0):
     """A legend sitting on top of bars/filled marks.
 

@@ -4,35 +4,41 @@
 
 import katex from "katex";
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { derivePaletteTokens, sampleColormap } from "../../lib/figures/paletteEngine";
+import {
+  buildPaletteCssText,
+  toDiagramPaletteTokens,
+} from "../../lib/figures/paletteEngine";
 import { useFigureStudio } from "../../state/FigureStudioContext";
 import type {
   DataChartOverlayAnnotation,
-  DerivedPaletteTokens,
   HtmlDomElementInfo,
   HtmlDomElementKind,
   WorkbenchItemState,
 } from "../../types/figures";
+import {
+  applyDomElementTransform,
+  bindNonPassiveWheelZoom,
+  clampPaletteSlot,
+  computeOverlayAnnotationStyle,
+  computeSnappedOffset,
+  computeWheelZoom,
+  detectFontFamily,
+  escapeHtml,
+  fontStackFor,
+  highlightNmaSelection,
+  readNmaTransform,
+  renderMathHtml as renderSharedMathHtml,
+  replaceElementMetaInList,
+  rgbToHex,
+  scoreRectProximityHit,
+  setNmaElementHidden,
+  startAnnotationOverlayDrag,
+  useWorkbenchItemTokens,
+  type HtmlDomStylePatch,
+} from "./liveCanvasShared";
 
-export interface HtmlDomStylePatch {
-  text?: string;
-  dx?: number;
-  dy?: number;
-  scale?: number;
-  fontSize?: number;
-  fontFamily?: "sans" | "serif" | "mono";
-  bold?: boolean;
-  italic?: boolean;
-  underline?: boolean;
-  align?: "left" | "center" | "right";
-  color?: string;
-  background?: string;
-  borderColor?: string;
-  borderWidth?: number;
-  borderRadius?: number;
-  paletteSlot?: number; // 1..6 semantic slot mapping
-  hidden?: boolean;
-}
+export { escapeHtml };
+export type { HtmlDomStylePatch };
 
 export interface WorkbenchHtmlLiveHandle {
   applyPatch: (eid: string, patch: HtmlDomStylePatch, recordUndo?: boolean) => void;
@@ -80,14 +86,143 @@ const BUNDLED_FONT_CSS = `
 @font-face { font-family: 'Roboto Serif'; src: url('/api/figures/html-assets/fonts/RobotoSerif-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
 `;
 
-function preparePreviewSrcDoc(rawHtml: string): string {
-  const html = rawHtml || "<!doctype html><html><head><meta charset='utf-8'/></head><body></body></html>";
+function decodeBasicHtmlEntities(expr: string): string {
+  return expr
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+}
+
+const MATH_DELIM_RE =
+  /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|(?<!\\)\$(?!\s)([^$\n]+?)(?<!\s)\$/g;
+
+function renderMathInPlainText(text: string, escapeNonMath: boolean): { html: string; rendered: boolean } {
+  if (!text) return { html: "", rendered: false };
+  if (!text.includes("$") && !text.includes("\\(") && !text.includes("\\[")) {
+    return { html: escapeNonMath ? escapeHtml(text) : text, rendered: false };
+  }
+  let rendered = false;
+  let out = "";
+  let lastIdx = 0;
+  MATH_DELIM_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = MATH_DELIM_RE.exec(text)) !== null) {
+    const before = text.slice(lastIdx, m.index);
+    out += escapeNonMath ? escapeHtml(before) : before;
+    const displayExpr = m[1] !== undefined ? m[1] : m[2];
+    const inlineExpr = m[3] !== undefined ? m[3] : m[4];
+    const displayMode = displayExpr !== undefined;
+    const rawExpr = displayMode ? displayExpr : inlineExpr;
+    const tex = escapeNonMath ? rawExpr : decodeBasicHtmlEntities(rawExpr);
+    try {
+      out += katex.renderToString(tex, {
+        displayMode,
+        throwOnError: false,
+        strict: false,
+      });
+      rendered = true;
+    } catch {
+      out += `<em>${escapeHtml(tex)}</em>`;
+    }
+    lastIdx = m.index + m[0].length;
+  }
+  const tail = text.slice(lastIdx);
+  out += escapeNonMath ? escapeHtml(tail) : tail;
+  return { html: out, rendered };
+}
+
+function prerenderKatexInFragment(fragment: string): { html: string; rendered: boolean } {
+  if (!fragment.includes("$") && !fragment.includes("\\(") && !fragment.includes("\\[")) {
+    return { html: fragment, rendered: false };
+  }
+  // Walk HTML fragment skipping <style>, <svg> (nested-aware), <math>, <annotation>, and raw <tags>
+  // so math delimiters inside CSS, SVG, or already-rendered KaTeX MathML are never touched.
+  const tokenRe =
+    /<style\b[^>]*>[\s\S]*?<\/style>|<math\b[^>]*>[\s\S]*?<\/math>|<annotation\b[^>]*>[\s\S]*?<\/annotation>|<\/?svg\b[^>]*>|<[^>]+>/gi;
+  let out = "";
+  let lastIdx = 0;
+  let svgDepth = 0;
+  let renderedAny = false;
+  let m: RegExpExecArray | null;
+  while ((m = tokenRe.exec(fragment)) !== null) {
+    const textChunk = fragment.slice(lastIdx, m.index);
+    if (textChunk) {
+      if (svgDepth === 0) {
+        const res = renderMathInPlainText(textChunk, false);
+        out += res.html;
+        if (res.rendered) renderedAny = true;
+      } else {
+        out += textChunk;
+      }
+    }
+    const tag = m[0];
+    if (/^<svg\b/i.test(tag) && !/\/>\s*$/.test(tag)) {
+      svgDepth += 1;
+    } else if (/^<\/svg\b/i.test(tag)) {
+      svgDepth = Math.max(0, svgDepth - 1);
+    }
+    out += tag;
+    lastIdx = m.index + tag.length;
+  }
+  const rest = fragment.slice(lastIdx);
+  if (rest) {
+    if (svgDepth === 0) {
+      const res = renderMathInPlainText(rest, false);
+      out += res.html;
+      if (res.rendered) renderedAny = true;
+    } else {
+      out += rest;
+    }
+  }
+  return { html: out, rendered: renderedAny };
+}
+
+export function prerenderHtmlKatex(rawHtml: string): { html: string; hasKatex: boolean } {
+  const stripped = (rawHtml || "").replace(/<script\b[\s\S]*?<\/script>/gi, "");
+  const bodyMatch = /(<body\b[^>]*>)([\s\S]*?)(<\/body>)/i.exec(stripped);
+  let html: string;
+  let renderedAny = false;
+  if (bodyMatch) {
+    const inner = prerenderKatexInFragment(bodyMatch[2]);
+    renderedAny = inner.rendered;
+    html =
+      stripped.slice(0, bodyMatch.index) +
+      bodyMatch[1] +
+      inner.html +
+      bodyMatch[3] +
+      stripped.slice(bodyMatch.index + bodyMatch[0].length);
+  } else {
+    const res = prerenderKatexInFragment(stripped);
+    renderedAny = res.rendered;
+    html = res.html;
+  }
+  const hasKatex = renderedAny || /class\s*=\s*["'][^"']*\bkatex\b/i.test(html);
+  return { html, hasKatex };
+}
+
+export function preparePreviewSrcDoc(rawHtml: string): string {
+  const baseHtml = rawHtml || "<!doctype html><html><head><meta charset='utf-8'/></head><body></body></html>";
+  const { html, hasKatex } = prerenderHtmlKatex(baseHtml);
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const baseTag = `<base id="${LIVE_BASE_ID}" href="${origin}/api/figures/html-assets/" />`;
+  const katexLink =
+    hasKatex && !/katex\.min\.css/i.test(html)
+      ? `\n<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css" />`
+      : "";
   if (/<head[^>]*>/i.test(html)) {
-    return html.replace(/<head[^>]*>/i, (m) => `${m}\n${baseTag}`);
+    return html.replace(/<head[^>]*>/i, (m) => `${m}\n${baseTag}${katexLink}`);
   }
-  return `<!doctype html><html><head><meta charset="utf-8"/>${baseTag}</head><body>${html}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"/>${baseTag}${katexLink}</head><body>${html}</body></html>`;
+}
+
+function ensureKatexStylesheet(doc: Document): void {
+  if (!doc.head || doc.querySelector('link[href*="katex.min.css"]')) return;
+  const link = doc.createElement("link");
+  link.setAttribute("rel", "stylesheet");
+  link.setAttribute("href", "/api/figures/html-assets/katex/katex.min.css");
+  doc.head.appendChild(link);
 }
 
 const EDITOR_CHROME_CSS = `
@@ -118,7 +253,8 @@ svg[data-nma-eid]:not([data-nma-passthrough="1"]) {
 svg.wires,
 svg.svg-layer,
 svg.bglayer,
-svg.bg-layer {
+svg.bg-layer,
+svg.scene:not([data-edit="illustration"]) {
   pointer-events: none !important;
 }
 [data-nma-hover="1"]:not([data-nma-sel="1"]) {
@@ -148,69 +284,155 @@ body:not([data-nma-exporting]) [data-nma-hidden="1"] {
 }
 `;
 
-function rgbToHex(raw: string, fallback = "#1E293B"): string {
-  const s = (raw || "").trim();
-  if (!s || s === "transparent" || s === "rgba(0, 0, 0, 0)") return "";
-  if (s.startsWith("#")) {
-    if (s.length === 4) {
-      return `#${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}`.toUpperCase();
+function readKatexTex(katexEl: Element): string {
+  const ann = katexEl.querySelector('annotation[encoding="application/x-tex"]');
+  if (ann && ann.textContent) return ann.textContent.trim();
+  const htmlPart = katexEl.querySelector(".katex-html");
+  if (htmlPart && htmlPart.textContent) return htmlPart.textContent.trim();
+  return (katexEl.textContent || "").trim();
+}
+
+export function extractReadableElementText(el: Element): string {
+  if (el.classList.contains("katex")) {
+    return readKatexTex(el);
+  }
+  const katexNodes = Array.from(el.querySelectorAll(".katex"));
+  if (katexNodes.length > 0) {
+    const parts: string[] = [];
+    let hasOutsideText = false;
+    const walk = (node: Node) => {
+      if (node.nodeType === 3) {
+        const t = node.textContent || "";
+        if (t.trim()) hasOutsideText = true;
+        parts.push(t);
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      const childEl = node as Element;
+      const tag = childEl.tagName.toLowerCase();
+      if (tag === "svg") return;
+      if (childEl.classList.contains("katex")) {
+        const tex = readKatexTex(childEl);
+        if (tex) parts.push(`$${tex}$`);
+        return;
+      }
+      if (tag === "br") {
+        parts.push(" ");
+        return;
+      }
+      childEl.childNodes.forEach((c) => walk(c));
+    };
+    el.childNodes.forEach((c) => walk(c));
+    if (!hasOutsideText && katexNodes.length === 1) {
+      return readKatexTex(katexNodes[0]);
     }
-    return s.slice(0, 7).toUpperCase();
+    return parts.join("").replace(/\s+/g, " ").trim();
   }
-  const m = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(s);
-  if (!m) return fallback;
-  const hex = (n: number) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, "0");
-  return `#${hex(Number(m[1]))}${hex(Number(m[2]))}${hex(Number(m[3]))}`.toUpperCase();
+  if (el.querySelector("svg")) {
+    const parts: string[] = [];
+    const walkNoSvg = (node: Node) => {
+      if (node.nodeType === 3) {
+        parts.push(node.textContent || "");
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      const childEl = node as Element;
+      if (childEl.tagName.toLowerCase() === "svg") return;
+      childEl.childNodes.forEach((c) => walkNoSvg(c));
+    };
+    el.childNodes.forEach((c) => walkNoSvg(c));
+    const joined = parts.join("").replace(/\s+/g, " ").trim();
+    if (joined) return joined;
+  }
+  return (el.textContent || "").replace(/\s+/g, " ").trim();
 }
 
-function detectFontFamily(ff: string): "sans" | "serif" | "mono" {
-  const low = (ff || "").toLowerCase();
-  if (low.includes("mono") || low.includes("consolas") || low.includes("courier")) return "mono";
-  if (low.includes("serif") || low.includes("times") || low.includes("georgia") || low.includes("song")) return "serif";
-  return "sans";
-}
+export function applyTextPatchToElement(el: HTMLElement, nextText: string, doc: Document): void {
+  const hasMathDelim =
+    /\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|(?<!\\)\$(?!\s)[^$\n]+?(?<!\s)\$/.test(nextText);
 
-function fontStackFor(ff: "sans" | "serif" | "mono"): string {
-  if (ff === "serif") return "'Times New Roman', 'Roboto Serif', Georgia, 'Songti SC', serif";
-  if (ff === "mono") return "'JetBrains Mono', Consolas, monospace";
-  return "'Microsoft YaHei', 'PingFang SC', Inter, sans-serif";
-}
+  if (el.classList.contains("katex")) {
+    ensureKatexStylesheet(doc);
+    const tmp = doc.createElement("div");
+    tmp.innerHTML = renderMathHtml(nextText);
+    const innerKatex = tmp.querySelector(".katex");
+    el.innerHTML = innerKatex ? innerKatex.innerHTML : `<em>${escapeHtml(nextText)}</em>`;
+    return;
+  }
 
-function buildPaletteCssVars(tokens: DerivedPaletteTokens): string {
-  const lines = [
-    `  --canvas-bg: ${tokens.neutral.canvasBg};`,
-    `  --wire-stroke: ${tokens.neutral.wireStroke};`,
-    `  --ink-primary: ${tokens.neutral.inkPrimary};`,
-    `  --ink-muted: ${tokens.neutral.inkMuted};`,
-    `  --grid-line: ${tokens.neutral.gridLine};`,
-    `  --bg: ${tokens.neutral.canvasBg};`,
-    `  --surface: #FFFFFF;`,
-    `  --ink: ${tokens.neutral.inkPrimary};`,
-    `  --muted: ${tokens.neutral.inkMuted};`,
-    `  --accent: ${tokens.slots[0]?.solid || "#1D4E89"};`,
-    `  --accent-2: ${tokens.slots[1]?.solid || "#2A9D8F"};`,
-    `  --soft: ${tokens.slots[0]?.soft || "#EFF6FF"};`,
-    `  --soft-2: ${tokens.slots[1]?.soft || "#ECFDF5"};`,
-    `  --badge: ${tokens.slots[0]?.tint || "#DBEAFE"};`,
-  ];
-  tokens.slots.forEach((sl, idx) => {
-    const n = idx + 1;
-    lines.push(`  --c${n}: ${sl.solid};`);
-    lines.push(`  --c${n}-solid: ${sl.solid};`);
-    lines.push(`  --c${n}-tint: ${sl.tint};`);
-    lines.push(`  --c${n}-soft: ${sl.soft};`);
-    lines.push(`  --c${n}-ink: ${sl.ink};`);
-  });
-  const stops = tokens.cmap?.stops?.length ? tokens.cmap.stops : ["#352A87", "#38B99E", "#F9FB0E"];
-  for (let i = 0; i < 8; i += 1) {
-    lines.push(`  --cmap-${i + 1}: ${sampleColormap(stops, i / 7)};`);
+  const katexNodes = Array.from(el.querySelectorAll(".katex"));
+  const hasSvgIcon = Boolean(el.querySelector("svg"));
+  const isFormulaKind = el.getAttribute("data-nma-kind") === "formula";
+
+  if ((isFormulaKind || katexNodes.length > 0) && !hasSvgIcon) {
+    let hasOutsideText = false;
+    if (katexNodes.length > 0 && !isFormulaKind) {
+      const checkWalk = (node: Node) => {
+        if (node.nodeType === 3 && (node.textContent || "").trim()) {
+          hasOutsideText = true;
+          return;
+        }
+        if (node.nodeType === 1) {
+          const ce = node as Element;
+          if (ce.classList.contains("katex")) return;
+          ce.childNodes.forEach(checkWalk);
+        }
+      };
+      el.childNodes.forEach(checkWalk);
+    }
+    ensureKatexStylesheet(doc);
+    if (hasMathDelim) {
+      el.innerHTML = renderMathInPlainText(nextText, true).html;
+    } else if (isFormulaKind || !hasOutsideText) {
+      el.innerHTML = renderMathHtml(nextText);
+    } else {
+      el.textContent = nextText;
+    }
+    return;
   }
-  for (let i = 0; i < 64; i += 1) {
-    lines.push(`  --cmap-s${i}: ${sampleColormap(stops, i / 63)};`);
+
+  if (hasSvgIcon) {
+    const directSpans = Array.from(el.children).filter(
+      (c) => c.tagName.toLowerCase() === "span" && !c.querySelector("svg") && !c.classList.contains("katex"),
+    );
+    const labelSpan =
+      directSpans[directSpans.length - 1] ||
+      Array.from(el.querySelectorAll("span")).find(
+        (s) => !s.closest("svg") && !s.querySelector("svg") && !s.classList.contains("katex"),
+      );
+    if (labelSpan) {
+      if (hasMathDelim) {
+        ensureKatexStylesheet(doc);
+        (labelSpan as HTMLElement).innerHTML = renderMathInPlainText(nextText, true).html;
+      } else {
+        labelSpan.textContent = nextText;
+      }
+      return;
+    }
+    const directTextNode = Array.from(el.childNodes).find(
+      (n) => n.nodeType === 3 && Boolean((n.textContent || "").trim()),
+    );
+    if (directTextNode && !hasMathDelim) {
+      directTextNode.textContent = nextText;
+      return;
+    }
+    const span = doc.createElement("span");
+    if (hasMathDelim) {
+      ensureKatexStylesheet(doc);
+      span.innerHTML = renderMathInPlainText(nextText, true).html;
+    } else {
+      span.textContent = nextText;
+    }
+    el.appendChild(span);
+    return;
   }
-  lines.push(`  --cmap-grad: linear-gradient(90deg, ${stops.join(", ")});`);
-  lines.push(`  --cmap-grad-v: linear-gradient(180deg, ${stops.join(", ")});`);
-  return `:root, body, body[data-palette], svg {\n${lines.join("\n")}\n}`;
+
+  if (hasMathDelim) {
+    ensureKatexStylesheet(doc);
+    el.innerHTML = renderMathInPlainText(nextText, true).html;
+  } else {
+    el.textContent = nextText;
+  }
 }
 
 function readElementInfo(el: Element, win: Window): HtmlDomElementInfo {
@@ -219,7 +441,7 @@ function readElementInfo(el: Element, win: Window): HtmlDomElementInfo {
   const eid = el.getAttribute("data-nma-eid") || "";
   const rawKind = (el.getAttribute("data-nma-kind") || "text") as HtmlDomElementKind;
   const isProtected = rawKind === "illustration";
-  const textRaw = isProtected ? "" : (el.textContent || "").replace(/\s+/g, " ").trim();
+  const textRaw = isProtected ? "" : extractReadableElementText(el);
   const ariaLabel = (el.getAttribute("aria-label") || "").trim();
   const label =
     el.getAttribute("data-nma-label") ||
@@ -229,9 +451,7 @@ function readElementInfo(el: Element, win: Window): HtmlDomElementInfo {
         ? ariaLabel || "连接箭头"
         : textRaw.slice(0, 22) || rawKind);
 
-  const dx = Number(el.getAttribute("data-nma-dx") || "0") || 0;
-  const dy = Number(el.getAttribute("data-nma-dy") || "0") || 0;
-  const scale = Number(el.getAttribute("data-nma-scale") || "1") || 1;
+  const { dx, dy, scale } = readNmaTransform(el);
   const fontSize = Math.round((parseFloat(cs.fontSize || "12") || 12) * 10) / 10;
   const fw = parseInt(cs.fontWeight || "400", 10);
   const alignRaw = (cs.textAlign || "left").toLowerCase();
@@ -264,21 +484,7 @@ function readElementInfo(el: Element, win: Window): HtmlDomElementInfo {
 }
 
 function applyElementTransform(el: Element, dx: number, dy: number, scale: number) {
-  const rdx = Math.round(dx * 10) / 10;
-  const rdy = Math.round(dy * 10) / 10;
-  const rsc = Math.round(scale * 100) / 100;
-  el.setAttribute("data-nma-dx", String(rdx));
-  el.setAttribute("data-nma-dy", String(rdy));
-  el.setAttribute("data-nma-scale", String(rsc));
-  const styled = el as HTMLElement;
-  if (rdx === 0 && rdy === 0 && rsc === 1) {
-    styled.style.transform = "";
-  } else if (rsc === 1) {
-    styled.style.transform = `translate(${rdx}px, ${rdy}px)`;
-  } else {
-    styled.style.transform = `translate(${rdx}px, ${rdy}px) scale(${rsc})`;
-    styled.style.transformOrigin = "center center";
-  }
+  applyDomElementTransform(el, dx, dy, scale, "html");
 }
 
 function classifyAndTagDocument(doc: Document, win: Window): HtmlDomElementInfo[] {
@@ -310,7 +516,8 @@ function classifyAndTagDocument(doc: Document, win: Window): HtmlDomElementInfo[
     const cs = win.getComputedStyle(svg);
     const cls = svg.getAttribute("class") || "";
     const isOverlayClass =
-      /\b(wires|svg-layer|bglayer|bg-layer|wire-layer|conn-layer|connector-layer|edge-layer|bg-svg)\b/i.test(cls);
+      /\b(wires|svg-layer|bglayer|bg-layer|wire-layer|conn-layer|connector-layer|edge-layer|bg-svg)\b/i.test(cls) ||
+      (/\bscene\b/i.test(cls) && explicit !== "illustration");
     const coversCanvas = rect.width >= bodyWidth * 0.68 && rect.height >= bodyHeight * 0.62;
     const isPassthroughOverlay =
       isOverlayClass ||
@@ -435,14 +642,8 @@ function serializeCleanHtml(doc: Document): string {
   return `<!doctype html>\n${clone.outerHTML}`;
 }
 
-function renderMathHtml(tex?: string): string {
-  if (!tex || !tex.trim()) return "";
-  try {
-    return katex.renderToString(tex, { throwOnError: false, displayMode: false });
-  } catch {
-    return `<em>${tex}</em>`;
-  }
-}
+export const renderMathHtml = (input?: string): string =>
+  renderSharedMathHtml(input, (tex) => `<em>${escapeHtml(tex)}</em>`);
 
 export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props>(function WorkbenchHtmlLiveCanvas(
   {
@@ -475,8 +676,8 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
   const [connectStart, setConnectStart] = useState<{ x: number; y: number } | null>(null);
   const [connectCur, setConnectCur] = useState<{ x: number; y: number } | null>(null);
   const elementsCacheRef = useRef<HtmlDomElementInfo[]>([]);
-  const debounceCommitTimerRef = useRef<number | null>(null);
-  const pendingCommitRef = useRef<boolean>(false);
+  const activeDragCleanupRef = useRef<(() => void) | null>(null);
+  const hoverRafCleanupRef = useRef<(() => void) | null>(null);
 
   // Stable refs so iframe DOM listeners never go stale and never force re-binding
   const selectedEidRef = useRef<string | null>(selectedEid);
@@ -515,22 +716,13 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
   }, [tool]);
 
   // Memoize palette tokens strictly on palette/colormap values so unrelated context changes never touch the iframe
-  const palId = item.paletteId || fs.activePaletteId;
-  const cmapId = item.cmapId || fs.activeCmapId;
-  const alphaPct = item.alphaPct || 0;
-  const customColorsKey = (item.customColors || []).join(",");
-  const palObj = fs.findPalette(palId);
-  const cmObj = fs.findColormap(cmapId);
-  const palColorsKey = item.customColors?.length ? customColorsKey : palObj.colors.join(",");
-  const cmStopsKey = cmObj.stops.join(",");
+  const tokens = useWorkbenchItemTokens(item, fs);
 
-  const tokens = useMemo(() => {
-    const colors = palColorsKey ? palColorsKey.split(",") : palObj.colors;
-    return derivePaletteTokens(colors, cmObj, alphaPct);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [palColorsKey, cmObj.id, cmStopsKey, alphaPct]);
-
-  const paletteCssText = useMemo(() => buildPaletteCssVars(tokens), [tokens]);
+  const diagramTokens = useMemo(() => toDiagramPaletteTokens(tokens), [tokens]);
+  const paletteCssText = useMemo(
+    () => buildPaletteCssText(diagramTokens, ":root, body, body[data-palette], .fig, .fig[data-palette], svg"),
+    [diagramTokens],
+  );
   const paletteCssTextRef = useRef(paletteCssText);
   paletteCssTextRef.current = paletteCssText;
 
@@ -545,11 +737,10 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
   useEffect(() => {
     const nextHtml = item.htmlContent || "";
     if (item.key !== lastKeyRef.current || (nextHtml && nextHtml !== lastSerializedRef.current)) {
-      if (debounceCommitTimerRef.current) {
-        window.clearTimeout(debounceCommitTimerRef.current);
-        debounceCommitTimerRef.current = null;
-      }
-      pendingCommitRef.current = false;
+      activeDragCleanupRef.current?.();
+      activeDragCleanupRef.current = null;
+      hoverRafCleanupRef.current?.();
+      hoverRafCleanupRef.current = null;
       lastKeyRef.current = item.key;
       lastSerializedRef.current = nextHtml;
       setMeasuredSize(null);
@@ -560,41 +751,19 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
 
   useEffect(() => {
     return () => {
-      if (debounceCommitTimerRef.current) {
-        window.clearTimeout(debounceCommitTimerRef.current);
-        debounceCommitTimerRef.current = null;
-      }
+      activeDragCleanupRef.current?.();
+      activeDragCleanupRef.current = null;
+      hoverRafCleanupRef.current?.();
+      hoverRafCleanupRef.current = null;
     };
   }, []);
 
-  const flushSerializedHtml = useCallback((doc: Document, recordUndo: boolean): string => {
-    if (debounceCommitTimerRef.current) {
-      window.clearTimeout(debounceCommitTimerRef.current);
-      debounceCommitTimerRef.current = null;
-    }
-    pendingCommitRef.current = false;
+  const flushSerializedHtml = useCallback((doc: Document, recordUndo: boolean, undoGroup?: string): string => {
     const clean = serializeCleanHtml(doc);
     lastSerializedRef.current = clean;
-    updateActiveWbItemRef.current((prev) => ({ ...prev, htmlContent: clean }), recordUndo);
+    updateActiveWbItemRef.current((prev) => ({ ...prev, htmlContent: clean }), recordUndo, lastKeyRef.current || undefined, undoGroup);
     return clean;
   }, []);
-
-  const scheduleSerializedHtml = useCallback(
-    (doc: Document) => {
-      pendingCommitRef.current = true;
-      if (debounceCommitTimerRef.current) window.clearTimeout(debounceCommitTimerRef.current);
-      debounceCommitTimerRef.current = window.setTimeout(() => {
-        debounceCommitTimerRef.current = null;
-        if (!pendingCommitRef.current) return;
-        if (iframeRef.current?.contentDocument !== doc) {
-          pendingCommitRef.current = false;
-          return;
-        }
-        flushSerializedHtml(doc, false);
-      }, 650);
-    },
-    [flushSerializedHtml],
-  );
 
   // Fast single-element metadata refresh (O(1) instead of rescanning all 60+ DOM nodes)
   const updateSingleElementMeta = useCallback((el: Element, win: Window, syncList = false) => {
@@ -603,10 +772,8 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
       onSelectDomRef.current(info);
     }
     if (syncList) {
-      const idx = elementsCacheRef.current.findIndex((x) => x.eid === info.eid);
-      if (idx >= 0) {
-        const next = [...elementsCacheRef.current];
-        next[idx] = info;
+      const next = replaceElementMetaInList(elementsCacheRef.current, info);
+      if (next) {
         elementsCacheRef.current = next;
         onElementsChangeRef.current(next);
       }
@@ -615,8 +782,8 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
 
   // Full commit used when DOM structure changes (insert/delete/global op) or drag finishes
   const commitDocument = useCallback(
-    (doc: Document, win: Window, recordUndo = true, rescanList = false) => {
-      flushSerializedHtml(doc, recordUndo);
+    (doc: Document, win: Window, recordUndo = true, rescanList = false, undoGroup?: string) => {
+      flushSerializedHtml(doc, recordUndo, undoGroup);
       if (rescanList) {
         const list: HtmlDomElementInfo[] = [];
         doc.querySelectorAll("[data-nma-eid]").forEach((el) => {
@@ -661,12 +828,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
 
   // Sync selection outline highlight inside iframe
   const highlightSelection = useCallback((doc: Document | null | undefined, eid: string | null) => {
-    if (!doc) return;
-    doc.querySelectorAll("[data-nma-sel='1']").forEach((el) => el.removeAttribute("data-nma-sel"));
-    if (eid) {
-      const target = doc.querySelector(`[data-nma-eid="${CSS.escape(eid)}"]`);
-      if (target) target.setAttribute("data-nma-sel", "1");
-    }
+    highlightNmaSelection(doc, eid);
   }, []);
 
   useEffect(() => {
@@ -771,20 +933,16 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
         if (r.width <= 0 || r.height <= 0) continue;
         const padX = Math.max(6, (24 - r.width) / 2);
         const padY = Math.max(5, (22 - r.height) / 2);
-        if (
-          clientX >= r.left - padX &&
-          clientX <= r.right + padX &&
-          clientY >= r.top - padY &&
-          clientY <= r.bottom + padY
-        ) {
-          const exactInside = clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom;
-          const dist = Math.hypot(clientX - (r.left + r.right) / 2, clientY - (r.top + r.bottom) / 2);
-          const areaPenalty = Math.min(180, (r.width * r.height) / 220);
-          const score = (exactInside ? 0 : 100) + dist + areaPenalty;
-          if (score < bestScore) {
-            bestScore = score;
-            bestLeaf = el;
-          }
+        const score = scoreRectProximityHit(clientX, clientY, r, {
+          padX,
+          padY,
+          missPenalty: 100,
+          areaDivisor: 220,
+          maxAreaPenalty: 180,
+        });
+        if (score !== null && score < bestScore) {
+          bestScore = score;
+          bestLeaf = el;
         }
       }
       return bestLeaf || direct;
@@ -795,6 +953,12 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
     let lastHoverPt: { target: EventTarget | null; x: number; y: number } | null = null;
     let hoverRaf = 0;
     let isDragging = false;
+    hoverRafCleanupRef.current = () => {
+      if (hoverRaf) {
+        window.cancelAnimationFrame(hoverRaf);
+        hoverRaf = 0;
+      }
+    };
 
     doc.addEventListener("pointerenter", () => {
       onCanvasInteractRef.current?.();
@@ -803,7 +967,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
       if (isDragging) return;
       lastHoverPt = { target: ev.target, x: ev.clientX, y: ev.clientY };
       if (hoverRaf) return;
-      hoverRaf = win.requestAnimationFrame(() => {
+      hoverRaf = window.requestAnimationFrame(() => {
         hoverRaf = 0;
         if (isDragging || !lastHoverPt || doc.querySelector("[data-nma-editing='1']")) return;
         const target = findSelectableAt(lastHoverPt.target, lastHoverPt.x, lastHoverPt.y);
@@ -817,7 +981,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
     });
     doc.addEventListener("pointerleave", () => {
       if (hoverRaf) {
-        win.cancelAnimationFrame(hoverRaf);
+        window.cancelAnimationFrame(hoverRaf);
         hoverRaf = 0;
       }
       lastHoverPt = null;
@@ -831,9 +995,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
       "wheel",
       (ev) => {
         ev.preventDefault();
-        const factor = ev.deltaY < 0 ? 1.09 : 1 / 1.09;
-        const nextZoom = Math.max(0.4, Math.min(2.4, Number(((zoomRef.current || 1) * factor).toFixed(2))));
-        onZoomChangeRef.current(nextZoom);
+        onZoomChangeRef.current(computeWheelZoom(zoomRef.current, ev.deltaY, 0.4, 2.4));
       },
       { passive: false },
     );
@@ -864,7 +1026,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
         if (el) {
           el.remove();
           onSelectDomRef.current(null);
-          commitDocument(doc, win, true, true);
+          commitDocument(doc, win, true, true, "discrete:html-delete");
         }
         return;
       }
@@ -875,13 +1037,10 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
         const step = ev.shiftKey ? 5 : 1;
         const dx = ev.key === "ArrowLeft" ? -step : ev.key === "ArrowRight" ? step : 0;
         const dy = ev.key === "ArrowUp" ? -step : ev.key === "ArrowDown" ? step : 0;
-        const curDx = Number(el.getAttribute("data-nma-dx") || "0") || 0;
-        const curDy = Number(el.getAttribute("data-nma-dy") || "0") || 0;
-        const curSc = Number(el.getAttribute("data-nma-scale") || "1") || 1;
-        if (pendingCommitRef.current) flushSerializedHtml(doc, false);
-        applyElementTransform(el, curDx + dx, curDy + dy, curSc);
+        const cur = readNmaTransform(el);
+        applyElementTransform(el, cur.dx + dx, cur.dy + dy, cur.scale);
         updateSingleElementMeta(el, win, false);
-        flushSerializedHtml(doc, true);
+        flushSerializedHtml(doc, true, `html-nudge:${selEid}`);
       }
     });
 
@@ -911,9 +1070,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
 
       const startX = ev.screenX;
       const startY = ev.screenY;
-      const origDx = Number(target.getAttribute("data-nma-dx") || "0") || 0;
-      const origDy = Number(target.getAttribute("data-nma-dy") || "0") || 0;
-      const origScale = Number(target.getAttribute("data-nma-scale") || "1") || 1;
+      const { dx: origDx, dy: origDy, scale: origScale } = readNmaTransform(target);
       let moved = false;
       isDragging = true;
 
@@ -923,29 +1080,42 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
         const rawDy = (me.screenY - startY) / z;
         if (!moved && Math.hypot(rawDx, rawDy) < 3) return;
         moved = true;
-        const nextDx = snapRef.current ? Math.round((origDx + rawDx) / 2) * 2 : Math.round(origDx + rawDx);
-        const nextDy = snapRef.current ? Math.round((origDy + rawDy) / 2) * 2 : Math.round(origDy + rawDy);
+        const nextDx = computeSnappedOffset(origDx, me.screenX - startX, z, snapRef.current, 2);
+        const nextDy = computeSnappedOffset(origDy, me.screenY - startY, z, snapRef.current, 2);
         // Pure GPU transform update during drag: 0 React renders, 0 layout thrash!
         applyElementTransform(target, nextDx, nextDy, origScale);
       };
-      const onUp = () => {
+      const cleanupDrag = () => {
         isDragging = false;
         win.removeEventListener("pointermove", onMove);
         win.removeEventListener("pointerup", onUp);
-        win.removeEventListener("pointercancel", onUp);
+        win.removeEventListener("pointercancel", onCancel);
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
-        window.removeEventListener("pointercancel", onUp);
+        window.removeEventListener("pointercancel", onCancel);
+        if (activeDragCleanupRef.current === cleanupDrag) activeDragCleanupRef.current = null;
+      };
+      const onCancel = () => {
+        cleanupDrag();
         if (moved) {
-          commitDocument(doc, win, true, false);
+          applyElementTransform(target, origDx, origDy, origScale);
+          updateSingleElementMeta(target, win, false);
         }
       };
+      const onUp = () => {
+        cleanupDrag();
+        if (moved) {
+          commitDocument(doc, win, true, false, "discrete:html-drag");
+        }
+      };
+      activeDragCleanupRef.current?.();
+      activeDragCleanupRef.current = cleanupDrag;
       win.addEventListener("pointermove", onMove);
       win.addEventListener("pointerup", onUp);
-      win.addEventListener("pointercancel", onUp);
+      win.addEventListener("pointercancel", onCancel);
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);
-      window.addEventListener("pointercancel", onUp);
+      window.addEventListener("pointercancel", onCancel);
     });
 
     // Double-click editable HTML text/badge/card/formula for instant in-place text editing
@@ -973,7 +1143,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
           return;
         }
         updateSingleElementMeta(htmlEl, win, true);
-        commitDocument(doc, win, true, false);
+        commitDocument(doc, win, true, false, "discrete:html-dblclick");
       };
       const onKey = (ke: KeyboardEvent) => {
         if (ke.key === "Escape") {
@@ -986,7 +1156,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
       htmlEl.addEventListener("blur", finishEdit);
       htmlEl.addEventListener("keydown", onKey);
     });
-  }, [commitDocument, highlightSelection, scheduleSerializedHtml, syncPaletteIntoIframe, updateSingleElementMeta]);
+  }, [commitDocument, flushSerializedHtml, highlightSelection, syncPaletteIntoIframe, updateSingleElementMeta]);
 
   // Safety fallback in case srcDoc completed synchronously before React attached onLoad
   useEffect(() => {
@@ -1013,19 +1183,11 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
         const isProtected = el.getAttribute("data-nma-kind") === "illustration";
 
         if (patch.dx !== undefined || patch.dy !== undefined || patch.scale !== undefined) {
-          const curDx = Number(el.getAttribute("data-nma-dx") || "0") || 0;
-          const curDy = Number(el.getAttribute("data-nma-dy") || "0") || 0;
-          const curSc = Number(el.getAttribute("data-nma-scale") || "1") || 1;
-          applyElementTransform(el, patch.dx ?? curDx, patch.dy ?? curDy, patch.scale ?? curSc);
+          const cur = readNmaTransform(el);
+          applyElementTransform(el, patch.dx ?? cur.dx, patch.dy ?? cur.dy, patch.scale ?? cur.scale);
         }
         if (patch.hidden !== undefined) {
-          if (patch.hidden) {
-            el.setAttribute("data-nma-hidden", "1");
-            el.style.visibility = "hidden";
-          } else {
-            el.removeAttribute("data-nma-hidden");
-            el.style.visibility = "";
-          }
+          setNmaElementHidden(el, patch.hidden);
         }
         if (!isProtected) {
           const isCard = el.getAttribute("data-nma-kind") === "card";
@@ -1037,7 +1199,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
               fn(child as HTMLElement);
             });
           };
-          if (patch.text !== undefined) el.textContent = patch.text;
+          if (patch.text !== undefined) applyTextPatchToElement(el, patch.text, doc);
           if (patch.fontSize !== undefined) {
             el.style.fontSize = `${patch.fontSize}px`;
             if (isCard) propagateToTextChildren((c) => { c.style.fontSize = `${patch.fontSize}px`; });
@@ -1083,7 +1245,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
           }
           if (patch.borderRadius !== undefined) el.style.borderRadius = `${patch.borderRadius}px`;
           if (patch.paletteSlot !== undefined) {
-            const k = Math.max(1, Math.min(6, patch.paletteSlot));
+            const k = clampPaletteSlot(patch.paletteSlot);
             const kind = el.getAttribute("data-nma-kind");
             if (kind === "badge") {
               el.style.background = `var(--c${k})`;
@@ -1098,8 +1260,11 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
         }
         const listNeedsSync = patch.text !== undefined || patch.hidden !== undefined;
         updateSingleElementMeta(el, win, listNeedsSync);
-        // Coalesce slider/typing bursts into one undo entry via updateActiveWbItem's 600ms window.
-        flushSerializedHtml(doc, true);
+        // Discrete toggles (bold/align/slot/hide) always get separate undo entries;
+        // continuous field edits (typing, color drag, number step) coalesce per (element, property) within 600ms.
+        const patchKeys = Object.keys(patch).sort().join(",");
+        const undoGroup = recordUndo ? "discrete:html-patch" : `html-patch:${eid}:${patchKeys}`;
+        flushSerializedHtml(doc, true, undoGroup);
       },
       applyGlobalOp(op) {
         const doc = iframeRef.current?.contentDocument;
@@ -1109,7 +1274,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
           doc.querySelectorAll("[data-nma-eid]").forEach((node) => {
             applyElementTransform(node, 0, 0, 1);
           });
-          commitDocument(doc, win, true, false);
+          commitDocument(doc, win, true, false, `discrete:html-global:${op}`);
           return;
         }
         doc.querySelectorAll("[data-nma-eid]").forEach((node) => {
@@ -1124,7 +1289,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
           if (op === "bigger-font") el.style.fontSize = `${Math.min(26, curSize + 1.2).toFixed(1)}px`;
           if (op === "smaller-font") el.style.fontSize = `${Math.max(10.5, curSize - 1).toFixed(1)}px`;
         });
-        commitDocument(doc, win, true, false);
+        commitDocument(doc, win, true, false, `discrete:html-global:${op}`);
       },
       nudge(eid, dx, dy) {
         const doc = iframeRef.current?.contentDocument;
@@ -1132,14 +1297,10 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
         if (!doc || !win) return;
         const el = doc.querySelector(`[data-nma-eid="${CSS.escape(eid)}"]`);
         if (!el) return;
-        // Flush pending baseline into active item before snapshotting (without recording a duplicate step).
-        if (pendingCommitRef.current) flushSerializedHtml(doc, false);
-        const curDx = Number(el.getAttribute("data-nma-dx") || "0") || 0;
-        const curDy = Number(el.getAttribute("data-nma-dy") || "0") || 0;
-        const curSc = Number(el.getAttribute("data-nma-scale") || "1") || 1;
-        applyElementTransform(el, curDx + dx, curDy + dy, curSc);
+        const cur = readNmaTransform(el);
+        applyElementTransform(el, cur.dx + dx, cur.dy + dy, cur.scale);
         updateSingleElementMeta(el, win, false);
-        flushSerializedHtml(doc, true);
+        flushSerializedHtml(doc, true, `html-nudge:${eid}`);
       },
       resetTransform(eid) {
         const doc = iframeRef.current?.contentDocument;
@@ -1149,7 +1310,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
         if (!el) return;
         applyElementTransform(el, 0, 0, 1);
         updateSingleElementMeta(el, win, false);
-        flushSerializedHtml(doc, true);
+        flushSerializedHtml(doc, true, "discrete:html-reset");
       },
       toggleHidden(eid) {
         const doc = iframeRef.current?.contentDocument;
@@ -1158,15 +1319,9 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
         const el = doc.querySelector(`[data-nma-eid="${CSS.escape(eid)}"]`) as HTMLElement | null;
         if (!el) return;
         const wasHidden = el.getAttribute("data-nma-hidden") === "1";
-        if (wasHidden) {
-          el.removeAttribute("data-nma-hidden");
-          el.style.visibility = "";
-        } else {
-          el.setAttribute("data-nma-hidden", "1");
-          el.style.visibility = "hidden";
-        }
+        setNmaElementHidden(el, !wasHidden);
         updateSingleElementMeta(el, win, true);
-        flushSerializedHtml(doc, true);
+        flushSerializedHtml(doc, true, "discrete:html-toggle-hidden");
       },
       deleteElement(eid) {
         const doc = iframeRef.current?.contentDocument;
@@ -1176,7 +1331,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
         if (!el) return;
         el.remove();
         onSelectDomRef.current(null);
-        commitDocument(doc, win, true, true);
+        commitDocument(doc, win, true, true, "discrete:html-delete");
       },
       selectElement(eid) {
         const doc = iframeRef.current?.contentDocument;
@@ -1233,6 +1388,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
           .filter(Boolean)
           .join(";");
         if (kind === "formula") {
+          ensureKatexStylesheet(doc);
           box.innerHTML = renderMathHtml("\\min_x \\sum_t c_t x_t");
         } else {
           const text =
@@ -1245,7 +1401,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
                   ? "数据输入"
                   : "新增节点（双击改字）");
           if (opts?.iconSvg) {
-            box.innerHTML = `<span style="display:inline-flex;flex-shrink:0;">${opts.iconSvg}</span><span>${text}</span>`;
+            box.innerHTML = `<span style="display:inline-flex;flex-shrink:0;">${opts.iconSvg}</span><span>${escapeHtml(text)}</span>`;
           } else {
             box.textContent = text;
           }
@@ -1253,7 +1409,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
         doc.body.appendChild(box);
         highlightSelection(doc, eid);
         onSelectDomRef.current(readElementInfo(box, win));
-        commitDocument(doc, win, true, true);
+        commitDocument(doc, win, true, true, "discrete:html-insert");
       },
       insertGroup(dashed) {
         const doc = iframeRef.current?.contentDocument;
@@ -1288,18 +1444,19 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
         doc.body.appendChild(grp);
         highlightSelection(doc, eid);
         onSelectDomRef.current(readElementInfo(grp, win));
-        commitDocument(doc, win, true, true);
+        commitDocument(doc, win, true, true, "discrete:html-insert");
       },
       flushPending() {
         const doc = iframeRef.current?.contentDocument;
         if (!doc) return null;
-        if (pendingCommitRef.current || debounceCommitTimerRef.current) {
-          return flushSerializedHtml(doc, false);
+        const activeEdit = doc.querySelector("[data-nma-editing='1']") as HTMLElement | null;
+        if (activeEdit) {
+          activeEdit.blur();
         }
         return lastSerializedRef.current || serializeCleanHtml(doc);
       },
     }),
-    [artH, artW, commitDocument, flushSerializedHtml, highlightSelection, scheduleSerializedHtml, updateSingleElementMeta],
+    [artH, artW, commitDocument, flushSerializedHtml, highlightSelection, updateSingleElementMeta],
   );
 
   // Interactive vector arrow drawing overlay when tool === "connect" in html_live mode
@@ -1347,7 +1504,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
       doc.body.appendChild(svg);
       highlightSelection(doc, eid);
       onSelectDomRef.current(readElementInfo(svg, win));
-      commitDocument(doc, win, true, true);
+      commitDocument(doc, win, true, true, "discrete:html-insert");
     }
     setConnectStart(null);
     setConnectCur(null);
@@ -1355,39 +1512,18 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
   };
 
   // Draggable overlay annotation helper on top of live HTML figure
-  const startAnnMove = (ann: DataChartOverlayAnnotation) => (e: React.PointerEvent) => {
-    if (e.button !== 0) return;
-    e.stopPropagation();
-    onSelectDom(null);
-    onSelectAnn(ann.id);
-    const sx = e.clientX;
-    const sy = e.clientY;
-    const ox = ann.x;
-    const oy = ann.y;
-    let moved = false;
-    const onMove = (ev: PointerEvent) => {
-      const dx = (ev.clientX - sx) / zoom;
-      const dy = (ev.clientY - sy) / zoom;
-      if (!moved && Math.hypot(dx, dy) < 2) return;
-      if (!moved) {
-        fs.pushWorkbenchUndo();
-        moved = true;
-      }
-      fs.updateActiveWbItem((prev) => {
-        const target = prev.annotations.find((a) => a.id === ann.id);
-        if (target) {
-          target.x = Math.round(ox + dx);
-          target.y = Math.round(oy + dy);
-        }
-        return prev;
-      });
-    };
-    const onUp = () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
+  const startAnnMove = (ann: DataChartOverlayAnnotation) => (event: React.PointerEvent) => {
+    startAnnotationOverlayDrag({
+      event,
+      ann,
+      itemKey: item.key,
+      zoom,
+      onSelectDom,
+      onSelectAnn,
+      pushUndo: fs.pushWorkbenchUndo,
+      updateItem: fs.updateActiveWbItem,
+      cleanupRef: activeDragCleanupRef,
+    });
   };
 
   const onWheelRef = useRef(onZoomChange);
@@ -1395,13 +1531,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
   useEffect(() => {
     const vp = viewportRef.current;
     if (!vp) return;
-    const onNativeWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      const factor = e.deltaY < 0 ? 1.09 : 1 / 1.09;
-      onWheelRef.current(Math.max(0.4, Math.min(2.4, Number(((zoomRef.current || 1) * factor).toFixed(2)))));
-    };
-    vp.addEventListener("wheel", onNativeWheel, { passive: false });
-    return () => vp.removeEventListener("wheel", onNativeWheel);
+    return bindNonPassiveWheelZoom(vp, () => zoomRef.current, (next) => onWheelRef.current(next), 0.4, 2.4);
   }, [viewportRef]);
 
   return (
@@ -1472,7 +1602,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
                 title={item.title}
                 srcDoc={srcDocHtml}
                 onLoad={handleIframeLoad}
-                sandbox="allow-same-origin allow-scripts"
+                sandbox="allow-same-origin"
                 style={{
                   width: artW,
                   height: artH,
@@ -1543,45 +1673,26 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
             {/* Optional vector overlay annotations floating cleanly above the live HTML artboard */}
             {item.annotations.length > 0 && (
               <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-                {item.annotations.map((ann) => {
-                  const isSel = selectedAnnId === ann.id;
-                  const col = ann.color || tokens.slots[0].solid;
-                  return (
-                    <div
-                      key={ann.id}
-                      onPointerDown={startAnnMove(ann)}
-                      style={{
-                        position: "absolute",
-                        left: ann.x,
-                        top: ann.y,
-                        width: ann.w || 168,
-                        minHeight: ann.h || 38,
-                        pointerEvents: "auto",
-                        cursor: "move",
-                        borderRadius: 8,
-                        padding: "5px 9px",
-                        border: ann.kind === "highlight" ? `1.6px dashed ${col}` : `1.5px solid ${col}`,
-                        background: ann.bg || (ann.kind === "highlight" ? "rgba(37,99,235,0.08)" : "rgba(255,255,255,0.96)"),
-                        color: "#0F172A",
-                        fontSize: ann.fontSize || 12,
-                        fontWeight: 600,
-                        boxShadow: isSel && !editingStyle ? "0 0 0 2px #2563EB" : "0 2px 8px rgba(15,23,42,0.10)",
-                        display: "flex",
-                        flexDirection: "column",
-                        justifyContent: "center",
-                        gap: 2,
-                      }}
-                    >
-                      <span>{ann.text}</span>
-                      {ann.formula && (
-                        <span
-                          style={{ fontSize: Math.max(10, (ann.fontSize || 12) - 1) }}
-                          dangerouslySetInnerHTML={{ __html: renderMathHtml(ann.formula) }}
-                        />
-                      )}
-                    </div>
-                  );
-                })}
+                {item.annotations.map((ann) => (
+                  <div
+                    key={ann.id}
+                    onPointerDown={startAnnMove(ann)}
+                    style={computeOverlayAnnotationStyle(
+                      ann,
+                      diagramTokens.slots[0].solid,
+                      selectedAnnId === ann.id,
+                      editingStyle,
+                    )}
+                  >
+                    <span>{ann.text}</span>
+                    {ann.formula && (
+                      <span
+                        style={{ fontSize: Math.max(10, (ann.fontSize || 12) - 1) }}
+                        dangerouslySetInnerHTML={{ __html: renderMathHtml(ann.formula) }}
+                      />
+                    )}
+                  </div>
+                ))}
               </div>
             )}
           </div>

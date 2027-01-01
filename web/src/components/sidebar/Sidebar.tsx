@@ -11,6 +11,14 @@ import { Icon, type IconName } from "../common/Icon";
 import { ThemePopover } from "./ThemePopover";
 import { UpdatePopover } from "./UpdatePopover";
 
+function fmtSidebarCreatedAt(iso?: string): string {
+  if (!iso) return "";
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return iso.slice(5, 16).replace("T", " ");
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(dt.getMonth() + 1)}-${pad(dt.getDate())} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+}
+
 export function Sidebar({ collapse }: { collapse: () => void }) {
   const {
     view,
@@ -18,7 +26,7 @@ export function Sidebar({ collapse }: { collapse: () => void }) {
     navOrder,
     sidebarWidth,
     works,
-    activeWorkId,
+    activeWork,
     selectWork,
     detachedPanels,
     settingsOpen,
@@ -168,24 +176,27 @@ export function Sidebar({ collapse }: { collapse: () => void }) {
 
       <div className="recent-list" id="recent-works-list">
         {works.map((w) => {
-          const isCur = view === "workbench" && w.id === activeWorkId;
+          const isCur = view === "workbench" && w.id === activeWork.id;
+          const unitSt = w.unitStates?.[w.currentStage];
+          const createdLabel = fmtSidebarCreatedAt(w.createdAt);
           return (
             <button
               key={w.id}
               type="button"
               className={`recent-item${isCur ? " active" : ""}`}
               data-open-work={w.id}
+              aria-current={isCur ? "page" : undefined}
               title={`${w.name} · ${w.contestLabel} · ${w.id}`}
               onClick={() => {
                 if (suppressNextClickRef.current) return;
                 selectWork(w.id);
               }}
             >
-              <span className={`lamp ${statusInfo(w.status).lamp}`} style={{ flexShrink: 0 }} />
+              <span className={`lamp ${statusInfo(w.status, unitSt?.status, unitSt?.repairRounds).lamp}`} style={{ flexShrink: 0 }} />
               <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1, gap: 1 }}>
                 <span className="truncate" style={{ lineHeight: 1.35 }}>{w.name}</span>
-                <span className="muted" style={{ fontSize: 10.5, lineHeight: 1.3, fontWeight: 400 }}>
-                  {w.contestLabel}{w.createdAt ? ` · ${w.createdAt.slice(5, 16).replace("T", " ")}` : ""}
+                <span className="muted truncate" style={{ fontSize: 10.5, lineHeight: 1.3, fontWeight: 400 }}>
+                  {w.contestLabel}{createdLabel ? ` · ${createdLabel}` : ""}
                 </span>
               </div>
             </button>
@@ -260,7 +271,7 @@ export function SidebarRail({ expand }: { expand: () => void }) {
     setView,
     navOrder,
     works,
-    activeWorkId,
+    activeWork,
     selectWork,
     settingsOpen,
     openSettings,
@@ -268,6 +279,7 @@ export function SidebarRail({ expand }: { expand: () => void }) {
     theme,
     updateStatus,
     updateChecking,
+    suppressNextClickRef,
   } = useStudio();
   const [themePopOpen, setThemePopOpen] = useState(false);
   const [updatePopOpen, setUpdatePopOpen] = useState(false);
@@ -295,9 +307,13 @@ export function SidebarRail({ expand }: { expand: () => void }) {
               key={id}
               type="button"
               className={`rail-btn${view === id ? " active" : ""}`}
+              data-drop-figure-workbench={id === "figure-workbench" ? "1" : undefined}
               title={item.label}
               aria-label={item.label}
-              onClick={() => setView(id)}
+              onClick={() => {
+                if (suppressNextClickRef.current) return;
+                setView(id);
+              }}
             >
               <Icon name={item.icon} size={16} />
             </button>
@@ -306,18 +322,27 @@ export function SidebarRail({ expand }: { expand: () => void }) {
       </nav>
       <div className="rail-sep" />
       <div className="rail-recent" aria-label="最近作品">
-        {works.slice(0, 12).map((w) => (
-          <button
-            key={w.id}
-            type="button"
-            className={`rail-btn rail-work${view === "workbench" && w.id === activeWorkId ? " active" : ""}`}
-            title={w.name}
-            aria-label={w.name}
-            onClick={() => selectWork(w.id)}
-          >
-            <span className={`lamp ${statusInfo(w.status).lamp}`} />
-          </button>
-        ))}
+        {works.slice(0, 12).map((w) => {
+          const isCur = view === "workbench" && w.id === activeWork.id;
+          const unitSt = w.unitStates?.[w.currentStage];
+          return (
+            <button
+              key={w.id}
+              type="button"
+              className={`rail-btn rail-work${isCur ? " active" : ""}`}
+              data-open-work={w.id}
+              aria-current={isCur ? "page" : undefined}
+              title={w.name}
+              aria-label={w.name}
+              onClick={() => {
+                if (suppressNextClickRef.current) return;
+                selectWork(w.id);
+              }}
+            >
+              <span className={`lamp ${statusInfo(w.status, unitSt?.status, unitSt?.repairRounds).lamp}`} />
+            </button>
+          );
+        })}
       </div>
       <div className="rail-foot">
         <button
@@ -325,7 +350,12 @@ export function SidebarRail({ expand }: { expand: () => void }) {
           className={`rail-btn${settingsOpen ? " active" : ""}`}
           title="设置"
           aria-label="设置"
-          onClick={() => (settingsOpen ? closeSettings() : openSettings())}
+          onClick={() => {
+            setThemePopOpen(false);
+            setUpdatePopOpen(false);
+            if (settingsOpen) closeSettings();
+            else openSettings();
+          }}
         >
           <Icon name="settings" size={16} />
         </button>

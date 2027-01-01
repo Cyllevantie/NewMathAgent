@@ -11,7 +11,15 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from core.figures.html_export import HtmlExportResult, export_html_to_pdf
-from core.figures.palette_engine import derive_role_slot, hex_to_rgb, mix_hex, normalize_hex, relative_luminance, rgb_to_hex
+from core.figures.palette_engine import (
+    derive_role_slot,
+    hex_to_rgb,
+    mix_hex,
+    normalize_hex,
+    order_colors_for_diagram,
+    relative_luminance,
+    rgb_to_hex,
+)
 
 _NEUTRAL_HEXES = frozenset({
     "#000000", "#111827", "#0F172A", "#1E293B", "#334155", "#475569",
@@ -142,6 +150,9 @@ def parameterize_svg_palette(
         slot_refs.append((f"--c{idx}", role["solid"]))
         slot_refs.append((f"--c{idx}-tint", role["tint"]))
         slot_refs.append((f"--c{idx}-soft", role["soft"]))
+        slot_refs.append((f"--c{idx}-light", mix_hex(role["solid"], "#FFFFFF", 0.62)))
+        slot_refs.append((f"--c{idx}-mid", mix_hex(role["solid"], "#FFFFFF", 0.34)))
+        slot_refs.append((f"--c{idx}-dark", mix_hex(role["solid"], "#0F172A", 0.28)))
         slot_refs.append((f"--c{idx}-ink", role["ink"]))
 
     cmap_ramp = _sample_stops(cmap_stops or (), 64) if cmap_stops else []
@@ -259,14 +270,22 @@ def normalize_html_hardcoded_svg_colors(
     html_text: str,
     palette_colors: Sequence[str] | None = None,
     cmap_stops: Sequence[str] | None = None,
+    *,
+    diagram_role_order: bool = True,
 ) -> str:
     """Replace hardcoded chromatic hex colors inside inline <svg> blocks in an HTML figure with live palette CSS vars."""
     if not html_text or "<svg" not in html_text.lower():
         return html_text
 
+    eff_palette = (
+        order_colors_for_diagram(palette_colors)
+        if (diagram_role_order and palette_colors)
+        else palette_colors
+    )
+
     def _rewrite_svg(match: re.Match[str]) -> str:
         block = match.group(0)
-        updated, _ = parameterize_svg_palette(block, palette_colors=palette_colors, cmap_stops=cmap_stops)
+        updated, _ = parameterize_svg_palette(block, palette_colors=eff_palette, cmap_stops=cmap_stops)
         return updated
 
     return _SVG_BLOCK_RE.sub(_rewrite_svg, html_text)
@@ -393,6 +412,7 @@ def export_svg_to_pdf_and_png(
     annotations: Sequence[dict[str, Any]] | None = None,
     config_dir: Path | None = None,
     dpi: int = 220,
+    diagram_role_order: bool = False,
 ) -> HtmlExportResult:
     """Export an editable parameterized SVG (plus optional overlays) into true vector PDF + PNG via headless Chromium."""
     art_w, art_h = parse_svg_pixel_dimensions(svg_text)
@@ -436,4 +456,5 @@ def export_svg_to_pdf_and_png(
             dpi=dpi,
             preserve_html_height=False,
             run_dom_audit=False,
+            diagram_role_order=diagram_role_order,
         )

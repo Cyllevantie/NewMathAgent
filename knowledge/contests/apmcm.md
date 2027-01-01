@@ -18,13 +18,13 @@
 
 ## 结构与论证
 - 第 1 页 Summary → 第 2 页 Contents（两级即可）→ Introduction（Background / Restatement / Our Work + 路线图）→ Assumptions & Justifications → Notations（Symbol/Description/Unit 三线表）→ 按顶层任务分节的模型与求解 → Sensitivity/Error Analysis → Model Evaluation（Strengths / Limitations / Further Discussion）→ Memo/Letter（题面要求时）→ References → Appendix（A.1 demo、A.2 补充图、A.3 补充表、A.4 软件说明、A.5 代码清单，正文需引用）。
-- 每个任务闭环：问题分解 → 数据/参数来源（来源、时间窗、样本量、预处理、单位、率定）→ 模型选择理由 → 公式与物理/经济直觉 → 求解（算法、规模、收敛/最优间隙、约束/残差核验）→ 结果（数值+单位+基线）→ 本任务判断。写清递进模型的改进主线，并列模型要横向比较。
+- 每个任务闭环推进，按题型与论证需要设置内容化小节（覆盖数据与参数来源、模型选型对比、公式与物理/经济直觉、求解与残差核验、带单位与基线的量化结果及本任务判断，不套死固定工序小标题）；写清递进模型的改进主线，并列模型横向比较。
 - 假设 4–7 条：每条必须在同句/下一句给出理由（数据依据、机理或量级）、适用范围及正文使用位置，正文引用“Assumption N”；避免“数据真实可靠”类空假设。
-- 公式：从 `DERIVATION_LEDGER.md` 照抄；引出句以冒号结束、公式末无标点、紧跟“where …”段落定义新符号；用编号引用公式；不夸大证明/最优性（feasible ≠ best found ≠ proven optimal）。
+- 公式：从 `DERIVATION_LEDGER.md` 照抄；引出句以冒号结束、公式末标点全篇保持单一风格（属排版建议而非硬错）、紧跟“where …”段落定义新符号；用编号引用公式；不夸大证明/最优性（feasible ≠ best found ≠ proven optimal）。
 - 改编文献模型说明四件事：为何选、改了什么项/假设、增量价值、符号体系统一。
 - 灵敏度四步：扰动范围及现实理由 → 输出/决策的量化变化 → 机理/阈值/非单调性 → 决策后果与适用边界；独立报告数值/估计误差分析；至少一张有效图。
 - 图表：每图/表正文按编号引用并紧跟读图句（观察/趋势+数值/单位 → 解释/机理 → 含义），不能只写指针句；图注短名词短语，图题在下、表题在上，轴/图例/单位/误差带/样本范围齐全；附录图表必须正文引用。
-- 评价：优点 3–5 条挂钩指标、残差、基线增益、闭式性质或可复现性，且条数多于缺点；缺点写“忽略机理→量化/定性后果→失效范围→缓解/扩展”，禁 unfortunately / due to time constraints；Further Discussion 写具体扩展所需数据或数学修改。
+- 评价：优点挂钩指标、残差、基线增益、闭式性质或可复现性，不硬性要求优点条数多于缺点；缺点写“忽略机理→量化/定性后果→失效范围→缓解/扩展”，禁 unfortunately / due to time constraints；Further Discussion 写具体扩展所需数据或数学修改。
 - Memo/Letter（若要求）：TO/FROM Team #…/DATE/SUBJECT，4–6 段、零公式、面向决策者含动作/负责人/触发阈值/时间线/成本/收益/失效边界/KPI，数字与摘要正文一致，匿名落款。
 
 ## 语言与图表风格

@@ -174,6 +174,7 @@ export function FileViewerBody({ vw }: { vw: ViewerWindow }) {
   const [retry, setRetry] = useState(0);
   const current = activeWork.id === project;
   const owner = current ? activeWork : works.find((work) => work.id === project);
+  const isVirtualMdLink = Boolean(vw.fileId?.startsWith("mdlink-"));
   const file = remote ? owner?.files.find(f => f.artifactPath === path) : undefined;
   const version = file?.version || "";
   const viewName = entry || path;
@@ -215,7 +216,7 @@ export function FileViewerBody({ vw }: { vw: ViewerWindow }) {
         <button className="btn btn-sm" disabled={imageIndex === images.length-1} onClick={() => step(1)}>下一张</button>
       </div>}
     </div>}
-    {remote && current && !file ? <div className="file-viewer-hint">
+    {remote && current && !file && !isVirtualMdLink ? <div className="file-viewer-hint">
       {workspaceDetailStatus === "loading" ? "正在读取工作区文件…" : "原文件暂不可用。"}
     </div> :
       archive && !entry ? error ? <div className="file-viewer-error" role="alert">{error}

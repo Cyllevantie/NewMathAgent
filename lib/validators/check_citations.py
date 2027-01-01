@@ -17,6 +17,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from lib.utils.tex import strip_tex_comments
+
 CROSSREF = "https://api.crossref.org/works"
 USER_AGENT = "NewMathAgent/1.0 (citation-check)"
 DOI_RE = re.compile(r"10\.\d{4,9}/[^\s,;]+", re.IGNORECASE)
@@ -185,8 +187,9 @@ def check_query(raw: str, timeout: float) -> tuple[str, str, str]:
 
 
 def parse_bibitems(text: str) -> list[tuple[str, str]]:
+    cleaned = strip_tex_comments(text)
     items = []
-    for match in BIB_RE.finditer(text):
+    for match in BIB_RE.finditer(cleaned):
         key = match.group(1).strip()
         raw = " ".join(match.group(2).split())
         if key and raw:
@@ -246,7 +249,7 @@ def main(argv: list[str] | None = None) -> int:
     if not references.exists():
         print(f"找不到参考文献文件: {references}", file=sys.stderr)
         return 2
-    text = references.read_text(encoding="utf-8")
+    text = references.read_text(encoding="utf-8-sig", errors="replace")
     items = parse_bibitems(text)
     if not items:
         print(f"没有解析到 \\bibitem: {references}", file=sys.stderr)

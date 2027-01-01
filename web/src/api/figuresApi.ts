@@ -77,6 +77,15 @@ export interface FigureCandidatesResponse {
   sheet_url?: string;
 }
 
+export class FiguresApiHttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "FiguresApiHttpError";
+    this.status = status;
+  }
+}
+
 async function reqJson<T>(url: string, init?: RequestInit): Promise<T> {
   const resp = await fetch(url, {
     ...init,
@@ -93,7 +102,7 @@ async function reqJson<T>(url: string, init?: RequestInit): Promise<T> {
     } catch {
       // ignore non-json error bodies
     }
-    throw new Error(msg);
+    throw new FiguresApiHttpError(resp.status, msg);
   }
   return resp.json() as Promise<T>;
 }
@@ -252,14 +261,53 @@ export async function startFigureRegeneration(
   projectId: string,
   figId: string,
   payload: RegenerateFigurePayload,
+  signal?: AbortSignal,
 ): Promise<{ ok: boolean; job_id: string; status: string; elapsed_s: number }> {
   return reqJson<{ ok: boolean; job_id: string; status: string; elapsed_s: number }>(
     `/api/workspaces/${encodeURIComponent(projectId)}/figures/${encodeURIComponent(figId)}/regenerate/start`,
     {
       method: "POST",
       body: JSON.stringify(payload),
+      signal,
     },
   );
+}
+
+export interface PollRegenOptions {
+  signal?: AbortSignal;
+  pollIntervalMs?: number;
+  maxWaitMs?: number;
+  maxTransientErrors?: number;
+}
+
+function makeAbortError(): Error {
+  const err = new Error("图件重新生成轮询已取消。");
+  err.name = "AbortError";
+  return err;
+}
+
+function sleepAbortable(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.reject(makeAbortError());
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      globalThis.clearTimeout(timer);
+      reject(makeAbortError());
+    };
+    const timer = globalThis.setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+function isTransientPollError(err: unknown): boolean {
+  if (err instanceof FiguresApiHttpError) {
+    return err.status === 429 || err.status === 502 || err.status === 503 || err.status === 504;
+  }
+  if (err instanceof Error && err.name === "AbortError") return false;
+  // Network/connection drop (fetch TypeError, etc.)
+  return err instanceof TypeError;
 }
 
 export async function pollFigureRegenerationJob(
@@ -267,22 +315,44 @@ export async function pollFigureRegenerationJob(
   figId: string,
   jobId: string,
   onProgress?: (elapsedSec: number) => void,
+  signalOrOpts?: AbortSignal | PollRegenOptions,
 ): Promise<FigureCandidatesResponse & { ok: boolean; version?: FigureCandidateItem }> {
+  const opts: PollRegenOptions =
+    signalOrOpts && "aborted" in signalOrOpts ? { signal: signalOrOpts } : signalOrOpts || {};
+  const signal = opts.signal;
+  const pollIntervalMs = opts.pollIntervalMs ?? 1500;
+  const maxWaitMs = opts.maxWaitMs ?? 15 * 60 * 1000;
+  const maxTransientErrors = opts.maxTransientErrors ?? 5;
   const statusUrl = `/api/workspaces/${encodeURIComponent(projectId)}/figures/${encodeURIComponent(figId)}/regenerate/status/${encodeURIComponent(jobId)}`;
-  const maxWaitMs = 15 * 60 * 1000;
   const startWall = Date.now();
+  let consecutiveErrors = 0;
+
   while (Date.now() - startWall < maxWaitMs) {
-    await new Promise((resolve) => window.setTimeout(resolve, 1500));
-    const st = await reqJson<{
+    await sleepAbortable(pollIntervalMs, signal);
+    let st: {
       job_id: string;
       status: "running" | "done" | "error";
       elapsed_s: number;
       error?: string;
       result?: FigureCandidatesResponse & { ok: boolean; version?: FigureCandidateItem };
-    }>(statusUrl);
+    };
+    try {
+      st = await reqJson(statusUrl, signal ? { signal } : undefined);
+      consecutiveErrors = 0;
+    } catch (err) {
+      if (signal?.aborted || (err instanceof Error && err.name === "AbortError")) {
+        throw makeAbortError();
+      }
+      if (isTransientPollError(err) && consecutiveErrors < maxTransientErrors) {
+        consecutiveErrors += 1;
+        continue;
+      }
+      throw err;
+    }
     if (onProgress) onProgress(Math.round(st.elapsed_s || (Date.now() - startWall) / 1000));
-    if (st.status === "done" && st.result) {
-      return st.result;
+    if (st.status === "done") {
+      if (st.result) return st.result;
+      throw new Error(st.error || "重新生成已完成但未返回图件结果，请刷新历史绘图查看。");
     }
     if (st.status === "error") {
       throw new Error(st.error || "重新生成图件失败。");
@@ -297,8 +367,9 @@ export async function regenerateFigureVersion(
   payload: RegenerateFigurePayload,
   onProgress?: (elapsedSec: number) => void,
   onStarted?: (jobId: string) => void,
+  signal?: AbortSignal,
 ): Promise<FigureCandidatesResponse & { ok: boolean; version?: FigureCandidateItem }> {
-  const started = await startFigureRegeneration(projectId, figId, payload);
+  const started = await startFigureRegeneration(projectId, figId, payload, signal);
   if (onStarted) onStarted(started.job_id);
-  return pollFigureRegenerationJob(projectId, figId, started.job_id, onProgress);
+  return pollFigureRegenerationJob(projectId, figId, started.job_id, onProgress, signal);
 }

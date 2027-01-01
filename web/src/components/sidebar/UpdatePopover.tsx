@@ -32,6 +32,7 @@ export function UpdatePopover({ anchorEl, onClose }: UpdatePopoverProps) {
     checkForUpdates,
     applySystemUpdateNow,
     clearUpdateResult,
+    askConfirm,
   } = useStudio();
 
   const popRef = useRef<HTMLDivElement>(null);
@@ -52,10 +53,14 @@ export function UpdatePopover({ anchorEl, onClose }: UpdatePopoverProps) {
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
       if (popRef.current?.contains(t) || anchorEl?.contains(t)) return;
+      if (t instanceof Element && t.closest(".confirm-modal-backdrop")) return;
       onClose();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        if (document.querySelector(".confirm-modal-backdrop[role='dialog']")) return;
+        onClose();
+      }
     };
     document.addEventListener("mousedown", onDown);
     window.addEventListener("keydown", onKey);
@@ -72,7 +77,9 @@ export function UpdatePopover({ anchorEl, onClose }: UpdatePopoverProps) {
     }
   }, [checkForUpdates, updateChecking, updateStatus]);
 
-  const frontendRunningWorks = works.filter((w) => !w.isDemo && (w.status === "running" || Boolean(w.activeRunId)));
+  const frontendRunningWorks = works.filter(
+    (w) => !w.isDemo && (w.status === "running" || Boolean(w.activeRunId) || Boolean(w.activeOpId)),
+  );
   const backendActiveTasks = updateStatus?.active_tasks || [];
   const hasActiveTasks = backendActiveTasks.length > 0 || frontendRunningWorks.length > 0;
 
@@ -84,16 +91,20 @@ export function UpdatePopover({ anchorEl, onClose }: UpdatePopoverProps) {
   ).filter(Boolean);
 
   const handleApply = () => {
-    if (hasActiveTasks) return;
+    if (hasActiveTasks || updateApplying) return;
     const branch = updateStatus?.branch || "V3.0-zcode";
-    const ok = window.confirm(
-      `确认从 GitHub 分支「${branch}」拉取并原地更新吗？\n\n` +
-        `• 更新目录：${updateStatus?.install_dir || "当前项目目录"}\n` +
-        `• 自动完整保留：workspaces/（所有工作区）、config/（设置与模型卡片）、.env（所有密钥）\n` +
-        `• 若有未提交代码改动将先自动备份至 .nma_update_backups/`,
-    );
-    if (!ok) return;
-    void applySystemUpdateNow();
+    askConfirm({
+      title: `确认从 GitHub 分支「${branch}」原地更新？`,
+      body:
+        `更新目录：${updateStatus?.install_dir || "当前项目目录"}。` +
+        `自动完整保留 workspaces/（所有工作区）、config/（设置与模型卡片）、.env（所有密钥）；` +
+        `若有未提交代码改动将先自动备份至 .nma_update_backups/。`,
+      highlight: `分支 ${branch}${updateStatus?.remote_short_sha ? ` · ${updateStatus.remote_short_sha}` : ""}`,
+      okText: "确认更新",
+      onConfirm: () => {
+        void applySystemUpdateNow();
+      },
+    });
   };
 
   return (

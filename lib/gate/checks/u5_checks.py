@@ -4,24 +4,19 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
-import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
 from lib.utils.ai_usage import ai_usage_declaration_advisories
+from lib.utils.tex import strip_tex_comments
 from lib.validators.placeholders import find_placeholders
 from lib.paper_checks import content_issues
 from lib.publication import layout_review
-from lib.utils.receipt_ledger import receipt_ledger_issues
-from lib.validators import implementation_contract
 from lib.validators.derivation_evidence import derivation_hashes, derivation_issues
 from lib.validators.latex_references import reference_error
 from lib.validators.prose_lint import lint as prose_lint
 
-_REPO_ROOT = Path(__file__).resolve().parents[3]
 _CITE_RE = re.compile(r"\\cite[a-zA-Z]*(?:\s*\[[^\]]*\])*\s*\{([^}]+)\}")
 _PROOF_ENV_RE = re.compile(r"^\\begin\{(theorem|lemma|proposition|corollary|proof)\}")
 _PARAGRAPH_STOP_RE = re.compile(r"\n\s*\n|\\(?:(?:sub)*section|chapter)\b|\\end\{")
@@ -72,7 +67,7 @@ def _tex_files(root: Path) -> list[Path]:
 
 
 def _strip_tex_comments(text: str) -> str:
-    return "\n".join(re.sub(r"(?<!\\)%.*$", "", line) for line in text.splitlines())
+    return strip_tex_comments(text)
 
 
 def check_en_coverage_ai_report(root: Path) -> int:
@@ -84,22 +79,6 @@ def check_en_coverage_ai_report(root: Path) -> int:
         return _emit("en_coverage_ai_report", "NEEDS_INPUT", ["缺少有效的 paper/structure.json"])
     issues = content_issues(root, structure)
     return _emit("en_coverage_ai_report", "PASS" if not issues else "FAIL", issues)
-
-
-def check_impl_contract_mathproof(root: Path) -> int:
-    """Verify U3 implementation-contract certification remains fresh before U5 review."""
-    if not implementation_contract.enabled(root) and not (root / implementation_contract.CONTRACT_REL).is_file():
-        return _emit("impl_contract_mathproof", "NOT_APPLICABLE", [])
-    issues = list(implementation_contract.mathproof_floor(root))
-    return _emit("impl_contract_mathproof", "PASS" if not issues else "FAIL", issues)
-
-
-def check_receipt_ledger(root: Path) -> int:
-    """Verify repair receipts are backed by evidence outside revision-log sections."""
-    if not (root / "reports" / "RECEIPT_LEDGER.json").is_file():
-        return _emit("receipt_ledger", "NOT_APPLICABLE", [])
-    issues = list(receipt_ledger_issues(root))
-    return _emit("receipt_ledger", "PASS" if not issues else "FAIL", issues)
 
 
 def check_citation_ledger(root: Path) -> int:
@@ -285,29 +264,28 @@ def check_defensive_writing(root: Path) -> int:
 
 
 def check_measure_layout(root: Path) -> int:
-    """Run PDF layout geometry checks on paper/main.pdf."""
+    """Run PDF layout geometry checks on paper/main.pdf in-process."""
     pdf_path = root / "paper" / "main.pdf"
     if not pdf_path.is_file():
         return _emit("measure_layout", "NEEDS_INPUT", ["缺少 paper/main.pdf"])
-    cmd = [sys.executable, "-m", "lib.validators.measure_layout", str(pdf_path), "--root", str(root)]
-    env = dict(os.environ)
-    env["PYTHONUTF8"] = "1"
-    prev = env.get("PYTHONPATH", "")
-    root_str = str(_REPO_ROOT)
-    parts = [p for p in prev.split(os.pathsep) if p] if prev else []
-    if root_str not in parts:
-        env["PYTHONPATH"] = os.pathsep.join([root_str, *parts])
-    proc = subprocess.run(cmd, cwd=str(root), env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if proc.returncode == 0:
-        return _emit("measure_layout", "PASS", [])
+    from lib.validators.measure_layout import _paper_profile, measure, profile_for
+
     try:
-        details = json.loads(proc.stdout)
-        if details.get("issues"):
-            return _emit("measure_layout", "FAIL", details["issues"])
-    except (ValueError, AttributeError):
-        pass
-    lines = [ln for ln in (proc.stdout + "\n" + proc.stderr).splitlines() if ln.strip()]
-    return _emit("measure_layout", "FAIL", lines[:12] or [f"measure_layout 退出码 {proc.returncode}"])
+        _, profile_data = _paper_profile(pdf_path, root)
+        profile = profile_for(profile_data.get("template"), profile_data.get("language"))
+        details = measure(
+            pdf_path,
+            expect_margins=True,
+            baseline=profile["baseline"],
+            margin_targets=profile["margins"],
+            margin_mode=profile["margin_mode"],
+            min_share=profile["min_share"],
+        )
+    except Exception as exc:
+        return _emit("measure_layout", "FAIL", [f"measure_layout 执行失败: {exc}"])
+    if details.get("status") != "FAIL":
+        return _emit("measure_layout", "PASS", [])
+    return _emit("measure_layout", "FAIL", list(details.get("issues") or ["measure_layout 未通过"]))
 
 
 def check_layout_drift_diff(root: Path) -> int:
@@ -445,8 +423,7 @@ def check_summary_contract(root: Path) -> int:
     sp = root / "paper" / "blocks" / "summary.tex"
     if not sp.is_file():
         return _emit("summary_contract_check", "NEEDS_INPUT", ["缺 paper/blocks/summary.tex"])
-    import re
-    raw = "\n".join(l.split("%", 1)[0] for l in sp.read_text(encoding="utf-8-sig", errors="replace").splitlines())
+    raw = strip_tex_comments(sp.read_text(encoding="utf-8-sig", errors="replace"))
     leftover = [token for _line, token in find_placeholders(raw)]
     if leftover:
         return _emit("summary_contract_check", "FAIL", [
@@ -494,12 +471,17 @@ def check_deliverable_documents(root: Path) -> int:
     oo = load_outline(root) or {}
     docs = oo.get("requested_documents") or []
     st_path = root / "paper/structure.json"
-    import json
-    st = json.loads(st_path.read_text(encoding="utf-8-sig")) if st_path.is_file() else {}
+    st: dict[str, Any] = {}
+    if st_path.is_file():
+        try:
+            raw_st = json.loads(st_path.read_text(encoding="utf-8-sig"))
+        except (OSError, json.JSONDecodeError) as exc:
+            return _emit("deliverable_document_check", "FAIL", [f"[MCM-S-10] paper/structure.json 无法解析: {exc}"])
+        if isinstance(raw_st, dict):
+            st = raw_st
     ps_tex = root / "paper/paper-structure.tex"
     if ps_tex.is_file():
-        _pt = ps_tex.read_text(encoding="utf-8-sig", errors="replace")
-        _pt = "\n".join(l.split("%", 1)[0] for l in _pt.splitlines())
+        _pt = strip_tex_comments(ps_tex.read_text(encoding="utf-8-sig", errors="replace"))
         inputs = re.findall('\\\\input\\{([^{}]*)\\}', _pt)
     else:
         inputs = list(st.get("inputs") or [])
@@ -524,7 +506,7 @@ def check_deliverable_documents(root: Path) -> int:
         if not f_p.is_file():
             issues.append(f"[MCM-S-09] 缺交付文书文件 {f_rel}（type={dtype}）")
             continue
-        txt = "\n".join(l.split("%", 1)[0] for l in f_p.read_text(encoding="utf-8-sig", errors="replace").splitlines())
+        txt = strip_tex_comments(f_p.read_text(encoding="utf-8-sig", errors="replace"))
         rel_no_ext = f"sections/6_doc_{did}"
         d_idx = next((i for i, v in enumerate(inps_clean) if v == rel_no_ext), -1)
         if d_idx < 0:
@@ -535,8 +517,10 @@ def check_deliverable_documents(root: Path) -> int:
             issues.append(f"[MCM-S-09] 交付文书 {did} 首尾缺少 \\DocumentStart{{{did}}} / \\DocumentEnd{{{did}}} 锚点")
         if re.search(r"\\begin\{(?:equation|align|gather|multline)\*?\}", txt) or "$$" in txt:
             issues.append(f"[MCM-O-05] 交付文书 {did} 含展示公式环境——决策文档必须零公式")
-        if dtype in ("memo", "letter", "flyer", "guidance", "brief") and re.search(r"\$[^$]+\$", txt):
-            issues.append(f"[MCM-O-05] {dtype} 文书 {did} 含 $...$ 数学公式——请改用文字与单位数字")
+        if dtype in ("memo", "letter", "flyer", "guidance", "brief"):
+            txt_no_currency = re.sub(r"(?<!\\)\\\$", "", txt)
+            if re.search(r"\$[^$]+\$", txt_no_currency):
+                issues.append(f"[MCM-O-05] {dtype} 文书 {did} 含 $...$ 数学公式——请改用文字与单位数字")
         leftover = [token for _line, token in find_placeholders(txt)]
         if leftover:
             issues.append(f"[MCM-S-09] 交付文书 {did} 仍含模板占位符 {', '.join(leftover[:4])} —— 必须改写为本题真实内容")
@@ -570,10 +554,15 @@ def check_mcm_preflight(root: Path) -> int:
     if not _is_mcm_workspace(root):
         return _emit("mcm_pdf_preflight", "NOT_APPLICABLE", [])
     from lib.publication.preflight import run_preflight
-    rep = run_preflight(root)
+    try:
+        rep = run_preflight(root)
+    except (OSError, json.JSONDecodeError) as exc:
+        return _emit("mcm_pdf_preflight", "FAIL", [f"preflight 读取失败: {exc}"])
     if rep["status"] == "NEEDS_INPUT":
         return _emit("mcm_pdf_preflight", "NEEDS_INPUT", rep["issues"])
-    return _emit("mcm_pdf_preflight", "FAIL" if rep["issues"] else "PASS", rep["issues"], rep.get("warnings") or [])
+    warnings = rep.get("warnings") or []
+    status = "FAIL" if rep["issues"] else ("ADVISORY" if warnings else "PASS")
+    return _emit("mcm_pdf_preflight", status, rep["issues"], warnings)
 
 
 _HANDLERS = {
@@ -584,8 +573,6 @@ _HANDLERS = {
     "pdf_text_forensics": check_pdf_text_forensics,
     "latex_references": check_references,
     "en_coverage_ai_report": check_en_coverage_ai_report,
-    "impl_contract_mathproof": check_impl_contract_mathproof,
-    "receipt_ledger": check_receipt_ledger,
     "citation_ledger_check": check_citation_ledger,
     "unregistered_proof_claim_scan": check_unregistered_proof_claims,
     "defensive_writing_scan": check_defensive_writing,

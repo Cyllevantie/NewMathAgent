@@ -281,19 +281,22 @@ def resolve_effective_color_context(
         cleaned = [normalize_hex(str(c)) for c in custom_colors if str(c).strip()]
         if len(cleaned) >= 2:
             eff_custom_colors = cleaned
-    elif not req_pal and not fig_pal:
-        env_custom = _parse_json_hex_list(source_env.get("NMA_FIG_CUSTOM_COLORS")) if respect_env else None
-        if env_custom:
-            eff_custom_colors = env_custom
-        elif isinstance(ws_plan.get("custom_colors"), list) and len(ws_plan["custom_colors"]) >= 2:
-            eff_custom_colors = [normalize_hex(str(c)) for c in ws_plan["custom_colors"] if str(c).strip()]
-        elif (
-            use_ui_prefs
-            and not ws_pal
-            and isinstance(prefs.get("active_custom_colors"), list)
-            and len(prefs["active_custom_colors"]) >= 2
-        ):
-            eff_custom_colors = [normalize_hex(str(c)) for c in prefs["active_custom_colors"] if str(c).strip()]
+    else:
+        same_as_env_pal = bool(req_pal and env_pal and req_pal.lower() == env_pal.lower())
+        if not req_pal or same_as_env_pal:
+            env_custom = _parse_json_hex_list(source_env.get("NMA_FIG_CUSTOM_COLORS")) if respect_env else None
+            if env_custom:
+                eff_custom_colors = env_custom
+        if eff_custom_colors is None and not req_pal and not env_pal and not fig_pal:
+            if isinstance(ws_plan.get("custom_colors"), list) and len(ws_plan["custom_colors"]) >= 2:
+                eff_custom_colors = [normalize_hex(str(c)) for c in ws_plan["custom_colors"] if str(c).strip()]
+            elif (
+                use_ui_prefs
+                and not ws_pal
+                and isinstance(prefs.get("active_custom_colors"), list)
+                and len(prefs["active_custom_colors"]) >= 2
+            ):
+                eff_custom_colors = [normalize_hex(str(c)) for c in prefs["active_custom_colors"] if str(c).strip()]
 
     # 3) Alpha / lightness blend
     eff_alpha = 0.0
@@ -326,19 +329,22 @@ def resolve_effective_color_context(
         cleaned_stops = [normalize_hex(str(c)) for c in custom_cmap_stops if str(c).strip()]
         if len(cleaned_stops) >= 2:
             eff_custom_stops = cleaned_stops
-    elif not req_cmap and not fig_cmap:
-        env_stops = _parse_json_hex_list(source_env.get("NMA_FIG_CUSTOM_CMAP_STOPS")) if respect_env else None
-        if env_stops:
-            eff_custom_stops = env_stops
-        elif isinstance(ws_plan.get("custom_cmap_stops"), list) and len(ws_plan["custom_cmap_stops"]) >= 2:
-            eff_custom_stops = [normalize_hex(str(c)) for c in ws_plan["custom_cmap_stops"] if str(c).strip()]
-        elif (
-            use_ui_prefs
-            and not ws_cmap
-            and isinstance(prefs.get("active_custom_cmap_stops"), list)
-            and len(prefs["active_custom_cmap_stops"]) >= 2
-        ):
-            eff_custom_stops = [normalize_hex(str(c)) for c in prefs["active_custom_cmap_stops"] if str(c).strip()]
+    else:
+        same_as_env_cmap = bool(req_cmap and env_cmap and req_cmap.lower() == env_cmap.lower())
+        if not req_cmap or same_as_env_cmap:
+            env_stops = _parse_json_hex_list(source_env.get("NMA_FIG_CUSTOM_CMAP_STOPS")) if respect_env else None
+            if env_stops:
+                eff_custom_stops = env_stops
+        if eff_custom_stops is None and not req_cmap and not env_cmap and not fig_cmap:
+            if isinstance(ws_plan.get("custom_cmap_stops"), list) and len(ws_plan["custom_cmap_stops"]) >= 2:
+                eff_custom_stops = [normalize_hex(str(c)) for c in ws_plan["custom_cmap_stops"] if str(c).strip()]
+            elif (
+                use_ui_prefs
+                and not ws_cmap
+                and isinstance(prefs.get("active_custom_cmap_stops"), list)
+                and len(prefs["active_custom_cmap_stops"]) >= 2
+            ):
+                eff_custom_stops = [normalize_hex(str(c)) for c in prefs["active_custom_cmap_stops"] if str(c).strip()]
 
     tokens = derive_palette_tokens(
         eff_palette_id,
@@ -351,9 +357,10 @@ def resolve_effective_color_context(
     )
     pal = tokens["palette"]
     cm = tokens["cmap"]
+    is_native = eff_palette_id.lower() == "native"
     return EffectiveColorContext(
-        palette_id=str(pal.get("id") or eff_palette_id),
-        palette_name=str(pal.get("name") or eff_palette_id),
+        palette_id="native" if is_native else str(pal.get("id") or eff_palette_id),
+        palette_name="模板原色 (Native)" if is_native else str(pal.get("name") or eff_palette_id),
         colors=tuple(tokens["colors"]),
         raw_colors=tuple(tokens.get("raw_colors") or tokens["colors"]),
         alpha_pct=float(pal.get("alpha_pct") or eff_alpha),

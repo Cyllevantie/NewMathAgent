@@ -104,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
     smoke_result = None
     if args.action == "smoke":
         from .smoke import smoke
-        smoke_result = smoke(out_dir / "支持材料", python=sys.executable)
+        smoke_result = smoke(out_dir, python=sys.executable)
 
     result = report(
         work_root,

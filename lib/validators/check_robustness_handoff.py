@@ -7,15 +7,15 @@ import importlib
 import json
 import os
 import sys
-import uuid
 from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[2]
 if str(PROJECT) not in sys.path:
     sys.path.insert(0, str(PROJECT))
 
-from lib.visualization.evidence import path_in, sha, write_json
-from lib.visualization.provenance import _validated_lock
+from lib.utils.atomic_write import atomic_write_bytes
+from lib.utils.workspace_io import path_in, sha, write_json
+from lib.visualization.evidence import validated_lock as _validated_lock
 from lib.visualization.robustness_source import certify, declaration_issues
 from lib.validators.check_data_freeze import FREEZE_REL, SECTIONS, check as check_freeze
 
@@ -329,9 +329,7 @@ def write_freeze(root=PROJECT):
     except Exception:
         if published:
             if previous is not None:
-                temp = previous_path.with_name(previous_path.name + "." + uuid.uuid4().hex + ".tmp")
-                temp.write_bytes(previous)
-                temp.replace(previous_path)
+                atomic_write_bytes(previous_path, previous)
             elif previous_path.exists():
                 previous_path.unlink()
         raise

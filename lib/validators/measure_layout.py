@@ -46,7 +46,7 @@
     按字体（宋体）筛行会把「以数学为主的行」整行漏掉 —— 而那种行
     恰恰是最容易触发回退的，于是判据永远报 PASS（假阴性）。
 """
-import argparse, io, json, sys
+import argparse, json, sys
 from collections import Counter
 from pathlib import Path
 
@@ -128,54 +128,57 @@ def measure(pdf_path, expect_margins=True, baseline=NOMINAL_BASELINE,
     margin_targets = dict(margin_targets or MARGINS_MM)
     if margin_x_pt is None:
         margin_x_pt = margin_targets["left"] / PT2MM
-    doc = pymupdf.open(pdf_path)
     diffs = Counter()
     body_lines = 0
     left_edges = Counter()      # 行左边缘的众数 = 正文左边界（比最小值稳，见下）
     miny = 1e9
     maxx = maxy = -1e9
 
-    for pno in range(doc.page_count):
-        lines = []
-        for blk in doc[pno].get_text("dict")["blocks"]:
-            if blk.get("type") != 0:
-                continue
-            for line in blk["lines"]:
-                spans = [s for s in line["spans"] if s["text"].strip()]
-                if not spans:
+    with pymupdf.open(pdf_path) as doc:
+        page_count = doc.page_count
+        page_rect = doc[0].rect if page_count > 0 else None
+        for pno in range(page_count):
+            lines = []
+            for blk in doc[pno].get_text("dict")["blocks"]:
+                if blk.get("type") != 0:
                     continue
-                # 行基线 = 该行各 span 的 origin 的**众数**（按字符数加权）。
-                # 不能用 spans[0] 或「最长的 span」：行内的分式/上下标会各自成为一个
-                # span，其 origin 偏离真正基线好几个点（分子偏高、分母偏低），
-                # 直接取会被当成「行距」量出来 —— 会出现 0.1/3.2/5.0/35.8pt 这类伪值。
-                # 真正坐在基线上的是占字符最多的那一层，取加权众数即得。
-                votes = Counter()
-                for s in spans:
-                    votes[round(s["origin"][1], 2)] += len(s["text"].strip())
-                s0_y = votes.most_common(1)[0][0]
-                x0, y0, x1, y1 = line["bbox"]
-                lines.append((s0_y, x0))
-                # 页边距只统计**正文块**。带页眉的模板族把页眉与
-                # 横线排在版心上方、横线还向左伸出正文左边界 —— 直接取全场包围盒会把
-                # 「左 20.1mm / 上 11.6mm」量成页边距，是纯假阳性。
-                # 判据：整行都落在正文上边界之上的，一律是页眉，不计入。
-                if y1 * PT2MM >= TOP_BAND_MM:
-                    left_edges[round(x0 * PT2MM * 2) / 2] += 1     # 0.5mm 分辨率
-                    miny = min(miny, y0)
-                    maxx, maxy = max(maxx, x1), max(maxy, y1)
-        # 同页内按基线自上而下排序；「当前行贴左边界」= 与上一行同段
-        lines.sort()
-        for (y_prev, _), (y_cur, x_cur) in zip(lines, lines[1:]):
-            if abs(x_cur - margin_x_pt) > INDENT_TOL_PT:
-                continue                      # 段首行（缩进）→ 跨段，不计
-            d = round(y_cur - y_prev, 1)
-            if 0 < d < 60:
-                diffs[d] += 1
-        body_lines += len(lines)
+                for line in blk["lines"]:
+                    spans = [s for s in line["spans"] if s["text"].strip()]
+                    if not spans:
+                        continue
+                    # 行基线 = 该行各 span 的 origin 的**众数**（按字符数加权）。
+                    # 不能用 spans[0] 或「最长的 span」：行内的分式/上下标会各自成为一个
+                    # span，其 origin 偏离真正基线好几个点（分子偏高、分母偏低），
+                    # 直接取会被当成「行距」量出来 —— 会出现 0.1/3.2/5.0/35.8pt 这类伪值。
+                    # 真正坐在基线上的是占字符最多的那一层，取加权众数即得。
+                    votes = Counter()
+                    for s in spans:
+                        votes[round(s["origin"][1], 2)] += len(s["text"].strip())
+                    s0_y = votes.most_common(1)[0][0]
+                    x0, y0, x1, y1 = line["bbox"]
+                    lines.append((s0_y, x0))
+                    # 页边距只统计**正文块**。带页眉的模板族把页眉与
+                    # 横线排在版心上方、横线还向左伸出正文左边界 —— 直接取全场包围盒会把
+                    # 「左 20.1mm / 上 11.6mm」量成页边距，是纯假阳性。
+                    # 判据：整行都落在正文上边界之上的，一律是页眉，不计入。
+                    if y1 * PT2MM >= TOP_BAND_MM:
+                        left_edges[round(x0 * PT2MM * 2) / 2] += 1     # 0.5mm 分辨率
+                        miny = min(miny, y0)
+                        maxx, maxy = max(maxx, x1), max(maxy, y1)
+            # 同页内按基线自上而下排序；「当前行贴左边界」= 与上一行同段
+            lines.sort()
+            for (y_prev, _), (y_cur, x_cur) in zip(lines, lines[1:]):
+                if abs(x_cur - margin_x_pt) > INDENT_TOL_PT:
+                    continue                      # 段首行（缩进）→ 跨段，不计
+                d = round(y_cur - y_prev, 1)
+                if 0 < d < 60:
+                    diffs[d] += 1
+            body_lines += len(lines)
 
     if not diffs:
-        return {"status": "FAIL", "reason": "未采到段内相邻行（可能全是标题/公式/表格）",
-                "pages": doc.page_count}
+        reason = "未采到段内相邻行（可能全是标题/公式/表格）"
+        return {"status": "FAIL", "reason": reason, "issues": [reason],
+                "pages": page_count}
 
     total = sum(diffs.values())
     # 判据用「**规范值 19.9pt 的占比**」，不是「众数是不是 19.9」。
@@ -189,7 +192,7 @@ def measure(pdf_path, expect_margins=True, baseline=NOMINAL_BASELINE,
         nominal_share = nominal_cnt / total
     main_val, main_cnt = diffs.most_common(1)[0]
     squeezed = {str(v): c for v, c in diffs.items() if v < main_val - SQUEEZE_TOL}
-    page = doc[0].rect
+    page = page_rect
     # left 取**众数**而不是最小值：代码附录的 listings 行号（numbers=left）会排到正文
     # 左边界之外几个毫米，取最小值会把「左 20.1mm」量成页边距。
     # 正文续行占绝对多数，众数即真正的版心左边界。
@@ -220,7 +223,7 @@ def measure(pdf_path, expect_margins=True, baseline=NOMINAL_BASELINE,
 
     return {
         "status": "FAIL" if issues else "PASS",
-        "pages": doc.page_count,
+        "pages": page_count,
         "baseline_target_pt": baseline,
         "baseline_min_share": min_share,
         "margin_mode": margin_mode,
@@ -283,11 +286,15 @@ def main():
                      margin_targets=profile["margins"],
                      margin_mode=profile["margin_mode"],
                      min_share=profile["min_share"])
+    payload = json.dumps(result, ensure_ascii=False, indent=2)
     if args.json:
-        io.open(args.json, "w", encoding="utf-8", newline="\n").write(
-            json.dumps(result, ensure_ascii=False, indent=2))
-    io.open(1, "w", encoding="utf-8", errors="replace").write(
-        json.dumps(result, ensure_ascii=False, indent=2) + "\n")
+        with open(args.json, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(payload)
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+    sys.stdout.write(payload + "\n")
     return 1 if result["status"] == "FAIL" else 0
 
 

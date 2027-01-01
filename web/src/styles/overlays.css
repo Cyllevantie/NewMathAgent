@@ -7,8 +7,6 @@
   z-index: var(--z-floating, 80);
 }
 .ps-panel-stack, .ps-viewer-stack { position: absolute; inset: 0; pointer-events: none; }
-.ps-panel-stack { z-index: 0; }
-.ps-viewer-stack { z-index: 1; }
 .ps-win {
   position: fixed;
   pointer-events: auto;
@@ -854,8 +852,8 @@
   box-shadow: var(--shadow-sm);
 }
 .badge-figure {
-  background: rgba(168, 85, 247, 0.12);
-  color: #7e22ce;
+  background: var(--badge-purple-bg);
+  color: var(--badge-purple-fg);
   border: 1px solid rgba(168, 85, 247, 0.3);
 }
 .settings-group-sep {
@@ -1023,10 +1021,15 @@
 }
 
 .theme-popover-menu {
-  width: 286px !important;
+  width: 312px;
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
   padding: 12px !important;
   transform-origin: bottom left;
   animation: dynamicMenuOpen 0.26s cubic-bezier(0.22, 1.28, 0.36, 1);
+}
+@media (max-height: 560px) {
+  .theme-popover-menu { max-height: 62vh; }
 }
 .theme-pop-header {
   display: flex;

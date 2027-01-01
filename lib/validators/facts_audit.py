@@ -9,6 +9,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from lib.utils.tex import strip_tex_comments
+
 _NUM_RE = re.compile(r"(?<![A-Za-z0-9_.])(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?![A-Za-z0-9_])")
 HIGH_PARAMETER_COUNT = 20
 
@@ -59,7 +61,7 @@ def _extract_paper_numbers(paper_dir: Path) -> tuple[list[float], set[str]]:
         if tex.name == "result-values.tex" or {"base", "_base"}.intersection(tex.parts):
             continue
         text = tex.read_text(encoding="utf-8-sig", errors="replace")
-        cleaned = "\n".join(re.sub(r"(?<!\\)%.*$", "", ln) for ln in text.splitlines())
+        cleaned = strip_tex_comments(text)
         keys.update(re.findall(r"\\ResultValue\s*\{([A-Za-z][A-Za-z0-9_.-]*)\}", cleaned))
         for m in _NUM_RE.finditer(cleaned):
             try:

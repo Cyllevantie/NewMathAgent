@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pymupdf
 
-from lib.visualization.evidence import path_in
+from lib.utils.workspace_io import path_in
 
 
 def _normalize(text: str) -> str:

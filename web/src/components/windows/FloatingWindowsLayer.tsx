@@ -161,9 +161,8 @@ export function FloatingWindowsLayer() {
                 : vw.kind === "figure" ? <FigureViewerBody vw={vw} /> : <FileViewerBody vw={vw} />}
             </FloatingWindowFrame>
           );})}
+        <FigureCandidatesModal />
       </div>
-
-      <FigureCandidatesModal />
     </div>
   );
 }

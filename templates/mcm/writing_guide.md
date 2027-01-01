@@ -29,6 +29,6 @@ Generate `work/paper/outline.json` first and run `python -m lib.paper_structure 
 
 ## 4. Gate flow (every FAIL has level & location)
 
-- **Write phase**: `python -m lib.gate --step U5 --phase write` runs `outline_check`, `check_skeleton`, `paper_structure` check, `summary_contract_check`, `deliverable_document_check`, `prose_lint` (hard fails on Chinglish/defensive/internal words, unclosed Summary, generic model headings; advisories on style/word counts) and citation/result checks.
+- **Write phase**: `python -m lib.gate run --step U5 --phase write` runs `outline_check`, `check_skeleton`, `paper_structure` check, `summary_contract_check`, `deliverable_document_check`, `prose_lint` (hard fails on Chinglish/defensive/internal words, unclosed Summary, generic model headings; advisories on style/word counts) and citation/result checks.
 - **Layout & early PDF preflight**: after XeLaTeX compilation via `mcp_compile_tex(precompile_fix=True)`, run `lib/publication/preflight.py` (gate `mcm_pdf_preflight`) — catches Summary >1 page, References >1 project-policy page, >25 counted pages, CJK/placeholders/`??`, metadata leaks and missing `fma-doc` anchors BEFORE final publication.
 - **Language style**: do not use crude word blacklists (`Firstly`, `only`, `robust` are allowed); judge sentence quality by whether claims carry numbers/baselines/reasons, verb strength (`suggest < indicate < show < prove`) and precision (`percent` vs `percentage points`, `estimated` vs `observed`, `correlation` vs `causation`).

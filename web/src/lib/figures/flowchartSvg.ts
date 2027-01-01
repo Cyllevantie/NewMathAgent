@@ -150,14 +150,34 @@ export function renderSceneToSvg(
   const inkPrimary = useCssVars ? `var(--ink-primary, ${tokens.neutral.inkPrimary})` : tokens.neutral.inkPrimary;
   const inkMuted = useCssVars ? `var(--ink-muted, ${tokens.neutral.inkMuted})` : tokens.neutral.inkMuted;
   const bg = useCssVars ? `var(--canvas-bg, ${scene.canvas?.bg || "#FFFFFF"})` : scene.canvas?.bg || "#FFFFFF";
-  const arrEnd = `${mp}_end`;
-  const arrStart = `${mp}_start`;
+  const edgeColors: string[] = [wire];
+  for (const e of scene.edges || []) {
+    if (e.hidden) continue;
+    const stroke = e.color || wire;
+    if (!edgeColors.includes(stroke)) edgeColors.push(stroke);
+  }
+  const markerIdsForColor = (col: string): { end: string; start: string } => {
+    const idx = edgeColors.indexOf(col);
+    if (idx <= 0) return { end: `${mp}_end`, start: `${mp}_start` };
+    return { end: `${mp}_end_${idx}`, start: `${mp}_start_${idx}` };
+  };
+
+  const markerDefs = edgeColors
+    .map((col, idx) => {
+      const endId = idx === 0 ? `${mp}_end` : `${mp}_end_${idx}`;
+      const startId = idx === 0 ? `${mp}_start` : `${mp}_start_${idx}`;
+      const safeCol = esc(col);
+      return (
+        `<marker id="${endId}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1.5 L8.8,5 L1,8.5 z" fill="${safeCol}"/></marker>` +
+        `<marker id="${startId}" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M9,1.5 L1.2,5 L9,8.5 z" fill="${safeCol}"/></marker>`
+      );
+    })
+    .join("");
 
   const out: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">`,
     "<defs>",
-    `<marker id="${arrEnd}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1.5 L8.8,5 L1,8.5 z" fill="${wire}"/></marker>`,
-    `<marker id="${arrStart}" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M9,1.5 L1.2,5 L9,8.5 z" fill="${wire}"/></marker>`,
+    markerDefs,
     "</defs>",
     `<rect x="0" y="0" width="${w}" height="${h}" rx="6" fill="${bg}"/>`,
   ];
@@ -189,9 +209,10 @@ export function renderSceneToSvg(
     const geom = computeEdgePath(e, nodeMap);
     if (!geom) continue;
     const stroke = e.color || wire;
+    const mids = markerIdsForColor(stroke);
     const dash = e.dashed ? ' stroke-dasharray="5 4"' : "";
-    const me = e.arrow === "end" || e.arrow === "both" || !e.arrow ? ` marker-end="url(#${arrEnd})"` : "";
-    const ms = e.arrow === "both" ? ` marker-start="url(#${arrStart})"` : "";
+    const me = e.arrow === "end" || e.arrow === "both" || !e.arrow ? ` marker-end="url(#${mids.end})"` : "";
+    const ms = e.arrow === "both" ? ` marker-start="url(#${mids.start})"` : "";
     out.push(
       `<path d="${geom.d}" fill="none" stroke="${stroke}" stroke-width="${(e.sw || 1.6).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"${dash}${ms}${me}/>`,
     );

@@ -507,7 +507,7 @@ def test_figure_redesign_v5_mechanism_tikz_serif_contour_density_and_vision_cred
     figs = {f["fig_id"]: f for f in dp["plan"]["figures"]}
     assert figs["fig_mech_cyl"]["kind"] == "mechanism"
     assert figs["fig_mech_cyl"]["execution_policy"] == "mechanism_dual_vector_scored"
-    assert set(figs["fig_mech_cyl"]["eligible_engines"]) == {"python", "tikz"}
+    assert set(figs["fig_mech_cyl"]["eligible_engines"]) == {"python", "tikz", "svg25d"}
     assert figs["fig_sparse_bar"]["width_mm"] < 140.0  # Single-hero density gate shrunk sparse single bar
     assert figs["fig_m3"]["panel_spec"] != "2x2"  # Broke 3-in-a-row 2x2 monotony
 
@@ -661,7 +661,8 @@ def test_migrated_sci_topjournal_726_templates_and_flowchart_formula_restraint()
     mech_tk_p = build_mechanism_tikz_prompt(
         topic="圆柱径向控制体机理", section="model", caption="机理图", context_text="PDE", width_mm=160.0, color_ctx=color_ctx
     )
-    assert "formula walls" in mech_py_p.lower() and "formula walls" in mech_tk_p.lower()
+    assert ("formula-wall" in mech_py_p.lower() or "formula wall" in mech_py_p.lower()) and "equation walls" in mech_py_p.lower()
+    assert "formula walls" in mech_tk_p.lower() and "equation walls" in mech_tk_p.lower()
 
     # 6) AST recipe extractor keeps build_figure/main layout code on long sci_* scripts
     from core.figures.plan_contract import _extract_recipe_code_for_bundle

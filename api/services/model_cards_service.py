@@ -2,15 +2,22 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+import json
 import logging
+from pathlib import Path
+import stat
 import threading
 import uuid
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlparse
 
 from api.local_access import validate_provider_url
 from api.services.env_store import delete_secrets, mask_secret, read_secret_with_origin, write_secrets
-from api.services.profile_transaction import save_profile_transaction
+from api.services.profile_transaction import (
+    save_profile_transaction,
+    sync_workspace_card_profile_transaction,
+)
 from api.services.provider_credentials import (
     API_KEY_NAME,
     API_SCOPE_NAME,
@@ -31,35 +38,140 @@ from core.contracts.schemas import (
     ProviderConfig,
     utc_now_iso,
 )
-from core.contracts.state_io import load_validated_json, save_validated_json
+from core.contracts.state_io import (
+    CorruptStateFileError,
+    atomic_write_bytes,
+    backup_corrupt_file,
+    load_validated_json,
+    save_validated_json,
+)
 from core.runner.profile_router import (
     load_model_profile,
     resolve_model_capabilities,
-    save_workspace_model_profile,
 )
 from core.runner.provider_credentials import card_env_var_names
 from core.workspace.paths import WorkspacePaths
-from lib.utils.env_file import read_env_value
 
 logger = logging.getLogger(__name__)
 _CARDS_LOCK = threading.RLock()
 
 _VALID_EFFORTS: set[str] = {"disabled", "enabled", "low", "medium", "high", "xhigh", "max"}
-_ALL_PROFILE_SLOTS: tuple[str, ...] = (
-    "primary",
-    "chat",
-    "U1",
-    "U2",
-    "U3",
-    "U4",
-    "U5",
-    "artist_1",
-    "artist_2",
-    "artist_3",
-    "artist_4",
-    "vision",
-    "visionSecondary",
+
+
+@dataclass(frozen=True)
+class _SlotSpec:
+    """Declarative descriptor for one ModelProfile slot bound to a reusable model card."""
+
+    slot: str
+    kind: Literal["primary", "chat", "unit", "artist", "vision", "vision_secondary"]
+    provider_id: str = ""
+    extra_secret_key: str = ""
+
+
+_SLOT_SPEC_LIST: tuple[_SlotSpec, ...] = (
+    _SlotSpec("primary", "primary", provider_id="primary"),
+    _SlotSpec("chat", "chat", provider_id="chat"),
+    _SlotSpec("U1", "unit", provider_id="u1"),
+    _SlotSpec("U2", "unit", provider_id="u2"),
+    _SlotSpec("U3", "unit", provider_id="u3"),
+    _SlotSpec("U4", "unit", provider_id="u4"),
+    _SlotSpec("U5", "unit", provider_id="u5"),
+    _SlotSpec("artist_1", "artist", provider_id="artist_1"),
+    _SlotSpec("artist_2", "artist", provider_id="artist_2"),
+    _SlotSpec("artist_3", "artist", provider_id="artist_3"),
+    _SlotSpec("artist_4", "artist", provider_id="artist_4"),
+    _SlotSpec("vision", "vision", extra_secret_key="VISION_API_KEY"),
+    _SlotSpec("visionSecondary", "vision_secondary", extra_secret_key="VISION_SECONDARY_API_KEY"),
 )
+_SLOT_SPECS: dict[str, _SlotSpec] = {spec.slot: spec for spec in _SLOT_SPEC_LIST}
+_ALL_PROFILE_SLOTS: tuple[str, ...] = tuple(spec.slot for spec in _SLOT_SPEC_LIST)
+
+
+def _get_slot_provider_cfg(profile: ModelProfile, spec: _SlotSpec) -> ProviderConfig | None:
+    if spec.kind == "primary":
+        return profile.provider
+    if spec.kind == "chat":
+        return profile.chat_subagent_provider
+    if spec.kind == "unit":
+        return profile.unit_model_overrides.get(spec.slot)  # type: ignore[arg-type]
+    if spec.kind == "artist":
+        return profile.figure_artist_overrides.get(spec.slot)
+    return None
+
+
+def _set_slot_provider_cfg(profile: ModelProfile, spec: _SlotSpec, prov: ProviderConfig) -> None:
+    if spec.kind == "primary":
+        profile.provider = prov
+    elif spec.kind == "chat":
+        profile.chat_subagent_provider = prov
+        profile.chat_subagent_model = prov.model_id
+    elif spec.kind == "unit":
+        profile.unit_model_overrides[spec.slot] = prov  # type: ignore[index]
+    elif spec.kind == "artist":
+        profile.figure_artist_overrides[spec.slot] = prov
+
+
+def _card_to_provider_cfg(spec: _SlotSpec, card: ModelCard, *, include_caps: bool = True) -> ProviderConfig:
+    return ProviderConfig(
+        id=spec.provider_id or spec.slot.lower(),
+        api_type=card.api_type,  # type: ignore[arg-type]
+        base_url=card.base_url,
+        model_id=card.model_id,
+        max_output_tokens=card.max_output_tokens,
+        supported_levels_override=list(card.supported_levels_override) if include_caps else [],
+        effort_mapping=dict(card.effort_mapping) if include_caps else {},
+    )
+
+
+def _slot_endpoint_triple(profile: ModelProfile, slot: str, *, effective: bool = True) -> tuple[str, str, str] | None:
+    """Return (api_type, normalized_url_lower, model_id) for any of the 13 slots, or None if inactive/unset."""
+    spec = _SLOT_SPECS.get(slot)
+    if spec is None:
+        return None
+    if spec.kind == "vision":
+        if effective and not profile.vision.enabled:
+            return None
+        if effective and profile.vision.use_primary_provider:
+            p = profile.provider
+            return (p.api_type, _norm_url(p.base_url).lower(), p.model_id.strip())
+        return (
+            (profile.vision.api_type or "openai-chat-completions").strip(),
+            _norm_url(profile.vision.base_url).lower(),
+            profile.vision.model_id.strip(),
+        )
+    if spec.kind == "vision_secondary":
+        if effective and (not profile.vision.secondary_model_id.strip() or not profile.vision.secondary_base_url.strip()):
+            return None
+        return (
+            (profile.vision.secondary_api_type or "openai-chat-completions").strip(),
+            _norm_url(profile.vision.secondary_base_url).lower(),
+            profile.vision.secondary_model_id.strip(),
+        )
+    if not effective:
+        cur = _get_slot_provider_cfg(profile, spec)
+        if cur is None:
+            return None
+        return (cur.api_type, _norm_url(cur.base_url).lower(), cur.model_id.strip())
+    if spec.kind == "primary":
+        p = profile.provider
+        return (p.api_type, _norm_url(p.base_url).lower(), p.model_id.strip())
+    if spec.kind == "chat" and not profile.chat_subagent_provider and not profile.chat_subagent_model.strip():
+        return None
+    if spec.kind == "unit" and spec.slot not in (profile.unit_model_overrides or {}):
+        return None
+    if spec.kind == "artist" and spec.slot not in (profile.figure_artist_overrides or {}):
+        return None
+    p = effective_slot_provider(profile, spec.slot)
+    return (p.api_type, _norm_url(p.base_url).lower(), p.model_id.strip())
+
+
+def _fill_missing_card_capabilities(prov: ProviderConfig | None, card: ModelCard) -> None:
+    if prov is None:
+        return
+    if card.supported_levels_override and not prov.supported_levels_override:
+        prov.supported_levels_override = list(card.supported_levels_override)
+    if card.effort_mapping and not prov.effort_mapping:
+        prov.effort_mapping = dict(card.effort_mapping)
 
 
 def _normalize_card_kind(_card_kind: str | None = None, _api_type: str = "") -> CardKind:
@@ -100,25 +212,62 @@ def _sanitize_supported_levels(raw: list[str] | None) -> list[str]:
     return out
 
 
+def _is_legacy_image_gen_card(card: Any) -> bool:
+    if not isinstance(card, dict):
+        return False
+    api_type = str(card.get("apiType") or card.get("api_type") or "").strip()
+    card_kind = str(card.get("cardKind") or card.get("card_kind") or "general").strip()
+    return api_type in ("openai-images", "google-gemini-image") or card_kind == "image_gen"
+
+
+def _snapshot_file(path: Path) -> tuple[bytes, int] | None:
+    try:
+        return path.read_bytes(), stat.S_IMODE(path.stat().st_mode)
+    except FileNotFoundError:
+        return None
+
+
+def _restore_file_best_effort(path: Path, snapshot: tuple[bytes, int] | None) -> None:
+    try:
+        if snapshot is None:
+            path.unlink(missing_ok=True)
+            return
+        content, mode = snapshot
+        atomic_write_bytes(path, content, mode=mode)
+    except OSError:
+        logger.warning("Failed to restore rollback snapshot for %s", path, exc_info=True)
+
+
 def load_model_cards_store(paths: AppPaths) -> ModelCardStore:
-    """Load config/model_cards.json (silently skipping any legacy removed image_gen cards)."""
+    """Load config/model_cards.json, migrating legacy removed image_gen cards before validation."""
     if not paths.model_cards_file.is_file():
         return ModelCardStore()
     try:
+        raw_text = paths.model_cards_file.read_text(encoding="utf-8-sig")
+        raw = json.loads(raw_text)
+    except (OSError, ValueError):
         return load_validated_json(paths.model_cards_file, ModelCardStore, default_factory=ModelCardStore)
-    except Exception:
-        # Backward compatibility: gracefully drop any legacy openai-images / google-gemini-image cards on disk
-        import json
 
-        raw = json.loads(paths.model_cards_file.read_text(encoding="utf-8-sig"))
-        kept = [
-            c
-            for c in (raw.get("cards") or [])
-            if isinstance(c, dict)
-            and str(c.get("apiType") or c.get("api_type") or "") not in ("openai-images", "google-gemini-image")
-            and str(c.get("cardKind") or c.get("card_kind") or "general") != "image_gen"
-        ]
-        return ModelCardStore.model_validate({"schemaVersion": raw.get("schemaVersion", 1), "cards": kept})
+    if isinstance(raw, dict) and isinstance(raw.get("cards"), list):
+        raw_cards = raw["cards"]
+        if any(_is_legacy_image_gen_card(c) for c in raw_cards):
+            kept = [c for c in raw_cards if not _is_legacy_image_gen_card(c)]
+            migrated_payload = dict(raw)
+            migrated_payload["cards"] = kept
+            try:
+                migrated = ModelCardStore.model_validate(migrated_payload)
+            except ValueError as exc:
+                backup = backup_corrupt_file(paths.model_cards_file)
+                logger.exception("Corrupt state file %s (backup=%s)", paths.model_cards_file, backup)
+                raise CorruptStateFileError(paths.model_cards_file, backup_path=backup, cause=exc) from exc
+            try:
+                with _CARDS_LOCK:
+                    save_model_cards_store(migrated, paths)
+            except OSError:
+                logger.warning("Failed to persist migrated model_cards.json without legacy image_gen cards", exc_info=True)
+            return migrated
+
+    return load_validated_json(paths.model_cards_file, ModelCardStore, default_factory=ModelCardStore)
 
 
 def save_model_cards_store(store: ModelCardStore, paths: AppPaths) -> None:
@@ -310,50 +459,12 @@ def _compute_slot_usage(cards: list[ModelCard], profile: ModelProfile) -> dict[s
     by_id = {c.id: c for c in cards}
     slot_refs = getattr(profile, "slot_card_ids", None) or {}
 
-    def _slot_triple(slot: str) -> tuple[str, str, str] | None:
-        if slot == "vision":
-            if not profile.vision.enabled:
-                return None
-            if profile.vision.use_primary_provider:
-                p = profile.provider
-                return (p.api_type, _norm_url(p.base_url).lower(), p.model_id.strip())
-            return (
-                (profile.vision.api_type or "openai-chat-completions").strip(),
-                _norm_url(profile.vision.base_url).lower(),
-                profile.vision.model_id.strip(),
-            )
-        if slot == "visionSecondary":
-            if not profile.vision.secondary_model_id.strip() or not profile.vision.secondary_base_url.strip():
-                return None
-            return (
-                (profile.vision.secondary_api_type or "openai-chat-completions").strip(),
-                _norm_url(profile.vision.secondary_base_url).lower(),
-                profile.vision.secondary_model_id.strip(),
-            )
-        if slot == "primary":
-            p = profile.provider
-            return (p.api_type, _norm_url(p.base_url).lower(), p.model_id.strip())
-        if slot == "chat":
-            if not profile.chat_subagent_provider and not profile.chat_subagent_model.strip():
-                return None
-            p = effective_slot_provider(profile, "chat")
-            return (p.api_type, _norm_url(p.base_url).lower(), p.model_id.strip())
-        if slot.startswith("artist_"):
-            if slot not in (profile.figure_artist_overrides or {}):
-                return None
-            p = effective_slot_provider(profile, slot)
-            return (p.api_type, _norm_url(p.base_url).lower(), p.model_id.strip())
-        if slot not in (profile.unit_model_overrides or {}):
-            return None
-        p = effective_slot_provider(profile, slot)
-        return (p.api_type, _norm_url(p.base_url).lower(), p.model_id.strip())
-
     for slot in _ALL_PROFILE_SLOTS:
         explicit_cid = str(slot_refs.get(slot) or "").strip()
         if explicit_cid and explicit_cid in by_id:
             usage[explicit_cid].append(slot)
             continue
-        triple = _slot_triple(slot)
+        triple = _slot_endpoint_triple(profile, slot, effective=True)
         if not triple or not triple[1] or not triple[2]:
             continue
         for c in cards:
@@ -460,9 +571,17 @@ def create_model_card(
             updated_at=now,
         )
         kn, sn = card_env_var_names(cid)
-        write_secrets({kn: resolved_key, sn: scope}, paths)
-        store.cards.append(card)
-        save_model_cards_store(store, paths)
+        cards_snapshot = _snapshot_file(paths.model_cards_file)
+        env_snapshot = _snapshot_file(paths.env_file)
+        try:
+            write_secrets({kn: resolved_key, sn: scope}, paths)
+            store.cards.append(card)
+            save_model_cards_store(store, paths)
+        except Exception:
+            logger.exception("Model card create failed; restoring model_cards.json and .env snapshots")
+            _restore_file_best_effort(paths.env_file, env_snapshot)
+            _restore_file_best_effort(paths.model_cards_file, cards_snapshot)
+            raise
 
     profile = load_model_profile(paths)
     usage = _compute_slot_usage(store.cards, profile)
@@ -470,6 +589,60 @@ def create_model_card(
         "card": enrich_card(paths, card, usage.get(card.id, [])),
         "cards": [enrich_card(paths, c, usage.get(c.id, [])) for c in store.cards],
     }
+
+
+def _inject_slot_card_key(
+    profile: ModelProfile,
+    spec: _SlotSpec,
+    card: ModelCard,
+    card_key: str,
+    *,
+    route_api_keys: dict[str, str],
+    extra_secrets: dict[str, str],
+    primary_key_holder: list[str],
+    check_scope: bool = False,
+) -> None:
+    """Inject a card's bound key into the appropriate credential bucket when not already supplied."""
+    if not card_key:
+        return
+    card_scope = credential_scope(card.api_type, card.base_url) if check_scope else ""
+    if spec.kind == "primary":
+        if primary_key_holder[0]:
+            return
+        if check_scope and credential_scope(profile.provider.api_type, profile.provider.base_url) != card_scope:
+            return
+        primary_key_holder[0] = card_key
+    elif spec.kind in ("chat", "unit", "artist"):
+        if route_api_keys.get(spec.slot):
+            return
+        if check_scope:
+            prov = effective_slot_provider(profile, spec.slot)
+            if credential_scope(prov.api_type, prov.base_url) != card_scope:
+                return
+        route_api_keys[spec.slot] = card_key
+    elif spec.kind == "vision":
+        if extra_secrets.get(spec.extra_secret_key):
+            return
+        if check_scope and (
+            profile.vision.use_primary_provider
+            or not profile.vision.base_url.strip()
+            or credential_scope(profile.vision.api_type or "openai-chat-completions", profile.vision.base_url) != card_scope
+        ):
+            return
+        extra_secrets[spec.extra_secret_key] = card_key
+    elif spec.kind == "vision_secondary":
+        if extra_secrets.get(spec.extra_secret_key):
+            return
+        if check_scope and (
+            not profile.vision.secondary_base_url.strip()
+            or credential_scope(
+                profile.vision.secondary_api_type or "openai-chat-completions",
+                profile.vision.secondary_base_url,
+            )
+            != card_scope
+        ):
+            return
+        extra_secrets[spec.extra_secret_key] = card_key
 
 
 def _apply_card_to_profile_slot(
@@ -483,46 +656,31 @@ def _apply_card_to_profile_slot(
     primary_key_holder: list[str],
 ) -> None:
     """Update a slot's endpoint/capabilities from a card and inject its key when not overridden."""
-    prov_cfg = ProviderConfig(
-        id=slot.lower() if slot != "primary" else "primary",
-        api_type=card.api_type,  # type: ignore[arg-type]
-        base_url=card.base_url,
-        model_id=card.model_id,
-        max_output_tokens=card.max_output_tokens,
-        supported_levels_override=list(card.supported_levels_override),
-        effort_mapping=dict(card.effort_mapping),
-    )
-    if slot == "primary":
-        profile.provider = prov_cfg
-        if card_key and not primary_key_holder[0]:
-            primary_key_holder[0] = card_key
-    elif slot == "chat":
-        profile.chat_subagent_model = card.model_id
-        profile.chat_subagent_provider = prov_cfg
-        if card_key and not route_api_keys.get("chat"):
-            route_api_keys["chat"] = card_key
-    elif slot in ("U1", "U2", "U3", "U4", "U5"):
-        profile.unit_model_overrides[slot] = prov_cfg  # type: ignore[index]
-        if card_key and not route_api_keys.get(slot):
-            route_api_keys[slot] = card_key
-    elif slot in ("artist_1", "artist_2", "artist_3", "artist_4"):
-        profile.figure_artist_overrides[slot] = prov_cfg
-        if card_key and not route_api_keys.get(slot):
-            route_api_keys[slot] = card_key
-    elif slot == "vision":
+    spec = _SLOT_SPECS.get(slot)
+    if spec is None:
+        return
+    if spec.kind in ("primary", "chat", "unit", "artist"):
+        _set_slot_provider_cfg(profile, spec, _card_to_provider_cfg(spec, card, include_caps=True))
+    elif spec.kind == "vision":
         profile.vision.enabled = True
         profile.vision.use_primary_provider = False
         profile.vision.api_type = card.api_type
         profile.vision.base_url = card.base_url
         profile.vision.model_id = card.model_id
-        if card_key and not extra_secrets.get("VISION_API_KEY"):
-            extra_secrets["VISION_API_KEY"] = card_key
-    elif slot == "visionSecondary":
+    elif spec.kind == "vision_secondary":
         profile.vision.secondary_api_type = card.api_type
         profile.vision.secondary_base_url = card.base_url
         profile.vision.secondary_model_id = card.model_id
-        if card_key and not extra_secrets.get("VISION_SECONDARY_API_KEY"):
-            extra_secrets["VISION_SECONDARY_API_KEY"] = card_key
+    _inject_slot_card_key(
+        profile,
+        spec,
+        card,
+        card_key,
+        route_api_keys=route_api_keys,
+        extra_secrets=extra_secrets,
+        primary_key_holder=primary_key_holder,
+        check_scope=False,
+    )
 
 
 def update_model_card(
@@ -590,59 +748,90 @@ def update_model_card(
             created_at=existing.created_at,
             updated_at=utc_now_iso(),
         )
-        write_secrets({kn: active_key, sn: new_scope}, paths)
-        store.cards[idx] = updated
-        save_model_cards_store(store, paths)
+        cards_snapshot = _snapshot_file(paths.model_cards_file)
+        env_snapshot = _snapshot_file(paths.env_file)
+        profile_snapshot = _snapshot_file(paths.model_profile_file)
+        profile_touched = False
+        workspace_snapshots: list[tuple[Path, tuple[bytes, int] | None, Path, tuple[bytes, int] | None]] = []
+        try:
+            write_secrets({kn: active_key, sn: new_scope}, paths)
+            store.cards[idx] = updated
+            save_model_cards_store(store, paths)
 
-        # Sync any profile slots referencing this card so stage/artist/vision keys stay current.
-        profile = load_model_profile(paths)
-        slot_refs = dict(getattr(profile, "slot_card_ids", None) or {})
-        synced_slots = [slot for slot, ref in slot_refs.items() if ref == updated.id]
-        if synced_slots:
-            route_keys: dict[str, str] = {}
-            extra_secrets: dict[str, str] = {}
-            prim_holder = [""]
-            for slot in synced_slots:
-                _apply_card_to_profile_slot(
+            # Sync any profile slots referencing this card so stage/artist/vision keys stay current.
+            profile = load_model_profile(paths)
+            slot_refs = dict(getattr(profile, "slot_card_ids", None) or {})
+            synced_slots = [slot for slot, ref in slot_refs.items() if ref == updated.id]
+            if synced_slots:
+                route_keys: dict[str, str] = {}
+                extra_secrets: dict[str, str] = {}
+                prim_holder = [""]
+                for slot in synced_slots:
+                    _apply_card_to_profile_slot(
+                        profile,
+                        slot,
+                        updated,
+                        active_key,
+                        route_api_keys=route_keys,
+                        extra_secrets=extra_secrets,
+                        primary_key_holder=prim_holder,
+                    )
+                profile_touched = True
+                save_profile_transaction(
+                    paths,
                     profile,
-                    slot,
-                    updated,
-                    active_key,
+                    prim_holder[0],
                     route_api_keys=route_keys,
                     extra_secrets=extra_secrets,
-                    primary_key_holder=prim_holder,
                 )
-            save_profile_transaction(
-                paths,
-                profile,
-                prim_holder[0],
-                route_api_keys=route_keys,
-                extra_secrets=extra_secrets,
-            )
 
-        # Sync workspace profiles bound to the same card; otherwise they keep the stale endpoint/model
-        # while the card key has moved to the new endpoint scope, breaking auth for that project.
-        synced_workspaces: list[str] = []
-        for ws, ws_profile in _iter_workspace_profiles(paths):
-            ws_refs = dict(getattr(ws_profile, "slot_card_ids", None) or {})
-            ws_slots = [slot for slot, ref in ws_refs.items() if ref == updated.id]
-            if not ws_slots:
-                continue
-            ws_route_keys: dict[str, str] = {}
-            ws_extra_secrets: dict[str, str] = {}
-            ws_primary_holder = [""]
-            for slot in ws_slots:
-                _apply_card_to_profile_slot(
+            # Sync workspace profiles bound to the same card; otherwise they keep the stale endpoint/model
+            # while the card key has moved to the new endpoint scope, breaking auth for that project.
+            synced_workspaces: list[str] = []
+            for ws, ws_profile in _iter_workspace_profiles(paths):
+                ws_refs = dict(getattr(ws_profile, "slot_card_ids", None) or {})
+                ws_slots = [slot for slot, ref in ws_refs.items() if ref == updated.id]
+                if not ws_slots:
+                    continue
+                workspace_snapshots.append(
+                    (
+                        ws.model_profile_json,
+                        _snapshot_file(ws.model_profile_json),
+                        ws.env_file,
+                        _snapshot_file(ws.env_file),
+                    )
+                )
+                ws_route_keys: dict[str, str] = {}
+                ws_extra_secrets: dict[str, str] = {}
+                ws_primary_holder = [""]
+                for slot in ws_slots:
+                    _apply_card_to_profile_slot(
+                        ws_profile,
+                        slot,
+                        updated,
+                        active_key,
+                        route_api_keys=ws_route_keys,
+                        extra_secrets=ws_extra_secrets,
+                        primary_key_holder=ws_primary_holder,
+                    )
+                sync_workspace_card_profile_transaction(
+                    ws,
                     ws_profile,
-                    slot,
-                    updated,
-                    active_key,
+                    ws_primary_holder[0],
                     route_api_keys=ws_route_keys,
                     extra_secrets=ws_extra_secrets,
-                    primary_key_holder=ws_primary_holder,
                 )
-            save_workspace_model_profile(ws, ws_profile)
-            synced_workspaces.append(ws.root.name)
+                synced_workspaces.append(ws.root.name)
+        except Exception:
+            logger.exception("Model card update failed; restoring model_cards.json, .env, and profile snapshots")
+            for ws_prof_path, ws_prof_snap, ws_env_path, ws_env_snap in reversed(workspace_snapshots):
+                _restore_file_best_effort(ws_env_path, ws_env_snap)
+                _restore_file_best_effort(ws_prof_path, ws_prof_snap)
+            if profile_touched:
+                _restore_file_best_effort(paths.model_profile_file, profile_snapshot)
+            _restore_file_best_effort(paths.env_file, env_snapshot)
+            _restore_file_best_effort(paths.model_cards_file, cards_snapshot)
+            raise
 
     refreshed_profile = load_model_profile(paths)
     usage = _compute_slot_usage(store.cards, refreshed_profile)
@@ -661,32 +850,60 @@ def delete_model_card(paths: AppPaths, card_id: str) -> dict[str, Any]:
         target = next((c for c in store.cards if c.id == card_id), None)
         if target is None:
             raise KeyError(f"未找到模型卡片: {card_id}")
-        store.cards = [c for c in store.cards if c.id != card_id]
-        save_model_cards_store(store, paths)
+        cards_snapshot = _snapshot_file(paths.model_cards_file)
+        env_snapshot = _snapshot_file(paths.env_file)
+        profile_snapshot = _snapshot_file(paths.model_profile_file)
+        env_touched = False
+        profile_touched = False
+        workspace_snapshots: list[tuple[Path, tuple[bytes, int] | None, Path, tuple[bytes, int] | None]] = []
+        try:
+            store.cards = [c for c in store.cards if c.id != card_id]
+            save_model_cards_store(store, paths)
 
-        kn, sn = card_env_var_names(card_id)
-        delete_secrets({kn, sn}, paths)
+            kn, sn = card_env_var_names(card_id)
+            env_touched = True
+            delete_secrets({kn, sn}, paths)
 
-        profile = load_model_profile(paths)
-        slot_refs = dict(getattr(profile, "slot_card_ids", None) or {})
-        affected = [slot for slot, cid in slot_refs.items() if cid == card_id]
-        if affected:
-            for slot in affected:
-                slot_refs.pop(slot, None)
-            profile.slot_card_ids = slot_refs
-            save_profile_transaction(paths, profile)
+            profile = load_model_profile(paths)
+            slot_refs = dict(getattr(profile, "slot_card_ids", None) or {})
+            affected = [slot for slot, cid in slot_refs.items() if cid == card_id]
+            if affected:
+                for slot in affected:
+                    slot_refs.pop(slot, None)
+                profile.slot_card_ids = slot_refs
+                profile_touched = True
+                save_profile_transaction(paths, profile)
 
-        cleared_workspaces: list[str] = []
-        for ws, ws_profile in _iter_workspace_profiles(paths):
-            ws_refs = dict(getattr(ws_profile, "slot_card_ids", None) or {})
-            ws_affected = [slot for slot, cid in ws_refs.items() if cid == card_id]
-            if not ws_affected:
-                continue
-            for slot in ws_affected:
-                ws_refs.pop(slot, None)
-            ws_profile.slot_card_ids = ws_refs
-            save_workspace_model_profile(ws, ws_profile)
-            cleared_workspaces.extend(f"{ws.root.name}:{slot}" for slot in ws_affected)
+            cleared_workspaces: list[str] = []
+            for ws, ws_profile in _iter_workspace_profiles(paths):
+                ws_refs = dict(getattr(ws_profile, "slot_card_ids", None) or {})
+                ws_affected = [slot for slot, cid in ws_refs.items() if cid == card_id]
+                if not ws_affected:
+                    continue
+                workspace_snapshots.append(
+                    (
+                        ws.model_profile_json,
+                        _snapshot_file(ws.model_profile_json),
+                        ws.env_file,
+                        _snapshot_file(ws.env_file),
+                    )
+                )
+                for slot in ws_affected:
+                    ws_refs.pop(slot, None)
+                ws_profile.slot_card_ids = ws_refs
+                sync_workspace_card_profile_transaction(ws, ws_profile)
+                cleared_workspaces.extend(f"{ws.root.name}:{slot}" for slot in ws_affected)
+        except Exception:
+            logger.exception("Model card delete failed; restoring model_cards.json, .env, and profile snapshots")
+            for ws_prof_path, ws_prof_snap, ws_env_path, ws_env_snap in reversed(workspace_snapshots):
+                _restore_file_best_effort(ws_env_path, ws_env_snap)
+                _restore_file_best_effort(ws_prof_path, ws_prof_snap)
+            if profile_touched:
+                _restore_file_best_effort(paths.model_profile_file, profile_snapshot)
+            if env_touched:
+                _restore_file_best_effort(paths.env_file, env_snapshot)
+            _restore_file_best_effort(paths.model_cards_file, cards_snapshot)
+            raise
 
     refreshed_profile = load_model_profile(paths)
     usage = _compute_slot_usage(store.cards, refreshed_profile)
@@ -698,79 +915,38 @@ def delete_model_card(paths: AppPaths, card_id: str) -> dict[str, Any]:
     }
 
 
-def _apply_card_endpoint_to_profile_slot(profile: ModelProfile, slot: str, card: ModelCard, *, preserve_explicit: bool = False) -> None:
+def _apply_card_endpoint_to_profile_slot(
+    profile: ModelProfile,
+    slot: str,
+    card: ModelCard,
+    *,
+    preserve_explicit: bool = False,
+) -> None:
     """Align a referenced profile slot endpoint/model with its saved card (unless profile explicitly specifies a different model)."""
+    spec = _SLOT_SPECS.get(slot)
+    if spec is None:
+        return
     if preserve_explicit:
-        if slot == "vision":
-            cur = profile.vision
-        elif slot == "primary":
-            cur = profile.provider
-        elif slot == "chat":
-            cur = profile.chat_subagent_provider
-        elif slot in ("U1", "U2", "U3", "U4", "U5"):
-            cur = profile.unit_model_overrides.get(slot)  # type: ignore[arg-type]
-        else:
-            cur = profile.figure_artist_overrides.get(slot)
-        if cur is not None and (str(cur.model_id or "").strip() and str(cur.model_id).strip() != card.model_id.strip()):
+        cur_triple = _slot_endpoint_triple(profile, slot, effective=False)
+        if cur_triple is not None and cur_triple[2] and cur_triple[2] != card.model_id.strip():
             return
-    if slot == "primary":
-        profile.provider.api_type = card.api_type
-        profile.provider.base_url = card.base_url
-        profile.provider.model_id = card.model_id
-        return
-    if slot == "chat":
-        if profile.chat_subagent_provider is None:
-            profile.chat_subagent_provider = ProviderConfig(
-                id="chat",
-                api_type=card.api_type,
-                base_url=card.base_url,
-                model_id=card.model_id,
-                max_output_tokens=card.max_output_tokens,
-            )
+    if spec.kind in ("primary", "chat", "unit", "artist"):
+        existing = _get_slot_provider_cfg(profile, spec)
+        if existing is None:
+            _set_slot_provider_cfg(profile, spec, _card_to_provider_cfg(spec, card, include_caps=False))
         else:
-            profile.chat_subagent_provider.api_type = card.api_type
-            profile.chat_subagent_provider.base_url = card.base_url
-            profile.chat_subagent_provider.model_id = card.model_id
-        profile.chat_subagent_model = card.model_id
-        return
-    if slot in ("U1", "U2", "U3", "U4", "U5"):
-        ov = profile.unit_model_overrides.get(slot)  # type: ignore[arg-type]
-        if ov is None:
-            profile.unit_model_overrides[slot] = ProviderConfig(  # type: ignore[index]
-                id=slot.lower(),
-                api_type=card.api_type,
-                base_url=card.base_url,
-                model_id=card.model_id,
-                max_output_tokens=card.max_output_tokens,
-            )
-        else:
-            ov.api_type = card.api_type
-            ov.base_url = card.base_url
-            ov.model_id = card.model_id
-        return
-    if slot in ("artist_1", "artist_2", "artist_3", "artist_4"):
-        ov = profile.figure_artist_overrides.get(slot)
-        if ov is None:
-            profile.figure_artist_overrides[slot] = ProviderConfig(
-                id=slot,
-                api_type=card.api_type,
-                base_url=card.base_url,
-                model_id=card.model_id,
-                max_output_tokens=card.max_output_tokens,
-            )
-        else:
-            ov.api_type = card.api_type
-            ov.base_url = card.base_url
-            ov.model_id = card.model_id
-        return
-    if slot == "vision":
+            existing.api_type = card.api_type  # type: ignore[assignment]
+            existing.base_url = card.base_url
+            existing.model_id = card.model_id
+            if spec.kind == "chat":
+                profile.chat_subagent_model = card.model_id
+    elif spec.kind == "vision":
         profile.vision.enabled = True
         profile.vision.use_primary_provider = False
         profile.vision.api_type = card.api_type
         profile.vision.base_url = card.base_url
         profile.vision.model_id = card.model_id
-        return
-    if slot == "visionSecondary":
+    elif spec.kind == "vision_secondary":
         profile.vision.secondary_api_type = card.api_type
         profile.vision.secondary_base_url = card.base_url
         profile.vision.secondary_model_id = card.model_id
@@ -786,57 +962,16 @@ def hydrate_slot_card_capabilities(paths: AppPaths, profile: ModelProfile) -> Mo
     enriched = profile.model_copy(deep=True)
     for slot, raw_cid in slot_refs.items():
         card = by_id.get(str(raw_cid or "").strip())
-        if card is None:
+        spec = _SLOT_SPECS.get(slot)
+        if card is None or spec is None:
             continue
         _apply_card_endpoint_to_profile_slot(enriched, slot, card, preserve_explicit=False)
-        if slot == "primary":
-            if card.supported_levels_override and not enriched.provider.supported_levels_override:
-                enriched.provider.supported_levels_override = list(card.supported_levels_override)
-            if card.effort_mapping and not enriched.provider.effort_mapping:
-                enriched.provider.effort_mapping = dict(card.effort_mapping)
-        elif slot == "chat":
-            if enriched.chat_subagent_provider is None:
-                enriched.chat_subagent_provider = ProviderConfig(
-                    id="chat",
-                    api_type=card.api_type,
-                    base_url=card.base_url,
-                    model_id=card.model_id,
-                    max_output_tokens=card.max_output_tokens,
-                )
-            if card.supported_levels_override and not enriched.chat_subagent_provider.supported_levels_override:
-                enriched.chat_subagent_provider.supported_levels_override = list(card.supported_levels_override)
-            if card.effort_mapping and not enriched.chat_subagent_provider.effort_mapping:
-                enriched.chat_subagent_provider.effort_mapping = dict(card.effort_mapping)
-        elif slot in ("U1", "U2", "U3", "U4", "U5"):
-            ov = enriched.unit_model_overrides.get(slot)  # type: ignore[arg-type]
-            if ov is None:
-                ov = ProviderConfig(
-                    id=slot.lower(),
-                    api_type=card.api_type,
-                    base_url=card.base_url,
-                    model_id=card.model_id,
-                    max_output_tokens=card.max_output_tokens,
-                )
-                enriched.unit_model_overrides[slot] = ov  # type: ignore[index]
-            if card.supported_levels_override and not ov.supported_levels_override:
-                ov.supported_levels_override = list(card.supported_levels_override)
-            if card.effort_mapping and not ov.effort_mapping:
-                ov.effort_mapping = dict(card.effort_mapping)
-        elif slot in ("artist_1", "artist_2", "artist_3", "artist_4"):
-            ov = enriched.figure_artist_overrides.get(slot)
-            if ov is None:
-                ov = ProviderConfig(
-                    id=slot,
-                    api_type=card.api_type,
-                    base_url=card.base_url,
-                    model_id=card.model_id,
-                    max_output_tokens=card.max_output_tokens,
-                )
-                enriched.figure_artist_overrides[slot] = ov
-            if card.supported_levels_override and not ov.supported_levels_override:
-                ov.supported_levels_override = list(card.supported_levels_override)
-            if card.effort_mapping and not ov.effort_mapping:
-                ov.effort_mapping = dict(card.effort_mapping)
+        if spec.kind in ("primary", "chat", "unit", "artist"):
+            prov = _get_slot_provider_cfg(enriched, spec)
+            if prov is None:
+                prov = _card_to_provider_cfg(spec, card, include_caps=False)
+                _set_slot_provider_cfg(enriched, spec, prov)
+            _fill_missing_card_capabilities(prov, card)
     enriched.slot_card_ids = {
         slot: str(raw_cid).strip()
         for slot, raw_cid in slot_refs.items()
@@ -860,83 +995,33 @@ def resolve_slot_cards_for_profile_save(
 
     store = load_model_cards_store(paths)
     by_id = {c.id: c for c in store.cards}
-    next_primary = supplied_primary_key
+    primary_holder = [supplied_primary_key]
     next_routes = dict(route_api_keys)
     next_extra = dict(extra_secrets)
 
     valid_refs: dict[str, str] = {}
     for slot, raw_cid in slot_refs.items():
         cid = str(raw_cid or "").strip()
-        if not cid or cid not in by_id:
+        spec = _SLOT_SPECS.get(slot)
+        if not cid or cid not in by_id or spec is None:
             continue
         card = by_id[cid]
         card_key, card_bound = read_card_credential(paths, card, required=False)
         valid_refs[slot] = cid
         _apply_card_endpoint_to_profile_slot(profile, slot, card, preserve_explicit=True)
-        card_scope = credential_scope(card.api_type, card.base_url)
-
-        if slot == "primary":
-            if not next_primary and card_bound and credential_scope(profile.provider.api_type, profile.provider.base_url) == card_scope:
-                next_primary = card_key
-            if card.supported_levels_override and not profile.provider.supported_levels_override:
-                profile.provider.supported_levels_override = list(card.supported_levels_override)
-            if card.effort_mapping and not profile.provider.effort_mapping:
-                profile.provider.effort_mapping = dict(card.effort_mapping)
-        elif slot == "chat":
-            prov = effective_slot_provider(profile, "chat")
-            if not next_routes.get("chat") and card_bound and credential_scope(prov.api_type, prov.base_url) == card_scope:
-                next_routes["chat"] = card_key
-            if profile.chat_subagent_provider is not None:
-                if card.supported_levels_override and not profile.chat_subagent_provider.supported_levels_override:
-                    profile.chat_subagent_provider.supported_levels_override = list(card.supported_levels_override)
-                if card.effort_mapping and not profile.chat_subagent_provider.effort_mapping:
-                    profile.chat_subagent_provider.effort_mapping = dict(card.effort_mapping)
-        elif slot in ("U1", "U2", "U3", "U4", "U5"):
-            prov = effective_slot_provider(profile, slot)
-            if not next_routes.get(slot) and card_bound and credential_scope(prov.api_type, prov.base_url) == card_scope:
-                next_routes[slot] = card_key
-            ov = profile.unit_model_overrides.get(slot)  # type: ignore[arg-type]
-            if ov is not None:
-                if card.supported_levels_override and not ov.supported_levels_override:
-                    ov.supported_levels_override = list(card.supported_levels_override)
-                if card.effort_mapping and not ov.effort_mapping:
-                    ov.effort_mapping = dict(card.effort_mapping)
-        elif slot in ("artist_1", "artist_2", "artist_3", "artist_4"):
-            prov = effective_slot_provider(profile, slot)
-            if not next_routes.get(slot) and card_bound and credential_scope(prov.api_type, prov.base_url) == card_scope:
-                next_routes[slot] = card_key
-            ov = profile.figure_artist_overrides.get(slot)
-            if ov is not None:
-                if card.supported_levels_override and not ov.supported_levels_override:
-                    ov.supported_levels_override = list(card.supported_levels_override)
-                if card.effort_mapping and not ov.effort_mapping:
-                    ov.effort_mapping = dict(card.effort_mapping)
-        elif slot == "vision":
-            if (
-                not profile.vision.use_primary_provider
-                and not next_extra.get("VISION_API_KEY")
-                and card_bound
-                and profile.vision.base_url.strip()
-                and credential_scope(profile.vision.api_type or "openai-chat-completions", profile.vision.base_url) == card_scope
-            ):
-                next_extra["VISION_API_KEY"] = card_key
-        elif slot == "visionSecondary":
-            if (
-                not next_extra.get("VISION_SECONDARY_API_KEY")
-                and card_bound
-                and profile.vision.secondary_base_url.strip()
-                and credential_scope(
-                    profile.vision.secondary_api_type or "openai-chat-completions",
-                    profile.vision.secondary_base_url,
-                )
-                == card_scope
-            ):
-                next_extra["VISION_SECONDARY_API_KEY"] = card_key
+        if card_bound:
+            _inject_slot_card_key(
+                profile,
+                spec,
+                card,
+                card_key,
+                route_api_keys=next_routes,
+                extra_secrets=next_extra,
+                primary_key_holder=primary_holder,
+                check_scope=True,
+            )
+        if spec.kind in ("primary", "chat", "unit", "artist"):
+            _fill_missing_card_capabilities(_get_slot_provider_cfg(profile, spec), card)
 
     profile.slot_card_ids = valid_refs
-    # Keep vision key readable if already saved
-    if not next_extra.get("VISION_API_KEY") and not profile.vision.use_primary_provider:
-        existing_vis = read_env_value("VISION_API_KEY", paths.env_file, fallback_environ=False)
-        if existing_vis:
-            _ = existing_vis
-    return next_primary, next_routes, next_extra
+    return primary_holder[0], next_routes, next_extra

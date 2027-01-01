@@ -87,6 +87,44 @@ _DIAGRAM_FIGURE_REVIEW_PROMPT = (
 
 _FIGURE_REVIEW_PROMPT = _DATA_FIGURE_REVIEW_PROMPT
 
+_MECHANISM_PHYSICS_REVIEW_PROMPT = (
+    "You are a strict mathematical-physics and technical-illustration reviewer auditing a PHYSICAL / GEOMETRIC MECHANISM "
+    "FIGURE (including Flat-3D / 2.5D isometric vector schematics, cutaways, optical ray diagrams, and control-volume models).\n"
+    "Check BOTH physical/geometric plausibility against the provided topic & paper excerpt AND publication readability.\n"
+    "Report ONLY concrete, objective physical/geometric contradictions or hard readability defects in \"issues\" (verdict=\"fail\"); "
+    "do NOT fail for harmless stylistic taste or schematic (non-to-scale) proportions when dimensions are clearly labeled.\n"
+    "Check these 7 concrete failure classes:\n"
+    "1. `physics_direction_error`: Optical rays clearly violate reflection/refraction laws or the mirror normal is not perpendicular "
+    "to the mirror; shadow cast on the sunlit side; closed magnetic-flux or circulation loops do NOT form a continuous self-consistent "
+    "loop (e.g. both air gaps of a U-core + rail circuit pointing upward simultaneously violating div(B)=0, OR a zoomed air-gap inset "
+    "whose field arrows point opposite to the main loop passing through that same gap); heat/mass/current/fluid "
+    "flux arrows point opposite to the stated gradient or process; force/reaction vectors (+F_k / -F_k, gravity, thrust) float off the "
+    "acted body or contradict their upward/downward text label.\n"
+    "2. `geometry_occlusion_error`: Impossible 2.5D/3D occlusion, clipping, or Z-order stacking inversion (e.g., a spring, pillar, or "
+    "support sandwiched beneath an upper body like a car body drawn ON TOP OF / cutting across the upper body's front wall instead of "
+    "tucked cleanly underneath; cutaway inner core or piston rod floating on a mismatched perspective layer or colliding across unrelated "
+    "foreground parts; back objects drawn over foreground objects; flux loop broken/occluded by an unrelated component; light cone passing "
+    "straight through a solid receiver/barrier without truncation or shadow; base floating disconnected above its platform).\n"
+    "3. `perspective_topology_mismatch`: Conflicting viewpoints or broken ellipse foreshortening within one 2.5D scene, mismatched cutaway "
+    "walls vs outer shell contour, inconsistent dimension chains (e.g. drawn extents violating h + z_f = h_0), or inverted spatial topology "
+    "(e.g., $r=0$ center swapped with $r=R$ outer wall, or central tower drawn outside the stated field).\n"
+    "4. `symbol_callout_mismatch`: Leader line points to the wrong physical component, labeled symbol/units contradict the paper excerpt, "
+    "or coordinate axis direction contradicts the governing equations.\n"
+    "5. `flowchart_degeneration`: The figure degenerated into 3-5 generic rounded text cards connected by arrows instead of concrete "
+    "physical/geometric bodies, cutaways, rays, or field structures.\n"
+    "6. `legibility_defect`: Text or KaTeX math colliding with geometry/labels, clipped canvas borders, garbled math glyphs, or unreadable tiny text.\n"
+    "7. `formula_wall_clutter`: A standalone multi-line formula stack (>=3 stacked equations or bulleted derivation lines, whether boxed OR "
+    "unboxed, placed on the right, left, or bottom) eating large canvas area instead of complementary geometric/physical sub-views (such as a "
+    "zoomed 2D cross-section, local cutaway, or physical constraint schematic).\n"
+    "Return ONLY valid JSON with schema:\n"
+    '{"verdict": "pass" | "fail", '
+    '"issues": [{"code": "<short_snake_case>", "severity": "blocker" | "major", '
+    '"location": "<region>", "description": "<exact physical/geometric or readability fault>", '
+    '"fix_hint": "<concrete coordinate/layer/arrow edit>"}], '
+    '"notes": ["<optional non-blocking polish tip>"]}\n'
+    'If physically plausible and cleanly legible, return {"verdict": "pass", "issues": [], "notes": []}.'
+)
+
 _PDF_PAGE_REVIEW_PROMPT = (
     "You are a strict academic typesetting visual reviewer. Inspect this rendered paper page.\n"
     "Check for: overflow into margins, awkward blank half-pages, orphan headings at bottom edge, "
@@ -118,6 +156,8 @@ def select_vision_prompt(mode: str = "figure", track: str = "") -> str:
     t = (track or "").strip().lower()
     if m == "pdf_page":
         return _PDF_PAGE_REVIEW_PROMPT
+    if m == "mechanism_physics" or (m == "figure" and t in ("mechanism", "svg25d", "mechanism_svg25d")):
+        return _MECHANISM_PHYSICS_REVIEW_PROMPT
     if m == "diagram_figure" or (m == "figure" and t in ("html_katex", "diagram", "drawio", "tikz")):
         return _DIAGRAM_FIGURE_REVIEW_PROMPT
     return _DATA_FIGURE_REVIEW_PROMPT
@@ -485,7 +525,7 @@ def _extract_json_verdict(raw_text: str, *, truncated: bool = False) -> tuple[in
     return 0, issues
 
 
-def _call_anthropic_vision(
+def _invoke_vision_text(
     cfg: VisionEndpointConfig,
     image_b64: str,
     mime_type: str,
@@ -494,82 +534,67 @@ def _call_anthropic_vision(
     max_tokens: int = 2048,
     client: httpx.Client | None = None,
     sleep_fn: Callable[[float], None] = time.sleep,
-) -> tuple[int, list[dict[str, Any]]]:
+) -> tuple[int, str, bool]:
+    """Send one vision prompt to Anthropic or OpenAI-compatible API, handling reasoning models & 400 fallback.
+
+    Returns `(http_status_code, text, truncated)`.
+    """
     base = cfg.base_url.rstrip("/")
-    url = f"{base}/messages" if base.endswith("/v1") else f"{base}/v1/messages"
-    headers = {
-        "x-api-key": cfg.api_key,
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json",
-    }
-    payload: dict[str, Any] = {
-        "model": cfg.model_id,
-        "max_tokens": max_tokens,
-        "messages": [
-            {
-                "role": "user",
-                "content": [
-                    {
-                        "type": "image",
-                        "source": {"type": "base64", "media_type": mime_type, "data": image_b64},
-                    },
-                    {"type": "text", "text": prompt},
-                ],
-            }
-        ],
-    }
-    if (cfg.reasoning_effort or "").strip().lower() in ("", "none", "off", "disabled", "low"):
-        payload["thinking"] = {"type": "disabled"}
-    resp = _post_with_retry(
-        url,
-        headers=headers,
-        payload=payload,
-        timeout_s=cfg.timeout_s,
-        client=client,
-        cfg=cfg,
-        sleep_fn=sleep_fn,
-    )
-    if (
-        resp.status_code == 400
-        and "thinking" in payload
-        and "thinking" in (resp.text or "").lower()
-    ):
-        fallback_payload = {k: v for k, v in payload.items() if k != "thinking"}
+    disable_thinking = (cfg.reasoning_effort or "").strip().lower() in ("", "none", "off", "disabled", "low")
+
+    if cfg.api_type == "anthropic-messages":
+        url = f"{base}/messages" if base.endswith("/v1") else f"{base}/v1/messages"
+        headers = {
+            "x-api-key": cfg.api_key,
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+        }
+        payload: dict[str, Any] = {
+            "model": cfg.model_id,
+            "max_tokens": max_tokens,
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "image",
+                            "source": {"type": "base64", "media_type": mime_type, "data": image_b64},
+                        },
+                        {"type": "text", "text": prompt},
+                    ],
+                }
+            ],
+        }
+        if disable_thinking:
+            payload["thinking"] = {"type": "disabled"}
         resp = _post_with_retry(
-            url,
-            headers=headers,
-            payload=fallback_payload,
-            timeout_s=cfg.timeout_s,
-            client=client,
-            cfg=cfg,
-            sleep_fn=sleep_fn,
+            url, headers=headers, payload=payload, timeout_s=cfg.timeout_s, client=client, cfg=cfg, sleep_fn=sleep_fn
         )
-    if resp.status_code != 200:
-        return 2, [{"code": "vision_http_error", "severity": "info", "description": f"Vision endpoint HTTP {resp.status_code}."}]
-    data = resp.json()
-    blocks = data.get("content") if isinstance(data, dict) else []
-    text = "\n".join(str(b.get("text") or "") for b in blocks if isinstance(b, dict) and b.get("type") == "text")
-    truncated = isinstance(data, dict) and str(data.get("stop_reason") or "") == "max_tokens"
-    return _extract_json_verdict(text, truncated=truncated)
+        if resp.status_code == 400 and "thinking" in payload and "thinking" in (resp.text or "").lower():
+            fallback_payload = {k: v for k, v in payload.items() if k != "thinking"}
+            resp = _post_with_retry(
+                url,
+                headers=headers,
+                payload=fallback_payload,
+                timeout_s=cfg.timeout_s,
+                client=client,
+                cfg=cfg,
+                sleep_fn=sleep_fn,
+            )
+        if resp.status_code != 200:
+            return resp.status_code, "", False
+        data = resp.json()
+        blocks = data.get("content") if isinstance(data, dict) else []
+        text = "\n".join(str(b.get("text") or "") for b in blocks if isinstance(b, dict) and b.get("type") == "text")
+        truncated = isinstance(data, dict) and str(data.get("stop_reason") or "") == "max_tokens"
+        return 200, text, truncated
 
-
-def _call_openai_vision(
-    cfg: VisionEndpointConfig,
-    image_b64: str,
-    mime_type: str,
-    prompt: str,
-    *,
-    max_tokens: int = 2048,
-    client: httpx.Client | None = None,
-    sleep_fn: Callable[[float], None] = time.sleep,
-) -> tuple[int, list[dict[str, Any]]]:
-    base = cfg.base_url.rstrip("/")
     url = f"{base}/chat/completions" if base.endswith("/v1") else f"{base}/v1/chat/completions"
     headers = {
         "Authorization": f"Bearer {cfg.api_key}",
         "Content-Type": "application/json",
     }
-    payload: dict[str, Any] = {
+    payload = {
         "model": cfg.model_id,
         "max_tokens": max_tokens,
         "temperature": 0.0,
@@ -588,40 +613,18 @@ def _call_openai_vision(
     # Reasoning-capable OpenAI-compatible models (observed: LongCat-2.6-Flash-Preview and
     # deepseek-v4.1-flash-1214) spend the whole max_tokens budget on hidden thinking and return
     # truncated JSON unless thinking is explicitly disabled for low/off-effort vision review.
-    if (cfg.reasoning_effort or "").strip().lower() in ("", "none", "off", "disabled", "low"):
+    if disable_thinking:
         payload["thinking"] = {"type": "disabled"}
 
     resp = _post_with_retry(
-        url,
-        headers=headers,
-        payload=payload,
-        timeout_s=cfg.timeout_s,
-        client=client,
-        cfg=cfg,
-        sleep_fn=sleep_fn,
+        url, headers=headers, payload=payload, timeout_s=cfg.timeout_s, client=client, cfg=cfg, sleep_fn=sleep_fn
     )
-    # Retry once without provider-specific thinking control if the field is rejected (HTTP 400).
-    if (
-        resp.status_code == 400
-        and "thinking" in payload
-        and "thinking" in (resp.text or "").lower()
-    ):
+    if resp.status_code == 400 and "thinking" in payload and "thinking" in (resp.text or "").lower():
         payload = {k: v for k, v in payload.items() if k != "thinking"}
         resp = _post_with_retry(
-            url,
-            headers=headers,
-            payload=payload,
-            timeout_s=cfg.timeout_s,
-            client=client,
-            cfg=cfg,
-            sleep_fn=sleep_fn,
+            url, headers=headers, payload=payload, timeout_s=cfg.timeout_s, client=client, cfg=cfg, sleep_fn=sleep_fn
         )
-    # Retry once without reasoning_effort if provider rejects the field with HTTP 400.
-    if (
-        resp.status_code == 400
-        and "reasoning_effort" in payload
-        and "reasoning" in (resp.text or "").lower()
-    ):
+    if resp.status_code == 400 and "reasoning_effort" in payload and "reasoning" in (resp.text or "").lower():
         fallback_payload = {k: v for k, v in payload.items() if k != "reasoning_effort"}
         resp = _post_with_retry(
             url,
@@ -632,13 +635,12 @@ def _call_openai_vision(
             cfg=cfg,
             sleep_fn=sleep_fn,
         )
-
     if resp.status_code != 200:
-        return 2, [{"code": "vision_http_error", "severity": "info", "description": f"Vision endpoint HTTP {resp.status_code}."}]
+        return resp.status_code, "", False
     data = resp.json()
     choices = data.get("choices") if isinstance(data, dict) else []
     if not choices or not isinstance(choices[0], dict):
-        return 2, [{"code": "vision_empty_choices", "severity": "info", "description": "Vision response contained no choices."}]
+        return 204, "", False
     msg = choices[0].get("message") or {}
     content = msg.get("content")
     if isinstance(content, list):
@@ -646,6 +648,44 @@ def _call_openai_vision(
     else:
         text = str(content or "")
     truncated = str(choices[0].get("finish_reason") or "") == "length"
+    return 200, text, truncated
+
+
+def _call_anthropic_vision(
+    cfg: VisionEndpointConfig,
+    image_b64: str,
+    mime_type: str,
+    prompt: str,
+    *,
+    max_tokens: int = 2048,
+    client: httpx.Client | None = None,
+    sleep_fn: Callable[[float], None] = time.sleep,
+) -> tuple[int, list[dict[str, Any]]]:
+    status, text, truncated = _invoke_vision_text(
+        cfg, image_b64, mime_type, prompt, max_tokens=max_tokens, client=client, sleep_fn=sleep_fn
+    )
+    if status != 200:
+        return 2, [{"code": "vision_http_error", "severity": "info", "description": f"Vision endpoint HTTP {status}."}]
+    return _extract_json_verdict(text, truncated=truncated)
+
+
+def _call_openai_vision(
+    cfg: VisionEndpointConfig,
+    image_b64: str,
+    mime_type: str,
+    prompt: str,
+    *,
+    max_tokens: int = 2048,
+    client: httpx.Client | None = None,
+    sleep_fn: Callable[[float], None] = time.sleep,
+) -> tuple[int, list[dict[str, Any]]]:
+    status, text, truncated = _invoke_vision_text(
+        cfg, image_b64, mime_type, prompt, max_tokens=max_tokens, client=client, sleep_fn=sleep_fn
+    )
+    if status == 204:
+        return 2, [{"code": "vision_empty_choices", "severity": "info", "description": "Vision response contained no choices."}]
+    if status != 200:
+        return 2, [{"code": "vision_http_error", "severity": "info", "description": f"Vision endpoint HTTP {status}."}]
     return _extract_json_verdict(text, truncated=truncated)
 
 
@@ -691,6 +731,47 @@ def review_image_with_vision(
     except Exception as exc:
         logger.exception("Vision review request failed for %s", png_path.name)
         return 2, [{"code": "vision_request_error", "severity": "info", "description": f"Vision review unavailable: {type(exc).__name__}"}]
+
+
+def review_mechanism_physics_with_vision(
+    png_path: Path,
+    *,
+    topic: str = "",
+    paper_excerpt: str = "",
+    render_engine: str = "svg25d",
+    width_mm: float = 160.0,
+    config: VisionEndpointConfig | None = None,
+    app_paths: AppPaths | None = None,
+    ws: Any = None,
+    http_client: httpx.Client | None = None,
+    sleep_fn: Callable[[float], None] = time.sleep,
+) -> tuple[int, list[dict[str, Any]]]:
+    """Audit a physical/geometric mechanism figure (especially 2.5D SVG) for physical & geometric plausibility."""
+    if not png_path.is_file():
+        return 2, [{"code": "missing_png", "severity": "info", "description": f"PNG not found: {png_path}"}]
+
+    cfg = config or resolve_vision_config(app_paths, ws=ws)
+    if cfg is None:
+        return 2, [{"code": "vision_unconfigured", "severity": "info", "description": "Vision API endpoint/key not configured."}]
+
+    image_b64, mime_type = encode_image_for_vision(png_path)
+    meta_str = json.dumps(
+        {"topic": topic[:180], "render_engine": render_engine, "width_mm": width_mm},
+        ensure_ascii=False,
+    )
+    excerpt_block = f"\nPaper physics & symbols excerpt:\n{paper_excerpt[:2400]}" if paper_excerpt else ""
+    prompt = f"{_MECHANISM_PHYSICS_REVIEW_PROMPT}\nMetadata: {meta_str}{excerpt_block}"
+
+    try:
+        call = _call_anthropic_vision if cfg.api_type == "anthropic-messages" else _call_openai_vision
+        code, findings = call(cfg, image_b64, mime_type, prompt, client=http_client, sleep_fn=sleep_fn)
+        if code == 2 and any(item.get("code") == "vision_truncated" for item in findings):
+            prompt += "\nReturn only the complete required JSON. Keep descriptions concise. Omit optional polish notes."
+            return call(cfg, image_b64, mime_type, prompt, max_tokens=3600, client=http_client, sleep_fn=sleep_fn)
+        return code, findings
+    except Exception as exc:
+        logger.exception("Mechanism physics vision audit failed for %s", png_path.name)
+        return 2, [{"code": "vision_request_error", "severity": "info", "description": f"Physics review unavailable: {type(exc).__name__}"}]
 
 
 _PROOFREAD_FIDELITY_PROMPT = (
@@ -916,6 +997,7 @@ def score_figure_candidate_with_vision(
     topic: str = "",
     kind: str = "mechanism",
     render_engine: str = "python",
+    paper_excerpt: str = "",
     app_paths: AppPaths | None = None,
     ws: Any = None,
     config: VisionEndpointConfig | None = None,
@@ -929,57 +1011,33 @@ def score_figure_candidate_with_vision(
         return {"available": False, "visual_score": 0.0, "passed": False, "hard_defects": [], "notes": []}
 
     image_b64, mime_type = encode_image_for_vision(png_path, max_side=1600)
+    mech_clause = ""
+    if str(kind or "").strip().lower() == "mechanism":
+        mech_clause = (
+            "\nMechanism Physical & Geometric Plausibility Gate (MANDATORY): Verify ray/flux/force arrow directions "
+            "(including closed magnetic-flux loop continuity and action-reaction arrow labels), 2.5D/3D Z-order occlusion "
+            "and cutaway alignment (no spring/support clipping on top of an overhanging upper body), consistent perspective, "
+            "symbol-to-part leader accuracy, NO bulky >=3-line boxed/unboxed side or bottom formula wall, and that the "
+            "diagram is NOT a card-and-arrow flowchart. Put ANY clear physical/geometric contradiction, occlusion clipping "
+            "blunder, or heavy formula-wall clutter into \"hard_defects\" with verdict=\"fail\"."
+        )
+        if paper_excerpt:
+            mech_clause += f"\nPaper physics context:\n{paper_excerpt[:1800]}"
     prompt = (
-        f"{_CANDIDATE_SCORING_PROMPT}\n"
+        f"{_CANDIDATE_SCORING_PROMPT}{mech_clause}\n"
         f"Figure metadata: topic={topic[:160]!r}, kind={kind!r}, render_engine={render_engine!r}."
     )
     try:
-        base = cfg.base_url.rstrip("/")
-        if cfg.api_type == "anthropic-messages":
-            url = f"{base}/messages" if base.endswith("/v1") else f"{base}/v1/messages"
-            headers = {"x-api-key": cfg.api_key, "anthropic-version": "2023-06-01", "content-type": "application/json"}
-            payload: dict[str, Any] = {
-                "model": cfg.model_id,
-                "max_tokens": 1800,
-                "messages": [{
-                    "role": "user",
-                    "content": [
-                        {"type": "image", "source": {"type": "base64", "media_type": mime_type, "data": image_b64}},
-                        {"type": "text", "text": prompt},
-                    ],
-                }],
-            }
-            resp = _post_with_retry(url, headers=headers, payload=payload, timeout_s=cfg.timeout_s, client=http_client, cfg=cfg)
-            if resp.status_code != 200:
-                return {"available": False, "visual_score": 0.0, "passed": False, "hard_defects": [], "notes": []}
-            blocks = (resp.json().get("content") or []) if isinstance(resp.json(), dict) else []
-            raw_text = "\n".join(str(b.get("text") or "") for b in blocks if isinstance(b, dict) and b.get("type") == "text")
-        else:
-            url = f"{base}/chat/completions" if base.endswith("/v1") else f"{base}/v1/chat/completions"
-            headers = {"Authorization": f"Bearer {cfg.api_key}", "Content-Type": "application/json"}
-            payload = {
-                "model": cfg.model_id,
-                "max_tokens": 1800,
-                "temperature": 0.0,
-                "messages": [{
-                    "role": "user",
-                    "content": [
-                        {"type": "text", "text": prompt},
-                        {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{image_b64}"}},
-                    ],
-                }],
-            }
-            resp = _post_with_retry(url, headers=headers, payload=payload, timeout_s=cfg.timeout_s, client=http_client, cfg=cfg)
-            if resp.status_code != 200:
-                return {"available": False, "visual_score": 0.0, "passed": False, "hard_defects": [], "notes": []}
-            choices = (resp.json().get("choices") or []) if isinstance(resp.json(), dict) else []
-            msg = (choices[0].get("message") or {}) if choices and isinstance(choices[0], dict) else {}
-            content = msg.get("content")
-            raw_text = (
-                "\n".join(str(p.get("text") or "") for p in content if isinstance(p, dict))
-                if isinstance(content, list)
-                else str(content or "")
+        status, raw_text, truncated = _invoke_vision_text(
+            cfg, image_b64, mime_type, prompt, max_tokens=2048, client=http_client
+        )
+        if status == 200 and truncated and not _JSON_BLOCK_RE.search(raw_text or ""):
+            retry_prompt = prompt + "\nReturn ONLY the compact valid JSON object with concise strings."
+            status, raw_text, _ = _invoke_vision_text(
+                cfg, image_b64, mime_type, retry_prompt, max_tokens=3200, client=http_client
             )
+        if status != 200 or not raw_text:
+            return {"available": False, "visual_score": 0.0, "passed": False, "hard_defects": [], "notes": []}
         m = _JSON_BLOCK_RE.search(raw_text or "")
         data = json.loads(m.group(0)) if m else json.loads(raw_text)
         if not isinstance(data, dict):

@@ -114,12 +114,29 @@ export function playMinimizeAnimation(winId: string): void {
 
   let finished = false;
   let rafId = 0;
+  let chipRevealTimer: number | null = null;
+  let trackedChip: HTMLElement | null = null;
   let animation: Animation | null = null;
 
-  const finish = (chipAfter?: HTMLElement | null) => {
+  const resetChipInlineStyles = (chip: HTMLElement | null) => {
+    if (!chip) return;
+    chip.style.opacity = "";
+    chip.style.transform = "";
+    chip.style.transition = "";
+  };
+
+  const finish = (chipAfter?: HTMLElement | null, cancelled = false) => {
     if (finished) return;
     finished = true;
     cancelAnimationFrame(rafId);
+    if (chipRevealTimer !== null) {
+      window.clearTimeout(chipRevealTimer);
+      chipRevealTimer = null;
+    }
+    const chipEl = chipAfter || trackedChip || findMinimizedChipEl(winId);
+    resetChipInlineStyles(trackedChip);
+    if (chipEl && chipEl !== trackedChip) resetChipInlineStyles(chipEl);
+    trackedChip = null;
     inFlight.delete(winId);
     try {
       animation?.cancel();
@@ -127,12 +144,14 @@ export function playMinimizeAnimation(winId: string): void {
       /* ignore */
     }
     clone.remove();
-    pulseChip(chipAfter || findMinimizedChipEl(winId));
+    if (!cancelled) pulseChip(chipEl);
   };
 
   rafId = requestAnimationFrame(() => {
+    if (finished) return;
     // Now React has rendered the minimized chip; read its exact target rect.
     const chip = findMinimizedChipEl(winId);
+    trackedChip = chip;
     const targetRect: MotionRect = chip
       ? toMotionRect(chip.getBoundingClientRect())
       : fallbackDestinationRect();
@@ -142,9 +161,9 @@ export function playMinimizeAnimation(winId: string): void {
       chip.style.opacity = "0";
       chip.style.transform = "scale(0.92)";
       chip.style.transition = "none";
-      window.setTimeout(() => {
-        chip.style.opacity = "";
-        chip.style.transform = "";
+      chipRevealTimer = window.setTimeout(() => {
+        chipRevealTimer = null;
+        resetChipInlineStyles(chip);
       }, 400);
     }
 
@@ -152,11 +171,11 @@ export function playMinimizeAnimation(winId: string): void {
       ({ transform, opacity, borderRadius, offset }) => ({ transform, opacity, borderRadius, offset }),
     );
     animation = clone.animate(frames, { duration: 440, easing: "linear", fill: "forwards" });
-    animation.onfinish = () => finish(chip || findMinimizedChipEl(winId));
-    animation.oncancel = () => finish(chip || findMinimizedChipEl(winId));
+    animation.onfinish = () => finish(chip || findMinimizedChipEl(winId), false);
+    animation.oncancel = () => finish(chip || findMinimizedChipEl(winId), true);
   });
 
-  inFlight.set(winId, { cancel: () => finish() });
+  inFlight.set(winId, { cancel: () => finish(undefined, true) });
 }
 
 /** Animate the newly restored window expanding out of its minimized chip. Call after setting minimized:false. */
@@ -215,6 +234,8 @@ export function playRestoreAnimation(
     ghost.remove();
     winEl.style.transformOrigin = "";
     winEl.style.willChange = "";
+    winEl.style.transition = "";
+    winEl.style.opacity = "";
   };
   animation.onfinish = cleanup;
   animation.oncancel = cleanup;

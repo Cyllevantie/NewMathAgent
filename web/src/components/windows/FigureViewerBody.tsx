@@ -4,9 +4,105 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { clampPct, coordinateRegionLabel, pointFrameBounds, type BoxBounds } from "../../lib/figureGeometry";
 import { useFigureStudio } from "../../state/FigureStudioContext";
 import { useStudio } from "../../state/StudioContext";
-import type { FigurePin, ViewerWindow } from "../../types/studio";
+import type { FigureItem, FigurePin, ViewerWindow, WorkItem } from "../../types/studio";
 import { DiagramSvg } from "../common/DiagramSvg";
 import { Icon } from "../common/Icon";
+
+/** Compute a box-resize patch for keyboard arrow nudging on a pin handle.
+ *  Horizontal arrows only adjust west/east edges; vertical arrows only adjust north/south edges.
+ *  Always upgrades mode to "box" and recomputes center (cx, cy) and regionLabel. */
+export function computeKeyboardPinResize(
+  pin: Pick<FigurePin, "mode" | "cx" | "cy" | "x1" | "y1" | "x2" | "y2">,
+  handle: string,
+  key: string,
+  shiftKey = false,
+): Partial<FigurePin> | null {
+  if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(key)) return null;
+  const curBox: BoxBounds =
+    pin.mode === "box" &&
+    pin.x1 !== undefined &&
+    pin.y1 !== undefined &&
+    pin.x2 !== undefined &&
+    pin.y2 !== undefined
+      ? { x1: pin.x1, y1: pin.y1, x2: pin.x2, y2: pin.y2 }
+      : pointFrameBounds(pin);
+  const step = shiftKey ? 4 : 1;
+  const isHoriz = key === "ArrowLeft" || key === "ArrowRight";
+  const isVert = key === "ArrowUp" || key === "ArrowDown";
+  const dx = key === "ArrowLeft" ? -step : key === "ArrowRight" ? step : 0;
+  const dy = key === "ArrowUp" ? -step : key === "ArrowDown" ? step : 0;
+
+  let { x1, y1, x2, y2 } = curBox;
+  let changed = false;
+  if (isHoriz && handle.includes("w")) {
+    x1 = Math.max(1, Math.min(curBox.x2 - 4, curBox.x1 + dx));
+    changed = true;
+  }
+  if (isHoriz && handle.includes("e")) {
+    x2 = Math.min(99, Math.max(curBox.x1 + 4, curBox.x2 + dx));
+    changed = true;
+  }
+  if (isVert && handle.includes("n")) {
+    y1 = Math.max(1, Math.min(curBox.y2 - 4, curBox.y1 + dy));
+    changed = true;
+  }
+  if (isVert && handle.includes("s")) {
+    y2 = Math.min(99, Math.max(curBox.y1 + 4, curBox.y2 + dy));
+    changed = true;
+  }
+  if (!changed) return null;
+  if (x1 >= x2 - 3 || y1 >= y2 - 3) return null;
+  const box: BoxBounds = { x1, y1, x2, y2 };
+  const cx = Math.round((x1 + x2) / 2);
+  const cy = Math.round((y1 + y2) / 2);
+  return {
+    mode: "box",
+    x1,
+    y1,
+    x2,
+    y2,
+    cx,
+    cy,
+    regionLabel: coordinateRegionLabel(cx, cy, box),
+  };
+}
+
+/** Resolve the figure metadata for opening a viewer in the Figure Workbench, with a clean fallback
+ *  when the figure isn't indexed in the primary workspace figures list (e.g. legacy or uncached history version). */
+export function resolveViewerFigureForWorkbench(
+  vw: Pick<ViewerWindow, "projectId" | "figId" | "title" | "sourceFile" | "stage" | "section" | "format" | "size" | "tplId" | "palette" | "caption" | "previewUrl">,
+  works: Array<Pick<WorkItem, "id" | "figures">>,
+  fallbackPalette: string,
+): FigureItem | null {
+  if (!vw.figId) return null;
+  const proj = vw.projectId ? works.find((w) => w.id === vw.projectId) : undefined;
+  const indexed = proj?.figures.find((f) => f.id === vw.figId);
+  if (indexed) return indexed;
+  const baseTitle = vw.title.split(" · ")[0] || vw.title || vw.figId;
+  return {
+    id: vw.figId,
+    file: vw.sourceFile || `figures/${vw.figId}.png`,
+    stage: vw.stage || "论文配图",
+    section: vw.section || "",
+    format: vw.format || "PNG",
+    size: vw.size || "",
+    title: baseTitle,
+    tplId: vw.tplId || "",
+    palette: vw.palette || fallbackPalette,
+    caption: vw.caption || baseTitle,
+    previewUrl: vw.previewUrl,
+  };
+}
+
+/** Preserve clean figure base title when opening the history modal from a version viewer ("Title · 版本 1"). */
+export function resolveHistoryModalTitle(
+  vw: Pick<ViewerWindow, "projectId" | "figId" | "title">,
+  works: Array<Pick<WorkItem, "id" | "figures">>,
+): string {
+  const proj = vw.projectId ? works.find((w) => w.id === vw.projectId) : undefined;
+  const indexed = vw.figId ? proj?.figures.find((f) => f.id === vw.figId) : undefined;
+  return indexed?.title || vw.title.split(" · ")[0] || vw.title;
+}
 
 interface LiveDragBox {
   left: number;
@@ -396,8 +492,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
                 type="button"
                 className="btn btn-xs btn-primary"
                 onClick={() => {
-                  const proj = works.find((w) => w.id === vw.projectId);
-                  const fig = proj?.figures.find((f) => f.id === vw.figId);
+                  const fig = resolveViewerFigureForWorkbench(vw, works, atlasPalette);
                   if (fig) void figStudio.openWorkFigureInWorkbench(vw.projectId!, fig, true, vw.artistId);
                 }}
               >
@@ -406,15 +501,17 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
               <button
                 type="button"
                 className="btn btn-xs btn-soft"
-                onClick={() =>
+                onClick={() => {
+                  const proj = works.find((w) => w.id === vw.projectId);
+                  const fig = proj?.figures.find((f) => f.id === vw.figId);
                   figStudio.openCandidatesModal({
                     workId: vw.projectId!,
                     figId: vw.figId!,
-                    title: vw.title,
-                    paletteId: vw.palette || atlasPalette,
-                    tplId: vw.tplId,
-                  })
-                }
+                    title: resolveHistoryModalTitle(vw, works),
+                    paletteId: fig?.palette || vw.palette || atlasPalette,
+                    tplId: fig?.tplId || vw.tplId,
+                  });
+                }}
               >
                 历史绘图
               </button>
@@ -586,16 +683,8 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
                           if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) return;
                           e.preventDefault();
                           e.stopPropagation();
-                          const curBox: BoxBounds = p.mode === "box" && p.x1 !== undefined && p.y1 !== undefined && p.x2 !== undefined && p.y2 !== undefined
-                            ? { x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2 }
-                            : pointFrameBounds(p);
-                          const step = e.shiftKey ? 4 : 1;
-                          const next: Partial<FigurePin> = { ...curBox };
-                          if (d.includes("w")) next.x1 = Math.max(1, curBox.x1 + (e.key === "ArrowLeft" ? -step : step));
-                          if (d.includes("e")) next.x2 = Math.min(99, curBox.x2 + (e.key === "ArrowRight" ? step : -step));
-                          if (d.includes("n")) next.y1 = Math.max(1, curBox.y1 + (e.key === "ArrowUp" ? -step : step));
-                          if (d.includes("s")) next.y2 = Math.min(99, curBox.y2 + (e.key === "ArrowDown" ? step : -step));
-                          if ((next.x1 ?? 0) < (next.x2 ?? 99) - 3 && (next.y1 ?? 0) < (next.y2 ?? 99) - 3) {
+                          const next = computeKeyboardPinResize(p, d, e.key, e.shiftKey);
+                          if (next) {
                             updateFigPinGeometry(vw.id, p.id, next);
                           }
                         }}

@@ -7,7 +7,7 @@ import { useChatScroll } from "../../hooks/useChatScroll";
 import { uiKey, useSessionUi } from "../../hooks/useSessionUi";
 import { formatExecutionModeHint, formatForkBaseLabel, stageLabel } from "../../api/adapters";
 import { cancelOperation } from "../../api/client";
-import { effortShort, fmtCountdown } from "../../lib/format";
+import { effortShort } from "../../lib/format";
 import { parseToolCall } from "../../lib/toolArgs";
 import { useFigureStudio } from "../../state/FigureStudioContext";
 import { useStudio } from "../../state/StudioContext";
@@ -16,6 +16,7 @@ import { Icon } from "../common/Icon";
 import { Disclosure } from "../common/Disclosure";
 import { LiveText } from "../common/LiveText";
 import { TodoChecklistView } from "../common/TodoChecklistView";
+import { LiveConfirmCard } from "./LiveTimers";
 
 const DEFAULT_CHAT_WINDOW = 60;
 const CHAT_WINDOW_STEP = 60;
@@ -555,46 +556,15 @@ export function ChatStream() {
         }
 
         if (m.type === "confirm") {
-          const rem = typeof m.remainingSec === "number" ? m.remainingSec : 300;
-          const tot = m.totalSec || 300;
-          const pct = Math.max(0, Math.min(100, Math.round((rem / tot) * 100)));
-          const isPaused = Boolean(m.paused);
           return (
-            <div key={`c-${idx}`} className={`confirm-card${isPaused ? " is-paused" : ""}`}>
-              <div className="confirm-card-head">
-                <div className="confirm-card-title"><Icon name="pause" size={13} /> 等待你的确认</div>
-                <span className={`badge ${isPaused ? "badge-brand" : "badge-yellow"} mono`}>
-                  {isPaused
-                    ? <><Icon name="pause" size={11} /> 讨论中已暂停 · 剩 {fmtCountdown(rem)}</>
-                    : <><Icon name="timer" size={11} /> {fmtCountdown(rem)} 后自动进入</>}
-                </span>
-              </div>
-              <div style={{ fontSize: 12.5, color: "var(--text-secondary)" }}>{m.summary}</div>
-              <div className="confirm-timer-track">
-                <div className="confirm-timer-fill" style={{ width: `${pct}%` }} />
-              </div>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={() => advanceToNextStage("manual")}
-                >
-                  确认进入下一阶段
-                </button>
-                <button type="button" className="btn btn-sm" onClick={() => focusStage(m.stage)}>
-                  查看详情
-                </button>
-                {isPaused && (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => toggleConfirmCountdownPause(false)}
-                  >
-                    恢复倒计时
-                  </button>
-                )}
-              </div>
-            </div>
+            <LiveConfirmCard
+              key={`c-${idx}`}
+              workId={activeWork.id}
+              message={m}
+              onAdvance={() => advanceToNextStage("manual")}
+              onFocusStage={focusStage}
+              onResumeCountdown={() => toggleConfirmCountdownPause(false)}
+            />
           );
         }
 

@@ -162,7 +162,7 @@ function RoundBranch({ round, scope, defaultOpen }: { round: ReviewRound; scope:
             <TrackLeaf
               key={`${tr.key}-${idx}`}
               track={tr}
-              scope={scope}
+              scope={uiKey(scope, idx)}
               roundStatus={round.status}
               showRoundContext={!tr.verdict_status}
             />
@@ -292,7 +292,7 @@ export function ReviewTree({
           <div className="rt-branches rt-sp-branches">
             <div className="rt-spine" aria-hidden="true" />
             {specialists.map((s, i) => (
-              <TrackLeaf key={`${s.key}-${i}`} track={s} scope={uiKey(scope, "specialists")} />
+              <TrackLeaf key={`${s.key}-${i}`} track={s} scope={uiKey(scope, "specialists", i)} />
             ))}
           </div>
         </div>

@@ -319,6 +319,7 @@ export interface DragItem {
   atlasKind?: "flowchart" | "chart";
   artistId?: string;
   artistLabel?: string;
+  workId?: string;
 }
 
 export interface ComposerSlot {
@@ -439,6 +440,8 @@ export interface AgentChatMessage {
   baseSource?: string;
   action?: "discuss" | "direct_local_patch" | "confirm_proposal";
   isError?: boolean;
+  localOnly?: boolean;
+  forClientMsgId?: string;
   directPatchStatus?: string;
   directPatchTone?: "ok" | "running" | "queued" | "warn" | "error";
   directPatchJobId?: string;

@@ -265,10 +265,16 @@ class DepGraphManager:
 
         def _priority(node_id: str) -> tuple[int, str]:
             if node_id == "tex:abstract":
-                return (5, node_id)
-            prefix_rank = {"shared": 0, "model": 1, "code": 2, "fig": 3, "tex": 4}
+                return (7, node_id)
+            if node_id in ("shared:contract", "shared:literature"):
+                return (0, node_id)
+            if node_id in ("shared:symbols", "shared:assumptions"):
+                return (1, node_id)
+            if node_id == "shared:preprocess":
+                return (3, node_id)
+            prefix_rank = {"shared": 0, "model": 2, "code": 4, "fig": 5, "tex": 6}
             prefix = node_id.split(":", 1)[0]
-            return (prefix_rank.get(prefix, 6), node_id)
+            return (prefix_rank.get(prefix, 8), node_id)
 
         ready_list = sorted((n for n, deg in indegree.items() if deg == 0), key=_priority)
         ordered_dirty: list[str] = []

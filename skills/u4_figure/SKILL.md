@@ -13,10 +13,10 @@
 
 ## 输入与产出
 
-- 输入：`reports/TASK_CONTRACT.json`（版心宽与 `page_limit`）、`reports/MODEL_DESIGN.md`、`reports/DATA_FREEZE.json`、`results/` 明细、`reports/U3_DIGEST.json`、科研色板/色带目录、`figures/house_style.json`。
+- 输入：`reports/TASK_CONTRACT.json`（版心宽与 `page_limit`）、`reports/MODEL_DESIGN.md`、`reports/DATA_FREEZE.json`、`results/` 明细、`reports/U3_DIGEST.json`、科研色板/色带目录。
 - 产出：
   - `reports/FIGURE_PLAN.json`、`reports/DISPLAY_PLAN.md`、`figures/_template_refs/RECIPES_FOR_THIS_PAPER.md` 及预取模板源码
-  - `figures/*.pdf`、`figures/*.png`、`figures/gen_*.py` / `.html` / `.tex`、历史版本 `figures/candidates/<fig_id>/`、`figures/house_style.json`
+  - `figures/*.pdf`、`figures/*.png`、`figures/gen_*.py` / `.html` / `.tex`、历史版本 `figures/candidates/<fig_id>/`
   - `figures/registry.json`（含中文 `title`、`caption`、`placement`、`template_id`）、`figures/latex_includes.tex`、`reports/U4_DIGEST.json`（≤6 KB）
 
 ## 工作流程
@@ -48,9 +48,12 @@
 ## 参考
 
 - 公共纪律：`skills/_references/stage_discipline.md`
-- 工艺手册：`skills/_references/figure_craft.md`；写作规范：`skills/_references/writing_craft.md`
+- 工艺手册：`skills/_references/figure_craft.md`
 - 引擎：`core/figures/plot_utils.py`、`display_planner.py`、`mechanism_studio.py`、`figure_regen.py`、`icons.json`
 
 ## 回合边界
 
 - 局部返修沿用已验收版本；全量重跑忽略残留 `paper/sections/*.tex` 重建；退出码 2 停轮询并回报待核验图号。
+
+<!-- @include: skills/_references/stage_discipline.md -->
+<!-- @include: skills/_references/figure_craft.md -->

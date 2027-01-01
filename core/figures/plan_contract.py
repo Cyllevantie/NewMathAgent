@@ -879,6 +879,7 @@ def load_figure_plan(ws: WorkspacePaths, *, config_dir: Path | None = None) -> d
     if not isinstance(raw, dict):
         return default_plan
     return {
+        **raw,
         "schema_version": int(raw.get("schema_version") or 1),
         "palette_id": str(raw.get("palette_id") or ctx.palette_id),
         "cmap_id": str(raw.get("cmap_id") or ctx.cmap_id),
@@ -895,10 +896,11 @@ def load_figure_plan(ws: WorkspacePaths, *, config_dir: Path | None = None) -> d
 
 
 def save_figure_plan(ws: WorkspacePaths, plan: dict[str, Any]) -> Path:
-    """Atomically persist work/reports/FIGURE_PLAN.json."""
+    """Atomically persist work/reports/FIGURE_PLAN.json while preserving planner extension fields."""
     path = figure_plan_path(ws)
     path.parent.mkdir(parents=True, exist_ok=True)
     normalized = {
+        **plan,
         "schema_version": 1,
         "palette_id": str(plan.get("palette_id") or "cur_npg"),
         "cmap_id": str(plan.get("cmap_id") or "parula"),
@@ -941,7 +943,10 @@ def plan_and_prefetch_figures(
     alpha_pct: float | None = None,
     config_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """Match non-repeating scientific chart scripts and flowchart templates, and stage reference code into work/."""
+    """Match non-repeating scientific chart scripts and flowchart templates via the unified planner pipeline."""
+    from core.figures.checker import contest_page_width
+    from core.figures.plan_enrich import enrich_figure_specs
+
     existing = load_figure_plan(ws, config_dir=config_dir)
     items = list(specs) if specs is not None else list(existing.get("figures") or [])
     color_ctx = resolve_effective_color_context(
@@ -954,175 +959,7 @@ def plan_and_prefetch_figures(
         config_dir=config_dir,
         respect_env=True,
     )
-
-    est_data_count = sum(
-        1
-        for it in items
-        if isinstance(it, dict)
-        and str(it.get("track") or "data_chart").strip().lower() not in ("diagram", "flowchart", "html_katex", "architecture", "mechanism", "tikz")
-        and str(it.get("kind") or "").strip().lower() != "mechanism"
-    )
-    sel_state = ChartSelectionState.create(est_data_count)
-    seen_flow = False
-    appendix_count = 0
-    max_appendix_figs = 2
-    enriched: list[dict[str, Any]] = []
-    for idx, raw in enumerate(items):
-        if not isinstance(raw, dict):
-            continue
-        fig_id = str(raw.get("fig_id") or f"fig_{idx + 1}").strip()
-        track = str(raw.get("track") or "data_chart").strip().lower()
-        section = str(raw.get("section") or "").strip()
-        claim = str(raw.get("claim") or raw.get("title") or "").strip()
-        keywords = str(raw.get("keywords") or f"{raw.get('title') or ''} {claim} {section}").strip()
-        width_mm = float(raw.get("width_mm") or 160.0)
-        panel_spec = str(raw.get("panel_spec") or "single")
-        raw_placement = str(raw.get("placement") or "").strip().lower()
-        raw_priority = str(raw.get("priority") or "").strip().upper()
-        kind_low = str(raw.get("kind") or "").strip().lower()
-        is_p1_locked = (
-            raw_priority == "P1"
-            or kind_low in ("first_figure", "roadmap", "mechanism")
-            or track in ("mechanism", "tikz")
-            or (track in ("diagram", "flowchart", "html_katex", "architecture") and not seen_flow)
-        )
-        # Main-first discipline: roadmap and mechanism figures are hard-locked to main (P1);
-        # other figures default to main, and explicit appendix placements are capped at 2.
-        if is_p1_locked:
-            placement = "main"
-            priority = "P1"
-        else:
-            want_appendix = (
-                raw_placement == "appendix"
-                or (not raw_placement and (raw_priority == "P3" or "appendix" in section.lower()))
-            )
-            if want_appendix and appendix_count < max_appendix_figs:
-                placement = "appendix"
-                appendix_count += 1
-            else:
-                placement = "main"
-            if raw_priority in ("P1", "P2", "P3"):
-                priority = raw_priority
-            elif placement == "appendix":
-                priority = "P3"
-            else:
-                priority = "P1" if "result" in section.lower() else "P2"
-        caption_draft = str(raw.get("caption_draft") or raw.get("caption") or "").strip()
-
-        entry: dict[str, Any] = {
-            **raw,
-            "fig_id": fig_id,
-            "track": track,
-            "placement": placement,
-            "priority": priority,
-            "section": section,
-            "claim": claim,
-            "width_mm": width_mm,
-            "panel_spec": panel_spec,
-            "caption_draft": caption_draft,
-        }
-        if track in ("diagram", "flowchart", "html_katex", "architecture"):
-            refs = rank_templates(
-                scene="diagram",
-                section=section,
-                keywords=keywords,
-                seed=f"{ws.root.name}:{fig_id}",
-                top_k=6,
-            )
-            seen_flow = True
-            entry["execution_policy"] = "template_direct_html"
-            entry["reference_note"] = (
-                "Flowchart follows the unified template-direct workflow (same as data charts): adapt the staged HTML "
-                "template in work/figures/_template_refs/ directly and export via mcp_render_html_figure (no PaperDraw)."
-            )
-            entry["reference_templates"] = [r.to_dict() for r in refs[:3]]
-            explicit_tpl_id = str(raw.get("matched_template_id") or raw.get("reference_template_id") or "").strip()
-            primary_ref = next((r for r in refs if r.id == explicit_tpl_id), None) if explicit_tpl_id else (refs[0] if refs else None)
-            primary_tid = explicit_tpl_id or (primary_ref.id if primary_ref else "")
-            if primary_tid:
-                entry["matched_template_id"] = primary_tid
-                entry["reference_template_id"] = primary_tid
-                if primary_ref is not None:
-                    entry["matched_template_title"] = primary_ref.title
-            alt_ref = next((r for r in refs if r.id != primary_tid), None)
-            if alt_ref is not None:
-                entry["second_template_id"] = alt_ref.id
-            rec_ids = [tid for tid in (primary_tid, alt_ref.id if alt_ref else "") if tid]
-            if rec_ids:
-                entry["recommended_template_ids"] = rec_ids
-        elif track in ("mechanism", "tikz") or str(raw.get("kind") or "").strip().lower() == "mechanism":
-            mech_matches = rank_chart_catalog(family="物理机理", keywords=f"{keywords} 物理机理 剖面 几何 示意图", top_k=5)
-            explicit_cid = str(raw.get("matched_chart_id") or raw.get("chart_id") or "").strip()
-            chosen_m = get_chart_by_id(explicit_cid) if explicit_cid else None
-            if chosen_m is None and mech_matches:
-                unused_m = [c for c in mech_matches if c.get("id") not in sel_state.used_chart_ids]
-                chosen_m = (unused_m or mech_matches)[0]
-            if chosen_m:
-                mcid = str(chosen_m.get("id") or "")
-                sel_state.used_chart_ids.add(mcid)
-                entry["matched_chart_id"] = mcid
-                entry["matched_chart_name"] = chosen_m.get("name")
-                entry["matched_chart_family"] = str(chosen_m.get("family") or "物理机理")
-                entry["matched_chart_scope"] = chosen_m.get("scope") or "locked"
-            entry["execution_policy"] = "mechanism_dual_vector_scored"
-            entry["eligible_engines"] = ["python", "tikz"]
-            entry["recommended_charts"] = [
-                {"id": c.get("id"), "name": c.get("name"), "family": c.get("family"), "scope": c.get("scope"), "score": c.get("score")}
-                for c in mech_matches[:4]
-            ]
-        else:
-            req_family = str(raw.get("family") or "").strip()
-            slot_seed = f"{ws.root.name}:{fig_id}"
-            explicit_chart_id = str(raw.get("matched_chart_id") or raw.get("chart_id") or "").strip()
-            sel = select_data_chart_for_slot(
-                sel_state,
-                family=req_family,
-                keywords=keywords,
-                panel_spec=panel_spec,
-                seed=slot_seed,
-                explicit_chart_id=explicit_chart_id,
-                top_k=24,
-            )
-            chosen_primary = sel["primary"]
-            primary_sub = str(sel["primary_sub"] or "")
-            chosen_alt = sel["secondary"]
-            cat_matches = list(sel["candidates"] or [])
-            if chosen_primary:
-                cid = str(chosen_primary.get("id") or "")
-                cfam = str(chosen_primary.get("family") or "")
-                entry["matched_chart_id"] = cid
-                entry["matched_chart_name"] = chosen_primary.get("name")
-                entry["matched_chart_family"] = cfam
-                entry["matched_chart_scope"] = chosen_primary.get("scope")
-                entry["matched_sub_archetype"] = primary_sub
-                entry["excerpt_recommended"] = bool(chosen_primary.get("excerpt_recommended"))
-                if sel.get("upgraded_from_legacy"):
-                    entry["upgraded_from_legacy_chart_id"] = sel["upgraded_from_legacy"]
-                if chosen_primary.get("ast_matched_primitives"):
-                    entry["ast_matched_primitives"] = list(chosen_primary.get("ast_matched_primitives") or [])
-            elif sel["is_custom_chart"]:
-                entry["matched_chart_id"] = "custom"
-                entry["matched_chart_name"] = str(raw.get("title") or "自定义精绘大图")
-                entry["matched_chart_family"] = req_family or "空间与3D场"
-                entry["matched_chart_scope"] = "cmap" if entry.get("cmap_id") else "live"
-            if chosen_alt:
-                entry["second_chart_id"] = str(chosen_alt.get("id") or "")
-            entry["execution_policy"] = "frozen_data_python"
-            entry["studio_policy"] = "experiment_single_with_polish"
-            entry["recommended_charts"] = [
-                {
-                    "id": c.get("id"),
-                    "index": c.get("index"),
-                    "name": c.get("name"),
-                    "family": c.get("family"),
-                    "scope": c.get("scope"),
-                    "score": c.get("score"),
-                    "when": c.get("when"),
-                    "data_shape": c.get("data_shape"),
-                }
-                for c in cat_matches[:3]
-            ]
-        enriched.append(entry)
+    enriched = enrich_figure_specs(items, full_w=contest_page_width(ws), seed_prefix=ws.root.name)
 
     plan_payload = {
         "schema_version": 1,
@@ -1132,6 +969,7 @@ def plan_and_prefetch_figures(
         "custom_colors": list(color_ctx.raw_colors),
         "alpha_pct": color_ctx.alpha_pct,
         "cmap_id": color_ctx.cmap_id,
+        "cmap_name": color_ctx.cmap_name,
         "cmap_stops": list(color_ctx.cmap_stops),
         "look_figure_id": existing.get("look_figure_id") or "",
         "look_png_path": existing.get("look_png_path") or "",

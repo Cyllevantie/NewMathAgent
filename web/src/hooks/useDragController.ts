@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFigureStudio } from "../state/FigureStudioContext";
 import { useStudio } from "../state/StudioContext";
-import type { AsideTabId, DetachablePanelId, DragItem, NavItemId, PaletteId } from "../types/studio";
+import type { AsideTabId, DetachablePanelId, DragItem, FigureItem, NavItemId, PaletteId, WorkItem } from "../types/studio";
 
 export interface DragGhostState {
   visible: boolean;
@@ -11,6 +11,40 @@ export interface DragGhostState {
   x: number;
   y: number;
   item: DragItem | null;
+}
+
+/** Resolve target workspace, figure metadata, and history artistId when dropping a dragged figure
+ *  card (including history version cards from another workspace) into the Figure Workbench. */
+export function resolveFigureWorkbenchDrop(
+  item: DragItem,
+  works: Array<Pick<WorkItem, "id" | "figures">>,
+  activeWork: Pick<WorkItem, "id" | "figures">,
+): { workId: string; fig: FigureItem; forceReload: boolean; artistId?: string } | null {
+  if (item.kind !== "figure" || !item.id) return null;
+  const targetWork = (item.workId && works.find((w) => w.id === item.workId)) || activeWork;
+  const workId = item.workId || targetWork?.id || "";
+  if (!workId) return null;
+  const indexed = targetWork?.figures.find((f) => f.id === item.id);
+  const baseTitle = item.title.split(" · ")[0] || item.title;
+  const fig: FigureItem = indexed || {
+    id: item.id,
+    file: item.file || `figures/${item.id}.png`,
+    stage: "论文配图",
+    section: "",
+    format: "PNG",
+    size: "",
+    title: baseTitle,
+    tplId: item.tplId || "",
+    palette: item.palette,
+    caption: baseTitle,
+    previewUrl: item.previewUrl,
+  };
+  return {
+    workId,
+    fig,
+    forceReload: Boolean(item.artistId),
+    artistId: item.artistId,
+  };
 }
 
 const HIGHLIGHT_CLASSES = [
@@ -243,6 +277,7 @@ export function useDragController(): DragGhostState {
           atlasKind: (cardEl.getAttribute("data-atlas-kind") as "flowchart" | "chart" | null) || undefined,
           artistId: cardEl.getAttribute("data-drag-artist") || undefined,
           artistLabel: cardEl.getAttribute("data-drag-artist-label") || undefined,
+          workId: cardEl.getAttribute("data-drag-work") || undefined,
         };
         const sx = e.clientX;
         const sy = e.clientY;
@@ -486,9 +521,12 @@ export function useDragController(): DragGhostState {
       const wbNavDrop = under.closest("[data-drop-figure-workbench]");
       if (wbNavDrop) {
         if (item.kind === "figure") {
-          const aw = studioRef.current.activeWork;
-          const fig = aw.figures.find((f) => f.id === item.id);
-          if (fig) void figStudioRef.current.openWorkFigureInWorkbench(aw.id, fig).catch(() => {});
+          const resolved = resolveFigureWorkbenchDrop(item, studioRef.current.works, studioRef.current.activeWork);
+          if (resolved) {
+            void figStudioRef.current
+              .openWorkFigureInWorkbench(resolved.workId, resolved.fig, resolved.forceReload, resolved.artistId)
+              .catch(() => {});
+          }
         } else if (item.kind === "atlas") {
           if (item.atlasKind === "chart") {
             const ch = figStudioRef.current.charts.find((c) => c.id === item.id);
