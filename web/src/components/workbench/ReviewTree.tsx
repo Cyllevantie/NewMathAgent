@@ -42,6 +42,27 @@ function verdictPillClass(vs: string): string {
   return "rt-pill is-muted";
 }
 
+function issueChanges(previous?: ReviewRound, current?: ReviewRound) {
+  if (!previous || !current || !["pass", "advisory", "verified_failure"].includes(previous.status) ||
+    !["pass", "advisory", "verified_failure"].includes(current.status)) return null;
+
+  const examined = new Set(current.tracks
+    .filter((track) => !track.reused && ["pass", "advisory", "verified_failure"].includes(track.verdict_status || ""))
+    .map((track) => track.label));
+  const keyedIssues = (round: ReviewRound) => new Map(round.tracks.flatMap((track) =>
+    (track.issues || []).flatMap((issue) => {
+      const label = issue.code || issue.description;
+      return label ? [[track.label + "\u0000" + label, { track: track.label, label }] as const] : [];
+    })));
+  const before = keyedIssues(previous);
+  const after = keyedIssues(current);
+  return [
+    { name: "新增", labels: [...after].filter(([id, value]) => !before.has(id) && examined.has(value.track)).map(([, value]) => value.label) },
+    { name: "延续", labels: [...after].filter(([id]) => before.has(id)).map(([, value]) => value.label) },
+    { name: "已解决", labels: [...before].filter(([id, value]) => !after.has(id) && examined.has(value.track)).map(([, value]) => value.label) },
+  ];
+}
+
 function verdictPillText(r: ReviewRound): string {
   if (r.status === "running") return "审查中";
   const lbl = r.verdict_label || "";
@@ -238,6 +259,7 @@ export function ReviewTree({
   }
 
   const activeRunning = rounds.some((r) => r.status === "running");
+  const changes = !compact && !activeRunning ? issueChanges(rounds.at(-2), rounds.at(-1)) : null;
   return (
     <div className={`review-tree ${className}`} data-review-tree-unit={unit}>
       <div className="rt-root-row">
@@ -274,14 +296,20 @@ export function ReviewTree({
         </div>
       </div>
 
+      {(!compact && activeRunning) && <p className="review-diff" role="status">等待本轮评审返回</p>}
+      {changes && <div className="review-diff" aria-label="最近两轮问题对照">
+        {changes.map(({ name, labels }) => (
+          <span key={name} title={labels.join("、")}>{name} {labels.length}{labels.length === 1 ? " · " + labels[0] : ""}</span>
+        ))}
+      </div>}
       <div className="rt-trunk">
-        <Disclosure open={!onlyLatest && showHistory && historyEnd > 0} id={historyId}>
-          <div className="rt-round-group">{rounds.slice(0, historyEnd).map(renderRound)}</div>
-        </Disclosure>
+        {rounds.slice(latestStart).reverse().map(renderRound)}
         <Disclosure open={!onlyLatest && latestStart > historyEnd} id={recentId}>
-          <div className="rt-round-group">{rounds.slice(historyEnd, latestStart).map(renderRound)}</div>
+          <div className="rt-round-group">{rounds.slice(historyEnd, latestStart).reverse().map(renderRound)}</div>
         </Disclosure>
-        {rounds.slice(latestStart).map(renderRound)}
+        <Disclosure open={!onlyLatest && showHistory && historyEnd > 0} id={historyId}>
+          <div className="rt-round-group">{rounds.slice(0, historyEnd).reverse().map(renderRound)}</div>
+        </Disclosure>
       </div>
 
       {specialists.length > 0 && (

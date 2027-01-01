@@ -1,3 +1,4 @@
+import { createDragMeasurement } from "../../design/dragMeasurement";
 /* Shared pure helpers, pointer-drag lifecycle utilities, and annotation overlay helpers
  * for WorkbenchHtmlLiveCanvas, WorkbenchSvgLiveCanvas, and WorkbenchCanvas. */
 
@@ -384,6 +385,8 @@ export function startAnnotationOverlayDrag(params: {
   ann: DataChartOverlayAnnotation;
   itemKey: string;
   zoom: number;
+  boardWidth: number;
+  boardHeight: number;
   onSelectDom: (info: null) => void;
   onSelectAnn: (id: string) => void;
   pushUndo: () => void;
@@ -404,6 +407,9 @@ export function startAnnotationOverlayDrag(params: {
   const ox = ann.x;
   const oy = ann.y;
   let moved = false;
+  const measurement = createDragMeasurement();
+  const maxX = Math.max(0, params.boardWidth - (ann.w || 168));
+  const maxY = Math.max(0, params.boardHeight - (ann.h || 38));
 
   attachWindowPointerDrag({
     cleanupRef,
@@ -415,12 +421,15 @@ export function startAnnotationOverlayDrag(params: {
         pushUndo();
         moved = true;
       }
+      const x = Math.max(0, Math.min(maxX, Math.round(ox + dx)));
+      const y = Math.max(0, Math.min(maxY, Math.round(oy + dy)));
+      measurement.move(ev, x - ox, y - oy);
       updateItem(
         (prev) => {
           const target = prev.annotations.find((a) => a.id === ann.id);
           if (target) {
-            target.x = Math.round(ox + dx);
-            target.y = Math.round(oy + dy);
+            target.x = x;
+            target.y = y;
           }
           return prev;
         },
@@ -429,5 +438,6 @@ export function startAnnotationOverlayDrag(params: {
       );
     },
     onUp: () => {},
+    onCleanup: measurement.close,
   });
 }

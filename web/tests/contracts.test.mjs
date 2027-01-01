@@ -92,6 +92,38 @@ describe("telemetryToWorkMetrics", () => {
 });
 
 describe("profileResponseToSettings & settingsToBackendProfile", () => {
+  test("dedicated vision routes need a model and an endpoint, inherited routes do not", async () => {
+    const { visionConfigIssue } = await server.ssrLoadModule("/src/components/settings/slotHelpers.ts");
+    const visionPrimary = { enabled: true, usePrimaryProvider: true, modelId: "", baseUrl: "" };
+    assert.equal(visionConfigIssue({ visionPrimary }), "");
+    assert.match(visionConfigIssue({ visionPrimary: { ...visionPrimary, usePrimaryProvider: false } }), /主视觉/);
+    const visionSecondary = { modelId: "reviewer", baseUrl: "" };
+    assert.match(visionConfigIssue({ visionPrimary, visionSecondary }), /第二视觉/);
+    assert.equal(visionConfigIssue({ visionPrimary, visionSecondary: { ...visionSecondary, baseUrl: "http://localhost/v1" } }), "");
+  });
+
+  test("clearing inherited review roles drops stale overrides and preserves provider limits", () => {
+    const provider = { id: "primary", apiType: "openai-chat", baseUrl: "http://localhost/v1", modelId: "main" };
+    const route = { ...provider, modelId: "custom", baseUrl: "http://localhost/custom",
+      maxOutputTokens: 16384, supportedLevelsOverride: ["medium", "high"], effortMapping: { max: "high" } };
+    const profile = { provider, unitModelOverrides: { U3: route }, chatSubagentProvider: route,
+      figureArtistOverrides: { artist_2: route }, effortOverridesByRole: {} };
+    const before = adapters.profileResponseToSettings({
+      profile: { ...profile, effortOverridesByRole: { "U3:robustness": "max", "U5:formula_review": "low" } },
+    });
+    const current = adapters.profileResponseToSettings({ profile }, before);
+    current.figureArtistModels.artist_1 = { modelId: "", apiType: "anthropic-messages" };
+    const saved = adapters.settingsToBackendProfile(current, profile);
+    assert.equal(saved.effortOverridesByRole["U3:robustness"], undefined);
+    assert.equal(saved.effortOverridesByRole["U5:formula_review"], undefined);
+    assert.equal(saved.figureArtistOverrides.artist_1.apiType, "anthropic-messages");
+    for (const slot of [saved.unitModelOverrides.U3, saved.chatSubagentProvider, saved.figureArtistOverrides.artist_2]) {
+      assert.equal(slot.maxOutputTokens, 16384);
+      assert.deepEqual(slot.supportedLevelsOverride, route.supportedLevelsOverride);
+      assert.deepEqual(slot.effortMapping, route.effortMapping);
+    }
+  });
+
   test("round-trips enabled effort and model_default context window", () => {
     const settings = adapters.profileResponseToSettings({
       api_key_masked: "sk-***99",
@@ -779,6 +811,37 @@ describe("workbench presentation across reloads", () => {
     assert.deepEqual(readStudioLocation(studioLocationHash(workbench)), workbench);
     assert.equal(readStudioLocation("#view=workbench&work=ws_test&stage=U2").aside, undefined);
     assert.equal(readStudioLocation("#view=workbench&aside=invalid").aside, undefined);
+  });
+
+  test("new sessions validate team numbers and explicitly empty package defaults", async () => {
+    const { validTeamNumber, validPackages } = await server.ssrLoadModule("/src/lib/newSessionDraft.ts");
+    for (const id of ["", " 0123456 ", "a_2-B"]) assert.equal(validTeamNumber(id), true);
+    for (const id of ["a b", "甲组", "0".repeat(33)]) assert.equal(validTeamNumber(id), false);
+    for (const value of [[], ["bm", "microtype"]]) assert.equal(validPackages(value), true);
+    for (const value of [null, {}, "bm", ["bad-id"], ["bm", "bm"]]) assert.equal(validPackages(value), false);
+  });
+
+  test("an empty list of favorites remains empty on reload", async () => {
+    const { resolveCatalogPrefsHydration } = await server.ssrLoadModule("/src/state/figureStudioHelpers.ts");
+    const state = resolveCatalogPrefsHydration({ prefs: { favorite_palettes: [], favorite_colormaps: [] } });
+    assert.deepEqual(state.favoritePalettes, []);
+    assert.deepEqual(state.favoriteColormaps, []);
+  });
+
+  test("new session accepts valid tab overrides and falls back to settings for invalid or cleared choices", async () => {
+    const { draftValidators } = await server.ssrLoadModule("/src/lib/newSessionDraft.ts");
+    const { uiKey, readSessionUi, writeSessionUi } = await server.ssrLoadModule("/src/hooks/useSessionUi.ts");
+    for (const [name, allowed, invalid] of [
+      ["contest", ["mcm", "apmcm", "cumcm"], "unknown"],
+      ["output", ["D:/papers", ""], {}],
+      ["confirmMode", ["manual", "auto"], "always"],
+    ]) {
+      const key = uiKey("new-session-test", name);
+      for (const value of [...allowed, null, invalid]) {
+        writeSessionUi(key, value);
+        assert.equal(readSessionUi(key, null, draftValidators[name]), value === invalid ? null : value);
+      }
+    }
   });
 
   test("keeps display preferences scoped to the workspace, stage and browser tab", async () => {

@@ -26,15 +26,17 @@ export function LatexPackageSettingsModal({
   const [paperUsage, setPaperUsage] = useState<Record<string, string[]>>({});
   const [pkgStatus, setPkgStatus] = useState<Record<string, { installed?: boolean | null; hasFallback?: boolean }>>({});
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);
 
-  const dialogRef = useModalA11y(true, onClose, { closeOnEscape: !previewId });
+  const dialogRef = useModalA11y(true, onClose, { closeOnEscape: !previewId && !saving });
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setLoaded(false);
     setError(null);
     fetchWorkspaceLatexPackages(projectId)
       .then((res) => {
@@ -48,6 +50,7 @@ export function LatexPackageSettingsModal({
           statusMap[item.id] = { installed: item.installed, hasFallback: item.has_fallback };
         }
         setPkgStatus(statusMap);
+        setLoaded(true);
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
@@ -91,7 +94,7 @@ export function LatexPackageSettingsModal({
   const excludedInUse = Object.keys(paperUsage).filter((id) => !selected.includes(id));
 
   const handleSave = async () => {
-    if (saving || !dirty) return;
+    if (saving || !dirty || !loaded) return;
     setSaving(true);
     setError(null);
     try {
@@ -117,7 +120,7 @@ export function LatexPackageSettingsModal({
       aria-modal="true"
       aria-label="工作区 LaTeX 宏包设置"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && !saving) onClose();
       }}
     >
       <div ref={dialogRef} className="modal-card latex-pkg-modal" tabIndex={-1}>
@@ -125,16 +128,16 @@ export function LatexPackageSettingsModal({
           <div style={{ minWidth: 0 }}>
             <div className="muted latex-pkg-modal-kicker">工作区级配置 · 仅作用于当前论文</div>
             <div className="latex-pkg-modal-title">
-              <strong>LaTeX 宏包 · 有机融入论文写作</strong>
+              <strong>LaTeX 宏包</strong>
               <span className={`badge ${selected.length ? "badge-brand" : "badge-gray"}`}>
                 已选 {selected.length} 个{dirty ? " · 未保存" : ""}
               </span>
             </div>
             <div className="muted" style={{ fontSize: 11.5, marginTop: 4 }}>
-              写入导言区开关与 <code>work/config/latex_packages.md</code>，并把「适用场景 → 精确宏签名 → 配额」注入 U5 写作提示词
+              选择排版时加载的宏包，核对正文引用位置和模板适用范围。
             </div>
           </div>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="关闭">
+          <button type="button" className="btn btn-ghost btn-sm" disabled={saving} onClick={onClose} aria-label="关闭">
             <Icon name="x" size={12} />
           </button>
         </div>
@@ -147,14 +150,14 @@ export function LatexPackageSettingsModal({
               key={preset.id}
               type="button"
               className="btn btn-ghost btn-sm"
-              title={preset.description}
+              title={preset.description} disabled={saving || !loaded}
               onClick={() => applyPreset(preset.id)}
             >
               {preset.label}
             </button>
           ))}
           <span style={{ marginLeft: "auto" }} />
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelected([])} disabled={!selected.length}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelected([])} disabled={saving || !loaded || !selected.length}>
             清空
           </button>
         </div>
@@ -162,7 +165,7 @@ export function LatexPackageSettingsModal({
         {error ? <div className="badge badge-red" style={{ display: "block", marginBottom: 10, padding: 8 }}>{error}</div> : null}
         {loading ? <div className="muted" style={{ padding: "24px 0", textAlign: "center" }}>正在读取工作区宏包配置…</div> : null}
 
-        {!loading && excludedInUse.length > 0 && (
+        {loaded && excludedInUse.length > 0 && (
           <div className="badge badge-yellow" role="status" style={{ display: "block", marginBottom: 12, padding: 8 }}>
             <strong>正文中仍在使用这些宏包</strong>
             <ul style={{ margin: "4px 0", paddingLeft: 18 }}>
@@ -172,7 +175,7 @@ export function LatexPackageSettingsModal({
           </div>
         )}
 
-        {!loading && LATEX_PACKAGE_CATEGORIES.map((cat) => (
+        {loaded && LATEX_PACKAGE_CATEGORIES.map((cat) => (
           <div key={cat} style={{ marginBottom: 12 }}>
             <div className="muted" style={{ fontSize: 11.5, fontWeight: 600, marginBottom: 6 }}>{cat}</div>
             <div className="latex-pkg-grid">
@@ -181,13 +184,18 @@ export function LatexPackageSettingsModal({
                 return (
                   <div key={pkg.id} className={`latex-pkg-card${checked ? " is-checked" : ""}`}>
                     <label className="latex-pkg-main">
-                      <input type="checkbox" checked={checked} onChange={() => togglePackage(pkg.id)} />
+                      <input type="checkbox" disabled={saving} checked={checked} onChange={() => togglePackage(pkg.id)} />
                       <span style={{ minWidth: 0 }}>
                         <span style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", fontSize: 12, fontWeight: 600 }}>
                           {pkg.label}
                           {pkg.requires?.length ? (
                             <span className="muted" style={{ fontSize: 10, fontWeight: 400 }}>依赖 {pkg.requires.join("、")}</span>
                           ) : null}
+                          {pkgStatus[pkg.id]?.installed !== false && (
+                            <span className={"badge " + (pkgStatus[pkg.id]?.installed ? "badge-green" : "badge-gray")}>
+                              {pkgStatus[pkg.id]?.installed ? "已安装" : "未检测"}
+                            </span>
+                          )}
                           {pkgStatus[pkg.id]?.installed === false ? (
                             pkgStatus[pkg.id]?.hasFallback ? (
                               <span className="badge badge-gray" style={{ fontSize: 9.5, padding: "1px 5px" }} title="本机 TeX 未安装该 .sty，模板已内置纯 LaTeX 等效实现，可直接选用">
@@ -210,7 +218,7 @@ export function LatexPackageSettingsModal({
                     <button
                       type="button"
                       className="latex-pkg-preview-btn"
-                      onClick={() => setPreviewId(pkg.id)}
+                      disabled={saving} onClick={() => setPreviewId(pkg.id)}
                     >
                       <Icon name="eye" size={12} /> 效果
                     </button>
@@ -228,8 +236,8 @@ export function LatexPackageSettingsModal({
             保存后，下次 U5 写作或论文重编译使用这份配置。
           </span>
           <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>取消</button>
-            <button type="button" className="btn btn-primary btn-sm" disabled={saving || !dirty || loading} onClick={() => void handleSave()}>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={saving} onClick={onClose}>取消</button>
+            <button type="button" className="btn btn-primary btn-sm" disabled={saving || !dirty || !loaded} onClick={() => void handleSave()}>
               {saving ? "保存中…" : "保存到本工作区"}
             </button>
           </div>

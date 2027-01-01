@@ -77,19 +77,24 @@ export function LiveConfirmCard({
   const isPaused = Boolean(message.paused);
 
   return (
-    <div className={`confirm-card${isPaused ? " is-paused" : ""}`}>
+    <div tabIndex={-1} role="region" aria-label="等待确认" className={`confirm-card${isPaused ? " is-paused" : ""}`}>
       <div className="confirm-card-head">
         <div className="confirm-card-title">
           <Icon name="pause" size={13} /> 等待你的确认
         </div>
-        <span className={`badge ${isPaused ? "badge-brand" : "badge-yellow"} mono`}>
+        <span className={`confirm-duration badge ${isPaused ? "badge-brand" : "badge-yellow"} mono`}>
           {isPaused ? (
             <>
               <Icon name="pause" size={11} /> 讨论中已暂停 · 剩 {fmtCountdown(rem)}
             </>
           ) : (
             <>
-              <Icon name="timer" size={11} /> {fmtCountdown(rem)} 后自动进入
+              <svg width="16" height="16" viewBox="0 0 22 22" aria-hidden="true">
+                <circle cx="11" cy="11" r="9" fill="none" stroke="currentColor" strokeWidth="2.5" opacity=".22" />
+                <circle cx="11" cy="11" r="9" fill="none" stroke="currentColor" strokeWidth="2.5"
+                  pathLength="100" strokeDasharray={pct + " 100"} transform="rotate(-90 11 11)" />
+              </svg>
+              <span>{rem > 0 ? fmtCountdown(rem) + " 后自动进入" : "正在等待阶段状态"}</span>
             </>
           )}
         </span>

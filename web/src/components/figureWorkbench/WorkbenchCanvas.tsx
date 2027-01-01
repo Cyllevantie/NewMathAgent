@@ -71,6 +71,7 @@ export function WorkbenchCanvas({
 }: Props) {
   const fs = useFigureStudio();
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
+  const [distance, setDistance] = useState("");
   const [guides, setGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
   const spaceHeldRef = useRef(false);
   const dragCleanupRef = useRef<(() => void) | null>(null);
@@ -223,7 +224,12 @@ export function WorkbenchCanvas({
           }
         }
       }
+      if (kind === "annotation") {
+        nx = Math.max(0, Math.min(artW - origW, nx));
+        ny = Math.max(0, Math.min(artH - origH, ny));
+      }
       setGuides({ x: gx, y: gy });
+      setDistance("Δx " + Math.round(nx - origX) + "　Δy " + Math.round(ny - origY) + " px");
 
       fs.updateActiveWbItem((prev) => {
         if (kind === "node" && prev.scene) {
@@ -253,7 +259,7 @@ export function WorkbenchCanvas({
       cleanupRef: dragCleanupRef,
       onMove,
       onUp: () => {},
-      onCleanup: () => setGuides({ x: null, y: null }),
+      onCleanup: () => { setGuides({ x: null, y: null }); setDistance(""); },
     });
   };
 
@@ -646,6 +652,7 @@ export function WorkbenchCanvas({
                 })}
 
               {/* Smart alignment guides */}
+              {distance && <output className="delta-readout" aria-hidden="true">{distance}</output>}
               {guides.x != null && <div className="wb-guide-v" style={{ left: guides.x }} />}
               {guides.y != null && <div className="wb-guide-h" style={{ top: guides.y }} />}
             </>

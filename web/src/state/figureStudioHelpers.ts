@@ -922,10 +922,10 @@ export function resolveCatalogPrefsHydration(res: FiguresCatalogResponse) {
   return {
     customPalettes: pr.custom_palettes,
     customColormaps: pr.custom_colormaps,
-    favoritePalettes: pr.favorite_palettes?.length
+    favoritePalettes: Array.isArray(pr.favorite_palettes)
       ? Array.from(new Set(pr.favorite_palettes.map(canonicalPaletteId)))
       : undefined,
-    favoriteColormaps: pr.favorite_colormaps?.length ? pr.favorite_colormaps : undefined,
+    favoriteColormaps: pr.favorite_colormaps,
     paletteRenames: pr.palette_renames,
     colormapRenames: pr.colormap_renames,
     activePaletteId,

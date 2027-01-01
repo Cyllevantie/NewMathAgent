@@ -3,8 +3,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { ModelCardSavePayload } from "../../api/client";
 import { Icon } from "../common/Icon";
+import { FormFold } from "../common/FormFold";
 import { useStudio } from "../../state/StudioContext";
-import { createEmptyRouteOverride, STAGES } from "../../data/constants";
+import { createEmptyRouteOverride, GATE_ROLES, STAGES } from "../../data/constants";
 import type {
   ApiType,
   ContextWindowPreset,
@@ -101,6 +102,8 @@ export function ModelConfigSections({
   const { slotProbes, setSlotProbes, patchProbe, isTesting, isFetching, handleProbeSlot } = useSlotProbe({
     projectId,
     showToast,
+    draft,
+    keys,
   });
   const draftRef = useRef(draft);
   draftRef.current = draft;
@@ -423,9 +426,14 @@ export function ModelConfigSections({
     );
   };
 
-  const pinnedStages = Object.entries(draft.stageModels || {})
-    .filter(([, m]) => m && m !== draft.primaryModel)
-    .map(([k, m]) => `${k}(${String(m).split("/").pop()})`);
+  const pinnedStages = STAGES.filter(({ id }) => draft.stageModels[id] || draft.slotCardIds?.[id] ||
+    isSlotCustomized(draft.routeOverrides?.[id], keys.routeApiKeys[id], draft.apiType, draft.baseUrl))
+    .map(({ id }) => `${id}(${draft.stageModels[id]?.split("/").pop() || "独立接口"})`);
+  const resetRoles = (current: ModelSettings) => {
+    const roles = { ...current.gateEfforts, ...recommendedRoleEfforts };
+    for (const role of GATE_ROLES) if (role.inherit) delete roles[role.key];
+    return roles;
+  };
 
   return (
     <>
@@ -448,7 +456,7 @@ export function ModelConfigSections({
       )}
 
       {(!panel || ["primary", "stages", "figures"].includes(panel)) && (
-        <div className={panel ? "settings-model-rows" : "card"} style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+        <div className={panel ? "settings-model-rows" : "card"} style={{ display: "flex", flexDirection: "column", gap: collapsible ? 0 : 9 }}>
           {(!panel || panel === "stages") && (
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
               <div hidden={!!panel}>
@@ -466,7 +474,7 @@ export function ModelConfigSections({
                     updateDraft((p) => ({
                       ...p,
                       ...(!panel
-                        ? { chatSubagentEffort: "medium" as const, gateEfforts: { ...p.gateEfforts, ...recommendedRoleEfforts } }
+                        ? { chatSubagentEffort: "medium" as const, gateEfforts: resetRoles(p) }
                         : {}),
                       stageEfforts: { ...p.stageEfforts, ...recommendedUnitEfforts },
                     }));
@@ -483,15 +491,14 @@ export function ModelConfigSections({
                     onClick={() => setCollapsedRouting((v) => !v)}
                   >
                     {collapsedRouting ? "展开" : "收起"}
-                    <Icon name={collapsedRouting ? "chevron-down" : "chevron-up"} size={11} />
+                    <Icon name="chevron-down" className="disclosure-chevron" size={11} />
                   </button>
                 )}
               </div>
             </div>
           )}
 
-          {!(collapsible && collapsedRouting) && (
-            <>
+          <FormFold enabled={collapsible} open={!collapsedRouting} spacing={9} stacked>
               {(!panel || panel === "primary") && (
                 <>
                   <ModelSlotRow
@@ -599,7 +606,7 @@ export function ModelConfigSections({
                           mode: "test",
                           apiType: draft.apiType,
                           baseUrl: draft.baseUrl,
-                          modelId: draft.primaryModel || fallbackPrimaryModel,
+                          modelId: draft.primaryModel,
                           apiKey: keys.apiKey,
                           cardId: primaryCardId || undefined,
                         }),
@@ -658,7 +665,7 @@ export function ModelConfigSections({
                     selectProps={{
                       cards: generalCards,
                       selectedCardId: artistsHeterogeneous ? "" : sharedArtist.cardId,
-                      modelValue: artistsHeterogeneous ? "" : sharedArtist.cur.modelId || "",
+                      modelValue: sharedArtist.cur.modelId || "",
                       allowInherit: true,
                       inheritLabel: inheritU4Label,
                       isMixed: artistsHeterogeneous,
@@ -844,8 +851,7 @@ export function ModelConfigSections({
                   />
                 </>
               )}
-            </>
-          )}
+          </FormFold>
         </div>
       )}
 
@@ -859,10 +865,15 @@ export function ModelConfigSections({
           gateEfforts={draft.gateEfforts}
           recommendedRoleEfforts={recommendedRoleEfforts}
           onResetRecommended={() =>
-            updateDraft((p) => ({ ...p, gateEfforts: { ...p.gateEfforts, ...recommendedRoleEfforts } }))
+            updateDraft((p) => ({ ...p, gateEfforts: resetRoles(p) }))
           }
           onChangeGateEffort={(roleKey, next) =>
-            updateDraft((p) => ({ ...p, gateEfforts: { ...p.gateEfforts, [roleKey]: next } }))
+            updateDraft((p) => {
+              const gateEfforts = { ...p.gateEfforts };
+              if (next) gateEfforts[roleKey] = next;
+              else delete gateEfforts[roleKey];
+              return { ...p, gateEfforts };
+            })
           }
         />
       )}

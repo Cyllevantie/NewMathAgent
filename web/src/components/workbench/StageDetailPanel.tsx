@@ -1,3 +1,4 @@
+import { StageObjective } from "../../design/StageObjective";
 /* Stage detail tab showing focused stage model/effort config, gate efforts, live logs, and selectable report preview. */
 
 import { lazy, Suspense, useState } from "react";
@@ -14,6 +15,8 @@ const MarkdownPreview = lazy(() => import("../windows/MarkdownPreview").then(m =
 export function StageDetailPanel() {
   const {
     activeWork,
+    expandAsideTab,
+    setDetailsOpen,
     activeModelSettings,
     activeWorkspaceHasOverride,
     activeWorkspaceProfileLoaded,
@@ -66,6 +69,9 @@ export function StageDetailPanel() {
 
   return (
     <div className="stage-detail-wrap">
+      <StageObjective stage={stg} work={activeWork}
+        onFiles={() => expandAsideTab(stg === "U4" ? "figures" : "files")}
+        beforeFocusConfirm={() => setDetailsOpen(false)} />
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -177,7 +183,8 @@ export function StageDetailPanel() {
           <div className="stage-cfg-cell">
             <div className="stage-cfg-k">上下文 / 协议</div>
             <div className="stage-cfg-v mono" style={{ fontSize: 12 }} title={stageRoute?.baseUrl || activeModelSettings.baseUrl}>
-              {(activeModelSettings.contextWindow || "500k").toUpperCase()} · {effApiType}
+              {activeModelSettings.contextWindow === "model_default" ? "模型默认" : (activeModelSettings.contextWindow || "500k").toUpperCase()}
+              {" · "}{effApiType === "openai-chat-completions" ? "OpenAI Chat" : effApiType}
               {hasCustomEndpoint && (
                 <span className="badge badge-brand" style={{ marginLeft: 6, fontSize: 10, padding: "1px 5px" }}>
                   独立接口
@@ -199,7 +206,7 @@ export function StageDetailPanel() {
             <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>门禁与子角色复杂度</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
               {stageGates.map((g) => {
-                const gv = activeModelSettings.gateEfforts[g.key] || g.rec;
+                const gv = activeModelSettings.gateEfforts[g.key] || (g.inherit ? effortId : g.rec);
                 return (
                   <span key={g.key} className="badge badge-gray">
                     {g.label}：

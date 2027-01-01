@@ -8,7 +8,7 @@ const FOCUSABLE_SELECTOR =
 const openModals: HTMLElement[] = [];
 
 export function hasActiveModal(): boolean {
-  return openModals.length > 0;
+  return openModals.length > 0 || (typeof document !== "undefined" && Boolean(document.querySelector("dialog[open]")));
 }
 
 /** Returns true when an inner floating menu/popover is open so Escape closes it instead of the dialog. */

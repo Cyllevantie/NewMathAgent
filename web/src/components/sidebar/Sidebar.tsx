@@ -1,5 +1,7 @@
 /* Left navigation rail with spring-animated active pill, reorderable/detachable nav items, and recent works. */
 
+import { Activity } from "../../design/Activity";
+import { BrandMark } from "../../design/BrandMark";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { THEMES } from "../../data/constants";
 import { statusInfo } from "../../lib/format";
@@ -129,7 +131,7 @@ export function Sidebar({ collapse }: { collapse: () => void }) {
       style={{ width: sidebarWidth }}
     >
       <div className="sidebar-head">
-        <div className="brand-mark">MA</div>
+        <div className="brand-mark"><BrandMark /></div>
         <div style={{ minWidth: 0 }}>
           <div className="brand-name">MathAgent Studio</div>
           <div className="brand-sub">数模研究协作台</div>
@@ -194,7 +196,7 @@ export function Sidebar({ collapse }: { collapse: () => void }) {
             >
               <span className={`lamp ${statusInfo(w.status, unitSt?.status, unitSt?.repairRounds).lamp}`} style={{ flexShrink: 0 }} />
               <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1, gap: 1 }}>
-                <span className="truncate" style={{ lineHeight: 1.35 }}>{w.name}</span>
+                <span className="truncate" style={{ lineHeight: 1.35 }}><small className="stage-mini">{w.currentStage}</small>{w.name}</span>
                 <span className="muted truncate" style={{ fontSize: 10.5, lineHeight: 1.3, fontWeight: 400 }}>
                   {w.contestLabel}{createdLabel ? ` · ${createdLabel}` : ""}
                 </span>
@@ -205,6 +207,7 @@ export function Sidebar({ collapse }: { collapse: () => void }) {
       </div>
 
       <div className="sidebar-foot">
+        <Activity />
         <div className="foot-actions">
           <button
             type="button"
@@ -332,19 +335,21 @@ export function SidebarRail({ expand }: { expand: () => void }) {
               className={`rail-btn rail-work${isCur ? " active" : ""}`}
               data-open-work={w.id}
               aria-current={isCur ? "page" : undefined}
-              title={w.name}
-              aria-label={w.name}
+              title={[w.name, w.currentStage, w.contestLabel, w.createdAt?.slice(0, 10)].filter(Boolean).join(" · ")}
+              aria-label={w.name + " · " + w.currentStage}
               onClick={() => {
                 if (suppressNextClickRef.current) return;
                 selectWork(w.id);
               }}
             >
+              <span aria-hidden="true">{Array.from(w.name.replace(/^[\s\d._-]+/, ""))[0] || "作"}<small>{w.currentStage}</small></span>
               <span className={`lamp ${statusInfo(w.status, unitSt?.status, unitSt?.repairRounds).lamp}`} />
             </button>
           );
         })}
       </div>
       <div className="rail-foot">
+        <Activity compact />
         <button
           type="button"
           className={`rail-btn${settingsOpen ? " active" : ""}`}

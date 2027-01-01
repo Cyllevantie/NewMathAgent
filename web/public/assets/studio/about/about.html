@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>关于 MathAgent Studio · 数学建模协作工作台</title>
+  <link rel="stylesheet" href="about.css">
+</head>
+<body>
+<div class="issue" id="top">
+ <header>
+  <a href="/#view=portfolio" target="_top" class="identity"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10"/><path d="M7 26 13.5 13 20 26 26.5 13 33 26M13.5 26 20 13 26.5 26" stroke="#d9f968" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>MathAgent <b>Studio</b></a>
+  <nav><a href="#process">建模流程</a><a href="#tools">工作方式</a><a href="/#view=portfolio" target="_top">我的作品 ↗</a></nav>
+ </header>
+ <main>
+  <section class="hero">
+   <div class="copy">
+    <div class="folio"><i></i> 关于工作台</div>
+    <h1>MathAgent<br><em>Studio</em><sup>∗</sup></h1>
+    <h2>从一道题，到一篇经得起追问的论文。</h2>
+    <p>把题意、推导、求解、绘图和写作放在同一个工作台。你可以停在任意一张图、一行公式或一次评审上，追问它是怎么来的。</p>
+    <a class="enter" href="#process">沿着一条曲线看建模 <span>↓</span></a>
+   </div>
+   <figure id="model">
+    <canvas id="knot" aria-label="三叶结参数曲线生成的管面，可拖动旋转，聚焦后可用方向键旋转。" tabindex="0"></canvas>
+    <div class="axis" aria-hidden="true"><svg viewBox="0 0 70 70"><path d="M32 14V48L61 35M32 48 11 34" stroke="currentColor" fill="none"/><circle cx="32" cy="48" r="2"/><text x="29" y="10">z</text><text x="62" y="34">y</text><text x="4" y="33">x</text></svg></div>
+    <figcaption><div>三叶结管面　<small>拖动旋转</small></div><button id="spin">暂停旋转</button><button id="home">复位</button></figcaption>
+   </figure>
+  </section>
+  <div class="spec"><span>MATHEMATICAL MODELING</span><span class="math">r(t) = (sin t + 2 sin 2t, cos t − 2 cos 2t, −sin 3t)</span><span>t ∈ [0, 2π]</span></div>
+  <section id="process" class="section">
+   <div class="folio"><i></i> 五阶段流程</div>
+   <div class="section-title"><h2>一条曲线的来历<span>.</span></h2><p>一辆车经过减速带，车身为什么还会晃动？<br>跟随这个示例，看看五个阶段各自留下了什么。</p></div>
+   <div class="stages" aria-label="选择建模阶段" role="group">
+    <button aria-pressed="true"><span>U1</span>审题定纲</button><button aria-pressed="false"><span>U2</span>建模推导</button><button aria-pressed="false"><span>U3</span>求解验证</button><button aria-pressed="false"><span>U4</span>论文绘图</button><button aria-pressed="false"><span>U5</span>排版成稿</button>
+   </div>
+   <div class="story">
+    <div class="word" aria-live="polite"><div class="folio" id="chapter"></div><h3 id="question"></h3><p id="answer"></p><div id="evidence"></div></div>
+    <div class="chart">
+     <div class="chart-head"><span id="figureNo"></span><span>ILLUSTRATION　/　示意数据</span></div>
+     <svg id="graph" viewBox="0 0 500 222" role="img" aria-label="阻尼振动教学示意图"></svg>
+     <label id="tuning">阻尼比 ζ <input id="zeta" min="0" max="0.5" step=".01" type="range" value=".12"><output for="zeta" id="amount">0.12</output></label>
+    </div>
+   </div>
+  </section>
+  <section id="tools" class="section">
+    <div class="folio"><i></i> 工作方式</div>
+    <div class="section-title"><h2>把判断留给你<span>.</span></h2><p>每一次停下、修改和确认，<br>都可以从手边的材料开始。</p></div>
+    <div class="notes">
+     <details open><summary><b>01</b><strong>停在一个值得追问的步骤</strong><span>阶段与评审</span></summary>
+      <p>工作台把一次建模拆成五段。手动确认模式下，审题和建模结束后可以暂停倒计时，先与讨论助手核对题意或推导。展开子代理审查，按轮次查看数学、机理与跨问一致性方面的意见，再决定是否继续。</p></details>
+     <details><summary><b>02</b><strong>从一句话回到它的依据</strong><span>对话与文件</span></summary>
+      <p>在阶段报告、预览文本或对话里选中一段话，把引用带进输入框，补充你的要求。例如“请解释这个参数的单位，并指出它对应的数据列”。在浮窗中打开材料，边读原文边讨论，保留正在翻看的位置。</p></details>
+     <details><summary><b>03</b><strong>为一个结论选对图形</strong><span>图谱与精修</span></summary>
+      <p>在图谱中比较图型和色板，在论文配图中圈选希望调整的区域。进入图工作台后，可在支持编辑的图件里移动图例、改文字、调整配色。保存回写后，重新核对论文中的图号、尺寸与引用。原始计算值和图面样式各有自己的修改入口。</p></details>
+     <details><summary><b>04</b><strong>让工具适应这道题</strong><span>模型与环境</span></summary>
+      <p>为全局或单个工作区设置模型，选择不同阶段与评审的路由。检查本机 Python、LaTeX 和 MATLAB 环境，按需配置 MCP 服务。外部工具和模型可能处理任务材料，接入前请核对来源、权限与数据范围。MATLAB 软件需自行安装。</p></details>
+     <details><summary><b>05</b><strong>交稿之前，再翻一次终稿</strong><span>出版与交付</span></summary>
+      <p>对照所选赛事模板，在 PDF 里检查公式断行、正文配图、目录与附录。通过文件面板查看支持材料和适用的 AI 使用说明。作者仍需核验文献、数据、赛题规范和最终提交范围。</p></details>
+    </div>
+  </section>
+ </main>
+ <footer><div><strong>MathAgent Studio</strong><span>数学建模协作工作台</span></div><a href="#top">回到顶部 ↑</a></footer>
+</div>
+<script src="about.js"></script>
+</body></html>

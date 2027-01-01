@@ -1,0 +1,129 @@
+.upload-list { margin-top: 8px; }
+.upload-entry { display: grid; grid-template-rows: 1fr; }
+.upload-clip { min-height: 0; overflow: clip; }
+.upload-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 3px 0;
+  padding: 7px 10px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  font-size: 12.5px;
+}
+.upload-row .btn:hover { color: var(--red); background: var(--red-soft); }
+.upload-entry[data-leaving] { pointer-events: none; }
+
+/* The line folds toward the remove button, then the remaining rows close up. */
+@media (prefers-reduced-motion: no-preference) {
+  .upload-entry[data-leaving] { animation: close-upload .32s var(--ease-paper) both; }
+  .upload-entry[data-leaving] .upload-row {
+    transform-origin: 96% 50%;
+    animation: retract-upload .25s cubic-bezier(.45,.02,.65,1) both;
+  }
+  @keyframes retract-upload {
+    from { clip-path: inset(0 round 10px); }
+    20% { box-shadow: inset 0 0 0 1px var(--red); }
+    55% { opacity: .82; clip-path: inset(0 0 0 35% round 10px); }
+    to { opacity: 0; clip-path: inset(0 0 0 98% round 14px); transform: scale(.93,.6); }
+  }
+  @keyframes close-upload {
+    0%, 56% { grid-template-rows: 1fr; }
+    to { grid-template-rows: 0fr; }
+  }
+}
+
+/* Short responses to a choice. Keep the previews and the drawing surface still. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes draw-stroke { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes plot-point { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -.997; } }
+  .contest-trace { transition: color .2s; }
+  .template-option:is(:hover, :focus-visible) .trace-stroke {
+    opacity: 1;
+    stroke-dasharray: 1;
+    animation: draw-stroke .66s var(--ease-ui);
+  }
+  .template-option:is(:hover, :focus-visible) .trace-point {
+    opacity: 1;
+    animation: plot-point .66s var(--ease-ui);
+  }
+  .template-option[aria-pressed=true] .badge { animation: tick-in .26s var(--ease-paper); }
+  .new-session-page .latex-pkg-card {
+    transition: box-shadow .2s, background-color .2s, border-color .2s;
+  }
+  .new-session-page .dropzone {
+    position: relative;
+    transition: border-color .23s, box-shadow .23s;
+  }
+  .new-session-page .dropzone:focus-within,
+  .new-session-page .dropzone.is-drag-over { box-shadow: inset 0 0 0 4px var(--brand-soft); }
+  .new-session-page .dropzone.is-drag-over::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border: 1px solid var(--brand);
+    border-radius: inherit;
+    animation: drop-ring .56s ease-out both;
+  }
+  @keyframes drop-ring {
+    from { opacity: .55; transform: scale(.91, .77); }
+    to { opacity: 0; transform: scale(1); }
+  }
+  .new-session-actions .btn-primary .nma-icon { transition: transform .25s var(--ease-paper); }
+  .new-session-actions .btn-primary:enabled:is(:hover, :focus-visible) .nma-icon { transform: translateX(2px); }
+
+  /* Drawing the check identifies the completed stage selected for inspection. */
+  .stage-pill.focused .stage-check-svg path {
+    stroke-dasharray: 1;
+    animation: draw-stroke .36s var(--ease-paper);
+  }
+  .stage-pill[data-running]::after {
+    content: "";
+    position: absolute;
+    left: 5%;
+    width: 90%;
+    bottom: -3px;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, #fff9, transparent) -60% 0 / 36% 100% no-repeat;
+    animation: stage-glint 3.6s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes stage-glint {
+    0%, 18% { background-position-x: -60%; }
+    76%, 100% { background-position-x: 160%; }
+  }
+
+  /* Match the animation of the small palette in the library and in the editor. */
+  .pal-bar span { transition: flex-grow .22s var(--ease-paper); }
+  .pal-bar span:hover { flex-grow: 2; }
+  @keyframes swatch-wave { 45% { transform: translateY(-2px) scale(1.07); } }
+  :is(.palette-pill-choice, .wb-left-foot button, .theme-option-card):is(:hover, :focus-visible) :is(.pal-dots i, .theme-swatch-chip) {
+    animation: swatch-wave .38s var(--ease-ui) var(--wave-delay, 0ms);
+  }
+  :is(.pal-dots i, .theme-swatch-chip):nth-child(2) { --wave-delay: 55ms; }
+  .pal-dots i:nth-child(3) { --wave-delay: 110ms; }
+  .pal-dots i:nth-child(4) { --wave-delay: 165ms; }
+  .pref-mini i:nth-child(2)::before, .pref-mini i:nth-child(2)::after {
+    transform-origin: left;
+    transition: transform .34s var(--ease-paper);
+  }
+  .pref-themes button:is(:hover, :focus-visible) .pref-mini i:nth-child(2)::before { transform: scaleX(1.45); }
+  .pref-themes button:is(:hover, :focus-visible) .pref-mini i:nth-child(2)::after { transform: scaleX(1.16); transition-delay: .05s; }
+  .pref-mini b { animation: tick-in .28s var(--ease-paper); }
+  .atlas-unified-dock:not(.is-compact) .atlas-dock-section { animation: lift .24s var(--ease-paper); }
+  .vision button, .dock-tool { transition: background-color .16s, color .16s, border-color .16s; }
+  .dock-tool .nma-icon { transition: transform .21s var(--ease-paper); }
+  .dock-tool:enabled:is(:hover, :focus-visible) .nma-icon { transform: translateY(-1px) scale(1.1); }
+  .dock-tool:enabled:active .nma-icon { transform: scale(.93); }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .template-option:hover { transform: translateY(-2px); }
+  .atlas-hover-btn { transform: translateY(5px); transition: transform .22s var(--ease-paper); }
+  .atlas-card:is(:hover, :focus-within) .atlas-hover-btn { transform: translateY(0); }
+  .atlas-card:is(:hover, :focus-within) .atlas-hover-btn.primary { transition-delay: .04s; }
+}

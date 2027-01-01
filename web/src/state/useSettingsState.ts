@@ -69,7 +69,7 @@ function defaultRecUnitEfforts(): Record<StageId, EffortLevel> {
 function defaultRecRoleEfforts(): Record<string, EffortLevel> {
   return GATE_ROLES.reduce(
     (acc, r) => {
-      acc[r.key] = r.rec;
+      if (!r.inherit) acc[r.key] = r.rec;
       return acc;
     },
     {} as Record<string, EffortLevel>,
@@ -90,6 +90,8 @@ export function useSettingsState(showToast: (msg: string) => void) {
     defaultRecRoleEfforts,
   );
   const backendProfileRef = useRef<BackendModelProfile | null>(null);
+  const profileRequest = useRef(0);
+  const defaultsRevision = useRef(0);
   const modelSettingsRef = useRef(modelSettings);
   modelSettingsRef.current = modelSettings;
   const modelCardsRef = useRef(modelCards);
@@ -164,8 +166,10 @@ export function useSettingsState(showToast: (msg: string) => void) {
   }, []);
 
   const refreshModelProfile = useCallback(async () => {
+    const request = ++profileRequest.current;
     try {
       const resp = await fetchModelProfile();
+      if (request !== profileRequest.current) return;
       if (resp?.profile) {
         backendProfileRef.current = resp.profile;
         setModelSettings((prev) => profileResponseToSettings(resp, prev));
@@ -195,9 +199,10 @@ export function useSettingsState(showToast: (msg: string) => void) {
     let cancelled = false;
     void refreshModelProfile();
     void refreshModelCards();
+    const revision = defaultsRevision.current;
     fetchStudioSettings()
       .then((resp) => {
-        if (cancelled || !resp?.settings) return;
+        if (cancelled || revision !== defaultsRevision.current || !resp?.settings) return;
         if (resp.settings.default_output_dir) setDefaultOutputDir(resp.settings.default_output_dir);
         else setDefaultOutputDir("");
         if (resp.settings.default_contest) setDefaultContest(resp.settings.default_contest);
@@ -302,6 +307,7 @@ export function useSettingsState(showToast: (msg: string) => void) {
             default_contest: payload.defaultContest,
             default_confirm_mode: payload.defaultConfirmMode,
           });
+          defaultsRevision.current++;
           setDefaultOutputDir(settings.default_output_dir || "");
           setDefaultContest(settings.default_contest || payload.defaultContest);
           setDefaultConfirmMode(settings.default_confirm_mode || payload.defaultConfirmMode);
@@ -329,6 +335,7 @@ export function useSettingsState(showToast: (msg: string) => void) {
         showToast((options?.saveDefaults === false ? "" : "常规偏好已保存，") + "模型保存失败：" + msg);
         return false;
       }
+      profileRequest.current++;
       if (resp?.profile) {
         backendProfileRef.current = resp.profile;
         setModelSettings(profileResponseToSettings(resp, { ...payload.modelSettings, connStatus: null }));

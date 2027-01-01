@@ -101,8 +101,9 @@ export function profileResponseToSettings(
   const primaryBaseUrl = p.provider.baseUrl ?? prev.baseUrl;
   const primaryModel = p.provider.modelId ?? prev.primaryModel;
   const stageModels = { ...prev.stageModels };
-  const stageEfforts = { ...prev.stageEfforts };
-  const gateEfforts = { ...prev.gateEfforts };
+  const stageEfforts = { ...DEFAULT_MODEL_SETTINGS.stageEfforts };
+  // A missing role override means inheritance, even after switching profiles.
+  const gateEfforts = { ...DEFAULT_MODEL_SETTINGS.gateEfforts };
   const prevRoutes = prev.routeOverrides || createDefaultRouteOverrides();
   const routeOverrides = createDefaultRouteOverrides();
 
@@ -197,6 +198,7 @@ export function settingsToBackendProfile(
     const customApi = ov?.apiType || "";
     if (modelId || customUrl || customApi) {
       unitModelOverrides[stg] = {
+        ...baseProfile?.unitModelOverrides?.[stg],
         id: stg.toLowerCase(),
         apiType: customApi || settings.apiType,
         baseUrl: customUrl || settings.baseUrl,
@@ -212,6 +214,7 @@ export function settingsToBackendProfile(
   const chatSubagentProvider =
     chatCustomUrl || chatCustomApi
       ? {
+          ...baseProfile?.chatSubagentProvider,
           id: "chat",
           apiType: chatCustomApi || settings.apiType,
           baseUrl: chatCustomUrl || settings.baseUrl,
@@ -225,9 +228,10 @@ export function settingsToBackendProfile(
     const aov = settings.figureArtistModels?.[aid];
     const mId = (aov?.modelId || "").trim();
     const bUrl = (aov?.baseUrl || "").trim();
-    if (mId || bUrl) {
+    if (mId || bUrl || aov?.apiType) {
       const u4Ov = unitModelOverrides.U4;
       figureArtistOverrides[aid] = {
+        ...baseProfile?.figureArtistOverrides?.[aid],
         id: aid,
         apiType: aov?.apiType || u4Ov?.apiType || settings.apiType,
         baseUrl: bUrl || u4Ov?.baseUrl || settings.baseUrl,

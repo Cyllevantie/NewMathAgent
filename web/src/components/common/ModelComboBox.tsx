@@ -1,6 +1,7 @@
 /* Split text input and independent dropdown button combobox supporting custom model IDs and fetched model lists. */
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { useMenuDismiss } from "../../hooks/useMenuDismiss";
 import { createPortal } from "react-dom";
 import { BASE_MODEL_LIST } from "../../data/constants";
 import { Icon } from "./Icon";
@@ -37,7 +38,7 @@ export function ModelComboBox({
   useLayoutEffect(() => {
     if (!open || !wrapRef.current) return;
     const rect = wrapRef.current.getBoundingClientRect();
-    const menuW = Math.max(rect.width, 210);
+    const menuW = Math.min(window.innerWidth - 24, Math.max(rect.width, 210));
     const estH = Math.min(250, (models.length + (allowInherit ? 2 : 1)) * 32 + 20);
     const spaceBelow = window.innerHeight - rect.bottom - 12;
     const top = spaceBelow >= estH || spaceBelow >= rect.top ? rect.bottom + 5 : Math.max(12, rect.top - estH - 5);
@@ -45,35 +46,7 @@ export function ModelComboBox({
     setMenuStyle({ left, top, width: menuW });
   }, [open, models.length, allowInherit]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (wrapRef.current?.contains(target) || menuRef.current?.contains(target)) return;
-      setOpen(false);
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        setOpen(false);
-      }
-    };
-    const onClose = () => setOpen(false);
-    const onScroll = (e: Event) => {
-      if (e.target instanceof Node && menuRef.current?.contains(e.target)) return;
-      setOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("resize", onClose);
-    window.addEventListener("scroll", onScroll, true);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("resize", onClose);
-      window.removeEventListener("scroll", onScroll, true);
-    };
-  }, [open]);
+  useMenuDismiss(open, wrapRef, menuRef, setOpen);
 
   const trimmed = value.trim();
 

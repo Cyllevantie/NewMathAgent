@@ -1,3 +1,5 @@
+import { findFinalPaper } from "../lib/finalPaper";
+import type { WorkbenchSaveResult } from "../state/FigureStudioContext";
 /* Full 3-column Figure Workbench matching prototype 1:1 (topbar, floating tool capsule, smart pop, zoom pill, statusbar). */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -21,7 +23,8 @@ import { renderIconSvg, renderSceneToSvg } from "../lib/figures/flowchartSvg";
 import { deriveWorkbenchItemTokens } from "../lib/figures/paletteEngine";
 import { useFigureStudio } from "../state/FigureStudioContext";
 import { useStudio } from "../state/StudioContext";
-import type { HtmlDomElementInfo } from "../types/figures";
+import { placeWorkbenchAnnotation } from "../lib/figures/annotationPlacement";
+import type { DataChartOverlayAnnotation, HtmlDomElementInfo } from "../types/figures";
 import { Icon } from "../components/common/Icon";
 
 let idCounter = 0;
@@ -136,6 +139,9 @@ export function FigureWorkbenchContent() {
   const [editingStyle, setEditingStyle] = useState(false);
 
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [exporting, setExporting] = useState("");
+  const exportInFlight = useRef(false);
+  const [saveResult, setSaveResult] = useState<(WorkbenchSaveResult & { sourceKey: string }) | null>(null);
   const [preparingWriteback, setPreparingWriteback] = useState(false);
   const writebackInFlight = useRef(false);
   const [smartPopOpen, setSmartPopOpen] = useState(false);
@@ -226,6 +232,13 @@ export function FigureWorkbenchContent() {
     : isSvgDataLive ? item?.svgWidthPx || 900 : item?.scene?.canvas.w || 960;
   const ch = item?.mode === "html_live" ? item.htmlHeightPx || 406
     : isSvgDataLive ? item?.svgHeightPx || 560 : item?.scene?.canvas.h || 600;
+  const longestSide = Math.max(cw, ch, 1);
+  const exportScale = Math.min(Math.max(2400 / longestSide, 3), 8192 / longestSide, Math.sqrt(32_000_000 / (cw * ch)));
+  const exportWidth = Math.round(cw * exportScale);
+  const exportHeight = Math.round(ch * exportScale);
+  const resultMatches = saveResult && saveResult.workId === saveTarget?.id &&
+    (saveResult.sourceKey === item?.key || saveResult.figureId === item?.sourceFigId);
+  const proofFile = resultMatches ? findFinalPaper(saveTarget?.files || []) : undefined;
   const workbenchIdentity = `${item?.key || ""}:${item?.mode || ""}`;
 
   // Keep pointer presence over the workbench shell up to date so window-level shortcuts only act when this view owns them.
@@ -241,9 +254,12 @@ export function FigureWorkbenchContent() {
       el.removeEventListener("pointerleave", onLeave);
     };
   }, [workbenchIdentity, fs.wbDraftsReady]);
+  useLayoutEffect(() => {
+    // The live canvas discovers the new layers in its passive effect.
+    setHtmlDomElements([]);
+  }, [workbenchIdentity]);
   useEffect(() => {
     setHtmlDomSelection(null);
-    setHtmlDomElements([]);
     setSelection(null);
     setFitMode(true);
   }, [workbenchIdentity]);
@@ -416,49 +432,51 @@ export function FigureWorkbenchContent() {
     setSelection({ type: "group", id });
   };
 
-  const handleAddOverlay = (kind: "badge" | "formula" | "highlight" | "bracket") => {
+  const addAnnotation = (spec: Omit<DataChartOverlayAnnotation, "id">) => {
     const id = nextLocalId("ov");
-    const primary = fs.activeTokens.slots[0].solid;
-    fs.updateActiveWbItem((prev) => {
-      prev.annotations.push(
-        kind === "highlight"
-          ? { id, kind: "highlight", x: 320, y: 150, w: 190, h: 120, text: "关键转折区间", color: primary, bg: "rgba(37,99,235,0.08)", fontSize: 12 }
-          : kind === "bracket"
-            ? { id, kind: "bracket", x: 340, y: 110, w: 220, h: 46, text: "p < 0.001 (***)", color: "#0F172A", fontSize: 12 }
-            : {
-                id,
-                kind: "badge",
-                x: 460,
-                y: kind === "formula" ? 190 : 130,
-                w: 186,
-                h: 46,
-                text: kind === "formula" ? "边际增益" : "关键结论标注",
-                formula: kind === "formula" ? "R^2 = 0.984" : "",
-                color: primary,
-                bg: "#FFFFFF",
-                fontSize: 12.5,
-              },
-      );
-      return prev;
-    }, true);
+    const bounds = placeWorkbenchAnnotation(
+      spec, { w: cw, h: ch },
+      viewportRef.current?.querySelector(".wb-artboard") || null, item?.annotations || [],
+    );
+    fs.updateActiveWbItem((previous) => ({
+      ...previous,
+      annotations: [...previous.annotations, { ...spec, id, ...bounds }],
+    }), true);
     setSelection({ type: "annotation", id });
   };
 
+  const handleAddOverlay = (kind: "badge" | "formula" | "highlight" | "bracket") => {
+    const primary = fs.activeTokens.slots[0].solid;
+    if (kind === "highlight") {
+      addAnnotation({
+        kind, x: 320, y: 150, w: 190, h: 120, text: "关键转折区间",
+        color: primary, bg: "rgba(37,99,235,0.08)", fontSize: 12,
+      });
+    } else if (kind === "bracket") {
+      addAnnotation({
+        kind, x: 340, y: 110, w: 220, h: 46, text: "p < 0.001 (***)",
+        color: "#0F172A", fontSize: 12,
+      });
+    } else {
+      addAnnotation({
+        kind: "badge", x: 460, y: kind === "formula" ? 270 : 130, w: 186, h: 46,
+        text: kind === "formula" ? "边际增益" : "关键结论标注",
+        formula: kind === "formula" ? "R^2 = 0.984" : "",
+        color: primary, bg: "#FFFFFF", fontSize: 12.5,
+      });
+    }
+  };
+
   const handleAddPresetOverlay = (preset: "peak" | "sig" | "zone") => {
-    const id = nextLocalId("ov");
     const c1 = fs.activeTokens.slots[0].solid;
     const c3 = fs.activeTokens.slots[2].solid;
-    fs.updateActiveWbItem((prev) => {
-      if (preset === "peak") {
-        prev.annotations.push({ id, kind: "badge", x: 520, y: 110, w: 186, h: 46, text: "最优拐点 +18.4%", color: c1, bg: "#FFFFFF", fontSize: 12.5 });
-      } else if (preset === "sig") {
-        prev.annotations.push({ id, kind: "bracket", x: 310, y: 95, w: 230, h: 46, text: "p < 0.001 (***)", color: "#0F172A", fontSize: 12 });
-      } else {
-        prev.annotations.push({ id, kind: "highlight", x: 280, y: 150, w: 210, h: 130, text: "敏感性临界区间", color: c3, bg: "rgba(217,119,6,0.09)", fontSize: 12 });
-      }
-      return prev;
-    }, true);
-    setSelection({ type: "annotation", id });
+    if (preset === "peak") {
+      addAnnotation({ kind: "badge", x: 520, y: 110, w: 186, h: 46, text: "最优拐点 +18.4%", color: c1, bg: "#FFFFFF", fontSize: 12.5 });
+    } else if (preset === "sig") {
+      addAnnotation({ kind: "bracket", x: 310, y: 95, w: 230, h: 46, text: "p < 0.001 (***)", color: "#0F172A", fontSize: 12 });
+    } else {
+      addAnnotation({ kind: "highlight", x: 280, y: 150, w: 210, h: 130, text: "敏感性临界区间", color: c3, bg: "rgba(217,119,6,0.09)", fontSize: 12 });
+    }
   };
 
   const handleApplyIcon = (iconId: string) => {
@@ -609,70 +627,90 @@ export function FigureWorkbenchContent() {
     document.body.appendChild(a);
     a.click();
     a.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    window.setTimeout(() => URL.revokeObjectURL(url), 30000);
   };
 
-  const exportFile = async (fmt: "svg" | "png" | "json") => {
-    if (!item || !canRenderArtwork) return;
+  const exportFile = async (format: "svg" | "html" | "png" | "json") => {
+    if (!item || !canRenderArtwork || exportInFlight.current) return;
+    exportInFlight.current = true;
+    setExporting(format);
     setExportMenuOpen(false);
     const baseName = (item.title || "figure").replace(/[^\w\u4e00-\u9fff-]+/g, "_");
-    if (fmt === "json") {
-      const contents = item.mode === "html_live" ? { htmlContent: htmlLiveRef.current?.flushPending() || item.htmlContent }
-        : item.mode === "data" ? { svgContent: getDataBase(), svgWidthPx: cw, svgHeightPx: ch, svgColorScope: item.svgColorScope || chart?.scope }
-        : {};
-      const project = serializeWorkbenchProject(item, {
-        ...contents, customColors: item.customColors?.length ? item.customColors : palette.colors,
-        customCmapStops: item.customCmapStops?.length ? item.customCmapStops : colormap.stops,
-      });
-      downloadBlob(baseName + ".json", project, "application/json;charset=utf-8");
-      studio.showToast("已导出可重新打开的图件工程");
-      return;
-    }
-    if (item.mode === "html_live") {
-      if (fmt === "png") {
-        const latestHtml = htmlLiveRef.current?.flushPending() || item.htmlContent || "";
-        void fs.exportActiveWbPng?.(latestHtml);
-        return;
-      }
-      if (fmt === "svg") {
-        const latestHtml = htmlLiveRef.current?.flushPending() || item.htmlContent || "";
-        downloadBlob(`${baseName}.html`, latestHtml, "text/html;charset=utf-8");
-        studio.showToast("已导出精绘矢量 HTML 源码");
-        return;
-      }
-      return;
-    }
     try {
-      const svg = await buildSvgString();
-      if (!svg) throw new Error("图件底图尚未就绪");
-      if (fmt === "svg") {
-        downloadBlob(`${baseName}.svg`, svg, "image/svg+xml;charset=utf-8");
+      if (format === "json") {
+        const contents = item.mode === "html_live"
+          ? { htmlContent: htmlLiveRef.current?.flushPending() || item.htmlContent }
+          : item.mode === "data"
+            ? { svgContent: getDataBase(), svgWidthPx: cw, svgHeightPx: ch, svgColorScope: item.svgColorScope || chart?.scope }
+            : {};
+        const project = serializeWorkbenchProject(item, {
+          ...contents,
+          customColors: item.customColors?.length ? item.customColors : palette.colors,
+          customCmapStops: item.customCmapStops?.length ? item.customCmapStops : colormap.stops,
+        });
+        downloadBlob(baseName + ".json", project, "application/json;charset=utf-8");
+        studio.showToast("已导出可重新打开的图件工程");
+        return;
+      }
+
+      if (item.mode === "html_live") {
+        const html = htmlLiveRef.current?.flushPending() || item.htmlContent || "";
+        if (format === "png") await fs.exportActiveWbPng?.(html);
+        else {
+          downloadBlob(baseName + ".html", html, "text/html;charset=utf-8");
+          studio.showToast("已导出精绘矢量 HTML 源码");
+        }
+        return;
+      }
+
+      const artwork = await buildSvgString();
+      if (!artwork) throw new Error("图件底图尚未就绪");
+      const document = new DOMParser().parseFromString(artwork, "image/svg+xml");
+      if (document.documentElement.localName !== "svg") throw new Error("生成的 SVG 无法读取");
+      document.documentElement.setAttribute("width", String(cw));
+      document.documentElement.setAttribute("height", String(ch));
+      const svg = new XMLSerializer().serializeToString(document.documentElement);
+      if (format === "svg") {
+        downloadBlob(baseName + ".svg", svg, "image/svg+xml;charset=utf-8");
         studio.showToast("已导出矢量 SVG 文件");
         return;
       }
-      const scale = Math.max(2400 / Math.max(cw, ch, 1), 3);
+      if (format === "html") {
+        const html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">' +
+          '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+          '<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; style-src &apos;unsafe-inline&apos;; img-src data:">' +
+          '<title>图件预览</title><style>body{margin:0;background:#fff}svg{display:block;max-width:100%;height:auto}</style>' +
+          '</head><body>' + svg + '</body></html>';
+        downloadBlob(baseName + ".html", html, "text/html;charset=utf-8");
+        studio.showToast("已导出离线 HTML 预览");
+        return;
+      }
+
       const imageUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
       try {
-        const img = new Image();
-        img.src = imageUrl;
-        await img.decode();
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(cw * scale);
-        canvas.height = Math.round(ch * scale);
-        const ctx = canvas.getContext("2d");
-        if (!ctx) throw new Error("浏览器无法绘制 PNG");
-        ctx.fillStyle = "#FFFFFF";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const image = new Image();
+        image.src = imageUrl;
+        await image.decode();
+        const canvas = window.document.createElement("canvas");
+        canvas.width = exportWidth;
+        canvas.height = exportHeight;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("浏览器无法绘制 PNG");
+        context.fillStyle = "#FFFFFF";
+        context.fillRect(0, 0, exportWidth, exportHeight);
+        context.drawImage(image, 0, 0, exportWidth, exportHeight);
         const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
         if (!png) throw new Error("PNG 编码失败，请重试");
-        downloadBlob(`${baseName}_高清.png`, png, "image/png");
-        studio.showToast("已按原图比例导出高清 PNG 位图");
+        downloadBlob(baseName + "_高清.png", png, "image/png");
+        studio.showToast("已导出 PNG · " + exportWidth + " × " + exportHeight);
       } finally {
         URL.revokeObjectURL(imageUrl);
       }
     } catch (error) {
-      studio.showToast(error instanceof Error ? `导出失败：${error.message}` : "导出失败，请重试");
+      studio.showToast(error instanceof Error ? "导出失败：" + error.message : "导出失败，请重试");
+    } finally {
+      exportInFlight.current = false;
+      setExporting("");
     }
   };
 
@@ -684,9 +722,13 @@ export function FigureWorkbenchContent() {
       const html = item.mode === "html_live" ? htmlLiveRef.current?.flushPending() : null;
       const base = item.mode === "data" ? getDataBase() : null;
       const artwork = base ? await buildSvgString(base) : null;
-      await fs.saveActiveWorkbenchToPaper(false, html, base, artwork);
+      const result = await fs.saveActiveWorkbenchToPaper(false, html, base, artwork);
+      if (result) setSaveResult({ ...result, sourceKey: item.key });
     } catch (error) {
-      studio.showToast(error instanceof Error ? `保存失败：${error.message}` : "保存失败，请重试");
+      const message = error instanceof Error ? "保存失败：" + error.message : "保存失败，请重试";
+      if (saveTarget) setSaveResult({ workId: saveTarget.id, figureId: item.sourceFigId || "", sourceKey: item.key,
+        paperSynced: false, error: true, message });
+      studio.showToast(message);
     } finally {
       writebackInFlight.current = false;
       setPreparingWriteback(false);
@@ -793,7 +835,7 @@ export function FigureWorkbenchContent() {
           <button type="button" className="btn btn-sm" onClick={() => projectInput.current?.click()}>打开工程</button>
           <button
             type="button"
-            className={`btn btn-sm${grayscale ? " btn-soft" : ""}`}
+            className={`btn btn-sm wb-gray-toggle${grayscale ? " btn-soft" : ""}`}
             title="模拟黑白印刷灰度"
             onClick={() => setGrayscale((v) => !v)}
           >
@@ -804,7 +846,9 @@ export function FigureWorkbenchContent() {
             <button
               type="button"
               className="btn btn-sm"
-              disabled={!canRenderArtwork}
+              disabled={!canRenderArtwork || Boolean(exporting)}
+              aria-expanded={exportMenuOpen}
+              aria-busy={Boolean(exporting)}
               title={!canRenderArtwork ? "图件底图尚未就绪" : undefined}
               onClick={(e) => {
                 e.stopPropagation();
@@ -812,10 +856,15 @@ export function FigureWorkbenchContent() {
                 setPalPopOpen(false);
               }}
             >
-              导出 <Icon name="chevron-down" size={12} />
+              {exporting ? "正在导出 " + exporting.toUpperCase() : "导出"} <Icon name="chevron-down" size={12} />
             </button>
             <div className={`wb-export-menu${exportMenuOpen ? " open" : ""}`} onClick={(e) => e.stopPropagation()}>
-              <button type="button" className="wb-menu-btn" onClick={() => exportFile("svg")}>
+              <div className="export-spec">
+                画板 {cw} × {ch} px
+                {item.mode !== "html_live" && <><br />PNG {exportWidth} × {exportHeight} px · 白底</>}
+                <br />{saveTarget?.name || "本地图件"}
+              </div>
+              <button type="button" className="wb-menu-btn" onClick={() => void exportFile(item.mode === "html_live" ? "html" : "svg")}>
                 <span>{item.mode === "html_live" ? "矢量源码 HTML" : "矢量图 SVG"}</span>
                 <span className="muted">无损</span>
               </button>
@@ -827,6 +876,13 @@ export function FigureWorkbenchContent() {
                 <span>图件工程 JSON</span>
                 <span className="muted">可重新编辑</span>
               </button>
+              {item.mode !== "html_live" && <button type="button" className="wb-menu-btn" onClick={() => void exportFile("html")}>
+                <span>网页 HTML</span><span className="muted">离线预览</span>
+              </button>}
+              {compact && <button type="button" className="wb-menu-btn" onClick={() => {
+                setGrayscale((value) => !value);
+                setExportMenuOpen(false);
+              }}>{grayscale ? "退出灰度预览" : "灰度预览"}</button>}
             </div>
           </div>
 
@@ -852,6 +908,14 @@ export function FigureWorkbenchContent() {
       </header>
 
       {/* Main 3-Column Body */}
+      {resultMatches && <div className={"save-note" + (saveResult.error ? " is-error" : "")} role="status">
+        <b>{saveResult.error ? "保存未完成" : saveResult.paperSynced ? "图件与论文已更新" : "图件已保存"}</b>
+        <span>{saveResult.message}</span>
+        {proofFile && saveTarget && <button type="button" className="btn btn-sm" onClick={() => studio.openFileViewer(proofFile, saveTarget)}>
+          {saveResult.paperSynced ? "核对终稿" : "查看现有终稿"}
+        </button>}
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => setSaveResult(null)}>收起结果</button>
+      </div>}
       <div className="wb-body">
         {compact && openDrawer && <button type="button" className="drawer-shade wb-drawer-shade" aria-label="关闭图工作台面板" onClick={() => setOpenDrawer(null)} />}
         <WorkbenchLeftPanel
@@ -1164,7 +1228,9 @@ export function FigureWorkbenchContent() {
           <span>{item.dirty ? "未回写" : item.sourceFigId ? "已归档" : "本地草稿"}</span>
         </div>
         <div className="wb-status-group" style={{ opacity: 0.86 }}>
-          <span>滚轮缩放 · 方向键微调 (Shift×5) · Ctrl+Z/Y 撤销恢复 · 双击改字</span>
+          <span>{item.mode === "data" ? "数据几何锁定 · 可改样式、图注与批注"
+            : item.mode === "html_live" ? "插画组受保护 · 双击文字编辑"
+            : "方向键微调 · Shift ×5 · Ctrl+Z / Y · 双击改字"}</span>
         </div>
         <div className="wb-status-group">
           <button type="button" className={`wb-status-toggle${snap ? " active" : ""}`} onClick={() => setSnap((v) => !v)}>

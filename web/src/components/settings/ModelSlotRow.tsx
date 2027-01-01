@@ -4,6 +4,7 @@ import React from "react";
 import { EFFORT_LEVELS } from "../../data/constants";
 import type { EffortLevel } from "../../types/studio";
 import { Icon } from "../common/Icon";
+import { Disclosure } from "../common/Disclosure";
 import { StyledSelect } from "../common/StyledSelect";
 import { ModelRouteSelect } from "./ModelRouteSelect";
 import { RouteEndpointDrawer } from "./RouteEndpointDrawer";
@@ -64,10 +65,7 @@ export function ModelSlotRow({
 }: ModelSlotRowProps) {
   return (
     <div className="stage-cfg-card">
-      <div
-        className="stage-cfg-row"
-        style={compact ? { gridTemplateColumns: "136px 1fr 138px" } : undefined}
-      >
+      <div className={compact ? "stage-cfg-row is-compact" : "stage-cfg-row"}>
         <div>
           <strong style={{ fontSize: compact ? 12.5 : 13 }}>{title}</strong>
           <div className="muted" style={{ fontSize: compact ? 10.5 : 11 }}>
@@ -80,15 +78,16 @@ export function ModelSlotRow({
         <button
           type="button"
           className={`btn route-toggle-btn${drawerToggleActive || drawerOpen ? " btn-soft" : ""}`}
+          aria-expanded={drawerOpen}
           onClick={onToggleDrawer}
         >
           <span>{drawerToggleLabel}</span>
-          <span>
-            {drawerOpen ? <Icon name="chevron-up" size={11} /> : <Icon name="chevron-down" size={11} />}
-          </span>
+          <Icon name="chevron-down" className="disclosure-chevron" size={11} />
         </button>
       </div>
-      {drawerOpen && <RouteEndpointDrawer {...drawerProps} />}
+      <Disclosure open={drawerOpen} unmountOnExit>
+        <RouteEndpointDrawer {...drawerProps} />
+      </Disclosure>
       {children}
     </div>
   );

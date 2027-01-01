@@ -48,11 +48,11 @@ export function createDefaultRouteOverrides(): Record<RouteSlot, RouteProviderOv
 }
 
 export const STAGES: StageMeta[] = [
-  { id: "U1", num: "1", title: "审题定纲", recEffort: "medium" },
-  { id: "U2", num: "2", title: "建模推导", recEffort: "high" },
+  { id: "U1", num: "1", title: "审题定纲", recEffort: "high" },
+  { id: "U2", num: "2", title: "建模推导", recEffort: "max" },
   { id: "U3", num: "3", title: "求解验证", recEffort: "high" },
   { id: "U4", num: "4", title: "论文绘图", recEffort: "medium" },
-  { id: "U5", num: "5", title: "排版成稿", recEffort: "high" },
+  { id: "U5", num: "5", title: "排版成稿", recEffort: "medium" },
 ];
 
 export const EFFORT_LEVELS: EffortOption[] = [
@@ -65,11 +65,12 @@ export const EFFORT_LEVELS: EffortOption[] = [
 ];
 
 export const GATE_ROLES: GateRoleMeta[] = [
-  { key: "U1:literature_scout", label: "U1 文献并行检索", rec: "low" },
   { key: "U2:judge", label: "U2 数学推导与反例门禁（AI 关 1）", rec: "high" },
   { key: "U3:judge", label: "U3 代码保真与数值门禁（AI 关 2）", rec: "high" },
-  { key: "U5:judge_wave1", label: "U5 成稿初审门禁（Wave 1）", rec: "medium" },
-  { key: "U5:judge_wave2", label: "U5 成稿终审门禁（Wave 2）", rec: "high" },
+  { key: "U3:robustness", label: "U3 稳健性与数据冻结", rec: "high", inherit: "U3" },
+  { key: "U5:judge_wave1", label: "U5 成稿初审门禁（Wave 1）", rec: "high" },
+  { key: "U5:judge_wave2", label: "U5 成稿终审门禁（Wave 2）", rec: "medium" },
+  { key: "U5:formula_review", label: "U5 公式复核", rec: "medium", inherit: "U5" },
   { key: "U5:layout", label: "U5 尾段排版微调", rec: "low" },
 ];
 
@@ -144,18 +145,17 @@ export const DEFAULT_MODEL_SETTINGS: ModelSettings = {
     U5: "claude-sonnet-5",
   },
   stageEfforts: {
-    U1: "medium",
-    U2: "high",
+    U1: "high",
+    U2: "max",
     U3: "high",
     U4: "medium",
-    U5: "high",
+    U5: "medium",
   },
   gateEfforts: {
-    "U1:literature_scout": "low",
     "U2:judge": "high",
     "U3:judge": "high",
-    "U5:judge_wave1": "medium",
-    "U5:judge_wave2": "high",
+    "U5:judge_wave1": "high",
+    "U5:judge_wave2": "medium",
     "U5:layout": "low",
   },
   routeOverrides: createDefaultRouteOverrides(),

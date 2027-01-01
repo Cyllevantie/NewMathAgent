@@ -188,9 +188,12 @@ export function RuntimePanel({ page, onEditing, onBusy, onVisit, locked: externa
                 onClick={() => change(key, value.trim())}>验证并保存</button>
             </div>
           </div>
-        ) : (path || settings[key]) && <code className="pref-path">{path || settings[key]}</code>}
+        ) : (path || settings[key]) && <dl className="runtime-paths">
+          <div><dt>{key === "python" ? "检测结果" : "下次任务"}</dt><dd><code>{path || "未找到可用路径"}</code></dd></div>
+          <div><dt>配置来源</dt><dd>{settings[key] ? <code title={settings[key]}>{settings[key]}</code> : "自动检测"}</dd></div>
+        </dl>}
         {check && (hasIssue || deep) && <small className={hasIssue ? "pref-warn" : ""}>
-          {check.detail.replace(path, "").replace("()", "").split("；").slice(hasIssue ? 0 : -1).join(" · ")} {check.hint}
+          {check.detail.replace(path || "", "").replace("()", "").trim()} {check.hint}
         </small>}
         {key === "python" && !path && <small className="pref-warn">{versions.python}</small>}
         {key === "matlab" && !path && <a target="_blank" rel="noreferrer" href="https://www.mathworks.com/downloads/">前往 MathWorks 下载 MATLAB ↗</a>}

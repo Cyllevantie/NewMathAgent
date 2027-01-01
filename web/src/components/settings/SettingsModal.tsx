@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_CONTESTS, THEMES } from "../../data/constants";
 import { updateWorkspaceTeamNumber } from "../../api/client";
+import { teamNumberHint, validTeamNumber } from "../../lib/newSessionDraft";
+import { visionConfigIssue } from "./slotHelpers";
 import { useStudio } from "../../state/StudioContext";
+import { STAGES } from "../../data/constants";
 import type { ConfirmMode, ModelSettings } from "../../types/studio";
 import { StyledSelect } from "../common/StyledSelect";
 import { useModalA11y } from "../../hooks/useModalA11y";
@@ -24,7 +27,7 @@ const pages: Record<Page, [IconName, string, string]> = {
   primary: ["sparkle", "主模型与对话", "选择模型卡片或直接填写模型 ID，未单独指定的阶段沿用主模型。"],
   cards: ["card", "模型库", "卡片全局共享，修改会同步到使用该卡片的工作区。"],
   stages: ["split", "分阶段模型", "为 U1 到 U5 分别指定模型、推理强度和接口。"],
-  figures: ["image", "绘图与视觉", "配置绘图画手、视觉审图和可选的 AI 生图接口。"],
+  figures: ["image", "绘图与视觉", "配置绘图画手、视觉审图和双盲复核模型。"],
   gates: ["shield-check", "审校强度", "按审校角色设置推理强度，推荐值显示在角色名称下方。"],
   runtime: ["window", "运行环境", "自动识别本机工具。路径更改用于后续任务，服务解释器保持不变。"],
   mcp: ["git-branch", "MCP 服务", "设置建模阶段可调用的工具服务。"],
@@ -96,9 +99,11 @@ export function SettingsModal() {
   const [teamSaving, setTeamSaving] = useState(false);
   const savedTeamNumber = activeWork?.teamNumber || "";
   const defaultsDirty = !workspaceScoped && (outDir !== defaultOutputDir || contest !== defaultContest || mode !== defaultConfirmMode);
-  const teamDirty = isEnglishTeamContest && teamNumberDraft !== savedTeamNumber;
+  const teamDirty = isEnglishTeamContest && teamNumberDraft.trim() !== savedTeamNumber;
+  const invalidTeam = !validTeamNumber(teamNumberDraft);
   const formDirty = draftDirty || defaultsDirty;
   const hasChanges = formDirty || teamDirty || machineEdit;
+  const changedGroups = Number(draftDirty) + Number(defaultsDirty) + Number(teamDirty) + Number(runtimeEdit) + Number(mcpEdit);
   const handleCloseSafe = useCallback(() => {
     if (saving || teamSaving || machineBusy) return;
     if (hasChanges) {
@@ -161,9 +166,19 @@ export function SettingsModal() {
     lastSyncedSourceRef.current = sourceSettings;
   }, [sourceSettings, settingsOpen, draftDirty]);
 
+  const syncedDefaults = useRef({ defaultOutputDir, defaultContest, defaultConfirmMode });
   useEffect(() => {
-    if (settingsOpen) setOutDir(defaultOutputDir);
-  }, [defaultOutputDir, settingsOpen]);
+    const prior = syncedDefaults.current;
+    syncedDefaults.current = { defaultOutputDir, defaultContest, defaultConfirmMode };
+    if (!settingsOpen) return;
+    setOutDir((value) => value === prior.defaultOutputDir ? defaultOutputDir : value);
+    setContest((value) => value === prior.defaultContest ? defaultContest : value);
+    setMode((value) => value === prior.defaultConfirmMode ? defaultConfirmMode : value);
+  }, [defaultOutputDir, defaultContest, defaultConfirmMode, settingsOpen]);
+
+  useEffect(() => {
+    if (scroll.current) scroll.current.inert = saving;
+  }, [saving]);
 
   useEffect(() => { scroll.current?.scrollTo({ top: 0 }); }, [page]);
 
@@ -173,8 +188,9 @@ export function SettingsModal() {
   const globalPage = localPage || page === "cards";
   const modelPage = page === "general" || page === "runtime" || page === "mcp" ? undefined : page;
   const visit = (next: Page) => {
-    if (machineEdit || mcpBusy) {
-      showToast(mcpBusy ? "请等待 MCP 操作完成" : "请先保存或取消当前编辑");
+    if (saving || teamSaving) return;
+    if (machineEdit || machineBusy) {
+      showToast(machineBusy ? "请等待本机设置操作完成" : "请先保存或取消当前编辑");
       return;
     }
     setPage(next);
@@ -207,6 +223,12 @@ export function SettingsModal() {
     if (draftDirty && (!draft.primaryModel.trim() || !draft.baseUrl.trim())) {
       visit("primary");
       showToast("请填写主模型 ID 和请求地址");
+      return;
+    }
+    const issue = draftDirty && visionConfigIssue(draft);
+    if (issue) {
+      visit("figures");
+      showToast(issue);
       return;
     }
     setSaving(true);
@@ -285,11 +307,11 @@ export function SettingsModal() {
         </aside>
         <div className="pref-main">
           <header className="pref-header">
-            <div>
+            <div className="pref-heading-text">
               <div className="pref-line">
                 <h2 id="pref-heading">{pages[page][1]}</h2>
                 <span className="pref-scope">
-                  {localPage ? "本机共享" : globalPage || !workspaceScoped ? "全局" :
+                  {localPage ? "本机共享" : page === "cards" ? "全局共享" : !workspaceScoped ? "全局默认" :
                     page === "general" ? "当前工作区" : profilePending ? "加载中" : activeWorkspaceHasOverride ? "工作区独立配置" : "沿用全局默认"}
                 </span>
               </div>
@@ -305,6 +327,21 @@ export function SettingsModal() {
               disabled={saving || teamSaving || machineBusy} onClick={handleCloseSafe}><Icon name="x" size={16}/></button>
           </header>
           <div ref={scroll} className="settings-modal-body" role="region" aria-labelledby="pref-heading">
+            {workspaceScoped && !globalPage && page !== "general" && (
+              <div className="scope-legend"><b>当前作品</b><span>{activeWork.name}</span></div>
+            )}
+            {page === "stages" && (
+              <div className="route-ruler" aria-label="各阶段生效模型">
+                {STAGES.map((stage) => {
+                  const override = draft.stageModels[stage.id];
+                  return <div key={stage.id}>
+                    <b>{stage.id}　{stage.title}</b>
+                    <span>{profilePending ? "正在读取配置…" : override || draft.primaryModel || "尚未选择模型"}</span>
+                    {!profilePending && <small>{override ? "指定模型" : "继承主模型"} · {draft.stageEfforts[stage.id] || stage.recEffort}</small>}
+                  </div>;
+                })}
+              </div>
+            )}
           {page === "general" && <>
           {!workspaceScoped && (
             <div className="card pref-section">
@@ -371,6 +408,8 @@ export function SettingsModal() {
                 <input
                   className="input mono"
                   aria-label="工作区参赛队号"
+                  aria-invalid={invalidTeam}
+                  disabled={teamSaving}
                   placeholder="如 1234567"
                   maxLength={32}
                   style={{ maxWidth: 220, flex: 1 }}
@@ -380,7 +419,7 @@ export function SettingsModal() {
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
-                  disabled={teamSaving || teamNumberDraft.trim() === savedTeamNumber}
+                  disabled={teamSaving || invalidTeam || !teamDirty}
                   onClick={() => {
                     setTeamSaving(true);
                     void updateWorkspaceTeamNumber(activeWork.id, teamNumberDraft)
@@ -394,6 +433,7 @@ export function SettingsModal() {
                 >
                   {teamSaving ? "正在写入并重编译…" : "写入论文并刷新 PDF"}
                 </button>
+                {invalidTeam && <small role="alert">{teamNumberHint}</small>}
               </div>
             </div>
           )}
@@ -448,6 +488,7 @@ export function SettingsModal() {
           />}
           </div>
           <footer className="pref-footer">
+            {changedGroups > 0 && <span className="badge badge-brand">{changedGroups} 组更改</span>}
             <small role="status">
               {machineBusy ? "正在处理本机设置…" : machineEdit ? "当前编辑需单独保存" : teamDirty ? "队号需在常规偏好中单独写入论文" :
                 formDirty ? (workspaceScoped ? "当前作品有未保存的更改" : "全局设置有未保存的更改") :

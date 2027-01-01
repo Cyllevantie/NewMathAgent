@@ -1,3 +1,4 @@
+import { FigureCompare } from "../../design/FigureCompare";
 /* Free-moving, resizable Floating History Window: inspect all historical versions, enlarge any version, open any version in Workbench, or regenerate based on any version. */
 
 import { useEffect, useRef, useState } from "react";
@@ -24,6 +25,7 @@ function FigureHistoryWindow({ target, index }: { target: CandidatesModalTarget;
   const studio = useStudio();
 
   const [loading, setLoading] = useState(false);
+  const [comparisonId, setComparisonId] = useState("");
   const [switchingVerId, setSwitchingVerId] = useState("");
   const [versions, setVersions] = useState<FigureCandidateItem[]>([]);
   const [selectedId, setSelectedId] = useState("");
@@ -95,6 +97,10 @@ function FigureHistoryWindow({ target, index }: { target: CandidatesModalTarget;
 
   const targetWork = studio.works.find((w) => w.id === target.workId);
   const isPipelineRunning = targetWork?.status === "running";
+  const selectedVersion = versions.find((version) => version.artist_id === selectedId) || versions.find((version) => version.selected);
+  const comparedVersion = versions.find((version) => version.artist_id === comparisonId);
+  const referenceUrl = selectedVersion?.preview_url || targetWork?.figures.find((figure) => figure.id === target.figId)?.previewUrl;
+
 
   const handleSelect = async (verId: string) => {
     setSwitchingVerId(verId);
@@ -229,6 +235,23 @@ function FigureHistoryWindow({ target, index }: { target: CandidatesModalTarget;
         )}
 
         <div style={{ flex: 1, minHeight: 0, overflowY: "auto", paddingRight: 2 }}>
+          {!!referenceUrl && versions.some((version) => version.preview_url && version.artist_id !== selectedVersion?.artist_id) && (
+            <section className="candidate-compare" aria-label="历史图件对照">
+              <label>与当前采用对照
+                <select className="select" aria-label="选择要对照的图件版本" value={comparedVersion && comparedVersion.artist_id !== selectedVersion?.artist_id ? comparisonId : ""}
+                  onChange={(event) => setComparisonId(event.target.value)}>
+                  <option value="">选择一个版本</option>
+                  {versions.filter((version) => version.preview_url && version.artist_id !== selectedVersion?.artist_id).map((version) => (
+                    <option key={version.artist_id} value={version.artist_id}>{version.artist_title || version.artist_id} · {formatVersionTime(version.generated_at)}</option>
+                  ))}
+                </select>
+              </label>
+              {comparedVersion?.preview_url && comparedVersion.artist_id !== selectedVersion?.artist_id &&
+                <FigureCompare key={comparedVersion.artist_id}
+                  before={{ label: comparedVersion.artist_title || "旧版", url: comparedVersion.preview_url }}
+                  after={{ label: "当前采用", url: referenceUrl }} />}
+            </section>
+          )}
           {loading ? (
             <div className="muted" style={{ padding: 36, textAlign: "center" }}>
               正在载入历史绘图...
@@ -279,6 +302,13 @@ function FigureHistoryWindow({ target, index }: { target: CandidatesModalTarget;
                     </div>
                     <div
                       className="cand-preview cand-preview-clickable"
+                      role="button" tabIndex={ver.preview_url ? 0 : undefined} aria-label={"放大预览 " + label}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          handleEnlargeVersion(ver, label);
+                        }
+                      }}
                       title="点击放大查看 · 长按可拖入左侧对话框带描述重新生成"
                       onClick={() => {
                         if (studio.suppressNextClickRef.current) return;

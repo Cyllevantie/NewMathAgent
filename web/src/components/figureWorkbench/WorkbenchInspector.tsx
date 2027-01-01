@@ -159,6 +159,12 @@ export function WorkbenchInspector({
       </div>
 
       <div className="wb-right-body">
+        <div className="insp-context" role="status">
+          {selection ? "正在编辑" + ({ node: "节点", edge: "连线", group: "分区", annotation: "批注" } as Record<string, string>)[selection.type]
+            : item.mode === "data" ? "数据几何锁定 · 可调整样式与批注"
+            : item.mode === "html_live" ? "插画组受保护 · 可选择文字与引线"
+            : "未选对象 · 以下设置作用于画板"}
+        </div>
         {!canApplySmartOp && historyButton && <div className="insp-section">{historyButton}</div>}
         {showSmart ? (
           <div className="insp-section">

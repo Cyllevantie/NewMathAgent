@@ -1,9 +1,9 @@
 /* Hook encapsulating per-slot model connection tests, model discovery, and probe busy state. */
 
-import { useCallback, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { discoverProviderModels, testModelConnection } from "../../api/client";
-import type { ApiType } from "../../types/studio";
-import type { LocalSlotProbe } from "./slotHelpers";
+import type { ApiType, ModelSettings } from "../../types/studio";
+import type { LocalSlotProbe, ModelConfigDraftKeys } from "./slotHelpers";
 
 export interface SlotProbeRequest {
   probeKey: string;
@@ -17,6 +17,8 @@ export interface SlotProbeRequest {
 }
 
 export function useSlotProbe(params: {
+  draft: ModelSettings;
+  keys: ModelConfigDraftKeys;
   projectId?: string;
   showToast?: (msg: string) => void;
 }) {
@@ -24,6 +26,19 @@ export function useSlotProbe(params: {
   const [testingKeys, setTestingKeys] = useState<Set<string>>(() => new Set());
   const [fetchingKeys, setFetchingKeys] = useState<Set<string>>(() => new Set());
   const [slotProbes, setSlotProbes] = useState<Record<string, LocalSlotProbe>>({});
+  const revision = useRef(0);
+  const { draft, keys } = params;
+
+  // A successful test describes the exact model, gateway and credentials tested.
+  // Results from a previous draft must not endorse a changed configuration.
+  useLayoutEffect(() => {
+    setSlotProbes((prev) => {
+      if (!Object.values(prev).some((probe) => probe.connStatus)) return prev;
+      return Object.fromEntries(Object.entries(prev).map(([id, probe]) => [id, { ...probe, connStatus: null }]));
+    });
+    return () => { revision.current++; };
+  }, [draft.apiType, draft.baseUrl, draft.primaryModel, draft.chatSubagentModel, draft.stageModels,
+    draft.routeOverrides, draft.figureArtistModels, draft.visionPrimary, draft.visionSecondary, draft.slotCardIds, keys]);
 
   const setBusyKey = useCallback((kind: "test" | "fetch", key: string, on: boolean) => {
     const setter = kind === "test" ? setTestingKeys : setFetchingKeys;
@@ -51,6 +66,7 @@ export function useSlotProbe(params: {
 
   const handleProbeSlot = useCallback(
     async (req: SlotProbeRequest) => {
+      const version = revision.current;
       const url = req.baseUrl.trim();
       if (!url) {
         patchProbe(req.probeKey, { connStatus: { cls: "badge-yellow", text: "请先填写请求地址" } });
@@ -70,6 +86,7 @@ export function useSlotProbe(params: {
             projectId,
             cardId: req.cardId,
           });
+          if (version !== revision.current) return;
           if (res.ok && res.models.length > 0) {
             const uniq = Array.from(new Set(res.models));
             patchProbe(req.probeKey, {
@@ -101,7 +118,8 @@ export function useSlotProbe(params: {
             projectId,
             cardId: req.cardId,
           });
-          const ms = Math.max(15, Math.round(performance.now() - t0));
+          if (version !== revision.current) return;
+          const ms = Math.round(res.latency_ms ?? performance.now() - t0);
           if (res.ok) {
             const dim = res.width && res.height ? `${res.width}×${res.height} · ` : "";
             patchProbe(req.probeKey, {
@@ -117,6 +135,7 @@ export function useSlotProbe(params: {
           }
         }
       } catch (err) {
+        if (version !== revision.current) return;
         const msg = err instanceof Error ? err.message : "请求接口失败";
         patchProbe(req.probeKey, {
           connStatus: { cls: "badge-yellow", text: msg },

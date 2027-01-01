@@ -1,3 +1,4 @@
+import { createDragMeasurement } from "../../design/dragMeasurement";
 /* Plan A: 100% zero-loss live HTML+SVG direct editor inside Figure Workbench.
  * Editable boxes/badges/text/formulas support click-select, drag-reposition, double-click text editing, and inspector styling.
  * Bespoke inline <svg> domain schematics are protected as intact units (move/scale/recolor via 232 palettes without breaking inner paths). */
@@ -1073,6 +1074,7 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
       const { dx: origDx, dy: origDy, scale: origScale } = readNmaTransform(target);
       let moved = false;
       isDragging = true;
+      const measurement = createDragMeasurement();
 
       const onMove = (me: PointerEvent) => {
         const z = zoomRef.current || 1;
@@ -1083,9 +1085,11 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
         const nextDx = computeSnappedOffset(origDx, me.screenX - startX, z, snapRef.current, 2);
         const nextDy = computeSnappedOffset(origDy, me.screenY - startY, z, snapRef.current, 2);
         // Pure GPU transform update during drag: 0 React renders, 0 layout thrash!
+        measurement.move(me, nextDx - origDx, nextDy - origDy);
         applyElementTransform(target, nextDx, nextDy, origScale);
       };
       const cleanupDrag = () => {
+        measurement.close();
         isDragging = false;
         win.removeEventListener("pointermove", onMove);
         win.removeEventListener("pointerup", onUp);
@@ -1518,6 +1522,8 @@ export const WorkbenchHtmlLiveCanvas = forwardRef<WorkbenchHtmlLiveHandle, Props
       ann,
       itemKey: item.key,
       zoom,
+      boardWidth: artW,
+      boardHeight: artH,
       onSelectDom,
       onSelectAnn,
       pushUndo: fs.pushWorkbenchUndo,

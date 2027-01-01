@@ -4,7 +4,7 @@ import React from "react";
 import type { ApiType, ModelCardItem, ModelSettings } from "../../types/studio";
 import { Icon } from "../common/Icon";
 import { ModelSlotRow } from "./ModelSlotRow";
-import { findMatchingCardId, type LocalSlotProbe, type ModelConfigDraftKeys } from "./slotHelpers";
+import { findMatchingCardId, visionConfigIssue, type LocalSlotProbe, type ModelConfigDraftKeys } from "./slotHelpers";
 import type { SlotProbeRequest } from "./useSlotProbe";
 
 export interface VisionSlotsPanelProps {
@@ -45,6 +45,11 @@ export function VisionSlotsPanel({
   markMutated,
 }: VisionSlotsPanelProps) {
   const visionPrimaryUsePrimary = draft.visionPrimary?.usePrimaryProvider !== false;
+  const primary = { modelId: draft.primaryModel, baseUrl: draft.baseUrl, apiType: draft.apiType };
+  const main = visionPrimaryUsePrimary ? primary : draft.visionPrimary!;
+  const secondary = draft.visionSecondary;
+  const reuseMain = !secondary?.modelId && !secondary?.baseUrl && !secondary?.apiType;
+  const issue = visionConfigIssue(draft);
   const visionPrimaryCardId = visionPrimaryUsePrimary
     ? ""
     : findMatchingCardId(
@@ -67,7 +72,6 @@ export function VisionSlotsPanel({
 
   const updateVisionPrimary = (
     patch: Partial<{ apiType: string; baseUrl: string; modelId: string }>,
-    fallbackFromPrimary = false,
   ) => {
     setSlotCardRef("vision", "");
     updateDraft((p) => ({
@@ -75,24 +79,23 @@ export function VisionSlotsPanel({
       visionPrimary: {
         enabled: true,
         usePrimaryProvider: false,
-        apiType: patch.apiType ?? (p.visionPrimary?.apiType || (fallbackFromPrimary ? p.apiType : "") || "openai-chat-completions"),
-        baseUrl: patch.baseUrl ?? (p.visionPrimary?.baseUrl || (fallbackFromPrimary ? p.baseUrl : "") || ""),
-        modelId: patch.modelId ?? (p.visionPrimary?.modelId || ""),
+        apiType: patch.apiType ?? (main.apiType || p.apiType),
+        baseUrl: patch.baseUrl ?? (main.baseUrl || p.baseUrl),
+        modelId: patch.modelId ?? (main.modelId || p.primaryModel),
       },
     }));
   };
 
   const updateVisionSecondary = (
     patch: Partial<{ apiType: string; baseUrl: string; modelId: string }>,
-    fallbackFromPrimary = false,
   ) => {
     setSlotCardRef("visionSecondary", "");
     updateDraft((p) => ({
       ...p,
       visionSecondary: {
-        apiType: patch.apiType ?? (p.visionSecondary?.apiType || (fallbackFromPrimary ? p.apiType : "") || "openai-chat-completions"),
-        baseUrl: patch.baseUrl ?? (p.visionSecondary?.baseUrl || (fallbackFromPrimary ? p.baseUrl : "") || ""),
-        modelId: patch.modelId ?? (p.visionSecondary?.modelId || ""),
+        apiType: patch.apiType ?? (secondary?.apiType || main.apiType || p.apiType),
+        baseUrl: patch.baseUrl ?? (secondary?.baseUrl || main.baseUrl),
+        modelId: patch.modelId ?? (secondary?.modelId || main.modelId),
       },
     }));
   };
@@ -144,27 +147,30 @@ export function VisionSlotsPanel({
   };
 
   const runVisionProbe = (slot: "vision" | "visionSecondary", mode: "test" | "fetch") => {
-    const isPrimary = slot === "vision";
-    const cfg = isPrimary ? draft.visionPrimary : draft.visionSecondary;
-    const baseUrl = isPrimary ? cfg?.baseUrl || draft.baseUrl : cfg?.baseUrl || "";
-    const modelId =
-      isPrimary && mode === "test" ? cfg?.modelId || draft.primaryModel : cfg?.modelId || "";
+    const second = slot === "visionSecondary" && !reuseMain;
+    const usePrimary = !second && visionPrimaryUsePrimary;
+    const cfg = second ? secondary! : main;
     void handleProbeSlot({
       probeKey: slot,
       mode,
-      apiType: (cfg?.apiType || "openai-chat-completions") as ApiType,
-      baseUrl,
-      modelId,
-      apiKey: isPrimary ? keys.visionApiKey : keys.visionSecondaryApiKey,
-      routeSlot: slot,
-      cardId: (isPrimary ? visionPrimaryCardId : visionSecondaryCardId) || undefined,
+      apiType: (cfg.apiType || "openai-chat-completions") as ApiType,
+      baseUrl: cfg.baseUrl,
+      modelId: cfg.modelId,
+      apiKey: second ? keys.visionSecondaryApiKey : usePrimary ? keys.apiKey : keys.visionApiKey,
+      routeSlot: second ? slot : usePrimary ? undefined : "vision",
+      cardId: (second ? visionSecondaryCardId : usePrimary ? draft.slotCardIds?.primary : visionPrimaryCardId) || undefined,
     });
   };
 
   return (
     <ModelSlotRow
       title="视觉审图（主审）"
-      subtitle="自动审图与流程图体检"
+      subtitle={draft.visionPrimary?.enabled === false ? "视觉审图已关闭" : "自动审图与流程图体检"}
+      headerExtra={draft.visionPrimary?.enabled === false ? (
+        <button type="button" className="btn btn-sm" onClick={() => updateDraft((prev) => ({
+          ...prev, visionPrimary: { ...prev.visionPrimary!, enabled: true },
+        }))}>启用视觉审图</button>
+      ) : issue ? <small role="alert" className="pref-warn">{issue}</small> : null}
       selectProps={{
         cards,
         selectedCardId: visionPrimaryCardId,
@@ -174,7 +180,7 @@ export function VisionSlotsPanel({
         placeholder: "输入主视觉审图模型 ID",
         onSelectCard: (card) => applyCardToVisionPrimary(card.id),
         onSelectInherit: () => applyCardToVisionPrimary(""),
-        onChangeCustomModel: (m) => updateVisionPrimary({ modelId: m }, true),
+        onChangeCustomModel: (m) => updateVisionPrimary({ modelId: m }),
       }}
       middleControl={
         <button
@@ -192,9 +198,12 @@ export function VisionSlotsPanel({
       onToggleDrawer={() => toggleDrawer("vision")}
       drawerProps={{
         slot: "vision",
-        apiType: draft.visionPrimary?.apiType || "openai-chat-completions",
-        baseUrl: draft.visionPrimary?.baseUrl || "",
-        modelId: draft.visionPrimary?.modelId || "",
+        apiType: visionPrimaryUsePrimary ? "" : main.apiType || "openai-chat-completions",
+        primaryApiType: primary.apiType,
+        primaryBaseUrl: visionPrimaryUsePrimary ? primary.baseUrl : "",
+        allowInheritApi: visionPrimaryUsePrimary,
+        baseUrl: visionPrimaryUsePrimary ? "" : main.baseUrl,
+        modelId: main.modelId,
         apiKeyDraft: keys.visionApiKey,
         fetchedModels: visionPrimaryProbe.fetchedModels,
         connStatus: visionPrimaryProbe.connStatus,
@@ -204,6 +213,7 @@ export function VisionSlotsPanel({
         onChangeApiType: (val) => updateVisionPrimary({ apiType: val }),
         onChangeBaseUrl: (val) => updateVisionPrimary({ baseUrl: val }),
         onChangeApiKey: (val) => {
+          if (visionPrimaryUsePrimary && val.trim()) updateVisionPrimary({});
           markMutated();
           setKeys((prev) => ({ ...prev, visionApiKey: val }));
         },
@@ -228,15 +238,18 @@ export function VisionSlotsPanel({
               placeholder: "输入双盲第二视觉模型 ID",
               onSelectCard: (card) => applyCardToVisionSecondary(card.id),
               onSelectInherit: () => applyCardToVisionSecondary(""),
-              onChangeCustomModel: (m) => updateVisionSecondary({ modelId: m }, true),
+              onChangeCustomModel: (m) => updateVisionSecondary({ modelId: m }),
             }}
             drawerOpen={Boolean(expandedDrawers.visionSecondary)}
             onToggleDrawer={() => toggleDrawer("visionSecondary")}
             drawerProps={{
               slot: "visionSecondary",
-              apiType: draft.visionSecondary?.apiType || "openai-chat-completions",
+              apiType: reuseMain ? "" : secondary?.apiType || "openai-chat-completions",
+              primaryApiType: main.apiType || "openai-chat-completions",
+              primaryBaseUrl: reuseMain ? main.baseUrl : "",
+              allowInheritApi: reuseMain,
               baseUrl: draft.visionSecondary?.baseUrl || "",
-              modelId: draft.visionSecondary?.modelId || "",
+              modelId: reuseMain ? main.modelId : secondary?.modelId || "",
               apiKeyDraft: keys.visionSecondaryApiKey,
               fetchedModels: visionSecondaryProbe.fetchedModels,
               connStatus: visionSecondaryProbe.connStatus,
@@ -246,6 +259,7 @@ export function VisionSlotsPanel({
               onChangeApiType: (val) => updateVisionSecondary({ apiType: val }),
               onChangeBaseUrl: (val) => updateVisionSecondary({ baseUrl: val }),
               onChangeApiKey: (val) => {
+                if (reuseMain && val.trim()) updateVisionSecondary({});
                 markMutated();
                 setKeys((prev) => ({ ...prev, visionSecondaryApiKey: val }));
               },

@@ -143,7 +143,8 @@ export function RevisionsPanel({ targetWork }: { targetWork?: import("../../type
                   <button
                     type="button"
                     className={`btn btn-sm${r.undone ? "" : " btn-danger"}`}
-                    disabled={r.undone}
+                    disabled={r.undone || activeWork.status === "running"}
+                    title={activeWork.status === "running" ? "等待当前阶段结束后再撤销" : undefined}
                     onClick={(e) => {
                       e.stopPropagation();
                       askUndoRevision(r.id, activeWork);

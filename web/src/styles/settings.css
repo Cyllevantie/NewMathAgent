@@ -118,6 +118,7 @@
 .pref-details small, .pref-tool small, .pref-notice, .pref-main .mono { overflow-wrap: anywhere; }
 .settings-model-rows .stage-cfg-card { background: var(--bg-surface); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); }
 .settings-model-rows .stage-cfg-row { grid-template-columns: 155px minmax(0,1fr) 134px 124px; padding: 16px; }
+.settings-model-rows .stage-cfg-row.is-compact { grid-template-columns: 136px minmax(0,1fr) 138px; }
 .settings-model-rows .stage-cfg-row > *, .pref-main .grid-2 > *, .pref-main .route-endpoint-grid > * { min-width: 0; }
 .settings-model-rows .route-endpoint-drawer { padding: 15px 16px; gap: 14px; }
 .settings-model-rows .route-endpoint-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 13px; }
@@ -126,6 +127,7 @@
   .modal-card.settings-modal-card { grid-template-columns: 170px minmax(0,1fr); }
   .pref-rail { padding-inline: 9px; }
   .settings-model-rows .stage-cfg-row { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .settings-model-rows .stage-cfg-row.is-compact { grid-template-columns: minmax(0,1fr); }
   .pref-main .grid-2:has(.gate-cfg-row) { grid-template-columns: 1fr; }
   .pref-main .settings-modal-body { padding: 18px; }
   .pref-themes { gap: 6px; }

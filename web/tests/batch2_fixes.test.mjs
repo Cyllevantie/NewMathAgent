@@ -545,7 +545,7 @@ describe("Group 5: Discussion / Workspace / Settings / API Polling / P3 Polish",
     const delEnd = src.indexOf("const setSidebarWidth =", delStart);
     const delSlice = src.slice(delStart, delEnd);
     assert.equal(delSlice.includes("createSeedWorks()"), false, "Deleting last workspace must not inject demo seed works");
-    assert.ok(delSlice.includes("setWorks(remaining);"));
+    assert.match(delSlice, /setWorks\(\(previous\) => previous\.filter\(\(work\) => work\.id !== workId\)\)/, "A completed deletion filters the latest list by its captured workspace id");
     assert.ok(delSlice.includes('const nextId = remaining[0]?.id || "";'));
 
     const pickStart = src.indexOf("const pickDirectory =");
