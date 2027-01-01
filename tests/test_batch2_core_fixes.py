@@ -493,7 +493,11 @@ def test_abort_and_restart_unit_allocates_fresh_cancel_event_and_waits_for_prior
 # ---------------------------------------------------------------------------
 
 
-def test_lifecycle_redacts_all_resolved_route_and_vision_api_keys(tmp_path: Path) -> None:
+def test_lifecycle_redacts_all_resolved_route_and_vision_api_keys(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Mirror GitHub Actions CI where VISION_DISABLE=1 is set: configured Vision secrets must still be redacted.
+    monkeypatch.setenv("VISION_DISABLE", "1")
     app_paths = AppPaths(root=tmp_path / "app")
     app_paths.config_dir.mkdir(parents=True, exist_ok=True)
     ws = WorkspacePaths(tmp_path / "ws_redact")
